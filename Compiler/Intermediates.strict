@@ -93,9 +93,10 @@ Refuse(executable Text, target Text, isFull = false) Text
 	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
 	if unrunnable is not "" or isFull is false
 		return unrunnable
-	refused = Uncheck(executable, target, true)
+	swept = Uncheck(executable, target, true)
 	stage = Process.Variable(strictStage)
-	refusal = gate.Keep(refused is "" then Fixpoint(executable, target, true, false).Refusal(stage) else refused)
+	fixed = swept.Failed is "" then Fixpoint(executable, target, true, swept).Refusal(stage) else swept.Failed
+	refusal = gate.Keep(fixed)
 	SiblingBaseline(gate.Folder).Settle(SiblingGate.Siblings, refusal is "")
 	refusal
 Unrunnable(executable Text, target Text) Text
@@ -106,17 +107,17 @@ Unrunnable(executable Text, target Text) Text
 		return ""
 	ran = Process.RunTool(target, "version")
 	ran.exitCode is 0 then "" else target + " does not run (version exit " + ran.exitCode + "), " + executable + " stays"
-Uncheck(executable Text, target Text, isFull = false) Text slow
-	Intermediates.Uncheck("obj/output/A.exe", "obj/output/A.new.exe") is ""
-	Intermediates.Uncheck("obj/output/Missing/strict.exe", "obj/output/missing.new.exe") is ""
+Uncheck(executable Text, target Text, isFull = false) SiblingRerun slow
+	Intermediates.Uncheck("obj/output/A.exe", "obj/output/A.new.exe").Failed is ""
+	Intermediates.Uncheck("obj/output/Missing/strict.exe", "obj/output/missing.new.exe").Failed is ""
 	Directory.Create(Rooted) is not Error and Directory.Create(Rooted + "/Compiler") is not Error
 	File(Rooted + "/Compiler/A.strict").Write("has a Number") is not Error
-	Intermediates.Uncheck(Rooted + "/strict.exe", "obj/output/missing.new.exe").Length > 0
+	Intermediates.Uncheck(Rooted + "/strict.exe", "obj/output/missing.new.exe").Failed.Length > 0
 	if Path(executable).FileName.RemoveExtension.text is not strict
-		return ""
+		return SiblingRerun.None
 	changed = Changes(executable)
 	if changed.Length is 0 and isFull is false
-		return ""
+		return SiblingRerun.None
 	checks = changed.Length is 0 then List(Text) else Checks(changed, isFull)
 	GateChecks(target, executable, isFull).UncheckChecks(checks)
 Checking(checks Texts) Text

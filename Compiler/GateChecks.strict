@@ -1,7 +1,6 @@
 has target Text
 has previous = ""
 has isFull = false
-has checkSiblings = true
 constant siblingSeconds = 1800
 constant Quick = ("Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
 constant Programs = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer") + Quick
@@ -12,25 +11,29 @@ constant dependencyChecks = ("check Expressions", "check Bytecode", "check Runti
 constant Alone = ToolRunner(Intermediates.Shell)
 constant Passing = List(Text) + "/c exit 0"
 constant Failing = List(Text) + "/c exit 1"
+constant passed = SiblingGate.Passed
 constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
 constant Slow = "Skipped checking the new strict on this machine ("
 constant slowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
-Judge(results List(ProcessResult)) Text slow
-	Missing.Judge(List(ProcessResult) + ProcessResult(0, "", "")) is ""
-	Missing.Judge((ProcessResult(0, "", ""), ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
-	for results
+Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
+	Missing.Judge(List(ProcessResult) + passed, SiblingRerun.None) is ""
+	Missing.Judge((passed, ProcessResult(1, "a\nb", "")), SiblingRerun.None) is "CheckMutants (2 of 6 run): a b"
+	constant last = (passed, passed, passed, passed, passed, passed, SiblingGate.LongLine)
+	Missing.Judge(last, SiblingRerun.Pending).StartsWith("sibling check MissingB: ")
+	count = results.Length.Minimum(Chosen.Length)
+	for results.Slice(0, count)
 		program = Chosen(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, siblingSeconds).exitCode is not 0
 			return Stop(Report(index, value.Output + value.error))
-	Stop(isFull and checkSiblings then Siblings.Refusal else "")
+	Stop(rerun.Refusal(results.Slice(count, results.Length - count)))
 Siblings SiblingGate
 	Missing.Siblings.target is "no.exe" and Missing.Siblings.cores is coreCount
-	SiblingGate(target, previous, Intermediates.Shell, coreCount)
-UncheckChecks(checks Texts) Text slow
-	Missing.UncheckChecks(List(Text)) is ""
+	SiblingGate(target, previous, coreCount)
+UncheckChecks(checks Texts) SiblingRerun slow
+	Missing.UncheckChecks(List(Text)).Failed is ""
 	repos = isFull then Siblings.Existing else List(Text)
 	if checks.Length + repos.Length > 0
 		logger.Log(Intermediates.Checking(checks))
@@ -38,19 +41,20 @@ UncheckChecks(checks Texts) Text slow
 		return RunWave(checks, repos, isFull then 4 else 0)
 	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
 	later = checks - Intermediates.Thorough - Intermediates.Guarded - dependencyChecks
-	both = deps is "" then RunWave(checks - dependencyChecks - later, repos, isFull then 4 else 0) else deps
-	both is "" then RunWave(later, List(Text)) else both
-RunWave(active Texts, repos Texts, limit = 0) Text slow
-	Missing.RunWave(List(Text), List(Text)) is ""
+	both = deps.Failed is "" then RunWave(checks - dependencyChecks - later, repos, isFull then 4 else 0) else deps
+	after = both.Failed is "" then RunWave(later, List(Text)) else both
+	after.Failed is "" then both else after
+RunWave(active Texts, repos Texts, limit = 0) SiblingRerun slow
+	Missing.RunWave(List(Text), List(Text)).Failed is ""
 	if active.Length is 0 and repos.Length is 0
-		return ""
+		return SiblingRerun.None
 	Siblings.Open(repos)
 	commands = Intermediates.Commands(target, active) + Siblings.Commands(repos, target)
 	results = ToolRunner(Intermediates.Shell).Waves(commands, Intermediates.CommandBytes, active + repos, limit)
 	failed = CheckFailure(active, commands, results.Slice(0, active.Length))
-	if repos.Length is 0
-		return failed
-	Stop(failed is "" then Siblings.Refusal(results.Slice(active.Length, repos.Length)) else failed)
+	swept = results.Slice(active.Length, repos.Length)
+	stopped = repos.Length is 0 then failed else Stop(failed)
+	SiblingRerun(Siblings, repos, swept, Siblings.Refuse(repos, swept), stopped)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0

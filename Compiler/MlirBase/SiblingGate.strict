@@ -1,34 +1,23 @@
 has target Text
 has previous = ""
-has shell = "cmd"
 has cores = 16
 constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
-constant siblingSeconds = 1800
 constant gateEnv = "set STRICT_GATE=1&& "
 constant Missing = SiblingGate("no.exe")
 constant Passed = ProcessResult(0, "", "")
-constant longLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
-constant twoIssues = ProcessResult(1, longLine.Output + "\n./B.strict:line 1: X", "")
+constant LongLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
+constant twoIssues = ProcessResult(1, LongLine.Output + "\n./B.strict:line 1: X", "")
+constant timedOut = ProcessResult(Process.TimedOutExitCode, "", "")
 constant line = ":line "
 constant two = ("MissingA", "MissingB")
 constant alone = List(Text) + "MissingA"
-constant failing = (Passed, longLine)
-Refusal(prefetched = List(ProcessResult)) Text slow
-	Missing.Refusal is "" and Missing.Refusal(List(ProcessResult) + Passed) is ""
-	repos = Existing
-	if target is "no.exe" or prefetched.Length > 0 and repos.Length is 0
-		return ""
-	results = prefetched.Length > 0 then prefetched else Run(repos, target)
-	refused = Refuse(repos, results)
-	ran = Rerun(Names(repos, refused), results, refused)
-	Keep(repos, results, NewFailures(repos, refused, results, ran))
-	Repeat(repos, refused, results, ran)
+constant failing = (Passed, LongLine)
 Intersect(first ProcessResult, again ProcessResult) ProcessResult
-	Missing.Intersect(longLine, Passed) is Passed
-	Missing.Intersect(longLine, twoIssues) is ProcessResult(1, longLine.Output, "")
-	Missing.Intersect(longLine, ProcessResult(1, "./B.strict:line 1: X", "")) is Passed
-	Missing.Intersect(longLine, ProcessResult(139, "crash", "")) is ProcessResult(139, "crash", "")
+	Missing.Intersect(LongLine, Passed) is Passed
+	Missing.Intersect(LongLine, twoIssues) is ProcessResult(1, LongLine.Output, "")
+	Missing.Intersect(LongLine, ProcessResult(1, "./B.strict:line 1: X", "")) is Passed
+	Missing.Intersect(LongLine, ProcessResult(139, "crash", "")) is ProcessResult(139, "crash", "")
 	issues = IssuesOf(OutputOf(again))
 	shared = issues - (issues - IssuesOf(OutputOf(first)))
 	if again.exitCode is 0 or issues.Length is 0
@@ -60,21 +49,10 @@ Commands(repos Texts, runner Text) Texts
 	threads = "set STRICT_THREADS=" + cores.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
 	for repos
 		"/c cd /d \"..\\" + value + "\"&& " + siblingEnv + (runner is target then gateEnv else "") + threads + "\" check ."
-Run(repos Texts, runner Text) List(ProcessResult) slow
-	Missing.Run(List(Text), "no.exe").Length is 0
-	repos.Length is 0 then List(ProcessResult) else Process.RunTools(shell, Commands(repos, runner), siblingSeconds, repos)
-Rerun(names Texts, results List(ProcessResult), refused Numbers) List(ProcessResult) slow
-	Missing.Rerun(List(Text), List(ProcessResult), List(Number)).Length is 0
-	for refused
-		logger.Log(ToolRunner(shell).Rerunning(names(index), results(value)))
-	priors = previous is not "" and File(previous).Exists then Commands(names, previous) else List(Text)
-	labels = (priors.Length > 0 then names else List(Text)) + names
-	commands = priors + Commands(names, target)
-	names.Length is 0 then List(ProcessResult) else Process.RunTools(shell, commands, siblingSeconds, labels)
 Repeat(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Text slow
 	Missing.Repeat(two, 1, failing, (Passed, twoIssues)).StartsWith("sibling check MissingB")
-	Missing.Repeat(two, 1, failing, (longLine, twoIssues)) is ""
-	Missing.Repeat(alone, 0, List(ProcessResult) + longLine, List(ProcessResult) + longLine).Length > 0
+	Missing.Repeat(two, 1, failing, (LongLine, twoIssues)) is ""
+	Missing.Repeat(alone, 0, List(ProcessResult) + LongLine, List(ProcessResult) + LongLine).Length > 0
 	failed = NewFailures(repos, refused, results, ran)
 	offset = ran.Length - refused.Length
 	for refused
@@ -100,8 +78,8 @@ Refuse(repos Texts, results List(ProcessResult)) Numbers slow
 			index
 NewFailures(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Numbers slow
 	Missing.NewFailures(two, 1, failing, Passed) is (1)
-	Missing.NewFailures(two, 1, (Passed, twoIssues), (longLine, twoIssues)) is (1)
-	Missing.NewFailures(two, 1, failing, (twoIssues, longLine)).Length is 0
+	Missing.NewFailures(two, 1, (Passed, twoIssues), (LongLine, twoIssues)) is (1)
+	Missing.NewFailures(two, 1, failing, (twoIssues, LongLine)).Length is 0
 	for refused
 		if ran.Length is refused.Length or IsNew(repos(value), results(value), ran(index))
 			value
@@ -112,10 +90,11 @@ IsCovered(found SiblingIssues, known Texts) Boolean slow
 	Missing.IsCovered(SiblingIssues("../Missing", List(Text)), List(Text)) is false
 	found.issues.Length > 0 and (found.issues - found.Pending - known).Length is 0
 IsNew(repo Text, result ProcessResult, prior ProcessResult) Boolean slow
-	Missing.IsNew("Missing", twoIssues, longLine) and Missing.IsNew("Missing", longLine, twoIssues) is false
-	Missing.IsNew("Missing", longLine, Passed)
+	Missing.IsNew("Missing", twoIssues, LongLine) and Missing.IsNew("Missing", LongLine, twoIssues) is false
+	Missing.IsNew("Missing", LongLine, Passed) and Missing.IsNew("Missing", timedOut, timedOut)
 	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
-	prior.exitCode is 0 or (found.issues - found.Pending - IssuesOf(OutputOf(prior))).Length > 0
+	isCut = result.exitCode is Process.TimedOutExitCode
+	isCut or prior.exitCode is 0 or (found.issues - found.Pending - IssuesOf(OutputOf(prior))).Length > 0
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
 	Missing.IssuesOf("Test failed: x in Go at A.strict:line 2 (1.5 ms)") is ("Test failed: x in Go at A.strict:line 2")

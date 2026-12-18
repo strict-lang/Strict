@@ -1,7 +1,7 @@
 has executable Text
 has target Text
 has isFull = false
-has checkSiblings = true
+has rerun = SiblingRerun.None
 constant Sample = Fixpoint("obj/output/Fixed/strict.exe", "obj/output/Fixed/strict.new.exe")
 constant Other = Fixpoint("obj/output/A.exe", "obj/output/A.new.exe")
 constant Shown = 3
@@ -35,8 +35,8 @@ Refusal(stage Text) Text slow
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + stays
 Prove(refused Text, results List(ProcessResult)) Text slow
 	Sample.Prove("refused", List(ProcessResult)) is "refused"
-	gate = GateChecks(target, executable, isFull, checkSiblings)
-	failed = refused is "" then gate.Judge(results) else gate.Stop("")
+	gate = GateChecks(target, executable, isFull)
+	failed = refused is "" then gate.Judge(results, rerun) else gate.Stop("")
 	failed is "" then refused else target + " fails " + failed + ", " + executable + stays
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
@@ -74,8 +74,7 @@ Alongside(gate GateChecks, isStaged Boolean) List(ProcessResult) slow
 	checks = Intermediates.IsWindows then gate.Commands else List(Text)
 	labels = Intermediates.IsWindows then gate.Chosen else List(Text)
 	staged = isStaged then List(Text) + Prepare(target, 2) else List(Text)
-	names = (isStaged then List(Text) + "Second stage" else List(Text)) + labels
-	results = ToolRunner(Intermediates.Shell).Waves(staged + checks, Intermediates.CommandBytes, names)
+	results = rerun.Beside(staged + checks, (isStaged then List(Text) + "Second stage" else List(Text)) + labels)
 	if isStaged and File(Module).Exists is false and File(Earlier(2)).Exists
 		File(Earlier(2)).Rename(Module)
 	results
