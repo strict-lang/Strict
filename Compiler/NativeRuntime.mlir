@@ -9277,7 +9277,12 @@
     %oldPointer = func.call @strict_ptr(%old) : (f64) -> !llvm.ptr
     %object = llvm.ptrtoint %oldPointer : !llvm.ptr to i64
     %newPointer = func.call @strict_ptr(%new) : (f64) -> !llvm.ptr
-    %kept = llvm.ptrtoint %newPointer : !llvm.ptr to i64
+    %newAddress = llvm.ptrtoint %newPointer : !llvm.ptr to i64
+    // a piece cut from a long text holds an index and two lengths, no address to read
+    %newBits = arith.bitcast %new : f64 to i64
+    %isPiece = func.call @strict_span_is(%newBits) : (i64) -> i1
+    %noAddress = arith.constant 0 : i64
+    %kept = arith.select %isPiece, %noAddress, %newAddress : i64
     %isSame = arith.cmpi eq, %object, %kept : i64
     cf.cond_br %isSame, ^done, ^sized
   ^sized:

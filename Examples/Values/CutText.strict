@@ -1,0 +1,45 @@
+has source Text
+constant letters = "abcdefghijklmnopqrstuvwxyz"
+constant long = letters + letters + letters + letters + letters + letters + letters + letters + letters + letters
+constant entries = 700
+constant rounds = 12
+constant viewed = CutText(long)
+Passed Text
+	viewed.Passed is "bcd"
+	mutable text = ""
+	for rounds
+		text = Pass(source + index)
+	text
+Pass(whole Text) Text
+	viewed.Pass(long) is "bcd"
+	mutable known = Dictionary(Text, Text)
+	for entries
+		known(value to Text) = "x"
+	whole.Substring(1, 3)
+Held Text
+	viewed.Held is "cde"
+	mutable text = ""
+	for rounds
+		text = Hold(index)
+	mutable other = ""
+	for entries
+		other = source + index
+	other.StartsWith(letters) then text else other
+Hold(round Number) Text
+	viewed.Hold(1) is "cde"
+	mutable known = Dictionary(Text, Text)
+	for entries
+		known(value to Text) = source + round + value
+	known("5").Substring(2, 3)
+Listed Text
+	viewed.Listed is "bcd"
+	mutable text = ""
+	for rounds
+		text = Collect(source + index)
+	text
+Collect(whole Text) Text
+	viewed.Collect(long) is "bcd"
+	mutable known = List(Mutable(Text))
+	for entries * rounds
+		known.Add(whole)
+	known(entries).Substring(1, 3)
