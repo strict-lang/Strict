@@ -1,3 +1,28 @@
+# Which tests are needed, and a quarter per run (2026-12-18, design, nothing built yet)
+Measured in benchmarks.md (2026-12-18). What decides the design: the test lines are 6 % of the time a file takes, the rest is starting, linking and caching per file. The way to save is to visit fewer files, not fewer lines of each file.
+
+## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)
+- Always whole: every edited file, every file that names an edited type, every file that failed (until it passes).
+- Cheap parts (unit lines, validators of one file) rotate by file: the quarter of a file is a hash of its path in the project modulo 4, so a quarter lies spread over all folders. One visit runs all its lines and rules. A quarter of the lines in every file would save 4.5 %.
+- Expensive parts (slow lines, native tests, mutants) rotate one by one inside a file: hash of type, method and text modulo 4, never the position. An edited method runs all of its own.
+- Rules that look across files (duplicates, dependency cycles, project and folder rules) run every time, they are cheap (32 ms for duplicates of 50 files).
+- `obj/Tests.turn` per project holds the turn. It moves on only when the run ended and nothing failed, and only when it still holds the turn the run started with. Another strict.exe makes every file due, then no file counts as edited and each run does a quarter of all.
+- A file is still passed or not passed: `.strictbinary` and `.validated` are written only after its whole cheap part ran. Expensive parts keep which quarters passed beside the hash of the content and of strict.exe, a change clears all four.
+- Output, always: `Quarter 2 of 4: 12 edited or direct, 77 of 306 others ran, 229 still due, oldest result 3 runs (2 h) old`. Kept results are never printed as passed now.
+- `full`, `strict test <folder> native`, the install gate and CI run all four quarters.
+- Tests before it counts as done: 4 runs cover each file, line, mutant and rule exactly once; a fault planted anywhere is found within 4 runs; inserted, removed and reordered lines lose nothing; a stopped or failed run repeats its quarter; two runs at once lose no quarter. Measure: share of planted faults already found in the first run at 25 % and at 10 %, next to the time saved.
+- Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later.
+
+## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
+- A Strict program of its own (not in strict.exe, so it adds no code there): `strict Runtime/Cost/TestValue.strict <folder>`. It looks only at lines from 50 ms and files whose mutation run takes 3 s or more: 25 of 1986 sampled lines, 60 % of the execution time.
+- For each of them it runs every mutant of the methods the line reaches against each test alone once and keeps which tests kill which mutant (today the run stops at the first). Then: killed by this line alone, or also by others; the same with the line's largest number at a tenth.
+- A line is never called unneeded by mutants alone:
+  - Files that are not mutated (Compiler, Bytecode, Runtime, NeuralNetworks, base types) can only get keep, reduce or move, unless faults planted in the code generator are also caught by another test.
+  - Native tests: compare the runtime functions and emitted instructions each test reaches, a test that alone reaches one stays.
+  - A line that came with a fix (`git log -S`, the commit also changed production code) stays unless another test fails with that fix taken out.
+- One line per test: time, what it catches alone, the commit it came with, and keep, reduce, move to the VM or a unit test, or remove. The owner decides.
+- Validators: time and number of real reports per rule. The rules stay, an expensive one is made cheaper: most parse the same file again, one shared parsed body serves all.
+
 # State (2026-12-02 night, paused)
 Paused with a clean tree, `strict.exe` the staged self-build of cc8fb8a4, nothing pushed. Done tonight: reuse misses read the cycle counter only while learning (cc720910), methods reaching themselves through their own type are reused (b32f5e77), reuse takes purity and sealing from the whole module so Ben's `Evaluator.Evaluate` qualifies (cc8fb8a4, strict.exe 40 -> 209 reused methods at equal emission time; Ben's agent measures practice), regex threads keep captures apart (fa81fcbd) and a capture-free start scan (348246f0), regex FindAll over 48 KB natively 820 -> about 260 ms; scratch-run timings against `python -c` are in performance.md. Left: the root-type methods `Text.Repeat`, `Byte.Hex`, `Byte.from(hex)`, `Number.Bytes` wait for the owner; the 32-bit member layout (memory model step 3) waits until the GPU is free, its GPU paths cannot be checked before; plain lists as reuse keys wait for a workload. Bugs from other repos come through the coordinator.
 

@@ -2,6 +2,14 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-18
+- Where the time of checks and tests goes (120 random files of which 105 were read, one process each, 12 threads, one run; folder-wide runs are still missing):
+  - One file: 1.15 s with all its test lines, 0.53 s when its result is stored. Of the 1.15 s the unit lines take 0.043, slow lines 0.025, test code generation 0.045, linking 0.124 s. Native tests are not part of it. Packages: Compiler 2.05, Bytecode 1.26, Runtime 1.12, Validators 1.11, NeuralNetworks 0.90, Examples 0.41 s.
+  - 1986 test lines take 7.2 s: the 10 slowest 40 %, 30 63 %, 100 83 %. 25 lines need 50 ms or more, together 60 %.
+  - Mutation: 23 files, 1460 mutants, 29.4 s, 8.3 s of it fixed cost; `Regex` 7.5 s.
+  - A leaf file after an edit 0.39 s (stored 0.28), a file that uses an edited type 1.06 s (stored 0.35).
+  - Validators, native and one after another, 50 files of `Compiler/MlirValues`: names and types 1.51 s, `SureChecks` 0.53, `TypeValidator`, `LoopMethods` and `Inlines` 0.50 each, `ComposedMembers` 0.49, `ConstantRules` 0.44, `MagicNumbers` 0.33, the others under 0.15; preparing them 1.6 s.
+  - An edit of the last 14 days makes 181 files of Strict stale on average (DeltaEngine 60, Ben 93, Solver 91), 7 to 11 of them name the edited type. A median commit: 318 stale, 12 edited or direct (DeltaEngine 48 and 11, Ben 117 and 11, Solver 129 and 14).
+  - Growth since 2026-11-15: files 1.67, lines 1.75, test lines 1.48, slow methods 3.1 times.
 - `strict run` checks the program and the types it links like a build does (local, 12 and 5 runs alternating): a warm start stays at 65 to 78 ms, with three packages 135 ms. The first run after an edit of a used type 282 to 298 ms from a project folder, 278 to 435 ms inside this repository, where the 23 base and package files count as own sources. `strict.exe` grows by 0.5 %.
 - Dictionaries on the Strict VM are hashed (`ValueSearch.KeyCandidate` and `ReplacePair`, the runtime attaches the index of compiled dictionaries to the pair list from 32 pairs on): `strict run`, number keys, `key is in table` plus `table(key)` for the last of 4000 keys 76 to 81 us to 2.5 to 2.9 us, filling 4000 keys 19 to 21 us to 1.9 us per key. 128 keys 4.4 to 4.8 us to 2.4 to 2.9 us, up to 24 keys the same within 5 %. 72,000 random sets, removals and copies 9.6 to 3.5 s. Unit tests with small tables (best of 5, A B): Ben `Search/Bank` 631 to 609 ms, `Asking/SeedLower` 839 to 821 ms, Solver `Language/PythonClass` (best of 3) 420 to 371 ms.
 
