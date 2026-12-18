@@ -65,7 +65,8 @@ Emit(base Text, root Text) Text
 	ready = Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
 	cached = module.memory.Kept(module.Cached)
-	ready
+	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
+	isShipped then ShortPaths(ready, TypeSource.Root).Shorten else ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
 	built = Compile(path, root, true, isCounting, sources, emission)
 	if built is not Error
@@ -185,7 +186,7 @@ CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	NativeBuild(false).CrossBuild("obj/output/missing", "module {}", Toolchain.OnWindows, false) is not Error
 	if Target is not Platform.Windows or isCounting or isCrossing is false
 		return
-	File(base + ".linux.mlir").Write(Mlir(program, tools.root, Platform.Linux))
+	File(base + ".linux.mlir").Write(Mlir(ShortPaths(program, TypeSource.Root).Shorten, tools.root, Platform.Linux))
 	crossed = LinuxBuild(tools).Build(base)
 	logger.Log(crossed)
 	if crossed.StartsWith(builtText) is false

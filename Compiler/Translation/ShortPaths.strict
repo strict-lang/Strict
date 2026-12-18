@@ -1,0 +1,37 @@
+has program Text
+has folder Text
+constant start = "  llvm.mlir.global internal constant @"
+constant placed = start + "wA_B_0(\"A.B\\00C:/s/A.strict\\001\\00\") : !llvm.array<22 x i8>\n"
+constant short = placed.Replace("C:/s/", "").Replace("22", "17")
+constant Sample = ShortPaths(placed + "  b \"C:/s/c\"\n" + placed, "C:/s")
+constant twice = start + "sA_0(\"C:/s/A C:/s/B\") : !llvm.array<13 x i8>\n"
+Shorten Text
+	Sample.Shorten is short + "  b \"C:/s/c\"\n" + short
+	ShortPaths(twice, "C:/s").Shorten is twice.Replace("C:/s/", "").Replace("13", "3")
+	ShortPaths("./a", ".").Shorten is "./a"
+	if folder is "."
+		return program
+	parts = program.Split(folder + "/")
+	mutable texts = List(Mutable(Text)) + parts.First
+	mutable removed = 0
+	for Range(1, parts.Length)
+		removed = removed > 0 or IsPlace(parts(value - 1)) then removed + folder.Length + 1 else 0
+		texts.Add(removed > 0 then Resize(parts(value), removed) else folder + "/" + parts(value))
+		removed = "\n" is in parts(value) then 0 else removed
+	Text.Combine(texts, "")
+IsPlace(before Text) Boolean
+	Sample.IsPlace("a\n" + start + "wA_B_0(\"A.B\\00")
+	Sample.IsPlace(start + "sA(\"") and Sample.IsPlace(start + "cA(\"") is false
+	Sample.IsPlace(start + "wA(\"\n  b \"") is false
+	line = before.Substring(before.LastIndexOf("\n") + 1)
+	line.StartsWith(start + "w") or line.StartsWith(start + "s")
+Resize(part Text, removed Number) Text
+	Sample.Resize("A : !llvm.array<13 x i8>\nb<9 x c", 10) is "A : !llvm.array<3 x i8>\nb<9 x c"
+	Sample.Resize("A ", 5) is "A "
+	end = part.IndexOf("\n")
+	if end < 0
+		return part
+	line = part.Substring(0, end)
+	at = line.LastIndexOf("<") + 1
+	size = line.Substring(at, line.LastIndexOf(" x ") - at) to Number
+	line.Substring(0, at) + (size - removed) + part.Substring(at + (size to Text).Length)
