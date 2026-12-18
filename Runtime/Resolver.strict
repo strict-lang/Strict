@@ -18,6 +18,7 @@ constant ElementStore = InstructionEntry.Named(InstructionType.StoreRegisterToVa
 constant Built = InstructionEntry(InstructionEntry.Invoke(5, Machine.Five.texts, List(Number) + 4, -1), payload = (5, -1, -2, 1, -4, -3, 1, 4, 0, Native, 1, 1), Target = 9)
 constant byteBuilt = InstructionEntry(Natives.NewShape.entry, texts = ("Strict/Byte", "from", "Strict/Byte", "number"), payload = (5, -1, -2, 1, -4, -3, 1, 4, 0, Native, 1, 1))
 constant CopyingTriple = InstructionEntry(RecordCopy.FusedCall, payload = (5, -1, -2, 1, -4, -3, 1, 4, 1, 7, Native, 1, 1))
+constant storedAtMember = List(InstructionEntry) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "list(b)")
 constant noEnds = Dictionary(Text, Number)
 constant storingSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
 constant Sample = MethodEntry("Run", List(MemberEntry), "None", storingSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
@@ -47,12 +48,13 @@ Methods(type TypeEntry) List(MethodEntry)
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + Sample)).First.Name is "Run"
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + Sample)).First.declaredType is "None"
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)).Length is 1
-	Doubling.Methods(Machine.Doubler).First.Slots is 9
+	Doubling.Methods(Machine.Doubler).First.Slots is (9)
 	for type.methods
 		method = MethodEntry(value, instructions = RecordCopy(types, value.instructions).Fused)
-		names = Slots(type, method)
+		reads = Reads(type, method)
+		names = Slots(type, method, reads)
 		scratch = names.Length + LoadReuse(method.instructions).RegisterCount
-		MethodEntry(method, instructions = Instructions(method, names, scratch), Slots = scratch + 1)
+		MethodEntry(method, instructions = Instructions(method, names, scratch), Slots = List(Number) + (scratch + 1) + reads)
 Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEntry)
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).Last.payload.Last is 6
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).First.payload.Length is 3
@@ -152,12 +154,26 @@ Position(type TypeEntry) Number
 		if value.Name is type.Name
 			return index
 	Number.NotFound
-Slots(type TypeEntry, method MethodEntry) Texts
-	Doubling.Slots(Storage.Pair, Sample) is Specials + ("logger", "b", "a", "list")
-	Doubling.Slots(Machine.Doubler, MethodEntry.Logged) is Specials + "logger"
-	mutable names = List(Mutable(Text)) + Specials
+Reads(type TypeEntry, method MethodEntry) Numbers
+	Doubling.Reads(Machine.Paired, MethodEntry(Sample, instructions = Machine.Reading)) is (1)
+	Doubling.Reads(Machine.Paired, Sample).Length is 0
+	Doubling.Reads(Machine.Paired, MethodEntry(Sample, Name = Implicit.From)) is (0, 1)
+	Doubling.Reads(Machine.Paired, MethodEntry(Sample, instructions = storedAtMember)) is (1)
+	mutable used = List(Mutable(Text))
+	for method.instructions
+		used.Add(Local(value))
+		if value.kind is InstructionType.StoreRegisterToVariable
+			used = used + PayloadDecoder(value).ElementParts
 	for type.members
-		names.Add(value.Name)
+		if method.Name is Implicit.From or value.Name is in used
+			index
+Slots(type TypeEntry, method MethodEntry, reads Numbers) Texts
+	Doubling.Slots(Machine.Paired, Sample, (0, 1)) is Specials + ("logger", "b", "a", "list")
+	Doubling.Slots(Machine.Paired, Sample, List(Number)) is Specials + ("a", "list")
+	Doubling.Slots(Machine.Doubler, MethodEntry.Logged, List(Number)) is Specials + "logger"
+	mutable names = List(Mutable(Text)) + Specials
+	for reads
+		names.Add(type.members(value).Name)
 	for method.parameters
 		names.Add(value.Name)
 	for method.instructions
@@ -183,26 +199,14 @@ Allot(entry InstructionEntry, names Texts) InstructionEntry
 	Doubling.Allot(InstructionEntry.LoadNumber(0, 7), Specials).payload is (0, 1, 7)
 	local = Local(entry)
 	if local is ""
-		return Decode(entry)
+		return PayloadNumber(entry).Decoded
 	kind = entry.kind
 	slot = Slot(local, names)
 	if kind is InstructionType.StoreConstantToVariable or kind is InstructionType.CheckError
-		return Decode(InstructionEntry(kind, entry.texts, entry.payload + slot, entry.line))
+		return PayloadNumber(InstructionEntry(kind, entry.texts, entry.payload + slot, entry.line)).Decoded
 	payload = entry.payload
 	start = kind is InstructionType.IndexCall then (payload(0), payload(1)) else List(Number) + payload(0)
 	InstructionEntry(kind, entry.texts, start + slot + Element(entry, names), entry.line)
-Decode(entry InstructionEntry) InstructionEntry
-	Doubling.Decode(InstructionEntry.LoadNumber(0, 1.5)).payload is (0, 1, 1.5)
-	Doubling.Decode(InstructionEntry.LoadNumber(0, 7)).payload is (0, 1, 7)
-	Doubling.Decode(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "a")).payload is (1, 0.5, -1, 0)
-	at = entry.kind is InstructionType.LoadConstantToRegister then 1 else 0
-	if (at is 1 or entry.kind is InstructionType.StoreConstantToVariable) is false or entry.payload(at) is not 3
-		return entry
-	number = PayloadNumber(entry).Double(at + 1)
-	mutable payload = at is 1 then (entry.payload(0), 1, number) else (1, number)
-	for Range(at + 9, entry.payload.Length)
-		payload = payload + entry.payload(value)
-	InstructionEntry(entry.kind, entry.texts, payload, entry.line)
 Element(entry InstructionEntry, names Texts) Numbers
 	Doubling.Element(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "a(1)"), Specials).Length is 0
 	Doubling.Element(Sample.instructions(1), Specials).Length is 0

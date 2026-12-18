@@ -2,7 +2,7 @@ has Name Text
 has parameters List(MemberEntry)
 has declaredType Text
 has instructions List(InstructionEntry)
-has Slots = 0
+has Slots = List(Number)
 constant PrintHi = InstructionEntry(InstructionType.Print, "Hi", (-1, 0), 3)
 constant GoCall = InstructionEntry.Invoke(0, ("Strict/B", "Go", "None"), List(Number), -1)
 constant Converting = MethodEntry("Run", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/Digit", "to", "Strict/Text"), List(Number), -1))

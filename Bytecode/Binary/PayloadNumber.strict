@@ -5,6 +5,18 @@ At(position Number) Number
 	PayloadNumber(InstructionEntry.LoadNumber(0, 7)).At(1) is 7
 	PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).At(1) is 1.5
 	entry.payload(position) is 1 then entry.payload(position + 1) else Double(position + 1)
+Decoded InstructionEntry
+	PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).Decoded.payload is (0, 1, 1.5)
+	PayloadNumber(InstructionEntry.LoadNumber(0, 7)).Decoded.payload is (0, 1, 7)
+	PayloadNumber(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "a")).Decoded.payload is (1, 0.5, -1, 0)
+	at = entry.kind is InstructionType.LoadConstantToRegister then 1 else 0
+	if (at is 1 or entry.kind is InstructionType.StoreConstantToVariable) is false or entry.payload(at) is not 3
+		return entry
+	number = Double(at + 1)
+	mutable payload = at is 1 then (entry.payload(0), 1, number) else (1, number)
+	for Range(at + 9, entry.payload.Length)
+		payload = payload + entry.payload(value)
+	InstructionEntry(entry.kind, entry.texts, payload, entry.line)
 Double(position Number) Number
 	PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).Double(2) is 1.5
 	PayloadNumber(InstructionEntry.LoadNumber(0, -1000)).Double(2) is -1000

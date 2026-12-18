@@ -8,7 +8,7 @@ VM constants are cached per `Machine`: a getter runs on first use and its result
 
 `Rotation` decides which files of a big folder run this time (README "Command line"): `StaleCause` tells from the sources recorded at the last pass why a file is stale (edited, names an edited type, unknown, or only reached through other types or by another strict.exe), `QuarterTurn` keeps the turn in `<folder>/obj/Tests.turn` and `Checks.turn`, which moves on only when a run finished. A failed test deletes the `.strictbinary`, so the file counts as unknown and runs every time until it passes. `strict run Runtime/Rotation/CheckTurns.strict` checks all of it with the real command.
 
-`strict run Runtime/CheckTests.strict` checks deadlines, Slow selection and fixture exclusion, `strict run Runtime/CheckFrames.strict` frame initialization speed.
+`strict run Runtime/Core/CheckTests.strict` checks deadlines, Slow selection and fixture exclusion, `strict run Runtime/Core/CheckFrames.strict` frame initialization speed.
 
 ## What a slow test is worth
 `strict run Runtime/Cost/TestValue.strict <files>` lists every test line that takes 50 ms or more on the VM and says what the file would lose without it. It mutates a copy of the file with and without the line (and with a tenth of its largest number) in `obj/Worth` and compares the survivors: keep (it alone catches these mutants, or it is the only test of a method), reduce (a tenth catches the same, or its time keeps mutants away from a method) or undecided, with the commit that brought the line. It changes no source. Undecided is not unneeded: `Regex` line 53 catches no mutant alone, it came with a fix of an O(n^2) search.

@@ -25,6 +25,7 @@ constant Starting = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Str
 constant Reading = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "b"), InstructionEntry.Return(0))
 constant Read = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", Reading)
 constant Defaulting = Machine(Resolver(List(TypeEntry) + TypeEntry("Strict/Pair", Paired.members, (Starting, Read))).Resolved)
+constant readingSeven = MethodEntry(TwiceMethod, Slots = (9, 1))
 constant strictList = "Strict/List"
 IsCompleted(typeName Text, arguments List(VmValue)) Boolean
 	result = ProgramRun(value).Result(typeName, arguments)
@@ -80,15 +81,19 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 	Hello.Bound(Doubler, VmValue.None, Defaulted, List(VmValue), VmValue.None).Last.number is 7
 	Frame.Doubling.Bound(Doubler, VmValue.None, Frame.Twice.method, List(VmValue), VmValue.None).Length is 9
 	Hello.Bound(Texts, VmValue.OfText("ab"), Doubler.methods.First, List(VmValue), VmValue.None).Last.text is "ab"
-	start = Frame.MembersSlot + type.members.Length
+	Hello.Bound(Wrapper, VmValue.None, readingSeven, List(VmValue), VmValue.None)(Frame.MembersSlot).number is 7
+	isWhole = method.Slots.Length is 0
+	start = Frame.MembersSlot + (isWhole then type.members.Length else method.Slots.Length - 1)
 	end = start + method.parameters.Length
-	mode = type.members.Length is 0 then 0 else Ownership(type, instance.kind)
+	mode = start is Frame.MembersSlot then 0 else Ownership(type, instance.kind)
 	empty = VmValue.None
 	indexed = end > start then CallIndex(method, arguments) else empty
-	for end.Maximum(method.Slots)
+	for isWhole then end else end.Maximum(method.Slots.First)
 		head = index < 2 then instance else index is Index then indexed else empty
 		arg = index >= start and index < end then Argument(method, arguments, index - start) else empty
-		index < Frame.MembersSlot then head else index < start then Member(type, instance, index, mode, prototype) else arg
+		isMember = index >= Frame.MembersSlot and index < start
+		slot = isMember and isWhole is false then Frame.MembersSlot + method.Slots(index - Frame.IndexSlot) else index
+		isMember then Member(type, instance, slot, mode, prototype) else index < Frame.MembersSlot then head else arg
 Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
 	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, VmValue.None).number is 7

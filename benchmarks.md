@@ -2,6 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-18
+- Game rules on the Strict VM (DeltaEngine `CaptureTheFlagProcessor(Teams).Advance(309, 3)` with `strict -c`, c3f38104 against the working tree, A B A B, 4 rounds of 3): 1.97 to 1.68 s (medians). A call binds only the members and constants the method reads (about 12 %, `Resolver.Reads`), `Clamp` and `Minimum` and `Maximum` of a list of numbers are computed directly (about 3 %). A self-build stays at 12 s, its module byte-identical.
 - A quarter per run after a new `strict.exe`, four runs against one run of everything (single runs, another program was using part of the machine): `check Compiler` 10.9, 25.3, 9.8 and 8.6 s against 30.5 s, the fifth run 1.2 s. Tests only: NeuralNetworks 3.1, 1.6, 1.8 and 2.2 s against 6.3 s, Examples 1.6, 1.2, 0.9 and 1.5 s against 2.6 s, Math 1.4, 1.1, 1.7 and 1.1 s against 0.9 s (so up to 50 files run whole).
 - 40 planted faults in files at least two others use (278 files of 9 packages): 29 were noticed by a test, all 29 in the first run by the edited file or one that names it. The quarter alone would have found 32 % of them in the first run, a tenth 13 %.
 - DeltaEngine `CaptureTheFlagProcessor(Teams).Advance(309, 3)` on the Strict VM (9 units, installed 5524bdc8 against the build of 2026-12-17 21:10 from before hashed dictionaries, A B A B, 4 runs each): 2.18 to 2.35 s against 2.30 to 2.70 s, 8 % faster.

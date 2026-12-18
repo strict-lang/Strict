@@ -51,8 +51,7 @@ Target(call Invocation) Numbers
 	if Hosted(call).IsHosted and IsSourceRun(call) is false
 		return (Resolver.Hosting, 0, 0)
 	isText = call.TypeName is "Strict/Text" and call.MethodName is in Natives.TextMethods
-	isNumber = call.TypeName is "Strict/Number" and call.MethodName is in HostedMath.NumberMethods
-	if isNumber then IsSourceRun(call) is false else false
+	if HostedMath(call).IsNumeric then IsSourceRun(call) is false else false
 		return (Resolver.Computing, 0, 0)
 	IsSearch(call) then (Resolver.Native, 0, 0) else isText then (Resolver.Searching, 0, 0) else Call(call)
 IsSearch(call Invocation) Boolean
@@ -65,11 +64,12 @@ IsSourceRun(call Invocation) Boolean
 	jsonOnly.IsSourceRun(HostedJson.Getting)
 	Doubling.IsSourceRun(Hosted.SystemCall) is false
 	placeholding.IsSourceRun(Hosted.SystemCall) is false and Leading.IsSourceRun(Hosted.SystemCall) is false
+	Routes(List(TypeEntry) + TypeEntry("List", List(MemberEntry), List(MethodEntry))).IsSourceRun(HostedMath.Largest)
 	Computing.IsSourceRun(Hosted.SystemCall) and Unnamed.IsSourceRun(Hosted.SystemCall)
 	type = Natives(types).TypeOf(call.TypeName)
 	method = type.Chosen(call.MethodName, call.Count, call.ReturnType, call.ParameterNames)
 	isPlaceholder = method >= 0 and IsPlaceholder(type.methods(method))
-	TypeEntry.ShortName(call.TypeName) is TypeEntry.ShortName(types.First.Name) and isPlaceholder is false
+	TypeEntry.Base(call.TypeName) is TypeEntry.Base(types.First.Name) and isPlaceholder is false
 IsPlaceholder(method MethodEntry) Boolean
 	Doubling.IsPlaceholder(InlineRules.Placeholder) and Doubling.IsPlaceholder(Constructing)
 	Doubling.IsPlaceholder(InlineRules.Adding) is false and Doubling.IsPlaceholder(Reading) is false

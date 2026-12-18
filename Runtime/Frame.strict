@@ -152,7 +152,8 @@ Trace(error VmValue, position Number, slots List(VmValue)) VmValue
 	isShown = traces.Length < 2 and slots.Length > MembersSlot and owner is in machine.places
 	resolved = owner is in machine.sources then machine.sources(owner) else TypeSource.Resolve(owner, machine.folder)
 	rest = isShown then slots.Slice(MembersSlot, slots.Length - MembersSlot) else List(VmValue)
-	start = isShown then machine.types(machine.places(owner)).members.Length else -1
+	bound = method.Slots.Length - 1
+	start = bound < 0 and isShown then machine.types(machine.places(owner)).members.Length else bound
 	trace = TraceEntry(method, owner, start).Trace(rest, resolved, method.instructions(position).line)
 	isRepeated = traces.Length > 0 and traces.Last is trace
 	traced = isRepeated then error.items(1) else VmValue.OfList(Invocation.Keep(traces, trace))

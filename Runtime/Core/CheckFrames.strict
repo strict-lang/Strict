@@ -1,4 +1,4 @@
-constant sourceHead = ("has logger", "Run Number", "	let method = MethodEntry(Frame.Twice.method, Slots = 32)", "	let started = Process.Elapsed")
+constant sourceHead = ("has logger", "Run Number", "	let method = MethodEntry(Frame.Twice.method, Slots = (32))", "	let started = Process.Elapsed")
 constant sourceLoop = ("	for 10000", "		let slots = Frame.Doubling.Bound(Machine.Doubler, VmValue.OfNumber(index), method, List(VmValue), VmValue.None)")
 constant sourceCheck = ("		if (slots.Length is not 32) or (slots.First.number is not index)", "			return 1", "	let elapsed = Process.Elapsed - started")
 constant sourceTail = ("	logger.Log(\"Initialized 10,000 frames in \" + elapsed * 1000 + \" ms\")", "	elapsed < 0.02 then 0 else 2")
@@ -10,14 +10,14 @@ Run Number
 Check(folder Text) slow
 	source = folder + "/FrameBudget.strict"
 	isWindows = Process.OperatingSystem is "Windows"
-	extension = isWindows then ".exe" else ""
+	program = isWindows then "/Release/Windows/FrameBudget.exe" else "/FrameBudget"
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	File(source).Write(sourceHead + sourceLoop + sourceCheck + sourceTail)
 	built = Process.RunTool("strict", "build " + source + (isWindows then " windows" else ""))
 	if built.exitCode is not 0
 		return Error(built.Output + built.error)
-	ran = Process.RunTool(folder + "/FrameBudget" + extension, "")
+	ran = Process.RunTool(folder + program, "")
 	logger.Log(ran.Output.Trim)
 	if ran.exitCode is not 0
 		return Error("FrameBudgetFailed: " + ran.exitCode + "\n" + ran.Output + ran.error)
