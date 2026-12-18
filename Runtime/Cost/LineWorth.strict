@@ -1,0 +1,95 @@
+has lines Texts
+has line Number
+constant Sample = LineWorth(("has number", "Twice Number", "	Doubler(2).Twice is 4", "	Doubler(1500).Twice is 3000", "	number * 2"), 4)
+constant passed = "Test passed: Doubler(2).Twice is 4 in Twice at A/Doubler.strict:line 3 (0.06 ms)"
+constant slower = "Test passed: Doubler(1500).Twice is 3000 in Twice at A/Doubler.strict:line 4 (61.2 ms)"
+constant survived = "A/Doubler.strict:line 5: MutationSurvived: Twice: replaced * with / kept passing all tests, improve the tests!"
+constant tooLate = "its tests fail or take over "
+constant late = "A/Doubler.strict: Twice, Half not mutated, its tests fail or take over 1s"
+constant untested = "A/Doubler.strict: Twice not mutated, native or not used by a test on the VM"
+constant only = "keep, it is the only test of "
+constant placed = ":line "
+constant marker = ": MutationSurvived: "
+constant undecided = "catches no mutant alone, decide by what it came with: "
+constant tenth = "reduce, a tenth of its largest number catches the same: "
+constant blocking = "reduce, its time keeps mutants away from "
+constant NotMeasured = "not measured, not mutated"
+Code Text
+	Sample.Code is "Doubler(1500).Twice is 3000"
+	lines(line - 1).Trim
+Without Texts
+	Sample.Without is ("has number", "Twice Number", "	Doubler(2).Twice is 4", "	number * 2")
+	lines.Slice(0, line - 1) + lines.Slice(line, lines.Length - line)
+Reduced Texts
+	Sample.Reduced(3) is "	Doubler(1500).Twice is 300"
+	LineWorth(Sample, line = 3).Reduced.Length is 0
+	largest = Largest
+	if largest < 100
+		return List(Text)
+	mutable reduced = lines
+	reduced(line - 1) = lines(line - 1).Replace(largest to Text, (largest / 10).Floor to Text)
+	reduced
+Largest Number
+	Sample.Largest is 3000
+	mutable largest = 0
+	for Tokenizer(Code).Tokens
+		largest = (Tokenizer.IsDigit(value(0)) then value to Number else 0).Maximum(largest)
+	largest
+Slow(output Texts, limit Number) Numbers
+	LineWorth.Slow((passed, slower, survived), 50) is (4)
+	for output
+		if value.StartsWith("Test passed: ") and Time(value) >= limit
+			At(value)
+Time(text Text) Number
+	LineWorth.Time(passed) is 0.06 and LineWorth.Time(slower) is 61.2 and LineWorth.Time("Test passed: x") is 0
+	start = text.LastIndexOf(" (")
+	start < 0 or text.EndsWith(" ms)") is false then 0 else text.Substring(start + 2, text.Length - start - 6) to Number
+At(text Text) Number
+	LineWorth.At(slower) is 4 and LineWorth.At(survived) is 5
+	text.Substring(text.LastIndexOf(placed) + placed.Length).Split(" ").First.Replace(":", "") to Number
+Survivors(output Texts, isCut Boolean) Texts
+	Sample.Survivors((passed, survived), false) is ("5 Twice: replaced * with /")
+	Sample.Survivors((passed, survived), true) is ("6 Twice: replaced * with /")
+	for output
+		start = value.IndexOf(marker)
+		if start >= 0
+			at = At(value.Substring(0, start))
+			shifted = isCut and at >= line then at + 1 else at
+			(shifted to Text) + " " + value.Substring(start + marker.Length).Split(" kept passing").First
+IsMeasured(output Texts) Boolean
+	LineWorth.IsMeasured(List(Text) + "A.strict: 4 mutants in 1 method: 4 killed, 0 survived")
+	LineWorth.IsMeasured(List(Text) + "A.strict: 0 mutants in 0 methods: 0 killed, 0 survived") is false
+	LineWorth.IsMeasured(List(Text) + passed) is false
+	for output
+		if value.IndexOf(" mutants in ") > 0
+			return value.IndexOf(": 0 mutants in ") < 0
+	false
+FindSkipped(output Texts, reason = "") Texts
+	LineWorth.FindSkipped((passed, late, untested), tooLate) is ("Twice", "Half")
+	LineWorth.FindSkipped((passed, late, untested)) is ("Twice", "Half", "Twice")
+	mutable skipped = List(Text)
+	for output
+		at = value.IndexOf(" not mutated, " + reason)
+		if at > 0
+			skipped = skipped + value.Substring(0, at).Split(": ").Last.Split(", ")
+	skipped
+Block(whole Texts, cut Texts) Text
+	LineWorth.Block(List(Text) + late, List(Text) + passed) is blocking + "Twice, Half"
+	LineWorth.Block(List(Text) + late, List(Text) + late) is NotMeasured + ": Twice, Half"
+	LineWorth.Block(List(Text) + passed, List(Text) + passed) is ""
+	LineWorth.Block(List(Text) + passed, List(Text) + untested) is only + "Twice"
+	LineWorth.Block(List(Text) + untested, List(Text) + untested) is ""
+	freed = FindSkipped(whole, tooLate) - FindSkipped(cut, tooLate)
+	lost = FindSkipped(cut) - FindSkipped(whole)
+	if lost.Length > 0
+		return only + Text.Combine(lost, ", ")
+	if freed.Length > 0
+		return blocking + Text.Combine(freed, ", ")
+	still = FindSkipped(cut, tooLate)
+	still.Length is 0 then "" else NotMeasured + ": " + Text.Combine(still, ", ")
+Verdict(alone Texts, reduced Texts, commit Text) Text
+	LineWorth.Verdict(("5 a", "6 b"), List(Text), "") is "keep, it alone catches 5 a; 6 b"
+	LineWorth.Verdict("5 a", "5 a", "") is tenth + "5 a"
+	LineWorth.Verdict(List(Text), List(Text), "1a2b Fix") is undecided + "1a2b Fix"
+	caught = (reduced is alone then tenth else "keep, it alone catches ") + Text.Combine(alone, "; ")
+	alone.Length is 0 then undecided + commit else caught

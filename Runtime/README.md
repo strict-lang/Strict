@@ -8,6 +8,9 @@ VM constants are cached per `Machine`: a getter runs on first use and its result
 
 `strict run Runtime/CheckTests.strict` checks deadlines, Slow selection and fixture exclusion, `strict run Runtime/CheckFrames.strict` frame initialization speed.
 
+## What a slow test is worth
+`strict run Runtime/Cost/TestValue.strict <files>` lists every test line that takes 50 ms or more on the VM and says what the file would lose without it. It mutates a copy of the file with and without the line (and with a tenth of its largest number) in `obj/Worth` and compares the survivors: keep (it alone catches these mutants, or it is the only test of a method), reduce (a tenth catches the same, or its time keeps mutants away from a method) or undecided, with the commit that brought the line. It changes no source. Undecided is not unneeded: `Regex` line 53 catches no mutant alone, it came with a fix of an O(n^2) search.
+
 ## Coordinator
 One process per OS user (`strict coordinator`) admits GPU and memory jobs. Its port is in `%LOCALAPPDATA%/Strict/coordinator` on Windows and `~/.cache/strict/coordinator` elsewhere, and it also listens on `Peers.Port` when that port is free. A program sends `need`, `holding`, `progress` and `done`; the coordinator answers `go`, `wait`, `free`, `exit` or `refused`. `fit` asks the same admission without taking the machine. `run` executes a command in the same folder and returns its exit code. `STRICT_MACHINE_RAM` and `STRICT_MACHINE_VRAM` replace the measured totals. `strict status` prints the running job. If the coordinator is not there, programs keep the `MachineUse` check and the GPU lock. `Admission` is the decision, with no sockets.
 

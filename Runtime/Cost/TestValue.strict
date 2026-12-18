@@ -1,0 +1,46 @@
+has logger
+constant slowest = 50
+constant runSeconds = 600
+constant place = "obj/Worth/"
+Run(arguments Texts)
+	for arguments
+		Report(value, Slow(value))
+Slow(path Text) Numbers slow
+	TestValue.Slow("Math/Missing.strict").Length is 0
+	LineWorth.Slow(Test(path, "full"), slowest)
+Test(path Text, mode Text) Texts slow
+	TestValue.Test("Math/Missing.strict", "unit").Length > 0
+	Process.RunTool("strict", "test " + path + " " + mode, runSeconds).Output.Lines
+Report(path Text, slow Numbers) slow
+	lines = File(path).ReadLines
+	logger.Log(path + ": " + slow.Length + " test lines from " + slowest + " ms")
+	whole = slow.Length is 0 then List(Text) else Mutate(path, "whole", lines)
+	for slow
+		logger.Log(path + ":line " + value + ": " + LineWorth(lines, value).Code)
+		logger.Log("\t" + Judge(path, LineWorth(lines, value), whole))
+Judge(path Text, worth LineWorth, whole Texts) Text slow
+	TestValue.Judge("Math/Size.strict", LineWorth.Sample, List(Text)) is LineWorth.NotMeasured
+	if whole.Length is 0
+		return LineWorth.NotMeasured
+	cut = Mutate(path, "without" + worth.line, worth.Without)
+	blocked = LineWorth.Block(whole, cut)
+	if blocked is not "" or LineWorth.IsMeasured(cut) is false
+		return blocked is "" then LineWorth.NotMeasured else blocked
+	known = worth.Survivors(whole, false)
+	alone = worth.Survivors(cut, true) - known
+	smaller = alone.Length is 0 then List(Text) else Mutate(path, "reduced" + worth.line, worth.Reduced)
+	missed = LineWorth.IsMeasured(smaller) then worth.Survivors(smaller, false) - known else alone
+	LineWorth.Verdict(alone, alone - missed, Commit(path, worth.line))
+Mutate(path Text, name Text, lines Texts) Texts slow
+	TestValue.Mutate("Math/Size.strict", "empty", List(Text)).Length is 0
+	if lines.Length is 0
+		return lines
+	folder = place + Path(path).FileName.RemoveExtension.text + "/" + name
+	Directory.Create(folder)
+	copy = folder + "/" + Path(path).FileName.text
+	File(copy).Write(Text.Combine(lines, "\n"))
+	Test(copy, "mutations")
+Commit(path Text, line Number) Text slow
+	TestValue.Commit("Math/Missing.strict", 3) is ""
+	found = Process.RunTool("git", "log -L" + line + "," + line + ":" + path + " -s --format=\"%h %as %s\"").Output.Lines
+	found.Length is 0 then "" else found.Last

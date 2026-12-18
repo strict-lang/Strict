@@ -25,7 +25,7 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
-- A Strict program of its own (not in strict.exe, so it adds no code there): `strict Runtime/Cost/TestValue.strict <folder>`. It looks only at lines from 50 ms and files whose mutation run takes 3 s or more: 25 of 1986 sampled lines, 60 % of the execution time.
+- Built: `strict run Runtime/Cost/TestValue.strict <files>` (Runtime/README.md), the difference of two ordinary mutation runs with and without the line. Open: the list of all lines from 50 ms over all folders (needs RAM, and the install with b1156555, older versions judge comparisons with NaN wrongly), files whose mutation run takes 3 s or more, native tests.
 - For each of them it runs every mutant of the methods the line reaches against each test alone once and keeps which tests kill which mutant (today the run stops at the first). Then: killed by this line alone, or also by others; the same with the line's largest number at a tenth.
 - A line is never called unneeded by mutants alone:
   - Files that are not mutated (Compiler, Bytecode, Runtime, NeuralNetworks, base types) can only get keep, reduce or move, unless faults planted in the code generator are also caught by another test.
