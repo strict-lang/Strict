@@ -22,7 +22,7 @@ IsDirect Boolean
 	isUnpacked = choice.IsCollected is false and WholeKernel(function, position).IsKernel is false
 	isPlain and isUnpacked and choice.IsParallel
 Slot Texts
-	Doubling.Slot.First is "    %direct2 = llvm.alloca %one x !llvm.array<8 x f64> : (i64) -> !llvm.ptr"
+	Doubling.Slot.First is "    %direct2 = llvm.alloca %one x !llvm.array<6 x f64> : (i64) -> !llvm.ptr"
 	SerialCall(LoopSamples.Returned, 0).Slot.Length is 0
 	size = LoopReads(function, position).Names.Length
 	alloca = "    %direct" + position + " = llvm.alloca %one x !llvm.array<" + size + " x f64> : (i64) -> !llvm.ptr"

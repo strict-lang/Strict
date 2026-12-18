@@ -47,7 +47,7 @@ constant indent = IrText.Indent
 Snapshot Texts
 	doublingChoice.IsParallel and loggingChoice.IsParallel is false and randomizingChoice.IsParallel is false
 	timingChoice.IsParallel is false
-	Text.Combine(Doubling.Snapshot, " ") is "%p0 %p1 %r0 %r1 %r2 %v_index %v_value %v_forResult"
+	Text.Combine(Doubling.Snapshot, " ") is "%p0 %p1 %r0 %v_index %v_value %v_forResult"
 	LoopReads(function, position).Names
 Temp(suffix Text) Text
 	Doubling.Temp("pn") is "%t2pn"
@@ -95,7 +95,7 @@ Symbol Text
 Context(prefix = "p") Texts
 	Doubling.Context.Last is "    func.call @strict_rc_object(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	Doubling.Context("d").First is "    %t2dc = llvm.getelementptr %direct2[0]" + Slot
-	Doubling.Context("d").Last is "    llvm.store %t2dv7, %t2da7 : f64, !llvm.ptr"
+	Doubling.Context("d").Last is "    llvm.store %t2dv5, %t2da5 : f64, !llvm.ptr"
 	names = Snapshot
 	reduce = ParallelReduce(function, position)
 	slots = names.Length + (reduce.IsActive then 1 else 0)

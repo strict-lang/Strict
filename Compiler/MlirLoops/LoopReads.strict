@@ -33,7 +33,7 @@ IsMentioned(name Text, texts Texts) Boolean
 			return true
 	false
 Names Texts
-	Text.Combine(Doubling.Names, " ") is "%p0 %p1 %r0 %r1 %r2 %v_index %v_value %v_forResult"
+	Text.Combine(Doubling.Names, " ") is "%p0 %p1 %r0 %v_index %v_value %v_forResult"
 	mutable names = List(Mutable(Text))
 	for function.Parameters
 		names.Add("%p" + index)
@@ -41,4 +41,10 @@ Names Texts
 		names.Add("%r" + index)
 	for function.VariableNames
 		names.Add(IrText.ValuePrefix + value)
-	Keep(names)
+	live = LoopLive(function, position)
+	IsNamed then Keep(names) else LoopLive(live, opens = live.Opened).Keep(Keep(names))
+IsNamed Boolean
+	Doubling.IsNamed is false
+	LoopReads(PlaceSpans.Bytings, 2).IsNamed
+	LoopReads(WholeKernel.Kernel.function, WholeKernel.Kernel.position).IsNamed
+	WholeKernel(function, position).IsKernel or Layout(function).Pack(position) is 9

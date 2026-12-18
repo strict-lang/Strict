@@ -1,0 +1,47 @@
+has factor Number
+constant many = 10000
+constant Doubled = LoopCaptures(2)
+Carry(count Number) Numbers
+	Doubled.Carry(6) is (0, 0, 2, 2, 4, 4)
+	Doubled.Carry(many).Sum is 49990000
+	mutable last = factor
+	for Range(0, count)
+		if value % 2 is 0
+			last = value
+		last
+Choose(count Number, start Number) Numbers
+	Doubled.Choose(4, 5) is (49, 1, 49, 9)
+	Doubled.Choose(many, 5).Sum is 166666910000
+	shown = start + factor
+	for Range(0, count)
+		chosen = value % 2 is 0 then shown else value
+		chosen * chosen
+Rebind(count Number, start Number) Numbers
+	Doubled.Rebind(3, 1) is (7, 8, 9)
+	Doubled.Rebind(many, 1).Last is 10006
+	mutable first = start
+	first = first * 5 + factor
+	for Range(0, count)
+		first + value
+Rows(count Number) Numbers
+	Doubled.Rows(3) is (20, 56, 116)
+	Doubled.Rows(many).Last is 1200000008
+	for Range(0, count)
+		mutable total = 0
+		for 3
+			step = (outer.value + value) * factor
+			total = total + step * step
+		total
+Note(count Number) Texts
+	Doubled.Note(3) is ("2:0", "2:1", "2:2")
+	Doubled.Note(many).Last is "2:9999"
+	prefix = factor + ":"
+	for Range(0, count)
+		prefix + value
+Draw(count Number) Numbers
+	Doubled.Draw(10).Last is Doubled.Draw(2000)(9)
+	Doubled.Draw(2000).Last is Doubled.Draw(2001)(1999)
+	mutable random = PseudoRandom(factor)
+	for Range(0, count)
+		drawn = random.Next
+		drawn * drawn + factor

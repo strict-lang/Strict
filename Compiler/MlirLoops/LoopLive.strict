@@ -1,0 +1,96 @@
+has function EmitFunction
+has position Number
+has opens = List(Number)
+constant always = ("value", "index", "outer", "forResult")
+constant storing = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
+constant jumping = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+constant storeKept = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "kept")
+constant loadKept = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "kept")
+constant skip = (InstructionEntry.LoadNumber(3, 0), InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0))
+constant skipped = InstructionEntry.Jump(InstructionType.JumpEnd, 0)
+constant Always = Sample((InstructionEntry.LoadNumber(3, 0), storeKept, loadKept))
+constant Sometimes = Sample((skip + storeKept) + skipped + loadKept)
+constant Branched = Sample((skip + storeKept) + loadKept + skipped)
+constant Assigned = Sample(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "numbers"))
+constant Reading = LoadReuse(List(InstructionEntry))
+constant Nested = Sample((InstructionEntry.LoopBegin(3, -1), storeKept, InstructionEntry.Jump(InstructionType.LoopEnd, 2), loadKept))
+Sample(body List(InstructionEntry)) LoopLive
+	LoopLive.Sample(skip).opens is (-1, -1, -1, -1, -1)
+	method = MethodEntry(StepFacts.Doubled, instructions = (StepFacts.ValueLoop + body) + StepFacts.WrittenLoopEnd)
+	sampled = EmitFunction(StepFacts.Doubling, method = method)
+	LoopLive(sampled, 2, LoopLive(sampled, 2).Opened)
+Opened Numbers
+	Sometimes.opens is (-1, -1, -1, -1, -1, 5, -1, -1)
+	Nested.opens is (-1, -1, -1, -1, 4, -1, -1)
+	for Range(position, function.method.LoopEndOf(position))
+		Open(value)
+Open(at Number) Number
+	Sometimes.Open(7) is 5
+	Sometimes.Open(6) is -1
+	entry = function.method.instructions(at)
+	if entry.kind is not in (InstructionType.JumpEnd, InstructionType.LoopEnd)
+		return Number.NotFound
+	for Range(position + 1, at)
+		earlier = function.method.instructions(value)
+		isBegin = earlier.kind is InstructionType.LoopBegin and entry.kind is InstructionType.LoopEnd
+		if isBegin and function.method.LoopEndOf(value) is at or IsSkipping(earlier, entry)
+			return value
+	position
+IsSkipping(jump InstructionEntry, end InstructionEntry) Boolean
+	Always.IsSkipping(skip.Last, skipped)
+	Always.IsSkipping(skip.Last, InstructionEntry.Jump(InstructionType.JumpEnd, 1)) is false
+	isPair = jump.kind is in jumping and end.kind is InstructionType.JumpEnd
+	isPair and BranchFacts.JumpId(jump) is BranchFacts.JumpId(end)
+Keep(names Texts) Texts
+	Always.Keep(("%p0", "%r0", "%r1", "%r3", "%v_value", "%v_kept")) is ("%p0", "%r0", "%v_value")
+	Sometimes.Keep(("%r3", "%v_kept", "%v_numbers")) is ("%v_kept")
+	Branched.Keep(("%r2", "%r3", "%v_kept")) is ("%r2")
+	Nested.Keep(("%r3", "%v_kept")) is ("%r3", "%v_kept")
+	for names
+		variable = value.StartsWith(IrText.ValuePrefix) then value.Substring(3) else ""
+		isPlain = value.StartsWith("%p") or variable is in always
+		if isPlain or IsCopied(variable) is false and IsLive(variable, Register(value))
+			value
+Register(name Text) Number
+	Always.Register("%r12") is 12 and Always.Register("%p1") is -1
+	name.StartsWith("%r") then name.Substring(2) to Number else Number.NotFound
+IsCopied(variable Text) Boolean
+	Always.IsCopied("numbers") and Always.IsCopied("kept") is false
+	Assigned.IsCopied("numbers") is false
+	if variable is not in function.Parameters
+		return false
+	for function.method.instructions
+		if value.kind is in storing and IsMentioned(value.texts, variable)
+			return false
+	true
+IsMentioned(texts Texts, variable Text) Boolean
+	Always.IsMentioned(("a", "numbers(value)"), "numbers")
+	Always.IsMentioned(("a", "b"), "numbers") is false
+	for texts
+		if value.IndexOf(variable) >= 0
+			return true
+	false
+IsLive(variable Text, register Number) Boolean
+	Always.IsLive("", 3) is false and Always.IsLive("", 2)
+	Sometimes.IsLive("kept", -1) and Sometimes.IsLive("conditional0", -1) is false
+	mutable written = -1
+	for opens
+		entry = function.method.instructions(position + index)
+		if written < 0 and IsRead(entry, variable, register)
+			return true
+		isWritten = register < 0 then StoreName(entry) is variable else Reading.Write(entry) is register
+		written = written < 0 and isWritten then position + index else written
+		if value >= 0 and value < written and variable.StartsWith("conditional") is false
+			written = -1
+	false
+IsRead(entry InstructionEntry, variable Text, register Number) Boolean
+	Always.IsRead(storeKept, "kept", -1) is false and Always.IsRead(loadKept, "kept", -1)
+	Always.IsRead(storeKept, "", 3) and Always.IsRead(loadKept, "", 3) is false
+	register < 0 then IsMentioned(entry.texts - StoreName(entry), variable) else register is in Reading.Reads(entry)
+StoreName(entry InstructionEntry) Text
+	Always.StoreName(storeKept) is "kept"
+	Always.StoreName(loadKept) is ""
+	Always.StoreName(StepFacts.Emptied) is "forResult"
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return entry.texts.Last
+	entry.kind is InstructionType.StoreRegisterToVariable then entry.texts.First else ""
