@@ -2,6 +2,8 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-18
+- Stored and fresh files in one process (stage of e92d487c, single runs): starting strict 43 ms, a stored file alone 48 to 82 ms (the installed strict.exe 0.24 s more for its check whether it is outdated, gone with f9242eb1). 32 files of `Examples/Values`: all stored 170 ms, `test` fresh 0.97 s, `check` fresh 1.9 s. Of that validation 0.94 s and tests 0.92 s: writing the results 0.33, test code 0.29, running the lines 0.13, resolving 0.09, linking 0.09.
+- Files made stale (604 commits of 14 days replayed), today and when only what a file used counts: tests of Strict per commit 135 to 43 (median 36 to 11, estimated from 240 files). Validation per commit: Strict 184 to 27 (39 when every changed body of a named method counts), DeltaEngine 81 to 23 (30), Ben 134 to 35 (44), Solver 117 to 19 (28).
 - Where the time of checks and tests goes (105 random files, one process each, one run; folder-wide runs are still missing):
   - One file: 1.15 s with all its test lines, 0.53 s when its result is stored. Of the 1.15 s the unit lines take 0.043, slow lines 0.025, test code generation 0.045, linking 0.124 s. Native tests are not part of it. Packages: Compiler 2.05, Bytecode 1.26, Runtime 1.12, Validators 1.11, NeuralNetworks 0.90, Examples 0.41 s.
   - 1986 test lines take 7.2 s: the 10 slowest 40 %, 30 63 %, 100 83 %. 25 lines need 50 ms or more, together 60 %.
