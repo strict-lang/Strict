@@ -17,11 +17,36 @@ Open(bare Texts) Texts
 Find(tokens Texts, called Texts) Texts
 	TypeCalls.Find(("outer", ".", "Key", ".", "F"), List(Text)) is ("Key")
 	TypeCalls.Find(("outer", "x", "A", "inner", ".", "B", "Key", "outer", "."), List(Text)).Length is 0
-	TypeCalls.Find(("Key", "(", "1", ")", "+", "Key", "(", ")"), List(Text) + "Key") is ("Key")
+	TypeCalls.Find(("Key", "(", "1", ",", "2", ")", "+", "Key", "(", "3", ")"), List(Text) + "Key") is ("Key")
+	TypeCalls.Find(("Key", "(", "Max", "(", "1", ",", "2", ")", ")"), List(Text) + "Key").Length is 0
 	TypeCalls.Find(("x", ".", "Key", "(", "1", ")"), List(Text) + "Key").Length is 0
 	for tokens
 		isMember = index > 0 and tokens(index - 1) is "."
 		isOuter = isMember and index > 1 and tokens(index - 2) is "outer"
-		isBuilt = isMember is false and value is in called and index + 2 < tokens.Length
-		if isOuter or isBuilt and tokens(index + 1) is "(" and tokens(index + 2) is not ")"
+		if isOuter or isMember is false and value is in called and IsBuilt(tokens, index)
 			value
+IsBuilt(tokens Texts, at Number) Boolean
+	Spotted.IsBuilt(("Made", "(", "1", ")"), 0) and Spotted.IsBuilt(("Spot", "(", "1", ")"), 0) is false
+	Spotted.IsBuilt(("Made", "+", "1"), 0) is false and Spotted.IsBuilt(List(Text) + "Made", 0) is false
+	Spotted.IsBuilt(("Spot", "(", "1", ",", "2", ")"), 0)
+	isOpen = at + 1 < tokens.Length and tokens(at + 1) is "("
+	isOpen and (IsScalar(tokens(at)) or HasSecond(tokens, at + 1))
+IsScalar(method Text) Boolean
+	Spotted.IsScalar("Made") and Spotted.IsScalar("Spot") is false and Spotted.IsScalar("Missing") is false
+	for lines
+		if value.StartsWith(method + " ")
+			return HeaderTokens(Tokenizer(value).Tokens).ReturnType is in (TypeName.Number, "Boolean")
+	false
+HasSecond(tokens Texts, open Number) Boolean
+	TypeCalls.HasSecond(("a", "+", "b", ",", "c"), 1) is false
+	TypeCalls.HasSecond(("a", "(", "b", ")", ",", "c"), 1) is false
+	TypeCalls.HasSecond(("a", "(", "b", ",", "c", ")"), 1)
+	mutable depth = 0
+	for tokens
+		if index >= open
+			depth = depth + Parser(tokens).BracketDelta(value)
+			if depth is 0
+				return false
+			if depth is 1 and value is ","
+				return true
+	false

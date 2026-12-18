@@ -1,3 +1,5 @@
 # Bugs
 - `-Infinity.SquareRoot` is Infinity where `-4.SquareRoot` is NaN (VM and native, the power function of C does the same, low priority).
 - `strict test Compiler/WebBuild.strict shown` (`STRICT_SERVER=0`, strict.exe of 084bc6c4) ended once with an access violation (exit code 3221225477) on 2026-12-18 and passed in at least 20 runs after it, maybe the piece of a long text read as a pointer (fixed with Examples/Values/CutText). Keep the dump when it happens again.
+- A type of another repository with the name of an own one: when a file of Ben reached DeltaEngine's `Games/WebWars/Places`, its `Outcome` came along and Ben's own `Core/Outcome` was `NameNotFound` in `Monitor/Lesson` and `Monitor/Station` and refused in `Ben.strict` (seen with 5127e308, where `Places(0)` of an own list method loaded the type by mistake; a file that uses such a type on purpose still meets it).
+- `strict test Expressions native` stopped once with `CacheNotWritten` (`PtxCache.Save` of a `.key` file, 2026-12-19, the repeat passed): the rename of the temporary file probably met a process reading the old file.

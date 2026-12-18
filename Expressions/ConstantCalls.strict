@@ -134,8 +134,9 @@ FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, c
 	declared = inference.types.ParametersOf(call.text, Implicit.From, count).Length
 	held = declared.Maximum(inference.types.MembersOf(call.text).names.Length)
 	withinCtor = count > 0 and (count <= held or call.text is in Built)
+	returned = inference.types.MethodsOf(owner).TypeOf(call.text)
 	if count < fewest or count > most
-		return withinCtor
+		return withinCtor and IndexedValues(inference).IsIndexing(call, returned, scope, current) is false
 	if withinCtor is false
 		return false
 	checking = ArgumentTypes(inference)

@@ -147,6 +147,8 @@ Heads(files Texts) Texts
 	heads.Unique
 Mention(file Text) Texts
 	"Number" is in SourceFiles(".").Mention("./Math/Vector2.strict")
+	"Plot" is not in Plain.Mention("./Examples/Values/OwnRows.strict")
+	"Size" is not in Plain.Mention("./Examples/Values/OwnRows.strict")
 	File(edited).Write("has number\nRun\n\tnumber") is not Error and "Number" is in Plain.Mention(edited)
 	File(edited).Write("has text\nRun\n\ttext") is not Error and "Number" is not in Plain.Mention(edited)
 	SourceFiles(".", read = KnownMentions(Dictionary((edited, imaging)))).Mention(edited) is imaging

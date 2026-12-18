@@ -23,6 +23,8 @@ constant Composed = HiddenType(TypeInference(KnownTypes.Nested, (KnownTypes.NoMe
 constant Sized = Parser(Tokenizer("g.Size").Tokens).Parse
 constant lengthed = Parser(Tokenizer("g.Length").Tokens).Parse
 constant Held = Scope(List(Text) + "g", List(Text) + "G")
+constant Rowed = KnownTypes(("G", "Count"), (KnownTypes.NoMembers, Scope("row", "Number")), (Scope("Count", "Texts"), KnownTypes.NoMembers), KnownTypes.NoMemberPair)
+constant Rows = HiddenType(TypeInference(Rowed, KnownTypes.NoMemberPair))
 constant useOuter = ", use outer."
 Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning) is ""
@@ -30,10 +32,12 @@ Issue(call Node, scope Scope, current Scope) Text
 	Constants.Issue(Created, Valued, Owning) is ""
 	Counting.Issue(ConstantCalls.ThreeArgs, Valued, Owning).StartsWith("MethodNotFound: Count.Count")
 	Counting.Issue(outerCount, Valued, Owning) is ""
+	Rows.Issue(Created, Scope(Implicit.SelfType, "G"), Scope("Count", "Texts")) is ""
 	owner = scope.TypeOf(Implicit.SelfType)
 	count = call.children.Length
 	isHiding = call.Kind is NodeKind.Call and IsMethod(call.text, scope, current)
-	isMatched = isHiding and inference.types.ParametersOf(owner, call.text, count).Length >= count
+	isTaken = isHiding and inference.types.ParametersOf(owner, call.text, count).Length >= count
+	isMatched = isTaken or IndexedValues(inference).IsIndexing(call, current.TypeOf(call.text), scope, current)
 	if isHiding is false or isMatched or ConstantCalls(inference).IsConstructor(call, scope, current)
 		return ""
 	method = (owner is "" then "" else owner + ".") + call.text

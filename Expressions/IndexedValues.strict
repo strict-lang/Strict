@@ -95,6 +95,18 @@ IndexedType(node Node, scope Scope, current Scope) Text
 		return HasNoParameters(scope.TypeOf("self type"), node.text) then current.TypeOf(node.text) else ""
 	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
 	HasNoParameters(owner, node.text) then inference.types.MethodsOf(owner).TypeOf(node.text) else ""
+IsIndexing(call Node, type Text, scope Scope, current Scope) Boolean
+	Typed.IsIndexing(Parse(0), "Numbers", Named, NumberMethods)
+	Typed.IsIndexing(Parse(0), TypeName.Text, Named, NumberMethods)
+	Typed.IsIndexing(Parse(0), TypeName.Number, Named, NumberMethods) is false
+	Typed.IsIndexing(Parser(Tokenizer("others(Number)").Tokens).Parse, "Numbers", Named, NumberMethods) is false
+	Typed.IsIndexing(Parse(12), "Numbers", Named, NumberMethods) is false
+	Typed.IsIndexing(Parse(25), "Dictionary(Text, Number)", Named, NumberMethods)
+	if call.children.Length is not 1 or Instantiation(inference.types).IsTypeName(call.children(0), scope)
+		return false
+	isListed = type is TypeName.Text or ListFits(inference.types).IsList(type)
+	isNumbered = isListed and inference.TypeOf(call.children(0), scope, current) is TypeName.Number
+	isNumbered or type.StartsWith(ListFits.Mapping)
 HasNoParameters(type Text, method Text) Boolean
 	Typed.HasNoParameters(TypeName.Number, "Floor")
 	Typed.HasNoParameters(TypeName.Number, "Rounded") is false

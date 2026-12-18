@@ -1,0 +1,13 @@
+has number
+Plot Numbers
+	OwnRows(5).Plot(1) is 6
+	(number, number + 1)
+Size Numbers
+	OwnRows(5).Size is (6, 5)
+	(Plot(1), Plot(0))
+Box Texts
+	OwnRows(5).Box(1) is "b"
+	("a", "b")
+Read Text
+	OwnRows(5).Read is "b511"
+	Box(1) + Size(1) + (Plot(0) + Size(0))

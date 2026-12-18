@@ -34,6 +34,7 @@ CollectTypes(shape TypeShape) Texts
 	Units.CollectTypes(TypeShape(Units.lines)) is ("Units", "Logger", "Shape", "Number")
 	Mentions(("Size Size", "\touter.Size(1, 2)")).Types is ("Size")
 	Mentions(("Spot Text", "\t\"b\"", "Made Number", "\tSpot(1, 2).x")).Types is ("Spot", "Text", "Number")
+	Mentions(("Spot Number", "\t1", "Made Text", "\tSpot(2).x")).Types is ("Spot", "Number", "Text")
 	Mentions("\tRun(value Size)").CollectTypes(TypeShape("has x Number")) is ("Number")
 	mutable types = shape.MemberScope.types
 	mutable bare = List(Text)
