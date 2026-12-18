@@ -153,8 +153,10 @@ CanWarm(execute Execute, path Text, isVerified = false) Boolean
 	if isVerified is false and AreFresh(execute.sourceStamps) is false
 		return false
 	broken is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
-RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean) Answer
+RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean, types = TypeInference.NoInference) Answer
 	AnswerCache.RunWarm(Execute, List(Text), "./Missing.strict", false).code is 1
+	if CanWarm(execute, path, types.types.names.Length is 0) is false
+		return Answer(1, execute.known)
 	seeds = execute.seedTypes.Length > 0 then execute.seedTypes else Load(path)
 	if seeds.Length is 0
 		return Answer(1, execute.known)

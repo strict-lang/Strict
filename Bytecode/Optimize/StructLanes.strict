@@ -72,7 +72,7 @@ Split List(TypeEntry)
 	Sample.Split.First.methods.First.instructions.Length is 11
 	Splitting.Split.First.methods.First.instructions.Length is 20
 	Splitting.Split.First.methods.First.instructions(18).texts is ("lanes3_real")
-	resolved = typeMap.Length is 0 then Inliner(types).TypeIndex(types) else typeMap
+	resolved = typeMap.Length is 0 then TypePlace(types).Keys else typeMap
 	skips = LaneSkips(LaneSkips(types), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
 	calls = LaneCalls(types, typeMap = resolved)
 	for types

@@ -39,6 +39,7 @@ constant SizeLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant Boxed = TypeEntry("Strict/Boxed", List(MemberEntry) + LaneCalls.Sized, List(MethodEntry) + MethodEntry("W", List(MemberEntry), "Strict/Number", SizeLoad))
 constant BoxedCall = InstructionEntry.Invoke(1, ("Strict/Boxed", "W", "Strict/Number"), List(Number), 0)
 constant boxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, Boxed.methods.First, BoxedCall, 2)
+constant indexedNames = Inliner(TypePlace.SameNamed.types, typeMap = TypePlace.SameNamed.Keys)
 constant mutableText = "Mutable("
 Inlined List(TypeEntry)
 	Calling.Name is "Run" and Caller.Name is "Strict/Caller"
@@ -50,11 +51,11 @@ Inlined List(TypeEntry)
 	Listed.Name is "Strict/List(Number)" and First.instructions.Length is 4
 	Again.Name is "Again" and Again.declaredType is "None"
 	Sample.Inlined.First.methods.First.instructions.Length is 6
-	indexed = typeMap.Length is 0 then TypeIndex(types) else typeMap
+	indexed = typeMap.Length is 0 then TypePlace(types).Keys else typeMap
 	isSplitting then ExpandedTypes(ExpandedTypes(types, indexed), indexed) else ExpandedTypes(types, indexed)
 ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeEntry)
 	Sample.ExpandedTypes(Sample.types).First.methods.First.instructions.Length is 6
-	resolved = map.Length is 0 then TypeIndex(source) else map
+	resolved = map.Length is 0 then TypePlace(source).Keys else map
 	mutable updated = List(Mutable(TypeEntry))
 	for source
 		updated.Add(value)
@@ -62,14 +63,6 @@ ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeE
 		current = updated(index)
 		updated(index) = TypeEntry(current.Name, current.members, Inliner(updated, isSplitting, resolved).Methods(current))
 	updated
-TypeIndex(listed List(TypeEntry)) Dictionary(Text, Number)
-	Sample.TypeIndex(unprefixed.types)("Caller") is 0 and Sample.TypeIndex(unprefixed.types)(Mutated) is 1
-	mutable indexed = Dictionary(Text, Number)
-	for listed
-		key = mutableText is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
-		if key is not in indexed
-			indexed(key) = index
-	indexed
 Methods(type TypeEntry) List(MethodEntry)
 	Sample.Inlinable(Caller, Calling.instructions(1), InstructionEntry(Kinds(15), "x", 1)).Name is ""
 	Sample.Inlinable(Caller, Calling.instructions(1), StructLanes.Calling(5)).Name is ""
@@ -161,17 +154,15 @@ TypeOf(name Text) TypeEntry
 	Sample.TypeOf("Strict/List(Number)").methods.Length is 1
 	Sample.TypeOf("Strict/Missing").Name is "" and Sample.TypeOf("aller").Name is ""
 	unprefixed.TypeOf("Strict/Caller").Name is "Caller" and unprefixed.TypeOf(Mutated).Name is Mutated
-	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf("Strict/Caller").Name is "Caller"
-	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf(Mutated).Name is Mutated
-	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf("Strict/Missing").Name is ""
-	short = TypeEntry.ShortName(name)
-	if typeMap.Length > 0 and mutableText is not in name
-		return short is in typeMap then types(typeMap(short)) else TypeEntry("", List(MemberEntry), List(MethodEntry))
-	qualified = "/" + short
-	for types
-		if value.Name is name or value.Name is short or value.Name.EndsWith(qualified)
-			return value
-	TypeEntry("", List(MemberEntry), List(MethodEntry))
+	Inliner(unprefixed.types, typeMap = TypePlace(unprefixed.types).Keys).TypeOf("Strict/Caller").Name is "Caller"
+	Inliner(unprefixed.types, typeMap = TypePlace(unprefixed.types).Keys).TypeOf(Mutated).Name is Mutated
+	Inliner(unprefixed.types, typeMap = TypePlace(unprefixed.types).Keys).TypeOf("Strict/Missing").Name is ""
+	Inliner(TypePlace.SameNamed.types).TypeOf("Strict/Games/Zoomer/Image").Name is "Image"
+	indexedNames.TypeOf("Strict/Painting/Image").Name is "Strict/Painting/Image"
+	indexedNames.TypeOf("Strict/Games/Zoomer/Image").Name is "Image"
+	isIndexed = typeMap.Length > 0 and mutableText is not in name
+	at = isIndexed then TypePlace(types).Find(name, typeMap) else TypePlace(types).Of(name)
+	at < 0 then TypeEntry("", List(MemberEntry), List(MethodEntry)) else types(at)
 Callee(type TypeEntry, call InstructionEntry) MethodEntry
 	Sample.Callee(TypeEntry.Scaling, Scaled).parameters(0).Name is "scale"
 	Sample.Callee(Listed, Calling.instructions(1)).Name is "X"

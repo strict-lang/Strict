@@ -2,6 +2,7 @@ has types List(TypeEntry)
 constant Doubled = VmValue("Strict/Doubler", 0, "", List(VmValue))
 constant untraited = VmValue.OfError("TraitHasNoImplementation: Twicer.Twice has no body")
 constant Read = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "x")
+constant sameNamed = Routes((TypeEntry(Machine.Doubler, Name = "Strict/Games/Doubler"), Machine.Doubler))
 constant Doubling = Routes(List(TypeEntry) + Machine.Doubler)
 constant placeholding = Routes(List(TypeEntry) + TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry) + InlineRules.Adding + MethodEntry(InlineRules.Placeholder, Name = "OperatingSystem", declaredType = "Strict/Text")))
 constant Leading = Routes(List(TypeEntry) + TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry) + MethodEntry(InlineRules.Placeholder, Name = "OperatingSystem", declaredType = "Strict/Text")))
@@ -137,11 +138,11 @@ Build(built Number, call Invocation, isMember Boolean, prototypes ConstantCache)
 Implementer(call Invocation, result VmValue) Numbers
 	Doubling.Implementer(Resolver.Twice, VmValue.OfNumber(1)).Length is 0
 	Doubling.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), untraited) is (0, 0)
+	sameNamed.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), untraited) is (1, 0)
 	if result.kind is not strictError then true else result.items.First.text.StartsWith("TraitHasNo") is false
 		return List(Number)
-	kind = TypeEntry.ShortName(call.Instance.kind)
-	for types
-		method = value.Chosen(call.MethodName, call.Count, call.ReturnType, call.ParameterNames)
-		if TypeEntry.ShortName(value.Name) is kind and method >= 0
-			return (index, method)
-	List(Number)
+	place = TypePlace(types).Of(call.Instance.kind)
+	if place < 0
+		return List(Number)
+	method = types(place).Chosen(call.MethodName, call.Count, call.ReturnType, call.ParameterNames)
+	method < 0 then List(Number) else (place, method)

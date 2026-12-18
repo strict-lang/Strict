@@ -38,6 +38,10 @@ constant linkBad = linkRoot + "/Sub/Bad.strict"
 constant linkFiles = Directory.Files(".", "*.strict") + linkBaseA + linkBaseB
 constant linkDir = Directory.Create(linkRoot + "/Sub") is not Error and File(linkBaseB).Write("Go Number\n\t2") is not Error
 constant linkReady = linkDir and File(linkBaseA).Write("Go Number\n\t1") is not Error
+constant lost = BinaryFile("./" + linkRoot + "/Sub/Lost.strict")
+constant isLostWritten = linkReady and File(lost.source).Write(("Go Number", "	Lost.Go is 1", "	1")) is not Error
+constant lostPacked = lost.Pack(isLostWritten then BinarySources(List(Text) + lost.source).Stamped.Seal(lost.source) else List(Number), (BinaryLinks.Tested, BinaryLinks.Unknown), List(Text))
+constant isLost = lost.Save(lostPacked) is not Error and File(NamedFiles.Rerun(lost.source)).Write("") is not Error
 constant strictStage = "STRICT_STAGE"
 constant seedPrefix = "seed"
 Run(arguments Texts) Number
@@ -46,7 +50,7 @@ Run(arguments Texts) Number
 	if failed > 0
 		return failed
 	types = Load(arguments(0), arguments(1), false)
-	if HasRun(types.First) is false
+	if ProgramRun.HasRun(types.First) is false
 		logger.Log(Summary(0, arguments(0), false, 0, 0, SlowTests.CountFirst(types)))
 		return 0
 	mutable texts = List(Mutable(VmValue))
@@ -147,10 +151,13 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
 	AnswerCache.Save(answer, isWarm then answer.code else FolderServe.Keep(answer, root, path, checked), indexed, joined)
-Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
+Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer native
+	isLost and AnswerCache.CanWarm(Execute, lost.source) and AnswerCache.Load(lost.source).Length is 0
+	Execute.Failures(List(Text) + lost.source, List(Text) + lost.source, linkRoot, true, linkFiles + lost.source).code is 0
 	begun = Process.Elapsed
-	if isTested and AnswerCache.CanWarm(value, path, types.types.names.Length is 0)
-		return AnswerCache.RunWarm(value, files, path, isQuiet)
+	warm = isTested then AnswerCache.RunWarm(value, files, path, isQuiet, types) else Answer(1, known)
+	if warm.Types.Length > 0
+		return warm
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
@@ -163,11 +170,14 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		Record(path, isTested then SlowTests.Unit(path) else "", linked, checkedTimes)
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
 	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, types) else 0
+	Judge(Answer(tested, code = tested.code + survived, files = files), linked, path, begun)
+Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
+	Execute.Judge(Answer.Character, LinkRound.Greeting, "Missing.strict", 0).Types is LinkRound.Greeting.entries
 	Phases.Report("Verified " + path, begun)
-	answer = Answer(tested, code = tested.code + survived, known = linked.Known(known), files = files)
+	answer = Answer(tested, known = linked.Known(known), Types = linked.entries, signatures = linked.signatures)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
-	Answer(answer, known = answer.Forget(own), Types = linked.entries, signatures = linked.signatures)
+	Answer(answer, known = answer.Forget(own))
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
 	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t2") is not Error
@@ -239,14 +249,6 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 	isSeed = Process.Variable(strictStage).StartsWith(seedPrefix)
 	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked)
 	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
-HasRun(type TypeEntry) Boolean
-	Execute.HasRun(TypeEntry.HelloLogger)
-	Execute.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry))) is false
-	Execute.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)) is false
-	for type.methods
-		if value.Name is "Run"
-			return true
-	false
 Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
 	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is (SlowTests.CountStored("Examples/Sum.strict") >= 0)

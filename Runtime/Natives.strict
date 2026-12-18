@@ -5,6 +5,7 @@ constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), Li
 constant wordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
 constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + wordsFrom)
 constant Shapes = Natives(List(TypeEntry) + Shape)
+constant sameNamed = Natives(TypePlace.SameNamed.types)
 constant NewShape = Invocation(InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(3), VmValue.None)
 constant Degree = TypeEntry("Strict/Degree", List(MemberEntry) + Width, List(MethodEntry))
 constant NewDegree = Invocation(InstructionEntry.Invoke(1, ("Strict/Degree", "from", "Strict/Degree", "width"), 0, -1), NewShape.Arguments, VmValue.None)
@@ -215,6 +216,8 @@ TypeOf(name Text) TypeEntry
 	Shapes.TypeOf("Strict/Shape").members.Length is 2
 	Shapes.TypeOf("Strict/Other").members.Length is 0
 	Shapes.TypeOf("Shape").Name is "Strict/Shape"
+	sameNamed.TypeOf("Strict/Games/Zoomer/Image").Name is "Image"
+	sameNamed.TypeOf("Strict/Painting/Image").Name is "Strict/Painting/Image"
 	if name is "" or name is TypeName.None
 		return TypeEntry(name, List(MemberEntry), List(MethodEntry))
 	slashName = name.IndexOf("/") > 0 then "/" + name else ""
@@ -222,16 +225,5 @@ TypeOf(name Text) TypeEntry
 	for types
 		if value.Name is name or value.Name is strictName or slashName is not "" and value.Name.EndsWith(slashName)
 			return value
-	short = name.Substring(name.LastIndexOf("/") + 1, name.Length - name.LastIndexOf("/") - 1)
-	for types
-		if IsNamed(value, name, short, "/" + short)
-			return value
-	TypeEntry(name, List(MemberEntry), List(MethodEntry))
-IsNamed(type TypeEntry, name Text, short Text, qualified Text) Boolean
-	Shapes.IsNamed(Shape, "Shape", "Shape", "/Shape")
-	Shapes.IsNamed(Shape, "Strict/Other", "Other", "/Other") is false
-	Shapes.IsNamed(TypeEntry("Shape", List(MemberEntry), List(MethodEntry)), "Strict/A/Shape", "Shape", "/Shape")
-	Shapes.IsNamed(Shape, "Strict/Shape", "X", "/X")
-	Shapes.IsNamed(Shape, "X/Shape", "Shape", "/Shape")
-	Shapes.IsNamed(Shape, "B/ape", "ape", "/ape") is false
-	type.Name is name or type.Name is short or type.Name.EndsWith(qualified)
+	near = TypePlace(types).Nearest(name.Substring(name.LastIndexOf("/") + 1, name.Length - name.LastIndexOf("/") - 1))
+	near < 0 then TypeEntry(name, List(MemberEntry), List(MethodEntry)) else types(near)

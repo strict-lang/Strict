@@ -3,10 +3,14 @@ has parts List(UsedPart)
 constant implicit = ("from", "to", "is", "in", "for", "Iterator")
 constant Plain = UsedHash(("Use Number", "	Derived"), List(UsedPart) + UsedPart.Plain)
 constant Tracing = UsedHash(List(Text) + "	a.Text is \"at A.strict:line 5\"", List(UsedPart) + UsedPart.Plain)
+constant changedSupply = UsedPart("Supply", Text.Combine(UsedPart.SupplyLines, "\n").Replace("number + other", "number - other").Split("\n"), UsedPart.Supply.linked, true)
+constant SameNamed = UsedHash(Plain.own, (UsedPart.Supply, UsedPart.Supply))
 constant spared = UsedPart(UsedPart.Plain, lines = UsedPart.Plain.lines + "Rest Number")
 Value Number
 	UsedHash("a", List(UsedPart)).Value is 0 and Plain.Value is UsedHash(Plain, parts = spared).Value
 	Tracing.Value is not UsedHash(Tracing, parts = spared).Value
+	SameNamed.Value is not UsedHash(Plain.own, (UsedPart.Supply, changedSupply)).Value
+	SameNamed.Value is not UsedHash(Plain.own, (changedSupply, UsedPart.Supply)).Value
 	words = Words
 	mutable sum = 0
 	for parts

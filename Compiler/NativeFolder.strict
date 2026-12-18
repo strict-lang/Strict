@@ -62,8 +62,8 @@ CountedFiles(paths Texts, root Text) Texts
 		TypeEntry(FileCompiler.FullName(value, root), List(MemberEntry), List(MethodEntry)).Source
 Program(loaded List(TypeEntry), path Text, root Text, sources Texts) List(TypeEntry)
 	NativeFolder.Program(List(TypeEntry) + TypeEntry.HelloLogger, "Missing.strict", ".", List(Text)).Length is 1
-	Execute.HasRun(NativeFolder.Program(runless, "Examples/HelloLogger.strict", ".", List(Text)).First)
-	isOld = loaded.Length > 0 then Execute.HasRun(loaded.First) is false else false
+	ProgramRun.HasRun(NativeFolder.Program(runless, "Examples/HelloLogger.strict", ".", List(Text)).First)
+	isOld = loaded.Length > 0 then ProgramRun.HasRun(loaded.First) is false else false
 	isOld then Execute(selection).Load(path, root, false, sources) else loaded
 Paths(path Text) Texts
 	NativeFolder.Paths("Examples/Sum.strict") is ("Examples/Sum.strict")

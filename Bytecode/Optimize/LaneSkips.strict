@@ -11,7 +11,7 @@ from(types List(TypeEntry))
 	Paired.lanes is ("Pair")
 	LaneSkips(List(TypeEntry) + StructLanes.Caller).lanes.Length is 0
 	Sizes.structs is ("Size") and Drawn.fields is ("Drawer.offset Pair")
-	resolved = Inliner(types).TypeIndex(types)
+	resolved = TypePlace(types).Keys
 	found = Lanes(types, resolved)
 	lanes = found
 	relevant = Build(found) + Call(types, found)

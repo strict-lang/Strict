@@ -1,0 +1,47 @@
+has types List(TypeEntry)
+constant Painted = TypeEntry("Strict/Painting/Image", List(MemberEntry), List(MethodEntry))
+constant Drawn = TypeEntry("Image", List(MemberEntry), List(MethodEntry))
+constant Mutating = TypePlace((TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/List(Mutable(Text))", List(MemberEntry), List(MethodEntry))))
+constant SameNamed = TypePlace((Painted, Drawn))
+Of(name Text) Number
+	SameNamed.Of("Strict/Painting/Image") is 0
+	SameNamed.Of("Strict/Games/Zoomer/Image") is 1
+	TypePlace(List(TypeEntry) + Painted).Of("Strict/Games/Zoomer/Image") is 0
+	SameNamed.Of("Strict/Page") is Number.NotFound
+	for types
+		if value.Name is name
+			return index
+	Nearest(TypeEntry.ShortName(name))
+Keys Dictionary(Text, Number)
+	Mutating.Keys("Caller") is 0 and Mutating.Keys("Strict/List(Mutable(Text))") is 1
+	SameNamed.Keys("Image") is 1 and SameNamed.Keys("Strict/Painting/Image") is 0
+	TypePlace((Drawn, Painted)).Keys("Image") is 0 and TypePlace((Drawn, Painted)).Keys("Strict/Painting/Image") is 1
+	mutable keys = Dictionary(Text, Number)
+	for types
+		key = "Mutable(" is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
+		if key is in keys
+			earlier = keys(key)
+			keys(value.Name) = index
+			keys(types(earlier).Name) = earlier
+		else
+			keys(key) = index
+	keys
+Find(name Text, keys Dictionary(Text, Number)) Number
+	SameNamed.Find("Strict/Painting/Image", SameNamed.Keys) is 0
+	SameNamed.Find("Strict/Games/Zoomer/Image", SameNamed.Keys) is 1
+	SameNamed.Find("Strict/Page", SameNamed.Keys) is Number.NotFound
+	short = TypeEntry.ShortName(name)
+	if short is not in keys
+		return Number.NotFound
+	types(keys(short)).Name is not name and name is in keys then keys(name) else keys(short)
+Nearest(short Text) Number
+	SameNamed.Nearest("Image") is 1
+	TypePlace(List(TypeEntry) + Painted).Nearest("Image") is 0
+	SameNamed.Nearest("mage") is Number.NotFound
+	for types
+		if value.Name is short
+			return index
+	for types
+		if value.Name.EndsWith("/" + short)
+			return index
+	Number.NotFound

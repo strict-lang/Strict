@@ -14,3 +14,11 @@ Test(typeName Text, runner Text) VmValue
 	tests = main.Callee(runner, 0, TypeName.None, List(Text))
 	instance = machine.Start(main)
 	machine.Execute(tests, machine.Bound(main, instance, tests, List(VmValue), instance), main.Name)
+HasRun(type TypeEntry) Boolean
+	ProgramRun.HasRun(TypeEntry.HelloLogger)
+	ProgramRun.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry))) is false
+	ProgramRun.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)) is false
+	for type.methods
+		if value.Name is runText
+			return true
+	false

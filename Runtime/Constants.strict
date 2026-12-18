@@ -4,6 +4,10 @@ constant Keeping = TypeEntry("Strict/Keeping", List(MemberEntry) + MemberEntry("
 constant OnesMethod = MethodEntry("Ones", List(MemberEntry), "Strict/List(Number)", (PayloadDecoder.Ones.entry, InstructionEntry.Return(0)))
 constant Listing = Machine(Resolver(List(TypeEntry) + TypeEntry("Strict/Listing", List(MemberEntry), List(MethodEntry) + OnesMethod)).Resolved).Prepared
 constant Unset = VmValue("$Constant", 0, "0", List(VmValue))
+constant shades = List(TypeEntry) + TypeEntry(Keeping, Name = "Shade")
+constant seventh = ConstantCache(List(VmValue) + VmValue("Shade", 0, "", List(VmValue) + VmValue.OfNumber(7)))
+constant alphaKept = Constants(Machine(shades, seventh, "./Alpha")).Record(Dictionary(Text, VmValue))
+constant unsetShade = Machine(shades, ConstantCache(List(VmValue) + VmValue("Shade", 0, "", List(VmValue) + Unset)))
 constant constantText = "$Constant"
 constant computing = "$Computing"
 Computed Machine
@@ -52,15 +56,21 @@ Member(type TypeEntry, slot Number) VmValue
 	isPrepared then Value(route, slot) else Natives.Initial(type.members(slot))
 SeedMachine(cache Dictionary(Text, VmValue)) Machine
 	Constants(Listing).SeedMachine(Dictionary(Text, VmValue)).types.Length is 1
+	Constants(Machine(unsetShade, folder = "./Beta")).SeedMachine(alphaKept).prototypes.At(0).items.First is Unset
+	Constants(Machine(unsetShade, folder = "./Alpha")).SeedMachine(alphaKept).prototypes.At(0).items.First.number is 7
 	if cache.Length is 0
 		return machine
 	for machine.types
-		if value.Name is in cache
-			cached = cache(value.Name)
+		if Key(value) is in cache
+			cached = cache(Key(value))
 			proto = machine.prototypes.At(index)
 			if cached.items.Length is proto.items.Length
 				machine.prototypes.Store(index, VmValue(proto, items = Merge(proto.items, cached.items)))
 	machine
+Key(type TypeEntry) Text
+	Constants(Machine(shades, folder = "./Alpha")).Key(shades.First) is "./Alpha/Shade"
+	Constants(Machine(shades, folder = "./Alpha")).Key(Keeping) is "Strict/Keeping"
+	type.Name.IndexOf("/") < 0 then machine.folder + "/" + type.Name else type.Name
 Merge(current List(VmValue), cached List(VmValue)) List(VmValue)
 	Constants(Machine.Hello.Prepared).Merge(List(VmValue) + Unset, List(VmValue) + VmValue.OfNumber(7)).First.number is 7
 	for current
@@ -72,7 +82,7 @@ Record(cache Dictionary(Text, VmValue)) Dictionary(Text, VmValue)
 	for machine.types
 		proto = machine.prototypes.At(index)
 		if proto.items.Length > 0 and IsEvaluated(value, proto.items)
-			result(value.Name) = proto
+			result(Key(value)) = proto
 	result
 IsEvaluated(type TypeEntry, items List(VmValue)) Boolean
 	Constants(Machine.Hello.Prepared).IsEvaluated(Keeping, List(VmValue) + VmValue.OfNumber(7))
