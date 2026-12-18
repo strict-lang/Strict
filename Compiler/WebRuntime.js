@@ -372,9 +372,11 @@ addToLibrary({
 	strict_webfile_upload__postset: "Module['strictFile'] = (name, buffer) => _strict_webfile_upload(name, buffer);",
 	strict_webfile_upload: (name, buffer) => strictContent.store(String(name), buffer),
 	// the files of Content are there before the program starts, the later ones of WebContent.txt follow one after another
-	// once the first frame is shown (or the program runs and does not wait for one)
-	$strictContent__deps: ['$FS'],
+	// once the first frame is shown (or the program runs and does not wait for one); a program has to work without a later
+	// file: its failure is only logged and Module.contentFailed(path) tells it
+	$strictContent__deps: ['$FS', '$PATH_FS'],
 	$strictContent: {
+		lost: new Set(),
 		store: (path, buffer) => {
 			const folder = path.substring(0, path.lastIndexOf('/')), isKept = Module['filesKept'];
 			if (folder)
@@ -383,22 +385,57 @@ addToLibrary({
 			FS.writeFile(path, new Uint8Array(buffer));
 			Module['filesKept'] = isKept;
 		},
-		load: async (path, isLater) => {
-			const response = await fetch(encodeURI(path));
-			if (!response.ok) {
-				if (isLater)
-					throw new Error('the server answered ' + response.status);
-				return;
+		lose: (path) => strictContent.lost.add(PATH_FS.resolve(path)),
+		load: async (path) => {
+			try {
+				const response = await fetch(encodeURI(path));
+				if (response.ok)
+					strictContent.store(path, await response.arrayBuffer());
+				else
+					strictContent.lose(path);
+			} catch (error) {
+				strictContent.lose(path);
+				throw error;
 			}
-			strictContent.store(path, await response.arrayBuffer());
+		},
+		// three tries, only one when the server does not have the file; a try ends after 30 seconds without any data
+		retry: async (path) => {
+			for (let tried = 1; ; tried++) {
+				const stopper = new AbortController(), parts = [];
+				let timer, isFinal = tried === 3;
+				const wait = () => {
+					clearTimeout(timer);
+					timer = setTimeout(() => stopper.abort(new Error('no data for 30 seconds')), 30000);
+				};
+				try {
+					wait();
+					const response = await fetch(encodeURI(path), { signal: stopper.signal });
+					if (!response.ok) {
+						isFinal ||= response.status < 500 && response.status !== 408 && response.status !== 429;
+						throw new Error('the server answered ' + response.status);
+					}
+					const reader = response.body.getReader();
+					for (let read = await reader.read(); !read.done; read = await reader.read()) {
+						parts.push(read.value);
+						wait();
+					}
+					return await new Blob(parts).arrayBuffer();
+				} catch (error) {
+					if (isFinal)
+						throw error;
+				} finally {
+					clearTimeout(timer);
+				}
+				await new Promise((done) => setTimeout(done, 500 * tried));
+			}
 		},
 		follow: async () => {
 			const files = strictContent.later;
 			strictContent.later = [];
 			for (const path of files)
-				await strictContent.load(path, true).catch((error) => {
-					const text = 'Could not download ' + path + ', ' + (error.message || error);
-					Module['showFailure'] ? Module['showFailure'](text) : err(text);
+				await strictContent.retry(path).then((buffer) => strictContent.store(path, buffer)).catch((error) => {
+					strictContent.lose(path);
+					console.error('Could not download ' + path + ', ' + (error.message || error));
 				});
 		},
 		prepare: () => {
@@ -423,6 +460,7 @@ addToLibrary({
 	},
 	strict_webcontent_load__deps: ['$strictContent'],
 	strict_webcontent_load__postset: "Module['contentReady'] = (path) => FS.analyzePath(path).exists; " +
+		"Module['contentFailed'] = (path) => !Module['contentReady'](path) && strictContent.lost.has(PATH_FS.resolve(path)); " +
 		"(Module['preRun'] ||= []).push(() => strictContent.prepare()); (Module['postRun'] ||= []).push(() => strictContent.start());",
 	strict_webcontent_load: () => {},
 	strict_webgpu_ready__deps: ['$strictWebGpu', '$UTF8ToString', '$strictWebGpuRelease'],
