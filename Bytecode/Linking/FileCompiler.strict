@@ -94,7 +94,8 @@ Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	for linked
 		if value.Name is not in checked
 			local = Path(source).PathOnly.text + "/" + value.Name + ".strict"
-			path = value.Name.IndexOf("/") < 0 then local else linker.SourcePath(value.Name)
+			isLocal = value.Name.IndexOf("/") < 0 and File(local).Exists
+			path = isLocal then local else linker.SourcePath(value.Name)
 			isBase = TypeSource.Root is not "." and path.StartsWith(TypeSource.Root + "/")
 			if isBase is false and path is not source and path is not in paths and File(path).Exists
 				paths.Add(path)

@@ -9,6 +9,9 @@ constant lengthWrap = 1048576
 constant sourcesFixture = "obj/output/Compiled/obj/Strict.sources"
 constant Compiled = "obj/output/Compiled/strict.exe"
 constant midPath = "obj/output/MidStamp.strict"
+constant heldPath = "obj/output/HeldStamp.strict"
+constant heldFirst = File(heldPath).InMemory("Run\n\t1") is not Error then BinarySources.Stamp(heldPath) else 0
+constant isOtherHeld = heldFirst > 0 and File(heldPath).InMemory("Run\n\t2") is not Error
 constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(midPath) else 0
 constant CompilerStamp = Identify(Process.Current.executable)
 constant strictExtension = ".strict"
@@ -40,6 +43,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	BinarySources.Stamp("./Any.strict") % lengthWrap is File("./Any.strict").Length
 	midFirst > 0 and File(midPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(midPath) is not midFirst
 	BinarySources.Track(midPath) is BinarySources.Stamp(midPath)
+	isOtherHeld and BinarySources.Stamp(heldPath) is not heldFirst and File(heldPath).InMemory("") is not Error
 	BinarySources.Stamp("./Any.strict", "", File("./Any.strict").Modified) is BinarySources.Stamp("./Any.strict")
 	root = prefix is "*" then TypeSource.Root else ""
 	resolved = prefix is "*" then (root is "." then "" else root.Lower + "/") else prefix
@@ -49,8 +53,11 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	if cached.Length > 0
 		return cached(0) to Number
 	modified = changed < 0 then File(path).Modified else changed
+	length = File(path).Length
+	if modified is 0 and length > 0
+		return Mark(HashCode(File(path).ReadText).Absolute, length)
 	content = modified > 0 and isProject and path.EndsWith(strictExtension) then Hash(path).Absolute else 0
-	mark = Mark((modified * 1000).Floor + content, File(path).Length)
+	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3

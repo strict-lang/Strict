@@ -1,0 +1,29 @@
+has logger
+constant seconds = 120
+constant JudgingFile = "/Judging.strict"
+constant Emptied = ("has logger", "Empty Text", "\t", "Run", "\tlogger.Log(\"RAN\")", "\tlogger.Log(Empty)")
+constant Misjudged = ("has number", "Wrong Text", "\t5")
+constant Judging = ("has logger", "Run", "\tlogger.Log(\"RAN\")", "\tlogger.Log(Misjudged(1).Wrong)")
+Run Number
+	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
+	Prepare(folder)
+	found = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile)
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckBrokenRun passed: strict run refuses a method without a body and a wrong type it uses")
+	0
+Prepare(folder Text) slow
+	Directory.Create(folder)
+	File(folder + "/Emptied.strict").Write(Emptied)
+	File(folder + "/Misjudged.strict").Write(Misjudged)
+	File(folder + JudgingFile).Write(Judging)
+Try(path Text) Text slow
+	ran = Process.RunTool(CheckTests.Tool, "run \"" + path + "\"", seconds)
+	Problem(path, ran.exitCode, ran.Output)
+Problem(path Text, exitCode Number, printed Text) Text
+	CheckBrokenRun.Problem("a", 1, "a:line 3: ReturnTypeMismatch") is ""
+	CheckBrokenRun.Problem("a", 0, "RAN") is "BrokenProgramRan: strict run a exited with 0 and printed RAN"
+	CheckBrokenRun.Problem("a", 1, "RAN and a:line 3: Error").StartsWith("BrokenProgramRan")
+	isRefused = exitCode is 1 and "RAN" is not in printed and ":line 3: " is in printed
+	isRefused then "" else "BrokenProgramRan: strict run " + path + " exited with " + exitCode + " and printed " + printed

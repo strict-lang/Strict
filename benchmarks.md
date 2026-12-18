@@ -2,6 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-18
+- `strict run` checks the program and the types it links like a build does (local, 12 and 5 runs alternating): a warm start stays at 65 to 78 ms, with three packages 135 ms. The first run after an edit of a used type 282 to 298 ms from a project folder, 278 to 435 ms inside this repository, where the 23 base and package files count as own sources. `strict.exe` grows by 0.5 %.
 - Dictionaries on the Strict VM are hashed (`ValueSearch.KeyCandidate` and `ReplacePair`, the runtime attaches the index of compiled dictionaries to the pair list from 32 pairs on): `strict run`, number keys, `key is in table` plus `table(key)` for the last of 4000 keys 76 to 81 us to 2.5 to 2.9 us, filling 4000 keys 19 to 21 us to 1.9 us per key. 128 keys 4.4 to 4.8 us to 2.4 to 2.9 us, up to 24 keys the same within 5 %. 72,000 random sets, removals and copies 9.6 to 3.5 s. Unit tests with small tables (best of 5, A B): Ben `Search/Bank` 631 to 609 ms, `Asking/SeedLower` 839 to 821 ms, Solver `Language/PythonClass` (best of 3) 420 to 371 ms.
 
 ## 2026-12-17

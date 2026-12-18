@@ -1,0 +1,36 @@
+has path Text
+has lines Texts
+constant Emptied = MissingBodies("obj/A.strict", ("has logger", "Empty Text", "Run", "\t1"))
+constant last = MissingBodies("obj/A.strict", ("Run", "\t1", "Empty Text", "\t", "Area = 5", "Started"))
+Issues Texts
+	Emptied.Issues is ("obj/A.strict:line 2: ImplementationNotFound: Empty has no body, it has to return a Text")
+	last.Issues.Length is 1 and last.Issues.First.StartsWith("obj/A.strict:line 3: ImplementationNotFound: Empty ")
+	MissingBodies("obj/A.strict", ("has logger", "Empty Text", "Size Number")).Issues.Length is 0
+	MissingBodies("Directory.strict", Emptied.lines).Issues.Length is 0
+	MissingBodies("Examples/NativeAdd/Adder.strict", Emptied.lines).Issues.Length is 0
+	MissingBodies("Runtime/Core/TestBudget.strict", Emptied.lines).Issues.Length is 0
+	shape = TypeShape(lines)
+	if shape.IsTrait
+		return List(Text)
+	open = Open(shape)
+	for open.Length > 0 and IsNative then List(Number) else open
+		header = Tokenizer(lines(value)).Tokens
+		problem = header.First + " has no body, it has to return a " + HeaderTokens(header).ReturnType
+		ResolveCheck.Locate(path, value + 1, "ImplementationNotFound: " + problem)
+Open(shape TypeShape) Numbers
+	Emptied.Open(TypeShape(Emptied.lines)) is (1)
+	last.Open(TypeShape(last.lines)) is (2)
+	for shape.lines
+		next = index + 1 < shape.lines.Length then shape.lines(index + 1) else ""
+		isOpen = next.StartsWith("\t") is false or next.Trim is ""
+		if isOpen and shape.IsMethodHeader(value) and shape.IsComputed(value) is false
+			if HeaderTokens(Tokenizer(value).Tokens).ReturnType is not "None"
+				index
+IsNative Boolean
+	MissingBodies("Directory.strict", List(Text)).IsNative and Emptied.IsNative is false
+	MissingBodies("Examples/NativeAdd/Adder.strict", List(Text)).IsNative
+	MissingBodies("./Runtime/Core/TestBudget.strict", List(Text)).IsNative
+	parent = Path(path.Replace("\\", "/")).PathOnly.text
+	folder = parent is "" then "." else parent
+	isRuntime = folder.EndsWith("Runtime/Core") and File(folder + "/../../Any.strict").Exists
+	isRuntime or File(folder + "/Any.strict").Exists or Directory.Exists(folder + "/native")

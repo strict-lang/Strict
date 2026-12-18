@@ -32,11 +32,14 @@ constant Traits = KnownTypes(("W", "V"), NoScopes, NoScopes, (traitScope, traitS
 constant strictFiles = "*.strict"
 Resolve(path Text, inference TypeInference, judged = 0) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict", "Text.strict"))).Length is 0
-	lines = File(path).ReadLines
+	Issues(path, File(path).ReadLines, inference, judged)
+Issues(path Text, lines Texts, inference TypeInference, judged = 0) Texts
+	ResolveCheck.Issues("obj/A.strict", ("Names Text", "Run", "\t1"), Counting).First.StartsWith("obj/A.strict:line 1: ")
 	bodies = MethodBodies(TypeName(path), TypeShape(lines), inference)
 	known = inference.types.names + ("value", "index", "outer") + inference.types.ShapeScope(TypeName(path)).names
 	check = FileCheck(inference, known, Mentions.MarkNames(known))
-	issues = check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
+	open = MissingBodies(path, lines).Issues
+	issues = open + check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
 	member = BareCalls.Instances(bodies, path) + TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
 	endless = EndlessRecursion(lines, TypeName(path), inference.types.names).Issues(path)

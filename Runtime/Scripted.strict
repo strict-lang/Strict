@@ -6,6 +6,7 @@ constant Counting = Scripted("has logger Logger\nmutable count = 0\nRun slow\n\t
 constant Summing = Scripted("mutable total = 0\ntotal = total + 1")
 constant Listing = Scripted("constant Both = (\n\t1,\n\t2\n)\nlogger.Log(Both.Length)")
 constant Doubled = "has number\nhas logger\nRun\n\tlet twice = Twice(number)\n\tlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2"
+constant Filled = ("Run", "\tTwice", "Twice Number", "\tmutable two = 2", "\ttwo")
 constant Given = ("value", "index", "outer", "arguments", "logger")
 constant declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
 constant NewLine = Character(1) to Text
@@ -142,6 +143,15 @@ LinesOf(members Texts, lines = List(Text)) Texts
 	run = Pick(runText, items)
 	header = "arguments" is in code then "Run(arguments Texts)" else runTextText
 	result + (run.Length > 0 then List(Text) + header + run else run) + Pick(method, items)
+Arrange(raw Texts, members Texts) Texts
+	Counting.Arrange(("Empty Text", "\t", "Run", "\t1"), List(Text)) is ("Empty Text", "\t", "Run", "\t1")
+	Doubling.Arrange(("Twice Number", "\tmutable two = 2", "\t", "\ttwo", "", "Twice"), List(Text)) is Filled
+	RunHeader(raw) is not "" and members.Length is 0 then raw else LinesOf(members, Fill(raw))
+Fill(raw Texts) Texts
+	Scripted.Fill(("Run", "\t", "", "\t1")) is ("Run", "\t1")
+	for raw
+		if value.Trim is not ""
+			value
 Members(root Text, lines = List(Text)) Texts slow
 	for Want(lines)
 		fileName = value.Capitalize + RunnerText.StrictExtension
@@ -156,7 +166,7 @@ Pass(arguments Texts, lines Texts) List(VmValue)
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
 	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).mentions.Length is 2
 	raw = Lines
-	lines = LinesOf(Members(root, raw), raw)
+	lines = Arrange(raw, Members(root, raw))
 	if lines.Length is 0
 		return Answer(cache, code = 1)
 	next = cache.script.RanLines(lines, Pass(arguments, lines), root, logger, path)

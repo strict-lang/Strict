@@ -16,6 +16,9 @@ has stamps Numbers
 constant Empty = ScriptCache
 constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")
+constant judging = ("Run Text", "\tMisjudged(1).Wrong")
+constant Wrong = ("has number", "Wrong Text", "\t5")
+constant Emptied = ("Empty Text", "Run", "\t1")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
 constant Numbers = List(Text) + "./Number.strict"
@@ -130,10 +133,10 @@ MethodTargets(entries List(TypeEntry)) Texts
 		for value.methods
 			result.Add(entryName + "." + value.Name)
 	result
-Linked(entry TypeEntry, main TypeCodegen) ScriptCache
+Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache
 	fast = Linker(root, main, known, BinarySources(files), isFast = true)
 	round = fast.Link((List(TypeEntry) + entry) + BaseRaw, signatures)
-	if round.entries.Length is 0
+	if FileCompiler.Check(round.linker, round.entries, source, inference).Length is 0
 		return ScriptCache(value, code = 1)
 	nextMachine = outer.Execute.Start(round.entries, Scripted.Path, false, true)
 	mutable nextKnown = known
@@ -164,33 +167,35 @@ IsExecuted(entry TypeEntry, arguments List(VmValue)) Boolean
 	prepared = Machine(nextTypes, machine.prototypes, folder, false, machine.sources)
 	machine.prototypes.Store(0, Constants(prepared).Fill(0))
 	prepared.IsCompleted(entry.Name, arguments)
-Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue)) ScriptCache
+Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) ScriptCache
 	if IsHit(entry)
 		return ScriptCache(value, code = IsExecuted(entry, arguments) then 0 else 1)
-	built = Linked(entry, main)
+	built = Linked(entry, main, source)
 	isCompleted = built.machine.IsCompleted(entry.Name, arguments)
 	built.code > 0 then built else ScriptCache(built, code = isCompleted then 0 else 1)
-IsValidated(lines Texts, merged TypeInference, logger Logger, name = "Scratch", location = Scripted.Path) Boolean
+IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false
+	Sample.IsValidated(Emptied, Sample.MergedInference(Emptied), Logger, "obj/Scratch.strict") is false
 	broken = FileCompiler.Unparsable(lines)
 	if broken >= 0
 		logger.Log(ResolveCheck.Locate(location, broken + 1, FileCheck.Problem(lines, broken)))
 		return false
-	knownNames = merged.types.names + ("value", "index", "outer") + merged.types.ShapeScope(name).names
-	bodies = MethodBodies(name, TypeShape(lines), merged)
-	issues = ResolveCheck.Find(FileCheck(merged, knownNames), bodies, location)
+	issues = ResolveCheck.Issues(location, lines, merged)
 	for issues
 		logger.Log(value)
 	issues.Length is 0
 RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache native
 	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(columned) is not Error
 	Empty.RanLines(Doubled, List(VmValue), ".", Logger, Directory.Temporary + "/ScriptTypes/Scratch.strict").code is 0
-	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else FileCompiler.Normalize(path))
+	File("obj/ScriptTypes/Misjudged.strict").Write(Wrong) is not Error
+	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
+	source = FileCompiler.Normalize(path is "" then Scripted.Path else path)
+	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0
 		return ScriptCache(value, code = 1)
 	name = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
 	merged = base.MergedInference(lines, name)
-	if IsValidated(lines, merged, logger, name, path is "" then Scripted.Path else path) is false
+	if IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
 	main = TypeCodegen(strict + name, lines, merged, base.fullNames + (strict + name), false)
-	base.Ran(main.Entry, main, texts)
+	base.Ran(main.Entry, main, texts, source)
