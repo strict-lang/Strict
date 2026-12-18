@@ -226,6 +226,12 @@ Group(node Node, first Number, parameters Number) Node
 		arguments.Add(node.children(value))
 	grouped = Node(NodeKind.List, "", arguments)
 	Node(node.Kind, node.text, first is 1 then (node.children(0), grouped) else List(Node) + grouped)
+IsKeyType(node Node, block CodeBlock) Boolean
+	Plain.IsKeyType(Node(NodeKind.Identifier, "Bs"), CodeBlock.Empty)
+	Plain.IsKeyType(Node(NodeKind.Identifier, "Bs"), CodeBlock.Empty.Declare("Bs", "Numbers")) is false
+	if values.inference.ConstantOf(values.target.TypeName, node.text) is not ""
+		return false
+	values.IsTypeName(node, block) or Instantiation(values.inference.types).IsTypeName(node, block.scope)
 Empty(type Text, block CodeBlock) CodeBlock
 	Plain.IsUsed(Node(NodeKind.MethodCall, "B", ValueCodegen.Ones.children), 1, true)
 	Plain.Disown(BodyParser(Taking, "\tvalues = List(Number)").Method(1), Owned, false).Owns("values")

@@ -1,0 +1,32 @@
+has number
+constant noLengths = Dictionary(Numbers, Number)
+constant noTitles = Dictionary(Texts, Text)
+constant noBoards = Dictionary(List(Numbers), Number)
+constant named = ("a", "b")
+Grow(count Number) Dictionary(Numbers, Number)
+	noLengths.Length is 0 and noTitles.Length is 0 and noBoards.Length is 0
+	ListKeys.Grow(3) is Dictionary(((0, 1), 0), ((1, 2), 1), ((2, 3), 2))
+	ListKeys.Grow(300).Length is 300 and (7, 8) is in ListKeys.Grow(300)
+	(8, 7) is not in ListKeys.Grow(300)
+	mutable grown = Dictionary(Numbers, Number)
+	for count
+		grown((value, value + 1)) = value
+	grown
+Find(key Numbers) Number
+	ListKeys(5).Find((3, 4)) is 3
+	ListKeys(5).Find((4, 3)) is 5
+	found = Grow(number)
+	key is in found then found(key) else number
+Title(words Texts) Text
+	ListKeys.Title(named) is "both"
+	ListKeys.Title(("b", "a")) is "none"
+	mutable titles = Dictionary(Texts, Text)
+	titles(named) = "one"
+	titles(("a", "b")) = "both"
+	words is in titles then titles(words) else "none"
+Score(board List(Numbers)) Number
+	ListKeys(2).Score(((1, 2), (3, 2))) is 2
+	ListKeys(2).Score(((1, 2), (3, 4))) is 0
+	mutable boards = Dictionary(List(Numbers), Number)
+	boards(((1, number), (3, 2))) = number
+	board is in boards then boards(board) else 0

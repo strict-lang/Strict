@@ -20807,6 +20807,31 @@
   ^different:
     return %zero : f64
   }
+  // equal lists have the same hash, a 0 in them counts like -0
+  func.func private @strict_list_hash(%list: f64, %element: (f64) -> i64) -> i64 {
+    %zero = arith.constant 0.0 : f64
+    %start = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %thirtyOne = arith.constant 31 : i64
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    cf.br ^check(%start, %count : i64, i64)
+  ^check(%at: i64, %hash: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^next, ^done
+  ^next:
+    %stored = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
+    %isZero = arith.cmpf oeq, %stored, %zero : f64
+    %item = arith.select %isZero, %zero, %stored : f64
+    %itemHash = func.call_indirect %element(%item) : (f64) -> i64
+    %scaled = arith.muli %hash, %thirtyOne : i64
+    %added = arith.addi %scaled, %itemHash : i64
+    %mixed = func.call @strict_hash_mixed(%added) : (i64) -> i64
+    %following = arith.addi %at, %one : i64
+    cf.br ^check(%following, %mixed : i64, i64)
+  ^done:
+    return %hash : i64
+  }
   func.func private @strict_list_matches(%value: f64, %item: f64, %equal: (f64, f64) -> f64) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %equalItems = func.call_indirect %equal(%value, %item) : (f64, f64) -> f64

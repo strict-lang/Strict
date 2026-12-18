@@ -1,6 +1,12 @@
 has equality Equality
 constant shapes = NestedEquality(Equality(Equality.Same, 2))
 constant marker = "func.constant @" + Equality.Nested
+constant hash = "hash_"
+constant same = "    return %same : f64"
+constant start = "  func.func private @"
+constant sizeHash = ("    %length = func.call @strict_list_length(%a) : (f64) -> f64", "    %hash = func.call @strict_hash_number(%length) : (f64) -> i64")
+constant listHash = "    %hash = func.call @strict_list_hash(%a, %element) : (f64, (f64) -> i64) -> i64"
+constant hashed = ("    return %hash : i64", "  }")
 constant used = "    %t2q = func.constant @strict_nested_List$oList$oShape$c$c : (f64, f64) -> f64"
 Functions(emitted Texts, known = Texts) Texts
 	shapes.Functions(List(Text) + "    return %a : f64").Length is 0
@@ -32,8 +38,23 @@ Parts(text Text) Texts
 		if name is not in names
 			names.Add(name)
 	names
+Decode(name Text) Text
+	shapes.Decode("List$oText$pLeft$sShape$c") is "List(Text, Left/Shape)"
+	name.Replace("$o", "(").Replace("$c", ")").Replace("$p", ", ").Replace("$s", "/")
+Hash(name Text, kind Text) Text
+	shapes.Hash("hash_List$oShape$c", "List(Shape)").IndexOf("func.constant @strict_hash_Shape : (f64) -> i64") > 0
+	shapes.Hash("hash_List$oText$pNumber$c", "List(Text, Number)").IndexOf("strict_hash_number(%length)") > 0
+	function = equality.function
+	header = start + Equality.Nested + name + "(%a: f64) -> i64 {"
+	if Layout(function).Pair(kind).Length > 0
+		return Text.Combine(List(Text) + header + sizeHash + hashed, "\n")
+	element = NativeCalls(function, 0).Hash(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
+	Text.Combine((header, Memory(function, 0).Constant("%element", element, "(f64) -> i64"), listHash) + hashed, "\n")
 Body(name Text) Text
+	shapes.Body("hash_List$oShape$c") is shapes.Hash("hash_List$oShape$c", "List(Shape)")
 	shapes.Body("List$oShape$c").IndexOf("%same = func.call @strict_list_equal(%a, %b, %samee)") > 0
-	kind = name.Replace("$o", "(").Replace("$c", ")").Replace("$p", ", ").Replace("$s", "/")
-	header = "  func.func private @" + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
-	Text.Combine(List(Text) + header + equality.Call(kind, "%same", "%a", "%b") + ("    return %same : f64", "  }"), "\n")
+	kind = Decode(name)
+	if name.StartsWith(hash)
+		return Hash(name, Decode(name.Substring(hash.Length)))
+	header = start + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
+	Text.Combine(List(Text) + header + equality.Call(kind, "%same", "%a", "%b") + same + hashed.Last, "\n")

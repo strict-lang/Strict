@@ -135,9 +135,10 @@ Construct(node Node, block CodeBlock) CodeBlock
 	Plain.Construct(Node(NodeKind.Call, "Dictionary"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Construct(Node(NodeKind.Call, TypeName.Mutable, One), CodeBlock.Empty).instructions(0).payload is (0, 1, 1)
 	Plain.Construct(Node(NodeKind.Call, "Dictionary", One), CodeBlock.Empty).instructions(0).payload is not (0, 6, -1, 0)
+	Plain.Construct(Parser(Tokenizer("Dictionary(Bs, B)").Tokens).Parse, CodeBlock.Empty).instructions.Length is 1
 	if node.text is TypeName.Mutable
 		return ErrorCodegen(value).Handle(node.children(0), block)
-	isEmpty = node.text is TypeName.List or node.children.Length is 0 or IsTypeName(node.children(0), block)
+	isEmpty = node.text is TypeName.List or node.children.Length is 0 or Elements.IsKeyType(node.children(0), block)
 	isEmpty then Elements.Empty(TypeOf(node, block), block) else Elements.Of(Node(NodeKind.List, "", node.children), block)
 IsListed(node Node, block CodeBlock) Boolean
 	Texted.IsListed(Node(NodeKind.Member, "Reverse", NoNode), CodeBlock.Empty.Declare("x", TypeName.Text))

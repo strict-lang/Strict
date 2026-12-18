@@ -19,17 +19,24 @@ constant Texts = Helpers.Texts
 constant Search = Helpers.Search
 constant LengthCall = Helpers.LengthCall
 constant zero = "%zero"
+constant Hashed = Equality.Nested + "hash_"
 EmitKeys(kind Text) Texts
 	NativeCalls(Texts, 1).EmitKeys("Strict/Dictionary(Text, Number)") is ("strict_hash_text", "strict_text_equal")
 	NativeCalls(Texts, 1).EmitKeys("Dictionary(Text, Text)") is ("strict_hash_text", "strict_text_equal")
 	NativeCalls(Equality.Same, 0).EmitKeys("Dictionary(Shape, Text)") is ("strict_hash_Shape", "strict_equal_Shape")
 	key = Key(kind)
+	(Hash(key), Equality(function, position).Helper(key))
+Hash(key Text) Text
+	NativeCalls(Texts, 1).Hash("Number") is "strict_hash_number"
+	NativeCalls(Texts, 1).Hash("Text") is "strict_hash_text"
+	NativeCalls(Equality.Same, 0).Hash("Shape") is "strict_hash_Shape"
+	NativeCalls(Equality.Same, 0).Hash("List(Shape)") is Hashed + "List$oShape$c"
 	if key is TypeName.Text
-		return ("strict_hash_text", "strict_text_equal")
+		return "strict_hash_text"
 	equality = Equality(function, position)
-	if equality.IsKnown(key) is false
-		return ("strict_hash_number", "strict_equal_number")
-	("strict_hash_" + function.Escape(key), equality.Helper(key))
+	if key.StartsWith("List(")
+		return Hashed + equality.Encode(key)
+	equality.IsKnown(key) then "strict_hash_" + function.Escape(key) else "strict_hash_number"
 Key(kind Text) Text
 	NativeCalls(Texts, 1).Key("List(List(Number))") is "Number"
 	NativeCalls(Texts, 1).Key("List(List(Text, Number))") is TypeName.Text
