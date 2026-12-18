@@ -48,8 +48,9 @@ Ceiling Number
 	1.Ceiling is 1
 	2.4.Ceiling is 3
 	-2.4.Ceiling is -2
+	(1 / 0).Ceiling is 1 / 0
 	fraction = value % 1
-	fraction > 0 then value - fraction + 1 else value - fraction
+	fraction > 0 then value - fraction + 1 else fraction < 0 then value - fraction else value
 Round(decimals = 0) Number
 	2.4.Round is 2
 	2.6.Round is 3
