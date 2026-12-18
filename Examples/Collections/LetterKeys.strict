@@ -1,0 +1,15 @@
+has text
+Find(table Dictionary(Text, Number)) Number
+	LetterKeys("a2").Find(Dictionary(("1", 50), ("2", 80))) is 80
+	letter = text(1)
+	letter is in table then table(letter) else 0
+Listed Number
+	LetterKeys("a2").Listed is 43
+	letter = text(1)
+	table = Dictionary((letter, 4), ("b", 3))
+	table("b") + table(letter) * 10
+Kept Text
+	LetterKeys("a2").Kept is "2!"
+	mutable table = Dictionary(Text, Text)
+	table("x") = text(1)
+	table("x") + "!"

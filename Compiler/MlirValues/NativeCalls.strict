@@ -19,6 +19,7 @@ constant Texts = Helpers.Texts
 constant Search = Helpers.Search
 constant LengthCall = Helpers.LengthCall
 constant zero = "%zero"
+constant mapped = "strict_dictionary_"
 constant Hashed = Equality.Nested + "hash_"
 EmitKeys(kind Text) Texts
 	NativeCalls(Texts, 1).EmitKeys("Strict/Dictionary(Text, Number)") is ("strict_hash_text", "strict_text_equal")
@@ -68,15 +69,16 @@ Element(kind Text) Text
 	Layout(function).Represent(KindFacts(function).ElementKind(TypeEntry.ShortName(kind)))
 Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	NativeCalls(Texts, 2).Emit(Search, textType, "strict_text_index").Length is 4
+	constant keyed = NativeCalls(KindFacts.Lettered.function, 2).Emit(Getting, Counted, "strict_dictionary_get")
+	Text.Combine(keyed).IndexOf("@strict_dictionary_get(%t2m, %t2a0ct, ") > 0
 	temps = Temps(position)
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = Helpers(function, position).Owner(entry, type)
-	textual = Textual(entry, Element(owner), count)
-	arguments = textual.Length > 0 then List(Text) + temps.Temp("ct") else temps.ArgumentNames(count)
-	completed = Complete(helper, count, List(Text) + temps.Temp("m") + arguments)
+	kinds = Kinds(helper, owner, count)
+	completed = Complete(helper, count, List(Text) + temps.Temp("m") + NameArguments(entry, kinds))
 	plain = Memory(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
-	call = helper.StartsWith("strict_dictionary_") then Keying(helper, completed, owner) else plain
-	loaded = CallLoads(function, position).Loads(entry, type) + textual
+	call = helper.StartsWith(mapped) then Keying(helper, completed, owner) else plain
+	loaded = CallLoads(function, position).Loads(entry, type) + Textual(entry, kinds)
 	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
 Complete(helper Text, count Number, operands Texts) Texts
@@ -93,15 +95,29 @@ IsShort(helper Text, count Number) Boolean
 	NativeCalls.IsShort("strict_text_index", 1) and NativeCalls.IsShort("strict_process_runtool", 2)
 	NativeCalls.IsShort("strict_text_index", 2) is false and NativeCalls.IsShort("strict_process_runtool", 3) is false
 	helper is in defaultedLast and count is 1 or helper is in defaultedThird and count is 2
-Textual(entry InstructionEntry, element Text, count Number) Texts
-	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, "Text", 1)(0).IndexOf("ct = func.call @strict_char") > 0
-	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, "Number", 1).Length is 0
-	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, TypeName.Text, 2).Length is 0
-	NativeCalls(Texts, 2).Textual(Search, TypeName.Text, 1).Length is 0
-	temps = Temps(position)
-	if element is not TypeName.Text or count is not 1
-		return List(Text)
-	register = PayloadDecoder(entry).Arguments.First
-	if Layout(function).Represent(KindFacts(function).KindOf(position, register)) is not "Character"
-		return List(Text)
-	List(Text) + Memory(function, position).Call(temps.Temp("ct"), "strict_character_text", temps.ArgumentNames(1))
+Kinds(helper Text, owner Text, count Number) Texts
+	NativeCalls(Texts, 2).Kinds("strict_dictionary_set", "Strict/Dictionary(Text, Number)", 2) is ("Text", "Number")
+	NativeCalls(Texts, 2).Kinds("strict_list_has", "Strict/List(Text)", 1) is ("Text")
+	NativeCalls(Texts, 2).Kinds("strict_text_index", "Strict/Text", 2).Length is 0
+	if helper.StartsWith(mapped)
+		return Layout(function).Pair(TypeEntry.ShortName(owner))
+	count is 1 then List(Text) + Element(owner) else List(Text)
+NameArguments(entry InstructionEntry, kinds Texts) Texts
+	NativeCalls(KindFacts.Lettered.function, 2).NameArguments(Search, List(Text) + "Text") is ("%t2a0ct")
+	NativeCalls(KindFacts.Lettered.function, 2).NameArguments(Search, List(Text)) is ("%t2a0")
+	for Temps(position).ArgumentNames(PayloadDecoder(entry).ArgumentCount)
+		index < kinds.Length and IsSpelled(entry, index, kinds) then value + "ct" else value
+IsSpelled(entry InstructionEntry, at Number, kinds Texts) Boolean
+	NativeCalls(KindFacts.Lettered.function, 2).IsSpelled(Search, 0, List(Text) + "Text")
+	NativeCalls(KindFacts.Lettered.function, 2).IsSpelled(Search, 0, List(Text) + "Number") is false
+	NativeCalls(Texts, 2).IsSpelled(Search, 0, List(Text) + "Text") is false
+	given = KindFacts(function).KindOf(position, PayloadDecoder(entry).Arguments(at))
+	Layout(function).Represent(kinds(at)) is TypeName.Text and Layout(function).Represent(given) is "Character"
+Textual(entry InstructionEntry, kinds Texts) Texts
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, List(Text) + "Text")(0).IndexOf("ct = func.call") > 0
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, List(Text) + "Number").Length is 0
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, List(Text)).Length is 0
+	NativeCalls(Texts, 2).Textual(Search, List(Text) + "Text").Length is 0
+	for NameArguments(entry, kinds)
+		if value.EndsWith("ct")
+			Memory(function, position).Call(value, "strict_character_text", List(Text) + value.Substring(0, value.Length - 2))

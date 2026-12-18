@@ -1,0 +1,74 @@
+has values ValueCodegen
+constant Plain = PairParts(ValueCodegen.Plain)
+constant Mixed = Parser(Tokenizer("((pixels(1), 4), (\"b\", 3))").Tokens).Parse
+constant Turned = Parser(Tokenizer("((\"b\", 3), (pixels(1), 4))").Tokens).Parse
+constant Alike = Parser(Tokenizer("((pixels(1), 4), (pixels(2), 3))").Tokens).Parse
+constant Mapped = Parser(Tokenizer("Dictionary((\"b\", pixels(1)), (\"c\", \"d\")) to Text").Tokens).Parse
+constant Lettered = ConversionCodegen.Lettered
+Align(node Node, block CodeBlock) Node
+	Plain.Align(Mixed, Lettered) to Text is "((pixels(1) to Text, 4), (\"b\", 3))"
+	Plain.Align(Turned, Lettered) to Text is "((\"b\", 3), (pixels(1) to Text, 4))"
+	Plain.Align(Alike, Lettered) is Alike
+	Plain.Align(Mapped, Lettered).children(0).children(0).children(1).text is "to"
+	if HasPairs(node) is false
+		return node
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Align(value, block))
+	aligned = Node(node.Kind, node.text, children, node.line)
+	IsPaired(node) then Spell(aligned, block) else aligned
+HasPairs(node Node) Boolean
+	Plain.HasPairs(Mixed) and Plain.HasPairs(Mapped)
+	Plain.HasPairs(Mixed.children(0)) is false and Plain.HasPairs(ValueCodegen.One) is false
+	if IsPaired(node)
+		return true
+	for node.children
+		if HasPairs(value)
+			return true
+	false
+IsPaired(node Node) Boolean
+	Plain.IsPaired(Mixed) and Plain.IsPaired(Mapped.children(0))
+	Plain.IsPaired(Mixed.children(0)) is false and Plain.IsPaired(Mapped) is false
+	isList = node.Kind is NodeKind.List or node.Kind is NodeKind.Call and node.text is TypeName.Dictionary
+	isPair = isList and node.children.Length > 1 and node.children(0).Kind is NodeKind.List
+	isPair and node.children(1).Kind is NodeKind.List
+Spell(node Node, block CodeBlock) Node
+	Plain.Spell(Alike, Lettered) is Alike
+	Plain.Spell(Mixed, Lettered).children(0).children(0).text is "to"
+	types = Columns(node, block)
+	if TypeName.Text is not in types
+		return node
+	mutable rows = List(Mutable(Node))
+	for node.children
+		rows.Add(value.Kind is NodeKind.List then Row(value, types, block) else value)
+	Node(node.Kind, node.text, rows, node.line)
+Row(row Node, types Texts, block CodeBlock) Node
+	Plain.Row(Mixed.children(0), (TypeName.Text, ""), Lettered) to Text is "(pixels(1) to Text, 4)"
+	mutable parts = List(Mutable(Node))
+	for row.children
+		type = index < types.Length then types(index) else ""
+		parts.Add(ConversionCodegen(values).Want(value, type, block))
+	Node(NodeKind.List, "", parts, row.line)
+Columns(node Node, block CodeBlock) Texts
+	Plain.Columns(Mixed, Lettered) is (TypeName.Text, "")
+	Plain.Columns(Alike, Lettered) is ("", "")
+	for node.children(0).children.Length
+		IsMixed(node, index, block) then TypeName.Text else ""
+IsMixed(node Node, position Number, block CodeBlock) Boolean
+	Plain.IsMixed(Mixed, 0, Lettered) and Plain.IsMixed(Turned, 0, Lettered)
+	Plain.IsMixed(Mixed, 1, Lettered) is false and Plain.IsMixed(Alike, 0, Lettered) is false
+	mutable hasText = false
+	mutable hasLetter = false
+	for node.children
+		type = PartType(value, position, block)
+		hasText = hasText or type is TypeName.Text
+		hasLetter = hasLetter or type is "Character"
+	hasText and hasLetter
+PartType(row Node, position Number, block CodeBlock) Text
+	Plain.PartType(Mixed.children(0), 0, Lettered) is "Character"
+	Plain.PartType(Mixed.children(1), 0, Lettered) is "Text"
+	Plain.PartType(Mixed.children(0), 1, Lettered) is "Number" and Plain.PartType(Mixed.children(0), 2, Lettered) is ""
+	if position >= row.children.Length
+		return ""
+	part = row.children(position)
+	part.Kind is in (NodeKind.Number, NodeKind.Text) then part.Kind else values.TypeOf(part, block)

@@ -44,11 +44,13 @@ constant errorType = TypeName.Error
 Fold(node Node, block CodeBlock) Node
 	Plain.Fold(ValueCodegen.One, CodeBlock.Empty).text is "1"
 	Plain.Fold(Parser(Tokenizer("outer.B.Greet").Tokens).Parse, CodeBlock.Empty).children(0).Kind is NodeKind.Type
+	Plain.Fold(PairParts.Mixed, PairParts.Lettered).children(0).children(0).text is "to"
 	folding = ConstantFolding(values.target.TypeName, values.inference, values.isOptimizing)
 	scope = block.scope.With("self type", values.target.TypeName)
 	unshadowed = ConstantCalls(values.inference).Unshadow(node, scope, values.methods)
 	typed = block.scope.TypeOf("outer") is "" then folding.Outer(unshadowed) else unshadowed
-	ConversionCodegen(values).Retype(ListJoins(values).Merge(folding.Fold(typed), block), block)
+	aligned = PairParts(values).Align(folding.Fold(typed), block)
+	ConversionCodegen(values).Retype(ListJoins(values).Merge(aligned, block), block)
 Handle(node Node, block CodeBlock) CodeBlock
 	Plain.Handle(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.CanFail(Node(NodeKind.Call, TypeName.Error, ValueCodegen.Hi), CodeBlock.Empty) is false
