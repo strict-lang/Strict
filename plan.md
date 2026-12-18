@@ -12,6 +12,7 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - With it few files are left to rotate. Then the quarter is worth it only for the expensive parts and after a new strict.exe.
 
 ## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)
+- Decided by the owner (2026-12-18): fast test lines and validators rotate by whole file, every fourth one, spread evenly over all folders; slow lines, native tests and mutants rotate one by one. Edited files, files that name an edited type and failed files always run completely. It comes after the verdicts above.
 - Always whole: every edited file, every file that names an edited type, every file that failed (until it passes).
 - Cheap parts (unit lines, validators of one file) rotate by file: the quarter of a file is a hash of its path in the project modulo 4, so a quarter lies spread over all folders. One visit runs all its lines and rules. A quarter of the lines in every file would save 4.5 %.
 - Expensive parts (slow lines, native tests, mutants) rotate one by one inside a file: hash of type, method and text modulo 4, never the position. An edited method runs all of its own.
