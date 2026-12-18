@@ -25,6 +25,8 @@ constant Quoting = Mutation(
 )
 constant Lined = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = (InstructionEntry(MutationKinds.Loaded, line = 3), MutationKinds.Loaded, InstructionEntry(MutationKinds.Loaded, line = 1))))
 constant Targeted = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 5))
+constant Truth = InstructionEntry.LoadBoolean(2, true)
+constant Untrue = InstructionEntry.Binary(InstructionType.NotEqual, (2, 2))
 constant forcing = (InstructionType.Equal, InstructionType.NotEqual)
 constant Operators = ("+", "-", "*", "/", Keyword.Is, Keyword.IsNot, "<", ">")
 constant Ordinals = ("st", "nd", "rd")
@@ -60,8 +62,9 @@ Candidates Numbers
 Mutant(code Number) MethodEntry
 	Twice.Mutant(13).instructions(1).kind is InstructionType.Subtract
 	Twice.Mutant(18).instructions(2) is InstructionEntry.LoadNumber(1, 0)
-	Rotated.instructions(5) is Rotated.instructions(1)
-	Compared.Mutant(1).instructions(0) is InstructionEntry.Binary(InstructionType.NotEqual, (0, 0))
+	Rotated.instructions(6) is Rotated.instructions(2)
+	Compared.Mutant(1).instructions is (Truth, Untrue, InstructionEntry.Return(0))
+	Compared.Mutant(0).instructions.First is Truth
 	Mutation(MutationKinds.Joined.method).Mutant(6).instructions(0) is InstructionEntry.LoadText(0, "")
 	position = (code / 8).Floor
 	entry = method.instructions(position)
@@ -69,7 +72,11 @@ Mutant(code Number) MethodEntry
 	mutable changed = method.instructions
 	changed(position) = Change(entry, code % 8)
 	changed(twin) = Change(method.instructions(twin), code % 8)
-	MethodEntry(method, instructions = code % 8 is 2 then changed + InstructionEntry.Return(entry.payload(0)) else changed)
+	mutable start = List(Mutable(InstructionEntry))
+	if code % 8 < 2
+		start.Add(InstructionEntry.LoadBoolean(changed(position).payload(1), true))
+	rest = code % 8 is 2 then changed + InstructionEntry.Return(entry.payload(0)) else changed
+	MethodEntry(method, instructions = start + rest)
 Change(entry InstructionEntry, kind Number) InstructionEntry
 	Twice.Change(Twice.method.instructions(1), 5).kind is InstructionType.Subtract
 	register = entry.payload(0)
@@ -84,16 +91,16 @@ Change(entry InstructionEntry, kind Number) InstructionEntry
 		return InstructionEntry.LoadNumber(register, 0)
 	InstructionEntry(Swap(entry.kind), entry.texts, entry.payload, entry.line)
 Force(entry InstructionEntry, kind Number) InstructionEntry
-	Twice.Force(Targeted, 1) is InstructionEntry.Binary(InstructionType.NotEqual, (0, 0, 5))
-	Twice.Force(Greater, 0) is InstructionEntry.Binary(InstructionType.Equal, (0, 0))
+	Compared.Force(Targeted, 1) is InstructionEntry.Binary(InstructionType.NotEqual, (2, 2, 5))
+	Compared.Force(Greater, 0) is InstructionEntry.Binary(InstructionType.Equal, (2, 2))
 	Mutation(MethodEntry(Twice.method, declaredType = "Strict/Text")).Change(Greater, 2) is Twice.Change(Greater, 6)
 	Twice.Change(Greater, 6) is InstructionEntry.LoadText(2, "")
 	Twice.Change(MutationKinds.Loaded, 2) is InstructionEntry.LoadNumber(1, 0)
 	Compared.Change(MutationKinds.Loaded, 2) is InstructionEntry.LoadBoolean(1, false)
 	Compared.Change(MutationKinds.Loaded, 3) is InstructionEntry.LoadNumber(1, 0)
 	Mutation(MethodEntry(Twice.method, declaredType = "Strict/Text")).Change(Greater, 3) is Twice.Change(Greater, 3)
-	same = entry.payload.Slice(1, 1)
-	InstructionEntry.Binary(forcing(kind), same + same + entry.payload.Slice(3, entry.payload.Length - 3))
+	spare = LoadReuse(method.instructions).RegisterCount
+	InstructionEntry.Binary(forcing(kind), (spare, spare) + entry.payload.Slice(3, entry.payload.Length - 3))
 Swap(kind Number) Number
 	Twice.Swap(InstructionType.Multiply) is InstructionType.Divide
 	Twice.Swap(InstructionType.Subtract) is InstructionType.Add

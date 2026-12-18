@@ -156,7 +156,10 @@ RunDep Number slow
 	constant calls = ("\tShelfy(Tag(2)).Run is 3", "\tShelfy(Tag(2)).Path")
 	RunOn("obj/MutDep", dep, main + calls, "Shelfy")
 RunSelf Number slow
-	RunOn("obj/MutSelf", List(Text), ("Go(number Number) Number", "\tSelf.Go(2) > 0", "\tnumber + 1"), "Self")
+	constant tested = ("Sign(amount Number) Number", "\tUnordered.Sign(0 / 0) is 2", "\tUnordered.Sign(-1) is 1")
+	unordered = RunOn("obj/MutNan", List(Text), tested + "\tamount < 0 then 1 else 2", "Unordered")
+	constant lines = ("Go(number Number) Number", "\tSelf.Go(2) > 0", "\tnumber + 1")
+	unordered + RunOn("obj/MutSelf", List(Text), lines, "Self")
 RunOn(folder Text, depLines Texts, mainLines Texts, name Text) Number slow
 	Directory.Create(folder)
 	dep = folder + "/Tag.strict"
