@@ -91,12 +91,13 @@ Construct(entry InstructionEntry) InstructionEntry
 	Pairs.Construct(Sample.instructions(0)).kind is 0
 	Resolver(List(TypeEntry) + Natives.Byted).Construct(byteBuilt).payload is (-7, Rounding.Unset, -1, 0)
 	Resolver(RecordCopy.Sample.types).Construct(CopyingTriple).payload is (4, -1, -1, 7, 0)
+	Pairs.Construct(InstructionEntry(Built, texts = ("Strict/Error", "from"))).kind is InstructionType.Invoke
 	if entry.kind is not InstructionType.Invoke
 		return entry
 	call = Invocation(entry, List(VmValue), VmValue.None)
 	at = call.Resolution
 	isBuilt = entry.payload(1) is -1 and entry.payload(at) is Native and entry.payload(at + 1) > 0
-	if isBuilt is false or entry.payload(at + 2) is 0
+	if isBuilt is false or entry.payload(at + 2) is 0 or entry.texts.First is in VmValue.ErrorKinds
 		return entry
 	route = entry.payload(at + 1) - 1
 	source = entry.payload(call.Flag) is 1 then entry.payload(call.Flag + 1) else -1
