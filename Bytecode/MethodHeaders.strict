@@ -1,4 +1,5 @@
 has lines Texts
+constant helpers = ("S/Helper", "S/E/Helper")
 Index Dictionary(Text, Texts)
 	MethodHeaders(("has a", "Run", "\t1")).Index("Run") is ("Run")
 	mutable headers = Dictionary(Text, Texts)
@@ -13,8 +14,8 @@ Lines(headerLines Dictionary(Text, Texts), name Text, fallback Texts) Texts
 	MethodHeaders(List(Text)).Lines(Dictionary(Text, Texts), "Run", List(Text) + "a") is ("a")
 	headerLines.Length > 0 then (name is in headerLines then headerLines(name) else List(Text)) else fallback
 Packages(typeNames Texts) Dictionary(Text, Text)
-	MethodHeaders.Packages(("S/Helper", "S/E/Helper"))("S/E/Helper") is "S/E/Helper"
-	MethodHeaders.Packages(("S/Helper", "S/E/Helper"))("Helper") is "S/Helper"
+	MethodHeaders.Packages(helpers)("S/E/Helper") is "S/E/Helper"
+	MethodHeaders.Packages(helpers)("Helper") is "S/Helper"
 	MethodHeaders.Packages(("XHelper", "Helper"))("Helper") is "Helper"
 	mutable packages = Dictionary(Text, Text)
 	for typeNames
@@ -25,10 +26,24 @@ Packages(typeNames Texts) Dictionary(Text, Text)
 		if short is not in packages
 			packages(short) = value
 	packages
+Pick(packages Dictionary(Text, Text), typeNames Texts, inferred Texts) Dictionary(Text, Text)
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("S/Helper", "Helper"))("Helper") is "S/E/Helper"
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("Helper", "E/Helper"))("Helper") is "S/Helper"
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("Helper", "Helper"))("Helper") is "S/Helper"
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, List(Text) + "Helper")("Helper") is "S/Helper"
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("List", "Helper"))("Helper") is "S/E/Helper"
+	MethodHeaders.Pick(MethodHeaders.Packages(helpers), ("S/L", "S/E/Helper"), ("Helper", "L"))("Helper") is "S/Helper"
+	if inferred.Length is not typeNames.Length
+		return packages
+	mutable picked = packages
+	for inferred
+		isOther = value is not in picked or picked(value) is not typeNames(index)
+		if isOther and typeNames(index).EndsWith("/" + value) and inferred.Index(value) is index
+			picked(value) = typeNames(index)
+	picked
 FindPackage(packages Dictionary(Text, Text), typeNames Texts, local Text, base Text) Text
-	constant helpers = MethodHeaders.Packages(("S/Helper", "S/E/Helper"))
-	MethodHeaders.FindPackage(helpers, List(Text), "S/E/Helper", "Helper") is "S/E/Helper"
-	MethodHeaders.FindPackage(helpers, List(Text), "S/G/Helper", "Helper") is "S/Helper"
+	MethodHeaders.FindPackage(MethodHeaders.Packages(helpers), List(Text), "S/E/Helper", "Helper") is "S/E/Helper"
+	MethodHeaders.FindPackage(MethodHeaders.Packages(helpers), List(Text), "S/G/Helper", "Helper") is "S/Helper"
 	MethodHeaders.FindPackage(Dictionary(Text, Text), List(Text) + "S/Helper", "S/G/Helper", "Helper") is "S/Helper"
 	if packages.Length > 0 and local.IndexOf("/") > 0 and base.IndexOf("/") < 0
 		return local is in packages then local else (base is in packages then packages(base) else "")

@@ -3,6 +3,11 @@ constant Rule = "PackageDependenciesMustNotCycle"
 constant Tested = ("Run Number", "\tVector2(1, 2).X is 1", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
 constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 1", "\tsize.Width")
 constant strictFiles = "*.strict"
+constant cycled = "obj/output/Cycled/"
+constant Packages = (cycled + "Boards", cycled + "Tiles", cycled + "Games")
+constant tileFile = "/Tile.strict"
+constant arePackagesReady = AcyclicDependencies(".").ArePackagesMade
+constant framed = List(Text) + "Create(image ImageProcessing/Image) Number"
 Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text) + "Math").Length is 0
 	File("Math/obj/Cycles.stamp").Exists
@@ -64,11 +69,19 @@ IsReachable(adjacency Dictionary(Text, Texts), start Text, target Text) Boolean
 	target is in seen
 Edges(folders Texts) Texts slow
 	AcyclicDependencies(".").Edges(List(Text) + "Math").Length is 0
+	arePackagesReady and CycleEdges(Edges(Packages)).Length is 2
 	owners = Owners(folders)
 	mutable raw = List(Mutable(Text))
 	for folders
 		raw = raw + FolderEdges(value, owners)
 	raw.Unique
+ArePackagesMade Boolean slow
+	arePackagesReady is true
+	for Packages
+		Directory.Create(value)
+	File(Packages(0) + "/Board.strict").Write("has tile Tiles/Tile\nWidth Number\n\ttile.Width")
+	File(Packages(1) + tileFile).Write("has number\nWidth Number\n\tBoards/Board.Width")
+	File(Packages(2) + tileFile).Write("has number") is not Error
 FolderEdges(source Text, owners Dictionary(Text, Text)) Texts slow
 	AcyclicDependencies(".").FolderEdges("Math", Dictionary(("Number", "."))).Length > 0
 	mutable result = List(Mutable(Text))
@@ -88,13 +101,14 @@ EdgeKeys(source Text, file Text, owners Dictionary(Text, Text)) Texts slow
 ResolveTargets(source Text, name Text, targets Texts, lines Texts) Texts
 	AcyclicDependencies(".").ResolveTargets("Auth", "Account", ("Auth", "Ui"), List(Text)).Length is 0
 	AcyclicDependencies(".").ResolveTargets("Ui", "Login", List(Text) + "Auth", List(Text)) is ("Auth")
-	if targets.Length is 1
-		return targets.First is source then List(Text) else targets
-	packages = TypeChoice(lines).Packages(name)
+	AcyclicDependencies(".").ResolveTargets("Frameworks", "Image", List(Text) + "Games/FractalZoomer", framed).Length is 0
+	AcyclicDependencies(".").ResolveTargets("Ui", "Image", List(Text) + "ImageProcessing", framed).Length is 1
+	choice = TypeChoice(lines)
+	packages = choice.Packages(name)
 	if packages.Length is 0 and source is in targets
 		return List(Text)
 	for targets
-		if value is not source and (packages.Length is 0 or Path(value.Replace("\\", "/")).FileName.text is in packages)
+		if value is not source and (packages.Length is 0 or choice.IsQualified(value + "/" + name, packages, true))
 			value
 Used(file Text) Texts slow
 	"Degrees" is in AcyclicDependencies(".").Used("Math/Vector2.strict")

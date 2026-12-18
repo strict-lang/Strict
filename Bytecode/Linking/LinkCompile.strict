@@ -94,7 +94,8 @@ Generate(type Text, lines Texts, methods Texts, inference TypeInference, withMem
 	empty = methods.Length is 0 then LinkSignature.EmptyCollection(type, linker.main.Local(type)) else BinaryLinks.Unknown
 	if empty.Name is not ""
 		return empty
-	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), linker.main.packages)
+	packages = LinkCalls.Packages(linker, type, inference)
+	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), packages)
 	TypeEntry(generator.Select(methods, withMembers), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference

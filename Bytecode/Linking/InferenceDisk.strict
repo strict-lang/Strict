@@ -18,6 +18,7 @@ constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
 constant v1Meta = (1, FrontendStamp.Current, 10, 0) + BinarySources(TenFiles).Stamped.stamps
 constant v1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + v1Meta).bytes
 constant sharedPair = ("./A/Body.strict", "./B/Body.strict")
+constant namingFile = "./obj/output/NamingBody.strict"
 constant Sized = List(Text) + "./Math/Size.strict"
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
@@ -39,6 +40,8 @@ ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	Sample.ChosenFiles("./B/Only.strict", sharedPair + "./B/Only.strict").First is "./B/Body.strict"
 	Sample.ChosenFiles("./C/Only.strict", sharedPair + "./C/Only.strict").First is "./A/Body.strict"
+	File(namingFile).Write("Run Number\n\tB/Body.Size") is not Error
+	Sample.ChosenFiles(namingFile, sharedPair + namingFile) is (namingFile, sharedPair(1), sharedPair(0))
 	names = ResolveCheck.TypeNames(files)
 	if names.Unique.Length is files.Length
 		return files
@@ -46,8 +49,9 @@ ChosenFiles(file Text, files Texts) Texts slow
 	if normalized is not in files
 		return files
 	shared = FindShared(names)
-	preferred = InFolder(files, names, Path(normalized).PathOnly.text, shared)
-	isQualified = preferred.Length is 0 or SourceFiles(".").Packages(normalized).Length > 0
+	named = FolderTypes(files).Choose(normalized, shared)
+	preferred = (InFolder(files, names, Path(normalized).PathOnly.text, shared) + named).Unique
+	isQualified = preferred.Length is 0 or named.Length > 0 or SourceFiles(".").Packages(normalized).Length > 0
 	needsOwn = isQualified and MentionsShared(normalized, shared)
 	head = needsOwn then List(Text) + normalized + (preferred - normalized) else preferred
 	head.Length is 0 or files.Slice(0, head.Length) is head then files else head + (files - head)

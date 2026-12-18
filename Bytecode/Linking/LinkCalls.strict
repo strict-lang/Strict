@@ -7,6 +7,10 @@ constant Sample = LinkCalls(
 	Dictionary(("./Logger.strict", ("has text Text", "Log(message Text)", "\t1"))),
 	Dictionary(("Strict/A.Run", List(Text) + "Strict/B.Go"), ("Strict/B.Go", List(Text) + "Strict/C.Done"))
 )
+constant namingFile = "./obj/output/NamingTrial.strict"
+constant naming = "Strict/obj/output/NamingTrial"
+constant arenaTrial = "Strict/Examples/Worlds/Arena/Trial"
+constant Naming = Linker(Linker.Sample, Sourced = BinarySources(InferenceOrder.Trials + namingFile + "./Logger.strict"))
 constant anyMap = Dictionary(("Strict/Any", "./Any.strict"))
 OfHost(base Linker, host FileCompiler, chosen Texts) Linker
 	constant hosted = LinkCalls.OfHost(Linker.Hello, FileCompiler(isChecked = true), FileCompiler.Logging)
@@ -34,6 +38,15 @@ FullNames(linker Linker, sources Texts) Texts
 	LinkCalls.FullNames(Linker.Hello, List(Text) + "./Logger.strict") is ("Strict/Logger")
 	isSame = linker.main.typeNames.Length is sources.Length
 	isSame then linker.main.typeNames else FileCompiler.FullNames(sources, linker.root)
+Packages(linker Linker, type Text, inference TypeInference) Dictionary(Text, Text) slow
+	LinkCalls.Packages(Linker.Sample, "Strict/Logger", Linker.Sample.main.inference) is Linker.Sample.main.packages
+	File(namingFile).Write("Run Number\n\tArena/Trial.Length") is not Error
+	LinkCalls.Packages(Naming, naming, LinkCompile(Naming).InferenceOf(naming))("Trial") is arenaTrial
+	files = linker.Sourced.sources
+	if InferenceOrder.AreUnique(files, linker.main.inference)
+		return linker.main.packages
+	chosen = InferenceDisk(linker.root).ChosenFiles(linker.SourcePath(type), files)
+	MethodHeaders.Pick(linker.main.packages, FileCompiler.FullNames(chosen, linker.root), inference.types.names)
 MapPaths(names Texts, sources Texts) Dictionary(Text, Text)
 	LinkCalls.MapPaths(List(Text) + "Strict/Logger", List(Text) + "./Logger.strict")("Strict/Logger") is "./Logger.strict"
 	mutable mapped = Dictionary(Text, Text)

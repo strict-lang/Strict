@@ -148,7 +148,8 @@ BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen =
 	isSame = host.Files.Length > 0 and host.Files is chosen
 	names = isSame then host.Names else FileCompiler.FullNames(chosen, root)
 	mapped = isSame and host.Packages.Length > 0 then host.Packages else MethodHeaders.Packages(names)
-	TypeCodegen(FileCompiler.FullName(source, root), lines, inf, names, host.isOptimizing, mapped)
+	picked = MethodHeaders.Pick(mapped, names, inf.types.names)
+	TypeCodegen(FileCompiler.FullName(source, root), lines, inf, names, host.isOptimizing, picked)
 SelectGroups(host FileCompiler, chosen Texts) Dictionary(Text, Text)
 	MethodGroups.SelectGroups(preparedLogging, FileCompiler.Logging)(":Logger") is "Strict/Logger"
 	MethodGroups.SelectGroups(preparedLogging, List(Text)).Length is 0

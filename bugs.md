@@ -1,3 +1,2 @@
 # Bugs
-- `AcyclicDependencies.ResolveTargets` ignores a package qualifier when one folder owns the name: `ImageProcessing/Image` in DeltaEngine's `Frameworks` counts as `Games/FractalZoomer/Image`, 18 false `PackageDependenciesMustNotCycle`.
-- The native linker picks a same-named type of another package over the qualified one (not confirmed yet): DeltaEngine's SoulCraft `BackendChecks` and `ContentBuild` (`Ui/Account` linked as `Frameworks/Account`) and `SoulCraft.strict` (`Graphics3D/Level` as `Games/RocketCommander/Level`) fail with `UnresolvedLink`.
+- A script outside a game drops a plural type of that game when another folder has the singular (`SourcePool.IsIncluded`): in DeltaEngine `strict -c` with `Games/GhostWars/Match.Ready.elapsed` fails at `GhostWars/Scene.strict` line 27 with `Unsupported native call Strict/List(Level).Layout`, `Levels` is read as a list of another folder's `Level`.

@@ -11,6 +11,15 @@ constant Scenes = ("./Catalog.strict", "./Arena/Scene.strict", "./Starfall/Scene
 constant scenePairs = ("./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant bothCatalog = TypeShape("has arena Arena/Scene", "has star Starfall/Scene")
 constant Dual = FolderTypes(Scenes, (bothCatalog, TypeShape("has units Number"), TypeShape("has waves Number"))).Repeating
+constant shared = Dictionary(("Account", true))
+constant Shops = FolderTypes(
+	("./Shop.strict", "./Login.strict", "./Both.strict") + accountPairs,
+	(
+		TypeShape("Run Text", "\tUi/Account.Path"),
+		TypeShape("Run Text", "\tAccount.Path"),
+		TypeShape("Run Text", "\tUi/Account.Path + Frameworks/Account.Path")
+	)
+)
 constant strictExtension = ".strict"
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
@@ -26,6 +35,17 @@ Names(source Text = "") Texts
 		picked = same.Length is 1 then value else Primary(choice, same, target, shorts(index))
 		isBareClash = picked is "" and choice.Packages(shorts(index)).Length is 0 and HasBare(choice.lines, shorts(index))
 		picked is value or isBareClash then shorts(index) else Qualify(value, same)
+Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
+	Shops.Choose("./Shop.strict", shared) is List(Text) + accountPairs.First
+	Shops.Choose("./Login.strict", shared).Length is 0
+	Shops.Choose("./Both.strict", shared).Length is 0
+	Shops.Choose("./Shop.strict", Dictionary(Text, Boolean)).Length is 0
+	shorts = ResolveCheck.TypeNames(files)
+	choice = TypeChoice(LinesOf(source))
+	for files
+		if shorts(index) is in repeats and choice.Packages(shorts(index)).Length is 1
+			if Primary(choice, choice.FindSameName(files, shorts, shorts(index)), source, shorts(index)) is value
+				value
 Primary(choice TypeChoice, same Texts, source Text, short Text) Text
 	Sample.Primary(TypeChoice(uiShape.lines), accountPairs, "./Ui/Account.strict", "Account") is accountPairs.First
 	Dual.Primary(TypeChoice(bothCatalog.lines), scenePairs, "./Catalog.strict", "Scene") is ""
