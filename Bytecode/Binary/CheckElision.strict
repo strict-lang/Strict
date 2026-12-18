@@ -1,0 +1,118 @@
+has instructions List(InstructionEntry)
+constant loadA = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "a")
+constant storeA = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a")
+constant storePart = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a.b(1)")
+constant checkFirst = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0)
+constant readA = InstructionEntry(InstructionType.IndexCall, "list", (0, 1, -1))
+constant jumpOver = InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 3)
+constant landed = InstructionEntry.Jump(InstructionType.JumpEnd, 3)
+constant repeatBegin = InstructionEntry.LoopBegin(1, -1)
+constant repeatEnd = InstructionEntry.Jump(InstructionType.LoopEnd, 3)
+constant implicit = ("value", "index", "outer")
+constant Twice = CheckElision((loadA, checkFirst, loadA, checkFirst))
+constant Changed = CheckElision((loadA, checkFirst, readA, storeA, loadA, checkFirst))
+constant Merged = CheckElision((jumpOver, loadA, checkFirst, landed, loadA, checkFirst))
+constant Guarded = CheckElision((loadA, checkFirst, jumpOver, readA, landed, loadA, checkFirst))
+constant Replaced = CheckElision((loadA, checkFirst, jumpOver, readA, storeA, landed, loadA, checkFirst))
+constant Looped = CheckElision((loadA, checkFirst, repeatBegin, loadA, checkFirst, repeatEnd, loadA, checkFirst))
+constant Reassigned = CheckElision((loadA, checkFirst, repeatBegin, loadA, checkFirst, readA, storeA, repeatEnd, loadA, checkFirst))
+constant Stored = CheckElision((readA, checkFirst, storeA, loadA, checkFirst, InstructionEntry.LoadNumber(0, 7), checkFirst))
+Reduced List(InstructionEntry)
+	Twice.Reduced is (loadA, checkFirst, loadA)
+	Changed.Reduced.Length is 6
+	Merged.Reduced.Length is 6
+	Guarded.Reduced.Length is 6
+	Replaced.Reduced.Length is 8
+	Looped.Reduced.Length is 6
+	Reassigned.Reduced.Length is 10
+	Stored.Reduced.Length is 5
+	for instructions
+		if value.kind is not InstructionType.CheckError or IsProven(index) is false
+			value
+IsProven(at Number) Boolean
+	Twice.IsProven(3) and Twice.IsProven(1) is false
+	Stored.IsProven(4) and Stored.IsProven(6)
+	Stored.IsProven(0) is false
+	CheckElision((loadA, InstructionEntry(checkFirst, payload = (1, 0)))).IsProven(1) is false
+	if at is 0
+		return false
+	loaded = instructions(at - 1)
+	if loaded.payload.Length is 0 or LoadReuse(instructions).Write(loaded) is not instructions(at).payload.First
+		return false
+	IsPlain(loaded) or loaded.kind is InstructionType.LoadVariableToRegister and IsKnown(loaded.texts.First, at - 1)
+IsPlain(entry InstructionEntry) Boolean
+	Twice.IsPlain(InstructionEntry.LoadNumber(0, 7)) and Twice.IsPlain(InstructionEntry.LoadText(0, "a"))
+	Twice.IsPlain(InstructionEntry.LoadAnyError(0)) is false and Twice.IsPlain(loadA) is false
+	if entry.kind is not InstructionType.LoadConstantToRegister
+		return false
+	entry.payload(1) is in (1, 3, 4, 5) or entry.payload(1) is 6 and entry.payload(3) is 0
+IsKnown(name Text, before Number) Boolean
+	Twice.IsKnown("a", 2) and Twice.IsKnown("b", 2) is false
+	Looped.IsKnown("a", 6) and Reassigned.IsKnown("a", 8) is false
+	mutable at = before - 1
+	for before
+		start = at < 0 then at else Start(at)
+		if start is at and (IsCheck(name, at) or IsSafeStore(name, at))
+			return true
+		if IsTouched(name, start, at)
+			return false
+		at = start - 1
+	false
+Start(at Number) Number
+	Looped.Start(5) is 2 and Looped.Start(2) is 2
+	Guarded.Start(4) is 2 and Guarded.Start(1) is 1
+	CheckElision(List(InstructionEntry) + landed).Start(0) is -1
+	kind = instructions(at).kind
+	if kind is InstructionType.LoopEnd
+		return Method.LoopBeginOf(at)
+	if kind is not InstructionType.JumpEnd
+		return at
+	for at
+		if IsJump(instructions(index), instructions(at).payload)
+			return index
+	Number.NotFound
+Method MethodEntry
+	Looped.Method.LoopBeginOf(5) is 2
+	MethodEntry("", List(MemberEntry), "None", instructions)
+IsJump(entry InstructionEntry, target Numbers) Boolean
+	Twice.IsJump(jumpOver, landed.payload) and Twice.IsJump(landed, landed.payload) is false
+	Twice.IsJump(InstructionEntry(checkFirst, texts = List(Text) + "tested", payload = (0, 3)), landed.payload)
+	Twice.IsJump(checkFirst, landed.payload) is false
+	if entry.kind is InstructionType.CheckError
+		return entry.payload.Length > 1 and entry.payload.Slice(1, entry.payload.Length - 1) is target
+	entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue) and entry.payload is target
+IsTouched(name Text, start Number, end Number) Boolean
+	Replaced.IsTouched("a", 2, 5) and Guarded.IsTouched("a", 2, 4) is false
+	Looped.IsTouched("value", 2, 5)
+	for Range(start.Maximum(0), end + 1)
+		if IsWritten(name, value)
+			return true
+	start < 0
+IsWritten(name Text, at Number) Boolean
+	Changed.IsWritten("a", 3) and Changed.IsWritten("b", 3) is false and Changed.IsWritten("a", 0) is false
+	Reassigned.IsWritten("a", 2) and Looped.IsWritten("a", 2) is false and Looped.IsWritten("index", 2)
+	CheckElision(List(InstructionEntry) + storePart).IsWritten("a", 0)
+	entry = instructions(at)
+	if entry.kind is InstructionType.LoopBegin
+		return name is in implicit or IsTouched(name, at + 1, Method.LoopEndOf(at))
+	if entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.Invoke) or entry.texts.Length is 0
+		return entry.kind is InstructionType.LoopEnd and name is in implicit
+	entry.texts.First.Split("(").First.Split(".").First is name
+IsCheck(name Text, at Number) Boolean
+	Twice.IsCheck("a", 1) and Twice.IsCheck("b", 1) is false and Twice.IsCheck("a", 2) is false
+	if at < 1 or instructions(at).kind is not InstructionType.CheckError
+		return false
+	loaded = instructions(at - 1)
+	isLoaded = loaded.kind is InstructionType.LoadVariableToRegister and loaded.texts.First is name
+	isLoaded and loaded.payload.First is instructions(at).payload.First
+IsSafeStore(name Text, at Number) Boolean
+	Stored.IsSafeStore("a", 2) and Changed.IsSafeStore("a", 3) is false
+	CheckElision((InstructionEntry.LoadNumber(0, 7), storeA)).IsSafeStore("a", 1)
+	if at < 1
+		return false
+	entry = instructions(at)
+	if entry.kind is not InstructionType.StoreRegisterToVariable or entry.texts.First is not name
+		return false
+	previous = instructions(at - 1)
+	isWriting = previous.payload.Length > 0 and previous.payload.First is entry.payload.First
+	isWriting and (previous.kind is InstructionType.CheckError or IsPlain(previous))

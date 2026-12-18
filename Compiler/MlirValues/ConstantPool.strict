@@ -108,11 +108,7 @@ IsStatic(register Number) Boolean
 	writer = KindFacts(function).Writer(position, register)
 	if writer < 0 or IsMerged(writer)
 		return false
-	entry = function.method.instructions(writer)
-	if entry.kind is not InstructionType.LoadConstantToRegister
-		return false
-	payload = entry.payload
-	payload(1) is in (1, 3, 4, 5) or payload(1) is 6 and payload(3) is 0
+	CheckElision(function.method.instructions).IsPlain(function.method.instructions(writer))
 IsMerged(writer Number) Boolean
 	Chosen.IsMerged(2) and Chosen.IsMerged(0) is false
 	mutable opened = List(Number)

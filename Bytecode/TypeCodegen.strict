@@ -184,7 +184,8 @@ Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) Method
 	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, chosen.methods)
 	body = TestLines(chosen).Guard(unshadowed, header, start + 1, scope)
 	code = MethodCodegen(chosen).Generate(body, scope, BodyType(header, chosen))
-	optimized = LoadReuse(ChangedInstance(chosen, header.tokens(0)).Keep(code).instructions).Optimized
+	checked = CheckElision(ChangedInstance(chosen, header.tokens(0)).Keep(code).instructions).Reduced
+	optimized = LoadReuse(checked).Optimized
 	MethodEntry(header.tokens(0), Parameters(header, chosen), returnType, optimized)
 Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"
