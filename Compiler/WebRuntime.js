@@ -1,7 +1,9 @@
 // emscripten_scan_registers continues in a setTimeout, the browser then shows a half drawn frame (black blinks on every
-// collection). This scans right after Asyncify unwound the stack and rewinds in the same task.
+// collection). This scans right after Asyncify unwound the stack and rewinds in the same task. A collection during such a
+// rewind returns to the loop of the first one, rewinding there again would add stack frames for every collection.
 addToLibrary({
-	strict_scan_registers__deps: ['$Asyncify', 'strict_webcontent_load'],
+	$strictScan: { next: null, isRunning: false },
+	strict_scan_registers__deps: ['$Asyncify', '$strictScan', 'strict_webcontent_load'],
 	strict_scan_registers__async: true,
 	strict_scan_registers: (func) => Asyncify.handleSleep((wakeUp) => {
 		const stopUnwind = Asyncify.maybeStopUnwind;
@@ -14,7 +16,19 @@ addToLibrary({
 			const stackBegin = Asyncify.currData + {{{ C_STRUCTS.asyncify_data_s.__size__ }}};
 			const stackEnd = {{{ makeGetValue('Asyncify.currData', 0, '*') }}};
 			{{{ makeDynCall('vpp', 'func') }}}(stackBegin, stackEnd);
-			wakeUp();
+			strictScan.next = wakeUp;
+			if (strictScan.isRunning)
+				return;
+			strictScan.isRunning = true;
+			try {
+				while (strictScan.next) {
+					const next = strictScan.next;
+					strictScan.next = null;
+					next();
+				}
+			} finally {
+				strictScan.isRunning = false;
+			}
 		};
 	}),
 });

@@ -34,6 +34,7 @@ constant Starting = Entry(EmitFunction(List(TypeEntry), TypeEntry(EmitFunction.S
 constant unhandled = ("    %unhandled = func.call @strict_unhandled(%result) : (f64) -> i1", "    %failing = arith.constant 1 : i32")
 constant Finished = "    func.call @strict_rc_finished() : () -> ()"
 constant Exit = "    %exit = arith.select %unhandled, %failing, %code : i32"
+constant Return = "    return %exit : i32"
 constant CollectorStart = ("    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()")
 constant poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
 constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
@@ -63,7 +64,7 @@ Main Texts
 	printed = entry.IsCounted then List(Text) + EmitLines.Print else List(Text)
 	first = Instance(entry, "") + Arguments + Rejected + (self, EntryCall)
 	called = Header + (IsParted then Part + Choose(first, "", 0) else first) + Others + Code
-	called + Finished + unhandled + Exit + printed + ("    return %exit : i32", "  }")
+	called + Finished + unhandled + Exit + printed + Return + "  }"
 IsParted Boolean
 	Parted.IsParted and Both.IsParted is false and Entry(Testing).IsParted is false
 	entry.method.Name is TestCodegen.Runner and others.Length > 0

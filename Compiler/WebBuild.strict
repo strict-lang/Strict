@@ -25,6 +25,7 @@ constant preJs = " --pre-js "
 constant preJsText = ".pre.js"
 constant mlirExtension = ".mlir"
 constant webExtension = ".web"
+constant exiting = "    llvm.call @exit(%exit) : (i32) -> ()\n"
 constant oText = " -o "
 constant htmlExtension = ".html"
 Link(base Text, executable Text) Text
@@ -89,6 +90,7 @@ Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @memcmp(i64)\n  llvm.call @memcmp(%a)") is "  llvm.call @strict_c_memcmp(%a)"
 	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
+	WebBuild.Patch(Entry.Return) is exiting + Entry.Return
 	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
 	for mlir.Lines
@@ -97,7 +99,8 @@ Patch(mlir Text) Text
 	mutable sized = Text.Combine(kept, "\n")
 	for Sizes
 		sized = sized.Replace("@" + value + "(", "@strict_c_" + value + "(")
-	sized.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
+	started = sized.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
+	started.Replace(Entry.Return, exiting + Entry.Return)
 Declare(line Text) Text
 	WebBuild.Declare("  llvm.func @malloc(i64) -> !llvm.ptr") is "malloc"
 	WebBuild.Declare("    %a = llvm.call @malloc(%b)") is ""
