@@ -168,11 +168,13 @@ ElementType(typeName Text) Text
 	Sample.ElementType("Dictionary(Couple(Text, Number), Number)") is TypeName.Number
 	Sample.ElementType("List(Number or Text)") is "Number or Text"
 	Sample.ElementType("List(Text, Number)") is unknown
+	Sample.ElementType("Dictionary(Text, Number)s") is "Dictionary(Text, Number)"
 	if typeName is in (TypeName.Number, "Range", TypeName.Text, TypeName.List)
 		return typeName is TypeName.Text then "Character" else typeName is TypeName.List then "Generics" else TypeName.Number
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false
 	if typeName.StartsWith("Iterator(") or typeName.StartsWith("Dictionary(") or isListed
-		return Instantiation(value).Arguments(typeName).Last
+		isSeveral = typeName.EndsWith(")s")
+		return isSeveral then typeName.Substring(0, typeName.Length - 1) else Instantiation(value).Arguments(typeName).Last
 	keyed = MethodsOf(typeName).TypeOf("get")
 	IsPlural(typeName) then typeName.Substring(0, typeName.Length - 1) else keyed is "" then unknown else keyed
 MemberType(instanceType Text, name Text) Text

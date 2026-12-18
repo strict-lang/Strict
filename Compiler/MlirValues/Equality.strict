@@ -36,6 +36,7 @@ constant zeroF64 = ", %zero : f64"
 constant mText = "  ^m"
 constant strictTextLess = "strict_text_less"
 constant errorText = "Error|"
+constant Nested = "strict_nested_"
 constant textKinds = (TypeName.Text, "File", TypeName.Error)
 Compare(entry InstructionEntry) Texts
 	StepEntry(Failing, 2).ComparedKind(Failing.method.instructions(2), true) is "Error|Text"
@@ -120,14 +121,17 @@ Helper(kind Text) Text
 		return named
 	if kind.StartsWith(list)
 		suffix = KindFacts(function).ElementSuffix(kind)
-		return "strict_list_equal_" + (suffix is "" then "number" else suffix)
+		return suffix is "" then Nested + Encode(kind) else "strict_list_equal_" + suffix
 	IsKnown(kind) then "strict_equal_" + function.Escape(kind) else "strict_equal_number"
+Encode(kind Text) Text
+	Equality(Same, 2).Encode("List(Text, Left/Shape)") is "List$oText$pLeft$sShape$c"
+	kind.Replace("(", "$o").Replace(")", "$c").Replace(", ", "$p").Replace("/", "$s")
 NameKind(kind Text) Text
 	Equality(Same, 2).NameKind("Flat") is "strict_flat_equal"
 	Equality(Same, 2).NameKind("Shape") is ""
 	Equality(Same, 2).NameKind(pairText) is "strict_two_equal"
 	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(1).StartsWith("    qv =")
-	Equality(Same, 2).Helper("List(Shape)") is "strict_list_equal_number"
+	Equality(Same, 2).Helper("List(Shape)") is "strict_nested_List$oShape$c"
 	StepEntry(Same, 2).Handles(Greater) is false
 	StepEntry(Failing, 2).ComparedKind(KindFacts.Graded.function.method.instructions(4), true) is "Error|Text"
 	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(RationalMath.Less, false) is "Flat"

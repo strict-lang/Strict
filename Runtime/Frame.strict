@@ -18,6 +18,7 @@ constant failCall = InstructionEntry.Invoke(0, ("Strict/Failing", "Fail", "Stric
 constant Calling = Frame(Machine(Resolver(List(TypeEntry) + Invocation.Failing).Resolved), MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + failCall), "Strict/Caller")
 constant Listed = (VmValue.OfText("ab"), VmValue.OfText("a"), VmValue.None, VmValue.OfBoolean(true), Zero, Looping.Counting, VmValue.OfNumber(1), VmValue.OfList(VmValue.OfNumber(10), VmValue.OfNumber(20)), VmValue.OfNumber(5))
 constant Zero = VmValue.OfNumber(0)
+constant removing = List(VmValue) + Listed(7) + VmValue.OfList(List(VmValue) + Listed(7))
 constant restoring = VmValue("Changing", 0, "", (Zero, Looping.Counting))
 constant Stopping = (Listed(3), Listed(0), Listed(0), Listed(2), Listed(4), Listed(5))
 constant Broken = (Listed(3), Listed(0), Listed(0), Listed(2), VmValue.OfError("ModuloByZero"))
@@ -239,12 +240,13 @@ Change(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Change(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed).Length is 3
 	Twice.Change(InstructionEntry.Jump(InstructionType.JumpEnd, 0), Listed).kind is TypeName.None
 	Twice.Change(InstructionEntry(InstructionType.InvokeRemove, "list", (8, 7)), Listed).Length is 2
+	Twice.Change(InstructionEntry(InstructionType.InvokeRemove, "list", (0, 1)), removing).Length is 0
 	if entry.kind is InstructionType.ConstructValueType
 		return Build(entry, slots)
 	if entry.kind is InstructionType.InvokeWriteToList
 		return VmValue.OfList(slots(entry.payload(1)).items + slots(entry.payload(0)))
 	if entry.kind is InstructionType.InvokeRemove
-		return Operations.Remove(slots(entry.payload(1)), slots(entry.payload(0)))
+		return Operations.Remove(slots(entry.payload(1)), VmValue.OfList(List(VmValue) + slots(entry.payload(0))))
 	if entry.kind is InstructionType.Print
 		machine.Log(entry.texts(0) + (entry.payload(1) is 1 then slots(entry.payload(2)) to Text else ""))
 	VmValue.None

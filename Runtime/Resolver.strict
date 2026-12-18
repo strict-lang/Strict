@@ -10,7 +10,7 @@ constant LiteralIndex = -4
 constant Pairs = Resolver(List(TypeEntry) + Machine.Paired)
 constant Two = VmValue("Strict/Pair", 0, "", (VmValue.None, VmValue.OfNumber(2)))
 constant Specials = ("#this", "value", "#result", "#flag", "#loop", "index")
-constant Named = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.IndexCall)
+constant Named = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.IndexCall)
 constant Doubling = Resolver(List(TypeEntry) + Machine.Doubler)
 constant Twice = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "Twice", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
 constant listWrites = (InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove)
@@ -198,6 +198,7 @@ Local(entry InstructionEntry) Text
 Allot(entry InstructionEntry, names Texts) InstructionEntry
 	Doubling.Allot(Sample.instructions(2), Specials + "a").payload is (1, 6)
 	Doubling.Allot(InstructionEntry.LoadNumber(0, 7), Specials).payload is (0, 1, 7)
+	Doubling.Allot(InstructionEntry.Named(InstructionType.InvokeRemove, 0, "a"), Specials + "a").payload is (0, 6)
 	local = Local(entry)
 	if local is ""
 		return PayloadNumber(entry).Decoded

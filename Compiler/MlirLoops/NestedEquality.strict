@@ -1,0 +1,39 @@
+has equality Equality
+constant shapes = NestedEquality(Equality(Equality.Same, 2))
+constant marker = "func.constant @" + Equality.Nested
+constant used = "    %t2q = func.constant @strict_nested_List$oList$oShape$c$c : (f64, f64) -> f64"
+Functions(emitted Texts, known = Texts) Texts
+	shapes.Functions(List(Text) + "    return %a : f64").Length is 0
+	shapes.Functions((used, used)).Length is 2
+	shapes.Functions((used, used)).First.StartsWith("  func.func private @strict_nested_List$oList$oShape$c$c(%a: f64,")
+	shapes.Functions((used, used)).Last.IndexOf("@strict_nested_List$oShape$c(%a: f64, %b: f64) -> f64 {\n") > 0
+	names = Names(emitted) - known
+	if names.Length is 0
+		return names
+	bodies = Bodies(names)
+	bodies + Functions(bodies, known + names)
+Bodies(names Texts) Texts
+	shapes.Bodies(List(Text) + "List$oShape$c") is List(Text) + shapes.Body("List$oShape$c")
+	for names
+		Body(value)
+Names(emitted Texts) Texts
+	shapes.Names((used + "\n" + used, used)) is ("List$oList$oShape$c$c")
+	mutable names = List(Mutable(Text))
+	for emitted
+		if value.IndexOf(marker) >= 0
+			names = names + (Parts(value) - names)
+	names
+Parts(text Text) Texts
+	shapes.Parts(used + used) is List(Text) + "List$oList$oShape$c$c"
+	parts = text.Split(marker)
+	mutable names = List(Mutable(Text))
+	for Range(1, parts.Length)
+		name = parts(value).Substring(0, parts(value).IndexOf(" "))
+		if name is not in names
+			names.Add(name)
+	names
+Body(name Text) Text
+	shapes.Body("List$oShape$c").IndexOf("%same = func.call @strict_list_equal(%a, %b, %samee)") > 0
+	kind = name.Replace("$o", "(").Replace("$c", ")").Replace("$p", ", ").Replace("$s", "/")
+	header = "  func.func private @" + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
+	Text.Combine(List(Text) + header + equality.Call(kind, "%same", "%a", "%b") + ("    return %same : f64", "  }"), "\n")

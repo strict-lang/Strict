@@ -1,0 +1,25 @@
+has name Text
+Rows(first Number) List(Numbers)
+	NestedRows("a").Rows(1).Length is 2
+	((first, 2), (3, first))
+Cube(first Number) List(List(Numbers))
+	NestedRows("a").Cube(1) is NestedRows("b").Cube(1)
+	NestedRows("a").Cube(1) is not NestedRows("a").Cube(4)
+	NestedRows("a").Rows(2) is in NestedRows("a").Cube(1)
+	NestedRows("a").Rows(3) is not in NestedRows("a").Cube(1)
+	(Rows(first), Rows(first + 1))
+Name(key Text) Dictionary(Text, Number)
+	NestedRows("a").Name("b") is in (NestedRows("a").Name("c"), NestedRows("a").Name("b"))
+	NestedRows("a").Name("b") is not in (NestedRows("a").Name("c"), NestedRows("b").Name("b"))
+	Dictionary((name + key, 2))
+Fewer List(Numbers)
+	NestedRows("a").Fewer is List(Numbers) + (3, 1)
+	mutable rows = List(Mutable(Numbers))
+	rows.Add((1, 2))
+	rows.Add((3, 1))
+	rows.Remove((1, 2))
+	rows
+Without(row Numbers) List(Numbers)
+	NestedRows("a").Without((1, 2)).First.First is 3
+	NestedRows("a").Without((1, 3)).Length is 2
+	Rows(1) - row

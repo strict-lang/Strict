@@ -7,8 +7,8 @@ Settle Number
 	Treasury.Top.Settle is 0
 	Treasury.Top.Filled(1, 2).Settle is 1
 	for pending
-		slot = value(0)
-		groups(slot) = Look(groups, slot) + value(1)
+		slot = value.Key
+		groups(slot) = Look(groups, slot) + value.Value
 	pending = Dictionary(Number, Numbers)
 	groups.Length
 Look(table Dictionary(Number, Numbers), slot Number) Numbers

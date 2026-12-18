@@ -1,0 +1,21 @@
+has name Text
+has twigs = List(Twig)
+Width Number
+	Twig("a", Twig("a").Row(2)).Width is 2
+	twigs.Length
+Row(count Number) List(Twig)
+	Twig("a").Row(2).Last.name is "a1"
+	for Range(0, count)
+		Twig(name + value)
+Rows List(List(Twig))
+	Twig("a").Rows.Length is 2
+	Twig("a").Rows.First.First.name is "a0" and Twig("a").Rows.Last.Last.name is "a1"
+	mutable rows = List(Mutable(List(Twig)))
+	rows.Add(Row(1))
+	rows.Add(Row(2))
+	rows
+Fewer List(List(Twig))
+	Twig("a").Fewer.Length is 1 and Twig("a").Fewer.Last.First.name is "a0"
+	mutable rows = Rows
+	rows.Remove(Row(2))
+	rows

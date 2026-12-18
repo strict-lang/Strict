@@ -84,7 +84,7 @@ Assign(node Node, block CodeBlock) Node
 	kinded.Operand(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, Node(NodeKind.Call, "Kind"))), Pixelated).text is "to"
 	Colored.Operand(Node(NodeKind.Binary, "-", (NewColor, newColorValue)), CodeBlock.Empty) is newColorValue
 	Colored.Operand(Node(NodeKind.Binary, "-", (Pixels, Pixels)), Pixelated) is Pixels
-	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "(1, 1)"
+	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "((1, 1))"
 	right = node.children.Last
 	node.Kind is NodeKind.Declaration then right else Convert(right, values.TypeOf(node.children(0), block), block)
 Convert(node Node, type Text, block CodeBlock) Node
@@ -202,11 +202,13 @@ Operand(node Node, block CodeBlock) Node
 	Colored.Operand(Node(NodeKind.Binary, "+", (Pixels, NewColor)), Pixelated).text is "to"
 	Plain.Operand(Node(NodeKind.Binary, "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty).text is "1"
 	Plain.Operand(Nesting, CodeBlock.Empty.Declare("x", "List(Numbers)")).children.Length is 1
+	constant nested = CodeBlock.Empty.Declare("x", "List(Numbers)")
+	Plain.Operand(Node(NodeKind.MethodCall, "Add", Nesting.children), nested) is Nesting.children.Last
 	types = values.inference.types
 	listType = values.TypeOf(node.children(0), block)
 	operand = node.children(1)
-	if node.text is "+" and IsElement(listType, operand, block)
-		return Node(NodeKind.List, "", List(Node) + operand)
+	if IsElement(listType, operand, block)
+		return node.Kind is NodeKind.MethodCall then operand else Node(NodeKind.List, "", List(Node) + operand)
 	if types.IsPlural(listType) is false
 		return node.text is "+" then Textual(node, block) else operand
 	isList = operand.Kind is NodeKind.List or types.IsPlural(values.TypeOf(operand, block))

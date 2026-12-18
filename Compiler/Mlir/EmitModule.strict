@@ -84,9 +84,10 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	emitted = Emit(texts, functions, recursive, usedTypes, hasUsed)
 	Phases.Report("Emission / function bodies (" + texts.Length + functionsText, bodyStarted)
 	before = Process.Elapsed
-	result = lines + emitted + Helpers(functions, usedTypes, hasUsed)
+	written = emitted + Helpers(functions, usedTypes, hasUsed)
+	nested = NestedEquality(Equality(functions.First, 0)).Functions(written)
 	Phases.Report("Emission / helpers", before)
-	result
+	lines + written + nested
 Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
