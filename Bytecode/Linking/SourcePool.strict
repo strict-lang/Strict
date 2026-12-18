@@ -36,16 +36,16 @@ IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), game Text, fi
 	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
 	place = singular is in marked then FileCompiler.Normalize(path) else "./"
 	other = place.StartsWith(games) and place.Split("/")(2) is not game
-	foreign = place.StartsWith("./") is false or place.StartsWith("./..")
-	isBad = Instantiation.IsBaseName(singular) or foreign and HasSingular(files, place, singular) is false
+	isForeign = place.StartsWith("./") is false
+	isBad = Instantiation.IsBaseName(singular) or isForeign and HasSingular(files, place, singular) is false
 	isBad is false and other is false
 HasSingular(files Texts, place Text, singular Text) Boolean
 	Empty.HasSingular(levels, levels.Last, "Level")
 	Empty.HasSingular(levels, "C:/Strict/Runtime/Core/Peers.strict", "Peer") is false
 	parts = FileCompiler.Normalize(place).Split("/")
-	if parts.Length < 4 or parts(1) is not ".."
+	if parts.Length < 3 or parts.First is not ".."
 		return false
-	project = Text.Combine(parts.Slice(0, 3), "/") + "/"
+	project = "../" + parts(1) + "/"
 	for files
 		if TypeFolders.FileType(value) is singular and FileCompiler.Normalize(value).StartsWith(project)
 			return true
