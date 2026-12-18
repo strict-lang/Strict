@@ -28,8 +28,8 @@ Finish(arguments List(VmValue)) List(VmValue)
 	mutable slots = FrameSlots.Root(arguments)
 	mutable position = 0
 	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps
-		if position >= method.instructions.Length or (index % CheckSteps is End then IsLate(index, position) else false)
-			return position >= method.instructions.Length then Close(slots) else MutationCache.Exhaust(slots, machine.deadline)
+		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
+			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
 		entry = method.instructions(position)
 		slots(entry.Target) = Value(entry, position, slots)
 		if Looping.IsSpread(entry.kind) then slots(entry.Target).kind is changing else false
@@ -37,14 +37,9 @@ Finish(arguments List(VmValue)) List(VmValue)
 				slots(entry.Target + index) = value
 		position = entry.kind < InstructionType.Return then position + 1 else Next(entry, position, slots)
 	MutationCache.Exhaust(slots)
-Close(slots List(VmValue)) List(VmValue)
-	Twice.Close(Listed)(0).text is "ab"
-	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
-	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").Close(Listed)(ResultSlot).items.First.text is "Timeout"
-	stopped = machine.deadline > 0 then MutationCache.Stop(machine.deadline) else 0
-	stopped is 0 then Looping.ReturnSlots(slots) else MutationCache.Exhaust(slots, machine.deadline)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
+	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
 	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").IsLate(End, 0)
 	if TestBudget.Busy(depth, step) is 1
 		line = method.instructions(position.Clamp(0, method.instructions.Length - 1)).line
@@ -125,10 +120,26 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), Listed, 0).kind is changing
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
-	call = Call(entry, slots)
-	accessed = entry.payload.Length > call.Resolution + 3 then Accessor(machine).Access(call) else VmValue.None
-	result = accessed.kind is TypeName.None then machine.Call(call) else accessed
+	isDirect = entry.payload.Last is Resolver.Direct
+	result = isDirect then machine.Enter(entry, Bind(entry, slots), depth) else Accessor(machine).Reach(Call(entry, slots))
 	result.kind is "Strict/Error" or result.kind is strictErrorWithValue then Trace(result, position, slots) else result
+Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
+	Twice.Bind(Accessor.DirectCall, Listed).Length is 9 and Twice.Bind(Accessor.DirectCall, Listed).First is Listed.First
+	type = machine.types(entry.payload(-6))
+	called = type.methods(entry.payload(-5))
+	instance = slots(entry.payload(-3))
+	prototype = Constants(machine).Prototype(entry.payload(-6))
+	start = Storage.Opening(type, called)
+	end = start + called.parameters.Length
+	passed = entry.payload(-2) - start
+	mode = start is MembersSlot then 0 else machine.Ownership(type, instance.kind)
+	for Storage.Size(type, called)
+		if index >= start
+			index < end then slots(entry.payload(passed + index)) else VmValue.None
+		else if index < MembersSlot
+			index <= ValueSlot then instance else VmValue.None
+		else
+			machine.Member(type, instance, Storage.Place(called, index), mode, prototype)
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Arguments.First.number is 3

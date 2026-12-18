@@ -82,18 +82,16 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 	Frame.Doubling.Bound(Doubler, VmValue.None, Frame.Twice.method, List(VmValue), VmValue.None).Length is 9
 	Hello.Bound(Texts, VmValue.OfText("ab"), Doubler.methods.First, List(VmValue), VmValue.None).Last.text is "ab"
 	Hello.Bound(Wrapper, VmValue.None, readingSeven, List(VmValue), VmValue.None)(Frame.MembersSlot).number is 7
-	isWhole = method.Slots.Length is 0
-	start = Frame.MembersSlot + (isWhole then type.members.Length else method.Slots.Length - 1)
-	end = start + method.parameters.Length
+	start = Storage.Opening(type, method)
+	indexed = method.parameters.Length > 0 then Natives(types).CallIndex(method, arguments) else VmValue.None
 	mode = start is Frame.MembersSlot then 0 else Ownership(type, instance.kind)
-	empty = VmValue.None
-	indexed = end > start then CallIndex(method, arguments) else empty
-	for isWhole then end else end.Maximum(method.Slots.First)
-		head = index < 2 then instance else index is Index then indexed else empty
-		arg = index >= start and index < end then Argument(method, arguments, index - start) else empty
-		isMember = index >= Frame.MembersSlot and index < start
-		slot = isMember and isWhole is false then Frame.MembersSlot + method.Slots(index - Frame.IndexSlot) else index
-		isMember then Member(type, instance, slot, mode, prototype) else index < Frame.MembersSlot then head else arg
+	for Storage.Size(type, method)
+		if index >= start
+			Argument(method, arguments, index - start)
+		else if index < Frame.MembersSlot
+			index < 2 then instance else index is Index then indexed else VmValue.None
+		else
+			Member(type, instance, Storage.Place(method, index), mode, prototype)
 Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
 	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, VmValue.None).number is 7
@@ -121,14 +119,6 @@ Argument(method MethodEntry, arguments List(VmValue), position Number) VmValue
 	if position >= method.parameters.Length
 		return VmValue.None
 	position < arguments.Length then arguments(position) else Natives(types).Initial(method.parameters(position))
-CallIndex(method MethodEntry, arguments List(VmValue)) VmValue
-	Hello.CallIndex(MethodEntry.Indexing, List(VmValue) + VmValue.OfNumber(4)).number is 4
-	Hello.CallIndex(Defaulted, List(VmValue)).kind is TypeName.None
-	Hello.CallIndex(MethodEntry.Indexing, List(VmValue)).number is 0
-	for method.parameters
-		if value.Name is "index"
-			return index < arguments.Length then arguments(index) else Natives(types).Initial(value)
-	VmValue.None
 MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
 	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 0).kind is "Strict/Error"
 	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 1).number is 7
@@ -201,12 +191,15 @@ Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 	Hello.Ownership(TypeEntry.Numbers, VmValue.Numbered.kind) is 1
 	Hello.Ownership(TypeEntry(strictList, List(MemberEntry), List(MethodEntry)), strictList) is 1
 	type = types(route)
-	cached = route < prototypes.entries.Length then prototypes.At(route) else VmValue.None
-	prototype = cached.kind is TypeName.None and type.members.Length > 0 then Natives(types).Fresh(type) else cached
+	prototype = Constants(value).Prototype(route)
 	if (method.Name is "from" then type.IsStruct and method.IsInitializer(type.Changing) else false) is false
 		return Execute(method, Bound(type, call.Instance, method, call.Arguments, prototype), type.Name, call.Depth)
 	frame = Frame(value, method, type.Name, call.Depth)
 	Natives(types).Construct(type, frame.Finish(Bound(type, prototype, method, call.Arguments, prototype)))
+Enter(entry InstructionEntry, bound List(VmValue), depth Number) VmValue
+	Frame.Doubling.Enter(Accessor.DirectCall, Frame.Listed, 0).number is 42
+	type = types(entry.payload(-6))
+	Execute(type.methods(entry.payload(-5)), bound, type.Name, depth + 1)
 Field(entry InstructionEntry, instance VmValue) VmValue
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), VmValue.OfText("ab")).text is "ab"
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "c", (1, 0, -1)), VmValue.OfError("a")).kind is "Strict/Error"

@@ -10,7 +10,7 @@ Finish(arguments List(VmValue)) List(VmValue)
 	mutable position = 0
 	for Invocation.MaxSteps
 		if position >= frame.method.instructions.Length
-			return frame.Close(slots)
+			return Looping.Close(slots, frame.machine.deadline, true)
 		entry = frame.method.instructions(position)
 		slots(entry.Target) = frame.Value(entry, position, slots)
 		slots = Step(entry, slots)

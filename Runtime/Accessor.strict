@@ -26,6 +26,7 @@ constant Getting = Accessor(
 		)
 	)
 )
+constant DirectCall = Resolver.Doubling.Construct(Resolver.Doubling.Target(Resolver.Twice.entry))
 constant FirstResolved = Resolver(Getting.machine.types).Target(firstCall)
 constant tripled = Accessor(Machine(RecordCopy.Sample.types))
 constant tripleCopy = Resolver(RecordCopy.Sample.types).Construct(Resolver.CopyingTriple)
@@ -139,6 +140,11 @@ Keep(type TypeEntry, instance VmValue, fresh VmValue, isCopied Boolean) List(VmV
 Round(route Number, position Number, raw VmValue) VmValue
 	Accessor(Machine(List(TypeEntry) + Natives.Byted)).Round(0, 0, VmValue.OfNumber(257)).number is 1
 	Rounding.Single.RoundedValue(machine.types(route).members(position), raw, Natives(machine.types))
+Reach(call Invocation) VmValue
+	Getting.Reach(Invocation(FirstResolved, List(VmValue), Held)).number is 3
+	Getting.Reach(Invocation(firstCall, List(VmValue), Held)).kind is TypeName.None
+	accessed = call.entry.payload.Length > call.Resolution + 3 then Access(call) else VmValue.None
+	accessed.kind is TypeName.None then machine.Call(call) else accessed
 Access(call Invocation) VmValue
 	Getting.Access(Invocation(FirstResolved, List(VmValue), Held)).number is 3
 	Getting.Access(Invocation(firstCall, List(VmValue), Held)).kind is "None"

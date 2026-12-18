@@ -41,6 +41,12 @@ Value(route Number, slot Number) VmValue
 	computed = Compute(route, method, Invocation(InstructionEntry.Return(0), List(VmValue), prototype))
 	Save(route, slot, computed)
 	computed
+Prototype(route Number) VmValue
+	Constants(Machine(shades, seventh)).Prototype(0).items.First.number is 7
+	Constants(Machine(shades)).Prototype(0).kind is "Shade"
+	type = machine.types(route)
+	cached = route < machine.prototypes.entries.Length then machine.prototypes.At(route) else VmValue.None
+	cached.kind is TypeName.None and type.members.Length > 0 then Natives(machine.types).Fresh(type) else cached
 Compute(route Number, method MethodEntry, call Invocation) VmValue
 	entered = TestBudget.Entered
 	computed = machine.Dispatch(route, method, call)

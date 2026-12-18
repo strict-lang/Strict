@@ -54,6 +54,28 @@ Target(call Invocation) Numbers
 	if HostedMath(call).IsNumeric then IsSourceRun(call) is false else false
 		return (Resolver.Computing, 0, 0)
 	IsSearch(call) then (Resolver.Native, 0, 0) else isText then (Resolver.Searching, 0, 0) else Call(call)
+Direct(call Invocation, at Number) InstructionEntry
+	Doubling.Direct(Invocation(Accessor.DirectCall, List(VmValue), VmValue.None), 7) is Accessor.DirectCall
+	Accessor.DirectCall.payload is (0, -1, -2, 0, -3, 0, 0, 0, 0, 0, 0, 6, Resolver.Direct)
+	entry = call.entry
+	if IsDirect(call, at) is false
+		return entry
+	flag = call.Flag
+	instance = entry.payload(flag) is 1 then entry.payload(flag + 1) else Frame.ThisSlot
+	InstructionEntry(entry, payload = entry.payload + (instance, flag - call.Count, Resolver.Direct))
+IsDirect(call Invocation, at Number) Boolean
+	Doubling.IsDirect(Invocation(Resolver.Twice, entry = Resolver.Doubling.Target(Resolver.Twice.entry)), 7)
+	Doubling.IsDirect(Resolver.Twice, 7) is false
+	payload = call.entry.payload
+	if payload.Length is not at + 3 or Hosted(call).IsChanging
+		return false
+	if payload(at) < 0 or payload(at + 2) is not 0
+		return false
+	called = types(payload(at)).methods(payload(at + 1))
+	for called.parameters
+		if value.Name is Implicit.Index
+			return false
+	called.parameters.Length is call.Count and called.Name is not Implicit.From
 IsSearch(call Invocation) Boolean
 	Doubling.IsSearch(Searching)
 	Routes(List(TypeEntry) + Lists).IsSearch(Searching) is false

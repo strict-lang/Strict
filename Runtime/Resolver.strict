@@ -3,6 +3,7 @@ constant Native = -1
 constant Hosting = -2
 constant Searching = -3
 constant Computing = -5
+constant Direct = -6
 constant OuterSlot = -2
 constant OuterIndexSlot = -3
 constant LiteralIndex = -4
@@ -100,7 +101,7 @@ Construct(entry InstructionEntry) InstructionEntry
 	at = call.Resolution
 	isBuilt = entry.payload(1) is -1 and entry.payload(at) is Native and entry.payload(at + 1) > 0
 	if isBuilt is false or entry.payload(at + 2) is 0 or entry.texts.First is in VmValue.ErrorKinds
-		return entry
+		return Routes(types).Direct(call, at)
 	route = entry.payload(at + 1) - 1
 	source = entry.payload(call.Flag) is 1 then entry.payload(call.Flag + 1) else -1
 	layout = Rounding.Single.Layout(types(route), call, Natives(types))

@@ -42,3 +42,16 @@ Replace(elements List(VmValue), slot Number, entry VmValue) List(VmValue)
 		return result + entry
 	result(slot) = entry
 	result
+Opening(type TypeEntry, method MethodEntry) Number
+	Storage.Opening(Machine.Wrapper, Machine.TwiceMethod) is 8
+	Storage.Opening(Machine.Wrapper, MethodEntry(Machine.TwiceMethod, Slots = (9, 1))) is 7
+	Frame.MembersSlot + (method.Slots.Length is 0 then type.members.Length else method.Slots.Length - 1)
+Place(method MethodEntry, at Number) Number
+	Storage.Place(Machine.TwiceMethod, 7) is 7
+	Storage.Place(MethodEntry(Machine.TwiceMethod, Slots = (9, 4)), 6) is 10
+	method.Slots.Length is 0 then at else Frame.MembersSlot + method.Slots(at - Frame.IndexSlot)
+Size(type TypeEntry, method MethodEntry) Number
+	Storage.Size(Machine.Wrapper, Machine.Defaulted) is 9
+	Storage.Size(Machine.Wrapper, MethodEntry(Machine.Defaulted, Slots = (12, 1))) is 12
+	end = Opening(type, method) + method.parameters.Length
+	method.Slots.Length is 0 then end else end.Maximum(method.Slots.First)
