@@ -1,0 +1,42 @@
+has mentions = Dictionary(Text, Texts)
+has Heads = Dictionary(Text, Texts)
+has Stamps = Dictionary(Text, Number)
+constant sampled = ("./Math/Vector2.strict", "./Math/Size.strict", "./Any.strict")
+constant changed = "./obj/output/NamesChanged/Changed.strict"
+constant reading = Directory.Create("./obj/output/NamesChanged") is not Error and File(changed).Write("has number") is not Error
+constant before = reading then KnownMentions.Read(List(Text) + changed) else KnownMentions
+constant isRewritten = before.Stamps.Length is 1 and File(changed).Write("has text and number") is not Error
+Read(files Texts) KnownMentions slow
+	KnownMentions.Read(sampled).mentions("./Math/Vector2.strict") is SourceFiles.Plain.Mention("./Math/Vector2.strict")
+	KnownMentions.Read(sampled).Stamps("./Any.strict") is SourceDisk(".").Stamp("./Any.strict")
+	SourceFiles(".", read = KnownMentions.Read(sampled)).Heads(sampled) is SourceFiles.Plain.Heads(sampled)
+	isRewritten and before.Stamps(changed) is not SourceDisk(".").Stamp(changed)
+	mutable stamped = Dictionary(Text, Number)
+	for files
+		stamped(value) = SourceDisk(".").Stamp(value)
+	found = InferenceOrder.WarmFiles(SourceFiles.Plain, files)
+	mutable mentioned = Dictionary(Text, Texts)
+	mutable headed = Dictionary(Text, Texts)
+	for files
+		mentioned(value) = found(index)
+		headed(value) = List(Text) + SourceFiles.Nothing + SourceFiles.Plain.Heads(List(Text) + value)
+	KnownMentions(mentioned, headed, stamped)
+Name(sources SourceFiles, reached Dictionary(Text, Number)) SourceFiles slow
+	KnownMentions.Name(SourceFiles.Plain, Dictionary(("./Any.strict", 1), ("validators", 0))).read.Stamps.Length is 1
+	mutable files = List(Mutable(Text))
+	for reached
+		if value.Key.EndsWith(".strict")
+			files.Add(value.Key)
+	SourceFiles(sources, read = Read(files))
+IsCovering(files Texts) Boolean
+	KnownMentions.IsCovering(sampled) is false
+	KnownMentions(Dictionary(("a", sampled))).IsCovering(List(Text) + "a")
+	KnownMentions(Dictionary(("a", sampled))).IsCovering(("a", "b")) is false
+	for files
+		if value is not in mentions
+			return false
+	true
+Mention(files Texts) List(Texts)
+	KnownMentions(Dictionary(("a", sampled))).Mention(List(Text) + "a").First is sampled
+	for files
+		mentions(value)

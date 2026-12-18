@@ -62,7 +62,8 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	mutable map = cached
 	for isFile or map.Length > 0 then List(Text) else key.Split("\n")
 		map(value.Split("|").First) = value.IndexOf(".strict|") > 0 then value.Split("|").Last to Number else 0
-	issues = limit + ValidateCheck(map, isFile then sources else sources.WithProject).Fresh(folder, root, mutations, key)
+	named = isFile then sources else KnownMentions.Name(sources.WithProject, map)
+	issues = limit + ValidateCheck(map, named).Fresh(folder, root, mutations, key)
 	Phases.Report(ValidatedText + folder, started)
 	issues
 Fresh(at Text, root Text, rules Texts, key Text) Number native

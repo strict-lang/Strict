@@ -159,6 +159,8 @@ WarmFiles(sources SourceFiles, files Texts, withPackages = false) List(Texts) sl
 	"Boolean" is in InferenceOrder.WarmFiles(SourceFiles("."), List(Text) + "./Boolean.strict", true).First
 	if files.Length <= 1
 		return files.Length is 0 then List(Texts) else List(Texts) + sources.Mention(files.First)
+	if withPackages is false and sources.read.IsCovering(files)
+		return sources.read.Mention(files)
 	for SourceDisk(sources.root).DistinctFolders(files, files.First)
 		SourceScans(value).Load
 	sources.Warm(files, withPackages)

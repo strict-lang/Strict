@@ -1,6 +1,7 @@
 has root Text
 has projectFiles Texts
 has types = TypeFolders.None
+has read = KnownMentions
 constant imaging = List(Text) + "./Compression/Deflate.strict"
 constant Plain = SourceFiles(".")
 constant Nothing = "-"
@@ -9,6 +10,7 @@ constant strictFiles = "*.strict"
 constant strict = "Strict"
 constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
+constant Named = SourceFiles(".", read = KnownMentions.Read(Plain.Traverse(compressed, imaging, List(Text))))
 constant edited = "./obj/output/MentionEdited/Edited.strict"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
@@ -25,7 +27,7 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
 	rest = found.Length > base.Length then found.Slice(base.Length, found.Length - base.Length).Sorted else List(Text)
-	SourceDisk(root).WriteSingle(path, others, found.Length > base.Length then base + rest else found)
+	SourceDisk(root).WriteSingle(path, others, found.Length > base.Length then base + rest else found, read.Stamps)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
@@ -64,6 +66,7 @@ WithProject SourceFiles
 	SourceFiles(root, files, indexed)
 Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), folders = TypeFolders.None, isSingle = false, pool = SourcePool.Empty) Texts slow
 	"./Compression/Inflate.strict" is in Plain.Traverse(compressed, imaging, List(Text))
+	Named.Traverse(compressed, imaging, List(Text)) is Plain.Traverse(compressed, imaging, List(Text))
 	SourceFiles(".").Traverse(imaging, List(Text), imaging) is imaging
 	if frontier.Length is 0
 		return reached
@@ -137,7 +140,7 @@ Heads(files Texts) Texts
 	constant kind = "heads"
 	mutable heads = List(Mutable(Text))
 	for files
-		cached = SourceScans.Scan(value, kind)
+		cached = value is in read.Heads then read.Heads(value) else SourceScans.Scan(value, kind)
 		found = cached.Length > 0 then cached else List(Text) + Nothing + Mentions(Fusion.Read(value)).Heads
 		stored = cached.Length > 0 then cached else Memo.Keep(value, kind, found)
 		heads = heads + stored.Slice(1, stored.Length - 1)
@@ -146,8 +149,9 @@ Mention(file Text) Texts
 	"Number" is in SourceFiles(".").Mention("./Math/Vector2.strict")
 	File(edited).Write("has number\nRun\n\tnumber") is not Error and "Number" is in Plain.Mention(edited)
 	File(edited).Write("has text\nRun\n\ttext") is not Error and "Number" is not in Plain.Mention(edited)
+	SourceFiles(".", read = KnownMentions(Dictionary((edited, imaging)))).Mention(edited) is imaging
 	constant kind = "mentions"
-	cached = SourceScans.Scan(file, kind)
+	cached = file is in read.mentions then read.mentions(file) else SourceScans.Scan(file, kind)
 	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
 	found = Mentions(Fusion.Read(file)).Types

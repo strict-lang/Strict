@@ -47,9 +47,9 @@ CachePath(normalized Text) Text
 ReadSingle(path Text, others Texts, known = Dictionary(Text, Number)) Texts slow
 	Sample.ReadSingle("./obj/Missing.strict", List(Text)).Length is 0
 	IsSingle(path, others) then Read(FileCompiler.Normalize(path), known) else List(Text)
-WriteSingle(path Text, others Texts, files Texts) Texts slow
+WriteSingle(path Text, others Texts, files Texts, known = Dictionary(Text, Number)) Texts slow
 	Sample.WriteSingle("./obj/Missing.strict", List(Text), List(Text)).Length is 0
-	IsSingle(path, others) then Write(FileCompiler.Normalize(path), files) else files
+	IsSingle(path, others) then Write(FileCompiler.Normalize(path), files, known) else files
 Read(normalized Text, known = Dictionary(Text, Number)) Texts slow
 	HasSample and Sample.Write(SampleFile, List(Text) + SampleFile) is (SampleFile)
 	HasSample and Sample.Read(SampleFile) is (SampleFile)
@@ -81,12 +81,12 @@ IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 	files = lines.Slice(0, meta(3))
 	dirs = lines.Slice(meta(3), meta(4))
 	IsFilesCurrent(files, meta.Slice(6, meta(3)), known) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
-Write(normalized Text, reached Texts) Texts slow
+Write(normalized Text, reached Texts, known = Dictionary(Text, Number)) Texts slow
 	if reached.Length is 0
 		return reached
 	dirs = WorkspaceFolders(normalized, reached)
 	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
-	allMeta = meta + DirHash(Directory.Directories(root)) + FileStamps(reached) + DirStamps(dirs)
+	allMeta = meta + DirHash(Directory.Directories(root)) + FileStamps(reached, known) + DirStamps(dirs)
 	cachePath = CachePath(normalized)
 	ignore(Directory.Create(Path(cachePath).PathOnly.text))
 	ignore(WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
@@ -105,10 +105,11 @@ Stamp(path Text) Number
 	Sample.Stamp("./Any.strict") > 0
 	tickFirst > 0 and tickSecond > 0 and tickFirst is not tickSecond
 	BinarySources.Stamp(path, "")
-FileStamps(files Texts) Numbers
+FileStamps(files Texts, known = Dictionary(Text, Number)) Numbers
 	Sample.FileStamps(List(Text) + "./Any.strict").First is Sample.Stamp("./Any.strict")
+	Sample.FileStamps(List(Text) + "./Any.strict", Dictionary(("./Any.strict", 5))) is (5)
 	for files
-		Stamp(value)
+		value is in known then known(value) else Stamp(value)
 DirStamps(dirs Texts) Numbers
 	Sample.DirStamps(List(Text) + "./Math").First is Sample.DirHash(Directory.Files("./Math", strictFiles))
 	for dirs
