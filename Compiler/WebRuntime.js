@@ -354,16 +354,62 @@ addToLibrary({
 	// a file the page hands in with Module.strictFile(name, arrayBuffer) (an upload: a LoRA, a workflow) is written into
 	// the file system of the program (folders of name created), which reads it like any other file; linked with
 	// Process.InputLine, which tells the program about it
-	strict_webfile_upload__deps: ['$FS'],
+	strict_webfile_upload__deps: ['$strictContent'],
 	strict_webfile_upload__postset: "Module['strictFile'] = (name, buffer) => _strict_webfile_upload(name, buffer);",
-	strict_webfile_upload: (name, buffer) => {
-		const path = String(name), folder = path.substring(0, path.lastIndexOf('/'));
-		if (folder)
-			FS.mkdirTree(folder);
-		FS.writeFile(path, new Uint8Array(buffer));
+	strict_webfile_upload: (name, buffer) => strictContent.store(String(name), buffer),
+	// the files of Content are there before the program starts, the later ones of WebContent.txt follow one after another
+	// once the first frame is shown (or the program runs and does not wait for one)
+	$strictContent__deps: ['$FS'],
+	$strictContent: {
+		store: (path, buffer) => {
+			const folder = path.substring(0, path.lastIndexOf('/')), isKept = Module['filesKept'];
+			if (folder)
+				FS.mkdirTree(folder);
+			Module['filesKept'] = true;
+			FS.writeFile(path, new Uint8Array(buffer));
+			Module['filesKept'] = isKept;
+		},
+		load: async (path, isLater) => {
+			const response = await fetch(encodeURI(path));
+			if (!response.ok) {
+				if (isLater)
+					throw new Error('the server answered ' + response.status);
+				return;
+			}
+			strictContent.store(path, await response.arrayBuffer());
+		},
+		follow: async () => {
+			const files = strictContent.later;
+			strictContent.later = [];
+			for (const path of files)
+				await strictContent.load(path, true).catch((error) => {
+					const text = 'Could not download ' + path + ', ' + (error.message || error);
+					Module['showFailure'] ? Module['showFailure'](text) : err(text);
+				});
+		},
+		prepare: () => {
+			if (typeof fetch === 'undefined')
+				return;
+			const files = Module['strictContentFiles'] || [], shown = Module['firstFrameShown'];
+			strictContent.later = Module['strictLaterFiles'] || [];
+			Module['firstFrameShown'] = () => {
+				if (shown)
+					shown();
+				strictContent.follow();
+			};
+			if (!files.length)
+				return;
+			addRunDependency('strict-content');
+			Promise.all(files.map((path) => strictContent.load(path))).finally(() => removeRunDependency('strict-content'));
+		},
+		start: () => {
+			if (!Module['waitsForFirstFrame'])
+				strictContent.follow();
+		},
 	},
-	strict_webcontent_load__deps: ['$FS'],
-	strict_webcontent_load__postset: "(Module['preRun'] ||= []).push(() => { const files = Module['strictContentFiles'] || []; if (typeof fetch === 'undefined' || !files.length) return; addRunDependency('strict-content'); Promise.all(files.map((path) => fetch(encodeURI(path)).then((r) => r.ok ? r.arrayBuffer() : null).then((buf) => { if (!buf) return; const slash = path.lastIndexOf('/'); if (slash > 0) FS.mkdirTree(path.substring(0, slash)); FS.writeFile(path, new Uint8Array(buf)); }))).finally(() => removeRunDependency('strict-content')); });",
+	strict_webcontent_load__deps: ['$strictContent'],
+	strict_webcontent_load__postset: "Module['contentReady'] = (path) => FS.analyzePath(path).exists; " +
+		"(Module['preRun'] ||= []).push(() => strictContent.prepare()); (Module['postRun'] ||= []).push(() => strictContent.start());",
 	strict_webcontent_load: () => {},
 	strict_webgpu_ready__deps: ['$strictWebGpu', '$UTF8ToString', '$strictWebGpuRelease'],
 	strict_webgpu_ready: (name) => {

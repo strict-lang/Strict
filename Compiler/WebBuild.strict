@@ -3,6 +3,9 @@ constant Missing = WebBuild(Toolchain(Toolchain.OnWindows, isWeb = true))
 constant Editing = WebBuild(Toolchain(Toolchain.OnWindows, isWeb = true, isEdited = true))
 constant unbuilt = "obj/output/WebBroken"
 constant isBroken = Directory.Create(unbuilt) is not Error and File(unbuilt + "/Cut.c").Write("int cut(void) { return 1 }") is not Error
+constant stale = "obj/output/WebStale"
+constant isStale = Directory.Create(stale) is not Error
+constant HasStale = isStale and File(stale + "/WebContent.txt").Write("skip Content/Gone") is not Error
 constant Breaking = WebBuild(Toolchain(Platform.Current, ".", List(Text) + unbuilt, true))
 constant Options = " -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=16MB -sASYNCIFY -sASYNCIFY_STACK_SIZE=1048576 -sEXPORTED_RUNTIME_METHODS=callMain -g0 -Wl,--fatal-warnings -Wno-override-module"
 constant Compiled = " -O1 -g0"
@@ -14,6 +17,8 @@ constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enabl
 constant linkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + linkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
 constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
+constant wgslJs = "/Compiler/NativeRuntimeWgsl.js"
+constant runtimeJs = "/Compiler/WebRuntime.js"
 constant shadersJs = ".shaders.js"
 constant contentText = "/Content"
 constant preJs = " --pre-js "
@@ -35,8 +40,10 @@ Attach(base Text, executable Text) Text slow
 	page = " --shell-file " + tools.Quote(Shell(base))
 	built = Path(executable).PathOnly.text
 	Release(base).Creat(built)
-	content = built is "" then folder else built
-	inputs = tools.PartObjects(base + webExtension) + sources + Preload(content, base) + Script(base) + page + Runtime
+	loaded = Preload(built is "" then folder else built, base)
+	if loaded.StartsWith(ContentList.FileName)
+		return loaded
+	inputs = tools.PartObjects(base + webExtension) + sources + loaded + Script(base) + page + Runtime
 	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
@@ -113,8 +120,11 @@ Shell(base Text) Text
 	File(shell).Exists then shell else tools.root + "/Compiler/WebShell.html"
 Runtime Text
 	Missing.Runtime is " --js-library \"C:/s/Compiler/WebRuntime.js\" --pre-js \"C:/s/Compiler/NativeRuntimeWgsl.js\""
-	library = " --js-library " + tools.Quote(tools.root + "/Compiler/WebRuntime.js")
-	library + preJs + tools.Quote(tools.root + "/Compiler/NativeRuntimeWgsl.js")
+	" --js-library " + tools.Quote(tools.root + runtimeJs) + preJs + tools.Quote(tools.root + wgslJs)
+Inputs(base Text) Texts
+	Missing.Inputs("obj/output/missing").First is "C:/s/Compiler/NativeRuntimeWgsl.js"
+	Missing.Inputs("obj/output/missing").Last is "obj/output/WebContent.txt"
+	(tools.root + wgslJs, tools.root + runtimeJs, Shell(base)) + (Release(base).Parent + "/" + ContentList.FileName)
 Script(base Text) Text
 	Missing.Script("obj/output/missing") is ""
 	File(base + shadersJs).Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
@@ -128,23 +138,15 @@ Preload(folder Text, base Text) Text
 	File("obj/output/WebFresh/Content/b.txt").Write("y") is not Error
 	Missing.Preload("obj/output/WebFresh/Release/Web", "obj/output/WebFresh/App").EndsWith("WebFresh/App.pre.js\"")
 	File("obj/output/WebFresh/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/b.txt\"];"
-	if folder is not Release(base).Parent
+	HasStale and Missing.Preload(stale, stale + "/App") is "WebContent.txt:line 1: ContentNotFound: Content/Gone"
+	parent = Release(base).Parent
+	if folder is not parent
 		Release(base).Mirror(folder + contentText)
-	files = ContentFiles(folder + contentText, "Content")
-	if files.Length is 0
-		return ""
-	File(base + preJsText).Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
+	listed = ContentList.Of(parent, ContentBuilder(parent).Content)
+	if listed.Issue is not "" or listed.Script is ""
+		return listed.Issue
+	File(base + preJsText).Write(listed.Script)
 	preJs + tools.Quote(base + preJsText)
-ContentFiles(folder Text, prefix Text) Texts
-	Missing.ContentFiles("obj/output/missing", "Content").Length is 0
-	if Directory.Exists(folder) is false
-		return List(Text)
-	mutable found = List(Mutable(Text))
-	for Directory.Files(folder)
-		found.Add("\"" + prefix + "/" + Path(value).FileName.text + "\"")
-	for Directory.Directories(folder)
-		found = found + ContentFiles(value, prefix + "/" + Path(value).FileName.text)
-	found
 InstallLines Texts
 	Missing.InstallLines.First is "git clone --depth 1 https://github.com/emscripten-core/emsdk.git C:/s/Tools/emsdk"
 	Missing.InstallLines(1) is "C:/s/Tools/emsdk/emsdk install latest"

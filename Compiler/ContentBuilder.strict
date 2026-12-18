@@ -14,6 +14,10 @@ Source Text slow
 	if found.Length > 1
 		return Error(Several + " in " + folder + ": " + Text.Combine(found, ", "))
 	found.Length is 1 then found.First.Replace("\\", "/") else ""
+Content Text slow
+	ContentBuilder("obj/output/Missing").Content is "obj/output/Missing/Content"
+	HasPacked and ContentBuilder(Packed).Content is Packed + "/Release/Content"
+	folder + (Source is "" then "/Content" else "/Release/Content")
 Program Text slow
 	ContentBuilder("obj/output/Missing").Program is ""
 	HasPacked and ContentBuilder(Packed).Program is Packed + "/QuillContentBuild"

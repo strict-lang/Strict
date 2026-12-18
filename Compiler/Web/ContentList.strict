@@ -1,0 +1,94 @@
+has lines Texts
+has files Texts
+constant FileName = "WebContent.txt"
+constant Later = "later"
+constant Skip = "skip"
+constant contentName = "Content"
+constant Stored = ("Content/Big.jpg", "Content/Logo.png", "Content/Songs/First.ogg", "Content/Songs/Old/Last.ogg")
+constant Listed = ("later Content/Songs/First.ogg", "skip Content/Songs/*", "", "later Content/Big.jpg")
+constant Extra = Listed + "skip Content/Gone.png"
+constant Songs = ContentList(Listed, Stored)
+constant Unlisted = ContentList(List(Text), Stored)
+constant Listing = "obj/output/WebListed"
+constant IsListed = Directory.Create(Listing + "/Content/Old") is not Error and File(Listing + "/Content/a.txt").Write("x") is not Error
+constant Olds = ContentList(List(Text) + "skip Content/Old/*", ("Content/a.txt", "Content/Old/b.txt"))
+constant HasSkipped = IsListed and File(Listing + "/Content/Old/b.txt").Write("y") is not Error
+Of(folder Text, source Text) ContentList
+	ContentList.Of("obj/output/missing", "obj/output/missing/Content") is ContentList(List(Text), List(Text))
+	HasSkipped and ContentList.Of(Listing, Listing + "/Content").files is ("Content/a.txt", "Content/Old/b.txt")
+	list = File(folder + "/" + FileName)
+	ContentList(list.Exists then list.ReadLines else List(Text), Gather(source, contentName))
+Gather(folder Text, prefix Text) Texts
+	ContentList.Gather("obj/output/missing", "Content").Length is 0
+	if Directory.Exists(folder) is false
+		return List(Text)
+	mutable found = List(Mutable(Text))
+	for Directory.Files(folder)
+		found.Add(prefix + "/" + Path(value).FileName.text)
+	for Directory.Directories(folder)
+		found = found + Gather(value, prefix + "/" + Path(value).FileName.text)
+	found
+Issue Text
+	Songs.Issue is "" and Unlisted.Issue is ""
+	ContentList(Extra, Stored).Issue is "WebContent.txt:line 5: ContentNotFound: Content/Gone.png"
+	ContentList(Listed + Listed.First, Stored).Issue.StartsWith("WebContent.txt:line 5: ContentNotFound")
+	ContentList(List(Text) + "Content/a", Stored).Issue is "WebContent.txt:line 1: SkipOrLaterExpected: Content/a"
+	ContentList(List(Text) + "skip Logo.png", Stored).Issue is "WebContent.txt:line 1: ContentNotFound: Logo.png"
+	for lines
+		kind = value.Split(" ").First
+		if value is not "" and (kind is not in (Skip, Later) or Matches(index).Length is 0)
+			rule = kind is in (Skip, Later) then "ContentNotFound: " + Pattern(value) else "SkipOrLaterExpected: " + value
+			return FileName + ":line " + (index + 1) + ": " + rule
+	""
+Script Text
+	Unlisted.Script.EndsWith(", \"Content/Songs/Old/Last.ogg\"];") is false
+	ContentList(List(Text), List(Text)).Script is ""
+	Songs.Script.StartsWith("Module['strictContentFiles'] = [\"Content/Logo.png\"];Module['strictLaterFiles'] = [")
+	Songs.Script.EndsWith("= [\"Content/Songs/First.ogg\",\"Content/Big.jpg\"];")
+	ContentList(List(Text) + "skip Content/*", Stored).Script is "Module['strictContentFiles'] = [];"
+	later = Select(Later)
+	first = files.Length is 0 then "" else "Module['strictContentFiles'] = [" + Quote(Loaded) + "];"
+	later.Length is 0 then first else first + "Module['strictLaterFiles'] = [" + Quote(later) + "];"
+Quote(paths Texts) Text
+	ContentList.Quote(("a", "b c")) is "\"a\",\"b c\""
+	ContentList.Quote(List(Text)) is ""
+	paths.Length is 0 then "" else "\"" + Text.Combine(paths, "\",\"") + "\""
+Loaded Texts
+	Songs.Loaded is ("Content/Logo.png")
+	Unlisted.Loaded is Stored
+	for files
+		if Find(value) < 0
+			value
+Select(kind Text) Texts
+	Songs.Select(Skip) is ("Content/Songs/Old/Last.ogg")
+	Songs.Select(Later) is ("Content/Songs/First.ogg", "Content/Big.jpg")
+	mutable named = List(Text)
+	for lines
+		if value.StartsWith(kind + " ")
+			named = named + Matches(index)
+	named
+Matches(position Number) Texts
+	Songs.Matches(1) is ("Content/Songs/Old/Last.ogg")
+	Songs.Matches(2).Length is 0
+	for files
+		if Find(value) is position
+			value
+Find(file Text) Number
+	Songs.Find("Content/Songs/First.ogg") is 0 and Songs.Find("Content/Songs/Old/Last.ogg") is 1
+	Songs.Find("Content/Logo.png") is -1
+	for lines
+		pattern = Pattern(value)
+		folder = pattern.EndsWith("/*") then pattern.Substring(0, pattern.Length - 1) else ""
+		if file is pattern or folder is not "" and file.StartsWith(folder)
+			return index
+	Number.NotFound
+Pattern(line Text) Text
+	ContentList.Pattern("skip Content/a b.png") is "Content/a b.png"
+	ContentList.Pattern("skip") is "" and ContentList.Pattern("") is ""
+	at = line.IndexOf(" ")
+	at < 0 then "" else line.Substring(at + 1)
+Prune(target Text)
+	HasSkipped and Olds.Prune(Listing) is not Error
+	File(Listing + "/Content/Old/b.txt").Exists is false and File(Listing + "/Content/a.txt").Exists
+	for Select(Skip)
+		File(target + "/" + value).Delete

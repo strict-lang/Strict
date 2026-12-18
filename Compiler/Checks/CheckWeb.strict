@@ -4,8 +4,12 @@ constant FolderBase = "obj/output/WebCheck"
 constant HostedFile = "/WebTwice.strict"
 constant MainFile = "/WebTwiceApp.strict"
 constant CodeFile = "/native/WebTwice.c"
+constant pageFile = "/Release/Web/WebTwiceApp.html\""
 constant hostType = List(Text) + "Twice(number Number) Number"
-constant MainCode = ("has logger", "Run", "\tlogger.Log(\"twice \" + WebTwice.Twice(21))")
+constant MainCode = ("has logger", "Run", "\tlogger.Log(File(\"Content/now.txt\").ReadText + \" \" + WebTwice.Twice(21))")
+constant stored = ("now.txt", "b.txt", "Songs/one two.ogg", "a.txt", "gone.txt", "Old/old.txt")
+constant listed = ("skip Content/Old/*", "later Content/b.txt", "later Content/Songs/*", "later Content/a.txt", "later Content/gone.txt")
+constant listFile = "/WebContent.txt"
 constant hostCode = ("#include \"strict.h\"", "STRICT_EXPORT double WebTwice_Twice(double self, double number)", "{", "\treturn number * 2;", "}")
 constant printedText = "twice 42"
 Run Number
@@ -18,25 +22,34 @@ Run Number
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckWeb passed: a web program with a C file runs, its page loads, parts are made again, C errors named")
+	logger.Log("CheckWeb passed: a program with C and content runs, its page loads, lost parts are made again")
 	0
 Try(folder Text, node Text) Text slow
-	Directory.Create(folder + "/native")
-	File(folder + HostedFile).Write(hostType)
-	File(folder + MainFile).Write(MainCode)
-	File(folder + CodeFile).Write(hostCode)
+	Fill(folder)
 	first = Unrun(Build(folder), folder, node)
 	if first is not ""
 		return "WebProgram: " + first
-	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + "/Release/Web/WebTwiceApp.html\"", seconds)
+	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + pageFile, seconds)
 	if page.exitCode is not 0
 		return "LoadingPage: " + page.Output + page.error
 	Remove(folder)
 	again = Unrun(Build(folder), folder, node)
-	if again is not ""
-		return "DeletedPart: " + again
+	again is "" then Misname(folder) else "DeletedPart: " + again
+Misname(folder Text) Text slow
+	File(folder + listFile).Write(listed + "skip Content/Gone.txt")
 	File(folder + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
-	Hidden(Build(folder))
+	unfound = Hidden(Build(folder), "WebTwice.c:4:")
+	File(folder + CodeFile).Write(hostCode)
+	unfound + Hidden(Build(folder), "WebContent.txt:line 6: ContentNotFound")
+Fill(folder Text) slow
+	for ("/native", "/Content/Old", "/Content/Songs")
+		Directory.Create(folder + value)
+	for stored
+		File(folder + "/Content/" + value).Write("twice")
+	File(folder + HostedFile).Write(hostType)
+	File(folder + MainFile).Write(MainCode)
+	File(folder + CodeFile).Write(hostCode)
+	File(folder + listFile).Write(listed)
 Build(folder Text) ProcessResult slow
 	Process.RunTool(CheckTests.Tool, "build \"" + folder + MainFile + "\" web", seconds)
 Remove(folder Text) slow
@@ -47,12 +60,12 @@ Remove(folder Text) slow
 Unrun(built ProcessResult, folder Text, node Text) Text slow
 	if built.exitCode is not 0
 		return built.Output + built.error
-	ran = Process.RunTool(node, "\"" + folder + "/Release/Web/WebTwiceApp.js\"", seconds)
-	printedText is in ran.Output then "" else "got " + ran.Output + ran.error
-Hidden(built ProcessResult) Text
-	CheckWeb.Hidden(ProcessResult(1, "native/WebTwice.c:4:19: error: expected ;", "")) is ""
-	CheckWeb.Hidden(ProcessResult(0, "Built", "")).StartsWith("BrokenCode")
-	CheckWeb.Hidden(ProcessResult(1, "emcc: error: ./a.web-127.oclang: No such file", "")).StartsWith("BrokenCode")
+	ran = Process.RunTool(node, "Compiler/Checks/WebProgram.js \"" + folder + pageFile, seconds)
+	ran.exitCode is 0 and printedText is in ran.Output then "" else "got " + ran.Output + ran.error
+Hidden(built ProcessResult, named Text) Text
+	CheckWeb.Hidden(ProcessResult(1, "native/WebTwice.c:4:19: error: expected ;", ""), "WebTwice.c:4:") is ""
+	CheckWeb.Hidden(ProcessResult(0, "Built", ""), "WebTwice.c:4:").StartsWith("ErrorNotNamed: WebTwice.c:4:")
+	CheckWeb.Hidden(ProcessResult(1, "a.oclang: No such file", ""), "WebTwice.c:4:").StartsWith("ErrorNotNamed")
 	printed = built.Output + built.error
-	isNamed = built.exitCode is not 0 and "WebTwice.c:4:" is in printed
-	isNamed then "" else "BrokenCode: the web build exited with " + built.exitCode + " and printed " + printed
+	isNamed = built.exitCode is not 0 and named is in printed
+	isNamed then "" else "ErrorNotNamed: " + named + ", the web build exited with " + built.exitCode + ": " + printed

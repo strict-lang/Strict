@@ -123,11 +123,13 @@ Mirror(target Text)
 	Release("obj/output/A").Mirror("obj/output/Release/Web/Content") is not Error
 	if target is ""
 		return
-	if ContentBuilder(Parent).Source is ""
-		return Synce(Parent + contentText, target)
-	if target.EndsWith("/Web/Content")
+	isWeb = target.EndsWith("/Web/Content")
+	if isWeb and ContentBuilder(Parent).Source is not ""
 		Content(Parent + releaseContent)
-	Synce(Parent + releaseContent, target)
+	source = ContentBuilder(Parent).Content
+	Synce(source, target)
+	if isWeb
+		ContentList.Of(Parent, source).Prune(Path(target).PathOnly.text)
 Synce(source Text, target Text)
 	Copy(source, target)
 	Remove(source, target)

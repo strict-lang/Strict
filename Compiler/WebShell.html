@@ -101,6 +101,7 @@
 		printErr: text => console.error(text),
 		onRuntimeInitialized: () => { if (!Module.waitsForFirstFrame) shown(); },
 		firstFrameShown: shown,
+		showFailure: failed,
 		onAbort: what => failed(location.protocol === "file:" ? "Open this page from a web server, a browser loads no program from a file" : "Error: " + what),
 		onExit: code => code ? failed("Exited with code " + code) : shown()
 	};
