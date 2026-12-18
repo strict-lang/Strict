@@ -1,0 +1,15 @@
+has number
+List(count Number) Text
+	OwnList(1).List(2) is "2"
+	count to Text
+Called Text
+	OwnList(3).Called is "4"
+	List(number + 1)
+Emptied Number
+	OwnList(3).Emptied is 0
+	List(Text).Length
+Numbered Number
+	OwnList(3).Numbered is 1
+	mutable numbers = List(Number)
+	numbers.Add(number)
+	numbers.Length

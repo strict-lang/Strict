@@ -1,0 +1,9 @@
+has number
+Dictionary Text
+	NamedDictionary(1).Dictionary is "a"
+	"a"
+Filled Number
+	NamedDictionary(3).Filled is 3
+	mutable table = Dictionary(Text, Number)
+	table(Dictionary) = number
+	table("a")

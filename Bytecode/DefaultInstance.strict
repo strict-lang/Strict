@@ -92,6 +92,8 @@ Construct(node Node, block CodeBlock) CodeBlock
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Sub/Bag"), Node("Text", "1"))), CodeBlock.Empty).Result is 1
 	plain = Node(NodeKind.Call, node.children(0).text, node.children.Slice(1, node.children.Length - 1), node.line)
+	if plain.text is in ConstantCalls.Built
+		return values.Construct(plain, block)
 	arranged = NamedArguments(values).Arrange(plain, block, true)
 	replaced = ConversionCodegen(values).Replace(arranged)
 	if replaced is not arranged and arranged.children(0).Kind is not NodeKind.Identifier

@@ -1,0 +1,8 @@
+has number
+Counted Number
+	MadeText(1).Counted is 3
+	Text("ab").Length + number
+Repeated Text
+	MadeText(1).Repeated is "abab"
+	kept = Text("ab")
+	kept + kept

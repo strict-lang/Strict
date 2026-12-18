@@ -1,0 +1,12 @@
+has number
+List Text
+	NamedList(1).List is "a"
+	"a"
+Filled Number
+	NamedList(3).Filled is 1
+	mutable values = List(Mutable(Number))
+	values.Add(number)
+	values.Length
+Extended Number
+	NamedList(3).Extended is 3
+	(List(Number) + number).First

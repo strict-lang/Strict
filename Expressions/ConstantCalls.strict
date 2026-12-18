@@ -25,6 +25,7 @@ constant twinned = ConstantCalls(
 constant namesake = Node(NodeKind.MethodCall, "Area", (Node(NodeKind.Type, "Area"), Node(NodeKind.Identifier, "size")))
 constant Made = Node(NodeKind.MethodCall, "Area", namesake.children + Node(NodeKind.Number, "2"))
 constant unknown = "Unknown"
+constant Built = (TypeName.List, TypeName.Dictionary)
 IsNamesake(call Node, scope Scope, current Scope) Boolean
 	twinned.IsNamesake(namesake, ArgumentTypes.Counted, KnownTypes.NoMembers)
 	twinned.IsNamesake(Made, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
@@ -123,13 +124,16 @@ IsReplacing(call Node, owner Text) Boolean
 FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, current Scope = KnownTypes.NoMembers) Boolean
 	Counting.FitsConstructorOnly(oneArg, "Count")
 	Counting.FitsConstructorOnly(ThreeArgs, "Count") is false
+	count = call.children.Length
+	if call.text is in Built and count > 0 and Instantiation(inference.types).IsTypeName(call.children(0), scope)
+		return true
 	if owner is "" or inference.types.ParameterScope(owner).Count(call.text) > 1
 		return false
-	count = call.children.Length
 	fewest = BareCalls(inference).Fewest(owner, call.text)
 	most = inference.types.ParametersOf(owner, call.text, count).Length
 	declared = inference.types.ParametersOf(call.text, Implicit.From, count).Length
-	withinCtor = count > 0 and count <= declared.Maximum(inference.types.MembersOf(call.text).names.Length)
+	held = declared.Maximum(inference.types.MembersOf(call.text).names.Length)
+	withinCtor = count > 0 and (count <= held or call.text is in Built)
 	if count < fewest or count > most
 		return withinCtor
 	if withinCtor is false
@@ -151,7 +155,7 @@ ApplyUnshadow(node Node, scope Scope, current Scope) Node
 		children.Add(isKept then value else ApplyUnshadow(value, scope, current))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
 	owner = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
-	isCall = node.Kind is NodeKind.Call
+	isCall = node.Kind is NodeKind.Call and node.text is not TypeName.Mutable
 	isOwn = isCall and owner is not "" and inference.types.MembersOf(owner).TypeOf(node.text) is node.text
 	isHidden = isCall and (current.TypeOf(node.text) is not "" or inference.ConstantOf(owner, node.text) is not "")
 	if (isHidden or isOwn) and IsConstructor(rebuilt, scope, current)

@@ -213,7 +213,8 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	types = values.inference.types
 	isLiteral = node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 	fits = element is type or isLiteral and Overloads(types).IsAssignable(type, element, false)
-	wraps = types.IsPlural(parameter) and fits
+	isSpelled = type is TypeName.Text and element is TypeName.Character
+	wraps = types.IsPlural(parameter) and fits and isSpelled is false
 	converted = ConversionCodegen(values).Convert(node, parameter, block)
 	values.Expression(wraps then Node(NodeKind.List, "", node) else converted, block)
 Group(node Node, first Number, parameters Number) Node

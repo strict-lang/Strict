@@ -156,10 +156,12 @@ Call(node Node, scope Scope, current Scope) Text
 	NoInference.Call(Pairs, NoShape, NoShape) is "Dictionary(Number, Text)"
 	NoInference.Call(Typed, NoShape, NoShape) is "Dictionary(Text, Number)"
 	hashing.Call(Node(NodeKind.Call, "Hash", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Hash(Number)"
-	if node.text is TypeName.Dictionary and node.children.Length > 0
+	isOwn = node.text is in ConstantCalls.Built and current.TypeOf(node.text) is not ""
+	isBuilt = isOwn is false or ConstantCalls(value).IsConstructor(node, scope, current)
+	if isBuilt and node.text is TypeName.Dictionary and node.children.Length > 0
 		pair = node.children(0).Kind is NodeKind.List then node.children(0).children else node.children
 		return "Dictionary(" + TypeOf(pair(0), scope, current) + ", " + TypeOf(pair.Last, scope, current) + ")"
-	if node.text is TypeName.List
+	if isBuilt and node.text is TypeName.List
 		return Instantiation(types).Plural(ConstructedType(node.children(0)))
 	if node.text is TypeName.Mutable and node.children.Length is 1
 		return TypeOf(node.children(0), scope, current)
@@ -201,7 +203,8 @@ MemberCallType(node Node, scope Scope, current Scope) Text
 	Overloads.LabelInference.MemberCallType(Overloads.LabelerLabels, NoShape, NoShape) is "Numbers"
 	instanceType = ConstantCalls(value).Receiver(node, scope, current)
 	if node.Kind is methodCall and node.children(0).Kind is "Type" and instanceType.Split("/").Last is node.text
-		return instanceType
+		plain = Node(NodeKind.Call, node.text, node.children.Slice(1, node.children.Length - 1))
+		return node.text is in ConstantCalls.Built then Call(plain, scope, current) else instanceType
 	precedence = node.Kind is NodeKind.MethodCall then Node(NodeKind.Binary, node.text).Precedence else 0
 	methods = types.MethodsOf(instanceType)
 	if precedence is in Node.ArithmeticPrecedences or methods.Count(node.text) > 1

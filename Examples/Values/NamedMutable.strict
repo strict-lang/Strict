@@ -1,0 +1,9 @@
+has number
+Mutable Text
+	NamedMutable(1).Mutable is "b"
+	"b"
+Filled Number
+	NamedMutable(3).Filled is 1
+	mutable values = List(Mutable(Number))
+	values.Add(number)
+	values.Length

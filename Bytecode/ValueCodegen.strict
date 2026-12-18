@@ -107,7 +107,8 @@ Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	ownB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	ownB.Call(typedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
-	if node.Kind is NodeKind.Call and node.text is in (TypeName.List, "Dictionary", TypeName.Mutable)
+	isBuilt = node.text is in ConstantCalls.Built and target.Header(node.text).tokens.Length is 0
+	if node.Kind is NodeKind.Call and (isBuilt or node.text is TypeName.Mutable)
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)
 		return IndexCodegen(value).EmitIndex(node, block)
