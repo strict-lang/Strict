@@ -1,0 +1,89 @@
+has cache BinaryFile
+has isLogging = false
+constant Logging = VerdictLog(FileUse.Single.cache, true)
+constant first = List(TypeEntry) + TypeEntry.HelloLogger
+constant shifted = TypeEntry(TypeEntry.HelloLogger, methods = List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
+constant moved = InstructionEntry(MethodEntry.PrintHi, line = 9)
+constant separator = "\t"
+constant assigned = "="
+constant Switch = "obj/Verdicts.on"
+constant headLength = 4
+constant packed = Logging.cache.Pack(FileUse.Single.Header, first, List(Text))
+constant isSupplied = FileUse.Single.Header.Length > 0 and FileUse.Single.IsWritten("Give Number\n	1")
+constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew(first) is not Error
+constant Kept = "kept"
+Of(source Text) VerdictLog
+	VerdictLog.Of("./Any.strict").isLogging is File(Switch).Exists
+	VerdictLog(BinaryFile(FileCompiler.Normalize(source)), File(Switch).Exists)
+Path Text
+	Logging.Path.EndsWith("/UseMain.used")
+	cache.Path.Replace(".strictbinary", ".used")
+Print(types List(TypeEntry)) Text
+	Logging.Print(first) is Logging.Print(first) and Logging.Print(first) is not Logging.Print(List(TypeEntry) + shifted)
+	mutable printed = List(Mutable(Text))
+	for types
+		type = value.Name
+		for value.members
+			printed.Add(type + " " + value.Name + assigned + HashCode(value.typeName + Spell(value.initial)).number)
+		for value.methods
+			printed.Add(type + " " + Title(value) + assigned + HashCode(Spell(value.instructions)).number)
+	Text.Combine(printed, separator)
+Title(method MethodEntry) Text
+	Logging.Title(MethodEntry.HelloRun) is "Run None"
+	mutable title = method.Name + " " + method.declaredType
+	for method.parameters
+		title = title + " " + value.typeName
+	title
+Spell(instructions List(InstructionEntry)) Text
+	Logging.Spell(moved) is Logging.Spell(MethodEntry.PrintHi) and Logging.Spell(moved) is not ""
+	mutable lines = List(Mutable(Text))
+	for instructions
+		lines.Add(value.kind + Text.Combine(Unline(value.texts), ",") + Text.Combine(value.payload, ","))
+	Text.Combine(lines, "\n")
+Unline(names Texts) Texts
+	Logging.Unline(("invariant70x1", "flat7w", "A.Go")) is ("invariant.x.", "flat.w", "A.Go")
+	for names
+		value.StartsWith("invariant") or value.StartsWith("flat") then Regex("\\d+").Replace(value, ".") else value
+Differs(before Text, now Text) Text
+	Logging.Differs("A Go=1\tB Run=2", "B Run=2\tC More=3") is ""
+	Logging.Differs("A Go=1\tB Run=2", "B Run=3") is "B Run"
+	mutable known = Dictionary(Text, Text)
+	for before.Split(separator)
+		known(value.Split(assigned).First) = value.Split(assigned).Last
+	for now.Split(separator)
+		title = value.Split(assigned).First
+		if title is in known then known(title) is not value.Split(assigned).Last else false
+			return title
+	""
+Head(entries List(ZipEntry)) Texts
+	Logging.Head(FileUse.Single.Entries).Length is 3
+	own = HashCode(File(cache.source).ReadText).number
+	(BinarySources.CompilerStamp to Text, own to Text, FileUse(cache).Hash(entries) to Text)
+Judge(stored Texts, head Texts, print Text, failed Number) Text
+	Logging.Judge(("1", "2", "3", "A=4"), ("1", "2", "3"), "A=4", 0) is "kept passed same"
+	Logging.Judge(("1", "2", "3", "A=4"), ("1", "2", "3"), "A=5", 1) is "kept failed other A"
+	Logging.Judge(("1", "2", "3", "A=4"), ("1", "2", "9"), "A=5", 0) is "stale passed other A"
+	Logging.Judge(("1", "2", "3", "A=4"), ("1", "9", "3"), "A=4", 0) is ""
+	Logging.Judge(List(Text), List(Text), "", 0) is ""
+	if stored.Length < headLength or stored(0) is not head(0) or stored(1) is not head(1)
+		return ""
+	changed = Differs(stored(3), print)
+	predicted = stored(2) is head(2) then Kept else "stale"
+	predicted + (failed is 0 then " passed" else " failed") + (changed is "" then " same" else " other " + changed)
+Note(types List(TypeEntry), failed Number)
+	VerdictLog(Logging, isLogging = false).Note(first, 1) is not Error
+	isLogged and Logging.Note(first, 0) is not Error and File(Logging.Path).ReadLines.Last is "kept passed same"
+	isLogged and Logging.Note(List(TypeEntry) + shifted, 1) is not Error
+	File(Logging.Path).ReadLines.Last .StartsWith("kept failed other HelloLogger Run")
+	if isLogging and File(Path).Exists and File(cache.Path).Exists
+		stored = File(Path).ReadLines
+		judged = Judge(stored, Head(cache.Unpack(File(cache.Path).ReadBytes)), Print(types), failed)
+		if judged is not ""
+			File(Path).Write(stored + judged)
+Renew(types List(TypeEntry))
+	isLogged and Logging.Renew(first) is not Error and File(Logging.Path).ReadLines.Length >= headLength
+	if isLogging
+		stored = File(Path).Exists then File(Path).ReadLines else List(Text)
+		history = stored.Slice(headLength.Minimum(stored.Length), (stored.Length - headLength).Maximum(0))
+		print = Print(types)
+		File(Path).Write(Head(cache.Unpack(File(cache.Path).ReadBytes)) + print + history)

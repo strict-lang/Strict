@@ -1,0 +1,64 @@
+has changes Texts
+constant supply = (
+	"has number",
+	"has deep = Deep(1)",
+	"has pace = Pace",
+	"constant Pace = 4",
+	"constant Derived = Deep.Level + 1",
+	"Give(other = 1) Number",
+	"	Supply(1).Give(2) is 9",
+	"	number + other + Derived + deep.Go",
+	"Spare Number",
+	"	1 is 1",
+	"	number",
+	"+(other Number) Number",
+	"	number + other"
+)
+constant deep = (
+	"has count Number",
+	"constant Level = Floor",
+	"constant Floor = 2",
+	"constant Height = 7",
+	"Go Number",
+	"	Inner * 2",
+	"Inner Number",
+	"	count",
+	"More Number",
+	"	count + 1"
+)
+constant user = ("has supply", "Use Number", "	Use is 6", "	supply.Give(2)")
+constant separator = " -> "
+constant newline = "\n"
+constant supplyText = Text.Combine(supply, newline) + newline
+constant deepText = Text.Combine(deep, newline) + newline
+constant Constants = UsedCases("Level + 1 -> Level + 2", "Pace = 4 -> Pace = 5", "Floor = 2 -> Floor = 3", "Level = Floor -> Level = 2")
+constant Defaults = UsedCases("other = 1 -> other = 2", "Deep(1) -> Deep(2)", "has count Number -> has count Number with value > 0")
+constant Bodies = UsedCases("number + other + D -> number - other + D", "Inner * 2 -> Inner * 3", "	count\n -> 	count - 1\n")
+constant Signatures = UsedCases("other = 1) Number -> other = 1) Text", "other = 1 -> other = 1, more = 2", "Number) Number -> Text) Number")
+constant Added = UsedCases("has number -> has number\nhas more = 1", "has count -> has more = 1\nhas count", "has deep -> mutable deep")
+constant Overloads = UsedCases("Spare -> Give Number\n	1\nSpare", "Spare -> from(text)\n	1\nSpare", "Spare -> to Text\n	1\nSpare")
+constant Operators = UsedCases("Spare -> in(text) Boolean\n	true\nSpare", "Spare -> for Iterator(Number)\n	1\nSpare", "Spare -> -(text)\n	1\nSpare")
+constant Shapes = UsedCases("constant Pace -> constant Red\nconstant Pace", "has number -> has number Generic")
+constant Unused = UsedCases("is 9 -> is 10", "	1 is 1\n	number -> 	number * 2", "Spare -> Rest", "count + 1 -> count + 2", "Height = 7 -> Height = 8")
+constant Moved = UsedCases("Spare Number\n	1 is 1\n	number\n -> ", "Spare -> Rest Number\n	1\nSpare", "has number -> constant Alone = 3\nhas number")
+Unseen Texts
+	Constants.Unseen.Length is 0 and Defaults.Unseen.Length is 0
+	Bodies.Unseen.Length is 0 and Signatures.Unseen.Length is 0
+	Added.Unseen.Length is 0 and Overloads.Unseen.Length is 0
+	Operators.Unseen.Length is 0 and Shapes.Unseen.Length is 0
+	Unused.Unseen is Unused.changes and Moved.Unseen is Moved.changes
+	UsedCases(List(Text) + "missing -> a").Unseen is Error("CaseNotFound: missing")
+	first = Hash(supplyText, deepText)
+	for changes
+		if Change(value) is first
+			value
+Change(change Text) Number
+	Moved.Change("is 9 -> is 9") is Moved.Change("has number -> has number")
+	parts = change.Split(separator)
+	if (supplyText + deepText).IndexOf(parts(0)) < 0
+		return Error("CaseNotFound: " + parts(0))
+	Hash(supplyText.Replace(parts(0), parts(1)), deepText.Replace(parts(0), parts(1)))
+Hash(supplied Text, deepened Text) Number
+	Moved.Hash(supplyText, "") is Moved.Hash(supplyText, "") and Moved.Hash(supplyText, "") is not Moved.Hash("", "")
+	called = UsedPart("Supply", supplied.Split(newline), List(Text) + "Give", true)
+	UsedHash(user, (called, UsedPart("Deep", deepened.Split(newline), ("Go", "Inner"), true))).Value

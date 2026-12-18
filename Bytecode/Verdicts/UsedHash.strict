@@ -1,0 +1,44 @@
+has own Texts
+has parts List(UsedPart)
+constant implicit = ("from", "to", "is", "in", "for", "Iterator")
+constant Plain = UsedHash(("Use Number", "	Derived"), List(UsedPart) + UsedPart.Plain)
+constant Tracing = UsedHash(List(Text) + "	a.Text is \"at A.strict:line 5\"", List(UsedPart) + UsedPart.Plain)
+constant spared = UsedPart(UsedPart.Plain, lines = UsedPart.Plain.lines + "Rest Number")
+Value Number
+	UsedHash("a", List(UsedPart)).Value is 0 and Plain.Value is UsedHash(Plain, parts = spared).Value
+	Tracing.Value is not UsedHash(Tracing, parts = spared).Value
+	words = Words
+	mutable lowered = Dictionary(Text, Boolean)
+	for words
+		lowered(value.Key.Lower) = true
+	mutable sum = 0
+	for parts
+		named = value.typeName + (IsTracing then Text.Combine(value.lines, "\n") else "")
+		hash = HashCode(named).number + value.Hash(words, value.isLinked or value.IsNamed(lowered))
+		sum = (sum * HashCode.Multiplier + hash) % HashCode.UnsignedRange
+	sum
+IsTracing Boolean
+	Tracing.IsTracing and Plain.IsTracing is false
+	for own
+		if value.IndexOf(":line ") >= 0
+			return true
+	false
+Words Dictionary(Text, Boolean)
+	"Base" is in Plain.Words and "from" is in Plain.Words and "Spare" is not in Plain.Words
+	mutable words = Dictionary(Text, Boolean)
+	mutable found = SourceBlock("", "", own).Words + implicit
+	for parts
+		found = found + value.Direct
+	for as long as found.Length > 0
+		for found
+			words(value) = true
+		found = Follow(words)
+	words
+Follow(words Dictionary(Text, Boolean)) Texts
+	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Base")
+	mutable added = List(Text)
+	for parts
+		added = added + value.Follow(words)
+	for added.Unique
+		if value is not in words
+			value

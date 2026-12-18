@@ -201,6 +201,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged(stamped.sources, checkedTimes)
 		rest = kept.Slice(1, kept.Length - 1)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), (List(TypeEntry) + whole) + rest, links - ""))
+		VerdictLog.Of(cache.source).Renew(types)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	started = Process.Elapsed
 	home = Directory.Current
@@ -211,6 +212,8 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
 	failed = SlowTests.Total(counted)
 	Directory.Change(home)
+	if selection is "" and IsEdited(path) is false
+		VerdictLog.Of(path).Note(types, failed)
 	if failed > 0
 		logger.Log(Summary(failed, path, false, SlowTests.Slow(counted)))
 	Phases.Report("Verify / test execution " + path, started)

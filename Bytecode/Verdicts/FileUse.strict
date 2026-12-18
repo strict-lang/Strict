@@ -1,0 +1,62 @@
+has cache BinaryFile
+constant Folder = "obj/output/FileUse"
+constant supplyPath = "./" + Folder + "/UseSupply.strict"
+constant Single = FileUse(BinaryFile("./" + Folder + "/UseMain.strict"))
+constant supplied = "Give Number\n	1\nSpare Number\n	2\n"
+constant tab = "\t"
+constant bytecode = ".bytecode"
+constant giveLine = "UseSupply\tStrict/UseSupply\tGive;to Text"
+constant usedHash = IsWritten(supplied) then Single.Hash(Single.Entries) else 0
+constant giving = List(Text) + "Give"
+Header Numbers
+	Directory.Create(Folder) is not Error and File(Single.cache.source).Write("Use Number\n	UseSupply.Give") is not Error
+	Single.Header.Length > 5
+	BinarySources((cache.source, supplyPath, "./Any.strict")).Header
+Entries List(ZipEntry)
+	Single.Entries.Length is 3
+	cache.Unpack(cache.Pack(Header, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + giveLine))
+IsWritten(text Text) Boolean
+	Single.IsWritten(supplied)
+	File(supplyPath).Write(text) is not Error
+Hash(entries List(ZipEntry)) Number
+	Single.Hash(List(ZipEntry)) is 0
+	IsWritten(supplied) and File(supplyPath).Delete is not Error and Single.Hash(Single.Entries) is 0
+	IsWritten(supplied) and Single.Hash(Single.Entries) is usedHash
+	IsWritten(supplied.Replace("	2", "	3")) and Single.Hash(Single.Entries) is usedHash
+	IsWritten(supplied.Replace("	1", "	3")) and Single.Hash(Single.Entries) is not usedHash
+	if entries.Length < 2
+		return 0
+	names = cache.Root(EntryDecoder.Of(entries.First.content).names)
+	for names
+		if File(value).Exists is false
+			return 0
+	UsedHash(File(cache.source).ReadLines, Parts(names, Link(entries))).Value
+Parts(names Texts, linked Dictionary(Text, Texts)) List(UsedPart)
+	Single.Parts((Single.cache.source, "./Any.strict"), Dictionary(Text, Texts)).Length is 1
+	Single.Parts(List(Text) + "./Any.strict", Dictionary(("Any", giving))).First.isLinked
+	Single.Parts(List(Text) + "./.gitignore", Dictionary(Text, Texts)).First.lines.First.StartsWith("has stamp = ")
+	for names
+		type = TypeFolders.FileType(value)
+		isStrict = value.EndsWith(".strict")
+		if value is not cache.source
+			lines = isStrict then File(value).ReadLines else List(Text) + ("has stamp = " + BinarySources.Track(value))
+			UsedPart(type, lines, type is in linked then linked(type) else List(Text), type is in linked)
+Link(entries List(ZipEntry)) Dictionary(Text, Texts)
+	Single.Link(Single.Entries)("UseSupply") is ("Give", "to") and Single.Link(List(ZipEntry)).Length is 0
+	mutable linked = Dictionary(Text, Texts)
+	for entry, line in entries, SpellLinks(entry, index)
+		parts = line.Split(tab)
+		name = TypeEntry.HelloLogger.Base(parts(1))
+		linked(name) = (name is in linked then linked(name) else List(Text)) + Names(parts(2))
+	linked
+SpellLinks(entry ZipEntry, position Number) Texts
+	Single.SpellLinks(ZipEntry("A.bytecode", TypeEntry.HelloLogger.Bytes), 1) is ("\tA\tRun;Run")
+	Single.SpellLinks(ZipEntry("A.bytecode", TypeEntry.HelloLogger.Bytes), 0).Length is 0
+	if position > 0 and entry.Name.EndsWith(bytecode)
+		offered = Text.Combine(EntryDecoder.Of(entry.content).Offered, BinaryLinks.Separator)
+		return List(Text) + (tab + entry.Name.Replace(bytecode, "") + tab + offered)
+	ByteEncoder(entry.content).Spell(0, entry.Name is "links" then entry.content.Length else 0).Lines
+Names(offered Text) Texts
+	Single.Names("Give;to Text") is ("Give", "to") and Single.Names("") is ("")
+	for offered.Split(BinaryLinks.Separator)
+		value.Split(" ").First
