@@ -282,7 +282,7 @@ GCD Number
 ```
 
 ## Dictionaries
-A Dictionary is a list of key and value pairs, `value.Key` and `value.Value` read them in a `for`. `prices("Apple")` reads a value (a missing key is the `KeyNotFound` Error), `prices("Apple") = 4` on a `mutable` dictionary sets it:
+A Dictionary is a list of key and value pairs, `value.Key` and `value.Value` read them in a `for`, its list methods work on these pairs (`prices.First.Key`, `prices.Slice(0, 2)`). `prices("Apple")` reads a value (a missing key is the `KeyNotFound` Error), `prices("Apple") = 4` on a `mutable` dictionary sets it:
 ```
 mutable counts = Dictionary(Text, Number)
 for words

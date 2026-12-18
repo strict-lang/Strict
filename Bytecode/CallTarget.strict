@@ -230,6 +230,12 @@ Holding(type Text, name Text) Text
 	Boxed.Holding("Box", "Depth") is "" and Widened.Holding("Box", "Width") is "" 
 	Boxed.Holding("List(Box)", "Width") is "" and selfish.Holding("Box", "Width") is ""
 	Anything.Holding("Box", "Area") is "" and Anything.Holding("Box", "Width") is "Size"
+	treed.Holding("Dictionary(Text, Number)", "First") is "keysAndValues"
+	treed.Holding("Dictionary(Text, Number)", "get") is ""
+	if type.StartsWith("Dictionary(")
+		isListed = types.MethodsOf(TypeName.List).TypeOf(name) is not "" and name is not "Length"
+		isOwnKey = types.MethodsOf("Dictionary").TypeOf(name) is not ""
+		return isListed and not isOwnKey then "keysAndValues" else ""
 	isComposite = type is TypeName or types.IsKnown(type) and types.IsPlural(type) is false and type.IndexOf("(") < 0
 	isInherited = types.MethodsOf(type).TypeOf(name) is not "" or types.Inherit(type, name) is not ""
 	isOwn = IsMember(type, name) or isInherited

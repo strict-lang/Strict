@@ -1,0 +1,15 @@
+has number
+Pairs Dictionary(Text, Number)
+	Dictionary(("a", 4), ("b", number))
+FirstKey Text
+	FirstPairs(1).FirstKey is "a"
+	Pairs.First.Key
+LastValue Number
+	FirstPairs(3).LastValue is 3
+	Pairs.Last.Value
+Rest Number
+	FirstPairs(3).Rest is 1
+	Pairs.Slice(1, 1).Length
+ReversedKey Text
+	FirstPairs(3).ReversedKey is "b"
+	Pairs.Reverse.First.Key
