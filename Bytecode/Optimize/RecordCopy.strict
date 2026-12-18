@@ -1,0 +1,138 @@
+has types List(TypeEntry)
+has steps List(InstructionEntry)
+constant First = MemberEntry("first", "Strict/Number", List(InstructionEntry), false)
+constant Second = MemberEntry("second", "Strict/Number", List(InstructionEntry), false)
+constant Third = MemberEntry("third", "Strict/Number", List(InstructionEntry), false)
+constant Triple = TypeEntry("Strict/Triple", (First, Second, Third), List(MethodEntry))
+constant Seven = InstructionEntry.LoadNumber(0, 7)
+constant Loaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "triple")
+constant ReadSecond = InstructionEntry(InstructionType.FieldLoad, ("second", "Triple"), (2, 1, -1, -2))
+constant Reloaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "triple")
+constant ReadThird = InstructionEntry(InstructionType.FieldLoad, ("third", "Triple"), (4, 3, -1, -2))
+constant Made = InstructionEntry.Invoke(5, ("Strict/Triple", "from", "Triple", "first", "second", "third"), (0, 2, 4), -1)
+constant FusedCall = InstructionEntry.Invoke(5, ("Strict/Triple", "from", "Triple", "first"), 0, 3)
+constant Steps = (Seven, Loaded, ReadSecond, Reloaded, ReadThird, InstructionEntry(Made, line = 9), InstructionEntry.Return(5))
+constant Sample = RecordCopy(List(TypeEntry) + Triple, Steps)
+constant otherLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "other")
+constant stored = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "triple")
+constant Custom = TypeEntry(Triple, methods = List(MethodEntry) + MethodEntry.Initializing)
+constant Readers = (InstructionType.LoadVariableToRegister, InstructionType.FieldLoad, InstructionType.IndexCall, InstructionType.Invoke)
+Fused List(InstructionEntry)
+	Sample.Fused.Length is 4 and Sample.Fused(1) is Reloaded
+	Sample.Fused(2) is InstructionEntry(FusedCall, line = 9)
+	RecordCopy(Sample.types, Steps.Slice(0, 4)).Fused.Length is 4
+	RecordCopy(List(TypeEntry) + Custom, Steps).Fused.Length is 7
+	mutable dropped = List(Mutable(Number))
+	for steps
+		if IsBuilding(value)
+			dropped = dropped + FindDropped(index)
+	if dropped.Length is 0
+		return steps
+	for steps
+		if index is not in dropped
+			IsBuilding(value) then Copy(value, index) else value
+IsBuilding(entry InstructionEntry) Boolean
+	Sample.IsBuilding(Made) and Sample.IsBuilding(Seven) is false
+	Sample.IsBuilding(InstructionEntry.HolderFrom) is false
+	Sample.IsBuilding(InstructionEntry(Made, texts = ("Strict/Triple", "At", "Triple", "a", "b", "c"))) is false
+	if entry.kind is not InstructionType.Invoke or entry.texts.Length < 5
+		return false
+	entry.texts(1) is Implicit.From and LoadReuse(steps).Reads(entry).Length is entry.texts.Length - 3
+IsRecord(name Text) Boolean
+	Sample.IsRecord("Strict/Triple") and Sample.IsRecord("Strict/Other") is false
+	RecordCopy(List(TypeEntry) + TypeEntry(Triple, Name = "Triple"), Steps).IsRecord("Strict/Games/Triple")
+	RecordCopy(List(TypeEntry) + Custom, Steps).IsRecord("Strict/Triple") is false
+	RecordCopy((Triple, TypeEntry(Triple, Name = "Strict/Games/Triple")), Steps).IsRecord("Strict/Triple") is false
+	short = TypeEntry.ShortName(name)
+	mutable same = 0
+	mutable isPlain = false
+	for types
+		if value.Name.EndsWith(short) then TypeEntry.ShortName(value.Name) is short else false
+			same = same + 1
+			isPlain = IsPlain(value)
+	same is 1 and isPlain
+IsPlain(type TypeEntry) Boolean
+	Sample.IsPlain(Triple) and Sample.IsPlain(Custom) is false
+	for type.methods
+		if value.Name is Implicit.From
+			return false
+	type.IsStruct
+FindCopies(at Number) Numbers
+	Sample.FindCopies(5) is (2, 4)
+	RecordCopy(Sample.types, Steps.Slice(0, 3) + otherLoad + Steps.Slice(4, 3)).FindCopies(5).Length is 0
+	RecordCopy(Sample.types, Steps.Slice(0, 3) + stored + Steps.Slice(3, 4)).FindCopies(6).Length is 0
+	loads = Loads(at)
+	if loads.Length < 2
+		return List(Number)
+	last = Loader(loads.Last)
+	for loads
+		if steps(Loader(value)).texts.First is not steps(last).texts.First or IsSteady(Loader(value), at) is false
+			return List(Number)
+	isKept = LoadReuse(steps).IsUnchanged(steps(last).payload(0), last, at)
+	isKept and IsRecord(steps(at).texts.First) then loads else List(Number)
+Loads(at Number) Numbers
+	Sample.Loads(5) is (2, 4)
+	RecordCopy(Sample.types, Steps + InstructionEntry.Return(4)).Loads(5) is List(Number) + 2
+	entry = steps(at)
+	names = entry.texts.Slice(3, entry.texts.Length - 3)
+	for LoadReuse(steps).Reads(entry)
+		load = LoadReuse(steps).Writer(value, at, -1)
+		if load >= 0 and IsMemberLoad(load, names(index), TypeEntry.ShortName(entry.texts.First)) and IsSpent(load, at)
+			load
+IsMemberLoad(load Number, name Text, type Text) Boolean
+	Sample.IsMemberLoad(2, "second", "Triple") and Sample.IsMemberLoad(2, "first", "Triple") is false
+	Sample.IsMemberLoad(0, "second", "Triple") is false and Sample.IsMemberLoad(2, "second", "Pair") is false
+	entry = steps(load)
+	if entry.kind is not InstructionType.FieldLoad or Loader(load) < 0
+		return false
+	steps(Loader(load)).kind is InstructionType.LoadVariableToRegister and entry.texts is (name, type)
+Loader(load Number) Number
+	Sample.Loader(4) is 3
+	LoadReuse(steps).Writer(steps(load).payload(1), load, -1)
+IsSpent(writer Number, reader Number) Boolean
+	Sample.IsSpent(2, 5) and Sample.IsSpent(2, 6) is false
+	RecordCopy(Sample.types, Steps + ReadSecond).IsSpent(1, 2) is false
+	reuse = LoadReuse(steps)
+	register = reuse.Write(steps(writer))
+	for Range(writer + 1, reader)
+		if register is in reuse.Reads(steps(value))
+			return false
+	for steps.Slice(reader + 1, steps.Length - reader - 1)
+		if register is in reuse.Reads(value)
+			return false
+		if reuse.Write(value) is register
+			return true
+	true
+IsSteady(load Number, at Number) Boolean
+	Sample.IsSteady(1, 5)
+	RecordCopy(Sample.types, (Loaded, InstructionEntry.LoopBegin(0, -1), Made)).IsSteady(0, 2) is false
+	name = steps(load).texts.First
+	for Range(load + 1, at)
+		entry = steps(value)
+		if entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd
+			return false
+		if entry.kind is not in Readers and entry.texts.Length > 0 then entry.texts.Last.StartsWith(name) else false
+			return false
+	true
+FindDropped(at Number) Numbers
+	Sample.FindDropped(5) is (2, 4, 1)
+	copied = FindCopies(at)
+	mutable dropped = copied
+	for copied
+		if Loader(value) is not Loader(copied.Last) and IsSpent(Loader(value), value)
+			dropped = dropped + Loader(value)
+	dropped
+Copy(entry InstructionEntry, at Number) InstructionEntry
+	Sample.Copy(Made, 5).texts.Length is 4
+	RecordCopy(Sample.types, (Seven, Made)).Copy(Made, 1) is Made
+	copied = FindCopies(at)
+	if copied.Length is 0
+		return entry
+	mutable names = entry.texts.Slice(0, 3)
+	mutable registers = List(Number)
+	for LoadReuse(steps).Reads(entry)
+		if LoadReuse(steps).Writer(value, at, -1) is not in copied
+			names = names + entry.texts(3 + index)
+			registers = registers + value
+	source = steps(Loader(copied.Last)).payload(0)
+	InstructionEntry(InstructionEntry.Invoke(entry.payload(0), names, registers, source), line = entry.line)

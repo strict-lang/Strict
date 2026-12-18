@@ -1,4 +1,7 @@
 has bits Number
+constant Kept = -1
+constant Unset = -2
+constant triplingCall = Invocation(Resolver.CopyingTriple, List(VmValue), VmValue.None)
 constant Limited = MemberEntry("Limit", "Strict/Number", List(InstructionEntry), true)
 constant Single = Rounding(32)
 constant Counter = TypeEntry("Strict/Counter", List(MemberEntry) + MemberEntry("count", "Strict/Number", InstructionEntry(InstructionType.Set, List(Text), (1, 7, 0)), false), List(MethodEntry))
@@ -106,11 +109,26 @@ Members(type TypeEntry, call Invocation, natives Natives, prototype VmValue) Lis
 		if chosen < arguments.Length
 			values(index) = RoundedValue(value, arguments(chosen), natives)
 	values
+Layout(type TypeEntry, call Invocation, natives Natives) Numbers
+	Single.Layout(Natives.Shape, Natives.NewShape, Natives.Shapes) is (0, Unset)
+	Single.Layout(Natives.Byted, byteCall, Bytes) is (-3, Unset)
+	Single.Layout(RecordCopy.Triple, triplingCall, Natives.Shapes) is (4, Kept, Kept)
+	given = call.entry.payload.Slice(call.Flag - call.Count, call.Count)
+	missing = call.entry.payload(call.Flag) is 1 then Kept else Unset
+	for type.members
+		chosen = value.IsConstant then given.Length else Positional(call, value.Name, index)
+		isPlain = chosen < given.Length and Bits(value, natives) is in (0, Number.DoubleBits)
+		if chosen < given.Length
+			isPlain then given(chosen) else Unset - 1 - given(chosen)
+		else
+			value.IsConstant then Unset else missing
 Positional(call Invocation, name Text, position Number) Number
+	Single.Positional(Invocation(RecordCopy.FusedCall, List(VmValue), VmValue.None), "second", 0) is 1
 	Single.Positional(Swapped, "width", 1) is 1
 	Single.Positional(Swapped, "width", 0) is 1
 	Single.Positional(Swapped, "missing", 0) is 0
 	if call.ParameterName(position) is name
 		return position
 	found = call.ParameterNames.Index(name)
-	found < 0 then position else found
+	isCopy = call.entry.payload(call.Flag) is 1
+	found >= 0 then found else isCopy then call.Count else position

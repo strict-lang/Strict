@@ -15,6 +15,9 @@ constant Twice = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "Twice
 constant listWrites = (InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove)
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
 constant ElementStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(1)")
+constant Built = InstructionEntry(InstructionEntry.Invoke(5, Machine.Five.texts, List(Number) + 4, -1), payload = (5, -1, -2, 1, -4, -3, 1, 4, 0, Native, 1, 1), Target = 9)
+constant byteBuilt = InstructionEntry(Natives.NewShape.entry, texts = ("Strict/Byte", "from", "Strict/Byte", "number"), payload = (5, -1, -2, 1, -4, -3, 1, 4, 0, Native, 1, 1))
+constant CopyingTriple = InstructionEntry(RecordCopy.FusedCall, payload = (5, -1, -2, 1, -4, -3, 1, 4, 1, 7, Native, 1, 1))
 constant noEnds = Dictionary(Text, Number)
 constant storingSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
 constant Sample = MethodEntry("Run", List(MemberEntry), "None", storingSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
@@ -46,9 +49,10 @@ Methods(type TypeEntry) List(MethodEntry)
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)).Length is 1
 	Doubling.Methods(Machine.Doubler).First.Slots is 9
 	for type.methods
-		names = Slots(type, value)
-		scratch = names.Length + LoadReuse(value.instructions).RegisterCount
-		MethodEntry(value.Name, value.parameters, value.declaredType, Instructions(value, names, scratch), scratch + 1)
+		method = MethodEntry(value, instructions = RecordCopy(types, value.instructions).Fused)
+		names = Slots(type, method)
+		scratch = names.Length + LoadReuse(method.instructions).RegisterCount
+		MethodEntry(method, instructions = Instructions(method, names, scratch), Slots = scratch + 1)
 Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEntry)
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).Last.payload.Last is 6
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).First.payload.Length is 3
@@ -64,7 +68,8 @@ Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEn
 	for method.instructions
 		depth = depth + (value.kind is loopBegin then 1 else value.kind is InstructionType.LoopEnd then -1 else 0)
 		resolved = value.kind is InstructionType.Invoke then Target(value) else Allot(value, depth > 0 then inner else names)
-		placed = Field(Place(LoadReuse(List(InstructionEntry)).Rebase(resolved, names.Length), method, index, scratch, ends))
+		rebased = LoadReuse(List(InstructionEntry)).Rebase(resolved, names.Length)
+		placed = Construct(Field(Place(rebased, method, index, scratch, ends)))
 		value.kind is InstructionType.Return then InstructionEntry(placed, payload = placed.payload + changed) else placed
 Shadow(names Texts) Texts
 	Doubling.Shadow(Specials + "index") is Specials + "#index" and Doubling.Shadow(Specials) is Specials
@@ -79,6 +84,24 @@ JumpEnds(method MethodEntry) Dictionary(Text, Number)
 			if key is not in ends
 				ends(key) = index
 	ends
+Construct(entry InstructionEntry) InstructionEntry
+	Pairs.Construct(Built).payload is (4, 4, -1, 0)
+	Pairs.Construct(Built).kind is InstructionType.ConstructValueType and Pairs.Construct(Built).Target is 9
+	Pairs.Construct(Doubling.Target(Twice.entry)).kind is InstructionType.Invoke
+	Pairs.Construct(Sample.instructions(0)).kind is 0
+	Resolver(List(TypeEntry) + Natives.Byted).Construct(byteBuilt).payload is (-7, Rounding.Unset, -1, 0)
+	Resolver(RecordCopy.Sample.types).Construct(CopyingTriple).payload is (4, -1, -1, 7, 0)
+	if entry.kind is not InstructionType.Invoke
+		return entry
+	call = Invocation(entry, List(VmValue), VmValue.None)
+	at = call.Resolution
+	isBuilt = entry.payload(1) is -1 and entry.payload(at) is Native and entry.payload(at + 1) > 0
+	if isBuilt is false or entry.payload(at + 2) is 0
+		return entry
+	route = entry.payload(at + 1) - 1
+	source = entry.payload(call.Flag) is 1 then entry.payload(call.Flag + 1) else -1
+	layout = Rounding.Single.Layout(types(route), call, Natives(types))
+	InstructionEntry(entry, kind = InstructionType.ConstructValueType, payload = (layout + source) + route)
 Field(entry InstructionEntry) InstructionEntry
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("b", "Pair"), (4, 3, -1, -2))).payload is (4, 3, 0, 1)
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (4, 3, -1, -2))).payload is (4, 3, -1, -2)

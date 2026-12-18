@@ -27,6 +27,9 @@ constant Getting = Accessor(
 	)
 )
 constant FirstResolved = Resolver(Getting.machine.types).Target(firstCall)
+constant tripled = Accessor(Machine(RecordCopy.Sample.types))
+constant tripleCopy = Resolver(RecordCopy.Sample.types).Construct(Resolver.CopyingTriple)
+constant triple = VmValue("Strict/Triple", 0, "", (VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(3)))
 constant Held = VmValue("Strict/Holder", 0, "", (VmValue.None, VmValue.OfList(VmValue.OfNumber(3), VmValue.OfNumber(5))))
 Mark(target Numbers, count Number) Numbers
 	Accessor(Machine(List(TypeEntry) + TypeEntry.Kept)).Mark((0, 0, 0), 0) is (Computed, 0)
@@ -107,6 +110,35 @@ Chain(route Number, first InstructionEntry, middle InstructionEntry, depth Numbe
 		return loaded
 	inner = Path(Routes(machine.types).Target(call), call.Count, depth + 1)
 	inner.Length is 0 then inner else loaded + inner
+Start(entry InstructionEntry, instance VmValue) VmValue
+	Accessor(Machine.Pairing).Start(Resolver.Pairs.Construct(Resolver.Built), VmValue.None).items.Length is 2
+	tripled.Start(tripleCopy, triple) is triple
+	tripled.Start(tripleCopy, VmValue.Failed).items is (VmValue.Failed, VmValue.Failed, VmValue.Failed)
+	route = entry.payload.Last
+	type = machine.types(route)
+	prototype = machine.prototypes.OrNone(route)
+	fresh = prototype.items.Length is type.members.Length then prototype else Natives(machine.types).Fresh(type)
+	if entry.payload(-2) < 0
+		return fresh
+	isSame = instance.kind is entry.texts.First or machine.Ownership(type, instance.kind) is 2
+	isCopied = isSame and instance.items.Length is type.members.Length
+	if isCopied and fresh.text is ""
+		return instance
+	VmValue(type.Name, 0, fresh.text, Keep(type, instance, fresh, isCopied))
+Keep(type TypeEntry, instance VmValue, fresh VmValue, isCopied Boolean) List(VmValue)
+	tripled.Keep(RecordCopy.Triple, triple, VmValue.None, true) is triple.items
+	tripled.Keep(RecordCopy.Triple, VmValue.Failed, VmValue.None, false).Last is VmValue.Failed
+	tripled.Keep(TypeEntry.Kept, triple, triple, false).Length is TypeEntry.Kept.members.Length
+	for type.members
+		if value.IsConstant
+			fresh.items(index)
+		else if isCopied
+			instance.items(index)
+		else
+			machine.MemberValue(type, instance, index)
+Round(route Number, position Number, raw VmValue) VmValue
+	Accessor(Machine(List(TypeEntry) + Natives.Byted)).Round(0, 0, VmValue.OfNumber(257)).number is 1
+	Rounding.Single.RoundedValue(machine.types(route).members(position), raw, Natives(machine.types))
 Access(call Invocation) VmValue
 	Getting.Access(Invocation(FirstResolved, List(VmValue), Held)).number is 3
 	Getting.Access(Invocation(firstCall, List(VmValue), Held)).kind is "None"
