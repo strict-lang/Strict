@@ -2,6 +2,7 @@ has lines Texts
 has sure Texts
 has typeName = "Sample"
 has inference = TypeInference.NoInference
+has parsed = List(ScopedStatement)
 constant Random = Scope("random", "PseudoRandom")
 constant nextCheck = BodyParser("Run", "\tif random.Next is Error").Block(1, 1).children(0)
 constant plainCall = Parser(Tokenizer("Get(1) is Error").Tokens).Parse
@@ -26,7 +27,7 @@ Issues List(ValidationIssue)
 	bodies = MethodBodies(typeName, TypeShape(lines), inference)
 	unfailing = sure + Locals
 	mutable found = List(Mutable(ValidationIssue))
-	for bodies.Statements
+	for bodies.Reuse(parsed)
 		key = Key(value.statement, value.scope)
 		if Duplicates.IsTest(lines(value.line).Trim, lines) is false and key is in unfailing
 			found = found + ValidationIssue("ErrorCheckCannotFail", key + " never returns Error", value.line + 1)

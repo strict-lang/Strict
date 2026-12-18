@@ -19,12 +19,12 @@ Issues ValidationIssues
 	ConstantRules(("constant pair = (1, 2)", "constant total = pair.Sum", "Run", "\ttotal")).Issues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	starts = Starts
-	for starts
-		text = ConstantLines(lines).Join(value)
-		name = Identify(text)
-		user = name is not "" and name.Capitalize is not name then User(starts, name) else Number.NotFound
-		if user >= 0 and Fits(text, ConstantLines(lines).Join(user), name)
-			issues.Add(ValidationIssue(onceRule, name + ", write it into " + Identify(lines(user)), value + 1))
+	texts = Join(starts)
+	for texts
+		name = Identify(value)
+		user = name is not "" and name.Capitalize is not name then User(texts, name) else Number.NotFound
+		if user >= 0 and Fits(value, texts(user), name)
+			issues.Add(ValidationIssue(onceRule, name + ", write it into " + Identify(texts(user)), starts(index) + 1))
 	issues
 Identify(text Text) Text
 	once.Identify("constant pair = (1, 2)") is "pair" and once.Identify("Run") is ""
@@ -39,16 +39,20 @@ Starts Numbers
 			starts.Add(index)
 			end = ConstantLines(lines).End(index)
 	starts
-User(starts Numbers, name Text) Number
-	once.User(once.Starts, "pair") is 1 and once.User(once.Starts, "total") is Number.NotFound
+Join(starts Numbers) Texts
+	once.Join(once.Starts) is once.lines
+	for starts
+		ConstantLines(lines).Join(value)
+User(texts Texts, name Text) Number
+	once.User(once.lines, "pair") is 1 and once.User(once.lines, "total") is Number.NotFound
 	mutable found = Number.NotFound
 	mutable count = 0
-	for starts
-		text = ConstantLines(lines).Join(value)
-		uses = text.StartsWith(constantText + name + " ") then List(Number) else Uses(Tokenizer(text).Tokens, name)
+	for texts
+		isOther = value.IndexOf(name) < 0 or value.StartsWith(constantText + name + " ")
+		uses = isOther then List(Number) else Uses(Tokenizer(value).Tokens, name)
 		count = count + uses.Length
-		if uses.Length is 1 and text.StartsWith(constantText) and IsArgument(Tokenizer(text).Tokens, uses.First)
-			found = value
+		if uses.Length is 1 and value.StartsWith(constantText) and IsArgument(Tokenizer(value).Tokens, uses.First)
+			found = index
 	count is 1 then found else Number.NotFound
 Uses(tokens Texts, name Text) Numbers
 	once.Uses(("Sum", "(", "pair", ")"), "pair") is (2)

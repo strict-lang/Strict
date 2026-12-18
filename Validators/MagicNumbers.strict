@@ -3,6 +3,7 @@ constant noMethods = Scope(List(Text), List(Text))
 constant Upper = MagicNumbers(("Upper Character", "	Character(\"a\").Upper is \"A\"", "	if number is in Range(97, 123)", "		return Character(number - 32)", "	value"))
 constant Plain = MagicNumbers(("Run Number", "	Run is 300", "	constant Width = 320", "	let total = 3 + 100", "	total * 1000 + 0.5 + Width"))
 constant played = MagicNumbers(("Run", "	Run is 3", "	Play(\"Tower\")", "	Play(\"Tower\") + \"ab\" + \"ab\" + \"Menu\" + \"Menu\""))
+constant named = MagicNumbers(("Run", "	Run is 3", "	constant Ab = 2", "	Play(Ab, 97) is 3", "	1"))
 constant constantText = "constant "
 constant textRule = "TextMustBeNamedConstant"
 Issues List(ValidationIssue)
@@ -25,22 +26,23 @@ Issues List(ValidationIssue)
 ProductionLines Numbers
 	Upper.ProductionLines is (2, 3, 4)
 	mutable found = List(Mutable(Number))
+	shape = TypeShape(lines)
+	methods = shape.MethodScope
 	for lines
-		if TypeShape(lines).IsMethodHeader(value)
-			found = found + Body(index)
+		if shape.IsMethodHeader(value)
+			found = found + Body(index, methods)
 	found
 Texts(code Text) Texts
 	Plain.Texts("Play(\"Tower\") + \"ab\" + \"\"") is (List(Text) + "\"Tower\"")
 	for Tokenizer(code).Tokens
 		if value.StartsWith("\"") and value.Length > 4
 			value
-Body(header Number) Numbers
-	Upper.Body(0) is (2, 3, 4)
-	MagicNumbers(("Run", "	Run is 300", "	300")).Body(0) is (List(Number) + 2)
-	MagicNumbers(("Run", "	Run is 3", "	constant Ab = 2", "	Play(Ab, 97) is 3", "	1")).Body(0) is (List(Number) + 4)
+Body(header Number, methods Scope) Numbers
+	Upper.Body(0, noMethods) is (2, 3, 4)
+	MagicNumbers(("Run", "	Run is 300", "	300")).Body(0, noMethods) is (List(Number) + 2)
+	named.Body(0, noMethods) is (List(Number) + 4)
 	mutable found = List(Mutable(Number))
 	last = FileCheck.LastLine(lines, header)
-	methods = TypeShape(lines).MethodScope
 	mutable isTest = true
 	for Range(header + 1, last + 1)
 		code = lines(value).Trim

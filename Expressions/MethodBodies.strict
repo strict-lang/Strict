@@ -38,6 +38,10 @@ Statements ScopedStatements
 			parsed = ConstantCalls(inference).Unshadow(BodyParser(shape.lines).Statement(index, 0), scoped, Methods)
 			statements.Add(ScopedStatement(parsed, scoped, index))
 	statements
+Reuse(parsed ScopedStatements) ScopedStatements
+	MethodBodies("Demo", Sample, NoInference).Reuse(Looped) is Looped
+	MethodBodies("Demo", Sample, NoInference).Reuse(List(ScopedStatement)).Length is 2
+	parsed.Length > 0 then parsed else Statements
 HeaderScope(header HeaderTokens, members Scope) Scope
 	(Adding.TypeOf("other"), Adding.TypeOf(Implicit.SelfType)) is ("Demo", "Demo")
 	MethodBodies("Demo(Number)", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is "Number"

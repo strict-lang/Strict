@@ -71,7 +71,7 @@ IsKnown(name Text, at Number) Boolean
 	for Range(0, at).Reverse
 		if lines(value).StartsWith("\t") is false
 			return name is in HeaderTokens(Tokenizer(lines(value)).Tokens).ParameterNames or IsMember(name)
-		if Declare(lines(value)) is name
+		if lines(value).IndexOf(name) > 0 and Declare(lines(value)) is name
 			return true
 	IsMember(name)
 IsMember(name Text) Boolean
@@ -79,7 +79,7 @@ IsMember(name Text) Boolean
 	Inlines(("mutable reached = 1", "Followed", "\treached")).IsMember("reached")
 	Inlines(("Run", "\ttotal = 1")).IsMember("total") is false
 	for lines
-		if value.StartsWith("\t") is false and Declare(value) is name
+		if value.StartsWith("\t") is false and value.IndexOf(name) >= 0 and Declare(value) is name
 			return true
 	false
 IsRebound(inlined Text, next Texts, name Text) Boolean
@@ -100,17 +100,17 @@ Value(line Text) Text
 	Evicted.Value("\tevicted = GpuMemory.Evict") is "GpuMemory.Evict"
 	Evicted.Value("\tmutable count = 1") is "" and Evicted.Value("\tLog(total)") is ""
 	trimmed = line.Trim
-	tokens = Tokenizer(trimmed).Tokens
-	at = trimmed.IndexOf(" = ") + 3
-	isAssigned = tokens.Length > 1 and tokens(1) is "="
-	trimmed.StartsWith("let ") or isAssigned then trimmed.Substring(at) else ""
+	at = trimmed.IndexOf(" = ")
+	if at < 0
+		return ""
+	trimmed.StartsWith("let ") or Tokenizer(trimmed).Tokens(1) is "=" then trimmed.Substring(at + 3) else ""
 IsUsedLater(name Text, start Number) Boolean
 	Inlines(("Run", "\tLog(1)", "\t\ttotal")).IsUsedLater("total", 1)
 	Inlines(("Run", "\tLog(1)", "Other", "\ttotal")).IsUsedLater("total", 1) is false
 	for Range(start, lines.Length)
 		if lines(value).StartsWith("\t") is false
 			return false
-		if Uses(Tokenizer(lines(value).Trim).Tokens, name) > 0
+		if lines(value).IndexOf(name) > 0 and Uses(Tokenizer(lines(value).Trim).Tokens, name) > 0
 			return true
 	false
 Uses(tokens Texts, name Text) Number
@@ -168,8 +168,9 @@ Merge(at Number) Text
 	Inlines(("R Number", "\tif done", "\t\tLog(1)", "\t1")).Merge(1) is ""
 	returned = Line(at + 1).Trim
 	last = Line(at + 2)
-	isValue = BodyParser.Indent(last) is 1 and Tokenizer(last.Trim).Tokens.First is not in Keywords
 	isBranch = lines(at).StartsWith("\tif ") and returned.StartsWith("return ")
-	if (isBranch and isValue and Line(at + 3).StartsWith("\t") is false) is false
+	if isBranch is false or BodyParser.Indent(last) is not 1 or Line(at + 3).StartsWith("\t")
+		return ""
+	if Tokenizer(last.Trim).Tokens.First is in Keywords
 		return ""
 	lines(at).Substring(4) + thenText + returned.Substring(7) + " else " + last.Trim

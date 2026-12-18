@@ -1,6 +1,7 @@
 has lines Texts
 has typeName = "Box"
 has inference = TypeInference.NoInference
+has parsed = List(ScopedStatement)
 constant Rule = "ComposedMemberMustBeDirect"
 constant Sizes = KnownTypes(
 	("Size", "Box"),
@@ -22,7 +23,7 @@ Issues List(ValidationIssue)
 	Sample.Issues.Last to Text is Rule + ": Size.Area, write Area"
 	target = CallTarget(inference.types, TypeShape(lines), typeName, List(Text))
 	mutable issues = List(Mutable(ValidationIssue))
-	for MethodBodies(typeName, TypeShape(lines), inference).Statements
+	for MethodBodies(typeName, TypeShape(lines), inference).Reuse(parsed)
 		issues = issues + NodeIssues(value.statement, value.scope, value.line + 1, target)
 	issues
 NodeIssues(node Node, scope Scope, line Number, target CallTarget) List(ValidationIssue)

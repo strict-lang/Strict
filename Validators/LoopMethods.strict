@@ -1,6 +1,7 @@
 has lines Texts
 has typeName = "Sample"
 has inference = TypeInference.NoInference
+has parsed = List(ScopedStatement)
 constant Rule = "LoopMethodMustBeUnambiguous"
 constant Hint = " is a method of this type and of the loop element, write value. or outer. before it"
 constant Looping = ("has number", "constant Increment = 2", "Twice Count", "	Count(1).Twice", "Run(counts Counts)", "	for counts", "		Twice", "Other(counts Counts)", "	for counts", "		value.Twice")
@@ -20,13 +21,22 @@ Issues List(ValidationIssue)
 	Held.Issues.First to Text is Rule + ": Length" + Answered
 	for Places(true)
 		ValidationIssue(Rule, value.name + Explain(value.name), value.line + 1)
+TypedIssues(sure Texts, isBase Boolean) List(ValidationIssue)
+	Counting.TypedIssues(List(Text), true).Length is 0 and Counting.TypedIssues(List(Text), false).Length is 2
+	LoopMethods(SureChecks.Checked.lines).TypedIssues(List(Text) + "PseudoRandom.Next", true).Length is 1
+	LoopMethods(ComposedMembers.Sample.lines, "Box", ComposedMembers.Sized).TypedIssues(List(Text), true).Length is 3
+	statements = MethodBodies(typeName, TypeShape(lines), inference).Statements
+	checked = SureChecks(lines, sure, typeName, inference, statements).Issues
+	looped = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference, statements).Issues
+	composed = ComposedMembers(lines, typeName, inference, statements).Issues
+	checked + composed + AccumulatedLoops(lines, typeName, inference).Issues + looped
 Places(isDirect Boolean) List(ScopedName)
 	Counting.Places(true).First.name is "Twice" and Counting.Places(true).Length is 2
 	Counting.Places(true).First.element is "Count" and Counting.Places(false).Length is 0
 	shape = TypeShape(lines)
 	own = shape.MethodScope.names - shape.ConstantScope.names
 	mutable places = List(Mutable(ScopedName))
-	for MethodBodies(typeName, shape, inference).Statements
+	for MethodBodies(typeName, shape, inference).Reuse(parsed)
 		element = value.scope.TypeOf("outer") is "" then "" else value.scope.TypeOf("value")
 		for element is "" then List(Text) else Names(value.statement, own)
 			owner = Indexing(inference.types)

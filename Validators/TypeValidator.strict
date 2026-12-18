@@ -30,11 +30,10 @@ MemberIssues ValidationIssues slow
 	Replacing.MemberIssues.Length is 0
 	TypeValidator(TypeShape("has elements Numbers", "has Width Number", "Run", "\t2"), "Add").MemberIssues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
-	kept = IsExempt then MemberNames else Copied
-	for shape.lines
+	for IsExempt then List(Text) else shape.lines
 		if shape.IsMemberLine(value)
 			name = HeaderTokens(Tokenizer(value).Tokens).MemberName
-			if name is not in reservedNames and not IsPublic(name) and UsageCount(name) < 2 and name is not in kept
+			if name is not in reservedNames and not IsPublic(name) and UsageCount(name) < 2 and name is not in Copied
 				issues.Add(ValidationIssue("UnusedMemberMustBeRemoved", name + Hint, index + 1))
 	issues
 MemberNames Texts
@@ -60,6 +59,8 @@ IsUsedIn(line Text, name Text) Boolean
 	Sample.IsUsedIn("Log(logger)", "logger")
 	Sample.IsUsedIn("mylogger", "logger") is false
 	Sample.IsUsedIn("\t-angle * x", "angle")
+	if line.IndexOf(name) < 0
+		return false
 	for (" ", "\t", "(", "-")
 		if line.IndexOf(value + name) >= 0
 			return true

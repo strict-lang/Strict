@@ -169,12 +169,11 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
 		found = CheckFile(value, lines, known(3), isBase) + InputOutputs.Issues(value, lines, known(0))
-		reached = SureChecks(lines, known(2), typeName, inference).Issues + TestFiles(value, lines, known(0)).Issues
-		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
-		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
+		tested = TestFiles(value, lines, known(0)).Issues + TestChecks(lines, known(1), typeName).Issues
+		typed = LoopMethods(lines, typeName, inference).TypedIssues(known(2), isBase)
 		qualified = QualifiedTypes(lines, value, projectNames, packages).All(inference)
 		cased = ConstantRules(lines).CaseIssues(typeName, inference) + ConstantRules(lines).Product(value, typeName, known(5))
-		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified + cased
+		found + tested + typed + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
 	duplicates = Duplicates.Of(files + Directory.Files(TypeSource.Root, strictFiles))
