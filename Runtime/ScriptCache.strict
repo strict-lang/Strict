@@ -19,6 +19,8 @@ constant Doubled = ("Run Number", "\tColumns(3).Double")
 constant judging = ("Run Text", "\tMisjudged(1).Wrong")
 constant Wrong = ("has number", "Wrong Text", "\t5")
 constant twoBodies = ("Run", "\tif Arena/Body.Start.Scaled + Starfall/Body.Idle.Twice is not 10", "\t\treturn Error(\"WrongBody\")")
+constant valued = ("has number", "Best Number", "\tnumber + 1", "Run Number", "\tAsking.Asked")
+constant asking = ("has number", "Asked Number", "\tValued(7).Best")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
@@ -90,9 +92,13 @@ BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
 	skipFolder = skip is "" then "" else Path(skip).PathOnly.text
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
+	own = Path(skip).FileName.RemoveExtension.text
+	mutable isUsed = false
+	for discovered
+		isUsed = isUsed or value is not skip and own is in SourceFiles(".").Mention(value)
 	for discovered
 		isShadowed = Path(value).PathOnly.text is not skipFolder and Path(value).FileName.text is in beside
-		if value is not Scripted.Path and value is not skip and isShadowed is false
+		if value is not Scripted.Path and (value is not skip or isUsed) and isShadowed is false
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
@@ -192,6 +198,9 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	File("obj/ScriptTypes/Misjudged.strict").Write(Wrong) is not Error
 	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
 	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
+	File("obj/ScriptTypes/Valued.strict").Write(valued) is not Error
+	File("obj/ScriptTypes/Asking.strict").Write(asking) is not Error
+	Empty.RanLines(valued, List(VmValue), ".", Logger, "./obj/ScriptTypes/Valued.strict").code is 0
 	source = FileCompiler.Normalize(path is "" then Scripted.Path else path)
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0

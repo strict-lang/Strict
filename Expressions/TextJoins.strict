@@ -4,6 +4,11 @@ constant Named = Scope(("name", "names"), ("Text", "Texts"))
 constant Listed = Parser(Tokenizer("\"a\" + names").Tokens).Parse
 constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)", "isOpen >= 0")
 constant Typed = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=", "is")
+constant argumentTypeMismatch = "ArgumentTypeMismatch: "
+constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
+constant Keyed = Scope(("name", "names", "kinds", "sizes"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers"))
+constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text")
+constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant Checking = ArgumentTypes(operating.inference)
 constant None = KnownTypes.NoMembers
@@ -46,14 +51,38 @@ Issue(node Node, scope Scope, current Scope) Text
 	operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
 	operating.Issue(Parse(9), None, None) is "" and operating.Issue(Parse(10), None, None) is ""
 	operating.Issue(Parse(11), None, None) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not in Typed or node.children.Length is not 2
+	if node.Kind is not NodeKind.Binary or node.children.Length is not 2
 		return ""
-	left = inference.TypeOf(node.children(0), scope, current)
+	isCompared = node.text is in compared
+	isTyped = node.text is in Typed
+	left = isCompared or isTyped then inference.TypeOf(node.children(0), scope, current) else ""
+	if isTyped is false and left is not in ListFits.Plain
+		return ""
 	right = inference.TypeOf(node.children(1), scope, current)
+	unequal = isCompared then Differ(node, left, right) else ""
+	if unequal is not "" or isTyped is false
+		return unequal
 	negated = Negate(node, left)
 	joined = negated is "" then Join(node, left, right) else negated
 	several = joined is "" then Several(node, (left, right), scope) else joined
 	several is "" then Operator(node, left, right) else several
+Differ(node Node, left Text, right Text) Text
+	constant first = Parser(Tokenizer(Unlike.First).Tokens).Parse
+	operating.Issue(first, Keyed, None).EndsWith(": name is 3 compares a Text with a Number")
+	operating.Issue(Parser(Tokenizer(Unlike(3)).Tokens).Parse, Keyed, None).EndsWith("a Number with a Text")
+	operating.Unequal(Alike).Length is 0 and operating.Unequal(Unlike) is Unlike
+	fits = ListFits(inference.types)
+	isWhole = node.text is in (Keyword.Is, Keyword.IsNot) or right is TypeName.Text
+	isKeyed = right.StartsWith(ListFits.Mapping)
+	elements = isKeyed then Instantiation(inference.types).Arguments(right).Slice(0, 1) else fits.Unwrap(right)
+	held = isWhole then List(Text) + right else elements.Unique
+	isWrong = held.Length is 1 and fits.IsOther(left, held.First) and node.children(1).text is not held.First
+	isWrong then argumentTypeMismatch + node + " compares a " + left + " with a " + held.First else ""
+Unequal(lines Texts) Texts
+	operating.Unequal(List(Text) + "1 is 2").Length is 0
+	for lines
+		if operating.Issue(Parser(Tokenizer(value).Tokens).Parse, Keyed, None).StartsWith("ArgumentTypeMismatch")
+			value
 Negate(node Node, left Text) Text
 	operating.Issue(Parser(Tokenizer("2 + -1").Tokens).Parse, None, None) is Absorbed
 	operating.Issue(Parser(Tokenizer("2 - (-3)").Tokens).Parse, None, None).EndsWith(": 2 - (-3), write 2 + 3")
@@ -121,7 +150,7 @@ Compare(node Node, left Text, right Text) Text
 	parameter = declared is "Other" then left else declared
 	if parameter is "" or checker.IsMismatch(right, parameter) is false
 		return ""
-	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
+	argumentTypeMismatch + left + "." + node.text + " got a " + right + " for a " + parameter
 Several(node Node, types Texts, scope Scope) Text
 	Split.Issue(Use(0), Lettered, None) is Refused
 	Split.Issue(Use(1), Lettered, None) is Refused and Split.Issue(Use(2), Lettered, None) is Refused
