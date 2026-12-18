@@ -1,6 +1,9 @@
 has tools Toolchain
 constant Missing = WebBuild(Toolchain(Toolchain.OnWindows, isWeb = true))
 constant Editing = WebBuild(Toolchain(Toolchain.OnWindows, isWeb = true, isEdited = true))
+constant unbuilt = "obj/output/WebBroken"
+constant isBroken = Directory.Create(unbuilt) is not Error and File(unbuilt + "/Cut.c").Write("int cut(void) { return 1 }") is not Error
+constant Breaking = WebBuild(Toolchain(Platform.Current, ".", List(Text) + unbuilt, true))
 constant Options = " -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=16MB -sASYNCIFY -sASYNCIFY_STACK_SIZE=1048576 -sEXPORTED_RUNTIME_METHODS=callMain -g0 -Wl,--fatal-warnings -Wno-override-module"
 constant Compiled = " -O1 -g0"
 constant oneCallerInlining = " --one-caller-inline-max-function-size=1000"
@@ -22,10 +25,13 @@ constant htmlExtension = ".html"
 Link(base Text, executable Text) Text
 	Missing.Link("obj/output/missing", "missing.html").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
-	if compiled is not ""
-		return compiled
+	compiled is not "" then compiled else Attach(base, executable)
+Attach(base Text, executable Text) Text slow
+	isBroken and Breaking.Attach(unbuilt + "/App", unbuilt + "/App.html").StartsWith("clang failed for " + unbuilt)
 	folder = Release(base).Parent
 	sources = NativeSources(tools.natives).Objects(Platform.Web, tools.root)
+	if sources.StartsWith("clang failed")
+		return sources
 	page = " --shell-file " + tools.Quote(Shell(base))
 	built = Path(executable).PathOnly.text
 	Release(base).Creat(built)

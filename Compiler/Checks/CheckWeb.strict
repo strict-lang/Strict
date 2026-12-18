@@ -1,0 +1,55 @@
+has logger
+constant seconds = 240
+constant FolderBase = "obj/output/WebCheck"
+constant HostedFile = "/WebTwice.strict"
+constant MainFile = "/WebTwiceApp.strict"
+constant CodeFile = "/native/WebTwice.c"
+constant hostType = List(Text) + "Twice(number Number) Number"
+constant MainCode = ("has logger", "Run", "\tlogger.Log(\"twice \" + WebTwice.Twice(21))")
+constant hostCode = ("#include \"strict.h\"", "STRICT_EXPORT double WebTwice_Twice(double self, double number)", "{", "\treturn number * 2;", "}")
+constant printedText = "twice 42"
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log("CheckWeb skipped: web builds need Tools/emsdk")
+		return 0
+	folder = FolderBase + 1000000.Random.Floor
+	found = Try(folder, nodes.First + "/node")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckWeb passed: a web program with a C file runs, makes a deleted part again and names an error in C")
+	0
+Try(folder Text, node Text) Text slow
+	Directory.Create(folder + "/native")
+	File(folder + HostedFile).Write(hostType)
+	File(folder + MainFile).Write(MainCode)
+	File(folder + CodeFile).Write(hostCode)
+	first = Unrun(Build(folder), folder, node)
+	if first is not ""
+		return "WebProgram: " + first
+	Remove(folder)
+	again = Unrun(Build(folder), folder, node)
+	if again is not ""
+		return "DeletedPart: " + again
+	File(folder + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
+	Hidden(Build(folder))
+Build(folder Text) ProcessResult slow
+	Process.RunTool(CheckTests.Tool, "build \"" + folder + MainFile + "\" web", seconds)
+Remove(folder Text) slow
+	for Directory.Files(folder + "/obj", "*.o")
+		File(value).Delete
+	File(folder + "/native/WebTwice.web.o").Delete
+	File(folder + "/Release/Web/WebTwiceApp.html").Delete
+Unrun(built ProcessResult, folder Text, node Text) Text slow
+	if built.exitCode is not 0
+		return built.Output + built.error
+	ran = Process.RunTool(node, "\"" + folder + "/Release/Web/WebTwiceApp.js\"", seconds)
+	printedText is in ran.Output then "" else "got " + ran.Output + ran.error
+Hidden(built ProcessResult) Text
+	CheckWeb.Hidden(ProcessResult(1, "native/WebTwice.c:4:19: error: expected ;", "")) is ""
+	CheckWeb.Hidden(ProcessResult(0, "Built", "")).StartsWith("BrokenCode")
+	CheckWeb.Hidden(ProcessResult(1, "emcc: error: ./a.web-127.oclang: No such file", "")).StartsWith("BrokenCode")
+	printed = built.Output + built.error
+	isNamed = built.exitCode is not 0 and "WebTwice.c:4:" is in printed
+	isNamed then "" else "BrokenCode: the web build exited with " + built.exitCode + " and printed " + printed
