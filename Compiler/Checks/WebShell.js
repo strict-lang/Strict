@@ -9,7 +9,7 @@ const page = (answers = {}, context = {}) => {
 		addEventListener() {}, focus() {}, getContext: () => context };
 	const window = { addEventListener: (type, handle) => (listeners[type] ??= []).push(handle),
 		fetch: async url => { if (!answers[url]) throw new TypeError("Failed to fetch"); return answers[url](); } };
-	const sandbox = { window, console, setTimeout, Response, TransformStream, WebAssembly,
+	const sandbox = { window, console: { log() {}, error() {} }, setTimeout: action => setTimeout(action, 0), Response, TransformStream, WebAssembly,
 		document: { getElementById: element, addEventListener() {}, fullscreenEnabled: true },
 		location: { pathname: "/games/Fun.html", protocol: "https:" } };
 	vm.runInNewContext(script, sandbox);
@@ -22,7 +22,58 @@ const sized = length => {
 	const stream = new ReadableStream({ start: controller => { sender = controller; } });
 	return { sender, answer: () => new Response(stream, { headers: { "Content-Length": String(length) } }) };
 };
+const gated = count => {
+	const names = Array.from({ length: count }, (_, index) => "Content/" + index + ".txt"), open = [], started = [], answers = {};
+	for (const name of names)
+		answers[name] = () => new Promise(done => { started.push(name); open.push(() => done(new Response(bytes(1), { headers: { "Content-Length": "1" } }))); });
+	answers["Fun.wasm"] = () => new Response(bytes(1), { headers: { "Content-Length": "1" } });
+	const shown = page(answers);
+	shown.Module.strictContentFiles = names;
+	return { names, open, started, shown };
+};
+const failing = (name, times, answer) => {
+	let asked = 0;
+	return page({ [name]: () => { if (asked++ < times) return answer(); return new Response(bytes(3)); } });
+};
 const cases = {
+	"limits the downloads at one time": async () => {
+		const { names, open, started, shown } = gated(200);
+		await (await shown.window.fetch("Fun.wasm")).arrayBuffer();
+		await settled();
+		const most = open.length;
+		assert(most >= 24 && most <= 64, most + " downloads at once");
+		assert(parseFloat(shown.bar.style.width) < 50, "the bar is at " + shown.bar.style.width);
+		const reads = names.map(name => shown.window.fetch(name));
+		for (let done = 0; done < names.length; done++) {
+			await settled();
+			assert(open.length <= most);
+			open.shift()();
+		}
+		assert((await Promise.all(reads)).every(response => response.ok) && started.length === names.length);
+		assert.strictEqual(shown.bar.style.width, "100%");
+	},
+	"takes the file the program asks for first": async () => {
+		const { names, open, started, shown } = gated(200);
+		await shown.window.fetch("Fun.wasm");
+		shown.window.fetch(names[90]);
+		await settled();
+		open.shift()();
+		await settled();
+		assert.strictEqual(started.at(-1), names[90]);
+	},
+	"tries a failed download again": async () => {
+		for (const answer of [() => { throw new TypeError("gone"); }, () => new Response("no", { status: 503 }),
+			() => new Response(new ReadableStream({ start: sender => { sender.enqueue(bytes(2)); sender.error(new TypeError("broken")); } }))]) {
+			const shown = failing("Content/a.txt", 2, answer);
+			shown.Module.strictContentFiles = ["Content/a.txt"];
+			await shown.window.fetch("Fun.wasm").catch(() => {});
+			const read = await shown.window.fetch("Content/a.txt");
+			assert.strictEqual((await read.arrayBuffer()).byteLength, 3);
+		}
+		const broken = failing("Fun.wasm", 5, () => new Response("no", { status: 503 }));
+		await broken.window.fetch("Fun.wasm");
+		assert.match(broken.text(), /Fun\.wasm.*503/);
+	},
 	"hides when the program starts": async () => {
 		const shown = page();
 		assert(!shown.isHidden());
@@ -104,6 +155,13 @@ const cases = {
 		assert(!shown.isHidden() && /WebGL2/.test(shown.text()));
 		const able = page();
 		assert(able.canvas.getContext("webgl2") && able.text() === "");
+	},
+	"names the error that ended the program": async () => {
+		const shown = page();
+		shown.Module.printErr("a note");
+		shown.Module.print("Error: FileNotFound: Content/a.txt\n\tat Fun.Run in Fun.strict:line 3");
+		shown.Module.onExit(1);
+		assert.strictEqual(shown.text(), "Error: FileNotFound: Content/a.txt");
 	},
 	"keeps the first message": async () => {
 		const shown = page();

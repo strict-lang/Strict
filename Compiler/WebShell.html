@@ -35,8 +35,8 @@
 	const name = decodeURIComponent(location.pathname.split("/").pop().replace(/\.html$/, "")) || "Strict";
 	document.title = name;
 	document.getElementById("name").textContent = name;
-	const load = window.fetch.bind(window), early = {};
-	let isShown = false, hasFailed = false, received = 0, total = 0, percent = 0, isMeasured = true;
+	const load = window.fetch.bind(window), early = {}, waiting = [], downloadsAtOnce = 48, tries = 3;
+	let isShown = false, hasFailed = false, received = 0, total = 0, percent = 0, isMeasured = true, running = 0, started = 0, sized = 0, listed;
 	const failed = message => {
 		if (hasFailed) return;
 		hasFailed = true;
@@ -56,38 +56,75 @@
 	};
 	const progress = () => {
 		if (isShown || hasFailed) return;
-		percent = Math.max(percent, total ? Math.min(100, 100 * received / total) : 0);
+		const expected = total * (started + waiting.length) / sized;
+		percent = Math.max(percent, total ? Math.min(100, 100 * received / expected) : 0);
 		bar.style.width = percent + "%";
 		bar.classList.toggle("unmeasured", !isMeasured);
 		status.textContent = isMeasured ? "" : (received / 1e6).toFixed(1) + " MB";
 	};
 	const fileName = url => decodeURIComponent(String(url).split(/[?#]/)[0].split("/").pop());
-	const download = async (url, options) => {
-		const response = await load(url, options).catch(error => {
-			failed("Could not download " + fileName(url) + ", the server does not answer");
-			throw error;
-		});
-		if (!response.ok) failed("Could not download " + fileName(url) + ", the server answered " + response.status);
+	const counted = (response, part) => {
 		if (!response.ok || !response.body) return response;
-		const length = response.headers.get("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length"));
-		total += length;
-		isMeasured &&= length > 0;
-		const counted = new TransformStream({ transform: (part, sender) => {
-			received += part.length;
+		part.length = response.headers.get("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length"));
+		total += part.length;
+		sized += part.sized = 1;
+		isMeasured &&= part.length > 0;
+		const counter = new TransformStream({ transform: (data, sender) => {
+			part.received += data.length;
+			received += data.length;
 			progress();
-			sender.enqueue(part);
+			sender.enqueue(data);
 		} });
-		return new Response(response.body.pipeThrough(counted), response);
+		return new Response(response.body.pipeThrough(counter), response);
+	};
+	const download = async (url, options, isWhole) => {
+		started++;
+		for (let tried = 1; ; tried++) {
+			const part = { received: 0, length: 0, sized: 0 };
+			let response, problem, reason;
+			try {
+				response = counted(await load(url, options), part);
+				if (response.ok) return isWhole ? new Response(await response.arrayBuffer(), response) : response;
+				problem = "the server answered " + response.status;
+			} catch (error) {
+				response = undefined;
+				reason = error;
+				problem = part.received ? "the connection was lost" : "the server does not answer";
+			}
+			if (tried === tries || response?.status < 500) {
+				failed("Could not download " + fileName(url) + ", " + problem);
+				if (response) return response;
+				throw reason;
+			}
+			received -= part.received;
+			total -= part.length;
+			sized -= part.sized;
+			await new Promise(done => setTimeout(done, 500 * tried));
+		}
+	};
+	const startNext = () => {
+		while (running < downloadsAtOnce && waiting.length) {
+			const [next] = waiting.splice(Math.max(0, waiting.findIndex(file => file.isAsked)), 1);
+			running++;
+			download(next.url, undefined, true).then(next.done, next.refused).finally(() => { running--; startNext(); });
+		}
 	};
 	window.fetch = (url, options) => {
-		for (const file of (Module.strictContentFiles || []).map(encodeURI))
+		const files = listed === Module.strictContentFiles ? [] : Module.strictContentFiles;
+		listed = Module.strictContentFiles;
+		for (const file of files.map(encodeURI))
 			if (file !== url && !(file in early)) {
-				early[file] = download(file).then(async response => new Response(await response.arrayBuffer(), response));
-				early[file].catch(() => {});
+				const next = { url: file };
+				next.read = new Promise((done, refused) => Object.assign(next, { done, refused }));
+				next.read.catch(() => {});
+				waiting.push(early[file] = next);
 			}
-		const started = early[url];
+		const begun = early[url];
 		early[url] = undefined;
-		return started || download(url, options);
+		if (begun) begun.isAsked = true;
+		const read = begun ? begun.read : download(url, options);
+		startNext();
+		return read;
 	};
 	const context = canvas.getContext.bind(canvas);
 	canvas.getContext = (type, options) => {
@@ -95,15 +132,20 @@
 		if (!made && type === "webgl2") failed("This program needs WebGL2, which this browser does not have or has turned off");
 		return made;
 	};
+	let problem = "";
+	const printed = (write, text) => {
+		write(text);
+		if (text.startsWith("Error: ")) problem = text.split("\n")[0];
+	};
 	var Module = {
 		canvas: canvas,
-		print: text => console.log(text),
-		printErr: text => console.error(text),
+		print: text => printed(console.log, text),
+		printErr: text => printed(console.error, text),
 		onRuntimeInitialized: () => { if (!Module.waitsForFirstFrame) shown(); },
 		firstFrameShown: shown,
 		showFailure: failed,
 		onAbort: what => failed(location.protocol === "file:" ? "Open this page from a web server, a browser loads no program from a file" : "Error: " + what),
-		onExit: code => code ? failed("Exited with code " + code) : shown()
+		onExit: code => code ? failed(problem || "Exited with code " + code) : shown()
 	};
 	fullscreen.onclick = () => canvas.requestFullscreen();
 	const afterFrames = (count, action) => count ? requestAnimationFrame(() => afterFrames(count - 1, action)) : action();

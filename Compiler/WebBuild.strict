@@ -44,7 +44,7 @@ Attach(base Text, executable Text) Text slow
 	if loaded.StartsWith(ContentList.FileName)
 		return loaded
 	inputs = tools.PartObjects(base + webExtension) + sources + loaded + Script(base) + page + Runtime
-	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
+	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1 -sEXIT_RUNTIME"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
 Closure Text

@@ -38,7 +38,8 @@ const content = async Module => {
 	sandbox.Module.waitsForFirstFrame = true;
 	vm.runInContext(fs.readFileSync(process.argv[2].replace(/html$/, "js"), "utf8"), sandbox);
 	await until(() => printed.length, "output");
-	if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
+	if (process.argv[3]) await until(() => element("status").textContent.includes(process.argv[3]), process.argv[3] + " on the page");
+	else if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
 	console.log(printed.join("\n"));
 	process.exit(0);
 })().catch(error => { console.log("WebProgram failed: " + error.message); process.exit(1); });
