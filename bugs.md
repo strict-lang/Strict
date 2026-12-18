@@ -1,4 +1,3 @@
 # Bugs
 - `Infinity.Ceiling` and `-Infinity.Ceiling` are NaN while `Floor` and `Round` keep the infinity, and `-Infinity.SquareRoot` is Infinity where `-4.SquareRoot` is NaN (VM and native, low priority).
 - `strict test Compiler/WebBuild.strict shown` (`STRICT_SERVER=0`, strict.exe of 084bc6c4) ended once with an access violation (exit code 3221225477) on 2026-12-18 and passed in at least 20 runs after it, maybe the piece of a long text read as a pointer (fixed with Examples/Values/CutText). Keep the dump when it happens again.
-- A method with lines after its `return` builds once, after a change without that return and back again the warm build fails with `func.return op must be the last operation in the parent block` (Solver, strict 5c7dda41: copy `Two.txt`, `One.txt`, `Two.txt` of `../Solver/obj/Draft/cache` one after another to `CacheReturn.strict` and run it each time).

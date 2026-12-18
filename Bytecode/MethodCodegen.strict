@@ -64,8 +64,9 @@ Generate(body Node, scope Scope, returnType Text) CodeBlock
 	Plain.Generate(FilterBody, NoScope, "Number").instructions(12).kind is InstructionType.JumpEnd
 	Plain.Generate(copiedBody, NoScope, TypeName.None).instructions(5).kind is InstructionType.Add
 	typed = scope.With(CodeBlock.ReturnMarker, returnType)
-	start = ErrorScope(values).Prepare(body, CodeBlock(List(InstructionEntry), 0, 0, typed))
-	code = BranchValues(returnType).Rewritten(Production(body, start))
+	reached = body.Reached
+	start = ErrorScope(values).Prepare(reached, CodeBlock(List(InstructionEntry), 0, 0, typed))
+	code = BranchValues(returnType).Rewritten(Production(reached, start))
 	block = Loop(code, start, returnType)
 	if code.children.Length is 0 or block.instructions.Last.kind is InstructionType.Return
 		return block
@@ -103,9 +104,11 @@ Body(body Node, block CodeBlock) CodeBlock
 Value(body Node, block CodeBlock, wanted Text) CodeBlock
 	Plain.Value(Letter, CodeBlock.Empty.Declare("x", TypeName.Text), TypeName.Text).instructions(3).texts(1) is "to"
 	Plain.Value(Letter, CodeBlock.Empty.Declare("x", TypeName.Text), "").instructions.Length is 3
+	Plain.Value(BodyParser("Run", "\treturn 1", "\t2").Block(1, 1), CodeBlock.Empty, "").instructions.Length is 2
 	mutable result = block
-	for body.children
-		isLast = index is body.children.Length - 1
+	reached = body.Reached
+	for reached.children
+		isLast = index is reached.children.Length - 1
 		dropped = ErrorScope(values).Drop(value, result)
 		used = isLast and wanted is not TypeName.None then dropped else ErrorScope(values).Used(dropped, result)
 		rewritten = ConversionCodegen(values).Want(used, isLast then wanted else "", result)

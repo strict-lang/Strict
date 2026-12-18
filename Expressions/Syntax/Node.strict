@@ -137,6 +137,13 @@ HasValue Boolean
 	Node(NodeKind.Body, "b").HeadNames.Length is 0
 	Node(NodeKind.List, "", List(Node) + Node(NodeKind.Reassignment, "", (identifier, two))).HeadNames is ("a")
 	children.Length > 0 and children(0).Kind is not NodeKind.Body
+Reached Node
+	Node(NodeKind.Body, "", (Node(NodeKind.Return, ""), One, two)).Reached.children is (Node(NodeKind.Return, ""))
+	Node(NodeKind.Body, "", (One, Node(NodeKind.Return, ""))).Reached.children.Length is 2
+	for children
+		if value.Kind is NodeKind.Return and index + 1 < children.Length
+			return Node(Kind, text, children.Slice(0, index + 1), line)
+	value
 Lines(indentation Text) Texts
 	Node(NodeKind.Body, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "b"))).Lines("\t") is ("\ta", "\tb")
 	Nested.Lines("") is ("if a", "\t1")
