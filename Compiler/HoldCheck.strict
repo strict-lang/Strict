@@ -1,6 +1,10 @@
 has root Text
 constant FileName = "/obj/Strict.hold"
 constant gone = "gone"
+constant historyFile = "/.git/logs/HEAD"
+constant incoming = ("pull", "merge", "rebase", "reset", "checkout", "clone", "commit (merge)")
+constant pullFirst = "a b x <y> 50 +0100\tpull: Fast-forward\nb c x <y> 60 +0100\tcommit: z"
+constant pulled = Directory.Create("obj/output/Pulled/.git/logs") is not Error
 IsHeld Boolean slow
 	SelfBuild("obj/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
 	HoldCheck("obj/output/Missing").IsHeld is false
@@ -19,6 +23,44 @@ IsHeld Boolean slow
 	if current is recorded or current is ""
 		return true
 	ignore(File(root + FileName).Delete)
+	false
+IsPulled(since Number) Boolean slow
+	HoldCheck("obj/output/Missing").IsPulled(0) is false
+	pulled and File("obj/output/Pulled" + historyFile).Write(pullFirst) is not Error
+	HoldCheck("obj/output/Pulled").IsPulled(40) and HoldCheck("obj/output/Pulled").IsPulled(55) is false
+	HoldCheck("obj/output/Pulled").IsPulled(Time.Now + 100000000000) is false
+	log = File(root + historyFile)
+	if log.Exists is false or log.Modified <= since
+		return false
+	for log.ReadLines
+		if IsIncoming(value, since)
+			return true
+	false
+IsIncoming(entry Text, since Number) Boolean
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tpull --ff origin: Fast-forward", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tpull --ff origin: Fast-forward", 50) is false
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tmerge origin/master: Fast-forward", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tcommit (merge): Merge branch", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\trebase (finish): returning", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\treset: moving to HEAD~1", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tcheckout: moving from a to b", 40)
+	HoldCheck(".").IsIncoming("0 b x <y> 50 +0100\tclone: from github", 40)
+	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tcommit (amend): pull", 40) is false
+	HoldCheck(".").IsIncoming("a a x <y> 50 +0100\treset: moving to HEAD", 40) is false
+	parts = entry.Split("\t")
+	words = parts.First.Split(" ")
+	if parts.Length < 2 or words.Length < 4 or words.First is words(1)
+		return false
+	seconds = words(-2) to Number
+	seconds is not Error and seconds > since and IsFromOutside(parts(1))
+IsFromOutside(action Text) Boolean
+	HoldCheck(".").IsFromOutside("pull --rebase (start): checkout b")
+	HoldCheck(".").IsFromOutside("commit: pull more") is false
+	HoldCheck(".").IsFromOutside("revert: Revert a") is false
+	HoldCheck(".").IsFromOutside("cherry-pick: a") is false
+	for incoming
+		if action.StartsWith(value)
+			return true
 	false
 IsHolding(reason = "") Boolean slow
 	HoldCheck("obj/output/Holding").IsHolding("editing") and HoldCheck("obj/output/Holding").IsHeld
