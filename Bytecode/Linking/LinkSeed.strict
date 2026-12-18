@@ -110,14 +110,14 @@ Wave(base LinkRound, start Dictionary(Text, Texts), frontier Texts) LinkRound
 	Sample.Wave(LinkRound(Linker.Hello, List(TypeEntry) + Linker.Go, List(Text)), EmptyMap, List(Text)).entries.Length is 1
 	mutable used = start
 	mutable added = EmptyMap
+	mutable round = base
 	for Range(0, 16)
-		used = Expand(used, value is 0 then frontier else MethodGroups.Keys(added))
-		round = used.Length >= LinkFresh.ExpandLimit then All(base) else AsRound(base, used)
+		used = Expand(Merge(used, added), value is 0 then frontier else MethodGroups.Keys(added))
+		round = used.Length >= LinkFresh.ExpandLimit then All(base) else AsRound(round, used)
 		added = used.Length >= LinkFresh.ExpandLimit then EmptyMap else Extra(round, used)
 		if added.Length is 0
 			return round
-		used = Merge(used, added)
-	AsRound(base, used)
+	AsRound(round, Merge(used, added))
 All(base LinkRound) LinkRound
 	Sample.All(LinkRound.Single).entries.Length is 2
 	positions = ResolveCheck.Positions(base.signatures)
@@ -197,12 +197,12 @@ Add(types Texts, usedMethods Dictionary(Text, Texts), used Dictionary(Text, Text
 	mutable next = Dictionary(Text, Texts)
 	for types
 		if value is in linker.covered
-			wanted = value is in usedMethods then usedMethods(value) else List(Text)
 			prior = value is in used then used(value) else List(Text)
-			combined = ((value is in next then next(value) else prior) + wanted).Unique
-			added = combined - (combined - Signature(Cover(value, combined)).Names)
-			if value is not in used or added.Length > prior.Length
-				next(value) = added
+			combined = value is in usedMethods then prior + (usedMethods(value) - prior) else prior
+			if value is not in used or combined.Length > prior.Length
+				added = combined - (combined - Signature(Cover(value, combined)).Names)
+				if value is not in used or added.Length > prior.Length
+					next(value) = added
 	next
 Delta(item Text, used Dictionary(Text, Texts)) TypeEntry
 	Narrow.Delta("Strict/B", Dictionary(("Strict/B", ("Go", "Run")))).methods.Length is 2

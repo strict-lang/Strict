@@ -147,18 +147,21 @@ ApplyUnshadow(node Node, scope Scope, current Scope) Node
 	Limiting.ApplyUnshadow(limitNode, Scope("Count", TypeName.Number), Owning).children(0).Kind is NodeKind.Type
 	mutable children = List(Mutable(Node))
 	for node.children
-		children.Add(value.Kind is NodeKind.Body then value else ApplyUnshadow(value, scope, current))
+		isKept = value.Kind is NodeKind.Body or value.children.Length is 0 and value.Kind is not NodeKind.Call
+		children.Add(isKept then value else ApplyUnshadow(value, scope, current))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
 	owner = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
-	isComposed = owner is not "" and inference.types.MembersOf(owner).TypeOf(node.text) is node.text
-	isHidden = current.TypeOf(node.text) is not "" or owner is not "" and inference.ConstantOf(owner, node.text) is not ""
-	if node.Kind is NodeKind.Call and (isHidden or isComposed) and IsConstructor(rebuilt, scope, current)
+	isCall = node.Kind is NodeKind.Call
+	isOwn = isCall and owner is not "" and inference.types.MembersOf(owner).TypeOf(node.text) is node.text
+	isHidden = isCall and (current.TypeOf(node.text) is not "" or inference.ConstantOf(owner, node.text) is not "")
+	if (isHidden or isOwn) and IsConstructor(rebuilt, scope, current)
 		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, node.text) + children, node.line)
 	first = children.Length > 0 then children(0).text else ""
-	isConstant = owner is not "" and inference.ConstantOf(owner, first) is not ""
-	isShadowed = scope.TypeOf(first) is not "" or current.TypeOf(first) is not "" or isConstant
-	rest = children.Length > 1 then children.Slice(1, children.Length - 1) else List(Node)
+	isReceiver = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and children.Length > 0
+	isDeclared = isReceiver and (scope.TypeOf(first) is not "" or current.TypeOf(first) is not "")
+	isShadowed = isDeclared or isReceiver and inference.ConstantOf(owner, first) is not ""
 	if isShadowed and IsTypeReceiver(rebuilt, scope, current)
+		rest = children.Slice(1, children.Length - 1)
 		return Node(node.Kind, node.text, List(Node) + Node(NodeKind.Type, first) + rest, node.line)
 	rebuilt
 UnshadowBody(body Node, outerScope Scope, current Scope) Node

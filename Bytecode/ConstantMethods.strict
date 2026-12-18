@@ -73,12 +73,14 @@ IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	builtConstants.IsCached("Built", "One")
 	Growing.HasCall(Node(NodeKind.Member, "Twice", Node(NodeKind.Type, "Count")))
 	Growing.HasCall(Node(NodeKind.Member, "Plain", Node(NodeKind.Identifier, "Count"))) is false
-	definition = Definition(owner, name)
+	IsBuilt(Definition(owner, name), owner, trail + (owner + "." + name))
+IsBuilt(definition Node, owner Text, trail Texts) Boolean
+	Growing.IsBuilt(Growing.Definition("Count", "Started"), "Count", List(Text) + "Count.Started")
 	isOther = definition.Kind is NodeKind.Member and definition.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type)
 	isAlias = isOther and inference.ConstantOf(definition.children(0).text, definition.text) is not ""
 	isFrom = definition.Kind is NodeKind.Call and inference.types.MethodsOf(definition.text).TypeOf("from") is not ""
 	isNested = isFrom or definition.Kind is call and call is in definition.Kinds and IsNumeric(definition) is false
-	isBuilt = isNested or HasCall(definition, owner, trail + (owner + "." + name))
+	isBuilt = isNested or HasCall(definition, owner, trail)
 	isOptimizing is false and definition.text is not "Error" or isAlias is false and isBuilt
 IsNumeric(node Node) Boolean
 	Growing.IsNumeric(Growing.Definition("Count", "Paired"))

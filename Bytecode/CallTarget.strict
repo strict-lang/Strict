@@ -4,6 +4,7 @@ has fullName Text
 has typeNames Texts
 has headerLines = Dictionary(Text, Texts)
 has packages = Dictionary(Text, Text)
+has ownMembers = KnownTypes.NoMembers
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant Greeter = TypeShape("has text", "Greet Text", "\t\"Hi \" + text", "Run", "\tGreeter(\"a\").Greet")
 constant NoScopes = (NoScope, NoScope)
@@ -119,8 +120,9 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	if name is not in (type, short, Implicit.From) or declared.Length > 0
 		return declared
 	known = types.MembersOf(type)
+	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
 	for FromNames(type)
-		(type is TypeName and known.names is not shape.MemberScope.names then shape.MemberScope else known).TypeOf(value)
+		(known.names is not own.names then own else known).TypeOf(value)
 FromNames(type Text, argumentTypes Texts = List(Text)) Texts
 	Plain.FromNames("Greeter") is ("text")
 	Ranges.FromNames("Range") is ("Start", "ExclusiveEnd")
@@ -220,8 +222,8 @@ IsMember(type Text, name Text) Boolean
 	CallTarget(KnownTypes.Sample, TypeShape("has Twice Count"), "Strict/C", List(Text)).IsMember("C", "Twice")
 	CallTarget(NoTypes, TypeShape("has x x"), "Strict/C", List(Text)).IsMember("C", "x")
 	known = types.MembersOf(type)
-	own = shape.MemberScope
-	member = (type is TypeName and known.names is not own.names then own else known).TypeOf(name)
+	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
+	member = (known.names is not own.names then own else known).TypeOf(name)
 	member is not "" and (member is not name or types.MethodsOf(member).TypeOf(name) is "")
 Holding(type Text, name Text) Text
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).Holding("C", "x") is "a"
@@ -245,7 +247,8 @@ Holder(type Text, name Text) Text
 	Reading.Holder("Disk", "ReadBytes") is ""
 	treed.Holder("Tree", "First") is "children"
 	known = types.MembersOf(type)
-	members = type is TypeName and known.names is not shape.MemberScope.names then shape.MemberScope else known
+	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
+	members = known.names is not own.names then own else known
 	for members.names
 		fields = types.MembersOf(members.types(index))
 		provides = types.MethodsOf(members.types(index)).TypeOf(name) is not "" or fields.TypeOf(name) is not ""

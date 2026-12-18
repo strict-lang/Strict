@@ -85,7 +85,9 @@ Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
 	leveled.Member(HeaderTokens(Keyword.Has, "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
-	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, MethodHeaders(lines).Index, packages)
+	headers = MethodHeaders(lines)
+	own = headers.Members(KnownTypes.NoMembers)
+	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, headers.Index, packages, own)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
 Members List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)

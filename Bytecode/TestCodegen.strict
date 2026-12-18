@@ -35,12 +35,14 @@ constant elapsedText = "$elapsed"
 constant strictText = "Strict/Text"
 constant startedText = "$started"
 constant failedText = "$failed"
+constant unstepped = " unstepped"
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
 	generator = types.Generator
 	scope = generator.target.shape.MemberScope.With(failedText, TypeName.Number).With(startedText, TypeName.Number)
-	start = CodeBlock(List(InstructionEntry), 0, 0, scope.With(elapsedText, TypeName.Number))
+	marked = StepRounding(generator).HasStep then scope else scope.With(unstepped, TypeName.Number)
+	start = CodeBlock(List(InstructionEntry), 0, 0, marked.With(elapsedText, TypeName.Number))
 	first = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), failedText))
 	mutable instructions = List(Mutable(InstructionEntry)) + first.instructions
 	mutable block = CodeBlock(List(InstructionEntry), first.register, first.nextId, first.scope)
@@ -139,7 +141,8 @@ Check(test Node, method Text, block CodeBlock, generator ValueCodegen = TypeCode
 	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), place)
 	chosen = generator.target.fullName is "" then types.Generator else generator
 	rounding = StepRounding(chosen)
-	compared = Compare(rounding.HasStep then rounding.Round(test, timed) else test, timed, chosen)
+	isStepped = timed.scope.TypeOf(unstepped) is "" and rounding.HasStep
+	compared = Compare(isStepped then rounding.Round(test, timed) else test, timed, chosen)
 	reported = Pass(compared.Declare(ErrorCodegen.FailureMarker, ""), place, failure)
 	jumped = reported.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, reported.nextId)).WithNextId
 	failed = jumped.Add(InstructionEntry.Jump(InstructionType.JumpEnd, failure))

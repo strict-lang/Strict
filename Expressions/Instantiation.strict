@@ -129,7 +129,8 @@ IsGeneric(type Text) Boolean
 	Pairing.Fill("Strict/List(Number)", "Dictionary(Text, Generic)") is "Dictionary(Text, Number)"
 	Pairing.Fill("Strict/List(Number)", "Couple(Text, Generic, Number)") is "Couple(Text, Number, Number)"
 	Pairing.Fill("Strict/Number", "List(Generic)") is "List(Generic)"
-	type is in (TypeName.Generic, generics) or types.ParameterScope(type).TypeOf(" trait") is "true"
+	marks = types.ParameterScope(type).names
+	type is in (TypeName.Generic, generics) or marks.Length > 0 and marks.First is " trait"
 IsTypeName(node Node, scope Scope) Boolean
 	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couple"), KnownTypes.NoMembers)
 	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couples"), KnownTypes.NoMembers)

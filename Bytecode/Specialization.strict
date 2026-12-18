@@ -113,7 +113,8 @@ IsTrait(type Text) Boolean
 	Plain.Header("Add(amount Number) Number", "Add(Halver)") is "Add(amount Number) Number"
 	Plain.Header(Using(1), "Through(Halver, Number)") is Using(1)
 	Plain.Header("T(a Generic, b Wrapped, c Generic)", "T(Wrapped(Halver), X)") is "T(a Generic, b Wrapped(Halver), c X)"
-	values.target.types.ParameterScope(type).TypeOf(" trait") is "true"
+	marks = values.target.types.ParameterScope(type).names
+	marks.Length > 0 and marks.First is " trait"
 Header(line Text, name Text) Text
 	Plain.Header(Using(1), Halving) is "Through(wrapped Wrapped(Halver)) Number"
 	Plain.Header("Scored(model Generic) Number", "Scored(Halver)") is "Scored(model Halver) Number"

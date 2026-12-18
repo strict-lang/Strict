@@ -123,13 +123,14 @@ Aliase(node Node, aliases Texts) Node
 	if node.Kind is not NodeKind.Identifier and isOther is false
 		return node
 	owner = isOther then node.children(0).text else typeName
-	if inference.ConstantOf(owner, node.text) is "" or owner + "." + node.text is in aliases
+	key = owner + "." + node.text
+	if inference.ConstantOf(owner, node.text) is "" or key is in aliases
 		return node
 	parsed = ConstantMethods(inference).Definition(owner, node.text)
-	if ConstantMethods(inference, isOptimizing or owner is not typeName).IsCached(owner, node.text)
+	if ConstantMethods(inference, isOptimizing or owner is not typeName).IsBuilt(parsed, owner, List(Text) + key)
 		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, owner), node.line)
 	inlined = owner is typeName then parsed else Unhidden(parsed)
-	inlined.Kind is NodeKind.Member then Aliase(inlined, aliases + (owner + "." + node.text)) else inlined
+	inlined.Kind is NodeKind.Member then Aliase(inlined, aliases + key) else inlined
 Qualify(node Node) Node
 	Limits.Qualify(Node(NodeKind.Call, "Twice", (Two, Two))).children(0).Kind is NodeKind.Type
 	Limits.Qualify(Node(NodeKind.Binary, "*", (Limit, Two))) to Text is "Count.Limit * 2"

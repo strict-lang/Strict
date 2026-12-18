@@ -15,6 +15,10 @@ Lines(headerLines Dictionary(Text, Texts), name Text, fallback Texts) Texts
 	MethodHeaders(List(Text)).Lines(Dictionary(("Run", List(Text) + "Run")), "Run", List(Text)) is ("Run")
 	MethodHeaders(List(Text)).Lines(Dictionary(Text, Texts), "Run", List(Text) + "a") is ("a")
 	headerLines.Length > 0 then (name is in headerLines then headerLines(name) else List(Text)) else fallback
+Members(given Scope) Scope
+	MethodHeaders(List(Text) + "has a Text").Members(KnownTypes.NoMembers).TypeOf("a") is "Text"
+	MethodHeaders(List(Text) + "has a Text").Members(KnownTypes.CountMembers) is KnownTypes.CountMembers
+	given.names.Length > 0 then given else TypeShape(lines).MemberScope
 Packages(typeNames Texts) Dictionary(Text, Text)
 	MethodHeaders.Packages(helpers)("S/E/Helper") is "S/E/Helper"
 	MethodHeaders.Packages(helpers)("Helper") is "S/Helper"
