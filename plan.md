@@ -19,7 +19,11 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
   - Only from 51 stale files on. With fewer, finding out why each is stale costs as much as it saves (Math 1.1 to 1.7 s against 0.9 s for all).
   - No list of failed files: a failure deletes the stored pass, so the file is unknown for every command and runs until it passes.
   - After a new `strict.exe` changed base files do not count as edits in other projects, else each would do everything again.
-- Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later. In 29 planted faults it did not happen.
+- Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later. In 37 planted faults it did not happen.
+
+## Looks unneeded, the owner decides (nothing is removed before)
+- Code: `Shape.Perimeter` (Examples/LinkChain), no test and no user, a fault in it is noticed by nothing. `Area` next to it is what the example needs.
+- Test lines from 50 ms on: `Regex/Regex` line 53 catches no mutant alone (it came with 5e768840). `Examples/Values/CutText` line 35 stays. `NeuralNetworks/Models/Qwen3` lines 160 and 161 are not measured yet. Slow and native tests are still missing here.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
 - Built: `strict run Runtime/Cost/TestValue.strict <files>` (Runtime/README.md), the difference of two ordinary mutation runs with and without the line. Open: the list of all lines from 50 ms over all folders (needs RAM, and the install with b1156555, older versions judge comparisons with NaN wrongly), files whose mutation run takes 3 s or more, native tests.
