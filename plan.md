@@ -30,8 +30,13 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
   - Files that are not mutated (Compiler, Bytecode, Runtime, NeuralNetworks, base types) can only get keep, reduce or move, unless faults planted in the code generator are also caught by another test.
   - Native tests: compare the runtime functions and emitted instructions each test reaches, a test that alone reaches one stays.
   - A line that came with a fix (`git log -S`, the commit also changed production code) stays unless another test fails with that fix taken out.
+- Asked for every line that came with a fix only native code needs: does it notice the bug on the VM at all? If not it belongs to the native run only.
 - One line per test: time, what it catches alone, the commit it came with, and keep, reduce, move to the VM or a unit test, or remove. The owner decides.
 - Validators: time and number of real reports per rule. The rules stay, an expensive one is made cheaper: most parse the same file again, one shared parsed body serves all.
+
+### Suggested removals (nothing is removed before the owner decides on the whole list)
+- `Runtime/Frame.strict` line 27 `FrameSlots.Preserve(12000) is 1`: remove. The same line as `Runtime/Core/FrameSlots.strict` line 5. With the bug of c590295b back both fail natively in 3 of 3 runs, so the second adds nothing. Saves 340 ms on the VM, 15 ms natively.
+- `Runtime/Core/FrameSlots.strict` line 5: native only. With the bug back it passes on the VM in 3 of 3 runs, so it never notices it there. Saves 270 to 340 ms on the VM, the native run keeps it at 10 ms.
 
 # State (2026-12-02 night, paused)
 Paused with a clean tree, `strict.exe` the staged self-build of cc8fb8a4, nothing pushed. Done tonight: reuse misses read the cycle counter only while learning (cc720910), methods reaching themselves through their own type are reused (b32f5e77), reuse takes purity and sealing from the whole module so Ben's `Evaluator.Evaluate` qualifies (cc8fb8a4, strict.exe 40 -> 209 reused methods at equal emission time; Ben's agent measures practice), regex threads keep captures apart (fa81fcbd) and a capture-free start scan (348246f0), regex FindAll over 48 KB natively 820 -> about 260 ms; scratch-run timings against `python -c` are in performance.md. Left: the root-type methods `Text.Repeat`, `Byte.Hex`, `Byte.from(hex)`, `Number.Bytes` wait for the owner; the 32-bit member layout (memory model step 3) waits until the GPU is free, its GPU paths cannot be checked before; plain lists as reuse keys wait for a workload. Bugs from other repos come through the coordinator.
