@@ -6,6 +6,7 @@ constant jobBytes = 1e9
 constant leastParts = 96
 constant PartBytes = 2.5e8
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
+constant crashed = ProcessResult(1, "ok\nError: LinkFailed\ntool.cpp: error: no\nv\nw\nx\ny", "")
 constant slow = ProcessResult(1, "Test too slow: b in Go at A.strict:line 2 (9 ms)\n0 tests failed, 1 too slow in ./A.strict\n./B.strict:line 3: X\nv\nw\nx", "")
 constant slowShown = "0 tests failed, 1 too slow in ./A.strict | ./B.strict:line 3: X | v | w | x"
 constant placedLine = ":line "
@@ -57,12 +58,14 @@ Again(arguments Text, label Text, failed ProcessResult, seconds = Process.ToolSe
 Rerunning(label Text, failed ProcessResult) Text
 	Echo.Rerunning("S", flaky) is Rerun + "S" + Beside + "1): Test failed: a | got: 2 | x | y | z"
 	Echo.Rerunning("S", slow).EndsWith("1): Test too slow: b in Go at A.strict:line 2 (9 ms) | " + slowShown)
+	Echo.Rerunning("S", crashed) is Rerun + "S" + Beside + "1): Error: LinkFailed | tool.cpp: error: no | w | x | y"
 	lines = (failed.Output + "\n" + failed.error).Trim.Lines
 	mutable shown = List(Mutable(Text))
 	for lines
-		isTest = value.StartsWith("Test failed: ") or value.StartsWith("  got: ") or value.IndexOf("too slow") >= 0
+		isTest = value.StartsWith("Test failed: ") or value.StartsWith("  got: ")
+		isCause = value.IndexOf("too slow") >= 0 or value.Lower.IndexOf("error: ") >= 0
 		isPlaced = value.IndexOf(placedLine) > 0 and value.Split(placedLine).First.IndexOf(" ") < 0
-		if isTest or isPlaced or value.IndexOf("tests failed in ") >= 0 or index >= lines.Length - 3
+		if isTest or isCause or isPlaced or value.IndexOf("tests failed in ") >= 0 or index >= lines.Length - 3
 			shown.Add(value.Trim)
 	Rerun + label + Beside + failed.exitCode + "): " + Text.Combine(shown, " | ")
 Clean(result ProcessResult) ProcessResult
