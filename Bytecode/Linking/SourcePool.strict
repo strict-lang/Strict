@@ -2,11 +2,14 @@ has count = 0
 has IsShared = false
 has known = Dictionary(Text, Boolean)
 has grouped = Dictionary(Text, Text)
+has near = Dictionary(Text, Text)
 constant Empty = SourcePool
 constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
 constant Sample = Empty.For(sampleFiles)
-constant games = "./Games/"
-constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Games/TorinsTowers/Levels.strict")
+constant games = "Games"
+constant outside = "../"
+constant Owned = Empty.For(("./Games/A/Levels.strict", "./Games/A/Level.strict", "../D/Games/B/Images.strict", "./Core/Image.strict"))
+constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Maps/Levels.strict")
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
 	Sample.count is 3 and Sample.IsShared is false
@@ -15,37 +18,55 @@ For(files Texts) SourcePool
 		return value
 	names = Mentions.Names(files)
 	marked = Mentions.MarkNames(names)
-	entries = Build(files, marked)
-	SourcePool(files.Length, names.Unique.Length < names.Length, marked, entries)
+	nearby = Nearby(files, marked)
+	isShared = nearby.Length > 0 or names.Unique.Length < names.Length
+	SourcePool(files.Length, isShared, marked, Build(files, marked), nearby)
 Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
 	Empty.Build(sampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
 	Empty.Build(List(Text) + "./Numbers.strict", Dictionary(Text, Boolean)).Length is 0
-	game = files.Length > 0 and files.First.StartsWith(games) then files.First.Split("/")(2) else ""
 	mutable entries = Dictionary(Text, Text)
 	for files
 		name = TypeFolders.FileType(value)
-		if IsIncluded(value, name, marked, game, files)
+		if IsIncluded(value, name, marked, files)
 			entries(name) = name is in entries then entries(name) + "\n" + value else value
 	entries
-IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), game Text, files = List(Text)) Boolean
-	Sample.IsIncluded("./Math/Vector2.strict", "Vector2", Sample.known, "")
-	Sample.IsIncluded("./obj/Numbers.strict", "Numbers", Sample.known, "") is false
-	Sample.IsIncluded("../Strict/Runtime/Core/Peers.strict", "Peers", Dictionary(("Peer", true)), "") is false
-	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), "", levels)
-	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), "", levels.Slice(1, 1)) is false
-	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+Nearby(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
+	Empty.Nearby(sampleFiles, Sample.known).Length is 0
+	Empty.Nearby(List(Text) + "./obj/Numbers.strict", Dictionary(("Number", true))).Length is 0
+	mutable entries = Dictionary(Text, Text)
+	for files
+		name = TypeFolders.FileType(value)
+		if Instantiation.IsBaseName(Singular(name)) is false and IsIncluded(value, name, marked, files) is false
+			key = Home(value) + "/" + name
+			entries(key) = key is in entries then entries(key) + "\n" + value else value
+	entries
+Singular(name Text) Text
+	Empty.Singular("Levels") is "Level" and Empty.Singular("Level") is ""
+	name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), files = List(Text)) Boolean
+	Sample.IsIncluded("./Math/Vector2.strict", "Vector2", Sample.known)
+	Sample.IsIncluded("./obj/Numbers.strict", "Numbers", Sample.known) is false
+	Sample.IsIncluded("../Strict/Runtime/Core/Peers.strict", "Peers", Dictionary(("Peer", true))) is false
+	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), levels)
+	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), levels.Slice(1, 1)) is false
+	Sample.IsIncluded("../D/Games/B/Levels.strict", "Levels", Dictionary(("Level", true)), levels) is false
+	singular = Singular(name)
 	place = singular is in marked then FileCompiler.Normalize(path) else "./"
-	other = place.StartsWith(games) and place.Split("/")(2) is not game
 	isForeign = place.StartsWith("./") is false
 	isBad = Instantiation.IsBaseName(singular) or isForeign and HasSingular(files, place, singular) is false
-	isBad is false and other is false
+	isBad is false and IsInGame(place) is false
+IsInGame(path Text) Boolean
+	Empty.IsInGame("./Games/A/Level.strict") and Empty.IsInGame("../D/Games/A/Ui/Level.strict")
+	(Empty.IsInGame("./Games/Level.strict") or Empty.IsInGame("./Math/Games/A/Level.strict")) is false
+	parts = path.Split("/")
+	parts.Length > 3 and (parts(1) is games or parts.Length > 4 and parts(0) is ".." and parts(2) is games)
 HasSingular(files Texts, place Text, singular Text) Boolean
 	Empty.HasSingular(levels, levels.Last, "Level")
 	Empty.HasSingular(levels, "C:/Strict/Runtime/Core/Peers.strict", "Peer") is false
 	parts = FileCompiler.Normalize(place).Split("/")
 	if parts.Length < 3 or parts.First is not ".."
 		return false
-	project = "../" + parts(1) + "/"
+	project = outside + parts(1) + "/"
 	for files
 		if TypeFolders.FileType(value) is singular and FileCompiler.Normalize(value).StartsWith(project)
 			return true
@@ -55,12 +76,19 @@ Unmatch(mentioned Texts, searched Texts) Texts
 	for mentioned
 		if value is not in searched and Mentions.IsKnown(value, known) is false
 			value
-Matches(names Texts) Texts
+Home(path Text) Text
+	Empty.Home("./Games/A/Ui/Menu.strict") is "./Games/A" and Empty.Home("./Math/Size.strict") is "./Math"
+	Empty.Home("../D/Games/B/Images.strict") is "../D/Games/B" and Empty.Home("./Games/Menu.strict") is "./Games"
+	place = FileCompiler.Normalize(path)
+	depth = place.StartsWith(outside) then 4 else 3
+	IsInGame(place) then Text.Combine(place.Split("/").Slice(0, depth), "/") else Path(place).PathOnly.text
+Matches(names Texts, source = "") Texts
 	Sample.Matches(("Vector2s", "Missing")) is ("./Math/Vector2.strict")
 	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).Matches(List(Text) + "Foo").Length is 2
+	home = Home(source)
 	mutable matched = List(Text)
 	for names
-		matched = AddUnique(matched, Paths(value))
+		matched = AddUnique(matched, Paths(value, home))
 	matched
 AddUnique(matched Texts, paths Texts) Texts
 	Sample.AddUnique(List(Text) + "a", ("a", "b")) is ("a", "b")
@@ -71,10 +99,17 @@ AddUnique(matched Texts, paths Texts) Texts
 		if value is not in result
 			result = result + value
 	result
-Paths(name Text) Texts
+Paths(name Text, home = "") Texts
+	Owned.Paths("Levels", "./Games/A") is ("./Games/A/Levels.strict")
+	Owned.Paths("Levels", "./Games/B") is ("./Games/A/Level.strict")
+	Owned.Paths("Images", "../D/Games/B") is ("../D/Games/B/Images.strict")
+	Owned.Paths("Images", "./Core") is ("./Core/Image.strict")
 	Sample.Paths("Vector2") is ("./Math/Vector2.strict")
 	Sample.Paths("Vector2s") is ("./Math/Vector2.strict")
 	Empty.For(("./A/Edits.strict", "./B/Edit.strict")).Paths("Edits") is ("./A/Edits.strict")
+	own = home + "/" + name
+	if own is in near
+		return near(own).Split("\n")
 	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
-	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+	singular = Singular(name)
 	direct.Length > 0 or singular is not in grouped then direct else grouped(singular).Split("\n")

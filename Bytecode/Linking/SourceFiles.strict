@@ -84,7 +84,7 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	base = after.IsShared then Directory.Files(baseRoot, strictFiles) else List(Text)
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
-		matches = after.Matches(Mention(value) + Heads(List(Text) + value))
+		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value)
 		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)
 	Traverse(grown, next - visited, visited, searched + unmatched, indexed, isSingle, after)
