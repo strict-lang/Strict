@@ -49,8 +49,8 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(2).IndexOf("%t1s0 = llvm.getelementptr %t1op[0]") is 4
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(3) is "    %t1a0 = llvm.load %r0 : !llvm.ptr -> f64"
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(4) is "    llvm.store %t1a0, %t1s0 : f64, !llvm.ptr"
-	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(5).IndexOf("@strict_rc_written_in(%t1s0, %t1op)") is 14
-	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(6).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
+	Instances(Shapes, 0).Construct(Built, "Strict/Shape")(5).IndexOf("@strict_rc_written_in(%t0s0, %t0op)") is 14
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(5).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape").Last is "    llvm.store %t1of, %r1 : f64, !llvm.ptr"
 	Instances(Shapes, 1).Construct(Built, "Strict/Character").Length is 2
 	Text.Combine(Instances(Shapes, 1).Construct(Built, "Strict/Error")).IndexOf("@strict_error_bits(") > 0
@@ -94,7 +94,8 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(2).EndsWith("%t1d1c, %t1s1 : f64, !llvm.ptr")
 	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Last is Written.Replace("%s", "%t1s1")
 	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(0).IndexOf("%t1op[1]") > 0
-	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 4
+	Instances(Shapes, 0).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 4
+	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 3
 	arguments = PayloadDecoder(entry).Arguments
 	isKind = Traits(function.types).IsSlot(owner, member)
 	chosen = isKind then -1 else Ownership(function).Argument(entry, member, slot)
@@ -102,10 +103,12 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	target = Memory(function, position).Slot(Temp("op"), offset, "s" + slot)
 	if chosen >= 0
 		source = PairCouples(function, position).Round(member, arguments(chosen), Temp("a" + slot))
-		placed = Embedded(function).Place(owner, member, Temp("a" + slot), Temp("s" + slot))
-		return ((List(Text) + target) + source) + placed
-	written = TypeOps.Pointer.Write(Temp("s" + slot))
-	List(Text) + target + Default(owner, member, Temp("s" + slot), "d" + slot) + written
+		isStatic = ConstantPool(function, position).IsStatic(arguments(chosen))
+		isPlain = isStatic and Embedded(function).IsInline(owner, member) is false
+		stored = List(Text) + function.Store(Temp("a" + slot), Temp("s" + slot))
+		counted = Embedded(function).Place(owner, member, Temp("a" + slot), Temp("s" + slot))
+		return ((List(Text) + target) + source) + (isPlain then stored else counted)
+	List(Text) + target + Default(owner, member, Temp("s" + slot), "d" + slot) + TypeOps.Pointer.Write(Temp("s" + slot))
 Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	Instances(Shapes, 1).Default(EmitFunction.Shape, EmitFunction.Shape.members.First, "%s", "d0").Length is 2
 	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith("2.0 : f64")
@@ -121,7 +124,7 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	loaded = function.Load(Temp(suffix + "v"), slot)
 	written + loaded + Embedded(function).Copy(Temp(suffix + "v"), slot, member.typeName)
 Fresh(type TypeEntry, target Text, prefix Text) Texts
-	Instances(Shapes, 0).Fresh(EmitFunction.Shape, selfText, "").Length is 8
+	Instances(Shapes, 0).Fresh(EmitFunction.Shape, selfText, "").Length is 7
 	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, selfText, "").Length is 2
 	stored = Traits(function.types).Order(type)
 	unset = List(Text) + function.Store("%zero", target)
@@ -233,7 +236,7 @@ IsReferenced(name Text) Boolean
 			return true
 	false
 Constants Texts
-	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(6).IndexOf("@strict_bits(%t0op)") > 0
+	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(5).IndexOf("@strict_bits(%t0op)") > 0
 	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(2).IndexOf("%t0s0 = llvm.getelementptr %t0op") is 4
 	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, "%s", "")(0).IndexOf("%t0dc") is 4
 	Instances(Nesting, 0).Initialize(Outer, Outer.members(0), "%s", "0")(1).IndexOf("%t00_0dc") is 4

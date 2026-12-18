@@ -2,6 +2,34 @@ has function EmitFunction
 has position Number
 has named = ""
 constant Varying = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value"), Instances.Built)))
+constant Emptied = EmitFunction(
+	Varying,
+	method = MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), Instances.Built)
+	)
+)
+constant Filled = EmitFunction(Varying, method = MethodEntry("Run", List(MemberEntry), "None", (PayloadDecoder.Ones.entry, Instances.Built)))
+constant Chosen = ConstantPool(
+	EmitFunction(
+		Varying,
+		method = MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.LoadNumber(1, 1),
+				InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0),
+				InstructionEntry.LoadNumber(0, 1),
+				InstructionEntry.Jump(InstructionType.JumpEnd, 0),
+				Instances.Built
+			)
+		)
+	),
+	4
+)
 constant percentSign = 37
 constant Framing = 17
 constant leadByte = 192
@@ -70,6 +98,32 @@ IsLoaded(register Number) Boolean
 			return false
 		if reuse.Write(previous) is register
 			return previous.kind is InstructionType.LoadConstantToRegister
+	false
+IsStatic(register Number) Boolean
+	ConstantPool(Instances.Shapes, 1).IsStatic(0)
+	ConstantPool(Varying, 1).IsStatic(0) is false
+	ConstantPool(Instances.Shapes, 2).IsStatic(1) is false
+	ConstantPool(Emptied, 1).IsStatic(0) and ConstantPool(Filled, 1).IsStatic(0) is false
+	Chosen.IsStatic(1) and Chosen.IsStatic(0) is false
+	writer = KindFacts(function).Writer(position, register)
+	if writer < 0 or IsMerged(writer)
+		return false
+	entry = function.method.instructions(writer)
+	if entry.kind is not InstructionType.LoadConstantToRegister
+		return false
+	payload = entry.payload
+	payload(1) is in (1, 3, 4, 5) or payload(1) is 6 and payload(3) is 0
+IsMerged(writer Number) Boolean
+	Chosen.IsMerged(2) and Chosen.IsMerged(0) is false
+	mutable opened = List(Number)
+	for Range(writer + 1, position)
+		entry = function.method.instructions(value)
+		if entry.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
+			return true
+		if entry.kind is InstructionType.JumpEnd and BranchFacts.JumpId(entry) is not in opened
+			return true
+		if entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+			opened = opened + BranchFacts.JumpId(entry)
 	false
 Cache Text
 	ConstantPool(ItemLists.Literals, 0).Cache is "@lShape_Run_0_0"

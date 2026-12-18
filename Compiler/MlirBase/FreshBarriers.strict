@@ -40,6 +40,13 @@ constant storeEscapedSample = (
 	"    llvm.store %t1of, %v_saved : f64, !llvm.ptr",
 	freshWrite
 )
+constant fixedSample = (
+	freshBlock,
+	freshField,
+	"    %t1d0 = func.call @strict_list_empty() : () -> f64",
+	"    llvm.store %t1d0, %t1s0 : f64, !llvm.ptr",
+	freshWrite
+)
 constant callEscape = "    func.call @Escape(%t1of) : (f64) -> ()"
 constant callEscapedSample = (freshBlock, freshField, freshBoxed, callEscape, freshWrite)
 constant branchEscapedSample = (freshBlock, freshField, "    cf.br ^next", "  ^next:", freshWrite)
@@ -63,16 +70,39 @@ Rewritten Texts
 	FreshBarriers(storeEscapedSample).Rewritten.Last is freshWrite
 	FreshBarriers(callEscapedSample).Rewritten.Last is freshWrite
 	FreshBarriers(branchEscapedSample).Rewritten.Last is freshWrite
+	FreshBarriers(fixedSample).Rewritten is fixedSample.Slice(0, 4)
 	mutable step = 0
 	mutable containers = Dictionary(Text, Number)
 	mutable owners = Dictionary(Text, Text)
 	mutable rewritten = List(Text)
-	for lines
+	for Counted
 		step = NextStep(value, step)
 		containers = NextContainers(value, step, owners, containers)
 		owners = NextOwners(value, owners)
 		rewritten = rewritten + BarrierLine(value, step, owners, containers)
 	rewritten
+Counted Texts
+	FreshBarriers(fixedSample).Counted.Length is 4
+	FreshBarriers(freshSample).Counted is freshSample
+	for lines
+		if IsFixed(index) is false
+			value
+IsFixed(at Number) Boolean
+	FreshBarriers(fixedSample).IsFixed(4)
+	FreshBarriers(fixedSample).IsFixed(3) is false
+	FreshBarriers(freshSample).IsFixed(2) is false
+	constant loaded = "    %t1d0 = llvm.load %r0 : !llvm.ptr -> f64"
+	FreshBarriers((freshBlock, freshField, loaded, fixedSample(3), freshWrite)).IsFixed(4) is false
+	if at < 2 or IsBarrier(lines(at)) is false
+		return false
+	source = lines(at - 2).Split(equals)
+	slot = lines(at).Split("(")(1).Split(")").First
+	isStored = lines(at - 1).Trim.StartsWith(llvmStore + source.First.Trim + ", " + slot + " ")
+	isStored and source.Length > 1 and (source(1).StartsWith("arith.constant ") or IsFixedCall(source(1)))
+IsFixedCall(source Text) Boolean
+	FreshBarriers(freshSample).IsFixedCall("func.call @strict_text_constant(%d) : (!llvm.ptr) -> f64")
+	FreshBarriers(freshSample).IsFixedCall("func.call @strict_text_concat(%a, %b) : (f64, f64) -> f64") is false
+	source.StartsWith("func.call @strict_list_empty(") or source.StartsWith("func.call @strict_text_constant(")
 IsControl(line Text) Boolean
 	FreshBarriers(freshSample).IsControl("  ^next:")
 	FreshBarriers(freshSample).IsControl(freshBlock) is false

@@ -104,7 +104,7 @@ Header Texts
 	Entry(Testing).Header(1) is poisoning and Counted.Header(1) is not poisoning
 	Counted.Main(10) is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
 	EmitLines.Print is in Entry(EmitFunction(Counted.entry, lineSlots = (1))).Main
-	Framed.Main(23) is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
+	Framed.Main(22) is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
 	constant slot = "    %selfslot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	constant constants = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", slot)
 	declaration = "  func.func @" + symbol + "(%argc: i32, %argv: !llvm.ptr) -> i32 {"
