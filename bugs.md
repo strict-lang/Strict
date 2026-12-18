@@ -1,4 +1,3 @@
 # Bugs
 - `-Infinity.SquareRoot` is Infinity where `-4.SquareRoot` is NaN (VM and native, the power function of C does the same, low priority).
 - `strict test Compiler/WebBuild.strict shown` (`STRICT_SERVER=0`, strict.exe of 084bc6c4) ended once with an access violation (exit code 3221225477) on 2026-12-18 and passed in at least 20 runs after it, maybe the piece of a long text read as a pointer (fixed with Examples/Values/CutText). Keep the dump when it happens again.
-- A method named like a project type (`Spot Text` next to a file `Spot.strict`): `strict check` of the folder takes `Spot(number, 2)` as the type, `strict test` of the single file does not load `Spot.strict` and refuses it with `IndexMustBeNumber` or `MethodNotFound: Text.x` (`Mentions.Types` leaves out every name the type declares itself).

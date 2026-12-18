@@ -17,7 +17,7 @@ Run(sources SourceFiles, reached Texts) Number slow
 		WarmInference(stale, sources)
 		isTurning = RuleQuarter.IsTurning(AllFiles(stale).Length, FolderQuarter.Whole)
 		issues = issues + Folders.RunFolders(RuleQuarter.Commands(stale, root, isTurning), width)
-		RuleQuarter.Report(stale)
+		RuleQuarter.Report(stale, isTurning)
 		Phases.Report(ValidateCheck.ValidatedText + folder, started)
 	for stale.Length > 1 and width > 1 then noFiles else stale
 		issues = issues + ValidateCheck.Validate(value, root, noFiles, sources, reached)

@@ -1,0 +1,37 @@
+has last Answer
+has output Text
+constant Start = WarmChanges(Answer(0, Dictionary(Text, TypeEntry)), "")
+constant folder = "obj/output/WarmChanges"
+constant lent = folder + "/WarmBase.strict"
+constant other = folder + "/WarmOther.strict"
+constant user = folder + "/WarmUser.strict"
+constant lentSource = "has number\nconstant Limit = 3\nArea Number\n\tnumber * Limit"
+constant otherSource = "has number\nconstant Limit = 7\nArea Number\n\tnumber + Limit"
+constant userSource = "has number\nBoth Number\n\tWarmUser(2).Both is 15\n\tWarmBase(number).Area + WarmOther(number).Area"
+constant isPlaced = Directory.Create(folder) is not Error and File(other).Write(otherSource) is not Error and File(user).Write(userSource) is not Error
+constant First = isPlaced then Start.Change(lent, lentSource) else Start
+constant Limited = First.Change(lent, lentSource.Replace("3", "4"))
+constant Swapped = Limited.Change(lent, lentSource.Replace("3", "7")).Change(other, otherSource.Replace("7", "3"))
+constant Restored = Swapped.Change(other, otherSource).Change(lent, lentSource)
+constant Extended = Restored.Change(lent, lentSource.Replace("has number\n", "has number\nhas side = 5\n") + " + side")
+constant Hiding = Extended.Change(lent, lentSource).Change(user, userSource + "\nWarmBase Number\n\t1")
+constant Hidden = Hiding.Change(user, userSource + "\nWarmBase(count Number) WarmOther\n\tWarmOther(count)")
+IsPassed Boolean native
+	First.IsPassed and Restored.IsPassed and Hiding.IsPassed
+	Hidden.Change(user, userSource).IsPassed
+	last.code is 0 and output.IndexOf("All tests passed") >= 0
+IsGiving(result Number) Boolean native
+	Limited.IsGiving(17) and Swapped.IsGiving(19)
+	Extended.IsGiving(20)
+	Hidden.IsGiving(18)
+	last.code is 1 and output.IndexOf("got: " + result) > 0
+Change(path Text, source Text) WarmChanges slow
+	Start.Change(lent, lentSource).last.code is 0
+	File(path).Write(source)
+	started = Time.Now
+	kept = last.Keep(Directory.Current)
+	base = TestRequest((user, ".", "unit")).Executing(kept.known, kept.inferred, kept.Types, kept.signatures)
+	before = logger.Capture(true)
+	answer = Execute(base, sourceStamps = kept.stamps, trial = kept.trial).Serve(user, ".")
+	shown = before + logger.Capture(false)
+	WarmChanges(Answer(answer, folder = Directory.Current).Carried(kept).Stamped(started, kept.stamps), shown)

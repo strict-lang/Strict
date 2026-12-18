@@ -33,21 +33,17 @@ CollectedNames(sources Texts) Texts
 CollectTypes(shape TypeShape) Texts
 	Units.CollectTypes(TypeShape(Units.lines)) is ("Units", "Logger", "Shape", "Number")
 	Mentions(("Size Size", "\touter.Size(1, 2)")).Types is ("Size")
+	Mentions(("Spot Text", "\t\"b\"", "Made Number", "\tSpot(1, 2).x")).Types is ("Spot", "Text", "Number")
+	Mentions("\tRun(value Size)").CollectTypes(TypeShape("has x Number")) is ("Number")
 	mutable types = shape.MemberScope.types
+	mutable bare = List(Text)
 	for lines
 		if shape.IsMethodHeader(value)
-			types = types + HeaderTokens(Tokenizer(value).Tokens).ParameterTypes
-		if value.IndexOf("outer.") >= 0
-			types = types + Outer(Tokenizer(value.Trim).Tokens)
+			header = Tokenizer(value).Tokens
+			types = types + HeaderTokens(header).ParameterTypes
+			bare = header.Length > 1 and header(1) is "(" then bare else bare + header.First
+	types = types + TypeCalls(lines).Names(bare)
 	CollectedNames(types + (CollectReturns(shape) - TypeName.None)).Unique
-Outer(tokens Texts) Texts
-	Mentions.Outer(("outer", ".", "Key", ".", "F")) is ("Key")
-	Mentions.Outer(("outer", "x", "A", "inner", ".", "B", "Key", "outer", ".")).Length is 0
-	Mentions("\tRun(value Size)").CollectTypes(TypeShape("has x Number")) is ("Number")
-	Mentions.Declare(TypeShape(("has x List(Size)", "Run", "A Number", "B Number"))) is ("Sizes", TypeName.None, "Number")
-	for tokens
-		if index > 1 and tokens(index - 1) is "." and tokens(index - 2) is "outer"
-			value
 Heads Texts
 	Headed.Heads is ("Choice")
 	typo.Heads.Length is 0
@@ -118,6 +114,7 @@ IsKnown(name Text, known Dictionary(Text, Boolean)) Boolean
 	name is in known then true else name.EndsWith("s") and IsKnown(name.Substring(0, name.Length - 1), known)
 Declare(shape TypeShape) Texts
 	Mentions.Declare(TypeShape(typo.lines)) is ("Numbr", "Numbers", "Other", "Number")
+	Mentions.Declare(TypeShape(("has x List(Size)", "Run", "A Number", "B Number"))) is ("Sizes", TypeName.None, "Number")
 	calls = shape.CallScope(List(Text))
 	mutable types = shape.MemberScope.types + CollectReturns(shape)
 	for calls.names

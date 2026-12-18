@@ -2,6 +2,7 @@ has part Text
 has stale Texts
 has known = Dictionary(Text, Number)
 constant folder = "./obj/output/RuleQuarter"
+constant parted = List(Text) + folder
 constant turnFile = "/obj/Checks.turn"
 constant Turning = "quarter"
 constant dep = folder + "/RuleDep.strict"
@@ -76,10 +77,15 @@ IsTurning(count Number, isWhole Boolean) Boolean
 	RuleQuarter.IsTurning(FolderQuarter.Small + 1, false)
 	RuleQuarter.IsTurning(FolderQuarter.Small + 1, true) is false
 	count > FolderQuarter.Small and isWhole is false
-Report(parts Texts) slow
-	RuleQuarter.Report(List(Text) + "Missing") is not Error
+Report(parts Texts, isTurning Boolean) slow
+	RuleQuarter.Report(List(Text) + "Missing", true) is not Error
+	QuarterTurn(folder + turnFile, (1, 2, 3, 4, 5, 6, 7, 8)).Save is not Error
+	logger.Capture(true) is "" and RuleQuarter.Report(parted, true) is not Error and logger.Capture(false).Length > 0
+	logger.Capture(true) is "" and RuleQuarter.Report(parted, false) is not Error and logger.Capture(false) is ""
+	File(folder + turnFile).Delete is not Error
 	mutable sum = QuarterTurn.Of(parts.First + turnFile)
 	for parts
 		if index > 0
 			sum = sum.Add(QuarterTurn.Of(value + turnFile))
-	sum.At(sum.Turn + QuarterTurn.Quarters - 1).Report("Rules")
+	if isTurning
+		sum.At(sum.Turn + QuarterTurn.Quarters - 1).Report("Rules")

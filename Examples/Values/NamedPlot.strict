@@ -1,0 +1,11 @@
+has number
+Plot Text
+	NamedPlot(1).Plot is "a"
+	"a"
+Marked Text
+	NamedPlot(3).Marked is "b9"
+	Plot(9, "a").Rename("b")
+Drawn Number
+	NamedPlot(3).Drawn is 12
+	plot = Plot(number, "b")
+	plot.Area + plot.side

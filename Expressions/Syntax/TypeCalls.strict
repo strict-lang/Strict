@@ -1,0 +1,27 @@
+has lines Texts
+constant Spotted = TypeCalls(("Spot Text", "\t\"b\"", "Made Number", "\tSpot(1, 2).x + other.Pick(3)", "Pick Text", "\touter.Key.F + Plain()", "Plain"))
+Names(bare Texts) Texts
+	Spotted.Names(("Spot", "Pick", "Plain", "Made")) is ("Spot", "Key")
+	called = Open(bare)
+	mutable found = List(Text)
+	for lines
+		if called.Length > 0 or value.IndexOf("outer.") >= 0
+			found = found + Find(Tokenizer(value.Trim).Tokens, called)
+	found
+Open(bare Texts) Texts
+	Spotted.Open(("Spot", "Pick", "Plain", "Made")) is ("Spot", "Pick", "Plain")
+	text = Text.Combine(lines)
+	for bare
+		if text.IndexOf(value + "(") >= 0
+			value
+Find(tokens Texts, called Texts) Texts
+	TypeCalls.Find(("outer", ".", "Key", ".", "F"), List(Text)) is ("Key")
+	TypeCalls.Find(("outer", "x", "A", "inner", ".", "B", "Key", "outer", "."), List(Text)).Length is 0
+	TypeCalls.Find(("Key", "(", "1", ")", "+", "Key", "(", ")"), List(Text) + "Key") is ("Key")
+	TypeCalls.Find(("x", ".", "Key", "(", "1", ")"), List(Text) + "Key").Length is 0
+	for tokens
+		isMember = index > 0 and tokens(index - 1) is "."
+		isOuter = isMember and index > 1 and tokens(index - 2) is "outer"
+		isBuilt = isMember is false and value is in called and index + 2 < tokens.Length
+		if isOuter or isBuilt and tokens(index + 1) is "(" and tokens(index + 2) is not ")"
+			value
