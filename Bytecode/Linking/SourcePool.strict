@@ -10,13 +10,13 @@ constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Gam
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
 	Sample.count is 3 and Sample.IsShared is false
-	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).IsShared is false
+	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).IsShared
 	if count is files.Length
 		return value
 	names = Mentions.Names(files)
 	marked = Mentions.MarkNames(names)
 	entries = Build(files, marked)
-	SourcePool(files.Length, names.Unique.Length < files.Length, marked, entries)
+	SourcePool(files.Length, names.Unique.Length < names.Length, marked, entries)
 Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
 	Empty.Build(sampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
 	Empty.Build(List(Text) + "./Numbers.strict", Dictionary(Text, Boolean)).Length is 0

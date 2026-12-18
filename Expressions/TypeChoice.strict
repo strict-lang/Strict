@@ -7,6 +7,9 @@ constant Plain = TypeChoice(("Loaded Number", "\tScene.Units.Length"))
 constant Qualified = TypeChoice(("has scene WebWars/Scene", "Loaded Number", "\tscene.Units.Length"))
 constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + "./Library.strict")
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
+constant shipped = "../Strict/Library.strict"
+constant taking = (Libraries.First, shipped)
+constant Shipping = TypeChoice(Based.lines, List(Text) + shipped)
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 constant qualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
 constant menus = ("./Evolution/Choice.strict", "../DeltaEngine/Games/Menu.strict")
@@ -71,7 +74,8 @@ Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 	if candidates.Length is 1 or qualified.Length > 0
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
 	local = Own(candidates, source)
-	local.Length is 1 then local.First else Root(local.Length > 1 then local else candidates)
+	rooted = Root(candidates)
+	rooted is "" and local.Length is 1 then local.First else rooted
 InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
 	Plain.InFolder(Scenes, "./LogoApp", false) is List(Text) + "./LogoApp/Scene.strict"
 	Plain.InFolder(Scenes, "./LogoApp", true) is List(Text) + "./WebWars/Scene.strict"
@@ -98,6 +102,8 @@ Own(candidates Texts, source = "") Texts
 			value
 Root(candidates Texts) Text
 	Based.Root(Libraries) is "./Library.strict"
+	Shipping.Chosen(taking, "./Solver/Solve.strict") is (shipped)
+	Shipping.Chosen(taking, "./Learning/Trainer.strict") is (taking.First)
 	mutable rooted = ""
 	for candidates
 		if value is in base

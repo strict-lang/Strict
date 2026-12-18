@@ -20,16 +20,19 @@ constant Shops = FolderTypes(
 		TypeShape("Run Text", "\tUi/Account.Path + Frameworks/Account.Path")
 	)
 )
+constant Taking = FolderTypes(("./App/Main.strict", "./Sub/Range.strict", "C:/Strict/Any.strict", "C:/Strict/Range.strict"))
 constant strictExtension = ".strict"
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
 	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")
 	FolderTypes(("./A.strict", "./B.strict")).Names is ("A", "B")
+	Taking.Names is ("Main", "Sub/Range", "Any", "Range")
+	Taking.Names("./Sub/Doubled.strict") is ("Main", "Range", "Any", "Strict/Range")
 	shorts = ResolveCheck.TypeNames(files)
 	if shorts.Unique.Length is files.Length
 		return shorts
 	target = source is "" then files.First else source
-	choice = TypeChoice(LinesOf(target))
+	choice = Choice(LinesOf(target))
 	for files
 		same = choice.FindSameName(files, shorts, shorts(index))
 		picked = same.Length is 1 then value else Primary(choice, same, target, shorts(index))
@@ -41,7 +44,7 @@ Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
 	Shops.Choose("./Both.strict", shared).Length is 0
 	Shops.Choose("./Shop.strict", Dictionary(Text, Boolean)).Length is 0
 	shorts = ResolveCheck.TypeNames(files)
-	choice = TypeChoice(LinesOf(source))
+	choice = Choice(LinesOf(source))
 	for files
 		if shorts(index) is in repeats and choice.Packages(shorts(index)).Length is 1
 			if Primary(choice, choice.FindSameName(files, shorts, shorts(index)), source, shorts(index)) is value
@@ -58,7 +61,13 @@ Primary(choice TypeChoice, same Texts, source Text, short Text) Text
 	if packages.Length is 1 and HasBare(choice.lines, short) is false
 		qualified = choice.Qualifying(same)
 		return qualified.Length is 1 then qualified.First else ""
-	TypeChoice(List(Text)).Best(same, source)
+	TypeChoice(List(Text), choice.base).Best(same, source)
+Choice(lines Texts) TypeChoice
+	Taking.Choice(List(Text)).base is Taking.files.Slice(2, 2)
+	Sample.Choice(List(Text)).base.Length is 0
+	at = ResolveCheck.TypeNames(files).Index("Any")
+	choice = TypeChoice(lines)
+	at < 0 then choice else TypeChoice(lines, choice.InFolder(files, Path(files(at)).PathOnly.text, false))
 HasBare(lines Texts, short Text) Boolean
 	FolderTypes.HasBare(List(Text) + "has scene Starfall/Scene", "Scene") is false
 	FolderTypes.HasBare(("has scene Starfall/Scene", "\tScene.Empty"), "Scene")
@@ -161,7 +170,7 @@ RewriteType(type Text, line Text, source Text, names Texts) Text
 		return type
 	same = TypeChoice(List(Text)).FindSameName(files, shorts, core)
 	qualified = TypeChoice(line is "" then LinesOf(source) else List(Text) + line).Qualifying(same)
-	picked = qualified.Length is 1 then qualified.First else TypeChoice(LinesOf(source)).Best(same, source)
+	picked = qualified.Length is 1 then qualified.First else Choice(LinesOf(source)).Best(same, source)
 	at = picked is "" then -1 else files.Index(picked)
 	at < 0 then type else names(at) + (isPlural then "s" else "")
 RewriteJoined(joined Text, line Text, source Text, names Texts) Text
