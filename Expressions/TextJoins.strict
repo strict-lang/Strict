@@ -3,7 +3,7 @@ constant Sizing = TextJoins(ArgumentTypes.Sizing.inference)
 constant Named = Scope(("name", "names"), ("Text", "Texts"))
 constant Listed = Parser(Tokenizer("\"a\" + names").Tokens).Parse
 constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)", "isOpen >= 0")
-constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
+constant Typed = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=", "is")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant Checking = ArgumentTypes(operating.inference)
 constant None = KnownTypes.NoMembers
@@ -46,48 +46,43 @@ Issue(node Node, scope Scope, current Scope) Text
 	operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
 	operating.Issue(Parse(9), None, None) is "" and operating.Issue(Parse(10), None, None) is ""
 	operating.Issue(Parse(11), None, None) is ""
-	negated = Negate(node, scope, current)
-	joined = negated is "" then Join(node, scope, current) else negated
-	several = joined is "" then Several(node, scope, current) else joined
-	several is "" then Operator(node, scope, current) else several
-Negate(node Node, scope Scope, current Scope) Text
-	operating.Negate(Parser(Tokenizer("2 + -1").Tokens).Parse, None, None) is Absorbed
-	operating.Negate(Parser(Tokenizer("2 - (-3)").Tokens).Parse, None, None).EndsWith(": 2 - (-3), write 2 + 3")
-	operating.Negate(Parser(Tokenizer("2 - -name").Tokens).Parse, Named, Named).EndsWith(", write 2 + name")
-	Sizing.Negate(Parser(Tokenizer("names + -1").Tokens).Parse, Named, Named) is ""
-	operating.Negate(Parse(9), None, None) is ""
-	operating.Negate(Parser(Tokenizer("(2 is 1 then 3 else 4) - -5").Tokens).Parse, None, None).EndsWith("4) + 5")
-	if node.Kind is not NodeKind.Binary or node.text is not in ("+", "-") or node.children.Length is not 2
+	if node.Kind is not NodeKind.Binary or node.text is not in Typed or node.children.Length is not 2
 		return ""
+	left = inference.TypeOf(node.children(0), scope, current)
+	right = inference.TypeOf(node.children(1), scope, current)
+	negated = Negate(node, left)
+	joined = negated is "" then Join(node, left, right) else negated
+	several = joined is "" then Several(node, (left, right), scope) else joined
+	several is "" then Operator(node, left, right) else several
+Negate(node Node, left Text) Text
+	operating.Issue(Parser(Tokenizer("2 + -1").Tokens).Parse, None, None) is Absorbed
+	operating.Issue(Parser(Tokenizer("2 - (-3)").Tokens).Parse, None, None).EndsWith(": 2 - (-3), write 2 + 3")
+	operating.Issue(Parser(Tokenizer("2 - -name").Tokens).Parse, Named, Named).EndsWith(", write 2 + name")
+	Sizing.Issue(Parser(Tokenizer("names + -1").Tokens).Parse, Named, Named) is ""
+	operating.Issue(Parse(9), None, None) is ""
+	operating.Issue(Parser(Tokenizer("(2 is 1 then 3 else 4) - -5").Tokens).Parse, None, None).EndsWith("4) + 5")
 	right = node.children(1)
 	inner = right.Kind is NodeKind.List and right.children.Length is 1 then right.children(0) else right
 	isNegated = inner.Kind is NodeKind.Negate or inner.Kind is NodeKind.Number and inner.text.StartsWith("-")
-	if isNegated is false or inference.TypeOf(node.children(0), scope, current) is not TypeName.Number
+	if isNegated is false or node.text is not in ("+", "-") or left is not TypeName.Number
 		return ""
 	operand = inner.Kind is NodeKind.Negate then inner.children(0) else Node(NodeKind.Number, inner.text.Substring(1))
 	flipped = Node(NodeKind.Binary, node.text is "+" then "-" else "+", (node.children(0), operand)) to Text
 	"OperatorMustAbsorbNegation: " + (node to Text) + ", write " + flipped
-Join(node Node, scope Scope, current Scope) Text
-	Sizing.Join(Listed, Named, Named) is Joined
-	Sizing.Join(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
-	Sizing.Join(Parse(6), Named, Named) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not "+"
+Join(node Node, left Text, right Text) Text
+	Sizing.Issue(Listed, Named, Named) is Joined
+	Sizing.Issue(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
+	Sizing.Issue(Parse(6), Named, Named) is ""
+	if node.text is not "+" or left is not TypeName.Text or ListFits(inference.types).IsList(right) is false
 		return ""
-	isText = inference.TypeOf(node.children(0), scope, current) is TypeName.Text
-	isList = ListFits(inference.types).IsList(isText then inference.TypeOf(node.children.Last, scope, current) else "")
-	right = node.children.Last
-	advice = " implicitly, write " + right + " to Text"
-	isList then "ListToTextMustBeExplicit: " + node + " converts the list " + right + advice else ""
-Operator(node Node, scope Scope, current Scope) Text
-	operating.Operator(Parse(9), None, None) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not in Operators or node.children.Length is not 2
-		return ""
-	left = inference.TypeOf(node.children(0), scope, current)
-	right = inference.TypeOf(node.children(1), scope, current)
+	list = node.children.Last
+	"ListToTextMustBeExplicit: " + node + " converts the list " + list + " implicitly, write " + list + " to Text"
+Operator(node Node, left Text, right Text) Text
+	operating.Issue(Parse(9), None, None) is ""
 	joining = right is TypeName.Text or inference.types.IsPlural(right)
 	isJoined = node.text is "+" and (left is TypeName.Text or left is TypeName.Number and joining)
-	isGeneric = left is TypeName.Generic or right is TypeName.Generic
-	if isJoined or isGeneric or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
+	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is
+	if isJoined or isOpen or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
 		return ""
 	refused = Refuse(node, left, right)
 	refused is "" then Compare(node, left, right) else refused
@@ -127,25 +122,23 @@ Compare(node Node, left Text, right Text) Text
 	if parameter is "" or checker.IsMismatch(right, parameter) is false
 		return ""
 	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
-Several(node Node, scope Scope, current Scope) Text
-	Split.Several(Use(0), Lettered, None) is Refused
-	Split.Several(Use(1), Lettered, None) is Refused and Split.Several(Use(2), Lettered, None) is Refused
-	Split.Several(Use(3), Lettered, None) is "" and Split.Several(Use(4), Lettered, None) is ""
-	Split.Several(Use(5), Lettered, None) is "" and Split.Several(Use(6), Lettered, None) is ""
-	Split.Several(Use(7), Lettered, None) is Refused and Split.Several(Use(8), Lettered, None) is ""
-	Split.Several(Use(9), Lettered, None) is "" and Split.Several(Use(10), Lettered, None) is ""
-	Split.Several(Use(11), Lettered, None) is "" and Split.Several(Use(12), Lettered, None) is ""
-	Split.Several(Node(NodeKind.MethodCall, "+", Use(0).children), Lettered, None) is ""
-	Split.Several(Node(NodeKind.Binary, "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not in Operators + Keyword.Is or node.children.Length is not 2
-		return ""
-	for node.children
-		other = inference.TypeOf(node.children(1 - index), scope, current)
-		type = inference.TypeOf(value, scope, current)
-		isTyped = Instantiation(inference.types).IsTypeName(value, scope)
-		isSame = other is type and index is 0 and node.text is not Keyword.Is
-		if (other is TypeName.Number or isSame) and isTyped is false and IsBorrowed(type, node.text, index)
-			return "OperatorNeedsOneMember: " + value + " is a " + type + Members(type) + Advice
+Several(node Node, types Texts, scope Scope) Text
+	Split.Issue(Use(0), Lettered, None) is Refused
+	Split.Issue(Use(1), Lettered, None) is Refused and Split.Issue(Use(2), Lettered, None) is Refused
+	Split.Issue(Use(3), Lettered, None) is "" and Split.Issue(Use(4), Lettered, None) is ""
+	Split.Issue(Use(5), Lettered, None) is "" and Split.Issue(Use(6), Lettered, None) is ""
+	Split.Issue(Use(7), Lettered, None) is Refused and Split.Issue(Use(8), Lettered, None) is ""
+	Split.Issue(Use(9), Lettered, None) is "" and Split.Issue(Use(10), Lettered, None) is ""
+	Split.Issue(Use(11), Lettered, None) is "" and Split.Issue(Use(12), Lettered, None) is ""
+	Split.Issue(Node(NodeKind.MethodCall, "+", Use(0).children), Lettered, None) is ""
+	Split.Issue(Node(NodeKind.Binary, "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
+	instances = Instantiation(inference.types)
+	for types
+		isSame = types(0) is types(1) and index is 0 and node.text is not Keyword.Is
+		isSingle = types(1 - index) is TypeName.Number or isSame
+		operand = node.children(index)
+		if isSingle and IsBorrowed(value, node.text, index) and instances.IsTypeName(operand, scope) is false
+			return "OperatorNeedsOneMember: " + operand + " is a " + value + Members(value) + Advice
 	""
 Members(type Text) Text
 	Split.Members("Letter") is " of number, name"

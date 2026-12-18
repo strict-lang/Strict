@@ -239,7 +239,7 @@ Signatures(lines Texts) Texts
 	Picking.Infer(Node(NodeKind.Call, "Chosen"), "Picker", List(Text)) is "Unknown"
 	shape = TypeShape(lines)
 	for lines
-		tokens = Tokenizer(value).Tokens
+		tokens = value.StartsWith("\t") then List(Text) else Tokenizer(value).Tokens
 		name = shape.IsMethodHeader(value) then tokens.First else "to"
 		signature = name is "to" then "" else name + "(" + Text.Combine(HeaderTokens(tokens).ParameterNames, ", ") + ")"
 		shape.IsMemberLine(value) then tokens(1) else signature

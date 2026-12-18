@@ -11,8 +11,9 @@ Issues List(ValidationIssue)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
 		if TypeShape(lines).IsMethodHeader(value)
-			isShort = FileCheck.LastLine(lines, index) - index + 1 < 10
-			for Loops(BodyParser(lines).Block(index + 1, 1), false, constants, isShort)
+			count = FileCheck.LastLine(lines, index) - index
+			isLooping = Text.Combine(lines.Slice(index + 1, count), "\n").IndexOf("\tfor") >= 0
+			for isLooping then Loops(BodyParser(lines).Block(index + 1, 1), false, constants, count < 9) else List(LoopBody)
 				issues = issues + value.Issues
 	issues
 Loops(node Node, isNested Boolean, constants Texts, isShort Boolean) List(LoopBody)

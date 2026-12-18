@@ -112,7 +112,7 @@ IsConstantNode(node Node) Boolean
 Copied Texts
 	Replacing.Copied is ("b")
 	mutable copied = List(Mutable(Text))
-	for shape.lines
+	for Text.Combine(shape.lines, "\n").IndexOf(typeName + "(") < 0 then List(Text) else shape.lines
 		if shape.IsMethodHeader(value)
 			copied = copied + FindUnset(BodyParser(shape.lines).Method(index + 1))
 	copied

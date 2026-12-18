@@ -231,8 +231,7 @@ Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 	naming.Resultless(Parser(Tokenizer("Drawn is Error then 1 else 0").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	naming.Resultless(Parser(Tokenizer("Drawn(1) is gone").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	isCall = node.Kind is in Calls and scope.TypeOf(node.text) is ""
-	isNothing = node.Kind is NodeKind.Ignore or isCall and inference.TypeOf(node, scope, current) is TypeName.None
-	if isValue and isNothing
+	if isValue and (node.Kind is NodeKind.Ignore or isCall and inference.TypeOf(node, scope, current) is TypeName.None)
 		return List(Text) + node.text
 	isChecked = node.text is in ("is", "is not") and inference.TypeOf(node.children(1), scope, current) is TypeName.Error
 	if node.Kind is NodeKind.Body or isChecked

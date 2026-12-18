@@ -222,12 +222,13 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	Sizing.OwnCall(Node(NodeKind.Call, "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
 	inheriting.Compare(reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
 	Sizing.Mismatch(("Size", TypeName.Text), ("Sizes", TypeName.Text)) is -1
-	if inference.types.ParameterScope(Owner(instance, method)).Count(method) is not 1
+	owner = Owner(instance, method)
+	if inference.types.ParameterScope(owner).Count(method) is not 1
 		return Overloads(inference.types).Unfit(call, instance, method, arguments)
 	types = Declare(instance, method)
 	at = Match(arguments, types, instance, method)
 	name = method is Implicit.From then instance else instance + "." + method
-	fewest = method is Implicit.From then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
+	fewest = method is Implicit.From or at >= 0 then 0 else BareCalls(inference).Fewest(owner, method)
 	members = inference.types.MembersOf(instance).types
 	isBuilt = method is "from" and arguments.Length is 1 and members.Length is 1 and Mismatch(arguments, members) < 0
 	if at < 0 or isBuilt
@@ -287,8 +288,9 @@ Declare(instance Text, method Text) Texts
 	isNone = declared is "" and parameters.TypeOf(method) is ""
 	if method is "IsNearlyEqual" and isNone
 		return List(Text) + instance
-	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then (TypeName.Number) else ("")
+	isList = isNone and IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3))
 	if declared is not "" or method is not Implicit.From
+		none = isList then (TypeName.Number) else ("")
 		found = isNone then none else declared is "" then declared.Split(",") else inference.types.ParameterNames(declared)
 		return ListFits(inference.types).ReplaceGeneric(instance, found)
 	for parameters.TypeOf(Implicit.From).Split(",")
@@ -305,8 +307,8 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Sizing.IsMismatch("Count", "Character") is false
 	Listing.Match(List(Text) + "Character", List(Text) + TypeName.Number, "List(Mutable(Number))", "Add") is 0
 	members = inference.types.MembersOf(instance).types
-	isMemberCall = (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
-	method is Implicit.From and isMemberCall then Number.NotFound else Mismatch(arguments, types)
+	isMade = method is Implicit.From and (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
+	isMade then Number.NotFound else Mismatch(arguments, types)
 Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""
 	Sizing.IsBaseMismatch(TypeName.Number, "Count") is false
@@ -334,7 +336,7 @@ Mismatch(arguments Texts, types Texts) Number
 	elements = isSpread then ListFits(inference.types).Elements(types.First) else List(Text)
 	for arguments
 		parameter = elements.Length is 1 then elements.First else index < types.Length then types(index) else ""
-		if IsMismatch(value, parameter) or IsWrongElement(value, parameter)
+		if value is not parameter and (IsMismatch(value, parameter) or IsWrongElement(value, parameter))
 			return index
 	Number.NotFound
 IsWrongElement(argument Text, parameter Text) Boolean

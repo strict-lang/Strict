@@ -41,14 +41,14 @@ MemberIssue(position Number, shape TypeShape, defaults Defaults) Text
 	raw = lines(position)
 	if shape.IsMemberLine(raw) is false
 		return ""
-	line = raw.StartsWith(constantPrefix) then ConstantLines(lines).Join(position) else raw
-	equalAt = line.IndexOf(equals)
-	before = equalAt > 0 then Tokenizer(line.Substring(0, equalAt)).Tokens else List(Text)
+	equalAt = raw.IndexOf(equals)
+	before = equalAt > 0 then Tokenizer(raw.Substring(0, equalAt)).Tokens else List(Text)
 	if before.Length < 3 or before(2) is "/"
 		return ""
 	if before(0) is Keyword.Constant
+		line = ConstantLines(lines).Join(position)
 		return line + writeText + constantPrefix + before(1) + line.Substring(equalAt)
-	DiagnoseMember(line, equalAt, before, defaults)
+	DiagnoseMember(raw, equalAt, before, defaults)
 DiagnoseMember(line Text, equalAt Number, before Texts, defaults Defaults) Text
 	sample.DiagnoseMember(SampleLines(2), 17, ("has", "money", "Numbers"), Defaults(SampleLines)).EndsWith("money Numbers")
 	withAt = Constraint.WithStart(line)
