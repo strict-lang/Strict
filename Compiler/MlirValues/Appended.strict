@@ -177,7 +177,7 @@ IsKept(entry InstructionEntry, at Number) Boolean
 	Growing.IsKept(Reload, 6)
 	Aliased.IsKept(Reload, 6) is false
 	Filling.IsKept(Stored, 1)
-	Appended(EmitFunction(Shape, EmitFunction.Shape, FromCall), 5).IsKept(Stored, 2)
+	Appended(EmitFunction(Shape, EmitFunction.Shape, FromCall), 5).IsKept(Stored, 2) is false
 	Appended(EmitFunction(Shape, EmitFunction.Shape, SharedCall), 5).IsKept(Stored, 2) is false
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsRead(at, entry.payload(0))
@@ -185,8 +185,8 @@ IsKept(entry InstructionEntry, at Number) Boolean
 	made = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
 	if made.kind is InstructionType.LoadVariableToRegister
 		return IsList(entry.texts(0)) and Instances(function, 0).IsSeed(made.texts(0))
-	if made.kind is InstructionType.Invoke and FreshSlots(function).IsCall(writer, 0)
-		return true
+	if made.kind is InstructionType.Invoke and IsList(entry.texts(0))
+		return FreshSlots(function).IsCall(writer, 0)
 	made.kind is in (InstructionType.LoadConstantToRegister, InstructionType.Add) or IsHarmless(made, writer)
 IsRead(at Number, register Number) Boolean
 	Growing.IsRead(2, 1)

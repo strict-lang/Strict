@@ -1,0 +1,64 @@
+has source Text
+constant letters = "abcdefghijklmnopqrstuvwxyz"
+constant long = letters + letters + letters + letters + letters + letters + letters + letters + letters + letters
+constant viewed = GrowingText(long + "!")
+constant short = GrowingText("a")
+Begun Text
+	viewed.Begun is "abc 0 1 2"
+	mutable text = "" + source.Substring(0, 3)
+	for 3
+		text = text + " " + value
+	text
+Ended Text
+	viewed.Ended is "abc 0 1 2"
+	mutable text = source.Substring(0, 3) + ""
+	for 3
+		text = text + " " + value
+	text
+Shared Text
+	short.Shared is "a5x a5"
+	piece = source + 5
+	mutable text = "" + piece
+	text = text + "x"
+	text + " " + piece
+Followed Text
+	short.Followed is "a5x a5"
+	piece = source + 5
+	mutable text = piece + ""
+	text = text + "x"
+	text + " " + piece
+Remembered Text
+	short.Remembered is "a5xy a5x"
+	mutable text = source + 5
+	text = text + "x"
+	earlier = "" + text
+	text = text + "y"
+	text + " " + earlier
+Listed Text
+	short.Listed is "a5x a5"
+	pieces = List(Text) + (source + 5)
+	mutable text = "" + pieces(0)
+	text = text + "x"
+	text + " " + pieces(0)
+Constant Text
+	short.Constant is letters + "x " + letters
+	mutable text = "" + letters
+	text = text + "x"
+	text + " " + letters
+Member Text
+	GrowingText("a" + long.Length).Member is "a260x a260"
+	mutable text = "" + source
+	text = text + "x"
+	text + " " + source
+Replaced Text
+	short.Replaced is "a5x a5"
+	piece = source + 5
+	mutable text = piece.Replace("q", "r")
+	text = text + "x"
+	text + " " + piece
+Returned Text
+	short.Returned is "a5x a5"
+	piece = source + 5
+	mutable text = GrowingText(piece).source + ""
+	text = text + "x"
+	text + " " + piece

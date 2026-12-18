@@ -20970,21 +20970,11 @@
     %chars = func.call @strict_text_characters(%plainPtr) : (!llvm.ptr) -> i64
     return %plainPtr, %bytes, %chars : !llvm.ptr, i64, i64
   }
+  // always a new text, also beside an empty one: strict_text_append writes into the text a local got from here
   func.func private @strict_text_concat(%left: f64, %right: f64) -> f64 {
-    %zero = arith.constant 0 : i64
     %terminator = arith.constant 0 : i8
     %leftParts:3 = func.call @strict_text_parts(%left) : (f64) -> (!llvm.ptr, i64, i64)
-    %leftEmpty = arith.cmpi eq, %leftParts#1, %zero : i64
-    cf.cond_br %leftEmpty, ^return_right, ^check_right
-  ^return_right:
-    return %right : f64
-  ^check_right:
     %rightParts:3 = func.call @strict_text_parts(%right) : (f64) -> (!llvm.ptr, i64, i64)
-    %rightEmpty = arith.cmpi eq, %rightParts#1, %zero : i64
-    cf.cond_br %rightEmpty, ^return_left, ^join
-  ^return_left:
-    return %left : f64
-  ^join:
     %total = arith.addi %leftParts#1, %rightParts#1 : i64
     %buffer = func.call @strict_text_room_filled(%total) : (i64) -> !llvm.ptr
     %first = llvm.call @memcpy(%buffer, %leftParts#0, %leftParts#1) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
@@ -21528,7 +21518,8 @@
     %placedEnd = llvm.getelementptr %a[%total] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %terminator, %placedEnd : i8, !llvm.ptr
     func.call @strict_text_sized(%a, %total, %characters) : (!llvm.ptr, i64, i64) -> ()
-    return %left : f64
+    %grown = func.call @strict_bits(%a) : (!llvm.ptr) -> f64
+    return %grown : f64
   ^fresh:
     %halving = arith.constant 4096 : i64
     %one = arith.constant 1 : i64
