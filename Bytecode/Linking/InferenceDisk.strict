@@ -52,7 +52,7 @@ ChosenFiles(file Text, files Texts) Texts slow
 		return files
 	shared = FindShared(names)
 	named = FolderTypes(files).Choose(normalized, shared)
-	preferred = (InFolder(files, names, Path(normalized).PathOnly.text, shared) + named).Unique
+	preferred = (named + InFolder(files, names, Path(normalized).PathOnly.text, shared)).Unique
 	isQualified = preferred.Length is 0 or named.Length > 0 or SourceFiles(".").Packages(normalized).Length > 0
 	needsOwn = isQualified and MentionsShared(normalized, shared)
 	head = needsOwn then List(Text) + normalized + (preferred - normalized) else preferred

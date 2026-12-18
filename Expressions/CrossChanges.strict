@@ -57,10 +57,10 @@ Refresh(lines Texts, scope Scope, marks Scope) Scope
 			kept.Add(value)
 			types.Add(scope.types(index))
 	Scope(kept, types)
-Constants List(Scope)
-	Sample.Constants.Length is 2
+Constants(folders FolderTypes) List(Scope)
+	Sample.Constants(FolderTypes(List(Text))).Length is 2
 	for shapes
-		value.ConstantScope
+		folders.RewriteConstants(value.ConstantScope, index, names)
 Overloads(types KnownTypes) List(Scope)
 	CrossChanges(List(Text), List(TypeShape)).Overloads(ResolveCheck.Counting.types).Length is 0
 	for shapes

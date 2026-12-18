@@ -51,16 +51,16 @@ Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
 				value
 Primary(choice TypeChoice, same Texts, source Text, short Text) Text
 	Sample.Primary(TypeChoice(uiShape.lines), accountPairs, "./Ui/Account.strict", "Account") is accountPairs.First
+	constant other = TypeChoice("has id = Frameworks/Account.Id")
+	Sample.Primary(other, accountPairs, "./Ui/Show.strict", "Account") is accountPairs.Last
 	Dual.Primary(TypeChoice(bothCatalog.lines), scenePairs, "./Catalog.strict", "Scene") is ""
-	own = choice.InFolder(same, Path(source.Replace("\\", "/")).PathOnly.text, false)
-	if own.Length > 0
-		return own.Length is 1 then own.First else ""
 	packages = choice.Packages(short)
-	if packages.Length > 1
-		return ""
 	if packages.Length is 1 and HasBare(choice.lines, short) is false
 		qualified = choice.Qualifying(same)
 		return qualified.Length is 1 then qualified.First else ""
+	own = choice.InFolder(same, Path(source.Replace("\\", "/")).PathOnly.text, false)
+	if own.Length > 0 or packages.Length > 1
+		return own.Length is 1 then own.First else ""
 	TypeChoice(List(Text), choice.base).Best(same, source)
 Choice(lines Texts) TypeChoice
 	Taking.Choice(List(Text)).base is Taking.files.Slice(2, 2)
@@ -142,6 +142,29 @@ RewriteScope(scope Scope, at Number, names Texts) Scope
 		line = isClash then DeclarationLine(shapes(at), scope.names(index), index, scope) else ""
 		rewritten.Add(isClash then RewriteType(value, line, files(at), names) else value)
 	Scope(scope.names, rewritten, owner = scope.owner)
+RewriteConstants(scope Scope, at Number, names Texts) Scope
+	constant made = Scope("Empty", "Text.Go(Account(\"Account\"), Ui/Account.Size)")
+	constant written = "Text.Go(Frameworks/Account(\"Account\"), Ui/Account.Size)"
+	Sample.RewriteConstants(made, 2, Sample.Names).types is (written)
+	FolderTypes(Accounts).RewriteConstants(made, 2, Sample.Names) is made
+	if repeated.Length is 0 or at >= files.Length
+		return scope
+	mutable rewritten = List(Mutable(Text))
+	for scope.types
+		rewritten.Add(RewriteText(value, files(at), names))
+	Scope(scope.names, rewritten, owner = scope.owner)
+RewriteText(text Text, source Text, names Texts) Text
+	Sample.RewriteText("Account(1)", Accounts(2), Sample.Names) is "Frameworks/Account(1)"
+	mutable written = ""
+	mutable rest = text
+	for Tokenizer(text).Tokens
+		at = rest.IndexOf(value)
+		if at < 0
+			return text
+		isType = value is in repeated and written.EndsWith("/") is false and written.EndsWith(".") is false
+		written = written + rest.Substring(0, at) + (isType then RewriteType(value, "", source, names) else value)
+		rest = rest.Substring(at + value.Length)
+	written + rest
 DeclarationLine(shape TypeShape, name Text, slot Number, scope Scope) Text
 	Sample.DeclarationLine(loginShape, "Identity", 0, loginShape.MethodScope) is "Identity Account"
 	Dual.DeclarationLine(bothCatalog, "star", 1, bothCatalog.MemberScope) is "has star Starfall/Scene"

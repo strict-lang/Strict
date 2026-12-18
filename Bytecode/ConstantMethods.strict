@@ -57,9 +57,10 @@ Definition(owner Text, name Text) Node
 	Growing.Methods(Lettered, List(Text)).Length is 0 and Lettered.fullName is "Strict/Count"
 	tokens = Tokenizer(inference.ConstantOf(owner, name)).Tokens
 	folding = ConstantFolding(owner, inference)
-	outered = folding.Outer(Parser(tokens).ParseRange(0, tokens.Length))
 	ownMethods = inference.types.MethodsOf(owner).Owned(owner)
 	ownScope = Scope(("self type", CodeBlock.ErrorMarker), (owner, name))
+	pathed = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(0, tokens.Length), ownScope, ownMethods)
+	outered = folding.Outer(pathed)
 	folding.Qualify(ConstantCalls(inference).Unshadow(outered, ownScope, ownMethods))
 IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	Growing.HasCall(Node(NodeKind.MethodCall, "Plain", Node(NodeKind.Type, "Count")))

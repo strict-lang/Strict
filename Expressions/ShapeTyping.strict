@@ -37,8 +37,10 @@ TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	Counting.TypedLine(TypeShape("constant L = \"\"\"", "\ta\"\"\""), KnownTypes.NoMembers, 0, "C").TypeOf("L") is ""
 	line = ConstantLines(shape.lines).Join(position)
 	if line.StartsWith(constantText)
-		tokens = Tokenizer(line).Tokens
-		return Refine(scope, tokens(1), 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + tokens(1))))
+		name = Tokenizer(line).Tokens(1)
+		definition = line.IndexOf("=") > 0 then inference.ConstantOf(typeName, name) else ""
+		tokens = Tokenizer(definition is "" then line else Aliasing + definition).Tokens
+		return Refine(scope, name, 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + name)))
 	if shape.IsComputed(line)
 		tokens = Tokenizer(line).Tokens
 		return scope.With(tokens(0), ComputedType(tokens, typeName, scope))

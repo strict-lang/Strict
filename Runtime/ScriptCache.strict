@@ -18,6 +18,7 @@ constant columned = ("has count Number", "Double Number", "\tColumns(2).Double i
 constant Doubled = ("Run Number", "\tColumns(3).Double")
 constant judging = ("Run Text", "\tMisjudged(1).Wrong")
 constant Wrong = ("has number", "Wrong Text", "\t5")
+constant twoBodies = ("Run", "\tif Arena/Body.Start.Scaled + Starfall/Body.Idle.Twice is not 10", "\t\treturn Error(\"WrongBody\")")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
@@ -35,7 +36,8 @@ IsFresh(currentRoot Text, currentFolder Text) Boolean
 	Empty.IsFresh(".", ".") is false
 	Sample.IsFresh(".", ".")
 	ScriptCache(Sample, stamps = List(Number) + 1).IsFresh(".", ".") is false
-	files.Length > 0 and root is currentRoot and folder is currentFolder and KeptInference.Empty.Stamps(files) is stamps
+	isSame = files.Length > 0 and root is currentRoot and folder is currentFolder
+	isSame and InferenceOrder.AreUnique(files, inference) and KeptInference.Empty.Stamps(files) is stamps
 IsBuiltIn(target Text) Boolean
 	Sample.IsBuiltIn("Strict/Scratch.Helper")
 	Sample.IsBuiltIn("Strict/Number.to")
@@ -101,7 +103,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 		return code is 0 then value else ScriptCache(value, code = 0)
 	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
 	File(scratch).InMemory(Text.Combine(lines, "\n"))
-	discovered = SourceFiles(currentRoot).Of(scratch)
+	discovered = InferenceDisk(currentRoot).ChosenFiles(scratch, SourceFiles(currentRoot).Of(scratch))
 	missing = Mentions(lines).Missing(discovered)
 	if missing.Length > 0
 		logger.Log(ResolveCheck.Locate(Scripted.Path, FileCompiler.LineOf(lines, missing.First), missing.First))
@@ -189,6 +191,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	Empty.RanLines(Doubled, List(VmValue), ".", Logger, Directory.Temporary + "/ScriptTypes/Scratch.strict").code is 0
 	File("obj/ScriptTypes/Misjudged.strict").Write(Wrong) is not Error
 	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
+	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
 	source = FileCompiler.Normalize(path is "" then Scripted.Path else path)
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0
@@ -197,5 +200,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	merged = base.MergedInference(lines, name)
 	if IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	main = TypeCodegen(strict + name, lines, merged, base.fullNames + (strict + name), false)
+	names = base.fullNames + (strict + name)
+	picked = MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
+	main = TypeCodegen(strict + name, lines, merged, names, false, picked)
 	base.Ran(main.Entry, main, texts, source)

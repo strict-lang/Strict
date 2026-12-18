@@ -31,6 +31,7 @@ Raw TypeInference
 	Writing.Raw.types.names is ("File", "TextWriter", "BytesWriter")
 	None.Raw.constants.Length is 0
 	Shared.Raw.types.MethodsOf("GoogleLogin").TypeOf("Identity") is "Frameworks/Account"
+	Shared.Raw.constants(2).TypeOf("Empty") is "Frameworks/Account(\"\")"
 	implementing.Raw.types.ParameterScope("Mock").TypeOf("from") is "platform"
 	folders = FolderTypes(files, shapes).Repeating
 	names = folders.Names
@@ -40,7 +41,8 @@ Raw TypeInference
 	mutable methods = List(Mutable(Scope))
 	for shapes
 		methods.Add(folders.RewriteScope(value.MethodScope, index, names))
-	TypeInference(KnownTypes(names, members, methods, parameters, positions), CrossChanges(names, shapes).Constants)
+	constants = CrossChanges(names, shapes).Constants(folders)
+	TypeInference(KnownTypes(names, members, methods, parameters, positions), constants)
 RawMembers(folders FolderTypes, names Texts, positions Dictionary(Text, Number)) List(Scope)
 	Writing.RawMembers(FolderTypes(Writers, Writing.shapes), Writing.Raw.types.names, noPositions).Length is 3
 	for shapes
@@ -134,6 +136,7 @@ Skips(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Texts
 Refine(inference TypeInference) TypeInference
 	None.Refine(ResolveCheck.Counting).types.methods.Length is 0
 	Writing.Refine(Writing.Raw).types.ParameterScope("File").Count("Write") is 3
+	Shared.Refine(Shared.Raw).types.MethodsOf("Frameworks/Account").TypeOf("Empty") is "Frameworks/Account"
 	Aliased.Refine(Aliased.Raw).types.ShapeScope("User").TypeOf("Items") is "Items"
 	existing = inference.types.positions
 	placed = existing.Length > 0 then existing else FolderTypes(files, shapes).Positions(inference.types.names)
