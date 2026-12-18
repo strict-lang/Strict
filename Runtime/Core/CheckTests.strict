@@ -191,9 +191,9 @@ SharedCount(output Text) Number
 		if value.StartsWith(threads) and value.Substring(8) to Number >= 2
 			count = count + 1
 	count
-RunTests(arguments Text, variables Texts) ProcessResult slow
+RunTests(arguments Text, variables Texts, tool = Tool) ProcessResult slow
 	win = Process.OperatingSystem is windows
-	exe = "\"" + Process.Find(Tool).executable + "\" "
+	exe = "\"" + Process.Find(tool).executable + "\" "
 	cmd = variables(win then 0 else 1) + exe + arguments + (win then " <NUL" else " </dev/null")
 	Process.RunTool(win then cmdText else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
 CheckPass(res ProcessResult, needle Text, tag Text)
