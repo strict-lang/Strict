@@ -4,17 +4,11 @@ constant runSeconds = 600
 constant place = "obj/Worth/"
 Run(arguments Texts)
 	for arguments
-		Report(value, Slow(value))
-Slow(path Text) Numbers slow
-	TestValue.Slow("Math/Missing.strict").Length is 0
-	LineWorth.Slow(Test(path, "full"), slowest)
-Test(path Text, mode Text) Texts slow
-	TestValue.Test("Math/Missing.strict", "unit").Length > 0
-	Process.RunTool("strict", "test " + path + " " + mode, runSeconds).Output.Lines
-Report(path Text, slow Numbers) slow
-	lines = File(path).ReadLines
+		Report(value, File(value).ReadLines)
+Report(path Text, lines Texts) slow
+	whole = Mutate(path, "whole", lines)
+	slow = LineWorth.Slow(whole, slowest)
 	logger.Log(path + ": " + slow.Length + " test lines from " + slowest + " ms")
-	whole = slow.Length is 0 then List(Text) else Mutate(path, "whole", lines)
 	for slow
 		logger.Log(path + ":line " + value + ": " + LineWorth(lines, value).Code)
 		logger.Log("\t" + Judge(path, LineWorth(lines, value), whole))
@@ -39,7 +33,7 @@ Mutate(path Text, name Text, lines Texts) Texts slow
 	Directory.Create(folder)
 	copy = folder + "/" + Path(path).FileName.text
 	File(copy).Write(Text.Combine(lines, "\n"))
-	Test(copy, "mutations")
+	Process.RunTool("strict", "test " + copy + " full", runSeconds).Output.Lines
 Commit(path Text, line Number) Text slow
 	TestValue.Commit("Math/Missing.strict", 3) is ""
 	found = Process.RunTool("git", "log -L" + line + "," + line + ":" + path + " -s --format=\"%h %as %s\"").Output.Lines
