@@ -11,7 +11,9 @@
 	#name { font-size: 32px; letter-spacing: 1px; }
 	#progress { width: min(320px, 80vw); height: 6px; background: #1f2933; border-radius: 3px; overflow: hidden; }
 	#bar { width: 0; height: 100%; background: #5fb3f6; transition: width 0.2s; }
-	#status { min-height: 1.4em; max-width: 90vw; text-align: center; color: #e88388; }
+	#bar.unmeasured { width: 100% !important; opacity: 0.4; }
+	#status { min-height: 1.4em; max-width: 90vw; text-align: center; }
+	#status.failed { color: #e88388; }
 	#made { position: absolute; bottom: 14px; font-size: 13px; color: #6b7785; }
 	#made a { color: inherit; }
 	#fullscreen { position: absolute; right: 12px; bottom: 12px; display: none; padding: 6px 10px; font-size: 18px; color: #d8dee9; background: #0b0f14aa; border: 1px solid #3b4652; border-radius: 6px; cursor: pointer; }
@@ -33,22 +35,74 @@
 	const name = decodeURIComponent(location.pathname.split("/").pop().replace(/\.html$/, "")) || "Strict";
 	document.title = name;
 	document.getElementById("name").textContent = name;
-	const failed = message => { status.textContent = message; overlay.style.display = "flex"; fullscreen.style.display = "none"; };
+	const load = window.fetch.bind(window), early = {};
+	let isShown = false, hasFailed = false, received = 0, total = 0, percent = 0, isMeasured = true;
+	const failed = message => {
+		if (hasFailed) return;
+		hasFailed = true;
+		status.textContent = message;
+		status.classList.toggle("failed", true);
+		overlay.style.display = "flex";
+		fullscreen.style.display = "none";
+	};
+	const shown = () => {
+		if (isShown || hasFailed) return;
+		isShown = true;
+		window.fetch = load;
+		status.textContent = "";
+		overlay.style.display = "none";
+		fullscreen.style.display = document.fullscreenEnabled ? "block" : "none";
+		canvas.focus();
+	};
+	const progress = () => {
+		if (isShown || hasFailed) return;
+		percent = Math.max(percent, total ? Math.min(100, 100 * received / total) : 0);
+		bar.style.width = percent + "%";
+		bar.classList.toggle("unmeasured", !isMeasured);
+		status.textContent = isMeasured ? "" : (received / 1e6).toFixed(1) + " MB";
+	};
+	const fileName = url => decodeURIComponent(String(url).split(/[?#]/)[0].split("/").pop());
+	const download = async (url, options) => {
+		const response = await load(url, options).catch(error => {
+			failed("Could not download " + fileName(url) + ", the server does not answer");
+			throw error;
+		});
+		if (!response.ok) failed("Could not download " + fileName(url) + ", the server answered " + response.status);
+		if (!response.ok || !response.body) return response;
+		const length = response.headers.get("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length"));
+		total += length;
+		isMeasured &&= length > 0;
+		const counted = new TransformStream({ transform: (part, sender) => {
+			received += part.length;
+			progress();
+			sender.enqueue(part);
+		} });
+		return new Response(response.body.pipeThrough(counted), response);
+	};
+	window.fetch = (url, options) => {
+		for (const file of (Module.strictContentFiles || []).map(encodeURI))
+			if (file !== url && !(file in early)) {
+				early[file] = download(file).then(async response => new Response(await response.arrayBuffer(), response));
+				early[file].catch(() => {});
+			}
+		const started = early[url];
+		early[url] = undefined;
+		return started || download(url, options);
+	};
+	const context = canvas.getContext.bind(canvas);
+	canvas.getContext = (type, options) => {
+		const made = context(type, options);
+		if (!made && type === "webgl2") failed("This program needs WebGL2, which this browser does not have or has turned off");
+		return made;
+	};
 	var Module = {
 		canvas: canvas,
 		print: text => console.log(text),
 		printErr: text => console.error(text),
-		setStatus: text => {
-			const loaded = text.match(/\((\d+(?:\.\d+)?)\/(\d+)\)/);
-			if (loaded) bar.style.width = (100 * loaded[1] / loaded[2]) + "%";
-		},
-		onRuntimeInitialized: () => {
-			overlay.style.display = "none";
-			fullscreen.style.display = document.fullscreenEnabled ? "block" : "none";
-			canvas.focus();
-		},
-		onAbort: what => failed("Error: " + what),
-		onExit: code => { if (code !== 0) failed("Exited with code " + code); }
+		onRuntimeInitialized: () => { if (!Module.waitsForFirstFrame) shown(); },
+		firstFrameShown: shown,
+		onAbort: what => failed(location.protocol === "file:" ? "Open this page from a web server, a browser loads no program from a file" : "Error: " + what),
+		onExit: code => code ? failed("Exited with code " + code) : shown()
 	};
 	fullscreen.onclick = () => canvas.requestFullscreen();
 	const afterFrames = (count, action) => count ? requestAnimationFrame(() => afterFrames(count - 1, action)) : action();
@@ -62,7 +116,15 @@
 	window.addEventListener("keydown", event => {
 		if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)) event.preventDefault();
 	});
-	window.addEventListener("error", event => failed(event.message));
+	window.addEventListener("error", event => {
+		if (event.message) failed(event.message);
+		else if (event.target.tagName === "SCRIPT") failed("Could not download " + fileName(event.target.src));
+	}, true);
+	window.addEventListener("unhandledrejection", event => {
+		const reason = event.reason, message = reason?.message || reason;
+		if (!isShown) failed("Could not start: " + message);
+		else if (reason instanceof WebAssembly.RuntimeError) failed("Error: " + message);
+	});
 </script>
 {{{ SCRIPT }}}
 </body>

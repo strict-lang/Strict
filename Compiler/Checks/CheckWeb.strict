@@ -18,7 +18,7 @@ Run Number
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckWeb passed: a web program with a C file runs, makes a deleted part again and names an error in C")
+	logger.Log("CheckWeb passed: a web program with a C file runs, its page loads, parts are made again, C errors named")
 	0
 Try(folder Text, node Text) Text slow
 	Directory.Create(folder + "/native")
@@ -28,6 +28,9 @@ Try(folder Text, node Text) Text slow
 	first = Unrun(Build(folder), folder, node)
 	if first is not ""
 		return "WebProgram: " + first
+	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + "/Release/Web/WebTwiceApp.html\"", seconds)
+	if page.exitCode is not 0
+		return "LoadingPage: " + page.Output + page.error
 	Remove(folder)
 	again = Unrun(Build(folder), folder, node)
 	if again is not ""
