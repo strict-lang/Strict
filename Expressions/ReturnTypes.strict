@@ -99,6 +99,9 @@ Reassign(node Node, scope, current Scope) Text
 	naming.Reassign(renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
 	naming.Reassign(renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
 	naming.Reassign(renaming, Scope("name", TypeName.Number), Named) is ""
+	constant pairs = Parser(Tokenizer("((0, \"n\"), (1, \"e\"))").Tokens).Parse
+	constant mixing = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), pairs))
+	naming.Reassign(mixing, Scope("name", "List(Mutable(Numbers))"), Named).EndsWith("got a List(Number, Text)s")
 	constant shadowing = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "value"), Node(NodeKind.Number, "5")))
 	naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
 	constant same = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Identifier, "name")))

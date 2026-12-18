@@ -14,10 +14,11 @@ constant Typed = IndexedValues(
 		KnownTypes.NoMembers
 	)
 )
-constant Named = Scope(("other", "others", "name", "done", "thing", "self type"), ("Number", "Numbers", "Text", "Boolean", "Xyz", "Number"))
+constant Named = Scope(("other", "others", "name", "done", "thing", "pair", "pairs", "self type"), ("Number", "Numbers", "Text", "Boolean", "Xyz", "List(Text, Number)", "List(Text, Number)s", "Number"))
 constant Leading = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)")
 constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)", "other.digits(1, 2)")
-constant Indexes = Leading + Later
+constant mixing = ("pair(1)", "pair.First", "pairs(0)", "pairs.First", "pair.Length", "(1, \"a\", 2) to Text", "(1, \"a\") to Text")
+constant Indexes = Leading + Later + mixing
 constant indexes = " indexes "
 constant indexMustBeNumber = "IndexMustBeNumber: "
 Issue(node Node, scope Scope, current Scope) Text
@@ -32,8 +33,25 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
+	mixed = Mix(node, type, scope, current)
+	if mixed is not ""
+		return mixed
 	isScalar = type is in (TypeName.Number, "Boolean")
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
+Mix(node Node, indexed Text, scope Scope, current Scope) Text
+	Typed.Issue(Parse(17), Named, NumberMethods).EndsWith(": pair(1) reads a List(Text, Number), use .Key and .Value")
+	Typed.Mix(Parse(18), "", Named, NumberMethods).StartsWith("ListMustHaveOneType: pair.First reads a ")
+	(Typed.Mix(Parse(19), "", Named, NumberMethods) + Typed.Mix(Parse(20), "", Named, NumberMethods)) is ""
+	(Typed.Mix(Parse(21), "", Named, NumberMethods) + Typed.Mix(Parse(23), "", Named, NumberMethods)) is ""
+	Typed.Mix(Parse(18), "", Scope("pair", "List(Numbers, Texts)"), NumberMethods) is ""
+	Typed.Mix(Parse(22), "", Named, NumberMethods).EndsWith("to Text reads a List(Number, Text), use .Key and .Value")
+	isEnd = node.text is in ("First", "Last") and node.children.Length > 0
+	listed = node.text is "to" then node.children(0) else Node(NodeKind.Missing, "")
+	isWide = listed.Kind is NodeKind.List and listed.children.Length > 2
+	type = isEnd or isWide then inference.TypeOf(node.children(0), scope, current) else indexed
+	held = type.StartsWith("List(") then ListFits(inference.types).Unwrap(type) else List(Text)
+	isMixed = held.Length > 1 and (held - ListFits.Plain).Length < held.Length
+	isMixed then "ListMustHaveOneType: " + node + " reads a " + type + ", use .Key and .Value" else ""
 Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
 	Typed.Index(Parse(12), TypeName.Number, Named, NumberMethods) is ""

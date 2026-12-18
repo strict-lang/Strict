@@ -382,7 +382,7 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	Logged.IsBaseMismatch(TypeName.Number, "Logger")
 	Sizing.IsBaseMismatch("Numbers", "Area") and Sizing.IsBaseMismatch("List(Size)", "Area")
 	ArgumentTypes(TypeInference(DefaultInstance.Bags, Shapes)).IsBaseMismatch("Texts", "Bag") is false
-	Listing.IsBaseMismatch("Texts", "Dictionary(Text, Number)")
+	Listing.IsBaseMismatch("Texts", "Dictionary(Text, Number)") and Listing.IsBaseMismatch("List(Number, Text)", "Numbers")
 	Listing.IsBaseMismatch("Character", TypeName.Number) and Listing.IsBaseMismatch("Character", TypeName.Text) is false
 	types = inference.types
 	hasMembers = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
@@ -392,7 +392,8 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	isUnnumbered = argument is TypeName.Number and TypeName.Number is not in types.MembersOf(parameter).types
 	isUnlisted = ListFits(types).IsList(argument) and ListFits(types).IsHeld(argument, parameter) is false
 	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text or isUnnumbered or isUnlisted
-	isScalar or isChar or ListFits(types).IsUnmapped(argument, parameter) or isComposite and isUnheld
+	isUnfit = ListFits(types).IsUnmapped(argument, parameter) or ListFits(types).IsMixing(argument, parameter)
+	isScalar or isChar or isUnfit or isComposite and isUnheld
 IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + TypeName.Generic)
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
