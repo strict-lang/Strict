@@ -3,6 +3,8 @@ has tools Toolchain
 constant releasedCpu = "x86-64-v3"
 constant Released = LinkStamp("obj/output/Linked", Toolchain(Toolchain.OnWindows, cpu = releasedCpu))
 constant Self = LinkStamp("obj/output/Selfed/Strict", Released.tools)
+constant Adding = LinkStamp("obj/output/Added", Toolchain(Platform.Current, ".", NativeSources.Adding.folders))
+constant addedExe = "obj/output/Added.exe"
 constant Empty = "module {\n}"
 constant mlirExtension = ".mlir"
 constant cpuExtension = ".cpu"
@@ -36,15 +38,24 @@ IsCurrent(mlir Text) Boolean
 	Self.Record(Empty) is not Error
 	File(Self.tools.Executable(Self.base)).Write("exe") is not Error
 	Self.IsCurrent(Empty) is false
-	sources = NativeSources(tools.natives)
-	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
-	inputs = (base + mlirExtension, Process.Current.executable, Release(base).Icon) + sources.Files + headers
+	inputs = (base + mlirExtension, Process.Current.executable, Release(base).Icon)
 	previous = File(base + mlirExtension)
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
 	isSelf = Path(base).FileName.text is strictName
-	if isSelf or isOtherCpu or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
+	if isSelf or isOtherCpu or previous.Exists is false or IsLinked(tools.Executable(base), inputs) is false
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
+IsLinked(executable Text, inputs Texts) Boolean slow
+	File(addedExe).Write("exe") is not Error and Adding.IsLinked(addedExe, List(Text))
+	Adding.IsLinked("./Compiler/strict.h", List(Text)) is false
+	Released.IsLinked("./Compiler/strict.h", List(Text))
+	Released.IsLinked("obj/output/Missing.exe", List(Text)) is false
+	sources = NativeSources(tools.natives)
+	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
+	for objects
+		if value.StartsWith("clang failed")
+			return false
+	sources.IsCurrent(executable, inputs + objects)
 Record(mlir Text)
 	source = File(base + mlirExtension)
 	isKept = IsKept(mlir.Length)
@@ -145,10 +156,8 @@ SeedExecutable(mlir Text, stage = unset, current = unset) Text
 	isSameCpu = File(seeded + cpuExtension).Exists and File(seeded + cpuExtension).ReadText is tools.cpu
 	if isEligible is false or ServerFamily.Owner(running) is not seedOwner or isSameCpu is false or prior.Exists is false
 		return ""
-	sources = NativeSources(tools.natives)
-	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
-	inputs = (seeded + mlirExtension, Release(base).Icon) + sources.Files + headers
-	prior.Length is mlir.Length and sources.IsCurrent(running, inputs) and prior.ReadText is mlir then running else ""
+	inputs = (seeded + mlirExtension, Release(base).Icon)
+	prior.Length is mlir.Length and IsLinked(running, inputs) and prior.ReadText is mlir then running else ""
 IsSeedPlaced(source Text, target Text) Boolean slow
 	Directory.Create(SeededDir) is not Error and File(SeededExe).Write("seed") is not Error
 	SeededStamp.IsSeedPlaced(SeededExe, SeededDir + "/strict.new.exe")
