@@ -121,11 +121,12 @@ Place(building Text, library Text) Text
 	File(building).Exists then building else library
 IsCurrent(target Text, inputs Texts) Boolean
 	Adding.IsCurrent("Examples/NativeAdd/native/Missing.dll", List(Text)) is false
+	Adding.IsCurrent(iconed + ".ico", List(Text) + (iconed + ".ico")) is false
 	if File(target).Exists is false
 		return false
 	built = File(target).Modified
 	for inputs
-		if File(value).Exists and File(value).Modified > built
+		if File(value).Exists and File(value).Modified >= built
 			return false
 	true
 Resource(base Text, platform Number, root Text) Text

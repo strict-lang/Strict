@@ -28,8 +28,9 @@ constant ownedExtension = ".owned"
 constant ltoExtension = ".lto"
 constant unset = "\t"
 constant unkeptLength = 100000000
+constant tick = 0.02
 IsCurrent(mlir Text) Boolean
-	Released.Record(Empty) is not Error
+	Released.Record(Empty) is not Error and Process.Wait(tick) is not Error
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
 	Released.IsCurrent(Empty)
 	Released.IsCurrent("module {\n  }") is false
@@ -142,7 +143,7 @@ IsRuntime(name Text) Boolean
 	isPool or name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
 SeedExecutable(mlir Text, stage = unset, current = unset) Text
 	Directory.Create(SeededObj) is not Error
-	LinkStamp(SeededBase + stageseed, SeededTools).Record(Empty) is not Error
+	LinkStamp(SeededBase + stageseed, SeededTools).Record(Empty) is not Error and Process.Wait(tick) is not Error
 	File(SeededExe).Write("exe") is not Error
 	SeededStamp.SeedExecutable(Empty, "", SeededExe) is SeededExe
 	SeededStamp.SeedExecutable("module {\n  }", "", SeededExe) is ""
