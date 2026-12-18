@@ -2,7 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-18
-- Where the time of checks and tests goes (120 random files of which 105 were read, one process each, 12 threads, one run; folder-wide runs are still missing):
+- Where the time of checks and tests goes (105 random files, one process each, one run; folder-wide runs are still missing):
   - One file: 1.15 s with all its test lines, 0.53 s when its result is stored. Of the 1.15 s the unit lines take 0.043, slow lines 0.025, test code generation 0.045, linking 0.124 s. Native tests are not part of it. Packages: Compiler 2.05, Bytecode 1.26, Runtime 1.12, Validators 1.11, NeuralNetworks 0.90, Examples 0.41 s.
   - 1986 test lines take 7.2 s: the 10 slowest 40 %, 30 63 %, 100 83 %. 25 lines need 50 ms or more, together 60 %.
   - Mutation: 23 files, 1460 mutants, 29.4 s, 8.3 s of it fixed cost; `Regex` 7.5 s.
