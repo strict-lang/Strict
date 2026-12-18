@@ -120,10 +120,12 @@ IsCurrent(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 Root(names Texts) Texts
 	Probe.Root(("./Bytecode/Probe.strict", "./Any.strict")) is ("./Bytecode/Probe.strict", "./Any.strict")
 	BinaryFile("C:/s/Bytecode/Probe.strict").Root(Recorded) is ("C:/s/Any.strict", "C:/s/Bytecode/Probe.strict")
-	mutable base = ""
+	BinaryFile("./Examples/Any.strict").Root(("./Examples/Any.strict", "./Any.strict")).Last is "./Any.strict"
+	mutable own = ""
 	for names
-		if value.StartsWith("./") and source.EndsWith(value.Substring(1))
-			base = source.Substring(0, source.Length - value.Length + 1)
+		if value.Length > own.Length and value.StartsWith("./") and source.EndsWith(value.Substring(1))
+			own = value
+	base = own is "" then "" else source.Substring(0, source.Length - own.Length + 1)
 	for names
 		base is "" or value.StartsWith("./") is false then value else base + value.Substring(1)
 Types(entries List(ZipEntry)) List(TypeEntry)

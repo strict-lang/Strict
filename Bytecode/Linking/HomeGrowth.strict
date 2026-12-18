@@ -1,0 +1,32 @@
+has homes LinkHomes
+has begun = 0
+constant binary = BinaryLinks.Growing
+constant link = BinaryLinks(binary)
+constant own = "Strict/A"
+constant Growing = HomeGrowth(
+	LinkHomes(
+		LinkRound(
+			Linker(
+				Linker.Sample,
+				Homes = Dictionary((own, BinaryLinks.Unknown)),
+				Places = Dictionary((own, binary.source))
+			)
+		)
+	)
+)
+constant Later = HomeGrowth(Growing, begun = Time.Now + 60)
+constant Stored = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant early = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Converter, List(Text))
+Save(signature Text, entry TypeEntry, bytes Bytes) slow
+	binary.Save(Stored) is not Error and Later.Save(own + ":Texted", BinaryLinks.Converter, early) is not Error
+	link.IsTested(binary.Head(File(binary.Path).ReadBytes)) is false
+	binary.Save(Stored) is not Error and Growing.Save(own + ":Texted", BinaryLinks.Converter, early) is not Error
+	link.IsTested(binary.Head(File(binary.Path).ReadBytes))
+	link.Own(binary.Head(File(binary.Path).ReadBytes)).methods.Length is 3
+	linker = homes.round.linker
+	home = BinaryFile(linker.Places(Signature(signature).Type))
+	isOlder = File(home.Path).Modified < begun
+	stamps = linker.Sourced.Indexed
+	current = isOlder then bytes else homes.Grew(signature, entry, stamps)
+	if current.Length > 0
+		home.Save(current)

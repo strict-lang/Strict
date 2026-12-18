@@ -4,6 +4,7 @@ constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 constant growing = Linker(Linker.Sample, Homes = unclaimed, Places = Dictionary(("Strict/Missing", "a")))
 constant HeadedBody = "obj/output/HeadedBody.strict"
 constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
+constant clockStep = 0.02
 constant noStamps = Dictionary(Text, Number)
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
@@ -50,10 +51,11 @@ Saved LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Places.Length is 0
 	if round.entries.Length is not round.signatures.Length + 1 or HasGrowth is false
 		return round
+	growth = HomeGrowth(value, Time.Now - clockStep)
 	grown = Grows
 	for round.signatures
 		if grown(index).Length > 0
-			BinaryFile(round.linker.Places(Signature(value).Type)).Save(grown(index))
+			growth.Save(value, round.entries(index + 1), grown(index))
 	round
 HasGrowth Boolean
 	Single.HasGrowth is false
