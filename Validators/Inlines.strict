@@ -99,11 +99,12 @@ Value(line Text) Text
 	Evicted.Value("\tlet evicted = GpuMemory.Evict") is "GpuMemory.Evict"
 	Evicted.Value("\tevicted = GpuMemory.Evict") is "GpuMemory.Evict"
 	Evicted.Value("\tmutable count = 1") is "" and Evicted.Value("\tLog(total)") is ""
+	Evicted.Value("\t\t\"a = b\"") is ""
 	trimmed = line.Trim
 	at = trimmed.IndexOf(" = ")
 	if at < 0
 		return ""
-	trimmed.StartsWith("let ") or Tokenizer(trimmed).Tokens(1) is "=" then trimmed.Substring(at + 3) else ""
+	trimmed.StartsWith("let ") or Tokenizer(trimmed).Tokens.Index("=") is 1 then trimmed.Substring(at + 3) else ""
 IsUsedLater(name Text, start Number) Boolean
 	Inlines(("Run", "\tLog(1)", "\t\ttotal")).IsUsedLater("total", 1)
 	Inlines(("Run", "\tLog(1)", "Other", "\ttotal")).IsUsedLater("total", 1) is false
