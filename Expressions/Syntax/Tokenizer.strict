@@ -6,16 +6,18 @@ constant LessThan = 60
 constant equalsSign = 61
 constant GreaterThan = 62
 constant lowercaseE = 101
+constant carriageReturn = 13
 constant wordCodes = Tokenizer("").Words
 Tokens Texts
 	Tokenizer("a + b").Tokens is ("a", "+", "b")
 	Tokenizer("Add(5, x.y)").Tokens is ("Add", "(", "5", ",", "x", ".", "y", ")")
 	Tokenizer("\"hi there\" + 1.5").Tokens is ("\"hi there\"", "+", "1.5")
 	Tokenizer("a >= -1").Tokens is ("a", ">=", "-", "1")
+	Tokenizer("\"a\"\r").Tokens is ("\"a\"")
 	mutable tokens = List(Mutable(Text))
 	mutable position = 0
 	for as long as position < line.Length
-		length = line.characters(position).number is Character.Space then 0 else TokenLength(position)
+		length = IsBlank(position) then 0 else TokenLength(position)
 		if length > 0
 			tokens.Add(line.Substring(position, length))
 		position = position + (length is 0 then 1 else length)
@@ -142,6 +144,10 @@ IsGrouped(tokens Texts) Boolean
 		if value is "(" then (index + 1 < tokens.Length then tokens(index + 1) is ")" else false) else false
 			return false
 	true
+IsBlank(position Number) Boolean
+	Tokenizer("a \r").IsBlank(1) and Tokenizer("a \r").IsBlank(2) and Tokenizer("a \r").IsBlank(0) is false
+	code = line.characters(position).number
+	code is Character.Space or code is carriageReturn
 Names Texts
 	Tokenizer("Number.Pi + x * Size").Names is ("Number", "Size")
 	Tokenizer("\"Not A Name\" + Size >= Other").Names is ("Size", "Other")
@@ -149,7 +155,7 @@ Names Texts
 	mutable position = 0
 	mutable isAfterDot = false
 	for as long as position < line.Length
-		length = line.characters(position).number is Character.Space then 0 else TokenLength(position)
+		length = IsBlank(position) then 0 else TokenLength(position)
 		if isAfterDot is false and IsName(position, length)
 			names.Add(line.Substring(position, length))
 		isAfterDot = length is 0 then isAfterDot else line.characters(position).number is Dot
