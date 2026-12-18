@@ -22,16 +22,18 @@ CollectEdited(key Text) Texts slow
 	Directory.Create(folder + "/obj") is not Error and File(near).Write("Go Number\n\tRuleDep.Go") is not Error
 	File(far).Write("Go Number\n\tRuleNear.Go") is not Error and File(Stamp(folder)).Write("strict.exe|0") is not Error
 	both.CollectEdited("strict.exe|0").Length is 0 and both.CollectEdited("strict.exe|1").Length is 0
-	both.CollectEdited(near + "|999") is (near, far) and both.CollectEdited(far + "|999") is (far)
+	File(Stamp(dep)).Write(older) is not Error and File(Stamp(near)).Write(older) is not Error
+	File(Stamp(far)).Write(older) is not Error
+	RuleQuarter(folder, (dep, near, far), both.known).CollectEdited(dep + "|1") is (dep, near, far)
+	File(Stamp(near)).Write(CompilerPrefix + near + "|2") is not Error and both.CollectEdited(far + "|3") is (far)
 	stored = File(Stamp(part))
 	diff = stored.Exists then key.Split("\n") - stored.ReadLines else List(Text)
-	mutable names = List(Mutable(Text))
 	for diff
 		if value.Split("|").First is not in stale
 			return List(Text)
-		names.Add(ResolveCheck.TypeName(value.Split("|").First))
 	for diff.Length is 0 then List(Text) else stale
-		if ResolveCheck.TypeName(value) is in names or (names - SourceFiles(".").Mention(value)).Length < names.Length
+		cause = Cause(value)
+		if cause.isOther or cause.changed.Length > 0 or cause.recorded.Length is 0
 			value
 Direct Texts slow
 	both.Forget((near, far)) is not Error

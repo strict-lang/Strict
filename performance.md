@@ -9,5 +9,5 @@ Tasks only, one line each: what to do next and why. Measurements go into [benchm
 - Game rules on the Strict VM, 2: `Minimum` and `Maximum` of a list of numbers run their Strict loop (6 %), `Number.Clamp` is a call with two comparisons (4 %): compute them like the hosted math functions.
 - Game rules on the Strict VM, 3: allocating and counting references are 20 % (`strict_gc_small` 9, `strict_rc_*` 11), a part goes away with 1, next are the argument list of each call (`Frame.Call`) and the `VmValue` of each number.
 - Records on the Strict VM (`strict run`): a copy with one changed member costs 2.3 us for 10 members and 3.8 us through a method, a vector operation through its method 4.7 us (`Vector2 + Vector2`) and 3.3 us (`Vector2 * Number`) while `Vector2(x, y)` alone is 1.05 us and a plain call 0.55 us: the rest is the call and the member reads of the method body.
-- A quarter of checks and tests per run, and the report of what expensive tests still catch alone: design in plan.md.
+- The report of what expensive tests still catch alone: plan.md.
 - Validators: what is left is parsing the bodies a third time for `ResolveCheck` (2 ms per file, its own inference) and the type of the same receiver in five checks of `FileCheck.MethodIssue` (about 3 % of `ResolveCheck`). Both save CPU, hardly any wall time.

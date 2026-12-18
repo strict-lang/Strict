@@ -73,7 +73,7 @@ Fresh(at Text, root Text, rules Texts, key Text) Number native
 	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0
 	File(stampDir + "/obj/First.strict.validated").ReadText is not "stale"
 	files = at.EndsWith(strictExtension) then List(Text) else Files(at)
-	near = files.Length > 1 then RuleQuarter(at, files).CollectEdited(key) else List(Text)
+	near = files.Length > 1 then RuleQuarter(at, files, cached).CollectEdited(key) else List(Text)
 	turned = RuleQuarter(at, near.Length > 0 then near else CollectOutdated(files, root, rules), cached).Choose(isTurning)
 	single = turned.chosen.Length is 1 then turned.chosen.First else at
 	isDue = files.Length < 1 or turned.chosen.Length > 0

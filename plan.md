@@ -20,7 +20,6 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
   - No list of failed files: a failure deletes the stored pass, so the file is unknown for every command and runs until it passes.
   - After a new `strict.exe` changed base files do not count as edits in other projects, else each would do everything again.
 - Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later. In 29 planted faults it did not happen.
-- Open: after an edit `check` validates only the edited files of that folder and those that name them, an issue that comes up in another file of the same folder waits for the next `strict.exe`. It was like that before the quarter.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
 - Built: `strict run Runtime/Cost/TestValue.strict <files>` (Runtime/README.md), the difference of two ordinary mutation runs with and without the line. Open: the list of all lines from 50 ms over all folders (needs RAM, and the install with b1156555, older versions judge comparisons with NaN wrongly), files whose mutation run takes 3 s or more, native tests.
