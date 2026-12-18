@@ -42,7 +42,8 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	if base.EndsWith(".test")
 		return
 	if isWeb
-		return Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
+		Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
+		return WasmImports.Prove(Parent + "/Release/Web/" + Label(BuildOutput.Deliver(base)))
 	if isReleased or isCrossing
 		NativePackage(isCrossing, isReleased)
 NativePackage(isCrossing Boolean, isReleased = false)

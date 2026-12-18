@@ -1,0 +1,63 @@
+has bytes Numbers
+constant header = (0, 97, 115, 109, 1, 0, 0, 0, 0, 2, 1, 120, 1, 1, 0)
+constant entries = (2, 18, 2, 1, 101, 2, 103, 111, 0, 129, 1, 1, 101, 4, 115, 116, 111, 112, 0, 0)
+constant Small = WasmImports(header + entries)
+constant idLimit = 128
+constant importSection = 2
+constant placed = "obj/output/WasmPlaced"
+constant isWritten = File(placed + ".wasm").Write(Small.bytes) is not Error and File(placed + ".js").Write("a={go:b}") is not Error
+Prove(base Text) slow
+	isWritten and WasmImports.Prove(placed) is Error("WebImportsMissing")
+	File(placed + ".js").Write("a={go:b, stop:c}") is not Error and WasmImports.Prove(placed) is not Error
+	missing = WasmImports(File(base + ".wasm").ReadBytes).Missing(File(base + ".js").ReadText)
+	if missing.Length > 0
+		logger.Log(base + ".js does not provide what " + base + ".wasm imports: " + Text.Combine(missing, ", "))
+		return Error("WebImportsMissing")
+Missing(script Text) Texts
+	Small.Missing("a={go:b,stop:c}").Length is 0
+	Small.Missing("a={logo:b,\"stop\":c}") is ("go")
+	Small.Missing("logo:1,go:2") is ("stop")
+	for Names
+		if IsProvided(value, script) is false
+			value
+IsProvided(name Text, script Text) Boolean
+	WasmImports.IsProvided("go", "logo:1\ngo:2")
+	WasmImports.IsProvided("go", "\"go\":1") and WasmImports.IsProvided("go", "a={go,b}") is false
+	WasmImports.IsProvided("go", "_go:1") is false and WasmImports.IsProvided("go", "go:1") is false
+	for (" ", "\n", "\t", ",", "{", "\"")
+		if (value + name + (value is "\"" then "\":" else ":")) is in script
+			return true
+	false
+Names Texts
+	Small.Names is ("go", "stop")
+	WasmImports(header).Names.Length is 0
+	start = Section(8)
+	start < 0 then List(Text) else Read(Next(start), Number(start))
+Read(start Number, count Number) Texts
+	Small.Read(18, 1) is ("go")
+	WasmImports((1, 101, 1, 109, 2)).Read(0, 1) is Error("ImportKindNotSupported: 2")
+	mutable names = List(Mutable(Text))
+	mutable at = start
+	for count
+		field = End(at)
+		kind = End(field)
+		if bytes(kind) is not 0
+			return Error("ImportKindNotSupported: " + bytes(kind))
+		names.Add(ByteEncoder(bytes).Spell(Next(field), Number(field)))
+		at = Next(kind + 1)
+	names
+Section(at Number) Number
+	Small.Section(8) is 17
+	WasmImports(header).Section(8) is -1
+	at >= bytes.Length then Number.NotFound else bytes(at) is importSection then Next(at + 1) else Section(End(at + 1))
+End(at Number) Number
+	Small.End(9) is 12
+	Next(at) + Number(at)
+Number(at Number) Number
+	Small.Number(24) is 129
+	Small.Number(9) is 2
+	bytes(at) < idLimit then bytes(at) else bytes(at) - idLimit + idLimit * Number(at + 1)
+Next(at Number) Number
+	Small.Next(24) is 26
+	Small.Next(9) is 10
+	bytes(at) < idLimit then at + 1 else Next(at + 1)

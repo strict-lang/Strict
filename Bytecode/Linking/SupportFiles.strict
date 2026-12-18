@@ -10,7 +10,6 @@ constant excludedFolders = buildExcluded + dataExcluded
 constant internalFolders = ("./Compiler/", "./Bytecode/", "./Expressions/", "./Runtime/", "./Validators/")
 constant externalSchemes = ("http://", "https://", "data:", "#", "?", "mailto:", "javascript:", "//")
 constant bodyStarts = ("if", "for", "return", "mutable", "let")
-constant attrPrefixes = ("src=\"", "href=\"", "src='", "href='")
 constant shellEnding = ".shell.html"
 constant htmlEnding = ".html"
 constant filesEnding = ".files"
@@ -18,7 +17,6 @@ constant strictEnding = ".strict"
 constant testEnding = ".test"
 constant objEnding = "/obj"
 constant constantPrefix = "constant "
-constant webFolder = "Web"
 constant probeDir = "obj/output/SupportProbe"
 constant probeApp = probeDir + "/WebApp"
 constant probeCode = (
@@ -67,10 +65,18 @@ Sources(root Text = TypeSource.Root) Texts slow
 	paths
 Targets(releaseFolder Text, root Text = TypeSource.Root) Texts slow
 	SupportFiles("Missing/App.test").Targets("Missing/Release/Windows").Length is 0
-	isWeb = Path(releaseFolder).FileName.text is webFolder
 	for Map(root)
-		if isWeb is false or value.Key.EndsWith(shellEnding) is false
+		if IsPlaced(releaseFolder, value.Key)
 			releaseFolder + "/" + value.Key
+IsPlaced(releaseFolder Text, file Text) Boolean
+	constant fun = SupportFiles("Games/obj/Fun")
+	constant web = "Games/Release/Web"
+	fun.IsPlaced(web, "Fun.js") is false and fun.IsPlaced(web, "Fun.html") is false
+	fun.IsPlaced(web, "Fun.wasm") is false and fun.IsPlaced(web, "Other.shell.html") is false
+	fun.IsPlaced(web, "Fun.css") and fun.IsPlaced(web, "Other.js") and fun.IsPlaced("Games/Release/Windows", "Fun.js")
+	name = Path(BuildOutput.Deliver(base)).FileName.text
+	isLinked = file.EndsWith(shellEnding) or file is in (name + htmlEnding, name + ".js", name + ".wasm")
+	Path(releaseFolder).FileName.text is not "Web" or isLinked is false
 Place(releaseFolder Text) slow
 	Directory.Create(probeDir + "/Out") is not Error
 	File(probeDir + "/Page.shell.html").Write("v1") is not Error
@@ -80,13 +86,12 @@ Place(releaseFolder Text) slow
 	File(probeDir + "/Page.shell.html").Write("v2") is not Error
 	SupportFiles(probeDir + "/Page", List(Text) + (probeDir + "/Page.strict")).Place(probeDir + "/Out") is not Error
 	File(probeDir + "/Out/Page.shell.html").ReadText is "v2"
-	isWeb = Path(releaseFolder).FileName.text is webFolder
 	for Map
 		target = releaseFolder + "/" + value.Key
 		sourceFile = File(value.Value)
 		targetFile = File(target)
 		isChanged = targetFile.Exists is false or targetFile.ReadBytes is not sourceFile.ReadBytes
-		if (isWeb is false or value.Key.EndsWith(shellEnding) is false) and sourceFile.Exists and isChanged
+		if IsPlaced(releaseFolder, value.Key) and sourceFile.Exists and isChanged
 			Directory.Create(Path(target).PathOnly.text)
 			targetFile.Write(sourceFile.ReadBytes)
 DirectEntries(stem Text, parent Text) Dictionary(Text, Text) slow
@@ -213,19 +218,12 @@ WithHtmlAssets(entries Dictionary(Text, Text), parent Text) Dictionary(Text, Tex
 	result
 HtmlLinks(html Text) Texts
 	SupportFiles.HtmlLinks("<link href=\"a.css\"><script src='ui/b.js?1'></script>") is ("a.css", "ui/b.js")
-	mutable found = List(Text)
-	for attrPrefixes
-		found = (found + LinksForAttribute(html, value)).Unique
-	found
-LinksForAttribute(html Text, prefix Text) Texts
-	SupportFiles.LinksForAttribute("<script src=\"ui/b.js?1\">", "src=\"") is ("ui/b.js")
-	quote = prefix.Substring(prefix.Length - 1)
-	parts = html.Split(prefix)
+	SupportFiles.HtmlLinks("<script src=\"ui/b.js?1\"><p class=\"c.css\"><img src='ui/b.js'>") is ("ui/b.js")
+	parts = html.Replace("'", "\"").Split("\"")
 	mutable found = List(Mutable(Text))
 	for Range(1, parts.Length)
-		part = parts(value)
-		end = part.IndexOf(quote)
-		cleaned = end > 0 then CleanAsset(part.Substring(0, end), true) else ""
-		if cleaned is not ""
+		before = parts(value - 1)
+		cleaned = before.EndsWith("src=") or before.EndsWith("href=") then CleanAsset(parts(value), true) else ""
+		if cleaned is not "" and cleaned is not in found
 			found.Add(cleaned)
 	found

@@ -4,13 +4,16 @@ constant FolderBase = "obj/output/WebCheck"
 constant HostedFile = "/WebTwice.strict"
 constant MainFile = "/WebTwiceApp.strict"
 constant CodeFile = "/native/WebTwice.c"
-constant pageFile = "/Release/Web/WebTwiceApp.html\""
 constant hostType = List(Text) + "Twice(number Number) Number"
 constant MainCode = ("has logger", "Run", "\tFile(\"kept.txt\").Write(File(\"Content/now.txt\").ReadText + \" \")", "\tlogger.Log(File(\"kept.txt\").ReadText + WebTwice.Twice(21))")
 constant stored = ("now.txt", "b.txt", "Songs/one two.ogg", "a.txt", "gone.txt", "Old/old.txt")
 constant listed = ("skip Content/Old/*", "later Content/b.txt", "later Content/Songs/*", "later Content/a.txt", "later Content/gone.txt")
 constant listFile = "/WebContent.txt"
+constant html = ".html"
+constant pageEnd = html + "\""
+constant pagePath = "/Release/Web/WebTwiceApp"
 constant hostCode = ("#include \"strict.h\"", "STRICT_EXPORT double WebTwice_Twice(double self, double number)", "{", "\treturn number * 2;", "}")
+constant randomCode = "emscripten_random() < 2 ? number * 2 : 0"
 constant printedText = "twice 42"
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
@@ -29,12 +32,21 @@ Try(folder Text, node Text) Text slow
 	first = Unrun(Build(folder), folder, node)
 	if first is not ""
 		return "WebProgram: " + first
-	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + pageFile, seconds)
+	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + pagePath + pageEnd, seconds)
 	if page.exitCode is not 0
 		return "LoadingPage: " + page.Output + page.error
 	Remove(folder)
 	again = Unrun(Build(folder), folder, node)
-	again is "" then Misname(folder) else "DeletedPart: " + again
+	if again is not ""
+		return "DeletedPart: " + again
+	Replace(folder)
+	changed = Unrun(Build(folder), folder, node)
+	changed is "" then Misname(folder) else "OldPageBesideSource: " + changed
+Replace(folder Text) slow
+	for (html, ".js")
+		File(folder + "/WebTwiceApp" + value).Write(File(folder + pagePath + value).ReadBytes)
+	imported = List(Text) + "#include <emscripten.h>" + hostCode
+	File(folder + CodeFile).Write(Text.Combine(imported, "\n").Replace("number * 2", randomCode))
 Misname(folder Text) Text slow
 	File(folder + listFile).Write(listed + "skip Content/Gone.txt")
 	File(folder + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
@@ -56,11 +68,11 @@ Remove(folder Text) slow
 	for Directory.Files(folder + "/obj", "*.o")
 		File(value).Delete
 	File(folder + "/native/WebTwice.web.o").Delete
-	File(folder + "/Release/Web/WebTwiceApp.html").Delete
+	File(folder + pagePath + html).Delete
 Unrun(built ProcessResult, folder Text, node Text) Text slow
 	if built.exitCode is not 0
 		return built.Output + built.error
-	ran = Process.RunTool(node, "Compiler/Checks/WebProgram.js \"" + folder + pageFile, seconds)
+	ran = Process.RunTool(node, "Compiler/Checks/WebProgram.js \"" + folder + pagePath + pageEnd, seconds)
 	ran.exitCode is 0 and printedText is in ran.Output then "" else "got " + ran.Output + ran.error
 Hidden(built ProcessResult, named Text) Text
 	CheckWeb.Hidden(ProcessResult(1, "native/WebTwice.c:4:19: error: expected ;", ""), "WebTwice.c:4:") is ""
