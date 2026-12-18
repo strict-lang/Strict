@@ -24,6 +24,7 @@ constant Getting = Overloads(
 )
 constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-element list, index a let of it"
 constant Opening = "List("
+constant Mapping = "Dictionary("
 constant mutating = "Mutable("
 constant Plain = (TypeName.Boolean, TypeName.Number, TypeName.Text)
 IsWidened(argument Text, declared Text) Boolean
@@ -61,13 +62,30 @@ IsMixing(argument Text, parameter Text) Boolean
 	(Scaling.IsMixing(mixed, "List(Number or Text)") or Scaling.IsMixing(mixed, "Generics")) is false
 	(Scaling.IsMixing("List(Byte, Number)", "Numbers") or Scaling.IsMixing("List(Number)", "Texts")) is false
 	Scaling.IsMixing(mixed, "List(Number, Text)") is false
+	constant counts = "Dictionary(Text, Number)"
+	Scaling.IsMixing("Dictionary(Text, Text)", counts) and Scaling.IsMixing("Dictionary(Number, Number)", counts)
+	Scaling.IsMixing("Dictionary(Text, List(Number, Text))", "Dictionary(Text, Numbers)")
+	(Scaling.IsMixing(counts, counts) or Scaling.IsMixing(counts, "Dictionary(Text, Number or Text)")) is false
+	if argument.StartsWith(Mapping) and parameter.StartsWith(Mapping)
+		return IsUnlike(argument, parameter)
 	wanted = Unwrap(parameter)
 	held = argument.StartsWith(Opening) then Unwrap(argument) else List(Text)
 	first = wanted.Length is 1 then wanted.First else ""
 	element = first.StartsWith(mutating) then first.Substring(8, first.Length - 9) else first
 	for wanted.Length is 1 then held else List(Text)
-		isWrong = held.Length > 1 and value is in Plain and element is in Plain and value is not element
-		if isWrong or IsMixing(value, element)
+		if held.Length > 1 and IsOther(value, element) or IsMixing(value, element)
+			return true
+	false
+IsOther(type Text, wanted Text) Boolean
+	Scaling.IsOther("Text", "Number") and Scaling.IsOther("Number", "Number") is false
+	(Scaling.IsOther("Count", "Number") or Scaling.IsOther("Text", TypeName.Generic)) is false
+	type is in Plain and wanted is in Plain and type is not wanted
+IsUnlike(argument Text, parameter Text) Boolean
+	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Number)")
+	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Text)") is false
+	wanted = Instantiation(types).Arguments(parameter)
+	for Instantiation(types).Arguments(argument)
+		if index < wanted.Length and (IsOther(value, wanted(index)) or IsMixing(value, wanted(index)))
 			return true
 	false
 Unwrap(type Text) Texts
@@ -97,17 +115,29 @@ IsUnmapped(argument Text, parameter Text) Boolean
 	Scaling.IsUnmapped(TypeName.Any, mapped) is false and Scaling.IsUnmapped("", mapped) is false
 	Scaling.IsUnmapped(TypeName.Text, TypeName.Text) is false
 	isOpen = argument.StartsWith("Dictionary") or argument is in ("Error", TypeName.Any, TypeName.Generic)
-	if parameter.StartsWith("Dictionary(") is false or isOpen or parameter is in types.MembersOf(argument).types
+	if parameter.StartsWith(Mapping) is false or isOpen or parameter is in types.MembersOf(argument).types
 		return false
 	argument is in (TypeName.Boolean, TypeName.Number, TypeName.Text) or IsList(argument) or types.IsKnown(argument)
 ReplaceGeneric(instance Text, found Texts) Texts
 	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + TypeName.Generic) is ("Number")
-	Scaling.ReplaceGeneric("Dictionary(Text, Number)", ("Generic", "Generic")) is ("Generic", "Generic")
+	constant pair = (TypeName.Generic, TypeName.Generic)
+	Scaling.ReplaceGeneric("Dictionary(Text, Number)", pair) is ("Text", "Number")
+	Scaling.ReplaceGeneric("Dictionary(Text, List(Numbers))", List(Text) + TypeName.Generic) is ("Text")
+	Scaling.ReplaceGeneric("Dictionary(Generic, Unknown)", pair) is pair
+	Scaling.ReplaceGeneric("List(Text, Number)", pair) is pair
+	if instance.StartsWith(Mapping)
+		return Map(Instantiation(types).Arguments(instance), found)
 	if TypeName.Generic is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
 		return found
 	raw = instance.StartsWith(Opening) then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
 	element = raw.StartsWith(mutating) and raw.EndsWith(")") then raw.Substring(8, raw.Length - 9) else raw
-	if element is in ("", "Unknown", TypeName.Generic, "Generics")
-		return found
+	Map(List(Text) + element, found)
+Map(elements Texts, found Texts) Texts
+	Scaling.Map(("Text", "Number"), ("Generic", "Generic")) is ("Text", "Number")
+	Scaling.Map(("Text", "Number"), ("Count", "Generic")) is ("Count", "Number")
+	Scaling.Map(("", "Unknown"), ("Generic", "Generic")) is ("Generic", "Generic")
+	Scaling.Map(List(Text) + "Text", ("Generic", "Generic")) is ("Text", "Text")
 	for found
-		value is TypeName.Generic then element else value
+		element = index < elements.Length then elements(index) else elements.Last
+		isOpen = element is in ("", "Unknown", TypeName.Generic, "Generics", TypeName.Any)
+		value is TypeName.Generic and isOpen is false then element else value
