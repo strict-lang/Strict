@@ -62,6 +62,10 @@ At(entry InstructionEntry) Number
 	Ones.At(PayloadDecoder.Ones.entry) is 1 and Ones.At(Stored) is 0
 	Ones.At(InstructionEntry.LoadNumber(0, 7)) is -1 and Ones.At(InstructionEntry.Return(6)) is -1
 	Ones.At(InstructionEntry(InstructionType.Return, List(Text), List(Number))) is -1
+	Ones.At(PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).Decoded) is 1
 	isLoad = entry.kind is InstructionType.LoadConstantToRegister
 	at = isLoad then 1 else (entry.kind is InstructionType.StoreConstantToVariable then 0 else -1)
-	at < 0 then Number.NotFound else (entry.payload(at) is in (3, 6) then at else Number.NotFound)
+	if at < 0
+		return at
+	isLarge = entry.payload(at) is 1 and VmValue.IsSmall(entry.payload(at + 1)) is false
+	isLarge or entry.payload(at) is in (3, 6) then at else Number.NotFound

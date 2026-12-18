@@ -1118,6 +1118,7 @@
   ^done:
     return
   }
+  // the slots a frame writes into: the given list when nothing else holds it, else a copy (ListCodegen.IsNew relies on it)
   func.func private @strict_frameslots_root(%self: f64, %slots: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %rootedFlag = arith.constant 256 : i16
@@ -1131,13 +1132,13 @@
     %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
     %isStart = arith.cmpi eq, %located#1, %object : i64
     %own = arith.andi %found, %isStart : i1
-    cf.cond_br %own, ^checkFlags, ^done
+    cf.cond_br %own, ^checkFlags, ^clone
   ^checkFlags:
     %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %old = llvm.load %flags : !llvm.ptr -> i16
     %rootedBits = arith.andi %old, %rootedFlag : i16
     %alreadyRooted = arith.cmpi ne, %rootedBits, %noFlags : i16
-    cf.cond_br %alreadyRooted, ^done, ^checkInPlace
+    cf.cond_br %alreadyRooted, ^clone, ^checkInPlace
   ^checkInPlace:
     %unshared = func.call @strict_rc_unshared(%slots) : (f64) -> i1
     cf.cond_br %unshared, ^checkLayout, ^clone
@@ -1177,8 +1178,6 @@
     %rooted = arith.constant true
     %copy = func.call @strict_list_clone(%slots, %zero, %rooted) : (f64, f64, i1) -> f64
     return %copy : f64
-  ^done:
-    return %slots : f64
   }
   func.func private @strict_rc_rooted(%list: f64) -> i1 {
     %rootedFlag = arith.constant 256 : i16

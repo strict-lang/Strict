@@ -97,7 +97,9 @@ Comparable(operand VmValue) VmValue
 	Comparable(Wrapped).kind is TypeName.List and Comparable(VmValue("A(B)", 0, "", List(VmValue))).kind is "A(B)"
 	compared = operand.kind is "Strict/ErrorWithValue" then operand.items.First else operand
 	if compared.kind is strictError
-		return VmValue.OfError(compared.items.First.text)
+		isBare = compared.items.Length is 2 and compared.items.Last.items.Length is 0
+		isNamed = isBare and compared.items.First.kind is TypeName.Text
+		return isNamed then compared else VmValue.OfError(compared.items.First.text)
 	if compared.items.Length is 1 and compared.kind is not in valueKinds
 		return Comparable(compared.items.First)
 	open = compared.items.Length is 0 then -1 else compared.kind.IndexOf("(")

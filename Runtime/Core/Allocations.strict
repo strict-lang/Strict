@@ -3,6 +3,10 @@ OfNumber(amount Number) Number
 	Allocations.OfNumber(7) < Allocations.OfNumber(2000)
 	earlier = Process.Executed(5)
 	VmValue.OfNumber(amount).number is amount then Process.Executed(5) else earlier
+Comparing(error VmValue) Number
+	Allocations.Comparing(VmValue.AnyError) < Allocations.Comparing(VmValue.Failed)
+	earlier = Process.Executed(5)
+	Operations.Comparable(error).kind is "" then earlier else Process.Executed(5)
 InThreads(count Number) Number native
 	Allocations.InThreads(200000) >= 400000
 	earlier = Process.Executed(5)

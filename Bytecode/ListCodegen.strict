@@ -158,8 +158,11 @@ IsNew(node Node) Boolean
 	Plain.IsNew(Node(NodeKind.Call, "List", ValueCodegen.One))
 	Plain.IsNew(Node(NodeKind.Call, "B", ValueCodegen.One)) is false
 	Plain.IsNew(Node(NodeKind.Member, "List", ValueCodegen.One)) is false
+	Plain.IsNew(BodyParser("Run", "\tlet slots = FrameSlots.Root(values)").Block(1, 1).children(0).children.Last)
 	if node.Kind is NodeKind.Binary
 		return node.text is "+" then IsNew(node.children(0)) else node.text is not in ("to", Keyword.Then, Keyword.Else)
+	if node.Kind is NodeKind.MethodCall
+		return node.text is "Root" and node.children(0).text is "FrameSlots"
 	node.Kind is NodeKind.List and node.IsLiteral is false or node.Kind is NodeKind.Call and node.text is "List"
 Disown(node Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.Disown(BodyParser("Run", "\tvalues.Add(1)").Block(1, 1), Owned, false).Owns("values")
