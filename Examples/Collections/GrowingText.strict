@@ -1,0 +1,43 @@
+has separator Text
+Lines(count Number) Text
+	GrowingText(",").Lines(2) is "0,a\n1,a\n"
+	GrowingText(",").Lines(0) is ""
+	GrowingText(",").Lines(300).Length is 1690
+	mutable text = ""
+	for count
+		text = text + index + separator + "a" + "\n"
+	text
+Nest(count Number) Text
+	GrowingText(",").Nest(2) is "00,01,;10,11,;"
+	mutable text = ""
+	for count
+		for count
+			text = text + outer.index + index + separator
+		text = text + ";"
+	text
+Limit(count Number) Text
+	GrowingText(",").Limit(9) is "..."
+	mutable text = ""
+	for count
+		if text.Length < 3
+			text = text + "."
+	text
+Until(letters Text, last Text) Text
+	GrowingText(",").Until("abc", "b") is "found"
+	GrowingText(",").Until("abc", "x") is "abc"
+	mutable text = ""
+	for letters
+		text = text + value
+		if (value to Text) is last
+			return "found"
+	text
+Halves(numbers Numbers) Text
+	GrowingText(",").Halves((2, 4)) is "1,2,"
+	GrowingText(",").Halves((2, 3)) is Error("OddNumber: 3")
+	mutable text = ""
+	for numbers
+		text = text + Half(value) + separator
+	text
+Half(number Number) Number
+	GrowingText(",").Half(4) is 2
+	number % 2 is 0 then number / 2 else Error("OddNumber: " + number)

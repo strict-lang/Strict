@@ -20,9 +20,10 @@ Result(kind Number, left VmValue, right VmValue) VmValue
 	Result(InstructionType.Divide, OneTwo, VmValue.OfList(List(VmValue) + VmValue.OfNumber(2))).items.Last.number is 1
 	Result(InstructionType.Divide, VmValue.OfList(List(VmValue) + VmValue.OfNumber(2)), OneTwo).Length is 2
 	Result(InstructionType.NotEqual, VmValue.OfText("a"), VmValue.OfText("b")).IsTrue
+	Result(TextGrowth.Collect, VmValue.OfText("a"), VmValue.OfNumber(1)) is TextPieces.Two
 	if kind > InstructionType.ArithmeticSeparator
 		return VmValue.OfBoolean(IsComparison(kind, left, right))
-	Calculate(kind, left, right)
+	kind > InstructionType.Power then TextPieces.Step(kind, left, right) else Calculate(kind, left, right)
 IsComparison(kind Number, left VmValue, right VmValue) Boolean
 	IsComparison(InstructionType.GreaterThan, VmValue.OfNumber(3), VmValue.OfNumber(1))
 	IsComparison(InstructionType.Equal, VmValue.OfText("a"), VmValue.OfText("a"))

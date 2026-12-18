@@ -1,0 +1,137 @@
+has method MethodEntry
+has names Texts
+constant Collect = InstructionType.Power + 1
+constant Join = Collect + 1
+constant start = InstructionEntry(InstructionEntry.LoadText(0, ""), payload = (-2, 4, -1))
+constant begin = InstructionEntry.LoopBegin(0, -1)
+constant append = InstructionEntry.Binary(InstructionType.Add, (-2, 0, -2))
+constant doubled = InstructionEntry.Binary(InstructionType.Add, (-2, -2, -2))
+constant end = InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+constant back = InstructionEntry.Return(-2)
+constant head = InstructionEntry.Binary(InstructionType.Add, (-2, 0, 1))
+constant tail = InstructionEntry.Binary(InstructionType.Add, (1, 2, -2))
+constant load = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "b")
+constant typed = MemberEntry("a", "Strict/Text", List(InstructionEntry), false)
+constant Growing = TextGrowth.Of((start, begin, append, end, back))
+constant Chained = TextGrowth.Of((start, begin, head, load, tail, end, back))
+constant Read = TextGrowth.Of((start, begin, append, InstructionEntry.Named(InstructionType.IndexCall, 2, "a"), end, back))
+constant Kept = TextGrowth.Of((start, begin, head, tail, InstructionEntry.Return(1), end, back))
+constant Nested = TextGrowth.Of((start, begin, begin, append, end, append, end, back))
+constant Restarted = TextGrowth.Of((begin, start, begin, append, end, InstructionEntry.Return(-2), end))
+Of(instructions List(InstructionEntry)) TextGrowth
+	TextGrowth.Of(List(InstructionEntry) + start).names.Length is 8
+	TextGrowth(MethodEntry("Run", List(MemberEntry), "None", instructions), SlotReads.First)
+Collected MethodEntry
+	Growing.Collected.instructions.Length is 6 and Growing.Collected.instructions(2).kind is Collect
+	Growing.Collected.instructions(4) is InstructionEntry.Binary(Join, (-2, -2, -2))
+	Chained.Collected.instructions(2).payload is (3, -2, 0, -2)
+	Chained.Collected.instructions(4).payload is (3, -2, 2, -2)
+	Read.Collected.instructions is Read.method.instructions and Kept.Collected.instructions is Kept.method.instructions
+	Nested.Collected.instructions.Length is 9 and Nested.Collected.instructions(7).kind is Join
+	Restarted.Collected.instructions.Length is 8 and Restarted.Collected.instructions(5).kind is Join
+	mutable grown = method
+	for Starts
+		grown = TextGrowth(grown, names).Grow(value)
+	grown
+Starts Numbers
+	Growing.Starts is (-2) and Restarted.Starts.Length is 1
+	TextGrowth(MethodEntry(Growing.method, parameters = List(MemberEntry) + typed), Growing.names).Starts.Length is 0
+	mutable found = List(Mutable(Number))
+	for method.instructions
+		slot = Start(value)
+		if slot < 0 and slot is not in found and names(slot) is not in method.ParameterNames
+			found.Add(slot)
+	found
+Start(entry InstructionEntry) Number
+	Growing.Start(start) is -2 and Growing.Start(InstructionEntry.LoadText(0, "")) is 0
+	Growing.Start(MethodCodegen.StoreConstant(InstructionEntry.LoadText(0, "x"), "b")) is -1
+	Growing.Start(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 7), "b")) is 0
+	constant text = 4
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return entry.payload(1) is text then entry.payload.First else 0
+	isStart = entry.kind is InstructionType.StoreConstantToVariable and entry.payload.First is text
+	isStart then Reads.Slot(entry.texts.Last) - names.Length else 0
+Grow(slot Number) MethodEntry
+	Growing.Grow(-2) is Growing.Collected and Growing.Grow(-1) is Growing.method
+	members = Members(slot)
+	mutable steps = List(Mutable(InstructionEntry))
+	mutable closing = -1
+	for method.instructions
+		if index > closing and value.kind is InstructionType.LoopBegin
+			closing = IsAlone(slot, index, members) then method.LoopEndOf(index) else closing
+		steps.Add(index <= closing and members(index) is 1 then Collecting(value, slot) else value)
+		if index is closing
+			steps.Add(InstructionEntry.Binary(Join, (slot, slot, slot)))
+	MethodEntry(method, instructions = steps)
+Collecting(entry InstructionEntry, slot Number) InstructionEntry
+	Growing.Collecting(tail, -2).payload is (3, -2, 2, -2)
+	mutable payload = entry.payload
+	payload(1) = slot
+	payload(3) = slot
+	InstructionEntry(entry, kind = Collect, payload = payload)
+Members(slot Number) Numbers
+	Growing.Members(-2) is (0, 0, 1, 0, 0) and Chained.Members(-2) is (0, 0, 1, 0, 1, 0, 0)
+	Kept.Members(-2) is (0, 0, 0, 0, 0, 0, 0)
+	mutable places = List(Number)
+	for method.instructions
+		places = places + (Loads.Write(value) is slot then Chain(index, slot) else List(Number))
+	for method.instructions
+		index is in places then 1 else 0
+Chain(at Number, slot Number) Numbers
+	Growing.Chain(2, -2) is (2) and Chained.Chain(4, -2) is (2, 4) and Kept.Chain(3, -2).Length is 0
+	TextGrowth.Of(List(InstructionEntry) + doubled).Chain(0, -2).Length is 0
+	entry = method.instructions(at)
+	if entry.kind is not InstructionType.Add or entry.payload(2) is slot
+		return List(Number)
+	if entry.payload(1) is slot
+		return List(Number) + at
+	writer = Writer(at, entry.payload(1))
+	earlier = writer < 0 then List(Number) else Chain(writer, slot)
+	earlier.Length is 0 then earlier else earlier + at
+Writer(at Number, register Number) Number
+	Chained.Writer(4, 1) is 2 and Chained.Writer(4, 0) is -1 and Chained.Writer(4, -1) is -1
+	Kept.Writer(3, 1) is -1
+	isUnread = StepJoins(Reads, List(Number)).IsUnread(at, register)
+	for register < 0 or isUnread is false then 0 else at
+		earlier = method.instructions(at - 1 - index)
+		if Loads.Write(earlier) is register
+			return at - 1 - index
+		if register is in Loads.Reads(earlier) or IsLeaving(earlier)
+			return Number.NotFound
+	Number.NotFound
+IsLeaving(entry InstructionEntry) Boolean
+	Growing.IsLeaving(begin) and Growing.IsLeaving(append) is false
+	Growing.IsLeaving(InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0)) is false
+	Growing.IsLeaving(InstructionEntry(InstructionType.CheckError, "tested", (0, 7)))
+	if entry.kind is InstructionType.CheckError
+		return entry.texts.Length > 0
+	entry.kind >= InstructionType.Return and entry.kind <= InstructionType.JumpToIdIfTrue
+IsAlone(slot Number, at Number, members Numbers) Boolean
+	Growing.IsAlone(-2, 1, (0, 0, 1, 0, 0)) and Growing.IsAlone(-2, 1, (0, 0, 0, 0, 0)) is false
+	Read.IsAlone(-2, 1, Read.Members(-2)) is false
+	mutable isGrown = false
+	for Range(at + 1, method.LoopEndOf(at))
+		if members(value) is 1
+			isGrown = true
+		else if IsNamed(method.instructions(value), slot)
+			return false
+	isGrown
+IsNamed(entry InstructionEntry, slot Number) Boolean
+	Growing.IsNamed(append, -2) and Growing.IsNamed(append, 0) and Growing.IsNamed(append, -1) is false
+	Growing.IsNamed(load, -1) and Growing.IsNamed(load, -2) is false and Growing.IsNamed(end, -1) is false
+	Growing.IsNamed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "list(a)"), -2)
+	isWritten = Loads.WritePosition(entry) >= 0 and Loads.Write(entry) is slot
+	if isWritten or slot is in Loads.Reads(entry)
+		return true
+	isOperator = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
+	isPlain = entry.kind is in (InstructionType.Invoke, InstructionType.FieldLoad, InstructionType.LoadConstantToRegister)
+	for isOperator or isPlain then List(Text) else entry.texts
+		if names(slot) is in value
+			return true
+	false
+Loads LoadReuse
+	Growing.Loads.Write(append) is -2
+	LoadReuse(method.instructions)
+Reads SlotReads
+	Growing.Reads.Slot("a") is 6
+	SlotReads(method, names, List(MemberEntry))

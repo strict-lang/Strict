@@ -1,0 +1,22 @@
+constant Kind = "$Pieces"
+constant Two = VmValue(Kind, 0, "", (VmValue.OfText("a"), VmValue.OfNumber(1)))
+Step(kind Number, left VmValue, right VmValue) VmValue
+	TextPieces.Step(TextGrowth.Collect, VmValue.OfText("a"), VmValue.OfNumber(1)) is Two
+	TextPieces.Step(TextGrowth.Join, Two, Two).text is "a1"
+	kind is TextGrowth.Join then Join(left) else Collect(left, right)
+Collect(left VmValue, right VmValue) VmValue
+	TextPieces.Collect(Two, VmValue.OfText("b")).items.Length is 3
+	TextPieces.Collect(Two, Operations.OneTwo).Length is 3
+	TextPieces.Collect(VmValue.OfNumber(1), VmValue.OfNumber(2)).number is 3
+	if left.kind is not in (Kind, TypeName.Text) or right.kind is TypeName.List
+		return Operations.Add(Join(left), right)
+	VmValue(Kind, 0, "", left.kind is Kind then left.items + right else (left, right))
+Join(pieces VmValue) VmValue
+	TextPieces.Join(Two).text is "a1" and TextPieces.Join(Two).kind is TypeName.Text
+	TextPieces.Join(VmValue.OfNumber(3)).number is 3
+	if pieces.kind is not Kind
+		return pieces
+	mutable joined = ""
+	for pieces.items
+		joined = joined + (value to Text)
+	VmValue.OfText(joined)

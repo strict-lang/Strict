@@ -18,8 +18,9 @@ Chosen(method MethodEntry, names Texts, type TypeEntry) MethodEntry
 	constant members = TypeEntry("T", List(MemberEntry), List(MethodEntry))
 	StepJoins.Chosen(SlotReads.Adding.method, SlotReads.First, members).instructions.Length is 2
 	StepJoins.Chosen(Adding.slots.method, SlotReads.First, members).instructions is Adding.Joined.instructions
+	StepJoins.Chosen(TextGrowth.Chained.method, SlotReads.First, members).instructions.Length is 7
 	reads = SlotReads(method, names, type.members)
-	StepJoins(SlotReads(reads.Reduced, names, type.members), reads.Merged).Joined
+	TextGrowth(StepJoins(SlotReads(reads.Reduced, names, type.members), reads.Merged).Joined, names).Collected
 Joined MethodEntry
 	Adding.Joined.instructions.Length is 2 and Adding.Joined.instructions.First is readValue
 	Adding.Joined.instructions.Last.payload is (3, 0, 1, -2, 1, 7)
