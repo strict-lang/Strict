@@ -1,13 +1,14 @@
 # Which tests are needed, and a quarter per run (2026-12-18, design, nothing built yet)
 Measured in benchmarks.md (2026-12-18). What decides the design: the test lines are 6 % of the time a file takes, the rest is starting, linking and caching per file. The way to save is to visit fewer files, not fewer lines of each file.
 
-## Stored verdicts that go stale only for what a file used (design, not built, comes before the quarter)
+## Stored verdicts that go stale only for what a file used (agreed 2026-12-18, build it before the quarter)
 - Today one changed byte in any file reached makes a verdict stale. Replaying the commits of 14 days: tests 135 files per commit, 43 when only used methods count; validation 184, 27 to 39.
 - Tests: next to the stamp of each source the `.strictbinary` keeps the names the linked result used of it and one hash over them: each linked method with its header and body (without its leading tests), the constants and members those name (followed inside the file), and all `has` lines. When a stamp differs the source is split into blocks once (Memo) and the hash is made again. The same hash: the verdict stays valid and the new stamp is written.
 - Validation: the same with the resolved interface of `TypeInference` (types of members, constants, returns and parameters, so a type that changed over another file counts too) and the facts the rules take from bodies: input or output, sure, mutating, used outside. Only names the file itself mentions count.
 - Must make it stale, each a test written first: changed signature; changed constant, also over a second constant; changed body of a called and of an indirectly called method; changed or new member; new overload of a used name; new or removed `from`, `to`, `in`, `for` or operator; a new type that takes over a used name; a new type that implements a used trait; a body that becomes an input, mutating or no longer sure (validation); another strict.exe.
+- Also stale, each with its test: changed default of a parameter or member; a type that moves to another folder or package or takes over a short name; a removed or renamed file; a changed file the tests read; a changed rule file or RuleExceptions.txt; a rule that looks across files (cycles, unused, repeated text); a method reached only through a trait or a function passed as value; a result reused at compile time. Where it is unclear what a file used it is stale.
 - Must stay valid: changed tests or body of a method that is not used, a new unused method, a moved method.
-- Proof before it is used: for a day every verdict that would be kept is also computed again, a difference is an error (`STRICT_VERDICT_CHECK=1`), then replay 50 old commits both ways.
+- Proof: it first only computes both and reports. One day of normal work and 50 replayed commits with 0 differences before it decides anything. The replay reads old versions out of git into obj as plain files (no checkout, no clone) and cleans up. `full`, the install gate and CI leave it out until it held for a week.
 - With it few files are left to rotate. Then the quarter is worth it only for the expensive parts and after a new strict.exe.
 
 ## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)

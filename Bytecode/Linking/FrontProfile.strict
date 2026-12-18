@@ -2,6 +2,7 @@ constant Logged = (Linker.Counted, TypeEntry.HelloLogger)
 constant Running = TypeCodegen("Strict/A", ("Run Number", "\t1"), ValueCodegen.NoTypes, List(Text))
 constant Emptied = MethodEntry(MethodEntry.GoRun, instructions = List(InstructionEntry))
 constant Tested = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry))
+constant evenEntry = TestCodegen.Even.Entry
 constant prePath = "obj/output/Pre"
 constant preSource = "./obj/output/PreSelf.strict"
 constant preLines = ("has item PreSelf", "Self PreSelf", "\titem")
@@ -21,10 +22,10 @@ Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept
 	Phases.Report("Frontend / main codegen (" + entry.methods.Length + " methods)", started)
 	entry
 CachedEntry(codegen TestCodegen, cached TypeEntry, givenTests = List(MethodEntry), tried = List(Text)) TypeEntry
-	FrontProfile.CachedEntry(TestCodegen.Even, BinaryLinks.Unknown) is TestCodegen.Even.Entry
-	FrontProfile.CachedEntry(TestCodegen.Even, TestCodegen.Even.types.Entry) is TestCodegen.Even.Entry
+	FrontProfile.CachedEntry(TestCodegen.Even, BinaryLinks.Unknown) is evenEntry
+	FrontProfile.CachedEntry(TestCodegen.Even, TestCodegen.Even.types.Entry) is evenEntry
 	constant emptyEven = TypeEntry("Strict/Even", List(MemberEntry), List(MethodEntry))
-	FrontProfile.CachedEntry(TestCodegen.Even, emptyEven) is TestCodegen.Even.Entry
+	FrontProfile.CachedEntry(TestCodegen.Even, emptyEven) is evenEntry
 	if cached.Name is ""
 		return codegen.Entry
 	tests = givenTests.Length > 0 then givenTests else (codegen.kept.Length > 0 then codegen.kept else codegen.Tests)

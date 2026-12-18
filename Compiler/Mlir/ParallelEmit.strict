@@ -19,6 +19,8 @@ constant Byting = ParallelEmit(
 	2
 )
 constant Doubling = ParallelEmit(StepFacts.Doubling, 2)
+constant wired = BodyWiring.Parallel(Doubling)
+constant wiredLines = Text.Combine(wired.Iterated)
 constant Timing = ParallelEmit(StepFacts.Timing, 2)
 constant Randomizing = ParallelEmit(EmitFunction(Timing.function, method = MethodEntry(StepFacts.Timed, instructions = StepFacts.ValueLoop + randomCall + StepFacts.WrittenLoopEnd)), 2)
 constant Held = ParallelEmit(EmitFunction(Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 2))), 2)
@@ -138,7 +140,7 @@ Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	Memory.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")
 Outlined Texts
-	BodyWiring.Parallel(Doubling).Outlined.First is "  func.func private @Rows_Doubled_1_loop2" + Signature
+	wired.Outlined.First is "  func.func private @Rows_Doubled_1_loop2" + Signature
 	Timing.Outlined.Length is 0
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
@@ -146,7 +148,7 @@ Outlined Texts
 			lines = lines + ParallelEmit(function, index).Child + WholeChild(function, index).Lines
 	lines
 Child Texts
-	BodyWiring.Parallel(Doubling).Child.Last is "  }"
+	wired.Child.Last is "  }"
 	header = "  func.func private @" + function.Symbol + loopText + position + Signature
 	count = function.Parameters.Length
 	allocated = function.body.Allocate(function)
@@ -164,10 +166,10 @@ Restore(first Number, limit Number) Texts
 		lines = lines + address + (indent + target + " = llvm.load " + Temp("qa" + value) + " : !llvm.ptr -> f64") + stored
 	lines
 Iterated Texts
-	Text.Combine(BodyWiring.Parallel(Doubling).Iterated).IndexOf("cf.br ^loop2child(%from : i64)") > 0
+	wiredLines.IndexOf("cf.br ^loop2child(%from : i64)") > 0
 	Text.Combine(BodyWiring.Parallel(Byting).Iterated).IndexOf("@strict_list_data(%t2rv)") > 0
-	Text.Combine(BodyWiring.Parallel(Doubling).Iterated).IndexOf("%t2g = llvm.load %t2ep") > 0
-	Text.Combine(BodyWiring.Parallel(Doubling).Iterated).IndexOf("  ^fhloop2packed:") > 0
+	wiredLines.IndexOf("%t2g = llvm.load %t2ep") > 0
+	wiredLines.IndexOf("  ^fhloop2packed:") > 0
 	loops = EmitLoops(function, position, true)
 	entry = function.method.instructions(position)
 	frame = LoopFrame(loops.function, loops.position)
@@ -197,7 +199,7 @@ Next Texts
 	(List(Text) + next + ("    cf.br " + label + "(" + Temp("kn") + " : i64)")) + tail + ("    return %zero : f64")
 Body Texts
 	Text.Combine(ParallelEmit(BodyWiring.Given, 2).Body).IndexOf("@strict_item_holed(%t2ri, %t2ki, %t2hg)") > 0
-	BodyWiring.Parallel(Doubling).Body.Last.StartsWith("    llvm.store %t5e, %t5p")
+	wired.Body.Last.StartsWith("    llvm.store %t5e, %t5p")
 	BodyWiring.Parallel(Trailing).Body.Last is "  ^bb7:"
 	given = GivenSlot(function, position)
 	early = ParallelEarly(function, position)
