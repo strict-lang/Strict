@@ -79,6 +79,8 @@ Judge(stored Texts, head Texts, print Text, failed Number) Text
 	predicted = stored(2) is head(2) then Kept else "stale"
 	predicted + (failed is 0 then " passed" else " failed") + (changed is "" then " same" else " other " + changed)
 Note(types List(TypeEntry), failed Number)
+	Logging.cache.Save(tested) is not Error and Logging.Note(first, 1) is not Error
+	File(Logging.cache.Path).Exists is false
 	VerdictLog(Logging, isLogging = false).Note(first, 1) is not Error
 	isLogged and Logging.Note(first, 0) is not Error and File(Logging.Path).ReadLines.Last is "kept passed same"
 	isLogged and Logging.Note(List(TypeEntry) + shifted, 1) is not Error
@@ -87,8 +89,11 @@ Note(types List(TypeEntry), failed Number)
 		stored = File(Path).ReadLines
 		judged = stored.Length < headLength then "" else Judge(stored, Head(stored(3)), Print(types), failed)
 		File(Path).Write((failed > 0 then Fail(stored) else stored) + (judged is "" then List(Text) else List(Text) + judged))
+	if failed > 0 and File(cache.Path).Exists
+		File(cache.Path).Delete
 IsKept Boolean
-	isLogged and Logging.Renew(first) is not Error and Deciding.IsKept and Logging.IsKept is false
+	isLogged and Logging.cache.Save(packed) is not Error
+	Logging.Renew(first) is not Error and Deciding.IsKept and Logging.IsKept is false
 	FileUse.Single.IsWritten(spare + "7") and Deciding.IsKept
 	FileUse.Single.IsWritten("Give Number\n	2") and Deciding.IsKept is false
 	FileUse.Single.IsWritten(spare + "7") and Deciding.IsKept

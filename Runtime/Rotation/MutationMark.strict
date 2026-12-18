@@ -1,0 +1,17 @@
+has path Text
+constant Sample = MutationMark("obj/output/Marked.strict")
+Location Text
+	Sample.Location.EndsWith("Marked.mutations")
+	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
+SourceHash Text
+	MutationMark("obj/output/Missing.strict").SourceHash is "0"
+	File(Sample.path).Write("Go 1") is not Error and Sample.SourceHash is (HashCode("Go 1").number to Text)
+	HashCode(File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else "").number to Text
+IsResaved Boolean
+	File(Sample.Location).Write("unit " + Sample.SourceHash + " 30 5\n" + MutationSources.Base.Line) is not Error
+	Sample.IsResaved and MutationMark("obj/output/Missing.strict").IsResaved is false
+	File(Sample.Location).Write("unit 1 30 5\n" + MutationSources.Base.Line) is not Error and Sample.IsResaved is false
+	File(Sample.Location).Write("unit " + Sample.SourceHash + " 30 5\n./Any.strict|1|1") is not Error
+	Sample.IsResaved is false
+	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
+	lines.Length > 1 and lines.First.Split(" ")(1) is SourceHash and MutationSources.IsCurrent(lines(1))

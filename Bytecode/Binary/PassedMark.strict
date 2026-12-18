@@ -1,0 +1,31 @@
+has entries List(ZipEntry)
+constant Entry = "passed"
+constant sources = ZipEntry("sources", (1, 0, TypeEntry.FormatVersion, 5, 6))
+constant own = ZipEntry("A.bytecode", (1, 2))
+constant Stored = PassedMark((sources, own))
+constant carried = PassedMark((ZipEntry("sources", (1, 0, TypeEntry.FormatVersion, 7, 6)), own, ZipEntry(Entry, sources.content)))
+constant otherFormat = PassedMark((ZipEntry("sources", (1, 0, 1, 5, 6)), own))
+IsFormat Boolean
+	Stored.IsFormat and otherFormat.IsFormat is false and PassedMark(List(ZipEntry)).IsFormat is false
+	entries.Length > 1 and IsCurrent(entries.First.content)
+IsCurrent(content Numbers) Boolean
+	Stored.IsCurrent(sources.content) and Stored.IsCurrent((1, 0, 1, 5, 6)) is false and Stored.IsCurrent((1, 2)) is false
+	integers = ByteEncoder(content).Integers
+	integers.Length > 2 and integers(integers.First + 1) is TypeEntry.FormatVersion
+Content(isTested Boolean) Numbers
+	Stored.Content(true) is sources.content and Stored.Content(false).Length is 0
+	carried.Content(false) is sources.content and carried.Content(true) is carried.entries.First.content
+	if isTested and IsFormat
+		return entries.First.content
+	for entries
+		if value.Name is Entry and IsCurrent(value.content)
+			return value.content
+	List(Number)
+Keep(isTested Boolean) List(ZipEntry)
+	Stored.Keep(false).Length is 0 and Stored.Keep(true) is (sources, own, ZipEntry(Entry, sources.content))
+	carried.Keep(false).Last is ZipEntry(Entry, sources.content)
+	content = Content(isTested)
+	content.Length is 0 then List(ZipEntry) else entries.Slice(0, 2) + ZipEntry(Entry, content)
+Header(isTested Boolean) EntryDecoder
+	Stored.Header(true).stream is sources.content and Stored.Header(false).stream.Length is 0
+	EntryDecoder.Of(Content(isTested))

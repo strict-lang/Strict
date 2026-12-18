@@ -151,8 +151,8 @@ Suggest(rest Texts) Number slow
 	files = SourceFiles(rest(1)).Of(source)
 	Suggestions(source, rest(1), File(source).ReadLines, ResolveCheck.Inference(files)).Run(rest(2), files)
 Check(checker ValidateCheck, rest Texts) Number slow
-	if rest.Length is 3 and rest(2) is "validate"
-		return checker.Validate(rest(0), rest(1), List(Text))
+	if rest.Length is 3 and rest(2) is in ("validate", RuleQuarter.Turning)
+		return ValidateCheck(isTurning = rest(2) is RuleQuarter.Turning).Validate(rest(0), rest(1), List(Text))
 	if rest.Length is 3 and rest(2).StartsWith("rule:")
 		return ProjectRules(rest(1)).One(rest(0), rest(2).Substring(5, rest(2).Length - 5))
 	mutable issues = 0

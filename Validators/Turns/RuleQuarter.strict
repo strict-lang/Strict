@@ -1,0 +1,83 @@
+has part Text
+has stale Texts
+has known = Dictionary(Text, Number)
+constant folder = "./obj/output/RuleQuarter"
+constant turnFile = "/obj/Checks.turn"
+constant Turning = "quarter"
+constant dep = folder + "/RuleDep.strict"
+constant near = folder + "/RuleNear.strict"
+constant far = folder + "/RuleFar.strict"
+constant both = RuleQuarter(folder, (near, far), Dictionary((dep, 1), (near, 2), (far, 3)))
+constant rest = "|2\n" + far + "|3\nRule"
+constant CompilerLine = "validators|" + BinarySources.CompilerStamp
+constant CompilerPrefix = CompilerLine + "\n"
+constant PartStamp = "/obj/Validated.stamp" + BuildOutput.GateSuffix
+constant ValidatedExtension = ".validated" + BuildOutput.GateSuffix
+constant older = CompilerPrefix + dep + "|7\n" + near + rest
+Stamp(path Text) Text
+	RuleQuarter.Stamp("./A") is "./A" + PartStamp
+	RuleQuarter.Stamp("./A/B.strict") is "./A/obj/B.strict" + ValidatedExtension
+	path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ValidatedExtension else path + PartStamp
+CollectEdited(key Text) Texts slow
+	Directory.Create(folder + "/obj") is not Error and File(near).Write("Go Number\n\tRuleDep.Go") is not Error
+	File(far).Write("Go Number\n\tRuleNear.Go") is not Error and File(Stamp(folder)).Write("strict.exe|0") is not Error
+	both.CollectEdited("strict.exe|0").Length is 0 and both.CollectEdited("strict.exe|1").Length is 0
+	both.CollectEdited(near + "|999") is (near, far) and both.CollectEdited(far + "|999") is (far)
+	stored = File(Stamp(part))
+	diff = stored.Exists then key.Split("\n") - stored.ReadLines else List(Text)
+	mutable names = List(Mutable(Text))
+	for diff
+		if value.Split("|").First is not in stale
+			return List(Text)
+		names.Add(ResolveCheck.TypeName(value.Split("|").First))
+	for diff.Length is 0 then List(Text) else stale
+		if ResolveCheck.TypeName(value) is in names or (names - SourceFiles(".").Mention(value)).Length < names.Length
+			value
+Direct Texts slow
+	both.Forget((near, far)) is not Error
+	both.Direct is (near, far)
+	File(Stamp(near)).Write(older) is not Error and File(Stamp(far)).Write(older) is not Error
+	both.Direct is (near)
+	File(Stamp(far)).Write("validators|1\n" + dep + "|1\n" + near + rest) is not Error and both.Direct is (near)
+	File(Stamp(far)).Write(older.Replace(far + "|3", far + "|4")) is not Error and both.Direct is (near, far)
+	for stale
+		if Cause(value).IsDirect
+			value
+Cause(path Text) StaleCause slow
+	File(Stamp(dep)).Write(older) is not Error and both.Cause(dep).changed is (dep)
+	stamp = File(Stamp(path))
+	lines = stamp.Exists then stamp.ReadLines else List(Text) + ""
+	mutable files = List(Mutable(Text))
+	mutable marks = List(Mutable(Number))
+	for lines
+		if index > 0 and value.IndexOf("|") > 0
+			files.Add(value.Split("|").First)
+			marks.Add(value.Split("|").Last to Number)
+	isNew = lines.First + "\n" is not CompilerPrefix
+	StaleCause.Of(FileCompiler.Normalize(path), isNew, BinarySources(files, marks), known)
+Choose(isTurning Boolean) FolderQuarter slow
+	both.Choose(false).chosen is (near, far) and both.Choose(true).files is (near, far)
+	FolderQuarter.Start(isTurning then part + turnFile else "", stale, isTurning then Direct else stale)
+Forget(files Texts) slow
+	both.Forget((near, far)) is not Error and File(Stamp(near)).Exists is false
+	for files
+		if File(Stamp(value)).Exists
+			File(Stamp(value)).Delete
+Commands(parts Texts, root Text, isTurning Boolean) Texts
+	RuleQuarter.Commands(List(Text) + "a", ".", false) is ("check \"a\" \".\" validate")
+	RuleQuarter.Commands(List(Text) + "a", ".", true).First.EndsWith(" " + Turning)
+	mode = isTurning then Turning else "validate"
+	for parts
+		"check \"" + value + "\" \"" + root + "\" " + mode
+IsTurning(count Number, isWhole Boolean) Boolean
+	RuleQuarter.IsTurning(FolderQuarter.Small, false) is false
+	RuleQuarter.IsTurning(FolderQuarter.Small + 1, false)
+	RuleQuarter.IsTurning(FolderQuarter.Small + 1, true) is false
+	count > FolderQuarter.Small and isWhole is false
+Report(parts Texts) slow
+	RuleQuarter.Report(List(Text) + "Missing") is not Error
+	mutable sum = QuarterTurn.Of(parts.First + turnFile)
+	for parts
+		if index > 0
+			sum = sum.Add(QuarterTurn.Of(value + turnFile))
+	sum.At(sum.Turn + QuarterTurn.Quarters - 1).Report("Rules")

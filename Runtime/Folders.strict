@@ -10,11 +10,7 @@ constant test = "test"
 constant objFolder = "/obj"
 TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
 	Folders.TestFolder("Missing", ".") is 1
-	files = Gather(folder, isRecursive, listed)
-	if files.Length is 0
-		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
-	serve = FolderServe(Execute("", isRecursive, isMutating, isFull = isFull, listed = listed))
-	serve.Rerun(files, Pending(files, isMutating, isFull), root)
+	FolderServe(Execute("", isRecursive, isMutating, isFull = isFull, listed = listed)).Serve(folder, root).code
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
 	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
@@ -78,11 +74,9 @@ Commands(command Text, paths Texts, root Text, isMutating = false, isFull = fals
 	Folders.Commands(test, List(Text) + "a.strict", ".", true) is ("test \"a.strict\" \".\" unit mutations")
 	Folders.Commands(test, List(Text) + "a.strict", ".", true, true) is ("test \"a.strict\" \".\" mutations")
 	Folders.Commands(test, List(Text) + "a", ".", false, false, true) is ("test \"a\" \".\" nightly")
-	Folders.Commands("check", List(Text) + "a", ".") is ("check \"a\" \".\" validate")
 	checked = (command is test and isFull is false then " unit" else "") + (isMutating then " mutations" else "")
-	options = command is "check" then " validate" else (isNightly then " nightly" else checked)
 	for paths
-		command + " \"" + value + "\" \"" + root + "\"" + options
+		command + " \"" + value + "\" \"" + root + "\"" + (isNightly then " nightly" else checked)
 Clean(folder Text) Number
 	Folders.Clean("Missing") is 0
 	Directory.Create("obj/output/Clean") is not Error

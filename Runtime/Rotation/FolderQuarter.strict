@@ -1,0 +1,45 @@
+has turn QuarterTurn
+has files Texts
+has chosen Texts
+has direct = 0
+constant Small = 50
+constant ruleGuard = Process.Variable("STRICT_GUARD") is "1" or Process.Variable("CI") is not ""
+constant Whole = ruleGuard or BuildOutput.GateSuffix is not "" or Process.Variable("STRICT_ALL_TESTS") is "1"
+constant isWindows = Process.OperatingSystem is "Windows"
+constant none = List(Text)
+constant folder = "obj/output/QuarterFolder"
+constant passing = folder + "/Passing.turn"
+constant stopped = folder + "/Stopped.turn"
+constant isCleared = File(passing).Delete is not Error and File(stopped).Delete is not Error
+constant Many = ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L")
+constant First = FolderQuarter.Start(isCleared then passing else "", Many, none)
+constant Stopped = FolderQuarter.Start(isCleared then stopped else "", Many, none)
+Force(strict Text, arguments Text) Text
+	FolderQuarter.Force("strict", "check Math").EndsWith("check Math" + (isWindows then "" else "\""))
+	FolderQuarter.Force("strict", "check Math").IndexOf("STRICT_ALL_TESTS=1") > 0
+	onWindows = "/c set STRICT_ALL_TESTS=1&& \"" + strict + "\" " + arguments
+	isWindows then onWindows else "-c \"STRICT_ALL_TESTS=1 '" + strict + "' " + arguments + "\""
+Of(tested Text, stale Texts, mutated Texts, isWhole Boolean) FolderQuarter slow
+	FolderQuarter.Of(folder, Many, none, false).Left.Length is 0
+	if Whole or isWhole or stale.Length <= Small
+		return FolderQuarter(QuarterTurn.Of(""), stale, stale, stale.Length)
+	Start(tested + "/obj/Tests.turn", stale, StaleCause.Direct(stale, mutated))
+Start(path Text, stale Texts, always Texts) FolderQuarter slow
+	First.Left.Length > 6 and First.direct is 0 and First.chosen.Length > 0
+	FolderQuarter.Start(passing, Many, Many).direct is Many.Length
+	(Many - FolderQuarter.Start(passing, Many, Many - "C").chosen - "C").Length is 0
+	read = QuarterTurn.Of(path)
+	FolderQuarter(read, stale, stale - (stale - always - read.Choose(stale)), always.Length)
+Left Texts
+	FolderQuarter(QuarterTurn.Fresh, Many, Many.Slice(1, 11)).Left is (Many.First)
+	files - chosen
+Finish QuarterTurn slow
+	Stopped.Left.Length > 0 and FolderQuarter.Start(stopped, Many, none).chosen is Stopped.chosen
+	Stopped.Finish.Turn is 0 and QuarterTurn.Of(stopped).Turn is 1
+	Stopped.Finish.Left is Stopped.Left.Length and QuarterTurn.Of(stopped).Turn is 1
+	FolderQuarter(QuarterTurn.Of(""), Many, Many).Finish is QuarterTurn.Of("")
+	if chosen.Length is files.Length and File(turn.path).Exists is false
+		return turn
+	finished = turn.Finish((direct, chosen.Length - direct, Left.Length), Time.Now)
+	finished.Save
+	finished.At(turn.Turn)

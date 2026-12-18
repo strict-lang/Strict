@@ -20,7 +20,6 @@ constant otherStrict = BinaryFile("./obj/output/RerunOther.strict")
 constant otherPacked = otherStrict.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 constant IsOtherWritten = otherStrict.Save(otherPacked) is not Error and File(Rerun(otherStrict.source)).Write("") is not Error
 constant Placed = BinaryFile("./obj/output/Placed.strict")
-constant IsPlacedWritten = File(Rerun(Placed.source)).Write(Directory.Current) is not Error
 constant strictFiles = "*.strict"
 constant anyFile = List(Text) + "Any.strict"
 constant gameClash = NamedFiles.Of(("./Games/B/Page.strict", "./Engine/Core.strict"))
@@ -148,7 +147,7 @@ Rerun(path Text) Text
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".rerun")
 IsRerun(path Text) Boolean
 	IsRerunWritten and IsRerun(Rerunning.source)
-	IsPlacedWritten and IsRerun(Placed.source) is false
+	File(Rerun(Placed.source)).Write(Directory.Current) is not Error and IsRerun(Placed.source) is false
 	File(Rerun(Placed.source)).Write("C:/Elsewhere") is not Error and IsRerun(Placed.source)
 	IsRerun("Missing.strict") is false
 	mark = File(Rerun(path))

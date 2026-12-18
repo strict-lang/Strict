@@ -6,6 +6,8 @@ Automatic test runs select unmarked methods and enforce 100 ms per test (the goa
 
 VM constants are cached per `Machine`: a getter runs on first use and its result is stored, recursive access reports `RecursiveConstant`. Unused Slow fixtures are never initialized.
 
+`Rotation` decides which files of a big folder run this time (README "Command line"): `StaleCause` tells from the sources recorded at the last pass why a file is stale (edited, names an edited type, unknown, or only reached through other types or by another strict.exe), `QuarterTurn` keeps the turn in `<folder>/obj/Tests.turn` and `Checks.turn`, which moves on only when a run finished. A failed test deletes the `.strictbinary`, so the file counts as unknown and runs every time until it passes. `strict run Runtime/Rotation/CheckTurns.strict` checks all of it with the real command.
+
 `strict run Runtime/CheckTests.strict` checks deadlines, Slow selection and fixture exclusion, `strict run Runtime/CheckFrames.strict` frame initialization speed.
 
 ## What a slow test is worth

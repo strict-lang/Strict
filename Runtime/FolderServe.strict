@@ -17,14 +17,25 @@ Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answe
 	Sample.Serve("Missing", ".").code is 1
 	files = Folders.Gather(folder, execute.isRecursive, execute.listed)
 	if files.Length is 0
-		return Answer(execute.Test(folder, root, isQuiet, sources), execute.known)
+		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
+		return Answer(1, execute.known)
 	pending = Folders.Pending(files, execute.isMutating, execute.isFull)
 	if pending.Length is 0
 		return Answer(Folders.Replay(files, execute.isMutating, execute.isFull), execute.known)
-	if IsSingleBatch(pending, root) is false
-		return Answer(Rerun(files, pending, root), execute.known)
-	ran = RunBatch(pending, root, isQuiet, sources)
-	Answer(ran, code = ran.code + Folders.Replay(files - pending, false, false))
+	mutated = execute.isMutating then pending - Folders.Pending(pending, false) else List(Text)
+	turned = FolderQuarter.Of(folder, pending, mutated, execute.isFull or execute.listed is not "")
+	isBatch = turned.chosen.Length > 0 and IsSingleBatch(turned.chosen, root)
+	ran = isBatch then RunBatch(turned.chosen, root, isQuiet, sources) else Answer(0, execute.known)
+	Finish(files, turned, ran, isBatch then "" else root)
+Finish(files Texts, turned FolderQuarter, ran Answer, root Text) Answer slow
+	rest = root is "" then Folders.Replay(files - turned.files, false) else Rerun(files - turned.Left, turned.chosen, root)
+	code = ran.code + rest
+	for code is 0 then List(Text) else Folders.Pending(turned.chosen, execute.isMutating)
+		stored = File(BinaryFile(FileCompiler.Normalize(value)).Path)
+		if stored.Exists
+			stored.Delete
+	turned.Finish.Report("Tests")
+	Answer(ran, code = code)
 Rerun(files Texts, pending Texts, root Text) Number slow
 	logger.Capture(true) is ""
 	Sample.Rerun(List(Text) + "Examples/Sum.strict", List(Text), ".") is 0

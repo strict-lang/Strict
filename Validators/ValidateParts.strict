@@ -15,7 +15,9 @@ Run(sources SourceFiles, reached Texts) Number slow
 	stale = Pending(sources, reached, width > 1)
 	if stale.Length > 1 and width > 1
 		WarmInference(stale, sources)
-		issues = issues + Folders.RunFolders(Folders.Commands("check", stale, root), width)
+		isTurning = RuleQuarter.IsTurning(AllFiles(stale).Length, FolderQuarter.Whole)
+		issues = issues + Folders.RunFolders(RuleQuarter.Commands(stale, root, isTurning), width)
+		RuleQuarter.Report(stale)
 		Phases.Report(ValidateCheck.ValidatedText + folder, started)
 	for stale.Length > 1 and width > 1 then noFiles else stale
 		issues = issues + ValidateCheck.Validate(value, root, noFiles, sources, reached)
@@ -43,11 +45,11 @@ IsFresh(part Text, sources SourceFiles, reached Texts) Boolean slow
 	Directory.Create(dir) is not Error and ValidateCheck.Validate(dir, ".", noFiles) is 0
 	ValidateParts(".", dir, noFiles).IsFresh(dir, SourceFiles("."), noFiles)
 	ValidateParts(".", staleDir, noFiles).IsFresh(staleDir + "/Missing", SourceFiles("."), noFiles) is false
-	stamp = File(part + ValidateCheck.PartStamp)
+	stamp = File(RuleQuarter.Stamp(part))
 	if stamp.Exists is false
 		return false
 	text = stamp.ReadText
-	text.StartsWith(ValidateCheck.CompilerPrefix) and text is ValidateCheck.Key(part, root, noFiles, sources, reached)
+	text.StartsWith(RuleQuarter.CompilerPrefix) and text is ValidateCheck.Key(part, root, noFiles, sources, reached)
 WarmIssues(stale Texts) Number slow
 	ValidateParts(".", dir, checkedDirs).WarmIssues(checkedDirs) is 0
 	if stale.Length is parts.Length or Process.Variable("STRICT_GUARD") is "1"

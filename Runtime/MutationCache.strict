@@ -10,15 +10,15 @@ constant Accepting = Invocation(InstructionEntry.Invoke(0, ("Strict/Networking/S
 constant Sample = MutationCache("obj/output/Cached.strict")
 constant survived = List(Text) + "line 1: MutationSurvived"
 constant wholeText = "whole "
+constant versions = " " + Version + " " + BinarySources.CompilerStamp
 Stamp Text
 	Sample.Stamp.StartsWith("unit ")
-	Sample.Stamp.EndsWith(" " + Version + " " + BinarySources.CompilerStamp)
+	Sample.Stamp.EndsWith(versions)
 	MutationCache("obj/output/Cached.strict", true).Stamp.StartsWith(wholeText)
-	source = File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else ""
-	(isWhole then wholeText else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
+	(isWhole then wholeText else "unit ") + MutationMark(path).SourceHash + versions
 Location Text
 	Sample.Location.EndsWith("Cached.mutations")
-	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
+	MutationMark(path).Location
 IsCurrent Boolean
 	Sample.Save(survived, MutationSources.Base) is not Error and Sample.IsCurrent
 	Sample.Save(survived, MutationSources(List(Text))) is not Error and Sample.IsCurrent is false

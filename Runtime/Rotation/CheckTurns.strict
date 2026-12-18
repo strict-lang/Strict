@@ -1,0 +1,86 @@
+constant Root = "obj/TestTurns"
+constant folder = Root + "/Games"
+constant base = folder + "/TurnBase.strict"
+constant halves = ("/First", "/Second")
+constant wide = ("has number", "Width Number", "	number", "Go Number")
+constant narrow = ("has number", "Narrow Number", "	number", "Go Number", "	1")
+constant user = ("Go Number", "	TurnNear.Go is 1", "	TurnNear.Go", "Wide Number", "	TurnNear.Make.Width")
+constant users = 60
+constant userFile = "/User"
+constant testGames = "test Games unit"
+constant checkGames = "check Games"
+constant Passed = "All tests passed in Games/First/User1.strict"
+constant Missing = "Games/First/User1.strict:line 5: MethodNotFound: TurnBase.Width"
+constant alone = " && set CI=&& set STRICT_SERVER=0&& \""
+constant served = " && set CI=&& set STRICT_SERVER=&& set STRICT_SLOT=turns&& \""
+Run Number
+	if Directory.Exists(Root)
+		Directory.Delete(Root)
+	Directory.Create(Root + "/.git")
+	WriteUsers
+	CheckEvery(alone)
+	CheckEvery(served)
+	Directory.Delete(Root)
+	logger.Log("Four runs reach every file once, a fault is found within four runs and stays until it is fixed")
+	0
+WriteUsers slow
+	for halves
+		Directory.Create(folder + value)
+		for Range(0, users / 2)
+			File(folder + halves(outer.index) + "/User" + value + ".strict").Write(user)
+	File(folder + "/TurnNear.strict").Write(("Go Number", "	TurnBase(1).Go", "Make TurnBase", "	TurnBase(1)"))
+CheckEvery(env Text) slow
+	File(base).Write(wide + "	1")
+	for (List(Text) + "") + halves
+		Directory.Delete(folder + value + "/obj")
+	Expect(CountRun(env), "everything the first time", users)
+	File(base).Write(wide + "	1 + 0")
+	first = CountRun(env)
+	second = CountRun(env)
+	Expect(first + second + CountRun(env) + CountRun(env), "every file once in four runs", users)
+	Expect(CountRun(env), "nothing after four runs", 0)
+	if first is users
+		return Error("NothingLeftOut")
+	CheckFaults(env)
+CheckFaults(env Text) slow
+	File(base).Write(wide + "	2")
+	CheckGrowing(env, testGames)
+	File(base).Write(wide + "	1")
+	Expect(CountRun(env), "every failed file", users)
+	Expect(CountFound(Launch(env, checkGames).Output), "no finding before the fault", 0)
+	File(base).Write(narrow)
+	CheckGrowing(env, checkGames)
+CheckGrowing(env Text, arguments Text) slow
+	mutable found = 0
+	for 4
+		ran = Launch(env, arguments)
+		failures = arguments is testGames then ran.exitCode else CountFound(ran.Output)
+		if failures < found or index is 0 and failures is users
+			return Error("FaultNotKept: " + arguments + " run " + index + " found " + failures + " after " + found)
+		found = failures
+	Expect(found, "the fault in every file after four runs of " + arguments, users)
+Expect(got Number, what Text, wanted Number) slow
+	if got is not wanted
+		return Error("WrongTurn: " + what + " wanted " + wanted + " got " + got)
+CountRun(env Text) Number slow
+	ran = Launch(env, testGames)
+	ran.exitCode is 0 then CountFresh(ran.Output) else Error("TurnRunFailed: " + ran.Output)
+CountFresh(output Text) Number
+	CheckTurns.CountFresh(Passed + "\n" + Passed.Replace("User", "Other")) is 1
+	CheckTurns.CountFresh(Passed + ", stored") is 0 and CheckTurns.CountFresh("User " + Passed) is 0
+	mutable count = 0
+	for output.Lines
+		if userFile is in value and value.StartsWith("All tests passed") and value.EndsWith("stored") is false
+			count = count + 1
+	count
+CountFound(output Text) Number
+	CheckTurns.CountFound(Missing + "\n./" + Missing) is 1 and CheckTurns.CountFound(Passed) is 0
+	mutable count = 0
+	for output.Lines
+		if value.StartsWith("Games/") and userFile is in value and "MethodNotFound" is in value
+			count = count + 1
+	count
+Launch(env Text, arguments Text) ProcessResult slow
+	tool = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable).Replace("/", "\\")
+	place = TypeSource.Absolute(Root).Replace("/", "\\")
+	Process.RunTool(Process.Variable("ComSpec"), "/c cd /d \"" + place + "\"" + env + tool + "\" " + arguments)

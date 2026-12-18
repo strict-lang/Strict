@@ -14,6 +14,7 @@ constant Pooled = Linker(Linker.Sample, Places = Dictionary((Needed.Name, Home.s
 constant Pointing = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes(Linking))
 constant selecting = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tTexted"))
 constant Growing = BinaryFile("./Bytecode/Growing.strict")
+constant Passing = Growing.Pack((1, 0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + Tested, List(Text))
 constant Tested = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry(Texted, Name = TestCodegen.Runner))
 constant Missing = TypeEntry("Strict/Missing", List(MemberEntry), List(MethodEntry))
 constant Unknown = TypeEntry("", List(MemberEntry), List(MethodEntry))
@@ -97,20 +98,23 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources, stamps
 	Growing.Save(BinaryLinks(Growing).Grown(Homed, Converter, List(Text), BinarySources(List(Text)))) is not Error
 	BinaryLinks(Growing).Grown(Homed, Homed, List(Text), BinarySources(List(Text))).Length is 0
 	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)).methods.Length is 3
+	Growing.Save(Passing) is not Error
+	Growing.Save(BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text)))) is not Error
+	Growing.Unpack(File(Growing.Path).ReadBytes).Last.Name is PassedMark.Entry
 	short = TypeEntry.ShortName(entry.Name)
 	read = File(file.Path).Exists then file.Unpack(File(file.Path).ReadBytes) else List(ZipEntry)
-	indexed = stamps.Length > 0 then stamps else sources.Indexed
-	stored = Claim(read, indexed)
+	marks = stamps.Length > 0 then stamps else sources.Indexed
+	stored = Claim(read, marks)
 	fresh = stored.Name is "" then own else stored
 	if fresh.Name is not "" and Add(fresh, entry).Length is 0
 		return List(Byte)
 	whole = TypeEntry(short, entry.members, fresh.methods + Add(fresh, entry))
-	rest = stored.Name is "" then List(ZipEntry) else read
-	older = rest.Length > 0 then EntryDecoder.Of(rest.First.content).names else List(Text)
+	older = stored.Name is not "" then EntryDecoder.Of(read.First.content).names else List(Text)
 	named = folded.HasSources then folded.Matching(names + short) else sources.Named(names + short).sources
-	sourced = BinarySources(rest.Length < 1 and folded.HasSources then named else (named + older).Unique).Stamped(indexed)
+	sourced = BinarySources(stored.Name is "" and folded.HasSources then named else (named + older).Unique).Stamped(marks)
 	if sourced.IsListed(file.source) is false or isVerified is false and sourced.IsUnchanged is false
 		return List(Byte)
+	rest = stored.Name is "" then PassedMark(read).Keep(IsTested(read)) else read
 	file.Rewritten(sourced.Seal(file.source), whole, rest)
 Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks(BinaryFile("./Missing.strict")).Claim(List(ZipEntry), Dictionary(Text, Number)) is Unknown
@@ -119,7 +123,7 @@ Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 IsTested(entries List(ZipEntry)) Boolean
 	User.IsTested(BinaryFile.Packing) is false
 	User.IsTested(Home.Unpack(Home.Pack(Empty, List(TypeEntry) + Tested, List(Text))))
-	TestCodegen.Runner is in OwnOffers(file.Path).Decode(entries)
+	PassedMark(entries).IsFormat and TestCodegen.Runner is in OwnOffers(file.Path).Decode(entries)
 Own(entries List(ZipEntry)) TypeEntry
 	BinaryLinks(BinaryFile.Probe).Own(BinaryFile.Packing) is TypeEntry.HelloLogger
 	BinaryLinks(BinaryFile.Probe).Own(List(ZipEntry)) is Unknown

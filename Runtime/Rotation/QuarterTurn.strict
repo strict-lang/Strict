@@ -1,0 +1,78 @@
+has path Text
+has numbers Numbers
+constant Quarters = 4
+constant counted = 4
+constant among = " of "
+constant fixture = "obj/output/Quarter/Tests.turn"
+constant Fresh = QuarterTurn(fixture, (0, 0, 0, 0, 0, 0, 0, 0))
+constant Served = QuarterTurn(fixture, (5, 2, 1, 3, 100, 400, 300, 200))
+constant Moved = QuarterTurn(fixture, (6, 1, 2, 3, 100, 500, 300, 200))
+constant Started = QuarterTurn(fixture, (0, 0, 1, 1, 0, 0, 0, 0))
+constant names = ("A.strict", "B.strict", "C.strict", "D.strict", "E.strict", "F.strict")
+constant Turned = Fresh.Choose(names) + Fresh.At(1).Choose(names) + Fresh.At(2).Choose(names) + Fresh.At(7).Choose(names)
+Of(file Text) QuarterTurn slow
+	QuarterTurn.Of("obj/output/Quarter/Missing.turn").Turn is 0
+	Served.Save is not Error and QuarterTurn.Of(fixture) is Served
+	File(fixture).Write("torn") is not Error and QuarterTurn.Of(fixture) is Fresh
+	read = Read(File(file).Exists then File(file).ReadText else "")
+	QuarterTurn(file, read.Length is Fresh.numbers.Length then read else Fresh.numbers)
+Read(line Text) Numbers
+	QuarterTurn.Read("1 2.5") is (1, 2.5) and QuarterTurn.Read("a b").Length is 0
+	for line.Split(" ")
+		parsed = value to Number
+		if parsed is not Error
+			parsed
+Turn Number
+	Served.Turn is 5
+	numbers.First
+Left Number
+	Served.Left is 3
+	numbers(counted - 1)
+Save slow
+	Served.Save is not Error and File(fixture).ReadText is "5 2 1 3 100 400 300 200"
+	Directory.Create(Path(path).PathOnly.text)
+	mutable line = ""
+	for numbers
+		line = line + (index is 0 then "" else " ") + value
+	WholeFile(path).Write(line)
+Choose(files Texts) Texts
+	Turned.Length is names.Length and (names - Turned).Length is 0
+	Fresh.Choose(names - "B.strict") is Fresh.Choose(names) - "B.strict"
+	Fresh.Choose(List(Text) + "Math/D.strict").Length is Fresh.Choose(List(Text) + "D.strict").Length
+	for files
+		if HashCode(Path(value).FileName.text).number % Quarters is Turn % Quarters
+			value
+At(turn Number) QuarterTurn
+	Served.At(9).Turn is 9 and Served.At(9).numbers.Length is Served.numbers.Length
+	QuarterTurn(path, (List(Number) + turn) + numbers.Slice(1, numbers.Length - 1))
+Finish(counts Numbers, now Number) QuarterTurn slow
+	Served.Save is not Error and Served.Finish((1, 2, 3), 500) is Moved
+	Moved.Save is not Error and Served.Finish((1, 2, 3), 600) is Moved
+	stored = QuarterTurn.Of(path)
+	mutable next = stored.At(stored.Turn + (stored.Turn is Turn then 1 else 0)).numbers
+	for counts
+		next(index + 1) = value
+	if stored.Turn is Turn
+		next(counted + Turn % Quarters) = now
+	QuarterTurn(path, next)
+Add(other QuarterTurn) QuarterTurn
+	Served.Add(Moved).numbers is (5, 3, 3, 6, 100, 400, 300, 200)
+	mutable sums = numbers
+	for other.numbers
+		if index > 0
+			sums(index) = index < counted then sums(index) + value else sums(index).Minimum(value)
+	QuarterTurn(path, sums)
+Report(what Text)
+	Fresh.Report("Tests") is not Error
+	if Left > 0
+		logger.Log(Summary(what, Time.Now))
+Summary(what Text, now Number) Text
+	Served.Summary("Tests", 7400).StartsWith("Tests, quarter 2 of 4: 2 edited, direct or failed, 1 of 4 others")
+	Served.Summary("Tests", 7400).EndsWith(" left out, the oldest passed about 2 hours ago")
+	Started.Summary("", 160).EndsWith("1 left out, not every quarter ran yet")
+	Served.At(6).Summary("Rules", 160).EndsWith("3 left out, the oldest passed about 1 minute ago")
+	oldest = numbers.Slice(counted, Quarters).Minimum
+	age = Time(oldest).DescribeElapsedTime(Time(now))
+	others = numbers(1) + " edited, direct or failed, " + numbers(2) + among + (numbers(2) + Left) + " others ran, "
+	kept = Left + " left out, " + (oldest is 0 then "not every quarter ran yet" else "the oldest passed " + age)
+	what + ", quarter " + (Turn % Quarters + 1) + among + Quarters + ": " + others + kept

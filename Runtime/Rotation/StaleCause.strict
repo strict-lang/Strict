@@ -1,0 +1,74 @@
+has source Text
+has isOther Boolean
+has recorded Texts
+has changed Texts
+constant folder = "./obj/output/Cause"
+constant dep = folder + "/CauseDep.strict"
+constant near = BinaryFile(folder + "/CauseNear.strict")
+constant far = BinaryFile(folder + "/CauseFar.strict")
+constant written = Directory.Create(folder + "/obj") is not Error and File(dep).Write("Go Number\n\t1") is not Error
+constant isUsed = written and File(near.source).Write("Go Number\n\tCauseDep.Go") is not Error
+constant isFarUsed = isUsed and File(far.source).Write("Go Number\n\tCauseNear.Go") is not Error
+constant files = (dep, near.source, far.source)
+constant marks = Dictionary((dep, 1), (near.source, 2), (far.source, 4))
+constant Stored = far.Pack(isFarUsed then BinarySources(files).Stamped.Header else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant baseFile = List(Text) + TypeSource.Absolute("Any.strict")
+constant kept = MutationMark(far.source)
+constant isRewritten = File(far.source).Write("Go Number\n\tCauseNear.Go") is not Error
+constant Restored = far.Pack(isRewritten then BinarySources(files).Stamped.Header else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant isStored = near.Save(Stored) is not Error and far.Save(Stored) is not Error
+Test(path Text, known = Dictionary(Text, Number)) StaleCause slow
+	StaleCause.Test("Missing.strict").IsDirect
+	isStored and StaleCause.Test(far.source).IsDirect
+	File(dep).Write("Go Number\n\t22") is not Error and StaleCause.Test(far.source).changed is (dep)
+	StaleCause.Test(far.source).IsDirect is false and StaleCause.Test(near.source).IsDirect
+	File(far.source).Write("Go Number\n\tCauseNear.Go + 1") is not Error and StaleCause.Test(far.source).IsDirect
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	entries = File(cache.Path).Exists then cache.Unpack(File(cache.Path).ReadBytes) else List(ZipEntry)
+	header = PassedMark(entries).Header(BinaryLinks(cache).IsTested(entries))
+	if header.stream.Length is 0
+		return StaleCause(cache.source, false, List(Text), List(Text))
+	start = header.stream(0) + 1
+	isNew = header.stream(start + 1) is not BinarySources.CompilerStamp
+	stamps = header.stream.Slice(start + 2, header.names.Length)
+	Of(cache.source, isNew, BinarySources(cache.Root(header.names), stamps), known)
+Of(path Text, isNew Boolean, stored BinarySources, known Dictionary(Text, Number)) StaleCause slow
+	StaleCause.Of(dep, true, BinarySources(files, (1, 2, 3)), marks).changed is (far.source)
+	StaleCause.Of(dep, true, BinarySources(baseFile, 1), marks).changed.Length is (TypeSource.Root is "." then 1 else 0)
+	StaleCause.Of(dep, false, BinarySources(baseFile, 1), marks).changed.Length is 1
+	now = BinarySources(stored.sources).Stamped(known).stamps
+	base = TypeSource.Root.Lower + "/"
+	mutable differing = List(Mutable(Text))
+	for stored.sources
+		isShipped = isNew and base is not "./" and value.Lower.StartsWith(base)
+		if now(index) is not stored.stamps(index) and isShipped is false
+			differing.Add(value)
+	StaleCause(path, isNew, stored.sources, differing)
+Direct(stale Texts, mutated Texts) Texts slow
+	far.Save(Restored) is not Error and StaleCause.Direct(List(Text) + near.source, List(Text)) is (near.source)
+	File(kept.Location).Delete is not Error and StaleCause.Direct(far.source, far.source) is (far.source)
+	File(dep).Write("Go Number\n\t333") is not Error
+	StaleCause.Direct((near.source, far.source), List(Text)) is (near.source)
+	File(kept.Location).Write("unit " + kept.SourceHash + " 1 1\n" + MutationSources.Base.Line) is not Error
+	StaleCause.Direct(far.source, far.source).Length is 0
+	File(NamedFiles.Rerun(far.source)).Write("") is not Error and StaleCause.Direct(far.source, List(Text)) is (far.source)
+	File(NamedFiles.Rerun(far.source)).Delete is not Error
+	stamps = NamedFiles.None.Stamped(stale).stamps
+	for stale
+		isResaved = value is in mutated then MutationMark(value).IsResaved else false
+		if NamedFiles.IsRerun(value) or isResaved is false and Test(value, stamps).IsDirect
+			value
+IsDirect Boolean slow
+	StaleCause(far.source, true, files, List(Text)).IsDirect is false
+	StaleCause(far.source, false, files, List(Text)).IsDirect
+	StaleCause(far.source, false, files, List(Text) + "./data.csv").IsDirect
+	if recorded.Length is 0 or isOther is false and changed.Length is 0 or source is in changed
+		return true
+	names = NamedFiles.Of(changed).known
+	for changed
+		if value.EndsWith(".strict") is false
+			return true
+	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
+		if Mentions.IsKnown(value, names)
+			return true
+	false

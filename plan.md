@@ -1,4 +1,4 @@
-# Which tests are needed, and a quarter per run (2026-12-18, the verdicts of tests are built and only report, the quarter is a design)
+# Which tests are needed, and a quarter per run (2026-12-18, the verdicts of tests are built and only report, the quarter is built)
 Measured in benchmarks.md (2026-12-18). What decides the design: the test lines are 6 % of the time a file takes, the rest is starting, linking and caching per file. The way to save is to visit fewer files, not fewer lines of each file.
 
 ## Stored verdicts that go stale only for what a file used (agreed 2026-12-18, build it before the quarter)
@@ -13,18 +13,14 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - Validation: proposed to drop it, it saves 35 ms CPU per file.
 - With it few files are left to rotate. Then the quarter is worth it only for the expensive parts and after a new strict.exe.
 
-## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)
-- Decided by the owner (2026-12-18): fast test lines and validators rotate by whole file, every fourth one, spread evenly over all folders. Edited files, files that name an edited type and failed files always run completely. It comes after the verdicts above.
-- Always whole, whatever the quarter: every edited file, every file that names an edited type, every file that failed or whose result is unknown (until it passes).
-- The quarter of a file is a hash of its name modulo 4, never its place in the list: a quarter lies spread over all folders and an added or removed file moves no other. One visit runs all its lines and rules. A quarter of the lines in every file would save 4.5 %.
-- Slow lines and native tests do not rotate: a normal folder test or check never runs them, only a file run, `native`, the gate and the nightly run do, and those run all. Mutants go with their file (a folder test does one random round per file).
-- Rules that look across files (duplicates, dependency cycles, project and folder rules) run every time, they are cheap (32 ms for duplicates of 50 files).
-- The turn is kept per tested folder, `obj/Tests.turn` for tests and `obj/Checks.turn` for validators: with one per project two folders tested in turns would skip the same quarters for ever. It moves on only when the run finished, and only when it still holds the turn the run started with. Failed files are listed in it and run every time. Another strict.exe makes every file due, then no file counts as edited and each run does a quarter of all.
-- A file is still passed or not passed: `.strictbinary` and `.validated` are written only after its whole cheap part ran.
-- Output, always, with the number of files left out this time: `Quarter 2 of 4: 12 edited or direct, 77 of 306 others ran, 229 left out, oldest result 3 runs (2 h) old`. Kept results are never printed as passed now.
-- `full`, `strict test <folder> native`, the install gate and CI run all four quarters.
-- Tests before it counts as done: 4 runs cover each file and rule exactly once; a fault planted anywhere is found within 4 runs; an added or removed file moves no other file; a failed or unknown file runs every time until it passes; a changed file and the files that name it always run; a stopped run repeats its quarter; two runs at once lose no quarter. Measure: share of planted faults already found in the first run at 25 % and at 10 %, next to the time saved.
-- Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later.
+## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs), built
+- How it works is in README.md ("Command line") and Runtime/README.md (`Rotation`), measured in benchmarks.md (2026-12-18), checked with the real command by `Runtime/Rotation/CheckTurns.strict`, also in the gate. Fast test lines and validators rotate by whole file; slow lines and native tests are no part of a folder run and do not rotate; rules that look across files run every time.
+- Different from the first design, each for a measured reason:
+  - Only from 51 stale files on. With fewer, finding out why each is stale costs as much as it saves (Math 1.1 to 1.7 s against 0.9 s for all).
+  - No list of failed files: a failure deletes the stored pass, so the file is unknown for every command and runs until it passes.
+  - After a new `strict.exe` changed base files do not count as edits in other projects, else each would do everything again.
+- Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later. In 29 planted faults it did not happen.
+- Open: after an edit `check` validates only the edited files of that folder and those that name them, an issue that comes up in another file of the same folder waits for the next `strict.exe`. It was like that before the quarter.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
 - Built: `strict run Runtime/Cost/TestValue.strict <files>` (Runtime/README.md), the difference of two ordinary mutation runs with and without the line. Open: the list of all lines from 50 ms over all folders (needs RAM, and the install with b1156555, older versions judge comparisons with NaN wrongly), files whose mutation run takes 3 s or more, native tests.
