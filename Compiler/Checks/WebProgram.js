@@ -1,7 +1,7 @@
 const fs = require("fs"), vm = require("vm"), assert = require("assert"), path = require("path");
 const html = fs.readFileSync(process.argv[2], "utf8"), folder = path.dirname(process.argv[2]);
 const printed = [], fetched = [], elements = {};
-const element = id => elements[id] ??= { id, style: {}, classList: { toggle() {} }, addEventListener() {}, focus() {}, getContext: () => null };
+const element = id => elements[id] ??= { id, style: {}, classList: { toggle() {} }, addEventListener() {}, focus() {}, click() {}, remove() {}, getContext: () => null };
 const until = async (isDone, what) => {
 	for (let tries = 0; !isDone(); tries++) {
 		if (tries > 500) throw new Error("no " + what + ", fetched " + fetched + ", printed " + printed);
@@ -14,9 +14,9 @@ const answer = url => {
 	return fs.existsSync(file) ? new Response(fs.readFileSync(file), { headers: { "Content-Length": String(fs.statSync(file).size),
 		"Content-Type": file.endsWith(".wasm") ? "application/wasm" : "text/plain" } }) : new Response("no", { status: 404 });
 };
-const sandbox = { setTimeout, clearTimeout, Response, TransformStream, WebAssembly, TextDecoder, TextEncoder, URL, performance, crypto, navigator,
+const sandbox = { setTimeout, clearTimeout, Response, TransformStream, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance, crypto, navigator,
 	console: { log: text => printed.push(text), error: text => printed.push(text), warn: text => printed.push(text) },
-	document: { getElementById: element, addEventListener() {}, createElement: () => element("made"), querySelector: () => null },
+	document: { body: { append() {} }, getElementById: element, addEventListener() {}, createElement: () => element("made"), querySelector: () => null },
 	location: { pathname: "/Fun.html", protocol: "https:", href: "https://a.b/Fun.html" },
 	addEventListener() {}, removeEventListener() {}, requestAnimationFrame: handle => setTimeout(handle, 5), fetch: async url => answer(url) };
 sandbox.window = sandbox.self = sandbox;

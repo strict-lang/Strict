@@ -6,7 +6,7 @@ constant MainFile = "/WebTwiceApp.strict"
 constant CodeFile = "/native/WebTwice.c"
 constant pageFile = "/Release/Web/WebTwiceApp.html\""
 constant hostType = List(Text) + "Twice(number Number) Number"
-constant MainCode = ("has logger", "Run", "\tlogger.Log(File(\"Content/now.txt\").ReadText + \" \" + WebTwice.Twice(21))")
+constant MainCode = ("has logger", "Run", "\tFile(\"kept.txt\").Write(File(\"Content/now.txt\").ReadText + \" \")", "\tlogger.Log(File(\"kept.txt\").ReadText + WebTwice.Twice(21))")
 constant stored = ("now.txt", "b.txt", "Songs/one two.ogg", "a.txt", "gone.txt", "Old/old.txt")
 constant listed = ("skip Content/Old/*", "later Content/b.txt", "later Content/Songs/*", "later Content/a.txt", "later Content/gone.txt")
 constant listFile = "/WebContent.txt"
@@ -22,7 +22,7 @@ Run Number
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckWeb passed: a program with C and content runs, its page loads, lost parts are made again")
+	logger.Log("CheckWeb passed: C, content and a written file work, the page loads, lost parts are made again")
 	0
 Try(folder Text, node Text) Text slow
 	Fill(folder)

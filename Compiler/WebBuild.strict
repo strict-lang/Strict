@@ -16,7 +16,7 @@ constant Target = " -target wasm32-unknown-emscripten -fignore-exceptions -Wno-o
 constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr"
 constant linkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + linkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
-constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
+constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "memchr", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
 constant wgslJs = "/Compiler/NativeRuntimeWgsl.js"
 constant runtimeJs = "/Compiler/WebRuntime.js"
 constant shadersJs = ".shaders.js"
