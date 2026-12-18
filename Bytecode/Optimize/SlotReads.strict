@@ -1,0 +1,123 @@
+has method MethodEntry
+has names Texts
+has members List(MemberEntry)
+constant First = Frameless + ("a", "b")
+constant Frameless = ("#this", "value", "#result", "#flag", "#loop", "index")
+constant loadA = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "a")
+constant loadB = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "b")
+constant storeA = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "a")
+constant addBoth = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+constant jumpOver = InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 3)
+constant landed = InstructionEntry.Jump(InstructionType.JumpEnd, 3)
+constant Adding = SlotReads.Of((loadA, loadB, addBoth, InstructionEntry.Return(2)))
+constant Guarded = SlotReads.Of((loadA, jumpOver, loadB, addBoth, landed, InstructionEntry.Return(2)))
+constant Merging = SlotReads.Of((loadA, jumpOver, InstructionEntry.LoadNumber(0, 7), landed, InstructionEntry.Return(0)))
+constant Changed = SlotReads.Of((loadA, InstructionEntry.LoadNumber(2, 7), storeA, loadB, addBoth, InstructionEntry.Return(2)))
+constant Implied = SlotReads.Of((InstructionEntry(loadA, texts = List(Text) + "value"), InstructionEntry.Return(0)))
+constant fixedA = List(MemberEntry) + MemberEntry("a", "Strict/Number", List(InstructionEntry), true)
+constant changing = InstructionEntry.Invoke(1, ("T", "Go", "N", "x"), List(Number) + 1, -1)
+constant Spreading = SlotReads.Of((InstructionEntry(loadA, payload = (2, -1)), changing, storeA))
+constant Longest = 250
+Of(instructions List(InstructionEntry), fields = List(MemberEntry)) SlotReads
+	SlotReads.Of(List(InstructionEntry) + loadA).names.Length is 8
+	SlotReads(MethodEntry("Run", List(MemberEntry), "None", instructions), First, fields)
+Reduced MethodEntry
+	Adding.Reduced.instructions.First.payload is (3, -2, -1, 2) and Adding.Reduced.instructions.Length is 2
+	Guarded.Reduced.instructions.Length is 4
+	Merging.Reduced.instructions is Merging.method.instructions
+	Changed.Reduced.instructions.Length is 5 and Implied.Reduced.instructions.Length is 2
+	reads = LoadReuse(method.instructions)
+	merged = Merged
+	mutable held = Fill(0)
+	mutable reduced = List(Mutable(InstructionEntry))
+	for method.instructions
+		slot = Direct(index, merged)
+		written = reads.Write(value)
+		if slot is 0
+			reduced.Add(Redirect(value, held))
+		if written >= 0
+			held(written) = slot
+	MethodEntry(method, instructions = reduced)
+Redirect(entry InstructionEntry, held Numbers) InstructionEntry
+	Adding.Redirect(addBoth, (-2, 0, 0)).payload is (3, -2, 1, 2)
+	Adding.Redirect(addBoth, (0, 0, 0)) is addBoth
+	positions = LoadReuse(method.instructions).ReadPositions(entry)
+	mutable payload = entry.payload
+	for positions
+		register = entry.payload(value)
+		payload(value) = held(register) < 0 then held(register) else register
+	InstructionEntry(entry, payload = payload)
+Fill(number Number) Numbers
+	Adding.Fill(-1) is (-1, -1, -1)
+	for LoadReuse(method.instructions).RegisterCount
+		number
+Merged Numbers
+	Adding.Merged is (0, 0, 0) and Merging.Merged is (1, 0, 0).Slice(0, 1) and Guarded.Merged is (0, 0, 1)
+	reads = LoadReuse(method.instructions)
+	mutable merged = Fill(0)
+	mutable writers = Fill(-1)
+	mutable segment = 0
+	for method.instructions
+		for reads.Reads(value)
+			merged(value) = writers(value) is segment then merged(value) else 1
+		if reads.Write(value) >= 0
+			writers(reads.Write(value)) = segment
+		segment = IsMerge(value) then segment + 1 else segment
+	merged
+IsMerge(entry InstructionEntry) Boolean
+	SlotReads.IsMerge(landed) and SlotReads.IsMerge(InstructionEntry.LoopBegin(0, -1))
+	SlotReads.IsMerge(jumpOver) is false and SlotReads.IsMerge(addBoth) is false
+	entry.kind >= InstructionType.Return and entry.kind <= InstructionType.JumpEnd
+Direct(at Number, merged Numbers) Number
+	Adding.Direct(0, (0, 0, 0)) is -2 and Adding.Direct(1, (0, 0, 0)) is -1 and Adding.Direct(2, (0, 0, 0)) is 0
+	Adding.Direct(0, (1, 0, 0)) is 0 and Changed.Direct(0, (0, 0, 0)) is 0
+	SlotReads.Of(Adding.method.instructions, fixedA).Direct(0, (0, 0, 0)) is 0
+	entry = method.instructions(at)
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return 0
+	slot = Slot(entry.texts.First)
+	register = entry.payload.First
+	if slot < Frameless.Length or merged(register) is 1
+		return 0
+	IsKept(at, register, entry.texts.First) then slot - names.Length else 0
+Slot(name Text) Number
+	Adding.Slot("b") is 7 and Adding.Slot("value") is 1 and Adding.Slot("outer.index") is -1
+	SlotReads.Of(Adding.method.instructions, fixedA).Slot("a") is -1
+	for members
+		if value.IsConstant and value.Name is name
+			return Number.NotFound
+	for names.Length
+		if names(-1 - index) is name
+			return name is "index" then Number.NotFound else names.Length - 1 - index
+	Number.NotFound
+IsKept(load Number, register Number, name Text) Boolean
+	Spreading.IsKept(0, 2, "a") is false
+	Adding.IsKept(0, 0, "a") and Changed.IsKept(0, 0, "a") is false and Changed.IsKept(0, 0, "b")
+	reads = LoadReuse(method.instructions)
+	mutable isStored = false
+	for Range(load + 1, method.instructions.Length)
+		entry = method.instructions(value)
+		if index is Longest or isStored and register is in reads.Reads(entry)
+			return false
+		if reads.Write(entry) is register or IsMerge(entry)
+			return true
+		isStored = isStored or IsStoring(entry, name) or IsSpread(entry, register)
+	true
+IsSpread(entry InstructionEntry, register Number) Boolean
+	SlotReads.IsSpread(changing, 2) and SlotReads.IsSpread(changing, 3)
+	SlotReads.IsSpread(changing, 1) is false and SlotReads.IsSpread(changing, 4) is false
+	SlotReads.IsSpread(addBoth, 2) is false
+	if entry.kind is not InstructionType.Invoke
+		return false
+	written = entry.payload.First
+	register > written and register <= written + 1 + entry.payload(5 + entry.payload(3))
+IsStoring(entry InstructionEntry, name Text) Boolean
+	SlotReads.IsStoring(storeA, "a") and SlotReads.IsStoring(storeA, "b") is false
+	SlotReads.IsStoring(loadA, "a") is false
+	SlotReads.IsStoring(InstructionEntry(storeA, texts = List(Text) + "a.b(1)"), "a")
+	if entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.Invoke, InstructionType.FieldLoad)
+		return false
+	for entry.texts
+		if value.Split("(").First.Split(".").First is name
+			return true
+	false

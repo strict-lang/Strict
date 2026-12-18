@@ -271,7 +271,7 @@ Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, is
 	Phases.Report("Machine inlining (" + types.Length + " types)", started)
 	before = Process.Elapsed
 	folder = Path(path).PathOnly.text
-	resolved = Resolver(rewritten).Resolved
+	resolved = Resolver(rewritten, isTracing).Resolved
 	machine = Machine(resolved, ConstantCache(List(VmValue)), folder, isTracing, isSampling = isSampling).Prepared
 	Phases.Report("Machine resolving and preparing", before)
 	machine

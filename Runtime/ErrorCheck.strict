@@ -1,6 +1,10 @@
 has entry InstructionEntry
 constant Returning = ErrorCheck(InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0, 0, 0))
 constant Testing = ErrorCheck(InstructionEntry(InstructionType.CheckError, List(Text) + ErrorCodegen.Tested, (0, 7, 8, 12)))
+constant Called = ErrorCheck(InstructionEntry(InstructionEntry.Invoke(0, ("T", "A", "N"), List(Number), -1), Target = 0))
+constant Calling = MethodEntry("Run", List(MemberEntry), "None", (Called.entry, Returning.entry, InstructionEntry.Return(0)))
+constant Comparing = ErrorCheck(InstructionEntry(InstructionType.Equal, List(Text), (2, 0, 1), 0, Frame.FlagSlot))
+constant Jumping = MethodEntry(Calling, instructions = (Comparing.entry, InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 7))))
 Next(position Number, checked VmValue, length Number) Number
 	Returning.Next(3, VmValue.Failed, 10) is 10
 	Testing.Next(3, VmValue.Failed, 10) is 12
@@ -9,6 +13,26 @@ Next(position Number, checked VmValue, length Number) Number
 	if entry.kind is not InstructionType.CheckError or checked.kind is not in VmValue.ErrorKinds
 		return position + 1
 	entry.texts.Length is 0 then length else entry.payload.Last
+After(position Number, result VmValue, method MethodEntry) Number
+	Called.After(0, VmValue.OfNumber(1), Calling) is 2 and Called.After(0, VmValue.Failed, Calling) is 1
+	Called.After(1, VmValue.OfNumber(1), Calling) is 2 and Called.After(2, VmValue.OfNumber(1), Calling) is 3
+	ErrorCheck(InstructionEntry(Called.entry, Target = 5)).After(0, VmValue.OfNumber(1), Calling) is 1
+	Comparing.After(0, VmValue.TrueValue, Jumping) is 2 and Comparing.After(0, VmValue.FalseValue, Jumping) is 7
+	next = position + 1
+	if next >= method.instructions.Length
+		return next
+	check = method.instructions(next)
+	isJump = check.kind is InstructionType.JumpToIdIfFalse or check.kind is InstructionType.JumpToIdIfTrue
+	if isJump and entry.Target is Frame.FlagSlot
+		return ErrorCheck(check).Jump(next, result.IsTrue)
+	isChecked = check.kind is InstructionType.CheckError and check.payload.First is entry.Target
+	isChecked and result.kind is not in VmValue.ErrorKinds then next + 1 else next
+Jump(position Number, isTrue Boolean) Number
+	ErrorCheck(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7))).Jump(1, true) is 7
+	ErrorCheck(InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 7))).Jump(1, true) is 2
+	ErrorCheck(InstructionEntry(InstructionType.JumpEnd, List(Text), (0, 7))).Jump(1, false) is 2
+	isTaken = isTrue is (entry.kind is InstructionType.JumpToIdIfTrue)
+	entry.kind >= InstructionType.JumpToIdIfFalse and isTaken then entry.payload.Last else position + 1
 Value(checked VmValue, target VmValue, frame Frame, position Number) VmValue
 	Returning.Value(VmValue.Failed, VmValue.Failed, Frame.Twice, 0).kind is "Strict/Error"
 	Returning.Value(VmValue.OfNumber(1), VmValue.OfNumber(1), Frame.Twice, 0).number is 1

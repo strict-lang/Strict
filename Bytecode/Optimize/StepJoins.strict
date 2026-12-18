@@ -1,0 +1,80 @@
+has slots SlotReads
+has merged Numbers
+constant readValue = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value")
+constant loadSeven = InstructionEntry.LoadNumber(1, 7)
+constant addBoth = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+constant storeSum = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "a")
+constant Adding = StepJoins.Of((readValue, loadSeven, addBoth, storeSum))
+constant Reusing = StepJoins.Of((readValue, loadSeven, addBoth, storeSum, InstructionEntry.Binary(InstructionType.LessThan, (2, 1))))
+constant Comparing = StepJoins.Of((InstructionEntry.LoadText(1, "b"), InstructionEntry.Binary(InstructionType.Equal, (0, 1))))
+constant Starting = StepJoins(
+	SlotReads(MethodEntry.Initializing, SlotReads.First + "logger", List(MemberEntry)),
+	List(Number) + 0)
+Of(instructions List(InstructionEntry)) StepJoins
+	StepJoins.Of(List(InstructionEntry) + addBoth).merged is (1, 1, 0)
+	reads = SlotReads.Of(instructions)
+	StepJoins(reads, reads.Merged)
+Chosen(method MethodEntry, names Texts, type TypeEntry) MethodEntry
+	constant members = TypeEntry("T", List(MemberEntry), List(MethodEntry))
+	StepJoins.Chosen(SlotReads.Adding.method, SlotReads.First, members).instructions.Length is 2
+	StepJoins.Chosen(Adding.slots.method, SlotReads.First, members).instructions is Adding.Joined.instructions
+	reads = SlotReads(method, names, type.members)
+	StepJoins(SlotReads(reads.Reduced, names, type.members), reads.Merged).Joined
+Joined MethodEntry
+	Adding.Joined.instructions.Length is 2 and Adding.Joined.instructions.First is readValue
+	Adding.Joined.instructions.Last.payload is (3, 0, 1, -2, 1, 7)
+	Reusing.Joined.instructions is Reusing.slots.method.instructions
+	mutable steps = List(Mutable(InstructionEntry))
+	for slots.method.instructions
+		if steps.Length > 0 and IsJoined(steps.Last, index)
+			steps(steps.Length - 1) = Join(steps.Last, value)
+		else
+			steps.Add(value)
+	MethodEntry(slots.method, instructions = steps)
+Join(previous InstructionEntry, entry InstructionEntry) InstructionEntry
+	Adding.Join(addBoth, storeSum).payload is (3, 0, 1, -2)
+	Comparing.Join(Comparing.slots.method.instructions.First, Comparing.slots.method.instructions.Last).texts is ("b")
+	if entry.kind is InstructionType.StoreRegisterToVariable
+		mutable payload = previous.payload
+		payload(Reads.WritePosition(previous)) = slots.Slot(entry.texts.First) - slots.names.Length
+		return InstructionEntry(previous, payload = payload)
+	InstructionEntry(entry, texts = previous.texts, payload = entry.payload + previous.payload(1) + previous.payload(2))
+IsJoined(previous InstructionEntry, at Number) Boolean
+	Adding.IsJoined(loadSeven, 2) and Adding.IsJoined(readValue, 1) is false
+	constant storing = StepJoins.Of((InstructionEntry.Invoke(2, ("T", "Go", "N"), List(Number), -1), storeSum))
+	storing.IsJoined(storing.slots.method.instructions.First, 1) is false
+	Starting.IsJoined(MethodEntry.Initializing.instructions.First, 1) is false
+	Adding.IsJoined(addBoth, 3) and Reusing.IsJoined(addBoth, 3) is false and Reusing.IsJoined(loadSeven, 2) is false
+	register = Reads.Write(previous)
+	if register < 0 or merged(register) is 1 or IsUnread(at, register) is false
+		return false
+	entry = slots.method.instructions(at)
+	if entry.kind is InstructionType.StoreRegisterToVariable
+		isPlain = previous.kind is not InstructionType.Invoke and slots.method.Name is not Implicit.From
+		return isPlain and entry.payload.First is register and slots.Slot(entry.texts.First) >= SlotReads.Frameless.Length
+	IsLiteral(previous) and IsOperand(entry, register)
+IsLiteral(entry InstructionEntry) Boolean
+	Adding.IsLiteral(loadSeven) and Adding.IsLiteral(InstructionEntry.LoadText(0, "a"))
+	Adding.IsLiteral(readValue) is false and Adding.IsLiteral(InstructionEntry.LoadNumber(0, 1.5)) is false
+	Adding.IsLiteral(InstructionEntry.LoadBoolean(0, true))
+	entry.kind is InstructionType.LoadConstantToRegister and entry.payload(1) is in (1, 4, 5)
+IsOperand(entry InstructionEntry, register Number) Boolean
+	Adding.IsOperand(addBoth, 1) and Adding.IsOperand(addBoth, 0) is false and Adding.IsOperand(storeSum, 2) is false
+	Adding.IsOperand(InstructionEntry.Binary(InstructionType.Add, (1, 1, 2)), 1) is false
+	isBinary = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
+	isBinary and entry.texts.Length is 0 and entry.payload(2) is register and entry.payload(1) is not register
+IsUnread(at Number, register Number) Boolean
+	Adding.IsUnread(2, 1) and Reusing.IsUnread(2, 1) is false and Reusing.IsUnread(3, 2) is false
+	Reusing.IsUnread(1, 0) is false and Reusing.IsUnread(2, 0)
+	if Reads.Write(slots.method.instructions(at)) is register
+		return true
+	for Range(at + 1, slots.method.instructions.Length)
+		entry = slots.method.instructions(value)
+		if register is in Reads.Reads(entry) or index is SlotReads.Longest
+			return false
+		if Reads.Write(entry) is register or SlotReads.IsMerge(entry)
+			return true
+	true
+Reads LoadReuse
+	Adding.Reads.RegisterCount is 3
+	LoadReuse(slots.method.instructions)

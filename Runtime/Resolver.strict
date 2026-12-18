@@ -1,4 +1,5 @@
 has types List(TypeEntry)
+has isTracing = false
 constant Native = -1
 constant Hosting = -2
 constant Searching = -3
@@ -55,7 +56,9 @@ Methods(type TypeEntry) List(MethodEntry)
 		reads = Reads(type, method)
 		names = Slots(type, method, reads)
 		scratch = names.Length + LoadReuse(method.instructions).RegisterCount
-		MethodEntry(method, instructions = Instructions(method, names, scratch), Slots = List(Number) + (scratch + 1) + reads)
+		placed = Instructions(isTracing then method else StepJoins.Chosen(method, names, type), names, scratch)
+		direct = isTracing then placed else JumpPlaces(placed).Direct
+		MethodEntry(method, instructions = direct, Slots = List(Number) + (scratch + 1) + reads)
 Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEntry)
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).Last.payload.Last is 6
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials + ChangedInstance.Name, 8).First.payload.Length is 3
