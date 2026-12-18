@@ -1,0 +1,60 @@
+has logger
+constant folderBase = "obj/output/GpuEnding"
+constant toolSeconds = 120
+constant callMilliseconds = 400
+constant opened = "cuInit"
+constant tableStart = "@strict_gpu_names(\""
+constant retained = "cuDevicePrimaryCtxRetain"
+constant outputs = ("cuModuleLoadDataEx", "cuStreamCreate")
+constant driverHead = ("#include <windows.h>", "#include <stdio.h>", "static void Note(const char* name) {", "\tFILE* file = fopen(\"calls.txt\", \"a\");", "\tfprintf(file, \"%s\\n\", name);", "\tfclose(file);", "}")
+constant guardHead = ("#include \"strict.h\"", "#include <windows.h>", "STRICT_EXPORT double Driver_Own(double self) {", "\tchar path[MAX_PATH] = \"\", own[MAX_PATH] = \"\";")
+constant guardFind = ("\tHMODULE driver = LoadLibraryA(\"nvcuda.dll\");", "\tGetModuleFileNameA(NULL, own, MAX_PATH);", "\tstrcpy(strrchr(own, '\\\\') + 1, \"nvcuda.dll\");", "\tif (driver) GetModuleFileNameA(driver, path, MAX_PATH);")
+constant guardEnd = ("\tif (_stricmp(path, own) != 0) TerminateProcess(GetCurrentProcess(), 99);", "\treturn 1;", "}")
+constant programHead = ("has logger", "Run(arguments Texts) slow", "\tloaded = Driver.Own", "\tif arguments.First is \"require\"", "\t\tGpu.Require(\"CheckGpuEnding\")")
+constant programEnd = ("\twork = Work(20000, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))", "\tlogger.Log(\"ended \" + (work.Length + loaded))")
+constant programWork = ("Work(count Number, table Numbers) Numbers", "\tApp(Logger).Work(1, (1, 2)).First is 8", "\tfor count", "\t\tRow(index, table)")
+constant programRow = ("Row(start Number, table Numbers) Number", "\tApp(Logger).Row(0, (1, 2)) is 8", "\tmutable sum = 0", "\tfor table", "\t\tsum = sum + value * (index + start + 1) + value", "\tsum")
+Run Number
+	if Platform.Current is not Platform.Windows
+		logger.Log("CheckGpuEnding skipped: its driver is a Windows library")
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	Directory.Create(folder + "/native")
+	failed = Try(folder)
+	Directory.Delete(folder)
+	if failed is not ""
+		return Error(failed)
+	logger.Log("CheckGpuEnding passed: a short program leaves the GPU alone, one that needs it waits for one driver call")
+	0
+Try(folder Text) Text slow
+	Fill(folder)
+	built = Process.RunTool(CheckTests.Tool, "build \"" + folder + "/App.strict\"", toolSeconds)
+	if built.exitCode is not 0
+		return built.Output + built.error
+	clang = Toolchain(Platform.Current, ".").Locate("clang")
+	linked = Process.RunTool(clang, "-shared -w \"" + folder + "/driver.c\" -o \"" + folder + "/nvcuda.dll\"", toolSeconds)
+	linked.HasFailed then linked.error else Start(folder, "plain", "") + Start(folder, "require", opened)
+Start(folder Text, argument Text, wanted Text) Text slow
+	command = "/c cd /d \"" + folder.Replace("/", "\\") + "\"&& set STRICT_GPU=&& .\\App.exe " + argument
+	ended = Process.RunTool("cmd", command, toolSeconds)
+	calls = File(folder + "/calls.txt")
+	called = calls.Exists then calls.ReadText.Trim else ""
+	isRight = ended.exitCode is 0 and "ended 20001" is in ended.Output and called is wanted
+	isRight then "" else "GpuCallsDiffer: " + argument + " called " + called + " " + ended.Output + ended.error
+Fill(folder Text) slow
+	File(folder + "/Driver.strict").Write(List(Text) + "Own Number")
+	File(folder + "/native/Driver.c").Write(guardHead + guardFind + guardEnd)
+	File(folder + "/App.strict").Write(programHead + programEnd + programWork + programRow)
+	File(folder + "/driver.c").Write(driverHead + Calls(File("Compiler/NativeRuntime.mlir").ReadText))
+Calls(runtime Text) Texts
+	CheckGpuEnding.Calls("@strict_gpu_names(\"cuInit\\00cuB\\00\") : 1").Length is 2
+	start = runtime.IndexOf(tableStart) + tableStart.Length
+	for runtime.Substring(start, runtime.IndexOf("\\00\")", start) - start).Split("\\00")
+		Answer(value)
+Answer(name Text) Text
+	CheckGpuEnding.Answer("cuB") is "__declspec(dllexport) int cuB(void** first) { return 0; }"
+	CheckGpuEnding.Answer("cuInit").IndexOf("Note(\"cuInit\"); Sleep(400); return 0;") > 0
+	waited = name is opened or name is retained or name is in outputs
+	work = waited then "Note(\"" + name + "\"); Sleep(" + callMilliseconds + "); " else ""
+	given = name is retained or name is in outputs then "*first = (void*)16; " else ""
+	"__declspec(dllexport) int " + name + "(void** first) { " + work + given + "return 0; }"

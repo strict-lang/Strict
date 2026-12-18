@@ -23492,10 +23492,11 @@
   ^opened:
     return %opened : i1
   }
-  // a kernel loop with at least 1/64 of the GPU minimum elements opens the GPU in a thread (strict_gpu_spawn per
-  // platform) that loads the PTX, the state stays 3 (warming) until then, so the first big loop finds it ready; small
-  // loops never open it (strict.exe 276 to 41 MB peak memory and 0.8 to 0.5 s CPU for a 0.5 s test without the GPU), so
-  // without Gpu.Require a first loop that is already big opens it itself (~149 ms on a 4090)
+  // kernel loops with at least 1/64 of the GPU minimum open the GPU once the work they did on the CPU adds up to 16 times
+  // the minimum (about what opening it costs), in a thread (strict_gpu_spawn per platform) that loads the PTX, the state
+  // stays 3 (warming) until then; a short program never opens it (strict.exe 276 to 41 MB peak memory and 0.8 to 0.5 s CPU
+  // for a 0.5 s test without the GPU), without Gpu.Require a first loop that is already big opens it itself (~149 ms)
+  llvm.mlir.global internal @strict_gpu_near_work(0 : i64) : i64
   llvm.mlir.global internal @strict_gpu_warm_ptx(0 : i64) : i64
   llvm.mlir.global internal constant @strict_gpu_warm_switch("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00STRICT_GPU_WARM\00") : !llvm.array<32 x i8>
   func.func private @strict_gpu_warm(%ptx: !llvm.ptr) {
@@ -23543,10 +23544,16 @@
   ^done:
     return
   }
-  // exit waits for the warming thread: a process ending while it loads the driver crashed in the driver (0xC0000005),
-  // so a missing or wrong PTX found while warming ends the program through strict_gpu_stop, which leaves the warming
-  // state first (strict_gpu_warm_abandoned is no longer set)
+  // a process ending while the warming thread loads the driver crashed in the driver (0xC0000005): exit abandons the
+  // warming, which checks that before every driver call, and waits only for the call that is running
   llvm.mlir.global internal @strict_gpu_warm_abandoned(0 : i64) : i64
+  func.func private @strict_gpu_abandoned() -> i1 {
+    %none = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_gpu_warm_abandoned : !llvm.ptr
+    %abandoned = llvm.load %slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isAbandoned = arith.cmpi ne, %abandoned, %none : i64
+    return %isAbandoned : i1
+  }
   // a missing or wrong PTX ends the program with its error: the warming thread itself reading it leaves the warming
   // state first (exit waits in strict_gpu_settled while it is set, the thread exiting would wait for itself forever with
   // the error unprinted in the output buffer: Ben's worker hung silently), the output is flushed before exit
@@ -23566,6 +23573,9 @@
   }
   llvm.func @strict_gpu_settled() {
     %warming = llvm.mlir.constant(3 : i64) : i64
+    %one = llvm.mlir.constant(1 : i64) : i64
+    %abandonedSlot = llvm.mlir.addressof @strict_gpu_warm_abandoned : !llvm.ptr
+    llvm.store %one, %abandonedSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
     cf.br ^check
   ^check:
@@ -23582,6 +23592,9 @@
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
     %opened = func.call @strict_gpu_open() : () -> i1
+    %isAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    cf.cond_br %isAbandoned, ^store(%two : i64), ^tried
+  ^tried:
     cf.cond_br %opened, ^load, ^unopened
   ^unopened:
     %unopenedState = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
@@ -23595,12 +23608,8 @@
     %ptxBits = llvm.load %ptxSlot : !llvm.ptr -> i64
     %ptx = llvm.inttoptr %ptxBits : i64 to !llvm.ptr
     %code = func.call @strict_gpu_text(%ptx) : (!llvm.ptr) -> !llvm.ptr
-    %abandonedSlot = llvm.mlir.addressof @strict_gpu_warm_abandoned : !llvm.ptr
-    %abandoned = llvm.load %abandonedSlot : !llvm.ptr -> i64
-    %none = arith.constant 0 : i64
-    %isAbandoned = arith.cmpi ne, %abandoned, %none : i64
-    llvm.store %none, %abandonedSlot : i64, !llvm.ptr
-    cf.cond_br %isAbandoned, ^store(%one : i64), ^compile
+    %isRead = func.call @strict_gpu_abandoned() : () -> i1
+    cf.cond_br %isRead, ^store(%two : i64), ^compile
   ^compile:
     %module = func.call @strict_gpu_module(%ptx) : (!llvm.ptr) -> i64
     cf.br ^store(%one : i64)
@@ -23793,12 +23802,14 @@
     %false = arith.constant false
     %true = arith.constant true
     %nvidia = func.call @strict_gpu_opened(%false) : (i1) -> i1
-    cf.cond_br %nvidia, ^done, ^amd
+    %isAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %isTried = arith.ori %nvidia, %isAbandoned : i1
+    cf.cond_br %isTried, ^done, ^amd
   ^amd:
     %amd = func.call @strict_gpu_opened(%true) : (i1) -> i1
     return %amd : i1
   ^done:
-    return %true : i1
+    return %nvidia : i1
   }
   func.func private @strict_gpu_is_amd() -> i1 {
     %amdSlot = llvm.mlir.addressof @strict_gpu_amd : !llvm.ptr
@@ -23815,7 +23826,9 @@
     llvm.store %amd, %amdSlot : i64, !llvm.ptr
     %library = func.call @strict_gpu_library(%isAmd) : (i1) -> !llvm.ptr
     %missing = llvm.icmp "eq" %library, %unset : !llvm.ptr
-    cf.cond_br %missing, ^failed, ^resolve
+    %libraryAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %libraryEnds = arith.ori %missing, %libraryAbandoned : i1
+    cf.cond_br %libraryEnds, ^failed, ^resolve
   ^resolve:
     %nvidiaNames = llvm.mlir.addressof @strict_gpu_names : !llvm.ptr
     %amdNames = llvm.mlir.addressof @strict_gpu_amd_names : !llvm.ptr
@@ -23895,14 +23908,18 @@
     %init = func.call @strict_gpu_call(%initIndex) : (i64) -> !llvm.ptr
     %initialized = llvm.call %init(%zero32) : !llvm.ptr, (i32) -> i32
     %initFailed = arith.cmpi ne, %initialized, %zero32 : i32
-    cf.cond_br %initFailed, ^failed, ^device
+    %initAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %initEnds = arith.ori %initFailed, %initAbandoned : i1
+    cf.cond_br %initEnds, ^failed, ^device
   ^device:
     %deviceSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
     %deviceGetIndex = arith.constant 1 : i64
     %deviceGet = func.call @strict_gpu_call(%deviceGetIndex) : (i64) -> !llvm.ptr
     %found = llvm.call %deviceGet(%deviceSlot, %zero32) : !llvm.ptr, (!llvm.ptr, i32) -> i32
     %notFound = arith.cmpi ne, %found, %zero32 : i32
-    cf.cond_br %notFound, ^failed, ^context
+    %deviceAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %deviceEnds = arith.ori %notFound, %deviceAbandoned : i1
+    cf.cond_br %deviceEnds, ^failed, ^context
   ^context:
     %device = llvm.load %deviceSlot : !llvm.ptr -> i32
     %contextSlot = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
@@ -23910,7 +23927,9 @@
     %retain = func.call @strict_gpu_call(%retainIndex) : (i64) -> !llvm.ptr
     %retained = llvm.call %retain(%contextSlot, %device) : !llvm.ptr, (!llvm.ptr, i32) -> i32
     %notRetained = arith.cmpi ne, %retained, %zero32 : i32
-    cf.cond_br %notRetained, ^failed, ^current
+    %contextAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %contextEnds = arith.ori %notRetained, %contextAbandoned : i1
+    cf.cond_br %contextEnds, ^failed, ^current
   ^current:
     %context = llvm.load %contextSlot : !llvm.ptr -> !llvm.ptr
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
@@ -24838,7 +24857,12 @@
     %compiledTextLengths = llvm.mlir.addressof @strict_gpu_compiled_text : !llvm.ptr
     %compiledText = llvm.getelementptr %compiledTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     func.call @strict_gpu_compiled(%started, %compiledText) : (f64, !llvm.ptr) -> ()
+    %isAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    cf.cond_br %isAbandoned, ^opened, ^runtime
+  ^runtime:
     func.call @strict_gpu_runtime_load(%loadData) : (!llvm.ptr) -> ()
+    cf.br ^opened
+  ^opened:
     %newModule = llvm.load %moduleSlot : !llvm.ptr -> i64
     return %newModule : i64
   ^failed:
@@ -26004,7 +26028,16 @@
     %nearWork = arith.shli %work, %nearShift : i64
     %isNear = arith.cmpi sge, %nearWork, %minimum : i64
     %far = arith.constant false
-    cf.cond_br %isNear, ^warm, ^inputs(%far : i1)
+    cf.cond_br %isNear, ^worked, ^inputs(%far : i1)
+  ^worked:
+    %nearSlot = llvm.mlir.addressof @strict_gpu_near_work : !llvm.ptr
+    %nearBefore = llvm.load %nearSlot : !llvm.ptr -> i64
+    %nearTotal = arith.addi %nearBefore, %work : i64
+    llvm.store %nearTotal, %nearSlot : i64, !llvm.ptr
+    %nearShare = arith.constant 4 : i64
+    %nearRuns = arith.shrui %nearTotal, %nearShare : i64
+    %isWorthIt = arith.cmpi sge, %nearRuns, %minimum : i64
+    cf.cond_br %isWorthIt, ^warm, ^inputs(%isNear : i1)
   ^warm:
     func.call @strict_gpu_warm(%ptx) : (!llvm.ptr) -> ()
     cf.br ^inputs(%isNear : i1)
