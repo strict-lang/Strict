@@ -14,16 +14,16 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - With it few files are left to rotate. Then the quarter is worth it only for the expensive parts and after a new strict.exe.
 
 ## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)
-- Decided by the owner (2026-12-18): fast test lines and validators rotate by whole file, every fourth one, spread evenly over all folders; slow lines, native tests and mutants rotate one by one. Edited files, files that name an edited type and failed files always run completely. It comes after the verdicts above.
-- Always whole: every edited file, every file that names an edited type, every file that failed (until it passes).
-- Cheap parts (unit lines, validators of one file) rotate by file: the quarter of a file is a hash of its path in the project modulo 4, so a quarter lies spread over all folders. One visit runs all its lines and rules. A quarter of the lines in every file would save 4.5 %.
-- Expensive parts (slow lines, native tests, mutants) rotate one by one inside a file: hash of type, method and text modulo 4, never the position. An edited method runs all of its own.
+- Decided by the owner (2026-12-18): fast test lines and validators rotate by whole file, every fourth one, spread evenly over all folders. Edited files, files that name an edited type and failed files always run completely. It comes after the verdicts above.
+- Always whole, whatever the quarter: every edited file, every file that names an edited type, every file that failed or whose result is unknown (until it passes).
+- The quarter of a file is a hash of its name modulo 4, never its place in the list: a quarter lies spread over all folders and an added or removed file moves no other. One visit runs all its lines and rules. A quarter of the lines in every file would save 4.5 %.
+- Slow lines and native tests do not rotate: a normal folder test or check never runs them, only a file run, `native`, the gate and the nightly run do, and those run all. Mutants go with their file (a folder test does one random round per file).
 - Rules that look across files (duplicates, dependency cycles, project and folder rules) run every time, they are cheap (32 ms for duplicates of 50 files).
-- `obj/Tests.turn` per project holds the turn. It moves on only when the run ended and nothing failed, and only when it still holds the turn the run started with. Another strict.exe makes every file due, then no file counts as edited and each run does a quarter of all.
-- A file is still passed or not passed: `.strictbinary` and `.validated` are written only after its whole cheap part ran. Expensive parts keep which quarters passed beside the hash of the content and of strict.exe, a change clears all four.
-- Output, always: `Quarter 2 of 4: 12 edited or direct, 77 of 306 others ran, 229 still due, oldest result 3 runs (2 h) old`. Kept results are never printed as passed now.
+- The turn is kept per tested folder, `obj/Tests.turn` for tests and `obj/Checks.turn` for validators: with one per project two folders tested in turns would skip the same quarters for ever. It moves on only when the run finished, and only when it still holds the turn the run started with. Failed files are listed in it and run every time. Another strict.exe makes every file due, then no file counts as edited and each run does a quarter of all.
+- A file is still passed or not passed: `.strictbinary` and `.validated` are written only after its whole cheap part ran.
+- Output, always, with the number of files left out this time: `Quarter 2 of 4: 12 edited or direct, 77 of 306 others ran, 229 left out, oldest result 3 runs (2 h) old`. Kept results are never printed as passed now.
 - `full`, `strict test <folder> native`, the install gate and CI run all four quarters.
-- Tests before it counts as done: 4 runs cover each file, line, mutant and rule exactly once; a fault planted anywhere is found within 4 runs; inserted, removed and reordered lines lose nothing; a stopped or failed run repeats its quarter; two runs at once lose no quarter. Measure: share of planted faults already found in the first run at 25 % and at 10 %, next to the time saved.
+- Tests before it counts as done: 4 runs cover each file and rule exactly once; a fault planted anywhere is found within 4 runs; an added or removed file moves no other file; a failed or unknown file runs every time until it passes; a changed file and the files that name it always run; a stopped run repeats its quarter; two runs at once lose no quarter. Measure: share of planted faults already found in the first run at 25 % and at 10 %, next to the time saved.
 - Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
