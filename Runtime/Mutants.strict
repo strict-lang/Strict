@@ -122,11 +122,11 @@ Skip(method MethodEntry) Text
 		return "it is slow, only a whole run mutates it"
 	last is 0 or last > File(path).ReadLines.Length then Lineless else ""
 IsInputCall(call InstructionEntry) Boolean
-	Sample.IsInputCall(Baseline.Asked) is false and Sample.IsInputCall(Baseline.Rolled) is false
+	Sample.IsInputCall(Baseline.Asked) is false and Sample.IsInputCall(Baseline.Rolled)
 	Sample.IsInputCall(Baseline.Reader.instructions.First)
 	isCall = call.kind is InstructionType.Invoke and call.texts.Length > 1
 	isFixed = isCall and call.texts(0).EndsWith("/Process") and call.texts(1) is "OperatingSystem"
-	isCall and isFixed is false and IsInput(call.texts(0))
+	isCall and isFixed is false and (call.texts(1) is "Random" or IsInput(call.texts(0)))
 IsInput(type Text) Boolean
 	Sample.IsInput("Strict/File")
 	Sample.IsInput("Strict/Number") is false

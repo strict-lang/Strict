@@ -24,6 +24,8 @@ constant midStamped = midReady then BinarySources((midMain, midDep)).Stamped els
 constant staleDep = "obj/output/StaleOne/Dep.strict"
 constant staleMain = "obj/output/StaleOne/Main.strict"
 constant staleRoll = "obj/output/StaleOne/Roll.strict"
+constant stalePlace = "obj/output/StaleOne/Place.strict"
+constant placeSource = "Here Boolean\n\tDirectory.Current is not \"\"\n\ttrue"
 constant nativeMain = "obj/output/StaleNative/Main.strict"
 constant nativeSource = "obj/output/StaleNative/native/Main.c"
 constant rollSource = "Roll Number\n\t10.Random < Dep.Go * 5\n\t1"
@@ -174,11 +176,11 @@ Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 0
 	logger.Capture(false).IndexOf("Roll.strict, 1 test") >= 0
 	File(staleDep).Write("Go Number\n\t0") is not Error and Execute.Test(staleRoll, ".") is 1
+	File(stalePlace).Write(placeSource) is not Error and Execute.Test(stalePlace, ".") is 0
+	Execute.Stale(List(Text) + stalePlace).Length is 0 and NamedFiles.IsRerun(stalePlace) is false
 	started = Process.Elapsed
 	if selection is ""
-		rerun = File(NamedFiles.Rerun(path))
-		isPure = Baseline(Mutants(path)).IsPure(linked.entries)
-		ignore(isPure then rerun.Exists and rerun.Delete is not Error else rerun.Write("") is not Error)
+		Baseline(Mutants(path)).Mark(linked.entries)
 		Store(BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes)
 	if selection is "*"
 		SlowTests.Pass(path, unit)

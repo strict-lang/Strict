@@ -8,6 +8,10 @@ constant Used = Reachable.Used
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
 constant rootedTwice = List(KeptMethod) + KeptMethod(Mutants.Twice, 0, Rooted)
+constant Placing = List(Text) + "Directory.Current"
+constant Marked = Baseline(Mutants("obj/output/Marked.strict"))
+constant current = InstructionEntry.Invoke(0, ("Strict/Directory", "Current", "Strict/Text"), List(Number), -1)
+constant Placed = TypeEntry(Reading.First, methods = List(MethodEntry) + MethodEntry(Reader, instructions = List(InstructionEntry) + current))
 constant Packaged = "its package is not mutated"
 constant Rooted = "base types are not mutated"
 constant undrawn = "not drawn for this sample"
@@ -145,20 +149,30 @@ IsReaching(method MethodEntry, reaching Texts) Boolean
 	for method.instructions
 		if value.kind is InstructionType.Invoke and value.texts.Length > 1
 			name = TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1)
-			if mutants.IsInputCall(value) or value.texts(1) is "Random" or name is in reaching
+			if mutants.IsInputCall(value) or name is in reaching
 				return true
 	false
-IsPure(types List(TypeEntry)) Boolean
-	Sampled.IsPure(List(TypeEntry) + Rolling) is false
-	Sampled.IsPure(Used) and Sampled.IsPure(Specialized)
+Reach(types List(TypeEntry)) Texts
+	Sampled.Reach(List(TypeEntry) + Rolling) is ("Number.Random")
+	Sampled.Reach(Reading) is ("File.ReadLines")
+	Sampled.Reach(Used).Length is 0 and Sampled.Reach(Specialized).Length is 0
+	mutable reached = List(Mutable(Text))
 	if types.Length is 0
-		return true
-	runner = mutants.Runner(types.First)
+		return reached
 	walk = Reachable(types)
-	for runner.Name is "" then List(MethodEntry) else walk.From(runner, walk.Named)
-		if IsReaching(value, List(Text))
-			return false
-	true
+	for method, call in walk.From(mutants.Runner(types.First), walk.Named), method.instructions
+		if mutants.IsInputCall(call)
+			reached.Add(TypeEntry.ShortName(call.texts(0)) + "." + call.texts(1))
+	reached.Unique
+Mark(types List(TypeEntry))
+	Marked.Mark(Reading) is not Error and NamedFiles.IsRerun(Marked.mutants.path)
+	Marked.Mark(List(TypeEntry) + Placed) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists
+	NamedFiles.IsRerun(Marked.mutants.path) is false
+	Marked.Mark(Used) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists is false
+	rerun = File(NamedFiles.Rerun(mutants.path))
+	reached = Reach(types)
+	mark = reached is Placing then Directory.Current else ""
+	ignore(reached.Length is 0 then rerun.Exists and rerun.Delete is not Error else rerun.Write(mark) is not Error)
 Pick(methods List(MethodEntry)) List(MethodEntry)
 	Sampled.Pick((Reader, Calling, Reader, Calling)).Length is 3
 	Baseline(Mutants("a.strict", isWhole = true)).Pick((Reader, Calling, Reader, Calling)).Length is 4
