@@ -40,7 +40,7 @@ Parts(names Texts, linked Dictionary(Text, Texts)) List(UsedPart)
 		isStrict = value.EndsWith(".strict")
 		if value is not cache.source
 			lines = isStrict then File(value).ReadLines else List(Text) + ("has stamp = " + BinarySources.Track(value))
-			UsedPart(type, lines, type is in linked then linked(type) else List(Text), type is in linked)
+			UsedPart(type, lines, type is in linked then linked(type) else List(Text), type is in linked).Once
 Link(entries List(ZipEntry)) Dictionary(Text, Texts)
 	Single.Link(Single.Entries)("UseSupply") is ("Give", "to") and Single.Link(List(ZipEntry)).Length is 0
 	mutable linked = Dictionary(Text, Texts)

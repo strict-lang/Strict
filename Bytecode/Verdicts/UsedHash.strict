@@ -30,15 +30,16 @@ Words Dictionary(Text, Boolean)
 	for parts
 		found = found + value.Direct
 	for as long as found.Length > 0
+		mutable fresh = Dictionary(Text, Boolean)
 		for found
-			words(value) = true
-		found = Follow(words)
+			if value is not in words
+				words(value) = true
+				fresh(value) = true
+		found = Follow(fresh)
 	words
-Follow(words Dictionary(Text, Boolean)) Texts
-	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Base")
+Follow(fresh Dictionary(Text, Boolean)) Texts
+	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
 	mutable added = List(Text)
-	for parts
-		added = added + value.Follow(words)
-	for added.Unique
-		if value is not in words
-			value
+	for fresh.Length > 0 then parts else List(UsedPart)
+		added = added + value.Follow(fresh)
+	added

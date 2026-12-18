@@ -2,14 +2,18 @@ has typeName Text
 has lines Texts
 has linked = List(Text)
 has isLinked = false
+has split List(SourceBlock)
 constant SupplyLines = ("has number", "constant Base = 5", "constant Derived = Base + 1", "Give(other Number) Number", "	Supply(1).Give(2) is 9", "	number + other + Derived", "Spare Number", "	number", "+(other Number) Number", "	number + other")
 constant Supply = UsedPart("Supply", SupplyLines, List(Text) + "Give", true)
 constant Plain = UsedPart("Supply", SupplyLines)
 constant constantText = "constant "
 constant none = Dictionary(Text, Boolean)
 Blocks List(SourceBlock)
-	Supply.Blocks.Length is 6
-	BlockSplit(lines).All
+	Supply.Blocks.Length is 6 and UsedPart(Supply, split = Plain.Blocks.Slice(0, 2)).Blocks.Length is 2
+	split.Length > 0 then split else BlockSplit(lines).All
+Once UsedPart
+	Plain.Once.split.Length is 6 and Plain.Once.Hash(none, true) is Plain.Hash(none, true)
+	UsedPart(typeName, lines, linked, isLinked, Blocks)
 Direct Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
 	Plain.Direct.Length is 0
