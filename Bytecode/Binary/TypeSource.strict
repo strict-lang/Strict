@@ -80,7 +80,10 @@ Collapse(path Text) Text
 Case(path Text) Text slow
 	Sizing.Case("number") is "Number.strict" and Sizing.Case("Examples/sum.STRICT") is "Examples/Sum.strict"
 	Sizing.Case("Missing") is "Missing" and Sizing.Case("Examples") is "Examples"
+	Sizing.Case("Examples/") is "Examples" and Sizing.Case(".\\") is "." and Sizing.Case("C:/") is "C:/"
 	slashed = path.Replace("\\", "/")
+	if slashed.Length > 1 and slashed.EndsWith("/") and slashed.EndsWith(":/") is false
+		return Case(slashed.Substring(0, slashed.Length - 1))
 	named = slashed.Lower.EndsWith(strictExtension) then Path(slashed).RemoveExtension.text else slashed
 	folder = named.IndexOf("/") < 0 then "." else Path(named).PathOnly.text
 	wanted = Path(named).FileName.text.Lower
