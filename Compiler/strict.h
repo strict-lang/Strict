@@ -137,9 +137,9 @@ static inline uint16_t strict_half(float number)
 		half = magnitude > 0x7F800000u ? 0x7E00 : 0x7C00;
 	else if (magnitude < 0x38800000u)
 	{
-		union { uint32_t bits; float number; } small = { magnitude };
-		small.number += 0.5f;
-		half = small.bits - 0x3F000000u;
+		union { uint32_t bits; float number; } subnormal = { magnitude };
+		subnormal.number += 0.5f;
+		half = subnormal.bits - 0x3F000000u;
 	}
 	else
 		half = (magnitude + 0xC8000FFFu + ((magnitude >> 13) & 1)) >> 13;

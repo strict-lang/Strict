@@ -10,6 +10,7 @@ if /i "%~1"=="check" set "CHECK=1"
 rem every finished step prints the time since the previous one, like 12.3s: Lowered the seed's MLIR, and the total at the end
 call :clock
 set "BEGUN=%CENTI%"
+if defined CHECK (echo Bootstrapping to verify Bootstrap.mlir builds the current sources.) else if exist ..\strict.exe (echo Bootstrapping from Bootstrap.mlir to rebuild strict.exe from the seed.) else (echo Bootstrapping from Bootstrap.mlir because no strict.exe is present yet.)
 echo The bootstrap first lowers the seed MLIR (10s), translates it to LLVM IR (7s), compiles it in parallel (8s) and uses the seed to build the new strict executable (2+ minutes). Then all tests and checks run and a GPU optimized build is made (5+ minutes).
 rem an old strict server would answer the new strict.exe
 if not defined CHECK if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
@@ -142,7 +143,7 @@ rem The LLVM release clang targets MSVC. When it can link, keep the old flags an
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_needed
 if not errorlevel 0 goto :gnu_needed
-echo Using the MSVC toolchain (%CLANG%).
+echo Compiling with LLVM clang (%CLANG%), linking with the Visual Studio libraries.
 rem the seed looks clang up on PATH. Keep the clang that understood this IR in front, outside ()
 for %%I in ("%CLANG%") do set "CLANG_BIN=%%~dpI"
 set "PATH=%CLANG_BIN%;%PATH%"
@@ -151,7 +152,7 @@ if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 goto :build
 
 :gnu_needed
-echo MSVC not available, using the msys2 ucrt64 clang.
+echo Visual Studio libraries not found, compiling and linking with the msys2 ucrt64 clang instead.
 if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
 C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%compiler-rt-23.1.3-1-any.pkg.tar.zst %REPO%clang-libs-23.1.3-1-any.pkg.tar.zst %REPO%clang-23.1.3-1-any.pkg.tar.zst

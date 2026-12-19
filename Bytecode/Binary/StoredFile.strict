@@ -2,7 +2,7 @@ has path Text
 constant only = ("strictbinary", "validated", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted")
 constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "sources", "links", "turn", "folders", "hints", "checked", "test")
 constant programs = ("exe", "js", "wasm", "html", "map")
-constant owners = ("Tests", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "")
+constant owners = ("Tests", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
 constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")
 constant home = "obj/output/StoredFile"
 constant objFolder = "/obj"
@@ -16,11 +16,14 @@ IsOwn Boolean slow
 	StoredFile("obj/ptx/built/A.key").IsOwn and StoredFile("obj/ptx/Replies.json").IsOwn is false
 	StoredFile("obj/A.lto/llvmcache-1").IsOwn and StoredFile("obj/Tests.part1-0.txt").IsOwn
 	StoredFile("Math/obj/Size.test").IsOwn and StoredFile("Math/obj/Tests").IsOwn is false
+	StoredFile("Math/obj/Validated.stamp").IsOwn and StoredFile("Math/obj/Size.test-3.o").IsOwn
+	StoredFile("Math/obj/Validated.stamp.gate").IsOwn
 	parts = Path(path).FileName.text.Split(".")
 	last = parts.Last
 	if IsFolder
 		return last is in device or parts.First.StartsWith("llvmcache")
-	isTest = parts.Length > 2 and parts(1) is "test" and (last is in programs or last is in built)
+	testPart = parts.Length > 2 and (parts(1) is "test" or parts(1).StartsWith("test-"))
+	isTest = testPart and (last is in programs or last is in built)
 	isPart = parts.Length > 1 and parts.First is "Tests" and parts(1).StartsWith("part")
 	isTest or isPart or HasOnly(parts) or last is in built and IsNamed(parts.First)
 HasOnly(parts Texts) Boolean
