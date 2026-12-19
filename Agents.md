@@ -126,6 +126,16 @@ Work
 - Say how long a command should take before it starts. A silent half hour reads as stuck. Post a line while a long run is still going.
 - Git Bash `python3` on this PC is the Windows Store stub. The real interpreter is Python 3.13 in `%LOCALAPPDATA%\Programs\Python\Python313`.
 
+Install (the root `strict.exe`, every repository uses it at once)
+- Only with the coordinator's go, with a clean tree and while Ben and Solver are not in the middle of an edit. `strict build full` is the install with all its checks. Report commit, first 8 digits of the sha256 and the time, or the refusal, at once.
+- `obj/Strict.hold` stays from the first edit of compiler sources until the install and is set again after it. Its first line is the process id and start time of your own running process, it ends with that process.
+- Before asking for the go, test exactly that build: `STRICT_STAGE=8 ./strict.exe build Strict.strict`, `STRICT_STAGE=9 obj/strict.stage8.exe build Strict.strict`, and stage 9 built once more as stage 8 gives the same `Compiler/obj/Strict.stage<N>.mlir`. With stage 9: the native tests of the changed packages, every Check program of `Compiler/GateChecks.strict` (`STRICT_CHECKED=<that exe> <that exe> Compiler/Checks/CheckPaths.strict`), and `check .` in each of the six other repositories with `STRICT_GATE=1 STRICT_ALL_TESTS=1 STRICT_DEADLINE=0`.
+- An own stage runs with `STRICT_SERVER=0`, in another repository only with `STRICT_GATE=1` (without it that repository's stored results change), never with it for native tests here. No `.strict` file here is edited while another repository is checked, it reads these sources.
+- A check that passes only the second time is an open fault until its cause is known: name the test and the line.
+- `Compiler/NativeRuntime*.mlir`, `WebRuntime.js`, `WebShell.html`, `strict.h` and `Networking/native/*.c` are part of `strict.exe` since f54766d1. A `strict` from before reads them from this folder for every build of every repository: it must still work with them.
+- Files of another repository are read, never changed or restored. Its uncommitted edits are no fault of Strict: name file and line to the coordinator. Keep 20 GB of memory free.
+- `sed -i` and scripts turn the CRLF of the sources into LF, look at `git diff --stat` before a commit.
+
 What to measure
 - While fixing, check and `strict test <file> unit` the files you changed, or their folder. One full check at the end of a big change. The nightly run owns the rest.
 - Web and GPU benchmarks stay at 480p or below (256 and 512 crops). One run. Under 5% is noise. The number that matters is time per image or per video. Load time and a LoRA merge are not.
