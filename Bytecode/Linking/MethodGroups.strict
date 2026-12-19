@@ -120,7 +120,7 @@ Prepare(host FileCompiler, files Texts, root Text, inferred = TypeInference.NoIn
 	MethodGroups.Prepare(FileCompiler, FileCompiler.Logging, ".", InferenceDisk.Logged).Inferred is InferenceDisk.Logged
 	names = FileCompiler.FullNames(files, root)
 	headers = MethodHeaders.Packages(names)
-	covered = host.Known.Length > 0 then LinkFresh.CoveredByType(host.Known) else host.Covered
+	covered = host.Known.Length > 0 or host.vault.Keys.Length > 0 then LinkFresh.CoveredByType(host.Known, host.vault.Keys) else host.Covered
 	named = FileCompiler(host, Files = files, Names = names, Packages = headers, Groups = Packages(names))
 	FileCompiler(named, Covered = covered, Inferred = inferred)
 ExtendCovered(prior Dictionary(Text, Texts), signatures Texts) Dictionary(Text, Texts)
@@ -137,7 +137,7 @@ ExtendCovered(prior Dictionary(Text, Texts), signatures Texts) Dictionary(Text, 
 Advance(host FileCompiler, linked LinkRound) FileCompiler
 	MethodGroups.Advance(FileCompiler, LinkRound.Twice).Known("Strict/Logger:") is Linker.Go
 	MethodGroups.Advance(FileCompiler, LinkRound.Twice).Covered("Strict/Logger") is ("Strict/Logger:")
-	covered = host.Covered.Length > 0 or host.Known.Length is 0 then host.Covered else LinkFresh.CoveredByType(host.Known)
+	covered = host.Covered.Length > 0 or (host.Known.Length is 0 and host.vault.Keys.Length is 0) then host.Covered else LinkFresh.CoveredByType(host.Known, host.vault.Keys)
 	FileCompiler(host, Known = linked.Known(host.Known), Covered = ExtendCovered(covered, linked.signatures))
 BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen = List(Text)) TypeCodegen
 	builtLogging.packages("Logger") is "Strict/Logger"

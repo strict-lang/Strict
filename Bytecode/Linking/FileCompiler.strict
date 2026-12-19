@@ -11,6 +11,7 @@ has Groups = Dictionary(Text, Text)
 has Known = Dictionary(Text, TypeEntry)
 has Covered = Dictionary(Text, Texts)
 has Inferred = TypeInference.NoInference
+has vault = LinkVault.Empty
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
@@ -66,7 +67,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready)
-	linker = LinkCalls.OfHost(Linker(root, main, known, sourced), value, chosen)
+	linker = LinkCalls.OfHost(Linker(root, main, known, sourced, vault = vault), value, chosen)
 	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)

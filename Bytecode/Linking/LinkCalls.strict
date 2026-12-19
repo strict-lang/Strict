@@ -30,7 +30,7 @@ Prepare(linker Linker, entries List(TypeEntry), signatures Texts) Linker
 	names = FullNames(linker, sources)
 	mapped = MapPaths(names, sources)
 	hasRun = entries.Length is 1 and "Run" is in FrontProfile.Names(entries.First.methods)
-	isCold = (linker.Known.Length is 0 or hasRun and linker.Known.Length * 3 < sources.Length) and entries.Length is 1
+	isCold = (linker.Known.Length is 0 and linker.vault.Keys.Length is 0 or hasRun and linker.Known.Length * 3 < sources.Length) and entries.Length is 1
 	ready = isCold and signatures.Length is 0 and sources.Length >= InferenceDisk.MinimumFiles
 	built = ready then BuildCold(linker, sources, names, mapped) else LinkCalls(mapped, isChecked = linker.calls.isChecked)
 	Linker(linker, calls = built)

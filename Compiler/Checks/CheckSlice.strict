@@ -70,7 +70,23 @@ WorkerSums Numbers slow
 		WorkerSum
 IsConcurrentCollectOk Boolean slow
 	WorkerSums is (600, 600, 600, 600, 600, 600, 600, 600)
+IsListReuseOk Boolean slow
+	mutable row = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	mutable total = 0
+	for 100
+		row = (index, index + 1, index + 2, index + 3, index + 4, index + 5, index + 6, index + 7, index + 8)
+		total = total + row(0) + row(8)
+	if total is not 10700
+		return false
+	shared = row
+	row = (9, 8, 7, 6, 5, 4, 3, 2, 1)
+	if shared.First is not 99 or row.First is not 9
+		return false
+	kept = CheckSlice(logger)
+	if kept.logger is not logger
+		return false
+	true
 Run slow
-	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false or IsTextSortOk is false or IsConcurrentCollectOk is false
+	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false or IsTextSortOk is false or IsConcurrentCollectOk is false or IsListReuseOk is false
 		return Error("CheckSliceFailed")
 	logger.Log("CheckSlice passed")

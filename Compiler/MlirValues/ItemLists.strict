@@ -116,7 +116,29 @@ Creat(count Number, suffix Text) Texts
 		return List(Text) + memory.Call(Temp(suffix + "l"), "strict_list_empty", List(Text))
 	size = NumberFormats.Hex(count + 4)
 	capacity = IrText.Indent + Temp(suffix + "q") + arithConstant + size + IrText.OfF64
+	reused = ReuseSlot
+	if reused is not ""
+		loaded = function.Load(Temp(suffix + "o"), reused)
+		return (loaded, capacity, memory.Call(Temp(suffix + "l"), "strict_list_reuse", (Temp(suffix + "o"), Temp(suffix + "q"))))
 	(capacity, memory.Call(Temp(suffix + "l"), "strict_list_new", (Temp(suffix + "q"), zero)))
+ReuseSlot Text
+	ItemLists(Listed, 0).ReuseSlot is ""
+	instructions = function.method.instructions
+	if position + 1 >= instructions.Length
+		return ""
+	next = instructions(position + 1)
+	if next.kind is not InstructionType.StoreRegisterToVariable or next.texts(0).StartsWith(listResult) is false
+		return ""
+	builder = next.texts(0)
+	if Layout(function).Represent(KindFacts(function).VariableKind(instructions.Length, builder)) is not "List(Number)"
+		return ""
+	for Range(position + 2, instructions.Length - 1)
+		step = instructions(value)
+		after = instructions(value + 1)
+		isMoved = step.kind is InstructionType.LoadVariableToRegister and step.texts(0) is builder
+		if isMoved and after.kind is InstructionType.StoreRegisterToVariable and Ownership(function).IsOwned(after.texts(0))
+			return IrText.ValuePrefix + builder
+	""
 Element(item VmValue, index Number, element Text) Texts
 	ItemLists(Listed, 0).Element(VmValue.OfNumber(2), 0, "e0") is ("    %t0e0c = arith.constant 0x4000000000000000 : f64")
 	ItemLists(Listed, 0, "@dA_b").Element(VmValue.OfText("a"), 0, "e0").First.IndexOf(" @dA_b_0 ") > 0

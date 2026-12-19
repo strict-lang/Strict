@@ -108,6 +108,42 @@ Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 	stored = BinarySources(names.Slice(0, meta(2)), meta.Slice(4, meta(2)))
 	classified = Classify(stored, meta.Slice(4 + meta(2), meta(2)), BinarySources(files, stamps))
 	DecodeSelected(bytes, meta, names.Slice(meta(2), meta(3)), List(Texts) + files + classified)
+Vault(files Texts, stamps Numbers) LinkVault slow
+	SharedLinks("obj/output/MissingLinks").Vault(FileCompiler.Logging, (1, 2, 3)).Keys.Length is 0
+	if files.Length < InferenceDisk.MinimumFiles
+		return LinkVault.Empty
+	bytes = WholeFile(Path).SealedBytes
+	meta = HeaderMeta(bytes)
+	if meta.Length < 4 or meta(3) <= 0
+		return LinkVault.Empty
+	names = EntryDecoder.Of(bytes.Slice(4, HeaderSize(bytes))).names
+	if names.Length < meta(2) + meta(3)
+		return LinkVault.Empty
+	stored = BinarySources(names.Slice(0, meta(2)), meta.Slice(4, meta(2)))
+	classified = Classify(stored, meta.Slice(4 + meta(2), meta(2)), BinarySources(files, stamps))
+	if classified(2).Length > 0
+		return LinkVault.Empty
+	VaultOf(bytes, meta, names.Slice(meta(2), meta(3)), files, classified(0), classified(1))
+VaultOf(bytes Numbers, meta Numbers, keys Texts, files Texts, matched Texts, evicted Texts) LinkVault
+	allShorts = ResolveCheck.TypeNames(files)
+	owned = LinkSignature.MarkOwned(ResolveCheck.TypeNames(matched) + (Mentions.Reserved - allShorts), evicted + LinkSignature.Ambiguous(allShorts), true)
+	mutable fullMap = Dictionary(Text, Text)
+	for matched
+		fullMap(ResolveCheck.TypeName(value)) = FileCompiler.FullName(value, root)
+	lengths = meta.Slice(4 + meta(2) * 2, meta(3))
+	offsets = LinkSignature.Offsets(lengths, 4 + HeaderSize(bytes))
+	wanted = FilterKeys(keys, owned, fullMap)
+	evictedMarks = Mentions.MarkNames(evicted)
+	mutable offsetsMap = Dictionary(Text, Number)
+	mutable lengthsMap = Dictionary(Text, Number)
+	mutable keptKeys = List(Mutable(Text))
+	for keys
+		short = TypeEntry.ShortName(Signature(value).Type)
+		if value is in wanted and short is not in evictedMarks
+			offsetsMap(value) = offsets(index)
+			lengthsMap(value) = lengths(index)
+			keptKeys.Add(value)
+	LinkVault(bytes, offsetsMap, lengthsMap, owned, fullMap, keptKeys)
 Classify(stored BinarySources, sigs Numbers, requested BinarySources) List(Texts) slow
 	SharedLinks.Classify(samplePair, (0, 0), changedPair) is (List(Text) + "A.strict", List(Text) + "B", List(Text) + "B")
 	SharedLinks.Classify(samplePair, (0, 0), extraPair) is (List(Text) + "A.strict", List(Text), List(Text))

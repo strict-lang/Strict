@@ -13,6 +13,7 @@ has sourceStamps = Dictionary(Text, Number)
 has seedTypes List(TypeEntry)
 has seedSignatures Texts
 has judged = 0
+has vault = LinkVault.Empty
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant adderFiles = SourceFiles(".").Of(Adder.source)
 constant unstamped = BinarySources(List(Text))
@@ -75,7 +76,9 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).code is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
+	lazyVault = known.Length is 0 and paths.Length is 1 and stale.Length is 1 and vault.Keys.Length is 0 then LinkCache(root).Vault(files, checked.stamps) else vault
+	cachedKnown = lazyVault.Keys.Length > 0 then known else LinkCache(root).At(files, checked.stamps, known)
+	mutable host = Execute(value, known = cachedKnown, sourceStamps = checked.Indexed, vault = lazyVault)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
 	mutable failed = Answer(0, known)
 	for paths
@@ -158,7 +161,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	warm = isTested then AnswerCache.RunWarm(value, files, path, isQuiet, types) else Answer(1, known)
 	if warm.Types.Length > 0
 		return warm
-	compiler = FileCompiler(isQuiet, selection, true, judged)
+	compiler = FileCompiler(isQuiet, selection, true, judged, vault = vault)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
 		broken = BrokenMethods(compiler, path, root, stamped = sourceStamps)

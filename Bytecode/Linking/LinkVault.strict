@@ -1,0 +1,23 @@
+has bytes = List(Number)
+has offsets = Dictionary(Text, Number)
+has lengths = Dictionary(Text, Number)
+has owned = Dictionary(Text, Boolean)
+has fullMap = Dictionary(Text, Text)
+has Keys = List(Text)
+constant Empty = LinkVault
+constant loggerKey = "Strict/Logger:"
+constant loggerOwned = LinkSignature.MarkOwned(("HelloLogger", "Logger", "Text", "None"))
+constant Sample = LinkVault((9, 9) + TypeEntry.HelloLogger.Bytes, Dictionary((loggerKey, 2)), Dictionary((loggerKey, TypeEntry.HelloLogger.Bytes.Length)), loggerOwned, Dictionary(Text, Text), List(Text) + loggerKey)
+Has(key Text) Boolean
+	Sample.Has(loggerKey)
+	Sample.Has("Strict/Missing:") is false
+	key is in offsets
+Get(key Text) TypeEntry
+	Sample.Get(loggerKey).Name is "HelloLogger"
+	Sample.Get("Strict/Missing:").Name is ""
+	LinkVault(Sample, owned = LinkSignature.MarkOwned(List(Text) + "Text")).Get(loggerKey).Name is ""
+	if key is not in offsets
+		return TypeEntry("", List(MemberEntry), List(MethodEntry))
+	entry = LinkSignature.DecodeTypes(List(Number) + lengths(key), List(Number) + offsets(key), bytes).First
+	isOk = PlacedNames(fullMap).IsFitting(entry.UsedTypes + entry.Name) and SharedLinks.IsOwnedEntry(entry, owned)
+	isOk then entry else TypeEntry("", List(MemberEntry), List(MethodEntry))

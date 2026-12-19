@@ -8,6 +8,7 @@ has isFast = false
 has covered = Dictionary(Text, Texts)
 has packages = Dictionary(Text, Text)
 has calls = LinkCalls
+has vault = LinkVault.Empty
 constant unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
 constant countRun = MethodEntry(

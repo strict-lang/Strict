@@ -71,12 +71,12 @@ constant floorSeed = LinkSeed(
 Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
 	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2
-	hasKnown = linker.covered.Length is 0 and linker.Known.Length > 0
-	covered = hasKnown then LinkFresh.CoveredByType(linker.Known) else linker.covered
+	hasKnown = linker.covered.Length is 0 and (linker.Known.Length > 0 or linker.vault.Keys.Length > 0)
+	covered = hasKnown then LinkFresh.CoveredByType(linker.Known, linker.vault.Keys) else linker.covered
 	needMap = linker.packages.Length is 0 and linker.main.typeNames.Length > 0
 	mapped = needMap then MethodGroups.Packages(linker.main.typeNames) else linker.packages
 	seeded = hasKnown or needMap then Linker(linker, covered = covered, packages = mapped) else linker
-	isSingle = seeded.Known.Length > 0 and entries.Length is 1 and signatures.Length is 0
+	isSingle = (seeded.Known.Length > 0 or seeded.vault.Keys.Length > 0) and entries.Length is 1 and signatures.Length is 0
 	isSingle then LinkSeed(seeded).Round(entries.First) else LinkRound(seeded, entries, signatures)
 Round(entry TypeEntry) LinkRound
 	Sample.Round(Linker.Go).entries.Length is 1
@@ -184,7 +184,7 @@ Cover(type Text, names Texts) Text
 Pick(type Text, names Texts) TypeEntry
 	Sample.Pick(helloLogger, List(Text)).Name is "HelloLogger"
 	cover = Cover(type, names)
-	found = linker.Known(cover)
+	found = cover is in linker.Known then linker.Known(cover) else linker.vault.Get(cover)
 	coveredNames = Signature(cover).Names
 	keepAll = (names - coveredNames).Length is 0 and names.Length is coveredNames.Length
 	keepAll then found else TypeEntry(found, methods = BinaryLinks.User.Pick(found, names))
@@ -215,7 +215,8 @@ Delta(item Text, used Dictionary(Text, Texts)) TypeEntry
 	parsed = Signature(isDelta then item.Substring(1) else item)
 	if isDelta is false
 		return Pick(parsed.Type, parsed.Names)
-	found = linker.Known(Cover(parsed.Type, parsed.Names))
+	parsedKey = Cover(parsed.Type, parsed.Names)
+	found = parsedKey is in linker.Known then linker.Known(parsedKey) else linker.vault.Get(parsedKey)
 	TypeEntry(found.Name, List(MemberEntry), BinaryLinks.User.Pick(found, parsed.Names))
 Targets(current TypeEntry, invoked Texts = List(Text), hasInvoked = false) Texts
 	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")

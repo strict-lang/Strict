@@ -13225,6 +13225,48 @@
     %list = func.call @strict_list_reserved(%capacity, %length, %none, %referring) : (f64, f64, i64, i1) -> f64
     return %list : f64
   }
+  func.func private @strict_list_reuse(%old: f64, %capacity: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %unset = arith.cmpf oeq, %old, %zero : f64
+    cf.cond_br %unset, ^fresh, ^check
+  ^check:
+    %packed = func.call @strict_list_packed(%old) : (f64) -> i64
+    %none = arith.constant 0 : i64
+    %isPacked = arith.cmpi ne, %packed, %none : i64
+    cf.cond_br %isPacked, ^fresh, ^layout
+  ^layout:
+    %view = func.call @strict_ptr(%old) : (f64) -> !llvm.ptr
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %expectedHolder = llvm.getelementptr %view[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %sameHolder = llvm.icmp "eq" %holder, %expectedHolder : !llvm.ptr
+    %itemsBits = llvm.load %holder : !llvm.ptr -> f64
+    %items = func.call @strict_ptr(%itemsBits) : (f64) -> !llvm.ptr
+    %expectedItems = llvm.getelementptr %view[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %sameItems = llvm.icmp "eq" %items, %expectedItems : !llvm.ptr
+    %flat = arith.andi %sameHolder, %sameItems : i1
+    cf.cond_br %flat, ^capacity, ^fresh
+  ^capacity:
+    %capSlot = llvm.getelementptr %holder[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %room = llvm.load %capSlot : !llvm.ptr -> f64
+    %small = arith.cmpf olt, %room, %capacity : f64
+    cf.cond_br %small, ^fresh, ^mine
+  ^mine:
+    %length = llvm.load %view : !llvm.ptr -> f64
+    %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %used = llvm.load %usedSlot : !llvm.ptr -> f64
+    %newest = arith.cmpf oeq, %length, %used : f64
+    %owned = func.call @strict_list_mine(%old, %newest) : (f64, i1) -> i1
+    cf.cond_br %owned, ^reuse, ^fresh
+  ^reuse:
+    llvm.store %zero, %view : f64, !llvm.ptr
+    llvm.store %zero, %usedSlot : f64, !llvm.ptr
+    return %old : f64
+  ^fresh:
+    %created = func.call @strict_list_new(%capacity, %zero) : (f64, f64) -> f64
+    return %created : f64
+  }
   // the result of a loop of numbers (MlirListDestined.Allocation), the loop fills every item
   func.func private @strict_numbers_new(%capacity: f64) -> f64 {
     %zero = arith.constant 0.0 : f64

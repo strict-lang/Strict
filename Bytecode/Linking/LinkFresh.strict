@@ -27,7 +27,9 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 	known = Covering(signature)
 	if known is ""
 		return Fresh(signature, compiled(signature))
-	found = round.linker.Known(known)
+	found = known is in round.linker.Known then round.linker.Known(known) else round.linker.vault.Get(known)
+	if found.Name is ""
+		return Fresh(signature, compiled(signature))
 	names = Signature(signature).Names
 	methods = known is signature then found.methods else BinaryLinks.User.Pick(found, names)
 	TypeEntry(round.linker.main.Local(Signature(signature).Type), found.members, methods)
@@ -125,7 +127,7 @@ Fresh(signature Text, compiled TypeEntry) TypeEntry slow
 Covering(signature Text) Text
 	Covered.Covering("Strict/B:Go") is "Strict/B:Add;Go" and Covered.Covering("Strict/B:Add;Go") is "Strict/B:Add;Go"
 	Covered.Covering("Strict/B:Run") is "" and Covered.Covering("Strict/C:Go") is ""
-	if signature is in round.linker.Known
+	if signature is in round.linker.Known or round.linker.vault.Has(signature)
 		return signature
 	type = Signature(signature).Type
 	if type is not in covered
@@ -135,7 +137,7 @@ Covering(signature Text) Text
 		if (wanted - Signature(value).Names).Length is 0
 			return value
 	""
-CoveredByType(known Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
+CoveredByType(known Dictionary(Text, TypeEntry), extraKeys = List(Text)) Dictionary(Text, Texts)
 	Covered.CoveredByType(Dictionary(Text, TypeEntry)).Length is 0
 	constant two = Dictionary(("Strict/B:Go", Linker.Go), ("Strict/B:Run", Linker.Go))
 	Covered.CoveredByType(two)("Strict/B").Length is 2
@@ -145,6 +147,11 @@ CoveredByType(known Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
 		if type is not in result
 			result(type) = List(Text)
 		result(type) = result(type) + value.Key
+	for extraKeys
+		type = Signature(value).Type
+		if type is not in result
+			result(type) = List(Text)
+		result(type) = result(type) + value
 	result
 Cycle(earlier List(LinkRound)) Texts
 	LinkFresh(LinkRound.Advancing, Unplaced).Cycle((LinkRound.Twice, LinkRound.Texting)).Length is 0

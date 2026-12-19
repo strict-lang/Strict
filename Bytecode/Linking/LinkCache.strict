@@ -79,6 +79,9 @@ At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet =
 	known = shared.Length > 0 then shared else Load(files, stamps)
 	Phases.Report("Frontend / link cache read (" + known.Length + " types)", started)
 	known
+Vault(files Texts, stamps Numbers) LinkVault slow
+	LinkCache("obj/output/MissingLinks").Vault(FileCompiler.Logging, (1, 2, 3)).Keys.Length is 0
+	files.Length < InferenceDisk.MinimumFiles then LinkVault.Empty else SharedLinks(root).Vault(files, stamps)
 KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
 	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", sampleKnown).Length is 1
 	baseFiles = Base(files)
