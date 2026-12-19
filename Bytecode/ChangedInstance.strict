@@ -62,8 +62,10 @@ Keep(code CodeBlock) CodeBlock
 	CodeBlock(instructions, built.register, built.nextId, code.scope)
 Call(node Node, call Node, block CodeBlock) CodeBlock
 	Ticked.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
-	ChangedInstance(Ticking.Generator, "Next").Call(ownNext, ownNext, CodeBlock.Empty).instructions(4).texts is (this)
-	ChangedInstance(Ticking.Generator, "Size").Call(ownSize, ownSize, inNext).instructions(4).texts is (this)
+	ChangedInstance(Ticking.Generator, "Next").Call(
+		ownNext, ownNext, CodeBlock.Empty.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions(4).texts is (this)
+	ChangedInstance(Ticking.Generator, "Size").Call(
+		ownSize, ownSize, inNext.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions(4).texts is (this)
 	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
@@ -93,9 +95,11 @@ Unpack(invoked CodeBlock) CodeBlock
 		unpacked = unpacked.Add(read).Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed + 1, value))
 	unpacked.Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed, this))
 Build(code CodeBlock) CodeBlock
-	ChangedInstance(Ticking.Generator, "Next").Build(CodeBlock.Empty).instructions.Last.texts is (Name)
+	ChangedInstance(Ticking.Generator, "Next").Build(
+		CodeBlock.Empty.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.Last.texts is (Name)
 	ChangedInstance(Ticking.Generator, "Size").Build(CodeBlock.Empty).instructions.Length is 0
-	ChangedInstance(Ticking.Generator, "Next").Build(Returning).instructions.First.payload(0) is 6
+	ChangedInstance(Ticking.Generator, "Next").Build(
+		Returning.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.First.payload(0) is 6
 	start = CodeBlock(List(InstructionEntry), Free(code), code.nextId, code.scope)
 	isChanging = method is not "from" and method is in Changes(values.target.shape.lines).Methods
 	instanced = isChanging then values.Expression(Instance, start).Stored(Name) else start
@@ -113,7 +117,8 @@ Free(code CodeBlock) Number
 Instance Node
 	ChangedInstance(Ticking.Generator, "Next").Instance.children.Length is 2
 	ChangedInstance(Ticking.Generator, "Size").Keep(Returning) is Returning
-	nexting.Keep(Storing).instructions.Length is Storing.instructions.Length
+	nexting.Keep(
+		Storing.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.Length is Storing.instructions.Length
 	nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	mutable members = List(Mutable(Node))
 	for KeepStored(values.target.shape.MemberScope)

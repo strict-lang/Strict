@@ -53,7 +53,9 @@ Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
 	Parts.Arrange(Named, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
-	curved.Arrange(Parser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
+	curved.Arrange(
+		Parser(Tokenizer("Part()").Tokens).Parse,
+		CodeBlock.Empty.Declare("buffer", TypeName.Number)).children(0).Kind is NodeKind.Identifier
 	positional = Positional(call)
 	isType = isForced or IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""

@@ -75,8 +75,8 @@ Helpers(scope Scope) List(MethodEntry) slow
 	helpers
 Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	Even.Helper("Got1", ErrorCodegen.Tested, "Number", Shown).Name is "$TestsGot1"
-	Even.Helper("Took", elapsedText, "Number", Duration).returnType is "Strict/Text"
-	Even.Helper("Took", elapsedText, "Number", Duration).parameters is (elapsedParameter)
+	Even.Helper("Took", elapsedText, "Number", Even.Unshadow(Duration)).returnType is "Strict/Text"
+	Even.Helper("Took", elapsedText, "Number", Even.Unshadow(Duration)).parameters is (elapsedParameter)
 	Even.Helpers(noValue).First is Even.Helper("Got0", ErrorCodegen.Tested, "Error", Nothing)
 	Erring.Helper("Got0", ErrorCodegen.Tested, "Number", Shown).instructions(1) is InstructionEntry.LoadAnyError(1)
 	neutral = Neutral

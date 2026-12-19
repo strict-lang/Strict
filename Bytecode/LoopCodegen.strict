@@ -99,7 +99,8 @@ Finish(looped CodeBlock, register Number) CodeBlock
 	Plain.Start(CodeBlock.Empty, TypeName.Number, sum).instructions(1).texts is (forResult)
 	Plain.Start(CodeBlock.Empty, TypeName.Number, sum).instructions(0) is InstructionEntry.LoadNumber(0, 0)
 	LoopCodegen(TypeSums.Paired.methods).Start(CodeBlock.Empty, "Pair", add).instructions.Length is 5
-	LoopCodegen(TypeSums.Paired.methods).Collect(CodeBlock.Empty.At(1), add).instructions.Length is 5
+	LoopCodegen(TypeSums.Paired.methods).Collect(
+		CodeBlock.Empty.At(1).Declare(forResult, "Pair").Declare("forValue", "Pair"), add).instructions.Length is 8
 	Plain.Collect(CodeBlock.Empty.At(1), sum).instructions(1).kind is InstructionType.Add
 	Plain.Collect(CodeBlock.Empty.At(1), sum).instructions(0).texts is (forResult)
 	Plain.Collect(CodeBlock.Empty.At(1), sum).instructions(2).texts is (forResult)
@@ -251,8 +252,12 @@ Begin(iterator Node, block CodeBlock) CodeBlock
 	end = isPair then methods.values.Expression(iterator.children(1), start) else start
 	end.Add(InstructionEntry.LoopBegin(start.Result, isPair then end.Result else -1))
 RangeFields(iterator Node, block CodeBlock) CodeBlock
-	Plain.RangeFields(Node(NodeKind.Identifier, "r"), CodeBlock.Empty).instructions(1).texts is ("Start", TypeName.Range)
-	Plain.RangeFields(Node(NodeKind.Identifier, "r"), CodeBlock.Empty).instructions(2).texts is ("ExclusiveEnd", "Range")
+	Plain.RangeFields(
+		Node(NodeKind.Identifier, "r"),
+		CodeBlock.Empty.Declare("r", TypeName.Range)).instructions(1).texts is ("Start", TypeName.Range)
+	Plain.RangeFields(
+		Node(NodeKind.Identifier, "r"),
+		CodeBlock.Empty.Declare("r", TypeName.Range)).instructions(2).texts is ("ExclusiveEnd", "Range")
 	Plain.Declare(bareFor, CodeBlock.Empty.Declare("value", "Text")).scope.TypeOf("outer") is "Text"
 	Plain.Declare(bareFor, CodeBlock.Empty.Declare(Implicit.Value, TypeName.Text)).scope.TypeOf("index") is TypeName.Number
 	Plain.Declare(bareFor, CodeBlock.Empty.Declare(Implicit.Value, TypeName.Text)).Owns(Implicit.Outer) is false
@@ -262,10 +267,15 @@ RangeFields(iterator Node, block CodeBlock) CodeBlock
 	end = methods.values.Field("ExclusiveEnd", TypeName.Range, start, range.Result)
 	end.Add(InstructionEntry.LoopBegin(start.Result, end.Result))
 AggregatedLoop(body Node, block CodeBlock, aggregation Text) CodeBlock
-	Plain.AggregatedLoop(filterLoop, CodeBlock.Empty, sum).instructions.Last.kind is InstructionType.JumpEnd
+	Plain.AggregatedLoop(
+		filterLoop,
+		CodeBlock.Empty.Declare("index", TypeName.Number).Declare(forResult, TypeName.Number),
+		sum).instructions.Last.kind is InstructionType.JumpEnd
 	Plain.AggregatedLoop(nestedLoop, CodeBlock.Empty, list).instructions.Last.kind is InstructionType.LoopEnd
 	Plain.AggregatedLoop(nestedLoop, CodeBlock.Empty, sum).instructions.Last.kind is InstructionType.LoopEnd
-	Plain.AggregatedLoop(ProductBody.children(0).children.Last, CodeBlock.Empty, product).instructions.Length is 4
+	Plain.AggregatedLoop(
+		ProductBody.children(0).children.Last,
+		CodeBlock.Empty.Declare("index", TypeName.Number), product).instructions.Length is 4
 	Plain.AggregatedLoop(Node(NodeKind.Body, ""), CodeBlock.Empty, list) is Error(bodyMissing)
 	if body.children.Length is 0
 		return Error(bodyMissing)

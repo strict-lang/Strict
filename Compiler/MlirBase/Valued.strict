@@ -8,10 +8,12 @@ constant Many = Valued(
 	EmitFunction(
 		List(TypeEntry) + Owner,
 		Owner,
-		MethodEntry("Generated", Simple + Listed + Typed, "Strict/Number", List(InstructionEntry))
+		MethodEntry(
+			"Generated", Simple + Listed + Typed, "Strict/Number",
+			List(InstructionEntry) + InstructionEntry.Return(0))
 	)
 )
-constant Single = Valued(EmitFunction(Many.function, method = MethodEntry("Sized", Typed, "Strict/Number", List(InstructionEntry))))
+constant Single = Valued(EmitFunction(Many.function, method = MethodEntry("Sized", Typed, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant None = Valued(EmitFunction.Counter)
 constant number00 = "\\00"
 IsShown Boolean

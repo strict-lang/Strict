@@ -65,10 +65,15 @@ Handle(node Node, block CodeBlock) CodeBlock
 	Dispatch(Fold(node, block), block)
 Dispatch(node Node, block CodeBlock) CodeBlock
 	Plain.Dispatch(ValueCodegen.One, CodeBlock.Empty).register is 1
-	Plain.Dispatch(ValueCodegen.ToText, CodeBlock.Empty) is Plain.values.Call(ValueCodegen.ToText, CodeBlock.Empty)
+	Plain.Dispatch(
+		ValueCodegen.ToText,
+		CodeBlock.Empty.Declare("x", TypeName.Number)) is Plain.values.Call(
+		ValueCodegen.ToText,
+		CodeBlock.Empty.Declare("x", TypeName.Number))
 	Plain.Dispatch(ValueCodegen.GreeterText, Counted) is Plain.values.Call(ValueCodegen.GreeterText, Counted)
 	Plain.Dispatch(Greeting, CodeBlock.Empty) is Plain.values.Call(Greeting, CodeBlock.Empty)
-	Plain.Dispatch(IsOne, CodeBlock.Empty) is OperatorCodegen(Plain.values).Operation(IsOne, CodeBlock.Empty)
+	Plain.Dispatch(IsOne, CodeBlock.Empty.Declare("a", TypeName.Number)) is OperatorCodegen(Plain.values).Operation(
+		IsOne, CodeBlock.Empty.Declare("a", TypeName.Number))
 	if IsLog(node, block)
 		return MethodCodegen(values).Log(node.children(1), block)
 	if node.Kind is in ("Number", "Text", "Boolean", TypeName.List, "Identifier", "Type")
@@ -99,7 +104,7 @@ IsLog(node Node, block CodeBlock) Boolean
 	Plain.IsLog(Node(NodeKind.MethodCall, "Reset", (Own, Own)), Logging) is false
 	Plain.CanFail(logHi, Logging) is false
 	Plain.Dispatch(logHi, Logging).instructions.Last.kind is InstructionType.Print
-	Plain.Dispatch(logHi, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Dispatch(logHi, CodeBlock.Empty.Declare("a", TypeName.Number)).instructions.Last.kind is InstructionType.Invoke
 	if node.Kind is not NodeKind.MethodCall or node.text is not "Log"
 		return false
 	TypeEntry.ShortName(values.TypeOf(node.children(0), block)) is "Logger"
@@ -198,7 +203,8 @@ Compare(comparison Node, operand Node, block CodeBlock) CodeBlock
 	leftSum.instructions(1).texts is List(Text) + Tested
 	leftSum.instructions.Last.texts is List(Text) + Tested
 	leftSum.scope.TypeOf(Tested) is not ""
-	RightSum.instructions(1).texts.Length is 0 and Plain.Compare(IsError, Own, CodeBlock.Empty).instructions.Length is 1
+	RightSum.instructions(1).texts.Length is 0 and Plain.Compare(
+		IsError, Own, CodeBlock.Empty.Declare("a", TypeName.Number)).instructions.Length is 1
 	if IsErrorComparison(comparison, block) is false
 		return Guard(operand, block, ErrorScope(values).IsRemainder(Fold(operand, block)))
 	if operand is not comparison.children(0) or operand.children.Length is 0

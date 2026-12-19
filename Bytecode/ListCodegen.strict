@@ -73,7 +73,9 @@ Constant(node Node, block CodeBlock) CodeBlock
 Build(node Node, block CodeBlock) CodeBlock
 	Plain.Build(ValueCodegen.Ones, CodeBlock.Empty).instructions.Last.texts is ("listResult0")
 	Plain.Add(ValueCodegen.Edits(0), Owned).instructions(1).kind is InstructionType.InvokeWriteToList
-	Plain.Build(Node(NodeKind.List, "", (ValueCodegen.NoNode, ValueCodegen.One)), CodeBlock.Empty).instructions.Length is 6
+	Plain.Build(
+		Node(NodeKind.List, "", (ValueCodegen.NoNode, ValueCodegen.One)),
+		CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 6
 	name = "listResult" + block.nextId
 	type = values.target.FullName(values.TypeOf(node, block))
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, type, (0, 6, -1, 0))

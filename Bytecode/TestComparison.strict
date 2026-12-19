@@ -21,8 +21,12 @@ IsPrecise(left Node, right Node, block CodeBlock) Boolean
 	list = values.inference.types.BaseName(kinds.First) is "List"
 	kinds.First is not "Number" and fields is false and list is false
 Check(test Node, left Node, right Node, block CodeBlock) CodeBlock
-	Plain.Check(Equal, ValueCodegen.One, ValueCodegen.One, CodeBlock.Empty).instructions.Length is 3
-	Plain.Check(unequal, Pair, Pair, CodeBlock.Empty).instructions.Length is 5
+	Plain.Check(
+		Equal, ValueCodegen.One, ValueCodegen.One,
+		CodeBlock.Empty.Declare(ErrorCodegen.Tested, TypeName.Number)).instructions.Length is 3
+	Plain.Check(
+		unequal, Pair, Pair,
+		CodeBlock.Empty.Declare(ErrorCodegen.Tested, "Numbers")).instructions.Length is 5
 	tested = Node(NodeKind.Identifier, ErrorCodegen.Tested)
 	operator = test.text is in (Keyword.Is, Keyword.IsNot) then test.text else Keyword.Is
 	Nearly(Node(NodeKind.Binary, operator, (tested, right), test.line), IsPrecise(left, right, block), block)

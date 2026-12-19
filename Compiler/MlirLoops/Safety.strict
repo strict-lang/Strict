@@ -6,7 +6,15 @@ constant Range = 4503599627370496
 constant Rows = (StepFacts.Doubling, EmitFunction(StepFacts.Doubling.types, StepFacts.Rows, StepFacts.Twice), StepFacts.Timing)
 constant Rowed = Safety(Rows, CallCycles(Rows, 1).Edges)
 constant Chain = Safety(List(EmitFunction), ((1), List(Number)))
-constant Tensored = Safety(List(EmitFunction) + TensorEmission.Attending.function, List(Numbers) + List(Number))
+constant Softmax = TypeEntry(
+	"Strict/Softmax", List(MemberEntry),
+	(
+		MethodEntry("Shares", List(MemberEntry), "Strict/List(Number)", List(InstructionEntry) + InstructionEntry.Return(0)),
+		MethodEntry("Weight", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
+constant Tensored = Safety(
+	List(EmitFunction) + EmitFunction(
+		TensorEmission.Attending.function, types = TensorEmission.Attending.function.types + Softmax),
+	List(Numbers) + List(Number))
 constant dispatching = Safety(List(EmitFunction) + Traits.Asking, List(Numbers) + List(Number))
 constant Logging = EmitFunction(List(TypeEntry) + StepFacts.Rows + Purity.Hosting, StepFacts.Rows, StepFacts.Logged)
 constant Logged = Safety(List(EmitFunction) + Logging, List(Numbers) + List(Number))

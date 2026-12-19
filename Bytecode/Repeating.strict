@@ -44,7 +44,9 @@ Enumerate(loop Node) Node
 	listed = Parser(Tokenizer("(" + type + "." + Text.Combine(named, ", " + type + ".") + ")").Tokens).Parse
 	Node(NodeKind.For, loop.text, (listed, loop.children.Last), loop.line)
 End(loop Node, looped CodeBlock, start CodeBlock) CodeBlock
-	Plain.End(Countdown, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.payload is (3, -1)
+	Plain.End(
+		Countdown, CodeBlock.Empty,
+		CodeBlock.Empty.Declare("count", TypeName.Number).Declare("x", TypeName.Number)).instructions.Last.payload is (3, -1)
 	Plain.End(Counting, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.payload is (0)
 	Plain.End(Counting, Returned, Returned).instructions.Last.payload is (0)
 	Plain.End(Counting, Returned, Returned).instructions.Length is 2
