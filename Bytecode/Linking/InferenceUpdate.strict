@@ -9,7 +9,7 @@ constant typedMeta = (InferenceDisk.Version, FrontendStamp.Current, 3, 1, 1, 2, 
 constant typedText = Text.Combine(typedMeta, " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")
 Compute TypeInference slow
 	Sample.Compute is InferenceDisk.Logged
-	content = File(path).Exists then File(path).ReadText else ""
+	content = WholeFile(path).SealedText
 	split = content.IndexOf("\n")
 	split <= 0 then ResolveCheck.Inference(files) else Unpack(content, split)
 Unpack(content Text, split Number) TypeInference

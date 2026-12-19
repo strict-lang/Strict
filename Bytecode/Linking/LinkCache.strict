@@ -33,7 +33,7 @@ Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, TypeEntry) slow
 	Sample.Read("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
-	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
+	bytes = WholeFile(path).SealedBytes
 	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
 	if headerLength <= 0 or 4 + headerLength > bytes.Length
 		return Dictionary(Text, TypeEntry)
@@ -110,7 +110,7 @@ Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, fa
 	failed
 StoredCount(path Text, files Texts, stamps Numbers) Number slow
 	Sample.StoredCount("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)) is 0
-	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
+	bytes = WholeFile(path).SealedBytes
 	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
 	if headerLength <= 0 or 4 + headerLength > bytes.Length
 		return 0
@@ -162,7 +162,7 @@ Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Te
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 3)).Length is 1
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 4)).Length is 0
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).Length is 0
-	File(oldFile).Write((oldBytes.Length, 0, 0, 0) + oldBytes) is not Error
+	WholeFile(oldFile).Seal((oldBytes.Length, 0, 0, 0) + oldBytes) is not Error
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Write(FileCompiler.Logging, (1, 2, 3), sampleKnown, List(Text) + "Skip", true) is not Error
 	Sample.Read(Sample.CachePath(FileCompiler.Logging, true), FileCompiler.Logging, (1, 2, 3), false).Length is 1
@@ -174,7 +174,7 @@ Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Te
 	for block, item in encoded, block
 		payload.Add(item)
 	header = Header(files + LinkSignature.Keys(kept), stamps, EntryNames.Lengths(encoded), LinkSignature(files).Sigs)
-	WholeFile(CachePath(files, isProject)).Write(header + payload)
+	WholeFile(CachePath(files, isProject)).Seal(header + payload)
 Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current Numbers, storedSigs = List(Number)) Dictionary(Text, TypeEntry) slow
 	Sample.Filter(Dictionary(("Strict/Dep:", subEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 9)).Length is 0
 	Sample.Filter(Dictionary(("Strict/Dep:", subEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 2)).Length is 1

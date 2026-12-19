@@ -86,7 +86,7 @@ ServerPort Text slow
 	files.Length is 0 then "" else File(files.First).ReadText.Trim
 SealForOldStamp slow
 	home = BinaryFile("./" + SwapTarget)
-	entries = home.Unpack(File(home.Path).ReadBytes)
+	entries = home.Unpack(WholeFile(home.Path).SealedBytes)
 	names = EntryDecoder.Of(entries.First.content).names
 	File(SwapTarget).Write(badSwap)
 	stamped = BinarySources(home.Root(names)).Stamped

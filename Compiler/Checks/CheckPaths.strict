@@ -1,0 +1,82 @@
+has logger
+constant Steps = 8
+constant Singles = 4
+constant toolSeconds = 120
+constant server = "STRICT_SERVER"
+constant drawing = "Game/Drawing.strict"
+constant viewer = "Frame/Viewer.strict"
+constant naming = "Core/Naming.strict"
+constant isWindows = Process.OperatingSystem is "Windows"
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+Run(arguments Texts) Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	turn = arguments.Length > 0 then arguments(0) to Number else (Time.Now / Duration.Day.seconds).Floor
+	problem = Check(turn)
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/CheckPaths.strict " + turn + " repeats it with " + tool)
+	logger.Log("CheckPaths passed: turn " + turn + ", tested with " + tool)
+	0
+Check(turn Number) Text slow
+	home = Directory.Current
+	served = Process.Variable(server)
+	project = PathProject(Directory.Temporary + "/PathChecks")
+	Directory.Delete(project.folder)
+	project.Write
+	problem = FindProblem(project, turn)
+	Process.ChangeVariable(server, served)
+	Directory.Change(home)
+	if problem is ""
+		Directory.Delete(project.folder)
+	problem
+FindProblem(project PathProject, turn Number) Text slow
+	spelled = Follow(project, 0)
+	if spelled is not ""
+		return spelled
+	Process.ChangeVariable(server, "0")
+	Directory.Change(project.folder)
+	repaired = Repair(project, turn)
+	repaired is "" then Place(project) else repaired
+Follow(project PathProject, step Number) Text slow
+	if step is Steps
+		return ""
+	Process.ChangeVariable(server, step < Steps / 2 then "0" else "")
+	Directory.Change(Respell(project.folder, (step / 2).Floor % 2 is 1))
+	project.Load("ImageProcessing", step)
+	problem = Try(Respell(tool, step % 2 is 1), "")
+	problem is "" then Follow(project, step + 1) else " step " + step + ":" + problem
+Respell(path Text, isOther Boolean) Text
+	CheckPaths.Respell("C:/Code", false) is "C:/Code"
+	CheckPaths.Respell("C:/Code", true) is (isWindows then "c:/code" else "C:/Code")
+	isOther and isWindows then path.Lower else path
+Try(strict Text, option Text) Text slow
+	checked = Expect(strict, "check Frame" + option, 0, "Validation issues: 0")
+	tested = Expect(strict, "test Frame" + (option is "" then " unit" else option), 0, "All tests passed")
+	built = Expect(strict, "build " + viewer + option, 0, "")
+	checked + tested + built + Expect(strict, viewer, 0, "2") + Expect(strict, drawing, 0, "62")
+Expect(strict Text, command Text, code Number, part Text) Text slow
+	result = Process.RunTool(strict, command, toolSeconds)
+	output = result.Output + result.error
+	isRight = result.exitCode is code and output.IndexOf(part) >= 0
+	isRight then "" else " " + command + " ended with " + result.exitCode + " without " + part + ": " + output
+Repair(project PathProject, turn Number) Text slow
+	falsified = project.Falsify("/Frame/obj/Viewer.sources")
+	again = falsified + Expect(tool, viewer, 0, CachePrune.Outdated) + Expect(tool, viewer, 0, "2")
+	files = project.Find(List(Text) + "*")
+	project.Damage(files, turn % 2 is 0)
+	mutable problem = again + Try(tool, turn % 4 < 2 then " full" else "")
+	for Range(turn * Singles, (turn + 1) * Singles)
+		file = files(value % files.Length)
+		project.Damage(List(Text) + file, false)
+		problem = problem + Try(tool, "")
+	problem
+Place(project PathProject) Text slow
+	missing = Expect(tool, naming, 1, "Spot")
+	project.Scale("/Arena/Spot", 2)
+	one = Expect(tool, naming, 0, "4")
+	project.Scale("/Harbor/Spot", 3)
+	two = Expect(tool, naming, 1, "AmbiguousType: Spot")
+	project.Scale("/Core/Spot", 4)
+	own = Expect(tool, naming, 0, "8")
+	project.Load("Nowhere", 0)
+	missing + one + two + own + Expect(tool, "test Frame/Loader.strict unit", 1, "PackageNotFound: Nowhere/Image")

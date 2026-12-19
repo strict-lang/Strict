@@ -94,15 +94,15 @@ Add(own TypeEntry, type TypeEntry) List(MethodEntry)
 Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources, stamps = Dictionary(Text, Number), folded = FoldedNames.Empty, isVerified = false) Bytes
 	File(Growing.Path).Delete is not Error
 	Growing.Save(BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text)))) is not Error
-	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)) is Homed
+	BinaryLinks(Growing).Own(Growing.Unpack(WholeFile(Growing.Path).SealedBytes)) is Homed
 	Growing.Save(BinaryLinks(Growing).Grown(Homed, Converter, List(Text), BinarySources(List(Text)))) is not Error
 	BinaryLinks(Growing).Grown(Homed, Homed, List(Text), BinarySources(List(Text))).Length is 0
-	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)).methods.Length is 3
+	BinaryLinks(Growing).Own(Growing.Unpack(WholeFile(Growing.Path).SealedBytes)).methods.Length is 3
 	Growing.Save(Passing) is not Error
 	Growing.Save(BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text)))) is not Error
-	Growing.Unpack(File(Growing.Path).ReadBytes).Last.Name is PassedMark.Entry
+	Growing.Unpack(WholeFile(Growing.Path).SealedBytes).Last.Name is PassedMark.Entry
 	short = TypeEntry.ShortName(entry.Name)
-	read = File(file.Path).Exists then file.Unpack(File(file.Path).ReadBytes) else List(ZipEntry)
+	read = file.Unpack(WholeFile(file.Path).SealedBytes)
 	marks = stamps.Length > 0 then stamps else sources.Indexed
 	stored = Claim(read, marks)
 	fresh = stored.Name is "" then own else stored
@@ -118,7 +118,7 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources, stamps
 	file.Rewritten(sourced.Seal(file.source), whole, rest)
 Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks(BinaryFile("./Missing.strict")).Claim(List(ZipEntry), Dictionary(Text, Number)) is Unknown
-	Written and BinaryLinks(Home).Claim(Home.Head(File(Home.Path).ReadBytes), Dictionary(Text, Number)) is Homed
+	Written and BinaryLinks(Home).Claim(Home.Head(WholeFile(Home.Path).SealedBytes), Dictionary(Text, Number)) is Homed
 	file.IsCurrent(entries, stamps) then Own(entries) else Unknown
 IsTested(entries List(ZipEntry)) Boolean
 	User.IsTested(BinaryFile.Packing) is false

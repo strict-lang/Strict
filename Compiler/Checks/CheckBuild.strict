@@ -192,8 +192,8 @@ CheckNativeTestCache(folder Text, helper Text) slow
 		return Error("NativeTestCacheMiss")
 	CheckGpuCacheEntry(folder, helper)
 CheckGpuCacheEntry(folder Text, helper Text) slow
-	File(folder + "/OldGpu.kernels.mlir").Write("module {\n}")
 	File(folder + "/OldGpu.ptx").Write("// cached")
+	File(folder + "/OldGpu.kernels.mlir").Write("module {\n}" + PtxCache(folder + "/OldGpu").Marks)
 	l1 = "has cache Compiler/PtxCache\nRun Number\n\tGpuCacheCheck(PtxCache(\"" + folder + "/OldGpu\")).Previous is 1"
 	code = (l1, number0, "Previous Number", "\tcache.Previous(\"module {\\n}\", false).Length")
 	File(folder + gpuCacheCheckStrict).Write(code)

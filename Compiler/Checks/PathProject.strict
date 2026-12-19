@@ -1,0 +1,68 @@
+has folder Text
+constant Sample = PathProject("./obj/output/PathProject")
+constant ownImage = "/Game/Image.strict"
+constant strictImage = "/ImageProcessing/Image.strict"
+constant linked = ("*.links", "*.strictbinary", "*.nativecache", "*.inference", "*.exe")
+constant folders = ("/Frame", "/Game", "/Core", "/Arena", "/Harbor")
+constant firstStamp = 6
+constant main = "has logger"
+constant started = "Run slow"
+constant isWritten = Sample.Write is not Error
+constant member = "has number"
+constant wide = ("Wide Number", "\tLoader(1).Wide is 2", "\tPixels.Width")
+constant listed = "5 1 2 3 1 4 7 8\n./Frame/A.strict\nC:/S/ImageProcessing/Image.strict\n."
+Write slow
+	Sample.Write is not Error and File(Sample.folder + ownImage).Exists
+	for List(Text) + "" + "/.git" + folders
+		Directory.Create(folder + value)
+	Load("ImageProcessing", 0)
+	Scale("/Game/Image", 2)
+	File(folder + "/Frame/Viewer.strict").Write((main, started, "\tlogger.Log(Loader(1).Wide)"))
+	File(folder + "/Core/Naming.strict").Write((main, started, "\tlogger.Log(Spot(2).Shown)"))
+	File(folder + "/Game/Drawing.strict").Write((main, started, "\tlogger.Log(Image(3).Shown * 10 + Loader(1).Wide)"))
+Load(package Text, step Number) slow
+	isWritten and Sample.Load("Nowhere", 1) is not Error
+	File(Sample.folder + "/Frame/Loader.strict").ReadText.IndexOf("\nPixels Nowhere/Image\n") > 0
+	image = package + "/Image"
+	pixels = ("Pixels " + image, "\tPixels.Width is 2", "\t" + image + ".Blank(Size(2, 3))")
+	again = ("Again Number", "\tLoader(1).Again is " + (step + 1), "\tnumber + " + step)
+	File(folder + "/Frame/Loader.strict").Write((List(Text) + member) + pixels + wide + again)
+Scale(type Text, factor Number) slow
+	isWritten and Sample.Scale("/Arena/Spot", 3) is not Error
+	File(Sample.folder + "/Arena/Spot.strict").ReadLines.Last is "\tnumber * 3"
+	test = "\t" + Path(type).FileName.text + "(2).Shown is " + 2 * factor
+	File(folder + type + ".strict").Write((member, "Shown Number", test, "\tnumber * " + factor))
+Find(patterns Texts) Texts slow
+	isWritten and File(Sample.folder + "/Game/obj/A.links").Write("1") is not Error
+	Sample.Find(linked) is (Sample.folder + "/Game/obj/A.links")
+	mutable found = List(Mutable(Text))
+	for inner, pattern in folders, patterns
+		found = found + Directory.Files(folder + inner + "/obj", pattern)
+	found
+Damage(paths Texts, isSwapped Boolean) slow
+	isWritten and File(Sample.folder + "/Core/B.links").Write("12345678") is not Error
+	Sample.Damage(List(Text) + (Sample.folder + "/Core/B.links"), false) is not Error
+	File(Sample.folder + "/Core/B.links").ReadText is "1234"
+	for paths
+		bytes = File(isSwapped then paths((index + 1) % paths.Length) else value).ReadBytes
+		File(value).Write(isSwapped then bytes else bytes.Slice(0, (bytes.Length / 2).Floor))
+Falsify(name Text) Text slow
+	isWritten and Sample.Falsify("/Missing") is " nothing to falsify in /Missing"
+	place = WholeFile(folder + name)
+	lines = place.SealedText.Split("\n")
+	wrong = Replace(lines, "" + BinarySources.Stamp("." + ownImage, ""))
+	place.Seal(Text.Combine(wrong, "\n"))
+	for Find(linked)
+		File(value).Delete
+	wrong is lines then " nothing to falsify in " + name else ""
+Replace(lines Texts, stamp Text) Texts
+	Sample.Replace(listed.Split("\n"), "9") is ("5 1 2 3 1 4 7 9", "./Frame/A.strict", "./Game/Image.strict", ".")
+	Sample.Replace(List(Text) + "", "9") is ("")
+	mutable changed = lines
+	for lines
+		if value.EndsWith(strictImage)
+			mutable head = lines.First.Split(" ")
+			head(index - 1 + firstStamp) = stamp
+			changed(0) = Text.Combine(head, " ")
+			changed(index) = "." + ownImage
+	changed

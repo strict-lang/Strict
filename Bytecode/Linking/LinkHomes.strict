@@ -47,7 +47,7 @@ IsExternal(type Text, baseRoot Text) Boolean
 Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
 	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, noStamps) is BinaryLinks.Unknown
 	BinaryLinks.Written and Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, noStamps) is BinaryLinks.Homed
-	head = file.Head(File(file.Path).ReadBytes)
+	head = file.Head(WholeFile(file.Path).SealedBytes)
 	named.IsListed(file, head) then BinaryLinks(file).Claim(head, stamps) else BinaryLinks.Unknown
 Saved LinkRound
 	Single.Saved is LinkRound.Single
@@ -149,7 +149,7 @@ Extra(type Text, entry TypeEntry) Texts slow
 Head(type Text) List(ZipEntry) slow
 	Single.Head("Strict/Missing").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
-	File(file.Path).Exists then file.Head(File(file.Path).ReadBytes) else List(ZipEntry)
+	file.Head(WholeFile(file.Path).SealedBytes)
 Seed(files Texts, root Text) slow
 	Single.Seed(FileCompiler.Logging, ".") is not Error
 	sources = BinarySources(files).Stamped

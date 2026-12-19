@@ -62,7 +62,7 @@ CheckUnlisted slow
 	File(Single).Write(Good)
 	CheckTests.CheckPass(Test(Single + RunnerText.Unit), "All tests passed", "ListedSource")
 	home = BinaryFile("./" + Single)
-	entries = home.Unpack(File(home.Path).ReadBytes)
+	entries = home.Unpack(WholeFile(home.Path).SealedBytes)
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
 	stamp = BinarySources.Stamp(anyStrict)

@@ -112,10 +112,10 @@ IsAppSource(file Text, parent Text, root Text) Boolean
 	SupportFiles.IsAppSource("./Compiler/Release.strict", ".", ".") is false
 	SupportFiles.IsAppSource("./Examples/App.strict", "./Examples", ".")
 	slashed = FileCompiler.Normalize(file)
-	if root is not "." and slashed.Lower.StartsWith(FileCompiler.Normalize(root).Lower + "/")
+	if root is not "." and RealPath.Key(slashed).StartsWith(RealPath.Key(FileCompiler.Normalize(root)) + "/")
 		return false
 	if parent is not "."
-		return slashed.Lower.StartsWith(FileCompiler.Normalize(parent).Lower + "/")
+		return RealPath.Key(slashed).StartsWith(RealPath.Key(FileCompiler.Normalize(parent)) + "/")
 	MatchesAny(slashed, internalFolders) is false
 CodeEntries(stem Text, parent Text, root Text) Dictionary(Text, Text) slow
 	SupportFiles("Missing/App").CodeEntries("Missing/App", "Missing", ".").Length is 0

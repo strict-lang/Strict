@@ -103,6 +103,8 @@ Folders(sources Texts) Texts
 		folders = folders + Path(value).PathOnly.text
 	folders.Unique
 NativeInputs(folders Texts) Texts
+	WatchedFolders.Others is in Adding.NativeInputs(List(Text) + "../Other/Code")
+	WatchedFolders.Others is not in Adding.NativeInputs(List(Text) + "./Math")
 	mutable files = List(Text)
 	tools = Toolchain(Platform.Current, rest(1))
 	for Toolchain.Needed + ("llvm-split", "lld-link", "llvm-rc")
@@ -113,7 +115,7 @@ NativeInputs(folders Texts) Texts
 		tokens = sources.Flags(Platform.Current, rest(1)).Split(" ")
 		files = files + sources.Files + sources.Inputs(Platform.Current, rest(1)) + sources.Sources(tokens)
 		files = files + (value + "/README.md", value + "/.origin", value + "/*", value + "/", native + "/*")
-	files
+	WatchedFolders(rest(1)).IsFar(folders) then files + WatchedFolders.Others else files
 Snapshot(paths Texts) Texts
 	mutable lines = List(Text)
 	for paths
@@ -122,12 +124,14 @@ Snapshot(paths Texts) Texts
 Value(path Text) Text
 	NativeCache(build, ("Math/Vector3.strict", ".")).Value("Math/**") is "" + Directory.ReadModified("Math")
 	NativeCache(build, ("Math/Vector3.strict", ".")).Value("Math/") is ""
+	Adding.Value(WatchedFolders.Others) is WatchedFolders(".").Mark
 	listed = path is strictFiles then NamedFiles.Project(List(Text) + rest(0)).files.Sorted else BuildOutput.Packages(path)
 	if path is strictFiles or path.EndsWith("/")
 		return Text.Combine(listed, "\t")
 	if path.EndsWith("/*") is false
-		target = path.EndsWith(slashStarStar) then path.Replace(slashStarStar, "") else path
-		return "" + (target is path then BinarySources.Track(target) else Directory.ReadModified(target))
+		isTree = path.EndsWith(slashStarStar)
+		stamp = isTree then Directory.ReadModified(path.Replace(slashStarStar, "")) else BinarySources.Track(path)
+		return path is WatchedFolders.Others then WatchedFolders(".").Mark else "" + stamp
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
 	for (strictFiles, "*.c", "*.h", "*.m", "*.flags", "*.ico")

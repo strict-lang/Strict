@@ -22,7 +22,7 @@ Of(file BinaryFile, sources Texts) ClashCheck
 	Helped.built is 0 and Helped.used.Length is 0
 	marked = Mentions.MarkNames(SourceFiles(".").Mention(file.source))
 	source = File(file.source).Exists then File(file.source).ReadText else ""
-	found = SourceFiles(".").Packages(file.source)
+	found = SourceFiles(TypeSource.Root).Packages(file.source)
 	ClashCheck(file, sources, marked, File(file.Path).Modified, source, found)
 With(file BinaryFile, other Text) ClashCheck
 	Helped.With(Plain, elsewhere).recorded is (elsewhere, Plain.source)

@@ -174,6 +174,7 @@ Code that looks right and does something else
 
 ## Strict Semantics
 - When asked about Strict semantics, derive behavior directly from README.md and the tests of the root base types; re-check cited examples before answering and avoid contradicting them.
+- Type names: own folder, then Strict's base types, then the own project, then Strict's packages, then the projects next to it; two in the same place are `AmbiguousType`. A name with its folder (`ImageProcessing/Image`) only ever means that type, else `PackageNotFound`. Never pick another type of the same name, not from a stored file either.
 
 ## Runtime Guidelines
 - Bytecode artifacts should be self-contained for runtime (no source .strict fallback), and .strictbinary packaging should mirror package/project directory structure for reconstruction.

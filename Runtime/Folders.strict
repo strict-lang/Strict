@@ -63,7 +63,7 @@ Changes(paths Texts, named = NamedFiles.None, heads = List(List(ZipEntry))) List
 	NamedFiles.IsRerunWritten and Folders.Changes(List(Text) + NamedFiles.Rerunning.source) is (true)
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))
-		entries = heads.Length > index then heads(index) else cache.Head(File(cache.Path).ReadBytes)
+		entries = heads.Length > index then heads(index) else cache.Head(WholeFile(cache.Path).SealedBytes)
 		isCurrent = cache.IsCurrent(entries, named.stamps) or VerdictLog.Of(value).IsKept
 		isTested = NamedFiles.IsRerun(value) is false and isCurrent and BinaryLinks(cache).IsTested(entries)
 		Execute.IsEdited(value) or isTested is false or named.IsChecked(cache, entries) is false

@@ -167,7 +167,7 @@ Load(path Text) List(TypeEntry)
 	AnswerCache.Load("./Missing.strict").Length is 0
 	NamedFiles.IsRerunWritten and AnswerCache.Load(NamedFiles.Rerunning.source).Length is 1
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	cache.Current(cache.Unpack(File(cache.Path).ReadBytes))
+	cache.Current(cache.Unpack(WholeFile(cache.Path).SealedBytes))
 Recover(execute Execute, clean LinkRound, files Texts, path Text) Answer
 	AnswerCache.Recover(Execute, LinkRound.Greeting, List(Text), "./Any.strict").code is 1
 	if clean.entries.Length is 0

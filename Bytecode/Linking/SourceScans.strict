@@ -1,5 +1,5 @@
 has folder Text
-constant Version = 2
+constant Version = 3
 constant scanFile = "/obj/Source.scans"
 constant loadedKind = "scans_loaded"
 constant savedKind = "scans_saved"
@@ -24,7 +24,7 @@ constant scanWritten = scanDirsReady and File(scanFileSample).Write("Run Number\
 constant scanOldStamp = scanWritten then SourceDisk(".").Stamp(scanFileSample) else 0
 constant scanOldSibling = scanWritten then SourceDisk(".").Stamp(scanSiblingFile) else 0
 constant scanEdited = scanOldStamp > 0 and scanOldSibling > 0 and File(scanFileSample).Write("Run Number\n\t2") is not Error and File(scanSiblingFile).Write("Run Number\n\t9") is not Error
-constant scanCorruptReady = scanDirsReady and File(scanRefuseDir + scanFile).Write("bad\ntruncated\t1") is not Error
+constant scanCorruptReady = scanDirsReady and WholeFile(scanRefuseDir + scanFile).Seal("bad\ntruncated\t1") is not Error
 constant scanMergeDir = "./obj/output/SourceScansMerge"
 constant scanMergeKept = "./README.md"
 constant scanMergeAdded = "./Agents.md"
@@ -55,10 +55,7 @@ Load
 	path = place + scanFile
 	if Memo.Has(place, loadedKind)
 		return
-	if File(path).Exists is false
-		ignore(Memo.Keep(place, loadedKind, emptyScan))
-		return
-	lines = File(path).ReadText.Split("\n")
+	lines = WholeFile(path).SealedText.Split("\n")
 	if lines.Length > 0 and lines.First is headerVersion
 		for lines.Slice(1, lines.Length - 1)
 			Apply(value)
@@ -113,9 +110,7 @@ SaveFiles(files Texts) Texts slow
 Existing(path Text) Dictionary(Text, Text)
 	Sample.Existing("./obj/Missing.scans").Length is 0
 	mutable kept = Dictionary(Text, Text)
-	if File(path).Exists is false
-		return kept
-	lines = File(path).ReadText.Split("\n")
+	lines = WholeFile(path).SealedText.Split("\n")
 	if lines.Length > 0 and lines.First is headerVersion
 		for lines.Slice(1, lines.Length - 1)
 			at = value.IndexOf("\t")
@@ -165,7 +160,7 @@ WriteMerged(path Text, kept Dictionary(Text, Text), rows Dictionary(Text, Text))
 WriteScan(path Text, text Text) Text slow
 	Sample.WriteScan("./obj/SourceScansProbe/obj/Source.scans", headerVersion) is headerVersion
 	ignore(Directory.Create(Path(path).PathOnly.text))
-	ignore(WholeFile(path).Write(text))
+	ignore(WholeFile(path).Seal(text))
 	text
 Row(file Text) Text
 	SourceScans.Row("./Missing.strict") is ""

@@ -65,10 +65,10 @@ Keep(same Texts) Text
 IsMain(full Text) Boolean
 	Sample.IsMain(Own.Name) is false
 	SameNames(Sample.types, "A/Choice.strict").IsMain(Own.Name)
-	path is not "" and Source(full) is TypeSource.Absolute(path).Lower
+	path is not "" and Source(full) is RealPath.Key(TypeSource.Absolute(path))
 Source(full Text) Text
-	Sample.Source("Strict/Math/Size") is TypeSource.Absolute("Math/Size.strict").Lower
-	TypeSource.Absolute(TypeSource.Resolve(full, "")).Lower
+	Sample.Source("Strict/Math/Size") is RealPath.Key(TypeSource.Absolute("Math/Size.strict"))
+	RealPath.Key(TypeSource.Absolute(TypeSource.Resolve(full, "")))
 Join(full Text) Text
 	Sample.Join(Own.Name) is "A_Choice"
 	Sample.Join("Strict/Choice") is "Strict_Choice"

@@ -45,7 +45,7 @@ Report(code Number, started Number, problem Text) Number
 	NativeCompiler.Report(1, Process.Elapsed, "Error: Failed\n\tat Compiler/NativeCompiler.strict:line 9") is 1
 	NativeCompiler.Report(2, Process.Elapsed, "Error: InvalidTestRequest") is 2
 	if (problem is "" then "" else problem.Lines.First) is not in Logged
-		logger.Log(problem)
+		CachePrune.Doubt(problem)
 	if code is not 0
 		Phases.Report("Build FAILED (" + code + ")", started)
 	code

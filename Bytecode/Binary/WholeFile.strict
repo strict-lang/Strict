@@ -1,0 +1,103 @@
+has path Text
+constant Sample = WholeFile("obj/output/Whole/data/sample.bin")
+constant Reader = "obj/output/Whole/Reader"
+constant Reading = ("File(\"READER.ready\").Write(\"1\")", "File(\"READER.count\").Write(Torn to Text)", "File(\"READER.ready\").Delete")
+constant Counting = ("File(\"READER.count\").Rename(\"READER.torn\")", "Torn Number", "\tsmall = File(\"README.md\").ReadText.Length")
+constant comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PATH\").ReadText.Length")
+constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
+constant tornExtension = ".torn"
+constant strictExtension = ".strict"
+constant ContentMark = "\n// content "
+constant Since = "STRICT_FRESH"
+constant SealSize = 7
+constant byteValues = 256
+Write(bytes Bytes) slow
+	Directory.Create("obj/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
+	File(Sample.path).ReadBytes is "ab".Bytes
+	temporary = Temporary
+	Place(temporary, File(temporary).Write(bytes) is not Error)
+Write(text Text) slow
+	Sample.Write("cd") is not Error and File(Sample.path).ReadText is "cd"
+	WholeFile("Any.strict/Inside.txt").Write("cd") is Error
+	temporary = Temporary
+	Place(temporary, File(temporary).Write(text) is not Error)
+Write(lines Texts) slow
+	Sample.Write(("ef", "gh")) is not Error and File(Sample.path).ReadLines is ("ef", "gh")
+	WholeFile("Any.strict/Inside.txt").Write(List(Text) + "ef") is Error
+	temporary = Temporary
+	Place(temporary, File(temporary).Write(lines) is not Error)
+Seal(bytes Bytes) slow
+	Sample.Seal("ab".Bytes) is not Error and Sample.SealedBytes is "ab".Bytes
+	File(Sample.path).Write("ac".Bytes + Sample.Mark("ab".Bytes)) is not Error and Sample.SealedBytes.Length is 0
+	File(Sample.path).Write("a".Bytes + Sample.Mark("ab".Bytes)) is not Error and Sample.SealedBytes.Length is 0
+	File(Sample.path).Write("ab".Bytes) is not Error and Sample.SealedBytes.Length is 0
+	File(Sample.path).Write((0, 0, 0, 0, 0, 0, 0, 0, 0)) is not Error and Sample.SealedBytes.Length is 0
+	Write(bytes + Mark(bytes))
+Seal(text Text) slow
+	Sample.Seal("ab\ncd") is not Error and Sample.SealedText is "ab\ncd"
+	File(Sample.path).Write(File(Sample.path).ReadText.Replace("c", "e")) is not Error and Sample.SealedText is ""
+	Sample.Seal("ab\ncd") is not Error and File(Sample.path).Write("cd") is not Error and Sample.SealedText is ""
+	Write(text + "\n" + Sum(text.Bytes))
+IsFresh Boolean slow
+	Sample.Write("ab".Bytes) is not Error and Sample.IsFresh
+	WholeFile("obj/output/Whole/Missing").IsFresh is false
+	File(path).Exists and IsNewer(Process.Variable(Since))
+IsNewer(since Text) Boolean slow
+	Sample.Write("ab".Bytes) is not Error and Sample.IsNewer("") and Sample.IsNewer("1")
+	Sample.IsNewer("" + File(Sample.path).Modified) and Sample.IsNewer("" + (File(Sample.path).Modified + 1)) is false
+	since is "" or File(path).Modified >= (since to Number)
+SealedBytes Bytes slow
+	WholeFile("obj/output/Whole/Missing").SealedBytes.Length is 0
+	bytes = IsFresh then File(path).ReadBytes else List(Byte)
+	body = bytes.Slice(0, (bytes.Length - SealSize).Maximum(0))
+	bytes.Length >= SealSize and bytes.Slice(body.Length, SealSize) is Mark(body) then body else List(Byte)
+SealedText Text slow
+	WholeFile("obj/output/Whole/Missing").SealedText is ""
+	text = IsFresh then File(path).ReadText else ""
+	body = text.Substring(0, text.LastIndexOf("\n").Maximum(0))
+	body is not "" and text.Substring(body.Length + 1) is "" + Sum(body.Bytes) then body else ""
+Content Text slow
+	WholeFile("obj/output/Whole/Missing").Content is ContentMark + "1"
+	Sample.Write("ab".Bytes) is not Error and Sample.Content is ContentMark + Sample.Sum("ab".Bytes)
+	ContentMark + Sum(File(path).Exists then File(path).ReadBytes else List(Byte))
+Mark(bytes Bytes) Bytes
+	Sample.Mark(List(Byte)) is (1, 0, 0, 0, 0, 0, 0)
+	Sample.Mark((255, 1)) is (2, 2, 0, 0, 0, 0, 0)
+	sum = Sum(bytes)
+	for SealSize
+		Byte((sum / byteValues ^ index).Floor % byteValues)
+Sum(bytes Bytes) Number
+	Sample.Sum((1, 2, 3)) is 14
+	Sample.Sum((2, 1, 3)) is 15
+	mutable added = 0
+	mutable sum = bytes.Length + 1
+	for bytes
+		added = added + value
+		sum = sum + added
+	sum
+Temporary Text
+	Sample.Temporary.StartsWith(Sample.path + ".") and Sample.Temporary.EndsWith(".tmp")
+	path + "." + 1000000000.Random.Floor + ".tmp"
+Place(temporary Text, isWritten Boolean) slow
+	Sample.Place(Sample.path + ".missing", true) is not Error
+	if isWritten is false
+		File(temporary).Delete
+		return Error("FileNotWritten: " + path)
+	File(temporary).Rename(path)
+	File(temporary).Delete
+Torn Number native
+	Sample.Torn is 0
+	small = File("README.md").ReadBytes
+	Write(small)
+	if IsLaunched is false
+		return Error("ReaderNotLaunched")
+	for as long as File(Reader + tornExtension).Exists is false
+		if File(Reader + ".ready").Exists
+			Write(2.Random < 1 then small else small + small)
+	File(Reader + tornExtension).ReadText to Number
+IsLaunched Boolean slow
+	Sample.IsLaunched
+	File(Reader + tornExtension).Delete
+	script = Text.Combine(Reading + Counting + comparing + Summing, "\n").Replace("PATH", path)
+	File(Reader + strictExtension).Write(script.Replace("READER", Reader))
+	Process.Find("strict").Launch("run " + Reader + strictExtension) is not Error

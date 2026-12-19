@@ -48,8 +48,9 @@ Arguments(request Text) Texts
 Folder(request Text) Text
 	Resident.Folder(Resident.Request("C:/a", List(Text) + "test")) is "C:/a"
 	Resident.Folder("broken") is ""
+	Resident.Folder(Resident.Request("c:\\a", List(Text) + "test")) is "C:/a"
 	lines = request.Split("\n")
-	lines.Length < 3 then "" else lines(1)
+	lines.Length < 3 then "" else RealPath.Spell(TypeSource.Absolute(lines(1)))
 Claim(request Text) Text
 	Resident.Claim(Resident.Request("C:/a", List(Text) + "test", "1", "7")) is "7"
 	Resident.Claim("broken") is ""
@@ -136,4 +137,3 @@ Close(server Number) slow
 		stamp.Delete
 		File(Freed).Delete
 	Socket.Close(server)
-

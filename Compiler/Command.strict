@@ -24,30 +24,32 @@ constant firstTraceLines = 3
 constant lastTraceLines = 3
 constant Lowered = ("a.strict", Directory.Current.Lower)
 constant cased = "a root written in other letter case is the same folder only on Windows"
-constant longTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Logged in Strict.strict:line 66"
+constant longTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Log(arguments) in Strict.strict:line 66"
 constant test = "test"
 constant build = "build"
 constant strict = "strict"
+constant Full = "full"
 constant strictExtension = ".strict"
 constant anyStrict = "/Any.strict"
 Shorten(trace Text) Text
 	Command.Shorten("Error: A\n\t1") is "Error: A\n\t1"
 	Command.Shorten(longTrace) is "Error: A\n\t1\n\t2\n\t... (skipped 1 lines)\n\t4\n\t5\n\t6"
-	logged = trace.LastIndexOf("\n\tat Strict.Logged ")
+	logged = trace.LastIndexOf("\n\tat Strict.Log(")
 	lines = (logged < 0 then trace else trace.Substring(0, logged)).Split("\n")
 	if lines.Length <= firstTraceLines + lastTraceLines
 		return Text.Combine(lines, "\n")
 	gap = "\t... (skipped " + (lines.Length - firstTraceLines - lastTraceLines) + " lines)"
 	Text.Combine(lines.Slice(0, firstTraceLines) + gap + lines.Slice(lines.Length - lastTraceLines, lastTraceLines), "\n")
 Clean(rest Texts) Texts slow
-	Command.Clean(("obj/output/Clean/A.strict", ".", "full")).Last is "full"
-	if "full" is not in rest
+	Command.Clean(("obj/output/Clean/A.strict", ".", Full)).Last is Full
+	if Full is not in rest
 		return rest
 	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text
 	target = folder is "" then "." else folder
 	logger.Log("Removed " + Folders.Clean(target) + " files in the obj folders of " + target)
 	files = Directory.Exists(rest(0)) then SourceFiles.Plain.Folder(rest(0)) else List(Text) + rest(0)
 	ignore(files.Length is 0 then 0 else CachePrune(".").Forget(files))
+	Process.ChangeVariable(WholeFile.Since, "" + File(CachePrune.Marker).Modified)
 	rest
 Message(command Text, rest Texts) Text slow
 	Command.Message("version", List(Text)).StartsWith(Version + " 20")

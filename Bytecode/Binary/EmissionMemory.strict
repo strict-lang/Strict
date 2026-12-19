@@ -55,15 +55,15 @@ Kept(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")
 	File(Noted + notesExtension).Exists
 	if emitted is not ""
-		File(emitted + notesExtension).Write(notes.Saved)
+		WholeFile(emitted + notesExtension).Seal(notes.Saved)
 	value
 Recalled(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Recalled(Noted).Call("k") is "A"
 	EmissionMemory.Empty.Prepared("t").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Remember("j", "B").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Recalled("").Call("k") is ""
-	saved = File(emitted + notesExtension)
-	if emitted is "" or notes.calls.Length > 0 or saved.Exists is false
+	saved = WholeFile(emitted + notesExtension).SealedText
+	if emitted is "" or notes.calls.Length > 0 or saved is ""
 		return value
-	loaded = notes.Loaded(saved.ReadText)
+	loaded = notes.Loaded(saved)
 	loaded.compiler is notes.compiler then EmissionMemory(files, device, loaded) else value

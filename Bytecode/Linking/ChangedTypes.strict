@@ -114,7 +114,7 @@ IsDeriving(path Text) Boolean slow
 	isPaired and ChangedTypes.IsDeriving(Making) and ChangedTypes.IsDeriving(Paired)
 	isChained and ChangedTypes.IsDeriving(First) is false and ChangedTypes.IsDeriving(bodied) is false
 	returned = FindReturned(TypeShape(Fusion.Read(path)))
-	for SourceFiles(".").Of(path)
+	for SourceFiles(TypeSource.Root).Of(path)
 		if ResolveCheck.TypeName(value) is in returned and TypeShape(Fusion.Read(value)).UsesGenerics
 			return true
 	false

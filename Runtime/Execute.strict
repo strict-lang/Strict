@@ -205,7 +205,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	types = linked.entries
 	links = BinaryLinks(cache).Lines(types, linked.TypeNames, linked.linker)
 	kept = BinaryLinks(cache).Keep(types, links)
-	own = BinaryLinks(cache).Claim(cache.Head(File(cache.Path).ReadBytes), stamped.Indexed)
+	own = BinaryLinks(cache).Claim(cache.Head(WholeFile(cache.Path).SealedBytes), stamped.Indexed)
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
 	linkedNames = BinarySources.Names(types)
 	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
@@ -243,7 +243,7 @@ Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) 
 Load(path Text, root Text, withTests = true, sources Texts = List(Text), isChecked = false) List(TypeEntry)
 	started = Process.Elapsed
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = cache.Unpack(File(cache.Path).ReadBytes)
+	entries = cache.Unpack(WholeFile(cache.Path).SealedBytes)
 	isReady = (withTests or isChecked) and selection is "" and IsEdited(path) is false and NamedFiles.None.IsPassed(path)
 	types = isReady then cache.Current(entries) else List(TypeEntry)
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
@@ -276,4 +276,4 @@ Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, is
 	resolved = Resolver(rewritten, isTracing).Resolved
 	machine = Machine(resolved, ConstantCache(List(VmValue)), folder, isTracing, isSampling = isSampling).Prepared
 	Phases.Report("Machine resolving and preparing", before)
-	machine
+	machine

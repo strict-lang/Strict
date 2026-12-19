@@ -33,15 +33,16 @@ Development Text
 IsHere(folder Text) Boolean
 	Repositories.IsHere(Directory.Current)
 	Repositories.IsHere("C:/Missing") is false
-	folder.Replace("\\", "/").Lower is Directory.Current.Replace("\\", "/").Lower
+	RealPath.Key(folder.Replace("\\", "/")) is RealPath.Key(Directory.Current.Replace("\\", "/"))
 Clones Texts
 	(Repositories.Clones.Length > 0) is Directory.Exists(Repositories.Development + "/strict-lang")
 	file = File(target + readmeMd)
 	readme = file.Exists then Link(file.ReadLines) else List(Text)
 	mutable clones = List(Mutable(Text))
 	for readme + Own("strict-lang")
-		if Directory.Exists(Development + "/" + value) and Development + "/" + value is not in clones
-			clones.Add(Development + "/" + value)
+		clone = RealPath.Spell(Development + "/" + value)
+		if Directory.Exists(clone) and clone is not in clones
+			clones.Add(clone)
 	clones
 Own(owner Text) Texts
 	Repositories.Own("missing-owner").Length is 0

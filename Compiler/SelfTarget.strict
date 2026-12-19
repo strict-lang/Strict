@@ -12,7 +12,10 @@ constant seedRebuild = ", building strict from that seed"
 IsRoot Boolean
 	Here.IsRoot
 	elsewhere.IsRoot is false
-	TypeSource.Absolute(build.root).Lower is Directory.Current.Replace("\\", "/").Lower
+	IsAt(Directory.Current)
+IsAt(folder Text) Boolean
+	Here.IsAt(TypeSource.Absolute(".")) and Here.IsAt("obj") is false
+	RealPath.Key(TypeSource.Absolute(build.root)) is RealPath.Key(folder.Replace("\\", "/"))
 IsSelfBuild(arguments Texts, folder = "") Boolean
 	Here.IsSelfBuild(("build", "Strict.strict"))
 	Here.IsSelfBuild(List(Text) + "build")
@@ -21,7 +24,7 @@ IsSelfBuild(arguments Texts, folder = "") Boolean
 	elsewhere.IsSelfBuild(("build", ".")) is false
 	Here.IsSelfBuild(("build", "full"), TypeSource.Absolute("."))
 	Here.IsSelfBuild(("build", "full"), "obj/output") is false
-	current = folder is "" then IsRoot else TypeSource.Absolute(build.root).Lower is folder.Replace("\\", "/").Lower
+	current = folder is "" then IsRoot else IsAt(folder)
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	isBuild = arguments.Length > 0 and arguments(0) is "build"
 	current and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")

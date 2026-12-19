@@ -1,0 +1,43 @@
+has root Text
+constant Own = WatchedFolders(".")
+constant Others = ".."
+constant anyStrict = "/Any.strict"
+constant strictFiles = "*.strict"
+constant farFolder = "../Other/Code"
+Of(reached Texts, isWhole Boolean) Texts slow
+	"./Regex" is in Own.Of(List(Text) + "./Math", true) and Own.Of(List(Text) + "./Math", false) is ("./Math")
+	Own.Of(List(Text) + farFolder, false) is (farFolder, Others)
+	"./obj" is in WatchedFolders("./obj").Of(List(Text) + "./Math", false)
+	isAll = isWhole or File(root + anyStrict).Exists is false
+	own = File("." + anyStrict).Exists then reached else reached + "." + TypeFolders.None.Folders(".")
+	near = isAll then own + root + TypeFolders.None.Folders(root) else own
+	(IsFar(reached) then near + Others else near).Unique
+IsFar(paths Texts) Boolean
+	Own.IsFar(("./Math", farFolder)) and Own.IsFar(List(Text) + "./Math") is false
+	WatchedFolders("../Other").IsFar(List(Text) + farFolder) is false
+	for paths
+		if value.StartsWith(Others + "/") and value.StartsWith(root + "/") is false
+			return true
+	false
+Listing(folder Text) Texts slow
+	Own.Listing("./Math") is Directory.Files("./Math", strictFiles)
+	Own.Listing(Others) is Own.Siblings
+	if folder is Others
+		return Siblings
+	files = Directory.Files(folder, strictFiles)
+	folder is "." and File("." + anyStrict).Exists is false then files + TypeFolders.None.Folders(".") else files
+Siblings Texts slow
+	"../Strict/Math/Size.strict" is not in Own.Siblings
+	mutable files = List(Mutable(Text))
+	for TypeFolders.None.Siblings
+		files = files + (File(value + anyStrict).Exists then List(Text) else Track(value))
+	files
+Mark Text slow
+	Own.Mark.Length > 1
+	"" + HashCode(Text.Combine(Siblings, "\n")).number
+Track(project Text) Texts slow
+	"../Strict/Math/Size.strict" is in Own.Track("../Strict")
+	mutable files = List(Mutable(Text))
+	for TypeFolders.None.Track(project)
+		files = files + Directory.Files(value, strictFiles)
+	files

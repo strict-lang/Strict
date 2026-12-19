@@ -118,7 +118,7 @@ Uncheck(files Texts, stamps Dictionary(Text, Number)) Texts slow
 	named = NamedFiles.Of(files)
 	for files
 		cache = BinaryFile(value)
-		head = File(cache.Path).Exists then cache.Head(File(cache.Path).ReadBytes) else List(ZipEntry)
+		head = cache.Head(WholeFile(cache.Path).SealedBytes)
 		if head.Length is 0 or cache.IsCurrent(head, stamps) is false or named.IsChecked(cache, head) is false
 			value
 HasNoIssues(found List(Texts)) Boolean

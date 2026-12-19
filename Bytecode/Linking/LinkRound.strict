@@ -131,17 +131,9 @@ Checked List(TypeEntry)
 	Linker.Sample.Link(Linker.Iterating, List(Text)).entries.Length is 1
 	missing = Unresolved
 	if missing.Length > 0
-		Logger.Log(Explain(missing.First))
+		CachePrune.Doubt(LinkProblem(value).Explain(missing.First))
 		return List(TypeEntry)
 	entries
-Explain(target Text) Text
-	Single.Explain("Strict/Missing.Go") is "UnresolvedLink: Strict/Missing.Go"
-	Single.Explain("Strict/Logger.Log") is "UnresolvedLink: Strict/Logger.Log"
-	File("obj/output/Stray.strict").Write("Run\n\t1\nconstant A = 1") is not Error
-	Single.Explain("Strict/obj/output/Stray.A").EndsWith(":line 3: MembersMustComeBeforeMethods: constant A = 1")
-	path = linker.SourcePath(target.Substring(0, target.LastIndexOf(".")))
-	misplaced = File(path).Exists then ResolveCheck.Misplace(path, File(path).ReadLines) else List(Text)
-	misplaced.Length > 0 then misplaced.First else "UnresolvedLink: " + target
 Unresolved Texts
 	Writing.Unresolved.Length is 0
 	Texting.Unresolved.Length is 0
@@ -238,4 +230,4 @@ Repeating(earlier List(LinkRound)) LinkRound
 	if cycle.Length is 0
 		return value
 	widened = (targeted.First + cycle).Unique
-	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))
+	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))

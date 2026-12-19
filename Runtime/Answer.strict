@@ -104,7 +104,7 @@ Forget(names Texts) Dictionary(Text, TypeEntry)
 Changed Texts
 	Character.Stamped(0).Changed is ("Character", "Number")
 	root = TypeSource.Root
-	prefix = root is "." then "" else root.Lower + "/"
+	prefix = root is "." then "" else RealPath.Key(root) + "/"
 	for stamps
 		if BinarySources.Stamp(value.Key, prefix) is not value.Value
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")

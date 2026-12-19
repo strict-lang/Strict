@@ -13,7 +13,7 @@ CachePath(files Texts) Text
 Read(files Texts, stamps Numbers) LinkRound slow
 	Sample.Read(List(Text) + "./Missing.strict", (1, 2, 3)).entries.Length is 0
 	path = CachePath(files)
-	File(path).Exists then Unpack(File(path).ReadBytes, files, stamps) else emptyRound
+	Unpack(WholeFile(path).SealedBytes, files, stamps)
 Unpack(bytes Bytes, files Texts, stamps Numbers) LinkRound
 	Sample.Unpack(oldBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
 	entries = BinaryFile.Probe.Unpack(bytes)
@@ -45,4 +45,4 @@ Write(files Texts, stamps Numbers, types List(TypeEntry), signatures Texts) slow
 	Sample.Unpack(File(oldFile).ReadBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
 	Directory.Create(root + "/obj")
 	header = EntryNames(files).Integers + Version + BinarySources.CompilerStamp + files.Length + stamps
-	WholeFile(CachePath(files)).Write(BinaryFile.Probe.Pack(header, types, signatures))
+	WholeFile(CachePath(files)).Seal(BinaryFile.Probe.Pack(header, types, signatures))

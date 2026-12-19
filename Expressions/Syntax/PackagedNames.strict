@@ -1,0 +1,63 @@
+has lines Texts
+constant Rule = "PackageNotFound: "
+constant Sample = PackagedNames(("has kata Ben/Asking/Kata", "constant Half = Width / Height", "Load(scenes WebWars/Scenes) Number", "\tWebWars/Scene.Load + Wide/2 + \"a B/C\""))
+constant elsewhere = ("./Game/Kata.strict", "./WebWars/Scene.strict")
+constant strict = "Strict/"
+constant strictExtension = ".strict"
+Names Texts
+	Sample.Names is ("Ben/Asking/Kata", "WebWars/Scenes", "WebWars/Scene")
+	PackagedNames("Run").Names.Length is 0
+	mutable found = List(Mutable(Text))
+	for lines
+		tokens = value.IndexOf("/") > 0 then Tokenizer(value).Tokens else List(Text)
+		for Range(0, tokens.Length)
+			name = NameAt(tokens, value)
+			if name is not "" and name is not in found and outer.IndexOf(name) >= 0
+				found.Add(name)
+	found
+NameAt(tokens Texts, at Number) Text
+	Sample.NameAt(("has", "Ben", "/", "Asking", "/", "Kata", "/"), 1) is "Ben/Asking/Kata"
+	Sample.NameAt(("has", "Ben", "/", "Asking", "/", "Kata"), 3) is "" and Sample.NameAt(("A", "/", "2"), 0) is ""
+	isInside = at > 1 and tokens(at - 1) is "/" and IsType(tokens(at - 2))
+	mutable last = at
+	for Range(at, tokens.Length)
+		isNext = value is last + 2 and tokens(value - 1) is "/" and IsType(tokens(value))
+		last = isNext then value else last
+	isInside or last is at or IsType(tokens(at)) is false then "" else Text.Combine(tokens.Slice(at, last - at + 1), "")
+IsType(token Text) Boolean
+	Sample.IsType("Kata") and Sample.IsType("kata") is false and Sample.IsType("2") is false and Sample.IsType("") is false
+	token.Length > 0 and token(0).Upper is token(0) and token(0).Lower is not token(0)
+Folders Texts
+	Sample.Folders is ("Ben/Asking", "WebWars")
+	PackagedNames("constant A = Strict/Range.Empty").Folders.Length is 0
+	mutable found = List(Mutable(Text))
+	for Names
+		folder = Path(value).PathOnly.text
+		if folder is not "Strict" and folder is not in found
+			found.Add(folder)
+	found
+Missing(files Texts, path Text) Texts
+	Sample.Missing(("../Ben/Asking/Kata.strict", "./WebWars/Scene.strict"), "A.strict").Length is 0
+	Sample.Missing(elsewhere, "A").First.StartsWith("A:line 1: " + Rule + "Ben/Asking/Kata")
+	PackagedNames("has range Strict/Range").Missing(List(Text) + "C:/Clone/Range.strict", "A").Length is 0
+	for Names
+		if HasFile(files, value.StartsWith(strict) then value.Substring(strict.Length) else value) is false
+			folder = Path(value).PathOnly.text
+			missed = value + ", no folder " + folder + " here has " + Path(value).FileName.text + strictExtension
+			path + ":line " + LineOf(value) + ": " + Rule + missed
+HasFile(files Texts, name Text) Boolean
+	Sample.HasFile(elsewhere, "WebWars/Scenes") and Sample.HasFile(elsewhere, "Game/Kat") is false
+	Sample.HasFile(List(Text) + "./AC/B.strict", "C/B") is false
+	plural = "/" + name + strictExtension
+	singular = name.EndsWith("s") then plural.Replace("s" + strictExtension, strictExtension) else plural
+	for files
+		full = "/" + value.Replace("\\", "/")
+		if full.EndsWith(plural) or full.EndsWith(singular)
+			return true
+	false
+LineOf(name Text) Number
+	Sample.LineOf("WebWars/Scene") is 3 and Sample.LineOf("Missing/Scene") is 1
+	for lines
+		if value.IndexOf(name) >= 0
+			return index + 1
+	1

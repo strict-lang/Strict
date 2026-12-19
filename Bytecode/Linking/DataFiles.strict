@@ -1,8 +1,7 @@
 has ignored Texts
 Canonical(path Text) Text
 	DataFiles.Canonical("Tools/../x").Length > 0
-	normalized = FileCompiler.Normalize(path)
-	Process.OperatingSystem is "Windows" then normalized.Lower else normalized
+	RealPath.Key(FileCompiler.Normalize(path))
 IsExcluded(path Text) Boolean
 	DataFiles(("./Tools/", "./generated/")).IsExcluded("Tools")
 	DataFiles("./Tools/").IsExcluded("Toolset") is false

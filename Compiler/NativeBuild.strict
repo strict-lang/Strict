@@ -122,7 +122,7 @@ Build(base Text, program Text, tools Toolchain, isCounting = false)
 		return CrossBuild(base, program, tools, isCounting)
 	built = Rebuilt(base, BuildProfile.Runtime(value, program, tools.root), tools)
 	if built.StartsWith(builtText) is false
-		logger.Log(built)
+		CachePrune.Doubt(built)
 		return Error("NotBuilt")
 	delivered = built
 	CrossBuild(base, program, tools, isCounting)

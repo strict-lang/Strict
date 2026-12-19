@@ -1,0 +1,25 @@
+has places Dictionary(Text, Text)
+constant Own = PlacedNames(Dictionary(("Image", "Strict/Game/Image"), ("HelloLogger", "Strict/HelloLogger")))
+constant pictured = Dictionary((
+	"Strict/HelloLogger:",
+	TypeEntry(
+		TypeEntry.HelloLogger,
+		members = MemberEntry("pictures", "Strict/List(ImageProcessing/Image)", List(InstructionEntry), false)
+	)
+))
+Keep(entries Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+	Own.Keep(Dictionary(("Strict/HelloLogger:", TypeEntry.HelloLogger))).Length is 1 and Own.Keep(pictured).Length is 0
+	mutable kept = Dictionary(Text, TypeEntry)
+	for entries
+		if IsFitting(value.Value.UsedTypes + value.Value.Name)
+			kept(value.Key) = value.Value
+	kept
+IsFitting(names Texts) Boolean
+	Own.IsFitting(("Strict/List(Game/Image)", "Strict/Color")) and Own.IsFitting(List(Text) + "Image")
+	Own.IsFitting(("Strict/Color", "Strict/ImageProcessing/Image")) is false
+	Own.IsFitting(List(Text) + "Strict/List(ImageProcessing/Image)") is false
+	for name, part in names, name.Replace("(", ",").Replace(")", "").Split(",")
+		short = TypeEntry.ShortName(part.Trim)
+		if short is in places and short is not part.Trim and ("/" + places(short)).EndsWith("/" + part.Trim) is false
+			return false
+	true

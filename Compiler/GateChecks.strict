@@ -3,7 +3,7 @@ has previous = ""
 has isFull = false
 constant siblingSeconds = 1800
 constant Quick = ("Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
-constant Rotated = ("Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale")
+constant Rotated = ("Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale", "Compiler/Checks/CheckPaths")
 constant Programs = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/CheckWeb") + Rotated + Quick
 constant Missing = GateChecks("no.exe")
 constant heavyCheck = "test Compiler native"
@@ -66,7 +66,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + " stays" + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 14
+	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 15
 	for Chosen
 		Command(value)
 Chosen Texts
@@ -96,7 +96,7 @@ Command(program Text) Text
 	"/c set STRICT_CHECKED=" + target + threads + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckHomes (1 of 6 run): a b"
-	GateChecks("no.exe", "", true).Report(13, "x") is "CheckBootstrap (14 of 14 run): x"
+	GateChecks("no.exe", "", true).Report(14, "x") is "CheckBootstrap (15 of 15 run): x"
 	run = " (" + (position + 1) + " of " + Chosen.Length + " run): "
 	Chosen(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow

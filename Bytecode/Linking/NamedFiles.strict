@@ -56,10 +56,10 @@ NeedsProject(ownFolder Text, recorded Texts, baseRoot Text = "") Boolean
 	NamedFiles.NeedsProject("./App", ("./App/Main.strict", "./Number.strict")) is false
 	NamedFiles.NeedsProject("./App", ("./App/Main.strict", "C:/Strict/Runtime/TestBudget.strict"), "C:/Strict") is false
 	NamedFiles.NeedsProject("./App", ("./App/Main.strict", "./ClashA/SharedDep.strict"))
-	base = (baseRoot is "" then TypeSource.Root else baseRoot).Lower
-	own = ownFolder.Lower
+	base = RealPath.Key(baseRoot is "" then TypeSource.Root else baseRoot)
+	own = RealPath.Key(ownFolder)
 	for recorded
-		folder = Path(FileCompiler.Normalize(value)).PathOnly.text.Lower
+		folder = RealPath.Key(Path(FileCompiler.Normalize(value)).PathOnly.text)
 		isBase = folder is base or base is not "." and folder.StartsWith(base + "/")
 		if folder is not own and isBase is false
 			return true
@@ -109,7 +109,8 @@ Candidates(recorded Texts) Texts
 	twinClash.Candidates(List(Text) + "./A/Choice.strict") is ("./B/Choice.strict")
 	Clashing.Candidates(List(Text) + "./B/Main.strict").Length is 0
 	listed = Of(recorded).known
-	for files
+	watched = WatchedFolders(TypeSource.Root)
+	for watched.IsFar(recorded) then files + watched.Siblings else files
 		if TypeFolders.FileType(value) is in listed and FileCompiler.Normalize(value) is not in recorded
 			FileCompiler.Normalize(value)
 Unlist(source Text, paths Texts) Texts
@@ -131,7 +132,7 @@ Heads(paths Texts) List(List(ZipEntry)) slow
 	NamedFiles.None.Heads(List(Text) + "Any.strict").Length is 1
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))
-		cache.Head(File(cache.Path).ReadBytes)
+		cache.Head(WholeFile(cache.Path).SealedBytes)
 Keys(listed Dictionary(Text, Boolean)) Texts
 	NamedFiles.Keys(Clashing.known) is ("Choice", "Size")
 	for listed
@@ -160,5 +161,5 @@ IsPassed(path Text, isRerun = false, isKept = false) Boolean
 	if isRerun is false and IsRerun(path)
 		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = cache.Unpack(File(cache.Path).ReadBytes)
+	entries = cache.Unpack(WholeFile(cache.Path).SealedBytes)
 	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

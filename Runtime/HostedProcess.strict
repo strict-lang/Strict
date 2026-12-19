@@ -22,7 +22,13 @@ constant rooting = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/F
 constant Collecting = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Collect", "None"), List(Number), -1), List(VmValue), VmValue.None)
 constant available = Invocation(Collecting, entry = InstructionEntry(Collecting.entry, texts = ("Strict/GpuMemory", hostAvailable, "Strict/Number")))
 constant hostAvailable = "HostAvailable"
+constant changingVariable = Invocation(
+	InstructionEntry.Invoke(2, ("Strict/Process", "ChangeVariable", "None", "name", "setting"), (0, 1), -1),
+	(VmValue.OfText("STRICT_PROBE"), VmValue.OfText("on")),
+	VmValue.None
+)
 constant wait = "Wait"
+constant changeVariable = "ChangeVariable"
 constant runToolBatch = "RunToolBatch"
 constant start = "Start"
 constant loggerText = "Logger"
@@ -48,7 +54,7 @@ Result VmValue
 		return Memory
 	if call.MethodName is in (start, "Launch")
 		return Spawned
-	if call.MethodName is in (wait, "Collect")
+	if call.MethodName is in (wait, "Collect", changeVariable)
 		return Paused
 	call.MethodName is in ("RunTools", runToolBatch) then Ran else Hosted(call).Processed
 Memory VmValue
@@ -120,8 +126,11 @@ Memoized VmValue
 	TextEdits.Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
 Paused VmValue
 	HostedProcess(Collecting).Paused.kind is "None"
+	HostedProcess(changingVariable).Result.kind is "None" and Process.Variable("STRICT_PROBE") is "on"
 	if call.MethodName is wait
 		Process.Wait(call.Arguments.First.number)
+	if call.MethodName is changeVariable
+		Process.ChangeVariable(call.Arguments.First.text, call.Arguments(1).text)
 	VmValue.None
 Texted Text
 	HostedProcess(Hosted.SystemCall).Texted is in ("Windows", "Linux", "MacOS", "Unknown")

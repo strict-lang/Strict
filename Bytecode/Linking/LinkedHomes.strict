@@ -15,7 +15,7 @@ Open(parts Texts) List(ZipEntry)
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
 	User.Open(List(Text) + "a").Length is 0 and User.Open(("", "A", "Run")).Length is 0
 	path = Location(parts)
-	path is not "" and File(path).Exists then file.Head(File(path).ReadBytes) else List(ZipEntry)
+	path is "" then List(ZipEntry) else file.Head(WholeFile(path).SealedBytes)
 OpenAll(lines Texts) List(List(ZipEntry))
 	BinaryLinks.Written and User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).First.Length is 2
 	User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).Last.Length is 0
@@ -135,9 +135,9 @@ AreLinked(links ZipEntry, offered Texts, known = Dictionary(Text, Number), built
 IsBaseFresh(parts Texts, built Number) Boolean
 	User.IsBaseFresh(Homing, 0) is false
 	User.IsBaseFresh(List(Text) + "a", Time.Now) is false
-	base = built > 0 and TypeSource.Root is not "." then TypeSource.Absolute(TypeSource.Root).Lower + "/" else ""
+	base = built > 0 and TypeSource.Root is not "." then RealPath.Key(TypeSource.Absolute(TypeSource.Root)) + "/" else ""
 	if base is "" or parts.Length is not 3 or parts(0) is "" or parts(1) is ""
 		return false
 	path = Location(parts)
-	isRoot = path is not "" and TypeSource.Absolute(path).Lower.StartsWith(base)
+	isRoot = path is not "" and RealPath.Key(TypeSource.Absolute(path)).StartsWith(base)
 	isRoot and File(path).Exists and File(path).Modified <= built

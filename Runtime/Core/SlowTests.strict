@@ -54,7 +54,7 @@ CountStored(path Text) Number slow
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	if path.EndsWith(RunnerText.StrictExtension) is false or File(cache.Path).Exists is false
 		return Number.NotFound
-	entries = cache.Head(File(cache.Path).ReadBytes)
+	entries = cache.Head(WholeFile(cache.Path).SealedBytes)
 	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
 		return Number.NotFound
 	Tally(OwnOffers(cache.Path), entries)

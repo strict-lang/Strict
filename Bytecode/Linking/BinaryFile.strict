@@ -13,8 +13,8 @@ Path Text
 	intermediate = BuildOutput.Intermediate(source)
 	intermediate.Substring(0, intermediate.Length - 7) + BinaryLinks.Extension
 Save(bytes Bytes)
-	Probe.Save(Greeting) is not Error and File(Probe.Path).ReadBytes is Greeting
-	WholeFile(Path).Write(bytes)
+	Probe.Save(Greeting) is not Error and WholeFile(Probe.Path).SealedBytes is Greeting
+	WholeFile(Path).Seal(bytes)
 Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
 	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is linksText
@@ -75,12 +75,12 @@ IsFresh(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	if entries.Last.Name is not linksText
 		return true
 	LinkedHomes(value).AreLinked(entries.Last, OwnOffers(Path).Decode(entries), known, File(Path).Modified)
-Uncheck(paths Texts, stamps = Dictionary(Text, Number)) Texts
-	Probe.Uncheck(List(Text) + "./Missing.strict") is ("./Missing.strict")
+Uncheck(paths Texts, stamps Dictionary(Text, Number), named NamedFiles) Texts
+	Probe.Uncheck(List(Text) + "./Missing.strict", Dictionary(Text, Number), NamedFiles.None) is ("./Missing.strict")
 	for paths
 		cache = BinaryFile(value)
-		header = File(cache.Path).Exists then cache.Head(File(cache.Path).ReadBytes) else List(ZipEntry)
-		if header.Length is 0 or cache.IsCurrent(header, stamps) is false
+		header = cache.Head(WholeFile(cache.Path).SealedBytes)
+		if header.Length is 0 or cache.IsCurrent(header, stamps) is false or named.IsListed(cache, header) is false
 			value
 Current(entries List(ZipEntry)) List(TypeEntry)
 	Probe.Current(Packing) is List(TypeEntry) + TypeEntry.HelloLogger

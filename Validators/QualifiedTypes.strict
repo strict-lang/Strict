@@ -2,6 +2,7 @@ has lines Texts
 has path = ""
 has names Texts
 has packages = ("Strict")
+has files = List(Text)
 constant Rule = "UnnecessaryPackagePrefix"
 constant unknownRule = "UnknownPackage"
 constant Sample = QualifiedTypes(("has inf Expressions/TypeInference", "Go(r GameData/SheetRow)", "\t1"), "A.strict", ("TypeInference", "SheetRow"))
@@ -45,8 +46,10 @@ CheckThree(package Text, folder Text, name Text, lineNumber Number) ValidationIs
 CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
 	Sample.CheckTwo("GameData", "SheetRow", 1).ruleName is Rule
 	Ambiguous.CheckTwo("Asking", "Kata", 1).ruleName is ""
+	QualifiedTypes(Sample, files = List(Text) + "./D/SheetRow.strict").CheckTwo("GameData", "SheetRow", 1).ruleName is ""
 	issue = ValidationIssue(Rule, folder + "/" + name + ofWrite + name, lineNumber)
-	IsUnique(folder, name) then issue else ValidationIssue("", "", 0)
+	isFound = files.Length is 0 or PackagedNames.HasFile(files, folder + "/" + name)
+	isFound and IsUnique(folder, name) then issue else ValidationIssue("", "", 0)
 IsUnique(folder Text, name Text) Boolean slow
 	Sample.IsUnique("Expressions", "TypeInference") and Ambiguous.IsUnique("Asking", "Kata") is false
 	ownFolder = path is "" then "" else Path(path.Replace("\\", "/")).PathOnly.text

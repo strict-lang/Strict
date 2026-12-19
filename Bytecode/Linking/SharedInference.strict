@@ -38,12 +38,10 @@ Save(files Texts, inference TypeInference, formatted Text) slow
 		return
 	if ShouldWrite(files.Length)
 		Directory.Create(root + "/obj")
-		WholeFile(Path).Write(formatted)
+		WholeFile(Path).Seal(formatted)
 ShouldWrite(fileCount Number) Boolean slow
 	SharedInference("obj/output/MissingInf").ShouldWrite(12)
-	if File(Path).Exists is false
-		return true
-	content = File(Path).ReadText
+	content = WholeFile(Path).SealedText
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
 	isValid = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
@@ -56,9 +54,9 @@ IsStale(content Text, split Number, meta Numbers) Boolean slow
 	texts.Length < meta(2) or BinarySources(texts.Slice(0, meta(2))).Stamped.stamps is not meta.Slice(4, meta(2))
 Load(files Texts, stamps Numbers) TypeInference slow
 	SharedInference("obj/output/MissingInf").Load(FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
-	if files.Length < InferenceDisk.MinimumFiles or File(Path).Exists is false
+	if files.Length < InferenceDisk.MinimumFiles
 		return InferenceDisk.Empty
-	UnpackSubset(File(Path).ReadText, files, stamps)
+	UnpackSubset(WholeFile(Path).SealedText, files, stamps)
 UnpackSubset(content Text, files Texts, stamps Numbers) TypeInference
 	constant packed = Sample.Format(FileCompiler.Logging, (10, 20, 30), InferenceDisk.Logged)
 	constant pair = ("./Logger.strict", "./TextWriter.strict")

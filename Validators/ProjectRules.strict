@@ -47,7 +47,7 @@ Parallel(folder Text, rules Texts) Number native
 	ProjectRules(".").Parallel(Fixture, List(Text) + (Fixture + "Validators/GetPrefix.strict")) is 1
 	options = ToolOptions(Process.ToolSeconds, limit = Folders.Width(ServerFamily.Threads))
 	mutable issues = 0
-	for Process.RunToolBatch(Runner, Commands(folder, rules), options)
+	for Process.RunToolBatch(CachePrune.Runner(Process.Current.executable), Commands(folder, rules), options)
 		logged = (value.Output + value.error).Replace("\r", "").Trim
 		if logged is not ""
 			logger.Log(logged)
@@ -93,18 +93,13 @@ IsNative(rule Text) Boolean slow
 		if isHeader and value.StartsWith("constant ") is false and value.EndsWith(" native")
 			return true
 	false
-Runner Text
-	ProjectRules(".").Runner.EndsWith("strict") or ProjectRules(".").Runner.EndsWith("strict.exe")
-	executable = Process.Current.executable
-	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
-	Path(executable).FileName.text.StartsWith("strict") then executable else root + "/strict" + extension
 RunNative(rule Text, files Texts) Number native
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text) + (Fixture + "Crate.strict")) is 1
 	mutable joined = "\"" + rule + "\""
 	for files
 		joined = joined + " \"" + value + "\""
-	result = Process.RunTool(Runner, joined)
+	result = Process.RunTool(CachePrune.Runner(Process.Current.executable), joined)
 	if result.Output.Trim is not ""
 		logger.Log(result.Output.Trim)
 	if result.error.Trim is not ""

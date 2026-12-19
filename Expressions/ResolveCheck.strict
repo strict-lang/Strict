@@ -30,9 +30,15 @@ constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant twoTraits = (overloadShapes(0), overloadShapes(0))
 constant Traits = KnownTypes(("W", "V"), NoScopes, NoScopes, (traitScope, traitScope))
 constant strictFiles = "*.strict"
-Resolve(path Text, inference TypeInference, judged = 0) Texts
+constant packaged = "obj/output/Packaged.strict"
+constant unpackaged = "PackageNotFound: Nowhere/Logger, no folder Nowhere here has Logger.strict"
+constant isPackaged = File(packaged).Write("has logger Nowhere/Logger") is not Error
+Resolve(path Text, inference TypeInference, judged = 0, files = List(Text)) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict", "Text.strict"))).Length is 0
-	Issues(path, File(path).ReadLines, inference, judged)
+	isPackaged and ResolveCheck.Resolve(packaged, Counting, 0, List(Text) + "./Logger.strict").First.EndsWith(unpackaged)
+	lines = File(path).ReadLines
+	missing = files.Length is 0 then files else PackagedNames(lines).Missing(files, path)
+	missing.Length > 0 then missing else Issues(path, lines, inference, judged)
 Issues(path Text, lines Texts, inference TypeInference, judged = 0) Texts
 	ResolveCheck.Issues("obj/A.strict", ("Names Text", "Run", "\t1"), Counting).First.StartsWith("obj/A.strict:line 1: ")
 	bodies = MethodBodies(TypeName(path), TypeShape(lines), inference)

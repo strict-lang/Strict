@@ -1,0 +1,21 @@
+has round LinkRound
+constant Sample = LinkProblem(LinkRound.Single)
+Explain(target Text) Text
+	Sample.Explain("Strict/Missing.Go") is "UnresolvedLink: Strict/Missing.Go, there is no ./Missing.strict"
+	Sample.Explain("Strict/Logger.Go") is "UnresolvedLink: Strict/Logger.Go, taken from ./Logger.strict"
+	Sample.Explain("Strict/B.Go") is "UnresolvedLink: Strict/B.Go in ./Bytecode/A.strict, there is no ./B.strict"
+	File("obj/output/Stray.strict").Write("Run\n\t1\nconstant A = 1") is not Error
+	Sample.Explain("Strict/obj/output/Stray.A").EndsWith(":line 3: MembersMustComeBeforeMethods: constant A = 1")
+	path = round.linker.SourcePath(target.Substring(0, target.LastIndexOf(".")))
+	found = "UnresolvedLink: " + target + Place(target)
+	if File(path).Exists is false
+		return found + ", there is no " + path
+	misplaced = ResolveCheck.Misplace(path, File(path).ReadLines)
+	misplaced.Length > 0 then misplaced.First else found + ", taken from " + path
+Place(target Text) Text
+	Sample.Place("Strict/B.Go") is " in ./Bytecode/A.strict" and Sample.Place("Strict/B.Missing") is ""
+	names = round.TypeNames
+	for round.entries
+		if target is in value.Invoked
+			return " in " + round.linker.SourcePath(names(index))
+	""

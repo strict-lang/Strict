@@ -128,7 +128,7 @@ PackChunk(output Text, counted List(TypeEntry), mainCount Number, shared = Nativ
 SaveChunk(output Text, counted List(TypeEntry), count Number, shared Dictionary(Text, TypeEntry)) List(TypeEntry) slow
 	FolderBuild.SaveChunk("", NativeFolder.Greeting, 1, NativeFolder.NoTypes) is NativeFolder.Greeting
 	if output is not "" and counted.Length >= count
-		File(output).Write(PackChunk(output, counted, count, shared))
+		WholeFile(output).Seal(PackChunk(output, counted, count, shared))
 	counted
 SharedByName(chunks List(Texts), root Text, knownFiles Texts = List(Text)) Dictionary(Text, TypeEntry) slow
 	FolderBuild.SharedByName(List(Texts), ".").Length is 0

@@ -11,6 +11,10 @@ constant strict = "Strict"
 constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
 constant Named = SourceFiles(".", read = KnownMentions.Read(Plain.Traverse(compressed, imaging, List(Text))))
+constant far = "./obj/output/FarPackage"
+constant farFiles = (far + "/Loader.strict", far + "/Symbol.strict")
+constant isLoader = Directory.Create(far) is not Error and File(farFiles.First).Write(("has number", "Chosen(symbol Compression/Symbol) Number", "\t1")) is not Error
+constant isFar = isLoader and File(farFiles.Last).Write("has number") is not Error
 constant edited = "./obj/output/MentionEdited/Edited.strict"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
@@ -71,26 +75,33 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	"./Compression/Inflate.strict" is in Plain.Traverse(compressed, imaging, List(Text))
 	Named.Traverse(compressed, imaging, List(Text)) is Plain.Traverse(compressed, imaging, List(Text))
 	SourceFiles(".").Traverse(imaging, List(Text), imaging) is imaging
+	isFar and "./Compression/Symbol.strict" is in Plain.Traverse(farFiles, List(Text) + farFiles.First, List(Text))
 	if frontier.Length is 0
 		return reached
 	mutable names = List(Mutable(Text))
 	for InferenceOrder.WarmFiles(value, frontier)
 		names = names + value
 	mentioned = MethodGroups.UniqueTexts(names)
-	before = pool.For(known)
+	listed = Add(known, TypeFolders.FilesOf(Name(frontier)))
+	before = pool.For(listed)
 	unmatched = before.Unmatch(mentioned, searched)
 	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
-	grown = unmatched.Length is 0 then known else Add(known, indexed.Files(unmatched))
+	grown = unmatched.Length is 0 then listed else Add(listed, indexed.Files(unmatched))
 	after = before.For(grown)
-	baseRoot = root is "." and File(anyStrict).Exists is false then TypeSource.Root else root
-	base = after.IsShared then Directory.Files(baseRoot, strictFiles) else List(Text)
+	base = after.IsShared then Directory.Files(root is "." then TypeSource.Root else root, strictFiles) else List(Text)
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value)
 		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)
 	Traverse(grown, next - visited, visited, searched + unmatched, indexed, isSingle, after)
+Name(files Texts) Texts
+	isFar and Plain.Name(List(Text) + farFiles.First) is ("./Compression")
+	mutable folders = List(Mutable(Text))
+	for files
+		folders = Add(folders, Packages(value))
+	folders
 Folders(folders Texts, depth Number, scanned = 0) Texts
 	SourceFiles(".").Folders(List(Text) + "./Missing", 2).Length is 1
 	mutable result = folders
@@ -131,13 +142,16 @@ Warm(files Texts, withPackages = false) List(Texts) slow
 		warmed >= 0 then Mention(value) else List(Text)
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
+	isFar and SourceFiles(".").Packages(farFiles.First) is ("./Compression")
 	constant kind = "packages"
 	cached = SourceScans.Scan(file, kind)
-	if cached.Length > 0
-		return cached.First is Nothing then List(Text) else cached
-	found = PackagesIn(Fusion.Read(file))
-	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
-	found.Length is 0 then List(Text) else stored
+	found = cached.Length > 0 then cached else PackagedNames(Fusion.Read(file)).Folders
+	stored = found.Length is 0 then List(Text) + Nothing else found
+	ignore(cached.Length > 0 then cached else Memo.Keep(file, kind, stored))
+	for stored.First is Nothing then List(Text) else stored
+		folder = Package(value, file)
+		if folder is not ""
+			folder
 Heads(files Texts) Texts
 	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/BinarySources.strict") is ("Stamped")
 	constant kind = "heads"
@@ -162,29 +176,27 @@ Mention(file Text) Texts
 	found = Mentions(Fusion.Read(file)).Types
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then found else stored
-PackagesIn(lines Texts) Texts
-	SourceFiles(".").PackagesIn("has a Bytecode/X", "Run") is List(Text) + "./Bytecode"
-	mutable result = List(Mutable(Text))
-	for lines
-		if value.IndexOf("/") >= 0
-			if value.Trim.StartsWith("//") is false and value.Replace(" / ", "").IndexOf("/") >= 0
-				result = Add(result, PackageNames(Tokenizer(value).Tokens))
-	result
-PackageNames(tokens Texts) Texts
-	SourceFiles(".").PackageNames("Bytecode", "/", "X", strict, "/", "Y") is List(Text) + "./Bytecode"
-	for tokens
-		if index + 1 < tokens.Length
-			if tokens(index + 1) is "/"
-				package = Package(value)
-				if package is not ""
-					package
-Package(name Text) Text
-	SourceFiles(".").Package("Bytecode") is "./Bytecode"
-	SourceFiles(".").Package(strict) is ""
+Package(name Text, file = "") Text
+	SourceFiles(".").Package("Bytecode") is "./Bytecode" and SourceFiles(".").Package("Strict/Math") is "./Math"
 	SourceFiles("C:/Missing").Package("Missing") is ""
-	if name is strict or Directory.Exists("./" + name)
-		return name is strict then "" else "./" + name
-	root is not "." and Directory.Exists(root + "/" + name) then root + "/" + name else ""
+	SourceFiles(".").Package("Worlds/Arena") is "./Examples/Worlds/Arena"
+	SourceFiles("../Strict").Package("Math", "../Strict/Json/Json.strict") is "../Strict/Math"
+	isBase = name.StartsWith("Strict/")
+	inside = isBase then name.Substring(7) else name
+	homes = isBase then List(Text) + root else Homes(file)
+	for homes
+		if Directory.Exists(value + "/" + inside)
+			return value + "/" + inside
+	for TypeFolders.None.Folders(homes.First)
+		if value.EndsWith("/" + inside)
+			return value
+	""
+Homes(file Text) Texts
+	SourceFiles("C:/Strict").Homes("C:/Strict/Math/Size.strict") is ("C:/Strict", ".", "..")
+	SourceFiles("C:/Strict").Homes("../Ben/Asking/Kata.strict") is ("../Ben", ".", "C:/Strict", "..")
+	parts = file.Split("/")
+	own = file.StartsWith(root + "/") then root else (parts.First is ".." then "../" + parts(1) else ".")
+	(own, ".", root, "..").Unique
 PackageWith(type Text, projects Text) Text
 	SourceFiles("C:/Missing").PackageWith("Adder", ".") is "./Examples/NativeAdd"
 	for Directory.Directories(projects)

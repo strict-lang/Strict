@@ -24,7 +24,7 @@ Test(path Text, known = Dictionary(Text, Number)) StaleCause slow
 	StaleCause.Test(far.source).IsDirect is false and StaleCause.Test(near.source).IsDirect
 	File(far.source).Write("Go Number\n\tCauseNear.Go + 1") is not Error and StaleCause.Test(far.source).IsDirect
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = File(cache.Path).Exists then cache.Unpack(File(cache.Path).ReadBytes) else List(ZipEntry)
+	entries = cache.Unpack(WholeFile(cache.Path).SealedBytes)
 	header = PassedMark(entries).Header(BinaryLinks(cache).IsTested(entries))
 	if header.stream.Length is 0
 		return StaleCause(cache.source, false, List(Text), List(Text))
@@ -37,10 +37,10 @@ Of(path Text, isNew Boolean, stored BinarySources, known Dictionary(Text, Number
 	StaleCause.Of(dep, true, BinarySources(baseFile, 1), marks).changed.Length is (TypeSource.Root is "." then 1 else 0)
 	StaleCause.Of(dep, false, BinarySources(baseFile, 1), marks).changed.Length is 1
 	now = BinarySources(stored.sources).Stamped(known).stamps
-	base = TypeSource.Root.Lower + "/"
+	base = RealPath.Key(TypeSource.Root) + "/"
 	mutable differing = List(Mutable(Text))
 	for stored.sources
-		isShipped = isNew and base is not "./" and value.Lower.StartsWith(base)
+		isShipped = isNew and base is not "./" and RealPath.Key(value).StartsWith(base)
 		if now(index) is not stored.stamps(index) and isShipped is false
 			differing.Add(value)
 	StaleCause(path, isNew, stored.sources, differing)

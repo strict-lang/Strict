@@ -113,7 +113,7 @@ Save(output Text, root Text, paths Texts)
 	if counted.Length < paths.Length
 		return Error("ChunkNotCompiled")
 	if hasInf is false
-		File(output).Write(FolderBuild.PackChunk(output, counted, paths.Length))
+		WholeFile(output).Seal(FolderBuild.PackChunk(output, counted, paths.Length))
 	stamps.Write(output, paths, counted, stamp)
 CollectCached(infPath Text, paths Texts, root Text, output = "") List(TypeEntry) native
 	NativeChunks("*").WriteInference(hellos, ".", cachedInf) is not Error
@@ -150,13 +150,13 @@ Decodings(prepared List(Texts), chunks List(Texts), root = ".", files Texts = Li
 	unpacked = Unpack(prepared.First)
 	for Pack(chunks, unpacked, byName)
 		if value.Length > 0
-			File(prepared.First(index)).Write(value)
+			WholeFile(prepared.First(index)).Seal(value)
 	for unpacked
 		Decode(value, chunks(index).Length, byName, Match(changes(index), mains))
 Unpack(outputs Texts) List(List(ZipEntry))
 	NativeChunks.Unpack(List(Text) + Unsaved).First.Length is 0
 	for outputs
-		File(value).Exists then BinaryFile(value).Unpack(File(value).ReadBytes) else List(ZipEntry)
+		BinaryFile(value).Unpack(WholeFile(value).SealedBytes)
 Pack(chunks List(Texts), unpacked List(List(ZipEntry)), byName Dictionary(Text, TypeEntry), limit = InlineLimit) List(Bytes)
 	File(plainFile + ChunkStamps.StampExtension).Write("") is not Error
 	NativeChunks("*").Save(plainFile, ".", NativeFolder.Hellos) is not Error

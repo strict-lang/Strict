@@ -121,5 +121,5 @@ Renew(types List(TypeEntry))
 	if isLogging
 		stored = File(Path).Exists then File(Path).ReadLines else List(Text)
 		history = stored.Slice(headLength.Minimum(stored.Length), (stored.Length - headLength).Maximum(0))
-		uses = FileUse(cache).Uses(cache.Unpack(File(cache.Path).ReadBytes))
+		uses = FileUse(cache).Uses(cache.Unpack(WholeFile(cache.Path).SealedBytes))
 		File(Path).Write(Head(uses) + uses + Print(types) + history)

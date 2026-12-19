@@ -24,14 +24,14 @@ CheckStale slow
 	first = Methods(firstText)
 	if Methods(second) is 0
 		return Error("HomeNotGrown")
-	types = Home.Types(Home.Unpack(File(Home.Path).ReadBytes))
+	types = Home.Types(Home.Unpack(WholeFile(Home.Path).SealedBytes))
 	mutable stale = Stamped
 	stale(3) = 1
 	Home.Save(Home.Rewritten(stale, types.First, List(ZipEntry)))
 	again = Methods(firstText)
 	if again is not first
 		return Error("StaleHomeChangesProgram: " + first + " methods, then " + again)
-	if Home.Types(Home.Unpack(File(Home.Path).ReadBytes)).First.methods.Length is not 2
+	if Home.Types(Home.Unpack(WholeFile(Home.Path).SealedBytes)).First.methods.Length is not 2
 		return Error("StaleHomeLostOffered")
 CheckChanged slow
 	File(Folder + "/Deep.strict").Write(changedCode)
@@ -43,7 +43,7 @@ CheckChanged slow
 	if Methods(second) is 0
 		return Error("UpdatedSignatureNotLinked")
 CheckBroken slow
-	deep = Home.Types(Home.Unpack(File(Home.Path).ReadBytes)).First
+	deep = Home.Types(Home.Unpack(WholeFile(Home.Path).SealedBytes)).First
 	call = InstructionEntry.Invoke(0, ("Strict/Missing", "Go", "Strict/Number"), List(Number), -1)
 	calling = MethodEntry(deep.methods.First, instructions = (call, InstructionEntry.Return(0)))
 	Home.Save(Home.Rewritten(Stamped, TypeEntry(deep, methods = List(MethodEntry) + calling), List(ZipEntry)))

@@ -166,24 +166,25 @@ Files(folder Text) Texts slow
 	folder.EndsWith(strictExtension) then List(Text) + folder else Directory.Files(folder, strictFiles)
 Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
 	packages = QualifiedTypes.Packages(".")
-	projectNames = QualifiedTypes.ProjectNames(".", known.Length > 4 then known(4) else List(Text))
+	reached = known.Length > 4 then known(4) else List(Text)
+	projectNames = QualifiedTypes.ProjectNames(".", reached)
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
 		found = CheckFile(value, lines, known(3), isBase) + InputOutputs.Issues(value, lines, known(0))
 		tested = TestFiles(value, lines, known(0)).Issues + TestChecks(lines, known(1), typeName).Issues
 		typed = LoopMethods(lines, typeName, inference).TypedIssues(known(2), isBase)
-		qualified = QualifiedTypes(lines, value, projectNames, packages).All(inference)
+		qualified = QualifiedTypes(lines, value, projectNames, packages, reached).All(inference)
 		cased = ConstantRules(lines).CaseIssues(typeName, inference) + ConstantRules(lines).Product(value, typeName, known(5))
 		found + tested + typed + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
 	near = files.Length < 1 or chosen.Length < 1 then files else Files(Path(files.First).PathOnly.text)
 	duplicates = Duplicates.Of(near + Directory.Files(TypeSource.Root, strictFiles))
-	current = files.Length is 0 then inference else InferenceDisk(TypeSource.Root).ForFile(files.First, reached, inference)
+	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference, BinarySources(reached).Stamped.Indexed)
 	for files
 		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
-		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, current))
+		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, inferences(index), 0, reached))
 Report(issues Texts) Number
 	Report(List(Text)) is 0
 	for issues

@@ -49,8 +49,11 @@ Scan(directory Text) Texts slow
 	hints
 Read(path Text) Texts slow
 	LoopHints(".").Read("obj/output/Missing/A.strict").Length is 0
+	Home.Save(Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Instanced, List(Text))) is not Error
+	LoopHints(".").Read(Home.source).Length is 0
 	file = BinaryFile(FileCompiler.Normalize(path))
-	File(file.Path).Exists then Place(path, Among(Load(file, File(file.Path).ReadBytes))) else List(Text)
+	bytes = WholeFile(file.Path).SealedBytes
+	bytes.Length is 0 then List(Text) else Place(path, Among(Load(file, bytes)))
 Load(file BinaryFile, bytes Bytes) List(TypeEntry) slow
 	LoopHints(".").Load(Home, Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Wide, List(Text))) is List(TypeEntry) + Wide
 	LoopHints(".").Load(Home, Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Instanced, List(Text))).First is Instanced

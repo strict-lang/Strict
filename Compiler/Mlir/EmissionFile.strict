@@ -1,14 +1,15 @@
 has path Text
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
-constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny" + EmissionCache.Separator
+constant Pair = EmissionCache.Separator + EmissionFile.Mark("a", "x") + "\nx" + EmissionCache.Separator + EmissionFile.Mark("b", "y") + "\ny" + EmissionCache.Separator
+constant added = EmissionCache.Separator + EmissionFile.Mark("c", "z") + "\nz" + EmissionCache.Separator
 constant trailingLf = "a\nb\n"
 constant crlfSample = "a\r\nb"
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
-	File(Written.path).ReadText is Pair + EmissionCache.Separator + "c\nz" + EmissionCache.Separator
+	File(Written.path).ReadText is Pair + added
 	Written.Save(List(Text) + "c", List(Text) + "z", EmissionCache.Counting.Parse(Pair)).Length is 1
-	File(Written.path).ReadText is EmissionCache.Separator + "c\nz" + EmissionCache.Separator
+	File(Written.path).ReadText is added
 	Written.Save(("a", "b"), ("x", "y"), EmissionCache.Counting.Parse(Pair)).Length is 2
 	Written.Save(("c", "d"), ("u", "v"), EmissionCache.Counting.Parse(Pair)).Length is 2
 	Written.Save(List(Text) + "c", List(Text) + "z", Dictionary(Text, Text)).Length is 1
@@ -24,15 +25,19 @@ Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, 
 Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	Written.Append(List(Text) + "a", List(Text) + "x", EmissionCache.Counting.Parse(Pair)).Length is 2
 	EmissionFile("Any.strict/Inside.emitted").Append(List(Text) + "a", List(Text) + "x", Dictionary(Text, Text)) is Error
-	mutable added = List(Mutable(Text))
+	mutable records = List(Mutable(Text))
 	mutable updated = stored
 	for keys
 		if value is not in updated
-			added.Add(EmissionCache.Separator + value + "\n")
-			added.Add(emitted(index))
+			records.Add(EmissionCache.Separator + Mark(value, emitted(index)) + "\n")
+			records.Add(emitted(index))
 			updated(value) = emitted(index)
-	sealed = Text.Combine(added, "") + EmissionCache.Separator
-	added.Length > 0 and File(path).Append(sealed) is Error then Failed else updated
+	sealed = Text.Combine(records, "") + EmissionCache.Separator
+	records.Length > 0 and File(path).Append(sealed) is Error then Failed else updated
+Mark(key Text, body Text) Text
+	EmissionFile.Mark("a b", "x") is "a b 122"
+	EmissionFile.Mark("a b", "y") is not EmissionFile.Mark("a b", "x")
+	key + " " + WholeFile.Sum(body.Bytes)
 Failed Error slow
 	File(path).Delete
 	Error("FileNotWritten: " + path)
@@ -44,7 +49,7 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	mutable current = Dictionary(Text, Text)
 	for keys
 		if value is not in current
-			lines.Add(header + value)
+			lines.Add(header + Mark(value, emitted(index)))
 			lines.Add(emitted(index))
 			current(value) = emitted(index)
 	lines.Add(header)

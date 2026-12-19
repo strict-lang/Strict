@@ -24,18 +24,18 @@ IsCurrent Boolean
 	Sample.Save(survived, MutationSources(List(Text))) is not Error and Sample.IsCurrent is false
 	Sample.Save(survived, MutationSources.Base) is not Error
 	MutationCache("obj/output/Cached.strict", true).IsCurrent is false
-	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
+	lines = WholeFile(Location).SealedText.Split("\n")
 	whole = wholeText + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
 	isStamped = lines.Length > 1 and (lines.First is Stamp or lines.First is whole)
 	isStamped then MutationSources.IsCurrent(lines(1)) else false
 Lines Texts
 	Sample.Save(survived, MutationSources.Base) is not Error and Sample.Lines is survived
-	lines = File(Location).ReadLines
+	lines = WholeFile(Location).SealedText.Split("\n")
 	lines.Slice(2, lines.Length - 2)
 Save(lines Texts, sourced MutationSources)
 	Sample.Save(List(Text), MutationSources.Base) is not Error
-	File(Sample.Location).ReadLines is (Sample.Stamp, MutationSources.Base.Line)
-	WholeFile(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
+	WholeFile(Sample.Location).SealedText.Split("\n") is (Sample.Stamp, MutationSources.Base.Line)
+	WholeFile(Location).Seal(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
 Hold(slots Text) Texts
 	MutationCache("obj/output/Missing/Waiting.strict", true).Hold("obj/output/Missing/Deeper").Length is 0
 	Sample.Save(List(Text), MutationSources.Base) is not Error

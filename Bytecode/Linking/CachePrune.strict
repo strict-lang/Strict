@@ -3,13 +3,22 @@ constant maximumAge = 3 * Duration.Day.seconds
 constant Patterns = ("Inference_*.inference", "Project_*.links", "Links_*.links")
 constant objFolder = "/obj"
 constant Forgotten = "/obj/strict.fresh"
+constant Marker = Path(Process.Current.executable).PathOnly.text + Forgotten
 constant Swept = "obj/output/Swept"
 constant Old = Swept + "/obj/Inference_1_1.inference"
 constant stores = ("*.links", "*.inference", "Source.scans", ".sources")
 constant linkedFile = Swept + "/PruneLinked.strict"
 constant startFile = Swept + "/PruneStart.strict"
 constant isLinked = Directory.Create(Swept + objFolder) is not Error and File(linkedFile).Write("constant Limit = 1") is not Error and File(startFile).Write("Run Number\n\tPruneLinked.Limit") is not Error
+constant packagedFile = Swept + "/PrunePackaged.strict"
+constant isPackaged = Directory.Create(Swept) is not Error and File(packagedFile).Write("Run Math/Size\n\tMath/Size(1, 2)") is not Error
 constant stored = Swept + "/obj/PruneLinked.strictbinary"
+constant Doubted = "STRICT_DOUBTED"
+constant server = "STRICT_SERVER"
+constant Outdated = "Stored scans and links were outdated, linked again"
+constant unfound = Swept + "/obj/PruneStart.sources"
+constant lineMark = ":line "
+constant versionOnly = List(Text) + "version"
 constant Marked = Swept + "/obj/Caches.pruned"
 Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + objFolder) is not Error
@@ -25,15 +34,88 @@ Forget(paths Texts) slow
 	CachePrune(Swept).Forget(List(Text) + startFile) is not Error
 	Directory.Files(Swept + objFolder, "*.links").Length is 0
 	File(Swept + "/obj/Source.scans").Exists is false and File(stored).Exists is false
-	File(Path(Process.Current.executable).PathOnly.text + Forgotten).Exists
-	marker = Path(Process.Current.executable).PathOnly.text + Forgotten
-	Directory.Create(Path(marker).PathOnly.text)
-	File(marker).Write(Time.Now to Text)
+	File(Marker).Exists
+	Directory.Create(Path(Marker).PathOnly.text)
+	File(Marker).Write(Time.Now to Text)
 	for folder, pattern, path in ResolveCheck.Tree(root), stores, Directory.Files(folder + objFolder, pattern)
 		File(path).Delete
-	for SourceFiles(root).Of(paths.First, paths)
+	for paths.Length is 0 then paths else SourceFiles(TypeSource.Root).Of(paths.First, paths)
 		if FileCompiler.Normalize(value).StartsWith("./")
 			File(BinaryFile(value).Path).Delete
+Doubt(reason Text) slow
+	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and Process.Variable(Doubted) is "UnresolvedLink: A.B"
+	CachePrune(Swept).Rerun(versionOnly, 0) is 0 and Process.Variable(Doubted) is ""
+	CachePrune.Doubt("a.c:1: error") is not Error and Process.Variable(Doubted) is ""
+	if Process.Variable(WholeFile.Since) is not "" or reason.IndexOf(".c:") >= 0
+		Logger.Log(reason)
+		return
+	Process.ChangeVariable(Doubted, reason)
+Judge(issues Texts) slow
+	isPackaged and CachePrune.Judge(List(Text) + (packagedFile + ":line 1: PackageNotFound: Math/Size")) is not Error
+	Process.Variable(Doubted).EndsWith("Math/Size") and Process.ChangeVariable(Doubted, "") is not Error
+	CachePrune.Judge(List(Text) + (packagedFile + ":line 1: NameNotFound: Math/Size")) is not Error
+	CachePrune.Judge(List(Text) + (startFile + ":line 1: PackageNotFound: Math/Sizes")) is not Error
+	Process.Variable(Doubted) is ""
+	issue = issues.Length > 0 then issues.First else ""
+	source = issue.IndexOf(PackagedNames.Rule) < 0 then "" else issue.Substring(0, issue.IndexOf(lineMark))
+	listed = source is "" then List(Text) else TypeFolders.FilesOf(SourceFiles(TypeSource.Root).Packages(source))
+	if listed.Length > 0 and PackagedNames(Fusion.Read(source)).Missing(listed, source).Length is 0
+		return Doubt(issue)
+	for issues
+		Logger.Log(Unlist(value))
+Unlist(issue Text) Text slow
+	isLinked and File(unfound).Write("x") is not Error and File(Swept + "/obj/.sources").Write("x") is not Error
+	CachePrune.Unlist(startFile + ":line 1: AmbiguousType: A") is not Error and File(unfound).Exists
+	CachePrune.Unlist(startFile + ":line 1: TypeNotFound: A").EndsWith(": A") and File(unfound).Exists is false
+	File(Swept + "/obj/.sources").Exists is false
+	at = issue.IndexOf(lineMark)
+	path = at > 0 and issue.IndexOf("NotFound: ") > at then issue.Substring(0, at) else ""
+	for path is "" then List(Text) else (path, Path(path).PathOnly.text + "/.strict")
+		File(SourceDisk(TypeSource.Root).CachePath(value)).Delete
+	issue
+Rerun(arguments Texts, code Number, isScript = false) Number slow
+	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and CachePrune(Swept).Rerun(versionOnly, 7, true) is 7
+	CachePrune(Swept).Rerun(versionOnly, 7) is 7
+	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and CachePrune(Swept).Rerun(versionOnly, 7) is 0
+	Process.Variable(Doubted) is "" and Process.Variable(WholeFile.Since) is ""
+	Process.ChangeVariable(WholeFile.Since, "")
+	reason = Process.Variable(Doubted)
+	Process.ChangeVariable(Doubted, "")
+	if reason is "" or code is 0
+		ignore(reason is "" then 0 else Logger.Log(reason))
+		return code
+	Forget(Start(arguments))
+	if isScript
+		Logger.Log(reason + "\nStored scans and links are thrown away in case they were outdated, run it again")
+		return code
+	result = Run(arguments, "" + File(Marker).Modified)
+	Logger.Log((result.Output.IndexOf(reason) < 0 then Outdated + "\n" else "") + result.Output.Trim)
+	result.exitCode
+Start(arguments Texts) Texts slow
+	CachePrune.Start(("test", startFile)) is (startFile)
+	CachePrune.Start(versionOnly).Length is 0
+	Swept + "/PruneLinked.strict" is in CachePrune.Start(("check", Swept))
+	path = arguments.Length > 1 then arguments(1) else ""
+	if Directory.Exists(path)
+		return SourceFiles.Plain.Folder(path)
+	File(path).Exists then List(Text) + path else List(Text)
+Runner(current Text) Text slow
+	CachePrune.Runner("C:\\Strict\\strict.stage2.exe") is "C:\\Strict\\strict.stage2.exe"
+	CachePrune.Runner("obj/CachePrune.test.exe").StartsWith(TypeSource.Root + "/strict")
+	File(CachePrune.Runner("obj/CachePrune.test.exe")).Exists
+	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	isStrict = Path(current.Replace("\\", "/")).FileName.text.StartsWith("strict")
+	isStrict then current else TypeSource.Root + "/strict" + extension
+Run(arguments Texts, since Text) ProcessResult slow
+	CachePrune.Run(versionOnly, "1").Output.StartsWith("1.")
+	served = Process.Variable(server)
+	Process.ChangeVariable(WholeFile.Since, since)
+	Process.ChangeVariable(server, "0")
+	quoted = "\"" + Text.Combine(arguments, "\" \"") + "\""
+	result = Process.RunTool(Runner(Process.Current.executable), quoted, Duration.Day.seconds)
+	Process.ChangeVariable(WholeFile.Since, "")
+	Process.ChangeVariable(server, served)
+	result
 Daily slow
 	File(Marked).Delete is not Error
 	CachePrune(Swept).Daily is not Error and File(Marked).Exists

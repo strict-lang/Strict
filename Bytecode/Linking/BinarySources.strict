@@ -27,7 +27,7 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
 	root = TypeSource.Root
-	prefix = root is "." then "" else root.Lower + "/"
+	prefix = root is "." then "" else RealPath.Key(root) + "/"
 	for sources
 		value is in known then known(value) else Stamp(value, prefix)
 Mark(milliseconds Number, length Number) Number
@@ -44,8 +44,8 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	isOtherHeld and BinarySources.Stamp(heldPath) is not heldFirst and File(heldPath).InMemory("") is not Error
 	BinarySources.Stamp("./Any.strict", "", File("./Any.strict").Modified) is BinarySources.Stamp("./Any.strict")
 	root = prefix is "*" then TypeSource.Root else ""
-	resolved = prefix is "*" then (root is "." then "" else root.Lower + "/") else prefix
-	isProject = resolved is "" or path.Replace("\\", "/").Lower.StartsWith(resolved) is false
+	resolved = prefix is "*" then (root is "." then "" else RealPath.Key(root) + "/") else prefix
+	isProject = resolved is "" or RealPath.Key(path.Replace("\\", "/")).StartsWith(resolved) is false
 	memoKind = isProject then stampProject else stampBase
 	cached = changed < 0 then Memo.Texts(path, memoKind) else List(Text)
 	if cached.Length > 0
@@ -118,9 +118,9 @@ IsListed(source Text) Boolean slow
 	BinarySources(List(Text) + TypeSource.Absolute("Any.strict")).IsListed("./Any.strict")
 	if source is in sources or File(source).Exists is false
 		return true
-	own = TypeSource.Absolute(source).Lower
+	own = RealPath.Key(TypeSource.Absolute(source))
 	for sources
-		if TypeSource.Absolute(value).Lower is own
+		if RealPath.Key(TypeSource.Absolute(value)) is own
 			return true
 	false
 IsUnchanged(checkedFiles = List(Text), checkedTimes = List(Number)) Boolean

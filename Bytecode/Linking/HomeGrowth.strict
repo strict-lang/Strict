@@ -19,10 +19,10 @@ constant Stored = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.T
 constant early = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Converter, List(Text))
 Save(signature Text, entry TypeEntry, bytes Bytes) slow
 	binary.Save(Stored) is not Error and Later.Save(own + ":Texted", BinaryLinks.Converter, early) is not Error
-	link.IsTested(binary.Head(File(binary.Path).ReadBytes)) is false
+	link.IsTested(binary.Head(WholeFile(binary.Path).SealedBytes)) is false
 	binary.Save(Stored) is not Error and Growing.Save(own + ":Texted", BinaryLinks.Converter, early) is not Error
-	link.IsTested(binary.Head(File(binary.Path).ReadBytes))
-	link.Own(binary.Head(File(binary.Path).ReadBytes)).methods.Length is 3
+	link.IsTested(binary.Head(WholeFile(binary.Path).SealedBytes))
+	link.Own(binary.Head(WholeFile(binary.Path).SealedBytes)).methods.Length is 3
 	linker = homes.round.linker
 	home = BinaryFile(linker.Places(Signature(signature).Type))
 	isOlder = File(home.Path).Modified < begun

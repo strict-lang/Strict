@@ -72,21 +72,22 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	FileCompiler(isChecked = true).Check(Linker.Sample, Logged, "./A.strict", ResolveCheck.Counting) is Logged
-	sources = isChecked then noTexts else BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)
+	named = NamedFiles.Of(linker.Sourced.sources)
+	compiled = isChecked then noTexts else Sources(linker, linked, source)
+	sources = BinaryFile.Uncheck(compiled, linker.Sourced.Indexed, named)
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)
 	mutable failures = 0
 	for sources.Length > 0 then FrontProfile.Issues(value, sources, inference, linker) else List(Texts)
 		failures = failures + value.Length
-		for value
-			logger.Log(value)
+		CachePrune.Judge(value)
 	failures is 0 then linked else List(TypeEntry)
 Issues(sources Texts, inference TypeInference, root = ".", files = List(Text), stamped = Dictionary(Text, Number)) List(Texts)
 	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
 	stamps = stamped.Length > 0 or files.Length is 0 then stamped else BinarySources(files).Stamped.Indexed
 	inferences = InferenceOrder(root).Each(sources, files, inference, stamps)
 	for sources
-		ResolveCheck.Resolve(value, inferences(index))
+		ResolveCheck.Resolve(value, inferences(index), 0, files)
 Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
 	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0
@@ -201,13 +202,12 @@ IsOperand(node Node, position Number) Boolean
 	node.Kind is in (NodeKind.Not, NodeKind.Negate, NodeKind.List) or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
-	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
+	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
 	checker = DefaultCheck(inference)
 	for judged > 0 then List(Text) else files
 		if value is not source and checker.HasCheckedMembers(ResolveCheck.TypeName(value))
 			unresolved = unresolved + checker.Members(value, Fusion.Read(value))
-	for unresolved
-		logger.Log(value)
+	CachePrune.Judge(unresolved)
 	unresolved.Length is 0
 LineOf(lines Texts, name Text) Number
 	FileCompiler.LineOf(("has logger", "has numbr"), "Numbr") is 2

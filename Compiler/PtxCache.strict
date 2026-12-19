@@ -39,12 +39,17 @@ Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts
 	Sample.Previous("module {\n\n}", true) is ("// new", "// old")
 	Sample.Previous("module {\n\n}", false) is ("// new")
 	Sample.Previous("module {\n}", true).Length is 0
-	if Read(ending) is not device
+	PtxCache("obj/output/Odd").Remember("a", ("// b", "// c")).Length is 2
+	File("obj/output/Odd.ptx").Write("// d") is not Error and PtxCache("obj/output/Odd").Previous("a", false).Length is 0
+	if WholeFile(base + ending).IsFresh is false or Read(ending) is not device + Marks
 		return List(Text)
 	ptx = isTiling then (Read(ptxExtension), Read(olderPtx)) else List(Text) + Read(ptxExtension)
 	"" is in ptx then List(Text) else ptx
+Marks Text
+	PtxCache("obj/output/missing").Marks is WholeFile("missing").Content + WholeFile("missing").Content
+	WholeFile(base + ptxExtension).Content + WholeFile(base + olderPtx).Content
 Read(ending Text) Text
-	Sample.Read(ptxExtension) is "// new"
+	Sample.Save(ptxExtension, "// new") is not Error and Sample.Read(ptxExtension) is "// new"
 	PtxCache("obj/output/missing").Read(olderPtx) is ""
 	Text.Combine(Fusion.Read(base + ending), "\n")
 Remember(device Text, ptx Texts) Texts
@@ -56,8 +61,8 @@ Remember(device Text, ptx Texts) Texts
 	File("obj/output/Unkeyed.kernels.mlir").Exists is false
 	if ptx.First.StartsWith("//") is false
 		return ptx
-	isKeyed = device is "" then true else Save(kernelsMlir, device) is not Error
-	HasWritten(ptx, ptxExtension) and isKeyed then ptx else List(Text) + ("GPU cache write failed: " + base)
+	isKept = HasWritten(ptx, ptxExtension) and (device is "" or Save(kernelsMlir, device + Marks) is not Error)
+	isKept then ptx else List(Text) + ("GPU cache write failed: " + base)
 Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
 	PtxCache("obj/output/Invalid").Build("x", false, DeviceBuild.Missing, "").First.StartsWith("mlir-opt failed")
 	PtxCache("obj/output/Metal").Build("module {\n}", false, Metal, "").Length is 1
@@ -90,7 +95,8 @@ Fingerprint(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Text
 	suffix = "\n// " + DeviceBuild.Nvptx + " " + isTiling + " " + kept + " " + architectures
 	device + suffix + PartCache(tools.root).Stamp(tools)
 Share(device Text, isTiling Boolean, builder DeviceBuild) Texts
-	Known.Save((ptxExtension, sharedMlir), ("// known", Fingerprint("x", false, DeviceBuild.Missing, ""))) is not Error
+	Known.Save(ptxExtension, "// known") is not Error
+	Known.Save(sharedMlir, Fingerprint("x", false, DeviceBuild.Missing, "") + Known.Marks) is not Error
 	Known.Share("x", false, DeviceBuild.Missing) is ("// known")
 	Known.Share("y", false, unwritable) is Error("DirectoryNotCreated")
 	direct = Fingerprint(device, isTiling, builder, "")
@@ -100,7 +106,7 @@ Share(device Text, isTiling Boolean, builder DeviceBuild) Texts
 		return known
 	built = SharedKept(device, isTiling, builder)
 	if built.First.StartsWith("//")
-		Save(sharedMlir, direct)
+		Save(sharedMlir, direct + Marks)
 	built
 SharedKept(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	File(base + gpuMlir).Write(device)
