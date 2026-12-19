@@ -40,14 +40,12 @@ IsWaitedIdle Boolean slow
 	false
 IsIdle Boolean slow
 	Load < busyPercent and GpuLoad < busyPercent
-Load Number native
-	Nightly(Logger).Load >= 0
+Load Number slow
 	if Process.OperatingSystem is windows
 		return Percent(Process.RunTool("powershell", "-NoProfile -Command \"" + Average + "\"").Output)
 	cores = Percent(Process.RunTool("nproc", "").Output).Maximum(1)
 	Percent(Process.RunTool("cat", "/proc/loadavg").Output.Split(" ").First) * 100 / cores
 GpuLoad Number slow
-	Nightly(Logger).GpuLoad >= 0
 	if Process.Find(nvidiaSmi).IsAvailable is false
 		return 0
 	query = Process.RunTool(nvidiaSmi, "--query-gpu=utilization.gpu --format=csv,noheader,nounits").Output

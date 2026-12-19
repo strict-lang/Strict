@@ -28,7 +28,7 @@ constant start = "Start"
 constant loggerText = "Logger"
 Seconds Number
 	HostedProcess(Running).Seconds is Process.ToolSeconds
-	Process.RunTool("strict", "-c Process.Wait(3)", 1).exitCode is Process.TimedOutExitCode
+	Process.RunTool("strict", "-c Process.Wait(3)", 0.3).exitCode is Process.TimedOutExitCode
 	HostedProcess(Invocation(runToolsCall, Running.Arguments + VmValue.OfNumber(2), VmValue.None)).Seconds is 2
 	call.Arguments.Length > 2 then call.Arguments(2).number else Process.ToolSeconds
 Labels Texts

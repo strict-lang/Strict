@@ -1,7 +1,7 @@
 Root(slots List(VmValue)) List(VmValue)
 	FrameSlots.Root(Frame.Listed) is Frame.Listed
 	slots
-Preserve(rounds Number) Number
+Preserve(rounds Number) Number native
 	FrameSlots.Preserve(12000) is 1
 	holder = FrameSlots.Holder
 	ignored = FrameSlots.Overwrite(holder)

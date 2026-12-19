@@ -206,8 +206,9 @@ Output(path Text, isProgram Boolean, stage = "") Text
 Mlir(program Text, root Text, platform Number) Text native
 	NativeBuild.Mlir("module {\n}", ".", Platform.Linux).Length > 100000
 	NativeBuild.Mlir("module {\n}", ".", Platform.MacOS).IndexOf("llvm.func @strict_opendir(") > 0
-	NativeBuild.Mlir("module {\n}", ".", Platform.Web).IndexOf("@strict_web(") > 0
-	NativeBuild.Mlir("module {\n}", ".", Platform.Web).IndexOf("@memset(!llvm.ptr, i32, i64)") is -1
+	constant webModule = NativeBuild.Mlir("module {\n}", ".", Platform.Web)
+	webModule.IndexOf("@strict_web(") > 0
+	webModule.IndexOf("@memset(!llvm.ptr, i32, i64)") is -1
 	NativeBuild(false).Mlir("module {\n}", ".", Platform.Linux).Split(cpuNotice).Length is 2
 	NativeBuild(isWeb = true).Mlir("module {\n}", ".", Platform.Linux).IndexOf("(0 : i64)") > 0
 	read = GpuUse(program).Fit(Text.Combine(File(root + "/Compiler/NativeRuntime.mlir").ReadLines, "\n"))

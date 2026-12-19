@@ -22,15 +22,10 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - Known risk: a fault that only shows in a file that uses the edited type over another type is found up to 3 runs later. In 37 planted faults it did not happen.
 
 ## Looks unneeded, the owner decides (nothing is removed before)
-- Code: `Shape.Perimeter` (Examples/LinkChain), no test and no user, a fault in it is noticed by nothing. `Area` next to it is what the example needs.
 - Test lines from 50 ms on: `Regex/Regex` line 53 catches no mutant alone (it came with 5e768840). `Examples/Values/CutText` line 35 stays. `NeuralNetworks/Models/Qwen3` lines 160 and 161 are not measured yet. Slow and native tests: next section.
 
 ### Slow and native tests (native folder runs of 15 folders, 2026-12-19, one run on a loaded machine)
 21591 lines take 25.7 s together, 101 of them take 50 ms or more and 18.4 s of it. Times are measured. What a line catches is read from the code, no mutants were run here.
-- Can never fail, only a crash would show: `Compiler/Checks/Nightly` line 44 `Nightly(Logger).Load >= 0` (852 ms, starts PowerShell) and `GpuLoad >= 0` in the same file. `Percent` turns every unreadable answer into 100. Remove both, or let them fail on an unreadable answer.
-- Same check with a shorter wait: `Runtime/HostedProcess` line 31 waits 1 s for a program to be stopped, 0.3 s shows the same (saves about 0.7 s).
-- Not the test but the product is slow: `Runtime/Remote/Forwarding` line 74 (2 s). Windows tries a refused connection to the own PC again for 2 s, so the first command after a server died waits that long too. A socket option brings the refusal to 0.1 ms in a small C program. Keep the line, change `Socket.c`.
-- Same call twice: `Compiler/NativeBuild` lines 208 and 209 build the same web module (79 and 73 ms), one constant saves one of them.
 - Keep, nothing else starts the real thing: `HoldCheck` 66 and 73, `ToolRunner` 43 and 44, `WindowsLink` 51, `Lowering` 54 and 71, `CubinBuild`, `DeviceBuild` (PowerShell, cmd, compilers), `Forwarding`, `FolderServe`, `WarmChanges` (the server), `SiblingBaseline` (10 lines of 50 ms or more, 0.8 s, git).
 - Not judged yet: `SourceFiles` 17 (719 ms), `NativeChunks` 40 (666 ms), `Intermediates` 67 (589 ms), `TrialRun` 6, `Execute` 69, `ValidateCheck` 27, `Mutants` 50, `ProjectRules` 13 (350 to 480 ms each) and the rest below 220 ms.
 - Missing: Qwen3 lines 160 and 161, NeuralNetworks and the GPU folders (no card now), files whose mutation run takes 3 s or more.
@@ -45,10 +40,6 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - Asked for every line that came with a fix only native code needs: does it notice the bug on the VM at all? If not it belongs to the native run only.
 - One line per test: time, what it catches alone, the commit it came with, and keep, reduce, move to the VM or a unit test, or remove. The owner decides.
 - Validators: time and number of real reports per rule. The rules stay, an expensive one is made cheaper: most parse the same file again, one shared parsed body serves all.
-
-### Suggested removals (nothing is removed before the owner decides on the whole list)
-- `Runtime/Frame.strict` line 27 `FrameSlots.Preserve(12000) is 1`: remove. The same line as `Runtime/Core/FrameSlots.strict` line 5. With the bug of c590295b back both fail natively in 3 of 3 runs, so the second adds nothing. Saves 340 ms on the VM, 15 ms natively.
-- `Runtime/Core/FrameSlots.strict` line 5: native only. With the bug back it passes on the VM in 3 of 3 runs, so it never notices it there. Saves 270 to 340 ms on the VM, the native run keeps it at 10 ms.
 
 # State (2026-12-02 night, paused)
 Paused with a clean tree, `strict.exe` the staged self-build of cc8fb8a4, nothing pushed. Done tonight: reuse misses read the cycle counter only while learning (cc720910), methods reaching themselves through their own type are reused (b32f5e77), reuse takes purity and sealing from the whole module so Ben's `Evaluator.Evaluate` qualifies (cc8fb8a4, strict.exe 40 -> 209 reused methods at equal emission time; Ben's agent measures practice), regex threads keep captures apart (fa81fcbd) and a capture-free start scan (348246f0), regex FindAll over 48 KB natively 820 -> about 260 ms; scratch-run timings against `python -c` are in performance.md. Left: the root-type methods `Text.Repeat`, `Byte.Hex`, `Byte.from(hex)`, `Number.Bytes` wait for the owner; the 32-bit member layout (memory model step 3) waits until the GPU is free, its GPU paths cannot be checked before; plain lists as reuse keys wait for a workload. Bugs from other repos come through the coordinator.

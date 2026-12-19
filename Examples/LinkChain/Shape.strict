@@ -1,5 +1,3 @@
 has Size
-Perimeter Number
-	2 * (Width + Height)
 Area Number
 	Doubler(Width).Twice * Height
