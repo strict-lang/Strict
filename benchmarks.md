@@ -1,6 +1,10 @@
 # Benchmarks
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
+## 2026-12-19
+- Parallel loops start 15 threads, the other 80 are created by the first loop that needs them (cb81ae7a against the working tree, A B A B, another program was using part of the machine). One stored test 26 and 34 to 19 and 17 ms, `test Bytecode unit` stored 142 and 186 to 102 and 110 ms (CPU time 3.6 to 0.5 s), warm `check Compiler` 392 and 422 to 385 and 348 ms (CPU time 12 to 15 s before, 2 to 3 s after), self-build the same (10.6 and 10.4 s, medians of 4). A loop of 110 ms work 2.2 ms as before from the third or fourth run on, 7 ms before that; a loop of 96 items of 0.4 s 1.31 to 1.10 s in its first run.
+- Large blocks (over 16 KB) are set up and cleared outside of the collector lock: 4000 lists of 20000 numbers filled in a parallel loop 198 to 144 ms with 96 threads, 100000 numbers 2.2 to 1.8 s, with 16 threads 1.84 to 1.64 s.
+
 ## 2026-12-18
 - A new value counts no references for members that are literals, constant texts or empty lists (`ConstantPool.IsStatic`, `FreshBarriers.IsFixed`): 16485 to 10958 counting calls in `strict`, executable 16.62 to 16.57 MB. Game rules on the Strict VM (DeltaEngine `CaptureTheFlagProcessor`, 309 turns, d8f8986b against the working tree, one thread, order A B B A, 7 pairs) 1576 to 1526 ms in the median, 3.7 % less time and 4.2 % fewer cycles in pairs.
 - The Strict VM allocates about 10 % fewer values in game rules (a call no longer copies its slots, constants and comparisons with an Error are shared; 5c7dda41 against d8f8986b, installed executables, 12 pairs): 1359 and 1353 ms, so the games do not get faster from it. Tiny loops, ns per turn: adding a number 456 to 433, a longer sum 777 to 737, a call 2027 to 1959, an `if` the same 1.7 us. That is about 110 ns per instruction of the VM.

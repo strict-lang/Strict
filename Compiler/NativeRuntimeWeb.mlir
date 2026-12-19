@@ -765,9 +765,12 @@
     %bytes = arith.uitofp %heap : i32 to f64
     return %bytes : f64
   }
-  func.func private @strict_pool_spawn() -> i64 {
+  func.func private @strict_pool_planned() -> i64 {
     %none = arith.constant 0 : i64
     return %none : i64
+  }
+  func.func private @strict_pool_spawn(%from: i64, %to: i64) {
+    return
   }
   llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64, %group: i64) {
     llvm.return

@@ -1131,7 +1131,7 @@
     %bytes = arith.uitofp %resident : i64 to f64
     return %bytes : f64
   }
-  func.func private @strict_pool_spawn() -> i64 {
+  func.func private @strict_pool_planned() -> i64 {
     %online = arith.constant 58 : i32
     %processors = llvm.call @sysconf(%online) : (i32) -> i64
     %zero = arith.constant 0 : i64
@@ -1143,6 +1143,11 @@
     %standard = arith.maxsi %quarter, %two : i64
     %threads = func.call @strict_pool_size(%standard, %processors) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
+    return %workers : i64
+  }
+  // the pool threads [from, to), every one looks for the current job itself
+  func.func private @strict_pool_spawn(%from: i64, %to: i64) {
+    %one = arith.constant 1 : i64
     %null = llvm.mlir.zero : !llvm.ptr
     %procedure = llvm.mlir.addressof @strict_pool_thread : !llvm.ptr
     %handle = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
@@ -1151,16 +1156,16 @@
     // 64 MB per worker like the main thread and Windows (the default is 512 KB)
     %stackBytes = arith.constant 67108864 : i64
     %sized = llvm.call @pthread_attr_setstacksize(%attributes, %stackBytes) : (!llvm.ptr, i64) -> i32
-    cf.br ^check(%zero : i64)
+    cf.br ^check(%from : i64)
   ^check(%index: i64):
-    %more = arith.cmpi slt, %index, %workers : i64
+    %more = arith.cmpi slt, %index, %to : i64
     cf.cond_br %more, ^spawn, ^done
   ^spawn:
     %created = llvm.call @pthread_create(%handle, %attributes, %procedure, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     %next = arith.addi %index, %one : i64
     cf.br ^check(%next : i64)
   ^done:
-    return %workers : i64
+    return
   }
   llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64, %group: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr

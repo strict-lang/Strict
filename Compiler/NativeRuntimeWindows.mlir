@@ -1748,7 +1748,7 @@
   ^done(%result: i64):
     return %result : i64
   }
-  func.func private @strict_pool_spawn() -> i64 {
+  func.func private @strict_pool_planned() -> i64 {
     %groups = arith.constant -1 : i16
     %processors = llvm.call @GetActiveProcessorCount(%groups) : (i16) -> i32
     %wide = arith.extui %processors : i32 to i64
@@ -1768,14 +1768,19 @@
     %standard = arith.select %isHybrid, %hybridStandard, %uniformStandard : i64
     %threads = func.call @strict_pool_size(%standard, %wide) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
+    return %workers : i64
+  }
+  // the pool threads [from, to), every one looks for the current job itself
+  func.func private @strict_pool_spawn(%from: i64, %to: i64) {
+    %one = arith.constant 1 : i64
     %null = llvm.mlir.zero : !llvm.ptr
     %procedure = llvm.mlir.addressof @strict_pool_thread : !llvm.ptr
     // 64 MB reserved like the main thread (STACK_SIZE_PARAM_IS_A_RESERVATION), loop bodies recurse as deep as it
     %workerStack = arith.constant 67108864 : i64
     %reserved = arith.constant 65536 : i32
-    cf.br ^check(%zero : i64)
+    cf.br ^check(%from : i64)
   ^check(%index: i64):
-    %more = arith.cmpi slt, %index, %workers : i64
+    %more = arith.cmpi slt, %index, %to : i64
     cf.cond_br %more, ^spawn, ^done
   ^spawn:
     %workerIndex = llvm.inttoptr %index : i64 to !llvm.ptr
@@ -1784,7 +1789,7 @@
     %next = arith.addi %index, %one : i64
     cf.br ^check(%next : i64)
   ^done:
-    return %workers : i64
+    return
   }
   llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64, %group: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr

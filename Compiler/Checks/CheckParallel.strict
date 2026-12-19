@@ -15,7 +15,7 @@ constant pfB = "Inner(at Number) Numbers slow\n\tPoolFailure(Logger).Inner(1).Le
 constant pfC = "\t\"\" + Inner(at).Sum\nAll(count Number) Texts slow\n\tPoolFailure(Logger).All(2).Length is 2\n\tfor count\n\t\tSummed(index)\nRun\n\tlogger.Log(\"count \" + All(64).Length)"
 constant driverParts = (
 	"#include <windows.h>\n#include <stdint.h>\n#include <stdatomic.h>\n#include <stdio.h>",
-	"#include <stdlib.h>\n#include <psapi.h>\ntypedef int64_t i64;typedef double f64;",
+	"#include <stdlib.h>\n#include <psapi.h>\n#include <tlhelp32.h>\ntypedef int64_t i64;typedef double f64;",
 	"extern i64 test_swept(void*),test_owned(void*),test_copies(void*),test_put_card(void*),",
 	"test_job_garbage(void*),test_pinned(void*),test_carried(void*),test_checked_collection(void*);",
 	"extern i64 test_reused_counts(void*,_Bool),test_scan_invalidation(void*),test_pool_gpu(void),",
@@ -49,6 +49,12 @@ constant driverParts = (
 	"u.dwLowDateTime)+(f64)(((ULONGLONG)k.dwHighDateTime<<32)|k.dwLowDateTime))/10000;}",
 	"static f64 body(void*x,i64 f,i64 t){if(*(int*)x==1){waited(rdy);Sleep(2);",
 	"}else if(atomic_load(&pub))atomic_fetch_add(&pre,1);return 0;}",
+	"static f64 spin(void*x,i64 f,i64 t){LARGE_INTEGER q,s,e;QueryPerformanceFrequency(&q);",
+	"QueryPerformanceCounter(&s);do QueryPerformanceCounter(&e);",
+	"while((e.QuadPart-s.QuadPart)*10000<(t-f)*q.QuadPart);return 0;}",
+	"static int own_threads(void){int n=0;THREADENTRY32 e={sizeof(e)};",
+	"HANDLE s=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);for(BOOL o=Thread32First(s,&e);o;o=Thread32Next(s,&e))",
+	"n+=e.th32OwnerProcessID==GetCurrentProcessId();CloseHandle(s);return n;}",
 	"int main(int c,char**v){if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
 	"size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}",
 	"if(c>1&&v[1][0]=='u')return test_put_card(&c)!=1;if(c>1&&v[1][0]=='b'){i64 b=test_copies(&c);",
@@ -141,7 +147,7 @@ CachedFn(name Text, compute Text, chk Text, sto Text) Text
 	h1 + h2 + h3 + h4 + chk + "\n    %computed = llvm.call @" + compute + "() : () -> f64\n" + sto
 RanModes(folder Text, exe Text, threads Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
-	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan".Split(" ")
+	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h".Split(" ")
 		isFreed = value is "freed"
 		res = Process.RunTool(isFreed then cmdText else exe, isFreed then freed else value, shortSeconds)
 		if res.exitCode is not 0
@@ -206,8 +212,14 @@ DriverTail Text
 	out = out + "snprintf(ql[i],512,\"/c (echo %%STRICT_THREADS%%)> %s/quick%d.txt\",v[2],i);}"
 	out = out + "pub_e=CreateEventA(0,1,1,0);ret_e=pub_e;int idle=0;test_parallel(batches,&idle,3);return 0;}"
 	out = out + "if(c>1&&v[1][0]=='g')return test_pool_gpu()!=-1;"
-	out = out + ("if(c>1&&v[1][0]=='s')return test_scan_invalidation(&c)!=0;\n" + DriverMid)
+	out = out + ("if(c>1&&v[1][0]=='s')return test_scan_invalidation(&c)!=0;\n" + DriverThreads + DriverMid)
 	Text.Combine(out, "\n")
+DriverThreads Text
+	constant started = "if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;"
+	constant few = "_putenv_s(\"STRICT_THREADS\",\"20\");pub_e=CreateEventA(0,1,1,0);int idle=0,n=own_threads();"
+	constant short = "test_parallel(spin,&idle,100);int first=own_threads()-n;test_parallel(spin,&idle,20000);"
+	constant long = "int all=own_threads()-n;printf(\"%d %d\\n\",first,all);return first>15||all<19;}\n"
+	started + few + short + long
 DriverMid Text
 	constant reused = "if(c>1&&v[1][0]=='r')return test_reused_counts(&c,v[1][1]=='s')!=11;"
 	constant wide = "if(c>1&&v[1][0]=='w'){_putenv_s(\"STRICT_THREADS\",v[2]);pub_e=CreateEventA(0,1,1,0);int idle=0;"

@@ -4001,6 +4001,10 @@
   // shared busy flag, pages taken inside a job are tagged with it and the lane (strict_gc_mine)
   llvm.mlir.global internal thread_local @strict_pool_inside(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_spawned(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_late_spawned(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_job_started(0.0 : f64) : f64
+  // how long computing loops ran on the first wave only while the late threads were not created
+  llvm.mlir.global internal @strict_pool_owed(0.0 : f64) : f64
   llvm.mlir.global internal @strict_pool_workers(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_job(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_body(0 : i64) : i64
@@ -4234,7 +4238,20 @@
     %remTime = arith.mulf %perIter, %restF : f64
     %minWorth2 = arith.constant 2.0e-4 : f64
     %isCheap = arith.cmpf olt, %remTime, %minWorth2 : f64
-    cf.cond_br %isCheap, ^keepSerial(%atDone, %perIter : i64, f64), ^forkRest(%atDone : i64)
+    cf.cond_br %isCheap, ^keepSerial(%atDone, %perIter : i64, f64), ^checkLong
+  ^checkLong:
+    // items of 5 ms or more for over 40 ms on 16 threads need all threads from the start, not after the first is done
+    %longItem = arith.constant 5.0e-3 : f64
+    %longRest = arith.constant 6.4e-1 : f64
+    %isLongItem = arith.cmpf oge, %perIter, %longItem : f64
+    %isLongRest = arith.cmpf oge, %remTime, %longRest : f64
+    %isLong = arith.andi %isLongItem, %isLongRest : i1
+    cf.cond_br %isLong, ^markLong, ^forkRest(%atDone : i64)
+  ^markLong:
+    %longTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
+    %longSlot = llvm.getelementptr %longTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    llvm.store %bodyKey, %longSlot : i64, !llvm.ptr
+    cf.br ^forkRest(%atDone : i64)
   ^keepSerial(%atSerial: i64, %perIterSerial: f64):
     %tinyIter = arith.constant 1.0e-9 : f64
     %safeIter = arith.maxnumf %perIterSerial, %tinyIter : f64
@@ -4765,6 +4782,15 @@
     %earlyFlagSlot = arith.select %isLevel0, %early0Slot, %early1Slot : !llvm.ptr
     llvm.store %zero, %earlyFlagSlot : i64, !llvm.ptr
     func.call @strict_gc_lane_carried() : () -> ()
+    cf.cond_br %isLevel0, ^timing, ^publish
+  ^timing:
+    %jobStartedSlot = llvm.mlir.addressof @strict_pool_job_started : !llvm.ptr
+    %jobStarted = func.call @strict_clock() : () -> f64
+    llvm.store %jobStarted, %jobStartedSlot : f64, !llvm.ptr
+    %jobBytesSlot = llvm.mlir.addressof @strict_gc_job_bytes : !llvm.ptr
+    llvm.store %zero, %jobBytesSlot : i64, !llvm.ptr
+    cf.br ^publish
+  ^publish:
     llvm.store %job, %jobSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     %lastPart = arith.subi %chunk, %one : i64
     %rounded = arith.addi %remaining, %lastPart : i64
@@ -4780,14 +4806,17 @@
     %heavyKey = llvm.load %heavySlot : !llvm.ptr -> i64
     %knownHeavy = arith.cmpi eq, %heavyKey, %bodyKey : i64
     %isLight = arith.xori %knownHeavy, %true : i1
-    %postpone = arith.andi %isLevel0, %isLight : i1
+    // an inner loop leaves the late threads asleep while the outer one does, they would join that one
+    %deferredSlot = llvm.mlir.addressof @strict_pool_deferred : !llvm.ptr
+    %outerKept = llvm.load %deferredSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isOuterKept = arith.cmpi ne, %outerKept, %zero : i64
+    %isKeeping = arith.ori %isLevel0, %isOuterKept : i1
+    %postpone = arith.andi %isKeeping, %isLight : i1
     %kept = arith.select %postpone, %deferred, %zero : i64
     %wokenLate = arith.subi %deferred, %kept : i64
-    %deferredSlot = llvm.mlir.addressof @strict_pool_deferred : !llvm.ptr
     %early = arith.constant 0 : i64
-    %late = arith.constant 1 : i64
     llvm.call @strict_pool_wake(%waved, %early) : (i64, i64) -> ()
-    llvm.call @strict_pool_wake(%wokenLate, %late) : (i64, i64) -> ()
+    func.call @strict_pool_wake_late(%wokenLate) : (i64) -> ()
     cf.cond_br %isLevel0, ^deferring, ^woken
   ^deferring:
     llvm.store %kept, %deferredSlot : i64, !llvm.ptr
@@ -4797,6 +4826,7 @@
   ^runLevel0:
     llvm.call @strict_pool_run(%job) : (i64) -> ()
     func.call @strict_pool_parked_wait(%count) : (i64) -> ()
+    func.call @strict_pool_owe() : () -> ()
     cf.br ^finish
   ^runLevel1:
     llvm.call @strict_pool_run_at(%job, %one) : (i64, i64) -> ()
@@ -4817,10 +4847,15 @@
     %medium = arith.cmpf olt, %forkSpent, %mediumLimit : f64
     %mediumMarked = arith.select %medium, %bodyKey, %zero : i64
     llvm.store %mediumMarked, %mediumSlot : i64, !llvm.ptr
-    %shortLimit = arith.constant 2.0e-3 : f64
+    %shortLimit = arith.constant 5.0e-4 : f64
     %short = arith.cmpf olt, %forkSpent, %shortLimit : f64
     %lastHeavy = llvm.load %heavySlot : !llvm.ptr -> i64
-    %heavyMarked = arith.select %short, %zero, %lastHeavy : i64
+    %longLimit = arith.constant 1.0e-2 : f64
+    %isLong = arith.cmpf ogt, %forkSpent, %longLimit : f64
+    %isInner = arith.xori %isLevel0, %true : i1
+    %isInnerLong = arith.andi %isInner, %isLong : i1
+    %longMarked = arith.select %isInnerLong, %bodyKey, %lastHeavy : i64
+    %heavyMarked = arith.select %short, %zero, %longMarked : i64
     llvm.store %heavyMarked, %heavySlot : i64, !llvm.ptr
     %failureBits = llvm.load %failureSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %earlyFinished = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
@@ -4862,6 +4897,8 @@
     %failure = arith.bitcast %failureBits : i64 to f64
     return %failure : f64
   }
+  // the threads of the first wave start with the first parallel loop, the others with the first one that needs them:
+  // creating 95 threads took longer (7 ms) than most short commands compute
   func.func private @strict_pool_started() -> i64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -4871,13 +4908,39 @@
     %fresh = arith.cmpi eq, %spawned, %zero : i64
     cf.cond_br %fresh, ^spawn, ^known
   ^spawn:
-    %count = func.call @strict_pool_spawn() : () -> i64
+    %count = func.call @strict_pool_planned() : () -> i64
     llvm.store %count, %workersSlot : i64, !llvm.ptr
     llvm.store %one, %spawnedSlot : i64, !llvm.ptr
+    %firstWave = arith.constant 15 : i64
+    %early = arith.minsi %count, %firstWave : i64
+    func.call @strict_pool_spawn(%zero, %early) : (i64, i64) -> ()
     return %count : i64
   ^known:
     %workers = llvm.load %workersSlot : !llvm.ptr -> i64
     return %workers : i64
+  }
+  // any thread of a job can be the first to need the late ones, a thread that just started looks for the job itself
+  func.func private @strict_pool_wake_late(%helpers: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %needed = arith.cmpi sgt, %helpers, %zero : i64
+    cf.cond_br %needed, ^check, ^done
+  ^check:
+    %spawnedSlot = llvm.mlir.addressof @strict_pool_late_spawned : !llvm.ptr
+    %claim = llvm.cmpxchg %spawnedSlot, %zero, %one acq_rel monotonic : !llvm.ptr, i64
+    %isFirst = llvm.extractvalue %claim[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %isFirst, ^spawn, ^wake
+  ^spawn:
+    %firstWave = arith.constant 15 : i64
+    %workersSlot = llvm.mlir.addressof @strict_pool_workers : !llvm.ptr
+    %workers = llvm.load %workersSlot : !llvm.ptr -> i64
+    func.call @strict_pool_spawn(%firstWave, %workers) : (i64, i64) -> ()
+    return
+  ^wake:
+    llvm.call @strict_pool_wake(%helpers, %one) : (i64, i64) -> ()
+    return
+  ^done:
+    return
   }
   llvm.func @strict_pool_run(%job: i64) {
     %zero = llvm.mlir.constant(0 : i64) : i64
@@ -4954,15 +5017,8 @@
     %isTimed = llvm.and %hasPending, %isLevel0 : i1
     cf.cond_br %isTimed, ^timedRun, ^plainRun
   ^timedRun:
-    // the rest join when the first wave would still need over 10 ms for all pieces at the pace of this one
-    %chunkStarted = func.call @strict_clock() : () -> f64
     %timedResult = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
-    %chunkEnded = func.call @strict_clock() : () -> f64
-    %chunkSpent = arith.subf %chunkEnded, %chunkStarted : f64
-    %pieceCount = arith.sitofp %pieces : i64 to f64
-    %jobSpent = arith.mulf %chunkSpent, %pieceCount : f64
-    %heavyLimit = arith.constant 1.6e-1 : f64
-    %heavy = arith.cmpf ogt, %jobSpent, %heavyLimit : f64
+    %heavy = func.call @strict_pool_needs_rest() : () -> i1
     cf.cond_br %heavy, ^wakeRest(%timedResult : i1), ^ran(%timedResult : i1)
   ^wakeRest(%heavyResult: i1):
     %rest = llvm.atomicrmw xchg %deferredSlot, %zero acq_rel : !llvm.ptr, i64
@@ -4975,8 +5031,7 @@
     %longTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
     %longSlot = llvm.getelementptr %longTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
     llvm.store %bodyBits, %longSlot : i64, !llvm.ptr
-    %lateGroup = llvm.mlir.constant(1 : i64) : i64
-    llvm.call @strict_pool_wake(%rest, %lateGroup) : (i64, i64) -> ()
+    func.call @strict_pool_wake_late(%rest) : (i64) -> ()
     cf.br ^ran(%heavyResult : i1)
   ^plainRun:
     %plainResult = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
@@ -5003,6 +5058,90 @@
     cf.br ^close(%nextIndex : i64)
   ^leave:
     llvm.return
+  }
+  // the rest join when the first wave still needs over 2 ms at the pace of the first one (one slow piece says little
+  // about the others), 20 ms together with the loops before when the late threads have to be created (5 to 7 ms),
+  // 100 ms when the loop allocates a lot: reading the 350 stored files of a folder took 89 ms with 96 threads and
+  // 49 ms with 16, emitting 7000 functions 800 and 1500
+  func.func private @strict_pool_needs_rest() -> i1 {
+    %firstSlot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %first = llvm.load %firstSlot : !llvm.ptr -> i64
+    %countSlot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %count = llvm.load %countSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %doneSlot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
+    %done = llvm.load %doneSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %chunkSlot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    %chunk = llvm.load %chunkSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    // the pieces the 16 threads are in the middle of count half
+    %eight = arith.constant 8 : i64
+    %halves = arith.muli %chunk, %eight : i64
+    %finished = arith.subi %done, %first : i64
+    %reached = arith.addi %finished, %halves : i64
+    %left = arith.subi %count, %done : i64
+    %reachedFloat = arith.sitofp %reached : i64 to f64
+    %leftFloat = arith.sitofp %left : i64 to f64
+    %elapsed = func.call @strict_pool_job_elapsed() : () -> f64
+    %pace = arith.divf %elapsed, %reachedFloat : f64
+    %needed = arith.mulf %pace, %leftFloat : f64
+    %waking = arith.constant 2.0e-3 : f64
+    %creating = arith.constant 2.0e-2 : f64
+    %owedSlot = llvm.mlir.addressof @strict_pool_owed : !llvm.ptr
+    %owed = llvm.load %owedSlot : !llvm.ptr -> f64
+    %unpaid = arith.subf %creating, %owed : f64
+    %lasting = arith.maximumf %unpaid, %waking : f64
+    %isCreated = func.call @strict_pool_late_created() : () -> i1
+    %computing = arith.select %isCreated, %waking, %lasting : f64
+    %allocating = arith.constant 1.0e-1 : f64
+    %isAllocating = func.call @strict_pool_allocates(%elapsed) : (f64) -> i1
+    %patience = arith.select %isAllocating, %allocating, %computing : f64
+    %isLong = arith.cmpf ogt, %needed, %patience : f64
+    %settling = arith.constant 1.0e-3 : f64
+    %isSettled = arith.cmpf ogt, %elapsed, %settling : f64
+    %needsRest = arith.andi %isLong, %isSettled : i1
+    return %needsRest : i1
+  }
+  func.func private @strict_pool_late_created() -> i1 {
+    %lateSlot = llvm.mlir.addressof @strict_pool_late_spawned : !llvm.ptr
+    %late = llvm.load %lateSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %zero = arith.constant 0 : i64
+    %isCreated = arith.cmpi ne, %late, %zero : i64
+    return %isCreated : i1
+  }
+  func.func private @strict_pool_job_elapsed() -> f64 {
+    %startedSlot = llvm.mlir.addressof @strict_pool_job_started : !llvm.ptr
+    %started = llvm.load %startedSlot : !llvm.ptr -> f64
+    %now = func.call @strict_clock() : () -> f64
+    %elapsed = arith.subf %now, %started : f64
+    return %elapsed : f64
+  }
+  // over 2 MB per ms: page faults, collections and the collector lock keep a loop from gaining much by more threads
+  func.func private @strict_pool_allocates(%elapsed: f64) -> i1 {
+    %bytesSlot = llvm.mlir.addressof @strict_gc_job_bytes : !llvm.ptr
+    %bytes = llvm.load %bytesSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %bytesFloat = arith.sitofp %bytes : i64 to f64
+    %bytesPerSecond = arith.constant 2.0e9 : f64
+    %computed = arith.mulf %elapsed, %bytesPerSecond : f64
+    %isAllocating = arith.cmpf ogt, %bytesFloat, %computed : f64
+    return %isAllocating : i1
+  }
+  // a computing loop of 5 ms that runs again and again is worth the late threads after 20 ms
+  func.func private @strict_pool_owe() {
+    %elapsed = func.call @strict_pool_job_elapsed() : () -> f64
+    %waking = arith.constant 2.0e-3 : f64
+    %isShort = arith.cmpf olt, %elapsed, %waking : f64
+    %isCreated = func.call @strict_pool_late_created() : () -> i1
+    %isAllocating = func.call @strict_pool_allocates(%elapsed) : (f64) -> i1
+    %isOther = arith.ori %isShort, %isCreated : i1
+    %isPaid = arith.ori %isOther, %isAllocating : i1
+    cf.cond_br %isPaid, ^done, ^owe
+  ^owe:
+    %owedSlot = llvm.mlir.addressof @strict_pool_owed : !llvm.ptr
+    %owed = llvm.load %owedSlot : !llvm.ptr -> f64
+    %more = arith.addf %owed, %elapsed : f64
+    llvm.store %more, %owedSlot : f64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
   }
   // the items [start, end) of a piece of the current job
   func.func private @strict_pool_piece_at(%piece: i64, %level: i64) -> (i64, i64) {
@@ -5961,16 +6100,13 @@
     return %medium : !llvm.ptr
   ^large:
     %busy = func.call @strict_rc_busy() : () -> i1
-    cf.cond_br %busy, ^lockedLarge, ^plainLarge
-  ^plainLarge:
-    %big = func.call @strict_gc_large_alloc(%size, %list) : (i64, i64) -> !llvm.ptr
-    return %big : !llvm.ptr
-  ^lockedLarge:
+    cf.cond_br %busy, ^polled, ^taken
+  ^polled:
     func.call @strict_gc_poll_due() : () -> ()
-    llvm.call @strict_gc_lock() : () -> ()
-    %lockedBig = func.call @strict_gc_large_alloc(%size, %list) : (i64, i64) -> !llvm.ptr
-    llvm.call @strict_gc_unlock() : () -> ()
-    return %lockedBig : !llvm.ptr
+    cf.br ^taken
+  ^taken:
+    %big = func.call @strict_gc_large_alloc(%size, %list, %busy) : (i64, i64, i1) -> !llvm.ptr
+    return %big : !llvm.ptr
   }
   func.func private @strict_gc_count(%bytes: i64) {
     func.call @strict_gc_add(%bytes) : (i64) -> ()
@@ -5999,9 +6135,19 @@
     llvm.store %kept, %youngSlot : i64, !llvm.ptr
     return
   }
+  // the bytes taken by all threads since the current pool job started (strict_pool_needs_rest)
+  llvm.mlir.global internal @strict_gc_job_bytes(0 : i64) : i64
+  func.func private @strict_gc_add_job(%bytes: i64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %slot = llvm.mlir.addressof @strict_gc_job_bytes : !llvm.ptr
+    %taken = llvm.load %slot : !llvm.ptr -> i64
+    %more = arith.addi %taken, %bytes : i64
+    llvm.store %more, %slot : i64, !llvm.ptr
+    return
+  }
   // a page a lane takes in a pool job counts as young once the lane takes its next one: counted when taken, every
   // worker's first page per size class after a collection (95 workers, 64 KB each) made the next one due at once
   func.func private @strict_gc_add_used(%entry: i64, %bytes: i64) {
+    func.call @strict_gc_add_job(%bytes) : (i64) -> ()
     %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
     %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
     %counted = arith.addi %allocated, %bytes : i64
@@ -6017,6 +6163,7 @@
     return
   }
   func.func private @strict_gc_add(%bytes: i64) {
+    func.call @strict_gc_add_job(%bytes) : (i64) -> ()
     %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
     %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
     %counted = arith.addi %allocated, %bytes : i64
@@ -6973,8 +7120,9 @@
   }
   // pages from the pool or a freed run hold old words, which would keep dead objects alive and point from old objects
   // to young ones no card knows about: they are cleared; a list passes where its items end as list (above 32), it is
-  // scanned and cleared only up to there (word 7), any tail of numbers after its items is left untouched
-  func.func private @strict_gc_large_alloc(%size: i64, %list: i64) -> !llvm.ptr {
+  // scanned and cleared only up to there (word 7), any tail of numbers after its items is left untouched; a pool lane
+  // takes the collector lock only for the pages, nobody else sees the block while it is set up and cleared
+  func.func private @strict_gc_large_alloc(%size: i64, %list: i64, %locked: i1) -> !llvm.ptr {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
@@ -7002,12 +7150,16 @@
     %filled = llvm.load %filledSlot : !llvm.ptr -> i64
     llvm.store %zero, %filledSlot : i64, !llvm.ptr
     %isUnfilled = arith.cmpi eq, %filled, %zero : i64
+    func.call @strict_gc_lock_when(%locked) : (i1) -> ()
     func.call @strict_rc_reclaim_waiting() : () -> ()
     func.call @strict_gc_count(%size) : (i64) -> ()
     %total = arith.addi %size, %header : i64
     %padded = arith.addi %total, %pageRest : i64
     %pages = arith.shrui %padded, %shift : i64
     %page = func.call @strict_gc_take_pages(%pages) : (i64) -> i64
+    %freshSlot = llvm.mlir.addressof @strict_gc_fresh : !llvm.ptr
+    %fresh = llvm.load %freshSlot : !llvm.ptr -> i64
+    func.call @strict_gc_unlock_when(%locked) : (i1) -> ()
     func.call @strict_gc_page_renewed(%page) : (i64) -> ()
     %pagePointer = llvm.inttoptr %page : i64 to !llvm.ptr
     llvm.store %size, %pagePointer : i64, !llvm.ptr
@@ -7024,10 +7176,16 @@
     %scanEndSlot = llvm.getelementptr %pagePointer[7] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %scanEnd, %scanEndSlot : i64, !llvm.ptr
     %largeSlot = llvm.mlir.addressof @strict_gc_large : !llvm.ptr
-    %previous = llvm.load %largeSlot : !llvm.ptr -> i64
     %nextSlot = llvm.getelementptr %pagePointer[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %seen = llvm.load %largeSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    cf.br ^push(%seen : i64)
+  ^push(%previous: i64):
     llvm.store %previous, %nextSlot : i64, !llvm.ptr
-    llvm.store %page, %largeSlot : i64, !llvm.ptr
+    %pair = llvm.cmpxchg %largeSlot, %previous, %page acq_rel monotonic : !llvm.ptr, i64
+    %pushed = llvm.extractvalue %pair[1] : !llvm.struct<(i64, i1)>
+    %current = llvm.extractvalue %pair[0] : !llvm.struct<(i64, i1)>
+    cf.cond_br %pushed, ^pushed, ^push(%current : i64)
+  ^pushed:
     %owner = func.call @strict_gc_owner() : () -> i64
     %ownerTag = arith.shli %owner, %eight : i64
     %ownedLarge = arith.ori %ownerTag, %two : i64
@@ -7052,8 +7210,6 @@
   ^done:
     %payload = arith.addi %page, %header : i64
     %result = llvm.inttoptr %payload : i64 to !llvm.ptr
-    %freshSlot = llvm.mlir.addressof @strict_gc_fresh : !llvm.ptr
-    %fresh = llvm.load %freshSlot : !llvm.ptr -> i64
     %isUsed = arith.cmpi eq, %fresh, %zero : i64
     %isCleared = arith.andi %isUsed, %isUnfilled : i1
     cf.cond_br %isCleared, ^zero, ^zeroed
@@ -11772,7 +11928,9 @@
     %before = func.call @strict_gc_thread_total() : () -> i64
     %workers = func.call @strict_pool_started() : () -> i64
     llvm.store %zero, %busySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %all = arith.addi %before, %workers : i64
+    %firstWave = arith.constant 15 : i64
+    %started = arith.minsi %workers, %firstWave : i64
+    %all = arith.addi %before, %started : i64
     %limit = arith.constant 512 : i64
     %expected = arith.minui %all, %limit : i64
     %patience = arith.constant 1000000 : i64
