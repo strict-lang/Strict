@@ -372,6 +372,11 @@
     %newest = func.call @strict_newest_in(%files, %zero, %isFile) : (f64, f64, i1) -> f64
     return %newest : f64
   }
+  // the last name of a path like the disk spells it: letter case counts here, so it is the given one
+  func.func private @strict_directory_spell(%self: f64, %path: f64) -> f64 {
+    %name = func.call @strict_path_last(%path) : (f64) -> f64
+    return %name : f64
+  }
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64

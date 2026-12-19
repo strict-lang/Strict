@@ -26,6 +26,7 @@ constant delete = "Delete"
 constant inMemory = "InMemory"
 constant length = "Length"
 constant newest = "Newest"
+constant Spelling = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "Spell", "Strict/Text", "path"), 0, -1), Current, VmValue.None)
 constant strictDirectory = "Strict/Directory"
 constant filesRead = "FilesRead"
 constant memoryUsed = "MemoryUsed"
@@ -129,10 +130,13 @@ Moved VmValue
 AnswerPath(path Text) VmValue
 	Hosted(Existing).AnswerPath(".").IsTrue and Hosted(Probing).AnswerPath(".").IsTrue is false
 	Hosted(dating).AnswerPath("Any.strict").number > 1.7e9
+	Hosted(Spelling).AnswerPath("./Math").text is "Math"
 	File("Any.strict").Length is File("Any.strict").ReadBytes.Length
 	File("Runtime/Answered.lock").IsLocked and File("Runtime/Answered.lock").IsLocked is false
 	File("Runtime/Held.lock").IsLocked and File("Runtime/Held.lock").Exists
 	MutationCache.IsReleased(("Runtime/Answered.lock", "Runtime/Held.lock"))
+	if call.MethodName is "Spell"
+		return VmValue.OfText(Directory.Spell(path))
 	if call.MethodName is "IsLocked"
 		return VmValue.OfBoolean(File(path).IsLocked)
 	if call.MethodName is in ("Modified", "ReadModified", newest, length)
@@ -188,4 +192,4 @@ TextsOf(content VmValue) Texts
 Location Text
 	Hosted(Existing).Location is "."
 	Hosted(dating).Location is "Any.strict"
-	TypeEntry.ShortName(call.TypeName) is file then call.Instance.Member(0).text else call.Arguments.First.text
+	TypeEntry.ShortName(call.TypeName) is file then call.Instance.Member(0).text else call.Arguments.First.text

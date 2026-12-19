@@ -19,6 +19,19 @@ Delete(path Text) slow
 	for as long as Process.RunTool(isWindows then "cmd" else "rm", command).exitCode < 0 or Exists(path)
 		if Process.Elapsed > deadline
 			return Error("DirectoryNotDeleted: " + path)
+Spell(path Text) Text slow
+	Directory.Spell("./Math") is "Math" and Directory.Spell("Math") is "Math"
+	Directory.Spell("./Math/Missing") is "Missing" and Directory.Spell("./missing") is "missing"
+	Process.OperatingSystem is not "Windows" or Directory.Spell("./math") is "Math"
+	at = path.LastIndexOf("/")
+	name = path.Substring(at + 1)
+	mutable found = name
+	for at < 0 then List(Text) else Directory.Directories(path.Substring(0, at))
+		listed = value.Substring(value.LastIndexOf("/") + 1)
+		if listed is name
+			return name
+		found = listed.Lower is name.Lower then listed else found
+	found
 Temporary Text
 	Directory.Exists(Directory.Temporary)
 	Directory.Temporary.EndsWith("/") is false

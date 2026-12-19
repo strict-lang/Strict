@@ -64,7 +64,7 @@ constant pooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Po
 constant unpooled = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Rows_Twice_1", 0)))
 constant forking = Purity(Doubling.function, 2, true)
 constant fileReads = ("from", "Exists", "Modified", "Length", "ReadLines", "ReadBytes", "ReadText")
-constant dirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest")
+constant dirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest", "Spell")
 constant loggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
 constant Wide = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Degrees_Made_0", 2)))
 constant safeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hosting_Log_0", 1)))

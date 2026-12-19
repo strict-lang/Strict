@@ -499,6 +499,25 @@
   ^done(%result: f64):
     return %result : f64
   }
+  // the last name of a path like the disk spells it, found without listing its folder; the given one when it is missing
+  func.func private @strict_directory_spell(%self: f64, %path: f64) -> f64 {
+    %size = arith.constant 320 : i64
+    %invalidHandle = arith.constant -1 : i64
+    %searchText = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
+    cf.cond_br %failed, ^missing, ^found
+  ^missing:
+    %given = func.call @strict_path_last(%path) : (f64) -> f64
+    return %given : f64
+  ^found:
+    %closed = llvm.call @FindClose(%handle) : (!llvm.ptr) -> i32
+    %fileName = llvm.getelementptr %data[44] : (!llvm.ptr) -> !llvm.ptr, i8
+    %name = func.call @strict_text_from(%fileName) : (!llvm.ptr) -> f64
+    return %name : f64
+  }
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64

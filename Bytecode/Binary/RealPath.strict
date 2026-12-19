@@ -3,6 +3,7 @@ constant isExact = Process.OperatingSystem is not "Windows"
 constant IsOther = isExact and Skipped.IsLogged("a folder in other letter case is the same one only on Windows")
 Of(path Text) Text slow
 	IsOther or RealPath.Of(".") is RealPath.Of(Directory.Current.Upper)
+	RealPath.Of("\\\\localhost\\Missing\\a") is "//localhost/Missing/a"
 	RealPath.Of("Math/../Json") is RealPath.Of(".") + "/Json" and RealPath.Of("C:\\Missing\\a") is "C:/Missing/a"
 	Spell(TypeSource.Absolute(path))
 Spell(path Text) Text slow
@@ -12,8 +13,9 @@ Spell(path Text) Text slow
 	RealPath.Spell("c:/MISSING") is "C:/MISSING" and RealPath.Spell("/") is "/"
 	mutable folder = ""
 	for path.Split("/")
-		isFull = value.EndsWith(":") or value is ""
-		name = isFull then value.Upper else Name(folder is "" then (index is 0 then "." else "/") else folder, value)
+		isGiven = value is "" or index < 4 and path.StartsWith("//")
+		parent = folder is "" then (index is 0 then "." else "/") else folder
+		name = value.EndsWith(":") then value.Upper else isGiven then value else Name(parent, value)
 		folder = index is 0 then name else folder + "/" + name
 	folder
 Key(path Text) Text
@@ -22,14 +24,6 @@ Key(path Text) Text
 Name(folder Text, name Text) Text slow
 	IsOther or RealPath.Name(".", "math") is "Math"
 	RealPath.Name(".", "Math") is "Math" and RealPath.Name(".", "..") is ".."
-	RealPath.Name(".", "Nowhere") is "Nowhere"
-	folders = isExact or name is in (".", "..") then List(Text) else Directory.Directories(folder)
-	if folder + "/" + name is in folders
-		return name
-	mutable found = name
-	for folders
-		listed = Path(value).FileName.text
-		if listed is name
-			return name
-		found = listed.Lower is name.Lower then listed else found
-	found
+	RealPath.Name(".", "Nowhere") is "Nowhere" and RealPath.Name("./Math", "*") is "*"
+	isKept = isExact or name is in (".", "..") or name.IndexOf("*") >= 0 or name.IndexOf("?") >= 0
+	isKept then name else Directory.Spell(folder + "/" + name)

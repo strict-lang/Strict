@@ -333,6 +333,18 @@
     func.call @strict_listing_kept(%key, %stamp, %listed) : (f64, f64, f64) -> ()
     return %listed : f64
   }
+  func.func private @strict_path_last(%path: f64) -> f64 {
+    %one = arith.constant 1.0 : f64
+    %slashLengths = llvm.mlir.addressof @strict_tool_slash : !llvm.ptr
+    %slashText = llvm.getelementptr %slashLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %slash = func.call @strict_bits(%slashText) : (!llvm.ptr) -> f64
+    %at = func.call @strict_text_last_index(%path, %slash) : (f64, f64) -> f64
+    %start = arith.addf %at, %one : f64
+    %length = func.call @strict_text_long(%path) : (f64) -> f64
+    %rest = arith.subf %length, %start : f64
+    %name = func.call @strict_text_substring(%path, %start, %rest) : (f64, f64, f64) -> f64
+    return %name : f64
+  }
   func.func private @strict_directory_directories(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %foldersTextLengths = llvm.mlir.addressof @strict_listing_folders : !llvm.ptr
