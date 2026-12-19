@@ -23513,7 +23513,7 @@
   ^defaults:
     %defSec = arith.constant 600.0 : f64
     %defZero = arith.constant 0 : i64
-    %defRes = func.call @strict_process_runtools_limited(%self, %name, %arguments, %defSec, %zero, %defZero, %zero, %zero) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
+    %defRes = func.call @strict_process_runtools_limited(%self, %name, %arguments, %defSec, %zero, %defZero, %zero, %zero, %zero, %zero) : (f64, f64, f64, f64, f64, i64, f64, f64, f64, f64) -> f64
     return %defRes : f64
   ^fields:
     %ptr = func.call @strict_ptr(%options) : (f64) -> !llvm.ptr
@@ -23527,21 +23527,25 @@
     %folder = llvm.load %folderPtr : !llvm.ptr -> f64
     %inputPtr = llvm.getelementptr %ptr[4] : (!llvm.ptr) -> !llvm.ptr, f64
     %input = llvm.load %inputPtr : !llvm.ptr -> f64
-    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %sec, %lbl, %lim, %folder, %input) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
+    %logsPtr = llvm.getelementptr %ptr[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %logs = llvm.load %logsPtr : !llvm.ptr -> f64
+    %freePtr = llvm.getelementptr %ptr[6] : (!llvm.ptr) -> !llvm.ptr, f64
+    %free = llvm.load %freePtr : !llvm.ptr -> f64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %sec, %lbl, %lim, %folder, %input, %logs, %free) : (f64, f64, f64, f64, f64, i64, f64, f64, f64, f64) -> f64
     return %res : f64
   }
   func.func private @strict_process_runtools(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64) -> f64 {
     %noLimit = arith.constant 0 : i64
     %none = arith.constant 0.0 : f64
-    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %seconds, %labels, %noLimit, %none, %none) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %seconds, %labels, %noLimit, %none, %none, %none, %none) : (f64, f64, f64, f64, f64, i64, f64, f64, f64, f64) -> f64
     return %res : f64
   }
-  func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64, %folder: f64, %input: f64) -> f64 {
+  func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64, %folder: f64, %input: f64, %logs: f64, %free: f64) -> f64 {
     func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
     %zeroI = arith.constant 0 : i64
     %twoI = arith.constant 2 : i64
-    %size = arith.constant 96 : i64
+    %size = arith.constant 128 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
     %lines = arith.fptosi %count : f64 to i64
@@ -23580,6 +23584,19 @@
     llvm.store %input, %inputSlot : f64, !llvm.ptr
     %totalSlot = llvm.getelementptr %context[11] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %lines, %totalSlot : i64, !llvm.ptr
+    %logsSlot = llvm.getelementptr %context[12] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %logs, %logsSlot : f64, !llvm.ptr
+    %freeSlot = llvm.getelementptr %context[13] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %free, %freeSlot : f64, !llvm.ptr
+    %endingSlot = llvm.getelementptr %context[14] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %zero, %endingSlot : f64, !llvm.ptr
+    %flag = arith.constant 8 : i64
+    %flagBytes = arith.muli %lines, %flag : i64
+    %running = func.call @strict_malloc(%flagBytes) : (i64) -> !llvm.ptr
+    %clear = arith.constant 0 : i32
+    %cleared = llvm.call @memset(%running, %clear, %flagBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    llvm.store %running, %runningSlot : !llvm.ptr, !llvm.ptr
     %single = arith.cmpi slt, %effective, %twoI : i64
     cf.cond_br %single, ^direct, ^pooled
   ^direct:
@@ -23604,6 +23621,7 @@
     %unlimRan = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
     cf.br ^finish
   ^finish:
+    llvm.call @free(%running) : (!llvm.ptr) -> ()
     llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
     return %filled : f64
@@ -23681,6 +23699,108 @@
   ^done(%result: f64):
     return %result : f64
   }
+  // ToolOptions free: the context of the batch and the line of the tool this thread waits for, 0 without such a limit
+  llvm.mlir.global internal thread_local @strict_tool_batch(0 : i64) : i64
+  llvm.mlir.global internal thread_local @strict_tool_line(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_tool_short("\19\00\00\00\00\00\00\00\19\00\00\00\00\00\00\00less memory free than set\00") : !llvm.array<42 x i8>
+  func.func private @strict_tool_room(%context: !llvm.ptr) -> i1 {
+    %zero = arith.constant 0.0 : f64
+    %freeSlot = llvm.getelementptr %context[13] : (!llvm.ptr) -> !llvm.ptr, f64
+    %free = llvm.load %freeSlot : !llvm.ptr -> f64
+    %available = func.call @strict_memory_available() : () -> f64
+    %isUnknown = arith.cmpf ole, %available, %zero : f64
+    %isEnough = arith.cmpf oge, %available, %free : f64
+    %hasRoom = arith.ori %isUnknown, %isEnough : i1
+    return %hasRoom : i1
+  }
+  // asked while a tool runs: less memory is free than the batch keeps, the tool started last ends (it lost the least
+  // work), the next one only after 2 s because the memory of an ended process comes back late
+  func.func private @strict_tool_crowded() -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %pause = arith.constant 2.0 : f64
+    %no = arith.constant false
+    %yes = arith.constant true
+    %batchSlot = llvm.mlir.addressof @strict_tool_batch : !llvm.ptr
+    %batch = llvm.load %batchSlot : !llvm.ptr -> i64
+    %isWatched = arith.cmpi ne, %batch, %none : i64
+    cf.cond_br %isWatched, ^measure, ^done(%no : i1)
+  ^measure:
+    %context = llvm.inttoptr %batch : i64 to !llvm.ptr
+    %hasRoom = func.call @strict_tool_room(%context) : (!llvm.ptr) -> i1
+    cf.cond_br %hasRoom, ^done(%no : i1), ^order
+  ^order:
+    %totalSlot = llvm.getelementptr %context[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %total = llvm.load %totalSlot : !llvm.ptr -> i64
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %running = llvm.load %runningSlot : !llvm.ptr -> !llvm.ptr
+    %lineSlot = llvm.mlir.addressof @strict_tool_line : !llvm.ptr
+    %line = llvm.load %lineSlot : !llvm.ptr -> i64
+    cf.br ^later(%line : i64)
+  ^later(%before: i64):
+    %next = arith.addi %before, %one : i64
+    %isMore = arith.cmpi slt, %next, %total : i64
+    cf.cond_br %isMore, ^other, ^last
+  ^other:
+    %flagSlot = llvm.getelementptr %running[%next] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %flag = llvm.load %flagSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isRunning = arith.cmpi ne, %flag, %none : i64
+    cf.cond_br %isRunning, ^done(%no : i1), ^later(%next : i64)
+  ^last:
+    %endingSlot = llvm.getelementptr %context[14] : (!llvm.ptr) -> !llvm.ptr, f64
+    %ending = llvm.load %endingSlot : !llvm.ptr -> f64
+    %now = func.call @strict_clock() : () -> f64
+    %isEarly = arith.cmpf olt, %now, %ending : f64
+    cf.cond_br %isEarly, ^done(%no : i1), ^end
+  ^end:
+    %following = arith.addf %now, %pause : f64
+    llvm.store %following, %endingSlot : f64, !llvm.ptr
+    cf.br ^done(%yes : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
+  // ToolOptions logs: the output of a tool is in its folder as <label>.log (or its line number) the moment it ends
+  llvm.mlir.global internal constant @strict_tool_log("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00.log\00") : !llvm.array<21 x i8>
+  llvm.mlir.global internal constant @strict_tool_slash("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00/\00") : !llvm.array<18 x i8>
+  llvm.mlir.global internal constant @strict_tool_unlogged("\12\00\00\00\00\00\00\00\12\00\00\00\00\00\00\00LogNotWritten: %s\0A\00") : !llvm.array<35 x i8>
+  func.func private @strict_tool_logged(%logs: f64, %title: f64, %result: f64) {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %logsWord = arith.bitcast %logs : f64 to i64
+    %isSet = arith.cmpi ne, %logsWord, %none : i64
+    cf.cond_br %isSet, ^named, ^done
+  ^named:
+    %length = func.call @strict_text_long(%logs) : (f64) -> f64
+    %hasFolder = arith.cmpf ogt, %length, %zero : f64
+    cf.cond_br %hasFolder, ^write, ^done
+  ^write:
+    %slashLengths = llvm.mlir.addressof @strict_tool_slash : !llvm.ptr
+    %slashText = llvm.getelementptr %slashLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %slash = func.call @strict_bits(%slashText) : (!llvm.ptr) -> f64
+    %endingLengths = llvm.mlir.addressof @strict_tool_log : !llvm.ptr
+    %endingText = llvm.getelementptr %endingLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %ending = func.call @strict_bits(%endingText) : (!llvm.ptr) -> f64
+    %placed = func.call @strict_text_concat(%logs, %slash) : (f64, f64) -> f64
+    %titled = func.call @strict_text_concat(%placed, %title) : (f64, f64) -> f64
+    %path = func.call @strict_text_concat(%titled, %ending) : (f64, f64) -> f64
+    %fields = func.call @strict_ptr(%result) : (f64) -> !llvm.ptr
+    %outputSlot = llvm.getelementptr %fields[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %output = llvm.load %outputSlot : !llvm.ptr -> f64
+    %errorSlot = llvm.getelementptr %fields[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %error = llvm.load %errorSlot : !llvm.ptr -> f64
+    %text = func.call @strict_text_concat(%output, %error) : (f64, f64) -> f64
+    %written = func.call @strict_file_writetext(%path, %text) : (f64, f64) -> f64
+    %isFailed = func.call @strict_is_failure(%written) : (f64) -> i1
+    cf.cond_br %isFailed, ^failed, ^done
+  ^failed:
+    %formatLengths = llvm.mlir.addressof @strict_tool_unlogged : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %pathText = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    func.call @strict_log(%format, %pathText) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_process_tools(%context: !llvm.ptr, %start: i64, %end: i64) -> f64 {
     %one = arith.constant 1 : i64
     %self = llvm.load %context : !llvm.ptr -> f64
@@ -23715,6 +23835,21 @@
     %threadShare = llvm.mlir.addressof @strict_tool_threads : !llvm.ptr
     %outerShare = llvm.load %threadShare : !llvm.ptr -> i64
     llvm.store %share, %threadShare : i64, !llvm.ptr
+    %none = arith.constant 0.0 : f64
+    %logsSlot = llvm.getelementptr %context[12] : (!llvm.ptr) -> !llvm.ptr, f64
+    %logs = llvm.load %logsSlot : !llvm.ptr -> f64
+    %freeSlot = llvm.getelementptr %context[13] : (!llvm.ptr) -> !llvm.ptr, f64
+    %free = llvm.load %freeSlot : !llvm.ptr -> f64
+    %isKeeping = arith.cmpf ogt, %free, %none : f64
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %running = llvm.load %runningSlot : !llvm.ptr -> !llvm.ptr
+    %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
+    %batch = arith.select %isKeeping, %contextBits, %zeroLim : i64
+    %batchSlot = llvm.mlir.addressof @strict_tool_batch : !llvm.ptr
+    %lineSlot = llvm.mlir.addressof @strict_tool_line : !llvm.ptr
+    %outerBatch = llvm.load %batchSlot : !llvm.ptr -> i64
+    %outerLine = llvm.load %lineSlot : !llvm.ptr -> i64
+    llvm.store %batch, %batchSlot : i64, !llvm.ptr
     cf.cond_br %hasLimit, ^claim, ^next(%start : i64)
   ^claim:
     %claimed = llvm.atomicrmw add %nextSlot, %one seq_cst : !llvm.ptr, i64
@@ -23726,17 +23861,53 @@
   ^exec(%itemIndex: i64):
     %at = arith.sitofp %itemIndex : i64 to f64
     %line = func.call @strict_list_get(%arguments, %at) : (f64, f64) -> f64
-    %begun = func.call @strict_clock() : () -> f64
-    %result = func.call @strict_process_runtool_in(%self, %name, %line, %seconds, %folder, %input) : (f64, f64, f64, f64, f64, f64) -> f64
+    %asked = func.call @strict_clock() : () -> f64
+    cf.cond_br %isKeeping, ^room, ^run
+  ^room:
+    %hasRoom = func.call @strict_tool_room(%context) : (!llvm.ptr) -> i1
+    cf.cond_br %hasRoom, ^run, ^full
+  ^full:
+    %asking = func.call @strict_clock() : () -> f64
+    %waited = arith.subf %asking, %asked : f64
+    %isLate = arith.cmpf oge, %waited, %seconds : f64
+    cf.cond_br %isLate, ^refused, ^pause
+  ^pause:
+    %moment = arith.constant 0.02 : f64
+    %paused = func.call @strict_process_wait(%self, %moment) : (f64, f64) -> f64
+    cf.br ^room
+  ^refused:
+    %shortCode = arith.constant 137.0 : f64
+    %shortLengths = llvm.mlir.addressof @strict_tool_short : !llvm.ptr
+    %shortText = llvm.getelementptr %shortLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %short = func.call @strict_bits(%shortText) : (!llvm.ptr) -> f64
+    %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
+    %unstarted = func.call @strict_process_result(%shortCode, %empty, %short, %none, %none) : (f64, f64, f64, f64, f64) -> f64
+    cf.br ^ended(%unstarted, %asked : f64, f64)
+  ^run:
+    %started = func.call @strict_clock() : () -> f64
+    %flagSlot = llvm.getelementptr %running[%itemIndex] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %itemIndex, %lineSlot : i64, !llvm.ptr
+    llvm.store %one, %flagSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    %ran = func.call @strict_process_runtool_in(%self, %name, %line, %seconds, %folder, %input) : (f64, f64, f64, f64, f64, f64) -> f64
+    llvm.store %zeroLim, %flagSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^ended(%ran, %started : f64, f64)
+  ^ended(%result: f64, %begun: f64):
     %slot = llvm.getelementptr %items[%itemIndex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%slot, %result) : (!llvm.ptr, f64) -> ()
     %isLabeled = arith.cmpf olt, %at, %labelCount : f64
-    cf.cond_br %isLabeled, ^label, ^following
+    cf.cond_br %isLabeled, ^label, ^unlabeled
+  ^unlabeled:
+    %numbered = func.call @strict_number_text(%at) : (f64) -> f64
+    func.call @strict_tool_logged(%logs, %numbered, %result) : (f64, f64, f64) -> ()
+    cf.br ^following
   ^label:
     %finished = func.call @strict_clock() : () -> f64
     %took = arith.subf %finished, %begun : f64
     %printed = llvm.call @strict_print_number(%buffer, %bufferSize, %format, %took) : (!llvm.ptr, i64, !llvm.ptr, f64) -> i32
     %label = func.call @strict_list_get(%labels, %at) : (f64, f64) -> f64
+    func.call @strict_tool_logged(%logs, %label, %result) : (f64, f64, f64) -> ()
     %labelText = func.call @strict_text_ptr(%label) : (f64) -> !llvm.ptr
     func.call @strict_log(%buffer, %labelText) : (!llvm.ptr, !llvm.ptr) -> ()
     cf.br ^following
@@ -23745,6 +23916,8 @@
     cf.cond_br %hasLimit, ^claim, ^next(%following : i64)
   ^done:
     llvm.store %outerShare, %threadShare : i64, !llvm.ptr
+    llvm.store %outerBatch, %batchSlot : i64, !llvm.ptr
+    llvm.store %outerLine, %lineSlot : i64, !llvm.ptr
     %passed = arith.constant 0.0 : f64
     return %passed : f64
   }

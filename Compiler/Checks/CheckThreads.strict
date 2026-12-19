@@ -20,8 +20,24 @@ constant Waves = (
 	"\tfor count",
 	"\t\t(Process.OperatingSystem is \"Windows\" then \"-n \" else \"-c \") + echoes + \" 127.0.0.1\""
 )
+constant Sharing = (
+	"has logger",
+	"Run(arguments Texts)",
+	"\tlogger.Log(arguments.Length > 0 then \"\" + Hold(arguments.First to Number) else \"\" + Ended)",
+	"Hold(gigabytes Number) Number",
+	"\tnumbers = Numbered(gigabytes * 125000000)",
+	"\tProcess.Wait(6)",
+	"\tnumbers(5) + numbers.Length",
+	"Numbered(count Number) Numbers",
+	"\tfor count",
+	"\t\tvalue * 1.5",
+	"Ended Number",
+	"\toptions = ToolOptions(20, free = GpuMemory.HostAvailable - 1500000000)",
+	"\tProcess.RunToolBatch(Process.Current.executable, (\"0.01\", \"4\"), options).Last.exitCode"
+)
 constant waveThreads = 18
 constant waves = "Waves"
+constant sharing = "Sharing"
 constant processors = "NUMBER_OF_PROCESSORS"
 constant Refused = "StrictThreadsMustBeOneToProcessors"
 constant buildSeconds = 60
@@ -31,15 +47,16 @@ constant threadsText = " threads "
 constant logicalText = " logical "
 constant hybridSample = "0-1"
 Run Number
-	Directory.Create(Folder)
 	Build("Threaded", Program)
 	Build(waves, Waves)
+	Build(sharing, Sharing)
 	CheckRefused("3x")
 	CheckTaken("2")
 	CheckTaken("3")
 	CheckHybridCap
 	CheckWaves
-	logger.Log("A STRICT_THREADS that is no number ends the program, and hybrid P-core cap keeps full wave threads")
+	CheckSharing
+	logger.Log("A wrong STRICT_THREADS ends the program, a hybrid cap keeps wave threads, low memory ends the last tool")
 	0
 Build(name Text, lines Texts) slow
 	File(Folder + "/" + name + ".strict").Write(lines)
@@ -70,6 +87,10 @@ CheckWaves slow
 	result = Start(waveThreads to Text, "", waves)
 	if result.Output.Trim is not "true"
 		return Error("BatchNotStartedAtOnce: " + result.exitCode + " " + result.Output + result.error)
+CheckSharing slow
+	result = Start("4", "", sharing)
+	if result.Output.Trim is not Process.OutOfMemoryExitCode to Text
+		return Error("ToolNotEndedForMemory: " + result.exitCode + " " + result.Output + result.error)
 Start(setting Text, hybrid Text, name = "Threaded") ProcessResult slow
 	if Process.OperatingSystem is not "Windows"
 		env = "STRICT_THREADS=" + setting + " STRICT_HYBRID_CPUS=" + hybrid + " "

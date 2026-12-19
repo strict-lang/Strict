@@ -1373,6 +1373,34 @@
     func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
     return %waited : i32
   }
+  // waits for the tool: 0 it ended, 1 its batch has less memory free than it keeps (strict_tool_crowded, asked four times
+  // a second), else the time is over
+  func.func private @strict_process_watched(%process: !llvm.ptr, %timeout: i32) -> i32 {
+    %none = arith.constant 0 : i64
+    %ended = arith.constant 0 : i32
+    %crowded = arith.constant 1 : i32
+    %over = arith.constant 258 : i32
+    %quarter = arith.constant 250 : i32
+    %batchSlot = llvm.mlir.addressof @strict_tool_batch : !llvm.ptr
+    %batch = llvm.load %batchSlot : !llvm.ptr -> i64
+    %isKeeping = arith.cmpi ne, %batch, %none : i64
+    %step = arith.select %isKeeping, %quarter, %timeout : i32
+    cf.br ^wait(%timeout : i32)
+  ^wait(%left: i32):
+    %slice = arith.minsi %left, %step : i32
+    %waited = func.call @strict_process_wait_handle(%process, %slice) : (!llvm.ptr, i32) -> i32
+    %isOpen = arith.cmpi eq, %waited, %over : i32
+    cf.cond_br %isOpen, ^open, ^done(%waited : i32)
+  ^open:
+    %rest = arith.subi %left, %slice : i32
+    %isOver = arith.cmpi sle, %rest, %ended : i32
+    cf.cond_br %isOver, ^done(%over : i32), ^ask
+  ^ask:
+    %isCrowded = func.call @strict_tool_crowded() : () -> i1
+    cf.cond_br %isCrowded, ^done(%crowded : i32), ^wait(%rest : i32)
+  ^done(%result: i32):
+    return %result : i32
+  }
   // the console input unless a ToolOptions input file waits for this tool (strict_tool_input)
   func.func private @strict_tool_stdin(%console: !llvm.ptr) -> !llvm.ptr {
     %none = arith.constant 0 : i64
@@ -1483,8 +1511,9 @@
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
     %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %waited = func.call @strict_process_wait_handle(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    %waited = func.call @strict_process_watched(%process, %timeout) : (!llvm.ptr, i32) -> i32
     %timedOut = arith.cmpi ne, %waited, %noFlags : i32
+    %isShort = arith.cmpi eq, %waited, %inherit : i32
     cf.cond_br %timedOut, ^kill, ^exited
   ^kill:
     %treeKilled = llvm.call @TerminateJobObject(%toolJob, %inherit) : (!llvm.ptr, i32) -> i32
@@ -1492,7 +1521,9 @@
     %drain = arith.constant 2000 : i32
     %ended = func.call @strict_process_wait_handle(%process, %drain) : (!llvm.ptr, i32) -> i32
     %timeoutCode = arith.constant 124.0 : f64
-    cf.br ^collect(%timeoutCode : f64)
+    %shortCode = arith.constant 137.0 : f64
+    %killedCode = arith.select %isShort, %shortCode, %timeoutCode : f64
+    cf.br ^collect(%killedCode : f64)
   ^exited:
     %codeSlot = llvm.alloca %count x i32 : (i64) -> !llvm.ptr
     %gotCode = llvm.call @GetExitCodeProcess(%process, %codeSlot) : (!llvm.ptr, !llvm.ptr) -> i32
@@ -1525,7 +1556,11 @@
     %timedOutTextLengths = llvm.mlir.addressof @strict_timed_out : !llvm.ptr
     %timedOutText = llvm.getelementptr %timedOutTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %timedOutMessage = func.call @strict_bits(%timedOutText) : (!llvm.ptr) -> f64
-    %message = arith.select %timedOut, %timedOutMessage, %reported : f64
+    %shortLengths = llvm.mlir.addressof @strict_tool_short : !llvm.ptr
+    %shortText = llvm.getelementptr %shortLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %shortMessage = func.call @strict_bits(%shortText) : (!llvm.ptr) -> f64
+    %killedMessage = arith.select %isShort, %shortMessage, %timedOutMessage : f64
+    %message = arith.select %timedOut, %killedMessage, %reported : f64
     %result = func.call @strict_process_result(%code, %written, %message, %wallSeconds, %processorSeconds) : (f64, f64, f64, f64, f64) -> f64
     return %result : f64
   }

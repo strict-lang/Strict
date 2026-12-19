@@ -15,7 +15,7 @@ constant deleting = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Delet
 constant Changing = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "Change", "None", "path"), 0, -1), Current, VmValue.None)
 constant Releasing = Invocation(InstructionEntry.Invoke(0, ("Strict/GpuMemory", "Trim", "None"), List(Number), -1), List(VmValue), VmValue.None)
 constant unsent = VmValue.OfError("OutputNotChanged")
-constant processKinds = ("Process", "Library", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict", "System")
+constant processKinds = ("Process", "Library", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict", "System", "GpuMemory")
 constant listings = ("ReadLines", "ReadBytes", "Files", "Directories")
 constant Kinds = ("File", "Directory", "Process", "Logger", "Strict", "Number", "Degrees", "Ratio", "Vector2", "Library", "Time", "Socket", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "System")
 constant fileEffects = ("File.Write", "File.Append", "File.Delete", "File.Rename", "File.WriteLines", "File.WriteBytes", "File.WriteText")
@@ -30,7 +30,6 @@ constant strictDirectory = "Strict/Directory"
 constant filesRead = "FilesRead"
 constant memoryUsed = "MemoryUsed"
 constant file = "File"
-constant gpuMemory = "GpuMemory"
 constant directory = "Directory"
 constant tokenizer = "Tokenizer"
 constant json = "Json"
@@ -64,8 +63,8 @@ Result VmValue
 		return VmValue.OfText(Read(call.MethodName))
 	if type is in processKinds
 		return type is "Library" then Foreign(call, List(TypeEntry)).Hosted else HostedProcess(call).Result
-	if type is in ("Socket", gpuMemory)
-		return type is gpuMemory or Socket.Output(call.Arguments(0).number) is not Error then VmValue.None else unsent
+	if type is "Socket"
+		return Socket.Output(call.Arguments(0).number) is not Error then VmValue.None else unsent
 	if type is not in (file, directory)
 		return type is in (json, "Regex", tokenizer) then Packaged else HostedMath(call).Measured
 	HostedText(call).IsText then HostedText(call).Result else call.MethodName is in listings then Entries else Stored

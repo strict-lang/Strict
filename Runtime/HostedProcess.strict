@@ -13,12 +13,15 @@ constant batching = Invocation(
 	(VmValue.OfText("missingStrictTool"), VmValue.OfList(List(VmValue))),
 	VmValue.None
 )
+constant Keeping = VmValue("Strict/ToolOptions", 0, "", (VmValue.OfNumber(9), VmValue.OfList(List(VmValue)), VmValue.OfNumber(2), VmValue.OfText("a"), VmValue.OfText("b"), VmValue.OfText("c"), VmValue.OfNumber(5)))
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))
 constant Sampling = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/Sampler", "IsTaken", "Strict/Boolean", "tick"), List(Number) + 0, -1), List(VmValue) + VmValue.OfNumber(-5), VmValue.None)
 constant rooting = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/FrameSlots", "Root", "Strict/List(VmValue)", "slots"), List(Number) + 0, -1), List(VmValue) + Frame.Listed(7), VmValue.None)
 constant Collecting = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Collect", "None"), List(Number), -1), List(VmValue), VmValue.None)
+constant available = Invocation(Collecting, entry = InstructionEntry(Collecting.entry, texts = ("Strict/GpuMemory", hostAvailable, "Strict/Number")))
+constant hostAvailable = "HostAvailable"
 constant wait = "Wait"
 constant runToolBatch = "RunToolBatch"
 constant start = "Start"
@@ -41,11 +44,19 @@ Result VmValue
 	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
 	if TypeEntry.ShortName(call.TypeName) is in Directed
 		return Direct
+	if TypeEntry.ShortName(call.TypeName) is "GpuMemory"
+		return Memory
 	if call.MethodName is in (start, "Launch")
 		return Spawned
 	if call.MethodName is in (wait, "Collect")
 		return Paused
 	call.MethodName is in ("RunTools", runToolBatch) then Ran else Hosted(call).Processed
+Memory VmValue
+	HostedProcess(available).Memory.number > 1000000
+	HostedProcess(Hosted.Releasing).Memory.kind is "None"
+	if call.MethodName is in (hostAvailable, "HostTotal")
+		return VmValue.OfNumber(call.MethodName is hostAvailable then GpuMemory.HostAvailable else GpuMemory.HostTotal)
+	VmValue.None
 Ran VmValue
 	HostedProcess(batching).Ran.items.Length is 0
 	lines = Hosted(call).TextsOf(call.Arguments(1))
@@ -54,11 +65,13 @@ Ran VmValue
 	WrapResults(isBatch then Process.RunToolBatch(name, lines, Limits) else Process.RunTools(name, lines, Seconds, Labels))
 Limits ToolOptions
 	HostedProcess(batching).Limits.limit is 0
+	HostedProcess(Invocation(batching, Arguments = batching.Arguments + Keeping)).Limits.free is 5
 	if call.Arguments.Length < 3
 		return ToolOptions
 	given = call.Arguments(2)
 	labels = Hosted(call).TextsOf(given.Member(1))
-	ToolOptions(given.Member(0).number, labels, given.Member(2).number, given.Member(3).text, given.Member(4).text)
+	placed = ToolOptions(given.Member(0).number, labels, folder = given.Member(3).text, input = given.Member(4).text)
+	ToolOptions(placed, limit = given.Member(2).number, logs = given.Member(5).text, free = given.Member(6).number)
 Evaluate(code Text, options ToolOptions) Text
 	HostedProcess(batching).Evaluate("Directory.Current", ToolOptions(folder = "Runtime")).EndsWith("Runtime")
 	HostedProcess(batching).Evaluate("Process.Input", ToolOptions(input = "piped")) is "piped"

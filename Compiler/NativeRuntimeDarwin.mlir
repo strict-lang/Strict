@@ -972,19 +972,35 @@
     cf.cond_br %hasEnded, ^exited, ^check(%waited : i32)
   ^check(%elapsed: i32):
     %timedOut = arith.cmpi sge, %elapsed, %limit : i32
-    cf.cond_br %timedOut, ^kill, ^sleep(%elapsed : i32)
-  ^sleep(%sleeping: i32):
-    %slept = llvm.call @usleep(%millisecond) : (i32) -> i32
-    %later = arith.addi %sleeping, %step : i32
-    cf.br ^wait(%later : i32)
-  ^kill:
-    %killed = llvm.call @kill(%child, %killSignal) : (i32, i32) -> i32
-    %reaped = llvm.call @wait4(%child, %status, %none, %usage) : (i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    cf.cond_br %timedOut, ^late, ^ask(%elapsed : i32)
+  ^late:
     %timeoutCode = arith.constant 124.0 : f64
     %timedOutTextLengths = llvm.mlir.addressof @strict_timed_out : !llvm.ptr
     %timedOutText = llvm.getelementptr %timedOutTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %timedOutMessage = func.call @strict_bits(%timedOutText) : (!llvm.ptr) -> f64
-    cf.br ^collect(%timeoutCode, %timedOutMessage, %step : f64, f64, i32)
+    cf.br ^kill(%timeoutCode, %timedOutMessage : f64, f64)
+  ^ask(%asked: i32):
+    %quarter = arith.constant 250 : i32
+    %part = arith.remsi %asked, %quarter : i32
+    %isQuarter = arith.cmpi eq, %part, %none : i32
+    cf.cond_br %isQuarter, ^memory(%asked : i32), ^sleep(%asked : i32)
+  ^memory(%measured: i32):
+    %isCrowded = func.call @strict_tool_crowded() : () -> i1
+    cf.cond_br %isCrowded, ^short, ^sleep(%measured : i32)
+  ^short:
+    %shortCode = arith.constant 137.0 : f64
+    %shortLengths = llvm.mlir.addressof @strict_tool_short : !llvm.ptr
+    %shortText = llvm.getelementptr %shortLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %shortMessage = func.call @strict_bits(%shortText) : (!llvm.ptr) -> f64
+    cf.br ^kill(%shortCode, %shortMessage : f64, f64)
+  ^sleep(%sleeping: i32):
+    %slept = llvm.call @usleep(%millisecond) : (i32) -> i32
+    %later = arith.addi %sleeping, %step : i32
+    cf.br ^wait(%later : i32)
+  ^kill(%killedCode: f64, %killedMessage: f64):
+    %killed = llvm.call @kill(%child, %killSignal) : (i32, i32) -> i32
+    %reaped = llvm.call @wait4(%child, %status, %none, %usage) : (i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    cf.br ^collect(%killedCode, %killedMessage, %step : f64, f64, i32)
   ^exited:
     %rawStatus = llvm.load %status : !llvm.ptr -> i32
     %eight = arith.constant 8 : i32

@@ -689,6 +689,13 @@
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
     return %empty : f64
   }
+  // a page runs no tools, so the input of one is written nowhere
+  func.func private @strict_temp_file() -> f64 {
+    %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
+    return %empty : f64
+  }
   func.func private @strict_text_of(%global: !llvm.ptr) -> f64 {
     %bits = func.call @strict_bits(%global) : (!llvm.ptr) -> f64
     return %bits : f64
