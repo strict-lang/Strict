@@ -1,4 +1,5 @@
 has raw Text
+constant carriageReturn = 13
 constant Escaped = JsonText("a\\\"b\\u0041\\u00e9\\ud83d\\ude00\\n")
 constant HexDigits = "0123456789abcdef"
 constant highSurrogate = 55296
@@ -56,3 +57,7 @@ Utf8(code Number) Text
 	Escaped.Utf8(8364).Bytes is (226, 130, 172)
 	Escaped.Utf8(128512).Bytes is (240, 159, 152, 128)
 	Character(code) to Text
+IsSpace(item Character) Boolean
+	JsonText.IsSpace(Character(" ")) and JsonText.IsSpace(Character("a")) is false
+	code = item.number
+	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is carriageReturn

@@ -8,7 +8,6 @@ constant openBrace = 123
 constant openBracket = 91
 constant CloseBrace = 125
 constant CloseBracket = 93
-constant carriageReturn = 13
 constant comma = 44
 Read(path Text) Json slow
 	Json.Read("Json/BatSkeleton.json").get("skeleton").get("width") to Number is 205.28
@@ -55,6 +54,10 @@ to Text
 	(Json("\"\\u00e9\\ud83d\\ude00\"") to Text).Bytes is (195, 169, 240, 159, 152, 128)
 	start = Skip(0)
 	text.StartsWith("\"", start) then Unquote(start) else text.Trim
+IsTrue Boolean
+	Bones("loop").IsTrue and Bones("missing").IsTrue is false and Json("false").IsTrue is false
+	Json(" true\n").IsTrue and Json("\"true\"").IsTrue is false
+	text.Trim is "true"
 to Number
 	Json(" 82 ") to Number is 82
 	text.Trim to Number
@@ -78,7 +81,7 @@ ValueEnd(start Number) Number
 	if text.StartsWith("\"", start) or text.StartsWith("{", start) or text.StartsWith("[", start)
 		return text.StartsWith("\"", start) then StringEnd(start) else BracketEnd(start)
 	mutable after = start
-	for as long as after < text.Length and IsSpace(text(after)) is false
+	for as long as after < text.Length and JsonText.IsSpace(text(after)) is false
 		code = text(after).number
 		if code is comma or code is CloseBrace or code is CloseBracket
 			return after
@@ -121,13 +124,9 @@ Skip(position Number) Number
 	Json(" \t\n1").Skip(0) is 3
 	Json("  ").Skip(0) is 2
 	mutable at = position
-	for as long as at < text.Length and IsSpace(text(at))
+	for as long as at < text.Length and JsonText.IsSpace(text(at))
 		at = at + 1
 	at
-IsSpace(item Character) Boolean
-	Json.IsSpace(Character(" ")) and Json.IsSpace(Character("a")) is false
-	code = item.number
-	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is carriageReturn
 Slice(start Number, finish Number) Json
 	Bones.Slice(11, 65).Elements.Length is 2
 	Json("[1").Slice(0, 3) to Text is "[1"

@@ -20,7 +20,7 @@ Issues List(ValidationIssue)
 		issues = issues + Numbers(code, value + 1)
 		for Texts(code)
 			if value is in seen
-				issues.Add(ValidationIssue(textRule, value + " is used again, name it with a constant", outer.value + 1))
+				issues.Add(ValidationIssue(textRule, Advise(value), outer.value + 1))
 			seen.Add(value)
 	issues
 ProductionLines Numbers
@@ -32,6 +32,11 @@ ProductionLines Numbers
 		if shape.IsMethodHeader(value)
 			found = found + Body(index, methods)
 	found
+Advise(text Text) Text
+	Plain.Advise("\"Tower\"") is "\"Tower\" is used again, name it with a constant"
+	Plain.Advise("\"true\"") is "\"true\" is used again, name it with a constant, the true of a Json is json(key).IsTrue"
+	advice = text + " is used again, name it with a constant"
+	text is "\"true\"" then advice + ", the true of a Json is json(key).IsTrue" else advice
 Texts(code Text) Texts
 	Plain.Texts("Play(\"Tower\") + \"ab\" + \"\"") is (List(Text) + "\"Tower\"")
 	for Tokenizer(code).Tokens
