@@ -10,6 +10,7 @@ constant pairConstructed = (InstructionEntry.Named(InstructionType.LoadVariableT
 constant Building = MethodEntry("Doubled", List(MemberEntry), "Strict/Math/Pairing", pairWritten + pairConstructed)
 constant Built = PairSlots(EmitFunction(List(TypeEntry) + Pairing, Pairing, Building), 3)
 constant Tripled = EmitFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Tripled", List(MemberEntry), "None", pairWritten + pairWritten(2)))
+constant Placing = PairSlots(Tripled, 3)
 constant Sample = PairSlots(KernelSamples.Pairs, 1)
 constant Rewrapped = PairSlots(
 	EmitFunction(
@@ -34,6 +35,7 @@ constant appendPacked = ("    %t3pk = func.call @strict_two_x(%t3pl) : (f64) -> 
 constant Appending = appendLoads + appendPacked
 constant sampleKinds = PackedKinds(Sample.function, Sample.position)
 constant zero = "%zero"
+constant constantIs = " = arith.constant "
 Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	sampleKinds.PairHelper(Reading, "Pairing", "X") is "strict_two_x"
 	Sample.Construct(Constructing, "Strict/Math/Pairing", Instances).Last is "    llvm.store %t1pp, %r1 : f64, !llvm.ptr"
@@ -77,8 +79,9 @@ IsBuiltArgument(entry InstructionEntry) Boolean
 Append(entry InstructionEntry, fallback SpanListing) Texts
 	Built.Append(Building.instructions(3), ItemLists(Built.function, 3)) is Appending
 	Text.Combine(Built.Append(Building.instructions(4), ItemLists(Built.function, 3))).IndexOf("_push_number(") > 0
-	Text.Combine(Sample.Append(Building.instructions(2), ItemLists(Sample.function, 1))).IndexOf("push(") > 0
+	Text.Combine(Sample.Append(Building.instructions(2), ItemLists(Sample.function, 1))).IndexOf("_put(") > 0
 	PairSlots(Built.function, 2).Append(Building.instructions(2), ItemLists(Built.function, 2)).Length is 5
+	Placing.Append(pairWritten(3), ItemLists(Tripled, 3)) is Placing.Place("listResult0", "%r1")
 	if entry.kind is not InstructionType.InvokeWriteToList or IsBuilt(entry.texts(0)) is false
 		return FlatSlots(function, position).Append(entry, fallback)
 	slot = "%v_" + entry.texts(0)
@@ -89,6 +92,21 @@ Append(entry InstructionEntry, fallback SpanListing) Texts
 	packed = IrText.Indent + temp + "pp = func.call @strict_two_packed(" + parts + ") : (f64, f64) -> f64"
 	loads = (function.Load(temp + "pl", slot), function.Load(temp + "pe", "%r" + entry.payload(0)))
 	loads + kept + packed + function.Store(temp + "pp", slot)
+Place(name Text, element Text) Texts
+	Placing.Place("listResult0", "%r1")(0) is "    %t3a = arith.constant 0x3FF0000000000000 : f64"
+	Placing.Place("listResult0", "%r1")(3) is "    %t3c = arith.constant 0x0000000000000000 : f64"
+	PairSlots(Tripled, 4).Place("listResult0", "%r1")(3) is "    %t4c = arith.constant 0x4008000000000000 : f64"
+	Sample.Place("listResult0", "%r1").Last.StartsWith("    %t1n = func.call @strict_list_put_number(")
+	PairSlots(Tripled, 4).Place("listResult0", "%r1").Last.StartsWith("    %t4n = func.call @strict_list_put_number(")
+	lists = ItemLists(function, position)
+	written = Write(name) + 1
+	index = IrText.Indent + lists.Temp("a") + constantIs + NumberFormats.Hex(written - 1) + IrText.OfF64
+	operands = (lists.Temp("l"), lists.Temp("e"), lists.Temp("a"))
+	loads = (index, function.Load(operands(0), IrText.ValuePrefix + name), function.Load(operands(1), element))
+	total = NumberFormats.Hex(written is Writes(name) then written else 0)
+	count = IrText.Indent + lists.Temp("c") + constantIs + total + IrText.OfF64
+	numbered = Memory(function, position).Call(lists.Temp("n"), "strict_list_put_number", operands + lists.Temp("c"))
+	loads + count + numbered
 Writes(name Text) Number
 	Built.Writes("listResult0") is 2
 	Built.Writes("numbers") is 0
@@ -134,7 +152,7 @@ Default(initial VmValue, slot Text, suffix Text) Texts
 	if initial.items.Length is not 2
 		return List(Text) + function.Store(zero, slot)
 	temp = "%t" + position + suffix
-	first = IrText.Indent + temp + "dx = arith.constant " + NumberFormats.Hex(initial.items.First.number) + IrText.OfF64
-	second = IrText.Indent + temp + "dy = arith.constant " + NumberFormats.Hex(initial.items.Last.number) + IrText.OfF64
+	first = IrText.Indent + temp + "dx" + constantIs + NumberFormats.Hex(initial.items.First.number) + IrText.OfF64
+	second = IrText.Indent + temp + "dy" + constantIs + NumberFormats.Hex(initial.items.Last.number) + IrText.OfF64
 	packed = IrText.Indent + temp + "dp = func.call @strict_two_packed(" + temp + "dx, " + temp + "dy) : (f64, f64) -> f64"
 	(first, second, packed, function.Store(temp + "dp", slot))

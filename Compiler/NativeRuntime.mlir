@@ -16410,6 +16410,52 @@
     return %added : f64
   }
   // strict_list_push of an element the compiler knows is a number: no reference or span to record
+  func.func private @strict_list_put(%list: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["noinline"]} {
+    %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %used = llvm.getelementptr %view[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    %index = llvm.load %used : !llvm.ptr -> f64
+    %items = llvm.getelementptr %view[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %at = arith.fptosi %index : f64 to i64
+    %slot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %element, %slot : f64, !llvm.ptr
+    %elementBits = arith.bitcast %element : f64 to i64
+    %target = func.call @strict_rc_target(%elementBits) : (i64) -> i64
+    %noTarget = arith.constant 0 : i64
+    %isReference = arith.cmpi ne, %target, %noTarget : i64
+    cf.cond_br %isReference, ^written, ^number
+  ^number:
+    %isSpan = func.call @strict_span_is(%elementBits) : (i64) -> i1
+    cf.cond_br %isSpan, ^spanned, ^stored
+  ^spanned:
+    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    cf.br ^stored
+  ^written:
+    func.call @strict_gc_written_in(%slot, %view) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^stored
+  ^stored:
+    %one = arith.constant 1.0 : f64
+    %next = arith.addf %index, %one : f64
+    llvm.store %next, %used : f64, !llvm.ptr
+    llvm.store %next, %view : f64, !llvm.ptr
+    return %list : f64
+  }
+  func.func private @strict_list_put_number(%list: f64, %element: f64, %index: f64, %count: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %items = llvm.getelementptr %view[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %at = arith.fptosi %index : f64 to i64
+    %slot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %element, %slot : f64, !llvm.ptr
+    %zero = arith.constant 0.0 : f64
+    %last = arith.cmpf ogt, %count, %zero : f64
+    cf.cond_br %last, ^counted, ^done
+  ^counted:
+    %used = llvm.getelementptr %view[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %count, %used : f64, !llvm.ptr
+    llvm.store %count, %view : f64, !llvm.ptr
+    return %list : f64
+  ^done:
+    return %list : f64
+  }
   func.func private @strict_list_push_number(%list: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64

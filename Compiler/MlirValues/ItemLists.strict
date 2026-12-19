@@ -35,6 +35,9 @@ constant llvmPtr = " : !llvm.ptr"
 constant cfCondBr = "    cf.cond_br "
 constant bbText = "  ^bb"
 constant zero = "%zero"
+constant push = "strict_list_push"
+constant pushNumber = "strict_list_push_number"
+constant listResult = "listResult"
 constant cfBrM = "    cf.br ^m"
 constant f64 = " : f64)"
 Temp(suffix Text) Text
@@ -135,7 +138,9 @@ Append(entry InstructionEntry) Texts
 	ItemLists(Listed, 3).Append(Steps(3)).Last is "    llvm.store %t3n, %v_numbers : f64, !llvm.ptr"
 	Text.Combine(ItemLists(Listed, 3).Append(Removal)).IndexOf("@strict_list_remove(") > 0
 	Text.Combine(ItemLists(Listed, 3).Append(pushing)).IndexOf("@strict_list_push(") > 0
-	Text.Combine(ItemLists(Listed, 3).Append(PairSlots.Building.instructions(2))).IndexOf("@strict_list_push(") > 0
+	Text.Combine(ItemLists(Listed, 3).Append(PairSlots.Building.instructions(2))).IndexOf("@strict_list_put(") > 0
+	if IsPlaced(entry)
+		return PairSlots(function, position).Place(entry.texts(0), "%r" + entry.payload(0))
 	name = IrText.ValuePrefix + entry.texts(0)
 	kinds = KindFacts(function)
 	elements = Layout(function).Represent(kinds.ElementKind(kinds.VariableKind(position, entry.texts(0))))
@@ -144,12 +149,21 @@ Append(entry InstructionEntry) Texts
 	added = Memory(function, position).Pass(Temp("n"), helper, (Temp("l"), Temp("e")), elements)
 	element = function.Load(Temp("e"), "%r" + entry.payload(0))
 	(function.Load(Temp("l"), name), element) + added + function.Store(Temp("n"), name)
+IsPlaced(entry InstructionEntry) Boolean
+	ItemLists(PairSlots.Built.function, 3).IsPlaced(PairSlots.Building.instructions(3))
+	ItemLists(PairSlots.Built.function, 3).IsPlaced(PairSlots.Building.instructions(4)) is false
+	ItemLists(StepFacts.Collecting, 2).IsPlaced(pushing) is false
+	isLiteral = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0).StartsWith(listResult)
+	isLiteral and Pusher(push, entry.texts(0)) is pushNumber
 Pusher(adder Text, name Text) Text
-	ItemLists(StepFacts.Collecting, 2).Pusher("strict_list_push", "forResult") is "strict_list_push_number"
-	ItemLists(Listed, 3).Pusher("strict_list_push", "forResult") is "strict_list_push"
+	ItemLists(StepFacts.Collecting, 2).Pusher(push, "forResult") is pushNumber
+	ItemLists(Listed, 3).Pusher(push, "forResult") is push
+	ItemLists(Listed, 3).Pusher(push, "listResult0") is "strict_list_put"
 	ItemLists(StepFacts.Collecting, 2).Pusher("strict_list_add", "forResult") is "strict_list_add"
 	isNumbers = Layout(function).Represent(KindFacts(function).VariableKind(position, name)) is "List(Number)"
-	adder is "strict_list_push" and isNumbers then "strict_list_push_number" else adder
+	if adder is not push
+		return adder
+	isNumbers then pushNumber else name.StartsWith(listResult) then "strict_list_put" else push
 EmitIndex(entry InstructionEntry) Texts
 	ItemLists(Listed, 2).EmitIndex(Steps(2)).Last is "    llvm.store %t2x, %r2 : f64, !llvm.ptr"
 	Text.Combine(hoisting.EmitIndex(hoisting.function.method.instructions(1))).IndexOf("@strict_hoisted_read(") > 0
