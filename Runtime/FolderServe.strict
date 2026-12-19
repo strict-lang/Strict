@@ -60,7 +60,8 @@ IsSingleBatch(pending Texts, root Text) Boolean slow
 RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
 	refuseFirst.code is 0 and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error
-	FolderServe(refuseRun).RunBatch(List(Text) + refuseFile, ".", true, List(Text)).code is 1
+	logger.Capture(true) is "" and FolderServe(refuseRun).RunBatch(List(Text) + refuseFile, ".", true, List(Text)).code is 1
+	logger.Capture(false).IndexOf("Go.strict") >= 0
 	refuseDepFirst.code is 0 and refuseDepFirst.inferred.decoded.Length is 1
 	File(refuseDepFile).Write("Two(extra Text) Number\n\tDep.Two(\"a\") is 2\n\t1 + extra.Length") is not Error
 	FolderServe(refuseDepHost).RunBatch(List(Text) + refuseUseFile, ".", true, List(Text)).code is 1

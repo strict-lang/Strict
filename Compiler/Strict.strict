@@ -178,7 +178,8 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Testing(("Missing.strict", ".")).code is 1
 	Strict.Testing(("Missing.strict", "."), Answer.Character).Types.Length is 0
 	refuseFirst.code is 0 and File(refuseDep).Write("Go Number\n\t2") is not Error
-	Strict.Testing((refuseMain, ".", "shown"), refuseFirst.Keep(".")).code is 1
+	logger.Capture(true) is "" and Strict.Testing((refuseMain, ".", "shown"), refuseFirst.Keep(".")).code is 1
+	logger.Capture(false).IndexOf("Main.strict") >= 0
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)

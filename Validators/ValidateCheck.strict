@@ -25,7 +25,9 @@ Run(folder Text, root Text) Number native
 	Directory.Create("obj/CheckAndTest") is not Error
 	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
 	File(smellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
+	logger.Capture(true) is ""
 	ValidateCheck.Run("obj/CheckAndTest", ".") is 2
+	logger.Capture(false).IndexOf("Smelly.strict") >= 0
 	parts = Parts(folder)
 	isSingle = folder.EndsWith(strictExtension) or parts.Length is 1 and Files(parts.First).Length <= 1
 	single = isSingle and parts.Length is 1 then Files(parts.First) else List(Text)

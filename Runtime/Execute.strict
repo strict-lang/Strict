@@ -185,7 +185,8 @@ Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute.Stale(List(Text) + staleRoll).Length is 1 and File(NamedFiles.Rerun(staleRoll)).Exists
 	logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 0
 	logger.Capture(false).IndexOf("Roll.strict, 1 test") >= 0
-	File(staleDep).Write("Go Number\n\t0") is not Error and Execute.Test(staleRoll, ".") is 1
+	File(staleDep).Write("Go Number\n\t0") is not Error and logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 1
+	logger.Capture(false).IndexOf("Roll.strict") >= 0
 	File(stalePlace).Write(placeSource) is not Error and Execute.Test(stalePlace, ".") is 0
 	Execute.Stale(List(Text) + stalePlace).Length is 0 and NamedFiles.IsRerun(stalePlace) is false
 	started = Process.Elapsed
