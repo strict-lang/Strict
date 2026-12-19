@@ -13,27 +13,16 @@ constant slashSlash = "\n// "
 constant toolsPartCache = "/Tools/PartCache"
 constant keyExtension = ".key"
 constant ownedExtension = ".owned"
-Open(stamp Text) slow
+Open slow
 	Directory.Create("obj/output/PartOpen") is not Error
-	PartCache("obj/output/PartOpen").Open("one") is not Error
-	File("obj/output/PartOpen/Tools/PartCache/stamp").ReadText is "one"
+	PartCache("obj/output/PartOpen").Open is not Error
 	File("obj/output/PartOpen/Tools/PartCache/old.o").Write("x".Bytes) is not Error
-	PartCache("obj/output/PartOpen").Open("two") is not Error
-	File("obj/output/PartOpen/Tools/PartCache/old.o").Exists is false
-	File("obj/output/PartOpen/Tools/PartCache/stamp").ReadText is "two"
-	PartCache("no/such").Open("x") is not Error
-	folder = root + toolsPartCache
-	if Directory.Exists(root) is false
-		return
-	Directory.Create(root + "/Tools")
-	Directory.Create(folder)
-	marker = File(folder + "/stamp")
-	if marker.Exists and marker.ReadText is stamp
-		return
-	if Directory.Delete(folder) is Error
-		return Error("PartCacheNotCleared")
-	Directory.Create(folder)
-	marker.Write(stamp)
+	PartCache("obj/output/PartOpen").Open is not Error
+	File("obj/output/PartOpen/Tools/PartCache/old.o").Exists
+	PartCache("no/such").Open is not Error
+	if Directory.Exists(root)
+		Directory.Create(root + "/Tools")
+		Directory.Create(root + toolsPartCache)
 Locate(stamp Text, key Text) Text
 	PartCache("o").Locate("s", "k").StartsWith("o/Tools/PartCache/")
 	PartCache("o").Locate("s", "k") is not PartCache("o").Locate("t", "k")
@@ -72,7 +61,7 @@ Expect(stamp Text, key Text) Text
 	bar = stamp.StartsWith("#") then stamp.IndexOf("|") else -1
 	bar > 0 then stamp.Substring(bar + 1) else LinkStamp.Digest(key)
 IsRecalled(part Text, stamp Text, key Text) Boolean slow
-	Directory.Create(Recall) is not Error and PartCache(Recall).Open("stamp") is not Error
+	Directory.Create(Recall) is not Error and PartCache(Recall).Open is not Error
 	File(Recall + "/hit.o").Write("ab".Bytes) is not Error
 	PartCache(Recall).Keep(Recall + "/hit", "stamp", "fa") is not Error
 	File(Recall + "/hit.o").Delete is not Error and PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fa")
@@ -82,7 +71,7 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	File(PartCache(Recall).Locate("stamp", "fa") + keyExtension).Write(LinkStamp.Digest("other")) is not Error
 	PartCache(Recall).IsRecalled(Recall + "/bad", "stamp", "fa") is false and File(Recall + "/bad.o").Exists is false
 	if stamp.StartsWith("#") is false
-		Open(stamp)
+		Open
 	located = FindPath(stamp, key)
 	if File(located + ".o").Exists is false or File(located + keyExtension).ReadText is not Expect(stamp, key)
 		return false
@@ -94,7 +83,7 @@ Keep(part Text, stamp Text, key Text) slow
 	File("obj/output/PartKeep/Tools/PartCache").Exists is false
 	if File(part + ".o").Exists is false
 		return
-	Open(stamp)
+	Open
 	located = Locate(stamp, key)
 	keyFile = File(located + keyExtension)
 	if File(located + ".o").Exists and keyFile.Exists and keyFile.ReadText is LinkStamp.Digest(key)
@@ -112,7 +101,7 @@ HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Directory.Files(Published + toolsPartCache, "*.o").Length is 1
 	stamp = Stamp(tools)
 	Trim(Limit)
-	Open(stamp)
+	Open
 	for Toolchain.Parts
 		part = base + "-" + value
 		isNew = File(part).Exists and IsFresh(part, since) and File(part + ownedExtension).Exists
@@ -180,6 +169,15 @@ Trim(limit Number) slow
 	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists
 	PartCache("obj/output/PartTrim").Trim(1) is not Error
 	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists is false
+	File("obj/output/PartTrim/Tools/PartCache/b.o").Exists
 	folder = root + toolsPartCache
-	if Directory.Exists(folder) and Directory.Files(folder, "*.o").Length > limit
-		Directory.Delete(folder)
+	files = Directory.Exists(folder) then Directory.Files(folder, "*.o") else List(Text)
+	if files.Length <= limit
+		return
+	for files.SortedBy(CollectTimes(files)).Slice(0, (files.Length / 2).Floor)
+		File(value).Delete
+		File(Path(value).RemoveExtension.text + keyExtension).Delete
+CollectTimes(files Texts) Numbers slow
+	PartCache.CollectTimes(List(Text) + "Any.strict").First > 0 and PartCache.CollectTimes(List(Text)).Length is 0
+	for files
+		File(value).Modified

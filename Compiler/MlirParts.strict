@@ -115,7 +115,7 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	Sample.Change("obj/output/Unsplit", "a").Length > 0
 	File("obj/output/Unsplit-0").Exists is false
 	if stamp is not ""
-		PartCache(root).Open(stamp)
+		PartCache(root).Open
 	pieces = Pieces
 	tags = MlirScan.PartTags(pieces, root, stamp, flags)
 	mutable changed = List(Mutable(Number))
@@ -145,7 +145,7 @@ Piece(index Number) Text
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
-	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(cacheDir).Open("parts") is not Error
+	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(cacheDir).Open is not Error
 	File(Zero + ".o").Write("ab".Bytes) is not Error
 	PartCache(cacheDir).Keep(Zero, "parts", "fa") is not Error
 	File(Zero + ".o").Delete is not Error
