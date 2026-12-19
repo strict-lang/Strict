@@ -22,11 +22,32 @@ Missing(script Text) Texts
 			value
 IsProvided(name Text, script Text) Boolean
 	WasmImports.IsProvided("go", "logo:1\ngo:2")
-	WasmImports.IsProvided("go", "\"go\":1") and WasmImports.IsProvided("go", "a={go,b}") is false
+	WasmImports.IsProvided("go", "\"go\":1") and WasmImports.IsProvided("go", "a={logo,b}") is false
+	WasmImports.IsProvided("go", "a={go,b}") and WasmImports.IsProvided("go", "a(1,go,2);a={b:c,go,$d:e}")
 	WasmImports.IsProvided("go", "_go:1") is false and WasmImports.IsProvided("go", "go:1") is false
 	for (" ", "\n", "\t", ",", "{", "\"")
 		if (value + name + (value is "\"" then "\":" else ":")) is in script
 			return true
+	IsShort("{" + name, script) or IsShort("," + name, script)
+IsShort(named Text, script Text) Boolean
+	WasmImports.IsShort(",go", "a={b:c,go}") and WasmImports.IsShort("{go", "a={b:c,go}") is false
+	WasmImports.IsShort(",go", "a(1,go,2)") is false and WasmImports.IsShort(",go", "a={b:1,gold}") is false
+	WasmImports.IsShort(",go", "a=b,go,c=d;e:f") is false
+	for script.Split(named)
+		if index > 0 and IsProperty(value)
+			return true
+	false
+IsProperty(after Text) Boolean
+	WasmImports.IsProperty("}") and WasmImports.IsProperty(",a,$b:c")
+	WasmImports.IsProperty(":a") is false and WasmImports.IsProperty(",a+b:c") is false
+	WasmImports.IsProperty("") is false
+	if after.StartsWith(",") is false and after.StartsWith("}") is false
+		return false
+	for after
+		if value is in ":}"
+			return true
+		if value is in "()[]{;=?.+-*/%&|<>!~^\"'`"
+			return false
 	false
 Names Texts
 	Small.Names is ("go", "stop")
