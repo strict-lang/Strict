@@ -74,6 +74,11 @@ Defer(lines Texts) Texts
 			claimed = claimed + Claim(index)
 		claimed.Add(value)
 	claimed
+Close(lines Texts) Texts
+	Returning.Close(Labeled) is Labeled + "  ^loop0childnext:"
+	Returning.Close(List(Text) + "x") is List(Text) + "x" and Returning.Close(List(Text)).Length is 0
+	isReturning = lines.Length > 0 and lines.Last.StartsWith(returnText)
+	isReturning then lines + (loop + position + "childnext:") else lines
 Starts(lines Texts) Numbers
 	Returning.Starts(Labeled) is (1) and Returning.Starts(List(Text) + "x").Length is 0
 	mutable block = 0

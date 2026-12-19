@@ -175,11 +175,11 @@ Iterated Texts
 	frame = LoopFrame(loops.function, loops.position)
 	bounds = entry.payload(1) is 1 then frame.RangeBounds(entry) else loops.CountBounds(entry)
 	reduce = ParallelReduce(function, position)
-	itemizer = ItemSpans(function, position).Itemizer
-	items = indent + Temp("ri") + funcCall + itemizer + "(" + Temp("rv") + ") : (f64) -> !llvm.ptr"
-	start = ParallelEarly(function, position).Start(items)
+	called = indent + Temp("ri") + funcCall + ItemSpans(function, position).Itemizer
+	early = ParallelEarly(function, position)
+	start = early.Start(called + "(" + Temp("rv") + ") : (f64) -> !llvm.ptr")
 	prefix = bounds + loops.Items + (reduce.IsActive then reduce.ChildStart else start) + Checked + loops.Current
-	body = ParallelEarly(function, position).Defer(Body)
+	body = early.Close(early.Defer(Body))
 	Deferred(function, position).Pack(Deferred(function, position).Version(prefix, prefix + body + Next))
 Checked Texts
 	Doubling.Checked.First is "  ^loop2child(%t2ki: i64):"
