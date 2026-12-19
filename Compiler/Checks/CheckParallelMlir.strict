@@ -105,13 +105,55 @@ constant recordRcParts = (
 	"~s%m77, %ap : i64, ~p\n%apb = ~cbits(%ap) : (~p) -> f64\n%vw1 = ~clist_add(%rl4, %apb) : (f64, f64) -> f64\n",
 	"~cpin(%vw1) : (f64) -> ()\nreturn %vw1 : f64\n}"
 )
+constant keptParts = (
+	"func.func private @test_kept_holder(%ls: f64) -> i64 {\n%vw = ~cptr(%ls) : (f64) -> ~p",
+	"%sl = ~g%vw[1] : (~p) -> ~p, f64\n%hb = ~l%sl : ~p -> f64\n%hp = ~cptr(%hb) : (f64) -> ~p",
+	"%ad = llvm.ptrtoint %hp : ~p to i64\nreturn %ad : i64\n}",
+	"func.func private @test_kept_asked(%lone: i1) -> (f64, i64, i1) {\n%c = ~a4.0 : f64\n%n = ~a0.0 : f64",
+	"%ls = ~clist_new(%c, %n) : (f64, f64) -> f64\n%h = func.call @test_kept_holder(%ls) : (f64) -> i64",
+	"%a = func.call @test_kept_again(%ls, %h, %lone) : (f64, i64, i1) -> i1",
+	"%b = func.call @test_kept_again(%ls, %h, %lone) : (f64, i64, i1) -> i1\n%r = arith.andi %a, %b : i1",
+	"return %ls, %h, %r : f64, i64, i1\n}",
+	"func.func private @test_kept_again(%ls: f64, %h: i64, %lone: i1) -> i1 {\ncf.cond_br %lone, ^l, ^m\n^l:",
+	"%a = ~clist_lone(%ls, %h) : (f64, i64) -> i1\nreturn %a : i1\n^m:\n%b = ~clist_mine_last(%h) : (i64) -> i1",
+	"return %b : i1\n}\nfunc.func private @test_kept_refused(%kept: i1, %again: i1, %bit: i64) -> i64 {",
+	"%y = ~atrue\n%n = arith.xori %again, %y : i1\n%ok = arith.andi %kept, %n : i1\n%z = ~a0 : i64",
+	"%r = arith.select %ok, %z, %bit : i64\nreturn %r : i64\n}\nfunc.func @test_kept(%st: ~p) -> i64 {",
+	"~cgc_init(%st) : (~p) -> ()\n~crc_counted() : () -> ()\n%in = ~mad@strict_pool_inside : ~p\n%z = ~a0 : i64",
+	"%o = ~a1 : i64\n%t = ~a2 : i64\n%f = ~a4 : i64\n%e = ~a8 : i64\n%x = ~a16 : i64\n%y = ~atrue\n%no = ~afalse",
+	"~s%o, %in : i64, ~p\n%p:3 = func.call @test_kept_asked(%y) : (i1) -> (f64, i64, i1)",
+	"~crc_pin(%p#1) : (i64) -> ()\n%pa = func.call @test_kept_again(%p#0, %p#1, %y) : (f64, i64, i1) -> i1",
+	"%pr = func.call @test_kept_refused(%p#2, %pa, %o) : (i1, i1, i64) -> i64",
+	"%c:3 = func.call @test_kept_asked(%y) : (i1) -> (f64, i64, i1)",
+	"%cl:5 = ~cgc_locate(%c#1) : (i64) -> (~p, i64, i64, i1, i1)",
+	"%cs = ~crc_counter(%cl#0, %cl#1, %cl#3) : (~p, i64, i1) -> ~p\n%co = ~a1 : i32\n~s%co, %cs : i32, ~p",
+	"%ca = func.call @test_kept_again(%c#0, %c#1, %y) : (f64, i64, i1) -> i1",
+	"%cr = func.call @test_kept_refused(%c#2, %ca, %t) : (i1, i1, i64) -> i64",
+	"%s:3 = func.call @test_kept_asked(%no) : (i1) -> (f64, i64, i1)\n~cgc_publish(%s#1) : (i64) -> ()",
+	"%sa = func.call @test_kept_again(%s#0, %s#1, %no) : (f64, i64, i1) -> i1",
+	"%sr = func.call @test_kept_refused(%s#2, %sa, %f) : (i1, i1, i64) -> i64",
+	"%j:3 = func.call @test_kept_asked(%no) : (i1) -> (f64, i64, i1)\n~s%t, %in : i64, ~p",
+	"%ja = func.call @test_kept_again(%j#0, %j#1, %no) : (f64, i64, i1) -> i1",
+	"%jr = func.call @test_kept_refused(%j#2, %ja, %e) : (i1, i1, i64) -> i64\n~s%o, %in : i64, ~p",
+	"%m:3 = func.call @test_kept_asked(%no) : (i1) -> (f64, i64, i1)\n~s%z, %in : i64, ~p",
+	"~cgc_run(%y) : (i1) -> ()\n~s%o, %in : i64, ~p",
+	"%ma = func.call @test_kept_again(%m#0, %m#1, %no) : (f64, i64, i1) -> i1",
+	"%mr = func.call @test_kept_refused(%m#2, %ma, %x) : (i1, i1, i64) -> i64\n%ep = ~mad@strict_gc_epoch : ~p",
+	"%e0 = ~l%ep : ~p -> i64\n~s%z, %in : i64, ~p\n%sz = ~a1024 : i64\n%ob = ~calloc(%sz) : (i64) -> ~p",
+	"%oa = llvm.ptrtoint %ob : ~p to i64\n%pm = ~a-65536 : i64\n%pg = arith.andi %oa, %pm : i64",
+	"~cgc_release_page(%pg) : (i64) -> ()\n%sw = ~a32 : i64\n%e1 = ~l%ep : ~p -> i64",
+	"%ee = arith.cmpi eq, %e0, %e1 : i64\n%er = func.call @test_kept_refused(%y, %ee, %sw) : (i1, i1, i64) -> i64",
+	"%r1 = arith.ori %pr, %cr : i64\n%r2 = arith.ori %sr, %jr : i64\n%r3 = arith.ori %mr, %er : i64",
+	"%r4 = arith.ori %r1, %r2 : i64\n%r5 = arith.ori %r3, %r4 : i64\nreturn %r5 : i64\n}"
+)
 constant survivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k : ~p -> i64\n%pr = arith.cmpi eq, %st, %aw : i64"
 constant szA1024I64O = "%sz = ~a1024 : i64\n%o = ~a1 : i64"
 constant tsMadStrictGc = "%ts = ~mad@strict_gc_top : ~p\n%tp = ~l%ts : ~p -> i64"
 constant mrArithCmpiUlt = "%mr = arith.cmpi ult, %i, %to : i64\ncf.cond_br %mr, ^al, ^dn\n^al:"
 All Text
 	CheckParallelMlir.All.Length > 0
-	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + m39
+	kept = m39 + "\n" + Text.Combine(keptParts, "\n")
+	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + kept
 	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @strict_").Replace("~a", "arith.constant ")
 	written = spelled.Replace("~g", "llvm.getelementptr ").Replace("~l", "llvm.load ").Replace("~s", "llvm.store ")
 	written.Replace("~mad", "llvm.mlir.addressof ")

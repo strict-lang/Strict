@@ -6703,6 +6703,14 @@
     %free = arith.muli %freeObjects, %objectSize : i64
     return %free : i64
   }
+  // counts collections and small pages given back: an answer about an object kept from before may be about another one
+  llvm.mlir.global internal @strict_gc_epoch(1 : i64) : i64
+  func.func private @strict_gc_epoch_next() {
+    %one = arith.constant 1 : i64
+    %slot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
+    %old = llvm.atomicrmw add %slot, %one acq_rel : !llvm.ptr, i64
+    return
+  }
   func.func private @strict_gc_page_kind(%page: i64, %kind: i64) {
     %shift = arith.constant 16 : i64
     %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
@@ -7052,6 +7060,7 @@
     return %crowding : i1
   }
   func.func private @strict_gc_release_page(%page: i64) {
+    func.call @strict_gc_epoch_next() : () -> ()
     func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -11972,6 +11981,7 @@
   ^deferred:
     return
   ^collect:
+    func.call @strict_gc_epoch_next() : () -> ()
     %pinnedLastSlot = llvm.mlir.addressof @strict_rc_pinned_last : !llvm.ptr
     llvm.store %zero, %pinnedLastSlot : i64, !llvm.ptr
     %spilled:2 = func.call @strict_registers_spilled() : () -> (i64, i64)
@@ -14951,6 +14961,132 @@
   ^done:
     return %zero : f64
   }
+  // the holder this thread asked for last: its address, the job, strict_gc_epoch, where its flags and its count are and
+  // where its object starts. An element added costs a compare instead of two page lookups, sharing, pinning or counting
+  // it is seen in the flags and the count, a collection or a small page given back starts a new epoch
+  llvm.mlir.global internal thread_local @strict_list_last(dense<0> : tensor<6xi64>) : !llvm.array<6 x i64>
+  func.func private @strict_list_last_flags(%holder: i64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %kept = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %lastHolder = llvm.load %kept : !llvm.ptr -> i64
+    %jobSlot = llvm.getelementptr %kept[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lastJob = llvm.load %jobSlot : !llvm.ptr -> i64
+    %epochSlot = llvm.getelementptr %kept[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lastEpoch = llvm.load %epochSlot : !llvm.ptr -> i64
+    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %job = llvm.load %insideSlot : !llvm.ptr -> i64
+    %currentSlot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
+    %epoch = llvm.load %currentSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %sameHolder = arith.cmpi eq, %lastHolder, %holder : i64
+    %sameJob = arith.cmpi eq, %lastJob, %job : i64
+    %sameEpoch = arith.cmpi eq, %lastEpoch, %epoch : i64
+    %sameTime = arith.andi %sameJob, %sameEpoch : i1
+    %same = arith.andi %sameHolder, %sameTime : i1
+    %flagsSlot = llvm.getelementptr %kept[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %flags = llvm.load %flagsSlot : !llvm.ptr -> i64
+    %none = arith.constant 0 : i64
+    %found = arith.select %same, %flags, %none : i64
+    %pointer = llvm.inttoptr %found : i64 to !llvm.ptr
+    return %pointer : !llvm.ptr
+  }
+  func.func private @strict_list_keep(%holder: i64) {
+    %located:5 = func.call @strict_gc_locate(%holder) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
+    %yes = arith.constant true
+    %isSmall = arith.xori %located#3, %yes : i1
+    %usable = arith.andi %found, %isSmall : i1
+    cf.cond_br %usable, ^keep, ^done
+  ^keep:
+    %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
+    %counter = func.call @strict_rc_counter(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
+    %flagsAddress = llvm.ptrtoint %flags : !llvm.ptr to i64
+    %counterAddress = llvm.ptrtoint %counter : !llvm.ptr to i64
+    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %job = llvm.load %insideSlot : !llvm.ptr -> i64
+    %currentSlot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
+    %epoch = llvm.load %currentSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %kept = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %jobSlot = llvm.getelementptr %kept[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %epochSlot = llvm.getelementptr %kept[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %flagsSlot = llvm.getelementptr %kept[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %counterSlot = llvm.getelementptr %kept[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %startSlot = llvm.getelementptr %kept[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %holder, %kept : i64, !llvm.ptr
+    llvm.store %job, %jobSlot : i64, !llvm.ptr
+    llvm.store %epoch, %epochSlot : i64, !llvm.ptr
+    llvm.store %flagsAddress, %flagsSlot : i64, !llvm.ptr
+    llvm.store %counterAddress, %counterSlot : i64, !llvm.ptr
+    llvm.store %located#1, %startSlot : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_list_mine_last(%holder: i64) -> i1 {
+    %flags = func.call @strict_list_last_flags(%holder) : (i64) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isKept = llvm.icmp "ne" %flags, %unset : !llvm.ptr
+    cf.cond_br %isKept, ^kept, ^ask
+  ^kept:
+    %value = llvm.load %flags atomic monotonic {alignment = 2 : i64} : !llvm.ptr -> i16
+    %sharedFlag = arith.constant 128 : i16
+    %shared = arith.andi %value, %sharedFlag : i16
+    %noFlags = arith.constant 0 : i16
+    %private = arith.cmpi eq, %shared, %noFlags : i16
+    return %private : i1
+  ^ask:
+    %mine = func.call @strict_gc_mine(%holder) : (i64) -> i1
+    cf.cond_br %mine, ^keep, ^done
+  ^keep:
+    func.call @strict_list_keep(%holder) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return %mine : i1
+  }
+  // a list only this thread holds and no object refers to
+  func.func private @strict_list_lone(%list: f64, %holder: i64) -> i1 {
+    %zero = arith.constant 0 : i64
+    %no = arith.constant false
+    %flags = func.call @strict_list_last_flags(%holder) : (i64) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isKept = llvm.icmp "ne" %flags, %unset : !llvm.ptr
+    cf.cond_br %isKept, ^start, ^ask
+  ^start:
+    %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %viewAddress = llvm.ptrtoint %view : !llvm.ptr to i64
+    %keptSlot = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %startSlot = llvm.getelementptr %keptSlot[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %keptStart = llvm.load %startSlot : !llvm.ptr -> i64
+    %isWhole = arith.cmpi eq, %keptStart, %viewAddress : i64
+    cf.cond_br %isWhole, ^kept, ^ask
+  ^kept:
+    %counterSlot = llvm.getelementptr %keptSlot[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %counterAddress = llvm.load %counterSlot : !llvm.ptr -> i64
+    %counter = llvm.inttoptr %counterAddress : i64 to !llvm.ptr
+    %count = llvm.load %counter : !llvm.ptr -> i32
+    %value = llvm.load %flags atomic monotonic {alignment = 2 : i64} : !llvm.ptr -> i16
+    %heldFlags = arith.constant 160 : i16
+    %held = arith.andi %value, %heldFlags : i16
+    %noFlags = arith.constant 0 : i16
+    %noCount = arith.constant 0 : i32
+    %unheld = arith.cmpi eq, %held, %noFlags : i16
+    %uncounted = arith.cmpi eq, %count, %noCount : i32
+    %alone = arith.andi %unheld, %uncounted : i1
+    return %alone : i1
+  ^ask:
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^mine, ^unshared
+  ^mine:
+    %mine = func.call @strict_gc_mine(%holder) : (i64) -> i1
+    cf.cond_br %mine, ^unshared, ^done(%no : i1)
+  ^unshared:
+    %lone = func.call @strict_rc_unshared(%list) : (f64) -> i1
+    cf.cond_br %lone, ^keep, ^done(%no : i1)
+  ^keep:
+    func.call @strict_list_keep(%holder) : (i64) -> ()
+    cf.br ^done(%lone : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   // inside a pool job other threads may hold the newest version of a list too: it only grows or changes in place when
   // this thread made its holder in this job
   func.func private @strict_list_mine(%list: f64, %newest: i1) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
@@ -14963,7 +15099,7 @@
     %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
     %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
     %holderAddress = llvm.ptrtoint %holder : !llvm.ptr to i64
-    %owned = func.call @strict_gc_mine(%holderAddress) : (i64) -> i1
+    %owned = func.call @strict_list_mine_last(%holderAddress) : (i64) -> i1
     cf.br ^done(%owned : i1)
   ^done(%mine: i1):
     return %mine : i1
@@ -15142,11 +15278,10 @@
     %usedslot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %used = llvm.load %usedslot : !llvm.ptr -> f64
     %newestVersion = arith.cmpf oeq, %length, %used : f64
-    %newest = func.call @strict_list_mine(%list, %newestVersion) : (f64, i1) -> i1
     %capacityslot = llvm.getelementptr %holder[2] : (!llvm.ptr) -> !llvm.ptr, f64
     %capacity = llvm.load %capacityslot : !llvm.ptr -> f64
     %growable = arith.cmpf ogt, %capacity, %nothing : f64
-    %inPlace = arith.andi %newest, %growable : i1
+    %inPlace = arith.andi %newestVersion, %growable : i1
     cf.cond_br %inPlace, ^check, ^other
   ^other:
     %isEmpty = arith.cmpf oeq, %length, %nothing : f64
@@ -15155,8 +15290,9 @@
     %filled = func.call @strict_list_first(%element) : (f64) -> f64
     return %filled : f64
   ^check:
-    %unshared = func.call @strict_rc_unshared(%list) : (f64) -> i1
-    cf.cond_br %unshared, ^grow, ^add
+    %holderWord = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %lone = func.call @strict_list_lone(%list, %holderWord) : (f64, i64) -> i1
+    cf.cond_br %lone, ^grow, ^other
   ^grow:
     %hasRoom = arith.cmpf olt, %used, %capacity : f64
     cf.cond_br %hasRoom, ^push, ^resize
