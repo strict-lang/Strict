@@ -7,7 +7,7 @@ Inputs Texts
 		if KernelChoice(function, position).IsDeviceList(value)
 			value
 Count Number
-	Formats(Guards.Shifted, 2).Count is 2
+	Formats(LoopGuards.Shifted, 2).Count is 2
 	Variants(Inputs.Length)
 Bits(name Text, format Number) Number
 	Sample.Bits("biases", 3) is 17

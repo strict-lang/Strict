@@ -105,8 +105,11 @@ Place(name Text, element Text) Texts
 	loads = (index, function.Load(operands(0), IrText.ValuePrefix + name), function.Load(operands(1), element))
 	total = NumberFormats.Hex(written is Writes(name) then written else 0)
 	count = IrText.Indent + lists.Temp("c") + constantIs + total + IrText.OfF64
-	numbered = Memory(function, position).Call(lists.Temp("n"), "strict_list_put_number", operands + lists.Temp("c"))
-	loads + count + numbered
+	put = MemoryEmission(function, position).Call(
+		lists.Temp("n"),
+		"strict_list_put_number",
+		operands + lists.Temp("c"))
+	loads + count + put
 Writes(name Text) Number
 	Built.Writes("listResult0") is 2
 	Built.Writes("numbers") is 0

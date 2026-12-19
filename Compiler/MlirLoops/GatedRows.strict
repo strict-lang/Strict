@@ -59,7 +59,7 @@ IsUp(at Number, call Number) Boolean
 Shift(register Number, before Number) Texts
 	Gating.Shift(26, 38) is ("weights", "rows")
 	Gating.Shift(4, 15).Length is 0
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	read = groups.Writer(register, before)
 	entry = function.method.instructions(read < 0 then position else read)
 	sum = read >= 0 and entry.kind is InstructionType.IndexCall then groups.Writer(entry.payload(1), read) else -1
@@ -119,7 +119,7 @@ Trace(register Number, before Number) Number
 	Gating.Trace(14, 24) is 15
 	inlining.Trace(41, 25) is 21
 	Gating.Trace(15, 23) is 18
-	writer = Groups(function, position).Writer(register, before)
+	writer = LoopGroups(function, position).Writer(register, before)
 	entry = function.method.instructions(writer)
 	if writer < 0 or entry.kind is not InstructionType.LoadVariableToRegister
 		return writer

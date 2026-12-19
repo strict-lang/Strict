@@ -97,7 +97,7 @@ Operate(entry InstructionEntry) Texts
 	result = names.Temp("c")
 	kinds = KindFacts(function)
 	element = Layout(function).Represent(kinds.ElementKind(kinds.KindOf(position, entry.payload(1))))
-	call = Memory(function, position).Pass(result, Helper(entry), Operands(entry), element)
+	call = MemoryEmission(function, position).Pass(result, Helper(entry), Operands(entry), element)
 	left = function.Load(names.Temp("a"), "%r" + entry.payload(1))
 	right = RightOperand(entry, StepEntry(function, position).IsList(entry.payload(2)))
 	(List(Text) + left + right) + Seeding(entry) + call + function.Store(result, "%r" + entry.payload(3))
@@ -111,5 +111,5 @@ RightOperand(entry InstructionEntry, isList Boolean) Texts
 	helper = isList then "strict_list_texts" else "strict_number_text"
 	names = Temps(position)
 	raw = function.Load(names.Temp(needsTexts then "br" else "b"), "%r" + entry.payload(2))
-	converted = Memory(function, position).Call(names.Temp("b"), helper, List(Text) + names.Temp("br"))
+	converted = MemoryEmission(function, position).Call(names.Temp("b"), helper, List(Text) + names.Temp("br"))
 	needsTexts then (raw, converted) else List(Text) + raw

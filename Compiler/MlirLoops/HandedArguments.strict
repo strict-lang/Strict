@@ -1,7 +1,7 @@
 has function EmitFunction
 has position Number
-constant Built = Handed(KernelSamples.Shapes, 1)
-constant Area = Handed(KernelSamples.Shapes, 2)
+constant Built = HandedArguments(KernelSamples.Shapes, 1)
+constant Area = HandedArguments(KernelSamples.Shapes, 2)
 constant Stored = " : f64, !llvm.ptr"
 constant hand = "hand"
 Reader Number
@@ -24,7 +24,7 @@ IsPlain(at Number) Boolean
 IsReference Boolean
 	Built.IsReference
 	Area.IsReference is false
-	Handed(PairSlots.Rewrapped.function, 0).IsReference is false
+	HandedArguments(PairSlots.Rewrapped.function, 0).IsReference is false
 	Layout(function).Represent(KindFacts(function).WrittenKind(position)) is not in ("Number", "Boolean", "Pair")
 Wrap(emitted Texts) Texts
 	Built.Wrap(List(Text)).Last is "    llvm.store volatile %t1hand, %handed1 : f64, !llvm.ptr"
@@ -47,8 +47,9 @@ Writers Numbers
 	mutable writers = List(Mutable(Number))
 	for LoadReuse(steps).Reads(steps(position))
 		writer = facts.Writer(position, value)
-		if writer >= 0 and steps(writer).kind is InstructionType.Invoke and Handed(function, writer).Reader is position
-			writers.Add(writer)
+		if writer >= 0 and steps(writer).kind is InstructionType.Invoke
+			if HandedArguments(function, writer).Reader is position
+				writers.Add(writer)
 	writers
 Reload(writer Number) Texts
 	Area.Reload(1).Last is "    llvm.store %t2hand1, %r1 : f64, !llvm.ptr"
@@ -59,7 +60,7 @@ Slots Texts
 	Built.Slots.First is "    %handed1 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
-		if value.kind is InstructionType.Invoke and Handed(function, index).Reader >= 0
+		if value.kind is InstructionType.Invoke and HandedArguments(function, index).Reader >= 0
 			for function.Slot("%handed" + index)
 				lines.Add(value)
 	lines

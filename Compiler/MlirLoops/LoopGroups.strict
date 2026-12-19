@@ -22,18 +22,18 @@ constant scaledSquared = (InstructionEntry.Named(InstructionType.LoadVariableToR
 constant scaledDoubled = (InstructionEntry.LoadNumber(4, 2), InstructionEntry.Binary(InstructionType.Multiply, (3, 4, 5)), InstructionEntry.Return(5))
 constant Scaled = MethodEntry("Scaled", GpuNumberSamples.Squared.parameters, "Strict/Number", scaledLoads + scaledSquared + scaledDoubled)
 constant Grouped = TypeEntry("Strict/Grouped", List(MemberEntry), (Normed, GpuNumberSamples.Squared, Scaled))
-constant Norming = Groups(EmitFunction(List(TypeEntry) + Grouped, Grouped, Normed), 2)
+constant Norming = LoopGroups(EmitFunction(List(TypeEntry) + Grouped, Grouped, Normed), 2)
 constant scaledCall = InstructionEntry.Invoke(9, ("Strict/Grouped", "Scaled", "Strict/Number", "input", "start", "size"), (1, 7, 8), -1)
-constant Wrapping = Groups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + scaledCall + Normed.instructions.Slice(12, 5))), 2)
+constant Wrapping = LoopGroups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + scaledCall + Normed.instructions.Slice(12, 5))), 2)
 constant withinStored = (InstructionEntry.Binary(InstructionType.Modulo, (2, 3, 4)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "within"))
 constant withinSubtracted = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "within"), InstructionEntry.Binary(InstructionType.Subtract, (2, 6, 7)))
 constant alignedCode = Normed.instructions.Slice(0, 6) + withinStored + withinSubtracted + Normed.instructions.Slice(10, 7)
-constant Aligning = Groups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = alignedCode)), 2)
-constant Ranging = Groups(EmitFunction(Aligning.function, method = MethodEntry(Normed, instructions = alignedCode.Slice(0, 2) + InstructionEntry.LoopBegin(0, 1) + alignedCode.Slice(3, 14))), 2)
+constant Aligning = LoopGroups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = alignedCode)), 2)
+constant Ranging = LoopGroups(EmitFunction(Aligning.function, method = MethodEntry(Normed, instructions = alignedCode.Slice(0, 2) + InstructionEntry.LoopBegin(0, 1) + alignedCode.Slice(3, 14))), 2)
 constant normedCall = InstructionEntry.Invoke(3, ("Strict/Grouped", "Normed", "Strict/List(Number)", "input", "size", "count"), (0, 1, 2), -1)
 constant Delegated = MethodEntry(Scaled, instructions = Scaled.instructions.Slice(0, 3) + normedCall + Scaled.instructions.Slice(4, 3))
 constant unsized = InstructionEntry.Invoke(10, squaredCall(0).texts, (1, 8, 8), -1)
-constant Twice = Groups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + unsized + Normed.instructions.Slice(11, 6))), 2)
+constant Twice = LoopGroups(EmitFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + unsized + Normed.instructions.Slice(11, 6))), 2)
 constant batchWithin = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 10, "within")
 constant batchInput = InstructionEntry(InstructionType.IndexCall, "input", (11, 10, -1))
 constant batchScaled = InstructionEntry.Binary(InstructionType.Multiply, (9, 11, 12))
@@ -42,7 +42,7 @@ constant batchTail = (batchWithin, batchInput, batchScaled, batchWritten) + Norm
 constant BatchSample = EmitFunction(Aligning.function, method = MethodEntry(Normed, instructions = alignedCode.Slice(0, 13) + batchTail), Float = "f32", Guarded = 2, Group = 11)
 Call Number
 	Norming.Call is 11 and Twice.Call is -1
-	Groups(GpuLayerSamples.Layering, 2).Call is -1
+	LoopGroups(GpuLayerSamples.Layering, 2).Call is -1
 	if StepEntry(function, position).Collection is not ""
 		return Number.NotFound
 	mutable found = -1

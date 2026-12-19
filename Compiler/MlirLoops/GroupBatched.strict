@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-constant Sample = GroupBatched(Groups.BatchSample, 2)
+constant Sample = GroupBatched(LoopGroups.BatchSample, 2)
 constant quadSetup = ("  ^quadEntry:", "    %batchZero = arith.constant 0 : i64", "    %quadShift = arith.constant 2 : i64", "    %batchActive = arith.constant 4 : i64", "    %quadStep = arith.shli %lanes, %quadShift : i64")
 constant quadCheck = ("    %quadRest = arith.remui %group, %quadStep : i64", "    %isQuad = arith.cmpi eq, %quadRest, %batchZero : i64", "    cf.cond_br %isQuad, ^quadHead, ^body(%atFirst : i64)")
 constant Guard = quadSetup + quadCheck

@@ -13,7 +13,7 @@ IsFailing Boolean
 	FloatValues(StepFacts.Doubling, 2).IsFailing is false
 	Text.Combine(GpuEmit.Kernels(Squaring.function)).IndexOf("_gpu2s(") > 0
 	Text.Combine(GpuEmit.Kernels(Squaring.function)).IndexOf("_gpu2(") is -1
-	Guards(EmitFunction(Squaring.function, Guarded = 2), 2).Named.First.IndexOf("(\"\00") > 0
+	LoopGuards(EmitFunction(Squaring.function, Guarded = 2), 2).Named.First.IndexOf("(\"\00") > 0
 	Fails(function, position + 1, function.method.LoopEndOf(position), 0)
 Fails(inspected EmitFunction, first Number, limit Number, depth Number) Boolean
 	Squaring.Fails(Squaring.function, 3, 7, 0)

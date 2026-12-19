@@ -5,7 +5,7 @@ constant Doubling = DeviceEmit(StepFacts.Doubling, 2)
 constant Twice = DeviceEmit(StepFacts.Twicing, 0)
 constant Layering = DeviceEmit(GpuLayerSamples.Layering, 2)
 constant Summing = DeviceEmit(EmitFunction(GpuLayerSamples.Layering.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed), 0)
-constant Exact = DeviceEmit(Guards.Shifted, 2)
+constant Exact = DeviceEmit(LoopGuards.Shifted, 2)
 constant Gated = DeviceEmit(
 	EmitFunction(
 		Doubling.function.types,
@@ -35,12 +35,12 @@ Kernel Texts
 	Doubling.Kernel(1) is "    %one = arith.constant 1 : i64"
 	Doubling.Kernel.Last is "  }"
 	Doubling.Kernel.First is DoublingHeader
-	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("@strict_device_group_lanes(%group)") > 0
+	Text.Combine(DeviceEmit(LoopGroups.Norming.function, 2).Kernel).IndexOf("@strict_device_group_lanes(%group)") > 0
 	Text.Combine(Doubling.Kernel).IndexOf("func.call @Rows_Twice_1_device(") > 0
 	Layering.Kernel.First.IndexOf("%f_biases_b: i64, %results: i64) attributes") > 0
 	Text.Combine(DeviceEmit(EmitFunction(Doubling.function, Float = "f32"), 2).Kernel).IndexOf("i32 to f32") > 0
 	Text.Combine(Exact.Kernel).IndexOf("^generic") is -1
-	call = Groups(function, position).Call
+	call = LoopGroups(function, position).Call
 	if function.Group < 0 and call >= 0
 		return DeviceEmit(EmitFunction(function, Group = call), position, Format).Kernel
 	name = KernelName(function, position, Format).Name

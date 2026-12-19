@@ -120,7 +120,7 @@ EmitIndex(entry InstructionEntry, fallback ItemLists) Texts
 		return FlatSlots(function, position).Fetch(entry, fallback)
 	temp = "%t" + position
 	loads = (function.Load(temp + "l", "%v_" + entry.texts(0)), function.Load(temp + "i", "%r" + entry.payload(1)))
-	call = Memory(function, position).Call(temp + "x", "strict_two_at", (temp + "l", temp + "i"))
+	call = MemoryEmission(function, position).Call(temp + "x", "strict_two_at", (temp + "l", temp + "i"))
 	loads + call + function.Store(temp + "x", "%r" + entry.payload(0))
 Helper(written Text, converted Text) Text
 	movedKinds.Expect(InstructionEntry.Return(2), 2, "List(Number)") is "Pairing"

@@ -151,11 +151,11 @@ Literal(text Text, slot Text, suffix Text) Texts
 	ConstantPool(TextOps.Joined, 1, "@dA_b").Literal("b", "%s", "d0").First.IndexOf(" @dA_b ") > 0
 	if text is not "" and named is "" and IsConstant is false
 		return List(Text) + function.Unsupport("Text constant")
-	Address(text, "", suffix) + function.Store(Memory(function, position).Temp(suffix + "xf"), slot)
+	Address(text, "", suffix) + function.Store(MemoryEmission(function, position).Temp(suffix + "xf"), slot)
 Address(text Text, symbol Text, suffix Text) Texts
 	ConstantPool(TextOps.Joined, 0).Address("a", "_2", "e").First.IndexOf("@cShape_Run_0_0_2 ") > 0
 	ConstantPool(TextOps.Joined, 0).Address("a", "_2", "e").Last.IndexOf("exf = func.call @strict_text_constant(") > 0
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	name = text is "" then "@strict_empty_text" else Base + symbol
 	address = IrText.Indent + memory.Temp(suffix + "c") + " = llvm.mlir.addressof " + name + " : !llvm.ptr"
 	made = " = func.call @strict_text_constant(" + memory.Temp(suffix + "c") + ") : (!llvm.ptr) -> f64"

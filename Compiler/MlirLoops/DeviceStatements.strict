@@ -87,8 +87,8 @@ Failed Texts
 	Reading.Failed(1) is "    %d6f = arith.constant 1 : i64"
 	Reading.Failed(2) is "    llvm.store %d6f, %failed : i64, !llvm.ptr"
 	Reading.Failed.Last is "    cf.br ^d6done"
-	DeviceStatements(Guards.Shifted, 6).Emitted(16).StartsWith("    %d6 = func.call @strict_device_floats(")
-	DeviceStatements(Guards.Shifted, 6).Emitted(16).EndsWith("(%d6d, %d6b, %d6k) : (!llvm.ptr, i64, i64) -> f32")
+	DeviceStatements(LoopGuards.Shifted, 6).Emitted(16).StartsWith("    %d6 = func.call @strict_device_floats(")
+	DeviceStatements(LoopGuards.Shifted, 6).Emitted(16).EndsWith("(%d6d, %d6b, %d6k) : (!llvm.ptr, i64, i64) -> f32")
 	DeviceStatements(Summed, 9).Emitted(2) is "    %d9 = arith.addf %d9a, %d9b fastmath<contract> : f64"
 	Multiplying.Emitted(0) is "    %d2a = llvm.load %r0 : !llvm.ptr -> f64"
 	Multiplying.Emitted(1) is "    %d2b = llvm.load %r1 : !llvm.ptr -> f64"
@@ -98,7 +98,7 @@ Failed Texts
 	(dText + at + "fail:", one, TypeOps.Integer.Store(Temp("f"), "%failed"), cfBrD + at + doneText)
 Read(list Text, target Text) Texts
 	Reading.Read("%v_input", "%r4").Last is "  ^d6done:"
-	DeviceStatements(Guards.Shifted, 6).Read("%v_numbers", "%r4")(3).IndexOf("strict_device_floats") > 0
+	DeviceStatements(LoopGuards.Shifted, 6).Read("%v_numbers", "%r4")(3).IndexOf("strict_device_floats") > 0
 	Reading.Emitted(11) is "  ^d6read:"
 	Reading.Emitted(12) is "    %d6d = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
 	Reading.Emitted(13) is "    %d6b = llvm.load %v_input_b : !llvm.ptr -> i64"
@@ -108,7 +108,7 @@ Read(list Text, target Text) Texts
 	read = (bits, TypeOps(function.Float).Read(Temp(""), operands))
 	guarded = " = func.call @strict_device_floats(" + Temp("d") + ", " + Temp("b") + ", " + Temp("k") + ")"
 	single = (bits, IrText.Indent + Temp("") + guarded + " : (!llvm.ptr, i64, i64) -> f32")
-	loaded = Guards(function, function.Guarded).IsSingle(at) then single else read
+	loaded = LoopGuards(function, function.Guarded).IsSingle(at) then single else read
 	done = (cfBrD + at + doneText, dText + at + "done:")
 	((dText + at + "read:", data) + loaded + FeedLoops(function, at).Store(Temp(""), target)) + done
 Calculate(entry InstructionEntry) Texts

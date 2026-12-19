@@ -17,7 +17,7 @@ IsPlain Boolean
 	instruction = StepEntry(function, position)
 	if instruction.Collection is not "" or instruction.IsCollecting is false or function.Group >= 0
 		return false
-	Groups(function, position).Call < 0 and IsFloat
+	LoopGroups(function, position).Call < 0 and IsFloat
 IsFloat Boolean
 	BatchCheck(PlaceSpans.Singles, 2).IsFloat
 	BatchCheck(PlaceSpans.Eights, 2).IsFloat is false
@@ -45,7 +45,7 @@ IsRead(at Number, entry InstructionEntry) Boolean
 	free = entry.texts(0) is in GpuCheck(function, position).Free
 	flat and free and FeedLoops(function, at).IsFeeding(at, entry.payload(0)) is false
 IsGrouped Boolean
-	BatchCheck(Groups.BatchSample, 2).IsGrouped
+	BatchCheck(LoopGroups.BatchSample, 2).IsGrouped
 	BatchCheck(LoopSamples.SinglePaired, 2).IsGrouped is false
 	if function.Group < 0 or function.Guarded is not position or function.Float is not IrText.F32
 		return false

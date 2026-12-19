@@ -44,7 +44,7 @@ Load(entry InstructionEntry) Texts
 	compared = IrText.Indent + Temp("n") + " = arith.cmpf oeq, " + Temp("") + ", %zero : f64"
 	branch = "    cf.cond_br " + Temp("n") + ", " + missing + ", ^bb" + position + "set"
 	error = IrText.Indent + Temp("e") + " = func.call @strict_member_unset() : () -> f64"
-	traced = Memory(function, position).Trace(Temp("e"), Temp("tr"), "strict_trace_checked")
+	traced = MemoryEmission(function, position).Trace(Temp("e"), Temp("tr"), "strict_trace_checked")
 	left = Checks(function, position).Left(InstructionEntry.Return(0), Temp("tr"))
 	copied + (compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
 Binary(entry InstructionEntry) Texts

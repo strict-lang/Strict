@@ -75,7 +75,7 @@ Row(register Number, before Number) Texts
 	Summing.Row(4, 15) is ("weights", "rows")
 	Summing.Row(12, 15).Length is 0
 	Grouped.Row(24, 13).Length is 0 and Varied.Row(4, 43).Length is 0
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	writer = groups.Writer(register, before)
 	read = function.method.instructions(writer)
 	if writer < 0 or read.kind is not InstructionType.IndexCall
@@ -92,7 +92,7 @@ EmitRange(at Number) Texts
 	sum = function.method.instructions(at)
 	if at < 0 or sum.kind is not InstructionType.Add
 		return List(Text)
-	modulo = EmitIndex(Groups(function, position).Writer(sum.payload(2), at), InstructionType.Modulo)
+	modulo = EmitIndex(LoopGroups(function, position).Writer(sum.payload(2), at), InstructionType.Modulo)
 	bases = Base(sum.payload(1), at, modulo)
 	modulo is "" or bases is "" then List(Text) else (modulo, bases)
 Base(register Number, before Number, rows Text) Text
@@ -100,7 +100,7 @@ Base(register Number, before Number, rows Text) Text
 	Grouped.Base(24, 13, "width") is ""
 	Grouped.Base(99, 12, "") is ""
 	Grouped.Base(23, 12, "") is ""
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	writer = groups.Writer(register, before)
 	read = function.method.instructions(writer)
 	if writer < 0 or read.kind is not InstructionType.IndexCall
@@ -111,7 +111,7 @@ Start(register Number, before Number) Texts
 	Summing.Start(4, 15).Length is 0
 	Varied.Start(12, 38).Length is 0 and Varied.Start(12, 40).Length is 0
 	Varied.Start(12, 41).Length is 0
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	writer = groups.Writer(register, before)
 	product = function.method.instructions(writer)
 	if writer < 0 or product.kind is not InstructionType.Multiply
@@ -128,7 +128,7 @@ Floor(at Number) Number
 		return Number.NotFound
 	if floor.texts(1) is not "Floor"
 		return Number.NotFound
-	Groups(function, position).Writer(PayloadDecoder(floor).Instance, at)
+	LoopGroups(function, position).Writer(PayloadDecoder(floor).Instance, at)
 EmitFloor(at Number) Text
 	Summing.EmitFloor(12) is "rows"
 	Summing.EmitFloor(11) is ""
@@ -145,7 +145,7 @@ EmitTile(at Number) Text
 	divide = function.method.instructions(quotient)
 	if quotient < 0 or divide.kind is not InstructionType.Divide
 		return ""
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	tile = groups.Writer(divide.payload(2), quotient)
 	tiles = function.method.instructions(tile)
 	isTile = tile >= 0 and tiles.payload is (divide.payload(2), 1, Tile)
@@ -165,7 +165,7 @@ Variable(register Number, before Number) Text
 	Summing.Variable(12, 15) is ""
 	Summing.Variable(99, 4) is ""
 	Summing.Variable(4, 15) is ""
-	writer = Groups(function, position).Writer(register, before)
+	writer = LoopGroups(function, position).Writer(register, before)
 	entry = function.method.instructions(writer)
 	writer >= 0 and entry.kind is InstructionType.LoadVariableToRegister then entry.texts(0) else ""
 IsConstant(register Number, before Number, number Number) Boolean
@@ -173,7 +173,7 @@ IsConstant(register Number, before Number, number Number) Boolean
 	Summing.IsConstant(4, 15, 0) is false
 	Summing.IsConstant(5, 7, 0) is false
 	Summing.IsConstant(5, 15, 1) is false
-	writer = Groups(function, position).Writer(register, before)
+	writer = LoopGroups(function, position).Writer(register, before)
 	entry = function.method.instructions(writer)
 	isLoad = writer >= 0 and entry.kind is InstructionType.LoadConstantToRegister
 	isLoad and entry.payload is InstructionEntry.LoadNumber(register, number).payload

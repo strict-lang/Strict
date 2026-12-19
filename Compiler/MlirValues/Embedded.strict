@@ -133,7 +133,7 @@ Read(owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
 	Text.Combine(Instances(Boxer, 0).Unpacked).IndexOf("%t-1selfp[2]") > 0
 	Text.Combine(AutoMethods(Boxer).Function(Boxed)).IndexOf("%p[2]") > 0
 	offset = Offset(owner, member.Name)
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	IsInline(owner, member) then memory.Address(base, offset, suffix) else memory.Load(base, offset, suffix)
 Copy(source Text, destination Text, typeName Text) Texts
 	Sample.Copy("%a", "%s", "Strict/Outer")(1) is "    %an = arith.constant 16 : i64"
@@ -151,7 +151,7 @@ Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 Inline(type TypeEntry, base Text, prefix Text, creating Texts) Texts
 	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("%b[2]") > 0
 	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	instances = Instances(function, position, creating + type.Name)
 	mutable lines = List(Text)
 	for Traits(function.types).Order(type)

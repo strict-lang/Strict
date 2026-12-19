@@ -90,10 +90,10 @@ Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @memcmp(i64)\n  llvm.call @memcmp(%a)") is "  llvm.call @strict_c_memcmp(%a)"
 	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
-	WebBuild.Patch(Entry.Return) is exiting + Entry.Return
+	WebBuild.Patch(ProgramEntry.Return) is exiting + ProgramEntry.Return
 	WebBuild.Patch(poolStarted + "\n" + threadTotal) is "arith.constant 0 : i64\narith.constant 1 : i64"
 	WebBuild.Patch(forking) is "arith.constant true"
-	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
+	WebBuild.Patch(ProgramEntry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
 	for mlir.Lines
 		if Declare(value) is not in Sizes
@@ -104,7 +104,7 @@ Patch(mlir Text) Text
 	alone = sized.Replace(poolStarted, "arith.constant 0 : i64").Replace(threadTotal, "arith.constant 1 : i64")
 	forked = alone.Replace(forking, "arith.constant true")
 	started = forked.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
-	started.Replace(Entry.Return, exiting + Entry.Return)
+	started.Replace(ProgramEntry.Return, exiting + ProgramEntry.Return)
 Declare(line Text) Text
 	WebBuild.Declare("  llvm.func @malloc(i64) -> !llvm.ptr") is "malloc"
 	WebBuild.Declare("    %a = llvm.call @malloc(%b)") is ""

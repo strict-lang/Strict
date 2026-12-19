@@ -47,4 +47,4 @@ Fill(filler Text) Texts
 	parallel = ParallelEmit(function, position)
 	finisher = KernelChoice(function, position).IsFiltering then "strict_list_filtered" else filler
 	arguments = (parallel.Temp("pl"), parallel.Temp("n"))
-	List(Text) + Memory(function, position).Call(parallel.Temp("pz"), finisher, arguments)
+	List(Text) + MemoryEmission(function, position).Call(parallel.Temp("pz"), finisher, arguments)

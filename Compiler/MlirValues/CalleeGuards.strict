@@ -2,12 +2,12 @@ has function EmitFunction
 has at Number
 constant shiftOrigins = OriginTrace(LoopSamples.Shifted, 2)
 FreeNumbers Texts
-	CalleeGuards(Guards.Shifted, 2).FreeNumbers is ("offset")
+	CalleeGuards(LoopGuards.Shifted, 2).FreeNumbers is ("offset")
 	for GpuCheck(function, at).Free
 		if KindFacts(function).VariableKind(at, value) is "Number"
 			value
 Sites(candidates Texts, depth Number) Texts
-	CalleeGuards(Guards.Shifted, 6).Sites(List(Text), 0).Length is 0
+	CalleeGuards(LoopGuards.Shifted, 6).Sites(List(Text), 0).Length is 0
 	if depth > 2 or candidates.Length is 0
 		return List(Text)
 	args = PayloadDecoder(function.method.instructions(at)).Arguments
@@ -17,7 +17,7 @@ Sites(candidates Texts, depth Number) Texts
 		names = names + Resolve(value, args, SubSites(sub, candidates, depth))
 	names
 Resolve(sub EmitFunction, args Numbers, used Texts) Texts
-	CalleeGuards(Guards.Shifted, 6).Resolve(Guards.Shifted, List(Number), List(Text)) is List(Text)
+	CalleeGuards(LoopGuards.Shifted, 6).Resolve(LoopGuards.Shifted, List(Number), List(Text)) is List(Text)
 	origins = OriginTrace(function, at)
 	mutable result = List(Text)
 	for used
@@ -26,7 +26,7 @@ Resolve(sub EmitFunction, args Numbers, used Texts) Texts
 		result = result + origins.Whole(found)
 	result
 SubSites(sub EmitFunction, candidates Texts, depth Number) Texts
-	CalleeGuards(Guards.Shifted, 6).SubSites(Guards.Shifted, List(Text), 0) is ("offset")
+	CalleeGuards(LoopGuards.Shifted, 6).SubSites(LoopGuards.Shifted, List(Text), 0) is ("offset")
 	subOrigins = OriginTrace(sub, 0)
 	mutable names = List(Text)
 	for sub.method.instructions
@@ -37,7 +37,7 @@ SubSites(sub EmitFunction, candidates Texts, depth Number) Texts
 			names = names + CalleeGuards(sub, index).Sites(PassedNames(sub, index, candidates), depth + 1)
 	names
 PassedNames(caller EmitFunction, callPos Number, candidates Texts) Texts
-	CalleeGuards(Guards.Shifted, 6).PassedNames(DeviceEmit.Doubling.function, 4, List(Text)).Length is 0
+	CalleeGuards(LoopGuards.Shifted, 6).PassedNames(DeviceEmit.Doubling.function, 4, List(Text)).Length is 0
 	entry = caller.method.instructions(callPos)
 	if entry.kind is not InstructionType.Invoke
 		return candidates
@@ -46,17 +46,17 @@ PassedNames(caller EmitFunction, callPos Number, candidates Texts) Texts
 	members = sub.Length is 0 then candidates else Filter(candidates, sub.First.method.ParameterNames)
 	members + PassedArgs(args, sub, OriginTrace(caller, callPos))
 Filter(candidates Texts, params Texts) Texts
-	CalleeGuards(Guards.Shifted, 6).Filter(("a", "b"), List(Text) + "a") is List(Text) + "b"
+	CalleeGuards(LoopGuards.Shifted, 6).Filter(("a", "b"), List(Text) + "a") is List(Text) + "b"
 	for candidates
 		if value is not in params
 			value
 PassedArgs(args Numbers, sub List(EmitFunction), origins OriginTrace) Texts
-	CalleeGuards(Guards.Shifted, 6).PassedArgs(List(Number), List(EmitFunction), shiftOrigins).Length is 0
+	CalleeGuards(LoopGuards.Shifted, 6).PassedArgs(List(Number), List(EmitFunction), shiftOrigins).Length is 0
 	for args
 		if sub.Length > 0 and index < sub.First.method.parameters.Length and origins.IsWhole("%r" + value)
 			sub.First.method.parameters(index).Name
 WithWhole(callee EmitFunction) EmitFunction
-	CalleeGuards(DeviceEmit.Doubling.function, 4).WithWhole(Guards.Shifted).Whole.Length is 0
+	CalleeGuards(DeviceEmit.Doubling.function, 4).WithWhole(LoopGuards.Shifted).Whole.Length is 0
 	entry = function.method.instructions(at)
 	if entry.kind is not InstructionType.Invoke or function.Guarded < 0 and function.Whole.Length is 0
 		return callee
@@ -65,17 +65,17 @@ WithWhole(callee EmitFunction) EmitFunction
 	combined = (owned + WholeArguments(PayloadDecoder(entry).Arguments, callee, OriginTrace(function, at))).Unique
 	combined.Length is 0 then callee else EmitFunction(callee, Whole = combined)
 WholeMembers(allowed Texts, callee EmitFunction) Texts
-	CalleeGuards(Guards.Shifted, 6).WholeMembers(List(Text) + "offset", Guards.Shifted).Length is 0
+	CalleeGuards(LoopGuards.Shifted, 6).WholeMembers(List(Text) + "offset", LoopGuards.Shifted).Length is 0
 	for allowed
 		if value is in DeviceMembers(callee).Names
 			value
 WholeArguments(args Numbers, callee EmitFunction, origins OriginTrace) Texts
-	CalleeGuards(Guards.Shifted, 6).WholeArguments(List(Number), Guards.Shifted, shiftOrigins).Length is 0
+	CalleeGuards(LoopGuards.Shifted, 6).WholeArguments(List(Number), LoopGuards.Shifted, shiftOrigins).Length is 0
 	for callee.method.parameters
 		if index < args.Length and origins.IsWhole("%r" + args(index))
 			value.Name
 Parameters Texts
-	CalleeGuards(Guards.Shifted, 2).Parameters is ("offset")
+	CalleeGuards(LoopGuards.Shifted, 2).Parameters is ("offset")
 	mutable names = List(Mutable(Text))
 	candidates = FreeNumbers
 	for Range(at + 1, function.method.LoopEndOf(at))

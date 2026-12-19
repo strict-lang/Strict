@@ -18,7 +18,7 @@ constant unreached = Dictionary((Reaching + "Rows_Doubled_1", 0))
 constant Devices = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Doubler), 2)
 constant Reader = rowsLoop + StepFacts.FileExists + doubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
 constant slowLoop = Cost(EmitFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
-constant Normed = Groups.Norming.function
+constant Normed = LoopGroups.Norming.function
 constant Norming = Cost(Normed, 2)
 Threshold Number
 	slowLoop.Threshold is Doubling.Threshold
@@ -44,7 +44,7 @@ Iteration Number
 	Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading), 2).Iteration is 20002
 	Norming.Iteration < Norming.Sum(Normed, 3, Normed.method.LoopEndOf(2), 0)
 	total = Sum(function, position + 1, function.method.LoopEndOf(position), 0)
-	kept = Groups(function, position).Call
+	kept = LoopGroups(function, position).Call
 	kept < 0 then total else total - Call(function, kept, 0) + Native
 Sum(inspected EmitFunction, first Number, last Number, depth Number) Number
 	Doubling.Sum(Doubling.function, 3, 6, 0) is 8

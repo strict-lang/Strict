@@ -40,8 +40,8 @@ constant Attended = TypeEntry(
 	List(MethodEntry) + Merging
 )
 constant Ending = ("    %isTensored = arith.cmpf une, %tensored, %zero : f64", "    cf.cond_br %isTensored, ^tensored, ^computed", "  ^tensored:", "    return %tensored : f64", "  ^computed:")
-constant Attending = Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, Merging))
-constant rotating = Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, MethodEntry("Rotated", List(MemberEntry), "Strict/List(Number)", Merging.instructions(1))))
+constant Attending = TensorEmission(EmitFunction(List(TypeEntry) + Attended, Attended, Merging))
+constant rotating = TensorEmission(EmitFunction(List(TypeEntry) + Attended, Attended, MethodEntry("Rotated", List(MemberEntry), "Strict/List(Number)", Merging.instructions(1))))
 constant leftLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "left"), InstructionEntry.LoopBegin(0, -1))
 constant Multiplied = TypeEntry(
 	"Strict/Products",
@@ -53,9 +53,9 @@ constant Multiplied = TypeEntry(
 	),
 	List(MethodEntry) + MethodEntry("Multiplied", List(MemberEntry), "Strict/List(Number)", leftLoop + valueCollected)
 )
-constant Multiplying = Tensors(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Multiplied.methods.First))
+constant Multiplying = TensorEmission(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Multiplied.methods.First))
 constant softmaxShares = TypeCodegen("Strict/Softmax", ("Shares(scores Numbers, width Number) Numbers", "\tfor scores.Length", "\t\tscores(index) / width"), ValueCodegen.NoTypes, List(Text)).Entry
-constant softmaxing = Tensors(EmitFunction(List(TypeEntry), TypeEntry("Strict/Softmax", List(MemberEntry), List(MethodEntry)), softmaxShares.methods.First))
+constant softmaxing = TensorEmission(EmitFunction(List(TypeEntry), TypeEntry("Strict/Softmax", List(MemberEntry), List(MethodEntry)), softmaxShares.methods.First))
 constant softmax = "Softmax"
 constant scores = "scores"
 constant width = "width"
@@ -67,10 +67,10 @@ constant rotated = "Rotated"
 Kind Text
 	Attending.Kind is attention
 	Multiplying.Kind is products
-	Tensors(GpuLayerSamples.Layering).Kind is ""
+	TensorEmission(GpuLayerSamples.Layering).Kind is ""
 	softmaxing.Kind is softmax
-	Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, Multiplying.function.method)).Kind is ""
-	Tensors(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Merging)).Kind is "" and rotating.Kind is ""
+	TensorEmission(EmitFunction(List(TypeEntry) + Attended, Attended, Multiplying.function.method)).Kind is ""
+	TensorEmission(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Merging)).Kind is "" and rotating.Kind is ""
 	stored = Traits(function.types).StoredNames(function.type)
 	if function.method.parameters.Length > 0
 		return IsSoftmax then softmax else ""
@@ -99,8 +99,8 @@ Describe(stored Texts, members List(Texts), kinds Texts) Text
 IsSoftmax Boolean
 	softmaxing.IsSoftmax
 	Multiplying.IsSoftmax is false
-	Tensors(EmitFunction(List(TypeEntry), Multiplied, softmaxing.function.method)).IsSoftmax is false
-	Tensors(EmitFunction(List(TypeEntry), softmaxing.function.type, TypeEntry.ToNumber)).IsSoftmax is false
+	TensorEmission(EmitFunction(List(TypeEntry), Multiplied, softmaxing.function.method)).IsSoftmax is false
+	TensorEmission(EmitFunction(List(TypeEntry), softmaxing.function.type, TypeEntry.ToNumber)).IsSoftmax is false
 	isShares = function.type.JustName is softmax and function.method.Name is "Shares"
 	isShares and function.Parameters is ("value", scores, width)
 IsInvoked(name Text) Boolean
@@ -113,7 +113,7 @@ IsInvoked(name Text) Boolean
 	false
 IsComputed Boolean
 	Attending.IsComputed
-	Tensors(EmitFunction.Counter).IsComputed is false
+	TensorEmission(EmitFunction.Counter).IsComputed is false
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and GpuCheck(function, index).IsGpu
 			return true
@@ -121,7 +121,7 @@ IsComputed Boolean
 Prologue Texts
 	Attending.Prologue.Length is 20
 	"    cf.cond_br %isTensored, ^tensored, ^computed" is in Multiplying.Prologue
-	Tensors(GpuLayerSamples.Layering).Prologue.Length is 0
+	TensorEmission(GpuLayerSamples.Layering).Prologue.Length is 0
 	softmaxing.Prologue(3).EndsWith("@strict_gpu_softmax(%tensorPtx, %tensor0, %tensor1) : (!llvm.ptr, f64, f64) -> f64")
 	kind = Kind
 	kind is "" or IsComputed is false then List(Text) else Loads(kind) + Call(kind)
@@ -152,8 +152,8 @@ Members(kind Text) Texts
 Marker(kind Text) Text
 	Attending.Marker(products) is "@strict_gpu_products("
 	Attending.Members(softmax) is (scores, width) and Multiplying.Detect(sylvesters) is ""
-	Tensors(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(Convolutions) is convolution
-	Tensors(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(productions) is ""
+	TensorEmission(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(Convolutions) is convolution
+	TensorEmission(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(productions) is ""
 	strictGpu + kind.Lower + "("
 Used(program Text) Texts
 	Attending.Used("x @strict_gpu_products(y") is (products)

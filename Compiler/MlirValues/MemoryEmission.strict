@@ -1,13 +1,13 @@
 has function EmitFunction
 has position Number
-constant Sample = Memory(EmitFunction.Counter, 3)
+constant Sample = MemoryEmission(EmitFunction.Counter, 3)
 constant equated = ("strict_list_find", "strict_list_has", "strict_list_count", "strict_list_remove", "strict_list_removed", "strict_list_without")
 constant Counted = "    func.call @strict_rc_object(%p, %z) : (!llvm.ptr, i64) -> ()"
 constant comparing = "(f64, f64) -> f64"
 constant Pair = TypeEntry("Strict/Pair", (MemberEntry("first", "Strict/Number", List(InstructionEntry), false), MemberEntry("rest", "Strict/List(Number)", List(InstructionEntry), false)), List(MethodEntry))
 constant Box = TypeEntry("Strict/Box", List(MemberEntry) + MemberEntry("values", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
-constant Boxing = Memory(EmitFunction(List(TypeEntry) + Box, Box, MethodEntry("Run", List(MemberEntry) + MemberEntry("box", "Strict/Box", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
-constant Pairing = Memory(EmitFunction(List(TypeEntry) + Pair, Pair, MethodEntry("Run", List(MemberEntry) + MemberEntry("pair", "Strict/Pair", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
+constant Boxing = MemoryEmission(EmitFunction(List(TypeEntry) + Box, Box, MethodEntry("Run", List(MemberEntry) + MemberEntry("box", "Strict/Box", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
+constant Pairing = MemoryEmission(EmitFunction(List(TypeEntry) + Pair, Pair, MethodEntry("Run", List(MemberEntry) + MemberEntry("pair", "Strict/Pair", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
 constant llvmPtrF64 = ") : (!llvm.ptr) -> f64"
 constant funcCall = " = func.call @"
 constant f64 = ") -> f64"
@@ -79,7 +79,9 @@ Trace(operand Text, result Text, helper Text) Texts
 Line(line Number) Text
 	Sample.Line(0) is "    %t3twl = arith.constant 200000000 : i64"
 	Sample.Line(9) is "    %t3twl = arith.constant 100000009 : i64"
-	Memory(EmitFunction(Calls.Shapes, method = Globals.Lined), 0).Line(7) is "    %t0twl = arith.constant 100000002 : i64"
+	MemoryEmission(
+		EmitFunction(Calls.Shapes, method = Globals.Lined),
+		0).Line(7) is "    %t0twl = arith.constant 100000002 : i64"
 	shown = line is 0 then unknownLine else relativeLine + line - function.FirstLine
 	IrText.Indent + Temp(twl) + arithConstant + shown + IrText.OfI64
 Member(path Text) Numbers

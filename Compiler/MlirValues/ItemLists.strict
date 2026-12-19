@@ -82,7 +82,7 @@ Build(literal VmValue, suffix Text) Texts
 	ItemLists(Literals, 0).Cache(List(Text), "%x", "pin").Index("    func.call @pin(%x) : (f64) -> ()") is 7
 	ItemLists(Listed, 0).Build(Pair, "").Last.IndexOf("%t0e1l = func.call @strict_list_add(%t0e0l, %t0e1xf)") > 0
 	Text.Combine(ItemLists(Listed, 0).Build(Pair, "")).Length is 469
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	mutable lines = Creat(literal.items.Length, suffix)
 	mutable current = Temp(suffix + "l")
 	for literal.items
@@ -111,7 +111,7 @@ Creat(count Number, suffix Text) Texts
 	Text.Combine(ItemLists(Listed, 0).Literal(VmValue.OfList(List(VmValue)), "%v_a", "")).Length is 97
 	ItemLists(PairSlots.Built.function, 0).Literal(VmValue.OfList(List(VmValue)), "%v_listResult0", "")(0).Length is 53
 	ItemLists(PairSlots.Built.function, 0).Literal(VmValue.OfList(List(VmValue)), "%v_listResult0", "").Length is 1
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	if count is 0
 		return List(Text) + memory.Call(Temp(suffix + "l"), "strict_list_empty", List(Text))
 	size = NumberFormats.Hex(count + 4)
@@ -146,7 +146,7 @@ Append(entry InstructionEntry) Texts
 	elements = Layout(function).Represent(kinds.ElementKind(kinds.VariableKind(position, entry.texts(0))))
 	adder = Dying(function, position).Adder(entry.texts(0))
 	helper = entry.kind is InstructionType.InvokeRemove then "strict_list_remove" else Pusher(adder, entry.texts(0))
-	added = Memory(function, position).Pass(Temp("n"), helper, (Temp("l"), Temp("e")), elements)
+	added = MemoryEmission(function, position).Pass(Temp("n"), helper, (Temp("l"), Temp("e")), elements)
 	element = function.Load(Temp("e"), "%r" + entry.payload(0))
 	(function.Load(Temp("l"), name), element) + added + function.Store(Temp("n"), name)
 IsPlaced(entry InstructionEntry) Boolean
@@ -170,7 +170,7 @@ EmitIndex(entry InstructionEntry) Texts
 	Text.Combine(Lettered.EmitIndex(letterRead(1))).IndexOf("text_read(") > 0
 	isText = Layout(function).Represent(KindFacts(function).VariableKind(position, entry.texts(0))) is TypeName.Text
 	helper = isText then "strict_text_read" else "strict_list_read"
-	access = Memory(function, position).Call(Temp("x"), helper, (Temp("l"), Temp("i"), Temp("nb")))
+	access = MemoryEmission(function, position).Call(Temp("x"), helper, (Temp("l"), Temp("i"), Temp("nb")))
 	loads = (function.Load(Temp("l"), "%v_" + entry.texts(0)), function.Load(Temp("i"), "%r" + entry.payload(1)))
 	stored = function.Store(Temp("x"), "%r" + entry.payload(0))
 	list = ParameterSlots(function).Fix(entry.texts(0))
@@ -202,7 +202,7 @@ ElementStore(entry InstructionEntry) Texts
 	loads = Target(parts(0)) + indexed + function.Load(Temp("e"), "%r" + entry.payload(0))
 	isVersioned = entry.payload.Length > 2
 	helper = isVersioned then "strict_list_write" else "strict_list_set"
-	call = Memory(function, position).Call(Temp("s"), helper, (Temp("l"), Temp("i"), Temp("e")))
+	call = MemoryEmission(function, position).Call(Temp("s"), helper, (Temp("l"), Temp("i"), Temp("e")))
 	isVersioned then loads + call + function.Store(Temp("s"), IrText.ValuePrefix + parts(0)) else loads + call + Failed
 Failed Texts
 	ItemLists(Written, 1).Failed.First is "    %t1f = func.call @strict_is_failure(%t1s) : (f64) -> i1"
@@ -210,14 +210,14 @@ Failed Texts
 	ItemLists(Written, 1).Failed.Last is "  ^bb1c:"
 	failed = IrText.Indent + Temp("f") + " = func.call @strict_is_failure(" + Temp("s") + ") : (f64) -> i1"
 	branch = cfCondBr + Temp("f") + ", ^bb" + position + "w, ^bb" + position + "c"
-	traced = Memory(function, position).Trace(Temp("s"), Temp("tr"), "strict_trace_checked")
+	traced = MemoryEmission(function, position).Trace(Temp("s"), Temp("tr"), "strict_trace_checked")
 	returned = EmitLines(function).End + ("    return " + Temp("tr") + IrText.OfF64, bbText + position + "c:")
 	(failed, branch, bbText + position + "w:") + traced + returned
 Target(path Text) Texts
 	ItemLists(Written, 1).Target("numbers") is ("    %t1l = llvm.load %v_numbers : !llvm.ptr -> f64")
 	ItemLists(Written, 1).Target("numbers.width").Last is "    %t1l = llvm.load %t1ls : !llvm.ptr -> f64"
 	Text.Combine(ItemLists(Written, 1).Target("numbers.width")).Length is 233
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	target = memory.Unwrap(path)
 	dot = target.IndexOf(".")
 	if dot < 0
@@ -230,10 +230,10 @@ Copy(entry InstructionEntry) Texts
 	ItemLists(Written, 2).Copy(memberCopy).Last is "    llvm.store %t2oc, %v_numbers : f64, !llvm.ptr"
 	Text.Combine(ItemLists(Written, 2).Copy(memberCopy)).Length is 535
 	Text.Combine(ItemLists(Written, 2).Copy(Written.method.instructions(2))).Length is 173
-	path = Memory(function, position).Unwrap(entry.texts(0))
-	copy = Memory(function, position).Call(Temp("c"), "strict_list_copy", (Temp("l"), zero))
+	path = MemoryEmission(function, position).Unwrap(entry.texts(0))
+	copy = MemoryEmission(function, position).Call(Temp("c"), "strict_list_copy", (Temp("l"), zero))
 	variable = IrText.ValuePrefix + path
 	if path.IndexOf(".") < 0
 		return (function.Load(Temp("l"), variable), copy, function.Store(Temp("c"), variable))
-	changed = Memory(function, position).Change(path, Temp("c"), Temp("oc"))
+	changed = MemoryEmission(function, position).Change(path, Temp("c"), Temp("oc"))
 	Target(path) + copy + changed + function.Store(Temp("oc"), IrText.ValuePrefix + path.Substring(0, path.IndexOf(".")))

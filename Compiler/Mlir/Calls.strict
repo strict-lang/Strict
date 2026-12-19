@@ -71,7 +71,7 @@ IsMemberValue(entry InstructionEntry, type TypeEntry, chosen MethodEntry) Boolea
 	argument is TypeEntry.ShortName(type.Name) or layout.Represent(argument) is member
 Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	Calls(Shapes, 2).Invoke(Area, PayloadDecoder(Area)).Last is "    llvm.store %t2r, %r2 : f64, !llvm.ptr"
-	Text.Combine(Calls(Groups.Norming.function, 11).Emitted).IndexOf("^t11kept") > 0
+	Text.Combine(Calls(LoopGroups.Norming.function, 11).Emitted).IndexOf("^t11kept") > 0
 	Calls(Tails.Sample.function, 1).Emitted.Last is "  ^tail1:"
 	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	if Tails(function, position).IsTail

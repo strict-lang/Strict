@@ -102,7 +102,7 @@ EmitCount(count Number, mask Number, rows Number, dots Number) Texts
 	constant reading = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading)
 	GpuEmit(reading, 2).EmitCount(0, 0, 0, 0).Last is "    %t2gpf = arith.constant 2816 : i64"
 	constant names = ("gw", "gm", "gr", "go", "gj", "gpf")
-	guards = Guards(EmitFunction(function, Float = IrText.F32, Guarded = position), position).Mask
+	guards = LoopGuards(EmitFunction(function, Float = IrText.F32, Guarded = position), position).Mask
 	format = FloatValues(function, position).Format + Byte.Values * Cost(function, position).Shift
 	for (count, mask, rows, dots, guards, format)
 		TypeOps.Integer.Constant(Temp(names(index)), value to Text)
@@ -123,7 +123,7 @@ Globals Texts
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and GpuCheck(function, index).IsGpu
-			lines = lines + Guards(EmitFunction(function, Float = IrText.F32, Guarded = index), index).Named
+			lines = lines + LoopGuards(EmitFunction(function, Float = IrText.F32, Guarded = index), index).Named
 	lines
 Module(functions List(EmitFunction)) Text
 	GpuEmit.Module(List(EmitFunction) + Doubling.function).StartsWith(Marker)
@@ -140,10 +140,10 @@ Export(device Text) Texts
 		if value.StartsWith(FunctionStart) and value.IndexOf("nvvm.kernel") > 0
 			value.Substring(FunctionStart.Length, value.IndexOf("(") - FunctionStart.Length)
 ExactKernel(guarded EmitFunction, at Number) Texts
-	Text.Combine(GpuEmit.ExactKernel(Guards.Shifted, 2)).IndexOf("_gpu2sx(") > 0
-	Text.Combine(GpuEmit.ExactKernel(Guards.Shifted, 2)).IndexOf("%format_numbers = arith.constant 17 : i64") > 0
-	GpuEmit.ExactKernel(EmitFunction(Guards.Shifted, Float = "f64"), 2).Length is 0
-	Guards(guarded, at).IsUseful then DeviceEmit(guarded, at).Kernel + FormatKernels(guarded, at) else List(Text)
+	Text.Combine(GpuEmit.ExactKernel(LoopGuards.Shifted, 2)).IndexOf("_gpu2sx(") > 0
+	Text.Combine(GpuEmit.ExactKernel(LoopGuards.Shifted, 2)).IndexOf("%format_numbers = arith.constant 17 : i64") > 0
+	GpuEmit.ExactKernel(EmitFunction(LoopGuards.Shifted, Float = "f64"), 2).Length is 0
+	LoopGuards(guarded, at).IsUseful then DeviceEmit(guarded, at).Kernel + FormatKernels(guarded, at) else List(Text)
 FormatKernels(guarded EmitFunction, at Number) Texts native
 	GpuEmit.FormatKernels(Formats.Sample.function, 2).First.StartsWith("  llvm.func @Tokens_Sums_4_gpu2sxf0(")
 	mutable lines = List(Mutable(Text))
@@ -179,7 +179,7 @@ Callees(inspected EmitFunction) List(EmitFunction)
 GuardedCallees(inspected EmitFunction, at Number) List(EmitFunction)
 	GpuEmit.GuardedCallees(Doubling.function, 2).Length is 0
 	Text.Combine(GpuEmit.Functions(Headed)).IndexOf("_devicesx_position(") > 0
-	loop = Guards(EmitFunction(inspected, Float = IrText.F32, Guarded = at), at)
+	loop = LoopGuards(EmitFunction(inspected, Float = IrText.F32, Guarded = at), at)
 	end = inspected.method.LoopEndOf(at)
 	loop.IsUseful then DeviceCallees(loop.function).Devices(at + 1, end, 0) else List(EmitFunction)
 Functions(callees List(EmitFunction)) Texts

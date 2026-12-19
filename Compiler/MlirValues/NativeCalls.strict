@@ -49,7 +49,7 @@ Key(kind Text) Text
 Keying(helper Text, operands Texts, kind Text) Texts
 	NativeCalls(Texts, 2).Keying("f", ("%m", "%k"), "Dictionary(Text, Text)").Last.IndexOf("trace(%t2k") > 0
 	Grew(2).IndexOf("@strict_dictionary_add_owned(") > 0
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	functions = EmitKeys(kind)
 	hash = memory.Constant(memory.Temp("h"), functions(0), "(f64) -> i64")
 	equal = memory.Constant(memory.Temp("e"), functions(1), "(f64, f64) -> f64")
@@ -76,7 +76,7 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)
 	completed = Complete(helper, count, List(Text) + temps.Temp("m") + NameArguments(entry, kinds))
-	plain = Memory(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
+	plain = MemoryEmission(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
 	call = helper.StartsWith(mapped) then Keying(helper, completed, owner) else plain
 	loaded = CallLoads(function, position).Loads(entry, type) + Textual(entry, kinds)
 	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
@@ -120,4 +120,7 @@ Textual(entry InstructionEntry, kinds Texts) Texts
 	NativeCalls(Texts, 2).Textual(Search, List(Text) + "Text").Length is 0
 	for NameArguments(entry, kinds)
 		if value.EndsWith("ct")
-			Memory(function, position).Call(value, "strict_character_text", List(Text) + value.Substring(0, value.Length - 2))
+			MemoryEmission(function, position).Call(
+				value,
+				"strict_character_text",
+				List(Text) + value.Substring(0, value.Length - 2))

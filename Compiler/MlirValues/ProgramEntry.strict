@@ -1,9 +1,9 @@
 has entry EmitFunction
 has others List(EmitFunction)
 has symbol = "main"
-constant Counted = Entry(EmitFunction.CountingRun)
+constant Counted = ProgramEntry(EmitFunction.CountingRun)
 constant Frames = MemberEntry("frames", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
-constant Mixed = Entry(
+constant Mixed = ProgramEntry(
 	EmitFunction(
 		Framed.entry,
 		method = MethodEntry(
@@ -22,15 +22,15 @@ constant partParameters = (
 	MemberEntry("parts", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 1)), false)
 )
 constant runner = EmitFunction(Testing, method = MethodEntry(Testing.method, parameters = List(MemberEntry)))
-constant Parted = Entry(runner, List(EmitFunction) + runner)
-constant Both = Entry(Counted.entry, List(EmitFunction) + Counted.entry)
-constant Framed = Entry(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
+constant Parted = ProgramEntry(runner, List(EmitFunction) + runner)
+constant Both = ProgramEntry(Counted.entry, List(EmitFunction) + Counted.entry)
+constant Framed = ProgramEntry(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant Testing = EmitFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))
 constant Folders = TypeCodegen("Strict/Folders", ("Run(folder = \"Content\") Number", "\t0"), ValueCodegen.NoTypes, List(Text)).Entry
 constant folderGlobal = " @dp" + FieldDefault.Hash("Content") + " "
-constant foldered = Entry(EmitFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
+constant foldered = ProgramEntry(EmitFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
 constant Start = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Strict/Shape", List(InstructionEntry) + InstructionEntry.Return(0))
-constant Starting = Entry(EmitFunction(List(TypeEntry), TypeEntry(EmitFunction.Shape, methods = List(MethodEntry) + Start), MethodEntry.CountingLoop))
+constant Starting = ProgramEntry(EmitFunction(List(TypeEntry), TypeEntry(EmitFunction.Shape, methods = List(MethodEntry) + Start), MethodEntry.CountingLoop))
 constant unhandled = ("    %unhandled = func.call @strict_unhandled(%result) : (f64) -> i1", "    %failing = arith.constant 1 : i32")
 constant Finished = "    func.call @strict_rc_finished() : () -> ()"
 constant Exit = "    %exit = arith.select %unhandled, %failing, %code : i32"
@@ -66,11 +66,11 @@ Main Texts
 	called = Header + (IsParted then Part + Choose(first, "", 0) else first) + Others + Code
 	called + Finished + unhandled + Exit + printed + Return + "  }"
 IsParted Boolean
-	Parted.IsParted and Both.IsParted is false and Entry(Testing).IsParted is false
+	Parted.IsParted and Both.IsParted is false and ProgramEntry(Testing).IsParted is false
 	entry.method.Name is TestCodegen.Runner and others.Length > 0
 Part Texts
 	Parted.Part.Last is "    %parts = arith.fptosi %arg1 : f64 to i64" and Parted.Part.Length is 20
-	given = Entry(EmitFunction(entry, method = MethodEntry(entry.method, parameters = partParameters))).Arguments
+	given = ProgramEntry(EmitFunction(entry, method = MethodEntry(entry.method, parameters = partParameters))).Arguments
 	given + ("    %part = arith.fptosi %arg0 : f64 to i64", "    %parts = arith.fptosi %arg1 : f64 to i64")
 Choose(lines Texts, suffix Text, number Number) Texts
 	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(3) is "    cf.cond_br %chosen1, ^run1, ^after1(%zero : f64)"
@@ -99,11 +99,11 @@ Rejected Texts
 	ended = usage + ("    return %usage : i32", "  ^arguments:")
 	lines.Length is 0 then lines else List(Text) + "    %argsnone = arith.constant false" + lines + ended
 Header Texts
-	Entry(Counted, symbol = "strict_main").Header.First.StartsWith("  func.func @strict_main(")
+	ProgramEntry(Counted, symbol = "strict_main").Header.First.StartsWith("  func.func @strict_main(")
 	Counted.Header.Length is 7
-	Entry(Testing).Header(1) is poisoning and Counted.Header(1) is not poisoning
+	ProgramEntry(Testing).Header(1) is poisoning and Counted.Header(1) is not poisoning
 	Counted.Main(10) is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
-	EmitLines.Print is in Entry(EmitFunction(Counted.entry, lineSlots = (1))).Main
+	EmitLines.Print is in ProgramEntry(EmitFunction(Counted.entry, lineSlots = (1))).Main
 	Framed.Main(22) is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
 	constant slot = "    %selfslot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	constant constants = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", slot)
@@ -113,8 +113,8 @@ Header Texts
 Code Text
 	Counted.Code is "    %code = arith.constant 0 : i32"
 	Framed.Code is "    %code = arith.fptosi %result : f64 to i32"
-	Entry(Framed.entry, List(EmitFunction) + Framed.entry).Code is "    %code = arith.fptosi %total1 : f64 to i32"
-	Entry(Testing).Code is "    %code = func.call @strict_test_code(%result) : (f64) -> i32"
+	ProgramEntry(Framed.entry, List(EmitFunction) + Framed.entry).Code is "    %code = arith.fptosi %total1 : f64 to i32"
+	ProgramEntry(Testing).Code is "    %code = func.call @strict_test_code(%result) : (f64) -> i32"
 	Framed.Arguments(0) is "    %argindex0 = arith.constant 1 : i32"
 	Framed.Arguments(1).StartsWith("    %arg0giventext = func.call @strict_argument(%argc, %argv, %argindex0)")
 	total = others.Length is 0 then result else totalText + others.Length
@@ -213,8 +213,8 @@ Instance(function EmitFunction, suffix Text) Texts
 	called = "    %started" + suffix + funcCall + callee + "(%fresh" + suffix + f64F64
 	fresh + (function.Load("%fresh" + suffix, slot), called, function.Store("%started" + suffix, slot))
 Optimize(method MethodEntry, emitted Text) Text
-	Entry.Optimize(MethodEntry(MethodEntry.CountingLoop, Name = TestCodegen.Runner), Linked) is Unoptimized
-	Entry.Optimize(MethodEntry.CountingLoop, Linked) is Linked
+	ProgramEntry.Optimize(MethodEntry(MethodEntry.CountingLoop, Name = TestCodegen.Runner), Linked) is Unoptimized
+	ProgramEntry.Optimize(MethodEntry.CountingLoop, Linked) is Linked
 	Framed.Arguments(4) is "    %t0d0c = arith.constant 0x401C000000000000 : f64"
 	Framed.Arguments(6) is "    %arg0has = arith.cmpi sgt, %argc, %argindex0 : i32"
 	Framed.Arguments(7) is "    %arg0default = llvm.load %arg0slot : !llvm.ptr -> f64"

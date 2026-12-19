@@ -49,7 +49,8 @@ Hash(name Text, kind Text) Text
 	if Layout(function).Pair(kind).Length > 0
 		return Text.Combine(List(Text) + header + sizeHash + hashed, "\n")
 	element = NativeCalls(function, 0).Hash(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
-	Text.Combine((header, Memory(function, 0).Constant("%element", element, "(f64) -> i64"), listHash) + hashed, "\n")
+	elementConstant = MemoryEmission(function, 0).Constant("%element", element, "(f64) -> i64")
+	Text.Combine((header, elementConstant, listHash) + hashed, "\n")
 Body(name Text) Text
 	shapes.Body("hash_List$oShape$c") is shapes.Hash("hash_List$oShape$c", "List(Shape)")
 	shapes.Body("List$oShape$c").IndexOf("%same = func.call @strict_list_equal(%a, %b, %samee)") > 0

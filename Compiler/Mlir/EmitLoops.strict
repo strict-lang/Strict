@@ -44,7 +44,7 @@ Begin Texts
 	Counting.Begin.Length is 19
 	"  ^loop2exit:" is in BodyWiring.Begin(EmitLoops(SerialFill.Texting.function, 2))
 	BodyWiring.Begin(Doubling).IndexOf("@strict_gpu_run(") < BodyWiring.Begin(Doubling).IndexOf("^floop2fast:")
-	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(Groups.Norming.function, 2).Begin
+	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(LoopGroups.Norming.function, 2).Begin
 	frame = LoopFrame(function, position)
 	entry = function.method.instructions(position)
 	isRange = entry.payload(1) is 1
@@ -71,7 +71,7 @@ Current Texts
 		return indexed + function.Store(Temp("c"), valueVariable)
 	if ByteSpans(function, position).IsValued is false
 		return indexed
-	character = Memory(function, position).Call(Temp("g"), "strict_text_at", (Temp("v"), Temp("c")))
+	character = MemoryEmission(function, position).Call(Temp("g"), "strict_text_at", (Temp("v"), Temp("c")))
 	indexed + (collection is "Text" then List(Text) + character else Read) + function.Store(Temp("g"), "%v_value")
 Read Texts
 	Listing.Read.Last is "    %t1g = func.call @strict_steady_item(%t1h, %t1ea, %t1v) : (!llvm.ptr, i64, f64) -> f64"
@@ -110,7 +110,7 @@ CountBounds(entry InstructionEntry) Texts
 		return (start, loaded, whole, signed, count, step)
 	collection = StepEntry(function, position).Collection
 	constant counter = collection is TypeName.Text then "strict_text_length" else "strict_list_length"
-	(start, loaded, Memory(function, position).Call(Temp("n"), counter, List(Text) + Temp("v")), step)
+	(start, loaded, MemoryEmission(function, position).Call(Temp("n"), counter, List(Text) + Temp("v")), step)
 Items Texts
 	Listing.Items.First.IndexOf("@strict_list_hoisted(%t1v)") > 0
 	EmitLoops(Listing.function, 1, true).Items.First.IndexOf("@strict_list_items(%t1v)") > 0
@@ -135,7 +135,7 @@ Presized Texts
 	isSpelling = SymbolNames(function, position).IsSpelling
 	constant capacity = IrText.Indent + Temp("a") + " = arith.maximumf " + Temp("n") + ", %zero : f64"
 	reset = function.Store("%zero", "%spelled" + position)
-	text = (Memory(function, position).Call(Temp("r"), "strict_text_new", List(Text) + Temp("a")), reset)
+	text = (MemoryEmission(function, position).Call(Temp("r"), "strict_text_new", List(Text) + Temp("a")), reset)
 	given = GivenSlot(function, position)
 	fresh = ListDestined(function, position)
 	listed = given.Member is "" then fresh.Creat(Temp("r"), Temp("a")) else given.Creat(Temp("r"), Temp("a"))

@@ -91,7 +91,7 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 	test = IrText.Indent + checked + "k = func.call @strict_is_failure(" + checked + "v) : (f64) -> i1"
 	failure = bbText + position + suffix + "e"
 	branch = "    cf.cond_br " + checked + "k, " + failure + ", " + continuation
-	traced = Memory(function, position).Trace(checked + "v", checked + "tr", "strict_trace_checked")
+	traced = MemoryEmission(function, position).Trace(checked + "v", checked + "tr", "strict_trace_checked")
 	loaded = function.Load(checked + "v", "%r" + register)
 	(loaded, test, branch, "  " + failure + ":") + traced + Left(entry, checked + "tr")
 Counted Texts
@@ -159,7 +159,7 @@ EmitReturn(target EmitFunction, register Number) Texts
 	if Failures(function, position).IsCalleeInfallible(target, 0)
 		return List(Text) + function.Store(result, "%r" + register)
 	traced = "%t" + position + "tr"
-	Memory(function, position).Trace(result, traced, "strict_trace") + function.Store(traced, "%r" + register)
+	MemoryEmission(function, position).Trace(result, traced, "strict_trace") + function.Store(traced, "%r" + register)
 Defer(entry InstructionEntry) Texts
 	Failures(Doubling.function, Doubling.position).IsFailing(Knowing.function, 3, 0) is false
 	deferring.Defer(deferring.function.method.instructions(5)).Last is "    cf.br ^bb6"

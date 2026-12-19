@@ -52,7 +52,7 @@ Collection(symbol Text) Texts
 	Sample.Collection("list_Shape").First is "  func.func private @strict_automatic_list_list_Shape(%value: f64) -> f64 {"
 	Sample.Collection("list_Shape")(1) is "    %converter = func.constant @strict_automatic_list_Shape : (f64) -> f64"
 	header = "  func.func private @strict_automatic_list_" + symbol + valueF64F64
-	converter = Memory(function, 0).Constant("%converter", strictAutomatic + symbol, Converting)
+	converter = MemoryEmission(function, 0).Constant("%converter", strictAutomatic + symbol, Converting)
 	constant call = "    %result = func.call @strict_list_text_mapped(%value, %converter) : (f64, (f64) -> f64) -> f64"
 	(header, converter, call, "    return %result : f64", closeBrace)
 Hash(symbol Text) Texts
@@ -82,7 +82,7 @@ Member(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
 	if IsSkipped(kind)
 		return List(Text)
 	conversion = Conversion(kind)
-	loaded = Memory(function, 0).Temp("m" + slot + "v")
+	loaded = MemoryEmission(function, 0).Temp("m" + slot + "v")
 	text = conversion is "" then loaded else "%x" + slot
 	read = Embedded(function).Read(owner, member, "%p", "m" + slot)
 	parens = Parens(owner, slot)
@@ -143,14 +143,14 @@ Convert(target Text, kind Text, loaded Text) Texts
 	if Layout(function).Pair(kind).Length > 0
 		return Pairs(target, kind, loaded)
 	conversion = Conversion(kind)
-	call = Memory(function, 0).Call(target, conversion, List(Text) + loaded)
+	call = MemoryEmission(function, 0).Call(target, conversion, List(Text) + loaded)
 	conversion is "" then List(Text) else List(Text) + call
 Pairs(target Text, kind Text, loaded Text) Texts
 	Sample.Pairs("%x", "List(Text, Shape)", "%v").Last.IndexOf("@strict_pair_text(%v, %xk, %xv)") > 0
 	Sample.Pairs("%x", "Dictionary(Text, Number)", "%v").Last.IndexOf("@strict_pairs_text(") > 0
 	layout = Layout(function)
 	pair = layout.Pair(kind)
-	memory = Memory(function, 0)
+	memory = MemoryEmission(function, 0)
 	runtime = MethodBodies.Pair(layout.Represent(kind)).Length > 0 then "strict_pair_text(" else "strict_pairs_text("
 	call = IrText.Indent + target + funcCall + runtime + loaded + ", " + target + "k, " + target + "v)"
 	key = memory.Constant(target + "k", Converter(pair(0)), Converting)

@@ -3,10 +3,10 @@ has at Number
 constant NumbersLoop = LoopSamples.ShiftNumbers
 constant Shifting = LoopSamples.Shifting
 constant Shifted = LoopSamples.Shifted
-constant Shifts = Guards(Shifted, 2)
+constant Shifts = LoopGuards(Shifted, 2)
 constant shiftOrigins = OriginTrace(Shifted, 2)
 constant LengthCall = InstructionEntry.Invoke(3, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2)
-constant Reading = Guards(Shifted, 6)
+constant Reading = LoopGuards(Shifted, 6)
 constant Flooring = InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2)
 constant exactSlots = "(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>"
 constant plainSlots = "(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
@@ -36,9 +36,9 @@ constant divisorShift = 32
 IsUseful Boolean
 	shiftOrigins.Call(5, LengthCall).Length is 0
 	Shifts.IsUseful
-	Guards(EmitFunction(Shifted, Float = "f64"), 2).IsUseful is false
-	Guards(EmitFunction(Groups.Norming.function, Float = "f32", Group = 11), 2).IsUseful
-	Guards(EmitFunction(StepFacts.Collecting, Float = "f32"), 1).IsUseful is false
+	LoopGuards(EmitFunction(Shifted, Float = "f64"), 2).IsUseful is false
+	LoopGuards(EmitFunction(LoopGroups.Norming.function, Float = "f32", Group = 11), 2).IsUseful
+	LoopGuards(EmitFunction(StepFacts.Collecting, Float = "f32"), 1).IsUseful is false
 	if function.Float is not "f32"
 		return false
 	for Range(at + 1, function.method.LoopEndOf(at))
@@ -47,7 +47,7 @@ IsUseful Boolean
 	false
 Reads Texts
 	Shifts.Mask is 3
-	Guards(EmitFunction(Shifted, Float = "f64"), 2).Named is plainNamed
+	LoopGuards(EmitFunction(Shifted, Float = "f64"), 2).Named is plainNamed
 	shiftOrigins.Call(5, InstructionEntry.Invoke(3, ("Strict/Number", "Round", "Strict/Number"), List(Number), 2)) is ("?")
 	Shifts.Reads is ("numbers")
 	mutable names = List(Mutable(Text))
@@ -69,8 +69,8 @@ IsSingle(position Number) Boolean
 Mask Number
 	OriginTrace(Nested, 2).Sit(12) is ("?")
 	Shifts.Mask > 0
-	Guards(EmitFunction(Shifted, Float = "f64"), 2).Mask is 0
-	Guards(PassValues.Wrapped, 2).Mask is 2 ^ 32 + 3
+	LoopGuards(EmitFunction(Shifted, Float = "f64"), 2).Mask is 0
+	LoopGuards(PassValues.Wrapped, 2).Mask is 2 ^ 32 + 3
 	if IsUseful is false
 		return 0
 	mutable mask = 0
@@ -83,7 +83,7 @@ Named Texts
 	Shifts.Named is exactNamed
 	OriginTrace(Nested, 2).Sit(10) is ("offset")
 	Shifts.Named.Last.EndsWith("(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>")
-	Guards(EmitFunction(Shifted, Float = "f64"), 2).Named.Last.EndsWith("!llvm.array<2 x i64>")
+	LoopGuards(EmitFunction(Shifted, Float = "f64"), 2).Named.Last.EndsWith("!llvm.array<2 x i64>")
 	name = KernelName(EmitFunction(function, Float = "f64", Guarded = -1), at).Name
 	isExact = Mask > 0
 	formats = Formats(function, at)

@@ -67,7 +67,7 @@ IsRecord(typeName Text) Boolean
 Record(pointer Text, typeName Text, suffix Text) Texts
 	Trades.Record("%a0", "Strict/Trade", "a0").Last is "    %t0a0f = func.call @strict_bits(%t0a0p) : (!llvm.ptr) -> f64"
 	function = EmitFunction(types, EmitFunction(types, types.First, Total).TypeOf(typeName), Total)
-	memory = Memory(function, 0)
+	memory = MemoryEmission(function, 0)
 	stored = Traits(function.types).Order(function.type)
 	if Layout(function).IsStruct(typeName) is false
 		return memory.Load(pointer, 0, suffix) + Copy(Temp(suffix + "f"), Temp(suffix + "v"))
@@ -80,7 +80,7 @@ Record(pointer Text, typeName Text, suffix Text) Texts
 Fields(typeName Text) Texts slow
 	Trades.Fields("Strict/Trade").Last is "    llvm.store %t0r1v, %t0o1 : f64, !llvm.ptr"
 	function = EmitFunction(types, EmitFunction(types, types.First, Total).TypeOf(typeName), Total)
-	memory = Memory(function, 0)
+	memory = MemoryEmission(function, 0)
 	if Layout(function).IsStruct(typeName) is false
 		return List(Text) + llvmStoreValueResult
 	mutable lines = memory.Pointer("%value", "r")

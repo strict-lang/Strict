@@ -6,7 +6,7 @@ constant Range = 4503599627370496
 constant Rows = (StepFacts.Doubling, EmitFunction(StepFacts.Doubling.types, StepFacts.Rows, StepFacts.Twice), StepFacts.Timing)
 constant Rowed = Safety(Rows, CallCycles(Rows, 1).Edges)
 constant Chain = Safety(List(EmitFunction), ((1), List(Number)))
-constant Tensored = Safety(List(EmitFunction) + Tensors.Attending.function, List(Numbers) + List(Number))
+constant Tensored = Safety(List(EmitFunction) + TensorEmission.Attending.function, List(Numbers) + List(Number))
 constant dispatching = Safety(List(EmitFunction) + Traits.Asking, List(Numbers) + List(Number))
 constant Logging = EmitFunction(List(TypeEntry) + StepFacts.Rows + Purity.Hosting, StepFacts.Rows, StepFacts.Logged)
 constant Logged = Safety(List(EmitFunction) + Logging, List(Numbers) + List(Number))
@@ -62,7 +62,7 @@ Calls Dictionary(Text, Number)
 	Rowed.Calls(Cost.Reaching + "Rows_Doubled_1") is 1 and Rowed.Calls(Cost.Reaching + "Rows_Twice_1") is 0
 	Logged.Calls(Logging.Symbol) is 1 and Logged.Calls(Purity.Pooled + Logging.Symbol) is 0
 	Gated.Calls("Hosted_Result_0") is 1
-	Tensored.Calls(Tensors.Attending.function.Symbol) is 2
+	Tensored.Calls(TensorEmission.Attending.function.Symbol) is 2
 	Texted.Calls(Purity.Pooled + Numeric.Named.Symbol) is 2
 	keys = Pooling(functions, edges, List(Number)).Keys(memory)
 	flags = Spread(Direct(keys))
@@ -113,7 +113,7 @@ IsHeavy(function EmitFunction, isDevice = false) Boolean
 WasHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.WasHeavy(TokenRows.Summing.function)
 	Rowed.WasHeavy(Rowed.functions.First) is false
-	if isDevice is false and Tensors(function).Kind is not ""
+	if isDevice is false and TensorEmission(function).Kind is not ""
 		return true
 	for function.method.instructions
 		isLoop = value.kind is InstructionType.LoopBegin

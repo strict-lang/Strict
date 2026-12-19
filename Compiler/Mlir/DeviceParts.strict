@@ -49,11 +49,11 @@ IsWorth(function EmitFunction) Boolean
 IsHeavy(function EmitFunction, position Number) Boolean
 	DeviceParts.IsHeavy(DeviceRows.Picking, 2)
 	DeviceParts.IsHeavy(StepFacts.Doubling, 2) is false
-	DeviceParts.IsHeavy(Groups.Norming.function, 2)
+	DeviceParts.IsHeavy(LoopGroups.Norming.function, 2)
 	DeviceParts.IsHeavy(GpuContract.Running.function, 2)
 	isRead = GpuEmit(function, position).Rows(GpuCheck(function, position).Free) > 0
 	isProduct = TokenRows(function, position).Call >= 0 or TokenLaunch(function, position).Sourced.Last is "2"
-	isGrouped = Groups(function, position).Call >= 0
+	isGrouped = LoopGroups(function, position).Call >= 0
 	isWorked = isRead or isGrouped or Cost(function, position).Shift >= 4
 	isMeant = GpuContract(function, position).HasContract
 	WholeKernel(function, position).IsKernel or isProduct or isWorked or isMeant
@@ -66,7 +66,7 @@ IsLaunched(program Text, device Text) Boolean
 IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false
-	for Tensors.Kinds
-		if program.IndexOf("call " + Tensors.Attending.Marker(value)) >= 0
+	for TensorEmission.Kinds
+		if program.IndexOf("call " + TensorEmission.Attending.Marker(value)) >= 0
 			return true
 	false

@@ -111,8 +111,8 @@ Context(prefix = "p") Texts
 		store = "    llvm.store " + stored + ", " + Temp(prefix + "a" + index) + " : f64, !llvm.ptr"
 		lines = lines + loaded + (address + Slot) + store
 	extra = reduce.IsActive then reduce.StoreContext(names.Length) else List(Text)
-	counted = isHeap then List(Text) + Memory.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps")) else List(Text)
-	lines + extra + counted
+	countedLine = MemoryEmission.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps"))
+	lines + extra + (isHeap then List(Text) + countedLine else List(Text))
 Joined Texts
 	Doubling.Joined.Last is "    cf.br ^loop2exit" and Doubling.Released is in Doubling.Joined
 	operands = "(" + Temp("pf") + ", " + Temp("pc") + ", " + Temp("pn") + ") : (" + Shape + ", !llvm.ptr, i64) -> f64"
@@ -138,7 +138,7 @@ Launch(reduce ParallelReduce, operands Text) Texts
 	serial.IsDirect then serial.Wrap(launched, Symbol, Released, Context("d")) else launched
 Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
-	Memory.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")
+	MemoryEmission.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")
 Outlined Texts
 	wired.Outlined.First is "  func.func private @Rows_Doubled_1_loop2" + Signature
 	Timing.Outlined.Length is 0

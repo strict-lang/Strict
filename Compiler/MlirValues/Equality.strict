@@ -60,7 +60,7 @@ Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Compare(Greater)(2) is "    %t2q = func.call @strict_text_less(%t2r, %t2l) : (f64, f64) -> f64"
 	Equality(Same, 2).Compare(Greater)(3) is "    %t2f = arith.cmpf one, %t2q, %zero : f64"
 	Equality(Same, 2).Compare(Greater)(4) is "    llvm.store %t2f, %flag : i1, !llvm.ptr"
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	if entry.kind is InstructionType.LessThan
 		return List(Text) + memory.Call(Temp("q"), strictTextLess, (Temp("l"), Temp("r")))
 	if entry.kind is InstructionType.GreaterThan
@@ -75,17 +75,18 @@ Operand(register Number, suffix Text, compared Text) Texts
 	loaded = function.Load(Temp(suffix + "c"), "%r" + register)
 	converter = compared is pairText then "strict_two_from_list" else "strict_flat_from_list"
 	if compared is in StepEntry.Packed and kind is not compared
-		return (loaded, Memory(function, position).Call(Temp(suffix), converter, Temp(suffix + "c")))
+		return (loaded, MemoryEmission(function, position).Call(Temp(suffix), converter, Temp(suffix + "c")))
 	if compared is not TypeName.Text or kind is not "Character"
 		return List(Text) + function.Load(Temp(suffix), "%r" + register)
-	(loaded, Memory(function, position).Call(Temp(suffix), "strict_character_text", List(Text) + Temp(suffix + "c")))
+	call = MemoryEmission(function, position).Call(Temp(suffix), "strict_character_text", List(Text) + Temp(suffix + "c"))
+	(loaded, call)
 Call(kind Text, result Text, left Text, right Text) Texts
 	Equality(Same, 2).Call("Shape", "%q", "%l", "%r").First.IndexOf("@strict_equal_Shape(%l, %r)") > 0
 	Equality(Same, 2).Call("List(Text)", "%q", "%l", "%r").Length is 2
 	Equality(Failing, 2).Call("Error|Text", "q", "l", "r")(1).IndexOf("@strict_error_or_equal(l, r, qe)") > 0
 	Equality(Same, 2).Call("List(Text, Shape)", "%q", "%l", "%r").Last.IndexOf("pair_equal(%l, %r, %qk") > 0
 	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(0).StartsWith("    qe = func.constant @strict_text_equal")
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	if kind.StartsWith(errorText)
 		values = Text.Combine((left, right, result + "e"), ", ")
 		call = IrText.Indent + result + " = func.call @strict_error_or_equal(" + values + ")"
@@ -105,7 +106,7 @@ Pair(kind Text, result Text, left Text, right Text) Texts
 	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(0).StartsWith("    qk =")
 	layout = Layout(function)
 	pair = layout.Pair(kind)
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	runtime = MethodBodies.Pair(kind).Length > 0 then "strict_pair_equal(" else "strict_pairs_equal("
 	call = "    " + result + " = func.call @" + runtime + left + ", " + right + ", " + result + "k, " + result + "v)"
 	key = memory.Constant(result + "k", Helper(layout.Represent(pair(0))), comparing)
@@ -189,7 +190,7 @@ Function(type TypeEntry) Texts
 	lines + (mText + stored.Length + ":") + epilogue
 Member(owner TypeEntry, member MemberEntry, slot Number) Texts
 	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0).Length is 8
-	memory = Memory(function, 0)
+	memory = MemoryEmission(function, 0)
 	embedded = Embedded(function)
 	first = embedded.Read(owner, member, "%pa", "a" + slot)
 	second = embedded.Read(owner, member, "%pb", "b" + slot)

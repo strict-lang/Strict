@@ -43,7 +43,7 @@ Temp(suffix Text) Text
 Checked Texts
 	Doubling.Checked.Last is "    %t2ok1 = arith.andi %t2ok0, %t2e_numbers : i1"
 	"    %t2g_input = arith.cmpf oge, %t2n_input, %t2w_input : f64" is in Squaring.Checked
-	memory = Memory(function, position)
+	memory = MemoryEmission(function, position)
 	mutable lines = EmitLoops(function, position).CountBounds(function.method.instructions(position))
 	lines = lines + (IrText.Indent + Temp("ok0") + " = arith.constant true")
 	for KernelShape(function, position).Sources
@@ -182,7 +182,7 @@ Exited Texts
 	FastLoopEmit(ByteSpans.Flattening.function, 2).Exited(1) is ByteSpans.Flattening.Unbuffer("%t2r").First
 	frame = LoopFrame(function, function.method.LoopEndOf(position))
 	helper = ItemSpans(function, position).Filler
-	filled = Memory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
+	filled = MemoryEmission(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), indexVariable), function.Store(Temp("y"), valueVariable))
 	isFilled = StepEntry(function, position).IsCollecting and KernelShape(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else ByteSpans(function, position).Unbuffer(Temp("r"))

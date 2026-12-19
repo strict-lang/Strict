@@ -72,8 +72,8 @@ VariableNames Texts
 	Counter.VariableNames is ("index", Implicit.Value)
 	((((("index", Implicit.Value) + Parameters) + Traits(types).StoredNames(type)) + Named).Unique - "#this") - ""
 Named Texts
-	"    %q_input = llvm.load %v_input : !llvm.ptr -> f64" is in EmitBody(Groups.Norming.function).Entry
-	"  ^stackChecked:" is not in EmitBody(EmitFunction(Groups.Norming.function, body = BodyEmitter(false))).Entry
+	"    %q_input = llvm.load %v_input : !llvm.ptr -> f64" is in EmitBody(LoopGroups.Norming.function).Entry
+	"  ^stackChecked:" is not in EmitBody(EmitFunction(LoopGroups.Norming.function, body = BodyEmitter(false))).Entry
 	EmitFunction(Counter.types, Counter.type, StepFacts.Doubled).Named(1) is "numbers"
 	EmitFunction(Counter.types, Counter.type, StepFacts.Doubled).Named(2) is ""
 	constant loaded = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)

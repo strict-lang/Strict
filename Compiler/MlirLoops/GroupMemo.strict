@@ -1,9 +1,9 @@
 has function EmitFunction
 has position Number
-constant Norming = GroupMemo(EmitFunction(Groups.Norming.function, Group = 11), 2)
+constant Norming = GroupMemo(EmitFunction(LoopGroups.Norming.function, Group = 11), 2)
 constant Doubling = GroupMemo(StepFacts.Doubling, 2)
-constant Calling = GroupMemo(Groups.Norming.function, 11)
-constant Outside = GroupMemo(EmitFunction(Groups.Norming.function, method = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0)))), 1)
+constant Calling = GroupMemo(LoopGroups.Norming.function, 11)
+constant Outside = GroupMemo(EmitFunction(LoopGroups.Norming.function, method = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0)))), 1)
 constant remembering = GroupMemo(Norming.function, 11)
 constant Allocated = " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 constant Plain = ("    %inside = arith.cmpi slt, %at, %count : i64", "    cf.cond_br %inside, ^body, ^exit")
@@ -13,7 +13,7 @@ constant laneIndex = ("    %lanes = func.call @strict_device_group_lanes(%group)
 constant groupRange = ("    %groupStart = arith.muli %groupIndex, %group : i64", "    %groupEnd = arith.addi %groupStart, %group : i64", "    %atFirst = arith.addi %groupStart, %lane : i64")
 constant countAssumed = ("    %countLimit = arith.constant 4294967295 : i64", "    %countFits = arith.cmpi ule, %count, %countLimit : i64", "    llvm.intr.assume %countFits : i1")
 constant Lanes = laneIndex + groupRange + countAssumed
-constant exacting = GroupMemo(Groups.BatchSample, 11)
+constant exacting = GroupMemo(LoopGroups.BatchSample, 11)
 constant keyFloored = ("    %t11gi = llvm.load %v_index : !llvm.ptr -> f64", "    %t11gs = llvm.load %v_size : !llvm.ptr -> f64", "    %t11gq = arith.divf %t11gi, %t11gs : f64", "    %t11gk = llvm.intr.floor(%t11gq) : (f64) -> f64")
 constant keyCompared = ("    %t11gm = llvm.load %memo11k : !llvm.ptr -> f64", "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64", "    cf.cond_br %t11gh, ^t11kept, ^t11call", "  ^t11call:")
 constant Checking = keyFloored + keyCompared
@@ -41,7 +41,7 @@ Indexed Texts
 	Norming.Indexed.Last is "    cf.cond_br %inside, ^body(%atFirst : i64), ^exit"
 	if function.Group < 0
 		return DeviceSums(function, position).LaneIndexes + Plain
-	size = function.Load("%groupd", IrText.ValuePrefix + Groups(function, position).Size(function.Group))
+	size = function.Load("%groupd", IrText.ValuePrefix + LoopGroups(function, position).Size(function.Group))
 	memo = ExactMath(function, 0).Allocate(groupMemo)
 	target = BatchCheck(function, position).IsGrouped then "^quadEntry" else "^body(%atFirst : i64)"
 	looped = (Looped.First, "    cf.cond_br %inside, " + target + ", ^exit")
@@ -52,7 +52,7 @@ Launched Texts
 	Norming.Launched.Last is "    %t2gg = arith.fptosi %t2ggd : f64 to i64"
 	Doubling.Launched is ("    %t2gg = arith.constant 0 : i64")
 	name = "%t" + position + "gg"
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	call = groups.Call
 	if call < 0
 		return List(Text) + TypeOps.Integer.Constant(name, BatchEmit(function, position).IsUsed then "-4" else "0")
@@ -60,10 +60,10 @@ Launched Texts
 Memos Texts
 	Calling.Memos.Length is 4 and Calling.Memos(1) is "    %memo11k" + Allocated
 	Calling.Memos(2) is "    %memo11n = arith.constant 0x7FF8000000000000 : f64" and Doubling.Memos.Length is 0
-	GroupMemo(Groups.Norming.function, 0).Memos.First is "    %memo11 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	GroupMemo(LoopGroups.Norming.function, 0).Memos.First is "    %memo11 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
-		call = value.kind is InstructionType.LoopBegin then Groups(function, index).Call else -1
+		call = value.kind is InstructionType.LoopBegin then LoopGroups(function, index).Call else -1
 		if call >= 0
 			memo = memoText + call
 			unset = IrText.Indent + memo + "n = arith.constant 0x7FF8000000000000 : f64"
@@ -71,22 +71,22 @@ Memos Texts
 			lines = lines + allocated + GroupMemo(function, index).Unset
 	lines
 Unset Texts
-	GroupMemo(Groups.Norming.function, 2).Unset is ("    llvm.store %memo11n, %memo11k : f64, !llvm.ptr")
+	GroupMemo(LoopGroups.Norming.function, 2).Unset is ("    llvm.store %memo11n, %memo11k : f64, !llvm.ptr")
 	Doubling.Unset.Length is 0
-	call = Groups(function, position).Call
+	call = LoopGroups(function, position).Call
 	call < 0 then List(Text) else List(Text) + function.Store(memoText + call + "n", memoText + call + "k")
 Keep(called Texts, register Number) Texts
 	Calling.Keep(List(Text) + "    call", 9) is Checking + "    call" + Joining
 	Calling.Keep(List(Text) + "    call", 9)(5) is "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64"
-	GroupMemo(Groups.Norming.function, 7).Keep(List(Text) + "    call", 5) is ("    call")
+	GroupMemo(LoopGroups.Norming.function, 7).Keep(List(Text) + "    call", 5) is ("    call")
 	Outside.Keep(List(Text) + "    call", 0) is ("    call")
 	if function.kindTable.IsLooped(function) is false
 		return called
 	begin = function.method.LoopBeginOf(position)
 	isLooped = function.method.instructions(begin).kind is InstructionType.LoopBegin
 	counted = isLooped then StepEntry(function, begin).Collection is "" else false
-	call = (counted then Groups(function, 0).Adding(position) else 0) < 1 then -1 else Groups(function, begin).Call
-	call is not position then called else Key(Groups(function, begin).Size(position)) + called + Rejoin(register)
+	call = (counted then LoopGroups(function, 0).Adding(position) else 0) < 1 then -1 else LoopGroups(function, begin).Call
+	call is not position then called else Key(LoopGroups(function, begin).Size(position)) + called + Rejoin(register)
 Key(size Text) Texts
 	Calling.Key("size") is Checking
 	Calling.Key("size").Last is "  ^t11call:"
@@ -119,7 +119,7 @@ Body Texts
 	Norming.Body.First is "  ^body(%at: i64):"
 	Norming.Body(2) is "    llvm.intr.assume %atInside : i1"
 	Doubling.Body is ("  ^body:", "    %narrow = arith.trunci %at : i64 to i32")
-	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("  ^body(%at: i64):") > 0
+	Text.Combine(DeviceEmit(LoopGroups.Norming.function, 2).Kernel).IndexOf("  ^body(%at: i64):") > 0
 	constant narrow = "    %narrow = arith.trunci %at : i64 to i32"
 	if function.Group < 0
 		return ("  ^body:", narrow)
@@ -130,13 +130,13 @@ Ending Texts
 	Norming.Ending.Last is "  }"
 	Norming.Ending(4) is "    cf.cond_br %more, ^body(%atNext : i64), ^last"
 	Doubling.Ending is TypeOps.Ending
-	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("^body(%atNext : i64)") > 0
+	Text.Combine(DeviceEmit(LoopGroups.Norming.function, 2).Kernel).IndexOf("^body(%atNext : i64)") > 0
 	function.Group < 0 then TypeOps.Ending else Next + TypeOps.Ending
 Remember(called Texts) Texts
 	remembering.Remember(List(Text) + "    call").First is "    %t11gf = arith.cmpi eq, %at, %atFirst : i64"
 	remembering.Remember(List(Text) + "    call").Last is "  ^t11joined:"
 	Norming.Remember(List(Text) + "    call") is ("    call")
-	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("%t11gf = arith.cmpi eq") > 0
+	Text.Combine(DeviceEmit(LoopGroups.Norming.function, 2).Kernel).IndexOf("%t11gf = arith.cmpi eq") > 0
 	if position is not function.Group
 		return called
 	register = "%r" + function.method.instructions(position).payload(0)

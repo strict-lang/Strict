@@ -38,7 +38,7 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	texts = TextOps(function, position)
 	input = texts.Temp(suffix)
 	helper = TextConversions(function, position).Helper(numeric)
-	converted = Memory(function, position).Converting(texts.Temp(suffix + "n"), helper, input)
+	converted = MemoryEmission(function, position).Converting(texts.Temp(suffix + "n"), helper, input)
 	chosen = "arith.select " + Temp("r") + ", " + input + ", " + texts.Temp(suffix + "n") + " : f64"
 	loaded = List(Text) + function.Load(input, "%r" + register)
 	loaded + converted + Classify(input) + NameTest(texts.Temp(suffix + "x"), chosen)

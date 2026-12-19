@@ -34,7 +34,7 @@ Biases Text
 	call = TokenRows(function, position).Call
 	if call < 0 or Written < 0
 		return ""
-	groups = Groups(function, position)
+	groups = LoopGroups(function, position)
 	sum = groups.Writer(function.method.instructions(Written).payload(0), Written)
 	bias = Add(sum, function.method.instructions(call).payload(0))
 	bias < 0 then "" else Read(groups.Writer(bias, sum))
@@ -65,7 +65,7 @@ Read(at Number) Text
 	entry = function.method.instructions(at)
 	if at < 0 or entry.kind is not InstructionType.IndexCall
 		return ""
-	Measure(Groups(function, position).Writer(entry.payload(1), at)) is entry.texts(0) then entry.texts(0) else ""
+	Measure(LoopGroups(function, position).Writer(entry.payload(1), at)) is entry.texts(0) then entry.texts(0) else ""
 Measure(at Number) Text
 	Biasing.Measure(19) is "biases"
 	Biasing.Measure(5) is ""
@@ -73,7 +73,7 @@ Measure(at Number) Text
 	if at < 0 or entry.kind is not InstructionType.Modulo
 		return ""
 	tokens = TokenRows(function, position)
-	length = Groups(function, position).Writer(entry.payload(2), at)
+	length = LoopGroups(function, position).Writer(entry.payload(2), at)
 	call = function.method.instructions(length)
 	isLength = length >= 0 and call.kind is InstructionType.Invoke and call.texts(1) is "Length"
 	list = isLength then tokens.Variable(PayloadDecoder(call).Instance, length) else ""

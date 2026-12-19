@@ -128,7 +128,7 @@ SelectedCompare(predicate Text, fallback Text, target Text) Texts
 	chosen = IrText.Indent + target + " = arith.select " + Temp("v") + ", " + Temp("i") + ", " + fallback + ofI1
 	Crossed + Valid + compared + chosen
 WholeCompare(left Text, right Text, predicate Text, target Text) Texts
-	RationalMath(ExactMath(Guards.Shifted, 6)).WholeCompare("%r3", "%r1", "slt", "%c").Length is 3
+	RationalMath(ExactMath(LoopGuards.Shifted, 6)).WholeCompare("%r3", "%r1", "slt", "%c").Length is 3
 	loaded = (TypeOps.Integer.Load(Temp(aEText), left + "_e"), TypeOps.Integer.Load(Temp(bEText), right + "_e"))
 	loaded + (IrText.Indent + target + arithCmpi + predicate + ", " + Temp(aEText) + ", " + Temp(bEText) + IrText.OfI64)
 Valid Texts

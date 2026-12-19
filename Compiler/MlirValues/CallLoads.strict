@@ -31,7 +31,7 @@ Argument(entry InstructionEntry, type TypeEntry, number Number) Text
 	if helper is ""
 		return function.Load(Temps(position).Temp("a" + number), "%r" + register)
 	raw = Temps(position).Temp("an" + number)
-	converted = Memory(function, position).Call(Temps(position).Temp("a" + number), helper, List(Text) + raw)
+	converted = MemoryEmission(function, position).Call(Temps(position).Temp("a" + number), helper, List(Text) + raw)
 	function.Load(raw, "%r" + register) + Character.NewLine + converted
 Helper(kind Text, wanted Text, represented Text, owner Text) Text
 	Counted.Helper(TypeName.Text, "Character", "Character", listCharacter) is "strict_text_character"

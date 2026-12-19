@@ -16,7 +16,7 @@ constant Lined = EmitModule(List(TypeEntry) + TypeEntry("Strict/Lined", List(Mem
 constant Halving = EmitModule(List(TypeEntry) + KernelSamples.Halves + EmitFunction.Shape, "Run")
 constant Scaled = EmitModule(List(TypeEntry) + WgslShader.Scaling, "Scaled")
 constant Shaded = EmitModule(Scaled.types, "Scaled", platform = Platform.Web)
-constant Started = EmitModule(List(TypeEntry) + TypeEntry(Counters.types.First, methods = (MethodEntry.CountingLoop, Entry.Start)), "Run")
+constant Started = EmitModule(List(TypeEntry) + TypeEntry(Counters.types.First, methods = (MethodEntry.CountingLoop, ProgramEntry.Start)), "Run")
 constant Floor = MethodEntry("Floor", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Floored = EmitModule(
 	(
@@ -109,7 +109,7 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), u
 	Phases.Report("Emission / GPU kernels", started)
 	before = Process.Elapsed
 	wired = Wire(counted)
-	main = Entry(wired.First, Others(wired), entrySymbol).Main
+	main = ProgramEntry(wired.First, Others(wired), entrySymbol).Main
 	host = outer.Text.Combine(lines + Globals(functions).Lines(usedTypes, hasUsed) + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""

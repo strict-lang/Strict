@@ -10,7 +10,7 @@ constant stackChecked = stackTested + overflowReturned
 constant Idle = CallCycles(List(EmitFunction), 0)
 Guard(function EmitFunction) Texts
 	CallCycles.Guard(EmitFunction.Counter).Length is 0
-	CallCycles.Guard(EmitFunction(Groups.Norming.function, body = UnwiredBody)) is stackChecked
+	CallCycles.Guard(EmitFunction(LoopGroups.Norming.function, body = UnwiredBody)) is stackChecked
 	function.body.IsRecursive and function.method.Invoked.Length > 0 then stackChecked else List(Text)
 Recursive(edges List(Numbers)) Texts
 	EmitModule.Looping.Recursive(EmitModule.Looping.Edges) is ("Looped_Again_0")
