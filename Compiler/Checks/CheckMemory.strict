@@ -13,7 +13,7 @@ constant smallInput = 1000
 constant oomInput = 268435456
 constant smallEnv = "STRICT_HEAP=128&& set STRICT_THREADS=1&& set STRICT_GPU=0"
 constant LogEnv = "STRICT_GC_LOG=1&& set STRICT_GPU=0"
-constant churnEnv = "STRICT_GC_LIMIT=1&& set STRICT_GC_WINDOW=1&& set STRICT_GPU=0"
+constant churnEnv = "STRICT_GC_LIMIT=1&& set STRICT_GC_WINDOW=1&& set STRICT_THREADS=4&& set STRICT_GPU=0"
 constant FilledSrc = "has logger\nFilled(count Number, offset Number) Numbers\n\tFilled(2, 1) is (1, 2)\n\tfor count\n\t\tindex + offset\n"
 constant growParts = (
 	"Grown(count Number, offset Number) List(Numbers)\n\tName(Logger).Grown(13, 0)(12) is (12, 13)\n",
@@ -65,7 +65,7 @@ constant handParts = (
 	"\tlet made = Filled(300, index)\n\t\tmutable chk = Plain.Validated(made)\n",
 	"\t\tchk = Filled(300, index + 1)\n\t\ttotal = total + made(5) + chk(5)\n\tlogger.Log(\"total \" + total)"
 )
-constant churnSrc = "Run\n\tmutable r = Filled(8192, 0)\n\tmutable total = 0\n\tfor 200000\n\t\tlet t = Filled(8192 + index % 2, r(index % 8192))\n\t\ttotal = total + t(5)\n\t\tr = t\n\tlogger.Log(\"total \" + total)"
+constant churnSrc = "Sums(count Number) Numbers\n\tChurning(Logger).Sums(2).Length is 2\n\tfor count\n\t\tFilled(50000 + index, index).Sum\nRun\n\tmutable total = 0\n\tfor 50\n\t\ttotal = total + Sums(2000).Sum\n\tlogger.Log(\"total \" + total)"
 constant collection = "Collection: "
 constant item = "ITEM"
 constant two = "TWO"
