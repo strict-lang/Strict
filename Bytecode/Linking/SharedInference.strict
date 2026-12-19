@@ -20,11 +20,12 @@ Format(files Texts, stamps Numbers, inference TypeInference) Text slow
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
 	Text.Combine(counts, " ") + "\n" + Text.Combine(texts, "\n")
-Save(files Texts, stamps Numbers, inference TypeInference) slow
+Save(files Texts, inference TypeInference, formatted Text) slow
 	probeOtherReady and File(probeDep).Write("Go Number\n\t1") is not Error
 	constant fullSet = baseTen + probeDep + probeUse
 	constant fullStamps = BinarySources(fullSet).Stamped.stamps
-	SharedInference(probeRoot).Save(fullSet, fullStamps, ResolveCheck.Inference(fullSet)) is not Error
+	constant inferred = ResolveCheck.Inference(fullSet)
+	SharedInference(probeRoot).Save(fullSet, inferred, Sample.Format(fullSet, fullStamps, inferred)) is not Error
 	constant subSet = baseTen + probeDep
 	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps) is ResolveCheck.Inference(subSet)
 	File(probeDep).Write("Go Number\n\t2") is not Error
@@ -37,7 +38,7 @@ Save(files Texts, stamps Numbers, inference TypeInference) slow
 		return
 	if ShouldWrite(files.Length)
 		Directory.Create(root + "/obj")
-		WholeFile(Path).Write(Format(files, stamps, inference))
+		WholeFile(Path).Write(formatted)
 ShouldWrite(fileCount Number) Boolean slow
 	SharedInference("obj/output/MissingInf").ShouldWrite(12)
 	if File(Path).Exists is false

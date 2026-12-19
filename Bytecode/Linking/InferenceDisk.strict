@@ -195,5 +195,5 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Directory.Create(root + "/obj")
 	formatted = SharedInference(root).Format(files, stamps, inference)
 	WholeFile(path).Write(formatted)
-	SharedInference(root).Save(files, stamps, inference)
+	SharedInference(root).Save(files, inference, formatted)
 	CachePrune(root).Daily

@@ -130,10 +130,7 @@ IsFilesCurrent(files Texts, stamps Numbers, known = Dictionary(Text, Number)) Bo
 	siblingEdited and Sample.IsFilesCurrent(List(Text) + refuseSibling, List(Number) + siblingOld) is false
 	Sample.IsFilesCurrent(List(Text) + "./Missing.strict", List(Number) + 99, Dictionary(("./Missing.strict", 99)))
 	Sample.IsFilesCurrent(List(Text) + "./Missing.strict", List(Number) + 99, Dictionary(("./Missing.strict", 1))) is false
-	for files
-		if (value is in known and known(value) is stamps(index)) is false and Stamp(value) is not stamps(index)
-			return false
-	true
+	FileStamps(files, known) is stamps
 IsDirsCurrent(dirs Texts, marks Numbers) Boolean
 	Sample.IsDirsCurrent(List(Text) + "./Math", Sample.DirStamps(List(Text) + "./Math"))
 	Sample.IsDirsCurrent(List(Text) + "./Math", List(Number) + -1) is false

@@ -1,11 +1,12 @@
 has folder Text
-constant Version = 1
+constant Version = 2
 constant scanFile = "/obj/Source.scans"
 constant loadedKind = "scans_loaded"
 constant savedKind = "scans_saved"
 constant packagesKind = "packages"
 constant headsKind = "heads"
 constant mentionsKind = "mentions"
+constant SignatureKind = "signature"
 constant objPrefix = "./obj/"
 constant objFolder = "/obj/"
 constant Nothing = "-"
@@ -27,7 +28,7 @@ constant scanCorruptReady = scanDirsReady and File(scanRefuseDir + scanFile).Wri
 constant scanMergeDir = "./obj/output/SourceScansMerge"
 constant scanMergeKept = "./README.md"
 constant scanMergeAdded = "./Agents.md"
-constant scanMergeSeed = headerVersion + "\n" + scanMergeKept + "\t" + (SourceDisk(".").Stamp(scanMergeKept) to Text) + "\t-\t-\t-\n./Missing.strict\t1\t-\t-\t-"
+constant scanMergeSeed = headerVersion + "\n" + scanMergeKept + "\t" + (SourceDisk(".").Stamp(scanMergeKept) to Text) + "\t-\t-\t-\t1\n./Missing.strict\t1\t-\t-\t-\t1"
 constant scanMergePrepared = SourceScans(scanMergeDir).WriteScan(scanMergeDir + scanFile, scanMergeSeed) is scanMergeSeed
 constant scanMergeReady = scanMergePrepared and SourceScans.KeepKind(scanMergeAdded, packagesKind, "", false) is not Error
 constant scanMergeSaved = scanMergeReady and SourceScans(scanMergeDir).Save(List(Text) + scanMergeAdded).Length is 1
@@ -69,20 +70,21 @@ Apply(line Text)
 	if file is "" or Memo.Has(file, packagesKind) and Memo.Has(file, mentionsKind) and Memo.Has(file, headsKind)
 		return
 	parts = line.Split("\t")
-	if parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(file) to Text)
+	if parts.Length < 6 or parts(1) is not (SourceDisk(".").Stamp(file) to Text)
 		return
 	KeepKind(file, packagesKind, parts(2), false)
 	KeepKind(file, mentionsKind, parts(3), false)
 	KeepKind(file, headsKind, parts(4), true)
+	KeepKind(file, SignatureKind, parts(5), false)
 IsRefused(line Text) Boolean
 	Sample.IsRefused("bad")
-	Sample.IsRefused(".\t1\t?\t?")
-	Sample.IsRefused("./obj/Missing.strict\t1\t?\t?\t")
-	Sample.IsRefused("./obj/RenamedFolder/Item.strict\t" + scanOldStamp + "\t?\t?\t")
-	scanEdited and Sample.IsRefused(scanFileSample + "\t" + scanOldStamp + "\t?\t?\t")
-	scanEdited and Sample.IsRefused(scanSiblingFile + "\t" + scanOldSibling + "\t?\t?\t")
+	Sample.IsRefused(".\t1\t?\t?\t?\t?")
+	Sample.IsRefused("./obj/Missing.strict\t1\t?\t?\t?\t?")
+	Sample.IsRefused("./obj/RenamedFolder/Item.strict\t" + scanOldStamp + "\t?\t?\t?\t?")
+	scanEdited and Sample.IsRefused(scanFileSample + "\t" + scanOldStamp + "\t?\t?\t?\t?")
+	scanEdited and Sample.IsRefused(scanSiblingFile + "\t" + scanOldSibling + "\t?\t?\t?\t?")
 	parts = line.Split("\t")
-	parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
+	parts.Length < 6 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
 KeepKind(file Text, kind Text, raw Text, withHead Boolean)
 	SourceScans.KeepKind("./Missing.strict", packagesKind, missingScan, false) is not Error
 	SourceScans.KeepKind(scanMergeKept, "test_heads", "width", true) is not Error
@@ -123,11 +125,14 @@ Existing(path Text) Dictionary(Text, Text)
 Rows(files Texts) Dictionary(Text, Text)
 	SourceScans.Rows(List(Text) + "./obj/Missing.strict").Length is 0
 	mutable result = Dictionary(Text, Text)
-	for files
-		row = Row(value)
-		if row is not ""
-			result(value) = row
+	for FormatRows(files)
+		if value is not ""
+			result(files(index)) = value
 	result
+FormatRows(files Texts) Texts
+	SourceScans.FormatRows(List(Text) + "./obj/Missing.strict") is List(Text) + ""
+	for files
+		Row(value)
 HasChange(kept Dictionary(Text, Text), rows Dictionary(Text, Text)) Boolean
 	SourceScans.HasChange(Dictionary(Text, Text), Dictionary(Text, Text)) is false
 	for rows
@@ -164,14 +169,14 @@ WriteScan(path Text, text Text) Text slow
 	text
 Row(file Text) Text
 	SourceScans.Row("./Missing.strict") is ""
+	SourceScans.Row("./Any.strict").EndsWith("\t" + LinkSignature.SigHash("./Any.strict"))
 	stamp = SourceDisk(".").Stamp(file)
 	if stamp is 0
 		return ""
 	pkgs = FormatKind(file, packagesKind, false)
 	ments = FormatKind(file, mentionsKind, false)
 	hds = FormatKind(file, headsKind, true)
-	isEmpty = pkgs is missingScan and ments is missingScan and hds is missingScan
-	isEmpty then "" else file + "\t" + stamp + "\t" + pkgs + "\t" + ments + "\t" + hds
+	Text.Combine((file, stamp to Text, pkgs, ments, hds, LinkSignature.SigHash(file) to Text), "\t")
 FormatKind(file Text, kind Text, withHead Boolean) Text
 	SourceScans.FormatKind("./Missing.strict", packagesKind, false) is missingScan
 	stored = Memo.Texts(file, kind)

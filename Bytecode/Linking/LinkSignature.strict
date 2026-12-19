@@ -1,6 +1,8 @@
 has files Texts
 constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
 constant sigPath = "obj/output/SigSupply.strict"
+constant numberSignature = HashCode(KeptInference.Empty.Signature(("Go Number", "\t2"))).Absolute
+constant textSignature = HashCode(KeptInference.Empty.Signature(("Go Text", "\t\"2\""))).Absolute
 constant subUsed = MemberEntry("item", "Strict/App/Supply", List(InstructionEntry), false)
 constant subList = TypeEntry("Strict/List(Supply)", List(MemberEntry) + subUsed, List(MethodEntry) + MethodEntry.HelloRun)
 constant subEmpty = TypeEntry("Strict/List(Supply)", List(MemberEntry) + subUsed, List(MethodEntry))
@@ -16,7 +18,14 @@ constant listMembers = (
 )
 SigHash(path Text) Number slow
 	Sample.SigHash("./Missing.strict") is 0
-	File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0
+	Sample.SigHash("./Any.strict") > 0 and Memo.Has("./Any.strict", SourceScans.SignatureKind)
+	File(sigPath).Write("Go Number\n\t1") is not Error and Sample.SigHash(sigPath) is numberSignature
+	File(sigPath).Write("Go Text\n\t\"2\"") is not Error and Sample.SigHash(sigPath) is textSignature
+	kept = SourceScans.Scan(path, SourceScans.SignatureKind)
+	if kept.Length > 0
+		return kept.First to Number
+	hashed = File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0
+	hashed is 0 then 0 else Memo.Keep(path, SourceScans.SignatureKind, List(Text) + (hashed to Text)).First to Number
 HasSigChange(path Text, storedSigs Numbers, index Number) Boolean slow
 	Sample.HasSigChange("./Missing.strict", List(Number), 0)
 	index >= storedSigs.Length or storedSigs(index) is 0 or SigHash(path) is not storedSigs(index)
