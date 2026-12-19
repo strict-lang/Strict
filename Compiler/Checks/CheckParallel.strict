@@ -8,8 +8,10 @@ constant publishLine = "    llvm.store %count, %countSlot atomic monotonic {alig
 constant exA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant exB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published,test_kept"
-constant exD = ",test_returning,test_returned_value,test_claim"
+constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared"
 constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
+constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y"
+constant modes = ownedModes + " early inherited quiet"
 constant returnParts = (
 	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
 	"%r = func.call @strict_parallel_return(%c, %i, %v) : (!llvm.ptr, i64, f64) -> f64\nreturn %r : f64\n}",
@@ -17,7 +19,11 @@ constant returnParts = (
 	"%r = func.call @strict_parallel_claim(%c, %i) : (!llvm.ptr, i64) -> f64\nreturn %r : f64\n}",
 	"func.func @test_returned_value() -> f64 {\n%h = func.call @strict_parallel_returned() : () -> i1",
 	"%v = func.call @strict_parallel_return_value() : () -> f64\n%n = arith.constant -1.0 : f64",
-	"%r = arith.select %h, %v, %n : f64\nreturn %r : f64\n}\nllvm.func @test_freed()"
+	"%r = arith.select %h, %v, %n : f64\nreturn %r : f64\n}\nllvm.func @test_freed()",
+	"func.func @test_handle() -> i64 {\n%h = func.call @strict_output_handle() : () -> i64\nreturn %h : i64\n}",
+	"func.func @test_shared() -> i64 {\n%b = func.call @strict_pool_shared() : () -> i64\nreturn %b : i64\n}",
+	"func.func @test_output(%s: f64) -> f64 {",
+	"%r = func.call @strict_socket_output(%s, %s) : (f64, f64) -> f64\nreturn %r : f64\n}"
 )
 constant optFlags = "--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 constant clangFlags = (WindowsLink.IsGnu then WindowsLink.GnuTarget + " " else "") + "-O2 -march=native -Wno-override-module -fuse-ld=lld" + (WindowsLink.IsGnu then "" else " -Wl,clang_rt.builtins-x86_64.lib")
@@ -70,7 +76,23 @@ constant driverParts = (
 	"static f64 early(void*x,i64 f,i64 t){for(i64 i=f;i<t;i++)if(i>=*(i64*)x){f64 r=test_claim(x,i);",
 	"return r==0?test_returning(x,i,(f64)i):r;}return 0;}void test_freed(void){if(freed)return;freed=1;",
 	"i64 at=3;test_parallel(early,&at,9);test_returned_value();}",
-	"int main(int c,char**v){if(c>1&&v[1][0]=='e'){_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);",
+	"extern i64 test_handle(void);extern f64 test_output(f64);static atomic_int lent;",
+	"static f64 inner(void*x,i64 f,i64 t){if(test_handle()!=*(i64*)x)atomic_fetch_add(&lent,1);return 0;}",
+	"static DWORD WINAPI other(void*u){i64 at=88;test_output(88);test_parallel(inner,&at,9);return 0;}",
+	"static f64 outer(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal){waited(beg_e);return 0;}",
+	"test_parallel(inner,x,9);inner(x,0,0);HANDLE h=CreateThread(0,0,other,0,0,0);waited(h);",
+	"inner(x,0,0);SetEvent(beg_e);return 0;}",
+	"extern i64 test_shared(void);static f64 kept(void*x,i64 f,i64 t){SetEvent(beg_e);waited(ret_e);return 0;}",
+	"static DWORD WINAPI keeping(void*u){test_parallel(kept,&cal,3);return 0;}",
+	"static f64 opened(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal)*(HANDLE*)x=CreateThread(0,0,keeping,0,0,0);",
+	"waited(beg_e);return 0;}",
+	"int main(int c,char**v){if(c>1&&v[1][0]=='q'){_putenv_s(\"STRICT_THREADS\",\"3\");",
+	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);ret_e=CreateEventA(0,1,0,0);",
+	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(ret_e);",
+	"waited(h);return r==0||test_shared()!=0;}if(c>1&&v[1][0]=='i'){_putenv_s(\"STRICT_THREADS\",\"3\");",
+	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);cal=GetCurrentThreadId();i64 at=77;test_output(77);",
+	"test_parallel(outer,&at,3);printf(\"%d wrong\",atomic_load(&lent));return lent!=0;}",
+	"if(c>1&&v[1][0]=='e'){_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);",
 	"i64 at=5;freed=0;test_parallel(early,&at,9);f64 r=test_returned_value();printf(\"%f\",r);return r!=5;}",
 	"if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
 	"size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}",
@@ -172,7 +194,7 @@ CachedFn(name Text, compute Text, chk Text, sto Text) Text
 	h1 + h2 + h3 + h4 + chk + "\n    %computed = llvm.call @" + compute + "() : () -> f64\n" + sto
 RanModes(folder Text, exe Text, threads Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
-	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y early".Split(" ")
+	for modes.Split(" ")
 		isFreed = value is "freed"
 		res = Process.RunTool(isFreed then cmdText else exe, isFreed then freed else value, shortSeconds)
 		if res.exitCode is not 0

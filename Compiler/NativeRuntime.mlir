@@ -24,8 +24,8 @@
   }
   // where log output of this thread goes: 0 is the console, else a socket handle (the caller of a resident strict server request)
   llvm.mlir.global internal thread_local @strict_output(0 : i64) : i64
-  // the output of the thread that forked the running pool job, used by its pool workers
-  llvm.mlir.global internal @strict_output_pooled(0 : i64) : i64
+  // the output of the thread that forked each running pool job (the outer and the inner one), used by its pool workers
+  llvm.mlir.global internal @strict_output_pooled(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>
   // a new or ended request also ends a cancellation of the request before (strict_testbudget_expired)
   func.func private @strict_socket_output(%self: f64, %socket: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_output : !llvm.ptr
@@ -48,18 +48,32 @@
     %zero = arith.constant 0.0 : f64
     return %zero : f64
   }
+  // which job this thread runs a piece of: 0 is none, 1 the outer, 2 the inner one (strict_pool_run_at)
+  llvm.mlir.global internal thread_local @strict_pool_lent(0 : i64) : i64
+  // what the thread that forked the job of this piece lent to it, 0 outside of a piece
+  func.func private @strict_pool_borrowed(%lent: !llvm.ptr) -> i64 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %jobSlot = llvm.mlir.addressof @strict_pool_lent : !llvm.ptr
+    %job = llvm.load %jobSlot : !llvm.ptr -> i64
+    %isPiece = arith.cmpi ne, %job, %none : i64
+    cf.cond_br %isPiece, ^piece, ^outside
+  ^piece:
+    %level = arith.subi %job, %one : i64
+    %slot = llvm.getelementptr %lent[%level] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %value = llvm.load %slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    return %value : i64
+  ^outside:
+    return %none : i64
+  }
   // where log output of this thread goes, a pool worker uses the output of the thread that forked its job
   func.func private @strict_output_handle() -> i64 {
     %console = arith.constant 0 : i64
     %outputSlot = llvm.mlir.addressof @strict_output : !llvm.ptr
     %own = llvm.load %outputSlot : !llvm.ptr -> i64
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
-    %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %pooledSlot = llvm.mlir.addressof @strict_output_pooled : !llvm.ptr
-    %pooled = llvm.load %pooledSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isWorker = arith.cmpi ne, %inside, %console : i64
+    %fromPool = func.call @strict_pool_borrowed(%pooledSlot) : (!llvm.ptr) -> i64
     %hasOwn = arith.cmpi ne, %own, %console : i64
-    %fromPool = arith.select %isWorker, %pooled, %own : i64
     %output = arith.select %hasOwn, %own, %fromPool : i64
     return %output : i64
   }
@@ -930,7 +944,7 @@
   llvm.mlir.global internal @strict_test_slots(dense<0> : tensor<4096xi64>) {alignment = 64 : i64} : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_test_claimed(0 : i64) : i64
   llvm.mlir.global internal thread_local @strict_test_slot(0 : i64) : i64
-  llvm.mlir.global internal @strict_test_pooled(0 : i64) : i64
+  llvm.mlir.global internal @strict_test_pooled(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>
   func.func private @strict_test_mine(%claim: i1) -> !llvm.ptr {
     %zero = arith.constant 0 : i64
     %mineSlot = llvm.mlir.addressof @strict_test_slot : !llvm.ptr
@@ -938,13 +952,9 @@
     %has = arith.cmpi ne, %mine, %zero : i64
     cf.cond_br %has, ^done(%mine : i64), ^borrow
   ^borrow:
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
-    %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %pooledSlot = llvm.mlir.addressof @strict_test_pooled : !llvm.ptr
-    %pooled = llvm.load %pooledSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isJob = arith.cmpi ne, %inside, %zero : i64
-    %hasPooled = arith.cmpi ne, %pooled, %zero : i64
-    %borrowed = arith.andi %isJob, %hasPooled : i1
+    %pooled = func.call @strict_pool_borrowed(%pooledSlot) : (!llvm.ptr) -> i64
+    %borrowed = arith.cmpi ne, %pooled, %zero : i64
     cf.cond_br %borrowed, ^done(%pooled : i64), ^fresh
   ^fresh:
     cf.cond_br %claim, ^claimed, ^done(%zero : i64)
@@ -4499,6 +4509,15 @@
     %val = arith.bitcast %bits : i64 to f64
     return %val : f64
   }
+  // pieces of a job may run: the inner one can outlive the outer one when another thread outside the pool forked it
+  func.func private @strict_pool_shared() -> i64 {
+    %outerSlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
+    %outer = llvm.load %outerSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %innerSlot = llvm.mlir.addressof @strict_pool1_busy : !llvm.ptr
+    %inner = llvm.load %innerSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %busy = arith.ori %outer, %inner : i64
+    return %busy : i64
+  }
   // a loop forked from a thread outside the pool is counted for Process.Executed, nested ones run inside a counted one
   func.func private @strict_parallel_from(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64) -> f64 {
     %zero = arith.constant 0 : i64
@@ -4665,21 +4684,25 @@
     llvm.store %probeWasInside, %probeInsideSlot : i64, !llvm.ptr
     cf.br ^shared(%rest, %helpersWanted : i64, i64)
   ^shared(%start: i64, %helperLimit: i64):
-    %testOwnerSlot = llvm.mlir.addressof @strict_test_slot : !llvm.ptr
-    %testOwner = llvm.load %testOwnerSlot : !llvm.ptr -> i64
-    %testPooledSlot = llvm.mlir.addressof @strict_test_pooled : !llvm.ptr
+    // a worker that forks an inner loop lends what it borrowed itself, each level has its own place: the pieces of the
+    // outer job still running keep theirs
+    %unclaimed = arith.constant false
+    %testOwnerSlot = func.call @strict_test_mine(%unclaimed) : (i1) -> !llvm.ptr
+    %testOwner = llvm.ptrtoint %testOwnerSlot : !llvm.ptr to i64
+    %outputOwner = func.call @strict_output_handle() : () -> i64
+    %overrideOwner = func.call @strict_override_pair() : () -> i64
+    %folderOwner = func.call @strict_folder_own() : () -> i64
+    %testPooled = llvm.mlir.addressof @strict_test_pooled : !llvm.ptr
+    %testPooledSlot = llvm.getelementptr %testPooled[%level] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %testOwner, %testPooledSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %outputOwnerSlot = llvm.mlir.addressof @strict_output : !llvm.ptr
-    %outputOwner = llvm.load %outputOwnerSlot : !llvm.ptr -> i64
-    %outputPooledSlot = llvm.mlir.addressof @strict_output_pooled : !llvm.ptr
+    %outputPooled = llvm.mlir.addressof @strict_output_pooled : !llvm.ptr
+    %outputPooledSlot = llvm.getelementptr %outputPooled[%level] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %outputOwner, %outputPooledSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %overrideOwnerSlot = llvm.mlir.addressof @strict_override : !llvm.ptr
-    %overrideOwner = llvm.load %overrideOwnerSlot : !llvm.ptr -> i64
-    %overridePooledSlot = llvm.mlir.addressof @strict_override_pooled : !llvm.ptr
+    %overridePooled = llvm.mlir.addressof @strict_override_pooled : !llvm.ptr
+    %overridePooledSlot = llvm.getelementptr %overridePooled[%level] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %overrideOwner, %overridePooledSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %folderOwnerSlot = llvm.mlir.addressof @strict_folder : !llvm.ptr
-    %folderOwner = llvm.load %folderOwnerSlot : !llvm.ptr -> i64
-    %folderPooledSlot = llvm.mlir.addressof @strict_folder_pooled : !llvm.ptr
+    %folderPooled = llvm.mlir.addressof @strict_folder_pooled : !llvm.ptr
+    %folderPooledSlot = llvm.getelementptr %folderPooled[%level] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %folderOwner, %folderPooledSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %isLevel0 = arith.cmpi eq, %level, %zero : i64
     %job0Slot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
@@ -5011,6 +5034,10 @@
     %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     %wasInside = llvm.load %insideSlot : !llvm.ptr -> i64
     llvm.store %job, %insideSlot : i64, !llvm.ptr
+    %lentSlot = llvm.mlir.addressof @strict_pool_lent : !llvm.ptr
+    %wasLent = llvm.load %lentSlot : !llvm.ptr -> i64
+    %lent = llvm.add %level, %one : i64
+    llvm.store %lent, %lentSlot : i64, !llvm.ptr
     %deferredSlot = llvm.mlir.addressof @strict_pool_deferred : !llvm.ptr
     %pending = llvm.load %deferredSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %hasPending = llvm.icmp "sgt" %pending, %zero : i64
@@ -5038,6 +5065,7 @@
     cf.br ^ran(%plainResult : i1)
   ^ran(%result: i1):
     llvm.store %wasInside, %insideSlot : i64, !llvm.ptr
+    llvm.store %wasLent, %lentSlot : i64, !llvm.ptr
     llvm.call @strict_pool_counted_at(%size, %level) : (i64, i64) -> ()
     %nextPiece = llvm.add %piece, %one : i64
     cf.cond_br %result, ^close(%nextPiece : i64), ^scan(%following : i64)
@@ -9223,8 +9251,7 @@
     %examinedSlot = llvm.mlir.addressof @strict_rc_examined : !llvm.ptr
     %examined = llvm.load %examinedSlot : !llvm.ptr -> i64
     %waiting = arith.cmpi ugt, %length, %examined : i64
-    %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
-    %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %busy = func.call @strict_pool_shared() : () -> i64
     %idle = arith.cmpi eq, %busy, %zero : i64
     %due = arith.andi %waiting, %idle : i1
     cf.cond_br %due, ^reclaim, ^done
@@ -9239,8 +9266,7 @@
     func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
-    %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %busy = func.call @strict_pool_shared() : () -> i64
     %shared = arith.cmpi ne, %busy, %zero : i64
     %enabledSlot = llvm.mlir.addressof @strict_rc_enabled : !llvm.ptr
     %enabled = llvm.load %enabledSlot : !llvm.ptr -> i64
@@ -13433,8 +13459,7 @@
   func.func private @strict_list_restore(%list: f64) -> !llvm.ptr {
     %none = arith.constant 0 : i64
     %unset = arith.constant 0.0 : f64
-    %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
-    %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %busy = func.call @strict_pool_shared() : () -> i64
     %shared = arith.cmpi ne, %busy, %none : i64
     cf.cond_br %shared, ^lock, ^alone
   ^alone:
@@ -22518,18 +22543,14 @@
   // given to the system are joined to it, so each request of the resident server keeps its own folder; a pool worker
   // uses the one of the thread that forked its job like strict_output_pooled
   llvm.mlir.global internal thread_local @strict_folder(0 : i64) : i64
-  llvm.mlir.global internal @strict_folder_pooled(0 : i64) : i64
+  llvm.mlir.global internal @strict_folder_pooled(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>
   func.func private @strict_folder_own() -> i64 {
     %none = arith.constant 0 : i64
     %ownSlot = llvm.mlir.addressof @strict_folder : !llvm.ptr
     %own = llvm.load %ownSlot : !llvm.ptr -> i64
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
-    %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %pooledSlot = llvm.mlir.addressof @strict_folder_pooled : !llvm.ptr
-    %pooled = llvm.load %pooledSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isWorker = arith.cmpi ne, %inside, %none : i64
+    %fromPool = func.call @strict_pool_borrowed(%pooledSlot) : (!llvm.ptr) -> i64
     %hasOwn = arith.cmpi ne, %own, %none : i64
-    %fromPool = arith.select %isWorker, %pooled, %own : i64
     %folder = arith.select %hasOwn, %own, %fromPool : i64
     return %folder : i64
   }
@@ -22698,7 +22719,7 @@
   // File.InMemory of this thread: one block holding the path and the text, set at once so no reader sees a path with
   // the text of another; a pool worker uses the one of the thread that forked its job like strict_output_pooled
   llvm.mlir.global internal thread_local @strict_override(0 : i64) : i64
-  llvm.mlir.global internal @strict_override_pooled(0 : i64) : i64
+  llvm.mlir.global internal @strict_override_pooled(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>
   func.func private @strict_kept_text(%text: f64) -> f64 {
     %one = arith.constant 1 : i64
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
@@ -22767,13 +22788,9 @@
     %none = arith.constant 0 : i64
     %ownSlot = llvm.mlir.addressof @strict_override : !llvm.ptr
     %own = llvm.load %ownSlot : !llvm.ptr -> i64
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
-    %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %pooledSlot = llvm.mlir.addressof @strict_override_pooled : !llvm.ptr
-    %pooled = llvm.load %pooledSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isWorker = arith.cmpi ne, %inside, %none : i64
+    %fromPool = func.call @strict_pool_borrowed(%pooledSlot) : (!llvm.ptr) -> i64
     %hasOwn = arith.cmpi ne, %own, %none : i64
-    %fromPool = arith.select %isWorker, %pooled, %own : i64
     %pair = arith.select %hasOwn, %own, %fromPool : i64
     return %pair : i64
   }
@@ -29559,8 +29576,7 @@
     %none = arith.constant 0 : i64
     %zero = arith.constant 0.0 : f64
     %eight = arith.constant 8 : i64
-    %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
-    %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %busy = func.call @strict_pool_shared() : () -> i64
     %shared = arith.cmpi ne, %busy, %none : i64
     cf.cond_br %shared, ^lock, ^check
   ^lock:
