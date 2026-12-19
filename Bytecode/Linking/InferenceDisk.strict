@@ -48,18 +48,17 @@ ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles(namingFile, sharedPair + namingFile) is (namingFile, sharedPair(1), sharedPair(0))
 	names = ResolveCheck.TypeNames(files)
 	normalized = FileCompiler.Normalize(file)
-	if names.Unique.Length is files.Length
-		isMoved = normalized is in files and files.First is not normalized
-		move = isMoved and FolderTypes(files).IsPluralClash(names, normalized)
-		return move then List(Text) + normalized + (files - normalized) else files
 	if normalized is not in files
 		return files
+	inPlural = files.First is not normalized and FolderTypes(files).IsPluralClash(names, normalized)
+	if names.Unique.Length is files.Length
+		return inPlural then List(Text) + normalized + (files - normalized) else files
 	shared = FindShared(names)
 	named = FolderTypes(files).Choose(normalized, shared)
 	preferred = (named + InFolder(files, names, Path(normalized).PathOnly.text, shared)).Unique
 	isQualified = preferred.Length is 0 or named.Length > 0 or SourceFiles(".").Packages(normalized).Length > 0
 	needsOwn = isQualified and MentionsShared(normalized, shared)
-	head = needsOwn then List(Text) + normalized + (preferred - normalized) else preferred
+	head = needsOwn or inPlural then List(Text) + normalized + (preferred - normalized) else preferred
 	head.Length is 0 or files.Slice(0, head.Length) is head then files else head + (files - head)
 FindShared(names Texts) Dictionary(Text, Boolean)
 	"Body" is in Sample.FindShared(("Body", "Body")) and "Only" is not in Sample.FindShared(("Body", "Only"))

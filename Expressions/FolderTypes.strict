@@ -23,6 +23,7 @@ constant Shops = FolderTypes(
 constant Taking = FolderTypes(("./App/Main.strict", "./Sub/Range.strict", "C:/Strict/Any.strict", "C:/Strict/Range.strict"))
 constant strictExtension = ".strict"
 constant gamesFolder = "/Games/"
+constant GamePair = FolderTypes(("./Games/Near/Level.strict", "./Games/Far/Levels.strict"))
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
 	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")
@@ -42,20 +43,21 @@ Names(source Text = "") Texts
 		picked is value or isBare then shorts(index) else Qualify(value, same)
 IsPluralClash(shorts Texts, source Text, path = "", short = "") Boolean
 	Sample.IsPluralClash(("A", "B"), "") is false
-	Sample.IsPluralClash(("Level", "Levels"), "./Core/Album.strict", "./Games/Far/Levels.strict", "Levels")
-	Sample.IsPluralClash(("Level", "Levels"), "./Games/Far/Scene.strict", "./Games/Far/Levels.strict", "Levels") is false
+	GamePair.IsPluralClash(("Level", "Levels"), "./Core/Album.strict", "./Games/Far/Levels.strict", "Levels")
+	GamePair.IsPluralClash(("Level", "Levels"), "./Games/Far/Scene.strict", "./Games/Far/Levels.strict", "Levels") is false
 	if path is ""
-		folder = source is "" then "" else Path(source.Replace("\\", "/")).PathOnly.text
 		for shorts
-			isPair = value.Length > 1 and value.EndsWith("s") and value.Substring(0, value.Length - 1) is in shorts
-			file = files(index).Replace("\\", "/")
-			if isPair and file.IndexOf(gamesFolder) > 0 and (folder is "" or Path(file).PathOnly.text is folder)
-				return true
+			if IsPluralClash(shorts, "", files(index), value)
+				if source is "" or IsPluralClash(shorts, source, files(index), value) is false
+					return true
 		return false
 	slashed = path.Replace("\\", "/")
-	isPlural = short.Length > 1 and short.EndsWith("s") and short.Substring(0, short.Length - 1) is in shorts
-	sameFolder = Path(slashed).PathOnly.text is Path(source.Replace("\\", "/")).PathOnly.text
-	isPlural and slashed.IndexOf(gamesFolder) > 0 and (source is "" or sameFolder is false)
+	other = short.Length > 1 and short.EndsWith("s") then shorts.Index(short.Substring(0, short.Length - 1)) else -1
+	at = slashed.IndexOf(gamesFolder)
+	if other < 0 or at <= 0 or files(other).Replace("\\", "/").IndexOf(gamesFolder) <= 0
+		return false
+	game = slashed.Substring(0, at + gamesFolder.Length + slashed.Substring(at + gamesFolder.Length).IndexOf("/"))
+	source is "" or source.Replace("\\", "/").StartsWith(game + "/") is false
 Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
 	Shops.Choose("./Shop.strict", shared) is List(Text) + accountPairs.First
 	Shops.Choose("./Login.strict", shared).Length is 0
