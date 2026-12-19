@@ -1,0 +1,58 @@
+has path Text
+constant only = ("strictbinary", "validated", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted")
+constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "sources", "links", "turn", "folders", "hints", "checked", "test")
+constant programs = ("exe", "js", "wasm", "html", "map")
+constant owners = ("Tests", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "")
+constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")
+constant home = "obj/output/StoredFile"
+constant objFolder = "/obj"
+constant shown = 10
+constant paid = home + "/obj/Replies.json"
+constant isReady = Directory.Create(home + "/obj/Skills") is not Error and File(paid).Write("paid") is not Error and File(home + "/obj/Skills/A.strictbinary").Write("paid") is not Error
+IsOwn Boolean slow
+	StoredFile("Math/obj/Gone.strictbinary.gate").IsOwn and StoredFile("Math/obj/Gone.test.exe").IsOwn
+	StoredFile("Math/obj/Size-3.o").IsOwn and StoredFile("Math/obj/Replies.o").IsOwn is false
+	StoredFile("Math/obj/Size.txt").IsOwn is false and StoredFile("Math/obj/Size.exe").IsOwn is false
+	StoredFile("obj/ptx/built/A.key").IsOwn and StoredFile("obj/ptx/Replies.json").IsOwn is false
+	StoredFile("obj/A.lto/llvmcache-1").IsOwn and StoredFile("obj/Tests.part1-0.txt").IsOwn
+	StoredFile("Math/obj/Size.test").IsOwn and StoredFile("Math/obj/Tests").IsOwn is false
+	parts = Path(path).FileName.text.Split(".")
+	last = parts.Last
+	if IsFolder
+		return last is in device or parts.First.StartsWith("llvmcache")
+	isTest = parts.Length > 2 and parts(1) is "test" and (last is in programs or last is in built)
+	isPart = parts.Length > 1 and parts.First is "Tests" and parts(1).StartsWith("part")
+	isTest or isPart or HasOnly(parts) or last is in built and IsNamed(parts.First)
+HasOnly(parts Texts) Boolean
+	StoredFile(paid).HasOnly(("A", "strictbinary", "1", "tmp"))
+	StoredFile(paid).HasOnly(("strictbinary", "json")) is false
+	for parts
+		if index > 0 and value is in only
+			return true
+	false
+IsNamed(start Text) Boolean slow
+	StoredFile("Math/obj/Links_3_5.links").IsNamed("Links_3_5") and StoredFile("Math/obj/Size-3.o").IsNamed("Size-3")
+	StoredFile("Math/obj/Replies.o").IsNamed("Replies") is false
+	owner = start.Split("-").First.Split("_").First
+	owner is in owners or File(Path(path).PathOnly.text + "/../" + owner + ".strict").Exists
+IsFolder Boolean
+	StoredFile("./obj/ptx").IsFolder and StoredFile("obj\\ptx\\built").IsFolder and StoredFile("obj/A.lto/x").IsFolder
+	StoredFile("obj/Skills").IsFolder is false and StoredFile("ptx/Skills").IsFolder is false
+	placed = path.Replace("\\", "/") + "/"
+	placed.IndexOf("obj/ptx/") >= 0 or placed.IndexOf(".lto/") >= 0
+IsEmpty Boolean slow
+	StoredFile("Missing").IsEmpty and StoredFile("Math").IsEmpty is false and StoredFile(home + "/obj").IsEmpty is false
+	Directory.Files(path).Length is 0 and Directory.Directories(path).Length is 0
+Others(folders Texts) Texts slow
+	isReady and StoredFile.Others(List(Text) + home) is ("Replies.json", "Skills")
+	StoredFile.Others(List(Text) + "Missing").Length is 0
+	for folder, found in folders, Directory.Files(folder + objFolder) + Directory.Directories(folder + objFolder)
+		if StoredFile(found).IsOwn is false and StoredFile(found).IsFolder is false
+			Path(found).FileName.text
+Left(folders Texts) Text slow
+	isReady and StoredFile.Left(List(Text) + home) is ", left 2 there that Strict did not write: Replies.json, Skills"
+	StoredFile.Left(List(Text) + "Missing") is ""
+	others = Others(folders)
+	told = Text.Combine(others.Slice(0, others.Length.Minimum(shown)), ", ")
+	more = others.Length > shown then ", ..." else ""
+	others.Length is 0 then "" else ", left " + others.Length + " there that Strict did not write: " + told + more

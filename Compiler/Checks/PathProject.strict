@@ -39,6 +39,13 @@ Find(patterns Texts) Texts slow
 	for inner, pattern in folders, patterns
 		found = found + Directory.Files(folder + inner + "/obj", pattern)
 	found
+Keep Texts slow
+	isWritten and Sample.Keep.Length is 10 and File(Sample.folder + "/Game/obj/Skills/Paid.strictbinary").Exists
+	for inner, name in folders, ("/obj/Replies.json", "/obj/Skills/Paid.strictbinary")
+		place = folder + inner + name
+		Directory.Create(Path(place).PathOnly.text)
+		File(place).Write(place)
+		place
 Damage(paths Texts, isSwapped Boolean) slow
 	isWritten and File(Sample.folder + "/Core/B.links").Write("12345678") is not Error
 	Sample.Damage(List(Text) + (Sample.folder + "/Core/B.links"), false) is not Error

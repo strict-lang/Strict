@@ -18,8 +18,9 @@ Clear(stamp Number) Number slow
 	folder = Path(executable).PathOnly.text + "/obj"
 	mutable removed = 0
 	for Stale(Directory.Files(folder, "*.links") + Directory.Files(folder, "*.inference"), stamp)
-		File(value).Delete
-		removed = removed + 1
+		if StoredFile(value).IsOwn
+			File(value).Delete
+			removed = removed + 1
 	removed
 Finish(problem Text) Text slow
 	Directory.Create(Swept + "/obj") is not Error and File(Dead).Write("old") is not Error

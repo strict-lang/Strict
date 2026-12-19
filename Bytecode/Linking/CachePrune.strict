@@ -20,6 +20,7 @@ constant Outdated = "Stored scans and links were outdated, linked again"
 constant unfound = Swept + "/obj/PruneStart.sources"
 constant lineMark = ":line "
 constant versionOnly = List(Text) + "version"
+constant foreign = Swept + "/obj/Replies.links"
 constant Marked = Swept + "/obj/Caches.pruned"
 Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + objFolder) is not Error
@@ -30,16 +31,17 @@ Sweep(now Number) slow
 		if now - File(path).Modified > maximumAge
 			File(path).Delete
 Forget(paths Texts) slow
-	isLinked and File(Swept + "/obj/Shared_1.links").Write("x") is not Error
+	isLinked and File(Swept + "/obj/Shared_1.links").Write("x") is not Error and File(foreign).Write("x") is not Error
 	File(Swept + "/obj/Source.scans").Write("x") is not Error and File(stored).Write("x") is not Error
 	CachePrune(Swept).Forget(List(Text) + startFile) is not Error
-	Directory.Files(Swept + objFolder, "*.links").Length is 0
+	Directory.Files(Swept + objFolder, "*.links") is (foreign)
 	File(Swept + "/obj/Source.scans").Exists is false and File(stored).Exists is false
-	File(Marker).Exists
+	File(foreign).Exists and File(Marker).Exists
 	Directory.Create(Path(Marker).PathOnly.text)
 	File(Marker).Write(Time.Now to Text)
 	for folder, pattern, path in ResolveCheck.Tree(root), stores, Directory.Files(folder + objFolder, pattern)
-		File(path).Delete
+		if StoredFile(path).IsOwn
+			File(path).Delete
 	for paths.Length is 0 then paths else SourceFiles(TypeSource.Root).Of(paths.First, paths)
 		if FileCompiler.Normalize(value).StartsWith("./")
 			File(BinaryFile(value).Path).Delete

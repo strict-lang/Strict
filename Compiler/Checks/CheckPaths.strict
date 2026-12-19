@@ -2,6 +2,7 @@ has logger
 constant Steps = 8
 constant Singles = 4
 constant toolSeconds = 120
+constant full = " full"
 constant server = "STRICT_SERVER"
 constant drawing = "Game/Drawing.strict"
 constant viewer = "Frame/Viewer.strict"
@@ -36,7 +37,15 @@ FindProblem(project PathProject, turn Number) Text slow
 	Process.ChangeVariable(server, "0")
 	Directory.Change(project.folder)
 	repaired = Repair(project, turn)
-	repaired is "" then Place(project) else repaired
+	kept = repaired is "" then Spare(project) else repaired
+	kept is "" then Place(project) else kept
+Spare(project PathProject) Text slow
+	paid = project.Keep
+	problem = Try(tool, full)
+	for paid
+		if File(value).Exists is false or File(value).ReadText is not value
+			return problem + " full removed or changed " + value
+	problem
 Follow(project PathProject, step Number) Text slow
 	if step is Steps
 		return ""
@@ -64,7 +73,7 @@ Repair(project PathProject, turn Number) Text slow
 	again = falsified + Expect(tool, viewer, 0, CachePrune.Outdated) + Expect(tool, viewer, 0, "2")
 	files = project.Find(List(Text) + "*")
 	project.Damage(files, turn % 2 is 0)
-	mutable problem = again + Try(tool, turn % 4 < 2 then " full" else "")
+	mutable problem = again + Try(tool, turn % 4 < 2 then full else "")
 	for Range(turn * Singles, (turn + 1) * Singles)
 		file = files(value % files.Length)
 		project.Damage(List(Text) + file, false)

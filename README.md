@@ -70,7 +70,7 @@ strict test Examples/Sum.strict           explicitly run this file, including Sl
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
 strict test Examples/Sum.strict unit      run only unit tests, no mutation testing (a folder on the VM too)
 strict test Math mutations                mutate every method of every file of Math (a folder run only takes a sample)
-strict test Math full                     use nothing stored: remove all obj/ folders in Math and what is stored for the types it uses, then retest everything with Slow tests and all mutants
+strict test Math full                     use nothing stored: remove what strict stored in the obj/ folders of Math and for the types it uses (other files and folders there stay, one line names them), then retest everything with Slow tests and all mutants
 strict build Examples/Sum.strict          pass cached or current unit tests, then build Examples/Sum.exe
 strict build Examples/Values/OwnLength.strict  a type without Run: build obj/OwnLength.test.exe and run it, the exit code is its failed tests
 strict build FractalZoomer web            build FractalZoomer.strict for a platform (web, linux, windows, android, ios), in FractalZoomer/ also just strict build web; a folder build skips a page program (its own Name.shell.html, no Socket or Http) unless web is given
@@ -81,7 +81,7 @@ strict build Examples/Sum.strict web edit faster web build to try an edit (not o
 strict build Examples/Sum.strict android  arm64-v8a shared library and assets in Release/Android (Android NDK)
 strict build Examples/Sum.strict ios      arm64 iOS static archive and assets in Release/iOS (native packages need Xcode)
 strict build Examples/Sum.strict ios simulator  the same for the iOS Simulator of this Mac
-strict build Examples/Sum.strict full     use nothing stored: remove all obj/ folders in Examples and what is stored for the types it uses, then build everything again; a running server starts anew
+strict build Examples/Sum.strict full     use nothing stored: remove what strict stored in the obj/ folders of Examples and for the types it uses (other files stay), then build everything again; a running server starts anew
 strict build full                         the same for strict, its install also has to pass `check .` of the sibling repositories (issues in files git shows as uncommitted there are listed, not counted; neither are issues the previous strict reports as well, its result is kept from its install in `obj/siblings` until the repository changes, nor issues that do not repeat in a second run)
 strict build Examples/Sum.strict fast     quick build here: GPU loops run on the CPU, no Release (refused for NeuralNetworks and games)
 strict build Policy.strict library        Policy.dll (.so, .dylib) exporting the public methods for C and C#, plus Policy.cs

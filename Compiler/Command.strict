@@ -46,7 +46,8 @@ Clean(rest Texts) Texts slow
 		return rest
 	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text
 	target = folder is "" then "." else folder
-	logger.Log("Removed " + Folders.Clean(target) + " files in the obj folders of " + target)
+	removed = "Removed " + Folders.Clean(target) + " files in the obj folders of " + target
+	logger.Log(removed + StoredFile.Left((List(Text) + target) + ResolveCheck.Tree(target)))
 	files = Directory.Exists(rest(0)) then SourceFiles.Plain.Folder(rest(0)) else List(Text) + rest(0)
 	ignore(files.Length is 0 then 0 else CachePrune(".").Forget(files))
 	Process.ChangeVariable(WholeFile.Since, "" + File(CachePrune.Marker).Modified)
@@ -160,7 +161,8 @@ Join(arguments Texts) Text
 	joined
 Launch(rest Texts, folder Text) Number native
 	logger.Capture(true) is ""
-	Command.Launch(("Examples/Sum.strict", ".", "1", "2"), ".") is 0
+	Process.ChangeVariable(WholeFile.Since, "1") is not Error
+	Command.Launch(("Examples/Sum.strict", ".", "1", "2"), ".") is 0 and Process.Variable(WholeFile.Since) is ""
 	logger.Capture(false).IndexOf("Sum.exe") < 0
 	if NativeBuild.IsProgram(rest(0)) is false
 		return Native(test, (rest(0), rest(1), "native"))
@@ -173,6 +175,7 @@ Launch(rest Texts, folder Text) Number native
 		return prepared
 	target = TypeSource.Absolute(fresh is "" then tools.Executable(base) else fresh)
 	Directory.Change(folder)
+	Process.ChangeVariable(WholeFile.Since, "")
 	Process(target).Start(Join(rest.Slice(2, rest.Length - 2)).Trim)
 Prepare(rest Texts) Number slow
 	before = logger.Capture(true)

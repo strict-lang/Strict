@@ -106,14 +106,20 @@ Remove(folder Text) Number
 	Directory.Create("obj/output/Uncounted/obj") is not Error
 	File("obj/output/Uncounted" + CodeTree.Kept).Write("x") is not Error
 	Folders.Remove("obj/output/Uncounted/obj") is 0
+	Directory.Create("obj/output/Uncounted/obj/Skills") is not Error
+	File("obj/output/Uncounted/obj/Skills/A.strictbinary").Write("paid") is not Error
+	File("obj/output/Uncounted/obj/Replies.json").Write("paid") is not Error
+	Folders.Remove("obj/output/Uncounted/obj") is 0 and File("obj/output/Uncounted/obj/Replies.json").Exists
+	File("obj/output/Uncounted/obj/Skills/A.strictbinary").Exists
 	mutable removed = 0
 	for Directory.Files(folder)
-		if IsKept(value) is false
+		if StoredFile(value).IsOwn and IsKept(value) is false
 			File(value).Delete
 			removed = removed + (value.Replace("\\", "/").EndsWith(CodeTree.Kept) then 0 else 1)
 	for Directory.Directories(folder)
-		removed = removed + Remove(value)
-	Directory.Delete(folder)
+		removed = removed + (StoredFile(value).IsFolder then Remove(value) else 0)
+	if StoredFile(folder).IsEmpty
+		Directory.Delete(folder)
 	removed
 RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 	Folders.RunFolders(List(Text)) is 0
