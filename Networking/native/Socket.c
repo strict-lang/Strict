@@ -13,6 +13,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <mstcpip.h>
 #include <windows.h>
 #define close_socket closesocket
 typedef int socket_size;
@@ -299,7 +300,20 @@ static int set_nonblocking(int handle, int enabled)
 #endif
 }
 
-/* Connect, but give up after seconds instead of waiting for the system timeout. */
+/* Windows tries a refused port of this computer again for 2 s, the other systems fail at once. */
+static void refuse_at_once(int handle, const struct sockaddr* address)
+{
+#ifdef _WIN32
+	if (ntohl(((const struct sockaddr_in*)address)->sin_addr.s_addr) >> 24 != 127)
+		return;
+	TCP_INITIAL_RTO_PARAMETERS once = {TCP_INITIAL_RTO_UNSPECIFIED_RTT, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS};
+	DWORD size = 0;
+	WSAIoctl(handle, SIO_TCP_INITIAL_RTO, &once, sizeof(once), 0, 0, &size, 0, 0);
+#endif
+}
+
+/* Connect, but give up after seconds instead of waiting for the system timeout. Unlike Connect a refused port of
+   this computer fails at once, also when its server has a full queue (200 on Windows). */
 STRICT_EXPORT double Socket_Try(double self, double host, double port, double seconds)
 {
 	if (!is_port(port) || seconds < 0)
@@ -322,6 +336,7 @@ STRICT_EXPORT double Socket_Try(double self, double host, double port, double se
 		freeaddrinfo(list);
 		return strict_fail("SocketFailed");
 	}
+	refuse_at_once(handle, list->ai_addr);
 	int connected = connect(handle, list->ai_addr, (socket_size)list->ai_addrlen) == 0;
 	if (!connected && !would_block())
 	{
@@ -332,11 +347,12 @@ STRICT_EXPORT double Socket_Try(double self, double host, double port, double se
 	freeaddrinfo(list);
 	if (!connected)
 	{
-		fd_set writable;
+		fd_set writable, failed;
 		FD_ZERO(&writable);
 		FD_SET(handle, &writable);
+		failed = writable;
 		struct timeval limit = {(long)seconds, (long)((seconds - (long)seconds) * 1000000)};
-		if (select(handle + 1, 0, &writable, 0, &limit) <= 0)
+		if (select(handle + 1, 0, &writable, &failed, &limit) <= 0)
 		{
 			close_socket(handle);
 			return strict_fail("ConnectionFailed");

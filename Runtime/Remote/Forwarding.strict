@@ -62,7 +62,7 @@ Port(server Resident) Number
 	stamped is Error then noPort else stamped
 IsDead(port Number) Boolean
 	Sample.IsDead(0)
-	socket = Socket.Connect(number12700, port)
+	socket = Socket.Try(number12700, port, 1)
 	if socket is Error
 		return true
 	Socket.Close(socket)
@@ -73,7 +73,7 @@ ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
 	File(Dead + "/obj/strict.free").Write("59999") is not Error
 	Forwarding(Dead, Nowhere).ForwardAnswer(Resident(Dead), 59999, List(Text) + test) is Unserved
 	File(Dead + "/obj/strict.server").Exists is false and File(Dead + "/obj/strict.free").Exists is false
-	socket = Socket.Connect(number12700, port)
+	socket = Socket.Try(number12700, port, 1)
 	if socket is Error
 		ServerStart(server).Drop
 		return Unserved
