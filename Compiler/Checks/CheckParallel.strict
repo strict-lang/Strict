@@ -8,6 +8,17 @@ constant publishLine = "    llvm.store %count, %countSlot atomic monotonic {alig
 constant exA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant exB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published,test_kept"
+constant exD = ",test_returning,test_returned_value,test_claim"
+constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
+constant returnParts = (
+	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
+	"%r = func.call @strict_parallel_return(%c, %i, %v) : (!llvm.ptr, i64, f64) -> f64\nreturn %r : f64\n}",
+	"func.func @test_claim(%c: !llvm.ptr, %i: i64) -> f64 {",
+	"%r = func.call @strict_parallel_claim(%c, %i) : (!llvm.ptr, i64) -> f64\nreturn %r : f64\n}",
+	"func.func @test_returned_value() -> f64 {\n%h = func.call @strict_parallel_returned() : () -> i1",
+	"%v = func.call @strict_parallel_return_value() : () -> f64\n%n = arith.constant -1.0 : f64",
+	"%r = arith.select %h, %v, %n : f64\nreturn %r : f64\n}\nllvm.func @test_freed()"
+)
 constant optFlags = "--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 constant clangFlags = (WindowsLink.IsGnu then WindowsLink.GnuTarget + " " else "") + "-O2 -march=native -Wno-override-module -fuse-ld=lld" + (WindowsLink.IsGnu then "" else " -Wl,clang_rt.builtins-x86_64.lib")
 constant pfA = "has logger\nNamed(at Number, inner Number) Number\n\tPoolFailure(Logger).Named(3, 1) is 4\n\t(at is 5) and (inner is 7777) then List(Number).Last else at + inner % 3\n"
@@ -55,7 +66,13 @@ constant driverParts = (
 	"static int own_threads(void){int n=0;THREADENTRY32 e={sizeof(e)};",
 	"HANDLE s=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);for(BOOL o=Thread32First(s,&e);o;o=Thread32Next(s,&e))",
 	"n+=e.th32OwnerProcessID==GetCurrentProcessId();CloseHandle(s);return n;}",
-	"int main(int c,char**v){if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
+	"extern f64 test_returning(void*,i64,f64),test_returned_value(void),test_claim(void*,i64);static int freed=1;",
+	"static f64 early(void*x,i64 f,i64 t){for(i64 i=f;i<t;i++)if(i>=*(i64*)x){f64 r=test_claim(x,i);",
+	"return r==0?test_returning(x,i,(f64)i):r;}return 0;}void test_freed(void){if(freed)return;freed=1;",
+	"i64 at=3;test_parallel(early,&at,9);test_returned_value();}",
+	"int main(int c,char**v){if(c>1&&v[1][0]=='e'){_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);",
+	"i64 at=5;freed=0;test_parallel(early,&at,9);f64 r=test_returned_value();printf(\"%f\",r);return r!=5;}",
+	"if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
 	"size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}",
 	"if(c>1&&v[1][0]=='y'){i64 r=test_kept(&c);printf(\"%lld\",r);return r!=0;}",
 	"if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;",
@@ -92,7 +109,7 @@ Run(threads = wakeThreads) Number
 BuiltAndCheck(folder Text, threads Text) slow
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
-	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (exA + exB + exC) + " " + optFlags
+	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (exA + exB + exC + exD) + " " + optFlags
 	opt = Process.RunTool(CheckAudit.Opt, oArgs + oText + folder + "/pool.1\"", ToolSeconds)
 	if opt.exitCode is not 0
 		return Error("OptFailed: " + opt.Output + opt.error)
@@ -116,7 +133,8 @@ BuiltPoolMlir(folder Text) slow
 	windows = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
 	win = WindowsLink.IsGnu then WindowsLink.WithoutLinkerOptions(windows) else windows
 	hdr = "module {\n  llvm.func @printf(!llvm.ptr, ...) -> i32\n" + dec + "\n" + rt + win
-	File(folder + "/pool.mlir").Write((hdr + CheckParallelMlir.All + caches + "\n}").Split("\n"))
+	tests = CheckParallelMlir.All + caches + Text.Combine(returnParts, "\n")
+	File(folder + "/pool.mlir").Write((hdr + tests + "\n}").Split("\n"))
 PatchedRuntime Text slow
 	raw = Text.Combine(File("Compiler/NativeRuntime.mlir").ReadLines, "\n")
 	if "func.call @strict_rc_pin_in(" is not in raw.Split("func.func private @strict_rc_pin(")(1).Split("\n  }")(0)
@@ -125,7 +143,9 @@ PatchedRuntime Text slow
 	e1 = raw.IndexOf("  func.func private @strict_pool_started()", s1)
 	sub = raw.Substring(s1, e1 - s1)
 	p1 = sub.Replace(publishLine, publishLine + "\n    llvm.call @test_publishing(%count) : (i64) -> ()")
-	PatchedPoolRun(raw.Substring(0, s1) + p1 + raw.Substring(e1))
+	freed = p1.LastIndexOf(releaseLine) + releaseLine.Length
+	p2 = p1.Substring(0, freed) + "    llvm.call @test_freed() : () -> ()\n" + p1.Substring(freed)
+	PatchedPoolRun(raw.Substring(0, s1) + p2 + raw.Substring(e1))
 PatchedPoolRun(runtime Text) Text
 	s2 = runtime.IndexOf("  llvm.func @strict_pool_run(")
 	e2 = runtime.IndexOf("  llvm.func @strict_pool_chunk_run(", s2)
@@ -152,7 +172,7 @@ CachedFn(name Text, compute Text, chk Text, sto Text) Text
 	h1 + h2 + h3 + h4 + chk + "\n    %computed = llvm.call @" + compute + "() : () -> f64\n" + sto
 RanModes(folder Text, exe Text, threads Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
-	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y".Split(" ")
+	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y early".Split(" ")
 		isFreed = value is "freed"
 		res = Process.RunTool(isFreed then cmdText else exe, isFreed then freed else value, shortSeconds)
 		if res.exitCode is not 0

@@ -4833,6 +4833,10 @@
     func.call @strict_pool1_await(%count) : (i64) -> ()
     cf.br ^finish
   ^finish:
+    // the result of the job is read before the pool is free: the next job of another thread clears it
+    %failureBits = llvm.load %failureSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %earlyFinished = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
+    %winner = llvm.load %failStartSlot : !llvm.ptr -> i64
     llvm.store %zero, %contextSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %forkEnded = func.call @strict_clock() : () -> f64
@@ -4857,17 +4861,13 @@
     %longMarked = arith.select %isInnerLong, %bodyKey, %lastHeavy : i64
     %heavyMarked = arith.select %short, %zero, %longMarked : i64
     llvm.store %heavyMarked, %heavySlot : i64, !llvm.ptr
-    %failureBits = llvm.load %failureSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %earlyFinished = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
     %wasEarly = arith.cmpi ne, %earlyFinished, %zero : i64
     cf.cond_br %wasEarly, ^earlyFinish, ^errorFinish
   ^earlyFinish:
-    llvm.store %zero, %earlyFlagSlot : i64, !llvm.ptr
     %claimedBits = arith.constant 9222246136947933184 : i64
     %isClaimed = arith.cmpi eq, %failureBits, %claimedBits : i64
     cf.cond_br %isClaimed, ^rerunClaimed, ^earlyStored
   ^rerunClaimed:
-    %winner = llvm.load %failStartSlot : !llvm.ptr -> i64
     %winnerEnd = arith.addi %winner, %one : i64
     %rerunStart = func.call @strict_clock() : () -> f64
     %rerun = llvm.call %function(%context, %winner, %winnerEnd) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
