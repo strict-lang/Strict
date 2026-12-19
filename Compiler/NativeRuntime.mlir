@@ -16280,6 +16280,107 @@
     func.call @strict_sort_numbers(%items, %count) : (!llvm.ptr, i64) -> ()
     return %sorted : f64
   }
+  func.func private @strict_list_slice(%list: f64, %start: f64, %count: f64) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %four = arith.constant 4 : i64
+    %eight = arith.constant 8 : i64
+    %from = arith.fptosi %start : f64 to i64
+    %take = arith.fptosi %count : f64 to i64
+    %empty = arith.cmpi sle, %take, %zero : i64
+    cf.cond_br %empty, ^none, ^bounds
+  ^none:
+    %blank = func.call @strict_list_empty() : () -> f64
+    return %blank : f64
+  ^bounds:
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %total = arith.fptosi %length : f64 to i64
+    %below = arith.cmpi slt, %from, %zero : i64
+    %pastStart = arith.cmpi sgt, %from, %total : i64
+    %avail = arith.subi %total, %from : i64
+    %pastEnd = arith.cmpi sgt, %take, %avail : i64
+    %badStart = arith.ori %below, %pastStart : i1
+    %outside = arith.ori %badStart, %pastEnd : i1
+    cf.cond_br %outside, ^error, ^checkPacked
+  ^error:
+    %errorNameLengths = llvm.mlir.addressof @strict_index_out_of_range : !llvm.ptr
+    %errorName = llvm.getelementptr %errorNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %errorNameBits = func.call @strict_bits(%errorName) : (!llvm.ptr) -> f64
+    %error = func.call @strict_error_text(%errorNameBits) : (f64) -> f64
+    return %error : f64
+  ^checkPacked:
+    %packed = func.call @strict_list_packed(%list) : (f64) -> i64
+    %isPacked = arith.cmpi ne, %packed, %zero : i64
+    cf.cond_br %isPacked, ^packedKind, ^unpacked
+  ^packedKind:
+    %seven = arith.constant 7 : i64
+    %nine = arith.constant 9 : i64
+    %sixteen = arith.constant 16 : i64
+    %seventeen = arith.constant 17 : i64
+    %thirtyTwo = arith.constant 32 : i64
+    %thirtyThree = arith.constant 33 : i64
+    %sixtyFour = arith.constant 64 : i64
+    %is7 = arith.cmpi eq, %packed, %seven : i64
+    %is9 = arith.cmpi eq, %packed, %nine : i64
+    %is16 = arith.cmpi eq, %packed, %sixteen : i64
+    %is17 = arith.cmpi eq, %packed, %seventeen : i64
+    %is32 = arith.cmpi eq, %packed, %thirtyTwo : i64
+    %is33 = arith.cmpi eq, %packed, %thirtyThree : i64
+    %is64 = arith.cmpi eq, %packed, %sixtyFour : i64
+    %isOneByte = arith.ori %is7, %is9 : i1
+    %isTwoBytes = arith.ori %is16, %is17 : i1
+    %isFourBytes = arith.ori %is32, %is33 : i1
+    %w1 = arith.select %isOneByte, %one, %zero : i64
+    %w2 = arith.select %isTwoBytes, %two, %w1 : i64
+    %w4 = arith.select %isFourBytes, %four, %w2 : i64
+    %elemBytes = arith.select %is64, %eight, %w4 : i64
+    %isContiguous = arith.cmpi ne, %elemBytes, %zero : i64
+    cf.cond_br %isContiguous, ^packedCopy, ^packedFallback
+  ^packedCopy:
+    %srcData = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
+    %dstPacked = func.call @strict_packed_new(%take, %packed) : (i64, i64) -> f64
+    %dstData = func.call @strict_list_data(%dstPacked) : (f64) -> !llvm.ptr
+    %srcByteOff = arith.muli %from, %elemBytes : i64
+    %srcDataPtr = llvm.getelementptr %srcData[%srcByteOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %copyDataBytes = arith.muli %take, %elemBytes : i64
+    %copiedData = llvm.call @memcpy(%dstData, %srcDataPtr, %copyDataBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    return %dstPacked : f64
+  ^packedFallback:
+    %fallback = func.call @strict_list_new(%count, %count) : (f64, f64) -> f64
+    %fallbackItems = func.call @strict_list_items(%fallback) : (f64) -> !llvm.ptr
+    cf.br ^fallbackLoop(%zero : i64)
+  ^fallbackLoop(%fbIndex: i64):
+    %fbMore = arith.cmpi slt, %fbIndex, %take : i64
+    cf.cond_br %fbMore, ^fallbackStep, ^fallbackDone
+  ^fallbackStep:
+    %srcAt = arith.addi %from, %fbIndex : i64
+    %srcAtF = arith.sitofp %srcAt : i64 to f64
+    %fbVal = func.call @strict_list_get(%list, %srcAtF) : (f64, f64) -> f64
+    %fbSlot = llvm.getelementptr %fallbackItems[%fbIndex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %fbVal, %fbSlot : f64, !llvm.ptr
+    %fbNext = arith.addi %fbIndex, %one : i64
+    cf.br ^fallbackLoop(%fbNext : i64)
+  ^fallbackDone:
+    return %fallback : f64
+  ^unpacked:
+    %srcItems = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    %srcAddr = llvm.ptrtoint %srcItems : !llvm.ptr to i64
+    %located:5 = func.call @strict_gc_locate(%srcAddr) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
+    %dstList = func.call @strict_list_new(%count, %count) : (f64, f64) -> f64
+    %dstItems = func.call @strict_list_items(%dstList) : (f64) -> !llvm.ptr
+    %srcPtr = llvm.getelementptr %srcItems[%from] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %copyBytes = arith.muli %take, %eight : i64
+    %copied = llvm.call @memcpy(%dstItems, %srcPtr, %copyBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    cf.cond_br %located#4, ^scanned, ^done
+  ^scanned:
+    func.call @strict_gc_written_range(%dstItems, %copyBytes) : (!llvm.ptr, i64) -> ()
+    %container = func.call @strict_rc_container(%dstItems) : (!llvm.ptr) -> i64
+    func.call @strict_rc_range(%dstItems, %copyBytes, %container) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^done
+  ^done:
+    return %dstList : f64
+  }
   func.func private @strict_list_swap_removed(%list: f64, %given: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %position = func.call @strict_list_wrapped(%list, %given) : (f64, f64) -> f64
