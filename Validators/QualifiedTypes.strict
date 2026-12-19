@@ -53,9 +53,12 @@ CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
 	isFound and IsUnique(folder, name) then issue else ValidationIssue("", "", 0)
 IsUnique(folder Text, name Text) Boolean slow
 	Sample.IsUnique("Expressions", "TypeInference") and Ambiguous.IsUnique("Asking", "Kata") is false
+	Sample.IsUnique("Arena", "Scene") is false
 	ownFolder = path is "" then "" else Path(path.Replace("\\", "/")).PathOnly.text
 	hasOwn = ownFolder is not "" and File(ownFolder + "/" + name + strictExtension).Exists
-	hasOwn and Path(ownFolder).FileName.text is folder or names.Count(name) <= 1
+	if hasOwn and Path(ownFolder).FileName.text is folder
+		return true
+	names.Count(name) <= 1 and Place(name, TypeFolders.Local(".").Widened).Length <= 1
 IsType(token Text) Boolean
 	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
 	token.Length > 0 and token(0) is token(0).Upper and token(0) is not token(0).Lower
@@ -74,17 +77,25 @@ Packages(root Text) Texts slow
 		if short is not in list
 			list.Add(short)
 	list
-Twins(checked Texts) Texts slow
+Place(name Text, places TypeFolders) Texts slow
+	Sample.Place("Scene", TypeFolders.Local(".")).Length > 1
+	Sample.Place("Scenes", TypeFolders.Local(".")).Length > 1
+	Sample.Place("Missing", TypeFolders.Local(".")).Length is 0
+	for places.Files(List(Text) + name)
+		if PackagedNames.HasFile(List(Text) + value, name)
+			value
+Twins(checked Texts, places = TypeFolders.None) Texts slow
 	QualifiedTypes.Twins(List(Text) + "./Examples/Worlds/Catalog.strict").Length > 1
 	QualifiedTypes.Twins(List(Text) + "./Any.strict").Length is 0
 	mutable placed = List(Mutable(Text))
 	for checked
-		if SourceFiles.Plain.Packages(value).Length > 0
+		if SourceScans.Prefix(value).Length > 0
 			placed = placed + PackagedNames(Fusion.Read(value)).Names
-	for folder, name in placed.Length is 0 then List(Text) else ResolveCheck.Tree("."), placed.Unique
-		twin = folder + "/" + Path(name).FileName.text + strictExtension
-		if File(twin).Exists
-			twin
+	if placed.Length is 0
+		return placed
+	known = places.folders.Length > 0 then places else TypeFolders.Local(".").Widened
+	for name, twin in placed.Unique, Sample.Place(Path(name).FileName.text, known)
+		twin
 All(inference TypeInference) ValidationIssues slow
 	QualifiedTypes(RedundantTypes.SampleLines).All(ResolveCheck.Counting).Length is 4
 	found = RedundantTypes(lines, inference).Found

@@ -143,12 +143,7 @@ Warm(files Texts, withPackages = false) List(Texts) slow
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	isFar and SourceFiles(".").Packages(farFiles.First) is ("./Compression")
-	constant kind = "packages"
-	cached = SourceScans.Scan(file, kind)
-	found = cached.Length > 0 then cached else PackagedNames(Fusion.Read(file)).Folders
-	stored = found.Length is 0 then List(Text) + Nothing else found
-	ignore(cached.Length > 0 then cached else Memo.Keep(file, kind, stored))
-	for stored.First is Nothing then List(Text) else stored
+	for SourceScans.Prefix(file)
 		folder = Package(value, file)
 		if folder is not ""
 			folder

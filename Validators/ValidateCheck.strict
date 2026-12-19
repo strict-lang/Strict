@@ -123,7 +123,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	files = Files(folder)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
-	Stamp(reached + RuleExceptions.FileName, unreached + mutations + QualifiedTypes.Twins(files))
+	Stamp(reached + RuleExceptions.FileName, unreached + mutations + QualifiedTypes.Twins(files, sources.types))
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is RuleQuarter.CompilerLine + missing
 	Directory.Create(refuseDir + "/Sub/obj") is not Error and File(refuseReached).Write("Run\n\t2") is not Error
