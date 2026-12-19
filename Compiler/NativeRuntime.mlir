@@ -11247,6 +11247,18 @@
     func.call @strict_gc_run(%full) : (i1) -> ()
     return
   }
+  func.func private @strict_gc_collect_idle() {
+    %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
+    %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
+    %threshold = arith.constant 1048576 : i64
+    %due = arith.cmpi uge, %allocated, %threshold : i64
+    cf.cond_br %due, ^collect, ^done
+  ^collect:
+    func.call @strict_gc_collect() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   llvm.mlir.global internal constant @strict_gc_log_switch("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00STRICT_GC_LOG\00") : !llvm.array<30 x i8>
   llvm.mlir.global internal constant @strict_gc_log_format("\38\00\00\00\00\00\00\00\38\00\00\00\00\00\00\00Collection: %s, %.2f ms, %lld MB marked, %lld MB heap%s\0A\00") : !llvm.array<73 x i8>
   llvm.mlir.global internal constant @strict_gc_log_counts("\42\00\00\00\00\00\00\00\42\00\00\00\00\00\00\00  %lld small objects made since the last collection, %lld visited\0A\00") : !llvm.array<83 x i8>
@@ -16278,6 +16290,142 @@
     %count = arith.fptosi %length : f64 to i64
     %items = func.call @strict_list_items(%sorted) : (f64) -> !llvm.ptr
     func.call @strict_sort_numbers(%items, %count) : (!llvm.ptr, i64) -> ()
+    return %sorted : f64
+  }
+  func.func private @strict_text_before(%left: f64, %right: f64) -> i1 {
+    %zero = arith.constant 0 : i32
+    %a = func.call @strict_text_data(%left) : (f64) -> !llvm.ptr
+    %b = func.call @strict_text_data(%right) : (f64) -> !llvm.ptr
+    %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
+    %rightSize = func.call @strict_text_size(%right) : (f64) -> i64
+    %shared = arith.minui %leftSize, %rightSize : i64
+    %compared = llvm.call @strncmp(%a, %b, %shared) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %before = arith.cmpi slt, %compared, %zero : i32
+    %same = arith.cmpi eq, %compared, %zero : i32
+    %shorter = arith.cmpi ult, %leftSize, %rightSize : i64
+    %prefix = arith.andi %same, %shorter : i1
+    %less = arith.ori %before, %prefix : i1
+    return %less : i1
+  }
+  func.func private @strict_insertion_sort_texts(%items: !llvm.ptr, %low: i64, %high: i64) {
+    %one = arith.constant 1 : i64
+    %start = arith.addi %low, %one : i64
+    cf.br ^outer(%start : i64)
+  ^outer(%next: i64):
+    %more = arith.cmpi sle, %next, %high : i64
+    cf.cond_br %more, ^take, ^done
+  ^take:
+    %takenSlot = llvm.getelementptr %items[%next] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %taken = llvm.load %takenSlot : !llvm.ptr -> f64
+    cf.br ^shift(%next : i64)
+  ^shift(%at: i64):
+    %atStart = arith.cmpi sle, %at, %low : i64
+    cf.cond_br %atStart, ^place(%at : i64), ^compare
+  ^compare:
+    %before = arith.subi %at, %one : i64
+    %beforeSlot = llvm.getelementptr %items[%before] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %beforeValue = llvm.load %beforeSlot : !llvm.ptr -> f64
+    %isGreater = func.call @strict_text_before(%taken, %beforeValue) : (f64, f64) -> i1
+    cf.cond_br %isGreater, ^move, ^place(%at : i64)
+  ^move:
+    %atSlot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %beforeValue, %atSlot : f64, !llvm.ptr
+    cf.br ^shift(%before : i64)
+  ^place(%placed: i64):
+    %placedSlot = llvm.getelementptr %items[%placed] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %taken, %placedSlot : f64, !llvm.ptr
+    %following = arith.addi %next, %one : i64
+    cf.br ^outer(%following : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_quicksort_texts(%items: !llvm.ptr, %lowStart: i64, %highStart: i64) {
+    %one = arith.constant 1 : i64
+    %cutoff = arith.constant 32 : i64
+    cf.br ^loop(%lowStart, %highStart : i64, i64)
+  ^loop(%low: i64, %high: i64):
+    %span = arith.subi %high, %low : i64
+    %small = arith.cmpi sle, %span, %cutoff : i64
+    cf.cond_br %small, ^insertion, ^median
+  ^median:
+    %half = arith.shrsi %span, %one : i64
+    %mid = arith.addi %low, %half : i64
+    %lowSlot = llvm.getelementptr %items[%low] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %midSlot = llvm.getelementptr %items[%mid] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %highSlot = llvm.getelementptr %items[%high] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %a0 = llvm.load %lowSlot : !llvm.ptr -> f64
+    %b0 = llvm.load %midSlot : !llvm.ptr -> f64
+    %c0 = llvm.load %highSlot : !llvm.ptr -> f64
+    %ba = func.call @strict_text_before(%b0, %a0) : (f64, f64) -> i1
+    %a1 = arith.select %ba, %b0, %a0 : f64
+    %b1 = arith.select %ba, %a0, %b0 : f64
+    %cb = func.call @strict_text_before(%c0, %b1) : (f64, f64) -> i1
+    %b2 = arith.select %cb, %c0, %b1 : f64
+    %c1 = arith.select %cb, %b1, %c0 : f64
+    %ba2 = func.call @strict_text_before(%b2, %a1) : (f64, f64) -> i1
+    %a2 = arith.select %ba2, %b2, %a1 : f64
+    %pivot = arith.select %ba2, %a1, %b2 : f64
+    llvm.store %a2, %lowSlot : f64, !llvm.ptr
+    llvm.store %pivot, %midSlot : f64, !llvm.ptr
+    llvm.store %c1, %highSlot : f64, !llvm.ptr
+    %i0 = arith.subi %low, %one : i64
+    %j0 = arith.addi %high, %one : i64
+    cf.br ^advanceLeft(%i0, %j0 : i64, i64)
+  ^advanceLeft(%iCur: i64, %jKeep: i64):
+    %iNext = arith.addi %iCur, %one : i64
+    %iSlot = llvm.getelementptr %items[%iNext] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %iVal = llvm.load %iSlot : !llvm.ptr -> f64
+    %iLess = func.call @strict_text_before(%iVal, %pivot) : (f64, f64) -> i1
+    cf.cond_br %iLess, ^advanceLeft(%iNext, %jKeep : i64, i64), ^advanceRight(%iNext, %jKeep, %iSlot, %iVal : i64, i64, !llvm.ptr, f64)
+  ^advanceRight(%iFix: i64, %jCur: i64, %iPtr: !llvm.ptr, %iKeep: f64):
+    %jNext = arith.subi %jCur, %one : i64
+    %jSlot = llvm.getelementptr %items[%jNext] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %jVal = llvm.load %jSlot : !llvm.ptr -> f64
+    %jGreater = func.call @strict_text_before(%pivot, %jVal) : (f64, f64) -> i1
+    cf.cond_br %jGreater, ^advanceRight(%iFix, %jNext, %iPtr, %iKeep : i64, i64, !llvm.ptr, f64), ^checkCross(%iFix, %jNext, %iPtr, %iKeep, %jSlot, %jVal : i64, i64, !llvm.ptr, f64, !llvm.ptr, f64)
+  ^checkCross(%iPos: i64, %jPos: i64, %iP: !llvm.ptr, %iV: f64, %jP: !llvm.ptr, %jV: f64):
+    %crossed = arith.cmpi sge, %iPos, %jPos : i64
+    cf.cond_br %crossed, ^partitioned(%jPos : i64), ^swap
+  ^swap:
+    llvm.store %jV, %iP : f64, !llvm.ptr
+    llvm.store %iV, %jP : f64, !llvm.ptr
+    cf.br ^advanceLeft(%iPos, %jPos : i64, i64)
+  ^partitioned(%split: i64):
+    %rightLow = arith.addi %split, %one : i64
+    %leftLen = arith.subi %split, %low : i64
+    %rightLen = arith.subi %high, %rightLow : i64
+    %leftSmaller = arith.cmpi slt, %leftLen, %rightLen : i64
+    cf.cond_br %leftSmaller, ^recurseLeft(%rightLow : i64), ^recurseRight(%rightLow : i64)
+  ^recurseLeft(%rLow: i64):
+    func.call @strict_quicksort_texts(%items, %low, %split) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^loop(%rLow, %high : i64, i64)
+  ^recurseRight(%rLow2: i64):
+    func.call @strict_quicksort_texts(%items, %rLow2, %high) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^loop(%low, %split : i64, i64)
+  ^insertion:
+    %hasAny = arith.cmpi slt, %low, %high : i64
+    cf.cond_br %hasAny, ^runInsertion, ^done
+  ^runInsertion:
+    func.call @strict_insertion_sort_texts(%items, %low, %high) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_list_sorted_texts(%list: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %sorted = func.call @strict_list_copy(%list, %zero) : (f64, f64) -> f64
+    %length = func.call @strict_list_length(%sorted) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %zero_i64 = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %hasMany = arith.cmpi sgt, %count, %one : i64
+    cf.cond_br %hasMany, ^sort, ^done
+  ^sort:
+    %items = func.call @strict_list_items(%sorted) : (f64) -> !llvm.ptr
+    %last = arith.subi %count, %one : i64
+    func.call @strict_quicksort_texts(%items, %zero_i64, %last) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^done
+  ^done:
     return %sorted : f64
   }
   func.func private @strict_list_slice(%list: f64, %start: f64, %count: f64) -> f64 {
@@ -23040,6 +23188,7 @@
   ^web:
     return %webLine : f64
   ^standard:
+    func.call @strict_gc_collect_idle() : () -> ()
     %file = func.call @strict_input() : () -> !llvm.ptr
     %initial = arith.constant 256 : i64
     %start = arith.constant 0 : i64

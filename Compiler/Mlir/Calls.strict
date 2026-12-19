@@ -96,9 +96,10 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	types = Text.Combine(Temps(position).ArgumentTypes(target.Parameters.Length), ", ")
 	texts = TextListOps(position, Helpers(function, position).IsTextListCall(entry, type), callee.declaredType)
 	names = Text.Combine(List(Text) + texts.Instance + Temps(position).ArgumentNames(callee.parameters.Length), ", ")
+	idle = Cached(target).Called is "Socket_Accept" then indent + "func.call @strict_gc_collect_idle() : () -> ()" else ""
 	call = indent + texts.Result + " = func.call @" + Cached(target).Called + "(" + names + ") : (" + types + ") -> f64"
 	returned = Spent(function, position).Dead + Checks(function, position).EmitReturn(target, entry.payload(0))
-	loads = CallLoads(function, position).Loads(entry, type)
+	loads = CallLoads(function, position).Loads(entry, type) + (idle is "" then List(Text) else List(Text) + idle)
 	WholeCall(function, position).Dispatch(texts.Call(loads, Defaults(callee, count), call) + returned)
 Defaults(callee MethodEntry, count Number) Texts
 	shapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49

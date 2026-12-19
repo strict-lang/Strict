@@ -44,7 +44,14 @@ IsBoundsOk Boolean
 	if isEmpty is false or List(Number).Slice(0, 0).Length is not 0
 		return false
 	smallNumbers.Slice(-1, 1) is Error and smallNumbers.Slice(1, 3) is Error and smallNumbers.Slice(4, 1) is Error
+IsTextSortOk Boolean slow
+	if List(Text).Sorted.Length is not 0 or ("a").Sorted is not ("a")
+		return false
+	if ("b", "aa", "a", "ab", "a").Sorted is not ("a", "a", "aa", "ab", "b")
+		return false
+	sorted = ManyTexts.Reverse.Sorted
+	sorted.Length is collectCount and sorted.First is "s0" and sorted.Last is "s99"
 Run slow
-	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false
+	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false or IsTextSortOk is false
 		return Error("CheckSliceFailed")
 	logger.Log("CheckSlice passed")
