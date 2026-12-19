@@ -124,7 +124,7 @@ Start(slot Text, suffix Text) Texts
 	if IsBuilt(name) or IsPresized(name) or FlatSlots(function, position).Pack(name) > 0
 		return List(Text) + function.Store(zero, slot)
 	lists = ItemLists(function, position)
-	lists.Creat(Writes(name), suffix) + function.Store(lists.Temp(suffix + "l"), slot)
+	lists.Creat(Writes(name), suffix, slot) + function.Store(lists.Temp(suffix + "l"), slot)
 IsPresized(name Text) Boolean
 	PairSlots(StepFacts.Collecting, 0).IsPresized("forResult")
 	PairSlots(StepFacts.Collecting, 0).IsPresized("listResult0") is false
