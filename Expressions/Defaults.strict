@@ -90,14 +90,18 @@ ConstantType(name Text) Text
 	Defaults(("constant B = (", "\t1,", "\t2", ")")).ConstantType("B") is "Numbers"
 	Defaults(Computed).ConstantType("Steps") is "Number" and Defaults(Computed).ConstantType("Other") is "Box"
 	Defaults(("constant El = Leaf(\"a\")", "Leaf(s Text) Term", "\tTerm(s)")).ConstantType("El") is "Term"
+	Defaults(("constant E = Places(1, 2, 3)", "Places(a, b) Numbers", "\t(a, b)")).ConstantType("E") is "Places"
 	for lines
 		if value.StartsWith(constantText + name + " ")
 			tokens = Tokenizer(ConstantLines(lines).Join(index)).Tokens
 			declared = "." is in tokens then "" else HeaderTokens(tokens).DeclaredType(1)
-			isCall = declared is tokens.Last or tokens.Length > 4 and tokens(4) is "("
-			return isCall then Defaults(lines - value).Given(declared, declared) else declared
+			hasArgs = tokens.Length > 4 and tokens(4) is "(" and tokens.Last is ")"
+			if declared is not tokens.Last and hasArgs is false
+				return declared
+			args = hasArgs then Parser(tokens).ParseRange(3, tokens.Length).children.Length else 0
+			return Defaults(lines - value).Given(declared, declared, args)
 	""
-Given(name Text, unknown Text = "") Text
+Given(name Text, unknown Text = "", count = -1) Text
 	Defaults(Computed).Given("Compute") is "Number"
 	Defaults(Inferring.Clocked(0).lines).Given("Now(") is "Number"
 	Defaults(Inferring.Clocked(0).lines).Given("Unlimited") is "Number"
@@ -111,8 +115,10 @@ Given(name Text, unknown Text = "") Text
 	for lines
 		named = name.EndsWith("(") then name else name + "("
 		if (value.StartsWith(named) or value.StartsWith(name + " ")) and shape.IsMethodHeader(value)
-			returned = HeaderTokens(Tokenizer(value).Tokens).ReturnType
-			return returned is "None" then "" else returned
+			header = HeaderTokens(Tokenizer(value).Tokens)
+			if count < 0 or header.ParameterNames.Length >= count
+				returned = header.ReturnType
+				return returned is "None" then "" else returned
 	unknown
 CheckTyped(tokens Texts) Text
 	Defaults(Sizing).CheckTyped(Tokenizer("has size = Size").Tokens).StartsWith("MemberTypeNeeded: size = Size")
