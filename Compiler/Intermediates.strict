@@ -165,8 +165,9 @@ Locally(target Text, command Text) Text
 	quoted = "\"" + target + "\" " + command
 	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
-		return "/c set STRICT_SERVER=0&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
-	"-c \"" + (guard is "" then strictServer0 else strictServer0 + guard + " ") + quoted.Replace("\"", "'") + "\""
+		return "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
+	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= "
+	"-c \"" + flags + quoted.Replace("\"", "'") + "\""
 Changes(executable Text) Texts slow
 	Intermediates.Changes("obj/output/Missing/strict.exe").Length is 0
 	Intermediates.Changes("./missing.exe").Length > 0
