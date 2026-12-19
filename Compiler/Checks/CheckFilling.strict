@@ -1,0 +1,47 @@
+has logger
+constant itemPrefix = "item "
+constant collectAt = 100
+constant collectCount = 2000
+constant listCount = 500
+constant sortCount = 20000
+constant sliceCount = 200
+constant sliceRounds = 80
+constant failAt = 500
+constant failCount = 1000
+CollectDuringFill(count Number) Texts slow
+	for count
+		if index is collectAt
+			Process.Collect
+		itemPrefix + index
+ListsOfLists(count Number) List(Texts)
+	CheckFilling.ListsOfLists(2) is (("a0", "b0"), ("a1", "b1"))
+	for count
+		("a" + index, "b" + index)
+IsParallelSortCombine(count Number) Boolean slow
+	mutable rows = List(Mutable(Text))
+	for count
+		rows.Add("row " + (count - index))
+	sorted = rows.Sorted
+	for sliceRounds
+		if Text.Combine(sorted.Slice(index * sliceCount, sliceCount), "\n").Length is 0
+			return false
+	true
+FailMidFill(count Number) Texts
+	CheckFilling.FailMidFill(2) is ("x0", "x1")
+	CheckFilling.FailMidFill(failCount) is Error
+	for count
+		if index is failAt
+			return Error("Stopped")
+		"x" + index
+Run slow
+	collected = CollectDuringFill(collectCount)
+	if collected.Length is not collectCount or collected(collectCount - 1) is not itemPrefix + (collectCount - 1)
+		return Error("CollectDuringFillFailed")
+	lists = ListsOfLists(listCount)
+	if lists.Length is not listCount or lists.Last.Last is not "b" + (listCount - 1)
+		return Error("ListsOfListsFailed")
+	if IsParallelSortCombine(sortCount) is false
+		return Error("ParallelSortCombineFailed")
+	if FailMidFill(failCount) is not Error
+		return Error("FailMidFillDidNotFail")
+	logger.Log("CheckFilling passed")

@@ -15646,6 +15646,7 @@
   }
   // a filled list of numbers holds no references and needs no cards
   func.func private @strict_list_filled_numbers(%list: f64, %length: f64) -> f64 {
+    func.call @strict_gc_filling_done(%list) : (f64) -> ()
     %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
     llvm.store %length, %view : f64, !llvm.ptr
     %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -15884,11 +15885,17 @@
     cf.cond_br %hasHolder, ^items, ^loop(%next : i64)
   ^items:
     %holderPointer = llvm.inttoptr %holder : i64 to !llvm.ptr
+    %usedSlot = llvm.getelementptr %holderPointer[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %usedWord = llvm.load %usedSlot : !llvm.ptr -> i64
+    %stillEmpty = arith.cmpi eq, %usedWord, %zero : i64
+    cf.cond_br %stillEmpty, ^scanItems, ^dropSlot
+  ^scanItems:
     %itemsWord = llvm.load %holderPointer : !llvm.ptr -> i64
     %items = arith.andi %itemsWord, %address : i64
     %itemsBlock:5 = func.call @strict_gc_locate(%items) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     %hasItems = llvm.icmp "ne" %itemsBlock#0, %unset : !llvm.ptr
-    cf.cond_br %hasItems, ^mark, ^loop(%next : i64)
+    %isScanned = arith.andi %hasItems, %itemsBlock#4 : i1
+    cf.cond_br %isScanned, ^mark, ^loop(%next : i64)
   ^mark:
     %itemsEnd = arith.addi %itemsBlock#1, %itemsBlock#2 : i64
     cf.cond_br %reclaiming, ^reclaim, ^collect
