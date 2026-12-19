@@ -1,5 +1,6 @@
 # Open work, in this order (2026-12-19, for the agent taking over)
 Master holds everything, nothing is half done. Bugs are in bugs.md, speed work in performance.md, long work in ideas.md.
+Installed: 011999a4 (strict.exe 251eb490, 2026-12-19 19:07), nothing is pushed, the owner pushes. `obj/Strict.hold` ends with the process of the last agent: write your own (Agents.md, Install) before the first command, otherwise a pull of the owner installs a new strict.exe without the checks while others work.
 
 ## 1. New names for 13 types (the owner approved them, not started)
 - The other repositories have types of the same name. `NeuralNetworks/Network` becomes `NeuralNetwork`, `NeuralNetworks/Gpu` `GpuRequirement`, `NeuralNetworks/Training/Reach` `ArmReach`, `Training/Draw` `RandomDraw`, `Training/Curve` `LearningCurve`, `Runtime/Core/Need` `ResourceNeed`, `Runtime/Profile` `ProfileReport`, `Compiler/MlirValues/Entry` `ProgramEntry`, `MlirValues/Memory` `MemoryEmission`, `MlirValues/Tensors` `TensorEmission`, `Compiler/MlirLoops/Groups` `LoopGroups`, `MlirLoops/Guards` `LoopGuards`, `MlirLoops/Handed` `HandedArguments`. These keep their names: Image, Folders, Layout, Command, Steps, Changes, Defaults, Limits, Looping, Repeating, Scan.
@@ -9,6 +10,7 @@ Master holds everything, nothing is half done. Bugs are in bugs.md, speed work i
 - Lines that pass 120 characters by it: `Mlir/ParallelEmit` 114, `Mlir/EmitBody` 7 and 18, `MlirLoops/NestedEquality` 52, `MlirLoops/GroupMemo` 88, `MlirLoops/Handed` 50, `MlirValues/Equality` 81, `MlirValues/NativeCalls` 123, `MlirValues/PairSlots` 108.
 - Used elsewhere: only `StrictComfy/Shared/Backend.strict` lines 49 and 129 (`Gpu.Require(name)`). StrictComfy has no agent: change these two lines in the same step, sources only, no .exe in its Release folder. An installed strict from before does not know `GpuRequirement.Require` natively, so commit that name shortly before an install.
 - Done when: check and all tests pass, and one program from each of two repositories gives the same `obj/Name.mlir` before and after.
+- The other 24 of the 37 names belong to the other repositories, their agents do them.
 
 ## 2. Faults with a known cause (bugs.md)
 A trait in the main folder of a project, `rows(0)(1) = 5`, a name nobody declared, `List(Level)` next to a type `Levels`. Each line there says where, how to see it and the idea.
@@ -21,7 +23,10 @@ The lines of "Not judged yet" below. For each: plant the fault it came with, run
 ## 4. The verdict rule after a day of normal use
 The stored verdicts (below) only report. Compare what they said with what the tests did (`.used` files in the obj folders, 664b4ba6). With no difference `obj/Verdicts.on` switches them on, with the coordinator's yes.
 
-## 5. Graphics card, only when the coordinator allows it
+## 5. A copy of the repository in obj
+`obj/morning` (208 MB) is a copy of this repository from 2026-12-12 with the log of a bootstrap that stops in the middle. It has no .git and nothing uses it. It was not made by the agent before you, so it was left alone: delete it when the owner or the coordinator says so. `obj` also has about 50 old `strict.*.exe` from November and December.
+
+## 6. Graphics card, only when the coordinator allows it
 - Until then everything runs with `STRICT_GPU=0`, no native windows.
 - The test that the program ends cleanly when the card is lost uses a stand-in driver. Rules: it stays under obj and is never installed or committed as a binary; only that one test program runs without `STRICT_GPU=0`; before it calls anything the program checks the full path of the `nvcuda.dll` it loaded and stops if it is not the stand-in, Windows may take the one in System32.
 
