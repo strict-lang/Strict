@@ -21,6 +21,7 @@ constant kinded = ConversionCodegen(
 		CallTarget.Plain
 	)
 )
+constant limited = ConversionCodegen(ValueCodegen(BranchTypes.Limiting.inference, KnownTypes.NoMembers, CallTarget.Plain))
 constant any = "Any"
 constant Opened = ConversionCodegen(ValueCodegen(TypeInference(KnownTypes(any, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Stepped = ConversionCodegen(
@@ -107,14 +108,14 @@ Hold(node Node, type Text, block CodeBlock) Node
 	Colored.Hold(NewColor, "Byte", CodeBlock.Empty).text is "Red"
 	Colored.Hold(NewColor, "ColorValue", CodeBlock.Empty) is NewColor
 	Colored.Hold(NewColor, "Number", CodeBlock.Empty) is NewColor
+	limited.Hold(Node(NodeKind.Call, "MockCheck"), "Checker", CodeBlock.Empty).Kind is NodeKind.Call
 	types = values.inference.types
 	source = values.TypeOf(node, block)
 	index = types.MembersOf(source).types.Index(type)
 	isConverted = values.inference.Converter(source, type) is not ""
 	if index < 0 or isConverted or type is in (TypeName.Text, "Generic", "Generics", any) or types.IsPlural(source)
 		return node
-	traitMethods = types.MethodsOf(type).names
-	isImplemented = traitMethods.Length > 0 and (traitMethods - types.MethodsOf(source).names).Length is 0
+	isImplemented = types.MethodsOf(type).names.Length > 0 and BranchTypes(values.inference).IsCovering(source, type)
 	isImplemented then node else Node(NodeKind.Member, types.MembersOf(source).names(index), List(Node) + node)
 Bracket(node Node, block CodeBlock) Node
 	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).text is "+"

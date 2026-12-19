@@ -4,3 +4,7 @@ Gates(isMocked Boolean) Gate
 	Picker("a").Gates(false).Confirm("x") is "real a x"
 	Picker("").Gates(false).Confirm("x") is Error("MissingFolder")
 	isMocked then MockGate else folder is "" then Error("MissingFolder") else RealGate(folder)
+Reach(gate Gate) Text
+	Picker("a").Reach(RealGate("s")) is "real s a"
+	Picker("a").Reach(MockGate) is "mock a"
+	gate.Confirm(folder)

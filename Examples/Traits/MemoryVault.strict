@@ -1,4 +1,5 @@
 has Vault
 IsBound(name Text) Boolean
 	MemoryVault.IsBound("a") and MemoryVault.IsBound("") is false
-	name.Length > 0
+	MemoryVault.IsBound("abcd") and MemoryVault.IsBound("abcde") is false
+	name.Length >= Vault.Shortest and name.Length <= Vault.Longest

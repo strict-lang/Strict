@@ -1,1 +1,4 @@
+constant Mocked = "ok"
+constant Real = "real"
+constant Refused = "no"
 IsChecked(text Text) Boolean

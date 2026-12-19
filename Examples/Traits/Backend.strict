@@ -6,3 +6,7 @@ Open Service
 IsServed Boolean
 	Backend(1).IsServed
 	Open.IsStored("ok")
+IsKept(vault Vault) Boolean
+	Backend(1).IsKept(RealVault("1")) and Backend(1).IsKept(RealVault("b")) is false
+	Backend(1).IsKept(MemoryVault) and Backend(12345).IsKept(MemoryVault) is false
+	vault.IsBound("" + count)

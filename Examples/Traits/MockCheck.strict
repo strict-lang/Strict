@@ -1,5 +1,4 @@
 has Checker
-constant accepted = "ok"
 IsChecked(text Text) Boolean
 	MockCheck.IsChecked("ok") and MockCheck.IsChecked("real") is false
-	text is accepted
+	text is Checker.Mocked

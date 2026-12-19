@@ -3,3 +3,6 @@ IsChecked(text Text) Boolean
 	Desk(Host.Test).IsChecked("ok")
 	Desk(Host.Test).IsChecked("real") is false
 	host.service.checker.IsChecked(text)
+IsRefusing(checker Checker) Boolean
+	Desk(Host.Test).IsRefusing(MockCheck) and Desk(Host.Test).IsRefusing(RealCheck)
+	checker.IsChecked(Checker.Refused) is false
