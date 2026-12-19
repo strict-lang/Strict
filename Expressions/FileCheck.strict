@@ -155,15 +155,16 @@ MethodIssue(node Node, scope Scope, current Scope) Text
 	hiding = HiddenType(inference)
 	forwarded = hiding.FindForwarded(node, scope, current)
 	hidden = hiding.Ambiguous(node, scope, current) + hiding.Issue(node, scope, current) + forwarded
-	called = IsCall(node) then CallIssue(node, scope, current) else ""
+	instance = IsCall(node) then ConstantCalls(inference).Receiver(node, scope, current) else ""
+	called = IsCall(node) then CallIssue(node, scope, current, instance) else ""
 	typed = called is "" then ArgumentTypes(inference).Check(node, scope, current) else called
 	hidden is "" then typed else hidden
-CallIssue(call Node, scope Scope, current Scope) Text
+CallIssue(call Node, scope Scope, current Scope, receiver = "") Text
 	Counting.CallIssue(missingCall.statement, Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
 	Requiring.CallIssue(TwiceCall.statement, Counted, KnownTypes.NoMembers) is "ArgumentMissing: Count.Twice got 0 of 1"
 	Counting.CallIssue(hiddenCall, Counted, Scope(List(Text) + "Count", List(Text) + "Text")).EndsWith("use outer.Count")
 	Limiting.CallIssue(Counting.Parse("count.Limit(1)"), Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Limit"
-	instance = ConstantCalls(inference).Receiver(call, scope, current)
+	instance = receiver is "" then ConstantCalls(inference).Receiver(call, scope, current) else receiver
 	hidden = call.children(0).text
 	isHidden = call.children(0).Kind is NodeKind.Identifier and inference.types.IsKnown(hidden) and instance is not hidden
 	hint = isHidden then HiddenType.Hint(inference.Origin(hidden, scope), hidden) else ""

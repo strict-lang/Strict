@@ -114,8 +114,10 @@ Reserve(callee MethodEntry, call InstructionEntry) Number
 	Sample.Reserve(NoMethod, Calling.instructions(1)) is 0
 	if callee.Name is ""
 		return 0
+	rules = InlineRules(callee, types, typeMap)
 	isLaned = isSplitting and StructLanes(types).Members(TypeOf(call.texts(0))).Length > 0
-	LoadReuse(callee.instructions).RegisterCount + (isLaned then 1 else 0)
+	isFielded = isSplitting is false and callee.instructions.Length <= 10 and rules.IsOwn(call) is false and rules.IsLaned(TypeOf(call.texts(0)), call, IsReturning(callee))
+	LoadReuse(callee.instructions).RegisterCount + (isLaned or isFielded then 1 else 0)
 IsWatching(instructions List(InstructionEntry)) Boolean
 	Sample.IsWatching(Calling.instructions) is false
 	Sample.IsWatching(List(InstructionEntry) + MadeError)
@@ -132,6 +134,7 @@ IsWatching(instructions List(InstructionEntry)) Boolean
 Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatching = true) MethodEntry
 	Sample.Inlinable(Caller, Calling.instructions(1), Calling.instructions(2)).Name is "X"
 	Sample.Inlinable(Caller, Calling.instructions(1), Calling.instructions(3)).Name is ""
+	Inliner((StructLanes.Sized, Boxed)).Inlinable(Caller, BoxedCall, InstructionEntry.Return(1)).Name is "W"
 	Splitting.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6)).Name is "Squared"
 	if call.kind is not InstructionType.Invoke
 		return NoMethod
@@ -141,7 +144,8 @@ Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatch
 	rules = InlineRules(callee, types, typeMap)
 	fits = (isMatched or rules.IsPlain) and rules.Fits(owner, type, call)
 	canLane = isSplitting and (isMatched or rules.IsUnchecked or isWatching is false)
-	fits or (canLane then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
+	canField = isSplitting is false and callee.instructions.Length <= 10 and rules.IsOwn(call) is false and (isMatched or rules.IsUnchecked or isWatching is false)
+	fits or (canLane or canField then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
 IsMatched(call InstructionEntry, next InstructionEntry) Boolean
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(5))
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(6)) is false
@@ -183,7 +187,7 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).scratch is 21
 	rules = InlineRules(callee, types, typeMap)
 	type = TypeOf(call.texts(0))
-	isLaned = isSplitting and rules.IsLaned(type, call, IsReturning(callee))
+	isLaned = (isSplitting or (callee.instructions.Length <= 10 and rules.IsOwn(call) is false)) and rules.IsLaned(type, call, IsReturning(callee))
 	member = rules.IsOwn(call) or isLaned or rules.IsContained(List(Text)) then "" else rules.Wrap(type)
 	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" - callee.ParameterNames else List(Text)
 	fields = isLaned then LaneNesting(types, typeMap = typeMap).DirectFields(type) else List(Text)
