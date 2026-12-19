@@ -77,14 +77,14 @@
 		} });
 		return new Response(response.body.pipeThrough(counter), response);
 	};
-	const download = async (url, options, isWhole) => {
+	const download = async (url, options, isContent) => {
 		started++;
 		for (let tried = 1; ; tried++) {
 			const part = { received: 0, length: 0, sized: 0 };
 			let response, problem, reason;
 			try {
 				response = counted(await load(url, options), part);
-				if (response.ok) return isWhole ? new Response(await response.arrayBuffer(), response) : response;
+				if (response.ok) return isContent ? new Response(await response.arrayBuffer(), response) : response;
 				problem = "the server answered " + response.status;
 			} catch (error) {
 				response = undefined;
@@ -92,7 +92,7 @@
 				problem = part.received ? "the connection was lost" : "the server does not answer";
 			}
 			if (tried === tries || response?.status < 500) {
-				failed("Could not download " + fileName(url) + ", " + problem);
+				if (!isContent) failed("Could not download " + fileName(url) + ", " + problem);
 				if (response) return response;
 				throw reason;
 			}

@@ -372,8 +372,8 @@ addToLibrary({
 	strict_webfile_upload__postset: "Module['strictFile'] = (name, buffer) => _strict_webfile_upload(name, buffer);",
 	strict_webfile_upload: (name, buffer) => strictContent.store(String(name), buffer),
 	// the files of Content are there before the program starts, the later ones of WebContent.txt follow one after another
-	// once the first frame is shown (or the program runs and does not wait for one); a program has to work without a later
-	// file: its failure is only logged and Module.contentFailed(path) tells it
+	// once the first frame is shown (or the program runs and does not wait for one); a program has to work without any
+	// of them: a failure is only logged and Module.contentFailed(path) tells it
 	$strictContent__deps: ['$FS', '$PATH_FS'],
 	$strictContent: {
 		lost: new Set(),
@@ -385,19 +385,17 @@ addToLibrary({
 			FS.writeFile(path, new Uint8Array(buffer));
 			Module['filesKept'] = isKept;
 		},
-		lose: (path) => strictContent.lost.add(PATH_FS.resolve(path)),
-		load: async (path) => {
-			try {
-				const response = await fetch(encodeURI(path));
-				if (response.ok)
-					strictContent.store(path, await response.arrayBuffer());
-				else
-					strictContent.lose(path);
-			} catch (error) {
-				strictContent.lose(path);
-				throw error;
-			}
+		lose: (path, error) => {
+			strictContent.lost.add(PATH_FS.resolve(path));
+			console.error('Could not download ' + path + ', ' + (error.message || error));
 		},
+		answered: (response) => {
+			if (!response.ok)
+				throw new Error('the server answered ' + response.status);
+			return response;
+		},
+		load: (path) => fetch(encodeURI(path)).then((response) => strictContent.answered(response).arrayBuffer())
+			.then((buffer) => strictContent.store(path, buffer)).catch((error) => strictContent.lose(path, error)),
 		// three tries, only one when the server does not have the file; a try ends after 30 seconds without any data
 		retry: async (path) => {
 			for (let tried = 1; ; tried++) {
@@ -410,11 +408,8 @@ addToLibrary({
 				try {
 					wait();
 					const response = await fetch(encodeURI(path), { signal: stopper.signal });
-					if (!response.ok) {
-						isFinal ||= response.status < 500 && response.status !== 408 && response.status !== 429;
-						throw new Error('the server answered ' + response.status);
-					}
-					const reader = response.body.getReader();
+					isFinal ||= !response.ok && response.status < 500 && response.status !== 408 && response.status !== 429;
+					const reader = strictContent.answered(response).body.getReader();
 					for (let read = await reader.read(); !read.done; read = await reader.read()) {
 						parts.push(read.value);
 						wait();
@@ -433,10 +428,8 @@ addToLibrary({
 			const files = strictContent.later;
 			strictContent.later = [];
 			for (const path of files)
-				await strictContent.retry(path).then((buffer) => strictContent.store(path, buffer)).catch((error) => {
-					strictContent.lose(path);
-					console.error('Could not download ' + path + ', ' + (error.message || error));
-				});
+				await strictContent.retry(path).then((buffer) => strictContent.store(path, buffer))
+					.catch((error) => strictContent.lose(path, error));
 		},
 		prepare: () => {
 			if (typeof fetch === 'undefined')

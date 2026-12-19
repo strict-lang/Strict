@@ -5,9 +5,9 @@ constant HostedFile = "/WebTwice.strict"
 constant MainFile = "/WebTwiceApp.strict"
 constant CodeFile = "/native/WebTwice.c"
 constant hostType = ("Twice(number Number) Number", "IsFailed(path Text) Boolean")
-constant MainCode = ("has logger", "Run", "\tFile(\"kept.txt\").Write(File(\"Content/now.txt\").ReadText + \" \")", "\tlogger.Log(File(\"kept.txt\").ReadText + WebTwice.Twice(21))", "\tif WebTwice.IsFailed(\"Content/gone.txt\") and File(\"Content/gone.txt\").ReadText is Error", "\t\tlogger.Log(\"gone is missing\")")
+constant MainCode = ("has logger", "Run", "\tFile(\"kept.txt\").Write(File(\"Content/now.txt\").ReadText + \" \")", "\tlogger.Log(File(\"kept.txt\").ReadText + WebTwice.Twice(21))", "\tif WebTwice.IsFailed(\"Content/gone.txt\") and File(\"Content/gone.txt\").ReadText is Error", "\t\tlogger.Log(\"gone is missing\")", "\tif File(\"Content/early.txt\").ReadText is Error", "\t\tlogger.Log(\"early is missing\")")
 constant CollectingCode = ("has logger", "Run", "\tlogger.Log(File(\"never.txt\" + Drawn(500000).Length).ReadText)", "Drawn(count Number) Text", "\tmutable text = \"\"", "\tfor count", "\t\ttext = \".\" + text", "\ttext")
-constant stored = ("now.txt", "b.txt", "Songs/one two.ogg", "a.txt", "gone.txt", "Old/old.txt")
+constant stored = ("now.txt", "early.txt", "b.txt", "Songs/one two.ogg", "a.txt", "gone.txt", "Old/old.txt")
 constant listed = ("skip Content/Old/*", "later Content/b.txt", "later Content/Songs/*", "later Content/a.txt", "later Content/gone.txt")
 constant listFile = "/WebContent.txt"
 constant html = ".html"

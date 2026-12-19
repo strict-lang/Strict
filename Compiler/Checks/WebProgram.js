@@ -1,6 +1,7 @@
 const fs = require("fs"), vm = require("vm"), assert = require("assert"), path = require("path");
 const html = fs.readFileSync(process.argv[2], "utf8"), folder = path.dirname(process.argv[2]);
-const printed = [], fetched = [], logged = [], elements = {}, broken = {};
+const early = "Content/early.txt", missing = () => new Response("no", { status: 404 });
+const printed = [], fetched = [], logged = [], elements = {}, broken = { [early]: [missing] };
 const element = id => elements[id] ??= { id, style: {}, classList: { toggle() {} }, addEventListener() {}, focus() {}, click() {}, remove() {}, getContext: () => null };
 const until = async (isDone, what) => {
 	for (let tries = 0; !isDone(); tries++) {
@@ -14,7 +15,7 @@ const answer = url => {
 	fetched.push(name);
 	if (broken[name]?.length) return broken[name].shift()();
 	return fs.existsSync(file) ? new Response(fs.readFileSync(file), { headers: { "Content-Length": String(fs.statSync(file).size),
-		"Content-Type": file.endsWith(".wasm") ? "application/wasm" : "text/plain" } }) : new Response("no", { status: 404 });
+		"Content-Type": file.endsWith(".wasm") ? "application/wasm" : "text/plain" } }) : missing();
 };
 const sandbox = { setTimeout, clearTimeout, Response, TransformStream, AbortController, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance, crypto, navigator,
 	console: { log: text => printed.push(text), error: text => { printed.push(text); logged.push(text); }, warn: text => printed.push(text) },
@@ -39,8 +40,9 @@ const content = async Module => {
 	for (const file of later)
 		assert(Module.contentReady(file) === (file !== gone) && Module.contentFailed("./" + file) === (file === gone), "the state of " + file);
 	assert(!element("status").textContent && element("overlay").style.display === "none", "the page covers the program");
-	assert(logged.length === 1 && logged[0].includes(gone) && logged[0].includes("404"), "the console got " + logged);
-	await until(() => printed.includes("gone is missing"), "missing file for the program");
+	assert(logged.length === 2 && logged.every((line, at) => line.includes(at ? gone : early) && line.includes("404")), "the console got " + logged);
+	assert(Module.contentFailed(early), early + " has failed");
+	await until(() => printed.includes("gone is missing") && printed.includes("early is missing"), "missing files for the program");
 };
 (async () => {
 	vm.createContext(sandbox);

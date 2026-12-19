@@ -126,6 +126,16 @@ const cases = {
 		shown.Module.onRuntimeInitialized();
 		assert(!shown.isHidden() && /404/.test(shown.text()));
 	},
+	"starts without a content file": async () => {
+		for (const answer of [() => new Response("no", { status: 404 }), () => { throw new TypeError("gone"); }]) {
+			const shown = page({ "Fun.wasm": () => new Response(bytes(1)), "Content/a.txt": answer });
+			shown.Module.strictContentFiles = ["Content/a.txt"];
+			await shown.window.fetch("Fun.wasm");
+			const read = await shown.window.fetch("Content/a.txt").catch(() => undefined);
+			shown.Module.onRuntimeInitialized();
+			assert(!read?.ok && shown.isHidden() && shown.text() === "", "the page tells " + shown.text());
+		}
+	},
 	"names a file when the server is gone": async () => {
 		const shown = page();
 		await assert.rejects(shown.window.fetch("Fun.wasm"));
