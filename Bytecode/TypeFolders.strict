@@ -8,6 +8,7 @@ constant Single = Dictionary(("A", "."))
 constant mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Vector2", "./Math"), ("Size", "../Other")))
 constant strictFiles = "*.strict"
 constant anyStrict = "/Any.strict"
+constant parentPrefix = "../"
 Local(root Text) TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").locals
 	TypeFolders.Local(".").folders.Length is 0
@@ -44,9 +45,16 @@ Siblings(parent = "..") Texts slow
 		isNamed = project(0) is project(0).Upper and project(0) is not project(0).Lower
 		if isNamed and (Directory.Exists(git) or File(git).Exists)
 			parent + "/" + project
-Unfound(types Texts) Texts
-	mathematics.Unfound(("Vector2s", "Size")) is ("Size")
-	FindUnfound(locals, types)
+Projects(sources Texts) Texts slow
+	TypeFolders.None.Projects(("../DeltaEngine/Content/Catalog.strict", "./A.strict")).First is "../DeltaEngine"
+	mutable priority = List(Mutable(Text))
+	for sources
+		part = value.StartsWith(parentPrefix) then value.Split("/") else List(Text)
+		own = value.StartsWith("./") and File("." + anyStrict).Exists is false then "." else ""
+		project = part.Length > 2 then parentPrefix + part(1) else own
+		if project is not "" and project is not in priority and File(project + anyStrict).Exists is false
+			priority.Add(project)
+	priority
 FindUnfound(indexed Dictionary(Text, Text), types Texts) Texts
 	mathematics.FindUnfound(mathematics.folders, ("Sizes", "Missing")) is ("Missing")
 	for types
@@ -63,7 +71,8 @@ IndexParent(parent Text, known Dictionary(Text, Text)) Dictionary(Text, Text) sl
 	"Vector2" is in None.IndexParent(".", Dictionary(Text, Text))
 	"ProfileReport" is not in None.IndexParent("../Strict", Dictionary(Text, Text))
 	mutable map = known
-	for parent.StartsWith("../") and File(parent + anyStrict).Exists is false then Track(parent) else Folders(parent)
+	isTracked = parent.StartsWith(parentPrefix) and File(parent + anyStrict).Exists is false
+	for isTracked then Track(parent) else Folders(parent)
 		if IsInternal(parent, value) is false
 			map = IndexFolder(value, map)
 	map
@@ -111,20 +120,23 @@ IsWalked(folder Text) Boolean
 		if value is in ("Release", "Tools") or value(0) is not value(0).Upper or value(0) is value(0).Lower
 			return false
 	true
-Files(types Texts) Texts slow
+Files(types Texts, sources = List(Text)) Texts slow
 	TypeFolders.Local(".").Widened.Files(List(Text) + "Vector2").Length is Directory.Files("./Math", strictFiles).Length
 	None.Files(List(Text) + "Vector2").Length is 0
 	TypeFolders(mathematics.locals, Dictionary(Text, Text)).Files(("Vector2", "Vector2s")).Length > 0
 	Clashing.Files(List(Text) + "Profile") is Directory.Files("./Math", strictFiles)
 	Clashing.Files(List(Text) + "Coordinator") is Directory.Files("./Runtime", strictFiles)
 	TypeFolders(None, others = List(Text) + ".").Files(List(Text) + "Vector2").Length > 0
+	priority = Projects(sources)
+	ahead = priority.Length > 0 then IndexFolders(priority, Dictionary(Text, Text)) else Dictionary(Text, Text)
+	prioritized = priority.Length > 0 then Match(ahead, types) else List(Text)
+	if prioritized.Length > 0 and FindUnfound(ahead, types).Length is 0
+		return FilesOf(prioritized)
 	local = Match(locals, types)
-	map = local.Length < types.Length then Extended else locals
-	wide = others.Length > 0 and FindUnfound(map, types).Length > 0 then IndexFolders(others, map) else map
-	mutable files = List(Mutable(Text))
-	for local.Length < types.Length then Match(wide, types) else local
-		files = files + Directory.Files(value, strictFiles)
-	files
+	if priority.Length is 0 and local.Length >= types.Length
+		return FilesOf(local)
+	wide = others.Length > 0 and FindUnfound(Extended, types).Length > 0 then IndexFolders(others, Extended) else Extended
+	FilesOf((prioritized + (local.Length >= types.Length then local else Match(wide, types))).Unique)
 Match(indexed Dictionary(Text, Text), types Texts) Texts
 	mathematics.Match(mathematics.locals, List(Text) + "Vector2s") is ("./Math")
 	mathematics.Match(mathematics.folders, ("Sizes", "Vector2", "Size")) is ("../Other", "./Math")

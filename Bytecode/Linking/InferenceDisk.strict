@@ -47,9 +47,11 @@ ChosenFiles(file Text, files Texts) Texts slow
 	File(namingFile).Write("Run Number\n\tB/Body.Size") is not Error
 	Sample.ChosenFiles(namingFile, sharedPair + namingFile) is (namingFile, sharedPair(1), sharedPair(0))
 	names = ResolveCheck.TypeNames(files)
-	if names.Unique.Length is files.Length
-		return files
 	normalized = FileCompiler.Normalize(file)
+	if names.Unique.Length is files.Length
+		hasPlural = FolderTypes(files).IsPluralClash(names, "")
+		move = hasPlural and normalized is in files and files.First is not normalized
+		return move then List(Text) + normalized + (files - normalized) else files
 	if normalized is not in files
 		return files
 	shared = FindShared(names)
@@ -86,7 +88,8 @@ Leaves(files Texts, baseRoot Text = TypeSource.Root) Texts
 	Sample.Leaves(("./Sub/A.strict", "./Sub/B.strict") + TenFiles) is ("./Sub/A.strict", "./Sub/B.strict")
 	Sample.Leaves(TenFiles).Length is 0
 	Sample.Leaves(TenFiles.Slice(0, 5) + Sized + TenFiles.Slice(5, 5)) is Sized
-	if ResolveCheck.TypeNames(files).Unique.Length < files.Length
+	shorts = ResolveCheck.TypeNames(files)
+	if shorts.Unique.Length < files.Length or FolderTypes(files).IsPluralClash(shorts, "")
 		return List(Text)
 	mutable found = List(Mutable(Text))
 	for files

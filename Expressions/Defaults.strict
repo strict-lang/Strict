@@ -89,11 +89,13 @@ ConstantType(name Text) Text
 	Defaults(Sizing).ConstantType("Size") is "" and Defaults(Inferring.Clocked(0).lines).ConstantType("count") is ""
 	Defaults(("constant B = (", "\t1,", "\t2", ")")).ConstantType("B") is "Numbers"
 	Defaults(Computed).ConstantType("Steps") is "Number" and Defaults(Computed).ConstantType("Other") is "Box"
+	Defaults(("constant El = Leaf(\"a\")", "Leaf(s Text) Term", "\tTerm(s)")).ConstantType("El") is "Term"
 	for lines
 		if value.StartsWith(constantText + name + " ")
 			tokens = Tokenizer(ConstantLines(lines).Join(index)).Tokens
 			declared = "." is in tokens then "" else HeaderTokens(tokens).DeclaredType(1)
-			return declared is tokens.Last then Defaults(lines - value).Given(declared, declared) else declared
+			isCall = declared is tokens.Last or tokens.Length > 4 and tokens(4) is "("
+			return isCall then Defaults(lines - value).Given(declared, declared) else declared
 	""
 Given(name Text, unknown Text = "") Text
 	Defaults(Computed).Given("Compute") is "Number"
@@ -107,7 +109,8 @@ Given(name Text, unknown Text = "") Text
 		return constantType
 	shape = TypeShape(lines)
 	for lines
-		if (value.StartsWith(name) and name.EndsWith("(") or value.StartsWith(name + " ")) and shape.IsMethodHeader(value)
+		named = name.EndsWith("(") then name else name + "("
+		if (value.StartsWith(named) or value.StartsWith(name + " ")) and shape.IsMethodHeader(value)
 			returned = HeaderTokens(Tokenizer(value).Tokens).ReturnType
 			return returned is "None" then "" else returned
 	unknown

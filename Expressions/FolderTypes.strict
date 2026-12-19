@@ -29,15 +29,28 @@ Names(source Text = "") Texts
 	Taking.Names is ("Main", "Sub/Range", "Any", "Range")
 	Taking.Names("./Sub/Doubled.strict") is ("Main", "Range", "Any", "Strict/Range")
 	shorts = ResolveCheck.TypeNames(files)
-	if shorts.Unique.Length is files.Length
+	if shorts.Unique.Length is files.Length and IsPluralClash(shorts, source) is false
 		return shorts
 	target = source is "" then files.First else source
 	choice = Choice(LinesOf(target))
 	for files
 		same = choice.FindSameName(files, shorts, shorts(index))
-		picked = same.Length is 1 then value else Primary(choice, same, target, shorts(index))
-		isBareClash = picked is "" and choice.Packages(shorts(index)).Length is 0 and HasBare(choice.lines, shorts(index))
-		picked is value or isBareClash then shorts(index) else Qualify(value, same)
+		isPlural = same.Length is 1 and IsPluralClash(shorts, target, value, shorts(index))
+		picked = isPlural then "" else (same.Length is 1 then value else Primary(choice, same, target, shorts(index)))
+		isBare = picked is "" and choice.Packages(shorts(index)).Length is 0 and HasBare(choice.lines, shorts(index))
+		picked is value or isBare then shorts(index) else Qualify(value, same)
+IsPluralClash(shorts Texts, source Text, path = "", short = "") Boolean
+	Sample.IsPluralClash(("A", "B"), "") is false
+	Sample.IsPluralClash(("Level", "Levels"), "./Core/Album.strict", "./Far/Levels.strict", "Levels")
+	Sample.IsPluralClash(("Level", "Levels"), "./Far/Scene.strict", "./Far/Levels.strict", "Levels") is false
+	if path is ""
+		for shorts
+			if value.Length > 1 and value.EndsWith("s") and value.Substring(0, value.Length - 1) is in shorts
+				return true
+		return false
+	isPlural = short.Length > 1 and short.EndsWith("s") and short.Substring(0, short.Length - 1) is in shorts
+	sameFolder = Path(path.Replace("\\", "/")).PathOnly.text is Path(source.Replace("\\", "/")).PathOnly.text
+	isPlural and (source is "" or sameFolder is false)
 Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
 	Shops.Choose("./Shop.strict", shared) is List(Text) + accountPairs.First
 	Shops.Choose("./Login.strict", shared).Length is 0
@@ -83,7 +96,12 @@ Qualify(path Text, same Texts) Text
 	FolderTypes.Qualify(accountPairs.Last, accountPairs) is "Frameworks/Account"
 	FolderTypes.Qualify(Katas.Last, Katas) is "Ben/Asking/Kata"
 	keys = PathKeys(path)
-	CountEnding(same, "/" + keys.First + strictExtension) > 1 then keys.Last else keys.First
+	suffix = "/" + keys.First + strictExtension
+	mutable count = 0
+	for same
+		if value.Replace("\\", "/").EndsWith(suffix)
+			count = count + 1
+	count > 1 then keys.Last else keys.First
 PathKeys(path Text) Texts
 	FolderTypes.PathKeys("../Ben/Asking/Kata.strict") is ("Asking/Kata", "Ben/Asking/Kata")
 	FolderTypes.PathKeys("./Logger.strict") is ("Strict/Logger")
@@ -94,13 +112,6 @@ PathKeys(path Text) Texts
 	two = folder + "/" + short
 	hasTop = parts.Length > 2 and parts(parts.Length - 3) is not in (".", "..")
 	hasTop then (two, parts(parts.Length - 3) + "/" + two) else List(Text) + two
-CountEnding(paths Texts, suffix Text) Number
-	FolderTypes.CountEnding(Katas, "/Asking/Kata.strict") is 2
-	mutable count = 0
-	for paths
-		if value.Replace("\\", "/").EndsWith(suffix)
-			count = count + 1
-	count
 LinesOf(path Text) Texts
 	Sample.LinesOf("./Frameworks/GoogleLogin.strict") is loginShape.lines
 	Sample.LinesOf("./Missing.strict").Length is 0
@@ -187,7 +198,8 @@ RewriteType(type Text, line Text, source Text, names Texts) Text
 		return RewriteJoined(type, line, source, names)
 	shorts = ResolveCheck.TypeNames(files)
 	singular = type.Length > 1 and type.EndsWith("s") then type.Substring(0, type.Length - 1) else ""
-	isPlural = singular is not "" and type is not in shorts and singular is in shorts
+	isListed = line is not "" and HasBare(List(Text) + line, type) is false
+	isPlural = singular is not "" and (type is not in shorts or isListed) and singular is in shorts
 	core = isPlural then singular else type
 	if shorts.Count(core) <= 1
 		return type

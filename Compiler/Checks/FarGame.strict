@@ -23,15 +23,66 @@ constant Files = (
 		"\tAlbum(1).Total is 6",
 		"\tNear/Flight((Near/Level(1), Near/Level(2))).Count + One/Scene(waves).waves + Two/Scene(2).waves"
 	),
+	(
+		"/Inside/Core/Combined",
+		waves,
+		"Total Number",
+		"\tCombined(1).Total is 5",
+		"\tNear/Flight((Near/Level(1), Near/Level(2))).Count + Far/Scene(waves).Top"
+	),
+	(
+		"/Outside/Content/Catalog",
+		"has score Number",
+		"Score Number",
+		"\tCatalog(1).Score is 2",
+		"\tscore + 1"
+	),
+	(
+		"/Outside/App/Reader",
+		"has count Number",
+		"Read Number",
+		"\tReader(1).Read is 2",
+		"\tCatalog(count).Score"
+	),
+	(
+		"/Inside/Core/Caller",
+		"has count Number",
+		"Read Number",
+		"\tCaller(1).Read is 2",
+		"\tOutside/App/Reader(count).Read"
+	),
+	(
+		"/Inside/Core/Term",
+		"has skill Text",
+		"has arguments List(Term)",
+		"constant Element = Leaf(\"value\")",
+		"Leaf(name Text) Term",
+		"\tTerm(name, List(Term))",
+		"to Text",
+		"\tskill"
+	),
+	(
+		"/Inside/Core/Holder",
+		"has kept = Term.Element",
+		"Told Text",
+		"\tHolder.Told is \"value\"",
+		"\tkept to Text",
+		"Run",
+		"\tlogger.Log(Holder.Told)"
+	),
 	("/Outside/App/Client", waves, "Use Number", "\tClient(1).Use is 12", "\tAlbum(waves).Total * 2"),
 	("/Outside/App/Viewer", "has level Near/Level", "Top Number", "\tViewer(Near/Level(3)).Top is 3", "\tlevel.height")
 )
 Problem(tool Text) Text slow
 	Write
 	Directory.Change(folder + inside)
-	own = CheckPaths.Expect(tool, "test Core/Album.strict unit", 0, RunnerText.AllPassed)
+	mutable own = CheckPaths.Expect(tool, "build Core/Holder.strict", 0, "Holder.exe built")
+	for ("Core/Album", "Core/Combined", "Core/Caller", "Core/Holder")
+		own = own + CheckPaths.Expect(tool, "test " + value + strictExtension + " unit", 0, RunnerText.AllPassed)
+	ran = own is "" and Process.RunTool(folder + inside + "/Core/Holder.exe", "").Output.Trim is not "value"
+	kept = ran then "Holder.exe" else own
 	Directory.Change(folder + outside)
-	far = own + CheckPaths.Expect(tool, "test App/Client.strict unit", 0, RunnerText.AllPassed)
+	far = kept + CheckPaths.Expect(tool, "test App/Client.strict unit", 0, RunnerText.AllPassed)
 	named = CheckPaths.Expect(tool, checking, 0, "Validation issues: 0")
 	File(folder + twin + strictExtension).Delete
 	far + named + CheckPaths.Expect(tool, checking, 1, QualifiedTypes.Rule)

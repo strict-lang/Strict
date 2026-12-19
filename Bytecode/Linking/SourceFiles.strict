@@ -84,10 +84,10 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	mentioned = MethodGroups.UniqueTexts(names)
 	listed = Add(known, TypeFolders.FilesOf(Name(frontier)))
 	before = pool.For(listed)
-	unmatched = before.Unmatch(mentioned, searched)
-	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
-	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
-	grown = unmatched.Length is 0 then listed else Add(listed, indexed.Files(unmatched))
+	missing = before.Unmatch(mentioned, searched)
+	local = missing.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
+	wide = local.folders.Length > 0 or local.FindUnfound(local.locals, missing).Length is 0 then local else local.Widened
+	grown = missing.Length is 0 then listed else Add(listed, wide.Files(missing, frontier))
 	after = before.For(grown)
 	base = after.IsShared then Directory.Files(root is "." then TypeSource.Root else root, strictFiles) else List(Text)
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
@@ -95,7 +95,7 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value)
 		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)
-	Traverse(grown, next - visited, visited, searched + unmatched, indexed, isSingle, after)
+	Traverse(grown, next - visited, visited, searched + missing, wide, isSingle, after)
 Name(files Texts) Texts
 	isFar and Plain.Name(List(Text) + farFiles.First) is ("./Compression")
 	mutable folders = List(Mutable(Text))
