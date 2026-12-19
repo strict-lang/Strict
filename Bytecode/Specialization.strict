@@ -118,14 +118,24 @@ IsTrait(type Text) Boolean
 Header(line Text, name Text) Text
 	Plain.Header(Using(1), Halving) is "Through(wrapped Wrapped(Halver)) Number"
 	Plain.Header("Scored(model Generic) Number", "Scored(Halver)") is "Scored(model Halver) Number"
-	mutable header = line
-	mutable after = line.IndexOf("(")
+	Plain.Header("T(generic, wrapped)", "T(Halver, Wrapped(Halver))") is "T(generic Halver, wrapped Wrapped(Halver))"
+	mutable header = WriteTypes(line)
+	mutable after = header.IndexOf("(")
 	for Instantiation(values.target.types).Arguments(name)
 		base = " " + Parameter(line, name, index)
 		at = header.IndexOf(base, after)
 		rest = header.Substring(at + base.Length, header.Length - at - base.Length)
 		header = at < 0 or base is " " then header else header.Substring(0, at + 1) + value + rest
 		after = at < 0 or base is " " then after else at + value.Length
+	header
+WriteTypes(line Text) Text
+	Plain.WriteTypes("T(generic, wrapped) Number") is "T(generic Generic, wrapped Wrapped) Number"
+	Plain.WriteTypes("T(amount, generic Generic)") is "T(amount, generic Generic)"
+	mutable header = line
+	for parameter, start, end in HeaderTokens(Tokenizer(line).Tokens).ParameterNames, ("(", " "), (",", ")")
+		type = parameter.Capitalize
+		if type is in ("Any", TypeName.Generic) or IsGeneric(type)
+			header = header.Replace(start + parameter + end, start + parameter + " " + type + end)
 	header
 Parameter(line Text, name Text, index Number) Text
 	Plain.Parameter(Using(1), Halving, 0) is "Wrapped"

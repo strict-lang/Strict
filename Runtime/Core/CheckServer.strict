@@ -18,15 +18,17 @@ constant runText = "run "
 constant hasNumber = "has number"
 constant midway = "Midway"
 constant using = "Using"
+constant plain = "Plain"
+constant leftText = "Left"
+constant sizedCode = (hasLogger, run, "\tlogger.Log(Shown(Size(2, 3)))", "Shown(any) Text", "\tany to Text")
 constant strictUnit = ".strict unit"
 Run Number
-	if Directory.Exists(Folder)
-		Directory.Delete(Folder)
-	Directory.Create(Folder)
+	Directory.Delete(Folder)
 	CheckDependency
 	CheckFolded
 	CheckRenamed
 	CheckRun
+	CheckNamesakes
 	Directory.Delete(Folder)
 	logger.Log("A served test sees every changed source, its stored verdict too")
 	0
@@ -87,6 +89,13 @@ CheckRun slow
 	Write(smallerText, (hasNumber, "Small Number", "	Smaller(2).Small is 2", "	number"))
 	smaller = CheckTests.RunTests(RunnerText.Test + Folder + "/Smaller.strict unit", Limited)
 	CheckTests.CheckPass(smaller, RunnerText.AllPassed, "EditAfterRun")
+CheckNamesakes slow
+	for (plain, leftText, plain, "Right", leftText)
+		Write(value + "/Sized", sizedCode)
+		if value is not plain
+			Write(value + "/Size", ("has width Number", "has height Number", "to Text", "\t\"" + value + " \" + width"))
+		ran = CheckTests.RunTests(runText + Folder + "/" + value + "/Sized.strict", Limited)
+		CheckTests.CheckPass(ran, value is plain then "(2, 3)" else value + " 2", "Namesake" + index)
 CheckFailed(name Text, tag Text) slow
 	CheckTests.CheckFail(Test(name), RunnerText.OneFailed, tag)
 	alone = CheckTests.RunTests(RunnerText.Test + Folder + "/" + name + strictUnit, CheckTests.Alone)
