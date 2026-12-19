@@ -264,4 +264,5 @@ Random Number
 SquareRoot Number
 	4.SquareRoot is 2
 	9.SquareRoot is 3
-	value ^ 0.5
+	((-1 / 0).SquareRoot to Text) is "NaN"
+	value < 0 then 0 / 0 else value ^ 0.5

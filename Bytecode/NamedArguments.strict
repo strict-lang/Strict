@@ -209,10 +209,13 @@ Default(call Node, owner Text, start Number, scope Scope) Node
 Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 	Parts.Bound(Node(NodeKind.Identifier, "light"), Light, Five, 0) to Text is "5"
 	Parts.Bound(Node(NodeKind.Identifier, "mask"), Light, Five, 0).text is "mask"
+	ownDefaults.Bound(Parts.Parse("Variable(Light)"), Light, Five, 1, "Part") to Text is "Variable(Part.Light)"
 	at = node.Kind is NodeKind.Identifier then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
 	children = Rebound(node, names, given, start, owner)
+	if node.Kind is NodeKind.Identifier and owner is not "" and values.inference.ConstantOf(owner, node.text) is not ""
+		return Parse(TypeEntry.ShortName(owner) + "." + node.text)
 	isOwn = start > 0 and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
 	if isOwn and node.Kind is NodeKind.Identifier
 		return Node(NodeKind.Member, node.text, List(Node) + given.First, node.line)

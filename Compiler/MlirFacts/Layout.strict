@@ -125,6 +125,8 @@ FixedLists Texts
 	Layout(ParameterSlots.Reading.function).FixedLists is ("numbers")
 	Layout(LoopSamples.Listed).FixedLists.Length is 0
 	Layout(ParameterSlots.Membered.function).FixedLists is ("numbers")
+	if function.method.Name.StartsWith("$Tests")
+		return List(Text)
 	for function.method.parameters + Indexed
 		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)
 			value.Name

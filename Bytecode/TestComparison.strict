@@ -63,13 +63,15 @@ Store(test Node, left Node, block CodeBlock) CodeBlock
 		return ErrorCodegen(values).Caught(test, left, block)
 	Evaluat(test, block).Stored(ErrorCodegen.Tested).At(block.register)
 Shortcut(left Text, lines Texts) Texts
-	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(2) is "\tif (testEqual0 is false) and (x is not Error)"
 	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(0) is "Run"
-	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(1) is "\tmutable testEqual0 = x is testExpected"
-	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(3) is "\t\ttestEqual0 = testEqual1"
+	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(1) is "\tif x is Error"
+	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(2) is "\t\treturn false"
+	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(3) is "\tmutable testEqual0 = x is testExpected"
+	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(4) is "\tif testEqual0 is false"
+	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(5) is "\t\ttestEqual0 = testEqual1"
 	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text)).Last is "\ttestEqual0"
-	guard = "\tif (testEqual0 is false) and (" + left + " is not Error)"
-	mutable indented = ("Run", "\tmutable testEqual0 = " + left + " is testExpected", guard)
+	guard = "\tif testEqual0 is false"
+	mutable indented = ("Run", "\tif " + left + " is Error", "\t\treturn false", "\tmutable testEqual0 = " + left + " is testExpected", guard)
 	for lines + "testEqual0 = testEqual1"
 		indented = indented + ("\t\t" + value)
 	indented + "\ttestEqual0"
