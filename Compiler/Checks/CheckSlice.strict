@@ -49,9 +49,28 @@ IsTextSortOk Boolean slow
 		return false
 	if ("b", "aa", "a", "ab", "a").Sorted is not ("a", "a", "aa", "ab", "b")
 		return false
+	shared = ("z", "a", "m")
+	if shared.Sorted is not ("a", "m", "z") or shared is not ("z", "a", "m")
+		return false
+	mixed = ("b", "A", "a", "B", Character(228) + "", "Z", Character(233) + "")
+	if mixed.Sorted is not ("A", "B", "Z", "a", "b", Character(228) + "", Character(233) + "")
+		return false
 	sorted = ManyTexts.Reverse.Sorted
 	sorted.Length is collectCount and sorted.First is "s0" and sorted.Last is "s99"
+WorkerSum Number slow
+	mutable total = 0
+	for 200
+		part = ("a" + index, "b" + index, "c" + index)
+		if index % 50 is 0
+			Process.Collect
+		total = total + part.Length
+	total
+WorkerSums Numbers slow
+	for Range(0, 8)
+		WorkerSum
+IsConcurrentCollectOk Boolean slow
+	WorkerSums is (600, 600, 600, 600, 600, 600, 600, 600)
 Run slow
-	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false or IsTextSortOk is false
+	if IsBytesOk is false or IsNumbersOk is false or IsTextsOk is false or IsBoundsOk is false or IsTextSortOk is false or IsConcurrentCollectOk is false
 		return Error("CheckSliceFailed")
 	logger.Log("CheckSlice passed")
