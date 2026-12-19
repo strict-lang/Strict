@@ -12,11 +12,11 @@ constant several = ("  func.func @F() -> (i64, f64) {", "    %a:2 = func.call @F
 constant Fixed = LlvmVersion(storing + making + other + invoking)
 constant Loading = LlvmVersion("llvm.load %p : !llvm.ptr -> f64")
 Stamp Text
-	LlvmVersion.Fixed.Every.Stamp.StartsWith(" translated ")
+	LlvmVersion.Fixed.Every.Stamp.StartsWith(" translated 2 ")
 	Loading.Stamp is not LlvmVersion("llvm.load %p : !llvm.ptr -> f32").Stamp
 	functions = LlvmFunction.Sample.Translated + LlvmFunction(several).Translated
 	translated = Text.Combine(Lines, "\n") + functions + LlvmModule.Sample.Translate(LlvmModule.Going)
-	" translated " + translated.Length + ":" + HashCode(translated).number
+	" translated 2 " + translated.Length + ":" + HashCode(translated).number
 Lines Texts
 	Loading.Lines.First is "  %t = load double, ptr %p, align 8"
 	for instructions

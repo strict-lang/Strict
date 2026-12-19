@@ -29,7 +29,7 @@ Inputs Texts slow
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
 	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
 	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
-	mutable files = Directory.Files(root, strictFiles) + Directory.Files(root + "/Compiler", "NativeRuntime*.mlir")
+	mutable files = Directory.Files(root, strictFiles) + Runtimes
 	for CoreFolders + ExtraFolders
 		native = root + "/" + value + "/native"
 		files = files + Directory.Files(root + "/" + value, strictFiles) + Directory.Files(native, "*.c")
@@ -54,6 +54,9 @@ Hash(file Text) Number slow
 	Output.Hash("List.strict") is Output.Hashes("List.strict")("List.strict")
 	Output.Hash("List.strict") is not Output.Hash("./List.strict")
 	(HashCode(file).number * HashCode.Multiplier + HashCode(File(file).ReadText).number) % Range
+Runtimes Texts slow
+	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Runtimes
+	Directory.Files(root + "/Compiler", "NativeRuntime*.mlir")
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
@@ -69,8 +72,11 @@ FrontendSources Texts slow
 			value
 Hashed Text slow
 	Output.Hashed is Output.Hashed
+	Directory.Create(Waiting.root + "/Compiler") is not Error
+	File(Waiting.root + "/Compiler/NativeRuntimeA.mlir").Write("a") is not Error and Waiting.Runtimes.Length is 1
+	Waiting.Hashed is Waiting.Sum(Waiting.Runtimes, 0) and Waiting.Hashed is not "0"
 	Output.Hashed is not Waiting.Hashed
-	Sum(Sources, 0)
+	Sum(Sources + Runtimes, 0)
 Sources Texts slow
 	"./Compiler/MlirValues/Equality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/MlirFacts/Traits.strict" is in CodegenStamp(".").Sources
@@ -101,14 +107,15 @@ Pending(path Text) slow
 	Waiting.Pending("Strict.strict") is not Error
 	File("obj/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
 	File("obj/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
+	File("obj/output/Waiting/obj/Strict.frontend.pending").ReadText is Waiting.Sum(Waiting.Runtimes, 0)
 	File("obj/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		known = Hashes(Inputs)
-		File(root + "/obj/Strict.codegen.pending").Write(Sum(Sources, 0, known))
+		File(root + "/obj/Strict.codegen.pending").Write(Sum(Sources + Runtimes, 0, known))
 		File(root + "/obj/Strict.sources.pending").Write(Sum(Inputs, ExecutableHash, known))
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
-		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0, known))
+		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources + Runtimes, 0, known))
 Promote(executable Text) slow
 	Directory.Create("obj/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
