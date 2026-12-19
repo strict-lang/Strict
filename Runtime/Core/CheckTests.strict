@@ -18,22 +18,16 @@ constant policyHead = ("has logger", "constant Fixture = Policy.Value + 1", "Run
 constant policyMid = ("	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	logger.Log(\"manual fixture\")", "	count > 0 then 7 else 0")
 constant policyTail = ("Quick Number", "	Policy.Quick is 3", "	3", "FixtureUsed Number slow", "	Policy.Fixture is 8", "	Fixture")
 constant waitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	count > 0 then 1 else 0")
-constant loopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
 constant Threads = Process.Executed(0).Clamp(2, 8)
 constant Pooled = ("set STRICT_THREADS=" + Threads + "&& ", "STRICT_THREADS=" + Threads + " ")
 constant noThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
 constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
-constant shortDeadline = ("set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& ", "STRICT_SERVER=0 STRICT_DEADLINE=2 ")
-constant windowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
-constant linuxOrphans = ("logger.Log(Process.RunTool(\"sh\", \"-c 'sleep 6; echo alive > MARK'\").exitCode to Text)", "logger.Log(Process.Find(\"sh\").Start(\"-c 'sleep 6; echo alive > MARK'\") to Text)")
 constant PassedLine = "Test passed: LazyFixture.Check is \"seven\""
 constant zebraStrict = "/Zebra.strict"
 constant manualFixture = "manual fixture"
 constant number004 = "0.04"
 constant sharesStrict = "/Shares.strict"
 constant windows = "Windows"
-constant orphan = "/Orphan"
-constant aliveTxt = "/alive.txt"
 constant threads = "threads "
 constant cmdText = "cmd"
 constant sixfoldStrictUnit = "/Sixfold.strict unit"
@@ -170,20 +164,6 @@ CheckShares(folder Text) slow
 	kept = RunTests(folder + sharesStrict, Pooled)
 	if kept.exitCode is not 0 or kept.Output.Split(threads + Threads).Length is not 3
 		return Error("ExplicitThreadsNotKept: " + kept.Output)
-	CheckDeadline(folder)
-CheckDeadline(folder Text) slow
-	File(folder + "/Loops.strict").Write(loopLines)
-	looped = RunTests(RunnerText.Test + folder + "/Loops.strict Spin", shortDeadline)
-	mutable parents = ""
-	for Process.OperatingSystem is windows then windowsOrphans else linuxOrphans
-		File(folder + orphan + index + RunnerText.StrictExtension).Write(value.Replace("MARK", folder + aliveTxt))
-		parents = parents + RunTests("run " + folder + orphan + index + RunnerText.StrictExtension, shortDeadline).Output
-	Process.Wait(8)
-	if File(folder + aliveTxt).Exists
-		return Error("ChildOutlivedParent: " + parents)
-	if Process.OperatingSystem is "Windows" and ".strict" is not in looped.Output.Split("ran past its limit").Last
-		return Error("StuckStackNotShown: " + looped.Output)
-	CheckFail(looped, "ran past its limit of 2 s", "LoopingTestWithoutDeadline")
 SharedCount(output Text) Number
 	SharedCount("threads 2\nthreads 1\nx") is 1
 	mutable count = 0

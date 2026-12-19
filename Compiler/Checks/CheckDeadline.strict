@@ -1,0 +1,62 @@
+has logger
+constant ToolSeconds = 90
+constant StuckRuns = 96
+constant isWindows = Process.OperatingSystem is "Windows"
+constant loopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
+constant windowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
+constant linuxOrphans = ("logger.Log(Process.RunTool(\"sh\", \"-c 'sleep 6; echo alive > MARK'\").exitCode to Text)", "logger.Log(Process.Find(\"sh\").Start(\"-c 'sleep 6; echo alive > MARK'\") to Text)")
+constant limited = isWindows then "/c set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& " else "-c 'STRICT_SERVER=0 STRICT_DEADLINE=2 "
+constant closed = isWindows then " <NUL" else " </dev/null'"
+constant pastLimit = "ran past its limit"
+constant Located = pastLimit + " of 2 s\n\tat A.B in A.strict"
+Run Number
+	folder = "obj/Deadline" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated: " + folder)
+	result = Check(folder)
+	Directory.Delete(folder)
+	if result is Error
+		return result
+	logger.Log("A command past its limit ends with its children and shows where it is stuck")
+	0
+Check(folder Text) slow
+	CheckOrphans(folder)
+	path = folder + "/Loops.strict"
+	File(path).Write(loopLines)
+	lost = Lost(Limit(Repeat(RunnerText.Test + path + " Spin", isWindows then StuckRuns else 1)))
+	if lost.Length > 0
+		return Error("StuckStackLost in " + lost.Length + " of " + StuckRuns + " runs: " + lost.First)
+CheckOrphans(folder Text) slow
+	alive = folder + "/alive.txt"
+	results = Limit(Orphans(folder, alive))
+	Process.Wait(8)
+	if File(alive).Exists
+		return Error("ChildOutlivedParent: " + results.First.Output + results.Last.Output)
+Orphans(folder Text, alive Text) Texts slow
+	for isWindows then windowsOrphans else linuxOrphans
+		path = folder + "/Orphan" + index + RunnerText.StrictExtension
+		File(path).Write(value.Replace("MARK", alive))
+		"run " + path
+Repeat(command Text, count Number) Texts
+	Repeat("a", 2) is ("a", "a")
+	for Range(0, count)
+		command
+Limit(commands Texts) List(ProcessResult) slow
+	lines = Wrap(commands, limited + "\"" + Process.Find(CheckTests.Tool).executable + "\" ")
+	Process.RunTools(isWindows then "cmd" else "sh", lines, ToolSeconds)
+Wrap(commands Texts, start Text) Texts
+	Wrap(("a", "b"), "c ") is ("c a" + closed, "c b" + closed)
+	for commands
+		start + value + closed
+Lost(results List(ProcessResult)) Texts
+	Lost(ProcessResult(1, Located)).Length is 0
+	Lost(ProcessResult(139, Located)).Length is 1
+	Lost(ProcessResult(1, "A.strict " + pastLimit)).Length is (isWindows then 1 else 0)
+	Lost(ProcessResult(1, "A.strict")).Length is 1
+	for results
+		if value.exitCode is not 1 or IsShown(value.Output) is false
+			value.exitCode + ": " + value.Output
+IsShown(output Text) Boolean
+	CheckDeadline.IsShown(Located)
+	CheckDeadline.IsShown("A.strict") is false
+	pastLimit is in output and (isWindows is false or RunnerText.StrictExtension is in output.Split(pastLimit).Last)

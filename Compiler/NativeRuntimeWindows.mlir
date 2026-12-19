@@ -2324,7 +2324,88 @@
   ^done:
     return
   }
-  // function starts of the kept thread's frames (CONTEXT: 1232 bytes, flags at 48, Rsp at 152, Rip at 248)
+  // MEMORY_BASIC_INFORMATION: 48 bytes, BaseAddress at 0, RegionSize at 24
+  llvm.func @VirtualQuery(!llvm.ptr, !llvm.ptr, i64) -> i64
+  // the end of the stack rsp is in: its used part is one region
+  func.func private @strict_stack_end(%rsp: i64) -> i64 {
+    %words = arith.constant 6 : i64
+    %bytes = arith.constant 48 : i64
+    %region = llvm.alloca %words x i64 : (i64) -> !llvm.ptr
+    %at = llvm.inttoptr %rsp : i64 to !llvm.ptr
+    %got = llvm.call @VirtualQuery(%at, %region, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> i64
+    %zero = arith.constant 0 : i64
+    %isKnown = arith.cmpi ne, %got, %zero : i64
+    cf.cond_br %isKnown, ^known, ^unknown
+  ^known:
+    %base = llvm.load %region : !llvm.ptr -> i64
+    %sizeSlot = llvm.getelementptr %region[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %size = llvm.load %sizeSlot : !llvm.ptr -> i64
+    %top = arith.addi %base, %size : i64
+    return %top : i64
+  ^unknown:
+    return %zero : i64
+  }
+  // a return address follows a call: E8 with 32 bit, or FF /2 with 2, 3, 4, 6 or 7 bytes
+  func.func private @strict_after_call(%pc: i64) -> i1 {
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %eight = arith.constant 8 : i64
+    %direct = arith.constant -24 : i8
+    %indirect = arith.constant -1 : i8
+    %middle = arith.constant 56 : i8
+    %callBits = arith.constant 16 : i8
+    %return = llvm.inttoptr %pc : i64 to !llvm.ptr
+    %five = llvm.getelementptr %return[-5] : (!llvm.ptr) -> !llvm.ptr, i8
+    %fiveByte = llvm.load %five : !llvm.ptr -> i8
+    %isDirect = arith.cmpi eq, %fiveByte, %direct : i8
+    cf.br ^length(%two, %isDirect : i64, i1)
+  ^length(%back: i64, %found: i1):
+    %more = arith.cmpi slt, %back, %eight : i64
+    cf.cond_br %more, ^compare, ^done
+  ^compare:
+    %zero = arith.constant 0 : i64
+    %offset = arith.subi %zero, %back : i64
+    %opcodeAt = llvm.getelementptr %return[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %opcode = llvm.load %opcodeAt : !llvm.ptr -> i8
+    %isIndirect = arith.cmpi eq, %opcode, %indirect : i8
+    %operandAt = llvm.getelementptr %opcodeAt[1] : (!llvm.ptr) -> !llvm.ptr, i8
+    %operand = llvm.load %operandAt : !llvm.ptr -> i8
+    %kind = arith.andi %operand, %middle : i8
+    %isCall = arith.cmpi eq, %kind, %callBits : i8
+    %isHere = arith.andi %isIndirect, %isCall : i1
+    %any = arith.ori %found, %isHere : i1
+    %next = arith.addi %back, %one : i64
+    cf.br ^length(%next, %any : i64, i1)
+  ^done:
+    return %found : i1
+  }
+  // a function with a frame register (UNWIND_INFO byte 3, CONTEXT registers from 120 on) is only unwound when that
+  // register points into the stack: a function skipped before it may have changed the register
+  func.func private @strict_unwindable(%base: i64, %entry: !llvm.ptr, %context: !llvm.ptr, %rsp: i64, %top: i64) -> i1 {
+    %unwindSlot = llvm.getelementptr %entry[2] : (!llvm.ptr) -> !llvm.ptr, i32
+    %unwindOffset = llvm.load %unwindSlot : !llvm.ptr -> i32
+    %unwindWide = arith.extui %unwindOffset : i32 to i64
+    %unwindAt = arith.addi %base, %unwindWide : i64
+    %unwind = llvm.inttoptr %unwindAt : i64 to !llvm.ptr
+    %frameSlot = llvm.getelementptr %unwind[3] : (!llvm.ptr) -> !llvm.ptr, i8
+    %frameByte = llvm.load %frameSlot : !llvm.ptr -> i8
+    %frameWide = arith.extui %frameByte : i8 to i64
+    %registerMask = arith.constant 15 : i64
+    %register = arith.andi %frameWide, %registerMask : i64
+    %zero = arith.constant 0 : i64
+    %isPlain = arith.cmpi eq, %register, %zero : i64
+    %registers = llvm.getelementptr %context[120] : (!llvm.ptr) -> !llvm.ptr, i8
+    %valueSlot = llvm.getelementptr %registers[%register] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %value = llvm.load %valueSlot : !llvm.ptr -> i64
+    %isAbove = arith.cmpi uge, %value, %rsp : i64
+    %isBelow = arith.cmpi ult, %value, %top : i64
+    %isInside = arith.andi %isAbove, %isBelow : i1
+    %isGood = arith.ori %isPlain, %isInside : i1
+    return %isGood : i1
+  }
+  // function starts of the kept thread's frames (CONTEXT: 1232 bytes, flags at 48, Rsp at 152, Rip at 248). The
+  // compiler writes no unwind data for a function that can't throw: its frame is skipped word by word up to the next
+  // return address of a function with unwind data
   func.func private @strict_command_stack(%frames: !llvm.ptr, %limit: i64) -> i64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -2353,39 +2434,62 @@
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = arith.constant 0 : i32
     %isRead = arith.cmpi ne, %got, %failed : i32
-    cf.cond_br %isRead, ^frame(%zero : i64), ^resume(%zero : i64)
+    cf.cond_br %isRead, ^bounds, ^resume(%zero : i64)
+  ^bounds:
+    %bottom = llvm.load %rspSlot : !llvm.ptr -> i64
+    %end = func.call @strict_stack_end(%bottom) : (i64) -> i64
+    %top = arith.subi %end, %eight : i64
+    cf.br ^frame(%zero : i64)
   ^frame(%at: i64):
     %pc = llvm.load %ripSlot : !llvm.ptr -> i64
+    %rsp = llvm.load %rspSlot : !llvm.ptr -> i64
     %more = arith.cmpi slt, %at, %limit : i64
-    %hasPc = arith.cmpi ne, %pc, %zero : i64
-    %going = arith.andi %more, %hasPc : i1
+    %isInside = arith.cmpi ult, %rsp, %top : i64
+    %going = arith.andi %more, %isInside : i1
     cf.cond_br %going, ^lookup, ^resume(%at : i64)
   ^lookup:
-    %target = llvm.getelementptr %frames[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
-    %next = arith.addi %at, %one : i64
     %entry = llvm.call @RtlLookupFunctionEntry(%pc, %baseSlot, %null) : (i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %isKnown = llvm.icmp "ne" %entry, %null : !llvm.ptr
-    cf.cond_br %isKnown, ^unwind, ^leaf
-  ^unwind:
+    cf.cond_br %isKnown, ^known, ^skip(%rsp : i64)
+  ^known:
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
     %begin = llvm.load %entry : !llvm.ptr -> i32
     %offset = arith.extui %begin : i32 to i64
-    %base = llvm.load %baseSlot : !llvm.ptr -> i64
     %start = arith.addi %base, %offset : i64
+    %target = llvm.getelementptr %frames[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %start, %target : i64, !llvm.ptr
+    %next = arith.addi %at, %one : i64
+    %isGood = func.call @strict_unwindable(%base, %entry, %context, %rsp, %top) : (i64, !llvm.ptr, !llvm.ptr, i64, i64) -> i1
+    cf.cond_br %isGood, ^unwind, ^skipAfter
+  ^unwind:
     %handler = llvm.call @RtlVirtualUnwind(%failed, %base, %pc, %entry, %context, %handlerSlot, %frameSlot, %null) : (i32, i64, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    cf.br ^frame(%next : i64)
-  ^leaf:
-    llvm.store %zero, %target : i64, !llvm.ptr
-    %rsp = llvm.load %rspSlot : !llvm.ptr -> i64
-    %top = llvm.inttoptr %rsp : i64 to !llvm.ptr
-    %returned = llvm.load %top : !llvm.ptr -> i64
-    llvm.store %returned, %ripSlot : i64, !llvm.ptr
-    %popped = arith.addi %rsp, %eight : i64
-    llvm.store %popped, %rspSlot : i64, !llvm.ptr
-    cf.br ^frame(%next : i64)
-  ^resume(%count: i64):
+    %unwound = llvm.load %rspSlot : !llvm.ptr -> i64
+    %isHigher = arith.cmpi ugt, %unwound, %rsp : i64
+    cf.cond_br %isHigher, ^frame(%next : i64), ^resume(%next : i64)
+  ^skipAfter:
+    cf.br ^word(%rsp, %next : i64, i64)
+  ^skip(%from: i64):
+    cf.br ^word(%from, %at : i64, i64)
+  ^word(%where: i64, %count: i64):
+    %isStack = arith.cmpi ult, %where, %top : i64
+    cf.cond_br %isStack, ^read, ^resume(%count : i64)
+  ^read:
+    %wordAt = llvm.inttoptr %where : i64 to !llvm.ptr
+    %word = llvm.load %wordAt : !llvm.ptr -> i64
+    %above = arith.addi %where, %eight : i64
+    %caller = llvm.call @RtlLookupFunctionEntry(%word, %baseSlot, %null) : (i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isCode = llvm.icmp "ne" %caller, %null : !llvm.ptr
+    cf.cond_br %isCode, ^check, ^word(%above, %count : i64, i64)
+  ^check:
+    %isReturn = func.call @strict_after_call(%word) : (i64) -> i1
+    cf.cond_br %isReturn, ^found, ^word(%above, %count : i64, i64)
+  ^found:
+    llvm.store %word, %ripSlot : i64, !llvm.ptr
+    llvm.store %above, %rspSlot : i64, !llvm.ptr
+    cf.br ^frame(%count : i64)
+  ^resume(%total: i64):
     %resumed = llvm.call @ResumeThread(%thread) : (!llvm.ptr) -> i32
-    return %count : i64
+    return %total : i64
   ^none:
     return %zero : i64
   }
