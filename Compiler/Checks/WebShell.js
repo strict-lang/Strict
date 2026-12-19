@@ -136,6 +136,19 @@ const cases = {
 			assert(!read?.ok && shown.isHidden() && shown.text() === "", "the page tells " + shown.text());
 		}
 	},
+	"runs on without a file the program asked for": async () => {
+		for (const list of ["strictAskedFiles", "strictLaterFiles"]) {
+			let asked = 0;
+			const shown = page({ "Fun.wasm": () => new Response(bytes(1), { headers: { "Content-Length": "1" } }),
+				"Content/a%20b.png": () => { asked++; return new Response("no", { status: 503 }); } });
+			shown.Module.waitsForFirstFrame = true;
+			shown.Module[list] = ["Content/a b.png"];
+			await (await shown.window.fetch("Fun.wasm")).arrayBuffer();
+			shown.Module.onRuntimeInitialized();
+			const read = await shown.window.fetch("Content/a%20b.png");
+			assert(!read.ok && asked === 1 && shown.text() === "" && shown.bar.style.width === "100%", "the page tells " + shown.text());
+		}
+	},
 	"names a file when the server is gone": async () => {
 		const shown = page();
 		await assert.rejects(shown.window.fetch("Fun.wasm"));

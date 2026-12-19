@@ -1,5 +1,6 @@
 has lines Texts
 has files Texts
+has isAsking = false
 constant FileName = "WebContent.txt"
 constant Later = "later"
 constant Skip = "skip"
@@ -8,16 +9,23 @@ constant Stored = ("Content/Big.jpg", "Content/Logo.png", "Content/Songs/First.o
 constant Listed = ("later Content/Songs/First.ogg", "skip Content/Songs/*", "", "later Content/Big.jpg")
 constant Extra = Listed + "skip Content/Gone.png"
 constant Songs = ContentList(Listed, Stored)
+constant media = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".dds", ".pvr", ".etc2", ".ogg", ".mp3", ".wav", ".flac", ".m4a", ".mp4")
+constant emptyList = "obj/output/WebEmptyList"
+constant isEmpty = Directory.Create(emptyList) is not Error and File(emptyList + "/WebContent.txt").Write("") is not Error
+constant Asked = ContentList(List(Text), ("Content/Level.csv", "Content/Logo.PNG", "Content/Menu.ogg"), true)
 constant Unlisted = ContentList(List(Text), Stored)
 constant Listing = "obj/output/WebListed"
 constant IsListed = Directory.Create(Listing + "/Content/Old") is not Error and File(Listing + "/Content/a.txt").Write("x") is not Error
 constant Olds = ContentList(List(Text) + "skip Content/Old/*", ("Content/a.txt", "Content/Old/b.txt"))
 constant HasSkipped = IsListed and File(Listing + "/Content/Old/b.txt").Write("y") is not Error
-Of(folder Text, source Text) ContentList
+Of(folder Text, source Text, mayAsk = false) ContentList
 	ContentList.Of("obj/output/missing", "obj/output/missing/Content") is ContentList(List(Text), List(Text))
 	HasSkipped and ContentList.Of(Listing, Listing + "/Content").files is ("Content/a.txt", "Content/Old/b.txt")
+	isEmpty and ContentList.Of(emptyList, emptyList, true).isAsking is false
+	ContentList.Of("obj/output/missing", "obj/output/missing", true).isAsking
 	list = File(folder + "/" + FileName)
-	ContentList(list.Exists then list.ReadLines else List(Text), Gather(source, contentName))
+	listed = list.Exists then list.ReadLines else List(Text)
+	ContentList(listed, Gather(source, contentName), mayAsk and list.Exists is false)
 Gather(folder Text, prefix Text) Texts
 	ContentList.Gather("obj/output/missing", "Content").Length is 0
 	if Directory.Exists(folder) is false
@@ -45,10 +53,15 @@ Script Text
 	ContentList(List(Text), List(Text)).Script is ""
 	Songs.Script.StartsWith("Module['strictContentFiles'] = [\"Content/Logo.png\"];Module['strictLaterFiles'] = [")
 	Songs.Script.EndsWith("= [\"Content/Songs/First.ogg\",\"Content/Big.jpg\"];")
+	Asked.Script.EndsWith("Module['strictAskedFiles'] = [\"Content/Logo.PNG\",\"Content/Menu.ogg\"];")
 	ContentList(List(Text) + "skip Content/*", Stored).Script is "Module['strictContentFiles'] = [];"
 	later = Select(Later)
-	first = files.Length is 0 then "" else "Module['strictContentFiles'] = [" + Quote(Loaded) + "];"
-	later.Length is 0 then first else first + "Module['strictLaterFiles'] = [" + Quote(later) + "];"
+	first = files.Length is 0 then "" else Assign("strictContentFiles", Loaded)
+	waiting = later.Length is 0 then "" else Assign("strictLaterFiles", later)
+	first + waiting + (isAsking then Assign("strictAskedFiles", files - Loaded) else "")
+Assign(name Text, paths Texts) Text
+	ContentList.Assign("a", ("b", "c")) is "Module['a'] = [\"b\",\"c\"];"
+	"Module['" + name + "'] = [" + Quote(paths) + "];"
 Quote(paths Texts) Text
 	ContentList.Quote(("a", "b c")) is "\"a\",\"b c\""
 	ContentList.Quote(List(Text)) is ""
@@ -56,9 +69,15 @@ Quote(paths Texts) Text
 Loaded Texts
 	Songs.Loaded is ("Content/Logo.png")
 	Unlisted.Loaded is Stored
+	Asked.Loaded is ("Content/Level.csv")
 	for files
-		if Find(value) < 0
+		if Find(value) < 0 and IsAsked(value) is false
 			value
+IsAsked(file Text) Boolean
+	Asked.IsAsked("Content/Logo.PNG") and Asked.IsAsked("Content/Level.csv") is false
+	Unlisted.IsAsked("Content/Logo.png") is false and Asked.IsAsked("Content/png") is false
+	dot = file.LastIndexOf(".")
+	isAsking and dot >= 0 and file.Substring(dot, file.Length - dot).Lower is in media
 Select(kind Text) Texts
 	Songs.Select(Skip) is ("Content/Songs/Old/Last.ogg")
 	Songs.Select(Later) is ("Content/Songs/First.ogg", "Content/Big.jpg")

@@ -372,11 +372,17 @@ addToLibrary({
 	strict_webfile_upload__postset: "Module['strictFile'] = (name, buffer) => _strict_webfile_upload(name, buffer);",
 	strict_webfile_upload: (name, buffer) => strictContent.store(String(name), buffer),
 	// the files of Content are there before the program starts, the later ones of WebContent.txt follow one after another
-	// once the first frame is shown (or the program runs and does not wait for one); a program has to work without any
-	// of them: a failure is only logged and Module.contentFailed(path) tells it
+	// once the first frame is shown (or the program runs and does not wait for one); pictures, sounds and music of a
+	// program that asks for them and has no WebContent.txt (strictAskedFiles) are only loaded when it asks. A file asked
+	// for with Module.contentReady(path) goes ahead of the others; a program has to work without any of them: a failure
+	// is only logged and Module.contentFailed(path) tells it
 	$strictContent__deps: ['$FS', '$PATH_FS'],
 	$strictContent: {
 		lost: new Set(),
+		pending: new Map(),
+		loading: new Set(),
+		urgent: [],
+		isFollowing: false,
 		store: (path, buffer) => {
 			const folder = path.substring(0, path.lastIndexOf('/')), isKept = Module['filesKept'];
 			if (folder)
@@ -389,12 +395,14 @@ addToLibrary({
 			strictContent.lost.add(PATH_FS.resolve(path));
 			console.error('Could not download ' + path + ', ' + (error.message || error));
 		},
+		// a copy the browser kept is only used when the server says that the file is still the same
+		request: (path, signal) => fetch(encodeURI(path), { cache: 'no-cache', signal }),
 		answered: (response) => {
 			if (!response.ok)
 				throw new Error('the server answered ' + response.status);
 			return response;
 		},
-		load: (path) => fetch(encodeURI(path)).then((response) => strictContent.answered(response).arrayBuffer())
+		load: (path) => strictContent.request(path).then((response) => strictContent.answered(response).arrayBuffer())
 			.then((buffer) => strictContent.store(path, buffer)).catch((error) => strictContent.lose(path, error)),
 		// three tries, only one when the server does not have the file; a try ends after 30 seconds without any data
 		retry: async (path) => {
@@ -407,7 +415,7 @@ addToLibrary({
 				};
 				try {
 					wait();
-					const response = await fetch(encodeURI(path), { signal: stopper.signal });
+					const response = await strictContent.request(path, stopper.signal);
 					isFinal ||= !response.ok && response.status < 500 && response.status !== 408 && response.status !== 429;
 					const reader = strictContent.answered(response).body.getReader();
 					for (let read = await reader.read(); !read.done; read = await reader.read()) {
@@ -424,18 +432,64 @@ addToLibrary({
 				await new Promise((done) => setTimeout(done, 500 * tried));
 			}
 		},
-		follow: async () => {
-			const files = strictContent.later;
-			strictContent.later = [];
-			for (const path of files)
-				await strictContent.retry(path).then((buffer) => strictContent.store(path, buffer))
-					.catch((error) => strictContent.lose(path, error));
+		take: (full) => {
+			const path = strictContent.pending.get(full);
+			strictContent.pending.delete(full);
+			strictContent.loading.add(full);
+			return path;
+		},
+		// up to six asked files at once, the later ones one by one while no other file is loading
+		hurry: () => {
+			const { pending, loading, urgent } = strictContent;
+			while (loading.size < 6 + urgent.length) {
+				const isNext = !loading.size && strictContent.isFollowing && pending.size;
+				const path = urgent.shift() || (isNext ? strictContent.take(pending.keys().next().value) : '');
+				if (!path)
+					return;
+				strictContent.retry(path).then((buffer) => strictContent.store(path, buffer))
+					.catch((error) => strictContent.lose(path, error)).finally(() => {
+						loading.delete(PATH_FS.resolve(path));
+						strictContent.hurry();
+					});
+			}
+		},
+		ask: (path) => {
+			const { pending, loading, urgent, lost } = strictContent, full = PATH_FS.resolve(path);
+			if (FS.analyzePath(path).exists)
+				return true;
+			if (pending.has(full)) {
+				urgent.push(strictContent.take(full));
+				strictContent.hurry();
+			} else if (strictContent.isAsked && !loading.has(full) && !lost.has(full))
+				strictContent.lose(path, 'it is not in Content');
+			return false;
+		},
+		follow: () => {
+			strictContent.isFollowing = !strictContent.isAsked;
+			strictContent.hurry();
+		},
+		// a file nobody asked for is missing like any other, the log tells why (64 is O_CREAT)
+		warn: () => {
+			const open = FS.open, told = new Set();
+			FS.open = (path, flags, mode) => {
+				const full = typeof path === 'string' && !(flags & 64) ? PATH_FS.resolve(path) : '';
+				if (strictContent.pending.has(full) && !told.has(full)) {
+					told.add(full);
+					console.error('NotAskedFor: ' + strictContent.pending.get(full) + ', call Window.IsContentReady first');
+				}
+				return open(path, flags, mode);
+			};
 		},
 		prepare: () => {
 			if (typeof fetch === 'undefined')
 				return;
 			const files = Module['strictContentFiles'] || [], shown = Module['firstFrameShown'];
-			strictContent.later = Module['strictLaterFiles'] || [];
+			const asked = Module['strictAskedFiles'];
+			strictContent.isAsked = !!asked;
+			for (const path of asked || Module['strictLaterFiles'] || [])
+				strictContent.pending.set(PATH_FS.resolve(path), path);
+			if (asked)
+				strictContent.warn();
 			Module['firstFrameShown'] = () => {
 				if (shown)
 					shown();
@@ -452,8 +506,8 @@ addToLibrary({
 		},
 	},
 	strict_webcontent_load__deps: ['$strictContent'],
-	strict_webcontent_load__postset: "Module['contentReady'] = (path) => FS.analyzePath(path).exists; " +
-		"Module['contentFailed'] = (path) => !Module['contentReady'](path) && strictContent.lost.has(PATH_FS.resolve(path)); " +
+	strict_webcontent_load__postset: "Module['contentReady'] = (path) => strictContent.ask(path); " +
+		"Module['contentFailed'] = (path) => !FS.analyzePath(path).exists && strictContent.lost.has(PATH_FS.resolve(path)); " +
 		"(Module['preRun'] ||= []).push(() => strictContent.prepare()); (Module['postRun'] ||= []).push(() => strictContent.start());",
 	strict_webcontent_load: () => {},
 	strict_webgpu_ready__deps: ['$strictWebGpu', '$UTF8ToString', '$strictWebGpuRelease'],

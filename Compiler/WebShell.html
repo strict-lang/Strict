@@ -102,11 +102,13 @@
 			await new Promise(done => setTimeout(done, 500 * tried));
 		}
 	};
+	// the program works without these, they never stop the page or move its bar
+	const late = url => [Module.strictAskedFiles, Module.strictLaterFiles].some(files => files?.map(encodeURI).includes(url));
 	const startNext = () => {
 		while (running < downloadsAtOnce && waiting.length) {
 			const [next] = waiting.splice(Math.max(0, waiting.findIndex(file => file.isAsked)), 1);
 			running++;
-			download(next.url, undefined, true).then(next.done, next.refused).finally(() => { running--; startNext(); });
+			download(next.url, { cache: "no-cache" }, true).then(next.done, next.refused).finally(() => { running--; startNext(); });
 		}
 	};
 	window.fetch = (url, options) => {
@@ -119,6 +121,7 @@
 				next.read.catch(() => {});
 				waiting.push(early[file] = next);
 			}
+		if (late(url)) return load(url, options);
 		const begun = early[url];
 		early[url] = undefined;
 		if (begun) begun.isAsked = true;
