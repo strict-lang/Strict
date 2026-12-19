@@ -47,18 +47,22 @@ Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("x", "A").Declare("value", "A").Declare("outer", "A")).Result is 0
 	Plain.Leaf(Parser("Numbers").Parse, CodeBlock.Empty.Declare("Numbers", "A")).instructions(0).texts is ("Numbers")
-	Plain.Expression(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).register is 1
-	Plain.Expression(Node(NodeKind.Binary, "+", (NoNode, NoNode)), CodeBlock.Empty).Result is 2
+	Plain.Expression(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "Number")).register is 1
+	Plain.Expression(Node(NodeKind.Binary, "+", (NoNode, NoNode)), CodeBlock.Empty.Declare("x", "Number")).Result is 2
 	Plain.Expression(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty).instructions(0).payload is (0, 1, 2)
-	Plain.Expression(Node(NodeKind.Binary, ">=", (One, NoNode)), CodeBlock.Empty).instructions.Length is 5
-	Plain.Expression(Node(NodeKind.Binary, Keyword.And, (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 9
+	Plain.Expression(
+		Node(NodeKind.Binary, ">=", (One, NoNode)),
+		CodeBlock.Empty.Declare("x", "Number")).instructions.Length is 5
+	Plain.Expression(
+		Node(NodeKind.Binary, Keyword.And, (NoNode, NoNode)),
+		CodeBlock.Empty.Declare("x", "Boolean")).instructions.Length is 9
 	Plain.Expression(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	ErrorCodegen(value).Guard(node, block)
 Variable(node Node, block CodeBlock) CodeBlock
-	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).instructions(0).texts is ("a")
+	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "Number")).instructions(0).texts is ("a")
 	Plain.Variable(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
 	Plain.Variable(Node(NodeKind.Identifier, "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).instructions.Length is 1
+	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty) is Error
 	Plain.Variable(Node(NodeKind.Identifier, "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Variable(Node(NodeKind.Identifier, "logger"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	isFree = block.scope.TypeOf(node.text) is ""
@@ -71,13 +75,17 @@ Variable(node Node, block CodeBlock) CodeBlock
 		return ChangedInstance(value, node.text).Call(node, node, block)
 	if isFree and (inference.types.IsPlural(node.text) or IsTypeName(node, block))
 		return TypeValue(node, block)
-	block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, node.text))
+	isFree then Error(
+		"NameNotStored: " + node.text + " in " + target.TypeName + ".strict:line " + node.line
+	) else block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, node.text))
 TypeValue(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.kind is not InstructionType.Invoke
 	Plain.Call(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.kind is InstructionType.Invoke
-	Plain.InstanceCall(Node(NodeKind.Not, Keyword.Not, NoNode), CodeBlock.Empty).instructions.Last.texts(1) is Keyword.Not
+	Plain.InstanceCall(
+		Node(NodeKind.Not, Keyword.Not, NoNode),
+		CodeBlock.Empty.Declare("x", "Number")).instructions.Last.texts(1) is Keyword.Not
 	Plain.TypeValue(Node(NodeKind.Identifier, "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.TypeValue(Node(NodeKind.Identifier, "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Leaf(Ones, CodeBlock.Empty) is Plain.Elements.Of(Ones, CodeBlock.Empty)
@@ -149,8 +157,10 @@ IsListed(node Node, block CodeBlock) Boolean
 	types = inference.types
 	types.MethodsOf("Text").TypeOf(node.text) is "" and types.MethodsOf(TypeName.List).TypeOf(node.text) is "List"
 InstanceCall(node Node, block CodeBlock) CodeBlock
-	Plain.InstanceCall(Node(NodeKind.Member, "Greet", NoNode), CodeBlock.Empty).instructions(1).payload.Last is 0
-	Plain.InstanceCall(ToText, CodeBlock.Empty).Result is 1
+	Plain.InstanceCall(
+		Node(NodeKind.Member, "Greet", NoNode),
+		CodeBlock.Empty.Declare("x", "Greeter")).instructions(1).payload.Last is 0
+	Plain.InstanceCall(ToText, CodeBlock.Empty.Declare("x", "Number")).Result is 1
 	Plain.InstanceCall(GreeterText, CodeBlock.Empty).instructions(2).kind is InstructionType.FieldLoad
 	Plain.InstanceCall(Parser("outer", ".", "index").Parse, CodeBlock.Empty).instructions(0).texts is ("outer.index")
 	if node.Kind is NodeKind.Member and node.text is "index" and node.children(0).text is "outer"
@@ -171,7 +181,7 @@ Field(member Text, owner Text, block CodeBlock, instance Number) CodeBlock
 	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty.Declare("B", "A")) is false
 	Plain.IsTypeName(Node(NodeKind.Member, "B", NoNode), CodeBlock.Empty) is false
 	Plain.IsTypeName(Node(NodeKind.Identifier, "Q"), CodeBlock.Empty) is false
-	Plain.InstanceCall(ToText, CodeBlock.Empty).instructions.Last.texts(1) is "to"
+	Plain.InstanceCall(ToText, CodeBlock.Empty.Declare("x", "Number")).instructions.Last.texts(1) is "to"
 	Plain.InstanceCall(GreeterText, CodeBlock.Empty).instructions(2).texts is ("text", "Greeter")
 	Plain.IsMethodCall(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty)
 	Plain.IsMethodCall(NewGreeter, CodeBlock.Empty)
@@ -228,7 +238,9 @@ ArgumentStart(node Node) Number
 	Plain.Owner(Node(NodeKind.Call, "B"), CodeBlock.Empty) is "B"
 	Plain.Owner(Node(NodeKind.Call, "Missing"), CodeBlock.Empty) is "Greeter"
 	Plain.Invoke(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty, -1, "Greeter").instructions.Last.payload.Length is 9
-	Plain.InstanceCall(Node(NodeKind.Member, "index", NoNode), CodeBlock.Empty).instructions(0).texts is ("x")
+	Plain.InstanceCall(
+		Node(NodeKind.Member, "index", NoNode),
+		CodeBlock.Empty.Declare("x", "Number")).instructions(0).texts is ("x")
 	Plain.ArgumentStart(GreeterText) is 1
 	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then 1 else 0
 Owner(node Node, block CodeBlock) Text
@@ -250,8 +262,12 @@ Elements ListCodegen
 	Plain.Construct(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 1
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.texts is ("values")
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.texts(1) is "Add"
-	Plain.InstanceCall(Parser("outer", ".", "x").Parse, CodeBlock.Empty).instructions(0).texts(0) is "outer"
-	Plain.InstanceCall(Node(NodeKind.Not, "index", Node(NodeKind.Identifier, "outer")), CodeBlock.Empty).Result is 1
+	Plain.InstanceCall(
+		Parser("outer", ".", "x").Parse,
+		CodeBlock.Empty.Declare("outer", "Number")).instructions(0).texts(0) is "outer"
+	Plain.InstanceCall(
+		Node(NodeKind.Not, "index", Node(NodeKind.Identifier, "outer")),
+		CodeBlock.Empty.Declare("outer", "Number")).Result is 1
 	Plain.Replacing(Node(NodeKind.Call, "Greet"), CodeBlock.Empty).instructions.Length is 1
 	Plain.Elements.values.target.TypeName is "Greeter"
 	ListCodegen(ValueCodegen(inference, methods, target, isOptimizing))

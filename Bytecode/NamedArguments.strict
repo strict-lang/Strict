@@ -123,19 +123,26 @@ Argument(call Node, owner Text, key Text, scope Scope, names = List(Text), given
 	argument = fallback is "" then Capture(owner, key, scope) else Qualify(owner, fallback)
 	Bound(argument, names, given, start, owner)
 Capture(owner Text, key Text, scope Scope) Node
-	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is NodeKind.Identifier
+	Parts.Capture("Part", "buffer", CallTarget.NoScope) to Text is "0"
+	atlased.Capture("Font", "volume", CallTarget.NoScope).Kind is NodeKind.Identifier
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
 	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
 	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is NodeKind.Identifier
 	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
 	atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
+	Parts.Capture("Part", "outer", Scope(List(Text) + "outer", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
+	Parts.Capture("Part", "buffer", Scope(List(Text) + "buffer", List(Text) + TypeName.Text)) to Text is "0"
+	Parts.Capture("Part", "buffer", Scope(List(Text) + "buffer", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
 	name = key.Split(" ").Last
 	found = scope.TypeOf(name)
-	isHeld = found is "" and values.target.Holding(values.target.TypeName, name) is not ""
 	expected = ParameterType(owner, key)
+	if found is ""
+		isOwn = values.target.IsMember(values.target.TypeName, name)
+		isHidden = MemberConstants(values.inference).IsHidden(values.target.TypeName, name)
+		return isOwn and isHidden is false then Node(NodeKind.Identifier, name) else DefaultNode(expected, 0)
 	overloads = Overloads(values.inference.types)
-	mismatches = found is not "" and expected is not "" and overloads.IsAssignable(found, expected, false) is false
-	isHeld then Node(TypeName.Number, "0") else mismatches then DefaultNode(expected, 0) else Node("Identifier", name)
+	mismatches = expected is not "" and overloads.IsAssignable(found, expected, false) is false
+	mismatches then DefaultNode(expected, 0) else Node(NodeKind.Identifier, name)
 ParameterType(owner Text, key Text) Text
 	atlased.ParameterType("Font", "atlas") is "Size"
 	atlased.ParameterType("Font", "volume") is TypeName.Number
