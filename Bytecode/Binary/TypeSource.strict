@@ -5,6 +5,14 @@ constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
 constant gitFolder = "/.git"
 constant strictExtension = ".strict"
 constant strictFiles = "*.strict"
+constant BaseNames = (
+	"Any", "Boolean", "Byte", "BytesReader", "BytesWriter", "Character", "Closeable", "Codeable", "CommandLine",
+	"Completion", "Dictionary", "Directory", "Duration", "Enum", "Error", "ErrorWithValue", "File", "Generic",
+	"HashCode", "Iterator", "Length", "Library", "List", "Logger", "Method", "MonotonicQueue", "MovingWindow",
+	"Mutable", "Name", "Number", "Parsable", "Path", "PriorityQueue", "Process", "ProcessResult", "PseudoRandom",
+	"Range", "Realtime", "Reflection", "Stacktrace", "System", "Text", "TextReader", "TextWriter", "Time",
+	"ToolOptions", "Trial", "Type", "Variable"
+)
 constant BaseTypes = BaseMap
 IsInternalPath(path Text) Boolean
 	TypeSource.IsInternalPath("Compiler/Reader.strict")
@@ -136,11 +144,11 @@ IsInternal(fullName Text) Boolean
 	TypeSource.IsInternal("Strict/Runtime") is false
 	parts = fullName.Split("/")
 	parts.Length > 2 and parts(0) is "Strict" and parts(1) is in InternalPackages
-BaseMap Dictionary(Text, Boolean) slow
-	TypeSource.BaseMap.Length > 10
+BaseMap Dictionary(Text, Boolean)
+	TypeSource.BaseMap.Length is BaseNames.Length
 	mutable found = Dictionary(Text, Boolean)
-	for Directory.Files(Root, strictFiles)
-		found(Path(value.Replace("\\", "/")).RemoveExtension.FileName.text) = true
+	for BaseNames
+		found(value) = true
 	found
 IsBase(name Text) Boolean
 	TypeSource.IsBase("Strict/Number")
@@ -150,7 +158,8 @@ IsBase(name Text) Boolean
 	TypeSource.IsBase("Game/Till") is false
 	TypeSource.IsBase("Strict/Till") is false
 	slash = name.LastIndexOf("/")
+	if slash >= 0 and (name.StartsWith("Strict/") is false or slash is not 6)
+		return false
 	short = slash < 0 then name else name.Substring(slash + 1)
 	open = short.IndexOf("(")
-	base = open < 0 then short else short.Substring(0, open)
-	(slash < 0 or name.StartsWith("Strict/") and slash is 6) and base is in BaseTypes
+	(open < 0 then short else short.Substring(0, open)) is in BaseTypes

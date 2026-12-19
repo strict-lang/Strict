@@ -242,7 +242,10 @@ ArgumentStart(node Node) Number
 		Node(NodeKind.Member, "index", NoNode),
 		CodeBlock.Empty.Declare("x", "Number")).instructions(0).texts is ("x")
 	Plain.ArgumentStart(GreeterText) is 1
-	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then 1 else 0
+	Plain.ArgumentStart(Node(NodeKind.Call, "A")) is 0
+	constant instanceStart = 1
+	constant callStart = 0
+	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then instanceStart else callStart
 Owner(node Node, block CodeBlock) Text
 	Plain.Owner(Node(NodeKind.Call, "Greet"), CodeBlock.Empty) is "Greeter"
 	OwnA.Owner(Node(NodeKind.Call, "A"), CodeBlock.Empty) is "Greeter"

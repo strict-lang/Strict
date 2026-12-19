@@ -174,6 +174,9 @@ DefaultNode(type Text, depth Number) Node
 	RecordNode(type, depth)
 RecordNode(type Text, depth Number) Node
 	atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"
+	constant matrixType = "Matrix"
+	if type is matrixType and values.inference.types.IsKnown(matrixType)
+		return Node(NodeKind.Member, "Identity", Node(NodeKind.Type, matrixType))
 	named = values.target.FromNames(type)
 	fields = named.Length > 0 then named else values.inference.types.MembersOf(type).names
 	members = values.inference.types.MembersOf(type)
@@ -182,9 +185,8 @@ RecordNode(type Text, depth Number) Node
 		fieldType = members.TypeOf(value)
 		if value is not "iterator" and fieldType is not "" and fieldType is not "Iterator"
 			arguments.Add(DefaultNode(fieldType, depth + 1))
-	if arguments.Length is 0
-		return values.inference.types.IsKnown(type) then Node(NodeKind.Call, type) else Node(NodeKind.Number, "0")
-	Node(NodeKind.Call, type, arguments)
+	fallback = values.inference.types.IsKnown(type) then Node(NodeKind.Call, type) else Node(NodeKind.Number, "0")
+	arguments.Length is 0 then fallback else Node(NodeKind.Call, type, arguments)
 Default(call Node, owner Text, start Number, scope Scope) Node
 	shined.Default(Parts.Parse("Shine(1)"), "Part", 1, CallTarget.NoScope) to Text is "Shine(1, 0, Curve.Flat)"
 	shined.Default(Parts.Parse("Shine(1)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(1, Curve.Flat)"

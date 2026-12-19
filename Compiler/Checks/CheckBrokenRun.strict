@@ -4,10 +4,18 @@ constant JudgingFile = "/Judging.strict"
 constant Emptied = ("has logger", "Empty Text", "\t", "Run", "\tlogger.Log(\"RAN\")", "\tlogger.Log(Empty)")
 constant Misjudged = ("has number", "Wrong Text", "\t5")
 constant Judging = ("has logger", "Run", "\tlogger.Log(\"RAN\")", "\tlogger.Log(Misjudged(1).Wrong)")
+constant UndeclaredFile = "/Undeclared.strict"
+constant Undeclared = ("has logger", "Run", "\tlogger.Log(missingName)")
+constant UndeclaredExpected = "Undeclared.strict:line 3: NameNotFound: missingName"
+constant Holder = ("has count Number", "has flag Boolean")
+constant CapturedFile = "/Captured.strict"
+constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text))")
+constant CapturedExpected = "0,false"
+constant RunCommand = "run \""
 Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
-	found = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile)
+	found = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder) + CheckCaptured(folder)
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
@@ -18,8 +26,11 @@ Prepare(folder Text) slow
 	File(folder + "/Emptied.strict").Write(Emptied)
 	File(folder + "/Misjudged.strict").Write(Misjudged)
 	File(folder + JudgingFile).Write(Judging)
+	File(folder + UndeclaredFile).Write(Undeclared)
+	File(folder + "/Holder.strict").Write(Holder)
+	File(folder + CapturedFile).Write(Captured)
 Try(path Text) Text slow
-	ran = Process.RunTool(CheckTests.Tool, "run \"" + path + "\"", seconds)
+	ran = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
 	Problem(path, ran.exitCode, ran.Output)
 Problem(path Text, exitCode Number, printed Text) Text
 	CheckBrokenRun.Problem("a", 1, "a:line 3: ReturnTypeMismatch") is ""
@@ -27,3 +38,17 @@ Problem(path Text, exitCode Number, printed Text) Text
 	CheckBrokenRun.Problem("a", 1, "RAN and a:line 3: Error").StartsWith("BrokenProgramRan")
 	isRefused = exitCode is 1 and "RAN" is not in printed and ":line 3: " is in printed
 	isRefused then "" else "BrokenProgramRan: strict run " + path + " exited with " + exitCode + " and printed " + printed
+CheckUndeclared(folder Text) Text slow
+	ran = Process.RunTool(CheckTests.Tool, "check \"" + folder + UndeclaredFile + "\"", seconds)
+	ran.exitCode is not 0 and UndeclaredExpected is in ran.Output then "" else "UndeclaredAccepted: " + ran.Output
+CheckCaptured(folder Text) Text slow
+	path = folder + CapturedFile
+	vm = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
+	if vm.exitCode is not 0 or CapturedExpected is not in vm.Output
+		return "CapturedVmFailed: " + vm.Output
+	built = Process.RunTool(CheckTests.Tool, "build \"" + path + "\"", seconds)
+	if built.exitCode is not 0
+		return "CapturedBuildFailed: " + built.Output
+	exe = folder + "/Captured" + (Platform.Current is Platform.Windows then ".exe" else "")
+	native = Process.RunTool(exe, "", seconds)
+	native.exitCode is 0 and CapturedExpected is in native.Output then "" else "CapturedNativeFailed: " + native.Output
