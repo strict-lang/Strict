@@ -108,7 +108,8 @@ NewestSource Number
 	SelfBuild("obj/output/Missing", "strict.exe").NewestSource is 0
 	SelfBuild(".", "strict.exe").NewestSource >= File("Compiler/SelfBuild.strict").Modified
 	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, strictFiles))
-	newest = newest.Maximum(Directory.Newest(root + "/Compiler", "*.mlir"))
+	for ("*.mlir", "*.js", "*.html", "*.metal")
+		newest = newest.Maximum(Directory.Newest(root + "/Compiler", value))
 	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
 		newest = newest.Maximum(Directory.Newest(root + "/" + value, strictFiles))
 	newest

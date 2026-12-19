@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Translation")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Shipped", "Compiler/Translation", "Compiler/Web")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Products", "Validators/Suggestions")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
@@ -56,7 +56,12 @@ Hash(file Text) Number slow
 	(HashCode(file).number * HashCode.Multiplier + HashCode(File(file).ReadText).number) % Range
 Runtimes Texts slow
 	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Runtimes
-	Directory.Files(root + "/Compiler", "NativeRuntime*.mlir")
+	"./Compiler/WebRuntime.js" is in CodegenStamp(".").Runtimes
+	"./Compiler/WebShell.test.cjs" is not in CodegenStamp(".").Runtimes
+	mutable files = List(Text)
+	for ("NativeRuntime*.mlir", "*.js", "*.html", "*.metal")
+		files = files + Directory.Files(root + "/Compiler", value)
+	files
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources

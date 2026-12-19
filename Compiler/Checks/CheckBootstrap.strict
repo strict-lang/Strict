@@ -22,6 +22,9 @@ constant seedInputs = (
 	"Networking/native/Socket.c"
 )
 constant cachedSeed = "obj/NativeCompiler.seedcheck.exe"
+constant seedCopy = "obj/output/SeedCheck"
+constant copyGit = seedCopy + "/.git"
+constant sum = "Examples/Sum.exe"
 constant cachedStamp = "obj/NativeCompiler.seedcheck.stamp"
 constant validCmd = "set \"STRICT_STAGE=seed\"\n.\\strict.stageseed.exe build Compiler/Strict.strict"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
@@ -46,7 +49,20 @@ Seeded Text slow
 	ran = Process.RunTool(Intermediates.Shell, seedCheck, seedSeconds)
 	if ran.exitCode is 0 and File(cachedSeed).Exists
 		File(cachedStamp).Write(stamp)
-	ran.exitCode is 0 then "" else "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
+	if ran.exitCode is not 0
+		return "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
+	Ship(TypeSource.Absolute(CheckTests.Tool))
+Ship(tool Text) Text slow
+	home = Directory.Current
+	Directory.Create(copyGit)
+	File(seedCopy + "/Compiler/NativeRuntimeWindows.mlir").Delete
+	File(seedCopy + "/" + sum).Delete
+	Directory.Change(seedCopy)
+	built = Process.RunTool(tool, "build Examples/Sum.strict", seedSeconds)
+	ran = File(sum).Exists then Process.RunTool(sum, "") else built
+	Directory.Change(home)
+	Directory.Delete(copyGit)
+	ran.exitCode is 0 then "" else "RuntimeReadFromSources by " + tool + ": " + built.Output + built.error
 Scripts(windows Text, unix Text) Text
 	CheckBootstrap.Scripts(validCmd, validSh) is ""
 	CheckBootstrap.Scripts("if exist strict.exe set \"STRICT_STAGE=seed\"", validSh).StartsWith("BootstrapScript:")

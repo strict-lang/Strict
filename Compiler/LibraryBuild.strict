@@ -8,7 +8,7 @@ Export(library HostLibrary, base Text, root Text)
 		logger.Log("No exported methods in " + base + strictExtension + noExports)
 		return Error("NoExportedMethods")
 	program = NativeBuild.Device(library.Text, base, root)
-	File(base + ".mlir").Write(NativeBuild.Mlir(program, root, Platform.Current))
+	File(base + ".mlir").Write(NativeBuild.Mlir(program, RuntimeFiles(root), Platform.Current))
 	error = program is "" then "Failed " + base else Link(base, Toolchain(Platform.Current, root), library)
 	logger.Log(error is "" then "Built " + Target(base, Platform.Current) + " and " + base + csExtension else error)
 	if error is not ""

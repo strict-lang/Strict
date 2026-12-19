@@ -231,11 +231,13 @@ for /l %%P in (0,1,7) do start "" /b cmd /c ""%~f0" :part %%P"
 ping -n 2 127.0.0.1 >nul
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.done goto :parts_wait
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok goto :part_failed
-"%COMPILE_CLANG%" NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+"%COMPILE_CLANG%" NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c Shipped\native\Included.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
 del /q NativeCompiler.part* NativeCompiler.ll NativeCompiler.llvm.mlir NativeCompiler.mlir
 call :done "Compiled the seed compiler in 8 parts side by side"
 cd ..
 set "GPU=%STRICT_GPU%"
+rem an older compiler would keep the object of runtime files that have changed
+del /q Compiler\Shipped\native\*.o 2>nul
 set "STRICT_GPU=0"
 rem a strict.exe that is here stays until a new one passed the install checks: the seed builds a stage beside it.
 rem A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped

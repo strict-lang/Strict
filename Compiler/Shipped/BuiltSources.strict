@@ -1,0 +1,24 @@
+has root Text
+has logger
+constant Sample = BuiltSources("obj/output/Built")
+constant script = File(Sample.root + "/Compiler/WebRuntime.js")
+constant inputs = "inputs"
+constant stamps = ("codegen", "sources", inputs, "frontend")
+Pend(name Text) File
+	Sample.Pend("absent").Exists is false
+	File(root + "/obj/Strict." + name + ".pending")
+Settle(executable Text) slow
+	Directory.Create(Sample.root + "/Compiler") is not Error and Directory.Create(Sample.root + "/obj") is not Error
+	script.Write("a") is not Error and CodegenStamp(Sample.root).Pending("Strict.strict") is not Error
+	Sample.Settle("Any.strict") is not Error
+	Sample.Pend("sources").ReadText is CodegenStamp(Sample.root).Built
+	script.Write("b") is not Error and Sample.Settle("Any.strict") is not Error
+	Sample.Pend("sources").ReadText is not CodegenStamp(Sample.root).Built
+	Sample.Pend("sources").ReadText is Sample.Pend(inputs).ReadText
+	stamp = CodegenStamp(root)
+	if Pend(inputs).Exists is false or Pend(inputs).ReadText is stamp.Sum(stamp.Inputs, 0)
+		return
+	logger.Log("Sources changed while strict was built, so it uses nothing that is stored")
+	own = HashCode(File(executable).ReadBytes).number.Absolute % CodegenStamp.Range
+	for stamps
+		Pend(value).Write("" + own)

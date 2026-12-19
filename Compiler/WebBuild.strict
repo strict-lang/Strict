@@ -15,9 +15,10 @@ constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enabl
 constant linkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + linkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
 constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "memchr", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
-constant wgslJs = "/Compiler/NativeRuntimeWgsl.js"
-constant runtimeJs = "/Compiler/WebRuntime.js"
+constant wgslJs = "NativeRuntimeWgsl.js"
+constant runtimeJs = "WebRuntime.js"
 constant shadersJs = ".shaders.js"
+constant shellHtml = ".shell.html"
 constant contentText = "/Content"
 constant preJs = " --pre-js "
 constant preJsText = ".pre.js"
@@ -45,7 +46,7 @@ Attach(base Text, executable Text) Text slow
 	loaded = Preload(built is "" then folder else built, base)
 	if loaded.StartsWith(ContentList.FileName)
 		return loaded
-	inputs = tools.PartObjects(base + webExtension) + sources + loaded + Script(base) + page + Runtime
+	inputs = tools.PartObjects(base + webExtension) + sources + loaded + Script(base) + page + Runtime(base)
 	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + Level + " -sEXIT_RUNTIME"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Icone(executable)
@@ -120,16 +121,17 @@ BuildShaders(program Text, base Text, isWritten Boolean) Text
 		File(base + shadersJs).Write(program.Substring(start, program.Length - start))
 	program.Substring(0, marker)
 Shell(base Text) Text
-	Missing.Shell("obj/output/missing") is "C:/s/Compiler/WebShell.html"
-	shell = BuildOutput.Deliver(base) + ".shell.html"
-	File(shell).Exists then shell else tools.root + "/Compiler/WebShell.html"
-Runtime Text
-	Missing.Runtime is " --js-library \"C:/s/Compiler/WebRuntime.js\" --pre-js \"C:/s/Compiler/NativeRuntimeWgsl.js\""
-	" --js-library " + tools.Quote(tools.root + runtimeJs) + preJs + tools.Quote(tools.root + wgslJs)
+	Missing.Shell("obj/output/missing") is "obj/output/missing.WebShell.html"
+	shell = BuildOutput.Deliver(base) + shellHtml
+	File(shell).Exists then shell else RuntimeFiles(tools.root).Place("WebShell.html", base)
+Runtime(base Text) Text
+	constant library = " --js-library \"obj/output/missing.WebRuntime.js\""
+	Missing.Runtime("obj/output/missing") is library + " --pre-js \"obj/output/missing.NativeRuntimeWgsl.js\""
+	files = RuntimeFiles(tools.root)
+	" --js-library " + tools.Quote(files.Place(runtimeJs, base)) + preJs + tools.Quote(files.Place(wgslJs, base))
 Inputs(base Text) Texts
-	Missing.Inputs("obj/output/missing").First is "C:/s/Compiler/NativeRuntimeWgsl.js"
 	Missing.Inputs("obj/output/missing").Last is "obj/output/WebContent.txt"
-	(tools.root + wgslJs, tools.root + runtimeJs, Shell(base)) + (Release(base).Parent + "/" + ContentList.FileName)
+	List(Text) + (BuildOutput.Deliver(base) + shellHtml) + (Release(base).Parent + "/" + ContentList.FileName)
 Script(base Text) Text
 	Missing.Script("obj/output/missing") is ""
 	File(base + shadersJs).Exists then " --pre-js \"" + base + ".shaders.js\"" else ""

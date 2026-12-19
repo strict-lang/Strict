@@ -15,6 +15,7 @@ constant isPackaged = Directory.Create(Swept) is not Error and File(packagedFile
 constant stored = Swept + "/obj/PruneLinked.strictbinary"
 constant Doubted = "STRICT_DOUBTED"
 constant server = "STRICT_SERVER"
+constant Refused = "Could not replace "
 constant Outdated = "Stored scans and links were outdated, linked again"
 constant unfound = Swept + "/obj/PruneStart.sources"
 constant lineMark = ":line "
@@ -46,7 +47,8 @@ Doubt(reason Text) slow
 	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and Process.Variable(Doubted) is "UnresolvedLink: A.B"
 	CachePrune(Swept).Rerun(versionOnly, 0) is 0 and Process.Variable(Doubted) is ""
 	CachePrune.Doubt("a.c:1: error") is not Error and Process.Variable(Doubted) is ""
-	if Process.Variable(WholeFile.Since) is not "" or reason.IndexOf(".c:") >= 0
+	CachePrune.Doubt(Refused + "a.exe") is not Error and Process.Variable(Doubted) is ""
+	if Process.Variable(WholeFile.Since) is not "" or reason.IndexOf(".c:") >= 0 or reason.StartsWith(Refused)
 		Logger.Log(reason)
 		return
 	Process.ChangeVariable(Doubted, reason)

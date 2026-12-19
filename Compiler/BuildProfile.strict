@@ -52,9 +52,12 @@ Announce(delivered Text, elapsed Number, stage = Process.Variable(strictStage), 
 	label = cleaned is "seed" then "Seed stage" else (cleaned is not "" then "Stage " + cleaned else fromSeed)
 	built = Path(delivered.Substring(6).Split(", ").First).FileName.text
 	label + ": " + Phases.Seconds(elapsed) + "s, " + built + " built"
-Runtime(build NativeBuild, program Text, root Text) Text
+Runtime(build NativeBuild, program Text, files RuntimeFiles) Text
 	started = Process.Elapsed
-	text = build.Mlir(program, root, build.Target)
+	text = build.Mlir(program, files, build.Target)
+	doubled = files.isSelf then files.FindDoubled(text) else ""
+	if doubled is not ""
+		return Error("RuntimeDeclaresTwice " + doubled)
 	Phases.Report("Host runtime assembly", started)
 	text
 Inline(types List(TypeEntry)) List(TypeEntry)
@@ -79,6 +82,7 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 	if build.isFast or Intermediates.Stage(stage) is not ""
 		return
 	if Path(base).FileName.text is "Strict"
+		BuiltSources(tools.root).Settle(tools.Executable(base))
 		CodegenStamp(tools.root).Promote(tools.Executable(base))
 	started = Process.Elapsed
 	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)

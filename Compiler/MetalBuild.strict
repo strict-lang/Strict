@@ -8,5 +8,5 @@ Source(base Text) Text
 	optimized = ToolRunner(tools.Locate("clang")).Execute(arguments)
 	if optimized.HasFailed
 		return "clang failed: " + optimized.error
-	prelude = File(tools.root + "/Compiler/MetalPrelude.metal").ReadLines
+	prelude = RuntimeFiles(tools.root, tools.isSelf).Read("MetalPrelude.metal").Lines
 	Text.Combine(MetalShader(File(base + gpuOptLl).ReadLines).Source(prelude), "\n")

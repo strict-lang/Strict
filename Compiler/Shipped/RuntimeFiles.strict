@@ -1,0 +1,67 @@
+has root Text
+has isSelf = false
+constant Shipped = RuntimeFiles(".")
+constant Edited = RuntimeFiles(".", true)
+constant Pages = ("NativeRuntimeWgsl.js", "WebRuntime.js", "WebShell.html", "MetalPrelude.metal")
+IsSelf(base Text) Boolean
+	RuntimeFiles.IsSelf("./Compiler/obj/Strict") and RuntimeFiles.IsSelf("C:/s/Compiler/obj/Strict.stage2")
+	RuntimeFiles.IsSelf("./obj/Strict") is false and RuntimeFiles.IsSelf("./Compiler/obj/Stricter") is false
+	name = Path(base).FileName.text
+	(name is "Strict" or name.StartsWith("Strict.")) and Path(base).PathOnly.text.EndsWith("Compiler/obj")
+Names Texts
+	"NativeRuntimeWindows.mlir" is in Edited.Names and "WebShell.html" is in Edited.Names
+	for Directory.Files(root + "/Compiler", "NativeRuntime*.mlir") + Pages
+		Path(value).FileName.text
+Locate(name Text) Text
+	Shipped.Locate("WebRuntime.js") is "./Compiler/WebRuntime.js"
+	root + "/Compiler/" + name
+Read(name Text) Text
+	Shipped.Read("NativeRuntime.mlir").Length > 100000
+	Shipped.Read("NativeRuntimeAbsent.mlir") is ""
+	Edited.Read("WebShell.html") is File("Compiler/WebShell.html").ReadText
+	Edited.Read("NativeRuntimeAbsent.mlir") is ""
+	edited = File(Locate(name))
+	isSelf is false then Included.Read(name) else (edited.Exists then edited.ReadText else "")
+Place(name Text, base Text) Text
+	Edited.Place("WebRuntime.js", "obj/output/Placed") is "./Compiler/WebRuntime.js"
+	Shipped.Place("WebRuntime.js", "obj/output/Placed") is "obj/output/Placed.WebRuntime.js"
+	File("obj/output/Placed.WebRuntime.js").ReadText is Shipped.Read("WebRuntime.js")
+	if isSelf
+		return Locate(name)
+	path = base + "." + name
+	text = Read(name)
+	if File(path).Exists is false or File(path).ReadText is not text
+		File(path).Write(text)
+	path
+Unshipped Texts
+	Shipped.Unshipped.Length is 0
+	for Names
+		if Included.Read(value) is ""
+			value
+Assemble(platform Number) Text
+	Shipped.Assemble(Platform.Linux).StartsWith("  // the heap")
+	RuntimeFiles("obj/output/Absent", true).Assemble(Platform.Linux).Trim is ""
+	Text.Combine(Pieces(Platform.Runtimes(platform)), "\n")
+Pieces(names Texts) Texts
+	Shipped.Pieces(("Tokens", "Absent")).Last is "" and Shipped.Pieces(("Tokens", "Absent")).First is not ""
+	for names
+		Read("NativeRuntime" + value + ".mlir")
+FindDoubled(runtime Text) Text
+	RuntimeFiles.FindDoubled("  llvm.func @a() {\n  llvm.mlir.global internal @b(\n  func.func private @a(") is "@a"
+	RuntimeFiles.FindDoubled("  llvm.func @a()\n    llvm.call @a()") is ""
+	RuntimeFiles.FindDoubled(Edited.Read("NativeRuntime.mlir") + Edited.Assemble(Platform.Windows)) is ""
+	mutable seen = Dictionary(Text, Boolean)
+	for runtime.Lines
+		name = Declare(value)
+		if name is not "" and name is in seen
+			return name
+		if name is not ""
+			seen.Add(name, true)
+	""
+Declare(line Text) Text
+	RuntimeFiles.Declare("  func.func private @strict_a(%b: i64) {") is "@strict_a"
+	RuntimeFiles.Declare("  llvm.mlir.global internal constant @b(\"@c\")") is "@b"
+	RuntimeFiles.Declare("    llvm.call @b()") is ""
+	isTop = line.StartsWith("  func.func ") or line.StartsWith("  llvm.func ") or line.StartsWith("  llvm.mlir.global ")
+	start = line.IndexOf("@")
+	isTop and start > 0 then line.Substring(start, line.IndexOf("(", start) - start) else ""

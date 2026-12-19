@@ -100,9 +100,12 @@ IsCompiled(target Text, inputs Texts, options Text) Boolean
 Inputs(platform Number, root Text) Texts
 	Adding.Inputs(Platform.Windows, ".").Last is "Examples/NativeAdd/native/Windows.flags"
 	"NeuralNetworks/native/Parallel.h" is in paralleled.Inputs(Platform.Windows, ".")
+	constant shipping = NativeSources(List(Text) + "Compiler/Shipped/native")
+	"Compiler/Shipped/native/../../WebRuntime.js" is in shipping.Inputs(Platform.Windows, ".")
 	mutable inputs = List(Text) + (root + "/Compiler/strict.h")
 	for folders
-		inputs = inputs + Directory.Files(value, "*.h") + (value + "/" + Platform.NameOf(platform) + flagsExtension)
+		inputs = inputs + Directory.Files(value, "*.h") + EmbeddedFiles(Directory.Files(value, cFiles)).Found
+		inputs = inputs + (value + "/" + Platform.NameOf(platform) + flagsExtension)
 	inputs
 Place(building Text, library Text) Text
 	Adding.Place("Examples/NativeAdd/native/Missing.1.dll", iconed + ".dll") is iconed + ".dll"

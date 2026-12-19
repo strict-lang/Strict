@@ -53,10 +53,6 @@ Darwin(code Number) Texts
 	machine = code is IOS then arm64 else Architecture
 	directories = code is MacOS and machine is x64 then "MacOSX64" else "Directories"
 	("Darwin", code is MacOS then macOs else "IOS", machine, directories)
-Runtime(code Number, root Text) Texts
-	Platform.Runtime(Linux, ".").First.StartsWith("  // the heap")
-	for Runtimes(code)
-		Text.Combine(File(root + "/Compiler/NativeRuntime" + value + ".mlir").ReadLines, "\n")
 LibraryExtension(code Number) Text
 	Platform.LibraryExtension(Windows) is ".dll"
 	Platform.LibraryExtension(Linux) is ".so"

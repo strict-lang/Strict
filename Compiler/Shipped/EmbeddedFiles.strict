@@ -1,0 +1,15 @@
+has sources Texts
+constant Marker = "#embed "
+constant Shipped = EmbeddedFiles("Compiler/Shipped/native/Included.c")
+Found Texts
+	EmbeddedFiles("Networking/native/Socket.c").Found.Length is 0
+	"Compiler/Shipped/native/../../NativeRuntime.mlir" is in Shipped.Found
+	mutable found = List(Text)
+	for sources
+		pieces = File(value).ReadText.Split(Marker)
+		found = found + Locate(Path(value).PathOnly.text + "/", pieces.Slice(1, pieces.Length - 1))
+	found
+Locate(folder Text, pieces Texts) Texts
+	Shipped.Locate("a/", ("\"b.js\"\n};", "\"../c.txt\"")) is ("a/b.js", "a/../c.txt")
+	for pieces
+		folder + value.Split("\"")(1)

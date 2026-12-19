@@ -43,10 +43,12 @@ for part in 0 1 2 3 4 5 6 7; do
 	compiling="$compiling $!"
 done
 for process in $compiling; do wait $process; done
-clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
+clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c Shipped/native/Included.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
 rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.llvm.mlir NativeCompiler.$platform.mlir
 done_step "Compiled the seed compiler in 8 parts side by side"
 cd ..
+# an older compiler would keep the object of runtime files that have changed
+rm -f Compiler/Shipped/native/*.o
 # linux builds a release compiler: a long garbage collection warns instead of stopping
 release=linux
 if [ "$(uname)" = Darwin ]; then
