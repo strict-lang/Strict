@@ -10,15 +10,27 @@ constant Program = (
 	"\t\tvalue * 2"
 )
 constant Waves = (
-	"has logger",
-	"Run",
-	"\tignore(Process.RunToolBatch(\"ping\", Pings(2, 1), ToolOptions(30, limit = 2)))",
-	"\tstarted = Process.Elapsed",
-	"\tignore(Process.RunToolBatch(\"ping\", Pings(18, 4), ToolOptions(30, limit = 18)))",
-	"\tlogger.Log(Process.Elapsed - started < 5)",
-	"Pings(count Number, echoes Number) Texts",
-	"\tfor count",
-	"\t\t(Process.OperatingSystem is \"Windows\" then \"-n \" else \"-c \") + echoes + \" 127.0.0.1\""
+	"constant Place = \"obj/output/ThreadsCheck/Meeting\"",
+	"Run(arguments Texts) Number",
+	"\targuments.Length > 0 then Meet(arguments.First, arguments.Last to Number) else Gather(2) * 2 + Gather(18)",
+	"Gather(wanted Number) Number",
+	"\tDirectory.Delete(Place + wanted)",
+	"\tDirectory.Create(Place + wanted)",
+	"\toptions = ToolOptions(50, limit = wanted)",
+	"\tmutable missed = 0",
+	"\tfor Process.RunToolBatch(Process.Current.executable, Named(wanted), options)",
+	"\t\tmissed = missed + value.exitCode",
+	"\tmissed",
+	"Named(wanted Number) Texts",
+	"\tfor wanted",
+	"\t\tindex + \" \" + wanted",
+	"Meet(name Text, wanted Number) Number",
+	"\tFile(Place + wanted + \"/\" + name).Write(name)",
+	"\tfor Range(0, 200)",
+	"\t\tif Directory.Files(Place + wanted).Length >= wanted",
+	"\t\t\treturn 0",
+	"\t\tProcess.Wait(0.1)",
+	"\t1"
 )
 constant Sharing = (
 	"has logger",
@@ -85,8 +97,8 @@ CheckWaves slow
 	if GateChecks.Cores(Process.Executed.First, Process.Variable(processors)) < waveThreads
 		return
 	result = Start(waveThreads to Text, "", waves)
-	if result.Output.Trim is not "true"
-		return Error("BatchNotStartedAtOnce: " + result.exitCode + " " + result.Output + result.error)
+	if result.exitCode is not 0
+		return Error("BatchNotStartedAtOnce: missed " + result.exitCode + " " + result.Output + result.error)
 CheckSharing slow
 	result = Start("4", "", sharing)
 	if result.Output.Trim is not Process.OutOfMemoryExitCode to Text
