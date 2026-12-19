@@ -49,8 +49,8 @@ ChosenFiles(file Text, files Texts) Texts slow
 	names = ResolveCheck.TypeNames(files)
 	normalized = FileCompiler.Normalize(file)
 	if names.Unique.Length is files.Length
-		hasPlural = FolderTypes(files).IsPluralClash(names, "")
-		move = hasPlural and normalized is in files and files.First is not normalized
+		isMoved = normalized is in files and files.First is not normalized
+		move = isMoved and FolderTypes(files).IsPluralClash(names, normalized)
 		return move then List(Text) + normalized + (files - normalized) else files
 	if normalized is not in files
 		return files
