@@ -33,15 +33,16 @@ Chosen(files Texts, source Text) Texts
 	Filter(visible, Names(visible), source)
 Filter(files Texts, names Texts, source Text) Texts
 	Plain.Filter(Project, Plain.Names(Project), "./LogoApp/Game.strict").Length is 2
+	Both.Chosen(Scenes + "./Arena/Scene.strict", "./Content/Catalog.strict") is Scenes
 	mutable resolved = Dictionary(Text, Text)
 	mutable packs = Dictionary(Text, Texts)
 	for files
 		name = names(index)
 		if name is not in resolved
-			many = names.Count(name) > 1
-			packs(name) = many then Packages(name.Replace(strictExtension, "")) else List(Text)
-			resolved(name) = many then Best(FindSameName(files, names, name), source, packs(name), true) else value
-		if resolved(name) is "" or resolved(name) is value or IsQualified(value, packs(name), true)
+			packs(name) = names.Count(name) > 1 then Packages(name.Replace(strictExtension, "")) else List(Text)
+			resolved(name) = Best(FindSameName(files, names, name), source, packs(name), true)
+		isOpen = packs(name).Length < 2 or FolderTypes.HasBare(lines, name.Replace(strictExtension, ""))
+		if resolved(name) is "" and isOpen or resolved(name) is value or IsQualified(value, packs(name), true)
 			value
 Names(files Texts) Texts
 	Plain.Names("x\\Scene.strict") is ("Scene.strict")

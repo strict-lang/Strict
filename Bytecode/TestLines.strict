@@ -6,6 +6,7 @@ constant framedHeader = HeaderTokens(Tokenizer("Run(frames = 0 with value >= 0) 
 constant Declared = BodyParser("Run", "\tconstant a = 1", "\ta is 1", "\t2").Block(1, 1)
 constant consecutive = BodyParser("Run", "\tconstant a = 1", "\tconstant b = 2", "\ta is 1", "\tb is 2", "\ta").Block(1, 1)
 constant Assigned = BodyParser("Run", "\t3 is 3", "\tconstant a = 1", "\ta is 1", "\tresult = a", "\tresult").Block(1, 1)
+constant Chained = BodyParser("Run", "\tconstant a = 1", "\tconstant b = a", "\tconstant c = b", "\ta is c", "\tc").Block(1, 1)
 constant undeclared = Node(NodeKind.Body, "", (Node(NodeKind.Type, "constant a"), Declared.children(1), One))
 constant Sizing = TestLines(ValueCodegen(ValueCodegen.NoTypes, MethodCodegen.NoScope, CallTarget(CallTarget.NoTypes, TypeShape("has Height Number", "has Width Number with value > 0"), "Strict/Size", List(Text))))
 constant Validating = HeaderTokens(Tokenizer("Validated Size").Tokens)
@@ -25,17 +26,20 @@ Without(body Node, block CodeBlock) Node
 		if index >= end
 			code.Add(value)
 	Node(NodeKind.Body, "", UsedConstants(body, code, block) + code)
-UsedConstants(body Node, code Nodes, block CodeBlock) Nodes
+UsedConstants(body Node, code Nodes, block CodeBlock, known = 0) Nodes
 	Plain.UsedConstants(Declared, List(Node), CodeBlock.Empty).Length is 0
 	Plain.UsedConstants(Node(NodeKind.Body, "", (One) + Declared.children), Declared.children, CodeBlock.Empty).Length is 0
 	Plain.UsedConstants(Declared, Declared.children, CodeBlock.Empty).Length is 1
+	Plain.Without(Chained, CodeBlock.Empty).children.Length is 4
 	mutable names = List(Mutable(Text))
 	for Node(NodeKind.Body, "", code).Statements
 		names = names + value.HeadNames
 	end = LeadingEnd(body, block)
+	mutable used = List(Mutable(Node))
 	for body.children
 		if index < end and IsTestConstant(body, index, block) and Tokenizer(value.text).Tokens.Last is in names
-			value
+			used.Add(value)
+	used.Length is known then used else UsedConstants(body, code + used, block, used.Length)
 Tests(body Node, block CodeBlock) Nodes
 	Plain.Tests(BodyParser("Run", "\t1 is 1", "\t2 is not 3", "\t2").Block(1, 1), CodeBlock.Empty).Length is 2
 	Plain.Tests(BodyParser("Run", "\tlet a = 1", "\ta is 1", "\ta").Block(1, 1), CodeBlock.Empty).Length is 0

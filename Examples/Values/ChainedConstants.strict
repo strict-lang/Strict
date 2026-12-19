@@ -1,0 +1,28 @@
+has number
+Joined Text
+	constant last = "b"
+	constant whole = "a" + last
+	ChainedConstants(1).Joined is "ab" and whole.EndsWith(last)
+	whole
+Nested Text
+	constant last = "c"
+	constant middle = "b" + last
+	constant whole = "a" + middle
+	ChainedConstants(1).Nested is "abc" and middle.EndsWith(last) and whole.EndsWith(middle)
+	whole
+Total Number
+	constant small = 2
+	constant big = small + 3
+	ChainedConstants(4).Total is 9 and small < big
+	number + big
+Listed Numbers
+	constant small = 2
+	constant pair = (small, 3)
+	ChainedConstants(4).Listed is (2, 3, 4) and small is pair.First
+	pair + number
+Early Text
+	constant last = "b"
+	constant whole = "a" + last
+	ChainedConstants(1).Early is "ab1ab1" and whole.EndsWith(last)
+	numbered = whole + number
+	numbered + numbered

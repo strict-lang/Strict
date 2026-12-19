@@ -1,0 +1,35 @@
+has folder Text
+constant Sample = FarGame("./obj/output/FarGame")
+constant inside = "/Inside"
+constant outside = "/Outside"
+constant waves = "has waves Number"
+constant added = ("\tmore = levels + Level(3)", "\tmore.Length + levels.First.height - 1")
+constant Files = (
+	("/Inside/Games/Near/Level", "has height Number"),
+	("/Inside/Games/Near/Flight", "has levels List(Level)", "Count Number", "\tFlight(Level(1)).Count is 2") + added,
+	("/Inside/Games/Far/Levels", "has count Number", "Highest Number", "\tLevels(4).Highest is 5", "\tcount + 1"),
+	("/Inside/Games/Far/Scene", waves, "Top Number", "\tScene(1).Top is 2", "\tLevels(waves).Highest"),
+	("/Inside/Games/One/Scene", waves),
+	("/Inside/Games/Two/Scene", waves),
+	(
+		"/Inside/Core/Album",
+		waves,
+		"Total Number",
+		"\tAlbum(1).Total is 6",
+		"\tNear/Flight((Near/Level(1), Near/Level(2))).Count + One/Scene(waves).waves + Two/Scene(2).waves"
+	),
+	("/Outside/App/Client", waves, "Use Number", "\tClient(1).Use is 12", "\tAlbum(waves).Total * 2")
+)
+Problem(tool Text) Text slow
+	Write
+	Directory.Change(folder + inside)
+	own = CheckPaths.Expect(tool, "test Core/Album.strict unit", 0, RunnerText.AllPassed)
+	Directory.Change(folder + outside)
+	own + CheckPaths.Expect(tool, "test App/Client.strict unit", 0, RunnerText.AllPassed)
+Write slow
+	Sample.Write is not Error and File(Sample.folder + "/Outside/App/Client.strict").Exists
+	for Files
+		Directory.Create(Path(folder + value.First).PathOnly.text)
+		File(folder + value.First + ".strict").Write(value.Slice(1, value.Length - 1))
+	for place, command in (inside, outside), ("init -q", "add -A")
+		ignore(Process.RunTool("git", "-C \"" + folder + place + "\" " + command))

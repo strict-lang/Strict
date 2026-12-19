@@ -38,7 +38,7 @@ FindProblem(project PathProject, turn Number) Text slow
 	Directory.Change(project.folder)
 	repaired = Repair(project, turn)
 	kept = repaired is "" then Spare(project) else repaired
-	kept is "" then Place(project) else kept
+	kept is "" then Place(project) + FarGame(project.folder + "/Far").Problem(tool) else kept
 Spare(project PathProject) Text slow
 	paid = project.Keep
 	problem = Try(tool, full)
