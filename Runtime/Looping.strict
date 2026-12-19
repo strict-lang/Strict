@@ -103,7 +103,7 @@ Spread(entry InstructionEntry, slots List(VmValue), result VmValue) List(VmValue
 	spread
 Close(slots List(VmValue), deadline Number, isDone Boolean) List(VmValue)
 	Looping.Close(Frame.Listed, 0, true)(0).text is "ab"
-	Looping.Close(Frame.Listed, 0.001, true)(Frame.ResultSlot).items.First.text is "Timeout"
+	Looping.Close(Frame.Listed, 0.000001, true)(Frame.ResultSlot).items.First.text is "Timeout"
 	Looping.Close(Frame.Listed, 0, false)(Frame.ResultSlot).kind is "Strict/Error"
 	isStopped = isDone and deadline > 0 and MutationCache.Stop(deadline) is not 0
 	isDone and isStopped is false then ReturnSlots(slots) else MutationCache.Exhaust(slots, deadline)

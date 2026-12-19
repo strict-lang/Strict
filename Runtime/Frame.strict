@@ -40,7 +40,7 @@ Finish(arguments List(VmValue)) List(VmValue)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
 	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
-	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").IsLate(End, 0)
+	Frame(Machine(Doubling, deadline = 0.000001), Twice.method, "D").IsLate(End, 0)
 	if TestBudget.Busy(depth, step) is 1
 		line = method.instructions(position.Clamp(0, method.instructions.Length - 1)).line
 		place = owner.Split("/").Last + "." + method.Name + " line " + line
@@ -220,7 +220,7 @@ Pair(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Pair(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), Listed).items(2).number is 1
 	Twice.Pair(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), Listed).items(1).kind is TypeName.None
 	Twice.Call(Invocation.AddCall.entry, Listed).Depth is 1
-	Frame(Machine(Doubling, deadline = 0.001), Twice.method).Finish(Listed)(ResultSlot).items.First.text is "Timeout"
+	Frame(Machine(Doubling, deadline = 0.000001), Twice.method).Finish(Listed)(ResultSlot).items.First.text is "Timeout"
 	mutable items = List(Mutable(VmValue))
 	for entry.payload
 		items.Add(value < 0 then VmValue.None else slots(value))

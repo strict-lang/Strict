@@ -51,7 +51,7 @@ Cast(parameters List(MemberEntry), arguments List(VmValue)) List(VmValue)
 	isListed then List(VmValue) + VmValue.OfList(typed) else typed
 RunTests(typeName Text, runner Text = TestCodegen.Runner) Number
 	Hello.RunTests("HelloLogger") is 0
-	Machine(Hello, deadline = 0.001).RunTests("HelloLogger") is 1
+	Machine(Hello, deadline = 0.000001).RunTests("HelloLogger") is 1
 	Defaulting.RunTests("Pair") is 5
 	result = ProgramRun(value).Test(typeName, runner)
 	result.kind is "Strict/Error" then 1 else result.number
@@ -154,7 +154,7 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "Strict/Doubler").number is 42
 	Machine(Frame.Doubling, isTracing = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "D", Invocation.MaxDepth + 1).items(0).text is "StackOverflow"
-	Machine(Frame.Doubling, deadline = 0.001).Execute(Frame.Twice.method, Frame.Listed, "D").items(0).text is "Timeout"
+	Machine(Frame.Doubling, deadline = 0.000001).Execute(Frame.Twice.method, Frame.Listed, "D").items(0).text is "Timeout"
 	Machine(Frame.Doubling, isQuiet = true, isSampling = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
 	if depth > Invocation.MaxDepth
 		return VmValue.OfError("StackOverflow")
