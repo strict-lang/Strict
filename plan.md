@@ -23,7 +23,17 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 
 ## Looks unneeded, the owner decides (nothing is removed before)
 - Code: `Shape.Perimeter` (Examples/LinkChain), no test and no user, a fault in it is noticed by nothing. `Area` next to it is what the example needs.
-- Test lines from 50 ms on: `Regex/Regex` line 53 catches no mutant alone (it came with 5e768840). `Examples/Values/CutText` line 35 stays. `NeuralNetworks/Models/Qwen3` lines 160 and 161 are not measured yet. Slow and native tests are still missing here.
+- Test lines from 50 ms on: `Regex/Regex` line 53 catches no mutant alone (it came with 5e768840). `Examples/Values/CutText` line 35 stays. `NeuralNetworks/Models/Qwen3` lines 160 and 161 are not measured yet. Slow and native tests: next section.
+
+### Slow and native tests (native folder runs of 15 folders, 2026-12-19, one run on a loaded machine)
+21591 lines take 25.7 s together, 101 of them take 50 ms or more and 18.4 s of it. Times are measured. What a line catches is read from the code, no mutants were run here.
+- Can never fail, only a crash would show: `Compiler/Checks/Nightly` line 44 `Nightly(Logger).Load >= 0` (852 ms, starts PowerShell) and `GpuLoad >= 0` in the same file. `Percent` turns every unreadable answer into 100. Remove both, or let them fail on an unreadable answer.
+- Same check with a shorter wait: `Runtime/HostedProcess` line 31 waits 1 s for a program to be stopped, 0.3 s shows the same (saves about 0.7 s).
+- Not the test but the product is slow: `Runtime/Remote/Forwarding` line 74 (2 s). Windows tries a refused connection to the own PC again for 2 s, so the first command after a server died waits that long too. A socket option brings the refusal to 0.1 ms in a small C program. Keep the line, change `Socket.c`.
+- Same call twice: `Compiler/NativeBuild` lines 208 and 209 build the same web module (79 and 73 ms), one constant saves one of them.
+- Keep, nothing else starts the real thing: `HoldCheck` 66 and 73, `ToolRunner` 43 and 44, `WindowsLink` 51, `Lowering` 54 and 71, `CubinBuild`, `DeviceBuild` (PowerShell, cmd, compilers), `Forwarding`, `FolderServe`, `WarmChanges` (the server), `SiblingBaseline` (10 lines of 50 ms or more, 0.8 s, git).
+- Not judged yet: `SourceFiles` 17 (719 ms), `NativeChunks` 40 (666 ms), `Intermediates` 67 (589 ms), `TrialRun` 6, `Execute` 69, `ValidateCheck` 27, `Mutants` 50, `ProjectRules` 13 (350 to 480 ms each) and the rest below 220 ms.
+- Missing: Qwen3 lines 160 and 161, NeuralNetworks and the GPU folders (no card now), files whose mutation run takes 3 s or more.
 
 ## Analyzer: what does an expensive test still catch alone (reports only, deletes nothing)
 - Built: `strict run Runtime/Cost/TestValue.strict <files>` (Runtime/README.md), the difference of two ordinary mutation runs with and without the line. Open: the list of all lines from 50 ms over all folders (needs RAM, and the install with b1156555, older versions judge comparisons with NaN wrongly), files whose mutation run takes 3 s or more, native tests.
