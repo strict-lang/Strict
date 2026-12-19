@@ -82,14 +82,15 @@ constant driverParts = (
 	"static f64 outer(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal){waited(beg_e);return 0;}",
 	"test_parallel(inner,x,9);inner(x,0,0);HANDLE h=CreateThread(0,0,other,0,0,0);waited(h);",
 	"inner(x,0,0);SetEvent(beg_e);return 0;}",
-	"extern i64 test_shared(void);static f64 kept(void*x,i64 f,i64 t){SetEvent(beg_e);waited(ret_e);return 0;}",
+	"extern i64 test_shared(void);static f64 kept(void*x,i64 f,i64 t){SetEvent(beg_e);waited(c_st);return 0;}",
 	"static DWORD WINAPI keeping(void*u){test_parallel(kept,&cal,3);return 0;}",
-	"static f64 opened(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal)*(HANDLE*)x=CreateThread(0,0,keeping,0,0,0);",
-	"waited(beg_e);return 0;}",
+	"static f64 opened(void*x,i64 f,i64 t){HANDLE*h=(HANDLE*)x;",
+	"if(GetCurrentThreadId()==cal&&!*h)*h=CreateThread(0,0,keeping,0,0,0);waited(beg_e);return 0;}",
 	"int main(int c,char**v){if(c>1&&v[1][0]=='q'){_putenv_s(\"STRICT_THREADS\",\"3\");",
-	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);ret_e=CreateEventA(0,1,0,0);",
-	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(ret_e);",
-	"waited(h);return r==0||test_shared()!=0;}if(c>1&&v[1][0]=='i'){_putenv_s(\"STRICT_THREADS\",\"3\");",
+	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);c_st=CreateEventA(0,1,0,0);",
+	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(c_st);",
+	"waited(h);i64 s=test_shared();",
+	"printf(\"inside %lld after %lld\",r,s);return r==0||s!=0;}if(c>1&&v[1][0]=='i'){_putenv_s(\"STRICT_THREADS\",\"3\");",
 	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);cal=GetCurrentThreadId();i64 at=77;test_output(77);",
 	"test_parallel(outer,&at,3);printf(\"%d wrong\",atomic_load(&lent));return lent!=0;}",
 	"if(c>1&&v[1][0]=='e'){_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);",
@@ -198,7 +199,7 @@ RanModes(folder Text, exe Text, threads Text) slow
 		isFreed = value is "freed"
 		res = Process.RunTool(isFreed then cmdText else exe, isFreed then freed else value, shortSeconds)
 		if res.exitCode is not 0
-			return Error("ModeFailed " + value + ": " + res.Output + res.error)
+			return Error("ModeFailed " + value + " (exit " + res.exitCode + "): " + res.Output + res.error)
 	RanPostModes(folder, exe, threads)
 RanPostModes(folder Text, exe Text, threads Text) slow
 	for ("", "carried", "wake " + threads, "await")
