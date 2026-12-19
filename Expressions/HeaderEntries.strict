@@ -66,8 +66,9 @@ Prefer(raw Texts, resolved Texts) Texts
 	Adding.Prefer(List(Text) + "Wrapped(Halver)", List(Text) + "Wrapped") is ("Wrapped(Halver)")
 	Adding.Prefer(List(Text) + "A", List(Text) + "Combat/A") is ("Combat/A")
 	Adding.Prefer(List(Text) + "Shape", List(Text) + "Generic") is ("Shape")
+	Adding.Prefer(List(Text) + "Numbers", List(Text) + "Any") is ("Numbers")
 	for raw
-		value.StartsWith(resolved(index) + "(") or resolved(index) is "Generic" then value else resolved(index)
+		value.StartsWith(resolved(index) + "(") or resolved(index) is in ("Generic", "Any") then value else resolved(index)
 SplitTypes(text Text) Texts
 	Adding.SplitTypes("Text,Dictionary(Text, TypeEntry)") is ("Text", "Dictionary(Text, TypeEntry)")
 	Adding.SplitTypes("Combat/Match,Profile") is ("Combat/Match", "Profile")

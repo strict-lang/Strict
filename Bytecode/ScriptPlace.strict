@@ -1,0 +1,41 @@
+has folder Text
+has names Texts
+has isQualified = false
+constant Own = ScriptPlace("./Tries", ("Size.strict", "Main.strict"))
+constant Elsewhere = ScriptPlace("./Other", List(Text) + "One.strict")
+constant Naming = ScriptPlace(Own, isQualified = true)
+constant math = List(Text) + "./Math/Size.strict"
+constant besides = List(Text) + "./Tries/Main.strict"
+constant loggers = List(Text) + "./Logger.strict"
+constant tried = "./Tries|Size.strict|Main.strict"
+Of(path Text, lines = List(Text)) ScriptPlace slow
+	"Regex.strict" is in ScriptPlace.Of("./Regex/Scratch.strict").names
+	ScriptPlace.Of("").folder is "." and ScriptPlace.Of("").names.Length is 0
+	found = path is "" then "." else Path(path).PathOnly.text
+	isBase = File(found + "/Any.strict").Exists
+	ScriptPlace(found, isBase then List(Text) else TypeChoice.Names(Directory.Files(found, "*.strict")), IsNaming(lines))
+IsNaming(lines Texts) Boolean
+	Own.IsNaming(List(Text) + "\tlogger.Log(Arena/Body.Start)")
+	Own.IsNaming(("\tFile(\"Math/Size.strict\").ReadText", "\t4 / 2")) is false
+	for lines
+		undivided = value.Replace(" / ", " + ")
+		if undivided.IndexOf("/") >= 0 and "/" is in Tokenizer(undivided).Tokens
+			return true
+	false
+Scope(files Texts) Text
+	Own.Scope(loggers) is ""
+	Own.Scope(math) is tried and Own.Scope(besides) is tried
+	Elsewhere.Scope(math + besides) is ""
+	used = TypeChoice.Names(files)
+	isQualified or (names - used).Length < names.Length then Mark else ""
+Mark Text
+	Own.Mark is tried and Naming.Mark is "|"
+	isQualified then "|" else folder + "|" + Text.Combine(names, "|")
+IsFit(scope Text, files Texts) Boolean
+	Own.IsFit("", loggers) and Elsewhere.IsFit("", math)
+	Own.IsFit("", math) is false
+	Own.IsFit(tried, math) and Elsewhere.IsFit(tried, besides) is false
+	ScriptPlace("./Tries", List(Text) + "Main.strict").IsFit(tried, loggers) is false
+	Naming.IsFit("", loggers) is false and Naming.IsFit(Naming.Scope(loggers), loggers) is false
+	Own.IsFit(Naming.Scope(loggers), loggers) is false
+	isQualified then false else (scope is "" then Scope(files) is "" else scope is Mark)

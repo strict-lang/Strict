@@ -21,6 +21,8 @@ constant kinded = ConversionCodegen(
 		CallTarget.Plain
 	)
 )
+constant any = "Any"
+constant Opened = ConversionCodegen(ValueCodegen(TypeInference(KnownTypes(any, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Stepped = ConversionCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -93,10 +95,11 @@ Convert(node Node, type Text, block CodeBlock) Node
 	Colored.Convert(Pixels, "Colors", Pixelated).Kind is NodeKind.Converted
 	Colored.Convert(ValueCodegen.Ones, "ColorValue", CodeBlock.Empty).text is "ColorValue"
 	kinded.Convert(Node(NodeKind.Call, "Kind"), TypeName.Text, CodeBlock.Empty).text is "to"
+	Opened.Convert(ValueCodegen.Ones, any, CodeBlock.Empty) is ValueCodegen.Ones
 	if values.inference.types.IsPlural(type)
 		return Elements(Hold(node, type, block), type, block)
 	isConstructed = values.inference.types.IsKnown(type) and type is not in TypeInference.Primitives
-	if node.Kind is NodeKind.List and isConstructed and type is not "List"
+	if node.Kind is NodeKind.List and isConstructed and type is not in ("List", any)
 		return Node(NodeKind.Call, type, node.children)
 	converter = values.inference.Converter(values.TypeOf(node, block), type)
 	type is TypeName.Text and converter is "" then Bracket(node, block) else Change(node, converter, type, block)
@@ -108,7 +111,7 @@ Hold(node Node, type Text, block CodeBlock) Node
 	source = values.TypeOf(node, block)
 	index = types.MembersOf(source).types.Index(type)
 	isConverted = values.inference.Converter(source, type) is not ""
-	if index < 0 or isConverted or type is in (TypeName.Text, "Generic", "Generics", "Any") or types.IsPlural(source)
+	if index < 0 or isConverted or type is in (TypeName.Text, "Generic", "Generics", any) or types.IsPlural(source)
 		return node
 	traitMethods = types.MethodsOf(type).names
 	isImplemented = traitMethods.Length > 0 and (traitMethods - types.MethodsOf(source).names).Length is 0

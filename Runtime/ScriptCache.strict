@@ -11,8 +11,8 @@ has targets Texts
 has typeNames Texts
 has machine Machine = Machine.Hello.Prepared
 has code = 0
-has fullNames Texts
 has stamps Numbers
+has scope = ""
 constant Empty = ScriptCache
 constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")
@@ -22,9 +22,16 @@ constant twoBodies = ("Run", "\tif Arena/Body.Start.Scaled + Starfall/Body.Idle.
 constant ownParts = ("Run", "\tparts = (\"a\", \"b\")", "\tif parts(1) is not \"b\"", "\t\treturn Fail(parts(1))", "Fail(part Text) Error", "\tError(part)")
 constant valued = ("has number", "Best Number", "\tnumber + 1", "Run Number", "\tAsking.Asked")
 constant asking = ("has number", "Asked Number", "\tValued(7).Best")
+constant valuedFile = "./obj/ScriptTypes/Valued.strict"
+constant askingFile = "./obj/ScriptTypes/Asking.strict"
+constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Error(\"Matched\")")
+constant ownRegex = ("has number", "Twice Number", "\tRegex(2).Twice is 4", "\tnumber * 2")
+constant askingOwn = ("Run", "\tif Regex(3).Twice is not 6", "\t\treturn Error(\"WrongRegex\")")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
+constant copyingCall = InstructionEntry.Invoke(1, ("Strict/Own", "Show(Numbers)", "Strict/Text"), 0, -1)
+constant Copying = TypeEntry("Own", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", copyingCall))
 constant Numbers = List(Text) + "./Number.strict"
 constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(
@@ -34,6 +41,7 @@ constant Sample = ScriptCache(
 	targets = List(Text) + "Strict/B.Go",
 	typeNames = ("Strict/Logger", "Strict/Number")
 )
+constant Helping = ScriptCache(Sample, targets = ("Strict/B.Go", "Strict/Own.Show(Numbers)"), typeNames = "Strict/Text")
 constant strict = "Strict/"
 IsFresh(currentRoot Text, currentFolder Text) Boolean
 	Empty.IsFresh(".", ".") is false
@@ -44,20 +52,24 @@ IsFresh(currentRoot Text, currentFolder Text) Boolean
 IsBuiltIn(target Text) Boolean
 	Sample.IsBuiltIn("Strict/Scratch.Helper")
 	Sample.IsBuiltIn("Strict/Number.to")
-	Sample.IsBuiltIn("Strict/B.Go") is false
+	Sample.IsBuiltIn("Strict/B.Go") is false and Sample.IsBuiltIn("Strict/Scratch.Show(Numbers)") is false
 	Sample.IsBuiltIn("Strict/Error.from") is false
 	dot = target.LastIndexOf(".")
 	type = target.Substring(0, dot)
 	method = target.Substring(dot + 1, target.Length - dot - 1)
 	simple = method is in ("from", "in", "Index", "to", "to Text", "to Type") and type is in typeNames
-	target.StartsWith("Strict/Scratch.") or simple or Linker.Sample.IsNative(type, method)
+	type is "Strict/Scratch" and method.IndexOf("(") < 0 or simple or Linker.Sample.IsNative(type, method)
 IsHit(entry TypeEntry) Boolean
 	Empty.IsHit(TypeEntry.HelloLogger) is false
 	Sample.IsHit(TypeEntry("Strict/Scratch", List(MemberEntry), MethodEntry.GoRun))
+	Helping.IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
+	Helping.IsHit(Copying) is false
 	if resolvedTypes.Length is 0
 		return false
+	own = strict + TypeEntry.ShortName(entry.Name) + "."
 	for Linker.Sample.Targets(List(TypeEntry) + entry)
-		if value is not in targets and value.StartsWith(entry.Name + ".") is false and IsBuiltIn(value) is false
+		isKnown = value.StartsWith(own) then value.IndexOf("(", own.Length) < 0 else value is in targets
+		if isKnown is false and IsBuiltIn(value) is false
 			return false
 	for entry.UsedTypes
 		if value is not entry.Name and value.IndexOf("(") < 0 and value is not in typeNames
@@ -80,14 +92,13 @@ GenericsOf(knownTypes KnownTypes) Texts
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	stamped = KeptInference.Empty.Stamps(baseFiles)
 	nextInference = InferenceDisk(currentRoot).Load(baseFiles, BinarySources(baseFiles, stamped).Indexed)
-	names = FileCompiler.FullNames(baseFiles, currentRoot)
 	loaded = ScriptDisk(currentRoot).Read(baseFiles, stamped)
 	mutable nextKnown = Dictionary(Text, TypeEntry)
 	for loaded.signatures
 		nextKnown(value) = loaded.entries(index)
 	raw = loaded.entries.Length > 0 then List(TypeEntry) + TypeEntry.HelloLogger + loaded.entries else List(TypeEntry)
 	next = ScriptCache(currentRoot, currentFolder, baseFiles, GenericsOf(nextInference.types), nextInference, nextKnown)
-	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, fullNames = names, stamps = stamped)
+	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, stamps = stamped)
 BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
@@ -106,7 +117,8 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	File("obj/ScriptTypes/Columns.strict").Write(columned) is not Error
 	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 0
 	currentFolder = Directory.Current
-	if IsFresh(currentRoot, currentFolder) and Mentions(lines).Missing(files).Length is 0
+	place = ScriptPlace.Of(skip, lines)
+	if IsFresh(currentRoot, currentFolder) and place.IsFit(scope, files) and Mentions(lines).Missing(files).Length is 0
 		return code is 0 then value else ScriptCache(value, code = 0)
 	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
 	File(scratch).InMemory(Text.Combine(lines, "\n"))
@@ -115,8 +127,10 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	if missing.Length > 0
 		logger.Log(ResolveCheck.Locate(Scripted.Path, FileCompiler.LineOf(lines, missing.First), missing.First))
 	File(scratch).InMemory("")
-	clean = BaseOnly(discovered - scratch, skip)
-	missing.Length > 0 then ScriptCache(value, code = 1) else WithBase(clean, currentRoot, currentFolder)
+	found = discovered - scratch
+	if missing.Length > 0
+		return ScriptCache(value, code = 1)
+	ScriptCache(WithBase(BaseOnly(found, skip), currentRoot, currentFolder), scope = place.Scope(found))
 MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")
 	Sample.MergedInference(("Run", "\t1"), "Probing").types.IsKnown("Probing")
@@ -202,9 +216,11 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
 	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
 	Empty.RanLines(ownParts, List(VmValue), ".", Logger, "./obj/ScriptTypes/parts.strict").code is 0
-	File("obj/ScriptTypes/Valued.strict").Write(valued) is not Error
-	File("obj/ScriptTypes/Asking.strict").Write(asking) is not Error
-	Empty.RanLines(valued, List(VmValue), ".", Logger, "./obj/ScriptTypes/Valued.strict").code is 0
+	File(valuedFile).Write(valued) is not Error and File(askingFile).Write(asking) is not Error
+	Empty.RanLines(valued, List(VmValue), ".", Logger, valuedFile).code is 0
+	File("obj/ScriptTypes/Own/Regex.strict").Write(ownRegex) is not Error
+	constant based = Empty.RanLines(askingBase, List(VmValue), ".", Logger)
+	based.RanLines(askingOwn, List(VmValue), ".", Logger, "./obj/ScriptTypes/Own/Asking.strict").code is 0
 	source = FileCompiler.Normalize(path is "" then Scripted.Path else path)
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0
@@ -214,7 +230,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	merged = base.MergedInference(lines, name)
 	if IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	names = base.fullNames + (strict + name)
+	names = FileCompiler.FullNames(base.files, currentRoot) + (strict + name)
 	picked = MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
 	main = TypeCodegen(strict + name, lines, merged, names, false, picked)
 	base.Ran(main.Entry, main, texts, source)
