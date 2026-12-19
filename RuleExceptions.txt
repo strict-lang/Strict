@@ -9,3 +9,4 @@ ImageProcessing/ImageCodec.strict: TypeNameMustNotStartWithFolderOrRepo: ImageCo
 ImageProcessing/ImageSaver.strict: TypeNameMustNotStartWithFolderOrRepo: ImageSaver starts with Image: public type used by other repos
 Json/JsonText.strict: TypeNameMustNotStartWithFolderOrRepo: JsonText starts with Json: public type used by other repos
 Json/JsonWriter.strict: TypeNameMustNotStartWithFolderOrRepo: JsonWriter starts with Json: public type used by other repos
+NeuralNetworks/NeuralNetwork.strict: TypeNameMustNotStartWithFolderOrRepo: NeuralNetwork starts with Neural: public type used by other repos

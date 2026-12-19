@@ -17,7 +17,7 @@ Local(root Text) TypeFolders slow
 	hidden = root is "." then Dictionary(Text, Text) else Internals(root)
 	TypeFolders(IndexFolders(List(Text) + root, Dictionary(Text, Text)), Dictionary(Text, Text), hidden)
 Internals(root Text) Dictionary(Text, Text) slow
-	"Profile" is in None.Internals("../Strict") and "Vector2" is not in None.Internals("../Strict")
+	"ProfileReport" is in None.Internals("../Strict") and "Vector2" is not in None.Internals("../Strict")
 	mutable map = Dictionary(Text, Text)
 	for Folders(root)
 		if IsInternal(root, value)
@@ -61,7 +61,7 @@ IndexFolders(parents Texts, known Dictionary(Text, Text)) Dictionary(Text, Text)
 	map
 IndexParent(parent Text, known Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	"Vector2" is in None.IndexParent(".", Dictionary(Text, Text))
-	"Profile" is not in None.IndexParent("../Strict", Dictionary(Text, Text))
+	"ProfileReport" is not in None.IndexParent("../Strict", Dictionary(Text, Text))
 	mutable map = known
 	for parent.StartsWith("../") and File(parent + anyStrict).Exists is false then Track(parent) else Folders(parent)
 		if IsInternal(parent, value) is false

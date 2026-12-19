@@ -73,7 +73,7 @@ Chosen(words Texts) Text
 	if words.Length > 0 and (words(0) is done or JobCancel.Matches(words, busyJob))
 		return Finish(words(0))
 	if words.Length > 0 and words(0) is "need"
-		return Admit(Need.Parsed(words), Seen)
+		return Admit(ResourceNeed.Parsed(words), Seen)
 	busy = "busy\t" + busyJob + "\t" + (busyJob is "" then "" else busyLabel)
 	words.Length > 0 and words(0) is status then busy else PeerRun.AnswerWords(words, Seen)
 Finish(word Text) Text
@@ -99,8 +99,8 @@ Hold(words Texts) Text
 	if (wantsFree or isBlocking) and (busyLabel is exit or idleRam > 0 or idleVram > 0)
 		return busyLabel is exit then exit else free
 	"ok"
-Admit(need Need, seen MachineView) Text
-	Coordinator.Admit(Need.Parsed(Waiting), MachineView.Wide) is "go\tjob\t0"
+Admit(need ResourceNeed, seen MachineView) Text
+	Coordinator.Admit(ResourceNeed.Parsed(Waiting), MachineView.Wide) is "go\tjob\t0"
 	Coordinator.Admit(Admission.BigNeed, Admission.SmallMachine).StartsWith(refused)
 	verdict = Admission.Verdict(need, seen)
 	if verdict is "go"
@@ -118,7 +118,7 @@ Grant(words Texts, seen MachineView) Text
 	Sample.Grant(("need", "job", "label", "4", "8", "2", "4", "0", wait), MachineView.Wide) is "go\tjob\t0"
 	mutable sample = Coordinator
 	isHeld = sample.Hold((holding, "4", "2")) is "ok" and sample.idleRam is 4
-	isHeld then sample.Admit(Need.Parsed(words), seen) else "bad"
+	isHeld then sample.Admit(ResourceNeed.Parsed(words), seen) else "bad"
 Seen MachineView slow
 	Sample.Seen.freeRam >= 0
 	video = MachineView.Vram("")

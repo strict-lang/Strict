@@ -1,11 +1,11 @@
-has network Network
+has network NeuralNetwork
 has moments List(Moments)
 has beta Number
 has step = 0
 constant Adam = 0.9
 constant RmsProp = 0
-constant Paired = Optimizer.Started(Network.Pair, Adam)
-Started(untrained Network, decay Number) Optimizer
+constant Paired = Optimizer.Started(NeuralNetwork.Pair, Adam)
+Started(untrained NeuralNetwork, decay Number) Optimizer
 	Paired.moments.Length is 2
 	mutable zeros = List(Mutable(Moments))
 	for untrained.layers
@@ -22,4 +22,4 @@ Trained(input Numbers, target Numbers, rate Number) Optimizer
 		moment = moments(index).Updated(deltas(index), activations(index), beta)
 		updated.Add(moment)
 		layers.Add(moment.Apply(value, scaled))
-	Optimizer(Network(layers), updated, beta, step + 1)
+	Optimizer(NeuralNetwork(layers), updated, beta, step + 1)

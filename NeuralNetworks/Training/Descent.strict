@@ -1,77 +1,77 @@
-has network Network
+has network NeuralNetwork
 constant Step = List(Numbers) + (1, 0)
 constant Down = List(Numbers) + (List(Number) + 1)
 constant Up = List(Numbers) + (List(Number) + 0)
 constant Rows = ((0, 0), (0, 1), (1, 0), (1, 1))
 constant Gate = (List(Number) + 0, List(Number) + 1, List(Number) + 1, List(Number) + 0)
-constant Once = Network.Pair.Trained((1, 0), List(Number) + 1, 1)
-constant Moved = Network.Pair.Fresh.Trained((1, 1), List(Number) + 0, 1)
-constant Both = List(Network) + Network.Pair + Moved
-constant meanOut = Normalization.Add(Network.Pair.layers.Last.weights.First, Moved.layers.Last.weights.First) / 2
-constant averagedBias = Normalization.Add(Network.Pair.layers.Last.biases, Moved.layers.Last.biases) / 2
-constant Stepped = Network.Pair.Fresh.Trained((1, 0), List(Number) + 0, 1)
-constant gateEpoch = Descent(Network.Pair).Epoch(Rows, Gate, 1)
-constant stepEpoch = Descent(Network.Pair).Epoch(Step, Up, 1)
+constant Once = NeuralNetwork.Pair.Trained((1, 0), List(Number) + 1, 1)
+constant Moved = NeuralNetwork.Pair.Fresh.Trained((1, 1), List(Number) + 0, 1)
+constant Both = List(NeuralNetwork) + NeuralNetwork.Pair + Moved
+constant meanOut = Normalization.Add(NeuralNetwork.Pair.layers.Last.weights.First, Moved.layers.Last.weights.First) / 2
+constant averagedBias = Normalization.Add(NeuralNetwork.Pair.layers.Last.biases, Moved.layers.Last.biases) / 2
+constant Stepped = NeuralNetwork.Pair.Fresh.Trained((1, 0), List(Number) + 0, 1)
+constant gateEpoch = Descent(NeuralNetwork.Pair).Epoch(Rows, Gate, 1)
+constant stepEpoch = Descent(NeuralNetwork.Pair).Epoch(Step, Up, 1)
 constant keptMomentum = Descent(Once).Epoch(Step, Down, 1)
 constant Cleared = Descent(Once.Fresh).Epoch(Step, Down, 1)
-Probe(inputs List(Numbers), targets List(Numbers)) List(Network)
-	Descent(Network.Pair).Probe(Rows, Gate).Length is 4
-	mutable probes = List(Mutable(Network))
+Probe(inputs List(Numbers), targets List(Numbers)) List(NeuralNetwork)
+	Descent(NeuralNetwork.Pair).Probe(Rows, Gate).Length is 4
+	mutable probes = List(Mutable(NeuralNetwork))
 	fresh = network.Fresh
 	for inputs
 		probes.Add(fresh.Trained(value, targets(index), 1))
 	probes
-MeanRow(probes List(Network), layer Number, row Number) Numbers
-	Descent(Network.Pair).MeanRow(Both, 1, 0) is meanOut
+MeanRow(probes List(NeuralNetwork), layer Number, row Number) Numbers
+	Descent(NeuralNetwork.Pair).MeanRow(Both, 1, 0) is meanOut
 	mutable sum = Layer.Zeros(probes.First.layers(layer).weights(row).Length)
 	for probes
 		sum = Normalization.Add(sum, value.layers(layer).weights(row))
 	sum / probes.Length
-MeanBias(probes List(Network), layer Number) Numbers
-	Descent(Network.Pair).MeanBias(Both, 1) is averagedBias
+MeanBias(probes List(NeuralNetwork), layer Number) Numbers
+	Descent(NeuralNetwork.Pair).MeanBias(Both, 1) is averagedBias
 	mutable sum = Layer.Zeros(probes.First.layers(layer).biases.Length)
 	for probes
 		sum = Normalization.Add(sum, value.layers(layer).biases)
 	sum / probes.Length
-MeanLayer(probes List(Network), layer Number) Layer
-	Descent(Network.Pair).MeanLayer(Both, 1).weights.First is meanOut
+MeanLayer(probes List(NeuralNetwork), layer Number) Layer
+	Descent(NeuralNetwork.Pair).MeanLayer(Both, 1).weights.First is meanOut
 	mutable rows = List(Mutable(Numbers))
 	for probes.First.layers(layer).weights
 		rows.Add(MeanRow(probes, layer, index))
 	Layer(rows, MeanBias(probes, layer), probes.First.layers(layer).activation)
-MeanLayers(probes List(Network)) List(Layer)
-	Descent(Network.Pair).MeanLayers(Both).Last.weights.First is meanOut
+MeanLayers(probes List(NeuralNetwork)) List(Layer)
+	Descent(NeuralNetwork.Pair).MeanLayers(Both).Last.weights.First is meanOut
 	for probes.First.layers
 		MeanLayer(probes, index)
-Average(probes List(Network)) Network
-	Descent(Network.Pair).Average(Both).layers.Last.weights.First is meanOut
-	Network(MeanLayers(probes))
+Average(probes List(NeuralNetwork)) NeuralNetwork
+	Descent(NeuralNetwork.Pair).Average(Both).layers.Last.weights.First is meanOut
+	NeuralNetwork(MeanLayers(probes))
 BlendRow(current Numbers, mean Numbers, previous Numbers, rate Number) Numbers
-	Descent(Network.Pair).BlendRow((1, 1), (3, 5), List(Number), 0.5) is (2, 3)
-	Descent(Network.Pair).BlendRow((4, 4), (0, 0), (0, 0), 0) is (6, 6)
+	Descent(NeuralNetwork.Pair).BlendRow((1, 1), (3, 5), List(Number), 0.5) is (2, 3)
+	Descent(NeuralNetwork.Pair).BlendRow((4, 4), (0, 0), (0, 0), 0) is (6, 6)
 	stepped = Normalization.Add(current * (1 - rate), mean * rate)
 	if previous.Length is 0
 		return stepped
 	Normalization.Add(stepped, Normalization.Add(current, previous * -1) * Layer.Momentum)
 BlendLayer(current Layer, mean Layer, rate Number) Layer
-	Descent(Network.Pair).BlendLayer(Layer.Halves, Layer.Halves, 0).weights is Layer.Halves.weights
+	Descent(NeuralNetwork.Pair).BlendLayer(Layer.Halves, Layer.Halves, 0).weights is Layer.Halves.weights
 	mutable rows = List(Mutable(Numbers))
 	for current.weights
 		previous = current.previousWeights.Length is 0 then List(Number) else current.previousWeights(index)
 		rows.Add(BlendRow(value, mean.weights(index), previous, rate))
 	earlier = current.previousBiases.Length is 0 then List(Number) else current.previousBiases
 	Layer(rows, BlendRow(current.biases, mean.biases, earlier, rate), current.activation, current.weights, current.biases)
-Mix(average Network, rate Number) List(Layer)
-	Descent(Network.Pair).Mix(Network.Pair, 0).First.weights is Network.Pair.layers.First.weights
+Mix(average NeuralNetwork, rate Number) List(Layer)
+	Descent(NeuralNetwork.Pair).Mix(NeuralNetwork.Pair, 0).First.weights is NeuralNetwork.Pair.layers.First.weights
 	mutable layers = List(Mutable(Layer))
 	for network.layers
 		layers.Add(BlendLayer(value, average.layers(index), rate))
 	layers
-Blend(average Network, rate Number) Network
-	Descent(Network.Pair).Blend(Network.Pair, 0).Predict((1, 1)) is Network.Pair.Predict((1, 1))
-	Network(Mix(average, rate))
-Epoch(inputs List(Numbers), targets List(Numbers), rate Number) Network
-	Descent(Network.Pair).Epoch(Step, Up, 1).layers.Last.weights is Stepped.layers.Last.weights
+Blend(average NeuralNetwork, rate Number) NeuralNetwork
+	Descent(NeuralNetwork.Pair).Blend(NeuralNetwork.Pair, 0).Predict((1, 1)) is NeuralNetwork.Pair.Predict((1, 1))
+	NeuralNetwork(Mix(average, rate))
+Epoch(inputs List(Numbers), targets List(Numbers), rate Number) NeuralNetwork
+	Descent(NeuralNetwork.Pair).Epoch(Step, Up, 1).layers.Last.weights is Stepped.layers.Last.weights
 	gateEpoch.Predict((0, 1)) is not stepEpoch.Predict((0, 1))
 	keptMomentum.layers.Last.biases is not Cleared.layers.Last.biases
 	Blend(Average(Probe(inputs, targets)), rate)

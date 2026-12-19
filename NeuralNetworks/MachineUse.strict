@@ -35,7 +35,7 @@ Models(name Text, model Number, encoder Number, growth Number, forced = false, l
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, true).vram is 6 * Gigabyte
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, true, 8 * Gigabyte).vram is 8 * Gigabyte
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, true, 2 * Gigabyte).vram is 6 * Gigabyte
-	Gpu.Require(name)
+	GpuRequirement.Require(name)
 	MachineUse(name, (encoder * growth).Maximum(model), (model + Gigabyte).Maximum(leastVram), forced)
 Weights(name Text, path Text) MachineUse slow
 	MachineUse.Weights("Qwen3Text", "NeuralNetworks/missing.gguf").ram is 0
@@ -63,7 +63,7 @@ Needed Text
 	"need\t" + program + "\t" + program + "\t" + ram + "\t" + ram + "\t" + minVram + "\t" + vram + "\t0\t" + mode
 IsAdmitted Boolean slow
 	MachineUse("H3Video", 0, 0, true, Nowhere).IsAdmitted
-	Gpu.Require(program)
+	GpuRequirement.Require(program)
 	reply = Coordinator(coordinator).Resolve(Needed)
 	if reply.StartsWith("refused")
 		Explain(reply)

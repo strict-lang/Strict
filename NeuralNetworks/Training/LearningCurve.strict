@@ -5,33 +5,33 @@ constant gray28 = 784
 constant sugar = "NeuralNetworks/diabetes.csv"
 constant Mnist = "../Mnist"
 Shapes(features Number, classes Number) List(Numbers)
-	Curve.Shapes(4, 3).First is (4, 1, 3)
-	Curve.Shapes(4, 3).Last is (4, 8, 3)
+	LearningCurve.Shapes(4, 3).First is (4, 1, 3)
+	LearningCurve.Shapes(4, 3).Last is (4, 8, 3)
 	for Widths
 		(features, value, classes)
 Report(data Dataset, name Text, features Number, classes Number, epochs = Passes) Text
-	Curve.Report(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
+	LearningCurve.Report(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
 	mutable report = ""
 	for Shapes(features, classes)
 		report = report + data.Evaluat(name + " width " + value(1), value, epochs) + "\n"
 	report
 Lengths(data Dataset) Text
-	Curve.Lengths(Dataset.Pairs) is "4 4"
+	LearningCurve.Lengths(Dataset.Pairs) is "4 4"
 	mutable text = ""
 	for data.inputs
 		text = text + (index is 0 then "" else " ") + value.Length
 	text
 IsAligned(data Dataset, features Number) Boolean
-	Curve.IsAligned(Dataset.Pairs, 4)
-	Curve.IsAligned(Dataset.Pairs, 3) is false
+	LearningCurve.IsAligned(Dataset.Pairs, 4)
+	LearningCurve.IsAligned(Dataset.Pairs, 3) is false
 	mutable matched = true
 	for data.inputs
 		if value.Length is not features
 			matched = false
 	matched
 Try(data Dataset, name Text, features Number, classes Number, epochs = Passes) Text
-	Curve.Try(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
-	Curve.Try(Dataset.Pairs, "Pairs", 3, 2, 0) is "Pairs lengths 4 4"
+	LearningCurve.Try(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
+	LearningCurve.Try(Dataset.Pairs, "Pairs", 3, 2, 0) is "Pairs lengths 4 4"
 	IsAligned(data, features) then Report(data, name, features, classes, epochs) else name + " lengths " + Lengths(data)
 Run
 	logger.Log(Report(Csv(File("NeuralNetworks/iris.csv").ReadLines).Classify(3), "Iris", 4, 3))

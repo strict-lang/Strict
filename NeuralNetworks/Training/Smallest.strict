@@ -3,26 +3,26 @@ constant Budget = 80
 constant Long = 500
 constant Repair = 40
 constant Margin = 1.5
-IsSeparated(model Network, targets Numbers) Boolean
+IsSeparated(model NeuralNetwork, targets Numbers) Boolean
 	Smallest.IsSeparated(Smallest.Hand(8), Xor.Targets)
-	Smallest.IsSeparated(Network.Single, Xor.Targets) is false
+	Smallest.IsSeparated(NeuralNetwork.Single, Xor.Targets) is false
 	mutable wrong = 0
 	for Xor.Inputs
 		output = model.Predict(value).First
 		if (targets(index) >= 0.5) is not (output >= 0.5)
 			wrong = wrong + 1
 	wrong is 0
-Hand(scale Number) Network
+Hand(scale Number) NeuralNetwork
 	Smallest.IsSeparated(Smallest.Hand(8), Xor.Targets)
 	Smallest.IsSeparated(Smallest.Hand(1), Xor.Targets) is false
 	mutable layers = List(Mutable(Layer))
 	layers.Add(Layer(((1, 1) * scale, (-1, -1) * scale), (-0.5, Margin) * scale))
 	layers.Add(Layer(List(Numbers) + ((1, 1) * scale), List(Number) + -Margin * scale))
-	Network(layers)
+	NeuralNetwork(layers)
 Decides(first Number, second Number, bias Number, targets Numbers) Boolean
 	Smallest.Decides(1, 1, -1, (0, 1, 1, 1))
 	Smallest.Decides(1, 1, -1, Xor.Targets) is false
-	IsSeparated(Network(List(Layer) + Layer(List(Numbers) + (first, second), List(Number) + bias)), targets)
+	IsSeparated(NeuralNetwork(List(Layer) + Layer(List(Numbers) + (first, second), List(Number) + bias)), targets)
 IsHalfPlane(targets Numbers) Boolean slow
 	Smallest.IsHalfPlane((0, 1, 1, 1))
 	Smallest.IsHalfPlane(Xor.Targets) is false
@@ -38,17 +38,17 @@ Wrap(targets Numbers) List(Numbers)
 	Smallest.Wrap((0, 1)).First is List(Number) + 0
 	for targets
 		List(Number) + value
-Tune(model Network, targets Numbers, steps Number, rate Number) Network
+Tune(model NeuralNetwork, targets Numbers, steps Number, rate Number) NeuralNetwork
 	Smallest.IsSeparated(Smallest.Tune(Smallest.Hand(4), Xor.Targets, 0, Rate), Xor.Targets)
 	mutable trained = model
 	wrapped = Wrap(targets)
 	for steps
 		trained = Descent(trained).Epoch(Xor.Inputs, wrapped, rate)
 	trained
-Fit(sizes Numbers, targets Numbers, steps Number, rate = Rate, seed = 1) Network slow
+Fit(sizes Numbers, targets Numbers, steps Number, rate = Rate, seed = 1) NeuralNetwork slow
 	Smallest.IsSeparated(Smallest.Fit((2, 1), (0, 1, 1, 1), Repair), (0, 1, 1, 1))
 	Smallest.IsSeparated(Smallest.Fit((2, 1), Xor.Targets, Repair), Xor.Targets) is false
-	Tune(Draw(PseudoRandom(seed)).Stack(sizes), targets, steps, rate)
+	Tune(RandomDraw(PseudoRandom(seed)).Stack(sizes), targets, steps, rate)
 Hits(targets Numbers, width Number, steps Number) Boolean slow
 	Smallest.Hits((0, 1, 1, 1), 0, Repair)
 	Smallest.Hits(Xor.Targets, 0, Repair) is false
@@ -81,7 +81,7 @@ Drop(values Numbers, unit Number) Numbers
 	for values
 		if index is not unit
 			value
-Narrow(model Network, unit Number) Network
+Narrow(model NeuralNetwork, unit Number) NeuralNetwork
 	Smallest.Narrow(Smallest.Hand(8), 0).layers.First.weights.Length is 1
 	Smallest.Narrow(Smallest.Hand(8), 0).layers.Last.weights.First.Length is 1
 	mutable built = List(Mutable(Layer))
@@ -90,13 +90,13 @@ Narrow(model Network, unit Number) Network
 			built.Add(Layer(Keep(value.weights, unit), Drop(value.biases, unit), value.activation))
 		else
 			built.Add(Layer(List(Numbers) + Drop(value.weights.First, unit), value.biases, value.activation))
-	Network(built)
+	NeuralNetwork(built)
 Linear(targets Numbers, fallback Number) Number slow
 	Smallest.Linear(Xor.Targets, 2) is 2
 	Smallest.Linear((0, 1, 1, 1), 4) is 0
-	IsSeparated(Tune(Draw(PseudoRandom(2)).Stack((2, 1)), targets, Repair, Rate), targets) then 0 else fallback
-Cut(model Network, targets Numbers, width Number) Number
-	Smallest.Cut(Network.Single, Xor.Targets, 2) is -1
+	IsSeparated(Tune(RandomDraw(PseudoRandom(2)).Stack((2, 1)), targets, Repair, Rate), targets) then 0 else fallback
+Cut(model NeuralNetwork, targets Numbers, width Number) Number
+	Smallest.Cut(NeuralNetwork.Single, Xor.Targets, 2) is -1
 	mutable current = model
 	mutable hidden = width
 	mutable working = IsSeparated(current, targets) then hidden else -1
@@ -110,7 +110,7 @@ Cut(model Network, targets Numbers, width Number) Number
 Shrunk(targets Numbers) Number native
 	Smallest.Shrunk((0, 1, 1, 1)) is 0
 	Smallest.Shrunk(Xor.Targets) is 2
-	Cut(Tune(Draw(PseudoRandom(1)).Stack((2, 6, 1)), targets, Budget, Rate), targets, 6)
+	Cut(Tune(RandomDraw(PseudoRandom(1)).Stack((2, 6, 1)), targets, Budget, Rate), targets, 6)
 Run
 	for ("Or", "And", "Nor", "Nand", "Xor")
 		targets = ((0, 1, 1, 1), (0, 0, 0, 1), (1, 0, 0, 0), (1, 1, 1, 0), Xor.Targets)(index)

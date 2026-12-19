@@ -3,7 +3,7 @@ constant Lines = ("$Sample A.Run line 2", "x", "$Sample A.Run line 2", "$Sample 
 constant Shown = 20
 constant Padding = 1000000
 Run(path Text, root Text) Number
-	Profile.Run("Missing.strict", ".") is 2
+	ProfileReport.Run("Missing.strict", ".") is 2
 	if File(path).Exists is false
 		return 2
 	mode = selection is "" then "unit" else (selection is "*" then "" else selection)
@@ -13,30 +13,30 @@ Run(path Text, root Text) Number
 		logger.Log(value)
 	result.exitCode
 Sample(path Text, root Text) Number
-	Profile.Sample("Missing.strict", ".") is 2
+	ProfileReport.Sample("Missing.strict", ".") is 2
 	if File(path).Exists is false
 		return 2
 	types = FileCompiler(true, selection).Compile(path, root, true)
 	types.Length is 0 then 1 else SlowTests.Total(Execute.Start(types, path, false, true, true).RunTests(types.First.Name))
 Report(lines Texts) Texts
-	Profile.Report(Lines).First is "3 ms sampled, slowest lines:"
-	Profile.Report(Lines).Slice(1, 2) is ("  66.7 % 2 ms A.Run line 2", "  33.3 % 1 ms A.Go line 5")
-	Profile.Report(Lines).Slice(3, 3) is ("slowest methods:", "  66.7 % 2 ms A.Run", "  33.3 % 1 ms A.Go")
+	ProfileReport.Report(Lines).First is "3 ms sampled, slowest lines:"
+	ProfileReport.Report(Lines).Slice(1, 2) is ("  66.7 % 2 ms A.Run line 2", "  33.3 % 1 ms A.Go line 5")
+	ProfileReport.Report(Lines).Slice(3, 3) is ("slowest methods:", "  66.7 % 2 ms A.Run", "  33.3 % 1 ms A.Go")
 	places = Places(lines)
 	header = places.Length + " ms sampled, slowest lines:"
 	(List(Text) + header) + Rank(places, places.Length) + "slowest methods:" + Rank(Methods(places), places.Length)
 Places(lines Texts) Texts
-	Profile.Places(Lines) is ("A.Run line 2", "A.Run line 2", "A.Go line 5")
+	ProfileReport.Places(Lines) is ("A.Run line 2", "A.Run line 2", "A.Go line 5")
 	for lines
 		if value.StartsWith("$Sample ")
 			value.Substring(8)
 Methods(places Texts) Texts
-	Profile.Methods(("A.Run line 2", "B.Go line 15")) is ("A.Run", "B.Go")
+	ProfileReport.Methods(("A.Run line 2", "B.Go line 15")) is ("A.Run", "B.Go")
 	for places
 		value.Substring(0, value.LastIndexOf(" line "))
 Rank(places Texts, total Number) Texts
-	Profile.Rank(("a", "b", "a"), 3) is ("  66.7 % 2 ms a", "  33.3 % 1 ms b")
-	Profile.Rank("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u".Split(","), 21).Length is Shown
+	ProfileReport.Rank(("a", "b", "a"), 3) is ("  66.7 % 2 ms a", "  33.3 % 1 ms b")
+	ProfileReport.Rank("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u".Split(","), 21).Length is Shown
 	mutable counts = Dictionary(Text, Number)
 	for places
 		counts(value) = (value is in counts then counts(value) else 0) + 1
@@ -47,7 +47,7 @@ Rank(places Texts, total Number) Texts
 		if index < Shown
 			Line(value, total)
 Line(ordered Text, total Number) Text
-	Profile.Line("1000002|a", 3) is "  66.7 % 2 ms a"
+	ProfileReport.Line("1000002|a", 3) is "  66.7 % 2 ms a"
 	separator = ordered.IndexOf("|")
 	count = (ordered.Substring(0, separator) to Number) - Padding
 	place = ordered.Substring(separator + 1, ordered.Length - separator - 1)

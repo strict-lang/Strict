@@ -1,9 +1,9 @@
 constant Generations = 200
 Run
-	logger.Log(Report("Planar arm", Reach.Planar, Generations))
-	logger.Log(Report("Franka arm", Reach.Franka, Generations))
-Report(name Text, reach Reach, generations Number) Text slow
-	ArmEvolution.Report("Planar arm", Reach.Planar, 1).StartsWith("Planar arm: joint angles (")
+	logger.Log(Report("Planar arm", ArmReach.Planar, Generations))
+	logger.Log(Report("Franka arm", ArmReach.Franka, Generations))
+Report(name Text, reach ArmReach, generations Number) Text slow
+	ArmEvolution.Report("Planar arm", ArmReach.Planar, 1).StartsWith("Planar arm: joint angles (")
 	started = Process.Elapsed
 	best = reach.Evolve(reach.Arms, generations)
 	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)

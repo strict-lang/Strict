@@ -9,35 +9,35 @@ Run
 	logger.Log("XOR error " + Xor.Error(best))
 	for Xor.Inputs
 		logger.Log(value to Text + " gives " + best.Predict(value).First)
-Networks List(Network)
+Networks List(NeuralNetwork)
 	Neuroevolution.Networks.Length is Population
 	for Population
-		Network.Random((2, 3, 1))
-Evolve(population List(Network), generations Number) Network
-	Xor.Error(Neuroevolution.Evolve(List(Network) + Network.Pair, 3)) is Xor.Error(Network.Pair)
+		NeuralNetwork.Random((2, 3, 1))
+Evolve(population List(NeuralNetwork), generations Number) NeuralNetwork
+	Xor.Error(Neuroevolution.Evolve(List(NeuralNetwork) + NeuralNetwork.Pair, 3)) is Xor.Error(NeuralNetwork.Pair)
 	mutable current = population
 	for generations
 		current = Next(current)
 	Best(current)
-Next(population List(Network)) List(Network) slow
+Next(population List(NeuralNetwork)) List(NeuralNetwork) slow
 	Neuroevolution.Next(Neuroevolution.Networks).Length is Population
-	mutable next = List(Network) + Best(population)
+	mutable next = List(NeuralNetwork) + Best(population)
 	for Range(1, population.Length)
 		next = next + Mutate(Tournament(population))
 	next
-Mutate(network Network) Network
-	Neuroevolution.Mutate(Network.Pair).layers.Length is 2
+Mutate(network NeuralNetwork) NeuralNetwork
+	Neuroevolution.Mutate(NeuralNetwork.Pair).layers.Length is 2
 	mutable layers = List(Mutable(Layer))
 	for network.layers
 		layers.Add(value.Mutated(Strength))
-	Network(layers)
-Tournament(population List(Network)) Network
-	Neuroevolution.Tournament(List(Network) + Network.Pair) is Network.Pair
+	NeuralNetwork(layers)
+Tournament(population List(NeuralNetwork)) NeuralNetwork
+	Neuroevolution.Tournament(List(NeuralNetwork) + NeuralNetwork.Pair) is NeuralNetwork.Pair
 	first = population(population.Length.Random.Floor)
 	second = population(population.Length.Random.Floor)
 	Xor.Error(first) < Xor.Error(second) then first else second
-Best(population List(Network)) Network
-	Xor.Error(Neuroevolution.Best((Network.Pair, Network.Single))) <= Xor.Error(Network.Pair)
+Best(population List(NeuralNetwork)) NeuralNetwork
+	Xor.Error(Neuroevolution.Best((NeuralNetwork.Pair, NeuralNetwork.Single))) <= Xor.Error(NeuralNetwork.Pair)
 	mutable best = population.First
 	for population
 		if Xor.Error(value) < Xor.Error(best)

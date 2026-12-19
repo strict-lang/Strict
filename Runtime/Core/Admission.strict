@@ -1,6 +1,6 @@
 constant hostShare = 2
 constant Gigabyte = 1073741824
-constant BigNeed = Need(minimumRam = 64 * Gigabyte, idealRam = 70 * Gigabyte, minimumVram = 10 * Gigabyte)
+constant BigNeed = ResourceNeed(minimumRam = 64 * Gigabyte, idealRam = 70 * Gigabyte, minimumVram = 10 * Gigabyte)
 constant SmallMachine = MachineView(freeRam = 20 * Gigabyte, freeVram = 4 * Gigabyte, totalRam = 32 * Gigabyte, totalVram = 24 * Gigabyte)
 constant heldMachine = MachineView(SmallMachine, totalRam = 128 * Gigabyte, idleRam = 40 * Gigabyte, idleVram = 18 * Gigabyte)
 constant Sample = Admission
@@ -10,17 +10,17 @@ constant refused = "refused"
 constant ramAnd = " RAM and "
 constant ofText = " of "
 constant vramText = " VRAM"
-Verdict(need Need, seen MachineView) Text
-	Sample.Verdict(Need.Tiny, MachineView.Wide) is refused
-	Sample.Verdict(Need.Small, MachineView.Wide) is "go"
-	Sample.Verdict(Need.Small, MachineView.Idle) is freeText
-	Sample.Verdict(Need.Small, MachineView.Tight) is refused
+Verdict(need ResourceNeed, seen MachineView) Text
+	Sample.Verdict(ResourceNeed.Tiny, MachineView.Wide) is refused
+	Sample.Verdict(ResourceNeed.Small, MachineView.Wide) is "go"
+	Sample.Verdict(ResourceNeed.Small, MachineView.Idle) is freeText
+	Sample.Verdict(ResourceNeed.Small, MachineView.Tight) is refused
 	Decide(need, seen)
-Decide(need Need, seen MachineView) Text
-	Sample.Decide(Need.Small, MachineView.Busy) is "wait"
-	Sample.Decide(Need.Small, MachineView.Room) is "go"
-	Sample.Decide(Need(Need.Tiny, mode = force), MachineView.Wide) is "go"
-	Sample.Decide(Need(minimumRam = 10, idealRam = 10, minimumVram = 4, idealVram = 20), MachineView.Wide) is "go"
+Decide(need ResourceNeed, seen MachineView) Text
+	Sample.Decide(ResourceNeed.Small, MachineView.Busy) is "wait"
+	Sample.Decide(ResourceNeed.Small, MachineView.Room) is "go"
+	Sample.Decide(ResourceNeed(ResourceNeed.Tiny, mode = force), MachineView.Wide) is "go"
+	Sample.Decide(ResourceNeed(minimumRam = 10, idealRam = 10, minimumVram = 4, idealVram = 20), MachineView.Wide) is "go"
 	if IsTiny(need, seen) and need.mode is not force
 		return refused
 	if Fits(need, seen.freeRam, seen.freeVram)
@@ -28,28 +28,28 @@ Decide(need Need, seen MachineView) Text
 	if Fits(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
 		return freeText
 	FitsMinimum(need, seen.freeRam, seen.freeVram) then "go" else DecideStream(need, seen)
-DecideStream(need Need, seen MachineView) Text
-	Sample.DecideStream(Need.Small, MachineView.Busy) is "wait"
-	Sample.DecideStream(Need.Small, MachineView.Idle) is freeText
-	Sample.DecideStream(Need.Small, MachineView.Tight) is refused
+DecideStream(need ResourceNeed, seen MachineView) Text
+	Sample.DecideStream(ResourceNeed.Small, MachineView.Busy) is "wait"
+	Sample.DecideStream(ResourceNeed.Small, MachineView.Idle) is freeText
+	Sample.DecideStream(ResourceNeed.Small, MachineView.Tight) is refused
 	if seen.isBusy
 		return "wait"
 	if FitsMinimum(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
 		return freeText
 	need.mode is force then "go" else refused
-Fits(need Need, ram Number, vram Number) Boolean
-	Sample.Fits(Need.Small, 4, 2)
-	Sample.Fits(Need.Small, 2, 2) is false
+Fits(need ResourceNeed, ram Number, vram Number) Boolean
+	Sample.Fits(ResourceNeed.Small, 4, 2)
+	Sample.Fits(ResourceNeed.Small, 2, 2) is false
 	ram >= need.Ram and vram >= need.Vram
-FitsMinimum(need Need, ram Number, vram Number) Boolean
-	Sample.FitsMinimum(Need(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 2)
-	Sample.FitsMinimum(Need(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 1) is false
+FitsMinimum(need ResourceNeed, ram Number, vram Number) Boolean
+	Sample.FitsMinimum(ResourceNeed(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 2)
+	Sample.FitsMinimum(ResourceNeed(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 1) is false
 	minRam = need.minimumRam > 0 then need.minimumRam else need.Ram
 	minVram = need.minimumVram > 0 then need.minimumVram else need.Vram
 	ram >= minRam and vram >= minVram
-IsTiny(need Need, seen MachineView) Boolean
-	Sample.IsTiny(Need.Tiny, MachineView.Wide)
-	Sample.IsTiny(Need.Small, MachineView.Wide) is false
+IsTiny(need ResourceNeed, seen MachineView) Boolean
+	Sample.IsTiny(ResourceNeed.Tiny, MachineView.Wide)
+	Sample.IsTiny(ResourceNeed.Small, MachineView.Wide) is false
 	ram = seen.totalRam > 0 and seen.totalRam < need.minimumRam
 	vram = seen.totalVram > 0 and seen.totalVram < need.minimumVram
 	ram or vram
@@ -57,7 +57,7 @@ Usable(total Number, share Number) Number
 	Sample.Usable(16, hostShare) is 8
 	Sample.Usable(0, hostShare) is 0
 	total - total / share
-Reason(need Need, seen MachineView) Text
+Reason(need ResourceNeed, seen MachineView) Text
 	Sample.Reason(BigNeed, SmallMachine).StartsWith("this machine has 32 GB RAM and 24 GB VRAM")
 	Sample.Reason(BigNeed, heldMachine).StartsWith("it needs 70 GB RAM and 10 GB VRAM, 20 GB of 128 GB RAM and 4 GB")
 	Sample.Reason(BigNeed, heldMachine).EndsWith(", idle backends could free 40 GB RAM and 18 GB VRAM")
@@ -70,7 +70,7 @@ Reason(need Need, seen MachineView) Text
 	idle = ", idle backends could free " + FormatSize(seen.idleRam) + ramAnd + FormatSize(seen.idleVram) + vramText
 	text = needs + free + FormatSize(seen.totalVram) + " VRAM are free"
 	seen.idleRam > 0 or seen.idleVram > 0 then text + idle else text
-Undersize(need Need, seen MachineView) Text
+Undersize(need ResourceNeed, seen MachineView) Text
 	Sample.Undersize(BigNeed, SmallMachine).EndsWith(" VRAM, it needs at least 64 GB RAM and 10 GB VRAM")
 	total = "this machine has " + FormatSize(seen.totalRam) + ramAnd + FormatSize(seen.totalVram) + vramText
 	total + ", it needs at least " + FormatSize(need.minimumRam) + ramAnd + FormatSize(need.minimumVram) + vramText

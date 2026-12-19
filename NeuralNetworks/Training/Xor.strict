@@ -1,8 +1,8 @@
 constant Inputs = ((0, 0), (0, 1), (1, 0), (1, 1))
 constant Targets = (0, 1, 1, 0)
-constant Epoch = Descent(Network.Pair).Epoch(Inputs, Smallest.Wrap(Targets), 1)
+constant Epoch = Descent(NeuralNetwork.Pair).Epoch(Inputs, Smallest.Wrap(Targets), 1)
 Run
-	untrained = Draw(PseudoRandom(1)).Stack((2, 3, 1))
+	untrained = RandomDraw(PseudoRandom(1)).Stack((2, 3, 1))
 	started = Process.Elapsed
 	network = Train(untrained, Smallest.Long, Smallest.Rate)
 	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
@@ -11,16 +11,16 @@ Run
 		logger.Log(value to Text + " gives " + network.Predict(value).First)
 	logger.Log("separated " + Smallest.IsSeparated(network, Targets) + " after " + Smallest.Long + " steps")
 	logger.Log("exists " + (Smallest.Sought(Targets) to Text))
-Train(network Network, steps Number, rate = 1) Network slow
-	Xor.Train(Network.Pair, 1, 1).layers.Last.weights is Epoch.layers.Last.weights
-	Xor.Error(Xor.Train(Network.Pair, 4, 1)) < Xor.Error(Network.Pair)
+Train(network NeuralNetwork, steps Number, rate = 1) NeuralNetwork slow
+	Xor.Train(NeuralNetwork.Pair, 1, 1).layers.Last.weights is Epoch.layers.Last.weights
+	Xor.Error(Xor.Train(NeuralNetwork.Pair, 4, 1)) < Xor.Error(NeuralNetwork.Pair)
 	mutable trained = network
 	wrapped = Smallest.Wrap(Targets)
 	for steps
 		trained = Descent(trained).Epoch(Inputs, wrapped, rate)
 	trained
-Error(network Network) Number
-	Xor.Error(Network.Pair) > 0
+Error(network NeuralNetwork) Number
+	Xor.Error(NeuralNetwork.Pair) > 0
 	mutable error = 0
 	for Inputs
 		difference = network.Difference(network.Predict(value), List(Number) + Targets(index))

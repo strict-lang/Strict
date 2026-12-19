@@ -1,12 +1,12 @@
 has arm Arm
 has target Numbers
-constant Planar = Reach(Arm.Planar, (0.4, 0.5, 0))
-constant Franka = Reach(Arm.Franka, (0.01, 0.7, 0.28))
+constant Planar = ArmReach(Arm.Planar, (0.4, 0.5, 0))
+constant Franka = ArmReach(Arm.Franka, (0.01, 0.7, 0.28))
 constant Population = 40
 constant mutationRate = 0.2
 Distance(angles Numbers) Number
 	Planar.Distance((0, 0)) is 0.6403124237432849
-	difference = Network.Difference(arm.Extend(angles), target)
+	difference = NeuralNetwork.Difference(arm.Extend(angles), target)
 	Batch.Dot(difference, 0, difference, 0).SquareRoot
 Arms List(Numbers)
 	Planar.Arms.Length is Population

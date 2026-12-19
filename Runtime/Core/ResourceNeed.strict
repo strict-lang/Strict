@@ -1,0 +1,27 @@
+has job = ""
+has label = ""
+has minimumRam = 0
+has idealRam = 0
+has minimumVram = 0
+has idealVram = 0
+has threads = 0
+has mode = "wait"
+constant Tiny = ResourceNeed(minimumRam = 32, minimumVram = 8)
+constant Small = ResourceNeed(minimumRam = 4, minimumVram = 2)
+Ram Number
+	ResourceNeed.Small.Ram is 4
+	ResourceNeed(minimumRam = 2, idealRam = 4).Ram is 4
+	idealRam > 0 then idealRam else minimumRam
+Vram Number
+	ResourceNeed.Small.Vram is 2
+	ResourceNeed(minimumVram = 2, idealVram = 4).Vram is 4
+	idealVram > 0 then idealVram else minimumVram
+Parsed(words Texts) ResourceNeed
+	ResourceNeed.Parsed(("need", "job", "label", "4", "8", "2", "4", "0", "wait")).minimumRam is 4
+	ResourceNeed.Parsed("need").job is ""
+	if words.Length < 9
+		return ResourceNeed
+	ram = (words(3) to Number, words(4) to Number)
+	vram = (words(5) to Number, words(6) to Number)
+	made = ResourceNeed(job = words(1), label = words(2), minimumRam = ram(0), idealRam = ram(1))
+	ResourceNeed(made, minimumVram = vram(0), idealVram = vram(1), threads = words(7) to Number, mode = words(8))

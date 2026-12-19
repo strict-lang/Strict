@@ -199,7 +199,7 @@ Test(text Text) Text slow
 	Trial(text).Ran
 Trace(request TestRequest, rest Texts) Number slow
 	trace = ValueTrace(request.Selection)
-	profile = Profile(request.Selection)
+	profile = ProfileReport(request.Selection)
 	if request.Option is in (profileText, sampled)
 		return request.Option is profileText then profile.Run(rest(0), rest(1)) else profile.Sample(rest(0), rest(1))
 	request.Option is values then trace.Run(rest(0), rest(1)) else trace.Trace(rest(0), rest(1))

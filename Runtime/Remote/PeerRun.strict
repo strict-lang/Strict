@@ -9,4 +9,4 @@ AnswerWords(words Texts, seen MachineView) Text
 	PeerRun.AnswerWords("hello", MachineView.Wide) is "ok"
 	if words.Length > 0 and words(0) is "run"
 		return Start(words)
-	words.Length > 0 and words(0) is "fit" then Admission.Verdict(Need.Parsed(words), seen) else "ok"
+	words.Length > 0 and words(0) is "fit" then Admission.Verdict(ResourceNeed.Parsed(words), seen) else "ok"

@@ -43,7 +43,7 @@ Trained(inputs List(Numbers), targets List(Numbers), rate Number) Recurrent
 OutputDeltas(layer Layer, states List(Numbers), targets List(Numbers)) List(Numbers)
 	Recurrent.OutputDeltas(Tiny.output, (Zero, Zero), List(Numbers) + Zero) is List(Numbers) + (List(Number) + 0.5)
 	for Range(1, states.Length)
-		Network.Difference(layer.Forward(states(value)), targets(value - 1))
+		NeuralNetwork.Difference(layer.Forward(states(value)), targets(value - 1))
 HiddenDeltas(states List(Numbers), outputs List(Numbers)) List(Numbers)
 	Tiny.HiddenDeltas((Zero, List(Number) + 0.5), List(Numbers) + Zero) is List(Numbers) + Zero
 	mutable future = Layer.Halves.Zeros(recurrent.weights.Length)

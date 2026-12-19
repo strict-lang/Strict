@@ -24097,7 +24097,7 @@
   // kernel loops with at least 1/64 of the GPU minimum open the GPU once the work they did on the CPU adds up to 16 times
   // the minimum (about what opening it costs), in a thread (strict_gpu_spawn per platform) that loads the PTX, the state
   // stays 3 (warming) until then; a short program never opens it (strict.exe 276 to 41 MB peak memory and 0.8 to 0.5 s CPU
-  // for a 0.5 s test without the GPU), without Gpu.Require a first loop that is already big opens it itself (~149 ms)
+  // for a 0.5 s test without the GPU), without GpuRequirement.Require a first loop that is already big opens it itself (~149 ms)
   llvm.mlir.global internal @strict_gpu_near_work(0 : i64) : i64
   llvm.mlir.global internal @strict_gpu_warm_ptx(0 : i64) : i64
   llvm.mlir.global internal constant @strict_gpu_warm_switch("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00STRICT_GPU_WARM\00") : !llvm.array<32 x i8>
@@ -25099,10 +25099,10 @@
   llvm.mlir.global internal constant @strict_gpu_cpu_format("\1D\00\00\00\00\00\00\00\1D\00\00\00\00\00\00\00%s, GPU loops run on the CPU\0A\00") : !llvm.array<46 x i8>
   // web pages set it to 0 (NativeBuild.Released): their loops run through WGSL, no native driver is ever opened
   llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64) : i64
-  // Gpu.Require(purpose): the purpose (copied out of the collected heap) of a program that must not run its GPU
+  // GpuRequirement.Require(purpose): the purpose (copied out of the collected heap) of a program that must not run its GPU
   // loops on the CPU, any CPU fallback then ends it with GpuRequired, STRICT_GPU=cpu runs it on the CPU anyway
   llvm.mlir.global internal @strict_gpu_purpose(0 : i64) : i64
-  // with STRICT_GPU=0 Gpu.Require returns this Error instead of ending the program, a test run goes on with its other tests
+  // with STRICT_GPU=0 GpuRequirement.Require returns this Error instead of ending the program, a test run goes on with its other tests
   llvm.mlir.global internal constant @strict_gpu_off_error("\2B\00\00\00\00\00\00\00\2B\00\00\00\00\00\00\00GpuRequired: STRICT_GPU=0 turns the GPU off\00") : !llvm.array<60 x i8>
   llvm.mlir.global internal constant @strict_gpu_purpose_format("\C2\00\00\00\00\00\00\00\C2\00\00\00\00\00\00\00Error: GpuRequired: %s needs the GPU, but the GPU check failed because %s. This code should not run on the CPU (it would be hundreds of times slower). Set STRICT_GPU=cpu to run it there anyway.\0A\00") : !llvm.array<211 x i8>
   llvm.mlir.global internal constant @strict_gpu_unloaded_format("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00Error: %s\0A\00") : !llvm.array<27 x i8>
