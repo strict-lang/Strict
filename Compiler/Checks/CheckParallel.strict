@@ -57,6 +57,10 @@ constant driverParts = (
 	"n+=e.th32OwnerProcessID==GetCurrentProcessId();CloseHandle(s);return n;}",
 	"int main(int c,char**v){if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
 	"size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}",
+	"if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;",
+	"_putenv_s(\"STRICT_THREADS\",\"20\");pub_e=CreateEventA(0,1,1,0);int idle=0,n=own_threads();",
+	"test_parallel(spin,&idle,100);int first=own_threads()-n;test_parallel(spin,&idle,20000);",
+	"int all=own_threads()-n;printf(\"%d %d\\n\",first,all);return first>15||all<19;}",
 	"if(c>1&&v[1][0]=='u')return test_put_card(&c)!=1;if(c>1&&v[1][0]=='b'){i64 b=test_copies(&c);",
 	"return b>0&&b<(200<<20)?0:1;}",
 	"if(c>1&&v[1][0]=='o'){pub_e=CreateEventA(0,1,1,0);return test_owned(&c)!=0;",
@@ -212,14 +216,8 @@ DriverTail Text
 	out = out + "snprintf(ql[i],512,\"/c (echo %%STRICT_THREADS%%)> %s/quick%d.txt\",v[2],i);}"
 	out = out + "pub_e=CreateEventA(0,1,1,0);ret_e=pub_e;int idle=0;test_parallel(batches,&idle,3);return 0;}"
 	out = out + "if(c>1&&v[1][0]=='g')return test_pool_gpu()!=-1;"
-	out = out + ("if(c>1&&v[1][0]=='s')return test_scan_invalidation(&c)!=0;\n" + DriverThreads + DriverMid)
+	out = out + ("if(c>1&&v[1][0]=='s')return test_scan_invalidation(&c)!=0;\n" + DriverMid)
 	Text.Combine(out, "\n")
-DriverThreads Text
-	constant started = "if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;"
-	constant few = "_putenv_s(\"STRICT_THREADS\",\"20\");pub_e=CreateEventA(0,1,1,0);int idle=0,n=own_threads();"
-	constant short = "test_parallel(spin,&idle,100);int first=own_threads()-n;test_parallel(spin,&idle,20000);"
-	constant long = "int all=own_threads()-n;printf(\"%d %d\\n\",first,all);return first>15||all<19;}\n"
-	started + few + short + long
 DriverMid Text
 	constant reused = "if(c>1&&v[1][0]=='r')return test_reused_counts(&c,v[1][1]=='s')!=11;"
 	constant wide = "if(c>1&&v[1][0]=='w'){_putenv_s(\"STRICT_THREADS\",v[2]);pub_e=CreateEventA(0,1,1,0);int idle=0;"

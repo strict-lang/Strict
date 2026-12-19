@@ -65,7 +65,7 @@ constant handParts = (
 	"\tlet made = Filled(300, index)\n\t\tmutable chk = Plain.Validated(made)\n",
 	"\t\tchk = Filled(300, index + 1)\n\t\ttotal = total + made(5) + chk(5)\n\tlogger.Log(\"total \" + total)"
 )
-constant churnSrc = "Sums(count Number) Numbers\n\tChurning(Logger).Sums(2).Length is 2\n\tfor count\n\t\tFilled(50000 + index, index).Sum\nRun\n\tmutable total = 0\n\tfor 50\n\t\ttotal = total + Sums(2000).Sum\n\tlogger.Log(\"total \" + total)"
+constant churnSrc = "Sums(count Number) Numbers\n\tChurning(Logger).Sums(2).Length is 2\n\tfor count\n\t\tFilled(50000, index).Sum\nRun\n\tmutable total = 0\n\tfor 50\n\t\ttotal = total + Sums(2000).Sum\n\tlogger.Log(\"total \" + total)"
 constant collection = "Collection: "
 constant item = "ITEM"
 constant two = "TWO"
