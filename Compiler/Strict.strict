@@ -53,7 +53,7 @@ Serve(resident Resident) slow
 	server = resident.Opened
 	if server is Error
 		return server
-	built = BinarySources.Identify(Resident.OwnExecutable) + File(Resident.OwnExecutable).Modified
+	built = ServerFamily.Identify(Resident.OwnExecutable)
 	mutable socket = resident.Accept(server, built)
 	mutable cache = AnswerCache
 	for as long as socket is not Error

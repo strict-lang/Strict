@@ -7,6 +7,7 @@ constant Counted = CrossChanges(("A", "B"), (Calling, Counting))
 constant Sample = CrossChanges(("A", "B"), (Calling, Reading))
 constant Marked = (Scope(List(Text) + "Go changes", List(Text) + "changes"), KnownTypes.NoMembers)
 constant Chained = CrossChanges(("A", "B", "C"), (Calling, TypeShape(("mutable c C", "Go Number", "\tc.Go")), Reading))
+constant Linked = CrossChanges(("C", "B", "A"), (TypeShape("constant Wide = B.Width"), TypeShape("constant Width = (", "\tA.Width, 1)"), Reading))
 constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
 Settle(parameters List(Scope)) List(Scope)
@@ -65,3 +66,18 @@ Overloads(types KnownTypes) List(Scope)
 	CrossChanges(List(Text), List(TypeShape)).Overloads(ResolveCheck.Counting.types).Length is 0
 	for shapes
 		ResolveCheck.OverloadedMembers(types, shapes, types.members(index).types, types.parameters(index))
+Spread(changed Texts) Texts
+	Linked.Spread(List(Text) + "A") is ("A", "B", "C")
+	Linked.Spread(List(Text) + "C") is ("C")
+	mutable next = changed
+	for names
+		if value is not in next and HasAny(ConstantLines(shapes(index).lines).Unindented, next)
+			next = next + value
+	next.Length is changed.Length then changed else Spread(next)
+HasAny(lines Texts, targets Texts) Boolean
+	CrossChanges.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
+	CrossChanges.HasAny(List(Text) + "x + 1", List(Text) + "Mock") is false
+	for lines
+		if Changes.Mentions(value, targets)
+			return true
+	false

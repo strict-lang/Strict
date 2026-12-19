@@ -11,13 +11,16 @@ constant StampExtension = ".stamp"
 constant unrecorded = ChunkStamps.StampFor(TypeEntry.FormatVersion, (BinarySources.CompilerStamp, ChunkStamps.Settings))
 constant probe = "obj/output/ChunkStamps"
 constant supplyFile = probe + "/ChunkSupply.strict"
+constant namedFile = probe + "/ChunkNamed.strict"
 constant userFile = probe + "/ChunkUser.strict"
 constant Outputs = (probe + "/Tests.test-0.strictbinary", probe + "/Tests.test-1.strictbinary")
 constant started = probe + "/Tests.test-1.strictbinary.stamp"
 constant many = ("a", "b", "c", "d", "e", "f", "g", "h", "i")
 constant pairs = (("a", "c"), List(Text) + "b")
 constant Chunks = (List(Text) + userFile, List(Text) + supplyFile)
-constant isReady = Directory.Create(probe) is not Error and File(userFile).Write("Use Number\n\t1") is not Error
+constant limitText = "constant Limit = "
+constant isNaming = isReady and File(supplyFile).Write("mutable count Number\nGo Number\n\tChunkNamed.Limit") is not Error
+constant isReady = Directory.Create(probe) is not Error and File(userFile).Write("Use Number\n\tChunkSupply(1).Go") is not Error
 constant supplyEntry = TypeEntry("Strict/ChunkSupply", List(MemberEntry), List(MethodEntry) + MethodEntry.HelloRun)
 constant userTypes = (TypeEntry(supplyEntry, Name = "Strict/ChunkUser"), supplyEntry)
 constant listed = userTypes + TypeEntry(supplyEntry, Name = "Strict/List(ChunkSupplys)")
@@ -39,6 +42,9 @@ Compare(outputs Texts, chunks List(Texts), stamp Number) Texts slow
 	Sample.Compare(List(Text) + Outputs(0), List(Texts) + Chunks(0), 7) is (Stale)
 	Sample.IsSupplied("\tcount = 2\n\t22") and Sample.Compare(Outputs, Chunks, 7) is (Stale, Stale)
 	Sample.IsSupplied("\t1\nMore Number\n\t2") and Sample.Compare(Outputs, Chunks, 7) is (Stale, Stale)
+	isNaming and File(namedFile).Write(limitText + 2) is not Error and Sample.IsFilled(userTypes)
+	File(namedFile).Write(limitText + "2\nGo Number\n\t3") is not Error and Sample.Compare(Outputs, Chunks, 7) is ("", "")
+	File(namedFile).Write(limitText + 4) is not Error and Sample.Compare(Outputs, Chunks, 7) is (Stale, Stale)
 	stored = Read(outputs)
 	current = Measure(stored)
 	mutable files = List(Mutable(Text))
@@ -96,11 +102,12 @@ Measure(stored List(Texts)) Dictionary(Text, Text) slow
 	current
 Track(paths Texts) Texts slow
 	Sample.Track(List(Text) + userFile).First is "" + BinarySources.Track(userFile)
-	Sample.IsSupplied("\t1") and Sample.Track((probe + "/*", "")).First is supplyFile + Separator + userFile
+	Sample.IsSupplied("\t1") and File(namedFile).Write(limitText + 2) is not Error
+	Sample.Track((probe + "/*", "")).First is Text.Combine((namedFile, supplyFile, userFile), Separator)
 	for paths
 		isFolder = value.EndsWith("/*")
 		files = isFolder then Directory.Files(value.Substring(0, value.Length - 2), "*.strict").Sorted else List(Text)
-		isFolder then Text.Combine(files, Separator) else "" + BinarySources.Track(value)
+		isFolder then Text.Combine(files, Separator) else "" + BinarySources.Track(value.Replace(ChangedTypes.Marked, ""))
 Change(lines Texts, current Dictionary(Text, Text), mains Dictionary(Text, Boolean)) Text slow
 	constant aged = ("k", "1", "9", "a.strict")
 	Sample.Change(aged, Dictionary(("a.strict", "1")), Dictionary(Text, Boolean)) is ""
@@ -110,17 +117,23 @@ Change(lines Texts, current Dictionary(Text, Text), mains Dictionary(Text, Boole
 		path = lines(value * 3 + 3)
 		if current(path) is not lines(value * 3 + 1)
 			sign = lines(value * 3 + 2)
-			if sign is "" or path is not in mains or sign is not Sign(path)
+			isMain = path is in mains
+			if sign is "" or isMain is false and path.EndsWith(ChangedTypes.Marked) is false or sign is not Sign(path)
 				return Stale
-			changed = changed + path
+			changed = isMain then changed + path else changed
 	Text.Combine(changed, Separator)
 Sign(path Text) Text slow
 	Sample.Sign(probe + "/Missing.strict") is ""
 	Sample.IsSupplied("\t1") and Sample.Sign(supplyFile).Length > 5
+	File(namedFile).Write(limitText + 2) is not Error
+	Sample.Sign(namedFile + ChangedTypes.Marked) is HashCode(limitText + 2) to Text
+	if path.EndsWith(ChangedTypes.Marked)
+		return HashCode(Text.Combine(ChangedTypes.MemberLines(path.Replace(ChangedTypes.Marked, "")), "\n")) to Text
 	path.EndsWith(strictExtension) and File(path).Exists then LinkSignature.SigHash(path) to Text else ""
 Write(output Text, paths Texts, types List(TypeEntry), stamp Number) slow
 	Sample.Write(probe + "/Alone.strictbinary", List(Text) + userFile, List(TypeEntry), 7) is not Error
 	File(probe + "/Alone.strictbinary.stamp").ReadLines.First is Sample.Key(List(Text) + userFile, 7)
+	Sample.IsSupplied("\t2") and Sample.IsFilled(userTypes)
 	File(started).Write("") is not Error and Sample.IsSupplied("\t1")
 	Sample.Write(Outputs(1), Chunks(1), userTypes, 7) is Error("ChangedWhileCompiling: " + supplyFile)
 	File(started).ReadText is ""
@@ -129,7 +142,7 @@ Write(output Text, paths Texts, types List(TypeEntry), stamp Number) slow
 		inputs.Add(Path(value).PathOnly.text + "/*")
 	for types
 		inputs.Add(TypeSource(value).Locate(Path(paths.First).PathOnly.text))
-	unique = Settle(output, inputs.Unique)
+	unique = Settle(output, ChangedTypes.Support(inputs.Unique, paths, root))
 	values = Track(unique)
 	signs = Signs(unique, types)
 	mutable lines = List(Mutable(Text)) + Key(paths, stamp)
@@ -144,7 +157,7 @@ Settle(output Text, paths Texts) Texts slow
 		return paths
 	start = file.Modified
 	for paths
-		if File(value.Replace("/*", "")).Modified >= start
+		if File(value.Replace("/*", "").Replace(ChangedTypes.Marked, "")).Modified >= start
 			return Error("ChangedWhileCompiling: " + value)
 	paths
 Signs(paths Texts, types List(TypeEntry)) Texts slow

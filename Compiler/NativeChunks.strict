@@ -215,8 +215,10 @@ Decode(entries List(ZipEntry), count Number, byName = NativeFolder.NoTypes, rene
 	types.Length < count then List(TypeEntry) else types
 Update(type TypeEntry, renewed Dictionary(Text, TypeEntry), isMain Boolean) TypeEntry
 	NativeChunks.Update(NativeFolder.Initializing, NativeFolder.NoTypes, true) is NativeFolder.Initializing
-	NativeChunks.Update(NativeFolder.Initializing, FolderBuild.CountedMap, true) is NativeFolder.Counting
+	NativeChunks.Update(NativeFolder.Counting, FolderBuild.CountedMap, true) is NativeFolder.Counting
+	NativeChunks.Update(NativeFolder.Initializing, FolderBuild.CountedMap, true).Name is ""
 	NativeChunks.Update(NativeFolder.Initializing, FolderBuild.CountedMap, false).Name is ""
 	if type.Name is not in renewed
 		return type
-	isMain then renewed(type.Name) else BuildProfile.Pick(renewed, type.Name, 0, BinaryLinks.User.CollectNames(type))
+	picked = BuildProfile.Pick(renewed, type.Name, 0, BinaryLinks.User.CollectNames(type))
+	isMain and picked.Name is not "" then renewed(type.Name) else picked

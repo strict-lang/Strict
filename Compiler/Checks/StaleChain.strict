@@ -1,0 +1,114 @@
+has seed Number
+has kinds Numbers
+has amounts Numbers
+constant Count = 5
+constant KindCount = 10
+constant Sample = StaleChain(1, (0, 1, 2, 3, 8), (1, 2, 3, 4, 6))
+constant Prefix = "Chain"
+constant letters = ("A", "B", "C", "D", "E")
+constant primes = (7919, 104729, 48271, 2147483647)
+constant changedAt = 20
+constant changedKind = 21
+constant skippedBase = 30
+constant plus = " + "
+constant quote = "\""
+constant levelText = "constant Level = "
+constant levelMethod = "Level Number\n\t"
+Of(start Number) StaleChain
+	StaleChain.Of(3).kinds.Length is Count and StaleChain.Of(3) is StaleChain.Of(3)
+	StaleChain.Of(3) is not StaleChain.Of(4)
+	mutable rolled = List(Mutable(Number))
+	mutable added = List(Mutable(Number))
+	for Count
+		rolled.Add(Roll(start, index) % KindCount)
+		added.Add(Roll(start, index + Count) % 9 + 1)
+	StaleChain(start, rolled, added)
+Roll(start Number, at Number) Number
+	StaleChain.Roll(1, 2) is StaleChain.Roll(1, 2) and StaleChain.Roll(1, 2) is not StaleChain.Roll(2, 1)
+	(((start * primes(0) + at * primes(1) + 1) * primes(2)) % primes(3) / 16).Floor
+Change(step Number) StaleChain
+	Sample.Change(1) is not Sample and Sample.Change(1).seed is 1
+	at = Roll(seed + step, changedAt) % Count
+	isKind = Roll(seed + step, changedKind) % 4 is 0
+	mutable nextKinds = kinds
+	mutable nextAmounts = amounts
+	if isKind
+		nextKinds(at) = (kinds(at) + 1) % KindCount
+	else
+		nextAmounts(at) = amounts(at) % 9 + 1
+	StaleChain(seed, nextKinds, nextAmounts)
+Name(position Number) Text
+	Sample.Name(0) is "ChainB" and Sample.Name(1) is "ChainE"
+	Prefix + letters((position * 3 + seed) % Count)
+Base(position Number) Number
+	Sample.Base(0) is -1 and Sample.Base(1) is 0
+	position - 1 - (position > 1 and Roll(seed, position + skippedBase) % 3 is 0 then 1 else 0)
+Level(position Number) Number
+	Sample.Level(0) is 2 and Sample.Level(1) is 4
+	(position is 0 then 1 else Level(Base(position))) + amounts(position)
+Item(position Number) Text
+	Sample.Item(0) is "1" and Sample.Item(1) is "\"2\""
+	if position > 0 and kinds(position) % 3 is 0
+		return Item(Base(position))
+	amounts(position) % 2 is 0 then quote + amounts(position) + quote else amounts(position) to Text
+Double(position Number) Text
+	Sample.Double(0) is "none" and Sample.Double(1) is "2"
+	if position is 0
+		return "none"
+	item = Item(Base(position))
+	bare = item.Replace(quote, "")
+	item.StartsWith(quote) then bare + bare else "" + (bare to Number) * 2
+Result(position Number) Text
+	Sample.Result(0) is "2 none" and Sample.Result(1) is "4 2"
+	Level(position) + " " + Double(position)
+Lines(position Number) Text
+	Sample.Lines(1).StartsWith("constant Level = ChainB.Level + 2\nconstant Item = \"2\"\nTwice Text\n")
+	Sample.Lines(1).EndsWith("\n\tdoubled = ChainB.Item + ChainB.Item\n\t\"\" + doubled")
+	named = position is 0 then "" else Name(Base(position))
+	used = named + ".Item"
+	item = position > 0 and kinds(position) % 3 is 0 then used else Item(position)
+	twice = position is 0 then "\"none\"" else "doubled = " + used + plus + used + "\n\t\"\" + doubled"
+	first = position is 0 then "1" else named + ".Level"
+	parts = Define(kinds(position), first, amounts(position) to Text).Split("|")
+	methods = parts.Length > 1 then parts.Last + "\n" else ""
+	parts.First + "constant Item = " + item + "\n" + methods + "Twice Text\n\t" + twice
+Define(kind Number, first Text, added Text) Text
+	Sample.Define(0, "A.Level", "2") is "constant Level = A.Level + 2\n"
+	Sample.Define(9, "A.Level", "2").StartsWith("has size = A.Level + 2\n|")
+	Sample.Define(4, "A", "2").StartsWith("has size Number = A")
+	Sample.Define(5, "A.Level", "2") is "|Level Number\n\tA.Level + 2"
+	sum = first + plus + added
+	if kind is 3
+		return "constant Levels = (" + first + ", " + added + ")\n" + levelText + "Levels.First + Levels.Last\n"
+	if kind is in (4, 9)
+		return "has size " + (kind is 4 then "Number " else "") + "= " + sum + "\n|" + levelMethod + "size"
+	kind > 5 then DefineCalled(kind, first, added) else kind is 5 then "|" + levelMethod + sum else levelText + sum + "\n"
+DefineCalled(kind Number, first Text, added Text) Text
+	Sample.DefineCalled(7, "A.Level", "2") is "constant Level = Compute\n|Compute Number\n\tA.Level + 2"
+	sum = first + plus + added
+	if kind is 6
+		return "|" + levelMethod + "Plus(" + added + ")\nPlus(base Number, more = " + first + ") Number\n\tbase + more"
+	if kind is 7
+		return levelText + "Compute\n|Compute Number\n\t" + sum
+	"constant Named = \"a\" + (" + sum + ")\n|" + levelMethod + "Named.Substring(1) to Number"
+Write(folder Text, expected StaleChain) slow
+	Directory.Create("obj/output/StaleChain") is not Error and Sample.Write("obj/output/StaleChain", Sample) is not Error
+	File("obj/output/StaleChain/ChainB.strict").ReadText.IndexOf("ChainB.Checked is \"2 none\"") > 0
+	for Count
+		test = Name(index) + ".Checked is " + quote + expected.Result(index) + quote
+		file = File(folder + "/" + Name(index) + ".strict")
+		text = Lines(index) + "\nChecked Text\n\t" + test + "\n\tLevel + \" \" + Twice"
+		if file.Exists is false or file.ReadText is not text
+			file.Write(text)
+Printed Text
+	Sample.Printed.StartsWith(Sample.Result(1) + ", " + Sample.Result(3) + ", ")
+	mutable printed = ""
+	for Count
+		printed = printed + (index is 0 then "" else ", ") + Result((index * 2 + seed) % Count)
+	printed
+CountChanged(next StaleChain) Number
+	Sample.CountChanged(Sample) is 0
+	mutable changed = 0
+	for Count
+		changed = changed + (Result(index) is next.Result(index) then 0 else 1)
+	changed

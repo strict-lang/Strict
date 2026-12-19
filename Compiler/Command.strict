@@ -46,6 +46,8 @@ Clean(rest Texts) Texts slow
 	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text
 	target = folder is "" then "." else folder
 	logger.Log("Removed " + Folders.Clean(target) + " files in the obj folders of " + target)
+	files = Directory.Exists(rest(0)) then SourceFiles.Plain.Folder(rest(0)) else List(Text) + rest(0)
+	ignore(files.Length is 0 then 0 else CachePrune(".").Forget(files))
 	rest
 Message(command Text, rest Texts) Text slow
 	Command.Message("version", List(Text)).StartsWith(Version + " 20")

@@ -28,7 +28,10 @@ SigHash(path Text) Number slow
 	hashed is 0 then 0 else Memo.Keep(path, SourceScans.SignatureKind, List(Text) + (hashed to Text)).First to Number
 HasSigChange(path Text, storedSigs Numbers, index Number) Boolean slow
 	Sample.HasSigChange("./Missing.strict", List(Number), 0)
-	index >= storedSigs.Length or storedSigs(index) is 0 or SigHash(path) is not storedSigs(index)
+	Sample.HasSigChange("./Any.strict", List(Number) + SigHash("./Any.strict"), 0) is false
+	Sample.HasSigChange("./List.strict", List(Number) + SigHash("./List.strict"), 0)
+	isKnown = index < storedSigs.Length and storedSigs(index) is not 0 and SigHash(path) is storedSigs(index)
+	isKnown then ChangedTypes.IsDeriving(path) else true
 ChangedNames(stored Numbers, current Numbers) Dictionary(Text, Boolean)
 	Sample.ChangedNames((1, 2), (1, 9)) is Dictionary(("Supply", true))
 	mutable changed = Dictionary(Text, Boolean)

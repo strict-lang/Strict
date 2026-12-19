@@ -1,6 +1,7 @@
 has files Texts
 has shapes List(TypeShape)
 has templates Texts
+has known = KnownTypes.NoMembers
 constant Writers = ("File.strict", "TextWriter.strict", "BytesWriter.strict")
 constant Writing = Inferring(Writers, ResolveCheck.Shapes(Writers), List(Text))
 constant mocking = (TypeShape("Check(value Text) Boolean"), TypeShape("has Checker", "has platform Text", "Check(value Text) Boolean", "\tvalue is platform"))
@@ -18,12 +19,17 @@ constant Aliased = Inferring(
 	),
 	List(Text)
 )
+constant remade = Inferring(Aliased.files, (TypeShape("has number Number", "Make(text Text) Text", "\ttext"), Aliased.shapes(1), Aliased.shapes(2)), List(Text))
+constant passing = Inferring(("A.strict", "B.strict", "C.strict"), CrossChanges.Chained.shapes, List(Text))
+constant counted = Inferring(passing.files, (passing.shapes(0), passing.shapes(1), CrossChanges.Counting), List(Text))
 constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000", "Now(zone Number) Number", "\tzone"), TypeShape("has deadline = Clock.Unlimited"))
 constant deadlined = Inferring(("Clock.strict", "Context.strict"), Clocked, List(Text))
 constant Timed = ("Clock", "Context")
 constant Shared = Inferring(FolderTypes.Accounts, FolderTypes.Sample.shapes, List(Text))
 constant Asking = TypeShape("Ask(limit = Clock.Now(1)) Number", "\tlimit")
 constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
+constant Summed = (TypeShape("constant Level = Origin.Base + 2", "Base Number", "\t1"), TypeShape("has size = Origin.Level", "Add(more = Origin.Level) Number", "\tsize + more"))
+constant Adding = Inferring(("Origin.strict", "Taker.strict"), Summed, List(Text))
 constant noPositions = Dictionary(Text, Number)
 Raw TypeInference
 	deadlined.Raw.types.MembersOf("Clock").TypeOf("deadline") is "Number"
@@ -33,6 +39,20 @@ Raw TypeInference
 	Shared.Raw.types.MethodsOf("GoogleLogin").TypeOf("Identity") is "Frameworks/Account"
 	Shared.Raw.constants(2).TypeOf("Empty") is "Frameworks/Account(\"\")"
 	implementing.Raw.types.ParameterScope("Mock").TypeOf("from") is "platform"
+	Adding.Raw.types.ParameterScope("Taker").TypeOf("Add types") is "Number"
+	Adding.Raw.types.MembersOf("Taker").TypeOf("size") is "Number"
+	plain = Plain
+	given = Given(plain, plain.types.parameters)
+	given.names.Length is known.names.Length then plain else Inferring(value, known = given).Raw
+Given(plain TypeInference, parameters List(Scope)) Scope
+	Adding.Given(Adding.Plain, Adding.Plain.types.parameters) is Scope("Origin.Level", "Number")
+	deadlined.Given(deadlined.Plain, deadlined.Plain.types.parameters).names.Length is 0
+	mutable found = known
+	for parameters
+		found = ShapeTyping(plain).Follow(shapes, value, found)
+	found
+Plain TypeInference
+	deadlined.Plain.types.names is Timed
 	folders = FolderTypes(files, shapes).Repeating
 	names = folders.Names
 	positions = folders.Positions(names)
@@ -66,12 +86,15 @@ TypeMembers(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) 
 DefaultOf(shape TypeShape, member Text) Text
 	deadlined.DefaultOf(Clocked(0), "deadline") is "Unlimited" and deadlined.DefaultOf(Clocked(0), "count") is ""
 	deadlined.DefaultOf(Clocked(1), "deadline") is "Clock.Unlimited"
+	deadlined.DefaultOf(TypeShape("has late = Clock.Unlimited + 5"), "late") is "Clock.Unlimited"
+	deadlined.DefaultOf(TypeShape("has late = Clock.Unlimited > 5"), "late") is ""
 	for shape.lines.Slice(0, shape.MembersEnd)
 		tokens = Tokenizer(value).Tokens
 		isDefault = tokens.Length > 3 and tokens(0) is in ("has", "mutable") and tokens(1) is member and tokens(2) is "="
 		if isDefault and tokens.Length is 4
 			return tokens(3)
-		if isDefault and tokens.Length is 6 and tokens(4) is "."
+		isNamed = isDefault and tokens.Length >= 6 and tokens(4) is "."
+		if isNamed and (tokens.Length is 6 or tokens(6) is in ("+", "-", "*", "/"))
 			return tokens(3) + "." + tokens(5)
 	""
 Resolve(shape TypeShape, default Text, names Texts, positions = Dictionary(Text, Number)) Text
@@ -85,20 +108,9 @@ Resolve(shape TypeShape, default Text, names Texts, positions = Dictionary(Text,
 	indexed = prefix is in positions then positions(prefix) else -1
 	position = dot > 0 then (positions.Length > 0 then indexed else names.Index(prefix)) else -1
 	named = default.Substring(dot + 1, default.Length - dot - 1)
-	dot < 0 then ConstantType(shape, default) else position < 0 then "" else Find(shapes(position), named)
-Find(shape TypeShape, name Text) Text
-	deadlined.Find(Clocked(0), "Now(") is "Number" and deadlined.Find(Clocked(0), "Unlimited") is "Number"
-	deadlined.Find(Clocked(0), "Missing(") is ""
-	if name.EndsWith("(") is false
-		return ConstantType(shape, name)
-	for shape.lines
-		if value.StartsWith(name) and shape.IsMethodHeader(value)
-			returned = HeaderTokens(Tokenizer(value).Tokens).ReturnType
-			return returned is "None" then "" else returned
-	""
-ConstantType(shape TypeShape, name Text) Text
-	deadlined.ConstantType(Clocked(0), "Unlimited") is "Number" and deadlined.ConstantType(Clocked(0), "count") is ""
-	Defaults(shape.lines).ConstantType(name)
+	given = position < 0 then "" else Defaults(shapes(position).lines).Given(named)
+	found = dot < 0 then Defaults(shape.lines).ConstantType(default) else given
+	found is "" then known.TypeOf(default) else found
 Parameters(shape TypeShape, methods Scope, members Scope, names Texts, positions = Dictionary(Text, Number)) Scope
 	implementing.Parameters(mocking(1), mocking(1).MethodScope, mocking(1).MemberScope, mocks).TypeOf("from") is "platform"
 	deadlined.Parameters(Waiting, Waiting.MethodScope, Waiting.MemberScope, Timed).TypeOf("Wait types") is "Number"
@@ -154,6 +166,8 @@ InferScope(indexed TypeInference, index Number) Scope
 	ShapeTyping(indexed).InferTypes(shapes(index), indexed.types.methods(index), name).Indexed.Owned(name)
 RefineChanged(inference TypeInference, old TypeInference, changed Numbers) TypeInference
 	Writing.RefineChanged(Writing.Raw, Writing.Refine(Writing.Raw), List(Number) + 0) is Writing.Refine(Writing.Raw)
+	remade.RefineChanged(remade.Raw, Aliased.Refine(Aliased.Raw), List(Number) + 0) is remade.Refine(remade.Raw)
+	counted.RefineChanged(counted.Raw, passing.Refine(passing.Raw), List(Number) + 2) is counted.Refine(counted.Raw)
 	if inference.types.names is not old.types.names
 		return Refine(inference)
 	types = KnownTypes(inference.types, positions = FolderTypes(files, shapes).Positions(inference.types.names))
@@ -162,7 +176,7 @@ RefineChanged(inference TypeInference, old TypeInference, changed Numbers) TypeI
 	mutable methods = List(Mutable(Scope))
 	mutable parameters = List(Mutable(Scope))
 	for shapes
-		recompute = index is in changed or HasAny(value.lines, names)
+		recompute = index is in changed or CrossChanges.HasAny(value.lines, names)
 		methods.Add(recompute then InferScope(indexed, index) else old.types.methods(index))
 		parameters.Add(RefinedParameters(types, old.types.parameters(index), index, recompute))
 	TypeInference(KnownTypes(types, methods = methods, parameters = parameters), inference.constants)
@@ -178,11 +192,4 @@ ChangedNames(indexed TypeInference, old TypeInference, changed Numbers) Texts
 		isDiff = index is in changed or indexed.types.members(index) is not old.types.members(index)
 		if isDiff or indexed.constants(index) is not old.constants(index)
 			names.Add(value)
-	names.Unique
-HasAny(lines Texts, targets Texts) Boolean
-	implementing.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
-	implementing.HasAny(List(Text) + "x + 1", List(Text) + "Mock") is false
-	for lines
-		if Changes.Mentions(value, targets)
-			return true
-	false
+	CrossChanges(indexed.types.names, shapes).Spread(names.Unique)

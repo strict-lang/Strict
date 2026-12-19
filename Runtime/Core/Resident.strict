@@ -20,7 +20,7 @@ constant Unaccepted = Error("NoConnection")
 constant Refused = -1
 constant Unrequested = ""
 constant OwnExecutable = Process.Current.executable
-constant ownBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified
+constant ownBuilt = ServerFamily.Identify(OwnExecutable)
 Request(folder Text, arguments Texts, variables = "", claim = "") Text
 	Resident.Request("C:/a", ("test", "a.strict"), "1", "7") is "strict 4\nC:/a\ntest\ta.strict\n1\n7" + Closing
 	Version + "\n" + folder + "\n" + Text.Combine(arguments, "\t") + "\n" + variables + "\n" + claim + Closing
@@ -95,17 +95,17 @@ Accept(server Number, built Number, limit = IdleSeconds) Number slow
 	Sample.Accept(Socket.Local(0), ownBuilt, 0) is Unaccepted
 	Sample.Accept(Socket.Local(0), ownBuilt, WakeSeconds) is Unaccepted
 	mutable idle = 0
-	mutable isBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
+	mutable isBuilt = ServerFamily.Identify(OwnExecutable) is built
 	for as long as idle < limit and isBuilt and Socket.Port(server) to Text is in Fusion.Read(Stamped)
 		waited = Socket.Waiting(server, WakeSeconds)
 		if waited is not 0
 			return waited is Error then Unaccepted else Take(server, built)
 		idle = idle + WakeSeconds
-		isBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
+		isBuilt = ServerFamily.Identify(OwnExecutable) is built
 	Unaccepted
 Take(server Number, built Number) Number slow
 	socket = Socket.Accept(server)
-	if BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
+	if ServerFamily.Identify(OwnExecutable) is built
 		return socket
 	End(socket, Refused)
 	Unaccepted

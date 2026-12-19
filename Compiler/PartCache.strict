@@ -1,4 +1,5 @@
 has root Text
+has isFull = false
 constant Copied = "obj/output/PartCopy"
 constant Recall = "obj/output/PartRecall"
 constant Kept = "obj/output/PartKeep"
@@ -81,12 +82,19 @@ Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
 	File("obj/output/PartKeep/Tools/PartCache").Exists is false
+	Directory.Create(Recall) is not Error and File(Recall + "/hit.o").Write("ab".Bytes) is not Error
+	File(Recall + "/new.o").Write("new".Bytes) is not Error
+	PartCache(Recall, true).Keep(Recall + "/hit", "full", "k") is not Error
+	PartCache(Recall).Keep(Recall + "/new", "full", "k") is not Error
+	File(PartCache(Recall).Locate("full", "k") + ".o").ReadBytes is "ab".Bytes
+	PartCache(Recall, true).Keep(Recall + "/new", "full", "k") is not Error
+	File(PartCache(Recall).Locate("full", "k") + ".o").ReadBytes is "new".Bytes
 	if File(part + ".o").Exists is false
 		return
 	Open
 	located = Locate(stamp, key)
 	keyFile = File(located + keyExtension)
-	if File(located + ".o").Exists and keyFile.Exists and keyFile.ReadText is LinkStamp.Digest(key)
+	if isFull is false and File(located + ".o").Exists and keyFile.Exists and keyFile.ReadText is LinkStamp.Digest(key)
 		return
 	if IsCopied(part + ".o", located + ".o") is false
 		return

@@ -6,6 +6,7 @@ has cpu = "native"
 has target = ""
 has isReleased = false
 has isEdited = false
+has isFull = false
 has emitted = ""
 constant Needed = ("mlir-opt", "mlir-translate", "clang", "opt", "llc")
 constant windowsFolders = ("C:/Program Files/LLVM/bin/", "C:/msys64/ucrt64/bin/")
@@ -199,7 +200,7 @@ PartsCompiled(base Text) Boolean
 			Logger.Log("clang failed (exit " + value.exitCode + closeColon + value.Output + value.error)
 			return false
 	built = File(Executable(base))
-	PartCache(root).HasPublished(parted, value, built.Exists then built.Modified else 0)
+	PartCache(root, isFull).HasPublished(parted, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
 	OnWindows.PartObjects("obj/output/missing") is ""
 	File("obj/output/Cpu.skylake-0.o").Write("o".Bytes) is not Error

@@ -171,7 +171,8 @@ Lower(base Text, tools Toolchain) Text slow
 	LinkStamp(base, tools).AdoptParts(parted)
 	started = Process.Elapsed
 	flags = LlvmVersion.Fixed.Every.Stamp + tools.Bitcode("")
-	changed = Change(parted, flags, tools.root, PartCache(tools.root).Stamp(tools))
+	stamp = tools.isFull then "" else PartCache(tools.root).Stamp(tools)
+	changed = Change(parted, flags, tools.root, stamp)
 	Phases.Report("Host parts", started)
 	File(base + ".ll").Delete
 	shim = Lowering(tools)

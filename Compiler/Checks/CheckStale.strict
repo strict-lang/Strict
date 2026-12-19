@@ -1,0 +1,86 @@
+has logger
+constant Steps = 4
+constant toolSeconds = 120
+constant server = "STRICT_SERVER"
+constant full = " full"
+constant native = " native"
+constant strictExtension = ".strict"
+constant mainName = "ChainMain"
+constant planted = "./obj/Shared_1.links"
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+Run(arguments Texts) Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	first = arguments.Length > 0 then arguments(0) to Number else (Time.Now / Duration.Day.seconds).Floor
+	count = arguments.Length > 1 then arguments(1) to Number else 3
+	problem = Check(first, count)
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/CheckStale.strict <chain> 1 repeats it with " + tool)
+	logger.Log("CheckStale passed: " + count + " chains from " + first + ", tested with " + tool)
+	0
+Check(first Number, count Number) Text slow
+	home = Directory.Current
+	folder = Directory.Temporary + "/StaleChains" + first
+	served = Process.Variable(server)
+	Directory.Create(folder)
+	Directory.Change(folder)
+	problem = Find(first, count)
+	kept = problem is "" then Refresh(StaleChain.Of(first), "") + Refresh(StaleChain.Of(first), native) else problem
+	Process.ChangeVariable(server, served)
+	Directory.Change(home)
+	if kept is ""
+		Directory.Delete(folder)
+	kept
+Find(first Number, count Number) Text slow
+	for Range(first, first + count)
+		problem = Follow(StaleChain.Of(value), 0)
+		if problem is not ""
+			return "chain " + value + problem
+	""
+Follow(chain StaleChain, step Number) Text slow
+	Process.ChangeVariable(server, step % 2 is 0 then "0" else "")
+	WriteMain(chain)
+	chain.Write(".", chain)
+	built = Build(chain, "")
+	if built is not "" or step is Steps
+		return built is "" then Test(0, native) else built
+	tested = Test(0, "")
+	next = chain.Change(step)
+	next.Write(".", chain)
+	changed = Test(chain.CountChanged(next), step % 2 is 0 then "" else native)
+	tested + changed is "" then Follow(next, step + 1) else " step " + step + ":" + tested + changed
+WriteMain(chain StaleChain) slow
+	mutable lines = ("has logger", "Run slow")
+	for StaleChain.Count
+		lines = lines + ("\tlogger.Log(" + chain.Name((index * 2 + chain.seed) % StaleChain.Count) + ".Checked)")
+	File(mainName + strictExtension).Write(lines)
+Build(chain StaleChain, option Text) Text slow
+	result = Process.RunTool(tool, "build " + mainName + strictExtension + option, toolSeconds)
+	if result.exitCode is not 0
+		return " does not build: " + result.Output + result.error
+	program = "./" + mainName + (Process.OperatingSystem is "Windows" then ".exe" else "")
+	printed = Text.Combine(Process.RunTool(program, "", toolSeconds).Output.Lines, ", ")
+	Compare("build" + option + " prints", printed, chain.Printed)
+Test(failing Number, option Text) Text slow
+	command = "test ." + option
+	result = Process.RunTool(tool, command, toolSeconds)
+	problem = Compare(command + " fails", result.exitCode to Text, failing to Text)
+	problem is "" then "" else problem + "\n" + result.Output + result.error
+Compare(what Text, got Text, expected Text) Text
+	CheckStale.Compare("build prints", "1", "1") is ""
+	CheckStale.Compare("build prints", "1", "2") is " build prints 1 instead of 2"
+	got is expected then "" else " " + what + " " + got + " instead of " + expected
+Refresh(chain StaleChain, option Text) Text slow
+	Process.ChangeVariable(server, "")
+	WriteMain(chain)
+	chain.Write(".", chain)
+	ready = Build(chain, "") + Test(0, option)
+	File(planted).Write("stored by another run")
+	started = Time.Now
+	problem = ready + (option is "" then Build(chain, full) else Test(0, option + full))
+	if problem is not ""
+		return problem
+	for Directory.Files("./obj", "*")
+		if File(value).Modified < started
+			return full + " keeps " + value
+	""

@@ -133,7 +133,7 @@ DecodeSelected(bytes Numbers, meta Numbers, keys Texts, state List(Texts)) Dicti
 	for state(1)
 		fullMap(ResolveCheck.TypeName(value)) = FileCompiler.FullName(value, root)
 	decoded = DecodeKeys(bytes, meta.Slice(4 + meta(2) * 2, meta(3)), keys, FilterKeys(keys, owned, fullMap))
-	FilterOwned(KeepOwned(decoded, owned), state(1), Mentions.MarkNames(state(3)), Mentions.MarkNames(state(2)))
+	FilterOwned(KeepOwned(decoded, owned), state(0), Mentions.MarkNames(state(3)), Mentions.MarkNames(state(2)))
 FilterKeys(keys Texts, owned Dictionary(Text, Boolean), fullMap Dictionary(Text, Text)) Dictionary(Text, Boolean)
 	SharedLinks.FilterKeys(List(Text) + "Strict/Logger:", loggerOwned, loggerFull).Length is 1
 	SharedLinks.FilterKeys(List(Text) + "Strict/A/Logger:", loggerOwned, loggerFull).Length is 0
@@ -178,12 +178,5 @@ IsOwnedEntry(entry TypeEntry, owned Dictionary(Text, Boolean)) Boolean
 		if LinkSignature.IsOwned(value, owned) is false
 			return false
 	true
-FilterOwned(kept Dictionary(Text, TypeEntry), matchedFiles Texts, invalid Dictionary(Text, Boolean), evicted Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry) slow
-	if invalid.Length is 0
-		return LinkCache(root).KeepValid(kept, invalid, evicted)
-	mutable marked = invalid
-	paths = EntryNames.ByType(matchedFiles)
-	for pass, item in 8, kept
-		if LinkCache(root).IsInvalidated(item.Value, marked, pass is 0 then paths else Dictionary(Text, Text))
-			marked(TypeEntry.ShortName(item.Value.Name)) = true
-	LinkCache(root).KeepValid(kept, marked, evicted)
+FilterOwned(kept Dictionary(Text, TypeEntry), files Texts, invalid Dictionary(Text, Boolean), evicted Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry) slow
+	LinkCache(root).KeepValid(kept, ChangedTypes.Among(files, invalid, kept), evicted)

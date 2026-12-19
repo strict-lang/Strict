@@ -13,6 +13,7 @@ constant Pair = ("Logger.strict", "TextWriter.strict")
 constant Swapped = ("TextWriter.strict", "Logger.strict")
 constant Writer = List(Text) + "TextWriter.strict"
 constant loggers = Empty.Of(Pair, "Logger.strict")
+constant Lasting = ("Examples/Collections/EnumeratedContext.strict", "Examples/Collections/Enumerated.strict")
 constant One = List(Scope) + KnownTypes.NoMembers
 constant Counted = TypeInference(KnownTypes(List(Text) + "TextWriter", List(Scope) + KnownTypes.CountMembers, One, One), One)
 constant Writing = Empty.Of(Pair, "TextWriter.strict")
@@ -24,6 +25,7 @@ Of(files Texts, path Text, isVerified = false) KeptInference
 	loggers.Of(Swapped, "Logger.strict").joined is ResolveCheck.Inference(Swapped)
 	doctored.Of(Pair, "Logger.strict").joined.types.members(1) is KnownTypes.CountMembers
 	Empty.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
+	Empty.Of(Lasting, Lasting(0)).joined.types.MembersOf("EnumeratedContext").TypeOf("deadline") is "Number"
 	Writing.tested is "TextWriter.strict" and Writing.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	at = files.Index(path)
 	if at >= 0 and IsReusable(files, path, isVerified)
@@ -120,13 +122,21 @@ Joined(files Texts, at Number) KeptInference
 	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
 	templates = shape.UsesGenerics then base.templates + ResolveCheck.TypeName(files(at)) else base.templates
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at, base.shapes.Length - at)
-	leaf = Inferring(List(Text) + files(at), List(TypeShape) + shape, templates + base.Skips(shape, raw.types.names)).Raw
+	leaf = Alone(files(at), shape, templates)
 	indexed = Whole(raw, leaf, at, files)
 	typed = Inferring(files, shapes, templates).InferScope(indexed, at)
 	own = leaf.types
 	overloaded = ResolveCheck.OverloadedMembers(indexed.types, shapes, own.members.First.types, own.parameters.First)
 	renewed = KnownTypes(own, methods = List(Scope) + typed, parameters = List(Scope) + overloaded)
 	KeptInference(value, joined = Whole(refined, TypeInference(renewed, leaf.constants), at, files))
+Alone(path Text, shape TypeShape, templates Texts) TypeInference
+	loggers.Alone("Logger.strict", loggers.base.shapes(0), List(Text)).types.names is ("Logger")
+	ordered = List(Text) + path + base.files
+	skipped = templates + base.Skips(shape, raw.types.names)
+	all = InferenceDisk.Sample.RawHead(Inferring(ordered, List(TypeShape) + shape + base.shapes, skipped), raw, 1)
+	types = all.types
+	scopes = (types.members.Slice(0, 1), types.methods.Slice(0, 1), types.parameters.Slice(0, 1))
+	TypeInference(KnownTypes(types.names.Slice(0, 1), scopes(0), scopes(1), scopes(2)), all.constants.Slice(0, 1))
 Whole(kept TypeInference, leaf TypeInference, at Number, files Texts) TypeInference
 	loggers.Whole(Counted, Counted, 1, Pair).types.Index("TextWriter") is 1
 	names = ResolveCheck.TypeNames(files)

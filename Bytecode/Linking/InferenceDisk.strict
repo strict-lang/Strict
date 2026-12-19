@@ -4,6 +4,8 @@ constant MinimumFiles = 10
 constant MaxLeaves = 16
 constant sampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
 constant Sample = InferenceDisk(".")
+constant summed = Inferring(("Taker.strict", "Origin.strict"), Inferring.Summed.Reverse, List(Text))
+constant originRaw = Inferring(List(Text) + "Origin.strict", List(TypeShape) + Inferring.Summed(0), List(Text)).Raw
 constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
 constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
@@ -120,6 +122,7 @@ Prepend(inferring Inferring, base TypeInference, count = 1) TypeInference
 	TypeInference(combined, raw.constants)
 RawHead(inferring Inferring, base TypeInference, count Number) TypeInference
 	Sample.RawHead(sampleInferring, Empty, 1).constants.Length is 1
+	Sample.RawHead(summed, originRaw, 1).types.ParameterScope("Taker").TypeOf("Add types") is "Number"
 	names = ResolveCheck.TypeNames(inferring.files.Slice(0, count)) + base.types.names
 	mutable members = List(Mutable(Scope))
 	mutable methods = List(Mutable(Scope))
@@ -131,7 +134,10 @@ RawHead(inferring Inferring, base TypeInference, count Number) TypeInference
 		params.Add(inferring.Parameters(shape, shape.MethodScope, members.Last, names))
 	settled = CrossChanges(names.Slice(0, count), inferring.shapes.Slice(0, count)).Settle(params)
 	scopes = Combine(inferring.files, names, (members, methods, settled), base.types)
-	TypeInference(scopes, HeadConstants(inferring, count) + base.constants)
+	raw = TypeInference(scopes, HeadConstants(inferring, count) + base.constants)
+	given = inferring.Given(raw, settled)
+	isDone = given.names.Length is inferring.known.names.Length
+	isDone then raw else RawHead(Inferring(inferring, known = given), base, count)
 HeadConstants(inferring Inferring, count Number) Scopes
 	Sample.HeadConstants(sampleInferring, 1).Length is 1
 	for Range(0, count)

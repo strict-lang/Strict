@@ -22,6 +22,7 @@ constant Nested = Closeness(
 		)
 	)
 )
+constant Named = Closeness(KnownTypes(("Panel", "Style"), (Scope(List(Text) + "Style", List(Text) + "Numbers"), numberX), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Opened = Closeness(Nested.types, "0", List(Text) + "Outer")
 constant andTestEqual = " and testEqual"
 constant testEqual = "testEqual"
@@ -101,13 +102,21 @@ Elements(left Text, right Text, kind Text) Texts
 	lines + (tabs + same + equals + same + andTestEqual + child)
 Fields(left Text, right Text, kind Text) Texts
 	Plain.Fields("", "other", "Greet").Length is 1
-	members = types.MembersOf(kind)
+	Named.Fields("", "other", "Panel")(1) is "let testMember0x0 = value.Style"
+	Named.Fields("", "other", "Panel")(5) is "\t\tlet testLeft0x0x = testMember0x0(index)"
 	mutable lines = List(Text) + ("mutable testEqual" + slot + " = true")
-	for members.names
+	for types.MembersOf(kind).names
 		child = slot + "x" + index
-		type = members.types(index)
-		step = types.ParameterScope(kind).TypeOf(value + " step")
-		own = left is "" then value else left + "." + value
-		nested = Closeness(types, child, expanded).Lines(own, right + "." + value, (type, type), step is not "")
-		lines = lines + nested + (testEqual + slot + " = testEqual" + slot + andTestEqual + child)
+		lines = lines + Member(left, right, kind, index) + (testEqual + slot + " = testEqual" + slot + andTestEqual + child)
 	lines
+Member(left Text, right Text, kind Text, at Number) Texts
+	Named.Member("", "other", "Style", 0) is ("let testEqual0x0 = " + Plain.Compare("x", "other.x"))
+	members = types.MembersOf(kind)
+	name = members.names(at)
+	type = members.types(at)
+	nested = Closeness(types, slot + "x" + at, expanded)
+	isExact = types.ParameterScope(kind).TypeOf(name + " step") is not ""
+	if left is not "" or types.BaseName(type) is not TypeName.List
+		return nested.Lines(left is "" then name else left + "." + name, right + "." + name, (type, type), isExact)
+	kept = "testMember" + nested.slot
+	(List(Text) + ("let " + kept + " = value." + name)) + nested.Lines(kept, right + "." + name, (type, type), isExact)

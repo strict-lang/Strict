@@ -14,6 +14,7 @@ constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Count
 constant packed = ZipEntry(NativeFolder.Counting.Name + ".bytecode", NativeFolder.Counting.Bytes)
 constant linked = ZipEntry(LinksEntry, ByteEncoder.Empty.UnicodeBytes(NativeFolder.Counting.Name + ":Run"))
 constant renewing = Dictionary((NativeFolder.Counting.Name, TypeEntry(NativeFolder.Counting, methods = List(MethodEntry) + MethodEntry.HelloRun)))
+constant grown = Dictionary((NativeFolder.Counting.Name, TypeEntry(NativeFolder.Counting, methods = NativeFolder.Counting.methods + MethodEntry.Initializing)))
 constant unsuitable = Dictionary((NativeFolder.Counting.Name, NativeFolder.Initializing))
 IsBare Boolean
 	FolderBuild(List(Text) + build).IsBare and FolderBuild((build, ".", "windows")).IsBare
@@ -149,7 +150,9 @@ LinkKey(entry TypeEntry, byName Dictionary(Text, TypeEntry)) Text
 	names = BinaryLinks.User.CollectNames(entry)
 	BinaryLinks.User.Pick(found, names) is entry.methods then entry.Name + colon + Text.Combine(names, semicolon) else ""
 DecodeEntries(entries List(ZipEntry), byName Dictionary(Text, TypeEntry), renewed = NativeFolder.NoTypes, mainCount = 0) List(TypeEntry)
-	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, unsuitable, 1).Length is 2
+	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, grown, 1).Last.methods.Length is 2
+	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, grown).Last.methods.Length is 1
+	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, unsuitable, 1).Length is 0
 	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, unsuitable).Length is 0
 	FolderBuild.DecodeEntries(BinaryFile.Packing, NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
 	mutable types = List(Mutable(TypeEntry))

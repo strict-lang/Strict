@@ -1,0 +1,148 @@
+has files Texts
+has named List(Texts)
+constant Marked = "#"
+constant Folder = "./obj/output/ChangedTypes"
+constant First = Folder + "/ChangeFirst.strict"
+constant Second = Folder + "/ChangeSecond.strict"
+constant third = Folder + "/ChangeThird.strict"
+constant bodied = Folder + "/ChangeBodied.strict"
+constant IsWritten = Directory.Create(Folder) is not Error and File(First).Write("constant Width = 2") is not Error and File(Second).Write(("constant Double = ChangeFirst.Width * 2", "Run", "	1")) is not Error
+constant isChained = IsWritten and File(third).Write(("constant Third = (ChangeSecond.Double, 1)", "Run", "	1")) is not Error and File(bodied).Write(("Run Number", "	ChangeThird.Third.First")) is not Error
+constant pairing = ("has left Generic", "has right Generic", "Swapped ChangePair", "	ChangePair(right, left)")
+constant Paired = Folder + "/ChangePair.strict"
+constant Making = Folder + "/ChangeMaker.strict"
+constant making = ("Made(number) ChangePair", "	ChangePair(number, 2)")
+constant isPaired = IsWritten and File(Paired).Write(pairing) is not Error and File(Making).Write(making) is not Error
+constant Chained = ChangedTypes.Of((bodied, third, Second, First))
+constant widthChange = Dictionary(("ChangeFirst", true))
+constant calling = TypeEntry("Strict/../Other/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/../Other/Called", "Run", "None"), List(Number), -1)))
+constant called = TypeEntry("Strict/../Other/Called", List(MemberEntry) + MemberEntry("items", "Strict/List(ChangeBodied)", List(InstructionEntry), false), List(MethodEntry))
+constant Calls = Dictionary(("Strict/../Other/Caller:Go", calling), ("Strict/../Other/Called:Run", called))
+Of(paths Texts) ChangedTypes slow
+	isChained and "ChangeSecond" is in Chained.named(1)
+	mutable mentioned = List(Mutable(Texts))
+	for paths
+		mentioned.Add(SourceFiles(".").Mention(value) + SourceFiles(".").Heads(List(Text) + value))
+	ChangedTypes(paths, mentioned)
+Spread(marked Dictionary(Text, Boolean)) Dictionary(Text, Boolean) slow
+	isChained and Chained.Spread(widthChange).Length is 3
+	"ChangeThird" is in Chained.Spread(widthChange) and "ChangeBodied" is not in Chained.Spread(widthChange)
+	mutable next = marked
+	for files
+		if IsAny(named(index), next) and IsHeaded(value, next)
+			next(ResolveCheck.TypeName(value)) = true
+	next.Length is marked.Length then marked else Spread(next)
+IsHeaded(path Text, marked Dictionary(Text, Boolean)) Boolean slow
+	isChained and Chained.IsHeaded(Second, widthChange)
+	Chained.IsHeaded(bodied, Dictionary(("ChangeThird", true))) is false
+	for KeptInference.Empty.Describe(Fusion.Read(path)).Lines
+		if IsAny(Tokenizer(value).Names, marked)
+			return true
+	false
+IsAny(names Texts, marked Dictionary(Text, Boolean)) Boolean
+	Chained.IsAny(("Other", "ChangeFirsts"), widthChange)
+	Chained.IsAny(List(Text) + "Other", widthChange) is false
+	for names
+		if Mentions.IsKnown(value, marked)
+			return true
+	false
+Among(paths Texts, changed Dictionary(Text, Boolean), entries Dictionary(Text, TypeEntry)) Dictionary(Text, Boolean) slow
+	isChained and ChangedTypes.Among(Chained.files, widthChange, Calls).Length is 6
+	ChangedTypes.Among(Chained.files, Dictionary(Text, Boolean), Calls).Length is 0
+	changed.Length is 0 then changed else Of(paths).Find(changed, entries)
+Find(changed Dictionary(Text, Boolean), entries Dictionary(Text, TypeEntry)) Dictionary(Text, Boolean) slow
+	isChained and Chained.Find(widthChange, Calls)("Caller")
+	spread = Spread(changed)
+	mutable stale = spread
+	for files
+		if IsAny(named(index), spread)
+			stale(ResolveCheck.TypeName(value)) = true
+	Reach(stale, Uses(entries))
+Supplies(starts Texts) Texts slow
+	isChained and Chained.Supplies(List(Text) + bodied) is (third, Second, First)
+	mutable names = List(Text)
+	for starts
+		at = files.Index(value)
+		names = names + (at < 0 then SourceFiles(".").Mention(value) else named(at))
+	Grow(Mentions.MarkNames(names))
+Support(inputs Texts, paths Texts, root Text) Texts slow
+	isChained is true
+	constant supported = ChangedTypes.Support(List(Text) + bodied, List(Text) + bodied, ".")
+	((First + Marked, Second + Marked, third + Marked) - supported).Length is 0
+	mutable known = List(Text)
+	for inputs
+		if value.EndsWith(".strict")
+			known = known + FileCompiler.Normalize(value)
+	mutable all = inputs
+	for ChangedTypes.Of(SourceFiles(root).Of(paths.First, paths)).Supplies(known) - known
+		all = all + (value + Marked)
+	all
+Grow(names Dictionary(Text, Boolean)) Texts slow
+	isChained and Chained.Grow(widthChange) is (First)
+	isChained and Chained.Grow(Dictionary(("ChangeSeconds", true))) is (Second, First)
+	found = FilesOf(names)
+	mutable next = names
+	for path, name in found, MemberNames(path)
+		next(name) = true
+	next.Length is names.Length then found else Grow(next)
+FilesOf(names Dictionary(Text, Boolean)) Texts
+	Chained.FilesOf(widthChange) is (First)
+	Chained.FilesOf(Dictionary(("ChangeThirds", true))) is (third)
+	for files
+		short = ResolveCheck.TypeName(value)
+		if short is in names or short + "s" is in names
+			value
+MemberNames(path Text) Texts slow
+	isChained and ChangedTypes.MemberNames(Second) is ("ChangeFirst")
+	constant kind = "members"
+	kept = Memo.Texts(path, kind)
+	if kept.Length > 0
+		return kept
+	mutable names = List(Text)
+	for MemberLines(path)
+		names = names + Tokenizer(value).Names
+	Memo.Keep(path, kind, names.Length is 0 then List(Text) + "" else names.Unique)
+MemberLines(path Text) Texts slow
+	isChained and ChangedTypes.MemberLines(Second) is ("constant Double = ChangeFirst.Width * 2")
+	isChained and ChangedTypes.MemberLines(third).First.EndsWith("(ChangeSecond.Double, 1)")
+	lines = Fusion.Read(path)
+	shape = TypeShape(lines)
+	for ConstantLines(lines).Unindented
+		if shape.IsMethodHeader(value) is false
+			value
+IsDeriving(path Text) Boolean slow
+	isPaired and ChangedTypes.IsDeriving(Making) and ChangedTypes.IsDeriving(Paired)
+	isChained and ChangedTypes.IsDeriving(First) is false and ChangedTypes.IsDeriving(bodied) is false
+	returned = FindReturned(TypeShape(Fusion.Read(path)))
+	for SourceFiles(".").Of(path)
+		if ResolveCheck.TypeName(value) is in returned and TypeShape(Fusion.Read(value)).UsesGenerics
+			return true
+	false
+FindReturned(shape TypeShape) Texts
+	ChangedTypes.FindReturned(TypeShape(making + pairing)) is ("ChangePair", "ChangePair")
+	for shape.lines
+		if shape.IsMethodHeader(value)
+			HeaderTokens(Tokenizer(value).Tokens).ReturnType
+Uses(entries Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
+	Chained.Uses(Calls)("Caller") is in (List(Text) + "Called", ("Called", TypeName.None))
+	"ChangeBodied" is in Chained.Uses(Calls)("Called")
+	mutable uses = Dictionary(Text, Texts)
+	for entries
+		short = TypeEntry.ShortName(value.Value.Name)
+		uses(short) = (short is in uses then uses(short) else List(Text)) + Used(value.Value)
+	uses
+Used(entry TypeEntry) Texts
+	Chained.Used(called) is ("List", "ChangeBodied")
+	mutable parts = Dictionary(Text, Boolean)
+	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
+		parts(TypeEntry.ShortName(part.Trim).Split(".").First) = true
+	for parts
+		value.Key
+Reach(stale Dictionary(Text, Boolean), uses Dictionary(Text, Texts)) Dictionary(Text, Boolean)
+	Chained.Reach(Dictionary(("ChangeBodied", true)), Chained.Uses(Calls)).Length is 3
+	Chained.Reach(widthChange, Chained.Uses(Calls)).Length is 1
+	mutable next = stale
+	for uses
+		if value.Key is not in next and IsAny(value.Value, next)
+			next(value.Key) = true
+	next.Length is stale.Length then stale else Reach(next, uses)

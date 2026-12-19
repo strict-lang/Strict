@@ -186,23 +186,7 @@ Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current
 		if stored(index) is not current(index) and LinkSignature.HasSigChange(value, storedSigs, index)
 			invalid(ResolveCheck.TypeName(value)) = true
 	evicted = LinkSignature(files).ChangedNames(stored, current)
-	if invalid.Length is 0
-		return KeepValid(entries, invalid, evicted)
-	paths = EntryNames.ByType(files)
-	for pass, item in 8, entries
-		if IsInvalidated(item.Value, invalid, pass is 0 then paths else Dictionary(Text, Text))
-			invalid(TypeEntry.ShortName(item.Value.Name)) = true
-	KeepValid(entries, invalid, evicted)
-IsInvalidated(entry TypeEntry, invalid Dictionary(Text, Boolean), paths = Dictionary(Text, Text)) Boolean slow
-	Sample.IsInvalidated(subEntry, Dictionary(("Number", true)))
-	Sample.IsInvalidated(subEntry, Dictionary(("Other", true))) is false
-	short = TypeEntry.ShortName(entry.Name)
-	if short is in invalid
-		return false
-	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
-		if Mentions.IsKnown(TypeEntry.ShortName(part.Trim.Split(".").First), invalid)
-			return true
-	short is in paths and File(paths(short)).Exists and EntryNames.HasAny(File(paths(short)).ReadText, invalid)
+	KeepValid(entries, ChangedTypes.Among(files, invalid, entries), evicted)
 KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean), evicted = Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Supply", true))).Length is 0
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Other", true))).Length is 1

@@ -13,6 +13,7 @@ constant Boxed = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes,
 constant Unsettled = "?"
 constant planted = ShapeTyping(Boxed.inference, Scope("Box.Sample", "Number"))
 constant Emptied = ShapeTyping(Boxed.inference, Scope("Box.Sample", Unsettled))
+constant summing = ShapeTyping(Inferring.Adding.Plain)
 constant Seen = List(Text) + "Box.Sample"
 constant Swapped = ShapeTyping(Instantiation.Inferring)
 constant Making = TypeShape("has logger", "Made(name Text) Couple", "\tCouple(name, 2)")
@@ -22,6 +23,7 @@ constant Lost = TypeShape("Made Couple", "\tCouple(missing, 2)")
 constant Twofold = TypeShape("Made(number Number) Couple", "\tCouple(number, 2)", "Made(name Text) Couple", "\tCouple(name, 2)")
 constant Declared = Scope(("Made", "Made"), ("Couple", "Couple"))
 constant call = "Call"
+constant unknown = "Unknown"
 constant constantText = "constant "
 InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	Counting.InferTypes(TypeShape("constant a = 1"), KnownTypes.NoMembers, "Count").names.Length is 0
@@ -63,7 +65,7 @@ Derive(shape TypeShape, position Number, typeName Text) Text
 	if "Generic" is not in inference.types.MembersOf(returned).types
 		return ""
 	type = Result(shape, position, typeName)
-	inference.types.BaseName(type) is returned and type.IndexOf("Unknown") < 0 then type else ""
+	inference.types.BaseName(type) is returned and type.IndexOf(unknown) < 0 then type else ""
 Result(shape TypeShape, position Number, typeName Text) Text
 	Swapped.Result(Local, 1, "User") is "Couple(Text, Number)"
 	Swapped.Result(Plain, 0, "User") is "Text"
@@ -130,6 +132,24 @@ Settle(memo Scope, owner Text, name Text, visited Texts = List(Text)) Scope
 			known = Settle(known, value, tokens(index + 2), visited + key)
 	type = ShapeTyping(inference, known).ChainType(tokens, owner, NoScope, visited + key)
 	known.With(key, type is "" then Unsettled else type)
+Follow(shapes List(TypeShape), parameters Scope, found Scope) Scope
+	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Level"), NoScope).types is ("Number")
+	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Missing"), NoScope).names.Length is 0
+	mutable all = found
+	for parameters.names
+		if value.EndsWith(" default") and parameters.types(index).IndexOf(".") > 0
+			tokens = Tokenizer(parameters.types(index)).Tokens
+			all = tokens.Length > 2 and tokens(1) is "." then Compute(shapes, tokens(0), tokens(2), all) else all
+	all
+Compute(shapes List(TypeShape), owner Text, name Text, found Scope) Scope
+	summing.Compute(Inferring.Summed, "Origin", "Level", NoScope).TypeOf("Origin.Level") is "Number"
+	summing.Compute(Inferring.Summed, "Other", "Level", NoScope).names.Length is 0
+	position = inference.types.Index(owner)
+	key = owner + "." + name
+	if position < 0 or found.TypeOf(key) is not "" or Defaults(shapes(position).lines).Given(name) is not ""
+		return found
+	type = Settle(NoScope, owner, name).TypeOf(key)
+	type is in ("", Unsettled) or type.IndexOf(unknown) >= 0 then found else found.With(key, type)
 Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
 	Chained.Infer(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
 	Chained.Expand(Node(NodeKind.Identifier, "x"), "User") is Node(NodeKind.Identifier, "x")
