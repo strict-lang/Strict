@@ -41,6 +41,11 @@ Scan(file Text, kind Text) Texts
 	if Memo.Texts(dir is "" then "." else dir, loadedKind).Length is 0
 		SourceScans(dir).Load
 	Memo.Texts(file, kind)
+LoadAll(files Texts) Texts slow
+	SourceScans.LoadAll(("./Json/Json.strict", "./Json/Missing.strict")) is ("./Json") and Memo.Has("./Json", loadedKind)
+	for SourceDisk(".").DistinctFolders(files, files.First)
+		ignore(SourceScans(value).Load)
+		value
 Load
 	Sample.Load is not Error
 	scanCorruptReady and SourceScans(scanRefuseDir).Load is not Error

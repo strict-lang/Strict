@@ -26,7 +26,7 @@ Issues(rules Text, files Texts, folder = "") Number native
 	all = Directory.Exists(rules) then Directory.Files(rules, strictFiles) else List(Text)
 	if all.Length is 0
 		return 0
-	prefix = ValidateCheck.Stamp(files, List(Text))
+	prefix = ValidateCheck.Stamp(Folders.Normalize(files), List(Text))
 	stale = Stale(rules, all, prefix)
 	if stale.Length < 2 or folder is "" or Folders.Width(ServerFamily.Threads) < 2
 		return Serial(rules, stale, files, prefix)
@@ -66,7 +66,7 @@ Key(rule Text, prefix Text) Text slow
 Count(rules Text, rule Text, files Texts, prefix = "") Number native
 	ProjectRules(".").Count(Fixture + "Validators", Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	File(Fixture + "Validators/obj/GetPrefix.strict.stamp").Exists
-	key = Key(rule, prefix is "" then ValidateCheck.Stamp(files, List(Text)) else prefix)
+	key = Key(rule, prefix is "" then ValidateCheck.Stamp(Folders.Normalize(files), List(Text)) else prefix)
 	stamp = File(StampPath(rules, rule))
 	isCurrent = stamp.Exists then stamp.ReadText is key else false
 	found = isCurrent then 0 else RunRule(rule, files)

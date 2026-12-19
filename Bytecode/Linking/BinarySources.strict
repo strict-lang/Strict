@@ -23,15 +23,13 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
 	BinarySources(List(Text) + "./README.md").Stamped.stamps.First > 0 and Memo.Has("./README.md", stampProject)
-	root = TypeSource.Root
-	prefix = root is "." then "" else root.Lower + "/"
-	mutable marks = List(Mutable(Number))
-	for sources
-		marks.Add(value is in known then known(value) else Stamp(value, prefix))
-	BinarySources(sources, marks)
+	BinarySources(sources, Read(known))
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
-	Stamped(known).stamps
+	root = TypeSource.Root
+	prefix = root is "." then "" else root.Lower + "/"
+	for sources
+		value is in known then known(value) else Stamp(value, prefix)
 Mark(milliseconds Number, length Number) Number
 	BinarySources.Mark(5, 1) is 5242881 and BinarySources.Mark(5, 2) is 5242882
 	BinarySources.Mark(6, 0) is 6291456 and BinarySources.Mark(timeWrap + 6, lengthWrap + 1) is 6291457

@@ -45,6 +45,7 @@ Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 		isCurrent = isMutating is false or MutationCache(files.First, isFull).IsCurrent
 		return isCurrent then Execute.Stale(files) else files
 	listed = NamedFiles.Project(files)
+	ignore(SourceScans.LoadAll(Normalize(files)))
 	heads = listed.Heads(files)
 	named = listed.StampedHeads(files, heads)
 	changed = Changes(files, named, heads)

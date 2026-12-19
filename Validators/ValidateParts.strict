@@ -6,6 +6,9 @@ constant staleDir = "obj/output/ValidatePartsStale"
 constant checkedDirs = List(Text) + dir
 constant staleDirs = List(Text) + staleDir
 constant noFiles = List(Text)
+constant stampedDir = "obj/output/ValidatePartsStamped"
+constant stampedFile = "./" + stampedDir + "/Stamped.strict"
+constant stampedParts = ValidateParts(".", stampedDir, List(Text) + stampedDir)
 Run(sources SourceFiles, reached Texts) Number slow
 	Directory.Create(dir) is not Error
 	ValidateParts(".", dir, checkedDirs).Run(SourceFiles("."), noFiles) is 0
@@ -36,12 +39,35 @@ AllFiles(folders Texts) Texts slow
 Pending(sources SourceFiles, reached Texts, checkFresh Boolean) Texts slow
 	Directory.Create(staleDir) is not Error
 	ValidateParts(".", staleDir, staleDirs).Pending(SourceFiles("."), noFiles, true) is staleDirs
+	Directory.Create(stampedDir) is not Error and File(stampedFile).Write("has number") is not Error
+	ValidateCheck.WriteStamp(stampedDir, ValidateCheck.Key(stampedDir, ".", noFiles)) is not Error
+	stampedParts.Pending(SourceFiles("."), noFiles, true).Length is 0
+	File(stampedFile).Write("has text") is not Error
+	stampedParts.Pending(SourceFiles("."), noFiles, true) is (stampedDir)
 	if checkFresh is false
 		return parts
+	check = ValidateCheck(Stamps)
 	for parts
-		if IsFresh(value, sources, reached) is false
+		if IsFresh(value, sources, reached, check) is false
 			value
-IsFresh(part Text, sources SourceFiles, reached Texts) Boolean slow
+Stamps Dictionary(Text, Number) slow
+	ValidateParts(".", staleDir, staleDirs).Stamps.Length is 0
+	Directory.Create(stampedDir) is not Error and File(stampedFile).Write("has number") is not Error
+	ValidateCheck.WriteStamp(stampedDir, "Compiler\n" + stampedFile + "|5\nAny.strict\n./Any.strict|7") is not Error
+	stampedParts.Stamps(stampedFile) is BinarySources.Stamp(stampedFile)
+	stampedParts.Stamps.Length is 2
+	mutable lines = List(Mutable(Text))
+	for parts
+		stamp = File(RuleQuarter.Stamp(value))
+		lines = lines + (stamp.Exists then stamp.ReadText.Split("\n") else noFiles)
+	BinarySources(StampedPaths(MethodGroups.UniqueTexts(lines))).Stamped.Indexed
+StampedPaths(lines Texts) Texts
+	ValidateParts(".", dir, noFiles).StampedPaths(("Compiler 5", "./A.strict|5", "./B.strict")) is ("./A.strict")
+	for lines
+		length = value.IndexOf("|")
+		if length > 0
+			value.Substring(0, length)
+IsFresh(part Text, sources SourceFiles, reached Texts, check = ValidateCheck) Boolean slow
 	Directory.Create(dir) is not Error and ValidateCheck.Validate(dir, ".", noFiles) is 0
 	ValidateParts(".", dir, noFiles).IsFresh(dir, SourceFiles("."), noFiles)
 	ValidateParts(".", staleDir, noFiles).IsFresh(staleDir + "/Missing", SourceFiles("."), noFiles) is false
@@ -49,7 +75,7 @@ IsFresh(part Text, sources SourceFiles, reached Texts) Boolean slow
 	if stamp.Exists is false
 		return false
 	text = stamp.ReadText
-	text.StartsWith(RuleQuarter.CompilerPrefix) and text is ValidateCheck.Key(part, root, noFiles, sources, reached)
+	text.StartsWith(RuleQuarter.CompilerPrefix) and text is check.Key(part, root, noFiles, sources, reached)
 WarmIssues(stale Texts) Number slow
 	ValidateParts(".", dir, checkedDirs).WarmIssues(checkedDirs) is 0
 	if stale.Length is parts.Length or Process.Variable("STRICT_GUARD") is "1"

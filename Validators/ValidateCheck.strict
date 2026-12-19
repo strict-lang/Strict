@@ -119,7 +119,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	File(refuseUnreached).Delete is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	files = Files(folder)
-	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
+	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
 	Stamp(reached + RuleExceptions.FileName, unreached + mutations)
 Stamp(paths Texts, rules Texts) Text slow
@@ -134,8 +134,9 @@ Stamp(paths Texts, rules Texts) Text slow
 	File(refuseAdded).Write("has c") is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	mutable lines = List(Mutable(Text)) + RuleQuarter.CompilerLine
+	stamps = BinarySources(paths).Read(cached)
 	for paths
-		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))
+		lines.Add(value + "|" + stamps(index))
 	Text.Combine(lines + rules, "\n")
 Parts(path Text) Texts slow
 	ValidateCheck.Parts("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")

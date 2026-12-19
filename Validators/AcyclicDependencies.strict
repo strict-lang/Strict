@@ -24,11 +24,11 @@ Issues(folders Texts) ValidationIssues slow
 	stamp.Write(Text.Combine(List(Text) + key + cycles, "\n"))
 	CycleIssues(cycles)
 Key(folders Texts) Text slow
-	AcyclicDependencies(".").Key(List(Text) + "Math").IndexOf("Vector2.strict|") > 0
+	AcyclicDependencies(".").Key(List(Text) + "Math").IndexOf("\n./Math/Vector2.strict|") > 0
 	mutable files = List(Mutable(Text))
 	for folders
 		files = files + Directory.Files(value, strictFiles)
-	ValidateCheck.Stamp(files, List(Text))
+	ValidateCheck.Stamp(Folders.Normalize(files), List(Text))
 Load(text Text, key Text) Texts
 	AcyclicDependencies(".").Load("k\n#\nA->B\nB->A", "k\n#") is ("A->B", "B->A")
 	AcyclicDependencies(".").Load("k\n#", "k\n#").Length is 0

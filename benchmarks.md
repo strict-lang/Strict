@@ -2,6 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-19
+- A warm `strict check` reads every source once and on several threads: the sources named by the stored stamps of all parts are stamped together before the parts are compared (`ValidateParts.Stamps`), the dependency check uses the same paths, the scans of each folder are loaded once. `check Compiler` 338 and 359 to 225 and 238 ms, with the scans 230 and 216 to 209 and 201 ms (A B A B, medians of 10).
 - Parallel loops start 15 threads, the other 80 are created by the first loop that needs them (cb81ae7a against the working tree, A B A B, another program was using part of the machine). One stored test 26 and 34 to 19 and 17 ms, `test Bytecode unit` stored 142 and 186 to 102 and 110 ms (CPU time 3.6 to 0.5 s), warm `check Compiler` 392 and 422 to 385 and 348 ms (CPU time 12 to 15 s before, 2 to 3 s after), self-build the same (10.6 and 10.4 s, medians of 4). A loop of 110 ms work 2.2 ms as before from the third or fourth run on, 7 ms before that; a loop of 96 items of 0.4 s 1.31 to 1.10 s in its first run.
 - Large blocks (over 16 KB) are set up and cleared outside of the collector lock: 4000 lists of 20000 numbers filled in a parallel loop 198 to 144 ms with 96 threads, 100000 numbers 2.2 to 1.8 s, with 16 threads 1.84 to 1.64 s.
 
