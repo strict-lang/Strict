@@ -104,3 +104,13 @@ Attach(node Node, target Text) Node
 		return Node(NodeKind.MethodCall, node.text, typed, node.line)
 	rest = node.children.Slice(1, node.children.Length - 1)
 	Node(node.Kind, node.text, List(Node) + Attach(node.children(0), target) + rest, node.line)
+IsPackage(name Text) Boolean
+	Sample.IsPackage("A") is false
+	Sample.IsPackage("B")
+	Sample.IsPackage("UnknownPackage") is false
+	prefix = name + "/"
+	nested = "/" + prefix
+	for inference.types.names
+		if value.StartsWith(prefix) or value.IndexOf(nested) >= 0
+			return true
+	false
