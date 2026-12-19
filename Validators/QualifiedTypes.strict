@@ -10,6 +10,7 @@ constant Ambiguous = QualifiedTypes(List(Text) + "has kata Ben/Asking/Kata", "Co
 constant Ghost = QualifiedTypes(List(Text) + "has kata Ghost/Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
 constant Short = QualifiedTypes(List(Text) + "has kata Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
 constant ofWrite = ": write "
+constant strictExtension = ".strict"
 Issues ValidationIssues slow
 	Sample.Issues.Length is 2 and Sample.Issues.First to Text is Rule + ": Expressions/TypeInference: write TypeInference"
 	Ambiguous.Issues.Length is 0
@@ -53,7 +54,7 @@ CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
 IsUnique(folder Text, name Text) Boolean slow
 	Sample.IsUnique("Expressions", "TypeInference") and Ambiguous.IsUnique("Asking", "Kata") is false
 	ownFolder = path is "" then "" else Path(path.Replace("\\", "/")).PathOnly.text
-	hasOwn = ownFolder is not "" and File(ownFolder + "/" + name + ".strict").Exists
+	hasOwn = ownFolder is not "" and File(ownFolder + "/" + name + strictExtension).Exists
 	hasOwn and Path(ownFolder).FileName.text is folder or names.Count(name) <= 1
 IsType(token Text) Boolean
 	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
@@ -73,6 +74,17 @@ Packages(root Text) Texts slow
 		if short is not in list
 			list.Add(short)
 	list
+Twins(checked Texts) Texts slow
+	QualifiedTypes.Twins(List(Text) + "./Examples/Worlds/Catalog.strict").Length > 1
+	QualifiedTypes.Twins(List(Text) + "./Any.strict").Length is 0
+	mutable placed = List(Mutable(Text))
+	for checked
+		if SourceFiles.Plain.Packages(value).Length > 0
+			placed = placed + PackagedNames(Fusion.Read(value)).Names
+	for folder, name in placed.Length is 0 then List(Text) else ResolveCheck.Tree("."), placed.Unique
+		twin = folder + "/" + Path(name).FileName.text + strictExtension
+		if File(twin).Exists
+			twin
 All(inference TypeInference) ValidationIssues slow
 	QualifiedTypes(RedundantTypes.SampleLines).All(ResolveCheck.Counting).Length is 4
 	found = RedundantTypes(lines, inference).Found

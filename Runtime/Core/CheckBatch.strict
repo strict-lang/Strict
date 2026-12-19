@@ -4,7 +4,7 @@ constant failFile = Root + "/FailBatch.strict"
 constant mixedFile = Root + "/MixedBatch.strict"
 constant binaryPath = Root + "/obj/MixedBatch.strictbinary"
 constant churnCount = 6
-constant slowBudget = 1.8
+constant stoppedWithin = 1000
 constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=checkbatch&& ", "env -u STRICT_SERVER STRICT_SLOT=checkbatch ")
 constant spinLines = ("Spin Number", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 3", "		count = count + 1", "	count > 0 then 1 else 0")
 constant slowHead = ("Slow0(first Number) Number", "	Slow0(1) is 1", "	Slow0(2) is 2", "	Slow0(3) is 3", "	Slow0(4) is 4", "	Slow0(5) is 5")
@@ -50,12 +50,13 @@ CheckSlowStop slow
 	VerifySlow(Served, "SlowServed")
 	CheckTests.CheckFail(CheckTests.RunTests(TestCommand(slowFile).UnitNative, CheckTests.Alone), "Slow0(1)", "SlowNat")
 VerifySlow(env Texts, tag Text) slow
-	started = Process.Elapsed
 	result = CheckTests.RunTests(TestCommand(slowFile).Unit, env)
-	elapsed = Process.Elapsed - started
 	VerifySlowOutput(result, tag)
-	if elapsed > slowBudget
-		return Error(tag + "TooSlow: " + elapsed.Round(3) + "s\n" + result.Output)
+	if Milliseconds(result.Output) > stoppedWithin
+		return Error(tag + "StoppedTooLate: " + Milliseconds(result.Output) + " ms\n" + result.Output)
+Milliseconds(output Text) Number
+	CheckBatch.Milliseconds("Test too slow: A(1) is 1 in A at B.strict:line 2 (205.59 ms)\n0 tests failed") is 205.59
+	output.Split(" ms)").First.Split("(").Last to Number
 VerifySlowOutput(result ProcessResult, tag Text) slow
 	CheckTests.CheckFail(result, "Test too slow: Slow0(1) is 1 in Slow0 at ", tag + "First")
 	CheckTests.CheckFail(result, "0 tests failed, 1 too slow, 0 not judged in ", tag + "Summary")

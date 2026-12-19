@@ -9,6 +9,7 @@ constant Shell = ToolRunner.IsWindows then "cmd" else "sh"
 constant gigabyte = 1073741824
 constant spareBytes = 20 * gigabyte
 constant leastBeside = 3
+constant mostRounds = 3
 constant repeatSeconds = 1800
 constant two = ("MissingA", "MissingB")
 constant issue = SiblingGate.LongLine
@@ -23,6 +24,11 @@ constant still = " ended the second run with exit "
 constant alone = " once alone"
 constant IsLateReady = File(lateExe).Write(lateLines) is not Error and File(passingExe).Write("@exit /b 0") is not Error
 constant Late = SiblingRerun(SiblingGate(lateExe, passingExe), List(Text) + ".", List(ProcessResult) + late, List(Number) + 0, "", 0)
+constant changingRepo = "Strict/obj/output/ChangingGit"
+constant changingExe = "obj/output/ChangingSibling.cmd"
+constant changes = "obj/output/ChangingGit/Runs.txt"
+constant IsChangingReady = Directory.Create("obj/output/ChangingGit") is not Error and File(changingExe).Write("@echo run>>Runs.txt") is not Error and Process.RunTool("git", "init -q obj/output/ChangingGit").exitCode is 0
+constant Changing = SiblingRerun(SiblingGate(changingExe), List(Text) + changingRepo, List(ProcessResult) + late, List(Number) + 0, "", 0)
 constant refusal = "sibling check .: ./A.strict:line 3: X"
 Refusal(ran List(ProcessResult)) Text slow
 	None.Refusal(List(ProcessResult)) is ""
@@ -36,7 +42,12 @@ Refusal(ran List(ProcessResult)) Text slow
 Outcome(name Text, result ProcessResult) Text
 	None.Outcome("MissingB", SiblingGate.Passed) is "MissingB passed in the second run"
 	None.Outcome("MissingB", issue) is "MissingB" + still + "1, the strict before reports the same"
-	again = still + result.exitCode + ", the strict before reports the same"
+	Process.ChangeVariable(SiblingGate.Stricter, "CharacterCountMustBeWithinLimit") is not Error
+	None.Outcome("MissingB", issue) is "MissingB" + still + "1, reported on purpose: " + issue.Output
+	Process.ChangeVariable(SiblingGate.Stricter, "") is not Error
+	wanted = gate.Choose(gate.IssuesOf(gate.OutputOf(result)), Process.Variable(SiblingGate.Stricter))
+	told = "reported on purpose: " + Text.Combine(wanted, " ")
+	again = still + result.exitCode + ", " + (wanted.Length > 0 then told else "the strict before reports the same")
 	name + (result.exitCode is 0 then " passed in the second run" else again)
 Tell(repeated List(ProcessResult))
 	logger.Capture(true) is ""
@@ -70,8 +81,23 @@ Share(commands Texts, names Texts, limit Number) List(ProcessResult) slow
 	ran.Slice(runs.Length, commands.Length) + ran.Slice(0, runs.Length)
 Alone List(ProcessResult) slow
 	None.Alone.Length is 0
-	Announce(alone)
-	HasRoom then Process.RunTools(Shell, Commands, repeatSeconds, Labels) else List(ProcessResult)
+	ToolRunner.IsWindows is false or IsChangingReady and File(changes).Delete is not Error and Changing.Alone.Length is 1
+	ToolRunner.IsWindows is false or File(changes).ReadText.Split("run").Length is 4
+	mutable state = ""
+	mutable ran = List(ProcessResult)
+	for mostRounds
+		if state is not State
+			state = State
+			Announce(index is 0 then alone else " again, its sources changed during the check")
+			ran = HasRoom then Process.RunTools(Shell, Commands(true), repeatSeconds, Labels) else List(ProcessResult)
+	ran
+State Text slow
+	None.State is "" and IsChangingReady and Changing.State is not ""
+	names = gate.Names(repos, refused)
+	mutable state = names.Length is 0 then "" else "State "
+	for names
+		state = state + SiblingBaseline(gate.Folder(value)).Key
+	state
 Announce(place Text)
 	None.Announce("") is not Error
 	for refused
@@ -104,11 +130,11 @@ Width(available Number, total Number, others Number) Number
 Spare(total Number) Number
 	None.Spare(128 * gigabyte) is 20 * gigabyte and None.Spare(24 * gigabyte) is 4 * gigabyte
 	(total / 6).Minimum(spareBytes)
-Commands Texts
+Commands(isFresh = false) Texts
 	None.Commands.Length is 0 and Pending.Commands.Length is 1
-	SiblingRerun(SiblingGate("no.exe", "Process.strict"), two, Pending.results, Pending.refused).Commands.Length is 2
+	SiblingRerun(SiblingGate("no.exe", "Process.strict"), two, Pending.results, Pending.refused).Commands(true).Length is 2
 	names = gate.Names(repos, refused)
-	(HasPrior then gate.Commands(names, gate.previous) else List(Text)) + gate.Commands(names, gate.target)
+	(HasPrior then gate.Commands(names, gate.previous, isFresh) else List(Text)) + gate.Commands(names, gate.target)
 Labels Texts
 	None.Labels.Length is 0 and Pending.Labels is (List(Text) + "MissingB")
 	names = gate.Names(repos, refused)

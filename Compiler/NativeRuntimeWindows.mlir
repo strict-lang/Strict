@@ -271,6 +271,36 @@
   }
   llvm.func @GetCurrentDirectoryA(i32, !llvm.ptr) -> i32
   llvm.func @_fdopen(i32, !llvm.ptr) -> !llvm.ptr
+  llvm.func @_open_osfhandle(!llvm.ptr, i32) -> i32
+  // fopen for reading that lets others replace or delete the file meanwhile, fopen itself is refused while a file is replaced
+  func.func private @strict_file_reading(%name: !llvm.ptr) -> !llvm.ptr {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %readAccess = arith.constant -2147483648 : i32
+    %allShare = arith.constant 7 : i32
+    %openExisting = arith.constant 3 : i32
+    %normal = arith.constant 128 : i32
+    %handle = llvm.call @CreateFileA(%name, %readAccess, %allShare, %null, %openExisting, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %invalid = arith.constant -1 : i64
+    %isOpened = arith.cmpi ne, %address, %invalid : i64
+    cf.cond_br %isOpened, ^number, ^done(%null : !llvm.ptr)
+  ^number:
+    %binaryNotInherited = arith.constant 32896 : i32
+    %descriptor = llvm.call @_open_osfhandle(%handle, %binaryNotInherited) : (!llvm.ptr, i32) -> i32
+    %none = arith.constant 0 : i32
+    %isNumbered = arith.cmpi sge, %descriptor, %none : i32
+    cf.cond_br %isNumbered, ^stream, ^close
+  ^close:
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    cf.br ^done(%null : !llvm.ptr)
+  ^stream:
+    %modeLengths = llvm.mlir.addressof @strict_read_mode : !llvm.ptr
+    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %stream = llvm.call @_fdopen(%descriptor, %mode) : (i32, !llvm.ptr) -> !llvm.ptr
+    cf.br ^done(%stream : !llvm.ptr)
+  ^done(%file: !llvm.ptr):
+    return %file : !llvm.ptr
+  }
   func.func private @strict_standard_input() -> !llvm.ptr {
     %standardInput = arith.constant 0 : i32
     %modeLengths = llvm.mlir.addressof @strict_read_mode : !llvm.ptr
@@ -739,6 +769,53 @@
   ^done:
     return %isRetried : i1
   }
+  llvm.func @SetFileInformationByHandle(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+  // replaces newName in one step: others find the old or the new file there (a busy NTFS still shows none once in about
+  // 30000 reads), with MoveFileEx one open in five is refused; false when a reader does not share it or it is not supported
+  func.func private @strict_file_replaced(%name: !llvm.ptr, %newName: !llvm.ptr) -> i1 {
+    %false = arith.constant false
+    %null = llvm.mlir.zero : !llvm.ptr
+    %deleteAccess = arith.constant 1114112 : i32
+    %allShare = arith.constant 7 : i32
+    %openExisting = arith.constant 3 : i32
+    %folderOrLink = arith.constant 35651584 : i32
+    %handle = llvm.call @CreateFileA(%name, %deleteAccess, %allShare, %null, %openExisting, %folderOrLink, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %invalid = arith.constant -1 : i64
+    %isOpened = arith.cmpi ne, %address, %invalid : i64
+    cf.cond_br %isOpened, ^widen, ^done(%false : i1)
+  ^widen:
+    %roomBytes = arith.constant 2080 : i64
+    %rename = llvm.alloca %roomBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %wide = llvm.getelementptr %rename[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    %none = arith.constant 0 : i32
+    %untilZero = arith.constant -1 : i32
+    %wideRoom = arith.constant 1024 : i32
+    %length = llvm.call @MultiByteToWideChar(%none, %none, %newName, %untilZero, %wide, %wideRoom) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %isShort = arith.cmpi sgt, %length, %none : i32
+    cf.cond_br %isShort, ^replace, ^close(%false : i1)
+  ^replace:
+    %replaceInOneStep = arith.constant 3 : i64
+    %lengthSlot = llvm.getelementptr %rename[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %rootSlot = llvm.getelementptr %rename[8] : (!llvm.ptr) -> !llvm.ptr, i8
+    %one = arith.constant 1 : i32
+    %characters = arith.subi %length, %one : i32
+    %nameBytes = arith.shli %characters, %one : i32
+    llvm.store %replaceInOneStep, %rename : i64, !llvm.ptr
+    llvm.store %null, %rootSlot : !llvm.ptr, !llvm.ptr
+    llvm.store %nameBytes, %lengthSlot : i32, !llvm.ptr
+    %headBytes = arith.constant 24 : i32
+    %bytes = arith.addi %nameBytes, %headBytes : i32
+    %renameInfoEx = arith.constant 22 : i32
+    %set = llvm.call @SetFileInformationByHandle(%handle, %renameInfoEx, %rename, %bytes) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %isSet = arith.cmpi ne, %set, %none : i32
+    cf.br ^close(%isSet : i1)
+  ^close(%isReplaced: i1):
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    cf.br ^done(%isReplaced : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   // replaces newPath, retried briefly while another process (a reader or a scanner) still holds or deletes it
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
@@ -749,13 +826,24 @@
     %sharingViolation = arith.constant 32 : i32
     cf.br ^try(%failed : i32)
   ^try(%attempt: i32):
+    %isReplaced = func.call @strict_file_replaced(%name, %newName) : (!llvm.ptr, !llvm.ptr) -> i1
+    cf.cond_br %isReplaced, ^done, ^refused
+  ^refused:
+    %again = arith.addi %attempt, %replacing : i32
+    %isAgain = func.call @strict_file_retried(%again, %sharingViolation) : (i32, i32) -> i1
+    cf.cond_br %isAgain, ^try(%again : i32), ^classic
+  ^classic:
+    %attempts = arith.constant 50 : i32
+    %isUnable = arith.cmpi slt, %again, %attempts : i32
+    cf.cond_br %isUnable, ^move(%attempt : i32), ^done
+  ^move(%tried: i32):
     %moved = llvm.call @MoveFileExA(%name, %newName, %replacing) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %isMoved = arith.cmpi ne, %moved, %failed : i32
     cf.cond_br %isMoved, ^done, ^failed
   ^failed:
-    %next = arith.addi %attempt, %replacing : i32
+    %next = arith.addi %tried, %replacing : i32
     %isRetried = func.call @strict_file_retried(%next, %sharingViolation) : (i32, i32) -> i1
-    cf.cond_br %isRetried, ^try(%next : i32), ^done
+    cf.cond_br %isRetried, ^move(%next : i32), ^done
   ^done:
     return %zero : f64
   }

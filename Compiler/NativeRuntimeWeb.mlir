@@ -316,6 +316,12 @@
   llvm.mlir.global internal constant @strict_any_file("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00*\00") : !llvm.array<18 x i8>
   llvm.func @access(!llvm.ptr, i32) -> i32
   // whether a file (no directory) is at name, without opening it
+  func.func private @strict_file_reading(%name: !llvm.ptr) -> !llvm.ptr {
+    %modeLengths = llvm.mlir.addressof @strict_read_mode : !llvm.ptr
+    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    return %file : !llvm.ptr
+  }
   func.func private @strict_file_present(%name: !llvm.ptr) -> i1 {
     %false = arith.constant false
     %existing = arith.constant 0 : i32

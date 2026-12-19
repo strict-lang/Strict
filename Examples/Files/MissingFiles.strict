@@ -1,10 +1,13 @@
 constant missing = "Missing.txt"
-constant gone = Error("FileNotFound: missing.txt")
+constant gone = Error("FileNotFound: Missing.txt")
 constant inside = "Any.strict/inside.txt"
 constant unwritten = Error("FileNotWritten: Any.strict/inside.txt")
 constant empty = "obj/output/empty.txt"
 constant held = "obj/output/held.txt"
 constant unheld = Error("FileNotReadable: obj/output/held.txt")
+constant heldBytes = "obj/output/held.bin"
+constant isHeld = File(heldBytes).IsLocked
+constant unreadBytes = Error("FileNotReadable: obj/output/held.bin")
 Lines Texts slow
 	File(missing).ReadLines is gone
 	File("Examples").ReadLines is Error("FileNotFound: Examples")
@@ -36,3 +39,6 @@ Pass(path Text) Number slow
 Unreadable(path Text) Text slow
 	Process.OperatingSystem is not "Windows" or File(held).IsLocked and MissingFiles.Unreadable(held) is unheld
 	File(path).ReadText
+UnreadableBytes(path Text) Bytes slow
+	Process.OperatingSystem is not "Windows" or isHeld and MissingFiles.UnreadableBytes(heldBytes) is unreadBytes
+	File(path).ReadBytes

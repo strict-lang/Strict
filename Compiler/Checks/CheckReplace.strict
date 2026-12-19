@@ -1,0 +1,32 @@
+has logger
+constant Folder = "obj/output/Replaced"
+constant Place = WholeFile(Folder + "/stored.txt")
+constant Content = "ab".Repeat(20000)
+constant processes = 8
+constant rounds = 200
+constant seconds = 60
+Run(arguments Texts)
+	logger.Log(arguments.Length > 0 then Missed to Text else Judge)
+Judge Text slow
+	Directory.Create(Folder)
+	Place.Write(Content)
+	results = Process.RunToolBatch(CheckTests.Tool, Children, ToolOptions(seconds, limit = processes))
+	Directory.Delete(Folder)
+	mutable missed = 0
+	for results
+		missed = missed + (value.Output.Trim to Number)
+	if missed > processes
+		return Error("ReplacedFileNotReadable: " + missed + " of " + rounds * 2 * processes + " reads")
+	"CheckReplace passed: a file that other processes replace all the time is readable at any moment"
+Children Texts
+	CheckReplace.Children.Length is processes
+	for processes
+		"run Compiler/Checks/CheckReplace.strict " + index
+Missed Number slow
+	mutable missed = 0
+	for rounds
+		Place.Write(Content)
+		read = File(Place.path).ReadText
+		missed = missed + (read is not Error and read is Content then 0 else 1)
+		missed = missed + (File(Place.path).ReadBytes.Length is Content.Length then 0 else 1)
+	missed

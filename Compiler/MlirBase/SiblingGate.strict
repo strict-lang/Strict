@@ -13,6 +13,8 @@ constant line = ":line "
 constant two = ("MissingA", "MissingB")
 constant alone = List(Text) + "MissingA"
 constant failing = (Passed, LongLine)
+constant Stricter = "STRICT_STRICTER"
+constant longRule = "CharacterCountMustBeWithinLimit"
 Intersect(first ProcessResult, again ProcessResult) ProcessResult
 	Missing.Intersect(LongLine, Passed) is Passed
 	Missing.Intersect(LongLine, twoIssues) is ProcessResult(1, LongLine.Output, "")
@@ -41,14 +43,16 @@ Names(repos Texts, positions Numbers) Texts
 	Missing.Names(("A", "B", "C"), (2, 0)) is ("C", "A") and Missing.Names(("A", "B"), List(Number)).Length is 0
 	for positions
 		repos(value)
-Commands(repos Texts, runner Text) Texts
+Commands(repos Texts, runner Text, isFresh = false) Texts
 	Missing.Commands(("Ben", "Solver"), "no.exe").Length is 2
 	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
 	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf(gateEnv) > 0
 	Missing.Commands(List(Text) + "Ben", "old.exe").First.IndexOf(gateEnv) < 0
+	Missing.Commands(List(Text) + "Ben", "old.exe", true).First.IndexOf(gateEnv) > 0
 	threads = "set STRICT_THREADS=" + cores.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
+	env = siblingEnv + (runner is target or isFresh then gateEnv else "")
 	for repos
-		"/c cd /d \"..\\" + value + "\"&& " + siblingEnv + (runner is target then gateEnv else "") + threads + "\" check ."
+		"/c cd /d \"..\\" + value + "\"&& " + env + threads + "\" check ."
 Repeat(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Text slow
 	Missing.Repeat(two, 1, failing, (Passed, twoIssues)).StartsWith("sibling check MissingB")
 	Missing.Repeat(two, 1, failing, (LongLine, twoIssues)) is ""
@@ -92,9 +96,19 @@ IsCovered(found SiblingIssues, known Texts) Boolean slow
 IsNew(repo Text, result ProcessResult, prior ProcessResult) Boolean slow
 	Missing.IsNew("Missing", twoIssues, LongLine) and Missing.IsNew("Missing", LongLine, twoIssues) is false
 	Missing.IsNew("Missing", LongLine, Passed) and Missing.IsNew("Missing", timedOut, timedOut)
+	Missing.IsNew("Missing", ProcessResult(139, "crash", ""), Passed)
+	Process.ChangeVariable(Stricter, longRule) is not Error and Missing.IsNew("Missing", LongLine, Passed) is false
+	Missing.IsNew("Missing", twoIssues, Passed) and Process.ChangeVariable(Stricter, "") is not Error
 	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
-	isCut = result.exitCode is Process.TimedOutExitCode
-	isCut or prior.exitCode is 0 or (found.issues - found.Pending - IssuesOf(OutputOf(prior))).Length > 0
+	isBroken = result.exitCode is Process.TimedOutExitCode or prior.exitCode is 0 and found.issues.Length is 0
+	added = found.issues - found.Pending - IssuesOf(OutputOf(prior))
+	isBroken or (added - Choose(added, Process.Variable(Stricter))).Length > 0
+Choose(issues Texts, rules Text) Texts
+	Missing.Choose(IssuesOf(twoIssues.Output), longRule) is (LongLine.Output)
+	Missing.Choose(IssuesOf(twoIssues.Output), "").Length is 0
+	for rule, issue in rules is "" then List(Text) else rules.Split(","), issues
+		if issue.IndexOf(": " + rule) > 0
+			issue
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
 	Missing.IssuesOf("Test failed: x in Go at A.strict:line 2 (1.5 ms)") is ("Test failed: x in Go at A.strict:line 2")

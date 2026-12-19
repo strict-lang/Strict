@@ -20,6 +20,7 @@ constant missing = "\nMissing.strict|0\nNext"
 constant magicFile = "obj/output/Outdated/Any.strict"
 constant ValidatedText = "Validated "
 constant strictFiles = "*.strict"
+constant catalog = "./Examples/Worlds/Catalog.strict"
 Run(folder Text, root Text) Number native
 	Directory.Create("obj/CheckAndTest") is not Error
 	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
@@ -110,6 +111,7 @@ WriteStamp(path Text, key Text) slow
 	File(stamp).Write(key)
 Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
+	"./Examples/Worlds/Arena/Scene.strict" is in ValidateCheck.Key(catalog, ".", List(Text)).Split("\n")
 	Directory.Create(refuseEmpty) is not Error and Directory.Create(refuseDir + "/Sub/obj") is not Error
 	File(refuseUnreached).Write("has a") is not Error
 	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
@@ -121,7 +123,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	files = Files(folder)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
-	Stamp(reached + RuleExceptions.FileName, unreached + mutations)
+	Stamp(reached + RuleExceptions.FileName, unreached + mutations + QualifiedTypes.Twins(files))
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is RuleQuarter.CompilerLine + missing
 	Directory.Create(refuseDir + "/Sub/obj") is not Error and File(refuseReached).Write("Run\n\t2") is not Error

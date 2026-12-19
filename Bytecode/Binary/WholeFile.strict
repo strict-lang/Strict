@@ -7,6 +7,7 @@ constant comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PA
 constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
 constant tornExtension = ".torn"
 constant strictExtension = ".strict"
+constant held = "obj/output/Whole/held"
 constant ContentMark = "\n// content "
 constant Since = "STRICT_FRESH"
 constant SealSize = 7
@@ -48,14 +49,24 @@ IsNewer(since Text) Boolean slow
 	since is "" or File(path).Modified >= (since to Number)
 SealedBytes Bytes slow
 	WholeFile("obj/output/Whole/Missing").SealedBytes.Length is 0
-	bytes = IsFresh then File(path).ReadBytes else List(Byte)
+	Process.OperatingSystem is not "Windows" or File(held).IsLocked and WholeFile(held).SealedBytes.Length is 0
+	read = IsFresh then File(path).ReadBytes else List(Byte)
+	Mention(read is Error then read to Text else "")
+	bytes = read is Error then List(Byte) else read
 	body = bytes.Slice(0, (bytes.Length - SealSize).Maximum(0))
 	bytes.Length >= SealSize and bytes.Slice(body.Length, SealSize) is Mark(body) then body else List(Byte)
 SealedText Text slow
 	WholeFile("obj/output/Whole/Missing").SealedText is ""
-	text = IsFresh then File(path).ReadText else ""
+	Process.OperatingSystem is not "Windows" or File(held + 1).IsLocked and WholeFile(held + 1).SealedText is ""
+	read = IsFresh then File(path).ReadText else ""
+	Mention(read is Error then read to Text else "")
+	text = read is Error then "" else read
 	body = text.Substring(0, text.LastIndexOf("\n").Maximum(0))
 	body is not "" and text.Substring(body.Length + 1) is "" + Sum(body.Bytes) then body else ""
+Mention(problem Text) slow
+	Sample.Mention("") is not Error and Sample.Mention("FileNotReadable: a") is not Error
+	if problem is not ""
+		Logger.Log("Stored file not used, " + problem)
 Content Text slow
 	WholeFile("obj/output/Whole/Missing").Content is ContentMark + "1"
 	Sample.Write("ab".Bytes) is not Error and Sample.Content is ContentMark + Sample.Sum("ab".Bytes)
