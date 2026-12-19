@@ -1,0 +1,134 @@
+has types List(TypeEntry)
+has path = ""
+has renames = Dictionary(Text, Text)
+constant number = MemberEntry("number", "Strict/Number", List(InstructionEntry), false)
+constant name = MemberEntry("name", "Strict/Text", List(InstructionEntry), false)
+constant Own = TypeEntry("Strict/A/Choice", (number, name), List(MethodEntry))
+constant Far = TypeEntry("Strict/../Two/B/Choice", (name, number), List(MethodEntry))
+constant listed = MemberEntry("all", "Strict/List(Choice)", List(InstructionEntry), false)
+constant chosen = MemberEntry("chosen", Far.Name, List(InstructionEntry), false)
+constant reading = MethodEntry("Read", List(MemberEntry), "Strict/Number", (
+	InstructionEntry(InstructionType.FieldLoad, ("number", "Choice"), (1, 0, -1, -2)),
+	InstructionEntry(InstructionType.FieldLoad, ("number", "A/Choice"), (1, 0, -1, -2))))
+constant Reader = TypeEntry("Strict/../Two/B/Reader", (listed, chosen), List(MethodEntry) + reading)
+constant Keeper = TypeEntry("Strict/A/Keeper", List(MemberEntry) + listed, List(MethodEntry) + reading)
+constant Choices = TypeEntry("Strict/List(Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
+constant Sample = SameNames((Keeper, Own, Reader, Far, Choices))
+constant near = MemberEntry(chosen, typeName = "Strict/B/Choice")
+constant Split = SameNames((Own, TypeEntry(Far, Name = near.typeName), TypeEntry("Strict/C/Reader", List(MemberEntry) + near, List(MethodEntry))))
+Unique List(TypeEntry)
+	SameNames(Sample.types.Slice(0, 3)).Unique is Sample.types.Slice(0, 3)
+	Sample.Unique(1) is Own
+	Sample.Unique(3).Name is "Strict/../Two/B/Two_B_Choice"
+	Sample.Unique(2).members.Last.typeName is Sample.Unique(3).Name
+	Sample.Unique(2).methods.First.instructions.First.texts is ("number", "Two_B_Choice")
+	Sample.Unique(2).methods.First.instructions.Last.texts is ("number", "Choice")
+	Sample.Unique(0).methods.First.instructions.First is reading.instructions.First
+	Sample.Unique.Length is 6 and Sample.Unique(4) is Choices
+	Sample.Unique.Last is TypeEntry(Choices, Name = "Strict/List(Two_B_Choice)")
+	clashing = Clashes
+	clashing.Length is 0 then types else SameNames(types, path, Renames(clashing)).Renamed
+Clashes Texts
+	Sample.Clashes is ("Choice")
+	mutable seen = Dictionary(Text, Number)
+	for types
+		short = value.Name.IndexOf("(") < 0 then TypeEntry.ShortName(value.Name) else ""
+		if short is not ""
+			seen(short) = 1 + (short is in seen then seen(short) else 0)
+	for seen
+		if value.Value > 1
+			value.Key
+Renames(clashing Texts) Dictionary(Text, Text)
+	Sample.Renames(List(Text) + "Choice")(Own.Name) is "Choice"
+	Sample.Renames(List(Text) + "Choice")(Far.Name) is "Two_B_Choice"
+	mutable renamed = Dictionary(Text, Text)
+	for clashing
+		same = FindNamed(value)
+		kept = Keep(same)
+		for same
+			isKept = value is kept or IsMain(value)
+			renamed(value) = isKept then TypeEntry.ShortName(value) else Join(value)
+	renamed
+FindNamed(short Text) Texts
+	Sample.FindNamed("Choice") is (Own.Name, Far.Name)
+	for types
+		if value.Name.EndsWith(short) and TypeEntry.ShortName(value.Name) is short
+			value.Name
+Keep(same Texts) Text
+	Sample.Keep((Far.Name, Own.Name)) is Own.Name
+	Sample.Keep((Own.Name, Keeper.Name)) is Keeper.Name
+	mutable kept = same.First
+	for same
+		if value.Length < kept.Length
+			kept = value
+	types.First.Name is in same then types.First.Name else kept
+IsMain(full Text) Boolean
+	Sample.IsMain(Own.Name) is false
+	SameNames(Sample.types, "A/Choice.strict").IsMain(Own.Name)
+	path is not "" and Source(full) is TypeSource.Absolute(path).Lower
+Source(full Text) Text
+	Sample.Source("Strict/Math/Size") is TypeSource.Absolute("Math/Size.strict").Lower
+	TypeSource.Absolute(TypeSource.Resolve(full, "")).Lower
+Join(full Text) Text
+	Sample.Join(Own.Name) is "A_Choice"
+	Sample.Join("Strict/Choice") is "Strict_Choice"
+	parts = full.Split("/") - ".."
+	Text.Combine(parts.Length > 2 and parts.First is "Strict" then parts.Slice(1, parts.Length - 1) else parts, "_")
+Renamed List(TypeEntry)
+	Sample.Renamed is Sample.types
+	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Renamed.Length is 6
+	mutable renamed = List(Mutable(TypeEntry))
+	for types
+		mentioned = Mention(value)
+		if mentioned.Length is 0
+			renamed.Add(value)
+		else if value.Name.IndexOf("(") < 0
+			renamed.Add(KindTexts(Spellings(value, mentioned)).Entry(value))
+	GenericCopies(types, renames).Prepare.Add(renamed)
+Mention(entry TypeEntry) Texts
+	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Mention(Keeper) is ("Choice")
+	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Mention(TypeEntry.HelloLogger).Length is 0
+	written = Text.Combine(entry.RawNames, "\n")
+	mutable mentioned = List(Mutable(Text))
+	for renames
+		short = TypeEntry.ShortName(value.Key)
+		if short is not in mentioned and written.IndexOf(short) >= 0
+			mentioned.Add(short)
+	mentioned
+Spellings(entry TypeEntry, mentioned Texts) Dictionary(Text, Text)
+	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Spellings(Reader, "Choice")("Choice") is "Two_B_Choice"
+	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Spellings(Reader, "Choice")("A/Choice") is "Choice"
+	mutable spellings = GenericCopies(types, renames).Forms
+	for mentioned
+		spellings(value) = renames(Meant(entry, value))
+	spellings
+Meant(entry TypeEntry, short Text) Text
+	Sample.Meant(Own, "Choice") is Own.Name
+	Sample.Meant(Reader, "Choice") is Far.Name
+	Sample.Meant(Keeper, "Choice") is Own.Name
+	Split.Meant(Split.types.Last, "Choice") is Split.types(1).Name
+	same = FindNamed(short)
+	if entry.Name is in same
+		return entry.Name
+	nearest = Nearest(entry.Name, same, short)
+	if nearest is not ""
+		return nearest
+	raw = entry.RawNames
+	for same
+		if value is in raw
+			return value
+	same.First
+Nearest(user Text, same Texts, short Text) Text
+	Sample.Nearest(Reader.Name, (Own.Name, Far.Name), "Choice") is Far.Name
+	Sample.Nearest("Strict/C/Reader", (Own.Name, "Strict/B/Choice"), "Choice") is ""
+	paths = Places(same)
+	source = Places(List(Text) + user).First
+	folders = FolderTypes(paths + (TypeSource.Root + "/Any.strict"))
+	primary = folders.Primary(folders.Choice(folders.LinesOf(source)), paths, source, short)
+	primary is "" then "" else same(paths.Index(primary))
+Places(names Texts) Texts
+	Sample.Places((Own.Name, Far.Name)) is ("./A/Choice.strict", "../Two/B/Choice.strict")
+	SameNames(Sample.types, "A/Keeper.strict").Places(List(Text) + Keeper.Name) is ("./A/Keeper.strict")
+	for names
+		file = value is types.First.Name and path is not "" then path else TypeSource.Resolve(value, "")
+		file.StartsWith(".") or file.StartsWith("/") or file.IndexOf(":") > 0 then file else "./" + file

@@ -2,7 +2,7 @@ constant noExports = ", a library exports the public methods with Number, Text, 
 constant csExtension = ".cs"
 constant strictExtension = ".strict"
 Build(path Text, root Text)
-	Export(HostLibrary(Execute.Load(path, root, false)), NativeBuild.Output(path, true), root)
+	Export(HostLibrary(SameNames(Execute.Load(path, root, false), path).Unique), NativeBuild.Output(path, true), root)
 Export(library HostLibrary, base Text, root Text)
 	if library.Exported.Length is 0
 		logger.Log("No exported methods in " + base + strictExtension + noExports)

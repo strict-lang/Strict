@@ -36,6 +36,7 @@ constant Converting = TypeEntry("Strict/Digit", List(MemberEntry), (ToNumber, Me
 constant Shown = MemberEntry("Shown", "Strict/Holder", List(InstructionEntry), true)
 constant file = "File"
 constant loggerText = "Logger"
+constant strictExtension = ".strict"
 constant strictNumber = "Strict/Number"
 constant mutableText = "Mutable("
 Names EntryNames
@@ -198,5 +199,9 @@ IsRealtime Boolean
 Source Text
 	CharacterEntry.Source is "Character.strict"
 	CharacterEntry.ConstantSlot(MethodEntry("number", List(MemberEntry), "C", List(InstructionEntry))) is -1
+	TypeEntry("Strict/../Two/B/Two_B_Choice", List(MemberEntry), List(MethodEntry)).Source is "../Two/B/Choice.strict"
+	TypeEntry("Strict/Script_same", List(MemberEntry), List(MethodEntry)).Source is "same.strict"
 	folder = Name.IndexOf("/") + 1
-	Name.Substring(folder, Name.Length - folder) + ".strict"
+	renamed = Name.LastIndexOf("_") + 1
+	inner = renamed > 0 then Name.Substring(folder, Name.LastIndexOf("/") + 1 - folder) else ""
+	inner + Name.Substring(renamed.Maximum(folder)) + strictExtension

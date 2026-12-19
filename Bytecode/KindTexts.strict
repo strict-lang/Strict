@@ -1,0 +1,84 @@
+has spellings Dictionary(Text, Text)
+constant Sample = KindTexts(Dictionary(("Choice", "B_Choice"), ("Strict/B/Choice", "Strict/B/B_Choice")))
+constant choices = "Strict/List(Choice)"
+constant listCode = 6
+constant textCode = 4
+constant gettingName = MethodEntry(
+	"Choice",
+	List(MemberEntry) + MemberEntry("Choice", "Strict/B/Choice", List(InstructionEntry), false),
+	"Slow(Strict/List(Choice))",
+	(
+		InstructionEntry.LoadText(0, "Choice"),
+		InstructionEntry.LoadText(1, "Choice"),
+		InstructionEntry(InstructionType.OfType, ("Choice", "Text"), (3, 0, 1, 2)),
+		InstructionEntry(InstructionType.LoadConstantToRegister, (choices, "Choice"), (0, listCode, -1, 1, textCode, -2)),
+		InstructionEntry(InstructionType.StoreConstantToVariable, (choices, "Choice"), (listCode, -1, 0, -2, 0)),
+		InstructionEntry(InstructionType.FieldLoad, ("Choice", "Choice"), (1, 0, -1, -2)),
+		InstructionEntry.Invoke(0, ("Strict/B/Choice", "from", "Choice", "Choice"), 0, -1)
+	)
+)
+constant Getting = TypeEntry("Strict/B/Choice", gettingName.parameters, List(MethodEntry) + gettingName)
+Spell(type Text) Text
+	Sample.Spell("Choice") is "B_Choice" and Sample.Spell("Choices") is "Choices"
+	Sample.Spell(choices) is "Strict/List(B_Choice)"
+	Sample.Spell("Strict/Dictionary(Text, Strict/B/Choice)") is "Strict/Dictionary(Text, Strict/B/B_Choice)"
+	mutable spelled = ""
+	mutable token = ""
+	for type
+		if value is in "(), "
+			spelled = spelled + Change(token) + value
+			token = ""
+		else
+			token = token + value
+	spelled + Change(token)
+Change(token Text) Text
+	Sample.Change("Choice") is "B_Choice"
+	Sample.Change("A/Choice") is "A/Choice"
+	token is in spellings then spellings(token) else token
+Entry(type TypeEntry) TypeEntry
+	Sample.Entry(Getting).Name is "Strict/B/B_Choice"
+	Sample.Entry(Getting).members.First.Name is "Choice"
+	Sample.Entry(Getting).members.First.typeName is "Strict/B/B_Choice"
+	mutable methods = List(Mutable(MethodEntry))
+	for type.methods
+		methods.Add(Method(value))
+	TypeEntry(Spell(type.Name), Members(type.members), methods)
+Members(members List(MemberEntry)) List(MemberEntry)
+	Sample.Members(List(MemberEntry)).Length is 0
+	for members
+		MemberEntry(value, typeName = Spell(value.typeName), initial = Instructions(value.initial))
+Method(method MethodEntry) MethodEntry
+	Sample.Method(gettingName).Name is "Choice"
+	Sample.Method(gettingName).declaredType is "Slow(Strict/List(B_Choice))"
+	Sample.Method(gettingName).parameters.First.typeName is "Strict/B/B_Choice"
+	parameters = Members(method.parameters)
+	instructions = Instructions(method.instructions)
+	MethodEntry(method, parameters = parameters, declaredType = Spell(method.declaredType), instructions = instructions)
+Instructions(instructions List(InstructionEntry)) List(InstructionEntry)
+	Sample.Instructions(gettingName.instructions)(0).texts is ("Choice")
+	Sample.Instructions(gettingName.instructions)(1).texts is ("B_Choice")
+	Sample.Instructions(gettingName.instructions)(2).texts is ("B_Choice", "Text")
+	Sample.Instructions(gettingName.instructions)(3).texts is ("Strict/List(B_Choice)", "Choice")
+	Sample.Instructions(gettingName.instructions)(4).texts is ("Strict/List(B_Choice)", "Choice")
+	Sample.Instructions(gettingName.instructions)(5).texts is ("Choice", "B_Choice")
+	Sample.Instructions(gettingName.instructions)(6).texts is ("Strict/B/B_Choice", "from", "B_Choice", "Choice")
+	for instructions
+		isTested = index + 1 < instructions.Length and instructions(index + 1).kind is InstructionType.OfType
+		value.texts.Length is 0 then value else InstructionEntry(value, texts = Respell(value, Places(value, isTested)))
+Respell(entry InstructionEntry, places Numbers) Texts
+	Sample.Respell(InstructionEntry.Print("Choice"), List(Number)) is ("Choice")
+	Sample.Respell(InstructionEntry.Print("Choice"), List(Number) + 0) is ("B_Choice")
+	for entry.texts
+		index is in places then Spell(value) else value
+Places(entry InstructionEntry, isTested Boolean) Numbers
+	Sample.Places(InstructionEntry.LoadNumber(0, 1), false).Length is 0
+	kind = entry.kind
+	if kind is InstructionType.Invoke
+		return (0, 2)
+	if kind is InstructionType.OfType
+		return List(Number) + Range(0, entry.texts.Length)
+	code = kind is InstructionType.LoadConstantToRegister then entry.payload(1) else 0
+	isList = code is listCode or kind is InstructionType.StoreConstantToVariable and entry.payload(0) is listCode
+	if isList or code is textCode and isTested
+		return List(Number) + 0
+	kind is InstructionType.FieldLoad then List(Number) + (entry.texts.Length - 1) else List(Number)

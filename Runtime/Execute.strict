@@ -217,9 +217,10 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	started = Process.Elapsed
 	home = Directory.Current
-	isCovered = trial.Covers(types, path)
-	warm = trial.Next(types, path)
-	machine = Constants(warm.MachineFor(types, path, isCovered)).SeedMachine(cached)
+	unique = SameNames(types, path).Unique
+	isCovered = trial.Covers(unique, path)
+	warm = trial.Next(unique, path)
+	machine = Constants(warm.MachineFor(unique, path, isCovered)).SeedMachine(cached)
 	ignore(TestBudget.Rest(SlowTests.Count(types.First)))
 	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
 	failed = SlowTests.Total(counted)
@@ -267,7 +268,8 @@ Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, is
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", true).isTracing
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", false, true, true).isSampling
 	started = Process.Elapsed
-	rewritten = TailCalls(isInlining then Inliner(types).Inlined else types).Rewritten
+	unique = SameNames(types, path).Unique
+	rewritten = TailCalls(isInlining then Inliner(unique).Inlined else unique).Rewritten
 	Phases.Report("Machine inlining (" + types.Length + " types)", started)
 	before = Process.Elapsed
 	folder = Path(path).PathOnly.text

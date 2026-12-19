@@ -29,6 +29,7 @@ constant processing = TestReports(
 		List(Text)
 	)
 )
+constant Twins = TypeCodegen("K/H", List(Text), Even.types.inference, ("Q/S", "P/S"), true, Dictionary(("S", "P/S")))
 constant gotNumber = TestCodegen.Even.Get(TestCodegen.TestedNumber).scope
 constant plainly = Parser(Tokenizer(errorShown + "testActual to Text").Tokens).Parse
 constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")
@@ -124,9 +125,10 @@ Count(block CodeBlock, step Number) CodeBlock
 Neutral ValueCodegen slow
 	processing.Neutral.Expression(Elapsed, TestCodegen.Counter).instructions.First.texts.First is "Strict/Process"
 	TestReports(TypeCodegen("P/H", List(Text), Even.types.inference, "P/S")).Neutral.target.FullName("S") is "P/S"
+	TestReports(Twins).Neutral.target.FullName("S") is "P/S"
 	TestReports(TypeCodegen.Hello).Neutral.target.shape.lines is ("has logger")
 	members = TypeShape(types.lines.Slice(0, TypeShape(types.lines).MembersEnd))
-	neutral = CallTarget(types.inference.types, members, types.fullName, types.typeNames)
+	neutral = CallTarget(types.inference.types, members, types.fullName, types.typeNames, packages = types.packages)
 	ValueCodegen(types.inference, MethodCodegen.NoScope, neutral)
 Unshadow(node Node) Node
 	(Unshadow(Duration) to Text).StartsWith("($elapsed < 0 then 0 - $elapsed")

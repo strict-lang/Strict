@@ -19,6 +19,7 @@ constant Doubled = ("Run Number", "\tColumns(3).Double")
 constant judging = ("Run Text", "\tMisjudged(1).Wrong")
 constant Wrong = ("has number", "Wrong Text", "\t5")
 constant twoBodies = ("Run", "\tif Arena/Body.Start.Scaled + Starfall/Body.Idle.Twice is not 10", "\t\treturn Error(\"WrongBody\")")
+constant ownParts = ("Run", "\tparts = (\"a\", \"b\")", "\tif parts(1) is not \"b\"", "\t\treturn Fail(parts(1))", "Fail(part Text) Error", "\tError(part)")
 constant valued = ("has number", "Best Number", "\tnumber + 1", "Run Number", "\tAsking.Asked")
 constant asking = ("has number", "Asked Number", "\tValued(7).Best")
 constant Emptied = ("Empty Text", "Run", "\t1")
@@ -164,7 +165,8 @@ Cached(round LinkRound, entry TypeEntry, nextMachine Machine, nextKnown Dictiona
 	ScriptCache(wired, targets = nextTargets, typeNames = nextNames, machine = nextMachine)
 IsExecuted(entry TypeEntry, arguments List(VmValue)) Boolean
 	Sample.IsExecuted(TypeEntry("Strict/Scratch", List(MemberEntry), returnOne), List(VmValue))
-	rewritten = TailCalls(List(TypeEntry) + entry).Rewritten.First
+	unique = SameNames((List(TypeEntry) + entry) + BaseRaw).Unique.First
+	rewritten = TailCalls(List(TypeEntry) + unique).Rewritten.First
 	base = BaseResolved
 	methods = Resolver((List(TypeEntry) + rewritten) + base).Methods(rewritten)
 	resolved = TypeEntry(rewritten.Name, rewritten.members, methods)
@@ -188,9 +190,10 @@ IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripte
 	if broken >= 0
 		logger.Log(ResolveCheck.Locate(location, broken + 1, FileCheck.Problem(lines, broken)))
 		return false
-	issues = ResolveCheck.Issues(location, lines, merged)
+	typed = location.Replace(Path(location).FileName.text, merged.types.names.Last + ".strict")
+	issues = ResolveCheck.Issues(typed, lines, merged)
 	for issues
-		logger.Log(value)
+		logger.Log(value.Replace(typed, location))
 	issues.Length is 0
 RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache native
 	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(columned) is not Error
@@ -198,6 +201,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	File("obj/ScriptTypes/Misjudged.strict").Write(Wrong) is not Error
 	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
 	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
+	Empty.RanLines(ownParts, List(VmValue), ".", Logger, "./obj/ScriptTypes/parts.strict").code is 0
 	File("obj/ScriptTypes/Valued.strict").Write(valued) is not Error
 	File("obj/ScriptTypes/Asking.strict").Write(asking) is not Error
 	Empty.RanLines(valued, List(VmValue), ".", Logger, "./obj/ScriptTypes/Valued.strict").code is 0
@@ -205,7 +209,8 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0
 		return ScriptCache(value, code = 1)
-	name = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
+	title = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
+	name = title(0).Upper is title(0) then title else "Script_" + title
 	merged = base.MergedInference(lines, name)
 	if IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)

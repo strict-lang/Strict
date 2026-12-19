@@ -1,0 +1,119 @@
+has types List(TypeEntry)
+has renames Dictionary(Text, Text)
+has forms = Dictionary(Text, Text)
+has shorts = Dictionary(Text, Text)
+constant far = "Strict/../Two/B/Choice"
+constant own = "Strict/A/Choice"
+constant holding = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Choice)", (0, 6, -1, 0))
+constant filling = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Two_B_Choice)", (0, 6, -1, 0))
+constant Rows = TypeEntry("Strict/List(Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry("First", List(MemberEntry), own, List(InstructionEntry)))
+constant FarRows = TypeEntry("Strict/List(B/Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry("Last", List(MemberEntry), far, List(InstructionEntry)))
+constant Sample = GenericCopies((Rows, FarRows), Dictionary((own, "Choice"), (far, "Two_B_Choice"))).Prepare
+constant Filled = TypeEntry("Strict/A/User", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", (holding, filling)))
+constant strict = "Strict/"
+Prepare GenericCopies
+	Sample.shorts("B/Choice") is "Choice" and Sample.shorts(far) is "Choice"
+	Sample.shorts("Two_B_Choice") is "Choice" and Sample.shorts(Sample.forms(far)) is "Choice"
+	spelled = Forms
+	mutable flat = Dictionary(Text, Text)
+	for spelled
+		short = TypeEntry.ShortName(value.Key)
+		flat(value.Key) = short
+		flat(value.Value) = short
+	for renames
+		flat(value.Value) = TypeEntry.ShortName(value.Key)
+	GenericCopies(types, renames, spelled, flat)
+Forms Dictionary(Text, Text)
+	Sample.Forms(far) is "Strict/../Two/B/Two_B_Choice"
+	Sample.Forms("B/Choice") is "Two_B_Choice" and Sample.Forms("Two/B/Choice") is "Two_B_Choice"
+	Sample.Forms("A/Choice") is "Choice" and Sample.Forms(own) is own
+	mutable endings = Dictionary(Text, Text)
+	for renames
+		renamed = value.Value
+		for Endings(value.Key)
+			endings(value) = renamed
+		endings(value.Key) = value.Key.Substring(0, value.Key.LastIndexOf("/") + 1) + renamed
+	endings
+Endings(full Text) Texts
+	Sample.Endings(far) is ("Two/B/Choice", "B/Choice")
+	Sample.Endings("Strict/Choice").Length is 0 and Sample.Endings("Choice").Length is 0
+	inner = (full.StartsWith(strict) then full.Substring(strict.Length) else full).Split("/") - ".."
+	for Range(0, inner.Length - 1)
+		Text.Combine(inner.Slice(value, inner.Length - value), "/")
+Add(done List(TypeEntry)) List(TypeEntry)
+	Sample.Add(List(TypeEntry)).Length is 0
+	Sample.Add(List(TypeEntry) + Filled).Length is 3
+	Sample.Add(List(TypeEntry) + Filled)(1).Name is Rows.Name
+	Sample.Add(List(TypeEntry) + Filled)(1).methods.First.returnType is own
+	Sample.Add(List(TypeEntry) + Filled)(2).Name is "Strict/List(Two_B_Choice)"
+	Sample.Add(List(TypeEntry) + Filled)(2).methods.Last.returnType is "Strict/../Two/B/Two_B_Choice"
+	mutable copies = List(Mutable(TypeEntry))
+	for Want(done)
+		sources = Sources(value)
+		if sources.Length > 0
+			copies.Add(Copy(value, sources))
+	copies.Length is 0 then done else Add(done + copies)
+Want(done List(TypeEntry)) Texts
+	Sample.Want(List(TypeEntry) + Filled) is (Rows.Name, "Strict/List(Two_B_Choice)")
+	Sample.Want((Filled, Rows)) is ("Strict/List(Two_B_Choice)")
+	mutable wanted = List(Mutable(Text))
+	mutable names = List(Mutable(Text))
+	for done
+		names.Add(value.Name)
+		for value.RawNames
+			if value.IndexOf("(") > 0 and Used(value).Length > 0
+				wanted.Add(Unwrap(value))
+	wanted.Unique - names
+Used(type Text) Texts
+	Sample.Used(Rows.Name) is ("Choice")
+	Sample.Used("Strict/Dictionary(Text, Strict/../Two/B/Two_B_Choice)") is ("Two_B_Choice")
+	Sample.Used("Strict/List(Text)").Length is 0
+	for type.Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",")
+		short = TypeEntry.ShortName(value)
+		if short is not "" and IsNew(short)
+			short
+IsNew(short Text) Boolean
+	Sample.IsNew("Two_B_Choice") and Sample.IsNew("B/Choice") is false
+	for renames
+		if value.Value is short
+			return true
+	false
+Unwrap(type Text) Text
+	Sample.Unwrap("Slow(Strict/List(Choice))") is Rows.Name
+	Sample.Unwrap("List(Choice)") is Rows.Name and Sample.Unwrap(Rows.Name) is Rows.Name
+	returned = MethodEntry("", List(MemberEntry), type, List(InstructionEntry)).returnType
+	returned.StartsWith(strict) then returned else strict + returned
+Flat(type Text) Text
+	Sample.Flat(FarRows.Name) is Rows.Name and Sample.Flat("Strict/List(Two_B_Choice)") is Rows.Name
+	Sample.Flat("Strict/Dictionary(Text, Strict/../Two/B/Two_B_Choice)") is "Strict/Dictionary(Text, Choice)"
+	KindTexts(shorts).Spell(type)
+Sources(wanted Text) List(TypeEntry)
+	Sample.Sources("Strict/List(Two_B_Choice)") is Sample.types
+	Sample.Sources("Strict/Iterator(Two_B_Choice)").Length is 0
+	flat = Flat(wanted)
+	for types
+		if value.Name.IndexOf("(") > 0 and Flat(value.Name) is flat
+			value
+Copy(wanted Text, sources List(TypeEntry)) TypeEntry
+	Sample.Copy("Strict/List(Two_B_Choice)", Sample.types).methods.Length is 2
+	Sample.Copy("Strict/List(Two_B_Choice)", (Rows, Rows)).methods.Length is 1
+	texts = KindTexts(Assign(Used(wanted)))
+	mutable methods = List(Mutable(MethodEntry))
+	for source, method in sources, texts.Entry(source).methods
+		if method is not in methods
+			methods.Add(method)
+	TypeEntry(texts.Entry(sources.First), Name = wanted, methods = methods)
+Assign(used Texts) Dictionary(Text, Text)
+	Sample.Assign(List(Text) + "Two_B_Choice")(own) is "Strict/../Two/B/Two_B_Choice"
+	Sample.Assign(List(Text) + "Two_B_Choice")("A/Choice") is "Two_B_Choice"
+	Sample.Assign(List(Text) + "Two_B_Choice")("Choice") is "Two_B_Choice"
+	mutable spellings = forms
+	for renames
+		if value.Value is in used
+			short = TypeEntry.ShortName(value.Key)
+			full = spellings(value.Key)
+			spellings(short) = value.Value
+			for forms
+				if TypeEntry.ShortName(value.Key) is short
+					spellings(value.Key) = value.Key is in renames then full else TypeEntry.ShortName(full)
+	spellings

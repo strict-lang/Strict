@@ -18,7 +18,6 @@ constant Nested = BinaryFile("./obj/output/NamedNested.strict")
 constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant Helped = ClashCheck.Of(BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
 constant strictExtension = ".strict"
-constant SameNames = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
 Of(file BinaryFile, sources Texts) ClashCheck
 	Helped.built is 0 and Helped.used.Length is 0
 	marked = Mentions.MarkNames(SourceFiles(".").Mention(file.source))
@@ -78,16 +77,3 @@ IsExternal(short Text, packages Texts) Boolean
 		if TypeFolders.FileType(value) is short and folder is not ownFolder and folder is not TypeSource.Root
 			return folder is not in packages
 	false
-SameNamed(chunks List(Texts)) Text
-	ClashCheck.SameNamed(List(Texts) + SameNames.First) is ""
-	ClashCheck.SameNamed(SameNames).StartsWith("SameNamedTypes: P in a/P.strict and b/P.strict, a build keys")
-	mutable seen = Dictionary(Text, Text)
-	for chunks
-		chunk = value
-		for chunk
-			name = Path(value).FileName.text
-			if name is in seen
-				places = name.Replace(".strict", "") + " in " + seen(name) + " and " + value
-				return "SameNamedTypes: " + places + ", a build keys types by their plain name, rename one"
-			seen.Add(name, value)
-	""

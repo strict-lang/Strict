@@ -20,6 +20,7 @@ constant checkedExtension = ".checked"
 constant strictbinaryExtension = ".strictbinary"
 constant greeted = (NativeFolder.Hellos, NativeFolder.Hellos)
 constant noTypes = Dictionary(Text, TypeEntry)
+constant Bodies = (List(Text) + "Examples/Worlds/Arena/Body.strict", List(Text) + "Examples/Worlds/Starfall/Body.strict")
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
@@ -36,11 +37,7 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	chunks
 Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text), isLast = false) List(List(TypeEntry))
 	NativeChunks("*").Compile(List(Texts), ".", "obj/output/Compiled").Length is 0
-	NativeChunks("*").Compile(ClashCheck.SameNames, ".", "obj/output/Compiled").First.Length is 0
-	clash = ClashCheck.SameNamed(chunks)
-	if clash is not ""
-		logger.Log(clash)
-		return (List(TypeEntry), List(TypeEntry))
+	NativeChunks("*").Compile(Bodies, ".", "obj/output/Compiled").Last.First.Name is "Strict/Examples/Worlds/Starfall/Body"
 	prepared = Prepare(chunks, root, base, files)
 	edited = prepared(2)
 	loaded = Decodings(prepared, edited.Length > 0 then chunks + edited else chunks, root, files)
