@@ -19,6 +19,7 @@ constant lateExe = "obj/output/LateSibling.cmd"
 constant passingExe = "obj/output/PassingSibling.cmd"
 constant lateLines = "@for /l %%i in (1,1,8) do @ping -n 1 127.0.0.1 >nul\n@echo ./A.strict:line 3: X\n@exit /b 1"
 constant late = ProcessResult(1, "./A.strict:line 3: X", "")
+constant still = " ended the second run with exit "
 constant alone = " once alone"
 constant IsLateReady = File(lateExe).Write(lateLines) is not Error and File(passingExe).Write("@exit /b 0") is not Error
 constant Late = SiblingRerun(SiblingGate(lateExe, passingExe), List(Text) + ".", List(ProcessResult) + late, List(Number) + 0, "", 0)
@@ -29,8 +30,20 @@ Refusal(ran List(ProcessResult)) Text slow
 	repeated = Repeat(ran)
 	failed = Failure(repeated)
 	if failed is ""
+		Tell(repeated)
 		gate.Keep(repos, results, gate.NewFailures(repos, refused, results, repeated))
 	failed
+Outcome(name Text, result ProcessResult) Text
+	None.Outcome("MissingB", SiblingGate.Passed) is "MissingB passed in the second run"
+	None.Outcome("MissingB", issue) is "MissingB" + still + "1, the strict before reports the same"
+	again = still + result.exitCode + ", the strict before reports the same"
+	name + (result.exitCode is 0 then " passed in the second run" else again)
+Tell(repeated List(ProcessResult))
+	logger.Capture(true) is ""
+	Pending.Tell((issue, SiblingGate.Passed)) is not Error
+	logger.Capture(false).IndexOf("\nMissingB passed in the second run\n") > 0
+	for repeated.Slice(repeated.Length - refused.Length, refused.Length)
+		logger.Log(Outcome(repos(refused(index)), value))
 Repeat(ran List(ProcessResult)) List(ProcessResult) slow
 	None.Repeat(List(ProcessResult)).Length is 0
 	Pending.Repeat(List(ProcessResult) + SiblingGate.Passed).First.exitCode is 0
