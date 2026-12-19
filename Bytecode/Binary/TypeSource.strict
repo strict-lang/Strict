@@ -4,6 +4,8 @@ constant Projected = "obj/output/Projected"
 constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
 constant gitFolder = "/.git"
 constant strictExtension = ".strict"
+constant strictFiles = "*.strict"
+constant BaseTypes = BaseMap
 IsInternalPath(path Text) Boolean
 	TypeSource.IsInternalPath("Compiler/Reader.strict")
 	TypeSource.IsInternalPath("./Bytecode/Binary/Platform.strict")
@@ -93,7 +95,7 @@ Case(path Text) Text slow
 	named = slashed.Lower.EndsWith(strictExtension) then Path(slashed).RemoveExtension.text else slashed
 	folder = named.IndexOf("/") < 0 then "." else Path(named).PathOnly.text
 	wanted = Path(named).FileName.text.Lower
-	for Directory.Files(folder, "*.strict")
+	for Directory.Files(folder, strictFiles)
 		file = Path(value.Replace("\\", "/")).FileName.text
 		if file.Lower is wanted + strictExtension
 			return folder is "." then file else folder + "/" + file
@@ -134,3 +136,21 @@ IsInternal(fullName Text) Boolean
 	TypeSource.IsInternal("Strict/Runtime") is false
 	parts = fullName.Split("/")
 	parts.Length > 2 and parts(0) is "Strict" and parts(1) is in InternalPackages
+BaseMap Dictionary(Text, Boolean) slow
+	TypeSource.BaseMap.Length > 10
+	mutable found = Dictionary(Text, Boolean)
+	for Directory.Files(Root, strictFiles)
+		found(Path(value.Replace("\\", "/")).RemoveExtension.FileName.text) = true
+	found
+IsBase(name Text) Boolean
+	TypeSource.IsBase("Strict/Number")
+	TypeSource.IsBase("Number")
+	TypeSource.IsBase("Strict/List(Number)")
+	TypeSource.IsBase("Strict/Math/Size") is false
+	TypeSource.IsBase("Game/Till") is false
+	TypeSource.IsBase("Strict/Till") is false
+	slash = name.LastIndexOf("/")
+	short = slash < 0 then name else name.Substring(slash + 1)
+	open = short.IndexOf("(")
+	base = open < 0 then short else short.Substring(0, open)
+	(slash < 0 or name.StartsWith("Strict/") and slash is 6) and base is in BaseTypes

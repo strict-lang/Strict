@@ -71,9 +71,25 @@ Assign(scoped ScopedStatement, current Scope) Text
 	Counting.Assign(ScopedStatement(Reassigned, Counted.With("a mutable", Keyword.Mutable), 0), Counted) is ""
 	Counting.Assign(ScopedStatement(loopAssigned, Counted.With(Implicit.Value, "Count"), 0), Counted) is ""
 	Counting.Assign(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
+	Counting.Assign(
+		ScopedStatement(
+			BodyParser("Run", "\trows(0)(1) = 5").Block(1, 1).children(0),
+			Counted.With("rows mutable", Keyword.Mutable),
+			0),
+		Counted) is "NestedIndexAssignmentNotSupported: rows, assign the outer element"
+	Counting.Assign(
+		ScopedStatement(
+			BodyParser("Run", "\trows(0) = 5").Block(1, 1).children(0),
+			Counted.With("rows mutable", Keyword.Mutable),
+			0),
+		Counted) is ""
 	if scoped.statement.Kind is not NodeKind.Reassignment
 		return Mutate(scoped, current)
-	name = Root(scoped.statement.children(0))
+	target = scoped.statement.children(0)
+	if target.Kind is NodeKind.Index and target.children.Length > 0
+		if target.children(0).Kind is in (NodeKind.Index, NodeKind.Call)
+			return "NestedIndexAssignmentNotSupported: " + Root(target) + ", assign the outer element"
+	name = Root(target)
 	scope = scoped.scope
 	isMutable = scope.TypeOf(name) is "" or scope.TypeOf(name + ScopeMarker.Mutable) is not ""
 	isLoopValue = name is in (Implicit.Value, Implicit.Index, Implicit.Outer)
@@ -91,7 +107,8 @@ Root(target Node) Text
 	Counting.Root(Node(NodeKind.Member, "number", Stored.children(0))) is "a"
 	Counting.Root(Node(NodeKind.Member, "number")) is "number"
 	Counting.Assign(ScopedStatement(Reassigned, Owned, 0), Owned) is ""
-	target.Kind is NodeKind.Member and target.children.Length > 0 then Root(target.children(0)) else target.text
+	isNested = target.Kind is in (NodeKind.Member, NodeKind.Index) and target.children.Length > 0
+	isNested then Root(target.children(0)) else target.text
 Mutate(scoped ScopedStatement, current Scope) Text
 	Counting.Mutate(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	Counting.Mutate(ScopedStatement(Increment, Counted.With(ScopeMarker.Dropped, ""), 0), Counted) is ""

@@ -21,7 +21,6 @@ constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
 constant Indexed = Dictionary((Key + "Strict/A/Checker", 1), (Key + "Strict/A/Checker|0", 1))
 constant Making = InstructionEntry.Invoke(1, ("Strict/A/RealCheck", "from", "Strict/A/RealCheck"), List(Number), -1)
 constant Builder = TypeEntry("Strict/A/Builder", List(MemberEntry), List(MethodEntry) + MethodEntry(Checking, instructions = List(InstructionEntry) + Making))
-constant strict = "Strict/"
 Owner(type TypeEntry, callee MethodEntry) TypeEntry
 	Traits((Checker, Mock)).Owner(Checker, Checking).Name is "Strict/A/MockCheck"
 	Traits((Checker, Mock)).Owner(Mock, Mock.methods.First).Name is "Strict/A/MockCheck"
@@ -105,7 +104,10 @@ IsSlot(owner TypeEntry, member MemberEntry) Boolean
 	Traits(List(TypeEntry) + Mock).IsSlot(Mock, Mock.members.First) is false
 	Traits((Checker, Mock)).IsSlot(Mock, MemberEntry(Mock.members.First, Name = "Checker"))
 	Traits((TypeEntry(Checker, Name = "Checker"), Mock)).IsSlot(Mock, Mock.members.First)
-	if member.typeName.LastIndexOf("/") is strict.Length - 1
+	Traits((TypeEntry(Checker, Name = "Game/Checker"), Mock)).IsSlot(
+		Mock,
+		MemberEntry("checker", "Game/Checker", List(InstructionEntry), false))
+	if TypeSource.IsBase(member.typeName)
 		return false
 	short = TypeEntry.ShortName(member.typeName)
 	if member.Name.Length is not short.Length then true else member.Name.Lower is not short.Lower
@@ -165,7 +167,8 @@ StoredNames(owner TypeEntry) Texts
 IsTrait(type TypeEntry) Boolean
 	Traits(List(TypeEntry)).IsTrait(Checker) and Traits(List(TypeEntry)).IsTrait(Request) is false
 	Traits(List(TypeEntry)).IsTrait(TypeEntry(Checker, methods = (Checking, Ready)))
-	if type.Name.LastIndexOf("/") is strict.Length - 1
+	Traits(List(TypeEntry)).IsTrait(TypeEntry(Checker, Name = "Strict/Till"))
+	if TypeSource.IsBase(type.Name)
 		return false
 	for type.methods
 		if value.instructions.Length is 0

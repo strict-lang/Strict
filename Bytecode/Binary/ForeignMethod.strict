@@ -11,13 +11,13 @@ constant Started = MethodEntry("from", Add.parameters, "Strict/Examples/NativeAd
 constant unimplementing = "TraitHasNoImplementation: Adder.Add has no body and no native/Adder.c, use a Generic member to hold any type with Add"
 IsForeign Boolean
 	Adder.IsForeign and Counting.IsForeign
-	ForeignMethod(TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), Next).IsForeign is false
+	ForeignMethod(TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry)), Next).IsForeign is false
+	ForeignMethod(TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), Next).IsForeign
 	ForeignMethod(TypeEntry(Counter.Name, (Handle, Handle), List(MethodEntry)), Add).IsForeign is false
 	ForeignMethod(limited, Add).IsForeign
 	ForeignMethod(TypeEntry("Strict/Boolean", List(MemberEntry), List(MethodEntry)), Add).IsForeign is false
 	ForeignMethod(Adder.type, TypeEntry.ToNumber).IsForeign is false
-	name = type.Name
-	isBase = name.IndexOf("/") >= 0 and name.IndexOf("/") is name.LastIndexOf("/")
+	isBase = TypeSource.IsBase(type.Name)
 	method.instructions.Length is 0 and type.Changing.Length < 2 and isBase is false and IsNative(method)
 IsNative(called MethodEntry) Boolean
 	Adder.IsNative(Add) and Counting.IsNative(Started)

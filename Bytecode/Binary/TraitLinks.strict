@@ -66,7 +66,9 @@ Holders(entries List(TypeEntry), traits = List(Text)) Dictionary(Text, Texts)
 	holders
 IsWanted(holder Text, trait Text, traits Texts) Boolean
 	Linking.IsWanted("Strict/A/MockCheck", "Strict/A/Checker", List(Text))
-	isRoot = trait.StartsWith("Strict/") and trait.LastIndexOf("/") is 6
+	Linking.IsWanted("Strict/A/MockCheck", "Strict/Checker", List(Text))
+	Linking.IsWanted("Strict/A/MockCheck", "Strict/Number", List(Text)) is false
+	isRoot = TypeSource.IsBase(trait)
 	isListed = traits.Length is 0 or trait is in traits
 	isRoot is false and isListed and IsImplementing(holder, trait)
 IsImplementing(holder Text, trait Text) Boolean
