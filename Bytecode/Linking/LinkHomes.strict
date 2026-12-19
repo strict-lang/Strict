@@ -5,10 +5,13 @@ constant growing = Linker(Linker.Sample, Homes = unclaimed, Places = Dictionary(
 constant HeadedBody = "obj/output/HeadedBody.strict"
 constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
 constant clockStep = 0.02
+constant parent = "/../"
+constant otherRepository = "Strict/../Two/Missing:Go"
 constant noStamps = Dictionary(Text, Number)
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
+	Single.Homing(List(Text) + otherRepository).linker.Homes.Length is 0
 	missing = Unhome(signed)
 	if missing.Length is 0
 		return round
@@ -32,14 +35,15 @@ Unhome(signed Texts) Texts
 	mutable missing = List(Mutable(Text))
 	for signed
 		type = Signature(value).Type
-		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternalBase(type, baseRoot) is false
+		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternal(type, baseRoot) is false
 			if fresh.Covering(value) is "" and type is not in missing
 				missing.Add(type)
 	missing
-IsExternalBase(type Text, baseRoot Text) Boolean
-	Single.IsExternalBase("Strict/Logger", ".") is false
-	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternalBase("Strict/Tripling", "/elsewhere")
-	baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")
+IsExternal(type Text, baseRoot Text) Boolean
+	Single.IsExternal("Strict/Logger", ".") is false
+	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternal("Strict/Tripling", "/elsewhere")
+	isBase = baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")
+	isBase or type.IndexOf(parent) > 0
 Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
 	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, noStamps) is BinaryLinks.Unknown
 	BinaryLinks.Written and Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, noStamps) is BinaryLinks.Homed
@@ -165,6 +169,9 @@ Seed(files Texts, root Text) slow
 	ignore(cache.Save(sources, known, List(Text), 0))
 ClaimHome(source Text, root Text, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry slow
 	Single.ClaimHome("./Missing.strict", ".", NamedFiles.None, Dictionary(Text, Number)).Name is ""
+	Single.ClaimHome(BinaryLinks.Home.source, ".", NamedFiles.Clashing, noStamps) is BinaryLinks.Needed
+	Single.ClaimHome("./Examples/../Bytecode/Homed.strict", ".", NamedFiles.Clashing, noStamps) is BinaryLinks.Unknown
+	full = FileCompiler.FullName(source, root)
 	file = BinaryFile(source)
-	own = File(file.Path).Exists then Claim(file, named, stamps) else BinaryLinks.Unknown
-	own.Name is "" then own else TypeEntry(own, Name = FileCompiler.FullName(source, root))
+	own = File(file.Path).Exists and full.IndexOf(parent) < 0 then Claim(file, named, stamps) else BinaryLinks.Unknown
+	own.Name is "" then own else TypeEntry(own, Name = full)
