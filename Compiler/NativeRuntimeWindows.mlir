@@ -99,12 +99,149 @@
   llvm.func @_localtime64(!llvm.ptr) -> !llvm.ptr
   llvm.mlir.global internal constant @strict_separator_path("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00/\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_any_file("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00*\00") : !llvm.array<18 x i8>
+  llvm.func @MultiByteToWideChar(i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
+  llvm.mlir.global internal constant @strict_state_library("ntdll.dll\00") : !llvm.array<10 x i8>
+  llvm.mlir.global internal constant @strict_state_query("NtQueryInformationByName\00") : !llvm.array<25 x i8>
+  llvm.mlir.global internal constant @strict_state_convert("RtlDosPathNameToNtPathName_U_WithStatus\00") : !llvm.array<40 x i8>
+  llvm.mlir.global internal constant @strict_state_free("RtlFreeUnicodeString\00") : !llvm.array<21 x i8>
+  llvm.mlir.global internal @strict_state_functions(dense<0> : tensor<3xi64>) {alignment = 8 : i64} : !llvm.array<3 x i64>
+  // the functions above, 0 is unset and -1 at the first slot means this Windows has none (before Windows 10 1709)
+  func.func private @strict_state_loaded() -> i64 {
+    %slots = llvm.mlir.addressof @strict_state_functions : !llvm.ptr
+    %libraryName = llvm.mlir.addressof @strict_state_library : !llvm.ptr
+    %library = llvm.call @LoadLibraryA(%libraryName) : (!llvm.ptr) -> !llvm.ptr
+    %queryName = llvm.mlir.addressof @strict_state_query : !llvm.ptr
+    %query = llvm.call @GetProcAddress(%library, %queryName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %convertName = llvm.mlir.addressof @strict_state_convert : !llvm.ptr
+    %convert = llvm.call @GetProcAddress(%library, %convertName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %freeName = llvm.mlir.addressof @strict_state_free : !llvm.ptr
+    %free = llvm.call @GetProcAddress(%library, %freeName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %noQuery = llvm.icmp "eq" %query, %null : !llvm.ptr
+    %noConvert = llvm.icmp "eq" %convert, %null : !llvm.ptr
+    %noFree = llvm.icmp "eq" %free, %null : !llvm.ptr
+    %noPath = arith.ori %noConvert, %noFree : i1
+    %isAbsent = arith.ori %noQuery, %noPath : i1
+    %convertBits = llvm.ptrtoint %convert : !llvm.ptr to i64
+    %freeBits = llvm.ptrtoint %free : !llvm.ptr to i64
+    %queryBits = llvm.ptrtoint %query : !llvm.ptr to i64
+    %absent = arith.constant -1 : i64
+    %first = arith.select %isAbsent, %absent, %queryBits : i64
+    %convertSlot = llvm.getelementptr %slots[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %freeSlot = llvm.getelementptr %slots[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %convertBits, %convertSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %freeBits, %freeSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %first, %slots atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %first : i64
+  }
+  // reads write time (byte 24), change time (32) and attributes (56) at name with one system call instead of open, query and
+  // close: 1 found, 0 missing, -1 not answered (links, devices, network, invalid names), the caller asks the slower way then
+  func.func private @strict_file_state(%name: !llvm.ptr, %state: !llvm.ptr) -> i32 {
+    %unanswered = arith.constant -1 : i32
+    %missing = arith.constant 0 : i32
+    %found = arith.constant 1 : i32
+    %unset = arith.constant 0 : i64
+    %absent = arith.constant -1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %wideBytes = arith.constant 2048 : i64
+    %wide = llvm.alloca %wideBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %structBytes = arith.constant 80 : i64
+    %structs = llvm.alloca %structBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %slots = llvm.mlir.addressof @strict_state_functions : !llvm.ptr
+    %kept = llvm.load %slots atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isUnset = arith.cmpi eq, %kept, %unset : i64
+    cf.cond_br %isUnset, ^load, ^loaded(%kept : i64)
+  ^load:
+    %first = func.call @strict_state_loaded() : () -> i64
+    cf.br ^loaded(%first : i64)
+  ^loaded(%queryBits: i64):
+    %isAbsent = arith.cmpi eq, %queryBits, %absent : i64
+    cf.cond_br %isAbsent, ^done(%unanswered : i32), ^widen
+  ^widen:
+    %wideRoom = arith.constant 1024 : i32
+    %length = llvm.call @MultiByteToWideChar(%missing, %missing, %name, %unanswered, %wide, %wideRoom) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %isTooLong = arith.cmpi eq, %length, %missing : i32
+    cf.cond_br %isTooLong, ^done(%unanswered : i32), ^convert
+  ^convert:
+    %convertSlot = llvm.getelementptr %slots[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %convertBits = llvm.load %convertSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %convert = llvm.inttoptr %convertBits : i64 to !llvm.ptr
+    %path = llvm.getelementptr %structs[48] : (!llvm.ptr) -> !llvm.ptr, i8
+    %converted = llvm.call %convert(%wide, %path, %null, %null) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    %isRefused = arith.cmpi slt, %converted, %missing : i32
+    cf.cond_br %isRefused, ^done(%unanswered : i32), ^query
+  ^query:
+    %objectSize = arith.constant 48 : i64
+    llvm.store %objectSize, %structs : i64, !llvm.ptr
+    %rootSlot = llvm.getelementptr %structs[8] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %null, %rootSlot : !llvm.ptr, !llvm.ptr
+    %pathSlot = llvm.getelementptr %structs[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %path, %pathSlot : !llvm.ptr, !llvm.ptr
+    %ignoringCase = arith.constant 64 : i64
+    %flagsSlot = llvm.getelementptr %structs[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %ignoringCase, %flagsSlot : i64, !llvm.ptr
+    %securitySlot = llvm.getelementptr %structs[32] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %null, %securitySlot : !llvm.ptr, !llvm.ptr
+    %qualitySlot = llvm.getelementptr %structs[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %null, %qualitySlot : !llvm.ptr, !llvm.ptr
+    %statusBlock = llvm.getelementptr %structs[64] : (!llvm.ptr) -> !llvm.ptr, i8
+    %stateSize = arith.constant 72 : i32
+    %stateClass = arith.constant 68 : i32
+    %query = llvm.inttoptr %queryBits : i64 to !llvm.ptr
+    %status = llvm.call %query(%structs, %statusBlock, %state, %stateSize, %stateClass) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32) -> i32
+    %freeSlot = llvm.getelementptr %slots[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %freeBits = llvm.load %freeSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %free = llvm.inttoptr %freeBits : i64 to !llvm.ptr
+    llvm.call %free(%path) : !llvm.ptr, (!llvm.ptr) -> ()
+    %isRead = arith.cmpi sge, %status, %missing : i32
+    cf.cond_br %isRead, ^read, ^failed
+  ^read:
+    %attributesSlot = llvm.getelementptr %state[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %attributes = llvm.load %attributesSlot : !llvm.ptr -> i32
+    %linkFlag = arith.constant 1024 : i32
+    %masked = arith.andi %attributes, %linkFlag : i32
+    %isLink = arith.cmpi ne, %masked, %missing : i32
+    %answer = arith.select %isLink, %unanswered, %found : i32
+    cf.br ^done(%answer : i32)
+  ^failed:
+    %nameNotFound = arith.constant -1073741772 : i32
+    %pathNotFound = arith.constant -1073741766 : i32
+    %isNameMissing = arith.cmpi eq, %status, %nameNotFound : i32
+    %isPathMissing = arith.cmpi eq, %status, %pathNotFound : i32
+    %isMissing = arith.ori %isNameMissing, %isPathMissing : i1
+    %reason = arith.select %isMissing, %missing, %unanswered : i32
+    cf.br ^done(%reason : i32)
+  ^done(%result: i32):
+    return %result : i32
+  }
+  // like GetFileAttributesA, -1 when nothing is at name
+  func.func private @strict_file_attributes(%name: !llvm.ptr) -> i32 {
+    %invalid = arith.constant -1 : i32
+    %missing = arith.constant 0 : i32
+    %stateBytes = arith.constant 72 : i64
+    %state = llvm.alloca %stateBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %known = func.call @strict_file_state(%name, %state) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isFound = arith.cmpi sgt, %known, %missing : i32
+    cf.cond_br %isFound, ^found, ^other
+  ^found:
+    %attributesSlot = llvm.getelementptr %state[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %attributes = llvm.load %attributesSlot : !llvm.ptr -> i32
+    return %attributes : i32
+  ^other:
+    %isMissing = arith.cmpi eq, %known, %missing : i32
+    cf.cond_br %isMissing, ^missing, ^ask
+  ^missing:
+    return %invalid : i32
+  ^ask:
+    %asked = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    return %asked : i32
+  }
   // whether a file (no directory) is at name, without opening it (a file held by File.IsLocked opens for nobody else)
   func.func private @strict_file_present(%name: !llvm.ptr) -> i1 {
     %invalid = arith.constant -1 : i32
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
-    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %attributes = func.call @strict_file_attributes(%name) : (!llvm.ptr) -> i32
     %found = arith.cmpi ne, %attributes, %invalid : i32
     %masked = arith.andi %attributes, %directoryFlag : i32
     %isFile = arith.cmpi eq, %masked, %none : i32
@@ -124,7 +261,7 @@
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %attributes = func.call @strict_file_attributes(%name) : (!llvm.ptr) -> i32
     %valid = arith.cmpi ne, %attributes, %invalid : i32
     %masked = arith.andi %attributes, %directoryFlag : i32
     %isDirectory = arith.cmpi ne, %masked, %none : i32
@@ -782,17 +919,24 @@
   ^overridden:
     return %unsetText : f64
   ^disk:
-    %dataSize = arith.constant 40 : i64
-    %data = llvm.alloca %dataSize x i8 : (i64) -> !llvm.ptr
+    %dataSize = arith.constant 72 : i64
+    %data = llvm.alloca %dataSize x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %standard = arith.constant 0 : i32
-    %found = llvm.call @GetFileAttributesExA(%name, %standard, %data) : (!llvm.ptr, i32, !llvm.ptr) -> i32
     %none = arith.constant 0 : i32
-    %missing = arith.cmpi eq, %found, %none : i32
     %zero = arith.constant 0.0 : f64
-    cf.cond_br %missing, ^done(%zero : f64), ^time
-  ^time:
-    %writeSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    %known = func.call @strict_file_state(%name, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isFound = arith.cmpi sgt, %known, %none : i32
+    %knownSlot = llvm.getelementptr %data[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.cond_br %isFound, ^time(%knownSlot : !llvm.ptr), ^other
+  ^other:
+    %isMissing = arith.cmpi eq, %known, %none : i32
+    cf.cond_br %isMissing, ^done(%zero : f64), ^ask
+  ^ask:
+    %found = llvm.call @GetFileAttributesExA(%name, %none, %data) : (!llvm.ptr, i32, !llvm.ptr) -> i32
+    %missing = arith.cmpi eq, %found, %none : i32
+    %askedSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.cond_br %missing, ^done(%zero : f64), ^time(%askedSlot : !llvm.ptr)
+  ^time(%writeSlot: !llvm.ptr):
     %fileTime = llvm.load %writeSlot {alignment = 4 : i64} : !llvm.ptr -> i64
     %epoch = arith.constant 116444736000000000 : i64
     %since = arith.subi %fileTime, %epoch : i64
@@ -807,12 +951,22 @@
     %overriddenText = func.call @strict_overridden(%path) : (f64) -> f64
     %zero = arith.constant 0.0 : f64
     %isOverridden = arith.cmpf one, %overriddenText, %zero : f64
-    cf.cond_br %isOverridden, ^overridden, ^open
+    cf.cond_br %isOverridden, ^overridden, ^ask
   ^overridden:
     return %zero : f64
-  ^open:
+  ^ask:
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %noAccess = arith.constant 0 : i32
+    %stateBytes = arith.constant 72 : i64
+    %state = llvm.alloca %stateBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %known = func.call @strict_file_state(%name, %state) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isFound = arith.cmpi sgt, %known, %noAccess : i32
+    %stateTimes = llvm.getelementptr %state[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.cond_br %isFound, ^time(%stateTimes : !llvm.ptr), ^other
+  ^other:
+    %isMissing = arith.cmpi eq, %known, %noAccess : i32
+    cf.cond_br %isMissing, ^overridden, ^open
+  ^open:
     %allShare = arith.constant 7 : i32
     %openExisting = arith.constant 3 : i32
     %backupFlag = arith.constant 33554432 : i32
@@ -830,11 +984,11 @@
     %queried = llvm.call @GetFileInformationByHandleEx(%handle, %basicClass, %basic, %basicSize) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
     %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
     %ok = arith.cmpi ne, %queried, %noAccess : i32
-    cf.cond_br %ok, ^time, ^fallback
-  ^time:
-    %writeSlot = llvm.getelementptr %basic[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %basicTimes = llvm.getelementptr %basic[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    cf.cond_br %ok, ^time(%basicTimes : !llvm.ptr), ^fallback
+  ^time(%writeSlot: !llvm.ptr):
     %writeTime = llvm.load %writeSlot : !llvm.ptr -> i64
-    %changeSlot = llvm.getelementptr %basic[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %changeSlot = llvm.getelementptr %writeSlot[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %changeTime = llvm.load %changeSlot : !llvm.ptr -> i64
     %isNewer = arith.cmpi sgt, %changeTime, %writeTime : i64
     %latest = arith.select %isNewer, %changeTime, %writeTime : i64
