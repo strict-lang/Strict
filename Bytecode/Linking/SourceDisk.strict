@@ -1,13 +1,14 @@
 has root Text
-constant Version = 3
+constant Version = 4
 constant strictFiles = "*.strict"
+constant wholeFolder = "/.strict"
 constant objFolder = "/obj"
 constant objPrefix = "./obj/"
 constant sourcesExtension = ".sources"
 constant Sample = SourceDisk(".")
 constant SampleFile = "./obj/SourceDiskSample.strict"
 constant HasSample = File(SampleFile).Write(("Run Number", "\t1")) is not Error
-constant ValidHead = (Version, FrontendStamp.Current, HashCode(".").Absolute, 1, 1, Sample.DirHash(Directory.Directories(".")))
+constant ValidHead = (Version, FrontendStamp.Current, HashCode(".").Absolute, 1, 1, Sample.FoldersHash)
 constant ValidPair = (SampleFile, "./obj")
 constant validObjMark = Sample.DirHash(Directory.Files("./obj", strictFiles))
 constant refuseRoot = "./obj/output/SourceDiskRefuse"
@@ -26,34 +27,34 @@ constant dirsBefore = refuseInit and File(refuseExtra).Delete is not Error and F
 constant dirsAdded = dirsBefore > 0 and File(refuseExtra).Write("Go\n\t1") is not Error then Sample.DirHash(Directory.Files(refuseRoot, strictFiles)) else 0
 constant dirsRenamed = dirsAdded > 0 and File(refuseExtra).Rename(refuseRenamed) is not Error then Sample.DirHash(Directory.Files(refuseRoot, strictFiles)) else 0
 constant dirsDeleted = dirsRenamed > 0 and File(refuseRenamed).Delete is not Error
-constant subBefore = refuseInit and Directory.Delete(refuseRoot + "/SubB") is not Error then Sample.DirHash(Directory.Directories(refuseRoot)) else 0
+constant subBefore = refuseInit and Directory.Delete(refuseRoot + "/SubB") is not Error then SourceDisk(refuseRoot).FoldersHash else 0
 constant subRenamed = subBefore > 0 and Directory.Create(refuseRoot + "/SubB") is not Error and Directory.Delete(refuseRoot + "/SubA") is not Error
+constant mathFiles = Directory.Files("./Math", strictFiles)
+constant wholeMath = "./Math/.strict"
+constant nestedFolder = refuseRoot + "/SubC/Nested"
 constant refuseSubHead = (Version, FrontendStamp.Current, HashCode(refuseRoot).Absolute, 1, 1, subBefore, 1, 1)
-IsSingle(path Text, others Texts) Boolean
-	Sample.IsSingle("Examples/Sum.strict", List(Text))
-	Sample.IsSingle("Examples/Sum.strict", List(Text) + "./Examples/Sum.strict")
-	Sample.IsSingle("Examples/Sum.strict", List(Text) + "Math/Size.strict") is false
-	Sample.IsSingle(objPrefix + "a.strict", List(Text)) is false
-	normalized = FileCompiler.Normalize(path)
-	if normalized.StartsWith(objPrefix) or normalized.IndexOf(objFolder + "/") >= 0 or File(normalized).Exists is false
-		return false
-	others.Length is 0 or others.Length is 1 and FileCompiler.Normalize(others.First) is normalized
+Place(start Texts) Text slow
+	Sample.Place(List(Text) + "./Examples/Sum.strict") is "./Examples/Sum.strict"
+	Sample.Place(("./Examples/Sum.strict", "./Math/Size.strict")) is ""
+	Sample.Place(List(Text) + (objPrefix + "a.strict")) is "" and Sample.Place(List(Text)) is ""
+	Sample.Place(mathFiles) is wholeMath and Sample.Place(mathFiles.Slice(1, mathFiles.Length - 1)) is ""
+	if start.Length is 0 or (start.First + "/").IndexOf(objFolder + "/") >= 0
+		return ""
+	folder = Path(start.First).PathOnly.text
+	isWhole = start.Length > 1 and start is Directory.Files(folder, strictFiles)
+	start.Length is 1 then start.First else (isWhole then folder + wholeFolder else "")
 CachePath(normalized Text) Text
 	Sample.CachePath("./Examples/Sum.strict") is "./Examples/obj/Sum.sources"
 	Sample.CachePath("./Boolean.strict") is "./obj/Boolean.sources"
+	Sample.CachePath(wholeMath) is "./Math/obj/.sources"
 	folder = Path(normalized).PathOnly.text
 	name = Path(normalized).FileName.RemoveExtension.text
 	(folder is "." or folder is "" then "." else folder) + objFolder + "/" + name + sourcesExtension
-ReadSingle(path Text, others Texts, known = Dictionary(Text, Number)) Texts slow
-	Sample.ReadSingle("./obj/Missing.strict", List(Text)).Length is 0
-	IsSingle(path, others) then Read(FileCompiler.Normalize(path), known) else List(Text)
-WriteSingle(path Text, others Texts, files Texts, known = Dictionary(Text, Number)) Texts slow
-	Sample.WriteSingle("./obj/Missing.strict", List(Text), List(Text)).Length is 0
-	IsSingle(path, others) then Write(FileCompiler.Normalize(path), files, known) else files
 Read(normalized Text, known = Dictionary(Text, Number)) Texts slow
 	HasSample and Sample.Write(SampleFile, List(Text) + SampleFile) is (SampleFile)
 	HasSample and Sample.Read(SampleFile) is (SampleFile)
-	cachePath = CachePath(normalized)
+	Sample.Read("").Length is 0
+	cachePath = normalized is "" then "" else CachePath(normalized)
 	File(cachePath).Exists then Unpack(File(cachePath).ReadText, known) else List(Text)
 Unpack(content Text, known = Dictionary(Text, Number)) Texts
 	Sample.Unpack("").Length is 0
@@ -75,18 +76,18 @@ IsHeaderCurrent(meta Numbers) Boolean
 	if meta.Length < 6 or meta(0) is not Version or meta(1) is not FrontendStamp.Current or meta(3) <= 0 or meta(4) <= 0
 		return false
 	sameCount = meta.Length is 6 + meta(3) + meta(4)
-	meta(2) is HashCode(root).Absolute and sameCount and DirHash(Directory.Directories(root)) is meta(5)
+	meta(2) is HashCode(root).Absolute and sameCount and FoldersHash is meta(5)
 IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 	HasSample and Sample.IsValid(ValidPair, ValidHead + (Sample.Stamp(SampleFile), validObjMark))
 	files = lines.Slice(0, meta(3))
 	dirs = lines.Slice(meta(3), meta(4))
 	IsFilesCurrent(files, meta.Slice(6, meta(3)), known) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
 Write(normalized Text, reached Texts, known = Dictionary(Text, Number)) Texts slow
-	if reached.Length is 0
+	if reached.Length is 0 or normalized is ""
 		return reached
 	dirs = WorkspaceFolders(normalized, reached)
 	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
-	allMeta = meta + DirHash(Directory.Directories(root)) + FileStamps(reached, known) + DirStamps(dirs)
+	allMeta = meta + FoldersHash + FileStamps(reached, known) + DirStamps(dirs)
 	cachePath = CachePath(normalized)
 	ignore(Directory.Create(Path(cachePath).PathOnly.text))
 	ignore(WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
@@ -97,8 +98,10 @@ WorkspaceFolders(normalized Text, reached Texts) Texts slow
 	constant emptyRoot = "./obj/W"
 	Directory.Create(emptyRoot + "/Empty") is not Error
 	emptyRoot + "/Empty" is in SourceDisk(emptyRoot).WorkspaceFolders(emptyRoot + "/A.strict", List(Text))
+	"./Regex" is in Sample.WorkspaceFolders(wholeMath, mathFiles)
 	distinct = DistinctFolders(reached, normalized)
-	watch = File(root + "/Any.strict").Exists is false then root else File("./Any.strict").Exists is false then "." else ""
+	isWatched = normalized.EndsWith(wholeFolder) or File(root + "/Any.strict").Exists is false
+	watch = isWatched then root else File("./Any.strict").Exists is false then "." else ""
 	watch is "" then distinct else (distinct + watch + TypeFolders.None.Folders(watch)).Unique
 Stamp(path Text) Number
 	Sample.Stamp("./Missing.strict") is 0
@@ -114,6 +117,10 @@ DirStamps(dirs Texts) Numbers
 	Sample.DirStamps(List(Text) + "./Math").First is Sample.DirHash(Directory.Files("./Math", strictFiles))
 	for dirs
 		DirHash(Directory.Files(value, strictFiles))
+FoldersHash Number slow
+	subBefore > 0 and Directory.Create(nestedFolder) is not Error and SourceDisk(refuseRoot).FoldersHash is not subBefore
+	Directory.Delete(refuseRoot + "/SubC") is not Error and SourceDisk(refuseRoot).FoldersHash is not 0
+	DirHash(TypeFolders.None.Folders(root))
 DirHash(items Texts) Number
 	Sample.DirHash(List(Text) + "a") is HashCode("a").Absolute
 	HashCode(Text.Combine(items, "\n")).Absolute

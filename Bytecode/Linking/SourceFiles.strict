@@ -17,17 +17,20 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 	SourceFiles(".").Of("./Compiler/MlirValues/Tails.strict") is SourceFiles(".").Of("./Compiler/MlirValues/Spent.strict")
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
 	"./Xml/Xml.strict" is in SourceFiles(".").Of("./Xml")
-	cached = SourceDisk(root).ReadSingle(path, others, known)
-	if cached.Length > 0
-		return cached
+	SourceFiles(".").Of("./Compression") is SourceFiles(".").Of(compressed.First, compressed)
+	File("./Compression/obj/.sources").ReadText.IndexOf("\n./Compression/Symbol.strict") > 0
 	mutable start = List(Mutable(Text))
 	for Add(List(Text) + path, others + Folder(path))
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
+	place = SourceDisk(root).Place(start)
+	cached = SourceDisk(root).Read(place, known)
+	if cached.Length > 0
+		return cached
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
 	rest = found.Length > base.Length then found.Slice(base.Length, found.Length - base.Length).Sorted else List(Text)
-	SourceDisk(root).WriteSingle(path, others, found.Length > base.Length then base + rest else found, read.Stamps)
+	SourceDisk(root).Write(place, found.Length > base.Length then base + rest else found, read.Stamps)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
