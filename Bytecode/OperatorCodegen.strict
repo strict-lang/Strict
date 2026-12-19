@@ -27,6 +27,22 @@ constant notInOnes = Node(NodeKind.Binary, Keyword.IsNotIn, inOnes.children)
 constant Choose = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (NoNode, One)), One))
 constant narrowing = Parser(Tokenizer("x is Error then x.Name else \"\"").Tokens).Parse
 constant mismatched = Parser(Tokenizer("Dictionary(A, B) is Dictionary(B, A)").Tokens).Parse
+constant listedIsOne = Node(NodeKind.Binary, Keyword.Is, (NoNode, One))
+constant Paired = OperatorCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				("Duo", "Number"),
+				(Scope(("first", "second"), ("Number", "Number")), KnownTypes.NoMembers),
+				KnownTypes.NoMemberPair,
+				KnownTypes.NoMemberPair
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant Hiding = OperatorCodegen(ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text) + "B", List(Text) + "Text"), CallTarget(CallTarget.NoTypes, TypeShape(("has text", "B Text", "\ttext")), "Strict/Examples/Hiding", List(Text))))
 constant Comparisons = (Keyword.Is, Keyword.IsNot, "<", ">", Keyword.Xor, ">=", "<=")
 constant errorLast = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, ErrorCodegen.IsError))
@@ -126,15 +142,23 @@ IsMismatched(node Node, block CodeBlock) Boolean
 	Plain.Decide(Node("", Keyword.Is, (NoNode, mismatched.children(1))), CodeBlock.Empty.Declare("x", "Dictionary")) is ""
 	Plain.IsMismatched(mismatched, CodeBlock.Empty)
 	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty) is false
+	Plain.Decide(listedIsOne, CodeBlock.Empty.Declare("x", "Numbers")) is "false"
+	Plain.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Any")) is false
+	Paired.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Duo"))
 	Hashes.IsMismatched(Parser(Tokenizer("Hash(1) is Hash(\"a\")").Tokens).Parse, CodeBlock.Empty) is false
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
 	left = values.TypeOf(node.children(0), block)
 	right = values.TypeOf(node.children(1), block)
-	isInstance = left.IndexOf("(") > 0 and right.IndexOf("(") > 0 and left is not right
+	if left is right
+		return false
+	isInstance = left.IndexOf("(") > 0 and right.IndexOf("(") > 0
 	types = values.inference.types
 	isMethodGeneric = "Generic" is in types.ParametersOf(left, "from types", -1)
-	isInstance and isMethodGeneric is false and types.BaseName(left) is types.BaseName(right)
+	isOther = isInstance and isMethodGeneric is false and types.BaseName(left) is types.BaseName(right)
+	joins = TextJoins(values.inference)
+	apart = joins.Differ(node, left, right) + joins.Several(node, (left, right), block.scope)
+	isOther or values.IsMethodCall(node.children(1), block) is false and apart is not ""
 Matches(type Text, wanted Text) Boolean
 	Plain.Matches("Range", "Iterator") and Plain.Matches("Text", "Iterator") and Plain.Matches("Number", "Iterator")
 	Plain.Matches("Boolean", "Iterator") is false

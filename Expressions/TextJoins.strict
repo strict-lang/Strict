@@ -6,9 +6,9 @@ constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names 
 constant Typed = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=", "is")
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
-constant Keyed = Scope(("name", "names", "kinds", "sizes"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers"))
-constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text")
-constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)")
+constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers", "List(Numbers)", "Any"))
+constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "kinds is sizes", "nested is sizes.Slice(0, 1)", "2 is in any")
+constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant Checking = ArgumentTypes(operating.inference)
 constant None = KnownTypes.NoMembers
@@ -35,7 +35,7 @@ constant Split = TextJoins(
 	)
 )
 constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
-constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter")
+constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter", "letter is (1, 2)")
 constant Absorbed = "OperatorMustAbsorbNegation: 2 + -1, write 2 - 1"
 constant Advice = ", read one of them or call a method of it like .Result"
 constant Refused = "OperatorNeedsOneMember: letter is a Letter of number, name" + Advice
@@ -56,7 +56,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	isCompared = node.text is in compared
 	isTyped = node.text is in Typed
 	left = isCompared or isTyped then inference.TypeOf(node.children(0), scope, current) else ""
-	if isTyped is false and left is not in ListFits.Plain
+	if isTyped is false and isCompared is false
 		return ""
 	right = inference.TypeOf(node.children(1), scope, current)
 	unequal = isCompared then Differ(node, left, right) else ""
@@ -67,17 +67,30 @@ Issue(node Node, scope Scope, current Scope) Text
 	several = joined is "" then Several(node, (left, right), scope) else joined
 	several is "" then Operator(node, left, right) else several
 Differ(node Node, left Text, right Text) Text
+	Split.Differ(Use(13), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
+	Split.Differ(Use(13), "Numbers", "Letter") is not "" and Split.Differ(Use(13), "Letter", "Text") is not ""
+	Split.Differ(Use(13), "Count", "Text") is "" and Split.Differ(Use(13), "Error", "Text") is ""
 	constant first = Parser(Tokenizer(Unlike.First).Tokens).Parse
 	operating.Issue(first, Keyed, None).EndsWith(": name is 3 compares a Text with a Number")
 	operating.Issue(Parser(Tokenizer(Unlike(3)).Tokens).Parse, Keyed, None).EndsWith("a Number with a Text")
 	operating.Unequal(Alike).Length is 0 and operating.Unequal(Unlike) is Unlike
 	fits = ListFits(inference.types)
-	isWhole = node.text is in (Keyword.Is, Keyword.IsNot) or right is TypeName.Text
+	isEqual = node.text is in (Keyword.Is, Keyword.IsNot)
+	isWhole = isEqual or right is TypeName.Text
 	isKeyed = right.StartsWith(ListFits.Mapping)
 	elements = isKeyed then Instantiation(inference.types).Arguments(right).Slice(0, 1) else fits.Unwrap(right)
 	held = isWhole then List(Text) + right else elements.Unique
-	isWrong = held.Length is 1 and fits.IsOther(left, held.First) and node.children(1).text is not held.First
+	literal = node.children(1).Kind is NodeKind.List then node.children(1).children.Length else 1
+	isOther = held.Length is 1 and fits.IsOther(left, held.First)
+	isWrong = (isEqual then IsUnequal(left, right, literal) else isOther) and node.children(1).text is not held.First
 	isWrong then argumentTypeMismatch + node + " compares a " + left + " with a " + held.First else ""
+IsUnequal(left Text, right Text, count Number) Boolean
+	Split.IsUnequal("Letter", "Numbers", 1) and Split.IsUnequal("Text", "Letter", 1)
+	(Split.IsUnequal("Letter", "Number", 1) or Split.IsUnequal("Letter", "Letter", 1)) is false
+	(Split.IsUnequal("Count", "Text", 1) or Split.IsUnequal("Text", "Error", 1)) is false
+	fits = ListFits(inference.types)
+	plain = IsBorrowed(left, Keyword.Is, 0) then right else (IsBorrowed(right, Keyword.Is, 1) then left else "")
+	plain is in (TypeName.Text, TypeName.Boolean) or fits.IsList(plain) or fits.IsUnequal(left, right, count)
 Unequal(lines Texts) Texts
 	operating.Unequal(List(Text) + "1 is 2").Length is 0
 	for lines

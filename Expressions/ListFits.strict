@@ -80,6 +80,37 @@ IsOther(type Text, wanted Text) Boolean
 	Scaling.IsOther("Text", "Number") and Scaling.IsOther("Number", "Number") is false
 	(Scaling.IsOther("Count", "Number") or Scaling.IsOther("Text", TypeName.Generic)) is false
 	type is in Plain and wanted is in Plain and type is not wanted
+IsUnequal(left Text, right Text, count = 1) Boolean
+	Scaling.IsUnequal("Text", "Number") and Scaling.IsUnequal("Numbers", "Number") and Scaling.IsUnequal("Text", "Numbers")
+	Scaling.IsUnequal("Numbers", "Texts") and Scaling.IsUnequal("List(Text, Number)", "Numbers")
+	Scaling.IsUnequal("List(Numbers)", "Number") and Scaling.IsUnequal("List(Numbers)", "Numbers", 2)
+	(Scaling.IsUnequal("Texts", "Text") or Scaling.IsUnequal("Text", "Texts")) is false
+	(Scaling.IsUnequal("Numbers", "Numbers") or Scaling.IsUnequal("List(Numbers)", "List(Number)")) is false
+	(Scaling.IsUnequal("Generics", "Number") or Scaling.IsUnequal("Bytes", "Text")) is false
+	Scaling.IsUnequal("Bytes", "Number")
+	held = Unwrap(left)
+	other = Unwrap(right)
+	if held.Length is 0 and other.Length is 0
+		return IsOther(left, right)
+	if held.Length > 0 and other.Length > 0
+		return IsApart(held, other, count)
+	plain = held.Length is 0 then left else right
+	for held + other
+		isOpen = value is in ("", TypeName.Generic, TypeName.Any)
+		isText = plain is TypeName.Text and (value is plain or value is not in Plain and IsList(value) is false)
+		if plain is not in Plain or isOpen or isText
+			return false
+	true
+IsApart(left Texts, right Texts, count Number) Boolean
+	Scaling.IsApart("Number", "Text", 1) and Scaling.IsApart("Number", "Numbers", 1) is false
+	Scaling.IsApart("Numbers", "Number", 2) and Scaling.IsApart(("Number", "Text"), ("Text", "Number"), 2) is false
+	Scaling.IsApart("Numbers", "Texts", 1) and Scaling.IsApart("Numbers", "Bytes", 1) is false
+	if left.Length > 1 and right.Length > 1
+		return false
+	for first, second in left, right
+		if count > 1 or IsList(first) is IsList(second) then IsUnequal(first, second) else false
+			return true
+	false
 IsUnlike(argument Text, parameter Text) Boolean
 	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Number)")
 	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Text)") is false

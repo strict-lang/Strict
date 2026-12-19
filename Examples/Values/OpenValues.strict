@@ -1,0 +1,40 @@
+has left = 0
+has right = 0
+constant held = OpenValues(1, 2)
+constant words = ("a", "b")
+Show(other Any) Text
+	OpenValues.Show((1, 2)) is "(1, 2)"
+	OpenValues.Show(words) is "(a, b)"
+	OpenValues.Show(("a", "b")) is "(a, b)"
+	OpenValues.Show("a") is "a" and OpenValues.Show(3) is "3"
+	other to Text
+Pass(other Generic) Text
+	OpenValues.Pass((1, 2)) is "(1, 2)"
+	OpenValues.Pass("a") is "a"
+	other to Text
+IsOne(other Any) Boolean
+	OpenValues.IsOne(1)
+	OpenValues.IsOne("a") is false
+	OpenValues.IsOne((1, 2)) is false
+	OpenValues.IsOne(held) is false
+	other is 1
+IsWord(other Any) Boolean
+	OpenValues.IsWord("a")
+	OpenValues.IsWord(1) is false and OpenValues.IsWord(0) is false
+	OpenValues.IsWord(words) is false
+	OpenValues.IsWord(held) is false
+	other is "a"
+IsPair(other Any) Boolean
+	OpenValues.IsPair((1, 2))
+	OpenValues.IsPair(1) is false
+	OpenValues.IsPair("a") is false
+	OpenValues.IsPair(words) is false
+	OpenValues.IsPair(held) is false
+	other is (1, 2)
+IsSame(other Any) Boolean
+	held.IsSame(OpenValues(1, 2))
+	held.IsSame(OpenValues(1, 3)) is false
+	held.IsSame(2) is false
+	held.IsSame("a") is false
+	held.IsSame(words) is false
+	OpenValues(left, right) is other
