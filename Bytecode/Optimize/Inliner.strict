@@ -41,6 +41,12 @@ constant BoxedCall = InstructionEntry.Invoke(1, ("Strict/Boxed", "W", "Strict/Nu
 constant boxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, Boxed.methods.First, BoxedCall, 2)
 constant indexedNames = Inliner(TypePlace.SameNamed.types, typeMap = TypePlace.SameNamed.Keys)
 constant mutableText = "Mutable("
+constant Mutating = MethodEntry("Mutate", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(Store, 0, "real"), InstructionEntry.Return(0)))
+constant Shadowing = MethodEntry("Shift", List(MemberEntry) + StructLanes.Real, "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "real"), InstructionEntry.Return(0)))
+constant Paired = TypeEntry(StructLanes.Pair.Name, StructLanes.Pair.members, (Failing, Mutating, Shadowing))
+constant EffectCall = InstructionEntry.Invoke(0, ("Strict/Caller", "Effect", "Strict/Number"), List(Number), -1)
+constant UseTwice = MethodEntry("Twice", List(MemberEntry) + MemberEntry("v", "Strict/Number", List(InstructionEntry), false), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "v"), InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)), InstructionEntry.Return(1)))
+constant EffectCaller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "Strict/Number", (EffectCall, InstructionEntry.Invoke(1, ("Strict/Pair", "Twice", "Strict/Number", "v"), 0, 2), InstructionEntry.Return(1))))
 Inlined List(TypeEntry)
 	Calling.Name is "Run" and Caller.Name is "Strict/Caller"
 	Calling.parameters is (MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false))
@@ -135,6 +141,10 @@ Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatch
 	Sample.Inlinable(Caller, Calling.instructions(1), Calling.instructions(2)).Name is "X"
 	Sample.Inlinable(Caller, Calling.instructions(1), Calling.instructions(3)).Name is ""
 	Inliner((StructLanes.Sized, Boxed)).Inlinable(Caller, BoxedCall, InstructionEntry.Return(1)).Name is "W"
+	Inliner((StructLanes.Caller, Paired)).Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(5)).Name is ""
+	Inliner((StructLanes.Caller, Paired)).Inlinable(StructLanes.Caller, InstructionEntry.Invoke(3, ("Strict/Pair", "Mutate", "Strict/Number"), List(Number), 2), InstructionEntry.Return(3)).Name is ""
+	Inliner((StructLanes.Caller, Paired)).Inlinable(StructLanes.Caller, InstructionEntry.Invoke(3, ("Strict/Pair", "Shift", "Strict/Number", "real"), 0, 2), InstructionEntry.Return(3)).Name is ""
+	Inliner((EffectCaller, TypeEntry(StructLanes.Pair.Name, StructLanes.Pair.members, List(MethodEntry) + UseTwice))).Inlined.First.methods.First.instructions.First is EffectCall
 	Splitting.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6)).Name is "Squared"
 	if call.kind is not InstructionType.Invoke
 		return NoMethod
@@ -144,8 +154,20 @@ Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatch
 	rules = InlineRules(callee, types, typeMap)
 	fits = (isMatched or rules.IsPlain) and rules.Fits(owner, type, call)
 	canLane = isSplitting and (isMatched or rules.IsUnchecked or isWatching is false)
-	canField = isSplitting is false and callee.instructions.Length <= 10 and rules.IsOwn(call) is false and (isMatched or rules.IsUnchecked or isWatching is false)
-	fits or (canLane or canField then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
+	canField = CanField(type, callee, call, rules)
+	fits or canField or (canLane then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
+CanField(type TypeEntry, callee MethodEntry, call InstructionEntry, rules InlineRules) Boolean
+	Inliner((StructLanes.Sized, Boxed)).CanField(Boxed, Boxed.methods.First, BoxedCall, InlineRules(Boxed.methods.First, (StructLanes.Sized, Boxed)))
+	if isSplitting or callee.instructions.Length > 10 or rules.IsOwn(call) or IsWatching(callee.instructions)
+		return false
+	members = rules.MemberNames(type)
+	for callee.ParameterNames
+		if value is in members
+			return false
+	for callee.instructions
+		if value.kind is in (Store, InstructionType.StoreConstantToVariable) and value.texts.First is in members
+			return false
+	rules.IsLaned(type, call, IsReturning(callee))
 IsMatched(call InstructionEntry, next InstructionEntry) Boolean
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(5))
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(6)) is false
