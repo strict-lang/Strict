@@ -42,11 +42,12 @@ IsCurrent(cache NativeCache) Boolean
 		logger.Log(cache.Message)
 	isCurrent
 Report(code Number, started Number, problem Text) Number
-	NativeCompiler.Report(1, Process.Elapsed, "Error: Failed\n\tat Compiler/NativeCompiler.strict:line 9") is 1
+	logger.Capture(true) is "" and NativeCompiler.Report(1, Process.Elapsed, "Error: Failed\n\tat Compiler/NativeCompiler.strict:line 9") is 1
+	logger.Capture(false).IndexOf("Build FAILED") < 0 and Process.ChangeVariable(CachePrune.Doubted, "") is not Error
 	NativeCompiler.Report(2, Process.Elapsed, "Error: InvalidTestRequest") is 2
 	if (problem is "" then "" else problem.Lines.First) is not in Logged
 		CachePrune.Doubt(problem)
-	if code is not 0
+	if code is not 0 and Process.Variable(CachePrune.Doubted) is ""
 		Phases.Report("Build FAILED (" + code + ")", started)
 	code
 IsLocked(target Text) Boolean slow

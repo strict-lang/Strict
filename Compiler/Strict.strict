@@ -102,14 +102,14 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 		Directory.Change(home)
 	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
-	Directory.Change(RealPath.Of("."))
-	isCode = Scripted.IsRun(arguments)
-	answer = isCode then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
+	home = RealPath.Of(".")
+	Directory.Change(home)
+	answer = Scripted.IsRun(arguments) then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
 	if answer is Error
 		CachePrune.Doubt(Command.Shorten(answer to Text))
 	isDoubted = Process.Variable(CachePrune.Doubted) is not ""
-	code = answer is Error then 1 else answer.code
-	ending = CachePrune(".").Rerun(arguments, code, isCode)
+	Directory.Change(home)
+	ending = CachePrune(".").Rerun(arguments, answer is Error then 1 else answer.code, Scripted.IsRun(arguments))
 	if isDoubted
 		return Answer(ending, Dictionary(Text, TypeEntry))
 	answer is Error then Answer(last, code = ending) else answer

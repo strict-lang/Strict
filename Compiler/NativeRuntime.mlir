@@ -1640,9 +1640,17 @@
     %guardSlot = llvm.getelementptr %deadlineSlot[8] : (!llvm.ptr) -> !llvm.ptr, i64
     %guardBits = llvm.load %guardSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %guarded = arith.cmpi ne, %guardBits, %zero : i64
-    cf.cond_br %guarded, ^moveGuard, ^done
+    cf.cond_br %guarded, ^moveGuard, ^start
   ^moveGuard:
     %guardOld = llvm.atomicrmw fadd %guardSlot, %wallSeconds acq_rel : !llvm.ptr, f64
+    cf.br ^start
+  ^start:
+    %startSlot = llvm.getelementptr %deadlineSlot[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %startBits = llvm.load %startSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %started = arith.cmpi ne, %startBits, %zero : i64
+    cf.cond_br %started, ^moveStart, ^done
+  ^moveStart:
+    %startOld = llvm.atomicrmw fadd %startSlot, %wallSeconds acq_rel : !llvm.ptr, f64
     cf.br ^done
   ^done:
     return

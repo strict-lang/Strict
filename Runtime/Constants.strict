@@ -48,9 +48,13 @@ Prototype(route Number) VmValue
 	cached = route < machine.prototypes.entries.Length then machine.prototypes.At(route) else VmValue.None
 	cached.kind is TypeName.None and type.members.Length > 0 then Natives(machine.types).Fresh(type) else cached
 Compute(route Number, method MethodEntry, call Invocation) VmValue
+	started = Process.Elapsed
 	entered = TestBudget.Entered
 	computed = machine.Dispatch(route, method, call)
 	TestBudget.Left(entered)
+	elapsed = ((Process.Elapsed - started) * 10).Round / 10
+	if elapsed >= 1
+		machine.Log("Constant " + machine.types(route).Name + "." + method.Name + " took " + elapsed + " s on the VM")
 	computed
 Save(route Number, slot Number, result VmValue)
 	prototype = machine.prototypes.At(route)
