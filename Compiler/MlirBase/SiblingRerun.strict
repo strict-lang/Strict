@@ -26,9 +26,13 @@ constant IsLateReady = File(lateExe).Write(lateLines) is not Error and File(pass
 constant Late = SiblingRerun(SiblingGate(lateExe, passingExe), List(Text) + ".", List(ProcessResult) + late, List(Number) + 0, "", 0)
 constant changingRepo = "Strict/obj/output/ChangingGit"
 constant changingExe = "obj/output/ChangingSibling.cmd"
+constant failingExe = "obj/output/FailingSibling.cmd"
+constant runLine = "@echo run>>Runs.txt"
 constant changes = "obj/output/ChangingGit/Runs.txt"
-constant IsChangingReady = Directory.Create("obj/output/ChangingGit") is not Error and File(changingExe).Write("@echo run>>Runs.txt") is not Error and Process.RunTool("git", "init -q obj/output/ChangingGit").exitCode is 0
+constant IsChangingReady = Directory.Create("obj/output/ChangingGit") is not Error and File(changingExe).Write(runLine) is not Error and Process.RunTool("git", "init -q obj/output/ChangingGit").exitCode is 0
 constant Changing = SiblingRerun(SiblingGate(changingExe), List(Text) + changingRepo, List(ProcessResult) + late, List(Number) + 0, "", -1)
+constant IsFailingReady = IsChangingReady and File(failingExe).Write(runLine + "\n@echo " + late.Output + "\n@exit /b 1") is not Error
+constant Failing = SiblingRerun(SiblingGate(failingExe), Changing.repos, Changing.results, Changing.refused, "", -1)
 constant refusal = "sibling check .: ./A.strict:line 3: X"
 Refusal(ran List(ProcessResult)) Text slow
 	None.Refusal(List(ProcessResult)) is ""
@@ -83,11 +87,13 @@ Share(commands Texts, names Texts, limit Number) List(ProcessResult) slow
 Alone List(ProcessResult) slow
 	None.Alone.Length is 0
 	ToolRunner.IsWindows is false or IsChangingReady and File(changes).Delete is not Error and Changing.Alone.Length is 1
+	ToolRunner.IsWindows is false or File(changes).ReadText.Split("run").Length is 2
+	ToolRunner.IsWindows is false or IsFailingReady and File(changes).Delete is not Error and Failing.Alone.Length is 1
 	ToolRunner.IsWindows is false or File(changes).ReadText.Split("run").Length is 4
 	mutable state = ""
 	mutable ran = List(ProcessResult)
 	for mostRounds
-		if state is not State
+		if state is not State and (ran.Length is 0 or Failure(ran) is not "")
 			state = State
 			Announce(index is 0 then alone else " again, its sources changed during the check")
 			ran = HasRoom then ToolRunner(Shell).Waves(Commands(true), CommandBytes, Labels, 2, 0, repeatSeconds) else ran
