@@ -22,14 +22,15 @@ constant missingText = "missing:"
 constant typeNotFound = "TypeNotFound: "
 constant number0 = " = 0"
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
-	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
+	logger.Capture(true) is ""
+	BrokenMethods(FileCompiler(true), "Missing.strict").Recover("Link" + "Failed").entries.Length is 0
+	logger.Capture(false).IndexOf("LinkFailed") >= 0
 	source = FileCompiler.Normalize(path)
 	raw = Fusion.Read(source)
-	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
-		return FileCompiler.Unlinked
-	if isTested is false
-		if problem is not ""
-			logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
+	if problem is not ""
+		logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
+	isEmpty = File(source).Exists is false or Text.Combine(raw, "").Trim is ""
+	if isTested is false or isEmpty or FileCompiler.IsMarked(File(source).ReadBytes)
 		return FileCompiler.Unlinked
 	allFiles = files.Length > 0 then files else SourceFiles(root).Of(source)
 	selected = InferenceDisk(root).ChosenFiles(source, allFiles)
@@ -38,9 +39,9 @@ Recover(problem = "", files = List(Text), inference TypeInference = InferenceDis
 	logged = BrokenMethods(compiler, source, root, stamped = stamped).AlreadyLogged(raw, selected, current, problem)
 	BrokenMethods(compiler, source, root, logged, selected, stamped).CompileClean(raw, known)
 AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Texts slow
-	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
+	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 1
 	if problem is not ""
-		return List(Text)
+		return List(Text) + CodegenIssue(raw, 0, problem)
 	first = compiler.Problems(List(Text) + path).First
 	if first is not ""
 		return List(Text) + first
@@ -70,8 +71,9 @@ LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
 			logger.Log(CodegenIssue(stubbed, 0, entry.Name))
 		return cleaned is not stubbed and HasHealthy(cleaned) then LinkStubbed(cleaned, known) else FileCompiler.Unlinked
 	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(chosen).Stamped(stamped)), entry)
-	if linked is Error
-		logger.Log(CodegenIssue(stubbed, 0, linked.Name))
+	issue = linked is Error then CodegenIssue(stubbed, 0, linked.Name) else ""
+	if issue is not "" and issue is not in already
+		logger.Log(issue)
 	checked = linked is Error then List(TypeEntry) else compiler.Check(linked.linker, linked.entries, path, inferred)
 	linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
 HasHealthy(lines Texts) Boolean
@@ -214,10 +216,10 @@ MethodAt(lines Texts, position Number) Number
 MethodEnd(lines Texts, header Number) Number
 	Sample.MethodEnd(sampleLines, 0) is 2 and Sample.MethodEnd(sampleLines, 3) is 4
 	Sample.MethodEnd(("A0 Number", "A1 Number", "	1"), 0) is 0
-	Sample.MethodEnd(("A0 Number", "	1", ""), 0) is 1
+	Sample.MethodEnd(("A0 Number", "	1", ""), 0) is 1 and Sample.MethodEnd(List(Text), 0) is 0
 	shape = TypeShape(lines)
 	mutable last = header
-	for Range(header + 1, lines.Length)
+	for Range(header + 1, lines.Length > header then lines.Length else header + 1)
 		if shape.IsMethodHeader(lines(value)) or shape.IsMemberLine(lines(value))
 			return last
 		last = lines(value).Trim is "" then last else value
