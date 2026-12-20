@@ -1,2 +1,3 @@
 # Bugs
 - `strict test Compiler/WebBuild.strict shown` (`STRICT_SERVER=0`, strict.exe of 084bc6c4) ended once with an access violation (exit code 3221225477) on 2026-12-18 and passed in at least 20 runs after it, maybe the piece of a long text read as a pointer (fixed with Examples/Values/CutText). Keep the dump when it happens again.
+- `Ben.exe asking` (`Qwen3.8-27B-Brilliance-NEO-MTP-Q4_K_M`) stopped after 27 min with `GarbageCollectionAboveTarget` (`0.51` of 5.0 s collecting garbage; `16347 MB` heap, `16170 MB` live): `Qwen3.Loaded` keeps 16,151 MB of CPU weights in the managed heap beside VRAM, and a long-running server must not abort on GC target.
