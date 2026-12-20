@@ -50,7 +50,7 @@ Commands(repos Texts, runner Text, isFresh = false) Texts
 	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf(gateEnv) > 0
 	Missing.Commands(List(Text) + "Ben", "old.exe").First.IndexOf(gateEnv) < 0
 	Missing.Commands(List(Text) + "Ben", "old.exe", true).First.IndexOf(gateEnv) > 0
-	threads = "set STRICT_THREADS=" + cores.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
+	threads = "set STRICT_THREADS=" + cores.Clamp(1, 8) + "&& \"" + TypeSource.Absolute(runner)
 	env = siblingEnv + (runner is target or isFresh then gateEnv else "")
 	for repos
 		"/c cd /d \"..\\" + value + "\"&& " + env + threads + "\" check ."
