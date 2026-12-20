@@ -65,10 +65,13 @@ IsSame(left VmValue, right VmValue) Boolean
 	IsSame(VmValue("Strict/Content/Cat", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items))
 	IsSame(VmValue("Strict/Dog", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items)) is false
 	IsSame(Undefined, Undefined) is false
-	if left is right
-		return left.kind is not TypeName.Number or left.number is left.number
-	if left.kind is right.kind and left.kind is in (TypeName.Number, TypeName.Text, TypeName.Boolean, TypeName.None)
-		return left.kind is TypeName.Text then left.text is right.text else left.number is right.number
+	if left.kind is right.kind
+		if left.kind is TypeName.Number or left.kind is TypeName.Boolean or left.kind is TypeName.None
+			return left.number is right.number
+		if left.kind is TypeName.Text
+			return left.text is right.text
+		if left is right
+			return true
 	compared = Comparable(left)
 	other = Comparable(right)
 	isError = compared.kind is strictError and other.kind is strictError

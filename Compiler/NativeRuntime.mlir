@@ -14400,11 +14400,16 @@
   }
   func.func private @strict_list_get(%list: f64, %index: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
-    %length = func.call @strict_list_length(%list) : (f64) -> f64
     %negative = arith.cmpf olt, %index, %zero : f64
+    cf.cond_br %negative, ^neg, ^pos
+  ^neg:
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
     %wrapped = arith.addf %index, %length : f64
-    %chosen = arith.select %negative, %wrapped, %index : f64
-    %at = arith.fptosi %chosen : f64 to i64
+    %negAt = arith.fptosi %wrapped : f64 to i64
+    %negValue = func.call @strict_list_at(%list, %negAt) : (f64, i64) -> f64
+    return %negValue : f64
+  ^pos:
+    %at = arith.fptosi %index : f64 to i64
     %value = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
     return %value : f64
   }
@@ -15179,8 +15184,10 @@
   }
   func.func private @strict_list_set(%list: f64, %given: f64, %element: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %index = func.call @strict_list_wrapped(%list, %given) : (f64, f64) -> f64
     %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %negative = arith.cmpf olt, %given, %zero : f64
+    %wrapped = arith.addf %given, %length : f64
+    %index = arith.select %negative, %wrapped, %given : f64
     %below = arith.cmpf olt, %index, %zero : f64
     %beyond = arith.cmpf oge, %index, %length : f64
     %outside = arith.ori %below, %beyond : i1

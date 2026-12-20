@@ -29,10 +29,12 @@ Finish(arguments List(VmValue)) List(VmValue)
 	mutable position = 0
 	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps
 		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
+			if machine.deadline <= 0 and position >= method.instructions.Length and slots(LoopSlot).items.Length is not 2
+				return slots
 			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
 		entry = method.instructions(position)
 		slots(entry.Target) = Value(entry, position, slots)
-		if Looping.IsSpread(entry.kind) then slots(entry.Target).kind is changing else false
+		if (entry.kind is InstructionType.Invoke or entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd) then slots(entry.Target).kind is changing else false
 			for slots(entry.Target).items
 				slots(entry.Target + index) = value
 		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, slots)
@@ -62,8 +64,19 @@ Value(entry InstructionEntry, position Number, slots List(VmValue)) VmValue
 	kind < InstructionType.StoreSeparator then Store(entry, slots, position) else Other(entry, slots, position)
 Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	Twice.Next(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7)), 1, Listed) is 7
-	if entry.kind <= InstructionType.Invoke or entry.kind is InstructionType.ConstructValueType
-		return ErrorCheck(entry).After(position, slots(entry.Target), method)
+	if entry.kind < InstructionType.Divide
+		return position + 1
+	if entry.kind <= InstructionType.Invoke
+		next = position + 1
+		if next >= method.instructions.Length
+			return next
+		check = method.instructions(next)
+		if entry.Target is FlagSlot and (check.kind is InstructionType.JumpToIdIfFalse or check.kind is InstructionType.JumpToIdIfTrue)
+			isTaken = slots(FlagSlot).IsTrue is (check.kind is InstructionType.JumpToIdIfTrue)
+			return isTaken then check.payload.Last else next + 1
+		if entry.kind >= InstructionType.Divide and (entry.kind <= InstructionType.Power or entry.kind is InstructionType.Invoke) and check.kind is InstructionType.CheckError and check.payload.First is entry.Target
+			return Looping.IsFailed(slots(entry.Target)) then next else next + 1
+		return next
 	if entry.kind is InstructionType.LoopEnd
 		return Looping.Next(slots(IndexSlot), position, entry.payload.Last)
 	if entry.kind is InstructionType.CheckError
@@ -79,7 +92,7 @@ Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Store(InstructionEntry(InstructionType.IndexCall, "list", (6, 6, 7)), Listed, 0).number is 20
 	Twice.Store(Storage.StoreSecond, Listed, 0).items(1).number is 1
 	if entry.kind is InstructionType.LoadConstantToRegister
-		return PayloadDecoder(entry).Cache(1, machine.prototypes)
+		return entry.payload(1) is 1 then VmValue.OfNumber(entry.payload(2)) else PayloadDecoder(entry).Cache(1, machine.prototypes)
 	if entry.kind is InstructionType.StoreConstantToVariable
 		return PayloadDecoder(entry).Cache(0, machine.prototypes)
 	if entry.kind is InstructionType.IndexCall
@@ -123,26 +136,29 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
 	isDirect = entry.payload.Last is Resolver.Direct
-	result = isDirect then machine.Enter(entry, Bind(entry, slots), depth) else Accessor(machine).Reach(Call(entry, slots))
+	result = isDirect and machine.deadline <= 0 and machine.isTracing is false and machine.isSampling is false and depth < Invocation.MaxDepth then Frame(machine, machine.types(entry.payload(-6)).methods(entry.payload(-5)), machine.types(entry.payload(-6)).Name, depth + 1).Finish(Bind(entry, slots))(ResultSlot) else (isDirect then machine.Enter(entry, Bind(entry, slots), depth) else Accessor(machine).Reach(Call(entry, slots)))
 	result.kind is "Strict/Error" or result.kind is strictErrorWithValue then Trace(result, position, slots) else result
 Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	Twice.Bind(Accessor.DirectCall, Listed).Length is 9 and Twice.Bind(Accessor.DirectCall, Listed).First is Listed.First
 	type = machine.types(entry.payload(-6))
 	called = type.methods(entry.payload(-5))
 	instance = slots(entry.payload(-3))
-	start = Storage.Opening(type, called)
+	start = MembersSlot + (called.Slots.Length is 0 then type.members.Length else called.Slots.Length - 1)
 	end = start + called.parameters.Length
 	passed = entry.payload(-2) - start
 	hasMembers = start > MembersSlot
-	prototype = hasMembers then Constants(machine).Prototype(entry.payload(-6)) else VmValue.None
-	mode = hasMembers then machine.Ownership(type, instance.kind) else 0
+	prototype = hasMembers then machine.prototypes.OrNone(entry.payload(-6)) else VmValue.None
+	mode = hasMembers then (instance.kind is type.Name and start - MembersSlot > 1 then 2 else machine.Ownership(type, instance.kind)) else 0
 	for called.Slots.Length is 0 then end else end.Maximum(called.Slots.First)
-		if index >= start
-			index < end then slots(entry.payload(passed + index)) else VmValue.None
+		if index >= end
+			VmValue.None
+		else if index >= start
+			slots(entry.payload(passed + index))
 		else if index < MembersSlot
 			index <= ValueSlot then instance else VmValue.None
 		else
-			machine.Member(type, instance, Storage.Place(called, index), mode, prototype)
+			position = called.Slots.Length is 0 then index - MembersSlot else called.Slots(index - IndexSlot)
+			mode is 2 and position < instance.items.Length then instance.items(position) else machine.Member(type, instance, MembersSlot + position, mode, prototype)
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Arguments.First.number is 3

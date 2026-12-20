@@ -43,6 +43,8 @@ Cache(position Number, cache ConstantCache) VmValue
 	kind = entry.payload(position)
 	if kind is 1
 		return VmValue.OfNumber(entry.payload(position + 1))
+	if kind is 5
+		return entry.payload(position + 1) is 1 then VmValue.TrueValue else VmValue.FalseValue
 	index = kind is ConstantLoads.Cached then entry.payload(position + 1) else cache.entries.Length
 	index < cache.entries.Length then cache.At(index) else Value(position)
 Elements(position Number) VmValue
