@@ -2508,6 +2508,17 @@
   // room for count rows of elements numbers with bits (plus STRICT_KEPT_TOKENS, strict.h strict_rows) laid out like the
   // block of strict_packed_rows: a native writes the numbers of each row at data + row * stride and returns the list,
   // which strict_foreign_rows takes as it is instead of copying the rows
+  func.func private @strict_rows_alloc(%blockSize: i64, %header: i64, %isImage: i1) -> !llvm.ptr {
+    cf.cond_br %isImage, ^external, ^managed
+  ^external:
+    %raw = llvm.call @malloc(%blockSize) : (i64) -> !llvm.ptr
+    %zeroWord = arith.constant 0 : i32
+    %cleared = llvm.call @memset(%raw, %zeroWord, %header) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    return %raw : !llvm.ptr
+  ^managed:
+    %gc = func.call @strict_alloc_text(%blockSize) : (i64) -> !llvm.ptr
+    return %gc : !llvm.ptr
+  }
   func.func @strict_rows(%count: i64, %elements: i64, %bits: f64, %data: !llvm.ptr, %stride: !llvm.ptr) -> f64 {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -2535,7 +2546,7 @@
     %views = arith.muli %count, %viewBytes : i64
     %rowsAndViews = arith.addi %total, %views : i64
     %blockSize = arith.addi %header, %rowsAndViews : i64
-    %block = func.call @strict_alloc_text(%blockSize) : (i64) -> !llvm.ptr
+    %block = func.call @strict_rows_alloc(%blockSize, %header, %isImage) : (i64, i64, i1) -> !llvm.ptr
     %rows = llvm.getelementptr %block[%header] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %countNumber = arith.sitofp %count : i64 to f64
     %list = func.call @strict_list_new(%countNumber, %countNumber) : (f64, f64) -> f64
