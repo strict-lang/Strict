@@ -105,8 +105,6 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	options = Options(rest)
 	if rest.Length > 2 and rest(2) is "library"
 		return LibraryBuild.Build(rest(0), rest(1))
-	if rest.Length > 4 and rest(2) is "hot"
-		return HotLibrary.Build(rest(0), rest(1), rest(3), rest(4))
 	problem = Problem(rest(0), options, sources)
 	if problem is not ""
 		logger.Log(problem)

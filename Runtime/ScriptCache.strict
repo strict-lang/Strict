@@ -189,14 +189,12 @@ IsExecuted(entry TypeEntry, arguments List(VmValue)) Boolean
 		return Machine(nextTypes, ConstantCache(List(VmValue)), folder).Prepared.IsCompleted(entry.Name, arguments)
 	machine.prototypes.Store(0, Natives(nextTypes).Fresh(resolved))
 	prepared = Machine(nextTypes, machine.prototypes, folder, false, machine.sources)
-	HotMethods(prepared.types, prepared.folder).Prepare
 	machine.prototypes.Store(0, Constants(prepared).Fill(0))
 	prepared.IsCompleted(entry.Name, arguments)
 Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) ScriptCache
 	if IsHit(entry)
 		return ScriptCache(value, code = IsExecuted(entry, arguments) then 0 else 1)
 	built = Linked(entry, main, source)
-	HotMethods(built.machine.types, built.machine.folder).Prepare
 	isCompleted = built.machine.IsCompleted(entry.Name, arguments)
 	built.code > 0 then built else ScriptCache(built, code = isCompleted then 0 else 1)
 IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean

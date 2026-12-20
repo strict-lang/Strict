@@ -193,10 +193,6 @@ Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 	type = types(route)
 	prototype = Constants(value).Prototype(route)
 	if (method.Name is "from" then type.IsStruct and method.IsInitializer(type.Changing) else false) is false
-		if method.Name is in ("Grass", "Fill", "Find")
-			hot = HotMethods(types, folder, isTracing or isSampling).TryCall(type, method, call)
-			if hot.kind is not TypeName.None
-				return hot
 		return Execute(method, Bound(type, call.Instance, method, call.Arguments, prototype), type.Name, call.Depth)
 	frame = Frame(value, method, type.Name, call.Depth)
 	Natives(types).Construct(type, frame.Finish(Bound(type, prototype, method, call.Arguments, prototype)))
