@@ -2,6 +2,8 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-20
+- Shared `RegisterStack` (`681f4bc4`, `03544b65`, reverted in `eac6b93c`, `f2764e3a`): COW `@strict_list_write` on aliased `slots` regressed VM `2.4-5x` (`DeltaEngine` `1313.91 -> 6573.38 ms`, `Ben` `34.61 -> 119.12 ms`, `Solver` `24.81 -> 85.36 ms`).
+  Even with in-place `@strict_list_set`/`@strict_list_get` (`RegisterStack.Write`/`Read`), per-instruction wrapper/base-offset overhead plus `FinishDirect`/`Pop` still regressed (`Ben` `+9.33%`, `Solver` `+3.5%`, `DeltaEngine` timed out `> 10 s` at `CrowdGrid.Binned`); reverted (`DeltaEngine` `1254.25 ms`, `-1.31%`; `Ben` `32.40 ms`, `-0.92%`; `Solver` `22.03 ms`, `-2.00%`).
 - Big LLVM (`C:\Program Files\LLVM` `23.1.3` `0d261d1ca552c95a8f007e061c787ac7132fbcbc`, `x86_64-pc-windows-msvc`, `3259.8 MB` on disk) vs Small msys2 `ucrt64` clang (`mingw-w64-ucrt-x86_64-clang`/`clang-libs`/`compiler-rt` `23.1.3` `067886dba977a6b4c97dfedfb25286b5eda55620`, `x86_64-w64-windows-gnu`, `54.0 MB` download / `436.8 MB` unpacked, `412.6 MB` total msys2 download including `358.6 MB` shared `mlir`/`llvm`/`lld`/`gcc`) on commit `12bc0fc8` (`3` alternating pairs, `STRICT_SERVER=0 STRICT_GPU=0 STRICT_GATE=1`, small clang tested in `gnu` mode):
 
   | Workload | Big LLVM (`msvc`) | Small msys2 (`gnu`) | Notes |
