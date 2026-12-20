@@ -122,7 +122,9 @@ Reserve(callee MethodEntry, call InstructionEntry) Number
 		return 0
 	rules = InlineRules(callee, types, typeMap)
 	isLaned = isSplitting and StructLanes(types).Members(TypeOf(call.texts(0))).Length > 0
-	isFielded = isSplitting is false and callee.instructions.Length <= 10 and rules.IsOwn(call) is false and rules.IsLaned(TypeOf(call.texts(0)), call, IsReturning(callee))
+	type = TypeOf(call.texts(0))
+	used = InlineSplice(callee, call, 0, "", List(Text)).UsedFields(rules.MemberNames(type))
+	isFielded = isSplitting is false and CanField(type, callee, call, rules) and used.Length > 0
 	LoadReuse(callee.instructions).RegisterCount + (isLaned or isFielded then 1 else 0)
 IsWatching(instructions List(InstructionEntry)) Boolean
 	Sample.IsWatching(Calling.instructions) is false
@@ -167,7 +169,7 @@ CanField(type TypeEntry, callee MethodEntry, call InstructionEntry, rules Inline
 	for callee.instructions
 		if value.kind is in (Store, InstructionType.StoreConstantToVariable) and value.texts.First is in members
 			return false
-	rules.IsLaned(type, call, IsReturning(callee))
+	rules.IsLaned(type, call, IsReturning(callee)) then true else rules.CanPureField(type, members)
 IsMatched(call InstructionEntry, next InstructionEntry) Boolean
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(5))
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(6)) is false
@@ -212,7 +214,8 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	isLaned = (isSplitting or (callee.instructions.Length <= 10 and rules.IsOwn(call) is false)) and rules.IsLaned(type, call, IsReturning(callee))
 	member = rules.IsOwn(call) or isLaned or rules.IsContained(List(Text)) then "" else rules.Wrap(type)
 	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" - callee.ParameterNames else List(Text)
-	fields = isLaned then LaneNesting(types, typeMap = typeMap).DirectFields(type) else List(Text)
+	used = isSplitting is false and CanField(type, callee, call, rules) then InlineSplice(callee, call, 0, "", List(Text)).UsedFields(rules.MemberNames(type)) else List(Text)
+	fields = isLaned then LaneNesting(types, typeMap = typeMap).DirectFields(type) else used
 	InlineSplice(callee, call, base, member, kept, fields, base + LoadReuse(callee.instructions).RegisterCount)
 IsReturning(callee MethodEntry) Boolean
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields is ("real", "imaginary")

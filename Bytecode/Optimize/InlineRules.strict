@@ -25,6 +25,10 @@ constant randoming = MethodEntry(Inliner.Plain, instructions = (InstructionEntry
 constant Erring = MethodEntry(Inliner.Plain, instructions = (Inliner.MadeError, InstructionEntry.Return(0)))
 constant Boxing = InlineRules(Adding, (StructLanes.Sized, Inliner.Boxed))
 constant strictList = "Strict/List("
+constant mutableName = "Mutable("
+constant mutatedReturn = MethodEntry(Inliner.Plain, declaredType = Inliner.Mutated)
+constant mutatedParam = MemberEntry("a", Inliner.Mutated, List(InstructionEntry), false)
+constant mutatedMethod = MethodEntry(Inliner.Plain, parameters = List(MemberEntry) + mutatedParam)
 Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Listed, Inliner.Calling.instructions(1))
 	Listing.Fits(Inliner.Caller, Inliner.Caller, Inliner.Calling.instructions(1)) is false
@@ -209,4 +213,24 @@ IsUnchecked Boolean
 		if value.kind is InstructionType.CheckError
 			if index < callee.instructions.Length - 2 or value.payload(0) is not callee.instructions.Last.payload(0)
 				return false
+	true
+CanPureField(type TypeEntry, members Texts) Boolean
+	InlineRules(Inliner.Plain).CanPureField(Inliner.Owner, List(Text))
+	InlineRules(randoming).CanPureField(Inliner.Owner, List(Text)) is false
+	InlineRules(Written).CanPureField(Inliner.Owner, List(Text)) is false
+	InlineRules(Listing.callee).CanPureField(Inliner.Listed, MemberNames(Inliner.Listed)) is false
+	InlineRules(Erring).CanPureField(Inliner.Owner, List(Text)) is false
+	InlineRules(mutatedReturn).CanPureField(Inliner.Owner, List(Text)) is false
+	InlineRules(mutatedMethod).CanPureField(Inliner.Owner, List(Text)) is false
+	isNamed = callee.instructions.Length > 0 and callee.Name is not "" and callee.Name is not Implicit.From
+	isAllowed = isNamed and callee.Name is not "to" and type.ConstantSlot(callee) < 0 and IsReplaceable(type)
+	isPure = mutableName is not in callee.declaredType and IsPure and IsStraight(true) and IsContained(members)
+	if isAllowed is false or isPure is false
+		return false
+	for type.members + callee.parameters
+		if mutableName is in value.typeName
+			return false
+	for callee.instructions
+		if value.kind is in (InstructionType.IndexCall, InstructionType.Divide, InstructionType.Modulo)
+			return false
 	true
