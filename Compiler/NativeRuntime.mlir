@@ -15252,7 +15252,7 @@
   ^done(%result: f64):
     return %result : f64
   }
-  func.func private @strict_list_set(%list: f64, %given: f64, %element: f64) -> f64 {
+  func.func private @strict_list_set(%list: f64, %given: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %length = func.call @strict_list_length(%list) : (f64) -> f64
     %negative = arith.cmpf olt, %given, %zero : f64
