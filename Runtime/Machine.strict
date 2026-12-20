@@ -157,18 +157,15 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0, base = 
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "D", Invocation.MaxDepth + 1).items(0).text is "StackOverflow"
 	Machine(Frame.Doubling, deadline = 0.000001).Execute(Frame.Twice.method, Frame.Listed, "D").items(0).text is "Timeout"
 	Machine(Frame.Doubling, isQuiet = true, isSampling = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
+	if depth > Invocation.MaxDepth
+		return VmValue.OfError("StackOverflow")
 	stopped = deadline > 0 then MutationCache.Stop(deadline) else 0
-	isOver = depth > Invocation.MaxDepth
-	if isOver or stopped is not 0
-		return VmValue.OfError(isOver then "StackOverflow" else stopped is 1 then "Timeout" else TestBudget.Expired)
-	isDirect = locals.Length is 0 and stack.IsEmpty is false
-	isRoot = base is 0 and stack.IsEmpty and isTracing is false and isSampling is false
-	nextStack = isRoot then RegisterStack.Root(locals, deadline) else RegisterStack.Empty
-	active = isDirect then value else Machine(value, stack = nextStack)
-	frameSize = locals.Length > 0 then locals.Length else method.Slots(0)
-	frame = Frame(active, method, owner, depth, isTracing then 0 else base, frameSize)
-	run = isTracing or isSampling then SampledFrame(frame).Chosen(locals) else frame.Finish(locals)
-	run(isDirect or isRoot then 0 else Frame.ResultSlot)
+	if stopped is not 0
+		return VmValue.OfError(stopped is 1 then "Timeout" else TestBudget.Expired)
+	baseStack = base is 0 or stack.IsEmpty then RegisterStack.Create(deadline) else stack
+	active = Machine(value, stack = baseStack.Reserve(base, locals.Length))
+	frame = Frame(active, method, owner, depth, isTracing then 0 else base, locals.Length)
+	(isTracing or isSampling then SampledFrame(frame).Chosen(locals) else frame.Finish(locals))(Frame.ResultSlot)
 Call(call Invocation) VmValue
 	Machine(List(TypeEntry) + Doubler).Call(Invocation.AddCall).kind is "Strict/Error"
 	Hello.Call(Invocation.Uppered).text is "AB"

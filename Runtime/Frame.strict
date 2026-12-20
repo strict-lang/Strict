@@ -28,18 +28,18 @@ constant strictErrorWithValue = "Strict/ErrorWithValue"
 constant strictError = "Strict/Error"
 constant changing = "Changing"
 Finish(arg List(VmValue)) List(VmValue)
-	mutable list = machine.stack.IsEmpty then List(Mutable(VmValue)) + arg else machine.stack.slots
+	mutable list = machine.stack.Load(base, arg)
 	mutable position = 0
 	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps
 		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
-			return machine.stack.Pop(base, size, list, position < method.instructions.Length then -1 else machine.deadline)
+			return machine.stack.Pop(base, arg.Length, list, position < method.instructions.Length then -1 else machine.deadline)
 		entry = method.instructions(position)
 		list(base + entry.Target) = Value(entry, position, list)
 		if Looping.IsSpread(entry.kind) then list(base + entry.Target).kind is changing else false
 			for list(base + entry.Target).items
 				list(base + entry.Target + index) = value
 		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, list)
-	machine.stack.Pop(base, size, list, -1)
+	machine.stack.Take(base, arg.Length, MutationCache.Exhaust(list, machine.deadline, base))
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
 	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
@@ -126,9 +126,7 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
 	if entry.payload.Last is Resolver.Direct
-		nextBase = size > 0 then base + size else 0
-		placed = machine.stack.Place(slots, value, entry, nextBase)
-		got = Machine(machine, stack = placed).Enter(entry, List(VmValue), depth, nextBase)
+		got = machine.Enter(entry, Bind(entry, slots), depth, size > 0 then base + size else 0)
 		return got.kind is strictError or got.kind is strictErrorWithValue then Trace(got, position, slots) else got
 	reached = Accessor(machine).Reach(Call(entry, slots))
 	reached.kind is strictError or reached.kind is strictErrorWithValue then Trace(reached, position, slots) else reached
