@@ -28,7 +28,8 @@ CollectedNames(sources Texts) Texts
 	Mentions(List(Text)).CollectedNames(("A + b", "C")) is ("A", "C")
 	mutable names = List(Text)
 	for sources
-		names = names + Tokenizer(value.Trim).Names
+		if value is not value.Lower
+			names = names + Tokenizer(value.Trim).Names
 	names
 CollectTypes(shape TypeShape) Texts
 	Units.CollectTypes(TypeShape(Units.lines)) is ("Units", "Logger", "Shape", "Number")

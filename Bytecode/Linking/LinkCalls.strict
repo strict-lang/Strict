@@ -43,8 +43,12 @@ Packages(linker Linker, type Text, inference TypeInference) Dictionary(Text, Tex
 	File(namingFile).Write("Run Number\n\tArena/Trial.Length") is not Error
 	LinkCalls.Packages(Naming, naming, LinkCompile(Naming).InferenceOf(naming))("Trial") is arenaTrial
 	files = linker.Sourced.sources
-	if InferenceOrder.AreUnique(files, linker.main.inference)
+	if linker.main.packages.Length is 0 or InferenceOrder.AreUnique(files, linker.main.inference)
 		return linker.main.packages
+	if inference.types.names is linker.main.inference.types.names
+		all = linker.main.typeNames
+		names = all.Length is files.Length then all else FileCompiler.FullNames(files, linker.root)
+		return MethodHeaders.Pick(linker.main.packages, names, inference.types.names)
 	chosen = InferenceDisk(linker.root).ChosenFiles(linker.SourcePath(type), files)
 	MethodHeaders.Pick(linker.main.packages, FileCompiler.FullNames(chosen, linker.root), inference.types.names)
 MapPaths(names Texts, sources Texts) Dictionary(Text, Text)

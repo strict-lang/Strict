@@ -9,6 +9,7 @@ constant compressed = Directory.Files("./Compression", "*.strict")
 constant strictFiles = "*.strict"
 constant strict = "Strict"
 constant strictExtension = ".strict"
+constant mentionsKind = "mentions"
 constant anyStrict = "./Any.strict"
 constant Named = SourceFiles(".", read = KnownMentions.Read(Plain.Traverse(compressed, imaging, List(Text))))
 constant far = "./obj/output/FarPackage"
@@ -93,7 +94,7 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value)
-		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
+		next = Add(next, after.Choose(matches, value, base))
 	visited = Add(reached, frontier)
 	Traverse(grown, next - visited, visited, searched + missing, wide, isSingle, after)
 Name(files Texts) Texts
@@ -138,8 +139,11 @@ Reference(folder Text) Texts
 Warm(files Texts, withPackages = false) List(Texts) slow
 	"Boolean" is in SourceFiles(".").Warm(List(Text) + "./Boolean.strict", true).First
 	for files
-		warmed = (withPackages then Packages(value).Length else 0) + Heads(List(Text) + value).Length
-		warmed >= 0 then Mention(value) else List(Text)
+		if (value is in read.mentions then read.mentions(value) else SourceScans.Scan(value, mentionsKind)).Length > 0
+			warmed = (withPackages then Packages(value).Length else 0) + Heads(List(Text) + value).Length
+			warmed >= 0 then Mention(value) else List(Text)
+		else
+			SourcePool.Empty.WarmFile(value, withPackages)
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	isFar and SourceFiles(".").Packages(farFiles.First) is ("./Compression")
@@ -164,12 +168,11 @@ Mention(file Text) Texts
 	File(edited).Write("has number\nRun\n\tnumber") is not Error and "Number" is in Plain.Mention(edited)
 	File(edited).Write("has text\nRun\n\ttext") is not Error and "Number" is not in Plain.Mention(edited)
 	SourceFiles(".", read = KnownMentions(Dictionary((edited, imaging)))).Mention(edited) is imaging
-	constant kind = "mentions"
-	cached = file is in read.mentions then read.mentions(file) else SourceScans.Scan(file, kind)
+	cached = file is in read.mentions then read.mentions(file) else SourceScans.Scan(file, mentionsKind)
 	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
 	found = Mentions(Fusion.Read(file)).Types
-	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
+	stored = Memo.Keep(file, mentionsKind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then found else stored
 Package(name Text, file = "") Text
 	SourceFiles(".").Package("Bytecode") is "./Bytecode" and SourceFiles(".").Package("Strict/Math") is "./Math"

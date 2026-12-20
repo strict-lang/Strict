@@ -78,9 +78,10 @@ Select(names Texts, withMembers = true) TypeEntry slow
 	Limit.Select("to Number").methods.Length is 0
 	TypeCodegen("Strict/S", ("W Number", "H Number"), NoTypes, List(Text)).Select(List(Text)).methods.Length is 2
 	TypeCodegen("Strict/B", ("Not Boolean", "\ttrue"), NoTypes, List(Text)).Select(List(Text)).methods.Length is 0
-	membersOnly = names.Length is 0 and TypeShape(lines).IsTrait is false
-	kept = withMembers then Members else List(MemberEntry)
-	TypeEntry(fullName, kept, membersOnly then List(MethodEntry) else Methods(names))
+	gen = Generator
+	membersOnly = names.Length is 0 and gen.target.shape.IsTrait is false
+	kept = withMembers then Members(gen) else List(MemberEntry)
+	TypeEntry(fullName, kept, membersOnly then List(MethodEntry) else Methods(names, gen))
 Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
@@ -89,12 +90,12 @@ Generator ValueCodegen
 	own = headers.Members(KnownTypes.NoMembers)
 	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, headers.Index, packages, own)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
-Members List(MemberEntry) slow
+Members(given ValueCodegen = TypeCodegen.PlainGenerator) List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)
 	leveled.Members.First.typeName is "Strict/Text"
 	TypeCodegen("Strict/F", ("constant B = (", "\t1,", "\t2", ")"), NoTypes, List(Text)).Members.Length is 1
 	mutable members = List(Mutable(MemberEntry))
-	generator = Generator
+	generator = given.target.fullName is "" then Generator else given
 	shape = generator.target.shape
 	methods = shape.MethodScope
 	joined = ConstantLines(lines)
@@ -143,12 +144,12 @@ Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator) List(Instruc
 		return List(InstructionEntry)
 	load = chosen.Expression(literal, CodeBlock.Empty).instructions(0)
 	List(InstructionEntry) + InstructionEntry.Set(load.texts, MethodCodegen.LoadedValue(load))
-Methods(names Texts) List(MethodEntry)
+Methods(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(MethodEntry)
 	Limit.Methods(List(Text)).First.instructions.Length is 2
 	Limit.Methods(List(Text)).First.Name is "Run" and Texted.Methods("to Text").Length is 1
 	Defaulted.Methods(List(Text)).Last.Name is DefaultInstance.Starter and Defaulted.Methods("Count").Length is 1
 	mutable methods = List(Mutable(MethodEntry))
-	generator = Generator
+	generator = given.target.fullName is "" then Generator else given
 	shape = generator.target.shape
 	for lines
 		if shape.IsMethodHeader(value)

@@ -113,3 +113,20 @@ Paths(name Text, home = "") Texts
 	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
 	singular = Singular(name)
 	direct.Length > 0 or singular is not in grouped then direct else grouped(singular).Split("\n")
+Choose(matches Texts, source Text, base Texts) Texts
+	Sample.Choose(("./A/One.strict", "./B/Two.strict"), "./A/Game.strict", List(Text)).Length is 2
+	hasDupe = matches.Length > 1 and TypeChoice.Plain.Names(matches).Unique.Length < matches.Length
+	lines = hasDupe then Fusion.Read(source) else List(Text)
+	isOut = base.Length > 0 and TypeChoice.Plain.IsSibling(source)
+	hasDupe or isOut then TypeChoice(lines, base).Chosen(matches, source) else matches
+WarmFile(file Text, withPackages Boolean) Texts slow
+	"Boolean" is in Empty.WarmFile("./Boolean.strict", true)
+	lines = Fusion.Read(file)
+	empty = List(Text) + SourceScans.Nothing
+	if withPackages
+		packs = PackagedNames(lines).Folders
+		ignore(Memo.Keep(file, "packages", packs.Length is 0 then empty else packs))
+	ignore(Memo.Keep(file, "heads", List(Text) + SourceScans.Nothing + Mentions(lines).Heads))
+	found = Mentions(lines).Types
+	ignore(Memo.Keep(file, "mentions", found.Length is 0 then empty else found))
+	found

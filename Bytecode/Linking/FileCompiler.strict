@@ -145,8 +145,9 @@ Unparsable(lines Texts) Number
 	Unparsable(Helped) is 1 and Unparsable(Trailing) is 1 and Unparsable(unspaced) is 0 and Unparsable(Opened) is 0
 	Unparsable(ConstantLines.Called.lines + "\t1") is -1 and Unparsable(ConstantLines.Texted.lines + "\t1") is -1
 	FileCompiler.Unparsable(("Run", "\tif A(", "\t\t1", "\t)", "\t\tb")) is -1
-	flat = ConstantLines(lines).Flat
-	ends = ConstantLines(lines).Ends
+	constants = ConstantLines(lines)
+	flat = constants.Flat
+	ends = constants.Ends
 	for flat
 		next = index + 1 < flat.Length then flat(index + 1) else ""
 		isEmpty = value.Trim is "" and next.Trim is not ""
