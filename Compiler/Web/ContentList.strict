@@ -9,7 +9,8 @@ constant Stored = ("Content/Big.jpg", "Content/Logo.png", "Content/Songs/First.o
 constant Listed = ("later Content/Songs/First.ogg", "skip Content/Songs/*", "", "later Content/Big.jpg")
 constant Extra = Listed + "skip Content/Gone.png"
 constant Songs = ContentList(Listed, Stored)
-constant media = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".dds", ".pvr", ".etc2", ".ogg", ".mp3", ".wav", ".flac", ".m4a", ".mp4")
+constant media = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".dds", ".ogg", ".mp3", ".wav", ".flac", ".m4a", ".mp4")
+constant phoneTextures = (".etc2", ".pvr")
 constant emptyList = "obj/output/WebEmptyList"
 constant isEmpty = Directory.Create(emptyList) is not Error and File(emptyList + "/WebContent.txt").Write("") is not Error
 constant Asked = ContentList(List(Text), ("Content/Level.csv", "Content/Logo.PNG", "Content/Menu.ogg"), true)
@@ -42,6 +43,8 @@ Issue Text
 	ContentList(Listed + Listed.First, Stored).Issue.StartsWith("WebContent.txt:line 5: ContentNotFound")
 	ContentList(List(Text) + "Content/a", Stored).Issue is "WebContent.txt:line 1: SkipOrLaterExpected: Content/a"
 	ContentList(List(Text) + "skip Logo.png", Stored).Issue is "WebContent.txt:line 1: ContentNotFound: Logo.png"
+	ContentList(List(Text) + "skip Content/*.missing", Stored).Issue is "WebContent.txt:line 1: ContentNotFound: Content/*.missing"
+	ContentList(List(Text) + "later Content/Songs/*.ogg", Stored).Issue is ""
 	for lines
 		kind = value.Split(" ").First
 		if value is not "" and (kind is not in (Skip, Later) or Matches(index).Length is 0)
@@ -58,7 +61,13 @@ Script Text
 	later = Select(Later)
 	first = files.Length is 0 then "" else Assign("strictContentFiles", Loaded)
 	waiting = later.Length is 0 then "" else Assign("strictLaterFiles", later)
-	first + waiting + (isAsking then Assign("strictAskedFiles", files - Loaded) else "")
+	asked = AskedFiles
+	first + waiting + (isAsking and asked.Length > 0 then Assign("strictAskedFiles", asked) else "")
+AskedFiles Texts
+	ContentList(List(Text), ("Content/a.png", "Content/b.etc2"), true).AskedFiles is ("Content/a.png")
+	for files - Loaded
+		if IsPhoneTexture(value) is false
+			value
 Assign(name Text, paths Texts) Text
 	ContentList.Assign("a", ("b", "c")) is "Module['a'] = [\"b\",\"c\"];"
 	"Module['" + name + "'] = [" + Quote(paths) + "];"
@@ -70,9 +79,15 @@ Loaded Texts
 	Songs.Loaded is ("Content/Logo.png")
 	Unlisted.Loaded is Stored
 	Asked.Loaded is ("Content/Level.csv")
+	ContentList(List(Text), ("Content/a.png", "Content/b.etc2", "Content/c.pvr")).Loaded is ("Content/a.png")
 	for files
-		if Find(value) < 0 and IsAsked(value) is false
+		if Find(value) < 0 and IsAsked(value) is false and IsPhoneTexture(value) is false
 			value
+IsPhoneTexture(file Text) Boolean
+	Asked.IsPhoneTexture("Content/a.etc2") and Asked.IsPhoneTexture("Content/a.PVR")
+	Asked.IsPhoneTexture("Content/a.png") is false
+	dot = file.LastIndexOf(".")
+	dot >= 0 and file.Substring(dot, file.Length - dot).Lower is in phoneTextures
 IsAsked(file Text) Boolean
 	Asked.IsAsked("Content/Logo.PNG") and Asked.IsAsked("Content/Level.csv") is false
 	Unlisted.IsAsked("Content/Logo.png") is false and Asked.IsAsked("Content/png") is false
@@ -95,12 +110,26 @@ Matches(position Number) Texts
 Find(file Text) Number
 	Songs.Find("Content/Songs/First.ogg") is 0 and Songs.Find("Content/Songs/Old/Last.ogg") is 1
 	Songs.Find("Content/Logo.png") is -1
+	ContentList(List(Text) + "later Content/Songs/*.ogg", Stored).Find("Content/Songs/First.ogg") is 0
+	ContentList(List(Text) + "later Content/Songs/*.ogg", Stored).Find("Content/Songs/Old/Last.ogg") is 0
+	ContentList(List(Text) + "skip *.jpg", Stored).Find("Content/Big.jpg") is 0
 	for lines
 		pattern = Pattern(value)
-		folder = pattern.EndsWith("/*") then pattern.Substring(0, pattern.Length - 1) else ""
-		if file is pattern or folder is not "" and file.StartsWith(folder)
+		if MatchesPattern(file, pattern)
 			return index
 	Number.NotFound
+MatchesPattern(file Text, pattern Text) Boolean
+	Songs.MatchesPattern("Content/Big.jpg", "Content/*.jpg")
+	Songs.MatchesPattern("Content/Big.jpg", "Content/*.png") is false
+	Songs.MatchesPattern("Content/Songs/First.ogg", "Content/Songs/*")
+	if file is pattern
+		return true
+	if pattern.EndsWith("/*")
+		return file.StartsWith(pattern.Substring(0, pattern.Length - 1))
+	star = pattern.IndexOf("/*.")
+	if star >= 0
+		return file.StartsWith(pattern.Substring(0, star + 1)) and file.Lower.EndsWith(pattern.Substring(star + 2).Lower)
+	pattern.StartsWith("*.") and file.Lower.EndsWith(pattern.Substring(1).Lower)
 Pattern(line Text) Text
 	ContentList.Pattern("skip Content/a b.png") is "Content/a b.png"
 	ContentList.Pattern("skip") is "" and ContentList.Pattern("") is ""
@@ -111,3 +140,6 @@ Prune(target Text)
 	File(Listing + "/Content/Old/b.txt").Exists is false and File(Listing + "/Content/a.txt").Exists
 	for Select(Skip)
 		File(target + "/" + value).Delete
+	for files
+		if IsPhoneTexture(value)
+			File(target + "/" + value).Delete
