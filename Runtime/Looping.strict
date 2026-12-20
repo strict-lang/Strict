@@ -101,17 +101,17 @@ Spread(entry InstructionEntry, slots List(VmValue), result VmValue) List(VmValue
 		for result.items
 			spread(entry.Target + index) = value
 	spread
-Close(slots List(VmValue), deadline Number, isDone Boolean) List(VmValue)
+Close(slots List(VmValue), deadline Number, isDone Boolean, base = 0) List(VmValue)
 	Looping.Close(Frame.Listed, 0, true)(0).text is "ab"
 	Looping.Close(Frame.Listed, 0.000001, true)(Frame.ResultSlot).items.First.text is "Timeout"
 	Looping.Close(Frame.Listed, 0, false)(Frame.ResultSlot).kind is "Strict/Error"
 	isStopped = isDone and deadline > 0 and MutationCache.Stop(deadline) is not 0
-	isDone and isStopped is false then ReturnSlots(slots) else MutationCache.Exhaust(slots, deadline)
-ReturnSlots(slots List(VmValue)) List(VmValue)
+	isDone and isStopped is false then ReturnSlots(slots, base) else MutationCache.Exhaust(slots, deadline, base)
+ReturnSlots(slots List(VmValue), base = 0) List(VmValue)
 	ReturnSlots(Frame.Broken)(Frame.ResultSlot).kind is "Strict/Error"
 	ReturnSlots(Frame.Listed) is Frame.Listed
-	if IsFailed(slots(Frame.LoopSlot)) is false
+	if IsFailed(slots(base + Frame.LoopSlot)) is false
 		return slots
 	mutable failed = slots
-	failed(Frame.ResultSlot) = slots(Frame.LoopSlot)
+	failed(base + Frame.ResultSlot) = slots(base + Frame.LoopSlot)
 	failed
