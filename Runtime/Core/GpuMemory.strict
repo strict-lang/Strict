@@ -6,6 +6,9 @@ Held Number
 	GpuMemory.Held >= 0
 	0
 Freed(bytes Number)
+Reserve(count Number, bits Number) Numbers
+	GpuMemory.Reserve(4, 8).Length is 0
+	count + bits < 0 then List(Number) + 0 else List(Number)
 Address(numbers Numbers) Number
 	GpuMemory.Address((1, 2, 3)) is 0
 	numbers.Length * 0

@@ -116,11 +116,7 @@ Stop(result Text) Text slow
 	result
 Overlap(changed Texts) Text slow
 	Missing.Overlap(List(Text)) is ""
-	if isFull is false
-		return ""
-	checks = Intermediates.Checks(changed, true)
-	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
-	deps.Failed is not "" then deps.Failed else OverlapRest(checks - dependencyChecks)
+	isFull is false then "" else OverlapRest(Intermediates.Checks(changed, true))
 OverlapRest(rest Texts) Text slow
 	Missing.OverlapRest(List(Text)) is ""
 	if isFull is false

@@ -128,3 +128,17 @@ Normalize(input Numbers, start Number, count Number, weights Numbers) Numbers
 Scales(input Numbers, size Number, epsilon Number) Float32s
 	Qwen3Block.Scales((3, 4, 0, 1), 2, Epsilon) is RmsNorm.Scales((3, 4, 0, 1), 2, Epsilon)
 	RmsNorm.Scales(input, size, epsilon)
+NeededMemory(blocks List(Qwen3Block), length Number, bits Number) Number
+	NeededMemory(List(Qwen3Block) + Tiny, 4, 32) is 536871040
+	scale = 2 * length * (bits is 8 then 1 else 4)
+	mutable total = 536870912
+	for blocks
+		if value.attentionNorm.Length > 0
+			total = total + scale * value.groups * value.queryNorm.Length
+	total
+Reserved(tokens Number, bits Number) Qwen3Block
+	Tiny.Reserved(4, 8).keys.Length is 0
+	if attentionNorm.Length is 0
+		return value
+	size = tokens * groups * queryNorm.Length
+	Qwen3Block(value, keys = GpuMemory.Reserve(size, bits), values = GpuMemory.Reserve(size, bits))

@@ -16675,12 +16675,32 @@
     %isContiguous = arith.cmpi ne, %elemBytes, %zero : i64
     cf.cond_br %isContiguous, ^packedCopy, ^packedFallback
   ^packedCopy:
+    %srcByteOff = arith.muli %from, %elemBytes : i64
+    %copyDataBytes = arith.muli %take, %elemBytes : i64
+    %srcDevice = func.call @strict_gpu_device(%list) : (f64) -> i64
+    %isOnGpu = arith.cmpi ne, %srcDevice, %zero : i64
+    cf.cond_br %isOnGpu, ^packedGpu, ^packedHost
+  ^packedGpu:
+    func.call @strict_gpu_rotated(%srcDevice) : (i64) -> ()
+    %sliceClass = func.call @strict_gpu_class(%copyDataBytes) : (i64) -> i64
+    %sliceDevice = func.call @strict_gpu_obtain(%sliceClass) : (i64) -> i64
+    %hasSliceDevice = arith.cmpi ne, %sliceDevice, %zero : i64
+    cf.cond_br %hasSliceDevice, ^packedGpuCopy, ^packedHost
+  ^packedGpuCopy:
+    %srcSliceAddr = arith.addi %srcDevice, %srcByteOff : i64
+    %gpuCopied = func.call @strict_gpu_copy(%sliceDevice, %srcSliceAddr, %copyDataBytes) : (i64, i64, i64) -> i1
+    cf.cond_br %gpuCopied, ^packedGpuDone, ^packedGpuGive
+  ^packedGpuDone:
+    %gpuSliced = func.call @strict_gpu_resident(%take, %sliceDevice, %sliceClass, %packed) : (i64, i64, i64, i64) -> f64
+    return %gpuSliced : f64
+  ^packedGpuGive:
+    func.call @strict_gpu_give(%sliceDevice, %sliceClass) : (i64, i64) -> ()
+    cf.br ^packedHost
+  ^packedHost:
     %srcData = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
     %dstPacked = func.call @strict_packed_new(%take, %packed) : (i64, i64) -> f64
     %dstData = func.call @strict_list_data(%dstPacked) : (f64) -> !llvm.ptr
-    %srcByteOff = arith.muli %from, %elemBytes : i64
     %srcDataPtr = llvm.getelementptr %srcData[%srcByteOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %copyDataBytes = arith.muli %take, %elemBytes : i64
     %copiedData = llvm.call @memcpy(%dstData, %srcDataPtr, %copyDataBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     return %dstPacked : f64
   ^packedFallback:
@@ -17022,7 +17042,10 @@
   ^device:
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %isEmpty = arith.cmpf oeq, %leftLength, %zero : f64
-    cf.cond_br %isEmpty, ^right, ^both
+    %leftReserved = func.call @strict_gpu_device(%left) : (f64) -> i64
+    %noLeftDevice = arith.cmpi eq, %leftReserved, %none : i64
+    %dropLeft = arith.andi %isEmpty, %noLeftDevice : i1
+    cf.cond_br %dropLeft, ^right, ^both
   ^right:
     return %right : f64
   ^both:
@@ -26399,6 +26422,7 @@
   // short of memory the allocation of spilled rows is taken over (mayTake, strict_gpu_handed) before the driver frees
   // anything: on the one stream its new owner runs after the launches reading the old rows, an upload on a stream of its
   // own (strict_gpu_put_aside) would not
+  llvm.mlir.global internal constant @strict_gpu_short_text("\4B\00\00\00\00\00\00\00\4B\00\00\00\00\00\00\00Error: GpuMemoryFull: needed %lld MB, free %lld MB on GPU (512 MB reserve)\0A\00") : !llvm.array<92 x i8>
   func.func private @strict_gpu_allocated(%bytes: i64, %mayTake: i1) -> i64 {
     %zero = arith.constant 0 : i64
     %zero32 = arith.constant 0 : i32
@@ -26410,7 +26434,7 @@
     cf.cond_br %busyTimedOut, ^done(%zero : i64), ^checkFree
   ^checkFree:
     %free = func.call @strict_gpu_free_memory() : () -> i64
-    %reserve = arith.constant 67108864 : i64
+    %reserve = arith.constant 536870912 : i64
     %needed = arith.addi %bytes, %reserve : i64
     %short = arith.cmpi ult, %free, %needed : i64
     cf.cond_br %short, ^release, ^allocate
@@ -26427,7 +26451,19 @@
     %shortfall = arith.subi %needed, %free : i64
     %mayWait = arith.constant true
     %releasedEarly = func.call @strict_gpu_starved(%shortfall, %mayWait) : (i64, i1) -> i1
-    cf.br ^allocate
+    %freeAfter = func.call @strict_gpu_free_memory() : () -> i64
+    %stillShort = arith.cmpi ult, %freeAfter, %needed : i64
+    cf.cond_br %stillShort, ^outOfVram, ^allocate
+  ^outOfVram:
+    %megabyte = arith.constant 1048576 : i64
+    %neededMb = arith.divui %needed, %megabyte : i64
+    %freeMb = arith.divui %freeAfter, %megabyte : i64
+    %shortLengths = llvm.mlir.addressof @strict_gpu_short_text : !llvm.ptr
+    %shortFormat = llvm.getelementptr %shortLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %shortPrinted = llvm.call @printf(%shortFormat, %neededMb, %freeMb) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, i64, i64) -> i32
+    %exitCode = arith.constant 1 : i32
+    llvm.call @exit(%exitCode) : (i32) -> ()
+    cf.br ^done(%zero : i64)
   ^allocate:
     %slot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
     llvm.store %zero, %slot : i64, !llvm.ptr
@@ -29698,6 +29734,36 @@
     cf.br ^done(%pinned : i64)
   ^done(%result: i64):
     return %result : i64
+  }
+  func.func private @strict_gpu_reserve(%count: f64, %bits: f64) -> f64 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %four = arith.constant 4 : i64
+    %seven = arith.constant 7 : i64
+    %eight = arith.constant 8 : i64
+    %thirtyTwo = arith.constant 32 : i64
+    %possible = func.call @strict_gpu_possible() : () -> i1
+    cf.cond_br %possible, ^checkCount, ^empty
+  ^checkCount:
+    %n = arith.fptosi %count : f64 to i64
+    %valid = arith.cmpi sgt, %n, %none : i64
+    cf.cond_br %valid, ^alloc, ^empty
+  ^alloc:
+    %b = arith.fptosi %bits : f64 to i64
+    %isEight = arith.cmpi eq, %b, %eight : i64
+    %format = arith.select %isEight, %seven, %thirtyTwo : i64
+    %width = arith.select %isEight, %one, %four : i64
+    %bytes = arith.muli %n, %width : i64
+    %class = func.call @strict_gpu_class(%bytes) : (i64) -> i64
+    %device = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %hasDevice = arith.cmpi ne, %device, %none : i64
+    cf.cond_br %hasDevice, ^resident, ^empty
+  ^resident:
+    %list = func.call @strict_gpu_resident(%none, %device, %class, %format) : (i64, i64, i64, i64) -> f64
+    return %list : f64
+  ^empty:
+    %blank = func.call @strict_list_empty() : () -> f64
+    return %blank : f64
   }
   func.func private @strict_gpu_resident(%count: i64, %device: i64, %class: i64, %bits: i64) -> f64 {
     %none = arith.constant 0 : i64

@@ -90,7 +90,7 @@ Truncate(verified Qwen3, kept Numbers) Qwen3 slow
 	mutable blocks = List(Mutable(Qwen3Block))
 	for verified.blocks
 		width = length * value.groups * value.queryNorm.Length
-		keys = Safetensors.Part(value.keys, 0, width, 1)
+		keys = value.keys.Slice(0, width)
 		hybrid = value.hybrid.Rewound(model.blocks(index).hybrid, kept.Length)
-		blocks.Add(Qwen3Block(value, keys = keys, values = Safetensors.Part(value.values, 0, width, 1), hybrid = hybrid))
-	Qwen3(verified, blocks = blocks, hidden = Safetensors.Part(verified.hidden, 0, kept.Length * verified.norm.Length, 1))
+		blocks.Add(Qwen3Block(value, keys = keys, values = value.values.Slice(0, width), hybrid = hybrid))
+	Qwen3(verified, blocks = blocks, hidden = verified.hidden.Slice(0, kept.Length * verified.norm.Length))

@@ -129,12 +129,13 @@ Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	type = machine.types(entry.payload(-6))
 	called = type.methods(entry.payload(-5))
 	instance = slots(entry.payload(-3))
-	prototype = Constants(machine).Prototype(entry.payload(-6))
 	start = Storage.Opening(type, called)
 	end = start + called.parameters.Length
 	passed = entry.payload(-2) - start
-	mode = start is MembersSlot then 0 else machine.Ownership(type, instance.kind)
-	for Storage.Size(type, called)
+	hasMembers = start > MembersSlot
+	prototype = hasMembers then Constants(machine).Prototype(entry.payload(-6)) else VmValue.None
+	mode = hasMembers then machine.Ownership(type, instance.kind) else 0
+	for called.Slots.Length is 0 then end else end.Maximum(called.Slots.First)
 		if index >= start
 			index < end then slots(entry.payload(passed + index)) else VmValue.None
 		else if index < MembersSlot
