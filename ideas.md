@@ -24,6 +24,10 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Later: Qwen3-Coder-Next 80B-A3B and Qwen3-Coder-30B with all experts, image blur on the GPU, Apple Silicon, AMD GPUs, batched training ideas.
 - Mipmaps for 2D pictures (2026-12-19, asked by DeltaEngine): nothing is needed in Strict. `DeltaEngine/Frameworks/native/Render.c` makes them since its 07f278dd for every uncompressed RGBA picture, index pictures stay unfiltered, palettes are read exactly. What is left is in DeltaEngine: compressed files (DDS, PVR, ETC2) only upload the full size, so they stay jagged on phones until the file holds the smaller sizes (a third more bytes), and `Texture_Update` changes only the full size, it needs `glGenerateMipmap` too.
 - Root type methods `Text.Repeat`, `Byte.Hex`, `Byte.from(hex)` and `Number.Bytes` wait for the owner (2026-12-02), 32 bit members of types in memory wait for the graphics card, plain lists as keys of reused results for a program that needs them.
+- `obj/morning` (208 MB copy from 2026-12-12) and ~50 old `obj/strict.*.exe`: delete when the owner or coordinator says so.
+- Expensive tests to judge with `TestValue` and native instruction diff (`NativeChunks` 40/102/162/177, `NativeBuild` 117/119, `Execute` 69/184/188/189, `NativeFolder` 66, `DeviceBuild` 62, `SourceFiles` 17, `Intermediates` 67, `TrialRun` 6, `ValidateCheck` 27, `Mutants` 50, `ProjectRules` 13, `Regex/Regex` 53, `Qwen3` 160-161, 3s+ mutation files, and NeuralNetworks GPU folders).
+- Stand-in `nvcuda.dll` test for clean exit when the GPU is lost: keep binary under `obj`, check full loaded path of `nvcuda.dll`, run without `STRICT_GPU=0` only for that test.
+- `Runtime/Cost/TestValue.strict`: add native runtime-function/instruction diffing for native-only tests and `git log -S` fix-commit checks.
 
 ## Waiting for the GPU
 - `Compiler/Checks/CheckGpuMemory.strict` and `CheckGpuResidency.strict` run once: `RunBuilt` and `BuiltAndRan` take fewer parameters (097842ad), only checked and compiled since.
