@@ -217,7 +217,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged(stamped.sources, checkedTimes)
 		rest = kept.Slice(1, kept.Length - 1)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), (List(TypeEntry) + whole) + rest, links - ""))
-		VerdictLog.Of(cache.source).Renew(types)
+		VerdictLog.Of(cache.source).Renew(types, sourced)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	started = Process.Elapsed
 	home = Directory.Current

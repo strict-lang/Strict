@@ -14,6 +14,7 @@ constant grown = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + F
 constant isSupplied = FileUse.Single.Header.Length > 0 and FileUse.Single.IsWritten("Give Number\n	1")
 constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew(first) is not Error
 constant Kept = "kept"
+constant edited = BinarySources(List(Text) + FileUse.Single.cache.source, List(Number) + 1)
 constant unknownHash = "0"
 constant Deciding = VerdictLog(Logging, isDeciding = true)
 constant spare = "Give Number\n	1\nSpare Number\n	"
@@ -115,10 +116,14 @@ Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored
 		index is 2 then unknownHash else value
-Renew(types List(TypeEntry))
-	isLogged and Logging.Renew(first) is not Error and File(Logging.Path).ReadLines.Length >= headLength
+Renew(types List(TypeEntry), sourced = BinarySources(List(Text)))
+	isLogged and File(Logging.Path).Delete is not Error and Logging.Renew(first, edited) is not Error
+	File(Logging.Path).Exists is false
+	Logging.Renew(first) is not Error and File(Logging.Path).ReadLines.Length >= headLength
 	if isLogging
 		stored = File(Path).Exists then File(Path).ReadLines else List(Text)
 		history = stored.Slice(headLength.Minimum(stored.Length), (stored.Length - headLength).Maximum(0))
 		uses = FileUse(cache).Uses(cache.Unpack(WholeFile(cache.Path).SealedBytes))
-		File(Path).Write(Head(uses) + uses + Print(types) + history)
+		lines = Head(uses) + uses + Print(types) + history
+		if sourced.IsUnchanged
+			File(Path).Write(lines)
