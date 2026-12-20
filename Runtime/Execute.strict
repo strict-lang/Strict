@@ -225,6 +225,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	isCovered = trial.Covers(unique, path)
 	warm = trial.Next(unique, path)
 	machine = Constants(warm.MachineFor(unique, path, isCovered)).SeedMachine(cached)
+	HotMethods(machine.types, machine.folder).Prepare
 	ignore(TestBudget.Rest(SlowTests.Count(types.First)))
 	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
 	failed = SlowTests.Total(counted)

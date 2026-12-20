@@ -2923,6 +2923,134 @@
   llvm.mlir.global internal constant @strict_library_missing("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00LibraryNotFound\00") : !llvm.array<32 x i8>
   llvm.mlir.global internal constant @strict_library_symbol_missing("\15\00\00\00\00\00\00\00\15\00\00\00\00\00\00\00LibrarySymbolNotFound\00") : !llvm.array<38 x i8>
   llvm.mlir.global internal constant @strict_library_arguments("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00LibraryCallNeedsOneToEightNumbers\00") : !llvm.array<50 x i8>
+  llvm.mlir.global internal @strict_library_cache_count(0 : i64) : i64
+  llvm.mlir.global internal @strict_library_cache_lock(0 : i64) : i64
+  llvm.mlir.global internal @strict_library_cache_paths(dense<0> : tensor<16384xi8>) : !llvm.array<16384 x i8>
+  llvm.mlir.global internal @strict_library_cache_path_lens(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
+  llvm.mlir.global internal @strict_library_cache_symbols(dense<0> : tensor<4096xi8>) : !llvm.array<4096 x i8>
+  llvm.mlir.global internal @strict_library_cache_symbol_lens(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
+  llvm.mlir.global internal @strict_library_cache_fns(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
+  func.func private @strict_library_cached(%path: f64, %symbol: f64) -> !llvm.ptr {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %zero32 = arith.constant 0 : i32
+    %pStride = arith.constant 256 : i64
+    %sStride = arith.constant 64 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %pathLen = func.call @strict_text_size(%path) : (f64) -> i64
+    %symLen = func.call @strict_text_size(%symbol) : (f64) -> i64
+    %pTooLong = arith.cmpi sge, %pathLen, %pStride : i64
+    %sTooLong = arith.cmpi sge, %symLen, %sStride : i64
+    %tooLong = arith.ori %pTooLong, %sTooLong : i1
+    cf.cond_br %tooLong, ^miss, ^scan
+  ^scan:
+    %pathPtr = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %symPtr = func.call @strict_text_ptr(%symbol) : (f64) -> !llvm.ptr
+    %countSlot = llvm.mlir.addressof @strict_library_cache_count : !llvm.ptr
+    %count = llvm.load %countSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %pLens = llvm.mlir.addressof @strict_library_cache_path_lens : !llvm.ptr
+    %sLens = llvm.mlir.addressof @strict_library_cache_symbol_lens : !llvm.ptr
+    %paths = llvm.mlir.addressof @strict_library_cache_paths : !llvm.ptr
+    %syms = llvm.mlir.addressof @strict_library_cache_symbols : !llvm.ptr
+    %fns = llvm.mlir.addressof @strict_library_cache_fns : !llvm.ptr
+    cf.br ^loop(%zero : i64)
+  ^loop(%i: i64):
+    %more = arith.cmpi slt, %i, %count : i64
+    cf.cond_br %more, ^checkLen, ^miss
+  ^checkLen:
+    %pLenPtr = llvm.getelementptr %pLens[%i] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %pLen = llvm.load %pLenPtr : !llvm.ptr -> i64
+    %pSame = arith.cmpi eq, %pLen, %pathLen : i64
+    %sLenPtr = llvm.getelementptr %sLens[%i] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %sLen = llvm.load %sLenPtr : !llvm.ptr -> i64
+    %sSame = arith.cmpi eq, %sLen, %symLen : i64
+    %lenMatch = arith.andi %pSame, %sSame : i1
+    cf.cond_br %lenMatch, ^checkBytes, ^next
+  ^checkBytes:
+    %pOff = arith.muli %i, %pStride : i64
+    %pEntry = llvm.getelementptr %paths[%pOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %pCmp = llvm.call @memcmp(%pEntry, %pathPtr, %pathLen) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %pEq = arith.cmpi eq, %pCmp, %zero32 : i32
+    cf.cond_br %pEq, ^checkSym, ^next
+  ^checkSym:
+    %sOff = arith.muli %i, %sStride : i64
+    %sEntry = llvm.getelementptr %syms[%sOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %sCmp = llvm.call @memcmp(%sEntry, %symPtr, %symLen) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %sEq = arith.cmpi eq, %sCmp, %zero32 : i32
+    cf.cond_br %sEq, ^hit, ^next
+  ^hit:
+    %fnSlot = llvm.getelementptr %fns[%i] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %fnBits = llvm.load %fnSlot : !llvm.ptr -> i64
+    %fn = llvm.inttoptr %fnBits : i64 to !llvm.ptr
+    return %fn : !llvm.ptr
+  ^next:
+    %nextI = arith.addi %i, %one : i64
+    cf.br ^loop(%nextI : i64)
+  ^miss:
+    return %null : !llvm.ptr
+  }
+  func.func private @strict_library_keep(%path: f64, %symbol: f64, %fn: !llvm.ptr) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %cap = arith.constant 64 : i64
+    %pStride = arith.constant 256 : i64
+    %sStride = arith.constant 64 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %pathLen = func.call @strict_text_size(%path) : (f64) -> i64
+    %symLen = func.call @strict_text_size(%symbol) : (f64) -> i64
+    %pTooLong = arith.cmpi sge, %pathLen, %pStride : i64
+    %sTooLong = arith.cmpi sge, %symLen, %sStride : i64
+    %tooLong = arith.ori %pTooLong, %sTooLong : i1
+    cf.cond_br %tooLong, ^done, ^acquire
+  ^acquire:
+    %lockSlot = llvm.mlir.addressof @strict_library_cache_lock : !llvm.ptr
+    cf.br ^spin
+  ^spin:
+    %was = llvm.atomicrmw xchg %lockSlot, %one acq_rel : !llvm.ptr, i64
+    %busy = arith.cmpi ne, %was, %zero : i64
+    cf.cond_br %busy, ^pause, ^locked
+  ^pause:
+    llvm.call @strict_pause() : () -> ()
+    cf.br ^spin
+  ^locked:
+    %existing = func.call @strict_library_cached(%path, %symbol) : (f64, f64) -> !llvm.ptr
+    %has = llvm.icmp "ne" %existing, %null : !llvm.ptr
+    cf.cond_br %has, ^unlock, ^checkCap
+  ^checkCap:
+    %countSlot = llvm.mlir.addressof @strict_library_cache_count : !llvm.ptr
+    %count = llvm.load %countSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %full = arith.cmpi sge, %count, %cap : i64
+    cf.cond_br %full, ^unlock, ^store
+  ^store:
+    %pathPtr = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %symPtr = func.call @strict_text_ptr(%symbol) : (f64) -> !llvm.ptr
+    %paths = llvm.mlir.addressof @strict_library_cache_paths : !llvm.ptr
+    %pOff = arith.muli %count, %pStride : i64
+    %pEntry = llvm.getelementptr %paths[%pOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %pCopied = llvm.call @memcpy(%pEntry, %pathPtr, %pathLen) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %syms = llvm.mlir.addressof @strict_library_cache_symbols : !llvm.ptr
+    %sOff = arith.muli %count, %sStride : i64
+    %sEntry = llvm.getelementptr %syms[%sOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %sCopied = llvm.call @memcpy(%sEntry, %symPtr, %symLen) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %pLens = llvm.mlir.addressof @strict_library_cache_path_lens : !llvm.ptr
+    %pLenPtr = llvm.getelementptr %pLens[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %pathLen, %pLenPtr : i64, !llvm.ptr
+    %sLens = llvm.mlir.addressof @strict_library_cache_symbol_lens : !llvm.ptr
+    %sLenPtr = llvm.getelementptr %sLens[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %symLen, %sLenPtr : i64, !llvm.ptr
+    %fns = llvm.mlir.addressof @strict_library_cache_fns : !llvm.ptr
+    %fnSlot = llvm.getelementptr %fns[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %fnBits = llvm.ptrtoint %fn : !llvm.ptr to i64
+    llvm.store %fnBits, %fnSlot : i64, !llvm.ptr
+    %nextCount = arith.addi %count, %one : i64
+    llvm.store %nextCount, %countSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^unlock
+  ^unlock:
+    llvm.store %zero, %lockSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_library_invoke(%function: !llvm.ptr, %arguments: f64) -> f64 {
     %items = func.call @strict_list_items(%arguments) : (f64) -> !llvm.ptr
     %countNumber = func.call @strict_list_length(%arguments) : (f64) -> f64

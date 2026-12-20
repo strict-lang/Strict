@@ -1054,10 +1054,14 @@
   llvm.func @dlopen(!llvm.ptr, i32) -> !llvm.ptr
   llvm.func @dlsym(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
   func.func private @strict_library_call(%path: f64, %symbol: f64, %arguments: f64) -> f64 {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %cachedFn = func.call @strict_library_cached(%path, %symbol) : (f64, f64) -> !llvm.ptr
+    %isCached = llvm.icmp "ne" %cachedFn, %null : !llvm.ptr
+    cf.cond_br %isCached, ^found(%cachedFn : !llvm.ptr), ^load
+  ^load:
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %now = arith.constant 2 : i32
     %library = llvm.call @dlopen(%name, %now) : (!llvm.ptr, i32) -> !llvm.ptr
-    %null = llvm.mlir.zero : !llvm.ptr
     %isMissing = llvm.icmp "eq" %library, %null : !llvm.ptr
     cf.cond_br %isMissing, ^noLibrary, ^loaded
   ^noLibrary:
@@ -1069,14 +1073,17 @@
     %symbolName = func.call @strict_text_ptr(%symbol) : (f64) -> !llvm.ptr
     %function = llvm.call @dlsym(%library, %symbolName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %isAbsent = llvm.icmp "eq" %function, %null : !llvm.ptr
-    cf.cond_br %isAbsent, ^noSymbol, ^found
+    cf.cond_br %isAbsent, ^noSymbol, ^keep
   ^noSymbol:
     %symbolMessageLengths = llvm.mlir.addressof @strict_library_symbol_missing : !llvm.ptr
     %symbolMessage = llvm.getelementptr %symbolMessageLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %symbolError = func.call @strict_error_named(%symbolMessage) : (!llvm.ptr) -> f64
     return %symbolError : f64
-  ^found:
-    %result = func.call @strict_library_invoke(%function, %arguments) : (!llvm.ptr, f64) -> f64
+  ^keep:
+    func.call @strict_library_keep(%path, %symbol, %function) : (f64, f64, !llvm.ptr) -> ()
+    cf.br ^found(%function : !llvm.ptr)
+  ^found(%fn: !llvm.ptr):
+    %result = func.call @strict_library_invoke(%fn, %arguments) : (!llvm.ptr, f64) -> f64
     %number = func.call @strict_canonical(%result) : (f64) -> f64
     return %number : f64
   }
