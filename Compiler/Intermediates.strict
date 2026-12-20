@@ -90,7 +90,7 @@ Refuse(executable Text, target Text, isFull = false) Text
 	gate = RefusedGate(executable, target)
 	skipped = gate.Forbid(Process.Variable(strictStage), Process.Variable("STRICT_BOOTSTRAP"))
 	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
-	if unrunnable is not "" or isFull is false
+	if unrunnable is not "" or isFull is false or Path(executable).FileName.RemoveExtension.text is not strict
 		return unrunnable
 	refusal = gate.Keep(GateChecks(target, executable, true).Overlap(Changes(executable)))
 	SiblingBaseline(gate.Folder).Settle(SiblingGate.Siblings, refusal is "")
