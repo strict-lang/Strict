@@ -186,10 +186,10 @@ Cover(type Text, names Texts) Text
 Pick(type Text, names Texts) TypeEntry
 	Sample.Pick(helloLogger, List(Text)).Name is "HelloLogger"
 	unownedSeed.Pick("Strict/Logger", List(Text) + "Log").Name is "Logger"
+	unownedSeed.Pick("Strict/Logger", List(Text) + "Log").methods.First.Name is "Log"
 	cover = Cover(type, names)
-	found = cover is in linker.Known then linker.Known(cover) else linker.vault.Get(cover)
-	if found.Name is ""
-		return LinkCompile(linker).LinkedType(type, names, Dictionary(Text, TypeEntry))
+	stored = cover is in linker.Known then linker.Known(cover) else linker.vault.Get(cover)
+	found = stored.Name is "" then LinkCompile(linker).Home(type, names) else stored
 	coveredNames = Signature(cover).Names
 	keepAll = (names - coveredNames).Length is 0 and names.Length is coveredNames.Length
 	keepAll then found else TypeEntry(found, methods = BinaryLinks.User.Pick(found, names))
@@ -215,17 +215,13 @@ Delta(item Text, used Dictionary(Text, Texts)) TypeEntry
 	Narrow.Delta("+Strict/B:Run", EmptyMap).methods.Length is 1
 	Narrow.Delta("+Strict/B:Run", EmptyMap).members.Length is 0
 	unownedSeed.Delta("+Strict/Logger:Log", EmptyMap).Name is "Logger"
+	unownedSeed.Delta("+Strict/Logger:Log", EmptyMap).methods.First.Name is "Log"
 	if item.IndexOf(":") < 0
 		return Pick(item, used(item))
 	isDelta = item.StartsWith("+")
 	parsed = Signature(isDelta then item.Substring(1) else item)
-	if isDelta is false
-		return Pick(parsed.Type, parsed.Names)
-	parsedKey = Cover(parsed.Type, parsed.Names)
-	found = parsedKey is in linker.Known then linker.Known(parsedKey) else linker.vault.Get(parsedKey)
-	if found.Name is ""
-		return LinkCompile(linker).LinkedType(parsed.Type, parsed.Names, Dictionary(Text, TypeEntry))
-	TypeEntry(found.Name, List(MemberEntry), BinaryLinks.User.Pick(found, parsed.Names))
+	picked = Pick(parsed.Type, parsed.Names)
+	isDelta then TypeEntry(picked, members = List(MemberEntry)) else picked
 Targets(current TypeEntry, invoked Texts = List(Text), hasInvoked = false) Texts
 	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")
 	Sample.Targets(Called, List(Text) + "Strict/B.Go", true) is ("Strict/B")

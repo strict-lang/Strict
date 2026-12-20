@@ -16,20 +16,20 @@ constant Covered = LinkFresh(
 	Unplaced,
 	Dictionary(("Strict/B", List(Text) + "Strict/B:Add;Go"))
 )
+constant Unowned = LinkFresh(LinkRound(LinkRound.Single, linker = Linker(Linker.Hello, vault = LinkVault(LinkVault.Sample, owned = LinkSignature.MarkOwned(List(Text) + "Text")))), Unplaced)
 constant goLogger = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
 constant Homing = LinkFresh(LinkRound(LinkRound.Single, linker = Linker.Housed), Unplaced)
 Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Text, TypeEntry)) TypeEntry slow
 	Twice.Entry("Strict/Logger:", ResolveCheck.Positions(LinkRound.Twice.signatures), Nothing) is Linker.Go
 	LinkFresh(LinkRound.Cached, Unplaced).Entry("Strict/Logger:", Unplaced, Nothing) is LinkRound.Rooted("Strict/Logger:")
 	Single.Entry("Strict/Logger:", Unplaced, Single.Precompile(Logging, Unplaced)).Name is "Strict/Logger"
+	Unowned.Entry("Strict/Logger:", Unplaced, Nothing).Name is "Logger"
 	if signature is in positions
 		return round.entries(positions(signature) + 1)
 	known = Covering(signature)
-	if known is ""
-		return Fresh(signature, compiled(signature))
 	found = known is in round.linker.Known then round.linker.Known(known) else round.linker.vault.Get(known)
 	if found.Name is ""
-		return Fresh(signature, compiled(signature))
+		return Fresh(signature, signature is in compiled then compiled(signature) else Compile(signature))
 	names = Signature(signature).Names
 	methods = known is signature then found.methods else BinaryLinks.User.Pick(found, names)
 	TypeEntry(round.linker.main.Local(Signature(signature).Type), found.members, methods)
