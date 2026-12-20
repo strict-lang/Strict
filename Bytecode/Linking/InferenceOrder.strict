@@ -31,15 +31,14 @@ Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
 	Sample.Derive(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
 	Sample.Derive(Kept, Trials, inferred) is ResolveCheck.Inference(Kept)
 	shapes = Phases.Shapes(chosen)
-	folders = FolderTypes(chosen, shapes).Repeating
-	rawNames = folders.Names
+	inferring = Inferring(chosen, shapes, ResolveCheck.Generics(chosen, shapes))
+	raw = inferring.Raw
 	positions = Positions(chosen, files)
 	types = inference.types
-	renamed = FindRenamed(types.names, positions, rawNames)
-	base = KnownTypes(Permute(types, rawNames, positions), positions = folders.Positions(rawNames))
-	old = TypeInference(base, Pick(inference.constants, positions))
-	generics = ResolveCheck.Generics(chosen, shapes)
-	renamed.Length > 0 then Inferring(chosen, shapes, generics).RefineChanged(old, old, renamed) else old
+	if FindRenamed(types.names, positions, raw.types.names).Length > 0
+		return inferring.Refine(raw)
+	permuted = Permute(types, raw.types.names, positions)
+	inferring.RefineChanged(raw, TypeInference(permuted, Pick(inference.constants, positions)), List(Number))
 Permute(types KnownTypes, names Texts, positions Numbers) KnownTypes
 	Sample.Permute(inferred.types, inferred.types.names, (0, 1, 2)).members is inferred.types.members
 	KnownTypes(names, Pick(types.members, positions), Pick(types.methods, positions), Pick(types.parameters, positions))
