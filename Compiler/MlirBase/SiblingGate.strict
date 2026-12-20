@@ -5,6 +5,7 @@ constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer",
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant gateEnv = "set STRICT_GATE=1&& "
 constant Missing = SiblingGate("no.exe")
+constant Prior = SiblingGate("no.exe", "Process.strict")
 constant Passed = ProcessResult(0, "", "")
 constant LongLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
 constant twoIssues = ProcessResult(1, LongLine.Output + "\n./B.strict:line 1: X", "")
@@ -57,12 +58,15 @@ Repeat(repos Texts, refused Numbers, results List(ProcessResult), ran List(Proce
 	Missing.Repeat(two, 1, failing, (Passed, twoIssues)).StartsWith("sibling check MissingB")
 	Missing.Repeat(two, 1, failing, (LongLine, twoIssues)) is ""
 	Missing.Repeat(alone, 0, List(ProcessResult) + LongLine, List(ProcessResult) + LongLine).Length > 0
+	Prior.Repeat(alone, 0, List(ProcessResult) + LongLine, List(ProcessResult) + LongLine) is ""
+	Prior.Repeat(alone, 0, List(ProcessResult) + LongLine, List(ProcessResult) + Passed).StartsWith("sibling")
 	failed = NewFailures(repos, refused, results, ran)
-	offset = ran.Length - refused.Length
+	isPriorOnly = previous is not "" and File(previous).Exists and ran.Length is refused.Length
+	offset = isPriorOnly then 0 else ran.Length - refused.Length
 	for refused
-		again = Intersect(results(value), ran(offset + index))
+		again = isPriorOnly then results(value) else Intersect(results(value), ran(offset + index))
 		isRefused = value is in failed and Refuse(repos(value), again).Length > 0
-		if isRefused and (offset is 0 or IsNew(repos(value), again, ran(index)))
+		if isRefused and (offset is 0 and isPriorOnly is false or IsNew(repos(value), again, ran(index)))
 			return Told(repos(value), again)
 	""
 Open(repos Texts) slow

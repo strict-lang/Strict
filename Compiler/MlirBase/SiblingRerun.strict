@@ -73,8 +73,9 @@ Beside(commands Texts, names Texts) List(ProcessResult) slow
 Share(commands Texts, names Texts, limit Number) List(ProcessResult) slow
 	None.Share(quick, quick, 0).Length is 1 and Pending.Share(quick, quick, 0).Length is 1
 	ToolRunner.IsWindows is false or IsLateReady and Late.Failure(Late.Share(quick, quick, 3).Slice(1, 2)) is refusal
-	runs = limit > 0 then Commands else List(Text)
-	labels = (limit > 0 then Labels else List(Text)) + names
+	prior = gate.Names(repos, refused)
+	runs = limit > 0 then (HasPrior then gate.Commands(prior, gate.previous, false) else Commands) else List(Text)
+	labels = (limit > 0 then (HasPrior then prior else Labels) else List(Text)) + names
 	if limit > 0
 		Announce(" beside the check programs")
 	ran = ToolRunner(Shell).Waves(runs + commands, CommandBytes, labels, limit)
