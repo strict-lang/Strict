@@ -31,11 +31,20 @@ Finish(arguments List(VmValue)) List(VmValue)
 		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
 			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
 		entry = method.instructions(position)
-		slots(entry.Target) = Value(entry, position, slots)
-		if Looping.IsSpread(entry.kind) then slots(entry.Target).kind is changing else false
-			for slots(entry.Target).items
-				slots(entry.Target + index) = value
-		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, slots)
+		if entry.kind is InstructionType.JumpToIdIfTrue or entry.kind is InstructionType.JumpToIdIfFalse
+			isTaken = slots(FlagSlot).IsTrue is (entry.kind is InstructionType.JumpToIdIfTrue)
+			position = isTaken then entry.payload.Last else position + 1
+		else
+			isLooping = entry.kind is InstructionType.LoopEnd and slots(IndexSlot).kind is Looping.Kind
+			if isLooping and (-1 is in entry.payload and slots(FlagSlot).IsTrue is false) is false and slots(LoopSlot).number + 1 < slots(IndexSlot).items(4).number
+				slots(LoopSlot) = VmValue.OfNumber(slots(LoopSlot).number + 1)
+				position = slots(IndexSlot).items(3).number is entry.payload.Last then entry.payload.Last + 1 else position + 1
+			else
+				slots(entry.Target) = Value(entry, position, slots)
+				if Looping.IsSpread(entry.kind) then slots(entry.Target).kind is changing else false
+					for slots(entry.Target).items
+						slots(entry.Target + index) = value
+				position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, slots)
 	MutationCache.Exhaust(slots)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
@@ -129,18 +138,25 @@ Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	type = machine.types(entry.payload(-6))
 	called = type.methods(entry.payload(-5))
 	instance = slots(entry.payload(-3))
-	prototype = Constants(machine).Prototype(entry.payload(-6))
 	start = Storage.Opening(type, called)
-	end = start + called.parameters.Length
-	passed = entry.payload(-2) - start
-	mode = start is MembersSlot then 0 else machine.Ownership(type, instance.kind)
-	for Storage.Size(type, called)
-		if index >= start
-			index < end then slots(entry.payload(passed + index)) else VmValue.None
-		else if index < MembersSlot
-			index <= ValueSlot then instance else VmValue.None
-		else
-			machine.Member(type, instance, Storage.Place(called, index), mode, prototype)
+	argumentStart = entry.payload(-2)
+	mutable bound = List(Mutable(VmValue))
+	bound.Add(instance)
+	bound.Add(instance)
+	bound.Add(VmValue.None)
+	bound.Add(VmValue.None)
+	bound.Add(VmValue.None)
+	bound.Add(VmValue.None)
+	if start > MembersSlot
+		prototype = Constants(machine).Prototype(entry.payload(-6))
+		mode = machine.Ownership(type, instance.kind)
+		for Range(MembersSlot, start)
+			bound.Add(machine.Member(type, instance, Storage.Place(called, value), mode, prototype))
+	for called.parameters.Length
+		bound.Add(slots(entry.payload(argumentStart + index)))
+	for Storage.Size(type, called) - start - called.parameters.Length
+		bound.Add(VmValue.None)
+	bound
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Arguments.First.number is 3
