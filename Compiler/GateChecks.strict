@@ -26,7 +26,7 @@ constant fullLimit = coreCount >= 16 then 8 else 4
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
 Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
 	Missing.Judge(List(ProcessResult) + passed, SiblingRerun.None) is ""
-	Missing.Judge((passed, ProcessResult(1, "a\nb", "")), SiblingRerun.None) is "CheckMutants (2 of 6 run): a b"
+	Missing.Judge((passed, ProcessResult(1, "a\nb", "")), SiblingRerun.None) is "CheckHomes (2 of 6 run): a b"
 	constant last = (passed, passed, passed, passed, passed, passed, SiblingGate.LongLine)
 	Missing.Judge(last, SiblingRerun.Pending).StartsWith("sibling check MissingB: ")
 	count = results.Length.Minimum(Chosen.Length)
@@ -34,7 +34,7 @@ Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
 	failed is "" then Stop(rerun.Refusal(results.Slice(count, results.Length - count))) else Stop(failed)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckHomes (2 of 6 run): a b"
 	for results
 		program = Chosen(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, siblingSeconds).exitCode is not 0
