@@ -19,6 +19,16 @@ constant uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "C
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))
 constant Sampling = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/Sampler", "IsTaken", "Strict/Boolean", "tick"), List(Number) + 0, -1), List(VmValue) + VmValue.OfNumber(-5), VmValue.None)
 constant rooting = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/FrameSlots", "Root", "Strict/List(VmValue)", "slots"), List(Number) + 0, -1), List(VmValue) + Frame.Listed(7), VmValue.None)
+constant opening = Invocation(
+	InstructionEntry.Invoke(
+		3,
+		("Strict/Runtime/Core/FrameSlots", "Open", "Strict/List(VmValue)", "instance", "empty", "size"),
+		(0, 1, 2),
+		-1
+	),
+	(Frame.Listed(0), VmValue.None, VmValue.OfNumber(3)),
+	VmValue.None
+)
 constant Collecting = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Collect", "None"), List(Number), -1), List(VmValue), VmValue.None)
 constant available = Invocation(Collecting, entry = InstructionEntry(Collecting.entry, texts = ("Strict/GpuMemory", hostAvailable, "Strict/Number")))
 constant hostAvailable = "HostAvailable"
@@ -94,8 +104,9 @@ Spawned VmValue
 Direct VmValue
 	HostedProcess(Sampling).Direct.kind is not "None" and HostedProcess(Sampling).Direct.IsTrue is false
 	HostedProcess(rooting).Direct is Frame.Listed(7)
+	HostedProcess(opening).Direct.items is (Frame.Listed(0), Frame.Listed(0), VmValue.None)
 	if TypeEntry.ShortName(call.TypeName) is "FrameSlots"
-		return call.Arguments.First
+		return call.MethodName is "Open" then Opened else call.Arguments.First
 	if TypeEntry.ShortName(call.TypeName) is "Memo"
 		return Memoized
 	if TypeEntry.ShortName(call.TypeName) is "Sampler"
@@ -103,6 +114,9 @@ Direct VmValue
 	if TypeEntry.ShortName(call.TypeName) is in (loggerText, "Strict")
 		return Captured
 	call.MethodName is in ("At", "Store") then ConstantCache.Host(call) else HostedBudget(call).Result
+Opened VmValue
+	HostedProcess(opening).Opened.Length is 3
+	VmValue.OfList(FrameSlots.Open(call.Arguments(0), call.Arguments(1), call.Arguments(2).number))
 Captured VmValue
 	HostedProcess(uncaptured).Captured.text is ""
 	logger.Capture(true) is "" and logger.Capture(true) is "" and Machine.Hello.Log("inner") is not Error

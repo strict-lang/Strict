@@ -1123,6 +1123,10 @@
   // reclaim treats its items like the stack that holds the frame, so a call no longer counts and drops every slot
   func.func private @strict_frameslots_mark(%slots: f64) {
     %rootedFlag = arith.constant 256 : i16
+    func.call @strict_frameslots_flag(%slots, %rootedFlag) : (f64, i16) -> ()
+    return
+  }
+  func.func private @strict_frameslots_flag(%slots: f64, %flag: i16) {
     %view = func.call @strict_ptr(%slots) : (f64) -> !llvm.ptr
     %object = llvm.ptrtoint %view : !llvm.ptr to i64
     %located:5 = func.call @strict_gc_locate(%object) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
@@ -1134,13 +1138,42 @@
   ^flag:
     %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %old = llvm.load %flags : !llvm.ptr -> i16
-    %new = arith.ori %old, %rootedFlag : i16
+    %new = arith.ori %old, %flag : i16
     llvm.store %new, %flags : i16, !llvm.ptr
     cf.br ^done
   ^done:
     return
   }
   // the slots a frame writes into: the given list when nothing else holds it, else a copy (ListCodegen.IsNew relies on it)
+  // a rooted frame of size slots, the first two hold the instance, the others empty; flag 512 tells the next Root to take
+  // it over instead of cloning it, nothing allocates between the raw stores and the barrier
+  func.func private @strict_frameslots_open(%self: f64, %instance: f64, %empty: f64, %size: f64) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %eight = arith.constant 8 : i64
+    %openedFlags = arith.constant 768 : i16
+    %slots = func.call @strict_list_new(%size, %size) : (f64, f64) -> f64
+    %view = func.call @strict_ptr(%slots) : (f64) -> !llvm.ptr
+    %items = llvm.getelementptr %view[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %count = arith.fptosi %size : f64 to i64
+    cf.br ^loop(%zero : i64)
+  ^loop(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^fill, ^mark
+  ^fill:
+    %isInstance = arith.cmpi slt, %index, %two : i64
+    %value = arith.select %isInstance, %instance, %empty : f64
+    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %value, %slot : f64, !llvm.ptr
+    %next = arith.addi %index, %one : i64
+    cf.br ^loop(%next : i64)
+  ^mark:
+    func.call @strict_frameslots_flag(%slots, %openedFlags) : (f64, i16) -> ()
+    %bytes = arith.muli %count, %eight : i64
+    func.call @strict_gc_written_range(%items, %bytes) : (!llvm.ptr, i64) -> ()
+    return %slots : f64
+  }
   func.func private @strict_frameslots_root(%self: f64, %slots: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %rootedFlag = arith.constant 256 : i16
@@ -1160,7 +1193,16 @@
     %old = llvm.load %flags : !llvm.ptr -> i16
     %rootedBits = arith.andi %old, %rootedFlag : i16
     %alreadyRooted = arith.cmpi ne, %rootedBits, %noFlags : i16
-    cf.cond_br %alreadyRooted, ^clone, ^checkInPlace
+    cf.cond_br %alreadyRooted, ^checkOpened, ^checkInPlace
+  ^checkOpened:
+    %openedFlag = arith.constant 512 : i16
+    %openedBits = arith.andi %old, %openedFlag : i16
+    %isOpened = arith.cmpi ne, %openedBits, %noFlags : i16
+    cf.cond_br %isOpened, ^take, ^clone
+  ^take:
+    %taken = arith.xori %old, %openedFlag : i16
+    llvm.store %taken, %flags : i16, !llvm.ptr
+    return %slots : f64
   ^checkInPlace:
     %unshared = func.call @strict_rc_unshared(%slots) : (f64) -> i1
     cf.cond_br %unshared, ^checkLayout, ^clone

@@ -150,17 +150,14 @@ Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	hasMembers = start > MembersSlot
 	prototype = hasMembers then machine.prototypes.OrNone(entry.payload(-6)) else VmValue.None
 	mode = hasMembers then (instance.kind is type.Name and start - MembersSlot > 1 then 2 else machine.Ownership(type, instance.kind)) else 0
-	frameSize = hasSlots then end.Maximum(called.Slots.First) else end
-	for frameSize
-		if index >= end
-			VmValue.None
-		else if index >= start
-			slots(entry.payload(passed + index))
-		else if index < MembersSlot
-			index <= ValueSlot then instance else VmValue.None
+	mutable frame = FrameSlots.Open(instance, VmValue.None, hasSlots then end.Maximum(called.Slots.First) else end)
+	for Range(MembersSlot, end)
+		if value >= start
+			frame(value) = slots(entry.payload(passed + value))
 		else
-			position = hasSlots then called.Slots(index - IndexSlot) else index - MembersSlot
-			mode is 2 and position < instance.items.Length then instance.items(position) else machine.Member(type, instance, MembersSlot + position, mode, prototype)
+			position = hasSlots then called.Slots(value - IndexSlot) else value - MembersSlot
+			frame(value) = mode is 2 and position < instance.items.Length then instance.items(position) else machine.Member(type, instance, MembersSlot + position, mode, prototype)
+	frame
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Arguments.First.number is 3

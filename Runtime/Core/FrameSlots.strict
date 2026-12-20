@@ -1,12 +1,28 @@
 Root(slots List(VmValue)) List(VmValue)
 	FrameSlots.Root(Frame.Listed) is Frame.Listed
 	slots
+Open(instance VmValue, empty VmValue, size Number) List(VmValue)
+	FrameSlots.Open(VmValue.TrueValue, VmValue.None, 3) is (VmValue.TrueValue, VmValue.TrueValue, VmValue.None)
+	FrameSlots.Root(FrameSlots.Open(VmValue.None, VmValue.TrueValue, 4)).Last.IsTrue
+	for size
+		index <= Frame.ValueSlot then instance else empty
 Preserve(rounds Number) Number native
 	FrameSlots.Preserve(12000) is 1
 	holder = FrameSlots.Holder
 	ignored = FrameSlots.Overwrite(holder)
 	total = FrameSlots.Trash(rounds) + FrameSlots.Trash(rounds)
 	holder(0).items.First.number + (ignored + total) * 0
+CountAllocations(rounds Number) Number native
+	FrameSlots.CountAllocations(1000) < 1500
+	started = Process.Executed(5)
+	rooted = FrameSlots.RootOpened(rounds)
+	Process.Executed(5) - started + rooted - rounds
+RootOpened(rounds Number) Number
+	FrameSlots.RootOpened(2) is 2
+	mutable rooted = 0
+	for rounds
+		rooted = rooted + FrameSlots.Root(FrameSlots.Open(VmValue.None, VmValue.None, 1)).Length
+	rooted
 Holder List(VmValue)
 	FrameSlots.Holder.Length is 2
 	(VmValue("Strict/Kept", 0, "", List(VmValue) + VmValue.OfNumber(1)), VmValue.None)
