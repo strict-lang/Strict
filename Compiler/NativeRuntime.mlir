@@ -16689,6 +16689,29 @@
     cf.cond_br %isOnGpu, ^packedGpu, ^packedHost
   ^packedGpu:
     func.call @strict_gpu_rotated(%srcDevice) : (i64) -> ()
+    %isPrefix = arith.cmpi eq, %from, %zero : i64
+    cf.cond_br %isPrefix, ^packedGpuCheckLone, ^packedGpuAlloc
+  ^packedGpuCheckLone:
+    %gpuView = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %gpuHolderSlot = llvm.getelementptr %gpuView[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %gpuHolderBits = llvm.load %gpuHolderSlot : !llvm.ptr -> f64
+    %gpuHolder = func.call @strict_ptr(%gpuHolderBits) : (f64) -> !llvm.ptr
+    %gpuUsedSlot = llvm.getelementptr %gpuHolder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %gpuUsed = llvm.load %gpuUsedSlot : !llvm.ptr -> f64
+    %gpuNewest = arith.cmpf oeq, %length, %gpuUsed : f64
+    %gpuOnDevice = arith.constant true
+    %gpuLone = func.call @strict_rc_lone(%list, %gpuOnDevice) : (f64, i1) -> i1
+    %gpuInPlace = arith.andi %gpuNewest, %gpuLone : i1
+    cf.cond_br %gpuInPlace, ^packedGpuShrink, ^packedGpuAlloc
+  ^packedGpuShrink:
+    %gpuCount = arith.sitofp %take : i64 to f64
+    %gpuZeroF = arith.constant 0.0 : f64
+    llvm.store %gpuCount, %gpuUsedSlot : f64, !llvm.ptr
+    llvm.store %gpuCount, %gpuView : f64, !llvm.ptr
+    %gpuDataSlot = llvm.getelementptr %gpuHolder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %gpuZeroF, %gpuDataSlot : f64, !llvm.ptr
+    return %list : f64
+  ^packedGpuAlloc:
     %sliceClass = func.call @strict_gpu_class(%copyDataBytes) : (i64) -> i64
     %sliceDevice = func.call @strict_gpu_obtain(%sliceClass) : (i64) -> i64
     %hasSliceDevice = arith.cmpi ne, %sliceDevice, %zero : i64

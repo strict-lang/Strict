@@ -82,12 +82,13 @@ Prefilled(prompt Numbers, start Number, chunk = 8192, capacity = 0) Qwen3
 	Tiny.Prefilled((1, 2, 3), 0, 2, 4).blocks.First.keys.Length is 12
 	Prompted.Scored.Last.IsNearlyEqual(Tiny.Step(1, 0).Step(2, 1).Scored.Last)
 	Prompted.Prefilled((3, 4), 2).Next is Tiny.Step(1, 0).Step(2, 1).Step(3, 2).Step(4, 3).Next
+	Prompted.Prefilled((3, 4), 2, 8192, 10).Next is Tiny.Step(1, 0).Step(2, 1).Step(3, 2).Step(4, 3).Next
 	TinyMixture.Prefilled((1, 2), 0).Next is TinyMixture.Step(1, 0).Step(2, 1).Next
 	Tiny.Prefilled((1, 2, 3), 0, 2).hidden.Length is 8
 	Tiny.Prefilled((1, 2, 3), 0, 2).Next is Tiny.Prefilled((1, 2, 3), 0).Next
 	mutable reserved = List(Mutable(Qwen3Block))
 	for blocks
-		reserved.Add(capacity > 0 then value.Reserved(capacity, cacheBits) else value)
+		reserved.Add(capacity > 0 and value.keys.Length is 0 then value.Reserved(capacity, cacheBits) else value)
 	mutable current = Qwen3(value, blocks = reserved)
 	size = (chunk / blocks.First.experts.used).Ceiling
 	for (prompt.Length / size).Ceiling
