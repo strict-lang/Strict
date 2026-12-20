@@ -2,6 +2,21 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-20
+- Big LLVM (`C:\Program Files\LLVM` `23.1.3` `0d261d1ca552c95a8f007e061c787ac7132fbcbc`, `x86_64-pc-windows-msvc`, `3259.8 MB` on disk) vs Small msys2 `ucrt64` clang (`mingw-w64-ucrt-x86_64-clang`/`clang-libs`/`compiler-rt` `23.1.3` `067886dba977a6b4c97dfedfb25286b5eda55620`, `x86_64-w64-windows-gnu`, `54.0 MB` download / `436.8 MB` unpacked, `412.6 MB` total msys2 download including `358.6 MB` shared `mlir`/`llvm`/`lld`/`gcc`) on commit `12bc0fc8` (`3` alternating pairs, `STRICT_SERVER=0 STRICT_GPU=0 STRICT_GATE=1`, small clang tested in `gnu` mode):
+
+  | Workload | Big LLVM (`msvc`) | Small msys2 (`gnu`) | Notes |
+  | --- | --- | --- | --- |
+  | `strict build` (`STRICT_STAGE=0`) | `72.75 s` (`62.41..75.25`) | `62.44 s` (`62.12..74.96`) | `strict.new.exe` `19.91 MB` vs `23.45 MB` (`+17.8%`) |
+  | `strict build` (1 file touched) | `41.40 s` (`38.76..46.77`) | `44.79 s` (`43.59..56.57`) | Touched `Expressions/Phases.strict` mtime |
+  | `test Compiler native` | `85.74 s` (`39.02..90.69`, `3-6` fail) | `99.32 s` (`96.36..99.90`, `6` fail) | Pre-existing `3` `RoundCast` failures in P1 Big |
+  | `WebWars.strict` (Windows) | `20.73 s` (`20.49..21.49`) | `32.35 s` (`27.73..50.16`) | `WebWars.exe` `2.65 MB` vs `2.86 MB` (`+7.9%`) |
+  | `WebWars.strict web` (`emsdk`) | `27.33 s` (`24.18..32.65`) | `24.86 s` (`24.60..26.02`) | Uses `Tools/emsdk`, unaffected |
+  | `Ben.strict` (native + GPU) | `203.10 s` (`119.90..204.73`) | `109.83 s` (`109.66..234.20`) | `Ben.exe` `11.18 MB` vs `13.01 MB` (`+16.4%`) |
+  | `strict.new.exe` VM (`DeltaEngine`/`Ben`/`Solver`) | `1232.56` / `34.29` / `22.92 ms` | `1283.28` (`+4.1%`) / `36.45` (`+6.3%`) / `22.59 ms` (`-1.4%`) | 3-pair `VmCompare` |
+  | `WebWars.test.exe` (3 pairs) | `25.15 ms` (`21.91..29.53`) | `33.67 ms` (`26.31..33.74`) | `2.42 MB` vs `2.60 MB` (`+7.5%`), both `exit=13` |
+
+  - Compatibility: out of the box on `12bc0fc8` with VS (`msvc` mode), small clang fails (`lld: error: unknown argument: -Brepro`) because it defaults to `windows-gnu` (`ld.lld`) and ships `libclang_rt.builtins-x86_64.a` instead of `clang_rt.builtins-x86_64.lib`; without Big LLVM and without VS, `WindowsLink.IsMsvcMissing` also returns `false` and fails. In `gnu` mode, small clang succeeds both with and without VS (`PATH`/`LIB`/`INCLUDE` cleared), includes `llvm-rc.exe` and `clang-offload-bundler.exe`, compiles `--target=nvptx64-nvidia-cuda -O3 -S` (`exit=0`; `amdgcn` needs `-nogpulib`), and emits DWARF instead of `.pdb` debug info.
+
 - Piece 3 hot-instruction dispatch (`Runtime/Frame.strict`: `Value` dispatches `FieldLoad`, `Invoke`, `LoadVariableToRegister`, `Return`, `< StoreSeparator` first; `Other` handles arithmetic/comparisons, loops, `CheckError`, `Change`, both <= 10 lines): `DeltaEngine` VM `1280.66 (1248.28..1315.83) -> 1240.13 (1193.85..1314.29) ms` (`-3.16%`), `Ben` VM `33.41 (31.96..36.06) -> 32.68 (32.18..33.17) ms` (`-2.18%`), `Solver` VM `22.68 (22.11..23.99) -> 22.23 (21.45..28.76) ms` (`-1.98%`). Kept.
 - Cold-start dictionary index lock contention fix (`Compiler/NativeRuntime.mlir`: `@strict_dictionary_ready` / `@strict_dictionary_ready_flat` check `ole` instead of `oeq` on `%length <= %usedCount` so parallel workers reuse an already-built hash table without acquiring `@strict_gc_lock` / `@strict_spin_lock` on every read): `DeltaEngine` `CaptureTheFlagProcessor` first-run wall `~4053-4242 -> 3301.7 ms` (3 pairs, VM `1215.85 -> 1232.9 ms` `+1.4%`), `Ben` first-run wall `1629 -> 1293.7 ms` (`-20.6%`; 10-pair VM `33.38 -> 32.77 ms` `-1.83%`), `Solver` first-run wall `467.2 -> 370.2 ms` (`-20.8%`; 10-pair VM `22.81 -> 22.61 ms` `-0.88%`).
 - Strict VM-only 10-pair `VmCompare` (`Examples/VmCompare.strict`, `Process.Elapsed` around the call after 1 warm run per side per pair, `STRICT_SERVER=0 STRICT_GPU=0 STRICT_GATE=1`; `strict.exe` vs `strict.exe` A/A: `DeltaEngine` `1290.06 -> 1287.14 ms` `-0.23%`, `Ben` `31.9 -> 32.51 ms` `+1.91%`, `Solver` `23.04 -> 23.26 ms` `+0.95%`):
