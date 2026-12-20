@@ -1,6 +1,12 @@
 has Known = Dictionary(Number, Number)
 constant Entries = 20000
 constant Budget = 0.25
+constant IndexedCount = 12
+constant Added = 99
+constant Offset = 200
+constant AddedKey = "k12"
+constant ExtraKey = "extra"
+constant Indexed = CheckDictionary.Grow(IndexedCount)
 IsPassedGrowthFast Boolean native
 	CheckDictionaryShared.IsPassedGrowthFast
 	started = Process.Elapsed
@@ -72,3 +78,43 @@ IsGrownCopyApart Boolean
 	copy.Add(9, 9)
 	apart = kept.Length is 9 and -1 is not in kept and dict(3) is 4 and 9 is not in dict and copy(3) is 0
 	apart and dict.Length is 9 + 8 and -1 * 0 is not in dict and 0 is in dict and copy(9) is 9 and copy(-8) is 7
+GrowTexts(count Number) Dictionary(Text, Number)
+	CheckDictionaryShared.GrowTexts(2).Length is 2
+	mutable dict = Dictionary(Text, Number)
+	for count
+		dict = dict.Add("k" + index, index)
+	dict
+ExtendTexts(given Dictionary(Text, Number), key Text, element Number) Dictionary(Text, Number)
+	CheckDictionaryShared.ExtendTexts(Dictionary(Text, Number), AddedKey, 1).Length is 1
+	given.Add(key, element)
+IsOlderTextViewKept Boolean
+	CheckDictionaryShared.IsOlderTextViewKept
+	older = GrowTexts(IndexedCount)
+	newer = ExtendTexts(older, AddedKey, IndexedCount)
+	AddedKey is not in older and "k0" is in older and older("k11") is IndexedCount - 1 and newer(AddedKey) is IndexedCount
+IsParallelViewKept Boolean
+	CheckDictionaryShared.IsParallelViewKept
+	olderNum = CheckDictionary.Grow(IndexedCount)
+	newerNum = Extend(olderNum, Added)
+	olderText = GrowTexts(IndexedCount)
+	newerText = ExtendTexts(olderText, AddedKey, IndexedCount)
+	mutable ok = true
+	for Range(0, 64)
+		ok = ok and IsParallelNums(index, olderNum, newerNum) and IsParallelTexts(index, olderText, newerText)
+	ok
+IsParallelNums(step Number, older Dictionary(Number, Number), newer Dictionary(Number, Number)) Boolean
+	CheckDictionaryShared.IsParallelNums(0, Indexed, CheckDictionary.Grow(IndexedCount + 1))
+	CheckDictionaryShared.IsParallelNums(1, Indexed, CheckDictionary.Grow(IndexedCount + 1))
+	CheckDictionaryShared.IsParallelNums(2, Indexed, Extend(Indexed, Added))
+	if step % 3 is 0
+		key = -Offset - step
+		return newer.Add(key, step)(key) is step
+	step % 3 is 1 then 1 is in older and -Added is not in older else -Added is in newer and -Offset is not in newer
+IsParallelTexts(step Number, older Dictionary(Text, Number), newer Dictionary(Text, Number)) Boolean
+	CheckDictionaryShared.IsParallelTexts(0, GrowTexts(IndexedCount), GrowTexts(IndexedCount + 1))
+	CheckDictionaryShared.IsParallelTexts(1, GrowTexts(IndexedCount), GrowTexts(IndexedCount + 1))
+	CheckDictionaryShared.IsParallelTexts(2, GrowTexts(IndexedCount), GrowTexts(IndexedCount + 1))
+	if step % 3 is 0
+		key = ExtraKey + step
+		return newer.Add(key, step)(key) is step
+	step % 3 is 1 then "k0" is in older and AddedKey is not in older else AddedKey is in newer and "e" is not in newer
