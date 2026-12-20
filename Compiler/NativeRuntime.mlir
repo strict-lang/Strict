@@ -17394,7 +17394,7 @@
     %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %usedCount = llvm.load %usedSlot : !llvm.ptr -> f64
-    %isNewest = arith.cmpf oeq, %length, %usedCount : f64
+    %isNewest = arith.cmpf ole, %length, %usedCount : f64
     %isFlat = func.call @strict_dictionary_is_flat(%holder) : (!llvm.ptr) -> i1
     %indexOffset = arith.select %isFlat, %four, %three : i64
     %indexSlot = llvm.getelementptr %holder[%indexOffset] : (!llvm.ptr, i64) -> !llvm.ptr, f64
@@ -17607,7 +17607,7 @@
     %null = llvm.mlir.zero : !llvm.ptr
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %usedCount = llvm.load %usedSlot : !llvm.ptr -> f64
-    %isNewest = arith.cmpf oeq, %length, %usedCount : f64
+    %isNewest = arith.cmpf ole, %length, %usedCount : f64
     %indexSlot = llvm.getelementptr %holder[%four] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %indexBits = llvm.load %indexSlot : !llvm.ptr -> f64
     %hasIndex = arith.cmpf one, %indexBits, %zero : f64
