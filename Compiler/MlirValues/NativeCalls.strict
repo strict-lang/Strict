@@ -72,6 +72,19 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	constant keyed = NativeCalls(KindFacts.Lettered.function, 2).Emit(Getting, Counted, "strict_dictionary_get")
 	Text.Combine(keyed).IndexOf("@strict_dictionary_get(%t2m, %t2a0ct, ") > 0
 	temps = Temps(position)
+	if helper is "strict_number_rounded" and IsSingleRounded(entry)
+		instance = PayloadDecoder(entry).Instance
+		if RoundCast(function, position).IsSingle(instance)
+			return (function.Load(temps.Temp("m"), "%r" + instance), function.Store(temps.Temp("m"), "%r" + entry.payload(0)))
+		writer = KindFacts(function).Writer(position, instance)
+		if writer >= 0 and function.method.instructions(writer).kind is InstructionType.LoadConstantToRegister and function.method.instructions(writer).texts.Length is 0
+			constantValue = PayloadDecoder(function.method.instructions(writer)).Value(1).number
+			if constantValue.Absolute < 3.4e38
+				literal = IrText.Indent + temps.Temp("r") + " = arith.constant " + NumberFormats.Hex(constantValue.Rounded(32)) + IrText.OfF64
+				return (literal, function.Store(temps.Temp("r"), "%r" + entry.payload(0)))
+		loaded = function.Load(temps.Temp("m"), "%r" + instance)
+		single = MemoryEmission(function, position).Call(temps.Temp("r"), "strict_single", List(Text) + temps.Temp("m"))
+		return (loaded, single, function.Store(temps.Temp("r"), "%r" + entry.payload(0)))
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)
@@ -81,6 +94,16 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	loaded = CallLoads(function, position).Loads(entry, type) + Textual(entry, kinds)
 	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
+IsSingleRounded(entry InstructionEntry) Boolean
+	NativeCalls(Texts, 2).IsSingleRounded(Search) is false
+	arguments = PayloadDecoder(entry).Arguments
+	if arguments.Length is not 1 or PayloadDecoder(entry).Instance < 0
+		return false
+	writer = KindFacts(function).Writer(position, arguments.First)
+	if writer < 0
+		return false
+	loaded = function.method.instructions(writer)
+	loaded.kind is InstructionType.LoadConstantToRegister and loaded.texts.Length is 0 and PayloadDecoder(loaded).Value(1).number is Number.SingleBits
 Complete(helper Text, count Number, operands Texts) Texts
 	NativeCalls.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")
 	NativeCalls.Complete("strict_text_index", 1, ("%m", "%a")) is ("%m", "%a", zero)

@@ -10,6 +10,11 @@ constant QuarterTurn = 90
 constant halfTurn = 180
 Numbers Numbers
 	Vector2(1, 2).Numbers is (1, 2)
+	Vector2(0.30000000000000004, 1).X is 0.30000001192092896
+	(Vector2(0.30000000000000004, 1).X is 0.30000000000000004) is false
+	Vector2(1e37, -1e-37).Numbers is (9.9999999338158125e36, -9.9999999109757897e-38)
+	Vector2(1e308 * 1e308, -1e308 * 1e308).X > 1e38
+	(Vector2(0.30000000000000004, 1) + Vector2(0.1, -0.2)).X is 0.4000000059604645
 	(X, Y)
 Length Number
 	Zero.Length is 0

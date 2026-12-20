@@ -38,6 +38,11 @@ IsSingle(register Number) Boolean
 		return StepEntry(function, writer).IsFlatRead(entry)
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsHeld(entry.texts(0), writer)
+	if entry.kind is InstructionType.Invoke and entry.texts(0) is "Strict/Number" and entry.texts(1) is "Rounded"
+		return NativeCalls(function, writer).IsSingleRounded(entry)
+	if entry.kind is InstructionType.LoadConstantToRegister and entry.texts.Length is 0
+		constantValue = PayloadDecoder(entry).Value(1).number
+		return constantValue.Absolute < 3.4e38 and constantValue.Rounded(32) is constantValue
 	entry.kind is in Operators and RoundCast(function, writer).IsRounded(entry)
 IsHeld(name Text, before Number) Boolean
 	Kept.IsHeld("first", 4)
