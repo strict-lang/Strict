@@ -13,6 +13,7 @@ constant reading = MethodEntry("Read", List(MemberEntry), "Strict/Number", (
 constant Reader = TypeEntry("Strict/../Two/B/Reader", (listed, chosen), List(MethodEntry) + reading)
 constant Keeper = TypeEntry("Strict/A/Keeper", List(MemberEntry) + listed, List(MethodEntry) + reading)
 constant Choices = TypeEntry("Strict/List(Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
+constant Lettered = TypeEntry("Strict/List(Text)", List(MemberEntry), List(MethodEntry) + reading)
 constant Sample = SameNames((Keeper, Own, Reader, Far, Choices))
 constant near = MemberEntry(chosen, typeName = "Strict/B/Choice")
 constant Split = SameNames((Own, TypeEntry(Far, Name = near.typeName), TypeEntry("Strict/C/Reader", List(MemberEntry) + near, List(MethodEntry))))
@@ -77,14 +78,24 @@ Join(full Text) Text
 Renamed List(TypeEntry)
 	Sample.Renamed is Sample.types
 	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Renamed.Length is 6
+	SameNames(Sample.types + Lettered, "", Sample.Renames(Sample.Clashes)).Renamed.Length is 7
 	mutable renamed = List(Mutable(TypeEntry))
 	for types
 		mentioned = Mention(value)
 		if mentioned.Length is 0
 			renamed.Add(value)
-		else if value.Name.IndexOf("(") < 0
+		else if IsArgumentFree(value.Name, mentioned)
 			renamed.Add(KindTexts(Spellings(value, mentioned)).Entry(value))
 	GenericCopies(types, renames).Prepare.Add(renamed)
+IsArgumentFree(typeName Text, mentioned Texts) Boolean
+	Sample.IsArgumentFree("Strict/A/Keeper", List(Text) + "Choice")
+	Sample.IsArgumentFree("Strict/List(Text)", List(Text) + "Choice")
+	Sample.IsArgumentFree("Strict/List(Choice)", List(Text) + "Choice") is false
+	arguments = typeName.IndexOf("(") < 0 then "" else typeName.Substring(typeName.IndexOf("("))
+	for mentioned
+		if arguments.IndexOf(value) >= 0
+			return false
+	true
 Mention(entry TypeEntry) Texts
 	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Mention(Keeper) is ("Choice")
 	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Mention(TypeEntry.HelloLogger).Length is 0
