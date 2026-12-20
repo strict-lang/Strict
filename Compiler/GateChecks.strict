@@ -2,9 +2,9 @@ has target Text
 has previous = ""
 has isFull = false
 constant siblingSeconds = 1800
-constant Quick = ("Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
+constant Quick = ("Compiler/Checks/CheckBootstrap", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Rotated = ("Compiler/Checks/CheckReplace", "Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale", "Compiler/Checks/CheckPaths", "Compiler/Checks/CheckDeadline")
-constant Programs = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/CheckWeb") + Rotated + Quick
+constant Programs = Quick + ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/CheckWeb") + Rotated
 constant Missing = GateChecks("no.exe")
 constant heavyCheck = "test Compiler native"
 constant compilerCheck = "check Compiler"
@@ -106,8 +106,8 @@ Command(program Text) Text
 	threads = "&& set STRICT_THREADS=" + coreCount.Clamp(1, 16)
 	"/c set STRICT_CHECKED=" + target + threads + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckHomes (1 of 6 run): a b"
-	GateChecks("no.exe", "", true).Report(16, "x") is "CheckBootstrap (17 of 17 run): x"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 6 run): a b"
+	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 17 run): x"
 	run = " (" + (position + 1) + " of " + Chosen.Length + " run): "
 	Chosen(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
