@@ -10,6 +10,7 @@ constant crashed = ProcessResult(1, "ok\nError: LinkFailed\ntool.cpp: error: no\
 constant slow = ProcessResult(1, "Test too slow: b in Go at A.strict:line 2 (9 ms)\n0 tests failed, 1 too slow in ./A.strict\n./B.strict:line 3: X\nv\nw\nx", "")
 constant passing = ProcessResult(1, "Test passed: \"Error: x\" is too slow\na\nb\nc", "")
 constant slowShown = "0 tests failed, 1 too slow in ./A.strict | ./B.strict:line 3: X | v | w | x"
+constant testFailed = "Test failed: "
 constant placedLine = ":line "
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
@@ -64,7 +65,7 @@ Rerunning(label Text, failed ProcessResult) Text
 	lines = (failed.Output + "\n" + failed.error).Trim.Lines
 	mutable shown = List(Mutable(Text))
 	for lines
-		isTest = value.StartsWith("Test failed: ") or value.StartsWith("  got: ")
+		isTest = value.StartsWith(testFailed) or value.StartsWith("  got: ")
 		isPassed = value.StartsWith("Test passed: ")
 		isCause = isPassed is false and (value.IndexOf("too slow") >= 0 or value.Lower.IndexOf("error: ") >= 0)
 		isPlaced = value.IndexOf(placedLine) > 0 and value.Split(placedLine).First.IndexOf(" ") < 0
@@ -94,5 +95,18 @@ IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(3) is false
 	constant crashExitCode = 128
 	exitCode < 0 or exitCode >= crashExitCode
+IsTooSlowOnly(result ProcessResult) Boolean
+	ToolRunner.IsTooSlowOnly(slow)
+	ToolRunner.IsTooSlowOnly(flaky) is false
+	ToolRunner.IsTooSlowOnly(crashed) is false
+	ToolRunner.IsTooSlowOnly(ProcessResult(139, slow.Output, "")) is false
+	text = result.Output + "\n" + result.error
+	hasOther = text.IndexOf(testFailed) >= 0 or text.IndexOf("Test error: ") >= 0 or text.IndexOf("Error:") >= 0
+	isSlow = result.exitCode is not 0 and IsCrash(result.exitCode) is false and text.IndexOf("Test too slow: ") >= 0
+	isSlow and hasOther is false
+RetrySlow(argument Text, result ProcessResult, isParallel Boolean) ProcessResult slow
+	Echo.RetrySlow("", slow, false) is slow
+	ToolRunner("noSuchStrictTool").RetrySlow("", slow, true).exitCode is not 0
+	isParallel and IsTooSlowOnly(result) then Again(argument, argument, result) else result
 to Text
 	name

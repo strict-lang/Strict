@@ -126,12 +126,12 @@ RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0
 	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = limit))
-		logged = (value.Output + value.error).Replace("\r", "").Trim
-		if logged is not ""
-			logger.Log(logged)
-		if value.exitCode is not 0
-			logger.Log("strict " + arguments(index) + " exited with " + value.exitCode)
-		failed = failed + Fail(value.exitCode)
+		rerun = ToolRunner(Process.Current.executable).RetrySlow(arguments(index), value, limit > 1)
+		if (rerun.Output + rerun.error).Replace("\r", "").Trim is not ""
+			logger.Log((rerun.Output + rerun.error).Replace("\r", "").Trim)
+		if rerun.exitCode is not 0
+			logger.Log("strict " + arguments(index) + " exited with " + rerun.exitCode)
+		failed = failed + Fail(rerun.exitCode)
 	failed
 Fail(exitCode Number) Number
 	Folders.Fail(3) is 3
