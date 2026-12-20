@@ -8,7 +8,6 @@ has isQuiet = false
 has isSampling = false
 has places = Dictionary(Text, Number)
 has quietUntil = 0
-has stack = RegisterStack.Empty
 constant Unset = Accessor.Unset
 constant Hello = Machine(List(TypeEntry) + TypeEntry.HelloLogger)
 constant TwiceMethod = MethodEntry("Twice", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 21), InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)), InstructionEntry.Return(1)))
@@ -151,7 +150,7 @@ Ownership(type TypeEntry, kind Text) Number
 	if long is short or long.Length is short.Length + 7 and long.StartsWith("Strict/") and long.EndsWith(short)
 		return short.IndexOf(TypeName.List) < 0 then 2 else (TypeEntry.Base(type.Name) is TypeName.List then 1 else 2)
 	kind is TypeName.List then 1 else TypeEntry.Base(type.Name) is TypeEntry.Base(kind) then 1 else 0
-Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0, base = 0) VmValue
+Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "Strict/Doubler").number is 42
 	Machine(Frame.Doubling, isTracing = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "D", Invocation.MaxDepth + 1).items(0).text is "StackOverflow"
@@ -162,9 +161,7 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0, base = 
 	stopped = deadline > 0 then MutationCache.Stop(deadline) else 0
 	if stopped is not 0
 		return VmValue.OfError(stopped is 1 then "Timeout" else TestBudget.Expired)
-	baseStack = base is 0 or stack.IsEmpty then RegisterStack.Create(deadline) else stack
-	active = Machine(value, stack = baseStack.Reserve(base, locals.Length))
-	frame = Frame(active, method, owner, depth, isTracing then 0 else base, locals.Length)
+	frame = Frame(value, method, owner, depth)
 	(isTracing or isSampling then SampledFrame(frame).Chosen(locals) else frame.Finish(locals))(Frame.ResultSlot)
 Call(call Invocation) VmValue
 	Machine(List(TypeEntry) + Doubler).Call(Invocation.AddCall).kind is "Strict/Error"
@@ -199,10 +196,10 @@ Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 		return Execute(method, Bound(type, call.Instance, method, call.Arguments, prototype), type.Name, call.Depth)
 	frame = Frame(value, method, type.Name, call.Depth)
 	Natives(types).Construct(type, frame.Finish(Bound(type, prototype, method, call.Arguments, prototype)))
-Enter(entry InstructionEntry, bound List(VmValue), depth Number, base = 0) VmValue
+Enter(entry InstructionEntry, bound List(VmValue), depth Number) VmValue
 	Frame.Doubling.Enter(Accessor.DirectCall, Frame.Listed, 0).number is 42
 	type = types(entry.payload(-6))
-	Execute(type.methods(entry.payload(-5)), bound, type.Name, depth + 1, base)
+	Execute(type.methods(entry.payload(-5)), bound, type.Name, depth + 1)
 Field(entry InstructionEntry, instance VmValue) VmValue
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), VmValue.OfText("ab")).text is "ab"
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "c", (1, 0, -1)), VmValue.OfError("a")).kind is "Strict/Error"

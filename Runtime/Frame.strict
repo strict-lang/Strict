@@ -2,8 +2,6 @@ has machine Machine
 has method MethodEntry
 has owner = ""
 has depth = 0
-has base = 0
-has size = 0
 constant ThisSlot = 0
 constant ValueSlot = 1
 constant ResultSlot = 2
@@ -25,21 +23,20 @@ constant restoring = VmValue("Changing", 0, "", (Zero, Looping.Counting))
 constant Stopping = (Listed(3), Listed(0), Listed(0), Listed(2), Listed(4), Listed(5))
 constant Broken = (Listed(3), Listed(0), Listed(0), Listed(2), VmValue.OfError("ModuloByZero"))
 constant strictErrorWithValue = "Strict/ErrorWithValue"
-constant strictError = "Strict/Error"
 constant changing = "Changing"
-Finish(arg List(VmValue)) List(VmValue)
-	mutable list = machine.stack.Load(base, arg)
+Finish(arguments List(VmValue)) List(VmValue)
+	mutable slots = FrameSlots.Root(arguments)
 	mutable position = 0
 	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps
 		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
-			return machine.stack.Pop(base, arg.Length, list, position < method.instructions.Length then -1 else machine.deadline)
+			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
 		entry = method.instructions(position)
-		list(base + entry.Target) = Value(entry, position, list)
-		if Looping.IsSpread(entry.kind) then list(base + entry.Target).kind is changing else false
-			for list(base + entry.Target).items
-				list(base + entry.Target + index) = value
-		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, list)
-	machine.stack.Take(base, arg.Length, MutationCache.Exhaust(list, machine.deadline, base))
+		slots(entry.Target) = Value(entry, position, slots)
+		if Looping.IsSpread(entry.kind) then slots(entry.Target).kind is changing else false
+			for slots(entry.Target).items
+				slots(entry.Target + index) = value
+		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, slots)
+	MutationCache.Exhaust(slots)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
 	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
@@ -55,25 +52,25 @@ Value(entry InstructionEntry, position Number, slots List(VmValue)) VmValue
 	Twice.Value(InstructionEntry(InstructionType.LessThan, List(Text), (2, 6, 0, 1, 1)), 0, Listed).IsTrue is false
 	kind = entry.kind
 	if kind is InstructionType.FieldLoad
-		return machine.Field(entry, slots(base + entry.payload(1)))
+		return machine.Field(entry, slots(entry.payload(1)))
 	if kind is InstructionType.Invoke
 		return Invoke(entry, slots, position)
 	if kind is InstructionType.LoadVariableToRegister
 		return Local(entry.payload(1), slots)
 	if kind is InstructionType.Return
-		return entry.payload.Length is 1 then slots(base + entry.payload(0)) else Pair(entry, slots)
+		return entry.payload.Length is 1 then slots(entry.payload(0)) else Pair(entry, slots)
 	kind < InstructionType.StoreSeparator then Store(entry, slots, position) else Other(entry, slots, position)
 Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	Twice.Next(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7)), 1, Listed) is 7
 	if entry.kind <= InstructionType.Invoke or entry.kind is InstructionType.ConstructValueType
-		return ErrorCheck(entry).After(position, slots(base + entry.Target), method)
+		return ErrorCheck(entry).After(position, slots(entry.Target), method)
 	if entry.kind is InstructionType.LoopEnd
-		return Looping.Next(slots(base + IndexSlot), position, entry.payload.Last)
+		return Looping.Next(slots(IndexSlot), position, entry.payload.Last)
 	if entry.kind > InstructionType.JumpToIdIfTrue
-		return ErrorCheck(entry).Next(position, slots(base + entry.payload(0)), method.instructions.Length)
+		return ErrorCheck(entry).Next(position, slots(entry.payload(0)), method.instructions.Length)
 	if entry.kind <= InstructionType.LoopBegin
 		return Enter(entry, slots, position)
-	ErrorCheck(entry).Jump(position, slots(base + FlagSlot).IsTrue)
+	ErrorCheck(entry).Jump(position, slots(FlagSlot).IsTrue)
 Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Store(Twice.method.instructions(0), Listed, 0).number is 21
 	Twice.Store(InstructionEntry(InstructionType.StoreRegisterToVariable, "a", (6, 8)), Listed, 0).number is 1
@@ -87,10 +84,10 @@ Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	if entry.kind is InstructionType.IndexCall
 		return CallIndex(entry, slots, position)
 	if entry.payload.Length < 3
-		return slots(base + entry.payload(0))
+		return slots(entry.payload(0))
 	place = entry.payload(2) is Resolver.LiteralIndex then entry.payload(3) else Local(entry.payload(2), slots).number
 	written = PayloadDecoder(entry).ElementParts.First
-	Storage(machine.types).Write(slots(base + entry.payload(1)), written, place, slots(base + entry.payload(0)))
+	Storage(machine.types).Write(slots(entry.payload(1)), written, place, slots(entry.payload(0)))
 Local(slot Number, slots List(VmValue)) VmValue
 	Twice.Local(ThisSlot, Listed).text is "ab"
 	Twice.Local(MembersSlot, Listed).number is 1 and Twice.Local(7, Listed).items.Length is 2
@@ -101,14 +98,13 @@ Local(slot Number, slots List(VmValue)) VmValue
 	Twice.Local(IndexSlot, Listed).number is 0
 	Twice.Local(Resolver.OuterSlot, Listed).text is "a"
 	if slot > IndexSlot or slot >= 0 and slot is not ValueSlot and slot is not IndexSlot
-		found = slots(base + slot)
+		found = slots(slot)
 		return found.kind is "$Constant" then Constants(machine).Value(found.number, found.text to Number) else found
-	loop = slots(base + IndexSlot)
+	loop = slots(IndexSlot)
 	isIndex = slot is IndexSlot or slot is Resolver.OuterIndexSlot
 	if loop.kind is not Looping.Kind
-		return slots(base + (isIndex then IndexSlot else ValueSlot))
-	outerValue = slots(base + ValueSlot)
-	slot > 0 then Looping.Read(loop, slots(base + LoopSlot), isIndex) else Looping.Outer(loop, isIndex, outerValue)
+		return slots(isIndex then IndexSlot else ValueSlot)
+	slot > 0 then Looping.Read(loop, slots(LoopSlot), isIndex) else Looping.Outer(loop, isIndex, slots(ValueSlot))
 CallIndex(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.CallIndex(InstructionEntry(InstructionType.IndexCall, "list", (6, 6, 7)), Listed, 0).number is 20
 	Twice.CallIndex(InstructionEntry(InstructionType.IndexCall, "a", (6, 8, 7)), Listed, 0).Traces.Length > 0
@@ -117,7 +113,7 @@ CallIndex(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Next(InstructionEntry(InstructionType.JumpEnd, List(Text), (0, 7)), 1, Listed) is 2
 	Twice.Next(InstructionEntry.LoopBegin(2, -1), 0, Listed) is 4
 	collection = Local(entry.payload(2), slots)
-	wrapped = Accessor(machine).Wrap(collection, slots(base + entry.payload(1)).number)
+	wrapped = Accessor(machine).Wrap(collection, slots(entry.payload(1)).number)
 	wrapped < 0 then Trace(outOfRange, position, slots) else Accessor(machine).Item(collection, wrapped)
 Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Calling.Invoke(Calling.method.instructions.First, Listed, 0).Traces.IndexOf("at Caller.Run") > 0
@@ -125,16 +121,14 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Value(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), 0, Listed).kind is changing
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
-	if entry.payload.Last is Resolver.Direct
-		got = machine.Enter(entry, Bind(entry, slots), depth, size > 0 then base + size else 0)
-		return got.kind is strictError or got.kind is strictErrorWithValue then Trace(got, position, slots) else got
-	reached = Accessor(machine).Reach(Call(entry, slots))
-	reached.kind is strictError or reached.kind is strictErrorWithValue then Trace(reached, position, slots) else reached
+	isDirect = entry.payload.Last is Resolver.Direct
+	result = isDirect then machine.Enter(entry, Bind(entry, slots), depth) else Accessor(machine).Reach(Call(entry, slots))
+	result.kind is "Strict/Error" or result.kind is strictErrorWithValue then Trace(result, position, slots) else result
 Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	Twice.Bind(Accessor.DirectCall, Listed).Length is 9 and Twice.Bind(Accessor.DirectCall, Listed).First is Listed.First
 	type = machine.types(entry.payload(-6))
 	called = type.methods(entry.payload(-5))
-	instance = slots(base + entry.payload(-3))
+	instance = slots(entry.payload(-3))
 	prototype = Constants(machine).Prototype(entry.payload(-6))
 	start = Storage.Opening(type, called)
 	end = start + called.parameters.Length
@@ -142,7 +136,7 @@ Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	mode = start is MembersSlot then 0 else machine.Ownership(type, instance.kind)
 	for Storage.Size(type, called)
 		if index >= start
-			index < end then slots(base + entry.payload(passed + index)) else VmValue.None
+			index < end then slots(entry.payload(passed + index)) else VmValue.None
 		else if index < MembersSlot
 			index <= ValueSlot then instance else VmValue.None
 		else
@@ -154,13 +148,13 @@ Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(InstructionEntry.Invoke(0, ("T", "A", "N", "x", "y"), (1, 0), -1), Listed).Arguments.Last.text is "ab"
 	count = 5 + entry.payload(3)
 	flag = count + 1 + entry.payload(count)
-	instance = entry.payload(flag) is 1 then slots(base + entry.payload(flag + 1)) else slots(base + ThisSlot)
+	instance = entry.payload(flag) is 1 then slots(entry.payload(flag + 1)) else slots(ThisSlot)
 	argCount = entry.payload(count)
 	if argCount is 0
 		return Invocation(entry, List(VmValue), instance, depth + 1, flag + 1 + entry.payload(flag))
 	mutable arguments = List(Mutable(VmValue))
 	for argCount
-		arguments.Add(slots(base + entry.payload(count + 1 + index)))
+		arguments.Add(slots(entry.payload(count + 1 + index)))
 	Invocation(entry, arguments, instance, depth + 1, flag + 1 + entry.payload(flag))
 Trace(error VmValue, position Number, slots List(VmValue)) VmValue
 	Twice.Trace(VmValue.OfError("a"), 0, Listed).Traces.IndexOf("at Doubler.Twice in Doubler.strict:line") > 0
@@ -169,8 +163,7 @@ Trace(error VmValue, position Number, slots List(VmValue)) VmValue
 	traces = error.items(1).items
 	isShown = traces.Length < 2 and slots.Length > MembersSlot and owner is in machine.places
 	resolved = owner is in machine.sources then machine.sources(owner) else TypeSource.Resolve(owner, machine.folder)
-	sliceCount = (size > 0 then size else slots.Length) - MembersSlot
-	rest = isShown then slots.Slice(base + MembersSlot, sliceCount) else List(VmValue)
+	rest = isShown then slots.Slice(MembersSlot, slots.Length - MembersSlot) else List(VmValue)
 	bound = method.Slots.Length - 1
 	start = bound < 0 and isShown then machine.types(machine.places(owner)).members.Length else bound
 	trace = TraceEntry(method, owner, start).Trace(rest, resolved, method.instructions(position).line)
@@ -185,24 +178,22 @@ Loop(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Loop(InstructionEntry(InstructionType.LoopEnd, List(Text), -1), Stopping, 0) is Looping.Outside
 	Twice.Loop(MethodEntry.CountingLoop.instructions(1), Listed, 1).number is 1
 	if entry.kind is InstructionType.LoopEnd
-		isDone = -1 is in entry.payload and slots(base + FlagSlot).IsTrue is false
-		return Looping.EndLoop(slots(base + IndexSlot), slots(base + LoopSlot), isDone)
-	failed = Looping.Fail(slots(base + entry.payload(0)), Ending(entry, slots))
+		return Looping.EndLoop(slots(IndexSlot), slots(LoopSlot), -1 is in entry.payload and slots(FlagSlot).IsTrue is false)
+	failed = Looping.Fail(slots(entry.payload(0)), Ending(entry, slots))
 	if failed.kind is not TypeName.None
 		return Trace(failed, position, slots)
-	isOuter = slots(base + LoopSlot).kind is TypeName.None and slots(base + IndexSlot).kind is TypeName.None
-	restore = isOuter then Looping.Outside else VmValue(changing, 0, "", (slots(base + LoopSlot), slots(base + IndexSlot)))
-	Looping.Begun(restore, slots(base + entry.payload(0)), Ending(entry, slots), position)
+	isOuter = slots(LoopSlot).kind is TypeName.None and slots(IndexSlot).kind is TypeName.None
+	restore = isOuter then Looping.Outside else VmValue(changing, 0, "", (slots(LoopSlot), slots(IndexSlot)))
+	Looping.Begun(restore, slots(entry.payload(0)), Ending(entry, slots), position)
 Enter(entry InstructionEntry, slots List(VmValue), position Number) Number
 	Twice.Enter(InstructionEntry.LoopBegin(2, -1), Listed, 0) is 4
 	Twice.Enter(MethodEntry.CountingLoop.instructions(0), Listed, 0) is 1
 	Twice.Enter(InstructionEntry.LoopBegin(2, -1), Broken, 0) is Twice.method.instructions.Length
 	Twice.Finish(Listed).Index(VmValue.OfNumber(42)) is ResultSlot
 	Twice.Trace(VmValue(strictErrorWithValue, 0, "", (VmValue.Failed, Listed(5))), 0, Listed).items(0).Traces is not ""
-	if entry.kind is InstructionType.Return or Looping.IsFailed(slots(base + LoopSlot))
+	if entry.kind is InstructionType.Return or Looping.IsFailed(slots(LoopSlot))
 		return method.instructions.Length
-	isEmpty = Looping.IsEmpty(slots(base + entry.payload(0)), Ending(entry, slots))
-	isEmpty then method.LoopEndOf(position) + 1 else position + 1
+	Looping.IsEmpty(slots(entry.payload(0)), Ending(entry, slots)) then method.LoopEndOf(position) + 1 else position + 1
 Ending(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Ending(InstructionEntry.LoopBegin(6, 8), Listed).number is 5
 	Twice.Ending(InstructionEntry.LoopBegin(6, -1), Listed).kind is TypeName.None
@@ -210,21 +201,20 @@ Ending(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Next(InstructionEntry(InstructionType.LoopEnd, List(Text), 7), 9, Listed) is 8
 	Twice.Next(InstructionEntry(InstructionType.CheckError, List(Text), (0, 0)), 0, VmValue.Failed) > 1
 	Twice.Next(InstructionEntry.Jump(InstructionType.JumpEnd, 7), 1, (Listed(0), Listed(0), Listed(0), Listed(2))) is 2
-	entry.payload(1) is 1 then slots(base + entry.payload(2)) else VmValue.None
+	entry.payload(1) is 1 then slots(entry.payload(2)) else VmValue.None
 Build(entry InstructionEntry, slots List(VmValue)) VmValue
 	Frame(Machine.Pairing, Twice.method).Build(Resolver.Pairs.Construct(Resolver.Built), Listed).items.Last is Zero
 	Frame(Machine.Pairing, Twice.method).Other(Resolver.Pairs.Construct(Resolver.Built), Listed, 0).Length is 2
 	route = entry.payload.Last
 	source = entry.payload(-2)
-	start = Accessor(machine).Start(entry, source < 0 then VmValue.None else slots(base + source))
+	start = Accessor(machine).Start(entry, source < 0 then VmValue.None else slots(source))
 	mutable items = start.items
 	for start.items.Length
 		place = entry.payload(index)
 		if place >= 0
-			items(index) = slots(base + place)
+			items(index) = slots(place)
 		else if place < Rounding.Unset
-			argSlot = base + Rounding.Unset - 1 - place
-			items(index) = Accessor(machine).Round(route, index, slots(argSlot))
+			items(index) = Accessor(machine).Round(route, index, slots(Rounding.Unset - 1 - place))
 	VmValue(entry.texts.First, 0, start.text, items)
 Pair(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Pair(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), Listed).items(2).number is 1
@@ -233,19 +223,19 @@ Pair(entry InstructionEntry, slots List(VmValue)) VmValue
 	Frame(Machine(Doubling, deadline = 0.000001), Twice.method).Finish(Listed)(ResultSlot).items.First.text is "Timeout"
 	mutable items = List(Mutable(VmValue))
 	for entry.payload
-		items.Add(value < 0 then VmValue.None else slots(base + value))
+		items.Add(value < 0 then VmValue.None else slots(value))
 	VmValue(changing, 0, "", items)
 Other(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Value(InstructionEntry.Return(8), 0, Listed).number is 5
 	if entry.kind < InstructionType.BinaryOperatorsSeparator
 		place = entry.payload.Length - 2
-		right = place > 2 then PayloadDecoder(entry).Cache(place, machine.prototypes) else slots(base + entry.payload(2))
-		result = Operations.Result(entry.kind, slots(base + entry.payload(1)), right)
+		right = place > 2 then PayloadDecoder(entry).Cache(place, machine.prototypes) else slots(entry.payload(2))
+		result = Operations.Result(entry.kind, slots(entry.payload(1)), right)
 		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
 	if entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd
 		return Loop(entry, slots, position)
 	if entry.kind is InstructionType.CheckError
-		return ErrorCheck(entry).Value(slots(base + entry.payload(0)), slots(base + entry.Target), value, position)
+		return ErrorCheck(entry).Value(slots(entry.payload(0)), slots(entry.Target), value, position)
 	Change(entry, slots)
 Change(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Change(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed).Length is 3
@@ -255,10 +245,9 @@ Change(entry InstructionEntry, slots List(VmValue)) VmValue
 	if entry.kind is InstructionType.ConstructValueType
 		return Build(entry, slots)
 	if entry.kind is InstructionType.InvokeWriteToList
-		return VmValue.OfList(slots(base + entry.payload(1)).items + slots(base + entry.payload(0)))
+		return VmValue.OfList(slots(entry.payload(1)).items + slots(entry.payload(0)))
 	if entry.kind is InstructionType.InvokeRemove
-		removed = VmValue.OfList(List(VmValue) + slots(base + entry.payload(0)))
-		return Operations.Remove(slots(base + entry.payload(1)), removed)
+		return Operations.Remove(slots(entry.payload(1)), VmValue.OfList(List(VmValue) + slots(entry.payload(0))))
 	if entry.kind is InstructionType.Print
-		machine.Log(entry.texts(0) + (entry.payload(1) is 1 then slots(base + entry.payload(2)) to Text else ""))
+		machine.Log(entry.texts(0) + (entry.payload(1) is 1 then slots(entry.payload(2)) to Text else ""))
 	VmValue.None
