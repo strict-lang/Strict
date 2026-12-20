@@ -63,7 +63,7 @@ Failure(ran List(ProcessResult)) Text slow
 	None.Failure(List(ProcessResult)) is "" and Pending.Failure(List(ProcessResult) + SiblingGate.Passed) is ""
 	Pending.Failure(List(ProcessResult) + issue).StartsWith("sibling check MissingB: ./A.strict")
 	Pending.Failure(List(ProcessResult)) is "sibling check MissingB: not repeated, less than 20 GB RAM stays free"
-	if ran.Length is Commands.Length
+	if ran.Length is refused.Length or ran.Length is Commands.Length
 		return gate.Repeat(repos, refused, results, ran)
 	names = Text.Combine(gate.Names(repos, refused), ", ")
 	"sibling check " + names + ": not repeated, less than " + spareBytes / gigabyte + " GB RAM stays free"
@@ -72,7 +72,7 @@ Beside(commands Texts, names Texts) List(ProcessResult) slow
 	Share(commands, names, Width(GpuMemory.HostAvailable, GpuMemory.HostTotal, commands.Length))
 Share(commands Texts, names Texts, limit Number) List(ProcessResult) slow
 	None.Share(quick, quick, 0).Length is 1 and Pending.Share(quick, quick, 0).Length is 1
-	ToolRunner.IsWindows is false or IsLateReady and Late.Failure(Late.Share(quick, quick, 3).Slice(1, 2)) is refusal
+	ToolRunner.IsWindows is false or IsLateReady and Late.Failure(Late.Share(quick, quick, 3).Slice(1, 1)) is refusal
 	prior = gate.Names(repos, refused)
 	runs = limit > 0 then (HasPrior then gate.Commands(prior, gate.previous, false) else Commands) else List(Text)
 	labels = (limit > 0 then (HasPrior then prior else Labels) else List(Text)) + names

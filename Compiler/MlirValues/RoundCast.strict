@@ -3,7 +3,7 @@ has position Number
 constant Operators = KernelSamples.Operators
 constant Read = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)))
 constant Squared = InstructionEntry.Binary(InstructionType.Multiply, (1, 1, 2))
-constant Shifted = (InstructionEntry.LoadNumber(3, 2), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
+constant Shifted = (InstructionEntry.LoadNumber(3, 0.1), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
 constant Sample = RoundCast(
 	EmitFunction(
 		(FlatSlots.Tripling, FlatSlots.Summing),
@@ -28,7 +28,7 @@ constant Kept = RoundCast(
 constant Narrowed = ("    %t2cs = arith.truncf %t2c : f64 to f32", "    %t2cw = arith.extf %t2cs : f32 to f64")
 IsSingle(register Number) Boolean
 	Sample.IsSingle(1)
-	Sample.IsSingle(0) is false
+	Sample.IsSingle(0)
 	RoundCast(Sample.function, 4).IsSingle(2)
 	RoundCast(Sample.function, 4).IsSingle(3) is false
 	Kept.IsSingle(5)

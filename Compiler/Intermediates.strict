@@ -117,7 +117,7 @@ Uncheck(executable Text, target Text, isFull = false) SiblingRerun slow
 	changed = Changes(executable)
 	if changed.Length is 0 and isFull is false
 		return SiblingRerun.None
-	checks = changed.Length is 0 then List(Text) else Checks(changed, isFull)
+	checks = Checks(changed, isFull)
 	GateChecks(target, executable, isFull).UncheckChecks(checks)
 Checking(checks Texts) Text
 	Intermediates.Checking(("check A", "test B native")) is "Checking the new executable: check A, test B native"
