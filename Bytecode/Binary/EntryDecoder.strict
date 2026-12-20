@@ -19,16 +19,26 @@ Type TypeEntry
 	Hello.Type is TypeEntry.HelloLogger
 	EntryDecoder.Of(TypeEntry.Scaling.Bytes).Type is TypeEntry.Scaling
 	EntryDecoder.Of(TypeEntry.Converting.Bytes).Type is TypeEntry.Converting
+	EntryDecoder(List(Number), List(Text)).Type.Name is ""
+	if stream.Length < 2
+		return TypeEntry("", List(MemberEntry), List(MethodEntry))
 	start = 1 + stream(0)
+	if start >= stream.Length or stream(start) < 0 or stream(start) >= names.Length
+		return TypeEntry("", List(MemberEntry), List(MethodEntry))
 	TypeEntry(names(stream(start)), Members(start + 1), Methods(After(start + 1)))
 Select(name Text, asked Texts) TypeEntry
 	Hello.Select("A", List(Text) + "Run").Name is "A"
 	Hello.Select("A", List(Text) + "Run").methods.Length is 1
 	Hello.Select("A", List(Text)).methods.Length is 0
 	Hello.Select("A", List(Text) + "Missing").Name is ""
-	start = 1 + stream(0)
-	methods = SelectedMethods(After(start + 1), asked)
+	EntryDecoder(List(Number), List(Text)).Select("A", List(Text) + "Run").Name is ""
 	empty = TypeEntry("", List(MemberEntry), List(MethodEntry))
+	if stream.Length < 2
+		return empty
+	start = 1 + stream(0)
+	if start >= stream.Length
+		return empty
+	methods = SelectedMethods(After(start + 1), asked)
 	HasAll(methods, asked) then TypeEntry(name, Members(start + 1), methods) else empty
 Has(method Text) Boolean
 	Hello.Has("Run") and Hello.Has("Missing") is false
@@ -105,8 +115,13 @@ Instructions(start Number) List(InstructionEntry)
 		Instruction(value)
 Starts(start Number) Numbers
 	EntryDecoder((2, 1, 7, 2, 8, 9), List(Text)).Starts(0) is (2, 4)
+	EntryDecoder(List(Number), List(Text)).Starts(0).Length is 0
+	if start < 0 or start >= stream.Length
+		return List(Number)
 	mutable position = start + 1
 	for stream(start)
+		if position >= stream.Length
+			return List(Number)
 		record = position + 1
 		position = record + stream(position)
 		record

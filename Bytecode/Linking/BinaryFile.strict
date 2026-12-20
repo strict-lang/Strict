@@ -85,7 +85,13 @@ Uncheck(paths Texts, stamps Dictionary(Text, Number), named NamedFiles) Texts
 Current(entries List(ZipEntry)) List(TypeEntry)
 	Probe.Current(Packing) is List(TypeEntry) + TypeEntry.HelloLogger
 	Probe.Current(Outdated).Length is 0
-	types = IsCurrent(entries) then Types(entries) else List(TypeEntry)
+	Probe.Save(Greeting) is not Error and File(Probe.Path).Write(File(Probe.Path).ReadBytes.Slice(0, 10)) is not Error and Probe.Current(Probe.Unpack(WholeFile(Probe.Path).SealedBytes)).Length is 0
+	Probe.Save(Greeting) is not Error and File(Probe.Path).Write(List(Byte) + Byte(99) + File(Probe.Path).ReadBytes.Slice(1, 20)) is not Error and Probe.Current(Probe.Unpack(WholeFile(Probe.Path).SealedBytes)).Length is 0
+	Probe.Current(Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text)))).Length is 0
+	Probe.Current(Packing + ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))).Length is 0
+	types = IsCurrent(entries) and entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension) then Types(entries) else List(TypeEntry)
+	if types.Length is 0
+		return List(TypeEntry)
 	for types
 		if value.Name is ""
 			return List(TypeEntry)
@@ -107,13 +113,18 @@ IsCurrent(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	Probe.IsCurrent(Outdated) is false
 	Probe.IsCurrent(List(ZipEntry)) is false
 	Probe.IsCurrent(Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text)))) is false
+	Probe.IsCurrent(List(ZipEntry) + ZipEntry(sources, List(Byte))) is false
 	if entries.Length is 0 or entries.First.Name is not sources
 		return false
 	header = EntryDecoder.Of(entries.First.content)
+	if header.stream.Length < 4
+		return false
 	start = 1 + header.stream(0)
 	complete = header.stream.Length is start + 2 + header.names.Length + 1
+	if complete is false
+		return false
 	stamped = BinarySources(Root(header.names)).Stamped(known)
-	isSameCompiler = complete and header.stream(start + 1) is BinarySources.CompilerStamp
+	isSameCompiler = header.stream(start + 1) is BinarySources.CompilerStamp
 	isSame = isSameCompiler and header.stream(start) is TypeEntry.FormatVersion
 	isOwn = isSame and stamped.IsListed(source) and stamped.Matches(header.stream, start + 2)
 	isOwn and header.stream.Last is BinarySources.Hash(source)

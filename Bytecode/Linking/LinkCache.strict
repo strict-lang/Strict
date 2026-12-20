@@ -38,12 +38,16 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 	if headerLength <= 0 or 4 + headerLength > bytes.Length
 		return Dictionary(Text, TypeEntry)
 	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
+	if decoder.stream.Length is 0
+		return Dictionary(Text, TypeEntry)
 	pos = 1 + decoder.stream(0)
+	if pos >= decoder.stream.Length
+		return Dictionary(Text, TypeEntry)
 	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
 	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
-	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length * 2 + meta(3)
+	if isSame is false or meta(2) is not files.Length or meta(3) < 0 or meta.Length < 4 + files.Length * 2 + meta(3)
 		return Dictionary(Text, TypeEntry)
-	if decoder.names.Slice(0, files.Length) is not files or isExact and meta.Slice(4, files.Length) is not stamps
+	if decoder.names.Length < files.Length + meta(3) or decoder.names.Slice(0, files.Length) is not files or isExact and meta.Slice(4, files.Length) is not stamps
 		return Dictionary(Text, TypeEntry)
 	stampsEnd = 4 + files.Length * 2
 	decoded = Decode(decoder.names.Slice(files.Length, meta(3)), meta.Slice(stampsEnd, meta(3)), bytes, 4 + headerLength)
@@ -56,11 +60,15 @@ Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text
 	constant pairBytes = (9, 9) + TypeEntry.HelloLogger.Bytes + TypeEntry.CharacterEntry.Bytes
 	constant pairLengths = (TypeEntry.HelloLogger.Bytes.Length, TypeEntry.CharacterEntry.Bytes.Length)
 	Sample.Decode(("Strict/Logger:", "Strict/Character:"), pairLengths, pairBytes, 2).Length is 2
-	if start + lengths.Sum > bytes.Length
+	if start < 0 or start + lengths.Sum > bytes.Length
 		return Dictionary(Text, TypeEntry)
 	decoded = LinkSignature.DecodeTypes(lengths, LinkSignature.Offsets(lengths, start), bytes)
+	if decoded.Length is not keys.Length
+		return Dictionary(Text, TypeEntry)
 	mutable result = Dictionary(Text, TypeEntry)
 	for keys
+		if decoded(index).Name is ""
+			return Dictionary(Text, TypeEntry)
 		result(value) = decoded(index)
 	result
 At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet = true) Dictionary(Text, TypeEntry) slow

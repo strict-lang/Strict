@@ -44,7 +44,7 @@ Sources(entries List(ZipEntry)) Texts
 Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
 	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
-	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
+	isCoded = parts.Length is 3 and entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
 	if isCoded is false or HomeFile(parts).IsCurrent(entries, stamps) is false
 		return BinaryLinks.Unknown
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)

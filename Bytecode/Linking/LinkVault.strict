@@ -16,8 +16,17 @@ Get(key Text) TypeEntry
 	Sample.Get(loggerKey).Name is "HelloLogger"
 	Sample.Get("Strict/Missing:").Name is ""
 	LinkVault(Sample, owned = LinkSignature.MarkOwned(List(Text) + "Text")).Get(loggerKey).Name is ""
+	LinkVault(Sample, offsets = Dictionary((loggerKey, 999))).Get(loggerKey).Name is ""
+	empty = TypeEntry("", List(MemberEntry), List(MethodEntry))
 	if key is not in offsets
-		return TypeEntry("", List(MemberEntry), List(MethodEntry))
-	entry = LinkSignature.DecodeTypes(List(Number) + lengths(key), List(Number) + offsets(key), bytes).First
-	isOk = PlacedNames(fullMap).IsFitting(entry.UsedTypes + entry.Name) and SharedLinks.IsOwnedEntry(entry, owned)
-	isOk then entry else TypeEntry("", List(MemberEntry), List(MethodEntry))
+		return empty
+	at = offsets(key)
+	size = lengths(key)
+	if at < 0 or size <= 0 or at + size > bytes.Length
+		return empty
+	decoded = LinkSignature.DecodeTypes(List(Number) + size, List(Number) + at, bytes)
+	if decoded.Length is 0
+		return empty
+	entry = decoded.First
+	isOk = entry.Name is not "" and PlacedNames(fullMap).IsFitting(entry.UsedTypes + entry.Name) and SharedLinks.IsOwnedEntry(entry, owned)
+	isOk then entry else empty
