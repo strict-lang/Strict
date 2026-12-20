@@ -1,6 +1,6 @@
 has logger
 constant ToolSeconds = 200
-constant cellTests = 114
+constant cellTests = 135
 constant Owned = "mutable items Numbers\nmutable pot Inner\nmutable count Number\nconstant Start = Owner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
 constant Filling = "Fill(length Number, first Number) Numbers\n\tOwner.Fill(2, 7) is (7, 1)\n\tfor length\n\t\tindex is 0 then first else 1\n"
 constant Same = "Same Owner\n\tOwner.Start.Same.items(0) is 1\n\tvalue\nChange(amount Number)\n\tOwner.Start.items(0) is 1\n\titems(0) = amount\n"
@@ -8,7 +8,9 @@ constant Writing = ("items(0) = amount", "items = Fill(40, amount)", "items = Li
 constant Nesting = ("pot = Inner(Fill(40, amount))", "pot.Put(amount)", "if amount > 0\n\t\titems(0) = amount")
 constant Reads = ("items(0)", "items(0)", "items(0)", "items(0)", "pot.items(0)", "pot.items(0)", "items(0)")
 constant Inner = "mutable items Numbers\nPut(amount Number)\n\tInner((1, 2)).items.Length is 2\n\titems(0) = amount\n"
+constant Small = "mutable a Number\nmutable b Number\nSetA(next Number)\n\tSmall(1, 2).a is 1\n\ta = next\n"
 constant Box = "has owner Owner\nFirst Number\n\tBox(Owner.Start).First is 1\n\towner.items(0)\n"
+constant SmallBox = "mutable small Small\nFirst Number\n\tSmallBox(Small(1, 2)).First is 1\n\tsmall.a\nChange(next Number)\n\tSmallBox(Small(1, 2)).First is 1\n\tsmall = Small(next, small.b)\n"
 constant Make = "Make Owner\n\tCells.Make.count is 0\n\tOwner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
 constant Churn = "Churn Text\n\tCells.Churn is \"\"\n\tOwner.Fill(40, 900).Length is 40 then \"\" else \"x\"\n"
 constant Opening = "\tmutable owner = Make\n\tmutable log = \"\"\n\tfor 4\n"
@@ -36,7 +38,9 @@ Run Number
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	File(folder + "/Inner.strict").Write(Inner)
+	File(folder + "/Small.strict").Write(Small)
 	File(folder + "/Box.strict").Write(Box)
+	File(folder + "/SmallBox.strict").Write(SmallBox)
 	File(folder + "/Owner.strict").Write(Owned + Filling + Same + Methods(Writing + Nesting))
 	File(folder + "/Cells.strict").Write(Make + Churn + Cells(Reads.Length))
 	result = Check(folder)
@@ -59,8 +63,11 @@ Single Text
 	Single.StartsWith("ShowNUM(owner Owner) Number")
 	"PassedNUM(given Owner) Text" is in Single
 	constant show = "ShowNUM(owner Owner) Number\n\tCells.ShowNUM(Make) is 1\n\towner.READ\n"
+	handedList = Cell("HandedList", "1 9", "\titems = (1, 2)\n\tmutable pot = Inner(items)\n\tpot.Put(9)\n\titems(0) + \" \" + pot.items(0)\n")
+	handedSmall = Cell("HandedSmall", "1 9", "\tsmall = Small(1, 2)\n\tmutable box = SmallBox(small)\n\tbox.Change(9)\n\tsmall.a + \" \" + box.small.a\n")
+	twoFromOne = Cell("TwoFromOne", "1 9 1", "\titems = (1, 2)\n\tmutable first = Inner(items)\n\tsecond = Inner(items)\n\tfirst.Put(9)\n\titems(0) + \" \" + first.items(0) + \" \" + second.items(0)\n")
 	returned = Cell("Returned", "1 ", "\tLastNUM.READ + Churn + \" \"\n")
-	show + Last + "PassedNUM(given Owner) Text\n" + Passed + returned + Cell("Looped", "11151617", Looping + Looped)
+	show + Last + "PassedNUM(given Owner) Text\n" + Passed + returned + handedList + handedSmall + twoFromOne + Cell("Looped", "11151617", Looping + Looped)
 Repeat Text
 	Repeat.Split("Text\n").Length is 12
 	mutable text = Cell("Kept", calledResults(0), Listing + Kept + Reading)
