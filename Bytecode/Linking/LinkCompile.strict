@@ -83,7 +83,7 @@ Prepare(type Text, methods Texts) Texts slow
 Problem(path Text) Text slow
 	Sample.Problem("./Any.strict") is "" and Sample.Problem("./Any.strict") is ""
 	constant kind = "problem"
-	if path.StartsWith(TypeSource.Root + "/")
+	if path.StartsWith(TypeSource.Root + "/") and path.IndexOf("obj/output/") < 0
 		return ""
 	kept = Memo.Texts(path, kind)
 	(kept.Length > 0 then kept else Memo.Keep(path, kind, FileCompiler.Problems(List(Text) + path))).First

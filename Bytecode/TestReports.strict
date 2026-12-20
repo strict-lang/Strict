@@ -88,7 +88,7 @@ Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 Near(kind Text, ordinal Number) MethodEntry slow
 	nearNumbers.Name is "$TestsNear0" and nearNumbers.returnType is "Strict/Boolean"
 	nearNumbers.parameters.Last.Name is Expected and nearText.IndexOf("Strict/Unknown, ") is -1
-	Erring.Near("Number", 0).instructions(12).payload is InstructionEntry.LoadAnyError(5).payload
+	Erring.Near("Number", 0).instructions(1).payload is InstructionEntry.LoadAnyError(1).payload
 	values = Neutral
 	tested = ErrorCodegen.Tested
 	declared = CodeBlock.Empty.Declare(tested, kind).Declare(Expected, kind)

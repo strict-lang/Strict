@@ -10,7 +10,7 @@ constant Sample = LinkCalls(
 constant namingFile = "./obj/output/NamingTrial.strict"
 constant naming = "Strict/obj/output/NamingTrial"
 constant arenaTrial = "Strict/Examples/Worlds/Arena/Trial"
-constant Naming = Linker(Linker.Sample, Sourced = BinarySources(InferenceOrder.Trials + namingFile + "./Logger.strict"))
+constant Naming = Linker(Linker.Sample, main = TypeCodegen(Linker.Sample.main, packages = Dictionary(("Trial", arenaTrial))), Sourced = BinarySources(InferenceOrder.Trials + namingFile + "./Logger.strict"))
 constant anyMap = Dictionary(("Strict/Any", "./Any.strict"))
 OfHost(base Linker, host FileCompiler, chosen Texts) Linker
 	constant hosted = LinkCalls.OfHost(Linker.Hello, FileCompiler(isChecked = true), FileCompiler.Logging)
@@ -30,10 +30,11 @@ Prepare(linker Linker, entries List(TypeEntry), signatures Texts) Linker
 	names = FullNames(linker, sources)
 	mapped = MapPaths(names, sources)
 	hasRun = entries.Length is 1 and "Run" is in FrontProfile.Names(entries.First.methods)
-	isCold = (linker.Known.Length is 0 and linker.vault.Keys.Length is 0 or hasRun and linker.Known.Length * 3 < sources.Length) and entries.Length is 1
-	ready = isCold and signatures.Length is 0 and sources.Length >= InferenceDisk.MinimumFiles
-	built = ready then BuildCold(linker, sources, names, mapped) else LinkCalls(mapped, isChecked = linker.calls.isChecked)
-	Linker(linker, calls = built)
+	hasKnown = linker.Known.Length is 0 and linker.vault.Keys.Length is 0
+	isCold = entries.Length is 1 and (hasKnown or hasRun and linker.Known.Length * 3 < sources.Length)
+	if isCold and signatures.Length is 0 and sources.Length >= InferenceDisk.MinimumFiles
+		return Linker(linker, calls = BuildCold(linker, sources, names, mapped))
+	Linker(linker, calls = LinkCalls(mapped, isChecked = linker.calls.isChecked))
 FullNames(linker Linker, sources Texts) Texts
 	LinkCalls.FullNames(Linker.Hello, List(Text) + "./Logger.strict") is ("Strict/Logger")
 	isSame = linker.main.typeNames.Length is sources.Length
