@@ -75,7 +75,7 @@ Single Text
 	loopedSmall = Cell("LoopedSmall", "12", "\tmutable box = SmallBox(Small(1, 2))\n\tfor 3\n\t\tbox.Change(10 + index)\n\tbox.small.a to Text\n")
 	listedSmall = Cell("ListedSmall", "1 9", "\tmutable boxes = (SmallBox(Small(1, 2)), SmallBox(Small(3, 4)))\n\tmutable item = boxes(1)\n\titem.Change(9)\n\tboxes(1) = item\n\tboxes(0).small.a + \" \" + boxes(1).small.a\n")
 	singleSmall = Cell("SingleSmall", "0.30000001192092896", "\tmutable box = Small32Box(Small32(1, 2))\n\tbox.Change(0.30000000000000004)\n\tbox.small.a to Text\n")
-	nestedSmall = Cell("NestedSmall", "9", "\tmutable outer = OuterBox(SmallBox(Small(1, 2)))\n\touter.Change(9)\n\touter.box.small.a to Text\n")
+	nestedSmall = Cell("NestedSmall", "9", "\tmutable wrap = OuterBox(SmallBox(Small(1, 2)))\n\twrap.Change(9)\n\twrap.box.small.a to Text\n")
 	returned = Cell("Returned", "1 ", "\tLastNUM.READ + Churn + \" \"\n")
 	show + Last + "PassedNUM(given Owner) Text\n" + Passed + returned + handedList + handedSmall + twoFromOne + loopedSmall + listedSmall + singleSmall + nestedSmall + Cell("Looped", "11151617", Looping + Looped)
 Repeat Text
