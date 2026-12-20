@@ -1,6 +1,3 @@
-has llvmPath = llvmClang
-has msysPath = MsysClang
-has cacheFolder = ""
 constant Folder = "/obj"
 constant Name = "/windows-link"
 constant gnu = "gnu"
@@ -29,23 +26,26 @@ constant gnuPolicy = " -Wl,--thinlto-cache-policy="
 constant IsGnu = WindowsLink.IsMsvcMissing
 IsMsvcMissing Boolean slow
 	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
+	IsMsvcMissingFor(llvmClang, TypeSource.Root + Folder)
+IsMsvcMissingFor(llvmPath Text, folder Text) Boolean slow
 	Directory.Create(msvcDir) is not Error and File(msvcDir + Name).Write(msvc) is not Error
 	Directory.Create(gnuDir) is not Error and File(gnuDir + Name).Write(gnu) is not Error
 	File(fakeLlvm).Write("x") is not Error
-	Platform.Current is not Platform.Windows or WindowsLink(fakeLlvm, "", msvcDir).IsMsvcMissing is false
-	Platform.Current is not Platform.Windows or WindowsLink(fakeLlvm, "", gnuDir).IsMsvcMissing
-	Platform.Current is not Platform.Windows or WindowsLink(noLlvm, "", msvcDir).IsMsvcMissing
-	Platform.Current is not Platform.Windows or WindowsLink(noLlvm, "", gnuDir).IsMsvcMissing
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, msvcDir) is false
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, gnuDir)
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(noLlvm, msvcDir)
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(noLlvm, gnuDir)
 	if Platform.Current is not Platform.Windows
 		return false
 	if File(llvmPath).Exists is false
 		return true
-	folder = cacheFolder is "" then TypeSource.Root + Folder else cacheFolder
 	kept = Keep(folder + Name)
 	(kept is "" then Probe(folder) else kept) is gnu
 Mode Text slow
-	Platform.Current is not Platform.Windows or WindowsLink(fakeLlvm, "", msvcDir).Mode is msvc
-	Platform.Current is not Platform.Windows then "" else (IsMsvcMissing then gnu else msvc)
+	Platform.Current is not Platform.Windows or WindowsLink.ModeFor(fakeLlvm, msvcDir) is msvc
+	ModeFor(llvmClang, TypeSource.Root + Folder)
+ModeFor(llvmPath Text, folder Text) Text slow
+	Platform.Current is not Platform.Windows then "" else (IsMsvcMissingFor(llvmPath, folder) then gnu else msvc)
 Keep(path Text) Text slow
 	WindowsLink.Keep("obj/output/missing-link") is ""
 	File("obj/output/gnu-link").Write("gnu\n") is not Error and WindowsLink.Keep("obj/output/gnu-link") is gnu
@@ -82,7 +82,7 @@ Probe(folder Text) Text native
 	judged
 Ensure Text
 	WindowsLink.Ensure is ""
-	if Platform.Current is not Platform.Windows or IsGnu is false or File(msysPath).Exists
+	if Platform.Current is not Platform.Windows or IsGnu is false or File(MsysClang).Exists
 		return ""
 	if File(pacman).Exists is false
 		return "clang failed: msys2 is missing, so the ucrt64 clang cannot be installed"
