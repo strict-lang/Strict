@@ -13,14 +13,15 @@ constant Changing = InlineSplice(
 	MethodEntry(
 		"Next",
 		List(MemberEntry),
-		"Strict/Number",
+		"None",
 		(
 			InstructionEntry.LoadNumber(0, 1),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "small"),
 			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, ChangedInstance.Name),
-			InstructionEntry.Return(0)
+			InstructionEntry.Return(1)
 		)
 	),
-	InstructionEntry.Invoke(4, ("Strict/R", "Next", "Strict/Number"), List(Number), 3),
+	InstructionEntry.Invoke(4, ("Strict/R", "Next", "None"), List(Number), 3),
 	4,
 	"",
 	List(Text)
@@ -46,7 +47,8 @@ Spliced List(InstructionEntry)
 	Sample.Spliced.Length is 3
 	Sample.Spliced(2).texts.First is "inline2_elements"
 	Changing.Spliced.Last is InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "inline4_changed_instance")
-	returned = callee.instructions.Last.payload(0) + base
+	Changing.Spliced(1) is InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "inline4_small")
+	returned = IsChanging and callee.declaredType is "None" then -1 else callee.instructions.Last.payload(0) + base
 	mutable result = Prologue
 	for callee.instructions
 		if index < callee.instructions.Length - (IsChecked then 2 else 1)
