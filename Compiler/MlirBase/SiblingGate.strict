@@ -82,7 +82,8 @@ Refuse(repos Texts, results List(ProcessResult)) Numbers slow
 	Missing.Refuse(two, failing) is (1) and Missing.Refuse(alone, Passed).Length is 0
 	for results
 		issues = SiblingIssues(Folder(repos(index)), IssuesOf(OutputOf(value)))
-		if issues.IsRefused(value.exitCode) and IsCovered(issues, SiblingBaseline(issues.folder).Known(previous)) is false
+		covered = IsCovered(issues, SiblingBaseline(issues.folder).Known(previous))
+		if issues.DirtySources.Length is 0 and issues.IsRefused(value.exitCode) and covered is false
 			index
 NewFailures(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Numbers slow
 	Missing.NewFailures(two, 1, failing, Passed) is (1)

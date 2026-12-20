@@ -66,11 +66,12 @@ Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 		return ErrorCheck(entry).After(position, slots(entry.Target), method)
 	if entry.kind is InstructionType.LoopEnd
 		return Looping.Next(slots(IndexSlot), position, entry.payload.Last)
-	if entry.kind > InstructionType.JumpToIdIfTrue
+	if entry.kind is InstructionType.CheckError
 		return ErrorCheck(entry).Next(position, slots(entry.payload(0)), method.instructions.Length)
 	if entry.kind <= InstructionType.LoopBegin
 		return Enter(entry, slots, position)
-	ErrorCheck(entry).Jump(position, slots(FlagSlot).IsTrue)
+	jump = entry.kind <= InstructionType.JumpToIdIfTrue
+	jump then ErrorCheck(entry).Jump(position, slots(FlagSlot).IsTrue) else position + 1
 Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Store(Twice.method.instructions(0), Listed, 0).number is 21
 	Twice.Store(InstructionEntry(InstructionType.StoreRegisterToVariable, "a", (6, 8)), Listed, 0).number is 1

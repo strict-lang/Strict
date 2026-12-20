@@ -114,8 +114,8 @@ BaseOnly(discovered Texts, skip = "") Texts
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
-	File("obj/ScriptTypes/Columns.strict").Write(columned) is not Error
-	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 0
+	File("obj/ScriptTypesBase/Columns.strict").Write(columned) is not Error
+	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypesBase/Scratch.strict").code is 0
 	currentFolder = Directory.Current
 	place = ScriptPlace.Of(skip, lines)
 	if IsFresh(currentRoot, currentFolder) and place.IsFit(scope, files) and Mentions(lines).Missing(files).Length is 0
@@ -199,7 +199,7 @@ Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) Scr
 	built.code > 0 then built else ScriptCache(built, code = isCompleted then 0 else 1)
 IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false
-	Sample.IsValidated(Emptied, Sample.MergedInference(Emptied), Logger, "obj/Scratch.strict") is false
+	Sample.IsValidated(Emptied, Sample.MergedInference(Emptied), Logger, "obj/ScriptTypesVal/Scratch.strict") is false
 	broken = FileCompiler.Unparsable(lines)
 	if broken >= 0
 		logger.Log(ResolveCheck.Locate(location, broken + 1, FileCheck.Problem(lines, broken)))
@@ -212,8 +212,8 @@ IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripte
 RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache native
 	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(columned) is not Error
 	Empty.RanLines(Doubled, List(VmValue), ".", Logger, Directory.Temporary + "/ScriptTypes/Scratch.strict").code is 0
-	File("obj/ScriptTypes/Misjudged.strict").Write(Wrong) is not Error
-	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 1
+	File("obj/ScriptTypesRun/Misjudged.strict").Write(Wrong) is not Error
+	Empty.RanLines(judging, List(VmValue), ".", Logger, "./obj/ScriptTypesRun/Scratch.strict").code is 1
 	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
 	Empty.RanLines(ownParts, List(VmValue), ".", Logger, "./obj/ScriptTypes/parts.strict").code is 0
 	File(valuedFile).Write(valued) is not Error and File(askingFile).Write(asking) is not Error

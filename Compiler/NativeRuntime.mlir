@@ -28074,6 +28074,7 @@
     %most = arith.constant 9223372036854775807 : i64
     %none = arith.constant 0 : i64
     %released = func.call @strict_gpu_trim(%most, %none, %full) : (i64, i64, i1) -> i64
+    func.call @strict_gpu_unpin_spare() : () -> ()
     func.call @strict_gpu_web_trim() : () -> ()
     %result = arith.uitofp %released : i64 to f64
     return %result : f64
@@ -30271,6 +30272,8 @@
     func.call @strict_gpu_unbounce(%bounced) : (!llvm.ptr) -> ()
     %tuned = llvm.mlir.addressof @strict_gpu_tuned_bounced : !llvm.ptr
     func.call @strict_gpu_unbounce(%tuned) : (!llvm.ptr) -> ()
+    %staged = llvm.mlir.addressof @strict_gpu_staged : !llvm.ptr
+    func.call @strict_gpu_unbounce(%staged) : (!llvm.ptr) -> ()
     return
   }
   func.func private @strict_gpu_unbounce(%bounced: !llvm.ptr) {
