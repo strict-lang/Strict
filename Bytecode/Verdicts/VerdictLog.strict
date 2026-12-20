@@ -7,7 +7,6 @@ constant shifted = TypeEntry(TypeEntry.HelloLogger, methods = List(MethodEntry) 
 constant moved = InstructionEntry(MethodEntry.PrintHi, line = 9)
 constant separator = "\t"
 constant assigned = "="
-constant Switch = "obj/Verdicts.on"
 constant headLength = 5
 constant packed = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + FileUse.GiveLine)
 constant tested = Logging.cache.Pack(FileUse.Single.Header, List(TypeEntry) + BinaryLinks.Tested, List(Text) + FileUse.GiveLine)
@@ -19,9 +18,9 @@ constant unknownHash = "0"
 constant Deciding = VerdictLog(Logging, isDeciding = true)
 constant spare = "Give Number\n	1\nSpare Number\n	"
 Of(source Text) VerdictLog
-	VerdictLog.Of("./Any.strict").isLogging is File(Switch).Exists
-	isOn = File(Switch).Exists
-	VerdictLog(BinaryFile(FileCompiler.Normalize(source)), isOn, isOn and File(Switch).Length > 1)
+	VerdictLog.Of("./Any.strict").isLogging
+	isFull = BuildOutput.GateSuffix is not "" or Process.Variable("STRICT_ALL_TESTS") is "1"
+	VerdictLog(BinaryFile(FileCompiler.Normalize(source)), true, isFull is false)
 Path Text
 	Logging.Path.EndsWith("/UseMain.used")
 	cache.Path.Replace(".strictbinary", ".used")
