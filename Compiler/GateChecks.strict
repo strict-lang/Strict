@@ -18,6 +18,7 @@ constant Slow = "Skipped checking the new strict on this machine ("
 constant slowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
+constant fullLimit = coreCount >= 16 then 8 else 4
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
 Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
 	Missing.Judge(List(ProcessResult) + passed, SiblingRerun.None) is ""
@@ -39,10 +40,10 @@ UncheckChecks(checks Texts) SiblingRerun slow
 	if checks.Length + repos.Length > 0
 		logger.Log(Intermediates.Checking(checks))
 	if (isFull then repos.Length > 0 and heavyCheck is in checks else compilerCheck is in checks) is false
-		return RunWave(checks, repos, isFull then 4 else 0)
+		return RunWave(checks, repos, isFull then fullLimit else 0)
 	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
 	later = checks - Intermediates.Thorough - Intermediates.Guarded - dependencyChecks
-	both = deps.Failed is "" then RunWave(checks - dependencyChecks - later, repos, isFull then 4 else 0) else deps
+	both = deps.Failed is "" then RunWave(checks - dependencyChecks - later, repos, isFull then fullLimit else 0) else deps
 	after = both.Failed is "" then RunWave(later, List(Text)) else both
 	after.Failed is "" then both else after
 RunWave(active Texts, repos Texts, limit = 0) SiblingRerun slow
