@@ -122,6 +122,7 @@ OverlapRest(rest Texts) Text slow
 	if isFull is false
 		return ""
 	repos = Siblings.Existing
+	Siblings.Open(repos)
 	fixpoint = Fixpoint(previous, target, true)
 	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
 	stageLabels = fixpoint.IsProven then List(Text) else List(Text) + "Second stage"
