@@ -160,8 +160,7 @@ Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
 	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
 	quoted = "\"" + target + "\" " + command
-	thread = command is "test Compiler native" then "STRICT_THREADS=6" else ""
-	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else thread)
+	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
 		return "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
 	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= "

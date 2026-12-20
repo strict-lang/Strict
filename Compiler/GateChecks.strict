@@ -4,7 +4,7 @@ has isFull = false
 constant siblingSeconds = 1800
 constant Quick = ("Compiler/Checks/CheckBootstrap", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Rotated = ("Compiler/Checks/CheckReplace", "Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale", "Compiler/Checks/CheckPaths", "Compiler/Checks/CheckDeadline")
-constant Programs = Quick + ("Compiler/Checks/CheckWeb", "Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer", "Compiler/Checks/CheckBrokenRun") + Rotated
+constant Programs = Quick + ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/CheckWeb") + Rotated
 constant Missing = GateChecks("no.exe")
 constant heavyCheck = "test Compiler native"
 constant compilerCheck = "check Compiler"
@@ -126,24 +126,10 @@ OverlapRest(rest Texts) Text slow
 	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
 	stageLabels = fixpoint.IsProven then List(Text) else List(Text) + "Second stage"
 	end = Intermediates.IsWindows then Commands else List(Text)
-	first = rest.Slice(0, 1)
-	tail = rest.Length > 1 then rest.Slice(1, rest.Length - 1) else List(Text)
-	front = Intermediates.Commands(target, first) + Siblings.Commands(repos, target)
-	commands = front + Intermediates.Commands(target, tail) + staged + end
-	results = ToolRunner(Intermediates.Shell).Waves(
-		commands,
-		SiblingRerun.CommandBytes,
-		first + repos + tail + stageLabels + (Intermediates.IsWindows then Chosen else List(Text)),
-		SiblingRerun.None.Limit(commands.Length, fullLimit)
-	)
-	JudgeBoth(
-		repos,
-		rest,
-		results.Slice(first.Length, repos.Length) + results.Slice(0, first.Length) + results.Slice(
-			first.Length + repos.Length,
-			results.Length - first.Length - repos.Length
-		)
-	)
+	commands = Siblings.Commands(repos, target) + Intermediates.Commands(target, rest) + staged + end
+	labels = repos + rest + stageLabels + (Intermediates.IsWindows then Chosen else List(Text))
+	limit = SiblingRerun.None.Limit(commands.Length, fullLimit)
+	JudgeBoth(repos, rest, ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, labels, limit))
 JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
 	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
