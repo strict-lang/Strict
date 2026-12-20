@@ -143,6 +143,7 @@ What to measure
 - Speed beats a smaller file from about 5% on: gains get smaller now and stack up. Below that is noise. A semantics fix that matches the README still lands. Write its measured cost in `performance.md` in that change. A blow-up of about 10x is the Speed rule.
 - Benchmark `Release/<Platform>`. A plain `strict build`, the VM and test executables keep debug checks. A check that costs more than about 1% stays out of release. An error in a release build still surfaces.
 - Do not time a step by waiting on the GPU. Queue the next step. Read a stamp when it is done.
+- Run `nsys` only through `Compiler/NsysProfile.ps1` so the `nsys` and `QdstrmImporter` processes it starts and its temp `nsys-report-*` files are always cleaned up by exact ID/name.
 - A build cache key holds every input of the code that made the output: the strict that ran it (the source hashes recorded at its build, not the tree's file times), the settings (`STRICT_GPU`, `STRICT_LINK_CHECK`, `STRICT_LANES_CHECK`) and the format version. A stale key is a wrong binary that passes its tests; `STRICT_EMISSION_CHECK=1` and an A/B against the previous executable are the checks. Do not measure build speed while another session builds.
 
 Code that looks right and does something else
