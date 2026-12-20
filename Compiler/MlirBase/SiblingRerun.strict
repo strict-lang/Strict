@@ -28,7 +28,7 @@ constant changingRepo = "Strict/obj/output/ChangingGit"
 constant changingExe = "obj/output/ChangingSibling.cmd"
 constant changes = "obj/output/ChangingGit/Runs.txt"
 constant IsChangingReady = Directory.Create("obj/output/ChangingGit") is not Error and File(changingExe).Write("@echo run>>Runs.txt") is not Error and Process.RunTool("git", "init -q obj/output/ChangingGit").exitCode is 0
-constant Changing = SiblingRerun(SiblingGate(changingExe), List(Text) + changingRepo, List(ProcessResult) + late, List(Number) + 0, "", 0)
+constant Changing = SiblingRerun(SiblingGate(changingExe), List(Text) + changingRepo, List(ProcessResult) + late, List(Number) + 0, "", -1)
 constant refusal = "sibling check .: ./A.strict:line 3: X"
 Refusal(ran List(ProcessResult)) Text slow
 	None.Refusal(List(ProcessResult)) is ""
@@ -105,6 +105,8 @@ Announce(place Text)
 		logger.Log(ToolRunner(Shell).Rerunning(repos(value), results(value)).Replace(alone, place))
 HasRoom Boolean slow
 	None.HasRoom
+	if waitSeconds < 0
+		return true
 	started = Process.Elapsed
 	if IsShort(GpuMemory.HostAvailable, GpuMemory.HostTotal)
 		logger.Log("Waiting for free RAM to rerun " + Text.Combine(Labels, ", "))
