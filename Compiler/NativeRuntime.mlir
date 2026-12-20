@@ -9212,6 +9212,34 @@
     llvm.store %none, %endSlot : i64, !llvm.ptr
     return
   }
+  // the slot lies in the last rooted block and no pool job runs (it would pin the value): its write counts nothing
+  func.func private @strict_rc_in_rooted(%slot: !llvm.ptr) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %address = llvm.ptrtoint %slot : !llvm.ptr to i64
+    %startSlot = llvm.mlir.addressof @strict_rc_rooted_start : !llvm.ptr
+    %start = llvm.load %startSlot : !llvm.ptr -> i64
+    %endSlot = llvm.mlir.addressof @strict_rc_rooted_end : !llvm.ptr
+    %end = llvm.load %endSlot : !llvm.ptr -> i64
+    %afterStart = arith.cmpi uge, %address, %start : i64
+    %beforeEnd = arith.cmpi ult, %address, %end : i64
+    %inside = arith.andi %afterStart, %beforeEnd : i1
+    %busy = func.call @strict_rc_busy() : () -> i1
+    %no = arith.constant false
+    %alone = arith.cmpi eq, %busy, %no : i1
+    %usable = arith.andi %inside, %alone : i1
+    cf.cond_br %usable, ^flagged, ^done(%no : i1)
+  ^flagged:
+    %flagsSlot = llvm.mlir.addressof @strict_rc_rooted_flags : !llvm.ptr
+    %flagsBits = llvm.load %flagsSlot : !llvm.ptr -> i64
+    %flags = llvm.inttoptr %flagsBits : i64 to !llvm.ptr
+    %bits = llvm.load %flags : !llvm.ptr -> i16
+    %rootedFlag = arith.constant 256 : i16
+    %rooted = arith.andi %bits, %rootedFlag : i16
+    %noFlags = arith.constant 0 : i16
+    %isRooted = arith.cmpi ne, %rooted, %noFlags : i16
+    cf.br ^done(%isRooted : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   func.func private @strict_rc_container(%slot: !llvm.ptr) -> i64 {
     %address = llvm.ptrtoint %slot : !llvm.ptr to i64
     %cachedStartSlot = llvm.mlir.addressof @strict_rc_rooted_start : !llvm.ptr
@@ -15249,6 +15277,12 @@
     cf.cond_br %isSame, ^done, ^store
   ^store:
     llvm.store %element, %slot : f64, !llvm.ptr
+    %isFrame = func.call @strict_rc_in_rooted(%slot) : (!llvm.ptr) -> i1
+    cf.cond_br %isFrame, ^frame, ^written
+  ^frame:
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^written:
     func.call @strict_gc_written(%slot) : (!llvm.ptr) -> ()
     cf.br ^done
   ^done:

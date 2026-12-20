@@ -33,11 +33,14 @@ Finish(arguments List(VmValue)) List(VmValue)
 				return slots
 			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
 		entry = method.instructions(position)
-		slots(entry.Target) = Value(entry, position, slots)
-		if (entry.kind is InstructionType.Invoke or entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd) then slots(entry.Target).kind is changing else false
-			for slots(entry.Target).items
-				slots(entry.Target + index) = value
-		position = entry.kind < InstructionType.ArithmeticSeparator then position + 1 else Next(entry, position, slots)
+		result = Value(entry, position, slots)
+		slots(entry.Target) = result
+		if entry.kind >= InstructionType.Invoke and entry.kind <= InstructionType.LoopEnd and result.kind is changing
+			if entry.kind is not InstructionType.Return
+				for result.items
+					slots(entry.Target + index) = value
+		isPlain = entry.kind < InstructionType.ArithmeticSeparator or entry.kind is InstructionType.FieldLoad
+		position = isPlain then position + 1 else Next(entry, position, slots)
 	MutationCache.Exhaust(slots)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
