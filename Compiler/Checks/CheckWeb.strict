@@ -82,7 +82,7 @@ BuildArgs(folder Text) Text
 BuildCmd(folder Text, isWindows = Intermediates.IsWindows) Text
 	CheckWeb.BuildCmd("x", true).StartsWith("/c ")
 	CheckWeb.BuildCmd("x", false).StartsWith("-c ")
-	cmd = CheckTests.Tool + " " + BuildArgs(folder)
+	cmd = (isWindows then CheckTests.Tool.Replace("/", "\\") else CheckTests.Tool) + " " + BuildArgs(folder)
 	isWindows then "/c " + cmd else "-c \"" + cmd + "\""
 Fill(folder Text) slow
 	for ("/native", "/Content/Old", "/Content/Songs")
