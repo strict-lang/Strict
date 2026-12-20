@@ -94,10 +94,9 @@ Alone List(ProcessResult) slow
 	ran
 State Text slow
 	None.State is "" and IsChangingReady and Changing.State is not ""
-	names = gate.Names(repos, refused)
-	mutable state = names.Length is 0 then "" else "State "
-	for names
-		state = state + SiblingBaseline(gate.Folder(value)).Key
+	mutable state = refused.Length is 0 then "" else "State "
+	for refused
+		state = state + SiblingBaseline(gate.Folder(repos(value))).Watch(gate.FindUnexplained(repos(value), results(value)))
 	state
 Announce(place Text)
 	None.Announce("") is not Error

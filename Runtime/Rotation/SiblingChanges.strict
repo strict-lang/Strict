@@ -1,0 +1,60 @@
+has folder Text
+has listed = List(Text)
+has opened = 0
+constant dir = "obj/output/ChangesTree"
+constant appFile = dir + "/App.strict"
+constant nativeFile = dir + "/Sounds/native/Play.c"
+constant one = "Run\n\t1"
+constant clockStep = 0.05
+constant marker = dir + "/opened"
+constant IsMade = Directory.Create(dir + "/Sounds/native") is not Error and File(nativeFile).Write("int one;") is not Error
+constant IsNear = IsMade and File(appFile).Write(one) is not Error and File(dir + "/Uses.strict").Write("has app") is not Error
+constant IsFar = IsNear and File(dir + "/Far.strict").Write("has uses") is not Error
+constant IsPlayed = IsFar and File(dir + "/Sounds/Sound.strict").Write(one) is not Error and Process.Wait(clockStep) is not Error
+constant IsWritten = IsPlayed and File(marker).Write("") is not Error
+constant Tree = SiblingChanges(dir, IsWritten then SourceFiles.Plain.Folder(dir) else List(Text), File(marker).Modified)
+CollectTypes Texts slow
+	Tree.listed.Length is 4 and Tree.CollectTypes.Length is 0
+	File(appFile).Write(one) is not Error and Tree.CollectTypes is ("App")
+	File(nativeFile).Write("int two;") is not Error and Tree.CollectTypes is ("App", "Sound")
+	SiblingChanges(Tree, listed = List(Text) + "Gone.strict").CollectTypes.First is "Gone"
+	mutable changed = List(Text)
+	for (listed + SourceFiles.Plain.Folder(folder)).Unique
+		if File(value).Exists is false or File(value).Modified >= opened
+			changed = changed + ResolveCheck.TypeName(value)
+	for ResolveCheck.Tree(folder)
+		if HasNativeChange(value)
+			changed = changed + ResolveCheck.TypeNames(Directory.Files(value, "*.strict"))
+	changed.Unique
+HasNativeChange(path Text) Boolean slow
+	Tree.HasNativeChange(dir) is false
+	File(nativeFile).Write("int three;") is not Error and Tree.HasNativeChange(dir + "/Sounds")
+	native = path + "/native"
+	for Directory.Exists(native) then Directory.Files(native) else List(Text)
+		if File(value).Modified >= opened
+			return true
+	false
+CollectUses List(Texts) slow
+	Tree.CollectUses.Length is 4 and Tree.CollectUses(0) is ("App")
+	for SourceFiles.Plain.Folder(folder)
+		List(Text) + ResolveCheck.TypeName(value) + Mentions(File(value).ReadLines).Types
+Near(changed Texts, uses List(Texts)) Texts
+	Tree.Near(List(Text) + "App", Tree.CollectUses) is ("App", "Uses")
+	Tree.Near(List(Text) + "Uses", Tree.CollectUses) is ("Uses", "Far", "App")
+	Tree.Near(List(Text), Tree.CollectUses).Length is 0
+	mutable near = changed
+	for uses
+		if value.First is in changed
+			near = near + value
+		else if (value - changed).Length < value.Length
+			near = near + value.First
+	near.Unique
+Reach(changed Texts, uses List(Texts)) Texts
+	Tree.Reach(List(Text) + "App", Tree.CollectUses) is ("App", "Uses", "Far")
+	Tree.Reach(List(Text) + "Far", Tree.CollectUses) is ("Far")
+	known = Mentions.MarkNames(changed)
+	mutable reached = changed
+	for uses
+		if value.First is not in known and (value - changed).Length < value.Length
+			reached = reached + value.First
+	reached.Length is changed.Length then changed else Reach(reached, uses)

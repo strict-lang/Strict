@@ -75,9 +75,13 @@ Open(repos Texts) slow
 		SiblingBaseline(Folder(value)).Open
 Keep(repos Texts, results List(ProcessResult), failed Numbers) slow
 	Missing.Keep(List(Text), List(ProcessResult), List(Number)) is not Error
+	mutable known = List(Mutable(Texts))
+	for repos
+		known.Add(SiblingBaseline(Folder(value)).Known(previous))
 	for repos
 		isStanding = results(index).exitCode is not 0 and index is not in failed
-		SiblingBaseline(Folder(value)).Keep(isStanding then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else "")
+		found = isStanding then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else ""
+		SiblingBaseline(Folder(value)).Keep(found, known(index))
 Refuse(repos Texts, results List(ProcessResult)) Numbers slow
 	Missing.Refuse(two, failing) is (1) and Missing.Refuse(alone, Passed).Length is 0
 	for results
@@ -92,6 +96,11 @@ NewFailures(repos Texts, refused Numbers, results List(ProcessResult), ran List(
 	for refused
 		if ran.Length is refused.Length or IsNew(repos(value), results(value), ran(index))
 			value
+FindUnexplained(repo Text, result ProcessResult) Texts slow
+	Missing.FindUnexplained("Missing", LongLine) is (LongLine.Output)
+	Missing.FindUnexplained("Missing", Passed).Length is 0
+	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
+	found.issues - found.Pending - SiblingBaseline(found.folder).Known(previous)
 IsCovered(found SiblingIssues, known Texts) Boolean slow
 	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), ("b", "a", "c"))
 	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), List(Text) + "a") is false
