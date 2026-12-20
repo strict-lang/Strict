@@ -4,20 +4,36 @@ constant topP = 0.95
 constant tailShare = 0.95
 constant tokensText = " tokens"
 constant msText = " ms ("
-Run(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0)
+constant inText = " in "
+Run(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0, drafts = 0)
 	if MachineUse.Weights("Qwen3Benchmark", path).IsAdmitted
-		Benchmark(path, bits, count, repeats, batch, cacheBits, temperature)
-Benchmark(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0) slow
-	tokenizer = Gpt2Tokens.Loaded(Gguf(path))
+		Benchmark(path, bits, count, repeats, batch, cacheBits, temperature, drafts)
+Benchmark(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0, drafts = 0) slow
+	file = Gguf(path, bits)
+	tokenizer = Gpt2Tokens.Loaded(file)
 	started = Process.Elapsed
 	model = Qwen3(Qwen3.Loaded(path, bits), cacheBits = cacheBits)
+	drafter = drafts > 0 then Drafter.Loaded(file, model.blocks.First.heads) else Drafter.None
 	loaded = Process.Elapsed
 	prompt = Repeat(tokenizer.Encode(Prompt), repeats)
-	logger.Log(Prompt + tokenizer.Decode(Sample(model.Prefilled(prompt, 0), prompt.Length, count, temperature)))
-	prefill = Fastest(model, prompt)
 	prefilled = model.Prefilled(prompt, 0)
+	if drafts > 0
+		return Draft(tokenizer, Speculation(prefilled, prompt, prefilled.Next, drafts, 0, drafter), count, loaded - started)
+	logger.Log(Prompt + tokenizer.Decode(Sample(prefilled, prompt.Length, count, temperature)))
+	prefill = Fastest(model, prompt)
 	durations = Durations(prefilled, prefilled.Next, prompt.Length, count, batch)
 	logger.Log(Report(prompt.Length, prefill, durations, batch) + ", loaded in " + (loaded - started).Round(1) + " s")
+Draft(tokenizer Gpt2Tokens, startedSpec Speculation, count Number, loadSeconds Number) slow
+	started = Process.Elapsed
+	finished = startedSpec.Finished(count)
+	GpuMemory.Finish
+	elapsed = (Process.Elapsed - started) * 1000
+	logger.Log(Prompt + tokenizer.Decode(Safetensors.Part(finished.context, startedSpec.context.Length, count, 1)))
+	perToken = (elapsed / count).Round(2)
+	rate = (count * 1000 / elapsed).Round
+	summary = "drafts " + startedSpec.drafts + " decode " + count + tokensText + inText + elapsed.Round(1)
+	tail = " ms (" + perToken + " ms/token, " + rate + " tokens/s, " + (count / finished.steps).Round(2) + " tokens/step)"
+	logger.Log(summary + tail + ", loaded" + inText + loadSeconds.Round(1) + " s")
 Fastest(model Qwen3, prompt Numbers) Number slow
 	Qwen3Benchmark.Fastest(Qwen3.Tiny, (1, 2)) > 0
 	mutable fastest = 1000000
@@ -33,7 +49,7 @@ Sample(model Qwen3, position Number, count Number, temperature Number) Numbers s
 	tokens = Generation(model, Sampling(temperature, topK, topP, PseudoRandom(1))).Continue(position, count)
 	milliseconds = ((Process.Elapsed - started) * 1000 / count).Round(2)
 	if temperature > 0
-		logger.Log("sampled " + count + " tokens at temperature " + temperature + " in " + milliseconds + " ms per token")
+		logger.Log("sampled " + count + " tokens at temperature " + temperature + inText + milliseconds + " ms per token")
 	tokens
 Repeat(tokens Numbers, repeats Number) Numbers
 	Qwen3Benchmark.Repeat((1, 2), 2) is (1, 2, 1, 2)
