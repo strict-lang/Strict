@@ -1,0 +1,5 @@
+has number
+Place(kind Number) Vector2
+	NamedLabels(1).Place(2) is Vector2(3, 7)
+	Labels.Place(Labels(1, 2), 2) is Labels(0, 1).Place(Labels(1, 2), 2)
+	Labels.Place(Labels(number, 2), kind)

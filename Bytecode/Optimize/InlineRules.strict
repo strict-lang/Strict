@@ -59,6 +59,12 @@ IsOwn(call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Listed, StructLanes.Constructed) is false
 	InlineRules(recursing).Fits(Cached, Linker.Reading, Inliner.Scaled) is false
 	call.payload(6 + call.payload(3) + call.payload(5 + call.payload(3))) is not 1
+IsBound(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
+	Listing.IsBound(Inliner.Listed, Inliner.Listed, Inliner.CallingY)
+	Listing.IsBound(Inliner.Caller, Inliner.Listed, Inliner.CallingY) is false
+	Listing.IsBound(Inliner.Caller, Inliner.Listed, Inliner.Calling.instructions(1))
+	InlineRules(Inliner.Plain).IsBound(Inliner.Caller, Inliner.Owner, Inliner.CallingY)
+	IsOwn(call) is false or type.Name is owner.Name or IsContained(List(Text))
 Wrap(type TypeEntry) Text
 	Listing.Wrap(Cached) is "elements"
 	Listing.Wrap(TypeEntry("Strict/A", Inliner.Elements, List(MethodEntry))) is "elements"

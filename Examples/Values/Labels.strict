@@ -1,0 +1,9 @@
+has first Number
+has second Number
+constant names = ("One", "Three", "Fifteen")
+Place(other Labels, kind Number) Vector2
+	Labels(1, 2).Place(Labels(1, 2), 1) is Vector2(3, 5)
+	Vector2(other.Sum, names(kind).Length)
+Sum Number
+	Labels(1, 2).Sum is 3
+	first + second

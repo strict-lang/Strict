@@ -155,7 +155,8 @@ Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatch
 	isMatched = IsMatched(call, next)
 	rules = InlineRules(callee, types, typeMap)
 	fits = (isMatched or rules.IsPlain) and rules.Fits(owner, type, call)
-	canLane = isSplitting and (isMatched or rules.IsUnchecked or isWatching is false)
+	isBound = rules.IsBound(owner, type, call)
+	canLane = isSplitting and isBound and (isMatched or rules.IsUnchecked or isWatching is false)
 	canField = CanField(type, callee, call, rules)
 	fits or canField or (canLane then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
 CanField(type TypeEntry, callee MethodEntry, call InstructionEntry, rules InlineRules) Boolean
