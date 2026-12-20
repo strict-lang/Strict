@@ -50,16 +50,16 @@ Value(entry InstructionEntry, position Number, slots List(VmValue)) VmValue
 	Twice.Value(InstructionEntry(InstructionType.LoadVariableToRegister, "a", (6, 8)), 0, Listed).number is 5
 	Twice.Value(InstructionEntry.Binary(InstructionType.LessThan, (6, 8)), 0, Listed).IsTrue
 	Twice.Value(InstructionEntry(InstructionType.LessThan, List(Text), (2, 6, 0, 1, 1)), 0, Listed).IsTrue is false
-	if entry.kind is InstructionType.LoadVariableToRegister
+	kind = entry.kind
+	if kind is InstructionType.FieldLoad
+		return machine.Field(entry, slots(entry.payload(1)))
+	if kind is InstructionType.Invoke
+		return Invoke(entry, slots, position)
+	if kind is InstructionType.LoadVariableToRegister
 		return Local(entry.payload(1), slots)
-	if entry.kind < InstructionType.StoreSeparator
-		return Store(entry, slots, position)
-	if entry.kind < InstructionType.BinaryOperatorsSeparator
-		place = entry.payload.Length - 2
-		right = place > 2 then PayloadDecoder(entry).Cache(place, machine.prototypes) else slots(entry.payload(2))
-		result = Operations.Result(entry.kind, slots(entry.payload(1)), right)
-		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
-	entry.kind is InstructionType.LoopEnd then Loop(entry, slots, position) else Other(entry, slots, position)
+	if kind is InstructionType.Return
+		return entry.payload.Length is 1 then slots(entry.payload(0)) else Pair(entry, slots)
+	kind < InstructionType.StoreSeparator then Store(entry, slots, position) else Other(entry, slots, position)
 Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	Twice.Next(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7)), 1, Listed) is 7
 	if entry.kind <= InstructionType.Invoke or entry.kind is InstructionType.ConstructValueType
@@ -117,8 +117,8 @@ CallIndex(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	wrapped < 0 then Trace(outOfRange, position, slots) else Accessor(machine).Item(collection, wrapped)
 Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Calling.Invoke(Calling.method.instructions.First, Listed, 0).Traces.IndexOf("at Caller.Run") > 0
-	Calling.Other(Calling.method.instructions.First, Listed, 0).Traces.IndexOf("at Caller.Run") > 0
-	Twice.Other(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), Listed, 0).kind is changing
+	Calling.Value(Calling.method.instructions.First, 0, Listed).Traces.IndexOf("at Caller.Run") > 0
+	Twice.Value(InstructionEntry(InstructionType.Return, List(Text), (8, -1, 6)), 0, Listed).kind is changing
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
 	isDirect = entry.payload.Last is Resolver.Direct
@@ -226,17 +226,17 @@ Pair(entry InstructionEntry, slots List(VmValue)) VmValue
 		items.Add(value < 0 then VmValue.None else slots(value))
 	VmValue(changing, 0, "", items)
 Other(entry InstructionEntry, slots List(VmValue), position Number) VmValue
-	Twice.Other(InstructionEntry.Return(8), Listed, 0).number is 5
-	if entry.kind is InstructionType.Invoke
-		return Invoke(entry, slots, position)
-	if entry.kind is InstructionType.LoopBegin
+	Twice.Value(InstructionEntry.Return(8), 0, Listed).number is 5
+	if entry.kind < InstructionType.BinaryOperatorsSeparator
+		place = entry.payload.Length - 2
+		right = place > 2 then PayloadDecoder(entry).Cache(place, machine.prototypes) else slots(entry.payload(2))
+		result = Operations.Result(entry.kind, slots(entry.payload(1)), right)
+		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
+	if entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd
 		return Loop(entry, slots, position)
-	if entry.kind is InstructionType.Return
-		result = slots(entry.payload(0))
-		return entry.payload.Length is 1 then result else Pair(entry, slots)
 	if entry.kind is InstructionType.CheckError
 		return ErrorCheck(entry).Value(slots(entry.payload(0)), slots(entry.Target), value, position)
-	entry.kind is InstructionType.FieldLoad then machine.Field(entry, slots(entry.payload(1))) else Change(entry, slots)
+	Change(entry, slots)
 Change(entry InstructionEntry, slots List(VmValue)) VmValue
 	Twice.Change(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed).Length is 3
 	Twice.Change(InstructionEntry.Jump(InstructionType.JumpEnd, 0), Listed).kind is TypeName.None
