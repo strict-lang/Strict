@@ -1,18 +1,22 @@
 has slots List(Mutable(VmValue))
 has deadline = 0
 constant Empty = RegisterStack(List(Mutable(VmValue)))
-constant InitialSize = 64
+constant InitialSize = 256
 Create(limit = 0) RegisterStack
 	RegisterStack.Create.slots.Length is InitialSize
 	mutable created = List(Mutable(VmValue))
 	for InitialSize
 		created.Add(VmValue.None)
 	RegisterStack(FrameSlots.Root(created), limit)
+Root(arguments List(VmValue), limit = 0) RegisterStack
+	RegisterStack.Root(Frame.Listed).slots.Length is InitialSize
+	created = Create(limit).Reserve(0, arguments.Length)
+	RegisterStack(created.Load(0, arguments), limit)
 IsEmpty Boolean
 	Empty.IsEmpty and Create.IsEmpty is false
 	slots.Length is 0
 Reserve(base Number, count Number) RegisterStack
-	Create.Reserve(0, 100).slots.Length >= 100
+	Create.Reserve(0, 300).slots.Length >= 300
 	needed = base + count
 	if needed <= slots.Length
 		return value
@@ -22,8 +26,10 @@ Reserve(base Number, count Number) RegisterStack
 	RegisterStack(list, deadline)
 Load(base Number, arguments List(VmValue)) List(Mutable(VmValue))
 	Create.Reserve(0, 2).Load(0, (VmValue.OfNumber(7), VmValue.OfNumber(8))).First.number is 7
-	Empty.Load(0, Frame.Listed).Length is InitialSize
-	mutable list = slots.Length is 0 then Create(deadline).Reserve(base, arguments.Length).slots else slots
+	Empty.Load(0, Frame.Listed).Length is Frame.Listed.Length
+	if slots.Length is 0
+		return List(Mutable(VmValue)) + arguments
+	mutable list = slots
 	for arguments
 		list(base + index) = value
 	list
@@ -41,5 +47,45 @@ Take(base Number, count Number, closed List(VmValue)) List(VmValue)
 		list(base + index) = VmValue.None
 	result
 Pop(base Number, count Number, frameSlots List(VmValue), limit Number) List(VmValue)
-	Create.Pop(0, 2, Create.Load(0, (VmValue.OfNumber(3), VmValue.OfNumber(4))), 0).Length is 2
-	Take(base, count, Looping.Close(frameSlots, limit < 0 then 1 else limit, limit >= 0, base))
+	Create.Pop(0, 2, Create.Load(0, (VmValue.OfNumber(3), VmValue.OfNumber(4))), 0).Length is 1
+	Empty.Pop(0, 2, Frame.Listed, 0).Length is Frame.Listed.Length
+	if slots.Length is 0
+		return Looping.Close(frameSlots, limit < 0 then 1 else limit, limit >= 0, base)
+	FinishDirect(base, count, frameSlots, limit)
+FinishDirect(base Number, count Number, frameSlots List(VmValue), limit Number) List(VmValue)
+	Create.FinishDirect(0, 8, Create.Load(0, Frame.Listed), 0).Length is 1
+	closed = Looping.Close(frameSlots, limit < 0 then 1 else limit, limit >= 0, base)
+	result = closed(base + Frame.ResultSlot)
+	mutable list = slots
+	for count
+		list(base + index) = VmValue.None
+	List(VmValue) + result
+Place(callerSlots List(VmValue), caller Frame, entry InstructionEntry, nextBase Number) RegisterStack
+	Create.Place(Frame.Listed, Frame.Twice, Accessor.DirectCall, 0).slots.Length is InitialSize
+	type = caller.machine.types(entry.payload(-6))
+	called = type.methods(entry.payload(-5))
+	grown = Reserve(nextBase, Storage.Size(type, called))
+	mutable list = grown.slots
+	instance = callerSlots(caller.base + entry.payload(-3))
+	list(nextBase + Frame.ThisSlot) = instance
+	list(nextBase + Frame.ValueSlot) = instance
+	list = PlaceMembers(list, caller, entry, nextBase)
+	start = Storage.Opening(type, called)
+	passed = entry.payload(-2) - start
+	for called.parameters.Length
+		list(nextBase + start + index) = callerSlots(caller.base + entry.payload(passed + start + index))
+	RegisterStack(list, grown.deadline)
+PlaceMembers(target List(Mutable(VmValue)), caller Frame, entry InstructionEntry, nextBase Number) List(Mutable(VmValue))
+	Create.PlaceMembers(Create.slots, Frame.Twice, Accessor.DirectCall, 0).Length is InitialSize
+	type = caller.machine.types(entry.payload(-6))
+	called = type.methods(entry.payload(-5))
+	start = Storage.Opening(type, called)
+	if start <= Frame.MembersSlot
+		return target
+	instance = target(nextBase + Frame.ThisSlot)
+	mode = caller.machine.Ownership(type, instance.kind)
+	prototype = Constants(caller.machine).Prototype(entry.payload(-6))
+	mutable list = target
+	for Range(Frame.MembersSlot, start)
+		list(nextBase + value) = caller.machine.Member(type, instance, Storage.Place(called, value), mode, prototype)
+	list
