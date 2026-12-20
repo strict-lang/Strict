@@ -132,10 +132,8 @@ OverlapRest(rest Texts) Text slow
 	end = Intermediates.IsWindows then Commands else List(Text)
 	commands = Siblings.Commands(repos, target) + Intermediates.Commands(target, rest) + staged + end
 	labels = repos + rest + stageLabels + (Intermediates.IsWindows then Chosen else List(Text))
-	spare = SiblingRerun.Spare(GpuMemory.HostTotal)
 	limit = SiblingRerun.None.Limit(commands.Length, fullLimit)
-	ran = ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, labels, limit, spare)
-	JudgeBoth(repos, rest, ran)
+	JudgeBoth(repos, rest, ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, labels, limit))
 JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
 	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
