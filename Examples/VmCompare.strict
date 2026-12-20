@@ -1,0 +1,72 @@
+constant ctfCode = "r = CaptureTheFlagProcessor(CaptureTheFlagProcessor.Teams).Advance(309, 3)\nlogger.Log(r.units.Length)"
+constant benCode = "mutable n = 0\nfor 500\n\tn = n + Balance.Sample.Body(\"word\").parameters.Length\nlogger.Log(n)"
+constant solverCode = "mutable n = 0\nfor 50\n\tn = n + Checking.Answer(\"input * input\", \"input\", \"4\").Length\nlogger.Log(n)"
+Run(arguments Texts) slow
+	if arguments.Length < 2
+		return Error("Usage: VmCompare <exeA> <exeB> [pairs] [filter]")
+	root = Directory.Current
+	exes = (AbsolutePath(root, arguments(0)), AbsolutePath(root, arguments(1)))
+	pairs = arguments.Length > 2 then arguments(2) to Number else 10
+	filter = arguments.Length > 3 then arguments(3) else ""
+	for (("DeltaEngine", "../DeltaEngine", ctfCode), ("Ben", "../Ben", benCode), ("Solver", "../Solver", solverCode))
+		if filter is "" or value(0) is filter
+			Compare(value(0), (AbsolutePath(root, value(1)), value(2)), exes, pairs)
+	Directory.Change(root)
+AbsolutePath(base Text, path Text) Text
+	VmCompare.AbsolutePath("C:\\a", "b.exe") is "C:\\a\\b.exe"
+	VmCompare.AbsolutePath("C:\\a", "C:\\b.exe") is "C:\\b.exe"
+	if path.StartsWith("/") or path.Length > 1 and path(1) is ":"
+		return path
+	base + (base.EndsWith("\\") or base.EndsWith("/") then "" else "\\") + path
+WrappedCode(code Text) Text
+	VmCompare.WrappedCode("logger.Log(1)").StartsWith("vmStart = Process.Elapsed\n")
+	"vmStart = Process.Elapsed\n" + code + "\nlogger.Log(\"VM_MS:\" + ((Process.Elapsed - vmStart) * 1000).Round(2))"
+ParseMs(output Text) Number
+	VmCompare.ParseMs("9\nVM_MS:1234.56\n") is 1234.56
+	VmCompare.ParseMs("no marker") is Number.NotFound
+	for output.Lines
+		if value.StartsWith("VM_MS:")
+			return value.Substring(6) to Number
+	Number.NotFound
+Median(values Numbers) Number
+	VmCompare.Median((30, 10, 20)) is 20
+	sorted = values.Sorted
+	sorted(sorted.Length / 2 to Number)
+PercentChange(old Number, new Number) Number
+	VmCompare.PercentChange(100, 95) is -5
+	((new - old) / old * 100).Round(2)
+MeasureOne(exe Text, wrapped Text) Numbers slow
+	res = Process.RunTool(exe, "-c \"" + wrapped.Replace("\"", "\\\"") + "\"")
+	vm = ParseMs(res.Output)
+	if res.exitCode is not 0 or vm < 0
+		logger.Log("FAILED " + exe + ": " + res.error + " " + res.Output)
+	(vm, (res.Seconds * 1000).Round(1))
+Compare(label Text, target Texts, exes Texts, pairs Number) slow
+	Directory.Change(target(0))
+	wrapped = WrappedCode(target(1))
+	mutable firstValues = List(Number)
+	mutable secondValues = List(Number)
+	for pairs
+		isLeftFirst = index % 2 is 0
+		first = isLeftFirst then exes(0) else exes(1)
+		pair = RunPair(first, isLeftFirst then exes(1) else exes(0), wrapped, index is 0 then label else "")
+		firstValues = firstValues + pair(isLeftFirst then 0 else 1)
+		secondValues = secondValues + pair(isLeftFirst then 1 else 0)
+	Report(label, firstValues, secondValues)
+RunPair(firstExe Text, secondExe Text, wrapped Text, firstLabel Text) Numbers slow
+	warm1 = MeasureOne(firstExe, wrapped)
+	meas1 = MeasureOne(firstExe, wrapped)
+	warm2 = MeasureOne(secondExe, wrapped)
+	meas2 = MeasureOne(secondExe, wrapped)
+	if firstLabel is not ""
+		logger.Log(firstLabel + " first-run wall: " + warm1(1) + " -> " + warm2(1) + " ms")
+	(meas1(0), meas2(0))
+Report(label Text, firstValues Numbers, secondValues Numbers) slow
+	sortedA = firstValues.Sorted
+	sortedB = secondValues.Sorted
+	medA = Median(sortedA)
+	medB = Median(sortedB)
+	pct = PercentChange(medA, medB)
+	rangeA = sortedA.First + ".." + sortedA.Last
+	rangeB = sortedB.First + ".." + sortedB.Last
+	logger.Log(label + " VM: " + medA + " (" + rangeA + ") -> " + medB + " (" + rangeB + ") ms (" + pct + "%)")
