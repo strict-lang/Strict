@@ -42,6 +42,8 @@ Locate(name Text, isCached = true) Text
 	Toolchain(Platform.Current, ".", isWeb = true).Locate(emcc).StartsWith("./") is false
 	if isCached and platform is Platform.Windows and isWeb is false and name is in ToolPaths.Found
 		return ToolPaths.Found(name)
+	if platform is Platform.Windows and isWeb is false and name is clang and WindowsLink.IsGnu
+		return File(WindowsLink.MsysClang).Exists then WindowsLink.MsysClang else ""
 	if platform is not Platform.MacOS and Process.Find(name).IsAvailable
 		return name
 	for Folders
@@ -91,7 +93,7 @@ InstallLines(missing Texts) Texts
 	unixLines = platform is Platform.MacOS then MacOSTools(root).Lines else LinuxLines
 	hostLines = platform is Platform.Windows then WindowsTools.Lines(others) else unixLines
 	gnu = platform is Platform.Windows and isWeb is false and WindowsLink.IsGnu
-	extra = gnu then List(Text) + WindowsTools.GnuLine else List(Text)
+	extra = gnu and clang is not in missing then List(Text) + WindowsTools.GnuLine else List(Text)
 	host = others.Length is 0 then extra else hostLines + extra
 	host + (emcc is in missing then WebBuild(value).InstallLines else List(Text))
 LinuxLines Texts

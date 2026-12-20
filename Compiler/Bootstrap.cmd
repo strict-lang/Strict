@@ -47,9 +47,8 @@ set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 if not exist "%MLIR_OPT%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%MLIR_TRANSLATE%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%LLVM_SPLIT%" set "MSYS_TOOLS_MISSING=1"
-if not exist "%CLANG%" set "CLANG_MISSING=1"
 
-if "%MSYS_TOOLS_MISSING%%CLANG_MISSING%"=="00" goto :tools_ready
+if "%MSYS_TOOLS_MISSING%"=="0" goto :tools_ready
 echo Installing required build tools...
 
 rem Install MSYS2 and its packages if mlir-opt or mlir-translate are missing
@@ -98,21 +97,6 @@ if "%MSYS_TOOLS_MISSING%"=="1" (
     echo MSYS2 tools installed successfully
 )
 
-rem Install the LLVM release clang via winget if missing. The MSVC probe below needs this clang
-if "%CLANG_MISSING%"=="1" (
-    echo Installing LLVM...
-    winget install -e --id LLVM.LLVM --version 23.1.3 --accept-package-agreements --accept-source-agreements
-    if errorlevel 1 (
-        echo Failed to install LLVM
-        exit /b 1
-    )
-    if not exist "%CLANG%" (
-        echo ERROR: clang.exe not found at %CLANG% after installation
-        exit /b 1
-    )
-    echo LLVM installed successfully
-)
-
 :tools_ready
 rem Smart App Control blocks the unsigned msys2 tools; running one reports it. Admin rights do not lift that block
 rem if errorlevel 1 is only 1 or higher. A missing DLL exits negative, so that must fail too
@@ -120,6 +104,7 @@ rem if errorlevel 1 is only 1 or higher. A missing DLL exits negative, so that m
 if errorlevel 1 set "BLOCKED=%MLIR_OPT%"
 if not errorlevel 0 set "BLOCKED=%MLIR_OPT%"
 if defined BLOCKED goto :blocked
+if not exist "%CLANG%" goto :gnu_needed
 "%CLANG%" --version >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 set "BLOCKED=%CLANG%"
 if not errorlevel 0 set "BLOCKED=%CLANG%"

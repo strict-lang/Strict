@@ -39,8 +39,9 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	mutable missing = List(Mutable(Text))
 	mutable previous = List(Mutable(Text))
+	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
 	for files
-		waited = Wait(Object(value, platform), sources.Inputs(platform, root) + value, options)
+		waited = Wait(Object(value, platform), sources.Inputs(platform, root) + value, options + host)
 		previous.Add(waited)
 		if waited is ""
 			missing.Add(value)
@@ -63,7 +64,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 		file = files(index)
 		target = Object(file, platform)
 		built = Finish(value, Path(file).RemoveExtension.text + suffix, target)
-		Record(target, built, sources.Inputs(platform, root) + file, options)
+		Record(target, built, sources.Inputs(platform, root) + file, options + host)
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
 	PartCache.Prefix(Path(file).RemoveExtension.text, cpu) + Platform.ObjectExtension(platform)

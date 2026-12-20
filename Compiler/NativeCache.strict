@@ -34,12 +34,14 @@ CacheFile Text
 	options = command is build then NativeCompiler.Options(rest).Sorted else List(Text)
 	suffix = options.Length is 0 then "" else "." + Text.Combine(options, ".")
 	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + suffix + ".nativecache"
-Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS")) Text
+Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS"), mode = WindowsLink.Mode) Text
 	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
 	Adding.Key("0") is not Adding.Key("all")
 	Adding.Key("0", "") is not Adding.Key("0", "1")
+	Adding.Key("0", "", "gnu") is not Adding.Key("0", "", "msvc")
 	Adding.Key.IndexOf(Directory.Current) < 0
-	"4\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + command + "\t" + Text.Combine(rest, "\t")
+	prefix = "4\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + mode
+	prefix + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
 	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).Output is "./Examples/Release/Windows/Sum.exe"

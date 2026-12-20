@@ -7,17 +7,18 @@ constant Libraries = ("libgcc-16.2.0-6", "libstdc++-16.2.0-6", "libatomic-16.2.0
 constant clangPackages = ("compiler-rt", "clang-libs", "clang")
 constant clang = "clang"
 constant uNoconfirmNeeded = " -U --noconfirm --needed"
+constant InstallLlvmCommand = "winget install -e --id LLVM.LLVM --version " + Version + Accept
 Lines(missing Texts) Texts
-	WindowsTools.Lines(clang).First is "winget install -e --id LLVM.LLVM --version " + Version + Accept
+	WindowsTools.Lines(clang).First is pacman + uNoconfirmNeeded + ClangArguments
+	WindowsTools.Lines(clang).Last.EndsWith("clang-23.1.3-1-any.pkg.tar.zst")
 	WindowsTools.Lines("llc").Last.EndsWith("lld-23.1.3-1-any.pkg.tar.zst")
 	mutable lines = List(Mutable(Text))
-	needsMsys = (missing - clang).Length > 0
-	if needsMsys and File(pacman).Exists is false
+	if missing.Length > 0 and File(pacman).Exists is false
 		lines.Add("winget install -e --id MSYS2.MSYS2" + Accept)
-	if needsMsys
+	if (missing - clang).Length > 0
 		lines.Add(pacman + uNoconfirmNeeded + Text.Combine(Urls, ""))
 	if clang is in missing
-		lines.Add("winget install -e --id LLVM.LLVM --version " + Version + Accept)
+		lines.Add(GnuLine)
 	lines
 ClangArguments Text
 	WindowsTools.ClangArguments.IndexOf("compiler-rt-23.1.3-1-any.pkg.tar.zst") > 0
