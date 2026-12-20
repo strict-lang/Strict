@@ -149,9 +149,9 @@ ConstructionSlot(type TypeEntry) Number
 			if value.Name is Implicit.From
 				return 0
 	Resolver(types).Position(type) + 1
-Native(call Invocation, machine Machine) VmValue
+Native(call Invocation, machine Machine, route = -1) VmValue
 	Doubling.Native(Invocation.Parsing, Machine.Hello).number is 5
-	native = call.Native(Natives(types, machine.folder))
+	native = call.Native(Natives(types, machine.folder), route)
 	found = Implementer(call, native)
 	found.Length is 0 then native else machine.Dispatch(found.First, types(found.First).methods(found.Last), call)
 Build(built Number, call Invocation, isMember Boolean, prototypes ConstantCache) VmValue

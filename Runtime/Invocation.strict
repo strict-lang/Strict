@@ -106,8 +106,8 @@ Length VmValue
 	if Instance.kind is in (TypeName.Number, TypeName.Boolean, "None")
 		return VmValue.OfError("MethodNotFound: " + Instance.kind + "." + MethodName)
 	Instance.kind is "Strict/Error" then Instance else VmValue.OfNumber(Instance.CountMatches(Arguments))
-Native(natives Natives) VmValue
+Native(natives Natives, route = -1) VmValue
 	Emptied.Native(Natives.Shapes).text is ""
 	Parsing.Native(Natives.Shapes).number is 5
-	result = natives.Result(value)
+	result = natives.Result(value, route)
 	result is Error then VmValue.OfError(result.Name.text) else result

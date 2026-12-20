@@ -28,11 +28,12 @@ constant strictNumber = "Strict/Number"
 constant strictText = "Strict/Text"
 constant list = "List("
 constant strictCharacter = "Strict/Character"
-Result(call Invocation) VmValue
+Result(call Invocation, route = -1) VmValue
 	Shapes.Result(NewShape).items.First.number is 3 and Shapes.Result(Invocation.Parsing).number is 5
+	Holders.Result(NewDegree, 0).items.Length is 2
 	name = call.MethodName
 	if name is "from"
-		type = TypeOf(call.TypeName)
+		type = route >= 0 then types(route) else TypeOf(call.TypeName)
 		if type.members.Length is 1 and type.methods.Length > 0
 			return Foreign(call, types, folder).Construct(type)
 		return Rounding.Single.Build(type, call, value, type.IsStruct, VmValue.None)
