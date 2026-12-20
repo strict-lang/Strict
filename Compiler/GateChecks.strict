@@ -17,6 +17,10 @@ constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
 constant Slow = "Skipped checking the new strict on this machine ("
 constant slowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
+constant failsStrict = " fails strict "
+constant exitPrefix = " (exit "
+constant exitSuffix = "), "
+constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant fullLimit = coreCount >= 16 then 8 else 4
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
@@ -26,11 +30,16 @@ Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
 	constant last = (passed, passed, passed, passed, passed, passed, SiblingGate.LongLine)
 	Missing.Judge(last, SiblingRerun.Pending).StartsWith("sibling check MissingB: ")
 	count = results.Length.Minimum(Chosen.Length)
-	for results.Slice(0, count)
+	failed = JudgePrograms(results.Slice(0, count))
+	failed is "" then Stop(rerun.Refusal(results.Slice(count, results.Length - count))) else Stop(failed)
+JudgePrograms(results List(ProcessResult)) Text slow
+	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
+	for results
 		program = Chosen(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, siblingSeconds).exitCode is not 0
-			return Stop(Report(index, value.Output + value.error))
-	Stop(rerun.Refusal(results.Slice(count, results.Length - count)))
+			return Report(index, value.Output + value.error)
+	""
 Siblings SiblingGate
 	Missing.Siblings.target is "no.exe" and Missing.Siblings.cores is coreCount
 	SiblingGate(target, previous, coreCount)
@@ -64,8 +73,8 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 	Intermediates.IsWindows is false or Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
 	for results
 		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, siblingSeconds).exitCode is not 0
-			failed = target + " fails strict " + active(index) + " (exit " + value.exitCode + "), "
-			return failed + previous + " stays" + Intermediates.Told(value.Output + value.error)
+			failed = target + failsStrict + active(index) + exitPrefix + value.exitCode + exitSuffix
+			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
 	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 17
@@ -105,3 +114,62 @@ Stop(result Text) Text slow
 	Missing.Stop("a") is "a"
 	ignore(Process.RunTool(target, "stop"))
 	result
+Overlap(changed Texts) Text slow
+	Missing.Overlap(List(Text)) is ""
+	if isFull is false
+		return ""
+	checks = Intermediates.Checks(changed, true)
+	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
+	deps.Failed is not "" then deps.Failed else OverlapRest(checks - dependencyChecks)
+OverlapRest(rest Texts) Text slow
+	Missing.OverlapRest(List(Text)) is ""
+	if isFull is false
+		return ""
+	repos = Siblings.Existing
+	fixpoint = Fixpoint(previous, target, true)
+	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
+	stageLabels = fixpoint.IsProven then List(Text) else List(Text) + "Second stage"
+	end = Intermediates.IsWindows then Commands else List(Text)
+	commands = Siblings.Commands(repos, target) + Intermediates.Commands(target, rest) + staged + end
+	labels = repos + rest + stageLabels + (Intermediates.IsWindows then Chosen else List(Text))
+	spare = SiblingRerun.Spare(GpuMemory.HostTotal)
+	limit = SiblingRerun.None.Limit(commands.Length, fullLimit)
+	ran = ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, labels, limit, spare)
+	JudgeBoth(repos, rest, ran)
+JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
+	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
+	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
+	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
+	constant late = SiblingRerun.IsLateReady then SiblingRerun.Late.Share(Passing, Passing, 3).Last else passed
+	ToolRunner.IsWindows is false or SiblingRerun.Late.Failure(List(ProcessResult) + late).IndexOf("sibling") is 0
+	constant hang = List(Text) + "/c ping -n 9 127.0.0.79"
+	Intermediates.IsWindows is false or Alone.Waves(hang, 1e9, List(Text) + "Hang", 1, 0, 0.4).First.exitCode is 124
+	sweptResults = results.Slice(0, repos.Length)
+	checked = results.Slice(repos.Length, checks.Length)
+	stage1 = CheckFailure(checks, Intermediates.Commands(target, checks), checked)
+	stage2Start = repos.Length + checks.Length
+	stage2Slice = results.Slice(stage2Start, results.Length - stage2Start)
+	stage2 = Stage2Refusal(Fixpoint(previous, target, true), stage2Slice)
+	if stage1 is not "" or stage2 is not ""
+		return Stop(stage1 is "" then stage2 else stage2 is "" then stage1 else stage1 + "; " + stage2)
+	swept = SiblingRerun(Siblings, repos, sweptResults, Siblings.Refuse(repos, sweptResults), "")
+	Stop(swept.Refusal(List(ProcessResult)))
+Stage2Refusal(fixpoint Fixpoint, results List(ProcessResult)) Text slow
+	constant fixed = Fixpoint.Sample
+	Fixpoint.IsMade(Fixpoint.Folders) and File(fixed.Earlier(1)).Write("a\nb") is not Error
+	File(fixed.Module).Write("a\nc") is not Error
+	fixed.Settle.IndexOf("reaches no fixpoint") > 0
+	GateChecks(fixed.target, fixed.executable, true).Stage2Refusal(fixed, failedCheck).IndexOf(Intermediates.Staging) > 0
+	if fixpoint.IsProven
+		CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target)
+		return JudgePrograms(results)
+	if File(fixpoint.Module).Exists is false and File(fixpoint.Earlier(2)).Exists
+		File(fixpoint.Earlier(2)).Rename(fixpoint.Module)
+	proving = Intermediates.Locally(fixpoint.Later(2), Intermediates.Proving)
+	ran = results.First.exitCode is 0 then Process.RunTool(Intermediates.Shell, proving) else results.First
+	if ran.exitCode is not 0
+		step = results.First.exitCode is 0 then Intermediates.Proving else Intermediates.Staging
+		head = target + failsStrict + step + exitPrefix + ran.exitCode + exitSuffix + previous + staysText
+		return head + Intermediates.Told(ran.Output + ran.error)
+	settled = fixpoint.Settle
+	settled is not "" then settled else JudgePrograms(results.Slice(1, results.Length - 1))

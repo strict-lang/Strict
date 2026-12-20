@@ -92,10 +92,7 @@ Refuse(executable Text, target Text, isFull = false) Text
 	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
 	if unrunnable is not "" or isFull is false
 		return unrunnable
-	swept = Uncheck(executable, target, true)
-	stage = Process.Variable(strictStage)
-	fixed = swept.Failed is "" then Fixpoint(executable, target, true, swept).Refusal(stage) else swept.Failed
-	refusal = gate.Keep(fixed)
+	refusal = gate.Keep(GateChecks(target, executable, true).Overlap(Changes(executable)))
 	SiblingBaseline(gate.Folder).Settle(SiblingGate.Siblings, refusal is "")
 	refusal
 Unrunnable(executable Text, target Text) Text

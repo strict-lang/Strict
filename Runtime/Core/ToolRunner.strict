@@ -37,7 +37,7 @@ ExecuteAll(arguments Texts, phase = "", bytes = jobBytes) List(ProcessResult) sl
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
 		Retry(Clean(value), arguments(index))
-Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0) List(ProcessResult) slow
+Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0, free = 0, seconds = Process.ToolSeconds) List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").Waves(("", "")).Length is 2
 	logger.Capture(true) is ""
 	Echo.Waves(List(Text) + (Echoed + "a"), jobBytes, List(Text) + "Echo a").Length is 1
@@ -47,7 +47,7 @@ Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0) List(Pr
 	if arguments.Length is 0
 		return List(ProcessResult)
 	size = limit > 0 then limit.Minimum(arguments.Length) else Wave(GpuMemory.HostAvailable, arguments.Length, bytes)
-	Process.RunToolBatch(name, arguments, ToolOptions(Process.ToolSeconds, labels, size))
+	Process.RunToolBatch(name, arguments, ToolOptions(seconds, labels, size, free = free))
 Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
