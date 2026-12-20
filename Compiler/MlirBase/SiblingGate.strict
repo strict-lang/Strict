@@ -1,7 +1,7 @@
 has target Text
 has previous = ""
 has cores = 16
-constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
+constant Siblings = ("DeltaEngine", "Ben", "Solver", "StrictComfy", "BenServer", "DeltaEngineServer")
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant gateEnv = "set STRICT_GATE=1&& "
 constant Missing = SiblingGate("no.exe")

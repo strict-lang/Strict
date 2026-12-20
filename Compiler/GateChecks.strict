@@ -50,10 +50,11 @@ RunWave(active Texts, repos Texts, limit = 0) SiblingRerun slow
 	if active.Length is 0 and repos.Length is 0
 		return SiblingRerun.None
 	Siblings.Open(repos)
-	commands = Intermediates.Commands(target, active) + Siblings.Commands(repos, target)
-	results = ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, active + repos, limit)
-	failed = CheckFailure(active, commands, results.Slice(0, active.Length))
-	swept = results.Slice(active.Length, repos.Length)
+	commands = Siblings.Commands(repos, target) + Intermediates.Commands(target, active)
+	results = ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, repos + active, limit)
+	swept = results.Slice(0, repos.Length)
+	ran = results.Slice(repos.Length, active.Length)
+	failed = CheckFailure(active, commands.Slice(repos.Length, active.Length), ran)
 	stopped = repos.Length is 0 then failed else Stop(failed)
 	SiblingRerun(Siblings, repos, swept, Siblings.Refuse(repos, swept), stopped)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
