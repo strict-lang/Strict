@@ -25,6 +25,9 @@ Read DeltaChunks
 	Probe.Read.memory(7).IsNearlyEqual(0.718619566, 0.003)
 	DeltaChunks(Probe, chunk = 4).Read.reads(4).IsNearlyEqual(0.38325276, 0.003)
 	prepared = Prepared
+	if tokens <= chunk
+		fresh = prepared.Fresh(memory, 0)
+		return DeltaChunks(prepared, memory = prepared.Remember(fresh, memory, 0), reads = prepared.Outputs(fresh, memory, 0))
 	mutable state = memory
 	mutable outputs = List(Number)
 	for (tokens / chunk).Ceiling
