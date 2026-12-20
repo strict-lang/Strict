@@ -8,6 +8,7 @@ constant Icon = Release(iconed).Icon
 constant Summed = " \"Examples/Sum.res\""
 constant rcExtension = ".rc"
 constant quote = " \""
+constant wholeResource = "obj/output/Whole.res"
 constant linuxO = ".linux.o"
 constant dotDotSlash = "../"
 constant cFiles = "*.c"
@@ -151,7 +152,8 @@ Compile(base Text, icon Text, platform Number, root Text) Text
 	compiled.HasFailed then "llvm-rc failed: " + compiled.error else quote + base + ".res\""
 Reuse(resource Text, icon Text) Text
 	Adding.Reuse("Compiler/Missing.res", "Compiler/NativeSources.strict") is ""
-	Adding.Reuse("Compiler/NativeSources.strict", "Compiler/Missing.ico") is " \"Compiler/NativeSources.strict\""
+	File(wholeResource).Write("xy") is not Error
+	Adding.Reuse(wholeResource, "Compiler/Missing.ico") is quote + wholeResource + "\""
 	File("obj/output/Cut.res").Write("x") is not Error and Adding.Reuse("obj/output/Cut.res", Icon) is ""
 	isWhole = File(resource).Length > File(icon).Length
 	isWhole and IsCurrent(resource, List(Text) + icon) then quote + resource + "\"" else ""

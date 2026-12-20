@@ -47,9 +47,9 @@ IsCurrent(mlir Text) Boolean
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
 IsLinked(executable Text, inputs Texts) Boolean slow
-	File(addedExe).Write("exe") is not Error and Adding.IsLinked(addedExe, List(Text))
 	Adding.IsLinked("./Compiler/strict.h", List(Text)) is false
-	Released.IsLinked("./Compiler/strict.h", List(Text))
+	File(addedExe).Write("exe") is not Error and Adding.IsLinked(addedExe, List(Text))
+	Released.IsLinked(addedExe, List(Text))
 	Released.IsLinked("obj/output/Missing.exe", List(Text)) is false
 	sources = NativeSources(tools.natives)
 	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)

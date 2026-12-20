@@ -147,7 +147,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
 	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(cacheDir).Open is not Error
 	File(Zero + ".o").Write("ab".Bytes) is not Error
-	PartCache(cacheDir).Keep(Zero, "parts", "fa") is not Error
+	PartCache(cacheDir, true).Keep(Zero, "parts", "fa") is not Error
 	File(Zero + ".o").Delete is not Error
 	Sample.IsWritten(Zero, "f", "a", cacheDir, "parts", 0) is false
 	File(Zero + ".o").ReadBytes is "ab".Bytes
