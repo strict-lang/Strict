@@ -29,14 +29,17 @@ Run Number
 		return 0
 	folder = FolderBase + 1000000.Random.Floor
 	found = Try(folder, nodes.First + "/node")
-	Directory.Delete(folder)
+	for ("", "F", "A", "M")
+		Directory.Delete(folder + value)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
 	logger.Log("CheckWeb passed: C, content and a written file work, the page loads, also files when asked for")
 	0
 Try(folder Text, node Text) Text slow
-	Fill(folder)
-	first = Unrun(Build(folder), folder, node)
+	PrepareAll(folder)
+	cmds = (BuildCmd(folder), BuildCmd(folder + "F"), BuildCmd(folder + "A"), BuildCmd(folder + "M"))
+	built = ToolRunner(Intermediates.Shell).Waves(cmds, 0, ("main", "fail", "ask", "misname"), 4)
+	first = Unrun(built(0), folder, node)
 	if first is not ""
 		return "WebProgram: " + first
 	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + pagePath + pageEnd, seconds)
@@ -48,31 +51,39 @@ Try(folder Text, node Text) Text slow
 		return "DeletedPart: " + again
 	Replace(folder)
 	changed = Unrun(Build(folder), folder, node)
-	failed = changed is "" then Fail(folder, node) else "OldPageBesideSource: " + changed
-	failed is "" then Misname(folder) else failed
-Fail(folder Text, node Text) Text slow
-	File(folder + MainFile).Write(CollectingCode)
-	built = Build(folder)
-	if built.exitCode is not 0
-		return built.Output + built.error
-	ran = Process.RunTool(node, program + folder + pagePath + pageEnd + " never.txt500000", seconds)
-	ran.exitCode is 0 then Ask(folder, node) else "FailedStart: " + ran.Output + ran.error
-Ask(folder Text, node Text) Text slow
-	File(folder + MainFile).Write(AskingCode)
-	File(folder + listFile).Delete
-	asked = Unrun(Build(folder), folder, node)
-	asked is "" then "" else "AskedFiles: " + asked
+	failed = changed is "" then CheckParallel(folder, node, built) else "OldPageBesideSource: " + changed
+	failed is "" then MisnameContent(folder + "M") else failed
+PrepareAll(folder Text) slow
+	for ("", "F", "A", "M")
+		Fill(folder + value)
+	File(folder + "F" + MainFile).Write(CollectingCode)
+	File(folder + "A" + MainFile).Write(AskingCode)
+	File(folder + "A" + listFile).Delete
+	File(folder + "M" + listFile).Write(listed + "skip Content/Gone.txt")
+	File(folder + "M" + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
+CheckParallel(folder Text, node Text, built List(ProcessResult)) Text slow
+	if built(1).exitCode is not 0
+		return built(1).Output + built(1).error
+	ran = Process.RunTool(node, program + folder + "F" + pagePath + pageEnd + " never.txt500000", seconds)
+	if ran.exitCode is not 0
+		return "FailedStart: " + ran.Output + ran.error
+	asked = Unrun(built(2), folder + "A", node)
+	asked is "" then Hidden(built(3), "WebTwice.c:4:") else "AskedFiles: " + asked
+MisnameContent(folder Text) Text slow
+	File(folder + CodeFile).Write(hostCode)
+	Hidden(Build(folder), "WebContent.txt:line 6: ContentNotFound")
 Replace(folder Text) slow
 	for (html, ".js")
 		File(folder + "/WebTwiceApp" + value).Write(File(folder + pagePath + value).ReadBytes)
 	imported = ("#include <emscripten.h>", "#include <stdio.h>") + hostCode
 	File(folder + CodeFile).Write(Text.Combine(imported, "\n").Replace("number * 2", randomCode))
-Misname(folder Text) Text slow
-	File(folder + listFile).Write(listed + "skip Content/Gone.txt")
-	File(folder + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
-	unfound = Hidden(Build(folder), "WebTwice.c:4:")
-	File(folder + CodeFile).Write(hostCode)
-	unfound + Hidden(Build(folder), "WebContent.txt:line 6: ContentNotFound")
+BuildArgs(folder Text) Text
+	"build \"" + folder + MainFile + "\" web"
+BuildCmd(folder Text, isWindows = Intermediates.IsWindows) Text
+	CheckWeb.BuildCmd("x", true).StartsWith("/c ")
+	CheckWeb.BuildCmd("x", false).StartsWith("-c ")
+	cmd = CheckTests.Tool + " " + BuildArgs(folder)
+	isWindows then "/c " + cmd else "-c \"" + cmd + "\""
 Fill(folder Text) slow
 	for ("/native", "/Content/Old", "/Content/Songs")
 		Directory.Create(folder + value)
@@ -83,7 +94,7 @@ Fill(folder Text) slow
 	File(folder + CodeFile).Write(hostCode)
 	File(folder + listFile).Write(listed)
 Build(folder Text) ProcessResult slow
-	Process.RunTool(CheckTests.Tool, "build \"" + folder + MainFile + "\" web", seconds)
+	Process.RunTool(CheckTests.Tool, BuildArgs(folder), seconds)
 Remove(folder Text) slow
 	for Directory.Files(folder + "/obj", "*.o")
 		File(value).Delete
