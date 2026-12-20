@@ -1,0 +1,168 @@
+# Strict Language Reference
+
+Quick overview: [README.md](README.md) | Developer guide: [Development.md](Development.md)
+
+## Rules worth knowing
+- Limits: 120 characters per indented line (240 for a constant, no limit for a constant that is a flat list of single entries like `constant Clips = ("Welcome", "Click")`), a longer constant or method line (a test line too) splits its nested calls Lisp style: the line ends with `(`, each argument follows on its own line one tab deeper, and `)` closes at the line's own indentation, followed by the rest of the line (`) is 4`), per method at most 10 leading test lines, 10 top-level plain assignments or `constant` lines and 10 other lines (`mutable`, `if`, `for`, `return`, nested lines, the result) (the VM loop `Frame.Finish` 12), 18 methods (not for base types), 15 members, 40 constants, nesting depth 5. Files in a `Generated` folder get 10 times as much, in a `Content` folder twice as much. A method has at most 4 required parameters (`ParameterCountMustNotExceedFour`: a parameter with a default does not count, a `Run` with only Text, Number, Boolean or Texts parameters is the command line), a name has 2 to 50 characters (`NameMustHaveTwoToFiftyCharacters`: only x, y, z, X, Y, Z, W, `Number.E` and the letters of `Key` are shorter), no factor for any folder. `RuleExceptions.txt` in the project folder excuses old code, one line each as `check` prints it: `<file>: <rule>: <what>`, with `: <reason>` behind it when it can not be changed (a C signature). A line nothing needs any more (`RuleExceptionNotNeeded`), with an unknown rule or a missing file (`RuleExceptionNotValid`) fails the check, so the list only shrinks; `strict check . baseline` writes it once and refuses when it is there (`BaselineExists`). A `.strict` file is printable ASCII and tabs only (`SourceMustBeAscii`, a stray carriage return or another control character too, also refused by `strict test`, `build` and `run`): other text is loaded from a file or built from its code points.
+- Precedence from loosest to tightest: `then`/`else`, `or`, `xor`, `and`, comparisons (`is`, `is not`, `is in`, `is not in`, `<`, `>`, `<=`, `>=`), `in`, `+`/`-`, `*`/`/`/`%` (left to right: `a % b / c` is `(a % b) / c`), `^`, `to`. A prefix `not` belongs to the one operand that follows it and needs no brackets inside `and`/`or` chains: `isOpen and not isLocked or isForced` is `(isOpen and (not isLocked)) or isForced`; negate a comparison with `is not`, `is not in` or brackets (`not (a < b)`).
+- A conditional as one of several arguments needs brackets: `Text(value, (isShort then 2 else 4))`.
+- The condition of `if`, `else if`, `then` and `for as long as` is a Boolean, `strict check` refuses any other type (`ConditionMustBeBoolean`): write `if number % 2 is not 0`, not `if number % 2`.
+- Constraints follow `with`: `has Width Number with value > 0`, `Run(frames = 0 with value >= 0)`. A value that does not fit is `Error("ConstraintNotMet: ...")`, an Error that a `from` returns stays that Error.
+- A decimal is a Number with a step: `has price Number with Step 0.01` rounds every value going into it (half to even), plain Number arithmetic stays binary. Only a Number has a step (`StepMustBeOnNumber`).
+- Sums in a `for` may be added in any order (vectorized, parallel), compare sums of fractions with `IsNearlyEqual`.
+- `(x)` is a list with one element, brackets around operators only group: `(5 + 3) * 2 is 16`.
+- `and`, `or` and `xor` of Numbers are bitwise: `12 and 10 is 8`.
+- Operators are methods and their argument is checked like a call argument: `2 - "a"` is `ArgumentTypeMismatch`, `"a" - 2` is `MethodNotFound` (Text has `+` and `<`). Comparing different types with `is` or `is in` is one too (`name is 3`, `3 is in names`). `+` with a Text on either side joins (`"x" + 2`, `2 + "x"`), a list joins only with `to Text`. `Mutable(1, 2)` is `TooManyArguments`.
+- `and` and `or` of Booleans short-circuit: the right side runs only when the left side does not decide the result, on the VM, natively and in GPU kernels, so `list.Length > 0 and list(0) is 1` is safe on an empty list (`Boolean` and `Examples/LoopSpeed` `Rising` pin it). An Error check keeps its place too: `7 % number > 2 and Rest is not Error` runs the left side first and returns its Error (`Examples/ErrorOrder`). Only the check of a name the left side uses is asked first, so `found < 3 or found is Error` does not return the Error it checks for (`Examples/ErrorHandling` `IsSmallOrMissing`).
+- Keywords (`from`, `to`, `is`, `in`, `and`, `or`, `not`, `constant`, `mutable`, ...) can't be names, `value` and `index` can't be declared in a method with a loop and no member is named `value` (it is the instance in every method). In a method that changes its object `value` stays the object as given: after `items(0) = amount` the member `items` is the changed one and `value.items` the one the method was called with (`Examples/Values` `Tally` pins it). A variable is declared once: a plain assignment, a `mutable` or a `constant` must not repeat a parameter (`VariableHidesParameterUseDifferentName`) or a variable of its own or an enclosing block (`NameAlreadyDeclared`), sibling blocks like `if` and `else` may each declare it. A parameter of a method is not named like a member or a constant of its type, and no parameter like `value`, or like `index` or `outer` in a method with a loop (`ParameterHidesMemberUseDifferentName`): a method has one name space, so `strict test` and `strict build` refuse it like `strict check` does, the member is never read in its place. A parameter of `from` may be named like a member (not like a constant), it is the value that member gets (`has numbers` with `from(numbers Numbers)`).
+- The innermost name wins: a method, member or variable named like a type hides it (also right of `is`), `outer.Marker` is the type. A call that only fits the constructor still means the type: next to a method `List Text` or `List(term Term) Texts` the calls `List(Number)` and `List(Term)` make a list. A number in the call of an own list or text method reads its element: next to `Box Texts` the call `Box(1)` is the second text, also when a type Box exists. A constant of a member's type does not: with `has holder Holder` and `constant Wave` in Holder, a bare `Wave` stays the type Wave. Inside a loop `outer` is the value outside the loop, `outer.Marker` there is reported as ambiguous. A bare name in a loop body means the member of `value` when it has one, `Length` in a loop over numbers stays the own method: numbers have no `Length` of their own, only their `iterator` does.
+- Members don't repeat their type when the name says it: `has number`, not `has number Number`.
+- A member default is a literal, a constant, an empty `List(...)`/`Dictionary(...)` or a one-member type with literal arguments.
+- A member of a type with a `Generic` member names that member's type: `has holder Holder(Size)`, not `has holder Holder` (`GenericMemberTypeMustBeNamed`).
+- A type answers the methods of a member it is made of: its only member (`Text.Length` is its characters' `Length`) or a member named after its type (`has TextReader`). A call reaching any other member is written out, `function.method.Slots`, not `function.Slots` (`MemberMethodMustBeWritten`).
+- Test lines are Boolean comparisons at the start of each method, every method needs one. Two whole numbers are equal in a test only when they are the same, numbers with a fraction when they are nearly equal (`Number.IsNearlyEqual`, `Examples/AssertionPrecision`). A failing test prints what it got as Strict code to paste as the expected value. A leading line with a Boolean value is always a test, any other line ends the tests: setup for a test is a test too (`Directory.Create(path) is not Error`).
+- Every value is used: a line in a method body that is not its last line must have no value (`ResultMustBeUsed` when it compiles), only `numbers.Add(5)` on a `mutable` list, a changing call and a call returning nothing are allowed. Any other result, also a Number like `numbers.Sum` or one that can be an Error, belongs in a condition, a comparison, an assignment, an argument, the result or a test line. A call returning nothing returns its Error to the caller, so it is not checked with `is Error` just to throw the result away.
+- A method either reads and returns data or writes (create, delete, change, save, send, close, ...) and returns nothing, a failure is an Error: `Directory.Create(path)` (missing parent folders too), then `Directory.Exists(path)` to know more. A creating method may return the owning type or a handle type whose name ends in Handle. `strict check` reports any other result, including Boolean, Number and Text, on a writing method in a type with native methods as `WriteMustReturnNothing`. `Socket.Connect`, `Socket.Accept` and `Http.Started` are reads, one result for each connection.
+- `File(path).ReadText` and `.ReadLines` of a missing file or a folder is `Error("FileNotFound: <path>")`, of a file that exists but can not be opened (held by another program for longer than about 50 ms, or without read rights) `Error("FileNotReadable: <path>")`, the path as given. An empty file reads as `""` (one empty line), `File(path).InMemory(text)` counts as existing. `Exists`, `Length`, `Modified` and `ReadBytes` give no Error (a missing file has no bytes).
+- Inside a loop a bare method name is the own method of the type, else the element's (`for texts` then `Upper`). A name that is a method of both is refused by `strict check` (`LoopMethodMustBeUnambiguous`): write `value.Name` for the element or `outer.Name` for the instance. A method the element only gets from its member (`Key` of a Text's characters) never hides the own one. A method the type answers through its own member counts as its own (`Length` in a `for characters` of a type made of characters is the type's, not 1 for each character); when the element reaches it too, `strict check` refuses it the same way.
+- Outside types that the short name cannot reach are written `package/folder/TypeName` only in declarations, method bodies use the plain type name; packages come from the README.
+- `constant` for values computed from constants, a plain assignment (`total = input + 5`) for everything else that doesn't change, `mutable` only when a value really changes. A constant that calls a method, joins lists or nests values that are not only numbers (`TypeInference(KnownTypes(...), NoShapes)`) is built once, a number, a text and a value made of numbers (`Complex(1, 0)`, `Size(Width(2), 3)`) are put where they are used; the default of an omitted constructor argument follows the same rule.
+- An Error is handled where it shows up (returned, kept in a variable or checked with `is Error`), any other use returns it to the caller with one more stack trace line. A check of a call that cannot return Error, such as `PseudoRandom.Next`, is `ErrorCheckCannotFail`. `ignore(File.Delete(path))` calls and drops the result and any Error, the only way to drop an Error on purpose; the call must not change a mutable value (`IgnoredCallMustNotChange`), and `x is Error then a else a` is `ConditionalBranchesMustDiffer`. See `Examples/ErrorHandling.strict`.
+- A result, member or parameter can have one of several types: `IsJobDone Boolean or Text`, `has input List(Number or Text)`. `value is Number` on such a value is tested when it runs and `value` is a Number in its `then` or `if` branch; on one known type it is decided when compiling. Only the Any methods (`to Text`, `is`, ...) can be called on it (`Examples/ListFiltering.strict`). Natively an or-type holds one of Number, Boolean, Character or Byte and one type whose values are references (Text, lists, records), in one 8 byte word: the test asks whether the word is a reference.
+- A list holds one type. `("a", 2)` is a pair for a Dictionary, read with `.Key` and `.Value`, its `(0)`, `.First` and `.Last` are a `ListMustHaveOneType`. A list mixing numbers and texts only fits `List(Number or Text)`: for `Numbers` or `Texts` it is an `ArgumentTypeMismatch`, `ReassignmentTypeMismatch` or `ReturnTypeMismatch`. The keys and values of a `Dictionary(Text, Number)` are checked the same way: in `Add`, `set`, `get`, `Remove` and `kinds(key)`, and when a whole dictionary is passed, assigned or returned.
+- A call of a method returning `Mutable(...)` as a statement (`numbers.Add(5)`) changes the `mutable` variable it is called on.
+- A method assigning a `mutable` member changes the instance it is called on, which has to be a `mutable` variable or member: `mutable ticker = Ticker(0)`, then `ticker.Next` twice gives 1 and 2 (`ChangingCallNeedsMutableVariable` otherwise). A change of an element or of a member of a variable (`rows(0).Add(5)`, `holder.ticker.Next`) would be lost and is reported the same way: assign the changed element or call it in a method of the owning type.
+- A parameter whose type has changing methods is a reference: `ColorValue(random)` with `mutable random = PseudoRandom(7)` advances `random` itself (its `from(random PseudoRandom)` calls `random.Get(0, 1)` three times), a value that is no mutable variable is passed as a copy.
+- A mutable object is not passed (as receiver or argument, itself, as a member list, in a list, or through a call that gives it back) in a call, operator or list in which another argument changes it: `Show(tal, tal.Note(5))` and `tal.Show(tal.Note(5))` are `ArgumentMustNotBeChangedInItsCall`, also when the change happens in a method it is handed to. Call `noted = tal.Note(5)` first, or keep `copy = tal` to pass it as it was. Numbers, texts and other values without changing methods may be read next to a change (`tal.note + tal.Note(5)`, left to right), so may two different objects. A call counts as a change only when its method is proven to change: it assigns a `mutable` member or an element of one, adds to one in a statement, or calls a method proven to do so on a member, itself or by handing it on, of any depth; reading (`queue.Length`) is none. A variable handed to a parameter counts the same way (the method changes that parameter). What can not be known counts as a change: a trait method it is handed to, a member of an unknown type. An object of an unknown type counts as passed.
+- A changing method called on a value of a trait type (a variable, member, parameter, list element or result) would change nothing and is `ChangingCallNeedsConcreteType`: declare the type that implements the trait, or let the method return a new instance. A trait method counts as changing when one of the known types implementing the trait is proven to change in it, a method no type changes in is a reading one and allowed.
+- A type name is its default instance (members with their defaults), a new one every time: `Bag.Count` called from another type calls Count on a new `Bag`, `Ticker.Next` gives 1 each time (keep a `mutable ticker = Ticker` to continue), constants and methods using no members need no instance. A member without a default takes the caller's variable, parameter or member of the same name, never a member of the caller's members, and stays unset without one. A test reading a member without a default directly, or calling a method bare that reads such an instance member outside a branch, has no instance and is `MemberNeedsInstance` (inside a branch it runs on a new instance with the defaults of its members, a Text or list without an instance is then the Error `MemberNeedsInstance` on the VM). Calling a method that reads members on the name of another type is `MemberNeedsInstance` as well when not all members of that type have a default (`Port.Spent(day)` with `has model Text`): call it on an instance, `Logger.Log` is the console logger and needs none. A member of an instance type without a default that stays unset (`Unchained("a")` leaves its `next`) is `Error("MemberNeedsInstance")` when it is read through, passed, stored or returned, on the VM and natively (`Examples/Values/Unchained`). `logger` is the console `Logger` in every method. A different logger is passed into `from`, and you can define that logger yourself.
+- A custom `from` keeps the constructor of the members when their counts differ: `ColorValue(random)` and `ColorValue(0.5, 0, 0)`.
+- Values never change: `list + element` gives a new list. The runtime reuses the old memory in place since the old version is not used anymore (using it again forces a copy, that is bad code).
+
+
+## Examples (from Number.strict, Text.strict and List.strict)
+```
+	3 + 4 is 7
+	2 is not 3
+	5 to Text is "5"
+	2.4.Floor is 2
+	"Hey" + " " + "you" is "Hey you"
+	"Your age is " + 18 is "Your age is 18"
+	"5" to Number is 5
+	"lo" is in "hello there"
+	"hello".StartsWith("hel")
+	(1, 2) to Text is "(1, 2)"
+	(1, 2, 3) + (4, 5) is (1, 2, 3, 4, 5)
+	("1", "2") to Numbers + (3, 4) is (1, 2, 3, 4)
+	(1, 2, 3) - 3 is (1, 2)
+	(2, 4, 6) / 2 is (1, 2, 3)
+	(1, 2) * (3, 5) is (3, 10)
+	(1, 2, 3).Sum is 6
+	3 is in (1, 2, 3)
+	(1, 2, 3).Index(9) is -1
+	("Hi", "Hello", "Hi").Count("Hi") is 2
+```
+
+## Members, variables, constants
+Members are defined at the top of a type file, before the first method (`MembersMustComeBeforeMethods`). A type is composed of its members and can be passed as any of them, but an operator the type does not have is not taken from a member when the type has several: arithmetic or a comparison with a Number or with the same type is refused (`OperatorNeedsOneMember`: read a member or call a method like `Rod(prices, length).Result`, a type with one member is that member; a Number member lends only Number's own methods, its iterator lends nothing, so a Character has no Length), if a member type is a trait (methods without implementation) the type implements its methods. Members are `has` (the default), `constant` (precomputed, anything built only from constants is a constant too) or `mutable` (rare, only for optimizations). A member or parameter can have a default like `has activation = Activation.Sigmoid`. A copy with some members replaced names them: `Unit(unit, health = unit.health - damage)`, a positional argument after the copied instance is `CopyChangesMustBeNamed`.
+
+A member of type `Generic` makes a type generic, one type argument per `Generic` member: `Couple("a", 2)` with `has first Generic` and `has second Generic` is a `Couple(Text, Number)`. Methods are compiled per instance, so a call on a `Generic` member reaches the concrete type (`Examples/Couple.strict`, `Examples/Holder.strict`).
+
+Any is the basis of every type and gives each one `from`, `to Type`, `to Text`, `to HashCode`, `is(other)` and `Members`. An options type (members with defaults) gets `Parsed(arguments)` and `Usage` generated: `MossOptions.Parsed(arguments)` reads `--json_output` for `jsonOutput`, numbers, texts, repeated `Texts`, flags and the constant names of an enum member in lower case (`CommandLine.strict`), `Usage` lists every option with its default and the `Help` constant. Some base types are tiny:
+```
+has number
+from(text)
+	Character("b") is "b"
+	Character(7) is Tab
+	Character("ab") is Error
+	text.Characters(0)
+```
+A Text is a list of characters (`has characters`): `Length`, `text(index)`, `Substring`, `IndexOf` and a `for` over it count characters (code points, `Character(8364) to Text` is one character of three bytes), `Bytes` gives its UTF-8 bytes and `Text.Utf8(bytes)` the text of such bytes; a Name is a Text with constraints (`has text with Length > 1 and " " is not in value`). A type with one member is that member: `Byte(5)` prints as `5`, calling it with a value of that member wraps the value unless the type has its own `from` taking it: `Float8(0.3)` is `0.3125` (E4M3: the nearest value, ties to even, at most 448, the same on the Strict VM, the CPU and the GPU).
+
+Variables live in a method body: `constant` for constant values, a plain assignment (`fraction = value % 1`) for anything else that does not change, `mutable` only when it has to change:
+```
+TrimStart Text
+	mutable startIndex = 0
+	for characters
+		if value is " "
+			startIndex = startIndex + 1
+		else
+			return Substring(startIndex, characters.Length - startIndex)
+	""
+```
+
+A computed name is one expression evaluated again on every use, only for very simple things (`Examples/ComputedRectangle.strict`), one no later line uses is `UnusedComputedNameMustBeRemoved` (often a misspelled assignment):
+```
+	mutable position = 3
+	next(add = 1) = position + add
+	next is 4
+	next(2) is 5
+```
+
+## if expressions
+`if` comes in block, single-line and selector form, all of them are expressions:
+```
+if value > 0
+	value
+```
+```
+value > 0 then value else 0
+```
+The selector works like switch or match elsewhere, without an `else` a value no case matches is an Error at runtime:
+```
+if operation is
+	"add" then value
+	"subtract" then 0 - value
+	"multiply" then value * value
+```
+
+## for
+`for` is the only loop. It iterates anything that implements Iterator (List, Number, Range, Enum, Dictionary, ...). `value` is the current element, `index` its position and `outer` the value outside the loop. Loops whose body only calculates run in parallel on the CPU cores or on the GPU automatically.
+```
+	for (1, 2, 3)
+		logger.Log(index + ": " + value)
+```
+Numbers have 64 bits, and a loop over a list of them computes with 64 bits, one element after the other, on the VM and natively. A simple numeric loop becomes a vector loop when its list is declared with 32 bit numbers: `Float32s`, `numbers Numbers with value.Bits is 32`, or for a list of instances the number members constrained that way. `strict check` names the loops that could be one, as a speed hint after its issues: `Oracle.strict:line 6: Hint: Result loops over 64 bit numbers (numbers) one by one, a vector loop needs Float32s or value.Bits is 32`. A hint is no issue: it does not change the exit code and nothing refuses the loop (the hints of a folder are kept in `obj/Strict.hints` until one of its binaries is newer). Floating-point loops reassociate and contract operations (`fastmath`) for SIMD and GPU speed, so last digits may differ between machines; add `exact` at the end of a method header (e.g. `Step Number exact`) to opt out for lockstep code.
+A single iterator is always `value`, two or more are named in one `for` instead of nesting loops: `for y, x in Height, Width` runs the loop of x for every y, `outer` and `outer.index` in its body are the value and index outside the whole `for` (each iterator can use the names before it: `for type, method in types, type.methods`), `for width, height in sizes` names the parts of each element. Two counts that are numbers (`for y, x in height, width`) run as one loop over `height * width` elements when the loop collects a list and its body only calculates, so it runs in parallel like any other calculating loop (counts are cut to whole numbers, a negative count is 0); a nest that sums, or whose body calls something, stays a nest.
+```
+	for y, x in Range(-Radius, Radius + 1), Range(-Radius, Radius + 1)
+		if bitmap.IsInside(pixel, x, y)
+			bitmap.Colors(pixel + x + y * bitmap.Size.Width)
+```
+`for 10` counts from 0 to 9, `for Range(2, 5)` gives 2, 3 and 4, iterating an enum (a type of only constants) gives its constants. `for as long as condition` repeats while the condition holds:
+```
+GCD Number
+	GcdCalculator(48, 18).GCD is 6
+	mutable current = first
+	mutable modulo = second
+	for as long as modulo is not 0
+		remainder = current % modulo
+		current = modulo
+		modulo = remainder
+	current
+```
+
+## Dictionaries
+A Dictionary is a list of key and value pairs, `value.Key` and `value.Value` read them in a `for`, its list methods work on these pairs (`prices.First.Key`, `prices.Slice(0, 2)`). `prices("Apple")` reads a value (a missing key is the `KeyNotFound` Error), `prices("Apple") = 4` on a `mutable` dictionary sets it:
+```
+mutable counts = Dictionary(Text, Number)
+for words
+	counts(value) = (value is in counts then counts(value) else 0) + 1
+```
+There are no other collections: List and Dictionary pick their internal representation at runtime from how they are used.
+A Number key is found by its exact 64 bits: `-1 * 0` is 0 and prints `0`, but as a key it is not the entry stored under `0`.
+
+## for as a value
+The last line of a method is its result and a `for` is an expression: the values of its body are collected into a list, which becomes a Text, a Number or a Boolean when the method returns one. Every path gives a value of the declared type: an `if` without `else` or an assignment at the end (`MethodMustHaveAResult`), another type in a `return`, a branch or a `for` (`ReturnTypeMismatch`) and another type given to a mutable (`ReassignmentTypeMismatch`) do not compile.
+```
+in(key Generic) Boolean
+	2 is in Dictionary((1, 1), (2, 2))
+	for keysAndValues
+		value.Key is key
+```
+Filter, map and reduce like a pipe in functional languages (the even numbers up to 9 times 10, summed), in C# `Enumerable.Range(0, 10).Where(n => n % 2 == 0).Select(n => n * 10).Sum()`:
+```
+for Range(0, 10)
+	if value % 2 is 0
+		value * 10
+```More in `Examples/RemoveParentheses.strict` and the other examples.
