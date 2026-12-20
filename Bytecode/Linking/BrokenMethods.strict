@@ -22,43 +22,43 @@ constant missingText = "missing:"
 constant typeNotFound = "TypeNotFound: "
 constant number0 = " = 0"
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
-	logger.Capture(true) is ""
-	BrokenMethods(FileCompiler(true), "Missing.strict").Recover("Link" + "Failed").entries.Length is 0
-	logger.Capture(false).IndexOf("LinkFailed") >= 0
+	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
 	source = FileCompiler.Normalize(path)
 	raw = Fusion.Read(source)
-	if problem is not ""
-		logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
-	isEmpty = File(source).Exists is false or Text.Combine(raw, "").Trim is ""
-	if isTested is false or isEmpty or FileCompiler.IsMarked(File(source).ReadBytes)
+	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
+		return FileCompiler.Unlinked
+	if isTested is false
+		if problem is not ""
+			logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
 		return FileCompiler.Unlinked
 	allFiles = files.Length > 0 then files else SourceFiles(root).Of(source)
 	selected = InferenceDisk(root).ChosenFiles(source, allFiles)
 	loaded = selected is files and inference.types.names.Length > 0
 	current = loaded then inference else InferenceDisk(root).Load(selected, stamped)
 	logged = BrokenMethods(compiler, source, root, stamped = stamped).AlreadyLogged(raw, selected, current, problem)
-	BrokenMethods(compiler, source, root, logged, selected, stamped).CompileClean(raw, known)
+	BrokenMethods(compiler, source, root, logged, selected, stamped).CompileClean(raw, known, problem)
 AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Texts slow
-	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 1
+	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
 	if problem is not ""
-		return List(Text) + CodegenIssue(raw, 0, problem)
+		return List(Text)
 	first = compiler.Problems(List(Text) + path).First
 	if first is not ""
 		return List(Text) + first
 	missing = compiler.judged is 0 then Mentions(raw).Missing(selected) else List(Text)
 	resolved = missing.Length > 0 then List(Text) else ResolveCheck.Resolve(path, current, compiler.judged)
 	missing.Length > 0 then List(Text) + (missingText + missing.First) else resolved
-CompileClean(raw Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
+CompileClean(raw Texts, known Dictionary(Text, TypeEntry), problem = "") LinkRound slow
 	syntaxClean = CleanSyntax(raw)
 	if syntaxClean.Length is 0
 		return FileCompiler.Unlinked
 	wasMemory = File(path).Exists and File(path).Modified is 0
 	saved = wasMemory then File(path).ReadText else ""
 	stubbed = CleanTyped(CleanMissing(syntaxClean))
-	round = HasHealthy(stubbed) then LinkStubbed(stubbed, known) else FileCompiler.Unlinked
+	unexplained = stubbed is raw then problem else ""
+	round = HasHealthy(stubbed) then LinkStubbed(stubbed, known, unexplained) else FileCompiler.Unlinked
 	File(path).InMemory(wasMemory then saved else "")
 	round
-LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
+LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry), problem = "") LinkRound slow
 	File(path).InMemory(Text.Combine(stubbed, "\n"))
 	inferred = InferenceDisk(root).Load(chosen, stamped)
 	fused = Fusion(stubbed, Path(path).PathOnly.text).Fused
@@ -71,11 +71,13 @@ LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
 			logger.Log(CodegenIssue(stubbed, 0, entry.Name))
 		return cleaned is not stubbed and HasHealthy(cleaned) then LinkStubbed(cleaned, known) else FileCompiler.Unlinked
 	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(chosen).Stamped(stamped)), entry)
-	issue = linked is Error then CodegenIssue(stubbed, 0, linked.Name) else ""
-	if issue is not "" and issue is not in already
-		logger.Log(issue)
+	if linked is Error
+		logger.Log(CodegenIssue(stubbed, 0, linked.Name))
 	checked = linked is Error then List(TypeEntry) else compiler.Check(linked.linker, linked.entries, path, inferred)
-	linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
+	round = linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
+	if problem is not "" and round.entries.Length > 0
+		logger.Log(CodegenIssue(stubbed, 0, problem))
+	round
 HasHealthy(lines Texts) Boolean
 	Sample.HasHealthy(sampleLines)
 	Sample.HasHealthy(List(Text) + "SkippedStub0 = 0") is false
