@@ -3,6 +3,7 @@ param(
 	[Parameter(Mandatory = $true)][string]$OutBase,
 	[int]$TimeoutSeconds = 120,
 	[string]$Stats = "",
+	[string]$Options = "",
 	[Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)][string[]]$TargetArgs
 )
 
@@ -33,7 +34,7 @@ function Collect-Descendants([int]$rootPid) {
 $exe = (Get-Command $TargetArgs[0] -ErrorAction Stop).Source
 $cmdArgs = if ($TargetArgs.Length -gt 1) { $TargetArgs[1..($TargetArgs.Length - 1)] } else { @() }
 $quoted = ($cmdArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join " "
-$nsysArgs = "profile --force-overwrite=true -o `"$OutBase`" `"$exe`" $quoted".Trim()
+$nsysArgs = "profile --force-overwrite=true $Options -o `"$OutBase`" `"$exe`" $quoted".Trim()
 
 $proc = $null
 try {

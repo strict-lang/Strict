@@ -2,6 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-22
+- `Composition.Hold` grows two local lists instead of building a new `Scope` per composite member (`held.WithAll` copied all held names each time, 7.3 % of the samples of a cold SoulCraft link pass under nsys, `Scope.WithAll` the top allocator). Cold `test Games/SoulCraft/SoulCraft.strict unit` in DeltaEngine (stage 8 builds of the same tree, `STRICT_FRESH`, alternating, 3 rounds): 18.25, 17.48, 17.97 s against 15.92, 16.76, 17.14 s, median -6.7 %, faster in every round.
 - Seeding the shared links before a folder check, measured cleanly (stage 8 with test children profiled, DeltaEngine `check Games/SoulCraft`, `STRICT_FRESH` and gate settings, one run each): cold 49.9 s; `test Games/SoulCraft/SoulCraft.strict unit` first (246 types, 18.6 s) and then the check with the same `STRICT_FRESH` 33.2 s, together 51.8 s. Check tests 36.4 to 21.5 s, but the link passes of all files summed only 54.7 to 43.1 s: every file links its own type set, one seed covers little. Per file the 72 test files spent 122.5 s summed: link passes 54.7, running the tests 38.8, inference cache rewrite 12.7, bytecode cache write 5.5 s. No gain, not kept.
 
 ## 2026-12-21

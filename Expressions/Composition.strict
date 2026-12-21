@@ -14,13 +14,15 @@ Hold(members Scope) Scope
 	Composition(Counted).Hold(Counted.members(0)).TypeOf("number") is "Number"
 	Composition(Listed).Hold(Listed.members(0)).TypeOf("First") is ""
 	Composition(KnownTypes.Nested).Hold(KnownTypes.Nested.members(0)).TypeOf("Length") is "Length"
-	mutable held = Scope(List(Text), List(Text))
+	mutable names = List(Text)
+	mutable kinds = List(Text)
 	for members.types
 		if IsComposite(value)
 			fields = types.MembersOf(value)
 			methods = types.MethodsOf(value)
-			held = held.WithAll(fields.names, fields.types).WithAll(methods.names, methods.types)
-	held
+			names = names + fields.names + methods.names
+			kinds = kinds + fields.types + methods.types
+	Scope(names, kinds)
 IsComposite(type Text) Boolean
 	Composition(Counted).IsComposite("Count") and Composition(Listed).IsComposite("Counts") is false
 	Composition(KnownTypes.Measured).IsComposite("Length") is false
