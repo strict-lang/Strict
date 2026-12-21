@@ -1,6 +1,6 @@
 constant ToolSeconds = 90
 constant Given = Process.Variable("STRICT_CHECKED")
-constant Tool = Given is "" then "strict" else Given
+constant Tool = Given is "" then Process.Find("strict").executable else Given
 constant probeFolder = "Bytecode/output"
 constant probePath = probeFolder + "/PolicyProbe.strict"
 constant deadlineName = "Test too slow: "
