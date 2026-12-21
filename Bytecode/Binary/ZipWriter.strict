@@ -4,13 +4,26 @@ constant dosDate = 20513
 constant Sample = ZipWriter((ZipEntry("a", (104, 105)), ZipEntry("b", (1, 2))))
 Bytes Numbers
 	Sample.Bytes.Length is 182
-	mutable local = List(Mutable(Number))
-	mutable central = List(Mutable(Number))
+	mutable chunks = List(Mutable(Numbers))
+	mutable central = List(Mutable(Numbers))
+	mutable offset = 0
 	for entries
 		checksum = withChecksums then value.Checksum else 0
-		central = central + CentralHeader(value, checksum, local.Length)
-		local = local + LocalHeader(value, checksum) + value.content
-	local + central + EndRecord(central.Length, local.Length)
+		central.Add(CentralHeader(value, checksum, offset))
+		chunks.Add(LocalHeader(value, checksum))
+		chunks.Add(value.content)
+		offset = offset + chunks(chunks.Length - 2).Length + value.content.Length
+	Flatten(chunks + central + (List(Numbers) + EndRecord(TotalLength(central), offset)))
+TotalLength(groups List(Numbers)) Number
+	ZipWriter(List(ZipEntry)).TotalLength(((1, 2), (3, 4, 5))) is 5
+	mutable total = 0
+	for groups
+		total = total + value.Length
+	total
+Flatten(groups List(Numbers)) Numbers
+	ZipWriter(List(ZipEntry)).Flatten(((1, 2), (3, 4))) is (1, 2, 3, 4)
+	for group, item in groups, group
+		item
 LocalHeader(entry ZipEntry, checksum Number) Numbers
 	Sample.LocalHeader(ZipEntry("a", (104, 105)), 0).Length is 31
 	name = ByteEncoder.Empty.UnicodeBytes(entry.Name)
