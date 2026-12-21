@@ -1,6 +1,7 @@
 has files Texts
 has shapes List(TypeShape)
 has repeated Texts
+has shortNames = List(Text)
 constant Accounts = ("./Ui/Account.strict", "./Frameworks/GoogleLogin.strict", "./Frameworks/Account.strict")
 constant accountPairs = ("./Ui/Account.strict", "./Frameworks/Account.strict")
 constant Katas = ("./Asking/Kata.strict", "../Ben/Asking/Kata.strict")
@@ -85,7 +86,7 @@ Primary(choice TypeChoice, same Texts, source Text, short Text) Text
 Choice(lines Texts) TypeChoice
 	Taking.Choice(List(Text)).base is Taking.files.Slice(2, 2)
 	Sample.Choice(List(Text)).base.Length is 0
-	at = ResolveCheck.TypeNames(files).Index("Any")
+	at = (shortNames.Length > 0 then shortNames else ResolveCheck.TypeNames(files)).Index("Any")
 	choice = TypeChoice(lines)
 	at < 0 then choice else TypeChoice(lines, choice.InFolder(files, Path(files(at)).PathOnly.text, false))
 HasBare(lines Texts, short Text) Boolean
@@ -134,13 +135,14 @@ Positions(names Texts) Dictionary(Text, Number)
 	map
 Repeating FolderTypes
 	Sample.repeated is ("Account") and Dual.repeated is ("Scene")
+	Dual.shortNames is ("Catalog", "Scene", "Scene")
 	FolderTypes(("./A.strict", "./B.strict")).Repeating.repeated.Length is 0
 	shorts = ResolveCheck.TypeNames(files)
 	mutable twice = List(Mutable(Text))
 	for shorts
 		if value is not in twice and shorts.Count(value) > 1
 			twice.Add(value)
-	FolderTypes(files, shapes, twice)
+	FolderTypes(files, shapes, twice, shorts)
 Clashes(type Text) Boolean
 	Sample.Clashes("Account") and Sample.Clashes("Text,Accounts")
 	Sample.Clashes("Text") is false and FolderTypes(Accounts).Clashes("Account") is false
@@ -203,14 +205,13 @@ RewriteType(type Text, line Text, source Text, names Texts) Text
 	Dual.RewriteType("Scenes", "has all List(Starfall/Scene)", Scenes.First, Dual.Names) is "Starfall/Scenes"
 	if type.IndexOf(",") > 0 and type.IndexOf("(") < 0
 		return RewriteJoined(type, line, source, names)
-	shorts = ResolveCheck.TypeNames(files)
 	singular = type.Length > 1 and type.EndsWith("s") then type.Substring(0, type.Length - 1) else ""
 	isListed = line is not "" and HasBare(List(Text) + line, type) is false
-	isPlural = singular is not "" and (type is not in shorts or isListed) and singular is in shorts
+	isPlural = singular is not "" and (type is not in shortNames or isListed) and singular is in shortNames
 	core = isPlural then singular else type
-	if shorts.Count(core) <= 1
+	if shortNames.Count(core) <= 1
 		return type
-	same = TypeChoice(List(Text)).FindSameName(files, shorts, core)
+	same = TypeChoice(List(Text)).FindSameName(files, shortNames, core)
 	qualified = TypeChoice(line is "" then LinesOf(source) else List(Text) + line).Qualifying(same)
 	picked = qualified.Length is 1 then qualified.First else Choice(LinesOf(source)).Best(same, source)
 	at = picked is "" then -1 else files.Index(picked)
