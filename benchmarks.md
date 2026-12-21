@@ -1,6 +1,9 @@
 # Benchmarks
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
+## 2026-12-22
+- Seeding the shared links before a folder check, measured cleanly (stage 8 with test children profiled, DeltaEngine `check Games/SoulCraft`, `STRICT_FRESH` and gate settings, one run each): cold 49.9 s; `test Games/SoulCraft/SoulCraft.strict unit` first (246 types, 18.6 s) and then the check with the same `STRICT_FRESH` 33.2 s, together 51.8 s. Check tests 36.4 to 21.5 s, but the link passes of all files summed only 54.7 to 43.1 s: every file links its own type set, one seed covers little. Per file the 72 test files spent 122.5 s summed: link passes 54.7, running the tests 38.8, inference cache rewrite 12.7, bytecode cache write 5.5 s. No gain, not kept.
+
 ## 2026-12-21
 - A constant naming another type's constant is folded when compiling (2026-12-21): `Frame.ValueSlot = FrameSlots.ValueSlot` emits no call in `Strict.stage8.mlir`, and a VM bytecode probe loads the literal for a constant of the same folder and of another package (`FormulaOperation.Remainder`). The 2-3 % of the two VmCompare runs before was not a read at run time.
 - `ChangedParameters.Add` collected the mutable members once per method and tokenized each method body once per parameter; now once per file and once per body (`Uses`). A native probe calling `TypeShape(lines).CallScope` (the `Defaults.Of` path of inference) on every file of a folder, plain build, one run each: Compiler (50 files) 166 to 131 ms, Expressions (51 files) 219 to 173 ms (-21 %), `ChangedParameters.Add` alone 79 to 43 ms and 103 to 53 ms; the same names come out (Compiler 3658). Tokenizing every line of those files once takes 6 to 7 ms, so the rest of `Defaults.Of` is not the tokenizer: `Changes` with reading 28 ms, the header loop of `Parameters` 6 ms.

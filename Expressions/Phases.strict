@@ -13,10 +13,11 @@ Seconds(seconds Number) Text
 	whole = (tenths / 10).Floor
 	(whole < 10 then "0" else "") + whole + "." + tenths % 10
 Choose(command Text)
-	Process.ChangeVariable(shown, Setting(command))
-Setting(command Text) Text
-	Phases.Setting("build") is "1" and Phases.Setting("check") is "1" and Phases.Setting("run") is "0"
-	command is in shownFor then "1" else "0"
+	Process.ChangeVariable(shown, Setting(command, IsDetailed))
+Setting(command Text, isProfiled Boolean) Text
+	Phases.Setting("build", false) is "1" and Phases.Setting("check", false) is "1" and Phases.Setting("run", true) is "0"
+	Phases.Setting("test", true) is "1" and Phases.Setting("test", false) is "0"
+	command is in shownFor or command is "test" and isProfiled then "1" else "0"
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
