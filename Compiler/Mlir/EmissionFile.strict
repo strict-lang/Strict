@@ -35,9 +35,9 @@ Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text
 	sealed = Text.Combine(records, "") + EmissionCache.Separator
 	records.Length > 0 and File(path).Append(sealed) is Error then Failed else updated
 Mark(key Text, body Text) Text
-	EmissionFile.Mark("a b", "x") is "a b 122"
+	EmissionFile.Mark("a b", "x") is "a b " + HashCode("x").number
 	EmissionFile.Mark("a b", "y") is not EmissionFile.Mark("a b", "x")
-	key + " " + WholeFile.Sum(body.Bytes)
+	key + " " + HashCode(body).number
 Failed Error slow
 	File(path).Delete
 	Error("FileNotWritten: " + path)
