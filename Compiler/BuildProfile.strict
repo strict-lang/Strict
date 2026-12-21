@@ -7,6 +7,7 @@ constant skipTools = Toolchain(Platform.Current, stageSkip)
 constant subfolderBytes = 80000
 constant rootChunkLimit = 8
 constant strictStage = "STRICT_STAGE"
+constant buildVerb = "build"
 IsCurrent(cache NativeCache, phase = "Compiler build cache") Boolean
 	started = Process.Elapsed
 	current = cache.IsCurrent
@@ -23,21 +24,20 @@ Inputs(cache NativeCache, files Texts) Texts
 Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 	cached = emission
 	started = Process.Elapsed
-	hasFiles = cache.IsEnabled and answer.files.Length > 0 and cache.command is "build" and "full" is not in cache.rest
+	hasFiles = cache.IsEnabled and answer.files.Length > 0 and cache.command is buildVerb and "full" is not in cache.rest
 	files = hasFiles then answer.files else (cache.IsEnabled then cache.Files(answer.stamps) else List(Text))
 	if files.Length > 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
 	mutable compiler = NativeCompiler(answer = answer)
-	result = compiler.Compile(cache.command, cache.rest, files, emission)
+	result = cache.command is buildVerb then compiler.Check(cache.rest, files, emission)
+		else compiler.Compile(cache.command, cache.rest, files, emission)
 	cached = compiler.cached
 	answer = compiler.answer
 	if result is 0 and compiler.delivered is not ""
 		logger.Log(Announce(compiler.delivered, Process.Elapsed - started))
 	if result is 0
-		before = Process.Elapsed
 		cache.Save(inputs)
-		Phases.Report("Build stamp write", before)
 	result
 Announce(delivered Text, elapsed Number, stage = Process.Variable(strictStage), owner = "\t") Text
 	BuildProfile.Announce("Built ./strict.exe", 562.31, "", "") is "Total: 562.3s, strict.exe built"

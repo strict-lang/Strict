@@ -79,7 +79,9 @@ Matches(lines Texts) Boolean
 	true
 Save(inputs Texts)
 	if IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is "" and Matches(inputs)
+		before = Process.Elapsed
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
+		Phases.Report("Build stamp write", before)
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache(test, ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache(build, ("Examples/Sum.strict", ".")).Inputs(List(Text))

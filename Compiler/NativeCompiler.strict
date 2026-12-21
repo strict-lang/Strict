@@ -82,33 +82,32 @@ Lock(target Text) Text
 	Directory.Create(Path(path).PathOnly.text)
 	path
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number
-	cached = emission
 	if command is "build"
 		return Check(rest, sources, emission)
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)
 		return Error(invalidTestRequest)
-	isCounting = request.Option is "lines"
-	isRecursive = "--no-recursive" is not in request.Options
 	selection = request.Selection is "" then "" else TestCodegen.Everything + request.Selection.Replace("*", "")
-	mutable build = NativeBuild(false, selection = selection, isRecursive = isRecursive)
-	outcome = build.TestPath(rest(0), rest(1), isCounting, sources, emission)
-	cached = build.cached
-	outcome
+	mutable build = NativeBuild(false, selection = selection, isRecursive = "--no-recursive" is not in request.Options)
+	build.TestPath(rest(0), rest(1), request.Option is "lines", sources, emission)
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
-	cached = emission
 	if IsRefused(rest)
 		return Error(releaseRefused)
-	if Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
-		Build(rest, sources, List(TypeEntry), emission, true)
-		return tested
+	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
 	isFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
-	folder = Answer(isFile then 0 else Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
-	gate = isFile then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources) else folder
-	if gate.code is 0
-		Build(rest, sources, gate.Types, emission)
-	gate.code is 0 then tested else gate.code
+	gate = isClean then Answer.Empty else (
+		isFile then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
+		else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
+	)
+	if isClean is false and gate.code is not 0
+		return gate.code
+	mutable builder = value
+	builder.Build(rest, sources, gate.Types, emission, isClean)
+	cached = builder.cached
+	answer = builder.answer
+	delivered = builder.delivered
+	builder.tested
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
@@ -144,8 +143,12 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	delivered = build.delivered
 	isSelfTest = build.isFull and NativeBuild.IsProgram(rest(0)) is false
 	isTested = outcome is not Error and isSelfTest and build.Target is Platform.Current
-	output = NativeBuild.Output(rest(0), false)
-	tested = isTested then build.RunBuilt(output, Toolchain(Platform.Current, rest(1)), rest(0), false) else 0
+	tested = isTested then build.RunBuilt(
+		NativeBuild.Output(rest(0), false),
+		Toolchain(Platform.Current, rest(1)),
+		rest(0),
+		false
+	) else 0
 	outcome
 Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + fast, Summing) is ""
