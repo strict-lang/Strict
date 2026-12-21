@@ -51,7 +51,7 @@ IsBoundsOk Boolean
 	isEmpty = smallNumbers.Slice(0, 0).Length is 0 and smallNumbers.Slice(3, 0).Length is 0
 	if isEmpty is false or List(Number).Slice(0, 0).Length is not 0
 		return false
-	smallNumbers.Slice(-1, 1) is Error and smallNumbers.Slice(1, 3) is Error and smallNumbers.Slice(4, 1) is Error
+	smallNumbers.Slice(-1, 1) is (3) and smallNumbers.Slice(-4, 1) is Error and smallNumbers.Slice(1, 3) is Error
 IsSliceOk Boolean slow
 	IsBytesOk and IsNumbersOk and IsTextsOk and IsBoundsOk
 IsTextSortOk Boolean slow

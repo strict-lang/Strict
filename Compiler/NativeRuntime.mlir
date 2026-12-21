@@ -869,6 +869,7 @@
   llvm.mlir.global internal constant @strict_key_not_found("\0B\00\00\00\00\00\00\00\0B\00\00\00\00\00\00\00KeyNotFound\00") : !llvm.array<28 x i8>
   llvm.mlir.global internal constant @strict_index_out_of_range("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00IndexOutOfRange\00") : !llvm.array<32 x i8>
   llvm.mlir.global internal constant @strict_modulo_by_zero("\0C\00\00\00\00\00\00\00\0C\00\00\00\00\00\00\00ModuloByZero\00") : !llvm.array<29 x i8>
+  llvm.mlir.global internal constant @strict_slice_out_of_range("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00SliceOutOfRange\00") : !llvm.array<32 x i8>
   llvm.mlir.global internal constant @strict_substring_out_of_range("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00SubstringOutOfRange\00") : !llvm.array<36 x i8>
   llvm.mlir.global internal constant @strict_duplicate_key("\0C\00\00\00\00\00\00\00\0C\00\00\00\00\00\00\00DuplicateKey\00") : !llvm.array<29 x i8>
   // where the last walk over a text with characters of several bytes stopped (strict_text_offset): reading such a text
@@ -16731,9 +16732,9 @@
     %two = arith.constant 2 : i64
     %four = arith.constant 4 : i64
     %eight = arith.constant 8 : i64
-    %from = arith.fptosi %start : f64 to i64
+    %given = arith.fptosi %start : f64 to i64
     %take = arith.fptosi %count : f64 to i64
-    %empty = arith.cmpi sle, %take, %zero : i64
+    %empty = arith.cmpi eq, %take, %zero : i64
     cf.cond_br %empty, ^none, ^bounds
   ^none:
     %blank = func.call @strict_list_empty() : () -> f64
@@ -16741,15 +16742,20 @@
   ^bounds:
     %length = func.call @strict_list_length(%list) : (f64) -> f64
     %total = arith.fptosi %length : f64 to i64
+    %fromEnd = arith.cmpi slt, %given, %zero : i64
+    %endOffset = arith.addi %total, %given : i64
+    %from = arith.select %fromEnd, %endOffset, %given : i64
     %below = arith.cmpi slt, %from, %zero : i64
     %pastStart = arith.cmpi sgt, %from, %total : i64
     %avail = arith.subi %total, %from : i64
     %pastEnd = arith.cmpi sgt, %take, %avail : i64
+    %negativeTake = arith.cmpi slt, %take, %zero : i64
     %badStart = arith.ori %below, %pastStart : i1
-    %outside = arith.ori %badStart, %pastEnd : i1
+    %badRange = arith.ori %pastEnd, %negativeTake : i1
+    %outside = arith.ori %badStart, %badRange : i1
     cf.cond_br %outside, ^error, ^checkPacked
   ^error:
-    %errorNameLengths = llvm.mlir.addressof @strict_index_out_of_range : !llvm.ptr
+    %errorNameLengths = llvm.mlir.addressof @strict_slice_out_of_range : !llvm.ptr
     %errorName = llvm.getelementptr %errorNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %errorNameBits = func.call @strict_bits(%errorName) : (!llvm.ptr) -> f64
     %error = func.call @strict_error_text(%errorNameBits) : (f64) -> f64
