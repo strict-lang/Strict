@@ -15,10 +15,12 @@ Add(scope Scope) Scope
 	Painted.TypeOf("Pass touches 0") is "Paint@1" and Painted.TypeOf("Copy touches 0") is ""
 	Altered.TypeOf("Status alters") is "queue:!Length" and Altered.TypeOf("Fill alters") is "count:= Task() queue:="
 	Altered.names is ("Status alters", "Fill alters", "Both alters")
+	names = Mutables
 	mutable added = scope
 	for Headers
 		header = HeaderTokens(Tokenizer(lines(value)).Tokens)
-		added = AddNamed(AddTouches(added, header, value), header.tokens(0) + Suffix, Alter(value))
+		uses = Uses(value)
+		added = AddNamed(AddTouches(added, header, uses), header.tokens(0) + Suffix, Alter(uses, names))
 	added
 AddNamed(scope Scope, name Text, entries Texts) Scope
 	painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
@@ -30,26 +32,30 @@ Headers Numbers
 	for lines
 		if shape.IsMethodHeader(value)
 			index
-AddTouches(scope Scope, header HeaderTokens, at Number) Scope
-	painting.AddTouches(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), 0).names.Length is 0
+AddTouches(scope Scope, header HeaderTokens, uses List(TokenUses)) Scope
+	painting.AddTouches(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), painting.Uses(0)).names.Length is 0
 	mutable added = scope
 	for header.ParameterNames
-		added = AddNamed(added, header.tokens(0) + Marker + index, Touch(value, at))
+		added = AddNamed(added, header.tokens(0) + Marker + index, Touch(value, uses))
 	added
-Touch(name Text, at Number) Texts
-	painting.Touch("ticker", 0) is ("!Next") and painting.Touch("ticker", 8) is ("=")
-	painting.Touch("other", 8).Length is 0
-	mutable touched = List(Mutable(Text))
+Uses(at Number) List(TokenUses)
+	painting.Uses(0).Length is 1 and painting.Uses(5).Length is 2
 	for Body(at)
-		touched = touched + TokenUses(Tokenizer(value.TrimStart).Tokens).Of(name)
+		TokenUses(Tokenizer(value.TrimStart).Tokens)
+Touch(name Text, uses List(TokenUses)) Texts
+	painting.Touch("ticker", painting.Uses(0)) is ("!Next") and painting.Touch("ticker", painting.Uses(8)) is ("=")
+	painting.Touch("other", painting.Uses(8)).Length is 0
+	mutable touched = List(Mutable(Text))
+	for uses
+		touched = touched + value.Of(name)
 	touched.Unique
-Alter(at Number) Texts
-	Reading.Alter(4) is ("queue:!Length") and Reading.Alter(10) is ("Fill()", "Show()", "ticker:Show@0")
-	names = Mutables
+Alter(uses List(TokenUses), names Texts) Texts
+	Reading.Alter(Reading.Uses(4), Reading.Mutables) is ("queue:!Length")
+	Reading.Alter(Reading.Uses(10), Reading.Mutables) is ("Fill()", "Show()", "ticker:Show@0")
+	Reading.Alter(Reading.Uses(4), List(Text)).Length is 0
 	mutable altered = List(Mutable(Text))
-	for names.Length is 0 then List(Text) else Body(at)
-		uses = TokenUses(Tokenizer(value.TrimStart).Tokens)
-		altered = altered + uses.Called + uses.Name(names)
+	for names.Length is 0 then List(TokenUses) else uses
+		altered = altered + value.Called + value.Name(names)
 	altered.Unique
 Mutables Texts
 	Reading.Mutables is ("count", "queue", "ticker")
