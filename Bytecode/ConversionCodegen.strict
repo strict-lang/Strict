@@ -57,6 +57,7 @@ constant Mapped = ConversionCodegen(
 constant Typing = Parser(Tokenizer("5 to Type").Tokens).Parse
 constant helperType = Parser(Tokenizer("\"Helper\" to Type").Tokens).Parse
 constant Nesting = Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "x"), Node(NodeKind.List, "", (ValueCodegen.One, ValueCodegen.One))))
+constant pairs = Node(NodeKind.List, "", (Nesting.children.Last, Nesting.children.Last))
 constant Pixelated = CodeBlock.Empty.Declare("pixels", "ColorValues")
 constant Letter = Node(NodeKind.Index, "", (Pixels, ValueCodegen.One))
 constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.ReturnMarker, "Text")
@@ -226,13 +227,17 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	Plain.IsElement("List(Numbers)", ValueCodegen.One, CodeBlock.Empty) is false
 	Plain.IsElement("List(Numbers)", Pixels, CodeBlock.Empty.Declare("pixels", "List(Number)"))
 	Plain.IsElement("List(Dictionary(Text, Text))", Pixels, CodeBlock.Empty.Declare("pixels", "Dictionary(Text, Text)"))
+	Plain.IsElement("Dictionary(Number, Number)", Nesting.children.Last, CodeBlock.Empty)
+	Plain.IsElement("Dictionary(Number, Number)", pairs, CodeBlock.Empty) is false
 	types = values.inference.types
 	isSpelled = collection.StartsWith("List(") and collection.IndexOf(",") < 0
 	element = isSpelled then collection.Substring(5, collection.Length - 6) else types.ElementType(collection)
 	fits = ListFits(types)
 	isListElement = fits.IsList(element) or element.StartsWith(dictionary) or types.IsPlural(types.ValueOf(element))
 	type = values.TypeOf(operand, block)
-	isListElement and (type is element or fits.IsList(type) and fits.IsWidened(type, element))
+	isPair = collection.StartsWith(dictionary) and operand.Kind is NodeKind.List and operand.children.Length is 2
+	isEntry = isPair and operand.children.First.Kind is not NodeKind.List
+	isEntry or isListElement and (type is element or fits.IsList(type) and fits.IsWidened(type, element))
 Textual(node Node, block CodeBlock) Node
 	kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), CodeBlock.Empty).text is "to"
 	kinded.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"
