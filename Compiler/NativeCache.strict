@@ -94,10 +94,10 @@ Inputs(sources Texts) Texts
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
 	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
-Files Texts slow
+Files(known = Dictionary(Text, Number)) Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)
-	SourceFiles(rest(1)).Of(FileCompiler.Normalize(rest(0)))
+	SourceFiles(rest(1)).Of(FileCompiler.Normalize(rest(0)), known = known)
 Folders(sources Texts) Texts
 	NativeCache(build, ("Math/Vector3.strict", ".")).Folders(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
 	mutable folders = List(Text)

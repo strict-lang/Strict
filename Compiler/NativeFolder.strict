@@ -48,7 +48,8 @@ TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry
 		seedTypes = answer.Types,
 		seedSignatures = answer.signatures,
 		sourceStamps = answer.stamps,
-		trial = answer.trial
+		trial = answer.trial,
+		isPrechecked = isChecked
 	)
 	served = execute.Serve(path, root, true, sources)
 	types = served.Types.Length > 0 then served.Types else Execute(selection).Load(path, root, withTests, sources, isChecked)
