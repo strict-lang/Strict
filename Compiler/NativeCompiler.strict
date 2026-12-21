@@ -24,6 +24,7 @@ constant refusedApp = "obj/output/Refused/App.strict"
 constant windows = "windows"
 constant simulator = "simulator"
 constant invalidTestRequest = "InvalidTestRequest"
+constant strictStage = "STRICT_STAGE"
 RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	cached = emission
 	rest = arguments.Slice(1, arguments.Length - 1)
@@ -45,6 +46,8 @@ IsCurrent(cache NativeCache) Boolean
 	isCurrent = BuildProfile.IsCurrent(cache)
 	if isCurrent
 		logger.Log(cache.Message)
+	else if cache.IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is ""
+		logger.Log("Building " + cache.rest(0) + ": " + CacheReason(cache).Text)
 	isCurrent
 Report(code Number, started Number, problem Text) Number
 	Process.ChangeVariable(WholeFile.Since, "") is not Error and logger.Capture(true) is ""
@@ -78,7 +81,7 @@ IsUnlocked(target Text) Boolean
 	File(Lock(target)).Exists is false
 Lock(target Text) Text
 	NativeCompiler.Lock("Examples/Sum.strict") is "./Examples/obj/Sum.strict.lock"
-	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable("STRICT_STAGE")) + ".lock"
+	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable(strictStage)) + ".lock"
 	Directory.Create(Path(path).PathOnly.text)
 	path
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number

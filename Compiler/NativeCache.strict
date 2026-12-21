@@ -122,7 +122,7 @@ NativeInputs(folders Texts) Texts
 		sources = NativeSources(List(Text) + native)
 		tokens = sources.Flags(Platform.Current, rest(1)).Split(" ")
 		files = files + sources.Files + sources.Inputs(Platform.Current, rest(1)) + sources.Sources(tokens)
-		files = files + (value + "/README.md", value + "/.origin", value + "/*", value + "/", native + "/*")
+		files = files + (value + "/.origin", value + "/*", value + "/", native + "/*")
 	WatchedFolders(rest(1)).IsFar(folders) then files + WatchedFolders.Others else files
 Snapshot(paths Texts) Texts
 	mutable lines = List(Text)
@@ -138,8 +138,8 @@ Value(path Text) Text
 		return Text.Combine(listed, "\t")
 	if path.EndsWith("/*") is false
 		isTree = path.EndsWith(slashStarStar)
-		stamp = isTree then Directory.ReadModified(path.Replace(slashStarStar, "")) else BinarySources.Track(path)
-		return path is WatchedFolders.Others then WatchedFolders(".").Mark else "" + stamp
+		stamp = isTree then CacheReason.TreeStamp(path, rest) else "" + CacheReason.FileStamp(path)
+		return path is WatchedFolders.Others then WatchedFolders(".").Mark else stamp
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
 	for (strictFiles, "*.c", "*.h", "*.m", "*.flags", "*.ico")

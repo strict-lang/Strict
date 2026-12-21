@@ -1,0 +1,54 @@
+has cache NativeCache
+constant strictExtension = ".strict"
+constant maxHashBytes = 1048576
+constant changedPrefix = "changed "
+constant slashStarStar = "/**"
+constant contentEnding = "/Content/**"
+constant samplePath = "obj/output/ReasonSample.strict"
+constant sampleMd = "obj/output/ReasonSample.md"
+constant sampleExe = "obj/output/ReasonSample.exe"
+constant sampleCache = NativeCache("build", (samplePath, "."))
+constant sampleSaved = (
+	Directory.Create("obj/output") is not Error
+	and File(samplePath).Write("Run Number\n\t1") is not Error
+	and File(sampleExe).Write("exe") is not Error
+	and File(sampleMd).Write("doc") is not Error
+	and sampleCache.Save(sampleCache.Inputs(List(Text) + samplePath)) is not Error
+)
+Text Text
+	sampleSaved and sampleCache.IsCurrent
+	sampleSaved and File(sampleMd).Write("changed doc") is not Error and sampleCache.IsCurrent
+	sampleSaved and File(samplePath).Write("Run Number\n\t1") is not Error and sampleCache.IsCurrent
+	sampleSaved and File(samplePath).Write("Run Number\n\t2") is not Error and sampleCache.IsCurrent is false
+	sampleSaved and CacheReason(sampleCache).Text is changedPrefix + samplePath
+	if File(cache.CacheFile).Exists is false
+		return "no cache"
+	if File(cache.Output).Exists is false
+		return "output missing"
+	lines = File(cache.CacheFile).ReadLines
+	if lines.Length < 2 or lines.Length % 2 is not 1 or lines.First is not cache.Key
+		return "options or compiler changed"
+	Mismatch(lines.Slice(1, lines.Length - 1))
+Mismatch(lines Texts) Text
+	for Range(0, lines.Length / 2)
+		position = value * 2
+		if cache.Value(lines(position)) is not lines(position + 1)
+			return changedPrefix + lines(position)
+	"unknown"
+TreeStamp(path Text, rest Texts) Text
+	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
+	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
+	if path.EndsWith(contentEnding) and "web" is not in rest and "android" is not in rest and "ios" is not in rest
+		return ""
+	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
+FileStamp(path Text) Number
+	CacheReason.FileStamp("./Any.strict") is BinarySources.Hash("./Any.strict")
+	CacheReason.FileStamp("obj/output/Missing.c") is 0
+	if Path(path).FileName.RemoveExtension.text is "strict"
+		return BinarySources.Identify(path)
+	if path.EndsWith(strictExtension)
+		return BinarySources.Hash(path)
+	file = File(path)
+	if file.Exists is false
+		return 0
+	file.Length <= maxHashBytes then HashCode(file.ReadBytes).number else BinarySources.Track(path)
