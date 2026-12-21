@@ -86,7 +86,8 @@ IsInstalled(executable Text) Boolean
 	HoldCheck(".").IsInstalled("strict.exe")
 	HoldCheck(".").IsInstalled("strict.stage1.exe") is false
 	HoldCheck(".").IsInstalled("obj/output/strict.exe") is false
+	HoldCheck(RealPath.Of(Directory.Temporary)).IsInstalled(Directory.Temporary + "/strict.exe")
 	file = Path(executable).FileName.text.Lower
 	folder = Path(executable).PathOnly.text
-	sameFolder = folder is "" or RealPath.Key(TypeSource.Absolute(folder)) is RealPath.Key(TypeSource.Absolute(root))
-	(file is "strict" or file is "strict.exe") and sameFolder
+	isNamed = file is "strict" or file is "strict.exe"
+	isNamed and (folder is "" or RealPath.Key(RealPath.Of(folder)) is RealPath.Key(RealPath.Of(root)))

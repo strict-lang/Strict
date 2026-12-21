@@ -15,7 +15,8 @@ IsRoot Boolean
 	IsAt(Directory.Current)
 IsAt(folder Text) Boolean
 	Here.IsAt(TypeSource.Absolute(".")) and Here.IsAt("obj") is false
-	RealPath.Key(TypeSource.Absolute(build.root)) is RealPath.Key(folder.Replace("\\", "/"))
+	SelfTarget(SelfBuild(Directory.Temporary, "strict.exe")).IsAt(RealPath.Of(Directory.Temporary))
+	RealPath.Key(RealPath.Of(build.root)) is RealPath.Key(RealPath.Of(folder))
 IsSelfBuild(arguments Texts, folder = "") Boolean
 	Here.IsSelfBuild(("build", "Strict.strict"))
 	Here.IsSelfBuild(List(Text) + "build")
