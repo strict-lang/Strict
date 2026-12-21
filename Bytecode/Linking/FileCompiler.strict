@@ -32,6 +32,8 @@ constant Tips = " is not in this folder (or in a GitHub repository linked in REA
 constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
+constant caseLoop = "obj/CaseLoop/Probe.strict"
+constant caseLoopReady = Directory.Create("obj/CaseLoop") is not Error and File(caseLoop).Write("has point VECTOR2\nRun Number\n\t1") is not Error
 constant noTypes = Dictionary(Text, TypeEntry)
 constant parent = "../"
 constant fastHost = FileCompiler(isSaving = false, isChecked = true)
@@ -104,6 +106,8 @@ Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 				paths.Add(path)
 	paths
 Locate(path Text, type Text) Texts
+	logger.Capture(true) is "" and caseLoopReady and FileCompiler.Locate(caseLoop, "VECTOR2").Length is 0
+	logger.Capture(false).IndexOf(typeNotFound + "VECTOR2") >= 0
 	normalized = Normalize(path)
 	lines = File(normalized).ReadLines
 	hidden = Mentions(lines).Hidden(path, type)
@@ -112,10 +116,11 @@ Locate(path Text, type Text) Texts
 		found = typeNotFound + type + " used in " + path + " is in " + above + Project
 		logger.Log(hidden is "" then ResolveCheck.Locate(path, LineOf(lines, type), found) else hidden)
 		return List(Text)
-	if normalized.StartsWith("./") and normalized.IndexOf("/../") < 0
-		found = Repositories(".").Download(type)
-		if found is not ""
-			return SourceFiles(".").Folder(found)
+	isNested = normalized.StartsWith("./") is false or normalized.IndexOf("/../") >= 0
+	found = isNested then "" else Repositories(".").Download(type)
+	files = found is "" then noTexts else SourceFiles(".").Folder(found)
+	if type is in ResolveCheck.TypeNames(files)
+		return files
 	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), typeNotFound + type + Tips))
 	List(Text)
 Problems(files Texts) Texts slow
