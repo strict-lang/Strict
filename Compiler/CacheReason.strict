@@ -62,10 +62,25 @@ Mismatch(lines Texts) Text
 			return changedPrefix + lines(position)
 	"unknown"
 AreFilesCurrent(files Texts) Boolean
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		"Run Number\n\tDep"
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(List(Text) + samplePath) is false
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		changedContent
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(List(Text) + samplePath)
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
+		(samplePath, sampleFolder + "/Missing.strict")
+	) is false
 	for files
 		if File(value).Exists is false
 			return false
-	value.Text.EndsWith("/*") is false
+	reason = value.Text
+	if reason.StartsWith(changedPrefix) is false
+		return false
+	changed = reason.Substring(changedPrefix.Length)
+	if changed.EndsWith("/*")
+		return false
+	changed.EndsWith(".strict") is false or Mentions(File(changed).ReadLines).Missing(files).Length is 0
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
