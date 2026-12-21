@@ -19,9 +19,9 @@ constant updatedVersions = ("v2", "p2-updated", "a2-longer", "{\"v\":2}")
 constant appLines = (
 	"constant configPath = \"config.json\"",
 	"constant testOnly = \"ignored.json\"",
+	"constant panel = \"Sub/Panel.shell.html\"",
 	"Run Number",
 	"\ttestOnly is \"ignored.json\"",
-	"\tpanel = \"Sub/Panel.shell.html\"",
 	"\tconfigPath.Length + panel.Length"
 )
 Run Number
