@@ -73,18 +73,7 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	Text.Combine(keyed).IndexOf("@strict_dictionary_get(%t2m, %t2a0ct, ") > 0
 	temps = Temps(position)
 	if helper is "strict_number_rounded" and IsSingleRounded(entry)
-		instance = PayloadDecoder(entry).Instance
-		if RoundCast(function, position).IsSingle(instance)
-			return (function.Load(temps.Temp("m"), "%r" + instance), function.Store(temps.Temp("m"), "%r" + entry.payload(0)))
-		writer = KindFacts(function).Writer(position, instance)
-		if writer >= 0 and function.method.instructions(writer).kind is InstructionType.LoadConstantToRegister and function.method.instructions(writer).texts.Length is 0
-			constantValue = PayloadDecoder(function.method.instructions(writer)).Value(1).number
-			if constantValue.Absolute < 3.4e38
-				literal = IrText.Indent + temps.Temp("r") + " = arith.constant " + NumberFormats.Hex(constantValue.Rounded(32)) + IrText.OfF64
-				return (literal, function.Store(temps.Temp("r"), "%r" + entry.payload(0)))
-		loaded = function.Load(temps.Temp("m"), "%r" + instance)
-		single = MemoryEmission(function, position).Call(temps.Temp("r"), "strict_single", List(Text) + temps.Temp("m"))
-		return (loaded, single, function.Store(temps.Temp("r"), "%r" + entry.payload(0)))
+		return RoundCast(function, position).Round(entry)
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)
@@ -103,7 +92,9 @@ IsSingleRounded(entry InstructionEntry) Boolean
 	if writer < 0
 		return false
 	loaded = function.method.instructions(writer)
-	loaded.kind is InstructionType.LoadConstantToRegister and loaded.texts.Length is 0 and PayloadDecoder(loaded).Value(1).number is Number.SingleBits
+	loaded.kind is InstructionType.LoadConstantToRegister and loaded.texts.Length is 0 and PayloadDecoder(loaded).Value(
+		1
+	).number is Number.SingleBits
 Complete(helper Text, count Number, operands Texts) Texts
 	NativeCalls.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")
 	NativeCalls.Complete("strict_text_index", 1, ("%m", "%a")) is ("%m", "%a", zero)

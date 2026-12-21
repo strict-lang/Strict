@@ -1,0 +1,106 @@
+has function EmitFunction
+has position Number
+constant Sample = ListReuse(LoopSamples.Listed, 0)
+constant builderName = "listResult"
+constant numberList = "List(Number)"
+constant written = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult")
+constant Kept = ListReuse(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Keep",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.LoadNumber(0, 1),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "kept"),
+				written
+			)
+		)
+	),
+	-1
+)
+constant Moved = ListReuse(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Move",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 2, 1, 1, 1, 2)),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "listResult0"),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "listResult0"),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "values")
+			)
+		)
+	),
+	0
+)
+Slot(target Text) Text
+	Sample.Slot("") is ""
+	Sample.Slot("%v_numbers") is ""
+	Sample.Slot("%v_listResult0") is ""
+	Moved.Slot("%v_listResult0") is "%v_listResult0"
+	if target.StartsWith(IrText.ValuePrefix + builderName) is false
+		return ""
+	builder = target.Substring(IrText.ValuePrefix.Length, target.Length - IrText.ValuePrefix.Length)
+	instructions = function.method.instructions
+	if Layout(function).Represent(KindFacts(function).VariableKind(instructions.Length, builder)) is not numberList
+		return ""
+	for Range(position + 1, instructions.Length - 1)
+		if IsMove(instructions(value), instructions(value + 1), builder) and IsSafe(
+			instructions(value + 1).texts(0),
+			value + 1
+		)
+			return target
+	""
+IsMove(step InstructionEntry, after InstructionEntry, builder Text) Boolean
+	Moved.IsMove(Moved.function.method.instructions(2), Moved.function.method.instructions(3), "listResult0")
+	Moved.IsMove(Moved.function.method.instructions(1), Moved.function.method.instructions(2), "listResult0") is false
+	isLoad = step.kind is InstructionType.LoadVariableToRegister and step.texts(0) is builder
+	isLoad and after.kind is InstructionType.StoreRegisterToVariable
+IsSafe(target Text, storeAt Number) Boolean
+	Kept.IsSafe("other", 3)
+	Kept.IsSafe("kept", 3) is false
+	owner = Ownership(function)
+	if target is in function.Parameters or target is in Traits(function.types).StoredNames(function.type)
+		return false
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is target and owner.IsFresh(
+			function,
+			index,
+			value.payload(0),
+			0
+		) is false
+			return false
+		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is target
+			if index > position and index < storeAt or IsSafeLoad(index, value.payload(0)) is false
+				return false
+	true
+IsSafeLoad(at Number, register Number) Boolean
+	Kept.IsSafeLoad(1, 1) is false
+	Kept.IsSafeLoad(0, 0)
+	Kept.IsSafeLoad(2, 1)
+	reuse = LoadReuse(function.method.instructions)
+	for Range(at + 1, function.method.instructions.Length)
+		entry = function.method.instructions(value)
+		isEscaping = entry.kind is in (
+			InstructionType.StoreRegisterToVariable,
+			InstructionType.LoopBegin,
+			InstructionType.Return
+		)
+		if entry.kind is InstructionType.InvokeWriteToList and entry.payload(0) is register
+			return false
+		if (isEscaping or IsKeptCall(entry, register)) and Ownership(function).IsValueRead(entry, register, reuse)
+			return false
+		if reuse.Write(entry) is register
+			return true
+	true
+IsKeptCall(entry InstructionEntry, register Number) Boolean
+	Kept.IsKeptCall(written, 1) is false
+	entry.kind is InstructionType.Invoke and (PayloadDecoder(entry).Instance is register and Layout(function).Represent(
+		TypeEntry.ShortName(entry.texts(2))
+	) is in FreshSlots.Scalars) is false

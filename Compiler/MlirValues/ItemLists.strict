@@ -116,51 +116,15 @@ Creat(count Number, suffix Text, target = "") Texts
 		return List(Text) + memory.Call(Temp(suffix + "l"), "strict_list_empty", List(Text))
 	size = NumberFormats.Hex(count + 4)
 	capacity = IrText.Indent + Temp(suffix + "q") + arithConstant + size + IrText.OfF64
-	reused = ReuseSlot(target)
+	reused = ListReuse(function, position).Slot(target)
 	if reused is not ""
 		loaded = function.Load(Temp(suffix + "o"), reused)
-		return (loaded, capacity, memory.Call(Temp(suffix + "l"), "strict_list_reuse", (Temp(suffix + "o"), Temp(suffix + "q"))))
+		return (
+			loaded,
+			capacity,
+			memory.Call(Temp(suffix + "l"), "strict_list_reuse", (Temp(suffix + "o"), Temp(suffix + "q")))
+		)
 	(capacity, memory.Call(Temp(suffix + "l"), "strict_list_new", (Temp(suffix + "q"), zero)))
-ReuseSlot(target Text) Text
-	ItemLists(Listed, 0).ReuseSlot("") is ""
-	prefix = IrText.ValuePrefix + listResult
-	if target.StartsWith(prefix) is false
-		return ""
-	builder = target.Substring(IrText.ValuePrefix.Length, target.Length - IrText.ValuePrefix.Length)
-	instructions = function.method.instructions
-	if Layout(function).Represent(KindFacts(function).VariableKind(instructions.Length, builder)) is not "List(Number)"
-		return ""
-	for Range(position + 1, instructions.Length - 1)
-		step = instructions(value)
-		after = instructions(value + 1)
-		isMoved = step.kind is InstructionType.LoadVariableToRegister and step.texts(0) is builder
-		if isMoved and after.kind is InstructionType.StoreRegisterToVariable and IsSafeListReuse(after.texts(0), value + 1)
-			return target
-	""
-IsSafeListReuse(target Text, storeAt Number) Boolean
-	owner = Ownership(function)
-	if target is in function.Parameters or target is in Traits(function.types).StoredNames(function.type)
-		return false
-	for function.method.instructions
-		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is target and owner.IsFresh(function, index, value.payload(0), 0) is false
-			return false
-		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is target
-			if (index > position and index < storeAt) or IsSafeTargetLoad(index, value.payload(0), target) is false
-				return false
-	true
-IsSafeTargetLoad(at Number, register Number, target Text) Boolean
-	reuse = LoadReuse(function.method.instructions)
-	for Range(at + 1, function.method.instructions.Length)
-		entry = function.method.instructions(value)
-		isScalarCall = entry.kind is InstructionType.Invoke and PayloadDecoder(entry).Instance is register and Layout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is in FreshSlots.Scalars
-		isEscapeKind = entry.kind is InstructionType.StoreRegisterToVariable or entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.Return
-		if entry.kind is InstructionType.InvokeWriteToList and entry.payload(0) is register
-			return false
-		if (isEscapeKind or (entry.kind is InstructionType.Invoke and isScalarCall is false)) and Ownership(function).IsValueRead(entry, register, reuse)
-			return false
-		if reuse.Write(entry) is register
-			return true
-	true
 Element(item VmValue, index Number, element Text) Texts
 	ItemLists(Listed, 0).Element(VmValue.OfNumber(2), 0, "e0") is ("    %t0e0c = arith.constant 0x4000000000000000 : f64")
 	ItemLists(Listed, 0, "@dA_b").Element(VmValue.OfText("a"), 0, "e0").First.IndexOf(" @dA_b_0 ") > 0

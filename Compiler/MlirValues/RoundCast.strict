@@ -1,6 +1,8 @@
 has function EmitFunction
 has position Number
 constant Operators = KernelSamples.Operators
+constant SingleLimit = 3.4e38
+constant roundedTexts = ("Strict/Number", "Rounded", "Strict/Number", "bits")
 constant Read = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)))
 constant Squared = InstructionEntry.Binary(InstructionType.Multiply, (1, 1, 2))
 constant Shifted = (InstructionEntry.LoadNumber(3, 0.1), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
@@ -42,7 +44,7 @@ IsSingle(register Number) Boolean
 		return NativeCalls(function, writer).IsSingleRounded(entry)
 	if entry.kind is InstructionType.LoadConstantToRegister and entry.texts.Length is 0
 		constantValue = PayloadDecoder(entry).Value(1).number
-		return constantValue.Absolute < 3.4e38 and constantValue.Rounded(32) is constantValue
+		return constantValue.Absolute < SingleLimit and constantValue.Rounded(32) is constantValue
 	entry.kind is in Operators and RoundCast(function, writer).IsRounded(entry)
 IsHeld(name Text, before Number) Boolean
 	Kept.IsHeld("first", 4)
@@ -70,3 +72,27 @@ Store(entry InstructionEntry) Texts
 	single = IrText.Indent + result + "s = arith.truncf " + result + " : f64 to f32"
 	wide = IrText.Indent + result + "w = arith.extf " + result + "s : f32 to f64"
 	(single, wide, function.Store(result + "w", "%r" + entry.payload(3)))
+Round(entry InstructionEntry) Texts
+	RoundCast(Sample.function, 4).Round(InstructionEntry.Invoke(5, roundedTexts, List(Number), 1)).Length is 2
+	RoundCast(Sample.function, 4).Round(
+		InstructionEntry.Invoke(5, roundedTexts, List(Number), 3)
+	).First.IndexOf("arith.constant") > 0
+	RoundCast(Sample.function, 5).Round(InstructionEntry.Invoke(5, roundedTexts, List(Number), 4)).Length is 3
+	temps = Temps(position)
+	instance = PayloadDecoder(entry).Instance
+	stored = function.Store(temps.Temp("r"), "%r" + entry.payload(0))
+	if IsSingle(instance)
+		return (function.Load(temps.Temp("m"), "%r" + instance), function.Store(temps.Temp("m"), "%r" + entry.payload(0)))
+	writer = KindFacts(function).Writer(position, instance)
+	loaded = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
+	if loaded.kind is InstructionType.LoadConstantToRegister and loaded.texts.Length is 0 and PayloadDecoder(loaded).Value(
+		1
+	).number.Absolute < SingleLimit
+		return (IrText.Indent + temps.Temp("r") + " = arith.constant " + NumberFormats.Hex(
+			PayloadDecoder(loaded).Value(1).number.Rounded(32)
+		) + IrText.OfF64, stored)
+	(
+		function.Load(temps.Temp("m"), "%r" + instance),
+		MemoryEmission(function, position).Call(temps.Temp("r"), "strict_single", List(Text) + temps.Temp("m")),
+		stored
+	)

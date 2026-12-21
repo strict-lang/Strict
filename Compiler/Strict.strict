@@ -178,8 +178,10 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Testing(("Missing.strict", ".")).code is 1
 	Strict.Testing(("Missing.strict", "."), Answer.Character).Types.Length is 0
 	refuseFirst.code is 0 and File(refuseDep).Write("Go Number\n\t2") is not Error
-	logger.Capture(true) is "" and Strict.Testing((refuseMain, ".", "shown"), refuseFirst.Keep(".")).code is 1
-	logger.Capture(false).IndexOf("Main.strict") >= 0
+	logger.Capture(true) is "" and Strict.Testing(
+		(refuseMain, ".", "shown"),
+		refuseFirst.Keep(".")
+	).code is 1 and logger.Capture(false).IndexOf("Main.strict") >= 0
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)
@@ -188,8 +190,11 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in (values, "trace", profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
-	base = request.Executing(last.known, last.inferred, last.Types, last.signatures)
-	execute = Execute(base, sourceStamps = last.stamps, trial = last.trial)
+	execute = Execute(
+		request.Executing(last.known, last.inferred, last.Types, last.signatures),
+		sourceStamps = last.stamps,
+		trial = last.trial
+	)
 	if request.Option is in ("lines", native)
 		return NativeAnswer(test, rest, last.known, last.emission)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)

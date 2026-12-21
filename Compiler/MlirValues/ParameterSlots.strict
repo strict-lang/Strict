@@ -45,7 +45,17 @@ Hoist(entries List(MemberEntry)) Texts
 	Layout(EmitFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
 	Membered.Hoist(memberedLayout.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
-	ParameterSlots(EmitFunction(Reading.function, method = MethodEntry("$TestsNear0", Reading.function.method.parameters, "Strict/Boolean", Reading.function.method.instructions))).Hoist(Reading.function.method.parameters).Length is 0
+	ParameterSlots(
+		EmitFunction(
+			Reading.function,
+			method = MethodEntry(
+				"$TestsNear0",
+				Reading.function.method.parameters,
+				"Strict/Boolean",
+				Reading.function.method.instructions
+			)
+		)
+	).Hoist(Reading.function.method.parameters).Length is 0
 	if HasList(entries) is false
 		return List(Text)
 	fixed = Layout(function).FixedLists

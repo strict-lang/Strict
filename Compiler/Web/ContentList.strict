@@ -43,7 +43,10 @@ Issue Text
 	ContentList(Listed + Listed.First, Stored).Issue.StartsWith("WebContent.txt:line 5: ContentNotFound")
 	ContentList(List(Text) + "Content/a", Stored).Issue is "WebContent.txt:line 1: SkipOrLaterExpected: Content/a"
 	ContentList(List(Text) + "skip Logo.png", Stored).Issue is "WebContent.txt:line 1: ContentNotFound: Logo.png"
-	ContentList(List(Text) + "skip Content/*.missing", Stored).Issue is "WebContent.txt:line 1: ContentNotFound: Content/*.missing"
+	ContentList(
+		List(Text) + "skip Content/*.missing",
+		Stored
+	).Issue is "WebContent.txt:line 1: ContentNotFound: Content/*.missing"
 	ContentList(List(Text) + "later Content/Songs/*.ogg", Stored).Issue is ""
 	for lines
 		kind = value.Split(" ").First
@@ -114,8 +117,7 @@ Find(file Text) Number
 	ContentList(List(Text) + "later Content/Songs/*.ogg", Stored).Find("Content/Songs/Old/Last.ogg") is 0
 	ContentList(List(Text) + "skip *.jpg", Stored).Find("Content/Big.jpg") is 0
 	for lines
-		pattern = Pattern(value)
-		if MatchesPattern(file, pattern)
+		if MatchesPattern(file, Pattern(value))
 			return index
 	Number.NotFound
 MatchesPattern(file Text, pattern Text) Boolean

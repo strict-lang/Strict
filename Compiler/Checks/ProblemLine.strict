@@ -1,0 +1,27 @@
+has result ProcessResult
+constant twoFailed = "2 tests failed"
+Cause Text
+	ProblemLine(ProcessResult(1, "Compiling\nTest passed: x Error: y\nTest failed: z", "")).Cause is "Test failed: z"
+	ProblemLine(ProcessResult(0, "Validation issues: 0\nall good", "")).Cause is ""
+	ProblemLine(
+		ProcessResult(1, " ./a.strict:line 3: MethodNotFound: b", "")
+	).Cause is "./a.strict:line 3: MethodNotFound: b"
+	ProblemLine(ProcessResult(1, twoFailed, "")).Cause is twoFailed
+	ProblemLine(ProcessResult(0, "Test passed: a is 1 in A at A.strict:line 2", "")).Cause is ""
+	text = result.Output + "\n" + result.error
+	for text.Lines
+		trimmed = value.Trim
+		isNamed = trimmed.IndexOf(".strict:line") >= 0 and trimmed.StartsWith("Test passed") is false
+		if trimmed.StartsWith("Test failed") or trimmed.StartsWith("Test too slow") or trimmed.StartsWith("Error") or isNamed
+			return trimmed
+	for text.Lines
+		if value.IndexOf("failed") >= 0 or value.IndexOf("issues") >= 0 and value.IndexOf("issues: 0") < 0
+			return value.Trim
+	""
+Describe(target Text, command Text) Text
+	ProblemLine(Nightly.Failing).Describe("Math", "test") is "Math: test exit 1: Test failed: Sum is 3"
+	ProblemLine(ProcessResult(20, "20", "")).Describe("Sum", "run") is "Sum: run exit 20"
+	ProblemLine(ProcessResult(Process.TimedOutExitCode, "", "")).Describe("Sum", "run") is "Sum: run timed out"
+	if result.exitCode is Process.TimedOutExitCode
+		return target + ": " + command + " timed out"
+	target + ": " + command + " exit " + result.exitCode + (Cause is "" then "" else ": " + Cause)
