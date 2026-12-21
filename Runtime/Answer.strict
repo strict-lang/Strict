@@ -68,7 +68,7 @@ Keep(current Text) Answer
 	kept = same then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
 	base = changed.Length > 0 then DropStamps(changed) else own
-	keptTrial = isSameFolder and changed.Length is 0 then trial else TrialMachine.None
+	keptTrial = isSameFolder then trial else TrialMachine.None
 	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1

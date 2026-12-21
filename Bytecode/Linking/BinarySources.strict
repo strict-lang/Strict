@@ -83,11 +83,11 @@ Named(names Texts) BinarySources
 Typed(types List(TypeEntry), folder Text) BinarySources
 	Mixed.Typed(List(TypeEntry) + TypeSource.Sizing.entry, ".").sources.Last is "./Math/Size.strict"
 	Mixed.Typed(List(TypeEntry) + Listing, ".").sources.Length is 4
-	mutable located = List(Text)
+	mutable located = List(Mutable(Text))
 	for types
 		file = FileCompiler.Normalize(TypeSource(value).Locate(folder))
 		if File(file).Exists and file is not in located
-			located = located + file
+			located.Add(file)
 	found = BinarySources((located + NativeInputs(located).Inputs) - sources).Stamped
 	BinarySources(sources + found.sources, stamps + found.stamps)
 Names(types List(TypeEntry)) Texts
