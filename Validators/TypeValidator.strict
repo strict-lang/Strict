@@ -15,8 +15,8 @@ Validate ValidationIssues
 	TypeValidator(TypeShape("Run", "\tlet first = 5", "\tlet unused = 5", "\tfirst"), "Add").Validate.Length is 3
 	Computed.Validate.Length is 2
 	TypeValidator(TypeShape("Run(spare Number)", "\t3"), "Add").Validate.First.Line is 1
-	Hiding.Validate.Last to Text is "VariableHidesMemberUseDifferentName: high"
-	names = shape.MemberScope.names + shape.ConstantScope.names
+	Hiding.Validate.Length is 0
+	names = shape.MemberScope.names
 	mutable issues = List(Mutable(ValidationIssue))
 	for shape.lines
 		if shape.IsMethodHeader(value)

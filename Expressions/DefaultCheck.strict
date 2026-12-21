@@ -36,6 +36,8 @@ constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first G
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
 constant letText = "let"
 constant loopNameMustNot = "LoopNameMustNotBeDeclared: "
+constant hiding = "VariableHidesMemberUseDifferentName: "
+constant hidden = ("constant empty = 1", "Run", "\tempty = 2", "\tempty")
 constant constantText = "constant "
 CheckSupport(path Text, lines Texts) Texts
 	coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
@@ -96,12 +98,15 @@ LoopNames(path Text, lines Texts) Texts
 	Counting.LoopNames("A.strict", Declared).Length is 2
 	Counting.LoopNames("A.strict", Declared).Last is "A.strict:line 3: LoopNameMustNotBeDeclared: outer"
 	Counting.LoopNames("A", ("Run", "\touter = 1")) is List(Text) + "A:line 2: LoopNameMustNotBeDeclared: outer"
+	Counting.LoopNames("A", hidden) is List(Text) + ("A:line 3: " + hiding + "empty")
+	constants = TypeShape(lines).ConstantScope.names
 	for lines
 		tokens = Tokenizer(value.Trim).Tokens
 		if IsDeclared(value)
 			declared = tokens(0) is in (letText, Keyword.Mutable, Keyword.Constant) then tokens(1) else tokens(0)
-			if IsLoopName(declared, lines, index)
-				ResolveCheck.Locate(path, index + 1, loopNameMustNot + declared)
+			rule = IsLoopName(declared, lines, index) then loopNameMustNot else declared is in constants then hiding else ""
+			if rule is not ""
+				ResolveCheck.Locate(path, index + 1, rule + declared)
 IsDeclared(line Text) Boolean
 	DefaultCheck.IsDeclared("\tmutable outer = 1")
 	(DefaultCheck.IsDeclared("constant outer = 1") or DefaultCheck.IsDeclared("\tlet")) is false
