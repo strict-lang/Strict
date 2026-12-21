@@ -1,0 +1,18 @@
+constant Inner = "mutable items Numbers\nPut(amount Number)\n\tInner((1, 2)).items.Length is 2\n\titems(0) = amount\n"
+constant Small = "mutable a Number\nmutable b Number\nSetA(next Number)\n\tSmall(1, 2).a is 1\n\ta = next\n"
+constant Box = "has owner Owner\nFirst Number\n\tBox(Owner.Start).First is 1\n\towner.items(0)\n"
+constant SmallBox = "mutable small Small\nFirst Number\n\tSmallBox(Small(1, 2)).First is 1\n\tsmall.a\nChange(next Number)\n\tSmallBox(Small(1, 2)).First is 1\n\tsmall.SetA(next)\n"
+constant Small32 = "mutable a Number with value.Bits is 32\nmutable b Number with value.Bits is 32\nSetA(next Number)\n\tSmall32(1, 2).a is 1\n\ta = next\n"
+constant Small32Box = "mutable small Small32\nFirst Number\n\tSmall32Box(Small32(1, 2)).First is 1\n\tsmall.a\nChange(next Number)\n\tSmall32Box(Small32(1, 2)).First is 1\n\tsmall.SetA(next)\n"
+constant OuterBox = "mutable box SmallBox\nFirst Number\n\tOuterBox(SmallBox(Small(1, 2))).First is 1\n\tbox.small.a\nChange(next Number)\n\tOuterBox(SmallBox(Small(1, 2))).First is 1\n\tbox.Change(next)\n"
+constant TypeNames = ("Inner", "Small", "Box", "SmallBox", "Small32", "Small32Box", "OuterBox")
+constant Types = (Inner, Small, Box, SmallBox, Small32, Small32Box, OuterBox)
+constant oneNine = "1 9"
+constant HandedList = ("HandedList", oneNine, "\titems = (1, 2)", "\tmutable pot = Inner(items)", "\tpot.Put(9)", "\titems(0) + \" \" + pot.items(0)")
+constant HandedSmall = ("HandedSmall", oneNine, "\tsmall = Small(1, 2)", "\tmutable box = SmallBox(small)", "\tbox.Change(9)", "\tsmall.a + \" \" + box.small.a")
+constant TwoFromOne = ("TwoFromOne", "1 9 1", "\titems = (1, 2)", "\tmutable first = Inner(items)", "\tsecond = Inner(items)", "\tfirst.Put(9)", "\titems(0) + \" \" + first.items(0) + \" \" + second.items(0)")
+constant LoopedSmall = ("LoopedSmall", "12", "\tmutable box = SmallBox(Small(1, 2))", "\tfor 3", "\t\tbox.Change(10 + index)", "\tbox.small.a to Text")
+constant ListedSmall = ("ListedSmall", oneNine, "\tmutable boxes = (SmallBox(Small(1, 2)), SmallBox(Small(3, 4)))", "\tmutable item = boxes(1)", "\titem.Change(9)", "\tboxes(1) = item", "\tboxes(0).small.a + \" \" + boxes(1).small.a")
+constant SingleSmall = ("SingleSmall", "0.30000001192092896", "\tmutable box = Small32Box(Small32(1, 2))", "\tbox.Change(0.30000000000000004)", "\tbox.small.a to Text")
+constant NestedSmall = ("NestedSmall", "9", "\tmutable wrap = OuterBox(SmallBox(Small(1, 2)))", "\twrap.Change(9)", "\twrap.box.small.a to Text")
+constant Cells = (HandedList, HandedSmall, TwoFromOne, LoopedSmall, ListedSmall, SingleSmall, NestedSmall)

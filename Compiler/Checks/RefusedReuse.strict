@@ -1,0 +1,68 @@
+has numbers Numbers
+constant afterThree = 11
+constant nestedFirst = 29
+constant slicedBase = 20
+constant slicedLast = 30
+constant counting = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+IsOk Boolean slow
+	first = IsSwapOk and IsInListOk and IsInDictOk and IsNestedOk and IsSlicedOk and IsHeldOk
+	first and EarlyRow(1)(0) is 1 and EarlyRow(3)(0) is 3 and IsRefillOk(counting)
+IsSwapOk Boolean slow
+	mutable swapped = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	for 3
+		swapped = (swapped(8), swapped(7), swapped(6), swapped(5), swapped(4), swapped(3), swapped(2), swapped(1), swapped(0))
+	swapped is (9, 8, 7, 6, 5, 4, 3, 2, 1)
+IsInListOk Boolean slow
+	mutable rows = List(Numbers)
+	mutable inList = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	for 3
+		inList = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+		rows = rows + inList
+	rows(0)(0) is 0 and rows(2)(8) is afterThree
+IsInDictOk Boolean slow
+	mutable known = Dictionary(Text, Numbers)
+	mutable inDict = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	for 3
+		inDict = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+		known("k" + index) = inDict
+	known("k0")(0) is 0 and known("k2")(8) is afterThree
+KeepPair(values Numbers) Number
+	RefusedReuse(counting).KeepPair(counting) is 10
+	values(0) + values(8)
+IsNestedOk Boolean slow
+	mutable nested = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	for 3
+		nested = (KeepPair(nested), 2, 3, 4, 5, 6, 7, 8, nested.Length + index)
+	nested(0) is nestedFirst and nested(8) is afterThree
+IsSlicedOk Boolean slow
+	mutable sliced = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	mutable part = sliced.Slice(0, 4)
+	for 3
+		part = sliced.Slice(0, 4)
+		sliced = (index + slicedBase, 2, 3, 4, 5, 6, 7, 8, slicedLast)
+	part is (slicedBase + 1, 2, 3, 4) and sliced(0) is slicedBase + 2
+IsHeldOk Boolean slow
+	mutable held = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	mutable holder = RefusedReuse(held)
+	for 3
+		held = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+		if index is 1
+			holder = RefusedReuse(held)
+	holder.numbers(0) is 1 and held(0) is 2
+EarlyRow(limit Number) Numbers
+	RefusedReuse(counting).EarlyRow(1)(0) is 1
+	RefusedReuse(counting).EarlyRow(7)(8) is 13
+	mutable row = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+	for 5
+		row = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+		if index is limit
+			return row
+	row
+IsRefillOk(given Numbers) Boolean
+	RefusedReuse(List(Number)).IsRefillOk(counting)
+	mutable fromParam = given
+	mutable fromField = numbers
+	for 3
+		fromParam = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+		fromField = (index, 2, 3, 4, 5, 6, 7, 8, index + 9)
+	given(0) is 1 and fromParam(0) is 2 and numbers.Length is 0 and fromField(0) is 2
