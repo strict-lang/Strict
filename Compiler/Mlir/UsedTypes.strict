@@ -132,7 +132,7 @@ TypeTokens(type TypeEntry) Texts
 	for type.members
 		parts.Add(value.typeName)
 	for type.methods
-		parts = parts + MethodTokens(value)
+		parts.Add(MethodTokens(value))
 	FullTokens(parts)
 FullTokens(texts Texts) Texts
 	Probe.FullTokens(List(Text) + "Strict/List(Bounty)").Last is "Bounty"
@@ -140,16 +140,16 @@ FullTokens(texts Texts) Texts
 	for texts + split
 		if value is not ""
 			value
-MethodTokens(method MethodEntry) Texts
-	Probe.MethodTokens(MethodEntry.CountingLoop).First is "None"
+MethodTokens(method MethodEntry) Text
+	Probe.MethodTokens(MethodEntry.CountingLoop).StartsWith("None")
 	mutable parts = List(Mutable(Text)) + method.returnType
 	for method.parameters
 		parts.Add(value.typeName)
 	for method.instructions
-		parts = parts + InstructionTokens(value)
-	parts
-InstructionTokens(instruction InstructionEntry) Texts
-	Probe.InstructionTokens(InstructionEntry.Return(0)).Length is 0
+		parts.Add(Text.Combine(InstructionSlashTexts(value), ","))
+	Text.Combine(parts, ",")
+InstructionSlashTexts(instruction InstructionEntry) Texts
+	Probe.InstructionSlashTexts(InstructionEntry.Return(0)).Length is 0
 	for instruction.texts
 		if value.IndexOf("/") >= 0
 			value

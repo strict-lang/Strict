@@ -107,7 +107,7 @@ Parse(text Text) Dictionary(Text, Text)
 		key = marked.Substring(0, marked.LastIndexOf(" ").Maximum(0))
 		body = value.Substring(end + 1)
 		if key is not "" and key is not in stored and EmissionFile.Mark(key, body) is marked
-			stored = stored.Add(key, body)
+			stored(key) = body
 	stored
 Recall(all List(EmitFunction)) Texts slow
 	Counting.Recall(EmitModule.Counters.Functions) is Counting.Keys(EmitModule.Counters.Functions)
