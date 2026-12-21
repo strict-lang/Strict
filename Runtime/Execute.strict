@@ -166,7 +166,10 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		files, checked.stamps, known, isSameSet or AnswerCache.IsSameStamps(sourceStamps, indexed, true)
 	), sourceStamps = indexed)
 	isWarm = isSameSet and AnswerCache.CanWarm(seeded, path, true)
-	joined = isWarm then inferred else AnswerCache.Infer(seeded, files, path, isSameSet)
+	joined = isWarm or (
+		isSameSet is false and AnswerCache.IsSameStamps(sourceStamps, indexed, true) and
+		inferred.Result.base.files is files
+	) then inferred else AnswerCache.Infer(seeded, files, path, isSameSet)
 	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(joined, files, root, indexed)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
@@ -175,7 +178,11 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		answer,
 		isWarm then answer.code else FolderServe.Keep(answer, root, path, checked),
 		indexed,
-		joined.Result.joined.types.names.Length > 0 then joined else joined.Keep(files, checked.stamps, current)
+		joined.Result.folder is not "" then joined else joined.Keep(
+			files,
+			checked.stamps,
+			current.types.names.Length > 0 then current else InferenceDisk(root).Load(files, indexed)
+		)
 	)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer native
 	isLost and AnswerCache.CanWarm(Execute, lost.source) and AnswerCache.Load(lost.source).Length is 0
@@ -225,14 +232,17 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	types = linked.entries
 	links = BinaryLinks(cache).Lines(types, linked.TypeNames, linked.linker)
 	kept = BinaryLinks(cache).Keep(types, links)
-	own = BinaryLinks(cache).Claim(cache.Head(WholeFile(cache.Path).SealedBytes), stamped.Indexed)
+	existingBytes = WholeFile(cache.Path).SealedBytes
+	own = BinaryLinks(cache).Claim(cache.Head(existingBytes), stamped.Indexed)
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
 	linkedNames = BinarySources.Names(types)
 	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
 	sourced = stamped.Typed(kept, folder).Named(names)
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged(stamped.sources, checkedTimes)
 		rest = kept.Slice(1, kept.Length - 1)
-		cache.Save(cache.Pack(sourced.Seal(cache.source), (List(TypeEntry) + whole) + rest, links - ""))
+		unpacked = existingBytes.Length > 0 then cache.Unpack(existingBytes) else List(ZipEntry)
+		reused = ZipWriter(List(ZipEntry)).Reuse(unpacked, (List(TypeEntry) + whole) + rest, known)
+		cache.Save(cache.Pack(sourced.Seal(cache.source), List(TypeEntry), links - "", reused))
 		VerdictLog.Of(cache.source).Renew(types, sourced)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	started = Process.Elapsed

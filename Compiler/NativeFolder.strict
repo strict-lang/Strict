@@ -47,7 +47,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 TestFolder(path Text, root Text, sources Texts, withTests = true) Answer
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)).Types is Greeting
 	if gated.Length > 0
-		return Answer(0, Dictionary(Text, TypeEntry), Types = gated)
+		return Answer(answer, Types = gated)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Answer.Empty, Types = Execute(selection).Load(path, root, withTests, sources, isChecked))
 	execute = Execute(

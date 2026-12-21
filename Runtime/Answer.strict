@@ -62,14 +62,22 @@ Keep(current Text) Answer
 	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
 	isSameFolder = folder is current or folder.StartsWith(folder.Length > current.Length then current + "|" else current)
 	changed = isSameFolder then Changed else List(Text)
-	gone = (changed + Spread(Head(changed))).Unique
-	fresh = isSameFolder is false then Dictionary(Text, TypeEntry) else Forget(gone)
-	same = isSameFolder and fresh.Length is known.Length and IsReused(gone)
+	spread = isSameFolder and changed.Length > 0 then Spread(Head(changed)).Unique else List(Text)
+	fresh = isSameFolder is false then Dictionary(Text, TypeEntry) else Forget(spread, changed - spread)
+	same = isSameFolder and fresh.Length is known.Length and IsReused((changed + spread).Unique)
 	kept = same then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
 	base = changed.Length > 0 then DropStamps(changed) else own
+	keptInferred = spread.Length > 0 then InferenceCache.None else base.inferred
 	keptTrial = isSameFolder then trial else TrialMachine.None
-	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
+	Answer(
+		base,
+		known = fresh,
+		Types = kept,
+		inferred = keptInferred,
+		signatures = same then signatures else List(Text),
+		trial = keptTrial
+	)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
 	Character.Stamped(0).DropStamps(List(Text)).stamps.Length is 2
@@ -92,14 +100,17 @@ IsReused(names Texts) Boolean
 		if IsUsing(value, names)
 			return false
 	true
-Forget(names Texts) Dictionary(Text, TypeEntry)
+Forget(names Texts, ownOnly = List(Text)) Dictionary(Text, TypeEntry)
 	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
-	if names.Length is 0
+	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Own").Length is 1
+	Answer(0, Dictionary(("Strict/Holder:", Holder))).Forget(List(Text), List(Text) + "Holder").Length is 0
+	if names.Length is 0 and ownOnly.Length is 0
 		return known
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		if IsUsing(value.Value, names) is false
+		isUsed = names.Length > 0 and IsUsing(value.Value, names)
+		if isUsed is false and Path(value.Value.Name).FileName.text is not in ownOnly
 			kept(value.Key) = value.Value
 	kept
 Changed Texts

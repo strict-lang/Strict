@@ -139,7 +139,7 @@ Infer(execute Execute, files Texts, path Text, isSameSet Boolean) InferenceCache
 	CanInfer(execute, files, path, isSameSet) then execute.inferred.Of(files, normalized) else InferenceCache.None
 LoadType(joined InferenceCache, files Texts, root Text, stamps Dictionary(Text, Number)) TypeInference slow
 	AnswerCache.LoadType(InferenceCache.None, List(Text), ".", Dictionary(Text, Number)).types.names.Length is 0
-	joined.entries.Length > 0 then joined.Result.joined else InferenceDisk(root).Load(files, stamps)
+	joined.Result.folder is not "" then joined.Result.joined else InferenceDisk(root).Load(files, stamps)
 Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
 	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)

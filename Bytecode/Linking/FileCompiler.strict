@@ -71,7 +71,8 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready)
 	linker = LinkCalls.OfHost(Linker(root, main, known, sourced, vault = vault), value, chosen)
 	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
-	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)
+	checked = Check(Linker(linked.linker, Known = linker.Known), linked.entries, source, current)
+	FrontProfile.Finish(linked, checked, isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	FileCompiler(isChecked = true).Check(Linker.Sample, Logged, "./A.strict", ResolveCheck.Counting) is Logged

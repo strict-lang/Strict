@@ -92,13 +92,25 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
 	isFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
+	hosted = Execute(
+		known = answer.known,
+		inferred = answer.inferred,
+		seedTypes = answer.Types,
+		seedSignatures = answer.signatures,
+		sourceStamps = answer.stamps,
+		trial = answer.trial
+	)
 	gate = isClean then Answer.Empty else (
-		isFile then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
+		isFile then (
+			Process.Variable("STRICT_SERVER") is "0"
+				then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
+				else hosted.Serve(rest(0), rest(1), true, sources)
+		)
 		else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
 	)
 	if isClean is false and gate.code is not 0
 		return gate.code
-	mutable builder = value
+	mutable builder = isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	cached = builder.cached
 	answer = builder.answer

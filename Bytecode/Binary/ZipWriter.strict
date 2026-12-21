@@ -4,6 +4,13 @@ constant dosDate = 20513
 constant Sample = ZipWriter((ZipEntry("a", (104, 105)), ZipEntry("b", (1, 2))))
 Bytes Numbers
 	Sample.Bytes.Length is 182
+	Flatten(Chunks)
+AsBytes Bytes
+	Sample.AsBytes.Length is 182
+	for group, item in Chunks, group
+		Byte(item)
+Chunks List(Numbers)
+	Sample.Chunks.Length is 5
 	mutable chunks = List(Mutable(Numbers))
 	mutable central = List(Mutable(Numbers))
 	mutable offset = 0
@@ -13,7 +20,23 @@ Bytes Numbers
 		chunks.Add(LocalHeader(value, checksum))
 		chunks.Add(value.content)
 		offset = offset + chunks(chunks.Length - 2).Length + value.content.Length
-	Flatten(chunks + central + (List(Numbers) + EndRecord(TotalLength(central), offset)))
+	chunks + central + (List(Numbers) + EndRecord(TotalLength(central), offset))
+Reuse(unpacked List(ZipEntry), types List(TypeEntry), known Dictionary(Text, TypeEntry)) List(ZipEntry)
+	Sample.Reuse(
+		List(ZipEntry),
+		List(TypeEntry) + TypeEntry.HelloLogger,
+		Dictionary(Text, TypeEntry)
+	).First.Name is "HelloLogger.bytecode"
+	mutable cached = Dictionary(Text, ZipEntry)
+	for unpacked
+		cached(value.Name) = value
+	mutable kept = Dictionary(Text, Boolean)
+	for known.keysAndValues
+		kept(Path(Signature(value.Key).Type).FileName.text) = true
+	for types
+		key = value.Name + ".bytecode"
+		isCached = index > 0 and key is in cached and Path(value.Name).FileName.text is in kept
+		isCached then cached(key) else ZipEntry(key, value.Bytes)
 TotalLength(groups List(Numbers)) Number
 	ZipWriter(List(ZipEntry)).TotalLength(((1, 2), (3, 4, 5))) is 5
 	mutable total = 0
