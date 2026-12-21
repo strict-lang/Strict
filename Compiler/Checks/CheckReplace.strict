@@ -14,10 +14,13 @@ Judge Text slow
 	Directory.Delete(Folder)
 	mutable missed = 0
 	for results
-		missed = missed + (value.Output.Trim to Number)
+		missed = missed + Count(value.Output)
 	if missed > processes
 		return Error("ReplacedFileNotReadable: " + missed + " of " + rounds * 2 * processes + " reads")
 	"CheckReplace passed: a file that other processes replace all the time is readable at any moment"
+Count(output Text) Number
+	CheckReplace.Count("3") is 3 and CheckReplace.Count("26.0s: Frontend / link pass\n2\n") is 2
+	output.Trim.Split("\n").Last.Trim to Number
 Children Texts
 	CheckReplace.Children.Length is processes
 	for processes
