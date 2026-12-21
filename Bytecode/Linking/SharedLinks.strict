@@ -1,4 +1,5 @@
 has root Text
+constant Project = HashCode(Directory.Current).number
 constant Sample = SharedLinks(".")
 constant noTypes = Dictionary(Text, TypeEntry)
 constant probeRoot = "obj/output/SharedLinksProbe"
@@ -24,8 +25,9 @@ constant filesReady = dirReady and File(supplyFile).Write("constant Limit = 1\nG
 constant userReady = filesReady and File(depFile).Write("has supply ProbeSupply\nUse Number\n\tProbeSupply.Limit") is not Error
 constant allReady = userReady and File(extraFile).Write("Extra Number\n\t1") is not Error and File(shadowFile).Write("Go Number\n\t9") is not Error
 Path(stamp Number = FrontendStamp.Current) Text
-	Sample.Path(7) is "./obj/Shared_7.links"
-	root + "/obj/Shared_" + stamp + ".links"
+	Sample.Path(7).StartsWith("./obj/Shared_") and Sample.Path(7).EndsWith("_7.links")
+	Sample.Path(7) is not "./obj/Shared_7.links"
+	root + "/obj/Shared_" + Project + "_" + stamp + ".links"
 HasEntries(minimum Number) Boolean slow
 	SharedLinks("obj/output/MissingLinks").HasEntries(1) is false
 	meta = HeaderMeta(WholeFile(Path).SealedBytes)
