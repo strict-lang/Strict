@@ -7,6 +7,8 @@ constant Paired = LaneSkips((StructLanes.Pair, StructLanes.Caller))
 constant Drawn = LaneSkips((StructLanes.Pair, LaneCalls.Drawer))
 constant None = LaneSkips(List(TypeEntry))
 constant Sizes = LaneSkips(List(TypeEntry) + StructLanes.Sized)
+constant holder = TypeEntry("Strict/Holder", List(MemberEntry), List(MethodEntry) + MethodEntry("Take", List(MemberEntry) + LaneCalls.Offset, "Strict/Number", List(InstructionEntry)))
+constant taking = MethodEntry("Go", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(5, ("Strict/Holder", "Take", "Strict/Number", "offset"), List(Number) + 4, -1))
 from(types List(TypeEntry))
 	Paired.lanes is ("Pair")
 	LaneSkips(List(TypeEntry) + StructLanes.Caller).lanes.Length is 0
@@ -30,11 +32,17 @@ IsUntouched(type TypeEntry, method MethodEntry) Boolean
 	Paired.IsUntouched(StructLanes.Caller, MethodEntry.CountingLoop)
 	Paired.IsUntouched(StructLanes.Pair, MethodEntry.CountingLoop) is false
 	Paired.IsUntouched(StructLanes.Caller, StructLanes.Caller.methods.First) is false
+	LaneSkips((StructLanes.Pair, holder)).IsUntouched(StructLanes.Caller, taking) is false
 	if lanes.Length is 0
 		return true
 	if TypeEntry.ShortName(type.Name) is in lanes
 		return false
-	IsMentioned(Header(type, method), lanes) is false and IsMentioned(Texts(method), lanes) is false
+	if IsMentioned(Header(type, method), lanes) or IsMentioned(Texts(method), lanes)
+		return false
+	for method.instructions
+		if value.kind is InstructionType.Invoke and IsPlainCall(value) is false
+			return false
+	true
 Header(type TypeEntry, method MethodEntry) Text
 	Paired.Header(StructLanes.Caller, MethodEntry.CountingLoop).EndsWith("None")
 	mutable names = List(Mutable(Text))
