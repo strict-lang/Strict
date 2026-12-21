@@ -49,9 +49,10 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	base = Output(path, isProgram, Process.Variable(strictStage))
 	beside = Path(base).PathOnly.text + obj + Path(base).FileName.text
 	objects = base.IndexOf(obj) >= 0 then base else beside
-	mutable folder = NativeFolder(Folder(isClean), answer = answer)
-	compiled = folder.Module(path, root, isCounting, isProgram, Target, sources)
-	answer = folder.answer
+	folder = NativeFolder(Folder(isClean), answer = answer)
+	if isCounting is false and Directory.Exists(path) is false
+		answer = folder.TestFolder(path, root, sources, isProgram is false)
+	compiled = NativeFolder(folder, gated = answer.Types).Module(path, root, isCounting, isProgram, Target, sources)
 	module = EmitModule(compiled, Cached = objects + emittedExtension, memory = cache.Recalled(objects + emittedExtension))
 	if module.types.Length is 0
 		return Error(noTypesCompiled)

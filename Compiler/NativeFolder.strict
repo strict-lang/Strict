@@ -27,11 +27,9 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	started = Process.Elapsed
 	paths = Paths(path)
 	isCollected = isCounting or Directory.Exists(path)
-	mutable loader = value
-	mutable loaded = isCollected then Collect(path, root) else List(TypeEntry)
-	if isCollected is false
-		loaded = loader.TestFolder(path, root, sources, isProgram is false)
-	answer = loader.answer
+	mutable loaded = isCollected then Collect(path, root) else gated
+	if isCollected is false and loaded.Length is 0
+		loaded = TestFolder(path, root, sources, isProgram is false).Types
 	linked = isProgram then Program(loaded, path, root, sources) else loaded
 	types = SameNames(linked, isCollected then "" else path).Unique
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
@@ -45,12 +43,12 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 		platform is Platform.IOS then "strict_main" else "main",
 		platform
 	)
-TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry)
-	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)) is Greeting
+TestFolder(path Text, root Text, sources Texts, withTests = true) Answer
+	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)).Types is Greeting
 	if gated.Length > 0
-		return gated
+		return Answer(0, Dictionary(Text, TypeEntry), Types = gated)
 	if Process.Variable("STRICT_SERVER") is "0"
-		return Execute(selection).Load(path, root, withTests, sources, isChecked)
+		return Answer(Answer.Empty, Types = Execute(selection).Load(path, root, withTests, sources, isChecked))
 	execute = Execute(
 		selection,
 		known = answer.known,
@@ -65,8 +63,7 @@ TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry
 	mutable types = served.Types
 	if types.Length is 0
 		types = Execute(selection).Load(path, root, withTests, sources, isChecked)
-	answer = Answer(served, Types = types, files = sources)
-	types
+	Answer(served, Types = types, files = sources)
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0
