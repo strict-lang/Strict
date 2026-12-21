@@ -8,7 +8,7 @@ constant Model = " uses NeuralNetworks and runs on the GPU, build it without fas
 constant Unknown = "Unknown build option, use windows, linux, web, edit, android, ios, simulator, fast, library or full: "
 constant Summing = List(Text) + "Examples/Sum.strict"
 constant Learning = ("Examples/Sum.strict", "NeuralNetworks/Batch.strict")
-constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions")
+constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions", "Error: " + releaseRefused)
 constant Whole = "fast builds single programs, build a complete game with its Content without fast: "
 constant Tested = NativeCompiler
 constant Web = "MossWeb.strict"
@@ -17,6 +17,9 @@ constant ios = "ios"
 constant web = "web"
 constant linux = "linux"
 constant fast = "fast"
+constant releaseRefused = "ReleaseRefused"
+constant selfBuild = "Strict.strict"
+constant refusedApp = "obj/output/Refused/App.strict"
 constant windows = "windows"
 constant simulator = "simulator"
 constant invalidTestRequest = "InvalidTestRequest"
@@ -93,6 +96,8 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 	outcome
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	cached = emission
+	if IsRefused(rest)
+		return Error(releaseRefused)
 	if Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
 		Build(rest, sources, List(TypeEntry), emission, true)
 		return tested
@@ -102,6 +107,25 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if gate.code is 0
 		Build(rest, sources, gate.Types, emission)
 	gate.code is 0 then tested else gate.code
+IsRefused(rest Texts) Boolean native
+	Directory.Create("obj/output/Refused") is not Error
+	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
+	NativeCompiler.IsRefused((refusedApp, ".")) is false
+	NativeCompiler.IsRefused((refusedApp, ".", windows))
+	build = Configure(Options(rest), rest(0))
+	isSelf = Path(rest(0)).FileName.text is selfBuild
+	if isSelf or build.isReleased is false and build.isCrossing is false and build.isWeb is false
+		return false
+	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text
+	strict = Executable(rest(1), Process.Current.executable)
+	checked = Process.RunTool(Intermediates.Shell, FolderQuarter.Force(strict, "check \"" + folder + "\""))
+	if checked.exitCode is 0
+		return false
+	for (checked.Output + "\n" + checked.error).Lines
+		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
+			logger.Log(value)
+	logger.Log("Release build refused, every test and validator check of " + folder + " has to pass")
+	true
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
 	cached = emission
 	options = Options(rest)
@@ -170,7 +194,7 @@ Configure(options Texts, path = "") NativeBuild
 	isWeb = web is in options
 	configured = NativeBuild(linux is in options and isWeb is false, isWeb, android is in options, ios is in options)
 	isFast = fast is in options
-	isReleased = windows is in options or Path(path).FileName.text is "Strict.strict"
+	isReleased = windows is in options or Path(path).FileName.text is selfBuild
 	isSimulator = simulator is in options
 	isFull = "full" is in options or Process.Variable("STRICT_FULL_GATE") is "1"
 	built = NativeBuild(configured, isSimulator = isSimulator, isReleased = isReleased, isFast = isFast)
