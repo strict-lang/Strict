@@ -35,6 +35,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	inlined = BuildProfile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length))
 	Phases.Report("Frontend done", started)
+	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files", started)
 	EmitModule(
 		inlined,
 		isProgram then "Run" else TestCodegen.Runner,

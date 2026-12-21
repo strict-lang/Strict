@@ -123,11 +123,13 @@ Build(base Text, program Text, tools Toolchain, isCounting = false)
 	File("obj/output/Crossed/Strict.exe").Exists is false
 	if isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
 		return CrossBuild(base, program, tools, isCounting)
+	stepStarted = Process.Elapsed
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
 	built = Rebuilt(base, BuildProfile.Runtime(value, program, files), tools)
 	if built.StartsWith(builtText) is false
 		CachePrune.Doubt(built)
 		return Error("NotBuilt")
+	Phases.Step("Compiled and linked", stepStarted)
 	delivered = built
 	CrossBuild(base, program, tools, isCounting)
 	Intermediates.Remove(base)

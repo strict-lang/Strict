@@ -37,9 +37,15 @@ Text Text native
 	if File(cache.Output).Exists is false
 		return "output missing"
 	lines = File(cache.CacheFile).ReadLines
-	if lines.Length < 2 or lines.Length % 2 is not 1 or lines.First is not cache.Key
-		return "options or compiler changed"
-	Mismatch(lines.Slice(1, lines.Length - 1))
+	if lines.Length < 2 or lines.Length % 2 is not 1
+		return "cache outdated"
+	lines.First is not cache.Key then KeyReason(lines.First) else Mismatch(lines.Slice(1, lines.Length - 1))
+KeyReason(line Text) Text
+	CacheReason(sampleCache).KeyReason("4\t0\tx") is "compiler changed"
+	CacheReason(sampleCache).KeyReason(sampleCache.Key + "\tfast") is "options changed"
+	stored = line.Split("\t")
+	current = cache.Key.Split("\t")
+	stored.Length > 1 and current.Length > 1 and stored(1) is not current(1) then "compiler changed" else "options changed"
 IsPrepared(content Text) Boolean
 	Directory.Create(sampleFolder + "/native") is not Error and File(sampleNative).Write(
 		"int a = 1;"
@@ -57,11 +63,16 @@ IsWebPrepared Boolean
 		sampleWebCache.Snapshot(sampleWebCache.Inputs(List(Text) + samplePath).Unique)
 	) is not Error
 Mismatch(lines Texts) Text
+	mutable first = ""
+	mutable count = 0
 	for Range(0, lines.Length / 2)
 		position = value * 2
 		if cache.Value(lines(position)) is not lines(position + 1)
-			return changedPrefix + lines(position)
-	""
+			first = first is "" then lines(position) else first
+			count = count + 1
+	count is 0 then "" else (
+		count is 1 then changedPrefix + first else changedPrefix + first + " (+" + (count - 1) + " more)"
+	)
 AreFilesCurrent(files Texts, reason Text) Boolean native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		"Run Number\n\tDep"

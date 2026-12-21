@@ -61,7 +61,10 @@ Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), start
 	for keys
 		reused = value is in stored then reused + 1 else reused
 	emitted = isChecked then Check(texts, keys, stored) else Match(texts, keys, stored)
-	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked, stored.Length), Process.Elapsed - started))
+	if Phases.IsDetailed
+		Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked, stored.Length), Process.Elapsed - started))
+	else
+		Phases.Step("Emitted " + texts.Length + " functions (" + reused + " reused)", started)
 	emitted
 Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"

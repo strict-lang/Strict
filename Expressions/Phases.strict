@@ -20,8 +20,13 @@ Setting(command Text) Text
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
-	if Process.Variable(shown) is not "0" and (IsDetailed or elapsed >= 0.1)
-		logger.Log(IsDetailed then "[build] " + phase + ": " + elapsed.Round(4) + " s" else Line(phase, elapsed))
+	if Process.Variable(shown) is not "0" and IsDetailed
+		logger.Log("  [build] " + phase + ": " + elapsed.Round(4) + " s")
+Step(phase Text, started Number)
+	Phases.Step("a", Process.Elapsed) is not Error
+	elapsed = Process.Elapsed - started
+	if Process.Variable(shown) is not "0" and IsDetailed is false and elapsed >= 0.5
+		logger.Log(Line(phase, elapsed))
 Shapes(files Texts) List(TypeShape)
 	started = Process.Elapsed
 	shapes = ResolveCheck.Shapes(files)
