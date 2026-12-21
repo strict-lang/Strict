@@ -29867,14 +29867,14 @@
   ^done(%result: i64):
     return %result : i64
   }
-  func.func private @strict_gpu_reserve(%count: f64, %bits: f64) -> f64 {
+  func.func private @strict_gpu_reserve(%self: f64, %count: f64, %bits: f64) -> f64 {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %four = arith.constant 4 : i64
     %seven = arith.constant 7 : i64
     %eight = arith.constant 8 : i64
     %thirtyTwo = arith.constant 32 : i64
-    %possible = func.call @strict_gpu_possible() : () -> i1
+    %possible = func.call @strict_gpu_ready() : () -> i1
     cf.cond_br %possible, ^checkCount, ^empty
   ^checkCount:
     %n = arith.fptosi %count : f64 to i64
