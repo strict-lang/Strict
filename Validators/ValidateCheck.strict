@@ -218,9 +218,11 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues + ConstantRules(lines).Issues
 Log(path Text, found List(ValidationIssue)) Number
 	Log("A.strict", List(ValidationIssue)) is 0
-	for found
+	Log("A.strict", (ValidationIssue("X", "y", 1), ValidationIssue("X", "y", 1))) is 1
+	unique = found.Unique
+	for unique
 		logger.Log(ResolveCheck.Locate(path, value.Line, value to Text))
-	found.Length
+	unique.Length
 Mutations(files Texts) Texts slow
 	mutable mutations = List(Mutable(Text))
 	for files

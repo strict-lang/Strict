@@ -131,7 +131,7 @@ RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 			logger.Log((rerun.Output + rerun.error).Replace("\r", "").Trim)
 		if rerun.exitCode is not 0
 			logger.Log("strict " + arguments(index) + " exited with " + rerun.exitCode)
-		failed = failed + Fail(rerun.exitCode)
+		failed = failed + Fail(rerun.exitCode).Maximum(RunnerText.IssueCount(rerun.Output + rerun.error))
 	failed
 Fail(exitCode Number) Number
 	Folders.Fail(3) is 3

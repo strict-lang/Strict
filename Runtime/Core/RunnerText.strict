@@ -6,3 +6,12 @@ constant Test = "test "
 constant TestPassed = "Test passed"
 constant Unit = " unit"
 constant UnitNative = " unit native"
+IssueCount(output Text) Number
+	RunnerText.IssueCount("A.strict:line 3: X: y\nB.strict:line 1: Z: w\nA.strict:line 3: X: y") is 2
+	RunnerText.IssueCount("Test failed: A in B at A.strict:line 2\n\tat A.strict:line 9 in Go") is 0
+	mutable count = 0
+	for output.Replace("\r", "").Lines.Unique
+		at = value.IndexOf(":line ")
+		if at > 0 and value.StartsWith("Test ") is false and value.StartsWith("\t") is false and value.IndexOf(": ", at) > 0
+			count = count + 1
+	count
