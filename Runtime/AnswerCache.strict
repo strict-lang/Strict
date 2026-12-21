@@ -116,11 +116,13 @@ IsSameSet(execute Execute, files Texts, path Text, current = Dictionary(Text, Nu
 		return false
 	hasInferred = execute.sourceStamps.Length > 0 or execute.inferred.entries.Length is 0
 	hasInferred or execute.inferred.Fitting(files, path).folder is not ""
-IsSameStamps(stored Dictionary(Text, Number), current Dictionary(Text, Number)) Boolean
+IsSameStamps(stored Dictionary(Text, Number), current Dictionary(Text, Number), isSubset = false) Boolean
 	AnswerCache.IsSameStamps(Dictionary(("a", 1)), Dictionary(("a", 1)))
 	AnswerCache.IsSameStamps(Dictionary(("a", 1)), Dictionary(("b", 1))) is false
 	AnswerCache.IsSameStamps(Dictionary(("a", 1)), Dictionary(("a", 1), ("b", 2))) is false
-	if stored.Length is not current.Length
+	AnswerCache.IsSameStamps(Dictionary(("a", 1)), Dictionary(("a", 1), ("b", 2)), true)
+	AnswerCache.IsSameStamps(Dictionary(Text, Number), Dictionary(("a", 1)), true) is false
+	if isSubset then stored.Length is 0 else stored.Length is not current.Length
 		return false
 	for stored
 		if value.Key is not in current or current(value.Key) is not value.Value

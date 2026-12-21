@@ -162,7 +162,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
-	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
+	seeded = Execute(base, known = LinkCache(root).At(
+		files, checked.stamps, known, isSameSet or AnswerCache.IsSameStamps(sourceStamps, indexed, true)
+	), sourceStamps = indexed)
 	isWarm = isSameSet and AnswerCache.CanWarm(seeded, path, true)
 	joined = isWarm then inferred else AnswerCache.Infer(seeded, files, path, isSameSet)
 	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(joined, files, root, indexed)
