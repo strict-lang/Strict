@@ -61,15 +61,15 @@ Mismatch(lines Texts) Text
 		if cache.Value(lines(position)) is not lines(position + 1)
 			return changedPrefix + lines(position)
 	"unknown"
-AreFilesCurrent(files Texts) Boolean
+AreFilesCurrent(files Texts) Boolean native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		"Run Number\n\tDep"
-	) is not Error and CacheReason(sampleCache).AreFilesCurrent(List(Text) + samplePath) is false
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(("./Number.strict", samplePath)) is false
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		changedContent
-	) is not Error and CacheReason(sampleCache).AreFilesCurrent(List(Text) + samplePath)
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(("./Number.strict", samplePath))
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		(samplePath, sampleFolder + "/Missing.strict")
+		("./Number.strict", samplePath, sampleFolder + "/Missing.strict")
 	) is false
 	for files
 		if File(value).Exists is false
