@@ -852,6 +852,9 @@
   llvm.mlir.global internal constant @strict_dialog_library("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00user32.dll\00") : !llvm.array<27 x i8>
   llvm.mlir.global internal constant @strict_dialog_symbol("\0B\00\00\00\00\00\00\00\0B\00\00\00\00\00\00\00MessageBoxA\00") : !llvm.array<28 x i8>
   llvm.mlir.global internal constant @strict_dialog_title("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00Application error\00") : !llvm.array<34 x i8>
+  llvm.mlir.global internal constant @strict_dialog_written("\26\00\00\00\00\00\00\00\26\00\00\00\00\00\00\00%.*s%s\0AThe full error message is in %s\00") : !llvm.array<55 x i8>
+  llvm.mlir.global internal constant @strict_dialog_unwritten("\38\00\00\00\00\00\00\00\38\00\00\00\00\00\00\00%.*s%s\0AThe full error message could not be written to %s\00") : !llvm.array<73 x i8>
+  llvm.mlir.global internal constant @strict_dialog_cut("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00\0A  ...\00") : !llvm.array<23 x i8>
   llvm.func @strict_error_dialog(%text: !llvm.ptr) {
     %null = llvm.mlir.zero : !llvm.ptr
     %libraryNameLengths = llvm.mlir.addressof @strict_dialog_library : !llvm.ptr
@@ -878,7 +881,6 @@
     %windowed = llvm.icmp "eq" %handle, %null : !llvm.ptr
     cf.cond_br %windowed, ^write, ^done
   ^write:
-    llvm.call @strict_error_dialog(%text) : (!llvm.ptr) -> ()
     %size = llvm.mlir.constant(1100 : i64) : i64
     %path = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
     %limit = llvm.mlir.constant(1080 : i32) : i32
@@ -893,12 +895,54 @@
     %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %file = llvm.call @fopen(%path, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %unopened = llvm.icmp "eq" %file, %null : !llvm.ptr
-    cf.cond_br %unopened, ^done, ^fill
-  ^fill:
     %bytes = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
+    %unsaved = llvm.mlir.constant(false) : i1
+    cf.cond_br %unopened, ^show(%unsaved : i1), ^fill
+  ^fill:
     %one = llvm.mlir.constant(1 : i64) : i64
     %written = llvm.call @fwrite(%text, %one, %bytes, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    %complete = llvm.icmp "eq" %written, %bytes : i64
+    %closedFine = llvm.mlir.constant(0 : i32) : i32
+    %isClosed = llvm.icmp "eq" %closed, %closedFine : i32
+    %saved = llvm.and %complete, %isClosed : i1
+    cf.br ^show(%saved : i1)
+  ^show(%isSaved: i1):
+    %mostBytes = llvm.mlir.constant(1500 : i64) : i64
+    %limit = llvm.intr.umin(%bytes, %mostBytes) : (i64, i64) -> i64
+    %start = llvm.mlir.constant(0 : i64) : i64
+    cf.br ^scan(%start, %start : i64, i64)
+  ^scan(%index: i64, %lines: i64):
+    %inside = llvm.icmp "ult" %index, %limit : i64
+    cf.cond_br %inside, ^character, ^cut(%index : i64)
+  ^character:
+    %at = llvm.getelementptr %text[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %character = llvm.load %at : !llvm.ptr -> i8
+    %newline = llvm.mlir.constant(10 : i8) : i8
+    %isNewline = llvm.icmp "eq" %character, %newline : i8
+    %step = llvm.mlir.constant(1 : i64) : i64
+    %next = llvm.add %index, %step : i64
+    %counted = llvm.zext %isNewline : i1 to i64
+    %nextLines = llvm.add %lines, %counted : i64
+    %mostLines = llvm.mlir.constant(20 : i64) : i64
+    %isFull = llvm.icmp "eq" %nextLines, %mostLines : i64
+    cf.cond_br %isFull, ^cut(%index : i64), ^scan(%next, %nextLines : i64, i64)
+  ^cut(%kept: i64):
+    %shortened = llvm.icmp "ult" %kept, %bytes : i64
+    %cutLengths = llvm.mlir.addressof @strict_dialog_cut : !llvm.ptr
+    %marker = llvm.getelementptr %cutLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %nothing = llvm.getelementptr %cutLengths[22] : (!llvm.ptr) -> !llvm.ptr, i8
+    %tail = llvm.select %shortened, %marker, %nothing : i1, !llvm.ptr
+    %writtenLengths = llvm.mlir.addressof @strict_dialog_written : !llvm.ptr
+    %writtenFormat = llvm.getelementptr %writtenLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %unwrittenLengths = llvm.mlir.addressof @strict_dialog_unwritten : !llvm.ptr
+    %unwrittenFormat = llvm.getelementptr %unwrittenLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %format = llvm.select %isSaved, %writtenFormat, %unwrittenFormat : i1, !llvm.ptr
+    %dialogSize = llvm.mlir.constant(4096 : i64) : i64
+    %dialog = llvm.alloca %dialogSize x i8 : (i64) -> !llvm.ptr
+    %precision = llvm.trunc %kept : i64 to i32
+    %printed = llvm.call @snprintf(%dialog, %dialogSize, %format, %precision, %text, %tail, %path) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    llvm.call @strict_error_dialog(%dialog) : (!llvm.ptr) -> ()
     cf.br ^done
   ^done:
     llvm.return
