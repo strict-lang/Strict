@@ -73,7 +73,7 @@ Mismatch(lines Texts) Text
 	count is 0 then "" else (
 		count is 1 then changedPrefix + first else changedPrefix + first + " (+" + (count - 1) + " more)"
 	)
-AreFilesCurrent(files Texts, reason Text) Boolean native
+AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		"Run Number\n\tDep"
 	) is not Error and CacheReason(sampleCache).AreFilesCurrent(
@@ -90,9 +90,10 @@ AreFilesCurrent(files Texts, reason Text) Boolean native
 		("./Number.strict", samplePath, sampleFolder + "/Missing.strict"),
 		changedPrefix + samplePath
 	) is false
-	for files
-		if File(value).Exists is false
-			return false
+	if checkExists
+		for files
+			if File(value).Exists is false
+				return false
 	if reason.StartsWith(changedPrefix) is false
 		return false
 	changed = reason.Substring(changedPrefix.Length)
