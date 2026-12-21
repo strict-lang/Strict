@@ -20,6 +20,8 @@ constant kitTypes = KnownTypes(("Kit/Bag", "Plain"), Bags.members, Bags.methods,
 constant Kits = DefaultInstance(ValueCodegen(bagged.values, inference = TypeInference(kitTypes, bagged.values.inference.constants), target = CallTarget(kitTypes, CallTarget.Greeter, "Strict/Ui/Panel", List(Text))))
 constant Owned = DefaultInstance(ValueCodegen(bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
 constant Shadowed = DefaultInstance(ValueCodegen(bagged.values, methods = Scope("Plain", "Bag")))
+constant Refilling = DefaultInstance(ValueCodegen(Owned.values, methods = Scope("Refilled", "Bag"), target = CallTarget(Bags, TypeShape("has items Texts", "Refilled Bag", "\tBag(\"b\")"), "Strict/Bag", List(Text))))
+constant refill = Node("MethodCall", "Bag", List(Node) + Node("Type", "Bag") + Parser(Tokenizer("Bag(Refilled, items = (\"b\"))").Tokens).Parse.children)
 constant Computing = TypeInference(
 	KnownTypes(
 		Bags,
@@ -91,12 +93,14 @@ IsMarked(node Node) Boolean
 Construct(node Node, block CodeBlock) CodeBlock
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Sub/Bag"), Node("Text", "1"))), CodeBlock.Empty).Result is 1
+	Refilling.Construct(refill, CodeBlock.Empty).scope.Has("replaced0", "Bag")
 	plain = Node(NodeKind.Call, node.children(0).text, node.children.Slice(1, node.children.Length - 1), node.line)
 	if plain.text is in ConstantCalls.Built
 		return values.Construct(plain, block)
 	arranged = NamedArguments(values).Arrange(plain, block, true)
 	replaced = ConversionCodegen(values).Replace(arranged)
-	if replaced is not arranged and arranged.children(0).Kind is not NodeKind.Identifier
+	source = arranged.children(0)
+	if replaced is not arranged and (source.Kind is not NodeKind.Identifier or values.IsMethodCall(source, block))
 		return Copy(node, arranged, block)
 	typed = Node(NodeKind.MethodCall, node.text, List(Node) + node.children(0) + replaced.children, node.line)
 	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
