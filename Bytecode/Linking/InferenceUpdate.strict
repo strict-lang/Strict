@@ -43,8 +43,7 @@ HasSigChange(changed Numbers, sigs Numbers) Boolean slow
 Delta(old TypeInference, changed Numbers) TypeInference
 	Sample.Delta(InferenceDisk.Logged, Zero) is InferenceDisk.Logged
 	shapes = Phases.Shapes(files)
-	inferring = Inferring(files, shapes, ResolveCheck.Generics(files, shapes))
-	inferring.RefineChanged(inferring.Raw, old, changed)
+	Inferring(files, shapes, ResolveCheck.Generics(files, shapes)).Delta(old, changed)
 FindChanged(stored Numbers) Numbers
 	Sample.FindChanged((1, 9, 3)) is (1)
 	for stored

@@ -193,3 +193,15 @@ ChangedNames(indexed TypeInference, old TypeInference, changed Numbers) Texts
 		if isDiff or indexed.constants(index) is not old.constants(index)
 			names.Add(value)
 	CrossChanges(indexed.types.names, shapes).Spread(names.Unique)
+Delta(old TypeInference, changed Numbers) TypeInference
+	Writing.Delta(Writing.Refine(Writing.Raw), List(Number) + 0) is Writing.Refine(Writing.Raw)
+	remade.Delta(Aliased.Refine(Aliased.Raw), List(Number) + 0) is remade.Refine(remade.Raw)
+	counted.Delta(passing.Refine(passing.Raw), List(Number) + 2) is counted.Refine(counted.Raw)
+	folders = FolderTypes(files, shapes).Repeating
+	names = folders.Names
+	if names is not old.types.names
+		return Refine(Raw)
+	partial = CrossChanges(names, shapes).Partial(value, folders, old, changed)
+	given = Given(partial, partial.types.parameters)
+	full = given.names.Length is known.names.Length then partial else Inferring(value, known = given).Delta(old, changed)
+	RefineChanged(full, old, changed)

@@ -10,6 +10,10 @@ constant Chained = CrossChanges(("A", "B", "C"), (Calling, TypeShape(("mutable c
 constant Linked = CrossChanges(("C", "B", "A"), (TypeShape("constant Wide = B.Width"), TypeShape("constant Width = (", "\tA.Width, 1)"), Reading))
 constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
+constant WritingFolder = FolderTypes(Inferring.Writers, Inferring.Writing.shapes)
+constant EmptyScope = Scope(List(Text), List(Text))
+constant Writing = CrossChanges(Inferring.Writing.Raw.types.names, Inferring.Writing.shapes)
+constant knownWriting = Inferring.Writing.Raw.types
 Settle(parameters List(Scope)) List(Scope)
 	Sample.Settle(Marked).First.TypeOf("Go changes") is ""
 	Counted.Settle((Marked.First, Marked.First)).First.TypeOf("Go changes") is "changes"
@@ -81,3 +85,43 @@ HasAny(lines Texts, targets Texts) Boolean
 		if Changes.Mentions(value, targets)
 			return true
 	false
+Partial(inferring Inferring, folders FolderTypes, old TypeInference, changed Numbers) TypeInference
+	Writing.Partial(Inferring.Writing, WritingFolder, Inferring.Writing.Raw, List(Number) + 0).types.names is Writing.names
+	touched = MarkTouched(changed, Spread(Select(changed)))
+	members = PartialMembers(inferring, folders, old, touched)
+	methods = PartialMethods(folders, old, touched)
+	known = KnownTypes(names, members, methods, old.types.parameters, folders.Positions(names))
+	parameters = PartialParameters(inferring, folders, known, touched)
+	constants = PartialConstants(folders, old, touched)
+	TypeInference(KnownTypes(names, members, methods, Settle(parameters), folders.Positions(names)), constants)
+MarkTouched(changed Numbers, spread Texts) Booleans
+	Writing.MarkTouched(List(Number) + 0, List(Text) + "File") is (true, false, false)
+	for shapes
+		index is in changed or HasAny(value.lines, spread)
+PartialMembers(inferring Inferring, folders FolderTypes, old TypeInference, touched Booleans) List(Scope)
+	Writing.PartialMembers(Inferring.Writing, WritingFolder, Inferring.Writing.Raw, (true, false, false)).Length is 3
+	positions = folders.Positions(names)
+	for shapes
+		raw = touched(index) then inferring.TypeMembers(value, names, positions) else KnownTypes.NoMembers
+		touched(index) then folders.RewriteScope(raw, index, names).Indexed.Owned(names(index)) else old.types.members(index)
+PartialMethods(folders FolderTypes, old TypeInference, touched Booleans) List(Scope)
+	Writing.PartialMethods(WritingFolder, Inferring.Writing.Raw, (true, false, false)).Length is 3
+	for shapes
+		touched(index) then folders.RewriteScope(value.MethodScope, index, names) else old.types.methods(index)
+PartialParameters(inferring Inferring, folders FolderTypes, known KnownTypes, touched Booleans) List(Scope)
+	Writing.PartialParameters(Inferring.Writing, WritingFolder, knownWriting, (true, false, false)).Length is 3
+	positions = folders.Positions(names)
+	for shapes
+		if touched(index)
+			raw = inferring.Parameters(value, known.methods(index), known.members(index), names, positions)
+			folders.RewriteScope(raw, index, names)
+		else
+			known.parameters(index)
+PartialConstants(folders FolderTypes, old TypeInference, touched Booleans) List(Scope)
+	Writing.PartialConstants(WritingFolder, Inferring.Writing.Raw, (true, false, false)).Length is 3
+	for shapes
+		touched(index) then folders.RewriteConstants(value.ConstantScope, index, names) else old.constants(index)
+Select(changed Numbers) Texts
+	Sample.Select(List(Number) + 0) is ("A")
+	for changed
+		names(value)
