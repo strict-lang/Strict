@@ -8,6 +8,7 @@ constant Flagged = StatusCodes(("IsOn Number", "	IsOn is 1", "	state > 0 then 1 
 constant Masked = StatusCodes(("HasMask Number", "	HasMask is 6", "	(a then 2 else 0) + (b then 4 else 0)"))
 constant Sized = StatusCodes(("Margin Number", "	Margin is 2", "	hasBorder then 2 else 0"))
 constant Native = StatusCodes(("IsDebug Number", "Open Number"))
+constant wrapped = StatusCodes(("A", "\tx = Go(", "\t\ty.Value)", "\tGo(", "\t\t1,", "\t\tb.C)"))
 constant booleanHint = ", return a Boolean (or Booleans) instead of numbers for true and false"
 constant Comparisons = (Keyword.Is, "<", ">", "<=", ">=", Keyword.And, Keyword.Or, Keyword.Not, "=")
 constant Hint = ", return nothing, a Boolean, an Error or an enum instead of a status number"
@@ -58,6 +59,9 @@ IsStatement(at Number) Boolean
 	StatusCodes(("A", "\tx.Log")).IsStatement(1) and StatusCodes(("A", "\tx")).IsStatement(1) is false
 	StatusCodes(("A", "\treturn Log(1)")).IsStatement(1) is false
 	StatusCodes(("A Number", "", "\t0")).IsStatement(1) is false
+	wrapped.IsStatement(2) is false and wrapped.IsStatement(5) is false and wrapped.IsStatement(3)
+	if at > 0 and (lines(at - 1).EndsWith("(") or lines(at - 1).EndsWith(","))
+		return false
 	tokens = Tokenizer(lines(at).Trim).Tokens
 	isCall = "(" is in tokens or "." is in tokens
 	isCall and tokens.First is not in Inlines.Keywords and IsComparing(tokens) is false and IsYielded(at) is false
