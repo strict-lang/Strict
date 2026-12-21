@@ -54,21 +54,32 @@ constant Typed = BranchTypes(
 )
 constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
 constant Odd = BranchTypes.Parse("if number % 2")
+constant Ranging = BranchTypes(TypeInference(ListFits.Ranged, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Choosing = Scope(("ranged", "numbers"), ("Range", "Numbers"))
 Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Mixed, Counted, Counted) is Message
 	Sizing.Issue(Same, Counted, Counted) is "" and Sizing.Issue(Failing, Counted, Counted) is ""
 	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is "" and Sizing.Issue(Statement, Counted, Counted) is ""
 	Sizing.Issue(Compared, Counted, Counted) is "" and Sizing.Issue(Fallback, Counted, Counted) is ""
 	Picking.Issue(Picked, Scope("isReal", "Boolean"), KnownTypes.NoMembers) is ""
+	Ranging.Issue(Parser(Tokenizer("1 is 1 then ranged else numbers").Tokens).Parse, Choosing, Choosing) is ""
 	if node.Kind is not NodeKind.Binary or node.text is not Keyword.Else or node.children(0).text is not Keyword.Then
 		return ""
 	thenType = Then(node.children(0), scope, current)
 	elseType = inference.TypeOf(node.children(1), scope, current)
 	checks = ArgumentTypes(inference)
-	isMixed = checks.IsMismatch(elseType, thenType) or checks.IsMismatch(thenType, elseType) or IsSplit(thenType, elseType)
+	isMismatch = checks.IsMismatch(elseType, thenType) or checks.IsMismatch(thenType, elseType)
+	isMixed = isMismatch and IsRanged(thenType, elseType) is false or IsSplit(thenType, elseType)
 	message = "ConditionalBranchesMustHaveOneType: " + node + " gives a " + thenType + " or a " + elseType
 	isChecked = thenType is not in Unchecked and elseType is not in Unchecked and isMixed
 	isChecked and IsShared(thenType, elseType) is false then message else ""
+IsRanged(first Text, second Text) Boolean
+	Ranging.IsRanged(TypeName.Range, "Numbers") and Ranging.IsRanged("List(Number)", TypeName.Range)
+	Ranging.IsRanged(TypeName.Range, "Texts") is false and Ranging.IsRanged("Numbers", "Numbers") is false
+	numbers = List(Text) + TypeName.Number
+	fits = ListFits(inference.types)
+	isFirst = first is TypeName.Range and fits.Elements(second) is numbers
+	isFirst or second is TypeName.Range and fits.Elements(first) is numbers
 IsShared(first Text, second Text) Boolean
 	Picking.IsShared("RealCheck", "MockCheck") and Picking.IsShared("RealCheck", "Checker") is false
 	types = inference.types

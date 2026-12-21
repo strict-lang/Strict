@@ -6,6 +6,16 @@ constant Iterating = KnownTypes(
 	KnownTypes.NoMemberPair,
 	KnownTypes.NoMemberPair
 )
+constant Ranged = KnownTypes(
+	(TypeName.List, TypeName.Range, "Bag"),
+	(
+		Scope(("iterator", "elements"), ("Iterator", "Generics")),
+		Scope(("iterator", "start"), ("Iterator", "Number")),
+		Scope("items", "Generics")
+	),
+	(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+	(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+)
 constant Sorts = Overloads(
 	KnownTypes(
 		"Sorter",
@@ -127,12 +137,14 @@ IsHeld(argument Text, owner Text) Boolean
 	ListFits(DefaultInstance.Bags).IsHeld("Texts", "Bag") and ListFits(DefaultInstance.Bags).IsHeld("List(Text)", "Bag")
 	ListFits(DefaultInstance.Bags).IsHeld("Numbers", "Bag") is false
 	ListFits(Iterating).IsHeld("Counts", "Count") and ListFits(Iterating).IsHeld("Numbers", TypeName.List)
+	ListFits(Ranged).IsHeld("Numbers", "Bag") and ListFits(Ranged).IsHeld("Numbers", TypeName.Range) is false
 	iterated = types.MembersOf(TypeName.List).types
 	if owner is in iterated
 		return true
 	for types.MembersOf(owner).types
 		isSame = Elements(value) is Elements(argument) or TypeName.Generic is in Elements(value)
-		if value is in iterated or IsList(value) and (isSame or IsWidened(argument, value))
+		isIterated = value is in iterated and value is not "Iterator"
+		if isIterated or IsList(value) and (isSame or IsWidened(argument, value))
 			return true
 	false
 IsList(typeName Text) Boolean
