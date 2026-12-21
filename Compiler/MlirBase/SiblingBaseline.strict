@@ -15,6 +15,7 @@ constant standing = "./App.strict:line 1: X\n./Uses.strict:line 2: Y\n" + aloneI
 constant gateRoot = "obj/output/GateRoot"
 constant gateKept = gateRoot + "/Ben/obj/Main.strictbinary"
 constant Gated = SiblingBaseline(gateRoot + "/Strict")
+constant fileRules = ("TextMustBeNamedConstant", "NumberMustBeNamedConstant", "CharacterCountMustBeWithinLimit", "MethodCountMustNotExceedLimit", "MemberCountShouldNotExceedLimit", "ConstantCountShouldNotExceedLimit", "TestLinesMustNotExceedTen", "ProductionLinesMustNotExceedTen", "ParameterCountMustNotExceedFour")
 constant IsTrialReady = Directory.Create(Trial.home) is not Error and Process.RunTool("git", "init -q " + trialRepo).exitCode is 0
 Key Text slow
 	IsTrialReady and File(trialFile).Write("Run\n\t0") is not Error
@@ -54,7 +55,7 @@ Keep(issues Text, known = List(Text)) slow
 	near = Changes.Near(changed, uses)
 	reached = Changes.Reach(changed, uses)
 	for issues.Lines
-		if IsSettled(value, near, reached) or value is in known
+		if IsSettled(value, changed, near, reached) or value is in known
 			lines.Add(stamps(index) + " " + value)
 	File(home + owner).Delete
 	lines.Length > 0 then File(Kept).Write(lines) else File(Kept).Delete
@@ -91,13 +92,16 @@ Changes SiblingChanges slow
 	IsStarted and Trial.Changes.CollectTypes.Length is 0
 	File(trialFile).Write("Run\n\t6") is not Error and Trial.Changes.CollectTypes is ("App")
 	SiblingChanges(folder, File(Marker).ReadLines - "", File(Marker).Modified)
-IsSettled(issue Text, near Texts, reached Texts) Boolean
-	Trial.IsSettled(aloneIssue, List(Text) + "App", List(Text) + "Alone")
-	Trial.IsSettled("Test failed: A in Go at Alone.strict:line 2", List(Text), List(Text) + "Alone") is false
-	Trial.IsSettled("./Uses.strict:line 2: Y", List(Text) + "Uses", List(Text)) is false
-	Trial.IsSettled("Error: X", List(Text), List(Text)) is false
+IsSettled(issue Text, changed Texts, near Texts, reached Texts) Boolean
+	Trial.IsSettled(aloneIssue, List(Text), List(Text) + "App", List(Text) + "Alone")
+	Trial.IsSettled("Test failed: A in Go at Alone.strict:line 2", List(Text), List(Text), List(Text) + "Alone") is false
+	Trial.IsSettled("./Uses.strict:line 2: Y", List(Text), List(Text) + "Uses", List(Text)) is false
+	Trial.IsSettled("./Uses.strict:line 2: TextMustBeNamedConstant: x", List(Text) + "App", ("App", "Uses"), List(Text))
+	Trial.IsSettled("Error: X", List(Text), List(Text), List(Text)) is false
 	path = Source(issue)
-	path is not "" and ResolveCheck.TypeName(path) is not in (issue.StartsWith(testStart) then reached else near)
+	isOwn = issue.Split(": ").Length > 1 and issue.Split(": ")(1) is in fileRules
+	touched = issue.StartsWith(testStart) then reached else isOwn then changed else near
+	path is not "" and ResolveCheck.TypeName(path) is not in touched
 Adopt(executable Text, isFull Boolean) slow
 	IsTrialReady and File(trialExe).Write("exe") is not Error and Trial.Keep("") is not Error
 	Trial.Adopt(trialExe, false) is not Error and File(Trial.home + owner).Exists is false
