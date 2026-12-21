@@ -1,0 +1,15 @@
+has lines Texts
+constant Split = Nesting(("Run", "\ta = b then 1", "\t\telse 2"))
+IsOpening(line Text) Boolean
+	Nesting.IsOpening("for 3") and Nesting.IsOpening("else") and Nesting.IsOpening("else if a")
+	Nesting.IsOpening("if a") and Nesting.IsOpening("a = b then 1") is false and Nesting.IsOpening("format") is false
+	isLoop = line is Keyword.For or line.StartsWith("for ")
+	isLoop or line is Keyword.Else or line.StartsWith("if ") or line.StartsWith("else if ")
+IsStray(position Number) Boolean
+	Split.IsStray(2) and Split.IsStray(1) is false and Nesting(("Run", "\tif a", "\t\t1")).IsStray(2) is false
+	previous = position > 0 then lines(position - 1) else ""
+	deeper = Nesting.Indent(lines(position)) > Nesting.Indent(previous)
+	previous.StartsWith("\t") and deeper and IsOpening(previous.Trim) is false
+Indent(line Text) Number
+	Nesting.Indent("\t\ta") is 2
+	line.Length - line.TrimStart.Length

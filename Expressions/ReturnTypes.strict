@@ -79,7 +79,7 @@ IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Chosen) and naming.IsNested(Tail, Counting) is false
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped) is false
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped, true)
-	BodyParser(lines).Indent(lines(scoped.line)) > 1 and MethodEnd(lines).IsEnd(scoped.line, isLooping)
+	Nesting.Indent(lines(scoped.line)) > 1 and MethodEnd(lines).IsEnd(scoped.line, isLooping)
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	constant numbers = ScopedStatement(renaming.children(0), Scope("name", "Numbers"), 2)
 	naming.Collect(numbers, Named, Looped) + naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
@@ -253,4 +253,4 @@ IsTail(scoped ScopedStatement, lines Texts) Boolean
 	naming.IsTail(argued, Counting) is false
 	naming.Resultless(Node(NodeKind.Body, "", List(Node) + Tail.statement), true, Named, Drawers).Length is 0
 	naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", TypeName.None), Drawers).Length is 0
-	scoped.scope.TypeOf(ScopeMarker.Dropped) is "" and BodyParser(lines).Indent(lines(scoped.line)) < 2
+	scoped.scope.TypeOf(ScopeMarker.Dropped) is "" and Nesting.Indent(lines(scoped.line)) < 2

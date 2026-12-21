@@ -86,7 +86,7 @@ ScanProduction(prodStart Number, lines Texts, tokenized List(Texts)) Texts
 	mutable loopIndent = noLoopIndent
 	mutable loopType = ""
 	for tokenized
-		indent = BodyParser.Indent(lines(prodStart + index))
+		indent = Nesting.Indent(lines(prodStart + index))
 		element = LoopElement(value)
 		loopType = element is not "" then element else (indent <= loopIndent then "" else loopType)
 		loopIndent = element is not "" then indent else (indent <= loopIndent then noLoopIndent else loopIndent)

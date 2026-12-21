@@ -9,7 +9,7 @@ Block(start Number, depth Number) Node
 	mutable statements = List(Mutable(Node))
 	mutable next = start
 	for Range(start, BlockEnd(start, depth))
-		if value >= next and Indent(lines(value)) is depth
+		if value >= next and Nesting.Indent(lines(value)) is depth
 			statements.Add(Statement(value, depth))
 			next = constants.End(value) + 1
 	Node(NodeKind.Body, "", statements)
@@ -39,16 +39,13 @@ Statement(lineIndex Number, depth Number) Node
 	constants = ConstantLines(lines)
 	statement = StatementParser(Tokenizer(constants.Join(lineIndex).Trim).Tokens).ParseStatement
 	after = constants.End(lineIndex) + 1
-	if after is lines.Length or Indent(lines(after)) <= depth
+	if after is lines.Length or Nesting.Indent(lines(after)) <= depth
 		return Node(statement.Kind, statement.text, statement.children, lineIndex + 1)
 	Node(statement.Kind, statement.text, statement.children + Block(after, depth + 1), lineIndex + 1)
 BlockEnd(start Number, depth Number) Number
 	BodyParser("Run", "\ta", "Other").BlockEnd(1, 1) is 2
 	BodyParser("Run", "\ta", "\t\tb").BlockEnd(1, 1) is 3
 	for Range(start, lines.Length)
-		if Indent(lines(value)) < depth
+		if Nesting.Indent(lines(value)) < depth
 			return value
 	lines.Length
-Indent(line Text) Number
-	Indent("\t\ta") is 2
-	line.Length - line.TrimStart.Length

@@ -12,7 +12,7 @@ Lines Texts
 	lines = fusion.lines
 	ending = fusion.Ending(fusion.Header(name))
 	last = lines(ending - 1)
-	tabs = last.Substring(0, BodyParser.Indent(last))
+	tabs = last.Substring(0, Nesting.Indent(last))
 	start = Statements(ending)
 	Signature + lines.Slice(start, ending - start - 1) + (tabs + "fused = " + last.TrimStart) + Accumulate(tabs) + Result
 Element Text

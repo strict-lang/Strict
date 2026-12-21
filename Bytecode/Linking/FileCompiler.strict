@@ -150,6 +150,7 @@ Unparsable(lines Texts) Number
 	Unparsable(Helped) is 1 and Unparsable(Trailing) is 1 and Unparsable(unspaced) is 0 and Unparsable(Opened) is 0
 	Unparsable(ConstantLines.Called.lines + "\t1") is -1 and Unparsable(ConstantLines.Texted.lines + "\t1") is -1
 	FileCompiler.Unparsable(("Run", "\tif A(", "\t\t1", "\t)", "\t\tb")) is -1
+	FileCompiler.Unparsable(("Run", "\ta = b then 1", "\t\telse 2", "\ta")) is 2
 	constants = ConstantLines(lines)
 	flat = constants.Flat
 	ends = constants.Ends
@@ -157,7 +158,7 @@ Unparsable(lines Texts) Number
 		next = index + 1 < flat.Length then flat(index + 1) else ""
 		isEmpty = value.Trim is "" and next.Trim is not ""
 		isBroken = value.StartsWith("	") then IsParsed(value.Trim) is false else Declaration.IsUnspaced(value)
-		isBare = FileCheck.IsBare(flat, ends(index))
+		isBare = FileCheck.IsBare(flat, ends(index)) or Nesting(flat).IsStray(index)
 		if isEmpty or isBroken or isBare or IsBrokenConstant(value) or Tokenizer(value).HasOpenText
 			return index
 	Number.NotFound

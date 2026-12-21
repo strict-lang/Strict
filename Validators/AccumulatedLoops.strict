@@ -83,7 +83,7 @@ Element(line Text, name Text, depth Number) Text
 	Mapped.Element("\t\tall.Add(value).Length", "all", 2) is "" and Mapped.Element("\t\t\tall.Add(value)", "all", 2) is ""
 	Mapped.Element("\t\tall = all + B(a)", "all", 2) is "B(a)" and Mapped.Element("\t\tall.Add((a, b))", "all", 2) is ""
 	Mapped.Element("\t\tOther.Add(value)", "all", 2) is "" and Mapped.Element("\t\tall = all + all.Last", "all", 2) is ""
-	indent = BodyParser.Indent(line)
+	indent = Nesting.Indent(line)
 	code = line.Trim
 	isAdded =code.StartsWith(name + ".Add(") and code.EndsWith(")")
 	added = isAdded then code.Substring(name.Length + 5, code.Length - name.Length - 6) else ""

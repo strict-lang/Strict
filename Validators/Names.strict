@@ -37,7 +37,7 @@ IsNested(at Number) Boolean
 	Tripled.IsNested(2)
 	Names(("Run", "\tfor 2")).IsNested(1) is false
 	isLoop = at + 1 < lines.Length and Iterate(lines(at)).Length > 0 and Iterate(lines(at + 1)).Length > 0
-	isLoop and BodyParser.Indent(lines(at + 1)) is BodyParser.Indent(lines(at)) + 1 and IsShared(at) is false
+	isLoop and Nesting.Indent(lines(at + 1)) is Nesting.Indent(lines(at)) + 1 and IsShared(at) is false
 Iterate(line Text) Texts
 	Nested.Iterate("\tfor 2") is ("2")
 	Nested.Iterate("\tfor y, x in 2, Range(0, 3)") is ("2", "Range(0, 3)")
@@ -85,9 +85,9 @@ IsShared(at Number) Boolean
 	Names(("Run", "\tfor 2", "\t\tfor 3", "\t\t\t1", "\t2")).IsShared(1) is false
 	Names(("Run", "\tfor 2", "\t\tfor 3", "\t\t\t1", "\t2", "\t\t3")).IsShared(1) is false
 	Names(("Run", "\tfor 2", "\t\tfor 3", "\t\t\tfor 4", "\t\t\t\t1", "\t\t\t2")).IsShared(2)
-	depth = BodyParser.Indent(lines(at))
+	depth = Nesting.Indent(lines(at))
 	for Range(at + 2, lines.Length)
-		indent = BodyParser.Indent(lines(value))
+		indent = Nesting.Indent(lines(value))
 		if indent <= depth + 1
 			return indent is depth + 1
 	false

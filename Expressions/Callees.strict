@@ -30,7 +30,7 @@ TypeOf(name Text, at Number) Text
 	Callees(("has folder = \"\"", "Run", "\tfolder"), "").TypeOf("folder", 2) is "Text"
 	mutable header = 0
 	for at
-		header = BodyParser.Indent(lines(index)) is 0 then index else header
+		header = Nesting.Indent(lines(index)) is 0 then index else header
 	parameters = HeaderTokens(Tokenizer(lines(header)).Tokens)
 	position = parameters.ParameterNames.Index(name)
 	position < 0 then TypeShape(lines).MemberScope.TypeOf(name) else parameters.ParameterTypes(position)
@@ -62,6 +62,6 @@ BlockEnd(at Number) Number
 	Blurring.BlockEnd(5) is 6
 	Blurring.BlockEnd(0) is 6
 	for Range(at + 1, lines.Length)
-		if BodyParser.Indent(lines(value)) <= BodyParser.Indent(lines(at))
+		if Nesting.Indent(lines(value)) <= Nesting.Indent(lines(at))
 			return value
 	lines.Length

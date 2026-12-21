@@ -48,9 +48,9 @@ Condition(at Number) Text
 	split = lines(at).IndexOf(" then ")
 	if split >= 0
 		return lines(at).Substring(0, split)
-	indent = BodyParser.Indent(lines(at))
+	indent = Nesting.Indent(lines(at))
 	for Range(0, at).Reverse
-		if BodyParser.Indent(lines(value)) < indent
+		if Nesting.Indent(lines(value)) < indent
 			return lines(value).Trim.StartsWith("if ") then lines(value) else ""
 	""
 Parameters(at Number) Texts

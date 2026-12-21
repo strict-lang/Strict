@@ -20,7 +20,7 @@ Blocks(at Number) List(ValidationIssue)
 	Same.Blocks(1).Length is 0 and Chain.Issues.Length is 0
 	if lines(at).Trim is not Keyword.Else
 		return List(ValidationIssue)
-	depth = BodyParser.Indent(lines(at))
+	depth = Nesting.Indent(lines(at))
 	header = Header(at, depth)
 	chosen = lines.Slice(header + 1, at - header - 1)
 	other = lines.Slice(at + 1, BodyParser(lines).BlockEnd(at + 1, depth + 1) - at - 1)
@@ -29,7 +29,7 @@ Header(at Number, depth Number) Number
 	Chain.Header(5, 1) is 3
 	mutable header = 0
 	for Range(0, at)
-		if BodyParser.Indent(lines(value)) is depth
+		if Nesting.Indent(lines(value)) is depth
 			header = value
 	header
 Issue(branch Text, at Number) ValidationIssue
