@@ -4,6 +4,8 @@ constant childLines = 600
 constant chunkLines = 300
 constant Chunked = TestChunks(("obj/output/Chunked/A.strict", "obj/output/Chunked/B.strict"), (600, 600))
 constant Spread = TestChunks(("a", "b", "c", "d"), (900, 300, 600, 600))
+constant Light = TestChunks("a", 700)
+constant Heavy = TestChunks("b", 1300)
 Count(limit Number) Number
 	Spread.Count(64) is 4
 	Spread.Count(2) is 2
@@ -81,10 +83,17 @@ Share(groups List(TestChunks), group TestChunks, budget Number) Number
 	for groups
 		total = total + value.lines.Sum.Maximum(childLines)
 	total <= 0 then 1 else (group.lines.Sum.Maximum(childLines) * budget / total).Round.Maximum(1)
+Heaviest(groups List(TestChunks)) List(TestChunks)
+	TestChunks.Heaviest((Light, Heavy)) is (Heavy, Light)
+	groups.SortedBy(Lighter(groups))
+Lighter(groups List(TestChunks)) Numbers
+	TestChunks.Lighter((Light, Heavy)) is (-700, -1300)
+	for groups
+		-value.lines.Sum
 WriteAll(groups List(TestChunks), budget Number, root Text) Texts slow
 	TestChunks.WriteAll(List(TestChunks), 8, ".").Length is 0
 	mutable commands = List(Mutable(Text))
-	for groups
+	for Heaviest(groups)
 		commands = commands + value.Commands(Share(groups, value, budget), root, true)
 	commands
 ClearAll(groups List(TestChunks), budget Number) slow
