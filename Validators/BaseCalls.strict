@@ -5,13 +5,15 @@ constant Inclusive = (("$a", ">=", "$b", "then", "$a", "else", "$b"), ("$a", ">=
 constant Rest = List(Texts) + ("$a", ".", "Substring", "(", "$b", ",", "$a", ".", "Length", "-", "$b", ")")
 constant Bit = List(Texts) + ("(", "$a", "/", "2", "^", "$b", ")", ".", "Floor", "%", "2", Keyword.Is, "1")
 constant Others = (("$a", "+", "(", "$b", "-", "$a", ")", "*", "$c"), ("$a", ".", "Round", "(", "0", ")"), ("$a", "^", "0.5"), ("$a", "<", "$b", Keyword.Or, "$a", ">", "$b"))
-constant Patterns = Rest + Bit + Others + Extremes + Inclusive
+constant planar = ("$a", ".", "X", "*", "$b", ".", "X", "+", "$a", ".", "Y", "*", "$b", ".", "Y")
+constant Dots = List(Texts) + (planar + ("+", "$a", ".", "Z", "*", "$b", ".", "Z")) + planar
+constant Patterns = Rest + Bit + Others + Dots + Extremes + Inclusive
 constant Extreme = ("$a.Maximum($b)", "$a.Minimum($b)", "$a.Minimum($b)", "$a.Maximum($b)")
-constant Templates = (List(Text) + "$a.Substring($b)" + "$a.IsBitSet($b)" + ("$a.Lerp($b, $c)", "$a.Round", "$a.SquareRoot", "$a is not $b")) + Extreme + Extreme
+constant Templates = (List(Text) + "$a.Substring($b)" + "$a.IsBitSet($b)" + ("$a.Lerp($b, $c)", "$a.Round", "$a.SquareRoot", "$a is not $b", "$a * $b", "$a * $b")) + Extreme + Extreme
 constant Suggestion = "BaseMethodMustBeUsed: text . Substring ( start , text . Length - start ), use text.Substring(start)"
 constant stronger = (".", "*", "/", "%", "^", "-", "(", Keyword.And, Keyword.Or, Keyword.Not)
 constant continuing = (".", "(", "+", "-", "*", "/", "%", "^")
-constant Keys = ("Substring", "Floor", ") *", "Round(0)", "^ 0.5", " or ", Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then)
+constant Keys = ("Substring", "Floor", ") *", "Round(0)", "^ 0.5", " or ", ".X * ", ".X * ", Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then)
 Issues List(ValidationIssue)
 	Larger.Issues.First to Text is Suggestion
 	Larger.Issues.First.Line is 3 and BaseCalls(("A", "	A is 1", "	b + c")).Issues.Length is 0
@@ -26,6 +28,8 @@ Body(header Number) List(ValidationIssue)
 	Larger.Body(0).Length is 1
 	BaseCalls(("Lerp(other Number) Number", "	1.Lerp(3) is 2", "	value + (other - value) * 0.5")).Body(0).Length is 0
 	BaseCalls(("Max(a Number, b Number) Number", "	a > b then a else b")).Body(0).Length is 1
+	BaseCalls(("Dot(a Vector2, b Vector2) Number", "	a.X * b.X + a.Y * b.Y")).Body(0).First.target.EndsWith("use a * b")
+	BaseCalls(("Dot(a Vector3, b Vector3) Number", "	a.X * b.X + a.Y * b.Y + a.Z * b.Z")).Body(0).Length is 1
 	BaseCalls(("Set(flags Number, bit Number) Boolean", "	(flags / 2 ^ bit).Floor % 2 is 1")).Body(0).Length is 1
 	code = ErrorDrops(lines).Code(header)
 	start = FileCheck.LastLine(lines, header) - code.Length + 2
