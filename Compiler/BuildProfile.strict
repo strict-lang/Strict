@@ -30,8 +30,9 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
 	mutable compiler = NativeCompiler(answer = answer)
-	result = cache.command is buildVerb then compiler.Check(cache.rest, files, emission)
-		else compiler.Compile(cache.command, cache.rest, files, emission)
+	rest = cache.rest
+	isBuild = cache.command is buildVerb
+	result = isBuild then compiler.Check(rest, files, emission) else compiler.Compile(cache.command, rest, files, emission)
 	cached = compiler.cached
 	answer = compiler.answer
 	if result is 0 and compiler.delivered is not ""
