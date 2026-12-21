@@ -81,9 +81,16 @@ Unknown(names Texts) Texts
 	typo.Unknown(List(Text) + "Number") is ("Numbr", "Other")
 	Mentions(("constant Limit = 3", "has count = Limit")).Unknown(List(Text) + "Number") is List(Text)
 	Mentions(("has base = 0", "Add(slot = base) Number", "\tslot")).Unknown(List(Text) + "Number") is List(Text)
-	all = MarkNames(names + Constants + TypeShape(lines).MemberScope.names)
+	Mentions(("has number", "Any number is wrong")).Unknown(List(Text) + "Number") is ("number")
+	all = MarkNames(names + Constants + Renamed)
 	for Declare(TypeShape(lines)) + TypeShape(lines).UsedTypes
 		if IsKnown(value, all) is false
+			value
+Renamed Texts
+	Mentions(("has base = 0", "has number", "has size Number")).Renamed is ("base", "size")
+	members = TypeShape(lines).MemberScope
+	for members.names
+		if members.types(index).Lower is not value
 			value
 Constants Texts
 	typo.Constants is ("Limit")
