@@ -51,8 +51,9 @@ TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry
 		trial = answer.trial
 	)
 	served = execute.Serve(path, root, true, sources)
-	answer = served
-	served.Types
+	types = served.Types.Length > 0 then served.Types else Execute(selection).Load(path, root, withTests, sources, isChecked)
+	answer = Answer(served, Types = types, files = sources)
+	types
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0
