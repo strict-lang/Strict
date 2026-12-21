@@ -128,7 +128,11 @@ Vault(files Texts, stamps Numbers) LinkVault slow
 	VaultOf(bytes, meta, names.Slice(meta(2), meta(3)), files, classified(0), classified(1))
 VaultOf(bytes Numbers, meta Numbers, keys Texts, files Texts, matched Texts, evicted Texts) LinkVault
 	allShorts = ResolveCheck.TypeNames(files)
-	owned = LinkSignature.MarkOwned(ResolveCheck.TypeNames(matched) + (Mentions.Reserved - allShorts), evicted + LinkSignature.Ambiguous(allShorts), true)
+	owned = LinkSignature.MarkOwned(
+		ResolveCheck.TypeNames(matched) + (Mentions.Reserved - allShorts),
+		evicted + LinkSignature.Ambiguous(allShorts),
+		true
+	)
 	mutable fullMap = Dictionary(Text, Text)
 	for matched
 		fullMap(ResolveCheck.TypeName(value)) = FileCompiler.FullName(value, root)

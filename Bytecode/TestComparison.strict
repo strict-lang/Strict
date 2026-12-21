@@ -70,8 +70,13 @@ Shortcut(left Text, lines Texts) Texts
 	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(4) is "\tif testEqual0 is false"
 	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text))(5) is "\t\ttestEqual0 = testEqual1"
 	TestComparison(ValueCodegen.Plain).Shortcut("x", List(Text)).Last is "\ttestEqual0"
-	guard = "\tif testEqual0 is false"
-	mutable indented = ("Run", "\tif " + left + " is Error", "\t\treturn false", "\tmutable testEqual0 = " + left + " is testExpected", guard)
+	mutable indented = (
+		"Run",
+		"\tif " + left + " is Error",
+		"\t\treturn false",
+		"\tmutable testEqual0 = " + left + " is testExpected",
+		"\tif testEqual0 is false"
+	)
 	for lines + "testEqual0 = testEqual1"
 		indented = indented + ("\t\t" + value)
 	indented + "\ttestEqual0"

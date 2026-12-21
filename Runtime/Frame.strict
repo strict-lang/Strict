@@ -95,7 +95,10 @@ Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Store(InstructionEntry(InstructionType.IndexCall, "list", (6, 6, 7)), Listed, 0).number is 20
 	Twice.Store(Storage.StoreSecond, Listed, 0).items(1).number is 1
 	if entry.kind is InstructionType.LoadConstantToRegister
-		return entry.payload(1) is 1 then VmValue.OfNumber(entry.payload(2)) else PayloadDecoder(entry).Cache(1, machine.prototypes)
+		return entry.payload(1) is 1 then VmValue.OfNumber(entry.payload(2)) else PayloadDecoder(entry).Cache(
+			1,
+			machine.prototypes
+		)
 	if entry.kind is InstructionType.StoreConstantToVariable
 		return PayloadDecoder(entry).Cache(0, machine.prototypes)
 	if entry.kind is InstructionType.IndexCall
@@ -139,7 +142,16 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
 	isDirect = entry.payload.Last is Resolver.Direct
-	result = isDirect and machine.deadline <= 0 and machine.isTracing is false and machine.isSampling is false and depth < Invocation.MaxDepth then Frame(machine, machine.types(entry.payload(-6)).methods(entry.payload(-5)), machine.types(entry.payload(-6)).Name, depth + 1).Finish(Bind(entry, slots))(ResultSlot) else (isDirect then machine.Enter(entry, Bind(entry, slots), depth) else Accessor(machine).Reach(Call(entry, slots)))
+	result = isDirect and machine.deadline <= 0 and machine.isTracing is false and machine.isSampling is false and depth < Invocation.MaxDepth then Frame(
+		machine,
+		machine.types(entry.payload(-6)).methods(entry.payload(-5)),
+		machine.types(entry.payload(-6)).Name,
+		depth + 1
+	).Finish(Bind(entry, slots))(ResultSlot) else (isDirect then machine.Enter(
+		entry,
+		Bind(entry, slots),
+		depth
+	) else Accessor(machine).Reach(Call(entry, slots)))
 	result.kind is "Strict/Error" or result.kind is strictErrorWithValue then Trace(result, position, slots) else result
 Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	Twice.Bind(Accessor.DirectCall, Listed).Length is 9 and Twice.Bind(Accessor.DirectCall, Listed).First is Listed.First
@@ -152,14 +164,23 @@ Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	passed = entry.payload(-2) - start
 	hasMembers = start > MembersSlot
 	prototype = hasMembers then machine.prototypes.OrNone(entry.payload(-6)) else VmValue.None
-	mode = hasMembers then (instance.kind is type.Name and start - MembersSlot > 1 then 2 else machine.Ownership(type, instance.kind)) else 0
+	mode = hasMembers then (instance.kind is type.Name and start - MembersSlot > 1 then 2 else machine.Ownership(
+		type,
+		instance.kind
+	)) else 0
 	mutable frame = FrameSlots.Open(instance, VmValue.None, hasSlots then end.Maximum(called.Slots.First) else end)
 	for Range(MembersSlot, end)
 		if value >= start
 			frame(value) = slots(entry.payload(passed + value))
 		else
 			position = hasSlots then called.Slots(value - IndexSlot) else value - MembersSlot
-			frame(value) = mode is 2 and position < instance.items.Length then instance.items(position) else machine.Member(type, instance, MembersSlot + position, mode, prototype)
+			frame(value) = mode is 2 and position < instance.items.Length then instance.items(position) else machine.Member(
+				type,
+				instance,
+				MembersSlot + position,
+				mode,
+				prototype
+			)
 	frame
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4

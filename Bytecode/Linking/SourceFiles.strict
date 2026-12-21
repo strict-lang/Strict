@@ -208,6 +208,9 @@ PackageWith(type Text, projects Text) Text
 SubfolderWith(parent Text, type Text) Text
 	SourceFiles(".").SubfolderWith(".", "Vector2") is "./Math"
 	SourceFiles(".").SubfolderWith(".", "Vector2s") is "./Math"
+	SourceFiles(".").SubfolderWith(".", "vector2") is ""
+	if type is type.Lower
+		return ""
 	for Directory.Directories(parent)
 		folder = parent + "/" + Path(value.Replace("\\", "/")).FileName.text
 		if File(folder + "/" + type + strictExtension).Exists

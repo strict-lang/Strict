@@ -42,6 +42,34 @@ constant Valued = InlineSplice(
 	"elements",
 	List(Text)
 )
+constant Mutating = MethodEntry("Mutate", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(Inliner.Store, 0, "real"), InstructionEntry.Return(0)))
+constant Shadowing = MethodEntry("Shift", List(MemberEntry) + StructLanes.Real, "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "real"), InstructionEntry.Return(0)))
+constant Paired = TypeEntry(StructLanes.Pair.Name, StructLanes.Pair.members, (Inliner.Failing, Mutating, Shadowing))
+constant EffectCall = InstructionEntry.Invoke(0, ("Strict/Caller", "Effect", "Strict/Number"), List(Number), -1)
+constant UseTwice = MethodEntry(
+	"Twice",
+	List(MemberEntry) + MemberEntry("v", "Strict/Number", List(InstructionEntry), false),
+	"Strict/Number",
+	(
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "v"),
+		InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)),
+		InstructionEntry.Return(1)
+	)
+)
+constant EffectCaller = TypeEntry(
+	"Strict/Caller",
+	List(MemberEntry),
+	List(MethodEntry) + MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"Strict/Number",
+		(
+			EffectCall,
+			InstructionEntry.Invoke(1, ("Strict/Pair", "Twice", "Strict/Number", "v"), 0, 2),
+			InstructionEntry.Return(1)
+		)
+	)
+)
 Spliced List(InstructionEntry)
 	Valued.Spliced.Length is 4
 	Sample.Spliced.Length is 3
@@ -131,8 +159,12 @@ Field(name Text, instance Number) InstructionEntry
 	owner = TypeEntry.ShortName(call.texts(0))
 	InstructionEntry(InstructionType.FieldLoad, (name, owner), (scratch, instance, -1, -2), call.line)
 UsedFields(members Texts) Texts
-	InlineSplice(Inliner.Shadowing, Inliner.Calling.instructions(1), 0, "", List(Text)).UsedFields(List(Text) + "real") is List(Text) + "real"
-	InlineSplice(Inliner.Plain, Inliner.Calling.instructions(1), 0, "", List(Text)).UsedFields(List(Text) + "elements").Length is 0
+	InlineSplice(Shadowing, Inliner.Calling.instructions(1), 0, "", List(Text)).UsedFields(
+		List(Text) + "real"
+	) is List(Text) + "real"
+	InlineSplice(Inliner.Plain, Inliner.Calling.instructions(1), 0, "", List(Text)).UsedFields(
+		List(Text) + "elements"
+	).Length is 0
 	mutable used = List(Text)
 	for callee.instructions
 		isMember = value.kind is InstructionType.LoadVariableToRegister and value.texts.First is in members

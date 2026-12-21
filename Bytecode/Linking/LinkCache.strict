@@ -47,7 +47,10 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
 	if isSame is false or meta(2) is not files.Length or meta(3) < 0 or meta.Length < 4 + files.Length * 2 + meta(3)
 		return Dictionary(Text, TypeEntry)
-	if decoder.names.Length < files.Length + meta(3) or decoder.names.Slice(0, files.Length) is not files or isExact and meta.Slice(4, files.Length) is not stamps
+	if decoder.names.Length < files.Length + meta(3) or decoder.names.Slice(
+		0,
+		files.Length
+	) is not files or isExact and meta.Slice(4, files.Length) is not stamps
 		return Dictionary(Text, TypeEntry)
 	stampsEnd = 4 + files.Length * 2
 	decoded = Decode(decoder.names.Slice(files.Length, meta(3)), meta.Slice(stampsEnd, meta(3)), bytes, 4 + headerLength)

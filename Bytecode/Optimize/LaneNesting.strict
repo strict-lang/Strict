@@ -10,6 +10,7 @@ constant Sample = LaneNesting((StructLanes.Pair, Nested, defaultedType), 8)
 constant deepNested = LaneNesting((StructLanes.Pair, Nested))
 constant Drawing = LaneNesting((StructLanes.Pair, LaneCalls.Drawer))
 constant lanesText = "lanes"
+constant strictNumber = "Strict/Number"
 SubFields(member MemberEntry, bits Number, owner Text) Texts
 	Sample.SubFields(StructLanes.Real, 0, "Strict/Pair") is List(Text) + "real"
 	Sample.SubFields(Nested.members.First, 0, "Strict/Nested") is ("left_real", "left_imaginary")
@@ -35,8 +36,12 @@ Assign(entry InstructionEntry, member MemberEntry, source Number, laned Texts, s
 	target = StructLanes.Lane(lanesText + entry.payload(0), member.Name)
 	subType = Inliner(types).TypeOf(member.typeName)
 	if StructLanes.IsLane(member) or StructLanes(types).Members(subType).Length is 0
-		if member.Bits is Number.SingleBits and member.typeName is in ("Number", "Strict/Number")
-			return (InstructionEntry.LoadNumber(slot + 1, 32), InstructionEntry.Invoke(slot, ("Strict/Number", "Rounded", "Strict/Number", "bits"), List(Number) + (slot + 1), source), StructLanes.Label(InstructionType.StoreRegisterToVariable, slot, target, entry.line))
+		if member.Bits is Number.SingleBits and member.typeName is in ("Number", strictNumber)
+			return (
+				InstructionEntry.LoadNumber(slot + 1, 32),
+				InstructionEntry.Invoke(slot, (strictNumber, "Rounded", strictNumber, "bits"), List(Number) + (slot + 1), source),
+				StructLanes.Label(InstructionType.StoreRegisterToVariable, slot, target, entry.line)
+			)
 		return List(InstructionEntry) + StructLanes.Label(InstructionType.StoreRegisterToVariable, source, target, entry.line)
 	if LaneFlow(types).FindType(laned, source to Text) is not ""
 		return StructLanes(types, base).Moves(lanesText + source, target, subType.Name, entry.line)

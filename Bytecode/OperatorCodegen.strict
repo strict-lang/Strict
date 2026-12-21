@@ -206,9 +206,14 @@ Logical(node Node, block CodeBlock) CodeBlock
 	Plain.Logical(Node("", Keyword.Or, (One, One)), CodeBlock.Empty).instructions(4).kind is InstructionType.JumpToIdIfTrue
 	Plain.Logical(errorLast, CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number)) is Plain.Logical(
 		errorFirst, CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number))
-	Plain.Logical(errorBoth, CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number)).instructions.First.texts.First is "b"
 	Plain.Logical(
-		errorOther, CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number)).instructions.First.texts.First is "a"
+		errorBoth,
+		CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number)
+	).instructions.First.texts.First is "b"
+	Plain.Logical(
+		errorOther,
+		CodeBlock.Empty.Declare("a", TypeName.Number).Declare("b", TypeName.Number)
+	).instructions.First.texts.First is "a"
 	Plain.Logical(Node(NodeKind.Binary, Keyword.Or, (One, One)), CodeBlock.Empty).instructions.Last.texts is ("logical0")
 	Plain.Logical(Node(NodeKind.Binary, Keyword.Or, (One, One)), CodeBlock.Empty).nextId is 1
 	errors = ErrorCodegen(values)

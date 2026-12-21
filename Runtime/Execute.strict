@@ -60,6 +60,16 @@ Run(arguments Texts) Number
 	Start(types, arguments(0)).IsCompleted(types.First.Name, texts) then 0 else 1
 Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	Execute.Test("Missing.strict", ".") is 1
+	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t2") is not Error
+	File(staleRoll).Write(rollSource) is not Error and Execute.Test(staleRoll, ".") is 0
+	Execute.Stale(List(Text) + staleRoll).Length is 1 and File(NamedFiles.Rerun(staleRoll)).Exists
+	logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 0
+	logger.Capture(false).IndexOf("Roll.strict, 1 test") >= 0
+	File(staleDep).Write("Go Number\n\t0") is not Error and logger.Capture(true) is "" and Execute.Test(
+		staleRoll,
+		"."
+	) is 1
+	logger.Capture(false).IndexOf("Roll.strict") >= 0
 	isFolder = Directory.Exists(path)
 	if File(path).Exists and isFolder is false
 		return Failures(path, Stale(path), root, isQuiet, sources).code
@@ -76,7 +86,10 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).code is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	lazyVault = known.Length is 0 and paths.Length is 1 and stale.Length is 1 and vault.Keys.Length is 0 then LinkCache(root).Vault(files, checked.stamps) else vault
+	lazyVault = known.Length is 0 and paths.Length is 1 and stale.Length is 1 and vault.Keys.Length is 0 then LinkCache(root).Vault(
+		files,
+		checked.stamps
+	) else vault
 	cachedKnown = lazyVault.Keys.Length > 0 then known else LinkCache(root).At(files, checked.stamps, known)
 	mutable host = Execute(value, known = cachedKnown, sourceStamps = checked.Indexed, vault = lazyVault)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
@@ -183,13 +196,6 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	Answer(answer, known = answer.Forget(own))
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
-	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t2") is not Error
-	File(staleRoll).Write(rollSource) is not Error and Execute.Test(staleRoll, ".") is 0
-	Execute.Stale(List(Text) + staleRoll).Length is 1 and File(NamedFiles.Rerun(staleRoll)).Exists
-	logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 0
-	logger.Capture(false).IndexOf("Roll.strict, 1 test") >= 0
-	File(staleDep).Write("Go Number\n\t0") is not Error and logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 1
-	logger.Capture(false).IndexOf("Roll.strict") >= 0
 	File(stalePlace).Write(placeSource) is not Error and Execute.Test(stalePlace, ".") is 0
 	Execute.Stale(List(Text) + stalePlace).Length is 0 and NamedFiles.IsRerun(stalePlace) is false
 	started = Process.Elapsed

@@ -39,10 +39,8 @@ Files Texts slow
 	ProductUsers("./Math").Files.Length is 0
 	ProductUsers("./Examples").Files.Length > 10
 	root = Root(folder)
-	mutable files = List(Mutable(Text))
 	for folder, file in root is "" then List(Text) else ResolveCheck.Tree(root), Directory.Files(folder, "*.strict")
-		files.Add(file)
-	files
+		file
 Of Texts slow
 	ProductUsers("./Math").Of.Length is 0
 	"Process.Elapsed" is in ProductUsers("./Examples/Sum.strict").Of

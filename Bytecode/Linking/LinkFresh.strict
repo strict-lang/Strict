@@ -144,14 +144,10 @@ CoveredByType(known Dictionary(Text, TypeEntry), extraKeys = List(Text)) Diction
 	mutable result = Dictionary(Text, Texts)
 	for known.keysAndValues
 		type = Signature(value.Key).Type
-		if type is not in result
-			result(type) = List(Text)
-		result(type) = result(type) + value.Key
+		result(type) = (type is in result then result(type) else List(Text)) + value.Key
 	for extraKeys
 		type = Signature(value).Type
-		if type is not in result
-			result(type) = List(Text)
-		result(type) = result(type) + value
+		result(type) = (type is in result then result(type) else List(Text)) + value
 	result
 Cycle(earlier List(LinkRound)) Texts
 	LinkFresh(LinkRound.Advancing, Unplaced).Cycle((LinkRound.Twice, LinkRound.Texting)).Length is 0

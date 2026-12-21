@@ -63,9 +63,15 @@ Keep(code CodeBlock) CodeBlock
 Call(node Node, call Node, block CodeBlock) CodeBlock
 	Ticked.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	ChangedInstance(Ticking.Generator, "Next").Call(
-		ownNext, ownNext, CodeBlock.Empty.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions(4).texts is (this)
+		ownNext,
+		ownNext,
+		CodeBlock.Empty.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
+	).instructions(4).texts is (this)
 	ChangedInstance(Ticking.Generator, "Size").Call(
-		ownSize, ownSize, inNext.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions(4).texts is (this)
+		ownSize,
+		ownSize,
+		inNext.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
+	).instructions(4).texts is (this)
 	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
@@ -118,7 +124,8 @@ Instance Node
 	ChangedInstance(Ticking.Generator, "Next").Instance.children.Length is 2
 	ChangedInstance(Ticking.Generator, "Size").Keep(Returning) is Returning
 	nexting.Keep(
-		Storing.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.Length is Storing.instructions.Length
+		Storing.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
+	).instructions.Length is Storing.instructions.Length
 	nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	mutable members = List(Mutable(Node))
 	for KeepStored(values.target.shape.MemberScope)

@@ -153,8 +153,7 @@ IsAppend(node Node, block CodeBlock) Boolean
 IsNew(node Node) Boolean
 	Plain.IsNew(ValueCodegen.Ones) is false
 	Plain.IsNew(Node(NodeKind.List, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Identifier, "x"))))
-	Plain.IsNew(ValueCodegen.GreeterText) is false
-	Plain.IsNew(ValueCodegen.ToText) is false
+	Plain.IsNew(ValueCodegen.GreeterText) is false and Plain.IsNew(ValueCodegen.ToText) is false
 	Plain.IsNew(Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "values"), Node(NodeKind.Number, "3")))) is false
 	Plain.IsNew(Node(NodeKind.Binary, "-", ValueCodegen.Ones.children))
 	Plain.IsNew(Node(NodeKind.Call, "List", ValueCodegen.One))

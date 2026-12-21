@@ -6,8 +6,14 @@ has fullMap = Dictionary(Text, Text)
 has Keys = List(Text)
 constant Empty = LinkVault
 constant loggerKey = "Strict/Logger:"
-constant loggerOwned = LinkSignature.MarkOwned(("HelloLogger", "Logger", "Text", "None"))
-constant Sample = LinkVault((9, 9) + TypeEntry.HelloLogger.Bytes, Dictionary((loggerKey, 2)), Dictionary((loggerKey, TypeEntry.HelloLogger.Bytes.Length)), loggerOwned, Dictionary(Text, Text), List(Text) + loggerKey)
+constant Sample = LinkVault(
+	(9, 9) + TypeEntry.HelloLogger.Bytes,
+	Dictionary((loggerKey, 2)),
+	Dictionary((loggerKey, TypeEntry.HelloLogger.Bytes.Length)),
+	LinkSignature.MarkOwned(("HelloLogger", "Logger", "Text", "None")),
+	Dictionary(Text, Text),
+	List(Text) + loggerKey
+)
 Has(key Text) Boolean
 	Sample.Has(loggerKey)
 	Sample.Has("Strict/Missing:") is false
@@ -28,5 +34,7 @@ Get(key Text) TypeEntry
 	if decoded.Length is 0
 		return empty
 	entry = decoded.First
-	isOk = entry.Name is not "" and PlacedNames(fullMap).IsFitting(entry.UsedTypes + entry.Name) and SharedLinks.IsOwnedEntry(entry, owned)
+	isOk = entry.Name is not "" and PlacedNames(fullMap).IsFitting(
+		entry.UsedTypes + entry.Name
+	) and SharedLinks.IsOwnedEntry(entry, owned)
 	isOk then entry else empty

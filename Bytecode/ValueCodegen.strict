@@ -204,7 +204,10 @@ IsMethodCall(node Node, block CodeBlock) Boolean
 	node.Kind is in (NodeKind.Call, NodeKind.MethodCall) and IndexCodegen(value).IsIndexing(node, block) is false
 Replacing(node Node, block CodeBlock) CodeBlock
 	Plain.Replacing(TypeCodegen.Rebuilt, CodeBlock.Empty).instructions(3).texts is ("replaced0")
-	Plain.Replacing(Parser(Tokenizer("Greeter(Greet, text = \"b\")").Tokens).Parse, CodeBlock.Empty).scope.Has("replaced0", "Text")
+	Plain.Replacing(
+		Parser(Tokenizer("Greeter(Greet, text = \"b\")").Tokens).Parse,
+		CodeBlock.Empty
+	).scope.Has("replaced0", TypeName.Text)
 	replaced = ConversionCodegen(value).Replace(node)
 	instance = node.children.Length > 0 then node.children(0) else node
 	if replaced is node or instance.Kind is NodeKind.Identifier and IsMethodCall(instance, block) is false
