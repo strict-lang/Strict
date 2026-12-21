@@ -1,11 +1,12 @@
+constant valueSlot = 1
 Root(slots List(VmValue)) List(VmValue)
-	FrameSlots.Root(Frame.Listed) is Frame.Listed
+	FrameSlots.Root(FrameSlots.Many(2)) is FrameSlots.Many(2)
 	slots
 Open(instance VmValue, empty VmValue, size Number) List(VmValue)
 	FrameSlots.Open(VmValue.TrueValue, VmValue.None, 3) is (VmValue.TrueValue, VmValue.TrueValue, VmValue.None)
 	FrameSlots.Root(FrameSlots.Open(VmValue.None, VmValue.TrueValue, 4)).Last.IsTrue
 	for size
-		index <= Frame.ValueSlot then instance else empty
+		index <= valueSlot then instance else empty
 Preserve(rounds Number) Number native
 	FrameSlots.Preserve(12000) is 1
 	holder = FrameSlots.Holder

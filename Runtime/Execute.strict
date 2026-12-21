@@ -86,7 +86,9 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).code is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	lazyVault = known.Length is 0 and paths.Length is 1 and stale.Length is 1 and vault.Keys.Length is 0 then LinkCache(root).Vault(
+	lazyVault = known.Length is 0 and paths.Length is 1 and (
+		stale.Length is 1 and vault.Keys.Length is 0
+	) then LinkCache(root).Vault(
 		files,
 		checked.stamps
 	) else vault

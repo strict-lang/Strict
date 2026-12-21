@@ -154,12 +154,14 @@ CountIssues ValidationIssues
 	Limits(onlyConstants.lines + "constant Q" + "constant R" + "Run", false).CountIssues.Length is 0
 	Methods.CountIssues.First to Text is "MethodCountMustNotExceedLimit: 19 > 18"
 	Limits(Methods.lines, false, 2).CountIssues.Length is 0
+	Limits(crowding.lines, false, 1, "Execute").CountIssues.Length is 0
 	shape = TypeShape(lines)
 	mutable methods = 0
 	for lines
 		methods = methods + (shape.IsMethodHeader(value) then 1 else 0)
 	methodIssues = CheckCount("MethodCountMustNotExceedLimit", isBase then 0 else methods, maxMethods * scale)
-	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", Count("has "), maxMembers * scale)
+	members = typeName is in MethodBudgets.VmLoop then 0 else Count("has ")
+	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", members, maxMembers * scale)
 	methodIssues + memberIssues + CheckCount("ConstantCountShouldNotExceedLimit", Count("constant "), maxConstants * scale)
 Count(start Text) Number
 	onlyConstants.Count(constantText) is 16

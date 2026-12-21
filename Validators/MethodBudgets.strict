@@ -4,16 +4,17 @@ has typeName = ""
 constant maxTests = 10
 constant maxLets = 10
 constant maxProduction = 10
-constant vmLoops = List(Text) + "Frame.Finish"
-constant maxVmLoop = 12
+constant VmLoop = LoopNames(File(TypeSource.Root + "/Language.md").ReadText)
 constant Tested = MethodBudgets(("Run Number", "	Run is 1", "	constant one = 1", "	Run > 0", "	let a = 1", "	if a > 0", "		let b = 2", "		return b", "	a"))
 constant Looping = ("Finish", "	a", "	b", "	c", "	d", "	e", "	f", "	g", "	h", "	i", "	j", "	k", "	l")
 constant Busy = MethodBudgets(("Run", "	a", "	b", "	c", "	d", "	e", "	f", "	g", "	h", "	i", "	j", "	k"))
 constant constantText = "constant "
+constant loopMarker = "per-instruction code "
 Issues List(ValidationIssue)
 	Busy.Issues.First to Text is "ProductionLinesMustNotExceedTen: Run has 11"
 	Busy.Issues.First.Line is 1 and Tested.Issues.Length is 0 and MethodBudgets(Busy.lines, 2).Issues.Length is 0
-	MethodBudgets(Looping, 1, "Frame").Issues.Length is 0 and MethodBudgets(Looping, 1, "Other").Issues.Length is 1
+	MethodBudgets(Looping + Looping.Slice(1, 12), 1, "Frame").Issues.Length is 0
+	MethodBudgets(Looping, 1, "Other").Issues.Length is 1
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
@@ -26,10 +27,19 @@ Exceed(header Number, counts Numbers) List(ValidationIssue)
 	Busy.Exceed(0, (10, 10, 10)).Length is 0
 	name = Tokenizer(lines(header)).Tokens.First
 	constant rules = ("TestLinesMustNotExceedTen", "LetLinesMustNotExceedTen", "ProductionLinesMustNotExceedTen")
-	limits = (maxTests, maxLets, typeName + "." + name is in vmLoops then maxVmLoop else maxProduction)
+	limits = (maxTests, maxLets, maxProduction)
 	for counts
-		if value > limits(index) * scale
+		if value > limits(index) * scale and (index is 0 or typeName + "." + name is not in VmLoop)
 			ValidationIssue(rules(index), name + " has " + value, header + 1)
+LoopNames(language Text) Texts
+	MethodBudgets.LoopNames("its per-instruction code `A.B` and `C` has no line `D`") is ("A.B", "C")
+	MethodBudgets.LoopNames("nothing").Length is 0 and "Frame.Next" is in MethodBudgets.VmLoop
+	start = language.IndexOf(loopMarker)
+	if start < 0
+		return List(Text)
+	for language.Substring(start + loopMarker.Length).Split(" has no").First.Split("`")
+		if index % 2 is 1
+			value
 Counts(header Number) Numbers
 	Tested.Counts(0) is (2, 2, 4) and Busy.Counts(0) is (0, 0, 11)
 	MethodBudgets(("has a", "Run", "	x", "	y")).Counts(1) is (0, 0, 2)

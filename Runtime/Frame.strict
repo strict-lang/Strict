@@ -74,10 +74,14 @@ Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 		if next >= method.instructions.Length
 			return next
 		check = method.instructions(next)
-		if entry.Target is FlagSlot and (check.kind is InstructionType.JumpToIdIfFalse or check.kind is InstructionType.JumpToIdIfTrue)
+		if entry.Target is FlagSlot and (
+			check.kind is InstructionType.JumpToIdIfFalse or check.kind is InstructionType.JumpToIdIfTrue
+		)
 			isTaken = slots(FlagSlot).IsTrue is (check.kind is InstructionType.JumpToIdIfTrue)
 			return isTaken then check.payload.Last else next + 1
-		if entry.kind >= InstructionType.Divide and (entry.kind <= InstructionType.Power or entry.kind is InstructionType.Invoke) and check.kind is InstructionType.CheckError and check.payload.First is entry.Target
+		if entry.kind >= InstructionType.Divide and (
+			entry.kind <= InstructionType.Power or entry.kind is InstructionType.Invoke
+		) and check.kind is InstructionType.CheckError and check.payload.First is entry.Target
 			return Looping.IsFailed(slots(entry.Target)) then next else next + 1
 		return next
 	if entry.kind is InstructionType.LoopEnd
@@ -142,7 +146,9 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry.LoopBegin(6, 8), Listed, 0).items(1).items(1).number is 1
 	Twice.Other(InstructionEntry(InstructionType.InvokeWriteToList, "list", (8, 7)), Listed, 0).Length is 3
 	isDirect = entry.payload.Last is Resolver.Direct
-	result = isDirect and machine.deadline <= 0 and machine.isTracing is false and machine.isSampling is false and depth < Invocation.MaxDepth then Frame(
+	result = isDirect and machine.deadline <= 0 and (
+		machine.isTracing is false and machine.isSampling is false and depth < Invocation.MaxDepth
+	) then Frame(
 		machine,
 		machine.types(entry.payload(-6)).methods(entry.payload(-5)),
 		machine.types(entry.payload(-6)).Name,
