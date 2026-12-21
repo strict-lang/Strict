@@ -101,6 +101,6 @@ IsSafeLoad(at Number, register Number) Boolean
 	true
 IsKeptCall(entry InstructionEntry, register Number) Boolean
 	Kept.IsKeptCall(written, 1) is false
-	entry.kind is InstructionType.Invoke and (PayloadDecoder(entry).Instance is register and Layout(function).Represent(
-		TypeEntry.ShortName(entry.texts(2))
-	) is in FreshSlots.Scalars) is false
+	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Instance is not register
+		return entry.kind is InstructionType.Invoke
+	Layout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is not in FreshSlots.Scalars
