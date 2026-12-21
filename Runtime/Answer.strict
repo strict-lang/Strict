@@ -37,8 +37,8 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 		stamp = FrontendStamp.KeepStamp(value, started, stamped, verified)
 		if stamp >= Number.NotFound
 			stamped(value) = stamp
-			noted(value) = SourceFiles(".").Mention(value)
-			signed(value) = Sign(value)
+		noted(value) = value is in noted then noted(value) else SourceFiles(".").Mention(value)
+		signed(value) = value is in signed and signed(value) is not "" then signed(value) else Sign(value)
 	Answer(pruned, stamps = stamped, mentions = noted, signs = signed)
 UnusedGenerated Texts
 	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")

@@ -24,6 +24,7 @@ Text Text native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		changedContent
 	) is not Error and CacheReason(sampleCache).Text is changedPrefix + samplePath
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).Text is ""
 	CacheReason.IsPrepared(sampleContent) and File(sampleNative).Write(
 		"int b = 2;"
 	) is not Error and sampleCache.IsCurrent is false
@@ -60,21 +61,27 @@ Mismatch(lines Texts) Text
 		position = value * 2
 		if cache.Value(lines(position)) is not lines(position + 1)
 			return changedPrefix + lines(position)
-	"unknown"
-AreFilesCurrent(files Texts) Boolean native
+	""
+AreFilesCurrent(files Texts, reason Text) Boolean native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		"Run Number\n\tDep"
-	) is not Error and CacheReason(sampleCache).AreFilesCurrent(("./Number.strict", samplePath)) is false
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(
+		("./Number.strict", samplePath),
+		changedPrefix + samplePath
+	) is false
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		changedContent
-	) is not Error and CacheReason(sampleCache).AreFilesCurrent(("./Number.strict", samplePath))
+	) is not Error and CacheReason(sampleCache).AreFilesCurrent(
+		("./Number.strict", samplePath),
+		changedPrefix + samplePath
+	)
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		("./Number.strict", samplePath, sampleFolder + "/Missing.strict")
+		("./Number.strict", samplePath, sampleFolder + "/Missing.strict"),
+		changedPrefix + samplePath
 	) is false
 	for files
 		if File(value).Exists is false
 			return false
-	reason = value.Text
 	if reason.StartsWith(changedPrefix) is false
 		return false
 	changed = reason.Substring(changedPrefix.Length)

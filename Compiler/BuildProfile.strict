@@ -8,11 +8,16 @@ constant subfolderBytes = 80000
 constant rootChunkLimit = 8
 constant strictStage = "STRICT_STAGE"
 constant buildVerb = "build"
-IsCurrent(cache NativeCache, phase = "Compiler build cache") Boolean
+Reason(cache NativeCache, phase = "Compiler build cache") Text
 	started = Process.Elapsed
-	current = cache.IsCurrent
-	Phases.Report(phase + (current then " hit" else " miss"), started)
-	current
+	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable(strictStage)) is not ""
+	reason = isDisabled then "uncached" else CacheReason(cache).Text
+	Phases.Report(phase + (reason is "" then " hit" else " miss"), started)
+	if reason is ""
+		logger.Log(cache.Message)
+	else if isDisabled is false
+		logger.Log("Building " + cache.rest(0) + ": " + reason)
+	reason
 Inputs(cache NativeCache, files Texts) Texts
 	started = Process.Elapsed
 	paths = cache.Inputs(files).Unique
@@ -21,11 +26,11 @@ Inputs(cache NativeCache, files Texts) Texts
 	inputs = cache.Snapshot(paths)
 	Phases.Report("Dependency snapshot", before)
 	inputs
-Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
+Compile(cache NativeCache, emission = EmissionMemory.Empty, reason = "") Number
 	cached = emission
 	started = Process.Elapsed
 	rest = cache.rest
-	files = cache.IsEnabled then cache.Files(answer.stamps, answer) else List(Text)
+	files = cache.IsEnabled then cache.Files(answer.stamps, answer, reason) else List(Text)
 	if files.Length > 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
