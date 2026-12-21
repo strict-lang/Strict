@@ -1,6 +1,6 @@
 constant isRequested = Process.Variable("STRICT_BUILD_PROFILE") is "1"
 constant shown = "STRICT_PHASES"
-constant build = "build"
+constant shownFor = ("build", "check")
 IsDetailed Boolean
 	isRequested
 Line(phase Text, elapsed Number) Text
@@ -15,8 +15,8 @@ Seconds(seconds Number) Text
 Choose(command Text)
 	Process.ChangeVariable(shown, Setting(command))
 Setting(command Text) Text
-	Phases.Setting(build) is "1" and Phases.Setting("run") is "0"
-	command is build then "1" else "0"
+	Phases.Setting("build") is "1" and Phases.Setting("check") is "1" and Phases.Setting("run") is "0"
+	command is in shownFor then "1" else "0"
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
