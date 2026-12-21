@@ -23,10 +23,15 @@ constant growParts = (
 constant keptSrc = "Run\n\tlet kept = (Filled(6500000, 1), Filled(6500000, 2), Filled(6500000, 3), Filled(6500000, 4), Filled(6500000, 5))\n"
 constant presSrc = "\tmutable total = 0\n\tfor 60\n\t\tlet temporary = Filled(6500000 + index % 2 * 8192, 0)\n\t\ttotal = total + temporary(index) + kept(index % 5)(index)\n\tlogger.Log(\"total \" + total)"
 constant webParts = (
-	"\tmutable recent = kept(0)\n\tmutable seed = 0.7071067811865476\n\tfor 60\n\t\tlet temporary = Filled(6500000 + ",
-	"index % 2 * 8192, recent(index) + seed)\n",
-	"\t\tseed = (seed * 9301.123 + 0.49297) % 1\n\t\trecent = temporary\n\tlogger.Log(\"total \" + (recent(59) + kept",
-	"(4)(59)).Round)"
+	"has logger\nconstant length = 6500000\nconstant stride = 8192\nconstant rounds = 60\n",
+	"constant last = 59\nconstant start = 0.7071067811865476\nconstant factor = 9301.123\n",
+	"constant shift = 0.49297\nFill(count Number, offset Number) Numbers\n\tFill(2, 1) is (1, 2)\n",
+	"\tfor count\n\t\tindex + offset\nRun\n",
+	"\tkept = (Fill(length, 1), Fill(length, 2), Fill(length, 3), Fill(length, 4), Fill(length, 5))\n",
+	"\tmutable recent = kept(0)\n\tmutable seed = start\n\tfor rounds\n",
+	"\t\trecent = Fill(length + index % 2 * stride, recent(index) + seed)\n",
+	"\t\tseed = (seed * factor + shift) % 1\n",
+	"\tlogger.Log(\"total \" + (recent(last) + kept(4)(last)).Round)"
 )
 constant prodSrc = "has logger\nconstant Turn = Matrix.RotationZ(Degrees(1))\nRun\n\tmutable current = Matrix.Identity\n\tfor 5000000\n\t\tcurrent = current * Turn\n\tlogger.Log(\"done\")"
 constant churnPattern = "in that window: (\\d+) young and (\\d+) full collections, (\\d+) for GPU memory, (\\d+) for host memory"
@@ -108,7 +113,9 @@ CheckHeaps(folder Text) slow
 	p1 = RunBuilt(folder + "/MemoryPressure", FilledSrc + keptSrc + presSrc, "STRICT_HEAP=1024", "total 3720")
 	if p1 is Error
 		return p1
-	webJs = Build(folder, "WebPressure", FilledSrc + keptSrc + Text.Combine(webParts, ""), "web")
+	webFolder = folder + "/Browser"
+	Directory.Create(webFolder)
+	webJs = Build(webFolder, "WebPressure", Text.Combine(webParts, ""), "web")
 	if webJs is Error
 		return webJs
 	web = Process.RunTool(Directory.Directories("Tools/emsdk/node").First + "/node.exe", webJs, runSeconds)
