@@ -57,6 +57,12 @@ constant Plain = MethodBodies(
 	FileCheck.Counting.inference
 )
 constant needsInstance = "MemberNeedsInstance: "
+constant unbound = "TestMustNotUseParameter: "
+constant ParameterHint = " is a parameter, a test passes a value to the method"
+constant Parametered = MethodBodies("Counter", TypeShape(("Count(data Numbers) Number", "\tdata.Length is 0", "\tdata.Length")), Plain.inference)
+constant spanned = MethodBodies("Counter", TypeShape(("Is(data Number) Boolean", "\tIs(1)", "\tdata is 1 or (", "\t\tdata is 2)")), Plain.inference)
+constant Assigned = ScopedStatement(Node(NodeKind.Reassignment, "=", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Boolean, "true"))), MethodBodies.NoScope, 0)
+constant probed = MethodBodies("Counter", TypeShape(("Count(data Numbers) Number", "\tconstant probe = 2", "\tprobe is 2", "\tdata.Length")), Plain.inference)
 constant Hint = " is a member, a test reads it from an instance"
 constant staticHint = " reads members and not all have a default, call it on an instance"
 constant MethodHint = " reads a member, a test calls it on an instance"
@@ -125,14 +131,20 @@ Instances(bodies MethodBodies, path Text) Texts
 	BareCalls.Instances(Nesting, "A").Length is 2
 	BareCalls.Instances(Nesting, "A").Last is "A:line 7: MemberNeedsInstance: Around" + MethodHint
 	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: total" + Hint
+	BareCalls.Instances(Parametered, "A.strict") is ("A.strict:line 2: " + unbound + "data" + ParameterHint)
+	BareCalls.Instances(probed, "A.strict").Length is 0 and BareCalls.Instances(spanned, "A.strict").Length is 0
 	names = Unset(bodies.shape.lines, bodies.inference.types.names) - bodies.inference.types.names
-	statements = names.Length is 0 then List(ScopedStatement) else bodies.Statements
+	statements = bodies.Statements
 	readers = Readers(bodies, statements, Select(bodies, names))
+	known = bodies.shape.MemberScope.names + bodies.shape.ConstantScope.names + Implicit.Value
 	for statements
 		read = Share(names, Names(value.statement)) + Share(readers, Sure(value.statement))
-		if read.Length > 0 and IsTesting(bodies, statements, index)
-			hint = read.First is in names then Hint else MethodHint
-			ResolveCheck.Locate(path, value.line + 1, needsInstance + read.First + hint)
+		passed = Share(value.scope.names - known, Names(value.statement))
+		isPassed = passed.Length > 0 and value.scope.TypeOf(passed.First + " constant") is ""
+		if (read.Length > 0 or isPassed) and IsTesting(bodies, statements, index)
+			hint = read.Length is 0 then ParameterHint else read.First is in names then Hint else MethodHint
+			rule = read.Length is 0 then unbound else needsInstance
+			ResolveCheck.Locate(path, value.line + 1, rule + (read + passed).First + hint)
 Refuse(call Node, scope Scope, current Scope) Text
 	Static.Refuse(FileCheck.Parse("Box.Twice"), None, Owning) is "MemberNeedsInstance: Box.Twice" + staticHint
 	Static.Refuse(FileCheck.Parse("Box.Twice"), Scope("Box", "Box"), Owning) is ""
@@ -229,11 +241,15 @@ IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
 	true
 IsLeading(bodies MethodBodies, statements ScopedStatements, at Number, last Number) Boolean
 	BareCalls.IsLeading(Plain, Plain.Statements, 0, 6) and BareCalls.IsLeading(Plain, Plain.Statements, 1, 6) is false
-	if at >= statements.Length or statements(at).line >= last or IsTest(bodies, statements(at)) is false
+	spanned.Statements.Length is 2 and BareCalls.IsLeading(spanned, spanned.Statements, 1, 3) is false
+	isFinal = at + 1 >= statements.Length or statements(at + 1).line > last or statements(at).line >= last
+	if at >= statements.Length or isFinal or IsTest(bodies, statements(at)) is false
 		return false
 	statements(at).statement.Kind is not NodeKind.Declaration or IsLeading(bodies, statements, at + 1, last)
 IsTest(bodies MethodBodies, scoped ScopedStatement) Boolean
 	BareCalls.IsTest(Unbuilt, Unbuilt.Statements.First) and BareCalls.IsTest(Unbuilt, Unbuilt.Statements(2)) is false
+	BareCalls.IsTest(Plain, Assigned) is false
 	isConstant = scoped.statement.text.StartsWith("constant ")
-	isPlain = scoped.statement.HasBody is false and scoped.statement.Kind is not NodeKind.Declaration
+	isAssigning = scoped.statement.Kind is in (NodeKind.Declaration, NodeKind.Reassignment)
+	isPlain = scoped.statement.HasBody is false and isAssigning is false
 	(isPlain or isConstant) and (isConstant or bodies.StatementType(scoped) is "Boolean")
