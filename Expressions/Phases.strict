@@ -1,4 +1,6 @@
 constant isRequested = Process.Variable("STRICT_BUILD_PROFILE") is "1"
+constant shown = "STRICT_PHASES"
+constant build = "build"
 IsDetailed Boolean
 	isRequested
 Line(phase Text, elapsed Number) Text
@@ -10,10 +12,15 @@ Seconds(seconds Number) Text
 	tenths = (seconds * 10).Round
 	whole = (tenths / 10).Floor
 	(whole < 10 then "0" else "") + whole + "." + tenths % 10
+Choose(command Text)
+	Process.ChangeVariable(shown, Setting(command))
+Setting(command Text) Text
+	Phases.Setting(build) is "1" and Phases.Setting("run") is "0"
+	command is build then "1" else "0"
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
-	if IsDetailed or elapsed >= 0.1
+	if Process.Variable(shown) is not "0" and (IsDetailed or elapsed >= 0.1)
 		logger.Log(IsDetailed then "[build] " + phase + ": " + elapsed.Round(4) + " s" else Line(phase, elapsed))
 Shapes(files Texts) List(TypeShape)
 	started = Process.Elapsed

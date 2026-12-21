@@ -5,22 +5,22 @@ constant Content = "ab".Repeat(20000)
 constant processes = 8
 constant rounds = 200
 constant seconds = 60
+constant Profiled = "STRICT_BUILD_PROFILE"
 Run(arguments Texts)
 	logger.Log(arguments.Length > 0 then Missed to Text else Judge)
 Judge Text slow
 	Directory.Create(Folder)
 	Place.Write(Content)
+	Process.ChangeVariable(Profiled, "1")
 	results = Process.RunToolBatch(CheckTests.Tool, Children, ToolOptions(seconds, limit = processes))
 	Directory.Delete(Folder)
+	Process.ChangeVariable(Profiled, "")
 	mutable missed = 0
 	for results
-		missed = missed + Count(value.Output)
+		missed = missed + (value.Output.Trim to Number)
 	if missed > processes
 		return Error("ReplacedFileNotReadable: " + missed + " of " + rounds * 2 * processes + " reads")
 	"CheckReplace passed: a file that other processes replace all the time is readable at any moment"
-Count(output Text) Number
-	CheckReplace.Count("3") is 3 and CheckReplace.Count("26.0s: Frontend / link pass\n2\n") is 2
-	output.Trim.Split("\n").Last.Trim to Number
 Children Texts
 	CheckReplace.Children.Length is processes
 	for processes

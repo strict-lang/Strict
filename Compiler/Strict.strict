@@ -22,6 +22,7 @@ constant status = "status"
 Run(arguments Texts) Number
 	resident = Resident(Path(Process.Current.executable).PathOnly.text)
 	command = arguments.Length > 0 then arguments(0) else ""
+	Phases.Choose(command)
 	if command is in (coordinatorText, serve, "linked", status)
 		Host(command, arguments, resident)
 		return 0
@@ -102,6 +103,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 		Directory.Change(home)
 	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
+	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	home = RealPath.Of(".")
 	Directory.Change(home)
 	answer = Scripted.IsRun(arguments) then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
