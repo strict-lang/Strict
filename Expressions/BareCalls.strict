@@ -35,7 +35,7 @@ constant Based = BareCalls(
 )
 constant unmade = ("has total Number", "has count = 2", "Size(amount Number) Number", "	Size(2) is count", "	Size(total) is 2", "	amount", "All Number", "	All is 0", "	total")
 constant Unbuilt = MethodBodies("Plainer", TypeShape(unmade), FileCheck.Counting.inference)
-constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
+constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count", "Boxed(isBoxed Boolean) Number", "	Boxed(false) is 0", "	isBoxed then box.Twice else 0")
 constant Nested = ("has box", "has count Number", "Size Number", "	Size is 0", "	box.Twice", "Around Number", "	Around is 0", "	Size + 1", "Maybe Number", "	Maybe is 0", "	count > 0 then box.Twice else 0") + Later
 constant Nesting = MethodBodies("Outer", TypeShape(Nested), Boxed.inference)
 constant Typed = MethodBodies("Outer", TypeShape(("has Count", "Go Number", "	Count.Twice is 2", "	1")), Boxed.inference)
@@ -128,8 +128,8 @@ Instances(bodies MethodBodies, path Text) Texts
 	BareCalls.Instances(Plain, "A").Length is 0
 	BareCalls.Instances(Typed, "A").Length is 0
 	BareCalls.Instances(Computing, "A").Length is 0 and BareCalls.Instances(Typing, "A").Length is 0
-	BareCalls.Instances(Nesting, "A").Length is 2
-	BareCalls.Instances(Nesting, "A").Last is "A:line 7: MemberNeedsInstance: Around" + MethodHint
+	BareCalls.Instances(Nesting, "A").Length is 5
+	BareCalls.Instances(Nesting, "A").Last is "A:line 21: MemberNeedsInstance: Boxed" + MethodHint
 	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: total" + Hint
 	BareCalls.Instances(Parametered, "A.strict") is ("A.strict:line 2: " + unbound + "data" + ParameterHint)
 	BareCalls.Instances(probed, "A.strict").Length is 0 and BareCalls.Instances(spanned, "A.strict").Length is 0
@@ -138,7 +138,7 @@ Instances(bodies MethodBodies, path Text) Texts
 	readers = Readers(bodies, statements, Select(bodies, names))
 	known = bodies.shape.MemberScope.names + bodies.shape.ConstantScope.names + Implicit.Value
 	for statements
-		read = Share(names, Names(value.statement)) + Share(readers, Sure(value.statement))
+		read = Share(names, Names(value.statement)) + Share(readers, Reads(value.statement))
 		passed = Share(value.scope.names - known, Names(value.statement))
 		isPassed = passed.Length > 0 and value.scope.TypeOf(passed.First + " constant") is ""
 		if (read.Length > 0 or isPassed) and IsTesting(bodies, statements, index)
@@ -176,7 +176,7 @@ Select(bodies MethodBodies, names Texts) Texts
 		if Instantiation.IsBaseName(type) is false and types.IsKnown(type) and types.MembersOf(type).names.Length > 0
 			value
 Readers(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
-	BareCalls.Readers(Nesting, Nesting.Statements, List(Text) + "box") is ("Size", "Around")
+	BareCalls.Readers(Nesting, Nesting.Statements, List(Text) + "box") is ("Size", "Maybe", "Late", "Boxed", "Around")
 	BareCalls.Readers(Nesting, Nesting.Statements, List(Text)).Length is 0
 	mutable readers = List(Text)
 	mutable count = names.Length > 0 then -1 else 0
@@ -185,7 +185,7 @@ Readers(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
 		readers = (readers + Reading(bodies, statements, names + readers)).Unique
 	readers
 Reading(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
-	BareCalls.Reading(Nesting, Nesting.Statements, List(Text) + "box") is ("Size")
+	BareCalls.Reading(Nesting, Nesting.Statements, List(Text) + "box") is ("Size", "Maybe", "Late", "Boxed")
 	lines = bodies.shape.lines
 	headers = bodies.shape.MethodScope.names
 	for lines
@@ -195,38 +195,33 @@ Reading(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
 			name
 Reach(bodies MethodBodies, statements ScopedStatements, header Number) Texts
 	BareCalls.Reach(Nesting, Nesting.Statements, 2) is ("box")
-	BareCalls.Reach(Nesting, Nesting.Statements, 8) is ("count")
+	BareCalls.Reach(Nesting, Nesting.Statements, 8) is ("count", "box")
 	last = FileCheck.LastLine(bodies.shape.lines, header)
 	mutable isTesting = true
-	mutable isOpen = true
 	mutable read = List(Text)
 	for statements
-		isOwn = value.line > header and value.line <= last and bodies.shape.lines(value.line).StartsWith("		") is false
+		isOwn = value.line > header and value.line <= last
 		isTesting = isTesting and (isOwn is false or IsLeading(bodies, statements, index, last))
-		read = read + (isOwn and isOpen and isTesting is false then Sure(value.statement) else List(Text))
-		isOpen = isOpen and (isOwn and isTesting is false and value.statement.Kind is in ("If", "Return")) is false
+		read = read + (isOwn and isTesting is false then Reads(value.statement) else List(Text))
 	read.Unique
-Sure(node Node) Texts
-	BareCalls.Sure(Parser(Tokenizer("a > 0 then b else c").Tokens).Parse) is ("a")
-	BareCalls.Sure(Parser(Tokenizer("a and b").Tokens).Parse) is ("a")
-	BareCalls.Sure(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
-	BareCalls.Sure(Parser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
-	BareCalls.Sure(Node(NodeKind.For, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "b")))) is ("a", "b")
-	isChoice = node.Kind is NodeKind.Binary and node.text is in (Keyword.Then, Keyword.Else, Keyword.And, Keyword.Or)
-	if node.children.Length > 0 and (isChoice or node.Kind is NodeKind.If)
-		return Sure(node.children.First)
+Reads(node Node) Texts
+	BareCalls.Reads(Parser(Tokenizer("a > 0 then b else c").Tokens).Parse) is ("a", "b", "c")
+	BareCalls.Reads(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
+	BareCalls.Reads(Node(NodeKind.For, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "b")))) is ("a", "b")
 	if node.Kind is NodeKind.Reassignment or node.children.Length is 0
-		return node.children.Length is 0 then node.HeadNames else Sure(node.children.Last)
+		return node.children.Length is 0 then node.HeadNames else Reads(node.children.Last)
 	mutable names = node.Kind is NodeKind.Call then List(Text) + node.text else List(Text)
 	for node.children
-		names = names + Sure(value)
+		names = names + Reads(value)
 	names
 Unset(lines Texts, knownNames Texts = List(Text)) Texts
 	BareCalls.Unset(unmade) is ("total") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
 	BareCalls.Unset(List(Text) + "has numbers Numbers").Length is 0
+	BareCalls.Unset(List(Text) + "has logger Logger").Length is 0
 	for lines
 		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
-		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger" and ListDefault.Of(value, knownNames) is ""
+		isLogger = value is in ("has logger", "has logger Logger")
+		if isMember and value.IndexOf(" = ") < 0 and isLogger is false and ListDefault.Of(value, knownNames) is ""
 			HeaderTokens(Tokenizer(value).Tokens).MemberName
 IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
 	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 1)
