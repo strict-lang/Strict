@@ -2,6 +2,8 @@ has file BinaryFile
 constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
 constant Homing = BinaryLinks.Linking.Split("\t")
 constant NoStamps = Dictionary(Text, Number)
+constant missing = "../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")
+constant absolute = (TypeSource.Absolute("./Bytecode/obj/Homed"), BinaryLinks.Needed.Name, "Run")
 constant Tab = "\t"
 constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
@@ -44,6 +46,8 @@ Sources(entries List(ZipEntry)) Texts
 Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
 	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
+	User.Link(missing, User.Open(missing), NoStamps) is BinaryLinks.Unknown
+	BinaryLinks.Written and User.Link(absolute, User.Open(absolute), NoStamps) is BinaryLinks.Needed
 	isCoded = parts.Length is 3 and entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
 	if isCoded is false or HomeFile(parts).IsCurrent(entries, stamps) is false
 		return BinaryLinks.Unknown

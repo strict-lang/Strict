@@ -34,19 +34,11 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 	Sample.Read("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
 	bytes = WholeFile(path).SealedBytes
-	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
-	if headerLength <= 0 or 4 + headerLength > bytes.Length
+	meta = SharedLinks.HeaderMeta(bytes)
+	if meta.Length is 0 or meta(2) is not files.Length or meta(3) < 0
 		return Dictionary(Text, TypeEntry)
+	headerLength = SharedLinks.HeaderSize(bytes)
 	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
-	if decoder.stream.Length is 0
-		return Dictionary(Text, TypeEntry)
-	pos = 1 + decoder.stream(0)
-	if pos >= decoder.stream.Length
-		return Dictionary(Text, TypeEntry)
-	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
-	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
-	if isSame is false or meta(2) is not files.Length or meta(3) < 0 or meta.Length < 4 + files.Length * 2 + meta(3)
-		return Dictionary(Text, TypeEntry)
 	if decoder.names.Length < files.Length + meta(3) or decoder.names.Slice(
 		0,
 		files.Length

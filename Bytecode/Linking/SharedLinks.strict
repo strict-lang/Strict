@@ -2,6 +2,7 @@ has root Text
 constant Project = HashCode(Directory.Current).number
 constant Sample = SharedLinks(".")
 constant noTypes = Dictionary(Text, TypeEntry)
+constant zeros = (0, 0, 0, 0)
 constant probeRoot = "obj/output/SharedLinksProbe"
 constant supplyFile = probeRoot + "/ProbeSupply.strict"
 constant depFile = probeRoot + "/ProbeUser.strict"
@@ -38,10 +39,13 @@ HeaderSize(bytes Numbers) Number
 	bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
 HeaderMeta(bytes Numbers) Numbers
 	SharedLinks.HeaderMeta((1, 2)).Length is 0
+	SharedLinks.HeaderMeta((1, 0, 0, 0, 0)).Length is 0
 	size = HeaderSize(bytes)
 	if size <= 0 or 4 + size > bytes.Length
 		return List(Number)
 	decoder = EntryDecoder.Of(bytes.Slice(4, size))
+	if decoder.stream.Length is 0 or 1 + decoder.stream(0) >= decoder.stream.Length
+		return List(Number)
 	pos = 1 + decoder.stream(0)
 	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
 	isCurrent = meta.Length >= 4 and meta(0) is LinkCache.Version and meta(1) is FrontendStamp.Current
@@ -125,31 +129,21 @@ Vault(files Texts, stamps Numbers) LinkVault slow
 	classified = Classify(stored, meta.Slice(4 + meta(2), meta(2)), BinarySources(files, stamps))
 	if classified(2).Length > 0
 		return LinkVault.Empty
-	VaultOf(bytes, meta, names.Slice(meta(2), meta(3)), files, classified(0), classified(1))
-VaultOf(bytes Numbers, meta Numbers, keys Texts, files Texts, matched Texts, evicted Texts) LinkVault
-	allShorts = ResolveCheck.TypeNames(files)
+	VaultOf(bytes, meta, names.Slice(meta(2), meta(3)), List(Texts) + files + classified(0) + classified(1))
+VaultOf(bytes Numbers, meta Numbers, keys Texts, state List(Texts)) LinkVault
+	Sample.VaultOf(zeros, zeros, List(Text), List(Texts) + List(Text) + List(Text) + List(Text)).Keys.Length is 0
+	constant matched = List(Text) + "./Math/Size.strict"
+	Sample.VaultOf(zeros, zeros, List(Text), List(Texts) + matched + matched + List(Text)).fullMap.Length is 1
+	allShorts = ResolveCheck.TypeNames(state(0))
 	owned = LinkSignature.MarkOwned(
-		ResolveCheck.TypeNames(matched) + (Mentions.Reserved - allShorts),
-		evicted + LinkSignature.Ambiguous(allShorts),
+		ResolveCheck.TypeNames(state(1)) + (Mentions.Reserved - allShorts),
+		state(2) + LinkSignature.Ambiguous(allShorts),
 		true
 	)
 	mutable fullMap = Dictionary(Text, Text)
-	for matched
+	for state(1)
 		fullMap(ResolveCheck.TypeName(value)) = FileCompiler.FullName(value, root)
-	lengths = meta.Slice(4 + meta(2) * 2, meta(3))
-	offsets = LinkSignature.Offsets(lengths, 4 + HeaderSize(bytes))
-	wanted = FilterKeys(keys, owned, fullMap)
-	evictedMarks = Mentions.MarkNames(evicted)
-	mutable offsetsMap = Dictionary(Text, Number)
-	mutable lengthsMap = Dictionary(Text, Number)
-	mutable keptKeys = List(Mutable(Text))
-	for keys
-		short = TypeEntry.ShortName(Signature(value).Type)
-		if value is in wanted and short is not in evictedMarks
-			offsetsMap(value) = offsets(index)
-			lengthsMap(value) = lengths(index)
-			keptKeys.Add(value)
-	LinkVault(bytes, offsetsMap, lengthsMap, owned, fullMap, keptKeys)
+	LinkVault(bytes, owned = owned, fullMap = fullMap).Kept(keys, meta, state(2))
 Classify(stored BinarySources, sigs Numbers, requested BinarySources) List(Texts) slow
 	SharedLinks.Classify(samplePair, (0, 0), changedPair) is (List(Text) + "A.strict", List(Text) + "B", List(Text) + "B")
 	SharedLinks.Classify(samplePair, (0, 0), extraPair) is (List(Text) + "A.strict", List(Text), List(Text))
@@ -175,7 +169,7 @@ DecodeSelected(bytes Numbers, meta Numbers, keys Texts, state List(Texts)) Dicti
 	for state(1)
 		fullMap(ResolveCheck.TypeName(value)) = FileCompiler.FullName(value, root)
 	decoded = DecodeKeys(bytes, meta.Slice(4 + meta(2) * 2, meta(3)), keys, FilterKeys(keys, owned, fullMap))
-	kept = KeepOwned(PlacedNames(fullMap).Keep(decoded), owned)
+	kept = LinkVault(owned = owned).KeepOwned(PlacedNames(fullMap).Keep(decoded))
 	FilterOwned(kept, state(0), Mentions.MarkNames(state(3)), Mentions.MarkNames(state(2)))
 FilterKeys(keys Texts, owned Dictionary(Text, Boolean), fullMap Dictionary(Text, Text)) Dictionary(Text, Boolean)
 	SharedLinks.FilterKeys(List(Text) + "Strict/Logger:", loggerOwned, loggerFull).Length is 1
@@ -206,20 +200,5 @@ MapDecoded(keys Texts, decoded List(TypeEntry)) Dictionary(Text, TypeEntry)
 	for keys
 		result(value) = decoded(index)
 	result
-KeepOwned(decoded Dictionary(Text, TypeEntry), owned Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
-	constant helloOwned = LinkSignature.MarkOwned(("HelloLogger", "Logger", "Text", "None"))
-	SharedLinks.KeepOwned(Dictionary(("Strict/HelloLogger:", TypeEntry.HelloLogger)), helloOwned).Length is 1
-	mutable kept = Dictionary(Text, TypeEntry)
-	for decoded
-		if IsOwnedEntry(value.Value, owned)
-			kept(value.Key) = value.Value
-	kept
-IsOwnedEntry(entry TypeEntry, owned Dictionary(Text, Boolean)) Boolean
-	SharedLinks.IsOwnedEntry(TypeEntry.HelloLogger, LinkSignature.MarkOwned(("HelloLogger", "Logger", "Text", "None")))
-	SharedLinks.IsOwnedEntry(TypeEntry.HelloLogger, LinkSignature.MarkOwned(List(Text) + "Text")) is false
-	for entry.UsedTypes + entry.Name
-		if LinkSignature.IsOwned(value, owned) is false
-			return false
-	true
 FilterOwned(kept Dictionary(Text, TypeEntry), files Texts, invalid Dictionary(Text, Boolean), evicted Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry) slow
 	LinkCache(root).KeepValid(kept, ChangedTypes.Among(files, invalid, kept), evicted)

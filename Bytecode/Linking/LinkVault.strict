@@ -36,5 +36,37 @@ Get(key Text) TypeEntry
 	entry = decoded.First
 	isOk = entry.Name is not "" and PlacedNames(fullMap).IsFitting(
 		entry.UsedTypes + entry.Name
-	) and SharedLinks.IsOwnedEntry(entry, owned)
+	) and IsOwnedEntry(entry)
 	isOk then entry else empty
+Kept(keys Texts, meta Numbers, evicted Texts) LinkVault
+	Sample.Kept(List(Text), (0, 0, 0, 0), List(Text)).Keys.Length is 0
+	Sample.Kept(List(Text) + loggerKey, (0, 0, 0, 1, 5), List(Text) + "Logger").Keys.Length is 0
+	Sample.Kept(List(Text) + loggerKey, (0, 0, 0, 1, 5), List(Text)).Keys is List(Text) + loggerKey
+	lengthList = meta.Slice(4 + meta(2) * 2, meta(3))
+	offsetList = LinkSignature.Offsets(lengthList, 4 + SharedLinks.HeaderSize(bytes))
+	wanted = SharedLinks.FilterKeys(keys, owned, fullMap)
+	evictedMarks = Mentions.MarkNames(evicted)
+	mutable offsetsMap = Dictionary(Text, Number)
+	mutable lengthsMap = Dictionary(Text, Number)
+	mutable keptKeys = List(Mutable(Text))
+	for keys
+		short = TypeEntry.ShortName(Signature(value).Type)
+		if value is in wanted and short is not in evictedMarks
+			offsetsMap(value) = offsetList(index)
+			lengthsMap(value) = lengthList(index)
+			keptKeys.Add(value)
+	LinkVault(bytes, offsetsMap, lengthsMap, owned, fullMap, keptKeys)
+KeepOwned(decoded Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+	Sample.KeepOwned(Dictionary(("Strict/HelloLogger:", TypeEntry.HelloLogger))).Length is 1
+	mutable kept = Dictionary(Text, TypeEntry)
+	for decoded
+		if IsOwnedEntry(value.Value)
+			kept(value.Key) = value.Value
+	kept
+IsOwnedEntry(entry TypeEntry) Boolean
+	Sample.IsOwnedEntry(TypeEntry.HelloLogger)
+	LinkVault(owned = LinkSignature.MarkOwned(List(Text) + "Text")).IsOwnedEntry(TypeEntry.HelloLogger) is false
+	for entry.UsedTypes + entry.Name
+		if LinkSignature.IsOwned(value, owned) is false
+			return false
+	true
