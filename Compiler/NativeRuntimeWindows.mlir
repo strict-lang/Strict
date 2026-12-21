@@ -909,11 +909,11 @@
     cf.br ^show(%saved : i1)
   ^show(%isSaved: i1):
     %mostBytes = llvm.mlir.constant(1500 : i64) : i64
-    %limit = llvm.intr.umin(%bytes, %mostBytes) : (i64, i64) -> i64
+    %shownLimit = llvm.intr.umin(%bytes, %mostBytes) : (i64, i64) -> i64
     %start = llvm.mlir.constant(0 : i64) : i64
     cf.br ^scan(%start, %start : i64, i64)
   ^scan(%index: i64, %lines: i64):
-    %inside = llvm.icmp "ult" %index, %limit : i64
+    %inside = llvm.icmp "ult" %index, %shownLimit : i64
     cf.cond_br %inside, ^character, ^cut(%index : i64)
   ^character:
     %at = llvm.getelementptr %text[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
