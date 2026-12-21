@@ -27,7 +27,9 @@ Names(emitted Texts) Texts
 	mutable names = List(Mutable(Text))
 	for emitted
 		if value.IndexOf(marker) >= 0
-			names = names + (Parts(value) - names)
+			for Parts(value)
+				if value is not in names
+					names.Add(value)
 	names
 Parts(text Text) Texts
 	shapes.Parts(used + used) is List(Text) + "List$oList$oShape$c$c"

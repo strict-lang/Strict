@@ -170,7 +170,8 @@ FunctionsOf(chosen List(TypeEntry)) Texts
 		symbol = function.Escape(Helpers(function, 0).KindName(value.Name))
 		if IsKnown(TypeEntry.ShortName(value.Name)) and symbol is not in symbols
 			symbols.Add(symbol)
-			lines = lines + Function(value)
+			for Function(value)
+				lines.Add(value)
 	lines
 Function(type TypeEntry) Texts
 	Equality(KindFacts.Lettered.function, 2).Operand(1, "", TypeName.Text)(1).IndexOf("@strict_character_text(%t2c)") > 0

@@ -45,7 +45,8 @@ FunctionsOf(chosen List(TypeEntry)) Texts
 		symbol = function.Escape(Helpers(function, 0).KindName(value.Name))
 		if Equality(function, 0).IsKnown(TypeEntry.ShortName(value.Name)) and symbol is not in symbols
 			symbols.Add(symbol)
-			lines = lines + Function(value) + Collection(symbol) + Collection("list_" + symbol) + Hash(symbol)
+			for Function(value) + Collection(symbol) + Collection("list_" + symbol) + Hash(symbol)
+				lines.Add(value)
 	lines
 Collection(symbol Text) Texts
 	Sample.Collection("Shape").Length is 5
