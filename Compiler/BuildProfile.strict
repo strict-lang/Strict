@@ -23,7 +23,8 @@ Inputs(cache NativeCache, files Texts) Texts
 Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 	cached = emission
 	started = Process.Elapsed
-	files = cache.IsEnabled then cache.Files(answer.stamps) else List(Text)
+	hasFiles = cache.IsEnabled and answer.files.Length > 0 and cache.command is "build" and "full" is not in cache.rest
+	files = hasFiles then answer.files else (cache.IsEnabled then cache.Files(answer.stamps) else List(Text))
 	if files.Length > 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
