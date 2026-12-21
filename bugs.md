@@ -1,8 +1,6 @@
 # Bugs
 - Native AccessViolation in DeltaEngine `strict test Games/StarfallDefense/Renderer.strict native` (46b216ac) in the Blasts tests (Design.Lookup < Design.EffectRow < Flight.Tip < Renderer.Blasts): the bad address reads as "zleFla" of "LaserMuzzleFlash", a piece of a text used as a pointer (maybe the WebBuild one below).
-- `"text " + Text(number) + " more"` in a split line crashes natively with an AccessViolation, the VM passes (DeltaEngine Games/RocketCommander/MissionLayout.strict BriefingLines before e31697ba); `"text " + number + " more"` works.
 - DeltaEngine RealTimeStrategy/Combat/BalanceCheck.strict: ShouldAllUnitStats stops with IndexOutOfRange on the VM once the loop places more than one unit, natively the build stops with NameNotStored.
-- BaseMethodMustBeUsed calls `dx > 0 then 0 else dx` a Minimum (DeltaEngine Games/StarfallDefense/Course.strict:73), but it picks a direction.
 - Vector2 has no Dot, games spell out `a.X * b.X + a.Y * b.Y`.
 - `strict test Compiler/WebBuild.strict shown` (`STRICT_SERVER=0`, strict.exe of 084bc6c4) ended once with an access violation (exit code 3221225477) on 2026-12-18 and passed in at least 20 runs after it, maybe the piece of a long text read as a pointer (fixed with Examples/Values/CutText). Keep the dump when it happens again.
 - `strict test Examples native` fails `ParallelRecycled.Grown` (`Examples/ParallelRecycled.strict` line 46, 6 s, over 20 MB): alone its test exe passes in 0.14 s, in the folder test exe `Process.MemoryUsed` also counts what the other tests allocate meanwhile.

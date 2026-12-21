@@ -29,6 +29,7 @@ constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
 constant Sampled = TypeInference(KnownTypes.Sample, Limits)
 constant Keyed = Parser(Tokenizer("List(Dictionary(Number, Count))").Tokens).Parse
 constant NoNode = Node(NodeKind.Identifier, "x")
+constant Entries = Scope(("entry", "entries"), ("Entry", "List(Entry)"))
 constant ToText = Node(NodeKind.Binary, "to", (NoNode, Node(NodeKind.Identifier, "Text")))
 constant Pairs = Parser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
 constant Typed = Parser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse
@@ -273,11 +274,12 @@ BinaryType(node Node, scope Scope, current Scope) Text
 ArithmeticType(node Node, scope Scope, current Scope) Text
 	NoInference.ArithmeticType(Parser(Tokenizer("2 * 3").Tokens).Parse, NoShape, NoShape) is TypeName.Number
 	NoInference.ArithmeticType(Parser(Tokenizer("2 + \"a\"").Tokens).Parse, NoShape, NoShape) is TypeName.Text
+	NoInference.ArithmeticType(Parser(Tokenizer("entry + entries").Tokens).Parse, Entries, NoShape) is "List(Entry)"
 	left = TypeOf(node.children(0), scope, current)
 	mutable arguments = List(Mutable(Text))
 	for Range(1, node.children.Length)
 		arguments.Add(TypeOf(node.children(value), scope, current))
-	isJoined = node.text is "+" and left is "Number" and (arguments(0) is TypeName.Text or types.IsPlural(arguments(0)))
+	isJoined = node.text is "+" and ListFits(types).IsJoined(left, arguments(0))
 	ordinal = Overloads(types).Chosen(left, node.text, arguments)
 	declared = types.MethodsOf(left).TypeAt(node.text, ordinal)
 	overloaded = declared is in (TypeName.List, types.BaseName(left)) then left else declared

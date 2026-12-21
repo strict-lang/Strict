@@ -147,6 +147,18 @@ IsHeld(argument Text, owner Text) Boolean
 		if isIterated or IsList(value) and (isSame or IsWidened(argument, value))
 			return true
 	false
+IsJoined(left Text, right Text) Boolean
+	Scaling.IsJoined(TypeName.Number, TypeName.Text) and Scaling.IsJoined(TypeName.Number, "Numbers")
+	Scaling.IsJoined("Entry", "List(Entry)") and Scaling.IsJoined("Entry", "List(Other)") is false
+	isNumbered = left is TypeName.Number and (right is TypeName.Text or types.IsPlural(right))
+	isNumbered or Elements(right) is (List(Text) + left)
+IsLone(argument Text, parameter Text) Boolean
+	ListFits(KnownTypes.Sample).IsLone(TypeName.Number, "Counts") and Scaling.IsLone(TypeName.Boolean, "Numbers")
+	Scaling.IsLone(TypeName.Number, "Numbers") is false and Scaling.IsLone(TypeName.Number, "Generics") is false
+	Scaling.IsLone(TypeName.Text, "Counts") is false and Scaling.IsLone(TypeName.Number, "Count") is false
+	isScalar = argument is in (TypeName.Number, TypeName.Boolean) and IsList(parameter)
+	elements = isScalar then Elements(parameter) else List(Text)
+	elements.Length is 1 and elements.First is not argument and elements.First is not TypeName.Generic
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)

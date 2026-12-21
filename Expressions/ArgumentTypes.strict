@@ -84,6 +84,20 @@ constant Odd = ArgumentTypes(
 		Shapes
 	)
 )
+constant Lettering = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("Character", TypeName.Text),
+			(
+				Scope(List(Text) + "number", List(Text) + TypeName.Number),
+				Scope(List(Text) + "characters", List(Text) + "Characters")
+			),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		Shapes
+	)
+)
 constant Listing = ArgumentTypes(
 	TypeInference(
 		KnownTypes(
@@ -363,6 +377,7 @@ IsMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsMismatch("Count", TypeName.Boolean) and Sizing.IsMismatch("Count", TypeName.Number) is false
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
+	Lettering.IsMismatch(TypeName.Number, "Characters")
 	isAny = parameter is in (TypeName.Generic, TypeName.Any)
 	types = inference.types
 	isUser = (Instantiation.IsBaseName(argument) or isAny) is false and types.IsKnown(argument)
@@ -394,7 +409,7 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	isUnlisted = isListed and ListFits(types).IsHeld(argument, parameter) is false
 	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text or isUnnumbered or isUnlisted
 	isUnfit = ListFits(types).IsUnmapped(argument, parameter) or ListFits(types).IsMixing(argument, parameter)
-	isScalar or isChar or isUnfit or isComposite and isUnheld
+	isScalar or isChar or isUnfit or ListFits(types).IsLone(argument, parameter) or isComposite and isUnheld
 IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + TypeName.Generic)
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
