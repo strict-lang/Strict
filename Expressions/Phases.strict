@@ -13,7 +13,7 @@ Seconds(seconds Number) Text
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
-	if IsDetailed or elapsed >= 3
+	if IsDetailed or elapsed >= 0.1
 		logger.Log(IsDetailed then "[build] " + phase + ": " + elapsed.Round(4) + " s" else Line(phase, elapsed))
 Shapes(files Texts) List(TypeShape)
 	started = Process.Elapsed

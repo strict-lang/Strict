@@ -1,26 +1,25 @@
 has cache NativeCache
-constant strictExtension = ".strict"
-constant maxHashBytes = 1048576
+constant textExtensions = (".strict", ".c", ".h", ".m", ".flags", ".html", ".origin")
 constant changedPrefix = "changed "
 constant slashStarStar = "/**"
 constant contentEnding = "/Content/**"
-constant samplePath = "obj/output/ReasonSample.strict"
-constant sampleMd = "obj/output/ReasonSample.md"
-constant sampleExe = "obj/output/ReasonSample.exe"
+constant sampleFolder = "obj/output/ReasonSample"
+constant samplePath = sampleFolder + "/ReasonSample.strict"
+constant sampleMd = sampleFolder + "/ReasonSample.md"
+constant sampleExe = sampleFolder + "/ReasonSample.exe"
 constant sampleCache = NativeCache("build", (samplePath, "."))
-constant sampleSaved = (
-	Directory.Create("obj/output") is not Error
-	and File(samplePath).Write("Run Number\n\t1") is not Error
-	and File(sampleExe).Write("exe") is not Error
-	and File(sampleMd).Write("doc") is not Error
-	and sampleCache.Save(sampleCache.Inputs(List(Text) + samplePath)) is not Error
-)
-Text Text
-	sampleSaved and sampleCache.IsCurrent
-	sampleSaved and File(sampleMd).Write("changed doc") is not Error and sampleCache.IsCurrent
-	sampleSaved and File(samplePath).Write("Run Number\n\t1") is not Error and sampleCache.IsCurrent
-	sampleSaved and File(samplePath).Write("Run Number\n\t2") is not Error and sampleCache.IsCurrent is false
-	sampleSaved and CacheReason(sampleCache).Text is changedPrefix + samplePath
+constant sampleContent = "Run Number\n\t1"
+constant changedContent = "Run Number\n\t2"
+Text Text native
+	CacheReason.IsPrepared(sampleContent) and sampleCache.IsCurrent
+	CacheReason.IsPrepared(sampleContent) and File(sampleMd).Write("changed doc") is not Error and sampleCache.IsCurrent
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(sampleContent) is not Error and sampleCache.IsCurrent
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		changedContent
+	) is not Error and sampleCache.IsCurrent is false
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		changedContent
+	) is not Error and CacheReason(sampleCache).Text is changedPrefix + samplePath
 	if File(cache.CacheFile).Exists is false
 		return "no cache"
 	if File(cache.Output).Exists is false
@@ -29,6 +28,14 @@ Text Text
 	if lines.Length < 2 or lines.Length % 2 is not 1 or lines.First is not cache.Key
 		return "options or compiler changed"
 	Mismatch(lines.Slice(1, lines.Length - 1))
+IsPrepared(content Text) Boolean
+	Directory.Create(sampleFolder) is not Error and File(samplePath).Write(
+		content
+	) is not Error and File(sampleExe).Write("exe") is not Error and File(sampleMd).Write(
+		"doc"
+	) is not Error and sampleCache.Save(
+		sampleCache.Snapshot(sampleCache.Inputs(List(Text) + samplePath).Unique)
+	) is not Error
 Mismatch(lines Texts) Text
 	for Range(0, lines.Length / 2)
 		position = value * 2
@@ -42,13 +49,14 @@ TreeStamp(path Text, rest Texts) Text
 		return ""
 	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
 FileStamp(path Text) Number
-	CacheReason.FileStamp("./Any.strict") is BinarySources.Hash("./Any.strict")
+	CacheReason.FileStamp("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
 	CacheReason.FileStamp("obj/output/Missing.c") is 0
 	if Path(path).FileName.RemoveExtension.text is "strict"
 		return BinarySources.Identify(path)
-	if path.EndsWith(strictExtension)
-		return BinarySources.Hash(path)
 	file = File(path)
 	if file.Exists is false
 		return 0
-	file.Length <= maxHashBytes then HashCode(file.ReadBytes).number else BinarySources.Track(path)
+	dot = path.LastIndexOf(".")
+	if dot >= 0 and path.Substring(dot) is in textExtensions
+		return HashCode(file.ReadText).number
+	BinarySources.Track(path)
