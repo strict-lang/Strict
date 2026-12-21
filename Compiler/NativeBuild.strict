@@ -12,6 +12,7 @@ has isFull = false
 has gated List(TypeEntry)
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
+mutable answer = Answer.Empty
 mutable delivered = ""
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
 constant uncrossed = "only a Windows build also builds Linux (WSL)"
@@ -48,7 +49,9 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	base = Output(path, isProgram, Process.Variable(strictStage))
 	beside = Path(base).PathOnly.text + obj + Path(base).FileName.text
 	objects = base.IndexOf(obj) >= 0 then base else beside
-	compiled = Folder(isClean).Module(path, root, isCounting, isProgram, Target, sources)
+	mutable folder = NativeFolder(Folder(isClean), answer = answer)
+	compiled = folder.Module(path, root, isCounting, isProgram, Target, sources)
+	answer = folder.answer
 	module = EmitModule(compiled, Cached = objects + emittedExtension, memory = cache.Recalled(objects + emittedExtension))
 	if module.types.Length is 0
 		return Error(noTypesCompiled)

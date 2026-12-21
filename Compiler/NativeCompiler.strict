@@ -1,4 +1,5 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
+mutable answer = Answer.Empty
 mutable delivered = ""
 mutable tested = 0
 constant Swapped = PtxCache("obj/output/Swapped")
@@ -31,11 +32,12 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	started = Process.Elapsed
 	cache = NativeCache(arguments(0), rest)
 	current = IsCurrent(cache)
-	mutable profile = BuildProfile
+	mutable profile = BuildProfile(answer = answer)
 	mutable result = 0
 	if current is false
 		result = profile.Compile(cache, emission)
 		cached = profile.cached
+		answer = profile.answer
 	code = result is Error(invalidTestRequest) then 2 else result is Error then 1 else result
 	reported = Report(code, started, result is Error then result to Text else "")
 	IsUnlocked(rest(0)) then reported else 1
@@ -135,12 +137,13 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	if problem is not ""
 		logger.Log(problem)
 		return Error("UnsupportedBuildOptions")
-	mutable build = NativeBuild(Configure(options, rest(0)), gated = gated)
+	mutable build = NativeBuild(Configure(options, rest(0)), gated = gated, answer = answer)
 	outcome = build.Compile(rest(0), rest(1), sources = sources, emission = emission, isClean = isClean)
 	cached = build.cached
+	answer = build.answer
 	delivered = build.delivered
-	isLocalTest = build.isFull and NativeBuild.IsProgram(rest(0)) is false and build.Target is Platform.Current
-	isTested = outcome is not Error and isLocalTest
+	isSelfTest = build.isFull and NativeBuild.IsProgram(rest(0)) is false
+	isTested = outcome is not Error and isSelfTest and build.Target is Platform.Current
 	output = NativeBuild.Output(rest(0), false)
 	tested = isTested then build.RunBuilt(output, Toolchain(Platform.Current, rest(1)), rest(0), false) else 0
 	outcome

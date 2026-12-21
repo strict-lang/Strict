@@ -1,4 +1,5 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
+mutable answer = Answer.Empty
 constant Version = "1.0"
 constant Commands = ("build", "test", "check", "update", "format", "suggest")
 constant quietSeconds = 5
@@ -199,9 +200,10 @@ Rest(arguments Texts) Texts
 		arguments(value)
 Native(command Text, rest Texts, emission = EmissionMemory.Empty) Number slow
 	Command.Native(test, ("Missing.strict", ".", "values", "other")) is 2
-	mutable compiler = NativeCompiler
+	mutable compiler = NativeCompiler(answer = answer)
 	code = compiler.RunCommand((List(Text) + command) + rest, emission)
 	cached = compiler.cached
+	answer = compiler.answer
 	code
 Format(path Text) Text slow
 	Command.Format("Examples/HelloLogger.strict").StartsWith("Run\n\tlogger.Log(")

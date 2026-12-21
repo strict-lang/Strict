@@ -3,6 +3,7 @@ has isRecursive = true
 has gated List(TypeEntry)
 has isChecked = false
 has shared = Dictionary(Text, TypeEntry)
+mutable answer = Answer.Empty
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
 constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
@@ -36,7 +37,22 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	EmitModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
 TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry)
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)) is Greeting
-	gated.Length > 0 then gated else Execute(selection).Load(path, root, withTests, sources, isChecked)
+	if gated.Length > 0
+		return gated
+	if Process.Variable("STRICT_SERVER") is "0"
+		return Execute(selection).Load(path, root, withTests, sources, isChecked)
+	execute = Execute(
+		selection,
+		known = answer.known,
+		inferred = answer.inferred,
+		seedTypes = answer.Types,
+		seedSignatures = answer.signatures,
+		sourceStamps = answer.stamps,
+		trial = answer.trial
+	)
+	served = execute.Serve(path, root, true, sources)
+	answer = served
+	served.Types
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0

@@ -1,4 +1,5 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
+mutable answer = Answer.Empty
 constant stagePkg = "obj/output/StagePkg"
 constant stageSkip = "obj/output/StageSkip"
 constant pkgTools = Toolchain(Platform.Current, stagePkg)
@@ -26,9 +27,10 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 	if files.Length > 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
-	mutable compiler = NativeCompiler
+	mutable compiler = NativeCompiler(answer = answer)
 	result = compiler.Compile(cache.command, cache.rest, files, emission)
 	cached = compiler.cached
+	answer = compiler.answer
 	if result is 0 and compiler.delivered is not ""
 		logger.Log(Announce(compiler.delivered, Process.Elapsed - started))
 	if result is 0

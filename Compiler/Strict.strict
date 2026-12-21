@@ -124,7 +124,6 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	Scripted(File(path).ReadText).RanWith(arguments, TypeSource.Root, last, path)
 RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	known = last.known
-	emission = last.emission
 	folder = Directory.Current
 	head = arguments.Length > 0 then arguments(0) else ""
 	given = head is in Command.Informing then List(Text) + head else Command.Project(Command.InsertMainFile(arguments))
@@ -137,7 +136,7 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 		logger.Log(message)
 		return Answer(command is in Command.Informing then 0 else 2, known)
 	if command is in (build, check, update, format, suggest)
-		return command is build then NativeAnswer(command, rest, known, emission) else Tool(command, rest, known)
+		return command is build then NativeAnswer(command, rest, last) else Tool(command, rest, known)
 	command is test then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
 Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
 	if command is format
@@ -196,11 +195,12 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		trial = last.trial
 	)
 	if request.Option is in ("lines", native)
-		return NativeAnswer(test, rest, last.known, last.emission)
+		return NativeAnswer(test, rest, last)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)
-NativeAnswer(command Text, rest Texts, known Dictionary(Text, TypeEntry), emission EmissionMemory) Answer
-	mutable commands = Command
-	Answer(Answer(commands.Native(command, rest, emission), known), emission = commands.cached)
+NativeAnswer(command Text, rest Texts, last Answer) Answer
+	mutable commands = Command(answer = last)
+	code = commands.Native(command, rest, last.emission)
+	Answer(commands.answer, code = code, emission = commands.cached)
 Test(text Text) Text slow
 	Trial(text).Ran
 Trace(request TestRequest, rest Texts) Number slow
