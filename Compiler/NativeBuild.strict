@@ -41,19 +41,18 @@ IsProgram(path Text) Boolean
 	NativeBuild.IsProgram("Character.strict") is false
 	"Run" is in TypeShape(File(path).ReadLines).MethodScope.names
 Compile(path Text, root Text, isTesting = false, isCounting = false, sources Texts = List(Text), emission = EmissionMemory.Empty, isClean = false)
-	mutable cache = emission
-	cache = cache.Prepared(CodegenStamp(root).Current(Process.Current.executable))
-	cached = cache
+	cached = emission.Prepared(CodegenStamp(root).Current(Process.Current.executable))
 	CodegenStamp(root).Pending(path)
 	isProgram = isTesting is false and IsProgram(path)
 	base = Output(path, isProgram, Process.Variable(strictStage))
-	beside = Path(base).PathOnly.text + obj + Path(base).FileName.text
-	objects = base.IndexOf(obj) >= 0 then base else beside
-	folder = NativeFolder(Folder(isClean), answer = answer)
-	if isCounting is false and Directory.Exists(path) is false
-		answer = folder.TestFolder(path, root, sources, isProgram is false)
+	target = base.IndexOf(obj) >= 0 then base else Path(base).PathOnly.text + obj + Path(base).FileName.text
+	mutable folder = NativeFolder(Folder(isClean), answer = answer)
+	isCollected = isCounting or Directory.Exists(path)
+	answer = isCollected then answer else folder.TestFolder(path, root, sources, isProgram is false)
+	if isCollected is false and answer.Types.Length is 0
+		return Error(noTypesCompiled)
 	compiled = NativeFolder(folder, gated = answer.Types).Module(path, root, isCounting, isProgram, Target, sources)
-	module = EmitModule(compiled, Cached = objects + emittedExtension, memory = cache.Recalled(objects + emittedExtension))
+	module = EmitModule(compiled, Cached = target + emittedExtension, memory = cached.Recalled(target + emittedExtension))
 	if module.types.Length is 0
 		return Error(noTypesCompiled)
 	program = Emit(base, root)
