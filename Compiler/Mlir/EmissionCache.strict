@@ -15,7 +15,7 @@ constant spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModu
 constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
 constant keysText = "|keys"
 constant gpuExtension = ".gpu"
-constant freshReason = "fresh build: nothing cached to reuse"
+constant freshReason = "no emission cache"
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
 HoldDevice(all List(EmitFunction)) EmissionCache slow
@@ -70,7 +70,7 @@ Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	for texts
 		keys(index) is in stored then stored(keys(index)) else emitter.Emit(value)
 Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
-	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
+	Counting.Report(0, 2, true) is "Emitting all 2 functions, no emission cache"
 	Counting.Report(0, 2, false, 5) is "Emitting all 2 functions, 0 of 5 cached matched"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
 	if reused is 0
