@@ -1448,6 +1448,8 @@
     llvm.store %zero, %freshGuardSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %freshTestClockSlot = llvm.getelementptr %deadlineSlot[9] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %zero, %freshTestClockSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    %freshWaitedSlot = llvm.getelementptr %deadlineSlot[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %zero, %freshWaitedSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %version = llvm.atomicrmw add %versionSlot, %one acq_rel : !llvm.ptr, i64
     llvm.store %nameBits, %placeSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
     %output = func.call @strict_output_handle() : () -> i64
@@ -1527,7 +1529,7 @@
     cf.cond_br %missing, ^untimed, ^timed
   ^untimed:
     %wallEnded = func.call @strict_clock() : () -> f64
-    cf.br ^done(%unshifted, %wallEnded, %claim : f64, f64, i1)
+    cf.br ^done(%unshifted, %wallEnded, %claim, %unshifted : f64, f64, i1, f64)
   ^timed:
     %versionSlot = llvm.getelementptr %deadlineSlot[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %version = llvm.atomicrmw add %versionSlot, %one acq_rel : !llvm.ptr, i64
@@ -1537,9 +1539,30 @@
     llvm.store %zero, %stoppedSlot : i64, !llvm.ptr
     %bits = llvm.atomicrmw xchg %deadlineSlot, %zero acq_rel : !llvm.ptr, i64
     %endedGuardSlot = llvm.getelementptr %deadlineSlot[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %guardEnd = llvm.load %endedGuardSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     llvm.store %zero, %endedGuardSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %testNow = func.call @strict_test_now(%deadlineSlot) : (!llvm.ptr) -> f64
     %wallNow = func.call @strict_clock() : () -> f64
+    // a test the wall guard ended (it waited, its own clock hardly moved) shows its wall time, not the limit
+    %guardUntil = arith.bitcast %guardEnd : i64 to f64
+    %guardLimitSlot = llvm.getelementptr %deadlineSlot[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %guardLimitBits = llvm.load %guardLimitSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %guardLimit = arith.bitcast %guardLimitBits : i64 to f64
+    %guardFactor = arith.constant 10.0 : f64
+    %guardSpan = arith.mulf %guardLimit, %guardFactor : f64
+    %guardBegun = arith.subf %guardUntil, %guardSpan : f64
+    %wallSpent = arith.subf %wallNow, %guardBegun : f64
+    %isGuarded = arith.cmpi ne, %guardEnd, %zero : i64
+    %isPastGuard = arith.cmpf ogt, %wallNow, %guardUntil : f64
+    %isGuardOver = arith.andi %isGuarded, %isPastGuard : i1
+    %guardShown = arith.select %isGuardOver, %wallSpent, %unshifted : f64
+    // the second Finished of a failed or slow test finds the guard cleared, word 14 keeps what the first one saw
+    %waitedSlot = llvm.getelementptr %deadlineSlot[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %keptBits = llvm.load %waitedSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %kept = arith.bitcast %keptBits : i64 to f64
+    %wallShown = arith.select %isGuarded, %guardShown, %kept : f64
+    %wallShownBits = arith.bitcast %wallShown : f64 to i64
+    llvm.store %wallShownBits, %waitedSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     // a second Finished of the same test (a failed comparison) measures on the clock its start was taken from
     %testClockSlot = llvm.getelementptr %deadlineSlot[9] : (!llvm.ptr) -> !llvm.ptr, i64
     %testClock = llvm.load %testClockSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
@@ -1573,8 +1596,8 @@
     %isTooSlow = arith.andi %wasSlow, %wasArmed : i1
     %shiftSlot = llvm.getelementptr %deadlineSlot[4] : (!llvm.ptr) -> !llvm.ptr, i64
     %shift = llvm.load %shiftSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> f64
-    cf.br ^done(%shift, %now, %isTooSlow : f64, f64, i1)
-  ^done(%moved: f64, %ended: f64, %isOver: i1):
+    cf.br ^done(%shift, %now, %isTooSlow, %wallShown : f64, f64, i1, f64)
+  ^done(%moved: f64, %ended: f64, %isOver: i1, %waited: f64):
     %measuredZero = arith.constant 0.0 : f64
     %isWallStart = arith.cmpf olt, %started, %measuredZero : f64
     %wallFinished = func.call @strict_clock() : () -> f64
@@ -1588,7 +1611,9 @@
     // a quick test line after a stopped setup line has the limit as its time
     %unitLimit = arith.constant 200.0 : f64
     %longer = arith.maximumf %elapsed, %unitLimit : f64
-    %below = arith.negf %longer : f64
+    %waitedMilliseconds = arith.mulf %waited, %thousand : f64
+    %longest = arith.maximumf %longer, %waitedMilliseconds : f64
+    %below = arith.negf %longest : f64
     // only a test over its limit is negative, not one whose shared constants took longer than its own clock saw
     %quick = arith.maximumf %elapsed, %measuredZero : f64
     %judged = arith.select %isOver, %below, %quick : f64

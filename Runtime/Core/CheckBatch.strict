@@ -25,6 +25,7 @@ constant colon = ":\n"
 constant goIs10 = "	Go is 10"
 constant goNumber = "Go Number"
 constant helperNumber = "Helper Number"
+constant blockedLines = ("Blocked Number", "\tBlocked is 1", "\tProcess.Wait(2.3)", "\t1")
 Run Number
 	CheckAll
 	0
@@ -37,7 +38,15 @@ CheckAll slow
 	CheckFailStop
 	CheckRefusals
 	CheckMixedBatch
+	CheckBlocked
 	Directory.Delete(Root)
+CheckBlocked slow
+	blocked = Root + "/Blocked.strict"
+	File(blocked).Write(blockedLines)
+	result = CheckTests.RunTests(TestCommand(blocked).Unit, CheckTests.Alone)
+	CheckTests.CheckFail(result, "Test too slow: Blocked is 1 in Blocked at ", "BlockedVm")
+	if Milliseconds(result.Output) < 2000
+		return Error("BlockedTimeNotShown: " + result.Output)
 ChurnWarmServer slow
 	for Range(0, churnCount)
 		trial = Root + "/Trial" + value + ".strict"
