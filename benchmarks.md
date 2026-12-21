@@ -1,6 +1,9 @@
 # Benchmarks
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
+## 2026-12-21
+- Test children start heaviest group first (`TestChunks.Heaviest`): cold `check .` of DeltaEngine with the gate settings and `STRICT_FRESH` (both stage 8, one run each) 112 to 94 s, its check tests 84.0 to 66.8 s; the Ui group (9th heaviest) no longer starts after the first 16 children. Rounding the shares up as well (Ui in 2 children) was slower (without `STRICT_FRESH`: tests 83 s against 62 s with heaviest first alone) and was dropped.
+
 ## 2026-12-20
 - `Library.Call` symbol lookup cache + `HotMethods`/`HotLibrary` (`c6af7c19`): 10 alternating pairs on `CaptureTheFlagProcessor.strict unit`: first run `4569.6 -> 3999.8 ms`, warm median (9 runs) `1864.6 -> 1641.4 ms` (`-11.97%`), `Solver unit` `62.40 s`, `Ben unit` `84.94 s`. `DeltaEngine/obj/hot` remained empty even when running `NavigationMap.FromGrass` (0% from `HotMethods`, all `-11.97%` from `Library.Call` symbol caching); removed `HotMethods`/`HotLibrary` and kept `Library.Call` cache.
 - Shared `RegisterStack` (`681f4bc4`, `03544b65`, reverted in `eac6b93c`, `f2764e3a`): COW `@strict_list_write` on aliased `slots` regressed VM `2.4-5x` (`DeltaEngine` `1313.91 -> 6573.38 ms`, `Ben` `34.61 -> 119.12 ms`, `Solver` `24.81 -> 85.36 ms`).
