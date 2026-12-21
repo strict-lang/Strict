@@ -41,7 +41,7 @@ Refusal(ran List(ProcessResult)) Text slow
 	failed = Failure(repeated)
 	if failed is ""
 		Tell(repeated)
-		gate.Keep(repos, results, gate.NewFailures(repos, refused, results, repeated))
+		gate.Keep(repos, gate.Standing(results, refused, repeated))
 	failed
 Outcome(name Text, result ProcessResult) Text
 	None.Outcome("MissingB", SiblingGate.Passed) is "MissingB passed in the second run"

@@ -8,6 +8,7 @@ constant Prior = SiblingGate("no.exe", "Process.strict")
 constant Passed = ProcessResult(0, "", "")
 constant LongLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
 constant twoIssues = ProcessResult(1, LongLine.Output + "\n./B.strict:line 1: X", "")
+constant otherIssue = ProcessResult(1, "./B.strict:line 1: X", "")
 constant timedOut = ProcessResult(Process.TimedOutExitCode, "", "")
 constant line = ":line "
 constant two = ("MissingA", "MissingB")
@@ -18,7 +19,7 @@ constant longRule = "CharacterCountMustBeWithinLimit"
 Intersect(first ProcessResult, again ProcessResult) ProcessResult
 	Missing.Intersect(LongLine, Passed) is Passed
 	Missing.Intersect(LongLine, twoIssues) is ProcessResult(1, LongLine.Output, "")
-	Missing.Intersect(LongLine, ProcessResult(1, "./B.strict:line 1: X", "")) is Passed
+	Missing.Intersect(LongLine, otherIssue) is Passed
 	Missing.Intersect(LongLine, ProcessResult(139, "crash", "")) is ProcessResult(139, "crash", "")
 	issues = IssuesOf(OutputOf(again))
 	shared = issues - (issues - IssuesOf(OutputOf(first)))
@@ -73,15 +74,22 @@ Open(repos Texts) slow
 	Missing.Open(List(Text)) is not Error
 	for repos
 		SiblingBaseline(Folder(value)).Open
-Keep(repos Texts, results List(ProcessResult), failed Numbers) slow
-	Missing.Keep(List(Text), List(ProcessResult), List(Number)) is not Error
+Keep(repos Texts, results List(ProcessResult)) slow
+	Missing.Keep(List(Text), List(ProcessResult)) is not Error
 	mutable known = List(Mutable(Texts))
 	for repos
 		known.Add(SiblingBaseline(Folder(value)).Known(previous))
 	for repos
-		isStanding = results(index).exitCode is not 0 and index is not in failed
-		found = isStanding then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else ""
+		found = results(index).exitCode is not 0 then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else ""
 		SiblingBaseline(Folder(value)).Keep(found, known(index))
+Standing(results List(ProcessResult), refused Numbers, ran List(ProcessResult)) List(ProcessResult)
+	Missing.Standing(failing, List(Number), List(ProcessResult)) is failing
+	Missing.Standing((Passed, twoIssues), List(Number) + 1, List(ProcessResult) + LongLine) is (Passed, LongLine)
+	Missing.Standing(failing, List(Number) + 1, (LongLine, otherIssue)) is (Passed, Passed)
+	offset = ran.Length - refused.Length
+	for results
+		position = refused.Index(index)
+		position < 0 then value else Intersect(value, ran(offset + position))
 Refuse(repos Texts, results List(ProcessResult)) Numbers slow
 	Missing.Refuse(two, failing) is (1) and Missing.Refuse(alone, Passed).Length is 0
 	for results
