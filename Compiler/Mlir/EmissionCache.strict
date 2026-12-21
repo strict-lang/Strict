@@ -15,6 +15,7 @@ constant spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModu
 constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
 constant keysText = "|keys"
 constant gpuExtension = ".gpu"
+constant freshReason = "fresh build: nothing cached to reuse"
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
 HoldDevice(all List(EmitFunction)) EmissionCache slow
@@ -60,7 +61,7 @@ Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), start
 	for keys
 		reused = value is in stored then reused + 1 else reused
 	emitted = isChecked then Check(texts, keys, stored) else Match(texts, keys, stored)
-	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked), Process.Elapsed - started))
+	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked, stored.Length), Process.Elapsed - started))
 	emitted
 Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"
@@ -68,11 +69,13 @@ Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
 	for texts
 		keys(index) is in stored then stored(keys(index)) else emitter.Emit(value)
-Report(reused Number, count Number, isChecked Boolean) Text
+Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
+	Counting.Report(0, 2, false, 5) is "Emitting all 2 functions, 0 of 5 cached matched"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
 	if reused is 0
-		return "Emitting all " + count + " functions, fresh build: nothing cached to reuse"
+		reason = stored is 0 then freshReason else "0 of " + stored + " cached matched"
+		return "Emitting all " + count + " functions, " + reason
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
 Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts slow
@@ -116,13 +119,15 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive))
-KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean)) Texts
+	layouts = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
+	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts)
+KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
 	for texts
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
-		Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + callers
+		layout = value.type.Name is in layouts then layouts(value.type.Name) else ""
+		Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + callers
 Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded
@@ -135,13 +140,10 @@ Share(compiler Text) Text
 	Counting.Share("a") is not Counting.Share("b")
 	Safe.Share("a") is Counting.Share("a")
 	spared.Share("a") is Counting.Share("a")
-	EmissionCache(spared, usedTypes = spared.module.types, hasUsed = true).Share("a") is not Counting.Share("a")
+	spared.Keys(spared.functions).First is Counting.Keys(Counting.functions).First
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
 	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
-	mutable sum = Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
-	for hasUsed then usedTypes else UsedTypes(module.types, functions).Used
-		sum = (sum + Closures.Wide(Layout(value))) % Closures.Limit
-	sum to Text
+	Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text)) to Text
 Layout(type TypeEntry) Text
 	Counting.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
 	Counting.Layout(TypeEntry(Counter, methods = List(MethodEntry))) is Counting.Layout(Counter)

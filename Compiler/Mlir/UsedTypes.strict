@@ -11,6 +11,9 @@ constant coupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)
 constant coupling = EmitFunction(Holding, types = List(TypeEntry) + coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + coupleCall))
 constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
+constant EmptyHolder = TypeEntry(Holder, members = List(MemberEntry))
+constant Held = UsedTypes((Inner, Holder), List(EmitFunction))
+constant Unheld = UsedTypes((Inner, EmptyHolder), List(EmitFunction))
 Used List(TypeEntry)
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Used is (Holder, Inner)
 	UsedTypes(baring.types, List(EmitFunction) + baring).Used is (Bare, Inner)
@@ -99,3 +102,54 @@ MemberTokensOf(type TypeEntry) Texts
 	for type.members
 		tokens = tokens + Tokens(value.typeName)
 	tokens
+LayoutHashes Dictionary(Text, Text)
+	Held.LayoutHashes(Inner.Name) is Unheld.LayoutHashes(Inner.Name)
+	Held.LayoutHashes(Holder.Name) is not Unheld.LayoutHashes(Holder.Name)
+	mutable weights = Dictionary(Text, Number)
+	mutable calls = Dictionary(Text, Text)
+	for types
+		weights(value.Name) = Closures.Wide(EmissionCache.Layout(value))
+		calls(value.Name) = TypeDependencies(value)
+	MapLayoutHashes(Closures.Close(calls, weights))
+MapLayoutHashes(closed Dictionary(Text, Number)) Dictionary(Text, Text)
+	Probe.MapLayoutHashes(Dictionary((Holder.Name, 5)))(Holder.Name) is "5"
+	mutable result = Dictionary(Text, Text)
+	for types
+		result(value.Name) = (value.Name is in closed then closed(value.Name) else 0) to Text
+	result
+TypeDependencies(type TypeEntry) Text
+	Probe.TypeDependencies(Inner) is ""
+	mutable seen = Dictionary(Text, Boolean)
+	mutable parts = List(Mutable(Text))
+	for TypeTokens(type)
+		if value is not "" and value is not in seen
+			seen(value) = true
+			parts.Add("," + value)
+	Text.Combine(parts, "")
+TypeTokens(type TypeEntry) Texts
+	Probe.TypeTokens(Holder) is ("Strict/Inner", "Strict/Inner")
+	mutable parts = List(Mutable(Text))
+	for type.members
+		parts.Add(value.typeName)
+	for type.methods
+		parts = parts + MethodTokens(value)
+	FullTokens(parts)
+FullTokens(texts Texts) Texts
+	Probe.FullTokens(List(Text) + "Strict/List(Bounty)").Last is "Bounty"
+	split = Text.Combine(texts, ",").Replace("(", ",").Replace(")", ",").Replace(" ", "").Split(",")
+	for texts + split
+		if value is not ""
+			value
+MethodTokens(method MethodEntry) Texts
+	Probe.MethodTokens(MethodEntry.CountingLoop).First is "None"
+	mutable parts = List(Mutable(Text)) + method.returnType
+	for method.parameters
+		parts.Add(value.typeName)
+	for method.instructions
+		parts = parts + InstructionTokens(value)
+	parts
+InstructionTokens(instruction InstructionEntry) Texts
+	Probe.InstructionTokens(InstructionEntry.Return(0)).Length is 0
+	for instruction.texts
+		if value.IndexOf("/") >= 0
+			value
