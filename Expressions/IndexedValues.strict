@@ -46,8 +46,9 @@ Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(26), Named, NumberMethods).EndsWith(": pairs(0)(0) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Scope("pair", "List(Numbers, Texts)"), NumberMethods) is ""
 	Typed.Mix(Parse(22), "", Named, NumberMethods).EndsWith("to Text reads a List(Number, Text), use .Key and .Value")
+	Typed.Mix(Node(NodeKind.Identifier, "to"), "Numbers", Named, NumberMethods) is ""
 	isEnd = node.text is in ("First", "Last") and node.children.Length > 0
-	listed = node.text is "to" then node.children(0) else Node(NodeKind.Missing, "")
+	listed = node.text is "to" and node.children.Length > 0 then node.children(0) else Node(NodeKind.Missing, "")
 	isWide = listed.Kind is NodeKind.List and listed.children.Length > 2
 	type = isEnd or isWide then inference.TypeOf(node.children(0), scope, current) else indexed
 	held = type.StartsWith("List(") then ListFits(inference.types).Unwrap(type) else List(Text)
