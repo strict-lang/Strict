@@ -171,7 +171,12 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
-	AnswerCache.Save(answer, isWarm then answer.code else FolderServe.Keep(answer, root, path, checked), indexed, joined)
+	AnswerCache.Save(
+		answer,
+		isWarm then answer.code else FolderServe.Keep(answer, root, path, checked),
+		indexed,
+		joined.Result.joined.types.names.Length > 0 then joined else joined.Keep(files, checked.stamps, current)
+	)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer native
 	isLost and AnswerCache.CanWarm(Execute, lost.source) and AnswerCache.Load(lost.source).Length is 0
 	Execute.Failures(List(Text) + lost.source, List(Text) + lost.source, linkRoot, true, linkFiles + lost.source).code is 0

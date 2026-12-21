@@ -7,6 +7,10 @@ constant sampleFolder = "obj/output/ReasonSample"
 constant samplePath = sampleFolder + "/ReasonSample.strict"
 constant sampleMd = sampleFolder + "/ReasonSample.md"
 constant sampleExe = sampleFolder + "/ReasonSample.exe"
+constant sampleNative = sampleFolder + "/native/Sample.c"
+constant sampleDep = sampleFolder + "/Dep.strict"
+constant sampleContentFile = sampleFolder + "/Content/pic.png"
+constant sampleWebCache = NativeCache("build", (samplePath, ".", "web"))
 constant sampleCache = NativeCache("build", (samplePath, "."))
 constant sampleContent = "Run Number\n\t1"
 constant changedContent = "Run Number\n\t2"
@@ -20,6 +24,13 @@ Text Text native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
 		changedContent
 	) is not Error and CacheReason(sampleCache).Text is changedPrefix + samplePath
+	CacheReason.IsPrepared(sampleContent) and File(sampleNative).Write(
+		"int b = 2;"
+	) is not Error and sampleCache.IsCurrent is false
+	CacheReason.IsPrepared(sampleContent) and File(sampleDep).Write(
+		"Dep Number\n\t2"
+	) is not Error and sampleCache.IsCurrent is false
+	CacheReason.IsWebPrepared and File(sampleContentFile).Write("png2") is not Error and sampleWebCache.IsCurrent is false
 	if File(cache.CacheFile).Exists is false
 		return "no cache"
 	if File(cache.Output).Exists is false
@@ -29,12 +40,20 @@ Text Text native
 		return "options or compiler changed"
 	Mismatch(lines.Slice(1, lines.Length - 1))
 IsPrepared(content Text) Boolean
-	Directory.Create(sampleFolder) is not Error and File(samplePath).Write(
+	Directory.Create(sampleFolder + "/native") is not Error and File(sampleNative).Write(
+		"int a = 1;"
+	) is not Error and File(sampleDep).Write("Dep Number\n\t1") is not Error and File(samplePath).Write(
 		content
 	) is not Error and File(sampleExe).Write("exe") is not Error and File(sampleMd).Write(
 		"doc"
 	) is not Error and sampleCache.Save(
-		sampleCache.Snapshot(sampleCache.Inputs(List(Text) + samplePath).Unique)
+		sampleCache.Snapshot(sampleCache.Inputs((samplePath, sampleDep)).Unique)
+	) is not Error
+IsWebPrepared Boolean
+	Directory.Create(sampleFolder + "/Content") is not Error and File(sampleContentFile).Write(
+		"png1"
+	) is not Error and File(sampleWebCache.Output).Write("html") is not Error and sampleWebCache.Save(
+		sampleWebCache.Snapshot(sampleWebCache.Inputs(List(Text) + samplePath).Unique)
 	) is not Error
 Mismatch(lines Texts) Text
 	for Range(0, lines.Length / 2)
@@ -42,6 +61,11 @@ Mismatch(lines Texts) Text
 		if cache.Value(lines(position)) is not lines(position + 1)
 			return changedPrefix + lines(position)
 	"unknown"
+AreFilesCurrent(files Texts) Boolean
+	for files
+		if File(value).Exists is false
+			return false
+	value.Text.EndsWith("/*") is false
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""

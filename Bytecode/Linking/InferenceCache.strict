@@ -50,7 +50,7 @@ Keep(files Texts, stamps Numbers, inference TypeInference) InferenceCache
 	entry = KeptInference(Directory.Current, inferring, stamps, inference, inference, List(Text), inference)
 	kept = OthersDecoded(files)
 	next = List(KeptInference) + entry + kept.Slice(0, kept.Length < Limit then kept.Length else Limit - 1)
-	InferenceCache(entries, Result, isVerified, next)
+	InferenceCache(entries, Result.joined.types.names.Length > 0 then Result else entry, isVerified, next)
 OthersDecoded(files Texts) List(KeptInference)
 	keptSample.OthersDecoded(KeptInference.Writer).Length is 1
 	keptSample.OthersDecoded(KeptInference.Pair).Length is 0

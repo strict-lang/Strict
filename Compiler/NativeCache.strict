@@ -101,7 +101,8 @@ Files(known = Dictionary(Text, Number), answer = Answer.Empty) Texts slow
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)
 	target = rest.Length > 0 then FileCompiler.Normalize(rest.First) else ""
 	isSame = answer.Types.Length > 0 and TypeEntry.ShortName(answer.Types.First.Name) is ResolveCheck.TypeName(target)
-	if command is build and "full" is not in rest and target is in answer.files and isSame
+	isReused = command is build and "full" is not in rest and target is in answer.files and isSame
+	if isReused and CacheReason(value).AreFilesCurrent(answer.files)
 		return answer.files
 	SourceFiles(rest(1)).Of(FileCompiler.Normalize(rest(0)), known = known)
 Folders(sources Texts) Texts
