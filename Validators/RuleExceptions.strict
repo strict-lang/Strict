@@ -34,8 +34,9 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 	open
 FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
 	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)
-	None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
+	logger.Capture(true) is "" and None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
 	None.FilterPrefixes("A/B.strict", List(ValidationIssue) + redundant, false).Length is 0
+	logger.Capture(false).Split("Warning: ").Length is 3
 	if isStrict
 		return issues
 	hasPrefixes = HasPrefixes(false)
