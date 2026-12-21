@@ -1,0 +1,8 @@
+has target Text
+Checked Text
+	ReleaseFolder("Backend.strict").Checked is "."
+	ReleaseFolder(".\\Backend.strict").Checked is "."
+	ReleaseFolder("Compiler/Strict.strict").Checked is "Compiler"
+	ReleaseFolder("Compiler").Checked is "Compiler"
+	folder = Directory.Exists(target) then target else Path(target).PathOnly.text
+	folder is "" then "." else folder
