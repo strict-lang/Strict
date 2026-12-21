@@ -27,11 +27,13 @@ Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	Directory.Create("obj/output/Listed") is not Error and Directory.Create("obj/output/Listed/obj") is not Error
 	File("obj/output/Listed/obj/Tests.part0.txt").Write("Math/Size.strict") is not Error
 	Folders.Gather("Math", false, "obj/output/Listed/obj/Tests.part0.txt") is ("Math/Size.strict")
+	File("obj/output/Listed/obj/Tests.part1.txt").Write("Math/Size.strict\n") is not Error
+	Folders.Gather("Math", false, "obj/output/Listed/obj/Tests.part1.txt") is ("Math/Size.strict")
 	Folders.Gather("Math", false, "").Length > 10
 	Folders.Gather("Math/Size.strict", false, "") is ("Math/Size.strict")
 	if listed is "" and folder.EndsWith(".strict")
 		return List(Text) + folder
-	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines
+	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines - ""
 Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending(List(Text) + "Missing.strict", false) is ("Missing.strict")
 	pendingFile.Save(pendingBytes) is not Error

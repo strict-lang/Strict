@@ -17,9 +17,10 @@ Cut(count Number) List(Texts)
 	TestChunks(("a", "b", "c"), (600, 600, 0)).Cut(2).Last is ("b", "c")
 	TestChunks(("a", "b", "c", "d", "e", "f"), (300, 300, 300, 300, 300, 300)).Cut(3)(1) is ("c", "d")
 	Spread.Cut(1).First is Spread.files
+	TestChunks(("a/b", "c/d"), List(Number)).Cut(1) is (("a/b", "c/d"))
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(3)(2).First is "c"
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(2).Last.Length > 0
-	count >= files.Length then Singles else Balance(count)
+	count >= files.Length then Singles else (count < 2 then (files) else Balance(count))
 Balance(count Number) List(Texts)
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Balance(3).Length is 1
 	mutable groups = List(Mutable(Texts))
