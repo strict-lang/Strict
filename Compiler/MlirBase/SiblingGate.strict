@@ -1,6 +1,5 @@
 has target Text
 has previous = ""
-has cores = 16
 constant Siblings = ("DeltaEngine", "Ben", "Solver", "StrictComfy", "BenServer", "DeltaEngineServer")
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant gateEnv = "set STRICT_GATE=1&& "
@@ -50,7 +49,8 @@ Commands(repos Texts, runner Text, isFresh = false) Texts
 	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf(gateEnv) > 0
 	Missing.Commands(List(Text) + "Ben", "old.exe").First.IndexOf(gateEnv) < 0
 	Missing.Commands(List(Text) + "Ben", "old.exe", true).First.IndexOf(gateEnv) > 0
-	threads = "set STRICT_THREADS=" + cores.Clamp(1, 8) + "&& \"" + TypeSource.Absolute(runner)
+	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf("set STRICT_THREADS=&& ") > 0
+	threads = "set STRICT_THREADS=&& \"" + TypeSource.Absolute(runner)
 	env = siblingEnv + (runner is target or isFresh then gateEnv else "")
 	for repos
 		"/c cd /d \"..\\" + value + "\"&& " + env + threads + "\" check ."

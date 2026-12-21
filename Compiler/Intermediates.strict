@@ -23,6 +23,7 @@ constant strict = "strict"
 constant check = "check "
 constant strictServer0 = "STRICT_SERVER=0 "
 constant exeExtension = ".exe"
+constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& set STRICT_THREADS=&& "
 constant strictStage = "STRICT_STAGE"
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
@@ -157,12 +158,13 @@ Commands(target Text, checks = Guarded) Texts
 Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
+	IsWindows is false or Intermediates.Locally("a.exe", "check Compiler").IndexOf("set STRICT_THREADS=&& ") > 0
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
 	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
 	quoted = "\"" + target + "\" " + command
 	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
-		return "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
+		return windowsLocally + (guard is "" then "" else "set " + guard + "&& ") + quoted
 	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= "
 	"-c \"" + flags + quoted.Replace("\"", "'") + "\""
 Changes(executable Text) Texts slow
