@@ -44,8 +44,10 @@ Rounds(rounds Number, count Number) Numbers
 		Round(count)
 Grown Number native
 	recycled.Grown < 20000000
+	warmed = Rounds(roundCount, 1000).Length
 	before = Process.MemoryUsed
-	Rounds(roundCount, roundLength).Sum is expected then Process.MemoryUsed - before else 1000000000000
+	isExpected = Rounds(roundCount, roundLength).Sum is expected and warmed is roundCount
+	isExpected then Process.MemoryUsed - before else 1000000000000
 Stress(count Number) Number native
 	recycled.Stress(2000000) is 3.5 * 2000000 * 1999999 + 26000000
 	Dying(count).Sum + Totals(Keep(count)).Sum + Interleave(count).Sum + Alias(count).Sum
