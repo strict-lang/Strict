@@ -14,7 +14,7 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
 	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
-	logger.Capture(false).IndexOf("All tests passed in Examples/Sum.strict") >= 0
+	logger.Capture(false).IndexOf("No unit tests in Examples/Sum.strict") >= 0
 	counts = SlowTests.CountAll(cached)
 	mutable failed = 0
 	for cached

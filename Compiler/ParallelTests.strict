@@ -66,6 +66,8 @@ FinishInServer(builtCode Number, types List(TypeEntry), known Dictionary(Text, T
 	if builtCode is not 0
 		ignore(Discard)
 		return builtCode
+	if types.Length is 0
+		return Promote(isFull)
 	tested = Execute(known = known).TestTypes(types, path, true)
 	if tested.code is not 0
 		ignore(Discard)
