@@ -2,6 +2,8 @@ has executable Text
 constant Current = FrontendStamp(Process.Current.executable).Value
 constant Built = "obj/output/Frontend/strict.exe"
 constant Ready = Directory.Create("obj/output/Frontend/obj") is not Error and File(Built).Write("built") is not Error
+constant keptBuilds = 8
+constant sourcesFile = "obj/output/Frontend/obj/Strict.sources"
 constant sampleStamp = Dictionary(("./Any.strict", 5))
 Value Number
 	FrontendStamp("obj/output/Missing/strict.exe").Value is 0
@@ -10,12 +12,18 @@ Value Number
 	folder = Path(executable).PathOnly.text
 	recorded = BinarySources.Recall((folder is "" then "." else folder) + "/obj/Strict.frontend", executable)
 	recorded is "" then BinarySources.Identify(executable) else recorded to Number
-Record(path Text, hash Text)
-	Ready and FrontendStamp(Built).Record("obj/output/Frontend/obj/Strict.sources", "5") is not Error
-	BinarySources.Recall("obj/output/Frontend/obj/Strict.sources", Built) is "5"
-	modified = File(executable).Modified
+Record(path Text, hash Text, at = 0)
+	Ready and FrontendStamp(Built).Record(sourcesFile, "5") is not Error
+	BinarySources.Recall(sourcesFile, Built) is "5"
+	FrontendStamp(Built).Record(sourcesFile, "6", 1) is not Error
+	FrontendStamp(Built).Record(sourcesFile, "7", 2) is not Error
+	File(sourcesFile).ReadLines.Slice(0, 6) is ("7", "2", "6", "1", "5", File(Built).Modified to Text)
+	modified = at > 0 then at else File(executable).Modified
 	lines = File(path).Exists then File(path).ReadLines else List(Text)
-	kept = lines.Length > 1 and lines(1) is not modified to Text then "\n" + lines(0) + "\n" + lines(1) else ""
+	mutable kept = ""
+	for Range(0, (lines.Length / 2).Floor.Minimum(keptBuilds - 1))
+		if lines(value * 2 + 1) is not modified to Text
+			kept = kept + "\n" + lines(value * 2) + "\n" + lines(value * 2 + 1)
 	if hash is not "" and modified > 0
 		File(path).Write(hash + "\n" + modified + kept)
 KeepStamp(file Text, started Number, stamped Dictionary(Text, Number), verified Dictionary(Text, Number)) Number
