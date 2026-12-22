@@ -40,6 +40,9 @@ constant Twins = EmitModule((TypeEntry("Strict/Left/Point", List(MemberEntry), L
 constant Crowded = EmitModule(Twins.types + TypeEntry("Strict/Point", List(MemberEntry), List(MethodEntry)), "Run")
 constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 constant functionsText = " functions)"
+constant helpersKey = "|helpersKey"
+constant helpersVal = "|helpersVal"
+constant helpersJoin = "\n\n"
 Text Text slow
 	Counters.Text.StartsWith("module {")
 	noRun.Text.StartsWith("unsupported:")
@@ -92,7 +95,13 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
-	Equality(functions.First, 0).FunctionsOf(used) + AutoMethods(functions.First).FunctionsOf(used)
+	key = Emission(functions, List(Text)).LayoutKey(used)
+	if memory.Call(helpersKey) is key and memory.Call(helpersVal) is not ""
+		return memory.Call(helpersVal).Split(helpersJoin)
+	built = Equality(functions.First, 0).FunctionsOf(used) + AutoMethods(functions.First).FunctionsOf(used)
+	if built.Length > 0
+		memory = memory.Remember(helpersKey, key).Remember(helpersVal, outer.Text.Combine(built, helpersJoin))
+	built
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, usedTypes = List(TypeEntry), hasUsed = false) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
 	cache = EmissionCache(value, functions, recursive, usedTypes = usedTypes, hasUsed = hasUsed).Hold(texts)
