@@ -1,6 +1,7 @@
 has files = EmissionSlot.Empty
 has device = EmissionSlot.Empty
 has notes = EmissionNotes.Empty
+has methods = Dictionary(Text, MethodEntry)
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
 constant notesExtension = ".notes"
@@ -12,10 +13,10 @@ HasGpu(file Text) Boolean
 	device.Has(file)
 Keep(file Text, rows Dictionary(Text, Text)) EmissionMemory
 	EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("a", "b"))).files.Table("a") is "b"
-	EmissionMemory(files.Keep(file, rows), device, notes)
+	EmissionMemory(files.Keep(file, rows), device, notes, methods)
 GpuKeep(file Text, rows Dictionary(Text, Text)) EmissionMemory
 	EmissionMemory.Empty.GpuKeep(EmissionSlot.Missing, Dictionary(("a", "b"))).device.Table("a") is "b"
-	EmissionMemory(files, device.Keep(file, rows), notes)
+	EmissionMemory(files, device.Keep(file, rows), notes, methods)
 Prepared(stamp Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("codegen").notes.compiler is "codegen"
 	notes.compiler is stamp then value else EmissionMemory(files.Clear, device.Clear, notes.Prepared(stamp))
@@ -36,13 +37,14 @@ Call(key Text) Text
 	notes.Call(key)
 Remember(key Text, symbols Text) EmissionMemory
 	EmissionMemory.Empty.Remember("k", "").HasCall("k")
-	EmissionMemory(files, device, notes.Remember(key, symbols))
-RememberAll(added Dictionary(Text, Text)) EmissionMemory
+	EmissionMemory(files, device, notes.Remember(key, symbols), methods)
+RememberAll(added Dictionary(Text, Text), nextMethods = Dictionary(Text, MethodEntry)) EmissionMemory
 	EmissionMemory.Empty.RememberAll(Dictionary(("k", "A"))).HasCall("k")
-	EmissionMemory(files, device, notes.RememberAll(added))
+	keptMethods = nextMethods.Length > 0 then nextMethods else methods
+	EmissionMemory(files, device, notes.RememberAll(added), keptMethods)
 Note(symbol Text, hash Number) EmissionMemory
 	EmissionMemory.Empty.Note("A", 3).HashOf("A") is 3
-	EmissionMemory(files, device, notes.Note(symbol, hash))
+	EmissionMemory(files, device, notes.Note(symbol, hash), methods)
 HashOf(symbol Text) Number
 	EmissionMemory.Empty.HashOf("missing") is 0
 	notes.HashOf(symbol)
@@ -52,10 +54,10 @@ Flag(kind Text, key Text) Number
 	notes.Flag(kind, key)
 SetFlag(kind Text, key Text, flag Number) EmissionMemory
 	EmissionMemory.Empty.SetFlag("heavy", "k", 0).Flag("heavy", "k") is 0
-	EmissionMemory(files, device, notes.SetFlag(kind, key, flag))
+	EmissionMemory(files, device, notes.SetFlag(kind, key, flag), methods)
 SetFlags(kind Text, added Dictionary(Text, Number)) EmissionMemory
 	EmissionMemory.Empty.SetFlags("heavy", Dictionary(("k", 0))).Flag("heavy", "k") is 0
-	EmissionMemory(files, device, notes.SetFlags(kind, added))
+	EmissionMemory(files, device, notes.SetFlags(kind, added), methods)
 Kept(emitted Text) EmissionMemory
 	Directory.Create("obj/output/Keyed") is not Error
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")

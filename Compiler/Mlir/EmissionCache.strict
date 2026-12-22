@@ -164,6 +164,8 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 		result.Add(Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + ownHash + "|" + callers)
 	if added.Length > 0
 		module = EmitModule(module, memory = module.memory.RememberAll(added))
+	if Process.Variable("STRICT_CACHE_STATS") is "1"
+		Logger.Log("  [stats] EmissionCache.KeyList: isSameShape=" + isSameShape + " missedMethodHash=" + added.Length + " of " + texts.Length)
 	result
 MethodHash(function EmitFunction, digest Text) Text
 	Counting.MethodHash(Counting.functions.First, "") is (CallGraph.OwnHash(Counting.functions.First.method) to Text)

@@ -113,11 +113,15 @@ Nested(emitted Texts, helpers Texts, first EmitFunction) Texts
 	if memory.Call("|nestedKey") is namesKey and memory.HasCall("|nestedVal")
 		memory = memory.RememberAll(added)
 		saved = memory.Call("|nestedVal")
+		if Process.Variable("STRICT_CACHE_STATS") is "1"
+			Logger.Log("  [stats] EmitModule.Nested: hit=1 added=" + added.Length + " names=" + allNames.Length)
 		return saved is "" then List(Text) else saved.Split(helpersJoin)
 	expanded = checker.Expand(allNames)
 	added("|nestedKey") = namesKey
 	added("|nestedVal") = outer.Text.Combine(expanded, helpersJoin)
 	memory = memory.RememberAll(added)
+	if Process.Variable("STRICT_CACHE_STATS") is "1"
+		Logger.Log("  [stats] EmitModule.Nested: hit=0 added=" + added.Length + " names=" + allNames.Length + " shape=" + (memory.notes.shape is not ""))
 	expanded
 NestedNames(checker NestedEquality, text Text) Text
 	Counters.NestedNames(NestedEquality(Equality(Counters.Functions.First, 0)), "a") is ""

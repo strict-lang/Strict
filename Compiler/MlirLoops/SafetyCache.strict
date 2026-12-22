@@ -8,8 +8,22 @@ constant shaped = EmissionMemory.Empty.Arm("s")
 constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, shaped)
 Digests Texts
 	sample.Digests.Length is 3
+	mutable hits = 0
+	mutable misses = 0
+	mutable instrs = 0
+	mutable result = List(Mutable(Text))
 	for functions
-		CalleeGraph.MethodDigest(value.method)
+		symbol = value.Symbol
+		if symbol is in memory.methods and memory.methods(symbol) is value.method and memory.HasCall("|sh|" + symbol)
+			hits = hits + 1
+			result.Add(memory.Call("|sh|" + symbol))
+		else
+			misses = misses + 1
+			instrs = instrs + value.method.instructions.Length
+			result.Add(CalleeGraph.MethodDigest(value.method))
+	if Process.Variable("STRICT_CACHE_STATS") is "1"
+		Logger.Log("  [stats] SafetyCache.Digests: hits=" + hits + " misses=" + misses + " instrs=" + instrs)
+	result
 DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
@@ -67,12 +81,14 @@ Save(pures Dictionary(Text, Number), given = List(Text)) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
 	mutable added = Dictionary(Text, Number)
 	mutable digests = Dictionary(Text, Text)
+	mutable nextMethods = Dictionary(Text, MethodEntry)
 	digests(shapeKey) = memory.notes.shape
 	computed = given.Length is functions.Length then given else Digests
 	for functions
 		symbol = value.Symbol
 		digests("|sh|" + symbol) = computed(index)
+		nextMethods(symbol) = value.method
 		key = Purity.Key + symbol
 		if key is in pures
 			added(pureKind + "|" + symbol) = pures(key)
-	memory.RememberAll(digests).SetFlags("direct", added)
+	memory.RememberAll(digests, nextMethods).SetFlags("direct", added)
