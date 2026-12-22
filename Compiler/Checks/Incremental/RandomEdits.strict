@@ -28,8 +28,8 @@ Steps(count Number) List(Texts)
 	for Range(0, count + 1)
 		value is 0 then First else Step(Twister.Seeded(seed).Skipped(3 * value))
 First Texts
-	RandomEdits(5).First(1) is "Main.strict" and RandomEdits(5).First(6) is Files(0)
-	mutable step = ("*", "Main.strict", Main, "Bridge.strict", "Points Number")
+	RandomEdits(5).First(1) is "Main.strict" and RandomEdits(5).First(5) is Files(0)
+	mutable step = ("+", "Main.strict", Main, "Bridge.strict", "Points Number")
 	for Files
 		step = step + value + Content(index, 1)
 	step

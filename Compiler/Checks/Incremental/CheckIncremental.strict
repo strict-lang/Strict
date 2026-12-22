@@ -17,6 +17,7 @@ constant mainFile = "Main.strict"
 constant commands = ("build Main.strict", "test Use.strict unit", "check .")
 constant exited = "exit "
 constant lineMark = ":line "
+constant succeeded = exited + "0: "
 constant panel = "has width = 10\nDraw Text\n\t\"P:\" + (width to Text)"
 constant score = "has points = 1\nconstant Scale = 2\nAdd(delta = 1) Number\n\t(points + delta) * Scale"
 constant main = "has logger\nRun Number\n\tlogger.Log(Ui/Panel.Draw + \" \" + (Logic/Score(3).Add to Text))\n\t0"
@@ -185,13 +186,13 @@ Fits(outcome Text, expected Text) Boolean
 	probe.Fits(failed + "1: NameNotFound: UnknownVar", "!UnknownVar")
 	probe.Fits("exit 0: 8\n", "!UnknownVar") is false and probe.Fits("no Main.exe", "8") is false
 	probe.Fits(exited + "1", "?1") and probe.Fits(exited + "0", "#0") and probe.Fits(exited + "0", "?1") is false
-	probe.Fits("no Main.exe", "*")
-	if expected is "*"
-		return true
+	probe.Fits("no Main.exe", "*") and probe.Fits(succeeded + "3\n", "+") and probe.Fits(failed + "1: x", "+") is false
+	if expected is "*" or expected is "+"
+		return expected is "*" or outcome.StartsWith(succeeded)
 	if expected.StartsWith("!")
 		return outcome.StartsWith(failed) and outcome.IndexOf(expected.Substring(1)) >= 0
 	isBuild = Command(expected) is commands(0)
-	isBuild then outcome is exited + "0: " + expected + "\n" else outcome is exited + expected.Substring(1)
+	isBuild then outcome is succeeded + expected + "\n" else outcome is exited + expected.Substring(1)
 Command(expected Text) Text
 	probe.Command("?1") is commands(1) and probe.Command("#0") is commands(2) and probe.Command("8") is commands(0)
 	commands("?#".IndexOf(expected(0)) + 1)
