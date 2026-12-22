@@ -5,6 +5,10 @@ constant Nowhere = "obj/output/MissingCoordinator"
 constant Sample = Forwarding("obj/output", Nowhere)
 constant Server = Resident("obj/output")
 constant Missing = Forwarding("obj/output/Missing", Nowhere)
+constant unserving = "obj/output/Unserving"
+constant busy = Resident(unserving, "7")
+constant idle = Resident(unserving, "8")
+constant other = Resident(unserving, "e1")
 constant Dropped = -3
 constant noPort = 0
 constant startSeconds = 3
@@ -20,12 +24,7 @@ constant Previous = "/server.previous"
 constant logLimit = 10000000
 constant Starting = "-NoProfile -Command Start-Process -FilePath cmd -ArgumentList '/c "
 constant Quote = "\\\""
-constant finding = "-NoProfile -Command Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '"
-constant Serving = "' -and $_.CommandLine -like '* serve*' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId }"
-constant Searching = "-c 'for found in $(pgrep -f \""
-constant Ending = " [s]erve\"); do pkill -KILL -P $found; kill -KILL $found; done'"
 constant objFolder = "/obj"
-constant strictServer = "strict.server*"
 constant run = "run"
 constant windows = "Windows"
 constant serverText = "server"
@@ -37,18 +36,21 @@ Forward(arguments Texts) Number
 	Sample.Forward(List(Text) + "format") is Unserved
 	if IsForwarded(arguments) is false
 		return Unserved
-	arguments(0) is Resident.Stopping then Stopped else Slot(arguments, 0)
+	if arguments(0) is Resident.Stopping
+		Stop
+		return 0
+	Slot(arguments, 0)
 Slot(arguments Texts, slot Number) Number
 	Missing.Slot(List(Text) + test, Resident.Servers) is Unserved
 	if slot >= Resident.Servers
 		return Unserved
-	server = Resident(root, ServerFamily(Resident.Variables).Name + (slot is 0 then "" else slot to Text))
+	server = SlotServer(slot)
 	port = Port(server)
 	isFree = File(server.Freed).Exists and port > 0
 	answer = isFree then ForwardAnswer(server, port, arguments) else Unserved
 	if answer is not Unserved
 		return answer
-	next = Resident(root, ServerFamily(Resident.Variables).Name + (slot + 1))
+	next = SlotServer(slot + 1)
 	if isFree and Port(server) is noPort and slot + 1 < Resident.Servers and ServerStart(next).IsReady(0)
 		return Slot(arguments, slot + 1)
 	if Port(server) is noPort or isFree is false and IsDead(port)
@@ -95,25 +97,34 @@ Interrupt(server Resident, port Number) Number
 		return Unserved
 	logger.Log("strict stop ended this request")
 	Ended
-Stopped Number
-	Missing.Stopped is 0
-	killed = Directory.Files(root + objFolder, strictServer).Length is 0 then 0 else Killed
+Stop slow
+	Missing.Stop is not Error
+	File(other.Stamped).Write("59994") is not Error and Forwarding(unserving, Nowhere).Stop is not Error
+	File(other.Stamped).Exists
 	job = Path(Process.Current.executable.Replace("\\", "/")).FileName.RemoveExtension.text
 	if Coordinator(coordinator).Send("exit\t" + job, false) is "busy"
 		logger.Log("The coordinator keeps running for a job of another program")
-	killed
-Killed Number
-	isWindows = Process.OperatingSystem is windows
-	for Directory.Files(root + objFolder, strictServer)
-		File(value).Delete
-	killed = Process.RunTool(isWindows then "powershell" else "sh", Killing(Process.Current.executable, isWindows))
-	for Directory.Files(root + objFolder, strictServer) + Directory.Files(root + objFolder, "strict.free*")
-		File(value).Delete
-	killed.exitCode
-Killing(executable Text, isWindows Boolean) Text
-	Forwarding.Killing("C:/a/strict.exe", true) is finding + "C:\\a\\strict.exe" + Serving
-	Forwarding.Killing("/a/strict", false) is Searching + "/a/strict" + Ending
-	isWindows then finding + executable.Replace("/", "\\") + Serving else Searching + executable + Ending
+	for Range(0, Resident.Servers)
+		Unserve(SlotServer(value))
+SlotServer(slot Number) Resident
+	Sample.SlotServer(0).Stamped is "obj/output/obj/strict.server" + ServerFamily(Resident.Variables).Name
+	Resident(root, ServerFamily(Resident.Variables).Name + (slot is 0 then "" else slot to Text))
+Unserve(server Resident) slow
+	Directory.Create(unserving + "/obj") is not Error and File(busy.Stamped).Write("59996\n0") is not Error
+	Sample.Unserve(busy) is not Error and File(busy.Stamped).Exists is false
+	File(idle.Stamped).Write("59995\n0") is not Error and File(idle.Freed).Write("59995") is not Error
+	Sample.Unserve(idle) is not Error and File(idle.Freed).Exists is false and File(idle.Stamped).Exists is false
+	if File(server.Stamped).Exists is false
+		return
+	port = Port(server)
+	lines = File(server.Stamped).ReadLines
+	claimed = server.Freed + ".stop"
+	isIdle = File(server.Freed).Rename(claimed) is not Error and File(claimed).Exists
+	ServerStart(server).Drop
+	ignore(File(claimed).Delete)
+	id = isIdle and port > 0 and lines.Length > 1 and IsDead(port) is false then lines(1) to Number else 0
+	if id > 0
+		ignore(Process.Stop(id))
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false and Sample.IsForwarded(("build", "full")) is false
 	Sample.IsForwarded(("build", aStrict)) or Process.Variable("STRICT_SERVER") is "0"
