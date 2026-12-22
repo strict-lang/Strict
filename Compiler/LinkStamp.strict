@@ -12,6 +12,9 @@ constant keptLimit = 65536
 constant stageThree = "Strict.stage3"
 constant cpuExtension = ".cpu"
 constant sliceCount = 16
+constant firstStep = 131
+constant secondStep = 65599
+constant modulus = 68719476731
 constant tagged = ("", "", "", "", "", "", "", "", "  func.func @List_First() {\n", "  func.func @Sum_Run() {\n")
 constant SeededDir = "obj/output/SeedReuse"
 constant SeededObj = SeededDir + "/obj"
@@ -86,7 +89,19 @@ Digest(key Text) Text
 	LinkStamp.Digest("fa") is not LinkStamp.Digest("fb") and LinkStamp.Digest("fa") is not LinkStamp.Digest("ga")
 	LinkStamp.Digest("Aa") is not LinkStamp.Digest("BB") and LinkStamp.Digest("b{") is not LinkStamp.Digest("c\\")
 	LinkStamp.Digest("x".Repeat(40) + "a" + "y".Repeat(40)) is not LinkStamp.Digest("x".Repeat(40) + "b" + "y".Repeat(40))
-	(key.Length to Text) + ":" + Slices(key)
+	(key.Length < keptLimit then Pairs(key) else key.Length to Text) + ":" + Slices(key)
+Pairs(key Text) Text
+	LinkStamp.Pairs("Aa") is not LinkStamp.Pairs("BB")
+	LinkStamp.Pairs("hello").StartsWith("5:")
+	mutable first = key.Length
+	mutable second = key.Length
+	for Range(0, key.Length)
+		code = key(value).number
+		nextFirst = first * firstStep + code
+		first = nextFirst - (nextFirst / modulus).Floor * modulus
+		nextSecond = second * secondStep + code
+		second = nextSecond - (nextSecond / modulus).Floor * modulus
+	(key.Length to Text) + ":" + first + ":" + second
 Slices(key Text) Text
 	LinkStamp.Slices("abcdef") is not LinkStamp.Slices("abcdeg")
 	LinkStamp.Slices("") is "0"
