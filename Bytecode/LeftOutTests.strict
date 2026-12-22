@@ -44,17 +44,6 @@ Find(types List(TypeEntry)) Number
 		if value.Name is TestCodegen.Runner
 			return Skips(value.instructions)
 	0
-Read(path Text) Number slow
-	LeftOutTests.Read("Missing.strict") is 0 and LeftOutTests.Read("Examples/Sum.strict") is 0
-	cache = BinaryFile(FileCompiler.Normalize(path))
-	if TypeSource.IsInternalPath(path) is false or File(cache.Path).Exists is false
-		return 0
-	entries = cache.Head(WholeFile(cache.Path).SealedBytes)
-	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
-		return 0
-	decoder = EntryDecoder.Of(entries(1).content)
-	runner = TestCodegen.Runner
-	decoder.Has(runner) then Find(List(TypeEntry) + decoder.Select("", List(Text) + runner)) else 0
 Skips(instructions List(InstructionEntry)) Number
 	LeftOutTests.Skips(List(InstructionEntry)) is 0
 	for instructions
