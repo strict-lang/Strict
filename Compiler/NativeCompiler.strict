@@ -2,6 +2,7 @@ mutable cached EmissionMemory = EmissionMemory.Empty
 mutable answer = Answer.Empty
 mutable delivered = ""
 mutable tested = 0
+has isHoldSwap = false
 constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
@@ -115,14 +116,17 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		return gate.code
 	exe = gate.needsTests then Toolchain(Platform.Current, rest.Length > 1 then rest(1) else ".").Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable("STRICT_STAGE"))) else ""
 	runningTests = gate.needsTests then ParallelTests(logger).Start(rest(0), exe) else ParallelTests(logger)
-	mutable builder = isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value
+	mutable builder = NativeCompiler(
+		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
+		isHoldSwap = gate.needsTests
+	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
-	finalCode = runningTests.Finish(builder.tested)
+	finalCode = runningTests.Finish(builder.tested, Configure(Options(rest)).isFull)
 	if finalCode is not 0
 		return finalCode
 	cached = builder.cached
 	answer = Answer(builder.answer, pending = gate.pending)
-	delivered = builder.delivered
+	delivered = builder.delivered.Replace(runningTests.target, exe)
 	finalCode
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
@@ -152,7 +156,7 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	if problem is not ""
 		logger.Log(problem)
 		return Error("UnsupportedBuildOptions")
-	mutable build = NativeBuild(Configure(options, rest(0)), gated = gated, answer = answer)
+	mutable build = NativeBuild(Configure(options, rest(0)), gated = gated, answer = answer, isHoldSwap = isHoldSwap)
 	outcome = build.Compile(rest(0), rest(1), sources = sources, emission = emission, isClean = isClean)
 	cached = build.cached
 	answer = build.answer

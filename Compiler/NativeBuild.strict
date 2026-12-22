@@ -10,6 +10,7 @@ has isFast = false
 has isEdited = false
 has isFull = false
 has gated List(TypeEntry)
+has isHoldSwap = false
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
 mutable answer = Answer.Empty
@@ -181,15 +182,15 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 Link(base Text, tools Toolchain, reused = "") Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
-	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
+	isSwapped = isHoldSwap or Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
 	stage = Intermediates.Stage(Process.Variable(strictStage))
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target, reused)
-	isReplaced = stage is "" and tools.isWeb is false and built.StartsWith(builtText)
+	isReplaced = isHoldSwap is false and stage is "" and tools.isWeb is false and built.StartsWith(builtText)
 	problem = isReplaced then LinkSweep(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else CachePrune.Refused) + executable + ", " + problem + kept
-	problem is "" then built.Replace(target, stage is "" then executable else target) else failed
+	problem is "" then built.Replace(target, stage is "" and isHoldSwap is false then executable else target) else failed
 CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	NativeBuild.CrossBuild("obj/output/missing", "module {}", Toolchain.OnWindows, true) is not Error
 	NativeBuild(false).CrossBuild("obj/output/missing", "module {}", Toolchain.OnWindows, false) is not Error

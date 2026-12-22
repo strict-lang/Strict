@@ -3,35 +3,35 @@ has path = ""
 has exe = ""
 has donePath = ""
 has logPath = ""
-has oldBytes Bytes
-constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", List(Byte))
+has target = ""
+constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
 IsActive Boolean
 	probe.IsActive
 	ParallelTests(Logger).IsActive is false
 	donePath is not ""
-Start(target Text, output Text) ParallelTests slow
+Start(source Text, output Text) ParallelTests slow
 	ParallelTests(Logger).Start("obj/output/Missing.strict", "").IsActive is false
-	if File(target).Exists is false
+	if File(source).Exists is false
 		return ParallelTests(logger)
-	stem = Path(target).RemoveExtension.FileName.text
+	stem = Path(source).RemoveExtension.FileName.text
 	done = "obj/" + stem + ".test.done"
 	log = "obj/" + stem + ".test.log"
 	ignore(Directory.Create("obj"))
 	ignore(File(done).Delete)
 	ignore(File(log).Delete)
-	prior = output is not "" and File(output).Exists then File(output).ReadBytes else List(Byte)
-	Launch(target, done, log) is Error then ParallelTests(logger) else ParallelTests(logger, target, output, done, log, prior)
-Launch(target Text, done Text, log Text) Number slow
+	staged = Intermediates.Target(output, true, "")
+	Launch(source, done, log) is Error then ParallelTests(logger) else ParallelTests(logger, source, output, done, log, staged)
+Launch(source Text, done Text, log Text) Number slow
 	ParallelTests(Logger).Launch("obj/output/Missing.strict", "obj/output/Missing.done", "obj/output/Missing.log") is not Error
 	slot = Process.Variable("STRICT_SLOT")
 	testSlot = (slot is "" then "0" else slot) + "_test"
 	quotedExe = "\"" + Process.Current.executable + "\""
 	if Process.OperatingSystem is "Windows"
-		args = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot + "&& " + quotedExe + " test \"" + target + "\" unit > \"" + log + "\" 2>&1 & call echo %ERRORLEVEL% > \"" + done + "\""
+		args = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot + "&& (" + quotedExe + " test \"" + source + "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\")"
 		return Process("cmd").Launch(args)
-	args = "-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + quotedExe + " test \"" + target + "\" unit > \"" + log + "\" 2>&1; echo $? > \"" + done + "\"'"
+	args = "-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + quotedExe + " test \"" + source + "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\"'"
 	Process("sh").Launch(args)
-Finish(builtCode Number) Number slow
+Finish(builtCode Number, isFull = false) Number slow
 	ParallelTests(Logger).Finish(0) is 0
 	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.Finish(0) is 0
 	if IsActive is false
@@ -44,19 +44,29 @@ Finish(builtCode Number) Number slow
 	output = File(logPath).Exists then File(logPath).ReadText else ""
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
-	if testCode is not 0
-		ignore(Restore)
-		if output is not ""
+	if testCode is not 0 or builtCode is not 0
+		ignore(Discard)
+		if testCode is not 0 and output is not ""
 			logger.Log(output.Trim)
-		return testCode
-	builtCode
-Restore Number slow
-	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.exe").Write("x".Bytes) is not Error
-	probe.Restore is 0 and File("obj/output/ParallelTests.exe").Exists is false
-	if exe is ""
+		return testCode is not 0 then testCode else builtCode
+	Promote(isFull)
+Promote(isFull Boolean) Number slow
+	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
+	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists
+	if target is "" or File(target).Exists is false or target is exe
 		return 0
-	if oldBytes.Length > 0
-		ignore(File(exe).Write(oldBytes))
-	else
-		ignore(File(exe).Delete)
+	if File(exe).Exists is false
+		ignore(File(target).Rename(exe))
+		pdb = Path(target).RemoveExtension.text + ".pdb"
+		if File(pdb).Exists
+			ignore(File(pdb).Rename(Path(exe).RemoveExtension.text + ".pdb"))
+		return 0
+	problem = LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull))
+	problem is "" then 0 else 1
+Discard Number slow
+	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
+	probe.Discard is 0 and File("obj/output/ParallelTests.new.exe").Exists is false
+	if target is not ""
+		ignore(File(target).Delete)
+		ignore(File(Path(target).RemoveExtension.text + ".pdb").Delete)
 	0
