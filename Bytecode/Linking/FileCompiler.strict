@@ -44,7 +44,7 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	if known.Length is 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	before = Process.Elapsed
-	inference = InferenceDisk(root).Load(files)
+	inference = Inferred.types.names.Length is files.Length then Inferred else InferenceDisk(root).Load(files)
 	Phases.Report("Frontend / type inference", before)
 	checked = BinarySources(files).Stamped
 	knownTypes = isSaving then LinkCache(root).At(files, checked.stamps, noTypes, false) else noTypes

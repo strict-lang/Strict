@@ -278,7 +278,8 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 	types = isReady then cache.Current(entries) else List(TypeEntry)
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
 	isSeed = Process.Variable(strictStage).StartsWith(seedPrefix)
-	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked)
+	kept = inferred.Result.folder is not "" then inferred.Result.joined else TypeInference.NoInference
+	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked, Inferred = kept)
 	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
 Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
