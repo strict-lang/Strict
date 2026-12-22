@@ -32,13 +32,16 @@ Emit(texts List(EmitFunction)) Texts slow
 	started = Process.Elapsed
 	keys = Keys(texts)
 	module = EmitModule(module, memory = module.memory.Remember(keysText, Text.Combine(keys, "\n")))
-	stored = Load(module.Cached)
+	stored = Load(module.Cached, keys)
 	emitted = Reuse(texts, keys, stored, started)
 	if emitted is Error
 		File(module.Cached).Delete
 		module.Store(module.Cached, Dictionary(Text, Text))
 		return emitted
-	module.Store(module.Cached, EmissionFile(module.Cached).Save(keys, emitted, stored))
+	saved = keys.Length > 64 then EmissionFile(module.Cached).SaveParts(
+		keys, emitted, stored
+	) else EmissionFile(module.Cached).Save(keys, emitted, stored)
+	module.Store(module.Cached, saved)
 	emitted
 Device(all List(EmitFunction)) Text slow
 	Counting.Device(EmitModule.Counters.Functions) is ""
@@ -94,13 +97,15 @@ Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 			mismatch = mismatch is "" then value.Symbol + value.Variant else mismatch
 		result.Add(fresh)
 	mismatch is "" then result else Error(mismatchPrefix + mismatch)
-Load(path Text) Dictionary(Text, Text) slow
+Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(gpuExtension)
 	if isGpu and module.memory.HasGpu(path)
 		return module.memory.device.Table
 	if isGpu is false and module.memory.HasFile(path)
 		return module.memory.files.Table
-	parsed = WholeFile(path).IsFresh then Parse(File(path).ReadText) else Dictionary(Text, Text)
+	parsed = isGpu is false and keys.Length > 64 then EmissionFile(path).LoadParts(keys) else (
+		WholeFile(path).IsFresh then Parse(File(path).ReadText) else Dictionary(Text, Text)
+	)
 	module.Store(path, parsed)
 	parsed
 Parse(text Text) Dictionary(Text, Text)

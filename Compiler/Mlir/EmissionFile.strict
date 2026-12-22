@@ -4,6 +4,11 @@ constant Pair = EmissionCache.Separator + EmissionFile.Mark("a", "x") + "\nx" + 
 constant added = EmissionCache.Separator + EmissionFile.Mark("c", "z") + "\nz" + EmissionCache.Separator
 constant trailingLf = "a\nb\n"
 constant crlfSample = "a\r\nb"
+constant partsSuffix = ".parts"
+constant emittedExt = ".emitted"
+constant brokenDir = "obj/output/Keyed/Broken.emitted"
+constant sampleKey = "Hud_Scale_0|a"
+constant goodBody = "good"
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
@@ -110,3 +115,63 @@ Endings(lf Text, crlf Text) Boolean slow
 	crlfFile.Write("c\nd")
 	crlfFile.Append("\ne")
 	lfFile.ReadBytes is "a\nb\nc".Bytes and crlfFile.ReadBytes is "c\r\nd\r\ne".Bytes
+Bucket(key Text) Number
+	EmissionFile.Bucket("Hud_Scale_0|abc") >= 0
+	bar = key.IndexOf("|")
+	sym = bar > 0 then key.Substring(0, bar) else key
+	under = sym.IndexOf("_")
+	HashCode(under > 0 then sym.Substring(0, under) else sym).Absolute % 128
+LoadParts(keys Texts) Dictionary(Text, Text) slow
+	Written.LoadParts(List(Text) + sampleKey).Length >= 0
+	Written.IsBrokenPartRejected
+	mutable seen = Dictionary(Number, Boolean)
+	mutable result = Dictionary(Text, Text)
+	for keys
+		bucket = Bucket(value)
+		if bucket is not in seen
+			seen(bucket) = true
+			for ParsePart(path + partsSuffix + "/" + bucket + emittedExt).keysAndValues
+				result(value.Key) = value.Value
+	result
+ParsePart(part Text) Dictionary(Text, Text) slow
+	File(part).Exists and WholeFile(part).IsFresh then EmissionCache.Counting.Parse(
+		File(part).ReadText
+	) else Dictionary(Text, Text)
+IsBrokenPartRejected Boolean slow
+	part = brokenDir + partsSuffix + "/" + Bucket(sampleKey) + emittedExt
+	ignore(Directory.Create(brokenDir + partsSuffix))
+	half = EmissionCache.Separator + Mark(sampleKey, goodBody) + "\n" + goodBody + EmissionCache.Separator + "half_written"
+	ignore(File(part).Write(half))
+	loaded = EmissionFile(brokenDir).LoadParts(List(Text) + sampleKey)
+	corrupt = EmissionCache.Separator + Mark(sampleKey, goodBody) + "\nbad" + EmissionCache.Separator
+	ignore(File(part).Write(corrupt))
+	loaded(sampleKey) is goodBody and EmissionFile(brokenDir).LoadParts(List(Text) + sampleKey).Length is 0
+SaveParts(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	Written.SaveParts((sampleKey, "Hud_Draw_0|b"), ("x", "y"), Dictionary(Text, Text)).Length is 2
+	ignore(Directory.Create(path + partsSuffix))
+	mutable dirty = Dictionary(Number, Boolean)
+	for keys
+		if value is not in stored
+			dirty(Bucket(value)) = true
+	mutable updated = stored
+	for dirty
+		updated = SaveBucket(value.Key, keys, emitted, updated)
+	updated
+SaveBucket(bucket Number, keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	mutable bKeys = List(Mutable(Text))
+	mutable bEmitted = List(Mutable(Text))
+	mutable bStored = Dictionary(Text, Text)
+	for keys
+		if Bucket(value) is bucket
+			bKeys.Add(value)
+			bEmitted.Add(emitted(index))
+			if value is in stored
+				bStored(value) = stored(value)
+	MergeSaved(stored, EmissionFile(path + partsSuffix + "/" + bucket + emittedExt).Save(bKeys, bEmitted, bStored))
+MergeSaved(stored Dictionary(Text, Text), saved Dictionary(Text, Text)) Dictionary(Text, Text)
+	EmissionFile.MergeSaved(Dictionary(("a", "1")), Dictionary(("b", "2"))).Length is 2
+	EmissionFile.MergeSaved(Dictionary(("a", "1")), Dictionary(Text, Text)).Length is 1
+	mutable updated = stored
+	for saved.keysAndValues
+		updated(value.Key) = value.Value
+	updated
