@@ -7,6 +7,9 @@ constant Adding = LinkStamp("obj/output/Added", Toolchain(Platform.Current, ".",
 constant addedExe = "obj/output/Added.exe"
 constant Empty = "module {\n}"
 constant mlirExtension = ".mlir"
+constant stampExtension = ".mlir.stamp"
+constant keptLimit = 65536
+constant stageThree = "Strict.stage3"
 constant cpuExtension = ".cpu"
 constant sliceCount = 16
 constant firstStep = 131
@@ -43,14 +46,18 @@ IsCurrent(mlir Text) Boolean
 	Self.Record(Empty) is not Error
 	File(Self.tools.Executable(Self.base)).Write("exe") is not Error
 	Self.IsCurrent(Empty) is false
-	inputs = (base + mlirExtension, Process.Current.executable, Release(base).Icon)
-	previous = File(base + mlirExtension)
+	isDigested = mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
+	stampPath = base + (isDigested then stampExtension else mlirExtension)
+	inputs = (stampPath, Process.Current.executable, Release(base).Icon)
+	previous = File(stampPath)
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
 	isSelf = Path(base).FileName.text is strictName
 	if isSelf or isOtherCpu or previous.Exists is false or IsLinked(tools.Executable(base), inputs) is false
 		return false
 	if LinkManifest(base, tools).IsCurrent(tools.Executable(base), inputs) is false
 		return false
+	if isDigested
+		return previous.ReadText is Digest(mlir)
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
 IsLinked(executable Text, inputs Texts) Boolean slow
 	Adding.IsLinked("./Compiler/strict.h", List(Text)) is false
@@ -65,8 +72,12 @@ IsLinked(executable Text, inputs Texts) Boolean slow
 	sources.IsCurrent(executable, inputs + objects)
 Record(mlir Text)
 	source = File(base + mlirExtension)
-	isKept = IsKept(mlir.Length)
-	isKept then source.Write(mlir) else source.Delete
+	if mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
+		File(base + stampExtension).Write(Digest(mlir))
+		source.Delete
+	else
+		isKept = IsKept(mlir.Length)
+		isKept then source.Write(mlir) else source.Delete
 	File(base + cpuExtension).Write(tools.cpu)
 IsKept(length Number) Boolean
 	Released.IsKept(unkeptLength)

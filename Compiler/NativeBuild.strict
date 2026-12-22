@@ -31,6 +31,7 @@ constant closeBrace = "\n}"
 constant obj = "/obj/"
 constant emittedExtension = ".emitted"
 constant strictStage = "STRICT_STAGE"
+constant stampExtension = ".mlir.stamp"
 Folder(isClean = false) NativeFolder
 	NativeBuild(gated = Logged).Folder.gated is Logged
 	NativeBuild(selection = "A").Folder.selection is "A"
@@ -192,7 +193,11 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	if result.StartsWith(builtText) and isAndroid is false and tuned.isWeb is false
 		LinkManifest(base, tuned).Record(
 			tuned.Executable(base),
-			(base + mlirExtension, Process.Current.executable, Release(base).Icon)
+			(
+				File(base + stampExtension).Exists then base + stampExtension else base + mlirExtension,
+				Process.Current.executable,
+				Release(base).Icon
+			)
 		)
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
