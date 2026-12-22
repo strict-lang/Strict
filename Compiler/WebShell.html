@@ -151,13 +151,12 @@
 		onExit: code => code ? failed(problem || "Exited with code " + code) : shown()
 	};
 	fullscreen.onclick = () => canvas.requestFullscreen();
-	const afterFrames = (count, action) => count ? requestAnimationFrame(() => afterFrames(count - 1, action)) : action();
 	const mouse = (type, touch) => canvas.dispatchEvent(new MouseEvent(type, { clientX: touch.clientX, clientY: touch.clientY,
 		bubbles: true, button: 0, buttons: type === "mouseup" ? 0 : 1 }));
 	const touched = (type, handle) => canvas.addEventListener(type, event => { event.preventDefault(); handle(event.changedTouches[0]); }, { passive: false });
 	touched("touchstart", touch => { mouse("mousemove", touch); mouse("mousedown", touch); });
 	touched("touchmove", touch => mouse("mousemove", touch));
-	touched("touchend", touch => afterFrames(2, () => mouse("mouseup", touch)));
+	touched("touchend", touch => mouse("mouseup", touch));
 	touched("touchcancel", touch => mouse("mouseup", touch));
 	window.addEventListener("keydown", event => {
 		if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)) event.preventDefault();
