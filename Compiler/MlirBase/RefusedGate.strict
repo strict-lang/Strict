@@ -29,13 +29,9 @@ Blocked Text
 	if sources is "" or marker.Exists is false or marker.ReadText is not sources
 		return ""
 	target + " has the sources strict build full refused, " + executable + " stays until strict build full passes"
-Forbid(stage Text, bootstrap Text) Text slow
-	File(Probe.executable).Write("old") is not Error and Probe.Forbid("0", "").Length > 0
-	Probe.Forbid("", "1").Length > 0
-	Probe.Forbid("", "") is "" and Probe.Forbid("2", "") is ""
-	RefusedGate("obj/output/Missing/strict.exe", "obj/output/Missing/strict.new.exe").Forbid("0", "1") is ""
-	RefusedGate("obj/output/Refusing/app.exe", Probe.target).Forbid("0", "") is ""
+Ungated Text slow
+	File(Probe.executable).Write("old") is not Error and Probe.Ungated.Length > 0
+	RefusedGate("obj/output/Missing/strict.exe", "obj/output/Missing/strict.new.exe").Ungated is ""
+	RefusedGate("obj/output/Refusing/app.exe", Probe.target).Ungated is ""
 	isNamed = Path(executable).FileName.RemoveExtension.text is "strict" and File(executable).Exists
-	if isNamed is false or stage is not "0" and bootstrap is not "1"
-		return ""
-	target + " skipped the gate (STRICT_STAGE=0 or STRICT_BOOTSTRAP=1), " + executable + " stays until strict build full"
+	isNamed then target + " is kept, only strict build full replaces " + executable else ""

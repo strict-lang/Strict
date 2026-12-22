@@ -24,7 +24,6 @@ constant check = "check "
 constant strictServer0 = "STRICT_SERVER=0 "
 constant exeExtension = ".exe"
 constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + ToolRunner.Pool
-constant strictStage = "STRICT_STAGE"
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
 	File("obj/output/Released.x86-64-v3-1.mlir").Write("module {\n}") is not Error
@@ -95,9 +94,10 @@ Refuse(executable Text, target Text, isFull = false) Text
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("no") is "no"
 	Intermediates.Refuse(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Length > 0
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
+	File(RefusedGate.Probe.executable).Write("old") is not Error
+	Intermediates.Refuse(RefusedGate.Probe.executable, Process.Find(strict).executable).Length > 0
 	gate = RefusedGate(executable, target)
-	skipped = gate.Forbid(Process.Variable(strictStage), Process.Variable("STRICT_BOOTSTRAP"))
-	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
+	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + gate.Ungated)
 	if unrunnable is not "" or isFull is false or Path(executable).FileName.RemoveExtension.text is not strict
 		return unrunnable
 	refusal = gate.Keep(GateChecks(target, executable, true).Overlap(Changes(executable)))

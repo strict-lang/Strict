@@ -244,7 +244,10 @@ rem every cache is cold after the seed, its checks take longer than the usual 60
 set "STRICT_DEADLINE=0"
 rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
 set "STRICT_SERVER=0"
-.\strict.stageseed.exe build Compiler/Strict.strict || goto :failed
+rem only strict build full replaces an existing strict.exe, a first bootstrap has none
+set "FULL=full"
+if defined STRICT_BOOTSTRAP set "FULL="
+.\strict.stageseed.exe build Compiler/Strict.strict %FULL% || goto :failed
 .\strict.stageseed.exe stop >nul 2>&1
 rem stop returns before the server has ended, Windows refuses to delete a running executable
 for /l %%N in (1,1,20) do if exist strict.stageseed.exe (del strict.stageseed.exe 2>nul & if exist strict.stageseed.exe ping -n 2 127.0.0.1 >nul)

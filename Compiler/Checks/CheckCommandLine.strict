@@ -104,7 +104,7 @@ CheckPulled(repo Text) Text slow
 	File(".git/logs/HEAD").Append("a b x <y> " + Time.Now.Ceiling + " +0100\tpull: Fast-forward\n")
 	pulled = CheckTests.RunTests(testDirty, CheckTests.Alone, exe)
 	Directory.Change(home)
-	if "strict build strict updates it" is not in committed.Output or "rebuilding" is in committed.Output
+	if "strict build full updates it" is not in committed.Output or "rebuilding" is in committed.Output
 		return "CommitRebuiltStrict: a local commit has to print one line and rebuild nothing: " + committed.Output
 	"older than Strict sources, rebuilding" is in pulled.Output then "" else "PullRebuiltNothing: " + pulled.Output
 Place(repo Text, tool Text) Text
