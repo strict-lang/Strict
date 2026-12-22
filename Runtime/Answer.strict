@@ -12,6 +12,8 @@ has signatures Texts
 has mentions = Dictionary(Text, Texts)
 has signs = Dictionary(Text, Text)
 has trial TrialMachine = TrialMachine.None
+has isServed = false
+has pending = PendingStore.Empty
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Pair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))

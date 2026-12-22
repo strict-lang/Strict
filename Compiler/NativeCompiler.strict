@@ -98,7 +98,8 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		seedTypes = answer.Types,
 		seedSignatures = answer.signatures,
 		sourceStamps = answer.stamps,
-		trial = answer.trial
+		trial = answer.trial,
+		isDeferring = answer.isServed
 	)
 	gate = isClean then Answer.Empty else (
 		isFile then (
@@ -113,7 +114,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	mutable builder = isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	cached = builder.cached
-	answer = builder.answer
+	answer = Answer(builder.answer, pending = gate.pending)
 	delivered = builder.delivered
 	builder.tested
 IsRefused(rest Texts) Boolean native

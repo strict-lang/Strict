@@ -82,7 +82,8 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
-	cache.Keep(key, Answer(stamped, folder = key), isStopping or isAnswered is false)
+	stamped.pending.Save
+	cache.Keep(key, Answer(stamped, folder = key, pending = PendingStore.Empty), isStopping or isAnswered is false)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
 	arguments = resident.Arguments(request)
 	home = Directory.Current
@@ -93,7 +94,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
 	kept = isCode is false and arguments.Length > 0 and arguments(0) is in (build, test) then last.Keep(folder) else last
-	answer = Log(CommandLimit(arguments).Armed, kept)
+	answer = Log(CommandLimit(arguments).Armed, Answer(kept, isServed = true))
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")
 	Socket.Output(0)

@@ -15,6 +15,7 @@ has seedSignatures Texts
 has judged = 0
 has vault = LinkVault.Empty
 has isPrechecked = false
+has isDeferring = false
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant adderFiles = SourceFiles(".").Of(Adder.source)
 constant unstamped = BinarySources(List(Text))
@@ -199,11 +200,15 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
-	if tested.code is 0 and IsEdited(path) is false
+	isDeferred = isDeferring and tested.code is 0 and IsEdited(path) is false and selection is ""
+	if tested.code is 0 and IsEdited(path) is false and isDeferred is false
 		Record(path, isTested then SlowTests.Unit(path) else "", linked, checkedTimes)
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
 	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, types) else 0
-	Judge(Answer(tested, code = tested.code + survived, files = files), linked, path, begun)
+	pending = isDeferred then PendingStore(
+		BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes
+	) else PendingStore.Empty
+	Judge(Answer(tested, code = tested.code + survived, files = files, pending = pending), linked, path, begun)
 Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	Execute.Judge(Answer.Character, LinkRound.Greeting, "Missing.strict", 0).Types is LinkRound.Greeting.entries
 	Phases.Report("Verified " + path, begun)

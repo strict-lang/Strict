@@ -1,7 +1,7 @@
 constant largeMachineBytes = 32000000000
 constant largeMachineFloor = 20000000000
-constant largeLimit = 8
-constant smallLimit = 2
+constant largeLimit = 12
+constant smallLimit = 4
 MemoryFloor(total Number) Number
 	ResidentBudget.MemoryFloor(137438953472) is largeMachineFloor
 	ResidentBudget.MemoryFloor(17179869184) is 4294967296
@@ -20,7 +20,8 @@ Trim(cache AnswerCache, available = GpuMemory.HostAvailable, total = GpuMemory.H
 	constant two = AnswerCache((Answer.Character, Answer.Empty))
 	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.Length is 0
 	ResidentBudget.Trim(two, 25000000000, 137438953472).entries.Length is 2
-	ResidentBudget.Trim(AnswerCache((Answer.Character, Answer.Empty, Answer.Character)), 8000000000, 17179869184).entries.Length is 2
+	constant five = AnswerCache((Answer.Character, Answer.Empty, Answer.Character, Answer.Empty, Answer.Character))
+	ResidentBudget.Trim(five, 8000000000, 17179869184).entries.Length is 4
 	if IsLowMemory(available, total)
 		return AnswerCache(List(Answer), cache.IsDone)
 	limit = MaxEntries(total)
