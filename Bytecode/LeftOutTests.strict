@@ -1,21 +1,28 @@
 has codegen TestCodegen
+constant Slowed = TestCodegen(TypeCodegen("Strict/Slowed", ("Load Number slow", "\tLoad is 1", "\t1"), TypeCodegen.NoTypes, List(Text)))
+constant comma = ","
+constant nativeText = "native"
 Add(block CodeBlock) CodeBlock
 	LeftOutTests(TestCodegen(TestCodegen.Inner)).Add(TestCodegen.Counter).instructions.Last.texts(1) is "Skip"
+	LeftOutTests(Slowed).Add(TestCodegen.Counter).instructions.Last.texts(1) is "Skip"
 	LeftOutTests(TestCodegen.Even).Add(TestCodegen.Counter) is TestCodegen.Counter
 	TestCodegen(TestCodegen.Inner).Tests.First.instructions(2).texts(1) is "Skip"
-	count = Count(block)
-	if count is 0
+	internal = Count(block)
+	slow = Count(block, true)
+	if internal is 0 and slow is 0
 		return block
-	named = block.Load(InstructionEntry.LoadText(block.register, count to Text))
+	text = slow is 0 then internal to Text else internal + comma + slow
+	named = block.Load(InstructionEntry.LoadText(block.register, text))
 	constant signature = ("Strict/Runtime/Core/TestBudget", "Skip", "Strict/Number", "tests")
 	named.Load(InstructionEntry.Invoke(named.register, signature, List(Number) + named.Result, -1))
-Count(block CodeBlock) Number
+Count(block CodeBlock, isSlow = false) Number
 	LeftOutTests(TestCodegen(TestCodegen.Inner)).Count(TestCodegen.Counter) is 1
 	LeftOutTests(TestCodegen.Inward).Count(TestCodegen.Counter) is 0
+	LeftOutTests(Slowed).Count(TestCodegen.Counter, true) is 1
 	generator = codegen.types.Generator
 	mutable count = 0
 	for codegen.types.lines
-		if generator.target.shape.IsMethodHeader(value) and IsLeftOut(value)
+		if generator.target.shape.IsMethodHeader(value) and (isSlow then IsSlowLeftOut(value) else IsLeftOut(value))
 			count = count + TestLines(generator).Tests(BodyParser(codegen.types.lines).Method(index + 1), block).Length
 	count
 IsLeftOut(line Text) Boolean
@@ -24,20 +31,37 @@ IsLeftOut(line Text) Boolean
 	LeftOutTests(TestCodegen.Even).IsLeftOut("IsEven Boolean") is false
 	header = HeaderTokens(Tokenizer(line).Tokens)
 	isPlain = codegen.selection is in ("", TestCodegen.Fast) and header.ReturnsSlow is false
-	isPlain and header.tokens.Last is not "native" and TypeSource.IsInternal(codegen.types.fullName)
+	isPlain and header.tokens.Last is not nativeText and TypeSource.IsInternal(codegen.types.fullName)
+IsSlowLeftOut(line Text) Boolean
+	LeftOutTests(TestCodegen.Even).IsSlowLeftOut("Loaded Numbers slow")
+	LeftOutTests(TestCodegen.Inward).IsSlowLeftOut("Loaded Numbers slow")
+	LeftOutTests(TestCodegen(TestCodegen.Even.types, false, "*")).IsSlowLeftOut("Loaded Numbers slow") is false
+	header = HeaderTokens(Tokenizer(line).Tokens)
+	isFast = codegen.selection is in ("", TestCodegen.Unmarked, TestCodegen.Fast)
+	isFast and header.ReturnsSlow and header.tokens.Last is not nativeText
 LeftOut(path Text, skipped Number, tests = Number.NotFound) Text
 	LeftOutTests.LeftOut("A.strict", 3) is "3 internal tests not run in A.strict, strict test A.strict unit runs them"
 	LeftOutTests.LeftOut("A.strict", 1).StartsWith("1 internal test not run") and LeftOutTests.LeftOut("A.strict", 0) is ""
 	LeftOutTests.LeftOut("Compiler/A.strict", 0, 0) is "No unit tests in Compiler/A.strict"
 	LeftOutTests.LeftOut("A.strict", 0, 0) is "No unit tests in A.strict"
 	LeftOutTests.LeftOut("Compiler/A.strict", 0, 2) is ""
-	if skipped is 0
+	LeftOutTests.LeftOut("A.strict", TestCodegen.SlowStep, 2) is ""
+	internal = skipped % TestCodegen.SlowStep
+	if internal is 0
 		return tests is 0 then "No unit tests in " + path else ""
-	counted = skipped + " internal test" + (skipped is 1 then "" else "s")
+	counted = internal + " internal test" + (internal is 1 then "" else "s")
 	counted + " not run in " + path + ", strict test " + path + " unit runs them"
+SlowLabel(skipped Number) Text
+	LeftOutTests.SlowLabel(0) is ""
+	LeftOutTests.SlowLabel(1) is ""
+	LeftOutTests.SlowLabel(TestCodegen.SlowStep) is ", 1 test of slow methods skipped"
+	LeftOutTests.SlowLabel(TestCodegen.SlowStep * 2 + 3) is ", 2 tests of slow methods skipped"
+	slow = (skipped / TestCodegen.SlowStep).Floor
+	slow is 0 then "" else comma + " " + slow + " test" + (slow is 1 then "" else "s") + " of slow methods skipped"
 Find(types List(TypeEntry)) Number
 	LeftOutTests.Find(List(TypeEntry)) is 0 and LeftOutTests.Find(List(TypeEntry) + TypeEntry.HelloLogger) is 0
 	LeftOutTests.Find(List(TypeEntry) + TestCodegen(TestCodegen.Inner).Entry) is 1
+	LeftOutTests.Find(List(TypeEntry) + Slowed.Entry) is TestCodegen.SlowStep
 	if types.Length is 0
 		return 0
 	for types.First.methods
@@ -49,5 +73,9 @@ Skips(instructions List(InstructionEntry)) Number
 	for instructions
 		isSkip = value.kind is InstructionType.Invoke and value.texts(1) is "Skip"
 		if index > 0 and isSkip and value.texts(0).EndsWith("/TestBudget")
-			return instructions(index - 1).texts(0) to Number
+			return Parse(instructions(index - 1).texts(0))
 	0
+Parse(text Text) Number
+	LeftOutTests.Parse("3") is 3 and LeftOutTests.Parse("2,3") is 2 + 3 * TestCodegen.SlowStep
+	parts = text.Split(comma)
+	parts.Length is 2 then parts(0) to Number + parts(1) to Number * TestCodegen.SlowStep else text to Number
