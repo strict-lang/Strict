@@ -1,7 +1,8 @@
 const fs = require("fs"), vm = require("vm"), assert = require("assert"), path = require("path");
 const html = fs.readFileSync(process.argv[2], "utf8"), folder = path.dirname(process.argv[2]);
 const early = "Content/early.txt", missing = () => new Response("no", { status: 404 });
-const printed = [], fetched = [], logged = [], elements = {}, broken = { [early]: [missing], "Content/gone.txt": [missing] };
+const printed = [], fetched = [], logged = [], elements = {}, broken = { [early]: [missing], "Content/gone.txt": [missing],
+	"Content/now.txt": Array(3).fill(() => { throw new TypeError("Failed to fetch"); }) };
 const element = id => elements[id] ??= { id, style: {}, classList: { toggle() {} }, addEventListener() {}, focus() {}, click() {}, remove() {}, getContext: () => null };
 const until = async (isDone, what) => {
 	for (let tries = 0; !isDone(); tries++) {
@@ -69,7 +70,7 @@ const asked = async Module => {
 	sandbox.Module.waitsForFirstFrame = true;
 	vm.runInContext(fs.readFileSync(process.argv[2].replace(/html$/, "js"), "utf8"), sandbox);
 	if (sandbox.Module.strictAskedFiles) broken["Content/never.jpg"] = [() => new Promise(() => {})];
-	await until(() => printed.length, "output");
+	await until(() => printed.length > logged.length, "output");
 	if (process.argv[3]) await until(() => element("status").textContent.includes(process.argv[3]), process.argv[3] + " on the page");
 	else if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
 	else if (sandbox.Module.strictAskedFiles) await asked(sandbox.Module);

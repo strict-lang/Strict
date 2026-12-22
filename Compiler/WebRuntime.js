@@ -402,8 +402,8 @@ addToLibrary({
 				throw new Error('the server answered ' + response.status);
 			return response;
 		},
-		load: (path) => strictContent.request(path).then((response) => strictContent.answered(response).arrayBuffer())
-			.then((buffer) => strictContent.store(path, buffer)).catch((error) => strictContent.lose(path, error)),
+		load: (path) => strictContent.retry(path).then((buffer) => strictContent.store(path, buffer))
+			.catch((error) => strictContent.lose(path, error)),
 		// three tries, only one when the server does not have the file; a try ends after 30 seconds without any data
 		retry: async (path) => {
 			for (let tried = 1; ; tried++) {
@@ -446,11 +446,10 @@ addToLibrary({
 				const path = urgent.shift() || (isNext ? strictContent.take(pending.keys().next().value) : '');
 				if (!path)
 					return;
-				strictContent.retry(path).then((buffer) => strictContent.store(path, buffer))
-					.catch((error) => strictContent.lose(path, error)).finally(() => {
-						loading.delete(PATH_FS.resolve(path));
-						strictContent.hurry();
-					});
+				strictContent.load(path).finally(() => {
+					loading.delete(PATH_FS.resolve(path));
+					strictContent.hurry();
+				});
 			}
 		},
 		ask: (path) => {
