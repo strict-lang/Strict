@@ -1,0 +1,27 @@
+constant largeMachineBytes = 32000000000
+constant largeMachineFloor = 20000000000
+constant largeLimit = 8
+constant smallLimit = 2
+MemoryFloor(total Number) Number
+	ResidentBudget.MemoryFloor(137438953472) is largeMachineFloor
+	ResidentBudget.MemoryFloor(17179869184) is 4294967296
+	total > largeMachineBytes then largeMachineFloor else (total / 4).Floor
+IsLowMemory(available = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) Boolean
+	ResidentBudget.IsLowMemory(19000000000, 137438953472)
+	ResidentBudget.IsLowMemory(25000000000, 137438953472) is false
+	ResidentBudget.IsLowMemory(3000000000, 17179869184)
+	ResidentBudget.IsLowMemory(5000000000, 17179869184) is false
+	available > 0 and total > 0 and available < MemoryFloor(total)
+MaxEntries(total = GpuMemory.HostTotal) Number
+	ResidentBudget.MaxEntries(137438953472) is largeLimit
+	ResidentBudget.MaxEntries(17179869184) is smallLimit
+	total > largeMachineBytes then largeLimit else smallLimit
+Trim(cache AnswerCache, available = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) AnswerCache
+	constant two = AnswerCache((Answer.Character, Answer.Empty))
+	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.Length is 0
+	ResidentBudget.Trim(two, 25000000000, 137438953472).entries.Length is 2
+	ResidentBudget.Trim(AnswerCache((Answer.Character, Answer.Empty, Answer.Character)), 8000000000, 17179869184).entries.Length is 2
+	if IsLowMemory(available, total)
+		return AnswerCache(List(Answer), cache.IsDone)
+	limit = MaxEntries(total)
+	cache.entries.Length > limit then AnswerCache(cache.entries.Slice(0, limit), cache.IsDone) else cache
