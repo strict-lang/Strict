@@ -1,0 +1,145 @@
+has logger
+constant serverVar = "STRICT_SERVER"
+constant slotVar = "STRICT_SLOT"
+constant exeExt = Process.OperatingSystem is "Windows" then ".exe" else ""
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant basePanel = ("has width = 10", "Draw Text", "\t\"P:\" + (width to Text)")
+constant baseScore = ("has points = 1", "constant Scale = 2", "Add(delta = 1) Number", "\t(points + delta) * Scale")
+constant baseMain = (
+	"has logger",
+	"Run Number",
+	"\tlogger.Log(Ui/Panel.Draw + \" \" + (Logic/Score(3).Add to Text))",
+	"\t0"
+)
+constant bonusFile = ("Value Number", "\t7")
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	problem = Check
+	if problem is not ""
+		return Error(problem)
+	logger.Log("CheckIncremental passed: 20 edits matched fresh builds using " + tool)
+	0
+Check Text slow
+	home = Directory.Current
+	savedServer = Process.Variable(serverVar)
+	savedSlot = Process.Variable(slotVar)
+	work = Directory.Temporary + "/IncCheck_" + 1000000.Random.Floor
+	fresh = Directory.Temporary + "/IncFresh_" + 1000000.Random.Floor
+	problem = RunAll(work, fresh)
+	Process.ChangeVariable(serverVar, savedServer)
+	Process.ChangeVariable(slotVar, savedSlot)
+	Directory.Change(home)
+	Directory.Delete(work)
+	Directory.Delete(fresh)
+	problem
+RunAll(work Text, fresh Text) Text slow
+	Seed(work)
+	Process.ChangeVariable(slotVar, "97")
+	Process.ChangeVariable(serverVar, "1")
+	for Range(0, 20)
+		Apply(work, value)
+		mismatch = Compare(work, fresh, value)
+		if mismatch is not ""
+			return "step " + (value to Text) + ": " + mismatch
+	""
+Seed(folder Text) slow
+	Directory.Delete(folder)
+	Directory.Create(folder + "/Ui")
+	Directory.Create(folder + "/Logic")
+	File(folder + "/Ui/Panel.strict").Write(Text.Combine(basePanel, "\n"))
+	File(folder + "/Logic/Score.strict").Write(Text.Combine(baseScore, "\n"))
+	File(folder + "/Main.strict").Write(Text.Combine(baseMain, "\n"))
+Apply(folder Text, step Number) slow
+	if step < 6
+		ApplyScoreA(folder, step)
+	else if step < 10
+		ApplyScoreB(folder, step)
+	else if step < 15
+		ApplyLateA(folder, step)
+	else
+		ApplyLateB(folder, step)
+ApplyScoreA(folder Text, step Number) slow
+	score = folder + "/Logic/Score.strict"
+	text = Text.Combine(baseScore, "\n")
+	if step is 1
+		File(score).Write(text.Replace("* Scale", "* Scale + 5"))
+	else if step is 2
+		WriteScore(score, "has extra = 4", "(points + delta + extra) * Scale")
+	else if step is 3
+		File(score).Write(text)
+	else if step is 4
+		File(score).Write(text.Replace("delta = 1", "delta = 3"))
+	else if step is 5
+		File(score).Write(text.Replace("Scale = 2", "Scale = 5"))
+ApplyScoreB(folder Text, step Number) slow
+	score = folder + "/Logic/Score.strict"
+	main = folder + "/Main.strict"
+	text = Text.Combine(baseScore, "\n")
+	mainText = Text.Combine(baseMain, "\n")
+	if step is 6
+		File(score).Write(text + "\nDouble Number\n\tpoints * 2")
+	else if step is 7
+		File(score).Write(text.Replace("Add(", "Compute("))
+		File(main).Write(mainText.Replace(".Add ", ".Compute "))
+	else if step is 8
+		File(score).Write(text.Replace(") Number", ") Text").Replace("\t(points + delta) * Scale", "\t((points + delta) * Scale) to Text"))
+		File(main).Write(mainText.Replace("(Logic/Score(3).Add to Text)", "Logic/Score(3).Add"))
+	else if step is 9
+		File(folder + "/Logic/Bonus.strict").Write(Text.Combine(bonusFile, "\n"))
+		File(score).Write(text)
+		File(main).Write(mainText.Replace("Add to Text", "Add + Logic/Bonus.Value to Text"))
+WriteScore(score Text, extra Text, body Text) slow
+	lines = ("has points = 1", extra, "constant Scale = 2", "Add(delta = 1) Number", "\t" + body)
+	File(score).Write(Text.Combine(lines, "\n"))
+ApplyLateA(folder Text, step Number) slow
+	score = folder + "/Logic/Score.strict"
+	panel = folder + "/Ui/Panel.strict"
+	if step is 10
+		File(panel).Write(Text.Combine(basePanel, "\n").Replace("width = 10", "width = 25"))
+	else if step is 11
+		File(folder + "/Logic/Bonus.strict").Delete
+		File(folder + "/Main.strict").Write(Text.Combine(baseMain, "\n"))
+	else if step is 12
+		File(score).Write(Text.Combine(baseScore, "\n").Replace("* Scale", "* Scale + 1"))
+	else if step is 13
+		File(score).Write(Text.Combine(baseScore, "\n").Replace("* Scale", "* UnknownVar"))
+	else if step is 14
+		File(score).Write(Text.Combine(baseScore, "\n"))
+ApplyLateB(folder Text, step Number) slow
+	panel = folder + "/Ui/Panel.strict"
+	main = folder + "/Main.strict"
+	if step is 15
+		File(panel).Write(Text.Combine(basePanel, "\n").Replace("Draw Text", "Draw Number"))
+	else if step is 16
+		File(panel).Write(Text.Combine(basePanel, "\n"))
+	else if step is 17
+		File(panel).Write(Text.Combine(basePanel, "\n").Replace("\"P:\"", "\"UI:\""))
+		File(main).Write(Text.Combine(baseMain, "\n").Replace("\" \"", "\":\""))
+	else if step is 18
+		File(main).Write(Text.Combine(baseMain, "\n").Replace("\":\"", "\"-\""))
+	else if step is 19
+		File(main).Write(Text.Combine(baseMain, "\n"))
+Compare(work Text, fresh Text, step Number) Text slow
+	Directory.Change(work)
+	inc = Process.RunTool(tool, "build Main.strict")
+	CopyClean(work, fresh)
+	Directory.Change(fresh)
+	Process.ChangeVariable(serverVar, "0")
+	raw = Process.RunTool(tool, "build Main.strict")
+	Process.ChangeVariable(serverVar, "1")
+	if (inc.exitCode is 0) is not (raw.exitCode is 0)
+		return "exit mismatch inc=" + (inc.exitCode to Text) + " fresh=" + (raw.exitCode to Text)
+	if inc.exitCode is not 0
+		return ""
+	incRun = Process.RunTool(work + "/obj/Main" + exeExt, "")
+	rawRun = Process.RunTool(fresh + "/obj/Main" + exeExt, "")
+	isSame = incRun.exitCode is rawRun.exitCode and incRun.Output.Trim is rawRun.Output.Trim
+	isSame then "" else "run mismatch inc=[" + incRun.Output.Trim + "] fresh=[" + rawRun.Output.Trim + "]"
+CopyClean(src Text, dst Text) slow
+	Directory.Delete(dst)
+	Directory.Create(dst + "/Ui")
+	Directory.Create(dst + "/Logic")
+	for Directory.Files(src, "*.strict") + Directory.Files(src + "/Ui", "*.strict") + Directory.Files(src + "/Logic", "*.strict")
+		rel = value.Substring(src.Length, value.Length - src.Length)
+		File(dst + rel).Write(File(value).ReadText)
