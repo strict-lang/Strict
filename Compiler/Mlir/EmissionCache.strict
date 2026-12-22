@@ -137,15 +137,15 @@ CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	if isSameShape and module.memory.HasCall("|layouts")
 		mutable loaded = Dictionary(Text, Text)
 		for module.memory.Call("|layouts").Split("\n")
-			tab = value.IndexOf("\t")
-			if tab > 0
-				loaded(value.Substring(0, tab)) = value.Substring(tab + 1)
+			sep = value.IndexOf("=")
+			if sep > 0
+				loaded(value.Substring(0, sep)) = value.Substring(sep + 1)
 		return loaded
 	computed = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
 	if module.memory.notes.shape is not ""
 		mutable lines = List(Mutable(Text))
 		for computed.keysAndValues
-			lines.Add(value.Key + "\t" + value.Value)
+			lines.Add(value.Key + "=" + value.Value)
 		module = EmitModule(module, memory = module.memory.Remember("|layouts", Text.Combine(lines, "\n")))
 	computed
 KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
