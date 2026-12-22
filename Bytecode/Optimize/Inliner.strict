@@ -1,6 +1,8 @@
 has types List(TypeEntry)
 has isSplitting = false
 has typeMap = Dictionary(Text, Number)
+has affected = Dictionary(Text, Boolean)
+has previous = Dictionary(Text, TypeEntry)
 constant MadeError = InstructionEntry.Invoke(0, ("Strict/Error", "from", "Strict/Error"), List(Number), -1)
 constant AnyError = InstructionEntry.LoadAnyError(0)
 constant readTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)
@@ -61,7 +63,12 @@ ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeE
 		updated.Add(value)
 	for source.Length
 		current = updated(index)
-		updated(index) = TypeEntry(current.Name, current.members, Inliner(updated, isSplitting, resolved).Methods(current))
+		isCached = affected.Length > 0 and current.Name is not in affected and current.Name is in previous
+		updated(index) = isCached then previous(current.Name) else TypeEntry(
+			current.Name,
+			current.members,
+			Inliner(updated, isSplitting, resolved).Methods(current)
+		)
 	updated
 Methods(type TypeEntry) List(MethodEntry)
 	Sample.Inlinable(Caller, Calling.instructions(1), InstructionEntry(Kinds(15), "x", 1)).Name is ""

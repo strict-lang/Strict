@@ -1,6 +1,8 @@
 has types List(TypeEntry)
 has base = 0
 has typeMap = Dictionary(Text, Number)
+has affected = Dictionary(Text, Boolean)
+has previous = Dictionary(Text, TypeEntry)
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)
@@ -73,11 +75,14 @@ Split List(TypeEntry)
 	Splitting.Split.First.methods.First.instructions.Length is 20
 	Splitting.Split.First.methods.First.instructions(18).texts is ("lanes3_real")
 	resolved = typeMap.Length is 0 then TypePlace(types).Keys else typeMap
-	skips = LaneSkips(LaneSkips(types), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
+	active = LaneSkips(LaneSkips(types), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
 	calls = LaneCalls(types, typeMap = resolved)
 	for types
-		members = Members(value).Length > 0 then value.members else calls.Divide(value.members)
-		TypeEntry(value.Name, members, StructLanes(types, typeMap = resolved).Methods(value, skips))
+		if affected.Length > 0 and value.Name is not in affected and value.Name is in previous
+			previous(value.Name)
+		else
+			members = Members(value).Length > 0 then value.members else calls.Divide(value.members)
+			TypeEntry(value.Name, members, StructLanes(types, typeMap = resolved).Methods(value, active))
 Methods(type TypeEntry, skips LaneSkips) List(MethodEntry)
 	Sample.Methods(Caller, LaneSkips(Sample.types)).First.instructions(2).texts is ("lanes2_real")
 	nesting = LaneNesting(types, typeMap = typeMap)

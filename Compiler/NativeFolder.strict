@@ -21,7 +21,7 @@ constant prelinked = NativeFolder("**").LinkTypes(
 	prepared = readyHost,
 	ready = Greeting.First
 )
-Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) EmitModule native
+Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text), memory = EmissionMemory.Empty) EmitModule native
 	NativeFolder.Module("Examples/HelloLogger.strict", ".", false, true).entryName is "Run"
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
 	started = Process.Elapsed
@@ -33,7 +33,8 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	linked = isProgram then Program(loaded, path, root, sources) else loaded
 	types = SameNames(linked, isCollected then "" else path).Unique
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
-	inlined = BuildProfile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length))
+	mutable profile = BuildProfile
+	inlined = profile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length), memory.inlined)
 	Phases.Report("Frontend done", started)
 	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files", started)
 	EmitModule(
@@ -42,7 +43,8 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 		counted,
 		paths.Length,
 		platform is Platform.IOS then "strict_main" else "main",
-		platform
+		platform,
+		memory = EmissionMemory(memory, inlined = profile.inlined)
 	)
 TestFolder(path Text, root Text, sources Texts, withTests = true) Answer
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)).Types is Greeting

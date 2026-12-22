@@ -1,0 +1,110 @@
+has raw = Dictionary(Text, TypeEntry)
+has Inlined = Dictionary(Text, TypeEntry)
+has Split = Dictionary(Text, TypeEntry)
+has SkipsKey = ""
+constant Empty = InlinedMemory(Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry))
+constant samplePair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
+constant nextPair = (
+	TypeEntry(TypeEntry.HelloLogger.Name, TypeEntry.HelloLogger.members, List(MethodEntry)),
+	TypeEntry.CharacterEntry
+)
+constant firstSeed = InlinedMemory(MapOf(samplePair), MapOf(samplePair), MapOf(samplePair))
+constant pairOnly = Dictionary(("Strict/Pair", true))
+constant pairShort = Dictionary(("Pair", true))
+constant fieldUse = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (1, 0, -1, -2))
+constant noneText = "None"
+Change(types List(TypeEntry)) Dictionary(Text, Boolean)
+	Empty.Change(samplePair).Length is 2
+	firstSeed.Change(samplePair).Length is 0
+	firstSeed.Change(nextPair).Length is 1
+	mutable result = Dictionary(Text, Boolean)
+	if raw.Length is 0 or types.Length < raw.Length
+		for types
+			result(value.Name) = true
+		return result
+	for types
+		if value.Name is not in raw or value is not raw(value.Name)
+			result(value.Name) = true
+	result
+Affect(types List(TypeEntry), changed Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	firstSeed.Affect(nextPair, firstSeed.Change(nextPair)).Length is 1
+	mutable result = changed
+	mutable shorts = Shorts(changed)
+	for changed.Length > 0 and changed.Length < types.Length then types.Length else 0
+		added = Dependents(types, result, shorts)
+		if added.Length is 0
+			return result
+		for added
+			result(value) = true
+			shorts(TypeEntry.ShortName(value)) = true
+	result
+Dependents(types List(TypeEntry), result Dictionary(Text, Boolean), shorts Dictionary(Text, Boolean)) Texts
+	Empty.Dependents(
+		samplePair,
+		Dictionary(("Strict/Logger", true)),
+		Dictionary(("Logger", true))
+	) is ("HelloLogger")
+	for types
+		if value.Name is not in result and UsesAny(value, result, shorts)
+			value.Name
+Shorts(names Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	"Pair" is in Empty.Shorts(pairOnly)
+	mutable shorts = Dictionary(Text, Boolean)
+	for names
+		shorts(TypeEntry.ShortName(value.Key)) = true
+	shorts
+UsesAny(type TypeEntry, names Dictionary(Text, Boolean), shorts Dictionary(Text, Boolean)) Boolean
+	Empty.UsesAny(TypeEntry.HelloLogger, Dictionary(("Strict/Logger", true)), Dictionary(("Logger", true)))
+	for type.members
+		if IsReferenced(value.typeName, names, shorts)
+			return true
+	for type.methods
+		if IsReferenced(value.declaredType, names, shorts) or UsesInMethod(value, names, shorts)
+			return true
+	false
+UsesInMethod(method MethodEntry, names Dictionary(Text, Boolean), shorts Dictionary(Text, Boolean)) Boolean
+	Empty.UsesInMethod(
+		MethodEntry("Go", List(MemberEntry), noneText, List(InstructionEntry) + fieldUse),
+		pairOnly,
+		pairShort
+	)
+	Empty.UsesInMethod(
+		MethodEntry(
+			"Go",
+			List(MemberEntry) + MemberEntry("p", "Pair", List(InstructionEntry), false),
+			noneText,
+			List(InstructionEntry)
+		),
+		pairOnly,
+		pairShort
+	)
+	for method.parameters
+		if IsReferenced(value.typeName, names, shorts)
+			return true
+	for method.instructions
+		isInvoke = value.kind is InstructionType.Invoke and value.texts.Length > 0
+		isField = value.kind is InstructionType.FieldLoad and value.texts.Length > 1
+		if isInvoke and IsReferenced(value.texts(0), names, shorts) or isField and IsReferenced(value.texts(1), names, shorts)
+			return true
+	false
+IsReferenced(typeName Text, names Dictionary(Text, Boolean), shorts Dictionary(Text, Boolean)) Boolean
+	Empty.IsReferenced("Strict/List(Pair)", pairOnly, pairShort)
+	if typeName is "" or typeName is noneText
+		return false
+	if typeName is in names or typeName is in shorts
+		return true
+	open = typeName.IndexOf("(")
+	base = open > 0 then typeName.Substring(0, open) else typeName
+	if base is in names or TypeEntry.ShortName(base) is in shorts
+		return true
+	open > 0 and TypeEntry.ShortName(typeName.Substring(open + 1, typeName.Length - open - 2)) is in shorts
+MapOf(types List(TypeEntry)) Dictionary(Text, TypeEntry)
+	InlinedMemory.MapOf(samplePair).Length is 2
+	mutable map = Dictionary(Text, TypeEntry)
+	for types
+		map(value.Name) = value
+	map
+Pick(types List(TypeEntry)) List(TypeEntry)
+	firstSeed.Pick(samplePair) is samplePair
+	for types
+		Split(value.Name)

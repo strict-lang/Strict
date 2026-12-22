@@ -54,8 +54,20 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	answer = isCollected then answer else folder.TestFolder(path, root, sources, isProgram is false)
 	if isCollected is false and answer.Types.Length is 0
 		return Error(noTypesCompiled)
-	compiled = NativeFolder(folder, gated = answer.Types).Module(path, root, isCounting, isProgram, Target, sources)
-	module = EmitModule(compiled, Cached = target + emittedExtension, memory = cached.Recalled(target + emittedExtension))
+	compiled = NativeFolder(folder, gated = answer.Types).Module(
+		path,
+		root,
+		isCounting,
+		isProgram,
+		Target,
+		sources,
+		cached
+	)
+	module = EmitModule(
+		compiled,
+		Cached = target + emittedExtension,
+		memory = EmissionMemory(cached.Recalled(target + emittedExtension), inlined = compiled.memory.inlined)
+	)
 	if module.types.Length is 0
 		return Error(noTypesCompiled)
 	program = Emit(base, root)

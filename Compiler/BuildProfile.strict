@@ -1,5 +1,6 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable answer = Answer.Empty
+mutable inlined = InlinedMemory.Empty
 constant stagePkg = "obj/output/StagePkg"
 constant stageSkip = "obj/output/StageSkip"
 constant pkgTools = Toolchain(Platform.Current, stagePkg)
@@ -13,6 +14,8 @@ constant inputsLabel = "Dependency inventory ("
 constant inputsSuffix = " inputs)"
 constant snapshotLabel = "Dependency snapshot"
 constant reusedPrefix = "1 of "
+constant typesLabel = " types)"
+constant ofLabel = " of "
 Reason(cache NativeCache, phase = "Compiler build cache") Text
 	started = Process.Elapsed
 	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable(strictStage)) is not ""
@@ -85,13 +88,48 @@ Runtime(build NativeBuild, program Text, files RuntimeFiles) Text
 		return Error("RuntimeDeclaresTwice " + doubled)
 	Phases.Report("Host runtime assembly", started)
 	text
-Inline(types List(TypeEntry)) List(TypeEntry)
+Inline(types List(TypeEntry), prior = InlinedMemory.Empty) List(TypeEntry)
+	BuildProfile.Inline((StructLanes.Caller, StructLanes.Pair)) is BuildProfile(Answer.Empty).Inline(
+		(StructLanes.Caller, StructLanes.Pair),
+		InlinedMemory(
+			InlinedMemory.MapOf((StructLanes.Caller, StructLanes.Pair)),
+			InlinedMemory.MapOf(Inliner((StructLanes.Caller, StructLanes.Pair), true).Inlined),
+			InlinedMemory.MapOf(StructLanes(Inliner((StructLanes.Caller, StructLanes.Pair), true).Inlined).Split),
+			Text.Combine(LaneSkips(Inliner((StructLanes.Caller, StructLanes.Pair), true).Inlined).lanes, ",")
+		)
+	)
 	started = Process.Elapsed
-	inlined = Inliner(types, true).Inlined
-	Phases.Report("Frontend / inlining", started)
+	changed = prior.Change(types)
+	if changed.Length is 0 and prior.Split.Length > 0 and types.Length is prior.raw.Length
+		Phases.Report("Frontend / inlining (0" + ofLabel + types.Length + typesLabel, started)
+		Phases.Report("Frontend / struct lanes (0" + ofLabel + types.Length + typesLabel, started)
+		inlined = prior
+		return prior.Pick(types)
+	affected = prior.Affect(types, changed)
+	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined).Inlined
+	Phases.Report(
+		"Frontend / inlining (" + (
+			affected.Length > 0 then affected.Length else types.Length
+		) + ofLabel + types.Length + typesLabel,
+		started
+	)
 	before = Process.Elapsed
-	split = StructLanes(inlined).Split
-	Phases.Report("Frontend / struct lanes", before)
+	skips = LaneSkips(LaneSkips(expanded), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
+	key = Text.Combine(skips.lanes + "|" + skips.relevant + "|" + skips.structs + "|" + skips.fields, ",")
+	laneAffected = key is prior.SkipsKey and prior.Split.Length > 0 then affected else Dictionary(Text, Boolean)
+	split = StructLanes(
+		expanded,
+		typeMap = TypePlace(expanded).Keys,
+		affected = laneAffected,
+		previous = prior.Split
+	).Split
+	Phases.Report(
+		"Frontend / struct lanes (" + (
+			laneAffected.Length > 0 then laneAffected.Length else types.Length
+		) + ofLabel + types.Length + typesLabel,
+		before
+	)
+	inlined = InlinedMemory(InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split), key)
 	split
 Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable("STRICT_STAGE"))
 	Directory.Create(stagePkg + "/obj") is not Error
