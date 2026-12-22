@@ -66,10 +66,21 @@ IsCopied(variable Text) Boolean
 IsMentioned(texts Texts, variable Text) Boolean
 	Always.IsMentioned(("a", "numbers(value)"), "numbers")
 	Always.IsMentioned(("a", "b"), "numbers") is false
+	Always.IsMentioned(("a", "trial/frames4/Tile"), "frame") is false
 	for texts
-		if value.IndexOf(variable) >= 0
+		if IsWordIn(value, variable, 0)
 			return true
 	false
+IsWordIn(text Text, word Text, start Number) Boolean
+	Always.IsWordIn("frames frame", "frame", 0) and Always.IsWordIn("frame.x", "frame", 0)
+	Always.IsWordIn("frames4", "frame", 0) is false and Always.IsWordIn("keyframe", "frame", 0) is false
+	at = text.IndexOf(word, start)
+	if at < 0
+		return false
+	end = at + word.Length
+	isStart = at is 0 or Tokenizer.IsWordCode(text.characters(at - 1).number) is false
+	isEnd = end is text.Length or Tokenizer.IsWordCode(text.characters(end).number) is false
+	isStart and isEnd or IsWordIn(text, word, end)
 IsLive(variable Text, register Number) Boolean
 	Always.IsLive("", 3) is false and Always.IsLive("", 2)
 	Sometimes.IsLive("kept", -1) and Sometimes.IsLive("conditional0", -1) is false

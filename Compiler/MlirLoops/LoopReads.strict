@@ -9,7 +9,7 @@ Keep(names Texts) Texts
 	texts = BodyTexts
 	for names
 		variable = value.StartsWith(IrText.ValuePrefix) then value.Substring(3) else ""
-		isRead = variable is in always or variable is not "" and IsMentioned(variable, texts)
+		isRead = variable is in always or variable is not "" and LoopLive(function, position).IsMentioned(texts, variable)
 		if value.StartsWith("%p") or value is in registers or isRead
 			value
 ReadRegisters Texts
@@ -25,13 +25,6 @@ BodyTexts Texts
 	for Range(position + 1, function.method.LoopEndOf(position))
 		texts = texts + function.method.instructions(value).texts
 	texts
-IsMentioned(name Text, texts Texts) Boolean
-	Doubling.IsMentioned("numbers", ("a", "numbers(value)"))
-	Doubling.IsMentioned("unused", ("a", "numbers(value)")) is false
-	for texts
-		if value.IndexOf(name) >= 0
-			return true
-	false
 Names Texts
 	Text.Combine(Doubling.Names, " ") is "%p0 %p1 %r0 %v_index %v_value %v_forResult"
 	mutable names = List(Mutable(Text))
