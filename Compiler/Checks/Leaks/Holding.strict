@@ -1,0 +1,7 @@
+has logger
+constant frames = 3000
+Run
+	mutable keeper = Keeper(0, List(Tile))
+	for frames
+		keeper = keeper.Present
+	logger.Log("frames " + keeper.frame)

@@ -1,6 +1,9 @@
 has logger
-constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict")
+constant holding = "Compiler/Checks/Leaks/Holding.strict"
+constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding)
 constant logVariable = "STRICT_GC_LOG"
+constant youngVariable = "STRICT_YOUNG"
+constant smallYoung = "16"
 constant marked = " MB marked"
 constant fullCollection = "Collection: full, "
 constant allowedMegabytes = 1
@@ -8,6 +11,9 @@ constant allowedVisits = 100
 constant visited = " visited"
 constant frameEnd = ", frame end"
 constant keptAtFrameEnd = "Present keeps more than 100 objects alive at a frame end"
+constant heapLimit = 128
+constant grownAtFrameEnd = "A frame loop's heap grew past 128 MB"
+constant heapUnit = " MB heap"
 constant probe = CheckLeaks(Logger)
 Run Number
 	mutable leaks = List(Text)
@@ -19,19 +25,25 @@ Measure(source Text) Texts slow
 	if built.exitCode is not 0
 		return List(Text) + ("NotBuilt " + source + ": " + built.Output + built.error)
 	Process.ChangeVariable(logVariable, "1")
+	Process.ChangeVariable(youngVariable, source is holding then smallYoung else "")
 	ran = Process.RunTool(Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true)), "")
 	Process.ChangeVariable(logVariable, "")
-	found = Leaks(Process.SplitLines(ran.Output + ran.error))
+	Process.ChangeVariable(youngVariable, "")
+	found = Leaks(Process.SplitLines(ran.Output + ran.error), source is not holding)
 	ran.exitCode is 0 then found else found + ("Exit code " + ran.exitCode + " of " + source)
-Leaks(lines Texts) Texts
+Leaks(lines Texts, countsVisits = true) Texts
 	probe.Leaks((fullCollection + "1 ms, 0" + marked, "Copy grew 0")).Length is 0
 	probe.Leaks((fullCollection + "1 ms, 9" + marked, "Copy grew 0")) is ("Copy grew 0 with 9 MB live")
 	probe.Leaks(("Collection: young, 1 ms" + frameEnd, "  3 small objects, 5003" + visited)) is (keptAtFrameEnd)
+	probe.Leaks(List(Text) + ("Collection: young, 1 ms, 0" + marked + ", 129" + heapUnit + frameEnd)) is (grownAtFrameEnd)
+	probe.Leaks(("Collection: young, 1 ms" + frameEnd, "  3 small objects, 5003" + visited), false).Length is 0
 	mutable live = 0
 	for lines
 		if value.StartsWith(fullCollection)
 			live = Live(value)
-		else if index > 0 and lines(index - 1).EndsWith(frameEnd) and CountVisits(value) > allowedVisits
+		else if value.EndsWith(frameEnd) and Heap(value) > heapLimit
+			grownAtFrameEnd
+		else if countsVisits and index > 0 and lines(index - 1).EndsWith(frameEnd) and CountVisits(value) > allowedVisits
 			keptAtFrameEnd
 		else if value.IndexOf(" grew ") > 0 and live > allowedMegabytes
 			value + " with " + live + " MB live"
@@ -39,6 +51,14 @@ Live(line Text) Number
 	probe.Live(fullCollection + "0.5 ms, 12" + marked + ", 51 MB heap") is 12
 	start = line.IndexOf(", ", fullCollection.Length) + 2
 	line.Substring(start, line.IndexOf(marked) - start) to Number
+Heap(line Text) Number
+	probe.Heap("Collection: young, 1 ms, 0" + marked + ", 51" + heapUnit + frameEnd) is 51
+	probe.Heap("Copy grew 0") is 0
+	unitAt = line.IndexOf(heapUnit)
+	if unitAt < 0
+		return 0
+	start = line.Substring(0, unitAt).LastIndexOf(", ") + 2
+	line.Substring(start, unitAt - start) to Number
 CountVisits(line Text) Number
 	probe.CountVisits("  3 small objects made since the last collection, 5003" + visited) is 5003
 	probe.CountVisits("Copy grew 0") is 0

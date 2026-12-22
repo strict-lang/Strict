@@ -11520,7 +11520,8 @@
   llvm.mlir.global internal @strict_frame_collecting(0.0 : f64) : f64
   // the Presented of a Realtime type returns (MlirLines.End): from the first frame on collections wait for the end of
   // a frame unless it allocated more than the frame budget (strict_gc_due), what the frames left behind is freed at
-  // the first frame end 19 times as long after the last one as it took (frame end collections take at most 5 %)
+  // the first frame end 19 times as long after the last one as it took (frame end collections take at most 5 %); a
+  // full one once what frames left old passes 8 times what the last full one kept (16 MB at least), not the host budget
   // zeroes the stack below the caller: the frames of a frame end collection reuse the memory the frame just left,
   // a pointer still lying there would keep what the frame made alive and young
   func.func private @strict_stack_scrub() attributes {llvm.passthrough = ["noinline"]} {
@@ -11557,11 +11558,16 @@
     %due = func.call @strict_gc_full_due() : () -> i1
     %promotedSlot = llvm.mlir.addressof @strict_gc_promoted : !llvm.ptr
     %promoted = llvm.load %promotedSlot : !llvm.ptr -> i64
-    %keptSlot = llvm.mlir.addressof @strict_gc_kept : !llvm.ptr
-    %kept = llvm.load %keptSlot : !llvm.ptr -> i64
-    %two = arith.constant 2 : i64
-    %quarter = arith.shrui %kept, %two : i64
-    %replaced = arith.cmpi ugt, %promoted, %quarter : i64
+    %liveSlot = llvm.mlir.addressof @strict_gc_live : !llvm.ptr
+    %live = llvm.load %liveSlot : !llvm.ptr -> i64
+    %eightShift = arith.constant 3 : i64
+    %eightLive = arith.shli %live, %eightShift : i64
+    %smallestRoom = arith.constant 16777216 : i64
+    %room = arith.maxui %eightLive, %smallestRoom : i64
+    %agedSlot = llvm.mlir.addressof @strict_gc_aged : !llvm.ptr
+    %aged = llvm.load %agedSlot : !llvm.ptr -> i64
+    %old = arith.addi %promoted, %aged : i64
+    %replaced = arith.cmpi ugt, %old, %room : i64
     %full = arith.ori %due, %replaced : i1
     func.call @strict_stack_scrub() : () -> ()
     func.call @strict_gc_run(%full) : (i1) -> ()

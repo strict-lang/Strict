@@ -1,0 +1,12 @@
+has Realtime
+has frame Number
+has tiles List(Tile)
+constant Count = 2500
+constant Spread = 1000
+Present Keeper
+	Keeper(0, List(Tile)).Present.tiles(1).box is (1, 0, 3, 4)
+	Keeper(frame + 1, Row)
+Row List(Tile)
+	Keeper(1, List(Tile)).Row(1).box is (1, 1, 3, 4)
+	for Count + tiles.Length % Spread
+		Tile("Keep", (index, frame, 3, 4))
