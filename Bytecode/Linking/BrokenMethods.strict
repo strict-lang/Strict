@@ -21,8 +21,16 @@ constant otherIssue = "./Logger.strict:line 4: ResultMustBeUsed: 1 + 2, use"
 constant missingText = "missing:"
 constant typeNotFound = "TypeNotFound: "
 constant number0 = " = 0"
-Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
+constant unstamped = "./obj/output/Unstamped.strict"
+constant unstampedFiles = InferenceDisk.TenFiles.Slice(0, 9) + unstamped
+constant unstampedLines = "Use(flag Boolean) Boolean\n\tBroken(flag)\nBroken(flag Boolean) Boolean\n\tflag and unknownName"
+constant unstamping = BrokenMethods(FileCompiler(true, "", true, 1), unstamped, stamped = BinarySources(unstampedFiles).Stamped.Indexed)
+Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound native
 	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
+	File(unstamped).Write(unstampedLines) is not Error
+	logger.Capture(true) is ""
+	unstamping.Recover("", unstampedFiles).entries.Length is 0
+	logger.Capture(false).IndexOf("NameNotFound: Broken") > 0
 	source = FileCompiler.Normalize(path)
 	raw = Fusion.Read(source)
 	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
@@ -36,7 +44,8 @@ Recover(problem = "", files = List(Text), inference TypeInference = InferenceDis
 	loaded = selected is files and inference.types.names.Length > 0
 	current = loaded then inference else InferenceDisk(root).Load(selected, stamped)
 	logged = BrokenMethods(compiler, source, root, stamped = stamped).AlreadyLogged(raw, selected, current, problem)
-	BrokenMethods(compiler, source, root, logged, selected, stamped).CompileClean(raw, known, problem)
+	diskless = source is in stamped then stamped.Remove(source) else stamped
+	BrokenMethods(compiler, source, root, logged, selected, diskless).CompileClean(raw, known, problem)
 AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Texts slow
 	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
 	if problem is not ""
