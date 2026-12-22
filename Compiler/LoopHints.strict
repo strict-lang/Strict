@@ -84,6 +84,9 @@ Iterates(function EmitFunction) Boolean slow
 Among(types List(TypeEntry)) Texts slow
 	LoopHints(".").Among(List(TypeEntry) + Wide) is List(Text) + Hinted
 	LoopHints(".").Among(List(TypeEntry) + TypeEntry.HelloLogger).Length is 0
+	LoopHints(".").Among(List(TypeEntry)).Length is 0
+	if types.Length is 0
+		return List(Text)
 	mutable hints = List(Mutable(Text))
 	for types.First.methods
 		if value.Name.StartsWith("$") is false
