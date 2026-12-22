@@ -31,9 +31,8 @@ FromText(body Text, meta Numbers, changed Numbers) TypeInference
 	total = meta(2) + meta(3) * 5 + meta.Slice(4 + meta(2) * 2, meta(3) * 8).Sum
 	if texts.Length < total or texts.Slice(0, meta(2)) is not files
 		return ResolveCheck.Inference(files)
-	if HasSigChange(changed, meta.Slice(4 + meta(2), meta(2)))
-		return ResolveCheck.Inference(files)
-	InferenceDisk(".").Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
+	old = InferenceDisk(".").Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
+	HasSigChange(changed, meta.Slice(4 + meta(2), meta(2))) then Delta(old, changed) else old
 HasSigChange(changed Numbers, sigs Numbers) Boolean slow
 	Sample.HasSigChange(Zero, (0, 0, 0))
 	Sample.HasSigChange(Zero, LinkSignature(FileCompiler.Logging).Sigs) is false
