@@ -30,7 +30,8 @@ constant Layered = (
 	),
 	("P:10 8", scoreFile, score),
 	("P:10 12", scoreFile, score.Replace("delta = 1", "delta = 3")),
-	("P:10 20", scoreFile, score.Replace("Scale = 2", "Scale = 5")),
+	("!Twice(2) is 5", mainFile, main + "\nTwice(number Number) Number\n\tTwice(2) is 5\n\tnumber * 2"),
+	("P:10 20", scoreFile, score.Replace("Scale = 2", "Scale = 5"), mainFile, main),
 	("P:10 8", scoreFile, score + "\nDouble Number\n\tpoints * 2"),
 	("P:10 8", scoreFile, score.Replace("Add(", "Compute("), mainFile, main.Replace(".Add ", ".Compute ")),
 	(
@@ -151,9 +152,11 @@ Check(seed Number, count Number) Text slow
 	problem
 StopServers slow
 	Process.ChangeVariable(serverVar, "")
-	for ("", "1")
-		Process.ChangeVariable(symbolsVar, value)
-		ignore(Process.RunTool(tool, "stop"))
+	for ("97", "97_test")
+		Process.ChangeVariable(slotVar, value)
+		for ("", "1")
+			Process.ChangeVariable(symbolsVar, value)
+			ignore(Process.RunTool(tool, "stop"))
 RunAll(root Text, cutoff Text, random List(Texts)) Text slow
 	randomProblem = RunScenario(root + "/Random", random, cutoff)
 	mutable problems = randomProblem is "" then "" else "\nRandom " + randomProblem
@@ -194,12 +197,12 @@ KeepTime(path Text, content Text) slow
 Step(work Text, expected Text, fresh Text, cutoff Text) Text slow
 	Copy(work, fresh)
 	command = Command(expected)
-	reference = Outcome(fresh, Build(fresh, "0", cutoff, command), command)
+	reference = Build(fresh, "0", cutoff, command)
 	ignore(Directory.Delete(fresh))
 	if Fits(reference, expected) is false
 		return "the fresh build gave [" + reference + "], written down is [" + expected + "]"
-	served = Outcome(work, Build(work, "1", "", command), command)
-	direct = Outcome(work, Build(work, "0", "", command), command)
+	served = Build(work, "1", "", command)
+	direct = Build(work, "0", "", command)
 	Differs("served", served, reference, expected) + Differs("direct", direct, reference, expected)
 Differs(kind Text, quick Text, reference Text, expected Text) Text
 	probe.Differs("served", "exit 0: 3\n", "exit 0: 3\n", "3") is ""
@@ -225,17 +228,21 @@ Command(expected Text) Text
 	probe.Command("?1") is commands(1) and probe.Command("#0") is commands(2) and probe.Command("8") is commands(0)
 	probe.Command("%L1") is commands(3)
 	commands("?#%".IndexOf(expected(0)) + 1)
-Build(folder Text, server Text, cutoff Text, command Text) ProcessResult slow
+Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	Directory.Change(folder)
 	Process.ChangeVariable(serverVar, server)
 	Process.ChangeVariable(freshVar, cutoff)
-	Process.RunTool(tool, command)
-Outcome(folder Text, built ProcessResult, command Text) Text slow
-	if command.EndsWith(RunnerText.StrictExtension) is false
+	isBuild = command.EndsWith(RunnerText.StrictExtension)
+	exe = isBuild then folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt) else ""
+	before = isBuild then File(exe).Modified else 0
+	outcome = Outcome(folder, Process.RunTool(tool, command), exe)
+	isReplaced = outcome.StartsWith(failed) and File(exe).Modified is not before
+	isReplaced then "replaced " + exe + " after " + outcome else outcome
+Outcome(folder Text, built ProcessResult, exe Text) Text slow
+	if exe is ""
 		return exited + built.exitCode
 	if built.exitCode is not 0
 		return failed + built.exitCode + ": " + Issues(built.Output + built.error, folder)
-	exe = folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt)
 	if File(exe).Exists is false
 		return "no " + exe
 	Directory.Change(folder)

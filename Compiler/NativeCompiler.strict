@@ -123,7 +123,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	isFull = Configure(Options(rest)).isFull
-	finalCode = gate.needsTests and isLargeHost is false then runningTests.FinishInServer(builder.tested, gate.Types, gate.known, isFull) else runningTests.Finish(builder.tested, isFull)
+	finalCode = gate.needsTests and runningTests.IsActive is false then runningTests.FinishInServer(builder.tested, gate.Types, gate.known, isFull) else runningTests.Finish(builder.tested, isFull)
 	if finalCode is not 0
 		return finalCode
 	cached = builder.cached
