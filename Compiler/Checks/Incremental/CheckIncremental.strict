@@ -126,19 +126,19 @@ constant Hashes = (
 	),
 	("3", mainFile, "has logger\nRun\n\tlogger.Log(BB(1).Value)")
 )
-constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes)
-constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared", "Hashes")
+constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes, Inlined.Chained, Inlined.Laned, Inlined.Called)
+constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared", "Hashes", "Chained", "Laned", "Called")
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
 	seed = arguments.Length > 0 then arguments(0) to Number else Time.Now.Floor % 1000000
 	count = arguments.Length > 1 then arguments(1) to Number else 8
-	problem = Check(seed, count)
+	problem = Check(seed, count, arguments.Length > 2 then arguments(2) else "")
 	if problem is not ""
 		return Error(problem)
 	logger.Log("CheckIncremental passed with " + count + " random edits of seed " + seed + " using " + tool)
 	0
-Check(seed Number, count Number) Text slow
+Check(seed Number, count Number, only Text) Text slow
 	home = Directory.Current
 	saved = (
 		Process.Variable(serverVar),
@@ -148,7 +148,7 @@ Check(seed Number, count Number) Text slow
 	)
 	root = Directory.Temporary + "/IncCheck_" + seed
 	Process.ChangeVariable(slotVar, "97")
-	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count))
+	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count), only)
 	StopServers
 	for saved
 		Process.ChangeVariable(variables(index), value)
@@ -162,11 +162,13 @@ StopServers slow
 		for ("", "1")
 			Process.ChangeVariable(symbolsVar, value)
 			ignore(Process.RunTool(tool, "stop"))
-RunAll(root Text, cutoff Text, random List(Texts)) Text slow
-	randomProblem = RunScenario(root + "/Random", random, cutoff)
+	Process.ChangeVariable(slotVar, "97")
+	Process.ChangeVariable(symbolsVar, "")
+RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
+	randomProblem = only is "" or only is "Random" then RunScenario(root + "/Random", random, cutoff) else ""
 	mutable problems = randomProblem is "" then "" else "\nRandom " + randomProblem
 	for Scenarios
-		problem = RunScenario(root + "/" + names(index), value, cutoff)
+		problem = only is "" or only is names(index) then RunScenario(root + "/" + names(index), value, cutoff) else ""
 		if problem is not ""
 			problems = problems + "\n" + names(index) + " " + problem
 	problems
@@ -180,7 +182,9 @@ RunScenario(work Text, steps List(Texts), cutoff Text) Text slow
 	""
 Apply(work Text, step Texts) slow
 	for Range(0, (step.Length - 1) / 2)
-		if step(1 + 2 * value).StartsWith("=")
+		if step(1 + 2 * value) is Inlined.Restart
+			StopServers
+		else if step(1 + 2 * value).StartsWith("=")
 			Process.ChangeVariable(step(1 + 2 * value).Substring(1), step(2 + 2 * value))
 		else
 			Edit(work + "/" + step(1 + 2 * value), step(2 + 2 * value))

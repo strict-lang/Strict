@@ -1,0 +1,52 @@
+constant Restart = "=restart"
+constant inner = "Value(number Number) Number\n\tnumber + 1"
+constant middle = "Value(number Number) Number\n\tInner.Value(number) * 2"
+constant grown = " + number * 3".Repeat(120)
+constant main = "Main.strict"
+constant Chained = (
+	(
+		"10\n13",
+		"Inner.strict", inner,
+		"Middle.strict", middle,
+		"Outer.strict", "Value(number Number) Number\n\tMiddle.Value(number) + 3",
+		main, "has logger\nRun\n\tlogger.Log(Middle.Value(4))\n\tlogger.Log(Outer.Value(4))"
+	),
+	("12\n15", "Inner.strict", inner.Replace("+ 1", "+ 2")),
+	("2892\n2895", "Inner.strict", inner.Replace("+ 1", "+ 2" + grown)),
+	("18\n21", "Inner.strict", inner.Replace("+ 1", "+ 5")),
+	("10\n13", "Inner.strict", inner),
+	("21\n24", "Inner.strict", inner.Replace("+ 1", "+ 3"), "Middle.strict", middle.Replace("* 2", "* 3")),
+	("21\n24", Restart, ""),
+	("15\n18", "Inner.strict", inner, "Middle.strict", middle.Replace("* 2", "* 3")),
+	("1445\n1448", "Middle.strict", middle.Replace("* 2", "* 1" + grown)),
+	("10\n13", Restart, "", "Middle.strict", middle)
+)
+constant vector = "has x Number\nhas y Number\nSum Number\n\tx + y"
+constant Laned = (
+	(
+		"9\n6",
+		"Vec.strict", vector,
+		"Holder.strict", "has offset Vec\nShifted(number Number) Number\n\toffset.Sum + number",
+		main, "has logger\nRun\n\tlogger.Log(Vec(3, 2).Sum + Vec(1, 3).Sum)\n\tlogger.Log(Holder(Vec(1, 2)).Shifted(3))"
+	),
+	("9\n6", "Vec.strict", vector.Replace("has y Number", "has y Number\nhas name = \"v\"")),
+	("9\n6", "Vec.strict", vector),
+	("9\n6", "Vec.strict", vector.Replace("has y Number", "has y Number\nhas z = 0\nhas w = 0\nhas v = 0")),
+	("11\n7", "Vec.strict", vector.Replace("x + y", "x + y + 1")),
+	("9\n6", Restart, "", "Vec.strict", vector)
+)
+constant box = "has inner Generic\nDoubled Number\n\tinner.Floor * 2"
+constant pick = "Of(count Number) Number\n\tcount + 100\nOf(name Text) Number\n\tname.Length + 200"
+constant Called = (
+	(
+		"311",
+		"Box.strict", box,
+		"Pick.strict", pick,
+		"Helper.strict", "Sum(number Number) Number\n\tBox(number).Doubled + Pick.Of(number) + Pick.Of(\"ab\")",
+		main, "has logger\nRun\n\tlogger.Log(Helper.Sum(3))"
+	),
+	("314", "Box.strict", box.Replace("* 2", "* 3")),
+	("414", "Pick.strict", pick.Replace("+ 200", "+ 300")),
+	("364", "Pick.strict", pick.Replace("+ 200", "+ 300").Replace("+ 100", "+ 50")),
+	("311", "Box.strict", box, "Pick.strict", pick)
+)
