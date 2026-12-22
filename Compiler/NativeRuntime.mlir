@@ -844,6 +844,11 @@
   llvm.mlir.global internal @strict_gc_lanes(dense<0> : tensor<65536xi64>) : !llvm.array<65536 x i64>
   // where every lane's spans stood when the current pool job started (strict_gc_lanes_carried, strict_gc_mine)
   llvm.mlir.global internal @strict_gc_carried(dense<0> : tensor<65536xi64>) : !llvm.array<65536 x i64>
+  // the parts of carried spans a lane allocated from and left in the current job, 8 per lane: an object there is still
+  // its own; a full list leaves the next ones shared (strict_gc_leave, strict_gc_left_mine)
+  llvm.mlir.global internal @strict_gc_left_starts(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  llvm.mlir.global internal @strict_gc_left_ends(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  llvm.mlir.global internal @strict_gc_left_counts(dense<0> : tensor<512xi64>) : !llvm.array<512 x i64>
   llvm.mlir.global internal @strict_gc_lanes_taken(0 : i64) : i64
   llvm.mlir.global internal thread_local @strict_gc_lane(-1 : i64) : i64
   llvm.mlir.global internal @strict_gc_spans(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
@@ -6167,6 +6172,10 @@
     %lanes = llvm.mlir.addressof @strict_gc_lanes : !llvm.ptr
     %carried = llvm.mlir.addressof @strict_gc_carried : !llvm.ptr
     %copied = llvm.call @memcpy(%carried, %lanes, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %leftCounts = llvm.mlir.addressof @strict_gc_left_counts : !llvm.ptr
+    %noByte = arith.constant 0 : i32
+    %countBytes = arith.constant 4096 : i64
+    %cleared = llvm.call @memset(%leftCounts, %noByte, %countBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     return
   }
   // the 128 cursors and ends of this thread's lane as they stand now: all rows were 0.1 MB copied per job
@@ -6179,6 +6188,10 @@
     %from = llvm.getelementptr %lanes[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %to = llvm.getelementptr %carried[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %copied = llvm.call @memcpy(%to, %from, %rowBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %leftCounts = llvm.mlir.addressof @strict_gc_left_counts : !llvm.ptr
+    %countSlot = llvm.getelementptr %leftCounts[0, %lane] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
+    %none = arith.constant 0 : i64
+    llvm.store %none, %countSlot : i64, !llvm.ptr
     return
   }
   llvm.mlir.global internal thread_local @strict_gc_joined_job(0 : i64) : i64
@@ -6233,6 +6246,80 @@
   // there (a dictionary from about 500 entries on is one, without this each further entry copied it) or in what its lane
   // allocated since the job started from a span it carried into the job, not published through a constant and not
   // marked: a page swept in the job still holds what the last collection kept
+  // a lane refilling in a job leaves its carried span: what it allocated there, from the carried start to its cursor,
+  // stays its own; the carried start moves to the cursor so the same part is not kept twice
+  func.func private @strict_gc_leave(%class: i64, %cursor: i64) {
+    %lane = func.call @strict_gc_lane_index() : () -> i64
+    %stride = arith.constant 128 : i64
+    %row = arith.muli %lane, %stride : i64
+    %startEntry = arith.addi %row, %class : i64
+    %endOffset = arith.constant 64 : i64
+    %endEntry = arith.addi %startEntry, %endOffset : i64
+    %carried = llvm.mlir.addressof @strict_gc_carried : !llvm.ptr
+    %startSlot = llvm.getelementptr %carried[%startEntry] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %start = llvm.load %startSlot : !llvm.ptr -> i64
+    %endSlot = llvm.getelementptr %carried[%endEntry] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %end = llvm.load %endSlot : !llvm.ptr -> i64
+    %pastStart = arith.cmpi ugt, %cursor, %start : i64
+    %withinEnd = arith.cmpi ule, %cursor, %end : i64
+    %used = arith.andi %pastStart, %withinEnd : i1
+    cf.cond_br %used, ^count, ^done
+  ^count:
+    %counts = llvm.mlir.addressof @strict_gc_left_counts : !llvm.ptr
+    %countSlot = llvm.getelementptr %counts[0, %lane] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
+    %count = llvm.load %countSlot : !llvm.ptr -> i64
+    %limit = arith.constant 8 : i64
+    %hasRoom = arith.cmpi ult, %count, %limit : i64
+    cf.cond_br %hasRoom, ^keep, ^done
+  ^keep:
+    %laneBase = arith.muli %lane, %limit : i64
+    %index = arith.addi %laneBase, %count : i64
+    %starts = llvm.mlir.addressof @strict_gc_left_starts : !llvm.ptr
+    %keptStart = llvm.getelementptr %starts[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    llvm.store %start, %keptStart : i64, !llvm.ptr
+    %ends = llvm.mlir.addressof @strict_gc_left_ends : !llvm.ptr
+    %keptEnd = llvm.getelementptr %ends[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    llvm.store %cursor, %keptEnd : i64, !llvm.ptr
+    %one = arith.constant 1 : i64
+    %counted = arith.addi %count, %one : i64
+    llvm.store %counted, %countSlot : i64, !llvm.ptr
+    llvm.store %cursor, %startSlot : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_gc_left_mine(%lane: i64, %address: i64) -> i1 {
+    %counts = llvm.mlir.addressof @strict_gc_left_counts : !llvm.ptr
+    %countSlot = llvm.getelementptr %counts[0, %lane] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
+    %count = llvm.load %countSlot : !llvm.ptr -> i64
+    %limit = arith.constant 8 : i64
+    %laneBase = arith.muli %lane, %limit : i64
+    %zero = arith.constant 0 : i64
+    cf.br ^loop(%zero : i64)
+  ^loop(%at: i64):
+    %more = arith.cmpi ult, %at, %count : i64
+    cf.cond_br %more, ^check, ^no
+  ^check:
+    %index = arith.addi %laneBase, %at : i64
+    %starts = llvm.mlir.addressof @strict_gc_left_starts : !llvm.ptr
+    %startSlot = llvm.getelementptr %starts[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %start = llvm.load %startSlot : !llvm.ptr -> i64
+    %ends = llvm.mlir.addressof @strict_gc_left_ends : !llvm.ptr
+    %endSlot = llvm.getelementptr %ends[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %end = llvm.load %endSlot : !llvm.ptr -> i64
+    %fromStart = arith.cmpi uge, %address, %start : i64
+    %beforeEnd = arith.cmpi ult, %address, %end : i64
+    %inside = arith.andi %fromStart, %beforeEnd : i1
+    %one = arith.constant 1 : i64
+    %next = arith.addi %at, %one : i64
+    cf.cond_br %inside, ^yes, ^loop(%next : i64)
+  ^yes:
+    %true = arith.constant true
+    return %true : i1
+  ^no:
+    %false = arith.constant false
+    return %false : i1
+  }
   func.func private @strict_gc_mine_page(%address: i64) -> i1 {
     %zero = arith.constant 0 : i64
     %no = arith.constant false
@@ -6294,7 +6381,10 @@
     %fromStart = arith.cmpi uge, %address, %start : i64
     %beforeEnd = arith.cmpi ult, %address, %end : i64
     %inSpan = arith.andi %fromStart, %beforeEnd : i1
-    cf.cond_br %inSpan, ^mine, ^none
+    cf.cond_br %inSpan, ^mine, ^left
+  ^left:
+    %leftMine = func.call @strict_gc_left_mine(%lane, %address) : (i64, i64) -> i1
+    cf.cond_br %leftMine, ^mine, ^none
   ^mine:
     %yes = arith.constant true
     return %yes : i1
@@ -6577,6 +6667,8 @@
     func.call @strict_rc_refill(%class) : (i64) -> ()
     cf.br ^try
   ^lockedRefill:
+    %leftCursor = llvm.load %cursorSlot : !llvm.ptr -> i64
+    func.call @strict_gc_leave(%class, %leftCursor) : (i64, i64) -> ()
     func.call @strict_gc_poll_due() : () -> ()
     %laneHead = func.call @strict_rc_lane_head(%class) : (i64) -> !llvm.ptr
     %recycledLocked = func.call @strict_rc_take_from(%class, %laneHead) : (i64, !llvm.ptr) -> i1

@@ -98,6 +98,7 @@ constant driverParts = (
 	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(c_st);",
 	"waited(h);i64 s=test_shared();",
 	"printf(\"inside %lld after %lld\",r,s);return r==0||s!=0;}if(c>1&&v[1][0]=='i'){_putenv_s(\"STRICT_THREADS\",\"3\");",
+	"_putenv_s(\"STRICT_PARALLEL_TEST\",\"1\");",
 	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);cal=GetCurrentThreadId();i64 at=77;test_output(77);",
 	"test_parallel(outer,&at,3);printf(\"%d wrong\",atomic_load(&lent));return lent!=0;}",
 	"if(c>1&&v[1][0]=='e'){_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);",
@@ -126,6 +127,7 @@ constant driverParts = (
 	"}if(c>1&&v[1][0]=='x'){test_scan_invalidation(&c);"
 )
 constant checked = "Checked"
+constant parallelTest = "_putenv_s(\"STRICT_PARALLEL_TEST\",\"1\");"
 constant cmdText = "cmd"
 constant oText = " -o \""
 constant compilerMlirBaseCached = "Compiler/MlirBase/Cached.strict"
@@ -286,7 +288,7 @@ DriverMid Text
 	out = out + "_putenv_s(\"STRICT_THREADS\",\"2\");pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);"
 	Text.Combine(out, "\n") + "\n" + DriverEnd
 DriverEnd Text
-	mutable out = List(Text)
+	mutable out = List(Text) + parallelTest
 	out = out + "cal=GetCurrentThreadId();FILETIME a,b,k1,u1,k2,u2;GetThreadTimes(GetCurrentThread(),&a,&b,&k1,&u1);"
 	out = out + "int idle=0;test_parallel(tail,&idle,3);GetThreadTimes(GetCurrentThread(),&a,&b,&k2,&u2);"
 	out = out + ("return busy(u2,k2)-busy(u1,k1)>100;}\n" + DriverFinal)
@@ -294,7 +296,7 @@ DriverEnd Text
 DriverFinal Text
 	mutable out = List(Text)
 	out = out + "if(c>1){_putenv_s(\"STRICT_THREADS\",\"1\");return test_carried(&c)!=3;}"
-	out = out + "_putenv_s(\"STRICT_THREADS\",\"2\");cal=GetCurrentThreadId();rdy=CreateEventA(0,1,0,0);"
+	out = out + ("_putenv_s(\"STRICT_THREADS\",\"2\");cal=GetCurrentThreadId();rdy=CreateEventA(0,1,0,0);" + parallelTest)
 	out = out + "pub_e=CreateEventA(0,1,0,0);ret_e=CreateEventA(0,1,0,0);int n1=1,n2=2;test_parallel(body,&n1,1);"
 	out = out + "test_parallel(body,&n2,2);CloseHandle(rdy);CloseHandle(pub_e);CloseHandle(ret_e);"
 	out = out + "return atomic_load(&pre)!=0||test_pinned(&n1)!=0;}"

@@ -4,7 +4,7 @@ constant mlirParts = (
 	"\n  func.func private @strict_places_fill() -> i64 {\n%z = ~a0 : i64\nreturn %z : i64\n}\n  func.f",
 	"unc @test_published(%st: ~p) -> i64 {",
 	"\n~cgc_init(%st) : (~p) -> ()\n%o = ~a1 : i64\n%z = ~a0 : i64\n%in = ~mad@strict_pool_inside : ~p\n",
-	"~s%o, %in : i64, ~p",
+	"~s%o, %in : i64, ~p\n%pb = ~mad@strict_pool_busy : ~p\n~s%o, %pb : i64, ~p",
 	"\n%cap = ~a4.0 : f64\n%no = ~a0.0 : f64\n%ls = ~clist_new(%cap, %no) : (f64, f64) -> f64\n%vw = ~cpt",
 	"r(%ls) : (f64) -> ~p",
 	"\n%sl = ~g%vw[1] : (~p) -> ~p, f64\n%hb = ~l%sl : ~p -> i64\n%bf = ~cgc_mine(%hb) : (i64) -> i1",
@@ -20,18 +20,21 @@ constant mlirParts = (
 	" f64) -> f64\n%hd = llvm.inttoptr %hb : i64 to ~p",
 	"\n%us = ~g%hd[1] : (~p) -> ~p, f64\n%uv = ~l%us : ~p -> f64\n%uc = arith.cmpf oeq, %uv, %no : f64\n",
 	"%pr = arith.andi %ok, %uc : i1",
-	"\n%sf = arith.andi %pr, %cp : i1\n%re = arith.extui %sf : i1 to i64\n~s%z, %in : i64, ~p\nreturn %re",
+	"\n%sf = arith.andi %pr, %cp : i1\n%re = arith.extui %sf : i1 to i64\n~s%z, %in : i64, ~p",
+	"\n~s%z, %pb : i64, ~p\nreturn %re",
 	" : i64\n}\nllvm.mlir.global internal @test_literal_cache(0 : i64) : i64",
 	"\nfunc.func @test_literal() -> f64 {\n%c = ~mad@test_literal_cache : ~p\n%cl = ~ccache_claim(%c) : (",
 	"~p) -> i1\ncf.cond_br %cl, ^b, ^r\n^b:\n%v = llvm.call @test_compute() : () -> f64",
 	"\n~ccache_publish(%c, %v) : (~p, f64) -> ()\nreturn %v : f64\n^r:\n%x = ~l%c : ~p -> f64\nreturn %x ",
 	": f64\n}\nfunc.func @test_pool_gpu() -> i64 {",
-	"\n%in = ~mad@strict_pool_inside : ~p\n%o = ~a1 : i64\n~s%o, %in : i64, ~p\n%ck = ~mad@strict_gpu_ch",
+	"\n%in = ~mad@strict_pool_inside : ~p\n%o = ~a1 : i64\n~s%o, %in : i64, ~p",
+	"\n%pb = ~mad@strict_pool_busy : ~p\n~s%o, %pb : i64, ~p\n%ck = ~mad@strict_gpu_ch",
 	"eck : ~p\n%un = ~a-1 : i64",
 	"\n~s%un, %ck : i64, ~p\n%p = llvm.mlir.zero : ~p\n%n = ~a0 : i64\n%z = ~a0.0 : f64",
 	"\n%r = ~cgpu_run(%p, %p, %p, %n, %z, %n, %p, %n, %n, %n, %n, %n, %n, %n, %n) : (~p, ~p, ~p, i64, f64",
 	", i64, ~p, i64, i64, i64, i64, i64, i64, i64, i64) -> f64",
-	"\n%af = ~l%ck : ~p -> i64\n~s%n, %in : i64, ~p\nreturn %af : i64\n}\nfunc.func @test_scan_invalidati",
+	"\n%af = ~l%ck : ~p -> i64\n~s%n, %in : i64, ~p",
+	"\n~s%n, %pb : i64, ~p\nreturn %af : i64\n}\nfunc.func @test_scan_invalidati",
 	"on(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()",
 	"\n%sz = ~a32768 : i64\n%b = ~calloc(%sz) : (i64) -> ~p\n%sm = ~a96 : i64\n%f1 = ~calloc(%sm) : (i64)",
 	" -> ~p\n%f2 = ~calloc(%sm) : (i64) -> ~p",
@@ -149,6 +152,21 @@ constant keptParts = (
 constant survivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k : ~p -> i64\n%pr = arith.cmpi eq, %st, %aw : i64"
 constant szA1024I64O = "%sz = ~a1024 : i64\n%o = ~a1 : i64"
 constant tsMadStrictGc = "%ts = ~mad@strict_gc_top : ~p\n%tp = ~l%ts : ~p -> i64"
+constant leftoverCall = (
+	"~s%z, %lt : i64, ~p\n%qs = ~g%lt[1] : (~p) -> ~p, ~p\n~s%k, %qs : ~p, ~p",
+	"%lb = func.constant @test_leftover : (~p, i64, i64) -> f64\n%li = ~a64 : i64",
+	"%lf = ~cparallel(%lb, %lt, %li) : ((~p, i64, i64) -> f64, ~p, i64) -> f64"
+)
+constant leftoverBody = (
+	"func.func private @test_leftover(%cx: ~p, %fr: i64, %to: i64) -> f64 {",
+	"%lsz = ~a1024 : i64\n%lo = ~a1 : i64\n%lz = ~a0.0 : f64\ncf.br ^lp(%fr : i64)\n^lp(%li: i64):",
+	"%lm = arith.cmpi ult, %li, %to : i64\ncf.cond_br %lm, ^la, ^ld\n^la:",
+	"%lx = ~calloc_text(%lsz) : (i64) -> ~p\n%lk = ~g%cx[1] : (~p) -> ~p, ~p\n%kk = ~l%lk : ~p -> ~p",
+	"%kb = ~a258 : i64\n%le = arith.addi %li, %kb : i64\n%ls = ~g%kk[%le] : (~p, i64) -> ~p, ~p",
+	"~svolatile %lx, %ls : ~p, ~p\n~cgc_written(%ls) : (~p) -> ()",
+	"%ln = arith.addi %li, %lo : i64\ncf.br ^lp(%ln : i64)",
+	"^ld:\nreturn %lz : f64\n}"
+)
 constant mrArithCmpiUlt = "%mr = arith.cmpi ult, %i, %to : i64\ncf.cond_br %mr, ^al, ^dn\n^al:"
 All Text
 	CheckParallelMlir.All.Length > 0
@@ -239,13 +257,13 @@ OwnedPart Text
 	out = out + "%o = ~a1 : i64\n%fl = ~atrue\n~svolatile %z, %rs : i64, ~p"
 	out = out + "~svolatile %o, %rs : i64, ~p\n%f2 = ~cparallel(%gb, %k, %cn) : ((~p, i64, i64) -> f64, ~p, i64) -> f64"
 	out = out + "~cgc_run(%fl) : (i1) -> ()\n%ls = ~a16 : i64\n%lt = ~cmalloc(%ls) : (i64) -> ~p"
-	out = out + "~s%z, %lt : i64, ~p\n%qs = ~g%lt[1] : (~p) -> ~p, ~p\n~s%k, %qs : ~p, ~p"
+	out = out + Text.Combine(leftoverCall, "\n")
 	out = out + "%bd = func.constant @test_ownership : (~p, i64, i64) -> f64\n%it = ~a64 : i64"
 	out = out + ("%ow = ~cparallel(%bd, %lt, %it) : ((~p, i64, i64) -> f64, ~p, i64) -> f64\n" + OwnedTail)
 	"\n" + Text.Combine(out, "\n")
 OwnedTail Text
 	CheckParallelMlir.OwnedTail.Length > 0
-	mutable out = List(Text) + "%lc = ~l%lt : ~p -> i64\nreturn %lc : i64\n}"
+	mutable out = List(Text) + ("%lc = ~l%lt : ~p -> i64\nreturn %lc : i64\n}\n" + Text.Combine(leftoverBody, "\n"))
 	out = out + "func.func private @test_ownership(%cx: ~p, %fr: i64, %to: i64) -> f64 {"
 	out = out + szA1024I64O
 	out = out + "%no = ~a0 : i64\n%ot = ~a200 : i64\n%zr = ~a0.0 : f64\ncf.br ^it(%fr : i64)\n^it(%i: i64):"
@@ -259,7 +277,7 @@ OwnershipClaims Text
 	CheckParallelMlir.OwnershipClaims.Length > 0
 	mutable out = List(Text)
 	out = out + "%ks = ~g%cx[1] : (~p) -> ~p, ~p\n%k = ~l%ks : ~p -> ~p\n%fk = ~a2 : i64"
-	out = out + "%ke = ~a258 : i64\ncf.cond_br %mn, ^cl(%fk : i64), ^lt"
+	out = out + "%ke = ~a322 : i64\ncf.cond_br %mn, ^cl(%fk : i64), ^lt"
 	out = out + "^lt:\n%pv = llvm.atomicrmw add %cx, %o monotonic : ~p, i64\ncf.br ^cl(%fk : i64)\n^cl(%en: i64):"
 	out = out + "%mk = arith.cmpi ult, %en, %ke : i64\ncf.cond_br %mk, ^cm, ^it(%nx : i64)\n^cm:"
 	out = out + "%sl = ~g%k[%en] : (~p, i64) -> ~p, i64\n%ka = ~lvolatile %sl : ~p -> i64"
