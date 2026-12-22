@@ -1,0 +1,7 @@
+has name Text
+has box Numbers
+has caption = ""
+has style = (0, 1, 1, 1, 1, 0)
+Moved(left Number) Tile
+	Tile("a", (1, 2, 3, 4)).Moved(10).box is (11, 2, 3, 4)
+	Tile(value, box = (box(0) + left, box(1), box(2), box(3)))

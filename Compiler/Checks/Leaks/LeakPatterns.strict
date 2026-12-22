@@ -1,0 +1,65 @@
+has logger
+constant rounds = 1000000
+constant names = ("Copy", "Concatenate", "Choose", "ShiftRows", "Caption", "Paginate")
+constant sample = Tile("Play", (10, 20, 240, 60), "PLAY")
+constant row = (sample, sample.Moved(5), sample.Moved(10))
+constant probe = LeakPatterns(Logger)
+Run
+	for names
+		logger.Log(Measure(index))
+Measure(index Number) Text
+	warmed = Pattern(index, rounds)
+	Process.Collect
+	before = Process.MemoryUsed
+	checksum = Pattern(index, rounds)
+	Process.Collect
+	grown = Process.MemoryUsed - before
+	names(index) + " grew " + grown + " bytes in its second " + rounds + " rounds, checksum " + (warmed + checksum)
+Pattern(index Number, count Number) Number
+	probe.Pattern(0, 2) is 12 and probe.Pattern(5, 2) is 11
+	index is 0 then Copy(count) else index is 1 then Concatenate(count) else index is 2 then Choose(count) else (
+		index is 3 then ShiftRows(count) else index is 4 then Caption(count) else Paginate(count))
+Copy(count Number) Number
+	probe.Copy(2) is 12
+	mutable tile = sample
+	for count
+		tile = tile.Moved(1)
+	tile.box(0)
+Concatenate(count Number) Number
+	probe.Concatenate(2) is 6
+	mutable total = 0
+	for count
+		total = total + ((sample, sample.Moved(index)) + sample.Moved(1)).Length
+	total
+Choose(count Number) Number
+	probe.Choose(2) is 3
+	mutable total = 0
+	for count
+		total = total + (index % 2 is 0 then (sample, sample.Moved(index)) else List(Tile) + sample).Length
+	total
+ShiftRows(count Number) Number
+	probe.ShiftRows(2) is 41
+	mutable total = 0
+	for count
+		total = total + Shift(row, index % 3).Last.box(0)
+	total
+Shift(tiles List(Tile), left Number) List(Tile)
+	probe.Shift(row, 2)(1).box(0) is 17
+	for tiles
+		value.Moved(left)
+Caption(count Number) Number
+	probe.Caption(2) is 4
+	mutable total = 0
+	for count
+		total = total + Tile(sample, caption = "W" + (index % 10)).caption.Length
+	total
+Paginate(count Number) Number
+	probe.Paginate(2) is 11
+	mutable total = 0
+	for count
+		total = total + Page(index % 3).Length
+	total
+Page(kind Number) List(Tile)
+	probe.Page(0).Length is 6 and probe.Page(1).Last.caption is "P1"
+	backdrop = kind is 0 then (sample, sample.Moved(1)) else List(Tile) + sample
+	backdrop + Shift(row, kind) + Tile(sample, caption = "P" + kind)

@@ -1,0 +1,30 @@
+has logger
+constant source = "Compiler/Checks/Leaks/LeakPatterns.strict"
+constant logVariable = "STRICT_GC_LOG"
+constant marked = " MB marked"
+constant fullCollection = "Collection: full, "
+constant allowedMegabytes = 1
+constant probe = CheckLeaks(Logger)
+Run Number
+	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source)
+	if built.exitCode is not 0
+		return Error("LeakPatternsNotBuilt: " + built.Output + built.error)
+	Process.ChangeVariable(logVariable, "1")
+	ran = Process.RunTool(Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true)), "")
+	Process.ChangeVariable(logVariable, "")
+	leaks = Leaks(Process.SplitLines(ran.Output + ran.error))
+	isClean = leaks.Length is 0 and ran.exitCode is 0
+	isClean then 0 else Error("LeakingPatterns: " + ran.exitCode + " " + Text.Combine(leaks, "\n"))
+Leaks(lines Texts) Texts
+	probe.Leaks((fullCollection + "1 ms, 0" + marked, "Copy grew 0")).Length is 0
+	probe.Leaks((fullCollection + "1 ms, 9" + marked, "Copy grew 0")) is ("Copy grew 0 with 9 MB live")
+	mutable live = 0
+	for lines
+		if value.StartsWith(fullCollection)
+			live = Live(value)
+		else if value.IndexOf(" grew ") > 0 and live > allowedMegabytes
+			value + " with " + live + " MB live"
+Live(line Text) Number
+	probe.Live(fullCollection + "0.5 ms, 12" + marked + ", 51 MB heap") is 12
+	start = line.IndexOf(", ", fullCollection.Length) + 2
+	line.Substring(start, line.IndexOf(marked) - start) to Number
