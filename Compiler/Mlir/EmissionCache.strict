@@ -16,6 +16,9 @@ constant keysText = "|keys"
 constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
 constant layoutsKey = "|layouts"
+constant shareKey = "|share"
+constant keptSuffix = "|kept"
+constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant hashPrefix = "|oh|"
 constant mismatchPrefix = "EmissionCacheMismatch: "
 Hold(texts List(EmitFunction)) EmissionCache slow
@@ -61,7 +64,7 @@ Fresh(texts List(EmitFunction)) Texts
 	for texts
 		emitter.Emit(value)
 Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
-	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
+	isChecked = Process.Variable(emissionCheckName) is "1"
 	mutable reused = 0
 	for keys
 		reused = value is in stored then reused + 1 else reused
@@ -133,10 +136,23 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	layouts = CachedLayouts(
-		module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.ShapeKey) is module.memory.notes.shape
+	shapeKey = SafetyCache.ShapeKey
+	sameShape = module.memory.notes.shape is not "" and module.memory.Call(shapeKey) is module.memory.notes.shape
+	layouts = CachedLayouts(sameShape)
+	previous = module.memory.Call(keysText).Split("\n")
+	canReuse = sameShape and module.memory.Call(shareKey) is shared and module.memory.HasCall(
+		SafetyCache.DirtyKey
+	) and previous.Length is texts.Length and previous.First is not "" and Process.Variable(emissionCheckName) is not "1"
+	dirty = canReuse then SafetyCache(List(EmitFunction), List(Numbers), module.memory).DirtyMap(
+		module.memory.Call(SafetyCache.DirtyKey)
+	) else Dictionary(Number, Boolean)
+	result = KeyList(
+		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts,
+		canReuse then previous else List(Text), dirty
 	)
-	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts)
+	if module.memory.notes.shape is not "" and module.memory.Call(shareKey) is not shared
+		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared))
+	result
 CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length
 	if isSameShape and module.memory.HasCall(layoutsKey)
@@ -145,18 +161,32 @@ CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	if module.memory.notes.shape is not ""
 		module = EmitModule(module, memory = module.memory.Remember(layoutsKey, EmissionFile("").JoinPairs(computed)))
 	computed
-KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
+KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text), previous = List(Text), dirty = Dictionary(Number, Boolean)) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
+	Counting.KeyList(
+		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
+		List(Text) + (Counting.Flags(Counting.functions.First) + "|s" + keptSuffix), Dictionary(Number, Boolean)
+	).First.EndsWith(keptSuffix)
+	Counting.KeyList(
+		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
+		List(Text) + (Counting.Flags(Counting.functions.First) + "|s" + keptSuffix), Dictionary((0, true))
+	).First.EndsWith(keptSuffix) is false
 	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Text))
 	for texts
-		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-		digest = module.memory.notes.shape is not "" then module.memory.Call("|sh|" + value.Symbol) else ""
+		isKeep = previous.Length is texts.Length and index is not in dirty and (
+			WholeFunction(value).IsWhole is false and previous(index).StartsWith(Flags(value, recursed) + "|" + shared + "|")
+		)
+		digest = isKeep or module.memory.notes.shape is "" then "" else module.memory.Call("|sh|" + value.Symbol)
 		if digest is not "" and module.memory.Call(hashPrefix + value.Symbol).StartsWith(digest + ":") is false
 			added(hashPrefix + value.Symbol) = digest + ":" + MethodHash(value, digest)
-		result.Add(Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + (
-			value.type.Name is in layouts then layouts(value.type.Name) else ""
-		) + "|" + MethodHash(value, digest) + "|" + (WholeFunction(value).IsWhole then graph.Calling(own) else ""))
+		result.Add(isKeep then previous(index) else Flags(value, recursed) + "|" + shared + "|" + graph.Closure(
+			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
+		) + "|" + (value.type.Name is in layouts then layouts(value.type.Name) else "") + "|" + MethodHash(
+			value, digest
+		) + "|" + (WholeFunction(value).IsWhole then graph.Calling(
+			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
+		) else ""))
 	module = added.Length > 0 then EmitModule(module, memory = module.memory.RememberAll(added)) else module
 	result
 MethodHash(function EmitFunction, digest Text) Text

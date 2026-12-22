@@ -2,6 +2,8 @@ has functions List(EmitFunction)
 has edges List(Numbers)
 has memory EmissionMemory
 constant ShapeKey = "|safeShape"
+constant DirtyKey = "|safeDirty"
+constant noneText = "none"
 constant hashPrefix = "|sh|"
 constant typeShapePrefix = "|ts|"
 constant pureKind = "sp"
@@ -70,15 +72,35 @@ SeedPures(base Dictionary(Text, Number), dirty Numbers) Dictionary(Text, Number)
 		if cached is not Number.NotFound
 			seeded(Purity.Key + value.Symbol) = cached
 	seeded
-Save(pures Dictionary(Text, Number), given = List(Text)) EmissionMemory
+Save(pures Dictionary(Text, Number), given = List(Text), dirty = Numbers) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
 	mutable added = Dictionary(Text, Number)
-	mutable digests = Dictionary((ShapeKey, memory.notes.shape))
+	mutable digests = Dictionary((ShapeKey, memory.notes.shape), (DirtyKey, DirtyText(dirty)))
+	shapes = TypeShapes
 	mutable nextMethods = Dictionary(Text, MethodEntry)
 	for functions
 		digests(hashPrefix + value.Symbol) = given.Length is functions.Length then given(index) else Digests(index)
 		nextMethods(value.Symbol) = value.method
-		digests(typeShapePrefix + value.type.Name) = Digest128.Hash(CallReach.Shape(value.type))
+		digests(typeShapePrefix + value.type.Name) = shapes(value.type.Name)
 		if Purity.Key + value.Symbol is in pures
 			added(pureKind + "|" + value.Symbol) = pures(Purity.Key + value.Symbol)
 	memory.RememberAll(digests, nextMethods).SetFlags("direct", added)
+DirtyText(dirty Numbers) Text
+	sample.DirtyText((0, 2)) is "0,2"
+	if dirty.Length is 0
+		return noneText
+	mutable parts = List(Mutable(Text))
+	for dirty
+		parts.Add(value to Text)
+	Text.Combine(parts, ",")
+DirtyMap(text Text) Dictionary(Number, Boolean)
+	sample.DirtyMap("0,2").Length is 2
+	sample.DirtyMap(noneText).Length is 0
+	mutable result = Dictionary(Number, Boolean)
+	if text is "" or text is noneText
+		return result
+	for text.Split(",")
+		parsed = value to Number
+		if parsed is not Error
+			result(parsed) = true
+	result
