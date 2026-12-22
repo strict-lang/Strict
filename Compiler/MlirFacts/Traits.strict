@@ -22,6 +22,8 @@ constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
 constant Indexed = Dictionary((Key + "Strict/A/Checker", 1), (Key + "Strict/A/Checker|0", 1))
 constant Making = InstructionEntry.Invoke(1, ("Strict/A/RealCheck", "from", "Strict/A/RealCheck"), List(Number), -1)
 constant Builder = TypeEntry("Strict/A/Builder", List(MemberEntry), List(MethodEntry) + MethodEntry(Checking, instructions = List(InstructionEntry) + Making))
+constant Fake = TypeEntry("Strict/A/Fake", Request.members, Mock.methods)
+constant SecondHalf = TypeEntry(Half, Name = "Strict/A/SecondHalf")
 Owner(type TypeEntry, callee MethodEntry) TypeEntry
 	Traits((Checker, Mock)).Owner(Checker, Checking).Name is "Strict/A/MockCheck"
 	Traits((Checker, Mock)).Owner(Mock, Mock.methods.First).Name is "Strict/A/MockCheck"
@@ -30,6 +32,9 @@ Owner(type TypeEntry, callee MethodEntry) TypeEntry
 	Traits((Checker, Mock, Real, Builder)).Owner(Checker, Checking).Name is "Strict/A/RealCheck"
 	Traits((Checker, Half, OtherHalf)).Owner(Checker, Checking).Name is "Strict/A/Half"
 	Traits((Checker, Half, OtherHalf)).Owner(Checker, readying).Name is "Strict/A/OtherHalf"
+	Traits((Checker, Fake)).Owner(Checker, Checking).Name is "Strict/A/Checker"
+	Traits((Checker, Fake, Half)).Owner(Checker, Checking).Name is "Strict/A/Half"
+	Traits((Checker, Half, SecondHalf)).Owner(Checker, Checking).Name is "Strict/A/Checker"
 	if callee.instructions.Length > 0
 		return type
 	candidates = TraitMethods(types).ForMethod(Candidates(type), callee.Name)
@@ -39,6 +44,9 @@ Candidates(trait TypeEntry) List(TypeEntry)
 	Traits((Checker, Mock, Real)).Candidates(Checker).Length is 2 and Traits(Both).Candidates(Mock).Length is 0
 	Traits(Both, Indexed).Candidates(Checker) is (Mock)
 	Traits((Checker, Half, OtherHalf)).Candidates(Checker) is (Half, OtherHalf)
+	Traits((Checker, Fake)).Candidates(Checker).Length is 0
+	Traits((Checker, Fake, Half)).Candidates(Checker) is (Half)
+	Traits((Checker, Half, SecondHalf)).Candidates(Checker) is (Half, SecondHalf)
 	if IsTrait(trait) is false
 		return List(TypeEntry)
 	if Key + trait.Name is in known
@@ -126,6 +134,10 @@ Implementers(called EmitFunction) List(EmitFunction)
 	Traits((Checker, Half, OtherHalf)).Implementers(
 		EmitFunction((Checker, Half, OtherHalf), Checker, Checking)
 	).Length is 0
+	Traits((Checker, Fake)).Implementers(EmitFunction((Checker, Fake), Checker, Checking)).Length is 0
+	Traits((Checker, Half, SecondHalf)).Implementers(
+		EmitFunction((Checker, Half, SecondHalf), Checker, Checking)
+	).Length is 2
 	if called.method.instructions.Length > 0
 		return List(EmitFunction)
 	candidates = TraitMethods(types).ForMethod(Candidates(called.type), called.method.Name)

@@ -7,6 +7,12 @@ constant Half = TypeEntry(
 	List(MethodEntry) + MethodEntry(checking, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 )
 constant request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
+constant Mimic = TypeEntry(
+	"Strict/A/Mimic",
+	request.members,
+	(Half.methods.First, MethodEntry(checking, Name = "IsReady", instructions = Half.methods.First.instructions))
+)
+constant SecondHalf = TypeEntry(Half, Name = "Strict/A/SecondHalf")
 IsTrait(type TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).IsTrait(Checker)
 	TraitMethods(List(TypeEntry)).IsTrait(request) is false
@@ -26,6 +32,7 @@ HasBody(candidate TypeEntry, name Text) Boolean
 IsHolding(candidate TypeEntry, trait TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).IsHolding(Half, Checker)
 	TraitMethods(List(TypeEntry)).IsHolding(Checker, Checker) is false
+	TraitMethods(List(TypeEntry)).IsHolding(Mimic, Checker) is false
 	short = TypeEntry.ShortName(trait.Name)
 	for candidate.members
 		isNear = value.typeName.EndsWith(short) or value.typeName.IndexOf("Mutable(") >= 0
@@ -42,6 +49,9 @@ HasAnyBody(candidate TypeEntry, trait TypeEntry) Boolean
 Holders(trait TypeEntry) List(TypeEntry)
 	TraitMethods((Checker, Half)).Holders(Checker) is (Half)
 	TraitMethods((Checker, Half)).Holders(request).Length is 0
+	TraitMethods((Checker, Mimic)).Holders(Checker).Length is 0
+	TraitMethods((Checker, Mimic, Half)).Holders(Checker) is (Half)
+	TraitMethods((Checker, Half, SecondHalf)).Holders(Checker) is (Half, SecondHalf)
 	if IsTrait(trait) is false
 		return List(TypeEntry)
 	for types
@@ -50,6 +60,7 @@ Holders(trait TypeEntry) List(TypeEntry)
 ForMethod(candidates List(TypeEntry), name Text) List(TypeEntry)
 	TraitMethods(List(TypeEntry)).ForMethod(List(TypeEntry) + Half, "IsChecked") is (Half)
 	TraitMethods(List(TypeEntry)).ForMethod(List(TypeEntry) + Half, "IsReady").Length is 0
+	TraitMethods(List(TypeEntry)).ForMethod((Half, SecondHalf), "IsChecked") is (Half, SecondHalf)
 	for candidates
 		if HasBody(value, name)
 			value
