@@ -10,7 +10,7 @@ AsBytes Bytes
 	for group, item in Chunks, group
 		Byte(item)
 Chunks List(Numbers)
-	Sample.Chunks.Length is 5
+	Sample.Chunks.Length is 7
 	mutable chunks = List(Mutable(Numbers))
 	mutable central = List(Mutable(Numbers))
 	mutable offset = 0
