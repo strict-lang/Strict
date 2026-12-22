@@ -107,11 +107,16 @@ IsSkipped(arguments Texts) Boolean
 NewestSource Number
 	SelfBuild("obj/output/Missing", "strict.exe").NewestSource is 0
 	SelfBuild(".", "strict.exe").NewestSource >= File("Compiler/SelfBuild.strict").Modified
+	Directory.Create("obj/output/Late/Runtime/Cost") is not Error
+	File("obj/output/Late/Runtime/Cost/A.strict").Write("Run") is not Error
+	SelfBuild("obj/output/Late", "strict.exe").NewestSource is File("obj/output/Late/Runtime/Cost/A.strict").Modified
 	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, strictFiles))
 	for ("*.mlir", "*.js", "*.html", "*.metal")
 		newest = newest.Maximum(Directory.Newest(root + "/Compiler", value))
-	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
+	for CodegenStamp.CoreParents + CodegenStamp.ExtraFolders
 		newest = newest.Maximum(Directory.Newest(root + "/" + value, strictFiles))
+		for value is in CodegenStamp.CoreParents then TypeFolders.None.Folders(root + "/" + value) else List(Text)
+			newest = newest.Maximum(Directory.Newest(value, strictFiles))
 	newest
 Quote(arguments Texts) Text
 	SelfBuild(".", "strict.exe").Quote(("a b", "c\"d")) is "\"a b\" \"c\\\"d\""

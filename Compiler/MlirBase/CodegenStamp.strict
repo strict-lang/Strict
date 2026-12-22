@@ -1,7 +1,7 @@
 has root Text
 constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Shipped", "Compiler/Translation", "Compiler/Web")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
-constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Products", "Validators/Suggestions")
+constant CoreParents = ("Compiler", "Bytecode", "Expressions", "Runtime", "Validators")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
 constant Range = 1000000007
 constant Output = CodegenStamp("obj/output")
@@ -29,10 +29,17 @@ Inputs Texts slow
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
 	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
 	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
+	"./Runtime/Rotation/TestReach.strict" is in CodegenStamp(".").Inputs
+	"./Bytecode/Verdicts/BlockSplit.strict" is in CodegenStamp(".").Inputs
+	"./Runtime/broken/EmptyFor.strict" is not in CodegenStamp(".").Inputs
 	mutable files = Directory.Files(root, strictFiles) + Runtimes
-	for CoreFolders + ExtraFolders
-		native = root + "/" + value + "/native"
-		files = files + Directory.Files(root + "/" + value, strictFiles) + Directory.Files(native, "*.c")
+	mutable folders = List(Text)
+	for CoreParents + ExtraFolders
+		walked = value is in CoreParents then TypeFolders.None.Folders(root + "/" + value) else List(Text)
+		folders = folders + (root + "/" + value) + walked
+	for folders
+		native = value + "/native"
+		files = files + Directory.Files(value, strictFiles) + Directory.Files(native, "*.c")
 		files = files + Directory.Files(native, "*.h")
 	files
 Sum(files Texts, start Number, hashes = Dictionary(Text, Number)) Text slow
