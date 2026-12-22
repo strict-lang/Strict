@@ -64,7 +64,7 @@ Objects(platform Number, root Text, cpu = "native") Text
 Build(platform Number, root Text, cpu Text) Texts
 	Adding.Build(Platform.Current, ".", "native") is (NativeLibrary.AdderObject)
 	paralleled.Build(Platform.Current, ".", "native").Length > 1
-	File(NativeLibrary.AdderObject + ".nativecache").ReadText is ""
+	File(NativeLibrary.AdderObject + ".nativecache").ReadText.StartsWith("\n")
 	library = NativeLibrary(value, cpu = cpu)
 	mutable objects = List(Text)
 	for folders
@@ -133,6 +133,12 @@ IsCurrent(target Text, inputs Texts) Boolean
 		if File(value).Exists and File(value).Modified >= built
 			return false
 	true
+Fingerprint(inputs Texts) Text
+	Adding.Fingerprint(List(Text) + "obj/output/Missing.h") is "0"
+	mutable parts = List(Mutable(Text))
+	for inputs
+		parts.Add(CacheReason.FileTextStamp(value))
+	Text.Combine(parts, "\t")
 Resource(base Text, platform Number, root Text) Text
 	Adding.Resource("Examples/Sum", Platform.Current, ".") is (Platform.Current is Platform.Windows then Summed else "")
 	Adding.Resource(iconed, Platform.Linux, ".") is ""

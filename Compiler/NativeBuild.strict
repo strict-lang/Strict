@@ -165,6 +165,8 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 		return IOSBuild(tuned, isSimulator).Link(base)
 	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(base, held, reused)
 	LinkStamp(base, tuned).CleanSeed
+	if result.StartsWith(builtText) and isAndroid is false and isIOS is false and tuned.isWeb is false
+		LinkManifest(base, tuned).Record(tuned.Executable(base), (base + mlirExtension, Process.Current.executable, Release(base).Icon))
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)

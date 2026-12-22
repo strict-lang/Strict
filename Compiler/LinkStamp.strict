@@ -32,6 +32,7 @@ constant tick = 0.02
 IsCurrent(mlir Text) Boolean
 	Released.Record(Empty) is not Error and Process.Wait(tick) is not Error
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
+	LinkManifest(Released.base, Released.tools).Record(Released.tools.Executable(Released.base), (Released.base + mlirExtension, Process.Current.executable, Release(Released.base).Icon)) is not Error
 	Released.IsCurrent(Empty)
 	Released.IsCurrent("module {\n  }") is false
 	LinkStamp(Released.base, Toolchain.OnWindows).IsCurrent(Empty) is false
@@ -44,6 +45,8 @@ IsCurrent(mlir Text) Boolean
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
 	isSelf = Path(base).FileName.text is strictName
 	if isSelf or isOtherCpu or previous.Exists is false or IsLinked(tools.Executable(base), inputs) is false
+		return false
+	if LinkManifest(base, tools).IsCurrent(tools.Executable(base), inputs) is false
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
 IsLinked(executable Text, inputs Texts) Boolean slow
