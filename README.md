@@ -34,7 +34,7 @@ if Parent is None
 
 ## Standard Library
 
-The root folder contains core types imported everywhere (`Boolean`, `Number`, `Text`, `Character`, `Byte`, `List`, `Dictionary`, `Range`, `Error`, `Logger`, `Time`, `Duration`, `PseudoRandom`, `Any`, `App`, `Generic`, `Mutable`, `File`, `Directory`, `Realtime`). Domain packages live in subfolders (`Math`, `ImageProcessing`, `NeuralNetworks`, `MachineLearning`, `Compression`, `Json`, `Xml`, `Regex`, `Examples`), each with a short `README.md`.
+The root folder contains core types imported everywhere (`Boolean`, `Number`, `Text`, `Character`, `Byte`, `List`, `Dictionary`, `Range`, `Error`, `Logger`, `Time`, `Duration`, `PseudoRandom`, `Any`, `App`, `Generic`, `Mutable`, `File`, `Directory`, `Realtime`). A type name means the type of its own folder, else a base type, else the one in the nearest folder above it. Domain packages live in subfolders (`Math`, `ImageProcessing`, `NeuralNetworks`, `MachineLearning`, `Compression`, `Json`, `Xml`, `Regex`, `Examples`), each with a short `README.md`.
 
 ## Quick Start
 

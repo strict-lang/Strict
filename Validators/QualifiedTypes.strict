@@ -54,11 +54,16 @@ CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
 IsUnique(folder Text, name Text) Boolean slow
 	Sample.IsUnique("Expressions", "TypeInference") and Ambiguous.IsUnique("Asking", "Kata") is false
 	Sample.IsUnique("Arena", "Scene") is false
+	QualifiedTypes(Sample, path = "Examples/Worlds/Arena/Inner/Use.strict").IsUnique("Arena", "Scene")
 	ownFolder = path is "" then "" else Path(path.Replace("\\", "/")).PathOnly.text
 	hasOwn = ownFolder is not "" and File(ownFolder + "/" + name + strictExtension).Exists
 	if hasOwn and Path(ownFolder).FileName.text is folder
 		return true
-	names.Count(name) <= 1 and Place(name, TypeFolders.Local(".").Widened).Length <= 1
+	places = Place(name, TypeFolders.Local(".").Widened)
+	nearest = Enclosing(places).Nearest(ownFolder.StartsWith(".") then ownFolder else "./" + ownFolder)
+	if nearest is not ""
+		return Path(nearest.Replace("\\", "/")).PathOnly.FileName.text is folder
+	names.Count(name) <= 1 and places.Length <= 1
 IsType(token Text) Boolean
 	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
 	token.Length > 0 and token(0) is token(0).Upper and token(0) is not token(0).Lower

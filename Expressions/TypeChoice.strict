@@ -16,6 +16,8 @@ constant menus = ("./Evolution/Choice.strict", "../DeltaEngine/Games/Menu.strict
 constant Choosing = TypeChoice(List(Text) + "\tChoices.Length", List(Text) + "C:/Strict/Any.strict")
 constant catalogs = ("../DeltaEngine/Content/Catalog.strict", "../Strict/Examples/Worlds/Catalog.strict")
 constant worldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
+constant waves = ("../DeltaEngine/Games/A/Ui/Wave.strict", "../DeltaEngine/Games/B/Wave.strict")
+constant ranges = ("./Range.strict", "./Examples/Worlds/Starfall/Range.strict")
 constant strictExtension = ".strict"
 constant parent = "../"
 Chosen(files Texts, source Text) Texts
@@ -64,6 +66,10 @@ Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 	Both.Best(Scenes, "./Content/Catalog.strict") is ""
 	Plain.Best(List(Text), "./Content/Catalog.strict") is ""
 	Plain.Best(catalogs, "../DeltaEngine/Games/RocketCommander/RocketCommander.strict") is catalogs.First
+	Plain.Best(Enclosing.Battles, "./Games/A/Gameplay/Wave.strict") is Enclosing.Battles.First
+	Plain.Best(("./Games/A/X/Battle.strict", "./Games/A/Y/Battle.strict"), "./Games/A/Main.strict") is ""
+	Plain.Best(waves, "../DeltaEngine/Games/A/Main.strict") is waves.First
+	TypeChoice(List(Text), List(Text) + ranges.First).Best(ranges, "./Examples/Loop.strict") is ranges.First
 	if candidates.Length <= 1
 		return candidates.Length is 1 then candidates.First else ""
 	short = Path(candidates.First.Replace("\\", "/")).FileName.RemoveExtension.text
@@ -76,7 +82,8 @@ Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
 	local = Own(candidates, source)
 	rooted = Root(candidates)
-	rooted is "" and local.Length is 1 then local.First else rooted
+	nearest = rooted is "" then Enclosing(local).Nearest(Path(source.Replace("\\", "/")).PathOnly.text) else ""
+	rooted is "" and nearest is "" and local.Length is 1 then local.First else rooted + nearest
 InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
 	Plain.InFolder(Scenes, "./LogoApp", false) is List(Text) + "./LogoApp/Scene.strict"
 	Plain.InFolder(Scenes, "./LogoApp", true) is List(Text) + "./WebWars/Scene.strict"

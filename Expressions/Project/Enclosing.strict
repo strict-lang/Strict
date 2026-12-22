@@ -1,0 +1,18 @@
+has candidates Texts
+constant Battles = ("./Games/A/Battle.strict", "./Games/B/Battle.strict")
+constant Sample = Enclosing(Battles)
+Nearest(folder Text) Text
+	Sample.Nearest("./Games/A/Gameplay") is Battles.First and Sample.Nearest("./Games") is ""
+	Sample.Nearest("./Content") is "" and Sample.Nearest("../DeltaEngine/Games") is ""
+	if folder is "" or folder is "." or folder.StartsWith("../") and folder.Split("/").Length < 3
+		return ""
+	inside = Inside(folder + "/")
+	upper = folder.LastIndexOf("/")
+	if inside.Length is 0
+		return Nearest(upper < 0 then "" else folder.Substring(0, upper))
+	inside.Length is 1 then inside.First else ""
+Inside(prefix Text) Texts
+	Sample.Inside("./Games/B/") is (Battles.Last)
+	for candidates
+		if value.Replace("\\", "/").StartsWith(prefix)
+			value
