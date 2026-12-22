@@ -90,6 +90,18 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 		("./Number.strict", samplePath, sampleFolder + "/Missing.strict"),
 		changedPrefix + samplePath
 	) is false
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
+		("./Number.strict", samplePath),
+		changedPrefix + "*.strict (+1 more)"
+	) is false
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
+		("./Number.strict", samplePath),
+		changedPrefix + "*.strict"
+	) is false
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
+		("./Number.strict", samplePath),
+		changedPrefix + sampleNative
+	) is false
 	if checkExists
 		for files
 			if File(value).Exists is false
@@ -97,9 +109,10 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 	if reason.StartsWith(changedPrefix) is false
 		return false
 	changed = reason.Substring(changedPrefix.Length)
-	if changed.EndsWith("/*")
+	if changed.IndexOf(" (+") >= 0 or changed.EndsWith(".strict") is false or File(changed).Exists is false
 		return false
-	changed.EndsWith(".strict") is false or Mentions(File(changed).ReadLines).Missing(files).Length is 0
+	isListed = changed is in files or FileCompiler.Normalize(changed) is in files
+	isListed and Mentions(File(changed).ReadLines).Missing(files).Length is 0
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
