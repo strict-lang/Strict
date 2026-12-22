@@ -122,8 +122,7 @@ Pending(path Text) slow
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
 		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources + Runtimes, 0, known))
 Promote(executable Text) slow
-	Directory.Create("obj/output/Promoting") is not Error
-	Promoting.Pending("Strict.strict") is not Error
+	Directory.Create("obj/output/Promoting") is not Error and Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
@@ -132,13 +131,12 @@ Promote(executable Text) slow
 	File("obj/output/Promoting/relinked.exe").Write("x") is not Error
 	Promoting.Promote("obj/output/Promoting/relinked.exe") is not Error
 	BinarySources.Recall(Promoting.root + objStrictCodegen, "obj/output/Promoting/relinked.exe") is Promoting.Hashed
-	modified = File(executable).Modified
+	BinarySources.Recall(Promoting.root + objStrictSources, Process.Current.executable) is Promoting.Built
 	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend")
 		pending = File(root + value + ".pending")
 		existing = File(root + value)
 		hash = pending.Exists then pending.ReadText else (existing.Exists then existing.ReadLines.First else "")
-		if hash is not "" and modified > 0
-			existing.Write(hash + "\n" + modified)
+		FrontendStamp(executable).Record(root + value, hash)
 		if pending.Exists
 			pending.Delete
 Current(executable Text) Text slow
@@ -168,13 +166,15 @@ Adopt(proven Text, executable Text) slow
 	Kept.Adopt(keptProven, keptExe) is not Error
 	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "11"
 	BinarySources.Recall(Kept.root + objStrictSources, keptExe) is "22"
+	Kept.Adopt(keptProven, Kept.root + "/missing.exe") is not Error
+	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "11"
 	kept = File(proven + stampsExtension)
 	stamps = kept.Exists then kept.ReadLines else List(Text)
 	reused = stamps.Length is 2 then ", the caches of its strict stay valid" else ""
 	logger.Log("Same module as the last fixpoint (" + proven + "), no second stage" + reused)
 	if stamps.Length is 2
-		File(root + objStrictCodegen).Write(stamps(0) + "\n" + File(executable).Modified)
-		File(root + objStrictSources).Write(stamps(1) + "\n" + File(executable).Modified)
+		FrontendStamp(executable).Record(root + objStrictCodegen, stamps(0))
+		FrontendStamp(executable).Record(root + objStrictSources, stamps(1))
 PromoteTarget(executable Text, target Text) slow
 	Output.PromoteTarget("obj/output/app.exe", "obj/output/app.new.exe") is not Error
 	if Path(executable).FileName.RemoveExtension.text is "strict"

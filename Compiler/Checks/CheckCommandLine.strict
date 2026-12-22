@@ -13,7 +13,7 @@ constant miniStrict = (
 	"has logger",
 	"Run Number",
 	"\tlines = File(\"obj/Strict.inputs\").ReadLines",
-	"\tisMatch = lines.Length is 2 and lines(1) is (File(Process.Current.executable).Modified to Text)",
+	"\tisMatch = lines.Length > 1 and lines(1) is (File(Process.Current.executable).Modified to Text)",
 	"\tlogger.Log(isMatch then Process.Current.executable + \" is up to date\" else \"REBUILT\")",
 	"\tisMatch then 0 else 1"
 )

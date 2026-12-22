@@ -10,6 +10,14 @@ Value Number
 	folder = Path(executable).PathOnly.text
 	recorded = BinarySources.Recall((folder is "" then "." else folder) + "/obj/Strict.frontend", executable)
 	recorded is "" then BinarySources.Identify(executable) else recorded to Number
+Record(path Text, hash Text)
+	Ready and FrontendStamp(Built).Record("obj/output/Frontend/obj/Strict.sources", "5") is not Error
+	BinarySources.Recall("obj/output/Frontend/obj/Strict.sources", Built) is "5"
+	modified = File(executable).Modified
+	lines = File(path).Exists then File(path).ReadLines else List(Text)
+	kept = lines.Length > 1 and lines(1) is not modified to Text then "\n" + lines(0) + "\n" + lines(1) else ""
+	if hash is not "" and modified > 0
+		File(path).Write(hash + "\n" + modified + kept)
 KeepStamp(file Text, started Number, stamped Dictionary(Text, Number), verified Dictionary(Text, Number)) Number
 	FrontendStamp.KeepStamp("./Any.strict", 0, sampleStamp, sampleStamp) is Number.NotFound - 1
 	FrontendStamp.KeepStamp("./Any.strict", 0, sampleStamp, Dictionary(Text, Number)) is Number.NotFound
