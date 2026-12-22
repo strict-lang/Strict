@@ -46,6 +46,10 @@ constant lost = BinaryFile("./" + linkRoot + "/Sub/Lost.strict")
 constant isLostWritten = linkReady and File(lost.source).Write(("Go Number", "	Lost.Go is 1", "	1")) is not Error
 constant lostPacked = lost.Pack(isLostWritten then BinarySources(List(Text) + lost.source).Stamped.Seal(lost.source) else List(Number), (BinaryLinks.Tested, BinaryLinks.Unknown), List(Text))
 constant isLost = lost.Save(lostPacked) is not Error and File(NamedFiles.Rerun(lost.source)).Write("") is not Error
+constant survivor = "obj/output/Survivor.strict"
+constant survivedLine = survivor + ":line 1: MutationSurvived: Go: replaced 1 with 2" + Mutants.Hint
+constant isSurvivorWritten = File(survivor).Write("Go Number\n\t1") is not Error
+constant isSurvivor = isSurvivorWritten and MutationCache(survivor).Save(List(Text) + survivedLine, MutationSources.Base) is not Error
 constant strictStage = "STRICT_STAGE"
 constant seedPrefix = "seed"
 Run(arguments Texts) Number
@@ -78,6 +82,9 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 		return Failures(path, Stale(path), root, isQuiet, sources).code
 	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Answer slow
+	isSurvivor and logger.Capture(true) is "" and Execute(isMutating = true).Failures(
+		List(Text) + survivor, List(Text), ".", false
+	).code is 1 and logger.Capture(false).IndexOf("All tests passed in " + survivor) >= 0
 	linkReady and File(linkGood).Write("Run Number\n\tBaseA.Go is 1\n\tBaseA.Go") is not Error
 	File(linkBad).Write("Run Number\n\tBaseA.Go + unknownName") is not Error
 	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).Types.Length > 0
@@ -103,7 +110,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)
 		got = value is in stale then host.Verify(value, root, files, types, isQuiet, true, checked.times) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
-		if got.code is 0 and isQuiet is false and quietUntil is 0
+		if (got.code is 0 or value is not in stale) and isQuiet is false and quietUntil is 0
 			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types), false, LeftOutTests.Find(got.Types)))
 		failed = Answer(got, code = failed.code + got.code)
 	Answer(failed, code = LinkCache(root).Save(checked, host.known, paths, failed.code))
