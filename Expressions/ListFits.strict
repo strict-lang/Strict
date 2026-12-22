@@ -156,9 +156,15 @@ IsLone(argument Text, parameter Text) Boolean
 	ListFits(KnownTypes.Sample).IsLone(TypeName.Number, "Counts") and Scaling.IsLone(TypeName.Boolean, "Numbers")
 	Scaling.IsLone(TypeName.Number, "Numbers") is false and Scaling.IsLone(TypeName.Number, "Generics") is false
 	Scaling.IsLone(TypeName.Text, "Counts") is false and Scaling.IsLone(TypeName.Number, "Count") is false
+	Scaling.IsLone("Numberss", "Numbers")
 	isScalar = argument is in (TypeName.Number, TypeName.Boolean) and IsList(parameter)
 	elements = isScalar then Elements(parameter) else List(Text)
-	elements.Length is 1 and elements.First is not argument and elements.First is not TypeName.Generic
+	isLone = elements.Length is 1 and elements.First is not argument and elements.First is not TypeName.Generic
+	isLone or IsNested(argument, parameter)
+IsNested(argument Text, parameter Text) Boolean
+	Scaling.IsNested("Numberss", "Numbers") and Scaling.IsNested("List(Numbers)", "Numbers")
+	(Scaling.IsNested("Numbers", "Numbers") or Scaling.IsNested("Numberss", "Generics")) is false
+	IsList(argument) and IsList(parameter) and types.ElementType(argument) is parameter
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)
