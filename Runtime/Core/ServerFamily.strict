@@ -2,7 +2,9 @@ has variables Text
 constant strict = "strict"
 constant test = "test"
 constant strictServeThreads = "STRICT_SERVE_THREADS"
-constant serveThreads = "4"
+constant minServeThreads = 4
+constant maxServeThreads = 16
+constant processorsText = "NUMBER_OF_PROCESSORS"
 Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
@@ -56,13 +58,19 @@ Identify(executable Text) Number slow
 LimitPool slow
 	ServerFamily("").LimitPool is not Error and Process.Variable(strictServeThreads) is ""
 	if Process.Variable(Resident.Settings(1)) is ""
-		Process.ChangeVariable(strictServeThreads, serveThreads)
+		Process.ChangeVariable(strictServeThreads, ServeThreads(Process.Variable(processorsText)) to Text)
 		ignore(Process.Executed)
 		Process.ChangeVariable(strictServeThreads, "")
+ServeThreads(setting Text) Number
+	ServerFamily.ServeThreads("8") is minServeThreads and ServerFamily.ServeThreads("32") is 8
+	ServerFamily.ServeThreads("64") is maxServeThreads and ServerFamily.ServeThreads("128") is maxServeThreads
+	ServerFamily.ServeThreads("") is minServeThreads
+	cores = setting to Number
+	cores is Error then minServeThreads else (cores / minServeThreads).Floor.Clamp(minServeThreads, maxServeThreads)
 Threads Number
 	ServerFamily.Threads >= 1
 	executed = Process.Executed(0)
 	if Process.Variable(Resident.Settings(1)) is not ""
 		return executed
-	processors = Process.Variable("NUMBER_OF_PROCESSORS") to Number
+	processors = Process.Variable(processorsText) to Number
 	processors is Error or processors <= executed then executed else processors

@@ -178,20 +178,23 @@ Stamp(tools Toolchain) Text
 		stamp = stamp + slashSlash + path + " " + File(path).Modified
 	osStamp = tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else ""
 	stamp + osStamp + " v2p" + Toolchain.Parts
-Trim(limit Number) slow
-	Directory.Create("obj/output/PartTrim") is not Error
-	Directory.Create("obj/output/PartTrim/Tools") is not Error
+Trim(limit Number, maxBytes = 2e9) slow
+	Directory.Create("obj/output/PartTrim") is not Error and Directory.Create("obj/output/PartTrim/Tools") is not Error
 	Directory.Create("obj/output/PartTrim/Tools/PartCache") is not Error
-	File("obj/output/PartTrim/Tools/PartCache/a.o").Write("a".Bytes) is not Error
-	File("obj/output/PartTrim/Tools/PartCache/b.o").Write("b".Bytes) is not Error
-	PartCache("obj/output/PartTrim").Trim(2) is not Error
-	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists
+	File("obj/output/PartTrim/Tools/PartCache/a.o").Write("aa".Bytes) is not Error
+	File("obj/output/PartTrim/Tools/PartCache/b.o").Write("bb".Bytes) is not Error
+	PartCache("obj/output/PartTrim").Trim(2) is not Error and File("obj/output/PartTrim/Tools/PartCache/a.o").Exists
 	PartCache("obj/output/PartTrim").Trim(1) is not Error
-	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists is false
-	File("obj/output/PartTrim/Tools/PartCache/b.o").Exists
+	Directory.Files("obj/output/PartTrim/Tools/PartCache", "*.o").Length is 1
+	File("obj/output/PartTrim/Tools/PartCache/c.o").Write("cc".Bytes) is not Error
+	PartCache("obj/output/PartTrim").Trim(10, 3) is not Error
+	Directory.Files("obj/output/PartTrim/Tools/PartCache", "*.o").Length is 1
 	folder = root + toolsPartCache
 	files = Directory.Exists(folder) then Directory.Files(folder, "*.o") else List(Text)
-	if files.Length <= limit
+	mutable bytes = 0
+	for files
+		bytes = bytes + File(value).Length
+	if files.Length <= limit and bytes <= maxBytes
 		return
 	for files.SortedBy(CollectTimes(files)).Slice(0, (files.Length / 2).Floor)
 		File(value).Delete

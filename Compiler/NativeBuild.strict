@@ -46,7 +46,9 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	CodegenStamp(root).Pending(path)
 	isProgram = isTesting is false and IsProgram(path)
 	base = Output(path, isProgram, Process.Variable(strictStage))
-	target = base.IndexOf(obj) >= 0 then base else Path(base).PathOnly.text + obj + Path(base).FileName.text
+	target = (base.IndexOf(obj) >= 0 then base else Path(base).PathOnly.text + obj + Path(base).FileName.text) + (
+		isWeb then ".web" else isAndroid then ".android" else isIOS then ".ios" else isReleased then ".release" else ""
+	)
 	mutable folder = NativeFolder(Folder(isClean), answer = answer)
 	isCollected = isCounting or Directory.Exists(path)
 	answer = isCollected then answer else folder.TestFolder(path, root, sources, isProgram is false)
