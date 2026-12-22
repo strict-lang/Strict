@@ -93,17 +93,35 @@ constant Tested = (
 	("?1", "Score.strict", "Points Number\n\t9"),
 	("#2", "Score.strict", "Points Text\n\t\"9\"")
 )
-constant hud = "Label Text\n\t\"L1\""
 constant Shared = (
-	("%L1", "Ui/Hud.strict", hud, "Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)"),
-	("%L2", "Ui/Hud.strict", hud.Replace("L1", "L2")),
-	("%A1", "Games/A/Hud.strict", hud.Replace("L1", "A1")),
+	("%L1", "Ui/Hud.strict", "Label Text\n\t\"L1\"", "Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)"),
+	("%L2", "Ui/Hud.strict", "Label Text\n\t\"L2\""),
+	("%A1", "Games/A/Hud.strict", "Label Text\n\t\"A1\""),
 	("%L2", "Games/A/Hud.strict", "-"),
-	("%B1", "Games/B/Hud.strict", hud.Replace("L1", "B1")),
+	("%B1", "Games/B/Hud.strict", "Label Text\n\t\"B1\""),
 	("%L2", "Games/B/Hud.strict", "-")
 )
-constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared)
-constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared")
+constant Hashes = (
+	(
+		"2 5\n12\nAa",
+		"Aa.strict", "has first Number\nValue Number\n\tfirst + 1",
+		"BB.strict", "has first Number\nhas second Number\nValue Number\n\tfirst + second",
+		"Pair.strict", "Aa Number\n\t1\nBB Number\n\t2",
+		"Words.strict", "Name Text\n\t\"Aa\"",
+		mainFile, Text.Combine((
+			"has logger\nRun",
+			"\tlogger.Log((Aa(1).Value to Text) + \" \" + (BB(2, 3).Value to Text))",
+			"\tlogger.Log((Pair.Aa to Text) + (Pair.BB to Text))\n\tlogger.Log(Words.Name)"
+		), "\n")
+	),
+	("2 5\n21\nAa", "Pair.strict", sameTime + "Aa Number\n\t2\nBB Number\n\t1"),
+	("2 5\n21\nBB", "Words.strict", sameTime + "Name Text\n\t\"BB\""),
+	("?0", "Use.strict", "Value Text\n\tUse.Value is \"BB\"\n\tWords.Name"),
+	("?1", "Words.strict", sameTime + "Name Text\n\t\"Aa\""),
+	("#1", "Words.strict", sameTime + "Name Text\n\t\"Aa\"")
+)
+constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes)
+constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared", "Hashes")
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
