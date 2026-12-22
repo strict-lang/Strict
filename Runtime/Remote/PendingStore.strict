@@ -8,15 +8,15 @@ IsEmpty Boolean
 	PendingStore.Empty.IsEmpty
 	PendingStore(BinaryFile.Probe, BinarySources(List(Text)), LinkRound.Greeting).IsEmpty is false
 	linked.entries.Length is 0
+IsUnchanged Boolean
+	PendingStore.Empty.IsUnchanged
+	for stamped.sources
+		resolved = value.StartsWith("./") and folder is not "" then folder + value.Substring(1) else value
+		if BinarySources.Stamp(resolved) is not stamped.stamps(index)
+			return false
+	true
 Save slow
 	PendingStore.Empty.Save is not Error
-	if IsEmpty
-		return
-	home = Directory.Current
-	if folder is not "" and folder is not home
-		Directory.Change(folder)
-	if stamped.IsUnchanged
+	if IsEmpty is false and IsUnchanged
 		Baseline(Mutants(file.source)).Mark(linked.entries)
 		Execute("Go").Store(file, stamped, linked, times)
-	if folder is not "" and folder is not home
-		Directory.Change(home)
