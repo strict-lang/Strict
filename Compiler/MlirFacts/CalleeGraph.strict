@@ -63,8 +63,7 @@ HashInstruction(entry InstructionEntry) Number
 	CalleeGraph.HashInstruction(Shifted) is not CalleeGraph.HashInstruction(Itemed.method.instructions.Last)
 	mutable hash = ((entry.kind + 1) * HashCode.Multiplier + entry.Target + 2) * HashCode.Multiplier + entry.texts.Length
 	for entry.texts
-		textHash = (HashCode(value).number * 65599 + HashCode(value.Reverse).number) % HashCode.UnsignedRange
-		hash = (hash * HashCode.Multiplier + textHash) % HashCode.UnsignedRange
+		hash = (hash * HashCode.Multiplier + HashCode(value).number) % HashCode.UnsignedRange
 	hash = (hash * HashCode.Multiplier + entry.payload.Length) % HashCode.UnsignedRange
 	for entry.payload
 		coded = (value < 0 then -2 * value - 1 else 2 * value).Floor % HashCode.UnsignedRange
@@ -81,6 +80,13 @@ Hashes(listed List(EmitFunction)) Numbers
 	CalleeGraph.Hashes(List(EmitFunction) + Itemed).First is CalleeGraph.HashInstructions(Itemed.method.instructions)
 	for listed
 		HashInstructions(value.method.instructions)
+MethodDigest(method MethodEntry) Text
+	CalleeGraph.MethodDigest(Itemed.method).Length is 32
+	CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Print("Aa"))) is not CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Print("BB")))
+	mutable parts = List(Mutable(Text)) + method.Name + method.returnType + DescribeMembers(method.parameters)
+	for method.instructions
+		parts.Add((value.kind to Text) + ":" + value.Target + ":" + Text.Combine(value.texts, ",") + ":" + Digest128(items = value.payload).OfNumbers)
+	Digest128(Text.Combine(parts, "\n")).Hex
 AllFunctions(shared Dictionary(Text, Number)) List(EmitFunction)
 	CalleeGraph(EmitFunction.CounterTypes).AllFunctions(Dictionary(Text, Number)).First.Symbol is "Counter_Run_0"
 	for type, method in types, type.methods

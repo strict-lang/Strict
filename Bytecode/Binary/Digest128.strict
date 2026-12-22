@@ -1,0 +1,44 @@
+has text = ""
+has items Numbers
+constant Mod = 4294967296
+constant HexDigits = "0123456789abcdef"
+Hex Text
+	Digest128("").Hex.Length is 32
+	Digest128("Aa").Hex.Length is 32
+	Digest128("Aa").Hex is not Digest128("BB").Hex
+	Digest128("x".Repeat(40) + "a" + "y".Repeat(40)).Hex is not Digest128("x".Repeat(40) + "b" + "y".Repeat(40)).Hex
+	mutable a = text.Length
+	mutable b = text.Length + 1
+	mutable c = text.Length + 2
+	mutable d = text.Length + 3
+	for text
+		code = value.number
+		a = (a * 131 + code) % Mod
+		b = (b * 65599 + code + 1) % Mod
+		c = (c * 257 + code + 3) % Mod
+		d = (d * 4099 + code + 7) % Mod
+	Hex32(a) + Hex32(b) + Hex32(c) + Hex32(d)
+OfNumbers Text
+	Digest128(items = (1, 2, 3)).OfNumbers.Length is 32
+	Digest128(items = (65, 97)).OfNumbers is not Digest128(items = (66, 66)).OfNumbers
+	mutable a = items.Length
+	mutable b = items.Length + 1
+	mutable c = items.Length + 2
+	mutable d = items.Length + 3
+	for items
+		code = (value < 0 then -2 * value - 1 else 2 * value).Floor % Mod
+		a = (a * 131 + code) % Mod
+		b = (b * 65599 + code + 1) % Mod
+		c = (c * 257 + code + 3) % Mod
+		d = (d * 4099 + code + 7) % Mod
+	Hex32(a) + Hex32(b) + Hex32(c) + Hex32(d)
+Hex32(given Number) Text
+	Digest128.Hex32(0) is "00000000"
+	Digest128.Hex32(255) is "000000ff"
+	mutable current = given.Floor % Mod
+	mutable chars = List(Mutable(Text))
+	for 8
+		digit = current % 16
+		chars.Add(HexDigits.Substring(digit, 1))
+		current = (current / 16).Floor
+	Text.Combine(chars.Reverse, "")

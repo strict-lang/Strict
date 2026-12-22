@@ -2,6 +2,7 @@ has sources Texts
 has stamps Numbers
 has hash = 0
 has times Numbers
+has digests Texts
 constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
 constant timeWrap = 8589934592
@@ -16,14 +17,20 @@ constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then Bin
 constant CompilerStamp = Identify(Process.Current.executable)
 constant strictExtension = ".strict"
 constant hashText = "hash"
+constant digestText = "digest128"
 constant stampProject = "stamp1"
 constant stampBase = "stamp0"
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
+	BinarySources(List(Text) + "./Any.strict").Stamped.digests.First.Length is 32
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
 	BinarySources(List(Text) + "./README.md").Stamped.stamps.First > 0 and Memo.Has("./README.md", stampProject)
-	BinarySources(sources, Read(known))
+	BinarySources(sources, Read(known), digests = ReadDigests)
+ReadDigests Texts
+	BinarySources(List(Text) + "./Any.strict").ReadDigests.First.Length is 32
+	for sources
+		Digest(value)
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
 	root = TypeSource.Root
@@ -53,7 +60,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	modified = changed < 0 then File(path).Modified else changed
 	length = File(path).Length
 	if modified is 0 and length > 0
-		return Mark(StrongHash(File(path).ReadText), length)
+		return Mark(HashCode(File(path).ReadText).Absolute, length)
 	content = modified > 0 and isProject and path.EndsWith(strictExtension) then Hash(path).Absolute else 0
 	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
@@ -105,16 +112,22 @@ Seal(source Text) Numbers
 	BinarySources(sources, stamps, Hash(source)).Header
 Hash(path Text) Number
 	BinarySources.Hash("./Missing.strict") is 0
-	BinarySources.Hash("./Any.strict") is StrongHash(File("./Any.strict").ReadText)
+	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
 	kept = Memo.Texts(path, hashText)
 	if kept.Length > 0
 		return kept.First to Number
 	if File(path).Exists is false
 		return 0
-	Memo.Keep(path, hashText, List(Text) + (StrongHash(File(path).ReadText) to Text)).First to Number
-StrongHash(text Text) Number
-	BinarySources.StrongHash("Aa") is not BinarySources.StrongHash("BB")
-	(HashCode(text).number * 65599 + HashCode(text.Reverse).number) % HashCode.UnsignedRange
+	Memo.Keep(path, hashText, List(Text) + (HashCode(File(path).ReadText).number to Text)).First to Number
+Digest(path Text) Text
+	BinarySources.Digest("./Missing.strict") is ""
+	BinarySources.Digest("./Any.strict").Length is 32
+	kept = Memo.Texts(path, digestText)
+	if kept.Length > 0
+		return kept.First
+	if path.EndsWith(strictExtension) is false or File(path).Exists is false
+		return ""
+	Memo.Keep(path, digestText, List(Text) + Digest128(File(path).ReadText).Hex).First
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false
@@ -132,7 +145,7 @@ IsUnchanged(checkedFiles = List(Text), checkedTimes = List(Number)) Boolean
 	ignore(checkedFiles)
 	ignore(checkedTimes)
 	for sources
-		if Stamp(value) is not stamps(index)
+		if Stamp(value) is not stamps(index) or (index < digests.Length and Digest(value) is not digests(index))
 			return false
 	true
 Identify(executable Text) Number
@@ -155,8 +168,7 @@ Track(path Text) Number
 	file = File(path)
 	if file.Exists is false
 		return 0
-	bytes = file.Length > 0 and file.Length <= lengthWrap then file.ReadBytes else List(Byte)
-	content = bytes.Length > 0 then (HashCode(bytes).number * 65599 + HashCode(bytes.Reverse).number) % HashCode.UnsignedRange else 0
+	content = file.Length > 0 and file.Length <= lengthWrap then HashCode(file.ReadBytes).Absolute else 0
 	Mark((file.Modified * 1000).Floor + content, file.Length)
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("obj/output/Missing/obj/Strict.sources", "strict.exe") is ""

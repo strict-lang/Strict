@@ -158,18 +158,18 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
 		layout = value.type.Name is in layouts then layouts(value.type.Name) else ""
 		ownHash = MethodHash(value, isSameShape)
-		h = isSameShape then module.memory.HashOf(value.Symbol) else 0
-		if h > 0 and module.memory.Call("|oh|" + value.Symbol).StartsWith((h to Text) + ":") is false
-			added("|oh|" + value.Symbol) = (h to Text) + ":" + ownHash
+		if isSameShape
+			digest = CalleeGraph.MethodDigest(value.method)
+			if module.memory.Call("|oh|" + value.Symbol).StartsWith(digest + ":") is false
+				added("|oh|" + value.Symbol) = digest + ":" + ownHash
 		result.Add(Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + ownHash + "|" + callers)
 	if added.Length > 0
 		module = EmitModule(module, memory = module.memory.RememberAll(added))
 	result
 MethodHash(function EmitFunction, isSameShape Boolean) Text
 	Counting.MethodHash(Counting.functions.First, false) is (CallGraph.OwnHash(Counting.functions.First.method) to Text)
-	h = isSameShape then module.memory.HashOf(function.Symbol) else 0
-	if h > 0
-		prefix = (h to Text) + ":"
+	if isSameShape
+		prefix = CalleeGraph.MethodDigest(function.method) + ":"
 		cached = module.memory.Call("|oh|" + function.Symbol)
 		if cached.StartsWith(prefix)
 			return cached.Substring(prefix.Length)

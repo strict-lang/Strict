@@ -12,7 +12,7 @@ IsUnchanged Boolean
 	PendingStore.Empty.IsUnchanged
 	for stamped.sources
 		resolved = value.StartsWith("./") and folder is not "" then folder + value.Substring(1) else value
-		if BinarySources.Stamp(resolved) is not stamped.stamps(index)
+		if BinarySources.Stamp(resolved) is not stamped.stamps(index) or (index < stamped.digests.Length and BinarySources.Digest(resolved) is not stamped.digests(index))
 			return false
 	true
 Save slow
