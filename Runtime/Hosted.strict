@@ -19,7 +19,8 @@ constant processKinds = ("Process", "Library", "Phases", "TestBudget", "Constant
 constant listings = ("ReadLines", "ReadBytes", "Files", "Directories")
 constant Kinds = ("File", "Directory", "Process", "Logger", "Strict", "Number", "Degrees", "Ratio", "Vector2", "Library", "Time", "Socket", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "System")
 constant fileEffects = ("File.Write", "File.Append", "File.Delete", "File.Rename", "File.WriteLines", "File.WriteBytes", "File.WriteText")
-constant localEffects = fileEffects + ("Directory.Create", "Directory.Change", "Process.ChangeVariable", "Process.RunTool", "Process.RunTools", "Process.Start", "Library.Call")
+constant isLowered = "IsLowered"
+constant localEffects = fileEffects + ("Directory.Create", "Directory.Change", "Process.ChangeVariable", "Process.Lowered", "Process.RunTool", "Process.RunTools", "Process.Start", "Library.Call")
 constant Effects = localEffects + ("Socket.Connect", "Socket.Listen", "Socket.Local", "Socket.Accept", "Socket.Waiting", "Socket.Send", "Socket.Receive")
 constant change = "Change"
 constant delete = "Delete"
@@ -42,6 +43,7 @@ IsChanging Boolean
 	Hosted(deleting).IsChanging
 	Hosted(Reading).IsChanging is false
 	Hosted(MutationCache.Accepting).IsChanging
+	Hosted(HostedProcess.Lowering).IsChanging
 	Machine(Machine.Hello, deadline = 9000000000).Call(deleting).kind is "Strict/Error"
 	Machine.Hello.Call(deleting).kind is "None"
 	TypeEntry.ShortName(call.TypeName) + "." + call.MethodName is in Effects
@@ -87,9 +89,10 @@ Read(name Text) Text
 	name is input then Process.Input else name is inputLine then Process.InputLine else Directory.Current
 Processed VmValue
 	Hosted(SystemCall).Processed.text is in ("Windows", "Linux", "MacOS", "Unknown")
+	Hosted(HostedProcess.IsLoweredCall).Processed.kind is "Boolean"
 	name = call.MethodName
-	if name is "IsDetailed"
-		return VmValue.OfBoolean(Phases.IsDetailed)
+	if name is in ("IsDetailed", isLowered)
+		return VmValue.OfBoolean(name is isLowered then Process.IsLowered else Phases.IsDetailed)
 	if name is in (elapsed, filesRead, "Executed", memoryUsed, "Id")
 		return name is elapsed then VmValue.OfNumber(Process.Elapsed) else Report(name)
 	if name is in ("OperatingSystem", "Built", "Variable", "Locale")

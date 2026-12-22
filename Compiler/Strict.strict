@@ -111,10 +111,17 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Directory.Change(home)
 	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
+	Process.Lowered(false) is not Error and Strict.Log((test, "Missing.strict", ".")).code is not 0
+	Process.IsLowered is false
+	Strict.Log((build, "Missing.strict", ".")).code is not 0 and Process.IsLowered is false
+	Process.Lowered(true) is not Error and Strict.Log((test, "Missing.strict", ".")).code is not 0
+	Process.IsLowered is (Process.OperatingSystem is "Windows") and Process.Lowered(false) is not Error
 	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	home = RealPath.Of(".")
 	Directory.Change(home)
+	wasLowered = Prioritized(arguments).HasLowered
 	answer = Scripted.IsRun(arguments) then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
+	Prioritized(arguments).Restore(wasLowered)
 	if answer is Error
 		CachePrune.Doubt(Command.Shorten(answer to Text))
 	isDoubted = Process.Variable(CachePrune.Doubted) is not ""
