@@ -93,7 +93,7 @@ Inputs(sources Texts) Texts
 	runtimes = RuntimeFiles.IsSelf(base) then CodegenStamp(rest(1)).Runtimes else List(Text)
 	support = command is build then SupportFiles(base, sources).Sources(rest(1)) else List(Text)
 	webInputs = (webText is in NativeCompiler.Options(rest) then web.Inputs(base) else List(Text)) + support
-	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
+	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources)) + Release(base).Icon
 	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
 Files(known = Dictionary(Text, Number), answer = Answer.Empty, reason = "") Texts slow

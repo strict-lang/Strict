@@ -116,7 +116,9 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
-	if path.EndsWith(contentEnding) and "web" is not in rest and "android" is not in rest and "ios" is not in rest
+	CacheReason.TreeStamp("./Examples/Content/**", List(Text) + "windows") is "" + Directory.ReadModified("./Examples/Content")
+	isPacked = "web" is in rest or "android" is in rest or "ios" is in rest or "windows" is in rest or "linux" is in rest
+	if path.EndsWith(contentEnding) and isPacked is false
 		return ""
 	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
 FileStamp(path Text) Number
