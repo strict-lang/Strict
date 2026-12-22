@@ -5,6 +5,11 @@ constant Flags = Architecture + " -shared -Wl,--no-undefined -Wl,-z,max-page-siz
 constant oText = " -o "
 constant androidO = ".android.o"
 constant clang = "clang"
+constant ndks = "obj/output/AndroidNdks"
+constant newestNdk = ndks + "/android-ndk-r30"
+constant olderNdk = ndks + "/android-ndk-r29"
+constant clangs = "/toolchains/llvm/prebuilt/windows-x86_64/bin"
+constant isNdkPlaced = IsPlaced(olderNdk + clangs) and IsPlaced(newestNdk + clangs)
 Environment(name Text) Text
 	AndroidBuild(Toolchain.OnWindows).Environment("STRICT_MISSING_ENVIRONMENT") is ""
 	isWindows = tools.platform is Platform.Windows
@@ -26,12 +31,20 @@ Ndk Text
 	home = Environment("ANDROID_HOME")
 	sdk = home is "" then Environment("ANDROID_SDK_ROOT") else home
 	local = tools.platform is Platform.Windows then Environment("LOCALAPPDATA") + "/Android/Sdk" else ""
-	Locate(Environment("ANDROID_NDK_ROOT"), sdk is "" then local else sdk)
-Locate(ndk Text, sdk Text) Text
-	AndroidBuild(Toolchain.OnWindows).Locate("obj/output/missing", "obj/output/missing") is ""
+	Locate(Environment("ANDROID_NDK_ROOT"), ((sdk is "" then local else sdk) + "/ndk", "C:/Android"))
+Locate(ndk Text, folders Texts) Text
+	AndroidBuild(Toolchain.OnWindows).Locate("obj/output/missing", List(Text) + "obj/output/missing") is ""
+	isNdkPlaced and AndroidBuild(Toolchain.OnWindows).Locate("", ("obj/output/missing/ndk", ndks)) is newestNdk
 	if ndk is not ""
 		return Compiler(ndk) is "" then "" else ndk
-	for Directory.Directories(sdk + "/ndk").Reverse
+	for folders
+		newest = Newest(value)
+		if newest is not ""
+			return newest
+	""
+Newest(folder Text) Text
+	AndroidBuild(Toolchain.OnWindows).Newest("obj/output/missing") is ""
+	for Directory.Directories(folder).Reverse
 		if Compiler(value) is not ""
 			return value
 	""
@@ -58,3 +71,6 @@ Compile(base Text) Text
 	arguments = "-c " + tools.Quote(base + ".ll") + oText + tools.Quote(base + androidO)
 	compiled = ToolRunner(tools.Locate(clang)).Execute(arguments + Architecture + Toolchain.Optimization)
 	compiled.HasFailed then "clang failed: " + compiled.error + compiled.Output else ""
+IsPlaced(bin Text) Boolean
+	AndroidBuild(Toolchain.OnWindows).IsPlaced("obj/output/AndroidNdks/placed")
+	Directory.Create(bin) is not Error and File(bin + "/clang.exe").Write("") is not Error
