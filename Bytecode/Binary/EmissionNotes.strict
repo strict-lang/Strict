@@ -54,7 +54,13 @@ Prepared(stamp Text) EmissionNotes
 Arm(next Text) EmissionNotes
 	Empty.Arm("one").shape is "one"
 	Empty.Arm("one").Arm("one").calls.Length is 0
-	shape is next then value else EmissionNotes(compiler, next, Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)
+	if shape is next
+		return value
+	mutable kept = Dictionary(Text, Text)
+	for calls.keysAndValues
+		if value.Key.StartsWith("|") and value.Key is not "|closure" and value.Key is not "|edges" and value.Key is not "|dirty" and value.Key is not "|layouts"
+			kept(value.Key) = value.Value
+	EmissionNotes(compiler, next, kept, direct, heavy, bodies)
 Clear EmissionNotes
 	Empty.Remember("k", "A").Clear.calls.Length is 0
 	EmissionNotes(compiler, "", Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)

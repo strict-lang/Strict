@@ -150,7 +150,7 @@ CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	computed
 KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
-	isSameShape = module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.shapeKey) is module.memory.notes.shape
+	isSameShape = module.memory.notes.shape is not ""
 	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Text))
 	for texts

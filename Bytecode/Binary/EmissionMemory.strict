@@ -26,7 +26,7 @@ Clear EmissionMemory
 Arm(next Text) EmissionMemory
 	EmissionMemory.Empty.Arm("one").notes.shape is "one"
 	EmissionMemory.Empty.Arm("one").Arm("one").notes.calls.Length is 0
-	notes.shape is next then value else EmissionMemory(files, device, notes.Arm(next))
+	notes.shape is next then value else EmissionMemory(files, device, notes.Arm(next), methods)
 HasCall(key Text) Boolean
 	EmissionMemory.Empty.Remember("k", "A").HasCall("k")
 	EmissionMemory.Empty.HasCall("missing") is false
