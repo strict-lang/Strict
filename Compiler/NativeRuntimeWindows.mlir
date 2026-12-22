@@ -988,12 +988,65 @@
     %where = llvm.getelementptr %whereLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %placed = llvm.call @printf(%where, %instruction, %address) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     func.call @strict_places_print() : () -> ()
+    func.call @strict_crash_offsets(%instruction) : (!llvm.ptr) -> ()
     llvm.call @strict_crash_log(%text) : (!llvm.ptr) -> ()
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
     llvm.call @ExitProcess(%code) : (i32) -> ()
     %handled = llvm.mlir.constant(1 : i32) : i32
     llvm.return %handled : i32
+  }
+  llvm.mlir.global internal constant @strict_offsets_first("\15\00\00\00\00\00\00\00\15\00\00\00\00\00\00\00  code offsets: +%llx\00") : !llvm.array<38 x i8>
+  llvm.mlir.global internal constant @strict_offsets_next("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00 +%llx\00") : !llvm.array<23 x i8>
+  llvm.mlir.global internal constant @strict_offsets_end("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00\0A\00") : !llvm.array<18 x i8>
+  // the faulting instruction and the return addresses inside this executable as offsets from its start: a crash in
+  // runtime code or on a thread without Strict methods is found with the .pdb of a STRICT_SYMBOLS=1 build
+  func.func private @strict_crash_offsets(%instruction: !llvm.ptr) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %limit = arith.constant 64 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %baseSlot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %handler = llvm.mlir.addressof @strict_crash_handler : !llvm.ptr
+    %handlerBits = llvm.ptrtoint %handler : !llvm.ptr to i64
+    %handlerEntry = llvm.call @RtlLookupFunctionEntry(%handlerBits, %baseSlot, %null) : (i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %faulted = llvm.ptrtoint %instruction : !llvm.ptr to i64
+    %faultOffset = arith.subi %faulted, %base : i64
+    %firstLengths = llvm.mlir.addressof @strict_offsets_first : !llvm.ptr
+    %first = llvm.getelementptr %firstLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printedFirst = llvm.call @printf(%first, %faultOffset) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, i64) -> i32
+    %frames = llvm.alloca %limit x i64 : (i64) -> !llvm.ptr
+    %skipped = arith.constant 0 : i32
+    %wanted = arith.trunci %limit : i64 to i32
+    %captured = llvm.call @RtlCaptureStackBackTrace(%skipped, %wanted, %frames, %null) : (i32, i32, !llvm.ptr, !llvm.ptr) -> i16
+    %count = arith.extui %captured : i16 to i64
+    %nextLengths = llvm.mlir.addressof @strict_offsets_next : !llvm.ptr
+    %next = llvm.getelementptr %nextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.br ^frame(%zero : i64)
+  ^frame(%at: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^lookup, ^done
+  ^lookup:
+    %slot = llvm.getelementptr %frames[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %pc = llvm.load %slot : !llvm.ptr -> i64
+    %following = arith.addi %at, %one : i64
+    %entry = llvm.call @RtlLookupFunctionEntry(%pc, %baseSlot, %null) : (i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isCode = llvm.icmp "ne" %entry, %null : !llvm.ptr
+    cf.cond_br %isCode, ^owned, ^frame(%following : i64)
+  ^owned:
+    %frameBase = llvm.load %baseSlot : !llvm.ptr -> i64
+    %isOwn = arith.cmpi eq, %frameBase, %base : i64
+    cf.cond_br %isOwn, ^print, ^frame(%following : i64)
+  ^print:
+    %offset = arith.subi %pc, %base : i64
+    %printed = llvm.call @printf(%next, %offset) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, i64) -> i32
+    cf.br ^frame(%following : i64)
+  ^done:
+    %endLengths = llvm.mlir.addressof @strict_offsets_end : !llvm.ptr
+    %end = llvm.getelementptr %endLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printedEnd = llvm.call @printf(%end) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32
+    return
   }
   llvm.func @GetCurrentThreadStackLimits(!llvm.ptr, !llvm.ptr)
   func.func private @strict_stack_lowest(%stack: !llvm.ptr) -> i64 {
