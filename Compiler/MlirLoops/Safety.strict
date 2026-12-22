@@ -28,6 +28,17 @@ constant writeCycle = Safety((Rows.First, Purity.Writing), Cycle)
 constant Gated = Safety(List(EmitFunction) + EmitFunction(List(TypeEntry) + Purity.Hosting, Purity.Hosting, Purity.Hosting.methods.First), List(Numbers) + List(Number))
 constant heavyText = "heavy"
 constant direct = "direct"
+constant strictNumber = "Strict/Number"
+constant warmed = Safety(Rows, Rowed.edges, EmissionMemory.Empty.Arm("s")).Applied
+constant allocChanged = EmitFunction(
+	Rows(1),
+	method = MethodEntry(
+		StepFacts.Twice,
+		instructions = List(InstructionEntry) + InstructionEntry.Invoke(
+			0, (strictNumber, "Random", strictNumber), List(Number), -1
+		)
+	)
+)
 Applied Safety
 	marked = Marked
 	Seal(marked)
@@ -38,6 +49,9 @@ Marked List(EmitFunction)
 	Rowed.Marked.First.safeCalls("Rows_Twice_1") is 1
 	Rowed.Marked.First.typeIndex.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length * 2
 	Rowed.Marked.First.typeIndex(ReuseCycle.Sealed + "Rows_Doubled_1") is 1
+	Safety((Rows.First, allocChanged, Rows(2)), Rowed.edges, warmed.memory).Applied.marked.First.safeCalls(
+		Rows(1).Symbol
+	) is 0
 	calls = Calls
 	cache = SafetyCache(functions, edges, memory)
 	digests = cache.Digests

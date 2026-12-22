@@ -20,16 +20,21 @@ DirtyIndices(given = List(Text)) Numbers
 	if functions.Length is 0 or memory.notes.shape is ""
 		return All
 	digests = given.Length is functions.Length then given else Digests
+	shapes = TypeShapes
 	mutable flags = List(Mutable(Number))
 	for functions
-		shape = Digest128.Hash(CallReach.Shape(value.type))
-		isClean = memory.Call(hashPrefix + value.Symbol) is digests(index) and memory.Call(
-			typeShapePrefix + value.type.Name
-		) is shape
-		flags.Add(isClean then 0 else 1)
+		isHash = memory.Call(hashPrefix + value.Symbol) is digests(index)
+		flags.Add(isHash and memory.Call(typeShapePrefix + value.type.Name) is shapes(value.type.Name) then 0 else 1)
 	for Spread(flags)
 		if value is 1
 			index
+TypeShapes Dictionary(Text, Text)
+	sample.TypeShapes.Length is 1
+	mutable shapes = Dictionary(Text, Text)
+	for functions
+		if value.type.Name is not in shapes
+			shapes(value.type.Name) = Digest128.Hash(CallReach.Shape(value.type))
+	shapes
 All Numbers
 	sample.All is (0, 1, 2)
 	for functions

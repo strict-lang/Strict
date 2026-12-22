@@ -16,6 +16,41 @@ constant Missing = CallReach(
 constant dirty = "|dirty"
 constant closure = "|closure"
 constant edges = "|edges"
+constant callerName = "Strict/Caller"
+constant helperName = "Strict/Helper"
+constant runName = "Run"
+constant noneName = "None"
+constant reachCaller = TypeEntry(
+	callerName, List(MemberEntry),
+	MethodEntry(
+		runName, List(MemberEntry), noneName,
+		InstructionEntry.Invoke(0, (helperName, "Go", noneName), List(Number), -1)
+	)
+)
+constant reachHelper = TypeEntry(
+	helperName, List(MemberEntry),
+	MethodEntry("Go", List(MemberEntry), noneName, List(InstructionEntry))
+)
+constant reachHelperRec = TypeEntry(
+	helperName, List(MemberEntry),
+	MethodEntry(
+		"Go", List(MemberEntry), noneName,
+		InstructionEntry.Invoke(0, (callerName, runName, noneName), List(Number), -1)
+	)
+)
+constant reachCallerPlain = TypeEntry(
+	callerName, List(MemberEntry),
+	MethodEntry(runName, List(MemberEntry), noneName, List(InstructionEntry))
+)
+constant firstReach = CallReach((reachCallerPlain, reachHelper)).Apply(
+	List(EmitFunction) + EmitFunction((reachCallerPlain, reachHelper), reachCallerPlain, reachCallerPlain.methods.First)
+)
+constant becameReachable = CallReach((reachCaller, reachHelper), memory = firstReach.memory).Apply(
+	List(EmitFunction) + EmitFunction((reachCaller, reachHelper), reachCaller, reachCaller.methods.First)
+)
+constant begunRec = CallReach((reachCaller, reachHelperRec), memory = becameReachable.memory).Apply(
+	List(EmitFunction) + EmitFunction((reachCaller, reachHelperRec), reachCaller, reachCaller.methods.First)
+)
 Reachable(known List(EmitFunction), fresh List(EmitFunction), prior List(Numbers)) CallCycles slow
 	Counting.Reachable(EmitModule.Counters.Functions, EmitModule.Counters.Functions, List(Numbers)).functions.Length is 1
 	memory = (prior.Length is 0 then Prepare(known) else value).memory
@@ -113,6 +148,11 @@ Prepare(known List(EmitFunction)) CallReach
 	memory = reached.memory
 	Seal(reached.recursion)
 Apply(roots List(EmitFunction)) CallReach slow
+	firstReach.recursion.functions.Length is 1 and becameReachable.recursion.functions.Length is 2
+	CallReach((reachCallerPlain, reachHelper), memory = becameReachable.memory).Apply(
+		List(EmitFunction) + EmitFunction((reachCallerPlain, reachHelper), reachCallerPlain, reachCallerPlain.methods.First)
+	).recursion.functions.Length is 1
+	begunRec.recursion.Recursive(begunRec.recursion.Edges).Length is 2
 	mutable prepared = Prepare(roots)
 	saved = prepared.memory.Call(closure)
 	if saved is "" or prepared.memory.Call(dirty) is "1"
