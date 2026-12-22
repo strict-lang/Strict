@@ -170,14 +170,24 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
-	base = isSameSet or (
-		seedSignatures.Length > 0 and seedTypes.Length is seedSignatures.Length + 1
-	) then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
-	seeded = Execute(base, known = isSameSet and known.Length > 0 then (
-		AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
-			known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps
-		)
-	) else LinkCache(root).At(files, checked.stamps, known, false), sourceStamps = indexed)
+	keptKnown = isSameSet is false and known.Length > 0 and files.Length is sourceStamps.Length then LinkCache(
+		root
+	).Filter(known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps) else Dictionary(
+		Text, TypeEntry
+	)
+	seeded = Execute(
+		isSameSet or (
+			seedSignatures.Length > 0 and seedTypes.Length is seedSignatures.Length + 1
+		) then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text)),
+		known = isSameSet and known.Length > 0 then (
+			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
+				known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps
+			)
+		) else (
+			keptKnown.Length > 0 then keptKnown else LinkCache(root).At(files, checked.stamps, known, false)
+		),
+		sourceStamps = indexed
+	)
 	isWarm = isSameSet and AnswerCache.IsSameStamps(sourceStamps, indexed) and AnswerCache.CanWarm(seeded, path, true)
 	joined = isWarm or (
 		isSameSet is false and AnswerCache.IsSameStamps(sourceStamps, indexed, true) and
