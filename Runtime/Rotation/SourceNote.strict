@@ -1,0 +1,6 @@
+has sign Text
+has Mentions = List(Text)
+constant None = SourceNote("")
+IsSigned Boolean
+	SourceNote("a").IsSigned and None.IsSigned is false
+	sign is not ""

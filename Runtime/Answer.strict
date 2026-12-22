@@ -9,8 +9,7 @@ has constants = Dictionary(Text, VmValue)
 has inferred = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
 has signatures Texts
-has mentions = Dictionary(Text, Texts)
-has signs = Dictionary(Text, Text)
+has notes = Dictionary(Text, SourceNote)
 has trial TrialMachine = TrialMachine.None
 has pending = PendingStore.Empty
 has digests = Dictionary(Text, Text)
@@ -35,12 +34,11 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 	updated = FrontendStamp.FindChanged(files, started, base.stamps, verified)
 	stamped = FrontendStamp.NextStamps(files, started, base.stamps, verified)
 	digested = FrontendStamp.NextDigests(base.digests, updated)
-	mutable noted = base.mentions
-	mutable signed = base.signs
+	mutable noted = base.notes
 	for files
-		noted(value) = value is in noted then noted(value) else SourceFiles(".").Mention(value)
-		signed(value) = value is in signed and signed(value) is not "" then signed(value) else Sign(value)
-	Answer(base, stamps = stamped, digests = digested, mentions = noted, signs = signed)
+		prior = value is in noted then noted(value) else SourceNote.None
+		noted(value) = prior.IsSigned then prior else SourceNote(Sign(value), SourceFiles(".").Mention(value))
+	Answer(base, stamps = stamped, digests = digested, notes = noted)
 UnusedGenerated Texts
 	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")
 	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
@@ -86,12 +84,10 @@ DropStamps(changed Texts) Answer
 		return value
 	keptStamps = FrontendStamp.FilterStamps(stamps, changed)
 	keptDigests = FrontendStamp.FilterDigests(digests, keptStamps)
-	mutable keptMentions = Dictionary(Text, Texts)
-	mutable keptSigns = Dictionary(Text, Text)
+	mutable keptNotes = Dictionary(Text, SourceNote)
 	for keptStamps
-		keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
-		keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
-	Answer(value, stamps = keptStamps, digests = keptDigests, mentions = keptMentions, signs = keptSigns)
+		keptNotes(value.Key) = value.Key is in notes then notes(value.Key) else SourceNote.None
+	Answer(value, stamps = keptStamps, digests = keptDigests, notes = keptNotes)
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
@@ -132,10 +128,10 @@ Changed Texts
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
-	Answer(Character, signs = Dictionary((Sources.Last, "other"))).Head(List(Text) + "Number") is ("Number")
+	Answer(Character, notes = Dictionary((Sources.Last, SourceNote("other")))).Head(List(Text) + "Number") is ("Number")
 	for stamps.Length > 0 then Paths else files
 		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
-		sign = value is in signs then signs(value) else ""
+		sign = value is in notes then notes(value).sign else ""
 		if name is in changed and (sign is "" or Sign(value) is not sign)
 			name
 Sign(path Text) Text slow
@@ -173,7 +169,7 @@ Mentioning(names Texts) Texts slow
 	Character.Stamped(Time.Now).Mentioning(List(Text) + "Number") is ("Character")
 	for Paths
 		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
-		mentioned = value is in mentions then mentions(value) else SourceFiles(".").Mention(value)
+		mentioned = value is in notes then notes(value).Mentions else SourceFiles(".").Mention(value)
 		if name is not in names and IsAny(mentioned, names)
 			name
 Paths Texts
@@ -219,9 +215,8 @@ Carried(last Answer) Answer
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
 	isSame = folder is last.folder or last.folder.StartsWith(folder + "|")
 	earlier = stamps.Length > 0 then stamps else (isSame then last.stamps else Dictionary(Text, Number))
-	noted = isSame then last.mentions else Dictionary(Text, Texts)
-	keptSigns = isSame and signs.Length is 0 then last.signs else signs
+	keptNotes = isSame and notes.Length is 0 then last.notes else notes
 	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
 	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
 	keptTrial = trial.rewritten.Length > 0 then trial else last.trial
-	Answer(carried, mentions = noted, signatures = keptSignatures, signs = keptSigns, trial = keptTrial)
+	Answer(carried, notes = keptNotes, signatures = keptSignatures, trial = keptTrial)

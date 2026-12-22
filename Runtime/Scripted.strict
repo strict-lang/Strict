@@ -164,7 +164,7 @@ Pass(arguments Texts, lines Texts) List(VmValue)
 	for Range(start, RunHeader(lines).StartsWith(runTextTextText) then arguments.Length else start)
 		VmValue.OfText(arguments(value))
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
-	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).mentions.Length is 2
+	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).notes.Length is 2
 	raw = Lines
 	lines = Arrange(raw, Members(root, raw))
 	if lines.Length is 0
