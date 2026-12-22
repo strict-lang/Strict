@@ -9,6 +9,7 @@ constant Bodies = List(InstructionEntry) + InstructionEntry.Return(0)
 constant Held = List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false)
 constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(readying, instructions = Bodies)))
 constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
+constant OtherHalf = TypeEntry("Strict/A/OtherHalf", Held, List(MethodEntry) + MethodEntry(readying, instructions = Bodies))
 constant kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
 constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
@@ -27,14 +28,17 @@ Owner(type TypeEntry, callee MethodEntry) TypeEntry
 	Traits((Checker, Mock, Real)).Owner(Checker, Checking).Name is "Strict/A/Checker"
 	Traits((Checker, Mock, Half)).Owner(Checker, Checking).Name is "Strict/A/MockCheck"
 	Traits((Checker, Mock, Real, Builder)).Owner(Checker, Checking).Name is "Strict/A/RealCheck"
+	Traits((Checker, Half, OtherHalf)).Owner(Checker, Checking).Name is "Strict/A/Half"
+	Traits((Checker, Half, OtherHalf)).Owner(Checker, readying).Name is "Strict/A/OtherHalf"
 	if callee.instructions.Length > 0
 		return type
-	candidates = Candidates(type)
+	candidates = TraitMethods(types).ForMethod(Candidates(type), callee.Name)
 	candidates.Length is 1 then candidates.First else type
 Candidates(trait TypeEntry) List(TypeEntry)
 	Traits((Checker, Mock, Real, Builder)).Candidates(Checker) is (Real)
 	Traits((Checker, Mock, Real)).Candidates(Checker).Length is 2 and Traits(Both).Candidates(Mock).Length is 0
 	Traits(Both, Indexed).Candidates(Checker) is (Mock)
+	Traits((Checker, Half, OtherHalf)).Candidates(Checker) is (Half, OtherHalf)
 	if IsTrait(trait) is false
 		return List(TypeEntry)
 	if Key + trait.Name is in known
@@ -44,7 +48,7 @@ Candidates(trait TypeEntry) List(TypeEntry)
 		if IsImplementing(value, trait)
 			found.Add(value)
 	built = Pick(found)
-	built.Length > 0 then built else found
+	built.Length > 0 then built else (found.Length > 0 then found else TraitMethods(types).Holders(trait))
 Recall(trait TypeEntry) List(TypeEntry)
 	Traits(Both, Indexed).Recall(Checker) is (Mock)
 	for Range(0, known(Key + trait.Name))
@@ -83,21 +87,13 @@ IsImplementing(candidate TypeEntry, trait TypeEntry) Boolean
 HasBody(candidate TypeEntry, name Text) Boolean
 	Traits(List(TypeEntry)).HasBody(Half, "IsChecked")
 	Traits(List(TypeEntry)).HasBody(Half, "IsReady") is false
-	for candidate.methods
-		if value.Name is name and value.instructions.Length > 0
-			return true
-	false
+	TraitMethods(types).HasBody(candidate, name)
 IsHolding(candidate TypeEntry, trait TypeEntry) Boolean
 	Traits(List(TypeEntry)).IsHolding(Mock, Checker)
 	Traits(List(TypeEntry)).IsHolding(Checker, Checker) is false
 	Traits(List(TypeEntry)).IsHolding(Changing, Checker)
 	Traits(List(TypeEntry)).IsHolding(Changing, Request) is false
-	short = TypeEntry.ShortName(trait.Name)
-	for candidate.members
-		isNear = value.typeName.EndsWith(short) or value.typeName.IndexOf("Mutable(") >= 0
-		if isNear and TypeEntry.ShortName(value.typeName) is short
-			return true
-	false
+	TraitMethods(types).IsHolding(candidate, trait)
 IsSlot(owner TypeEntry, member MemberEntry) Boolean
 	Traits((Checker, Mock)).IsSlot(Mock, Mock.members.First)
 	Traits((Checker, Half)).IsSlot(Half, Half.members.First) is false
@@ -127,9 +123,12 @@ Kind(owner TypeEntry, slot Text, temp Text) Texts
 Implementers(called EmitFunction) List(EmitFunction)
 	Traits(Both).Implementers(Asking).Length is 2
 	Traits(Both).Implementers(EmitFunction(Both, Mock, Mock.methods.First)).Length is 0
+	Traits((Checker, Half, OtherHalf)).Implementers(
+		EmitFunction((Checker, Half, OtherHalf), Checker, Checking)
+	).Length is 0
 	if called.method.instructions.Length > 0
 		return List(EmitFunction)
-	candidates = Candidates(called.type)
+	candidates = TraitMethods(types).ForMethod(Candidates(called.type), called.method.Name)
 	if candidates.Length < 2
 		return List(EmitFunction)
 	for candidates
@@ -168,9 +167,4 @@ IsTrait(type TypeEntry) Boolean
 	Traits(List(TypeEntry)).IsTrait(Checker) and Traits(List(TypeEntry)).IsTrait(Request) is false
 	Traits(List(TypeEntry)).IsTrait(TypeEntry(Checker, methods = (Checking, Ready)))
 	Traits(List(TypeEntry)).IsTrait(TypeEntry(Checker, Name = "Strict/Till"))
-	if TypeSource.IsBase(type.Name)
-		return false
-	for type.methods
-		if value.instructions.Length is 0
-			return true
-	false
+	TraitMethods(types).IsTrait(type)
