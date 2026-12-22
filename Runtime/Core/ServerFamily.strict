@@ -7,6 +7,10 @@ Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
 	variables.Replace("	", "") is "" then "" else "e" + HashCode(variables).number.Absolute
+Server(root Text, slot Number) Resident
+	ServerFamily("").Server("obj/output", 0).Stamped is "obj/output/obj/strict.server"
+	ServerFamily("").Server("obj/output", 2).Stamped is "obj/output/obj/strict.server2"
+	Resident(root, Name + (slot is 0 then "" else slot to Text))
 Owner(executable Text) Text
 	ServerFamily.Owner("C:/s/strict.exe") is "" and ServerFamily.Owner("C:/s/strict.stage1.exe") is "strict.stage1"
 	ServerFamily.Owner("/s/strict") is ""

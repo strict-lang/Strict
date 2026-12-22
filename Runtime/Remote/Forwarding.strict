@@ -44,13 +44,13 @@ Slot(arguments Texts, slot Number) Number
 	Missing.Slot(List(Text) + test, Resident.Servers) is Unserved
 	if slot >= Resident.Servers
 		return Unserved
-	server = SlotServer(slot)
+	server = ServerFamily(Resident.Variables).Server(root, slot)
 	port = Port(server)
 	isFree = File(server.Freed).Exists and port > 0
 	answer = isFree then ForwardAnswer(server, port, arguments) else Unserved
 	if answer is not Unserved
 		return answer
-	next = SlotServer(slot + 1)
+	next = ServerFamily(Resident.Variables).Server(root, slot + 1)
 	if isFree and Port(server) is noPort and slot + 1 < Resident.Servers and ServerStart(next).IsReady(0)
 		return Slot(arguments, slot + 1)
 	if Port(server) is noPort or isFree is false and IsDead(port)
@@ -98,17 +98,23 @@ Interrupt(server Resident, port Number) Number
 	logger.Log("strict stop ended this request")
 	Ended
 Stop slow
-	Missing.Stop is not Error
+	Missing.Stop is not Error and Missing.Killed is 0
 	File(other.Stamped).Write("59994") is not Error and Forwarding(unserving, Nowhere).Stop is not Error
 	File(other.Stamped).Exists
 	job = Path(Process.Current.executable.Replace("\\", "/")).FileName.RemoveExtension.text
 	if Coordinator(coordinator).Send("exit\t" + job, false) is "busy"
 		logger.Log("The coordinator keeps running for a job of another program")
+	ignore(Killed)
+Killed Number slow
+	File(Resident(unserving, ServerFamily(Resident.Variables).Name).Stamped).Write("59997\n0") is not Error
+	Forwarding(unserving, Nowhere).Killed is 1
+	mutable killed = 0
 	for Range(0, Resident.Servers)
-		Unserve(SlotServer(value))
-SlotServer(slot Number) Resident
-	Sample.SlotServer(0).Stamped is "obj/output/obj/strict.server" + ServerFamily(Resident.Variables).Name
-	Resident(root, ServerFamily(Resident.Variables).Name + (slot is 0 then "" else slot to Text))
+		server = ServerFamily(Resident.Variables).Server(root, value)
+		if File(server.Stamped).Exists
+			killed = killed + 1
+		Unserve(server)
+	killed
 Unserve(server Resident) slow
 	Directory.Create(unserving + "/obj") is not Error and File(busy.Stamped).Write("59996\n0") is not Error
 	Sample.Unserve(busy) is not Error and File(busy.Stamped).Exists is false
