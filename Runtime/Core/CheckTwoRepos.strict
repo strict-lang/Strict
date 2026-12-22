@@ -15,6 +15,7 @@ constant otherAmount = 33
 constant oldStamp = 101
 constant newStamp = 202
 constant deleteTries = 30
+constant rolled = ("Roll Number", "	Roll < 1", "	1.Random")
 constant twoReposEnv = " && set STRICT_SERVER=&& set STRICT_SLOT=tworepos&& \""
 constant quote = "\" "
 constant comSpec = "ComSpec"
@@ -63,7 +64,6 @@ CheckSameNamedFolders slow
 CheckServedElsewhere slow
 	before = Snapshot(RepoOne)
 	SeedRepo(RepoTwo, onlyTwo, onlyOne, otherAmount)
-	rolled = ("Roll Number", "	Roll < 1", "	1.Random")
 	File(RepoTwo + "/App/Main.strict").Write(("has logger", "Run", "	logger.Log(Shared(0)." + onlyTwo + ")") + rolled)
 	CheckTests.CheckPass(InRepo(RepoTwo, "build App/Main.strict"), "Main.exe built", "RepoTwoBuilt")
 	written = (Snapshot(RepoOne) - before) + Strays
