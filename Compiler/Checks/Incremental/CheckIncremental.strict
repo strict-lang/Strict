@@ -128,11 +128,13 @@ constant Hashes = (
 )
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
-	Inlined.Chained, Inlined.Laned, Inlined.Called, Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse
+	Inlined.Chained, Inlined.Laned, Inlined.Called, Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
+	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse"
+	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse", "Parted", "Interrupted",
+	"Swapped"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -168,18 +170,28 @@ StopServers slow
 		for ("", "1")
 			Process.ChangeVariable(symbolsVar, value)
 			ignore(Process.RunTool(tool, "stop"))
+			Stopped.Stop
 	Process.ChangeVariable(slotVar, "97")
 	Process.ChangeVariable(symbolsVar, "")
+Cache(work Text, key Text, content Text) slow
+	if key is Stopped.Damage
+		for Directory.Files(work + "/" + content, "*")
+			File(value).Write("broken")
+	else
+		Directory.Change(work)
+		Process.ChangeVariable(serverVar, "0")
+		ignore(Process.RunTool(tool, commands(0), content to Number))
 RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
-	randomProblem = only is "" or only is "Random" then RunScenario(root + "/Random", random, cutoff) else ""
-	mutable problems = randomProblem is "" then "" else "\nRandom " + randomProblem
+	mutable problems = ""
 	for Scenarios
 		problem = only is "" or only is names(index) then RunScenario(root + "/" + names(index), value, cutoff) else ""
 		if problem is not ""
 			problems = problems + "\n" + names(index) + " " + problem
-	problems
+	randomProblem = only is "" or only is "Random" then RunScenario(root + "/Random", random, cutoff) else ""
+	problems + (randomProblem is "" then "" else "\nRandom " + randomProblem)
 RunScenario(work Text, steps List(Texts), cutoff Text) Text slow
 	Process.ChangeVariable(symbolsVar, "")
+	Process.ChangeVariable(Stopped.ToolVariable, "")
 	for steps
 		Apply(work, value)
 		problem = Step(work, value.First, work + "Fresh" + index, cutoff)
@@ -190,6 +202,8 @@ Apply(work Text, step Texts) slow
 	for Range(0, (step.Length - 1) / 2)
 		if step(1 + 2 * value) is Inlined.Restart
 			StopServers
+		else if step(1 + 2 * value) is Stopped.Interrupt or step(1 + 2 * value) is Stopped.Damage
+			Cache(work, step(1 + 2 * value), step(2 + 2 * value))
 		else if step(1 + 2 * value).StartsWith("=")
 			Process.ChangeVariable(step(1 + 2 * value).Substring(1), step(2 + 2 * value))
 		else
@@ -250,7 +264,8 @@ Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	isBuild = command.EndsWith(RunnerText.StrictExtension)
 	exe = isBuild then folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt) else ""
 	before = isBuild then File(exe).Modified else 0
-	outcome = Outcome(folder, Process.RunTool(tool, command), exe)
+	given = Process.Variable(Stopped.ToolVariable)
+	outcome = Outcome(folder, Process.RunTool(cutoff is "" and given is not "" then given else tool, command), exe)
 	isReplaced = outcome.StartsWith(failed) and File(exe).Modified is not before
 	isReplaced then "replaced " + exe + " after " + outcome else outcome
 Outcome(folder Text, built ProcessResult, exe Text) Text slow

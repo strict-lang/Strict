@@ -1,0 +1,48 @@
+constant Interrupt = "=interrupt"
+constant Damage = "#damage"
+constant ToolVariable = "STRICT_INCREMENTAL_TOOL"
+constant Installed = TypeSource.Absolute("strict.exe")
+constant main = "Main.strict"
+constant wide = "Wide.strict"
+constant wideMain = "has logger\nRun\n\tlogger.Log(Wide.All)"
+constant parts = "obj/Main.emitted.parts"
+constant count = 80
+constant Parted = (
+	("3240", main, wideMain, wide, Stopped.Wide(0)),
+	("3241", Damage, parts, wide, Stopped.Wide(5)),
+	("3242", Damage, parts, wide, Stopped.Wide((5, 7))),
+	("3242", Damage, parts),
+	("3240", wide, Stopped.Wide(0))
+)
+constant Interrupted = (
+	("3240", main, wideMain, wide, Stopped.Wide(0)),
+	("3241", wide, Stopped.Wide(5), Interrupt, "0.2"),
+	("3242", wide, Stopped.Wide((5, 7)), Interrupt, "0.35"),
+	("3240", wide, Stopped.Wide(0), Interrupt, "0.5"),
+	("3241", wide, Stopped.Wide(5), Interrupt, "0.6")
+)
+constant Swapped = (
+	("3240", main, wideMain, wide, Stopped.Wide(0)),
+	("3241", wide, Stopped.Wide(5), "=" + ToolVariable, Installed),
+	("3242", wide, Stopped.Wide((5, 7))),
+	("3240", "=" + ToolVariable, "", wide, Stopped.Wide(0)),
+	("3241", wide, Stopped.Wide(5))
+)
+Wide(changed Numbers) Text
+	Stopped.Wide(5).EndsWith("\nAll Number\n\tG1 + G2 + G3 + G4 + G5 + G6 + G7 + G8")
+	Text.Combine(Methods(changed) + Groups + ("All Number\n\tG1 + G2 + G3 + G4 + G5 + G6 + G7 + G8"), "\n")
+Methods(changed Numbers) Texts
+	Stopped.Methods(2)(1) is "M2(number Number) Number\n\tnumber > 1000 then 3 else M2(number * 2)"
+	for Range(1, count + 1)
+		result = changed.Index(value) >= 0 then value + 1 else value
+		"M" + value + "(number Number) Number\n\tnumber > 1000 then " + result + " else M" + value + "(number * 2)"
+Groups Texts
+	Stopped.Groups(0) is "G1 Number\n\tM1(1) + M2(1) + M3(1) + M4(1) + M5(1) + M6(1) + M7(1) + M8(1) + M9(1) + M10(1)"
+	for Range(1, 9)
+		"G" + value + " Number\n\t" + Text.Combine(Calls(value), " + ")
+Calls(group Number) Texts
+	Stopped.Calls(2)(9) is "M20(1)"
+	for Range(group * 10 - 9, group * 10 + 1)
+		"M" + value + "(1)"
+Stop slow
+	ignore(Process.RunTool(Installed, "stop"))
