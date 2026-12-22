@@ -45,6 +45,8 @@ Stop(id Number) Number slow
 	Process.Stop(0) is Error("ProcessNotStopped: 0")
 	Error("ProcessNotStopped: " + id)
 Wait(seconds Number) slow
+Lowered(on Boolean) slow
+IsLowered Boolean
 Collect
 Elapsed Number
 	Process.Elapsed > 0

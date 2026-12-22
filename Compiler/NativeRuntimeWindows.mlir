@@ -2726,3 +2726,66 @@
     %slot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     return %slot : !llvm.ptr
   }
+  llvm.func @GetPriorityClass(!llvm.ptr) -> i32
+  llvm.func @SetPriorityClass(!llvm.ptr, i32) -> i32
+  llvm.mlir.global internal @strict_lowered_from(dense<0> : tensor<8xi64>) : !llvm.array<8 x i64>
+  llvm.mlir.global internal @strict_lowered_depth(0 : i64) : i64
+  // tests and checks run below normal (0x4000), children inherit it; lowering keeps the class it found and going back
+  // restores that one, so a process started below normal stays there
+  func.func private @strict_process_lowered(%self: f64, %on: f64) -> f64 {
+    %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
+    %depthSlot = llvm.mlir.addressof @strict_lowered_depth : !llvm.ptr
+    %depth = llvm.load %depthSlot : !llvm.ptr -> i64
+    %stack = llvm.mlir.addressof @strict_lowered_from : !llvm.ptr
+    %one = arith.constant 1 : i64
+    %none = arith.constant 0.0 : f64
+    %isOn = arith.cmpf one, %on, %none : f64
+    cf.cond_br %isOn, ^lower, ^restore
+  ^lower:
+    %limit = arith.constant 8 : i64
+    %fits = arith.cmpi ult, %depth, %limit : i64
+    cf.cond_br %fits, ^push, ^done
+  ^push:
+    %class = llvm.call @GetPriorityClass(%process) : (!llvm.ptr) -> i32
+    %classWide = arith.extui %class : i32 to i64
+    %pushSlot = llvm.getelementptr %stack[0, %depth] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8 x i64>
+    llvm.store %classWide, %pushSlot : i64, !llvm.ptr
+    %deeper = arith.addi %depth, %one : i64
+    llvm.store %deeper, %depthSlot : i64, !llvm.ptr
+    %below = arith.constant 16384 : i32
+    %idle = arith.constant 64 : i32
+    %isBelow = arith.cmpi eq, %class, %below : i32
+    %isIdle = arith.cmpi eq, %class, %idle : i32
+    %isLow = arith.ori %isBelow, %isIdle : i1
+    cf.cond_br %isLow, ^done, ^set
+  ^set:
+    %lowered = llvm.call @SetPriorityClass(%process, %below) : (!llvm.ptr, i32) -> i32
+    cf.br ^done
+  ^restore:
+    %zero = arith.constant 0 : i64
+    %isEmpty = arith.cmpi eq, %depth, %zero : i64
+    cf.cond_br %isEmpty, ^done, ^pop
+  ^pop:
+    %top = arith.subi %depth, %one : i64
+    llvm.store %top, %depthSlot : i64, !llvm.ptr
+    %popSlot = llvm.getelementptr %stack[0, %top] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8 x i64>
+    %saved = llvm.load %popSlot : !llvm.ptr -> i64
+    %savedClass = arith.trunci %saved : i64 to i32
+    %restored = llvm.call @SetPriorityClass(%process, %savedClass) : (!llvm.ptr, i32) -> i32
+    cf.br ^done
+  ^done:
+    return %none : f64
+  }
+  func.func private @strict_process_islowered(%self: f64) -> f64 {
+    %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
+    %class = llvm.call @GetPriorityClass(%process) : (!llvm.ptr) -> i32
+    %below = arith.constant 16384 : i32
+    %idle = arith.constant 64 : i32
+    %isBelow = arith.cmpi eq, %class, %below : i32
+    %isIdle = arith.cmpi eq, %class, %idle : i32
+    %isLow = arith.ori %isBelow, %isIdle : i1
+    %yes = arith.constant 1.0 : f64
+    %no = arith.constant 0.0 : f64
+    %result = arith.select %isLow, %yes, %no : f64
+    return %result : f64
+  }

@@ -1698,3 +1698,12 @@
     %count = llvm.load %countSlot : !llvm.ptr -> i64
     return %count : i64
   }
+  // the priority stays as it is: a raised nice value cannot be lowered again without privileges
+  func.func private @strict_process_lowered(%self: f64, %on: f64) -> f64 {
+    %none = arith.constant 0.0 : f64
+    return %none : f64
+  }
+  func.func private @strict_process_islowered(%self: f64) -> f64 {
+    %no = arith.constant 0.0 : f64
+    return %no : f64
+  }
