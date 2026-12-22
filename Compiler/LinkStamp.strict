@@ -9,7 +9,6 @@ constant Empty = "module {\n}"
 constant mlirExtension = ".mlir"
 constant stampExtension = ".mlir.stamp"
 constant keptLimit = 65536
-constant stageThree = "Strict.stage3"
 constant cpuExtension = ".cpu"
 constant firstStep = 131
 constant secondStep = 65599
@@ -45,7 +44,7 @@ IsCurrent(mlir Text) Boolean
 	Self.Record(Empty) is not Error and File(Self.tools.Executable(Self.base)).Write("exe") is not Error
 	Self.IsCurrent(Empty) is false and File(Released.base + stampExtension).Write("999:legacy") is not Error
 	Released.IsCurrent("x".Repeat(keptLimit)) is false and File(Released.base + stampExtension).Delete is not Error
-	isDigested = mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
+	isDigested = IsDigested(mlir.Length)
 	stampPath = base + (isDigested then stampExtension else mlirExtension)
 	inputs = (stampPath, Process.Current.executable, Release(base).Icon)
 	previous = File(stampPath)
@@ -71,14 +70,20 @@ IsLinked(executable Text, inputs Texts) Boolean slow
 	sources.IsCurrent(executable, inputs + objects)
 Record(mlir Text, isCross = false)
 	Released.Record("x".Repeat(keptLimit), true) is not Error and File(Released.base + mlirExtension).Exists
+	Self.Record("x".Repeat(keptLimit)) is not Error and File(Self.base + mlirExtension).Exists
 	source = File(base + mlirExtension)
-	if isCross is false and mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
+	if isCross is false and IsDigested(mlir.Length)
 		File(base + stampExtension).Write(Digest(mlir))
 		source.Delete
 	else
 		isKept = isCross or IsKept(mlir.Length)
 		isKept then source.Write(mlir) else source.Delete
 	File(base + cpuExtension).Write(tools.cpu)
+IsDigested(length Number) Boolean
+	Released.IsDigested(keptLimit) and Released.IsDigested(keptLimit - 1) is false
+	Self.IsDigested(keptLimit) is false and LinkStamp(Self.base + ".stage3", Released.tools).IsDigested(keptLimit) is false
+	name = Path(base).FileName.text
+	length >= keptLimit and name is not strictName and name.StartsWith(strictName + ".stage") is false
 IsKept(length Number) Boolean
 	Released.IsKept(unkeptLength)
 	LinkStamp("obj/Tests.test", Released.tools).IsKept(1)
