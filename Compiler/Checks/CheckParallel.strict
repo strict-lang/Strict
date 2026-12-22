@@ -8,10 +8,10 @@ constant publishLine = "    llvm.store %count, %countSlot atomic monotonic {alig
 constant exA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant exB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published,test_kept"
-constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared"
+constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared,test_set,test_read"
 constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
 constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y"
-constant modes = ownedModes + " early inherited quiet"
+constant modes = ownedModes + " early inherited quiet volatile"
 constant returnParts = (
 	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
 	"%r = func.call @strict_parallel_return(%c, %i, %v) : (!llvm.ptr, i64, f64) -> f64\nreturn %r : f64\n}",
@@ -23,7 +23,10 @@ constant returnParts = (
 	"func.func @test_handle() -> i64 {\n%h = func.call @strict_output_handle() : () -> i64\nreturn %h : i64\n}",
 	"func.func @test_shared() -> i64 {\n%b = func.call @strict_pool_shared() : () -> i64\nreturn %b : i64\n}",
 	"func.func @test_output(%s: f64) -> f64 {",
-	"%r = func.call @strict_socket_output(%s, %s) : (f64, f64) -> f64\nreturn %r : f64\n}"
+	"%r = func.call @strict_socket_output(%s, %s) : (f64, f64) -> f64\nreturn %r : f64\n}",
+	"func.func @test_set(%p: f64, %t: f64) -> f64 {",
+	"%r = func.call @strict_file_inmemory(%p, %t) : (f64, f64) -> f64\nreturn %r : f64\n}",
+	"func.func @test_read(%p: f64) -> f64 {\n%r = func.call @strict_overridden(%p) : (f64) -> f64\nreturn %r : f64\n}"
 )
 constant optFlags = "--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 constant clangFlags = (WindowsLink.IsGnu then WindowsLink.GnuTarget + " " else "") + "-O2 -march=native -Wno-override-module -fuse-ld=lld" + (WindowsLink.IsGnu then "" else " -Wl,clang_rt.builtins-x86_64.lib")
@@ -31,7 +34,7 @@ constant pfA = "has logger\nNamed(at Number, inner Number) Number\n\tPoolFailure
 constant pfB = "Inner(at Number) Numbers slow\n\tPoolFailure(Logger).Inner(1).Length is 20000\n\tfor 20000\n\t\tNamed(at, index)\nSummed(at Number) Text slow\n\tPoolFailure(Logger).Summed(1).Length > 0\n"
 constant pfC = "\t\"\" + Inner(at).Sum\nAll(count Number) Texts slow\n\tPoolFailure(Logger).All(2).Length is 2\n\tfor count\n\t\tSummed(index)\nRun\n\tlogger.Log(\"count \" + All(64).Length)"
 constant driverParts = (
-	"#include <windows.h>\n#include <stdint.h>\n#include <stdatomic.h>\n#include <stdio.h>",
+	"#include <windows.h>\n#include <stdint.h>\n#include <stdatomic.h>\n#include <stdio.h>\n#include <string.h>",
 	"#include <stdlib.h>\n#include <psapi.h>\n#include <tlhelp32.h>\ntypedef int64_t i64;typedef double f64;",
 	"extern i64 test_swept(void*),test_owned(void*),test_copies(void*),test_put_card(void*),",
 	"test_job_garbage(void*),test_pinned(void*),test_carried(void*),test_checked_collection(void*);",
@@ -86,6 +89,10 @@ constant driverParts = (
 	"static DWORD WINAPI keeping(void*u){test_parallel(kept,&cal,3);return 0;}",
 	"static f64 opened(void*x,i64 f,i64 t){HANDLE*h=(HANDLE*)x;",
 	"if(GetCurrentThreadId()==cal&&!*h)*h=CreateThread(0,0,keeping,0,0,0);waited(beg_e);return 0;}",
+	"extern f64 test_set(f64,f64),test_read(f64);static atomic_int missed;static f64 txt(const char*s){",
+	"size_t n=strlen(s);char*b=malloc(17+n);*(i64*)b=n;*(i64*)(b+8)=n;memcpy(b+16,s,n+1);",
+	"union{f64 v;uint64_t u;}c;c.u=(uint64_t)(b+16);return c.v;}static f64 reader(void*x,i64 f,i64 t){",
+	"for(i64 i=f;i<t;i++)for(int k=0;k<200;k++)if(test_read(*(f64*)x)==0)atomic_fetch_add(&missed,1);return 0;}",
 	"int main(int c,char**v){if(c>1&&v[1][0]=='q'){_putenv_s(\"STRICT_THREADS\",\"3\");",
 	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);c_st=CreateEventA(0,1,0,0);",
 	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(c_st);",
@@ -97,6 +104,9 @@ constant driverParts = (
 	"i64 at=5;freed=0;test_parallel(early,&at,9);f64 r=test_returned_value();printf(\"%f\",r);return r!=5;}",
 	"if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);",
 	"size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}",
+	"if(c>1&&v[1][0]=='v'){pub_e=CreateEventA(0,1,1,0);char p[32],q[32];for(int r=0;r<3000;r++){",
+	"sprintf(p,\"ov%d\",r);sprintf(q,\"text %d\",r);f64 at=txt(p);test_set(at,txt(q));test_parallel(reader,&at,64);}",
+	"printf(\"%d missed\",atomic_load(&missed));return missed!=0;}",
 	"if(c>1&&v[1][0]=='y'){i64 r=test_kept(&c);printf(\"%lld\",r);return r!=0;}",
 	"if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;",
 	"_putenv_s(\"STRICT_THREADS\",\"20\");pub_e=CreateEventA(0,1,1,0);int idle=0,n=own_threads();",
