@@ -13,6 +13,7 @@ constant mostRounds = 3
 constant repeatSeconds = 1800
 constant two = ("MissingA", "MissingB")
 constant issue = SiblingGate.LongLine
+constant withPrior = SiblingRerun(SiblingGate("no.exe", "Process.strict"), two, Pending.results, Pending.refused)
 constant None = SiblingRerun(SiblingGate(""))
 constant Pending = SiblingRerun(SiblingGate("no.exe"), two, (SiblingGate.Passed, issue), List(Number) + 1, "", 0)
 constant quick = List(Text) + "/c exit 0"
@@ -78,7 +79,7 @@ Share(commands Texts, names Texts, limit Number) List(ProcessResult) slow
 	None.Share(quick, quick, 0).Length is 1 and Pending.Share(quick, quick, 0).Length is 1
 	ToolRunner.IsWindows is false or IsLateReady and Late.Failure(Late.Share(quick, quick, 3).Slice(1, 1)) is refusal
 	prior = gate.Names(repos, refused)
-	runs = limit > 0 then (HasPrior then gate.Commands(prior, gate.previous, false) else Commands) else List(Text)
+	runs = limit > 0 then (HasPrior then gate.Commands(prior, gate.previous, true) else Commands) else List(Text)
 	labels = (limit > 0 then (HasPrior then prior else Labels) else List(Text)) + names
 	if limit > 0
 		Announce(" beside the check programs")
@@ -145,7 +146,8 @@ Limit(count Number, max Number) Number
 	(free <= 0 then 1 else ToolRunner.Wave(free, count, jobMemory)).Minimum(max)
 Commands(isFresh = false) Texts
 	None.Commands.Length is 0 and Pending.Commands.Length is 1
-	SiblingRerun(SiblingGate("no.exe", "Process.strict"), two, Pending.results, Pending.refused).Commands(true).Length is 2
+	withPrior.Commands(true).Length is 2
+	withPrior.Commands(true).First.Split("\"")(2) is withPrior.Commands(true).Last.Split("\"")(2)
 	names = gate.Names(repos, refused)
 	(HasPrior then gate.Commands(names, gate.previous, isFresh) else List(Text)) + gate.Commands(names, gate.target)
 Labels Texts
