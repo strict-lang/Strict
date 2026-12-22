@@ -89,6 +89,9 @@ Wave(available Number, count Number, bytes = jobBytes, cores Number = ServerFami
 Parts(cores Number = ServerFamily.Threads) Number
 	ToolRunner.Parts(12) is 96 and ToolRunner.Parts(128) is 128
 	cores.Maximum(leastParts)
+Pool(threads = Process.Variable("STRICT_THREADS")) Text
+	ToolRunner.Pool("") is "set STRICT_THREADS=&& " and ToolRunner.Pool("32") is ""
+	threads is "" then "set STRICT_THREADS=&& " else ""
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)

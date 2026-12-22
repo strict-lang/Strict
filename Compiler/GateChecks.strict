@@ -22,7 +22,6 @@ constant exitPrefix = " (exit "
 constant exitSuffix = "), "
 constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
-constant defaultPool = "&& set STRICT_THREADS=&& set STRICT_SERVER=&& \""
 constant fullLimit = coreCount >= 16 then 8 else 4
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
 Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
@@ -102,9 +101,10 @@ IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
 	GateChecks.IsSlow("1", "1", 8, 1e10) is false
 	full is not "1" and (bootstrap is "1" or cores <= 8 or bytes > 0 and bytes < slowBytes)
 Command(program Text) Text
-	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=&& set STRICT_SERVER=&&")
+	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& " + ToolRunner.Pool + "set STRICT_SERVER=&&")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
-	"/c set STRICT_CHECKED=" + target + defaultPool + target + "\" \"" + program + ".strict\""
+	pool = "&& " + ToolRunner.Pool + "set STRICT_SERVER=&& \""
+	"/c set STRICT_CHECKED=" + target + pool + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 6 run): a b"
 	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 18 run): x"

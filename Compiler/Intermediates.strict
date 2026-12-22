@@ -23,7 +23,7 @@ constant strict = "strict"
 constant check = "check "
 constant strictServer0 = "STRICT_SERVER=0 "
 constant exeExtension = ".exe"
-constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& set STRICT_THREADS=&& "
+constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + ToolRunner.Pool
 constant strictStage = "STRICT_STAGE"
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
@@ -165,7 +165,7 @@ Commands(target Text, checks = Guarded) Texts
 Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
-	IsWindows is false or Intermediates.Locally("a.exe", "check Compiler").IndexOf("set STRICT_THREADS=&& ") > 0
+	IsWindows is false or Intermediates.Locally("a.exe", "check Compiler").StartsWith(windowsLocally + "set STRICT_GUARD")
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
 	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
 	quoted = "\"" + target + "\" " + command
