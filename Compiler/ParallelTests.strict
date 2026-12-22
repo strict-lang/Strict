@@ -25,9 +25,11 @@ Start(source Text, output Text) ParallelTests slow
 	isLaunched = Launch(source, files(0), files(1)) is not Error
 	isLaunched then ParallelTests(logger, source, output, files(0), files(1), staged) else inServer
 Files(source Text) Texts
-	ParallelTests.Files("a/Game.strict")(0) is "obj/Game." + Process.Id + ".test.done"
-	ParallelTests.Files("Game.strict")(1) is "obj/Game." + Process.Id + ".test.log"
-	stem = "obj/" + Path(source).RemoveExtension.FileName.text + "." + Process.Id + ".test."
+	ParallelTests.Files("a/Game.strict")(0).StartsWith("obj/Game." + Process.Id + ".")
+	ParallelTests.Files("Game.strict")(1).EndsWith(".test.log")
+	ParallelTests.Files("Game.strict")(0) is not ParallelTests.Files("Game.strict")(0)
+	run = Process.Id + "." + 1000000000.Random.Floor
+	stem = "obj/" + Path(source).RemoveExtension.FileName.text + "." + run + ".test."
 	(stem + "done", stem + "log")
 Launch(source Text, done Text, log Text) Number slow
 	ParallelTests(Logger).Launch("obj/output/Missing.strict", "obj/output/M.done", "obj/output/M.log") is not Error
@@ -53,7 +55,10 @@ TestCode Number slow
 	started = Process.Elapsed
 	for as long as File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
 		Process.Wait(pollSeconds)
-	codeText = File(donePath).Exists then File(donePath).ReadText.Trim else "1"
+	isDone = File(donePath).Exists
+	if isDone is false
+		logger.Log("Tests of " + path + " did not finish within " + waitSeconds + " s")
+	codeText = isDone then File(donePath).ReadText.Trim else "1"
 	testCode = codeText is "" then 1 else codeText to Number
 	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
 	if testCode is not 0 and output is not ""
