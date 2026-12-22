@@ -104,12 +104,14 @@ HasOperator(type Text, operator Text) Boolean
 	Plain.HasOperator(TypeName.Number, "<") is false
 	Lists.HasOperator("List(Number)", "<")
 	Lists.HasOperator("List(Number)", "+") is false
+	Lists.HasOperator("List(Number)", ">=") and Texts.HasOperator(TypeName.Text, ">") is false
 	isOrdered = operator is in ("<", ">", "<=", ">=")
 	isBase = type is in (TypeName.Number, "Boolean") or type is TypeName.Text and isOrdered is false
 	isListed = type.StartsWith("List(") or values.inference.types.IsPlural(type)
-	if isListed then operator is not "<" else isBase
+	if isListed then isOrdered is false else isBase
 		return false
-	values.inference.types.MethodsOf(isListed then TypeName.List else type).TypeOf(operator) is not ""
+	methods = values.inference.types.MethodsOf(isListed then TypeName.List else type)
+	methods.TypeOf(operator) is not "" or isOrdered and type is not TypeName.Text and methods.TypeOf("<") is not ""
 IsComposite(node Node, block CodeBlock) Boolean
 	Plain.IsComposite(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty)
 	Plain.Choice(Choose, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Last.texts is ("conditional0")
@@ -183,7 +185,11 @@ Composite(node Node, block CodeBlock) CodeBlock
 	if node.Kind is NodeKind.Converted
 		return ConversionCodegen(values).Loop(node, block)
 	if IsCustom(node, block)
-		return ErrorCodegen(values).Handle(Node(NodeKind.MethodCall, node.text, node.children), block)
+		ordered = Ordering(node).Ordered
+		return ordered is not node then values.Expression(ordered, block) else ErrorCodegen(values).Handle(
+			Node(NodeKind.MethodCall, node.text, node.children),
+			block
+		)
 	if node.text is in (Keyword.And, Keyword.Or)
 		return Logical(node, block)
 	node.text is Keyword.Else then Choice(node, block) else Contains(node, block)

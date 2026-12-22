@@ -1,0 +1,12 @@
+has node Node
+constant two = Node(NodeKind.Number, "2")
+constant less = Node(NodeKind.Binary, "<", (two, ValueCodegen.One))
+Ordered Node
+	Ordering(Node(NodeKind.Binary, ">", (ValueCodegen.One, two))).Ordered is less
+	Ordering(Node(NodeKind.Binary, ">=", (two, ValueCodegen.One))).Ordered.children.First is less
+	Ordering(Node(NodeKind.Binary, "<=", (ValueCodegen.One, two))).Ordered is Node(NodeKind.Not, Keyword.Not, less)
+	Ordering(Node.Sum).Ordered is Node.Sum
+	if node.Kind is not NodeKind.Binary or node.text is not in (">", ">=", "<=")
+		return node
+	compared = Node(NodeKind.Binary, "<", node.text is ">=" then node.children else node.children.Reverse, node.line)
+	node.text is ">" then compared else Node(NodeKind.Not, Keyword.Not, List(Node) + compared, node.line)

@@ -5,6 +5,7 @@ constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), Li
 constant wordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
 constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + wordsFrom)
 constant Shapes = Natives(List(TypeEntry) + Shape)
+constant numberKinds = (TypeName.Number, TypeName.Boolean)
 constant sameNamed = Natives(TypePlace.SameNamed.types)
 constant NewShape = Invocation(InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(3), VmValue.None)
 constant Degree = TypeEntry("Strict/Degree", List(MemberEntry) + Width, List(MethodEntry))
@@ -74,13 +75,14 @@ Convert(instance VmValue, target Text) VmValue
 	Shapes.Convert(VmValue.OfNumber(75), strictCharacter).text is "7"
 	Shapes.Convert(VmValue.OfText(""), strictCharacter).text is ""
 	Shapes.Convert(VmValue.OfText("ab"), strictCharacter).kind is in VmValue.ErrorKinds
+	Shapes.Convert(VmValue.OfBoolean(true), strictNumber) is VmValue.OfNumber(1)
 	if target.StartsWith("Strict/List(")
 		mutable converted = List(Mutable(VmValue))
 		for instance.items
 			converted.Add(Convert(value, target is "Strict/List(Text)" then strictText else strictNumber))
 		return VmValue.OfList(converted)
 	if target is strictNumber
-		return instance.kind is TypeName.Number then instance else Parse(instance.text)
+		return instance.kind is in numberKinds then VmValue.OfNumber(instance.number) else Parse(instance.text)
 	text = instance to Text
 	if target is strictCharacter and instance.kind is "Text" and text.Length > 1
 		return VmValue.OfError("InvalidCharacter")
