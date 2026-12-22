@@ -132,6 +132,7 @@ Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, us
 Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), usedTypes = List(TypeEntry), hasUsed = false) Text slow
 	Counters.Combine(List(Text), Counters.Functions, Counters.Functions).EndsWith("}")
 	Scaled.Text.IndexOf(WgslShader.Marker) < Shaded.Text.IndexOf(WgslShader.Marker)
+	Pair.Text.IndexOf("%result1 = func.call @Other_Run_0") > 0
 	table = countedFiles.Length is 0 then List(Text) else EmitLines.Table(functions, Mains, countedFiles)
 	started = Process.Elapsed
 	mutable cache = EmissionCache(value, functions, List(Text))
@@ -140,7 +141,7 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), u
 	Phases.Report("Emission / GPU kernels", started)
 	before = Process.Elapsed
 	wired = Wire(counted)
-	main = ProgramEntry(wired.First, wired.Slice(entries, wired.Length - entries), entrySymbol).Main
+	main = ProgramEntry(wired.First, wired.Slice(1, wired.Length - 1), entrySymbol).Main
 	host = outer.Text.Combine(lines + Globals(functions).Lines(usedTypes, hasUsed) + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
