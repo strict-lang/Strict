@@ -29,9 +29,10 @@ LeftOut(path Text, skipped Number, tests = Number.NotFound) Text
 	LeftOutTests.LeftOut("A.strict", 3) is "3 internal tests not run in A.strict, strict test A.strict unit runs them"
 	LeftOutTests.LeftOut("A.strict", 1).StartsWith("1 internal test not run") and LeftOutTests.LeftOut("A.strict", 0) is ""
 	LeftOutTests.LeftOut("Compiler/A.strict", 0, 0) is "No unit tests in Compiler/A.strict"
-	LeftOutTests.LeftOut("A.strict", 0, 0) is "" and LeftOutTests.LeftOut("Compiler/A.strict", 0, 2) is ""
+	LeftOutTests.LeftOut("A.strict", 0, 0) is "No unit tests in A.strict"
+	LeftOutTests.LeftOut("Compiler/A.strict", 0, 2) is ""
 	if skipped is 0
-		return tests is 0 and TypeSource.IsInternalPath(path) then "No unit tests in " + path else ""
+		return tests is 0 then "No unit tests in " + path else ""
 	counted = skipped + " internal test" + (skipped is 1 then "" else "s")
 	counted + " not run in " + path + ", strict test " + path + " unit runs them"
 Find(types List(TypeEntry)) Number
