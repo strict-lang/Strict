@@ -109,3 +109,53 @@
     %null = llvm.mlir.zero : !llvm.ptr
     llvm.return %null : !llvm.ptr
   }
+  // below API 29 every thread local is a call (emulated): a thread finds its GC lane by its thread pointer, one word
+  // per slot holds the pointer shifted above 16 bits and the lane below; a slot of another thread falls back to them
+  llvm.mlir.global internal @strict_thread_lanes(dense<0> : tensor<1024xi64>) : !llvm.array<1024 x i64>
+  llvm.mlir.global internal @strict_inside_rows(dense<0> : tensor<512xi64>) : !llvm.array<512 x i64>
+  func.func private @strict_gc_lane_index() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %pointer = llvm.inline_asm "mrs $0, TPIDR_EL0", "=r" : () -> i64
+    %golden = arith.constant -7046029254386353131 : i64
+    %mixed = arith.muli %pointer, %golden : i64
+    %indexShift = arith.constant 54 : i64
+    %index = arith.shrui %mixed, %indexShift : i64
+    %table = llvm.mlir.addressof @strict_thread_lanes : !llvm.ptr
+    %slot = llvm.getelementptr %table[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<1024 x i64>
+    %word = llvm.load %slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %laneBits = arith.constant 16 : i64
+    %key = arith.shli %pointer, %laneBits : i64
+    %difference = arith.xori %word, %key : i64
+    %laneLimit = arith.constant 65536 : i64
+    %isMine = arith.cmpi ult, %difference, %laneLimit : i64
+    cf.cond_br %isMine, ^known, ^look
+  ^known:
+    return %difference : i64
+  ^look:
+    %taken = func.call @strict_gc_lane_claimed(%slot, %key) : (!llvm.ptr, i64) -> i64
+    return %taken : i64
+  }
+  func.func private @strict_gc_lane_claimed(%slot: !llvm.ptr, %key: i64) -> i64 attributes {llvm.passthrough = ["noinline"]} {
+    %taken = func.call @strict_gc_lane_local() : () -> i64
+    %free = arith.constant 0 : i64
+    %entry = arith.ori %key, %taken : i64
+    %claim = llvm.cmpxchg %slot, %free, %entry monotonic monotonic : !llvm.ptr, i64
+    return %taken : i64
+  }
+  // the lane 0 that threads beyond 511 share keeps its thread local
+  func.func private @strict_inside_slot() -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %lane = func.call @strict_gc_lane_index() : () -> i64
+    %zero = arith.constant 0 : i64
+    %shared = arith.cmpi eq, %lane, %zero : i64
+    cf.cond_br %shared, ^local, ^row
+  ^local:
+    %localSlot = func.call @strict_inside_local() : () -> !llvm.ptr
+    return %localSlot : !llvm.ptr
+  ^row:
+    %rows = llvm.mlir.addressof @strict_inside_rows : !llvm.ptr
+    %rowSlot = llvm.getelementptr %rows[0, %lane] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
+    return %rowSlot : !llvm.ptr
+  }
+  func.func private @strict_inside_local() -> !llvm.ptr attributes {llvm.passthrough = ["noinline"]} {
+    %slot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    return %slot : !llvm.ptr
+  }

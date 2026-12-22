@@ -152,3 +152,11 @@
     %library = llvm.call @dlopen(%name, %now) : (!llvm.ptr, i32) -> !llvm.ptr
     return %library : !llvm.ptr
   }
+  func.func private @strict_gc_lane_index() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %lane = func.call @strict_gc_lane_local() : () -> i64
+    return %lane : i64
+  }
+  func.func private @strict_inside_slot() -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %slot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    return %slot : !llvm.ptr
+  }

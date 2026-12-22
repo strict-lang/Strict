@@ -4821,7 +4821,7 @@
     %soloJob = arith.addi %lastJob, %one : i64
     llvm.store %soloJob, %soloJobSlot : i64, !llvm.ptr
     func.call @strict_gc_lane_carried() : () -> ()
-    %soloInsideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %soloInsideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %soloWasInside = llvm.load %soloInsideSlot : !llvm.ptr -> i64
     llvm.store %soloJob, %soloInsideSlot : i64, !llvm.ptr
     %soloResult = llvm.call %function(%context, %from, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
@@ -4856,7 +4856,7 @@
     %probeJob = arith.addi %probeLast, %one : i64
     llvm.store %probeJob, %probeJobSlot : i64, !llvm.ptr
     func.call @strict_gc_lane_carried() : () -> ()
-    %probeInsideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %probeInsideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %probeWasInside = llvm.load %probeInsideSlot : !llvm.ptr -> i64
     llvm.store %probeJob, %probeInsideSlot : i64, !llvm.ptr
     %probeStarted = func.call @strict_clock() : () -> f64
@@ -5255,7 +5255,7 @@
     cf.br ^scan(%following : i64)
   ^runWork:
     func.call @strict_gc_joined(%job) : (i64) -> ()
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %wasInside = llvm.load %insideSlot : !llvm.ptr -> i64
     llvm.store %job, %insideSlot : i64, !llvm.ptr
     %lentSlot = llvm.mlir.addressof @strict_pool_lent : !llvm.ptr
@@ -6015,7 +6015,7 @@
     %anyJob = arith.cmpi ne, %pools, %zero : i64
     cf.cond_br %anyJob, ^inside, ^outside
   ^inside:
-    %busySlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %busySlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %busy = llvm.load %busySlot : !llvm.ptr -> i64
     %isBusy = arith.cmpi ne, %busy, %zero : i64
     return %isBusy : i1
@@ -6137,7 +6137,7 @@
     llvm.call @strict_gc_unlock() : () -> ()
     return %lockedObject : !llvm.ptr
   }
-  func.func private @strict_gc_lane_index() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+  func.func private @strict_gc_lane_local() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %laneSlot = llvm.mlir.addressof @strict_gc_lane : !llvm.ptr
     %lane = llvm.load %laneSlot : !llvm.ptr -> i64
     %unset = arith.constant -1 : i64
@@ -6231,7 +6231,7 @@
   }
   // the tag of pages this thread takes: 0 outside of pool jobs, else the job and the lane
   func.func private @strict_gc_owner() -> i64 {
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %job = llvm.load %insideSlot : !llvm.ptr -> i64
     %lanes = arith.constant 512 : i64
     %row = arith.muli %job, %lanes : i64
@@ -15448,7 +15448,7 @@
     %lastJob = llvm.load %jobSlot : !llvm.ptr -> i64
     %epochSlot = llvm.getelementptr %kept[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %lastEpoch = llvm.load %epochSlot : !llvm.ptr -> i64
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %job = llvm.load %insideSlot : !llvm.ptr -> i64
     %currentSlot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
     %epoch = llvm.load %currentSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
@@ -15477,7 +15477,7 @@
     %counter = func.call @strict_rc_counter(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %flagsAddress = llvm.ptrtoint %flags : !llvm.ptr to i64
     %counterAddress = llvm.ptrtoint %counter : !llvm.ptr to i64
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %job = llvm.load %insideSlot : !llvm.ptr -> i64
     %currentSlot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
     %epoch = llvm.load %currentSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
@@ -23447,7 +23447,7 @@
     %procBits = arith.bitcast %procKept : f64 to i64
     %procSlot = llvm.mlir.addressof @strict_process_folder : !llvm.ptr
     llvm.store %procBits, %procSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %isOutside = arith.cmpi eq, %inside, %none : i64
     %hasOld = arith.cmpi ne, %old, %none : i64
@@ -23554,7 +23554,7 @@
     %old = llvm.load %ownSlot : !llvm.ptr -> i64
     %pairBits = llvm.ptrtoint %pair : !llvm.ptr to i64
     llvm.store %pairBits, %ownSlot : i64, !llvm.ptr
-    %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
     %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %isOutside = arith.cmpi eq, %inside, %none : i64
     %hasOld = arith.cmpi ne, %old, %none : i64
