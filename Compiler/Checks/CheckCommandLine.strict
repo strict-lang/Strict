@@ -18,6 +18,7 @@ constant miniStrict = (
 	"\tisMatch then 0 else 1"
 )
 constant buildSeconds = 120
+constant exeEnding = ".exe"
 constant buildCommand = "build"
 constant buildPrefix = "build "
 constant gitTool = "git"
@@ -80,18 +81,17 @@ CheckCleanDirty(repo Text) Text slow
 CheckSelfBuild(repo Text) Text slow
 	SeedMiniRepo(repo)
 	exe = Place(repo, CheckTests.Tool)
+	before = File(exe).Modified
+	kept = Intermediates.Target(exe, true, "")
 	home = Directory.Current
 	Directory.Change(repo)
 	first = Process.RunTool(exe, buildCommand, buildSeconds)
-	isCurrent = SelfTarget(SelfBuild(repo, exe)).IsUpToDate(List(Text) + buildCommand, "")
-	second = Process.RunTool(exe, buildCommand, buildSeconds)
 	Directory.Change(home)
 	firstOut = first.Output + first.error
 	if first.exitCode is not 0 or "Checking the new executable:" is in firstOut or "Second stage" is in firstOut
 		return "SelfBuildRanFullGate: normal strict build ran gate checks: " + firstOut
-	if isCurrent is false or second.exitCode is not 0 or "is up to date" is not in (second.Output + second.error)
-		return "SecondSelfBuildNotUpToDate: second strict build did not report up to date: " + second.Output + second.error
-	""
+	isKept = File(exe).Modified is before and File(kept).Exists
+	isKept then "" else "PlainSelfBuildReplacedStrict: only strict build full may replace strict: " + firstOut
 CheckPulled(repo Text) Text slow
 	SeedMiniRepo(repo)
 	exe = Place(repo, CheckTests.Tool)
@@ -110,7 +110,8 @@ CheckPulled(repo Text) Text slow
 Place(repo Text, tool Text) Text
 	CheckCommandLine.Place("a", "./strict.new.exe") is "a/strict.exe"
 	CheckCommandLine.Place("a", "./strict.new") is "a/strict"
-	repo + "/" + Path(tool).FileName.text.Replace(".new", "")
+	CheckCommandLine.Place("a", "obj/strict.stage8.exe") is "a/strict.exe"
+	repo + "/strict" + (tool.EndsWith(exeEnding) then exeEnding else "")
 SeedMiniRepo(repo Text) slow
 	Directory.Create(repo + "/Compiler")
 	Directory.Create(repo + "/Networking/native")
