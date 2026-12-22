@@ -145,7 +145,8 @@ IsDeclared(path Text, lines Texts) Boolean
 		return false
 	for shape.MethodScope.types
 		isGeneric = types.IsPlural(value) is false and "Generic" is in types.MembersOf(value).types
-		if found.names(index) is not in shape.ConstantScope.names and (isGeneric or found.types(index) is not value)
+		isSameType = TypeEntry.ShortName(found.types(index)) is TypeEntry.ShortName(value)
+		if found.names(index) is not in shape.ConstantScope.names and (isGeneric or isSameType is false)
 			return false
 	true
 Spread(changed Texts) Texts slow
