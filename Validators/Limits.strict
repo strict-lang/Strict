@@ -6,6 +6,8 @@ constant MaxCharacters = 120
 constant maxMethods = 18
 constant maxMembers = 15
 constant maxConstants = 40
+constant maxContentConstants = 200
+constant constantRule = "ConstantCountShouldNotExceedLimit"
 constant minusPrecedence = Node(NodeKind.Binary, "-").Precedence
 constant constantsAToH = ("constant A", "constant B", "constant C", "constant D", "constant E", "constant F", "constant G", "constant H")
 constant constantsIToP = ("constant I", "constant J", "constant K", "constant L", "constant M", "constant N", "constant O", "constant P")
@@ -14,6 +16,7 @@ constant Sample = Limits(("has number", "Run", "\t\t\t\t\t\t1", "  2"), false)
 constant Long = Limits(("Run", "\t1", "\t2", "\t3", "\t4", "\t5", "\t6", "\t7", "\t8", "\t9", "\t10", "\t11", "\t12", "\t13"), false)
 constant Crowded = Limits(onlyConstants.lines + onlyConstants.lines + onlyConstants.lines, false)
 constant crowding = Limits(Text.Combine(onlyConstants.lines, "\n").Replace("constant ", "has ").Lines, false)
+constant packed = Limits(Text.Combine(Crowded.lines, "\n").Replace("constant ", "constant Art = Content(").Lines, false)
 constant wideHalf = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 constant Wide = " x" + wideHalf + wideHalf
 constant Indent = ValidationIssue("ExtraWhitespacesFoundAtBeginningOfLine", "indent with tabs", 5)
@@ -152,36 +155,48 @@ CountIssues ValidationIssues
 	Limits(("has a Number", "has b Number"), false).CountIssues.Length is 0 and Methods.CountIssues.Length is 1
 	Limits(onlyConstants.lines, false).CountIssues.Length is 0 and Limits(Methods.lines, true).CountIssues.Length is 0
 	Limits(onlyConstants.lines + "constant Q" + "constant R" + "Run", false).CountIssues.Length is 0
-	Methods.CountIssues.First to Text is "MethodCountMustNotExceedLimit: 19 > 18"
+	Methods.CountIssues.First to Text is "MethodCountMustNotExceedLimit: 19 methods, max 18"
 	Limits(Methods.lines, false, 2).CountIssues.Length is 0
 	Limits(crowding.lines, false, 1, "Execute").CountIssues.Length is 0
 	shape = TypeShape(lines)
-	mutable methods = 0
+	mutable methods = List(Mutable(Number))
 	for lines
-		methods = methods + (shape.IsMethodHeader(value) then 1 else 0)
-	methodIssues = CheckCount("MethodCountMustNotExceedLimit", isBase then 0 else methods, maxMethods * scale)
-	members = typeName is in MethodBudgets.VmLoop then 0 else Count("has ")
-	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", members, maxMembers * scale)
-	methodIssues + memberIssues + CheckCount("ConstantCountShouldNotExceedLimit", Count("constant "), maxConstants * scale)
-Count(start Text) Number
-	onlyConstants.Count(constantText) is 16
-	Sample.Count("has ") is 1
-	Long.Count("\t1") is 5
-	Crowded.CountIssues.First to Text is "ConstantCountShouldNotExceedLimit: 48 > 40"
+		if shape.IsMethodHeader(value) and isBase is false
+			methods.Add(index)
+	constants = Starting(constantText)
+	methodIssues = CheckCount("MethodCountMustNotExceedLimit", "methods", methods, maxMethods * scale)
+	members = typeName is in MethodBudgets.VmLoop then List(Number) else Starting("has ")
+	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", "members", members, maxMembers * scale)
+	contentIssues = CheckCount(constantRule, "content constants", Mentioning(constants, true), maxContentConstants * scale)
+	plain = CheckCount(constantRule, "constants", Mentioning(constants, false), maxConstants * scale)
+	methodIssues + memberIssues + contentIssues + plain
+Starting(start Text) Numbers
+	onlyConstants.Starting(constantText).Length is 16
+	Sample.Starting("has ") is (List(Number) + 0)
+	Long.Starting("\t1").Length is 5
+	Crowded.CountIssues.First to Text is "ConstantCountShouldNotExceedLimit: 48 constants, max 40"
+	Crowded.CountIssues.First.Line is 41
 	Limits(Crowded.lines, false, 2).CountIssues.Length is 0 and Limits(crowding.lines, false, 2).CountIssues.Length is 0
-	crowding.CountIssues.First to Text is "MemberCountShouldNotExceedLimit: 16 > 15"
+	crowding.CountIssues.First to Text is "MemberCountShouldNotExceedLimit: 16 members, max 15"
+	packed.CountIssues.Length is 0
 	Limits(onlyConstants.lines + onlyConstants.lines + Long.lines, false).CountIssues.Length is 0
 	Limits(Methods.lines + crowding.lines, false).CountIssues.Length is 2
-	mutable count = 0
 	for lines
-		count = count + (value.StartsWith(start) then 1 else 0)
-	count
-CheckCount(rule Text, count Number, limit Number) ValidationIssues
-	Sample.CheckCount("A", 16, 15).First to Text is "A: 16 > 15"
-	Sample.CheckCount("A", 15, 15).Length is 0
-	if count <= limit
+		if value.StartsWith(start)
+			index
+Mentioning(found Numbers, isContent Boolean) Numbers
+	packed.Mentioning((0, 1), true) is (0, 1) and packed.Mentioning((0, 1), false).Length is 0
+	Crowded.Mentioning((0, 1), false) is (0, 1)
+	for found
+		if ("Content(" is in lines(value)) is isContent
+			value
+CheckCount(rule Text, what Text, found Numbers, limit Number) ValidationIssues
+	Sample.CheckCount("A", "constants", (0, 1, 2), 2).First to Text is "A: 3 constants, max 2"
+	Sample.CheckCount("A", "constants", (0, 1, 4), 2).First.Line is 5
+	Sample.CheckCount("A", "constants", (0, 1), 2).Length is 0
+	if found.Length <= limit
 		return List(ValidationIssue)
-	List(ValidationIssue) + ValidationIssue(rule, count to Text + greater + limit, 1)
+	List(ValidationIssue) + ValidationIssue(rule, found.Length to Text + " " + what + ", max " + limit, found(limit) + 1)
 Scale(path Text) Number
 	Limits.Scale("Games/Generated/Atlas.strict") is 10
 	Limits.Scale("Games\\Atlas.strict") is 1
