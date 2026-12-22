@@ -148,6 +148,7 @@ What to measure
 
 Code that looks right and does something else
 - A method whose only line is a test has no tests. That line is the body.
+- `strict test <file> unit` skips the tests of `slow` methods without a word. A new test in a slow method is unproven until `strict test <file> <Method>` (VM) or the native folder test ran it.
 - The test section ends at the first non-boolean expression, including `name = expression`. A `constant` between tests still counts as a test. Two `constant` lines in a row end the tests. Later lines run as the body.
 - `and` and `or` of Booleans short-circuit (`Language.md`), also natively and in GPU kernels. Separate lines do not: an assignment before an `if` runs for every iteration, put costly work inside the branch that needs it.
 - An Error passed as an argument returns from the caller. A test keeps it in a local (`name = expression`) and checks `is Error` before `.Name`.

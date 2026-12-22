@@ -152,7 +152,7 @@ Apply(roots List(EmitFunction)) CallReach slow
 	CallReach((reachCallerPlain, reachHelper), memory = becameReachable.memory).Apply(
 		List(EmitFunction) + EmitFunction((reachCallerPlain, reachHelper), reachCallerPlain, reachCallerPlain.methods.First)
 	).recursion.functions.Length is 1
-	begunRec.recursion.Recursive(begunRec.recursion.Edges).Length is 2
+	begunRec.recursion.Recursive(begunRec.recursion.Edges) is ("Helper_Go_0")
 	mutable prepared = Prepare(roots)
 	saved = prepared.memory.Call(closure)
 	if saved is "" or prepared.memory.Call(dirty) is "1"
