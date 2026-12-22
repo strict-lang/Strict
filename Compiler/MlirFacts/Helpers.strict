@@ -132,6 +132,8 @@ TypeHelper(kind Text, name Text) Text
 	Helpers(Texts, 1).TypeHelper("ValueSearch", "KeyCandidate") is "strict_valuesearch_keycandidate"
 	Helpers(Texts, 1).TypeHelper("Strict", "Test") is ""
 	Helpers(Texts, 1).TypeHelper("System", "Locale") is "strict_system_locale"
+	if kind is "Digest128" and name is "Hash"
+		return "strict_digest128"
 	if kind is "ConstantCache" and name is in ("At", "Store")
 		return name is "At" then "strict_list_get" else "strict_list_set"
 	isIndexed = kind + "." + name is in indexMethods

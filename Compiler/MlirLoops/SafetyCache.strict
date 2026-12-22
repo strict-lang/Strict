@@ -6,16 +6,20 @@ constant hashKind = "sh"
 constant pureKind = "sp"
 constant shaped = EmissionMemory.Empty.Arm("s")
 constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, shaped)
-DirtyIndices Numbers
+Digests Texts
+	sample.Digests.Length is 3
+	for functions
+		CalleeGraph.MethodDigest(value.method)
+DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
 	if functions.Length is 0 or memory.notes.shape is "" or memory.Call(shapeKey) is not memory.notes.shape
 		return All
+	digests = given.Length is functions.Length then given else Digests
 	mutable flags = List(Mutable(Number))
 	for functions
 		prior = memory.Call("|sh|" + value.Symbol)
-		now = CalleeGraph.MethodDigest(value.method)
-		flags.Add(prior is not now then 1 else 0)
+		flags.Add(prior is not digests(index) then 1 else 0)
 	spread = Spread(flags)
 	mutable dirty = List(Mutable(Number))
 	for spread
@@ -59,14 +63,15 @@ SeedPures(base Dictionary(Text, Number), dirty Numbers) Dictionary(Text, Number)
 			if cached is not Number.NotFound
 				seeded(key) = cached
 	seeded
-Save(pures Dictionary(Text, Number)) EmissionMemory
+Save(pures Dictionary(Text, Number), given = List(Text)) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
 	mutable added = Dictionary(Text, Number)
 	mutable digests = Dictionary(Text, Text)
 	digests(shapeKey) = memory.notes.shape
+	computed = given.Length is functions.Length then given else Digests
 	for functions
 		symbol = value.Symbol
-		digests("|sh|" + symbol) = CalleeGraph.MethodDigest(value.method)
+		digests("|sh|" + symbol) = computed(index)
 		key = Purity.Key + symbol
 		if key is in pures
 			added(pureKind + "|" + symbol) = pures(key)

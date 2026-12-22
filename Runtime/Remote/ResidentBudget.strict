@@ -18,12 +18,13 @@ MaxEntries(total = GpuMemory.HostTotal) Number
 	total > largeMachineBytes then largeLimit else smallLimit
 Trim(cache AnswerCache, available = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) AnswerCache
 	constant two = AnswerCache((Answer.Character, Answer.Empty))
-	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.Length is 0
+	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.Length is 1
+	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.First is Answer.Empty
 	ResidentBudget.Trim(two, 25000000000, 137438953472).entries.Length is 2
 	constant five = AnswerCache((Answer.Character, Answer.Empty, Answer.Character, Answer.Empty, Answer.Character))
 	ResidentBudget.Trim(five, 8000000000, 17179869184).entries.Length is 4
 	ResidentBudget.Trim(AnswerCache((Answer.Empty, Answer.Character)), 8000000000, 17179869184).entries.Last is Answer.Character
 	if IsLowMemory(available, total)
-		return AnswerCache(List(Answer), cache.IsDone)
+		return cache.entries.Length > 1 then AnswerCache(cache.entries.Slice(1, cache.entries.Length - 1), cache.IsDone) else AnswerCache(List(Answer), cache.IsDone)
 	limit = MaxEntries(total)
 	cache.entries.Length > limit then AnswerCache(cache.entries.Slice(cache.entries.Length - limit, limit), cache.IsDone) else cache

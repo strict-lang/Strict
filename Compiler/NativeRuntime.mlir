@@ -37303,3 +37303,172 @@
   ^done:
     return
   }
+  func.func private @strict_mmh3_rotl(%x: i64, %r: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %c64 = arith.constant 64 : i64
+    %rem = arith.subi %c64, %r : i64
+    %lo = arith.shli %x, %r : i64
+    %hi = arith.shrui %x, %rem : i64
+    %res = arith.ori %lo, %hi : i64
+    return %res : i64
+  }
+  func.func private @strict_mmh3_fmix(%k0: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %c33 = arith.constant 33 : i64
+    %m1 = arith.constant -49064778989728563 : i64
+    %m2 = arith.constant -4265267296055464877 : i64
+    %s1 = arith.shrui %k0, %c33 : i64
+    %x1 = arith.xori %k0, %s1 : i64
+    %p1 = arith.muli %x1, %m1 : i64
+    %s2 = arith.shrui %p1, %c33 : i64
+    %x2 = arith.xori %p1, %s2 : i64
+    %p2 = arith.muli %x2, %m2 : i64
+    %s3 = arith.shrui %p2, %c33 : i64
+    %x3 = arith.xori %p2, %s3 : i64
+    return %x3 : i64
+  }
+  func.func private @strict_mmh3_hex(%val: i64, %out: !llvm.ptr, %offset: i64) {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c4 = arith.constant 4 : i64
+    %c8 = arith.constant 8 : i64
+    %c10 = arith.constant 10 : i64
+    %c15 = arith.constant 15 : i64
+    %c48 = arith.constant 48 : i64
+    %c87 = arith.constant 87 : i64
+    cf.br ^loop(%c0 : i64)
+  ^loop(%i: i64):
+    %cond = arith.cmpi slt, %i, %c8 : i64
+    cf.cond_br %cond, ^body(%i : i64), ^done
+  ^body(%idx: i64):
+    %shift = arith.muli %idx, %c8 : i64
+    %byteVal = arith.shrui %val, %shift : i64
+    %hiNib = arith.shrui %byteVal, %c4 : i64
+    %hiMask = arith.andi %hiNib, %c15 : i64
+    %hiLt = arith.cmpi slt, %hiMask, %c10 : i64
+    %hiBase = arith.select %hiLt, %c48, %c87 : i64
+    %hiSum = arith.addi %hiMask, %hiBase : i64
+    %hiChar = arith.trunci %hiSum : i64 to i8
+    %loMask = arith.andi %byteVal, %c15 : i64
+    %loLt = arith.cmpi slt, %loMask, %c10 : i64
+    %loBase = arith.select %loLt, %c48, %c87 : i64
+    %loSum = arith.addi %loMask, %loBase : i64
+    %loChar = arith.trunci %loSum : i64 to i8
+    %pos0 = arith.muli %idx, %c1 : i64
+    %posBase = arith.addi %offset, %pos0 : i64
+    %pos2 = arith.addi %posBase, %idx : i64
+    %p0 = llvm.getelementptr %out[%pos2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %hiChar, %p0 : i8, !llvm.ptr
+    %pos3 = arith.addi %pos2, %c1 : i64
+    %p1 = llvm.getelementptr %out[%pos3] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %loChar, %p1 : i8, !llvm.ptr
+    %next = arith.addi %idx, %c1 : i64
+    cf.br ^loop(%next : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_digest128(%unused: f64, %text: f64) -> f64 {
+    %ptr = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
+    %len = func.call @strict_text_size(%text) : (f64) -> i64
+    %c0 = arith.constant 0 : i64
+    %c5 = arith.constant 5 : i64
+    %c8 = arith.constant 8 : i64
+    %c16 = arith.constant 16 : i64
+    %c27 = arith.constant 27 : i64
+    %c31 = arith.constant 31 : i64
+    %c32 = arith.constant 32 : i64
+    %c33 = arith.constant 33 : i64
+    %c1 = arith.constant -8663945395140668459 : i64
+    %c2 = arith.constant 5545529020109919103 : i64
+    %mix1 = arith.constant 1390208809 : i64
+    %mix2 = arith.constant 944331445 : i64
+    %nblocks = arith.divsi %len, %c16 : i64
+    %blockBytes = arith.muli %nblocks, %c16 : i64
+    cf.br ^blocks(%c0, %c0, %c0 : i64, i64, i64)
+  ^blocks(%off: i64, %h1: i64, %h2: i64):
+    %hasBlock = arith.cmpi slt, %off, %blockBytes : i64
+    cf.cond_br %hasBlock, ^blockBody(%off, %h1, %h2 : i64, i64, i64), ^tailInit(%h1, %h2 : i64, i64)
+  ^blockBody(%boff: i64, %bh1: i64, %bh2: i64):
+    %kp1 = llvm.getelementptr %ptr[%boff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %raw1 = llvm.load %kp1 {alignment = 1 : i64} : !llvm.ptr -> i64
+    %boff2 = arith.addi %boff, %c8 : i64
+    %kp2 = llvm.getelementptr %ptr[%boff2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %raw2 = llvm.load %kp2 {alignment = 1 : i64} : !llvm.ptr -> i64
+    %k1a = arith.muli %raw1, %c1 : i64
+    %k1b = func.call @strict_mmh3_rotl(%k1a, %c31) : (i64, i64) -> i64
+    %k1c = arith.muli %k1b, %c2 : i64
+    %nh1a = arith.xori %bh1, %k1c : i64
+    %nh1b = func.call @strict_mmh3_rotl(%nh1a, %c27) : (i64, i64) -> i64
+    %nh1c = arith.addi %nh1b, %bh2 : i64
+    %nh1d = arith.muli %nh1c, %c5 : i64
+    %nh1 = arith.addi %nh1d, %mix1 : i64
+    %k2a = arith.muli %raw2, %c2 : i64
+    %k2b = func.call @strict_mmh3_rotl(%k2a, %c33) : (i64, i64) -> i64
+    %k2c = arith.muli %k2b, %c1 : i64
+    %nh2a = arith.xori %bh2, %k2c : i64
+    %nh2b = func.call @strict_mmh3_rotl(%nh2a, %c31) : (i64, i64) -> i64
+    %nh2c = arith.addi %nh2b, %nh1 : i64
+    %nh2d = arith.muli %nh2c, %c5 : i64
+    %nh2 = arith.addi %nh2d, %mix2 : i64
+    %nextOff = arith.addi %boff, %c16 : i64
+    cf.br ^blocks(%nextOff, %nh1, %nh2 : i64, i64, i64)
+  ^tailInit(%th1: i64, %th2: i64):
+    cf.br ^tailLoop(%blockBytes, %c0, %c0 : i64, i64, i64)
+  ^tailLoop(%tpos: i64, %tk1: i64, %tk2: i64):
+    %hasTail = arith.cmpi slt, %tpos, %len : i64
+    cf.cond_br %hasTail, ^tailByte(%tpos, %tk1, %tk2 : i64, i64, i64), ^tailMix(%tk1, %tk2 : i64, i64)
+  ^tailByte(%tp: i64, %curk1: i64, %curk2: i64):
+    %bp = llvm.getelementptr %ptr[%tp] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %b8 = llvm.load %bp : !llvm.ptr -> i8
+    %b64 = arith.extui %b8 : i8 to i64
+    %tidx = arith.subi %tp, %blockBytes : i64
+    %isHigh = arith.cmpi sge, %tidx, %c8 : i64
+    cf.cond_br %isHigh, ^tailHi(%tp, %tidx, %b64, %curk1, %curk2 : i64, i64, i64, i64, i64), ^tailLo(%tp, %tidx, %b64, %curk1, %curk2 : i64, i64, i64, i64, i64)
+  ^tailHi(%tpH: i64, %tidxH: i64, %bH: i64, %k1H: i64, %k2H: i64):
+    %hiIdx = arith.subi %tidxH, %c8 : i64
+    %hiSh = arith.muli %hiIdx, %c8 : i64
+    %hiShifted = arith.shli %bH, %hiSh : i64
+    %nk2 = arith.xori %k2H, %hiShifted : i64
+    %nextTpH = arith.addi %tpH, %c8 : i64
+    %oneH = arith.constant 1 : i64
+    %ntpH = arith.addi %tpH, %oneH : i64
+    cf.br ^tailLoop(%ntpH, %k1H, %nk2 : i64, i64, i64)
+  ^tailLo(%tpL: i64, %tidxL: i64, %bL: i64, %k1L: i64, %k2L: i64):
+    %loSh = arith.muli %tidxL, %c8 : i64
+    %loShifted = arith.shli %bL, %loSh : i64
+    %nk1 = arith.xori %k1L, %loShifted : i64
+    %oneL = arith.constant 1 : i64
+    %ntpL = arith.addi %tpL, %oneL : i64
+    cf.br ^tailLoop(%ntpL, %nk1, %k2L : i64, i64, i64)
+  ^tailMix(%mk1: i64, %mk2: i64):
+    %tailLen = arith.subi %len, %blockBytes : i64
+    %hasHiTail = arith.cmpi sgt, %tailLen, %c8 : i64
+    cf.cond_br %hasHiTail, ^mixK2(%mk1, %mk2 : i64, i64), ^checkLoTail(%mk1, %th2 : i64, i64)
+  ^mixK2(%ak1: i64, %ak2: i64):
+    %ak2a = arith.muli %ak2, %c2 : i64
+    %ak2b = func.call @strict_mmh3_rotl(%ak2a, %c33) : (i64, i64) -> i64
+    %ak2c = arith.muli %ak2b, %c1 : i64
+    %fh2 = arith.xori %th2, %ak2c : i64
+    cf.br ^checkLoTail(%ak1, %fh2 : i64, i64)
+  ^checkLoTail(%bk1: i64, %curh2: i64):
+    %hasLoTail = arith.cmpi sgt, %tailLen, %c0 : i64
+    cf.cond_br %hasLoTail, ^mixK1(%bk1, %curh2 : i64, i64), ^finalize(%th1, %curh2 : i64, i64)
+  ^mixK1(%ck1: i64, %ch2: i64):
+    %ck1a = arith.muli %ck1, %c1 : i64
+    %ck1b = func.call @strict_mmh3_rotl(%ck1a, %c31) : (i64, i64) -> i64
+    %ck1c = arith.muli %ck1b, %c2 : i64
+    %fh1 = arith.xori %th1, %ck1c : i64
+    cf.br ^finalize(%fh1, %ch2 : i64, i64)
+  ^finalize(%eh1: i64, %eh2: i64):
+    %lh1 = arith.xori %eh1, %len : i64
+    %lh2 = arith.xori %eh2, %len : i64
+    %ah1 = arith.addi %lh1, %lh2 : i64
+    %ah2 = arith.addi %lh2, %ah1 : i64
+    %mh1 = func.call @strict_mmh3_fmix(%ah1) : (i64) -> i64
+    %mh2 = func.call @strict_mmh3_fmix(%ah2) : (i64) -> i64
+    %rh1 = arith.addi %mh1, %mh2 : i64
+    %rh2 = arith.addi %mh2, %rh1 : i64
+    %out = func.call @strict_text_room(%c32) : (i64) -> !llvm.ptr
+    func.call @strict_mmh3_hex(%rh1, %out, %c0) : (i64, !llvm.ptr, i64) -> ()
+    func.call @strict_mmh3_hex(%rh2, %out, %c16) : (i64, !llvm.ptr, i64) -> ()
+    %res = func.call @strict_text_made(%out, %c32) : (!llvm.ptr, i64) -> f64
+    return %res : f64
+  }

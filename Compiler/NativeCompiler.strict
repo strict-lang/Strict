@@ -115,13 +115,15 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if isClean is false and gate.code is not 0
 		return gate.code
 	exe = gate.needsTests then Toolchain(Platform.Current, rest.Length > 1 then rest(1) else ".").Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable("STRICT_STAGE"))) else ""
-	runningTests = gate.needsTests then ParallelTests(logger).Start(rest(0), exe) else ParallelTests(logger)
+	isLargeHost = GpuMemory.HostTotal is 0 or GpuMemory.HostTotal >= ResidentBudget.largeMachineBytes
+	runningTests = gate.needsTests and isLargeHost then ParallelTests(logger).Start(rest(0), exe) else ParallelTests(logger, rest(0), exe, target = gate.needsTests then Intermediates.Target(exe, true, "") else "")
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
 		isHoldSwap = gate.needsTests
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
-	finalCode = runningTests.Finish(builder.tested, Configure(Options(rest)).isFull)
+	isFull = Configure(Options(rest)).isFull
+	finalCode = gate.needsTests and isLargeHost is false then runningTests.FinishInServer(builder.tested, gate.Types, gate.known, isFull) else runningTests.Finish(builder.tested, isFull)
 	if finalCode is not 0
 		return finalCode
 	cached = builder.cached

@@ -50,6 +50,16 @@ Finish(builtCode Number, isFull = false) Number slow
 			logger.Log(output.Trim)
 		return testCode is not 0 then testCode else builtCode
 	Promote(isFull)
+FinishInServer(builtCode Number, types List(TypeEntry), known Dictionary(Text, TypeEntry), isFull = false) Number slow
+	ParallelTests(Logger).FinishInServer(0, List(TypeEntry), Dictionary(Text, TypeEntry)) is 0
+	if builtCode is not 0
+		ignore(Discard)
+		return builtCode
+	tested = Execute(known = known).TestTypes(types, path, true)
+	if tested.code is not 0
+		ignore(Discard)
+		return tested.code
+	Promote(isFull)
 Promote(isFull Boolean) Number slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
 	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists
