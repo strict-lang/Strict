@@ -95,17 +95,17 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false and gate.code is not 0
 		return gate.code
-	exe = gate.needsTests then Toolchain(
+	exe = gate.pending.NeedsTests then Toolchain(
 		Platform.Current, rest.Length > 1 then rest(1) else "."
 	).Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable(strictStage))) else ""
-	runningTests = ParallelTests(logger, rest(0), exe).StartFor(gate.needsTests)
+	runningTests = ParallelTests(logger, rest(0), exe).StartFor(gate.pending.NeedsTests)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = gate.needsTests
+		isHoldSwap = gate.pending.NeedsTests
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	finalCode = runningTests.FinishAuto(
-		gate.needsTests, builder.tested, gate.Types, gate.known, Configure(Options(rest)).isFull
+		gate.pending.NeedsTests, builder.tested, gate.Types, gate.known, Configure(Options(rest)).isFull
 	)
 	if finalCode is not 0
 		return finalCode
@@ -125,8 +125,8 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 		seedSignatures = answer.signatures,
 		sourceStamps = answer.stamps,
 		trial = answer.trial,
-		isDeferring = answer.isServed,
-		isDeferringTests = answer.isServed and isSingleFile and serverMode is not "0" and Configure(
+		isDeferring = answer.pending.IsServed,
+		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and Configure(
 			Options(rest)
 		).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
 	)

@@ -231,7 +231,9 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		Directory.Current
 	) else PendingStore.Empty
 	Judge(
-		Answer(tested, code = tested.code + survived, files = files, pending = pending, needsTests = deferredTests),
+		Answer(
+			tested, code = tested.code + survived, files = files, pending = PendingStore(pending, NeedsTests = deferredTests)
+		),
 		linked,
 		path,
 		begun

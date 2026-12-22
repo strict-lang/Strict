@@ -3,7 +3,10 @@ has stamped BinarySources
 has linked LinkRound
 has times Numbers
 has folder = ""
+has IsServed = false
+has NeedsTests = false
 constant Empty = PendingStore(BinaryFile.Probe, BinarySources(List(Text)), FileCompiler.Unlinked)
+constant Served = PendingStore(Empty, IsServed = true)
 IsEmpty Boolean
 	PendingStore.Empty.IsEmpty
 	PendingStore(BinaryFile.Probe, BinarySources(List(Text)), LinkRound.Greeting).IsEmpty is false
