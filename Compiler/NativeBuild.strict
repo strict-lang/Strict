@@ -182,7 +182,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	)
 	if IsUnchanged(base, mlir, tuned)
 		return builtText + tuned.Executable(base) + ", unchanged"
-	LinkStamp(base, tuned).Record(mlir)
+	LinkStamp(base, tuned).Record(mlir, isAndroid or isIOS or tuned.isWeb)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
 	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(

@@ -11,6 +11,7 @@ constant stampExtension = ".mlir.stamp"
 constant keptLimit = 65536
 constant stageThree = "Strict.stage3"
 constant cpuExtension = ".cpu"
+constant sliceCount = 16
 constant tagged = ("", "", "", "", "", "", "", "", "  func.func @List_First() {\n", "  func.func @Sum_Run() {\n")
 constant SeededDir = "obj/output/SeedReuse"
 constant SeededObj = SeededDir + "/obj"
@@ -66,13 +67,14 @@ IsLinked(executable Text, inputs Texts) Boolean slow
 		if value.StartsWith("clang failed")
 			return false
 	sources.IsCurrent(executable, inputs + objects)
-Record(mlir Text)
+Record(mlir Text, isCross = false)
+	Released.Record("x".Repeat(keptLimit), true) is not Error and File(Released.base + mlirExtension).Exists
 	source = File(base + mlirExtension)
-	if mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
+	if isCross is false and mlir.Length >= keptLimit and Path(base).FileName.text is not stageThree
 		File(base + stampExtension).Write(Digest(mlir))
 		source.Delete
 	else
-		isKept = IsKept(mlir.Length)
+		isKept = isCross or IsKept(mlir.Length)
 		isKept then source.Write(mlir) else source.Delete
 	File(base + cpuExtension).Write(tools.cpu)
 IsKept(length Number) Boolean
@@ -84,7 +86,21 @@ Digest(key Text) Text
 	LinkStamp.Digest("fa") is not LinkStamp.Digest("fb") and LinkStamp.Digest("fa") is not LinkStamp.Digest("ga")
 	LinkStamp.Digest("Aa") is not LinkStamp.Digest("BB") and LinkStamp.Digest("b{") is not LinkStamp.Digest("c\\")
 	LinkStamp.Digest("x".Repeat(40) + "a" + "y".Repeat(40)) is not LinkStamp.Digest("x".Repeat(40) + "b" + "y".Repeat(40))
-	(key.Length to Text) + ":" + Digest128.Hash(key)
+	(key.Length to Text) + ":" + Slices(key)
+Slices(key Text) Text
+	LinkStamp.Slices("abcdef") is not LinkStamp.Slices("abcdeg")
+	LinkStamp.Slices("") is "0"
+	if key.Length is 0
+		return "0"
+	step = (key.Length / sliceCount).Floor.Maximum(1)
+	Text.Combine(SliceHashes(key, step), ":")
+SliceHashes(key Text, step Number) Texts
+	LinkStamp.SliceHashes("abcd", 1).Length is 4
+	LinkStamp.SliceHashes("x".Repeat(35), 2).Length is sliceCount
+	for Range(0, sliceCount)
+		if value * step < key.Length
+			finish = value is sliceCount - 1 then key.Length else ((value + 1) * step).Minimum(key.Length)
+			HashCode(key.Substring(value * step, finish - value * step)).number to Text
 Tag(stamp Text, flags Text, owned Text) Text
 	LinkStamp.Tag("s", "f", "a") is "#" + HashCode("s|fa").number + "|" + LinkStamp.Digest("fa")
 	key = flags + owned
