@@ -20,7 +20,7 @@ Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	for cached
 		survivors = Execute(isFull then "*" else "", isMutating = isMutating).Cache(value)
 		if survivors is 0
-			logger.Log(Execute.Summary(0, value, false, 0, 0, counts(index), true))
+			logger.Log(Execute.Summary(0, value, false, 0, 0, counts(index), true, LeftOutTests.Read(value)))
 		failed = failed + survivors
 	failed
 Gather(folder Text, isRecursive Boolean, listed Text) Texts slow

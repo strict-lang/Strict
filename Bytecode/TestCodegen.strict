@@ -43,7 +43,8 @@ Tests List(MethodEntry) slow
 	scope = generator.target.shape.MemberScope.With(failedText, TypeName.Number).With(startedText, TypeName.Number)
 	marked = StepRounding(generator).HasStep then scope else scope.With(unstepped, TypeName.Number)
 	start = CodeBlock(List(InstructionEntry), 0, 0, marked.With(elapsedText, TypeName.Number))
-	first = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), failedText))
+	stored = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), failedText))
+	first = LeftOutTests(value).Add(stored)
 	mutable instructions = List(Mutable(InstructionEntry)) + first.instructions
 	mutable block = CodeBlock(List(InstructionEntry), first.register, first.nextId, first.scope)
 	for types.lines

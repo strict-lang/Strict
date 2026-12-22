@@ -130,7 +130,7 @@ CheckWaiting(folder Text) slow
 	CheckPass(RunTests(TestCommand(waitSource).Unit, Pooled), "", "WaitingVm")
 	CheckPass(RunTests(TestCommand(waitSource).UnitNative, Pooled), "", "WaitingNative")
 	broken = RunTests("test Runtime/broken unit", Pooled)
-	if "All tests passed in Runtime/broken/Fine.strict" is not in broken.Output
+	if "1 internal test not run in Runtime/broken/Fine.strict" is not in broken.Output
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
 	CheckFail(broken, "BlockMustHaveLines", "BrokenFile")
 	recovered = folder + "/Halves.strict"

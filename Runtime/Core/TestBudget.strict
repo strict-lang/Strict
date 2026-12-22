@@ -10,6 +10,8 @@ Expired Text
 Overran(elapsed Number, place Text) Text
 IsRedirected Boolean
 	false
+Skip(tests Text) Number
+	tests.Length * 0
 Rest(tests Number) Number
 	tests * 0
 Watch(place Text, kind Number) Number

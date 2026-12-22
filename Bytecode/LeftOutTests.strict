@@ -1,0 +1,63 @@
+has codegen TestCodegen
+Add(block CodeBlock) CodeBlock
+	LeftOutTests(TestCodegen(TestCodegen.Inner)).Add(TestCodegen.Counter).instructions.Last.texts(1) is "Skip"
+	LeftOutTests(TestCodegen.Even).Add(TestCodegen.Counter) is TestCodegen.Counter
+	TestCodegen(TestCodegen.Inner).Tests.First.instructions(2).texts(1) is "Skip"
+	count = Count(block)
+	if count is 0
+		return block
+	named = block.Load(InstructionEntry.LoadText(block.register, count to Text))
+	constant signature = ("Strict/Runtime/Core/TestBudget", "Skip", "Strict/Number", "tests")
+	named.Load(InstructionEntry.Invoke(named.register, signature, List(Number) + named.Result, -1))
+Count(block CodeBlock) Number
+	LeftOutTests(TestCodegen(TestCodegen.Inner)).Count(TestCodegen.Counter) is 1
+	LeftOutTests(TestCodegen.Inward).Count(TestCodegen.Counter) is 0
+	generator = codegen.types.Generator
+	mutable count = 0
+	for codegen.types.lines
+		if generator.target.shape.IsMethodHeader(value) and IsLeftOut(value)
+			count = count + TestLines(generator).Tests(BodyParser(codegen.types.lines).Method(index + 1), block).Length
+	count
+IsLeftOut(line Text) Boolean
+	LeftOutTests(TestCodegen(TestCodegen.Inner)).IsLeftOut("IsEven Boolean")
+	LeftOutTests(TestCodegen(TestCodegen.Inner)).IsLeftOut("Loaded Numbers slow") is false
+	LeftOutTests(TestCodegen.Even).IsLeftOut("IsEven Boolean") is false
+	header = HeaderTokens(Tokenizer(line).Tokens)
+	isPlain = codegen.selection is in ("", TestCodegen.Fast) and header.ReturnsSlow is false
+	isPlain and header.tokens.Last is not "native" and TypeSource.IsInternal(codegen.types.fullName)
+LeftOut(path Text, skipped Number, tests = Number.NotFound) Text
+	LeftOutTests.LeftOut("A.strict", 3) is "3 internal tests not run in A.strict, strict test A.strict unit runs them"
+	LeftOutTests.LeftOut("A.strict", 1).StartsWith("1 internal test not run") and LeftOutTests.LeftOut("A.strict", 0) is ""
+	LeftOutTests.LeftOut("Compiler/A.strict", 0, 0) is "No unit tests in Compiler/A.strict"
+	LeftOutTests.LeftOut("A.strict", 0, 0) is "" and LeftOutTests.LeftOut("Compiler/A.strict", 0, 2) is ""
+	if skipped is 0
+		return tests is 0 and TypeSource.IsInternalPath(path) then "No unit tests in " + path else ""
+	counted = skipped + " internal test" + (skipped is 1 then "" else "s")
+	counted + " not run in " + path + ", strict test " + path + " unit runs them"
+Find(types List(TypeEntry)) Number
+	LeftOutTests.Find(List(TypeEntry)) is 0 and LeftOutTests.Find(List(TypeEntry) + TypeEntry.HelloLogger) is 0
+	LeftOutTests.Find(List(TypeEntry) + TestCodegen(TestCodegen.Inner).Entry) is 1
+	if types.Length is 0
+		return 0
+	for types.First.methods
+		if value.Name is TestCodegen.Runner
+			return Skips(value.instructions)
+	0
+Read(path Text) Number slow
+	LeftOutTests.Read("Missing.strict") is 0 and LeftOutTests.Read("Examples/Sum.strict") is 0
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	if TypeSource.IsInternalPath(path) is false or File(cache.Path).Exists is false
+		return 0
+	entries = cache.Head(WholeFile(cache.Path).SealedBytes)
+	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+		return 0
+	decoder = EntryDecoder.Of(entries(1).content)
+	runner = TestCodegen.Runner
+	decoder.Has(runner) then Find(List(TypeEntry) + decoder.Select("", List(Text) + runner)) else 0
+Skips(instructions List(InstructionEntry)) Number
+	LeftOutTests.Skips(List(InstructionEntry)) is 0
+	for instructions
+		isSkip = value.kind is InstructionType.Invoke and value.texts(1) is "Skip"
+		if index > 0 and isSkip and value.texts(0).EndsWith("/TestBudget")
+			return instructions(index - 1).texts(0) to Number
+	0

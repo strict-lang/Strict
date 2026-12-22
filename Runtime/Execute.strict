@@ -55,7 +55,7 @@ Run(arguments Texts) Number
 		return failed
 	types = Load(arguments(0), arguments(1), false)
 	if ProgramRun.HasRun(types.First) is false
-		logger.Log(Summary(0, arguments(0), false, 0, 0, SlowTests.CountFirst(types)))
+		logger.Log(Summary(0, arguments(0), false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
 		return 0
 	mutable texts = List(Mutable(VmValue))
 	for Range(2, arguments.Length)
@@ -104,7 +104,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		got = value is in stale then host.Verify(value, root, files, types, isQuiet, true, checked.times) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
 		if got.code is 0 and isQuiet is false and quietUntil is 0
-			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
+			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types), false, LeftOutTests.Find(got.Types)))
 		failed = Answer(got, code = failed.code + got.code)
 	Answer(failed, code = LinkCache(root).Save(checked, host.known, paths, failed.code))
 Cache(path Text) Number
@@ -175,7 +175,8 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(joined, files, root, indexed)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
-		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
+		types = answer.Types
+		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
 	AnswerCache.Save(
 		answer,
 		isWarm then answer.code else FolderServe.Keep(answer, root, path, checked),
@@ -294,7 +295,6 @@ Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, test
 	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is (SlowTests.CountStored("Examples/Sum.strict") >= 0)
 	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
-	Execute.Summary(0, "A.strict", false, 0, 0, 0, false, 3) is "3 internal tests not run in A.strict, strict test A.strict unit runs them"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
 	"ProjectRules.strict native" is in Execute.Summary(0, "Validators/ProjectRules.strict")
 	"ProjectRules.strict native" is not in Execute.Summary(0, "Validators/ProjectRules.strict", true)
@@ -302,7 +302,9 @@ Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, test
 	counted = SlowTests.Label(path, kept.Maximum(tests)) + (isNative then "" else SlowTests.NativeNote(path))
 	note = counted + (kept >= 0 or isStored and tests >= 0 then ", stored" else "")
 	late = slow > 0 then ", " + slow + " too slow, " + unjudged + " not judged" else ""
-	failed is 0 then "All tests passed in " + path + note else failed - slow + " tests failed" + late + " in " + path
+	left = LeftOutTests.LeftOut(path, skipped, kept.Maximum(tests))
+	passed = left is "" then "All tests passed in " + path + note else left
+	failed is 0 then passed else failed - slow + " tests failed" + late + " in " + path
 Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, isSampling = false) Machine
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").folder is "Examples"
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", true).isTracing

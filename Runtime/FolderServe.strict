@@ -138,7 +138,8 @@ VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) An
 LogVerified(got Answer, path Text, isQuiet Boolean) Number
 	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
 	if got.code is 0 and isQuiet is false and execute.quietUntil is 0
-		logger.Log(Execute.Summary(0, path, false, 0, 0, SlowTests.CountFirst(got.Types)))
+		types = got.Types
+		logger.Log(Execute.Summary(0, path, false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
 	got.code
 Seed(checked BinarySources, pending Texts, root Text) Execute slow
 	Sample.Seed(BinarySources(List(Text)), List(Text), ".").sourceStamps.Length is 0
