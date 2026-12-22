@@ -144,7 +144,8 @@ IsDeclared(path Text, lines Texts) Boolean
 	Character.IsDeclared("./Number.strict", "Go Number") is false
 	Logging.IsDeclared("./Logger.strict", loggerLines)
 	Logging.IsDeclared("./Logger.strict", loggerLines.Slice(0, 3) + "Capture(isCapturing Boolean) Number slow") is false
-	types = inferred.Result.joined.types
+	loaded = inferred.Result.joined.types
+	types = loaded.names.Length > 0 or inferred.decoded.Length is 0 then loaded else inferred.decoded.First.joined.types
 	shape = TypeShape(lines)
 	found = types.MethodsOf(ResolveCheck.TypeName(path))
 	if found.names is not shape.MethodScope.names
