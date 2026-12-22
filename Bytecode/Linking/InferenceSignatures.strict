@@ -1,0 +1,78 @@
+has root Text
+constant Sample = InferenceSignatures(".")
+constant probeRoot = "./obj/output/InfSigProbe"
+constant probeFile = probeRoot + "/ProbeBody.strict"
+constant probeReady = Directory.Create(probeRoot) is not Error and File(probeFile).Write("Go Number\n\t1") is not Error
+ReadDisk(path Text, files Texts, stamps Numbers) TypeInference slow
+	Sample.ReadDisk("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	probeReady and File(probeFile).Write("Go Number\n\t1") is not Error
+	constant probeFiles = FileCompiler.Logging + probeFile
+	constant probePath = probeRoot + "/probe.inference"
+	InferenceDisk(probeRoot).Write(probePath, probeFiles, (1, 2, 3, 4), ResolveCheck.Inference(probeFiles)) is not Error
+	File(probeFile).Write("Go Number\n\t2") is not Error
+	Sample.ReadDisk(probePath, probeFiles, (1, 2, 3, 9)).types.names.Length is 4
+	File(probeFile).Write("Go Text\n\t\"2\"") is not Error
+	Sample.ReadDisk(probePath, probeFiles, (1, 2, 3, 10)).types.names.Length is 0
+	content = WholeFile(path).SealedText
+	direct = InferenceDisk.Sample.Unpack(content, files, stamps)
+	direct.types.names.Length > 0 then direct else UnpackDisk(content, files, stamps)
+UnpackDisk(content Text, files Texts, stamps Numbers) TypeInference slow
+	Sample.UnpackDisk("bad", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	isVersion = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
+	if isVersion is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
+		return InferenceDisk.Empty
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	counts = meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2)
+	isValid = texts.Length >= meta(2) + meta(3) * 5 + counts.Slice(0, meta(3) * 8).Sum and texts.Slice(0, meta(2)) is files
+	if isValid is false or IsMatching(files, meta.Slice(4, meta(2)), meta.Slice(4 + meta(2), meta(2)), stamps) is false
+		return InferenceDisk.Empty
+	InferenceDisk.Sample.Build(texts, counts, meta(2), meta(3))
+IsMatching(files Texts, storedStamps Numbers, storedSigs Numbers, stamps Numbers) Boolean slow
+	Sample.IsMatching(FileCompiler.Logging, (1, 2, 3), (0, 0, 0), (1, 2, 3))
+	Sample.IsMatching(FileCompiler.Logging, (1, 2, 3), (0, 0, 0), (1, 2, 4)) is false
+	for files
+		if storedStamps(index) is not stamps(index)
+			isKnown = index < storedSigs.Length and storedSigs(index) is not 0
+			if isKnown is false or LinkSignature(files).HasSigChange(value, storedSigs, index)
+				return false
+	true
+ReadShared(files Texts, stamps Numbers) TypeInference slow
+	Sample.ReadShared(FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	if files.Length < InferenceDisk.MinimumFiles
+		return InferenceDisk.Empty
+	content = WholeFile(SharedInference(root).Path).SealedText
+	direct = SharedInference.Sample.UnpackSubset(content, files, stamps)
+	direct.types.names.Length > 0 then direct else UnpackShared(content, files, stamps)
+UnpackShared(content Text, files Texts, stamps Numbers) TypeInference slow
+	Sample.UnpackShared("bad", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
+	if isHead is false or meta(2) < files.Length or meta(3) is not meta(2) or meta.Length < 4 + meta(2) * 10
+		return InferenceDisk.Empty
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	counts = meta.Slice(4 + meta(2) * 2, meta(2) * 8)
+	if texts.Length < meta(2) * 6 + counts.Sum or SharedInference.HasUniqueNames(texts.Slice(meta(2), meta(2))) is false
+		return InferenceDisk.Empty
+	positions = Positions(texts.Slice(0, meta(2)), meta, files, stamps)
+	positions.Length is files.Length then SharedInference.Sample.Project(
+		files, texts, counts, positions
+	) else InferenceDisk.Empty
+Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers slow
+	Sample.Positions(("a", "b"), (5, 1, 2, 2, 1, 2, 0, 0), ("b", "a"), (2, 1)) is (1, 0)
+	storedIndex = SharedInference.IndexFiles(storedFiles)
+	mutable result = List(Mutable(Number))
+	for files
+		if value is not in storedIndex
+			return List(Number)
+		pos = storedIndex(value)
+		if meta(4 + pos) is not stamps(index) and HasChanged(files, value, meta, pos)
+			return List(Number)
+		result.Add(pos)
+	result
+HasChanged(files Texts, path Text, meta Numbers, pos Number) Boolean slow
+	Sample.HasChanged(FileCompiler.Logging, "./Any.strict", (5, 1, 3, 3, 1, 2, 3, 0, 0, 0), 2)
+	sig = meta(4 + meta(2) + pos)
+	sig is 0 or LinkSignature(files).HasSigChange(path, meta.Slice(4 + meta(2), meta(2)), pos)

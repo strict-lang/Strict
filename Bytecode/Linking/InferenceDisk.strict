@@ -32,7 +32,7 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 		return ResolveCheck.Inference(files)
 	stamps = BinarySources(files).Stamped(stamped).stamps
 	path = CachePath(files)
-	cached = File(path).Exists then Read(path, files, stamps) else SharedInference(root).Load(files, stamps)
+	cached = File(path).Exists then InferenceSignatures(root).ReadDisk(path, files, stamps) else InferenceSignatures(root).ReadShared(files, stamps)
 	if cached.types.names.Length > 0
 		return cached
 	leaves = Leaves(files)
