@@ -6,6 +6,7 @@ has logPath = ""
 has target = ""
 constant waitSeconds = 60
 constant pollSeconds = 0.02
+constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
 IsActive Boolean
@@ -95,7 +96,19 @@ Promote(isFull Boolean) Number slow
 		if File(pdb).Exists
 			ignore(File(pdb).Rename(Path(exe).RemoveExtension.text + pdbExtension))
 		return 0
-	LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull)) is "" then 0 else 1
+	IsReplaced(isFull) then 0 else 1
+IsReplaced(isFull Boolean) Boolean
+	probe.IsReplaced(false)
+	if LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull)) is ""
+		return true
+	Process.Wait(retrySeconds)
+	problem = LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull))
+	if problem is ""
+		return true
+	logger.Log(CachePrune.Refused + exe + ", " + problem + (
+		File(target).Exists then ", the new build is " + target else ""
+	))
+	false
 Discard Number slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
 	probe.Discard is 0 and File("obj/output/ParallelTests.new.exe").Exists is false
