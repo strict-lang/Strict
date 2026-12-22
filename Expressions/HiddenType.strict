@@ -18,6 +18,7 @@ constant Named = KnownTypes(
 constant Declared = KnownTypes(Named.names, (Scope(("inner", "Size"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
 constant Single = KnownTypes(Named.names, (Scope("inner", "F"), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
 constant Typed = KnownTypes(Named.names, (Scope(("f", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
+constant Listed = KnownTypes(("G", "Tile", "List"), (Scope(("Tiles", "count"), ("Tiles", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers, Scope("Length", "Number")), Nothing)
 constant Holding = HiddenType(TypeInference(Named, Nothing))
 constant Composed = HiddenType(TypeInference(KnownTypes.Nested, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Sized = Parser(Tokenizer("g.Size").Tokens).Parse
@@ -67,6 +68,7 @@ FindForwarded(call Node, scope Scope, current Scope) Text
 	HiddenType(TypeInference(Declared, Nothing)).FindForwarded(Sized, Held, Held) is ""
 	HiddenType(TypeInference(Single, Nothing)).FindForwarded(Sized, Held, Held) is ""
 	HiddenType(TypeInference(Typed, Nothing)).FindForwarded(Sized, Held, Held) is ""
+	HiddenType(TypeInference(Listed, Nothing)).FindForwarded(lengthed, Held, Held) is ""
 	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or call.children.Length is 0
 		return ""
 	instance = inference.types.BaseName(inference.TypeOf(call.children(0), scope, current))
@@ -76,7 +78,8 @@ FindForwarded(call Node, scope Scope, current Scope) Text
 	isAny = inference.types.Inherit(instance, call.text) is not ""
 	isOwn = isAny or inference.types.DeclaredType(instance, call.text, 0) is not ""
 	held = isOwn then "" else inference.types.Holder(instance, call.text, 3)
-	member = held.Lower is inference.types.BaseName(members.TypeOf(held)).Lower then "" else held
+	isNamedType = held is members.TypeOf(held) or held.Lower is inference.types.BaseName(members.TypeOf(held)).Lower
+	member = isNamedType then "" else held
 	written = call.children(0).text + "." + member + "." + call.text
 	called = instance + "." + call.text
 	issue = "MemberMethodMustBeWritten: " + called + " is a method of member " + member + ", write " + written
