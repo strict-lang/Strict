@@ -1,0 +1,127 @@
+has previous List(TypeEntry)
+has current List(TypeEntry)
+constant Marker = "#"
+constant Wildcard = "*"
+constant Calls = (InstructionType.Invoke, InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
+constant SampleA = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Invoke(0, ("B", "Hit"), List(Number), 0)) + MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Invoke(0, ("A", "Go"), List(Number), 0)))
+constant SampleB = TypeEntry("B", List(MemberEntry), List(MethodEntry) + MethodEntry("Hit", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1) + InstructionEntry.Return(0)) + MethodEntry("Miss", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2) + InstructionEntry.Return(0)))
+constant ChangedHit = TypeEntry("B", List(MemberEntry), List(MethodEntry) + MethodEntry("Hit", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 9) + InstructionEntry.Return(0)) + SampleB.methods.Slice(1, 1))
+constant ChangedMiss = TypeEntry("B", List(MemberEntry), List(MethodEntry) + SampleB.methods.First + MethodEntry("Miss", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 9) + InstructionEntry.Return(0)))
+IsNeeded(selection Text) Boolean
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).IsNeeded("") is false
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).IsNeeded("")
+	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).IsNeeded("") is false
+	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).IsNeeded("Go")
+	TestReach(List(TypeEntry), (SampleA, SampleB)).IsNeeded("")
+	if selection is not "" or previous.Length is 0 or previous.Length is not current.Length
+		return true
+	changed = ChangedMethods
+	changed.Length > 0 and (Wildcard is in changed or Reaches(changed))
+ChangedMethods Texts
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).ChangedMethods is ("B.Hit")
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).ChangedMethods.Length is 0
+	mutable changed = List(Mutable(Text))
+	for current
+		if previous(index) is not value
+			found = TypeChanges(previous(index), value)
+			if Wildcard is in found
+				return List(Text) + Wildcard
+			changed = changed + found
+	changed
+TypeChanges(old TypeEntry, now TypeEntry) Texts
+	TestReach(List(TypeEntry), List(TypeEntry)).TypeChanges(SampleB, ChangedHit) is ("B.Hit")
+	if old.Name is not now.Name or old.members is not now.members or old.methods.Length is not now.methods.Length
+		return List(Text) + Wildcard
+	mutable changed = List(Mutable(Text))
+	for now.methods
+		other = old.methods(index)
+		if other.Name is not value.Name or other.parameters is not value.parameters or other.returnType is not value.returnType
+			return List(Text) + Wildcard
+		if other.instructions is not value.instructions
+			changed.Add(now.Name + "." + value.Name)
+	changed
+Reaches(changed Texts) Boolean
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).Reaches(List(Text) + "B.Hit")
+	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).Reaches(List(Text) + "B.Miss") is false
+	byName = TypeMap
+	entry = current.First
+	if MethodInstructions(entry, TestCodegen.Runner).Length is 0
+		return false
+	mutable queue = List(Mutable(Text)) + (entry.Name + "." + TestCodegen.Runner) + (entry.Name + Marker)
+	mutable seen = Dictionary(Text, Boolean) + (queue(0), true) + (queue(1), true)
+	for Limit
+		if index >= queue.Length
+			return false
+		item = queue(index)
+		if item is in changed
+			return true
+		isType = item.EndsWith(Marker)
+		owner = isType then item.Substring(0, item.Length - 1) else item.Substring(0, item.IndexOf("."))
+		if owner is in byName
+			type = byName(owner)
+			code = isType then MemberInstructions(type) else MethodInstructions(type, item.Substring(owner.Length + 1))
+			for EdgeTargets(code, owner)
+				if MatchesChanged(value, changed, byName)
+					return true
+				if value is not in seen
+					seen(value) = true
+					queue.Add(value)
+	false
+TypeMap Dictionary(Text, TypeEntry)
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).TypeMap.Length is 2
+	mutable map = Dictionary(Text, TypeEntry)
+	for current
+		map(value.Name) = value
+	map
+Limit Number
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).Limit is 6
+	mutable total = current.Length
+	for current
+		total = total + value.methods.Length
+	total
+EdgeTargets(instructions List(InstructionEntry), owner Text) Texts
+	TestReach(List(TypeEntry), List(TypeEntry)).EdgeTargets(SampleA.methods.First.instructions, "A") is ("B.Hit", "B#")
+	mutable targets = List(Mutable(Text))
+	for instructions
+		base = value.kind % InstructionType.IncludesSourceLine
+		if base is in Calls and value.texts.Length >= 2
+			targets.Add(value.texts(0) + "." + value.texts(1))
+			targets.Add(value.texts(0) + Marker)
+		else if base is InstructionType.ConstructValueType and value.texts.Length >= 1
+			targets.Add(value.texts(0) + Marker)
+			targets.Add(value.texts(0) + "." + DefaultInstance.Starter)
+		else if base is InstructionType.FieldLoad and value.texts.Length >= 2
+			targets.Add(value.texts(0) + Marker)
+		else if base is InstructionType.IndexCall
+			targets.Add(owner + ".Index")
+	targets
+MatchesChanged(target Text, changed Texts, byName Dictionary(Text, TypeEntry)) Boolean
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).MatchesChanged("B.Hit", List(Text) + "B.Hit", TestReach((SampleA, SampleB), (SampleA, SampleB)).TypeMap)
+	TestReach((SampleA, SampleB), (SampleA, SampleB)).MatchesChanged("Any.Hit", List(Text) + "B.Hit", TestReach((SampleA, SampleB), (SampleA, SampleB)).TypeMap)
+	if target is in changed
+		return true
+	dot = target.IndexOf(".")
+	if dot < 0
+		return false
+	owner = target.Substring(0, dot)
+	if owner is in byName
+		return false
+	suffix = target.Substring(dot)
+	for changed
+		if value.EndsWith(suffix)
+			return true
+	false
+MethodInstructions(type TypeEntry, name Text) List(InstructionEntry)
+	TestReach(List(TypeEntry), List(TypeEntry)).MethodInstructions(SampleB, "Hit").Length is 2
+	mutable result = List(Mutable(InstructionEntry))
+	for type.methods
+		if value.Name is name
+			result = result + value.instructions
+	result
+MemberInstructions(type TypeEntry) List(InstructionEntry)
+	TestReach(List(TypeEntry), List(TypeEntry)).MemberInstructions(SampleB).Length is 0
+	mutable result = MethodInstructions(type, DefaultInstance.Starter)
+	for type.members
+		if value.initial.Length > 0
+			result = result + value.initial
+	result
