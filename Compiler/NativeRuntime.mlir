@@ -4269,8 +4269,7 @@
   // that ran a piece keeps pages of its own, 95 of them grew the heap of a one-file check from 64 to 117 MB (13 % slower)
   llvm.mlir.global internal @strict_pool_late_sleepers(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_joined(0 : i64) : i64
-  llvm.mlir.global internal @strict_pool_cheap(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
-  // a loop that woke group 1 (keyed by its body like strict_pool_cheap) wakes it at once until a run takes under 2 ms
+  // a loop that woke group 1 (keyed by its body) wakes it at once until a run takes under 2 ms
   llvm.mlir.global internal @strict_pool_long(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   // a loop that took 1 to 20 ms is cut coarsely, a longer or unknown one into up to 2048 pieces: neighbours often cost the same
   llvm.mlir.global internal @strict_pool_medium(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
@@ -4825,22 +4824,22 @@
     llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return %soloResult : f64
   ^choose:
-    // a loop whose forked run took under a millisecond (keyed by its body) is probed on this thread from then on
     %forkStarted = func.call @strict_clock() : () -> f64
     %bodyKey = llvm.ptrtoint %function : !llvm.ptr to i64
     %keyShift = arith.constant 4 : i64
     %keyHigh = arith.shrui %bodyKey, %keyShift : i64
     %keyMask = arith.constant 4095 : i64
     %keyIndex = arith.andi %keyHigh, %keyMask : i64
-    %cheapTable = llvm.mlir.addressof @strict_pool_cheap : !llvm.ptr
-    %cheapSlot = llvm.getelementptr %cheapTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
-    %remembered = llvm.load %cheapSlot : !llvm.ptr -> i64
-    %isCheap = arith.cmpi eq, %remembered, %bodyKey : i64
+    // every loop but one of long items is probed: a body that was heavy once still wakes only as many helpers as this call needs
+    %longsTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
+    %longsSlot = llvm.getelementptr %longsTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %longKey = llvm.load %longsSlot : !llvm.ptr -> i64
+    %isLongBody = arith.cmpi eq, %longKey, %bodyKey : i64
     %forced = func.call @strict_parallel_forced() : () -> i1
-    %noProbe = arith.ori %ordered, %forced : i1
+    %ordering = arith.ori %ordered, %forced : i1
+    %noProbe = arith.ori %ordering, %isLongBody : i1
     %true = arith.constant true
-    %canProbe = arith.xori %noProbe, %true : i1
-    %doProbe = arith.andi %isCheap, %canProbe : i1
+    %doProbe = arith.xori %noProbe, %true : i1
     cf.cond_br %doProbe, ^probe, ^shared(%from, %workers : i64, i64)
   ^probe:
     // the caller runs growing chunks itself for 10 microseconds first: a cheap loop never wakes the pool
@@ -4968,8 +4967,7 @@
     %mediumSlot = llvm.getelementptr %mediumTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
     %mediumKey = llvm.load %mediumSlot : !llvm.ptr -> i64
     %isMedium = arith.cmpi eq, %mediumKey, %bodyKey : i64
-    %isCoarse = arith.ori %isMedium, %isCheap : i1
-    %workerPieces = arith.select %isCoarse, %coarsePieces, %finePieces : i64
+    %workerPieces = arith.select %isMedium, %coarsePieces, %finePieces : i64
     %startedLater = arith.cmpi sgt, %start, %zero : i64
     %p255 = arith.constant 255 : i64
     %p256 = arith.constant 256 : i64
@@ -5091,12 +5089,6 @@
     llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %forkEnded = func.call @strict_clock() : () -> f64
     %forkSpent = arith.subf %forkEnded, %forkStarted : f64
-    %forkLimit = arith.constant 1.0e-3 : f64
-    %quick = arith.cmpf olt, %forkSpent, %forkLimit : f64
-    %probedFirst = arith.cmpi ne, %start, %from : i64
-    %markCheap = arith.ori %quick, %probedFirst : i1
-    %marked = arith.select %markCheap, %bodyKey, %zero : i64
-    llvm.store %marked, %cheapSlot : i64, !llvm.ptr
     %mediumLimit = arith.constant 2.0e-2 : f64
     %medium = arith.cmpf olt, %forkSpent, %mediumLimit : f64
     %mediumMarked = arith.select %medium, %bodyKey, %zero : i64
