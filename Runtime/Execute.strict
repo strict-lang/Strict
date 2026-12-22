@@ -206,7 +206,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
 	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, types) else 0
 	pending = isDeferred then PendingStore(
-		BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes
+		BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes, Directory.Current
 	) else PendingStore.Empty
 	Judge(Answer(tested, code = tested.code + survived, files = files, pending = pending), linked, path, begun)
 Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
