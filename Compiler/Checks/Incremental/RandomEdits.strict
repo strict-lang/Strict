@@ -1,0 +1,50 @@
+has seed Number
+constant SameTime = "@sametime "
+constant Files = (
+	"Logic/Score.strict", "Ui/Panel.strict", "Score.strict", "Carton.strict", "Picker.strict",
+	"native/Bridge.c", "Twin.strict", "Main.ico", "=STRICT_SYMBOLS"
+)
+constant Templates = (
+	"has points = 1\nconstant Scale = $\nAdd(delta = 1) Number\n\t(points + delta) * Scale",
+	"has width = 10\nDraw(extra = $) Text\n\t\"P:\" + (width + extra to Text)",
+	"has points = 1\nAdd(delta = 1) Number\n\tpoints + delta + $00",
+	"has inner Generic\nRounded Number\n\tinner.Floor + $",
+	"Pick(count Number) Number\n\t$\nPick(name Text) Number\n\t2$",
+	"#include \"strict.h\"\nSTRICT_EXPORT double Bridge_Points(double self) { return $; }",
+	"has real Number\nhas imaginary Number\nSquared Twin\n\tTwin(real * real - imaginary * imaginary, $ * real)",
+	TestIcon.Mark + "1$0",
+	"1"
+)
+constant Main = Text.Combine((
+	"has logger",
+	"Run",
+	"\tlogger.Log(Ui/Panel.Draw + \" \" + (Score(3).Add to Text) + \" \" + (Carton(2.5).Rounded to Text))",
+	"\tlogger.Log((Picker.Pick(2) to Text) + \" \" + (Picker.Pick(\"t\") to Text) + \" \" + (Bridge.Points to Text))",
+	"\tlogger.Log(Twin(3, 2).Squared.imaginary to Text)"
+), "\n")
+Steps(count Number) List(Texts)
+	RandomEdits(5).Steps(2).Length is 3 and RandomEdits(5).Steps(2)(0).Length is 2 * Files.Length + 5
+	RandomEdits(5).Steps(6) is RandomEdits(5).Steps(6) and RandomEdits(5).Steps(6) is not RandomEdits(6).Steps(6)
+	for Range(0, count + 1)
+		value is 0 then First else Step(Twister.Seeded(seed).Skipped(3 * value))
+First Texts
+	RandomEdits(5).First(1) is "Main.strict" and RandomEdits(5).First(6) is Files(0)
+	mutable step = ("*", "Main.strict", Main, "Bridge.strict", "Points Number")
+	for Files
+		step = step + value + Content(index, 1)
+	step
+Step(random Twister) Texts
+	RandomEdits(5).Step(Twister.Seeded(5)).Length is 3 and RandomEdits(5).Step(Twister.Seeded(5))(0) is "*"
+	kind = random.Whole(0, Files.Length - 1)
+	content = Content(kind, random.Next.Whole(1, 9))
+	isText = Files(kind).EndsWith(".strict") or Files(kind).EndsWith(".c")
+	isSameTime = isText and content is not "-" and random.Next.Next.Whole(0, 3) is 0
+	("*", Files(kind), isSameTime then SameTime + content else content)
+Content(kind Number, number Number) Text
+	RandomEdits(5).Content(2, 4) is "-" and RandomEdits(5).Content(8, 2) is "" and RandomEdits(5).Content(8, 3) is "1"
+	RandomEdits(5).Content(0, 9).IndexOf("absent") > 0 and RandomEdits(5).Content(3, 4).EndsWith("+ 4")
+	if kind is 2 and number % 2 is 0
+		return "-"
+	if kind is Files.Length - 1
+		return number % 2 is 0 then "" else "1"
+	Templates(kind).Replace("$", kind is 0 and number is 9 then "absent" else number to Text)

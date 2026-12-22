@@ -1,0 +1,19 @@
+constant Mark = "@icon "
+constant size = 1150
+constant pixelStart = 62
+constant pixelEnd = 1086
+constant head = (0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0, 104, 4, 0, 0, 22, 0, 0, 0, 40, 0, 0, 0, 16, 0, 0, 0, 32, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 4, 0, 0)
+Describe(icon Text, exe Text) Text slow
+	pixels = File(icon).Exists then File(icon).ReadBytes else List(Byte)
+	pixels.Length < size then "" else (HasColor(exe, pixels(pixelStart)) then "icon\n" else "old icon\n")
+HasColor(exe Text, color Byte) Boolean slow
+	mutable run = 0
+	for File(exe).ReadBytes
+		run = value is color then run + 1 else 0
+		if run >= 64
+			return true
+	false
+Of(color Number) Bytes
+	TestIcon.Of(90).Length is 1150 and TestIcon.Of(90)(100) is 90 to Byte and TestIcon.Of(90)(14) is 104 to Byte
+	for size
+		(index < head.Length then head(index) else (index >= pixelStart and index < pixelEnd then color else 0)) to Byte

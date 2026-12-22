@@ -6,19 +6,17 @@ constant symbolsVar = "STRICT_SYMBOLS"
 constant exeExt = Process.OperatingSystem is "Windows" then ".exe" else ""
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant failed = "build failed "
-constant sameTime = "@sametime "
+constant sameTime = RandomEdits.SameTime
 constant powershell = "powershell"
-constant iconMark = "@icon "
-constant iconSize = 1150
-constant pixelStart = 62
-constant pixelEnd = 1086
-constant iconHead = (0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0, 104, 4, 0, 0, 22, 0, 0, 0, 40, 0, 0, 0, 16, 0, 0, 0, 32, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 4, 0, 0)
+constant iconMark = TestIcon.Mark
+constant variables = (serverVar, slotVar, freshVar, symbolsVar)
 constant probe = CheckIncremental(Logger)
 constant panelFile = "Ui/Panel.strict"
 constant scoreFile = "Logic/Score.strict"
 constant mainFile = "Main.strict"
 constant commands = ("build Main.strict", "test Use.strict unit", "check .")
 constant exited = "exit "
+constant lineMark = ":line "
 constant panel = "has width = 10\nDraw Text\n\t\"P:\" + (width to Text)"
 constant score = "has points = 1\nconstant Scale = 2\nAdd(delta = 1) Number\n\t(points + delta) * Scale"
 constant main = "has logger\nRun Number\n\tlogger.Log(Ui/Panel.Draw + \" \" + (Logic/Score(3).Add to Text))\n\t0"
@@ -97,15 +95,17 @@ constant Tested = (
 )
 constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested)
 constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested")
-Run Number
+Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
-	problem = Check
+	seed = arguments.Length > 0 then arguments(0) to Number else Time.Now.Floor % 1000000
+	count = arguments.Length > 1 then arguments(1) to Number else 8
+	problem = Check(seed, count)
 	if problem is not ""
 		return Error(problem)
-	logger.Log("CheckIncremental passed: quick builds matched fresh builds and the written results using " + tool)
+	logger.Log("CheckIncremental passed with " + count + " random edits of seed " + seed + " using " + tool)
 	0
-Check Text slow
+Check(seed Number, count Number) Text slow
 	home = Directory.Current
 	saved = (
 		Process.Variable(serverVar),
@@ -113,18 +113,23 @@ Check Text slow
 		Process.Variable(freshVar),
 		Process.Variable(symbolsVar)
 	)
-	root = Directory.Temporary + "/IncCheck_" + 1000000.Random.Floor
+	root = Directory.Temporary + "/IncCheck_" + seed
 	Process.ChangeVariable(slotVar, "97")
-	problem = RunAll(root, Time.Now.Floor to Text)
-	Process.ChangeVariable(serverVar, saved(0))
-	Process.ChangeVariable(slotVar, saved(1))
-	Process.ChangeVariable(freshVar, saved(2))
-	Process.ChangeVariable(symbolsVar, saved(3))
+	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count))
+	StopServers
+	for saved
+		Process.ChangeVariable(variables(index), value)
 	Directory.Change(home)
 	ignore(Directory.Delete(root))
 	problem
-RunAll(root Text, cutoff Text) Text slow
-	mutable problems = ""
+StopServers slow
+	Process.ChangeVariable(serverVar, "")
+	for ("", "1")
+		Process.ChangeVariable(symbolsVar, value)
+		ignore(Process.RunTool(tool, "stop"))
+RunAll(root Text, cutoff Text, random List(Texts)) Text slow
+	randomProblem = RunScenario(root + "/Random", random, cutoff)
+	mutable problems = randomProblem is "" then "" else "\nRandom " + randomProblem
 	for Scenarios
 		problem = RunScenario(root + "/" + names(index), value, cutoff)
 		if problem is not ""
@@ -149,7 +154,7 @@ Edit(path Text, content Text) slow
 	if content is "-"
 		File(path).Delete
 	else if content.StartsWith(iconMark)
-		File(path).Write(Icon(content.Substring(iconMark.Length) to Number))
+		File(path).Write(TestIcon.Of(content.Substring(iconMark.Length) to Number))
 	else if content.StartsWith(sameTime)
 		KeepTime(path, content.Substring(sameTime.Length))
 	else
@@ -180,6 +185,9 @@ Fits(outcome Text, expected Text) Boolean
 	probe.Fits(failed + "1: NameNotFound: UnknownVar", "!UnknownVar")
 	probe.Fits("exit 0: 8\n", "!UnknownVar") is false and probe.Fits("no Main.exe", "8") is false
 	probe.Fits(exited + "1", "?1") and probe.Fits(exited + "0", "#0") and probe.Fits(exited + "0", "?1") is false
+	probe.Fits("no Main.exe", "*")
+	if expected is "*"
+		return true
 	if expected.StartsWith("!")
 		return outcome.StartsWith(failed) and outcome.IndexOf(expected.Substring(1)) >= 0
 	isBuild = Command(expected) is commands(0)
@@ -196,31 +204,27 @@ Outcome(folder Text, built ProcessResult, command Text) Text slow
 	if command is not commands(0)
 		return exited + built.exitCode
 	if built.exitCode is not 0
-		return failed + built.exitCode + ": " + built.Output + built.error
+		return failed + built.exitCode + ": " + Issues(built.Output + built.error, folder)
 	exe = folder + "/Main" + exeExt
 	if File(exe).Exists is false
 		return "no " + exe
 	Directory.Change(folder)
 	ran = Process.RunTool(exe, "")
 	exited + ran.exitCode + ": " + ran.Output.Replace("\r", "") + Observe(folder, exe)
+Issues(output Text, folder Text) Text
+	probe.Issues("B: y\nC:\\t\\A/M.strict" + lineMark + "3: Z", "C:/t/A") is "./M.strict" + lineMark + "3: Z\n"
+	probe.Issues("error: C:/t/A/x\nerror: C:/t/A/x\n\tat N.strict" + lineMark + "9", "C:/t/A") is "error: ./x\n"
+	normalized = output.Replace("\\", "/").Replace(folder.Replace("\\", "/"), ".")
+	mutable issues = ""
+	for normalized.Split("\n")
+		at = value.IndexOf(lineMark)
+		if (value.IndexOf("error") >= 0 or at > 0 and value.IndexOf(": ", at) > 0) and issues.IndexOf(value) < 0
+			issues = issues + value + "\n"
+	issues is "" then normalized else issues
 Observe(folder Text, exe Text) Text slow
-	icon = folder + "/Main.ico"
-	pixels = File(icon).Exists then File(icon).ReadBytes else List(Byte)
-	shown = pixels.Length < iconSize then "" else (HasIcon(exe, pixels(pixelStart)) then "icon\n" else "old icon\n")
+	shown = TestIcon.Describe(folder + "/Main.ico", exe)
 	isAsked = Process.Variable(symbolsVar) is "1"
 	shown + (isAsked is false then "" else (File(folder + "/Main.pdb").Exists then "symbols\n" else "no symbols\n"))
-HasIcon(exe Text, color Byte) Boolean slow
-	mutable run = 0
-	for File(exe).ReadBytes
-		run = value is color then run + 1 else 0
-		if run >= 64
-			return true
-	false
-Icon(color Number) Bytes
-	probe.Icon(90).Length is 1150 and probe.Icon(90)(100) is 90 to Byte and probe.Icon(90)(14) is 104 to Byte
-	for iconSize
-		isPixel = index >= pixelStart and index < pixelEnd
-		(index < iconHead.Length then iconHead(index) else (isPixel then color else 0)) to Byte
 Copy(source Text, target Text) slow
 	ignore(Directory.Create(target))
 	for Directory.Files(source, "*.strict") + Directory.Files(source, "*.c") + Directory.Files(source, "*.ico")
