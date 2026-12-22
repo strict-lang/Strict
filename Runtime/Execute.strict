@@ -102,7 +102,9 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		files,
 		checked.stamps
 	) else vault
-	cachedKnown = lazyVault.Keys.Length > 0 then known else LinkCache(root).At(files, checked.stamps, known)
+	cachedKnown = lazyVault.Keys.Length > 0 then known else LinkCache(root).At(
+		files, checked.stamps, known, known.Length * 2 >= files.Length or files.Length < InferenceDisk.MinimumFiles
+	)
 	mutable host = Execute(value, known = cachedKnown, sourceStamps = checked.Indexed, vault = lazyVault)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
 	mutable failed = Answer(0, known)
@@ -170,11 +172,6 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
-	keptKnown = isSameSet is false and known.Length > 0 and files.Length is sourceStamps.Length then LinkCache(
-		root
-	).Filter(known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps) else Dictionary(
-		Text, TypeEntry
-	)
 	seeded = Execute(
 		isSameSet or (
 			seedSignatures.Length > 0 and seedTypes.Length is seedSignatures.Length + 1
@@ -184,7 +181,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 				known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps
 			)
 		) else (
-			keptKnown.Length > 0 then keptKnown else LinkCache(root).At(files, checked.stamps, known, false)
+			isSameSet is false and known.Length * 2 >= files.Length and sourceStamps.Length > 0 then LinkCache(
+				root
+			).Filter(known, files, List(Number), checked.stamps) else LinkCache(root).At(files, checked.stamps, known, false)
 		),
 		sourceStamps = indexed
 	)
@@ -258,6 +257,13 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	answer = Answer(tested, known = linked.Known(known), Types = linked.entries, signatures = linked.signatures)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
+	for linked.linker.Sourced.sources
+		absPath = TypeSource.Absolute(value)
+		sigKey = RealPath.Key(absPath)
+		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
+			sourceStamps(value) is not linked.linker.Sourced.Indexed(value)
+		)
+			ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, List(Text) + (LinkSignature.SigHash(absPath) to Text)))
 	Answer(answer, known = answer.Forget(own))
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error

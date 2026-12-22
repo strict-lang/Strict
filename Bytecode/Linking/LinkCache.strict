@@ -187,17 +187,22 @@ Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current
 	File(sigPath).Write("constant Lim = 1\nRun\n\t1") is not Error
 	Sample.Filter(sigEntry, ("Dep.strict", sigPath), (1, 2), (1, 9), (0, LinkSignature.SigHash(sigPath))).Length is 1
 	Sample.Filter(sigEntry, ("Dep.strict", sigPath), (1, 2), (1, 9), (0, 123)).Length is 0
-	meta = storedSigs.Length is 0 and files.Length >= InferenceDisk.MinimumFiles then SharedLinks.HeaderMeta(
-		WholeFile(CachePath(files, true)).SealedBytes
-	) else List(Number)
-	sigs = meta.Length >= 4 + files.Length * 2 and meta(2) is files.Length then meta.Slice(
-		4 + files.Length, files.Length
-	) else storedSigs
 	mutable invalid = Dictionary(Text, Boolean)
 	for files
-		if stored(index) is not current(index) and LinkSignature.HasSigChange(value, sigs, index)
-			invalid(ResolveCheck.TypeName(value)) = true
-	evicted = LinkSignature(files).ChangedNames(stored, current)
+		if stored.Length is 0 or stored(index) is not current(index)
+			absPath = TypeSource.Absolute(value)
+			sigKey = RealPath.Key(absPath)
+			keptSig = index < storedSigs.Length then storedSigs(index) else (
+				Memo.Texts(sigKey, LinkSignature.SigHashKind).Length > 0 then Memo.Texts(
+					sigKey, LinkSignature.SigHashKind
+				).First to Number else 0
+			)
+			isInvalid = stored.Length is 0 then (
+				keptSig is 0 or LinkSignature.SigHash(absPath) is not keptSig
+			) else LinkSignature.HasSigChange(value, List(Number) + keptSig, 0)
+			if isInvalid
+				invalid(ResolveCheck.TypeName(value)) = true
+	evicted = stored.Length is 0 then Dictionary(Text, Boolean) else LinkSignature(files).ChangedNames(stored, current)
 	KeepValid(entries, ChangedTypes.Among(files, invalid, entries), evicted)
 KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean), evicted = Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Supply", true))).Length is 0

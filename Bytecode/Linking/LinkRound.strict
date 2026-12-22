@@ -239,7 +239,5 @@ Refreshed List(TypeEntry)
 			result.Add(linker.Known(value))
 		else
 			parsed = Signature(value)
-			result.Add(
-				parsed.Type is in linker.covered then LinkSeed(linker).Entry(parsed.Type, parsed.Names) else entries(index + 1)
-			)
+			result.Add(LinkSeed(linker).Entry(parsed.Type, parsed.Names))
 	result

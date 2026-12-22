@@ -1,4 +1,5 @@
 has files Texts
+constant SigHashKind = "sigHash"
 constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
 constant sigPath = "obj/output/SigSupply.strict"
 constant numberSignature = HashCode(KeptInference.Empty.Signature(("Go Number", "\t2"))).Absolute

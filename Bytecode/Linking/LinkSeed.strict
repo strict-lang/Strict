@@ -73,7 +73,7 @@ constant floorSeed = LinkSeed(
 Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
 	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2
-	canRefresh = ((signatures - linker.Known).Length is 0 or linker.vault.Keys.Length > 0) and (
+	canRefresh = (linker.Known.Length * 2 >= signatures.Length or linker.vault.Keys.Length > 0) and (
 		signatures.Length > 0 and entries.Length is signatures.Length + 1
 	)
 	hasKnown = canRefresh or linker.covered.Length is 0 and (linker.Known.Length > 0 or linker.vault.Keys.Length > 0)
@@ -187,6 +187,8 @@ Merge(used Dictionary(Text, Texts), added Dictionary(Text, Texts)) Dictionary(Te
 	next
 Cover(type Text, names Texts) Text
 	Sample.Cover("Strict/Bytecode/HelloLogger", List(Text)) is "Strict/Bytecode/HelloLogger:"
+	if type is not in linker.covered
+		return ""
 	for linker.covered(type)
 		if (names - Signature(value).Names).Length is 0
 			return value

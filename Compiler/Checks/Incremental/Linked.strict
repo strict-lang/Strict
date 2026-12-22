@@ -81,3 +81,50 @@ constant CoveredBody = (
 	("202", "A.strict", "Value Number\n\t202"),
 	("303", "A.strict", "Value Number\n\t303")
 )
+constant NewType = (
+	(
+		"1",
+		"Dep.strict", "Value Number\n\t1",
+		"Extra.strict", "Value Number\n\t5",
+		main, logged + "Dep.Value)"
+	),
+	("6", "Dep.strict", "Value Number\n\t1 + Extra.Value"),
+	("9", "Extra.strict", "Value Number\n\t8")
+)
+constant NewGeneric = (
+	(
+		"1",
+		"Box.strict", "has inner Generic\nShown Text\n\tinner to Text",
+		"Dep.strict", "Shown Text\n\tBox(1).Shown",
+		main, logged + "Dep.Shown)"
+	),
+	("ok", "Dep.strict", "Shown Text\n\tBox(\"ok\").Shown")
+)
+constant DropUse = (
+	(
+		"5",
+		"Extra.strict", "Value Number\n\t5",
+		"Dep.strict", "Value Number\n\tExtra.Value",
+		main, logged + "Dep.Value)"
+	),
+	("2", "Dep.strict", "Value Number\n\t2"),
+	("2", "Extra.strict", "Value Number\n\tUnknownName")
+)
+constant InlinedConst = (
+	(
+		"15",
+		"Dep.strict", "Add(x Number) Number\n\tx + 10",
+		"Caller.strict", "Compute(x Number) Number\n\tDep.Add(x)",
+		main, logged + "Caller.Compute(5))"
+	),
+	("25", "Dep.strict", "Add(x Number) Number\n\tx + 20")
+)
+constant SlowBody = (
+	(
+		"11",
+		"Dep.strict", "Get Number\n\t1",
+		"Caller.strict", "Compute Number\n\tDep.Get + 10",
+		main, logged + "Caller.Compute)"
+	),
+	("12", "Dep.strict", "Get Number\n\tProcess.Elapsed >= 0 then 2 else 0")
+)
