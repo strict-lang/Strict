@@ -1,0 +1,35 @@
+constant main = "Main.strict"
+constant logged = "has logger\nRun\n\tlogger.Log("
+constant first = "Value(number Number) Number\n\tnumber + 1"
+constant Spread = (
+	(
+		"4!?",
+		"A.strict", first,
+		"B.strict", "Twice(number Number) Text\n\t(A.Value(number) to Text) + \"!\"",
+		"C.strict", "Shown(number Number) Text\n\tB.Twice(number) + \"?\"",
+		main, logged + "C.Shown(3))"
+	),
+	("4x!?", "A.strict", "Value(number Number) Text\n\t((number + 1) to Text) + \"x\""),
+	("13!?", "A.strict", "Value(number Number, extra = 10) Number\n\tnumber + extra"),
+	("4!?", "A.strict", first)
+)
+constant bag = "has count Number\nTotal Number\n\tcount + 1"
+constant Fields = (
+	("3", "Bag.strict", bag, main, logged + "Bag(2).Total)"),
+	("7", "Bag.strict", bag.Replace("has count Number", "has count Number\nhas extra = 5").Replace("+ 1", "+ extra")),
+	("3", "Bag.strict", bag),
+	("+", "Bag.strict", "has first = 1\nhas count = 0\nTotal Number\n\tfirst + count"),
+	("3", "Bag.strict", bag)
+)
+constant Argument = (
+	("2.5", "Carton.strict", "has inner Generic\nShown Text\n\tinner to Text", main, logged + "Carton(2.5).Shown)"),
+	("ab", main, logged + "Carton(\"ab\").Shown)"),
+	("+", main, logged + "Carton((1, 2)).Shown)"),
+	("2.5", main, logged + "Carton(2.5).Shown)")
+)
+constant FirstUse = (
+	("1", "Extra.strict", "Value Number\n\t5", main, logged + "1)"),
+	("6", main, logged + "1 + Extra.Value)"),
+	("1", main, logged + "1)"),
+	("8", "Extra.strict", "Value Number\n\t7", main, logged + "1 + Extra.Value)")
+)

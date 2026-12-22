@@ -126,8 +126,14 @@ constant Hashes = (
 	),
 	("3", mainFile, "has logger\nRun\n\tlogger.Log(BB(1).Value)")
 )
-constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes, Inlined.Chained, Inlined.Laned, Inlined.Called)
-constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared", "Hashes", "Chained", "Laned", "Called")
+constant Scenarios = (
+	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
+	Inlined.Chained, Inlined.Laned, Inlined.Called, Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse
+)
+constant names = (
+	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
+	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse"
+)
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
