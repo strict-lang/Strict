@@ -5780,11 +5780,12 @@
     %stoppingSlot = llvm.mlir.addressof @strict_gc_stopping : !llvm.ptr
     %stopping = llvm.load %stoppingSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %isStopping = arith.cmpi ne, %stopping, %zero : i64
+    cf.cond_br %isStopping, ^stopping, ^done
+  ^stopping:
     %depthSlot = llvm.mlir.addressof @strict_gc_depth : !llvm.ptr
     %depth = llvm.load %depthSlot : !llvm.ptr -> i64
     %free = arith.cmpi eq, %depth, %zero : i64
-    %parking = arith.andi %isStopping, %free : i1
-    cf.cond_br %parking, ^park, ^done
+    cf.cond_br %free, ^park, ^done
   ^park:
     func.call @strict_gc_park() : () -> ()
     cf.br ^done
@@ -5997,12 +5998,25 @@
   }
   // while pool workers run nothing is counted: every object a reference to is stored gets pinned (flag 32), it is
   // then never freed or changed in place by counting, the collector frees it; objects of a worker stay its own
+  // a thread is inside a job only while that job holds a busy flag: without one the thread local is not read (a call
+  // on Android below API 29, emulated thread locals)
   func.func private @strict_rc_busy() -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0 : i64
+    %pool0Slot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
+    %pool1Slot = llvm.mlir.addressof @strict_pool1_busy : !llvm.ptr
+    %pool0 = llvm.load %pool0Slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %pool1 = llvm.load %pool1Slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %pools = arith.ori %pool0, %pool1 : i64
+    %anyJob = arith.cmpi ne, %pools, %zero : i64
+    cf.cond_br %anyJob, ^inside, ^outside
+  ^inside:
     %busySlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     %busy = llvm.load %busySlot : !llvm.ptr -> i64
     %isBusy = arith.cmpi ne, %busy, %zero : i64
     return %isBusy : i1
+  ^outside:
+    %idle = arith.constant false
+    return %idle : i1
   }
   func.func private @strict_rc_pin(%word: i64) {
     %zero = arith.constant 0 : i64
