@@ -37,6 +37,9 @@ Call(key Text) Text
 Remember(key Text, symbols Text) EmissionMemory
 	EmissionMemory.Empty.Remember("k", "").HasCall("k")
 	EmissionMemory(files, device, notes.Remember(key, symbols))
+RememberAll(added Dictionary(Text, Text)) EmissionMemory
+	EmissionMemory.Empty.RememberAll(Dictionary(("k", "A"))).HasCall("k")
+	EmissionMemory(files, device, notes.RememberAll(added))
 Note(symbol Text, hash Number) EmissionMemory
 	EmissionMemory.Empty.Note("A", 3).HashOf("A") is 3
 	EmissionMemory(files, device, notes.Note(symbol, hash))
@@ -50,6 +53,9 @@ Flag(kind Text, key Text) Number
 SetFlag(kind Text, key Text, flag Number) EmissionMemory
 	EmissionMemory.Empty.SetFlag("heavy", "k", 0).Flag("heavy", "k") is 0
 	EmissionMemory(files, device, notes.SetFlag(kind, key, flag))
+SetFlags(kind Text, added Dictionary(Text, Number)) EmissionMemory
+	EmissionMemory.Empty.SetFlags("heavy", Dictionary(("k", 0))).Flag("heavy", "k") is 0
+	EmissionMemory(files, device, notes.SetFlags(kind, added))
 Kept(emitted Text) EmissionMemory
 	Directory.Create("obj/output/Keyed") is not Error
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")

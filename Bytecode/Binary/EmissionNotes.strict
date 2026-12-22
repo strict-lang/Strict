@@ -17,6 +17,14 @@ Call(key Text) Text
 Remember(key Text, symbols Text) EmissionNotes
 	Empty.Remember("k", "").HasCall("k")
 	EmissionNotes(compiler, shape, calls.set(key, symbols), direct, heavy, bodies)
+RememberAll(added Dictionary(Text, Text)) EmissionNotes
+	Empty.RememberAll(Dictionary(("k", "A"))).Call("k") is "A"
+	if added.Length is 0
+		return value
+	mutable next = calls
+	for added.keysAndValues
+		next(value.Key) = value.Value
+	EmissionNotes(compiler, shape, next, direct, heavy, bodies)
 Note(symbol Text, hash Number) EmissionNotes
 	Empty.Note("A", 3).HashOf("A") is 3
 	EmissionNotes(compiler, shape, calls, direct, heavy, bodies.set(symbol, hash))
@@ -32,6 +40,14 @@ SetFlag(kind Text, key Text, flag Number) EmissionNotes
 	Empty.SetFlag(heavyText, "k", 0).Flag(heavyText, "k") is 0
 	straight = kind is heavyText then direct else direct.set(key, flag)
 	EmissionNotes(compiler, shape, calls, straight, kind is heavyText then heavy.set(key, flag) else heavy, bodies)
+SetFlags(kind Text, added Dictionary(Text, Number)) EmissionNotes
+	Empty.SetFlags(heavyText, Dictionary(("k", 0))).Flag(heavyText, "k") is 0
+	if added.Length is 0
+		return value
+	mutable next = kind is heavyText then heavy else direct
+	for added.keysAndValues
+		next(value.Key) = value.Value
+	EmissionNotes(compiler, shape, calls, kind is heavyText then direct else next, kind is heavyText then next else heavy, bodies)
 Prepared(stamp Text) EmissionNotes
 	Empty.Prepared("codegen").compiler is "codegen"
 	EmissionNotes(stamp, "", Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)

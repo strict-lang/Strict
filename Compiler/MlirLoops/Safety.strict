@@ -39,26 +39,33 @@ Marked List(EmitFunction)
 	Rowed.Marked.First.typeIndex.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length * 2
 	Rowed.Marked.First.typeIndex(ReuseCycle.Sealed + "Rows_Doubled_1") is 1
 	calls = Calls
-	pures = SealTable(functions, edges).Sealing(Pures)
+	cache = SafetyCache(functions, edges, memory)
+	dirty = cache.DirtyIndices
+	seeded = cache.SeedPures(functions.First.typeIndex, dirty)
+	computed = dirty.Length is 0 then seeded else Deeper(Deeper(Deeper(seeded, 3, dirty), 2, dirty), 1, dirty)
+	pures = SealTable(functions, edges).Sealing(computed)
+	memory = cache.Save(computed)
 	for functions
 		EmitFunction(value, safeCalls = calls, typeIndex = pures)
 Pures Dictionary(Text, Number)
 	Rowed.Pures.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length
 	Deeper(Deeper(Deeper(functions.First.typeIndex, 3), 2), 1)
-Deeper(table Dictionary(Text, Number), depth Number) Dictionary(Text, Number)
+Deeper(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Dictionary(Text, Number)
 	Rowed.Deeper(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
-	pure = Purities(table, depth)
+	chosen = dirty.Length is 0 then SafetyCache(functions, edges, memory).All else dirty
+	pure = Purities(table, depth, chosen)
 	bit = 2 ^ depth
 	mutable next = table
-	for functions
-		key = Purity.Key + value.Symbol
+	for chosen
+		key = Purity.Key + functions(value).Symbol
 		known = key is in next then next(key) else 1
 		next(key) = known + (pure(index) then bit else 0)
 	next
-Purities(table Dictionary(Text, Number), depth Number) Booleans
+Purities(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Booleans
 	Rowed.Purities(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
-	for functions
-		plain = EmitFunction(value.types, value.type, value.method, typeIndex = table)
+	chosen = dirty.Length is 0 then SafetyCache(functions, edges, memory).All else dirty
+	for chosen
+		plain = EmitFunction(functions(value).types, functions(value).type, functions(value).method, typeIndex = table)
 		Purity(plain, 0).IsPureMethod(plain, depth)
 Calls Dictionary(Text, Number)
 	Rowed.Calls("Rows_Doubled_1") is 1

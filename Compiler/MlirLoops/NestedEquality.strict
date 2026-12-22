@@ -13,11 +13,14 @@ Functions(emitted Texts, known = Texts) Texts
 	shapes.Functions((used, used)).Length is 2
 	shapes.Functions((used, used)).First.StartsWith("  func.func private @strict_nested_List$oList$oShape$c$c(%a: f64,")
 	shapes.Functions((used, used)).Last.IndexOf("@strict_nested_List$oShape$c(%a: f64, %b: f64) -> f64 {\n") > 0
-	names = Names(emitted) - known
-	if names.Length is 0
-		return names
-	bodies = Bodies(names)
-	bodies + Functions(bodies, known + names)
+	Expand(Names(emitted), known)
+Expand(names Texts, known = Texts) Texts
+	shapes.Expand(List(Text) + "List$oShape$c").Length is 1
+	fresh = names - known
+	if fresh.Length is 0
+		return fresh
+	bodies = Bodies(fresh)
+	bodies + Functions(bodies, known + fresh)
 Bodies(names Texts) Texts
 	shapes.Bodies(List(Text) + "List$oShape$c") is List(Text) + shapes.Body("List$oShape$c")
 	for names

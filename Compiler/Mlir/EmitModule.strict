@@ -87,10 +87,42 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	emitted = Emit(texts, functions, recursive, usedTypes, hasUsed)
 	Phases.Report("Emission / function bodies (" + texts.Length + functionsText, bodyStarted)
 	before = Process.Elapsed
-	written = emitted + Helpers(functions, usedTypes, hasUsed)
-	nested = NestedEquality(Equality(functions.First, 0)).Functions(written)
+	helpers = Helpers(functions, usedTypes, hasUsed)
+	written = emitted + helpers
+	nested = Nested(emitted, helpers, functions.First)
 	Phases.Report("Emission / helpers", before)
 	lines + written + nested
+Nested(emitted Texts, helpers Texts, first EmitFunction) Texts
+	Counters.Nested(List(Text), List(Text), Counters.Functions.First).Length is 0
+	checker = NestedEquality(Equality(first, 0))
+	keys = memory.Call("|keys").Split("\n")
+	if keys.Length is not emitted.Length or keys.Length is 0 or keys.First is ""
+		return checker.Functions(emitted + helpers)
+	mutable added = Dictionary(Text, Text)
+	mutable names = List(Mutable(Text))
+	for emitted
+		nkey = "|n|" + keys(index)
+		found = memory.HasCall(nkey) then memory.Call(nkey) else NestedNames(checker, value)
+		if memory.HasCall(nkey) is false
+			added(nkey) = found
+		for found is "" then List(Text) else found.Split(",")
+			if value is not in names
+				names.Add(value)
+	allNames = (names + checker.Names(helpers)).Unique
+	namesKey = outer.Text.Combine(allNames, ",")
+	if memory.Call("|nestedKey") is namesKey and memory.HasCall("|nestedVal")
+		memory = memory.RememberAll(added)
+		saved = memory.Call("|nestedVal")
+		return saved is "" then List(Text) else saved.Split(helpersJoin)
+	expanded = checker.Expand(allNames)
+	added("|nestedKey") = namesKey
+	added("|nestedVal") = outer.Text.Combine(expanded, helpersJoin)
+	memory = memory.RememberAll(added)
+	expanded
+NestedNames(checker NestedEquality, text Text) Text
+	Counters.NestedNames(NestedEquality(Equality(Counters.Functions.First, 0)), "a") is ""
+	parts = text.IndexOf(NestedEquality.marker) >= 0 then checker.Parts(text) else List(Text)
+	outer.Text.Combine(parts, ",")
 Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
