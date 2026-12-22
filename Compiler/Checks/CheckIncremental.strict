@@ -18,7 +18,7 @@ Run Number
 	problem = Check
 	if problem is not ""
 		return Error(problem)
-	logger.Log("CheckIncremental passed: 20 edits matched fresh builds using " + tool)
+	logger.Log("CheckIncremental passed: 21 edits matched fresh builds using " + tool)
 	0
 Check Text slow
 	home = Directory.Current
@@ -37,7 +37,7 @@ RunAll(work Text, fresh Text) Text slow
 	Seed(work)
 	Process.ChangeVariable(slotVar, "97")
 	Process.ChangeVariable(serverVar, "1")
-	for Range(0, 20)
+	for Range(0, 21)
 		Apply(work, value)
 		mismatch = Compare(work, fresh, value)
 		if mismatch is not ""
@@ -57,8 +57,11 @@ Apply(folder Text, step Number) slow
 		ApplyScoreB(folder, step)
 	else if step < 15
 		ApplyLateA(folder, step)
-	else
+	else if step < 20
 		ApplyLateB(folder, step)
+	else
+		File(folder + "/obj/Main.strictbinary").Write("half".Bytes)
+		File(folder + "/Logic/Score.strict").Write(Text.Combine(baseScore, "\n").Replace("* Scale", "* Scale + 9"))
 ApplyScoreA(folder Text, step Number) slow
 	score = folder + "/Logic/Score.strict"
 	text = Text.Combine(baseScore, "\n")
