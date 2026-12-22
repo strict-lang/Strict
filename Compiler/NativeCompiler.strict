@@ -92,6 +92,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
 	isFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
+	isDeferringTests = answer.isServed and isClean is false and isFile and Process.Variable("STRICT_SERVER") is not "0" and Configure(Options(rest)).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
 	hosted = Execute(
 		known = answer.known,
 		inferred = answer.inferred,
@@ -99,7 +100,8 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		seedSignatures = answer.signatures,
 		sourceStamps = answer.stamps,
 		trial = answer.trial,
-		isDeferring = answer.isServed
+		isDeferring = answer.isServed,
+		isDeferringTests = isDeferringTests
 	)
 	gate = isClean then Answer.Empty else (
 		isFile then (
@@ -111,12 +113,17 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	)
 	if isClean is false and gate.code is not 0
 		return gate.code
+	exe = gate.needsTests then Toolchain(Platform.Current, rest.Length > 1 then rest(1) else ".").Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable("STRICT_STAGE"))) else ""
+	runningTests = gate.needsTests then ParallelTests(logger).Start(rest(0), exe) else ParallelTests(logger)
 	mutable builder = isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value
 	builder.Build(rest, sources, gate.Types, emission, isClean)
+	finalCode = runningTests.Finish(builder.tested)
+	if finalCode is not 0
+		return finalCode
 	cached = builder.cached
 	answer = Answer(builder.answer, pending = gate.pending)
 	delivered = builder.delivered
-	builder.tested
+	finalCode
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error

@@ -16,6 +16,7 @@ has judged = 0
 has vault = LinkVault.Empty
 has isPrechecked = false
 has isDeferring = false
+has isDeferringTests = false
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant adderFiles = SourceFiles(".").Of(Adder.source)
 constant unstamped = BinarySources(List(Text))
@@ -200,16 +201,17 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	shouldTest = isTested and TestReach(seedTypes, linked.entries).IsNeeded(selection)
-	tested = shouldTest then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
+	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is ""
+	tested = shouldTest and deferredTests is false then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	isDeferred = isDeferring and tested.code is 0 and IsEdited(path) is false and selection is ""
 	if tested.code is 0 and IsEdited(path) is false and isDeferred is false
-		Record(path, isTested then SlowTests.Unit(path) else "", linked, checkedTimes)
+		Record(path, isTested and deferredTests is false then SlowTests.Unit(path) else "", linked, checkedTimes)
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
-	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, types) else 0
+	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(mutants, linked, files, types) else 0
 	pending = isDeferred then PendingStore(
 		BinaryFile(TypeSource.Absolute(path)), linked.linker.Sourced, linked, checkedTimes, Directory.Current
 	) else PendingStore.Empty
-	Judge(Answer(tested, code = tested.code + survived, files = files, pending = pending), linked, path, begun)
+	Judge(Answer(tested, code = tested.code + survived, files = files, pending = pending, needsTests = deferredTests), linked, path, begun)
 Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	Execute.Judge(Answer.Character, LinkRound.Greeting, "Missing.strict", 0).Types is LinkRound.Greeting.entries
 	Phases.Report("Verified " + path, begun)
@@ -287,11 +289,12 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 	kept = inferred.Result.folder is not "" then inferred.Result.joined else TypeInference.NoInference
 	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked, Inferred = kept)
 	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
-Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false) Text slow
+Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false, skipped = 0) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
 	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is (SlowTests.CountStored("Examples/Sum.strict") >= 0)
 	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
+	Execute.Summary(0, "A.strict", false, 0, 0, 0, false, 3) is "3 internal tests not run in A.strict, strict test A.strict unit runs them"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
 	"ProjectRules.strict native" is in Execute.Summary(0, "Validators/ProjectRules.strict")
 	"ProjectRules.strict native" is not in Execute.Summary(0, "Validators/ProjectRules.strict", true)

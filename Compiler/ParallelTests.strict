@@ -1,0 +1,62 @@
+has logger
+has path = ""
+has exe = ""
+has donePath = ""
+has logPath = ""
+has oldBytes Bytes
+constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", List(Byte))
+IsActive Boolean
+	probe.IsActive
+	ParallelTests(Logger).IsActive is false
+	donePath is not ""
+Start(target Text, output Text) ParallelTests slow
+	ParallelTests(Logger).Start("obj/output/Missing.strict", "").IsActive is false
+	if File(target).Exists is false
+		return ParallelTests(logger)
+	stem = Path(target).RemoveExtension.FileName.text
+	done = "obj/" + stem + ".test.done"
+	log = "obj/" + stem + ".test.log"
+	ignore(Directory.Create("obj"))
+	ignore(File(done).Delete)
+	ignore(File(log).Delete)
+	prior = output is not "" and File(output).Exists then File(output).ReadBytes else List(Byte)
+	Launch(target, done, log) is Error then ParallelTests(logger) else ParallelTests(logger, target, output, done, log, prior)
+Launch(target Text, done Text, log Text) Number slow
+	ParallelTests(Logger).Launch("obj/output/Missing.strict", "obj/output/Missing.done", "obj/output/Missing.log") is not Error
+	slot = Process.Variable("STRICT_SLOT")
+	testSlot = (slot is "" then "0" else slot) + "_test"
+	quotedExe = "\"" + Process.Current.executable + "\""
+	if Process.OperatingSystem is "Windows"
+		args = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot + "&& " + quotedExe + " test \"" + target + "\" unit > \"" + log + "\" 2>&1 & call echo %ERRORLEVEL% > \"" + done + "\""
+		return Process("cmd").Launch(args)
+	args = "-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + quotedExe + " test \"" + target + "\" unit > \"" + log + "\" 2>&1; echo $? > \"" + done + "\"'"
+	Process("sh").Launch(args)
+Finish(builtCode Number) Number slow
+	ParallelTests(Logger).Finish(0) is 0
+	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.Finish(0) is 0
+	if IsActive is false
+		return builtCode
+	started = Process.Elapsed
+	for as long as File(donePath).Exists is false and Process.Elapsed - started < 60
+		Process.Wait(0.02)
+	codeText = File(donePath).Exists then File(donePath).ReadText.Trim else "1"
+	testCode = codeText is "" then 1 else codeText to Number
+	output = File(logPath).Exists then File(logPath).ReadText else ""
+	ignore(File(donePath).Delete)
+	ignore(File(logPath).Delete)
+	if testCode is not 0
+		ignore(Restore)
+		if output is not ""
+			logger.Log(output.Trim)
+		return testCode
+	builtCode
+Restore Number slow
+	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.exe").Write("x".Bytes) is not Error
+	probe.Restore is 0 and File("obj/output/ParallelTests.exe").Exists is false
+	if exe is ""
+		return 0
+	if oldBytes.Length > 0
+		ignore(File(exe).Write(oldBytes))
+	else
+		ignore(File(exe).Delete)
+	0
