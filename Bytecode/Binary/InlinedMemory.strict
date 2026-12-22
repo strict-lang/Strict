@@ -2,6 +2,8 @@ has raw = Dictionary(Text, TypeEntry)
 has Inlined = Dictionary(Text, TypeEntry)
 has Split = Dictionary(Text, TypeEntry)
 has SkipsKey = ""
+has Linked List(TypeEntry)
+has Signatures Texts
 constant Empty = InlinedMemory(Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry))
 constant samplePair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant nextPair = (
@@ -49,9 +51,14 @@ Dependents(types List(TypeEntry), result Dictionary(Text, Boolean), shorts Dicti
 			value.Name
 Shorts(names Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	"Pair" is in Empty.Shorts(pairOnly)
+	"Carton" is in Empty.Shorts(Dictionary(("Strict/Carton(Number)", true)))
 	mutable shorts = Dictionary(Text, Boolean)
 	for names
-		shorts(TypeEntry.ShortName(value.Key)) = true
+		short = TypeEntry.ShortName(value.Key)
+		shorts(short) = true
+		open = short.IndexOf("(")
+		if open > 0
+			shorts(short.Substring(0, open)) = true
 	shorts
 UsesAny(type TypeEntry, names Dictionary(Text, Boolean), shorts Dictionary(Text, Boolean)) Boolean
 	Empty.UsesAny(TypeEntry.HelloLogger, Dictionary(("Strict/Logger", true)), Dictionary(("Logger", true)))
