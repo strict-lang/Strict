@@ -83,7 +83,7 @@ constant total8062000 = "total 8062000"
 Run Number
 	if Process.OperatingSystem is not "Windows"
 		return Error("CheckMemory limits process memory with a Windows job object")
-	folder = "Examples/MemoryCheck" + 1000000.Random.Floor
+	folder = "obj/MemoryCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = CheckJobAndPressure(folder)
