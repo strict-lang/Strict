@@ -7,6 +7,7 @@ constant NoPhis = Dictionary(Text, Text)
 constant passing = "passthrough = ["
 constant attributed = " attributes {"
 constant Quiet = LlvmFunction("  func.func @G() attributes {llvm.passthrough = [\"optnone\", \"noinline\"]} {")
+constant redefining = ("  func.func @G(%p: i64) -> i64 {", "    %a = arith.constant 1 : i64", "    %a = arith.addi %p, %p : i64", "    return %a : i64", "  }")
 constant Casting = "    %z = builtin.unrealized_conversion_cast %f : (f64) -> f64 to !llvm.ptr"
 constant blockStart = "  ^"
 constant memoryPrefix = "llvm."
@@ -58,6 +59,10 @@ Value(pairs Texts) Texts
 Names Dictionary(Text, Text)
 	Sample.Names is Dictionary(("%one", "1.0"))
 	LlvmFunction(("  func.func @G() {", "    %c = llvm.mlir.addressof @cG : !llvm.ptr", "  }")).Names("%c") is "@cG"
+	LlvmFunction(redefining).Names is Error
+	redefined = LlvmStep.FindRedefined(lines)
+	if redefined is not ""
+		return Error("RedefinedValue: " + redefined + " in " + lines.First.Trim)
 	mutable names = Dictionary(Text, Text)
 	for lines
 		if IsNaming(value)
@@ -132,6 +137,7 @@ Translated Text
 	Sample.Translated.StartsWith("define double @Go(double %p0) {\nentry.:\n  %c = fcmp oeq double %p0, 1.0\n  br i1 %c,")
 	Sample.Translated.EndsWith("b.done:\n  %x = phi double [ 1.0, %entry. ], [ %r, %b.bb1 ]\n  ret double %x\n}")
 	LlvmFunction(("  func.func @G() {", "    vector.print %a : f64", "  }")).Translated is Error
+	LlvmFunction(redefining).Translated is Error
 	names = Names
 	Text.Combine((Header, Entering + ":") + Body(names, Incoming(names)) + "}", "\n")
 Body(names Dictionary(Text, Text), incoming Dictionary(Text, Text)) Texts

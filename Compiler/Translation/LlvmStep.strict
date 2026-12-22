@@ -6,21 +6,34 @@ constant NoNames = Dictionary(Text, Text)
 constant Sample = LlvmStep(Dictionary(("%one", "1"), ("%t1c", "@c")), "%t2", "arith.addi", "%a, %one : i64")
 constant OfType = " : "
 constant equals = " = "
+constant indent = 4
 Parse(known Dictionary(Text, Text), line Text) LlvmStep
 	LlvmStep.Parse(NoNames, "    %t2 = arith.addi %a, %b : i64") is LlvmStep(NoNames, "%t2", "arith.addi", "%a, %b : i64")
 	LlvmStep.Parse(NoNames, "    return") is LlvmStep(NoNames, "", "return", "")
 	LlvmStep.Parse(NoNames, "    %t = llvm.intr.fabs(%a) : (f64) -> f64").operation is "llvm.intr.fabs"
 	LlvmStep.Parse(NoNames, "    llvm.store %a, %b : f64, !llvm.ptr").rest is "%a, %b : f64, !llvm.ptr"
-	constant indent = 4
-	isNaming = line.Length > indent and line(indent) is "%"
-	defined = isNaming then line.IndexOf(equals) else indent
-	start = isNaming then defined + equals.Length else indent
+	named = Result(line)
+	start = named is "" then indent else indent + named.Length + equals.Length
 	space = line.IndexOf(" ", start)
 	open = line.IndexOf("(", start)
 	ended = space < 0 then line.Length else space
 	close = open >= 0 and open < ended then open else ended
 	operand = close < line.Length and line(close) is " " then line.Substring(close + 1) else line.Substring(close)
-	LlvmStep(known, line.Substring(indent, defined - indent), line.Substring(start, close - start), operand)
+	LlvmStep(known, named, line.Substring(start, close - start), operand)
+Result(line Text) Text
+	LlvmStep.Result("    %t2 = arith.addi %a, %b : i64") is "%t2" and LlvmStep.Result("    return") is ""
+	defined = line.Length > indent and line(indent) is "%" then line.IndexOf(equals) else -1
+	defined > indent then line.Substring(indent, defined - indent) else ""
+FindRedefined(lines Texts) Text
+	LlvmStep.FindRedefined(("    %a = arith.constant 1 : i64", "    %a = arith.addi %p, %p : i64")) is "%a"
+	LlvmStep.FindRedefined(("    %a = arith.constant 1 : i64", "    return %a : i64")) is ""
+	mutable defined = Dictionary(Text, Boolean)
+	for lines
+		named = Result(value)
+		if named is not "" and named is in defined
+			return named
+		defined(named) = true
+	""
 Operand(name Text) Text
 	Sample.Operand("%one") is "1" and Sample.Operand("%a") is "%a"
 	Sample.Operand("%a#0") is "%a.0"
