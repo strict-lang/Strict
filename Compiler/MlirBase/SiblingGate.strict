@@ -108,13 +108,13 @@ FindUnexplained(repo Text, result ProcessResult) Texts slow
 	Missing.FindUnexplained("Missing", LongLine) is (LongLine.Output)
 	Missing.FindUnexplained("Missing", Passed).Length is 0
 	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
-	IssueKeys(found.folder).FindNew(found.issues - found.Pending, SiblingBaseline(found.folder).Known(previous))
+	found.FindNew(found.issues - found.Pending, SiblingBaseline(found.folder).Known(previous))
 IsCovered(found SiblingIssues, known Texts) Boolean slow
 	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), ("b", "a", "c"))
 	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), List(Text) + "a") is false
 	Missing.IsCovered(SiblingIssues("../Missing", List(Text)), List(Text) + "a") is false
 	Missing.IsCovered(SiblingIssues("../Missing", List(Text)), List(Text)) is false
-	found.issues.Length > 0 and IssueKeys(found.folder).FindNew(found.issues - found.Pending, known).Length is 0
+	found.issues.Length > 0 and found.FindNew(found.issues - found.Pending, known).Length is 0
 IsNew(repo Text, result ProcessResult, prior ProcessResult) Boolean slow
 	Missing.IsNew("Missing", twoIssues, LongLine) and Missing.IsNew("Missing", LongLine, twoIssues) is false
 	Missing.IsNew("Missing", LongLine, Passed) and Missing.IsNew("Missing", timedOut, timedOut)
@@ -124,7 +124,7 @@ IsNew(repo Text, result ProcessResult, prior ProcessResult) Boolean slow
 	Missing.IsNew("Missing", twoIssues, Passed) and Process.ChangeVariable(Stricter, "") is not Error
 	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
 	isBroken = result.exitCode is Process.TimedOutExitCode or prior.exitCode is 0 and found.issues.Length is 0
-	added = IssueKeys(found.folder).FindNew(found.issues - found.Pending, IssuesOf(OutputOf(prior)))
+	added = found.FindNew(found.issues - found.Pending, IssuesOf(OutputOf(prior)))
 	isBroken or (added - Choose(added, Process.Variable(Stricter))).Length > 0
 Choose(issues Texts, rules Text) Texts
 	Missing.Choose(IssuesOf(twoIssues.Output), longRule) is (LongLine.Output)

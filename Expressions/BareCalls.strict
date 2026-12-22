@@ -62,6 +62,7 @@ constant ParameterHint = " is a parameter, a test passes a value to the method"
 constant Parametered = MethodBodies("Counter", TypeShape(("Count(data Numbers) Number", "\tdata.Length is 0", "\tdata.Length")), Plain.inference)
 constant spanned = MethodBodies("Counter", TypeShape(("Is(data Number) Boolean", "\tIs(1)", "\tdata is 1 or (", "\t\tdata is 2)")), Plain.inference)
 constant Assigned = ScopedStatement(Node(NodeKind.Reassignment, "=", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Boolean, "true"))), MethodBodies.NoScope, 0)
+constant scaled = MethodBodies("Muzzle", TypeShape(("has scale Number", "Blasts(booms Numbers) Number", "\tBlasts((1, 2)) is 2", "\tbooms.Length * scale")), Plain.inference)
 constant probed = MethodBodies("Counter", TypeShape(("Count(data Numbers) Number", "\tconstant probe = 2", "\tprobe is 2", "\tdata.Length")), Plain.inference)
 constant Hint = " is a member, a test reads it from an instance"
 constant staticHint = " reads members and not all have a default, call it on an instance"
@@ -124,18 +125,19 @@ Fewest(instance Text, name Text) Number
 			fewest = fewest < 0 or required < fewest then required else fewest
 	fewest.Maximum(0)
 Instances(bodies MethodBodies, path Text) Texts
-	BareCalls.Instances(Unbuilt, "A.strict").Length is 1
+	BareCalls.Instances(Unbuilt, "A.strict").Length is 2
 	BareCalls.Instances(Plain, "A").Length is 0
 	BareCalls.Instances(Typed, "A").Length is 0
 	BareCalls.Instances(Computing, "A").Length is 0 and BareCalls.Instances(Typing, "A").Length is 0
-	BareCalls.Instances(Nesting, "A").Length is 5
+	BareCalls.Instances(Nesting, "A").Length is 6
 	BareCalls.Instances(Nesting, "A").Last is "A:line 21: MemberNeedsInstance: Boxed" + MethodHint
 	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: total" + Hint
 	BareCalls.Instances(Parametered, "A.strict") is ("A.strict:line 2: " + unbound + "data" + ParameterHint)
 	BareCalls.Instances(probed, "A.strict").Length is 0 and BareCalls.Instances(spanned, "A.strict").Length is 0
+	BareCalls.Instances(scaled, "A") is List(Text) + ("A:line 3: " + needsInstance + "Blasts" + MethodHint)
 	names = Unset(bodies.shape.lines, bodies.inference.types.names) - bodies.inference.types.names
 	statements = bodies.Statements
-	readers = Readers(bodies, statements, Select(bodies, names))
+	readers = Readers(bodies, statements, names)
 	known = bodies.shape.MemberScope.names + bodies.shape.ConstantScope.names + Implicit.Value
 	for statements
 		read = Share(names, Names(value.statement)) + Share(readers, Reads(value.statement))
@@ -166,14 +168,6 @@ Share(names Texts, others Texts) Texts
 	BareCalls.Share(("a", "b"), ("b", "c")) is ("b")
 	for names
 		if value is in others
-			value
-Select(bodies MethodBodies, names Texts) Texts
-	BareCalls.Select(Nesting, ("box", "count")) is ("box")
-	scope = bodies.shape.MemberScope
-	types = bodies.inference.types
-	for names
-		type = scope.TypeOf(value)
-		if Instantiation.IsBaseName(type) is false and types.IsKnown(type) and types.MembersOf(type).names.Length > 0
 			value
 Readers(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
 	BareCalls.Readers(Nesting, Nesting.Statements, List(Text) + "box") is ("Size", "Maybe", "Late", "Boxed", "Around")

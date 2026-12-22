@@ -12,6 +12,13 @@ constant Edited = gitReady and File(gitDir + "/Asking/Edited.strict").Write("Go 
 constant editedIssue = "./Asking/Edited.strict:line 2: CharacterCountMustBeWithinLimit: 186 > 120"
 constant committedIssue = "./Search/Kept.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120"
 constant cleanReady = SiblingIssues.IsCleanRepoReady
+constant keyedDir = "obj/output/IssueKeys"
+constant isKeyed = File(keyedDir + "/A.strict").Write("has number\nGo Number\n\t1\nOther Number\n\t2") is not Error
+constant Keyed = SiblingIssues(keyedDir, List(Text))
+constant lineText = ":line "
+constant longRule = "CharacterCountMustBeWithinLimit"
+constant longGo = "./A.strict:line 3: " + longRule + ": 130 > 120"
+constant longOther = "./A.strict:line 5: " + longRule + ": 9 > 1"
 Pending Texts slow
 	Edited and SiblingIssues(gitDir, (editedIssue, committedIssue)).Pending is (editedIssue)
 	SiblingIssues("obj/output/Missing", List(Text) + committedIssue).Pending.Length is 0
@@ -79,3 +86,41 @@ Path(issue Text) Text
 	parts = issue.Split(":line ")
 	file = parts.First.Split(" ").Last
 	parts.Length is 1 then "" else file.StartsWith("./") then file.Substring(2) else file
+Key(issue Text) Text
+	isKeyed and Keyed.Key(longGo) is "A.strict CharacterCountMustBeWithinLimit Go"
+	Keyed.Key(longOther) is "A.strict " + longRule + " Other"
+	Keyed.Key("./A.strict:line 1: MethodCountMustNotExceedLimit: 21 > 18") is "A.strict MethodCountMustNotExceedLimit "
+	Keyed.Key("Test failed: Go is 1 in Go at A.strict:line 3 (1 ms)") is "Test failed: Go is 1 in Go at A.strict"
+	Keyed.Key("Error: Failed") is "Error: Failed"
+	path = Path(issue)
+	at = issue.IndexOf(lineText)
+	if path is "" or at < 0 or issue.StartsWith("Test ")
+		return at < 0 then issue else issue.Substring(0, at)
+	parts = issue.Substring(at + lineText.Length).Split(": ")
+	path + " " + (parts.Length > 1 then parts(1) else "") + " " + MethodAt(path, parts.First to Number)
+MethodAt(path Text, line Number) Text
+	isKeyed and Keyed.MethodAt("A.strict", 3) is "Go" and Keyed.MethodAt("A.strict", 1) is ""
+	Keyed.MethodAt("A.strict", 4) is ""
+	Keyed.MethodAt("Missing.strict", 3) is ""
+	file = File(folder + "/" + path)
+	lines = file.Exists then file.ReadLines else List(Text)
+	if line < 1 or line > lines.Length or lines(line - 1).StartsWith("\t") is false
+		return ""
+	for Range(0, line - 1).Reverse
+		if IsHeader(lines(value))
+			return lines(value).Split("(").First.Split(" ").First
+	""
+IsHeader(line Text) Boolean
+	Keyed.IsHeader("Go Number") and Keyed.IsHeader("has number") is false and Keyed.IsHeader("\t1") is false
+	line.Length > 0 and line.StartsWith("\t") is false and line(0).Upper is line(0)
+FindNew(found Texts, known Texts) Texts
+	Keyed.FindNew(List(Text) + longGo.Replace("130", "131"), List(Text) + longGo).Length is 0
+	Keyed.FindNew(List(Text) + longOther, List(Text) + longGo).Length is 1
+	keys = Keys(known)
+	for found
+		if Key(value) is not in keys
+			value
+Keys(listed Texts) Texts
+	Keyed.Keys(List(Text) + longGo) is ("A.strict CharacterCountMustBeWithinLimit Go")
+	for listed
+		Key(value)
