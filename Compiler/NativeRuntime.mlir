@@ -11673,8 +11673,8 @@
   ^done:
     return
   }
-  // GarbageCollectionExceedsLimit names where the collections were triggered: each collection samples the stack of
-  // the thread that ran it (one sample per collection, no counting in the allocation path)
+  // GarbageCollectionExceedsLimit names where the collections were triggered: each collection past half the limit
+  // samples the stack of the thread that ran it (a backtrace costs, Android walks every library for it)
   llvm.mlir.global internal @strict_alloc_watching(0 : i64) : i64
   llvm.mlir.global internal constant @strict_alloc_named_text("\43\00\00\00\00\00\00\00\43\00\00\00\00\00\00\00  allocating most at the collections, Strict method <- its caller:\0A\00") : !llvm.array<84 x i8>
   func.func private @strict_alloc_collected() {
@@ -12651,7 +12651,6 @@
     return %difference : f64
   }
   func.func private @strict_gc_watch(%ranBefore: f64, %full: i1, %swept: f64) {
-    func.call @strict_alloc_collected() : () -> ()
     %housekeepingSlot = llvm.mlir.addressof @strict_gc_housekeeping : !llvm.ptr
     %housekeeping = llvm.load %housekeepingSlot : !llvm.ptr -> i64
     %noHousekeeping = arith.constant 0 : i64
@@ -12728,6 +12727,14 @@
     %exceeded = arith.andi %isLong, %isOver : i1
     %hundredth = arith.constant 100.0 : f64
     %percent = arith.mulf %limit, %hundredth : f64
+    %half = arith.constant 0.5 : f64
+    %nearLine = arith.mulf %allowed, %half : f64
+    %isNear = arith.cmpf ogt, %collecting, %nearLine : f64
+    cf.cond_br %isNear, ^near, ^judge
+  ^near:
+    func.call @strict_alloc_collected() : () -> ()
+    cf.br ^judge
+  ^judge:
     cf.cond_br %exceeded, ^fail, ^target
   ^target:
     %aboveLong = arith.andi %isLong, %isAbove : i1
