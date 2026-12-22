@@ -130,8 +130,24 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	layouts = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
+	layouts = CachedLayouts(module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.shapeKey) is module.memory.notes.shape)
 	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts)
+CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
+	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length
+	if isSameShape and module.memory.HasCall("|layouts")
+		mutable loaded = Dictionary(Text, Text)
+		for module.memory.Call("|layouts").Split("\n")
+			tab = value.IndexOf("\t")
+			if tab > 0
+				loaded(value.Substring(0, tab)) = value.Substring(tab + 1)
+		return loaded
+	computed = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
+	if module.memory.notes.shape is not ""
+		mutable lines = List(Mutable(Text))
+		for computed.keysAndValues
+			lines.Add(value.Key + "\t" + value.Value)
+		module = EmitModule(module, memory = module.memory.Remember("|layouts", Text.Combine(lines, "\n")))
+	computed
 KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
 	isSameShape = module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.shapeKey) is module.memory.notes.shape

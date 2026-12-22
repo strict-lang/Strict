@@ -138,7 +138,7 @@ Keys Texts
 	Sample.Keys.Last is not Unknown.Keys.Last
 	for starts
 		body = split.lines.Slice(value + 1, ends(index) - value)
-		split.Public(split.lines(value)) + "\n" + LinkStamp.Digest(Text.Combine(body, "\n"))
+		split.Public(split.lines(value)) + "\n" + (HashCode(Text.Combine(body, "\n")).number to Text)
 Piece(index Number) Text
 	Sample.Piece(0).StartsWith("module {\n") and Sample.Piece(0).EndsWith("\n}")
 	Part(index, split.Data(index, shared, placed), Functions.Own(index))
