@@ -95,9 +95,6 @@ Options(tokens Texts, isLinking Boolean) Text
 		if value is not "" and IsSource(value) is false and (isLinked is isLinking or isBoth)
 			options = options + " " + value
 	options
-IsCompiled(target Text, inputs Texts, options Text) Boolean
-	flags = File(target + ".nativecache")
-	flags.Exists and Text.Combine(flags.ReadLines, "\n") is options and IsCurrent(target, inputs)
 Inputs(platform Number, root Text) Texts
 	Adding.Inputs(Platform.Windows, ".").Last is "Examples/NativeAdd/native/Windows.flags"
 	"NeuralNetworks/native/Parallel.h" is in paralleled.Inputs(Platform.Windows, ".")

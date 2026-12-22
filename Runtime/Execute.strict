@@ -203,16 +203,32 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	started = Process.Elapsed
 	shouldTest = isTested and TestReach(seedTypes, linked.entries).IsNeeded(selection)
 	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is ""
-	tested = shouldTest and deferredTests is false then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
-	isDeferred = isDeferring and tested.code is 0 and IsEdited(path) is false and selection is ""
-	if tested.code is 0 and IsEdited(path) is false and isDeferred is false
+	tested = shouldTest and deferredTests is false then TestTypes(
+		linked.entries, path, isQuiet
+	) else Answer(0, known, constants = cached)
+	if tested.code is 0 and IsEdited(path) is false and (
+		isDeferring and tested.code is 0 and IsEdited(path) is false and selection is ""
+	) is false
 		Record(path, isTested and deferredTests is false then SlowTests.Unit(path) else "", linked, checkedTimes)
-	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
-	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(mutants, linked, files, types) else 0
-	pending = isDeferred then PendingStore(
-		BinaryFile(TypeSource.Absolute(path)), linked.linker.Sourced, linked, checkedTimes, Directory.Current
+	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(
+		Mutants(path, Baseline.Budget(started), part, selection is "*"),
+		linked,
+		files,
+		types
+	) else 0
+	pending = isDeferring and tested.code is 0 and IsEdited(path) is false and selection is "" then PendingStore(
+		BinaryFile(TypeSource.Absolute(path)),
+		linked.linker.Sourced,
+		linked,
+		checkedTimes,
+		Directory.Current
 	) else PendingStore.Empty
-	Judge(Answer(tested, code = tested.code + survived, files = files, pending = pending, needsTests = deferredTests), linked, path, begun)
+	Judge(
+		Answer(tested, code = tested.code + survived, files = files, pending = pending, needsTests = deferredTests),
+		linked,
+		path,
+		begun
+	)
 Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	Execute.Judge(Answer.Character, LinkRound.Greeting, "Missing.strict", 0).Types is LinkRound.Greeting.entries
 	Phases.Report("Verified " + path, begun)

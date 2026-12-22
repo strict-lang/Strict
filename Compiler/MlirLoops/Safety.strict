@@ -64,8 +64,7 @@ Deeper(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Dicti
 	next
 Purities(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Booleans
 	Rowed.Purities(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
-	chosen = dirty.Length is 0 then SafetyCache(functions, edges, memory).All else dirty
-	for chosen
+	for dirty.Length is 0 then SafetyCache(functions, edges, memory).All else dirty
 		plain = EmitFunction(functions(value).types, functions(value).type, functions(value).method, typeIndex = table)
 		Purity(plain, 0).IsPureMethod(plain, depth)
 Calls Dictionary(Text, Number)
@@ -195,11 +194,4 @@ Spreading(flags Numbers) Numbers
 	Chain.Spreading((0, 2)) is (0, 2)
 	Chain.Spreading((2, 1)) is (2, 1)
 	for edges
-		flags(index) is 0 and IsCalling(value, flags) then 1 else flags(index)
-IsCalling(callees Numbers, flags Numbers) Boolean
-	Rowed.IsCalling(2, (0, 0, 1))
-	Rowed.IsCalling(1, (0, 0, 1)) is false
-	for callees
-		if value < 0 or flags(value) is 1
-			return true
-	false
+		flags(index) is 0 and SafetyCache(functions, edges, memory).HasDirty(value, flags) then 1 else flags(index)

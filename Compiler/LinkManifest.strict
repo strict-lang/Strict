@@ -7,16 +7,19 @@ Manifest(executable Text, inputs Texts) Text slow
 	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
 	head = tools.cpu + "\t" + (tools.isReleased to Text) + "\t" + tools.Importing(base)
 	exe = File(executable)
-	delivered = executable + "=" + (exe.Exists then (exe.Modified to Text) + ":" + (exe.Length to Text) else "missing")
+	delivered = executable + "=" + (exe.Exists then exe.Modified to Text + ":" + exe.Length to Text else "missing")
 	Text.Combine((List(Text) + head + delivered) + Stamps(inputs, true) + Stamps(objects, false), "\n")
 Stamps(paths Texts, isContent Boolean) Texts
-	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Stamps(List(Text) + "obj/output/Missing.exe", false).First.EndsWith("=0:0")
+	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Stamps(
+		List(Text) + "obj/output/Missing.exe",
+		false
+	).First.EndsWith("=0:0")
 	for paths
 		if isContent
 			value + "=" + CacheReason.FileTextStamp(value)
 		else
 			file = File(value)
-			value + "=" + (file.Exists then (file.Modified to Text) + ":" + (file.Length to Text) else "0:0")
+			value + "=" + (file.Exists then file.Modified to Text + ":" + file.Length to Text else "0:0")
 Record(executable Text, inputs Texts) slow
 	Directory.Create(Path(base).PathOnly.text)
 	File(base + linkExtension).Write(Manifest(executable, inputs))

@@ -1,7 +1,7 @@
 has name Text
 has header Text
 has code = List(Text)
-has isMembers = false
+has IsMembers = false
 constant Sample = SourceBlock("Give", "Give(other Number) Number", List(Text) + "	other + Base.Two")
 constant Grouped = SourceBlock("", "", ("has number", "has Count = Limit"), true)
 Words Texts

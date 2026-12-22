@@ -17,3 +17,37 @@ KeepStamp(file Text, started Number, stamped Dictionary(Text, Number), verified 
 		return Number.NotFound - 1
 	isLate = File(file).Modified >= started
 	isLate then Number.NotFound else (file is in stamped then Number.NotFound - 1 else BinarySources.Stamp(file))
+FindChanged(paths Texts, at Number, old Dictionary(Text, Number), seen Dictionary(Text, Number)) Texts
+	FrontendStamp.FindChanged(List(Text) + "./Any.strict", 0, sampleStamp, sampleStamp).Length is 0
+	FrontendStamp.ScanChanged(paths, at, old, seen) - (List(Text) + "")
+ScanChanged(paths Texts, at Number, old Dictionary(Text, Number), seen Dictionary(Text, Number)) Texts
+	FrontendStamp.ScanChanged(List(Text) + "./Any.strict", 0, sampleStamp, sampleStamp) is List(Text) + ""
+	for paths
+		FrontendStamp.KeepStamp(value, at, old, seen) >= Number.NotFound then value else ""
+NextStamps(paths Texts, at Number, old Dictionary(Text, Number), seen Dictionary(Text, Number)) Dictionary(Text, Number)
+	FrontendStamp.NextStamps(List(Text) + "./Any.strict", 0, sampleStamp, sampleStamp)("./Any.strict") is 5
+	mutable stamped = old
+	for paths
+		if FrontendStamp.KeepStamp(value, at, stamped, seen) >= Number.NotFound
+			stamped(value) = FrontendStamp.KeepStamp(value, at, stamped, seen)
+	stamped
+NextDigests(digests Dictionary(Text, Text), updated Texts) Dictionary(Text, Text)
+	FrontendStamp.NextDigests(Dictionary(Text, Text), List(Text)).Length is 0
+	mutable digested = digests
+	for updated
+		digested(value) = BinarySources.Digest(value)
+	digested
+FilterStamps(stamps Dictionary(Text, Number), changed Texts) Dictionary(Text, Number)
+	FrontendStamp.FilterStamps(sampleStamp, List(Text) + "Any").Length is 0
+	mutable kept = Dictionary(Text, Number)
+	for stamps
+		if Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "") is not in changed
+			kept(value.Key) = value.Value
+	kept
+FilterDigests(digests Dictionary(Text, Text), kept Dictionary(Text, Number)) Dictionary(Text, Text)
+	FrontendStamp.FilterDigests(Dictionary(("./Any.strict", "d")), sampleStamp).Length is 1
+	mutable result = Dictionary(Text, Text)
+	for digests
+		if value.Key is in kept
+			result(value.Key) = value.Value
+	result

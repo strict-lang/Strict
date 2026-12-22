@@ -112,7 +112,7 @@ SealForOldStamp slow
 	names = EntryDecoder.Of(entries.First.content).names
 	File(SwapTarget).Write(badSwap)
 	stamped = BinarySources(home.Root(names)).Stamped
-	ownDigest = BinarySources.DigestWords(BinarySources.Digest(home.source))
+	ownDigest = Digest128.Words(BinarySources.Digest(home.source))
 	header = EntryNames(names).Integers + TypeEntry.FormatVersion + oldStamp + stamped.stamps + ownDigest
 	home.Save(home.Pack(header, home.Types(entries), List(Text)))
 VerifyReplaced(portBefore Text, strictRoot Text) slow

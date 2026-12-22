@@ -1,7 +1,7 @@
 has file BinaryFile
 has stamped BinarySources
 has linked LinkRound
-has times Numbers = List(Number)
+has times Numbers
 has folder = ""
 constant Empty = PendingStore(BinaryFile.Probe, BinarySources(List(Text)), FileCompiler.Unlinked)
 IsEmpty Boolean
@@ -12,7 +12,9 @@ IsUnchanged Boolean
 	PendingStore.Empty.IsUnchanged
 	for stamped.sources
 		resolved = value.StartsWith("./") and folder is not "" then folder + value.Substring(1) else value
-		if BinarySources.Stamp(resolved) is not stamped.stamps(index) or (index < stamped.digests.Length and BinarySources.Digest(resolved) is not stamped.digests(index))
+		if BinarySources.Stamp(resolved) is not stamped.stamps(index) or index >= stamped.digests.Length or (
+			BinarySources.Digest(resolved) is not stamped.digests(index)
+		)
 			return false
 	true
 Save slow

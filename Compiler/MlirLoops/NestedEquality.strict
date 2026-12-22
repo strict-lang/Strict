@@ -1,6 +1,6 @@
 has equality Equality
 constant shapes = NestedEquality(Equality(Equality.Same, 2))
-constant marker = "func.constant @" + Equality.Nested
+constant Marker = "func.constant @" + Equality.Nested
 constant hash = "hash_"
 constant same = "    return %same : f64"
 constant start = "  func.func private @"
@@ -29,14 +29,34 @@ Names(emitted Texts) Texts
 	shapes.Names((used + "\n" + used, used)) is ("List$oList$oShape$c$c")
 	mutable names = List(Mutable(Text))
 	for emitted
-		if value.IndexOf(marker) >= 0
+		if value.IndexOf(Marker) >= 0
 			for Parts(value)
 				if value is not in names
 					names.Add(value)
 	names
+Missing(emitted Texts, keys Texts, memory EmissionMemory, tag Text) Dictionary(Text, Text)
+	shapes.Missing(List(Text), List(Text), EmissionMemory.Empty, "n").Length is 0
+	mutable added = Dictionary(Text, Text)
+	for emitted
+		key = tag + keys(index)
+		if memory.HasCall(key) is false
+			added(key) = PartsText(value)
+	added
+AllNames(emitted Texts, keys Texts, memory EmissionMemory, tag Text) Texts
+	shapes.AllNames(List(Text), List(Text), EmissionMemory.Empty, "n").Length is 0
+	mutable names = List(Mutable(Text))
+	for emitted
+		key = tag + keys(index)
+		found = memory.HasCall(key) then memory.Call(key) else PartsText(value)
+		for found is "" then List(Text) else found.Split(",")
+			names.Add(value)
+	names
+PartsText(text Text) Text
+	shapes.PartsText("a") is ""
+	Text.Combine(text.IndexOf(Marker) >= 0 then Parts(text) else List(Text), ",")
 Parts(text Text) Texts
 	shapes.Parts(used + used) is List(Text) + "List$oList$oShape$c$c"
-	parts = text.Split(marker)
+	parts = text.Split(Marker)
 	mutable names = List(Mutable(Text))
 	for Range(1, parts.Length)
 		name = parts(value).Substring(0, parts(value).IndexOf(" "))

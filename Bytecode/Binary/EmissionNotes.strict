@@ -47,7 +47,14 @@ SetFlags(kind Text, added Dictionary(Text, Number)) EmissionNotes
 	mutable next = kind is heavyText then heavy else direct
 	for added.keysAndValues
 		next(value.Key) = value.Value
-	EmissionNotes(compiler, shape, calls, kind is heavyText then direct else next, kind is heavyText then next else heavy, bodies)
+	EmissionNotes(
+		compiler,
+		shape,
+		calls,
+		kind is heavyText then direct else next,
+		kind is heavyText then next else heavy,
+		bodies
+	)
 Prepared(stamp Text) EmissionNotes
 	Empty.Prepared("codegen").compiler is "codegen"
 	EmissionNotes(stamp, "", Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)
@@ -58,7 +65,9 @@ Arm(next Text) EmissionNotes
 		return value
 	mutable kept = Dictionary(Text, Text)
 	for calls.keysAndValues
-		if value.Key.StartsWith("|") and value.Key is not "|closure" and value.Key is not "|edges" and value.Key is not "|dirty" and value.Key is not "|layouts"
+		if value.Key.StartsWith("|") and value.Key is not "|closure" and (
+			value.Key is not "|edges" and value.Key is not "|dirty" and value.Key is not "|layouts"
+		)
 			kept(value.Key) = value.Value
 	EmissionNotes(compiler, next, kept, direct, heavy, bodies)
 Clear EmissionNotes

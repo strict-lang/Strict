@@ -32,7 +32,10 @@ constant tick = 0.02
 IsCurrent(mlir Text) Boolean
 	Released.Record(Empty) is not Error and Process.Wait(tick) is not Error
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
-	LinkManifest(Released.base, Released.tools).Record(Released.tools.Executable(Released.base), (Released.base + mlirExtension, Process.Current.executable, Release(Released.base).Icon)) is not Error
+	LinkManifest(Released.base, Released.tools).Record(
+		Released.tools.Executable(Released.base),
+		(Released.base + mlirExtension, Process.Current.executable, Release(Released.base).Icon)
+	) is not Error
 	Released.IsCurrent(Empty)
 	Released.IsCurrent("module {\n  }") is false
 	LinkStamp(Released.base, Toolchain.OnWindows).IsCurrent(Empty) is false

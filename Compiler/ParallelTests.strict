@@ -73,6 +73,12 @@ FinishInServer(builtCode Number, types List(TypeEntry), known Dictionary(Text, T
 		ignore(Discard)
 		return tested.code
 	Promote(isFull)
+StartFor(needsTests Boolean) ParallelTests slow
+	if needsTests and (GpuMemory.HostTotal is 0 or GpuMemory.HostTotal >= ResidentBudget.LargeMachineBytes)
+		return Start(path, exe)
+	ParallelTests(logger, path, exe, target = needsTests then Intermediates.Target(exe, true, "") else "")
+FinishAuto(needsTests Boolean, builtCode Number, types List(TypeEntry), known Dictionary(Text, TypeEntry), isFull = false) Number slow
+	needsTests and IsActive is false then FinishInServer(builtCode, types, known, isFull) else Finish(builtCode, isFull)
 Promote(isFull Boolean) Number slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
 	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists

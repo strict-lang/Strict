@@ -35,8 +35,7 @@ FromText(body Text, meta Numbers, changed Numbers) TypeInference
 	if HasSigChange(changed, meta.Slice(4 + meta(2), meta(2)))
 		delta = Delta(old, changed)
 		if Process.Variable("STRICT_DELTA_CHECK") is "1"
-			full = ResolveCheck.Inference(files)
-			if delta is not full
+			if delta is not ResolveCheck.Inference(files)
 				return Error("DeltaMismatch")
 		return delta
 	old

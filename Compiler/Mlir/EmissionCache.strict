@@ -1,8 +1,7 @@
 mutable module EmitModule
 has functions List(EmitFunction)
 has recursive Texts
-mutable kept Texts
-mutable kernel = ""
+mutable Kept Texts
 has usedTypes = List(TypeEntry)
 has hasUsed = false
 constant Separator = "\n// strict emission "
@@ -16,15 +15,14 @@ constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/out
 constant keysText = "|keys"
 constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
+constant layoutsKey = "|layouts"
+constant hashPrefix = "|oh|"
+constant mismatchPrefix = "EmissionCacheMismatch: "
 Hold(texts List(EmitFunction)) EmissionCache slow
-	Carry(Emit(texts), kernel)
-HoldDevice(all List(EmitFunction)) EmissionCache slow
-	device = Device(all)
-	Carry(kept, device)
-Carry(lines Texts, text Text) EmissionCache
-	Counting.Carry(List(Text) + "module {", "kernel").kept.First is "module {"
-	Counting.Carry(List(Text), "kernel").kernel is "kernel"
-	EmissionCache(module, functions, recursive, lines, text, usedTypes, hasUsed)
+	Carry(Emit(texts))
+Carry(lines Texts) EmissionCache
+	Counting.Carry(List(Text) + "module {").Kept.First is "module {"
+	EmissionCache(module, functions, recursive, lines, usedTypes, hasUsed)
 Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
 	Directory.Create("obj/output/Keyed") is not Error
@@ -92,10 +90,10 @@ Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	for texts
 		fresh = emitter.Emit(value)
 		if keys(index) is in stored and stored(keys(index)) is not fresh
-			Logger.Log("EmissionCacheMismatch: " + value.Symbol + value.Variant)
+			Logger.Log(mismatchPrefix + value.Symbol + value.Variant)
 			mismatch = mismatch is "" then value.Symbol + value.Variant else mismatch
 		result.Add(fresh)
-	mismatch is "" then result else Error("EmissionCacheMismatch: " + mismatch)
+	mismatch is "" then result else Error(mismatchPrefix + mismatch)
 Load(path Text) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(gpuExtension)
 	if isGpu and module.memory.HasGpu(path)
@@ -130,50 +128,38 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	layouts = CachedLayouts(module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.shapeKey) is module.memory.notes.shape)
+	layouts = CachedLayouts(
+		module.memory.notes.shape is not "" and module.memory.Call(SafetyCache.ShapeKey) is module.memory.notes.shape
+	)
 	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts)
 CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length
-	if isSameShape and module.memory.HasCall("|layouts")
-		mutable loaded = Dictionary(Text, Text)
-		for module.memory.Call("|layouts").Split("\n")
-			sep = value.IndexOf("=")
-			if sep > 0
-				loaded(value.Substring(0, sep)) = value.Substring(sep + 1)
-		return loaded
+	if isSameShape and module.memory.HasCall(layoutsKey)
+		return EmissionFile("").Pairs(module.memory.Call(layoutsKey))
 	computed = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
 	if module.memory.notes.shape is not ""
-		mutable lines = List(Mutable(Text))
-		for computed.keysAndValues
-			lines.Add(value.Key + "=" + value.Value)
-		module = EmitModule(module, memory = module.memory.Remember("|layouts", Text.Combine(lines, "\n")))
+		module = EmitModule(module, memory = module.memory.Remember(layoutsKey, EmissionFile("").JoinPairs(computed)))
 	computed
 KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text)) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
-	isSameShape = module.memory.notes.shape is not ""
 	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Text))
 	for texts
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
-		layout = value.type.Name is in layouts then layouts(value.type.Name) else ""
-		digest = isSameShape then module.memory.Call("|sh|" + value.Symbol) else ""
-		ownHash = MethodHash(value, digest)
-		if digest is not "" and module.memory.Call("|oh|" + value.Symbol).StartsWith(digest + ":") is false
-			added("|oh|" + value.Symbol) = digest + ":" + ownHash
-		result.Add(Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + ownHash + "|" + callers)
-	if added.Length > 0
-		module = EmitModule(module, memory = module.memory.RememberAll(added))
-	if Process.Variable("STRICT_CACHE_STATS") is "1"
-		Logger.Log("  [stats] EmissionCache.KeyList: isSameShape=" + isSameShape + " missedMethodHash=" + added.Length + " of " + texts.Length)
+		digest = module.memory.notes.shape is not "" then module.memory.Call("|sh|" + value.Symbol) else ""
+		if digest is not "" and module.memory.Call(hashPrefix + value.Symbol).StartsWith(digest + ":") is false
+			added(hashPrefix + value.Symbol) = digest + ":" + MethodHash(value, digest)
+		result.Add(Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + (
+			value.type.Name is in layouts then layouts(value.type.Name) else ""
+		) + "|" + MethodHash(value, digest) + "|" + (WholeFunction(value).IsWhole then graph.Calling(own) else ""))
+	module = added.Length > 0 then EmitModule(module, memory = module.memory.RememberAll(added)) else module
 	result
 MethodHash(function EmitFunction, digest Text) Text
 	Counting.MethodHash(Counting.functions.First, "") is (CallGraph.OwnHash(Counting.functions.First.method) to Text)
 	if digest is not ""
-		prefix = digest + ":"
-		cached = module.memory.Call("|oh|" + function.Symbol)
-		if cached.StartsWith(prefix)
-			return cached.Substring(prefix.Length)
+		cached = module.memory.Call(hashPrefix + function.Symbol)
+		if cached.StartsWith(digest + ":")
+			return cached.Substring(digest.Length + 1)
 	CallGraph.OwnHash(function.method) to Text
 Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
@@ -191,7 +177,3 @@ Share(compiler Text) Text
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
 	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
 	Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text)) to Text
-Layout(type TypeEntry) Text
-	Counting.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
-	Counting.Layout(TypeEntry(Counter, methods = List(MethodEntry))) is Counting.Layout(Counter)
-	type.Name + "|" + CalleeGraph.DescribeMembers(type.members)

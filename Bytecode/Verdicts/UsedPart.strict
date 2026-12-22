@@ -21,7 +21,7 @@ Direct Texts
 	Plain.Direct.Length is 0
 	mutable words = List(Text)
 	for isLinked then Blocks else List(SourceBlock)
-		if value.isMembers or value.name is in linked
+		if value.IsMembers or value.name is in linked
 			words = words + value.Words
 	words.Unique
 Follow(words Dictionary(Text, Boolean)) Texts
@@ -41,9 +41,9 @@ Hash(words Dictionary(Text, Boolean)) Number
 	shape = TypeShape(lines)
 	mutable sum = (shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)
 	for Blocks
-		if value.name is in linked or value.isMembers or value.IsOperator or value.name is in words
+		if value.name is in linked or value.IsMembers or value.IsOperator or value.name is in words
 			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
-			isBody = value.name is in linked or value.isMembers or value.header.StartsWith(constantText)
+			isBody = value.name is in linked or value.IsMembers or value.header.StartsWith(constantText)
 			sum = (sum + value.Hash(isBody, counts(value.name))) % HashCode.UnsignedRange
 	sum
 Digest(words Dictionary(Text, Boolean)) Text
@@ -53,8 +53,8 @@ Digest(words Dictionary(Text, Boolean)) Text
 	shape = TypeShape(lines)
 	mutable parts = List(Mutable(Text)) + (((shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)) to Text)
 	for Blocks
-		if value.name is in linked or value.isMembers or value.IsOperator or value.name is in words
+		if value.name is in linked or value.IsMembers or value.IsOperator or value.name is in words
 			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
-			isBody = value.name is in linked or value.isMembers or value.header.StartsWith(constantText)
+			isBody = value.name is in linked or value.IsMembers or value.header.StartsWith(constantText)
 			parts.Add(value.Summary(isBody, counts(value.name)))
 	Digest128.Hash(Text.Combine(parts, "\n"))

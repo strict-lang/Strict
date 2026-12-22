@@ -39,17 +39,18 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	mutable missing = List(Mutable(Text))
 	mutable previous = List(Mutable(Text))
-	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
 	for files
-		inputs = sources.Inputs(platform, root) + value
-		waited = Wait(Object(value, platform), inputs, options + host + "\n" + sources.Fingerprint(inputs))
+		waited = WaitObject(value, platform, root, options)
 		previous.Add(waited)
 		if waited is ""
 			missing.Add(value)
-	compiled = Compile(missing, platform, root, options)
 	for previous
-		built = value is "" then compiled(missing.Index(files(index))) else value
+		built = value is "" then Compile(missing, platform, root, options)(missing.Index(files(index))) else value
 		built.StartsWith(builtText) then built.Substring(6) else built
+WaitObject(file Text, platform Number, root Text, options Text) Text slow
+	inputs = sources.Inputs(platform, root) + file
+	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
+	Wait(Object(file, platform), inputs, options + host + "\n" + sources.Fingerprint(inputs))
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(noObject)
 	hasEmcc is false and Skipped.IsLogged(unwebbed) or webbed.First.EndsWith("/Adder.web.o")
@@ -78,7 +79,9 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
-		if sources.IsCompiled(target, inputs, options)
+		if File(target + builtNativecache).Exists and (
+			Text.Combine(File(target + builtNativecache).ReadLines, "\n") is options
+		) and sources.IsCurrent(target, inputs)
 			return builtText + target
 		recorded = Text.Combine(Fusion.Read(target + builtNativecache), "\n")
 		if recorded.StartsWith("clang failed") and sources.IsCurrent(target + builtNativecache, inputs)

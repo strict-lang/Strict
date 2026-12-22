@@ -3,7 +3,7 @@ constant Supply = BlockSplit(UsedPart.SupplyLines)
 constant constantText = "constant "
 constant Listed = BlockSplit(("constant Red", "constant Table = (", "	1,", "	2", ")", "has number", "constant Blue"))
 All List(SourceBlock)
-	Supply.All.Length is 6 and Supply.All.First.isMembers and Supply.All.First.code is ("has number")
+	Supply.All.Length is 6 and Supply.All.First.IsMembers and Supply.All.First.code is ("has number")
 	Supply.All(3).name is "Give" and Supply.All(3).code is ("	number + other + Derived")
 	Listed.All.First.code.Length is 7 and Listed.All.Length is 1
 	constant none = BlockSplit(List(Text)).All

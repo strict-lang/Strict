@@ -1,50 +1,35 @@
 has functions List(EmitFunction)
 has edges List(Numbers)
 has memory EmissionMemory
-constant shapeKey = "|safeShape"
-constant hashKind = "sh"
+constant ShapeKey = "|safeShape"
+constant hashPrefix = "|sh|"
+constant typeShapePrefix = "|ts|"
 constant pureKind = "sp"
-constant shaped = EmissionMemory.Empty.Arm("s")
-constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, shaped)
+constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty.Arm("s"))
 Digests Texts
 	sample.Digests.Length is 3
-	mutable hits = 0
-	mutable misses = 0
-	mutable instrs = 0
-	mutable result = List(Mutable(Text))
 	for functions
 		symbol = value.Symbol
-		if symbol is in memory.methods and memory.methods(symbol) is value.method and memory.HasCall("|sh|" + symbol)
-			hits = hits + 1
-			result.Add(memory.Call("|sh|" + symbol))
-		else
-			misses = misses + 1
-			instrs = instrs + value.method.instructions.Length
-			result.Add(CalleeGraph.MethodDigest(value.method))
-	if Process.Variable("STRICT_CACHE_STATS") is "1"
-		Logger.Log("  [stats] SafetyCache.Digests: hits=" + hits + " misses=" + misses + " instrs=" + instrs)
-	result
+		isCached = symbol is in memory.methods and memory.methods(symbol) is value.method and memory.HasCall(
+			hashPrefix + symbol
+		)
+		isCached then memory.Call(hashPrefix + symbol) else CalleeGraph.MethodDigest(value.method)
 DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
 	if functions.Length is 0 or memory.notes.shape is ""
 		return All
 	digests = given.Length is functions.Length then given else Digests
-	mutable typeShapes = Dictionary(Text, Text)
 	mutable flags = List(Mutable(Number))
 	for functions
-		typeName = value.type.Name
-		if typeName is not in typeShapes
-			typeShapes(typeName) = Digest128.Hash(CallReach.Shape(value.type))
-		prior = memory.Call("|sh|" + value.Symbol)
-		sameType = memory.Call("|ts|" + typeName) is typeShapes(typeName)
-		flags.Add(prior is not digests(index) or sameType is false then 1 else 0)
-	spread = Spread(flags)
-	mutable dirty = List(Mutable(Number))
-	for spread
+		shape = Digest128.Hash(CallReach.Shape(value.type))
+		isClean = memory.Call(hashPrefix + value.Symbol) is digests(index) and memory.Call(
+			typeShapePrefix + value.type.Name
+		) is shape
+		flags.Add(isClean then 0 else 1)
+	for Spread(flags)
 		if value is 1
-			dirty.Add(index)
-	dirty
+			index
 All Numbers
 	sample.All is (0, 1, 2)
 	for functions
@@ -76,29 +61,19 @@ SeedPures(base Dictionary(Text, Number), dirty Numbers) Dictionary(Text, Number)
 		isDirty(value) = true
 	mutable seeded = base
 	for functions
-		if index is not in isDirty
-			key = Purity.Key + value.Symbol
-			cached = memory.Flag(pureKind, pureKind + "|" + value.Symbol)
-			if cached is not Number.NotFound
-				seeded(key) = cached
+		cached = index is in isDirty then Number.NotFound else memory.Flag(pureKind, pureKind + "|" + value.Symbol)
+		if cached is not Number.NotFound
+			seeded(Purity.Key + value.Symbol) = cached
 	seeded
 Save(pures Dictionary(Text, Number), given = List(Text)) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
 	mutable added = Dictionary(Text, Number)
-	mutable digests = Dictionary(Text, Text)
+	mutable digests = Dictionary((ShapeKey, memory.notes.shape))
 	mutable nextMethods = Dictionary(Text, MethodEntry)
-	digests(shapeKey) = memory.notes.shape
-	computed = given.Length is functions.Length then given else Digests
-	mutable typeShapes = Dictionary(Text, Boolean)
 	for functions
-		symbol = value.Symbol
-		digests("|sh|" + symbol) = computed(index)
-		nextMethods(symbol) = value.method
-		typeName = value.type.Name
-		if typeName is not in typeShapes
-			typeShapes(typeName) = true
-			digests("|ts|" + typeName) = Digest128.Hash(CallReach.Shape(value.type))
-		key = Purity.Key + symbol
-		if key is in pures
-			added(pureKind + "|" + symbol) = pures(key)
+		digests(hashPrefix + value.Symbol) = given.Length is functions.Length then given(index) else Digests(index)
+		nextMethods(value.Symbol) = value.method
+		digests(typeShapePrefix + value.type.Name) = Digest128.Hash(CallReach.Shape(value.type))
+		if Purity.Key + value.Symbol is in pures
+			added(pureKind + "|" + value.Symbol) = pures(Purity.Key + value.Symbol)
 	memory.RememberAll(digests, nextMethods).SetFlags("direct", added)

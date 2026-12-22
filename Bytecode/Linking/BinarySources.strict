@@ -60,7 +60,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	length = File(path).Length
 	if modified is 0 and length > 0
 		return Mark(HashCode(File(path).ReadText).Absolute, length)
-	content = modified > 0 and path.EndsWith(strictExtension) then Word(Digest(path), 0) else 0
+	content = modified > 0 and path.EndsWith(strictExtension) then Digest128.Word(Digest(path), 0) else 0
 	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
 Indexed Dictionary(Text, Number)
@@ -81,9 +81,8 @@ Named(names Texts) BinarySources
 	mutable marks = List(Mutable(Number))
 	mutable keptDigests = List(Mutable(Text))
 	for sources
-		isStrict = value.EndsWith(strictExtension)
-		name = isStrict then TypeFolders.FileType(value) else ""
-		if isStrict is false or name is in names or name + "s" is in names
+		name = value.EndsWith(strictExtension) then TypeFolders.FileType(value) else ""
+		if value.EndsWith(strictExtension) is false or name is in names or name + "s" is in names
 			kept.Add(value)
 			marks.Add(stamps(index))
 			keptDigests.Add(index < digests.Length then digests(index) else Digest(value))
@@ -97,7 +96,11 @@ Typed(types List(TypeEntry), folder Text) BinarySources
 		if File(file).Exists and file is not in located
 			located.Add(file)
 	found = BinarySources((located + NativeInputs(located).Inputs) - sources).Stamped
-	BinarySources(sources + found.sources, stamps + found.stamps, digests = (digests.Length is sources.Length then digests else ReadDigests) + found.digests)
+	BinarySources(
+		sources + found.sources,
+		stamps + found.stamps,
+		digests = (digests.Length is sources.Length then digests else ReadDigests) + found.digests
+	)
 Names(types List(TypeEntry)) Texts
 	Mixed.Names(List(TypeEntry) + Listing) is ("List")
 	for types
@@ -106,24 +109,11 @@ Names(types List(TypeEntry)) Texts
 Header Numbers
 	Mixed.Header.Last is 0 and BinarySources(Mixed, digest = "00000000000000000000000000000007").Header.Last is 7
 	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp, 0, 0, 0, 0)
-	EntryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + DigestWords(digest)
+	EntryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + Digest128.Words(digest)
 Seal(source Text) Numbers
 	BinarySources(List(Text)).Seal("./Missing.strict").Last is 0
-	BinarySources(List(Text)).Seal("./Any.strict").Slice(4, 4) is DigestWords(Digest("./Any.strict"))
+	BinarySources(List(Text)).Seal("./Any.strict").Slice(4, 4) is Digest128.Words(Digest("./Any.strict"))
 	BinarySources(sources, stamps, Digest(source)).Header
-DigestWords(hex Text) Numbers
-	BinarySources.DigestWords("") is (0, 0, 0, 0)
-	BinarySources.DigestWords("00000001000000020000000300000004") is (1, 2, 3, 4)
-	if hex.Length is not 32
-		return (0, 0, 0, 0)
-	for Range(0, 4)
-		Word(hex, value * 8)
-Word(text Text, offset Number) Number
-	BinarySources.Word("0000001a", 0) is 26
-	mutable sum = 0
-	for Range(0, 8)
-		sum = sum * 16 + "0123456789abcdef".IndexOf(text.Substring(offset + value, 1))
-	sum
 Digest(path Text) Text
 	BinarySources.Digest("./Missing.strict") is ""
 	BinarySources.Digest("./Any.strict").Length is 32
@@ -181,10 +171,3 @@ Recall(stampFile Text, executable Text) Text
 	stamp = File(stampFile)
 	lines = stamp.Exists then stamp.ReadLines else List(Text)
 	(lines.Length is 2 then lines(1) is File(executable).Modified to Text else false) then lines(0) else ""
-Matches(stream Numbers, start Number) Boolean
-	Mixed.Matches((0, 1, 2, 3), 1)
-	Mixed.Matches((0, 1, 2, 4), 1) is false
-	for stamps
-		if value is not stream(start + index)
-			return false
-	true

@@ -68,28 +68,34 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 		Socket.Close(socket)
 		return cache
 	arguments = resident.Arguments(request)
-	isStopping = arguments is (Resident.Stopping)
-	isDirect = SelfTarget(SelfBuild(resident.root, Resident.OwnExecutable)).IsDirect(resident, request, arguments)
-	isAnswered = isStopping is false and isDirect is false and resident.IsCurrent(request, Resident.Variables)
-	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
-	key = cache.Key(resident.Folder(request), arguments)
-	last = cache.Last(resident.Folder(request), arguments)
-	stamped = isAnswered then GenerateAnswer(resident, request, socket, last, started) else last
+	isAnswered = arguments is not (Resident.Stopping) and (
+		SelfTarget(SelfBuild(resident.root, Resident.OwnExecutable)).IsDirect(resident, request, arguments) is false
+	) and resident.IsCurrent(request, Resident.Variables)
+	stamped = isAnswered then GenerateAnswer(
+		resident,
+		request,
+		socket,
+		cache.Last(resident.Folder(request), arguments),
+		Scripted.IsRun(arguments) is false then Time.Now else 0
+	) else cache.Last(resident.Folder(request), arguments)
 	resident.FreePort(request)
 	if stamped is Error
 		logger.Log(FailedRequest(resident).Report(socket, stamped to Text))
 		return AnswerCache(cache.entries, true)
-	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
-	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
-	resident.End(socket, code)
-	stamped.pending.Save
-	cache.Keep(key, Answer(stamped, folder = key, pending = PendingStore.Empty), isStopping or isAnswered is false)
+	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + (
+		isAnswered then stamped.code else (arguments is (Resident.Stopping) then 0 else Resident.Refused)
+	))
+	resident.End(socket, isAnswered then stamped.code else (arguments is (Resident.Stopping) then 0 else Resident.Refused))
+	cache.Keep(
+		cache.Key(resident.Folder(request), arguments),
+		Answer(stamped, folder = cache.Key(resident.Folder(request), arguments), pending = PendingStore.Empty),
+		arguments is (Resident.Stopping) or isAnswered is false
+	)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
 	arguments = resident.Arguments(request)
 	home = Directory.Current
 	folder = resident.Folder(request)
-	isMoved = folder is not home
-	if isMoved
+	if folder is not home
 		Directory.Change(folder)
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
@@ -100,8 +106,9 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Socket.Output(0)
 	carried = isCode then answer else Answer(answer, folder = folder).Carried(kept)
 	stamped = started > 0 and answer.files.Length > 0 then carried.Stamped(started, kept.stamps) else carried
-	if isMoved
-		Directory.Change(home)
+	Directory.Change(home)
+	if stamped is not Error
+		stamped.pending.Save
 	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Phases.Choose(arguments.Length > 0 then arguments(0) else "")

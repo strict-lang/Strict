@@ -155,19 +155,28 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
 		return tools.Installing(missing)
-	cpu = isReleased then "x86-64-v3" else "native"
-	tuned = Toolchain(tools, cpu = cpu, isReleased = isReleased, isEdited = isEdited, isFull = isFull)
+	tuned = Toolchain(
+		tools,
+		cpu = isReleased then "x86-64-v3" else "native",
+		isReleased = isReleased,
+		isEdited = isEdited,
+		isFull = isFull
+	)
 	if IsUnchanged(base, mlir, tuned)
 		return builtText + tuned.Executable(base) + ", unchanged"
-	reused = isAndroid or isIOS or tuned.isWeb then "" else LinkStamp(base, tuned).SeedExecutable(mlir)
 	LinkStamp(base, tuned).Record(mlir)
-	held = Toolchain(tuned, emitted = mlir)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
-	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(base, held, reused)
-	LinkStamp(base, tuned).CleanSeed
-	if result.StartsWith(builtText) and isAndroid is false and isIOS is false and tuned.isWeb is false
-		LinkManifest(base, tuned).Record(tuned.Executable(base), (base + mlirExtension, Process.Current.executable, Release(base).Icon))
+	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(
+		base,
+		Toolchain(tuned, emitted = mlir),
+		tuned.isWeb then "" else LinkStamp(base, tuned).SeedExecutable(mlir)
+	)
+	if result.StartsWith(builtText) and isAndroid is false and tuned.isWeb is false
+		LinkManifest(base, tuned).Record(
+			tuned.Executable(base),
+			(base + mlirExtension, Process.Current.executable, Release(base).Icon)
+		)
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)

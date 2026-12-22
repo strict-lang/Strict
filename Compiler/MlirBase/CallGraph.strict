@@ -102,15 +102,12 @@ Prefix(targets Texts) Texts
 CollectEdges(key Text, edges Dictionary(Text, Text)) Texts
 	Graph.CollectEdges("A.Run", Graph.callees) is ("B.Go") and Graph.CollectEdges("B.Go", Graph.callees).Length is 0
 	key is in edges then edges(key).Split(",") - "" else List(Text)
-Hash(key Text) Number
-	Graph.Hash("A.Run") is Graph.hashes("A.Run") and Graph.Hash("C.Do") is 1
-	key is in hashes then hashes(key) else 1
 Closure(start Text) Text
 	Graph.Closure("A.Run") is not Graph.Closure("B.Go") and Graph.Closure("C.Do") is "1"
-	(start is in closures then closures(start) else Hash(start)) to Text
+	(start is in closures then closures(start) else (start is in hashes then hashes(start) else 1)) to Text
 Calling(own Text) Text
 	Graph.Calling("B.Go") is Graph.hashes("A.Run") to Text and Graph.Calling("A.Run") is "0"
 	mutable sum = 0
 	for CollectEdges(own, callers)
-		sum = (sum + Hash(value)) % Closures.Limit
+		sum = (sum + (value is in hashes then hashes(value) else 1)) % Closures.Limit
 	sum to Text

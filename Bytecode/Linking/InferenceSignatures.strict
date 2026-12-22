@@ -74,5 +74,4 @@ Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers 
 	result
 HasChanged(files Texts, path Text, meta Numbers, pos Number) Boolean slow
 	Sample.HasChanged(FileCompiler.Logging, "./Any.strict", (5, 1, 3, 3, 1, 2, 3, 0, 0, 0), 2)
-	sig = meta(4 + meta(2) + pos)
-	sig is 0 or LinkSignature(files).HasSigChange(path, meta.Slice(4 + meta(2), meta(2)), pos)
+	meta(4 + meta(2) + pos) is 0 or LinkSignature(files).HasSigChange(path, meta.Slice(4 + meta(2), meta(2)), pos)

@@ -92,8 +92,32 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
-	isFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
-	isDeferringTests = answer.isServed and isClean is false and isFile and Process.Variable("STRICT_SERVER") is not "0" and Configure(Options(rest)).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
+	gate = RunGate(rest, sources, isClean)
+	if isClean is false and gate.code is not 0
+		return gate.code
+	exe = gate.needsTests then Toolchain(
+		Platform.Current, rest.Length > 1 then rest(1) else "."
+	).Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable(strictStage))) else ""
+	runningTests = ParallelTests(logger, rest(0), exe).StartFor(gate.needsTests)
+	mutable builder = NativeCompiler(
+		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
+		isHoldSwap = gate.needsTests
+	)
+	builder.Build(rest, sources, gate.Types, emission, isClean)
+	finalCode = runningTests.FinishAuto(
+		gate.needsTests, builder.tested, gate.Types, gate.known, Configure(Options(rest)).isFull
+	)
+	if finalCode is not 0
+		return finalCode
+	cached = builder.cached
+	answer = Answer(builder.answer, pending = gate.pending)
+	delivered = builder.delivered.Replace(runningTests.target, exe)
+	finalCode
+RunGate(rest Texts, sources Texts, isClean Boolean) Answer
+	if isClean
+		return Answer.Empty
+	serverMode = Process.Variable("STRICT_SERVER")
+	isSingleFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
 	hosted = Execute(
 		known = answer.known,
 		inferred = answer.inferred,
@@ -102,34 +126,15 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		sourceStamps = answer.stamps,
 		trial = answer.trial,
 		isDeferring = answer.isServed,
-		isDeferringTests = isDeferringTests
+		isDeferringTests = answer.isServed and isSingleFile and serverMode is not "0" and Configure(
+			Options(rest)
+		).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
 	)
-	gate = isClean then Answer.Empty else (
-		isFile then (
-			Process.Variable("STRICT_SERVER") is "0"
-				then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
-				else hosted.Serve(rest(0), rest(1), true, sources)
-		)
-		else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
-	)
-	if isClean is false and gate.code is not 0
-		return gate.code
-	exe = gate.needsTests then Toolchain(Platform.Current, rest.Length > 1 then rest(1) else ".").Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable("STRICT_STAGE"))) else ""
-	isLargeHost = GpuMemory.HostTotal is 0 or GpuMemory.HostTotal >= ResidentBudget.largeMachineBytes
-	runningTests = gate.needsTests and isLargeHost then ParallelTests(logger).Start(rest(0), exe) else ParallelTests(logger, rest(0), exe, target = gate.needsTests then Intermediates.Target(exe, true, "") else "")
-	mutable builder = NativeCompiler(
-		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = gate.needsTests
-	)
-	builder.Build(rest, sources, gate.Types, emission, isClean)
-	isFull = Configure(Options(rest)).isFull
-	finalCode = gate.needsTests and runningTests.IsActive is false then runningTests.FinishInServer(builder.tested, gate.Types, gate.known, isFull) else runningTests.Finish(builder.tested, isFull)
-	if finalCode is not 0
-		return finalCode
-	cached = builder.cached
-	answer = Answer(builder.answer, pending = gate.pending)
-	delivered = builder.delivered.Replace(runningTests.target, exe)
-	finalCode
+	isSingleFile then (
+		serverMode is "0"
+			then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
+			else hosted.Serve(rest(0), rest(1), true, sources)
+	) else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error

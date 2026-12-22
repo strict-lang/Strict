@@ -39,6 +39,48 @@ Mark(key Text, body Text) Text
 	EmissionFile.Mark("a b", "y") is not EmissionFile.Mark("a b", "x")
 	EmissionFile.Mark("a", "Aa") is not EmissionFile.Mark("a", "BB")
 	key + " " + LinkStamp.Digest(body)
+Layout(type TypeEntry) Text
+	EmissionFile.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
+	EmissionFile.Layout(
+		TypeEntry(EmitModule.Counters.types.First, methods = List(MethodEntry))
+	) is EmissionFile.Layout(EmitModule.Counters.types.First)
+	type.Name + "|" + CalleeGraph.DescribeMembers(type.members)
+Pairs(text Text) Dictionary(Text, Text)
+	EmissionFile.Pairs("a=1\nb=2")("b") is "2"
+	mutable loaded = Dictionary(Text, Text)
+	for text.Split("\n")
+		sep = value.IndexOf("=")
+		if sep > 0
+			loaded(value.Substring(0, sep)) = value.Substring(sep + 1)
+	loaded
+JoinPairs(pairs Dictionary(Text, Text)) Text
+	EmissionFile.JoinPairs(Dictionary(("a", "1"))) is "a=1"
+	mutable lines = List(Mutable(Text))
+	for pairs.keysAndValues
+		lines.Add(value.Key + "=" + value.Value)
+	Text.Combine(lines, "\n")
+CacheHelpers(used List(TypeEntry), first EmitFunction, memory EmissionMemory) EmissionMemory
+	Written.CacheHelpers(
+		List(TypeEntry), EmitModule.Counters.Functions.First, EmissionMemory.Empty
+	).Call("|helpersVal") is ""
+	constant helperKeyPrefix = "|hl|"
+	constant helpersJoin = "\n\n"
+	mutable next = Dictionary(Text, Text)
+	mutable built = List(Mutable(Text))
+	for used
+		saved = memory.Call(helperKeyPrefix + value.Name)
+		part = saved.StartsWith(Layout(value) + ":") then saved.Substring(
+			(Layout(value) + ":").Length
+		) else HelperPart(value, first)
+		if saved.StartsWith(Layout(value) + ":") is false
+			next(helperKeyPrefix + value.Name) = Layout(value) + ":" + part
+		if part is not ""
+			built.Add(part)
+	memory.RememberAll(built.Length > 0 then next.set("|helpersVal", Text.Combine(built, helpersJoin)) else next)
+HelperPart(item TypeEntry, first EmitFunction) Text
+	Written.HelperPart(EmitModule.Counters.types.First, EmitModule.Counters.Functions.First) is ""
+	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + AutoMethods(first).FunctionsOf(List(TypeEntry) + item)
+	part.Length is 0 then "" else Text.Combine(part, "\n\n")
 Failed Error slow
 	File(path).Delete
 	Error("FileNotWritten: " + path)

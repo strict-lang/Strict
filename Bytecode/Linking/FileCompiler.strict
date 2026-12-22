@@ -68,9 +68,14 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	if isParsed is false or isChecked is false and IsResolved(source, current, chosen) is false
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
-	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready)
 	linker = LinkCalls.OfHost(Linker(root, main, known, sourced, vault = vault), value, chosen)
-	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
+	linked = FrontProfile.Link(
+		linker,
+		FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready),
+		seeds,
+		signatures,
+		judged > 0
+	)
 	checked = Check(Linker(linked.linker, Known = linker.Known), linked.entries, source, current)
 	FrontProfile.Finish(linked, checked, isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)

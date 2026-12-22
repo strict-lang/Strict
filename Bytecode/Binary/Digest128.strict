@@ -10,6 +10,9 @@ constant Mix1 = (1390208809, 0)
 constant Mix2 = (944331445, 0)
 constant Five = (5, 0)
 constant Zero = (0, 0)
+constant rot27 = 27
+constant rot31 = 31
+constant rot33 = 33
 Hex Text
 	Digest128("abc").Hex is "6778ad3f3f3f96b4522dca264174a23b"
 	Hash(text)
@@ -37,18 +40,15 @@ Blocks(bytes Bytes, blocks Number) List(Numbers)
 	mutable h2 = Zero
 	for Range(0, (blocks / 16).Floor)
 		off = value * 16
-		k1 = Mul(Rotl(Mul(Load64(bytes, off), C1), 31), C2)
-		h1 = Add(Mul(Add(Rotl(Xor(h1, k1), 27), h2), Five), Mix1)
-		k2 = Mul(Rotl(Mul(Load64(bytes, off + 8), C2), 33), C1)
-		h2 = Add(Mul(Add(Rotl(Xor(h2, k2), 31), h1), Five), Mix2)
+		h1 = Add(Mul(Add(Rotl(Xor(h1, Mul(Rotl(Mul(Load64(bytes, off), C1), rot31), C2)), rot27), h2), Five), Mix1)
+		h2 = Add(Mul(Add(Rotl(Xor(h2, Mul(Rotl(Mul(Load64(bytes, off + 8), C2), rot33), C1)), rot31), h1), Five), Mix2)
 	(h1, h2)
 Tail(bytes Bytes, start Number, h1 Numbers, h2 Numbers) List(Numbers)
 	Digest128.Tail("abc".Bytes, 0, Zero, Zero).First is not Zero
 	k1 = start < bytes.Length then LoadTail(bytes, start, (bytes.Length - start).Minimum(8)) else Zero
 	k2 = start + 8 < bytes.Length then LoadTail(bytes, start + 8, bytes.Length - start - 8) else Zero
-	nextH2 = start + 8 < bytes.Length then Xor(h2, Mul(Rotl(Mul(k2, C2), 33), C1)) else h2
-	nextH1 = start < bytes.Length then Xor(h1, Mul(Rotl(Mul(k1, C1), 31), C2)) else h1
-	(nextH1, nextH2)
+	nextH2 = start + 8 < bytes.Length then Xor(h2, Mul(Rotl(Mul(k2, C2), rot33), C1)) else h2
+	(start < bytes.Length then Xor(h1, Mul(Rotl(Mul(k1, C1), rot31), C2)) else h1, nextH2)
 Load64(bytes Bytes, off Number) Numbers
 	Digest128.Load64("abcdefgh".Bytes, 0) is (1684234849, 1751606885)
 	LoadTail(bytes, off, 8)
@@ -57,37 +57,37 @@ LoadTail(bytes Bytes, off Number, count Number) Numbers
 	mutable lo = 0
 	mutable hi = 0
 	for Range(0, count)
-		b = bytes(off + value).number
+		byteVal = bytes(off + value).number
 		if value < 4
-			lo = lo + b * (2 ^ (value * 8))
+			lo = lo + byteVal * (2 ^ (value * 8))
 		else
-			hi = hi + b * (2 ^ ((value - 4) * 8))
+			hi = hi + byteVal * (2 ^ ((value - 4) * 8))
 	(lo, hi)
-Add(a Numbers, b Numbers) Numbers
+Add(left Numbers, right Numbers) Numbers
 	Digest128.Add((Mod32 - 1, 0), (1, 0)) is (0, 1)
-	s = a(0) + b(0)
-	carry = (s / Mod32).Floor
-	(s % Mod32, (a(1) + b(1) + carry) % Mod32)
-Xor(a Numbers, b Numbers) Numbers
+	sum = left(0) + right(0)
+	carry = (sum / Mod32).Floor
+	(sum % Mod32, (left(1) + right(1) + carry) % Mod32)
+Xor(left Numbers, right Numbers) Numbers
 	Digest128.Xor((3, 5), (1, 4)) is (2, 1)
-	(a(0) xor b(0), a(1) xor b(1))
-Rotl(a Numbers, r Number) Numbers
+	(left(0) xor right(0), left(1) xor right(1))
+Rotl(left Numbers, shift Number) Numbers
 	Digest128.Rotl((1, 0), 32) is (0, 1)
-	if r >= 32
-		return Rotl((a(1), a(0)), r - 32)
-	s = 2 ^ r
-	inv = 2 ^ (32 - r)
-	(((a(0) * s) % Mod32) + (a(1) / inv).Floor, ((a(1) * s) % Mod32) + (a(0) / inv).Floor)
-Mul(a Numbers, b Numbers) Numbers
+	if shift >= 32
+		return Rotl((left(1), left(0)), shift - 32)
+	scale = 2 ^ shift
+	inv = 2 ^ (32 - shift)
+	(((left(0) * scale) % Mod32) + (left(1) / inv).Floor, ((left(1) * scale) % Mod32) + (left(0) / inv).Floor)
+Mul(left Numbers, right Numbers) Numbers
 	Digest128.Mul((3, 0), (5, 0)) is (15, 0)
-	a0 = a(0) % Lim16
-	a1 = (a(0) / Lim16).Floor
-	a2 = a(1) % Lim16
-	a3 = (a(1) / Lim16).Floor
-	b0 = b(0) % Lim16
-	b1 = (b(0) / Lim16).Floor
-	b2 = b(1) % Lim16
-	b3 = (b(1) / Lim16).Floor
+	a0 = left(0) % Lim16
+	a1 = (left(0) / Lim16).Floor
+	a2 = left(1) % Lim16
+	a3 = (left(1) / Lim16).Floor
+	b0 = right(0) % Lim16
+	b1 = (right(0) / Lim16).Floor
+	b2 = right(1) % Lim16
+	b3 = (right(1) / Lim16).Floor
 	FinishMul(a0 * b0, a0 * b1 + a1 * b0, a0 * b2 + a1 * b1 + a2 * b0, a0 * b3 + a1 * b2 + a2 * b1 + a3 * b0)
 FinishMul(p0 Number, p1 Number, p2 Number, p3 Number) Numbers
 	Digest128.FinishMul(Lim16, 0, 0, 0) is (Lim16, 0)
@@ -95,9 +95,9 @@ FinishMul(p0 Number, p1 Number, p2 Number, p3 Number) Numbers
 	c2 = p2 + (c1 / Lim16).Floor
 	c3 = p3 + (c2 / Lim16).Floor
 	((p0 % Lim16) + (c1 % Lim16) * Lim16, (c2 % Lim16) + (c3 % Lim16) * Lim16)
-Fmix(k Numbers) Numbers
+Fmix(key Numbers) Numbers
 	Digest128.Fmix(Zero) is Zero
-	x1 = Mul(Xor(k, ((k(1) / 2).Floor, 0)), F1)
+	x1 = Mul(Xor(key, ((key(1) / 2).Floor, 0)), F1)
 	x2 = Mul(Xor(x1, ((x1(1) / 2).Floor, 0)), F2)
 	Xor(x2, ((x2(1) / 2).Floor, 0))
 Hex64(pair Numbers) Text
@@ -107,7 +107,20 @@ Hex64(pair Numbers) Text
 		mutable cur = value
 		for 4
 			byte = cur % 256
-			chars.Add(HexDigits.Substring((byte / 16).Floor, 1))
-			chars.Add(HexDigits.Substring(byte % 16, 1))
+			chars.Add(HexDigits((byte / 16).Floor) to Text)
+			chars.Add(HexDigits(byte % 16) to Text)
 			cur = (cur / 256).Floor
 	Text.Combine(chars, "")
+Words(hex Text) Numbers
+	Digest128.Words("") is (0, 0, 0, 0)
+	Digest128.Words("00000001000000020000000300000004") is (1, 2, 3, 4)
+	if hex.Length is not 32
+		return (0, 0, 0, 0)
+	for Range(0, 4)
+		Word(hex, value * 8)
+Word(hexText Text, offset Number) Number
+	Digest128.Word("0000001a", 0) is 26
+	mutable sum = 0
+	for Range(0, 8)
+		sum = sum * 16 + HexDigits.IndexOf(hexText(offset + value) to Text)
+	sum

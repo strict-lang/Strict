@@ -108,7 +108,7 @@ LayoutHashes Dictionary(Text, Text)
 	mutable weights = Dictionary(Text, Number)
 	mutable calls = Dictionary(Text, Text)
 	for types
-		weights(value.Name) = Closures.Wide(EmissionCache.Layout(value))
+		weights(value.Name) = Closures.Wide(EmissionFile.Layout(value))
 		calls(value.Name) = TypeDependencies(value)
 	MapLayoutHashes(Closures.Close(calls, weights))
 MapLayoutHashes(closed Dictionary(Text, Number)) Dictionary(Text, Text)

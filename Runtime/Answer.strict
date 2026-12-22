@@ -33,19 +33,16 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 	Answer(Character, stamps = SampleStamps).Stamped(Time.Now).stamps("./Number.strict") is 5
 	Answer(Character, stamps = SampleStamps).Stamped(0, SampleStamps).stamps("./Number.strict") is 5
 	Answer(Character, stamps = SampleStamps).Stamped(0).stamps("./Number.strict") is -1
-	pruned = DropStamps(UnusedGenerated)
-	mutable stamped = pruned.stamps
-	mutable digested = pruned.digests
-	mutable noted = pruned.mentions
-	mutable signed = pruned.signs
+	base = DropStamps(UnusedGenerated)
+	updated = FrontendStamp.FindChanged(files, started, base.stamps, verified)
+	stamped = FrontendStamp.NextStamps(files, started, base.stamps, verified)
+	digested = FrontendStamp.NextDigests(base.digests, updated)
+	mutable noted = base.mentions
+	mutable signed = base.signs
 	for files
-		stamp = FrontendStamp.KeepStamp(value, started, stamped, verified)
-		if stamp >= Number.NotFound
-			stamped(value) = stamp
-			digested(value) = BinarySources.Digest(value)
 		noted(value) = value is in noted then noted(value) else SourceFiles(".").Mention(value)
 		signed(value) = value is in signed and signed(value) is not "" then signed(value) else Sign(value)
-	Answer(pruned, stamps = stamped, digests = digested, mentions = noted, signs = signed)
+	Answer(base, stamps = stamped, digests = digested, mentions = noted, signs = signed)
 UnusedGenerated Texts
 	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")
 	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
@@ -87,18 +84,16 @@ Keep(current Text) Answer
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
 	Character.Stamped(0).DropStamps(List(Text)).stamps.Length is 2
-	mutable keptStamps = Dictionary(Text, Number)
-	mutable keptDigests = Dictionary(Text, Text)
+	if changed.Length is 0
+		return value
+	keptStamps = FrontendStamp.FilterStamps(stamps, changed)
+	keptDigests = FrontendStamp.FilterDigests(digests, keptStamps)
 	mutable keptMentions = Dictionary(Text, Texts)
 	mutable keptSigns = Dictionary(Text, Text)
-	for changed.Length is 0 then Dictionary(Text, Number) else stamps
-		if Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "") is not in changed
-			keptStamps(value.Key) = value.Value
-			if value.Key is in digests
-				keptDigests(value.Key) = digests(value.Key)
-			keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
-			keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
-	changed.Length is 0 then value else Answer(value, stamps = keptStamps, digests = keptDigests, mentions = keptMentions, signs = keptSigns)
+	for keptStamps
+		keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
+		keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
+	Answer(value, stamps = keptStamps, digests = keptDigests, mentions = keptMentions, signs = keptSigns)
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
@@ -115,7 +110,11 @@ Forget(names Texts, ownOnly = List(Text)) Dictionary(Text, TypeEntry)
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Own").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Passing").Length is 1
 	Answer(0, Dictionary(("Strict/Holder:", Holder))).Forget(List(Text), List(Text) + "Holder").Length is 0
-	Answer(0, Dictionary(("Strict/Carton(Number):", TypeEntry("Strict/Carton(Number)", List(MemberEntry), List(MethodEntry))))).Forget(List(Text), List(Text) + "Carton").Length is 0
+	Answer(0, Dictionary(("Strict/Carton(Number):", TypeEntry(
+		"Strict/Carton(Number)",
+		List(MemberEntry),
+		List(MethodEntry)
+	)))).Forget(List(Text), List(Text) + "Carton").Length is 0
 	if names.Length is 0 and ownOnly.Length is 0
 		return known
 	mutable kept = Dictionary(Text, TypeEntry)
@@ -129,7 +128,9 @@ Changed Texts
 	root = TypeSource.Root
 	prefix = root is "." then "" else RealPath.Key(root) + "/"
 	for stamps
-		if BinarySources.Stamp(value.Key, prefix) is not value.Value or value.Key is not in digests or BinarySources.Digest(value.Key) is not digests(value.Key)
+		if BinarySources.Stamp(value.Key, prefix) is not value.Value or value.Key is not in digests or (
+			BinarySources.Digest(value.Key) is not digests(value.Key)
+		)
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0

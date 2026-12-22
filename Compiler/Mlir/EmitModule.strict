@@ -12,6 +12,7 @@ constant Looped = EmitModule(List(TypeEntry) + TypeEntry("Strict/Looped", List(M
 constant Looping = CallCycles(Looped.Functions, 1)
 constant Pair = EmitModule(Counters.types + TypeEntry("Strict/Other", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop), "Run", List(Text), 2)
 constant NoFunctions = List(EmitFunction)
+constant keysText = "|keys"
 constant Lined = EmitModule(List(TypeEntry) + TypeEntry("Strict/Lined", List(MemberEntry), List(MethodEntry) + EmitLines.Twice), "Twice", "Lined.strict")
 constant Halving = EmitModule(List(TypeEntry) + KernelSamples.Halves + EmitFunction.Shape, "Run")
 constant Scaled = EmitModule(List(TypeEntry) + WgslShader.Scaling, "Scaled")
@@ -42,6 +43,9 @@ constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(Method
 constant functionsText = " functions)"
 constant helpersKey = "|helpersKey"
 constant helpersVal = "|helpersVal"
+constant nestedKey = "|nestedKey"
+constant nestedVal = "|nestedVal"
+constant nodePrefix = "|n|"
 constant helpersJoin = "\n\n"
 Text Text slow
 	Counters.Text.StartsWith("module {")
@@ -62,11 +66,7 @@ Problem(functions List(EmitFunction)) Text slow
 	noRun.Problem(noRun.Functions).StartsWith("unsupported: no Tests method")
 	if functions.First.method.instructions.Length is 0
 		return "unsupported: no " + entryName + " method without parameters in " + types.First.Name
-	clash = Clash
-	clash is "" then NarrowLoop.Problem(functions) else clash
-Clash Text
-	Counters.Clash is "" and Prefixed.Clash is "" and Twins.Clash is ""
-	""
+	NarrowLoop.Problem(functions)
 Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	Counters.Safe(Counters.Functions, List(Numbers) + List(Number)).Length is 1
 	started = Process.Elapsed
@@ -89,44 +89,31 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	before = Process.Elapsed
 	helpers = Helpers(functions, usedTypes, hasUsed)
 	written = emitted + helpers
-	nested = Nested(emitted, helpers, functions.First)
+	nested = Nest(emitted, helpers, functions.First)
 	Phases.Report("Emission / helpers", before)
 	lines + written + nested
-Nested(emitted Texts, helpers Texts, first EmitFunction) Texts
-	Counters.Nested(List(Text), List(Text), Counters.Functions.First).Length is 0
+Nest(emitted Texts, helpers Texts, first EmitFunction) Texts
+	Counters.Nest(List(Text), List(Text), Counters.Functions.First).Length is 0
 	checker = NestedEquality(Equality(first, 0))
-	keys = memory.Call("|keys").Split("\n")
-	if keys.Length is not emitted.Length or keys.Length is 0 or keys.First is ""
+	if memory.Call(keysText).Split("\n").Length is not emitted.Length or memory.Call(keysText) is ""
 		return checker.Functions(emitted + helpers)
-	mutable added = Dictionary(Text, Text)
-	mutable names = List(Mutable(Text))
-	for emitted
-		nkey = "|n|" + keys(index)
-		found = memory.HasCall(nkey) then memory.Call(nkey) else NestedNames(checker, value)
-		if memory.HasCall(nkey) is false
-			added(nkey) = found
-		for found is "" then List(Text) else found.Split(",")
-			if value is not in names
-				names.Add(value)
-	allNames = (names + checker.Names(helpers)).Unique
+	keys = memory.Call(keysText).Split("\n")
+	NestExpand(
+		checker,
+		(checker.AllNames(emitted, keys, memory, nodePrefix) + checker.Names(helpers)).Unique,
+		checker.Missing(emitted, keys, memory, nodePrefix)
+	)
+NestExpand(checker NestedEquality, allNames Texts, added Dictionary(Text, Text)) Texts
 	namesKey = outer.Text.Combine(allNames, ",")
-	if memory.Call("|nestedKey") is namesKey and memory.HasCall("|nestedVal")
+	if memory.Call(nestedKey) is namesKey and memory.HasCall(nestedVal)
 		memory = memory.RememberAll(added)
-		saved = memory.Call("|nestedVal")
-		if Process.Variable("STRICT_CACHE_STATS") is "1"
-			Logger.Log("  [stats] EmitModule.Nested: hit=1 added=" + added.Length + " names=" + allNames.Length)
-		return saved is "" then List(Text) else saved.Split(helpersJoin)
+		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)
 	expanded = checker.Expand(allNames)
-	added("|nestedKey") = namesKey
-	added("|nestedVal") = outer.Text.Combine(expanded, helpersJoin)
-	memory = memory.RememberAll(added)
-	if Process.Variable("STRICT_CACHE_STATS") is "1"
-		Logger.Log("  [stats] EmitModule.Nested: hit=0 added=" + added.Length + " names=" + allNames.Length + " shape=" + (memory.notes.shape is not ""))
+	mutable nextAdded = added
+	nextAdded(nestedKey) = namesKey
+	nextAdded(nestedVal) = outer.Text.Combine(expanded, helpersJoin)
+	memory = memory.RememberAll(nextAdded)
 	expanded
-NestedNames(checker NestedEquality, text Text) Text
-	Counters.NestedNames(NestedEquality(Equality(Counters.Functions.First, 0)), "a") is ""
-	parts = text.IndexOf(NestedEquality.marker) >= 0 then checker.Parts(text) else List(Text)
-	outer.Text.Combine(parts, ",")
 Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
@@ -134,48 +121,26 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	key = Emission(functions, List(Text)).LayoutKey(used)
 	if memory.Call(helpersKey) is key and memory.Call(helpersVal) is not ""
 		return memory.Call(helpersVal).Split(helpersJoin)
-	eq = Equality(functions.First, 0)
-	auto = AutoMethods(functions.First)
-	mutable added = Dictionary(Text, Text)
-	mutable built = List(Mutable(Text))
-	for used
-		lkey = EmissionCache.Layout(value)
-		hkey = "|hl|" + value.Name
-		saved = memory.Call(hkey)
-		prefix = lkey + ":"
-		partText = saved.StartsWith(prefix) then saved.Substring(prefix.Length) else HelperPart(value, eq, auto)
-		if saved.StartsWith(prefix) is false
-			added(hkey) = prefix + partText
-		if partText is not ""
-			for partText.Split(helpersJoin)
-				built.Add(value)
-	if built.Length > 0
-		added(helpersKey) = key
-		added(helpersVal) = outer.Text.Combine(built, helpersJoin)
-	if added.Length > 0
-		memory = memory.RememberAll(added)
-	built
-HelperPart(item TypeEntry, eq Equality, auto AutoMethods) Text
-	Counters.HelperPart(Counters.types.First, Equality(Counters.Functions.First, 0), AutoMethods(Counters.Functions.First)) is ""
-	part = eq.FunctionsOf(List(TypeEntry) + item) + auto.FunctionsOf(List(TypeEntry) + item)
-	part.Length is 0 then "" else outer.Text.Combine(part, helpersJoin)
+	memory = EmissionFile("").CacheHelpers(used, functions.First, memory).Remember(helpersKey, key)
+	saved = memory.Call(helpersVal)
+	saved is "" then List(Text) else saved.Split(helpersJoin)
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, usedTypes = List(TypeEntry), hasUsed = false) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
 	cache = EmissionCache(value, functions, recursive, usedTypes = usedTypes, hasUsed = hasUsed).Hold(texts)
 	memory = cache.module.memory
-	cache.kept
+	cache.Kept
 Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), usedTypes = List(TypeEntry), hasUsed = false) Text slow
 	Counters.Combine(List(Text), Counters.Functions, Counters.Functions).EndsWith("}")
 	Scaled.Text.IndexOf(WgslShader.Marker) < Shaded.Text.IndexOf(WgslShader.Marker)
 	table = countedFiles.Length is 0 then List(Text) else EmitLines.Table(functions, Mains, countedFiles)
 	started = Process.Elapsed
-	cache = EmissionCache(value, functions, List(Text)).HoldDevice(functions)
-	device = cache.kernel
+	mutable cache = EmissionCache(value, functions, List(Text))
+	device = cache.Device(functions)
 	memory = cache.module.memory
 	Phases.Report("Emission / GPU kernels", started)
 	before = Process.Elapsed
 	wired = Wire(counted)
-	main = ProgramEntry(wired.First, Others(wired), entrySymbol).Main
+	main = ProgramEntry(wired.First, wired.Slice(entries, wired.Length - entries), entrySymbol).Main
 	host = outer.Text.Combine(lines + Globals(functions).Lines(usedTypes, hasUsed) + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
@@ -230,10 +195,6 @@ Wire(counted List(EmitFunction)) List(EmitFunction)
 	Pair.Wire(Pair.Functions).Last.body.IsRecursive is false
 	for Range(0, entries.Minimum(counted.Length))
 		EmitFunction(counted(value), body = BodyEmitter(false))
-Others(counted List(EmitFunction)) List(EmitFunction)
-	Pair.Others(Pair.Functions).First.Symbol is "Other_Run_0"
-	for Range(1, entries)
-		counted(value)
 RunMethod(main TypeEntry) MethodEntry
 	Counters.RunMethod(TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry))).instructions.Length is 0
 	for main.methods

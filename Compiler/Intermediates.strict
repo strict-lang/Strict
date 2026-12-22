@@ -64,15 +64,16 @@ Delet(path Text)
 	if File(path).Exists
 		return Error("FileNotDeleted: " + path)
 Replace(executable Text, target Text, isFull = false) Text
-	Swapped.Save((exeExtension, ".old.exe", ".new.exe"), ("a", "b", "built")) is not Error
-	File("obj/output/Swapped.new.pdb").Write("pdb") is not Error
+	Swapped.Save((exeExtension, ".old.exe", ".new.exe"), ("a", "b", "built")) is not Error and File(
+		"obj/output/Swapped.new.pdb"
+	).Write("pdb") is not Error
 	Intermediates.Replace("obj/output/Swapped.exe", "obj/output/Swapped.new.exe") is ""
 	Swapped.Read(exeExtension) is "built"
 	File("obj/output/Swapped.pdb").ReadText is "pdb" and File("obj/output/Swapped.new.pdb").Exists is false
-	Directory.Create("obj/output/Promoted") is not Error
-	Directory.Create("obj/output/Promoted/obj") is not Error
-	File("obj/output/Promoted/strict.new.exe").Write("new") is not Error
-	File("obj/output/Promoted/obj/Strict.sources.pending").Write("7") is not Error
+	Directory.Create("obj/output/Promoted") is not Error and Directory.Create("obj/output/Promoted/obj") is not Error
+	File("obj/output/Promoted/strict.new.exe").Write("new") is not Error and File(
+		"obj/output/Promoted/obj/Strict.sources.pending"
+	).Write("7") is not Error
 	Intermediates.Replace("obj/output/Promoted/strict.exe", "obj/output/Promoted/strict.new.exe").Length > 0
 	BinarySources.Recall("obj/output/Promoted/obj/Strict.sources", "obj/output/Promoted/strict.new.exe") is "7"
 	CodegenStamp.Output.PromoteTarget(executable, target)
@@ -82,9 +83,10 @@ Replace(executable Text, target Text, isFull = false) Text
 	old = Free(executable)
 	File(executable).Rename(old)
 	File(target).Rename(executable)
-	if File(target).Exists is false and File(Path(target).RemoveExtension.text + ".pdb").Exists
-		File(Path(executable).RemoveExtension.text + ".pdb").Delete
-		File(Path(target).RemoveExtension.text + ".pdb").Rename(Path(executable).RemoveExtension.text + ".pdb")
+	constant pdbExtension = ".pdb"
+	if File(target).Exists is false and File(Path(target).RemoveExtension.text + pdbExtension).Exists
+		File(Path(executable).RemoveExtension.text + pdbExtension).Delete
+		File(Path(target).RemoveExtension.text + pdbExtension).Rename(Path(executable).RemoveExtension.text + pdbExtension)
 	CodegenStamp.Output.FinishSwap(executable, target, old)
 	SiblingBaseline(".").Adopt(executable, isFull)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)

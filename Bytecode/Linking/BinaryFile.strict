@@ -132,8 +132,10 @@ IsCurrent(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 		return false
 	stamped = BinarySources(Root(header.names)).Stamped(known)
 	isSame = header.stream(start + 1) is BinarySources.CompilerStamp and header.stream(start) is TypeEntry.FormatVersion
-	isOwn = isSame and stamped.IsListed(source) and stamped.Matches(header.stream, start + 2)
-	isOwn and header.stream.Slice(start + 2 + header.names.Length, 4) is BinarySources.DigestWords(BinarySources.Digest(source))
+	isOwn = isSame and stamped.IsListed(source) and (
+		stamped.stamps is header.stream.Slice(start + 2, header.names.Length)
+	)
+	isOwn and header.stream.Slice(start + 2 + header.names.Length, 4) is Digest128.Words(BinarySources.Digest(source))
 Root(names Texts) Texts
 	Probe.Root(("./Bytecode/Probe.strict", "./Any.strict")) is ("./Bytecode/Probe.strict", "./Any.strict")
 	BinaryFile("C:/s/Bytecode/Probe.strict").Root(Recorded) is ("C:/s/Any.strict", "C:/s/Bytecode/Probe.strict")

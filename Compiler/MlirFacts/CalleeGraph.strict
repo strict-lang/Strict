@@ -82,7 +82,11 @@ Hashes(listed List(EmitFunction)) Numbers
 		HashInstructions(value.method.instructions)
 MethodDigest(method MethodEntry) Text
 	CalleeGraph.MethodDigest(Itemed.method).Length is 32
-	CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Print("Aa"))) is not CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Print("BB")))
+	CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + (
+		InstructionEntry.Print("Aa")
+	))) is not CalleeGraph.MethodDigest(MethodEntry("A", List(MemberEntry), "Strict/Number", List(InstructionEntry) + (
+		InstructionEntry.Print("BB")
+	)))
 	mutable parts = List(Mutable(Text)) + method.Name + method.returnType
 	if method.parameters.Length > 0
 		parts.Add(DescribeMembers(method.parameters))

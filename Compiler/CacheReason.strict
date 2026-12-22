@@ -14,6 +14,8 @@ constant sampleWebCache = NativeCache("build", (samplePath, ".", "web"))
 constant sampleCache = NativeCache("build", (samplePath, "."))
 constant sampleContent = "Run Number\n\t1"
 constant changedContent = "Run Number\n\t2"
+constant numberStrict = "./Number.strict"
+constant morePrefix = " (+"
 Text Text native
 	CacheReason.IsPrepared(sampleContent) and sampleCache.IsCurrent
 	CacheReason.IsPrepared(sampleContent) and File(sampleMd).Write("changed doc") is not Error and sampleCache.IsCurrent
@@ -87,19 +89,19 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 		changedPrefix + samplePath
 	)
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		("./Number.strict", samplePath, sampleFolder + "/Missing.strict"),
+		(numberStrict, samplePath, sampleFolder + "/Missing.strict"),
 		changedPrefix + samplePath
 	) is false
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		("./Number.strict", samplePath),
+		(numberStrict, samplePath),
 		changedPrefix + "*.strict (+1 more)"
 	) is false
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		("./Number.strict", samplePath),
+		(numberStrict, samplePath),
 		changedPrefix + "*.strict"
 	) is false
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).AreFilesCurrent(
-		("./Number.strict", samplePath),
+		(numberStrict, samplePath),
 		changedPrefix + sampleNative
 	) is false
 	if checkExists
@@ -109,15 +111,19 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 	if reason.StartsWith(changedPrefix) is false
 		return false
 	changed = reason.Substring(changedPrefix.Length)
-	if changed.IndexOf(" (+") >= 0 or changed.EndsWith(".strict") is false or File(changed).Exists is false
+	if changed.IndexOf(morePrefix) >= 0 or changed.EndsWith(".strict") is false or File(changed).Exists is false
 		return false
 	isListed = changed is in files or FileCompiler.Normalize(changed) is in files
 	isListed and Mentions(File(changed).ReadLines).Missing(files).Length is 0
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
-	CacheReason.TreeStamp("./Examples/Content/**", List(Text) + "windows") is "" + Directory.ReadModified("./Examples/Content")
-	isPacked = "web" is in rest or "android" is in rest or "ios" is in rest or "windows" is in rest or "linux" is in rest
+	CacheReason.TreeStamp("./Examples/Content/**", List(Text) + "windows") is "" + Directory.ReadModified(
+		"./Examples/Content"
+	)
+	isPacked = "web" is in rest or "android" is in rest or "ios" is in rest or (
+		"windows" is in rest or "linux" is in rest
+	)
 	if path.EndsWith(contentEnding) and isPacked is false
 		return ""
 	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
