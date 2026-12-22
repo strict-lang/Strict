@@ -5,7 +5,7 @@ constant Entries = 1024
 constant pointers = "(!llvm.ptr, !llvm.ptr, i64, "
 constant Kept = ("    %one = arith.constant 1 : i64", "    %kept = llvm.alloca %one x f64 : (i64) -> !llvm.ptr")
 constant Find = "    %found = func.call @strict_reuse_found(%table, %keys, %count, %kept, %state) : " + pointers + "!llvm.ptr, !llvm.ptr) -> i1"
-constant apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
+constant Apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
 constant Hit = ("    %learnMode = arith.constant 0 : i64", "    cf.cond_br %found, ^hit, ^miss", "  ^hit:", "    %reused = llvm.load %kept : !llvm.ptr -> f64")
 constant hitLoaded = ("    %hitMode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64", "    %hitLearning = arith.cmpi eq, %hitMode, %learnMode : i64", "    cf.cond_br %hitLearning, ^sampling, ^reuse")
 constant hitLearning = List(Text) + "  ^sampling:"
@@ -43,7 +43,7 @@ Wrapper Texts
 		return List(Text)
 	symbol = function.Symbol
 	keys = ReuseKeys(function, Reuse(function).IsDetached is false)
-	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + apart
+	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + Apart
 	table = "    %table = llvm.mlir.addressof @u" + symbol + llvmPtr
 	found = Globals + keys.Gate + header + keys.Keys + Kept + table + keys.State + Find + Hits
 	call = " = func.call @" + symbol + keys.Called

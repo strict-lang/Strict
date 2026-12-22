@@ -1,30 +1,48 @@
 has logger
-constant source = "Compiler/Checks/Leaks/LeakPatterns.strict"
+constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict")
 constant logVariable = "STRICT_GC_LOG"
 constant marked = " MB marked"
 constant fullCollection = "Collection: full, "
 constant allowedMegabytes = 1
+constant allowedVisits = 100
+constant visited = " visited"
+constant frameEnd = ", frame end"
+constant keptAtFrameEnd = "Present keeps more than 100 objects alive at a frame end"
 constant probe = CheckLeaks(Logger)
 Run Number
+	mutable leaks = List(Text)
+	for sources
+		leaks = leaks + Measure(value)
+	leaks.Length is 0 then 0 else Error("LeakingPatterns: " + Text.Combine(leaks.Unique, "\n"))
+Measure(source Text) Texts slow
 	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source)
 	if built.exitCode is not 0
-		return Error("LeakPatternsNotBuilt: " + built.Output + built.error)
+		return List(Text) + ("NotBuilt " + source + ": " + built.Output + built.error)
 	Process.ChangeVariable(logVariable, "1")
 	ran = Process.RunTool(Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true)), "")
 	Process.ChangeVariable(logVariable, "")
-	leaks = Leaks(Process.SplitLines(ran.Output + ran.error))
-	isClean = leaks.Length is 0 and ran.exitCode is 0
-	isClean then 0 else Error("LeakingPatterns: " + ran.exitCode + " " + Text.Combine(leaks, "\n"))
+	found = Leaks(Process.SplitLines(ran.Output + ran.error))
+	ran.exitCode is 0 then found else found + ("Exit code " + ran.exitCode + " of " + source)
 Leaks(lines Texts) Texts
 	probe.Leaks((fullCollection + "1 ms, 0" + marked, "Copy grew 0")).Length is 0
 	probe.Leaks((fullCollection + "1 ms, 9" + marked, "Copy grew 0")) is ("Copy grew 0 with 9 MB live")
+	probe.Leaks(("Collection: young, 1 ms" + frameEnd, "  3 small objects, 5003" + visited)) is (keptAtFrameEnd)
 	mutable live = 0
 	for lines
 		if value.StartsWith(fullCollection)
 			live = Live(value)
+		else if index > 0 and lines(index - 1).EndsWith(frameEnd) and CountVisits(value) > allowedVisits
+			keptAtFrameEnd
 		else if value.IndexOf(" grew ") > 0 and live > allowedMegabytes
 			value + " with " + live + " MB live"
 Live(line Text) Number
 	probe.Live(fullCollection + "0.5 ms, 12" + marked + ", 51 MB heap") is 12
 	start = line.IndexOf(", ", fullCollection.Length) + 2
 	line.Substring(start, line.IndexOf(marked) - start) to Number
+CountVisits(line Text) Number
+	probe.CountVisits("  3 small objects made since the last collection, 5003" + visited) is 5003
+	probe.CountVisits("Copy grew 0") is 0
+	if line.EndsWith(visited) is false
+		return 0
+	start = line.LastIndexOf(", ") + 2
+	line.Substring(start, line.Length - start - visited.Length) to Number

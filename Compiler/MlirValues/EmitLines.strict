@@ -1,6 +1,10 @@
 has function EmitFunction
 has mainNames Texts
 has mainFiles Texts
+constant framedName = "Frame"
+constant closing = "  }"
+constant funcPrivate = "  func.func private @"
+constant frameEnded = "    func.call @strict_frame_ended() : () -> ()"
 constant sevenLoaded = InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 1, 7), 2)
 constant eightReturned = (sevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 2), InstructionEntry(InstructionType.Return, List(Text), List(Number) + 0, 3))
 constant Twice = MethodEntry("Twice", List(MemberEntry), "Strict/Number", eightReturned)
@@ -69,13 +73,29 @@ End Texts
 	EmitLines(Lined).End is List(Text) + Stop
 	Stop.IndexOf("@strict_line_leave(%linetable, %linestate)") > 0
 	EmitLines(Unlined).End.Length is 0
-	EmitLines(Checks.Presenting).End is ("    func.call @strict_frame_ended() : () -> ()")
-	(function.IsCounted then List(Text) + Stop else List(Text)) + Framed
-Framed Texts
-	EmitLines(Checks.Presenting).Framed is ("    func.call @strict_frame_ended() : () -> ()")
-	EmitLines(Unlined).Framed.Length is 0
-	isFramed = function.type.IsRealtime and function.method.Name is "Present"
-	isFramed then List(Text) + "    func.call @strict_frame_ended() : () -> ()" else List(Text)
+	EmitLines(Checks.Presenting).End.Length is 0
+	function.IsCounted then List(Text) + Stop else List(Text)
+IsFramed Boolean
+	EmitLines(Checks.Presenting).IsFramed and EmitLines(Unlined).IsFramed is false
+	function.type.IsRealtime and function.method.Name is "Present"
+Header(signed Text) Text
+	EmitLines(Unlined).Header("() -> f64").EndsWith("() -> f64" + ReuseLines.Linkage)
+	EmitLines(Checks.Presenting).Header("(%p0: f64) -> f64").EndsWith(framedName + "(%p0: f64) -> f64" + ReuseLines.Apart)
+	funcPrivate + function.Symbol + (IsFramed then framedName + signed + ReuseLines.Apart else signed + ReuseLines.Linkage)
+Wrapper(signed Text) Texts
+	EmitLines(Unlined).Wrapper("() -> f64").Length is 0
+	EmitLines(Checks.Presenting).Wrapper("(%p0: f64) -> f64")(2) is frameEnded
+	EmitLines(Checks.Presenting).Wrapper("(%p0: f64) -> f64")(1).EndsWith(framedName + "(%p0) : (f64) -> f64")
+	if IsFramed is false
+		return List(Text)
+	mutable names = List(Mutable(Text))
+	mutable types = List(Mutable(Text))
+	for function.Parameters
+		names.Add("%p" + index)
+		types.Add("f64")
+	called = "    %framed = func.call @" + function.Symbol + framedName + "(" + Text.Combine(names, ", ") + ") : ("
+	header = funcPrivate + function.Symbol + signed + ReuseLines.Linkage
+	(header, called + Text.Combine(types, ", ") + ") -> f64", frameEnded, "    return %framed : f64", closing)
 Placed Texts slow
 	EmitLines(Lined).Placed is ("Shape.strict:2", "Shape.strict:3")
 	EmitLines(Lined, "Strict/Shape", "Examples/Shape.strict").Placed.First is "Examples/Shape.strict:2"
@@ -128,7 +148,7 @@ Table(functions List(EmitFunction), mains List(TypeEntry), files Texts) Texts sl
 	for places
 		lines = lines + EmitLines(functions.First).NamePlace(value, index)
 		printer = printer + EmitPrint(index)
-	lines + printer + ("    return", "  }")
+	lines + printer + ("    return", closing)
 Names(types List(TypeEntry)) Texts
 	EmitLines.Names(List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))) is ("Strict/A")
 	for types

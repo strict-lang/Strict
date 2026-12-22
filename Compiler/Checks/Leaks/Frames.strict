@@ -1,0 +1,7 @@
+has logger
+constant frames = 2000
+Run
+	mutable ticker = Ticker(0, 0)
+	for frames
+		ticker = ticker.Present
+	logger.Log("frames " + ticker.frame + ", total " + ticker.total)

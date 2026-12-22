@@ -4,6 +4,7 @@ constant wired = EmitBody(SerialFill.Texting.function)
 constant instance = "%instance"
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
+	EmitBody(Checks.Presenting).Text.EndsWith("    return %framed : f64\n  }")
 	EmitBody(BodyWiring.Wire(TensorEmission.Attending.function)).Text.IndexOf(
 		TensorEmission.Attending.Marker("Attention")) > 0
 	if function.IsForeign
@@ -12,10 +13,10 @@ Text Text
 	for function.Parameters
 		signature.Add("%p" + index + ": f64")
 	signed = "(" + outer.Text.Combine(signature, ", ") + ") -> f64"
-	header = "  func.func private @" + function.Symbol + signed + " attributes {llvm.linkage = #llvm.linkage<internal>} {"
+	header = EmitLines(function).Header(signed)
 	handed = HandedArguments(function, 0).Slots
 	body = BodyLines(SerialCall(function, -1).Hidden, EmitLines(function), handed.Length > 0)
-	outlined = ParallelEmit(function, 0).Outlined + Cached(function).Wrapper
+	outlined = ParallelEmit(function, 0).Outlined + Cached(function).Wrapper + EmitLines(function).Wrapper(signed)
 	lines = List(Text) + header + AllSlots(handed) + TensorEmission(function).Prologue + body + "  }" + outlined
 	outer.Text.Combine(lines, "\n")
 Slots Texts

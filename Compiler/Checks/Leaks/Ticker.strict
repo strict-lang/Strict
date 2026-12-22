@@ -1,0 +1,12 @@
+has Realtime
+has frame Number
+has total Number
+constant RowLength = 2500
+constant sample = Tile("Play", (10, 20, 240, 60), "PLAY")
+Present Ticker
+	Ticker(0, 0).Present.total is RowLength
+	Ticker(frame + 1, total + Row(frame).Length)
+Row(at Number) List(Tile)
+	Ticker(4, 0).Row(1)(2).box is (2, 1, 3, 4)
+	for RowLength
+		Tile(sample, box = (index, at, 3, frame))

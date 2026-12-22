@@ -62,7 +62,7 @@ Temp(suffix Text) Text
 	"%t" + position + suffix
 Leave(entry InstructionEntry) Texts
 	Statements(Copy.function, 2).Leave(InstructionEntry.Return(0)).Last is "    return %t2 : f64"
-	Text.Combine(Statements(Checks.Presenting, 2).Leave(InstructionEntry.Return(0))).IndexOf("frame_ended") > 0
+	Text.Combine(Statements(Checks.Presenting, 2).Leave(InstructionEntry.Return(0))).IndexOf("frame_ended") < 0
 	Text.Combine(Statements(Dying.Dropping.function, 10).Leave(Dying.Dropped)).IndexOf("rc_dead(%t10d0") > 0
 	Copy.Leave(InstructionEntry.Return(1)) is Returning
 	kept = ChangeMap(function, position).Keep(false)
@@ -70,7 +70,7 @@ Leave(entry InstructionEntry) Texts
 		return kept + PlaceSpans(function).EmitReturn(position)
 	dying = Dying(function, position).EmitReturn(entry) + HandGiving(function, position).Released
 	loaded = (List(Text) + function.Load(Temp(""), "%r" + entry.payload(0))) + dying
-	kept + loaded + EmitLines(function).Framed + ("    return " + Temp("") + IrText.OfF64)
+	kept + loaded + ("    return " + Temp("") + IrText.OfF64)
 Jump(entry InstructionEntry) Texts
 	Copy.Jump(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)).Last is "    cf.cond_br %t0, ^bb1, ^bb3"
 	isChecked = entry.kind is InstructionType.CheckError

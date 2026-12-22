@@ -11521,6 +11521,17 @@
   // the Presented of a Realtime type returns (MlirLines.End): from the first frame on collections wait for the end of
   // a frame unless it allocated more than the frame budget (strict_gc_due), what the frames left behind is freed at
   // the first frame end 19 times as long after the last one as it took (frame end collections take at most 5 %)
+  // zeroes the stack below the caller: the frames of a frame end collection reuse the memory the frame just left,
+  // a pointer still lying there would keep what the frame made alive and young
+  func.func private @strict_stack_scrub() attributes {llvm.passthrough = ["noinline"]} {
+    %one = arith.constant 1 : i64
+    %area = llvm.alloca %one x !llvm.array<32768 x i8> : (i64) -> !llvm.ptr
+    %zero = arith.constant 0 : i8
+    %length = arith.constant 32768 : i64
+    %isVolatile = arith.constant true
+    llvm.call_intrinsic "llvm.memset.p0.i64"(%area, %zero, %length, %isVolatile) : (!llvm.ptr, i8, i64, i1) -> ()
+    return
+  }
   func.func private @strict_frame_ended() {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -11552,6 +11563,7 @@
     %quarter = arith.shrui %kept, %two : i64
     %replaced = arith.cmpi ugt, %promoted, %quarter : i64
     %full = arith.ori %due, %replaced : i1
+    func.call @strict_stack_scrub() : () -> ()
     func.call @strict_gc_run(%full) : (i1) -> ()
     llvm.store %none, %endingSlot : i64, !llvm.ptr
     %ended = func.call @strict_clock() : () -> f64
