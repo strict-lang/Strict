@@ -170,7 +170,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
-	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	base = isSameSet or (
+		seedSignatures.Length > 0 and seedTypes.Length is seedSignatures.Length + 1
+	) then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 	seeded = Execute(base, known = LinkCache(root).At(
 		files, checked.stamps, known, isSameSet or AnswerCache.IsSameStamps(sourceStamps, indexed, true)
 	), sourceStamps = indexed)

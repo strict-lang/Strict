@@ -230,4 +230,16 @@ Repeating(earlier List(LinkRound)) LinkRound
 	if cycle.Length is 0
 		return value
 	widened = (targeted.First + cycle).Unique
-	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))
+	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))
+Refreshed List(TypeEntry)
+	Single.Refreshed is Single.entries
+	mutable result = List(Mutable(TypeEntry)) + entries.First
+	for signatures
+		if value is in linker.Known
+			result.Add(linker.Known(value))
+		else
+			parsed = Signature(value)
+			result.Add(
+				parsed.Type is in linker.covered then LinkSeed(linker).Entry(parsed.Type, parsed.Names) else entries(index + 1)
+			)
+	result

@@ -51,7 +51,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	)
 	mutable folder = NativeFolder(Folder(isClean), answer = answer)
 	isCollected = isCounting or Directory.Exists(path)
-	answer = isCollected then answer else folder.TestFolder(path, root, sources, isProgram is false)
+	answer = isCollected then answer else folder.TestFolder(path, root, sources, isProgram is false, cached)
 	if isCollected is false and answer.Types.Length is 0
 		return Error(noTypesCompiled)
 	compiled = NativeFolder(folder, gated = answer.Types).Module(
@@ -66,7 +66,10 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	module = EmitModule(
 		compiled,
 		Cached = target + emittedExtension,
-		memory = EmissionMemory(cached.Recalled(target + emittedExtension), inlined = compiled.memory.inlined)
+		memory = EmissionMemory(
+			cached.Recalled(target + emittedExtension),
+			inlined = InlinedMemory(compiled.memory.inlined, Linked = answer.Types, Signatures = answer.signatures)
+		)
 	)
 	if module.types.Length is 0
 		return Error(noTypesCompiled)

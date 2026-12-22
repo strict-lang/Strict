@@ -78,6 +78,10 @@ Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	needMap = linker.packages.Length is 0 and linker.main.typeNames.Length > 0
 	mapped = needMap then MethodGroups.Packages(linker.main.typeNames) else linker.packages
 	seeded = hasKnown or needMap then Linker(linker, covered = covered, packages = mapped) else linker
+	if (seeded.Known.Length > 0 or seeded.vault.Keys.Length > 0) and (
+		signatures.Length > 0 and entries.Length is signatures.Length + 1
+	)
+		return LinkRound(seeded, LinkRound(seeded, entries, signatures).Refreshed, signatures)
 	isSingle = (seeded.Known.Length > 0 or seeded.vault.Keys.Length > 0) and entries.Length is 1 and signatures.Length is 0
 	isSingle then LinkSeed(seeded).Round(entries.First) else LinkRound(seeded, entries, signatures)
 Round(entry TypeEntry) LinkRound

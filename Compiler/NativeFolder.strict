@@ -46,18 +46,20 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 		platform,
 		memory = EmissionMemory(memory, inlined = profile.inlined)
 	)
-TestFolder(path Text, root Text, sources Texts, withTests = true) Answer
+TestFolder(path Text, root Text, sources Texts, withTests = true, memory = EmissionMemory.Empty) Answer
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)).Types is Greeting
 	if gated.Length > 0
 		return Answer(answer, Types = gated)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Answer.Empty, Types = Execute(selection).Load(path, root, withTests, sources, isChecked))
+	seedTypes = answer.Types.Length > 0 then answer.Types else memory.inlined.Linked
+	seedSignatures = answer.signatures.Length > 0 then answer.signatures else memory.inlined.Signatures
 	execute = Execute(
 		selection,
 		known = answer.known,
 		inferred = answer.inferred,
-		seedTypes = answer.Types,
-		seedSignatures = answer.signatures,
+		seedTypes = seedTypes,
+		seedSignatures = seedSignatures,
 		sourceStamps = answer.stamps,
 		trial = answer.trial,
 		isPrechecked = isChecked
