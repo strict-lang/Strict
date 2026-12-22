@@ -7,6 +7,15 @@ Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
 	variables.Replace("	", "") is "" then "" else "e" + HashCode(variables).number.Absolute
+Tester ServerFamily
+	ServerFamily("\t8\t\t1\tx").Tester.variables is "0_test\t8\t\t\tx"
+	ServerFamily("4\t\t\t\t").Tester.variables is "4_test\t\t\t\t"
+	ServerFamily("").Tester.variables is ""
+	fields = variables.Split("\t")
+	if fields.Length < 4
+		return value
+	slot = (fields(0) is "" then "0" else fields(0)) + "_test"
+	ServerFamily(Text.Combine((slot, fields(1), fields(2), "") + fields.Slice(4, fields.Length - 4), "\t"))
 Server(root Text, slot Number) Resident
 	ServerFamily("").Server("obj/output", 0).Stamped is "obj/output/obj/strict.server"
 	ServerFamily("").Server("obj/output", 2).Stamped is "obj/output/obj/strict.server2"
