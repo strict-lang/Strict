@@ -8,13 +8,12 @@ constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant failed = "build failed "
 constant sameTime = RandomEdits.SameTime
 constant powershell = "powershell"
-constant iconMark = TestIcon.Mark
 constant variables = (serverVar, slotVar, freshVar, symbolsVar)
 constant probe = CheckIncremental(Logger)
 constant panelFile = "Ui/Panel.strict"
 constant scoreFile = "Logic/Score.strict"
 constant mainFile = "Main.strict"
-constant commands = ("build Main.strict", "test Use.strict unit", "check .")
+constant commands = ("build Main.strict", "test Use.strict unit", "check .", "build Games/A/Main.strict")
 constant exited = "exit "
 constant lineMark = ":line "
 constant succeeded = exited + "0: "
@@ -83,7 +82,7 @@ constant Bridged = (
 	("!Bridge_Points", bridgeFile, "-")
 )
 constant Symbols = (("s", mainFile, "has logger\nRun\n\tlogger.Log(\"s\")"), ("s\nsymbols", "=" + symbolsVar, "1"))
-constant Icons = (("i\nicon", "Main.ico", iconMark + "90", mainFile, "has logger\nRun\n\tlogger.Log(\"i\")"), ("i\nicon", "Main.ico", iconMark + "165"))
+constant Icons = (("i\nicon", "Main.ico", TestIcon.Mark + "90", mainFile, "has logger\nRun\n\tlogger.Log(\"i\")"), ("i\nicon", "Main.ico", TestIcon.Mark + "165"))
 constant twin = "has real Number\nhas imaginary Number\nSquared Twin\n\tTwin(real * real - imaginary * imaginary, 2 * real * imaginary)"
 constant Lanes = (
 	("5", "Twin.strict", twin, mainFile, "has logger\nRun\n\tlogger.Log(Twin(3, 2).Squared.real)"),
@@ -94,8 +93,17 @@ constant Tested = (
 	("?1", "Score.strict", "Points Number\n\t9"),
 	("#2", "Score.strict", "Points Text\n\t\"9\"")
 )
-constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested)
-constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested")
+constant hud = "Label Text\n\t\"L1\""
+constant Shared = (
+	("%L1", "Ui/Hud.strict", hud, "Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)"),
+	("%L2", "Ui/Hud.strict", hud.Replace("L1", "L2")),
+	("%A1", "Games/A/Hud.strict", hud.Replace("L1", "A1")),
+	("%L2", "Games/A/Hud.strict", "-"),
+	("%B1", "Games/B/Hud.strict", hud.Replace("L1", "B1")),
+	("%L2", "Games/B/Hud.strict", "-")
+)
+constant Scenarios = (Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared)
+constant names = ("Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared")
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
@@ -154,8 +162,8 @@ Edit(path Text, content Text) slow
 	ignore(Directory.Create(Path(path).PathOnly.text))
 	if content is "-"
 		File(path).Delete
-	else if content.StartsWith(iconMark)
-		File(path).Write(TestIcon.Of(content.Substring(iconMark.Length) to Number))
+	else if content.StartsWith(TestIcon.Mark)
+		File(path).Write(TestIcon.Of(content.Substring(TestIcon.Mark.Length) to Number))
 	else if content.StartsWith(sameTime)
 		KeepTime(path, content.Substring(sameTime.Length))
 	else
@@ -191,22 +199,25 @@ Fits(outcome Text, expected Text) Boolean
 		return expected is "*" or outcome.StartsWith(succeeded)
 	if expected.StartsWith("!")
 		return outcome.StartsWith(failed) and outcome.IndexOf(expected.Substring(1)) >= 0
-	isBuild = Command(expected) is commands(0)
-	isBuild then outcome is succeeded + expected + "\n" else outcome is exited + expected.Substring(1)
+	command = Command(expected)
+	shown = command is commands(3) then expected.Substring(1) else expected
+	isBuild = command.EndsWith(RunnerText.StrictExtension)
+	isBuild then outcome is succeeded + shown + "\n" else outcome is exited + expected.Substring(1)
 Command(expected Text) Text
 	probe.Command("?1") is commands(1) and probe.Command("#0") is commands(2) and probe.Command("8") is commands(0)
-	commands("?#".IndexOf(expected(0)) + 1)
+	probe.Command("%L1") is commands(3)
+	commands("?#%".IndexOf(expected(0)) + 1)
 Build(folder Text, server Text, cutoff Text, command Text) ProcessResult slow
 	Directory.Change(folder)
 	Process.ChangeVariable(serverVar, server)
 	Process.ChangeVariable(freshVar, cutoff)
 	Process.RunTool(tool, command)
 Outcome(folder Text, built ProcessResult, command Text) Text slow
-	if command is not commands(0)
+	if command.EndsWith(RunnerText.StrictExtension) is false
 		return exited + built.exitCode
 	if built.exitCode is not 0
 		return failed + built.exitCode + ": " + Issues(built.Output + built.error, folder)
-	exe = folder + "/Main" + exeExt
+	exe = folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt)
 	if File(exe).Exists is false
 		return "no " + exe
 	Directory.Change(folder)

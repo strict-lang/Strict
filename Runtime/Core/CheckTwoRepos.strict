@@ -11,6 +11,7 @@ constant badSwap = ("has number", "Go Number", "	CheckSwap(1).Go is 2", "	number
 constant firstAmount = 11
 constant secondAmount = 22
 constant editedAmount = 99
+constant otherAmount = 33
 constant oldStamp = 101
 constant newStamp = 202
 constant deleteTries = 30
@@ -35,6 +36,7 @@ Run Number
 CheckAll slow
 	Reset
 	CheckSameNamedFolders
+	CheckServedElsewhere
 	CheckReplacedExecutable
 	AwaitDeleted(binOld)
 	Directory.Delete(Root)
@@ -58,6 +60,25 @@ CheckSameNamedFolders slow
 	File(RepoOne + coreSharedStrict).Write(edited)
 	CheckTests.CheckFail(InRepo(RepoOne, testAppClientStrict), RunnerText.OneFailed, "RepoOneEdited")
 	CheckTests.CheckPass(InRepo(RepoTwo, testAppClientStrict), RunnerText.AllPassed, "RepoTwoIsolated")
+CheckServedElsewhere slow
+	before = Snapshot(RepoOne)
+	SeedRepo(RepoTwo, onlyTwo, onlyOne, otherAmount)
+	File(RepoTwo + "/App/Main.strict").Write(("has logger", "Run", "	logger.Log(Shared(0)." + onlyTwo + ")"))
+	CheckTests.CheckPass(InRepo(RepoTwo, "build App/Main.strict"), "Main.exe built", "RepoTwoBuilt")
+	written = (Snapshot(RepoOne) - before) + Strays
+	if written.Length > 0
+		return Error("WrittenIntoOtherRepository: " + Text.Combine(written))
+Snapshot(folder Text) Texts slow
+	mutable files = List(Text)
+	for Directory.Files(folder, "*")
+		files = files + (value + " " + File(value).Modified)
+	for Directory.Directories(folder)
+		files = files + Snapshot(value)
+	files
+Strays Texts slow
+	for ("App", "Core", "obj/App", "obj/Core", "obj/Main.strictbinary", "obj/Shared.strictbinary")
+		if File(value).Exists or Directory.Exists(value)
+			value
 SeedRepo(repo Text, own Text, other Text, amount Number) slow
 	shared = repo + coreSharedStrict
 	File(shared).Write((hasNumber, own + " Number", "	Shared(0)." + own + " is " + amount, "	number + " + amount))
