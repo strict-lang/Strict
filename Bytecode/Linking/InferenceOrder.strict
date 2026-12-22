@@ -16,7 +16,7 @@ Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Te
 	isReordered = chosen.Length is files.Length and -1 is not in Positions(chosen, files)
 	if chosen.Length < InferenceDisk.MinimumFiles or isReordered is false
 		return InferenceDisk(root).Load(chosen, stamped)
-	Recall(chosen, files, inference, BinarySources(chosen).Stamped(stamped).stamps)
+	Recall(chosen, files, inference, BinarySources(chosen).Read(stamped))
 Recall(chosen Texts, files Texts, inference TypeInference, stamps Numbers) TypeInference slow
 	Sample.Recall(Swapped, Trials, inferred, (0, 0, 0)) is ResolveCheck.Inference(Swapped)
 	disk = InferenceDisk(root)
