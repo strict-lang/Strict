@@ -99,7 +99,9 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 		Directory.Change(folder)
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
-	kept = isCode is false and arguments.Length > 0 and arguments(0) is in (build, test) then last.Keep(folder) else last
+	kept = isCode is false and arguments.Length > 0 and arguments(0) is in (build, test) then last.Keep(
+		folder, arguments(0) is build
+	) else last
 	answer = Log(CommandLimit(arguments).Armed, Answer(kept, pending = PendingStore.Served))
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")

@@ -33,3 +33,51 @@ constant FirstUse = (
 	("1", main, logged + "1)"),
 	("8", "Extra.strict", "Value Number\n\t7", main, logged + "1 + Extra.Value)")
 )
+constant SteadyBody = (
+	(
+		"4!?",
+		"A.strict", first,
+		"B.strict", "Twice(number Number) Text\n\t(A.Value(number) to Text) + \"!\"",
+		"C.strict", "Shown(number Number) Text\n\tB.Twice(number) + \"?\"",
+		main, logged + "C.Shown(3))"
+	),
+	("5!?", "A.strict", "Value(number Number) Number\n\tnumber + 2"),
+	("6!?", "A.strict", "Value(number Number) Number\n\tnumber + 3")
+)
+constant BodyThenSig = (
+	(
+		"4!?",
+		"A.strict", first,
+		"B.strict", "Twice(number Number) Text\n\t(A.Value(number) to Text) + \"!\"",
+		"C.strict", "Shown(number Number) Text\n\tB.Twice(number) + \"?\"",
+		main, logged + "C.Shown(3))"
+	),
+	("5!?", "A.strict", "Value(number Number) Number\n\tnumber + 2"),
+	("6!?", "A.strict", "Value(number Number) Number\n\tnumber + 3"),
+	("6x!?", "A.strict", "Value(number Number) Text\n\t((number + 3) to Text) + \"x\""),
+	("4!?", "A.strict", first)
+)
+constant CoveredBody = (
+	(
+		"101",
+		"A.strict", "Value Number\n\t101",
+		"B.strict", "Get Number\n\t1",
+		"C.strict", "Get Number\n\t2",
+		"D.strict", "Get Number\n\t3",
+		"E.strict", "Get Number\n\t4",
+		"F.strict", "Get Number\n\t5",
+		"G.strict", "Get Number\n\t6",
+		"H.strict", "Get Number\n\t7",
+		"I.strict", "Get Number\n\t8",
+		"J.strict", "Get Number\n\t9",
+		"K.strict", "Get Number\n\t10",
+		"L.strict", "Get Number\n\t11",
+		"M.strict", "Get Number\n\t12",
+		"N.strict", "Get Number\n\t13",
+		"O.strict", "Get Number\n\t14",
+		"P.strict", "Get Number\n\t15",
+		main, logged + "A.Value)"
+	),
+	("202", "A.strict", "Value Number\n\t202"),
+	("303", "A.strict", "Value Number\n\t303")
+)

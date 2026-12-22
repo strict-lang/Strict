@@ -73,17 +73,21 @@ constant floorSeed = LinkSeed(
 Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
 	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2
-	hasKnown = linker.covered.Length is 0 and (linker.Known.Length > 0 or linker.vault.Keys.Length > 0)
+	canRefresh = ((signatures - linker.Known).Length is 0 or linker.vault.Keys.Length > 0) and (
+		signatures.Length > 0 and entries.Length is signatures.Length + 1
+	)
+	hasKnown = canRefresh or linker.covered.Length is 0 and (linker.Known.Length > 0 or linker.vault.Keys.Length > 0)
 	covered = hasKnown then LinkFresh.CoveredByType(linker.Known, linker.vault.Keys) else linker.covered
 	needMap = linker.packages.Length is 0 and linker.main.typeNames.Length > 0
 	mapped = needMap then MethodGroups.Packages(linker.main.typeNames) else linker.packages
 	seeded = hasKnown or needMap then Linker(linker, covered = covered, packages = mapped) else linker
-	if (seeded.Known.Length > 0 or seeded.vault.Keys.Length > 0) and (
-		signatures.Length > 0 and entries.Length is signatures.Length + 1
-	)
+	if canRefresh
 		return LinkRound(seeded, LinkRound(seeded, entries, signatures).Refreshed, signatures)
 	isSingle = (seeded.Known.Length > 0 or seeded.vault.Keys.Length > 0) and entries.Length is 1 and signatures.Length is 0
-	isSingle then LinkSeed(seeded).Round(entries.First) else LinkRound(seeded, entries, signatures)
+	isSeeded = signatures.Length > 0 and entries.Length is signatures.Length + 1
+	isSingle then LinkSeed(seeded).Round(entries.First) else LinkRound(
+		seeded, isSeeded then List(TypeEntry) + entries.First else entries, isSeeded then List(Text) else signatures
+	)
 Round(entry TypeEntry) LinkRound
 	Sample.Round(Linker.Go).entries.Length is 1
 	Sample.Round(Called).entries.Length is 2

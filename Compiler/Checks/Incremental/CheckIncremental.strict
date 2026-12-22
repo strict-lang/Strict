@@ -129,12 +129,12 @@ constant Hashes = (
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
 	Inlined.Chained, Inlined.Laned, Inlined.Called, Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
-	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped
+	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Stopped.Parted, Stopped.Interrupted, Stopped.Swapped
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse", "Parted", "Interrupted",
-	"Swapped"
+	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
+	"CoveredBody", "Parted", "Interrupted", "Swapped"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false

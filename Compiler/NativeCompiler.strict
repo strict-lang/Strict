@@ -87,7 +87,12 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if finalCode is not 0
 		return finalCode
 	cached = builder.cached
-	answer = Answer(builder.answer, pending = gate.pending)
+	answer = Answer(
+		builder.answer,
+		known = isClean then builder.answer.known else gate.known,
+		signatures = isClean then builder.answer.signatures else gate.signatures,
+		pending = gate.pending
+	)
 	delivered = builder.delivered.Replace(runningTests.target, exe)
 	finalCode
 RunGate(rest Texts, sources Texts, isClean Boolean) Answer

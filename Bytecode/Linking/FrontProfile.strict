@@ -42,7 +42,9 @@ Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
 Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false) LinkRound
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)
-	isSame = isRepeated and seeded.Length > 1 and IsRepeated(entry, types.First)
+	isSame = isRepeated and seeded.Length > 1 and (signatures - linker.Known).Length is 0 and IsRepeated(
+		entry, types.First
+	)
 	signed = seeded.Length > 1 then signatures else List(Text)
 	linked = isSame then LinkRound(linker, seeded, signatures) else linker.Link(seeded, signed)
 	Phases.Report("Linking " + linked.entries.Length + " dependency types", started)

@@ -54,17 +54,22 @@ Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh(".").Length is 1
 	changed = Changed
 	current is not folder then Dictionary(Text, TypeEntry) else Forget((changed + Spread(Head(changed))).Unique)
-Keep(current Text) Answer
+Keep(current Text, keepTypes = false) Answer
 	Character.Keep("elsewhere").Types.Length is 0
 	Answer(Character, stamps = SampleStamps).Keep("elsewhere").stamps.Length is 0
 	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
 	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
+	Answer(
+		Character.Stamped(0), Types = Pair, signatures = List(Text) + "A:"
+	).Keep(".", true).Types.Length is 2
 	isSameFolder = folder is current or folder.StartsWith(folder.Length > current.Length then current + "|" else current)
 	changed = isSameFolder then Changed else List(Text)
 	spread = isSameFolder and changed.Length > 0 then Spread(Head(changed)).Unique else List(Text)
 	fresh = isSameFolder is false then Dictionary(Text, TypeEntry) else Forget(spread, changed - spread)
 	same = isSameFolder and fresh.Length is known.Length and IsReused((changed + spread).Unique)
-	kept = same then Types else List(TypeEntry)
+	kept = same or keepTypes and isSameFolder and (
+		signatures.Length > 0 and Types.Length is signatures.Length + 1
+	) then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
 	base = changed.Length > 0 then DropStamps(changed) else own
 	keptInferred = spread.Length > 0 then InferenceCache.None else base.inferred
@@ -74,7 +79,7 @@ Keep(current Text) Answer
 		known = fresh,
 		Types = kept,
 		inferred = keptInferred,
-		signatures = same then signatures else List(Text),
+		signatures = kept.Length > 0 then signatures else List(Text),
 		trial = keptTrial
 	)
 DropStamps(changed Texts) Answer
