@@ -17,8 +17,9 @@ IsUnchanged Boolean
 		)
 			return false
 	true
-Save slow
-	PendingStore.Empty.Save is not Error
+Save PendingStore slow
+	PendingStore.Empty.Save is PendingStore.Empty
 	if IsEmpty is false and IsUnchanged
 		Baseline(Mutants(file.source)).Mark(linked.entries)
 		Execute("Go").Store(file, stamped, linked, times)
+	Empty
