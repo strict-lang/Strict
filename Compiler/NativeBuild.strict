@@ -149,7 +149,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	if Path(base).FileName.text is "Strict.stage3"
 		return File(base + mlirExtension).Write(mlir) is not Error
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
-	isCross is false and LinkStamp(base, tools).IsCurrent(mlir)
+	isCross is false and tools.isFull is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain.OnWindows).StartsWith(brokenFailure)
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
