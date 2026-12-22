@@ -1,0 +1,37 @@
+has logger
+has target Text
+has command = ""
+constant Again = BuildLock(logger, "obj/output/Again.strict", "build obj/output/Again.strict")
+Path Text
+	BuildLock(logger, "Examples/Sum.strict").Path is "./Examples/obj/Sum.strict.lock"
+	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable("STRICT_STAGE")) + ".lock"
+	Directory.Create(Path(path).PathOnly.text)
+	path
+IsTaken Boolean slow
+	lock = File(Path)
+	if lock.IsLocked
+		return IsClaimed
+	logger.Log("Waiting for the other build of " + target + Holder)
+	started = Process.Elapsed
+	for as long as Process.Elapsed - started < Strict.BuildWait
+		Process.Wait(0.1)
+		if lock.IsLocked
+			return IsClaimed
+	logger.Log("The other build of " + target + " did not finish within " + Strict.BuildWait + " seconds")
+	false
+IsClaimed Boolean
+	ignore(File(Owner).Write(command + ", process " + Process.Id))
+	true
+Holder Text
+	Again.IsTaken and Again.Holder.StartsWith(": build obj/output/Again.strict, process ") and Again.IsFreed
+	owner = File(Owner)
+	held = owner.Exists then owner.ReadText else ""
+	held is "" then "" else ": " + held + ", started " + (Time.Now - owner.Modified).Floor + " s ago"
+Owner Text
+	Again.Owner.EndsWith("Again.strict.lock.owner")
+	Path + ".owner"
+IsFreed Boolean
+	Again.IsTaken and Again.IsFreed and Again.IsTaken and Again.IsFreed
+	File(Owner).Delete
+	File(Path).Delete
+	File(Path).Exists is false

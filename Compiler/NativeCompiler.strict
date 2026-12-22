@@ -29,7 +29,8 @@ constant strictStage = "STRICT_STAGE"
 RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	cached = emission
 	rest = arguments.Slice(1, arguments.Length - 1)
-	if IsLocked(rest(0)) is false
+	lock = BuildLock(logger, rest(0), Text.Combine(arguments, " "))
+	if lock.IsTaken is false
 		return 1
 	started = Process.Elapsed
 	cache = NativeCache(arguments(0), rest)
@@ -42,7 +43,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 		answer = profile.answer
 	code = result is Error(invalidTestRequest) then 2 else result is Error then 1 else result
 	reported = Report(code, started, result is Error then result to Text else "")
-	IsUnlocked(rest(0)) then reported else 1
+	lock.IsFreed then reported else 1
 Report(code Number, started Number, problem Text) Number
 	Process.ChangeVariable(WholeFile.Since, "") is not Error and logger.Capture(true) is ""
 	NativeCompiler.Report(1, Process.Elapsed, "Error: Failed\n\tat Compiler/NativeCompiler.strict:line 9") is 1
@@ -54,30 +55,6 @@ Report(code Number, started Number, problem Text) Number
 	if code is not 0 and Process.Variable(CachePrune.Doubted) is ""
 		Phases.Report("Build FAILED (" + code + ")", started)
 	code
-IsLocked(target Text) Boolean slow
-	lock = File(Lock(target))
-	if lock.IsLocked
-		return true
-	logger.Log("Waiting for the other build of " + target)
-	started = Process.Elapsed
-	for as long as Process.Elapsed - started < Strict.BuildWait
-		Process.Wait(0.1)
-		if lock.IsLocked
-			return true
-	logger.Log("The other build of " + target + " did not finish within " + Strict.BuildWait + " seconds")
-	false
-IsUnlocked(target Text) Boolean
-	NativeCompiler.IsLocked("obj/output/Again.strict")
-	NativeCompiler.IsUnlocked("obj/output/Again.strict")
-	NativeCompiler.IsLocked("obj/output/Again.strict")
-	NativeCompiler.IsUnlocked("obj/output/Again.strict")
-	File(Lock(target)).Delete
-	File(Lock(target)).Exists is false
-Lock(target Text) Text
-	NativeCompiler.Lock("Examples/Sum.strict") is "./Examples/obj/Sum.strict.lock"
-	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable(strictStage)) + ".lock"
-	Directory.Create(Path(path).PathOnly.text)
-	path
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number
 	if command is "build"
 		return Check(rest, sources, emission)
