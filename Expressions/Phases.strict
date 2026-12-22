@@ -23,10 +23,10 @@ Report(phase Text, started Number)
 	elapsed = Process.Elapsed - started
 	if Process.Variable(shown) is not "0" and IsDetailed
 		logger.Log("  [build] " + phase + ": " + elapsed.Round(4) + " s")
-Step(phase Text, started Number)
+Step(phase Text, started Number, always = false)
 	Phases.Step("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
-	if Process.Variable(shown) is not "0" and IsDetailed is false and elapsed >= 0.5
+	if Process.Variable(shown) is not "0" and IsDetailed is false and (always or elapsed >= 0.5)
 		logger.Log(Line(phase, elapsed))
 Shapes(files Texts) List(TypeShape)
 	started = Process.Elapsed
