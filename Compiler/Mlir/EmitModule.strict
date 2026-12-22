@@ -134,10 +134,31 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	key = Emission(functions, List(Text)).LayoutKey(used)
 	if memory.Call(helpersKey) is key and memory.Call(helpersVal) is not ""
 		return memory.Call(helpersVal).Split(helpersJoin)
-	built = Equality(functions.First, 0).FunctionsOf(used) + AutoMethods(functions.First).FunctionsOf(used)
+	eq = Equality(functions.First, 0)
+	auto = AutoMethods(functions.First)
+	mutable added = Dictionary(Text, Text)
+	mutable built = List(Mutable(Text))
+	for used
+		lkey = EmissionCache.Layout(value)
+		hkey = "|hl|" + value.Name
+		saved = memory.Call(hkey)
+		prefix = lkey + ":"
+		partText = saved.StartsWith(prefix) then saved.Substring(prefix.Length) else HelperPart(value, eq, auto)
+		if saved.StartsWith(prefix) is false
+			added(hkey) = prefix + partText
+		if partText is not ""
+			for partText.Split(helpersJoin)
+				built.Add(value)
 	if built.Length > 0
-		memory = memory.Remember(helpersKey, key).Remember(helpersVal, outer.Text.Combine(built, helpersJoin))
+		added(helpersKey) = key
+		added(helpersVal) = outer.Text.Combine(built, helpersJoin)
+	if added.Length > 0
+		memory = memory.RememberAll(added)
 	built
+HelperPart(item TypeEntry, eq Equality, auto AutoMethods) Text
+	Counters.HelperPart(Counters.types.First, Equality(Counters.Functions.First, 0), AutoMethods(Counters.Functions.First)) is ""
+	part = eq.FunctionsOf(List(TypeEntry) + item) + auto.FunctionsOf(List(TypeEntry) + item)
+	part.Length is 0 then "" else outer.Text.Combine(part, helpersJoin)
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, usedTypes = List(TypeEntry), hasUsed = false) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
 	cache = EmissionCache(value, functions, recursive, usedTypes = usedTypes, hasUsed = hasUsed).Hold(texts)
