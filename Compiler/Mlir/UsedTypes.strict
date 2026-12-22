@@ -11,6 +11,7 @@ constant coupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)
 constant coupling = EmitFunction(Holding, types = List(TypeEntry) + coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + coupleCall))
 constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
+constant Building = TypeEntry("Strict/Building", List(MemberEntry), List(MethodEntry) + MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Bare", "from", "Bare"), List(Number), -1)))
 constant EmptyHolder = TypeEntry(Holder, members = List(MemberEntry))
 constant Held = UsedTypes((Inner, Holder), List(EmitFunction))
 constant Unheld = UsedTypes((Inner, EmptyHolder), List(EmitFunction))
@@ -128,6 +129,7 @@ TypeDependencies(type TypeEntry) Text
 	Text.Combine(parts, "")
 TypeTokens(type TypeEntry) Texts
 	Probe.TypeTokens(Holder) is ("Strict/Inner", "Strict/Inner")
+	"Bare" is in Probe.TypeTokens(Building)
 	mutable parts = List(Mutable(Text))
 	for type.members
 		parts.Add(value.typeName)
@@ -146,10 +148,5 @@ MethodTokens(method MethodEntry) Text
 	for method.parameters
 		parts.Add(value.typeName)
 	for method.instructions
-		parts.Add(Text.Combine(InstructionSlashTexts(value), ","))
+		parts.Add(Text.Combine(value.texts, ","))
 	Text.Combine(parts, ",")
-InstructionSlashTexts(instruction InstructionEntry) Texts
-	Probe.InstructionSlashTexts(InstructionEntry.Return(0)).Length is 0
-	for instruction.texts
-		if value.IndexOf("/") >= 0
-			value
