@@ -24,4 +24,7 @@ IsOperator Boolean
 Hash(isWhole Boolean, position Number) Number
 	Sample.Hash(true, 0) is not Sample.Hash(false, 0) and Sample.Hash(true, 0) is not Sample.Hash(true, 1)
 	Sample.Hash(true, 0) is SourceBlock("Give", Sample.header, Sample.code).Hash(true, 0)
-	HashCode(name + position + "\n" + header + (isWhole then "\n" + Text.Combine(code, "\n") else "")).number
+	HashCode(Summary(isWhole, position)).number
+Summary(isWhole Boolean, position Number) Text
+	Sample.Summary(false, 0) is "Give0\nGive(other Number) Number"
+	name + position + "\n" + header + (isWhole then "\n" + Text.Combine(code, "\n") else "")

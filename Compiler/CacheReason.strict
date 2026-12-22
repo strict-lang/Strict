@@ -121,18 +121,6 @@ TreeStamp(path Text, rest Texts) Text
 	if path.EndsWith(contentEnding) and isPacked is false
 		return ""
 	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
-FileStamp(path Text) Number
-	CacheReason.FileStamp("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
-	CacheReason.FileStamp("obj/output/Missing.c") is 0
-	if Path(path).FileName.RemoveExtension.text is "strict"
-		return BinarySources.Identify(path)
-	file = File(path)
-	if file.Exists is false
-		return 0
-	dot = path.LastIndexOf(".")
-	if dot >= 0 and path.Substring(dot) is in textExtensions
-		return HashCode(file.ReadText).number
-	BinarySources.Track(path)
 FileTextStamp(path Text) Text
 	CacheReason.FileTextStamp("obj/output/Missing.c") is "0"
 	CacheReason.FileTextStamp("./Any.strict") is LinkStamp.Digest(File("./Any.strict").ReadText)

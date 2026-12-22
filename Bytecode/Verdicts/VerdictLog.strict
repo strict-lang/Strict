@@ -65,8 +65,8 @@ Differs(before Text, now Text) Text
 			return title
 	""
 Head(uses Text) Texts
-	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is "0"
-	(BinarySources.CompilerStamp to Text, BinarySources.Hash(cache.source) to Text, FileUse(cache).Hash(uses) to Text)
+	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is ""
+	(BinarySources.CompilerStamp to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
 Judge(stored Texts, head Texts, print Text, failed Number) Text
 	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=4", 0) is "kept passed same"
 	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=5", 1) is "kept failed other A"

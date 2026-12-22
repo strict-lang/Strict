@@ -45,6 +45,16 @@ Hash(uses Text) Number
 		if File(value).Exists is false
 			return 0
 	UsedHash(File(cache.source).ReadLines, Parts(names, Restore(uses.Split(tab)))).Value
+Digest(uses Text) Text
+	Single.Digest("") is "0"
+	IsWritten(supplied) and FileUse(BinaryFile("./Missing.strict")).Digest(used) is "0"
+	IsWritten(supplied) and Single.Digest(used).Length is 32
+	names = uses.Split(tab).First.Split(separator)
+	for names + cache.source
+		if File(value).Exists is false
+			return "0"
+	digest = UsedHash(File(cache.source).ReadLines, Parts(names, Restore(uses.Split(tab)))).Digest
+	digest is "" then "0" else digest
 Restore(lists Texts) Dictionary(Text, Texts)
 	Single.Restore(used.Split(tab))("UseSupply") is ("Give", "to") and Single.Restore(List(Text) + "a").Length is 0
 	mutable linked = Dictionary(Text, Texts)

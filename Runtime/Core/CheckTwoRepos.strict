@@ -63,7 +63,8 @@ CheckSameNamedFolders slow
 CheckServedElsewhere slow
 	before = Snapshot(RepoOne)
 	SeedRepo(RepoTwo, onlyTwo, onlyOne, otherAmount)
-	File(RepoTwo + "/App/Main.strict").Write(("has logger", "Run", "	logger.Log(Shared(0)." + onlyTwo + ")"))
+	rolled = ("Roll Number", "	Roll < 1", "	1.Random")
+	File(RepoTwo + "/App/Main.strict").Write(("has logger", "Run", "	logger.Log(Shared(0)." + onlyTwo + ")") + rolled)
 	CheckTests.CheckPass(InRepo(RepoTwo, "build App/Main.strict"), "Main.exe built", "RepoTwoBuilt")
 	written = (Snapshot(RepoOne) - before) + Strays
 	if written.Length > 0
@@ -111,8 +112,8 @@ SealForOldStamp slow
 	names = EntryDecoder.Of(entries.First.content).names
 	File(SwapTarget).Write(badSwap)
 	stamped = BinarySources(home.Root(names)).Stamped
-	ownHash = BinarySources.Hash(home.source)
-	header = EntryNames(names).Integers + TypeEntry.FormatVersion + oldStamp + stamped.stamps + ownHash
+	ownDigest = BinarySources.DigestWords(BinarySources.Digest(home.source))
+	header = EntryNames(names).Integers + TypeEntry.FormatVersion + oldStamp + stamped.stamps + ownDigest
 	home.Save(home.Pack(header, home.Types(entries), List(Text)))
 VerifyReplaced(portBefore Text, strictRoot Text) slow
 	CheckTests.CheckFail(RunSwapped("test " + SwapTarget + strictRoot + " unit"), "1 tests failed", "AfterReplaceVm")

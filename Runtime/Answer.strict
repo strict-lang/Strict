@@ -129,7 +129,7 @@ Changed Texts
 	root = TypeSource.Root
 	prefix = root is "." then "" else RealPath.Key(root) + "/"
 	for stamps
-		if BinarySources.Stamp(value.Key, prefix) is not value.Value or (value.Key is in digests and BinarySources.Digest(value.Key) is not digests(value.Key))
+		if BinarySources.Stamp(value.Key, prefix) is not value.Value or value.Key is not in digests or BinarySources.Digest(value.Key) is not digests(value.Key)
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0

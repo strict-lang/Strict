@@ -17,6 +17,17 @@ Value Number
 		named = value.typeName + (IsTracing then Text.Combine(value.lines, "\n") else "")
 		sum = (sum * HashCode.Multiplier + HashCode(named).number + value.Hash(words)) % HashCode.UnsignedRange
 	sum
+Digest Text
+	UsedHash("a", List(UsedPart)).Digest is "" and Plain.Digest is UsedHash(Plain, parts = spared).Digest
+	Tracing.Digest is not UsedHash(Tracing, parts = spared).Digest
+	if parts.Length is 0
+		return ""
+	words = Words
+	mutable entries = List(Mutable(Text))
+	for parts
+		named = value.typeName + (IsTracing then Text.Combine(value.lines, "\n") else "")
+		entries.Add(named + ":" + value.Digest(words))
+	Digest128.Hash(Text.Combine(entries, "\n"))
 IsTracing Boolean
 	Tracing.IsTracing and Plain.IsTracing is false
 	for own

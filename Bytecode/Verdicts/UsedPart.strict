@@ -46,3 +46,15 @@ Hash(words Dictionary(Text, Boolean)) Number
 			isBody = value.name is in linked or value.isMembers or value.header.StartsWith(constantText)
 			sum = (sum + value.Hash(isBody, counts(value.name))) % HashCode.UnsignedRange
 	sum
+Digest(words Dictionary(Text, Boolean)) Text
+	Plain.Digest(none) is Plain.Digest(Dictionary(("Other", true)))
+	Plain.Digest(named) is not Plain.Digest(none)
+	mutable counts = Dictionary(Text, Number)
+	shape = TypeShape(lines)
+	mutable parts = List(Mutable(Text)) + (((shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)) to Text)
+	for Blocks
+		if value.name is in linked or value.isMembers or value.IsOperator or value.name is in words
+			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
+			isBody = value.name is in linked or value.isMembers or value.header.StartsWith(constantText)
+			parts.Add(value.Summary(isBody, counts(value.name)))
+	Digest128.Hash(Text.Combine(parts, "\n"))
