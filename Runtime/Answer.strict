@@ -105,14 +105,16 @@ IsReused(names Texts) Boolean
 Forget(names Texts, ownOnly = List(Text)) Dictionary(Text, TypeEntry)
 	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
-	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Own").Length is 1
+	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Own").Length is 0
+	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text), List(Text) + "Passing").Length is 1
 	Answer(0, Dictionary(("Strict/Holder:", Holder))).Forget(List(Text), List(Text) + "Holder").Length is 0
+	Answer(0, Dictionary(("Strict/Carton(Number):", TypeEntry("Strict/Carton(Number)", List(MemberEntry), List(MethodEntry))))).Forget(List(Text), List(Text) + "Carton").Length is 0
 	if names.Length is 0 and ownOnly.Length is 0
 		return known
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
 		isUsed = names.Length > 0 and IsUsing(value.Value, names)
-		if isUsed is false and Path(value.Value.Name).FileName.text is not in ownOnly
+		if isUsed is false and LinkSignature.Parts(value.Value.Name).First is not in ownOnly
 			kept(value.Key) = value.Value
 	kept
 Changed Texts
