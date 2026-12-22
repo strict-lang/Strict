@@ -8,6 +8,11 @@ constant subfolderBytes = 80000
 constant rootChunkLimit = 8
 constant strictStage = "STRICT_STAGE"
 constant buildVerb = "build"
+constant changedPrefix = "changed "
+constant inputsLabel = "Dependency inventory ("
+constant inputsSuffix = " inputs)"
+constant snapshotLabel = "Dependency snapshot"
+constant reusedPrefix = "1 of "
 Reason(cache NativeCache, phase = "Compiler build cache") Text
 	started = Process.Elapsed
 	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable(strictStage)) is not ""
@@ -18,25 +23,37 @@ Reason(cache NativeCache, phase = "Compiler build cache") Text
 	else if isDisabled is false
 		logger.Log("Building " + cache.rest(0) + ": " + reason)
 	reason
-Inputs(cache NativeCache, files Texts) Texts
+Inputs(cache NativeCache, files Texts, reason = "", reused = false) Texts
 	started = Process.Elapsed
+	updated = reused then CacheReason(cache).ReusedInputs(reason) else List(Text)
+	if updated.Length > 0
+		Phases.Report(inputsLabel + reusedPrefix + (updated.Length / 2) + inputsSuffix, started)
+		Phases.Report(snapshotLabel, started)
+		return updated
 	paths = cache.Inputs(files).Unique
-	Phases.Report("Dependency inventory (" + paths.Length + " inputs)", started)
+	Phases.Report(inputsLabel + paths.Length + inputsSuffix, started)
 	before = Process.Elapsed
 	inputs = cache.Snapshot(paths)
-	Phases.Report("Dependency snapshot", before)
+	Phases.Report(snapshotLabel, before)
 	inputs
 Compile(cache NativeCache, emission = EmissionMemory.Empty, reason = "") Number
 	cached = emission
 	started = Process.Elapsed
 	rest = cache.rest
 	files = cache.IsEnabled then cache.Files(answer.stamps, answer, reason) else List(Text)
+	reusedFiles = files.Length > 0 and answer.files.Length > 0 and (
+		files.Length is answer.files.Length and reason.StartsWith(changedPrefix) and reason.IndexOf(" (+") < 0
+	)
 	if files.Length > 0
-		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
-	inputs = cache.IsEnabled then Inputs(cache, files) else List(Text)
+		label = reusedFiles then reusedPrefix + files.Length else "" + files.Length
+		Phases.Report("Frontend / source discovery (" + label + " files)", started)
+	inputs = cache.IsEnabled then Inputs(cache, files, reason, reusedFiles) else List(Text)
 	mutable compiler = NativeCompiler(answer = answer)
-	isBuild = cache.command is buildVerb
-	result = isBuild then compiler.Check(rest, files, emission) else compiler.Compile(cache.command, rest, files, emission)
+	result = cache.command is buildVerb then compiler.Check(
+		rest,
+		files,
+		emission
+	) else compiler.Compile(cache.command, rest, files, emission)
 	cached = compiler.cached
 	answer = compiler.answer
 	if result is 0 and compiler.delivered is not ""

@@ -16,6 +16,9 @@ constant sampleContent = "Run Number\n\t1"
 constant changedContent = "Run Number\n\t2"
 constant numberStrict = "./Number.strict"
 constant morePrefix = " (+"
+constant strictGlob = "*.strict"
+constant depSuffix = "/Dep.strict"
+constant linkedFolder = "obj/output/ReasonLinked"
 Text Text native
 	CacheReason.IsPrepared(sampleContent) and sampleCache.IsCurrent
 	CacheReason.IsPrepared(sampleContent) and File(sampleMd).Write("changed doc") is not Error and sampleCache.IsCurrent
@@ -104,17 +107,97 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 		(numberStrict, samplePath),
 		changedPrefix + sampleNative
 	) is false
-	if checkExists
-		for files
-			if File(value).Exists is false
-				return false
+	CacheReason.IsPrepared(sampleContent) and File(sampleDep).Delete is not Error and (
+		CacheReason(sampleCache).AreFilesCurrent(
+			(samplePath, sampleDep),
+			changedPrefix + samplePath
+		) is false
+	)
+	CacheReason.IsNearerTypeDetected
+	CacheReason.IsLinkedFolderChangeDetected
+	if checkExists and HasMissingFile(files)
+		return false
 	if reason.StartsWith(changedPrefix) is false
 		return false
 	changed = reason.Substring(changedPrefix.Length)
-	if changed.IndexOf(morePrefix) >= 0 or changed.EndsWith(".strict") is false or File(changed).Exists is false
+	if changed.IndexOf(morePrefix) >= 0 or (
+		changed.EndsWith(".strict") is false or File(changed).Exists is false
+	)
 		return false
 	isListed = changed is in files or FileCompiler.Normalize(changed) is in files
 	isListed and Mentions(File(changed).ReadLines).Missing(files).Length is 0
+ReusedInputs(reason Text) Texts
+	CacheReason(sampleCache).ReusedInputs("none").Length is 0
+	if reason.StartsWith(changedPrefix) is false or File(cache.CacheFile).Exists is false
+		return List(Text)
+	lines = File(cache.CacheFile).ReadLines
+	trim = 1 + cache.Outputs.Unique.Length * 2
+	if lines.Length <= trim or (lines.Length - trim) % 2 is not 0
+		return List(Text)
+	UpdateInput(lines.Slice(1, lines.Length - trim), reason.Substring(changedPrefix.Length))
+UpdateInput(lines Texts, changed Text) Texts
+	CacheReason(sampleCache).UpdateInput(("A.strict", "1", "B.strict", "2"), "C.strict").Length is 0
+	mutable result = List(Mutable(Text))
+	mutable found = false
+	for Range(0, lines.Length / 2)
+		path = lines(value * 2)
+		result.Add(path)
+		found = found or path is changed
+		result.Add(path is changed then cache.Value(path) else lines(value * 2 + 1))
+	found then result else List(Text)
+HasMissingFile(files Texts) Boolean
+	CacheReason(sampleCache).HasMissingFile(List(Text) + (sampleFolder + "/Missing.strict"))
+	for files
+		if File(value).Exists is false
+			return true
+	false
+FolderHash(folder Text) Number
+	CacheReason.FolderHash("Math") is HashCode(
+		outer.Text.Combine(Directory.Files("Math", strictGlob), "\n")
+	).Absolute
+	HashCode(outer.Text.Combine(Directory.Files(folder, strictGlob), "\n")).Absolute
+FolderStamps(rest Texts, files Texts) Texts
+	CacheReason.FolderStamps(("Math/Vector3.strict", "."), List(Text) + "./Math/Vector3.strict").Length > 0
+	root = rest.Length > 1 then rest(1) else "."
+	isWhole = rest.Length > 0 and FileCompiler.Normalize(rest(0)).EndsWith("/.strict")
+	mutable folders = List(Text)
+	for files
+		folders = folders + Path(value).PathOnly.text
+	watched = (WatchedFolders(root).Of(folders.Unique, isWhole) + "." + root).Unique
+	mutable result = List(Text)
+	for watched
+		if value is not WatchedFolders.Others
+			result = result + value + ("" + FolderHash(value))
+	result
+AreFoldersCurrent(stamps Texts) Boolean
+	CacheReason.AreFoldersCurrent(("Math", "" + FolderHash("Math")))
+	for Range(0, stamps.Length / 2)
+		if ("" + FolderHash(stamps(value * 2))) is not stamps(value * 2 + 1)
+			return false
+	true
+IsNearerTypeDetected Boolean
+	sub = sampleFolder + "/Sub"
+	subDep = sub + depSuffix
+	nearerDep = sampleFolder + depSuffix
+	ignore(File(nearerDep).Delete)
+	ignore(Directory.Create(sub))
+	ignore(File(samplePath).Write("Run Number\n\tDep"))
+	ignore(File(subDep).Write("Dep Number\n\t1"))
+	files = (numberStrict, samplePath, subDep)
+	stamps = FolderStamps((samplePath, "."), files)
+	ignore(File(nearerDep).Write("Dep Number\n\t2"))
+	AreFilesCurrent(files, changedPrefix + samplePath, false) and AreFoldersCurrent(stamps) is false
+IsLinkedFolderChangeDetected Boolean
+	linkedFile = linkedFolder + "/Linked.strict"
+	extraLinked = linkedFolder + "/Extra.strict"
+	ignore(File(extraLinked).Delete)
+	ignore(Directory.Create(linkedFolder))
+	ignore(File(samplePath).Write("Run Number\n\tLinked"))
+	ignore(File(linkedFile).Write("Linked Number\n\t1"))
+	files = (numberStrict, samplePath, linkedFile)
+	stamps = FolderStamps((samplePath, "."), files)
+	ignore(File(extraLinked).Write("Extra Number\n\t2"))
+	AreFilesCurrent(files, changedPrefix + samplePath, false) and AreFoldersCurrent(stamps) is false
 TreeStamp(path Text, rest Texts) Text
 	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""

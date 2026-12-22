@@ -102,8 +102,9 @@ Files(known = Dictionary(Text, Number), answer = Answer.Empty, reason = "") Text
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)
 	target = rest.Length > 0 then FileCompiler.Normalize(rest.First) else ""
-	isSame = answer.Types.Length > 0 and TypeEntry.ShortName(answer.Types.First.Name) is ResolveCheck.TypeName(target)
-	isReused = command is build and "full" is not in rest and target is in answer.files and isSame
+	hasTarget = answer.files.Length > 0 and answer.files.First is target
+	hasType = answer.Types.Length > 0 and TypeEntry.ShortName(answer.Types.First.Name) is ResolveCheck.TypeName(target)
+	isReused = command is build and "full" is not in rest and target is in answer.files and (hasTarget or hasType)
 	if isReused and CacheReason(value).AreFilesCurrent(answer.files, reason, false)
 		return answer.files
 	SourceFiles(rest(1)).Of(FileCompiler.Normalize(rest(0)), known = known)
@@ -120,7 +121,7 @@ NativeInputs(folders Texts) Texts
 	tools = Toolchain(Platform.Current, rest(1))
 	for Toolchain.Needed + ("llvm-split", "lld-link", "llvm-rc")
 		files = files + Process.Find(tools.Locate(value)).executable
-	for folders
+	for (folders + "." + rest(1)).Unique
 		native = value + "/native"
 		sources = NativeSources(List(Text) + native)
 		tokens = sources.Flags(Platform.Current, rest(1)).Split(" ")
