@@ -53,7 +53,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	modified = changed < 0 then File(path).Modified else changed
 	length = File(path).Length
 	if modified is 0 and length > 0
-		return Mark(HashCode(File(path).ReadText).Absolute, length)
+		return Mark(StrongHash(File(path).ReadText), length)
 	content = modified > 0 and isProject and path.EndsWith(strictExtension) then Hash(path).Absolute else 0
 	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
@@ -105,13 +105,16 @@ Seal(source Text) Numbers
 	BinarySources(sources, stamps, Hash(source)).Header
 Hash(path Text) Number
 	BinarySources.Hash("./Missing.strict") is 0
-	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
+	BinarySources.Hash("./Any.strict") is StrongHash(File("./Any.strict").ReadText)
 	kept = Memo.Texts(path, hashText)
 	if kept.Length > 0
 		return kept.First to Number
 	if File(path).Exists is false
 		return 0
-	Memo.Keep(path, hashText, List(Text) + (HashCode(File(path).ReadText).number to Text)).First to Number
+	Memo.Keep(path, hashText, List(Text) + (StrongHash(File(path).ReadText) to Text)).First to Number
+StrongHash(text Text) Number
+	BinarySources.StrongHash("Aa") is not BinarySources.StrongHash("BB")
+	(HashCode(text).number * 65599 + HashCode(text.Reverse).number) % HashCode.UnsignedRange
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false
@@ -152,7 +155,8 @@ Track(path Text) Number
 	file = File(path)
 	if file.Exists is false
 		return 0
-	content = file.Length > 0 and file.Length <= lengthWrap then HashCode(file.ReadBytes).Absolute else 0
+	bytes = file.Length > 0 and file.Length <= lengthWrap then file.ReadBytes else List(Byte)
+	content = bytes.Length > 0 then (HashCode(bytes).number * 65599 + HashCode(bytes.Reverse).number) % HashCode.UnsignedRange else 0
 	Mark((file.Modified * 1000).Floor + content, file.Length)
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("obj/output/Missing/obj/Strict.sources", "strict.exe") is ""

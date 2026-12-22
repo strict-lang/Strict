@@ -63,7 +63,8 @@ HashInstruction(entry InstructionEntry) Number
 	CalleeGraph.HashInstruction(Shifted) is not CalleeGraph.HashInstruction(Itemed.method.instructions.Last)
 	mutable hash = ((entry.kind + 1) * HashCode.Multiplier + entry.Target + 2) * HashCode.Multiplier + entry.texts.Length
 	for entry.texts
-		hash = (hash * HashCode.Multiplier + HashCode(value).number) % HashCode.UnsignedRange
+		textHash = (HashCode(value).number * 65599 + HashCode(value.Reverse).number) % HashCode.UnsignedRange
+		hash = (hash * HashCode.Multiplier + textHash) % HashCode.UnsignedRange
 	hash = (hash * HashCode.Multiplier + entry.payload.Length) % HashCode.UnsignedRange
 	for entry.payload
 		coded = (value < 0 then -2 * value - 1 else 2 * value).Floor % HashCode.UnsignedRange
