@@ -35,10 +35,10 @@ Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text
 	sealed = Text.Combine(records, "") + EmissionCache.Separator
 	records.Length > 0 and File(path).Append(sealed) is Error then Failed else updated
 Mark(key Text, body Text) Text
-	EmissionFile.Mark("a b", "x") is "a b " + LinkStamp.Digest("x")
+	EmissionFile.Mark("a b", "x") is "a b " + Digest128.Hash("x")
 	EmissionFile.Mark("a b", "y") is not EmissionFile.Mark("a b", "x")
 	EmissionFile.Mark("a", "Aa") is not EmissionFile.Mark("a", "BB")
-	key + " " + LinkStamp.Digest(body)
+	key + " " + Digest128.Hash(body)
 Layout(type TypeEntry) Text
 	EmissionFile.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
 	EmissionFile.Layout(
