@@ -36,6 +36,10 @@ Emit(texts List(EmitFunction)) Texts slow
 	module = EmitModule(module, memory = module.memory.Remember(keysText, Text.Combine(keys, "\n")))
 	stored = Load(module.Cached)
 	emitted = Reuse(texts, keys, stored, started)
+	if emitted is Error
+		File(module.Cached).Delete
+		module.Store(module.Cached, Dictionary(Text, Text))
+		return emitted
 	module.Store(module.Cached, EmissionFile(module.Cached).Save(keys, emitted, stored))
 	emitted
 Device(all List(EmitFunction)) Text slow
@@ -83,11 +87,15 @@ Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
 Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts slow
 	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
+	mutable mismatch = ""
+	mutable result = List(Mutable(Text))
 	for texts
 		fresh = emitter.Emit(value)
 		if keys(index) is in stored and stored(keys(index)) is not fresh
 			Logger.Log("EmissionCacheMismatch: " + value.Symbol + value.Variant)
-		fresh
+			mismatch = mismatch is "" then value.Symbol + value.Variant else mismatch
+		result.Add(fresh)
+	mismatch is "" then result else Error("EmissionCacheMismatch: " + mismatch)
 Load(path Text) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(gpuExtension)
 	if isGpu and module.memory.HasGpu(path)
@@ -130,7 +138,8 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
 		layout = value.type.Name is in layouts then layouts(value.type.Name) else ""
-		Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + callers
+		ownHash = CallGraph.OwnHash(value.method) to Text
+		Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + layout + "|" + ownHash + "|" + callers
 Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded

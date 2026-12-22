@@ -34,6 +34,11 @@ Hashes(instructions List(InstructionEntry)) Numbers
 	Graph.Hashes(invoking).First is Graph.HashInstruction(invoking.First)
 	for instructions
 		HashInstruction(value)
+OwnHash(method MethodEntry) Number
+	CallGraph.OwnHash(Going) is not CallGraph.OwnHash(Running)
+	summed = Hashes(method.instructions)
+	wide = HashCode(summed).number * Closures.Shift + HashCode(summed.Reverse).number
+	(HashCode(Header(method)).number + wide % Closures.Limit) % Closures.Limit
 HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 	Graph.HashTypes(Types).Length is 2
 	Graph.HashTypes(Types)("A.Run") > 1000000007

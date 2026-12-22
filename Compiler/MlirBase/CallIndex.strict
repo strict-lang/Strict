@@ -30,9 +30,7 @@ TypeHashes List(Numbers)
 MethodHashes(type TypeEntry) Numbers
 	CallIndex(CallGraph.Types).MethodHashes(CallGraph.Types.First).Length is 1
 	for type.methods
-		summed = CallGraph.Hashes(value.instructions)
-		wide = HashCode(summed).number * Closures.Shift + HashCode(summed.Reverse).number
-		(HashCode(CallGraph.Header(value)).number + wide % Closures.Limit) % Closures.Limit
+		CallGraph.OwnHash(value)
 MergeHashes(hashed Dictionary(Text, Number), owner TypeEntry, values Numbers) Dictionary(Text, Number)
 	CallIndex(CallGraph.Types).MergeHashes(Dictionary(Text, Number), CallGraph.Types.First, List(Number) + 5)("A.Run") is 5
 	mutable result = hashed
