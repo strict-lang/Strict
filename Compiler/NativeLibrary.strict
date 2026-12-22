@@ -44,10 +44,13 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 		previous.Add(waited)
 		if waited is ""
 			missing.Add(value)
+	compiled = Compile(missing, platform, root, options)
 	for previous
-		built = value is "" then Compile(missing, platform, root, options)(missing.Index(files(index))) else value
+		built = value is "" then compiled(missing.Index(files(index))) else value
 		built.StartsWith(builtText) then built.Substring(6) else built
 WaitObject(file Text, platform Number, root Text, options Text) Text slow
+	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
+	Adding.WaitObject(NativeSources.Adding.Files.First, Platform.Current, ".", "") is builtText + AdderObject
 	inputs = sources.Inputs(platform, root) + file
 	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
 	Wait(Object(file, platform), inputs, options + host + "\n" + sources.Fingerprint(inputs))
@@ -79,8 +82,8 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
-		if File(target + builtNativecache).Exists and (
-			Text.Combine(File(target + builtNativecache).ReadLines, "\n") is options
+		if File(target + optionsExtension).Exists and (
+			Text.Combine(File(target + optionsExtension).ReadLines, "\n") is options
 		) and sources.IsCurrent(target, inputs)
 			return builtText + target
 		recorded = Text.Combine(Fusion.Read(target + builtNativecache), "\n")
