@@ -139,7 +139,7 @@ Value(path Text) Text
 		return Text.Combine(listed, "\t")
 	if path.EndsWith("/*") is false
 		isTree = path.EndsWith(slashStarStar)
-		stamp = isTree then CacheReason.TreeStamp(path, rest) else "" + CacheReason.FileStamp(path)
+		stamp = isTree then CacheReason.TreeStamp(path, rest) else CacheReason.FileTextStamp(path)
 		return path is WatchedFolders.Others then WatchedFolders(".").Mark else stamp
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
