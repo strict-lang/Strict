@@ -73,6 +73,13 @@ Ship
 Converting(icon Text) Text
 	MacOSBundle("Missing/App").Converting("a.ico").StartsWith("-s format icns \"a.ico\" --out ")
 	"-s format icns \"" + icon + "\" --out \"" + Contents + resources + "/" + Name + ".icns\""
+Outcome(identity Text, app Text, failed Boolean, reason Text) Text
+	MacOSBundle.Outcome("-", "A.app", false, "") is "Signed A.app (ad hoc)"
+	MacOSBundle.Outcome("Developer ID: B (T1)", "A.app", false, "") is "Signed A.app (Developer ID)"
+	MacOSBundle.Outcome("D: B (T1)", "A.app", true, "D: B (T1): no identity") is "codesign failed: D: no identity"
+	kind = identity is "-" then "ad hoc" else identity.Split(":").First
+	hidden = identity is "-" then reason else reason.Replace(identity, kind)
+	failed then "codesign failed: " + hidden else "Signed " + app + " (" + kind + ")"
 Complete(icon Text)
 	MacOSBundle("Missing/App").Complete("Missing.ico") is Error("ExecutableMissing")
 	if File(Contents + "/MacOS/" + Name).Exists is false
@@ -85,6 +92,6 @@ Complete(icon Text)
 	identity = Identity(ToolRunner("security").Execute("find-identity -v -p codesigning").Output)
 	app = Contents.Substring(0, Contents.Length - 9)
 	signed = ToolRunner("codesign").Execute(Signing(identity, app, EntitlementsPath))
-	logger.Log(signed.HasFailed then "codesign failed: " + signed.error else "Signed " + app + " (" + identity + ")")
+	logger.Log(Outcome(identity, app, signed.HasFailed, signed.error))
 	if signed.HasFailed
 		return Error("CodesignFailed")
