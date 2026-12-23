@@ -47,11 +47,15 @@ NextStamps(paths Texts, at Number, old Dictionary(Text, Number), seen Dictionary
 		if FrontendStamp.KeepStamp(value, at, stamped, seen) >= Number.NotFound
 			stamped(value) = FrontendStamp.KeepStamp(value, at, stamped, seen)
 	stamped
-NextDigests(digests Dictionary(Text, Text), updated Texts) Dictionary(Text, Text)
+NextDigests(digests Dictionary(Text, Text), updated Texts, paths = List(Text)) Dictionary(Text, Text)
 	FrontendStamp.NextDigests(Dictionary(Text, Text), List(Text)).Length is 0
+	FrontendStamp.NextDigests(Dictionary(Text, Text), List(Text), List(Text) + "./Any.strict").Length is 1
 	mutable digested = digests
 	for updated
 		digested(value) = BinarySources.Digest(value)
+	for paths
+		if value is not in digested
+			digested(value) = BinarySources.Digest(value)
 	digested
 FilterStamps(stamps Dictionary(Text, Number), changed Texts) Dictionary(Text, Number)
 	FrontendStamp.FilterStamps(sampleStamp, List(Text) + "Any").Length is 0
