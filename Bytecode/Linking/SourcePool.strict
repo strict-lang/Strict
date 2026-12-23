@@ -88,6 +88,7 @@ Home(path Text) Text
 Matches(names Texts, source = "", folders = List(Text)) Texts
 	Sample.Matches(("Vector2s", "Missing")) is ("./Math/Vector2.strict")
 	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).Matches(List(Text) + "Foo").Length is 2
+	Owned.Matches(List(Text) + "Images", "./App/Viewer.strict", List(Text) + "B") is ("../D/Games/B/Images.strict")
 	home = Home(source)
 	mutable matched = List(Text)
 	for names
@@ -116,16 +117,24 @@ Paths(name Text, home = "", folders = List(Text)) Texts
 	own = home + "/" + name
 	if own is in near
 		return near(own).Split("\n")
-	mutable found = List(Text)
-	for folders
-		alt = Home(value + "/_") + "/" + name
-		if alt is in near
-			found = AddUnique(found, near(alt).Split("\n"))
+	found = folders.Length > 0 then NearMatches(name, folders) else List(Text)
 	if found.Length > 0
 		return found
 	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
 	singular = Singular(name)
 	direct.Length > 0 or singular is not in grouped then direct else grouped(singular).Split("\n")
+NearMatches(name Text, folders Texts) Texts
+	Owned.NearMatches("Images", List(Text) + "B") is ("../D/Games/B/Images.strict")
+	mutable found = List(Text)
+	for folders
+		if value.IndexOf("/") >= 0 and Home(value + "/_") + "/" + name is in near
+			found = AddUnique(found, near(Home(value + "/_") + "/" + name).Split("\n"))
+		else if value.IndexOf("/") < 0
+			suffix = "/" + value + "/" + name
+			for near
+				if value.Key.EndsWith(suffix)
+					found = AddUnique(found, value.Value.Split("\n"))
+	found
 Choose(matches Texts, source Text, base Texts) Texts
 	Sample.Choose(("./A/One.strict", "./B/Two.strict"), "./A/Game.strict", List(Text)).Length is 2
 	hasDupe = matches.Length > 1 and TypeChoice.Plain.Names(matches).Unique.Length < matches.Length

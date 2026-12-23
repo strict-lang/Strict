@@ -16,6 +16,7 @@ constant far = "./obj/output/FarPackage"
 constant farFiles = (far + "/Loader.strict", far + "/Symbol.strict")
 constant isLoader = Directory.Create(far) is not Error and File(farFiles.First).Write(("has number", "Chosen(symbol Compression/Symbol) Number", "\t1")) is not Error
 constant isFar = isLoader and File(farFiles.Last).Write("has number") is not Error
+constant isExt = isFar and File(far + "/Ext.strict").Write("has x UnknownPkg/Type") is not Error
 constant edited = "./obj/output/MentionEdited/Edited.strict"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
@@ -93,7 +94,7 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	base = after.IsShared then Directory.Files(root is "." then TypeSource.Root else root, strictFiles) else List(Text)
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
-		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value, Packages(value))
+		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value, Packages(value, true))
 		next = Add(next, after.Choose(matches, value, base))
 	visited = Add(reached, frontier)
 	Traverse(grown, next - visited, visited, searched + missing, wide, isSingle, after)
@@ -144,13 +145,14 @@ Warm(files Texts, withPackages = false) List(Texts) slow
 			warmed >= 0 then Mention(value) else List(Text)
 		else
 			SourcePool.Empty.WarmFile(value, withPackages)
-Packages(file Text) Texts
+Packages(file Text, keepMissing = false) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	isFar and SourceFiles(".").Packages(farFiles.First) is ("./Compression")
+	isExt and SourceFiles(".").Packages(far + "/Ext.strict", true) is ("UnknownPkg")
 	for SourceScans.Prefix(file)
 		folder = Package(value, file)
-		if folder is not ""
-			folder
+		if folder is not "" or keepMissing
+			folder is "" then value else folder
 Heads(files Texts) Texts
 	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/BinarySources.strict") is ("Stamped")
 	constant kind = "heads"
