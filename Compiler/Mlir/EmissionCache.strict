@@ -146,12 +146,14 @@ Keys(texts List(EmitFunction)) Texts slow
 	dirty = canReuse then SafetyCache(List(EmitFunction), List(Numbers), module.memory).DirtyMap(
 		module.memory.Call(SafetyCache.DirtyKey)
 	) else Dictionary(Number, Boolean)
+	recText = Text.Combine(recursive, ",")
+	isFastKeep = canReuse and module.memory.Call("|rec") is recText
 	result = KeyList(
 		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts,
-		canReuse then previous else List(Text), dirty
+		canReuse then previous else List(Text), dirty, isFastKeep
 	)
-	if module.memory.notes.shape is not "" and module.memory.Call(shareKey) is not shared
-		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared))
+	if module.memory.notes.shape is not "" and (module.memory.Call(shareKey) is not shared or module.memory.Call("|rec") is not recText)
+		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared).Remember("|rec", recText))
 	result
 CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length
@@ -161,7 +163,7 @@ CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	if module.memory.notes.shape is not ""
 		module = EmitModule(module, memory = module.memory.Remember(layoutsKey, EmissionFile("").JoinPairs(computed)))
 	computed
-KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text), previous = List(Text), dirty = Dictionary(Number, Boolean)) Texts
+KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text), previous = List(Text), dirty = Dictionary(Number, Boolean), isFastKeep = false) Texts
 	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
 	Counting.KeyList(
 		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
@@ -174,8 +176,8 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Text))
 	for texts
-		isKeep = previous.Length is texts.Length and index is not in dirty and (
-			WholeFunction(value).IsWhole is false and previous(index).StartsWith(Flags(value, recursed) + "|" + shared + "|")
+		isKeep = previous.Length is texts.Length and index is not in dirty and WholeFunction(value).IsWhole is false and (
+			isFastKeep or previous(index).StartsWith(Flags(value, recursed) + "|" + shared + "|")
 		)
 		digest = isKeep or module.memory.notes.shape is "" then "" else module.memory.Call("|sh|" + value.Symbol)
 		if digest is not "" and module.memory.Call(hashPrefix + value.Symbol).StartsWith(digest + ":") is false

@@ -95,9 +95,19 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 Nest(emitted Texts, helpers Texts, first EmitFunction) Texts
 	Counters.Nest(List(Text), List(Text), Counters.Functions.First).Length is 0
 	checker = NestedEquality(Equality(first, 0))
-	if memory.Call(keysText).Split("\n").Length is not emitted.Length or memory.Call(keysText) is ""
+	keysValue = memory.Call(keysText)
+	keys = keysValue is "" then List(Text) else keysValue.Split("\n")
+	if keys.Length is not emitted.Length
 		return checker.Functions(emitted + helpers)
-	keys = memory.Call(keysText).Split("\n")
+	if memory.Call("|nestKeys") is keysValue and memory.Call("|nestHelpers") is memory.Call(helpersKey) and memory.HasCall(nestedVal)
+		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)
+	prevKeysValue = memory.Call("|nestKeys")
+	if memory.Call("|nestHelpers") is memory.Call(helpersKey) and memory.HasCall(nestedVal) and prevKeysValue is not "" and checker.IsSame(
+		emitted, keys, prevKeysValue.Split("\n"), memory, nodePrefix
+	)
+		memory = memory.Remember("|nestKeys", keysValue)
+		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)
+	memory = memory.Remember("|nestKeys", keysValue).Remember("|nestHelpers", memory.Call(helpersKey))
 	NestExpand(
 		checker,
 		(checker.AllNames(emitted, keys, memory, nodePrefix) + checker.Names(helpers)).Unique,

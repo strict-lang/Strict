@@ -145,7 +145,13 @@ Build(base Text, executable Text, reused = "") Text
 	Directory.Create(Path(executable).PathOnly.text)
 	linking = inputs + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
 	linked = LldLink(value).Run(linking)
-	linked.HasFailed then "clang failed: " + linked.error + linked.Output else builtText + executable
+	if linked.HasFailed is false
+		return builtText + executable
+	detail = (linked.error + linked.Output).Lower
+	isLocked = detail.IndexOf("permission denied") >= 0 or detail.IndexOf(
+		"being used by another process"
+	) >= 0 or detail.IndexOf("access is denied") >= 0 or detail.IndexOf("text file busy") >= 0
+	isLocked then "Could not replace " + executable + ": file is in use (close " + Path(executable).FileName.text + " and build again)" else "clang failed: " + linked.error + linked.Output
 Inputs(base Text) Text
 	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false

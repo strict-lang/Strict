@@ -48,9 +48,19 @@ AllNames(emitted Texts, keys Texts, memory EmissionMemory, tag Text) Texts
 	for emitted
 		key = tag + keys(index)
 		found = memory.HasCall(key) then memory.Call(key) else PartsText(value)
-		for found is "" then List(Text) else found.Split(",")
-			names.Add(value)
+		if found is not ""
+			for found.Split(",")
+				names.Add(value)
 	names
+IsSame(emitted Texts, keys Texts, prevKeys Texts, memory EmissionMemory, tag Text) Boolean
+	shapes.IsSame(List(Text), List(Text), List(Text), EmissionMemory.Empty, "n")
+	if keys.Length is not prevKeys.Length
+		return false
+	for keys
+		if value is not prevKeys(index)
+			if memory.HasCall(tag + prevKeys(index)) is false or memory.Call(tag + prevKeys(index)) is not "" or emitted(index).IndexOf(Marker) >= 0
+				return false
+	true
 PartsText(text Text) Text
 	shapes.PartsText("a") is ""
 	Text.Combine(text.IndexOf(Marker) >= 0 then Parts(text) else List(Text), ",")

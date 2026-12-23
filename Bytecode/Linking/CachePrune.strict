@@ -55,7 +55,14 @@ Doubt(reason Text) slow
 	CachePrune(Swept).Rerun(versionOnly, 0) is 0 and Process.Variable(Doubted) is ""
 	CachePrune.Doubt("a.c:1: error") is not Error and Process.Variable(Doubted) is ""
 	CachePrune.Doubt(Refused + "a.exe") is not Error and Process.Variable(Doubted) is ""
-	if Process.Variable(WholeFile.Since) is not "" or reason.IndexOf(".c:") >= 0 or reason.StartsWith(Refused)
+	CachePrune.Doubt("clang failed: lld-link: error: permission denied") is not Error and Process.Variable(Doubted) is ""
+	CachePrune.Doubt("lld-link: error: disk full") is not Error and Process.Variable(Doubted) is ""
+	isCacheIssue = reason.IndexOf("UnresolvedLink") >= 0 or reason.IndexOf("NameNotFound") >= 0 or reason.IndexOf(
+		"PackageNotFound"
+	) >= 0 or reason.IndexOf("TypeNotFound") >= 0 or reason.IndexOf("AmbiguousType") >= 0 or reason.StartsWith(
+		"Error: Failed"
+	)
+	if Process.Variable(WholeFile.Since) is not "" or isCacheIssue is false
 		Logger.Log(reason)
 		return
 	Process.ChangeVariable(Doubted, reason)
