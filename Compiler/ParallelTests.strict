@@ -111,19 +111,13 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".") Texts
 	ParallelTests(Logger, "A.strict").ChangedFiles(Answer.Empty, Dictionary(Text, Number)).Length is 0
 	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1))).Length is 1
 	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1)), "C:/base").Length is 0
+	ParallelTests(Logger, "C:/base/A.strict").ChangedFiles(foreign, Dictionary(Text, Number)).Length is 0
 	main = FileCompiler.Normalize(path)
-	folder = RealPath.Key(Path(TypeSource.Absolute(main)).PathOnly.text)
 	base = root is "." then "" else RealPath.Key(TypeSource.Absolute(root)) + "/"
 	isCold = stamps.Length is 0
 	for gate.files
-		isChanged = isCold then (
-			VerdictLog.Of(value).IsFailed or (
-				RealPath.Key(TypeSource.Absolute(value)).StartsWith(
-					folder + "/"
-				) and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
-			)
-		) else value is not in stamps or gate.stamps(value) is not stamps(value)
-		isTested = value is not main and (isChanged or isCold is false and VerdictLog.Of(value).IsFailed)
+		isChanged = isCold is false and (value is not in stamps or gate.stamps(value) is not stamps(value))
+		isTested = value is not main and (isChanged or VerdictLog.Of(value).IsFailed)
 		if isTested and (base is "" or RealPath.Key(TypeSource.Absolute(value)).StartsWith(base) is false)
 			value
 DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
