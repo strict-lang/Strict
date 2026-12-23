@@ -2,7 +2,7 @@
 
 ## Background compilation
 
-- Trial one frequently used, unchanged method such as NavigationMap.Grass or Checking.Find. Compile it in the background. Cache the loaded function pointer.
+- Trial one frequently used, unchanged method such as NavigationMap.Grass or Checking.Find. Compile it in the background. Reuse the Library.Call symbol cache. Show that the compiled method runs. The first HotMethods trial never used it.
 - Run edited or unready methods on the VM immediately. Preserve behavior and diagnostics. See [parity and failure tests](Development.md#proposed-native-fast-path).
 - Compare ten paired VmCompare runs on DeltaEngine, Ben and Solver against [the baseline](benchmarks.md#vm-and-native-baseline). Stop below 10% gain on DeltaEngine or above 50% of savings lost to marshaling.
 
