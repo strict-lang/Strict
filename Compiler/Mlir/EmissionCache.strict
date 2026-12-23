@@ -17,6 +17,7 @@ constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
 constant layoutsKey = "|layouts"
 constant shareKey = "|share"
+constant recKey = "|rec"
 constant keptSuffix = "|kept"
 constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant hashPrefix = "|oh|"
@@ -50,7 +51,7 @@ Device(all List(EmitFunction)) Text slow
 	Counting.Device(EmitModule.Counters.Functions) is ""
 	if module.Cached is ""
 		return DeviceParts.Assemble(DeviceParts.Parts(all))
-	keys = Recall(all)
+	keys = Recall(all, gpuExtension)
 	path = module.Cached + gpuExtension
 	stored = Load(path)
 	mutable parts = List(Mutable(Text))
@@ -126,11 +127,16 @@ Parse(text Text) Dictionary(Text, Text)
 		if key is not "" and key is not in stored and EmissionFile.Mark(key, body) is marked
 			stored(key) = body
 	stored
-Recall(all List(EmitFunction)) Texts slow
+Recall(all List(EmitFunction), suffix = "") Texts slow
 	Counting.Recall(EmitModule.Counters.Functions) is Counting.Keys(EmitModule.Counters.Functions)
 	Noted.Recall(EmitModule.Counters.Functions) is ("a") and Noted.Recall(List(EmitFunction)).Length is 0
+	Noted.Recall(EmitModule.Counters.Functions, gpuExtension) is List(Text) + ("a" + gpuExtension)
 	noted = module.memory.Call(keysText).Split("\n")
-	noted.Length is all.Length and noted.First is not "" then noted else Keys(all)
+	keys = noted.Length is all.Length and noted.First is not "" then noted else Keys(all)
+	if suffix is ""
+		return keys
+	for keys
+		value + suffix
 Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).Length is 1
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
@@ -147,13 +153,15 @@ Keys(texts List(EmitFunction)) Texts slow
 		module.memory.Call(SafetyCache.DirtyKey)
 	) else Dictionary(Number, Boolean)
 	recText = Text.Combine(recursive, ",")
-	isFastKeep = canReuse and module.memory.Call("|rec") is recText
+	isFastKeep = canReuse and module.memory.Call(recKey) is recText
 	result = KeyList(
 		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts,
 		canReuse then previous else List(Text), dirty, isFastKeep
 	)
-	if module.memory.notes.shape is not "" and (module.memory.Call(shareKey) is not shared or module.memory.Call("|rec") is not recText)
-		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared).Remember("|rec", recText))
+	if module.memory.notes.shape is not "" and (
+		module.memory.Call(shareKey) is not shared or module.memory.Call(recKey) is not recText
+	)
+		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared).Remember(recKey, recText))
 	result
 CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
 	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length

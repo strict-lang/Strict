@@ -109,10 +109,10 @@ Promote(isFull Boolean) Number slow
 	IsReplaced(isFull) then 0 else 1
 IsReplaced(isFull Boolean) Boolean
 	probe.IsReplaced(false)
-	if LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull)) is ""
+	if FrontendStamp(exe).Finish(Intermediates.Replace(exe, target, isFull)) is ""
 		return true
 	Process.Wait(retrySeconds)
-	problem = LinkSweep(exe).Finish(Intermediates.Replace(exe, target, isFull))
+	problem = FrontendStamp(exe).Finish(Intermediates.Replace(exe, target, isFull))
 	if problem is ""
 		return true
 	logger.Log(CachePrune.Refused + exe + ", " + problem + (

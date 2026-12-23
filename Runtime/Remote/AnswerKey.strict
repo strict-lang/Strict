@@ -1,0 +1,28 @@
+has folder Text
+has command Text
+has target Text
+constant strictExtension = ".strict"
+constant buildCommand = "build"
+constant buildOptions = (
+	"windows", "linux", "web", "edit", "android", "ios", "simulator", "fast", "library", "full"
+)
+Value Text
+	AnswerKey(".", buildCommand, ".").Value is ".|build"
+	AnswerKey(".", buildCommand, "web").Value is ".|build"
+	AnswerKey(".", buildCommand, "Games/A/A.strict").Value is ".|./Games/A/A.strict|build"
+	raw = target.Replace("\\", "/")
+	if raw is "." or command is buildCommand and raw.Lower is in buildOptions
+		return folder + "|" + buildCommand
+	prefix = folder.Replace("\\", "/") + "/"
+	slashed = FileCompiler.Normalize(raw.StartsWith(prefix) then raw.Substring(prefix.Length) else raw)
+	plain = slashed.StartsWith("./") then slashed.Substring(2) else slashed
+	inside = folder is "" or folder is "." then plain else prefix + plain
+	folder + "|" + (
+		slashed.EndsWith(strictExtension) then slashed else NestedOrFlat(inside, slashed)
+	) + "|" + command
+NestedOrFlat(inside Text, slashed Text) Text
+	AnswerKey(".", buildCommand, ".").NestedOrFlat("Missing", "./Missing") is "./Missing"
+	shortName = Path(slashed).FileName.text
+	if File(inside + "/" + shortName + strictExtension).Exists
+		return slashed + "/" + shortName + strictExtension
+	File(inside + strictExtension).Exists then slashed + strictExtension else slashed

@@ -146,7 +146,7 @@ Build(base Text, program Text, tools Toolchain, isCounting = false) slow
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
 	built = Rebuilt(base, BuildProfile.Runtime(value, program, files), tools)
 	if built.StartsWith(builtText) is false
-		CachePrune.Doubt(built)
+		Logger.Log(built)
 		return Error("NotBuilt")
 	Phases.Step("Compiled and linked", stepStarted)
 	delivered = built
@@ -219,7 +219,7 @@ Link(base Text, tools Toolchain, reused = "") Text slow
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target, reused)
 	isReplaced = isKept is false and stage is "" and tools.isWeb is false and built.StartsWith(builtText)
-	problem = isReplaced then LinkSweep(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
+	problem = isReplaced then FrontendStamp(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else CachePrune.Refused) + executable + ", " + problem + kept
 	problem is "" then built.Replace(target, isReplaced then executable else target) else failed

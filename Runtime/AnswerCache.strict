@@ -21,6 +21,9 @@ constant keptTypes = Answer(keptA, Types = Single)
 constant keptSame = Answer(keptA, folder = "PkgA|./S.strict|*|shown")
 constant broken = "$Broken"
 constant shown = "shown"
+constant testCommand = "test"
+constant buildCommand = "build"
+constant builtA = Answer(0, Answer.Known, ".|./Games/A/A.strict|build")
 For(folder Text) Answer
 	AnswerCache.For("A").known.Length is 0
 	AnswerCache(List(Answer) + First).For("A").folder is "A"
@@ -65,29 +68,33 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 		return false
 	TypeEntry.ShortName(types.First.Name) is ResolveCheck.TypeName(path) and (known.Length > 0 or types.Length > 1)
 Key(folder Text, arguments Texts) Text
-	AnswerCache.Key(".", List(Text) + "build") is "."
-	AnswerCache.Key(".", ("test", "A.strict", ".", "unit")) is ".|./A.strict|"
-	AnswerCache.Key(".", ("test", "A.strict", "unit")) is ".|./A.strict|"
-	AnswerCache.Key(".", ("test", "A.strict", shown)) is ".|./A.strict|*|shown"
-	AnswerCache.Key(".", ("test", "A.strict", "Area")) is ".|./A.strict|Area"
-	AnswerCache.Key(".", ("test", "A.strict", "fail-fast")) is ".|./A.strict|" + TestCodegen.Fast
-	AnswerCache.Key("PkgA", ("test", "S.strict", shown)) is not AnswerCache.Key("PkgB", ("test", "S.strict", shown))
-	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
+	AnswerCache.Key(".", List(Text) + buildCommand) is "."
+	AnswerCache.Key(".", (buildCommand, "Games/A/A.strict")) is ".|./Games/A/A.strict|build"
+	AnswerCache.Key(".", (buildCommand, "Games/A/A.strict")) is not ".|./Games/B/B.strict|build"
+	AnswerCache.Key(".", (buildCommand, "Games/A/A.strict")) is not ".|./Games/A/A.strict|unit"
+	AnswerCache.Key(".", (testCommand, "A.strict", ".", "unit")) is ".|./A.strict|"
+	AnswerCache.Key(".", (testCommand, "A.strict", "unit")) is ".|./A.strict|"
+	AnswerCache.Key(".", (testCommand, "A.strict", shown)) is ".|./A.strict|*|shown"
+	AnswerCache.Key(".", (testCommand, "A.strict", "Area")) is ".|./A.strict|Area"
+	AnswerCache.Key(".", (testCommand, "A.strict", "fail-fast")) is ".|./A.strict|" + TestCodegen.Fast
+	AnswerCache.Key("PkgA", (testCommand, "S.strict", shown)) is not "PkgB|./S.strict|*|shown"
+	if arguments.Length < 2 or arguments(0) is not in (testCommand, buildCommand, "run", "check")
 		return folder
-	rest = arguments.Slice(1, arguments.Length - 1)
-	isRooted = rest.Length > 1 and (rest(1) is "." or File(rest(1) + "/Any.strict").Exists)
-	request = TestRequest(isRooted then rest else List(Text) + rest.First + "." + rest.Slice(1, rest.Length - 1))
-	suffix = request.Option is not "" then "|" + request.Option else (shown is in request.Options then "|shown" else "")
-	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + request.Selection + suffix
+	if arguments(0) is testCommand
+		return TestRequest(List(Text)).Key(folder, arguments)
+	AnswerKey(folder, arguments(0), arguments(1)).Value
 Last(folder Text, arguments Texts) Answer
-	AnswerCache.Last(".", List(Text) + "build").folder is ""
-	AnswerCache.Keep(".|./A.strict|", keptA).Last(".", ("test", "B.strict", ".", "unit")).folder is ".|./A.strict|"
-	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", ("test", "A.strict", shown)).Types.Length is 0
-	AnswerCache.Keep("PkgA|./S.strict|*|shown", keptSame).Last("PkgB", ("test", "S.strict", shown)).folder is ""
+	AnswerCache.Last(".", List(Text) + buildCommand).folder is ""
+	AnswerCache.Keep(".|./A.strict|", keptA).Last(".", (testCommand, "B.strict", ".", "unit")).folder is ".|./A.strict|"
+	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", (testCommand, "A.strict", shown)).Types.Length is 0
+	AnswerCache.Keep(builtA.folder, builtA).Last(".", (buildCommand, "Games/B/B.strict")).folder is ""
+	AnswerCache.Keep("PkgA|./S.strict|*|shown", keptSame).Last("PkgB", (testCommand, "S.strict", shown)).folder is ""
 	key = Key(folder, arguments)
 	found = For(key)
-	cleared = Answer(ForFolder(folder), Types = List(TypeEntry), signatures = List(Text))
-	found.folder is "" and key is not folder then cleared else found
+	isTestMiss = found.folder is "" and arguments.Length > 0 and arguments(0) is testCommand and key is not folder
+	prior = isTestMiss then ForFolder(folder) else Answer(0, Dictionary(Text, TypeEntry))
+	cleared = Answer(prior, Types = List(TypeEntry), signatures = List(Text))
+	found.folder is "" then (prior.folder is "" then found else cleared) else found
 Filled(count Number) AnswerCache
 	AnswerCache.Filled(1).For("B").folder is "B"
 	mutable cache = AnswerCache.Keep("B", Second)
