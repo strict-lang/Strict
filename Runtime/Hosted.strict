@@ -186,8 +186,13 @@ ByteValues(bytes Bytes) VmValue
 	VmValue.OfList(values)
 BytesOf(content VmValue) Bytes
 	Hosted(Listing).BytesOf(VmValue.OfList(List(VmValue) + VmValue.OfNumber(7))) is List(Byte) + Byte(7)
+	Hosted(Listing).BytesOf(VmValue.OfList(
+		List(VmValue) + VmValue("Strict/Byte", 0, "", List(VmValue) + VmValue.OfNumber(7))
+	)) is List(Byte) + Byte(7)
 	for content.items
-		Byte(value.number)
+		Byte(value.kind is TypeName.Number then value.number else (
+			value.items.Length > 0 then value.items.First.Amount else value.number
+		))
 TextsOf(content VmValue) Texts
 	Hosted(Listing).TextsOf(VmValue.OfList(List(VmValue) + VmValue.OfText("a"))) is ("a")
 	for content.items
