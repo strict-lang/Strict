@@ -73,9 +73,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false and gate.code is not 0
 		return gate.code
-	runningTests = ParallelTests(logger, rest(0)).Prepare(
-		gate, answer.Types, answer.stamps, rest.Length > 1 then rest(1) else "."
-	)
+	runningTests = ParallelTests(logger, rest(0)).Prepare(gate, rest, answer.Types, answer.stamps)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
 		isHoldSwap = runningTests.target is not ""

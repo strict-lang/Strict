@@ -11,6 +11,7 @@ constant macOs = "MacOS"
 constant iOs = "iOS"
 constant linux = "Linux"
 constant Arm64 = "Arm64"
+constant arm64Name = "arm64"
 constant posix = "Posix"
 constant X64 = "X64"
 NameOf(code Number) Text
@@ -37,8 +38,10 @@ FromName(name Text) Number
 	name is android then Android else name is iOs then IOS else name is macOs then MacOS else Linux
 Architecture Text
 	Platform.Architecture is in (X64, Arm64)
-	Process.RunTool("uname", "-m").Output.Trim is "arm64" then Arm64 else X64
-Runtimes(code Number, machine = Architecture) Texts
+	if Current is Windows
+		return Process.Variable("PROCESSOR_ARCHITECTURE").Lower is arm64Name then Arm64 else X64
+	Process.RunTool("uname", "-m").Output.Trim is arm64Name then Arm64 else X64
+Runtimes(code Number, machine = "") Texts
 	Platform.Runtimes(Linux) is (posix, linux)
 	Platform.Runtimes(IOS).First is "Darwin"
 	Platform.Runtimes(MacOS, X64).Last is "MacOSX64"
@@ -48,13 +51,13 @@ Runtimes(code Number, machine = Architecture) Texts
 	if code is Android
 		return (posix, android, Arm64)
 	code is in (MacOS, IOS, IOSSimulator) then Darwin(code, machine) else List(Text) + NameOf(code)
-Darwin(code Number, machine = Architecture) Texts
+Darwin(code Number, machine = "") Texts
 	Platform.Darwin(MacOS).Last is (Platform.Architecture is Arm64 then "Directories" else "MacOSX64")
 	Platform.Darwin(MacOS, X64) is ("Darwin", "MacOS", X64, "MacOSX64")
 	Platform.Darwin(MacOS, Arm64) is ("Darwin", "MacOS", Arm64, "Directories")
 	Platform.Darwin(IOS) is ("Darwin", "IOS", Arm64, "Directories")
 	Platform.Darwin(IOSSimulator) is ("Darwin", "IOS", Platform.Architecture, "Directories")
-	selected = code is IOS then Arm64 else machine
+	selected = code is IOS then Arm64 else (machine is "" then Architecture else machine)
 	directories = code is MacOS and selected is X64 then "MacOSX64" else "Directories"
 	("Darwin", code is MacOS then macOs else "IOS", selected, directories)
 LibraryExtension(code Number) Text

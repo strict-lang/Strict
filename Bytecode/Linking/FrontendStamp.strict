@@ -4,7 +4,8 @@ constant Built = "obj/output/Frontend/strict.exe"
 constant Ready = Directory.Create("obj/output/Frontend/obj") is not Error and File(Built).Write("built") is not Error
 constant keptBuilds = 8
 constant sourcesFile = "obj/output/Frontend/obj/Strict.sources"
-constant sampleStamp = Dictionary(("./Any.strict", 5))
+constant anyFile = "./Any.strict"
+constant sampleStamp = Dictionary((anyFile, 5))
 constant sampleEntry = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant SweepFolder = "./obj/output/LinkSweep"
 constant SweepKept = SweepFolder + "/obj/Links_3_5_8.links"
@@ -111,18 +112,34 @@ InvalidNames(files Texts, stored Numbers, current Numbers, storedSigs Numbers) D
 	for files
 		if stored.Length is 0 or stored(index) is not current(index)
 			absPath = TypeSource.Absolute(value)
-			sigKey = RealPath.Key(absPath)
+			memo = Memo.Texts(RealPath.Key(absPath), LinkSignature.SigHashKind)
 			keptSig = index < storedSigs.Length then storedSigs(index) else (
-				Memo.Texts(sigKey, LinkSignature.SigHashKind).Length > 0 then Memo.Texts(
-					sigKey, LinkSignature.SigHashKind
-				).First to Number else 0
+				memo.Length > 0 then memo.First to Number else 0
 			)
-			isInvalid = stored.Length is 0 then (
-				keptSig is 0 or LinkSignature.SigHash(absPath) is not keptSig
+			isInvalid = stored.Length is 0 then IsStale(
+				absPath, index < current.Length then current(index) else 0, memo, keptSig
 			) else LinkSignature.HasSigChange(value, List(Number) + keptSig, 0)
 			if isInvalid
 				invalid(ResolveCheck.TypeName(value)) = true
 	invalid
+IsStale(absPath Text, stamp Number, memo Texts, keptSig Number) Boolean slow
+	FrontendStamp("").IsStale("./Missing.strict", 0, List(Text), 0)
+	FrontendStamp("").IsStale(anyFile, 1, List(Text) + "1", 1)
+	FrontendStamp("").IsStale(
+		TypeSource.Absolute(anyFile),
+		BinarySources.Stamp(anyFile),
+		(LinkSignature.SigHash(anyFile) to Text, BinarySources.Stamp(anyFile) to Text, BinarySources.Digest(anyFile)),
+		LinkSignature.SigHash(anyFile)
+	) is false
+	FrontendStamp("").IsStale(
+		TypeSource.Absolute(anyFile),
+		BinarySources.Stamp(anyFile) + 1,
+		(LinkSignature.SigHash(anyFile) to Text, BinarySources.Stamp(anyFile) to Text, BinarySources.Digest(anyFile)),
+		LinkSignature.SigHash(anyFile)
+	)
+	if keptSig is 0 or memo.Length < 3 or LinkSignature.SigHash(absPath) is not keptSig
+		return true
+	stamp is not 0 and stamp to Text is not memo(1) or BinarySources.Digest(absPath) is not memo(2)
 ScopeToFiles(entries Dictionary(Text, TypeEntry), files Texts, root Text) Dictionary(Text, TypeEntry)
 	FrontendStamp("").ScopeToFiles(sampleEntry, List(Text) + "Other.strict", ".").Length is 0
 	FrontendStamp("").ScopeToFiles(sampleEntry, List(Text) + "Character.strict", ".").Length is 1

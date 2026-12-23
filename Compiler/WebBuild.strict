@@ -74,7 +74,7 @@ Icone(executable Text) Text
 	File("obj/output/Edited.html").Write("<head></head>") is not Error
 	Editing.Icone("obj/output/Edited.html") is "Built obj/output/Edited.html"
 	page = Text.Combine(File(executable).ReadLines, "\n")
-	source = executable.Replace("/Release/Web/", "/obj/").Replace(htmlExtension, "")
+	source = executable.Replace("/.new/", "/").Replace("/Release/Web/", "/obj/").Replace(htmlExtension, "")
 	own = Release(source).Icon is not TypeSource.Root + "/Strict.ico"
 	File(executable).Write(Favicons(page, own then "favicon.ico" else "https://strict-lang.org/img/favicon.ico"))
 	"Built " + executable
@@ -148,8 +148,11 @@ Preload(folder Text, base Text) Text
 	File("obj/output/WebFresh/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/b.txt\"];"
 	HasStale and Missing.Preload(stale, stale + "/App") is "WebContent.txt:line 1: ContentNotFound: Content/Gone"
 	parent = Release(base).Parent
-	if folder is not parent
-		Release(base).Mirror(folder + contentText)
+	target = folder.EndsWith("/.new") then folder.Substring(0, folder.Length - 5) else (
+		folder is ".new" then "" else folder
+	)
+	if target is not "" and target is not parent
+		Release(base).Mirror(target + contentText)
 	listed = ContentList.Of(parent, ContentBuilder(parent).Content, IsAsking)
 	if listed.Issue is not "" or listed.Script is ""
 		return listed.Issue

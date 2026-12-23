@@ -279,7 +279,8 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
 			sourceStamps(value) is not indexed(value)
 		)
-			ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, List(Text) + (LinkSignature.SigHash(absPath) to Text)))
+			values = (LinkSignature.SigHash(absPath) to Text, indexed(value) to Text, BinarySources.Digest(absPath))
+			ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, values))
 	Answer(
 		answer,
 		known = answer.Forget(own),
@@ -324,7 +325,9 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	unique = SameNames(types, path).Unique
 	warm = trial.Next(unique, path)
 	machine = Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
-	tested = targets.Length > 0 then targets else List(TypeEntry) + unique.First
+	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
+		TypeEntry
+	) + unique.First
 	counts = ProgramRun(machine).Tests(tested, isQuiet or quietUntil > 0, quietUntil)
 	failed = ProgramRun.SumFailures(counts)
 	Directory.Change(home)

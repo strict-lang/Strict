@@ -10,13 +10,10 @@ constant waitSeconds = 60
 constant pollSeconds = 0.02
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
+constant htmlExtension = ".html"
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
-IsActive Boolean
-	probe.IsActive
-	ParallelTests(Logger).IsActive is false
-	donePath is not ""
 Start(source Text, output Text) ParallelTests slow
-	ParallelTests(Logger).Start("obj/output/Missing.strict", "").IsActive is false
+	ParallelTests(Logger).Start("obj/output/Missing.strict", "").donePath is ""
 	staged = Intermediates.Target(output, true, "")
 	inServer = ParallelTests(logger, source, output, target = staged)
 	if File(source).Exists is false
@@ -47,7 +44,7 @@ Launch(source Text, done Text, log Text) Number slow
 Finish(builtCode Number, isFull = false) Number slow
 	ParallelTests(Logger).Finish(0) is 0
 	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.Finish(0) is 0
-	if IsActive is false
+	if donePath is ""
 		return builtCode
 	testCode = TestCode
 	if testCode is not 0 or builtCode is not 0
@@ -79,16 +76,19 @@ ReadCode(isDone Boolean) Text slow
 		return first
 	Process.Wait(pollSeconds)
 	File(donePath).ReadText.Trim
-Prepare(gate Answer, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number), root Text) ParallelTests
-	ParallelTests(Logger).Prepare(Answer.Empty, List(TypeEntry), Dictionary(Text, Number), ".").target is ""
+Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests
+	ParallelTests(Logger).Prepare(Answer.Empty, List(Text), List(TypeEntry), Dictionary(Text, Number)).target is ""
 	if gate.pending.NeedsTests is false
 		return value
 	foundTargets = TestReach(oldTypes, gate.Types).Affected
-	foundRounds = DepRounds(ChangedFiles(gate, oldStamps), gate)
+	build = NativeCompiler.Configure(NativeCompiler.Options(rest), path)
+	root = rest.Length > 1 then rest(1) else TypeSource.Root
+	foundRounds = DepRounds(ChangedFiles(gate, oldStamps), gate, root)
 	needsTest = foundTargets.Length > 0 or foundRounds.Length > 0
-	builtExe = needsTest then Toolchain(
-		Platform.Current, root
-	).Executable(NativeBuild.Output(path, NativeBuild.IsProgram(path), Process.Variable("STRICT_STAGE"))) else ""
+	tools = Toolchain(build.Target, root, isWeb = build.isWeb, isReleased = build.isReleased)
+	builtExe = needsTest then tools.Executable(
+		NativeBuild.Output(path, NativeBuild.IsProgram(path), Process.Variable("STRICT_STAGE"))
+	) else ""
 	staged = needsTest then Intermediates.Target(builtExe, true, "") else ""
 	ParallelTests(logger, path, builtExe, target = staged, targets = foundTargets, depRounds = foundRounds)
 FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
@@ -127,13 +127,10 @@ FailChanged(gate Answer, tested Answer) Answer slow
 	).DropStamps(names)
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0
-	mutable current = running
 	mutable total = 0
 	for depRounds
-		got = RunRound(current, value)
-		current = Execute(current, cached = got.constants, trial = got.trial)
-		total = total + got.code
-	Answer(total, current.known, constants = current.cached, trial = current.trial)
+		total = total + RunRound(Execute, value).code
+	Answer(total, running.known, constants = running.cached, trial = running.trial)
 RunRound(running Execute, linked LinkRound) Answer slow
 	ParallelTests(Logger).RunRound(Execute, LinkRound.Greeting).code is 0
 	located = TypeSource(linked.entries.First).Locate(Path(path).PathOnly.text)
@@ -158,13 +155,17 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number)) Texts
 		) else value is not in stamps or gate.stamps(value) is not stamps(value)
 		if value is not main and (isChanged or isCold is false and VerdictLog.Of(value).IsFailed)
 			value
-DepRounds(files Texts, gate Answer) List(LinkRound)
+DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	ParallelTests(Logger).DepRounds(List(Text), Answer.Empty).Length is 0
+	if files.Length is 0
+		return List(LinkRound)
 	loaded = gate.inferred.Result.joined
-	inference = loaded.types.names.Length > 0 then loaded else InferenceDisk(".").Load(gate.files, gate.stamps)
-	compiler = FileCompiler(true, isSaving = false, isChecked = true)
+	inference = loaded.types.names.Length > 0 then loaded else InferenceDisk(root).Load(gate.files, gate.stamps)
+	compiler = MethodGroups.Prepare(
+		FileCompiler(true, isSaving = false, isChecked = true), gate.files, root, inference
+	)
 	for files
-		linked = compiler.Build(value, ".", gate.files, inference, true, gate.known, gate.stamps)
+		linked = compiler.Build(value, root, gate.files, inference, true, gate.known, gate.stamps)
 		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) is 0
 			VerdictLog.Of(value).ClearFailed
 		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) > 0
@@ -181,13 +182,28 @@ Promote(isFull Boolean) Number slow
 	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists
 	if target is "" or File(target).Exists is false or target is exe
 		return 0
-	if File(exe).Exists is false
-		ignore(File(target).Rename(exe))
-		pdb = Path(target).RemoveExtension.text + pdbExtension
-		if File(pdb).Exists
-			ignore(File(pdb).Rename(Path(exe).RemoveExtension.text + pdbExtension))
-		return 0
-	IsReplaced(isFull) then 0 else 1
+	if File(exe).Exists or target.EndsWith(htmlExtension)
+		return (target.EndsWith(htmlExtension) then IsWebPromoted else IsReplaced(isFull)) then 0 else 1
+	ignore(File(target).Rename(exe))
+	pdb = Path(target).RemoveExtension.text + pdbExtension
+	if File(pdb).Exists
+		ignore(File(pdb).Rename(Path(exe).RemoveExtension.text + pdbExtension))
+	0
+IsWebPromoted Boolean slow
+	Directory.Create("obj/output/WebMove/.new") is not Error and File(
+		"obj/output/WebMove/.new/App.html"
+	).Write("hi") is not Error
+	ParallelTests(Logger, "", "obj/output/WebMove/App.html", target = "obj/output/WebMove/.new/App.html").IsWebPromoted
+	File("obj/output/WebMove/App.html").ReadText is "hi" and Directory.Exists("obj/output/WebMove/.new") is false
+	source = Path(target).PathOnly.text
+	folder = Path(exe).PathOnly.text
+	for Directory.Files(source, "*")
+		dest = (folder is "" then "." else folder) + "/" + Path(value).FileName.text
+		ignore(File(dest).Delete)
+		if File(value).Rename(dest) is Error
+			return false
+	ignore(Directory.Delete(source))
+	true
 IsReplaced(isFull Boolean) Boolean
 	probe.IsReplaced(false)
 	if FrontendStamp(exe).Finish(Intermediates.Replace(exe, target, isFull)) is ""
@@ -203,6 +219,9 @@ IsReplaced(isFull Boolean) Boolean
 Discard Number slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
 	probe.Discard is 0 and File("obj/output/ParallelTests.new.exe").Exists is false
+	if target.EndsWith(htmlExtension)
+		ignore(Directory.Delete(Path(target).PathOnly.text))
+		return 0
 	if target is not ""
 		ignore(File(target).Delete)
 		ignore(File(Path(target).RemoveExtension.text + pdbExtension).Delete)

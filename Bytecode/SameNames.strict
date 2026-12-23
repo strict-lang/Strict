@@ -143,3 +143,19 @@ Places(names Texts) Texts
 	for names
 		file = value is types.First.Name and path is not "" then path else TypeSource.Resolve(value, "")
 		file.StartsWith(".") or file.StartsWith("/") or file.IndexOf(":") > 0 then file else "./" + file
+Targets(targets List(TypeEntry), renamed List(TypeEntry)) List(TypeEntry)
+	SameNames(Sample.types).Targets(List(TypeEntry) + Far, Sample.Unique).First.Name is "Strict/../Two/B/Two_B_Choice"
+	clashing = Clashes
+	if clashing.Length is 0
+		return targets
+	mapped = Renames(clashing)
+	for targets
+		TargetEntry(value, renamed, mapped)
+TargetEntry(entry TypeEntry, renamed List(TypeEntry), mapped Dictionary(Text, Text)) TypeEntry
+	SameNames(Sample.types).TargetEntry(Reader, Sample.Unique, Dictionary(Text, Text)).Name is Reader.Name
+	short = entry.Name is in mapped then mapped(entry.Name) else TypeEntry.ShortName(entry.Name)
+	source = entry.Source
+	for renamed
+		if TypeEntry.ShortName(value.Name) is short and value.Source is source
+			return value
+	entry

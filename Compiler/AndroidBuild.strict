@@ -51,7 +51,7 @@ Newest(folder Text) Text
 Executable(base Text) Text
 	AndroidBuild(Toolchain.OnWindows).Executable("Games/App") is "Games/App.android.so"
 	base + ".android.so"
-Link(base Text) Text
+Link(base Text, output = "") Text
 	AndroidBuild(Toolchain.OnWindows).Link("obj/output/missing").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
 	if compiled is not ""
@@ -60,10 +60,11 @@ Link(base Text) Text
 	if compiler is ""
 		return "Android NDK not found: set ANDROID_NDK_ROOT or ANDROID_HOME with an installed ndk/<version>"
 	sources = NativeSources(tools.natives).Arguments(Platform.Android, tools.root)
-	output = oText + tools.Quote(Executable(base)) + Flags + Toolchain.Optimization
-	arguments = tools.Quote(base + androidO) + sources + output
+	target = output is "" then Executable(base) else output
+	out = oText + tools.Quote(target) + Flags + Toolchain.Optimization
+	arguments = tools.Quote(base + androidO) + sources + out
 	linked = ToolRunner(compiler).Execute(arguments)
-	linked.HasFailed then "Android clang failed: " + linked.error + linked.Output else "Built " + Executable(base)
+	linked.HasFailed then "Android clang failed: " + linked.error + linked.Output else "Built " + target
 Compile(base Text) Text
 	lowered = tools.Lower(base)
 	if lowered is not ""

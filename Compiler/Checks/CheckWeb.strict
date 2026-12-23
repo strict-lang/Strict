@@ -23,6 +23,19 @@ constant randomCode = "(emscripten_sleep(1), printf(\"waited\\n\"), emscripten_s
 constant program = "Compiler/Checks/WebProgram.js \""
 constant printedText = "twice 42"
 constant copySuffix = "R"
+constant heldSuffix = "T"
+constant serverVar = "STRICT_SERVER"
+constant slotVar = "STRICT_SLOT"
+constant expected42 = "is 42"
+constant heldSource = (
+	"has logger",
+	"constant half = 21",
+	"Double(amount Number) Number",
+	"\tWebTwiceApp.Double(half) " + expected42,
+	"\tamount * 2",
+	"Run",
+	"\tlogger.Log(\"twice \" + Double(half))"
+)
 constant folders = ("", "F", "A", "M", copySuffix)
 constant gotText = "got "
 constant deletedPrefix = "DeletedPart: "
@@ -86,7 +99,8 @@ VerifyAll(rebuilt List(ProcessResult), built List(ProcessResult), folder Text, n
 	missing = Hidden(rebuilt(2), "WebContent.txt:line 6: ContentNotFound")
 	if missing is not ""
 		return missing
-	RunAll(folder, node, built(2).exitCode is 0 then "" else built(2).Output + built(2).error)
+	runError = RunAll(folder, node, built(2).exitCode is 0 then "" else built(2).Output + built(2).error)
+	runError is "" then HeldProblem(folder + heldSuffix, node) else runError
 RunAll(folder Text, node Text, askError Text) Text slow
 	if askError is not ""
 		return askError
@@ -117,6 +131,38 @@ PrepareAll(folder Text) slow
 	File(folder + "A" + listFile).Delete
 	File(folder + "M" + listFile).Write(listed + "skip Content/Gone.txt")
 	File(folder + "M" + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
+HeldProblem(heldFolder Text, node Text) Text slow
+	ignore(Directory.Create(heldFolder))
+	saved = (Process.Variable(serverVar), Process.Variable(slotVar))
+	Process.ChangeVariable(serverVar, "")
+	Process.ChangeVariable(slotVar, "webchk")
+	problem = HeldSteps(heldFolder, node)
+	ignore(Process.RunTool(CheckTests.Tool, "stop", seconds))
+	Process.ChangeVariable(serverVar, saved(0))
+	Process.ChangeVariable(slotVar, saved(1))
+	problem
+HeldSteps(heldFolder Text, node Text) Text slow
+	code = Text.Combine(heldSource, "\n")
+	first = HeldStep(heldFolder, node, code, printedText)
+	if first is not ""
+		return first
+	broken = HeldStep(heldFolder, node, code.Replace(expected42, "is 99"), "")
+	if broken is not ""
+		return broken
+	HeldStep(heldFolder, node, code.Replace("= 21", "= 42").Replace(expected42, "is 84"), "twice 84")
+HeldStep(heldFolder Text, node Text, code Text, shown Text) Text slow
+	Process.Wait(0.15)
+	File(heldFolder + MainFile).Write(code)
+	built = Process.RunTool(Intermediates.Shell, BuildCmd(heldFolder), seconds)
+	shouldPass = shown is not ""
+	if (built.exitCode is 0) is not shouldPass
+		return "HeldWeb: expected " + shouldPass + ", got " + built.exitCode + ": " + built.Output + built.error
+	webFolder = heldFolder + "/Release/Web"
+	if Directory.Exists(webFolder + "/.new") or Directory.Files(webFolder, "*.new*").Length > 0
+		return "HeldWeb left .new behind in " + heldFolder
+	expected = shouldPass then shown else printedText
+	ran = Process.RunTool(node, program + heldFolder + pagePath + pageEnd, seconds)
+	ran.exitCode is 0 and expected is in ran.Output then "" else "HeldWeb run failed: " + ran.Output + ran.error
 Replace(folder Text) slow
 	for (html, ".js")
 		File(folder + "/WebTwiceApp" + value).Write(File(folder + pagePath + value).ReadBytes)

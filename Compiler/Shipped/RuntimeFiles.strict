@@ -38,7 +38,7 @@ Unshipped Texts
 	for Names
 		if Included.Read(value) is ""
 			value
-Assemble(platform Number, machine = Platform.Architecture) Text
+Assemble(platform Number, machine = "") Text
 	Shipped.Assemble(Platform.Linux).StartsWith("  // the heap")
 	Shipped.Assemble(Platform.MacOS, Platform.X64).IndexOf("@strict_opendir") > 0
 	Shipped.Assemble(Platform.MacOS, Platform.Arm64).IndexOf("spilled_registers") > 0

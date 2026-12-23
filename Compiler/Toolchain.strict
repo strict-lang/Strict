@@ -71,12 +71,15 @@ Executable(base Text) Text
 	OnWindows.Executable("./Math/obj/Tests.test") is "./Math/obj/Tests.test.exe"
 	OnLinux.Executable("./Examples/obj/ProcessImage") is "./Examples/ProcessImage"
 	Toolchain(OnWindows, isWeb = true).Executable("./A/obj/B") is "./A/Release/Web/B.html"
+	Toolchain(Platform.Android, ".").Executable("./A/obj/B") is "./A/B.android.so"
 	Toolchain(OnWindows, isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Release/Windows/Sum.exe"
 	Toolchain(OnWindows, isReleased = true).Executable("./Compiler/obj/Strict") is "./strict.exe"
 	Toolchain(Platform.MacOS, ".", isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Sum"
 	if isWeb
 		return BuildOutput.ReleasePath(base, "Web") + ".html"
 	program = BuildOutput.Deliver(base)
+	if platform is Platform.Android
+		return program + ".android.so"
 	isCommand = Path(program).FileName.text is "Strict"
 	folder = Path(program).PathOnly.text
 	isDemo = program.EndsWith("Demo") and File(folder + "/" + Path(folder).FileName.text + ".strict").Exists

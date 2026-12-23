@@ -22,7 +22,10 @@ constant Holding = "/c copy /y %SystemRoot%\\System32\\PING.EXE " + Kept + " >nu
 constant strict = "strict"
 constant check = "check "
 constant strictServer0 = "STRICT_SERVER=0 "
+constant androidExtension = ".android.so"
+constant oldSuffix = ".old"
 constant exeExtension = ".exe"
+constant htmlExtension = ".html"
 constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& "
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
@@ -191,9 +194,14 @@ Changes(executable Text) Texts slow
 			file
 Free(executable Text) Text
 	Intermediates.Free("obj/output/Missing/A.exe") is "obj/output/Missing/A.old.exe"
+	Intermediates.Free("obj/output/Missing/Game") is "obj/output/Missing/Game.old"
 	IsWindows is false or Process.Find(Process.Variable("ComSpec")).Start(Holding) is 0
 	IsWindows is false or Intermediates.Free(Held.base + exeExtension) is Held.base + ".old2.exe"
-	pattern = Path(executable).FileName.text.Replace(exeExtension, ".old*.exe")
+	extension = executable.EndsWith(exeExtension) then exeExtension else (
+		executable.EndsWith(androidExtension) then androidExtension else ""
+	)
+	file = Path(executable).FileName.text
+	pattern = file.Substring(0, file.Length - extension.Length) + oldSuffix + "*" + extension
 	for Directory.Files(Path(executable).PathOnly.text, pattern)
 		File(value).Delete
 	mutable number = 1
@@ -208,17 +216,31 @@ Target(executable Text, isSwapped Boolean, stage Text) Text
 	Intermediates.Target("a/strict.exe", true, "1") is "a/obj/strict.stage1.exe"
 	Intermediates.Target("strict.exe", false, "2") is "obj/strict.stage2.exe"
 	Intermediates.Target("a/strict", false, "") is "a/strict"
+	Intermediates.Target("a/strict", true, "") is "a/strict.new"
 	Intermediates.Target("a/strict", false, "2") is "a/obj/strict.stage2"
-	extension = executable.EndsWith(exeExtension) then exeExtension else ""
+	Intermediates.Target("a/Release/Web/App.html", true, "") is "a/Release/Web/.new/App.html"
+	Intermediates.Target("a/App.android.so", true, "") is "a/App.new.android.so"
+	extension = executable.EndsWith(exeExtension) then exeExtension else (
+		executable.EndsWith(androidExtension) then androidExtension else ""
+	)
 	stem = executable.Substring(0, executable.Length - extension.Length)
 	if stage is not ""
 		slash = stem.Replace("\\", "/").LastIndexOf("/") + 1
 		return stem.Substring(0, slash) + "obj/" + stem.Substring(slash) + ".stage" + stage + extension
+	if isSwapped and executable.EndsWith(htmlExtension)
+		folder = Path(executable).PathOnly.text
+		return (folder is "" then ".new/" else folder + "/.new/") + Path(executable).FileName.text
 	isSwapped then stem + ".new" + extension else executable
 Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 1) is "a.old.exe"
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"
-	executable.Replace(exeExtension, number is 1 then ".old.exe" else ".old" + number + exeExtension)
+	Intermediates.Old("a/Game", 1) is "a/Game.old"
+	Intermediates.Old("a/App.android.so", 2) is "a/App.old2.android.so"
+	extension = executable.EndsWith(exeExtension) then exeExtension else (
+		executable.EndsWith(androidExtension) then androidExtension else ""
+	)
+	stem = executable.Substring(0, executable.Length - extension.Length)
+	stem + (number is 1 then oldSuffix else oldSuffix + number) + extension
 Used(file Text, executable Text) Text native
 	Intermediates.Used(heldFile, "obj/output/Missing.exe") is heldFile + Busy
 	file + " is in use by " + Running(executable).Described

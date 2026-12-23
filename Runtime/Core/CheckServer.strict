@@ -25,6 +25,7 @@ constant strictUnit = ".strict unit"
 Run Number
 	Directory.Delete(Folder)
 	CheckDependency
+	CheckSwitchBody
 	CheckFolded
 	CheckRenamed
 	CheckRun
@@ -51,6 +52,13 @@ CheckFolded slow
 	Write(deeper, Deep(8))
 	CheckFailed(using, "FoldedConstant")
 	CheckWarm.CheckAll
+CheckSwitchBody slow
+	Place
+	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "SwitchWarm")
+	CheckTests.CheckPass(Test(smallerText), RunnerText.AllPassed, "SwitchOther")
+	Process.Wait(Settling)
+	Write(deeper, (hasNumber, "constant Base = 5", "Five Number", "\tDeeper(0).Five is 9", "\tnumber + 9"))
+	CheckFailed(topmost, "SwitchBack")
 CheckRenamed slow
 	Place
 	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "WarmRenamed")

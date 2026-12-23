@@ -268,3 +268,14 @@ constant Turned = (
 	List(Text) + "%a:15",
 	List(Text) + "&b:203"
 )
+constant packagedHead = "constant step = Math/Vector2(3, 4)\n"
+constant packagedDep = packagedHead + "Move Number\n\tLogic/Helper.Move is 5\n\tstep.Length"
+constant Packaged = (
+	("5", "Logic/Helper.strict", packagedDep, main, logged + "Logic/Helper.Move)"),
+	(
+		"6",
+		"Logic/Helper.strict",
+		packagedHead + "constant extra = 1\nMove Number\n\tLogic/Helper.Move is 6\n\tstep.Length + extra"
+	),
+	("5", "Logic/Helper.strict", packagedDep)
+)
