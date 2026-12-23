@@ -59,7 +59,7 @@ TestCode Number slow
 	isDone = File(donePath).Exists
 	if isDone is false
 		logger.Log("Tests of " + path + " did not finish within " + waitSeconds + " s")
-	codeText = isDone then File(donePath).ReadText.Trim else "1"
+	codeText = ReadCode(isDone)
 	testCode = codeText is "" then 1 else codeText to Number
 	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
 	if testCode is not 0 and output is not ""
@@ -67,6 +67,16 @@ TestCode Number slow
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
 	testCode
+ReadCode(isDone Boolean) Text slow
+	ParallelTests(Logger).ReadCode(false) is "1"
+	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.ReadCode(true) is "0"
+	if isDone is false
+		return "1"
+	first = File(donePath).ReadText.Trim
+	if first is not ""
+		return first
+	Process.Wait(pollSeconds)
+	File(donePath).ReadText.Trim
 FinishInServer(builtCode Number, types List(TypeEntry), known Dictionary(Text, TypeEntry), isFull = false) Number slow
 	ParallelTests(Logger).FinishInServer(0, List(TypeEntry), Dictionary(Text, TypeEntry)) is 0
 	if builtCode is not 0
