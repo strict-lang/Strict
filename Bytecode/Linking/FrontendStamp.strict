@@ -5,6 +5,14 @@ constant Ready = Directory.Create("obj/output/Frontend/obj") is not Error and Fi
 constant keptBuilds = 8
 constant sourcesFile = "obj/output/Frontend/obj/Strict.sources"
 constant sampleStamp = Dictionary(("./Any.strict", 5))
+constant sampleEntry = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
+constant SweepFolder = "./obj/output/LinkSweep"
+constant SweepKept = SweepFolder + "/obj/Links_3_5_8.links"
+constant SweepOld = SweepFolder + "/obj/Project_3_5_7.links"
+constant SweepReady = Directory.Create(SweepFolder + "/obj") is not Error and File(SweepKept).Write("kept") is not Error
+constant SweepFilled = SweepReady and File(SweepOld).Write("old") is not Error and File(SweepFolder + "/obj/Inference_3_5_7.inference").Write("old") is not Error
+constant SweptFolder = "./obj/output/LinkSwept"
+constant SweepDead = SweptFolder + "/obj/Links_1_2_3.links"
 Value Number
 	FrontendStamp("obj/output/Missing/strict.exe").Value is 0
 	Ready and File("obj/output/Frontend/obj/Strict.frontend").Write("7\n" + File(Built).Modified) is not Error
@@ -71,3 +79,53 @@ FilterDigests(digests Dictionary(Text, Text), kept Dictionary(Text, Number)) Dic
 		if value.Key is in kept
 			result(value.Key) = value.Value
 	result
+Stale(files Texts, stamp Number) Texts
+	FrontendStamp("").Stale(("obj/Links_3_5_7.links", "obj/A_3_5_8.links"), 8) is List(Text) + "obj/Links_3_5_7.links"
+	FrontendStamp("").Stale(List(Text) + "obj/Inference_3_5_78.inference", 8).Length is 1
+	for files
+		if Path(value).FileName.RemoveExtension.text.EndsWith("_" + stamp) is false
+			value
+Clear(stamp Number) Number slow
+	SweepFilled and FrontendStamp(SweepFolder + "/app.exe").Clear(8) is 2
+	File(SweepKept).Exists and File(SweepOld).Exists is false
+	FrontendStamp(SweepFolder + "/app.exe").Clear(8) is 0
+	folder = Path(executable).PathOnly.text + "/obj"
+	mutable removed = 0
+	for Stale(Directory.Files(folder, "*.links") + Directory.Files(folder, "*.inference"), stamp)
+		if StoredFile(value).IsOwn
+			File(value).Delete
+			removed = removed + 1
+	removed
+Finish(problem Text) Text slow
+	Directory.Create(SweptFolder + "/obj") is not Error and File(SweepDead).Write("old") is not Error
+	FrontendStamp(SweptFolder + "/strict.exe").Finish("no") is "no" and File(SweepDead).Exists
+	FrontendStamp(SweptFolder + "/app.exe").Finish("") is "" and File(SweepDead).Exists
+	FrontendStamp(SweptFolder + "/strict.exe").Finish("") is "" and File(SweepDead).Exists is false
+	if problem is "" and Path(executable).FileName.RemoveExtension.text is "strict" and Clear(Value) > 0
+		logger.Log("Removed the link caches of earlier strict builds beside " + executable)
+	problem
+InvalidNames(files Texts, stored Numbers, current Numbers, storedSigs Numbers) Dictionary(Text, Boolean) slow
+	FrontendStamp("").InvalidNames(("Dep.strict", "Supply.strict"), (1, 2), (1, 2), List(Number)).Length is 0
+	"Supply" is in FrontendStamp("").InvalidNames(("Dep.strict", "Supply.strict"), (1, 2), (1, 9), List(Number))
+	mutable invalid = Dictionary(Text, Boolean)
+	for files
+		if stored.Length is 0 or stored(index) is not current(index)
+			keptSig = index < storedSigs.Length then storedSigs(index) else 0
+			isInvalid = stored.Length is 0 or keptSig is 0 or LinkSignature.HasSigChange(
+				value, List(Number) + keptSig, 0
+			)
+			if isInvalid
+				invalid(ResolveCheck.TypeName(value)) = true
+	invalid
+ScopeToFiles(entries Dictionary(Text, TypeEntry), files Texts, root Text) Dictionary(Text, TypeEntry)
+	FrontendStamp("").ScopeToFiles(sampleEntry, List(Text) + "Other.strict", ".").Length is 0
+	FrontendStamp("").ScopeToFiles(sampleEntry, List(Text) + "Character.strict", ".").Length is 1
+	names = ResolveCheck.TypeNames(files)
+	allowed = LinkSignature.MarkOwned(names + Mentions.Reserved, LinkSignature.Ambiguous(names), true)
+	full = Mentions.MarkNames(FileCompiler.FullNames(files, root))
+	mutable scoped = Dictionary(Text, TypeEntry)
+	for entries
+		name = value.Value.Name
+		if name.IndexOf("(") < 0 then name is in full else LinkSignature.IsOwned(name, allowed)
+			scoped(value.Key) = value.Value
+	scoped
