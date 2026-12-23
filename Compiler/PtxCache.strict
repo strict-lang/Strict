@@ -18,18 +18,18 @@ constant cacheNotWritten = "CacheNotWritten"
 constant gpuMlir = ".gpu.mlir"
 constant sharedMlir = ".shared.mlir"
 constant gpuKeptMlir = ".gpu.kept.mlir"
-Unship(program Text) Text slow
+Unship(program Text, hasMarker = true) Text slow
 	PtxCache("obj/output/Unshipped").HasWritten(List(Text) + "// stale", ptxExtension)
 	PtxCache("obj/output/Unshipped").Unship("module {\n}") is "module {\n" + Empty
 	File("obj/output/Unshipped.ptx").Exists is false
 	for Release.Sidecars
 		File(base + value).Delete
-	Unlaunch(program)
-Unlaunch(program Text) Text
+	Unlaunch(program, hasMarker)
+Unlaunch(program Text, hasMarker = true) Text
 	Sample.Unlaunch("module {\n}") is "module {\n" + Empty
 	Sample.Unlaunch("module {\n}\n" + DeviceBuild.Doubling) is "module {\n" + Empty
 	Sample.Unlaunch(Quoted + "}\n" + DeviceBuild.Doubling) is Quoted + Empty
-	marker = program.IndexOf("\n" + GpuEmit.Marker)
+	marker = hasMarker then program.IndexOf("\n" + GpuEmit.Marker) else -1
 	host = marker < 0 then program else program.Substring(0, marker)
 	host.Substring(0, host.LastIndexOf("}")) + Empty
 Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts

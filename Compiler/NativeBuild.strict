@@ -112,7 +112,7 @@ Device(program Text, base Text, root Text) Text
 	marker = program.IndexOf("\n" + GpuEmit.Marker)
 	device = marker < 0 then "" else program.Substring(marker + 1, program.Length - marker - 1)
 	if marker < 0 or isFast or DeviceParts.IsLaunched(program, device) is false
-		return PtxCache(base).Unship(program)
+		return PtxCache(base).Unship(marker < 0 then program else program.Substring(0, marker), false)
 	gpu = DeviceBuild(Toolchain(Platform.Current, root, isSelf = RuntimeFiles.IsSelf(base)))
 	ptx = Target is Platform.Current then gpu.Build(base, device, TensorEmission.Attending.Used(program)) else List(Text)
 	Check(gpu.Emb(program.Substring(0, marker), ptx, base))
