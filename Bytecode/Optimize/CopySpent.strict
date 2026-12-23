@@ -1,0 +1,92 @@
+has copy RecordCopy
+has reuse LoadReuse
+constant Sample = CopySpent(RecordCopy.Sample, LoadReuse(RecordCopy.Steps))
+constant minTexts = 5
+constant minCopied = 2
+constant pairSep = ":"
+constant builtSample = List(Numbers) + (minTexts, 2, minCopied * 2)
+Check(built List(Numbers), loaders Dictionary(Number, Number)) Dictionary(Text, Boolean)
+	"2:5" is in Sample.Check(builtSample, Sample.Loaders)
+	queries = GatherQueries(built, loaders)
+	writes = Writes
+	BuildSpent(queries, FirstAfter(QuerySet(queries), writes), CleanAfter(writes, QueryReaders(queries)))
+Writes Numbers
+	Sample.Writes.Length is RecordCopy.Steps.Length
+	for copy.steps
+		reuse.Write(value)
+Loaders Dictionary(Number, Number)
+	Sample.Loaders(2) is 1
+	mutable writers = Dictionary(Number, Number)
+	mutable out = Dictionary(Number, Number)
+	for copy.steps
+		if value.kind is InstructionType.FieldLoad and value.payload(1) is in writers
+			out(index) = writers(value.payload(1))
+		written = reuse.Write(value)
+		if written >= 0
+			writers(written) = index
+	out
+FirstAfter(wanted Dictionary(Number, Boolean), writes Numbers) Dictionary(Number, Number)
+	Sample.FirstAfter(Dictionary((2, true)), Sample.Writes)(2) is minTexts
+	mutable nextRead = Dictionary(Number, Number)
+	mutable out = Dictionary(Number, Number)
+	for Range(0, copy.steps.Length).Reverse
+		stepAt = value
+		if stepAt is in wanted and writes(stepAt) >= 0
+			out(stepAt) = writes(stepAt) is in nextRead then nextRead(writes(stepAt)) else copy.steps.Length
+		for reuse.Reads(copy.steps(stepAt))
+			nextRead(value) = stepAt
+	out
+CleanAfter(writes Numbers, readers Dictionary(Number, Numbers)) Dictionary(Text, Boolean)
+	"2:5" is in Sample.CleanAfter(Sample.Writes, Sample.QueryReaders(List(Numbers) + (2, minTexts)))
+	mutable nrMap = Dictionary(Number, Number)
+	mutable nwMap = Dictionary(Number, Number)
+	mutable clean = Dictionary(Text, Boolean)
+	for Range(0, copy.steps.Length).Reverse
+		for (value is in readers then CleanPairs(readers(value), writes, nrMap, nwMap) else List(Number))
+			clean(value + pairSep + outer.value) = true
+		nwMap(writes(value)) = value
+		for reuse.Reads(copy.steps(value))
+			nrMap(value) = outer.value
+	clean
+CleanPairs(pairs Numbers, writes Numbers, nr Dictionary(Number, Number), nw Dictionary(Number, Number)) Numbers
+	Sample.CleanPairs(
+		List(Number) + 2, Sample.Writes, Dictionary(Number, Number), Dictionary(Number, Number)
+	) is List(Number) + 2
+	total = copy.steps.Length
+	for pairs
+		reg = writes(value)
+		rnr = reg >= 0 and reg is in nr then nr(reg) else total
+		rnw = reg >= 0 and reg is in nw then nw(reg) else total
+		if rnr >= total or rnr > rnw
+			value
+GatherQueries(built List(Numbers), loaders Dictionary(Number, Number)) List(Numbers)
+	Sample.GatherQueries(builtSample, Sample.Loaders).Length is minCopied * 2
+	mutable out = List(Mutable(Numbers))
+	for built
+		at = value.First
+		for value.Slice(1, value.Length - 1)
+			out.Add((value, at))
+			if value is in loaders
+				out.Add((loaders(value), value))
+	out
+QuerySet(queries List(Numbers)) Dictionary(Number, Boolean)
+	2 is in Sample.QuerySet(List(Numbers) + (2, minTexts))
+	mutable out = Dictionary(Number, Boolean)
+	for queries
+		out(value.First) = true
+	out
+QueryReaders(queries List(Numbers)) Dictionary(Number, Numbers)
+	Sample.QueryReaders(List(Numbers) + (2, minTexts))(minTexts) is List(Number) + 2
+	mutable out = Dictionary(Number, Numbers)
+	for queries
+		existing = value.Last is in out then out(value.Last) else List(Number)
+		out(value.Last) = existing + value.First
+	out
+BuildSpent(queries List(Numbers), firstAfter Dictionary(Number, Number), clean Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	"2:5" is in Sample.BuildSpent(List(Numbers) + (2, minTexts), Dictionary((2, minTexts)), Dictionary(("2:5", true)))
+	mutable out = Dictionary(Text, Boolean)
+	for queries
+		key = value.First + pairSep + value.Last
+		if value.First is in firstAfter and firstAfter(value.First) is value.Last and key is in clean
+			out(key) = true
+	out

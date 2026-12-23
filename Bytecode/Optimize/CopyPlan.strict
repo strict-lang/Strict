@@ -1,0 +1,144 @@
+has copy RecordCopy
+has reuse LoadReuse
+constant Sample = CopyPlan(RecordCopy.Sample, LoadReuse(RecordCopy.Steps))
+constant writersSample = Dictionary((7, 0), (1, 1), (2, 2), (3, 3), (4, 4))
+constant builtSample = List(Numbers) + (minTexts, 2, minCopied * 2)
+constant spentSample = CopySpent.Sample.Check(builtSample, CopySpent.Sample.Loaders)
+constant minTexts = 5
+constant paramStart = 3
+constant minCopied = 2
+constant pairSep = ":"
+constant fullTriple = "Strict/Triple"
+constant tripleType = "Triple"
+constant secondField = "second"
+Plan List(InstructionEntry)
+	Sample.Plan is RecordCopy.Sample.Fused
+	records = Records
+	if records.Length is 0
+		return copy.steps
+	spent = CopySpent(copy, reuse)
+	loaders = spent.Loaders
+	built = Scan(records, loaders)
+	built.Length is 0 then copy.steps else Rewrite(built, loaders, spent.Check(built, loaders))
+Records Dictionary(Text, Boolean)
+	fullTriple is in Sample.Records
+	mutable map = Dictionary(Text, Boolean)
+	for copy.steps
+		isFrom = value.kind is InstructionType.Invoke and value.texts.Length >= minTexts and value.texts(1) is Implicit.From
+		if isFrom and value.texts.First is not in map and copy.IsRecord(value.texts.First)
+			map(value.texts.First) = true
+	map
+Scan(records Dictionary(Text, Boolean), loaders Dictionary(Number, Number)) List(Numbers)
+	Sample.Scan(Sample.Records, CopySpent.Sample.Loaders).Length is 1
+	mutable writers = Dictionary(Number, Number)
+	mutable found = List(Mutable(Numbers))
+	for copy.steps
+		matched = MatchAt(index, writers, loaders, records)
+		if matched.Length >= minCopied
+			found.Add((List(Number) + index) + matched)
+		written = reuse.Write(value)
+		if written >= 0
+			writers(written) = index
+	found
+MatchAt(at Number, writers Dictionary(Number, Number), loaders Dictionary(Number, Number), records Dictionary(Text, Boolean)) Numbers
+	Sample.MatchAt(minTexts, writersSample, CopySpent.Sample.Loaders, Sample.Records) is (2, minCopied * 2)
+	constant mismatch = List(InstructionEntry) + InstructionEntry.Invoke(
+		minTexts, (fullTriple, Implicit.From, tripleType, secondField), (0, 2, 4), -1
+	)
+	CopyPlan(RecordCopy(RecordCopy.Sample.types, mismatch), LoadReuse(mismatch)).MatchAt(
+		0, writersSample, CopySpent.Sample.Loaders, Sample.Records
+	).Length is 0
+	entry = copy.steps(at)
+	if IsBuilder(entry, records) is false or reuse.Reads(entry).Length is not entry.texts.Length - paramStart
+		return List(Number)
+	loads = CollectLoads(at, writers, loaders)
+	if loads.Length < minCopied
+		return List(Number)
+	lastLoader = loaders(loads.Last)
+	lastReg = copy.steps(lastLoader).payload(0)
+	lastReg is in writers and writers(lastReg) is lastLoader then loads else List(Number)
+IsBuilder(entry InstructionEntry, records Dictionary(Text, Boolean)) Boolean
+	Sample.IsBuilder(RecordCopy.Steps(minTexts), Sample.Records)
+	isInvoke = entry.kind is InstructionType.Invoke and entry.texts.Length >= minTexts
+	isInvoke and entry.texts(1) is Implicit.From and entry.texts.First is in records
+CollectLoads(at Number, writers Dictionary(Number, Number), loaders Dictionary(Number, Number)) Numbers
+	Sample.CollectLoads(minTexts, writersSample, CopySpent.Sample.Loaders) is (2, minCopied * 2)
+	entry = copy.steps(at)
+	mutable sourceName = ""
+	mutable found = List(Mutable(Number))
+	short = TypeEntry.ShortName(entry.texts.First)
+	for reuse.Reads(entry)
+		load = value is in writers then writers(value) else -1
+		if IsMemberMatch(load, at, entry.texts(paramStart + index) + pairSep + short, loaders)
+			name = copy.steps(loaders(load)).texts.First
+			if sourceName is "" or name is sourceName
+				sourceName = name
+				found.Add(load)
+	found
+IsMemberMatch(load Number, at Number, expected Text, loaders Dictionary(Number, Number)) Boolean
+	Sample.IsMemberMatch(2, minTexts, secondField + pairSep + tripleType, CopySpent.Sample.Loaders)
+	if load < 0 or copy.steps(load).kind is not InstructionType.FieldLoad or load is not in loaders
+		return false
+	loader = loaders(load)
+	isVar = copy.steps(loader).kind is InstructionType.LoadVariableToRegister
+	isSameTexts = Text.Combine(copy.steps(load).texts, pairSep) is expected
+	isVar and isSameTexts and copy.IsSteady(loader, at)
+Rewrite(built List(Numbers), loaders Dictionary(Number, Number), spent Dictionary(Text, Boolean)) List(InstructionEntry)
+	Sample.Rewrite(
+		builtSample, CopySpent.Sample.Loaders, CopySpent.Sample.Check(builtSample, CopySpent.Sample.Loaders)
+	).Length is minCopied * 2
+	keptByAt = KeptMap(built, spent)
+	if keptByAt.Length is 0
+		return copy.steps
+	dropped = DroppedMap(keptByAt, loaders, spent)
+	for copy.steps
+		if index is not in dropped
+			index is in keptByAt then CopyEntry(index, keptByAt(index), loaders) else value
+KeptMap(built List(Numbers), spent Dictionary(Text, Boolean)) Dictionary(Number, Numbers)
+	Sample.KeptMap(builtSample, spentSample)(minTexts) is (2, minCopied * 2)
+	Sample.KeptMap(List(Numbers), spentSample).Length is 0
+	Sample.KeptMap(builtSample, Dictionary(Text, Boolean)).Length is 0
+	mutable out = Dictionary(Number, Numbers)
+	for built
+		kept = FilterSpent(value.First, value.Slice(1, value.Length - 1), spent)
+		if kept.Length > 0
+			out(value.First) = kept
+	out
+DroppedMap(keptByAt Dictionary(Number, Numbers), loaders Dictionary(Number, Number), spent Dictionary(Text, Boolean)) Dictionary(Number, Boolean)
+	2 is in Sample.DroppedMap(Dictionary((minTexts, (2, minCopied * 2))), CopySpent.Sample.Loaders, spentSample)
+	Sample.DroppedMap(Dictionary(Number, Numbers), CopySpent.Sample.Loaders, spentSample).Length is 0
+	mutable dropped = Dictionary(Number, Boolean)
+	for outerPair, droppedIndex in keptByAt, Drop(outerPair.Value, loaders, spent)
+		dropped(droppedIndex) = true
+	dropped
+FilterSpent(at Number, loads Numbers, spent Dictionary(Text, Boolean)) Numbers
+	Sample.FilterSpent(minTexts, (2, minCopied * 2), spentSample) is (2, minCopied * 2)
+	Sample.FilterSpent(minTexts, (2, minCopied * 2), Dictionary(Text, Boolean)).Length is 0
+	for loads
+		if (value + pairSep + at) is in spent
+			value
+Drop(kept Numbers, loaders Dictionary(Number, Number), spent Dictionary(Text, Boolean)) Numbers
+	Sample.Drop((2, minCopied * 2), CopySpent.Sample.Loaders, spentSample) is (2, 1, minCopied * 2)
+	Sample.Drop(List(Number) + 2, Dictionary((2, 1)), Dictionary(Text, Boolean)) is List(Number) + 2
+	lastLoader = loaders(kept.Last)
+	mutable out = List(Mutable(Number))
+	for kept
+		out.Add(value)
+		loader = loaders(value)
+		if loader is not lastLoader and loader + pairSep + value is in spent
+			out.Add(loader)
+	out
+CopyEntry(at Number, copied Numbers, loaders Dictionary(Number, Number)) InstructionEntry
+	Sample.CopyEntry(minTexts, (2, minCopied * 2), CopySpent.Sample.Loaders) is RecordCopy.Sample.Fused(minCopied)
+	entry = copy.steps(at)
+	mutable dropRegs = Dictionary(Number, Boolean)
+	for copied
+		dropRegs(copy.steps(value).payload(0)) = true
+	mutable names = entry.texts.Slice(0, paramStart)
+	mutable registers = List(Number)
+	for reuse.Reads(entry)
+		if value is not in dropRegs
+			names = names + entry.texts(paramStart + index)
+			registers = registers + value
+	source = copy.steps(loaders(copied.Last)).payload(0)
+	InstructionEntry(InstructionEntry.Invoke(entry.payload(0), names, registers, source), line = entry.line)

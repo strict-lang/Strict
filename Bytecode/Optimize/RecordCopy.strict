@@ -17,20 +17,40 @@ constant otherLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant stored = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "triple")
 constant Custom = TypeEntry(Triple, methods = List(MethodEntry) + MethodEntry.Initializing)
 constant Readers = (InstructionType.LoadVariableToRegister, InstructionType.FieldLoad, InstructionType.IndexCall, InstructionType.Invoke)
+constant largeSteps = RecordCopy.BuildLarge(400)
+constant tripleVar = "triple"
+constant tripleType = "Triple"
+constant secondField = "second"
+constant thirdField = "third"
+constant largeNames = ("Strict/Triple", Implicit.From, tripleType, "first", secondField, thirdField)
+constant stepWidth = 6
+constant buildLimit = 0.5
+constant expectedLarge = 1201
+BuildLarge(copies Number) List(InstructionEntry)
+	RecordCopy.BuildLarge(1).Length is stepWidth + 1
+	mutable list = List(Mutable(InstructionEntry))
+	for copies
+		base = value * stepWidth
+		list.Add(InstructionEntry.Named(InstructionType.LoadVariableToRegister, base + 1, tripleVar))
+		list.Add(InstructionEntry(InstructionType.FieldLoad, (secondField, tripleType), (base + 2, base + 1, -1, -2)))
+		list.Add(InstructionEntry.Named(InstructionType.LoadVariableToRegister, base + 3, tripleVar))
+		list.Add(InstructionEntry(InstructionType.FieldLoad, (thirdField, tripleType), (base + 4, base + 3, -1, -2)))
+		list.Add(InstructionEntry.LoadNumber(base, 7))
+		list.Add(InstructionEntry.Invoke(base + 5, largeNames, (base, base + 2, base + 4), -1))
+	list + InstructionEntry.Return(copies * stepWidth - 1)
 Fused List(InstructionEntry)
 	Sample.Fused.Length is 4 and Sample.Fused(1) is Reloaded
 	Sample.Fused(2) is InstructionEntry(FusedCall, line = 9)
 	RecordCopy(Sample.types, Steps.Slice(0, 4)).Fused.Length is 4
 	RecordCopy(List(TypeEntry) + Custom, Steps).Fused.Length is 7
-	mutable dropped = List(Mutable(Number))
-	for steps
-		if IsBuilding(value)
-			dropped = dropped + FindDropped(index)
-	if dropped.Length is 0
-		return steps
-	for steps
-		if index is not in dropped
-			IsBuilding(value) then Copy(value, index) else value
+	FastFused(largeSteps) is expectedLarge
+	CopyPlan(value, LoadReuse(steps)).Plan
+FastFused(many List(InstructionEntry)) Number
+	RecordCopy(Sample.types, Steps).FastFused(largeSteps) is expectedLarge
+	RecordCopy(Sample.types, Steps).FastFused(List(InstructionEntry)) is 0
+	started = Process.Elapsed
+	fused = RecordCopy(Sample.types, many).Fused.Length
+	Process.Elapsed - started < buildLimit then fused else Number.NotFound
 IsBuilding(entry InstructionEntry) Boolean
 	Sample.IsBuilding(Made) and Sample.IsBuilding(Seven) is false
 	Sample.IsBuilding(InstructionEntry.HolderFrom) is false
