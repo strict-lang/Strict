@@ -91,8 +91,8 @@ CheckViewingAndPending(folder Text) slow
 	CheckedStrings(out, List(Text) + "halved 128 ", List(Text) + "Strict GPU download of 256 numbers")
 UpdatedPair Text
 	(pairA + "\n" + pairB).Replace("has imaginary Number\n", "has imaginary Number\nconstant Zero = Pair(0, 0)\n")
-BuiltAndRan(folder Text, name Text, code Text, settings Texts) Text slow
-	built = CheckMemory.Build(folder, name, code, "", true)
+BuiltAndRan(folder Text, name Text, code Text, settings Texts, everyLoop = true) Text slow
+	built = CheckMemory.Build(folder, name, code, "", everyLoop)
 	if built is Error
 		return built
 	win = Process.OperatingSystem is windows

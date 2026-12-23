@@ -16908,29 +16908,6 @@
     cf.cond_br %isOnGpu, ^packedGpu, ^packedHost
   ^packedGpu:
     func.call @strict_gpu_rotated(%srcDevice) : (i64) -> ()
-    %isPrefix = arith.cmpi eq, %from, %zero : i64
-    cf.cond_br %isPrefix, ^packedGpuCheckLone, ^packedGpuAlloc
-  ^packedGpuCheckLone:
-    %gpuView = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
-    %gpuHolderSlot = llvm.getelementptr %gpuView[1] : (!llvm.ptr) -> !llvm.ptr, f64
-    %gpuHolderBits = llvm.load %gpuHolderSlot : !llvm.ptr -> f64
-    %gpuHolder = func.call @strict_ptr(%gpuHolderBits) : (f64) -> !llvm.ptr
-    %gpuUsedSlot = llvm.getelementptr %gpuHolder[1] : (!llvm.ptr) -> !llvm.ptr, f64
-    %gpuUsed = llvm.load %gpuUsedSlot : !llvm.ptr -> f64
-    %gpuNewest = arith.cmpf oeq, %length, %gpuUsed : f64
-    %gpuOnDevice = arith.constant true
-    %gpuLone = func.call @strict_rc_lone(%list, %gpuOnDevice) : (f64, i1) -> i1
-    %gpuInPlace = arith.andi %gpuNewest, %gpuLone : i1
-    cf.cond_br %gpuInPlace, ^packedGpuShrink, ^packedGpuAlloc
-  ^packedGpuShrink:
-    %gpuCount = arith.sitofp %take : i64 to f64
-    %gpuZeroF = arith.constant 0.0 : f64
-    llvm.store %gpuCount, %gpuUsedSlot : f64, !llvm.ptr
-    llvm.store %gpuCount, %gpuView : f64, !llvm.ptr
-    %gpuDataSlot = llvm.getelementptr %gpuHolder[3] : (!llvm.ptr) -> !llvm.ptr, f64
-    llvm.store %gpuZeroF, %gpuDataSlot : f64, !llvm.ptr
-    return %list : f64
-  ^packedGpuAlloc:
     %sliceClass = func.call @strict_gpu_class(%copyDataBytes) : (i64) -> i64
     %sliceDevice = func.call @strict_gpu_obtain(%sliceClass) : (i64) -> i64
     %hasSliceDevice = arith.cmpi ne, %sliceDevice, %zero : i64
@@ -26671,6 +26648,13 @@
   // short of memory the allocation of spilled rows is taken over (mayTake, strict_gpu_handed) before the driver frees
   // anything: on the one stream its new owner runs after the launches reading the old rows, an upload on a stream of its
   // own (strict_gpu_put_aside) would not
+  // the device memory every allocation leaves free for other programs: strict_gpu_allocated ends the program below it,
+  // memory taken ahead of need (strict_gpu_handed, strict_gpu_prefetch) leaves 192 MB more, the next allocation evicted
+  // what they had just uploaded while they kept 256 MB against its 512 MB (MossImage 1.9 instead of 1.1 s a picture)
+  func.func private @strict_gpu_kept_free() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %bytes = arith.constant 536870912 : i64
+    return %bytes : i64
+  }
   llvm.mlir.global internal constant @strict_gpu_short_text("\4B\00\00\00\00\00\00\00\4B\00\00\00\00\00\00\00Error: GpuMemoryFull: needed %lld MB, free %lld MB on GPU (512 MB reserve)\0A\00") : !llvm.array<92 x i8>
   func.func private @strict_gpu_allocated(%bytes: i64, %mayTake: i1) -> i64 {
     %zero = arith.constant 0 : i64
@@ -26683,7 +26667,7 @@
     cf.cond_br %busyTimedOut, ^done(%zero : i64), ^checkFree
   ^checkFree:
     %free = func.call @strict_gpu_free_memory() : () -> i64
-    %reserve = arith.constant 536870912 : i64
+    %reserve = func.call @strict_gpu_kept_free() : () -> i64
     %needed = arith.addi %bytes, %reserve : i64
     %short = arith.cmpi ult, %free, %needed : i64
     cf.cond_br %short, ^release, ^allocate
@@ -27993,7 +27977,7 @@
     // last layer's) is reused then, an allocation would give it back to the driver and allocate it again
     %freeNow = func.call @strict_gpu_free_memory() : () -> i64
     %ownReserve = arith.constant 1073741824 : i64
-    %ownHeadroom = arith.constant 67108864 : i64
+    %ownHeadroom = func.call @strict_gpu_kept_free() : () -> i64
     %ownShortNeeded = arith.addi %size, %ownReserve : i64
     %ownNeeded = arith.addi %size, %ownHeadroom : i64
     %isShort = arith.cmpi ult, %freeNow, %ownShortNeeded : i64
@@ -28339,7 +28323,10 @@
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
     %state = llvm.load %stateSlot : !llvm.ptr -> i64
     %isOpen = arith.cmpi eq, %state, %one : i64
-    cf.cond_br %isOpen, ^evict, ^done(%released : f64)
+    cf.cond_br %isOpen, ^current, ^done(%released : f64)
+  ^current:
+    %made = func.call @strict_gpu_current() : () -> i1
+    cf.cond_br %made, ^evict, ^done(%released : f64)
   ^evict:
     %everything = arith.constant 1099511627776 : i64
     %anyKind = arith.constant false
@@ -28380,7 +28367,10 @@
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
     %state = llvm.load %stateSlot : !llvm.ptr -> i64
     %isOpen = arith.cmpi eq, %state, %one : i64
-    cf.cond_br %isOpen, ^measure, ^done(%zero : f64)
+    cf.cond_br %isOpen, ^current, ^done(%zero : f64)
+  ^current:
+    %made = func.call @strict_gpu_current() : () -> i1
+    cf.cond_br %made, ^measure, ^done(%zero : f64)
   ^measure:
     %wanted = arith.fptoui %bytesNumber : f64 to i64
     %free = func.call @strict_gpu_free_memory() : () -> i64
@@ -28421,7 +28411,11 @@
     cf.cond_br %isReady, ^measure, ^done(%zero : f64)
   ^measure:
     %free = func.call @strict_gpu_driver_free() : () -> i64
-    %bytes = arith.uitofp %free : i64 to f64
+    %unknown = arith.constant -1 : i64
+    %none = arith.constant 0 : i64
+    %isUnknown = arith.cmpi eq, %free, %unknown : i64
+    %known = arith.select %isUnknown, %none, %free : i64
+    %bytes = arith.uitofp %known : i64 to f64
     cf.br ^done(%bytes : f64)
   ^done(%result: f64):
     return %result : f64
@@ -29293,7 +29287,9 @@
     %window = arith.constant 16 : i64
     %entries = arith.constant 65536 : i64
     %false = arith.constant false
-    %reserve = arith.constant 268435456 : i64
+    %keptFree = func.call @strict_gpu_kept_free() : () -> i64
+    %moreFree = arith.constant 201326592 : i64
+    %reserve = arith.addi %keptFree, %moreFree : i64
     %nothing = llvm.mlir.zero : !llvm.ptr
     %free = func.call @strict_gpu_free_memory() : () -> i64
     %needed = arith.addi %total, %reserve : i64
@@ -29865,7 +29861,8 @@
     return
   }
   // the bytes left of the budget (strict_gpu_budget), the same for the same allocations whatever the GPU did meanwhile
-  // or when the driver counts them
+  // or when the driver counts them; a query that failed is no budget: nothing is stored and the allocation itself decides
+  // (a budget of nothing from a failed query ended MossImage with GpuMemoryFull on a free GPU)
   func.func private @strict_gpu_free_memory() -> i64 {
     %none = arith.constant 0 : i64
     %budgetSlot = llvm.mlir.addressof @strict_gpu_budget : !llvm.ptr
@@ -29876,6 +29873,13 @@
     cf.cond_br %measured, ^left(%budget : i64), ^measure
   ^measure:
     %driver = func.call @strict_gpu_driver_free() : () -> i64
+    %unknown = arith.constant -1 : i64
+    %isKnown = arith.cmpi ne, %driver, %unknown : i64
+    cf.cond_br %isKnown, ^budget, ^unmeasured
+  ^unmeasured:
+    %most = arith.constant 9223372036854775807 : i64
+    return %most : i64
+  ^budget:
     %margin = arith.constant 1073741824 : i64
     %whole = arith.addi %driver, %held : i64
     %roomy = arith.cmpi ugt, %whole, %margin : i64
@@ -29890,17 +29894,24 @@
     %free = arith.select %hasRoom, %room, %none : i64
     return %free : i64
   }
-  // the free memory the driver reports, less what other programs hold when only the platform knows (Windows)
+  // the free memory the driver reports, less what other programs hold when only the platform knows (Windows), -1 when
+  // neither knows: the driver answers only with the context current on the asking thread (GpuMemory asks from a thread
+  // that ran no kernel yet when the warming thread opened the GPU) and its refusal is not a full GPU
   func.func private @strict_gpu_driver_free() -> i64 {
     %none = arith.constant 0 : i64
+    %zero32 = arith.constant 0 : i32
+    %unknown = arith.constant -1 : i64
     %two = arith.constant 2 : i64
     %sizes = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
     llvm.store %none, %sizes : i64, !llvm.ptr
+    %made = func.call @strict_gpu_current() : () -> i1
     %infoIndex = arith.constant 24 : i64
     %info = func.call @strict_gpu_call(%infoIndex) : (i64) -> !llvm.ptr
     %totalSlot = llvm.getelementptr %sizes[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %result = llvm.call %info(%sizes, %totalSlot) : !llvm.ptr, (!llvm.ptr, !llvm.ptr) -> i32
-    %free = llvm.load %sizes : !llvm.ptr -> i64
+    %answered = arith.cmpi eq, %result, %zero32 : i32
+    %reported = llvm.load %sizes : !llvm.ptr -> i64
+    %free = arith.select %answered, %reported, %unknown : i64
     %others = func.call @strict_gpu_others_free() : () -> i64
     %least = arith.minui %free, %others : i64
     return %least : i64
@@ -31936,7 +31947,9 @@
     cf.cond_br %isHanded, ^upload(%handed : i64), ^room
   ^room:
     %free = func.call @strict_gpu_free_memory() : () -> i64
-    %reserve = arith.constant 268435456 : i64
+    %keptFree = func.call @strict_gpu_kept_free() : () -> i64
+    %moreFree = arith.constant 201326592 : i64
+    %reserve = arith.addi %keptFree, %moreFree : i64
     %needed = arith.addi %total, %reserve : i64
     %fits = arith.cmpi uge, %free, %needed : i64
     cf.cond_br %fits, ^allocate, ^done

@@ -29,6 +29,6 @@ Spill(folder Text) Text slow
 RunEveryLoop(arguments Text) ProcessResult slow
 	CheckGpuMemory.RunEveryLoop("version").exitCode is 0
 	win = Process.OperatingSystem is "Windows"
-	strict = "\"" + Process.Find("strict").executable + "\" " + arguments
+	strict = "\"" + Process.Find(CheckTests.Tool).executable + "\" " + arguments
 	shell = win then "/c set STRICT_GPU=all&& " + strict else "-c 'STRICT_GPU=all " + strict + "'"
 	Process.RunTool(win then "cmd" else "sh", shell, CheckMemory.ToolSeconds)
