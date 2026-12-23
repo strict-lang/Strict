@@ -99,7 +99,10 @@ Rewrite(disk InferenceDisk, update InferenceUpdate) TypeInference slow
 Finish(round LinkRound, checked List(TypeEntry), isSaving Boolean) LinkRound
 	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, false) is LinkRound.Single
 	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, true) is LinkRound.Single
-	isSaving then LinkHomes(round.With(checked)).Saved else round.With(checked)
+	started = Process.Elapsed
+	finished = isSaving then LinkHomes(round.With(checked)).Saved else round.With(checked)
+	Phases.Report("Frontend / save homes (" + finished.entries.Length + ")", started)
+	finished
 PrepareChunks(files Texts, root Text, path Text) TypeInference slow
 	File(prePath + ".checked").Delete is not Error or true
 	File(preSource).Write(preLines) is not Error

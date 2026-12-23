@@ -110,6 +110,7 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 		seedTypes = answer.Types,
 		seedSignatures = answer.signatures,
 		sourceStamps = answer.stamps,
+		constantLines = answer.digests,
 		trial = answer.trial,
 		isDeferring = answer.pending.IsServed,
 		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and Configure(

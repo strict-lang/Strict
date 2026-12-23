@@ -5,18 +5,16 @@ has priorMain = Linker.Go
 has edited = List(Text)
 constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
 constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
+constant constantPrefix = "constant "
+constant constKeyPrefix = "const|"
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
-		return Empty
-	if HasSameSignatures(edited) is false
 		return Empty
 	BodyReuse(linker, FrontProfile.Seed(entries.First, entries, signatures), signatures, priorMain, edited).Linked
 Linked LinkRound slow
 	Sample.Linked.entries.Length is 0
 	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false
-		return Empty
-	if edited.Length > 0 and HasSameSignatures(edited) is false
 		return Empty
 	needMap = linker.packages.Length is 0 and linker.main.typeNames.Length > 0
 	mapped = needMap then Linker(linker, packages = MethodGroups.Packages(linker.main.typeNames)) else linker
@@ -62,7 +60,7 @@ Compile(prepared Linker, signature Text, name Text) TypeEntry slow
 FitsMain(entry TypeEntry, last TypeEntry) Boolean
 	Sample.FitsMain(Linker.Go, Linker.Go)
 	Sample.FitsMain(Linker.Counted, Linker.Go) is false
-	if entry.Name is not last.Name or Parameters(entry.members) is not Parameters(last.members)
+	if entry.Name is not last.Name or entry.members is not last.members
 		return false
 	if (FrontProfile.Names(entry.methods) - FrontProfile.Names(last.methods)).Length > 0
 		return false
@@ -70,11 +68,44 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or Parameters(prior.members) is not Parameters(next.members)
+	if prior.Name is not next.Name or prior.members is not next.members
 		return false
-	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods)
+	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods) or HasSameDefaults(
+		prior.methods, next.methods
+	) is false
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
+HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
+	BodyReuse.HasConstantChange(List(Text), Dictionary(Text, Text)) is false
+	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(Text, Text))
+	for paths
+		key = constKeyPrefix + value
+		if key is not in prior or ConstantsOf(value) is not prior(key)
+			return true
+	false
+ConstantsOf(path Text) Text
+	BodyReuse.ConstantsOf("Missing.strict") is ""
+	if File(path).Exists is false
+		return ""
+	mutable lines = List(Mutable(Text))
+	for Fusion.Read(path)
+		if value.StartsWith(constantPrefix)
+			lines.Add(value)
+	Text.Combine(lines, "\n")
+RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictionary(Text, Text)
+	constant emptyRec = BodyReuse.RecordConstants(List(Text) + "Missing.strict", Dictionary(Text, Text), List(Text))
+	emptyRec("const|Missing.strict") is ""
+	mutable next = prior
+	isInit = paths.Length is 0 or sources.Length > 0 and constKeyPrefix + sources.First is not in prior
+	for isInit then sources else paths
+		next(constKeyPrefix + value) = ConstantsOf(value)
+	next
+HasSameDefaults(prior List(MethodEntry), next List(MethodEntry)) Boolean
+	Sample.HasSameDefaults(Linker.Go.methods, Linker.Go.methods)
+	for prior
+		if value.parameters is not next(index).parameters
+			return false
+	true
 MethodSignatures(methods List(MethodEntry)) Texts
 	Sample.MethodSignatures(Linker.Go.methods) is ("Run()->None")
 	for methods
@@ -83,13 +114,3 @@ Parameters(members List(MemberEntry)) Texts
 	Sample.Parameters(List(MemberEntry) + MemberEntry.SevenMember) is ("a:b")
 	for members
 		value.Name + ":" + value.typeName
-HasSameSignatures(paths Texts) Boolean slow
-	Sample.HasSameSignatures(List(Text))
-	for paths
-		absPath = TypeSource.Absolute(value)
-		sigKey = RealPath.Key(absPath)
-		if Memo.Has(sigKey, LinkSignature.SigHashKind) is false
-			return false
-		if Memo.Texts(sigKey, LinkSignature.SigHashKind).First is not (LinkSignature.SigHash(absPath) to Text)
-			return false
-	true
