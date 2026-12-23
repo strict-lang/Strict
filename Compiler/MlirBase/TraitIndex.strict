@@ -25,15 +25,15 @@ Flatten(table Dictionary(Text, Number)) Dictionary(Text, Number)
 	flattened
 With(trait TypeEntry, table Dictionary(Text, Number)) Dictionary(Text, Number)
 	Indexing.With(Traits.Checker, Dictionary(Text, Number))(Checker + "|0") is 1
-	traits = Traits(types)
-	candidates = traits.Candidates(trait)
+	candidates = Traits(types).Candidates(trait)
+	positions = Positions
 	mutable indexed = table
 	indexed(Traits.Key + trait.Name) = candidates.Length
 	for candidates
-		indexed(Traits.Key + trait.Name + "|" + index) = traits.Id(value.Name) - 1
+		indexed(Traits.Key + trait.Name + "|" + index) = positions(value.Name)
 	indexed
 Positions Dictionary(Text, Number)
-	Indexing.Positions(Traits.Checker.Name) >= 0
+	Indexing.Positions(Traits.Checker.Name) is 0 and Indexing.Positions(Traits.Mock.Name) is 1
 	mutable positions = Dictionary(Text, Number)
 	for types
 		positions(value.Name) = index

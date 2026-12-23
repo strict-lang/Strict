@@ -1,0 +1,95 @@
+has types List(TypeEntry)
+has known = Dictionary(Text, Number)
+constant Both = TypeKeys(Traits.Both)
+constant inner = TypeEntry("Strict/Inner", List(MemberEntry), List(MethodEntry))
+constant spare = TypeEntry("Strict/Spare", List(MemberEntry), List(MethodEntry))
+constant holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("inner", "Strict/Inner", List(InstructionEntry), false), List(MethodEntry))
+constant Holding = TypeKeys((holder, inner, spare))
+constant Widened = TypeKeys((holder, TypeEntry(inner, members = List(MemberEntry) + MemberEntry.SevenMember), spare))
+constant zoom = MemberEntry("Zoom", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2), true)
+constant Zoomed = TypeKeys(List(TypeEntry) + TypeEntry(spare, members = List(MemberEntry) + zoom))
+constant near = MemberEntry(zoom, initial = List(InstructionEntry) + InstructionEntry.LoadNumber(0, 3))
+constant Nearer = TypeKeys(List(TypeEntry) + TypeEntry(spare, members = List(MemberEntry) + near))
+constant ConstantMark = "="
+constant validated = "Validated"
+Hashes Dictionary(Text, Number)
+	Holding.Hashes("Holder") is not Widened.Hashes("Holder") and Holding.Hashes("Inner") is not Widened.Hashes("Inner")
+	Holding.Hashes("Spare") is Widened.Hashes("Spare")
+	Zoomed.Hashes("Spare") is Nearer.Hashes("Spare")
+	Zoomed.Hashes(ConstantMark + "Zoom") is not Nearer.Hashes(ConstantMark + "Zoom")
+	Closures.Close(Edged, Weighed)
+Weighed Dictionary(Text, Number)
+	Holding.Weighed("Spare") is Holding.Weight(spare, 2)
+	Zoomed.Weighed(ConstantMark + "Zoom") is not Nearer.Weighed(ConstantMark + "Zoom")
+	mutable weights = Dictionary(Text, Number)
+	for types
+		name = TypeEntry.Base(value.Name)
+		weights(name) = ((name is in weights then weights(name) else 0) + Weight(value, index)) % Closures.Limit
+	for type, member in types, type.members
+		if member.IsConstant
+			name = ConstantMark + member.Name
+			weight = CalleeGraph.HashInstructions(member.initial) + Closures.Wide(member.typeName)
+			weights(name) = ((name is in weights then weights(name) else 0) + weight) % Closures.Limit
+	weights
+Edged Dictionary(Text, Text)
+	Holding.Edged("Holder") is ",Strict,Inner"
+	Zoomed.Edged(ConstantMark + "Zoom") is ",Strict,Number"
+	mutable edges = Dictionary(Text, Text)
+	for types
+		name = TypeEntry.Base(value.Name)
+		edges(name) = (name is in edges then edges(name) else "") + Edges(value)
+	for type, member in types, type.members
+		if member.IsConstant
+			name = ConstantMark + member.Name
+			edges(name) = (name is in edges then edges(name) else "") + Mentions(member)
+	edges
+Weight(type TypeEntry, position Number) Number
+	Both.Weight(Traits.Mock, 1) is Closures.Wide(Both.Describe(Traits.Mock, 1))
+	Both.Weight(TypeEntry.Numbers, 0) is 0
+	isInstance = type.Name.IndexOf("(") > 0 and TypeSource.IsBase(type.Name)
+	isInstance then 0 else Closures.Wide(Describe(type, position))
+Describe(type TypeEntry, position Number) Text
+	Both.Describe(Traits.Checker, 0).EndsWith("Strict/A/MockCheck|Strict/A/RealCheck")
+	Both.Describe(Traits.Checker, 0) is not TypeKeys((Traits.Checker, Traits.Mock)).Describe(Traits.Checker, 0)
+	TypeKeys(Traits.Both, Dictionary(("MockCheck", 0))).Describe(Traits.Mock, 1) is not Both.Describe(Traits.Mock, 1)
+	Zoomed.Describe(Zoomed.types.First, 0) is Nearer.Describe(Nearer.types.First, 0)
+	traits = Traits(types, known)
+	flat = KindShapes.Key + type.Name is in known then known(KindShapes.Key + type.Name) else -1
+	isChanging = ChangeMap.Key + type.Name is in known
+	mutable parts = List(Mutable(Text)) + type.Name + Members(type) + Text.Combine(traits.StoredNames(type), ",")
+	parts.Add((IsMain(type, position) to Text) + "," + (type.methods.Length > 0) + "," + flat + "," + isChanging)
+	for type.methods
+		if value.Name is validated
+			parts.Add(CalleeGraph.MethodDigest(value))
+	for traits.Candidates(type)
+		parts.Add(value.Name)
+	Text.Combine(parts, "|")
+Members(type TypeEntry) Text
+	Zoomed.Members(Zoomed.types.First) is "Zoom:Strict/Number:true:1"
+	mutable plain = List(Mutable(MemberEntry))
+	for type.members
+		plain.Add(value.IsConstant then MemberEntry(value, initial = List(InstructionEntry)) else value)
+	CalleeGraph.DescribeMembers(plain)
+IsMain(type TypeEntry, position Number) Boolean
+	Both.IsMain(Traits.Mock, 1)
+	short = TypeEntry.ShortName(type.Name)
+	short is in known then known(short) is position else true
+Edges(type TypeEntry) Text
+	Holding.Edges(holder) is ",Strict,Inner"
+	Holding.Edges(TypeEntry.Numbers) is ""
+	if type.Name.IndexOf("(") > 0 and TypeSource.IsBase(type.Name)
+		return ""
+	mutable parts = List(Mutable(Text))
+	for type.members
+		parts.Add(value.IsConstant then "" else Mentions(value))
+	Text.Combine(parts, "")
+Mentions(member MemberEntry) Text
+	Holding.Mentions(zoom) is ",Strict,Number"
+	mutable parts = List(Mutable(Text)) + ("," + Text.Combine(Names(member.typeName), ","))
+	for member.initial
+		parts.Add(value.texts.Length is 0 then "" else "," + Text.Combine(Names(Text.Combine(value.texts, ",")), ","))
+	Text.Combine(parts, "")
+Names(text Text) Texts
+	Both.Names("Strict/List(Inner, Text)") is ("Strict", "List", "Inner", "Text")
+	Both.Names("shape.Width") is ("shape", "Width")
+	text.Replace("(", ",").Replace(")", ",").Replace("/", ",").Replace(".", ",").Replace(" ", ",").Split(",") - ""

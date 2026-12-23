@@ -70,8 +70,8 @@ Construct(entry InstructionEntry, typeName Text) Texts
 Wrap(entry InstructionEntry) Texts
 	Instances(Shapes, 1).Wrap(Built).Length > 0
 	Instances(Shapes, 1).Wrap(unfilled).Length is 2
-	Instances(mocking, 1).Wrap(mocked).First.EndsWith("2.0 : f64")
-	Instances(prefixing, 1).Wrap(mocked).First.EndsWith("2.0 : f64")
+	Instances(mocking, 1).Wrap(mocked).First.EndsWith(Traits.MockId + " : f64")
+	Instances(prefixing, 1).Wrap(mocked).First.EndsWith(Traits(List(TypeEntry)).Id(Prefixed.Name) + ".0 : f64")
 	Text.Combine(Instances(Spellings, 2).Wrap(Spelling)).IndexOf("@strict_text_list(%t2o)") > 0
 	arguments = PayloadDecoder(entry).Arguments
 	owner = function.TypeOf(PayloadDecoder(entry).Text(1))
@@ -115,7 +115,8 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	List(Text) + target + Default(owner, member, Temp("s" + slot), "d" + slot) + TypeOps.Pointer.Write(Temp("s" + slot))
 Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	Instances(Shapes, 1).Default(EmitFunction.Shape, EmitFunction.Shape.members.First, "%s", "d0").Length is 2
-	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith("2.0 : f64")
+	constant orderedId = Traits(List(TypeEntry)).Id(Ordered.Name) + ".0 : f64"
+	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith(orderedId)
 	Text.Combine(tiler.Default(tiled, tiled.members.Last, "%s", "d1")).IndexOf("@strict_cache_claim(%t1d1kg)") > 0
 	tiler.Construct(tiling, "Strict/Tiled").First.IndexOf(" @dsTiled_uv ") > 0
 	Text.Combine(tiler.Construct(tiling, "Strict/Tiled")).IndexOf("@strict_rc_written_in(%t1s1, %t1op)") > 0

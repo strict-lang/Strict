@@ -2,8 +2,7 @@ mutable module EmitModule
 has functions List(EmitFunction)
 has recursive Texts
 mutable Kept Texts
-has usedTypes = List(TypeEntry)
-has hasUsed = false
+has edges = List(Numbers)
 constant Separator = "\n// strict emission "
 constant Counting = EmissionCache(EmitModule.Counters, EmitModule.Counters.Functions, List(Text))
 constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
@@ -15,17 +14,13 @@ constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/out
 constant keysText = "|keys"
 constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
-constant layoutsKey = "|layouts"
-constant shareKey = "|share"
-constant recKey = "|rec"
-constant keptSuffix = "|kept"
 constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant mismatchPrefix = "EmissionCacheMismatch: "
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts))
 Carry(lines Texts) EmissionCache
 	Counting.Carry(List(Text) + "module {").Kept.First is "module {"
-	EmissionCache(module, functions, recursive, lines, usedTypes, hasUsed)
+	EmissionCache(module, functions, recursive, lines, edges)
 Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
 	Directory.Create("obj/output/Keyed") is not Error
@@ -141,62 +136,21 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	shapeKey = SafetyCache.ShapeKey
-	sameShape = module.memory.notes.shape is not "" and module.memory.Call(shapeKey) is module.memory.notes.shape
-	previous = module.memory.Call(keysText).Split("\n")
-	canReuse = sameShape and module.memory.Call(shareKey) is shared and module.memory.HasCall(
-		SafetyCache.DirtyKey
-	) and previous.Length is texts.Length and previous.First is not "" and Process.Variable(emissionCheckName) is not "1"
-	dirty = canReuse then SafetyCache(List(EmitFunction), List(Numbers), module.memory).DirtyMap(
-		module.memory.Call(SafetyCache.DirtyKey)
-	) else Dictionary(Number, Boolean)
-	recText = Text.Combine(recursive, ",")
-	isFastKeep = canReuse and module.memory.Call(recKey) is recText
-	result = isFastKeep and dirty.Length is 0 then previous else KeyList(
-		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive),
-		CachedLayouts(sameShape), canReuse then previous else List(Text), dirty, isFastKeep
-	)
-	if module.memory.notes.shape is not "" and (
-		module.memory.Call(shareKey) is not shared or module.memory.Call(recKey) is not recText
-	)
-		module = EmitModule(module, memory = module.memory.Remember(shareKey, shared).Remember(recKey, recText))
-	result
-CachedLayouts(isSameShape Boolean) Dictionary(Text, Text)
-	Counting.CachedLayouts(false).Length is EmitModule.Counters.types.Length
-	if isSameShape and module.memory.HasCall(layoutsKey)
-		return EmissionFile("").Pairs(module.memory.Call(layoutsKey))
-	computed = UsedTypes(module.types, List(EmitFunction)).LayoutHashes
-	if module.memory.notes.shape is not ""
-		module = EmitModule(module, memory = module.memory.Remember(layoutsKey, EmissionFile("").JoinPairs(computed)))
-	computed
-KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean), layouts = Dictionary(Text, Text), previous = List(Text), dirty = Dictionary(Number, Boolean), isFastKeep = false) Texts
-	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
-	Counting.KeyList(
-		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
-		List(Text) + (Counting.Flags(Counting.functions.First) + "|s" + keptSuffix), Dictionary(Number, Boolean)
-	).First.EndsWith(keptSuffix)
-	Counting.KeyList(
-		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
-		List(Text) + (Counting.Flags(Counting.functions.First) + "|s" + keptSuffix), Dictionary((0, true))
-	).First.EndsWith(keptSuffix) is false
-	mutable result = List(Mutable(Text))
+	reached = CallCycles(functions, 1, edges).Edges
+	KeyList(texts, FunctionKeys(functions, reached, Digests).Keys, shared, Mentions.MarkNames(recursive))
+Digests Texts
+	Counting.Digests is List(Text) + Counting.MethodHash(Counting.functions.First, "")
+	isHashed = module.memory.notes.shape is not ""
+	for functions
+		MethodHash(value, isHashed then module.memory.Call("|sh|" + value.Symbol) else "")
+KeyList(texts List(EmitFunction), keys Texts, shared Text, recursed Dictionary(Text, Boolean)) Texts
+	Counting.KeyList(Counting.functions, List(Text) + "5|", "s", Dictionary(Text, Boolean)).First.EndsWith("|s|5|")
 	for texts
-		isKeep = previous.Length is texts.Length and index is not in dirty and WholeFunction(value).IsWhole is false and (
-			isFastKeep or previous(index).StartsWith(Flags(value, recursed) + "|" + shared + "|")
-		)
-		digest = isKeep or module.memory.notes.shape is "" then "" else module.memory.Call("|sh|" + value.Symbol)
-		result.Add(isKeep then previous(index) else Flags(value, recursed) + "|" + shared + "|" + graph.Closure(
-			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-		) + "|" + (value.type.Name is in layouts then layouts(value.type.Name) else "") + "|" + MethodHash(
-			value, digest
-		) + "|" + (WholeFunction(value).IsWhole then graph.Calling(
-			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-		) else ""))
-	result
+		Flags(value, recursed) + "|" + shared + "|" + keys(index)
 MethodHash(function EmitFunction, digest Text) Text
-	Counting.MethodHash(Counting.functions.First, "") is (CallGraph.OwnHash(Counting.functions.First.method) to Text)
+	Counting.MethodHash(Counting.functions.First, "") is CalleeGraph.MethodDigest(Counting.functions.First.method)
 	Counting.MethodHash(Counting.functions.First, "abc") is "abc"
-	digest is not "" then digest else CallGraph.OwnHash(function.method) to Text
+	digest is not "" then digest else CalleeGraph.MethodDigest(function.method)
 Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded

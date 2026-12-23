@@ -28,7 +28,7 @@ Inputs Texts slow
 	"./Compiler/Bootstrap.mlir" is not in CodegenStamp(".").Inputs
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
 	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
-	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
+	"./Compiler/MlirBase/CallCycles.strict" is in CodegenStamp(".").Inputs
 	"./Runtime/Rotation/TestReach.strict" is in CodegenStamp(".").Inputs
 	"./Bytecode/Verdicts/BlockSplit.strict" is in CodegenStamp(".").Inputs
 	"./Runtime/broken/EmptyFor.strict" is not in CodegenStamp(".").Inputs

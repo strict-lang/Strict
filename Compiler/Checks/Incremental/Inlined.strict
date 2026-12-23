@@ -50,3 +50,28 @@ constant Called = (
 	("364", "Pick.strict", pick.Replace("+ 200", "+ 300").Replace("+ 100", "+ 50")),
 	("311", "Box.strict", box, "Pick.strict", pick)
 )
+constant side = "Area Number\n\tradius * radius * "
+constant round = "has shape\nhas radius Number\n" + side
+constant shapes = "has logger\nRun(arguments Texts)\n"
+constant drawn = "\tlogger.Log(Use.Total(Round(arguments.Length + 1)))\n\tlogger.Log(Use.Total(Square(arguments.Length + 1)))"
+constant Traited = (
+	(
+		"4\n6",
+		"Shape.strict", "Area Number",
+		"Round.strict", round + "3",
+		"Square.strict", round + "5",
+		"Use.strict", "Total(shape) Number\n\tshape.Area + 1",
+		"Main.strict", shapes + drawn
+	),
+	(
+		"3\n4\n6",
+		"Aid.strict", "has number\nKey Number\n\tnumber * 3",
+		"Main.strict", shapes + "\tlogger.Log(Aid(arguments.Length + 1).Key)\n" + drawn
+	),
+	(
+		"8\n4\n6",
+		"Tile.strict", round + "7",
+		"Main.strict", shapes + "\tlogger.Log(Use.Total(Tile(arguments.Length + 1)))\n" + drawn
+	),
+	("4\n6", "Main.strict", shapes + drawn)
+)

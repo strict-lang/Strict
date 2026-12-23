@@ -10,9 +10,11 @@ Emit(function EmitFunction) Text
 		return emitted
 	whole = WholeBody(EmitFunction(function, body = BodyEmitter(true)), functions).Lines
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
-LayoutKey(used List(TypeEntry)) Text
-	Emission(EmitModule.NoFunctions, List(Text)).LayoutKey(List(TypeEntry) + EmitFunction.Shape).Length > 0
+LayoutKey(used List(TypeEntry), hashes Dictionary(Text, Number)) Text
+	constant shapes = List(TypeEntry) + EmitFunction.Shape
+	Emission(EmitModule.NoFunctions, List(Text)).LayoutKey(shapes, Dictionary(("Shape", 5))) is "Shape=5"
 	mutable layouts = List(Mutable(Text))
-	for UsedTypes(used, List(EmitFunction)).LayoutHashes
-		layouts.Add(value.Key + "=" + value.Value)
-	(HashCode(Text.Combine(layouts, ",")).number to Text) + ":" + used.Length
+	for used
+		name = TypeEntry.Base(value.Name)
+		layouts.Add(name + "=" + hashes(name))
+	Text.Combine(layouts, ",")

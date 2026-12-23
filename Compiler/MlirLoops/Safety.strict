@@ -59,7 +59,7 @@ Marked List(EmitFunction)
 	seeded = cache.SeedPures(functions.First.typeIndex, dirty)
 	computed = dirty.Length is 0 then seeded else Deeper(Deeper(Deeper(seeded, 3, dirty), 2, dirty), 1, dirty)
 	pures = SealTable(functions, edges).Sealing(computed)
-	memory = cache.Save(computed, digests, dirty)
+	memory = cache.Save(computed, digests)
 	for functions
 		EmitFunction(value, safeCalls = calls, typeIndex = pures)
 Pures Dictionary(Text, Number)

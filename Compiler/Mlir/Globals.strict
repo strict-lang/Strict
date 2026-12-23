@@ -2,7 +2,13 @@ has functions List(EmitFunction)
 mutable memory EmissionMemory = EmissionMemory.Empty
 constant Counted = Globals(List(EmitFunction) + EmitFunction.CountingRun)
 constant unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
-constant Lined = MethodEntry(Calls.Shapes.method, instructions = CallGraph.Lined)
+constant Lined = MethodEntry(
+	Calls.Shapes.method,
+	instructions = (
+		InstructionEntry(InstructionEntry.Invoke(0, ("Strict/B", "Go", "Strict/Number"), List(Number), -1), line = 5),
+		InstructionEntry(InstructionEntry.Return(0), line = 6)
+	)
+)
 constant Foreign = Globals(List(EmitFunction) + ForeignCall.Adder)
 constant Filling = ("  func.func private @strict_places_fill() -> i64 attributes {llvm.passthrough = [\"noinline\"]} {", "    %table = llvm.mlir.addressof @strict_places : !llvm.ptr")
 constant Returning = ("    return %count : i64", "  }")

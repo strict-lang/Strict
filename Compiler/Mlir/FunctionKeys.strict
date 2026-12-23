@@ -1,0 +1,105 @@
+has functions List(EmitFunction)
+has edges List(Numbers)
+has digests Texts
+constant holding = TypeEntry(UsedTypes.Holder, methods = List(MethodEntry) + MethodEntry.CountingLoop)
+constant calling = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Holder", "Run", "None"), List(Number), -1))
+constant caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + calling)
+constant counter = EmitFunction.CounterTypes.First
+constant Passed = Dictionary(("Counter_Run_0", 1), (Failures.Given + "Counter_Run_0", 1))
+constant Linked = (holding, UsedTypes.Inner, caller, counter)
+constant Changed = (holding, TypeEntry(UsedTypes.Inner, members = List(MemberEntry) + MemberEntry.SevenMember), caller, counter)
+constant Listed = Of(Linked)
+constant Edited = Of(Changed)
+constant rows = (List(Number), List(Number) + 0, List(Number))
+constant Reached = FunctionKeys(Listed, rows, ("a", "b", "c"))
+Of(linked List(TypeEntry)) List(EmitFunction)
+	Listed.Length is 3
+	for (0, 2, 3)
+		EmitFunction(linked, linked(value), linked(value).methods.First)
+Keys Texts
+	Reached.Keys.Length is 3 and Reached.Keys.First.EndsWith("|a|")
+	Reached.Keys(1) is not FunctionKeys(Listed, rows, ("x", "b", "c")).Keys(1)
+	Reached.Keys(2) is FunctionKeys(Listed, rows, ("x", "b", "c")).Keys(2)
+	Reached.Keys(1) is not FunctionKeys(Edited, rows, Reached.digests).Keys(1)
+	Reached.Keys(2) is FunctionKeys(Edited, rows, Reached.digests).Keys(2)
+	weights = Weights
+	closed = Closures(Valid, weights).Hashes
+	called = Callers(weights)
+	for functions
+		shown = WholeFunction(value).IsWhole then called(index) to Text else ""
+		(closed(index) to Text) + "|" + digests(index) + "|" + shown
+Valid List(Numbers)
+	FunctionKeys(Listed, List(Numbers) + (0, -1, 2), Reached.digests).Valid.First is (0, 2)
+	for edges
+		Known(value)
+Known(callees Numbers) Numbers
+	Reached.Known((0, -1, 2)) is (0, 2)
+	for callees
+		if value >= 0
+			value
+Callers(weights Numbers) Numbers
+	Reached.Callers((1, 2, 4)) is (2, 0, 0)
+	mutable sums = List(Mutable(Number))
+	for functions
+		sums.Add(0)
+	for edges
+		weight = weights(index)
+		for value
+			if value >= 0
+				sums(value) = (sums(value) + weight) % Closures.Limit
+	sums
+Weights Numbers
+	Reached.Weights.Length is 3 and Reached.Weights.First is not Reached.Weights(1)
+	FunctionKeys(List(EmitFunction), List(Numbers), List(Text)).Weights.Length is 0
+	if functions.Length is 0
+		return List(Number)
+	mentioned = Collect(TypeKeys(functions.First.types, functions.First.typeIndex).Hashes)
+	for functions
+		own = Closures.Wide(value.Symbol + "|" + digests(index))
+		marked = Mark(value.safeCalls, value.Symbol)
+		(own + marked + Mention(value, mentioned)) % Closures.Limit
+Collect(hashes Dictionary(Text, Number)) Dictionary(Text, Number)
+	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Strict/Holder") is 5
+	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Run") is 0
+	mutable known = Dictionary(Text, Number)
+	for function, entry, text in functions, function.method.instructions, entry.texts
+		if text is not in known
+			known(text) = Sum(text, hashes)
+	for function, text in functions, Sign(function)
+		if text is not in known
+			known(text) = Sum(text, hashes)
+	known
+Sum(text Text, hashes Dictionary(Text, Number)) Number
+	Reached.Sum("Strict/List(Holder)", Dictionary(("Holder", 5), ("List", 7))) is 12
+	Reached.Sum("Spare.Zoom", Dictionary(("=Zoom", 3))) is 3
+	mutable sum = 0
+	for TypeKeys.Both.Names(text)
+		constantName = TypeKeys.ConstantMark + value
+		sum = sum + (value is in hashes then hashes(value) else 0)
+		sum = (sum + (constantName is in hashes then hashes(constantName) else 0)) % Closures.Limit
+	sum
+Sign(function EmitFunction) Texts
+	Reached.Sign(Listed.First) is ("Strict/Holder", "None", "Run")
+	mutable texts = List(Mutable(Text)) + function.type.Name + function.method.returnType + function.method.Name
+	for function.method.parameters
+		texts.Add(value.typeName)
+	for parameter, entry, text in function.method.parameters, parameter.initial, entry.texts
+		texts.Add(text)
+	texts
+Mention(function EmitFunction, mentioned Dictionary(Text, Number)) Number
+	Reached.Mention(Listed(1), Dictionary(("Strict/Caller", 1), ("Strict/Holder", 5), ("None", 0), ("Run", 0))) is 6
+	mutable sum = 0
+	for Sign(function)
+		sum = (sum + mentioned(value)) % Closures.Limit
+	for entry, text in function.method.instructions, entry.texts
+		sum = (sum + mentioned(text)) % Closures.Limit
+	sum
+Mark(safe Dictionary(Text, Number), symbol Text) Number
+	Reached.Mark(Passed, "Counter_Run_0") is not Reached.Mark(Dictionary(("Counter_Run_0", 1)), "Counter_Run_0")
+	Reached.Mark(Dictionary(("Counter_Run_0", 1)), "Other_Run_0") is 0
+	if symbol is not in safe
+		return 0
+	given = Failures.Given + symbol is in safe then Failures.Given else ""
+	pooled = Purity.Pooled + symbol is in safe then safe(Purity.Pooled + symbol) else 0
+	reach = Cost.Reaching + symbol is in safe then safe(Cost.Reaching + symbol) else 0
+	HashCode(given + symbol + "=" + safe(symbol) + pooled + reach).number

@@ -10,6 +10,7 @@ constant Held = List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", L
 constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(readying, instructions = Bodies)))
 constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
 constant OtherHalf = TypeEntry("Strict/A/OtherHalf", Held, List(MethodEntry) + MethodEntry(readying, instructions = Bodies))
+constant MockId = "4050530785973382.0"
 constant kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
 constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
@@ -118,14 +119,12 @@ IsSlot(owner TypeEntry, member MemberEntry) Boolean
 		return false
 	IsImplementing(owner, Natives(types).TypeOf(member.typeName))
 Id(typeName Text) Number
-	Traits((Checker, Mock)).Id("Strict/A/MockCheck") is 2
-	Traits((Checker, Mock)).Id("Strict/A/Missing") is 0
-	for types
-		if value.Name is typeName
-			return index + 1
-	0
+	Traits(Both).Id(Mock.Name) is Traits((Real, Checker, Mock)).Id(Mock.Name)
+	Traits(Both).Id(Mock.Name) is not Traits(Both).Id(Real.Name)
+	Traits(Both).Id(Mock.Name) to Text + ".0" is MockId
+	HashCode(typeName).number * 1048576 + HashCode("|" + typeName).number % 1048576
 Kind(owner TypeEntry, slot Text, temp Text) Texts
-	Traits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant 2.0 : f64", kinded)
+	Traits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant " + MockId + " : f64", kinded)
 	line = "    " + temp + " = arith.constant " + Id(owner.Name) + ".0 : f64"
 	(line, "    llvm.store " + temp + ", " + slot + " : f64, !llvm.ptr")
 Implementers(called EmitFunction) List(EmitFunction)

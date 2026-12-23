@@ -42,12 +42,11 @@ constant Crowded = EmitModule(Twins.types + TypeEntry("Strict/Point", List(Membe
 constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 constant functionsText = " functions)"
 constant helpersKey = "|helpersKey"
-constant helpersVal = "|helpersVal"
+constant HelpersKept = "|helpersVal"
 constant nestedKey = "|nestedKey"
 constant nestedVal = "|nestedVal"
 constant nestKeys = "|nestKeys"
 constant nestHelpers = "|nestHelpers"
-constant helpersCount = "|helpersCount"
 constant helpersJoin = "\n\n"
 Text Text slow
 	Counters.Text.StartsWith("module {")
@@ -86,7 +85,7 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	Phases.Report("Emission / recursion", started)
 	lines = ("module {", "  llvm.func @printf(!llvm.ptr, ...) -> i32") + TextOps.Declarations
 	bodyStarted = Process.Elapsed
-	emitted = Emit(texts, functions, recursive, usedTypes, hasUsed)
+	emitted = Emit(texts, functions, recursive, edges)
 	Phases.Report("Emission / function bodies (" + texts.Length + functionsText, bodyStarted)
 	before = Process.Elapsed
 	helpers = Helpers(functions, usedTypes, hasUsed)
@@ -129,21 +128,15 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
-	isShaped = memory.notes.shape is not "" and memory.Call(SafetyCache.ShapeKey) is memory.notes.shape
-	if isShaped and memory.HasCall(helpersVal) and memory.Call(helpersCount) is used.Length to Text
-		saved = memory.Call(helpersVal)
-		return saved is "" then List(Text) else saved.Split(helpersJoin)
-	key = Emission(functions, List(Text)).LayoutKey(used)
-	if memory.Call(helpersKey) is key and memory.Call(helpersVal) is not ""
-		return memory.Call(helpersVal).Split(helpersJoin)
-	memory = EmissionFile("").CacheHelpers(used, functions.First, memory).Remember(helpersKey, key).Remember(
-		helpersCount, used.Length to Text
-	)
-	saved = memory.Call(helpersVal)
+	hashes = TypeKeys(functions.First.types, functions.First.typeIndex).Hashes
+	key = Emission(functions, List(Text)).LayoutKey(used, hashes)
+	if memory.Call(helpersKey) is not key or memory.HasCall(HelpersKept) is false
+		memory = EmissionFile("").CacheHelpers(used, functions.First, memory, hashes).Remember(helpersKey, key)
+	saved = memory.Call(HelpersKept)
 	saved is "" then List(Text) else saved.Split(helpersJoin)
-Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, usedTypes = List(TypeEntry), hasUsed = false) Texts slow
+Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, edges = List(Numbers)) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
-	cache = EmissionCache(value, functions, recursive, usedTypes = usedTypes, hasUsed = hasUsed).Hold(texts)
+	cache = EmissionCache(value, functions, recursive, edges = edges).Hold(texts)
 	memory = cache.module.memory
 	cache.Kept
 Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), usedTypes = List(TypeEntry), hasUsed = false) Text slow
