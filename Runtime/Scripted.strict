@@ -163,12 +163,13 @@ Pass(arguments Texts, lines Texts) List(VmValue)
 	start = IsCode(arguments) then 3 else 2
 	for Range(start, RunHeader(lines).StartsWith(runTextTextText) then arguments.Length else start)
 		VmValue.OfText(arguments(value))
-RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
+RanWith(arguments Texts, root Text, cache Answer, path = "") Answer native
 	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).notes.Length is 2
+	constant seeded = Answer(Answer.Empty, script = ScriptCache(ScriptCache.Sample, folder = Directory.Current))
+	Scripted("has a = 0\nhas b = 0\nRun Number\n\tScratch(1, 2).a").RanWith(List(Text), ".", seeded).Types.Length is 0
 	raw = Lines
 	lines = Arrange(raw, Members(root, raw))
 	if lines.Length is 0
 		return Answer(cache, code = 1)
 	next = cache.script.RanLines(lines, Pass(arguments, lines), root, logger, path)
-	clean = next.code is 0 then next else ScriptCache(next, code = 0)
-	Answer(cache, code = next.code, Types = next.resolvedTypes, script = clean)
+	Answer(cache, code = next.code, script = next.code is 0 then next else ScriptCache(next, code = 0))
