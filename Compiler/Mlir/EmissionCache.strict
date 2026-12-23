@@ -143,7 +143,6 @@ Keys(texts List(EmitFunction)) Texts slow
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
 	shapeKey = SafetyCache.ShapeKey
 	sameShape = module.memory.notes.shape is not "" and module.memory.Call(shapeKey) is module.memory.notes.shape
-	layouts = CachedLayouts(sameShape)
 	previous = module.memory.Call(keysText).Split("\n")
 	canReuse = sameShape and module.memory.Call(shareKey) is shared and module.memory.HasCall(
 		SafetyCache.DirtyKey
@@ -153,9 +152,9 @@ Keys(texts List(EmitFunction)) Texts slow
 	) else Dictionary(Number, Boolean)
 	recText = Text.Combine(recursive, ",")
 	isFastKeep = canReuse and module.memory.Call(recKey) is recText
-	result = KeyList(
-		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive), layouts,
-		canReuse then previous else List(Text), dirty, isFastKeep
+	result = isFastKeep and dirty.Length is 0 then previous else KeyList(
+		texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive),
+		CachedLayouts(sameShape), canReuse then previous else List(Text), dirty, isFastKeep
 	)
 	if module.memory.notes.shape is not "" and (
 		module.memory.Call(shareKey) is not shared or module.memory.Call(recKey) is not recText
