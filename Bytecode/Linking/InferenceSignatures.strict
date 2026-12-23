@@ -1,4 +1,5 @@
 has root Text
+has prior = Dictionary(Text, TypeInference)
 constant Sample = InferenceSignatures(".")
 constant probeRoot = "./obj/output/InfSigProbe"
 constant probeFile = probeRoot + "/ProbeBody.strict"
@@ -106,10 +107,9 @@ EachOrder(sources Texts, files Texts, inference TypeInference, stamps Dictionary
 	unique = UniqueIndexes(keys)
 	read = unique.Length is 0 then List(TypeInference) else ReadOrder(unique, choices, keys, stamps)
 	missed = MissedIndexes(read)
-	updater = InferenceUpdate(root, files, BinarySources(files).Read(stamps))
-	computed = missed.Length is 0 then List(TypeInference) else updater.DeriveOrdered(
-		inference, MissedChosens(missed, unique, choices), MissedKeys(missed, unique, keys)
-	)
+	computed = missed.Length is 0 then List(TypeInference) else InferenceUpdate(
+		root, files, BinarySources(files).Read(stamps)
+	).DeriveOrdered(inference, MissedChosens(missed, unique, choices), MissedKeys(missed, unique, keys))
 	resolved = BuildMap(keys, unique, read, computed)
 	for keys
 		value is "" then inference else resolved(value)
@@ -141,7 +141,7 @@ UniqueIndexes(keys Texts) Numbers
 			index
 BuildMap(keys Texts, unique Numbers, read List(TypeInference), computed List(TypeInference)) Dictionary(Text, TypeInference)
 	orderSample.BuildMap(List(Text), List(Number), List(TypeInference), List(TypeInference)).Length is 0
-	mutable resolved = Dictionary(Text, TypeInference)
+	mutable resolved = prior
 	for unique
 		resolved(keys(value)) = read(index)
 	for MissedIndexes(read)
@@ -153,7 +153,9 @@ ReadOrder(unique Numbers, choices List(Texts), keys Texts, stamps Dictionary(Tex
 	for unique
 		chosen = choices(value)
 		path = keys(value)
-		File(path).Exists then disk.Read(path, chosen, BinarySources(chosen).Read(stamps)) else InferenceDisk.Empty
+		path is in prior then prior(path) else (
+			File(path).Exists then disk.Read(path, chosen, BinarySources(chosen).Read(stamps)) else InferenceDisk.Empty
+		)
 MissedIndexes(read List(TypeInference)) Numbers
 	orderSample.MissedIndexes(List(TypeInference) + InferenceDisk.Empty) is zeroList
 	for read

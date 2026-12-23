@@ -213,7 +213,8 @@ Head(line Text, names Texts) Text
 		return isUpper then "" else tokens.First + " " + name
 	if isUpper is false or names.Count(name) > 1 or Instantiation.IsBaseName(name)
 		return ""
-	TypeShape(lines).IsComputed(line) then line else name
+	assigned = HeaderTokens(tokens).ParametersEnd + 1
+	assigned < tokens.Length and tokens(assigned) is "=" then line else name
 Begin(header Number) Number
 	Keyed.Begin(2) is 4 and Keyed.Begin(5) is 7 and Keyed.Begin(0) is 0
 	mutable last = header

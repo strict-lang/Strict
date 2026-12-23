@@ -33,10 +33,10 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 	names = Signature(signature).Names
 	methods = known is signature then found.methods else BinaryLinks.User.Pick(found, names)
 	TypeEntry(round.linker.main.Local(Signature(signature).Type), found.members, methods)
-Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text)) Dictionary(Text, TypeEntry) slow
+Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text), precompiled = LinkCompile.Sample) Dictionary(Text, TypeEntry) slow
 	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"
 	targets = fresh.Length > 0 then fresh else Probe(signed, positions).Unique
-	compile = LinkCompile(round.linker).WithInferences(targets)
+	compile = precompiled.inferences.Length > 0 then precompiled else LinkCompile(round.linker).WithInferences(targets)
 	absents = Absents(compile, targets)
 	read = ReadPrepared(compile, targets, absents)
 	for read

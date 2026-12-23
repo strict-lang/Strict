@@ -39,3 +39,7 @@ Lengths(blocks List(Numbers)) Numbers
 	EntryNames.Lengths(((1, 2), (3, 4, 5))) is (2, 3)
 	for blocks
 		value.Length
+Flatten(blocks List(Numbers)) Numbers
+	EntryNames.Flatten(((1, 2), (3, 4, 5))) is (1, 2, 3, 4, 5)
+	for block, item in blocks, block
+		item

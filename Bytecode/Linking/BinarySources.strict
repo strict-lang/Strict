@@ -78,12 +78,13 @@ Kept(types List(TypeEntry)) BinarySources
 	Named(Names(types))
 Named(names Texts) BinarySources
 	Mixed.Named(List(Text) + "Lists").sources is ("./Examples/data.csv", "./Examples/List.strict")
+	marked = Mentions.MarkNames(names)
 	mutable kept = List(Mutable(Text))
 	mutable marks = List(Mutable(Number))
 	mutable keptDigests = List(Mutable(Text))
 	for sources
 		name = value.EndsWith(strictExtension) then TypeFolders.FileType(value) else ""
-		if value.EndsWith(strictExtension) is false or name is in names or name + "s" is in names
+		if value.EndsWith(strictExtension) is false or name is in marked or name + "s" is in marked
 			kept.Add(value)
 			marks.Add(stamps(index))
 			keptDigests.Add(index < digests.Length then digests(index) else Digest(value))
@@ -91,10 +92,13 @@ Named(names Texts) BinarySources
 Typed(types List(TypeEntry), folder Text) BinarySources
 	Mixed.Typed(List(TypeEntry) + TypeSource.Sizing.entry, ".").sources.Last is "./Math/Size.strict"
 	Mixed.Typed(List(TypeEntry) + Listing, ".").sources.Length is 4
+	known = Indexed
 	mutable located = List(Mutable(Text))
+	mutable seen = Dictionary(Text, Boolean)
 	for types
 		file = FileCompiler.Normalize(TypeSource(value).Locate(folder))
-		if File(file).Exists and file is not in located
+		if file is not in seen and (file is in known or File(file).Exists)
+			seen(file) = true
 			located.Add(file)
 	found = BinarySources((located + NativeInputs(located).Inputs) - sources).Stamped
 	BinarySources(

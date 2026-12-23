@@ -243,3 +243,11 @@ Signatures(lines Texts) Texts
 		name = shape.IsMethodHeader(value) then tokens.First else "to"
 		signature = name is "to" then "" else name + "(" + Text.Combine(HeaderTokens(tokens).ParameterNames, ", ") + ")"
 		shape.IsMemberLine(value) then tokens(1) else signature
+ChangedParameters(shapes List(TypeShape), previous Scopes, dirty Booleans) Scopes
+	Labeling.ChangedParameters(
+		List(TypeShape) + TypeShape("a"), List(Scope) + KnownTypes.NoMembers, List(Boolean) + false
+	).First is KnownTypes.NoMembers
+	for shapes
+		dirty(index) then ResolveCheck.OverloadedMembers(
+			types, shapes, types.members(index).types, types.parameters(index)
+		) else previous(index)

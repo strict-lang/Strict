@@ -84,7 +84,11 @@ At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet =
 	known
 Vault(files Texts, stamps Numbers) LinkVault slow
 	LinkCache("obj/output/MissingLinks").Vault(FileCompiler.Logging, (1, 2, 3)).Keys.Length is 0
-	files.Length < InferenceDisk.MinimumFiles then LinkVault.Empty else SharedLinks(root).Vault(files, stamps)
+	if files.Length < InferenceDisk.MinimumFiles
+		return LinkVault.Empty
+	project = CachePath(files, true)
+	loaded = File(project).Exists then SharedLinks(root).Vault(files, stamps, project) else LinkVault.Empty
+	loaded.Keys.Length > 0 then loaded else SharedLinks(root).Vault(files, stamps)
 KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
 	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", sampleKnown).Length is 1
 	baseFiles = Base(files)

@@ -189,3 +189,10 @@ ComputedType(tokens Texts, typeName Text, methods Scope) Text
 	parsed = Parser(tokens).ParseRange(header.ParametersEnd + 2, tokens.Length)
 	node = TypePaths(inference).Rewrite(parsed, NoScope, current)
 	inference.TypeOf(node, Scope(header.ParameterNames, header.ParameterTypes), current)
+ChangedScopes(shapes List(TypeShape), previous Scopes, dirty Booleans) Scopes
+	Counting.ChangedScopes(List(TypeShape) + Twice, List(Scope) + NoScope, List(Boolean) + false).First is NoScope
+	names = inference.types.names
+	for shapes
+		dirty(index) then InferTypes(
+			value, inference.types.methods(index), names(index)
+		).Indexed.Owned(names(index)) else previous(index)

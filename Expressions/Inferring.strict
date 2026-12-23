@@ -2,6 +2,7 @@ has files Texts
 has shapes List(TypeShape)
 has templates Texts
 has known = KnownTypes.NoMembers
+has cached = TypeInference.NoInference
 constant Writers = ("File.strict", "TextWriter.strict", "BytesWriter.strict")
 constant Writing = Inferring(Writers, ResolveCheck.Shapes(Writers), List(Text))
 constant mocking = (TypeShape("Check(value Text) Boolean"), TypeShape("has Checker", "has platform Text", "Check(value Text) Boolean", "\tvalue is platform"))
@@ -43,7 +44,7 @@ Raw TypeInference
 	Adding.Raw.types.MembersOf("Taker").TypeOf("size") is "Number"
 	plain = Plain
 	given = Given(plain, plain.types.parameters)
-	given.names.Length is known.names.Length then plain else Inferring(value, known = given).Raw
+	given.names.Length is known.names.Length then plain else Inferring(value, known = given, cached = plain).Raw
 Given(plain TypeInference, parameters List(Scope)) Scope
 	Adding.Given(Adding.Plain, Adding.Plain.types.parameters) is Scope("Origin.Level", "Number")
 	deadlined.Given(deadlined.Plain, deadlined.Plain.types.parameters).names.Length is 0
@@ -53,27 +54,30 @@ Given(plain TypeInference, parameters List(Scope)) Scope
 	found
 Plain TypeInference
 	deadlined.Plain.types.names is Timed
+	isCached = known.names.Length > 0 and cached.types.names.Length is shapes.Length
 	folders = FolderTypes(files, shapes).Repeating
-	names = folders.Names
-	positions = folders.Positions(names)
+	names = isCached then cached.types.names else folders.Names
+	positions = isCached then cached.types.positions else folders.Positions(names)
 	members = RawMembers(folders, names, positions)
-	parameters = CrossChanges(names, shapes).Settle(RawParameters(folders, names, members, positions))
 	mutable methods = List(Mutable(Scope))
-	for shapes
-		methods.Add(folders.RewriteScope(value.MethodScope, index, names))
-	constants = CrossChanges(names, shapes).Constants(folders)
-	TypeInference(KnownTypes(names, members, methods, parameters, positions), constants)
+	if isCached is false
+		for shapes
+			methods.Add(folders.RewriteScope(value.MethodScope, index, names))
+	usedMethods = isCached then cached.types.methods else methods
+	parameters = CrossChanges(names, shapes).Settle(RawParameters(folders, names, members, positions, usedMethods))
+	constants = isCached then cached.constants else CrossChanges(names, shapes).Constants(folders)
+	TypeInference(KnownTypes(names, members, usedMethods, parameters, positions), constants)
 RawMembers(folders FolderTypes, names Texts, positions Dictionary(Text, Number)) List(Scope)
 	Writing.RawMembers(FolderTypes(Writers, Writing.shapes), Writing.Raw.types.names, noPositions).Length is 3
 	for shapes
 		folders.RewriteScope(TypeMembers(value, names, positions), index, names).Indexed.Owned(names(index))
-RawParameters(folders FolderTypes, names Texts, members List(Scope), positions Dictionary(Text, Number)) List(Scope)
+RawParameters(folders FolderTypes, names Texts, members List(Scope), positions Dictionary(Text, Number), methods = List(Scope)) List(Scope)
 	constant folder = FolderTypes(Writers, Writing.shapes)
 	constant rawMembers = Writing.RawMembers(folder, Writing.Raw.types.names, noPositions)
 	Writing.RawParameters(folder, Writing.Raw.types.names, rawMembers, noPositions).Length is 3
 	for shapes
-		methods = folders.RewriteScope(value.MethodScope, index, names)
-		folders.RewriteScope(Parameters(value, methods, members(index), names, positions), index, names)
+		typeMethods = index < methods.Length then methods(index) else folders.RewriteScope(value.MethodScope, index, names)
+		folders.RewriteScope(Parameters(value, typeMethods, members(index), names, positions), index, names)
 TypeMembers(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Scope
 	deadlined.TypeMembers(Clocked(0), Timed).types is ("Number", "Number")
 	deadlined.TypeMembers(Clocked(1), Timed).types is ("Number")
@@ -172,13 +176,9 @@ RefineChanged(inference TypeInference, old TypeInference, changed Numbers) TypeI
 		return Refine(inference)
 	types = KnownTypes(inference.types, positions = FolderTypes(files, shapes).Positions(inference.types.names))
 	indexed = TypeInference(types, inference.constants)
-	names = ChangedNames(indexed, old, changed)
-	mutable methods = List(Mutable(Scope))
-	mutable parameters = List(Mutable(Scope))
-	for shapes
-		recompute = index is in changed or CrossChanges.HasAny(value.lines, names)
-		methods.Add(recompute then InferScope(indexed, index) else old.types.methods(index))
-		parameters.Add(RefinedParameters(types, old.types.parameters(index), index, recompute))
+	dirty = CrossChanges(types.names, shapes).MarkTouched(changed, ChangedNames(indexed, old, changed))
+	methods = ShapeTyping(indexed).ChangedScopes(shapes, old.types.methods, dirty)
+	parameters = Overloads(types).ChangedParameters(shapes, old.types.parameters, dirty)
 	TypeInference(KnownTypes(types, methods = methods, parameters = parameters), inference.constants)
 RefinedParameters(types KnownTypes, previous Scope, index Number, recompute Boolean) Scope
 	Writing.RefinedParameters(Writing.Raw.types, Scope(List(Text), List(Text)), 0, false).names.Length is 0

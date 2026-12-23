@@ -52,7 +52,7 @@ RefreshAll(parameters List(Scope), marks Scope) List(Scope)
 Refresh(lines Texts, scope Scope, marks Scope) Scope
 	Sample.Refresh(Reading.lines, Marked.First, Sample.Marks(Marked)).TypeOf("Go changes") is ""
 	Sample.Refresh(Counting.lines, Mixed, Sample.Marks(Marked)).names is ("Go", "Go changes")
-	if Changes(lines).Members.Length is 0
+	if Suffix.Trim is not in scope.types or Changes(lines).Members.Length is 0
 		return scope
 	changing = Changes(lines, false, marks).Methods
 	mutable kept = List(Mutable(Text))

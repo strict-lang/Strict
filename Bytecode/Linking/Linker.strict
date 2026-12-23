@@ -9,6 +9,7 @@ has covered = Dictionary(Text, Texts)
 has packages = Dictionary(Text, Text)
 has calls = LinkCalls
 has vault = LinkVault.Empty
+has orders = Dictionary(Text, TypeInference)
 constant unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
 constant countRun = MethodEntry(
@@ -82,8 +83,19 @@ Next(round LinkRound) LinkRound slow
 	targets = calls.Expand(invoked + completed.Forward(invoked))
 	signed = Signatures(Linkable(BaseTypes(round.UsedTypes, targets), round.signatures), targets)
 	homed = isFast then completed else LinkHomes(completed).Homing(signed)
-	first = targets.Length is invoked.Length then completed.entries.First else Complete(completed.entries, targets).First
-	homed.Advanced((List(TypeEntry) + first) + homed.Entries(signed), signed)
+	probe = LinkFresh(homed, LinkFresh.Unplaced, covered).Probe(signed, ResolveCheck.Positions(homed.signatures)).Unique
+	compile = probe.Length > 0 then LinkCompile(homed.linker).WithInferences(probe) else LinkCompile(homed.linker)
+	ordered = LinkRound(homed, linker = compile.linker)
+	ordered.Advanced(
+		(
+			List(TypeEntry) + (
+				targets.Length is invoked.Length then completed.entries.First else Complete(
+					completed.entries, targets
+				).First
+			)
+		) + ordered.Entries(signed, compile),
+		signed
+	)
 Complete(entries List(TypeEntry), targets Texts) List(TypeEntry) slow
 	Sample.Complete(Go, List(Text)).Length is 1
 	Sample.Complete((Go, Counted), List(Text))(1) is Counted

@@ -51,12 +51,25 @@ HeaderMeta(bytes Numbers) Numbers
 	isCurrent = meta.Length >= 4 and meta(0) is LinkCache.Version and meta(1) is FrontendStamp.Current
 	isCurrent and meta.Length >= 4 + meta(2) * 2 + meta(3) then meta else List(Number)
 SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeEntry), excluded Texts) slow
+	started = Process.Elapsed
 	files = sourced.sources
 	signed = LinkSignature(files).Sign(sourced.stamps, excluded)
 	stored = cache.StoredCount(cache.CachePath(files, true), files, signed)
-	if stored < known.Length and stored < cache.KeptCount(known, files, excluded, true)
-		cache.Write(files, signed, known, excluded, true)
-	Save(sourced, known, excluded)
+	selected = LinkSignature(files).Select(known, cache.Base(files), excluded, true)
+	needProj = stored < known.Length and stored < selected.Length
+	needShared = selected.Length > 0 and ShouldWrite(files.Length, selected.Length)
+	if needProj or needShared
+		encoded = EntryNames.EncodeTypes(selected)
+		payload = EntryNames.Flatten(encoded)
+		keys = files + LinkSignature.Keys(selected)
+		lengths = EntryNames.Lengths(encoded)
+		sigs = LinkSignature(files).Sigs
+		Directory.Create(root + "/obj")
+		ignore(needProj and WholeFile(cache.CachePath(files, true)).Seal(
+			cache.Header(keys, signed, lengths, sigs) + payload
+		) is Error)
+		ignore(needShared and WholeFile(Path).Seal(cache.Header(keys, sourced.stamps, lengths, sigs) + payload) is Error)
+	Phases.Report("Frontend / link cache save", started)
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), excluded Texts) slow
 	allReady and File(supplyFile).Write("constant Limit = 1\nGo Number\n\t1") is not Error
 	constant fullFiles = baseTen + extraFile + supplyFile + depFile
@@ -114,11 +127,11 @@ Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 	stored = BinarySources(names.Slice(0, meta(2)), meta.Slice(4, meta(2)))
 	classified = Classify(stored, meta.Slice(4 + meta(2), meta(2)), BinarySources(files, stamps))
 	DecodeSelected(bytes, meta, names.Slice(meta(2), meta(3)), List(Texts) + files + classified)
-Vault(files Texts, stamps Numbers) LinkVault slow
+Vault(files Texts, stamps Numbers, target = "") LinkVault slow
 	SharedLinks("obj/output/MissingLinks").Vault(FileCompiler.Logging, (1, 2, 3)).Keys.Length is 0
 	if files.Length < InferenceDisk.MinimumFiles
 		return LinkVault.Empty
-	bytes = WholeFile(Path).SealedBytes
+	bytes = WholeFile(target is "" then Path else target).SealedBytes
 	meta = HeaderMeta(bytes)
 	if meta.Length < 4 or meta(3) <= 0
 		return LinkVault.Empty

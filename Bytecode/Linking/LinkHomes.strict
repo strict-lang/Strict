@@ -100,8 +100,11 @@ Grows List(Bytes)
 	verified = round.linker.Sourced.IsUnchanged
 	stale = Stale
 	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale, stamps) else LinkCompile.Sample
+	marked = stale.Length > 0 then Mentions.MarkNames(stale) else Dictionary(Text, Boolean)
 	for round.signatures
-		Grew(value, Widen(value, round.entries(index + 1), compiler), stamps, folded, verified)
+		entry = round.entries(index + 1)
+		widened = value is in marked then Widen(value, entry, compiler) else entry
+		Grew(value, widened, stamps, folded, verified)
 Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded = FoldedNames.Empty, verified = false) Bytes
 	Single.Grew("Strict/Missing:Go", TypeEntry.HelloLogger).Length is 0
 	File(BinaryLinks.User.file.Path).Exists is false
@@ -128,7 +131,9 @@ Stale Texts
 	Single.Stale.Length is 0
 	for round.signatures
 		type = Signature(value).Type
-		if type is in round.linker.Places and round.linker.Homes(type).Name is ""
+		if type is in round.linker.Places and round.linker.Homes(type).Name is "" and Extra(
+			type, round.entries(index + 1)
+		).Length > 0
 			value
 Widen(signature Text, entry TypeEntry, compiler LinkCompile) TypeEntry slow
 	Single.Widen("Strict/Missing:Go", TypeEntry.HelloLogger, LinkCompile.Sample) is TypeEntry.HelloLogger

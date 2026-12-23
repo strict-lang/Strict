@@ -118,12 +118,23 @@ CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) L
 	mutable sources = List(Mutable(Text))
 	for types
 		sources.Add(linker.SourcePath(value))
-	indexed = stamps.Length > 0 then stamps else linker.Sourced.Indexed
-	loaded = InferenceOrder(linker.root).Each(sources, files, linker.main.inference, indexed)
+	sig = InferenceSignatures(linker.root, linker.orders)
+	choices = sig.BuildChoices(sources, files)
+	keys = sig.CacheKeys(choices, files)
+	unique = sig.UniqueIndexes(keys)
+	usedStamps = stamps.Length > 0 then stamps else linker.Sourced.Indexed
+	read = unique.Length is 0 then List(TypeInference) else sig.ReadOrder(unique, choices, keys, usedStamps)
+	missed = sig.MissedIndexes(read)
+	computed = missed.Length is 0 then List(TypeInference) else InferenceUpdate(
+		linker.root, files, BinarySources(files).Read(usedStamps)
+	).DeriveOrdered(
+		linker.main.inference, sig.MissedChosens(missed, unique, choices), sig.MissedKeys(missed, unique, keys)
+	)
+	resolved = sig.BuildMap(keys, unique, read, computed)
 	mutable byType = Dictionary(Text, TypeInference)
 	for types
-		byType(value) = loaded(index)
-	LinkCompile(linker, byType)
+		byType(value) = keys(index) is "" then linker.main.inference else resolved(keys(index))
+	LinkCompile(Linker(linker, orders = resolved), byType)
 FreshTypes(fresh Texts) Texts
 	Sample.FreshTypes(("Strict/Logger:Log", "Strict/Logger:Run")) is ("Strict/Logger")
 	mutable types = List(Mutable(Text))
