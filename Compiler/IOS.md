@@ -10,16 +10,16 @@ The runtime shares Darwin facilities with macOS (`NativeRuntimeDarwin`, the 64 b
 
 ## DeltaEngine games
 
-`Frameworks/native/IOSWindow.m` is the UIKit host linked from the archive: it owns `main`, changes into the app bundle (Content is read from there), creates an OpenGL ES 3 context on a `CAEAGLLayer` view (Retina, rotation reallocates the framebuffer) and calls `strict_main` on the main thread. `Window_Frame` presents and runs the main run loop until the next `CADisplayLink` refresh, so touches (`IOS_OnTouch`, in pixels) and lifecycle events arrive between frames and a game in the background waits there without touching OpenGL. miniaudio's iOS backend is Objective-C, so `IOSWindow.m` includes `Audio.c`. The Xcode app target needs no sources: the archive, `Content` as a folder reference, an Info.plist (landscape, `UILaunchScreen`) and the frameworks of `Frameworks/native/iOS.flags`.
+`Frameworks/native/IOSWindow.m` is the UIKit host linked from the archive: it owns `main`, changes into the app bundle (Content is read from there), creates an OpenGL ES 3 context on a `CAEAGLLayer` view (Retina, rotation reallocates the framebuffer) and calls `strict_main` on the main thread. `Window_Frame` presents and runs the main run loop until the next `CADisplayLink` refresh, so touches (`IOS_OnTouch`, in pixels) and lifecycle events arrive between frames and a game in the background waits there without touching OpenGL. miniaudio's iOS backend is Objective-C, so `IOSWindow.m` includes `Audio.c`. The Xcode app target needs no sources: the archive, `Content` as a folder reference, an Info.plist (landscape, `UILaunchScreen`, `UIApplicationSceneManifest`) and the frameworks of `Frameworks/native/iOS.flags`.
 
 ## Verified on the MacMini (Intel, macOS 15.8, Xcode 26.3, 2026-10-26)
 
 Sum linked for arm64 with the iPhoneOS 26.2 SDK and printed 35 in the iOS 17 simulator.
 SoulCraft linked for arm64. Its ad-hoc signed simulator app rendered the menu, hero, fonts and textures on iPhone 15.
 Audio opened. Background and resume kept rendering.
-Touch input, rotation and physical devices remain unverified. The MacMini lacks a signing identity.
+Touch input and rotation work in the Simulator, physical devices remain unverified. The MacMini lacks a signing identity.
 The signed bundle is read-only. Games save into Library/Application Support (`WindowPlacement.DataFolder`). `IOSWindow.m` also works in that folder, for games with relative save paths, and links `Content` there to the bundle. Starfall Defense saved there and read it back after a restart in the iPhone Simulator (iOS 26.3, 2026-12-23).
-iOS 26.3 warns that UIKit will require the `UIScene` lifecycle, `IOSWindow.m` still uses the application delegate only.
+`IOSWindow.m` uses the `UIScene` lifecycle: the Info.plist of the app needs `UIApplicationSceneManifest` with `UIApplicationSupportsMultipleScenes` false. A game behind the home or lock screen waits silently in `Window_Frame`.
 When `simctl install` hangs even with an empty app, stop the `CoreSimulatorService` process, start the device again and wait until the load is low. See [mobile milestones](../plan.md#mobile).
 
 ## Legacy references
