@@ -107,7 +107,7 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 
 ## Unit and functional tests
 
-- Aim for under 10 ms per unit. The limit is 200 ms of test-thread CPU time including leading setup. A wait beyond two seconds also exceeds the limit. Web and macOS use wall time where thread timing is unavailable.
+- Aim for under 10 ms per unit. The limit is 200 ms of test-thread CPU time including leading setup. A wait beyond two seconds also exceeds the limit. Web uses wall time, it has no thread timing.
 - A slow unit prints Test too slow and counts toward the failure exit code. The VM checks calls and steps. A native or blocked process may be stopped by the watchdog. Later tests are unjudged. Check the summary and exit code.
 - Shared constants, native library setup and first GPU startup are excluded from the triggering test. Recursive constant access reports RecursiveConstant.
 - Mark integration and IO methods slow. InputOutputMustBeSlow checks transitive IO with exemptions for Run and internal packages. A unit using a small slow fixture must still meet its own budget.

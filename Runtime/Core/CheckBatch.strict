@@ -26,6 +26,8 @@ constant goIs10 = "	Go is 10"
 constant goNumber = "Go Number"
 constant helperNumber = "Helper Number"
 constant guardMilliseconds = 2000
+constant allPassed = "All tests passed"
+constant waitedLines = ("Waited Number", "\tWaited is 1", "\tProcess.Wait(0.5)", "\t1")
 constant blockedLines = ("Blocked Number", "\tBlocked is 1", "\tProcess.Wait(2.3)", "\t1")
 Run Number
 	CheckAll
@@ -42,6 +44,9 @@ CheckAll slow
 	CheckBlocked
 	Directory.Delete(Root)
 CheckBlocked slow
+	waited = Root + "/Waited.strict"
+	File(waited).Write(waitedLines)
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(waited).Unit, CheckTests.Alone), allPassed, "WaitedVm")
 	blocked = Root + "/Blocked.strict"
 	File(blocked).Write(blockedLines)
 	result = CheckTests.RunTests(TestCommand(blocked).Unit, CheckTests.Alone)
@@ -52,7 +57,7 @@ ChurnWarmServer slow
 	for Range(0, churnCount)
 		trial = Root + "/Trial" + value + ".strict"
 		File(trial).Write(("Go(first Number) Number", "	Go(2) is 3", "	first + 1"))
-		CheckTests.CheckPass(CheckTests.RunTests("test " + trial + " unit", Served), "All tests passed", "Churn" + value)
+		CheckTests.CheckPass(CheckTests.RunTests("test " + trial + " unit", Served), allPassed, "Churn" + value)
 		File(trial).Delete
 CheckSlowStop slow
 	File(slowFile).Write(slowHead + slowMore + spinLines + fastTail)

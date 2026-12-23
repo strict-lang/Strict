@@ -416,16 +416,45 @@
     %seconds = func.call @strict_clock_read(%realtime) : (i32) -> f64
     return %seconds : f64
   }
-  // seconds this thread ran on a core (CLOCK_THREAD_CPUTIME_ID), what a collection really cost while cores were shared
-  // no CPU time clock another thread can read here: unit tests keep their wall time deadline
+  llvm.func @pthread_mach_thread_np(!llvm.ptr) -> i32
+  llvm.func @thread_info(i32, i32, !llvm.ptr, !llvm.ptr) -> i32
+  // the mach port of the current thread, other threads read its CPU time with it (a unit test's watchdog)
   func.func private @strict_thread_clock() -> i64 {
-    %none = arith.constant 0 : i64
-    return %none : i64
+    %thread = llvm.call @pthread_self() : () -> !llvm.ptr
+    %port = llvm.call @pthread_mach_thread_np(%thread) : (!llvm.ptr) -> i32
+    %token = arith.extui %port : i32 to i64
+    return %token : i64
   }
+  // user and system time (seconds, microseconds) lead thread_basic_info (flavor 3, 10 words), 0 once the thread ended
   func.func private @strict_thread_clock_seconds(%token: i64) -> f64 {
-    %seconds = func.call @strict_clock() : () -> f64
+    %one = arith.constant 1 : i64
+    %ten = arith.constant 10 : i64
+    %zeros = arith.constant dense<0> : vector<4xi32>
+    %information = llvm.alloca %ten x i32 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    llvm.store %zeros, %information : vector<4xi32>, !llvm.ptr
+    %countSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %words = arith.constant 10 : i32
+    llvm.store %words, %countSlot : i32, !llvm.ptr
+    %port = arith.trunci %token : i64 to i32
+    %flavor = arith.constant 3 : i32
+    %read = llvm.call @thread_info(%port, %flavor, %information, %countSlot) : (i32, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %userMicrosSlot = llvm.getelementptr %information[1] : (!llvm.ptr) -> !llvm.ptr, i32
+    %systemSlot = llvm.getelementptr %information[2] : (!llvm.ptr) -> !llvm.ptr, i32
+    %systemMicrosSlot = llvm.getelementptr %information[3] : (!llvm.ptr) -> !llvm.ptr, i32
+    %user = llvm.load %information : !llvm.ptr -> i32
+    %userMicros = llvm.load %userMicrosSlot : !llvm.ptr -> i32
+    %system = llvm.load %systemSlot : !llvm.ptr -> i32
+    %systemMicros = llvm.load %systemMicrosSlot : !llvm.ptr -> i32
+    %whole = arith.addi %user, %system : i32
+    %micros = arith.addi %userMicros, %systemMicros : i32
+    %wholeFloat = arith.sitofp %whole : i32 to f64
+    %microsFloat = arith.sitofp %micros : i32 to f64
+    %million = arith.constant 1.0e6 : f64
+    %fraction = arith.divf %microsFloat, %million : f64
+    %seconds = arith.addf %wholeFloat, %fraction : f64
     return %seconds : f64
   }
+  // seconds this thread ran on a core (CLOCK_THREAD_CPUTIME_ID), what a collection really cost while cores were shared
   func.func private @strict_thread_seconds() -> f64 {
     %threadClock = arith.constant 16 : i32
     %seconds = func.call @strict_clock_read(%threadClock) : (i32) -> f64

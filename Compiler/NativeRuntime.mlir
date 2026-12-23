@@ -1084,7 +1084,7 @@
     return %none : f64
   }
   // a unit test is timed on the CPU time of its thread (word 7 of its slot), other processes compiling meanwhile do
-  // not count; without such a clock (web, macOS) on the wall clock, the wall guard (word 8) still ends a hung test
+  // not count; without such a clock (web) on the wall clock, the wall guard (word 8) still ends a hung test
   func.func private @strict_test_now(%slot: !llvm.ptr) -> f64 {
     %zero = arith.constant 0 : i64
     %clockSlot = llvm.getelementptr %slot[7] : (!llvm.ptr) -> !llvm.ptr, i64
