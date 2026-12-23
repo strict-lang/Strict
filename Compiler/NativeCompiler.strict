@@ -7,7 +7,7 @@ constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
 constant Model = " uses NeuralNetworks and runs on the GPU, build it without fast"
-constant Unknown = "Unknown build option, use windows, linux, web, edit, android, ios, simulator, fast, library or full: "
+constant Unknown = "Unknown build option, use windows, linux, macos, web, edit, android, ios, simulator, fast, library or full: "
 constant Summing = List(Text) + "Examples/Sum.strict"
 constant Learning = ("Examples/Sum.strict", "NeuralNetworks/Batch.strict")
 constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions", "Error: NotBuilt", "Error: " + releaseRefused)
@@ -23,6 +23,7 @@ constant releaseRefused = "ReleaseRefused"
 constant selfBuild = "Strict.strict"
 constant refusedApp = "obj/output/Refused/App.strict"
 constant windows = "windows"
+constant macos = "macos"
 constant simulator = "simulator"
 constant invalidTestRequest = "InvalidTestRequest"
 constant strictStage = "STRICT_STAGE"
@@ -72,22 +73,16 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false and gate.code is not 0
 		return gate.code
-	exe = gate.pending.NeedsTests then Toolchain(
-		Platform.Current, rest.Length > 1 then rest(1) else "."
-	).Executable(NativeBuild.Output(rest(0), NativeBuild.IsProgram(rest(0)), Process.Variable(strictStage))) else ""
-	runningTests = ParallelTests(logger, rest(0), exe).StartFor(gate.pending.NeedsTests)
+	runningTests = ParallelTests(logger, rest(0)).Prepare(
+		gate, answer.Types, answer.stamps, rest.Length > 1 then rest(1) else "."
+	)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = gate.pending.NeedsTests
+		isHoldSwap = runningTests.target is not ""
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
-	finalCode = runningTests.FinishAuto(
-		gate.pending.NeedsTests, builder.tested, gate.Types, gate.known, Configure(Options(rest)).isFull
-	)
-	if finalCode is not 0
-		return finalCode
-	cached = builder.cached
-	answer = Answer(
+	verified = runningTests.FinishChanged(builder.tested, gate, Configure(Options(rest)).isFull)
+	answer = verified.code is not 0 then Answer(verified, code = 0) else Answer(
 		builder.answer,
 		known = isClean then builder.answer.known else gate.known,
 		stamps = isClean then builder.answer.stamps else gate.stamps,
@@ -95,10 +90,13 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		Types = isClean then builder.answer.Types else gate.Types,
 		signatures = isClean then builder.answer.signatures else gate.signatures,
 		inferred = isClean then builder.answer.inferred else gate.inferred,
+		constants = runningTests.target is not "" then verified.constants else gate.constants,
+		trial = runningTests.target is not "" then verified.trial else gate.trial,
 		pending = gate.pending
 	)
-	delivered = builder.delivered.Replace(runningTests.target, exe)
-	finalCode
+	cached = verified.code is 0 then builder.cached else cached
+	delivered = verified.code is 0 then builder.delivered.Replace(runningTests.target, runningTests.exe) else delivered
+	verified.code
 RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 	if isClean
 		return Answer.Empty
@@ -201,12 +199,13 @@ IsMixed(options Texts) Boolean
 	NativeCompiler.IsMixed((ios, web))
 	NativeCompiler.IsMixed((ios, simulator)) is false
 	isMobile = android is in options or ios is in options
-	isDesktop = web is in options or linux is in options or windows is in options
+	isDesktop = web is in options or linux is in options or windows is in options or macos is in options
 	android is in options and ios is in options or isMobile and isDesktop
 Configure(options Texts, path = "") NativeBuild
 	NativeCompiler.Configure((ios, simulator)).Target is Platform.IOSSimulator
 	NativeCompiler.Configure((linux, web)).isCrossing is false
 	NativeCompiler.Configure(List(Text) + windows).isReleased
+	NativeCompiler.Configure(List(Text) + macos).isReleased
 	NativeCompiler.Configure(List(Text) + fast).isFast
 	NativeCompiler.Configure((web, "edit")).isEdited
 	NativeCompiler.Configure(List(Text) + "full").isFull
@@ -214,7 +213,8 @@ Configure(options Texts, path = "") NativeBuild
 	isWeb = web is in options
 	configured = NativeBuild(linux is in options and isWeb is false, isWeb, android is in options, ios is in options)
 	isFast = fast is in options
-	isReleased = windows is in options or Path(path).FileName.text is selfBuild
+	isMacGame = Platform.Current is Platform.MacOS and isFast is false and isWeb is false and IsGame(path)
+	isReleased = windows is in options or macos is in options or Path(path).FileName.text is selfBuild or isMacGame
 	isSimulator = simulator is in options
 	isFull = "full" is in options or Process.Variable("STRICT_FULL_GATE") is "1"
 	built = NativeBuild(configured, isSimulator = isSimulator, isReleased = isReleased, isFast = isFast)

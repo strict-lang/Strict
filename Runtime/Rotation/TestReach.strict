@@ -33,6 +33,14 @@ constant ChangedMiss = TypeEntry("B", List(MemberEntry), (
 		InstructionEntry.LoadNumber(0, 9)
 	) + InstructionEntry.Return(0))
 ))
+constant TestedSample = TypeEntry("B", List(MemberEntry), (SampleB.methods.First, SlowTests.Three))
+constant TestedRunner = MethodEntry(
+	TestCodegen.Runner,
+	List(MemberEntry),
+	"Strict/Number",
+	SampleA.methods.Last.instructions + SlowTests.Three.instructions
+)
+constant TestedCaller = TypeEntry("A", List(MemberEntry), (SampleA.methods.First, TestedRunner))
 IsNeeded(selection Text) Boolean
 	TestReach((SampleA, SampleB), (SampleA, SampleB)).IsNeeded("") is false
 	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).IsNeeded("")
@@ -71,7 +79,11 @@ TypeChanges(old TypeEntry, now TypeEntry) Texts
 Reaches(changed Texts) Boolean
 	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).Reaches(List(Text) + "B.Hit")
 	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).Reaches(List(Text) + "B.Miss") is false
-	mutable queue = List(Mutable(Text)) + (current.First.Name + "." + TestCodegen.Runner) + (current.First.Name + Marker)
+	ReachesFrom(current.First.Name, changed)
+ReachesFrom(startName Text, changed Texts) Boolean
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).ReachesFrom("A", List(Text) + "B.Hit")
+	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).ReachesFrom("A", List(Text) + "B.Miss") is false
+	mutable queue = List(Mutable(Text)) + (startName + "." + TestCodegen.Runner) + (startName + Marker)
 	mutable seen = Dictionary(Text, Boolean) + (queue(0), true) + (queue(1), true)
 	for Limit
 		if index >= queue.Length or queue(index) is in changed or MatchesChanged(queue(index), changed, TypeMap)
@@ -81,6 +93,31 @@ Reaches(changed Texts) Boolean
 				seen(value) = true
 				queue.Add(value)
 	false
+ChangedList Texts
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).ChangedList is ("B.Hit")
+	TestReach(List(TypeEntry), List(TypeEntry) + SampleA).ChangedList.Length is 0
+	prior = previous.Length > 0 then TypeMapOf(previous) else Dictionary(Text, TypeEntry)
+	mutable found = List(Mutable(Text))
+	for current
+		if prior.Length > 0 and value.Name is not in prior
+			found.Add(value.Name + Marker)
+		else if value.Name is in prior and prior(value.Name) is not value
+			found = found + TypeChanges(prior(value.Name), value)
+	found
+Affected List(TypeEntry)
+	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).Affected.Length is 0
+	TestReach(List(TypeEntry), List(TypeEntry) + TestedSample).Affected is (TestedSample)
+	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedHit)).Affected is (TestedCaller)
+	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedMiss)).Affected.Length is 0
+	changed = ChangedList
+	prior = previous.Length > 0 then TypeMapOf(previous) else Dictionary(Text, TypeEntry)
+	isAll = changed.Length > 0 and Wildcard is in changed
+	mutable targets = List(Mutable(TypeEntry))
+	for current
+		isOwn = prior.Length is 0 or value.Name is not in prior or prior(value.Name) is not value
+		if SlowTests.Count(value) > 0 and (isOwn or isAll or changed.Length > 0 and ReachesFrom(value.Name, changed))
+			targets.Add(value)
+	targets
 Owner(item Text) Text
 	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A#") is "A"
 	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A.Go") is "A"
@@ -98,8 +135,11 @@ NodeInstructions(item Text, byName Dictionary(Text, TypeEntry)) List(Instruction
 	)
 TypeMap Dictionary(Text, TypeEntry)
 	TestReach((SampleA, SampleB), (SampleA, SampleB)).TypeMap.Length is 2
+	TypeMapOf(current)
+TypeMapOf(types List(TypeEntry)) Dictionary(Text, TypeEntry)
+	TestReach(List(TypeEntry), List(TypeEntry)).TypeMapOf((SampleA, SampleB)).Length is 2
 	mutable map = Dictionary(Text, TypeEntry)
-	for current
+	for types
 		map(value.Name) = value
 	map
 Limit Number

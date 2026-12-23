@@ -116,6 +116,22 @@ Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored
 		index is 2 then unknownHash else value
+IsFailed Boolean
+	VerdictLog(BinaryFile("./Missing.strict")).IsFailed is false
+	isLogged and Logging.Renew(first) is not Error and Logging.MarkFailed(first) is not Error and Logging.IsFailed
+	if isLogging is false or File(Path).Exists is false
+		return false
+	stored = File(Path).ReadLines
+	stored.Length >= headLength and stored(2) is unknownHash
+MarkFailed(types List(TypeEntry))
+	isLogged and Logging.MarkFailed(first) is not Error and Logging.IsFailed
+	if isLogging and File(Path).Exists is false
+		File(Path).Write(Head("") + "" + Print(types))
+	Note(types, 1)
+ClearFailed
+	Logging.ClearFailed is not Error
+	if IsFailed
+		File(Path).Delete
 Renew(types List(TypeEntry), sourced = BinarySources(List(Text)))
 	isLogged and File(Logging.Path).Delete is not Error and Logging.Renew(first, edited) is not Error
 	File(Logging.Path).Exists is false

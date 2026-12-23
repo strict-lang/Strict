@@ -66,7 +66,7 @@ Run(arguments Texts) Number
 	mutable texts = List(Mutable(VmValue))
 	for Range(2, arguments.Length)
 		texts.Add(VmValue.OfText(arguments(value)))
-	Start(types, arguments(0)).IsCompleted(types.First.Name, texts) then 0 else 1
+	ProgramRun(Start(types, arguments(0))).ExitCode(types.First.Name, texts)
 Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	Execute.Test("Missing.strict", ".") is 1
 	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t2") is not Error
@@ -237,9 +237,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	shouldTest = isTested and TestReach(seedTypes, linked.entries).IsNeeded(selection)
-	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is "" and SlowTests.Count(
-		linked.entries.First
-	) > 0
+	deferredTests = isTested and isDeferringTests and IsEdited(path) is false and selection is ""
 	tested = shouldTest and deferredTests is false then TestTypes(
 		linked.entries, path, isQuiet
 	) else Answer(0, known, constants = cached)
@@ -320,21 +318,24 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 		reused = ZipWriter(List(ZipEntry)).Reuse(unpacked, (List(TypeEntry) + whole) + rest, known)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), List(TypeEntry), links - "", reused))
 		VerdictLog.Of(cache.source).Renew(types, sourced)
-TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
+TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(TypeEntry)) Answer
 	started = Process.Elapsed
 	home = Directory.Current
 	unique = SameNames(types, path).Unique
-	isCovered = trial.Covers(unique, path)
 	warm = trial.Next(unique, path)
-	machine = Constants(warm.MachineFor(unique, path, isCovered)).SeedMachine(cached)
-	ignore(TestBudget.Rest(SlowTests.Count(types.First)))
-	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
-	failed = SlowTests.Total(counted)
+	machine = Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
+	tested = targets.Length > 0 then targets else List(TypeEntry) + unique.First
+	counts = ProgramRun(machine).Tests(tested, isQuiet or quietUntil > 0, quietUntil)
+	failed = ProgramRun.SumFailures(counts)
 	Directory.Change(home)
 	if selection is "" and IsEdited(path) is false
 		VerdictLog.Of(path).Note(types, failed)
-	if failed > 0
-		logger.Log(Summary(failed, path, false, SlowTests.Slow(counted)))
+	for counts
+		if value > 0
+			target = tested(index).Name is unique.First.Name then path else TypeSource(tested(index)).Locate(
+				Path(path).PathOnly.text
+			)
+			logger.Log(Summary(SlowTests.Total(value), target, false, SlowTests.Slow(value)))
 	Phases.Report("Verify / test execution " + path, started)
 	Answer(failed, known, constants = Constants(machine).Record(cached), trial = warm)
 Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) Number

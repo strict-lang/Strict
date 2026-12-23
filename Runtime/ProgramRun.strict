@@ -1,10 +1,53 @@
 has machine Machine
 constant runText = "Run"
+constant runInstr = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Return(0))
+constant runType = TypeEntry(
+	"Strict/Returned",
+	List(MemberEntry),
+	MethodEntry(runText, List(MemberEntry), "Strict/Number", runInstr)
+)
+constant plainType = TypeEntry(
+	"Strict/Plain",
+	List(MemberEntry),
+	MethodEntry(runText, List(MemberEntry), TypeName.None, runInstr)
+)
+constant returningNumber = Machine(Resolver(List(TypeEntry) + runType).Resolved)
+constant returningNone = Machine(Resolver(List(TypeEntry) + plainType).Resolved)
+constant fallbackRun = TypeEntry(
+	"A",
+	List(MemberEntry),
+	MethodEntry(runText, List(MemberEntry) + MemberEntry.LoggerMember, TypeName.None, List(InstructionEntry))
+)
 Result(typeName Text, arguments List(VmValue)) VmValue
 	ProgramRun(Machine.Hello).Result("HelloLogger", List(VmValue)).kind is not in VmValue.ErrorKinds
 	main = Natives(machine.types).TypeOf(typeName)
-	exact = main.Callee(runText, arguments.Length, TypeName.None, List(Text))
-	run = exact.instructions.Length > 0 then exact else main.Callee(runText, 1, TypeName.None, List(Text))
+	Execute(main, RunMethod(main, arguments.Length), arguments)
+ExitCode(typeName Text, arguments List(VmValue)) Number
+	ProgramRun(Machine.Hello).ExitCode("HelloLogger", List(VmValue)) is 0
+	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).ExitCode("HelloLogger", List(VmValue)) is 1
+	ProgramRun(returningNumber.Prepared).ExitCode("Strict/Returned", List(VmValue)) is 7
+	ProgramRun(returningNone.Prepared).ExitCode("Strict/Plain", List(VmValue)) is 0
+	main = Natives(machine.types).TypeOf(typeName)
+	run = RunMethod(main, arguments.Length)
+	result = Execute(main, run, arguments)
+	if result.kind is in VmValue.ErrorKinds
+		logger.Log(result)
+	Code(result, run.returnType)
+Code(result VmValue, returnType Text) Number
+	ProgramRun.Code(VmValue.OfError("Fail"), "Strict/Number") is 1
+	ProgramRun.Code(VmValue.OfNumber(2.7), "Strict/Number") is 2
+	ProgramRun.Code(VmValue.OfNumber(-2.7), "Strict/Number") is -2
+	ProgramRun.Code(VmValue.OfNumber(7), TypeName.None) is 0
+	if result.kind is in VmValue.ErrorKinds
+		return 1
+	isNumber = TypeEntry.ShortName(returnType) is TypeName.Number and result.kind is TypeName.Number
+	isNumber and result.number - result.number is 0 then result.number.Truncated else 0
+RunMethod(main TypeEntry, count Number) MethodEntry
+	ProgramRun(Machine.Hello).RunMethod(TypeEntry.HelloLogger, 0).Name is runText
+	ProgramRun(Machine.Hello).RunMethod(fallbackRun, 0).Name is runText
+	exact = main.Callee(runText, count, TypeName.None, List(Text))
+	exact.instructions.Length > 0 then exact else main.Callee(runText, 1, TypeName.None, List(Text))
+Execute(main TypeEntry, run MethodEntry, arguments List(VmValue)) VmValue
 	instance = machine.Start(main)
 	machine.Execute(run, machine.Bound(main, instance, run, machine.Cast(run.parameters, arguments), instance), main.Name)
 Test(typeName Text, runner Text) VmValue
@@ -22,3 +65,14 @@ HasRun(type TypeEntry) Boolean
 		if value.Name is runText
 			return true
 	false
+Tests(targets List(TypeEntry), isQuiet Boolean, quietUntil Number) Numbers
+	ProgramRun(Machine.Hello).Tests(List(TypeEntry) + TypeEntry.HelloLogger, true, 0) is (0)
+	for targets
+		ignore(TestBudget.Rest(SlowTests.Count(value)))
+		Machine(machine, isQuiet = isQuiet, quietUntil = quietUntil).RunTests(value.Name)
+SumFailures(counts Numbers) Number
+	ProgramRun.SumFailures((0, 2, TestCodegen.SlowStep + 1)) is 4
+	mutable total = 0
+	for counts
+		total = total + SlowTests.Total(value)
+	total
