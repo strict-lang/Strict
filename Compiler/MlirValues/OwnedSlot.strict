@@ -49,6 +49,7 @@ constant Rewriting = OwnedSlot(
 constant Owner = OwnedSlot(Ownership.Moving, 2)
 constant Fresh = List(Text) + "fresh"
 constant Rebuilt = OwnedSlot(Ownership.RebuiltFunction, 7)
+constant angled = OwnedSlot(Embedded.Angler.function, 2)
 Store(entry InstructionEntry) Texts
 	Owner.Store(Ownership.Built(2)).Index("    func.call @strict_rc_dead(%t2o, %t2) : (f64, f64) -> ()") is 6
 	OwnedSlot(Copying, 4).Store(Copying.method.instructions(4)).Length is 2
@@ -120,15 +121,17 @@ Put(owner TypeEntry, member MemberEntry, register Number) Texts
 	Rebuilt.Rewritten(Rebuilding(7), Instances.Outer, "moved")(1) is "    %t7ra1 = llvm.load %r5 : !llvm.ptr -> f64"
 	Rebuilt.Put(Instances.Outer, Instances.Outer.members.Last, 5).Last.StartsWith("    llvm.store %t7ra1, %t7r1")
 	Rebuilt.Put(EmitFunction.Shape, EmitFunction.Shape.members.First, 5).Last.StartsWith("    llvm.store %t7ra0, %t7r0")
+	Text.Combine(angled.Put(Embedded.Angled, Embedded.Angled.members.First, 0)).IndexOf("@strict_single(%t2ra0w)") > 0
 	offset = Embedded(function).Offset(owner, member.Name)
 	reuse = InPlace(position)
-	if Embedded(function).IsNumbers(owner.Name) is false
-		return reuse.Place(Putting, offset, register)
-	if Embedded(function).IsInline(owner, member) is false
-		return reuse.Place(Putting.Slice(0, 2) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)
 	source = "%t" + position + "ra" + offset
-	target = "%t" + position + "r" + offset
-	reuse.Place(Putting.Slice(0, 2), offset, register) + Embedded(function).Copy(source, target, member.typeName)
+	rounded = PairCouples(function, position).Round(member, register, source)
+	loaded = reuse.Place(List(Text) + Putting.First, offset, register) + rounded
+	if Embedded(function).IsNumbers(owner.Name) is false
+		return loaded + reuse.Place(List(Text) + Putting.Last, offset, register)
+	if Embedded(function).IsInline(owner, member) is false
+		return loaded + reuse.Place(List(Text) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)
+	loaded + Embedded(function).Copy(source, "%t" + position + "r" + offset, member.typeName)
 IsKept(register Number, member Text, name Text) Boolean
 	Rebuilt.IsKept(9, "shape", "moved") is false
 	Rebuilt.Reconstruct(Rebuilding(7), Instances.Outer, Fresh)(0).StartsWith("    %t7old = llvm.load %v_moved")

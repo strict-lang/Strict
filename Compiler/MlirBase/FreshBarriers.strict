@@ -9,6 +9,10 @@ constant freshField = "    %t1s0 = llvm.getelementptr %t1op[0] : (!llvm.ptr) -> 
 constant freshBoxed = "    %t1of = func.call @strict_bits(%t1op) : (!llvm.ptr) -> f64"
 constant freshWrite = "    func.call @strict_rc_written(%t1s0) : (!llvm.ptr) -> ()"
 constant oldWrite = "    func.call @strict_gc_written(%t7r1) : (!llvm.ptr) -> ()"
+constant singlePrefix = "func.call @strict_gc_written_single("
+constant singleCall = " = func.call @strict_single("
+constant rounded = "    %t1a = func.call @strict_single(%t1w) : (f64) -> f64"
+constant singleWrite = "    func.call @strict_gc_written_single(%t1s0, %t1a) : (!llvm.ptr, f64) -> ()"
 constant freshSample = (freshBlock, freshField, freshWrite)
 constant agedSample = (
 	freshBlock,
@@ -71,6 +75,7 @@ Rewritten Texts
 	FreshBarriers(callEscapedSample).Rewritten.Last is freshWrite
 	FreshBarriers(branchEscapedSample).Rewritten.Last is freshWrite
 	FreshBarriers(fixedSample).Rewritten is fixedSample.Slice(0, 4)
+	FreshBarriers((freshBlock, freshField, rounded, singleWrite, freshWrite)).Rewritten.Last.IndexOf("rc_written_in(") > 0
 	mutable step = 0
 	mutable containers = Dictionary(Text, Number)
 	mutable owners = Dictionary(Text, Text)
@@ -111,11 +116,16 @@ IsControl(line Text) Boolean
 IsBarrier(line Text) Boolean
 	FreshBarriers(freshSample).IsBarrier(freshWrite)
 	FreshBarriers(freshSample).IsBarrier(freshBlock) is false
-	line.Trim.StartsWith(rcPrefix) or line.Trim.StartsWith(gcPrefix)
+	FreshBarriers(freshSample).IsBarrier(singleWrite) and FreshBarriers(freshSample).IsBarrier(rounded) is false
+	FreshBarriers((freshBlock, freshField, singleWrite)).Rewritten.Last is singleWrite
+	trimmed = line.Trim
+	trimmed.StartsWith(rcPrefix) or trimmed.StartsWith(gcPrefix) or trimmed.StartsWith(singlePrefix)
 NextStep(line Text, step Number) Number
 	FreshBarriers(freshSample).NextStep(freshBlock, 0) is 1
 	FreshBarriers(freshSample).NextStep(freshWrite, 1) is 1
-	if IsControl(line) or IsBarrier(line) or line.IndexOf(bitsCall) > 0
+	FreshBarriers(freshSample).NextStep(rounded, 1) is 1 and FreshBarriers(freshSample).NextStep(singleWrite, 1) is 1
+	FreshBarriers(freshSample).NextStep("    %t1l = func.call @strict_list_single(%t1w) : (f64) -> f64", 1) is 2
+	if IsControl(line) or IsBarrier(line) or line.IndexOf(bitsCall) > 0 or line.IndexOf(singleCall) > 0
 		return step
 	passive = line.Trim.StartsWith(llvmStore) or line.IndexOf(gepPrefix) > 0 or line.IndexOf(llvmCallMemcpy) > 0
 	noCall = line.IndexOf(funcCall) < 0 and line.IndexOf(llvmCall) < 0

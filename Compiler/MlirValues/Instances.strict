@@ -38,6 +38,9 @@ constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 constant selfText = "%self"
 constant f64F64 = ") : (f64) -> f64"
 constant instance = "%instance"
+constant tiled = TypeCodegen("Strict/Tiled", ("has number", "has uv = (0, 0, 1, 1)"), ValueCodegen.NoTypes, List(Text)).Entry
+constant tiling = InstructionEntry.Invoke(1, ("Strict/Tiled", "from", "Strict/Tiled", "number"), 0, -1)
+constant tiler = Instances(EmitFunction(List(TypeEntry) + tiled, tiled, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), tiling))), 1)
 IsSeed(name Text) Boolean
 	Traits(Shapes.types).Order(TypeEntry("Strict/Logged", loggers, List(MethodEntry))).Length is 1
 	Instances(Shapes, 0).IsSeed("width")
@@ -61,7 +64,8 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	mutable lines = memory.Allocate(Embedded(function).Slots(typeName), "o")
 	for Traits(function.types).Order(owner)
 		lines = lines + MemberValue(entry, owner, value, index)
-	built = lines + memory.EmitBox(Temp("op"), "o", typeName) + function.Store(Temp("of"), "%r" + entry.payload(0))
+	boxed = memory.EmitBox(Temp("op"), "o", typeName) + function.Store(Temp("of"), "%r" + entry.payload(0))
+	built = CacheClaim(function, position).Hoist(lines + boxed)
 	Structs(function, position).Construct(entry, owner, FreshBarriers(built).Rewritten)
 Wrap(entry InstructionEntry) Texts
 	Instances(Shapes, 1).Wrap(Built).Length > 0
@@ -112,13 +116,19 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	Instances(Shapes, 1).Default(EmitFunction.Shape, EmitFunction.Shape.members.First, "%s", "d0").Length is 2
 	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith("2.0 : f64")
+	Text.Combine(tiler.Default(tiled, tiled.members.Last, "%s", "d1")).IndexOf("@strict_cache_claim(%t1d1kg)") > 0
+	tiler.Construct(tiling, "Strict/Tiled").First.IndexOf(" @dsTiled_uv ") > 0
+	Text.Combine(tiler.Construct(tiling, "Strict/Tiled")).IndexOf("@strict_rc_written_in(%t1s1, %t1op)") > 0
+	Text.Combine(tiler.Construct(tiling, "Strict/Tiled")).IndexOf("@strict_gc_written_in(") < 0
 	if Traits(function.types).IsSlot(owner, member)
 		return Traits(function.types).Kind(owner, slot, Temp(suffix))
 	named = FieldDefault(function).Name(owner, member)
 	initial = Natives(function.types).Initial(member)
 	if KindShapes(function).FlatKind(member.typeName) is not ""
 		return FlatSlots(function, position).Default(member.typeName, initial, slot, suffix)
-	written = LiteralPool(function, position, named).Literal(initial, slot, suffix)
+	cache = CacheClaim(function, position).Name(owner, member)
+	pool = LiteralPool(function, position, named)
+	written = cache is "" then pool.Literal(initial, slot, suffix) else pool.Share(initial, slot, suffix, cache)
 	if Embedded(function).IsInline(owner, member) is false
 		return written
 	loaded = function.Load(Temp(suffix + "v"), slot)
@@ -134,7 +144,7 @@ Fresh(type TypeEntry, target Text, prefix Text) Texts
 	allocated = memory.Allocate(Embedded(function).Slots(type.Name), prefix + "o")
 	lines = allocated + Embedded(function, position).Inline(type, Temp(prefix + "op"), prefix, creating)
 	packed = lines + memory.Bits(Temp(prefix + "op"), prefix + "o") + function.Store(Temp(prefix + "of"), target)
-	FreshBarriers(packed).Rewritten
+	FreshBarriers(CacheClaim(function, position).Hoist(packed)).Rewritten
 Initialize(owner TypeEntry, member MemberEntry, slot Text, prefix Text) Texts
 	Instances(Nesting, 0).Initialize(Outer, Outer.members.First, "%s", "0").Length < 5
 	Instances(Nesting, 0, "Strict/Shape").Initialize(Outer, Outer.members.First, "%s", "0").Last is Written

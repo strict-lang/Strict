@@ -38,8 +38,6 @@ constant zero = "%zero"
 constant push = "strict_list_push"
 constant pushNumber = "strict_list_push_number"
 constant listResult = "listResult"
-constant cfBrM = "    cf.br ^m"
-constant f64 = " : f64)"
 Temp(suffix Text) Text
 	ItemLists(Listed, 2).Temp("l") is "%t2l"
 	Text.Combine(ItemLists(Listed, 2).EmitIndex(Steps(2))).Length is 345
@@ -94,16 +92,7 @@ Build(literal VmValue, suffix Text) Texts
 Cache(built Texts, result Text, pin Text) Texts
 	Text.Combine(ItemLists(Literals, 0).Cache(List(Text), "%x", "pin")).IndexOf("@strict_cache_claim") > 0
 	ItemLists(Literals, 0).Cache(List(Text), "%x", "pin").Index("    cf.cond_br %t0u, ^l0, ^q0") is 2
-	address = IrText.Indent + Temp("g") + " = llvm.mlir.addressof " + ConstantPool(function, position).Cache + llvmPtr
-	claimed = IrText.Indent + Temp("u") + " = func.call @strict_cache_claim(" + Temp("g") + ") : (!llvm.ptr) -> i1"
-	branch = cfCondBr + Temp("u") + ", ^l" + position + ", ^q" + position
-	read = ("  ^q" + position + ":", function.Load(Temp("v"), Temp("g")))
-	ready = cfBrM + position + "(" + Temp("v") + f64
-	starts = (address, claimed, branch) + read + ready + ("  ^l" + position + ":")
-	pinned = "    func.call @" + pin + "(" + result + ") : (f64) -> ()"
-	stored = "    func.call @strict_cache_publish(" + Temp("g") + ", " + result + ") : (!llvm.ptr, f64) -> ()"
-	joined = (cfBrM + position + "(" + result + f64, "  ^m" + position + "(" + Temp("r") + ": f64):")
-	starts + built + pinned + stored + joined
+	CacheClaim(function, position).Around(built, result, pin)
 Creat(count Number, suffix Text, target = "") Texts
 	ItemLists(Listed, 0).Creat(0, "").First is "    %t0l = func.call @strict_list_empty() : () -> f64"
 	ItemLists(Listed, 0).Creat(2, "").First is "    %t0q = arith.constant 0x4018000000000000 : f64"

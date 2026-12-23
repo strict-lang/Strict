@@ -3,7 +3,15 @@ constant holding = "Compiler/Checks/Leaks/Holding.strict"
 constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding)
 constant logVariable = "STRICT_GC_LOG"
 constant youngVariable = "STRICT_YOUNG"
+constant countVariable = "STRICT_RC_CHECK"
 constant smallYoung = "16"
+constant enabled = "1"
+constant grew = " grew "
+constant checksumPart = ", checksum "
+constant counted = "Reference counts checked: "
+constant clean = counted + "0 too low"
+constant collected = " when run again with count checks or a small young room"
+constant copied = "Copy grew 0 bytes" + checksumPart
 constant marked = " MB marked"
 constant fullCollection = "Collection: full, "
 constant allowedMegabytes = 1
@@ -14,6 +22,8 @@ constant keptAtFrameEnd = "Present keeps more than 100 objects alive at a frame 
 constant heapLimit = 128
 constant grownAtFrameEnd = "A frame loop's heap grew past 128 MB"
 constant heapUnit = " MB heap"
+constant exited = "Exit code "
+constant ofSource = " of "
 constant probe = CheckLeaks(Logger)
 Run Number
 	mutable leaks = List(Text)
@@ -24,13 +34,48 @@ Measure(source Text) Texts slow
 	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source)
 	if built.exitCode is not 0
 		return List(Text) + ("NotBuilt " + source + ": " + built.Output + built.error)
-	Process.ChangeVariable(logVariable, "1")
-	Process.ChangeVariable(youngVariable, source is holding then smallYoung else "")
+	ran = Launch(source, source is holding then smallYoung else "", "", enabled)
+	lines = Process.SplitLines(ran.Output + ran.error)
+	found = Leaks(lines, source is not holding) + (source is sources.First then Recount(source, lines) else List(Text))
+	ran.exitCode is 0 then found else found + (exited + ran.exitCode + ofSource + source)
+Launch(source Text, young Text, counting Text, logging Text) ProcessResult slow
+	Process.ChangeVariable(logVariable, logging)
+	Process.ChangeVariable(youngVariable, young)
+	Process.ChangeVariable(countVariable, counting)
 	ran = Process.RunTool(Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true)), "")
 	Process.ChangeVariable(logVariable, "")
 	Process.ChangeVariable(youngVariable, "")
-	found = Leaks(Process.SplitLines(ran.Output + ran.error), source is not holding)
-	ran.exitCode is 0 then found else found + ("Exit code " + ran.exitCode + " of " + source)
+	Process.ChangeVariable(countVariable, "")
+	ran
+Recount(source Text, first Texts) Texts slow
+	Repeat(source, first, "", enabled) + Repeat(source, first, enabled, "")
+Repeat(source Text, first Texts, young Text, counting Text) Texts slow
+	again = Launch(source, young, counting, "")
+	faults = Differing(first, Process.SplitLines(again.Output + again.error))
+	again.exitCode is 0 then faults else faults + (exited + again.exitCode + ofSource + source + collected)
+Checksums(lines Texts) Dictionary(Text, Text)
+	probe.Checksums((copied + "12", fullCollection))("Copy") is "12"
+	probe.Checksums(List(Text) + fullCollection).Length is 0
+	mutable sums = Dictionary(Text, Text)
+	for lines
+		at = value.IndexOf(checksumPart)
+		if at > 0 and value.IndexOf(grew) > 0
+			sums(value.Substring(0, value.IndexOf(grew))) = value.Substring(at + checksumPart.Length)
+	sums
+Differing(first Texts, second Texts) Texts
+	probe.Differing(List(Text) + (copied + "12"), ("Copy grew 9" + checksumPart + "12", clean)).Length is 0
+	probe.Differing(List(Text) + (copied + "12"), List(Text) + (copied + "13")) is ("Copy gives checksum 13" + collected)
+	probe.Differing(List(Text), List(Text) + (counted + "3 too low")) is (counted + "3 too low")
+	probe.Differing(List(Text), List(Text) + (copied + "12")) is ("Copy gives checksum 12" + collected)
+	plain = Checksums(first)
+	mutable faults = List(Mutable(Text))
+	for Checksums(second)
+		if value.Key is not in plain or plain(value.Key) is not value.Value
+			faults.Add(value.Key + " gives checksum " + value.Value + collected)
+	for second
+		if value.StartsWith(counted) and value is not clean
+			faults.Add(value)
+	faults
 Leaks(lines Texts, countsVisits = true) Texts
 	probe.Leaks((fullCollection + "1 ms, 0" + marked, "Copy grew 0")).Length is 0
 	probe.Leaks((fullCollection + "1 ms, 9" + marked, "Copy grew 0")) is ("Copy grew 0 with 9 MB live")

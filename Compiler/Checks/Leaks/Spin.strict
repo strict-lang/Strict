@@ -1,0 +1,8 @@
+has turn Number with value.Bits is 32
+has rate Number with value.Bits is 32
+has marks Numbers
+has style = (1, 2, 3, 4)
+Turned(amount Number) Spin
+	Spin(1, 2, (3, 4)).Turned(0.5).turn is 2
+	Spin(1, 2, (3, 4)).Turned(0.5).marks is (3, 4)
+	Spin(value, turn = turn + amount * rate)

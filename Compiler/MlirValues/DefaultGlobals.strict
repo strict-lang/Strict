@@ -7,7 +7,7 @@ constant Mixing = DefaultGlobals(FieldDefault.Mixing.function)
 Globals Texts
 	labeling.Globals.First is FieldDefault.LabelGlobal
 	labeling.Globals.Last.StartsWith("  llvm.mlir.global internal constant @dLabeled_names_1(\"\\01")
-	labeling.Globals.Length is 3
+	labeling.Globals.Length is 4
 	greets.Globals is List(Text) + FieldDefault.HiGlobal
 	greets.GlobalsOf(List(TypeEntry), List(MethodEntry)).Length is 0
 	GlobalsOf(function.types, FieldDefault(function).Methods(function.types))
@@ -21,12 +21,19 @@ GlobalsOf(chosen List(TypeEntry), methods List(MethodEntry)) Texts
 	lines + ParameterGlobals(methods) + ElementGlobals(methods)
 Declare(owner TypeEntry, member MemberEntry) Texts
 	labeling.Declare(FieldDefault.Labeled, FieldDefault.Label) is (FieldDefault.LabelGlobal)
+	labeling.Declare(FieldDefault.Labeled, FieldDefault.Labeled.members.Last).First.IndexOf(" @dsLabeled_names(") > 0
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.First).Length is 0
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.Last).Length is 0
 	literal = Natives(function.types).Initial(member)
 	constants = ConstantPool(function, 0, FieldDefault(function).Name(owner, member))
 	if literal.kind is "Text"
 		return literal.text is "" then List(Text) else List(Text) + constants.TextGlobal(literal.text, "")
+	shared = CacheClaim(function, 0).Name(owner, member)
+	cache = shared is "" then List(Text) else List(Text) + ("  llvm.mlir.global internal " + shared + "(0.0 : f64) : f64")
+	cache + Elements(literal, constants)
+Elements(literal VmValue, constants ConstantPool) Texts
+	labeling.Elements(FieldDefault.Pair, ConstantPool(labeling.function, 0, "@dA_b")).Last.IndexOf("@dA_b_1(") > 0
+	labeling.Elements(VmValue.OfNumber(1), ConstantPool(labeling.function, 0, "@dA_b")).Length is 0
 	for FieldDefault(function).TextElements(literal)
 		constants.TextGlobal(literal.items(value).text, "_" + value)
 ParameterGlobals(methods List(MethodEntry)) Texts

@@ -9229,6 +9229,21 @@
     func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
     return
   }
+  // a 32 bit member holds a number or, rarely, an Error (strict_single keeps its tag): only the Error is a reference
+  // the check is two instructions at the store, the whole barrier stays out of line
+  func.func private @strict_gc_written_tagged(%slot: !llvm.ptr) attributes {llvm.passthrough = ["noinline"]} {
+    func.call @strict_gc_written(%slot) : (!llvm.ptr) -> ()
+    return
+  }
+  func.func private @strict_gc_written_single(%slot: !llvm.ptr, %value: f64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %isTagged = arith.cmpf uno, %value, %value : f64
+    cf.cond_br %isTagged, ^tagged, ^plain
+  ^tagged:
+    func.call @strict_gc_written_tagged(%slot) : (!llvm.ptr) -> ()
+    return
+  ^plain:
+    return
+  }
   func.func private @strict_rc_filled_in(%start: !llvm.ptr, %bytes: i64) {
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^pinned, ^counted

@@ -1,0 +1,65 @@
+has function EmitFunction
+has position Number
+has tag = ""
+has shared = ""
+constant llvmPtr = " : !llvm.ptr"
+constant cfCondBr = "    cf.cond_br "
+constant cfBrM = "    cf.br ^m"
+constant f64 = " : f64)"
+constant prefix = "@ds"
+constant opening = " = llvm.mlir.addressof " + prefix
+constant closing = "  ^m"
+constant plainKinds = ("Number", "Boolean", "Text")
+constant sample = CacheClaim(FieldDefault.Labeling.function, 0)
+constant tagged = CacheClaim(FieldDefault.Labeling.function, 3, "d1", "@dsLabeled_names")
+constant opener = "    %t3d1kg = llvm.mlir.addressof @dsLabeled_names : !llvm.ptr"
+constant joiner = "  ^m3_d1(%t3d1kr: f64):"
+Temp(letter Text) Text
+	sample.Temp("g") is "%t0g" and tagged.Temp("r") is "%t3d1kr"
+	"%t" + position + (tag is "" then "" else tag + "k") + letter
+Mark Text
+	sample.Mark is "0" and tagged.Mark is "3_d1"
+	tag is "" then position to Text else position + "_" + tag
+Cache Text
+	sample.Cache is "@lLabeled_Run_0_0" and tagged.Cache is "@dsLabeled_names"
+	shared is "" then ConstantPool(function, position).Cache else shared
+Name(owner TypeEntry, member MemberEntry) Text
+	sample.Name(FieldDefault.Labeled, FieldDefault.Labeled.members.Last) is "@dsLabeled_names"
+	sample.Name(FieldDefault.Labeled, FieldDefault.Label) is ""
+	CacheClaim(FieldDefault.Mixing.function, 0).Name(FieldDefault.Mixed, FieldDefault.Mixed.members.Last) is ""
+	initial = Natives(function.types).Initial(member)
+	isFlat = KindShapes(function).FlatKind(member.typeName) is not ""
+	if initial.kind is not TypeName.List or initial.items.Length is 0 or isFlat
+		return ""
+	for initial.items
+		if value.kind is not in plainKinds
+			return ""
+	prefix + function.Escape(owner.Name) + "_" + member.Name
+Around(built Texts, result Text, pin Text) Texts
+	sample.Around(List(Text), "%x", "pin").Index("    cf.cond_br %t0u, ^l0, ^q0") is 2
+	sample.Around(List(Text), "%x", "pin").Index("    func.call @pin(%x) : (f64) -> ()") is 7
+	sample.Around(List(Text), "%x", "pin").Last is "  ^m0(%t0r: f64):"
+	tagged.Around(List(Text), "%x", "pin").First is opener and tagged.Around(List(Text), "%x", "pin").Last is joiner
+	tagged.Around(List(Text), "%x", "pin")(2) is "    cf.cond_br %t3d1ku, ^l3_d1, ^q3_d1"
+	address = IrText.Indent + Temp("g") + " = llvm.mlir.addressof " + Cache + llvmPtr
+	claimed = IrText.Indent + Temp("u") + " = func.call @strict_cache_claim(" + Temp("g") + ") : (!llvm.ptr) -> i1"
+	branch = cfCondBr + Temp("u") + ", ^l" + Mark + ", ^q" + Mark
+	read = ("  ^q" + Mark + ":", function.Load(Temp("v"), Temp("g")))
+	ready = cfBrM + Mark + "(" + Temp("v") + f64
+	starts = (address, claimed, branch) + read + ready + ("  ^l" + Mark + ":")
+	pinned = "    func.call @" + pin + "(" + result + ") : (f64) -> ()"
+	stored = "    func.call @strict_cache_publish(" + Temp("g") + ", " + result + ") : (!llvm.ptr, f64) -> ()"
+	starts + built + pinned + stored + (cfBrM + Mark + "(" + result + f64, "  ^m" + Mark + "(" + Temp("r") + ": f64):")
+Hoist(lines Texts) Texts
+	sample.Hoist(("a", opener, "b", joiner, "c", opener, joiner)) is (opener, "b", joiner, opener, joiner, "a", "c")
+	sample.Hoist(("a", "c")) is ("a", "c")
+	mutable hoisted = List(Mutable(Text))
+	mutable kept = List(Mutable(Text))
+	mutable isInside = false
+	for lines
+		if isInside or value.IndexOf(opening) > 0
+			hoisted.Add(value)
+			isInside = value.StartsWith(closing) is false
+		else
+			kept.Add(value)
+	hoisted + kept

@@ -274,6 +274,12 @@ AiServer used STRICT_SERVER=0 and STRICT_BUILD_PROFILE=1 unless specified. Each 
 
 ## Native code generation, memory and collections
 
+### 2026-12-23
+
+- A stored 32-bit member calls `strict_gc_written_single` (inlined, nothing for a number), a reference member of a new object only counts (`strict_rc_written_in`) until an allocating call ages the object, and a default member that is a list of constants is built once per owner and member (`@ds` cache claim, `strict_list_pin` keeps in-place changes away). Stage 9 of the tree against the installed compiler of 20:08, plain builds, pinned to one core, alternating: trail probe (1,000,000 records with two 32-bit members, three lists and three default members in a ring of 8192) `9.53` (`6.72-10.35`) -> `6.86 s` (`5.53-8.96 s`, `-28%`), peak `290 -> 209 MB`, 5 rounds; leak pattern program `16.14` (`15.68-26.59`) -> `14.31 s` (`12.45-15.92 s`, `-11%`), peak `41 -> 47 MB`, 3 rounds. Same checksums, reference counts checked with 0 too low. `strict.exe` `21954560 -> 21982720` bytes (`+0.13%`), self-build module `175918966 -> 176088390` bytes (`+0.10%`).
+- The same two rules as hand edits of the 128 web parts of Starfall (frozen frame at 60 fps, headless Chrome, pairs against an unedited round trip): barrier `6.44 -> 5.85 ms` work a frame (`-5.8%`, 8 of 10 pairs, `strict_gc_written_in` `0.342 -> 0.035 ms`, `strict_rc_written_in` `0.306 -> 0.218 ms`), default lists `6.44 -> 5.96 ms` (`-5.6%`, 8 of 10 pairs, allocation `0.409 -> 0.320 ms`), both `6.44 -> 5.59 ms` (`-11.5%`, 9 of 10 pairs, memory handling `2.83 -> 2.24 ms`). With CPU throttling 4 the frozen frame `38.1 -> 35.6 ms` and the moving battle `74.0 -> 54.0 ms`. Of 8672 stores into new objects in the release emission 3834 are aged, 3816 by `strict_single` and 91 by default lists.
+- Memory handling is 46% of Starfall `Balance.exe 10`, 22% of Ben `solve` and 36 to 38% of the Starfall web frame on a slow browser. Not freeing by counts (`STRICT_RC=0`) gives Balance `5.92 -> 5.49 s` and costs 21 MB of 62. Unpinned runs are bimodal here (5.7 or 8.4 to 9.5 s), pin the process.
+
 ### 2026-12-20
 
 - `strict_list_set` is always inlined (42 call sites, `strict.exe` 20945408 -> 20977664 bytes, +0.15%), 10 alternating pairs 2026-12-20: `DeltaEngine` `888.6 -> 874.9 ms` (`-1.5%`), `Ben` `-1.1%`, `Solver` `+1.1%` (inside its spread).

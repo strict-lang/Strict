@@ -29,6 +29,12 @@ constant Wrapper = Embedded(
 constant stacking = Structs(Wrapper.function, 1)
 constant Initializing = Layout(EmitFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
 constant nArithConstant = "n = arith.constant "
+constant singleWrite = "    func.call @strict_gc_written_single(%s, %a) : (!llvm.ptr, f64) -> ()"
+constant turned = MemberEntry("turn", "Strict/Number", List(InstructionEntry), false, 32)
+constant Angled = TypeEntry("Strict/Angled", (turned, MemberEntry("names", "Strict/List(Text)", List(InstructionEntry), false)), List(MethodEntry))
+constant angleLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "turn"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "names"))
+constant angling = InstructionEntry.Invoke(2, ("Strict/Angled", "from", "Strict/Angled", "turn", "names"), (0, 1), -1)
+constant Angler = Instances(EmitFunction(List(TypeEntry) + Angled, Angled, MethodEntry("Angle", Angled.members, "Strict/Angled", angleLoads + angling + InstructionEntry.Return(2))), 2)
 IsNumbers(typeName Text) Boolean
 	Sample.IsNumbers("Strict/Shape")
 	Sample.IsNumbers("Strict/Boxed")
@@ -146,8 +152,17 @@ Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Sample.Place(Boxed, Boxed.members.First, "%a", "%s").Last.IndexOf("@memcpy(%s, %ap, %an)") > 0
 	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")
 	Text.Combine(OwnedSlot(Boxer, 7).Put(Boxed, Boxed.members.First, 2)).IndexOf("@memcpy(%t7r0") > 0
-	counted = (function.Store(source, slot), Instances.Counting.Replace("%s", slot))
+	counted = (function.Store(source, slot), Barrier(member, source, slot))
 	IsInline(owner, member) then Copy(source, slot, member.typeName) else counted
+Barrier(member MemberEntry, source Text, slot Text) Text
+	Sample.Barrier(Weight, "%a", "%t1s1") is Instances.Counting.Replace("%s", "%t1s1")
+	Sample.Barrier(turned, "%a", "%s") is singleWrite
+	Text.Combine(Angler.Construct(angling, "Strict/Angled")).IndexOf("@strict_gc_written_single(%t2s0, %t2a0)") > 0
+	Text.Combine(Angler.Construct(angling, "Strict/Angled")).IndexOf("@strict_rc_written_in(%t2s1, %t2op)") > 0
+	Text.Combine(Angler.Construct(angling, "Strict/Angled")).IndexOf("@strict_gc_written_in(") < 0
+	if PairCouples(function, position).IsSingle(member) is false
+		return Instances.Counting.Replace("%s", slot)
+	IrText.Indent + "func.call @strict_gc_written_single(" + slot + ", " + source + ") : (!llvm.ptr, f64) -> ()"
 Inline(type TypeEntry, base Text, prefix Text, creating Texts) Texts
 	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("%b[2]") > 0
 	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1

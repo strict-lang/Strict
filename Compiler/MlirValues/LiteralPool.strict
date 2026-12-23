@@ -4,6 +4,7 @@ has named = ""
 constant Copy = KernelSamples.Copying
 constant AnyError = " = func.call @strict_any_error() : () -> f64"
 constant strictError = "Strict/Error"
+constant sharing = LiteralPool(Copy, 0, "@dA_b")
 Temp(suffix Text) Text
 	LiteralPool(Copy, 0).Temp("c") is "%t0c"
 	Temps(position).Temp(suffix)
@@ -20,3 +21,12 @@ Literal(literal VmValue, slot Text, suffix Text) Texts
 	constantText = " = arith.constant " + NumberFormats.Hex(literal.number) + " : f64"
 	loaded = literal.kind is strictError then AnyError else constantText
 	("    " + Temp(suffix + "c") + loaded, function.Store(Temp(suffix + "c"), slot))
+Share(literal VmValue, slot Text, suffix Text, cache Text) Texts
+	sharing.Share(FieldDefault.Pair, "%s", "d1", "@dsA_b").First is "    %t0d1kg = llvm.mlir.addressof @dsA_b : !llvm.ptr"
+	sharing.Share(FieldDefault.Pair, "%s", "d1", "@dsA_b").Last is "    llvm.store %t0d1kr, %s : f64, !llvm.ptr"
+	Text.Combine(sharing.Share(FieldDefault.Pair, "%s", "d1", "@dsA_b")).IndexOf("@strict_list_pin(%t0d1e1l)") > 0
+	Text.Combine(sharing.Share(FieldDefault.Pair, "%s", "d1", "@dsA_b")).IndexOf(" @dA_b_1 ") > 0
+	claim = CacheClaim(function, position, suffix, cache)
+	result = Temp(suffix + "e" + (literal.items.Length - 1) + "l")
+	built = ItemLists(function, position, named).Build(literal, suffix)
+	claim.Around(built, result, "strict_list_pin") + function.Store(claim.Temp("r"), slot)
