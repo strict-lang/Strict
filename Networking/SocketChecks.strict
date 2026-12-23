@@ -65,6 +65,6 @@ Exchange(client Number, accepted Number) slow
 	Socket.Output(accepted)
 	logger.Log("a")
 	Socket.Output(0)
-	logged = Socket.Pending(client) is 2 then Socket.Receive(client, 2) else List(Number)
-	if logged is not (Character.LowercaseA, Character.NewLine.number)
-		return Error("LogNotForwarded")
+	isArrived = Socket.Waiting(client, 1) is 1 and Socket.Pending(client) is 2
+	if isArrived is false or Socket.Receive(client, 2) is not (Character.LowercaseA, Character.NewLine.number)
+		return Error("LogNotForwarded: " + client)
