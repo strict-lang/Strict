@@ -24,23 +24,55 @@ constant Stopping = (Listed(3), Listed(0), Listed(0), Listed(2), Listed(4), List
 constant Broken = (Listed(3), Listed(0), Listed(0), Listed(2), VmValue.OfError("ModuloByZero"))
 constant strictErrorWithValue = "Strict/ErrorWithValue"
 constant changing = "Changing"
+constant Looped = Frame(Doubling, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1), InstructionEntry(InstructionType.LoopEnd, List(Text), (1, 1), 0, LoopSlot))))
 Finish(arguments List(VmValue)) List(VmValue)
+	Looped.Finish(FrameSlots.Open(Zero, VmValue.None, MembersSlot))(LoopSlot).kind is TypeName.None
 	mutable slots = FrameSlots.Root(arguments)
 	mutable position = 0
-	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps
-		if position >= method.instructions.Length or index % CheckSteps is End and IsLate(index, position)
-			if machine.deadline <= 0 and position >= method.instructions.Length and slots(LoopSlot).items.Length is not 2
+	mutable nextCheck = End
+	instructions = method.instructions
+	count = instructions.Length
+	hasDeadline = machine.deadline > 0
+	for hasDeadline then MutationCache.Steps else Invocation.MaxSteps
+		if position >= count
+			if hasDeadline is false and slots(LoopSlot).items.Length is not 2
 				return slots
-			return Looping.Close(slots, machine.deadline, position >= method.instructions.Length)
-		entry = method.instructions(position)
-		result = Value(entry, position, slots)
-		slots(entry.Target) = result
-		if entry.kind >= InstructionType.Invoke and entry.kind <= InstructionType.LoopEnd and result.kind is changing
-			if entry.kind is not InstructionType.Return
+			return Looping.Close(slots, machine.deadline, true)
+		if index is nextCheck
+			nextCheck = nextCheck + CheckSteps
+			if IsLate(index, position)
+				return Looping.Close(slots, machine.deadline, false)
+		entry = instructions(position)
+		kind = entry.kind
+		if kind is InstructionType.LoopEnd
+			loop = slots(IndexSlot)
+			counter = slots(LoopSlot)
+			len = entry.payload.Length
+			last = entry.payload(len - 1)
+			isStopped = (last is -1 or len > 2 and entry.payload(len - 2) is -1) and slots(FlagSlot).IsTrue is false
+			nextCounter = counter.number + 1
+			loopItems = loop.items
+			if loop.kind is Looping.Kind and isStopped is false and nextCounter < loopItems(4).number
+				slots(LoopSlot) = nextCounter < 1024 then VmValue.SmallNumbers(nextCounter) else VmValue.OfNumber(nextCounter)
+				position = loopItems(3).number is last then last + 1 else position + 1
+			else
+				ended = Looping.EndLoop(loop, counter, isStopped)
+				isSpread = ended.kind is changing
+				slots(entry.Target) = isSpread then ended.items(0) else ended
+				if isSpread
+					slots(IndexSlot) = ended.items(1)
+				position = Looping.Next(slots(IndexSlot), position, last)
+		else
+			result = Value(entry, position, slots)
+			slots(entry.Target) = result
+			if kind < InstructionType.ArithmeticSeparator or kind is InstructionType.FieldLoad
+				position = position + 1
+			else if (kind is InstructionType.Invoke or kind is InstructionType.LoopBegin) and result.kind is changing
 				for result.items
 					slots(entry.Target + index) = value
-		isPlain = entry.kind < InstructionType.ArithmeticSeparator or entry.kind is InstructionType.FieldLoad
-		position = isPlain then position + 1 else Next(entry, position, slots)
+				position = Next(entry, position, slots)
+			else
+				position = Next(entry, position, slots)
 	MutationCache.Exhaust(slots)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
