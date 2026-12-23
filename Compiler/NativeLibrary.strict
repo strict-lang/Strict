@@ -54,6 +54,10 @@ WaitObject(file Text, platform Number, root Text, options Text) Text slow
 	inputs = sources.Inputs(platform, root) + file
 	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
 	Wait(Object(file, platform), inputs, options + host + "\n" + sources.Fingerprint(inputs))
+Tune(options Text) Text
+	Adding.Tune(" -DX") is Toolchain.Optimized
+	Adding.Tune(MacOSBuild.Arm64Target) is " -Wno-override-module -O3"
+	options.IndexOf("-apple-macos") < 0 then Toolchain.Optimized else Toolchain.Optimized.Replace(" -march=native", "")
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(noObject)
 	hasEmcc is false and Skipped.IsLogged(unwebbed) or webbed.First.EndsWith("/Adder.web.o")
@@ -63,7 +67,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"
 	isWeb = platform is Platform.Web
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
-	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized + host) + options
+	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Tune(options) + host) + options
 	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
 	for ToolRunner(tools.Locate(isWeb then "emcc" else clangText)).ExecuteAll(Commands(files, suffix, flags))
 		file = files(index)
