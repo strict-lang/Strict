@@ -1,4 +1,5 @@
 has functions List(EmitFunction)
+mutable memory EmissionMemory = EmissionMemory.Empty
 constant Counted = Globals(List(EmitFunction) + EmitFunction.CountingRun)
 constant unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
 constant Lined = MethodEntry(Calls.Shapes.method, instructions = CallGraph.Lined)
@@ -22,16 +23,32 @@ Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
 	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
 	outer.Text.Combine(unlabeled.Lines(unlabeled.functions.First.types, true)).IndexOf("@dLabeled") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
-	head = Flatten(FunctionLines(Files)) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
+	keys = memory.Call("|keys") is "" then List(Text) else memory.Call("|keys").Split("\n")
+	hasKeys = keys.Length is functions.Length
+	head = Flatten(FunctionLines(FilesFor(hasKeys then keys else List(Text)), hasKeys then keys else List(Text))) + DefaultGlobals(
+		functions.First
+	).GlobalsOf(used, Methods)
 	head + ChangeMap.Declarations(functions) + Places
 Flatten(groups List(Texts)) Texts
 	Counted.Flatten(List(Texts) + ("a", "b") + ("c")) is ("a", "b", "c")
 	for first, second in groups, first
 		second
-FunctionLines(files Dictionary(Text, Text)) List(Texts)
+FunctionLines(files Dictionary(Text, Text), keys = List(Text)) List(Texts)
 	Counted.FunctionLines(Counted.Files).Length is 1
+	mutable added = Dictionary(Text, Text)
+	mutable result = List(Mutable(Texts))
 	for functions
-		Function(value, files(value.type.Name))
+		glKey = keys.Length is functions.Length then "|gl|" + keys(index) else ""
+		if glKey is not "" and memory.HasCall(glKey)
+			result.Add(memory.Call(glKey).Split("\n"))
+		else
+			built = Function(value, files(value.type.Name))
+			if glKey is not ""
+				added(glKey) = Text.Combine(built, "\n")
+			result.Add(built)
+	if added.Length > 0
+		memory = memory.RememberAll(added)
+	result
 Methods List(MethodEntry)
 	Counted.Methods.Length is 1
 	for functions
@@ -70,9 +87,13 @@ Types(function EmitFunction) Texts
 		"f64"
 Files Dictionary(Text, Text) slow
 	Globals(List(EmitFunction) + Calls.Shapes).Files(Calls.Shapes.type.Name) is "Shape.strict"
+	FilesFor(List(Text))
+FilesFor(keys Texts) Dictionary(Text, Text) slow
+	Globals(List(EmitFunction) + Calls.Shapes).FilesFor(List(Text))(Calls.Shapes.type.Name) is "Shape.strict"
 	mutable files = Dictionary(Text, Text)
 	for functions
-		if value.type.Name is not in files
+		need = keys.Length is not functions.Length or memory.HasCall("|gl|" + keys(index)) is false
+		if need and value.type.Name is not in files
 			files.Add(value.type.Name, TypeSource(value.type).Locate(""))
 	files
 Function(function EmitFunction, file Text) Texts

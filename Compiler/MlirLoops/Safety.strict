@@ -207,5 +207,6 @@ Spreading(flags Numbers) Numbers
 	Chain.Spreading((0, 0)) is (0, 0)
 	Chain.Spreading((0, 2)) is (0, 2)
 	Chain.Spreading((2, 1)) is (2, 1)
+	checker = SafetyCache(functions, edges, memory)
 	for edges
-		flags(index) is 0 and SafetyCache(functions, edges, memory).HasDirty(value, flags) then 1 else flags(index)
+		flags(index) is 0 and checker.HasDirty(value, flags) then 1 else flags(index)
