@@ -28,6 +28,14 @@ if [ $platform = Linux ] && ! command -v mlir-opt >/dev/null; then
 	mkdir -p ../Tools
 	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/$llvm.tar.xz | tar -xJ --occurrence -C ../Tools $bin/clang $bin/clang-23 $bin/mlir-opt $bin/mlir-translate $bin/llvm-split $bin/opt $bin/llc $bin/lld $bin/ld.lld $bin/clang-offload-bundler $bin/amdgpu-arch $llvm/lib/clang/23/include
 fi
+if [ $platform = MacOS ] && ! command -v mlir-opt >/dev/null; then
+	mamba=../Tools/micromamba
+	conda=64
+	[ "$architecture" = Arm64 ] && conda=arm64
+	mkdir -p "$mamba"
+	curl -fsSL "https://micro.mamba.pm/api/micromamba/osx-$conda/latest" | tar -xj -C "$mamba" bin/micromamba
+	MAMBA_ROOT_PREFIX="$mamba" "$mamba/bin/micromamba" create -y -q -p ../Tools/LLVM-23.1.3-MacOS -c conda-forge clang=23.1.3 mlir=23.1.3 llvm-tools=23.1.3
+fi
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
 passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 mark=$(date +%s)
@@ -37,13 +45,16 @@ mlir-translate --mlir-to-llvmir NativeCompiler.$platform.llvm.mlir -o NativeComp
 done_step "Translated to LLVM IR"
 # one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side
 llvm-split -j 8 -o NativeCompiler.$platform.part NativeCompiler.$platform.ll
+cflags="-O1 -march=native -Wno-override-module"
+[ "$architecture" = Arm64 ] && cflags="-O1 -Wno-override-module"
+[ "$platform" = MacOS ] && cflags="$cflags -mmacosx-version-min=11.0"
 compiling=
 for part in 0 1 2 3 4 5 6 7; do
-	clang -c -x ir NativeCompiler.$platform.part$part -o NativeCompiler.$platform.part$part.o -O1 -march=native -Wno-override-module &
+	clang -c -x ir NativeCompiler.$platform.part$part -o NativeCompiler.$platform.part$part.o $cflags &
 	compiling="$compiling $!"
 done
 for process in $compiling; do wait $process; done
-clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c Shipped/native/Included.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
+clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c Shipped/native/Included.c -I . -o NativeCompiler $cflags $linked
 rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.llvm.mlir NativeCompiler.$platform.mlir
 done_step "Compiled the seed compiler in 8 parts side by side"
 cd ..
@@ -66,7 +77,9 @@ if [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
 if [ ! -x $seeded ]; then echo "$seeded not found"; exit 1; fi
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
 # every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
-STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build Compiler/Strict.strict
+full=full
+[ -n "$bootstrap" ] && full=
+STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build Compiler/Strict.strict $full
 ./$seeded stop >/dev/null 2>&1 || true
 rm -f $seeded
 if [ ! -x strict ]; then echo "strict not found"; exit 1; fi

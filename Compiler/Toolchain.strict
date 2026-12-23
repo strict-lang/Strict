@@ -35,6 +35,7 @@ constant binText = "/bin/"
 constant toolsText = "/Tools/"
 constant testExtension = ".test"
 constant builtText = "Built "
+constant clangFailed = "clang failed"
 Locate(name Text, isCached = true) Text
 	OnWindows.Locate("noSuchStrictTool") is ""
 	Toolchain(Platform.Windows, ".").Locate(clang) is Toolchain(Platform.Windows, ".").Locate(clang, false)
@@ -72,13 +73,15 @@ Executable(base Text) Text
 	Toolchain(OnWindows, isWeb = true).Executable("./A/obj/B") is "./A/Release/Web/B.html"
 	Toolchain(OnWindows, isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Release/Windows/Sum.exe"
 	Toolchain(OnWindows, isReleased = true).Executable("./Compiler/obj/Strict") is "./strict.exe"
+	Toolchain(Platform.MacOS, ".", isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Sum"
 	if isWeb
 		return BuildOutput.ReleasePath(base, "Web") + ".html"
 	program = BuildOutput.Deliver(base)
 	isCommand = Path(program).FileName.text is "Strict"
 	folder = Path(program).PathOnly.text
 	isDemo = program.EndsWith("Demo") and File(folder + "/" + Path(folder).FileName.text + ".strict").Exists
-	if isReleased and isCommand is false and base.EndsWith(testExtension) is false and isDemo is false
+	isDesktop = isReleased and platform is not Platform.MacOS and isCommand is false and isDemo is false
+	if isDesktop and base.EndsWith(testExtension) is false
 		return BuildOutput.ReleasePath(base, Platform.NameOf(platform)) + Extension
 	(isCommand then program.Substring(0, program.Length - 6) + "strict" else program) + Extension
 Missing(names Texts) Texts
@@ -137,21 +140,15 @@ Build(base Text, executable Text, reused = "") Text
 	if ready is not ""
 		return ready
 	system = platform is Platform.Windows then WindowsLink.System(isWeb) else MacOSTools.Link(platform)
+	mac = MacOSBuild.HostTarget(platform, isWeb, target)
 	inputs = Inputs(base)
-	files = inputs.StartsWith(clang) then inputs else NativeSources(natives).Objects(platform, root, cpu)
+	files = inputs.StartsWith(clang) then inputs else NativeSources(natives).Objects(platform, root, cpu, mac)
 	resource = files.StartsWith(clang) then files else NativeSources(natives).Resource(base, platform, root)
-	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
+	if resource.StartsWith("llvm-rc failed") or resource.StartsWith(clangFailed)
 		return resource
-	Directory.Create(Path(executable).PathOnly.text)
-	linking = inputs + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
-	linked = LldLink(value).Run(linking)
-	if linked.HasFailed is false
-		return builtText + executable
-	detail = (linked.error + linked.Output).Lower
-	isLocked = detail.IndexOf("permission denied") >= 0 or detail.IndexOf(
-		"being used by another process"
-	) >= 0 or detail.IndexOf("access is denied") >= 0 or detail.IndexOf("text file busy") >= 0
-	isLocked then "Could not replace " + executable + ": file is in use (close " + Path(executable).FileName.text + " and build again)" else "clang failed: " + linked.error + linked.Output
+	flags = MacOSBuild.Flag(mac, Optimization, Optimized.Replace(nativeText, cpu))
+	linking = inputs + files + resource + oText + Quote(executable) + flags + system + LinuxBuild.SysrootFlags(platform)
+	MacOSBuild(value).Finish(executable, linking)
 Inputs(base Text) Text
 	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false
@@ -186,9 +183,8 @@ Bitcode(part Text) Text
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
 	OnWindows.Bitcode("p-" + (Parts - 1)).EndsWith(" -O0") and OnWindows.Bitcode("p").EndsWith(Optimization)
 	Toolchain(OnWindows, isReleased = true).Bitcode("p-" + (Parts - 1)).EndsWith(Optimization)
-	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
 	isPlaces = IsThin is false and part.EndsWith("-" + (Parts - 1))
-	native = chosen + (isPlaces then Optimized.Replace(Optimization, " -O0") else Optimized).Replace(nativeText, cpu)
+	native = MacOSBuild(value).Bitcode(isPlaces, Optimized, Optimization)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
 	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + oText + Quote(part + ".o") + flags
 IsThin Boolean

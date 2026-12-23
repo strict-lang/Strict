@@ -1,21 +1,42 @@
 has base Text
 constant Listing = "  1) 0A1B \"Developer ID Application: Some One (T1)\"\n     1 valid identities found"
 constant Header = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist version=\"1.0\"><dict>")
-constant Footer = ("<key>CFBundlePackageType</key><string>APPL</string>", "<key>NSHighResolutionCapable</key><true/>", "</dict></plist>")
+constant Footer = ("<key>LSMinimumSystemVersion</key><string>" + MacOSBuild.MinVersion + "</string>", "<key>CFBundlePackageType</key><string>APPL</string>", "<key>NSHighResolutionCapable</key><true/>", "</dict></plist>")
+constant Entitlements = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist version=\"1.0\"><dict>", "<key>com.apple.security.cs.disable-library-validation</key><true/>", "</dict></plist>")
+constant signedEntitlements = "--force --options runtime --timestamp --entitlements \"A.entitlements\" --sign \"D\" \"A.app\""
 constant string = "</string>"
 constant macOs = "/MacOS"
 Name Text
 	MacOSBundle("Games/App/App").Name is "App"
 	Path(base).FileName.text
+Version Text
+	MacOSBundle("Missing/App").Version is "1.0"
+	Directory.Create("obj/output/MacVersion/Content") is not Error
+	File("obj/output/MacVersion/Content/Version.txt").Write("v1.2.3\n") is not Error
+	MacOSBundle("obj/output/MacVersion/App").Version is "1.2.3"
+	file = Release(base).Parent + "/Content/Version.txt"
+	found = File(file).Exists then File(file).ReadText.Trim else ""
+	cleaned = found.StartsWith("v") then found.Substring(1) else found
+	cleaned is "" then "1.0" else cleaned
 Contents Text
 	MacOSBundle("Games/App/App").Contents is "Games/App/Release/MacOS/App.app/Contents"
 	Release(base).Parent + "/Release/MacOS/" + Name + ".app/Contents"
+EntitlementsPath Text
+	MacOSBundle("Games/App/App").EntitlementsPath is "Games/App/obj/App.entitlements"
+	Release(base).Parent + "/obj/" + Name + ".entitlements"
 Plist Texts
 	"<key>CFBundleExecutable</key><string>App</string>" is in MacOSBundle("Games/App/App").Plist
+	"<key>CFBundleShortVersionString</key><string>1.0</string>" is in MacOSBundle("Games/App/App").Plist
+	"<key>CFBundleVersion</key><string>1.0</string>" is in MacOSBundle("Games/App/App").Plist
+	"<key>LSMinimumSystemVersion</key><string>11.0</string>" is in MacOSBundle("Games/App/App").Plist
+	"<key>com.apple.security.cs.disable-library-validation</key><true/>" is in Entitlements
 	executable = "<key>CFBundleExecutable</key><string>" + Name + string
 	identifier = "<key>CFBundleIdentifier</key><string>lang.strict." + Name + string
+	bundleName = "<key>CFBundleName</key><string>" + Name + string
+	shortVersion = "<key>CFBundleShortVersionString</key><string>" + Version + string
+	bundleVersion = "<key>CFBundleVersion</key><string>" + Version + string
 	icon = "<key>CFBundleIconFile</key><string>" + Name + string
-	Header + executable + identifier + ("<key>CFBundleName</key><string>" + Name + string) + icon + Footer
+	Header + executable + identifier + bundleName + shortVersion + bundleVersion + icon + Footer
 Identity(identities Text) Text
 	MacOSBundle.Identity(Listing) is "Developer ID Application: Some One (T1)"
 	MacOSBundle.Identity("     0 valid identities found") is "-"
@@ -24,12 +45,15 @@ Identity(identities Text) Text
 		return "-"
 	rest = identities.Substring(start + 1, identities.Length - start - 1)
 	rest.Substring(0, rest.IndexOf("\""))
-Signing(identity Text, app Text) Text
+Signing(identity Text, app Text, entitlements = "") Text
 	MacOSBundle.Signing("-", "A.app") is "--force --sign - \"A.app\""
+	MacOSBundle.Signing("-", "A.app", "A.entitlements") is "--force --entitlements \"A.entitlements\" --sign - \"A.app\""
 	MacOSBundle.Signing("D", "A.app") is "--force --options runtime --timestamp --sign \"D\" \"A.app\""
+	MacOSBundle.Signing("D", "A.app", "A.entitlements") is signedEntitlements
 	quoted = "\"" + app + "\""
-	developer = "--force --options runtime --timestamp --sign \"" + identity + "\" " + quoted
-	identity is "-" then "--force --sign - " + quoted else developer
+	granted = entitlements is "" then "" else " --entitlements \"" + entitlements + "\""
+	developer = "--force --options runtime --timestamp" + granted + " --sign \"" + identity + "\" " + quoted
+	identity is "-" then "--force" + granted + " --sign - " + quoted else developer
 Ship
 	MacOSBundle("obj/output/App").Ship is Error("ExecutableMissing")
 	Directory.Exists("obj/output/Release/MacOS/App.app/Contents/Resources")
@@ -48,11 +72,13 @@ Complete(icon Text)
 	if File(Contents + "/MacOS/" + Name).Exists is false
 		return Error("ExecutableMissing")
 	File(Contents + "/Info.plist").Write(Text.Combine(Plist, "\n"))
+	Directory.Create(Path(EntitlementsPath).PathOnly.text)
+	File(EntitlementsPath).Write(Text.Combine(Entitlements, "\n"))
 	if ToolRunner("sips").Execute(Converting(icon)).HasFailed
 		logger.Log("sips could not convert " + icon)
 	identity = Identity(ToolRunner("security").Execute("find-identity -v -p codesigning").Output)
 	app = Contents.Substring(0, Contents.Length - 9)
-	signed = ToolRunner("codesign").Execute(Signing(identity, app))
+	signed = ToolRunner("codesign").Execute(Signing(identity, app, EntitlementsPath))
 	logger.Log(signed.HasFailed then "codesign failed: " + signed.error else "Signed " + app + " (" + identity + ")")
 	if signed.HasFailed
 		return Error("CodesignFailed")

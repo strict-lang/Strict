@@ -1,0 +1,77 @@
+has tools Toolchain
+constant MinVersion = "11.0"
+constant X64Target = " --target=x86_64-apple-macos" + MinVersion
+constant Arm64Target = " --target=arm64-apple-macos" + MinVersion
+constant Missing = MacOSBuild(Toolchain(Platform.MacOS, "."))
+constant emptyModule = "module {\n}"
+constant binaryExtension = ".bin"
+constant builtPrefix = "Built "
+constant overrideFlag = " -Wno-override-module"
+constant unoptimized = " -O0"
+Other Text
+	MacOSBuild.Other is in (Platform.X64, Platform.Arm64)
+	Platform.Architecture is Platform.Arm64 then Platform.X64 else Platform.Arm64
+Target(architecture Text) Text
+	MacOSBuild.Target(Platform.X64) is X64Target
+	MacOSBuild.Target(Platform.Arm64) is Arm64Target
+	architecture is Platform.Arm64 then Arm64Target else X64Target
+HostTarget(platform Number, isWeb Boolean, target Text) Text
+	MacOSBuild.HostTarget(Platform.Windows, false, "") is ""
+	MacOSBuild.HostTarget(Platform.MacOS, false, "") is Target(Platform.Architecture)
+	MacOSBuild.HostTarget(Platform.MacOS, false, Arm64Target) is Arm64Target
+	isMac = platform is Platform.MacOS and isWeb is false
+	isMac then (target is "" then Target(Platform.Architecture) else target) else ""
+Flag(macTarget Text, optimization Text, fallback Text) Text
+	MacOSBuild.Flag("", " -O3", " -O2") is " -O2"
+	MacOSBuild.Flag(Arm64Target, " -O3", " -O2") is Arm64Target + overrideFlag + " -O3"
+	macTarget is "" then fallback else macTarget + overrideFlag + optimization
+Bitcode(isPlaces Boolean, optimized Text, optimization Text) Text
+	MacOSBuild(Toolchain(Platform.MacOS, ".")).Bitcode(false, " -O3", " -O3").IndexOf(overrideFlag) >= 0
+	macTarget = HostTarget(tools.platform, tools.isWeb, tools.target)
+	winDefault = tools.isWeb is false and tools.platform is Platform.Windows and tools.target is ""
+	chosen = winDefault then WindowsLink.Target else tools.target
+	placed = isPlaces then optimized.Replace(optimization, unoptimized) else optimized
+	Flag(macTarget, isPlaces then unoptimized else optimization, chosen + placed.Replace("native", tools.cpu))
+Finish(executable Text, linking Text) Text
+	Directory.Create(Path(executable).PathOnly.text)
+	linked = LldLink(tools).Run(linking)
+	if linked.HasFailed is false
+		return builtPrefix + executable
+	detail = (linked.error + linked.Output).Lower
+	locked = detail.IndexOf("permission denied") >= 0 or detail.IndexOf("being used by another process") >= 0
+	isLocked = locked or detail.IndexOf("access is denied") >= 0 or detail.IndexOf("text file busy") >= 0
+	inUse = "Could not replace " + executable + ": file is in use (close " + Path(executable).FileName.text
+	isLocked then inUse + " and build again)" else "clang failed: " + linked.error + linked.Output
+IsUniversal(base Text, toolchain Toolchain, isBlocked Boolean) Boolean
+	MacOSBuild.IsUniversal("Examples/Obj/Sum", Toolchain(Platform.MacOS, "."), true) is false
+	MacOSBuild.IsUniversal("Math/obj/Tests.test", Toolchain(Platform.MacOS, "."), false) is false
+	MacOSBuild.IsUniversal("Compiler/obj/Strict", Toolchain(Platform.MacOS, "."), false) is false
+	MacOSBuild.IsUniversal("Examples/obj/Sum", Toolchain(Platform.MacOS, "."), false)
+	isApp = base.EndsWith(".test") is false and RuntimeFiles.IsSelf(base) is false
+	toolchain.platform is Platform.MacOS and toolchain.isWeb is false and isBlocked is false and isApp
+Lipo(x64 Text, arm64 Text, output Text) Text
+	MacOSBuild.Lipo("a.x64", "a.arm64", "a") is "-create \"a.x64\" \"a.arm64\" -output \"a\""
+	"-create \"" + x64 + "\" \"" + arm64 + "\" -output \"" + output + "\""
+Build(base Text, executable Text, firstMlir Text, secondMlir Text, firstArch = Platform.Architecture, secondArch = Other) Text
+	Missing.Build("obj/output/missing", "obj/output/missing.app", emptyModule, emptyModule).StartsWith("mlir-opt failed")
+	firstBase = base + "." + firstArch.Lower
+	secondBase = base + "." + secondArch.Lower
+	firstOut = firstBase + binaryExtension
+	secondOut = secondBase + binaryExtension
+	firstBuilt = Compile(firstBase, firstOut, firstMlir, firstArch)
+	if firstBuilt.StartsWith(builtPrefix) is false
+		return firstBuilt
+	secondBuilt = Compile(secondBase, secondOut, secondMlir, secondArch)
+	if secondBuilt.StartsWith(builtPrefix) is false
+		Cleanup(firstBase, firstOut)
+		return secondBuilt
+	Directory.Create(Path(executable).PathOnly.text)
+	linked = ToolRunner("lipo").Execute(Lipo(firstOut, secondOut, executable))
+	Cleanup(firstBase, firstOut)
+	Cleanup(secondBase, secondOut)
+	linked.HasFailed then "lipo failed: " + linked.error + linked.Output else builtPrefix + executable
+Compile(base Text, output Text, mlir Text, architecture Text) Text
+	Toolchain(tools, cpu = architecture.Lower, target = Target(architecture), emitted = mlir).Build(base, output)
+Cleanup(base Text, output Text)
+	File(output).Delete
+	Intermediates.Remove(base)

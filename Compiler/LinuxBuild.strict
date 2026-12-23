@@ -4,6 +4,8 @@ constant Target = " --target=x86_64-unknown-linux-gnu"
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
 constant ltoPrefix = "-r -m elf_x86_64 --lto-O3 --thinlto-jobs=" + ServerFamily.Threads + " -mllvm -mcpu="
 constant linuxExtension = ".linux"
+constant sysrootOption = " --sysroot=\""
+constant libraryFlag = "\" -L\""
 Build(base Text) Text
 	Missing.Build("obj/output/missing").StartsWith("mlir-opt failed")
 	linux = Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target)
@@ -29,3 +31,27 @@ WslPath(path Text) Text
 	LinuxBuild.WslPath("") is ""
 	slashed = path.Replace("\\", "/")
 	slashed.IndexOf(":") is 1 then "/mnt/" + slashed(0).Lower + slashed.Substring(2) else slashed
+Sysroot(sysroot Text, isWsl = false) Text
+	LinuxBuild.Sysroot("") is ""
+	LinuxBuild.Sysroot("C:/sdk/", true) is "/mnt/c/sdk"
+	if sysroot is ""
+		return ""
+	slashed = isWsl then WslPath(sysroot) else sysroot.Replace("\\", "/")
+	slashed.EndsWith("/") and slashed.Length > 1 then slashed.Substring(0, slashed.Length - 1) else slashed
+CompileSysroot(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT"), isWsl = false) Text
+	LinuxBuild.CompileSysroot(Platform.Windows, "/opt/sdk") is ""
+	LinuxBuild.CompileSysroot(Platform.Linux, "") is ""
+	LinuxBuild.CompileSysroot(Platform.Linux, "/opt/sdk") is " --sysroot=\"/opt/sdk\""
+	clean = platform is Platform.Linux then Sysroot(sysroot, isWsl) else ""
+	clean is "" then "" else sysrootOption + clean + "\""
+SysrootFlags(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT"), isWsl = false) Text
+	LinuxBuild.SysrootFlags(Platform.Windows, "/opt/sdk") is ""
+	LinuxBuild.SysrootFlags(Platform.Linux, "") is ""
+	LinuxBuild.SysrootFlags(Platform.Linux, "C:/sdk/", true).StartsWith(" --sysroot=\"/mnt/c/sdk\" -B")
+	clean = platform is Platform.Linux then Sysroot(sysroot, isWsl) else ""
+	if clean is ""
+		return ""
+	libraries = clean + "/usr/lib/x86_64-linux-gnu"
+	runtime = clean + "/lib/x86_64-linux-gnu"
+	baseFlags = sysrootOption + clean + "\" -B\"" + libraries + libraryFlag
+	baseFlags + libraries + libraryFlag + runtime + "\" -Wl,-rpath-link,\"" + runtime + "\""

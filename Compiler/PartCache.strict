@@ -14,6 +14,8 @@ constant slashSlash = "\n// "
 constant toolsPartCache = "/Tools/PartCache"
 constant keyExtension = ".key"
 constant ownedExtension = ".owned"
+constant nativeText = "native"
+constant macSampleTarget = " --target=x86_64-apple-macos11.0"
 Open slow
 	Directory.Create("obj/output/PartOpen") is not Error
 	PartCache("obj/output/PartOpen").Open is not Error
@@ -165,19 +167,21 @@ IsFresh(part Text, since Number) Boolean slow
 	PartCache(".").IsFresh("obj/output/PartFresh/missing-0", 0) is false
 	File(part + ".o").Exists and File(part + ".o").Modified >= since
 Prefix(base Text, cpu Text) Text
-	PartCache.Prefix("obj/Sum", "native") is "obj/Sum"
+	PartCache.Prefix("obj/Sum", nativeText) is "obj/Sum"
 	PartCache.Prefix("obj/Sum", "x86-64-v3") is "obj/Sum.x86-64-v3"
-	base + (cpu is "native" then "" else "." + cpu)
+	base + (cpu is nativeText then "" else "." + cpu)
 Stamp(tools Toolchain) Text
 	PartCache(".").Stamp(Toolchain.OnWindows).IndexOf("mlir-translate") > 0
 	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith(slashSlash)
 	PartCache(".").Stamp(Toolchain.OnWindows).EndsWith(" v2p" + Toolchain.Parts)
+	PartCache(".").Stamp(Toolchain(Platform.MacOS, ".", target = macSampleTarget)).IndexOf(macSampleTarget) > 0
 	mutable stamp = ""
 	for ("clang", "mlir-opt", "mlir-translate")
 		path = Process.Find(tools.Locate(value)).executable
 		stamp = stamp + slashSlash + path + " " + File(path).Modified
 	osStamp = tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else ""
-	stamp + osStamp + " v2p" + Toolchain.Parts
+	fallback = tools.cpu is nativeText then "" else slashSlash + tools.cpu
+	stamp + osStamp + (tools.target is "" then fallback else slashSlash + tools.target) + " v2p" + Toolchain.Parts
 Trim(limit Number, maxBytes = 2e9) slow
 	Directory.Create("obj/output/PartTrim") is not Error and Directory.Create("obj/output/PartTrim/Tools") is not Error
 	Directory.Create("obj/output/PartTrim/Tools/PartCache") is not Error

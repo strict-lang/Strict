@@ -32,6 +32,9 @@ constant obj = "/obj/"
 constant emittedExtension = ".emitted"
 constant strictStage = "STRICT_STAGE"
 constant stampExtension = ".mlir.stamp"
+constant testExtension = ".test"
+constant emptyModule = "module {\n}"
+constant disabledNotice = "(0 : i64)"
 Folder(isClean = false) NativeFolder
 	NativeBuild(gated = Logged).Folder.gated is Logged
 	NativeBuild(selection = "A").Folder.selection is "A"
@@ -144,7 +147,14 @@ Build(base Text, program Text, tools Toolchain, isCounting = false) slow
 		return CrossBuild(base, program, tools, isCounting)
 	stepStarted = Process.Elapsed
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
-	built = Rebuilt(base, BuildProfile.Runtime(value, program, files), tools)
+	isUniversal = MacOSBuild.IsUniversal(base, tools, isAndroid or isIOS or isFast or isCounting)
+	mlir = BuildProfile.Runtime(value, program, files)
+	built = Rebuilt(
+		base,
+		mlir,
+		tools,
+		isUniversal then Mlir(program, files, Platform.MacOS, MacOSBuild.Other) else ""
+	)
 	if built.StartsWith(builtText) is false
 		Logger.Log(built)
 		return Error("NotBuilt")
@@ -168,7 +178,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 		return File(base + mlirExtension).Write(mlir) is not Error
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
 	isCross is false and tools.isFull is false and LinkStamp(base, tools).IsCurrent(mlir)
-Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
+Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain.OnWindows).StartsWith(brokenFailure)
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
@@ -185,7 +195,8 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	LinkStamp(base, tuned).Record(mlir, isAndroid or isIOS or tuned.isWeb)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
-	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(
+	mac = other is not "" then MacOSBuild(tuned).Build(base, tuned.Executable(base), mlir, other) else ""
+	result = mac is not "" then mac else isAndroid then AndroidBuild(tuned).Link(base) else Link(
 		base,
 		Toolchain(tuned, emitted = mlir),
 		tuned.isWeb then "" else LinkStamp(base, tuned).SeedExecutable(mlir)
@@ -245,23 +256,23 @@ Output(path Text, isProgram Boolean, stage = "") Text
 	stem = intermediate.Substring(0, intermediate.Length - 7) + (isProgram then "" else ".test")
 	staged = Intermediates.Stage(stage)
 	isProgram and Path(path).FileName.text is "Strict.strict" and staged is not "" then stem + ".stage" + staged else stem
-Mlir(program Text, files RuntimeFiles, platform Number) Text native
-	NativeBuild.Mlir("module {\n}", RuntimeFiles.Shipped, Platform.Linux).Length > 100000
-	NativeBuild.Mlir("module {\n}", RuntimeFiles.Shipped, Platform.MacOS).IndexOf("llvm.func @strict_opendir(") > 0
-	constant webModule = NativeBuild.Mlir("module {\n}", RuntimeFiles.Shipped, Platform.Web)
+Mlir(program Text, files RuntimeFiles, platform Number, architecture = Platform.Architecture) Text native
+	NativeBuild.Mlir(emptyModule, RuntimeFiles.Shipped, Platform.Linux).Length > 100000
+	NativeBuild.Mlir(emptyModule, RuntimeFiles.Shipped, Platform.MacOS).IndexOf("llvm.func @strict_opendir(") > 0
+	NativeBuild.Mlir(emptyModule, RuntimeFiles.Shipped, Platform.MacOS, Platform.Arm64).IndexOf("spilled_registers") > 0
+	constant webModule = NativeBuild.Mlir(emptyModule, RuntimeFiles.Shipped, Platform.Web)
 	webModule.IndexOf("@strict_web(") > 0
 	webModule.IndexOf("@memset(!llvm.ptr, i32, i64)") is -1
-	NativeBuild(false).Mlir("module {\n}", RuntimeFiles.Edited, Platform.Linux).Split(cpuNotice).Length is 2
-	NativeBuild(isWeb = true).Mlir("module {\n}", RuntimeFiles.Shipped, Platform.Linux).IndexOf("(0 : i64)") > 0
+	NativeBuild(false).Mlir(emptyModule, RuntimeFiles.Edited, Platform.Linux).Split(cpuNotice).Length is 2
+	NativeBuild(isWeb = true).Mlir(emptyModule, RuntimeFiles.Shipped, Platform.Linux).IndexOf(disabledNotice) > 0
 	read = GpuUse(program).Fit(files.Read("NativeRuntime.mlir"))
-	runtime = isWeb then read.Replace(cpuNotice, cpuNotice.Replace("(1 : i64)", "(0 : i64)")) else read
-	mutable system = files.Assemble(platform)
+	runtime = isWeb then read.Replace(cpuNotice, cpuNotice.Replace("(1 : i64)", disabledNotice)) else read
+	mutable system = files.Assemble(platform, architecture)
 	if platform is Platform.Windows and WindowsLink.IsGnu
 		system = WindowsLink.WithoutLinkerOptions(system)
 	body = program.Substring(0, program.Length - 1)
-	if platform is Platform.Web
-		return WebBuild.Patch(body + runtime) + "\n" + system + closeBrace
-	Text.Combine((body, runtime, "\n", system, closeBrace), "")
+	web = WebBuild.Patch(body + runtime) + "\n" + system + closeBrace
+	platform is Platform.Web then web else Text.Combine((body, runtime, "\n", system, closeBrace), "")
 Failure(program Text) Text
 	NativeBuild.Failure("unsupported: a\nb") is "unsupported: a\nb"
 	NativeBuild.Failure("x\nunsupported: a\nb") is "unsupported: a"

@@ -38,10 +38,12 @@ Unshipped Texts
 	for Names
 		if Included.Read(value) is ""
 			value
-Assemble(platform Number) Text
+Assemble(platform Number, machine = Platform.Architecture) Text
 	Shipped.Assemble(Platform.Linux).StartsWith("  // the heap")
+	Shipped.Assemble(Platform.MacOS, Platform.X64).IndexOf("@strict_opendir") > 0
+	Shipped.Assemble(Platform.MacOS, Platform.Arm64).IndexOf("spilled_registers") > 0
 	RuntimeFiles("obj/output/Absent", true).Assemble(Platform.Linux).Trim is ""
-	Text.Combine(Pieces(Platform.Runtimes(platform)), "\n")
+	Text.Combine(Pieces(Platform.Runtimes(platform, machine)), "\n")
 Pieces(names Texts) Texts
 	Shipped.Pieces(("Tokens", "Absent")).Last is "" and Shipped.Pieces(("Tokens", "Absent")).First is not ""
 	for names
