@@ -3,6 +3,19 @@ constant Space = " "
 constant Slash = "/"
 constant passed = ProcessResult(0, "ok", "")
 constant failed = ProcessResult(1, "", "bad")
+constant outdatedDir = "obj/output/OutdatedShard"
+constant outdatedProg = outdatedDir + "/App"
+constant outdatedFile = outdatedProg + ".strict"
+constant outdatedExe = outdatedProg + ".exe"
+constant outdatedHead = "has logger\nRun(arguments Texts)\n\tlogger.Log(\""
+constant outdatedTail = ":\" + arguments.First)"
+constant outdatedCache = outdatedProg + ".nativecache"
+constant checkedEnv = "/c set STRICT_CHECKED="
+constant andEnv = "&& "
+constant stageReset = "set STRICT_STAGE=&& "
+constant serverReset = "set STRICT_SERVER=&& "
+constant buildSeconds = 120
+constant waitingText = "Waiting for the other build"
 Commands(command Text, seed Number) Texts
 	GateShards(2).Commands("run A.strict", 17) is ("run A.strict 17 8 1/2", "run A.strict 17 8 2/2")
 	GateShards(0).Commands("run A.strict", 17).Length is 0
@@ -23,7 +36,9 @@ Merge(ran List(ProcessResult), at = 0) List(ProcessResult)
 	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Length is 2
 	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Last.exitCode is 1
 	GateShards(2).Merge((ProcessResult(0, "head", ""), passed, failed), 1).First.Output is "head"
-	count <= 0 or ran.Length < at + count then ran else ran.Slice(0, at) + ran.Slice(at + count, ran.Length - at - count) + Combine(ran.Slice(at, count))
+	if count <= 0 or ran.Length < at + count
+		return ran
+	ran.Slice(0, at) + ran.Slice(at + count, ran.Length - at - count) + Combine(ran.Slice(at, count))
 Combine(parts List(ProcessResult)) ProcessResult
 	GateShards(2).Combine((ProcessResult(0, "a", ""), ProcessResult(2, "b", "e"))) is ProcessResult(2, "a\nb", "e")
 	mutable code = 0
@@ -39,3 +54,38 @@ Lines(parts List(ProcessResult), isError Boolean) Text
 		if text is not ""
 			found.Add(text)
 	Text.Combine(found, "\n")
+Prebuild(target Text, program Text, timeoutSeconds Number) Text slow
+	GateShards(3).RunBuild("no.exe", "A/B", 1) is not ""
+	RunBuild(target, program, timeoutSeconds)
+RunBuild(target Text, program Text, timeoutSeconds Number) Text slow
+	ran = Process.RunTool(Intermediates.Shell, BuildCommand(target, program), timeoutSeconds)
+	ran.exitCode is 0 then "" else ran.Output + ran.error
+BuildCommand(target Text, program Text, clearStage = true) Text
+	GateShards(1).BuildCommand("no.exe", "A/B").IndexOf("\"no.exe\" build \"A/B.strict\"") > 0
+	pool = andEnv + ToolRunner.Pool + serverReset + (clearStage then stageReset else "") + "\""
+	checkedEnv + target + pool + target + "\" build \"" + program + ".strict\""
+OutdatedProblem(tool Text) Text native
+	Intermediates.IsWindows is false or GateShards(3).OutdatedProblem(CheckTests.Tool) is ""
+	isReady = Directory.Create(outdatedDir) is not Error and (
+		File(outdatedFile).Write(outdatedHead + "v2" + outdatedTail) is not Error
+	)
+	isStale = isReady and File(outdatedExe).Write("old") is not Error and (
+		File(outdatedCache).Write("stale") is not Error
+	)
+	if isStale is false or File(outdatedExe).Exists is false or Prebuild(tool, outdatedProg, buildSeconds) is not ""
+		return "OutdatedPrebuildFailed"
+	env = ToolRunner.Pool + serverReset + stageReset + "\""
+	shards = GateShards(3).Commands(checkedEnv + tool + andEnv + env + tool + "\" \"" + outdatedFile + "\"", 1)
+	labels = GateShards(3).Labels("OutdatedShard")
+	results = ToolRunner(Intermediates.Shell).Waves(shards, SiblingRerun.CommandBytes, labels, 3)
+	ignore(Directory.Delete(outdatedDir))
+	VerifyOutdated(results)
+VerifyOutdated(results List(ProcessResult)) Text
+	GateShards(1).VerifyOutdated(List(ProcessResult) + ProcessResult(0, "v2:1/1", "")) is ""
+	GateShards(1).VerifyOutdated(List(ProcessResult) + ProcessResult(0, waitingText, "")).StartsWith("Shard")
+	for results
+		out = value.Output + value.error
+		isBad = out.IndexOf("v2:") < 0 or out.IndexOf(waitingText) >= 0 or out.IndexOf("Building ") >= 0
+		if value.exitCode is not 0 or isBad
+			return "Shard " + index + " failed or rebuilt: " + out
+	""

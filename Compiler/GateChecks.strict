@@ -125,19 +125,25 @@ OverlapRest(rest Texts) Text slow
 	Missing.OverlapRest(List(Text)) is ""
 	if isFull is false
 		return ""
+	end = Intermediates.IsWindows then Commands else List(Text)
+	sharded = GateShards(end.Length > 0 then shardCount else 0)
+	built = sharded.count > 0 then sharded.Prebuild(target, Chosen.Last, siblingSeconds) else ""
+	if built is not ""
+		return Stop(Report(Chosen.Length - 1, built))
 	repos = Siblings.Existing
 	Siblings.Open(repos)
 	fixpoint = Fixpoint(previous, target, true)
 	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
-	stageLabels = fixpoint.IsProven then List(Text) else List(Text) + "Second stage"
-	end = Intermediates.IsWindows then Commands else List(Text)
-	sharded = GateShards(end.Length > 0 then shardCount else 0)
 	allEnd = sharded.count > 0 then end.Slice(0, end.Length - 1) else end
-	commands = Siblings.Commands(repos, target) + sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
-		Intermediates.Commands(target, rest) + staged + allEnd
+	commands = Siblings.Commands(repos, target) + (
+		sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
+			Intermediates.Commands(target, rest) + staged + allEnd
+		)
 	)
 	labels = repos + sharded.Labels(Chosen.Last) + (
-		rest + stageLabels + (allEnd.Length is 0 then List(Text) else Chosen.Slice(0, allEnd.Length))
+		rest + (fixpoint.IsProven then List(Text) else List(Text) + "Second stage") + (
+			allEnd.Length is 0 then List(Text) else Chosen.Slice(0, allEnd.Length)
+		)
 	)
 	ran = ToolRunner(Intermediates.Shell).Waves(
 		commands, SiblingRerun.CommandBytes, labels, SiblingRerun.None.Limit(commands.Length, fullLimit)

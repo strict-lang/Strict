@@ -9,6 +9,10 @@ constant mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary
 constant strictFiles = "*.strict"
 constant anyStrict = "/Any.strict"
 constant parentPrefix = "../"
+constant worktreeRoot = "obj/output/Siblings"
+constant repoGit = Directory.Create(worktreeRoot + "/Repo/.git") is not Error
+constant treeDir = repoGit and Directory.Create(worktreeRoot + "/Worktree") is not Error
+constant hasWorktrees = treeDir and File(worktreeRoot + "/Worktree/.git").Write("gitdir: ../Repo") is not Error
 Local(root Text) TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").locals
 	TypeFolders.Local(".").folders.Length is 0
@@ -39,11 +43,11 @@ Widened TypeFolders slow
 Siblings(parent = "..") Texts slow
 	"../Strict" is in TypeFolders.None.Siblings
 	TypeFolders.None.Siblings(".").Length is 0
+	hasWorktrees and TypeFolders.None.Siblings(worktreeRoot) is List(Text) + (worktreeRoot + "/Repo")
 	for Directory.Directories(parent)
 		project = Path(value.Replace("\\", "/")).FileName.text
 		git = parent + "/" + project + "/.git"
-		isNamed = project(0) is project(0).Upper and project(0) is not project(0).Lower
-		if isNamed and (Directory.Exists(git) or File(git).Exists)
+		if project(0) is project(0).Upper and project(0) is not project(0).Lower and Directory.Exists(git)
 			parent + "/" + project
 Projects(sources Texts) Texts slow
 	TypeFolders.None.Projects(("../DeltaEngine/Content/Catalog.strict", "./A.strict")).First is "../DeltaEngine"
