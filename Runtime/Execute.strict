@@ -259,11 +259,12 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	answer = Answer(tested, known = linked.Known(known), Types = linked.entries, signatures = linked.signatures)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
+	indexed = linked.linker.Sourced.Indexed
 	for linked.linker.Sourced.sources
 		absPath = TypeSource.Absolute(value)
 		sigKey = RealPath.Key(absPath)
 		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
-			sourceStamps(value) is not linked.linker.Sourced.Indexed(value)
+			sourceStamps(value) is not indexed(value)
 		)
 			ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, List(Text) + (LinkSignature.SigHash(absPath) to Text)))
 	Answer(answer, known = answer.Forget(own))

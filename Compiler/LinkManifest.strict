@@ -15,7 +15,7 @@ Stamps(paths Texts, isContent Boolean) Texts
 		false
 	).First.EndsWith("=0:0")
 	for paths
-		if isContent
+		if isContent and value.EndsWith(".exe") is false
 			value + "=" + CacheReason.FileTextStamp(value)
 		else
 			file = File(value)
