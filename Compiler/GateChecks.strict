@@ -105,10 +105,9 @@ IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
 	GateChecks.IsSlow("1", "1", 8, 1e10) is false
 	full is not "1" and (bootstrap is "1" or cores <= 8 or bytes > 0 and bytes < slowBytes)
 Command(program Text) Text
-	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& " + ToolRunner.Pool + "set STRICT_SERVER=&&")
+	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&&")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
-	pool = "&& " + ToolRunner.Pool + "set STRICT_SERVER=&& \""
-	"/c set STRICT_CHECKED=" + target + pool + target + "\" \"" + program + ".strict\""
+	"/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 6 run): a b"
 	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 18 run): x"
@@ -166,7 +165,7 @@ JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
 	if stage1 is not "" or stage2 is not ""
 		return Stop(stage1 is "" then stage2 else stage2 is "" then stage1 else stage1 + "; " + stage2)
 	swept = SiblingRerun(Siblings, repos, sweptResults, Siblings.Refuse(repos, sweptResults), "")
-	Stop(swept.Refusal(List(ProcessResult)))
+	Stop(DeltaGames(target).After("../DeltaEngine", "DeltaEngine" is in repos, swept.Refusal(List(ProcessResult))))
 Stage2Refusal(fixpoint Fixpoint, results List(ProcessResult)) Text slow
 	constant fixed = Fixpoint.Sample
 	Fixpoint.IsMade(Fixpoint.Folders) and File(fixed.Earlier(1)).Write("a\nb") is not Error

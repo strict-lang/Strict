@@ -1,0 +1,68 @@
+has target Text
+constant gamesSlot = "games"
+constant vars = ("STRICT_GATE", "STRICT_GPU", "STRICT_DEADLINE", "STRICT_SERVER", "STRICT_SLOT")
+constant buildVerb = "build "
+After(repo Text, isDelta Boolean, prior Text) Text slow
+	DeltaGames("strict.exe").After("obj/output/NoDeltaRepo", true, "") is ""
+	DeltaGames("strict.exe").After("obj/output/NoDeltaRepo", true, "bad") is "bad"
+	prior is "" and isDelta then Failure(repo) else prior
+Failure(repo Text) Text slow
+	DeltaGames("strict.exe").Failure("obj/output/NoDeltaRepo") is ""
+	if Directory.Exists(repo + "/Games") is false
+		return ""
+	games = Programs(repo)
+	if games.Length is 0
+		return ""
+	home = Directory.Current
+	saved = SaveVars
+	problem = DeltaGames(TypeSource.Absolute(target)).RunAll(repo, games)
+	Directory.Change(home)
+	RestoreVars(saved)
+	problem
+Programs(repo Text) Texts slow
+	DeltaGames("").Programs("obj/output/NoDeltaRepo").Length is 0
+	listed = Process.RunTool("git", "-C " + repo + " ls-files \"Games/*/*" + RunnerText.StrictExtension + "\"")
+	source = listed.exitCode is 0 then listed.Output.Replace("\r", "").Split("\n") else List(Text)
+	mutable result = List(Text)
+	for source
+		clean = value.Replace("\\", "/").Trim
+		parts = clean.Split("/")
+		if parts.Length is 3 and parts.Last is parts(1) + RunnerText.StrictExtension
+			result = result + clean
+	result
+SaveVars Texts
+	DeltaGames("").SaveVars.Length is vars.Length
+	for vars
+		Process.Variable(value)
+RestoreVars(saved Texts) slow
+	DeltaGames("").RestoreVars(DeltaGames("").SaveVars) is not Error
+	for vars
+		Process.ChangeVariable(value, saved(index))
+RunAll(repo Text, games Texts) Text slow
+	DeltaGames("strict.exe").RunAll("obj/output/NoDeltaRepo", List(Text)) is ""
+	if games.Length is 0
+		return ""
+	Directory.Change(repo)
+	for vars
+		Process.ChangeVariable(value, ("1", "0", "0", "", gamesSlot)(index))
+	problem = BuildTurn(games, SiblingIssues(".", List(Text)).Uncommitted)
+	ignore(Process.RunTool(target, "stop"))
+	problem
+BuildTurn(games Texts, dirty Texts) Text slow
+	DeltaGames("strict.exe").BuildTurn(List(Text), List(Text)) is ""
+	for games
+		res = Process.RunTool(target, buildVerb + value)
+		output = (res.Output + res.error).Replace("\r", "")
+		if res.exitCode is not 0 and IsDirtyBuild(value, dirty, output) is false
+			return "DeltaEngine server build failed for " + value + ":\n" + output
+	""
+IsDirtyBuild(game Text, dirty Texts, output Text) Boolean
+	DeltaGames("").IsDirtyBuild("Games/A/A.strict", List(Text) + "Games/A/B.strict", "")
+	DeltaGames("").IsDirtyBuild("Games/A/A.strict", List(Text) + "Games/B/B.strict", "") is false
+	DeltaGames("").IsDirtyBuild("Games/A/A.strict", List(Text) + "Core/C.strict", "Core/C.strict:line 1")
+	folder = Path(game).PathOnly.text + "/"
+	normalized = output.Replace("\\", "/")
+	for dirty
+		if value.StartsWith(folder) or normalized.IndexOf(value) >= 0
+			return true
+	false

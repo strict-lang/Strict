@@ -214,3 +214,22 @@ constant BodySigChange = (
 	("4", "Dep.strict", "Get Number\n\t3"),
 	("6", "Dep.strict", "Get Text\n\t\"abcdef\"", "Caller.strict", "Compute Number\n\tDep.Get.Length")
 )
+constant turnedA = "Games/A/Gameplay/Battle.strict"
+constant turnedB = "Games/B/Combat/Battle.strict"
+constant Turned = (
+	(
+		"%a:11",
+		"Shared.strict", "Tag Text\n\t\":\"",
+		turnedA, "has power Number\nFight(other Battle) Number\n\tpower + other.power",
+		"Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(\"a\" + Shared.Tag + (Battle(4).Fight(Battle(7)) to Text))",
+		turnedB, "has level Number\nScore(other Battle) Number\n\tlevel * 10 + other.level",
+		"Games/B/Main.strict", "has logger\nRun\n\tlogger.Log(\"b\" + Shared.Tag + (Battle(2).Score(Battle(3)) to Text))"
+	),
+	List(Text) + "&b:23",
+	List(Text) + "%a:11",
+	List(Text) + "&b:23",
+	("%a:15", turnedA, "has power Number\nFight(other Battle) Number\n\tpower * 2 + other.power"),
+	("&b:203", turnedB, "has level Number\nScore(other Battle) Number\n\tlevel * 100 + other.level"),
+	List(Text) + "%a:15",
+	List(Text) + "&b:203"
+)

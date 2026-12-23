@@ -23,7 +23,7 @@ constant strict = "strict"
 constant check = "check "
 constant strictServer0 = "STRICT_SERVER=0 "
 constant exeExtension = ".exe"
-constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& " + ToolRunner.Pool
+constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& "
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
 	File("obj/output/Released.x86-64-v3-1.mlir").Write("module {\n}") is not Error

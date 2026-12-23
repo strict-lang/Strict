@@ -6,6 +6,9 @@ constant Chunked = TestChunks(("obj/output/Chunked/A.strict", "obj/output/Chunke
 constant Spread = TestChunks(("a", "b", "c", "d"), (900, 300, 600, 600))
 constant Light = TestChunks("a", 700)
 constant Heavy = TestChunks("b", 1300)
+constant objFolder = "/obj"
+constant testStart = "test \""
+constant quoteSpaceQuote = "\" \""
 Count(limit Number) Number
 	Spread.Count(64) is 4
 	Spread.Count(2) is 2
@@ -48,11 +51,17 @@ Commands(limit Number, root Text, isAlways = false) Texts slow
 	count = Count(limit)
 	if count < 2 and isAlways is false
 		return List(Text)
+	if files.Length is 1
+		return List(Text) + (testStart + files.First + quoteSpaceQuote + root + "\" unit")
 	folder = Path(files.First).PathOnly.text
-	Directory.Create(folder + "/obj")
+	if Directory.Create(folder + objFolder) is Error
+		return Error("DirectoryNotCreated: " + folder + objFolder)
 	for Cut(count.Maximum(1))
-		File(Locate(index)).Write(value)
-		"test \"" + folder + "\" \"" + root + "\" unit --no-recursive files:" + Locate(index)
+		testStart + folder + quoteSpaceQuote + root + "\" unit --no-recursive files:" + Write(Locate(index), value)
+Write(part Text, items Texts) Text slow
+	Directory.Create("obj/output/Chunked") is not Error
+	TestChunks.Write("obj/output/Chunked/One.txt", List(Text) + "a") is "obj/output/Chunked/One.txt"
+	File(part).Write(items) is Error or File(part).Exists is false then Error("FileNotWritten: " + part) else part
 Locate(index Number) Text
 	Spread.Locate(1).EndsWith("-1.txt")
 	Spread.Locate(0).StartsWith("/obj/Tests.part")
@@ -60,6 +69,8 @@ Locate(index Number) Text
 Clear(count Number) slow
 	Chunked.Clear(2) is not Error
 	File(Chunked.Locate(1)).Exists is false
+	if files.Length <= 1
+		return
 	for Range(0, count)
 		File(Locate(value)).Delete
 Groups(folders Texts) List(TestChunks)

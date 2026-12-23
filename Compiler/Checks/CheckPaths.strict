@@ -21,7 +21,7 @@ Run(arguments Texts) Number
 Check(turn Number) Text slow
 	home = Directory.Current
 	served = Process.Variable(server)
-	project = PathProject(Directory.Temporary + "/PathChecks")
+	project = PathProject(Directory.Temporary + "/PathChecks_" + Process.Id)
 	Directory.Delete(project.folder)
 	project.Write
 	problem = FindProblem(project, turn)

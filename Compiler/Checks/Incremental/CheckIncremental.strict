@@ -13,7 +13,9 @@ constant probe = CheckIncremental(Logger)
 constant panelFile = "Ui/Panel.strict"
 constant scoreFile = "Logic/Score.strict"
 constant mainFile = "Main.strict"
-constant commands = ("build Main.strict", "test Use.strict unit", "check .", "build Games/A/Main.strict")
+constant commands = (
+	"build Main.strict", "test Use.strict unit", "check .", "build Games/A/Main.strict", "build Games/B/Main.strict"
+)
 constant exited = "exit "
 constant lineMark = ":line "
 constant succeeded = exited + "0: "
@@ -132,14 +134,14 @@ constant Scenarios = (
 	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Linked.NewType, Linked.NewGeneric, Linked.DropUse,
 	Linked.InlinedConst, Linked.SlowBody, Linked.ConstVal, Linked.ConstList, Linked.ConstType, Linked.ConstCond,
 	Linked.ConstBody, Linked.ConstRange, Linked.ConstRefused, Linked.BodyNewCall, Linked.BodySigChange,
-	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped
+	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
 	"Hashes", "Chained", "Laned", "Called", "Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange", "Parted", "Interrupted",
-	"Swapped"
+	"Swapped", "Turned"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -160,7 +162,7 @@ Check(seed Number, count Number, only Text) Text slow
 		Process.Variable(symbolsVar)
 	)
 	slot = Stopped.Slot(only)
-	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed
+	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed + "_" + Process.Id
 	Process.ChangeVariable(slotVar, slot)
 	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count), only)
 	StopServers
@@ -260,13 +262,13 @@ Fits(outcome Text, expected Text) Boolean
 	if expected.StartsWith("!")
 		return outcome.StartsWith(failed) and outcome.IndexOf(expected.Substring(1)) >= 0
 	command = Command(expected)
-	shown = command is commands(3) then expected.Substring(1) else expected
+	shown = command is in (commands(3), commands(4)) then expected.Substring(1) else expected
 	isBuild = command.EndsWith(RunnerText.StrictExtension)
 	isBuild then outcome is succeeded + shown + "\n" else outcome is exited + expected.Substring(1)
 Command(expected Text) Text
 	probe.Command("?1") is commands(1) and probe.Command("#0") is commands(2) and probe.Command("8") is commands(0)
-	probe.Command("%L1") is commands(3)
-	commands("?#%".IndexOf(expected(0)) + 1)
+	probe.Command("%L1") is commands(3) and probe.Command("&b:23") is commands(4)
+	commands("?#%&".IndexOf(expected(0)) + 1)
 Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	Directory.Change(folder)
 	Process.ChangeVariable(serverVar, server)

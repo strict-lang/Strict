@@ -20,7 +20,7 @@ Run(arguments Texts) Number
 	0
 Check(first Number, count Number) Text slow
 	home = Directory.Current
-	folder = Directory.Temporary + "/StaleChains" + first
+	folder = Directory.Temporary + "/StaleChains" + first + "_" + Process.Id
 	served = Process.Variable(server)
 	Directory.Create(folder)
 	Directory.Change(folder)
