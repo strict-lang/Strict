@@ -14,16 +14,10 @@ The runtime shares Darwin facilities with macOS (`NativeRuntimeDarwin`, the 64 b
 
 ## Verified on the MacMini (Intel, macOS 15.8, Xcode 26.3, 2026-10-26)
 
-- `Examples/Sum.strict ios` links into an arm64 iOS app with the iPhoneOS 26.2 SDK; `ios simulator` linked into a command line program prints 35 in the iOS 17 Simulator (`xcrun simctl spawn`).
-- `Games/SoulCraft/SoulCraft.strict ios` links into an arm64 app; the `ios simulator` archive in a `.app` (ad-hoc signed, Content copied) starts in the iPhone 15 Simulator and renders the menu with the 3D hero, fonts and textures.
-- Not verified yet: touch input, audio output, rotation, background and resume, saves (the game writes next to its Content, which is the read-only signed bundle on iOS: needs the app's Documents folder), physical devices (no signing identity on the MacMini).
-
-## Next steps
-
-1. Simulator checks of SoulCraft: touch (tap PLAY, drag), audio, rotation, background and resume. Writable saves: change into the app's Documents folder for writing while Content stays readable from the bundle.
-2. A physical arm64 device (needs a signing identity of team DeltaEngine GmbH on the MacMini, none is installed): startup, temporary files in the sandbox, stack bounds, allocation and collection under memory pressure, source-linked Error diagnostics, calibrate the 1 GiB reservation.
-3. Restore app identity, save compatibility and platform services from the actual released SoulCraft app. Confirm identifiers and signing with App Store Connect; do not infer SoulCraft 1 identity from the SoulCraft 3 prototype. Create app icons, launch configuration, entitlements and provisioning in the app project.
-4. Create an XCFramework from the device and Simulator archives (`xcodebuild -create-xcframework`), build an Xcode archive, validate it and deploy a TestFlight build using the team's current signing setup. No signing credentials or provisioning profiles are copied into this repository.
+Sum linked for arm64 with the iPhoneOS 26.2 SDK and printed 35 in the iOS 17 simulator.
+SoulCraft linked for arm64. Its ad-hoc signed simulator app rendered the menu, hero, fonts and textures on iPhone 15.
+Physical devices remain unverified. The MacMini lacks a signing identity.
+The signed bundle is read-only. Move saves to Documents. See [mobile milestones](../plan.md#mobile).
 
 ## Legacy references
 

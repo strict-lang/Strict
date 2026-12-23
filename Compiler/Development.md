@@ -6,8 +6,10 @@ Overview: [Compiler/README.md](README.md)
 `NativeCompiler.strict` is the native compiler inside `strict`. `Bootstrap.mlir` is the seed: only the build path of the compiler (`Seed.strict`, no VM, tests, server or checks), shrunk by `mlir-opt` (`--mem2reg --cse --canonicalize`) and cut before the runtime. `strict Compiler/Seed.strict` with `STRICT_GPU=0` writes it again. `Bootstrap.cmd` (Windows) and `bootstrap.sh` (Linux and macOS) build a temporary seed compiler from it, which then builds `strict`. Intermediate files of a build go into `obj/` next to its source (`BuildOutput`), the executable of a program next to the source and platform builds into `Release/<Platform>` (`Release`). A build holds `obj/<source>.lock` (`File.Locked`, the operating system releases it when the process ends, also after a crash or kill), another build of the same target waits for it up to 300 s.
 
 ## Building
-- Builds first require passing VM unit tests, reusing unchanged passing results; Slow tests only run when asked for. Program and library emission omit test bytecode.
-- A type without `Run` builds its test executable without running it. `strict test <file> native` builds and runs native tests, `strict test <file> lines` also records per-line timings.
+
+Only passing VM units allow a build. Programs and libraries omit test bytecode.
+See the [command line](../Development.md#command-line) for build targets, output paths and tests.
+
 - `strict build <file>` is the one optimized build (`-O3`, `Toolchain.Optimization`) for every target.
 - `NativeCache` keeps a `.nativecache` stamp of sources, native C/header/flag inputs, folder membership, content, compiler and tool binaries and outputs. `strict` checks it before launching NativeCompiler; an unchanged build or native test does nothing and prints `Up to date: X.strict (last changed ...) < X.exe (last build ...)` or `Tests up to date:`. Options are part of the key. Cross-platform, library and instrumented builds bypass it.
 - Native C objects are reused only when their `.o.nativecache` sidecar matches sources, headers and compile options.
@@ -53,6 +55,13 @@ Native constants use an atomic state, unset, its owner or ready: one caller clai
 Literal and constructor caches claim an empty slot atomically and publish initialized values with release ordering (`strict_cache_claim`, `strict_cache_publish`). Pinning a constant also marks its reachable heap graph as shared with the collector's iterative work stack; allocation in the current job no longer grants in-place list growth after publication.
 
 ## GPU
+
+Prefer int8 Convrot for supported projections. Otherwise prefer bf16 activations, residuals and attention operands.
+Use f32 when accuracy requires it, including H3 audio VAE, or when measured speed warrants it.
+Keep explicit precision and exact integer addressing. Never narrow arbitrary lists by size.
+Preserve int32 or f32 accumulators and enough precision for reductions, normalization, inverses, softmax and recurrent state.
+Avoid repeated bf16 to f32 to f16 staging. Keep a faster mixed path only after reference quality checks and paired full-model timing. Reject NaNs and record tradeoffs.
+
 Collecting loops become kernels: PTX built by clang and loaded through `nvcuda.dll`/`libcuda.so.1` (no CUDA toolkit needed to run), AMD through HIP from `.hsaco`, Metal on macOS (experimental). Matrix products of tokens (`Batch.Sums`, `Batch.Grouped`, `Batch.Gated` with SiLU of the gate rows times the up rows in the epilogue, `MlirGated`) use the int8 tensor core kernels of `NativeRuntimeTokens.mlir`, `Attention.Merged` the 16 bit FlashAttention-2 style kernel of `NativeRuntimeAttention.mlir` and `Products` the 16 bit tensor core products of `NativeRuntimeProducts.mlir`. Launches are captured into CUDA graphs and results stay on the GPU until the CPU reads them. Values of small number types (2-4 Number members of one width like `Complex` or `Size`) are numbers by then (`StructLanes`), a list of them a kernel reads by index (`orbit(position).real`) goes up flattened (`strict_records_flat`, `MlirDeviceRecords`: the index read keeps the position of the element, a member read adds the place of the member, also in WGSL).
 
 `STRICT_GPU=0` (or `cpu`) keeps everything on the CPU, `STRICT_GPU=all` sends every possible loop to the GPU. A program that calls `GpuRequirement.Require(purpose)` (NeuralNetworks/GpuRequirement.strict, MachineUse does for every model program) stops with `Error: GpuRequired` instead of running its GPU loops on the CPU, `STRICT_GPU=cpu` runs it there anyway. Such a program opens the GPU in the background at once, any other when its loops did about as much work on the CPU as opening the GPU costs. A program that ends during that waits only for the driver call that is running (`strict run Compiler/Checks/CheckGpuEnding.strict` checks it with a driver of its own). `STRICT_GRAPHS`, `STRICT_DP4A`, `STRICT_GPU_WARM` and `STRICT_GPU_SHARE` switch single features.
@@ -65,12 +74,19 @@ A type whose methods have no body (`Examples/NativeAdd/Adder.strict`) is impleme
 `strict build X.strict library` exports every public method with Number, Text, Boolean, Numbers or number record values as C functions (0 success, 1 for an Error, `strict_last_error()`), plus a generated C# wrapper.
 
 ## Mobile
-iOS: `strict build X.strict ios` stages an arm64/iOS 15 static archive exporting `strict_main` plus content in `Release/iOS`. Pure Strict archives build on Windows, native packages need Xcode and `native/IOS.flags` on macOS. App linking, UIKit, signing and running need the MacMini, see [IOS.md](IOS.md).
+
+For archive layout, Xcode, signing and simulator support see [iOS](IOS.md).
 
 Android: `strict build X.strict android` runs the tests on the host VM, then builds an arm64-v8a shared library for API 26 (`ANDROID_NDK_ROOT`, or an SDK with `ndk/<version>` in `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `%LOCALAPPDATA%/Android/Sdk`, else the newest `C:/Android/android-ndk-*`; a build server is chosen by its `ANDROID_NDK_ROOT`). Host LLVM compiles the IR, NDK clang compiles native packages with their `Android.flags` and links with 16 KB ELF alignment, sharing the POSIX runtime with Linux. Output goes to `Release/Android/jniLibs/arm64-v8a/libmain.so` and `Release/Android/assets/Content`, usable as Gradle source sets. The APK/AAB, signing, Activity/JNI glue, window, input, audio and textures belong to DeltaEngine. Compute loops run on the CPU, the tests of a type without `Run` need an Android runner.
 
 ## Tests
-A `slow` header (`Loaded Image slow`) is stored as `Slow(T)` and is transparent for code generation: `MethodEntry.returnType` exposes T, `declaredType` keeps the wrapper and `IsSlow` the marker, also after serialization, resolution and inlining. NativeCompiler checks unit tests through its own VM before building, so bootstrap does not need an existing `strict`. Native test executables use the same budget hooks as VM tests: a watchdog enforces 100 ms of CPU time of the test thread per test (wall time on the web and macOS, where no other thread can read it) and ends a test after 1 s of wall time (a hung or waiting test), Slow tests have no deadline. Web test executables report `TestBudgetWatchdogUnavailable`, ordinary web builds check their units on the host VM first. Test entries only include reachable methods and constant getters, so unused model fixtures never initialize.
+
+Slow(T) preserves the declared marker while MethodEntry.returnType exposes T. NativeCompiler verifies units on its own VM.
+Use the [shared test budget](../Development.md#unit-and-functional-tests). Web test executables report TestBudgetWatchdogUnavailable.
+Host VM checks precede web builds. Native tests link only reachable methods and constant getters.
 
 ## Shipped
 `strict.exe` holds the runtime files it builds programs with: `NativeRuntime*.mlir`, `NativeRuntimeWgsl.js`, `WebRuntime.js`, `WebShell.html` and `MetalPrelude.metal` (`Shipped/native/Included.c` embeds them, `RuntimeFiles` reads them). An edited, broken or missing file in this folder never reaches a program: it is used once `strict build strict` made a new `strict.exe`, only a build of Strict itself reads the files of the sources. A new file has to be added to `Included.c`, the test of `RuntimeFiles.Unshipped` names one that is missing, and a self-build with a function declared twice ends with `RuntimeDeclaresTwice`. Stored results are valid for one `strict.exe`, its stamp covers these files, also when one is edited while `strict` is built (`BuiltSources`). `CheckBootstrap` builds a program beside sources without a runtime file. Read live as before: `strict.h`, `NativeLower.cpp`, the `native` folders of packages and all `.strict` files.
+
+For cache key changes enable STRICT_EMISSION_CHECK=1 and compare against the previous executable.
+Include compiler source hashes, settings such as STRICT_GPU, STRICT_LINK_CHECK and STRICT_LANES_CHECK, and format versions.
