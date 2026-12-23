@@ -10,3 +10,9 @@ Source(base Text) Text
 		return "clang failed: " + optimized.error
 	prelude = RuntimeFiles(tools.root, tools.isSelf).Read("MetalPrelude.metal").Lines
 	Text.Combine(MetalShader(File(base + gpuOptLl).ReadLines).Source(prelude), "\n")
+Inline(host Text, source Text) Text
+	MetalBuild(Toolchain.OnWindows).Inline("module {\n}", "/").EndsWith("_ptx(\"/\\00\\00\") : !llvm.array<3 x i8>\n}")
+	constants = ConstantPool(TextOps.Joined, 0)
+	global = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"" + constants.Escape(source, false) + "\\00\\00\")"
+	length = constants.EscapedLength(source, false) + 2
+	host.Substring(0, host.Length - 1) + global + " : !llvm.array<" + length + " x i8>\n}"

@@ -23,6 +23,7 @@ constant prelinked = NativeFolder("**").LinkTypes(
 )
 Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text), memory = EmissionMemory.Empty) EmitModule native
 	NativeFolder.Module("Examples/HelloLogger.strict", ".", false, true).entryName is "Run"
+	NativeFolder.Module(Hellos(0), ".", false, true, Platform.IOSSimulator).entrySymbol is "strict_main"
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
 	started = Process.Elapsed
 	paths = Paths(path)
@@ -42,7 +43,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 		isProgram then "Run" else TestCodegen.Runner,
 		counted,
 		paths.Length,
-		platform is Platform.IOS then "strict_main" else "main",
+		Platform.IsIOS(platform) then "strict_main" else "main",
 		platform,
 		memory = EmissionMemory(memory, inlined = profile.inlined)
 	)

@@ -96,8 +96,10 @@ Refuse(executable Text, target Text, isFull = false) Text
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
 	File(RefusedGate.Probe.executable).Write("old") is not Error
 	Intermediates.Refuse(RefusedGate.Probe.executable, Process.Find(strict).executable).Length > 0
+	Intermediates.Refuse(RefusedGate.Probe.executable, RefusedGate.Probe.executable).IndexOf("is kept") is -1
 	gate = RefusedGate(executable, target)
-	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + gate.Ungated)
+	isAllowed = isFull or target is executable
+	unrunnable = Unrunnable(executable, target) + (isAllowed then "" else gate.Blocked + gate.Ungated)
 	if unrunnable is not "" or isFull is false or Path(executable).FileName.RemoveExtension.text is not strict
 		return unrunnable
 	refusal = gate.Keep(GateChecks(target, executable, true).Overlap(Changes(executable)))

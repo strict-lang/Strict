@@ -16,8 +16,9 @@ The runtime shares Darwin facilities with macOS (`NativeRuntimeDarwin`, the 64 b
 
 Sum linked for arm64 with the iPhoneOS 26.2 SDK and printed 35 in the iOS 17 simulator.
 SoulCraft linked for arm64. Its ad-hoc signed simulator app rendered the menu, hero, fonts and textures on iPhone 15.
-Physical devices remain unverified. The MacMini lacks a signing identity.
-The signed bundle is read-only. Move saves to Documents. See [mobile milestones](../plan.md#mobile).
+Audio opened. Background and resume kept rendering.
+Touch input, rotation and physical devices remain unverified. The MacMini lacks a signing identity.
+The signed bundle is read-only. Games save into Documents (`WindowPlacement.DataFolder`), not tried on iOS yet. See [mobile milestones](../plan.md#mobile).
 
 ## Legacy references
 

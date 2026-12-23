@@ -152,9 +152,10 @@ Emb(host Text, ptx Texts, base Text) Text
 		return Reference(host, base, "")
 	if ptx.First.StartsWith("//") is false
 		return gpuKernelsFailed + ptx.First
-	ending = tools.platform is Platform.MacOS then ".metal" else ptxExtension
-	written = PtxCache(base).IsWritten(ptx, ending) or PtxCache(base).HasWritten(ptx, ending)
-	failure = written then CubinBuild(tools, isShipped).Fatbin(base) else "could not write " + base + ending
+	if tools.platform is Platform.MacOS
+		return MetalBuild(tools).Inline(host, ptx.First)
+	written = PtxCache(base).IsWritten(ptx, ptxExtension) or PtxCache(base).HasWritten(ptx, ptxExtension)
+	failure = written then CubinBuild(tools, isShipped).Fatbin(base) else "could not write " + base + ptxExtension
 	failure is "" then Reference(host, base, ptx.First) else gpuKernelsFailed + failure
 Reference(host Text, base Text, newer Text) Text
 	Missing.Reference("module {\n}", "A", "// a").EndsWith("hash:A\\001446433\\00\") : !llvm.array<15 x i8>\n}")
