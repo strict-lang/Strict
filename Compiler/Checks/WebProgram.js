@@ -20,7 +20,7 @@ const answer = (url, options) => {
 	return fs.existsSync(file) ? new Response(fs.readFileSync(file), { headers: { "Content-Length": String(fs.statSync(file).size),
 		"Content-Type": file.endsWith(".wasm") ? "application/wasm" : "text/plain" } }) : missing();
 };
-const sandbox = { setTimeout, clearTimeout, Response, TransformStream, AbortController, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance, crypto, navigator,
+const sandbox = { setTimeout, clearTimeout, setInterval, clearInterval, Response, TransformStream, AbortController, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance, crypto, navigator,
 	console: { log: text => printed.push(text), error: text => { printed.push(text); logged.push(text); }, warn: text => printed.push(text) },
 	document: { body: { append() {} }, getElementById: element, addEventListener() {}, createElement: () => element("made"), querySelector: () => null },
 	location: { pathname: "/Fun.html", protocol: "https:", href: "https://a.b/Fun.html" },

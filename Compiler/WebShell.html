@@ -14,6 +14,7 @@
 	#bar.unmeasured { width: 100% !important; opacity: 0.4; }
 	#status { min-height: 1.4em; max-width: 90vw; text-align: center; }
 	#status.failed { color: #e88388; }
+	#again { display: none; padding: 8px 20px; font: inherit; color: #d8dee9; background: #1f2933; border: 1px solid #3b4652; border-radius: 6px; cursor: pointer; }
 	#made { position: absolute; bottom: 14px; font-size: 13px; color: #6b7785; }
 	#made a { color: inherit; }
 	#fullscreen { position: absolute; right: 12px; bottom: 12px; display: none; padding: 6px 10px; font-size: 18px; color: #d8dee9; background: #0b0f14aa; border: 1px solid #3b4652; border-radius: 6px; cursor: pointer; }
@@ -25,6 +26,7 @@
 	<div id="name"></div>
 	<div id="progress"><div id="bar"></div></div>
 	<div id="status"></div>
+	<button id="again">Try again</button>
 	<div id="made">Made with <a href="https://github.com/strict-lang/Strict">Strict</a> and the <a href="https://deltaengine.net">Delta Engine</a></div>
 </div>
 <button id="fullscreen" title="Fullscreen">&#x26F6;</button>
@@ -32,16 +34,18 @@
 	const canvas = document.getElementById("canvas"), overlay = document.getElementById("overlay");
 	const bar = document.getElementById("bar");
 	const status = document.getElementById("status"), fullscreen = document.getElementById("fullscreen");
+	const again = document.getElementById("again");
 	const name = decodeURIComponent(location.pathname.split("/").pop().replace(/\.html$/, "")) || "Strict";
 	document.title = name;
 	document.getElementById("name").textContent = name;
-	const load = window.fetch.bind(window), early = {}, waiting = [], downloadsAtOnce = 48, tries = 3;
-	let isShown = false, hasFailed = false, received = 0, total = 0, percent = 0, isMeasured = true, running = 0, started = 0, sized = 0, listed;
+	const load = window.fetch.bind(window), early = {}, lost = {}, waiting = [], downloadsAtOnce = 48, tries = 3, quietLimit = 10000;
+	let isShown = false, hasFailed = false, received = 0, total = 0, percent = 0, isMeasured = true, running = 0, started = 0, sized = 0, lastData = 0, listed;
 	const failed = message => {
 		if (hasFailed) return;
 		hasFailed = true;
 		status.textContent = message;
 		status.classList.toggle("failed", true);
+		again.style.display = "block";
 		overlay.style.display = "flex";
 		fullscreen.style.display = "none";
 	};
@@ -62,9 +66,23 @@
 		bar.classList.toggle("unmeasured", !isMeasured);
 		status.textContent = isMeasured ? "" : (received / 1e6).toFixed(1) + " MB";
 	};
+	const said = message => { if (!isShown && !hasFailed) status.textContent = message; };
+	// ends a try when no file at all got data for quietLimit: a browser holds back most of many downloads, these are not stuck
+	const watched = stuck => {
+		const begun = Date.now(), timer = setInterval(() => {
+			const quiet = Date.now() - Math.max(begun, lastData);
+			if (quiet >= quietLimit) stuck.abort();
+			else if (quiet >= quietLimit / 2) said("The server is slow to answer");
+		}, 500);
+		return () => clearInterval(timer);
+	};
 	const fileName = url => decodeURIComponent(String(url).split(/[?#]/)[0].split("/").pop());
-	const counted = (response, part) => {
-		if (!response.ok || !response.body) return response;
+	const counted = (response, part, ended) => {
+		lastData = Date.now();
+		if (!response.ok || !response.body) {
+			ended();
+			return response;
+		}
 		part.length = response.headers.get("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length"));
 		total += part.length;
 		sized += part.sized = 1;
@@ -72,33 +90,38 @@
 		const counter = new TransformStream({ transform: (data, sender) => {
 			part.received += data.length;
 			received += data.length;
+			lastData = Date.now();
 			progress();
 			sender.enqueue(data);
-		} });
+		}, flush: ended });
 		return new Response(response.body.pipeThrough(counter), response);
 	};
 	const download = async (url, options, isContent) => {
 		started++;
 		for (let tried = 1; ; tried++) {
-			const part = { received: 0, length: 0, sized: 0 };
+			const part = { received: 0, length: 0, sized: 0 }, stuck = new AbortController(), ended = watched(stuck);
+			options?.signal?.addEventListener("abort", () => stuck.abort(options.signal.reason));
 			let response, problem, reason;
 			try {
-				response = counted(await load(url, options), part);
+				response = counted(await load(url, { ...options, signal: stuck.signal }), part, ended);
 				if (response.ok) return isContent ? new Response(await response.arrayBuffer(), response) : response;
 				problem = "the server answered " + response.status;
 			} catch (error) {
+				ended();
 				response = undefined;
 				reason = error;
 				problem = part.received ? "the connection was lost" : "the server does not answer";
 			}
 			if (tried === tries || response?.status < 500) {
 				if (!isContent) failed("Could not download " + fileName(url) + ", " + problem);
+				else if (stuck.signal.aborted) lost[url] = problem;
 				if (response) return response;
 				throw reason;
 			}
 			received -= part.received;
 			total -= part.length;
 			sized -= part.sized;
+			said(problem[0].toUpperCase() + problem.slice(1) + ", trying again (" + (tried + 1) + " of " + tries + ")");
 			await new Promise(done => setTimeout(done, 500 * tried));
 		}
 	};
@@ -122,6 +145,8 @@
 				waiting.push(early[file] = next);
 			}
 		if (late(url)) return load(url, options);
+		// WebRuntime.js asks three times for a file of Content, a server that never answered it is not asked again before the start
+		if (url in lost) return Promise.reject(new Error(lost[url]));
 		const begun = early[url];
 		early[url] = undefined;
 		if (begun) begun.isAsked = true;
@@ -150,6 +175,7 @@
 		onAbort: what => failed(location.protocol === "file:" ? "Open this page from a web server, a browser loads no program from a file" : "Error: " + what),
 		onExit: code => code ? failed(problem || "Exited with code " + code) : shown()
 	};
+	again.onclick = () => location.reload();
 	fullscreen.onclick = () => canvas.requestFullscreen();
 	const mouse = (type, touch) => canvas.dispatchEvent(new MouseEvent(type, { clientX: touch.clientX, clientY: touch.clientY,
 		bubbles: true, button: 0, buttons: type === "mouseup" ? 0 : 1 }));

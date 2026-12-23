@@ -3,19 +3,23 @@ const html = fs.readFileSync(process.argv[2], "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const settled = () => new Promise(done => setTimeout(done, 20));
 const bytes = count => new Uint8Array(count);
-const page = (answers = {}, context = {}) => {
+// speed 100 lets the clock of the page run 100 times faster, 10 seconds without data are 100 ms
+const page = (answers = {}, context = {}, speed = 0) => {
 	const elements = {}, listeners = {};
 	const element = id => elements[id] ??= { id, style: {}, classList: { toggle: (name, isOn) => elements[id][name] = isOn },
 		addEventListener() {}, focus() {}, getContext: () => context };
 	const window = { addEventListener: (type, handle) => (listeners[type] ??= []).push(handle),
-		fetch: async url => { if (!answers[url]) throw new TypeError("Failed to fetch"); return answers[url](); } };
-	const sandbox = { window, console: { log() {}, error() {} }, setTimeout: action => setTimeout(action, 0), Response, TransformStream, WebAssembly,
+		fetch: async (url, options) => { if (!answers[url]) throw new TypeError("Failed to fetch"); return Promise.race([answers[url](),
+			new Promise((_, refused) => options?.signal?.addEventListener("abort", () => refused(options.signal.reason)))]); } };
+	const sandbox = { window, console: { log() {}, error() {} }, setTimeout: (action, wait) => setTimeout(action, speed ? wait / speed : 0),
+		setInterval: (action, wait) => setInterval(action, speed ? wait / speed : wait), clearInterval, AbortController,
+		Date: { now: () => Date.now() * (speed || 1) }, Response, TransformStream, WebAssembly,
 		document: { getElementById: element, addEventListener() {}, fullscreenEnabled: true },
-		location: { pathname: "/games/Fun.html", protocol: "https:" } };
+		location: { pathname: "/games/Fun.html", protocol: "https:", reload() { elements.isLoadedAgain = true; } } };
 	vm.runInNewContext(script, sandbox);
 	const send = (type, event) => (listeners[type] || []).forEach(handle => handle(event));
 	return { Module: sandbox.Module, window, send, overlay: element("overlay"), bar: element("bar"), status: element("status"),
-		canvas: element("canvas"), isHidden: () => element("overlay").style.display === "none", text: () => element("status").textContent || "" };
+		canvas: element("canvas"), again: element("again"), isLoadedAgain: () => elements.isLoadedAgain === true, isHidden: () => element("overlay").style.display === "none", text: () => element("status").textContent || "" };
 };
 const sized = length => {
 	let sender;
@@ -153,6 +157,49 @@ const cases = {
 		const shown = page();
 		await assert.rejects(shown.window.fetch("Fun.wasm"));
 		assert.match(shown.text(), /Fun\.wasm/);
+	},
+	"starts without a content file that never answers": async () => {
+		let asked = 0;
+		const shown = page({ "Fun.wasm": () => new Response(bytes(1)), "Content/a.txt": () => { asked++; return new Promise(() => {}); } }, {}, 100);
+		shown.Module.strictContentFiles = ["Content/a.txt"];
+		await (await shown.window.fetch("Fun.wasm")).arrayBuffer();
+		const read = assert.rejects(shown.window.fetch("Content/a.txt"));
+		await new Promise(done => setTimeout(done, 70));
+		assert.match(shown.text(), /slow to answer/);
+		await read;
+		await assert.rejects(shown.window.fetch("Content/a.txt"), /does not answer/);
+		assert.strictEqual(asked, 3);
+		shown.Module.onRuntimeInitialized();
+		assert(shown.isHidden() && shown.text() === "" && shown.again.style.display !== "block");
+	},
+	"answers a missing content file the same each time": async () => {
+		const shown = page({ "Fun.wasm": () => new Response(bytes(1)), "Content/a.txt": () => new Response("", { status: 404 }) });
+		shown.Module.strictContentFiles = ["Content/a.txt"];
+		await (await shown.window.fetch("Fun.wasm")).arrayBuffer();
+		assert.strictEqual((await shown.window.fetch("Content/a.txt")).status, 404);
+		assert.strictEqual((await shown.window.fetch("Content/a.txt")).status, 404);
+	},
+	"waits while other files still get data": async () => {
+		let asked = 0;
+		const wasm = sized(300), shown = page({ "Fun.wasm": wasm.answer,
+			"Content/a.txt": () => { asked++; return new Promise(done => setTimeout(() => done(new Response(bytes(2))), 250)); } }, {}, 100);
+		shown.Module.strictContentFiles = ["Content/a.txt"];
+		const program = shown.window.fetch("Fun.wasm").then(response => response.arrayBuffer());
+		const read = shown.window.fetch("Content/a.txt");
+		for (let sent = 0; sent < 6; sent++) {
+			await new Promise(done => setTimeout(done, 50));
+			wasm.sender.enqueue(bytes(50));
+		}
+		wasm.sender.close();
+		assert((await read).ok && (await program).byteLength === 300 && asked === 1, asked + " tries");
+	},
+	"offers to try again when the program never answers": async () => {
+		const shown = page({ "Fun.wasm": () => new Promise(() => {}) }, {}, 100);
+		await assert.rejects(shown.window.fetch("Fun.wasm"));
+		assert.match(shown.text(), /Fun\.wasm.*does not answer/);
+		assert.strictEqual(shown.again.style.display, "block");
+		shown.again.onclick();
+		assert(shown.isLoadedAgain());
 	},
 	"names a script that did not load": async () => {
 		const shown = page();
