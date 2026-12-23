@@ -2,7 +2,7 @@ has folder Text
 constant productFolders = ("Examples", "Games")
 constant sample = ("Run", "	Leibniz.Digits + Own.Hidden + value.Steps")
 IsProduct(path Text) Boolean slow
-	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\Starfall\\Ui\\Menu.strict")
+	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\TorinsDefense\\Ui\\Menu.strict")
 	ProductUsers.IsProduct("./Math/Vector2.strict") is false and ProductUsers.IsProduct("Examples.strict") is false
 	Root(path) is not ""
 Root(path Text) Text slow
@@ -11,8 +11,8 @@ Root(path Text) Text slow
 	named is "" and IsMarked("README.md") then "." else named
 Folder(path Text) Text
 	ProductUsers.Folder("./Examples/Collections/Growing.strict") is "./Examples"
-	ProductUsers.Folder("Games/Starfall") is "Games" and ProductUsers.Folder("./Math") is ""
-	ProductUsers.Folder("Games\\Starfall\\Menu.strict") is "Games"
+	ProductUsers.Folder("Games/TorinsDefense") is "Games" and ProductUsers.Folder("./Math") is ""
+	ProductUsers.Folder("Games\\TorinsDefense\\Menu.strict") is "Games"
 	segments = path.Replace("\\", "/").Split("/")
 	for segments
 		if value is in productFolders

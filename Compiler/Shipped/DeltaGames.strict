@@ -11,7 +11,7 @@ constant gameMarker = "==GAME:"
 constant failedMarker = "==FAILED:"
 constant markerEnd = "== "
 constant soul = "Games/SoulCraft/SoulCraft.strict"
-constant star = "Games/StarfallDefense/StarfallDefense.strict"
+constant star = "Games/TorinsDefense/TorinsDefense.strict"
 constant sampleDirty = List(Text) + "Games/A/A.strict"
 constant failText = "DeltaEngine server build failed"
 constant okSample = ProcessResult(

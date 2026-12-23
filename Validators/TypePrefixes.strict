@@ -4,18 +4,18 @@ has repo = ""
 constant Rule = "TypeNameMustNotStartWithFolderOrRepo"
 constant Program = ("Run", "\t0")
 constant Delta = "DeltaEngine"
-constant Art = "StarfallDefense/StarfallArt.strict"
+constant Art = "TorinsDefense/TorinsArt.strict"
 constant comfy = "StrictComfy"
 Issues ValidationIssues
-	TypePrefixes(Art, repo = Delta).Issues.First.target is "StarfallArt starts with Starfall"
-	TypePrefixes("StarfallDefense/StarfallTower.strict", repo = Delta).Issues.Length is 1
+	TypePrefixes(Art, repo = Delta).Issues.First.target is "TorinsArt starts with Torins"
+	TypePrefixes("TorinsDefense/TorinsTower.strict", repo = Delta).Issues.Length is 1
 	TypePrefixes("WebWars/WebWarsGround.strict", repo = Delta).Issues.First.target is "WebWarsGround starts with WebWars"
 	TypePrefixes("Graphics3D/DeltaLevel.strict", repo = Delta).Issues.First.target is "DeltaLevel starts with Delta"
 	TypePrefixes("Compiler/StrictHelper.strict", repo = "Strict").Issues.First.target is "StrictHelper starts with Strict"
 	TypePrefixes("StrictComfyJob.strict", repo = comfy).Issues.First.target is "StrictComfyJob starts with StrictComfy"
 	TypePrefixes("StrictGen.strict", repo = comfy).Issues.Length is 0
-	TypePrefixes("StarfallDefense/StarfallDefense.strict", repo = Delta).Issues.Length is 0
-	TypePrefixes("StarfallDefense/Tower.strict", repo = Delta).Issues.Length is 0
+	TypePrefixes("TorinsDefense/TorinsDefense.strict", repo = Delta).Issues.Length is 0
+	TypePrefixes("TorinsDefense/Tower.strict", repo = Delta).Issues.Length is 0
 	TypePrefixes("Compiler/Strict.strict", Program, "Strict").Issues.Length is 0
 	matched = MatchedPrefix
 	issue = ValidationIssue(Rule, TypeName + " starts with " + matched, 1)
@@ -41,13 +41,13 @@ RepoName Text
 	TypePrefixes("A.strict").RepoName.Length > 0
 	Path(Directory.Current.Replace("\\", "/")).FileName.text
 FolderName(fallback Text) Text
-	TypePrefixes("./Games/StarfallDefense/Tower.strict").FolderName(Delta) is "StarfallDefense"
+	TypePrefixes("./Games/TorinsDefense/Tower.strict").FolderName(Delta) is "TorinsDefense"
 	TypePrefixes("./Tower.strict").FolderName(Delta) is Delta
 	TypePrefixes("Tower.strict").FolderName(Delta) is Delta
 	directory = Path(FileCompiler.Normalize(path)).PathOnly.text
 	directory is "" or directory is "." then fallback else Path(directory).FileName.text
 FirstWord(name Text) Text
-	TypePrefixes.FirstWord("StarfallDefense") is "Starfall" and TypePrefixes.FirstWord(Delta) is "Delta"
+	TypePrefixes.FirstWord("TorinsDefense") is "Torins" and TypePrefixes.FirstWord(Delta) is "Delta"
 	TypePrefixes.FirstWord("WebWars") is "Web" and TypePrefixes.FirstWord("Strict") is "Strict"
 	TypePrefixes.FirstWord(comfy) is comfy
 	for Range(1, name.Length)
@@ -57,7 +57,7 @@ FirstWord(name Text) Text
 			return word is "Strict" then name else word
 	name
 HasPrefix(typeName Text, prefix Text) Boolean
-	TypePrefixes.HasPrefix("StarfallTower", "Starfall") and TypePrefixes.HasPrefix("Bench", "Ben") is false
+	TypePrefixes.HasPrefix("TorinsTower", "Torins") and TypePrefixes.HasPrefix("Bench", "Ben") is false
 	TypePrefixes.HasPrefix("H3Audio", "H3") and TypePrefixes.HasPrefix("A", "A") is false
 	if prefix.Length < 2 or typeName.StartsWith(prefix) is false
 		return false
