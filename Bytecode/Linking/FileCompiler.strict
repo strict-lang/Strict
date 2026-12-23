@@ -12,6 +12,7 @@ has Known = Dictionary(Text, TypeEntry)
 has Covered = Dictionary(Text, Texts)
 has Inferred = TypeInference.NoInference
 has vault = LinkVault.Empty
+has edited = List(Text)
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
@@ -74,7 +75,8 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready),
 		seeds,
 		signatures,
-		judged > 0
+		judged > 0 or seeds.Length > 1 and seeds.Length is signatures.Length + 1,
+		edited
 	)
 	checked = Check(Linker(linked.linker, Known = linker.Known), linked.entries, source, current)
 	FrontProfile.Finish(linked, checked, isSaving)

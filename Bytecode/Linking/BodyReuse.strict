@@ -1,0 +1,76 @@
+has linker Linker
+has entries List(TypeEntry)
+has signatures Texts
+has priorMain = Linker.Go
+has edited = List(Text)
+constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
+constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
+Linked LinkRound slow
+	Sample.Linked.entries.Length is 0
+	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false
+		return Empty
+	needMap = linker.packages.Length is 0 and linker.main.typeNames.Length > 0
+	mapped = needMap then Linker(linker, packages = MethodGroups.Packages(linker.main.typeNames)) else linker
+	prepared = LinkCalls.Prepare(mapped, entries, signatures)
+	updated = Update(prepared)
+	updated.Length is 0 then Empty else LinkRound(prepared, updated, signatures)
+Update(prepared Linker) List(TypeEntry) slow
+	Sample.Update(Linker.Sample).Length is 1
+	mutable result = List(Mutable(TypeEntry)) + MergedMain(entries.First, priorMain)
+	for signatures
+		prior = entries(index + 1)
+		path = prepared.SourcePath(Signature(value).Type)
+		isUnchanged = edited.Length > 0 and path is not in edited
+		next = value is in prepared.Known then prepared.Known(value) else (
+			isUnchanged then prior else Compile(prepared, value, prior.Name)
+		)
+		if Fits(prior, next) is false
+			return List(TypeEntry)
+		result.Add(next)
+	result
+Select(files Texts, before Dictionary(Text, Number), current Dictionary(Text, Number)) Texts
+	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 2))) is ("a.strict")
+	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 1))).Length is 0
+	if before.Length is 0
+		return List(Text)
+	for files
+		if value is not in before or value is not in current or before(value) is not current(value)
+			value
+MergedMain(entry TypeEntry, last TypeEntry) TypeEntry
+	Sample.MergedMain(Linker.Go, Linker.Go) is Linker.Go
+	names = FrontProfile.Names(entry.methods)
+	mutable methods = List(Mutable(MethodEntry)) + entry.methods
+	for last.methods
+		if value.Name is not in names
+			methods.Add(value)
+	TypeEntry(entry, methods = methods)
+Compile(prepared Linker, signature Text, name Text) TypeEntry slow
+	constant knowing = BodyReuse(Linker.Knowing, Linker.Go, List(Text))
+	knowing.Compile(Linker.Knowing, "Strict/Bytecode/HelloLogger:Log", "HelloLogger").Name is "HelloLogger"
+	parsed = Signature(signature)
+	found = LinkCompile(prepared).Home(parsed.Type, parsed.Names)
+	found.Name is "" then found else TypeEntry(name, found.members, BinaryLinks.User.Pick(found, parsed.Names))
+FitsMain(entry TypeEntry, last TypeEntry) Boolean
+	Sample.FitsMain(Linker.Go, Linker.Go)
+	Sample.FitsMain(Linker.Counted, Linker.Go) is false
+	if entry.Name is not last.Name or Parameters(entry.members) is not Parameters(last.members)
+		return false
+	if (FrontProfile.Names(entry.methods) - FrontProfile.Names(last.methods)).Length > 0
+		return false
+	(entry.Invoked - last.Invoked).Length is 0 and (entry.UsedTypes - last.UsedTypes).Length is 0
+Fits(prior TypeEntry, next TypeEntry) Boolean
+	Sample.Fits(Linker.Go, Linker.Go)
+	Sample.Fits(Linker.Go, Linker.Counted) is false
+	if prior.Name is not next.Name or Parameters(prior.members) is not Parameters(next.members)
+		return false
+	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods)
+		return false
+	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
+MethodSignatures(methods List(MethodEntry)) Texts
+	Sample.MethodSignatures(Linker.Go.methods) is ("Run()->None")
+	for methods
+		value.Name + "(" + Text.Combine(Parameters(value.parameters), ",") + ")->" + value.declaredType
+Parameters(members List(MemberEntry)) Texts
+	Sample.Parameters(List(MemberEntry) + MemberEntry.SevenMember) is ("a:b")
+	for members
+		value.Name + ":" + value.typeName

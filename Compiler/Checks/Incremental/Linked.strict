@@ -194,3 +194,23 @@ constant ConstRefused = (
 	("33", "Dep.strict", "constant A = 2\nconstant B = A + 1\nconstant S = 1\nconstant I = 1\nGet Number\n\tB + S + I"),
 	("20", "Dep.strict", "constant A = -1\nconstant B = A + 1\nconstant S = 0\nconstant I = 1\nGet Number\n\tB + S + I")
 )
+constant BodyNewCall = (
+	(
+		"1",
+		"Dep.strict", "Get Number\n\t1",
+		"Caller.strict", "Compute Number\n\tDep.Get",
+		main, logged + "Caller.Compute)"
+	),
+	("2", "Dep.strict", "Get Number\n\t2"),
+	("7", "Helper.strict", "Value Number\n\t7", "Dep.strict", "Get Number\n\tHelper.Value")
+)
+constant BodySigChange = (
+	(
+		"2",
+		"Dep.strict", "Get Number\n\t1",
+		"Caller.strict", "Compute Number\n\tDep.Get + 1",
+		main, logged + "Caller.Compute)"
+	),
+	("4", "Dep.strict", "Get Number\n\t3"),
+	("6", "Dep.strict", "Get Text\n\t\"abcdef\"", "Caller.strict", "Compute Number\n\tDep.Get.Length")
+)

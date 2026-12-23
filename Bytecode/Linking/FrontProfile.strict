@@ -39,14 +39,16 @@ CachedEntry(codegen TestCodegen, cached TypeEntry, givenTests = List(MethodEntry
 Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
 	FrontProfile.Keep(false, List(TypeEntry)).Length is 0
 	isJudged then Tests(seeds.First.methods) else List(MethodEntry)
-Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false) LinkRound
+Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false, edited = List(Text)) LinkRound
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)
-	isSame = isRepeated and seeded.Length > 1 and (signatures - linker.Known).Length is 0 and IsRepeated(
-		entry, types.First
-	)
+	quick = isRepeated and seeded.Length > 1 then (
+		(signatures - linker.Known).Length is 0 and IsRepeated(entry, types.First) then LinkRound(
+			linker, seeded, signatures
+		) else BodyReuse(linker, seeded, signatures, types.First, edited).Linked
+	) else BodyReuse.Empty
 	signed = seeded.Length > 1 then signatures else List(Text)
-	linked = isSame then LinkRound(linker, seeded, signatures) else linker.Link(seeded, signed)
+	linked = quick.entries.Length > 0 then quick else linker.Link(seeded, signed)
 	Phases.Report("Linking " + linked.entries.Length + " dependency types", started)
 	linked
 IsParsed(compiler FileCompiler, sources Texts) Boolean
