@@ -5,9 +5,10 @@ constant folderBase = "obj/output/LoopCheck"
 constant page = "/Release/Web/WebTwiceApp.html\""
 constant runner = "Compiler/Checks/WebProgram.js \""
 constant skipped = "CheckWebLoops skipped: web builds need Tools/emsdk"
-constant passed = "CheckWebLoops passed: sum, product, least and most loops give the results of the VM on the web"
+constant passed = "CheckWebLoops passed: sum, product, least, most and filtering loops give the results of the VM on the web and natively"
 constant differs = "WebLoopDiffers: "
 constant missing = "nothing"
+constant onWeb = " on the web"
 constant source = (
 	"has logger",
 	"constant few = (3, 5)",
@@ -22,6 +23,11 @@ constant source = (
 	"\tlogger.Log(\"most \" + Most(few, 2, 1) + \" \" + Most(some, 2, 1) + \" \" + Most(Count(many), 2, 1))",
 	"\tlogger.Log(\"product \" + Product(few, 1) + \" \" + Product(some, 1) + \" \" + Product(Doubles(many), 1))",
 	"\tlogger.Log(\"rows \" + Dot(Rows(2), 0, 1) + \" \" + Dot(Rows(3), 1, 1) + \" \" + Dot(Rows(many), 1, 0))",
+	"\tFilter",
+	"Filter",
+	"\tlogger.Log(\"kept \" + (Keep(few) to Text) + \" \" + Show(Keep(Count(many))))",
+	"\tlogger.Log(\"dropped \" + (Drop(some) to Text) + \" \" + Show(Drop(Count(many))))",
+	"\tlogger.Log(\"named \" + (Label(some) to Text) + \" \" + Label(Count(many)).Last)",
 	"Count(count Number) Numbers",
 	"\tWebTwiceApp.Count(3) is (1, 2, 3)",
 	"\tfor count",
@@ -84,6 +90,30 @@ constant source = (
 	"\t\ttotal = total + value(first) * value(second)",
 	"\ttotal"
 )
+constant filtering = (
+	"Show(numbers Numbers) Text",
+	"\tWebTwiceApp.Show(few) is \"2 8\"",
+	"\tnumbers.Length + \" \" + Sum(numbers)",
+	"Check(number Number) Number",
+	"\tWebTwiceApp.Check(3) is 6",
+	"\tWebTwiceApp.Check(2) is Error",
+	"\tnumber < 3 then Error(\"Small: \" + number) else number * 2",
+	"Keep(numbers Numbers) Numbers",
+	"\tWebTwiceApp.Keep((2, 5)) is (5)",
+	"\tfor numbers",
+	"\t\tif Check(value) is not Error",
+	"\t\t\tvalue",
+	"Drop(numbers Numbers) Numbers",
+	"\tWebTwiceApp.Drop((2, 5)) is (3)",
+	"\tfor numbers",
+	"\t\tif Check(value) is Error",
+	"\t\t\tvalue + 1",
+	"Label(numbers Numbers) Texts",
+	"\tWebTwiceApp.Label((2, 5)) is (\"n5\")",
+	"\tfor numbers",
+	"\t\tif Check(value) is not Error",
+	"\t\t\t\"n\" + value"
+)
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
 	if nodes is Error or nodes.Length is 0
@@ -98,23 +128,32 @@ Run Number
 	0
 Compare(folder Text, node Text) Text slow
 	Directory.Create(folder)
-	File(folder + CheckWeb.MainFile).Write(source)
+	File(folder + CheckWeb.MainFile).Write(source + filtering)
 	expected = Process.RunTool(CheckTests.Tool, "run \"" + folder + CheckWeb.MainFile + "\"", seconds)
 	built = Process.RunTool(Intermediates.Shell, CheckWeb.BuildCmd(folder), seconds)
-	if expected.exitCode is not 0 or built.exitCode is not 0
-		return "WebLoopsNotBuilt: " + expected.Output + expected.error + built.Output + built.error
-	ran = Process.RunTool(node, runner + folder + page, runSeconds)
-	Differing(expected.Output, ran.Output is "" then ran.error else ran.Output)
-Differing(expected Text, got Text) Text
-	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\r\nrows 2\n") is ""
-	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\nrows 3") is differs + "rows 2 on the VM, rows 3 on the web"
-	CheckWebLoops.Differing("sum 8", "") is differs + "sum 8 on the VM, nothing on the web"
-	CheckWebLoops.Differing("", "sum 8") is differs + "nothing on the VM, sum 8 on the web"
+	native = Process.RunTool(CheckTests.Tool, "build \"" + folder + CheckWeb.MainFile + "\"", seconds)
+	if expected.exitCode is not 0 or built.exitCode is not 0 or native.exitCode is not 0
+		return "WebLoopsNotBuilt: " + Join(expected) + built.Output + built.error + native.Output + native.error
+	found = Differing(expected.Output, Join(Process.RunTool(node, runner + folder + page, runSeconds)), onWeb)
+	if found is not ""
+		return found
+	executable = folder + CheckWeb.MainFile.Replace(".strict", Intermediates.IsWindows then ".exe" else "")
+	Differing(expected.Output, Join(Process.RunTool(executable, "", runSeconds)), " natively")
+Join(ran ProcessResult) Text
+	CheckWebLoops.Join(ProcessResult(0, "sum 8", "")) is "sum 8"
+	CheckWebLoops.Join(ProcessResult(1, "", "crashed")) is "crashed"
+	CheckWebLoops.Join(ProcessResult(0, "sum 8", "warned")) is "sum 8"
+	ran.Output is "" then ran.error else ran.Output
+Differing(expected Text, got Text, place Text) Text
+	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\r\nrows 2\n", onWeb) is ""
+	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\nrows 3", onWeb) is differs + "rows 2 on the VM, rows 3 on the web"
+	CheckWebLoops.Differing("sum 8", "", onWeb) is differs + "sum 8 on the VM, nothing on the web"
+	CheckWebLoops.Differing("", "sum 8", " natively") is differs + "nothing on the VM, sum 8 natively"
 	shown = got.Replace("\r", "").Trim.Lines
 	wanted = expected.Replace("\r", "").Trim.Lines
 	for Range(0, wanted.Length.Maximum(shown.Length).Maximum(1))
 		first = value < wanted.Length and wanted(value) is not "" then wanted(value) else missing
 		second = value < shown.Length and shown(value) is not "" then shown(value) else missing
 		if first is not second or first is missing
-			return differs + first + " on the VM, " + second + " on the web"
+			return differs + first + " on the VM, " + second + place
 	""
