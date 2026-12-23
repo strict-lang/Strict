@@ -1,0 +1,142 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant installed = TypeSource.Absolute("strict.exe")
+constant serverVar = "STRICT_SERVER"
+constant slotVar = "STRICT_SLOT"
+constant profileVar = "STRICT_BUILD_PROFILE"
+constant settleSeconds = 0.15
+constant rounds = 3
+constant maxRatio = 1.33
+constant marginSeconds = 0.25
+constant validCeiling = 900
+constant depFile = "/Dep.strict"
+constant extraFile = "/Extra.strict"
+constant mainFile = "/Main.strict"
+constant depBase = "constant Scale = 2\nhas offset = 1\nCompute(amount Number) Number\n\tDep(1).Compute(1) is 4\n\t(amount + offset) * Scale"
+constant depBody = "constant Scale = 2\nhas offset = 1\nCompute(amount Number) Number\n\tDep(1).Compute(1) is 6\n\t(amount + offset + 1) * Scale"
+constant depConst = "constant Scale = 5\nhas offset = 1\nCompute(amount Number) Number\n\tDep(1).Compute(1) is 15\n\t(amount + offset + 1) * Scale"
+constant depMember = "constant Scale = 5\nhas offset = 1\nhas bonus = 2\nCompute(amount Number) Number\n\tDep(1, 2).Compute(1) is 20\n\t(amount + offset + bonus) * Scale"
+constant extraCode = "Keep(limit Number) Number\n\tExtra.Keep(3) is 6\n\tlimit < 1 then 0 else limit + Keep(limit - 1)"
+constant mainCode = "has logger\nconstant start = 3\nconstant limit = 4\nRun\n\tlogger.Log((Dep(1).Compute(start) + Extra.Keep(limit)) to Text)"
+constant linkingMark = "Linking:"
+constant verifyMark = "Verify / test execution "
+constant discoveryMark = "Frontend / source discovery (1 of "
+constant countSlot = "es_cnt_" + Process.Id
+constant candSlot = "es_c_" + Process.Id
+constant baseSlot = "es_b_" + Process.Id
+constant bestText = "s, best "
+constant stopText = "stop"
+constant probeLog = "[build] Linking: 0.05 s\n[build] Verify / test execution A.strict: 0.01 s\n[build] Frontend / source discovery (1 of 4 files): 0.001 s\n00.3s: Emitted 3 functions (2 reused)"
+constant failedLog = "[build] Verify / test execution A.strict: 0.01 s\n[build] Linking: 0.05 s"
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	home = Directory.Current
+	saved = (Process.Variable(serverVar), Process.Variable(slotVar), Process.Variable(profileVar))
+	folder = Directory.Temporary + "/EditSpeed_" + Process.Id + "_" + 1000000.Random.Floor
+	problem = Check(folder)
+	StopAll(saved, home, folder)
+	problem is "" then 0 else Error(problem + " with " + tool)
+Check(folder Text) Text slow
+	counters = CounterProblem(folder + "/cnt")
+	if counters is not ""
+		return counters
+	mutable candTimes = List(Mutable(Number))
+	mutable baseTimes = List(Mutable(Number))
+	for Range(0, rounds)
+		candTimes.Add(RunEdits(folder + "/c", tool, candSlot))
+		baseTimes.Add(RunEdits(folder + "/b", installed, baseSlot))
+	Compare(Median(candTimes), Median(baseTimes))
+Compare(candMed Number, baseMed Number) Text slow
+	best = Best(candMed, baseMed)
+	allowed = (baseMed * maxRatio + marginSeconds).Minimum(best * maxRatio + marginSeconds)
+	if candMed > allowed
+		return "EditSpeedSlow: candidate " + candMed.Round(3) + "s > allowed " + allowed.Round(3) + (
+			"s (installed " + baseMed.Round(3) + bestText + best.Round(3) + "s)"
+		)
+	logger.Log(
+		"CheckEditSpeed passed: candidate " + candMed.Round(3) + "s, installed " + baseMed.Round(3) + bestText + (
+			best.Round(3) + "s"
+		)
+	)
+	""
+CounterProblem(folder Text) Text slow
+	Prepare(folder)
+	Process.ChangeVariable(profileVar, "1")
+	Process.ChangeVariable(slotVar, countSlot)
+	ignore(BuildMain(tool, folder))
+	for ((depBody, "20"), (depConst, "35"), (depMember, "40"))
+		issue = StepIssue(folder, value.First, value.Last)
+		if issue is not ""
+			return issue
+	""
+StepIssue(folder Text, code Text, expected Text) Text slow
+	Process.Wait(settleSeconds)
+	File(folder + depFile).Write(code)
+	built = BuildMain(tool, folder)
+	out = built.Output + built.error
+	if built.exitCode is not 0 or IsCounterOk(out) is false
+		return "CountersFailed: " + out
+	ran = Process.RunTool(folder + "/Main" + (Intermediates.IsWindows then ".exe" else ""), "")
+	if ran.exitCode is 0 and ran.Output.Trim is expected
+		return ""
+	"OutputMismatch: expected " + expected + ", got " + ran.Output + ran.error
+IsCounterOk(output Text) Boolean
+	CheckEditSpeed(Logger).IsCounterOk(probeLog)
+	CheckEditSpeed(Logger).IsCounterOk(failedLog) is false
+	linked = output.IndexOf(linkingMark)
+	tested = output.IndexOf(verifyMark)
+	hasReusedMark = output.IndexOf("reused from emission cache") > 0 or output.IndexOf("reused)") > 0
+	hasReuse = (hasReusedMark or output.IndexOf("cached matched") > 0) and (
+		output.IndexOf("(0 reused)") < 0 and output.IndexOf("0 of ") < 0
+	)
+	linked >= 0 and tested > linked and discoveryMark is in output and hasReuse
+RunEdits(folder Text, exe Text, slot Text) Number slow
+	Prepare(folder)
+	Process.ChangeVariable(profileVar, "")
+	Process.ChangeVariable(slotVar, slot)
+	ignore(BuildMain(exe, folder))
+	mutable elapsed = 0
+	for (depBody, depConst, depMember)
+		Process.Wait(settleSeconds)
+		File(folder + depFile).Write(value)
+		started = Process.Elapsed
+		if BuildMain(exe, folder).exitCode is not 0
+			return validCeiling * rounds
+		elapsed = elapsed + (Process.Elapsed - started)
+	elapsed
+BuildMain(exe Text, folder Text) ProcessResult slow
+	Process.ChangeVariable(serverVar, "")
+	Process.RunTool(exe, "build \"" + folder + mainFile + "\"")
+Prepare(folder Text) slow
+	ignore(Directory.Delete(folder))
+	ignore(Directory.Create(folder))
+	File(folder + depFile).Write(depBase)
+	File(folder + extraFile).Write(extraCode)
+	File(folder + mainFile).Write(mainCode)
+Median(values Numbers) Number
+	CheckEditSpeed(Logger).Median((0.9, 0.3, 0.5)) is 0.5
+	sorted = values.Sorted
+	sorted((sorted.Length / 2).Floor)
+Best(candidate Number, baseline Number) Number slow
+	cores = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
+	path = TypeSource.Root + "/obj/EditSpeedBest_" + cores + ".txt"
+	exists = File(path).Exists
+	stored = exists then File(path).ReadText.Trim to Number else Error("Empty")
+	kept = stored is Error then baseline else stored.Minimum(baseline)
+	updated = candidate < kept and candidate < validCeiling then candidate else kept
+	if exists is false or updated < kept
+		ignore(File(path).Write(updated to Text))
+	kept
+StopAll(saved Texts, home Text, folder Text) slow
+	Process.ChangeVariable(profileVar, "")
+	Process.ChangeVariable(serverVar, "")
+	for (countSlot, candSlot, baseSlot)
+		Process.ChangeVariable(slotVar, value)
+		ignore(Process.RunTool(tool, stopText))
+		ignore(Process.RunTool(installed, stopText))
+	Process.ChangeVariable(serverVar, saved(0))
+	Process.ChangeVariable(slotVar, saved(1))
+	Process.ChangeVariable(profileVar, saved(2))
+	Directory.Change(home)
+	ignore(Directory.Delete(folder))
