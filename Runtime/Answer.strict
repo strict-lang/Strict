@@ -74,7 +74,7 @@ Keep(current Text, keepTypes = false) Answer
 	) then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
 	base = changed.Length > 0 then DropStamps(changed) else own
-	keptInferred = spread.Length > 0 then InferenceCache.None else base.inferred
+	keptInferred = isSameFolder then base.inferred else InferenceCache.None
 	keptTrial = isSameFolder then trial else TrialMachine.None
 	Answer(
 		base,
@@ -219,7 +219,7 @@ Carried(last Answer) Answer
 	Warm.Carried(Character).emission.files.Table("k") is "v"
 	Answer(0, Known).Carried(Warm).emission.files.Table("k") is "v"
 	kept = script.files.Length > 0 then script else last.script
-	inference = inferred.Result.folder is "" then last.inferred else inferred
+	inference = inferred.Result.folder is "" and inferred.decoded.Length is 0 then last.inferred else inferred
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
 	isSame = folder is last.folder or last.folder.StartsWith(folder + "|")
 	earlier = stamps.Length > 0 then stamps else (isSame then last.stamps else Dictionary(Text, Number))

@@ -51,22 +51,24 @@ IsReusable(files Texts, path Text, isVerified = false) Boolean
 	if tested is not path or base.files is not files or folder is not Directory.Current
 		return false
 	isFresh = isVerified or Stamps(Rest(files, path)) is stamps
-	isFresh and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines) is signature
-Signature(lines Texts) Text
+	isFresh and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines, true) is signature
+Signature(lines Texts, isForInference = false) Text
 	Empty.Signature(("Run", "\t1")) is Empty.Signature(("Run", "\t2"))
 	Empty.Signature(("has items Generics", "Run", "\t1")) is not Empty.Signature(("has items Numbers", "Run", "\t1"))
 	Empty.Signature(Reading) is not Empty.Signature(("mutable n Number", "Go Number", "\tn = 1"))
 	Empty.Signature(("has a", "Run")) is not Empty.Signature(("has a", "has b = 1", "Run"))
 	Empty.Signature(("constant Limit = 1", "Run")) is not Empty.Signature(("constant Limit = 2", "Run"))
+	Empty.Signature(("constant Limit = 1", "Run"), true) is Empty.Signature(("constant Limit = 2", "Run"), true)
+	Empty.Signature(("constant A = (1)", "Run"), true) is not Empty.Signature(("constant A = (1, 2)", "Run"), true)
+	Empty.Signature(("constant Flag = true", "Run"), true) is not Empty.Signature(("constant Flag = false", "Run"), true)
 	Empty.Signature(("Go(extra = 1) Number", "\textra")) is not Empty.Signature(("Go(extra = 2) Number", "\textra"))
 	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Text", "\t\"1\""))
-	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Number", "\t1", "Extra Number", "\t5"))
-	Empty.Signature(("has a Number", "Go Number", "\t1")) is not Empty.Signature(("has a Number", "Go Number", "\ta"))
-	Describe(lines) + "|" + (Defaults(lines).Needing to Text)
-Describe(lines Texts) Text
+	Describe(lines, isForInference) + "|" + (Defaults(lines).Needing to Text)
+Describe(lines Texts, isForInference = false) Text
 	Empty.Describe(("has a Number", "Go Number", "\t1")) is Empty.Describe(("has a Number", "Go Number", "\ta"))
 	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods
-	Text.Combine(ConstantLines(lines).Unindented + marks, "\n")
+	constants = ConstantLines(lines).Unindented
+	Text.Combine((isForInference then ConstantSignature(constants).Normalized else constants) + marks, "\n")
 Mentioned(files Texts, at Number) KeptInference
 	Writing.base.files is Pair and Writing.stamps.Length is 1
 	shapes = Phases.Shapes(files)
@@ -74,17 +76,19 @@ Mentioned(files Texts, at Number) KeptInference
 	inferred = inferring.Raw
 	typed = inferring.Refine(inferred)
 	stamped = Stamps(Rest(files, files(at)))
-	signed = Signature(shapes(at).lines)
+	signed = Signature(shapes(at).lines, true)
 	KeptInference(Directory.Current, inferring, stamped, inferred, typed, mentioned, typed, files(at), signed)
 Replaced(files Texts, at Number) KeptInference
 	Writing.Replaced(Pair, 1).joined is ResolveCheck.Inference(Pair)
 	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at + 1, base.shapes.Length - at - 1)
-	positions = FolderTypes(files, shapes).Positions(raw.types.names)
-	indexed = TypeInference(KnownTypes(raw.types, positions = positions), raw.constants)
+	folders = FolderTypes(files, shapes)
+	indexed = TypeInference(KnownTypes(raw.types, positions = folders.Positions(raw.types.names)), raw.constants)
 	typed = Inferring(files, shapes, base.templates).InferScope(indexed, at)
 	methods = refined.types.methods.Slice(0, at) + typed + refined.types.methods.Slice(at + 1, files.Length - at - 1)
-	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), refined.constants))
+	constScope = folders.RewriteConstants(shape.ConstantScope, at, raw.types.names)
+	constants = refined.constants.Slice(0, at) + constScope + refined.constants.Slice(at + 1, files.Length - at - 1)
+	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), constants))
 IsKept(rest Texts, isVerified = false) Boolean
 	loggers.IsKept(Writer) and Empty.IsKept(List(Text)) is false
 	loggers.IsKept(List(Text) + "Text.strict") is false

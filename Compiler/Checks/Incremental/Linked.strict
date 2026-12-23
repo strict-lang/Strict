@@ -128,3 +128,49 @@ constant SlowBody = (
 	),
 	("12", "Dep.strict", "Get Number\n\tProcess.Elapsed >= 0 then 2 else 0")
 )
+constant ConstVal = (
+	(
+		"15",
+		"Dep.strict", "constant Speed = 10\nGet Number\n\tSpeed",
+		"Caller.strict", "Compute Number\n\tDep.Speed + 5",
+		main, logged + "Caller.Compute)"
+	),
+	("25", "Dep.strict", "constant Speed = 20\nGet Number\n\tSpeed")
+)
+constant ConstList = (
+	(
+		"2",
+		"Dep.strict", "constant Items = (1, 2)\nCount Number\n\tItems.Length",
+		"Caller.strict", "Compute Number\n\tDep.Items.Length",
+		main, logged + "Caller.Compute)"
+	),
+	("3", "Dep.strict", "constant Items = (1, 2, 3)\nCount Number\n\tItems.Length")
+)
+constant ConstType = (
+	(
+		"1",
+		"Dep.strict", "constant Tag = 1\nGet Number\n\t1",
+		"Caller.strict", "Show Text\n\tDep.Tag to Text",
+		main, logged + "Caller.Show)"
+	),
+	("one", "Dep.strict", "constant Tag = \"one\"\nGet Number\n\t1")
+)
+constant ConstCond = (
+	(
+		"10",
+		"Dep.strict", "constant Flag = true\nGet Number\n\t1",
+		"Caller.strict", "Compute Number\n\tDep.Flag then 10 else 20",
+		main, logged + "Caller.Compute)"
+	),
+	("20", "Dep.strict", "constant Flag = false\nGet Number\n\t1")
+)
+constant ConstBody = (
+	(
+		"11",
+		"Dep.strict", "constant Speed = 10\nGet Number\n\tSpeed + 1",
+		"Caller.strict", "Compute Number\n\tDep.Get",
+		main, logged + "Caller.Compute)"
+	),
+	("21", "Dep.strict", "constant Speed = 20\nGet Number\n\tSpeed + 1"),
+	("22", "Dep.strict", "constant Speed = 20\nGet Number\n\tSpeed + 2")
+)

@@ -1,0 +1,43 @@
+has lines Texts
+constant Sample = ConstantSignature(("constant A = 1", "constant B = \"hi\"", "constant C = (1, 2)"))
+Normalized Texts
+	Sample.Normalized is ("constant A = 0", "constant B = \"\"", "constant C = (0, 0)")
+	for lines
+		Shape(value)
+Shape(line Text) Text
+	Sample.Shape("Run") is "Run"
+	Sample.Shape("constant A") is "constant A"
+	Sample.Shape("constant A = 42") is "constant A = 0"
+	Sample.Shape("constant B = \"x\"") is "constant B = \"\""
+	Sample.Shape("constant C = true") is "constant C = true"
+	if line.StartsWith("constant ") is false
+		return line
+	equal = line.IndexOf(" = ")
+	if equal < 0
+		return line
+	line.Substring(0, equal + 3) + ValueShape(line.Substring(equal + 3, line.Length - equal - 3).Trim)
+ValueShape(rhs Text) Text
+	Sample.ValueShape("-5") is "0" and Sample.ValueShape("1 + 2") is "1 + 2"
+	Sample.ValueShape("(1, 2, 3)") is "(0, 0, 0)"
+	if rhs is "true" or rhs is "false"
+		return rhs
+	tokens = Tokenizer(rhs).Tokens
+	if tokens.Length is 1 and rhs.StartsWith("\"") and rhs.EndsWith("\"")
+		return "\"\""
+	isSignedNumber = tokens.Length is 2 and tokens(0) is "-" and rhs to Number is not Error
+	if (tokens.Length is 1 or isSignedNumber) and rhs to Number is not Error
+		return "0"
+	rhs.StartsWith("(") and rhs.EndsWith(")") then TupleShape(rhs.Substring(1, rhs.Length - 2)) else rhs
+TupleShape(inner Text) Text
+	Sample.TupleShape("1, \"a\"") is "(0, \"\")"
+	mutable items = List(Mutable(Text))
+	mutable start = 0
+	mutable depth = 0
+	for inner
+		depth = depth + (value is in ("(", "[") then 1 else value is in (")", "]") then -1 else 0)
+		if value is "," and depth is 0
+			items.Add(ValueShape(inner.Substring(start, index - start).Trim))
+			start = index + 1
+	last = inner.Substring(start, inner.Length - start).Trim
+	items = last is not "" or items.Length > 0 then items + ValueShape(last) else items
+	"(" + Text.Combine(items, ", ") + ")"

@@ -14,10 +14,10 @@ Of(files Texts, path Text) InferenceCache
 	InferenceCache(Logged, isVerified = true).Of(KeptInference.Pair, "Logger.strict").isVerified
 	joined = Fitting(files, path).Of(files, path, isVerified)
 	if joined.folder is ""
-		return InferenceCache(entries, joined, isVerified)
+		return InferenceCache(entries, joined, isVerified, decoded)
 	others = Others(files, path)
 	kept = others.Slice(0, others.Length < Limit then others.Length else Limit - 1)
-	InferenceCache(List(KeptInference) + joined + kept, joined, isVerified)
+	InferenceCache(List(KeptInference) + joined + kept, joined, isVerified, decoded)
 Fitting(files Texts, path Text) KeptInference
 	Logged.Fitting(KeptInference.Pair, "Logger.strict").base.files is KeptInference.Writer
 	Logged.Fitting(KeptInference.Pair, "Text.strict").folder is ""
@@ -57,3 +57,21 @@ OthersDecoded(files Texts) List(KeptInference)
 	for decoded
 		if value.base.files is not files
 			value
+Update(files Texts, stamps Numbers) TypeInference
+	keptSample.Update(KeptInference.Pair, (1, 2)) is InferenceDisk.Logged
+	keptSample.Update(KeptInference.Writer, List(Number) + 1) is InferenceDisk.Empty
+	for decoded
+		if value.folder is Directory.Current and value.base.files is files and value.stamps.Length is stamps.Length
+			changed = FindChanged(value.stamps, stamps)
+			if changed.Length is 0
+				return value.joined
+			if changed.Length <= InferenceDisk.MaxLeaves
+				shapes = Phases.Shapes(files)
+				return Inferring(files, shapes, ResolveCheck.Generics(files, shapes)).Delta(value.joined, changed)
+	InferenceDisk.Empty
+FindChanged(stored Numbers, current Numbers) Numbers
+	InferenceCache.None.FindChanged((1, 2), (1, 9)) is List(Number) + 1
+	InferenceCache.None.FindChanged((1, 2), (1, 2)).Length is 0
+	for stored
+		if value is not current(index)
+			index

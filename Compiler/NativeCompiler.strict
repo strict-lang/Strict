@@ -94,6 +94,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		files = isClean then builder.answer.files else gate.files,
 		Types = isClean then builder.answer.Types else gate.Types,
 		signatures = isClean then builder.answer.signatures else gate.signatures,
+		inferred = isClean then builder.answer.inferred else gate.inferred,
 		pending = gate.pending
 	)
 	delivered = builder.delivered.Replace(runningTests.target, exe)

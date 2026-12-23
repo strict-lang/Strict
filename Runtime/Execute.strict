@@ -188,11 +188,10 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		sourceStamps = indexed
 	)
 	isWarm = isSameSet and AnswerCache.IsSameStamps(sourceStamps, indexed) and AnswerCache.CanWarm(seeded, path, true)
-	joined = isWarm or (
-		isSameSet is false and AnswerCache.IsSameStamps(sourceStamps, indexed, true) and
-		inferred.Result.base.files is files
-	) then inferred else AnswerCache.Infer(seeded, files, path, isSameSet)
-	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(joined, files, root, indexed)
+	joined = isWarm then inferred else AnswerCache.Infer(value, files, path, isSameSet)
+	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(
+		joined, files, root, indexed, checked.stamps
+	)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		types = answer.Types
@@ -201,7 +200,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		answer,
 		isWarm then answer.code else FolderServe.Keep(answer, root, path, checked),
 		indexed,
-		joined.Result.folder is not "" then joined else joined.Keep(
+		joined.Keep(
 			files,
 			checked.stamps,
 			current.types.names.Length > 0 then current else InferenceDisk(root).Load(files, indexed)

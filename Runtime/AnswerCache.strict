@@ -136,10 +136,15 @@ CanInfer(execute Execute, files Texts, path Text, isSameSet Boolean) Boolean
 Infer(execute Execute, files Texts, path Text, isSameSet Boolean) InferenceCache
 	AnswerCache.Infer(Execute, List(Text), "./Any.strict", false).entries.Length is 0
 	normalized = FileCompiler.Normalize(path)
-	CanInfer(execute, files, path, isSameSet) then execute.inferred.Of(files, normalized) else InferenceCache.None
-LoadType(joined InferenceCache, files Texts, root Text, stamps Dictionary(Text, Number)) TypeInference slow
+	CanInfer(execute, files, path, isSameSet) then execute.inferred.Of(
+		files, normalized
+	) else InferenceCache(List(KeptInference), decoded = execute.inferred.decoded)
+LoadType(joined InferenceCache, files Texts, root Text, stamps Dictionary(Text, Number), stampList = List(Number)) TypeInference slow
 	AnswerCache.LoadType(InferenceCache.None, List(Text), ".", Dictionary(Text, Number)).types.names.Length is 0
-	joined.Result.folder is not "" then joined.Result.joined else InferenceDisk(root).Load(files, stamps)
+	if joined.Result.folder is not ""
+		return joined.Result.joined
+	hit = stampList.Length is files.Length then joined.Update(files, stampList) else InferenceDisk.Empty
+	hit.types.names.Length > 0 then hit else InferenceDisk(root).Load(files, stamps)
 Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
 	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)
