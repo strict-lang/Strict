@@ -18,7 +18,9 @@ Sum linked for arm64 with the iPhoneOS 26.2 SDK and printed 35 in the iOS 17 sim
 SoulCraft linked for arm64. Its ad-hoc signed simulator app rendered the menu, hero, fonts and textures on iPhone 15.
 Audio opened. Background and resume kept rendering.
 Touch input, rotation and physical devices remain unverified. The MacMini lacks a signing identity.
-The signed bundle is read-only. Games save into Library/Application Support (`WindowPlacement.DataFolder`). `IOSWindow.m` also works in that folder, for games with relative save paths, and links `Content` there to the bundle. Not tried on iOS yet. See [mobile milestones](../plan.md#mobile).
+The signed bundle is read-only. Games save into Library/Application Support (`WindowPlacement.DataFolder`). `IOSWindow.m` also works in that folder, for games with relative save paths, and links `Content` there to the bundle. Starfall Defense saved there and read it back after a restart in the iPhone Simulator (iOS 26.3, 2026-12-23).
+iOS 26.3 warns that UIKit will require the `UIScene` lifecycle, `IOSWindow.m` still uses the application delegate only.
+When `simctl install` hangs even with an empty app, stop the `CoreSimulatorService` process, start the device again and wait until the load is low. See [mobile milestones](../plan.md#mobile).
 
 ## Legacy references
 
