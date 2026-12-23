@@ -214,6 +214,41 @@ constant BodySigChange = (
 	("4", "Dep.strict", "Get Number\n\t3"),
 	("6", "Dep.strict", "Get Text\n\t\"abcdef\"", "Caller.strict", "Compute Number\n\tDep.Get.Length")
 )
+constant ConstChain = (
+	(
+		"4",
+		"Dep.strict", "constant Base = 2\nGet Number\n\tBase",
+		"Mid.strict", "constant Doubled = Dep.Base * 2\nGet Number\n\tDoubled",
+		main, logged + "Mid.Doubled)"
+	),
+	("10", "Dep.strict", "constant Base = 5\nGet Number\n\tBase")
+)
+constant ConstDefault = (
+	(
+		"6",
+		"Dep.strict", "constant Def = 5\nGet Number\n\tDef",
+		"Caller.strict", "Add(x = Dep.Def) Number\n\tx + 1",
+		main, logged + "Caller.Add)"
+	),
+	("10", "Dep.strict", "constant Def = 9\nGet Number\n\tDef")
+)
+constant ConstInline = (
+	(
+		"6",
+		"Dep.strict", "constant Scale = 2\nGet Number\n\tScale",
+		"Caller.strict", "Scaled(x Number) Number\n\tx * Dep.Scale",
+		main, logged + "Caller.Scaled(3))"
+	),
+	("12", "Dep.strict", "constant Scale = 4\nGet Number\n\tScale")
+)
+constant ConstLoop = (
+	(
+		"12",
+		"Dep.strict", "constant Gain = 2\nGet Number\n\tGain",
+		main, "has logger\nRun\n\tmutable sum = 0\n\tfor (1, 2, 3)\n\t\tsum = sum + value * Dep.Gain\n\tlogger.Log(sum)"
+	),
+	("18", "Dep.strict", "constant Gain = 3\nGet Number\n\tGain")
+)
 constant turnedA = "Games/A/Gameplay/Battle.strict"
 constant turnedB = "Games/B/Combat/Battle.strict"
 constant Turned = (
