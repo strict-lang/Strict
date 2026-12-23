@@ -169,10 +169,13 @@ Outputs Texts
 	releases and rest(0).EndsWith(ContentBuilder.Ending) is false then files + FindReleases(release.Parent) else files
 FindReleases(parent Text) Texts
 	NativeCache(build, ("Examples/Sum.strict", ".")).FindReleases("obj/output/Missing").Length is 2
+	constant crossed = NativeCache(build, ("Examples/Sum.strict", ".", "linux")).FindReleases("obj/output/Missing")
+	Platform.Current is not Platform.Windows or crossed(1) is "obj/output/Missing/Release/Linux/Content/**"
 	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", "linux")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).IsEnabled
-	currentRelease = parent + "/Release/" + Platform.NameOf(Platform.Current)
+	options = NativeCompiler.Configure(NativeCompiler.Options(rest), rest(0))
+	currentRelease = LinuxBuild.ReleaseFolder(parent, options.isCrossing, options.isReleased)
 	mutable files = SupportFiles(NativeBuild.Output(rest(0), true)).Targets(currentRelease, rest(1))
 	name = Path(Output).FileName.text
 	for (parent + "/Release", currentRelease)

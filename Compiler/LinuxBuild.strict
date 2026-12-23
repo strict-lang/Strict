@@ -55,3 +55,10 @@ SysrootFlags(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")
 	runtime = clean + "/lib/x86_64-linux-gnu"
 	baseFlags = sysrootOption + clean + "\" -B\"" + libraries + libraryFlag
 	baseFlags + libraries + libraryFlag + runtime + "\" -Wl,-rpath-link,\"" + runtime + "\""
+ReleaseFolder(parent Text, isCrossing Boolean, isReleased Boolean) Text
+	constant current = "A/Release/" + Platform.NameOf(Platform.Current)
+	LinuxBuild.ReleaseFolder("A", true, true) is current and LinuxBuild.ReleaseFolder("A", false, false) is current
+	constant crossed = Platform.Current is Platform.Windows then "A/Release/Linux" else current
+	LinuxBuild.ReleaseFolder("A", true, false) is crossed
+	isLinux = isCrossing and isReleased is false and Platform.Current is Platform.Windows
+	parent + "/Release/" + Platform.NameOf(isLinux then Platform.Linux else Platform.Current)

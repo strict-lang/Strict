@@ -52,18 +52,23 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	if isReleased or isCrossing
 		NativePackage(isCrossing, isReleased)
 NativePackage(isCrossing Boolean, isReleased = false)
+	File("obj/output/Crossed/App.exe").Write("plain") is not Error
+	File("obj/output/Crossed/Release/Windows/App.exe").Write("released") is not Error
+	Platform.Current is not Platform.Windows or Release("obj/output/Crossed/App").NativePackage(true) is not Error
+	File("obj/output/Crossed/Release/Windows/App.exe").ReadText is "released"
 	if ContentBuilder(Parent).Source is not ""
 		Content(Parent + releaseContent)
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
+	programs = ending is "" or isReleased then List(Text) + ending else List(Text)
 	if IsDemo
-		return Refresh(Parent + releaseText, "", BuildOutput.Deliver(base), List(Text) + ending)
+		return Refresh(Parent + releaseText, "", BuildOutput.Deliver(base), programs)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
-	folder = Parent + "/Release/" + Platform.NameOf(Platform.Current)
+	folder = LinuxBuild.ReleaseFolder(Parent, isCrossing, isReleased)
 	isDirect = isReleased and Path(BuildOutput.Deliver(base)).FileName.text is not "Strict"
-	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), isDirect then List(Text) else List(Text) + ending)
-	linux = Parent + "/Release/Linux"
-	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
+	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), isDirect then List(Text) else programs)
+	linux = LinuxBuild.ReleaseFolder(Parent, true, false)
+	if isCrossing and folder is not linux and File(linux + "/" + Label(base)).Exists
 		Refresh(linux, linux + contentText, BuildOutput.Deliver(base), List(Text))
 IsDemo Boolean
 	File("obj/output/A.shell.html").Write("<html/>") is not Error
