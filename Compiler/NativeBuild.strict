@@ -135,7 +135,7 @@ Natives(path Text, root Text, types List(TypeEntry)) Texts
 			if Directory.Exists(folder) and folder is not in folders
 				folders.Add(folder)
 	folders
-Build(base Text, program Text, tools Toolchain, isCounting = false)
+Build(base Text, program Text, tools Toolchain, isCounting = false) slow
 	Unbuilt.Build("obj/output/Unbuilt/App", Broken, Windowed) is Error("NotBuilt")
 	Directory.Exists("obj/output/Unbuilt/Release") is false
 	elsewhere and Skipped.IsLogged(uncrossed) or NativeBuild.Build(Crossed, Broken, Windowed) is Error("CrossBuildFailed")

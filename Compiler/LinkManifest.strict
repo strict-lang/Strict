@@ -1,6 +1,7 @@
 has base Text
 has tools Toolchain
 constant linkExtension = ".link"
+constant missingStamp = "0:0"
 Manifest(executable Text, inputs Texts) Text slow
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Manifest("missing.exe", List(Text)).Length > 0
 	sources = NativeSources(tools.natives)
@@ -17,13 +18,32 @@ Stamps(paths Texts, isContent Boolean) Texts
 	for paths
 		if isContent and value.EndsWith(".exe") is false
 			value + "=" + CacheReason.FileTextStamp(value)
+		else if isContent
+			value + "=" + BinaryStamp(value)
 		else
 			file = File(value)
-			value + "=" + (file.Exists then file.Modified to Text + ":" + file.Length to Text else "0:0")
+			value + "=" + (file.Exists then file.Modified to Text + ":" + file.Length to Text else missingStamp)
+BinaryStamp(path Text) Text
+	LinkManifest("obj/output/Missing", Toolchain.OnWindows).BinaryStamp("missing.exe") is missingStamp
+	bytes = File(path).ReadBytes
+	if bytes.Length is 0
+		return missingStamp
+	head = bytes.Slice(0, bytes.Length.Minimum(2048))
+	tail = bytes.Slice((bytes.Length - 2048).Maximum(0), bytes.Length.Minimum(2048))
+	mutable numbers = List(Mutable(Text))
+	for head + tail
+		numbers.Add(value.number to Text)
+	(bytes.Length to Text) + ":" + Digest128.Hash(Text.Combine(numbers, ","))
 Record(executable Text, inputs Texts) slow
 	Directory.Create(Path(base).PathOnly.text)
 	File(base + linkExtension).Write(Manifest(executable, inputs))
 IsCurrent(executable Text, inputs Texts) Boolean slow
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).IsCurrent("missing.exe", List(Text)) is false
+	constant sameSize = "obj/output/SameSize.exe"
+	File(sameSize).Write("abcd" + "x".Repeat(4096)) is not Error
+	LinkManifest("obj/output/SameSize", Toolchain.OnWindows).Record(sameSize, List(Text) + sameSize) is not Error
+	LinkManifest("obj/output/SameSize", Toolchain.OnWindows).IsCurrent(sameSize, List(Text) + sameSize)
+	File(sameSize).Write("abce" + "x".Repeat(4096)) is not Error
+	LinkManifest("obj/output/SameSize", Toolchain.OnWindows).IsCurrent(sameSize, List(Text) + sameSize) is false
 	file = File(base + linkExtension)
 	file.Exists and file.ReadText is Manifest(executable, inputs)
