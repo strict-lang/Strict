@@ -15,6 +15,8 @@ constant Partial = TraitLinks(
 	),
 	"Strict/A"
 )
+constant checks = Scope(("IsChecked", "IsReady"), ("Boolean", "Boolean"))
+constant Complete = TraitLinks(TypeInference(KnownTypes(Checking, methods = (checks, checks)), Unset), "Strict/A")
 constant mocks = List(TypeEntry) + mockEntry
 constant Linking = TraitLinks(TypeInference(Checking, Unset), "Strict/A")
 constant Limited = TraitLinks(
@@ -28,6 +30,8 @@ constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockChe
 Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is ("Strict/A/MockCheck.IsChecked")
 	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
+	constant both = ("Strict/A/MockCheck.IsChecked", "Strict/A/MockCheck.IsReady")
+	Complete.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is both
 	traits = Traits(targets)
 	holders = traits.Length > 0 then Holders(entries, traits) else Dictionary(Text, Texts)
 	if holders.Length is 0
@@ -37,9 +41,18 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 		owner = value.LastIndexOf(".") > 0 then value.Substring(0, value.LastIndexOf(".")) else ""
 		method = owner is "" then "" else value.Substring(owner.Length + 1, value.Length - owner.Length - 1)
 		for owner is in holders then holders(owner) else List(Text)
-			if inference.types.MethodsOf(TypeEntry.ShortName(value)).TypeOf(method) is not ""
-				found.Add(value + "." + method)
-	found
+			found = found + Link(value, owner, method)
+	found.Unique
+Link(holder Text, trait Text, method Text) Texts
+	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 2
+	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsChecked") is ("Strict/A/MockCheck.IsChecked")
+	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 0
+	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
+	if defined.TypeOf(method) is ""
+		return List(Text)
+	for inference.types.MethodsOf(TypeEntry.ShortName(trait)).names
+		if defined.TypeOf(value) is not ""
+			holder + "." + value
 Traits(targets Texts) Texts
 	Linking.Traits(List(Text) + "Strict/A/Checker.IsChecked") is ("Strict/A/Checker")
 	Linking.Traits(List(Text) + "Strict/A/MockCheck.IsChecked").Length is 0
