@@ -60,8 +60,10 @@ IsSelected(only Text, index Number, name Text) Boolean
 	Stopped.IsSelected("Layered", 1, "Generics") is false
 	Stopped.IsSelected("1/8", 0, "Layered")
 	Stopped.IsSelected("2/8", 0, "Layered") is false and Stopped.IsSelected("2/8", 30, "Random")
-	Stopped.IsSelected("3/8", 1, "Generics") and Stopped.IsSelected("3/8", 30, "Random") is false
+	Stopped.IsSelected("6/8", 1, "Generics") and Stopped.IsSelected("3/8", 30, "Random") is false
 	Stopped.IsSelected("8/8", 6, "Bridged")
+	Stopped.IsSelected("3/13", 32, "Parted") and Stopped.IsSelected("5/13", 34, "Swapped")
+	Stopped.IsSelected("13/13", 8, "Lanes") and Stopped.IsSelected("12/13", 32, "Parted") is false
 	if only is "" or only is name
 		return true
 	slices = only.Split("/")
@@ -71,4 +73,8 @@ IsSelected(only Text, index Number, name Text) Boolean
 	total = slices(1) to Number
 	if total <= 2
 		return total <= 1 then part is 1 else index % 2 is part - 1
-	index is 0 then part is 1 else (name is "Random" then part is 2 else (index - 1) % (total - 2) is part - 3)
+	if total >= 6 and name is in ("Parted", "Interrupted", "Swapped")
+		return part is index - 29
+	bins = total - (total >= 6 then 5 else 2)
+	offset = total >= 6 then 6 else 3
+	index is 0 then part is 1 else (name is "Random" then part is 2 else (index - 1) % bins is part - offset)

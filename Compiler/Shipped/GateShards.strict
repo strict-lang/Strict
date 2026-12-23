@@ -18,11 +18,12 @@ Labels(name Text) Texts
 		return List(Text)
 	for Range(1, count + 1)
 		name + Space + value + Slash + count
-Merge(ran List(ProcessResult)) List(ProcessResult)
+Merge(ran List(ProcessResult), at = 0) List(ProcessResult)
 	GateShards(0).Merge(List(ProcessResult) + passed) is List(ProcessResult) + passed
 	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Length is 2
 	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Last.exitCode is 1
-	count <= 0 or ran.Length < count then ran else ran.Slice(count, ran.Length - count) + Combine(ran.Slice(0, count))
+	GateShards(2).Merge((ProcessResult(0, "head", ""), passed, failed), 1).First.Output is "head"
+	count <= 0 or ran.Length < at + count then ran else ran.Slice(0, at) + ran.Slice(at + count, ran.Length - at - count) + Combine(ran.Slice(at, count))
 Combine(parts List(ProcessResult)) ProcessResult
 	GateShards(2).Combine((ProcessResult(0, "a", ""), ProcessResult(2, "b", "e"))) is ProcessResult(2, "a\nb", "e")
 	mutable code = 0

@@ -22,6 +22,16 @@ constant hostCode = twiceCode + failedCode + readyCode
 constant randomCode = "(emscripten_sleep(1), printf(\"waited\\n\"), emscripten_sleep(1), emscripten_random() < 2 ? number * 2 : 0)"
 constant program = "Compiler/Checks/WebProgram.js \""
 constant printedText = "twice 42"
+constant copySuffix = "R"
+constant folders = ("", "F", "A", "M", copySuffix)
+constant gotText = "got "
+constant deletedPrefix = "DeletedPart: "
+constant replacedPrefix = "OldPageBesideSource: "
+constant failLabel = "fail"
+constant askLabel = "ask"
+constant deletedLabel = "deleted"
+constant replacedLabel = "replaced"
+constant nodePrefixes = (deletedPrefix, replacedPrefix, "FailedStart: ", "")
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
 	if nodes is Error or nodes.Length is 0
@@ -29,7 +39,7 @@ Run Number
 		return 0
 	folder = FolderBase + 1000000.Random.Floor
 	found = Try(folder, nodes.First + "/node")
-	for ("", "F", "A", "M")
+	for folders
 		Directory.Delete(folder + value)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
@@ -37,41 +47,76 @@ Run Number
 	0
 Try(folder Text, node Text) Text slow
 	PrepareAll(folder)
-	cmds = (BuildCmd(folder), BuildCmd(folder + "F"), BuildCmd(folder + "A"), BuildCmd(folder + "M"))
-	built = ToolRunner(Intermediates.Shell).Waves(cmds, 0, ("main", "fail", "ask", "misname"), 4)
+	cmds = (
+		BuildCmd(folder),
+		BuildCmd(folder + "F"),
+		BuildCmd(folder + "A"),
+		BuildCmd(folder + "M"),
+		BuildCmd(folder + copySuffix)
+	)
+	built = ToolRunner(Intermediates.Shell).Waves(cmds, 0, ("main", failLabel, askLabel, "misname", "copy"), 5)
+	early = VerifyEarly(built, folder, node)
+	if early is not ""
+		return early
+	Remove(folder)
+	Replace(folder + copySuffix)
+	File(folder + "M" + CodeFile).Write(hostCode)
+	rebuilt = ToolRunner(Intermediates.Shell).Waves(
+		(BuildCmd(folder), BuildCmd(folder + copySuffix), BuildCmd(folder + "M")),
+		0,
+		(deletedLabel, replacedLabel, "content"),
+		3
+	)
+	VerifyAll(rebuilt, built, folder, node)
+VerifyEarly(built List(ProcessResult), folder Text, node Text) Text slow
+	if built(1).exitCode is not 0
+		return built(1).Output + built(1).error
+	if built(4).exitCode is not 0
+		return built(4).Output + built(4).error
 	first = Unrun(built(0), folder, node)
 	if first is not ""
 		return "WebProgram: " + first
 	page = Process.RunTool(node, "Compiler/Checks/WebShell.js \"" + folder + pagePath + pageEnd, seconds)
-	if page.exitCode is not 0
-		return "LoadingPage: " + page.Output + page.error
-	Remove(folder)
-	again = Unrun(Build(folder), folder, node)
-	if again is not ""
-		return "DeletedPart: " + again
-	Replace(folder)
-	changed = Unrun(Build(folder), folder, node)
-	failed = changed is "" then CheckParallel(folder, node, built) else "OldPageBesideSource: " + changed
-	failed is "" then MisnameContent(folder + "M") else failed
+	page.exitCode is 0 then Hidden(built(3), "WebTwice.c:4:") else "LoadingPage: " + page.Output + page.error
+VerifyAll(rebuilt List(ProcessResult), built List(ProcessResult), folder Text, node Text) Text slow
+	if rebuilt(0).exitCode is not 0
+		return deletedPrefix + rebuilt(0).Output + rebuilt(0).error
+	if rebuilt(1).exitCode is not 0
+		return replacedPrefix + rebuilt(1).Output + rebuilt(1).error
+	missing = Hidden(rebuilt(2), "WebContent.txt:line 6: ContentNotFound")
+	if missing is not ""
+		return missing
+	RunAll(folder, node, built(2).exitCode is 0 then "" else built(2).Output + built(2).error)
+RunAll(folder Text, node Text, askError Text) Text slow
+	if askError is not ""
+		return askError
+	cmds = (
+		program + folder + pagePath + pageEnd,
+		program + folder + copySuffix + pagePath + pageEnd,
+		program + folder + "F" + pagePath + pageEnd + " never.txt500000",
+		program + folder + "A" + pagePath + pageEnd
+	)
+	CheckNodes(ToolRunner(node).Waves(cmds, 0, (deletedLabel, replacedLabel, failLabel, askLabel), 4))
+CheckNodes(ran List(ProcessResult)) Text
+	CheckWeb.CheckNodes((
+		ProcessResult(0, printedText, ""),
+		ProcessResult(0, printedText, ""),
+		ProcessResult(0, "", ""),
+		ProcessResult(0, printedText, "")
+	)) is ""
+	CheckWeb.CheckNodes((ProcessResult(1, "bad", ""), ProcessResult(0, printedText, ""))) is "DeletedPart: got bad"
+	for ran
+		if (value.exitCode is 0 and (index is 2 or printedText is in value.Output)) is false
+			return nodePrefixes(index) + (index is 2 then value.Output + value.error else gotText + value.Output + value.error)
+	""
 PrepareAll(folder Text) slow
-	for ("", "F", "A", "M")
+	for folders
 		Fill(folder + value)
 	File(folder + "F" + MainFile).Write(CollectingCode)
 	File(folder + "A" + MainFile).Write(AskingCode)
 	File(folder + "A" + listFile).Delete
 	File(folder + "M" + listFile).Write(listed + "skip Content/Gone.txt")
 	File(folder + "M" + CodeFile).Write(Text.Combine(hostCode, "\n").Replace("2;", "2"))
-CheckParallel(folder Text, node Text, built List(ProcessResult)) Text slow
-	if built(1).exitCode is not 0
-		return built(1).Output + built(1).error
-	ran = Process.RunTool(node, program + folder + "F" + pagePath + pageEnd + " never.txt500000", seconds)
-	if ran.exitCode is not 0
-		return "FailedStart: " + ran.Output + ran.error
-	asked = Unrun(built(2), folder + "A", node)
-	asked is "" then Hidden(built(3), "WebTwice.c:4:") else "AskedFiles: " + asked
-MisnameContent(folder Text) Text slow
-	File(folder + CodeFile).Write(hostCode)
-	Hidden(Build(folder), "WebContent.txt:line 6: ContentNotFound")
 Replace(folder Text) slow
 	for (html, ".js")
 		File(folder + "/WebTwiceApp" + value).Write(File(folder + pagePath + value).ReadBytes)
@@ -93,8 +138,6 @@ Fill(folder Text) slow
 	File(folder + MainFile).Write(MainCode)
 	File(folder + CodeFile).Write(hostCode)
 	File(folder + listFile).Write(listed)
-Build(folder Text) ProcessResult slow
-	Process.RunTool(CheckTests.Tool, BuildArgs(folder), seconds)
 Remove(folder Text) slow
 	for Directory.Files(folder + "/obj", "*.o")
 		File(value).Delete
@@ -104,7 +147,7 @@ Unrun(built ProcessResult, folder Text, node Text) Text slow
 	if built.exitCode is not 0
 		return built.Output + built.error
 	ran = Process.RunTool(node, program + folder + pagePath + pageEnd, seconds)
-	ran.exitCode is 0 and printedText is in ran.Output then "" else "got " + ran.Output + ran.error
+	ran.exitCode is 0 and printedText is in ran.Output then "" else gotText + ran.Output + ran.error
 Hidden(built ProcessResult, named Text) Text
 	CheckWeb.Hidden(ProcessResult(1, "native/WebTwice.c:4:19: error: expected ;", ""), "WebTwice.c:4:") is ""
 	CheckWeb.Hidden(ProcessResult(0, "Built", ""), "WebTwice.c:4:").StartsWith("ErrorNotNamed: WebTwice.c:4:")

@@ -5,10 +5,9 @@ constant siblingSeconds = 1800
 constant Quick = ("Compiler/Checks/CheckBootstrap", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Rotated = ("Compiler/Checks/CheckPaths", "Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale", "Compiler/Checks/CheckReplace", "Compiler/Checks/CheckDeadline", "Compiler/Checks/Incremental/CheckIncremental")
 constant Programs = (
-	Quick(0), "Compiler/Checks/CheckWeb", "Runtime/Core/CheckCache", "Runtime/Core/CheckTests"
-) + Rotated.Slice(0, 3) + (
-	"Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel"
-) + Quick.Slice(1, 5) + ("Compiler/Checks/CheckBrokenRun", Rotated(3), Rotated(4), Rotated.Last)
+	Quick(0), Rotated(0), Rotated(2), Rotated(1), "Compiler/Checks/CheckWeb", Rotated(3), Rotated(4),
+	"Runtime/Core/CheckCache", "Runtime/Core/CheckTests", "Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel"
+) + Quick.Slice(1, 5) + ("Compiler/Checks/CheckBrokenRun", Rotated.Last)
 constant Missing = GateChecks("no.exe")
 constant heavyCheck = "test Compiler native"
 constant compilerCheck = "check Compiler"
@@ -26,6 +25,7 @@ constant exitPrefix = " (exit "
 constant exitSuffix = "), "
 constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
+constant shardCount = 13
 constant fullLimit = coreCount >= 32 then 16 else (coreCount >= 16 then 8 else 4)
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
 Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
@@ -131,18 +131,18 @@ OverlapRest(rest Texts) Text slow
 	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
 	stageLabels = fixpoint.IsProven then List(Text) else List(Text) + "Second stage"
 	end = Intermediates.IsWindows then Commands else List(Text)
-	sharded = GateShards(end.Length > 0 then 8 else 0)
+	sharded = GateShards(end.Length > 0 then shardCount else 0)
 	allEnd = sharded.count > 0 then end.Slice(0, end.Length - 1) else end
-	commands = sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
-		Siblings.Commands(repos, target) + Intermediates.Commands(target, rest) + staged + allEnd
+	commands = Siblings.Commands(repos, target) + sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
+		Intermediates.Commands(target, rest) + staged + allEnd
 	)
-	labels = sharded.Labels(Chosen.Last) + (
-		repos + rest + stageLabels + (allEnd.Length is 0 then List(Text) else Chosen.Slice(0, allEnd.Length))
+	labels = repos + sharded.Labels(Chosen.Last) + (
+		rest + stageLabels + (allEnd.Length is 0 then List(Text) else Chosen.Slice(0, allEnd.Length))
 	)
 	ran = ToolRunner(Intermediates.Shell).Waves(
 		commands, SiblingRerun.CommandBytes, labels, SiblingRerun.None.Limit(commands.Length, fullLimit)
 	)
-	JudgeBoth(repos, rest, sharded.Merge(ran))
+	JudgeBoth(repos, rest, sharded.Merge(ran, repos.Length))
 JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
 	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
