@@ -92,7 +92,7 @@ Build(literal VmValue, suffix Text) Texts
 Cache(built Texts, result Text, pin Text) Texts
 	Text.Combine(ItemLists(Literals, 0).Cache(List(Text), "%x", "pin")).IndexOf("@strict_cache_claim") > 0
 	ItemLists(Literals, 0).Cache(List(Text), "%x", "pin").Index("    cf.cond_br %t0u, ^l0, ^q0") is 2
-	CacheClaim(function, position).Around(built, result, pin)
+	CacheClaim(function, position, "", ConstantPool(function, position).Cache).Around(built, result, pin)
 Creat(count Number, suffix Text, target = "") Texts
 	ItemLists(Listed, 0).Creat(0, "").First is "    %t0l = func.call @strict_list_empty() : () -> f64"
 	ItemLists(Listed, 0).Creat(2, "").First is "    %t0q = arith.constant 0x4018000000000000 : f64"

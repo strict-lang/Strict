@@ -7,6 +7,7 @@ constant objPrefix = "./obj/"
 constant sourcesExtension = ".sources"
 constant Sample = SourceDisk(".")
 constant SampleFile = "./obj/SourceDiskSample.strict"
+constant heldFile = "./obj/SourceDiskHeld.strict"
 constant HasSample = File(SampleFile).Write(("Run Number", "\t1")) is not Error
 constant copied = "./obj/output/SourceDiskCopied"
 constant isPlaced = Directory.Create(copied + objFolder) is not Error and File(copied + "/A.strict").Write(("Run Number", "\t1")) is not Error
@@ -94,7 +95,7 @@ IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 	dirs = lines.Slice(meta(3), meta(4))
 	IsFilesCurrent(files, meta.Slice(6, meta(3)), known) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
 Write(normalized Text, reached Texts, known = Dictionary(Text, Number)) Texts slow
-	if reached.Length is 0 or normalized is ""
+	if reached.Length is 0 or normalized is "" or IsHeld(normalized)
 		return reached
 	dirs = WorkspaceFolders(normalized, reached)
 	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
@@ -104,6 +105,12 @@ Write(normalized Text, reached Texts, known = Dictionary(Text, Number)) Texts sl
 	ignore(WholeFile(cachePath).Seal(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
 	ignore(SourceScans.SaveFiles(reached))
 	reached
+IsHeld(path Text) Boolean
+	Sample.IsHeld("./Missing.strict") is false and Sample.IsHeld("./Any.strict") is false
+	File(heldFile).InMemory("Run Number\n\t1") is not Error and File(Sample.CachePath(heldFile)).Delete is not Error
+	Sample.IsHeld(heldFile) and Sample.Write(heldFile, List(Text) + heldFile).Length is 1
+	File(Sample.CachePath(heldFile)).Exists is false and File(heldFile).InMemory("") is not Error
+	File(path).Exists and File(path).Modified is 0
 WorkspaceFolders(normalized Text, reached Texts) Texts slow
 	Sample.WorkspaceFolders(SampleFile, List(Text) + SampleFile) is List(Text) + "./obj"
 	constant emptyRoot = "./obj/W"

@@ -24402,7 +24402,7 @@
     %running = func.call @strict_malloc(%flagBytes) : (i64) -> !llvm.ptr
     %clear = arith.constant 0 : i32
     %cleared = llvm.call @memset(%running, %clear, %flagBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %running, %runningSlot : !llvm.ptr, !llvm.ptr
     %single = arith.cmpi slt, %effective, %twoI : i64
     cf.cond_br %single, ^direct, ^pooled
@@ -24539,7 +24539,7 @@
   ^order:
     %totalSlot = llvm.getelementptr %context[11] : (!llvm.ptr) -> !llvm.ptr, i64
     %total = llvm.load %totalSlot : !llvm.ptr -> i64
-    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, i64
     %running = llvm.load %runningSlot : !llvm.ptr -> !llvm.ptr
     %lineSlot = llvm.mlir.addressof @strict_tool_line : !llvm.ptr
     %line = llvm.load %lineSlot : !llvm.ptr -> i64
@@ -24648,7 +24648,7 @@
     %freeSlot = llvm.getelementptr %context[13] : (!llvm.ptr) -> !llvm.ptr, f64
     %free = llvm.load %freeSlot : !llvm.ptr -> f64
     %isKeeping = arith.cmpf ogt, %free, %none : f64
-    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %runningSlot = llvm.getelementptr %context[15] : (!llvm.ptr) -> !llvm.ptr, i64
     %running = llvm.load %runningSlot : !llvm.ptr -> !llvm.ptr
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
     %batch = arith.select %isKeeping, %contextBits, %zeroLim : i64
@@ -25438,7 +25438,7 @@
     return
   }
   // the module text of a program whose PTX is an index of libraries (code is freed), any other code as it is
-  func.func private @strict_gpu_linked(%code: !llvm.ptr, %isOlder: i1) -> !llvm.ptr {
+  func.func private @strict_gpu_linked(%code: !llvm.ptr, %isOlder: i1, %place: i64) -> !llvm.ptr {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %seven = arith.constant 7 : i64
@@ -25500,7 +25500,7 @@
     %nameCopied = llvm.call @memcpy(%name, %cursor, %length) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %nameEnd = llvm.getelementptr %name[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %terminator, %nameEnd : i8, !llvm.ptr
-    %library = func.call @strict_gpu_beside(%name, %ending) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %library = func.call @strict_gpu_index_library(%name, %ending, %place) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %libraryLine = llvm.call @strchr(%library, %newline32) : (!llvm.ptr, i32) -> !llvm.ptr
     %libraryNeeds = llvm.call @strstr(%library, %needsMark) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %marker = llvm.call @strstr(%library, %definitionsMark) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
@@ -25599,7 +25599,9 @@
     %runtimeEnding = llvm.getelementptr %runtimeEndingLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %runtimeOlderEndingLengths = llvm.mlir.addressof @strict_gpu_runtime_older_ending : !llvm.ptr
     %runtimeOlderEnding = llvm.getelementptr %runtimeOlderEndingLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %newer = func.call @strict_gpu_beside(%stem, %newerEnding) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %placeSlot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %newer = func.call @strict_gpu_placed(%stem, %newerEnding, %placeSlot) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %newerPlace = llvm.load %placeSlot : !llvm.ptr -> i64
     %runtime = func.call @strict_gpu_beside_shared(%stem, %runtimeEnding) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     func.call @strict_gpu_matched(%ptx, %newerEnding, %newer, %runtime) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> ()
     %abandonedSlot = llvm.mlir.addressof @strict_gpu_warm_abandoned : !llvm.ptr
@@ -25610,11 +25612,12 @@
     return %newer : !llvm.ptr
   ^usable:
     %isIndexed = func.call @strict_gpu_is_index(%newer) : (!llvm.ptr) -> i1
-    %olderRead = func.call @strict_gpu_beside(%stem, %olderEnding) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %olderRead = func.call @strict_gpu_placed(%stem, %olderEnding, %placeSlot) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %olderPlace = llvm.load %placeSlot : !llvm.ptr -> i64
     %isOlderText = arith.constant true
     %isNewerText = arith.constant false
-    %older = func.call @strict_gpu_linked(%olderRead, %isOlderText) : (!llvm.ptr, i1) -> !llvm.ptr
-    %newerLinked = func.call @strict_gpu_linked(%newer, %isNewerText) : (!llvm.ptr, i1) -> !llvm.ptr
+    %older = func.call @strict_gpu_linked(%olderRead, %isOlderText, %olderPlace) : (!llvm.ptr, i1, i64) -> !llvm.ptr
+    %newerLinked = func.call @strict_gpu_linked(%newer, %isNewerText, %newerPlace) : (!llvm.ptr, i1, i64) -> !llvm.ptr
     // the older runtime kernels come from where the newer ones do: a program with runtime kernels of its own and none for
     // older GPUs (one PTX for all) must not take the shared older ones of other programs
     %ownRuntime = func.call @strict_gpu_beside(%stem, %runtimeEnding) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
@@ -25992,17 +25995,62 @@
   // stale file left beside the executable by an older build), else in its ptx folder (shipped builds) or else beside it
   // (libraries named ptx/...), as text, an empty text when it cannot be read
   func.func private @strict_gpu_beside(%stem: !llvm.ptr, %ending: !llvm.ptr) -> !llvm.ptr {
+    %one = arith.constant 1 : i64
+    %place = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %text = func.call @strict_gpu_placed(%stem, %ending, %place) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    return %text : !llvm.ptr
+  }
+  // the same text with where it came from stored in place: 4 (the length of obj/) for the obj folder, 0 for the ptx folder,
+  // beside the executable or nowhere, the libraries of an index are read only there (strict_gpu_index_library)
+  func.func private @strict_gpu_placed(%stem: !llvm.ptr, %ending: !llvm.ptr, %place: !llvm.ptr) -> !llvm.ptr {
+    %besideLength = arith.constant 0 : i64
+    %objLength = arith.constant 4 : i64
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
+    %folderLength = func.call @strict_gpu_folder_length(%executable) : (!llvm.ptr) -> i64
+    %objLengths = llvm.mlir.addressof @strict_gpu_beside_obj : !llvm.ptr
+    %obj = llvm.getelementptr %objLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %objFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %obj, %objLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isObjMissing = llvm.icmp "eq" %objFile, %unset : !llvm.ptr
+    cf.cond_br %isObjMissing, ^shipped, ^found(%objFile, %objLength : !llvm.ptr, i64)
+  ^shipped:
+    %ptxLengths = llvm.mlir.addressof @strict_gpu_beside_ptx : !llvm.ptr
+    %ptx = llvm.getelementptr %ptxLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %ptxFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %ptx, %objLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isPtxMissing = llvm.icmp "eq" %ptxFile, %unset : !llvm.ptr
+    cf.cond_br %isPtxMissing, ^beside, ^found(%ptxFile, %besideLength : !llvm.ptr, i64)
+  ^beside:
+    %besideFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %obj, %besideLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    cf.br ^found(%besideFile, %besideLength : !llvm.ptr, i64)
+  ^found(%file: !llvm.ptr, %found: i64):
+    llvm.store %found, %place : i64, !llvm.ptr
+    %text = func.call @strict_gpu_file_text(%file) : (!llvm.ptr) -> !llvm.ptr
+    return %text : !llvm.ptr
+  }
+  // a library of an index found in place (4 the obj folder of the executable, 0 its ptx folder or beside it, where the
+  // library names start with ptx/): only from the folder of its index, an executable in obj took its index from there and
+  // the libraries an older build left in obj/obj, its loops gave the results of the older build
+  func.func private @strict_gpu_index_library(%name: !llvm.ptr, %ending: !llvm.ptr, %place: i64) -> !llvm.ptr {
+    %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
+    %folderLength = func.call @strict_gpu_folder_length(%executable) : (!llvm.ptr) -> i64
+    %objLengths = llvm.mlir.addressof @strict_gpu_beside_obj : !llvm.ptr
+    %obj = llvm.getelementptr %objLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %file = func.call @strict_gpu_file_opened(%executable, %folderLength, %obj, %place, %name, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %text = func.call @strict_gpu_file_text(%file) : (!llvm.ptr) -> !llvm.ptr
+    return %text : !llvm.ptr
+  }
+  // the length of the folder of a path with its last separator, 0 without one
+  func.func private @strict_gpu_folder_length(%path: !llvm.ptr) -> i64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
-    %length = llvm.call @strlen(%executable) : (!llvm.ptr) -> i64
+    %length = llvm.call @strlen(%path) : (!llvm.ptr) -> i64
     cf.br ^find(%length : i64)
   ^find(%at: i64):
     %atStart = arith.cmpi eq, %at, %zero : i64
     cf.cond_br %atStart, ^folder(%zero : i64), ^check
   ^check:
     %before = arith.subi %at, %one : i64
-    %characterSlot = llvm.getelementptr %executable[%before] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %characterSlot = llvm.getelementptr %path[%before] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %character = llvm.load %characterSlot : !llvm.ptr -> i8
     %slash = arith.constant 47 : i8
     %backslash = arith.constant 92 : i8
@@ -26011,27 +26059,16 @@
     %isSeparator = arith.ori %isSlash, %isBackslash : i1
     cf.cond_br %isSeparator, ^folder(%at : i64), ^find(%before : i64)
   ^folder(%folderLength: i64):
+    return %folderLength : i64
+  }
+  // the text of an opened file, closed after it, an empty text for none
+  func.func private @strict_gpu_file_text(%file: !llvm.ptr) -> !llvm.ptr {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
     %terminator = arith.constant 0 : i8
     %unset = llvm.mlir.zero : !llvm.ptr
-    %objLength = arith.constant 4 : i64
-    %objLengths = llvm.mlir.addressof @strict_gpu_beside_obj : !llvm.ptr
-    %obj = llvm.getelementptr %objLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %objFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %obj, %objLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    %isObjMissing = llvm.icmp "eq" %objFile, %unset : !llvm.ptr
-    cf.cond_br %isObjMissing, ^shipped, ^found(%objFile : !llvm.ptr)
-  ^shipped:
-    %ptxLengths = llvm.mlir.addressof @strict_gpu_beside_ptx : !llvm.ptr
-    %ptx = llvm.getelementptr %ptxLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %ptxFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %ptx, %objLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    %isPtxMissing = llvm.icmp "eq" %ptxFile, %unset : !llvm.ptr
-    cf.cond_br %isPtxMissing, ^beside, ^found(%ptxFile : !llvm.ptr)
-  ^beside:
-    %besideLength = arith.constant 0 : i64
-    %besideFile = func.call @strict_gpu_file_opened(%executable, %folderLength, %obj, %besideLength, %stem, %ending) : (!llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    %isMissing = llvm.icmp "eq" %besideFile, %unset : !llvm.ptr
-    cf.cond_br %isMissing, ^empty, ^found(%besideFile : !llvm.ptr)
-  ^found(%file: !llvm.ptr):
-    cf.br ^read
+    %isMissing = llvm.icmp "eq" %file, %unset : !llvm.ptr
+    cf.cond_br %isMissing, ^empty, ^read
   ^empty:
     %nothing = func.call @strict_malloc(%one) : (i64) -> !llvm.ptr
     llvm.store %terminator, %nothing : i8, !llvm.ptr
@@ -27263,6 +27300,26 @@
   ^done:
     return
   }
+  // a kernel the loaded module of the program lacks stops the program with its name (an emptied or older library next to
+  // the executable): its loop ran on the processor without a word; without a module (no GPU, a refused load) it still does
+  llvm.mlir.global internal constant @strict_gpu_kernel_missing_text("\6E\00\00\00\00\00\00\00\6E\00\00\00\00\00\00\00Error: GpuKernelMissing: the GPU kernel %s is not in the kernel libraries next to %s, build the program again\0A\00") : !llvm.array<127 x i8>
+  func.func private @strict_gpu_kernel_missing(%name: !llvm.ptr) {
+    %zero = arith.constant 0 : i64
+    %handles = llvm.mlir.addressof @strict_gpu_handles : !llvm.ptr
+    %moduleSlot = llvm.getelementptr %handles[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %module = llvm.load %moduleSlot : !llvm.ptr -> i64
+    %isLoaded = arith.cmpi ne, %module, %zero : i64
+    cf.cond_br %isLoaded, ^named, ^done
+  ^named:
+    %textLengths = llvm.mlir.addressof @strict_gpu_kernel_missing_text : !llvm.ptr
+    %text = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
+    %printed = llvm.call @printf(%text, %name, %executable) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    func.call @strict_gpu_stop() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   // a kernel that ran (a result, not 0 for "run it on the CPU") is counted for Process.Executed
   func.func private @strict_gpu_run(%ptx: !llvm.ptr, %name: !llvm.ptr, %slot: !llvm.ptr, %count: i64, %source: f64, %kind: i64, %values: !llvm.ptr, %valueCount: i64, %mask: i64, %rows: i64, %dots: i64, %lanes: i64, %group: i64, %packedFormat: i64, %guards: i64) -> f64 {
     %result = func.call @strict_gpu_dispatched(%ptx, %name, %slot, %count, %source, %kind, %values, %valueCount, %mask, %rows, %dots, %lanes, %group, %packedFormat, %guards) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64) -> f64
@@ -27604,7 +27661,10 @@
     %shortBlock = arith.constant 128 : i64
     %shortAttention = arith.cmpi eq, %lanes, %shortLanes : i64
     %threads = arith.select %shortAttention, %shortBlock, %denseThreads : i64
-    cf.cond_br %missing, ^release, ^chosen
+    cf.cond_br %missing, ^lacking, ^chosen
+  ^lacking:
+    func.call @strict_gpu_kernel_missing(%chosenName) : (!llvm.ptr) -> ()
+    cf.br ^release
   ^chosen:
     %unpackedResult = arith.cmpi eq, %packed, %none : i64
     %allBrainInputs = func.call @strict_gpu_all_brains(%slots, %kind, %valueCount, %mask, %rows) : (!llvm.ptr, i64, i64, i64, i64) -> i1
@@ -33533,7 +33593,7 @@
     llvm.store %count, %countSlot : i64, !llvm.ptr
     %listSlot = llvm.getelementptr %rotation[3] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %list, %listSlot : f64, !llvm.ptr
-    %functionSlot = llvm.getelementptr %rotation[4] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %functionSlot = llvm.getelementptr %rotation[4] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %function, %functionSlot : !llvm.ptr, !llvm.ptr
     %keptSlot = llvm.getelementptr %rotation[5] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %none, %keptSlot : i64, !llvm.ptr
@@ -33621,7 +33681,7 @@
     llvm.store %count, %countSlot : i64, !llvm.ptr
     %listSlot = llvm.getelementptr %rotation[3] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %list, %listSlot : f64, !llvm.ptr
-    %functionSlot = llvm.getelementptr %rotation[4] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %functionSlot = llvm.getelementptr %rotation[4] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %function, %functionSlot : !llvm.ptr, !llvm.ptr
     %keptSlot = llvm.getelementptr %rotation[5] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %none, %keptSlot : i64, !llvm.ptr
@@ -34504,13 +34564,13 @@
     llvm.store %downData, %context : !llvm.ptr, !llvm.ptr
     %downBitsAt = llvm.getelementptr %context[1] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %downBits, %downBitsAt : i64, !llvm.ptr
-    %upDataAt = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %upDataAt = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %upData, %upDataAt : !llvm.ptr, !llvm.ptr
     %upBitsAt = llvm.getelementptr %context[3] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %upBits, %upBitsAt : i64, !llvm.ptr
-    %downsAt = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %downsAt = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %staging, %downsAt : !llvm.ptr, !llvm.ptr
-    %upsAt = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %upsAt = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %ups, %upsAt : !llvm.ptr, !llvm.ptr
     %widthAt = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %width, %widthAt : i64, !llvm.ptr
@@ -34557,13 +34617,13 @@
     %downData = llvm.load %context : !llvm.ptr -> !llvm.ptr
     %downBitsAt = llvm.getelementptr %context[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %downBits = llvm.load %downBitsAt : !llvm.ptr -> i64
-    %upDataAt = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %upDataAt = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %upData = llvm.load %upDataAt : !llvm.ptr -> !llvm.ptr
     %upBitsAt = llvm.getelementptr %context[3] : (!llvm.ptr) -> !llvm.ptr, i64
     %upBits = llvm.load %upBitsAt : !llvm.ptr -> i64
-    %downsAt = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %downsAt = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, i64
     %downs = llvm.load %downsAt : !llvm.ptr -> !llvm.ptr
-    %upsAt = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %upsAt = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, i64
     %ups = llvm.load %upsAt : !llvm.ptr -> !llvm.ptr
     %widthAt = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, i64
     %width = llvm.load %widthAt : !llvm.ptr -> i64
@@ -34676,7 +34736,7 @@
     %count = llvm.load %countSlot : !llvm.ptr -> i64
     %listSlot = llvm.getelementptr %entry[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %list = llvm.load %listSlot : !llvm.ptr -> f64
-    %functionSlot = llvm.getelementptr %entry[4] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %functionSlot = llvm.getelementptr %entry[4] : (!llvm.ptr) -> !llvm.ptr, i64
     %function = llvm.load %functionSlot : !llvm.ptr -> !llvm.ptr
     %keptSlot = llvm.getelementptr %entry[5] : (!llvm.ptr) -> !llvm.ptr, i64
     %kept = llvm.load %keptSlot : !llvm.ptr -> i64

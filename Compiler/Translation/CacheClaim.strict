@@ -10,7 +10,8 @@ constant prefix = "@ds"
 constant opening = " = llvm.mlir.addressof " + prefix
 constant closing = "  ^m"
 constant plainKinds = ("Number", "Boolean", "Text")
-constant sample = CacheClaim(FieldDefault.Labeling.function, 0)
+constant plainCache = "@lLabeled_Run_0_0"
+constant sample = CacheClaim(FieldDefault.Labeling.function, 0, "", plainCache)
 constant tagged = CacheClaim(FieldDefault.Labeling.function, 3, "d1", "@dsLabeled_names")
 constant opener = "    %t3d1kg = llvm.mlir.addressof @dsLabeled_names : !llvm.ptr"
 constant joiner = "  ^m3_d1(%t3d1kr: f64):"
@@ -20,9 +21,6 @@ Temp(letter Text) Text
 Mark Text
 	sample.Mark is "0" and tagged.Mark is "3_d1"
 	tag is "" then position to Text else position + "_" + tag
-Cache Text
-	sample.Cache is "@lLabeled_Run_0_0" and tagged.Cache is "@dsLabeled_names"
-	shared is "" then ConstantPool(function, position).Cache else shared
 Name(owner TypeEntry, member MemberEntry) Text
 	sample.Name(FieldDefault.Labeled, FieldDefault.Labeled.members.Last) is "@dsLabeled_names"
 	sample.Name(FieldDefault.Labeled, FieldDefault.Label) is ""
@@ -36,12 +34,13 @@ Name(owner TypeEntry, member MemberEntry) Text
 			return ""
 	prefix + function.Escape(owner.Name) + "_" + member.Name
 Around(built Texts, result Text, pin Text) Texts
+	sample.Around(List(Text), "%x", "pin").First is "    %t0g = llvm.mlir.addressof " + plainCache + llvmPtr
 	sample.Around(List(Text), "%x", "pin").Index("    cf.cond_br %t0u, ^l0, ^q0") is 2
 	sample.Around(List(Text), "%x", "pin").Index("    func.call @pin(%x) : (f64) -> ()") is 7
 	sample.Around(List(Text), "%x", "pin").Last is "  ^m0(%t0r: f64):"
 	tagged.Around(List(Text), "%x", "pin").First is opener and tagged.Around(List(Text), "%x", "pin").Last is joiner
 	tagged.Around(List(Text), "%x", "pin")(2) is "    cf.cond_br %t3d1ku, ^l3_d1, ^q3_d1"
-	address = IrText.Indent + Temp("g") + " = llvm.mlir.addressof " + Cache + llvmPtr
+	address = IrText.Indent + Temp("g") + " = llvm.mlir.addressof " + shared + llvmPtr
 	claimed = IrText.Indent + Temp("u") + " = func.call @strict_cache_claim(" + Temp("g") + ") : (!llvm.ptr) -> i1"
 	branch = cfCondBr + Temp("u") + ", ^l" + Mark + ", ^q" + Mark
 	read = ("  ^q" + Mark + ":", function.Load(Temp("v"), Temp("g")))

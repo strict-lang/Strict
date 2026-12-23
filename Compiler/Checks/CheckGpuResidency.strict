@@ -95,13 +95,15 @@ BuiltAndRan(folder Text, name Text, code Text, settings Texts, everyLoop = true)
 	built = CheckMemory.Build(folder, name, code, "", everyLoop)
 	if built is Error
 		return built
+	ran = Launch(folder, name, settings)
+	logger.Log(ran.Output.Trim)
+	ran.exitCode is not 0 then Error("RunFailed " + name + ": " + ran.Output + ran.error) else ran.Output
+Launch(folder Text, name Text, settings Texts) ProcessResult slow
 	win = Process.OperatingSystem is windows
 	set = win then "set " + Text.Combine(settings, "&& set ") + "&& " else Text.Combine(settings, " ") + " "
 	target = win then "\".\\" + name + ".exe\"" else "./" + name
 	c1 = "cd " + (win then "/d " else "") + "\"" + folder + "\" && " + set + target
-	ran = Process.RunTool(win then "cmd" else "sh", win then "/c " + c1 else "-c \"" + c1 + "\"", ToolSeconds)
-	logger.Log(ran.Output.Trim)
-	ran.exitCode is not 0 then Error("RunFailed " + name + ": " + ran.Output + ran.error) else ran.Output
+	Process.RunTool(win then "cmd" else "sh", win then "/c " + c1 else "-c \"" + c1 + "\"", ToolSeconds)
 CheckedStrings(output Text, wants Texts, bans Texts)
 	CheckedStrings("a", List(Text) + "a", List(Text)) is not Error
 	CheckedStrings("a", List(Text) + "b", List(Text)) is Error

@@ -1,0 +1,82 @@
+has logger
+constant program = "KernelFiles"
+constant everyLoop = List(Text) + "STRICT_GPU=all"
+constant sourceStart = "has logger\nTable(count Number) Numbers\n\tKernelFiles(Logger).Table(2) is (0, "
+constant sourceEnd = "\nRun\n\tlogger.Log(\"table \" + Table(20000).Last)"
+constant fresh = "table 59997"
+constant required = "STRICT_GPU=all but"
+constant kernel = "GpuKernelMissing: the GPU kernel KernelFiles_Table_1_gpu2"
+constant built = "built"
+constant ptxFiles = "*.ptx"
+constant objFolder = "/obj"
+constant older = "/old"
+constant kernels = "/obj/ptx/"
+constant definitions = "\n// strict definitions\n"
+constant noDevice = "No GPU ran the small program: where its kernel libraries come from was not checked"
+constant unread = "Kernel libraries come from the folder of their index, this device reads none that could lose a kernel"
+constant checked = "Kernel libraries come from the folder of their index, a kernel missing in them stops the program"
+Run Number
+	folder = "obj/output/KernelFiles" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	result = Check(folder)
+	Directory.Delete(folder)
+	if result is Error
+		return result
+	logger.Log(result)
+	0
+Check(folder Text) Text slow
+	old = Start(folder + older, Source(2))
+	if old is Error
+		return old
+	newer = Start(folder, Source(3))
+	if newer is Error
+		return newer
+	if required is in newer.Output
+		return noDevice
+	if fresh is not in newer.Output
+		return Error("TripledNotRun: " + newer.Output + newer.error)
+	trapped = Trap(folder)
+	trapped is Error then trapped else Stop(folder)
+Source(factor Number) Text
+	CheckKernelFiles.Source(3).IndexOf("is (0, 3)\n\tfor count\n\t\tindex * 3\nRun") > 0
+	sourceStart + factor + ")\n\tfor count\n\t\tindex * " + factor + sourceEnd
+Start(folder Text, code Text) ProcessResult slow
+	exe = CheckMemory.Build(folder, program, code, "", true)
+	exe is Error then exe else CheckGpuResidency.Launch(folder, program, everyLoop)
+Trap(folder Text) Text slow
+	Lay(folder)
+	Copy(folder + objFolder, folder)
+	Remove(Directory.Files(folder + objFolder, ptxFiles))
+	ran = CheckGpuResidency.Launch(folder, program, everyLoop)
+	fresh is in ran.Output then "" else Error("KernelLibraryFromAnotherFolder: " + ran.Output + ran.error)
+Lay(folder Text) slow
+	for Directory.Directories(folder + "/obj/ptx")
+		Swap(folder, Path(value).FileName.text)
+Swap(folder Text, target Text) slow
+	if target is not built
+		Copy(folder + kernels + target, folder + "/ptx/" + target)
+		Copy(folder + older + kernels + target, folder + kernels + target)
+Copy(source Text, target Text) slow
+	for Directory.Files(source, ptxFiles)
+		File(target + "/" + Path(value).FileName.text).Write(File(value).ReadBytes)
+Remove(files Texts) slow
+	for files
+		File(value).Delete
+Libraries(folder Text) Texts slow
+	mutable found = List(Text)
+	for Directory.Directories(folder + "/ptx")
+		found = found + Directory.Files(value, program + ".*")
+	found
+Stop(folder Text) Text slow
+	libraries = Libraries(folder)
+	Empty(libraries)
+	ran = CheckGpuResidency.Launch(folder, program, everyLoop)
+	Remove(libraries)
+	if CheckGpuResidency.Launch(folder, program, everyLoop).exitCode is 0
+		return unread
+	isNamed = ran.exitCode is not 0 and kernel is in ran.Output
+	isNamed then checked else Error("MissingKernelRanOnTheProcessor: " + ran.Output + ran.error)
+Empty(libraries Texts) slow
+	for libraries
+		File(value).Write(File(value).ReadLines.First + definitions)

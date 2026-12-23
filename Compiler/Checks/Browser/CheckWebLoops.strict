@@ -1,0 +1,120 @@
+has logger
+constant seconds = 120
+constant runSeconds = 30
+constant folderBase = "obj/output/LoopCheck"
+constant page = "/Release/Web/WebTwiceApp.html\""
+constant runner = "Compiler/Checks/WebProgram.js \""
+constant skipped = "CheckWebLoops skipped: web builds need Tools/emsdk"
+constant passed = "CheckWebLoops passed: sum, product, least and most loops give the results of the VM on the web"
+constant differs = "WebLoopDiffers: "
+constant missing = "nothing"
+constant source = (
+	"has logger",
+	"constant few = (3, 5)",
+	"constant some = (3, 5, 2)",
+	"constant many = 6000",
+	"Run",
+	"\tlogger.Log(\"sum \" + Sum(few) + \" \" + Sum(some) + \" \" + Sum(Count(many)))",
+	"\tlogger.Log(\"scaled \" + Scale(few, 2) + \" \" + Scale(some, 2) + \" \" + Scale(Count(many), 2))",
+	"\tlogger.Log(\"shifted \" + Shift(few, 2, 1) + \" \" + Shift(some, 2, 1) + \" \" + Shift(Count(many), 2, 1))",
+	"\tlogger.Log(\"mixed \" + Mix(few, 2, 1) + \" \" + Mix(some, 2, 1) + \" \" + Mix(Count(many), 2, 1))",
+	"\tlogger.Log(\"least \" + Least(few, 2) + \" \" + Least(some, 2) + \" \" + Least(Count(many), 2))",
+	"\tlogger.Log(\"most \" + Most(few, 2, 1) + \" \" + Most(some, 2, 1) + \" \" + Most(Count(many), 2, 1))",
+	"\tlogger.Log(\"product \" + Product(few, 1) + \" \" + Product(some, 1) + \" \" + Product(Doubles(many), 1))",
+	"\tlogger.Log(\"rows \" + Dot(Rows(2), 0, 1) + \" \" + Dot(Rows(3), 1, 1) + \" \" + Dot(Rows(many), 1, 0))",
+	"Count(count Number) Numbers",
+	"\tWebTwiceApp.Count(3) is (1, 2, 3)",
+	"\tfor count",
+	"\t\tindex % 7 + 1",
+	"Doubles(count Number) Numbers",
+	"\tWebTwiceApp.Doubles(2) is (2, 1)",
+	"\tfor count",
+	"\t\tindex % 1000 is 0 then 2 else 1",
+	"Rows(count Number) List(Numbers)",
+	"\tWebTwiceApp.Rows(2) is ((1, 2), (2, 3))",
+	"\tfor count",
+	"\t\t(index % 5 + 1, index % 3 + 2)",
+	"Sum(numbers Numbers) Number",
+	"\tWebTwiceApp.Sum(few) is 8",
+	"\tmutable total = 0",
+	"\tfor numbers",
+	"\t\ttotal = total + value",
+	"\ttotal",
+	"Scale(numbers Numbers, factor Number) Number",
+	"\tWebTwiceApp.Scale(few, 2) is 16",
+	"\tmutable total = 0",
+	"\tfor numbers",
+	"\t\ttotal = total + value * factor",
+	"\ttotal",
+	"Shift(numbers Numbers, factor Number, shift Number) Number",
+	"\tWebTwiceApp.Shift(few, 2, 1) is 18",
+	"\tmutable total = 0",
+	"\tfor numbers",
+	"\t\ttotal = total + (value * factor + shift)",
+	"\ttotal",
+	"Mix(numbers Numbers, factor Number, shift Number) Number",
+	"\tWebTwiceApp.Mix(few, 2, 1) is 54",
+	"\tweight = factor + shift",
+	"\tmutable total = 0",
+	"\tfor numbers",
+	"\t\ttotal = total + (value * factor + shift) * weight",
+	"\ttotal",
+	"Least(numbers Numbers, factor Number) Number",
+	"\tWebTwiceApp.Least(few, 2) is 6",
+	"\tmutable least = 1000000",
+	"\tfor numbers",
+	"\t\tleast = least.Minimum(value * factor)",
+	"\tleast",
+	"Most(numbers Numbers, factor Number, shift Number) Number",
+	"\tWebTwiceApp.Most(few, 2, 1) is 11",
+	"\tmutable most = -1000000",
+	"\tfor numbers",
+	"\t\tmost = most.Maximum(value * factor + shift)",
+	"\tmost",
+	"Product(numbers Numbers, factor Number) Number",
+	"\tWebTwiceApp.Product(few, 1) is 15",
+	"\tmutable product = 1",
+	"\tfor numbers",
+	"\t\tproduct = product * (value * factor)",
+	"\tproduct",
+	"Dot(rows List(Numbers), first Number, second Number) Number",
+	"\tWebTwiceApp.Dot(Rows(2), 0, 1) is 8",
+	"\tmutable total = 0",
+	"\tfor rows",
+	"\t\ttotal = total + value(first) * value(second)",
+	"\ttotal"
+)
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log(skipped)
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	found = Compare(folder, nodes.First + "/node")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log(passed)
+	0
+Compare(folder Text, node Text) Text slow
+	Directory.Create(folder)
+	File(folder + CheckWeb.MainFile).Write(source)
+	expected = Process.RunTool(CheckTests.Tool, "run \"" + folder + CheckWeb.MainFile + "\"", seconds)
+	built = Process.RunTool(Intermediates.Shell, CheckWeb.BuildCmd(folder), seconds)
+	if expected.exitCode is not 0 or built.exitCode is not 0
+		return "WebLoopsNotBuilt: " + expected.Output + expected.error + built.Output + built.error
+	ran = Process.RunTool(node, runner + folder + page, runSeconds)
+	Differing(expected.Output, ran.Output is "" then ran.error else ran.Output)
+Differing(expected Text, got Text) Text
+	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\r\nrows 2\n") is ""
+	CheckWebLoops.Differing("sum 8\nrows 2", "sum 8\nrows 3") is differs + "rows 2 on the VM, rows 3 on the web"
+	CheckWebLoops.Differing("sum 8", "") is differs + "sum 8 on the VM, nothing on the web"
+	CheckWebLoops.Differing("", "sum 8") is differs + "nothing on the VM, sum 8 on the web"
+	shown = got.Replace("\r", "").Trim.Lines
+	wanted = expected.Replace("\r", "").Trim.Lines
+	for Range(0, wanted.Length.Maximum(shown.Length).Maximum(1))
+		first = value < wanted.Length and wanted(value) is not "" then wanted(value) else missing
+		second = value < shown.Length and shown(value) is not "" then shown(value) else missing
+		if first is not second or first is missing
+			return differs + first + " on the VM, " + second + " on the web"
+	""

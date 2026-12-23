@@ -1,7 +1,7 @@
 has function EmitFunction
 has position Number
 constant Lanes = 256
-constant ptrSlot = " : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr"
+constant ptrSlot = " : (!llvm.ptr) -> !llvm.ptr, f64"
 constant elemSlot = " : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 constant Summing = ParallelReduce(SingleEmit.Summing.function, 2)
 constant min = "min"
@@ -78,6 +78,7 @@ DoneLines Texts
 	(cfBrLoop + position + rinit + Temp("rn") + i64, loop + position + "rdone:")
 StoreContext(slotIndex Number) Texts
 	Summing.StoreContext(3).Length is 2
+	Summing.StoreContext(3).First is "    %t2pab = llvm.getelementptr %t2pc[3] : (!llvm.ptr) -> !llvm.ptr, f64"
 	addr = IrText.Indent + Temp(pabText) + llvmGetelementptr + Temp("pc") + "[" + slotIndex + "]" + ptrSlot
 	(addr, llvmStore + Temp("rb") + ", " + Temp(pabText) + " : !llvm.ptr, !llvm.ptr")
 ChildStart Texts
