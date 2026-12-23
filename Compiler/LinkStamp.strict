@@ -10,9 +10,6 @@ constant mlirExtension = ".mlir"
 constant stampExtension = ".mlir.stamp"
 constant keptLimit = 65536
 constant cpuExtension = ".cpu"
-constant firstStep = 131
-constant secondStep = 65599
-constant modulus = 68719476731
 constant tagged = ("", "", "", "", "", "", "", "", "  func.func @List_First() {\n", "  func.func @Sum_Run() {\n")
 constant SeededDir = "obj/output/SeedReuse"
 constant SeededObj = SeededDir + "/obj"
@@ -97,26 +94,7 @@ Digest(key Text) Text
 	LinkStamp.Digest("x".Repeat(40) + "a" + "y".Repeat(40)) is not LinkStamp.Digest("x".Repeat(40) + "b" + "y".Repeat(40))
 	LinkStamp.Digest("x".Repeat(keptLimit) + "Aa") is not LinkStamp.Digest("x".Repeat(keptLimit) + "BB")
 	LinkStamp.Digest("hello").StartsWith("5:")
-	if key.Length <= keptLimit
-		return Pairs(key, 0, key.Length)
-	parts = Text.Combine(Parts(key), ":")
-	Pairs(parts, 0, parts.Length)
-Parts(key Text) Texts
-	LinkStamp.Parts("x".Repeat(keptLimit + 1)).Length is 2
-	for Range(0, (key.Length / keptLimit).Ceiling)
-		Pairs(key, value * keptLimit, (value * keptLimit + keptLimit).Minimum(key.Length))
-Pairs(key Text, start Number, finish Number) Text
-	LinkStamp.Pairs("Aa", 0, 2) is not LinkStamp.Pairs("BB", 0, 2)
-	LinkStamp.Pairs("xAa", 1, 3) is LinkStamp.Pairs("Aa", 0, 2)
-	mutable first = finish - start
-	mutable second = finish - start
-	for Range(start, finish)
-		code = key(value).number
-		nextFirst = first * firstStep + code
-		first = nextFirst - (nextFirst / modulus).Floor * modulus
-		nextSecond = second * secondStep + code
-		second = nextSecond - (nextSecond / modulus).Floor * modulus
-	((finish - start) to Text) + ":" + first + ":" + second
+	(key.Length to Text) + ":" + Digest128.Hash(key)
 Tag(stamp Text, flags Text, owned Text) Text
 	LinkStamp.Tag("s", "f", "a") is "#" + HashCode("s|fa").number + "|" + LinkStamp.Digest("fa")
 	key = flags + owned
