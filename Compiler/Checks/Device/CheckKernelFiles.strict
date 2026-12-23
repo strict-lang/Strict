@@ -12,6 +12,22 @@ constant objFolder = "/obj"
 constant older = "/old"
 constant kernels = "/obj/ptx/"
 constant definitions = "\n// strict definitions\n"
+constant processor = List(Text) + "STRICT_GPU=cpu"
+constant waving = (
+	"has logger",
+	"Rise(count Number) Numbers",
+	"\tKernelFiles(Logger).Rise(2) is (0, 1)",
+	"\tfor count",
+	"\t\tindex",
+	"Wave(positions Numbers, theta Number) Numbers",
+	"\tKernelFiles(Logger).Wave(List(Number) + 0, 100).First is 1",
+	"\tfor positions.Length * 128",
+	"\t\tat = index % 128",
+	"\t\tangle = Radians(positions((index / 128).Floor) * theta ^ (-(at % 32) / 32)) to Degrees",
+	"\t\tat < 64 then angle.Cos else (at < 96 then -angle.Sin else angle.Sin)",
+	"Run",
+	"\tlogger.Log(\"wave \" + Wave(Rise(9700), 1000000).Last)"
+)
 constant noDevice = "No GPU ran the small program: where its kernel libraries come from was not checked"
 constant unread = "Kernel libraries come from the folder of their index, this device reads none that could lose a kernel"
 constant checked = "Kernel libraries come from the folder of their index, a kernel missing in them stops the program"
@@ -36,8 +52,17 @@ Check(folder Text) Text slow
 		return noDevice
 	if fresh is not in newer.Output
 		return Error("TripledNotRun: " + newer.Output + newer.error)
-	trapped = Trap(folder)
+	waved = Wave(folder + "/wave")
+	trapped = waved is Error then waved else Trap(folder)
 	trapped is Error then trapped else Stop(folder)
+Wave(folder Text) Text slow
+	ran = Start(folder, Text.Combine(waving, "\n"))
+	if ran is Error
+		return ran
+	wanted = CheckGpuResidency.Launch(folder, program, processor)
+	isEqual = "wave 0." is in wanted.Output and ran.Output is wanted.Output
+	shown = ran.Output + ran.error + " on the card, " + wanted.Output + wanted.error
+	isEqual then "" else Error("SingleKernelDiffers: " + shown)
 Source(factor Number) Text
 	CheckKernelFiles.Source(3).IndexOf("is (0, 3)\n\tfor count\n\t\tindex * 3\nRun") > 0
 	sourceStart + factor + ")\n\tfor count\n\t\tindex * " + factor + sourceEnd

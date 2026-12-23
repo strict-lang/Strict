@@ -27302,6 +27302,7 @@
   }
   // a kernel the loaded module of the program lacks stops the program with its name (an emptied or older library next to
   // the executable): its loop ran on the processor without a word; without a module (no GPU, a refused load) it still does
+  // an empty name is no missing kernel: the compiler leaves it empty where the card has no 64 bit form (power, sine, cosine)
   llvm.mlir.global internal constant @strict_gpu_kernel_missing_text("\6E\00\00\00\00\00\00\00\6E\00\00\00\00\00\00\00Error: GpuKernelMissing: the GPU kernel %s is not in the kernel libraries next to %s, build the program again\0A\00") : !llvm.array<127 x i8>
   func.func private @strict_gpu_kernel_missing(%name: !llvm.ptr) {
     %zero = arith.constant 0 : i64
@@ -27309,7 +27310,10 @@
     %moduleSlot = llvm.getelementptr %handles[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %module = llvm.load %moduleSlot : !llvm.ptr -> i64
     %isLoaded = arith.cmpi ne, %module, %zero : i64
-    cf.cond_br %isLoaded, ^named, ^done
+    %nameLength = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
+    %isNamed = arith.cmpi ne, %nameLength, %zero : i64
+    %isMissing = arith.andi %isLoaded, %isNamed : i1
+    cf.cond_br %isMissing, ^named, ^done
   ^named:
     %textLengths = llvm.mlir.addressof @strict_gpu_kernel_missing_text : !llvm.ptr
     %text = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
