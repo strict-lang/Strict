@@ -11,7 +11,23 @@ ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
 		return Empty
-	BodyReuse(linker, FrontProfile.Seed(entries.First, entries, signatures), signatures, priorMain, edited).Linked
+	BodyReuse(linker, FrontProfile.Seed(entries.First, entries, signatures), signatures, priorMain, Affected).Linked
+Affected Texts slow
+	Sample.Affected.Length is 0
+	mutable changed = Dictionary(Text, Boolean)
+	for edited
+		if ConstantsOf(value) is not ""
+			changed(ResolveCheck.TypeName(value)) = true
+	changed.Length is 0 then edited else SpreadEdited(changed)
+SpreadEdited(changed Dictionary(Text, Boolean)) Texts slow
+	Sample.SpreadEdited(Dictionary(Text, Boolean)).Length is 0
+	sources = linker.Sourced.sources
+	stale = ChangedTypes.Of(sources).Find(changed, Dictionary(Text, TypeEntry))
+	mutable result = List(Mutable(Text)) + edited
+	for sources
+		if ResolveCheck.TypeName(value) is in stale and value is not in result
+			result.Add(value)
+	result
 Linked LinkRound slow
 	Sample.Linked.entries.Length is 0
 	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false
@@ -23,18 +39,30 @@ Linked LinkRound slow
 	updated.Length is 0 then Empty else LinkRound(prepared, updated, signatures)
 Update(prepared Linker) List(TypeEntry) slow
 	Sample.Update(Linker.Sample).Length is 1
+	refreshed = Refresh(prepared)
 	mutable result = List(Mutable(TypeEntry)) + MergedMain(entries.First, priorMain)
 	for signatures
 		prior = entries(index + 1)
 		path = prepared.SourcePath(Signature(value).Type)
 		isUnchanged = edited.Length > 0 and path is not in edited
-		next = value is in prepared.Known then prepared.Known(value) else (
-			isUnchanged then prior else Compile(prepared, value, prior.Name)
+		next = value is in refreshed.Known then refreshed.Known(value) else (
+			isUnchanged then prior else Compile(refreshed, value, prior.Name)
 		)
 		if Fits(prior, next) is false
 			return List(TypeEntry)
 		result.Add(next)
 	result
+Refresh(prepared Linker) Linker slow
+	Sample.Refresh(Linker.Sample).Known.Length is 0
+	mutable known = Dictionary(Text, TypeEntry)
+	for prepared.Known
+		if prepared.SourcePath(Signature(value.Key).Type) is not in edited
+			known(value.Key) = value.Value
+	for signatures
+		path = prepared.SourcePath(Signature(value).Type)
+		if path is in edited and ConstantsOf(path) is not ""
+			known(value) = Compile(Linker(prepared, Known = known), value, entries(index + 1).Name)
+	Linker(prepared, Known = known)
 Select(files Texts, before Dictionary(Text, Number), current Dictionary(Text, Number)) Texts
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 2))) is ("a.strict")
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 1))).Length is 0
@@ -78,6 +106,8 @@ Fits(prior TypeEntry, next TypeEntry) Boolean
 HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
 	BodyReuse.HasConstantChange(List(Text), Dictionary(Text, Text)) is false
 	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(Text, Text))
+	if prior.Length > 0
+		return false
 	for paths
 		key = constKeyPrefix + value
 		if key is not in prior or ConstantsOf(value) is not prior(key)
