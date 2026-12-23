@@ -5,6 +5,11 @@ has priorMain = Linker.Go
 has edited = List(Text)
 constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
 constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
+ForMain(source Text) LinkRound slow
+	Sample.ForMain("A.strict").entries.Length is 0
+	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
+		return Empty
+	BodyReuse(linker, FrontProfile.Seed(entries.First, entries, signatures), signatures, priorMain, edited).Linked
 Linked LinkRound slow
 	Sample.Linked.entries.Length is 0
 	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false

@@ -60,7 +60,6 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	source = Normalize(path)
 	chosen = InferenceOrder.AreUnique(files, inference) then files else InferenceDisk(root).ChosenFiles(source, files)
 	current = InferenceOrder(root).Load(chosen, files, inference, stamped)
-	sourced = BinarySources(chosen).Stamped(stamped)
 	isParsed = isChecked or FrontProfile.IsParsed(value, List(Text) + source)
 	missing = isChecked or judged > 0 or isParsed is false then noTexts else Mentions(Fusion.Read(source)).Missing(chosen)
 	if missing.Length > 0
@@ -69,8 +68,13 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	if isParsed is false or isChecked is false and IsResolved(source, current, chosen) is false
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
-	linker = LinkCalls.OfHost(Linker(root, main, known, sourced, vault = vault), value, chosen)
-	linked = FrontProfile.Link(
+	linker = LinkCalls.OfHost(
+		Linker(root, main, known, BinarySources(chosen).Stamped(stamped), vault = vault), value, chosen
+	)
+	reused = ready.Name is "" and selection is "" and seeds.Length > 1 then BodyReuse(
+		linker, seeds, signatures, seeds.First, edited
+	).ForMain(source) else BodyReuse.Empty
+	linked = reused.entries.Length > 0 then reused else FrontProfile.Link(
 		linker,
 		FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready),
 		seeds,
@@ -78,13 +82,19 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		judged > 0 or seeds.Length > 1 and seeds.Length is signatures.Length + 1,
 		edited
 	)
-	checked = Check(Linker(linked.linker, Known = linker.Known), linked.entries, source, current)
+	checked = Check(
+		Linker(linked.linker, Known = linker.Known),
+		linked.entries,
+		source,
+		current,
+		reused.entries.Length > 0 then edited else List(Text)
+	)
 	FrontProfile.Finish(linked, checked, isSaving)
-Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
+Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference, onlyEdited = List(Text)) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	FileCompiler(isChecked = true).Check(Linker.Sample, Logged, "./A.strict", ResolveCheck.Counting) is Logged
 	named = NamedFiles.Of(linker.Sourced.sources)
-	compiled = isChecked then noTexts else Sources(linker, linked, source)
+	compiled = isChecked then noTexts else (onlyEdited.Length > 0 then onlyEdited else Sources(linker, linked, source))
 	sources = BinaryFile.Uncheck(compiled, linker.Sourced.Indexed, named)
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)

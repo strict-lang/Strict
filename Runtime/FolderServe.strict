@@ -173,4 +173,7 @@ RunEach(pending Texts, root Text, isQuiet Boolean) Answer slow
 	Answer(failed, current.known, inferred = current.inferred, stamps = current.sourceStamps)
 Keep(answer Answer, root Text, path Text, checked BinarySources) Number slow
 	FolderServe.Keep(Answer(1, Dictionary(Text, TypeEntry)), ".", "Missing.strict", BinarySources(List(Text))) is 1
-	LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code)
+	started = Process.Elapsed
+	kept = LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code)
+	Phases.Report("Frontend / link cache save", started)
+	kept
