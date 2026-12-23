@@ -141,7 +141,7 @@ Spare(total Number) Number
 	(total / 6).Minimum(spareBytes)
 Limit(count Number, max Number) Number
 	None.Limit(10, 8) >= 1
-	constant jobMemory = 4e9
+	constant jobMemory = 2.5e9
 	free = GpuMemory.HostAvailable - Spare(GpuMemory.HostTotal)
 	(free <= 0 then 1 else ToolRunner.Wave(free, count, jobMemory)).Minimum(max)
 Commands(isFresh = false) Texts

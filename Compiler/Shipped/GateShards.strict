@@ -1,0 +1,40 @@
+has count Number
+constant Space = " "
+constant Slash = "/"
+constant passed = ProcessResult(0, "ok", "")
+constant failed = ProcessResult(1, "", "bad")
+Commands(command Text, seed Number) Texts
+	GateShards(2).Commands("run A.strict", 17) is ("run A.strict 17 8 1/2", "run A.strict 17 8 2/2")
+	GateShards(0).Commands("run A.strict", 17).Length is 0
+	if count <= 0
+		return List(Text)
+	prefix = command + Space + seed + " 8 "
+	for Range(1, count + 1)
+		prefix + value + Slash + count
+Labels(name Text) Texts
+	GateShards(2).Labels("A") is ("A 1/2", "A 2/2")
+	GateShards(0).Labels("A").Length is 0
+	if count <= 0
+		return List(Text)
+	for Range(1, count + 1)
+		name + Space + value + Slash + count
+Merge(ran List(ProcessResult)) List(ProcessResult)
+	GateShards(0).Merge(List(ProcessResult) + passed) is List(ProcessResult) + passed
+	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Length is 2
+	GateShards(2).Merge((passed, failed, ProcessResult(0, "tail", ""))).Last.exitCode is 1
+	count <= 0 or ran.Length < count then ran else ran.Slice(count, ran.Length - count) + Combine(ran.Slice(0, count))
+Combine(parts List(ProcessResult)) ProcessResult
+	GateShards(2).Combine((ProcessResult(0, "a", ""), ProcessResult(2, "b", "e"))) is ProcessResult(2, "a\nb", "e")
+	mutable code = 0
+	for parts
+		if value.exitCode is not 0 and code is 0
+			code = value.exitCode
+	ProcessResult(code, Lines(parts, false), Lines(parts, true))
+Lines(parts List(ProcessResult), isError Boolean) Text
+	GateShards(2).Lines((ProcessResult(0, "a", ""), ProcessResult(2, "b", "e")), true) is "e"
+	mutable found = List(Mutable(Text))
+	for parts
+		text = isError then value.error else value.Output
+		if text is not ""
+			found.Add(text)
+	Text.Combine(found, "\n")

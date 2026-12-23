@@ -1,6 +1,7 @@
 constant Interrupt = "=interrupt"
 constant Damage = "#damage"
 constant ToolVariable = "STRICT_INCREMENTAL_TOOL"
+constant TestSuffix = "_test"
 constant Installed = TypeSource.Absolute("strict.exe")
 constant main = "Main.strict"
 constant wide = "Wide.strict"
@@ -46,3 +47,28 @@ Calls(group Number) Texts
 		"M" + value + "(1)"
 Stop slow
 	ignore(Process.RunTool(Installed, "stop"))
+Slot(only Text) Text
+	Stopped.Slot("") is "97"
+	Stopped.Slot("Layered") is "97"
+	Stopped.Slot("1/6") is "101"
+	Stopped.Slot("6/6") is "106"
+	slices = only.Split("/")
+	slices.Length is 2 then "" + (100 + (slices(0) to Number)) else "97"
+IsSelected(only Text, index Number, name Text) Boolean
+	Stopped.IsSelected("", 0, "Layered")
+	Stopped.IsSelected("Layered", 0, "Layered")
+	Stopped.IsSelected("Layered", 1, "Generics") is false
+	Stopped.IsSelected("1/8", 0, "Layered")
+	Stopped.IsSelected("2/8", 0, "Layered") is false and Stopped.IsSelected("2/8", 30, "Random")
+	Stopped.IsSelected("3/8", 1, "Generics") and Stopped.IsSelected("3/8", 30, "Random") is false
+	Stopped.IsSelected("8/8", 6, "Bridged")
+	if only is "" or only is name
+		return true
+	slices = only.Split("/")
+	if slices.Length is not 2
+		return false
+	part = slices(0) to Number
+	total = slices(1) to Number
+	if total <= 2
+		return total <= 1 then part is 1 else index % 2 is part - 1
+	index is 0 then part is 1 else (name is "Random" then part is 2 else (index - 1) % (total - 2) is part - 3)

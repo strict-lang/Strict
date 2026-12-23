@@ -155,8 +155,9 @@ Check(seed Number, count Number, only Text) Text slow
 		Process.Variable(freshVar),
 		Process.Variable(symbolsVar)
 	)
-	root = Directory.Temporary + "/IncCheck_" + seed
-	Process.ChangeVariable(slotVar, "97")
+	slot = Stopped.Slot(only)
+	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed
+	Process.ChangeVariable(slotVar, slot)
 	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count), only)
 	StopServers
 	for saved
@@ -165,14 +166,16 @@ Check(seed Number, count Number, only Text) Text slow
 	ignore(Directory.Delete(root))
 	problem
 StopServers slow
+	slot = Process.Variable(slotVar)
+	base = slot is "" or slot.EndsWith(Stopped.TestSuffix) then "97" else slot
 	Process.ChangeVariable(serverVar, "")
-	for ("97", "97_test")
+	for (base, base + Stopped.TestSuffix)
 		Process.ChangeVariable(slotVar, value)
 		for ("", "1")
 			Process.ChangeVariable(symbolsVar, value)
 			ignore(Process.RunTool(tool, "stop"))
 			Stopped.Stop
-	Process.ChangeVariable(slotVar, "97")
+	Process.ChangeVariable(slotVar, base)
 	Process.ChangeVariable(symbolsVar, "")
 Cache(work Text, key Text, content Text) slow
 	if key is Stopped.Damage
@@ -185,10 +188,12 @@ Cache(work Text, key Text, content Text) slow
 RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
 	mutable problems = ""
 	for Scenarios
-		problem = only is "" or only is names(index) then RunScenario(root + "/" + names(index), value, cutoff) else ""
+		kept = Stopped.IsSelected(only, index, names(index))
+		problem = kept then RunScenario(root + "/" + names(index), value, cutoff) else ""
 		if problem is not ""
 			problems = problems + "\n" + names(index) + " " + problem
-	randomProblem = only is "" or only is "Random" then RunScenario(root + "/Random", random, cutoff) else ""
+	ranRandom = Stopped.IsSelected(only, Scenarios.Length, "Random")
+	randomProblem = ranRandom then RunScenario(root + "/Random", random, cutoff) else ""
 	problems + (randomProblem is "" then "" else "\nRandom " + randomProblem)
 RunScenario(work Text, steps List(Texts), cutoff Text) Text slow
 	Process.ChangeVariable(symbolsVar, "")
