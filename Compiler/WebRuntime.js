@@ -438,10 +438,10 @@ addToLibrary({
 			strictContent.loading.add(full);
 			return path;
 		},
-		// up to six asked files at once, the later ones one by one while no other file is loading
+		// up to 24 asked files at once, the later ones one by one while no other file is loading
 		hurry: () => {
 			const { pending, loading, urgent } = strictContent;
-			while (loading.size < 6 + urgent.length) {
+			while (loading.size < 24 + urgent.length) {
 				const isNext = !loading.size && strictContent.isFollowing && pending.size;
 				const path = urgent.shift() || (isNext ? strictContent.take(pending.keys().next().value) : '');
 				if (!path)
