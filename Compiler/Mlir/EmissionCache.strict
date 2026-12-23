@@ -20,7 +20,6 @@ constant shareKey = "|share"
 constant recKey = "|rec"
 constant keptSuffix = "|kept"
 constant emissionCheckName = "STRICT_EMISSION_CHECK"
-constant hashPrefix = "|oh|"
 constant mismatchPrefix = "EmissionCacheMismatch: "
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts))
@@ -181,15 +180,12 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 		Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean), Dictionary(Text, Text),
 		List(Text) + (Counting.Flags(Counting.functions.First) + "|s" + keptSuffix), Dictionary((0, true))
 	).First.EndsWith(keptSuffix) is false
-	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Text))
 	for texts
 		isKeep = previous.Length is texts.Length and index is not in dirty and WholeFunction(value).IsWhole is false and (
 			isFastKeep or previous(index).StartsWith(Flags(value, recursed) + "|" + shared + "|")
 		)
 		digest = isKeep or module.memory.notes.shape is "" then "" else module.memory.Call("|sh|" + value.Symbol)
-		if digest is not "" and module.memory.Call(hashPrefix + value.Symbol).StartsWith(digest + ":") is false
-			added(hashPrefix + value.Symbol) = digest + ":" + MethodHash(value, digest)
 		result.Add(isKeep then previous(index) else Flags(value, recursed) + "|" + shared + "|" + graph.Closure(
 			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		) + "|" + (value.type.Name is in layouts then layouts(value.type.Name) else "") + "|" + MethodHash(
@@ -197,15 +193,11 @@ KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Diction
 		) + "|" + (WholeFunction(value).IsWhole then graph.Calling(
 			TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		) else ""))
-	module = added.Length > 0 then EmitModule(module, memory = module.memory.RememberAll(added)) else module
 	result
 MethodHash(function EmitFunction, digest Text) Text
 	Counting.MethodHash(Counting.functions.First, "") is (CallGraph.OwnHash(Counting.functions.First.method) to Text)
-	if digest is not ""
-		cached = module.memory.Call(hashPrefix + function.Symbol)
-		if cached.StartsWith(digest + ":")
-			return cached.Substring(digest.Length + 1)
-	CallGraph.OwnHash(function.method) to Text
+	Counting.MethodHash(Counting.functions.First, "abc") is "abc"
+	digest is not "" then digest else CallGraph.OwnHash(function.method) to Text
 Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded

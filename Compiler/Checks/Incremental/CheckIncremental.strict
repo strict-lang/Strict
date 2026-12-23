@@ -97,12 +97,17 @@ constant Tested = (
 	("#2", "Score.strict", "Points Text\n\t\"9\"")
 )
 constant Shared = (
-	("%L1", "Ui/Hud.strict", "Label Text\n\t\"L1\"", "Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)"),
+	(
+		"%L1", "Ui/Hud.strict", "Label Text\n\t\"L1\"",
+		"Games/A/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)",
+		"Games/B/Main.strict", "has logger\nRun\n\tlogger.Log(Hud.Label)"
+	),
 	("%L2", "Ui/Hud.strict", "Label Text\n\t\"L2\""),
 	("%A1", "Games/A/Hud.strict", "Label Text\n\t\"A1\""),
 	("%L2", "Games/A/Hud.strict", "-"),
-	("%B1", "Games/B/Hud.strict", "Label Text\n\t\"B1\""),
-	("%L2", "Games/B/Hud.strict", "-")
+	("%L2", "Games/B/Hud.strict", "Label Text\n\t\"B1\""),
+	("&B1", "Games/B/Hud.strict", "Label Text\n\t\"B1\""),
+	("&L2", "Games/B/Hud.strict", "-")
 )
 constant Hashes = (
 	(

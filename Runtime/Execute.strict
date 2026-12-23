@@ -237,7 +237,9 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	shouldTest = isTested and TestReach(seedTypes, linked.entries).IsNeeded(selection)
-	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is ""
+	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is "" and SlowTests.Count(
+		linked.entries.First
+	) > 0
 	tested = shouldTest and deferredTests is false then TestTypes(
 		linked.entries, path, isQuiet
 	) else Answer(0, known, constants = cached)
