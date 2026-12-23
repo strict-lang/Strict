@@ -26,3 +26,15 @@ NestedOrFlat(inside Text, slashed Text) Text
 	if File(inside + "/" + shortName + strictExtension).Exists
 		return slashed + "/" + shortName + strictExtension
 	File(inside + strictExtension).Exists then slashed + strictExtension else slashed
+Stamps(stored Dictionary(Text, Number), files Texts) Numbers
+	AnswerKey.Stamps(Dictionary(("./Any.strict", 5)), ("./Any.strict", "./Number.strict")) is (5, 0)
+	for files
+		value is in stored then stored(value) else 0
+IsStamped(stored Dictionary(Text, Number), files Texts) Boolean
+	AnswerKey.IsStamped(Dictionary(("./Any.strict", 5)), ("./Any.strict", "./Number.strict")) is false
+	AnswerKey.IsStamped(Dictionary(("./Any.strict", 5)), List(Text) + "./Any.strict")
+	AnswerKey.IsStamped(Dictionary(Text, Number), List(Text) + "./Any.strict")
+	for files
+		if stored.Length > 0 and value is not in stored
+			return false
+	true

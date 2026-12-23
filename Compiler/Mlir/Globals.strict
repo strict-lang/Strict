@@ -12,6 +12,8 @@ constant shapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr"
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
 constant constantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 constant inText = " in "
+constant keysText = "|keys"
+constant lineTag = "|gl|"
 constant number00 = "\\00"
 constant xI8 = " x i8>"
 constant openQuote = "(\""
@@ -23,11 +25,8 @@ Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
 	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
 	outer.Text.Combine(unlabeled.Lines(unlabeled.functions.First.types, true)).IndexOf("@dLabeled") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
-	keys = memory.Call("|keys") is "" then List(Text) else memory.Call("|keys").Split("\n")
-	hasKeys = keys.Length is functions.Length
-	head = Flatten(FunctionLines(FilesFor(hasKeys then keys else List(Text)), hasKeys then keys else List(Text))) + DefaultGlobals(
-		functions.First
-	).GlobalsOf(used, Methods)
+	keys = memory.Call(keysText) is "" then List(Text) else memory.Call(keysText).Split("\n")
+	head = Flatten(FunctionLines(FilesFor(keys), keys)) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
 	head + ChangeMap.Declarations(functions) + Places
 Flatten(groups List(Texts)) Texts
 	Counted.Flatten(List(Texts) + ("a", "b") + ("c")) is ("a", "b", "c")
@@ -38,14 +37,10 @@ FunctionLines(files Dictionary(Text, Text), keys = List(Text)) List(Texts)
 	mutable added = Dictionary(Text, Text)
 	mutable result = List(Mutable(Texts))
 	for functions
-		glKey = keys.Length is functions.Length then "|gl|" + keys(index) else ""
-		if glKey is not "" and memory.HasCall(glKey)
-			result.Add(memory.Call(glKey).Split("\n"))
-		else
-			built = Function(value, files(value.type.Name))
-			if glKey is not ""
-				added(glKey) = Text.Combine(built, "\n")
-			result.Add(built)
+		lineKey = keys.Length is functions.Length then lineTag + keys(index) else ""
+		result.Add(memory.HasCall(lineKey) then memory.Call(lineKey).Split("\n") else Function(value, files(value.type.Name)))
+		if lineKey is not "" and memory.HasCall(lineKey) is false
+			added(lineKey) = Text.Combine(result.Last, "\n")
 	if added.Length > 0
 		memory = memory.RememberAll(added)
 	result
@@ -92,7 +87,7 @@ FilesFor(keys Texts) Dictionary(Text, Text) slow
 	Globals(List(EmitFunction) + Calls.Shapes).FilesFor(List(Text))(Calls.Shapes.type.Name) is "Shape.strict"
 	mutable files = Dictionary(Text, Text)
 	for functions
-		need = keys.Length is not functions.Length or memory.HasCall("|gl|" + keys(index)) is false
+		need = keys.Length is not functions.Length or memory.HasCall(lineTag + keys(index)) is false
 		if need and value.type.Name is not in files
 			files.Add(value.type.Name, TypeSource(value.type).Locate(""))
 	files

@@ -115,6 +115,16 @@ Executing(known Dictionary(Text, TypeEntry), kept InferenceCache, seeds = List(T
 	Shown.Executing(Dictionary(Text, TypeEntry), InferenceCache.None).selection is "*"
 	base = Execute(Selection, IsRecursive, IsMutating, Part, IsFull, known, inferred = kept, listed = Listed)
 	Execute(base, seedTypes = seeds, seedSignatures = signs)
+Resume(last Answer) Execute
+	Shown.Resume(
+		Answer(0, Dictionary(Text, TypeEntry), digests = Dictionary(("const|a.strict", "x")))
+	).constantLines.Length is 1
+	Execute(
+		Executing(last.known, last.inferred, last.Types, last.signatures),
+		sourceStamps = last.stamps,
+		constantLines = last.digests,
+		trial = last.trial
+	)
 Key(folder Text, arguments Texts) Text
 	TestRequest(List(Text)).Key(".", (builtTestCommand, ".")) is "."
 	TestRequest(List(Text)).Key(".", (builtTestCommand, "A.strict", unit)) is ".|./A.strict|"

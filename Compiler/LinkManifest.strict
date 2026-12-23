@@ -2,12 +2,18 @@ has base Text
 has tools Toolchain
 constant linkExtension = ".link"
 constant missingStamp = "0:0"
-Manifest(executable Text, inputs Texts) Text slow
+Manifest(executable Text, inputs Texts, linked = "") Text slow
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Manifest("missing.exe", List(Text)).Length > 0
+	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Manifest(
+		"missing.exe", List(Text)
+	).IndexOf("missing.exe=missing") > 0
+	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Manifest(
+		"missing.exe", List(Text), "Compiler/strict.h"
+	).IndexOf("missing.exe=missing") < 0
 	sources = NativeSources(tools.natives)
 	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
 	head = tools.cpu + "\t" + (tools.isReleased to Text) + "\t" + tools.Importing(base)
-	exe = File(executable)
+	exe = File(linked is "" then executable else linked)
 	delivered = executable + "=" + (exe.Exists then exe.Modified to Text + ":" + exe.Length to Text else "missing")
 	Text.Combine((List(Text) + head + delivered) + Stamps(inputs, true) + Stamps(objects, false), "\n")
 Stamps(paths Texts, isContent Boolean) Texts
@@ -34,9 +40,9 @@ BinaryStamp(path Text) Text
 	for head + tail
 		numbers.Add(value.number to Text)
 	(bytes.Length to Text) + ":" + Digest128.Hash(Text.Combine(numbers, ","))
-Record(executable Text, inputs Texts) slow
+Record(executable Text, inputs Texts, linked = "") slow
 	Directory.Create(Path(base).PathOnly.text)
-	File(base + linkExtension).Write(Manifest(executable, inputs))
+	File(base + linkExtension).Write(Manifest(executable, inputs, linked))
 IsCurrent(executable Text, inputs Texts) Boolean slow
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).IsCurrent("missing.exe", List(Text)) is false
 	constant sameSize = "obj/output/SameSize.exe"

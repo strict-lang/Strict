@@ -8,6 +8,7 @@ constant wide = "Wide.strict"
 constant wideMain = "has logger\nRun\n\tlogger.Log(Wide.All)"
 constant parts = "obj/Main.emitted.parts"
 constant count = 80
+constant alone = ("Parted", "Interrupted", "Swapped")
 constant Parted = (
 	("3240", main, wideMain, wide, Stopped.Wide(0)),
 	("3241", Damage, parts, wide, Stopped.Wide(5)),
@@ -64,6 +65,7 @@ IsSelected(only Text, index Number, name Text) Boolean
 	Stopped.IsSelected("8/8", 6, "Bridged")
 	Stopped.IsSelected("3/13", 32, "Parted") and Stopped.IsSelected("5/13", 34, "Swapped")
 	Stopped.IsSelected("13/13", 8, "Lanes") and Stopped.IsSelected("12/13", 32, "Parted") is false
+	Stopped.IsSelected("3/8", 40, "Parted") and Stopped.IsSelected("4/8", 41, "Interrupted")
 	if only is "" or only is name
 		return true
 	slices = only.Split("/")
@@ -73,8 +75,8 @@ IsSelected(only Text, index Number, name Text) Boolean
 	total = slices(1) to Number
 	if total <= 2
 		return total <= 1 then part is 1 else index % 2 is part - 1
-	if total >= 6 and name is in ("Parted", "Interrupted", "Swapped")
-		return part is index - 29
+	if total >= 6 and name is in alone
+		return part is alone.Index(name) + 3
 	bins = total - (total >= 6 then 5 else 2)
 	offset = total >= 6 then 6 else 3
 	index is 0 then part is 1 else (name is "Random" then part is 2 else (index - 1) % bins is part - offset)

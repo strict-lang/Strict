@@ -164,10 +164,16 @@ Keep(path Text, root Text) Number
 Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".").code is 1
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
+	Execute(sourceStamps = Dictionary(("./Missing.strict", 5))).Serve("Missing.strict", ".").stamps.Length is 1
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
-	if File(path).Exists is false or Stale(path).Length is 0
-		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet).code else 1, known)
+	if File(path).Exists is false or Stale(path).Length is 0 and AnswerKey.IsStamped(sourceStamps, sources)
+		return Answer(
+			File(path).Exists then Failures(path, List(Text), root, isQuiet).code else 1,
+			known,
+			stamps = sourceStamps,
+			digests = constantLines
+		)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources).code, known)
 	files = Source(path, root, sources)
@@ -182,7 +188,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		) then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text)),
 		known = isSameSet and known.Length > 0 then (
 			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
-				known, files, BinarySources(files).Stamped(sourceStamps).stamps, checked.stamps
+				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps
 			)
 		) else (
 			isSameSet is false and known.Length * 2 >= files.Length and sourceStamps.Length > 0 then LinkCache(

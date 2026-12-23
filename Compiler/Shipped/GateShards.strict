@@ -58,14 +58,14 @@ Prebuild(target Text, program Text, timeoutSeconds Number) Text slow
 	GateShards(3).RunBuild("no.exe", "A/B", 1) is not ""
 	RunBuild(target, program, timeoutSeconds)
 RunBuild(target Text, program Text, timeoutSeconds Number) Text slow
-	ran = Process.RunTool(Intermediates.Shell, BuildCommand(target, program), timeoutSeconds)
+	ran = Process.RunTool(SiblingRerun.Shell, BuildCommand(target, program), timeoutSeconds)
 	ran.exitCode is 0 then "" else ran.Output + ran.error
 BuildCommand(target Text, program Text, clearStage = true) Text
 	GateShards(1).BuildCommand("no.exe", "A/B").IndexOf("\"no.exe\" build \"A/B.strict\"") > 0
 	pool = andEnv + serverReset + (clearStage then stageReset else "") + "\""
 	checkedEnv + target + pool + target + "\" build \"" + program + ".strict\""
 OutdatedProblem(tool Text) Text native
-	Intermediates.IsWindows is false or GateShards(3).OutdatedProblem(CheckTests.Tool) is ""
+	ToolRunner.IsWindows is false or GateShards(3).OutdatedProblem(CheckTests.Tool) is ""
 	isReady = Directory.Create(outdatedDir) is not Error and (
 		File(outdatedFile).Write(outdatedHead + "v2" + outdatedTail) is not Error
 	)
@@ -77,7 +77,7 @@ OutdatedProblem(tool Text) Text native
 	env = serverReset + stageReset + "\""
 	shards = GateShards(3).Commands(checkedEnv + tool + andEnv + env + tool + "\" \"" + outdatedFile + "\"", 1)
 	labels = GateShards(3).Labels("OutdatedShard")
-	results = ToolRunner(Intermediates.Shell).Waves(shards, SiblingRerun.CommandBytes, labels, 3)
+	results = ToolRunner(SiblingRerun.Shell).Waves(shards, SiblingRerun.CommandBytes, labels, 3)
 	ignore(Directory.Delete(outdatedDir))
 	VerifyOutdated(results)
 VerifyOutdated(results List(ProcessResult)) Text

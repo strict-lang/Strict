@@ -2,6 +2,7 @@ has equality Equality
 constant shapes = NestedEquality(Equality(Equality.Same, 2))
 constant Marker = "func.constant @" + Equality.Nested
 constant hash = "hash_"
+constant nodeTag = "|n|"
 constant same = "    return %same : f64"
 constant start = "  func.func private @"
 constant sizeHash = ("    %length = func.call @strict_list_length(%a) : (f64) -> f64", "    %hash = func.call @strict_hash_number(%length) : (f64) -> i64")
@@ -34,31 +35,32 @@ Names(emitted Texts) Texts
 				if value is not in names
 					names.Add(value)
 	names
-Missing(emitted Texts, keys Texts, memory EmissionMemory, tag Text) Dictionary(Text, Text)
-	shapes.Missing(List(Text), List(Text), EmissionMemory.Empty, "n").Length is 0
+Missing(emitted Texts, keys Texts, memory EmissionMemory) Dictionary(Text, Text)
+	shapes.Missing(List(Text), List(Text), EmissionMemory.Empty).Length is 0
 	mutable added = Dictionary(Text, Text)
 	for emitted
-		key = tag + keys(index)
+		key = nodeTag + keys(index)
 		if memory.HasCall(key) is false
 			added(key) = PartsText(value)
 	added
-AllNames(emitted Texts, keys Texts, memory EmissionMemory, tag Text) Texts
-	shapes.AllNames(List(Text), List(Text), EmissionMemory.Empty, "n").Length is 0
+AllNames(emitted Texts, keys Texts, memory EmissionMemory) Texts
+	shapes.AllNames(List(Text), List(Text), EmissionMemory.Empty).Length is 0
 	mutable names = List(Mutable(Text))
 	for emitted
-		key = tag + keys(index)
+		key = nodeTag + keys(index)
 		found = memory.HasCall(key) then memory.Call(key) else PartsText(value)
 		if found is not ""
 			for found.Split(",")
 				names.Add(value)
 	names
-IsSame(emitted Texts, keys Texts, prevKeys Texts, memory EmissionMemory, tag Text) Boolean
-	shapes.IsSame(List(Text), List(Text), List(Text), EmissionMemory.Empty, "n")
+IsSame(emitted Texts, keys Texts, prevKeys Texts, memory EmissionMemory) Boolean
+	shapes.IsSame(List(Text), List(Text), List(Text), EmissionMemory.Empty)
 	if keys.Length is not prevKeys.Length
 		return false
 	for keys
 		if value is not prevKeys(index)
-			if memory.HasCall(tag + prevKeys(index)) is false or memory.Call(tag + prevKeys(index)) is not "" or emitted(index).IndexOf(Marker) >= 0
+			prior = nodeTag + prevKeys(index)
+			if memory.HasCall(prior) is false or memory.Call(prior) is not "" or emitted(index).IndexOf(Marker) >= 0
 				return false
 	true
 PartsText(text Text) Text

@@ -14,6 +14,8 @@ constant Swapped = ("TextWriter.strict", "Logger.strict")
 constant Writer = List(Text) + "TextWriter.strict"
 constant loggers = Empty.Of(Pair, "Logger.strict")
 constant Lasting = ("Examples/Collections/EnumeratedContext.strict", "Examples/Collections/Enumerated.strict")
+constant worlds = ("./Examples/Worlds/Arena/Scene.strict", "./Examples/Worlds/Starfall/Scene.strict", "./Examples/Worlds/Catalog.strict")
+constant strays = (worlds(0), worlds(1), "./Examples/Worlds/Auth/Account.strict")
 constant One = List(Scope) + KnownTypes.NoMembers
 constant Counted = TypeInference(KnownTypes(List(Text) + "TextWriter", List(Scope) + KnownTypes.CountMembers, One, One), One)
 constant Writing = Empty.Of(Pair, "TextWriter.strict")
@@ -27,6 +29,8 @@ Of(files Texts, path Text, isVerified = false) KeptInference
 	Empty.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	Empty.Of(Lasting, Lasting(0)).joined.types.MembersOf("EnumeratedContext").TypeOf("deadline") is "Number"
 	Writing.tested is "TextWriter.strict" and Writing.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
+	Empty.Of(worlds, worlds.Last).joined is ResolveCheck.Inference(worlds)
+	TypeChoice.Plain.Ambiguous(Empty.Of(strays, strays.Last).joined.types.names, strays.Last).Length is 1
 	at = files.Index(path)
 	if at >= 0 and IsReusable(files, path, isVerified)
 		return Replaced(files, at)
@@ -34,9 +38,17 @@ Of(files Texts, path Text, isVerified = false) KeptInference
 	isKept = IsKept(rest, isVerified)
 	names = isKept then mentioned else Mention(rest)
 	name = ResolveCheck.TypeName(path)
-	if at < 0 or name is in names or name + "s" is in names
+	if at < 0 or name is in names or name + "s" is in names or IsQualifying(files, path)
 		return at < 0 then KeptInference(value, joined = ResolveCheck.Inference(files)) else Mentioned(files, at)
 	(isKept then value else Fresh(rest, names)).Joined(files, at)
+IsQualifying(files Texts, path Text) Boolean
+	Empty.IsQualifying(worlds, worlds.Last) and Empty.IsQualifying(worlds, worlds.First) is false
+	Empty.IsQualifying(Pair, "Logger.strict") is false
+	choice = TypeChoice(Fusion.Read(path))
+	for FolderTypes(files).Repeating.repeated
+		if choice.Packages(value).Length > 0
+			return true
+	false
 Matches(files Texts, path Text) Boolean
 	Writing.Matches(Pair, "TextWriter.strict") and Writing.Matches(Pair, "Logger.strict") is false
 	Fits(Rest(files, path)) or tested is path and base.files is files

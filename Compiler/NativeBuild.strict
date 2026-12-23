@@ -212,7 +212,8 @@ Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 				File(base + stampExtension).Exists then base + stampExtension else base + mlirExtension,
 				Process.Current.executable,
 				Release(base).Icon
-			)
+			),
+			isHoldSwap then Intermediates.Target(tuned.Executable(base), true, "") else ""
 		)
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number

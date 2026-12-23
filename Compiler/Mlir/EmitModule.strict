@@ -45,7 +45,9 @@ constant helpersKey = "|helpersKey"
 constant helpersVal = "|helpersVal"
 constant nestedKey = "|nestedKey"
 constant nestedVal = "|nestedVal"
-constant nodePrefix = "|n|"
+constant nestKeys = "|nestKeys"
+constant nestHelpers = "|nestHelpers"
+constant helpersCount = "|helpersCount"
 constant helpersJoin = "\n\n"
 Text Text slow
 	Counters.Text.StartsWith("module {")
@@ -99,19 +101,18 @@ Nest(emitted Texts, helpers Texts, first EmitFunction) Texts
 	keys = keysValue is "" then List(Text) else keysValue.Split("\n")
 	if keys.Length is not emitted.Length
 		return checker.Functions(emitted + helpers)
-	if memory.Call("|nestKeys") is keysValue and memory.Call("|nestHelpers") is memory.Call(helpersKey) and memory.HasCall(nestedVal)
+	prevKeys = memory.Call(nestKeys)
+	isHelped = memory.Call(nestHelpers) is memory.Call(helpersKey) and memory.HasCall(nestedVal)
+	if isHelped and prevKeys is keysValue
 		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)
-	prevKeysValue = memory.Call("|nestKeys")
-	if memory.Call("|nestHelpers") is memory.Call(helpersKey) and memory.HasCall(nestedVal) and prevKeysValue is not "" and checker.IsSame(
-		emitted, keys, prevKeysValue.Split("\n"), memory, nodePrefix
-	)
-		memory = memory.Remember("|nestKeys", keysValue)
+	if isHelped and prevKeys is not "" and checker.IsSame(emitted, keys, prevKeys.Split("\n"), memory)
+		memory = memory.Remember(nestKeys, keysValue)
 		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)
-	memory = memory.Remember("|nestKeys", keysValue).Remember("|nestHelpers", memory.Call(helpersKey))
+	memory = memory.Remember(nestKeys, keysValue).Remember(nestHelpers, memory.Call(helpersKey))
 	NestExpand(
 		checker,
-		(checker.AllNames(emitted, keys, memory, nodePrefix) + checker.Names(helpers)).Unique,
-		checker.Missing(emitted, keys, memory, nodePrefix)
+		(checker.AllNames(emitted, keys, memory) + checker.Names(helpers)).Unique,
+		checker.Missing(emitted, keys, memory)
 	)
 NestExpand(checker NestedEquality, allNames Texts, added Dictionary(Text, Text)) Texts
 	namesKey = outer.Text.Combine(allNames, ",")
@@ -128,16 +129,15 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
-	if memory.notes.shape is not "" and memory.Call(SafetyCache.ShapeKey) is memory.notes.shape and memory.Call(
-		"|helpersCount"
-	) is (used.Length to Text) and memory.HasCall(helpersVal)
+	isShaped = memory.notes.shape is not "" and memory.Call(SafetyCache.ShapeKey) is memory.notes.shape
+	if isShaped and memory.HasCall(helpersVal) and memory.Call(helpersCount) is used.Length to Text
 		saved = memory.Call(helpersVal)
 		return saved is "" then List(Text) else saved.Split(helpersJoin)
 	key = Emission(functions, List(Text)).LayoutKey(used)
 	if memory.Call(helpersKey) is key and memory.Call(helpersVal) is not ""
 		return memory.Call(helpersVal).Split(helpersJoin)
 	memory = EmissionFile("").CacheHelpers(used, functions.First, memory).Remember(helpersKey, key).Remember(
-		"|helpersCount", used.Length to Text
+		helpersCount, used.Length to Text
 	)
 	saved = memory.Call(helpersVal)
 	saved is "" then List(Text) else saved.Split(helpersJoin)

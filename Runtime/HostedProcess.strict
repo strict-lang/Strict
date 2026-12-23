@@ -38,7 +38,7 @@ constant changingVariable = Invocation(
 	VmValue.None
 )
 constant Lowering = Invocation(
-	InstructionEntry.Invoke(1, ("Strict/Process", "Lowered", "None", "on"), 0, -1),
+	InstructionEntry.Invoke(1, ("Strict/Process", "Lower", "None", "on"), 0, -1),
 	List(VmValue) + VmValue.OfBoolean(false),
 	VmValue.None
 )
@@ -49,7 +49,7 @@ constant IsLoweredCall = Invocation(
 )
 constant wait = "Wait"
 constant changeVariable = "ChangeVariable"
-constant lowered = "Lowered"
+constant lower = "Lower"
 constant runToolBatch = "RunToolBatch"
 constant start = "Start"
 constant loggerText = "Logger"
@@ -75,7 +75,7 @@ Result VmValue
 		return Memory
 	if call.MethodName is in (start, "Launch")
 		return Spawned
-	if call.MethodName is in (wait, "Collect", changeVariable, lowered)
+	if call.MethodName is in (wait, "Collect", changeVariable, lower)
 		return Paused
 	call.MethodName is in ("RunTools", runToolBatch) then Ran else Hosted(call).Processed
 Memory VmValue
@@ -157,8 +157,8 @@ Paused VmValue
 		Process.Wait(call.Arguments.First.number)
 	if call.MethodName is changeVariable
 		Process.ChangeVariable(call.Arguments.First.text, call.Arguments(1).text)
-	if call.MethodName is lowered
-		Process.Lowered(call.Arguments.First.IsTrue)
+	if call.MethodName is lower
+		Process.Lower(call.Arguments.First.IsTrue)
 	VmValue.None
 Texted Text
 	HostedProcess(Hosted.SystemCall).Texted is in ("Windows", "Linux", "MacOS", "Unknown")

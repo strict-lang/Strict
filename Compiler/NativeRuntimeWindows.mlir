@@ -2732,7 +2732,12 @@
   llvm.mlir.global internal @strict_lowered_depth(0 : i64) : i64
   // tests and checks run below normal (0x4000), children inherit it; lowering keeps the class it found and going back
   // restores that one, so a process started below normal stays there
+  // the seed compiler (Compiler/Bootstrap.mlir) calls the name Process.Lower had before its rename, until the seed is made again
   func.func private @strict_process_lowered(%self: f64, %on: f64) -> f64 {
+    %result = func.call @strict_process_lower(%self, %on) : (f64, f64) -> f64
+    return %result : f64
+  }
+  func.func private @strict_process_lower(%self: f64, %on: f64) -> f64 {
     %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
     %depthSlot = llvm.mlir.addressof @strict_lowered_depth : !llvm.ptr
     %depth = llvm.load %depthSlot : !llvm.ptr -> i64

@@ -6,111 +6,75 @@ has logPath = ""
 has target = ""
 has targets List(TypeEntry)
 has depRounds List(LinkRound)
-constant waitSeconds = 60
-constant pollSeconds = 0.02
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
-Start(source Text, output Text) ParallelTests slow
-	ParallelTests(Logger).Start("obj/output/Missing.strict", "").donePath is ""
-	staged = Intermediates.Target(output, true, "")
-	inServer = ParallelTests(logger, source, output, target = staged)
-	if File(source).Exists is false
-		return inServer
-	files = Files(source)
-	ignore(Directory.Create("obj"))
-	ignore(File(files(0)).Delete)
-	ignore(File(files(1)).Delete)
-	isLaunched = Launch(source, files(0), files(1)) is not Error
-	isLaunched then ParallelTests(logger, source, output, files(0), files(1), staged) else inServer
-Files(source Text) Texts
-	ParallelTests.Files("a/Game.strict")(0).StartsWith("obj/Game." + Process.Id + ".")
-	ParallelTests.Files("Game.strict")(1).EndsWith(".test.log")
-	ParallelTests.Files("Game.strict")(0) is not ParallelTests.Files("Game.strict")(0)
-	run = Process.Id + "." + 1000000000.Random.Floor
-	stem = "obj/" + Path(source).RemoveExtension.FileName.text + "." + run + ".test."
-	(stem + "done", stem + "log")
-Launch(source Text, done Text, log Text) Number slow
-	ParallelTests(Logger).Launch("obj/output/Missing.strict", "obj/output/M.done", "obj/output/M.log") is not Error
-	slot = Process.Variable("STRICT_SLOT")
-	testSlot = (slot is "" then "0" else slot) + "_test"
-	redirect = "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\""
-	command = "\"" + Process.Current.executable + "\" test \"" + source + redirect
-	if Process.OperatingSystem is "Windows"
-		settings = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
-		return Process("cmd").Launch(settings + "&& (" + command + ")")
-	Process("sh").Launch("-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
-Finish(builtCode Number, isFull = false) Number slow
-	ParallelTests(Logger).Finish(0) is 0
-	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.Finish(0) is 0
-	if donePath is ""
-		return builtCode
-	testCode = TestCode
-	if testCode is not 0 or builtCode is not 0
-		ignore(Discard)
-		return testCode is not 0 then testCode else builtCode
-	Promote(isFull)
-TestCode Number slow
-	started = Process.Elapsed
-	for as long as File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
-		Process.Wait(pollSeconds)
-	isDone = File(donePath).Exists
-	if isDone is false
-		logger.Log("Tests of " + path + " did not finish within " + waitSeconds + " s")
-	codeText = ReadCode(isDone)
-	testCode = codeText is "" then 1 else codeText to Number
-	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
-	if testCode is not 0 and output is not ""
-		logger.Log(output)
-	ignore(File(donePath).Delete)
-	ignore(File(logPath).Delete)
-	testCode
-ReadCode(isDone Boolean) Text slow
-	ParallelTests(Logger).ReadCode(false) is "1"
-	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.ReadCode(true) is "0"
-	if isDone is false
-		return "1"
-	first = File(donePath).ReadText.Trim
-	if first is not ""
-		return first
-	Process.Wait(pollSeconds)
-	File(donePath).ReadText.Trim
+constant apart = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
+constant foreign = Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary(("C:/base/Text.strict", 2)), List(Text) + "C:/base/Text.strict")
 Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests
 	ParallelTests(Logger).Prepare(Answer.Empty, List(Text), List(TypeEntry), Dictionary(Text, Number)).target is ""
 	if gate.pending.NeedsTests is false
 		return value
-	foundTargets = TestReach(oldTypes, gate.Types).Affected
+	main = gate.Types.First
+	child = IsApart(main, GpuMemory.HostTotal) then TestChild(logger, path).Start else TestChild(logger)
+	foundTargets = Inside(TestReach(oldTypes, gate.Types).Affected, main, child.donePath is not "")
 	build = NativeCompiler.Configure(NativeCompiler.Options(rest), path)
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
-	foundRounds = DepRounds(ChangedFiles(gate, oldStamps), gate, root)
-	needsTest = foundTargets.Length > 0 or foundRounds.Length > 0
+	foundRounds = DepRounds(ChangedFiles(gate, oldStamps, root), gate, root)
+	needsTest = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0
 	tools = Toolchain(build.Target, root, isWeb = build.isWeb, isReleased = build.isReleased)
 	builtExe = needsTest then tools.Executable(
 		NativeBuild.Output(path, NativeBuild.IsProgram(path), Process.Variable("STRICT_STAGE"))
 	) else ""
 	staged = needsTest then Intermediates.Target(builtExe, true, "") else ""
-	ParallelTests(logger, path, builtExe, target = staged, targets = foundTargets, depRounds = foundRounds)
+	ParallelTests(logger, path, builtExe, child.donePath, child.logPath, staged, foundTargets, foundRounds)
+IsApart(main TypeEntry, memory Number) Boolean
+	ParallelTests(Logger).IsApart(TestReach.TestedSample, 0)
+	ParallelTests(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes)
+	ParallelTests(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes - 1) is false
+	ParallelTests(Logger).IsApart(TypeEntry.HelloLogger, 0) is false
+	SlowTests.Count(main) > 0 and (memory is 0 or memory >= ResidentBudget.LargeMachineBytes)
+Inside(reached List(TypeEntry), main TypeEntry, isApart Boolean) List(TypeEntry)
+	ParallelTests(Logger).Inside(List(TypeEntry), TestReach.TestedSample, true).Length is 0
+	ParallelTests(Logger).Inside(List(TypeEntry), TestReach.TestedSample, false) is (TestReach.TestedSample)
+	ParallelTests(Logger).Inside(List(TypeEntry) + TestReach.TestedSample, TestReach.TestedSample, false).Length is 1
+	ParallelTests(Logger).Inside(List(TypeEntry) + TestReach.SampleB, TestReach.TestedCaller, true) is (TestReach.SampleB)
+	ParallelTests(Logger).Inside(List(TypeEntry), TypeEntry.HelloLogger, false).Length is 0
+	mutable inside = List(Mutable(TypeEntry))
+	if isApart is false and SlowTests.Count(main) > 0
+		inside.Add(main)
+	for reached
+		if value.Name is not main.Name
+			inside.Add(value)
+	inside
 FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	ParallelTests(Logger).FinishChanged(1, Answer.Empty).code is 1
 	ParallelTests(Logger).FinishChanged(0, Answer.Empty).code is 0
+	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.FinishChanged(0, Answer.Empty).code is 0
+	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.FinishChanged(0, Answer.Empty).code is 1
 	if builtCode is not 0
+		ignore(ChildCode)
 		return Answer(Discard + builtCode, gate.known)
 	base = Execute(known = gate.known, cached = gate.constants, trial = gate.trial)
 	first = targets.Length > 0 then base.TestTypes(gate.Types, path, true, targets) else Answer(
 		0, gate.known, constants = gate.constants, trial = gate.trial
 	)
 	tested = TestRounds(Execute(base, cached = first.constants, trial = first.trial))
-	total = first.code + tested.code
+	total = first.code + tested.code + ChildCode
 	if total > 0
 		return FailChanged(gate, Answer(tested, code = total))
 	Answer(Promote(isFull), gate.known, constants = tested.constants, trial = tested.trial)
+ChildCode Number slow
+	ParallelTests(Logger).ChildCode is 0
+	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.ChildCode is 1
+	donePath is "" then 0 else TestChild(logger, path, donePath, logPath).TestCode
 FailChanged(gate Answer, tested Answer) Answer slow
 	ParallelTests(Logger).FailChanged(Answer.Empty, Answer.Empty).code is 0
 	ignore(Discard)
 	FailVerdicts(gate.Types)
 	VerdictLog.Of(path).MarkFailed(gate.Types)
-	mutable names = List(Mutable(Text))
+	mutable names = List(Mutable(Text)) + ResolveCheck.TypeName(path)
 	for targets
 		names.Add(TypeEntry.ShortName(value.Name))
 	for depRounds
@@ -133,17 +97,23 @@ TestRounds(running Execute) Answer slow
 	Answer(total, running.known, constants = running.cached, trial = running.trial)
 RunRound(running Execute, linked LinkRound) Answer slow
 	ParallelTests(Logger).RunRound(Execute, LinkRound.Greeting).code is 0
-	located = TypeSource(linked.entries.First).Locate(Path(path).PathOnly.text)
+	located = Locate(linked)
 	got = running.TestTypes(linked.entries, located, true)
 	if got.code > 0
 		VerdictLog.Of(located).MarkFailed(linked.entries)
 	else
 		VerdictLog.Of(located).ClearFailed
 	got
-ChangedFiles(gate Answer, stamps Dictionary(Text, Number)) Texts
+Locate(linked LinkRound) Text
+	ParallelTests(Logger, "Compiler/ParallelTests.strict").Locate(apart) is "./Examples/HelloLogger.strict"
+	linked.linker.SourcePath(linked.linker.main.fullName)
+ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".") Texts
 	ParallelTests(Logger, "A.strict").ChangedFiles(Answer.Empty, Dictionary(Text, Number)).Length is 0
+	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1))).Length is 1
+	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1)), "C:/base").Length is 0
 	main = FileCompiler.Normalize(path)
 	folder = RealPath.Key(Path(TypeSource.Absolute(main)).PathOnly.text)
+	base = root is "." then "" else RealPath.Key(TypeSource.Absolute(root)) + "/"
 	isCold = stamps.Length is 0
 	for gate.files
 		isChanged = isCold then (
@@ -153,7 +123,8 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number)) Texts
 				) and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
 			)
 		) else value is not in stamps or gate.stamps(value) is not stamps(value)
-		if value is not main and (isChanged or isCold is false and VerdictLog.Of(value).IsFailed)
+		isTested = value is not main and (isChanged or isCold is false and VerdictLog.Of(value).IsFailed)
+		if isTested and (base is "" or RealPath.Key(TypeSource.Absolute(value)).StartsWith(base) is false)
 			value
 DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	ParallelTests(Logger).DepRounds(List(Text), Answer.Empty).Length is 0

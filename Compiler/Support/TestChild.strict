@@ -1,0 +1,59 @@
+has logger
+has path = ""
+has donePath = ""
+has logPath = ""
+constant waitSeconds = 60
+constant pollSeconds = 0.02
+constant probe = TestChild(Logger, "obj/output/TestChild.strict", "obj/output/TestChild.done", "obj/output/TestChild.log")
+Start TestChild slow
+	TestChild(Logger, "obj/output/Missing.strict").Start.donePath is ""
+	if File(path).Exists is false
+		return value
+	files = Files(path)
+	ignore(Directory.Create("obj"))
+	ignore(File(files(0)).Delete)
+	ignore(File(files(1)).Delete)
+	Launch(path, files(0), files(1)) is Error then value else TestChild(logger, path, files(0), files(1))
+Files(source Text) Texts
+	TestChild.Files("a/Game.strict")(0).StartsWith("obj/Game." + Process.Id + ".")
+	TestChild.Files("Game.strict")(1).EndsWith(".test.log")
+	TestChild.Files("Game.strict")(0) is not TestChild.Files("Game.strict")(0)
+	run = Process.Id + "." + 1000000000.Random.Floor
+	stem = "obj/" + Path(source).RemoveExtension.FileName.text + "." + run + ".test."
+	(stem + "done", stem + "log")
+Launch(source Text, done Text, log Text) Number slow
+	TestChild(Logger).Launch("obj/output/Missing.strict", "obj/output/M.done", "obj/output/M.log") is not Error
+	slot = Process.Variable("STRICT_SLOT")
+	testSlot = (slot is "" then "0" else slot) + "_test"
+	redirect = "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\""
+	command = "\"" + Process.Current.executable + "\" test \"" + source + redirect
+	if Process.OperatingSystem is "Windows"
+		settings = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
+		return Process("cmd").Launch(settings + "&& (" + command + ")")
+	Process("sh").Launch("-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
+TestCode Number slow
+	File("obj/output/TestChild.done").Write("1") is not Error and probe.TestCode is 1
+	started = Process.Elapsed
+	for as long as File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
+		Process.Wait(pollSeconds)
+	isDone = File(donePath).Exists
+	if isDone is false
+		logger.Log("Tests of " + path + " did not finish within " + waitSeconds + " s")
+	codeText = ReadCode(isDone)
+	testCode = codeText is "" then 1 else codeText to Number
+	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
+	if testCode is not 0 and output is not ""
+		logger.Log(output)
+	ignore(File(donePath).Delete)
+	ignore(File(logPath).Delete)
+	testCode
+ReadCode(isDone Boolean) Text slow
+	TestChild(Logger).ReadCode(false) is "1"
+	File("obj/output/TestChild.done").Write("0") is not Error and probe.ReadCode(true) is "0"
+	if isDone is false
+		return "1"
+	first = File(donePath).ReadText.Trim
+	if first is not ""
+		return first
+	Process.Wait(pollSeconds)
+	File(donePath).ReadText.Trim

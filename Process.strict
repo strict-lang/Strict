@@ -30,8 +30,12 @@ RunTools(name Text, arguments Texts, seconds = ToolSeconds, labels = List(Text))
 RunToolBatch(name Text, arguments Texts, options = ToolOptions) List(ProcessResult) slow
 	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Length is 2
 	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Last.exitCode is 127
-	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(0.1, free = 1e18)).Last.exitCode is OutOfMemoryExitCode
-	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(labels = List(Text) + "One", logs = "obj/ToolLogs")).Length is 2
+	Process.RunToolBatch(
+		"missingStrictTool", ("a", "b"), ToolOptions(0.1, free = 1e18)
+	).Last.exitCode is OutOfMemoryExitCode
+	Process.RunToolBatch(
+		"missingStrictTool", ("a", "b"), ToolOptions(labels = List(Text) + "One", logs = "obj/ToolLogs")
+	).Length is 2
 	File("obj/ToolLogs/One.log").ReadText is File("obj/ToolLogs/1.log").ReadText
 	details = name + " " + arguments.Length + times + options.seconds + sText + options.limit + " limit"
 	Error("Process.RunToolBatch needs the native runtime: " + details)
@@ -45,7 +49,8 @@ Stop(id Number) Number slow
 	Process.Stop(0) is Error("ProcessNotStopped: 0")
 	Error("ProcessNotStopped: " + id)
 Wait(seconds Number) slow
-Lowered(on Boolean) slow
+Lower(on Boolean) slow
+	Error("Process.Lower needs the native runtime to change the priority, lowered " + on)
 IsLowered Boolean
 Collect
 Elapsed Number

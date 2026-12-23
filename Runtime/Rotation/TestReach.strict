@@ -41,6 +41,16 @@ constant TestedRunner = MethodEntry(
 	SampleA.methods.Last.instructions + SlowTests.Three.instructions
 )
 constant TestedCaller = TypeEntry("A", List(MemberEntry), (SampleA.methods.First, TestedRunner))
+constant FarRunner = MethodEntry(
+	TestCodegen.Runner,
+	List(MemberEntry),
+	"Strict/Number",
+	SlowTests.Three.instructions + InstructionEntry.Invoke(0, ("Strict/Folder/A", "Go"), List(Number), 0)
+)
+constant FarGo = MethodEntry(
+	SampleA.methods.First, instructions = InstructionEntry.Invoke(0, ("Strict/Folder/B", "Hit"), List(Number), 0)
+)
+constant FarCaller = TypeEntry("A", List(MemberEntry), (FarGo, FarRunner))
 IsNeeded(selection Text) Boolean
 	TestReach((SampleA, SampleB), (SampleA, SampleB)).IsNeeded("") is false
 	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).IsNeeded("")
@@ -88,11 +98,18 @@ ReachesFrom(startName Text, changed Texts) Boolean
 	for Limit
 		if index >= queue.Length or queue(index) is in changed or MatchesChanged(queue(index), changed, TypeMap)
 			return index < queue.Length
-		for EdgeTargets(NodeInstructions(queue(index), TypeMap), Owner(queue(index)))
+		for Near(EdgeTargets(NodeInstructions(queue(index), TypeMap), Owner(queue(index))), TypeMap)
 			if value is not in seen
 				seen(value) = true
 				queue.Add(value)
 	false
+Near(targets Texts, byName Dictionary(Text, TypeEntry)) Texts
+	SampleReach.Near(("Strict/Folder/B.Hit", "Strict/Folder/B#"), SampleReach.TypeMap) is ("B.Hit", "B#")
+	SampleReach.Near(("Strict/Folder/C.Hit", "B.Hit"), SampleReach.TypeMap) is ("Strict/Folder/C.Hit", "B.Hit")
+	for targets
+		owner = Owner(value)
+		short = TypeEntry.ShortName(owner)
+		owner is in byName or short is not in byName then value else short + value.Substring(owner.Length)
 ChangedList Texts
 	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).ChangedList is ("B.Hit")
 	TestReach(List(TypeEntry), List(TypeEntry) + SampleA).ChangedList.Length is 0
@@ -109,6 +126,7 @@ Affected List(TypeEntry)
 	TestReach(List(TypeEntry), List(TypeEntry) + TestedSample).Affected is (TestedSample)
 	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedHit)).Affected is (TestedCaller)
 	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedMiss)).Affected.Length is 0
+	TestReach((FarCaller, SampleB), (FarCaller, ChangedHit)).Affected is (FarCaller)
 	changed = ChangedList
 	prior = previous.Length > 0 then TypeMapOf(previous) else Dictionary(Text, TypeEntry)
 	isAll = changed.Length > 0 and Wildcard is in changed

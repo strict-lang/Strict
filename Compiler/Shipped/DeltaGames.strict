@@ -113,22 +113,22 @@ Commands(groups List(Texts)) Texts
 		SlotCommand(index, value)
 SlotCommand(slotIndex Number, games Texts) Text
 	DeltaGames("strict.exe").SlotCommand(0, sampleDirty).IndexOf("STRICT_SLOT=games0") > 0
-	exe = Intermediates.IsWindows then target.Replace("/", "\\") else target
+	exe = ToolRunner.IsWindows then target.Replace("/", "\\") else target
 	mutable steps = List(Text)
 	for games
 		echoGame = echoCommand + gameMarker + value + markerEnd
 		echoFail = echoCommand + failedMarker + value + markerEnd
 		steps = steps + ("(" + echoGame + "& \"" + exe + "\" " + buildVerb + value + " 2>&1 || " + echoFail + ")")
-	tail = exe + "\" stop " + (Intermediates.IsWindows then ">nul" else ">/dev/null") + " 2>&1"
+	tail = exe + "\" stop " + (ToolRunner.IsWindows then ">nul" else ">/dev/null") + " 2>&1"
 	assigned = slotVariable + "=" + gamesSlot + slotIndex
-	if Intermediates.IsWindows
+	if ToolRunner.IsWindows
 		return "/c set " + assigned + "&& " + Text.Combine(steps, " & ") + ampQuote + tail
 	"-c '" + assigned + " " + Text.Combine(steps, "; ").Replace(ampQuote, semiQuote) + semiQuote + tail + "'"
 BuildTurn(groups List(Texts), dirty Texts) Text slow
 	DeltaGames("").BuildTurn(List(Texts), List(Text)) is ""
 	if groups.Length is 0
 		return ""
-	results = ToolRunner(Intermediates.Shell).Waves(
+	results = ToolRunner(SiblingRerun.Shell).Waves(
 		Commands(groups),
 		SiblingRerun.CommandBytes,
 		Labels(groups.Length),

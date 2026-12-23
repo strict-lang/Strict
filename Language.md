@@ -3,7 +3,7 @@
 Quick overview: [README.md](README.md) | Developer guide: [Development.md](Development.md)
 
 ## Rules worth knowing
-- See [validator limits and exceptions](Validators/README.md).
+- See [validator limits and exceptions](Validators/README.md). The VM loop is exempt: its per-instruction code `Frame.Finish`, `Frame.Next` and `Execute` has no line or member limit.
 - Source uses printable ASCII and tabs. Load other text from a file or build it from code points.
 - Split a long call after `(`. Put each argument one tab deeper on its own line. Align `)` with the opening line and continue the expression there.
 - Precedence from loosest to tightest: `then`/`else`, `or`, `xor`, `and`, comparisons (`is`, `is not`, `is in`, `is not in`, `<`, `>`, `<=`, `>=`), `in`, `+`/`-`, `*`/`/`/`%` (left to right: `a % b / c` is `(a % b) / c`), `^`, `to`. A prefix `not` belongs to the one operand that follows it and needs no brackets inside `and`/`or` chains: `isOpen and not isLocked or isForced` is `(isOpen and (not isLocked)) or isForced`; negate a comparison with `is not`, `is not in` or brackets (`not (a < b)`).

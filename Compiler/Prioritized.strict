@@ -12,9 +12,9 @@ IsWanted(gate = Process.Variable("STRICT_GATE")) Boolean
 	gate is "" and (command is "check" or command is "test" and isBuilt is false)
 HasLowered Boolean slow
 	if IsWanted
-		Process.Lowered(true)
+		ignore(Process.Lower(true))
 		return true
 	false
 Restore(wasLowered Boolean) slow
 	if wasLowered
-		Process.Lowered(false)
+		ignore(Process.Lower(false))
