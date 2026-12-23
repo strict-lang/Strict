@@ -8,7 +8,7 @@ constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict"
 constant Sample = Empty.For(sampleFiles)
 constant games = "Games"
 constant outside = "../"
-constant Owned = Empty.For(("./Games/A/Levels.strict", "./Games/A/Level.strict", "../D/Games/B/Images.strict", "./Core/Image.strict"))
+constant Owned = Empty.For(("./Games/A/Levels.strict", "./Core/Level.strict", "./Games/A/Battle.strict", "./Games/A/Typefaces.strict", "../D/Games/B/Images.strict", "./Core/Image.strict"))
 constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Maps/Levels.strict")
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
@@ -50,11 +50,14 @@ IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), files = List(
 	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), levels)
 	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), levels.Slice(1, 1)) is false
 	Sample.IsIncluded("../D/Games/B/Levels.strict", "Levels", Dictionary(("Level", true)), levels) is false
+	Sample.IsIncluded("./Games/A/Battle.strict", "Battle", Sample.known) is false
+	Sample.IsIncluded("./Games/A/Typefaces.strict", "Typefaces", Sample.known) is false
+	normalized = FileCompiler.Normalize(path)
 	singular = Singular(name)
-	place = singular is in marked then FileCompiler.Normalize(path) else "./"
-	isForeign = place.StartsWith("./") is false
-	isBad = Instantiation.IsBaseName(singular) or isForeign and HasSingular(files, place, singular) is false
-	isBad is false and IsInGame(place) is false
+	if IsInGame(normalized) or Instantiation.IsBaseName(singular)
+		return false
+	place = singular is in marked then normalized else "./"
+	place.StartsWith("./") or HasSingular(files, place, singular)
 IsInGame(path Text) Boolean
 	Empty.IsInGame("./Games/A/Level.strict") and Empty.IsInGame("../D/Games/A/Ui/Level.strict")
 	(Empty.IsInGame("./Games/Level.strict") or Empty.IsInGame("./Math/Games/A/Level.strict")) is false
@@ -82,13 +85,13 @@ Home(path Text) Text
 	place = FileCompiler.Normalize(path)
 	depth = place.StartsWith(outside) then 4 else 3
 	IsInGame(place) then Text.Combine(place.Split("/").Slice(0, depth), "/") else Path(place).PathOnly.text
-Matches(names Texts, source = "") Texts
+Matches(names Texts, source = "", folders = List(Text)) Texts
 	Sample.Matches(("Vector2s", "Missing")) is ("./Math/Vector2.strict")
 	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).Matches(List(Text) + "Foo").Length is 2
 	home = Home(source)
 	mutable matched = List(Text)
 	for names
-		matched = AddUnique(matched, Paths(value, home))
+		matched = AddUnique(matched, Paths(value, home, folders))
 	matched
 AddUnique(matched Texts, paths Texts) Texts
 	Sample.AddUnique(List(Text) + "a", ("a", "b")) is ("a", "b")
@@ -99,9 +102,12 @@ AddUnique(matched Texts, paths Texts) Texts
 		if value is not in result
 			result = result + value
 	result
-Paths(name Text, home = "") Texts
+Paths(name Text, home = "", folders = List(Text)) Texts
 	Owned.Paths("Levels", "./Games/A") is ("./Games/A/Levels.strict")
-	Owned.Paths("Levels", "./Games/B") is ("./Games/A/Level.strict")
+	Owned.Paths("Levels", "./Games/B") is ("./Core/Level.strict")
+	Owned.Paths("Battle", "./Games/A") is ("./Games/A/Battle.strict") and Owned.Paths("Battle", "./Games/B").Length is 0
+	Owned.Paths("Battle", "./Games/B", List(Text) + "./Games/A") is ("./Games/A/Battle.strict")
+	Owned.Paths("Typefaces", "./Games/B").Length is 0
 	Owned.Paths("Images", "../D/Games/B") is ("../D/Games/B/Images.strict")
 	Owned.Paths("Images", "./Core") is ("./Core/Image.strict")
 	Sample.Paths("Vector2") is ("./Math/Vector2.strict")
@@ -110,6 +116,13 @@ Paths(name Text, home = "") Texts
 	own = home + "/" + name
 	if own is in near
 		return near(own).Split("\n")
+	mutable found = List(Text)
+	for folders
+		alt = Home(value + "/_") + "/" + name
+		if alt is in near
+			found = AddUnique(found, near(alt).Split("\n"))
+	if found.Length > 0
+		return found
 	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
 	singular = Singular(name)
 	direct.Length > 0 or singular is not in grouped then direct else grouped(singular).Split("\n")
