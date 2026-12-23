@@ -205,12 +205,13 @@ Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Te
 	header.tokens.Last is "exact" then "Exact(" + slowed + ")" else slowed
 MethodScope(header HeaderTokens, target CallTarget) Scope
 	Hello.MethodScope(HeaderTokens("Run"), Hello.Generator.target).TypeOf(CodeBlock.ErrorMarker) is "Run"
+	Hello.MethodScope(HeaderTokens("Run"), Hello.Generator.target).TypeOf(CodeBlock.MethodMarker) is "Run"
 	TypeCodegen("S/C", Guarded, NoTypes, List(Text)).Method(0).instructions.First.line is 1
 	known = inference.types.MembersOf(target.TypeName)
 	raw = known.names.Length > 0 then known else target.shape.MemberScope
 	declared = Instantiation(inference.types).Members(target.TypeName, raw)
 	members = MethodBodies(target.TypeName, target.shape, inference).HeaderScope(header, declared)
-	members.With(CodeBlock.ErrorMarker, header.tokens(0))
+	members.With(CodeBlock.ErrorMarker, header.tokens(0)).With(CodeBlock.MethodMarker, header.tokens(0))
 BodyType(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Iterating.BodyType(HeaderTokens(Keyword.For, "Iterator", "(", "Number", ")")) is "Numbers"
 	Hello.BodyType(HeaderTokens("Run", "Number")) is "Number"

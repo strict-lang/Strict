@@ -268,6 +268,29 @@ constant Turned = (
 	List(Text) + "%a:15",
 	List(Text) + "&b:203"
 )
+constant MemberDefault = (
+	(
+		"3",
+		"Dep.strict", "constant Scale = 2\nGet Number\n\tScale",
+		"Mid.strict", "has number\nhas size = Dep.Scale\nFirst Number\n\tnumber + size",
+		main, logged + "Mid(1).First)"
+	),
+	("6", "Dep.strict", "constant Scale = 5\nGet Number\n\tScale")
+)
+constant narrow = "has ratio Number\nFirst Number\n\tratio * 1000000000"
+constant NarrowMember = (
+	("100000000", "Mid.strict", narrow, main, logged + "Mid(0.1).First)"),
+	("1.0000000149011612e8", "Mid.strict", narrow.Replace("ratio Number", "ratio Number with value.Bits is 32"))
+)
+constant AddedMember = (
+	(
+		"1",
+		"Dep.strict", "has first Number\nSum Number\n\tfirst",
+		"Mid.strict", "has number\nFirst Text\n\tDep(number) to Text",
+		main, logged + "Mid(1).First)"
+	),
+	("(1, 7)", "Dep.strict", "has first Number\nhas second = 7\nSum Number\n\tfirst + second")
+)
 constant packagedHead = "constant step = Math/Vector2(3, 4)\n"
 constant packagedDep = packagedHead + "Move Number\n\tLogic/Helper.Move is 5\n\tstep.Length"
 constant Packaged = (

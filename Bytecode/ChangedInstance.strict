@@ -40,9 +40,11 @@ constant Holding = CodeBlock.Empty.Declare("ticker", "Ticker")
 constant Mutables = Holding.Declare("ticker mutable", Keyword.Mutable)
 constant ownNext = Node(NodeKind.Call, "Next")
 constant ownSize = Node(NodeKind.Call, "Size")
-constant inNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.ErrorMarker, "Next"))
+constant inNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.MethodMarker, "Next"))
+constant inSize = CodeBlock.Empty.Declare(CodeBlock.MethodMarker, "Size")
 constant Returning = CodeBlock(List(InstructionEntry) + InstructionEntry.Return(5), 1, 0, CodeBlock.Empty.scope)
 constant nexting = ChangedInstance(Ticking.Generator, "Next")
+constant keeping = TypeCodegen("Strict/Ticker", ("mutable count Number", "has step Number = 1", "Next Number", "\tcount = count + step", "\tkept = Size", "\tkept", "Size Number", "\tstep"), ValueCodegen.NoTypes, List(Text))
 constant Lowered = CodeBlock(Returning.instructions, 7, 0, CodeBlock.Empty.scope)
 constant Storing = CodeBlock.Empty.At(9).Stored(Name)
 constant Literal = Node(NodeKind.Member, "Next", Node(NodeKind.Text, "ticker"))
@@ -72,8 +74,14 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 		ownSize,
 		inNext.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
 	).instructions(4).texts is (this)
+	keeping.Method(2).instructions(7).texts is (this)
+	ChangedInstance(Ticking.Generator, "Size").Call(
+		ownSize,
+		ownSize,
+		inSize.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
+	).instructions.Length is 1
 	changing = Changes(values.target.shape.lines).Methods
-	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
+	isCaller = block.scope.TypeOf(CodeBlock.MethodMarker) is in changing and values.target.Header(method).tokens.Length > 0
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
 	current = isOwn then values.Expression(Instance, block).Stored(this) else block
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)

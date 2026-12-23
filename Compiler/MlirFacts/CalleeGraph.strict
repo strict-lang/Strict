@@ -21,6 +21,7 @@ constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
 constant ZeroedList = List(InstructionEntry) + Itemed.method.instructions.First
 constant Shifted = InstructionEntry(ZeroedList.First.kind, ZeroedList.First.texts, ZeroedList.First.payload, 9, ZeroedList.First.Target)
 constant ShiftedList = List(InstructionEntry) + Shifted
+constant narrowed = MemberEntry.NumbersMember.Limited("has numbers with Length is 3 and value.Bits is 32")
 Call(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(EmitModule.Counters.types).Call(EmitModule.Counters.Functions.First, 0).Length is 0
 	CalleeGraph(List(TypeEntry) + TextOps.Joined.type).Call(TextOps.Joined, 2).Length is 0
@@ -103,7 +104,9 @@ AllFunctions(shared Dictionary(Text, Number)) List(EmitFunction)
 		EmitFunction(types, type, method, typeIndex = shared)
 DescribeMembers(members List(MemberEntry)) Text
 	CalleeGraph.DescribeMembers(TypeEntry.CharacterEntry.members) is "number:Strict/Number:false:1"
+	CalleeGraph.DescribeMembers(List(MemberEntry) + narrowed).EndsWith(":1:32:3")
 	mutable parts = List(Mutable(Text))
 	for members
-		parts.Add(value.Name + ":" + value.typeName + ":" + value.IsConstant + ":" + HashInstructions(value.initial))
+		limits = value.Bits + value.Count is 0 then "" else ":" + value.Bits + ":" + value.Count
+		parts.Add(value.Name + ":" + value.typeName + ":" + value.IsConstant + ":" + HashInstructions(value.initial) + limits)
 	Text.Combine(parts, ";")

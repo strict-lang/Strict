@@ -6,6 +6,7 @@ has heavy = Dictionary(Text, Number)
 has bodies = Dictionary(Text, Number)
 constant Empty = EmissionNotes("", "", Dictionary(Text, Text), Dictionary(Text, Number), Dictionary(Text, Number), Dictionary(Text, Number))
 constant heavyText = "heavy"
+constant shaped = ("|closure", "|edges", "|dirty", "|layouts", "|helpersVal")
 HasCall(key Text) Boolean
 	Empty.Remember("k", "A").HasCall("k")
 	Empty.HasCall("missing") is false
@@ -61,13 +62,12 @@ Prepared(stamp Text) EmissionNotes
 Arm(next Text) EmissionNotes
 	Empty.Arm("one").shape is "one"
 	Empty.Arm("one").Arm("one").calls.Length is 0
+	Empty.Remember("|helpersVal", "a").Remember("|share", "b").Arm("one").calls.Length is 1
 	if shape is next
 		return value
 	mutable kept = Dictionary(Text, Text)
 	for calls.keysAndValues
-		if value.Key.StartsWith("|") and value.Key is not "|closure" and (
-			value.Key is not "|edges" and value.Key is not "|dirty" and value.Key is not "|layouts"
-		)
+		if value.Key.StartsWith("|") and value.Key is not in shaped
 			kept(value.Key) = value.Value
 	EmissionNotes(compiler, next, kept, direct, heavy, bodies)
 Clear EmissionNotes

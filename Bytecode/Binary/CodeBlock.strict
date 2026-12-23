@@ -5,6 +5,7 @@ has scope Scope
 constant Empty = CodeBlock(List(InstructionEntry), 0, 0, Scope(List(Text), List(Text)))
 constant SharedMarker = " shares"
 constant ErrorMarker = " error"
+constant MethodMarker = " method"
 constant ReturnMarker = " returns"
 constant ElementMarker = " element"
 constant Falsity = Empty.Load(InstructionEntry.LoadBoolean(0, false)).Load(InstructionEntry.LoadBoolean(1, false))

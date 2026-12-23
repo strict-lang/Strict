@@ -19,7 +19,8 @@ Digests Texts
 DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
-	if functions.Length is 0 or memory.notes.shape is ""
+	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number)).Arm("t")).DirtyIndices is (0, 1, 2)
+	if functions.Length is 0 or memory.notes.shape is "" or memory.Call(ShapeKey) is not memory.notes.shape
 		return All
 	digests = given.Length is functions.Length then given else Digests
 	shapes = TypeShapes

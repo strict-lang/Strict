@@ -23,6 +23,20 @@ constant loopSumStored = (InstructionEntry.Binary(InstructionType.Add, (15, 2, 1
 constant loadedEdges = (InstructionEntry.LoadNumber(17, -1), InstructionEntry.LoadNumber(18, 2.5), InstructionEntry.LoadNumber(19, 256), InstructionEntry.LoadNumber(21, 1))
 constant mixes = byteBounds + narrowEdges + Totals + totalAdded + bigLoop + bigAdded + elementLoop + incrementStored + decrementStored + sumStored + indexedStored + totalStored + loopSumStored + loadedEdges
 constant Mixing = EmitFunction(Summing, method = MethodEntry(Summed, instructions = mixes))
+constant Counting = EmitFunction(
+	Summing,
+	method = MethodEntry(
+		Summed,
+		instructions = (
+			InstructionEntry.LoadNumber(0, 0),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "sum"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "sum"),
+			InstructionEntry.Binary(InstructionType.Add, (1, 0, 2)),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "sum"),
+			InstructionEntry.Binary(InstructionType.Add, (2, 0, 3))
+		)
+	)
+)
 constant Adding = WholeNarrow(Summing, 6)
 constant Most = 8192
 constant Narrowed = ("    %t6an = arith.trunci %t6a : i64 to i32", "    %t6bn = arith.trunci %t6b : i64 to i32", "    %t6cn = arith.addi %t6an, %t6bn : i32", "    %t6c = arith.extui %t6cn : i32 to i64")
@@ -36,11 +50,13 @@ IsNarrow Boolean
 Accumulated Text
 	Adding.Accumulated is "sum"
 	WholeNarrow(WholeFunction.Nesting, 11).Accumulated is ""
+	WholeNarrow(Counting, 0).Accumulated is ""
+	WholeNarrow(Counting, 3).Accumulated is "" and WholeNarrow(Counting, 5).Accumulated is ""
 	steps = function.method.instructions
 	entry = steps(position)
 	next = steps(position + 1 < steps.Length then position + 1 else position)
-	isStored = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(3)
-	if entry.kind is not InstructionType.Add or isStored is false
+	isAdded = entry.kind is InstructionType.Add and next.kind is InstructionType.StoreRegisterToVariable
+	if isAdded is false or next.payload(0) is not entry.payload(3)
 		return ""
 	loaded = Writer(entry.payload(1))
 	isLoaded = loaded >= 0 and steps(loaded).kind is InstructionType.LoadVariableToRegister
