@@ -24,6 +24,7 @@ constant stageseed = ".stageseed"
 constant strictStage = "STRICT_STAGE"
 constant seedOwner = "strict.stageseed"
 constant strictName = "Strict"
+constant seedName = "Seed"
 constant oExtension = ".o"
 constant ownedExtension = ".owned"
 constant ltoExtension = ".lto"
@@ -82,8 +83,9 @@ Record(mlir Text, isCross = false)
 IsDigested(length Number) Boolean
 	Released.IsDigested(keptLimit) and Released.IsDigested(keptLimit - 1) is false
 	Self.IsDigested(keptLimit) is false and LinkStamp(Self.base + ".stage3", Released.tools).IsDigested(keptLimit) is false
+	LinkStamp(Self.base.Replace(strictName, seedName), Released.tools).IsDigested(keptLimit) is false
 	name = Path(base).FileName.text
-	length >= keptLimit and name is not strictName and name.StartsWith(strictName + ".stage") is false
+	length >= keptLimit and name is not in (strictName, seedName) and name.StartsWith(strictName + ".stage") is false
 IsKept(length Number) Boolean
 	Released.IsKept(unkeptLength)
 	LinkStamp("obj/Tests.test", Released.tools).IsKept(1)
