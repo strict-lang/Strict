@@ -112,7 +112,7 @@ Direct(givenKeys Texts = List(Text)) Numbers
 	keys = givenKeys.Length is functions.Length then givenKeys else pool.Keys(memory)
 	raw = pool.Directs(false, memory, keys)
 	for functions
-		if raw(index) < 2 and memory.Flag(direct, keys(index)) is Number.NotFound
+		if memory.Flag(direct, keys(index)) is Number.NotFound
 			memory = memory.SetFlag(direct, keys(index), raw(index))
 		raw(index)
 Heavy(givenKeys Texts = List(Text)) Numbers

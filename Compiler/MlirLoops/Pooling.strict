@@ -31,12 +31,14 @@ Directs(isPooled Boolean, memory EmissionMemory, keys Texts) Numbers
 	Pooling(Safety.Gated.functions, emptyEdge, List(Number)).Directs(false, EmissionMemory.Empty, noKey) is (2)
 	safety = Safety(functions, edges, memory)
 	for functions
-		if isPooled is false and Purity(value, 0).IsGateway
+		suffix = isPooled then Purity.Pooled else ""
+		cached = keys(index) is "" then Number.NotFound else memory.Flag("direct", keys(index) + suffix)
+		if cached is not Number.NotFound
+			cached
+		else if isPooled is false and Purity(value, 0).IsGateway
 			2
 		else
-			suffix = isPooled then Purity.Pooled else ""
-			cached = keys(index) is "" then Number.NotFound else memory.Flag("direct", keys(index) + suffix)
-			cached is not Number.NotFound then cached else (safety.WasDirect(value, isPooled) then 1 else 0)
+			safety.WasDirect(value, isPooled) then 1 else 0
 Heavies(isDevice Boolean, memory EmissionMemory, keys Texts) Numbers
 	emptyPool.Heavies(false, EmissionMemory.Empty, noKeys) is (0, 0, 0)
 	Pooling(Safety.Tensored.functions, emptyEdge, List(Number)).Heavies(false, EmissionMemory.Empty, noKey) is (1)
