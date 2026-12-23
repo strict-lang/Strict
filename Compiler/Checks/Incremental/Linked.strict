@@ -174,3 +174,23 @@ constant ConstBody = (
 	("21", "Dep.strict", "constant Speed = 20\nGet Number\n\tSpeed + 1"),
 	("22", "Dep.strict", "constant Speed = 20\nGet Number\n\tSpeed + 2")
 )
+constant ConstRange = (
+	(
+		"258",
+		"Dep.strict", "constant L = 255\nconstant S = 2\nconstant P = \"a\"\nGet Number\n\tL + S",
+		"Caller.strict", "Compute Number\n\tDep.L + Dep.S + Dep.P.Length",
+		main, logged + "Caller.Compute)"
+	),
+	("257", "Dep.strict", "constant L = 256\nconstant S = 1\nconstant P = \"\"\nGet Number\n\tL + S"),
+	("257.5", "Dep.strict", "constant L = 256\nconstant S = 1.5\nconstant P = \"\"\nGet Number\n\tL + S")
+)
+constant ConstRefused = (
+	(
+		"17",
+		"Dep.strict", "constant A = 1\nconstant B = A + 1\nconstant S = 2\nconstant I = 0\nGet Number\n\tB + S + I",
+		"Caller.strict", "Compute Number\n\tdiv = Dep.S is 0 then 0 else 10 / Dep.S\n\tDep.B + div + (10, 20, 30)(Dep.I)",
+		main, logged + "Caller.Compute)"
+	),
+	("33", "Dep.strict", "constant A = 2\nconstant B = A + 1\nconstant S = 1\nconstant I = 1\nGet Number\n\tB + S + I"),
+	("20", "Dep.strict", "constant A = -1\nconstant B = A + 1\nconstant S = 0\nconstant I = 1\nGet Number\n\tB + S + I")
+)

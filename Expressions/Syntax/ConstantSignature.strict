@@ -1,13 +1,14 @@
 has lines Texts
 constant Sample = ConstantSignature(("constant A = 1", "constant B = \"hi\"", "constant C = (1, 2)"))
+constant quoted = "\"\""
 Normalized Texts
-	Sample.Normalized is ("constant A = 0", "constant B = \"\"", "constant C = (0, 0)")
+	Sample.Normalized is ("constant A = 1", "constant B = \"\"", "constant C = (1, 1)")
 	for lines
 		Shape(value)
 Shape(line Text) Text
 	Sample.Shape("Run") is "Run"
 	Sample.Shape("constant A") is "constant A"
-	Sample.Shape("constant A = 42") is "constant A = 0"
+	Sample.Shape("constant A = 42") is "constant A = 1"
 	Sample.Shape("constant B = \"x\"") is "constant B = \"\""
 	Sample.Shape("constant C = true") is "constant C = true"
 	if line.StartsWith("constant ") is false
@@ -17,19 +18,30 @@ Shape(line Text) Text
 		return line
 	line.Substring(0, equal + 3) + ValueShape(line.Substring(equal + 3, line.Length - equal - 3).Trim)
 ValueShape(rhs Text) Text
-	Sample.ValueShape("-5") is "0" and Sample.ValueShape("1 + 2") is "1 + 2"
-	Sample.ValueShape("(1, 2, 3)") is "(0, 0, 0)"
+	Sample.ValueShape("-5") is "-1" and Sample.ValueShape("1.5") is "0.5"
+	Sample.ValueShape("0") is "0" and Sample.ValueShape("255") is "1" and Sample.ValueShape("256") is "256"
+	Sample.ValueShape(quoted) is "\"empty\"" and Sample.ValueShape("\"a\"") is quoted
+	Sample.ValueShape("1 + 2") is "1 + 2" and Sample.ValueShape("(1, 2, 3)") is "(1, 1, 1)"
 	if rhs is "true" or rhs is "false"
 		return rhs
 	tokens = Tokenizer(rhs).Tokens
 	if tokens.Length is 1 and rhs.StartsWith("\"") and rhs.EndsWith("\"")
-		return "\"\""
+		return rhs is quoted then "\"empty\"" else quoted
 	isSignedNumber = tokens.Length is 2 and tokens(0) is "-" and rhs to Number is not Error
 	if (tokens.Length is 1 or isSignedNumber) and rhs to Number is not Error
-		return "0"
+		return NumberShape(rhs to Number)
 	rhs.StartsWith("(") and rhs.EndsWith(")") then TupleShape(rhs.Substring(1, rhs.Length - 2)) else rhs
+NumberShape(amount Number) Text
+	Sample.NumberShape(0) is "0" and Sample.NumberShape(10) is "1" and Sample.NumberShape(-1) is "-1"
+	Sample.NumberShape(1.5) is "0.5" and Sample.NumberShape(255) is "1" and Sample.NumberShape(256) is "256"
+	if amount < 0
+		return "-1"
+	if amount.Floor is not amount
+		return "0.5"
+	nonZero = amount <= Byte.Max then "1" else "256"
+	amount is 0 then "0" else nonZero
 TupleShape(inner Text) Text
-	Sample.TupleShape("1, \"a\"") is "(0, \"\")"
+	Sample.TupleShape("1, \"a\"") is "(1, \"\")"
 	mutable items = List(Mutable(Text))
 	mutable start = 0
 	mutable depth = 0
