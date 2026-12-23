@@ -19,6 +19,7 @@ constant ptxExtension = ".ptx"
 constant gpuKernelsFailed = "GPU kernels failed: "
 constant runtimeExtension = ".runtime"
 constant sm75 = "sm_75"
+constant quantizeMark = Platform.Current is Platform.MacOS then "Kernels translated " else " .entry strict_device_quantize("
 constant closeBrace = "\n}"
 Ptx(base Text, isTiling = false, kept = "") Texts
 	Missing.Ptx("obj/output/missing").First.StartsWith("mlir-opt failed")
@@ -71,7 +72,7 @@ Build(base Text, device Text, runtimes Texts) Texts
 	shared = Share(base, device, runtimes, isTiling)
 	shared.First.StartsWith("//") then program else shared
 Share(base Text, device Text, runtimes Texts, isTiling Boolean) Texts
-	Local.Share(Doubled, Doubling, Without, false).First.IndexOf(" .entry strict_device_quantize(") > 0
+	Local.Share(Doubled, Doubling, Without, false).First.IndexOf(quantizeMark) > 0
 	Local.Share(Doubled, Doubling, Without, false).First.IndexOf("Rows_Doubled") is -1
 	header = device.Substring(0, device.IndexOf("\n  ") + 1) + (isTiling then TokenRows.Marker + closeBrace else "}")
 	PtxCache(base + runtimeExtension).Share(Combine(header, runtimes), isTiling, DeviceBuild(tools, isShipped))

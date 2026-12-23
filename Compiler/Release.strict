@@ -6,6 +6,11 @@ constant contentText = "/Content"
 constant releaseContent = "/Release/Content"
 constant releaseText = "/Release"
 constant icoExtension = ".ico"
+constant isBundled = Platform.Current is Platform.MacOS
+constant packaged = "obj/output/Release/" + Platform.NameOf(Platform.Current) + "/"
+constant consoleShell = "obj/output/Console.shell.html"
+constant consoleFolder = isBundled then packaged + "Console.app/Contents/Resources" else packaged
+constant shellFolder = isBundled then packaged + "A.app/Contents/Resources" else packaged
 AndroidPackage
 	release = Parent + "/Release/Android"
 	if ContentBuilder(Parent).Source is not ""
@@ -31,12 +36,12 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	Release("Missing/App.test").Package is not Error
 	Release("obj/output/Windowed/App").Package is not Error
 	Directory.Exists("obj/output/Windowed/Release") is false
-	File("obj/output/Console.shell.html").Write("<html/>") is not Error
+	File("obj/output/Console").Write("#!/bin/sh\n") is not Error and File(consoleShell).Write("<html/>") is not Error
 	Release("obj/output/Console").Package(isReleased = true) is not Error
-	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").ReadText is "<html/>"
-	File("obj/output/Console.shell.html").Write("<html>2</html>") is not Error
+	File(consoleFolder + "/Console.shell.html").ReadText is "<html/>"
+	File(consoleShell).Write("<html>2</html>") is not Error
 	Release("obj/output/Console").Package(isReleased = true) is not Error
-	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").ReadText is "<html>2</html>"
+	File(consoleFolder + "/Console.shell.html").ReadText is "<html>2</html>"
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
@@ -92,7 +97,7 @@ Refresh(release Text, content Text, stem Text, endings Texts)
 				logger.Log("Release could not replace " + release + "/" + Label(built) + ", is it still running?")
 				return Error("ReleaseNotReplaced")
 	Sidecar(release)
-	SupportFiles(base).Place(release)
+	SupportFiles(base).Place(MacOSBundle.SupportFolder(release))
 	Mirror(content)
 IsPlaced(source Text, target Text) Boolean
 	File("obj/output/Script").Write("#!/bin/sh\n") is not Error
@@ -114,8 +119,9 @@ Sidecar(release Text)
 	Release("obj/output/Sided").Sidecar("obj/output/Release/Web") is not Error
 	Release("obj/output/Sided").Sidecar("obj/output/Release/Sided") is not Error
 	File("obj/output/Release/Sided/ptx/Sided.ptx").Exists
+	File("obj/output/A").Write("#!/bin/sh\n") is not Error
 	Release("obj/output/obj/A").Package(isReleased = true) is not Error
-	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
+	File(shellFolder + "/A.shell.html").Exists
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + strictIco and IsPlaced(Icon, release + faviconIco) is false
 		logger.Log("Release could not place " + release + faviconIco)

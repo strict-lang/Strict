@@ -6,6 +6,8 @@ constant Entitlements = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist v
 constant signedEntitlements = "--force --options runtime --timestamp --entitlements \"A.entitlements\" --sign \"D\" \"A.app\""
 constant string = "</string>"
 constant macOs = "/MacOS"
+constant appContents = ".app/Contents"
+constant resources = "/Resources"
 Name Text
 	MacOSBundle("Games/App/App").Name is "App"
 	Path(base).FileName.text
@@ -20,7 +22,11 @@ Version Text
 	cleaned is "" then "1.0" else cleaned
 Contents Text
 	MacOSBundle("Games/App/App").Contents is "Games/App/Release/MacOS/App.app/Contents"
-	Release(base).Parent + "/Release/MacOS/" + Name + ".app/Contents"
+	Release(base).Parent + "/Release/MacOS/" + Name + appContents
+SupportFolder(release Text) Text
+	MacOSBundle.SupportFolder("Release/Windows") is "Release/Windows"
+	MacOSBundle.SupportFolder("A.app/Contents/MacOS") is "A.app/Contents/Resources"
+	release.EndsWith(appContents + macOs) then Path(release).PathOnly.text + resources else release
 EntitlementsPath Text
 	MacOSBundle("Games/App/App").EntitlementsPath is "Games/App/obj/App.entitlements"
 	Release(base).Parent + "/obj/" + Name + ".entitlements"
@@ -60,13 +66,13 @@ Ship
 	app = Contents.Substring(0, Contents.Length - 9)
 	release = Release(base)
 	folder = release.Parent + "/Release"
-	for (release.Parent, folder, folder + macOs, app, Contents, Contents + "/Resources")
+	for (release.Parent, folder, folder + macOs, app, Contents, Contents + resources)
 		Directory.Create(value)
-	release.Refresh(Contents + macOs, Contents + "/Resources/Content", BuildOutput.Deliver(base), List(Text) + "")
+	release.Refresh(Contents + macOs, Contents + resources + "/Content", BuildOutput.Deliver(base), List(Text) + "")
 	Complete(release.Icon)
 Converting(icon Text) Text
 	MacOSBundle("Missing/App").Converting("a.ico").StartsWith("-s format icns \"a.ico\" --out ")
-	"-s format icns \"" + icon + "\" --out \"" + Contents + "/Resources/" + Name + ".icns\""
+	"-s format icns \"" + icon + "\" --out \"" + Contents + resources + "/" + Name + ".icns\""
 Complete(icon Text)
 	MacOSBundle("Missing/App").Complete("Missing.ico") is Error("ExecutableMissing")
 	if File(Contents + "/MacOS/" + Name).Exists is false
