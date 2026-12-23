@@ -85,18 +85,26 @@ Commands(files Texts, suffix Text, flags Text) Texts
 Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	started = Process.Elapsed
+	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		if File(target + optionsExtension).Exists and (
 			Text.Combine(File(target + optionsExtension).ReadLines, "\n") is options
 		) and sources.IsCurrent(target, inputs)
 			return builtText + target
-		recorded = Text.Combine(Fusion.Read(target + builtNativecache), "\n")
-		if recorded.StartsWith("clang failed") and sources.IsCurrent(target + builtNativecache, inputs)
-			return Locate(target, recorded)
+		failure = Failure(target, inputs, began)
+		if failure is not ""
+			return failure
 		if File(target + lockExtension).IsLocked
 			return ""
 		Process.Wait(0.1)
 	""
+Failure(target Text, inputs Texts, since Number) Text slow
+	File(cut + builtNativecache).Write(Failing) is not Error and Adding.Failure(cut, List(Text), 0) is Failing
+	Adding.Failure(cut, List(Text), Time.Now + 1) is ""
+	recorded = Text.Combine(Fusion.Read(target + builtNativecache), "\n")
+	if recorded.StartsWith("clang failed") is false or File(target + builtNativecache).Modified <= since
+		return ""
+	sources.IsCurrent(target + builtNativecache, inputs) then recorded else ""
 Finish(result ProcessResult, output Text, target Text) Text
 	Adding.Finish(ProcessResult(1, "", "no"), "obj/output/Cut.1.o", cut) is Failing
 	failure = "clang failed for " + target + ": " + result.error
@@ -129,11 +137,3 @@ IsSettled(lock Text, inputs Texts) Boolean slow
 		if File(value).Exists and File(value).Modified >= started
 			return false
 	true
-Locate(target Text, recorded Text) Text
-	Adding.Locate("a/b.dll", "Built c/b.1.dll") is "Built a/b.1.dll"
-	Adding.Locate("b.dll", "Built c/b.dll") is "Built b.dll"
-	Adding.Locate("a/b.dll", "clang failed") is "clang failed"
-	if recorded.StartsWith(builtText) is false
-		return recorded
-	folder = Path(target).PathOnly.text
-	builtText + (folder is "" then "" else folder + "/") + Path(recorded.Substring(6, recorded.Length - 6)).FileName.text

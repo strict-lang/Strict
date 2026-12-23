@@ -18,7 +18,7 @@ Sum linked for arm64 with the iPhoneOS 26.2 SDK and printed 35 in the iOS 17 sim
 SoulCraft linked for arm64. Its ad-hoc signed simulator app rendered the menu, hero, fonts and textures on iPhone 15.
 Audio opened. Background and resume kept rendering.
 Touch input, rotation and physical devices remain unverified. The MacMini lacks a signing identity.
-The signed bundle is read-only. Games save into Documents (`WindowPlacement.DataFolder`), not tried on iOS yet. See [mobile milestones](../plan.md#mobile).
+The signed bundle is read-only. Games save into Library/Application Support (`WindowPlacement.DataFolder`). `IOSWindow.m` also works in that folder, for games with relative save paths, and links `Content` there to the bundle. Not tried on iOS yet. See [mobile milestones](../plan.md#mobile).
 
 ## Legacy references
 
