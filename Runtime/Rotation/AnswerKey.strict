@@ -38,3 +38,12 @@ IsStamped(stored Dictionary(Text, Number), files Texts) Boolean
 		if stored.Length > 0 and value is not in stored
 			return false
 	true
+IsGone(stored Dictionary(Text, Number), changed Texts) Boolean
+	AnswerKey.IsGone(Dictionary(("./Missing.strict", 5)), List(Text) + "Missing")
+	AnswerKey.IsGone(Dictionary(("./Any.strict", 5)), List(Text) + "Any") is false
+	AnswerKey.IsGone(Dictionary(("./Missing.strict", 5)), List(Text)) is false
+	for stored
+		name = Path(value.Key).FileName.text.Replace(strictExtension, "")
+		if name is in changed and File(value.Key).Exists is false
+			return true
+	false

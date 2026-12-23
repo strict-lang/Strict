@@ -63,12 +63,17 @@ Keep(current Text, keepTypes = false) Answer
 		Character.Stamped(0), Types = Pair, signatures = List(Text) + "A:"
 	).Keep(".", true).Types.Length is 2
 	Answer(Character, stamps = SampleStamps).Keep(".", true).known.Length is 0
+	Answer(
+		Answer(Character, stamps = Dictionary(("./Holder.strict", 5))),
+		Types = (TypeEntry.HelloLogger, Holder),
+		signatures = List(Text) + "A:"
+	).Keep(".", true).Types.Length is 0
 	isSameFolder = folder is current or folder.StartsWith(folder.Length > current.Length then current + "|" else current)
 	changed = isSameFolder then Changed else List(Text)
 	spread = isSameFolder and changed.Length > 0 then Spread(Head(changed)).Unique else List(Text)
 	fresh = isSameFolder then Forget(spread, changed - spread) else Dictionary(Text, TypeEntry)
 	same = isSameFolder and fresh.Length is known.Length and IsReused((changed + spread).Unique)
-	kept = same or keepTypes and isSameFolder and (
+	kept = same or keepTypes and isSameFolder and AnswerKey.IsGone(stamps, changed) is false and (
 		signatures.Length > 0 and Types.Length is signatures.Length + 1
 	) then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
