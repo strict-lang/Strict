@@ -133,9 +133,11 @@ Positions(names Texts) Dictionary(Text, Number)
 	Sample.Positions(Sample.Names("./Ui/Account.strict"))("Ui/Account") is 0
 	Sample.Positions(Sample.Names("./Ui/Account.strict"))("Frameworks/Account") is 2
 	mutable map = ResolveCheck.Positions(names)
-	for file, key in files, PathKeys(file)
-		if key is not in map
-			map(key) = files.Index(file)
+	for files
+		fileIndex = index
+		for PathKeys(value)
+			if value is not in map
+				map(value) = fileIndex
 	map
 Repeating FolderTypes
 	Sample.repeated is ("Account") and Dual.repeated is ("Scene")
@@ -143,10 +145,12 @@ Repeating FolderTypes
 	FolderTypes(("./A.strict", "./B.strict")).Repeating.repeated.Length is 0
 	Taking.Repeating.baseFiles is Taking.files.Slice(2, 2)
 	shorts = ResolveCheck.TypeNames(files)
+	mutable seen = Dictionary(Text, Boolean)
 	mutable twice = List(Mutable(Text))
 	for shorts
-		if value is not in twice and shorts.Count(value) > 1
+		if value is in seen and value is not in twice
 			twice.Add(value)
+		seen(value) = true
 	at = shorts.Index(anyName)
 	based = at < 0 then List(Text) else TypeChoice(List(Text)).InFolder(files, Path(files(at)).PathOnly.text, false)
 	FolderTypes(files, shapes, twice, shorts, based)

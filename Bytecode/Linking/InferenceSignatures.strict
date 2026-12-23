@@ -3,6 +3,10 @@ constant Sample = InferenceSignatures(".")
 constant probeRoot = "./obj/output/InfSigProbe"
 constant probeFile = probeRoot + "/ProbeBody.strict"
 constant probeReady = Directory.Create(probeRoot) is not Error and File(probeFile).Write("Go Number\n\t1") is not Error
+constant trialsInferred = ResolveCheck.Inference(InferenceOrder.Trials)
+constant orderSample = InferenceSignatures(".")
+constant zeroList = List(Number) + 0
+constant swappedList = List(Texts) + InferenceOrder.Swapped
 ReadDisk(path Text, files Texts, stamps Numbers) TypeInference slow
 	Sample.ReadDisk("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	probeReady and File(probeFile).Write("Go Number\n\t1") is not Error
@@ -54,12 +58,27 @@ UnpackShared(content Text, files Texts, stamps Numbers) TypeInference slow
 		return InferenceDisk.Empty
 	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
 	counts = meta.Slice(4 + meta(2) * 2, meta(2) * 8)
-	if texts.Length < meta(2) * 6 + counts.Sum or SharedInference.HasUniqueNames(texts.Slice(meta(2), meta(2))) is false
+	if texts.Length < meta(2) * 6 + counts.Sum
 		return InferenceDisk.Empty
 	positions = Positions(texts.Slice(0, meta(2)), meta, files, stamps)
-	positions.Length is files.Length then SharedInference.Sample.Project(
-		files, texts, counts, positions
-	) else InferenceDisk.Empty
+	positions.Length is files.Length then ValidShared(texts, meta, files, positions) else InferenceDisk.Empty
+ValidShared(texts Texts, meta Numbers, files Texts, positions Numbers) TypeInference
+	Sample.ValidShared(
+		("a", "A/B", "A", "A", "A", "A"), (5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), List(Text) + "b", zeroList
+	) is InferenceDisk.Empty
+	projected = SharedInference.Sample.Project(files, texts, meta.Slice(4 + meta(2) * 2, meta(2) * 8), positions)
+	if projected.types.names.Length is not files.Length
+		return InferenceDisk.Empty
+	storedNames = texts.Slice(meta(2), meta(2))
+	if SharedInference.HasUniqueNames(storedNames)
+		return projected
+	storedFiles = texts.Slice(0, meta(2))
+	for storedNames
+		if value.IndexOf("/") >= 0 and storedFiles(index) is not in files
+			return InferenceDisk.Empty
+	projected.types.names is FolderTypes(
+		files, Phases.Shapes(files)
+	).Repeating.Names then projected else InferenceDisk.Empty
 Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers slow
 	Sample.Positions(("a", "b"), (5, 1, 2, 2, 1, 2, 0, 0), ("b", "a"), (2, 1)) is (1, 0)
 	storedIndex = SharedInference.IndexFiles(storedFiles)
@@ -75,3 +94,76 @@ Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers 
 HasChanged(files Texts, path Text, meta Numbers, pos Number) Boolean slow
 	Sample.HasChanged(FileCompiler.Logging, "./Any.strict", (5, 1, 3, 3, 1, 2, 3, 0, 0, 0), 2)
 	meta(4 + meta(2) + pos) is 0 or LinkSignature(files).HasSigChange(path, meta.Slice(4 + meta(2), meta(2)), pos)
+EachOrder(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
+	orderSample.EachOrder(InferenceOrder.Trials, List(Text), trialsInferred, Dictionary(Text, Number)) is (
+		trialsInferred, trialsInferred, trialsInferred
+	)
+	orderSample.EachOrder(
+		List(Text) + InferenceOrder.Trials(1), InferenceOrder.Swapped, trialsInferred, Dictionary(Text, Number)
+	).Length is 1
+	choices = BuildChoices(sources, files)
+	keys = CacheKeys(choices, files)
+	unique = UniqueIndexes(keys)
+	read = unique.Length is 0 then List(TypeInference) else ReadOrder(unique, choices, keys, stamps)
+	missed = MissedIndexes(read)
+	updater = InferenceUpdate(root, files, BinarySources(files).Read(stamps))
+	computed = missed.Length is 0 then List(TypeInference) else updater.DeriveOrdered(
+		inference, MissedChosens(missed, unique, choices), MissedKeys(missed, unique, keys)
+	)
+	resolved = BuildMap(keys, unique, read, computed)
+	for keys
+		value is "" then inference else resolved(value)
+BuildChoices(sources Texts, files Texts) List(Texts)
+	orderSample.BuildChoices(List(Text) + InferenceOrder.Trials(0), InferenceOrder.Trials).Length is 1
+	unique = sources.Unique
+	computed = UniqueChoices(unique, files)
+	mutable bySource = Dictionary(Text, Texts)
+	for unique
+		bySource(value) = computed(index)
+	for sources
+		bySource(value)
+UniqueChoices(unique Texts, files Texts) List(Texts)
+	orderSample.UniqueChoices(List(Text) + InferenceOrder.Trials(0), InferenceOrder.Trials).Length is 1
+	disk = InferenceDisk(root)
+	for unique
+		disk.ChosenFiles(value, files)
+CacheKeys(choices List(Texts), files Texts) Texts
+	orderSample.CacheKeys(List(Texts) + InferenceOrder.Trials, InferenceOrder.Trials) is List(Text) + ""
+	disk = InferenceDisk(root)
+	for choices
+		value is files then "" else disk.CachePath(value)
+UniqueIndexes(keys Texts) Numbers
+	orderSample.UniqueIndexes(("", "a", "a")) is (1)
+	mutable seen = Dictionary(Text, Boolean)
+	for keys
+		if value is not "" and value is not in seen
+			seen(value) = true
+			index
+BuildMap(keys Texts, unique Numbers, read List(TypeInference), computed List(TypeInference)) Dictionary(Text, TypeInference)
+	orderSample.BuildMap(List(Text), List(Number), List(TypeInference), List(TypeInference)).Length is 0
+	mutable resolved = Dictionary(Text, TypeInference)
+	for unique
+		resolved(keys(value)) = read(index)
+	for MissedIndexes(read)
+		resolved(keys(unique(value))) = computed(index)
+	resolved
+ReadOrder(unique Numbers, choices List(Texts), keys Texts, stamps Dictionary(Text, Number)) List(TypeInference) slow
+	orderSample.ReadOrder(List(Number), List(Texts), List(Text), Dictionary(Text, Number)).Length is 0
+	disk = InferenceDisk(root)
+	for unique
+		chosen = choices(value)
+		path = keys(value)
+		File(path).Exists then disk.Read(path, chosen, BinarySources(chosen).Read(stamps)) else InferenceDisk.Empty
+MissedIndexes(read List(TypeInference)) Numbers
+	orderSample.MissedIndexes(List(TypeInference) + InferenceDisk.Empty) is zeroList
+	for read
+		if value.types.names.Length is 0
+			index
+MissedChosens(missed Numbers, unique Numbers, choices List(Texts)) List(Texts)
+	orderSample.MissedChosens(zeroList, zeroList, swappedList) is swappedList
+	for missed
+		choices(unique(value))
+MissedKeys(missed Numbers, unique Numbers, keys Texts) Texts
+	orderSample.MissedKeys(zeroList, zeroList, List(Text) + "k") is ("k")
+	for missed
+		keys(unique(value))

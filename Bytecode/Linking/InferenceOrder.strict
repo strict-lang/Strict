@@ -31,21 +31,16 @@ Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
 	Sample.Derive(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
 	Sample.Derive(Kept, Trials, inferred) is ResolveCheck.Inference(Kept)
 	shapes = Phases.Shapes(chosen)
-	inferring = Inferring(chosen, shapes, ResolveCheck.Generics(chosen, shapes))
-	raw = inferring.Raw
-	positions = Positions(chosen, files)
-	types = inference.types
-	if FindRenamed(types.names, positions, raw.types.names).Length > 0
-		return inferring.Refine(raw)
-	permuted = Permute(types, raw.types.names, positions)
-	inferring.RefineChanged(raw, TypeInference(permuted, Pick(inference.constants, positions)), List(Number))
+	names = FolderTypes(chosen, shapes).Repeating.Names
+	InferenceUpdate(root, files, List(Number)).DeriveOne(inference, chosen, shapes, names)
 Permute(types KnownTypes, names Texts, positions Numbers) KnownTypes
 	Sample.Permute(inferred.types, inferred.types.names, (0, 1, 2)).members is inferred.types.members
 	KnownTypes(names, Pick(types.members, positions), Pick(types.methods, positions), Pick(types.parameters, positions))
 Positions(chosen Texts, files Texts) Numbers
 	Sample.Positions(Swapped, Trials) is (1, 0, 2)
+	indexed = SharedInference.IndexFiles(files)
 	for chosen
-		files.Index(value)
+		value is in indexed then indexed(value) else -1
 Pick(scopes Scopes, positions Numbers) Scopes
 	Sample.Pick(inferred.constants, (2, 0)) is (inferred.constants(2), inferred.constants(0))
 	for positions
@@ -58,16 +53,7 @@ FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
 Each(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
 	Sample.Each(Trials, List(Text), inferred, Dictionary(Text, Number)) is (inferred, inferred, inferred)
 	Sample.Each(List(Text) + Trials(1), Swapped, inferred, Dictionary(Text, Number)).Length is 1
-	disk = InferenceDisk(root)
-	mutable byKey = Dictionary(Text, TypeInference)
-	mutable found = List(Mutable(TypeInference))
-	for sources
-		chosen = files.Length is 0 then files else disk.ChosenFiles(value, files)
-		key = chosen is files then "" else disk.CachePath(chosen)
-		if key is not "" and key is not in byKey
-			byKey(key) = Load(chosen, files, inference, stamps)
-		found.Add(key is "" then inference else byKey(key))
-	found
+	InferenceSignatures(root).EachOrder(sources, files, inference, stamps)
 AreUnique(files Texts, inference TypeInference) Boolean
 	InferenceOrder.AreUnique(List(Text), TypeInference.NoInference)
 	InferenceOrder.AreUnique(Trials, inferred) is false

@@ -20,12 +20,12 @@ Format(files Texts, stamps Numbers, inference TypeInference) Text slow
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
 	Text.Combine(counts, " ") + "\n" + Text.Combine(texts, "\n")
-Save(files Texts, inference TypeInference, formatted Text) slow
+Save(files Texts, formatted Text) slow
 	probeOtherReady and File(probeDep).Write("Go Number\n\t1") is not Error
 	constant fullSet = baseTen + probeDep + probeUse
 	constant fullStamps = BinarySources(fullSet).Stamped.stamps
 	constant inferred = ResolveCheck.Inference(fullSet)
-	SharedInference(probeRoot).Save(fullSet, inferred, Sample.Format(fullSet, fullStamps, inferred)) is not Error
+	SharedInference(probeRoot).Save(fullSet, Sample.Format(fullSet, fullStamps, inferred)) is not Error
 	constant subSet = baseTen + probeDep
 	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps) is ResolveCheck.Inference(subSet)
 	File(probeDep).Write("Go Number\n\t2") is not Error
@@ -34,7 +34,7 @@ Save(files Texts, inference TypeInference, formatted Text) slow
 	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps).types.names.Length is 0
 	constant shadowSet = baseTen + probeOther
 	SharedInference(probeRoot).Load(shadowSet, BinarySources(shadowSet).Stamped.stamps).types.names.Length is 0
-	if files.Length < InferenceDisk.MinimumFiles or InferenceOrder.AreUnique(files, inference) is false
+	if files.Length < InferenceDisk.MinimumFiles
 		return
 	if ShouldWrite(files.Length)
 		Directory.Create(root + "/obj")
@@ -45,7 +45,7 @@ ShouldWrite(fileCount Number) Boolean slow
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
 	isValid = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
-	isValid is false or fileCount >= meta(2) then true else fileCount * 2 >= meta(2) and IsStale(content, split, meta)
+	isValid is false or fileCount > meta(2) then true else fileCount * 2 >= meta(2) and IsStale(content, split, meta)
 IsStale(content Text, split Number, meta Numbers) Boolean slow
 	Sample.IsStale("bad", -1, List(Number))
 	if split <= 0 or meta.Length < 4 + meta(2)

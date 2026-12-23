@@ -4,6 +4,13 @@ has stamps Numbers
 constant Sample = InferenceUpdate(InferenceDisk.SampleFile, FileCompiler.Logging, (1, 2, 3))
 constant sampleMeta = (InferenceDisk.Version, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
 constant Zero = List(Number) + 0
+constant trialsInferred = ResolveCheck.Inference(InferenceOrder.Trials)
+constant swappedInferred = ResolveCheck.Inference(InferenceOrder.Swapped)
+constant swapPos = (1, 0, 2)
+constant swappedList = List(Texts) + InferenceOrder.Swapped
+constant swappedSig = ("Trial", "Arena/Trial", "Ghost")
+constant swappedSigs = List(Texts) + (swappedSig + "a")
+constant updateTrials = InferenceUpdate(".", InferenceOrder.Trials, (0, 0, 0))
 constant sampleText = Text.Combine(sampleMeta, " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")
 constant typedMeta = (InferenceDisk.Version, FrontendStamp.Current, 3, 1, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 constant typedText = Text.Combine(typedMeta, " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")
@@ -67,3 +74,92 @@ ParseNumbers(line Text) Numbers
 				return List(Number)
 			result.Add(parsed)
 	result
+DeriveOrdered(inference TypeInference, chosens List(Texts), keys Texts) List(TypeInference) slow
+	updateTrials.DeriveOrdered(trialsInferred, List(Texts), List(Text)).Length is 0
+	if chosens.Length is 0
+		return List(TypeInference)
+	baseShapes = Phases.Shapes(files)
+	sigs = PrepareSignatures(chosens, baseShapes)
+	results = FanOut(chosens, sigs, DeriveReps(inference, chosens, sigs, baseShapes))
+	for chosens
+		InferenceDisk(path).Write(
+			keys(index), value, PickNumbers(stamps, InferenceOrder(path).Positions(value, files)), results(index)
+		)
+	results
+PrepareSignatures(chosens List(Texts), baseShapes List(TypeShape)) List(Texts)
+	updateTrials.PrepareSignatures(swappedList, ResolveCheck.Shapes(InferenceOrder.Trials)).First.Last.Length > 0
+	order = InferenceOrder(path)
+	for chosens
+		pos = order.Positions(value, files)
+		names = FolderTypes(value, PickShapes(baseShapes, pos)).Repeating.Names
+		names + Text.Combine(Unpermute(names, pos), "\n")
+RepIndexes(sigs List(Texts)) Numbers
+	updateTrials.RepIndexes(swappedSigs + (swappedSig + "a")) is Zero
+	mutable seen = Dictionary(Text, Boolean)
+	for sigs
+		sig = value.Last
+		if sig is not in seen
+			seen(sig) = true
+			index
+DeriveReps(inference TypeInference, chosens List(Texts), sigs List(Texts), baseShapes List(TypeShape)) List(TypeInference)
+	updateTrials.DeriveReps(
+		trialsInferred, swappedList, swappedSigs, ResolveCheck.Shapes(InferenceOrder.Trials)
+	).First is swappedInferred
+	order = InferenceOrder(path)
+	for RepIndexes(sigs)
+		chosen = chosens(value)
+		entry = sigs(value)
+		DeriveOne(
+			inference, chosen, PickShapes(baseShapes, order.Positions(chosen, files)), entry.Slice(0, entry.Length - 1)
+		)
+DeriveOne(inference TypeInference, chosen Texts, shapes List(TypeShape), newNames Texts) TypeInference
+	updateTrials.DeriveOne(
+		trialsInferred, InferenceOrder.Swapped, ResolveCheck.Shapes(InferenceOrder.Swapped), swappedSig
+	) is swappedInferred
+	order = InferenceOrder(path)
+	if order.FindRenamed(inference.types.names, order.Positions(chosen, files), newNames).Length is 0
+		return PermuteOrder(inference, files, chosen)
+	inferring = Inferring(chosen, shapes, ResolveCheck.Generics(chosen, shapes))
+	inferring.Refine(inferring.Raw)
+FanOut(chosens List(Texts), sigs List(Texts), derived List(TypeInference)) List(TypeInference)
+	updateTrials.FanOut(swappedList, swappedSigs, List(TypeInference) + swappedInferred).First is swappedInferred
+	reps = RepIndexes(sigs)
+	mutable bySig = Dictionary(Text, Number)
+	for reps
+		bySig(sigs(value).Last) = index
+	for chosens
+		repAt = bySig(sigs(index).Last)
+		repIndex = reps(repAt)
+		repIndex is index then derived(repAt) else PermuteOrder(derived(repAt), chosens(repIndex), value)
+PermuteOrder(inf TypeInference, fromFiles Texts, toFiles Texts) TypeInference
+	updateTrials.PermuteOrder(
+		swappedInferred, InferenceOrder.Swapped, InferenceOrder.Trials
+	).types.names is ("Strict/Trial", "Trial", "Ghost")
+	order = InferenceOrder(path)
+	pos = order.Positions(toFiles, fromFiles)
+	names = PickTexts(inf.types.names, pos)
+	permuted = order.Permute(inf.types, names, pos)
+	TypeInference(
+		KnownTypes(permuted, positions = FolderTypes(toFiles).Positions(names)), order.Pick(inf.constants, pos)
+	)
+PickTexts(texts Texts, pos Numbers) Texts
+	updateTrials.PickTexts(swappedSig, swapPos) is ("Arena/Trial", "Trial", "Ghost")
+	for pos
+		texts(value)
+PickShapes(base List(TypeShape), pos Numbers) List(TypeShape)
+	updateTrials.PickShapes(ResolveCheck.Shapes(InferenceOrder.Trials), swapPos).First is ResolveCheck.Shapes(
+		InferenceOrder.Swapped
+	).First
+	for pos
+		base(value)
+PickNumbers(numbers Numbers, pos Numbers) Numbers
+	updateTrials.PickNumbers((10, 20, 30), swapPos) is (20, 10, 30)
+	for pos
+		numbers(value)
+Unpermute(names Texts, pos Numbers) Texts
+	updateTrials.Unpermute(swappedSig, swapPos) is ("Arena/Trial", "Trial", "Ghost")
+	mutable mapped = Dictionary(Number, Text)
+	for pos
+		mapped(value) = names(index)
+	for Range(0, pos.Length)
+		mapped(value)
