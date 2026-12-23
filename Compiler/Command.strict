@@ -50,7 +50,7 @@ Clean(rest Texts) Texts slow
 	removed = "Removed " + Folders.Clean(target) + " files in the obj folders of " + target
 	logger.Log(removed + StoredFile.Left((List(Text) + target) + ResolveCheck.Tree(target)))
 	files = Directory.Exists(rest(0)) then SourceFiles.Plain.Folder(rest(0)) else List(Text) + rest(0)
-	ignore(files.Length is 0 then 0 else CachePrune(".").Forget(files))
+	ignore(files.Length is 0 then 0 else CachePrune(target).Forget(files))
 	Process.ChangeVariable(WholeFile.Since, "" + File(CachePrune.Marker).Modified)
 	rest
 Message(command Text, rest Texts) Text slow

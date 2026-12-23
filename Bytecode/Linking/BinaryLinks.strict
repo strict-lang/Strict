@@ -102,8 +102,12 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources, stamps
 	Growing.Save(Passing) is not Error
 	Growing.Save(BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text)))) is not Error
 	Growing.Unpack(WholeFile(Growing.Path).SealedBytes).Last.Name is PassedMark.Entry
+	(
+		Process.ChangeVariable(WholeFile.Since, "" + (Time.Now + 60)) is not Error and
+			BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text))).Length is 0
+	) is (Process.ChangeVariable(WholeFile.Since, "") is not Error)
 	short = TypeEntry.ShortName(entry.Name)
-	read = file.Unpack(WholeFile(file.Path).SealedBytes)
+	read = file.Unpack(WholeFile(file.Path).SealedBytes(true))
 	marks = stamps.Length > 0 then stamps else sources.Indexed
 	stored = Claim(read, marks)
 	fresh = stored.Name is "" then own else stored

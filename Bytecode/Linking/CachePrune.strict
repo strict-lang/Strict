@@ -33,6 +33,9 @@ Sweep(now Number) slow
 Forget(paths Texts) slow
 	isLinked and File(Swept + "/obj/Shared_1.links").Write("x") is not Error and File(foreign).Write("x") is not Error
 	File(Swept + "/obj/Source.scans").Write("x") is not Error and File(stored).Write("x") is not Error
+	Directory.Create("obj/output/OtherRoot") is not Error and CachePrune(
+		"obj/output/OtherRoot"
+	).Forget(List(Text) + startFile) is not Error and File(stored).Exists
 	CachePrune(Swept).Forget(List(Text) + startFile) is not Error
 	Directory.Files(Swept + objFolder, "*.links") is (foreign)
 	File(Swept + "/obj/Source.scans").Exists is false and File(stored).Exists is false
@@ -42,8 +45,10 @@ Forget(paths Texts) slow
 	for folder, pattern, path in ResolveCheck.Tree(root), stores, Directory.Files(folder + objFolder, pattern)
 		if StoredFile(path).IsOwn
 			File(path).Delete
+	trimmed = root.EndsWith("/") then root.Substring(0, root.Length - 1) else root
+	prefix = trimmed is "." then "./" else FileCompiler.Normalize(trimmed) + "/"
 	for paths.Length is 0 then paths else SourceFiles(TypeSource.Root).Of(paths.First, paths)
-		if FileCompiler.Normalize(value).StartsWith("./")
+		if FileCompiler.Normalize(value).StartsWith(prefix)
 			File(BinaryFile(value).Path).Delete
 Doubt(reason Text) slow
 	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and Process.Variable(Doubted) is "UnresolvedLink: A.B"
