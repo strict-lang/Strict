@@ -1,0 +1,37 @@
+has arguments Texts
+constant building = "build"
+constant rooted = "obj/output/RequestRooted"
+constant inner = rooted + "/In/A.strict"
+constant key = "./In/A.strict"
+constant IsReady = Directory.Create(rooted + "/In") is not Error and Directory.Create(rooted + "/.git") is not Error and File(inner).Write("Run\n\t1") is not Error
+constant Request = RequestRoot((building, inner))
+constant Stamped = Answer(0, Answer.Known, ".", Dictionary((key, BinarySources.Stamp(inner))), List(Text) + key, digests = Dictionary((key, BinarySources.Digest(inner))))
+constant Unstamped = Answer(0, Answer.Known, ".", Dictionary(Text, Number), List(Text) + key)
+Folder Text slow
+	IsReady and Request.Folder is TypeSource.Absolute(rooted)
+	RequestRoot((building, "Examples/Sum.strict")).Folder is ""
+	RequestRoot(List(Text) + building).Folder is "" and RequestRoot((building, "web")).Folder is ""
+	given = arguments.Length > 1 then TypeSource.Case(arguments(1)) else "."
+	TypeSource.Project(given.EndsWith(RunnerText.StrictExtension) or Directory.Exists(given) then given else ".")
+Enter Text slow
+	RequestRoot(List(Text) + building).Enter is Directory.Current
+	IsReady and Directory.Change(Request.Enter) is not Error and File(inner).Exists
+	home = Directory.Current
+	project = Folder
+	if project is not ""
+		Directory.Change(project)
+	home
+Keep(last Answer, current Text, isSame Boolean) Answer slow
+	IsReady and Request.Keep(Stamped, ".", true).stamps.Length is 1 and File(inner).Exists
+	RequestRoot(List(Text) + building).Keep(Stamped, ".", true).stamps.Length is 0
+	home = Enter
+	kept = last.Keep(current, isSame)
+	Directory.Change(home)
+	kept
+Stamp(carried Answer, started Number, verified Dictionary(Text, Number)) Answer slow
+	IsReady and Request.Stamp(Unstamped, Time.Now + 60, Dictionary(Text, Number)).stamps(key) is BinarySources.Stamp(inner)
+	BinarySources.Stamp(inner) > 0 and File(inner).Exists
+	home = Enter
+	stamped = carried.Stamped(started, verified)
+	Directory.Change(home)
+	stamped
