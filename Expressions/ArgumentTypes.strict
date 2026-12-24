@@ -345,7 +345,7 @@ Mismatch(arguments Texts, types Texts) Number
 	Sizing.Mismatch(("Area", "Area"), List(Text) + "Areas") is -1
 	Listing.IsMismatch("Count", "Counts") is false and Listing.IsBaseMismatch(TypeName.Text, "Texts") is false
 	Scaling.Issue(Node(NodeKind.MethodCall, "Scaled", Overloads.Rescaled.children(0)), scalers, scalers) is ""
-	Sizing.Mismatch(List(Text) + "Count", List(Text) + "Areas") is -1
+	Sizing.Mismatch(List(Text) + "Count", List(Text) + "Areas") is 0
 	isSpread = IsListed(types) and arguments.Length > 1
 	elements = isSpread then ListFits(inference.types).Elements(types.First) else List(Text)
 	for arguments
@@ -387,7 +387,8 @@ IsMismatch(argument Text, parameter Text) Boolean
 	isTrait = types.IsKnown(parameter) and types.MethodsOf(parameter).names.Length > 0
 	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
 	isChecked = isUser and isShaped and argument is not parameter
-	IsBaseMismatch(argument, parameter) or isChecked and parameter is not in members.types
+	isLost = IsBaseMismatch(argument, parameter) or ListFits(types).IsListless(argument, parameter)
+	isLost or isChecked and parameter is not in members.types
 IsBaseMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsBaseMismatch(TypeName.Text, "Count")
 	Sizing.IsBaseMismatch(TypeName.Number, "Size") is false

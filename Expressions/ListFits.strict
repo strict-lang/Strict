@@ -36,6 +36,7 @@ constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-eleme
 constant Opening = "List("
 constant Mapping = "Dictionary("
 constant mutating = "Mutable("
+constant bases = (TypeName.Text, TypeName.Range, TypeName.List, TypeName.Any, TypeName.Generic, "Error", "Character")
 constant Plain = (TypeName.Boolean, TypeName.Number, TypeName.Text)
 IsWidened(argument Text, declared Text) Boolean
 	Scaling.IsWidened("Bytes", "Numbers")
@@ -165,6 +166,21 @@ IsNested(argument Text, parameter Text) Boolean
 	Scaling.IsNested("Numberss", "Numbers") and Scaling.IsNested("List(Numbers)", "Numbers")
 	(Scaling.IsNested("Numbers", "Numbers") or Scaling.IsNested("Numberss", "Generics")) is false
 	IsList(argument) and IsList(parameter) and types.ElementType(argument) is parameter
+IsListless(argument Text, parameter Text, depth = 3) Boolean
+	Scaling.IsListless("Byte", "Scalers") and Scaling.IsListless(TypeName.Text, "Numbers") is false
+	ListFits(DefaultInstance.Bags).IsListless("Bag", "Texts") is false
+	ListFits(DefaultInstance.Bags).IsListless("Bag", "Numbers")
+	Scaling.IsListless("Byte", "Bytes") is false and Scaling.IsListless("Byte", "Generics") is false
+	Scaling.IsListless("Byte", TypeName.Number) is false and Scaling.IsListless("Numbers", "Texts") is false
+	members = types.MembersOf(argument).types
+	wanted = Elements(parameter)
+	isOpen = wanted.Length is not 1 or argument is in bases or members.Length is 0 or IsList(argument)
+	if isOpen or IsHeld(parameter, argument) or depth is 0
+		return false
+	if wanted.First is in (argument, TypeName.Generic, TypeName.Any)
+		return false
+	isEnd = members.Length > 1 or members.First is in Plain or IsList(members.First)
+	isEnd or IsListless(members.First, parameter, depth - 1)
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)
