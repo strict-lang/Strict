@@ -5,6 +5,7 @@ constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("obj/output/Reducing")
 constant Known = PtxCache("obj/output/Known")
 constant Outdated = PtxCache("obj/output/Outdated/module")
+constant Unbuilt = PtxCache("obj/output/Unbuilt/module")
 constant unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
 constant combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
@@ -123,19 +124,22 @@ SharedKept(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	failed = isShipped then CubinBuild(builder.tools).Ship(cache.base, base) else ""
 	failed is "" then ptx else List(Text) + failed
 Wait(key Text, isTiling Boolean) Texts slow
-	PtxCache("obj/output/Unbuilt/module").Wait("module {\n}", false).Length is 0
-	lock = File(Path(base).PathOnly.text + ".lock")
+	Unbuilt.Wait("module {\n}", false).Length is 0 and PtxLock(Unbuilt.base).IsFreed
+	lock = PtxLock(base)
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		previous = Previous(key, isTiling)
-		if previous.Length > 0 or lock.IsLocked
-			return previous.Length > 0 then previous else Previous(key, isTiling)
+		if previous.Length > 0
+			return previous
+		if lock.IsTaken
+			return lock.Release(Previous(key, isTiling))
 		Process.Wait(0.1)
 	List(Text)
 SharedBuild(cache PtxCache, device Text, isTiling Boolean, builder DeviceBuild) Texts
 	Directory.Create("obj/output/Outdated") is not Error and Outdated.Save(ptxExtension, "// old") is not Error
+	Outdated.Wait("// another", false).Length is 0 and File("obj/output/Outdated.lock").Exists
 	Known.SharedBuild(Outdated, combining, false, DeviceBuild.Local).First.StartsWith("//")
-	Outdated.Read(ptxExtension) is not "// old"
+	Outdated.Read(ptxExtension) is not "// old" and File("obj/output/Outdated.lock").Exists is false
 	temporary = Path(cache.base).PathOnly.text + "." + 1000000000.Random.Floor
 	Directory.Create(temporary)
 	stage = PtxCache(temporary + moduleFolder)
@@ -147,6 +151,7 @@ SharedBuild(cache PtxCache, device Text, isTiling Boolean, builder DeviceBuild) 
 	result = Remember("", ptx)
 	if Directory.Exists(temporary)
 		Discard(stage)
+	ignore(PtxLock(cache.base).IsFreed)
 	result
 Discard(stage PtxCache)
 	for (ptxExtension, olderPtx, kernelsMlir)

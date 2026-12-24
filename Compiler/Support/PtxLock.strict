@@ -1,0 +1,19 @@
+has base Text
+constant Sample = PtxLock("obj/output/Locked/module")
+constant extension = ".lock"
+IsTaken Boolean slow
+	Sample.IsTaken and File(Sample.Path).Exists and Sample.IsFreed
+	File(Path).IsLocked
+Release(previous Texts) Texts slow
+	Sample.IsTaken and Sample.Release(List(Text)).Length is 0 and File(Sample.Path).Exists
+	Sample.Release(List(Text) + "// built").Length is 1 and File(Sample.Path).Exists is false
+	if previous.Length > 0
+		ignore(IsFreed)
+	previous
+Path Text
+	Sample.Path is "obj/output/Locked.lock"
+	Path(base).PathOnly.text + extension
+IsFreed Boolean slow
+	Sample.IsTaken and Sample.IsFreed
+	File(Path).Delete
+	File(Path).Exists is false
