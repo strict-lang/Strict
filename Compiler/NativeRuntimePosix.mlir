@@ -785,7 +785,9 @@
     cf.cond_br %isPath, ^direct, ^search
   ^direct:
     %access = llvm.call @access(%file, %executable) : (!llvm.ptr, i32) -> i32
-    %usable = arith.cmpi eq, %access, %ok : i32
+    %isAllowed = arith.cmpi eq, %access, %ok : i32
+    %isFile = func.call @strict_file_present(%file) : (!llvm.ptr) -> i1
+    %usable = arith.andi %isAllowed, %isFile : i1
     %direct = arith.select %usable, %name, %empty : f64
     return %direct : f64
   ^search:
@@ -816,7 +818,10 @@
     %isFound = arith.cmpi eq, %found, %ok : i32
     %notEmpty = arith.cmpi ne, %size, %noBytes : i64
     %usableCandidate = arith.andi %isFound, %notEmpty : i1
-    cf.cond_br %usableCandidate, ^located(%candidate : !llvm.ptr), ^advance
+    cf.cond_br %usableCandidate, ^kind, ^advance
+  ^kind:
+    %isTool = func.call @strict_file_present(%candidate) : (!llvm.ptr) -> i1
+    cf.cond_br %isTool, ^located(%candidate : !llvm.ptr), ^advance
   ^advance:
     %following = llvm.getelementptr %end[1] : (!llvm.ptr) -> !llvm.ptr, i8
     cf.cond_br %isLast, ^missing, ^segment(%following : !llvm.ptr)

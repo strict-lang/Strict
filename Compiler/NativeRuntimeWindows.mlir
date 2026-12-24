@@ -1471,8 +1471,14 @@
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
-    %result = arith.select %usable, %path, %empty : f64
-    return %result : f64
+    cf.cond_br %usable, ^kind, ^missing
+  ^kind:
+    %isFile = func.call @strict_file_present(%buffer) : (!llvm.ptr) -> i1
+    cf.cond_br %isFile, ^found, ^missing
+  ^found:
+    return %path : f64
+  ^missing:
+    return %empty : f64
   }
   // a new empty file str<process>_<number>.tmp in the temporary folder. GetTempFileNameA knows 65535 names and tries them
   // one by one: 49000 files left by killed programs made one call wait for minutes. Another module of this process or a

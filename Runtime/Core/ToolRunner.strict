@@ -23,6 +23,7 @@ Executable Text
 	Process.Find(name).executable
 IsAvailable Boolean
 	ToolRunner("noSuchStrictTool").IsAvailable is false
+	ToolRunner("").IsAvailable is false and ToolRunner("./Examples").IsAvailable is false
 	Process.Find(name).IsAvailable
 Execute(arguments Text, phase = "") ProcessResult slow
 	ToolRunner("noSuchStrictTool").Execute("").HasFailed

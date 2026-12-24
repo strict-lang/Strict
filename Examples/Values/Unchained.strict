@@ -26,3 +26,7 @@ Returned Number
 Following Unchained
 	Unchained("a", Unchained("b")).Following.text is "b"
 	next
+After(other Unchained) Text
+	Unchained("a").After(Unchained("b", Unchained("c", Unchained("d")))) is "d"
+	Unchained("a").After(Unchained("b")) is Error("MemberNeedsInstance")
+	other.next.next.text
