@@ -26369,6 +26369,9 @@
   ^known:
     return %moduleBits : i64
   ^load:
+    // loading the kernels is once per run like opening the device: it does not count for the test that needed them first
+    %noBudget = arith.constant 0.0 : f64
+    %budgetEntered = func.call @strict_testbudget_entered(%noBudget) : (f64) -> f64
     %loadIndex = arith.constant 4 : i64
     %loadData = func.call @strict_gpu_call(%loadIndex) : (i64) -> !llvm.ptr
     %code = func.call @strict_gpu_text(%ptx) : (!llvm.ptr) -> !llvm.ptr
@@ -26412,6 +26415,7 @@
     func.call @strict_gpu_runtime_load(%loadData) : (!llvm.ptr) -> ()
     cf.br ^opened
   ^opened:
+    %budgetLeft = func.call @strict_testbudget_left(%noBudget, %budgetEntered) : (f64, f64) -> f64
     %newModule = llvm.load %moduleSlot : !llvm.ptr -> i64
     return %newModule : i64
   ^failed:
