@@ -1,0 +1,73 @@
+has ico Text
+constant points = (16, 32, 128, 256, 512)
+constant png = (137, 80, 78, 71)
+constant small = (16, 16, 0, 0, 1, 0, 32, 0, 5, 0, 0, 0, 38, 0, 0, 0)
+constant large = (0, 0, 0, 0, 1, 0, 32, 0, 5, 0, 0, 0, 43, 0, 0, 0)
+constant bitmap = (40, 0, 0, 0, 0)
+constant ending = ".png"
+constant widthAt = 6
+constant bytesAt = 14
+constant startAt = 18
+constant entryBytes = 16
+constant tiny = (0, 0, 1, 0, 2, 0) + small + large + png + 1 + bitmap
+constant folder = "obj/output/MacIcon"
+constant sample = MacOSIcon(folder + "/Tiny.ico")
+constant isSaved = Directory.Create(folder) is not Error and File(sample.ico).Write(tiny) is not Error
+HasConverted(target Text) Boolean slow
+	MacOSIcon("Missing/App.ico").HasConverted("obj/output/MacIcon/App.icns") is false
+	isSaved and sample.HasConverted(folder + "/Tiny.icns") is false
+	bytes = File(ico).Exists then File(ico).ReadBytes else List(Number)
+	set = Set(target)
+	if Own is "" and Fits(bytes) is false
+		return false
+	ignore(Directory.Delete(set))
+	Directory.Create(set)
+	for points
+		Place(bytes, value, set + "/" + Label(value))
+		Place(bytes, value * 2, set + "/" + Label(value).Replace(ending, "@2x" + ending))
+	ToolRunner("iconutil").Execute("-c icns \"" + set + "\" -o \"" + target + "\"").HasFailed is false
+Set(target Text) Text
+	MacOSIcon("Games/App/App.ico").Set("a/b/App.icns") is "Games/App/obj/App.iconset"
+	Path(ico).PathOnly.text + "/obj/" + Path(target).FileName.text.Replace(".icns", ".iconset")
+Label(point Number) Text
+	MacOSIcon("App.ico").Label(16) is "icon_16x16.png"
+	"icon_" + point + "x" + point + ending
+Own Text
+	MacOSIcon("Missing/App.ico").Own is ""
+	for ("/MacIcon.png", "/Icon.png")
+		if File(Path(ico).PathOnly.text + value).Exists
+			return Path(ico).PathOnly.text + value
+	""
+Place(bytes Numbers, size Number, target Text)
+	isSaved and sample.Place(tiny, 16, folder + "/16" + ending) is not Error
+	File(folder + "/16" + ending).ReadBytes is png + 1
+	picture = Picture(bytes, size)
+	if picture.Length > 0
+		File(target).Write(picture)
+	else if size > 256 and Own is not ""
+		ignore(ToolRunner("sips").Execute("-z " + size + " " + size + " \"" + Own + "\" --out \"" + target + "\""))
+Fits(bytes Numbers) Boolean
+	MacOSIcon("App.ico").Fits(tiny) is false and MacOSIcon("App.ico").Fits(List(Number)) is false
+	MacOSIcon("App.ico").Fits((0, 0, 1, 0, 1, 0) + small.Slice(0, 12) + (22, 0, 0, 0) + png + 1)
+	mutable largest = 0
+	for Range(0, Count(bytes))
+		largest = largest.Maximum(Width(bytes, value))
+	(largest is in points or largest / 2 is in points) and Picture(bytes, largest).Length > 0
+Count(bytes Numbers) Number
+	MacOSIcon("App.ico").Count(tiny) is 2 and MacOSIcon("App.ico").Count(List(Number)) is 0
+	bytes.Length > startAt then bytes(4) else 0
+Width(bytes Numbers, entry Number) Number
+	MacOSIcon("App.ico").Width(tiny, 0) is 16 and MacOSIcon("App.ico").Width(tiny, 1) is 256
+	width = bytes(widthAt + entry * entryBytes)
+	width is 0 then 256 else width
+Picture(bytes Numbers, size Number) Numbers
+	MacOSIcon("App.ico").Picture(tiny, 16) is png + 1
+	MacOSIcon("App.ico").Picture(tiny, 256).Length is 0 and MacOSIcon("App.ico").Picture(tiny, 32).Length is 0
+	for Range(0, Count(bytes))
+		start = Whole(bytes, startAt + value * entryBytes)
+		if Width(bytes, value) is size and bytes.Slice(start, 4) is png
+			return bytes.Slice(start, Whole(bytes, bytesAt + value * entryBytes))
+	List(Number)
+Whole(bytes Numbers, at Number) Number
+	MacOSIcon("App.ico").Whole((1, 2, 1, 0, 0), 1) is 258
+	bytes(at) + bytes(at + 1) * 256 + bytes(at + 2) * 65536 + bytes(at + 3) * 16777216

@@ -116,7 +116,8 @@ Complete(icon Text)
 	File(Contents + "/Info.plist").Write(Text.Combine(Plist, "\n"))
 	Directory.Create(Path(EntitlementsPath).PathOnly.text)
 	File(EntitlementsPath).Write(Text.Combine(Entitlements, "\n"))
-	if ToolRunner("sips").Execute(Converting(icon)).HasFailed
+	isMade = MacOSIcon(icon).HasConverted(Contents + resources + "/" + Name + ".icns")
+	if isMade is false and ToolRunner("sips").Execute(Converting(icon)).HasFailed
 		logger.Log("sips could not convert " + icon)
 	identity = Identity(ToolRunner("security").Execute("find-identity -v -p codesigning").Output)
 	app = Contents.Substring(0, Contents.Length - 9)
