@@ -148,8 +148,9 @@ Affected List(TypeEntry)
 	targets
 Owner(item Text) Text
 	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A#") is "A"
-	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A.Go") is "A"
-	item.EndsWith(Marker) then item.Substring(0, item.Length - 1) else item.Substring(0, item.IndexOf("."))
+	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A.Go") is "A" and EmptyReach.Owner("A./") is "A"
+	EmptyReach.Owner("Strict/../Two/lib.v2/A.Go") is "Strict/../Two/lib.v2/A"
+	item.EndsWith(Marker) then item.Substring(0, item.Length - 1) else item.Substring(0, item.LastIndexOf("."))
 NodeInstructions(item Text, byName Dictionary(Text, TypeEntry)) List(InstructionEntry)
 	TestReach(List(TypeEntry), List(TypeEntry)).NodeInstructions("Missing.Go", Dictionary(Text, TypeEntry)).Length is 0
 	SampleReach.NodeInstructions("B.Hit", SampleReach.TypeMap).Length is 2
@@ -213,9 +214,11 @@ MatchesChanged(target Text, changed Texts, byName Dictionary(Text, TypeEntry)) B
 		List(Text) + "B.Hit",
 		TestReach((SampleA, SampleB), (SampleA, SampleB)).TypeMap
 	)
+	EmptyReach.MatchesChanged("Strict/../Two/A.Go", List(Text) + "B.Go", Dictionary(Text, TypeEntry))
+	EmptyReach.MatchesChanged("Strict/../Two/A#", List(Text) + "B#", Dictionary(Text, TypeEntry)) is false
 	if target is in changed
 		return true
-	dot = target.IndexOf(".")
+	dot = target.EndsWith(Marker) then Number.NotFound else target.LastIndexOf(".")
 	if dot < 0 or target.Substring(0, dot) is in byName
 		return false
 	suffix = target.Substring(dot)
