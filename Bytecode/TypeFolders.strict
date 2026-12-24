@@ -11,6 +11,8 @@ constant anyStrict = "/Any.strict"
 constant parentPrefix = "../"
 constant worktreeRoot = "obj/output/Siblings"
 constant repoGit = Directory.Create(worktreeRoot + "/Repo/.git") is not Error
+constant nearAndFar = TypeFolders(None, others = ("../Strict", "../Strict/../Strict"))
+constant mathFiles = Directory.Files("./Math", strictFiles)
 constant treeDir = repoGit and Directory.Create(worktreeRoot + "/Worktree") is not Error
 constant hasWorktrees = treeDir and File(worktreeRoot + "/Worktree/.git").Write("gitdir: ../Repo") is not Error
 Local(root Text) TypeFolders slow
@@ -129,6 +131,7 @@ Files(types Texts, sources = List(Text)) Texts slow
 	Clashing.Files(List(Text) + "Profile") is Directory.Files("./Math", strictFiles)
 	Clashing.Files(List(Text) + "Coordinator") is Directory.Files("./Runtime", strictFiles)
 	TypeFolders(None, others = List(Text) + ".").Files(List(Text) + "Vector2").Length > 0
+	nearAndFar.Files(List(Text) + "Vector2").Length is mathFiles.Length
 	priority = Projects(sources)
 	ahead = priority.Length > 0 then IndexFolders(priority, Dictionary(Text, Text)) else Dictionary(Text, Text)
 	prioritized = priority.Length > 0 then Match(ahead, types) else List(Text)
@@ -137,8 +140,11 @@ Files(types Texts, sources = List(Text)) Texts slow
 	local = Match(locals, types)
 	if priority.Length is 0 and local.Length >= types.Length
 		return FilesOf(local)
-	wide = others.Length > 0 and FindUnfound(Extended, types).Length > 0 then IndexFolders(others, Extended) else Extended
-	FilesOf((prioritized + (local.Length >= types.Length then local else Match(wide, types))).Unique)
+	if others.Length > 0 and FindUnfound(Extended, types).Length > 0
+		near = Discovery(others).Near
+		nearest = near.Length > 0 then near else others
+		return TypeFolders(value, folders = IndexFolders(nearest, Extended), others = others - nearest).Files(types, sources)
+	FilesOf((prioritized + (local.Length >= types.Length then local else Match(Extended, types))).Unique)
 Match(indexed Dictionary(Text, Text), types Texts) Texts
 	mathematics.Match(mathematics.locals, List(Text) + "Vector2s") is ("./Math")
 	mathematics.Match(mathematics.folders, ("Sizes", "Vector2", "Size")) is ("../Other", "./Math")

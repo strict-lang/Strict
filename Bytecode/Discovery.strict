@@ -26,6 +26,11 @@ Hint(found Text) Text slow
 IsApart(found Text) Boolean
 	Discovery(List(Text)).IsApart("0:/DeltaEngine/Maps") and Discovery(List(Text)).IsApart("./Maps") is false
 	found.IndexOf(":") is 1 and found(0).Upper is not Directory.Current(0).Upper
+Near Texts
+	Discovery(("../Ben", "../../far/Solver", "../far/Solver")).Near is ("../Ben")
+	for projects
+		if value.Split("/").Length is 2
+			value
 Based Texts slow
 	Discovery((shipped, repoFolder)).Based is (shipped) and Discovery(List(Text) + repoFolder).Based.Length is 0
 	Discovery((".", shipped)).Based is (shipped)
