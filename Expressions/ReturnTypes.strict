@@ -82,15 +82,19 @@ IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
 	Nesting.Indent(lines(scoped.line)) > 1 and MethodEnd(lines).IsEnd(scoped.line, isLooping)
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	constant numbers = ScopedStatement(renaming.children(0), Scope("name", "Numbers"), 2)
-	naming.Collect(numbers, Named, Looped) + naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
+	naming.Collect(numbers, Named, Looped).EndsWith("one Text" + Composition.Advice)
+	naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("one Number" + Composition.Advice)
+	naming.Collect(numbers, Named, ("Rows List(Numbers)", Looped(1), Looped(2))) is ""
 	constant flagged = ScopedStatement(Node(NodeKind.Boolean, "true"), Named, 2)
 	naming.Collect(flagged, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("a Boolean is collected for Numbers")
 	naming.Collect(flagged, Named, (Counting(0), Looped(1), Looped(2))) is ""
 	naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
 	declared = Declare(lines, scoped.line)
 	type = IsNested(scoped, lines, true) then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
-	isWrong = declared is TypeName.Number and ListFits(inference.types).IsList(type) or IsFlagged(type + "s", declared)
-	isWrong then returnTypeMismatchA + type + " is collected for " + declared else ""
+	spread = Composition(inference.types).Spread(type, declared)
+	isList = declared is TypeName.Number and ListFits(inference.types).IsList(type)
+	isWrong = isList or spread is not "" or IsFlagged(type + "s", declared)
+	isWrong then returnTypeMismatchA + type + " is collected for " + declared + spread else ""
 IsFlagged(type Text, declared Text) Boolean
 	naming.IsFlagged("Booleans", "Numbers") and naming.IsFlagged("Booleans", "Texts") is false
 	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", TypeName.Number) is false

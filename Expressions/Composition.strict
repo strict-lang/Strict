@@ -4,6 +4,10 @@ constant shadowing = KnownTypes(Counted.names, Counted.members, (Scope(List(Text
 constant Limited = KnownTypes(("Row", "Box"), (Scope("cells", "Numbers"), Scope("row", "Row")), KnownTypes.NoMemberPair, (Scope(TypeShape.Constrained, "3"), KnownTypes.NoMembers))
 constant Filled = KnownTypes(Limited, parameters = (Scope((TypeShape.Constrained, "cells default"), ("3", "cells")), KnownTypes.NoMembers))
 constant Listed = KnownTypes(("Box", "List"), (Scope(List(Text) + "counts", List(Text) + "Counts"), KnownTypes.Lengths(0)), (KnownTypes.NoMembers, Scope(List(Text) + "First", List(Text) + "Generic")), KnownTypes.NoMemberPair)
+constant scaled = Composition(ListFits.Scaling.types)
+constant real = Composition(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict")).types)
+constant texts = "Texts"
+constant Advice = " each time, add lists to a mutable list instead"
 Compose(typeName Text) Scope
 	Composition(Counted).Compose("Box").TypeOf("Twice") is "Count"
 	Composition(shadowing).Compose("Box").TypeOf("Twice") is "Number"
@@ -44,3 +48,18 @@ FindUnset(typeName Text, depth = 3) Text
 		if inner is not ""
 			return inner
 	""
+Spread(type Text, declared Text) Text
+	scaled.Spread("Numbers", "Numbers") is ", a for collects one Number" + Advice
+	scaled.Spread("Numbers", "List(Number)") is not "" and scaled.Spread("Numbers", texts) is not ""
+	scaled.Spread("Number", "Numbers") + scaled.Spread("Numbers", "List(Numbers)") is ""
+	scaled.Spread("Numbers", "Generics") + scaled.Spread("Numbers", "Number") is ""
+	real.Spread(texts, texts) is not "" and real.Spread("List(Text)", texts) is not ""
+	real.Spread("Characters", texts) + real.Spread("Text", texts) is ""
+	Composition(DefaultInstance.Bags).Spread(texts, "Bags") is ""
+	fits = ListFits(types)
+	wanted = fits.Elements(declared)
+	if fits.IsList(type) is false or wanted.Length is not 1 or fits.IsList(wanted.First)
+		return ""
+	isSame = fits.Elements(type) is wanted
+	isOther = fits.IsHeld(type, wanted.First) is false and (isSame or fits.IsUnequal(type, wanted.First))
+	isSame and wanted.First is in ListFits.Plain or isOther then ", a for collects one " + wanted.First + Advice else ""
