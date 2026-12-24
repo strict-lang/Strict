@@ -21,9 +21,9 @@ constant Probe = DeltaChunks(
 	(0.1, 0.2, 0.3, 0.4, -0.2, 0, 0.5, 1)
 )
 Read DeltaChunks
-	Probe.Read.reads(9).IsNearlyEqual(-0.076604, 0.003)
-	Probe.Read.memory(7).IsNearlyEqual(0.718619566, 0.003)
-	DeltaChunks(Probe, chunk = 4).Read.reads(4).IsNearlyEqual(0.38325276, 0.003)
+	Probe.Read.reads(9).IsNearlyEqual(-0.076604)
+	Probe.Read.memory(7).IsNearlyEqual(0.718619566)
+	DeltaChunks(Probe, chunk = 4).Read.reads(4).IsNearlyEqual(0.38325276)
 	prepared = Prepared
 	if tokens <= chunk
 		fresh = prepared.Fresh(memory, 0)
@@ -137,36 +137,36 @@ Weight(inverse Numbers, row Number, part Number, element Number) Number
 		sum = sum + weight * keyed(first + index * (2 * groups + heads) * size)
 	sum
 Fresh(state Numbers, first Number) Numbers
-	Probe.Prepared.Fresh(Probe.memory, 0)(3).IsNearlyEqual(-1.069386, 0.003)
+	Probe.Prepared.Fresh(Probe.memory, 0)(3).IsNearlyEqual(-1.069386)
 	length = Length(first)
 	corrections = (heads * tokens + first) * size
 	shape = (heads, length, size, size)
-	product = Products(corrected, state, shape, (corrections, tokens * size, size, 1, 0, size * size, size, 1))
+	product = Products(corrected, state, shape, (corrections, tokens * size, size, 1, 0, size * size, size, 1), 1)
 	block = length * size
 	skipped = 2 * heads * tokens
 	for product.Multiplied
 		row = (index / block).Floor * tokens + first + ((index / size).Floor % length)
 		corrected((skipped + row) * size + (index % size)) - value
 Outputs(fresh Numbers, state Numbers, first Number) Numbers
-	Probe.Prepared.Outputs(Probe.Prepared.Fresh(Probe.memory, 0), Probe.memory, 0)(5).IsNearlyEqual(-0.26907064, 0.003)
+	Probe.Prepared.Outputs(Probe.Prepared.Fresh(Probe.memory, 0), Probe.memory, 0)(5).IsNearlyEqual(-0.26907064)
 	length = Length(first)
 	stride = tokens * size
 	shape = (heads, length, size, size)
-	queried = Products(corrected, state, shape, (first * size, stride, size, 1, 0, size * size, size, 1))
+	queried = Products(corrected, state, shape, (first * size, stride, size, 1, 0, size * size, size, 1), 1)
 	pairs = (first * chunk, tokens * chunk, chunk, 1, 0, length * size, size, 1)
-	attending = Products(attended, fresh, (heads, length, length, size), pairs).Multiplied
+	attending = Products(attended, fresh, (heads, length, length, size), pairs, 1).Multiplied
 	queries = queried.Multiplied
 	for length * heads * size
 		token = (index / (heads * size)).Floor
 		at = (((index / size).Floor % heads) * length + token) * size + (index % size)
 		queries(at) + attending(at)
 Remember(fresh Numbers, state Numbers, first Number) Numbers
-	Probe.Prepared.Remember(Probe.Prepared.Fresh(Probe.memory, 0), Probe.memory, 0)(4).IsNearlyEqual(1.466728, 0.003)
+	Probe.Prepared.Remember(Probe.Prepared.Fresh(Probe.memory, 0), Probe.memory, 0)(4).IsNearlyEqual(1.466728)
 	length = Length(first)
 	last = first + length - 1
 	keys = (3 * heads * tokens + first) * size
 	shape = (heads, size, length, size)
-	product = Products(corrected, fresh, shape, (keys, tokens * size, 1, size, 0, length * size, size, 1)).Multiplied
+	product = Products(corrected, fresh, shape, (keys, tokens * size, 1, size, 0, length * size, size, 1), 1).Multiplied
 	logged = last * heads
 	square = size * size
 	for state

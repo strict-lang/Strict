@@ -33537,9 +33537,10 @@
   // `Products.Multiplied` on the 16 bit tensor cores (strict_device_product_tiles from 64 rows and 32 columns on, else
   // strict_device_products): shape is batches, rows, inner and columns,
   // strides the start and the batch, row and inner strides of left, then of right with inner and column strides, 0.0
-  // when the GPU can not (shape or strides of other lengths, reads outside the lists), then the method itself runs
+  // when the GPU can not (shape or strides of other lengths, reads outside the lists), then the method itself runs; exact
+  // not 0 multiplies in 32 bits (the warp kernel also takes what 16 bits leave of each number) and keeps them in the result
   llvm.mlir.global internal constant @strict_gpu_products_web("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00strict_products\00") : !llvm.array<32 x i8>
-  func.func private @strict_gpu_products(%ptx: !llvm.ptr, %left: f64, %right: f64, %shape: f64, %strides: f64) -> f64 {
+  func.func private @strict_gpu_products(%ptx: !llvm.ptr, %left: f64, %right: f64, %shape: f64, %strides: f64, %exact: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -33558,7 +33559,9 @@
   ^read:
     %values = llvm.alloca %twelve x f64 : (i64) -> !llvm.ptr
     %fourteen = arith.constant 14 : i64
-    %slots = llvm.alloca %fourteen x f64 : (i64) -> !llvm.ptr
+    %slots = llvm.alloca %fifteen x f64 : (i64) -> !llvm.ptr
+    %exactSlot = llvm.getelementptr %slots[14] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %exact, %exactSlot : f64, !llvm.ptr
     llvm.store %left, %slots : f64, !llvm.ptr
     %rightSlot = llvm.getelementptr %slots[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %right, %rightSlot : f64, !llvm.ptr
@@ -33654,7 +33657,9 @@
     %sixtyFour = arith.constant 64 : i64
     %manyRows = arith.cmpi sge, %rows, %sixtyFour : i64
     %manyColumns = arith.cmpi sge, %columns, %thirtyTwo : i64
-    %tiled = arith.andi %manyRows, %manyColumns : i1
+    %isLarge = arith.andi %manyRows, %manyColumns : i1
+    %isRounded = arith.cmpf oeq, %exact, %zero : f64
+    %tiled = arith.andi %isLarge, %isRounded : i1
     %threadsUp = arith.addi %threads, %spare : i64
     %lanesNeeded = arith.divui %threadsUp, %count : i64
     %warpLanes = arith.maxui %lanesNeeded, %one : i64
@@ -33668,8 +33673,10 @@
     %slotPair = llvm.select %tiled, %tileSlot, %warpSlot : i1, !llvm.ptr
     %listsMask = arith.constant 3 : i64
     %brainPacked = arith.constant 17 : i64
+    %exactPacked = arith.constant 32 : i64
+    %resultPacked = arith.select %isRounded, %brainPacked, %exactPacked : i64
     %noGuards2 = arith.constant 0 : i64
-    %result = func.call @strict_gpu_run(%ptx, %name, %slotPair, %count, %zero, %none, %slots, %fourteen, %listsMask, %none, %none, %lanes, %none, %brainPacked, %noGuards2) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64) -> f64
+    %result = func.call @strict_gpu_run(%ptx, %name, %slotPair, %count, %zero, %none, %slots, %fifteen, %listsMask, %none, %none, %lanes, %none, %resultPacked, %noGuards2) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64) -> f64
     return %result : f64
   ^unable:
     return %zero : f64

@@ -18,6 +18,18 @@
     %pair = llvm.insertelement %secondHalf, %withFirst[%c1 : i32] : vector<2xf16>
     return %pair : vector<2xf16>
   }
+  // what the 16 bit pair of strict_device_products_pair leaves of the two numbers: products of both parts have 32 bits
+  func.func private @strict_device_products_rest(%first: f32, %second: f32, %pair: vector<2xf16>) -> vector<2xf16> attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
+    %c0 = llvm.mlir.constant(0 : i32) : i32
+    %c1 = llvm.mlir.constant(1 : i32) : i32
+    %rounded = arith.extf %pair : vector<2xf16> to vector<2xf32>
+    %firstRounded = llvm.extractelement %rounded[%c0 : i32] : vector<2xf32>
+    %secondRounded = llvm.extractelement %rounded[%c1 : i32] : vector<2xf32>
+    %firstRest = arith.subf %first, %firstRounded : f32
+    %secondRest = arith.subf %second, %secondRounded : f32
+    %rest = func.call @strict_device_products_pair(%firstRest, %secondRest) : (f32, f32) -> vector<2xf16>
+    return %rest : vector<2xf16>
+  }
   // one output at row and column of a batch into the result unless it is past the edges
   func.func private @strict_device_products_written(%result: !llvm.ptr, %results: i64, %value: f32, %batch: i64, %row: i64, %column: i64, %rows: i64, %columns: i64) attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
     %doubleBits = arith.constant 64 : i64
@@ -44,8 +56,9 @@
     return
   }
   // `Products.Multiplied` on the 16 bit tensor cores: a warp computes 16 rows by 8 columns of one batch, the numbers of
-  // left and right read at their strides 8 along inner at a time (zeros past the edges), sums in 32 bit floats
-  func.func private @strict_device_products_run(%result: !llvm.ptr, %results: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %shape: vector<4xf64>, %strides: vector<8xf64>) attributes {llvm.linkage = #llvm.linkage<internal>} {
+  // left and right read at their strides 8 along inner at a time (zeros past the edges), sums in 32 bit floats; when exact
+  // is not 0 the parts 16 bits leave of the numbers are multiplied too (left with the rest of right, its rest with right)
+  func.func private @strict_device_products_run(%result: !llvm.ptr, %results: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %shape: vector<4xf64>, %strides: vector<8xf64>, %exact: f64) attributes {llvm.linkage = #llvm.linkage<internal>} {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
@@ -57,6 +70,8 @@
     %sixteen = arith.constant 16 : i64
     %thirtyTwo = arith.constant 32 : i64
     %zero = arith.constant 0.0 : f32
+    %rounding = arith.constant 0.0 : f64
+    %isExact = arith.cmpf une, %exact, %rounding : f64
     %shapeInts = arith.fptosi %shape : vector<4xf64> to vector<4xi64>
     %strideInts = arith.fptosi %strides : vector<8xf64> to vector<8xi64>
     %c0 = llvm.mlir.constant(0 : i32) : i32
@@ -163,7 +178,22 @@
     %next2 = llvm.extractvalue %sums[2] : !llvm.struct<(f32, f32, f32, f32)>
     %next3 = llvm.extractvalue %sums[3] : !llvm.struct<(f32, f32, f32, f32)>
     %nextStep = arith.addi %step, %eight : i64
-    cf.br ^step(%nextStep, %next0, %next1, %next2, %next3 : i64, f32, f32, f32, f32)
+    cf.cond_br %isExact, ^rest, ^step(%nextStep, %next0, %next1, %next2, %next3 : i64, f32, f32, f32, f32)
+  ^rest:
+    %lowerRest = func.call @strict_device_products_rest(%lowerFirst, %lowerSecond, %lowerPair) : (f32, f32, vector<2xf16>) -> vector<2xf16>
+    %upperRest = func.call @strict_device_products_rest(%upperFirst, %upperSecond, %upperPair) : (f32, f32, vector<2xf16>) -> vector<2xf16>
+    %rightRest = func.call @strict_device_products_rest(%rightFirst, %rightSecond, %rightPair) : (f32, f32, vector<2xf16>) -> vector<2xf16>
+    %leftSums = func.call @strict_device_halves_mma(%lowerPair, %upperPair, %rightRest, %next0, %next1, %next2, %next3) : (vector<2xf16>, vector<2xf16>, vector<2xf16>, f32, f32, f32, f32) -> !llvm.struct<(f32, f32, f32, f32)>
+    %left0 = llvm.extractvalue %leftSums[0] : !llvm.struct<(f32, f32, f32, f32)>
+    %left1 = llvm.extractvalue %leftSums[1] : !llvm.struct<(f32, f32, f32, f32)>
+    %left2 = llvm.extractvalue %leftSums[2] : !llvm.struct<(f32, f32, f32, f32)>
+    %left3 = llvm.extractvalue %leftSums[3] : !llvm.struct<(f32, f32, f32, f32)>
+    %exactSums = func.call @strict_device_halves_mma(%lowerRest, %upperRest, %rightPair, %left0, %left1, %left2, %left3) : (vector<2xf16>, vector<2xf16>, vector<2xf16>, f32, f32, f32, f32) -> !llvm.struct<(f32, f32, f32, f32)>
+    %exact0 = llvm.extractvalue %exactSums[0] : !llvm.struct<(f32, f32, f32, f32)>
+    %exact1 = llvm.extractvalue %exactSums[1] : !llvm.struct<(f32, f32, f32, f32)>
+    %exact2 = llvm.extractvalue %exactSums[2] : !llvm.struct<(f32, f32, f32, f32)>
+    %exact3 = llvm.extractvalue %exactSums[3] : !llvm.struct<(f32, f32, f32, f32)>
+    cf.br ^step(%nextStep, %exact0, %exact1, %exact2, %exact3 : i64, f32, f32, f32, f32)
   ^write:
     %outFirst = arith.addi %columnFirst, %quadDouble : i64
     %outSecond = arith.addi %outFirst, %one : i64
@@ -175,7 +205,7 @@
   ^done:
     return
   }
-  llvm.func @strict_device_products(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64) attributes {nvvm.kernel} {
+  llvm.func @strict_device_products(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %exact: f64) attributes {nvvm.kernel} {
     %results = llvm.mlir.constant(64 : i64) : i64
     %shape0 = llvm.mlir.undef : vector<4xf64>
     %shapeAt0 = llvm.mlir.constant(0 : i32) : i32
@@ -203,10 +233,10 @@
     %strides7 = llvm.insertelement %rightInner, %strides6[%strideAt6 : i32] : vector<8xf64>
     %strideAt7 = llvm.mlir.constant(7 : i32) : i32
     %strides8 = llvm.insertelement %rightColumn, %strides7[%strideAt7 : i32] : vector<8xf64>
-    func.call @strict_device_products_run(%result, %results, %left, %leftCount, %leftBits, %right, %rightCount, %rightBits, %shape4, %strides8) : (!llvm.ptr, i64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, vector<4xf64>, vector<8xf64>) -> ()
+    func.call @strict_device_products_run(%result, %results, %left, %leftCount, %leftBits, %right, %rightCount, %rightBits, %shape4, %strides8, %exact) : (!llvm.ptr, i64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, vector<4xf64>, vector<8xf64>, f64) -> ()
     llvm.return
   }
-  llvm.func @strict_device_productss(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %results: i64) attributes {nvvm.kernel} {
+  llvm.func @strict_device_productss(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %exact: f64, %results: i64) attributes {nvvm.kernel} {
     %shape0 = llvm.mlir.undef : vector<4xf64>
     %shapeAt0 = llvm.mlir.constant(0 : i32) : i32
     %shape1 = llvm.insertelement %batches, %shape0[%shapeAt0 : i32] : vector<4xf64>
@@ -233,7 +263,7 @@
     %strides7 = llvm.insertelement %rightInner, %strides6[%strideAt6 : i32] : vector<8xf64>
     %strideAt7 = llvm.mlir.constant(7 : i32) : i32
     %strides8 = llvm.insertelement %rightColumn, %strides7[%strideAt7 : i32] : vector<8xf64>
-    func.call @strict_device_products_run(%result, %results, %left, %leftCount, %leftBits, %right, %rightCount, %rightBits, %shape4, %strides8) : (!llvm.ptr, i64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, vector<4xf64>, vector<8xf64>) -> ()
+    func.call @strict_device_products_run(%result, %results, %left, %leftCount, %leftBits, %right, %rightCount, %rightBits, %shape4, %strides8, %exact) : (!llvm.ptr, i64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, vector<4xf64>, vector<8xf64>, f64) -> ()
     llvm.return
   }
   // `Products.Multiplied` of 64 rows and 32 columns or more on the 16 bit tensor cores: a block of 8 warps takes 128 rows
@@ -1048,7 +1078,7 @@
   ^done:
     return
   }
-  llvm.func @strict_device_product_tiles(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64) attributes {nvvm.kernel, nvvm.maxntid = array<i32: 256, 1, 1>, nvvm.minctasm = 1 : i32} {
+  llvm.func @strict_device_product_tiles(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %exact: f64) attributes {nvvm.kernel, nvvm.maxntid = array<i32: 256, 1, 1>, nvvm.minctasm = 1 : i32} {
     %results = llvm.mlir.constant(64 : i64) : i64
     %shape0 = llvm.mlir.undef : vector<4xf64>
     %shapeAt0 = llvm.mlir.constant(0 : i32) : i32
@@ -1079,7 +1109,7 @@
     func.call @strict_device_product_tiles_run(%result, %results, %left, %leftCount, %leftBits, %right, %rightCount, %rightBits, %shape4, %strides8) : (!llvm.ptr, i64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, vector<4xf64>, vector<8xf64>) -> ()
     llvm.return
   }
-  llvm.func @strict_device_product_tiless(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %results: i64) attributes {nvvm.kernel, nvvm.maxntid = array<i32: 256, 1, 1>, nvvm.minctasm = 1 : i32} {
+  llvm.func @strict_device_product_tiless(%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64, %left: !llvm.ptr, %leftCount: i64, %leftBits: i64, %right: !llvm.ptr, %rightCount: i64, %rightBits: i64, %batches: f64, %rows: f64, %inner: f64, %columnCount: f64, %leftStart: f64, %leftBatch: f64, %leftRow: f64, %leftInner: f64, %rightStart: f64, %rightBatch: f64, %rightInner: f64, %rightColumn: f64, %exact: f64, %results: i64) attributes {nvvm.kernel, nvvm.maxntid = array<i32: 256, 1, 1>, nvvm.minctasm = 1 : i32} {
     %shape0 = llvm.mlir.undef : vector<4xf64>
     %shapeAt0 = llvm.mlir.constant(0 : i32) : i32
     %shape1 = llvm.insertelement %batches, %shape0[%shapeAt0 : i32] : vector<4xf64>

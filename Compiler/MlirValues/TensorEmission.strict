@@ -1,7 +1,7 @@
 has function EmitFunction
 constant Kinds = ("Attention", "Products", "Hadamard", "Convolution", "Sylvester", "HeadRotated", "TokenModulated", "RopeRotated", "RowModulated", "SituRotated")
 constant Attentions = ("queries", "keys", "values", "heads", "groups", "size", "sequences", "causal", "valueOffset", "valueStride", "quantized", "routing", "exact")
-constant productions = ("left", "right", "shape", "strides")
+constant productions = ("left", "right", "shape", "strides", "exact")
 constant hadamards = ("values", "group")
 constant sylvesters = ("values", "flips", "size")
 constant Convolutions = ("values", "affine", "weights", "shape")
@@ -49,7 +49,8 @@ constant Multiplied = TypeEntry(
 		MemberEntry("left", "Strict/List(Number)", List(InstructionEntry), false),
 		MemberEntry("right", "Strict/List(Number)", List(InstructionEntry), false),
 		MemberEntry("shape", "Strict/List(Number)", List(InstructionEntry), false),
-		MemberEntry("strides", "Strict/List(Number)", List(InstructionEntry), false)
+		MemberEntry("strides", "Strict/List(Number)", List(InstructionEntry), false),
+		MemberEntry("exact", "Strict/Number", List(InstructionEntry), false)
 	),
 	List(MethodEntry) + MethodEntry("Multiplied", List(MemberEntry), "Strict/List(Number)", leftLoop + valueCollected)
 )
@@ -130,7 +131,7 @@ Loads(kind Text) Texts
 	for Members(kind)
 		function.Load("%tensor" + index, "%v_" + value)
 Call(kind Text) Texts
-	Multiplying.Call(products)(1).EndsWith("%tensor3) : (!llvm.ptr, f64, f64, f64, f64) -> f64")
+	Multiplying.Call(products)(1).EndsWith("%tensor4) : (!llvm.ptr, f64, f64, f64, f64, f64) -> f64")
 	Multiplying.Call(softmax)(0) is "    %tensorPtx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr"
 	Multiplying.Call("Hadamard")(1).StartsWith("    %tensored = func.call @strict_gpu_hadamard(%tensorPtx, %tensor0, ")
 	count = Members(kind).Length
@@ -143,7 +144,7 @@ Call(kind Text) Texts
 	("    %tensorPtx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr", call) + Ending
 Members(kind Text) Texts
 	Attending.Members("Hadamard") is ("values", "group")
-	Attending.Members(products).Length is 4
+	Attending.Members(products).Last is "exact"
 	Attending.Members(convolution).Last is "shape"
 	Attending.Members("Sylvester") is sylvesters
 	Attending.Members(attention).Last is "exact"
