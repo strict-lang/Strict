@@ -189,13 +189,13 @@ Keep(objects Text, log Text)
 		return
 	previous = objects + log.Replace("/server", Previous)
 	File(previous).Delete
-	current.Rename(previous)
+	ignore(current.Rename(previous))
 Claim(server Resident, socket Number) Text
 	Sample.Claim(Server, 0) is ""
 	port = Socket.Port(socket)
 	if port is Error
 		return noClaim
-	File(server.Freed).Rename(server.Freed + "." + port)
+	ignore(File(server.Freed).Rename(server.Freed + "." + port))
 	File(server.Freed + "." + port).Exists then port to Text else noClaim
 IsGreeted(socket Number) Boolean
 	Sample.IsGreeted(0) is false

@@ -622,11 +622,41 @@
     %held = arith.constant 1.0 : f64
     return %held : f64
   }
+  // a page has one process, 0 when all bytes are written, 1 when the file did not open and 2 when a part is missing
+  func.func private @strict_file_appended(%name: !llvm.ptr, %data: !llvm.ptr, %bytes: i64) -> i32 {
+    %done = arith.constant 0 : i32
+    %unopened = arith.constant 1 : i32
+    %short = arith.constant 2 : i32
+    %single = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %modeLengths = llvm.mlir.addressof @strict_append_mode : !llvm.ptr
+    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %missing = llvm.icmp "eq" %file, %null : !llvm.ptr
+    cf.cond_br %missing, ^failed, ^write
+  ^failed:
+    return %unopened : i32
+  ^write:
+    %written = llvm.call @strict_c_fwrite(%data, %single, %bytes, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    %isWhole = arith.cmpi eq, %written, %bytes : i64
+    %isClosed = arith.cmpi eq, %closed, %done : i32
+    %isFine = arith.andi %isWhole, %isClosed : i1
+    %state = arith.select %isFine, %done, %short : i32
+    return %state : i32
+  }
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
     %newName = func.call @strict_text_ptr(%newPath) : (f64) -> !llvm.ptr
     %renamed = llvm.call @rename(%name, %newName) : (!llvm.ptr, !llvm.ptr) -> i32
+    %done = arith.constant 0 : i32
+    %isMoved = arith.cmpi eq, %renamed, %done : i32
+    cf.cond_br %isMoved, ^moved, ^unmoved
+  ^unmoved:
+    %error = func.call @strict_file_unrenamed(%path) : (f64) -> f64
+    return %error : f64
+  ^moved:
     return %zero : f64
   }
   func.func private @strict_guard() {

@@ -53,7 +53,7 @@ Version(library Text) Text slow
 	if File(version).Exists
 		return version
 	File(building).Write(File(library).ReadBytes)
-	File(building).Rename(version)
+	ignore(File(building).Rename(version))
 	Sweep(base, extension)
 	version
 Sweep(base Text, extension Text) slow

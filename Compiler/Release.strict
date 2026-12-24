@@ -115,7 +115,7 @@ IsPlaced(source Text, target Text) Boolean
 	File(temporary).Write(bytes)
 	isComplete = File(temporary).Exists and File(temporary).ReadBytes.Length is bytes.Length
 	if isComplete
-		File(temporary).Rename(target)
+		ignore(File(temporary).Rename(target))
 	isPlaced = isComplete and File(temporary).Exists is false and File(target).Exists
 	File(temporary).Delete
 	isProgram = Platform.Current is not Platform.Windows and Path(target).RemoveExtension.text is target

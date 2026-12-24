@@ -23885,7 +23885,8 @@
   func.func private @strict_process_input(%self: f64) -> f64 {
     %file = func.call @strict_input() : () -> !llvm.ptr
     %result = func.call @strict_stream_text(%file) : (!llvm.ptr) -> f64
-    return %result : f64
+    %fed = func.call @strict_text_fed(%result) : (f64) -> f64
+    return %fed : f64
   }
   // the next line of the standard input without its line break (\n or \r\n), "" at the end of the input; on the web the
   // next line the page hands in (strict_web_input_line)
@@ -24091,6 +24092,13 @@
     %failed = func.call @strict_is_failure(%text) : (f64) -> i1
     cf.cond_br %failed, ^unchanged, ^read
   ^read:
+    %fed = func.call @strict_text_fed(%text) : (f64) -> f64
+    return %fed : f64
+  ^unchanged:
+    return %text : f64
+  }
+  // the text with \n for each \r\n, itself when it has none
+  func.func private @strict_text_fed(%text: f64) -> f64 {
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
     %carriage32 = arith.constant 13 : i32
     %found = llvm.call @strchr(%pointer, %carriage32) : (!llvm.ptr, i32) -> !llvm.ptr
@@ -24280,12 +24288,67 @@
     %written = func.call @strict_file_put(%path, %lines, %mode) : (f64, f64, !llvm.ptr) -> f64
     return %written : f64
   }
-  // appends the text at the end of the file (created when missing) without reading it, in the file's line endings
+  // appends the text at the end of the file (created when missing) without reading it, in the file's line endings and in
+  // one write: rows of several processes neither get lost nor mixed
   func.func private @strict_file_append(%path: f64, %text: f64) -> f64 {
-    %modeLengths = llvm.mlir.addressof @strict_append_mode : !llvm.ptr
-    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %written = func.call @strict_file_put_text(%path, %text, %mode) : (f64, f64, !llvm.ptr) -> f64
-    return %written : f64
+    %zero = arith.constant 0.0 : f64
+    %done = arith.constant 0 : i32
+    %unopened = arith.constant 1 : i32
+    %nothing = arith.constant 0 : i64
+    %ended = func.call @strict_file_line_ended(%path, %text) : (f64, f64) -> f64
+    %pointer = func.call @strict_text_ptr(%ended) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_bytes(%pointer) : (!llvm.ptr) -> i64
+    %full = func.call @strict_folder_joined(%path) : (f64) -> f64
+    %name = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
+    %first = func.call @strict_file_appended(%name, %pointer, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %isUnopened = arith.cmpi eq, %first, %unopened : i32
+    cf.cond_br %isUnopened, ^folders, ^judge(%first : i32)
+  ^folders:
+    %length = func.call @strict_parent_length(%name) : (!llvm.ptr) -> i64
+    %hasParent = arith.cmpi sgt, %length, %nothing : i64
+    cf.cond_br %hasParent, ^retry, ^judge(%first : i32)
+  ^retry:
+    %count = arith.sitofp %length : i64 to f64
+    %folder = func.call @strict_text_cut(%full, %zero, %count) : (f64, f64, f64) -> f64
+    %created = func.call @strict_directory_create(%zero, %folder) : (f64, f64) -> f64
+    %again = func.call @strict_file_appended(%name, %pointer, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    cf.br ^judge(%again : i32)
+  ^judge(%state: i32):
+    %isDone = arith.cmpi eq, %state, %done : i32
+    cf.cond_br %isDone, ^appended, ^unwritten
+  ^appended:
+    return %zero : f64
+  ^unwritten:
+    %lengths = llvm.mlir.addressof @strict_file_not_written : !llvm.ptr
+    %error = func.call @strict_file_error(%lengths, %path) : (!llvm.ptr, f64) -> f64
+    return %error : f64
+  }
+  llvm.mlir.global internal constant @strict_line_feed_text("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00\0A\00") : !llvm.array<18 x i8>
+  llvm.mlir.global internal constant @strict_carriage_text("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00\0D\0A\00") : !llvm.array<19 x i8>
+  // the text with the line endings of the file it is added to
+  func.func private @strict_file_line_ended(%path: f64, %text: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %crlf = func.call @strict_file_crlf(%path) : (f64) -> i1
+    cf.cond_br %crlf, ^split, ^look
+  ^look:
+    %carriage = arith.constant 13 : i32
+    %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
+    %length = func.call @strict_text_bytes(%pointer) : (!llvm.ptr) -> i64
+    %found = llvm.call @memchr(%pointer, %carriage, %length) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasCarriage = llvm.icmp "ne" %found, %null : !llvm.ptr
+    cf.cond_br %hasCarriage, ^split, ^plain
+  ^plain:
+    return %text : f64
+  ^split:
+    %feedLengths = llvm.mlir.addressof @strict_line_feed_text : !llvm.ptr
+    %carriageLengths = llvm.mlir.addressof @strict_carriage_text : !llvm.ptr
+    %lengths = arith.select %crlf, %carriageLengths, %feedLengths : !llvm.ptr
+    %ending = llvm.getelementptr %lengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %separator = func.call @strict_bits(%ending) : (!llvm.ptr) -> f64
+    %lines = func.call @strict_text_lines(%text) : (f64) -> f64
+    %joined = func.call @strict_text_combine(%zero, %lines, %separator) : (f64, f64, f64) -> f64
+    return %joined : f64
   }
   func.func private @strict_file_put_text(%path: f64, %text: f64, %mode: !llvm.ptr) -> f64 {
     %crlf = func.call @strict_file_crlf(%path) : (f64) -> i1
@@ -24403,6 +24466,13 @@
     return %error : f64
   ^done:
     return %zero : f64
+  }
+  llvm.mlir.global internal constant @strict_file_not_renamed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00FileNotRenamed: \00") : !llvm.array<33 x i8>
+  // the Error of a file that is still at its place
+  func.func private @strict_file_unrenamed(%path: f64) -> f64 {
+    %lengths = llvm.mlir.addressof @strict_file_not_renamed : !llvm.ptr
+    %error = func.call @strict_file_error(%lengths, %path) : (!llvm.ptr, f64) -> f64
+    return %error : f64
   }
   llvm.mlir.global internal constant @strict_file_not_written("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00FileNotWritten: \00") : !llvm.array<33 x i8>
   // the bytes of a file as Bytes (format 9) in one read, a call per byte into 8 byte numbers took 7 s for 148 MB

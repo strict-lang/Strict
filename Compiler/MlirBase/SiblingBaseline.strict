@@ -145,6 +145,6 @@ Move(objFolder Text, isInstalled Boolean)
 		plain = value.Substring(0, value.Length - BuildOutput.GateExtension.Length)
 		if isInstalled
 			File(plain).Delete
-			File(value).Rename(plain)
+			ignore(File(value).Rename(plain))
 		else
 			File(value).Delete

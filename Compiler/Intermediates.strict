@@ -83,12 +83,12 @@ Replace(executable Text, target Text, isFull = false) Text
 	if refused is not "" or target is executable
 		return refused
 	old = Free(executable)
-	File(executable).Rename(old)
-	File(target).Rename(executable)
-	constant pdbExtension = ".pdb"
-	if File(target).Exists is false and File(Path(target).RemoveExtension.text + pdbExtension).Exists
-		File(Path(executable).RemoveExtension.text + pdbExtension).Delete
-		File(Path(target).RemoveExtension.text + pdbExtension).Rename(Path(executable).RemoveExtension.text + pdbExtension)
+	ignore(File(executable).Rename(old))
+	ignore(File(target).Rename(executable))
+	constant pdb = ".pdb"
+	if File(target).Exists is false and File(Path(target).RemoveExtension.text + pdb).Exists
+		File(Path(executable).RemoveExtension.text + pdb).Delete
+		ignore(File(Path(target).RemoveExtension.text + pdb).Rename(Path(executable).RemoveExtension.text + pdb))
 	CodegenStamp.Output.FinishSwap(executable, target, old)
 	SiblingBaseline(".").Adopt(executable, isFull)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)

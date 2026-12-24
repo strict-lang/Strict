@@ -1,33 +1,49 @@
 has logger
 constant Folder = "obj/output/Replaced"
 constant Place = WholeFile(Folder + "/stored.txt")
+constant Rows = Folder + "/rows.txt"
 constant Content = "ab".Repeat(20000)
 constant processes = 8
+constant counted = " of "
 constant rounds = 200
 constant seconds = 60
 constant Profiled = "STRICT_BUILD_PROFILE"
 Run(arguments Texts)
-	logger.Log(arguments.Length > 0 then Missed to Text else Judge)
+	logger.Log(arguments.Length > 0 then Miss(arguments.First) to Text else Judge)
 Judge Text slow
 	Directory.Create(Folder)
 	Place.Write(Content)
 	Process.ChangeVariable(Profiled, "1")
 	results = Process.RunToolBatch(CheckTests.Tool, Children, ToolOptions(seconds, limit = processes))
+	lost = Lost(File(Rows).ReadLines)
 	Directory.Delete(Folder)
 	Process.ChangeVariable(Profiled, "")
 	mutable missed = 0
 	for results
 		missed = missed + (value.Output.Trim to Number)
 	if missed > processes
-		return Error("ReplacedFileNotReadable: " + missed + " of " + rounds * 2 * processes + " reads")
-	"CheckReplace passed: a file that other processes replace all the time is readable at any moment"
+		return Error("ReplacedFileNotReadable: " + missed + counted + rounds * 2 * processes + " reads")
+	if lost > 0
+		return Error("AppendedRowsLost: " + lost + counted + rounds * processes)
+	"CheckReplace passed: a file that other processes replace is readable at any moment, rows they append are all there"
+Lost(rows Texts) Number
+	CheckReplace.Lost(List(Text) + "0:0") is rounds * processes - 1
+	whole = rows.Unique
+	mutable lost = processes * rounds
+	for child, round in processes, rounds
+		lost = lost - (Row(child to Text, round) is in whole then 1 else 0)
+	lost
+Row(process Text, round Number) Text
+	CheckReplace.Row("3", 7) is "3:7"
+	process + ":" + round
 Children Texts
 	CheckReplace.Children.Length is processes
 	for processes
 		"run Compiler/Checks/CheckReplace.strict " + index
-Missed Number slow
+Miss(process Text) Number slow
 	mutable missed = 0
 	for rounds
+		File(Rows).Append(Row(process, index) + "\n")
 		Place.Write(Content)
 		read = File(Place.path).ReadText
 		missed = missed + (read is not Error and read is Content then 0 else 1)

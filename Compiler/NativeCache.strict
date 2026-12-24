@@ -190,5 +190,5 @@ Write(text Text)
 	temporary = CacheFile + "." + 1000000000.Random.Floor + ".tmp"
 	File(temporary).Write(text)
 	if Text.Combine(File(temporary).ReadLines, "\n") is text
-		File(temporary).Rename(CacheFile)
+		ignore(File(temporary).Rename(CacheFile))
 	File(temporary).Delete

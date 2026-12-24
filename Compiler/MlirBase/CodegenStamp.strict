@@ -189,7 +189,7 @@ PromoteTarget(executable Text, target Text) slow
 FinishSwap(executable Text, target Text, old Text) slow
 	Output.FinishSwap("obj/output/app.exe", "obj/output/app.new.exe", "obj/output/app.old.exe") is not Error
 	if File(target).Exists
-		File(old).Rename(executable)
+		ignore(File(old).Rename(executable))
 	else
 		PromoteTarget(executable, executable)
 	File(old).Delete

@@ -73,6 +73,6 @@ Archive(base Text, objects Texts) Text
 	result = ToolRunner(tools.Locate("llvm-ar")).Execute(arguments)
 	if result.HasFailed
 		return "iOS llvm-ar failed: " + result.error + result.Output
-	File(building).Rename(Executable(base))
+	ignore(File(building).Rename(Executable(base)))
 	failed = "iOS archive could not replace " + Executable(base)
 	File(building).Exists then failed else "Built " + Executable(base)

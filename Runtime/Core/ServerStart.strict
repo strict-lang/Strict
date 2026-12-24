@@ -26,6 +26,6 @@ Release(port Number, claim Text, isGreeted Boolean)
 		Drop
 	stamp = File(server.Stamped)
 	if stamp.Exists and stamp.ReadLines.First is (port to Text)
-		File(server.Freed + "." + claim).Rename(server.Freed)
+		ignore(File(server.Freed + "." + claim).Rename(server.Freed))
 	else
 		File(server.Freed + "." + claim).Delete

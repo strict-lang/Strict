@@ -301,8 +301,12 @@
   ^done(%file: !llvm.ptr):
     return %file : !llvm.ptr
   }
+  // the standard input as it is: in text mode it ends at a byte 26 (Ctrl+Z)
+  llvm.func @_setmode(i32, i32) -> i32
   func.func private @strict_standard_input() -> !llvm.ptr {
     %standardInput = arith.constant 0 : i32
+    %binary = arith.constant 32768 : i32
+    %before = llvm.call @_setmode(%standardInput, %binary) : (i32, i32) -> i32
     %modeLengths = llvm.mlir.addressof @strict_read_mode : !llvm.ptr
     %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %stream = llvm.call @_fdopen(%standardInput, %mode) : (i32, !llvm.ptr) -> !llvm.ptr
@@ -816,6 +820,55 @@
   ^done(%result: i1):
     return %result : i1
   }
+  // adds the bytes at the end of the file in one step: the system puts them behind what other processes wrote until then;
+  // 0 when all are written, 1 when the file did not open and 2 when the disk took a part only
+  func.func private @strict_file_appended(%name: !llvm.ptr, %data: !llvm.ptr, %bytes: i64) -> i32 {
+    %done = arith.constant 0 : i32
+    %step = arith.constant 1 : i32
+    %short = arith.constant 2 : i32
+    %nothing = arith.constant 0 : i64
+    %single = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %appendOnly = arith.constant 1048580 : i32
+    %allShare = arith.constant 7 : i32
+    %openAlways = arith.constant 4 : i32
+    %normal = arith.constant 128 : i32
+    %sharingViolation = arith.constant 32 : i32
+    %invalid = arith.constant -1 : i64
+    %chunk = arith.constant 1073741824 : i64
+    %writtenSlot = llvm.alloca %single x i32 : (i64) -> !llvm.ptr
+    cf.br ^open(%done : i32)
+  ^open(%attempt: i32):
+    %handle = llvm.call @CreateFileA(%name, %appendOnly, %allShare, %null, %openAlways, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %isOpened = arith.cmpi ne, %address, %invalid : i64
+    cf.cond_br %isOpened, ^left(%nothing : i64), ^refused
+  ^refused:
+    %next = arith.addi %attempt, %step : i32
+    %isAgain = func.call @strict_file_retried(%next, %sharingViolation) : (i32, i32) -> i1
+    cf.cond_br %isAgain, ^open(%next : i32), ^unopened
+  ^unopened:
+    return %step : i32
+  ^left(%at: i64):
+    %rest = arith.subi %bytes, %at : i64
+    %hasRest = arith.cmpi sgt, %rest, %nothing : i64
+    cf.cond_br %hasRest, ^write, ^close(%done : i32)
+  ^write:
+    %size = arith.minsi %rest, %chunk : i64
+    %size32 = arith.trunci %size : i64 to i32
+    %from = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %done, %writtenSlot : i32, !llvm.ptr
+    %stored = llvm.call @WriteFile(%handle, %from, %size32, %writtenSlot, %null) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %written = llvm.load %writtenSlot : !llvm.ptr -> i32
+    %isStored = arith.cmpi ne, %stored, %done : i32
+    %isWhole = arith.cmpi eq, %written, %size32 : i32
+    %isFine = arith.andi %isStored, %isWhole : i1
+    %until = arith.addi %at, %size : i64
+    cf.cond_br %isFine, ^left(%until : i64), ^close(%short : i32)
+  ^close(%state: i32):
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    return %state : i32
+  }
   // replaces newPath, retried briefly while another process (a reader or a scanner) still holds or deletes it
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
@@ -835,7 +888,7 @@
   ^classic:
     %attempts = arith.constant 50 : i32
     %isUnable = arith.cmpi slt, %again, %attempts : i32
-    cf.cond_br %isUnable, ^move(%attempt : i32), ^done
+    cf.cond_br %isUnable, ^move(%attempt : i32), ^unmoved
   ^move(%tried: i32):
     %moved = llvm.call @MoveFileExA(%name, %newName, %replacing) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %isMoved = arith.cmpi ne, %moved, %failed : i32
@@ -843,7 +896,10 @@
   ^failed:
     %next = arith.addi %tried, %replacing : i32
     %isRetried = func.call @strict_file_retried(%next, %sharingViolation) : (i32, i32) -> i1
-    cf.cond_br %isRetried, ^move(%next : i32), ^done
+    cf.cond_br %isRetried, ^move(%next : i32), ^unmoved
+  ^unmoved:
+    %error = func.call @strict_file_unrenamed(%path) : (f64) -> f64
+    return %error : f64
   ^done:
     return %zero : f64
   }

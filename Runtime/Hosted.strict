@@ -121,6 +121,7 @@ Moved VmValue
 	File("obj/output/Cleared.strict").InMemory("a") is not Error
 	File("obj/output/Cleared.strict").InMemory("") is not Error
 	File("obj/output/Cleared.strict").Exists is false
+	File("obj/output/Absent.txt").Rename("obj/output/Moved.txt") is Error("FileNotRenamed: obj/output/Absent.txt")
 	if call.MethodName is change
 		return Directory.Change(Location) is Error then VmValue.OfError("DirectoryNotFound") else VmValue.None
 	if call.MethodName is delete

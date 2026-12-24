@@ -68,7 +68,7 @@ FreePort(request Text) slow
 	Resident("obj/output/Missing").FreePort("broken") is not Error
 	port = Claim(request) to Number
 	if port is not Error
-		File(Freed + "." + port).Rename(Freed)
+		ignore(File(Freed + "." + port).Rename(Freed))
 Send(socket Number, text Text) slow
 	Sample.Send(0, "a") is Error
 	Socket.Send(socket, ByteEncoder(List(Number)).UnicodeBytes(text))

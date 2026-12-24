@@ -183,8 +183,8 @@ AdoptParts(parted Text, stage = unset)
 		if File(source + oExtension).Exists and File(source + ownedExtension).Exists
 			File(target + oExtension).Delete
 			File(target + ownedExtension).Delete
-			File(source + oExtension).Rename(target + oExtension)
-			File(source + ownedExtension).Rename(target + ownedExtension)
+			ignore(File(source + oExtension).Rename(target + oExtension))
+			ignore(File(source + ownedExtension).Rename(target + ownedExtension))
 CleanSeed(stage = unset, current = unset)
 	Directory.Create(SeededObj) is not Error and File(SeededBase + stageseed + mlirExtension).Write("m") is not Error
 	SeededStamp.CleanSeed("", SeededExe) is not Error

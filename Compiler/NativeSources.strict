@@ -109,11 +109,11 @@ Place(building Text, library Text) Text
 	Intermediates.IsWindows is false or Process.Find(Process.Variable("ComSpec")).Start(Intermediates.Holding) is 0
 	File(Fresh).Write("fresh") is not Error
 	Intermediates.IsWindows is false or Adding.Place(Fresh, Intermediates.Kept) is Intermediates.Kept
-	File(building).Rename(library)
+	ignore(File(building).Rename(library))
 	if File(building).Exists and File(library).Exists
 		aside = Path(library).RemoveExtension.text + ".old" + NativeLibrary.RandomSuffixRange.Random.Floor
-		File(library).Rename(aside + library.Substring(library.LastIndexOf(".")))
-		File(building).Rename(library)
+		ignore(File(library).Rename(aside + library.Substring(library.LastIndexOf("."))))
+		ignore(File(building).Rename(library))
 	unique = Path(building).RemoveExtension.text
 	for (".lib", ".exp")
 		if File(unique + value).Exists

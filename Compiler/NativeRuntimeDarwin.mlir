@@ -593,11 +593,46 @@
     %yes = arith.constant 1.0 : f64
     return %yes : f64
   }
+  // adds the bytes at the end of the file in one step: the system puts them behind what other processes wrote until then;
+  // 0 when all are written, 1 when the file did not open and 2 when the disk took a part only
+  func.func private @strict_file_appended(%name: !llvm.ptr, %data: !llvm.ptr, %bytes: i64) -> i32 {
+    %done = arith.constant 0 : i32
+    %unopened = arith.constant 1 : i32
+    %short = arith.constant 2 : i32
+    %nothing = arith.constant 0 : i64
+    %flags = arith.constant 16777737 : i32
+    %mode = arith.constant 438 : i32
+    %descriptor = llvm.call @open(%name, %flags, %mode) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32, i32) -> i32
+    %isOpened = arith.cmpi sge, %descriptor, %done : i32
+    cf.cond_br %isOpened, ^left(%nothing : i64), ^failed
+  ^failed:
+    return %unopened : i32
+  ^left(%at: i64):
+    %rest = arith.subi %bytes, %at : i64
+    %hasRest = arith.cmpi sgt, %rest, %nothing : i64
+    cf.cond_br %hasRest, ^write, ^close(%done : i32)
+  ^write:
+    %from = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %written = llvm.call @write(%descriptor, %from, %rest) : (i32, !llvm.ptr, i64) -> i64
+    %isFine = arith.cmpi sgt, %written, %nothing : i64
+    %until = arith.addi %at, %written : i64
+    cf.cond_br %isFine, ^left(%until : i64), ^close(%short : i32)
+  ^close(%state: i32):
+    %closed = llvm.call @close(%descriptor) : (i32) -> i32
+    return %state : i32
+  }
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %newName = func.call @strict_named(%newPath) : (f64) -> !llvm.ptr
     %renamed = llvm.call @rename(%name, %newName) : (!llvm.ptr, !llvm.ptr) -> i32
+    %done = arith.constant 0 : i32
+    %isMoved = arith.cmpi eq, %renamed, %done : i32
+    cf.cond_br %isMoved, ^moved, ^unmoved
+  ^unmoved:
+    %error = func.call @strict_file_unrenamed(%path) : (f64) -> f64
+    return %error : f64
+  ^moved:
     return %zero : f64
   }
   llvm.func @sigaction(i32, !llvm.ptr, !llvm.ptr) -> i32
