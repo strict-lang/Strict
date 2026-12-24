@@ -76,7 +76,8 @@ IsSpentLocal(register Number, writer Number) Boolean
 IsLastLoad(name Text) Boolean
 	Named.IsLastLoad("moved")
 	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsLastLoad("moved") is false
-	constant indexed = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + loadNamed + namedSizing + indexNamed)
+	constant steps = Ownership.OuterMade + loadNamed + namedSizing + indexNamed
+	constant indexed = MethodEntry("Run", List(MemberEntry), "None", steps)
 	Spent(EmitFunction(Named.function, method = indexed), 5).IsLastLoad("moved") is false
 	whole = WholeFunction(function)
 	mutable stores = 0
