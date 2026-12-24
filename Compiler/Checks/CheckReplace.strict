@@ -7,6 +7,7 @@ constant processes = 8
 constant counted = " of "
 constant rounds = 200
 constant seconds = 60
+constant refusal = 0.05
 constant Profiled = "STRICT_BUILD_PROFILE"
 Run(arguments Texts)
 	logger.Log(arguments.Length > 0 then Miss(arguments.First) to Text else Judge)
@@ -16,16 +17,31 @@ Judge Text slow
 	Process.ChangeVariable(Profiled, "1")
 	results = Process.RunToolBatch(CheckTests.Tool, Children, ToolOptions(seconds, limit = processes))
 	lost = Lost(File(Rows).ReadLines)
+	refused = Refused
 	Directory.Delete(Folder)
 	Process.ChangeVariable(Profiled, "")
-	mutable missed = 0
-	for results
-		missed = missed + Count(value.Output)
+	missed = CountAll(results)
 	if missed > processes
 		return Error("ReplacedFileNotReadable: " + missed + counted + rounds * 2 * processes + " reads")
+	if refused is Error
+		return refused
 	if lost > 0
 		return Error("AppendedRowsLost: " + lost + counted + rounds * processes)
 	"CheckReplace passed: a file that other processes replace is readable at any moment, rows they append are all there"
+CountAll(results List(ProcessResult)) Number
+	CheckReplace.CountAll((ProcessResult(0, "2\n", ""), ProcessResult(0, "3\n", ""))) is 5
+	for results
+		Count(value.Output)
+Refused Number slow
+	started = Process.Elapsed
+	isAdded = IsAdded(Folder)
+	waited = Process.Elapsed - started
+	if isAdded is not Error
+		return Error("AppendedToFolder")
+	waited > refusal then Error("AppendToFolderWaits: " + waited + " seconds") else waited
+IsAdded(path Text) Boolean slow
+	File(path).Append(path)
+	true
 Count(output Text) Number
 	CheckReplace.Count("2\n") is 2
 	CheckReplace.Count("Slow: CheckReplace.Miss line 46 has computed 1 s on the VM\n3\n") is 3

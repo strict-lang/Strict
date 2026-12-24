@@ -905,6 +905,19 @@
   ^done:
     return %isRetried : i1
   }
+  // true when name is a folder or read-only: no attempt ever opens it for writing, a file that is just replaced or
+  // deleted answers with other attributes or none
+  func.func private @strict_file_unwritable(%name: !llvm.ptr) -> i1 {
+    %missing = arith.constant -1 : i32
+    %folderOrReadOnly = arith.constant 17 : i32
+    %none = arith.constant 0 : i32
+    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %isFound = arith.cmpi ne, %attributes, %missing : i32
+    %refusing = arith.andi %attributes, %folderOrReadOnly : i32
+    %isRefusing = arith.cmpi ne, %refusing, %none : i32
+    %isUnwritable = arith.andi %isFound, %isRefusing : i1
+    return %isUnwritable : i1
+  }
   llvm.func @SetFileInformationByHandle(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
   // replaces newName in one step: others find the old or the new file there (a busy NTFS still shows none once in about
   // 30000 reads), with MoveFileEx one open in five is refused; false when a reader does not share it or it is not supported
@@ -978,7 +991,10 @@
   ^refused:
     %next = arith.addi %attempt, %step : i32
     %isAgain = func.call @strict_file_retried(%next, %sharingViolation) : (i32, i32) -> i1
-    cf.cond_br %isAgain, ^open(%next : i32), ^unopened
+    cf.cond_br %isAgain, ^judged, ^unopened
+  ^judged:
+    %isUnwritable = func.call @strict_file_unwritable(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isUnwritable, ^unopened, ^open(%next : i32)
   ^unopened:
     return %step : i32
   ^left(%at: i64):
