@@ -123,14 +123,20 @@ Instance(node Node, block CodeBlock) Node
 	bagged.Instance(plainly, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
 	bagged.Instance(Counting, CodeBlock.Empty.Declare("Bag", "Number")) is Counting
 	Computed.Instance(Counting, CodeBlock.Empty).children(0).Kind is NodeKind.Call
+	Owned.Instance(Counting, CodeBlock.Empty) is Counting
+	Owned.Instance(Node(NodeKind.Member, "items", Counting.children), CodeBlock.Empty).children(0).Kind is NodeKind.Call
 	if node.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or node.children.Length is 0
 		return node
 	type = node.children(0).text
-	if IsSelf(type) or values.IsTypeName(node.children(0), block) is false or IsReading(type, node.text) is false
+	isOther = IsSelf(type) is false or IsMember(type, node.text)
+	if isOther is false or values.IsTypeName(node.children(0), block) is false or IsReading(type, node.text) is false
 		return node
 	mutable children = node.children
 	children(0) = Node(NodeKind.Call, type, List(Node), node.line)
 	Node(node.Kind, node.text, children, node.line)
+IsMember(type Text, name Text) Boolean
+	Owned.IsMember("Bag", "items") and Owned.IsMember("Bag", "Count") is false
+	values.inference.types.MembersOf(type).TypeOf(name) is not "" and values.inference.ConstantOf(type, name) is ""
 IsSelf(type Text) Boolean
 	bagged.IsSelf("Bag") is false
 	Owned.IsSelf("Bag")
@@ -155,7 +161,8 @@ IsReading(type Text, method Text) Boolean
 	bagged.IsReading("Bag", "Count")
 	bagged.IsReading("Plain", "Count") is false
 	hasDefaults = ConstantCalls(values.inference).HasDefaults(type)
-	hasDefaults and values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
+	isRead = values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
+	hasDefaults and (isRead or IsMember(type, method))
 IsDetached(node Node, block CodeBlock) Boolean
 	Held.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
 	Held.IsDetached(plainly, CodeBlock.Empty) is false

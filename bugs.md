@@ -10,7 +10,6 @@
 - CheckParallel mode h (lines 112 to 115) started 19 threads for 100 short spins with a limit of 15. Round 301 just after b56b343f, ten check programs at once. The other 199 runs and 1,600 earlier runs passed.
 - Unit test lines can write and delete files, start tools and open sockets. BenServer wants a mode that refuses these as Error on the VM before it runs returned files again.
 - `strict Uses.strict` prints one error three times. check prints it again after Validation issues: N.
-- In the tests of a type, `Deal.number * 2 is 0` gives UnresolvedLink: Strict/Deal.number though the type name is its default instance. Deal.Twice works.
 - Each strict call waited 3 s for a server while the shared servers restarted (2026-12-23 16:44 to 16:48, installed 12:49), not repeated. Development.md says idle servers exit after five minutes, Resident.IdleSeconds is 28800.
 - `strict stop` leaves the `<slot>_test` server of a build running.
 - BenServer grew by about 110 KB per POST /account (4692d4db and before). Repaired since: the text of every Split, Lines and Substring stayed until 1/128 of the memory of the machine was waiting, each file read kept its path (120 bytes), and Socket.Receive never freed its list, 8 bytes for every received byte. Not measured again on BenServer yet.

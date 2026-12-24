@@ -155,16 +155,18 @@ Refuse(call Node, scope Scope, current Scope) Text
 	Static.Refuse(FileCheck.Parse("Box.Twice"), Scope("Box", "Box"), Owning) is ""
 	Static.Refuse(FileCheck.Parse("Box.Twice"), None, Scope("Box", "Box")) is ""
 	Boxed.Refuse(FileCheck.Parse("Box.Twice"), None, Owning) is ""
+	Static.Refuse(FileCheck.Parse("Box.count"), None, None.Owned("Box")) is "MemberNeedsInstance: Box.count" + staticHint
 	Static.Refuse(FileCheck.Parse("Box(count).Twice"), None, Owning) is ""
 	Based.Refuse(FileCheck.Parse("Text.Combine"), None, Owning) is ""
 	Based.Refuse(FileCheck.Parse("Logger.Log"), None, Owning) is ""
 	type = call.children(0).text
 	isTyped = scope.TypeOf(type) is "" and current.TypeOf(type) is "" and inference.ConstantOf(current.owner, type) is ""
 	isName = call.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type) and inference.types.IsKnown(type)
-	isOwn = type is current.owner or Instantiation.IsBaseName(type) or type is loggerType
+	isMember = inference.types.MembersOf(type).TypeOf(call.text) is not "" and inference.ConstantOf(type, call.text) is ""
+	isOwn = type is current.owner and isMember is false or Instantiation.IsBaseName(type) or type is loggerType
 	if isTyped is false or isOwn or isName is false
 		return ""
-	isReading = inference.types.ParameterScope(type).TypeOf(call.text + " needs") is not ""
+	isReading = isMember or inference.types.ParameterScope(type).TypeOf(call.text + " needs") is not ""
 	isUnset = isReading and ConstantCalls(inference).HasDefaults(type) is false
 	isUnset then needsInstance + type + "." + call.text + staticHint else ""
 Fill(node Node, scope Scope, current Scope) Text
