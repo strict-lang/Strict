@@ -53,7 +53,7 @@ Lipo(x64 Text, arm64 Text, output Text) Text
 	MacOSBuild.Lipo("a.x64", "a.arm64", "a") is "-create \"a.x64\" \"a.arm64\" -output \"a\""
 	"-create \"" + x64 + "\" \"" + arm64 + "\" -output \"" + output + "\""
 Build(base Text, executable Text, firstMlir Text, secondMlir Text, firstArch = Platform.Architecture, secondArch = Other) Text
-	Missing.Build("obj/output/missing", "obj/output/missing.app", emptyModule, emptyModule).StartsWith("mlir-opt failed")
+	Missing.Build("obj/output/missing", "missing.app", NativeBuild.Broken, emptyModule).StartsWith("mlir-opt failed")
 	firstBase = base + "." + firstArch.Lower
 	secondBase = base + "." + secondArch.Lower
 	firstOut = firstBase + binaryExtension

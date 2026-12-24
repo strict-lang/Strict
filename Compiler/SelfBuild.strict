@@ -90,7 +90,9 @@ IsTold(arguments Texts) Boolean
 IsSkipped(arguments Texts) Boolean
 	SelfBuild(".", "strict.exe").IsSkipped((build, "Strict.strict"))
 	SelfBuild(".", "strict.exe").IsSkipped((build, "."))
-	SelfBuild(".", "strict.exe").IsSkipped((build, "Examples/Sum.strict")) is false
+	SelfBuild(".", "strict" + Toolchain(Platform.Current, ".").Extension).IsSkipped(
+		(build, "Examples/Sum.strict")
+	) is false
 	SelfBuild(".", "strict.stage1.exe").IsSkipped((build, "Examples/Sum.strict"))
 	SelfBuild(".", "strict.alloc.exe").IsSkipped((test, "List.strict"))
 	SelfBuild(".", "obj/output/strict.exe").IsSkipped((build, "Examples/Sum.strict"))
