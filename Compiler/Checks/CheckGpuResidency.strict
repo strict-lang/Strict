@@ -13,7 +13,7 @@ constant resA1 = "has logger\nTable(count Number) Numbers\n\tGpuResidency(Logger
 constant resA2 = "Squares(count Number) Numbers\n\tGpuResidency(Logger).Squares(2) is (0, 0.25)\n\tfor count\n\t\t(index / 2) ^ 2"
 constant resB1 = "Codes(count Number) Bytes\n\tGpuResidency(Logger).Codes(2) is (0, 1)\n\tfor count\n\t\tindex % 200\n"
 constant resB2 = "Mixed(codes Bytes, table Numbers) Numbers\n\tGpuResidency(Logger).Mixed((1, 2, 3, 4), (3, 4, 5, 6)) is (4)\n\tfor codes.Length / 4\n\t\tcodes(index) + table(index * 4)"
-constant resC1 = "Written(path Text) Number\n\tGpuResidency(Logger).Written(\"written.bin\") is 20000\n\tFile(path).Write(Codes(20000))\n\tFile(path).Length"
+constant resC1 = "Written(path Text) Number\n\tGpuResidency(Logger).Written(\"obj/written.bin\") is 20000\n\tFile(path).Write(Codes(20000))\n\tFile(path).Length"
 constant resC2 = "Averaged(first Numbers, second Numbers) Numbers\n\tGpuResidency(Logger).Averaged((1, 2), (3, 5)) is (2, 3.5)\n\tfor first.Length\n\t\t(first(index) + second(index)) / 2"
 constant resD1 = "Folded(table Numbers) Numbers\n\tGpuResidency(Logger).Folded((1, 2, 3, 4, 5, 6, 7, 8)) is (2, 6)\n\tfor table.Length / 4\n\t\ttable(index * 4) + 1"
 constant resD2 = "Run\n\tlet folded = Folded(Table(16384))\n\tlet summed = Folded(Squares(8192))\n\tlet mixed = Mixed(Codes(16000), Table(16384))\n\tlet read = Table(1000)"

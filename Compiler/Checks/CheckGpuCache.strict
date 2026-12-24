@@ -2,7 +2,7 @@ constant ToolSeconds = 60
 constant kindNamesA = ("strict_gpu_active_has", "strict_gpu_oldest", "strict_gpu_is_rows", "strict_gpu_alloc", "strict_gpu_free", "strict_gpu_free_memory", "strict_gpu_driver_free", "strict_gpu_sized", "strict_gpu_size_slot")
 constant kindNamesB = ("strict_gpu_unspilled", "strict_gpu_spilled", "strict_gpu_spill_at", "strict_gpu_put_async", "strict_gpu_put_ahead", "strict_gpu_ahead_join", "strict_gpu_followed", "strict_gpu_prefetch", "strict_gpu_ahead_hit")
 constant poolNames = ("strict_gpu_stack", "strict_gpu_obtain", "strict_gpu_lend", "strict_gpu_lent_class", "strict_gpu_pair_put", "strict_gpu_pair_taken", "strict_gpu_obtained", "strict_gpu_class_size", "strict_gpu_trim_unused")
-constant kindGlobals = ("@strict_gpu_budget(", "@strict_gpu_lock_busy(", "@strict_gpu_sizes(", "@strict_gpu_spills(", "@strict_gpu_ahead(")
+constant kindGlobals = ("@strict_gpu_budget(", "@strict_gpu_lock_busy(", "@strict_gpu_sizes(", "@strict_gpu_spills(", "@strict_gpu_ahead(", "@strict_gpu_short_text(")
 constant poolGlobals = ("@strict_gpu_blocks(", "@strict_gpu_chunk(", "@strict_gpu_lent(", "@strict_gpu_spilled_bytes(", "@strict_gpu_hosted_bytes(", "@strict_gpu_budget(", "@strict_gpu_own_since(")
 constant kindExp = "cached_kind,scope_choice,cache_address,rows_kind,budget_free,budget_alloc,budget_release,spill_upload,ahead_used,spills_address,ahead_address,calls_address,handed_address"
 constant poolExports = "/export:pool_address /export:pool_take /export:pool_real /export:pool_stats /export:pool_spilled /export:pool_clear"
@@ -66,8 +66,13 @@ constant kindParts = (
 	"%k = ~mc(3 : i64) : i64\n%sb = llvm.ptrtoint %s : ~p to i64\n%eb = llvm.ptrtoint %e : ~p to i64",
 	"%l = llvm.call @testLogged(%k, %sb, %eb) : (i64, i64, i64) -> i32\nllvm.return %l : i32\n}"
 )
+constant drained = "func.func private @strict_gpu_synchronize() {\nreturn\n}\nfunc.func private @strict_gpu_unpin_spare() {\nreturn\n}"
 constant poolStats = "llvm.func @pool_stats() -> ~p {\n%p = ~mad@pool_counters : ~p\nllvm.return %p : ~p\n}\nllvm.func @pool_spilled() -> ~p {\n%p = ~mad@strict_gpu_spilled_bytes : ~p\nllvm.return %p : ~p\n}"
+constant recovery = "~fspill_residents(%n: i64) -> i64 {\n%z = ~a0 : i64\nreturn %z : i64\n}"
+constant ended = "llvm.func @printf(%f: ~p, ...) -> i32 {\n%z = ~mc(0 : i32) : i32\nllvm.return %z : i32\n}\nllvm.func @exit(%c: i32) {\nllvm.return\n}\n~fcurrent() -> i1 {\n%t = ~atrue\nreturn %t : i1\n}"
+constant reserved = "`G one=1024LL<<20,*sp=pp();bl[120]=(`G)&one;bl[97]=bl[121]=bl[122]=1;ct[0]=0;pt(16);assert(ct[0]==one&&bl[97]==1&&bl[121]==0);"
 constant llExtension = ".ll"
+constant keptFree = "strict_gpu_kept_free"
 constant obj = ".obj\""
 constant strictGpuHanded = "strict_gpu_handed"
 constant strictGpuSpill = "strict_gpu_spill"
@@ -124,7 +129,8 @@ KindMlirText(src Text) Texts
 	mutable out = List(Text) + head
 	out = out + (kM05 + "\n" + kM06 + "\n" + kM07 + "\n" + kM08)
 	out = out + (ExtractedGlobalsAndFns(src, kindNamesA + kindNamesB, kindGlobals))
-	out = out + (ExtractedFn(src, "strict_gpu_allocated") + "\n" + ExtractedFn(src, "strict_gpu_ahead_joined"))
+	out = out + (ExtractedFn(src, keptFree) + "\n" + ExtractedFn(src, "strict_gpu_allocated"))
+	out = out + ExtractedFn(src, "strict_gpu_ahead_joined")
 	out = out + Text.Combine(kindParts + KindTail, "\n")
 	Expand(Text.Combine(out, "\n")).Split("\n")
 KindTail Text
@@ -136,7 +142,7 @@ KindTail Text
 	constant put = "~fput_compact(%d: i64, %h: ~p, %s: ~p, %t: ~p) -> i32 {\n%z = ~a0 : i32\nreturn %z : i32\n}"
 	constant raw = "~fraw_call(%i: i64) -> ~p {\n%c = ~cstrict_gpu_call(%i) : (i64) -> ~p\nreturn %c : ~p\n}"
 	constant defer = "~fdefer_copy(%k: i64, %t: i64, %s: i64, %b: i64) -> i1 {\n%f = ~afalse\nreturn %f : i1\n}"
-	mutable out = List(Text) + locks + copier + compact + put + raw + defer + remember + upload
+	mutable out = List(Text) + recovery + ended + locks + copier + compact + put + raw + defer + remember + upload
 	out = out + "%o = llvm.alloca %t x i64 : (i64) -> ~p\n%r = arith.bitcast %lb : i64 to f64"
 	out = out + "%u = ~cstrict_gpu_unspilled(%r, %c, %o) : (f64, i64, ~p) -> i1\n%d = llvm.load %o : ~p -> i64"
 	out = out + "llvm.return %d : i64\n}\nllvm.func @ahead_used(%d: i64) {\n%t = ~a3 : i64"
@@ -162,7 +168,7 @@ KindTailEnd Text
 PoolMlirText(src Text) Texts
 	PoolMlirText("") is Error
 	mutable out = List(Text) + "module {"
-	for ExtractedGlobalsAndFns(src, poolNames + "strict_gpu_trim", poolGlobals).Split("\n")
+	for ExtractedGlobalsAndFns(src, poolNames + "strict_gpu_trim" + keptFree, poolGlobals).Split("\n")
 		out = out + value
 	out = out + Expand(PoolTailA + "\n" + PoolTailB) + "func.func private @strict_gpu_web_trim() {\nreturn\n}"
 	out = out + Expand("func.func private @strict_clock() -> f64 {\n%z = ~a0.0 : f64\nreturn %z : f64\n}")
@@ -177,8 +183,8 @@ ExtractedGlobalsAndFns(src Text, names Texts, globals Texts) Text
 	for names
 		out = out + ExtractedFn(src, value)
 	for src.Lines
-		if value.StartsWith("  llvm.mlir.global internal @")
-			if (value.Trim.Split(" ")(2).Split("(")(0) + "(") is in globals
+		if value.StartsWith("  llvm.mlir.global internal ")
+			if (value.Replace("internal constant", "internal").Trim.Split(" ")(2).Split("(")(0) + "(") is in globals
 				out = out + value
 	Text.Combine(out, "\n")
 PoolTailA Text
@@ -199,7 +205,7 @@ PoolTailB Text
 	constant replayed = "%s = ~gep %cs[1] : (~p) -> ~p, i64\n%w = llvm.load %s : ~p -> i64\n%o = ~a1 : i64"
 	mutable out = List(Text) + replay + replayed
 	out = out + "%n = arith.addi %w, %o : i64\nllvm.store %n, %s : i64, ~p\nreturn\n}"
-	out = out + "func.func private @strict_gpu_synchronize() {\nreturn\n}"
+	out = out + drained
 	out = out + "func.func private @strict_gpu_own_collected(%s: f64, %f: i1) {\nreturn\n}"
 	out = out + "func.func private @strict_gpu_alloc(%b: i64) -> i64 {\n%z = ~a0 : i64\nreturn %z : i64\n}"
 	out = out + "llvm.func @pool_address() -> ~p {\n%p = ~mad@strict_gpu_blocks : ~p\nllvm.return %p : ~p\n}"
@@ -280,8 +286,8 @@ DriverEndTail Text
 	out = out + "assert(pt(16)==123&&bl[52]==0&&bl[55]==1&&pr(123,16)==17&&pr(123,16)==16);"
 	out = out + "assert(pt(16)==456&&pr(456,16)==18&&pt(16)==0);`G*ct=ps();assert(ct[1]==0);"
 	out = out + "`G sm=256LL<<20,lg=512LL<<20;bl[96]=(`G)&sm;bl[97]=1;bl[98]=1;bl[108]=(`G)&lg;bl[109]=1;bl[110]=1;"
-	out = out + "pt(16);assert(ct[0]==(512LL<<20)&&ct[1]==1&&bl[97]==1&&bl[109]==0);`G*sp=pp();sp[0]=1;"
-	out = out + "bl[109]=1;ct[0]=0;pt(16);assert(ct[0]==0&&bl[97]==1&&bl[109]==1);sp[0]=0;bl[97]=0;"
+	out = out + "pt(16);assert(ct[0]==(768LL<<20)&&ct[1]==1&&bl[97]==0&&bl[109]==0);" + reserved
+	out = out + "sp[0]=1;bl[121]=1;ct[0]=0;pt(16);assert(ct[0]==0&&bl[97]==1&&bl[121]==1);sp[0]=0;bl[97]=bl[121]=0;"
 	out = out + "`G fp=64LL<<20,sp2=512LL<<20;bl[72]=(`G)&fp;bl[73]=1;bl[74]=1;bl[108]=(`G)&sp2;"
 	out = out + "bl[109]=1;bl[110]=1;`G wt=ct[1];assert(pc()==(double)(576LL<<20));"
 	out = out + "assert(ct[1]==wt+1&&pc()==0&&ct[1]==wt+1);FreeLibrary(L);FreeLibrary(P);return 0;}"

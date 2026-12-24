@@ -26940,9 +26940,16 @@
     %shortfall = arith.subi %needed, %free : i64
     %mayWait = arith.constant true
     %releasedEarly = func.call @strict_gpu_starved(%shortfall, %mayWait) : (i64, i1) -> i1
+    %freeStarved = func.call @strict_gpu_free_memory() : () -> i64
+    %stillShort = arith.cmpi ult, %freeStarved, %needed : i64
+    cf.cond_br %stillShort, ^spill, ^allocate
+  ^spill:
+    // lists that only live on the GPU go to host memory before the program gives up
+    %missing = arith.subi %needed, %freeStarved : i64
+    %spilled = func.call @strict_gpu_spill_residents(%missing) : (i64) -> i64
     %freeAfter = func.call @strict_gpu_free_memory() : () -> i64
-    %stillShort = arith.cmpi ult, %freeAfter, %needed : i64
-    cf.cond_br %stillShort, ^outOfVram, ^allocate
+    %isFull = arith.cmpi ult, %freeAfter, %needed : i64
+    cf.cond_br %isFull, ^outOfVram, ^allocate
   ^outOfVram:
     %megabyte = arith.constant 1048576 : i64
     %neededMb = arith.divui %needed, %megabyte : i64
