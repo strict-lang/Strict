@@ -128,7 +128,7 @@ NativeInputs(folders Texts) Texts
 	for (folders + "." + rest(1)).Unique
 		native = value + "/native"
 		sources = NativeSources(List(Text) + native)
-		tokens = sources.Flags(Platform.Current, rest(1)).Split(" ")
+		tokens = sources.Words(sources.Flags(Platform.Current, rest(1)))
 		files = files + sources.Files + sources.Inputs(Platform.Current, rest(1)) + sources.Sources(tokens)
 		files = files + (value + "/.origin", value + "/*", value + "/", native + "/*")
 	WatchedFolders(rest(1)).IsFar(folders) then files + WatchedFolders.Others else files

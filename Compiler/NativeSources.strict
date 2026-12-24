@@ -27,6 +27,7 @@ Root(flags Text, folder Text, root Text) Text
 	Adding.Root("-DX a/b.c -Ia/c", "C:/s/E/native", "C:/s") is " -DX C:/s/a/b.c -IC:/s/a/c"
 	Adding.Root("-DX a/b.c", "C:/sx/E/native", "C:/s") is " -DX a/b.c"
 	Adding.Root("a/b.c", "../../D/F/native", Beside.Elsewhere + "/Strict") is " ../../D/a/b.c"
+	Adding.Root("a/b.c -Ia/c", "C:/my s/E/native", "C:/my s") is " \"C:/my s/a/b.c\" -I\"C:/my s/a/c\""
 	sibling = Beside.From(Directory.Current, root).Project(folder)
 	owner = sibling is "" and folder.StartsWith(root + "/") then root else sibling
 	project = owner is "" then "" else owner + "/"
@@ -34,7 +35,7 @@ Root(flags Text, folder Text, root Text) Text
 	for flags.Split(" ")
 		isInclude = value.StartsWith("-I")
 		path = isInclude then "-I" + project + value.Substring(2) else project + value
-		rooted = rooted + " " + (isInclude or IsSource(value) then path else value)
+		rooted = rooted + " " + (isInclude or IsSource(value) then Quote(path) else value)
 	rooted
 Arguments(platform Number, root Text) Text
 	Adding.Arguments(Platform.Windows, "C:/s") is " \"Examples/NativeAdd/native/Adder.c\" -I\"C:/s/Compiler\""
@@ -56,7 +57,7 @@ Objects(platform Number, root Text, cpu = "native", target = "") Text
 		if value.StartsWith("clang failed")
 			return value
 		arguments = arguments + quote + value + "\""
-	arguments + Options(Flags(platform, root).Split(" "), true)
+	arguments + Options(Words(Flags(platform, root)), true)
 Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Texts
 	Adding.Build(Platform.Current, ".", "native") is (NativeLibrary.AdderObject)
 	Adding.Build(Platform.Current, ".", "x64", MacOSBuild.X64Target).Length is 1
@@ -67,10 +68,22 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 	cpuFlag = target is not "" then target else (cpu is "native" then "" else " -march=" + cpu)
 	mutable objects = List(Text)
 	for folders
-		tokens = NativeSources(List(Text) + value).Flags(platform, root).Split(" ")
+		tokens = Words(NativeSources(List(Text) + value).Flags(platform, root))
 		options = Options(tokens, false) + cpuFlag + sysrootFlag
 		objects = objects + library.Objects(Directory.Files(value, cFiles) + Sources(tokens), platform, root, options)
 	objects
+Words(flags Text) Texts
+	Adding.Words("-DX -I\"C:/my s/a\" \"C:/my s/b.c\"") is ("-DX", "-IC:/my s/a", "C:/my s/b.c")
+	mutable joined = ""
+	for flags.Split("\"")
+		joined = joined + (index % 2 is 1 then value.Replace(" ", "\t") else value)
+	for joined.Split(" ")
+		value.Replace("\t", " ")
+Quote(token Text) Text
+	Adding.Quote("-IC:/my s/a") is "-I\"C:/my s/a\"" and Adding.Quote("-lm") is "-lm"
+	if token.IndexOf(" ") < 0
+		return token
+	token.StartsWith("-I") then "-I\"" + token.Substring(2) + "\"" else "\"" + token + "\""
 Sources(tokens Texts) Texts
 	Adding.Sources(("-DX", "a/b.c", "-lgdi32")) is ("a/b.c")
 	Adding.Sources(("a/b.m", "-Wl,-framework,Cocoa")) is ("a/b.m")
@@ -85,14 +98,14 @@ Options(tokens Texts, isLinking Boolean) Text
 	Adding.Options(("-DX", "a/b.c", "-lgdi32", "-Wl,/OPT:REF"), true) is " -lgdi32 -Wl,/OPT:REF"
 	Adding.Options(("-DX", "a/b.c", "-lgdi32"), false) is " -DX"
 	Adding.Options(("-DX", "a/b.m"), false) is " -DX"
-	Adding.Options(("", "-DX"), false) is " -DX"
+	Adding.Options(("", "-DX", "-IC:/my s/a"), false) is " -DX -I\"C:/my s/a\""
 	Adding.Options(("--use-port=contrib.glfw3", "-sX", "-DX"), true) is " --use-port=contrib.glfw3 -sX"
 	mutable options = ""
 	for tokens
 		isLinked = value.StartsWith("-l") or value.StartsWith("-Wl")
 		isBoth = value.StartsWith("-s") or value.StartsWith("--use-port")
 		if value is not "" and IsSource(value) is false and (isLinked is isLinking or isBoth)
-			options = options + " " + value
+			options = options + " " + Quote(value)
 	options
 Inputs(platform Number, root Text) Texts
 	Adding.Inputs(Platform.Windows, ".").Last is "Examples/NativeAdd/native/Windows.flags"
@@ -155,7 +168,7 @@ LinuxLink(base Text, program Text, root Text, sysroot = Process.Variable("STRICT
 Wsl(flags Text, tools Toolchain) Text
 	Adding.Wsl(" -DX -IC:/s/a C:/s/b.c -lm", Toolchain.OnWindows) is " -DX -I\"/mnt/c/s/a\" \"/mnt/c/s/b.c\" -lm"
 	mutable converted = ""
-	for flags.Split(" ")
+	for Words(flags)
 		isInclude = value.StartsWith("-I")
 		path = isInclude then value.Substring(2) else value
 		wsl = (isInclude then "-I" else "") + tools.Quote(LinuxBuild.WslPath(path))
