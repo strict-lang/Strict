@@ -250,11 +250,12 @@ Collect(node Node, scope Scope, current Scope) Text
 	NoInference.Collect(Parser(Tokenizer("(1, 2, \"a\")").Tokens).Parse, NoShape, NoShape) is "List(Number, Text)"
 	constant rows = Parser(Tokenizer("((1, 2), (3, 4), (5, \"a\"))").Tokens).Parse
 	NoInference.Collect(rows, NoShape, NoShape) is "List(Numbers, List(Number, Text))"
+	NoInference.Collect(Parser(Tokenizer("(1, 2, (3, 4))").Tokens).Parse, NoShape, NoShape) is "List(Number, Numbers)"
 	first = TypeOf(node.children(0), scope, current)
 	literal = node.children(0).Kind is in (NodeKind.Number, NodeKind.Text) then node.children(0).Kind else NodeKind.Missing
 	for node.children
 		type = value.Kind is literal then first else TypeOf(value, scope, current)
-		isMixed = type is in ListFits.Plain and first is in ListFits.Plain
+		isMixed = ListFits(types).IsOther(type, first, true)
 		if type is not first and (isMixed or ListFits(types).Elements(type).Length > 1)
 			return ListFits.Opening + first + ", " + type + ")"
 	Instantiation(types).Plural(first)

@@ -72,7 +72,7 @@ IsMixing(argument Text, parameter Text) Boolean
 	Scaling.IsMixing("List(Numbers, List(Number, Text))", "List(Numbers)")
 	(Scaling.IsMixing(mixed, "List(Number or Text)") or Scaling.IsMixing(mixed, "Generics")) is false
 	(Scaling.IsMixing("List(Byte, Number)", "Numbers") or Scaling.IsMixing("List(Number)", "Texts")) is false
-	Scaling.IsMixing(mixed, "List(Number, Text)") is false
+	Scaling.IsMixing(mixed, "List(Number, Text)") is false and Scaling.IsMixing("List(Text, Texts)", "Texts")
 	constant counts = "Dictionary(Text, Number)"
 	Scaling.IsMixing("Dictionary(Text, Text)", counts) and Scaling.IsMixing("Dictionary(Number, Number)", counts)
 	Scaling.IsMixing("Dictionary(Text, List(Number, Text))", "Dictionary(Text, Numbers)")
@@ -84,13 +84,18 @@ IsMixing(argument Text, parameter Text) Boolean
 	first = wanted.Length is 1 then wanted.First else ""
 	element = first.StartsWith(mutating) then first.Substring(8, first.Length - 9) else first
 	for wanted.Length is 1 then held else List(Text)
-		if held.Length > 1 and IsOther(value, element) or IsMixing(value, element)
+		if held.Length > 1 and IsOther(value, element, true) or IsMixing(value, element)
 			return true
 	false
-IsOther(type Text, wanted Text) Boolean
+IsOther(type Text, wanted Text, isDeep = false) Boolean
 	Scaling.IsOther("Text", "Number") and Scaling.IsOther("Number", "Number") is false
 	(Scaling.IsOther("Count", "Number") or Scaling.IsOther("Text", TypeName.Generic)) is false
-	type is in Plain and wanted is in Plain and type is not wanted
+	Scaling.IsOther("Texts", "Text", true) and Scaling.IsOther("List(Numbers)", "Number", true)
+	(Scaling.IsOther("Characters", "Text", true) or Scaling.IsOther("Generics", "Text", true)) is false
+	Scaling.IsOther("Texts", "Text") is false
+	held = isDeep then Elements(type) else List(Text)
+	isNested = held.Length > 0 and held.First is not in ("Character", TypeName.Generic, TypeName.Any)
+	wanted is in Plain and type is not wanted and (type is in Plain or isNested)
 IsUnequal(left Text, right Text, count = 1) Boolean
 	Scaling.IsUnequal("Text", "Number") and Scaling.IsUnequal("Numbers", "Number") and Scaling.IsUnequal("Text", "Numbers")
 	Scaling.IsUnequal("Numbers", "Texts") and Scaling.IsUnequal("List(Text, Number)", "Numbers")
