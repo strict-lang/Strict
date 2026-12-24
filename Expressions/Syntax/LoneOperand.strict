@@ -1,0 +1,21 @@
+constant Eithers = Scope("either", "Number or Text")
+constant OneType = "OperatorNeedsOneType: either is a Number or Text, ask either is Number first"
+Operands(node Node) Nodes
+	LoneOperand.Operands(Read("-either")).Length is 1 and LoneOperand.Operands(Read("true or either")).Length is 2
+	LoneOperand.Operands(Read("either to Number")).Length is 1
+	LoneOperand.Operands(Read("either to Text")).Length is 0 and LoneOperand.Operands(Read("either + 1")).Length is 0
+	isNumbered = node.text is "to" and node.children.Last.text is TypeName.Number
+	if node.Kind is in (NodeKind.Negate, NodeKind.Not) or node.Kind is NodeKind.Binary and isNumbered
+		return List(Node) + node.children.First
+	isLogical = node.Kind is NodeKind.Binary and node.text is in (Keyword.And, Keyword.Or, Keyword.Xor)
+	isLogical then node.children else List(Node)
+Ask(operand Node, type Text) Text
+	LoneOperand.Ask(Read("either"), "Number or Text") is OneType and LoneOperand.Ask(Read("either"), "Text") is ""
+	LoneOperand.Ask(Read("either"), "Number or Error") is ""
+	names = type.Split(" or ")
+	isAsked = names.Length > 1 and TypeName.Error is not in names
+	advice = " is a " + type + ", ask " + operand + " is " + names.First + " first"
+	isAsked then "OperatorNeedsOneType: " + operand + advice else ""
+Read(code Text) Node
+	LoneOperand.Read("either").text is "either"
+	Parser(Tokenizer(code).Tokens).Parse

@@ -123,10 +123,12 @@ Check(node Node, scope Scope, current Scope) Text
 	Sizing.Operands(Node(NodeKind.Call, Keyword.And, Listed.children)) is ""
 	Sizing.Operands(Node(NodeKind.Binary, "+", Listed.children)) is ""
 	Sizing.Check(TextJoins.Listed, TextJoins.Named, TextJoins.Named).StartsWith("ListToTextMustBeExplicit")
+	Sizing.Check(LoneOperand.Read("-either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
 	Indexing.Check(IndexedValues.Parse(0), IndexedValues.Named, Counted).StartsWith("IndexedValueMustHaveElements")
 	ArgumentTypes(BranchTypes.Typed.inference).Check(BranchTypes.Odd, BranchTypes.Flags, Counted).Length > 0
 	branches = BranchTypes(inference)
-	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current)
+	lone = branches.Alone(node, scope, current)
+	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current) + lone
 	branched = branches.Issue(node, scope, current) + joined
 	indexed = IndexedValues(inference).Issue(node, scope, current)
 	operands = Operands(node) + ConstantAccess(node, scope, current) + branched + indexed

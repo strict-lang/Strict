@@ -139,6 +139,17 @@ Condition(node Node, scope Scope, current Scope) Text
 	condition = isBranch then node.children(0).children(0) else node.children(0)
 	type = inference.TypeOf(condition, scope, current)
 	type is in Unchecked + "Boolean" then "" else "ConditionMustBeBoolean: " + condition + " is a " + type
+Alone(node Node, scope Scope, current Scope) Text
+	Sizing.Alone(LoneOperand.Read("-either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
+	Sizing.Alone(LoneOperand.Read("not either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
+	Sizing.Alone(LoneOperand.Read("true and either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
+	Sizing.Alone(LoneOperand.Read("either to Number"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
+	Sizing.Alone(LoneOperand.Read("either + 1"), LoneOperand.Eithers, Counted) is ""
+	for LoneOperand.Operands(node)
+		asking = LoneOperand.Ask(value, inference.TypeOf(value, scope, current))
+		if asking is not ""
+			return asking
+	""
 Parse(line Text) Node
 	Parse("if flag").Kind is NodeKind.If
 	StatementParser(Tokenizer(line).Tokens).ParseStatement

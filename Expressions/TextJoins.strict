@@ -84,10 +84,9 @@ Choose(node Node, types Texts) Text
 	for types
 		other = types(1 - index)
 		isJoined = node.text is "+" and other is TypeName.Text or fits.IsList(other) or fits.IsList(value)
-		names = value.Split(" or ")
-		if names.Length > 1 and TypeName.Error is not in names and isJoined is false
-			operand = node.children(index)
-			return "OperatorNeedsOneType: " + operand + isText + value + ", ask " + operand + " is " + names.First + " first"
+		asking = isJoined then "" else LoneOperand.Ask(node.children(index), value)
+		if asking is not ""
+			return asking
 	""
 Differ(node Node, left Text, right Text) Text
 	Split.Differ(Use(13), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
