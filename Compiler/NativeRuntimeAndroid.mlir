@@ -4,6 +4,11 @@
   llvm.mlir.global internal constant @strict_online(97 : i32) : i32
   llvm.mlir.global internal constant @strict_physical_pages(98 : i32) : i32
   llvm.mlir.global internal constant @strict_page_size(39 : i32) : i32
+  // no way yet to give up the rights of the running process (TestBudget.Confine), so no code of strangers is run here
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %unable = arith.constant false
+    return %unable : i1
+  }
   llvm.func @signal(i32, !llvm.ptr) -> !llvm.ptr
   // a write to a caller that went away (its socket closed) fails instead of ending the process with SIGPIPE
   func.func private @strict_guard() {

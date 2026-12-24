@@ -465,6 +465,11 @@
     return %seconds : f64
   }
   // CLOCK_UPTIME_RAW stops while the machine sleeps, CLOCK_MONOTONIC does not
+  // no way yet to give up the rights of the running process (TestBudget.Confine), so no code of strangers is run here
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %unable = arith.constant false
+    return %unable : i1
+  }
   func.func private @strict_awake_clock() -> f64 {
     %uptime = arith.constant 8 : i32
     %seconds = func.call @strict_clock_read(%uptime) : (i32) -> f64

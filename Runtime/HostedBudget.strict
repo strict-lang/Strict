@@ -5,6 +5,7 @@ constant repaying = HostedBudget(Invocation(InstructionEntry.Invoke(3, ("Strict/
 constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Busy", "Strict/Number", "depth", "step"), (0, 1), -1), List(VmValue), VmValue.None))
 constant Rest = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Rest", "Strict/Number", "tests"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
+constant confining = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Confine", "Strict/Number", "bytes"), 0, -1), List(VmValue), VmValue.None))
 constant rest = "Rest"
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
@@ -47,6 +48,9 @@ Decide(arguments List(VmValue)) Number
 	TestBudget.Repays(40000, 3000000, 500000) is 1 and TestBudget.Repays(40000, 4000000, 500000) is 0
 	TestBudget.Repays(32768, 1, 0) is 1 and TestBudget.Repays(32767, 1, 0) is 0 and TestBudget.Repays(0, 0, 9) is 0
 	TestBudget.Repays(1, 4, 5) is 1 and TestBudget.Repays(9, 40, 10) is 1 and TestBudget.Repays(9, 45, 10) is 0
+	confining.Decide(List(VmValue) + VmValue.OfNumber(500)) is 0
+	if call.MethodName is "Confine"
+		return 0
 	if call.MethodName is "Threads"
 		return TestBudget.Threads(arguments(0).text, arguments(1).number)
 	if call.MethodName is "Busy"

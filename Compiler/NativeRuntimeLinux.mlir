@@ -46,6 +46,48 @@
     %lowest = arith.subi %top, %size : i64
     return %lowest : i64
   }
+  // what a confined process may not ask the system for: writing, making, moving and deleting files, sockets, programs and
+  // new processes (threads stay), looking into others. The words are a classic BPF program for x86-64 (code, jumps,
+  // value): another architecture ends the process, the calls are refused, clone3 is unknown so that libc takes clone
+  llvm.mlir.global internal constant @strict_confining(dense<[17179869216, -4611685751099228139, 32, 4611686018431189045, 266291707925, 365075890197, 1876904312853, 176097198101, 180392099861, 210456805397, 214751707157, 227636543509, 244816347157, 249111248917, 253406150677, 1382982483989, 326420463637, 352190201877, 356485103637, 360780005397, 369369874453, 373664776213, 377959677973, 386549547029, 395139416085, 571233009685, 1108103856149, 1112398757909, 1116693659669, 1129578496021, 1133873397781, 1138168299541, 1142463201301, 1151053070357, 1202592612373, 1357211369493, 433793335317, 1331441434645, 1335736336405, 1825362542613, 1378685878293, 1361505943573, 1168232349717, 1322851106837, 708670717973, 691490783253, 1301376073749, 1305670975509, 1868311691285, 240518365205, 1103806922773, 8590393365, 9223090561878065158, 68719476768, 281475094151237, 9223090561878065158, 137438953504, 6884832837701, 9223090561878065158, 103079215136, 6884832641093, 9223090561878065158, 1407379178520582, 1407538092310534, -9223372036854775802]> : tensor<65xi64>) {alignment = 8 : i64} : !llvm.array<65 x i64>
+  llvm.func @syscall(i64, ...) -> i64
+  llvm.mlir.global internal constant @strict_statm_data("%*s %*s %*s %*s %*s %ld\00") : !llvm.array<24 x i8>
+  // the heap asks before it grows (strict_memory_limit), all other memory is limited by the system from what is reserved
+  // now on: the reserved heap and the stacks of the threads count in full there
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %success = arith.constant 0 : i32
+    %two = arith.constant 2 : i64
+    %limits = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %formatPointer = llvm.mlir.addressof @strict_statm_data : !llvm.ptr
+    %data = func.call @strict_statm_bytes(%formatPointer) : (!llvm.ptr) -> i64
+    %most = arith.addi %data, %bytes : i64
+    llvm.store %most, %limits : i64, !llvm.ptr
+    %hardSlot = llvm.getelementptr %limits[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %most, %hardSlot : i64, !llvm.ptr
+    %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
+    llvm.store %bytes, %limitSlot : i64, !llvm.ptr
+    %dataResource = arith.constant 2 : i32
+    %limited = llvm.call @setrlimit(%dataResource, %limits) : (i32, !llvm.ptr) -> i32
+    %isLimited = arith.cmpi eq, %limited, %success : i32
+    %noNewPrivileges = arith.constant 38 : i32
+    %one = arith.constant 1 : i64
+    %zero = arith.constant 0 : i64
+    %bound = llvm.call @prctl(%noNewPrivileges, %one, %zero, %zero, %zero) : (i32, i64, i64, i64, i64) -> i32
+    %isBound = arith.cmpi eq, %bound, %success : i32
+    %program = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %count = arith.constant 65 : i64
+    llvm.store %count, %program : i64, !llvm.ptr
+    %filter = llvm.mlir.addressof @strict_confining : !llvm.ptr
+    %filterSlot = llvm.getelementptr %program[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %filter, %filterSlot : !llvm.ptr, !llvm.ptr
+    %seccomp = arith.constant 317 : i64
+    %allThreads = arith.constant 1 : i64
+    %filtered = llvm.call @syscall(%seccomp, %one, %allThreads, %program) vararg(!llvm.func<i64 (i64, ...)>) : (i64, i64, i64, !llvm.ptr) -> i64
+    %isFiltered = arith.cmpi eq, %filtered, %zero : i64
+    %isStarted = arith.andi %isLimited, %isBound : i1
+    %isConfined = arith.andi %isStarted, %isFiltered : i1
+    return %isConfined : i1
+  }
   llvm.func @signal(i32, !llvm.ptr) -> !llvm.ptr
   // a write to a caller that went away (its socket closed) fails instead of ending the process with SIGPIPE
   func.func private @strict_guard() {

@@ -9,7 +9,7 @@ constant Programs = (
 	"Runtime/Core/CheckCache", "Runtime/Core/CheckTests", "Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel",
 	"Compiler/Checks/Browser/CheckWebLoops", "Compiler/Checks/Browser/CheckWebNumbers",
 	"Compiler/Checks/Device/CheckKernelFiles", "Compiler/Checks/Leaks/CheckPassed",
-	"Compiler/Checks/Outside/CheckOutside"
+	"Compiler/Checks/Outside/CheckOutside", "Compiler/Checks/Closed/CheckConfined"
 ) + Quick.Slice(1, 5) + ("Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory") + (
 	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckShipped",
 	"Compiler/Checks/Incremental/CheckEditSpeed", Rotated.Last
@@ -87,7 +87,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 27
+	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 28
 	for Chosen
 		Command(value)
 Chosen Texts
@@ -116,7 +116,7 @@ Command(program Text) Text
 	"/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 6 run): a b"
-	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 27 run): x"
+	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 28 run): x"
 	run = " (" + (position + 1) + " of " + Chosen.Length + " run): "
 	Chosen(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow

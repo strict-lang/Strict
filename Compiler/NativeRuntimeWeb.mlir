@@ -561,6 +561,11 @@
     return %seconds : f64
   }
   // a page has no sleep of its own, the command limit uses the same clock
+  // no way yet to give up the rights of the running process (TestBudget.Confine), so no code of strangers is run here
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %unable = arith.constant false
+    return %unable : i1
+  }
   func.func private @strict_awake_clock() -> f64 {
     %seconds = func.call @strict_clock() : () -> f64
     return %seconds : f64

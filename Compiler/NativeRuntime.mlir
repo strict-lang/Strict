@@ -1768,6 +1768,14 @@
   ^armed:
     return %none : f64
   }
+  // the process gives up what code of strangers must not have, for good and for all its threads (TestBudget.Confine):
+  // memory over so many bytes, starting programs, writing files and more, as the system can; 0 when it can not
+  func.func private @strict_testbudget_confine(%self: f64, %bytes: f64) -> f64 {
+    %size = arith.fptosi %bytes : f64 to i64
+    %isConfined = func.call @strict_confined(%size) : (i64) -> i1
+    %result = arith.uitofp %isConfined : i1 to f64
+    return %result : f64
+  }
   // called by the watcher thread: past the limit the message goes to the command output (the console or the socket
   // of a served request) and the process ends, a resident server is started again by the next request
   func.func private @strict_command_overdue() {

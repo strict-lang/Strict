@@ -1287,7 +1287,8 @@
     return %result : f64
   }
   // GetTempFileNameA gives up with access denied when it tries the name of a file another process just deleted (13 of
-  // 48000 calls with 12 threads), the output of the tool was lost then: the next attempt starts at another name
+  // 48000 calls with 12 threads), the output of the tool was lost then: the next attempt starts at another name. Five of
+  // the 50 attempts of strict_file_retried are enough: in a folder that can not be written each one takes 0.13 s
   func.func private @strict_temp_file() -> f64 {
     %size = arith.constant 1024 : i32
     %bytes = arith.constant 1024 : i64
@@ -1299,7 +1300,8 @@
     %prefix = llvm.getelementptr %prefixLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %accessDenied = arith.constant 5 : i32
     %once = arith.constant 1 : i32
-    cf.br ^try(%unique : i32)
+    %first = arith.constant 45 : i32
+    cf.br ^try(%first : i32)
   ^try(%attempt: i32):
     %created = llvm.call @GetTempFileNameA(%directory, %prefix, %unique, %name) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> i32
     %isCreated = arith.cmpi ne, %created, %unique : i32
@@ -1389,6 +1391,84 @@
   llvm.func @GetHandleInformation(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @TerminateJobObject(!llvm.ptr, i32) -> i32
   llvm.func @ResumeThread(!llvm.ptr) -> i32
+  llvm.mlir.global internal constant @strict_token_library("advapi32.dll\00") : !llvm.array<13 x i8>
+  llvm.mlir.global internal constant @strict_token_open("OpenProcessToken\00") : !llvm.array<17 x i8>
+  llvm.mlir.global internal constant @strict_token_set("SetTokenInformation\00") : !llvm.array<20 x i8>
+  llvm.func @AssignProcessToJobObject(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @SetProcessMitigationPolicy(i32, !llvm.ptr, i64) -> i32
+  // no program can be started: the policy refuses it at once, the job of its own ends what gets through and limits the
+  // memory of the process. Then the low integrity level: what belongs to the user, files and registry, can be read and
+  // not be written any more
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i32
+    %size = arith.constant 144 : i64
+    %size32 = arith.constant 144 : i32
+    %limits = llvm.alloca %size x i8 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%limits, %none, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %activeAndMemory = arith.constant 264 : i32
+    %flagsSlot = llvm.getelementptr %limits[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %activeAndMemory, %flagsSlot : i32, !llvm.ptr
+    %one = arith.constant 1 : i32
+    %activeSlot = llvm.getelementptr %limits[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %one, %activeSlot : i32, !llvm.ptr
+    %memorySlot = llvm.getelementptr %limits[112] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %bytes, %memorySlot : i64, !llvm.ptr
+    %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
+    %job = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %extendedLimits = arith.constant 9 : i32
+    %set = llvm.call @SetInformationJobObject(%job, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %assigned = llvm.call @AssignProcessToJobObject(%job, %process) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isSet = arith.cmpi ne, %set, %none : i32
+    %isAssigned = arith.cmpi ne, %assigned, %none : i32
+    %isJob = arith.andi %isSet, %isAssigned : i1
+    %childPolicy = arith.constant 13 : i32
+    %policyBytes = arith.constant 4 : i64
+    %policy = llvm.alloca %policyBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    llvm.store %one, %policy : i32, !llvm.ptr
+    %forbidden = llvm.call @SetProcessMitigationPolicy(%childPolicy, %policy, %policyBytes) : (i32, !llvm.ptr, i64) -> i32
+    %isForbidden = arith.cmpi ne, %forbidden, %none : i32
+    %isLimited = arith.andi %isJob, %isForbidden : i1
+    cf.cond_br %isLimited, ^token, ^unable
+  ^token:
+    %libraryName = llvm.mlir.addressof @strict_token_library : !llvm.ptr
+    %library = llvm.call @LoadLibraryA(%libraryName) : (!llvm.ptr) -> !llvm.ptr
+    %openName = llvm.mlir.addressof @strict_token_open : !llvm.ptr
+    %open = llvm.call @GetProcAddress(%library, %openName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %setName = llvm.mlir.addressof @strict_token_set : !llvm.ptr
+    %lower = llvm.call @GetProcAddress(%library, %setName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %count = arith.constant 1 : i64
+    %tokenSlot = llvm.alloca %count x !llvm.ptr : (i64) -> !llvm.ptr
+    llvm.store %null, %tokenSlot : !llvm.ptr, !llvm.ptr
+    %adjustDefaultAndQuery = arith.constant 136 : i32
+    %opened = llvm.call %open(%process, %adjustDefaultAndQuery, %tokenSlot) : !llvm.ptr, (!llvm.ptr, i32, !llvm.ptr) -> i32
+    %isOpen = arith.cmpi ne, %opened, %none : i32
+    cf.cond_br %isOpen, ^lower, ^unable
+  ^lower:
+    // TOKEN_MANDATORY_LABEL (the identifier behind it, 32 marks an integrity level) and S-1-16-4096 as its bytes
+    %token = llvm.load %tokenSlot : !llvm.ptr -> !llvm.ptr
+    %four = arith.constant 4 : i64
+    %label = llvm.alloca %four x i64 : (i64) -> !llvm.ptr
+    %identifier = llvm.getelementptr %label[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %identifier, %label : !llvm.ptr, !llvm.ptr
+    %attributes = arith.constant 32 : i64
+    %attributesSlot = llvm.getelementptr %label[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %attributes, %attributesSlot : i64, !llvm.ptr
+    %mandatoryLabel = arith.constant 1152921504606847233 : i64
+    llvm.store %mandatoryLabel, %identifier : i64, !llvm.ptr
+    %low = arith.constant 4096 : i32
+    %lowSlot = llvm.getelementptr %label[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %low, %lowSlot : i32, !llvm.ptr
+    %integrityLevel = arith.constant 25 : i32
+    %labelBytes = arith.constant 28 : i32
+    %lowered = llvm.call %lower(%token, %integrityLevel, %label, %labelBytes) : !llvm.ptr, (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %isLow = arith.cmpi ne, %lowered, %none : i32
+    %closed = llvm.call @CloseHandle(%token) : (!llvm.ptr) -> i32
+    return %isLow : i1
+  ^unable:
+    %unable = arith.constant false
+    return %unable : i1
+  }
   func.func private @strict_job_made(%flags: i32) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
     %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr

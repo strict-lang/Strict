@@ -1,0 +1,35 @@
+has logger
+constant Doublings = 28
+constant writing = "write"
+constant deleting = "delete"
+constant many = 30000000
+constant million = 1000000
+Run(kind Text, file Text, megabytes Number)
+	isConfined = megabytes > 0 and TestBudget.Confine(megabytes * million) is 1
+	if kind is writing
+		File(file).Write("x")
+	if kind is deleting
+		File(file).Delete
+	logger.Log(kind + (IsDone(kind, file) then " done" else " refused") + (isConfined then " confined" else " free"))
+IsDone(kind Text, file Text) Boolean slow
+	Confined.IsDone("read", "AGENTS.md")
+	if kind is in ("read", writing)
+		return File(file).ReadText.Length > 0
+	if kind is deleting
+		return File(file).Exists is false
+	if kind is "tool"
+		return Process.RunTool("hostname", "").Output.Length > 0
+	kind is "listen" then Socket.Listen(0) > 0 else Reckon(kind) > 0
+Reckon(kind Text) Number
+	Confined.Reckon("none") is 0
+	kind is "memory" then Grow("abcdefgh").Length else Add(kind is "loop" then many else 0)
+Grow(text Text) Text
+	Confined.Grow("").Length is 0
+	mutable grown = text
+	for Doublings
+		grown = grown + grown
+	grown
+Add(count Number) Number
+	Confined.Add(3) is 3
+	for Range(0, count)
+		index % 7

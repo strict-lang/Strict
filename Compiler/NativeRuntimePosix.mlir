@@ -51,8 +51,23 @@
   }
   llvm.func @getrlimit(i32, !llvm.ptr) -> i32
   llvm.func @setrlimit(i32, !llvm.ptr) -> i32
+  // the system gives pages of the reserved heap without a question, only a confined process (strict_confined) has a
+  // limit: the memory it uses with the new pages, 0 for none
+  llvm.mlir.global internal @strict_memory_limit(0 : i64) : i64
   func.func private @strict_committed(%at: !llvm.ptr, %size: i64) -> i1 {
-    %committed = arith.constant true
+    %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %unlimited = arith.constant 0 : i64
+    %isFree = arith.cmpi eq, %limit, %unlimited : i64
+    cf.cond_br %isFree, ^done(%isFree : i1), ^asked
+  ^asked:
+    %formatLengths = llvm.mlir.addressof @strict_statm_format : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %used = func.call @strict_statm_bytes(%format) : (!llvm.ptr) -> i64
+    %most = arith.addi %used, %size : i64
+    %fits = arith.cmpi sle, %most, %limit : i64
+    cf.br ^done(%fits : i1)
+  ^done(%committed: i1):
     return %committed : i1
   }
   func.func private @strict_decommit(%at: !llvm.ptr, %size: i64) {
@@ -1315,12 +1330,20 @@
     %id = arith.sitofp %process : i32 to f64
     return %id : f64
   }
-  // Process.MemoryUsed: the resident set, the second number of /proc/self/statm in pages, 0 when unknown
+  // Process.MemoryUsed: the resident set, 0 when unknown
   func.func private @strict_process_memoryused(%self: f64) -> f64 {
+    %formatLengths = llvm.mlir.addressof @strict_statm_format : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %resident = func.call @strict_statm_bytes(%format) : (!llvm.ptr) -> i64
+    %bytes = arith.uitofp %resident : i64 to f64
+    return %bytes : f64
+  }
+  // one of the numbers of /proc/self/statm, which are pages, as bytes
+  func.func private @strict_statm_bytes(%format: !llvm.ptr) -> i64 {
     %zero = arith.constant 0 : i64
     %zero32 = arith.constant 0 : i32
     %one = arith.constant 1 : i64
-    %buffer = llvm.alloca %one x !llvm.array<64 x i8> : (i64) -> !llvm.ptr
+    %buffer = llvm.alloca %one x !llvm.array<128 x i8> : (i64) -> !llvm.ptr
     %pages = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
     llvm.store %zero, %pages : i64, !llvm.ptr
     %pathLengths = llvm.mlir.addressof @strict_statm_path : !llvm.ptr
@@ -1329,15 +1352,13 @@
     %opened = arith.cmpi sge, %descriptor, %zero32 : i32
     cf.cond_br %opened, ^read, ^done
   ^read:
-    %limit = arith.constant 63 : i64
+    %limit = arith.constant 127 : i64
     %count = llvm.call @read(%descriptor, %buffer, %limit) : (i32, !llvm.ptr, i64) -> i64
     %closed = llvm.call @close(%descriptor) : (i32) -> i32
     %length = arith.maxsi %count, %zero : i64
     %end = llvm.getelementptr %buffer[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %terminator = arith.constant 0 : i8
     llvm.store %terminator, %end : i8, !llvm.ptr
-    %formatLengths = llvm.mlir.addressof @strict_statm_format : !llvm.ptr
-    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %scanned = llvm.call @sscanf(%buffer, %format, %pages) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     cf.br ^done
   ^done:
@@ -1345,9 +1366,8 @@
     %sizeSlot = llvm.mlir.addressof @strict_page_size : !llvm.ptr
     %sizeName = llvm.load %sizeSlot : !llvm.ptr -> i32
     %size = llvm.call @sysconf(%sizeName) : (i32) -> i64
-    %product = arith.muli %resident, %size : i64
-    %bytes = arith.uitofp %product : i64 to f64
-    return %bytes : f64
+    %bytes = arith.muli %resident, %size : i64
+    return %bytes : i64
   }
   llvm.mlir.global internal constant @strict_num_processors_var("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00NUMBER_OF_PROCESSORS\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal constant @strict_int_format("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%d\00") : !llvm.array<19 x i8>

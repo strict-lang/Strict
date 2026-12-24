@@ -1,0 +1,45 @@
+has logger
+constant seconds = 240
+constant source = "Compiler/Checks/Closed/Confined.strict"
+constant Kinds = ("read", "loop", "listen", "write", "delete", "tool", "memory")
+constant megabytes = 500
+Run Number
+	folder = "obj/output/ConfinedCheck" + 1000000.Random.Floor
+	Directory.Create(folder)
+	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source, seconds)
+	found = built.exitCode is 0 then Compare(folder) else "NotBuilt " + source + ": " + built.Output + built.error
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckConfined: a confined program writes no file, starts no program and gets no more memory than told")
+	0
+Compare(folder Text) Text slow
+	free = Try(folder, 0)
+	free is not "" then "NotFree: " + free else Try(folder, megabytes)
+Try(folder Text, limit Number) Text slow
+	program = Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true))
+	Text.Combine(Differ(Process.RunTools(program, Commands(folder, limit), seconds), limit), ", ")
+Commands(folder Text, limit Number) Texts slow
+	for Kinds
+		Command(folder, value, limit)
+Command(folder Text, kind Text, limit Number) Text slow
+	file = folder + "/" + kind + limit
+	if kind is in ("read", "delete")
+		File(file).Write("kept")
+	kind + " \"" + file + "\" " + limit
+Differ(ran List(ProcessResult), limit Number) Texts
+	CheckConfined.Differ(List(ProcessResult) + ProcessResult(0, "read done free\n", ""), 0).Length is 0
+	CheckConfined.Differ(List(ProcessResult) + ProcessResult(0, "read done free", ""), 1).Length is 1
+	for ran
+		if IsRight(Kinds(index), value, limit) is false
+			Kinds(index) + ": " + value.Output + value.error
+IsRight(kind Text, ran ProcessResult, limit Number) Boolean
+	CheckConfined.IsRight("tool", ProcessResult(0, "tool done confined", ""), 1) is false
+	CheckConfined.IsRight("tool", ProcessResult(0, "tool refused confined", ""), 1)
+	CheckConfined.IsRight("memory", ProcessResult(1, "", "Error: OutOfMemory"), 1)
+	CheckConfined.IsRight("write", ProcessResult(0, "write done free", ""), 0)
+	isDone = ran.exitCode is 0 and ran.Output.Trim is kind + " done " + (limit is 0 then "free" else "confined")
+	isDone is (limit is 0 or kind is in Permitted)
+Permitted Texts
+	"write" is not in CheckConfined.Permitted
+	Process.OperatingSystem is "Windows" then Kinds.Slice(0, 3) else Kinds.Slice(0, 2)
