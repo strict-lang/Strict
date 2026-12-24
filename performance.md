@@ -21,7 +21,7 @@
 - Keep Boolean, Character and Byte locals in integer registers when no writer can fail. Use a new NarrowFacts type, not TypeInference. By hand the scan kernel ran 1.4 times faster. Keep at 3% on Balance.exe 10 or Ben solve or 5% on the VM. A failure held in such a local must still end the method.
 - Compare a character with a one character literal as one number compare in Compiler/MlirValues/Equality.strict. The scan kernel fell from 26 to 8 ns by hand. Measure Solver and a cold Compiler check.
 - Append in place for dictionary(key) = dictionary(key) + value when dictionary and entry have one owner. At most 4.0% of Balance.exe 10 (CrowdGrid.Binned). A list held under two keys or by a local must still be copied.
-- Round + on 32 bit members like - (RoundCast.IsHeld for a variable whose stores are all single). VecBench ran 45% faster by hand, Starfall gains at most 1.5 to 4%. Try 32 bit registers only if RenderBench.exe 60 keeps 5% after it.
+- Keep 32 bit members in 32 bit registers instead of rounding each result (obj/speed/vec, variant s, 2.44 against 3.12 ms). Only if RenderBench.exe 60 keeps 5% after it.
 - Call VM methods that are not direct without an argument list (Frame.Call, Invocation, Accessor.Reach). They are 42.6% of the invokes and about 4% of VM time. Keep Frame from growing and time a VM loop after it.
 - Write a record that is built and copied again in one method into the dying record. At most 5.5% of Balance.exe 10 and 2.7% of Ben solve (Datum.Matches). Hand edit one method first.
 - Free a dead local at once only when its type can reach a block of 256 bytes or more. 1 to 5% of Balance.exe 10, not proven. Try it only after the record reuse. CheckMemory must pass unchanged.

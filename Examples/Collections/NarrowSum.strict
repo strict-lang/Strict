@@ -1,8 +1,16 @@
 has left Number with value.Bits is 32
 has right Number with value.Bits is 32
 constant firstUneven = 16777216
+constant finest = 10 ^ 12
 Total Number
 	NarrowSum(3, 4).Total is 7
 	NarrowSum(firstUneven, 1).Total - firstUneven is in (0, 1)
 	NarrowSum(firstUneven, 1).Total.Rounded(32) is firstUneven
 	left + right
+Scale(isLeft Boolean) Number
+	((NarrowSum(3, 4).Scale(false) - 0.4) * finest).Absolute < 1
+	NarrowSum(3, 4).Scale(true) is 12
+	mutable scale = 0.1
+	if isLeft
+		scale = left.Rounded(32)
+	scale * right.Rounded(32)

@@ -274,6 +274,10 @@ AiServer used STRICT_SERVER=0 and STRICT_BUILD_PROFILE=1 unless specified. Each 
 
 ## Native code generation, memory and collections
 
+### 2026-12-24
+
+- `+` on 32 bit members rounds like `-` (`RoundCast.IsSound`: no operand can hold an Error, so the compare and blend of `strict_single` are left out), `VecBench` (position + forward - backward, 1 million steps, release, 8 alternating pairs): `6.71 -> 2.96 ms`, same total.
+
 ### 2026-12-23
 
 - A stored 32-bit member calls `strict_gc_written_single` (inlined, nothing for a number), a reference member of a new object only counts (`strict_rc_written_in`) until an allocating call ages the object, and a default member that is a list of constants is built once per owner and member (`@ds` cache claim, `strict_list_pin` keeps in-place changes away). Stage 9 of the tree against the installed compiler of 20:08, plain builds, pinned to one core, alternating: trail probe (1,000,000 records with two 32-bit members, three lists and three default members in a ring of 8192) `9.53` (`6.72-10.35`) -> `6.86 s` (`5.53-8.96 s`, `-28%`), peak `290 -> 209 MB`, 5 rounds; leak pattern program `16.14` (`15.68-26.59`) -> `14.31 s` (`12.45-15.92 s`, `-11%`), peak `41 -> 47 MB`, 3 rounds. Same checksums, reference counts checked with 0 too low. `strict.exe` `21954560 -> 21982720` bytes (`+0.13%`), self-build module `175918966 -> 176088390` bytes (`+0.10%`).
