@@ -183,16 +183,15 @@ Statement(node Node, block CodeBlock) CodeBlock
 	if node.Kind is in (NodeKind.Return, NodeKind.Ignore)
 		return node.HasValue then Handle(node.children(0), block) else block.Nothing
 	Guard(node, block, values.TypeOf(node, block) is in ErrorTypes)
-Right(node Node, block CodeBlock, isConverted Boolean) CodeBlock
-	Plain.Right(IsError, CodeBlock.Empty, false).instructions is (InstructionEntry.LoadAnyError(0))
-	Plain.Right(IsError, Counted, true) is Plain.Compare(IsError, anyCall, Counted)
-	Plain.Right(IsError, Counted, false) is Plain.Compare(IsError, anyCall, Counted)
+Right(node Node, block CodeBlock) CodeBlock
+	Plain.Right(IsError, CodeBlock.Empty).instructions is (InstructionEntry.LoadAnyError(0))
+	Plain.Right(IsError, Counted) is Plain.Compare(IsError, anyCall, Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Then, (Own, Own)), CodeBlock.Empty)
 	Plain.IsFailing(Node(NodeKind.Binary, "+", (Own, Own)), CodeBlock.Empty.Declare("a", "List(Number)"))
 	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Is, (Own, Own)), ErrorScope.Numbered) is false
 	any = AnyError(node, block)
-	convert = isConverted and IsErrorComparison(node, block) is false
-	Compare(node, convert then ConversionCodegen(values).Operand(any, block) else any.children(1), block)
+	isError = IsErrorComparison(node, block)
+	Compare(node, isError then any.children(1) else ConversionCodegen(values).Operand(any, block), block)
 Keep(node Node, name Text, block CodeBlock) CodeBlock
 	Plain.Keep(Greeting, "kept", CodeBlock.Empty).instructions.Last.kind is InstructionType.StoreRegisterToVariable
 	Plain.CanFail(Own, CodeBlock.Empty.Declare("a", "Number")) is false

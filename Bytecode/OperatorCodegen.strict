@@ -28,6 +28,8 @@ constant Choose = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Key
 constant narrowing = Parser(Tokenizer("x is Error then x.Name else \"\"").Tokens).Parse
 constant mismatched = Parser(Tokenizer("Dictionary(A, B) is Dictionary(B, A)").Tokens).Parse
 constant listedIsOne = Node(NodeKind.Binary, Keyword.Is, (NoNode, One))
+constant nestedIs = Parser(Tokenizer("x is y").Tokens).Parse
+constant nesting = CodeBlock.Empty.Declare("x", "List(Numbers)").Declare("y", "Numbers")
 constant Paired = OperatorCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -67,7 +69,7 @@ Operation(node Node, block CodeBlock) CodeBlock
 	if IsComposite(node, block)
 		return Composite(node, block)
 	left = ErrorCodegen(values).Compare(node, node.children(0), block)
-	right = ErrorCodegen(values).Right(node, left, true)
+	right = ErrorCodegen(values).Right(node, left)
 	registers = (left.Result, right.Result, right.register)
 	collection = values.TypeOf(node.children(0), block)
 	result = right.Load(InstructionEntry.Joining(collection, OperatorType(node.text), registers))
@@ -267,6 +269,7 @@ Compare(node Node, block CodeBlock) CodeBlock
 		CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 3
 	Plain.Compare(NoNode, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Last.kind is InstructionType.Equal
 	Plain.Compare(Node(NodeKind.Identifier, "<"), CodeBlock.Empty.Declare("<", "Boolean")).instructions.Length is 3
+	Plain.Compare(nestedIs, nesting).instructions.Length is Plain.Operation(nestedIs, nesting).instructions.Length
 	isCompared = node.Kind is NodeKind.Binary and node.text is in (Keyword.Is, Keyword.IsNot, "<", ">")
 	isPlain = Decide(node, block) is "" and KindTests(values).IsRuntime(node, block) is false
 	isComparison = isCompared and isPlain and IsCustom(node, block) is false
@@ -274,7 +277,7 @@ Compare(node Node, block CodeBlock) CodeBlock
 	errors = ErrorCodegen(values)
 	left = errors.Compare(node, operand, block)
 	truth = InstructionEntry.LoadBoolean(left.register, true)
-	right = isComparison then errors.Right(node, left, false) else left.Load(truth)
+	right = isComparison then errors.Right(node, left) else left.Load(truth)
 	type = isComparison then OperatorType(node.text) else InstructionType.Equal
 	right.Add(InstructionEntry.Binary(type, (left.Result, right.Result)))
 OperatorType(operator Text) Number
