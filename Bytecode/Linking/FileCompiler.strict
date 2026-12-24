@@ -29,7 +29,6 @@ constant tabbed = ("Run", "	1", "	")
 constant Marked = "ByteOrderMarkIsNotAllowed: save the file as UTF-8 without BOM"
 constant Emptied = "SourceIsEmpty: the file has no code, is it being written?"
 constant Project = ", run strict in the project folder"
-constant Tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
 constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
@@ -136,10 +135,10 @@ Locate(path Text, type Text) Texts
 		return List(Text)
 	isNested = normalized.StartsWith("./") is false or normalized.IndexOf("/../") >= 0
 	found = isNested then "" else Repositories(".").Download(type)
-	files = found is "" then noTexts else SourceFiles(".").Folder(found)
+	files = found is "" or Discovery.IsApart(found) then noTexts else SourceFiles(".").Folder(found)
 	if type is in ResolveCheck.TypeNames(files)
 		return files
-	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), typeNotFound + type + Tips))
+	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), typeNotFound + type + Discovery.Hint(found)))
 	List(Text)
 Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")

@@ -8,6 +8,29 @@ constant Holder = MemberEntry("libraryBuilder", "Strict/Runtime/LibraryBuilder",
 constant Built = MethodEntry(Building, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 constant Library = TypeEntry("Strict/Compiler/NativeLibrary", List(MemberEntry) + Holder, List(MethodEntry) + Built)
 constant builders = MissingNatives(List(TypeEntry) + Builder, "Runtime/Foreign.strict", ".")
+constant raisedNames = ("Error", "Name", "Stacktrace", "List(Stacktrace)")
+constant strictPrefix = "Strict/"
+constant errorSource = "/Error.strict"
+constant raising = TypeEntry("Error", List(MemberEntry) + Holder, List(MethodEntry) + Built)
+Complete List(TypeEntry) native
+	MissingNatives(List(TypeEntry) + Foreign.Adder, "Runtime/Foreign.strict", ".").Complete is (Foreign.Adder)
+	builders.Complete.Length is 5 and builders.Complete(1).Name is "Strict/Error"
+	for types
+		if IsUnsourced(value)
+			raised = Execute.Load(FileCompiler.Normalize(TypeSource.Root + errorSource), root, false)
+			return NativeFolder.Merge(Stubbed, Qualify(raised))
+	types
+Qualify(loaded List(TypeEntry)) List(TypeEntry)
+	builders.Qualify((raising, Builder)).First.Name is "Strict/Error"
+	builders.Qualify(List(TypeEntry) + raising).First.methods.Length is 0
+	builders.Qualify((Builder, raising)).Length is 1
+	builders.Qualify(
+		List(TypeEntry) + TypeEntry("Strict/Name", List(MemberEntry), List(MethodEntry))
+	).Length is 1
+	for loaded
+		short = value.Name.StartsWith(strictPrefix) then value.Name.Substring(strictPrefix.Length) else value.Name
+		if short is in raisedNames
+			TypeEntry(strictPrefix + short, value.members, List(MethodEntry))
 Stubbed List(TypeEntry) slow
 	builders.Stubbed.First.methods.First.instructions.Length > 0
 	builders.Stubbed.First.Name is Builder.Name
@@ -23,7 +46,7 @@ IsUnsourced(type TypeEntry) Boolean slow
 Stub(type TypeEntry) TypeEntry
 	builders.Stub(Builder).methods.Length is 1
 	builders.Stub(Builder).methods.First.instructions(1).texts.First is "Strict/Error"
-	errors = ResolveCheck.Inference(List(Text) + FileCompiler.Normalize(TypeSource.Root + "/Error.strict"))
+	errors = ResolveCheck.Inference(List(Text) + FileCompiler.Normalize(TypeSource.Root + errorSource))
 	stubs = TypeCodegen(type.Name, Lines(type), errors, List(Text)).Entry.methods
 	mutable methods = List(MethodEntry)
 	mutable used = 0

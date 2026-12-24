@@ -1,0 +1,37 @@
+has projects Texts
+constant anyStrict = "/Any.strict"
+constant repoFolder = "obj/output/Discovered"
+constant isPrepared = Directory.Create(repoFolder + "/Repo/.git") is not Error
+constant shipped = "../Strict"
+constant tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
+constant alone = " This strict.exe has no Strict folder, projects like DeltaEngine need the one inside the Strict folder."
+constant apart = ", projects can only be used from the same drive, move one of them"
+All Texts slow
+	shipped is in Discovery.All
+	near = TypeFolders.None.Siblings
+	near + Discovery(near).Further(Here.above)
+Here Beside slow
+	Discovery.Here.above is ".."
+	Beside.From(Directory.Current, TypeSource.Absolute(TypeSource.Root))
+Further(above Text) Texts slow
+	isPrepared and Discovery(List(Text)).Further(repoFolder) is List(Text) + (repoFolder + "/Repo")
+	Discovery(List(Text) + shipped).Further(repoFolder).Length is 0 and Discovery(List(Text)).Further("..").Length is 0
+	Based.Length > 0 or above is ".." then List(Text) else TypeFolders.None.Siblings(above)
+Hint(found Text) Text slow
+	Discovery(List(Text)).Hint("") is tips
+	Discovery(List(Text)).Hint("0:/DeltaEngine/Maps") is " is in 0:/DeltaEngine/Maps" + apart
+	if IsApart(found)
+		return " is in " + found + apart
+	Directory.Exists(TypeSource.Root + "/Math") then tips else tips + alone
+IsApart(found Text) Boolean
+	Discovery(List(Text)).IsApart("0:/DeltaEngine/Maps") and Discovery(List(Text)).IsApart("./Maps") is false
+	found.IndexOf(":") is 1 and found(0).Upper is not Directory.Current(0).Upper
+Based Texts slow
+	Discovery((shipped, repoFolder)).Based is (shipped) and Discovery(List(Text) + repoFolder).Based.Length is 0
+	Discovery((".", shipped)).Based is (shipped)
+	running = Here.above + "/" + Path(TypeSource.Absolute(TypeSource.Root)).FileName.text
+	if running is in projects
+		return List(Text) + running
+	for projects
+		if File(value + anyStrict).Exists
+			value

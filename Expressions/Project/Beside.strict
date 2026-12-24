@@ -1,0 +1,73 @@
+has above Text
+constant Near = Beside("..")
+constant far = Beside("../../far")
+constant hud = "../../far/DeltaEngine/Games/Hud.strict"
+constant kata = "../Ben/Asking/Kata.strict"
+constant up = ".."
+constant Elsewhere = Path(Path(Directory.Current).PathOnly.text).PathOnly.text
+Of(files Texts) Beside
+	Beside.Of(("./Any.strict", "../Strict/Any.strict")) is Near and Beside.Of(List(Text)) is Near
+	Beside.Of(List(Text) + (Elsewhere + "/Strict/Any.strict")).above is "../.."
+	for files
+		if value.EndsWith("/Any.strict") and value.StartsWith(".") is false
+			return From(Directory.Current, Path(value).PathOnly.text)
+	Near
+From(current Text, strict Text) Beside
+	Beside.From("C:/a/DeltaEngine", "C:/a/Strict") is Near and Beside.From("c:\\A\\Ben", "C:/a/Strict") is Near
+	Beside.From("C:/a/b/Luke", "C:/a/far/Strict") is far and Beside.From("/a/b/Luke", "/a/far/Strict") is far
+	Beside.From("C:/a/far/Strict/obj/x", "C:/a/far/Strict").above is "../../.."
+	Beside.From("C:/a/Luke", "C:/a/far/Strict").above is "../far"
+	Beside.From("D:/Luke", "C:/a/Strict") is Near and Beside.From("C:/a/Luke", ".") is Near
+	Beside.From("C:/a", "C:/a/Strict") is Near and Beside.From("/a/B", "/a/b/Strict").above is "../b"
+	here = current.Replace("\\", "/").Split("/")
+	home = strict.Replace("\\", "/").Split("/")
+	shared = Match(here, home.Slice(0, home.Length - 1), current.IndexOf(":") is 1)
+	if shared is 0 or shared is here.Length
+		return Near
+	Beside(Text.Combine(Ups(here.Length - shared) + home.Slice(shared, home.Length - 1 - shared), "/"))
+Match(here Texts, home Texts, isLoose Boolean) Number
+	Near.Match(("C:", "a", "b"), ("C:", "a", "c"), true) is 2 and Near.Match(("C:", "a"), ("C:", "a", "c"), true) is 2
+	Near.Match(("C:", "A"), ("c:", "a"), true) is 2 and Near.Match(("", "A"), ("", "a"), false) is 1
+	Near.Match(("D:", "a"), ("C:", "a"), true) is 0
+	for here
+		if index >= home.Length or value is not home(index) and (isLoose and value.Lower is home(index).Lower) is false
+			return index
+	here.Length
+Ups(count Number) Texts
+	Near.Ups(2) is (up, up) and Near.Ups(0).Length is 0
+	for count
+		up
+Project(path Text) Text
+	Near.Project(kata) is "../Ben" and Near.Project("./Core/Kata.strict") is "" and Near.Project("./" + kata) is "../Ben"
+	far.Project(hud) is "../../far/DeltaEngine" and far.Project(kata) is "../Ben"
+	far.Project("../../far") is "" and Near.Project(up) is "" and Near.Project("C:/s/A.strict") is ""
+	Beside("../far").Project("../far/DeltaEngine/A.strict") is "../far/DeltaEngine"
+	far.Project("../../far/DeltaEngine") is "../../far/DeltaEngine" and far.Project("..\\Ben\\A.strict") is "../Ben"
+	slashed = path.Replace("\\", "/")
+	plain = slashed.StartsWith("./") then slashed.Substring(2) else slashed
+	parent = plain.StartsWith(above + "/") then above else up
+	if plain.StartsWith(parent + "/") is false
+		return ""
+	first = plain.Substring(parent.Length + 1).Split("/").First
+	first is "" or first is up then "" else parent + "/" + first
+Inside(path Text) Text
+	Near.Inside(kata) is "Asking/Kata.strict" and far.Inside(hud) is "Games/Hud.strict"
+	Near.Inside("./Core/Kata.strict") is "" and far.Inside("../../far/DeltaEngine") is ""
+	project = Project(path)
+	plain = path.Replace("\\", "/")
+	start = plain.IndexOf(project) + project.Length + 1
+	project is "" or start >= plain.Length then "" else plain.Substring(start)
+Spell(path Text) Text
+	far.Spell(hud) is "../DeltaEngine/Games/Hud.strict" and far.Spell(kata) is kata
+	Near.Spell(kata) is kata and far.Spell("./Core/Kata.strict") is "./Core/Kata.strict"
+	project = Project(path)
+	project.StartsWith(above + "/") then up + project.Substring(above.Length) + "/" + Inside(path) else path
+Resolve(source Text) Text
+	far.Resolve("../DeltaEngine/Games/Hud.strict") is hud and Near.Resolve(kata) is kata
+	far.Resolve("./Core/Kata.strict") is "./Core/Kata.strict"
+	source.StartsWith(up + "/") then above + source.Substring(2) else source
+IsProject(folder Text) Boolean
+	Near.IsProject("../DeltaEngine") and Near.IsProject(up) and Near.IsProject("../DeltaEngine/Games") is false
+	far.IsProject("../../far/DeltaEngine") and far.IsProject("../../far") and far.IsProject("./Games") is false
+	far.IsProject("../../far/DeltaEngine/Games") is false
+	folder.StartsWith(up) and Project(folder) is in ("", folder)

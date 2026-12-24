@@ -33,11 +33,8 @@ Widened TypeFolders slow
 	TypeFolders.Local(".").Widened.folders.Length >= TypeFolders.Local(".").locals.Length
 	if File("Any.strict").Exists
 		return TypeFolders(locals, locals, internals)
-	parents = Siblings
-	mutable based = List(Mutable(Text))
-	for parents
-		if File(value + anyStrict).Exists
-			based.Add(value)
+	parents = Discovery.All
+	based = Discovery(parents).Based
 	first = based.Length is 0 then parents else based
 	TypeFolders(locals, first.Length is 0 then locals else IndexFolders(first, locals), internals, parents - first)
 Siblings(parent = "..") Texts slow
@@ -51,11 +48,12 @@ Siblings(parent = "..") Texts slow
 			parent + "/" + project
 Projects(sources Texts) Texts slow
 	TypeFolders.None.Projects(("../DeltaEngine/Content/Catalog.strict", "./A.strict")).First is "../DeltaEngine"
+	beside = Discovery.Here
 	mutable priority = List(Mutable(Text))
 	for sources
-		part = value.StartsWith(parentPrefix) then value.Split("/") else List(Text)
 		own = value.StartsWith("./") and File("." + anyStrict).Exists is false then "." else ""
-		project = part.Length > 2 then parentPrefix + part(1) else own
+		sibling = beside.Project(value)
+		project = sibling is "" then own else sibling
 		if project is not "" and project is not in priority and File(project + anyStrict).Exists is false
 			priority.Add(project)
 	priority

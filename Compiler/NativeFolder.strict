@@ -35,7 +35,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	types = SameNames(linked, isCollected then "" else path).Unique
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	mutable profile = BuildProfile
-	inlined = profile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length), memory.inlined)
+	inlined = profile.Inline(Order(MissingNatives(types, path, root).Complete, paths.Length), memory.inlined)
 	Phases.Report("Frontend done", started)
 	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files", started)
 	EmitModule(

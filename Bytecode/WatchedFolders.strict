@@ -29,7 +29,7 @@ Listing(folder Text) Texts slow
 Siblings Texts slow
 	"../Strict/Math/Size.strict" is not in Own.Siblings
 	mutable files = List(Mutable(Text))
-	for TypeFolders.None.Siblings
+	for Discovery.All
 		files = files + (File(value + anyStrict).Exists then List(Text) else Track(value))
 	files
 Mark Text slow

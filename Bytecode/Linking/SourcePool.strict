@@ -3,24 +3,27 @@ has IsShared = false
 has known = Dictionary(Text, Boolean)
 has grouped = Dictionary(Text, Text)
 has near = Dictionary(Text, Text)
+has beside = Beside.Near
 constant Empty = SourcePool
 constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
 constant Sample = Empty.For(sampleFiles)
 constant games = "Games"
-constant outside = "../"
 constant Owned = Empty.For(("./Games/A/Levels.strict", "./Core/Level.strict", "./Games/A/Battle.strict", "./Games/A/Typefaces.strict", "../D/Games/B/Images.strict", "./Core/Image.strict"))
+constant far = SourcePool(0, beside = Beside("../../far"))
 constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Maps/Levels.strict")
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
 	Sample.count is 3 and Sample.IsShared is false
 	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).IsShared
+	Empty.For(List(Text) + (Beside.Elsewhere + "/Strict/Any.strict")).beside.above is "../.."
 	if count is files.Length
 		return value
+	placed = SourcePool(value, beside = Beside.Of(files))
 	names = Mentions.Names(files)
 	marked = Mentions.MarkNames(names)
-	nearby = Nearby(files, marked)
+	nearby = placed.Nearby(files, marked)
 	isShared = nearby.Length > 0 or names.Unique.Length < names.Length
-	SourcePool(files.Length, isShared, marked, Build(files, marked), nearby)
+	SourcePool(files.Length, isShared, marked, placed.Build(files, marked), nearby, placed.beside)
 Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
 	Empty.Build(sampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
 	Empty.Build(List(Text) + "./Numbers.strict", Dictionary(Text, Boolean)).Length is 0
@@ -61,17 +64,18 @@ IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), files = List(
 IsInGame(path Text) Boolean
 	Empty.IsInGame("./Games/A/Level.strict") and Empty.IsInGame("../D/Games/A/Ui/Level.strict")
 	(Empty.IsInGame("./Games/Level.strict") or Empty.IsInGame("./Math/Games/A/Level.strict")) is false
-	parts = path.Split("/")
-	parts.Length > 3 and (parts(1) is games or parts.Length > 4 and parts(0) is ".." and parts(2) is games)
+	far.IsInGame("../../far/D/Games/A/Ui/Level.strict") and far.IsInGame("../../far/D/Games/Level.strict") is false
+	inside = beside.Inside(path)
+	parts = (inside is "" then path else "./" + inside).Split("/")
+	parts.Length > 3 and parts(1) is games
 HasSingular(files Texts, place Text, singular Text) Boolean
 	Empty.HasSingular(levels, levels.Last, "Level")
 	Empty.HasSingular(levels, "C:/Strict/Runtime/Core/Peers.strict", "Peer") is false
-	parts = FileCompiler.Normalize(place).Split("/")
-	if parts.Length < 3 or parts.First is not ".."
+	project = beside.Project(FileCompiler.Normalize(place))
+	if project is ""
 		return false
-	project = outside + parts(1) + "/"
 	for files
-		if TypeFolders.FileType(value) is singular and FileCompiler.Normalize(value).StartsWith(project)
+		if TypeFolders.FileType(value) is singular and FileCompiler.Normalize(value).StartsWith(project + "/")
 			return true
 	false
 Unmatch(mentioned Texts, searched Texts) Texts
@@ -82,8 +86,10 @@ Unmatch(mentioned Texts, searched Texts) Texts
 Home(path Text) Text
 	Empty.Home("./Games/A/Ui/Menu.strict") is "./Games/A" and Empty.Home("./Math/Size.strict") is "./Math"
 	Empty.Home("../D/Games/B/Images.strict") is "../D/Games/B" and Empty.Home("./Games/Menu.strict") is "./Games"
+	far.Home("../../far/D/Games/B/Images.strict") is "../../far/D/Games/B"
 	place = FileCompiler.Normalize(path)
-	depth = place.StartsWith(outside) then 4 else 3
+	project = beside.Project(place)
+	depth = project is "" then 3 else project.Split("/").Length + 2
 	IsInGame(place) then Text.Combine(place.Split("/").Slice(0, depth), "/") else Path(place).PathOnly.text
 Matches(names Texts, source = "", folders = List(Text)) Texts
 	Sample.Matches(("Vector2s", "Missing")) is ("./Math/Vector2.strict")

@@ -1,0 +1,43 @@
+has logger
+constant serverVariable = "STRICT_SERVER"
+constant viewer = FarProject.Far.First
+constant viewing = "App/Viewing.strict"
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant edited = "\tlogger.Log(\"\" + (Camera3D.Above.Focal * 100).Floor)"
+Run Number
+	home = Directory.Current
+	served = Process.Variable(serverVariable)
+	isNear = Directory.Exists("../DeltaEngine/.git")
+	project = FarProject(Directory.Temporary + "/OutsideChecks_" + Process.Id)
+	inside = FarProject(home + "/obj/output/OutsideChecks_" + Process.Id)
+	programs = FarProject.Own + (isNear then FarProject.Far else List(Texts))
+	Process.ChangeVariable(serverVariable, "0")
+	problem = Try(project, programs) + (isNear then Try(inside, programs.Slice(2, 2)) + Serve(project) else "")
+	Process.ChangeVariable(serverVariable, served)
+	Directory.Change(home)
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/Outside/CheckOutside.strict repeats it")
+	Directory.Delete(project.folder)
+	Directory.Delete(inside.folder)
+	logger.Log("CheckOutside passed: " + programs.Length + " programs of a project without Strict beside it")
+	0
+Try(project FarProject, programs List(Texts)) Text slow
+	mutable problem = ""
+	for programs
+		project.Write(value)
+		Directory.Change(project.folder)
+		file = "App/" + value.First + ".strict"
+		code = value(2) to Number
+		if problem is ""
+			problem = Ask("run " + file, code, value(1)) + Ask(file, code, value(1))
+	problem
+Serve(project FarProject) Text slow
+	Directory.Change(project.folder)
+	tested = Ask("test App/Starter.strict unit", 0, "All tests passed")
+	web = Ask("build " + viewing + " web", 0, "Viewing.html built")
+	Process.ChangeVariable(serverVariable, "")
+	first = Ask(viewing, 0, viewer(1))
+	File(project.Source(viewer.First)).Write(viewer.Slice(3, 2) + edited)
+	tested + web + first + Ask(viewing, 0, "241")
+Ask(command Text, code Number, part Text) Text slow
+	CheckPaths.Expect(tool, command, code, part)

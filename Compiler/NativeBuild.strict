@@ -91,7 +91,7 @@ Emit(base Text, root Text) Text
 	Phases.Report("GPU preparation", before)
 	cached = module.memory.Kept(module.Cached)
 	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
-	isShipped then ShortPaths(ready, TypeSource.Root).Shorten else ready
+	isShipped then ShortPaths(ready, TypeSource.Root).Ship(Discovery.Here.above) else ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
 	built = Compile(path, root, true, isCounting, sources, emission)
 	if built is not Error
@@ -245,7 +245,8 @@ CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	if Target is not Platform.Windows or isCounting or isCrossing is false
 		return
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
-	File(base + ".linux.mlir").Write(Mlir(ShortPaths(program, TypeSource.Root).Shorten, files, Platform.Linux))
+	shipped = ShortPaths(program, TypeSource.Root).Ship(Discovery.Here.above)
+	File(base + ".linux.mlir").Write(Mlir(shipped, files, Platform.Linux))
 	crossed = LinuxBuild(tools).Build(base)
 	logger.Log(crossed)
 	if crossed.StartsWith(builtText) is false

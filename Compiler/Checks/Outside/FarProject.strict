@@ -1,0 +1,26 @@
+has folder Text
+constant start = ("has logger", "Run")
+constant logged = "\tlogger.Log(\"\" + "
+constant focal = "(Camera3D.Above.Focal * 1000).Floor"
+constant handle = "GameApplication.Closed.handle"
+constant starting = ("Start(app GameApplication) Number", "\tStart(GameApplication.Closed) is 250", "\tapp.handle + Camera3D.Above.far")
+constant Own = (
+	(("Maths", "2", "0") + start) + (logged + "(Vector3(1, 2, 3).X + Degrees(0).Cos))"),
+	(("Parsing", "2", "0") + start) + (logged + "Json(\"[1, 2]\").Values.Length)")
+)
+constant Far = (
+	(("Viewing", "2414", "0") + start) + (logged + focal + ")"),
+	(("Reverse", "2414", "0") + start) + (logged + "(" + handle + " + " + focal + "))"),
+	(("Mixed", "2425", "0") + start) + (logged + "(" + focal + " + Doubled(4).Twice + Vector3(3, 2, 1).X))"),
+	(("Stating", "WindowNotOpen", "1") + start) + "\tGpu.State(0, 0)",
+	(("Starter", "250", "0") + start) + (logged + "Start(GameApplication.Closed))") + starting
+)
+Write(program Texts) slow
+	Directory.Create(folder + "/.git")
+	Directory.Create(folder + "/App")
+	Directory.Create(folder + "/Lib")
+	File(folder + "/Lib/Doubled.strict").Write(("has number", "Twice Number", "\tDoubled(4).Twice is 8", "\tnumber * 2"))
+	File(Source(program.First)).Write(program.Slice(3, program.Length - 3))
+Source(name Text) Text
+	FarProject("C:/Outside").Source("Viewing") is "C:/Outside/App/Viewing.strict"
+	folder + "/App/" + name + ".strict"

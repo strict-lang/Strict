@@ -5,6 +5,11 @@ constant placed = start + "wA_B_0(\"A.B\\00C:/s/A.strict\\001\\00\") : !llvm.arr
 constant short = placed.Replace("C:/s/", "").Replace("22", "17")
 constant Sample = ShortPaths(placed + "  b \"C:/s/c\"\n" + placed, "C:/s")
 constant twice = start + "sA_0(\"C:/s/A C:/s/B\") : !llvm.array<13 x i8>\n"
+Ship(above Text) Text
+	Sample.Ship("..") is Sample.Shorten
+	constant outside = placed.Replace("C:/s/A", "../../s/D/A").Replace("22", "27")
+	ShortPaths(outside, "C:/s").Ship("../../s") is short.Replace("A.strict", "D/A.strict").Replace("17", "19")
+	above is ".." then Shorten else ShortPaths(Shorten, above).Shorten
 Shorten Text
 	Sample.Shorten is short + "  b \"C:/s/c\"\n" + short
 	ShortPaths(twice, "C:/s").Shorten is twice.Replace("C:/s/", "").Replace("13", "3")

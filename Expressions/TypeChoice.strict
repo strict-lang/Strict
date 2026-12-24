@@ -18,8 +18,8 @@ constant catalogs = ("../DeltaEngine/Content/Catalog.strict", "../Strict/Example
 constant worldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
 constant waves = ("../DeltaEngine/Games/A/Ui/Wave.strict", "../DeltaEngine/Games/B/Wave.strict")
 constant ranges = ("./Range.strict", "./Examples/Worlds/Starfall/Range.strict")
+constant distant = ("../../DeltaEngine/Core/Kata.strict", "../../Ben/Asking/Kata.strict")
 constant strictExtension = ".strict"
-constant parent = "../"
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
@@ -101,8 +101,9 @@ Own(candidates Texts, source = "") Texts
 	Plain.Own(Siblings, "C:/Other/Probe.strict").Length is 0
 	Choosing.Chosen(menus, "../DeltaEngine/Games/Hud.strict") is (menus.Last)
 	TypeChoice(Choosing.lines, List(Text) + "./Any.strict").Chosen(menus, "../DeltaEngine/Games/Hud.strict") is menus
-	parts = source.Replace("\\", "/").Replace("./" + parent, parent).Split("/")
-	repo = parts.Length > 2 and parts(0) is ".." then parent + parts(1) + "/" else ""
+	TypeChoice(Based.lines, List(Text) + (Beside.Elsewhere + "/Strict/Any.strict")).Own(distant, distant.First).Length is 1
+	project = IsSibling(source) then Beside.Of(base).Project(source) else ""
+	repo = project is "" then "" else project + "/"
 	if repo is "" and IsSibling(source)
 		return List(Text)
 	for candidates

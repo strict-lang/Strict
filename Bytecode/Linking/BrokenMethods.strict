@@ -138,7 +138,9 @@ MissingIssue(lines Texts, type Text) Text slow
 			line = index + 1
 	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
 	projectNote = typeNotFound + type + " used in " + path + " is in " + above + FileCompiler.Project
-	detail = above is "" then typeNotFound + type + FileCompiler.Tips else projectNote
+	clones = Repositories(".")
+	hint = Discovery(List(Text)).Hint(above is "" then clones.InPlace(clones.Clones, type) else "")
+	detail = above is "" then typeNotFound + type + hint else projectNote
 	ResolveCheck.Locate(path, line > 0 then line else FileCompiler.LineOf(lines, type), detail)
 CleanTyped(lines Texts) Texts slow
 	mutable current = lines

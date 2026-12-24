@@ -194,9 +194,10 @@ Package(name Text, file = "") Text
 Homes(file Text) Texts
 	SourceFiles("C:/Strict").Homes("C:/Strict/Math/Size.strict") is ("C:/Strict", ".", "..")
 	SourceFiles("C:/Strict").Homes("../Ben/Asking/Kata.strict") is ("../Ben", ".", "C:/Strict", "..")
-	parts = file.Split("/")
-	own = file.StartsWith(root + "/") then root else (parts.First is ".." then "../" + parts(1) else ".")
-	(own, ".", root, "..").Unique
+	beside = Discovery.Here
+	sibling = beside.Project(file)
+	own = file.StartsWith(root + "/") then root else (sibling is "" then "." else sibling)
+	(own, ".", root, "..", beside.above).Unique
 PackageWith(type Text, projects Text) Text
 	SourceFiles("C:/Missing").PackageWith("Adder", ".") is "./Examples/NativeAdd"
 	for Directory.Directories(projects)
