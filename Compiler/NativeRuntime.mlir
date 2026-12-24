@@ -2231,11 +2231,15 @@
     return
   }
   // a Numbers argument of C is the list itself (strict.h reads it where it is): its doubles or packed data only have to
-  // be on the host, Float8 and quantized lists (formats 8 and below, no reader in strict.h) are unpacked to doubles
+  // be on the host, Float8 and quantized lists (formats 8 and below, no reader in strict.h), doubles the GPU still
+  // holds (64) and pairs (128) become doubles in its items
   func.func private @strict_list_ready(%list: f64) -> f64 {
     %packed = func.call @strict_list_packed(%list) : (f64) -> i64
     %quantized = arith.constant 8 : i64
-    %doubles = arith.cmpi ule, %packed, %quantized : i64
+    %widest = arith.constant 64 : i64
+    %isBelow = arith.cmpi ule, %packed, %quantized : i64
+    %isAbove = arith.cmpi uge, %packed, %widest : i64
+    %doubles = arith.ori %isBelow, %isAbove : i1
     cf.cond_br %doubles, ^items, ^data
   ^items:
     %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
@@ -17043,7 +17047,10 @@
   ^packedCopy:
     %srcByteOff = arith.muli %from, %elemBytes : i64
     %copyDataBytes = arith.muli %take, %elemBytes : i64
-    %srcDevice = func.call @strict_gpu_device(%list) : (f64) -> i64
+    // threads of the pool slice the host data, two of them got the same GPU block from strict_gpu_obtain
+    %inJob = func.call @strict_rc_busy() : () -> i1
+    %ownDevice = func.call @strict_gpu_device(%list) : (f64) -> i64
+    %srcDevice = arith.select %inJob, %zero, %ownDevice : i64
     %isOnGpu = arith.cmpi ne, %srcDevice, %zero : i64
     cf.cond_br %isOnGpu, ^packedGpu, ^packedHost
   ^packedGpu:
@@ -17376,6 +17383,10 @@
     %none = arith.constant 0 : i64
     %zero = arith.constant 0.0 : f64
     %floats = arith.constant 32 : i64
+    // threads of the pool join the host data, the GPU blocks and its stream belong to one thread
+    %inJob = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %inJob, ^host, ^alone
+  ^alone:
     %webJoined = func.call @strict_gpu_web_joined(%left, %right) : (f64, f64) -> f64
     %isWebJoined = arith.cmpf une, %webJoined, %zero : f64
     cf.cond_br %isWebJoined, ^done(%webJoined : f64), ^native
@@ -27572,11 +27583,16 @@
   ^device:
     %none = arith.constant 0 : i64
     // the low byte is the result format, a loop reading a member with value.Bits is 32 (MlirDoubles.Format 32) runs
-    // the 32 bit kernel, the rest the log2 of its work per element (MlirCost.Shift) for the GPU minimum
+    // the 32 bit kernel, the next byte the log2 of its work per element (MlirCost.Shift) for the GPU minimum, 65536 tells
+    // that the kernel also writes 16 or 32 bit results when all its lists are doubles
     %formatMask = arith.constant 255 : i64
     %eightShift = arith.constant 8 : i64
     %format = arith.andi %packedFormat, %formatMask : i64
-    %workShift = arith.shrui %packedFormat, %eightShift : i64
+    %shiftedFormat = arith.shrui %packedFormat, %eightShift : i64
+    %workShift = arith.andi %shiftedFormat, %formatMask : i64
+    %narrowFlag = arith.constant 65536 : i64
+    %narrowBit = arith.andi %packedFormat, %narrowFlag : i64
+    %writesNarrow = arith.cmpi eq, %narrowBit, %narrowFlag : i64
     %singleFormat = arith.constant 32 : i64
     %isSingleFormat = arith.cmpi eq, %format, %singleFormat : i64
     %packed = arith.select %isSingleFormat, %none, %format : i64
@@ -27797,7 +27813,8 @@
     // when one is free and stay on the GPU once the check passed (the next GPU loop reads them there, the CPU downloads them when it reads)
     %narrowed = llvm.load %narrowSlot : !llvm.ptr -> i64
     %narrowFound = arith.cmpi ne, %narrowed, %none : i64
-    %narrowSingle = arith.ori %narrowFound, %isSingleFormat : i1
+    %narrowWanted = arith.ori %narrowFound, %isSingleFormat : i1
+    %narrowSingle = arith.ori %narrowWanted, %writesNarrow : i1
     func.call @strict_gpu_singles(%ptx, %narrowSingle, %values, %valueCount, %mask, %rows, %slots) : (!llvm.ptr, i1, !llvm.ptr, i64, i64, i64, !llvm.ptr) -> ()
     func.call @strict_gpu_exacts(%values, %valueCount, %mask, %slots, %slotIndex) : (!llvm.ptr, i64, i64, !llvm.ptr, i64) -> ()
     // a kernel with an exact copy (MlirGuards) runs it when its guarded numbers are whole and its guarded lists 32 or 16 bit
@@ -33755,7 +33772,11 @@
     %some = arith.cmpi sgt, %count, %none : i64
     %isGroup = arith.cmpf oeq, %size, %quarterKilo : f64
     %sized = arith.andi %whole, %isGroup : i1
-    %fits = arith.andi %sized, %some : i1
+    %filled = arith.andi %sized, %some : i1
+    %inJob = func.call @strict_rc_busy() : () -> i1
+    %true = arith.constant true
+    %isAlone = arith.xori %inJob, %true : i1
+    %fits = arith.andi %filled, %isAlone : i1
     %name = llvm.mlir.addressof @strict_gpu_hadamard_name : !llvm.ptr
     %slot = llvm.mlir.addressof @strict_gpu_hadamard_slot : !llvm.ptr
     cf.cond_br %fits, ^web, ^unable
@@ -33855,7 +33876,11 @@
     %some = arith.cmpi sgt, %count, %none : i64
     %isGroup = arith.cmpf oeq, %size, %quarterKilo : f64
     %sized = arith.andi %whole, %isGroup : i1
-    %fits = arith.andi %sized, %some : i1
+    %filled = arith.andi %sized, %some : i1
+    %inJob = func.call @strict_rc_busy() : () -> i1
+    %true = arith.constant true
+    %isAlone = arith.xori %inJob, %true : i1
+    %fits = arith.andi %filled, %isAlone : i1
     %name = llvm.mlir.addressof @strict_gpu_situ_hadamard_name : !llvm.ptr
     %slot = llvm.mlir.addressof @strict_gpu_situ_hadamard_slot : !llvm.ptr
     cf.cond_br %fits, ^resident, ^unable
@@ -34049,7 +34074,7 @@
     %big = arith.constant 128 : i64
     %bigMask = arith.constant 127 : i64
     %largestCount = arith.constant 2147483648 : i64
-    %packedFormat = arith.constant 1041 : i64
+    %packedFormat = arith.constant 66577 : i64
     %combinedLength = func.call @strict_list_length(%combined) : (f64) -> f64
     %combinedCount = arith.fptosi %combinedLength : f64 to i64
     %part = arith.divsi %combinedCount, %three : i64
@@ -34177,7 +34202,7 @@
     %narrowest = arith.constant 1280 : i64
     %blockMask = arith.constant 255 : i64
     %widest = arith.constant 8192 : i64
-    %packedFormat = arith.constant 1041 : i64
+    %packedFormat = arith.constant 66577 : i64
     %inputLength = func.call @strict_list_length(%input) : (f64) -> f64
     %count = arith.fptosi %inputLength : f64 to i64
     %weightsLength = func.call @strict_list_length(%weights) : (f64) -> f64

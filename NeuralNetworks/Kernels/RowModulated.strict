@@ -28,5 +28,6 @@ Fill(count Number, number Number) Numbers
 		number
 GpuCheck Number slow
 	Wide.Modulated.Last.IsNearlyEqual(3.5)
+	RowModulated(Wide, input = Fill(344064, 1), starts = Fill(64, 3)).Modulated.Last.IsNearlyEqual(3.5)
 	Plain.Modulated.Last.IsNearlyEqual(2)
 	2

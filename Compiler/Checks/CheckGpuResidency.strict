@@ -3,7 +3,7 @@ constant downloads = "STRICT_GPU_DOWNLOADS=1"
 constant Unset = List(Text) + "STRICT_GPU="
 constant byteCount = 20000
 constant byteMod = 200
-constant resWantsA = ("folded 4096 2.5", "summed 2048 5", "mixed 4000 2.5", "read 1000 1.375", "joined 3073 8", "averaged 4194304 2", "packed 2536 2, written 20000", "swapped 8 1.625 1")
+constant resWantsA = ("folded 4096 2.5", "summed 2048 5", "mixed 4000 2.5", "read 1000 1.375", "joined 3073 8", "averaged 4194304 2", "packed 2536 2, written 20000", "swapped 8 1.625 1", "picked 3000 4 3")
 constant resWantsB = ("Strict GPU download of 4096 numbers", "Strict GPU download of 1000 numbers in 64 bits")
 constant resBansA = ("Strict GPU download of 16384 numbers", "Strict GPU download of 8192 numbers")
 constant resBansB = ("Strict GPU download of 16000 numbers", "Strict GPU download of 12288 numbers", "Strict GPU download of 6144 numbers")
@@ -23,10 +23,19 @@ constant resF1 = "\tlogger.Log(\"joined \" + joined.Length + \" \" + joined(3072
 constant resF2 = "\tlogger.Log(\"averaged \" + averaged.Length + \" \" + averaged(8))\n\tlet packed = Folded(Mixed(Codes(24576), Table(24576)) + mixed)"
 constant resG1 = "\tlogger.Log(\"packed \" + packed.Length + \" \" + packed(1536) + \", written \" + Written(\"codes.bin\"))"
 constant resG2 = "\tlet swapped = Table(8).Slice(4, 4) + Table(8).Slice(0, 4)\n\tlogger.Log(\"swapped \" + swapped.Length + \" \" + swapped(1) + \" \" + swapped(4))"
+constant resH1 = "Turned(count Number) Numbers\n\tGpuResidency(Logger).Turned(2) is (1, 0)\n\tfor count\n\t\t(index + 1) % 2"
+constant resH2 = "\tlet picked = Gguf(\"../../../NeuralNetworks/tiny.gguf\").Pick(\"m\", Turned(1000))\n\tlogger.Log(\"picked \" + picked.Length + \" \" + picked.First + \" \" + picked.Last)"
 constant pairA = "has real Number\nhas imaginary Number\n+(other) Pair\n\tPair(1, 2) + Pair(3, -1) is Pair(4, 1)\n\tPair(real + other.real, imaginary + other.imaginary)"
 constant pairB = "Squared Pair\n\tPair(1, 2).Squared is Pair(-3, 4)\n\tPair(real * real - imaginary * imaginary, 2 * real * imaginary)\nSquaredLength Number\n\tPair(3, 4).SquaredLength is 25\n\treal * real + imaginary * imaginary"
 constant simpleA = "has logger\nTable(count Number) Numbers\n\tSimpleRead(Logger).Table(2) is (0, 0.5)\n\tfor count\n\t\tindex / count\nRead(table Numbers, count Number) Numbers\n\tSimpleRead(Logger).Read((1, 2), 3) is (2, 4, 2)"
 constant simpleB = "\tfor count\n\t\ttable(index % table.Length) * 2\nRun\n\tlet read = Read(Table(1000), 2000000)\n\tlogger.Log(\"read \" + read(0) + \" \" + read(1999999))"
+constant sliceA = "has logger\nconstant Width = 200000\nTable(count Number, seed Number) Numbers\n\tSliceJobs(Logger).Table(2, 1) is (1, 1.5)\n\tfor count\n\t\tseed + (index % 7) / 2"
+constant sliceB = "Doubled(table Numbers) Numbers\n\tSliceJobs(Logger).Doubled((1, 2)) is (2, 4)\n\tfor table.Length\n\t\ttable(index) * 2"
+constant sliceC = "Parts(table Numbers, width Number) Numbers\n\tSliceJobs(Logger).Parts(Table(33, 1), 1).Length is 32\n\tfor 32\n\t\tSquares(table.Slice(index * width, width) + table.Slice(index * width + 1, 1))"
+constant sliceD = "Squares(part Numbers) Number\n\tSliceJobs(Logger).Squares((1, 2)) is 5\n\tmutable total = 0\n\tfor part\n\t\ttotal = total + value * value\n\ttotal"
+constant sliceE = "Run\n\tmutable wrong = 0\n\tfor Range(0, 20)\n\t\tlet doubled = Doubled(Table(33 * Width, value))\n\t\tfor Parts(doubled, Width)\n\t\t\tlet part = doubled.Slice(index * Width, Width)"
+constant sliceF = "\t\t\tif value is not Squares(part + doubled.Slice(index * Width + 1, 1))\n\t\t\t\twrong = wrong + 1\n\tlogger.Log(\"sliced wrong \" + wrong)"
+constant everyLoops = List(Text) + "STRICT_GPU=all"
 constant windows = "Windows"
 Run Number
 	folder = "obj/output/ResidencyCheck" + 1000000.Random.Floor
@@ -43,8 +52,14 @@ Check(folder Text) slow
 	CheckPair(folder)
 	CheckSimpleAndOrbit(folder)
 	CheckViewingAndPending(folder)
+	CheckSliced(folder)
+CheckSliced(folder Text) slow
+	code = Text.Combine((sliceA, sliceB, sliceC, sliceD, sliceE, sliceF), "\n")
+	sliced = BuiltAndRan(folder, "SliceJobs", code, everyLoops)
+	if sliced is Error or "sliced wrong 0" is not in sliced
+		return Error("Threads slicing a list on the GPU: " + (sliced to Text))
 CheckPrimary(folder Text) slow
-	out = BuiltAndRan(folder, "GpuResidency", PrimaryCode, ("STRICT_GPU=all", downloads))
+	out = BuiltAndRan(folder, "GpuResidency", PrimaryCode, everyLoops + downloads)
 	if out is Error
 		return out
 	CheckedStrings(out, resWantsA + resWantsB, resBansA + resBansB)
@@ -53,9 +68,9 @@ CheckPrimary(folder Text) slow
 	CheckedBytes(File(folder + "/codes.bin").ReadBytes)
 PrimaryCode Text
 	text = resA1 + "\n" + resA2 + "\n" + resB1 + resB2 + "\n" + resC1 + "\n" + resC2 + "\n" + resD1
-	text + "\n" + resD2 + "\n" + PrimaryTail
+	text + "\n" + resH1 + "\n" + resD2 + "\n" + PrimaryTail
 PrimaryTail Text
-	resE1 + "\n" + resE2 + "\n" + resF1 + "\n" + resF2 + "\n" + resG1 + "\n" + resG2
+	resE1 + "\n" + resE2 + "\n" + resF1 + "\n" + resF2 + "\n" + resG1 + "\n" + resG2 + "\n" + resH2
 CheckedBytes(bytes Bytes)
 	CheckedBytes(File("Missing.bin").ReadBytes) is Error
 	if bytes.Length is not byteCount
