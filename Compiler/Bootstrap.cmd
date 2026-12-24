@@ -29,6 +29,8 @@ set "TOOLS_CLANG=%~dp0..\Tools\LLVM-23.1.3-Windows\bin\clang.exe"
 set "CLANG=%LLVM_BIN%\clang.exe"
 if exist "%TOOLS_CLANG%" set "CLANG=%TOOLS_CLANG%"
 set "GNU_CLANG=%MSYS_BIN%\clang.exe"
+set "LLVM_RC=%MSYS_BIN%\llvm-rc.exe"
+if exist "%LLVM_BIN%\llvm-rc.exe" set "LLVM_RC=%LLVM_BIN%\llvm-rc.exe"
 set "CLANG_DIR=%TEMP%\strict-clang"
 set "CLANG_WRAP=%CLANG_DIR%\clang.exe"
 set "TOOL_CHECK=%TEMP%\strict-tool-check.txt"
@@ -217,8 +219,12 @@ for /l %%P in (0,1,7) do start "" /b cmd /c ""%~f0" :part %%P"
 ping -n 2 127.0.0.1 >nul
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.done goto :parts_wait
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok goto :part_failed
-"%COMPILE_CLANG%" NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c Shipped\native\Included.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
-del /q NativeCompiler.part* NativeCompiler.ll NativeCompiler.llvm.mlir NativeCompiler.mlir
+rem without the manifest every Strict program carries (WindowsResource) Windows gives the seed its paths in the old code
+rem page, llvm-rc could not read an umlaut in them and the bootstrap ended with NotBuilt
+>NativeCompiler.rc echo 1 24 { "<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'><application><windowsSettings><activeCodePage xmlns='http://schemas.microsoft.com/SMI/2019/WindowsSettings'>UTF-8</activeCodePage><longPathAware xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>true</longPathAware></windowsSettings></application></assembly>" }
+"%LLVM_RC%" /C 65001 /FO NativeCompiler.res NativeCompiler.rc || exit /b 1
+"%COMPILE_CLANG%" NativeCompiler.res NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c Shipped\native\Included.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+del /q NativeCompiler.part* NativeCompiler.ll NativeCompiler.llvm.mlir NativeCompiler.mlir NativeCompiler.rc NativeCompiler.res
 call :done "Compiled the seed compiler in 8 parts side by side"
 cd ..
 set "GPU=%STRICT_GPU%"
