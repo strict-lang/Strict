@@ -20,12 +20,16 @@ Judge Text slow
 	Process.ChangeVariable(Profiled, "")
 	mutable missed = 0
 	for results
-		missed = missed + (value.Output.Trim to Number)
+		missed = missed + Count(value.Output)
 	if missed > processes
 		return Error("ReplacedFileNotReadable: " + missed + counted + rounds * 2 * processes + " reads")
 	if lost > 0
 		return Error("AppendedRowsLost: " + lost + counted + rounds * processes)
 	"CheckReplace passed: a file that other processes replace is readable at any moment, rows they append are all there"
+Count(output Text) Number
+	CheckReplace.Count("2\n") is 2
+	CheckReplace.Count("Slow: CheckReplace.Miss line 46 has computed 1 s on the VM\n3\n") is 3
+	output.Trim.Split("\n").Last.Trim to Number
 Lost(rows Texts) Number
 	CheckReplace.Lost(List(Text) + "0:0") is rounds * processes - 1
 	whole = rows.Unique
