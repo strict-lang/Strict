@@ -1,0 +1,56 @@
+has logger
+constant seconds = 240
+constant runSeconds = 30
+constant folderBase = "obj/output/NumberCheck"
+constant onWeb = " on the web"
+constant overflow = "Error: StackOverflow"
+constant source = (
+	"has logger",
+	"constant Depth = \"1000000\"",
+	"constant inputs = \"3 -7.5 1e21 -1e21 9223372036854775808 -9223372036854775808 4294967296.5 1e300\"",
+	"Values Numbers",
+	"\tValues.First is 3",
+	"\tfor inputs.Split(\" \")",
+	"\t\tvalue to Number",
+	"Mix(number Number) Text",
+	"\tMix(1) is not \"\"",
+	"\tfor Values",
+	"\t\t\"\" + (number and value) + \" \" + (number or value) + \" \" + (number xor value) + \" \"",
+	"Deepen(count Number) Number",
+	"\tDeepen(3) is 3",
+	"\tcount is 0 then 0 else 1 + Deepen(count - 1)",
+	"Run",
+	"\tfor Values",
+	"\t\tlogger.Log(\"mixed \" + Mix(value))",
+	"\tlogger.Log(\"deep \" + Deepen(1000))"
+)
+constant ending = "\tlogger.Log(\"end \" + Deepen(Depth to Number))"
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log("CheckWebNumbers skipped: web builds need Tools/emsdk")
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	found = Compare(folder, nodes.First + "/node")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckWebNumbers passed: huge numbers mix the same on the web, endless calls end with an Error")
+	0
+Compare(folder Text, node Text) Text slow
+	Directory.Create(folder)
+	File(folder + CheckWeb.MainFile).Write(source)
+	expected = Process.RunTool(CheckTests.Tool, "run \"" + folder + CheckWeb.MainFile + "\"", seconds)
+	File(folder + CheckWeb.MainFile).Write(source + ending)
+	built = Process.RunTool(Intermediates.Shell, CheckWeb.BuildCmd(folder), seconds)
+	if expected.exitCode is not 0 or built.exitCode is not 0
+		return "WebNumbersNotBuilt: " + CheckWebLoops.Join(expected) + built.Output + built.error
+	Judge(expected.Output, Process.RunTool(node, CheckWebLoops.Runner + folder + CheckWebLoops.Page, runSeconds))
+Judge(expected Text, ran ProcessResult) Text
+	CheckWebNumbers.Judge("deep 1", ProcessResult(1, "deep 1\n", overflow + ", x")) is ""
+	CheckWebNumbers.Judge("deep 1", ProcessResult(1, "deep 2\n", overflow)).EndsWith("deep 2 on the web")
+	CheckWebNumbers.Judge("deep 1", ProcessResult(1, "deep 1", "RangeError")).StartsWith("NoStackOverflow")
+	printed = ran.Output + "\n" + ran.error
+	if overflow is not in printed
+		return "NoStackOverflow: " + printed
+	CheckWebLoops.Differing(expected, printed.Split(overflow).First, onWeb)

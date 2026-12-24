@@ -2,8 +2,8 @@ has logger
 constant seconds = 120
 constant runSeconds = 30
 constant folderBase = "obj/output/LoopCheck"
-constant page = "/Release/Web/WebTwiceApp.html\""
-constant runner = "Compiler/Checks/WebProgram.js \""
+constant Page = "/Release/Web/WebTwiceApp.html\""
+constant Runner = "Compiler/Checks/WebProgram.js \""
 constant skipped = "CheckWebLoops skipped: web builds need Tools/emsdk"
 constant passed = "CheckWebLoops passed: sum, product, least, most and filtering loops give the results of the VM on the web and natively"
 constant differs = "WebLoopDiffers: "
@@ -134,7 +134,7 @@ Compare(folder Text, node Text, code Texts) Text slow
 	native = Process.RunTool(CheckTests.Tool, "build \"" + folder + CheckWeb.MainFile + "\"", seconds)
 	if expected.exitCode is not 0 or built.exitCode is not 0 or native.exitCode is not 0
 		return "WebLoopsNotBuilt: " + Join(expected) + built.Output + built.error + native.Output + native.error
-	found = Differing(expected.Output, Join(Process.RunTool(node, runner + folder + page, runSeconds)), onWeb)
+	found = Differing(expected.Output, Join(Process.RunTool(node, Runner + folder + Page, runSeconds)), onWeb)
 	if found is not ""
 		return found
 	executable = folder + CheckWeb.MainFile.Replace(".strict", Intermediates.IsWindows then ".exe" else "")

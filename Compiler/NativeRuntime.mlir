@@ -13816,23 +13816,36 @@
   llvm.mlir.global internal constant @strict_close_paren_text("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00)\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal @strict_empty_holder(dense<0.0> : tensor<5xf64>) : !llvm.array<5 x f64>
   llvm.mlir.global internal @strict_empty_view(dense<0.0> : tensor<2xf64>) : !llvm.array<2 x f64>
+  // the whole number of and, or and xor: outside of 64 bits only the sign bit is set, as x86 converts it (the browser and
+  // ARM take the nearest number that fits)
+  func.func private @strict_number_bits(%number: f64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %limit = arith.constant 9223372036854775808.0 : f64
+    %outside = arith.constant -9223372036854775808 : i64
+    %zero = arith.constant 0.0 : f64
+    %size = llvm.call_intrinsic "llvm.fabs.f64"(%number) : (f64) -> f64
+    %fits = arith.cmpf olt, %size, %limit : f64
+    %safe = arith.select %fits, %number, %zero : f64
+    %whole = arith.fptosi %safe : f64 to i64
+    %bits = arith.select %fits, %whole, %outside : i64
+    return %bits : i64
+  }
   func.func private @strict_number_and(%self: f64, %other: f64) -> f64 {
-    %left = arith.fptosi %self : f64 to i64
-    %right = arith.fptosi %other : f64 to i64
+    %left = func.call @strict_number_bits(%self) : (f64) -> i64
+    %right = func.call @strict_number_bits(%other) : (f64) -> i64
     %bits = arith.andi %left, %right : i64
     %result = arith.sitofp %bits : i64 to f64
     return %result : f64
   }
   func.func private @strict_number_or(%self: f64, %other: f64) -> f64 {
-    %left = arith.fptosi %self : f64 to i64
-    %right = arith.fptosi %other : f64 to i64
+    %left = func.call @strict_number_bits(%self) : (f64) -> i64
+    %right = func.call @strict_number_bits(%other) : (f64) -> i64
     %bits = arith.ori %left, %right : i64
     %result = arith.sitofp %bits : i64 to f64
     return %result : f64
   }
   func.func private @strict_number_xor(%self: f64, %other: f64) -> f64 {
-    %left = arith.fptosi %self : f64 to i64
-    %right = arith.fptosi %other : f64 to i64
+    %left = func.call @strict_number_bits(%self) : (f64) -> i64
+    %right = func.call @strict_number_bits(%other) : (f64) -> i64
     %bits = arith.xori %left, %right : i64
     %result = arith.sitofp %bits : i64 to f64
     return %result : f64

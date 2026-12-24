@@ -32,6 +32,27 @@ addToLibrary({
 		};
 	}),
 });
+// The browser gives a page about 1 MB of stack and no way to ask what is left of it: methods that call each other deeper end
+// the program like on every other platform, with its message and with what it logged before (Emscripten throws the RangeError)
+addToLibrary({
+	$handleException__deps: ['fflush'],
+	$handleException: (error) => {
+		if (error instanceof ExitStatus || error == 'unwind')
+			return EXITSTATUS;
+		if (error?.name != 'RangeError')
+			return quit_(1, error);
+		_fflush(0);
+		err('Error: StackOverflow, methods called each other without end until the stack was used up');
+		EXITSTATUS = 1;
+		ABORT = true;
+		Module['onExit']?.(1);
+		try {
+			quit_(1, 'ended');
+		} catch {
+			return EXITSTATUS;
+		}
+	},
+});
 // A loop with a WGSL shader (WgslShader, strict_gpu_shaded) runs on WebGPU: its values go into one buffer of 32 bit
 // floats (members with value.Bits is 32 are rounded to them), any other value that is no exact 32 bit float, a failed
 // list read or a shader error runs the loop on the CPU.
