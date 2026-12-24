@@ -9,8 +9,8 @@ constant Undeclared = ("has logger", "Run", "\tlogger.Log(missingName)")
 constant UndeclaredExpected = "Undeclared.strict:line 3: NameNotFound: missingName"
 constant Holder = ("has count Number", "has flag Boolean")
 constant CapturedFile = "/Captured.strict"
-constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text))")
-constant CapturedExpected = "0,false"
+constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text) + \"\\n\\nlast\")")
+constant CapturedExpected = "0,false\n\nlast"
 constant RunCommand = "run \""
 constant RestartedFile = "/Restarted.strict"
 constant Restarted = (
@@ -57,14 +57,18 @@ CheckUndeclared(folder Text) Text slow
 CheckRestarted(folder Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, "test \"" + folder + RestartedFile + "\" native", seconds)
 	ran.exitCode is not 0 and RestartedExpected is in ran.Output then "" else "RestartedAccepted: " + ran.Output
+HasCaptured(printed Text) Boolean
+	CheckBrokenRun.HasCaptured("0,false\r\n\r\nlast\r\n")
+	CheckBrokenRun.HasCaptured("0,false\nlast") is false
+	CapturedExpected is in printed.Replace("\r", "")
 CheckCaptured(folder Text) Text slow
 	path = folder + CapturedFile
 	vm = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
-	if vm.exitCode is not 0 or CapturedExpected is not in vm.Output
+	if vm.exitCode is not 0 or HasCaptured(vm.Output) is false
 		return "CapturedVmFailed: " + vm.Output
 	built = Process.RunTool(CheckTests.Tool, "build \"" + path + "\"", seconds)
 	if built.exitCode is not 0
 		return "CapturedBuildFailed: " + built.Output
 	exe = folder + "/Captured" + (Platform.Current is Platform.Windows then ".exe" else "")
 	native = Process.RunTool(exe, "", seconds)
-	native.exitCode is 0 and CapturedExpected is in native.Output then "" else "CapturedNativeFailed: " + native.Output
+	native.exitCode is 0 and HasCaptured(native.Output) then "" else "CapturedNativeFailed: " + native.Output

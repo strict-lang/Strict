@@ -1,10 +1,21 @@
 Code(lines Texts, code Number) Number
 	StreamedLines.Code((Resident.Exiting + "3", "x"), -2) is 3
 	StreamedLines.Code("x", -2) is -2
+	logger.Log(Join(lines))
 	mutable exited = code
 	for lines
-		isExit = value.StartsWith(Resident.Exiting)
-		if isExit is false and index < lines.Length - 1
-			logger.Log(value)
-		exited = isExit then value.Replace(Resident.Exiting, "") to Number else exited
+		exited = value.StartsWith(Resident.Exiting) then value.Replace(Resident.Exiting, "") to Number else exited
 	exited
+Join(lines Texts) Text
+	StreamedLines.Join(("a", "", "", "b", "")) is "a\n\n\nb"
+	StreamedLines.Join(("a", "", "", Resident.Exiting + "3", "")) is "a\n\n"
+	StreamedLines.Join("x") is ""
+	mutable shown = List(Mutable(Text))
+	for lines
+		if index < lines.Length - 1 and value.StartsWith(Resident.Exiting) is false
+			shown = shown + value
+	Text.Combine(shown, "\n")
+Hold(block Text) Text
+	StreamedLines.Hold("\n\n") is "\n\n"
+	StreamedLines.Hold("a\n\n") is ""
+	block.Replace("\n", "") is "" then block else ""

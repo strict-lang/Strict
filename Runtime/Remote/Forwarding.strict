@@ -207,9 +207,14 @@ IsGreeted(socket Number) Boolean
 Stream(socket Number) Number
 	Sample.Stream(0) is Dropped
 	mutable code = -2
+	mutable held = ""
 	for as long as code is -2
-		block = Server.Receive(socket, "\n")
-		code = StreamedLines.Code(block.Split("\n"), block.EndsWith("\n") then code else Dropped)
+		received = Server.Receive(socket, "\n")
+		block = held + received
+		held = StreamedLines.Hold(block)
+		code = StreamedLines.Code(
+			(held is "" then block else "").Split("\n"), received.EndsWith("\n") then code else Dropped
+		)
 	code is Resident.Refused then Unserved else code
 Loopback(code Number) Number slow
 	Sample.Loopback(Dropped) is Dropped
