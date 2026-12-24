@@ -58,6 +58,8 @@ constant Layered = KnownTypes(
 )
 constant Indexed = KnownTypes(Sample.names, Sample.members, Sample.methods, Sample.parameters, Dictionary(("Count", 0), ("Text", 1)))
 constant key = "Key"
+constant several = "Generics"
+constant mapping = KnownTypes(("Dictionary", "List"), (Scope("pairs", TypeName.List), NoMembers), (NoMembers, Scope(("First", "Sorted"), (TypeName.Generic, TypeName.List))), NoMemberPair)
 constant unknown = "Unknown"
 constant textOrList = (TypeName.Text, TypeName.List)
 IsKnown(typeName Text) Boolean
@@ -171,7 +173,7 @@ ElementType(typeName Text) Text
 	Sample.ElementType("List(Text, Number)") is unknown
 	Sample.ElementType("Dictionary(Text, Number)s") is "Dictionary(Text, Number)"
 	if typeName is in (TypeName.Number, "Range", TypeName.Text, TypeName.List)
-		return typeName is TypeName.Text then "Character" else typeName is TypeName.List then "Generics" else TypeName.Number
+		return typeName is TypeName.Text then "Character" else typeName is TypeName.List then several else TypeName.Number
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false
 	if typeName.StartsWith("Iterator(") or typeName.StartsWith("Dictionary(") or isListed
 		isSeveral = typeName.EndsWith(")s")
@@ -222,7 +224,9 @@ DeclaredType(typeName Text, name Text, depth Number) Text
 	if MethodsOf(typeName).TypeOf(name) is not "" or depth is 0
 		return MethodsOf(typeName).TypeOf(name)
 	holder = Holder(typeName, name, depth)
-	holder is "" then Inherit(typeName, name) else MemberMethodType(typeMembers.TypeOf(holder), name, depth - 1)
+	type = holder is "" then Inherit(typeName, name) else MemberMethodType(typeMembers.TypeOf(holder), name, depth - 1)
+	pairs = type is several then Instantiation(value).PairType(typeName, TypeName.List) else TypeName.List
+	pairs is TypeName.List then type else ElementType(pairs)
 Inherit(typeName Text, name Text) Text
 	Options.Inherit("Settings", "Usage") is TypeName.Text
 	Options.Inherit(TypeName.Text, "Usage") is ""
@@ -258,6 +262,8 @@ Holder(typeName Text, name Text, depth Number) Text
 	""
 MemberMethodType(memberType Text, name Text, depth Number) Text
 	Sample.MemberMethodType("Texts", "Missing", 1) is ""
+	mapping.DeclaredType("Dictionary(Text, Number)", "First", 1) is "List(Text, Number)"
+	mapping.DeclaredType("Dictionary(Text, Number)", "Sorted", 1) is TypeName.List
 	if IsKnown(memberType)
 		type = ResolvedType(memberType, name, depth)
 		return type is unknown then "" else type

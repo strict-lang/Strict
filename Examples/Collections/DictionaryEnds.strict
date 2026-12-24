@@ -1,0 +1,11 @@
+constant prices = Dictionary(("Apple", 3), ("Plum", 14))
+Join(found Dictionary(Text, Number)) Text
+	Join(prices) is "ApplePlum!"
+	found.First.Key + found.Last.Key + "!"
+Measure(found Dictionary(Text, Number)) Number
+	Measure(prices) is 22
+	found.First.Key.Length + found.Last.Value + found.Slice(0, 1).First.Value
+Describe(found Dictionary(Text, Number)) Text
+	Describe(prices) is "Plum14"
+	last = found.Last
+	last.Key + last.Value
