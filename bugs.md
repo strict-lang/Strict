@@ -46,6 +46,4 @@
 - macOS: `strict build strict` leaves the new compiler as strict.new and the old strict in place (same run).
 - A program type named like the plural of a package type breaks that package: App/Jsons.strict that uses Json stops with ResultMustBeUsed in Json/Json.strict:46, because Jsons means the program there and no longer a list of Json (2026-12-24).
 - A list of texts with a list as one element is accepted and that element stays a list: `("x", "y", ("a", "b"))` has 3 elements, written to a file it gives an empty line (2026-12-24).
-- `strict run Compiler/Checks/Browser/ListOwners.strict` ends with "Unsupported native call Strict/ListOwners(Numbers).Fold", the same file in obj/trial runs. A type with two lists in a folder of the package, `strict test` and builds are right.
-- `Counts List#Text)` as a method line is taken for List(Text), the test ends with UnresolvedLink without a line. `List(Text` without the closing bracket passes too.
 - CheckOutside took 395 s once with a new stage (58 s before), its programs waited about 90 s each. Look for a lock of Strict.BuildWait (PtxCache.Wait, NativeLibrary.Wait, BuildLock) held by a server.

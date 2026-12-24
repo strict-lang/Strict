@@ -28,6 +28,7 @@ constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Er
 constant ownRegex = ("has number", "Twice Number", "\tRegex(2).Twice is 4", "\tnumber * 2")
 constant askingOwn = ("Run", "\tif Regex(3).Twice is not 6", "\t\treturn Error(\"WrongRegex\")")
 constant Emptied = ("Empty Text", "Run", "\t1")
+constant owning = ("has words Texts", "has numbers", "constant Pair = Owners((\"a\", \"b\"), (6, 2))", "Run Number", "\tPair.Summed(1)", "Summed(more Number) Number", "\tnumbers(0) + more")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
 constant copyingCall = InstructionEntry.Invoke(1, ("Strict/Own", "Show(Numbers)", "Strict/Text"), 0, -1)
@@ -116,6 +117,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
 	File("obj/ScriptTypesBase/Columns.strict").Write(columned) is not Error
 	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypesBase/Scratch.strict").code is 0
+	Empty.RanLines(owning, List(VmValue), ".", Logger, "./obj/ScriptTypes/Owners.strict").code is 7
 	currentFolder = Directory.Current
 	place = ScriptPlace.Of(skip, lines)
 	if IsFresh(currentRoot, currentFolder) and place.IsFit(scope, files) and Mentions(lines).Missing(files).Length is 0
@@ -140,10 +142,12 @@ MergedInference(lines Texts, name = "Scratch") TypeInference
 	mutable positions = types.positions
 	positions(name) = types.names.Length
 	members = types.members + shape.MemberScope.Indexed.Owned(name)
-	typedMethods = ShapeTyping(inference).InferTypes(shape, shape.MethodScope, name).Indexed.Owned(name)
 	params = types.parameters + shape.CallScope(generics)
-	merged = KnownTypes(types.names + name, members, types.methods + typedMethods, params, positions)
-	TypeInference(merged, inference.constants + shape.ConstantScope)
+	untyped = types.methods + shape.MethodScope.Indexed.Owned(name)
+	constants = inference.constants + shape.ConstantScope
+	named = TypeInference(KnownTypes(types.names + name, members, untyped, params, positions), constants)
+	typed = types.methods + ShapeTyping(named).InferTypes(shape, shape.MethodScope, name).Indexed.Owned(name)
+	TypeInference(KnownTypes(types.names + name, members, typed, params, positions), constants)
 EntryNames(entries List(TypeEntry)) Texts
 	Sample.EntryNames(scratchRun) is ("Strict/Scratch")
 	for entries

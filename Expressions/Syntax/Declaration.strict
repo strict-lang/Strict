@@ -3,6 +3,7 @@ constant equals = " = "
 constant writeText = ", write "
 constant keywords = ("mutable", "constant", "let")
 constant skipped = ("if", "else", "for", "return", "has")
+constant signs = ("(", ")", ",", "/", ".", "=", "+", "-", "*", "%", "^", "<", ">")
 IsUnspaced(line Text) Boolean
 	IsUnspaced("constant Value =\" a\"")
 	IsUnspaced("constant Value = \" a\"") is false
@@ -10,6 +11,17 @@ IsUnspaced(line Text) Boolean
 	IsUnspaced("constant Looked =Parsed(\"a = 5\")")
 	tokens = Tokenizer(line).Tokens
 	line.Split(equals).Length - Text.Combine(tokens, "").Split(equals).Length < tokens.Count("=")
+IsBroken(line Text) Boolean
+	Declaration.IsBroken("Counts List#Text)") and Declaration.IsBroken("Counts List(Text")
+	Declaration.IsBroken("Counts Te$xt") and IsBroken("Add(x = \"(#\") List(Text)") is false
+	Declaration.IsBroken("Pick(line Text) Text\tPick(\"a\") is \"a\"")
+	tokens = Tokenizer(line).Tokens
+	if IsUnspaced(line) or tokens.Count("(") is not tokens.Count(")")
+		return true
+	for tokens
+		if value.Length is 1 and Tokenizer.IsWordCharacter(value) is false and value is not in signs
+			return true
+	false
 RedundantLocal(line Text) Text
 	Declaration.RedundantLocal("mutable spent Number = 0") is Rule + ": mutable spent Number = 0, write mutable spent = 0"
 	Declaration.RedundantLocal("constant rush Boolean = false").EndsWith(", write constant rush = false")
