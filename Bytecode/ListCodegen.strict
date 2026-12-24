@@ -78,13 +78,14 @@ Build(node Node, block CodeBlock) CodeBlock
 		Node(NodeKind.List, "", (ValueCodegen.NoNode, ValueCodegen.One)),
 		CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 6
 	name = "listResult" + block.nextId
-	type = values.target.FullName(values.TypeOf(node, block))
-	empty = InstructionEntry(InstructionType.LoadConstantToRegister, type, (0, 6, -1, 0))
+	type = values.TypeOf(node, block)
+	element = values.inference.types.ElementType(type)
+	empty = InstructionEntry(InstructionType.LoadConstantToRegister, values.target.FullName(type), (0, 6, -1, 0))
 	mutable result = block.Add(MethodCodegen.StoreConstant(empty, name)).WithNextId
 	for node.children
-		element = values.Expression(value, result)
-		write = InstructionEntry.Named(InstructionType.InvokeWriteToList, element.Result, name)
-		result = element.Add(write).At(block.register)
+		written = values.Expression(ConversionCodegen(values).Want(value, element, result), result)
+		write = InstructionEntry.Named(InstructionType.InvokeWriteToList, written.Result, name)
+		result = written.Add(write).At(block.register)
 	result.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, name))
 Add(node Node, block CodeBlock) CodeBlock
 	Plain.Add(ValueCodegen.Edits(0), Owned).register is 2

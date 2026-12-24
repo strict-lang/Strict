@@ -193,9 +193,12 @@ Want(node Node, type Text, block CodeBlock) Node
 	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "((1, 1))"
 	Plain.Want(ValueCodegen.One, TypeName.Text, Lettered) is ValueCodegen.One
 	Plain.Want(Node(NodeKind.Return, "", Letter), TypeName.Text, Lettered).Kind is NodeKind.Return
-	if type is not TypeName.Text or BranchValues.Returning.IsValue(node) is false
-		return node
-	values.TypeOf(node, block) is "Character" then Change(node, "to", TypeName.Text, block) else node
+	types = values.inference.types
+	source = values.TypeOf(node, block)
+	isListed = types.IsPlural(type) and types.IsPlural(source)
+	wanted = isListed then types.ElementType(type) else type
+	isSpelled = wanted is TypeName.Text and (isListed then types.ElementType(source) else source) is TypeName.Character
+	isSpelled and BranchValues.Returning.IsValue(node) then Convert(node, type, block) else node
 ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Lettered).children(0).text is "to"
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Pixelated) is Node(NodeKind.Return, "", Letter)
@@ -235,6 +238,8 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	fits = ListFits(types)
 	isListElement = fits.IsList(element) or element.StartsWith(dictionary) or types.IsPlural(types.ValueOf(element))
 	type = values.TypeOf(operand, block)
+	if element is TypeName.Text and types.IsPlural(type) and types.ElementType(type) is TypeName.Character
+		return false
 	isPair = collection.StartsWith(dictionary) and operand.Kind is NodeKind.List and operand.children.Length is 2
 	isEntry = isPair and operand.children.First.Kind is not NodeKind.List
 	isEntry or isListElement and (type is element or fits.IsList(type) and fits.IsWidened(type, element))
@@ -276,4 +281,4 @@ ChoiceBranch(branch Node, type Text, block CodeBlock) CodeBlock
 	(1 is 1 then Range(0, 3) else List(Number)).Length is 3 and (1 is 2 then Range(0, 3) else (4, 5)).Sum is 9
 	(1 is 2 then List(Number) else Range(2, 5)).Sum is 9
 	isRanged = values.inference.types.IsPlural(type) and values.TypeOf(branch, block) is TypeName.Range
-	ErrorCodegen(values).Handle(isRanged then Elements(branch, type, block) else branch, block)
+	ErrorCodegen(values).Handle(isRanged then Elements(branch, type, block) else Want(branch, type, block), block)

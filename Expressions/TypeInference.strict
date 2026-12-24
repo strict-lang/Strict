@@ -300,8 +300,9 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 	thenType = TypeOf(node.children(0), scope, current)
 	if thenType is in (TypeName.Error, unknown)
 		return TypeOf(node.children(1), scope, current)
-	elseType = thenType is "Range" then TypeOf(node.children(1), scope, current) else ""
-	types.IsPlural(elseType) then elseType else thenType
+	first = types.IsPlural(thenType) then types.ElementType(thenType) else thenType
+	elseType = first is in (TypeName.Range, TypeName.Character) then TypeOf(node.children(1), scope, current) else ""
+	types.IsPlural(elseType) or elseType is TypeName.Text then elseType else thenType
 Converter(source Text, type Text) Text
 	Colors.Converter(TypeName.Text, TypeName.Text) is "" and Colors.Converter(TypeName.Number, TypeName.Text) is ""
 	Colors.Converter(TypeName.Text, TypeName.Number) is "" and Colors.Converter("Hash", "Color") is ""

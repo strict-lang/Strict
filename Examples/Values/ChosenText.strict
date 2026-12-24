@@ -1,0 +1,55 @@
+has text
+constant bracketed = ChosenText("a(b)c")
+Replaced Text
+	bracketed.Replaced is "a-b)c"
+	mutable kept = ""
+	for text
+		kept = kept + (value is "(" then "-" else value)
+	kept
+Kept Text
+	bracketed.Kept is "a-b)c"
+	mutable kept = ""
+	for text
+		kept = kept + (value is not "(" then value else "-")
+	kept
+Frame(position Number) Text
+	bracketed.Frame(1) is "-5-" and bracketed.Frame(2) is "b5b"
+	picked = position is 1 then "-" else text(position)
+	picked + text.Length + picked
+Letter(position Number) Text
+	bracketed.Letter(1) + bracketed.Letter(2) is "-b"
+	bracketed.Letter(0).Length is 1
+	text(position) is "(" then "-" else text(position)
+Letters Texts
+	bracketed.Letters is ("a", "-", "b", ")", "c")
+	bracketed.Letters.First + bracketed.Letters(1) is "a-"
+	for text
+		value is "(" then "-" else value
+Name(position Number) Text
+	bracketed.Name(0) + bracketed.Name(1) + bracketed.Name(3) + bracketed.Name(4) is "firstopen)c"
+	position is 0 then "first" else text(position) is "(" then "open" else text(position)
+Neighbor(position Number) Text
+	bracketed.Neighbor(0) + bracketed.Neighbor(4) is "(c"
+	position < text.Length - 1 then text(position + 1) else text(position)
+IsOpen(position Number) Boolean
+	bracketed.IsOpen(1) and bracketed.IsOpen(0) is false
+	(position is 9 then "(" else text(position)) is "("
+Include(position Number) Texts
+	bracketed.Include(2) to Text is "(z, b, x)" and bracketed.Include(0)(1) is "a"
+	bracketed.Include(4).Length is 3 and bracketed.Include(4)(1) + bracketed.Include(4)(2) is "cx"
+	("z", text(position), "x")
+Ends Texts
+	bracketed.Ends to Text is "(a, c)" and bracketed.Ends(1) is "c"
+	(text(0), text(text.Length - 1))
+Pick(isOutside Boolean) Texts
+	bracketed.Pick(true)(1) + bracketed.Pick(false)(1) is "cy"
+	isOutside then (text(0), text(text.Length - 1)) else ("x", "y")
+Append(first Text) Texts
+	bracketed.Append("x").Length is 3 and bracketed.Append("x")(2) is "c"
+	List(Text) + first + (text(0), text(text.Length - 1))
+Latest Text
+	bracketed.Latest is "c"
+	mutable best = ""
+	for text
+		best = best.Length < 1 or value > best then value else best
+	best
