@@ -23,6 +23,8 @@ constant Nested = Closeness(
 	)
 )
 constant Named = Closeness(KnownTypes(("Panel", "Style"), (Scope(List(Text) + "Style", List(Text) + "Numbers"), numberX), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant valueless = ("Iterator", "Logger")
+constant Walked = Closeness(KnownTypes("A", Scope(("iterator", "x", "logger"), ("Iterator", "Number", "Logger")), KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Opened = Closeness(Nested.types, "0", List(Text) + "Outer")
 constant andTestEqual = " and testEqual"
 constant testEqual = "testEqual"
@@ -102,12 +104,14 @@ Elements(left Text, right Text, kind Text) Texts
 	lines + (tabs + same + equals + same + andTestEqual + child)
 Fields(left Text, right Text, kind Text) Texts
 	Plain.Fields("", "other", "Greet").Length is 1
+	Walked.Fields("", "other", "A").Length is 3
 	Named.Fields("", "other", "Panel")(1) is "let testMember0x0 = value.Style"
 	Named.Fields("", "other", "Panel")(5) is "\t\tlet testLeft0x0x = testMember0x0(index)"
 	mutable lines = List(Text) + ("mutable testEqual" + slot + " = true")
 	for types.MembersOf(kind).names
 		child = slot + "x" + index
-		lines = lines + Member(left, right, kind, index) + (testEqual + slot + " = testEqual" + slot + andTestEqual + child)
+		if types.MembersOf(kind).types(index) is not in valueless
+			lines = lines + Member(left, right, kind, index) + (testEqual + slot + " = testEqual" + slot + andTestEqual + child)
 	lines
 Member(left Text, right Text, kind Text, at Number) Texts
 	Named.Member("", "other", "Style", 0) is ("let testEqual0x0 = " + Plain.Compare("x", "other.x"))
