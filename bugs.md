@@ -11,7 +11,6 @@
 - `strict test Bytecode/ValueCodegen.strict unit` right after an edit on 8ecc631a hit IndexOutOfRange at line 122 reading texts(1), expected "from". Next run and three cold runs passed.
 - CheckParallel mode h (lines 112 to 115) started 19 threads for 100 short spins with a limit of 15. Round 301 just after b56b343f, ten check programs at once. The other 199 runs and 1,600 earlier runs passed.
 - Unit test lines can write and delete files, start tools and open sockets. BenServer wants a mode that refuses these as Error on the VM before it runs returned files again.
-- `strict test Good.strict <root> values unit` counts inlined comparison code as lines (line 5 four times, line 8 in a five line file) and ends with No unit tests though two ran. Runtime/ValueTrace.strict counts "Test passed: ".
 - `strict Uses.strict` prints one error three times. check prints it again after Validation issues: N.
 - In the tests of a type, `Deal.number * 2 is 0` gives UnresolvedLink: Strict/Deal.number though the type name is its default instance. Deal.Twice works.
 - Each strict call waited 3 s for a server while the shared servers restarted (2026-12-23 16:44 to 16:48, installed 12:49), not repeated. Development.md says idle servers exit after five minutes, Resident.IdleSeconds is 28800.

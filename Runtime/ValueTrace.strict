@@ -5,6 +5,7 @@ constant Operators = ("+", "-", "*", "/", "%", "^", Keyword.Is, Keyword.Not, Key
 constant Summed = "\nUse|b|5"
 constant equals = " = "
 constant returnText = "return "
+constant testsEvent = "$Tests "
 Run(path Text, root Text) Number
 	ValueTrace.Run("Missing.strict", ".") is 2
 	if File(path).Exists is false
@@ -15,8 +16,14 @@ Run(path Text, root Text) Number
 	for Plain(lines) + Value(lines, Path(path).PathOnly.text)
 		logger.Log(value)
 	if result.exitCode >= 0 and result.exitCode < Folders.CrashExitCode
-		logger.Log(Execute.Summary(result.exitCode, path, false, 0, 0, result.Output.Split("Test passed: ").Length - 1))
+		logger.Log(Execute.Summary(result.exitCode, path, false, 0, 0, Count(lines)))
 	result.exitCode
+Count(lines Texts) Number
+	ValueTrace.Count(("$Hit A|1", "$Tests A|2")) is 2 and ValueTrace.Count(List(Text) + "Test passed: a") is 0
+	for lines
+		if value.StartsWith(testsEvent)
+			return value.Split("|").Last to Number
+	0
 Plain(lines Texts) Texts
 	ValueTrace.Plain(("a", "$Hit A|1")) is ("a")
 	for lines
@@ -27,7 +34,13 @@ Trace(path Text, root Text) Number
 	if File(path).Exists is false
 		return 2
 	types = FileCompiler(true, selection).Compile(path, root, true)
-	types.Length is 0 then 1 else SlowTests.Total(Execute.Start(types, path, true).RunTests(types.First.Name))
+	types.Length is 0 then 1 else SlowTests.Total(Prepare(types, path).RunTests(types.First.Name))
+Prepare(types List(TypeEntry), path Text) Machine
+	logger.Capture(true) is ""
+	ValueTrace.Prepare(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").isTracing
+	"$Tests HelloLogger|0" is in logger.Capture(false)
+	logger.Log(testsEvent + types.First.Name + "|" + SlowTests.Count(types.First))
+	Execute.Start(types, path, true, false)
 Value(lines Texts, folder Text) Texts
 	ValueTrace.Value(Events, "Examples").First.EndsWith("line 1 hit 2 times")
 	ValueTrace.Value(Events, "Examples").Last.EndsWith("line 2 hit 2 times, each: 1, 2")
