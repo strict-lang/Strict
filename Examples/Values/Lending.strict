@@ -29,3 +29,25 @@ Remembered Text
 		before = tally.Return(5 + index)
 		log = log + before.items(0) + "" + before.items(1) + " "
 	log
+Reread(word Text) Text
+	Lending.Reread("w") is "wwx3"
+	words = (word, word + "x")
+	total = CountLetters(words)
+	words(0) + words(1) + total
+Join(word Text) Text
+	Lending.Join("w") is "3wx"
+	words = (word, word + "x")
+	CountLetters(words) + words(1)
+SumTwice(count Number) Number
+	Lending.SumTwice(2) is 4 + 14
+	rows = ((count, count + 1), (count + 2, count + 3))
+	total = SumRows(rows)
+	rows(1)(0) + total
+CountLetters(words Texts) Number
+	Lending.CountLetters(("a", "bc")) is 3
+	for words
+		value.Length
+SumRows(rows List(Numbers)) Number
+	Lending.SumRows(((1, 2), (3, 4))) is 10
+	for rows
+		value.Sum

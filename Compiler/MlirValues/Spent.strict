@@ -23,6 +23,7 @@ constant Named = Spent(
 	),
 	5
 )
+constant indexNamed = InstructionEntry(InstructionType.IndexCall, "moved", (6, 5, -1))
 constant namedAgain = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + loadNamed + namedSizing + loadNamed)
 Dead Texts
 	Passing.Dead.First is "    %t3dz0 = arith.constant 0.0 : f64"
@@ -75,11 +76,13 @@ IsSpentLocal(register Number, writer Number) Boolean
 IsLastLoad(name Text) Boolean
 	Named.IsLastLoad("moved")
 	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsLastLoad("moved") is false
+	constant indexed = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + loadNamed + namedSizing + indexNamed)
+	Spent(EmitFunction(Named.function, method = indexed), 5).IsLastLoad("moved") is false
 	whole = WholeFunction(function)
 	mutable stores = 0
 	for function.method.instructions
 		isNamed = value.texts.Length > 0 then value.texts(0) is name else false
-		if isNamed and value.kind is InstructionType.LoadVariableToRegister and index > position
+		if isNamed and index > position
 			return false
 		if isNamed and value.kind is InstructionType.StoreRegisterToVariable
 			if whole.IsInsideLoop(index)
