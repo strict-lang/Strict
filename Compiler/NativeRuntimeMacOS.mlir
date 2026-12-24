@@ -114,3 +114,36 @@
     %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
     return %result : f64
   }
+  llvm.func @sandbox_init(!llvm.ptr, i64, !llvm.ptr) -> i32
+  llvm.func @setrlimit(i32, !llvm.ptr) -> i32
+  llvm.mlir.global internal constant @strict_confining("(version 1)(deny default (with no-log))(allow file-read* sysctl-read)(allow signal process-info* (target self))\00") : !llvm.array<112 x i8>
+  // the process keeps reading files and its threads, the sandbox refuses all else for good and for all threads: writing,
+  // making, moving and deleting files, sockets, programs and new processes, services of the system, looking into others.
+  // The heap asks before it grows (strict_memory_limit), all other memory is limited by the system from the addresses in
+  // use now on (RLIMIT_AS): the reserved heap is in there already, the stacks of new threads count in full
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %success = arith.constant 0 : i32
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %reserved, %used = func.call @strict_memory_sizes() : () -> (i64, i64)
+    %isKnown = arith.cmpi sgt, %used, %none : i64
+    %most = arith.addi %reserved, %bytes : i64
+    %limits = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    llvm.store %most, %limits : i64, !llvm.ptr
+    %hardSlot = llvm.getelementptr %limits[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %most, %hardSlot : i64, !llvm.ptr
+    %addresses = arith.constant 5 : i32
+    %limited = llvm.call @setrlimit(%addresses, %limits) : (i32, !llvm.ptr) -> i32
+    %isLimited = arith.cmpi eq, %limited, %success : i32
+    %limit = arith.addi %used, %bytes : i64
+    %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
+    llvm.store %limit, %limitSlot : i64, !llvm.ptr
+    %profile = llvm.mlir.addressof @strict_confining : !llvm.ptr
+    %reason = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
+    %refused = llvm.call @sandbox_init(%profile, %none, %reason) : (!llvm.ptr, i64, !llvm.ptr) -> i32
+    %isClosed = arith.cmpi eq, %refused, %success : i32
+    %isBound = arith.andi %isKnown, %isLimited : i1
+    %isConfined = arith.andi %isBound, %isClosed : i1
+    return %isConfined : i1
+  }

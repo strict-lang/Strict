@@ -60,9 +60,42 @@
     %lowest = arith.subi %top, %size : i64
     return %lowest : i64
   }
+  // the system gives pages of the reserved heap without a question, only a confined process (strict_confined) has a
+  // limit: the memory it uses with the new pages, 0 for none
+  llvm.mlir.global internal @strict_memory_limit(0 : i64) : i64
   func.func private @strict_committed(%at: !llvm.ptr, %size: i64) -> i1 {
-    %committed = arith.constant true
+    %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %unlimited = arith.constant 0 : i64
+    %isFree = arith.cmpi eq, %limit, %unlimited : i64
+    cf.cond_br %isFree, ^done(%isFree : i1), ^asked
+  ^asked:
+    %reserved, %used = func.call @strict_memory_sizes() : () -> (i64, i64)
+    %most = arith.addi %used, %size : i64
+    %fits = arith.cmpi sle, %most, %limit : i64
+    cf.br ^done(%fits : i1)
+  ^done(%committed: i1):
     return %committed : i1
+  }
+  // virtual_size and phys_footprint of task_vm_info (flavor 22, 38 words): all addresses in use and the memory written,
+  // with what the system compressed or swapped, which the resident size leaves out. 0 when unknown
+  func.func private @strict_memory_sizes() -> (i64, i64) {
+    %none = arith.constant 0 : i32
+    %one = arith.constant 1 : i64
+    %longs = arith.constant 19 : i64
+    %bytes = arith.constant 152 : i64
+    %information = llvm.alloca %longs x i64 : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%information, %none, %bytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %countSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %words = arith.constant 38 : i32
+    llvm.store %words, %countSlot : i32, !llvm.ptr
+    %task = llvm.call @mach_task_self() : () -> i32
+    %flavor = arith.constant 22 : i32
+    %read = llvm.call @task_info(%task, %flavor, %information, %countSlot) : (i32, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %reserved = llvm.load %information : !llvm.ptr -> i64
+    %usedSlot = llvm.getelementptr %information[18] : (!llvm.ptr) -> !llvm.ptr, i64
+    %used = llvm.load %usedSlot : !llvm.ptr -> i64
+    return %reserved, %used : i64, i64
   }
   // madvise does not zero pages on Darwin, mapping them again does
   func.func private @strict_decommit(%at: !llvm.ptr, %size: i64) {
@@ -465,11 +498,6 @@
     return %seconds : f64
   }
   // CLOCK_UPTIME_RAW stops while the machine sleeps, CLOCK_MONOTONIC does not
-  // no way yet to give up the rights of the running process (TestBudget.Confine), so no code of strangers is run here
-  func.func private @strict_confined(%bytes: i64) -> i1 {
-    %unable = arith.constant false
-    return %unable : i1
-  }
   func.func private @strict_awake_clock() -> f64 {
     %uptime = arith.constant 8 : i32
     %seconds = func.call @strict_clock_read(%uptime) : (i32) -> f64

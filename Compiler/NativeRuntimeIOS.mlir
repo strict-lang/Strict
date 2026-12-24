@@ -88,3 +88,8 @@
     %error = func.call @strict_error_named(%message) : (!llvm.ptr) -> f64
     return %error : f64
   }
+  // an app has no way to give up the rights of the running process (TestBudget.Confine), so no code of strangers is run here
+  func.func private @strict_confined(%bytes: i64) -> i1 {
+    %unable = arith.constant false
+    return %unable : i1
+  }
