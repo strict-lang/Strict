@@ -1255,6 +1255,8 @@
     %result = arith.select %usable, %path, %empty : f64
     return %result : f64
   }
+  // GetTempFileNameA gives up with access denied when it tries the name of a file another process just deleted (13 of
+  // 48000 calls with 12 threads), the output of the tool was lost then: the next attempt starts at another name
   func.func private @strict_temp_file() -> f64 {
     %size = arith.constant 1024 : i32
     %bytes = arith.constant 1024 : i64
@@ -1264,7 +1266,18 @@
     %name = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
     %prefixLengths = llvm.mlir.addressof @strict_temp_prefix : !llvm.ptr
     %prefix = llvm.getelementptr %prefixLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %accessDenied = arith.constant 5 : i32
+    %once = arith.constant 1 : i32
+    cf.br ^try(%unique : i32)
+  ^try(%attempt: i32):
     %created = llvm.call @GetTempFileNameA(%directory, %prefix, %unique, %name) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %isCreated = arith.cmpi ne, %created, %unique : i32
+    cf.cond_br %isCreated, ^named, ^failed
+  ^failed:
+    %next = arith.addi %attempt, %once : i32
+    %isRetried = func.call @strict_file_retried(%next, %accessDenied) : (i32, i32) -> i1
+    cf.cond_br %isRetried, ^try(%next : i32), ^named
+  ^named:
     %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
     return %result : f64
   }
@@ -1678,7 +1691,11 @@
     %information = llvm.alloca %informationWords x i64 : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     func.call @strict_tool_environment(%toolShare, %toolShareValue) : (i64, !llvm.ptr) -> ()
-    %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    %unopened = arith.constant -1 : i64
+    %outputBits = llvm.ptrtoint %output : !llvm.ptr to i64
+    %isUnopened = arith.cmpi eq, %outputBits, %unopened : i64
+    %startedText = arith.select %isUnopened, %null, %commandText : !llvm.ptr
+    %started = llvm.call @CreateProcessA(%null, %startedText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     %keepSuspended = arith.constant false
     func.call @strict_child_joined(%started, %information, %keepSuspended) : (i32, !llvm.ptr, i1) -> ()
     %toolJob = func.call @strict_tool_job(%started, %information) : (i32, !llvm.ptr) -> !llvm.ptr
