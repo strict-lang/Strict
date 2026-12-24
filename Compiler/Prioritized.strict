@@ -1,15 +1,16 @@
 has arguments Texts
-IsWanted(gate = Process.Variable("STRICT_GATE")) Boolean
-	Prioritized(("test", "Math/Size.strict", ".", "unit")).IsWanted("")
-	Prioritized(("test", "Math/Size.strict")).IsWanted("")
-	Prioritized(("check", "Math")).IsWanted("")
-	Prioritized(("test", "Math", ".", "native")).IsWanted("") is false
-	Prioritized(("test", "Math", ".", "lines")).IsWanted("") is false
-	Prioritized(("build", "Strict.strict")).IsWanted("") is false
-	Prioritized(("check", "Math")).IsWanted("1") is false
+IsWanted(gate = Process.Variable("STRICT_GATE"), slot = Process.Variable("STRICT_SLOT")) Boolean
+	Prioritized(("test", "Math/Size.strict", ".", "unit")).IsWanted("", "")
+	Prioritized(("test", "Math/Size.strict")).IsWanted("", "")
+	Prioritized(("check", "Math")).IsWanted("", "")
+	Prioritized(("test", "Math", ".", "native")).IsWanted("", "") is false
+	Prioritized(("test", "Math", ".", "lines")).IsWanted("", "") is false
+	Prioritized(("build", "Strict.strict")).IsWanted("", "") is false
+	Prioritized(("check", "Math")).IsWanted("1", "") is false
+	Prioritized(("test", "Math/Size.strict", "unit")).IsWanted("", "4_test") is false
 	command = arguments.Length > 0 then arguments(0) else ""
 	isBuilt = "native" is in arguments or "lines" is in arguments
-	gate is "" and (command is "check" or command is "test" and isBuilt is false)
+	gate is "" and slot.EndsWith("_test") is false and (command is "check" or command is "test" and isBuilt is false)
 HasLowered Boolean slow
 	if IsWanted
 		ignore(Process.Lower(true))
