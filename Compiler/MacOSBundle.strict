@@ -68,8 +68,17 @@ Ship
 	folder = release.Parent + "/Release"
 	for (release.Parent, folder, folder + macOs, app, Contents, Contents + resources)
 		Directory.Create(value)
-	release.Refresh(Contents + macOs, Contents + resources + "/Content", BuildOutput.Deliver(base), List(Text) + "")
+	release.Refresh(Contents + macOs, Contents + resources + "/Content", BuildOutput.Deliver(base), List(Text))
+	program = LinkedProgram(BuildOutput.Deliver(base))
+	if File(program).Exists and release.IsPlaced(program, Contents + macOs + "/" + Name) is false
+		return Error("ReleaseNotReplaced")
 	Complete(release.Icon)
+LinkedProgram(program Text) Text
+	MacOSBundle.LinkedProgram("obj/output/Missing/App") is "obj/output/Missing/App"
+	File("obj/output/HeldApp").Write("old") is not Error and File("obj/output/HeldApp.new").Write("new") is not Error
+	MacOSBundle.LinkedProgram("obj/output/HeldApp") is "obj/output/HeldApp.new"
+	held = Intermediates.Target(program, true, "")
+	File(held).Exists and File(held).Modified >= File(program).Modified then held else program
 Converting(icon Text) Text
 	MacOSBundle("Missing/App").Converting("a.ico").StartsWith("-s format icns \"a.ico\" --out ")
 	"-s format icns \"" + icon + "\" --out \"" + Contents + resources + "/" + Name + ".icns\""

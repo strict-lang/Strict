@@ -1,0 +1,38 @@
+has logger
+constant seconds = 60
+constant previous = ".previous"
+constant place = "/Shipped"
+constant shipped = "/Release/MacOS/Shipped.app/Contents/MacOS/Shipped"
+constant texts = ("first", "second")
+Run Number
+	if Platform.Current is not Platform.MacOS
+		logger.Log("CheckShipped skipped: only macOS packs a program into an app")
+		return 0
+	folder = Directory.Temporary + "/Shipped_" + Process.Id
+	Directory.Create(folder)
+	problem = Verify(folder, 0)
+	ignore(Directory.Delete(folder))
+	if problem is not ""
+		return Error(problem)
+	logger.Log("CheckShipped passed: the app holds the program just linked while its tests still run")
+	0
+Verify(folder Text, at Number) Text slow
+	if at is texts.Length
+		return ""
+	held = Link(folder + place, texts(at))
+	MacOSBundle(folder + place).Ship
+	linked = Process.RunTool(held, "", seconds).Output.Trim
+	packed = Process.RunTool(folder + shipped, "", seconds).Output.Trim
+	if linked is not texts(at) or packed is not linked
+		return "Build of " + texts(at) + ": linked prints " + linked + ", app prints " + packed
+	ignore(File(held).Rename(folder + place))
+	Verify(folder, at + 1)
+Link(program Text, text Text) Text slow
+	held = Intermediates.Target(program, true, "")
+	ignore(File(program).Rename(program + previous))
+	File(program + ".strict").Write(("has logger", "Run", "\tlogger.Log(\"" + text + "\")"))
+	built = Process.RunTool(CheckTests.Tool, "build \"" + program + ".strict\"", seconds)
+	logger.Log(built.Output + built.error)
+	ignore(File(program).Rename(held))
+	ignore(File(program + previous).Rename(program))
+	held

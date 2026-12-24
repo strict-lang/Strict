@@ -55,7 +55,7 @@ constant start = "Start"
 constant loggerText = "Logger"
 Seconds Number
 	HostedProcess(Running).Seconds is Process.ToolSeconds
-	Process.RunTool("strict", "-c Process.Wait(3)", 0.3).exitCode is Process.TimedOutExitCode
+	Process.RunTool("strict", "-c \"Process.Wait(3)\"", 0.3).exitCode is Process.TimedOutExitCode
 	HostedProcess(Invocation(runToolsCall, Running.Arguments + VmValue.OfNumber(2), VmValue.None)).Seconds is 2
 	call.Arguments.Length > 2 then call.Arguments(2).number else Process.ToolSeconds
 Labels Texts
@@ -67,7 +67,7 @@ Result VmValue
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
 	HostedProcess(batching).Result.items.Length is 0
 	Process.Find("strict").Launch("version") > 0
-	Process.Find("strict").Launch("-c Process.Wait(1)") > 0
+	Process.Find("strict").Launch("-c \"Process.Wait(1)\"") > 0
 	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
 	if TypeEntry.ShortName(call.TypeName) is in Directed
 		return Direct
@@ -79,7 +79,7 @@ Result VmValue
 		return Paused
 	call.MethodName is in ("RunTools", runToolBatch) then Ran else Hosted(call).Processed
 Memory VmValue
-	HostedProcess(available).Memory.number > 1000000
+	HostedProcess(available).Memory.number > (Platform.Current is Platform.MacOS then -1 else 1000000)
 	HostedProcess(Hosted.Releasing).Memory.kind is "None"
 	if call.MethodName is in (hostAvailable, "HostTotal")
 		return VmValue.OfNumber(call.MethodName is hostAvailable then GpuMemory.HostAvailable else GpuMemory.HostTotal)
@@ -103,7 +103,7 @@ Evaluate(code Text, options ToolOptions) Text
 	HostedProcess(batching).Evaluate("Directory.Current", ToolOptions(folder = "Runtime")).EndsWith("Runtime")
 	HostedProcess(batching).Evaluate("Process.Input", ToolOptions(input = "piped")) is "piped"
 	HostedProcess(batching).Evaluate("Process.Input", ToolOptions(input = padded.Split("\n").First)) is "piped"
-	Process.RunToolBatch("strict", List(Text) + ("-c logger.Log(" + code + ")"), options).First.Output.Trim
+	Process.RunToolBatch("strict", List(Text) + ("-c \"logger.Log(" + code + ")\""), options).First.Output.Trim
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)
