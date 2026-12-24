@@ -17,6 +17,22 @@ constant Shapes = MemberEntry("shapes", "Strict/List(Shape)", List(InstructionEn
 constant shapesLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
 constant pairedInstructions = shapesLoops + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer") + InstructionEntry(InstructionType.LoopEnd, List(Text), 2) + InstructionEntry(InstructionType.LoopEnd, List(Text), 4)
 constant Paired = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Shapes, "None", pairedInstructions)))
+constant choice = "conditional"
+constant Failed = InstructionEntry.Invoke(7, ("Strict/Error", "from", "Strict/Error", "name"), 0, -1)
+constant Chosen = KindFacts(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry("Run", List(MemberEntry), "None", (
+			NewShape,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "conditional0"),
+			Failed,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "conditional0"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "failure"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "conditional0")
+		))
+	)
+)
 constant characters = "characters"
 constant elementsText = "elements"
 constant list = "List("
@@ -91,25 +107,24 @@ Writer(position Number, register Number) Number
 VariableKind(position Number, name Text) Text
 	Graded.VariableKind(2, "letter") is TypeName.Text
 	Graded.VariableKind(2, "width") is TypeName.Number
+	Chosen.VariableKind(5, "conditional0") is "Shape" and Chosen.VariableKind(5, "failure") is TypeName.Error
+	Chosen.KindOf(6, 8) is "Shape"
 	found = Store(position, name)
 	if found < 0
 		return DeclaredKind(position, name)
+	kind = StoredKind(found, name)
+	isFailed = kind is TypeName.Error and name.IndexOf(choice) >= 0
+	other = isFailed then Store(found, name) else Number.NotFound
+	other < 0 then kind else StoredKind(other, name)
+StoredKind(found Number, name Text) Text
+	Chosen.StoredKind(1, "conditional0") is "Shape" and Chosen.StoredKind(3, "conditional0") is TypeName.Error
 	known = function.kindTable.Kind(function, found)
 	if known is not ""
 		return known
 	store = function.method.instructions(found)
 	if store.kind is InstructionType.StoreConstantToVariable
 		return ConstantKind(PayloadDecoder(store).Value(0), store.texts)
-	WrappedKind(KindOf(found, store.payload(0)), name)
-WrappedKind(kind Text, name Text) Text
-	Lettered.WrappedKind("Character", "inline3_number") is TypeName.Number
-	Lettered.WrappedKind("Character", "number") is "Character"
-	Lettered.WrappedKind(TypeName.Number, "inline3_number") is TypeName.Number
-	changing = function.TypeOf(kind).Changing
-	if changing.Length is not 1 or changing.First.Name is in (Implicit.Value, Implicit.Outer, characters, elementsText)
-		return kind
-	isMember = name.StartsWith("inline") and name.EndsWith("_" + changing.First.Name)
-	isMember then TypeEntry.ShortName(changing.First.typeName) else kind
+	PackedKinds(function, found).Unwrap(KindOf(found, store.payload(0)), name)
 Store(position Number, name Text) Number
 	Graded.Store(2, "letter") is 1
 	Graded.Store(2, "width") is -1
