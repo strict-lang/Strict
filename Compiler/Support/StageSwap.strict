@@ -10,6 +10,4 @@ Take(free Text) Text slow
 	File(swap.stage).Write("second") is not Error and swap.Take(spare) is ""
 	File(swap.target).ReadText is "second" and File(swap.stage).Exists is false
 	ignore(File(target).Rename(free))
-	if File(stage).Rename(target) is Error
-		return stage + " can not take the place of " + target
-	""
+	File(stage).Rename(target) is Error then stage + " can not take the place of " + target else ""

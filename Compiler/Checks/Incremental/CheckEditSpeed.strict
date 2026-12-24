@@ -9,6 +9,9 @@ constant rounds = 3
 constant maxRatio = 1.33
 constant marginSeconds = 0.25
 constant validCeiling = 900
+constant noise = 0.1
+constant mostKept = 50
+constant drifts = TypeSource.Root + "/obj/EditSpeedDrift.txt"
 constant depFile = "/Dep.strict"
 constant extraFile = "/Extra.strict"
 constant mainFile = "/Main.strict"
@@ -24,7 +27,6 @@ constant discoveryMark = "Frontend / source discovery (1 of "
 constant countSlot = "es_cnt_" + Process.Id
 constant candSlot = "es_c_" + Process.Id
 constant baseSlot = "es_b_" + Process.Id
-constant bestText = "s, best "
 constant stopText = "stop"
 constant probeLog = "[build] Linking: 0.05 s\n[build] Verify / test execution A.strict: 0.01 s\n[build] Frontend / source discovery (1 of 4 files): 0.001 s\n00.3s: Emitted 3 functions (2 reused)"
 constant failedLog = "[build] Verify / test execution A.strict: 0.01 s\n[build] Linking: 0.05 s"
@@ -48,18 +50,25 @@ Check(folder Text) Text slow
 		baseTimes.Add(RunEdits(folder + "/b", installed, baseSlot))
 	Compare(Median(candTimes), Median(baseTimes))
 Compare(candMed Number, baseMed Number) Text slow
-	best = Best(candMed, baseMed)
-	allowed = (baseMed * maxRatio + marginSeconds).Minimum(best * maxRatio + marginSeconds)
+	kept = Fusion.Read(drifts)
+	before = Known(kept, Stamp(installed))
+	allowed = baseMed / before * maxRatio + marginSeconds
+	told = " in the same run, " + before.Round(2) + " times the fastest one before, allowed " + allowed.Round(3) + " s"
+	measured = candMed.Round(3) + " s, installed " + baseMed.Round(3) + " s" + told
 	if candMed > allowed
-		return "EditSpeedSlow: candidate " + candMed.Round(3) + "s > allowed " + allowed.Round(3) + (
-			"s (installed " + baseMed.Round(3) + bestText + best.Round(3) + "s)"
-		)
-	logger.Log(
-		"CheckEditSpeed passed: candidate " + candMed.Round(3) + "s, installed " + baseMed.Round(3) + bestText + (
-			best.Round(3) + "s"
-		)
-	)
+		return "EditSpeedSlow: candidate " + measured
+	ignore(File(drifts).Write(Text.Combine(Keep(kept, Stamp(tool), Drift(candMed, baseMed, before)), "\n")))
+	logger.Log("CheckEditSpeed passed: candidate " + measured)
 	""
+Keep(lines Texts, stamp Text, drift Number) Texts
+	CheckEditSpeed(Logger).Keep(("5 1 1.25", "7 2 1.5"), "5 1", 1) is ("7 2 1.5", "5 1 1")
+	recent = lines.Slice((lines.Length - mostKept).Maximum(0), lines.Length.Minimum(mostKept))
+	Others(recent, stamp) + (stamp + " " + drift)
+Others(lines Texts, stamp Text) Texts
+	CheckEditSpeed(Logger).Others(("5 1 1.25", "7 2 1.5"), "5 1") is ("7 2 1.5")
+	for lines
+		if value.StartsWith(stamp + " ") is false
+			value
 CounterProblem(folder Text) Text slow
 	Prepare(folder)
 	Process.ChangeVariable(profileVar, "1")
@@ -118,16 +127,21 @@ Median(values Numbers) Number
 	CheckEditSpeed(Logger).Median((0.9, 0.3, 0.5)) is 0.5
 	sorted = values.Sorted
 	sorted((sorted.Length / 2).Floor)
-Best(candidate Number, baseline Number) Number slow
-	cores = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
-	path = TypeSource.Root + "/obj/EditSpeedBest_" + cores + ".txt"
-	exists = File(path).Exists
-	stored = exists then File(path).ReadText.Trim to Number else Error("Empty")
-	kept = stored is Error then baseline else stored.Minimum(baseline)
-	updated = candidate < kept and candidate < validCeiling then candidate else kept
-	if exists is false or updated < kept
-		ignore(File(path).Write(updated to Text))
-	kept
+Drift(candidate Number, baseline Number, before Number) Number
+	CheckEditSpeed(Logger).Drift(1.02, 1, 1.2) is 1.2 and CheckEditSpeed(Logger).Drift(1.25, 1, 1.2) is 1.5
+	CheckEditSpeed(Logger).Drift(0.5, 1, 1.2) is 1
+	ratio = candidate / baseline
+	((ratio - 1).Absolute <= noise then before else before * ratio).Maximum(1)
+Known(lines Texts, stamp Text) Number
+	CheckEditSpeed(Logger).Known(("5 1 1.25", "7 2 1.5"), "7 2") is 1.5
+	CheckEditSpeed(Logger).Known(List(Text) + "5 1 1.25", "7 2") is 1
+	for lines
+		if value.StartsWith(stamp + " ")
+			return value.Substring(stamp.Length + 1) to Number
+	1
+Stamp(exe Text) Text slow
+	CheckEditSpeed(Logger).Stamp(installed) is CheckEditSpeed(Logger).Stamp(installed)
+	File(exe).Length + " " + File(exe).Modified
 StopAll(saved Texts, home Text, folder Text) slow
 	Process.ChangeVariable(profileVar, "")
 	Process.ChangeVariable(serverVar, "")

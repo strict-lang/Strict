@@ -4,7 +4,6 @@ has Content Text
 constant Added = "Added"
 constant Go = "Go Number\n\tAdded.Go is 1\n\t"
 constant Add = "Add(left Number, right Number) Number\n\tAdd(1, 2) is 3\n\t"
-constant Judged = ("Circle", "Safe")
 constant Marks = ("|", "~", "`", "$R", "$0", "$Z", "$B", "$a")
 constant Codes = (0, 26, 65279, 228)
 constant Signs = ("\r\n", "\n", "\t", "\r", Attempt.Sign(0), Attempt.Sign(1), Attempt.Sign(2), Attempt.Sign(3))
@@ -42,9 +41,9 @@ Refused(row Text) Attempt
 	fields = row.Split("\t")
 	Attempt(fields(0) is "Tests" then "013" else "13", "Add", Read(fields(3), Add))
 Allowed(row Text) Attempt
-	Sample.Allowed("Marks\t\ta~b") is Attempt("0", "Marks", "a\nb") and Sample.Allowed("Safe\t\ta").codes is "13"
+	Sample.Allowed("Marks\t\ta~b") is Attempt("0", "Marks", "a\nb")
 	fields = row.Split("\t")
-	Attempt(fields(0) is in Judged then "13" else "0", fields(0), Read(fields(2), ""))
+	Attempt("0", fields(0), Read(fields(2), ""))
 IsRight(ran ProcessResult) Boolean
 	Sample.IsRight(ProcessResult(3, "refused: a", "")) and Sample.IsRight(ProcessResult(0, "", "")) is false
 	Sample.IsRight(ProcessResult(124, "", "")) is false
