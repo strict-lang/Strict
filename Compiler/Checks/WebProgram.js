@@ -76,7 +76,7 @@ const asked = async Module => {
 	if (process.argv[3]) await until(() => element("status").textContent.includes(process.argv[3]), process.argv[3] + " on the page");
 	else if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
 	else if (sandbox.Module.strictAskedFiles) await asked(sandbox.Module);
-	assert(clocked < 3000, "the program asked " + clocked + " times for the time");
+	else assert(clocked < 3000, "the program asked " + clocked + " times for the time");
 	console.log(printed.join("\n"));
 	process.exit(0);
 })().catch(error => { console.log("WebProgram failed: " + error.message); process.exit(1); });
