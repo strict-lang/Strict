@@ -1,0 +1,8 @@
+has number
+from(text)
+	WordLength("four").Doubled is WordLength("fourfour")
+	WordLength("four").number is 4
+	WordLength(text.Length)
+Doubled WordLength
+	WordLength(3).Doubled.number is 6
+	WordLength(number * 2)

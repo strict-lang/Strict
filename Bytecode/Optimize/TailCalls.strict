@@ -8,6 +8,11 @@ constant Branched = (Again, Kept, InstructionEntry(InstructionType.JumpEnd, List
 constant Sample = TailCalls(List(TypeEntry) + Counter)
 constant Itself = MethodEntry("Count", List(MemberEntry), "Strict/Number", (InstructionEntry.Invoke(1, ("Strict/Counting", "Count", "Strict/Number"), List(Number), -1), InstructionEntry.Return(1)))
 constant Constant = TypeEntry("Strict/Counting", List(MemberEntry) + MemberEntry("Count", "Strict/Number", List(InstructionEntry), true), List(MethodEntry) + Itself)
+constant Making = MethodEntry(Counting, Name = Implicit.From, instructions = (
+	Counting.instructions(0),
+	InstructionEntry(Again, texts = ("Strict/Counting", Implicit.From, "Strict/Counting", "number")),
+	InstructionEntry.Return(1)
+))
 constant tailId = 1000000
 constant Start = InstructionEntry.Jump(InstructionType.JumpEnd, tailId)
 constant Restart = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, tailId)
@@ -50,8 +55,9 @@ Loop(type TypeEntry, method MethodEntry) MethodEntry
 IsTail(type TypeEntry, method MethodEntry, position Number) Boolean
 	Sample.IsTail(Counter, Counting, 1)
 	Sample.IsTail(Counter, Counting, 0) is false
+	Sample.IsTail(TypeEntry(Counter, methods = List(MethodEntry) + Making), Making, 1) is false
 	call = method.instructions(position)
-	if call.kind is not InstructionType.Invoke
+	if call.kind is not InstructionType.Invoke or method.Name is Implicit.From
 		return false
 	count = 5 + call.payload(3)
 	isOwn = TypeEntry.ShortName(call.texts(0)) is TypeEntry.ShortName(type.Name) and type.ConstantSlot(method) < 0
