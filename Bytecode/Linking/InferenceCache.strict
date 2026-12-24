@@ -12,12 +12,19 @@ Of(files Texts, path Text) InferenceCache
 	Written.entries.Length is 1 and Written.Of(KeptInference.Pair, "Logger.strict").entries.Length is 2
 	None.Of(KeptInference.Pair, "TextWriter.strict").entries.Length is 1
 	InferenceCache(Logged, isVerified = true).Of(KeptInference.Pair, "Logger.strict").isVerified
-	joined = Fitting(files, path).Of(files, path, isVerified)
+	None.Of(KeptInference.Strays, KeptInference.Strays.Last).Result.joined is ResolveCheck.Inference(KeptInference.Strays)
+	fitting = Fitting(files, path)
+	isWhole = IsRepeating(files) and path is in files and fitting.IsReusable(files, path, isVerified) is false
+	joined = isWhole then fitting.Mentioned(files, files.Index(path)) else fitting.Of(files, path, isVerified)
 	if joined.folder is ""
 		return InferenceCache(entries, joined, isVerified, decoded)
 	others = Others(files, path)
 	kept = others.Slice(0, others.Length < Limit then others.Length else Limit - 1)
 	InferenceCache(List(KeptInference) + joined + kept, joined, isVerified, decoded)
+IsRepeating(files Texts) Boolean
+	None.IsRepeating(KeptInference.Strays) and None.IsRepeating(KeptInference.Pair) is false
+	shorts = ResolveCheck.TypeNames(files)
+	shorts.Unique.Length < files.Length or FolderTypes(files).IsPluralClash(shorts, "")
 Fitting(files Texts, path Text) KeptInference
 	Logged.Fitting(KeptInference.Pair, "Logger.strict").base.files is KeptInference.Writer
 	Logged.Fitting(KeptInference.Pair, "Text.strict").folder is ""

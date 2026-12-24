@@ -15,7 +15,7 @@ constant Writer = List(Text) + "TextWriter.strict"
 constant loggers = Empty.Of(Pair, "Logger.strict")
 constant Lasting = ("Examples/Collections/EnumeratedContext.strict", "Examples/Collections/Enumerated.strict")
 constant worlds = ("./Examples/Worlds/Arena/Scene.strict", "./Examples/Worlds/Starfall/Scene.strict", "./Examples/Worlds/Catalog.strict")
-constant strays = (worlds(0), worlds(1), "./Examples/Worlds/Auth/Account.strict")
+constant Strays = (worlds(0), worlds(1), "./Examples/Worlds/Auth/Account.strict")
 constant One = List(Scope) + KnownTypes.NoMembers
 constant Counted = TypeInference(KnownTypes(List(Text) + "TextWriter", List(Scope) + KnownTypes.CountMembers, One, One), One)
 constant Writing = Empty.Of(Pair, "TextWriter.strict")
@@ -30,7 +30,7 @@ Of(files Texts, path Text, isVerified = false) KeptInference
 	Empty.Of(Lasting, Lasting(0)).joined.types.MembersOf("EnumeratedContext").TypeOf("deadline") is "Number"
 	Writing.tested is "TextWriter.strict" and Writing.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	Empty.Of(worlds, worlds.Last).joined is ResolveCheck.Inference(worlds)
-	TypeChoice.Plain.Ambiguous(Empty.Of(strays, strays.Last).joined.types.names, strays.Last).Length is 1
+	TypeChoice.Plain.Ambiguous(Empty.Of(Strays, Strays.Last).joined.types.names, Strays.Last).Length is 1
 	at = files.Index(path)
 	if at >= 0 and IsReusable(files, path, isVerified)
 		return Replaced(files, at)
