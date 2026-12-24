@@ -50,8 +50,12 @@ Forget(paths Texts) slow
 	for paths.Length is 0 then paths else SourceFiles(TypeSource.Root).Of(paths.First, paths)
 		if FileCompiler.Normalize(value).StartsWith(prefix)
 			File(BinaryFile(value).Path).Delete
+IsCold Boolean slow
+	CachePrune.IsCold is (Process.Variable(WholeFile.Since) is not "")
+	Process.Variable(WholeFile.Since) is not ""
 Doubt(reason Text) slow
-	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and Process.Variable(Doubted) is "UnresolvedLink: A.B"
+	constant expected = IsCold then "" else "UnresolvedLink: A.B"
+	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and Process.Variable(Doubted) is expected
 	CachePrune(Swept).Rerun(versionOnly, 0) is 0 and Process.Variable(Doubted) is ""
 	CachePrune.Doubt("a.c:1: error") is not Error and Process.Variable(Doubted) is ""
 	CachePrune.Doubt(Refused + "a.exe") is not Error and Process.Variable(Doubted) is ""
@@ -62,13 +66,14 @@ Doubt(reason Text) slow
 	) >= 0 or reason.IndexOf("TypeNotFound") >= 0 or reason.IndexOf("AmbiguousType") >= 0 or reason.StartsWith(
 		"Error: Failed"
 	)
-	if Process.Variable(WholeFile.Since) is not "" or isCacheIssue is false
+	if IsCold or isCacheIssue is false
 		Logger.Log(reason)
 		return
 	Process.ChangeVariable(Doubted, reason)
 Judge(issues Texts) slow
 	isPackaged and CachePrune.Judge(List(Text) + (packagedFile + ":line 1: PackageNotFound: Math/Size")) is not Error
-	Process.Variable(Doubted).EndsWith("Math/Size") and Process.ChangeVariable(Doubted, "") is not Error
+	Process.Variable(Doubted).EndsWith(IsCold then "" else "Math/Size")
+	Process.ChangeVariable(Doubted, "") is not Error
 	CachePrune.Judge(List(Text) + (packagedFile + ":line 1: NameNotFound: Math/Size")) is not Error
 	CachePrune.Judge(List(Text) + (startFile + ":line 1: PackageNotFound: Math/Sizes")) is not Error
 	Process.Variable(Doubted) is ""
