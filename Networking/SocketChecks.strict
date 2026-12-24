@@ -1,5 +1,7 @@
 constant serverNotOpened = "ServerNotOpened"
 constant localhost = "127.0.0.1"
+constant passedBytes = "a".Repeat(4000).Bytes
+constant allowedGrowth = 8000000
 Failures Number slow
 	Socket.Send(0, List(Number)) is Error("InvalidSocket")
 	Socket.Receive(0, 1) is Error("InvalidSocket")
@@ -12,6 +14,22 @@ Failures Number slow
 	Loopback(Socket.Local(0)) is not Error
 	Reopen(Socket.Listen(0)) is not Error
 	0
+Grow(server Number) Number slow
+	SocketChecks.Grow(Socket.Local(0)) < allowedGrowth
+	client = Socket.Connect(localhost, Socket.Port(server))
+	accepted = Socket.Accept(server)
+	warmed = (Pass(client, accepted), Pass(client, accepted), Pass(client, accepted)).Last
+	grown = Pass(client, accepted) - warmed
+	for (client, accepted, server)
+		Socket.Close(value)
+	grown
+Pass(client Number, accepted Number) Number slow
+	constant rounds = 500
+	for rounds
+		Socket.Send(client, passedBytes)
+		ignore(Socket.Receive(accepted, passedBytes.Length))
+	Process.Collect
+	Process.MemoryUsed
 Refuse(server Number) slow
 	SocketChecks.Refuse(Socket.Local(0)) is not Error
 	if server is Error

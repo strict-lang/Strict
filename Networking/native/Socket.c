@@ -213,15 +213,20 @@ STRICT_EXPORT double Socket_Send(double self, double socket, double bytes)
 	return 0;
 }
 
+/* The list of the last call is kept until the next one, the caller copies it right away. */
 STRICT_EXPORT double Socket_Receive(double self, double socket, double count)
 {
+	static _Thread_local strict_numbers* result;
 	if ((int)socket <= 0)
 		return strict_fail("InvalidSocket");
 	int wanted = (int)count;
 	if (wanted < 0)
 		return strict_fail("InvalidCount");
 	if (wanted == 0)
-		return strict_numbers_result((const strict_numbers*)calloc(1, sizeof(strict_numbers)));
+	{
+		static const strict_numbers nothing;
+		return strict_numbers_result(&nothing);
+	}
 	unsigned char* buffer = (unsigned char*)malloc((size_t)wanted);
 	if (buffer == 0)
 		return strict_fail("OutOfMemory");
@@ -237,7 +242,8 @@ STRICT_EXPORT double Socket_Receive(double self, double socket, double count)
 		got += read;
 	}
 	size_t size = sizeof(strict_numbers) + sizeof(double) * (size_t)wanted;
-	strict_numbers* result = (strict_numbers*)malloc(size);
+	free(result);
+	result = (strict_numbers*)malloc(size);
 	if (result == 0)
 	{
 		free(buffer);
