@@ -1,5 +1,6 @@
 has base Text
 has root Text
+has isFull = false
 constant Detailed = WindowsResource("obj/output/Detailed/Detailed", ".")
 constant plain = WindowsResource("Examples/Sum", ".")
 constant header = (0, 0, 0, 0, 32, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0)
@@ -18,7 +19,7 @@ Linked Text slow
 	Directory.Create("obj/output/Taken.res") is not Error
 	elsewhere or WindowsResource("obj/output/Taken", ".").Linked.StartsWith(Failed)
 	script = Script
-	if (IsKept(script) and IsNewer(Release(base).Icon)) is false
+	if isFull or IsKept(script) is false or IsNewer(Release(base).Icon) is false
 		File(base + resExtension).Delete
 		File(base + rcExtension).Write(script)
 		tool = ToolRunner(Toolchain(Platform.Windows, root).Locate("llvm-rc"))

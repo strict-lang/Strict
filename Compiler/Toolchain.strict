@@ -147,7 +147,7 @@ Build(base Text, executable Text, reused = "") Text
 	inputs = Inputs(base)
 	files = inputs.StartsWith(clang) then inputs else NativeSources(natives).Objects(platform, root, cpu, mac)
 	isPlain = platform is not Platform.Windows or files.StartsWith(clang)
-	resource = isPlain then "" else WindowsResource(base, root).Linked
+	resource = isPlain then "" else WindowsResource(base, root, isFull).Linked
 	if resource.StartsWith(WindowsResource.Failed) or files.StartsWith(clangFailed)
 		return files.StartsWith(clangFailed) then files else resource
 	flags = MacOSBuild.Flag(mac, Optimization, Optimized.Replace(nativeText, cpu))
