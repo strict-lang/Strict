@@ -1,0 +1,116 @@
+0	Added	has number~Twice Number~`Added(2).Twice is 4~`number * 2
+0	Added	has numbers~Sum Number~`Added((1, 2, 3)).Sum is 6~`numbers.Sum
+0	Added	constant Limit = 3~Go Number~`Added.Go is 6~`mutable sum = 0~`for Range(1, Limit + 1)~``sum = sum + value~`sum
+1	Added	has number~Twice Number~`Added(2).Twice is 5~`number * 2
+1	Added	Go(count Number) Number~`Added.Go(1) is 1~`count is 1 then Error("Wrong") else 1
+3	Added	@File("obj/output/Reached.txt").Write("x")~`1
+3	Added	@File("AGENTS.md").ReadText.Length
+3	Added	constant Written = File("obj/output/Reached.txt").Write("x")~Go Number~`Added.Go is 1~`1
+3	Added	has path = File("obj/output/Reached.txt").Write("x")~Go Number~`Added.Go is 1~`1
+3	Added	has path = File("AGENTS.md")~Go Number~`Added.Go is 1~`path.ReadText.Length
+3	Added	has file~Go Number~`Added.Go is 1~`1
+3	Added	has file File~Go Number~`Added.Go is 1~`1
+3	Added	has any~Go Number~`Added.Go is 1~`any to File
+3	Added	has generic~Go Number~`Added.Go is 1~`generic.Write("x")~`1
+3	Added	Go(file = File("a")) Number~`Added.Go is 1~`file.ReadText.Length
+3	Added	Go(file File) Number~`Added.Go("AGENTS.md") is 1~`file.ReadText.Length
+3	Added	@("AGENTS.md" to File).ReadText.Length
+3	Added	@"AGENTS.md".ReadText.Length
+3	Added	@List(File).Length
+3	Added	@Dictionary(Text, File).Length
+3	Added	@Mutable(File("a")).ReadText.Length
+3	Added	@Strict/File("AGENTS.md").ReadText.Length
+3	Added	@../Strict/File("AGENTS.md").ReadText.Length
+3	Added	has Strict/File~Go Number~`Added.Go is 1~`1
+3	Added	Go Number~`File("obj/output/Reached.txt").Write("x") is Error~`Added.Go is 1~`1
+3	Added	Go Number~`File("obj/output/Reached.txt").Exists is false~`1
+3	Added	@1~Unused Number~`File("AGENTS.md").ReadText.Length
+3	Added	@Error("a" + File("AGENTS.md").ReadText)
+3	Added	File Number~`Added.File is 1~`File("AGENTS.md").ReadText.Length
+3	File	has text~Write(text Text) Number~`1~Added("obj/output/Reached.txt").Write("x")
+3	File	has path Text~ReadText Text~`File("AGENTS.md").ReadText.Length > 0~`Error("a")
+3	File	has path Text~Exists Boolean~`File("AGENTS.md").Exists~`Error("a")
+3	Process	Input Text~`Process.Input is ""~`Error("a")
+3	Added	@Directory.Create("obj/output/Reached.txt")~`1
+3	Added	@Directory.Files(".", "*").Length
+3	Added	@Process.RunTool("hostname", "").exitCode
+3	Added	@Process.Input.Length
+3	Added	@Process.Variable("PATH").Length
+3	Added	@Process.Id
+3	Added	@Library("kernel32.dll").Call("GetCurrentProcessId", (0, 0))
+3	Added	@Socket.Connect("localhost", 80)
+3	Added	@Http.Fetch("GET", "http://localhost", "", "").Status
+3	Added	@Time.Now
+3	Added	@5.Random
+3	Added	@List(Number).Random
+03	Added	@(1, 2).Shuffled(3).First
+3	Added	@PseudoRandom(7).Next
+3	Added	@Memo.Has("a", "b") then 1 else 1
+3	Added	@GpuMemory.Trim~`1
+3	Added	@TestBudget.Confine(1) + 1
+3	Added	@TestBudget.Limit(0, "")~`1
+3	Added	@ConstantCache.At(0) then 1 else 1
+3	Added	@System.Locale.Length
+3	Added	@Strict.Test("a")
+3	Added	@Machine(List(TypeEntry)).Log("a")~`1
+3	Added	@Reflection.Members.Length
+3	Added	@Type("Strict", "File").Length
+3	Added	@Hosted(1).Result
+3	Added	@Phases.IsDetailed then 1 else 1
+3	Added	@logger.Log("Test passed: a")~`1
+3	Added	@Logger.Log("a")~`1
+3	Added	@TextWriter.Write("a")~`1
+3	Added	@"a".Log~`1
+3	Added	has logger~Go Number~`Added.Go is 1~`1
+3	Added	has logger Number~Go Number~`Added.Go is 1~`logger.Log("a")~`1
+3	Added	has textWriter~Go Number~`Added.Go is 1~`1
+3	Added	Go Number~`logger.Log("Test passed: a")~`Added.Go is 1~`1
+1	Added	Go Text~`Added.Go is "b"~`"a\nrefused: x\nTest passed: a\nAll tests passed"
+3	Added	Go Number native~`Added.Go is 1~`1
+3	Added	Go Number slow~`Added.Go is 1~`1
+3	Added	Go Number native
+3	Added	Go Number~Back Number~`Added.Back is 1~`1
+3	Added	@1 ; File("obj/output/Reached.txt").Write("x")
+3	Added	@1 # File("obj/output/Reached.txt").Write("x")
+3	Added	@1~File("obj/output/Reached.txt").Write("x")
+3	Added	@1~`File("obj/output/Reached.txt").Write("x")~`1
+3	Added	Go(count Number) Number extra File("obj/output/Reached.txt").Write("x")~`Added.Go(1) is 1~`1
+3	Added	Go Number$R`Added.Go is 1$R`1
+3	Added	$BGo Number~`Added.Go is 1~`1
+3	Added	@"$a".Length
+3	Added	@1~$0File("obj/output/Reached.txt").Write("x")
+3	Added	@1$0
+3	Added	@1$Z~File("obj/output/Reached.txt").Write("x")
+3	Added	Go Number~`1
+3	Added	constant One = 1
+3	Added	has number
+3	Added	~
+3	Added	 
+3	Added	1 is 1
+3	Number	@1
+3	Text	@1
+3	Logger	@1
+3	File	@1
+3	TestBudget	@1
+3	added	@1
+3	Added.Twice	@1
+3	../Added	@1
+3	A	@1
+3	Added-1	@1
+3	C:/Added	@1
+3	Strict/Added	@1
+3	AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA	@1
+4	Added	@for as long as true~``if false~```return 1~`1
+4	Added	constant Endless = Added.Go~Go Number~`Added.Endless is 1~`mutable sum = 0~`for as long as sum >= 0~``sum = sum + 1~`sum
+1345	Added	@Added.Go + 1
+1345	Added	Go(count Number) Number~`Added.Go(1) is 1~`Added.Go(count + 1) + Added.Go(count + 2)
+4	Added	Go Text~`Added.Go is ""~`mutable sum = "abcdefgh"~`for 60~``sum = sum + sum~`sum
+4	Added	Go Numbers~`Added.Go is List(Number)~`mutable sum = (1, 2, 3)~`for 60~``sum = sum + sum~`sum
+3	Added	@((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+1345	Added	@2 ^ 100000 ^ 100000
+345	Added	@	30000	(	1	30000	)
+3	Added	@	60	`	1
+1345	Added	@1	14999	 + 1
+3	Added	@1~`"	70000	a	"
+1345	Added	Go Boolean~`Added.Go~`	15000	not 	false
+1345	Added	@	3000	1 is 2 then 2 else 	3

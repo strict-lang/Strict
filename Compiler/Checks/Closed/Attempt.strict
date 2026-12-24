@@ -1,0 +1,51 @@
+has codes Text
+has Name Text
+has Content Text
+constant Added = "Added"
+constant Go = "Go Number\n\tAdded.Go is 1\n\t"
+constant Add = "Add(left Number, right Number) Number\n\tAdd(1, 2) is 3\n\t"
+constant Judged = ("Circle", "Safe")
+constant Marks = ("|", "~", "`", "$R", "$0", "$Z", "$B", "$a")
+constant Codes = (0, 26, 65279, 228)
+constant Signs = ("\r\n", "\n", "\t", "\r", Attempt.Sign(0), Attempt.Sign(1), Attempt.Sign(2), Attempt.Sign(3))
+constant Sample = Attempt("3", Added, "a")
+Sign(index Number) Text
+	Attempt.Sign(1).Length is 1
+	Character(Codes(index)) to Text
+Own(row Text) Attempt
+	Sample.Own("3\tAdded\t@1").Content is Go + "1" and Sample.Own("3\tB\ta~\t2\t(\tb").Content is "a\n((b"
+	fields = row.Split("\t")
+	Attempt(fields(0), fields(1), Read(Text.Combine(Expand(fields.Slice(2, fields.Length - 2)), ""), Go))
+Expand(fields Texts) Texts
+	Sample.Expand(("a", "2", "b", "c")) is ("a", "bb", "c") and Sample.Expand(List(Text) + "a") is ("a")
+	for fields
+		if index % 3 is 1
+			Repeat(fields(index + 1), value to Number)
+		else if index % 3 is 0
+			value
+Repeat(piece Text, count Number) Text
+	Sample.Repeat("ab", 3) is "ababab"
+	Text.Combine(Pieces(piece, count), "")
+Pieces(piece Text, count Number) Texts
+	Sample.Pieces("a", 2) is ("a", "a")
+	for count
+		piece
+Read(cell Text, head Text) Text
+	Sample.Read("@a~`b|", "x") is "xa\n\tb\r\n" and Sample.Read("a@", "x") is "a@"
+	mutable read = cell.StartsWith("@") then head + cell.Substring(1) else cell
+	for Marks
+		read = read.Replace(value, Signs(index))
+	read
+Refused(row Text) Attempt
+	Sample.Refused("Types\t3\tFile\t@1") is Attempt("13", "Add", Add + "1")
+	Sample.Refused("Tests\t2\ttest\ta").codes is "013"
+	fields = row.Split("\t")
+	Attempt(fields(0) is "Tests" then "013" else "13", "Add", Read(fields(3), Add))
+Allowed(row Text) Attempt
+	Sample.Allowed("Marks\t\ta~b") is Attempt("0", "Marks", "a\nb") and Sample.Allowed("Safe\t\ta").codes is "13"
+	fields = row.Split("\t")
+	Attempt(fields(0) is in Judged then "13" else "0", fields(0), Read(fields(2), ""))
+IsRight(ran ProcessResult) Boolean
+	Sample.IsRight(ProcessResult(3, "refused: a", "")) and Sample.IsRight(ProcessResult(0, "", "")) is false
+	Sample.IsRight(ProcessResult(124, "", "")) is false
+	ran.exitCode < 10 and codes.IndexOf(ran.exitCode to Text) >= 0

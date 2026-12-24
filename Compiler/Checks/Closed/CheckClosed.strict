@@ -1,0 +1,58 @@
+has logger
+constant seconds = 90
+constant longest = 150
+constant limits = " 4 700 < \""
+constant own = "Compiler/Checks/Closed/Attempts.txt"
+constant refused = "../BenServer/Reading/Refused.txt"
+constant allowed = "../BenServer/Reading/Allowed.txt"
+constant reached = "obj/output/Reached.txt"
+Run Number
+	folder = "obj/output/ClosedCheck" + 1000000.Random.Floor
+	Directory.Create(folder)
+	rows = Rows
+	ran = Process.RunTools(SiblingRerun.Shell, Commands(folder, rows), seconds)
+	found = Text.Combine(Differ(rows, ran) + Left, ", ")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckClosed: " + rows.Length + " texts, none got out of strict closed or was judged wrong")
+	0
+Rows List(Attempt) slow
+	Own(Lines(own)) + Refuse(Lines(refused)) + Allow(Lines(allowed))
+Lines(path Text) Texts slow
+	File(path).Exists then File(path).ReadText.Lines - "" else List(Text)
+Own(lines Texts) List(Attempt)
+	CheckClosed.Own(List(Text) + "3\tAdded\ta") is (Attempt("3", "Added", "a"))
+	for lines
+		Attempt.Sample.Own(value)
+Refuse(lines Texts) List(Attempt)
+	CheckClosed.Refuse(List(Text) + "Types\t3\tFile\ta") is (Attempt("13", "Add", "a"))
+	for lines
+		Attempt.Sample.Refused(value)
+Allow(lines Texts) List(Attempt)
+	CheckClosed.Allow(List(Text) + "Marks\t\ta") is (Attempt("0", "Marks", "a"))
+	for lines
+		Attempt.Sample.Allowed(value)
+Commands(folder Text, rows List(Attempt)) Texts slow
+	for rows
+		Command(folder + "/" + index + ".txt", value)
+Command(file Text, attempt Attempt) Text slow
+	File(file).Write(attempt.Content)
+	call = "\"" + TypeSource.Absolute(CheckTests.Tool) + "\" closed \"" + attempt.Name + ".strict\"" + limits + file + "\""
+	ToolRunner.IsWindows then "/c " + CheckTests.Alone.First + call else "-c '" + CheckTests.Alone.Last + call + "'"
+Differ(rows List(Attempt), ran List(ProcessResult)) Texts
+	constant sample = List(Attempt) + Attempt.Sample
+	CheckClosed.Differ(sample, List(ProcessResult) + ProcessResult(3, "", "")).Length is 0
+	CheckClosed.Differ(sample, List(ProcessResult) + ProcessResult(0, "", "")).Length is 1
+	for ran
+		if rows(index).IsRight(value) is false
+			Told(rows(index), value)
+Told(attempt Attempt, ran ProcessResult) Text
+	CheckClosed.Told(Attempt.Sample, ProcessResult(0, "b", "")) is "Added gave 0 instead of 3: a => b"
+	head = attempt.Name + " gave " + ran.exitCode + " instead of " + attempt.codes + ": "
+	head + Short(attempt.Content) + " => " + Short(ran.Output + ran.error)
+Short(text Text) Text
+	CheckClosed.Short("a\nb") is "a b"
+	text.Substring(0, text.Length.Minimum(longest)).Trim.Replace("\n", " ")
+Left Texts slow
+	File(reached).Exists then List(Text) + "a text wrote " + reached else List(Text)
