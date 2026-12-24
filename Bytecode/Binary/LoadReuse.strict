@@ -172,3 +172,15 @@ Origin(register Number, position Number) Number
 	writer = Writer(register, position, -1)
 	source = writer < 0 then -1 else Source(writer)
 	source < 0 then register else instructions(source).payload(0)
+Variable(entry InstructionEntry) Text
+	Twice.Variable(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "a")) is "a"
+	Twice.Variable(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a")) is ""
+	Twice.Variable(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(at)")) is "at"
+	Twice.Variable(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(1)")) is ""
+	Twice.Variable(InstructionEntry.LoadNumber(0, 1)) is ""
+	if entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.IndexCall)
+		return entry.texts.First
+	if entry.kind is not InstructionType.StoreRegisterToVariable or "(" is not in entry.texts.First
+		return ""
+	place = entry.texts.First.Split("(").Last.Split(")").First
+	place to Number is Error then place else ""

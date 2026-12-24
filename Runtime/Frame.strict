@@ -65,7 +65,10 @@ Finish(arguments List(VmValue)) List(VmValue)
 		else
 			result = Value(entry, position, slots)
 			slots(entry.Target) = result
-			if kind < InstructionType.ArithmeticSeparator or kind is InstructionType.FieldLoad
+			if kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2 and Looping.IsFailed(result)
+				slots(LoopSlot) = Trace(result, position, slots)
+				position = count
+			else if kind < InstructionType.ArithmeticSeparator or kind is InstructionType.FieldLoad
 				position = position + 1
 			else if (kind is InstructionType.Invoke or kind is InstructionType.LoopBegin) and result.kind is changing
 				for result.items

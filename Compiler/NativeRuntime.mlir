@@ -14611,6 +14611,17 @@
   func.func private @strict_list_write(%list: f64, %given: f64, %element: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %index = func.call @strict_list_wrapped(%list, %given) : (f64, f64) -> f64
+    %listLength = func.call @strict_list_length(%list) : (f64) -> f64
+    %below = arith.cmpf olt, %index, %zero : f64
+    %beyond = arith.cmpf uge, %index, %listLength : f64
+    %outside = arith.ori %below, %beyond : i1
+    cf.cond_br %outside, ^outside, ^choose
+  ^outside:
+    %nameLengths = llvm.mlir.addressof @strict_index_out_of_range : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %error = func.call @strict_error_named(%name) : (!llvm.ptr) -> f64
+    return %error : f64
+  ^choose:
     %minusOne = arith.constant -1.0 : f64
     %blockSize = arith.constant 56 : i64
     %unset = arith.cmpf oeq, %list, %zero : f64
@@ -14911,7 +14922,7 @@
     %wrapped = arith.addf %index, %length : f64
     %chosen = arith.select %negative, %wrapped, %index : f64
     %below = arith.cmpf olt, %chosen, %zero : f64
-    %above = arith.cmpf oge, %chosen, %length : f64
+    %above = arith.cmpf uge, %chosen, %length : f64
     %outside = arith.ori %below, %above : i1
     cf.cond_br %outside, ^error, ^inside
   ^error:
@@ -15540,7 +15551,7 @@
     %wrapped = arith.addf %given, %length : f64
     %index = arith.select %negative, %wrapped, %given : f64
     %below = arith.cmpf olt, %index, %zero : f64
-    %beyond = arith.cmpf oge, %index, %length : f64
+    %beyond = arith.cmpf uge, %index, %length : f64
     %outside = arith.ori %below, %beyond : i1
     cf.cond_br %outside, ^outside, ^inside
   ^outside:
@@ -19527,9 +19538,12 @@
     %at = arith.fptosi %index : f64 to i64
     %size = func.call @strict_text_size(%text) : (f64) -> i64
     %count = func.call @strict_text_count(%text) : (f64) -> i64
+    %zero = arith.constant 0.0 : f64
+    %isPlace = arith.cmpf oge, %index, %zero : f64
     %inside = arith.cmpi ult, %at, %size : i64
     %isAscii = arith.cmpi eq, %size, %count : i64
-    %direct = arith.andi %inside, %isAscii : i1
+    %isSimple = arith.andi %inside, %isAscii : i1
+    %direct = arith.andi %isSimple, %isPlace : i1
     cf.cond_br %direct, ^read, ^missed
   ^read:
     %data = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr

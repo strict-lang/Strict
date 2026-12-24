@@ -119,12 +119,13 @@ IsContained(names Texts) Boolean
 	Listing.IsContained(("elements", Implicit.Value))
 	Listing.IsContained(("numbers", Implicit.Value)) is false
 	allowed = callee.ParameterNames + names
+	reuse = LoadReuse(callee.instructions)
 	mutable stored = List(Text)
 	for callee.instructions
 		if value.kind is Inliner.Store
 			stored = stored + value.texts.First
-		isRead = value.kind is in (InstructionType.LoadVariableToRegister, InstructionType.IndexCall)
-		if isRead and value.texts.First is not in allowed + stored
+		read = reuse.Variable(value)
+		if read is not "" and read is not in allowed + stored
 			return false
 	true
 IsComputed Boolean

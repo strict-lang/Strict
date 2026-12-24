@@ -112,10 +112,18 @@ Move(entry InstructionEntry, returned Number) InstructionEntry
 	Sample.Move(InstructionEntry.Jump(InstructionType.JumpEnd, 2), 3).payload is (186, 23)
 	Owning.Move(StructLanes.Squared.instructions(0), 3).texts is ("real")
 	rebased = LoadReuse(List(InstructionEntry)).Rebase(entry, base)
-	isNamed = entry.kind is in Inliner.Renamed and entry.texts.First is not in kept
-	texts = isNamed then List(Text) + (Prefix + entry.texts.First) else entry.texts
+	texts = entry.kind is in Inliner.Renamed then List(Text) + Rename(entry.texts.First) else entry.texts
 	payload = entry.kind is in Jumps then Jump(entry) else Register(rebased, returned, call.payload(0))
 	InstructionEntry(entry.kind, texts, payload, call.line)
+Rename(name Text) Text
+	Sample.Rename("a") is "inline2_a"
+	Sample.Rename("changed(at)") is "inline2_changed(inline2_at)"
+	Sample.Rename("changed(1)") is "inline2_changed(1)"
+	Owning.Rename("real(at)") is "real(inline5_at)"
+	open = name.IndexOf("(")
+	if open > 0
+		return Rename(name.Substring(0, open)) + "(" + Rename(name.Substring(open + 1, name.Length - open - 2)) + ")"
+	name is in kept or name to Number is not Error then name else Prefix + name
 Register(entry InstructionEntry, source Number, target Number) Numbers
 	Sample.Register(InstructionEntry.Return(5), 5, 9) is (9)
 	Sample.Register(InstructionEntry.LoadNumber(0, 5), 5, 9) is (0, 1, 5)
@@ -165,11 +173,12 @@ UsedFields(members Texts) Texts
 	InlineSplice(Inliner.Plain, Inliner.Calling.instructions(1), 0, "", List(Text)).UsedFields(
 		List(Text) + "elements"
 	).Length is 0
+	reuse = LoadReuse(callee.instructions)
 	mutable used = List(Text)
 	for callee.instructions
-		isMember = value.kind is InstructionType.LoadVariableToRegister and value.texts.First is in members
-		if isMember and value.texts.First is not in used
-			used = used + value.texts.First
+		read = reuse.Variable(value)
+		if read is in members and read is not in used
+			used = used + read
 	used
 Jump(entry InstructionEntry) Numbers
 	Sample.Jump(InstructionEntry.Jump(InstructionType.JumpEnd, 300)) is (228, 25)

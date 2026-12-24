@@ -12,7 +12,7 @@ Write(owner VmValue, target Text, position Number, element VmValue) VmValue
 	found = dot > 0 then Member(owner, target.Substring(dot + 1, target.Length - dot - 1)) else -1
 	list = found < 0 then owner else owner.items(found)
 	at = position < 0 then position + list.items.Length else position
-	isOutside = at < 0 or at >= list.items.Length
+	isOutside = (at >= 0 and at < list.items.Length) is false
 	changed = isOutside then VmValue.OfError("IndexOutOfRange") else VmValue.OfList(Replace(list.items, at, element))
 	if found < 0 or isOutside
 		return changed

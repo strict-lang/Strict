@@ -43,7 +43,7 @@ Temp(suffix Text) Text
 	Text.Combine(ItemLists(Listed, 2).EmitIndex(Steps(2))).Length is 345
 	Text.Combine(hoisting.EmitIndex(hoisting.function.method.instructions(1))).Length is 405
 	Text.Combine(ItemLists(Literals, 0).Cache(List(Text), "%x", "pin")).Length is 400
-	Text.Combine(ItemLists(Written, 1).ElementStore(versioning)).Length is 266
+	Text.Combine(ItemLists(Written, 1).ElementStore(versioning)).Length is 654
 	Text.Combine(ItemLists(Written, 1).ElementStore(Written.method.instructions(1))).Length is 602
 	hoisting.ElementStore(InstructionEntry(InstructionType.StoreRegisterToVariable, "x(i)", 0))(1).Length is 44
 	Text.Combine(ItemLists(Listed, 3).Append(Steps(3))).Length is 216
@@ -200,7 +200,8 @@ ElementStore(entry InstructionEntry) Texts
 	isVersioned = entry.payload.Length > 2
 	helper = isVersioned then "strict_list_write" else "strict_list_set"
 	call = MemoryEmission(function, position).Call(Temp("s"), helper, (Temp("l"), Temp("i"), Temp("e")))
-	isVersioned then loads + call + function.Store(Temp("s"), IrText.ValuePrefix + parts(0)) else loads + call + Failed
+	written = loads + call + Failed
+	isVersioned then written + function.Store(Temp("s"), IrText.ValuePrefix + parts(0)) else written
 Failed Texts
 	ItemLists(Written, 1).Failed.First is "    %t1f = func.call @strict_is_failure(%t1s) : (f64) -> i1"
 	ItemLists(Written, 1).Failed(2) is "  ^bb1w:"

@@ -1,0 +1,33 @@
+has place = 1
+Write(numbers, at Number) Number
+	IndexPlaces.Write((1, 2, 3), 1) is 1
+	IndexPlaces.Write((1, 2, 3), 3) is Error("IndexOutOfRange")
+	IndexPlaces.Write((1, 2, 3), -4) is Error("IndexOutOfRange")
+	IndexPlaces.Write((1, 2, 3), 0 / 0) is Error("IndexOutOfRange")
+	mutable changed = numbers
+	changed(at) = 5
+	changed(0)
+Keep(numbers, at Number) Text
+	IndexPlaces.Keep((1, 2, 3), -1) is "(1, 2, 5)(1, 2, 3)"
+	IndexPlaces.Keep((1, 2, 3), 7) is Error("IndexOutOfRange")
+	IndexPlaces.Keep((1, 2, 3), 0 / 0) is Error("IndexOutOfRange")
+	mutable changed = numbers
+	changed(at) = 5
+	(changed to Text) + (numbers to Text)
+Place(numbers) Number
+	IndexPlaces.Place((1, 2, 3)) is 5
+	IndexPlaces(2).Place((1, 2, 3)) is 2
+	IndexPlaces(4).Place((1, 2, 3)) is Error("IndexOutOfRange")
+	mutable changed = numbers
+	changed(place) = 5
+	changed(1)
+Pick(numbers, at Number) Number
+	IndexPlaces.Pick((1, 2, 3), -0.5) is 3
+	IndexPlaces.Pick((1, 2, 3), 1.5) is 2
+	IndexPlaces.Pick((1, 2, 3), 0 / 0) is Error("IndexOutOfRange")
+	IndexPlaces.Pick((1, 2, 3), 1 / 0) is Error("IndexOutOfRange")
+	numbers(at)
+Letter(text, at Number) Character
+	IndexPlaces.Letter("abc", -0.5) is "c"
+	IndexPlaces.Letter("abc", 0 / 0) is Error("IndexOutOfRange")
+	text(at)
