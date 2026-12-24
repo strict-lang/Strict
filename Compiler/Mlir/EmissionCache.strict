@@ -11,11 +11,13 @@ constant Noted = EmissionCache(EmitModule(EmitModule.Counters, memory = Emission
 constant Counter = EmitModule.Counters.types.First
 constant spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModule.Counters.types + UsedTypes.Spare), EmitModule.Counters.Functions, List(Text))
 constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
+constant Sent = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.release.emitted"), EmitModule.Counters.Functions, List(Text))
 constant keysText = "|keys"
 constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
 constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant mismatchPrefix = "EmissionCacheMismatch: "
+constant damaged = Separator + EmissionFile.Mark(Sent.Keys(Counting.functions).First, "bad") + "\nbad" + Separator
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts))
 Carry(lines Texts) EmissionCache
@@ -25,29 +27,22 @@ Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
 	Directory.Create("obj/output/Keyed") is not Error
 	Filed.Hold(Counting.functions).module.memory.Call(keysText) is Filed.Keys(Counting.functions).First
+	File(Sent.module.Cached).Write(damaged) is not Error
+	Sent.Emit(Counting.functions) is Counting.Fresh(Counting.functions)
 	if module.Cached is ""
 		return Fresh(texts)
 	started = Process.Elapsed
 	keys = Keys(texts)
 	module = EmitModule(module, memory = module.memory.Remember(keysText, Text.Combine(keys, "\n")))
 	stored = Load(module.Cached, keys)
-	emitted = Reuse(texts, keys, stored, started)
-	if emitted is Error
-		File(module.Cached).Delete
-		module.Store(module.Cached, Dictionary(Text, Text))
-		return emitted
-	saved = keys.Length > 64 then EmissionFile(module.Cached).SaveParts(
-		keys, emitted, stored
-	) else EmissionFile(module.Cached).Save(keys, emitted, stored)
-	module.Store(module.Cached, saved)
-	emitted
+	Keep(texts, keys, Reuse(texts, keys, stored, started), stored)
 Device(all List(EmitFunction)) Text slow
 	Counting.Device(EmitModule.Counters.Functions) is ""
 	if module.Cached is ""
 		return DeviceParts.Assemble(DeviceParts.Parts(all))
 	keys = Recall(all, gpuExtension)
 	path = module.Cached + gpuExtension
-	stored = Load(path)
+	stored = EmissionFile(path).IsCompared then Dictionary(Text, Text) else Load(path)
 	mutable parts = List(Mutable(Text))
 	for all
 		parts.Add(keys(index) is in stored then stored(keys(index)) else DeviceParts.Part(value))
@@ -59,15 +54,15 @@ Fresh(texts List(EmitFunction)) Texts
 	for texts
 		emitter.Emit(value)
 Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
-	isChecked = Process.Variable(emissionCheckName) is "1"
+	isChecked = EmissionFile(module.Cached).IsCompared
 	mutable reused = 0
 	for keys
 		reused = value is in stored then reused + 1 else reused
-	emitted = isChecked then Check(texts, keys, stored) else Match(texts, keys, stored)
+	emitted = isChecked then Fresh(texts) else Match(texts, keys, stored)
 	if Phases.IsDetailed
 		Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked, stored.Length), Process.Elapsed - started))
 	else
-		Phases.Step("Emitted " + texts.Length + " functions (" + reused + " reused)", started, true)
+		Phases.Step("Emitted " + texts.Length + " functions (" + (isChecked then 0 else reused) + " reused)", started, true)
 	emitted
 Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"
@@ -84,17 +79,17 @@ Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
 		return "Emitting all " + count + " functions, " + reason
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
-Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts slow
-	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
+Keep(texts List(EmitFunction), keys Texts, emitted Texts, stored Dictionary(Text, Text)) Texts slow
 	mutable mismatch = ""
-	mutable result = List(Mutable(Text))
 	for texts
-		fresh = emitter.Emit(value)
-		if keys(index) is in stored and stored(keys(index)) is not fresh
-			Logger.Log(mismatchPrefix + value.Symbol + value.Variant)
-			mismatch = mismatch is "" then value.Symbol + value.Variant else mismatch
-		result.Add(fresh)
-	mismatch is "" then result else Error(mismatchPrefix + mismatch)
+		if keys(index) is in stored and stored(keys(index)) is not emitted(index)
+			mismatch = mismatchPrefix + value.Symbol + value.Variant
+			Logger.Log(mismatch + ", the last build kept other code for it, this one has the right code")
+	file = EmissionFile(module.Cached)
+	known = mismatch is "" then stored else Dictionary(Text, Text)
+	saved = keys.Length > 64 then file.SaveParts(keys, emitted, known) else file.Save(keys, emitted, known)
+	module.Store(module.Cached, saved)
+	mismatch is "" or Process.Variable(emissionCheckName) is not "1" then emitted else Error(mismatch)
 Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(gpuExtension)
 	if isGpu and module.memory.HasGpu(path)

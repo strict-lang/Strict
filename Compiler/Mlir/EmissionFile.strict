@@ -10,6 +10,11 @@ constant emittedExt = ".emitted"
 constant brokenDir = "obj/output/Keyed/Broken.emitted"
 constant sampleKey = "Hud_Scale_0|a"
 constant goodBody = "good"
+IsCompared Boolean
+	EmissionFile("obj/Game.release.emitted").IsCompared
+	EmissionFile("obj/Game.emitted").IsCompared or Process.Variable("STRICT_SERVER") is not "0"
+	isAsked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
+	isAsked or Process.Variable("STRICT_SERVER") is "0" or ".release.emitted" is in path
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
