@@ -15624,8 +15624,15 @@
   // where its object starts. An element added costs a compare instead of two page lookups, sharing, pinning or counting
   // it is seen in the flags and the count, a collection or a small page given back starts a new epoch
   llvm.mlir.global internal thread_local @strict_list_last(dense<0> : tensor<6xi64>) : !llvm.array<6 x i64>
+  // LLVM splits a thread local used by its name into one for each number, on Android each is a call then, its address keeps
+  // it in one piece
+  func.func private @strict_list_last_slot() -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %name = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %slot = "llvm.intr.threadlocal.address"(%name) : (!llvm.ptr) -> !llvm.ptr
+    return %slot : !llvm.ptr
+  }
   func.func private @strict_list_last_flags(%holder: i64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
-    %kept = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %kept = func.call @strict_list_last_slot() : () -> !llvm.ptr
     %lastHolder = llvm.load %kept : !llvm.ptr -> i64
     %jobSlot = llvm.getelementptr %kept[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %lastJob = llvm.load %jobSlot : !llvm.ptr -> i64
@@ -15664,7 +15671,7 @@
     %job = llvm.load %insideSlot : !llvm.ptr -> i64
     %currentSlot = llvm.mlir.addressof @strict_gc_epoch : !llvm.ptr
     %epoch = llvm.load %currentSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
-    %kept = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %kept = func.call @strict_list_last_slot() : () -> !llvm.ptr
     %jobSlot = llvm.getelementptr %kept[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %epochSlot = llvm.getelementptr %kept[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %flagsSlot = llvm.getelementptr %kept[3] : (!llvm.ptr) -> !llvm.ptr, i64
@@ -15712,7 +15719,7 @@
   ^start:
     %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
     %viewAddress = llvm.ptrtoint %view : !llvm.ptr to i64
-    %keptSlot = llvm.mlir.addressof @strict_list_last : !llvm.ptr
+    %keptSlot = func.call @strict_list_last_slot() : () -> !llvm.ptr
     %startSlot = llvm.getelementptr %keptSlot[5] : (!llvm.ptr) -> !llvm.ptr, i64
     %keptStart = llvm.load %startSlot : !llvm.ptr -> i64
     %isWhole = arith.cmpi eq, %keptStart, %viewAddress : i64

@@ -629,7 +629,14 @@ static void Fourths(const Fours* fours, uint64_t row, const unsigned char* sourc
 	memcpy(target + factorAt, &factor, sizeof(float));
 }
 
-enum { ChunkRows = 64 };
+/* A chunk has at least 64 rows and about 512 KB: 15.7 GB of 64 rows each (160 KB) came at 3.3 GB/s from the file cache on
+   a Threadripper 3990X, 512 KB at 12 to 14 GB/s, from 2 MB on less again. */
+enum { ChunkRows = 64, ChunkBytes = 524288 };
+static uint64_t RowsOfChunk(const Tensor* tensor)
+{
+	uint64_t rowBytes = tensor->width * tensor->bytes, rows = rowBytes ? ChunkBytes / rowBytes : ChunkRows;
+	return rows > ChunkRows ? rows : ChunkRows;
+}
 typedef struct { Opening file; const Tensor* tensor; uint64_t start; unsigned char* data; uint64_t stride; double bits;
 	int isStored; const float* scales; const Fours* fours; atomic_int failed; const unsigned char* read; uint64_t first;
 	uint64_t last; } Placing;
@@ -658,9 +665,9 @@ static void PlacedChunk(void* context, uint64_t chunk)
 {
 	Placing* placing = context;
 	const Tensor* tensor = placing->tensor;
-	uint64_t rowBytes = tensor->width * tensor->bytes, first = placing->first + chunk * ChunkRows;
+	uint64_t rowBytes = tensor->width * tensor->bytes, rows = RowsOfChunk(tensor), first = placing->first + chunk * rows;
 	uint64_t end = placing->last ? placing->last : tensor->height;
-	uint64_t count = end - first < ChunkRows ? end - first : ChunkRows;
+	uint64_t count = end - first < rows ? end - first : rows;
 	uint64_t columns = placing->fours || tensor->isNibbles ? 2 * tensor->width : tensor->width;
 #ifndef STRICT_LIBRARY
 	/* only native rows have nothing but padding between them, those of the VM library (strict.h) a header each */
@@ -752,7 +759,7 @@ static const char* Placed(double path, const Tensor* tensor, unsigned char* data
 			placing.last = first + count;
 			if (strict_webfile_read(strict_text(path), (double)(start + tensor->start + first * rowBytes),
 				(double)(count * rowBytes), read))
-				Parallel(PlacedChunk, &placing, (count + ChunkRows - 1) / ChunkRows);
+				Parallel(PlacedChunk, &placing, (count + RowsOfChunk(tensor) - 1) / RowsOfChunk(tensor));
 			else
 				atomic_store(&placing.failed, 1);
 		}
@@ -774,7 +781,7 @@ static const char* Placed(double path, const Tensor* tensor, unsigned char* data
 		return "TensorFileNotReadable";
 	/* a tensor of one chunk or below 1 MB is read on this thread: waking the pool for it took about 2 ms each (858
 	   small tensors of a LoRA of H3 1.7 s) */
-	uint64_t chunks = (tensor->height + ChunkRows - 1) / ChunkRows;
+	uint64_t chunks = (tensor->height + RowsOfChunk(tensor) - 1) / RowsOfChunk(tensor);
 	if (chunks <= 1 || tensor->height * tensor->width * tensor->bytes < 1048576)
 		for (uint64_t chunk = 0; chunk < chunks; chunk++)
 			PlacedChunk(&placing, chunk);
@@ -1016,7 +1023,7 @@ STRICT_EXPORT double TensorFile_Start(double self, double path, double entry, do
 	Placing placing = { file, tensor, start + tensor->start, data, stride, bits, 1, filling.factors, 0 };
 	filling.placing = placing;
 	atomic_store(&filling.placing.failed, 0);
-	filling.chunks = (tensor->height + ChunkRows - 1) / ChunkRows;
+	filling.chunks = (tensor->height + RowsOfChunk(tensor) - 1) / RowsOfChunk(tensor);
 	filling.list = result;
 	atomic_store(&filling.next, 0);
 #ifndef __EMSCRIPTEN__

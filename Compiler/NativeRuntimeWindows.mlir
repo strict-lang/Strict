@@ -46,30 +46,161 @@
   }
   llvm.func @VirtualAlloc(!llvm.ptr, i64, i32, i32) -> !llvm.ptr
   llvm.func @VirtualFree(!llvm.ptr, i64, i32) -> i32
+  // pages committed bit by bit in one large reservation cost 5 times more at their first use than pages of a region that
+  // was reserved and committed at once (10 GB: 1.2 and 0.2 s, reading models 6 and 10 GB/s). So the heap is one
+  // placeholder and every commit replaces a piece of it by a region of its own, at least 4 MB; a commit or a release
+  // over several regions goes from one to the next. Regions start at 64 KB, the
+  // cards of 1 MB at 2 KB. 0 here: before Windows 10 1803, one reservation as before
+  llvm.mlir.global internal constant @strict_region_library("kernelbase.dll\00") : !llvm.array<15 x i8>
+  llvm.mlir.global internal constant @strict_region_function("VirtualAlloc2\00") : !llvm.array<14 x i8>
+  llvm.mlir.global internal @strict_region_allocate(0 : i64) {alignment = 8 : i64} : i64
   func.func private @strict_reserve(%size: i64) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
-    %reserve = arith.constant 8192 : i32
+    %none = arith.constant 0 : i32
     %noAccess = arith.constant 1 : i32
+    %libraryName = llvm.mlir.addressof @strict_region_library : !llvm.ptr
+    %library = llvm.call @LoadLibraryA(%libraryName) : (!llvm.ptr) -> !llvm.ptr
+    %functionName = llvm.mlir.addressof @strict_region_function : !llvm.ptr
+    %allocate = llvm.call @GetProcAddress(%library, %functionName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isAbsent = llvm.icmp "eq" %allocate, %null : !llvm.ptr
+    cf.cond_br %isAbsent, ^whole, ^placeholder
+  ^placeholder:
+    %reservePlaceholder = arith.constant 270336 : i32
+    %place = llvm.call %allocate(%null, %null, %size, %reservePlaceholder, %noAccess, %null, %none) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, i64, i32, i32, !llvm.ptr, i32) -> !llvm.ptr
+    %isRefused = llvm.icmp "eq" %place, %null : !llvm.ptr
+    cf.cond_br %isRefused, ^whole, ^keep
+  ^keep:
+    %allocateBits = llvm.ptrtoint %allocate : !llvm.ptr to i64
+    %slot = llvm.mlir.addressof @strict_region_allocate : !llvm.ptr
+    llvm.store %allocateBits, %slot : i64, !llvm.ptr
+    cf.br ^done(%place : !llvm.ptr)
+  ^whole:
+    %reserve = arith.constant 8192 : i32
     %reserved = llvm.call @VirtualAlloc(%null, %size, %reserve, %noAccess) : (!llvm.ptr, i64, i32, i32) -> !llvm.ptr
     %failed = llvm.icmp "eq" %reserved, %null : !llvm.ptr
-    cf.cond_br %failed, ^fail, ^done
+    cf.cond_br %failed, ^fail, ^done(%reserved : !llvm.ptr)
   ^fail:
     func.call @strict_gc_fail() : () -> ()
-    cf.br ^done
-  ^done:
-    return %reserved : !llvm.ptr
+    cf.br ^done(%reserved : !llvm.ptr)
+  ^done(%result: !llvm.ptr):
+    return %result : !llvm.ptr
+  }
+  // the bytes from at on that are in one region and one state, where that region starts and if it is still a placeholder
+  func.func private @strict_region(%at: !llvm.ptr) -> (i64, !llvm.ptr, i1) {
+    %infoBytes = arith.constant 48 : i64
+    %info = llvm.alloca %infoBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %answered = llvm.call @VirtualQuery(%at, %info, %infoBytes) : (!llvm.ptr, !llvm.ptr, i64) -> i64
+    %baseSlot = llvm.getelementptr %info[8] : (!llvm.ptr) -> !llvm.ptr, i8
+    %base = llvm.load %baseSlot : !llvm.ptr -> !llvm.ptr
+    %protectSlot = llvm.getelementptr %info[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %protect = llvm.load %protectSlot : !llvm.ptr -> i32
+    %bytesSlot = llvm.getelementptr %info[24] : (!llvm.ptr) -> !llvm.ptr, i8
+    %bytes = llvm.load %bytesSlot : !llvm.ptr -> i64
+    %noAccess = arith.constant 1 : i32
+    %isPlaceholder = arith.cmpi eq, %protect, %noAccess : i32
+    return %bytes, %base, %isPlaceholder : i64, !llvm.ptr, i1
   }
   func.func private @strict_committed(%at: !llvm.ptr, %size: i64) -> i1 {
     %null = llvm.mlir.zero : !llvm.ptr
     %commit = arith.constant 4096 : i32
     %readWrite = arith.constant 4 : i32
+    %none = arith.constant 0 : i64
+    %noCount = arith.constant 0 : i32
+    %yes = arith.constant true
+    %no = arith.constant false
     %committed = llvm.call @VirtualAlloc(%at, %size, %commit, %readWrite) : (!llvm.ptr, i64, i32, i32) -> !llvm.ptr
     %isCommitted = llvm.icmp "ne" %committed, %null : !llvm.ptr
-    return %isCommitted : i1
+    %slot = llvm.mlir.addressof @strict_region_allocate : !llvm.ptr
+    %allocateBits = llvm.load %slot : !llvm.ptr -> i64
+    %isWhole = arith.cmpi eq, %allocateBits, %none : i64
+    %isDone = arith.ori %isCommitted, %isWhole : i1
+    %leastBytes = arith.constant 4194304 : i64
+    cf.cond_br %isDone, ^done(%isCommitted : i1), ^align
+  ^align:
+    %pageRest = arith.constant 65535 : i64
+    %pageMask = arith.constant -65536 : i64
+    %address = llvm.ptrtoint %at : !llvm.ptr to i64
+    %aligned = arith.andi %address, %pageMask : i64
+    %before = arith.subi %address, %aligned : i64
+    %whole = arith.addi %size, %before : i64
+    %first = llvm.inttoptr %aligned : i64 to !llvm.ptr
+    cf.br ^region(%first, %whole, %leastBytes : !llvm.ptr, i64, i64)
+  ^region(%start: !llvm.ptr, %rest: i64, %least: i64):
+    %more = arith.cmpi sgt, %rest, %none : i64
+    cf.cond_br %more, ^ask, ^done(%yes : i1)
+  ^ask:
+    %region:3 = func.call @strict_region(%start) : (!llvm.ptr) -> (i64, !llvm.ptr, i1)
+    cf.cond_br %region#2, ^split, ^inside
+  ^inside:
+    %part = arith.minui %rest, %region#0 : i64
+    %again = llvm.call @VirtualAlloc(%start, %part, %commit, %readWrite) : (!llvm.ptr, i64, i32, i32) -> !llvm.ptr
+    cf.br ^checked(%again, %part, %none : !llvm.ptr, i64, i64)
+  ^split:
+    %padded = arith.addi %rest, %pageRest : i64
+    %rounded = arith.andi %padded, %pageMask : i64
+    %wanted = arith.maxui %rounded, %least : i64
+    %piece = arith.minui %wanted, %region#0 : i64
+    %splitPlaceholder = arith.constant 32770 : i32
+    %isSplit = llvm.call @VirtualFree(%start, %piece, %splitPlaceholder) : (!llvm.ptr, i64, i32) -> i32
+    %allocate = llvm.inttoptr %allocateBits : i64 to !llvm.ptr
+    %replacePlaceholder = arith.constant 28672 : i32
+    %filled = llvm.call %allocate(%null, %start, %piece, %replacePlaceholder, %readWrite, %null, %noCount) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, i64, i32, i32, !llvm.ptr, i32) -> !llvm.ptr
+    cf.br ^checked(%filled, %piece, %least : !llvm.ptr, i64, i64)
+  ^checked(%got: !llvm.ptr, %bytes: i64, %tried: i64):
+    %isRefused = llvm.icmp "eq" %got, %null : !llvm.ptr
+    cf.cond_br %isRefused, ^refused, ^next
+  ^next:
+    %following = llvm.getelementptr %start[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %left = arith.subi %rest, %bytes : i64
+    cf.br ^region(%following, %left, %least : !llvm.ptr, i64, i64)
+  ^refused:
+    %wasAhead = arith.cmpi ugt, %tried, %none : i64
+    cf.cond_br %wasAhead, ^region(%start, %rest, %none : !llvm.ptr, i64, i64), ^done(%no : i1)
+  ^done(%result: i1):
+    return %result : i1
   }
+  // a whole region becomes a placeholder again, so its next commit is a new region with cheap pages
   func.func private @strict_decommit(%at: !llvm.ptr, %size: i64) {
     %decommit = arith.constant 16384 : i32
+    %none = arith.constant 0 : i64
+    %noCount = arith.constant 0 : i32
+    %slot = llvm.mlir.addressof @strict_region_allocate : !llvm.ptr
+    %allocateBits = llvm.load %slot : !llvm.ptr -> i64
+    %isWhole = arith.cmpi eq, %allocateBits, %none : i64
+    %leastBytes = arith.constant 1048576 : i64
+    %isSmall = arith.cmpi ult, %size, %leastBytes : i64
+    %atOnce = arith.ori %isWhole, %isSmall : i1
+    cf.cond_br %atOnce, ^once, ^region(%at, %size : !llvm.ptr, i64)
+  ^once:
     %freed = llvm.call @VirtualFree(%at, %size, %decommit) : (!llvm.ptr, i64, i32) -> i32
+    %isFreed = arith.cmpi ne, %freed, %noCount : i32
+    %finished = arith.ori %isFreed, %isWhole : i1
+    cf.cond_br %finished, ^done, ^region(%at, %size : !llvm.ptr, i64)
+  ^region(%start: !llvm.ptr, %rest: i64):
+    %more = arith.cmpi sgt, %rest, %none : i64
+    cf.cond_br %more, ^ask, ^done
+  ^ask:
+    %region:3 = func.call @strict_region(%start) : (!llvm.ptr) -> (i64, !llvm.ptr, i1)
+    %part = arith.minui %rest, %region#0 : i64
+    %isStart = llvm.icmp "eq" %region#1, %start : !llvm.ptr
+    %fits = arith.cmpi ule, %region#0, %rest : i64
+    %isRegion = arith.andi %isStart, %fits : i1
+    cf.cond_br %region#2, ^next, ^filled
+  ^filled:
+    cf.cond_br %isRegion, ^back, ^pages
+  ^back:
+    %toPlaceholder = arith.constant 32770 : i32
+    %given = llvm.call @VirtualFree(%start, %part, %toPlaceholder) : (!llvm.ptr, i64, i32) -> i32
+    %isGiven = arith.cmpi ne, %given, %noCount : i32
+    cf.cond_br %isGiven, ^next, ^pages
+  ^pages:
+    %gone = llvm.call @VirtualFree(%start, %part, %decommit) : (!llvm.ptr, i64, i32) -> i32
+    cf.br ^next
+  ^next:
+    %following = llvm.getelementptr %start[%part] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %left = arith.subi %rest, %part : i64
+    cf.br ^region(%following, %left : !llvm.ptr, i64)
+  ^done:
     return
   }
   llvm.func @FindFirstFileA(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
