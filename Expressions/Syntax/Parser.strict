@@ -6,7 +6,7 @@ Parse Node
 	Parser(Tokenizer("a - b - c").Tokens).Parse to Text is "a - b - c"
 	Parser(Tokenizer("a % b / c").Tokens).Parse.text is "/"
 	Parser(Tokenizer("Add(5, x.y).Length").Tokens).Parse to Text is "Add(5, x.y).Length"
-	Parser(Tokenizer("(not a) and b").Tokens).Parse to Text is "(not a) and b"
+	Parser(Tokenizer("(not a) and b").Tokens).Parse to Text is "not a and b"
 	Parser(Tokenizer("x is not 5").Tokens).Parse to Text is "x is not 5"
 	Parser(Tokenizer("1 < 2 and 3 > 2 or 4 is 0").Tokens).Parse.text is Keyword.Or
 	Parser(Tokenizer("(1, 2, 3)").Tokens).Parse to Text is "(1, 2, 3)"
