@@ -1,0 +1,70 @@
+has logger
+constant serverVar = "STRICT_SERVER"
+constant slotVar = "STRICT_SLOT"
+constant freshVar = "STRICT_FRESH"
+constant toolSeconds = 120
+constant kept = "/emitted"
+constant emitted = "./obj/Main.emitted"
+constant stepText = " step "
+constant mainFile = "Main.strict"
+constant program = "./Main" + (Process.OperatingSystem is "Windows" then ".exe" else "")
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	problem = Check
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/Incremental/CheckStored.strict repeats it with " + tool)
+	logger.Log("CheckStored passed: " + StoredProject.Steps.Length + " steps, tested with " + tool)
+	0
+Check Text slow
+	home = Directory.Current
+	served = Process.Variable(serverVar)
+	slot = Process.Variable(slotVar)
+	project = StoredProject(Directory.Temporary + "/Stored_" + Process.Id)
+	project.Start
+	Directory.Change(project.folder + StoredProject.Game)
+	Process.ChangeVariable(slotVar, "stored" + Process.Id)
+	followed = Follow(project, 0)
+	problem = followed is "" then Compare(project, 0) else followed
+	Restore(home, served, slot)
+	ignore(problem is "" then Directory.Delete(project.folder) is not Error else false)
+	problem
+Restore(home Text, served Text, slot Text) slow
+	Process.ChangeVariable(serverVar, "")
+	ignore(Process.RunTool(tool, "stop", toolSeconds))
+	Process.ChangeVariable(slotVar, slot)
+	Process.ChangeVariable(serverVar, served)
+	Directory.Change(home)
+Follow(project StoredProject, at Number) Text slow
+	if at is StoredProject.Steps.Length
+		return ""
+	step = StoredProject.Steps(at)
+	project.Apply(step, at)
+	Process.ChangeVariable(serverVar, at % 2 is 0 then "0" else "")
+	result = Process.RunTool(tool, "test . unit", toolSeconds)
+	tested = result.exitCode is 0 then "" else " test fails: " + result.Output + result.error
+	problem = tested + Build(step.First, "") + Build(step.First, "")
+	File(project.folder + kept + at).Write(File(emitted).ReadText)
+	problem is "" then Follow(project, at + 1) else stepText + at + ":" + problem
+Compare(project StoredProject, at Number) Text slow
+	if at is StoredProject.Steps.Length
+		return ""
+	project.Show(at)
+	Process.ChangeVariable(serverVar, "0")
+	built = Build(StoredProject.Steps(at).First, "" + Time.Now.Floor)
+	missing = Functions(emitted) - Functions(project.folder + kept + at)
+	problem = built + (missing.Length is 0 then "" else " only a build with " + freshVar + " has " + missing.First)
+	problem is "" then Compare(project, at + 1) else stepText + at + ":" + problem
+Functions(path Text) Texts slow
+	for File(path).ReadText.Split("// strict emission ")
+		value.Substring(value.IndexOf("\n") + 1).Trim
+Build(expected Text, fresh Text) Text slow
+	File(program).Delete
+	Process.ChangeVariable(freshVar, fresh)
+	result = Process.RunTool(tool, "build " + mainFile, toolSeconds)
+	Process.ChangeVariable(freshVar, "")
+	if result.exitCode is not 0
+		return " does not build: " + result.Output + result.error
+	printed = Process.RunTool(program, "", toolSeconds).Output.Trim
+	printed is expected then "" else " build prints " + printed + " instead of " + expected

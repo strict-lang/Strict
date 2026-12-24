@@ -1,0 +1,87 @@
+has folder Text
+constant Sample = StoredProject("./obj/output/StoredProject")
+constant Game = "/Game"
+constant repositories = (Game, "/Other")
+constant gradeFile = "/Game/Grade.strict"
+constant rateFile = "/Other/Base/Rate.strict"
+constant halfwayFile = "/Game/Halfway.strict"
+constant aheadFile = "/Game/Ahead.strict"
+constant grade = "has number\nWeigh(more Number) Number\n\tGrade(1).Weigh(2) > 0\n\tnumber * more * 1"
+constant rate = "has number\nScore(more Number) Number\n\tRate(1).Score(2) > 0\n\tnumber * more * 1"
+constant lifting = "\n\tGrade(number).Weigh(more) + Rate(number).Score(more)"
+constant halfway = "has number\nLift(more Number) Number\n\tHalfway(1).Lift(2) > 0" + lifting
+constant ahead = halfway.Replace("Halfway", "Ahead")
+constant showing = "\nShow(more Number) Number\n\tMain.Show(5) > 0\n\tHalfway(1).Lift(more) + Grade(1).Weigh(more)"
+constant doubling = "\nDouble(more Number) Number\n\tGrade(1).Double(2) is 4\n\tmore * 2"
+constant weigh = "Weigh"
+constant double = "Double"
+constant adding = " + Extra(1).Five"
+constant git = "git"
+constant tagged = "at"
+constant Steps = (
+	(
+		"15",
+		gradeFile,
+		grade,
+		rateFile,
+		rate,
+		halfwayFile,
+		halfway,
+		aheadFile,
+		ahead,
+		"/Game/Main.strict",
+		"has logger\nRun slow\n\tlogger.Log(Show(Process.Elapsed.Minimum(3) * 0 + 5))" + showing
+	),
+	("75", gradeFile, grade.Replace("* 1", "* 7")),
+	("85", rateFile, rate.Replace("* 1", "* 3")),
+	(
+		"35",
+		gradeFile,
+		grade.Replace("more * 1", "Double(more)") + doubling,
+		halfwayFile,
+		halfway.Replace(weigh, double),
+		aheadFile,
+		ahead.Replace(weigh, double)
+	),
+	(
+		"40",
+		"/Game/Extra.strict",
+		"has number\nFive Number\n\tExtra(1).Five is 5\n\tnumber * 5",
+		halfwayFile,
+		halfway + adding,
+		aheadFile,
+		ahead + adding
+	),
+	List(Text) + "15"
+)
+Start slow
+	Sample.Start is not Error and Directory.Exists(Sample.folder + "/Game/.git")
+	Directory.Delete(folder)
+	for repositories
+		Directory.Create(folder + value)
+		File(folder + value + "/.gitignore").Write("obj/\nRelease/\n*.exe\nMain\n")
+		ignore(Process.RunTool(git, "init -q \"" + folder + value + "\""))
+Apply(step Texts, at Number) slow
+	Sample.Start is not Error and Sample.Apply(Steps.First, 0) is not Error
+	Sample.Apply(Steps(1), 1) is not Error and File(Sample.folder + gradeFile).ReadText.Trim.EndsWith("* 7")
+	Sample.Apply(Steps.Last, 2) is not Error and File(Sample.folder + gradeFile).ReadText.Trim.EndsWith("* 1")
+	if step.Length is 1
+		Show(0)
+	else
+		Write(step)
+	Call("add -A")
+	Call("commit -q --allow-empty -m a")
+	Call("tag -f " + tagged + at)
+Show(at Number) slow
+	Sample.Start is not Error and Sample.Show(0) is not Error
+	Call("checkout -q -f " + tagged + at)
+Write(step Texts) slow
+	Sample.Write(Steps(1)) is not Error and File(Sample.folder + gradeFile).Exists
+	for Range(0, (step.Length - 1) / 2)
+		place = folder + step(value * 2 + 1)
+		Directory.Create(Path(place).PathOnly.text)
+		File(place).Write(step(value * 2 + 2).Lines)
+Call(command Text) slow
+	Sample.Call("status") is not Error
+	for repositories
+		ignore(Process.RunTool(git, "-C \"" + folder + value + "\" -c user.name=a -c user.email=a@b " + command))
