@@ -26,7 +26,7 @@ if [ $platform = Linux ] && ! command -v mlir-opt >/dev/null; then
 	llvm=LLVM-23.1.3-Linux-X64
 	bin=$llvm/bin
 	mkdir -p ../Tools
-	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/$llvm.tar.xz | tar -xJ --occurrence -C ../Tools $bin/clang $bin/clang-23 $bin/mlir-opt $bin/mlir-translate $bin/llvm-split $bin/opt $bin/llc $bin/lld $bin/ld.lld $bin/clang-offload-bundler $bin/amdgpu-arch $llvm/lib/clang/23/include
+	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/$llvm.tar.xz | XZ_OPT=-T0 tar -xJ --occurrence -C ../Tools $bin/clang $bin/clang-23 $bin/mlir-opt $bin/mlir-translate $bin/llvm-split $bin/opt $bin/llc $bin/lld $bin/ld.lld $bin/clang-offload-bundler $bin/amdgpu-arch $llvm/lib/clang/23/include
 fi
 if [ $platform = MacOS ] && ! command -v mlir-opt >/dev/null; then
 	mamba=../Tools/micromamba
