@@ -1,0 +1,17 @@
+constant ended = "went on"
+Named Text
+	KeptErrors.Named is Error
+	List("a")
+	ended
+Paired Text
+	KeptErrors.Paired is Error
+	Dictionary(2)
+	ended
+List(id Text)
+	KeptErrors.List("") is not Error
+	if id is not ""
+		return Error("Failed: " + id)
+Dictionary(count Number)
+	KeptErrors.Dictionary(1) is not Error
+	if count > 1
+		return Error("TooMany: " + count)
