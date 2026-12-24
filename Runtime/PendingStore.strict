@@ -7,6 +7,23 @@ has IsServed = false
 has NeedsTests = false
 constant Empty = PendingStore(BinaryFile.Probe, BinarySources(List(Text)), FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
+constant awayMain = "obj/output/PendingAway/Inner/HelloLogger.strict"
+constant awayDep = "obj/output/PendingAway/Dep.strict"
+constant awayStored = "obj/output/PendingAway/Inner/obj/HelloLogger.strictbinary"
+constant awayFolders = Directory.Create("obj/output/PendingAway") is not Error and (
+	Directory.Create("obj/output/PendingAway/Inner") is not Error
+)
+constant awayReady = awayFolders and File(awayDep).Write("Go Number\n\t1") is not Error and (
+	File(awayMain).Write("Run Number\n\tDep.Go") is not Error and File(awayStored).Delete is not Error
+)
+constant awayRooted = awayReady then BinarySources((awayMain, awayDep)).Stamped else BinarySources(List(Text))
+constant Away = PendingStore(
+	BinaryFile(TypeSource.Absolute(awayMain)),
+	BinarySources(("./HelloLogger.strict", "../Dep.strict"), awayRooted.stamps, digests = awayRooted.digests),
+	LinkRound.Greeting,
+	awayRooted.times,
+	TypeSource.Absolute("obj/output/PendingAway/Inner")
+)
 IsEmpty Boolean
 	PendingStore.Empty.IsEmpty
 	PendingStore(BinaryFile.Probe, BinarySources(List(Text)), LinkRound.Greeting).IsEmpty is false
@@ -22,7 +39,15 @@ IsUnchanged Boolean
 	true
 Save PendingStore slow
 	PendingStore.Empty.Save is PendingStore.Empty
-	if IsEmpty is false and IsUnchanged
+	awayReady and Away.Save is PendingStore.Empty and File(awayStored).Exists
+	File("AGENTS.md").Exists
+	if IsEmpty
+		return Empty
+	home = Directory.Current
+	if folder is not ""
+		Directory.Change(folder)
+	if IsUnchanged
 		Baseline(Mutants(file.source)).Mark(linked.entries)
 		Execute("Go").Store(file, stamped, linked, times)
+	Directory.Change(home)
 	Empty

@@ -12,6 +12,7 @@ constant mutations = "mutations"
 constant builtTestCommand = "test"
 constant strictExt = ".strict"
 constant shownOption = "shown"
+constant served = Answer(0, Dictionary(Text, TypeEntry), pending = PendingStore.Served)
 constant testOptions = (
 	unit, shownOption, native, "lines", "values", "trace", "profile", "sampled", "full", "--no-recursive", failFast, "-"
 )
@@ -119,11 +120,18 @@ Resume(last Answer) Execute
 	Shown.Resume(
 		Answer(0, Dictionary(Text, TypeEntry), digests = Dictionary(("const|a.strict", "x")))
 	).constantLines.Length is 1
+	Shown.Resume(served).isDeferring
+	Shown.Resume(Answer(0, Dictionary(Text, TypeEntry))).isDeferring is false
+	TestRequest(("a.strict", ".")).Resume(served).isDeferring is false
+	TestRequest((".", ".", unit)).Resume(served).isDeferring is false
 	Execute(
 		Executing(last.known, last.inferred, last.Types, last.signatures),
 		sourceStamps = last.stamps,
 		constantLines = last.digests,
-		trial = last.trial
+		trial = last.trial,
+		isDeferring = last.pending.IsServed and IsMutating is false and Candidates is "" and (
+			Directory.Exists(rest(0)) is false
+		)
 	)
 Key(folder Text, arguments Texts) Text
 	TestRequest(List(Text)).Key(".", (builtTestCommand, ".")) is "."
