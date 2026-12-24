@@ -4,6 +4,7 @@ constant Single = PtxCache("obj/output/Single")
 constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("obj/output/Reducing")
 constant Known = PtxCache("obj/output/Known")
+constant Outdated = PtxCache("obj/output/Outdated/module")
 constant unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
 constant combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
@@ -132,12 +133,16 @@ Wait(key Text, isTiling Boolean) Texts slow
 		Process.Wait(0.1)
 	List(Text)
 SharedBuild(cache PtxCache, device Text, isTiling Boolean, builder DeviceBuild) Texts
+	Directory.Create("obj/output/Outdated") is not Error and Outdated.Save(ptxExtension, "// old") is not Error
+	Known.SharedBuild(Outdated, combining, false, DeviceBuild.Local).First.StartsWith("//")
+	Outdated.Read(ptxExtension) is not "// old"
 	temporary = Path(cache.base).PathOnly.text + "." + 1000000000.Random.Floor
 	Directory.Create(temporary)
 	stage = PtxCache(temporary + moduleFolder)
 	ptx = stage.Build(device, isTiling, builder, "")
 	Intermediates.Remove(stage.base)
 	if ptx.First.StartsWith("//")
+		Discard(cache)
 		File(temporary).Rename(Path(cache.base).PathOnly.text)
 	result = Remember("", ptx)
 	if Directory.Exists(temporary)
