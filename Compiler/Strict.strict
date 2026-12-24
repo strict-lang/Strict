@@ -19,6 +19,7 @@ constant values = "values"
 constant coordinatorText = "coordinator"
 constant serve = "serve"
 constant status = "status"
+constant closed = "closed"
 Run(arguments Texts) Number
 	resident = Resident(Path(Process.Current.executable).PathOnly.text)
 	command = arguments.Length > 0 then arguments(0) else ""
@@ -26,7 +27,10 @@ Run(arguments Texts) Number
 	if command is in (coordinatorText, serve, "linked", status)
 		Host(command, arguments, resident)
 		return 0
-	rebuilt = SelfBuild(resident.root, Process.Current.executable).Rebuilt(arguments)
+	rebuilt = command is closed then StrangerTest(arguments).Code else SelfBuild(
+		resident.root,
+		Process.Current.executable
+	).Rebuilt(arguments)
 	if rebuilt is not SelfBuild.Current
 		return rebuilt
 	target = SelfTarget(SelfBuild(resident.root, Process.Current.executable))

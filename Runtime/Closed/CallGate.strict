@@ -1,0 +1,33 @@
+has types List(TypeEntry)
+constant doubling = CallGate(List(TypeEntry) + Machine.Doubler)
+constant Verdicts = ("Test passed: ", "Test failed: ", "Test too slow: ", "  got: ")
+constant passing = List(Text) + "Test passed: a"
+constant Later = (InstructionType.FieldLoad, InstructionType.ConstructValueType, InstructionType.CopyList, InstructionType.CheckError)
+Search Texts
+	doubling.Search.Length is 0
+	for type, method, entry in types, type.methods, method.instructions
+		found = Look(entry, method.Name)
+		if found is not ""
+			found
+Look(entry InstructionEntry, method Text) Text
+	doubling.Look(HostedProcess.Lowering.entry, "Go") is "NotAllowed: Process.Lower"
+	doubling.Look(MethodEntry.PrintHi, "Go") is "NotAllowed: Hi"
+	doubling.Look(MethodEntry.PrintHi, TestCodegen.Runner) is "NotAllowed: Hi"
+	doubling.Look(InstructionEntry(MethodEntry.PrintHi, texts = passing), TestCodegen.Runner) is ""
+	doubling.Look(InstructionEntry(MethodEntry.PrintHi, texts = passing), "Go") is not ""
+	doubling.Look(InstructionEntry.Return(0), "Go") is ""
+	if entry.kind is InstructionType.Invoke
+		return Routes(types).Find(Invocation(entry, List(VmValue), VmValue.None))
+	isTold = entry.kind is InstructionType.Print and method is TestCodegen.Runner and IsVerdict(entry.texts.First)
+	isTold or IsCounting(entry.kind) then "" else Allowed.Refused + Text.Combine(entry.texts, " ")
+IsCounting(kind Number) Boolean
+	CallGate.IsCounting(InstructionType.Add) and CallGate.IsCounting(InstructionType.Print) is false
+	CallGate.IsCounting(InstructionType.CopyList) and CallGate.IsCounting(InstructionType.CheckError + 1) is false
+	InstructionType.Print - InstructionType.Invoke is 14
+	kind < InstructionType.Print or kind is in Later
+IsVerdict(line Text) Boolean
+	CallGate.IsVerdict("Test failed: a") and CallGate.IsVerdict("a") is false
+	for Verdicts
+		if line.StartsWith(value)
+			return true
+	false

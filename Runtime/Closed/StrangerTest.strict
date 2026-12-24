@@ -1,0 +1,77 @@
+has arguments Texts
+has logger
+constant Passed = 0
+constant Failed = 1
+constant Miscalled = 2
+constant Refused = 3
+constant Exhausted = 4
+constant Faulty = 5
+constant Seconds = 10
+constant Megabytes = 1024
+constant digits = "0123456789"
+constant ending = ".strict"
+constant spare = 5
+constant unable = 15
+constant inside = "inside"
+constant Usage = "Usage: strict closed <Name.strict> [seconds] [megabytes], the file as text on the input"
+constant Late = "closed run out of time after "
+constant Unconfined = "This system has no way to take the rights of a running program, so nothing was run"
+constant Sample = StrangerTest(("closed", "Added.strict", "3"))
+Code Number slow
+	StrangerTest(List(Text) + "closed").Code is Miscalled
+	if arguments.Length > 4 and arguments.Last is inside
+		return Confined
+	if arguments.Length < 2 or arguments.Length > 4 or Limit(2, Seconds) <= 0 or Limit(3, Megabytes) <= 0
+		logger.Log(Usage)
+		return Miscalled
+	Start(Process.Input)
+Limit(position Number, usual Number) Number
+	Sample.Limit(2, 10) is 3 and Sample.Limit(3, 10) is 10
+	StrangerTest(("closed", "A", "x")).Limit(2, 10) is 0
+	if position >= arguments.Length
+		return usual
+	arguments(position).Length < 6 and IsCount(arguments(position)) then arguments(position) to Number else 0
+IsCount(text Text) Boolean
+	Sample.IsCount("30") and Sample.IsCount("3x") is false and Sample.IsCount("") is false
+	for text
+		if digits.IndexOf(value to Text) < 0
+			return false
+	text is not ""
+Name Text
+	Sample.Name is "Added"
+	arguments(1).Replace(ending, "")
+Confined Number slow
+	TestBudget.Limit(Limit(2, Seconds), Late + arguments(2) + " s")
+	if TestBudget.Confine(Limit(3, Megabytes) * 1000000) is 0
+		return unable
+	StrangerRun(StrangerText(Name, Process.Input)).Code
+Start(text Text) Number slow
+	Sample.Start("") is Refused and Sample.Start(" \n") is Refused
+	StrangerTest(("closed", "a\" 9")).Start("a") is Refused
+	if text.Trim is "" or text.Length > StrangerText.Longest or StrangerText(Name, "").IsWord is false
+		logger.Log(StrangerRun.Refusal + "NameOrTextLength: " + text.Length)
+		return Refused
+	command = "closed \"" + Name + ending + "\" " + Limit(2, Seconds) + " " + Limit(3, Megabytes) + " " + inside
+	home = TypeSource.Absolute(TypeSource.Root)
+	options = ToolOptions(input = text, seconds = Limit(2, Seconds) + spare, folder = home)
+	ran = Process.RunToolBatch(Process.Current.executable, List(Text) + command, options).First
+	logger.Log(Text.Combine((ran.Output + ran.error).Trim.Lines, "\n"))
+	Judge(ran)
+Judge(ran ProcessResult) Number slow
+	Sample.Judge(ProcessResult(10, "", "")) is Passed and Sample.Judge(ProcessResult(11, "", "")) is Failed
+	Sample.Judge(ProcessResult(10, "refused: NotAllowed: File.Write", "")) is Refused
+	Sample.Judge(ProcessResult(0, "", "")) is Faulty and Sample.Judge(ProcessResult(13, "", "")) is Refused
+	Sample.Judge(ProcessResult(1, "", "Error: OutOfMemory, the program")) is Exhausted
+	if ran.exitCode is unable
+		logger.Log(Unconfined)
+	isTold = ("\n" + ran.Output).IndexOf("\n" + StrangerRun.Refusal) >= 0
+	isTold or ran.exitCode is StrangerRun.Refused then Refused else Known(ran)
+Known(ran ProcessResult) Number
+	Sample.Known(ProcessResult(124, "", "")) is Exhausted and Sample.Known(ProcessResult(1, Late + "3 s", "")) is Exhausted
+	if ran.exitCode is StrangerRun.Passed
+		return Passed
+	if ran.exitCode is StrangerRun.Failed
+		return Failed
+	said = ran.Output + ran.error
+	isExhausted = said.IndexOf(Late) >= 0 or said.IndexOf("Error: OutOfMemory") >= 0
+	ran.exitCode is in (Process.TimedOutExitCode, StrangerRun.Slow) or isExhausted then Exhausted else Faulty

@@ -1,0 +1,45 @@
+has source StrangerText
+has logger
+constant Good = StrangerRun(StrangerText.Good)
+constant Passed = 10
+constant Failed = 11
+constant Slow = 12
+constant Refused = 13
+constant Refusal = "refused: "
+constant unused = StrangerRun(StrangerText("Added", "Go Number\n\tAdded.Go\n\t1"))
+Code Number slow
+	Good.Code is Passed
+	StrangerRun(StrangerText("Added", "Go Number\n\t1")).Code is Refused
+	refusal = source.Refusal
+	refusal is "" then Judge(Linked) else Refuse(refusal)
+Linked List(TypeEntry) slow
+	Good.Linked.Length > 0 and unused.Linked.Length is 0
+	program = Program
+	if program is Error
+		ignore(Refuse((program to Text).Lines.First))
+		return List(TypeEntry)
+	program
+Refuse(reason Text) Number
+	Good.Refuse("a") is Refused
+	logger.Log(Refusal + reason)
+	Refused
+Program List(TypeEntry) slow
+	Good.Program.Length > 0
+	File(source.Source).InMemory(source.text)
+	inference = ResolveCheck.Inference(source.Files)
+	issues = ResolveCheck.Issues(source.Source, source.text.Lines, inference)
+	if issues.Length > 0
+		ignore(Refuse(issues.First))
+		return List(TypeEntry)
+	FileCompiler(isSaving = false, isChecked = true).Build(source.Source, ".", source.Files, inference).entries
+Judge(types List(TypeEntry)) Number slow
+	Good.Judge(List(TypeEntry)) is Refused
+	if types.Length is 0 or SlowTests.Count(types.First) is 0
+		return Refuse("NothingToTest")
+	machine = Machine(Execute.Start(types, source.Source), deadline = -1)
+	unreached = CallGate(machine.types).Search
+	unreached.Length > 0 then Refuse(unreached.First) else Verdict(machine.RunTests(types.First.Name))
+Verdict(counted Number) Number
+	Good.Verdict(0) is Passed and Good.Verdict(1) is Failed and Good.Verdict(TestCodegen.SlowStep) is Slow
+	Good.Verdict(TestCodegen.SlowStep + 1) is Failed
+	SlowTests.Total(counted) > SlowTests.Slow(counted) then Failed else counted is 0 then Passed else Slow

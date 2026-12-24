@@ -124,6 +124,15 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 
 An optional second argument names the root, the folder of Strict's base types (default: the working folder when it has `Any.strict`, else the folder of `strict.exe`). Any spelling of it (backslashes, a slash at the end, another case, `..`) is the same root. A second argument without `Any.strict` in it is an option, not a root, and a `strict.exe` with no `Any.strict` beside or above it ends with `RootNotFound`.
 
+### Code of strangers
+
+`strict closed <Name.strict> [seconds] [megabytes]` reads the text of one file from the input (10 s and 1024 MB unless told) and runs its tests on the VM without files, folders, programs, libraries, sockets, web, environment, clock, random numbers or output of its own. `strict closed Added.strict 5 500 < obj/Added.txt`
+
+- Exit codes: 0 at least one test line ran and all passed, 1 a test failed, 2 called wrongly, 3 refused before or while it ran, 4 out of time or memory or a test too slow, 5 a fault of Strict or a system without the needed limits (macOS until now). Only 0 is a pass.
+- `StrangerText` refuses what the parser does not understand, names outside of the base data types, `native` and `slow` methods, more than 65536 letters and nesting beyond 40. `Bytecode/Allowing/Allowed.strict` is the short list of native methods a stranger may reach, a new one is refused until somebody adds it. `CallGate` walks all reachable calls before the run and `Routes` asks again at each call.
+- The run is a child without rights (`TestBudget.Confine`): it writes no file, starts no program, gets no more memory than told and ends with its parent. On Windows sockets are closed only by the short list. Neither a server nor a build is started.
+- `Compiler/Checks/Closed/CheckClosed.strict` tries `Attempts.txt` and the texts in BenServer/Reading, a new way around it belongs in there as one line. No server uses the command yet.
+
 ### Mutation
 
 - A plain file test or folder mutations run tries all eligible mutants. Folder sampling draws one round from three methods per file and never caches that sample.

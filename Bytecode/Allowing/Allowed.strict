@@ -1,0 +1,21 @@
+has typeName Text
+constant Refused = "NotAllowed: "
+constant EveryType = ("from", "to", "is", "in", "Length", "Code")
+constant Budget = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Overran")
+constant Numeric = ("Number.Absolute", "Number.Sign", "Number.Floor", "Number.Ceiling", "Number.Round", "Number.Truncated", "Number.Minimum", "Number.Maximum", "Number.Clamp", "Number.Logarithm", "Number.Atan")
+constant Logical = ("Boolean.not", "Boolean.and", "Boolean.or", "Boolean.xor", "Number.not", "Number.and", "Number.or", "Number.xor")
+constant Searches = ("Text.StartsWith", "Text.EndsWith", "Text.IndexOf", "Text.LastIndexOf", "Text.Count")
+constant Edits = ("Text.Substring", "Text.Upper", "Text.Lower", "Text.Capitalize", "Text.Trim", "Text.TrimStart", "Text.TrimEnd", "Text.Bytes", "Text.Utf8", "Text.Split", "Text.Replace")
+constant Lists = ("List.Count", "List.Index", "List.Minimum", "List.Maximum")
+constant Pairs = ("Dictionary.get", "Dictionary.set", "Dictionary.Add", "Dictionary.Remove", "Dictionary.Count")
+constant Calls = Budget + Numeric + Logical + Searches + Edits + Lists + Pairs
+Refuse(method Text) Text
+	Allowed("Strict/File").Refuse("Write") is "NotAllowed: File.Write" and Allowed("Strict/Number").Refuse("Floor") is ""
+	IsCallable(method) then "" else Refused + TypeEntry.ShortName(typeName) + "." + method
+IsCallable(method Text) Boolean
+	Allowed("Strict/Number").IsCallable("Floor") and Allowed("Strict/Number").IsCallable("Random") is false
+	Allowed("Strict/File").IsCallable("Write") is false and Allowed("Strict/Added").IsCallable("from")
+	Allowed("Strict/Runtime/Core/TestBudget").IsCallable("Start")
+	Allowed("Strict/Runtime/Core/TestBudget").IsCallable("Confine") is false
+	Allowed("Strict/Dictionary(Text, Number)").IsCallable("get") and Allowed("Number").IsCallable("Floor")
+	method is in EveryType or TypeEntry.Base(TypeEntry.ShortName(typeName)) + "." + method is in Calls

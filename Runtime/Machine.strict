@@ -170,7 +170,10 @@ Call(call Invocation) VmValue
 	Hello.Cast((MemberEntry.LoggerMember, Paired.members.Last), (VmValue.OfText("5"), VmValue.OfText("6")))(0).text is "5"
 	Hello.Cast(List(MemberEntry) + Paired.members.Last, (VmValue.OfText("5"), VmValue.OfText("6"))).Last.number is 6
 	Hello.Bound(Doubler, VmValue.None, MethodEntry.Indexing, VmValue.OfNumber(4), VmValue.None)(5).number is 4
-	(deadline > 0 then Hosted(call).IsChanging else false) then VmValue.OfError("ChangeInMutationRun") else Route(call)
+	if deadline is 0
+		return Route(call)
+	refused = Routes(types).Refuse(call, deadline)
+	refused is "" then Route(call) else VmValue.OfError(refused)
 Route(call Invocation) VmValue
 	Hello.Route(Invocation.Uppered).text is "AB"
 	Hello.Route(HostedMath.Flooring).number is -3

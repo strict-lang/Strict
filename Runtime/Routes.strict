@@ -54,6 +54,20 @@ Target(call Invocation) Numbers
 	if HostedMath(call).IsNumeric then IsSourceRun(call) is false else false
 		return (Resolver.Computing, 0, 0)
 	IsSearch(call) then (Resolver.Native, 0, 0) else isText then (Resolver.Searching, 0, 0) else Call(call)
+Refuse(call Invocation, deadline Number) Text
+	Doubling.Refuse(Resolver.Twice, -1) is "" and Doubling.Refuse(HostedProcess.Lowering, 0) is ""
+	Doubling.Refuse(HostedProcess.Lowering, -1) is "NotAllowed: Process.Lower"
+	Doubling.Refuse(HostedProcess.Lowering, 1) is "ChangeInMutationRun" and Doubling.Refuse(Hosted.Reading, 1) is ""
+	if deadline >= 0
+		return deadline > 0 and Hosted(call).IsChanging then "ChangeInMutationRun" else ""
+	found = Find(call)
+	if found is not ""
+		logger.Log("refused: " + found)
+	found
+Find(call Invocation) Text
+	Doubling.Find(Resolver.Twice) is "" and Doubling.Find(Hosted.SystemCall) is "NotAllowed: Process.OperatingSystem"
+	entry = call.IsResolved then call.entry else Resolver(types).Target(call.entry)
+	entry.payload(call.Resolution) >= 0 then "" else Allowed(call.TypeName).Refuse(call.MethodName)
 Direct(call Invocation, at Number) InstructionEntry
 	Doubling.Direct(Invocation(Accessor.DirectCall, List(VmValue), VmValue.None), 7) is Accessor.DirectCall
 	Accessor.DirectCall.payload is (0, -1, -2, 0, -3, 0, 0, 0, 0, 0, 0, 6, Resolver.Direct)
