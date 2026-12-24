@@ -167,6 +167,12 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".").code is 1
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
 	Execute(sourceStamps = Dictionary(("./Missing.strict", 5))).Serve("Missing.strict", ".").stamps.Length is 1
+	File(staleDep).Write("Go Number\n\t2") is not Error and Execute.Serve(staleDep, ".", true).pending.known.Length is 0
+	File(staleDep).Write("Go Number\n\t3") is not Error and (
+		Process.Variable("STRICT_SERVER") is "0" or Execute(isDeferring = true).Serve(
+			staleDep, ".", true
+		).pending.known.Length > 0
+	)
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
 	if File(path).Exists is false or Stale(path).Length is 0 and AnswerKey.IsStamped(sourceStamps, sources)
@@ -210,9 +216,12 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		types = answer.Types
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
+	isLate = isWarm is false and answer.code is 0 and answer.pending.IsEmpty is false
 	AnswerCache.Save(
-		answer,
-		isWarm then answer.code else FolderServe.Keep(answer, root, path, checked),
+		isLate then Answer(
+			answer, pending = PendingStore(answer.pending, root = root, checked = checked, known = answer.known)
+		) else answer,
+		isWarm or isLate then answer.code else FolderServe.Keep(answer, root, path, checked),
 		indexed,
 		joined.Keep(
 			files,

@@ -5,8 +5,15 @@ has times Numbers
 has folder = ""
 has IsServed = false
 has NeedsTests = false
-constant Empty = PendingStore(BinaryFile.Probe, BinarySources(List(Text)), FileCompiler.Unlinked)
+has root = ""
+has checked = noSources
+has known = Dictionary(Text, TypeEntry)
+constant noSources = BinarySources(List(Text))
+constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
+constant lateRoot = "obj/output/LinksLate"
+constant latePath = LinkCache(lateRoot).CachePath(LinkCache.Many, true)
+constant lateSources = BinarySources(LinkCache.Many).Stamped
 constant awayMain = "obj/output/PendingAway/Inner/HelloLogger.strict"
 constant awayDep = "obj/output/PendingAway/Dep.strict"
 constant awayStored = "obj/output/PendingAway/Inner/obj/HelloLogger.strictbinary"
@@ -41,6 +48,17 @@ Save PendingStore slow
 	PendingStore.Empty.Save is PendingStore.Empty
 	awayReady and Away.Save is PendingStore.Empty and File(awayStored).Exists
 	File("AGENTS.md").Exists
+	File(latePath).Delete is not Error and PendingStore(
+		Away, folder = "", root = lateRoot, checked = lateSources, known = Answer.Known
+	).Save is Empty
+	File(latePath).Exists is false
+	PendingStore(
+		PendingStore(BinaryFile.Probe, BinarySources(List(Text)), LinkRound.Greeting),
+		root = lateRoot,
+		checked = lateSources,
+		known = Answer.Known
+	).Save is Empty
+	File(latePath).Exists
 	if IsEmpty
 		return Empty
 	home = Directory.Current
@@ -49,5 +67,6 @@ Save PendingStore slow
 	if IsUnchanged
 		Baseline(Mutants(file.source)).Mark(linked.entries)
 		Execute("Go").Store(file, stamped, linked, times)
+		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
 	Directory.Change(home)
 	Empty
