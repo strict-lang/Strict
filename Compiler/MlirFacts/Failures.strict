@@ -5,6 +5,8 @@ constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/T
 constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
 constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
 constant Unsettable = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
+constant Following = InstructionEntry(InstructionType.FieldLoad, "next", (1, 0, -1))
+constant Chains = EmitFunction(Unsettable, method = MethodEntry(Unsettable.method, instructions = (Chaining.First, Following, InstructionEntry.Return(1))))
 constant Fixed = EmitFunction(Unsettable, types = List(TypeEntry) + TypeEntry("Strict/Chain", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry)))
 constant valueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
 constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
@@ -90,12 +92,17 @@ IsUnsettable(entry InstructionEntry) Boolean
 	Failures(Showing, 3).IsUnsettable(valueLoad) is false
 	Failures(Passed, 0).IsUnsettable(Passing.First) is false
 	Failures(Fixed, 0).IsUnsettable(Chaining.First) is false
-	if entry.kind is not InstructionType.LoadVariableToRegister
+	Failures(Chains, 1).IsUnsettable(Following)
+	isField = entry.kind is InstructionType.FieldLoad and Layout(function).IsAliased(entry, position) is false
+	if isField is false and entry.kind is not InstructionType.LoadVariableToRegister
 		return false
-	for function.type.members
+	owner = isField then function.TypeOf(KindFacts(function).KindOf(position, entry.payload(1))) else function.type
+	for owner.members
 		if value.Name is entry.texts(0)
 			isInstance = Layout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).Unconstant.Length > 0
-			return value.initial.Length is 0 and isInstance and IsCreating(entry.payload(0)) is false
+			isInline = Layout(function).IsNumbers(owner.Name) and Layout(function).IsNumbers(value.typeName)
+			isSet = value.initial.Length > 0 or isInstance is false or isInline
+			return isSet is false and IsCreating(entry.payload(0)) is false
 	false
 IsCreating(register Number) Boolean
 	Failures(Passed, 0).IsCreating(0)

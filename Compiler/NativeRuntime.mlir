@@ -17749,6 +17749,40 @@
     %error = func.call @strict_error_named(%name) : (!llvm.ptr) -> f64
     return %error : f64
   }
+  llvm.mlir.global internal @strict_member_shared(0.0 : f64) : f64
+  // the numbers of an instance nobody gave are the error itself, one for the whole program: it lives in slots nobody traces
+  func.func private @strict_member_error() -> f64 {
+    %none = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_member_shared : !llvm.ptr
+    %bits = llvm.load %slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isMade = arith.cmpi ne, %bits, %none : i64
+    cf.cond_br %isMade, ^made, ^make
+  ^made:
+    %shared = arith.bitcast %bits : i64 to f64
+    return %shared : f64
+  ^make:
+    %error = func.call @strict_member_unset() : () -> f64
+    func.call @strict_pin(%error) : (f64) -> ()
+    %word = arith.bitcast %error : f64 to i64
+    llvm.store %word, %slot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %error : f64
+  }
+  func.func private @strict_member_fill(%slots: !llvm.ptr, %count: i64) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %error = func.call @strict_member_error() : () -> f64
+    cf.br ^next(%none : i64)
+  ^next(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^fill, ^done
+  ^fill:
+    %slot = llvm.getelementptr %slots[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %error, %slot : f64, !llvm.ptr
+    %following = arith.addi %index, %one : i64
+    cf.br ^next(%following : i64)
+  ^done:
+    return
+  }
   llvm.mlir.global internal constant @strict_directory_not_found("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00DirectoryNotFound\00") : !llvm.array<34 x i8>
   func.func private @strict_directory_changed(%isChanged: i1) -> f64 {
     %none = arith.constant 0.0 : f64

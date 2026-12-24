@@ -58,7 +58,7 @@ IsCandidate Boolean
 	narrowing = NarrowLoop(function, position)
 	iterated = NarrowCast(narrowing.function, narrowing.position).Iterated
 	isMarked = iterated.Length > 0 and NarrowCast(narrowing.function, narrowing.position).Bits(iterated.First) > 0
-	isStruct = Embedded(function).IsNumbers(Element) and KindShapes(function).IsPaired(Element) is false
+	isStruct = Layout(function).IsNumbers(Element) and KindShapes(function).IsPaired(Element) is false
 	isCpu = GpuCheck(function, position).IsGpu is false
 	isStruct and isMarked is false and isCpu and KernelChoice(function, position).IsParallel
 Wide(typeName Text, prefix Text, depth Number) Texts

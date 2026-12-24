@@ -84,7 +84,7 @@ IsRecorded(name Text) Boolean
 		return false
 	kinds = KindFacts(function)
 	element = kinds.ElementKind(kinds.VariableKind(position, forResult))
-	element is kinds.ElementKind(kinds.VariableKind(position, name)) and Embedded(function).IsNumbers(element)
+	element is kinds.ElementKind(kinds.VariableKind(position, name)) and Layout(function).IsNumbers(element)
 Builder Number
 	Given.Builder is 5
 	GivenSlot(EmitFunction(Types, Swarm, reread), 2).Builder is -1

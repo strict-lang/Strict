@@ -66,6 +66,8 @@ constant FirstNumbering = EmitFunction(List(TypeEntry), EmitFunction.Shape, Flat
 constant givenRows = Checks(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary((Failures.Given + "Rows_Doubled_1", 1))), 2)
 constant doublingFailures = Failures(Doubling.function, Doubling.position)
 constant knowingFailures = Failures(Knowing.function, Knowing.position)
+constant cfCondBr = "    cf.cond_br "
+constant traceChecked = "strict_trace_checked"
 constant cfBrBb = "    cf.br ^bb"
 constant bbText = "^bb"
 Emitted Texts
@@ -90,8 +92,8 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 	checked = "%t" + position + suffix
 	test = IrText.Indent + checked + "k = func.call @strict_is_failure(" + checked + "v) : (f64) -> i1"
 	failure = bbText + position + suffix + "e"
-	branch = "    cf.cond_br " + checked + "k, " + failure + ", " + continuation
-	traced = MemoryEmission(function, position).Trace(checked + "v", checked + "tr", "strict_trace_checked")
+	branch = cfCondBr + checked + "k, " + failure + ", " + continuation
+	traced = MemoryEmission(function, position).Trace(checked + "v", checked + "tr", traceChecked)
 	loaded = function.Load(checked + "v", "%r" + register)
 	(loaded, test, branch, "  " + failure + ":") + traced + Left(entry, checked + "tr")
 Counted Texts
@@ -144,6 +146,17 @@ Select(starting Number, ending Number) Texts
 	end = function.Load(checked + "fe", "%r" + ending)
 	select = IrText.Indent + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
 	(start, test, end, select, function.Store(checked + "sf", "%r" + ending))
+Unset(loaded Text) Texts
+	Checks(Failures.Unsettable, 0).Unset("%t0").Last is "  ^bb0set:"
+	Checks(Failures.Unsettable, 0).Unset("%t0").First is "    %t0n = arith.cmpf oeq, %t0, %zero : f64"
+	temp = "%t" + position
+	missing = "^bb" + position + "unset"
+	compared = IrText.Indent + temp + "n = arith.cmpf oeq, " + loaded + ", %zero : f64"
+	branch = cfCondBr + temp + "n, " + missing + ", ^bb" + position + "set"
+	error = IrText.Indent + temp + "e = func.call @strict_member_unset() : () -> f64"
+	traced = MemoryEmission(function, position).Trace(temp + "e", temp + "tr", traceChecked)
+	left = Left(InstructionEntry.Return(0), temp + "tr")
+	(compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
 Left(entry InstructionEntry, traced Text) Texts
 	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
 	Returning.Left(Returning.function.method.instructions(1), "%t1tr") is ("    return %t1tr : f64")

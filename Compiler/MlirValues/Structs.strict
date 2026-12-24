@@ -153,7 +153,7 @@ Collect(entry InstructionEntry, compiled Texts, returned Text) Texts
 	Text.Combine(Collector.Collect(Calling, List(Text) + "call", "Shape")).IndexOf("_block(%t4kl, %t4ki, %t4kn)") > 0
 	Made.Collect(Calling, List(Text) + "call", "Shape") is ("call")
 	embedded = Embedded(function)
-	if embedded.IsNumbers(returned) is false
+	if Layout(function).IsNumbers(returned) is false
 		return compiled
 	if IsKept(entry) is false
 		return embedded.Stack(position, compiled)

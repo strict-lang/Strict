@@ -35,24 +35,6 @@ constant Angled = TypeEntry("Strict/Angled", (turned, MemberEntry("names", "Stri
 constant angleLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "turn"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "names"))
 constant angling = InstructionEntry.Invoke(2, ("Strict/Angled", "from", "Strict/Angled", "turn", "names"), (0, 1), -1)
 constant Angler = Instances(EmitFunction(List(TypeEntry) + Angled, Angled, MethodEntry("Angle", Angled.members, "Strict/Angled", angleLoads + angling + InstructionEntry.Return(2))), 2)
-IsNumbers(typeName Text) Boolean
-	Sample.IsNumbers("Strict/Shape")
-	Sample.IsNumbers("Strict/Boxed")
-	Sample.IsNumbers("Number") is false
-	Sample.IsNumbers("Strict/Missing") is false
-	IsNested(typeName, 0)
-IsNested(typeName Text, depth Number) Boolean
-	Sample.IsNested("Strict/Outer", 0)
-	Sample.IsNested("Strict/Outer", 9) is false
-	layout = Layout(function)
-	if depth > 8 or layout.IsStruct(typeName) is false
-		return false
-	stored = Traits(function.types).Order(function.TypeOf(typeName, true))
-	for stored
-		isNumber = layout.Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "Pair")
-		if isNumber is false and IsNested(value.typeName, depth + 1) is false
-			return false
-	stored.Length > 0
 Slots(typeName Text) Number
 	Sample.Slots("Strict/Shape") is 1
 	Sample.Slots("Strict/Outer") is 2
@@ -83,7 +65,8 @@ IsInline(owner TypeEntry, member MemberEntry) Boolean
 	Sample.IsInline(Boxed, Boxed.members.First)
 	Sample.IsInline(Boxed, Boxed.members.Last) is false
 	Text.Combine(PlaceSpans(Initializing.function).EmitReturn(2)).IndexOf("@memcpy(") > 0
-	IsNumbers(owner.Name) and IsNumbers(member.typeName)
+	layout = Layout(function)
+	layout.IsNumbers(owner.Name) and layout.IsNumbers(member.typeName)
 EmitList(element Text, result Text, capacity Text) Texts
 	Sample.EmitList("Strict/Boxed", "%r", "%a").Last.StartsWith("    %r = func.call @strict_record_list_new(%a, %rc)")
 	Text.Combine(ListDestined(Structs.Collector.function, 2).Creat("%r", "%a")).IndexOf("_record_list_new(") > 0
@@ -100,7 +83,7 @@ StackSlots(at Number) Number
 	callees = CalleeGraph(function.types).Call(function, at)
 	returned = callees.Length > 0 then callees.First.method.returnType else ""
 	isConsumed = callees.Length > 0 then Structs(callees.First, 0).Consumes(1) else false
-	isConsumed and IsNumbers(returned) then Slots(returned) else 0
+	isConsumed and Layout(function).IsNumbers(returned) then Slots(returned) else 0
 IsCopied(at Number, register Number) Boolean
 	Wrapper.IsCopied(1, 1)
 	Wrapper.IsCopied(0, 0) is false
@@ -148,6 +131,11 @@ Copy(source Text, destination Text, typeName Text) Texts
 	bytes = IrText.Indent + source + nArithConstant + Slots(typeName) * 8 + IrText.OfI64
 	copy = " = llvm.call @memcpy(" + destination + ", " + source + "p, " + source + "n)"
 	(pointer, bytes, IrText.Indent + source + "m" + copy + " : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr")
+Fill(count Text, slot Text, typeName Text) Texts
+	Sample.Fill("%n", "%s", "Strict/Outer").First is "    %n = arith.constant 2 : i64"
+	Sample.Fill("%n", "%s", "Strict/Outer").Last.IndexOf("@strict_member_fill(%s, %n)") > 0
+	call = "func.call @strict_member_fill(" + slot + ", " + count + ") : (!llvm.ptr, i64) -> ()"
+	(IrText.Indent + count + " = arith.constant " + Slots(typeName) + IrText.OfI64, IrText.Indent + call)
 Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Sample.Place(Boxed, Boxed.members.First, "%a", "%s").Last.IndexOf("@memcpy(%s, %ap, %an)") > 0
 	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")

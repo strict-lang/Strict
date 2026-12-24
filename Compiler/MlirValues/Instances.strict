@@ -33,6 +33,8 @@ constant Spellings = EmitFunction(
 		(InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
 	)
 )
+constant boxer = Instances(Embedded.Boxer, 1)
+constant given = MemberEntry(Outer.members(0), initial = List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1))
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 constant selfText = "%self"
@@ -117,6 +119,7 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	Instances(Shapes, 1).Default(EmitFunction.Shape, EmitFunction.Shape.members.First, "%s", "d0").Length is 2
 	constant orderedId = Traits(List(TypeEntry)).Id(Ordered.Name) + ".0 : f64"
 	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith(orderedId)
+	Text.Combine(boxer.Default(Embedded.Boxed, Embedded.Boxed.members.First, "%s", "d")).IndexOf("_member_fill(%s") > 0
 	Text.Combine(tiler.Default(tiled, tiled.members.Last, "%s", "d1")).IndexOf("@strict_cache_claim(%t1d1kg)") > 0
 	tiler.Construct(tiling, "Strict/Tiled").First.IndexOf(" @dsTiled_uv ") > 0
 	Text.Combine(tiler.Construct(tiling, "Strict/Tiled")).IndexOf("@strict_rc_written_in(%t1s1, %t1op)") > 0
@@ -132,6 +135,8 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	written = cache is "" then pool.Literal(initial, slot, suffix) else pool.Share(initial, slot, suffix, cache)
 	if Embedded(function).IsInline(owner, member) is false
 		return written
+	if member.initial.Length is 0
+		return Embedded(function).Fill(Temp(suffix + "c"), slot, member.typeName)
 	loaded = function.Load(Temp(suffix + "v"), slot)
 	written + loaded + Embedded(function).Copy(Temp(suffix + "v"), slot, member.typeName)
 Fresh(type TypeEntry, target Text, prefix Text) Texts
@@ -158,6 +163,7 @@ Initialize(owner TypeEntry, member MemberEntry, slot Text, prefix Text) Texts
 	(isFresh then fresh else Default(owner, member, slot, prefix + "d")) + TypeOps.Pointer.Write(slot)
 Field(entry InstructionEntry) Texts
 	Instances(Shapes, 2).Field(Width).Length is 5
+	Text.Combine(Instances(Failures.Chains, 1).Field(Failures.Following)).IndexOf("@strict_member_unset()") > 0
 	if entry.texts is ("Name", "Error")
 		return ErrorName(entry)
 	kind = KindFacts(function).KindOf(position, entry.payload(1))
@@ -168,7 +174,9 @@ Field(entry InstructionEntry) Texts
 		return List(Text) + function.Unsupport("member " + kind + "." + entry.texts(0))
 	memory = MemoryEmission(function, position)
 	loaded = List(Text) + function.Load(Temp("i"), "%r" + entry.payload(1)) + memory.Pointer(Temp("i"), "i")
-	loaded + Member(memory, function.TypeOf(kind), slot) + function.Store(Temp("mv"), "%r" + entry.payload(0))
+	isUnsettable = Failures(function, position).IsUnsettable(entry)
+	guarded = isUnsettable then Checks(function, position).Unset(Temp("mv")) else List(Text)
+	loaded + Member(memory, function.TypeOf(kind), slot) + guarded + function.Store(Temp("mv"), "%r" + entry.payload(0))
 Member(memory MemoryEmission, owner TypeEntry, slot Number) Texts
 	Instances(Shapes, 2).Field(Width)(0) is "    %t2i = llvm.load %r1 : !llvm.ptr -> f64"
 	Instances(Shapes, 2).Field(Width)(1) is "    %t2ip = func.call @strict_ptr(%t2i) : (f64) -> !llvm.ptr"
@@ -260,8 +268,8 @@ Constants Texts
 	lines
 Temp(suffix Text) Text
 	Instances(Nesting, 1).Default(Outer, Outer.members(1), "%s", "")(1) is "    llvm.store %t1c, %s : f64, !llvm.ptr"
-	Instances(Nesting, 1).Default(Outer, Outer.members(0), "%s", "")(2) is "    %t1v = llvm.load %s : !llvm.ptr -> f64"
-	Instances(Nesting, 1).Default(Outer, Outer.members(0), "%s", "")(4) is "    %t1vn = arith.constant 8 : i64"
+	Text.Combine(Instances(Nesting, 1).Default(Outer, given, "%s", "")).IndexOf("%t1v = llvm.load %s : ") > 0
+	Text.Combine(Instances(Nesting, 1).Default(Outer, given, "%s", "")).IndexOf("%t1vn = arith.constant 8 :") > 0
 	Instances(Shapes, 0).Fresh(GpuNumberSamples.Numbered, "%s", "").Last.IndexOf("%zero, %s :") is 15
 	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(0) is "    %t0oz = arith.constant 8 : i64"
 	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "").Last is "    llvm.store %t0of, %s : f64, !llvm.ptr"

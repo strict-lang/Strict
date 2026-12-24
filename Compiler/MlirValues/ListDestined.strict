@@ -86,7 +86,7 @@ Creat(result Text, capacity Text) Texts
 	Lined.Creat("%r", "%a").First is "    %rc = arith.constant 3.0 : f64"
 	Lined.Creat("%r", "%a").Last is "    %r = func.call @strict_list_created(%a, %rc) : (f64, f64) -> f64"
 	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, forResult))
-	if Embedded(function).IsNumbers(element)
+	if Layout(function).IsNumbers(element)
 		return Embedded(function).EmitList(element, result, capacity)
 	counted = IrText.Indent + result + "c = arith.constant " + KindShapes(function).Count(element) + ".0 : f64"
 	(counted, IrText.Indent + result + " = func.call " + Allocation(result, capacity, element) + " -> f64")

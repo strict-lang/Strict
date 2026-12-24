@@ -169,3 +169,20 @@ IsLooped(name Text) Boolean
 		if depth > 0 and value.kind is InstructionType.IndexCall and value.texts(0) is name
 			return true
 	false
+IsNumbers(typeName Text) Boolean
+	Layout(Embedded.Boxer).IsNumbers("Strict/Shape")
+	Layout(Embedded.Boxer).IsNumbers("Strict/Boxed")
+	Layout(Embedded.Boxer).IsNumbers("Number") is false
+	Layout(Embedded.Boxer).IsNumbers("Strict/Missing") is false
+	IsNested(typeName, 0)
+IsNested(typeName Text, depth Number) Boolean
+	Layout(Embedded.Boxer).IsNested("Strict/Outer", 0)
+	Layout(Embedded.Boxer).IsNested("Strict/Outer", 9) is false
+	if depth > 8 or IsStruct(typeName) is false
+		return false
+	stored = Traits(function.types).Order(function.TypeOf(typeName, true))
+	for stored
+		isNumber = Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "Pair")
+		if isNumber is false and IsNested(value.typeName, depth + 1) is false
+			return false
+	stored.Length > 0

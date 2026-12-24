@@ -112,7 +112,7 @@ Default(owner TypeEntry, member MemberEntry) Texts
 	target = "%t" + position + "r" + offset
 	placed = InPlace(position).Place(List(Text) + Putting(0), offset, 0)
 	defaulted = Instances(function, position).Default(owner, member, target, "rd" + offset)
-	if Embedded(function).IsNumbers(owner.Name)
+	if Layout(function).IsNumbers(owner.Name)
 		return placed + defaulted
 	released = "    func.call @strict_rc_put(" + target + ", %zero) : (!llvm.ptr, f64) -> ()"
 	(placed + released) + defaulted + TypeOps.Pointer.Write(target)
@@ -127,7 +127,7 @@ Put(owner TypeEntry, member MemberEntry, register Number) Texts
 	source = "%t" + position + "ra" + offset
 	rounded = PairCouples(function, position).Round(member, register, source)
 	loaded = reuse.Place(List(Text) + Putting.First, offset, register) + rounded
-	if Embedded(function).IsNumbers(owner.Name) is false
+	if Layout(function).IsNumbers(owner.Name) is false
 		return loaded + reuse.Place(List(Text) + Putting.Last, offset, register)
 	if Embedded(function).IsInline(owner, member) is false
 		return loaded + reuse.Place(List(Text) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)

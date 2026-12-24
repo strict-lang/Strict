@@ -40,13 +40,7 @@ Load(entry InstructionEntry) Texts
 	copied = function.Copy(IrText.ValuePrefix + entry.texts(0), "%r" + entry.payload(0), Temp(""))
 	if Failures(function, position).IsUnsettable(entry) is false
 		return copied
-	missing = "^bb" + position + "unset"
-	compared = IrText.Indent + Temp("n") + " = arith.cmpf oeq, " + Temp("") + ", %zero : f64"
-	branch = "    cf.cond_br " + Temp("n") + ", " + missing + ", ^bb" + position + "set"
-	error = IrText.Indent + Temp("e") + " = func.call @strict_member_unset() : () -> f64"
-	traced = MemoryEmission(function, position).Trace(Temp("e"), Temp("tr"), "strict_trace_checked")
-	left = Checks(function, position).Left(InstructionEntry.Return(0), Temp("tr"))
-	copied + (compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
+	copied + Checks(function, position).Unset(Temp(""))
 Binary(entry InstructionEntry) Texts
 	singledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
 	Copy.Binary(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
