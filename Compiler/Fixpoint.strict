@@ -50,9 +50,8 @@ Settle Text slow
 	third = Stage(Later(2), 3)
 	Phases.Report("Third stage built", started)
 	if third.exitCode is 0 and IsSame(Earlier(2))
-		File(target).Delete
-		File(Later(2)).Rename(target)
-		return Clear(2)
+		taken = StageSwap(Later(2), target).Take(Intermediates.Free(target))
+		return taken is "" then Clear(2) else taken + ", " + executable + stays
 	logger.Log(third.exitCode is 0 then Differing(2) else (third.Output + third.error).Trim)
 	target + " reaches no fixpoint, stage 3 is not what stage 2 emitted, " + executable + stays
 Clear(stage Number) Text slow
