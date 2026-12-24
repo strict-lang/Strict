@@ -3134,10 +3134,29 @@
   ^done:
     return
   }
+  // C reads a text by its address, so a part of a longer text (a span) becomes a text of its own right before the call
+  func.func private @strict_library_flatten(%items: !llvm.ptr, %count: i64) {
+    %start = arith.constant 0 : i64
+    %step = arith.constant 1 : i64
+    cf.br ^check(%start : i64)
+  ^check(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^read, ^done
+  ^read:
+    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %argument = llvm.load %slot : !llvm.ptr -> f64
+    %flat = func.call @strict_text_flat(%argument) : (f64) -> f64
+    llvm.store %flat, %slot : f64, !llvm.ptr
+    %next = arith.addi %index, %step : i64
+    cf.br ^check(%next : i64)
+  ^done:
+    return
+  }
   func.func private @strict_library_invoke(%function: !llvm.ptr, %arguments: f64) -> f64 {
     %items = func.call @strict_list_items(%arguments) : (f64) -> !llvm.ptr
     %countNumber = func.call @strict_list_length(%arguments) : (f64) -> f64
     %count = arith.fptosi %countNumber : f64 to i64
+    func.call @strict_library_flatten(%items, %count) : (!llvm.ptr, i64) -> ()
     cf.switch %count : i64, [default: ^unsupported, 1: ^one, 2: ^two, 3: ^three, 4: ^four, 5: ^five, 6: ^six, 7: ^seven, 8: ^eight]
   ^one:
     %a10 = llvm.load %items : !llvm.ptr -> f64
