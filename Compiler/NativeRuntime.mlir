@@ -16989,6 +16989,7 @@
     %eight = arith.constant 8 : i64
     %given = arith.fptosi %start : f64 to i64
     %take = arith.fptosi %count : f64 to i64
+    %taken = arith.sitofp %take : i64 to f64
     %empty = arith.cmpi eq, %take, %zero : i64
     cf.cond_br %empty, ^none, ^bounds
   ^none:
@@ -17076,7 +17077,7 @@
     %copiedData = llvm.call @memcpy(%dstData, %srcDataPtr, %copyDataBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     return %dstPacked : f64
   ^packedFallback:
-    %fallback = func.call @strict_list_new(%count, %count) : (f64, f64) -> f64
+    %fallback = func.call @strict_list_new(%taken, %taken) : (f64, f64) -> f64
     %fallbackItems = func.call @strict_list_items(%fallback) : (f64) -> !llvm.ptr
     cf.br ^fallbackLoop(%zero : i64)
   ^fallbackLoop(%fbIndex: i64):
@@ -17096,7 +17097,7 @@
     %srcItems = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
     %srcAddr = llvm.ptrtoint %srcItems : !llvm.ptr to i64
     %located:5 = func.call @strict_gc_locate(%srcAddr) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
-    %dstList = func.call @strict_list_new(%count, %count) : (f64, f64) -> f64
+    %dstList = func.call @strict_list_new(%taken, %taken) : (f64, f64) -> f64
     %dstItems = func.call @strict_list_items(%dstList) : (f64) -> !llvm.ptr
     %srcPtr = llvm.getelementptr %srcItems[%from] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %copyBytes = arith.muli %take, %eight : i64

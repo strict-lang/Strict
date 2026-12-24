@@ -166,10 +166,13 @@ Slice(start Number, count Number) List
 	(1, 2, 3).Slice(-4, 1) is SliceOutOfRange
 	(1, 2, 3).Slice(4, 1) is SliceOutOfRange
 	(1, 2, 3).Slice(1, 3) is SliceOutOfRange
-	offset = start < 0 then Length + start else start
-	if count is not 0 and (offset < 0 or count < 0 or offset + count > Length)
+	(1, 2, 3, 4).Slice(0.5, 2.5) is (1, 2) and (1, 2, 3).Slice(2.5, 0.9) is List(Number)
+	first = start.Truncated
+	taken = count.Truncated
+	offset = first < 0 then Length + first else first
+	if taken is not 0 and (offset < 0 or taken < 0 or offset + taken > Length)
 		return SliceOutOfRange
-	for Range(offset, offset + count)
+	for Range(offset, offset + taken)
 		elements(value)
 Insert(position Number, element Generic) List
 	(1, 3).Insert(1, 2) is (1, 2, 3)

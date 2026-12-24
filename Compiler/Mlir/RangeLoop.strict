@@ -55,10 +55,8 @@ Chunk(label Text) Texts
 	Text.Combine(Ranging.Chunk("^loop3")).IndexOf("2147483647") > 0
 	cap = IrText.Indent + Temp("mx") + " = arith.constant 2147483647 : i64"
 	zero = IrText.Indent + Temp("iz") + " = arith.constant 0 : i32"
-	raw = IrText.Indent + Temp("bi") + arithFptosi + Temp("b") + f64ToI64
-	whole = IrText.Indent + Temp("bf") + arithSitofp + Temp("bi") + " : i64 to f64"
 	trip = llvmStore + Temp("ni") + leftText + position + i64LlvmPtr
-	(Limit, cap, zero, raw, whole, trip, llvmStore + Temp("bf") + baseText + position + f64LlvmPtr) + Outer(label)
+	(Limit, cap, zero, trip, llvmStore + Temp("b") + baseText + position + f64LlvmPtr) + Outer(label)
 Outer(label Text) Texts
 	zero = IrText.Indent + Temp("z6") + " = arith.constant 0 : i64"
 	left = IrText.Indent + Temp("lf") + llvmLoadLeft + position + llvmPtrI64

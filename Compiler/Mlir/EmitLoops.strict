@@ -37,7 +37,7 @@ constant Spelling = EmitLoops(EmitFunction(List(TypeEntry) + TypeEntry.Character
 constant indexVariable = "%v_index"
 constant valueVariable = "%v_value"
 Temp(suffix Text) Text
-	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
+	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 14
 	Counting.Temp("k") is "%t0k"
 	"%t" + position + suffix
 Begin Texts

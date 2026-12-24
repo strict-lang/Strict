@@ -12,7 +12,8 @@ Length Number
 	Range(0, 5).Length is 5
 	Range(2, 18).Length is 16
 	(Range(1, 5) to Numbers) is (1, 2, 3, 4)
-	ExclusiveEnd - Start
+	Range(0.5, 3.9).Length is 3 and Range(-1.5, 2).Length is 3
+	ExclusiveEnd.Truncated - Start.Truncated
 Sum Number
 	Range(2, 5).Sum is 2 + 3 + 4
 	Range(42, 45).Sum is 42 + 43 + 44
@@ -28,4 +29,6 @@ Reverse Range
 	Range(1, 4).Reverse is Range(3, 0)
 	Range(10, 5).Reverse is Range(6, 11)
 	Range(-5, -10).Reverse is Range(-9, -4)
-	Length > 0 then Range(ExclusiveEnd - 1, Start - 1) else Range(ExclusiveEnd + 1, Start + 1)
+	Range(0.5, 3.9).Reverse is Range(2, -1)
+	step = Length > 0 then 1 else -1
+	Range(ExclusiveEnd.Truncated - step, Start.Truncated - step)

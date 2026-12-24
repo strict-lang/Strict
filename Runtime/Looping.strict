@@ -52,10 +52,15 @@ IsEmpty(iterable VmValue, ending VmValue) Boolean
 	Start(iterable, ending) is End(iterable, ending)
 Start(iterable VmValue, ending VmValue) Number
 	Start(VmValue.OfNumber(5), VmValue.OfNumber(2)) is 5
-	ending.kind is TypeName.None then 0 else iterable.number
+	Start(VmValue.OfNumber(-1.5), VmValue.OfNumber(2)) is -1
+	ending.kind is TypeName.None then 0 else Cut(iterable.number)
 End(iterable VmValue, ending VmValue) Number
 	End(VmValue.OfText("abc"), VmValue.None) is 3
-	ending.kind is TypeName.None then Count(iterable) else ending.number
+	End(VmValue.OfNumber(0), VmValue.OfNumber(3.5)) is 3
+	ending.kind is TypeName.None then Count(iterable) else Cut(ending.number)
+Cut(number) Number
+	Cut(2.7) is 2 and Cut(-2.7) is -2 and Cut(0 / 0) is 0
+	number > 0 then number.Floor else number < 0 then number.Ceiling else 0
 Element(loop VmValue, counter VmValue) VmValue
 	Element(Counting, VmValue.OfNumber(2)).number is 2
 	Element(Ranged, VmValue.OfNumber(1)).number is 4
@@ -76,7 +81,7 @@ Count(iterable VmValue) Number
 	Count(VmValue.OfNumber(2.5)) is 2
 	Count(VmValue.OfText("abc")) is 3
 	Count(VmValue.OfNumber(-2)) is 0
-	iterable.kind is "Number" then (iterable.number < 0 then 0 else iterable.number.Floor) else iterable.Length
+	iterable.kind is "Number" then Cut(iterable.number).Maximum(0) else iterable.Length
 Fail(iterable VmValue, ending VmValue) VmValue
 	Fail(VmValue.OfError("a"), VmValue.None).kind is "Strict/Error"
 	Fail(VmValue.OfNumber(3), VmValue.OfError("b")).items.First.text is "b"

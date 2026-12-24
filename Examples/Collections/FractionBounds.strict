@@ -1,0 +1,37 @@
+constant ten = "abcdefghij"
+constant numbered = (1, 2, 3, 4, 5)
+Collect(start Number, end Number) Numbers
+	Collect(0, 3.5) is (0, 1, 2) and Collect(0.5, 3) is (0, 1, 2)
+	Range(0.5, 3.5).Sum is 0 + 1 + 2
+	Collect(-1.5, 1.2) is (-1, 0) and Collect(3.9, 1.1) is (3, 2)
+	Collect(0, 0.9).Length is 0
+	for Range(start, end)
+		value
+Add(start Number, end Number) Number
+	Add(0, 14.5) is 91 and Add(0.5, 3) is 3 and Add(-2.5, 2.5) is -2
+	mutable total = 0
+	for Range(start, end)
+		total = total + value
+	total
+Reverse(range) Numbers
+	Reverse(Range(numbered.Length / 2, 0.5)) is (1, 2)
+	Reverse(Range(0.5, numbered.Length / 2)) is (1, 0)
+	for range.Reverse
+		value
+Measure(range) Number
+	Measure(Range(0.5, ten.Length / 4)) is 2 and Measure(Range(-1.5, 2)) is 3 and Measure(Range(2.5, 0)) is -2
+	range.Length
+Count(count Number) Number
+	Count(2.7) is 2 and Count(-0.5) is 0 and Count((ten.Length - 10) / (numbered.Length - 5)) is 0
+	mutable total = 0
+	for count
+		total = total + 1
+	total
+Take(numbers, start Number, count Number) Numbers
+	Take(numbered, 0.5, 2.5) is (1, 2) and Take(numbered, 1.9, 1.2) is (2)
+	Take(numbered, -1.5, 1.5) is (5) and Take(numbered, 4.5, 1.9) is (5)
+	Take(numbered, 1, 2.5).Length is 2 and Take(numbered, 9.5, 0.9).Length is 0
+	numbers.Slice(start, count)
+Spell(text, start Number, count Number) Text
+	Spell(ten, 1.5, 2.5) is "bc" and Spell(ten, 0.9, 0.9) is ""
+	text.Slice(start, count)

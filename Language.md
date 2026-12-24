@@ -156,7 +156,7 @@ A single iterator is always `value`, two or more are named in one `for` instead 
 		if bitmap.IsInside(pixel, x, y)
 			bitmap.Colors(pixel + x + y * bitmap.Size.Width)
 ```
-`for 10` counts from 0 to 9, `for Range(2, 5)` gives 2, 3 and 4, iterating an enum (a type of only constants) gives its constants. `for as long as condition` repeats while the condition holds:
+`for 10` counts from 0 to 9, `for Range(2, 5)` gives 2, 3 and 4 (a bound, count or index with a fraction is cut to its whole number, `for Range(0.5, 3.5)` gives 0, 1 and 2), iterating an enum (a type of only constants) gives its constants. `for as long as condition` repeats while the condition holds:
 ```
 GCD Number
 	GcdCalculator(48, 18).GCD is 6

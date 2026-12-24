@@ -7,22 +7,26 @@ constant vOuterIndex = "%v_outer.index"
 constant outerIndex = "outer.index"
 constant loop = ", ^loop"
 RangeBounds(entry InstructionEntry) Texts
-	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
+	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 14
 	prefix = Temps(position).Temp("")
-	start = function.Load(prefix + "b", "%r" + entry.payload(0))
-	end = function.Load(prefix + "e", "%r" + entry.payload(2))
-	constant isDown = IrText.Indent + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
-	constant up = IrText.Indent + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
-	constant down = IrText.Indent + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
+	start = Cut(prefix + "b", entry.payload(0))
+	end = Cut(prefix + "e", entry.payload(2))
+	constant isDown = IrText.Indent + prefix + "d = arith.cmpi slt, " + prefix + "ecut, " + prefix + "bcut : i64"
+	constant up = IrText.Indent + prefix + "u = arith.subi " + prefix + "ecut, " + prefix + "bcut : i64"
+	constant down = IrText.Indent + prefix + "w = arith.subi " + prefix + "bcut, " + prefix + "ecut : i64"
 	constant one = IrText.Indent + prefix + "p = arith.constant 1.0 : f64"
 	constant minusOne = IrText.Indent + prefix + "q = arith.constant -1.0 : f64"
 	constant step = IrText.Indent + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
-	(start, end, isDown, up, down) + WholeCount(prefix) + (one, minusOne, step)
+	start + end + (isDown, up, down) + WholeCount(prefix) + (one, minusOne, step)
+Cut(name Text, register Number) Texts
+	LoopFrame(EmitLoops.Counting.function, 0).Cut("%t0b", 2).Last is "    %t0b = arith.sitofp %t0bcut : i64 to f64"
+	start = IrText.Indent + name
+	cut = start + "cut = arith.fptosi " + name + "raw : f64 to i64"
+	(function.Load(name + "raw", "%r" + register), cut, start + " = arith.sitofp " + name + "cut : i64 to f64")
 WholeCount(prefix Text) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").Last is "    %t0n = arith.sitofp %t0nt : i64 to f64"
-	constant raw = IrText.Indent + prefix + "nr = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
-	constant whole = IrText.Indent + prefix + "nt = arith.fptosi " + prefix + "nr : f64 to i64"
-	(raw, whole, IrText.Indent + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
+	constant whole = IrText.Indent + prefix + "nt = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : i64"
+	(whole, IrText.Indent + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
 Outered Texts
 	LoopFrame(EmitLoops.Counting.function, EmitLoops.Counting.position).Outered.Length is 0
 	temps = Temps(position)
