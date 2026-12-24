@@ -4,6 +4,9 @@
 #include <string.h>
 #include "strict.h"
 #pragma clang diagnostic ignored "-Wc23-extensions"
+#ifndef __has_embed
+#error "strict itself needs clang 19 or gcc 15 (#embed), bootstrap.sh gets a clang of its own, other programs build with older ones"
+#endif
 
 static const unsigned char nativeRuntime_mlir[] = {
 #embed "../../NativeRuntime.mlir"
