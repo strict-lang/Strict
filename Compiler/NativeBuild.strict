@@ -20,7 +20,6 @@ constant uncrossed = "only a Windows build also builds Linux (WSL)"
 constant Crossed = "obj/output/Crossed/Strict"
 constant Windowed = Toolchain(Platform.Windows, ".")
 constant elsewhere = Platform.Current is not Platform.Windows
-constant brokenFailure = elsewhere is false and ServerFamily.Threads >= 4 then "clang failed" else "mlir-opt failed"
 constant Broken = "module {\n  func.func private @A() -> f64 {\n    return %missing : f64\n  }\n}"
 constant Unbuilt = NativeBuild(false, isReleased = true)
 constant cpuNotice = "llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64)"
@@ -179,7 +178,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
 	isCross is false and tools.isFull is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
-	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain(Platform.Current, ".")).StartsWith(brokenFailure)
+	"undeclared SSA value" is in NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain(Platform.Current, "."))
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
 		return tools.Installing(missing)

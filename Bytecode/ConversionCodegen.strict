@@ -281,4 +281,8 @@ ChoiceBranch(branch Node, type Text, block CodeBlock) CodeBlock
 	(1 is 1 then Range(0, 3) else List(Number)).Length is 3 and (1 is 2 then Range(0, 3) else (4, 5)).Sum is 9
 	(1 is 2 then List(Number) else Range(2, 5)).Sum is 9
 	isRanged = values.inference.types.IsPlural(type) and values.TypeOf(branch, block) is TypeName.Range
-	ErrorCodegen(values).Handle(isRanged then Elements(branch, type, block) else Want(branch, type, block), block)
+	errors = ErrorCodegen(values)
+	wanted = isRanged then Elements(branch, type, block) else Want(branch, type, block)
+	if isRanged or wanted is branch or errors.CanFail(branch, block) is false
+		return errors.Handle(wanted, block)
+	errors.Compare(Node(NodeKind.Binary, Keyword.Is, (wanted, ErrorCodegen.BareError)), wanted, block)
