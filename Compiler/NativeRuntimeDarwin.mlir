@@ -86,7 +86,6 @@
   llvm.func @close(i32) -> i32
   llvm.func @unlink(!llvm.ptr) -> i32
   llvm.func @fork() -> i32
-  llvm.func @execl(!llvm.ptr, !llvm.ptr, ...) -> i32
   llvm.func @_exit(i32)
   llvm.func @setsid() -> i32
   llvm.func @waitpid(i32, !llvm.ptr, i32) -> i32
@@ -857,7 +856,134 @@
     %bits = func.call @strict_bits(%global) : (!llvm.ptr) -> f64
     return %bits : f64
   }
-  llvm.func @system(!llvm.ptr) -> i32
+  llvm.mlir.global internal constant @strict_watch_script("l=; while read s c; do case $s in +) l=\22$l $c\22;; *) k=; for i in $l; do [ $i = $c ] || k=\22$k $i\22; done; l=$k;; esac; done; [ -z \22$l\22 ] || kill -9 $l\00") : !llvm.array<149 x i8>
+  llvm.mlir.global internal constant @strict_watch_started("+ %d\0A\00") : !llvm.array<6 x i8>
+  llvm.mlir.global internal constant @strict_watch_ended("- %d\0A\00") : !llvm.array<6 x i8>
+  llvm.mlir.global internal @strict_watch_once(dense<[816954554, 0]> : tensor<2xi64>) : !llvm.array<2 x i64>
+  llvm.mlir.global internal @strict_watch_line(-1 : i32) : i32
+  llvm.func @fcntl(i32, i32, ...) -> i32
+  llvm.func @pthread_once(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @pipe(!llvm.ptr) -> i32
+  llvm.func @dup2(i32, i32) -> i32
+  llvm.func @dprintf(i32, !llvm.ptr, ...) -> i32
+  llvm.func @posix_spawn(!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @posix_spawnattr_init(!llvm.ptr) -> i32
+  llvm.func @posix_spawnattr_setflags(!llvm.ptr, i16) -> i32
+  llvm.func @posix_spawn_file_actions_init(!llvm.ptr) -> i32
+  llvm.func @posix_spawn_file_actions_addinherit_np(!llvm.ptr, i32) -> i32
+  llvm.func @_NSGetEnviron() -> !llvm.ptr
+  // turns the forked child into the shell with this command (POSIX_SPAWN_SETEXEC). It keeps its input, output and
+  // errors, the system closes any other descriptor (POSIX_SPAWN_CLOEXEC_DEFAULT): a listening port or a locked file
+  // would stay open as long as the child lives, and closing up to the limit of descriptors one by one took 30 ms
+  func.func private @strict_child_executed(%command: !llvm.ptr) {
+    %none = arith.constant 0 : i32
+    %one = arith.constant 1 : i32
+    %three = arith.constant 3 : i32
+    %words = arith.constant 4 : i64
+    %word = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %shellLengths = llvm.mlir.addressof @strict_shell : !llvm.ptr
+    %shell = llvm.getelementptr %shellLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %shellNameLengths = llvm.mlir.addressof @strict_shell_name : !llvm.ptr
+    %shellName = llvm.getelementptr %shellNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %shellCommandLengths = llvm.mlir.addressof @strict_shell_command : !llvm.ptr
+    %shellCommand = llvm.getelementptr %shellCommandLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %arguments = llvm.alloca %words x !llvm.ptr : (i64) -> !llvm.ptr
+    %second = llvm.getelementptr %arguments[1] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %third = llvm.getelementptr %arguments[2] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    %last = llvm.getelementptr %arguments[3] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
+    llvm.store %shellName, %arguments : !llvm.ptr, !llvm.ptr
+    llvm.store %shellCommand, %second : !llvm.ptr, !llvm.ptr
+    llvm.store %command, %third : !llvm.ptr, !llvm.ptr
+    llvm.store %null, %last : !llvm.ptr, !llvm.ptr
+    %attributes = llvm.alloca %word x !llvm.ptr : (i64) -> !llvm.ptr
+    %actions = llvm.alloca %word x !llvm.ptr : (i64) -> !llvm.ptr
+    %flags = arith.constant 16448 : i16
+    %attributesMade = llvm.call @posix_spawnattr_init(%attributes) : (!llvm.ptr) -> i32
+    %flagged = llvm.call @posix_spawnattr_setflags(%attributes, %flags) : (!llvm.ptr, i16) -> i32
+    %actionsMade = llvm.call @posix_spawn_file_actions_init(%actions) : (!llvm.ptr) -> i32
+    cf.br ^next(%none : i32)
+  ^next(%descriptor: i32):
+    %isLeft = arith.cmpi slt, %descriptor, %three : i32
+    cf.cond_br %isLeft, ^look, ^execute
+  ^look:
+    %known = llvm.call @fcntl(%descriptor, %one) vararg(!llvm.func<i32 (i32, i32, ...)>) : (i32, i32) -> i32
+    %isOpen = arith.cmpi sge, %known, %none : i32
+    %after = arith.addi %descriptor, %one : i32
+    cf.cond_br %isOpen, ^keep, ^next(%after : i32)
+  ^keep:
+    %kept = llvm.call @posix_spawn_file_actions_addinherit_np(%actions, %descriptor) : (!llvm.ptr, i32) -> i32
+    cf.br ^next(%after : i32)
+  ^execute:
+    %variablesSlot = llvm.call @_NSGetEnviron() : () -> !llvm.ptr
+    %variables = llvm.load %variablesSlot : !llvm.ptr -> !llvm.ptr
+    %failed = llvm.call @posix_spawn(%null, %shell, %actions, %attributes, %arguments, %variables) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    %failure = arith.constant 127 : i32
+    llvm.call @_exit(%failure) : (i32) -> ()
+    return
+  }
+  // macOS has no PR_SET_PDEATHSIG: one small shell for all children of this program reads their ids from a pipe that
+  // only this program holds. The pipe ends with this program however it ends, the shell kills the children still listed
+  // then. It is started with the first child, has its own session (no Ctrl+C) and none of the descriptors
+  llvm.func @strict_watch_open() {
+    %none = arith.constant 0 : i32
+    %one = arith.constant 1 : i32
+    %two = arith.constant 2 : i32
+    %count = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %ends = llvm.alloca %count x i64 : (i64) -> !llvm.ptr
+    %made = llvm.call @pipe(%ends) : (!llvm.ptr) -> i32
+    %isMade = arith.cmpi eq, %made, %none : i32
+    cf.cond_br %isMade, ^start, ^done
+  ^start:
+    %input = llvm.load %ends : !llvm.ptr -> i32
+    %lineSlot = llvm.getelementptr %ends[1] : (!llvm.ptr) -> !llvm.ptr, i32
+    %line = llvm.load %lineSlot : !llvm.ptr -> i32
+    %child = llvm.call @fork() : () -> i32
+    %isChild = arith.cmpi eq, %child, %none : i32
+    cf.cond_br %isChild, ^child, ^parent
+  ^child:
+    %session = llvm.call @setsid() : () -> i32
+    %placed = llvm.call @dup2(%input, %none) : (i32, i32) -> i32
+    %outputClosed = llvm.call @close(%one) : (i32) -> i32
+    %errorClosed = llvm.call @close(%two) : (i32) -> i32
+    %script = llvm.mlir.addressof @strict_watch_script : !llvm.ptr
+    func.call @strict_child_executed(%script) : (!llvm.ptr) -> ()
+    llvm.unreachable
+  ^parent:
+    // the line is closed in every program this one executes (FD_CLOEXEC) and raises no SIGPIPE (F_SETNOSIGPIPE)
+    %inputClosed = llvm.call @close(%input) : (i32) -> i32
+    %quiet = arith.constant 73 : i32
+    %isClosing = llvm.call @fcntl(%line, %two, %one) vararg(!llvm.func<i32 (i32, i32, ...)>) : (i32, i32, i32) -> i32
+    %isQuiet = llvm.call @fcntl(%line, %quiet, %one) vararg(!llvm.func<i32 (i32, i32, ...)>) : (i32, i32, i32) -> i32
+    %slot = llvm.mlir.addressof @strict_watch_line : !llvm.ptr
+    llvm.store %line, %slot : i32, !llvm.ptr
+    cf.br ^done
+  ^done:
+    llvm.return
+  }
+  func.func private @strict_child_watched() {
+    %once = llvm.mlir.addressof @strict_watch_once : !llvm.ptr
+    %open = llvm.mlir.addressof @strict_watch_open : !llvm.ptr
+    %opened = llvm.call @pthread_once(%once, %open) : (!llvm.ptr, !llvm.ptr) -> i32
+    return
+  }
+  // the child lists itself while it still holds the pipe: its parent can end at any moment and the shell knows it
+  func.func private @strict_child_bound() {
+    %slot = llvm.mlir.addressof @strict_watch_line : !llvm.ptr
+    %line = llvm.load %slot : !llvm.ptr -> i32
+    %format = llvm.mlir.addressof @strict_watch_started : !llvm.ptr
+    %process = llvm.call @getpid() : () -> i32
+    %listed = llvm.call @dprintf(%line, %format, %process) vararg(!llvm.func<i32 (i32, ptr, ...)>) : (i32, !llvm.ptr, i32) -> i32
+    return
+  }
+  func.func private @strict_child_released(%child: i32) {
+    %slot = llvm.mlir.addressof @strict_watch_line : !llvm.ptr
+    %line = llvm.load %slot : !llvm.ptr -> i32
+    %format = llvm.mlir.addressof @strict_watch_ended : !llvm.ptr
+    %removed = llvm.call @dprintf(%line, %format, %child) vararg(!llvm.func<i32 (i32, ptr, ...)>) : (i32, !llvm.ptr, i32) -> i32
+    return
+  }
   // runs a program with the console of this one (its output appears right away) and returns its exit code
   func.func private @strict_process_start(%path: f64, %arguments: f64) -> f64 {
     %pathLength = func.call @strict_text_long(%path) : (f64) -> f64
@@ -885,8 +1011,32 @@
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %one = arith.constant 1 : i64
+    %statusSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    llvm.store %none, %statusSlot : i32, !llvm.ptr
     func.call @strict_flush() : () -> ()
-    %status = llvm.call @system(%commandText) : (!llvm.ptr) -> i32
+    func.call @strict_child_watched() : () -> ()
+    %child = llvm.call @fork() : () -> i32
+    %isChild = arith.cmpi eq, %child, %none : i32
+    cf.cond_br %isChild, ^child, ^parent
+  ^child:
+    func.call @strict_child_bound() : () -> ()
+    func.call @strict_child_executed(%commandText) : (!llvm.ptr) -> ()
+    llvm.unreachable
+  ^parent:
+    %notStarted = arith.cmpi slt, %child, %none : i32
+    cf.cond_br %notStarted, ^missing, ^wait
+  ^wait:
+    %ended = llvm.call @wait4(%child, %statusSlot, %none, %null) : (i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %interrupted = arith.cmpi ne, %ended, %child : i32
+    %alive = llvm.call @kill(%child, %none) : (i32, i32) -> i32
+    %isAlive = arith.cmpi eq, %alive, %none : i32
+    %retry = arith.andi %interrupted, %isAlive : i1
+    cf.cond_br %retry, ^wait, ^exited
+  ^exited:
+    func.call @strict_child_released(%child) : (i32) -> ()
+    %status = llvm.load %statusSlot : !llvm.ptr -> i32
     %signal = arith.andi %status, %signals : i32
     %shifted = arith.shrui %status, %eight : i32
     %exited = arith.andi %shifted, %byte : i32
@@ -959,12 +1109,6 @@
     %command = func.call @strict_text_concat(%called, %quietText) : (f64, f64) -> f64
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
-    %shellLengths = llvm.mlir.addressof @strict_shell : !llvm.ptr
-    %shell = llvm.getelementptr %shellLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %shellNameLengths = llvm.mlir.addressof @strict_shell_name : !llvm.ptr
-    %shellName = llvm.getelementptr %shellNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %shellCommandLengths = llvm.mlir.addressof @strict_shell_command : !llvm.ptr
-    %shellCommand = llvm.getelementptr %shellCommandLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
     %child = llvm.call @fork() : () -> i32
@@ -972,8 +1116,7 @@
     cf.cond_br %isChild, ^child, ^parent
   ^child:
     %session = llvm.call @setsid() : () -> i32
-    %executed = llvm.call @execl(%shell, %shellName, %shellCommand, %commandText, %null) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    llvm.call @_exit(%failure) : (i32) -> ()
+    func.call @strict_child_executed(%commandText) : (!llvm.ptr) -> ()
     llvm.unreachable
   ^parent:
     %notStarted = arith.cmpi slt, %child, %none : i32
@@ -1028,12 +1171,6 @@
     %command = func.call @strict_text_concat(%withError, %quoteText) : (f64, f64) -> f64
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
-    %shellLengths = llvm.mlir.addressof @strict_shell : !llvm.ptr
-    %shell = llvm.getelementptr %shellLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %shellNameLengths = llvm.mlir.addressof @strict_shell_name : !llvm.ptr
-    %shellName = llvm.getelementptr %shellNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %shellCommandLengths = llvm.mlir.addressof @strict_shell_command : !llvm.ptr
-    %shellCommand = llvm.getelementptr %shellCommandLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %null = llvm.mlir.zero : !llvm.ptr
     %status = func.call @strict_alloc_text(%statusSize) : (i64) -> !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
@@ -1042,12 +1179,13 @@
     %usageBytes = arith.constant 144 : i64
     %usageCleared = llvm.call @memset(%usage, %none, %usageBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %startedAt = func.call @strict_clock() : () -> f64
+    func.call @strict_child_watched() : () -> ()
     %child = llvm.call @fork() : () -> i32
     %isChild = arith.cmpi eq, %child, %none : i32
     cf.cond_br %isChild, ^child, ^parent
   ^child:
-    %executed = llvm.call @execl(%shell, %shellName, %shellCommand, %commandText, %null) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    llvm.call @_exit(%failure) : (i32) -> ()
+    func.call @strict_child_bound() : () -> ()
+    func.call @strict_child_executed(%commandText) : (!llvm.ptr) -> ()
     llvm.unreachable
   ^parent:
     %notStarted = arith.cmpi slt, %child, %none : i32
@@ -1117,6 +1255,7 @@
     %noMessage = arith.constant 0.0 : f64
     cf.br ^collect(%exitNumber, %noMessage, %none : f64, f64, i32)
   ^collect(%result: f64, %override: f64, %hasOverride: i32):
+    func.call @strict_child_released(%child) : (i32) -> ()
     %written = func.call @strict_removed_file(%outputPath) : (f64) -> f64
     %reported = func.call @strict_removed_file(%errorPath) : (f64) -> f64
     %useOverride = arith.cmpi ne, %hasOverride, %none : i32
