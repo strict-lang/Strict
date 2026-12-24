@@ -23,6 +23,7 @@ constant Packing = Layout(
 )
 constant LoggerField = InstructionEntry(InstructionType.FieldLoad, "logger", (2, 1, -1))
 constant Keyed = "Dictionary("
+constant iterated = "Iterator("
 constant Plain = ("Number", "Text", "Boolean", "Character", "None")
 constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
 constant list = "List("
@@ -49,10 +50,13 @@ Represent(kind Text) Text
 	Wrapping.Represent("Angle") is TypeName.Number and Wrapping.Represent("Shape") is "Shape"
 	Wrapping.Represent("Texts") is "List(Text)" and Wrapping.Represent("Boolean") is "Boolean"
 	Wrapping.Represent("Dictionary(Text, Number)") is "List(List(Text, Number))"
+	Wrapping.Represent("Iterator(Shape)") is "List(Shape)" and Wrapping.Represent("Iterator(Byte)") is "List(Number)"
 	if kind is in Plain
 		return kind
 	if kind.StartsWith(Keyed)
 		return list + Represent(MethodBodies.Item(kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1))) + ")"
+	if kind.StartsWith(iterated)
+		return Plural(list + kind.Substring(iterated.Length))
 	packed = KindShapes(function).IsPacked(kind) then TypeName.Number else KindShapes(function).FlatKind(kind)
 	packed is not "" then packed else Wrap(kind) is "" then Plural(kind) else Represent(Wrap(kind))
 Plural(kind Text) Text

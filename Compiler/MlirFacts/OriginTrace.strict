@@ -40,15 +40,15 @@ Write(writer Number, seen = List(Text)) Texts
 		return Origins(writer, entry.payload(1), seen) + Origins(writer, entry.payload(2), seen) + "/"
 	if entry.kind is in calculated
 		return Origins(writer, entry.payload(1), seen) + Origins(writer, entry.payload(2), seen)
-	entry.kind is InstructionType.Invoke then Call(writer, entry) else List(Text) + "?"
-Call(writer Number, entry InstructionEntry) Texts
+	entry.kind is InstructionType.Invoke then Call(writer, entry, seen) else List(Text) + "?"
+Call(writer Number, entry InstructionEntry, seen = List(Text)) Texts
 	OriginTrace(LoopGuards.Shifts.function, LoopGuards.Shifts.at).Call(5, LoopGuards.Flooring) is ("offset")
 	OriginTrace(LoopGuards.Nested, 2).Write(6).Length is 0
 	OriginTrace(LoopGuards.Nested, 2).Write(7) is ("?")
 	OriginTrace(LoopGuards.Nested, 2).Write(11) is ("offset")
 	OriginTrace(LoopGuards.Nested, 2).Write(12).Length is 0
 	name = PayloadDecoder(entry).Text(2)
-	name is floor then Floor(writer, entry) else name is "Length" then List(Text) else List(Text) + "?"
+	name is floor then Floor(writer, entry, seen) else name is "Length" then List(Text) else List(Text) + "?"
 Variable(position Number, name Text, seen = List(Text)) Texts
 	OriginTrace(LoopGuards.Shifts.function, LoopGuards.Shifts.at).Variable(4, "offset") is ("offset")
 	if name is in seen
@@ -71,9 +71,9 @@ Initial(name Text) Texts
 	if function.Whole.Length > 0
 		return name is in function.Whole then List(Text) + name else List(Text) + "?"
 	KindFacts(function).VariableKind(function.Guarded, name) is "Number" then List(Text) + name else List(Text) + "?"
-Floor(position Number, entry InstructionEntry) Texts
+Floor(position Number, entry InstructionEntry, seen = List(Text)) Texts
 	OriginTrace(LoopGuards.Shifts.function, LoopGuards.Shifts.at).Floor(5, LoopGuards.Flooring) is ("offset")
-	Whole(Origins(position, PayloadDecoder(entry).Instance))
+	Whole(Origins(position, PayloadDecoder(entry).Instance, seen))
 Whole(origins Texts) Texts
 	OriginTrace(LoopGuards.Shifts.function, LoopGuards.Shifts.at).Whole(("offset", "/")) is ("offset")
 	for origins

@@ -1,0 +1,26 @@
+constant sides = (3, 2)
+Points(width Number, height Number) Numbers
+	Points(sides.First, sides.Last) is (0, 1, 2, 10, 11, 12)
+	for Size(width, height)
+		value.X + value.Y * 10
+Count(width Number, height Number) Number
+	Count(sides.First, sides.Last) is 6
+	mutable total = 0
+	for Size(width, height)
+		total = total + 1
+	total
+Spell(width Number, height Number) Text
+	Spell(sides.First, sides.Last) is "00 10 20 01 11 21 "
+	size = Size(width, height)
+	mutable seen = ""
+	for size
+		seen = seen + value.X + value.Y + " "
+	seen
+Cells(depth Number, height Number, width Number) Numbers
+	Cells(sides.Last, sides.Last, 2) is (0, 1, 10, 11, 100, 101, 110, 111)
+	for z, y, x in depth, height, width
+		z * 100 + y * 10 + x
+Corners(count Number) Numbers
+	Corners(sides.Last).Sum is 8 * 1111 and Corners(sides.Last).Length is 16
+	for first, z, y, x in count, count, count, count
+		first * 1000 + z * 100 + y * 10 + x
