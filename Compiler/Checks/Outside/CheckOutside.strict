@@ -12,7 +12,9 @@ Run Number
 	inside = FarProject(home + "/obj/output/OutsideChecks_" + Process.Id)
 	programs = FarProject.Own + (isNear then FarProject.Far else List(Texts))
 	Process.ChangeVariable(serverVariable, "0")
-	problem = Try(project, programs) + (isNear then Try(inside, programs.Slice(2, 2)) + Serve(project) else "")
+	problem = File(tool).Exists then Try(project, programs) + (
+		isNear then Try(inside, programs.Slice(2, 2)) + Serve(project) else ""
+	) else "ToolNotFound: " + tool
 	Process.ChangeVariable(serverVariable, served)
 	Directory.Change(home)
 	if problem is not ""
