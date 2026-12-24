@@ -1,0 +1,8 @@
+has left Number with value.Bits is 32
+has right Number with value.Bits is 32
+constant firstUneven = 16777216
+Total Number
+	NarrowSum(3, 4).Total is 7
+	NarrowSum(firstUneven, 1).Total - firstUneven is in (0, 1)
+	NarrowSum(firstUneven, 1).Total.Rounded(32) is firstUneven
+	left + right
