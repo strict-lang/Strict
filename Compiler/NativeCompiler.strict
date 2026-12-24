@@ -78,7 +78,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	runningTests = ParallelTests(logger, rest(0)).Prepare(gate, rest, answer.Types, answer.stamps)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = runningTests.target is not ""
+		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	verified = runningTests.FinishChanged(builder.tested, gate, Configure(Options(rest)).isFull)
@@ -115,7 +115,9 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 		constantLines = answer.digests,
 		trial = answer.trial,
 		isDeferring = answer.pending.IsServed,
-		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and Configure(
+		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and IsMobile(
+			rest
+		) is false and Configure(
 			Options(rest)
 		).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
 	)
@@ -124,6 +126,11 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 			then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
 			else hosted.Serve(rest(0), rest(1), true, sources)
 	) else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
+IsMobile(rest Texts) Boolean
+	NativeCompiler.IsMobile((unbuilt, ".", "android")) and NativeCompiler.IsMobile((unbuilt, ".", ios))
+	NativeCompiler.IsMobile((unbuilt, ".", windows)) is false and NativeCompiler.IsMobile((unbuilt, ".")) is false
+	configured = Configure(Options(rest))
+	configured.isAndroid or configured.isIOS
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error

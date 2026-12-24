@@ -1,21 +1,50 @@
 has logger
-constant seconds = 60
+constant seconds = 120
 constant previous = ".previous"
 constant place = "/Shipped"
 constant shipped = "/Release/MacOS/Shipped.app/Contents/MacOS/Shipped"
-constant texts = ("first", "second")
+constant library = "/Release/Android/jniLibs/arm64-v8a/libmain.so"
+constant texts = ("first program", "second program")
+constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant isMac = Platform.Current is Platform.MacOS
 Run Number
-	if Platform.Current is not Platform.MacOS
-		logger.Log("CheckShipped skipped: only macOS packs a program into an app")
+	if isMac is false and AndroidBuild(Toolchain(Platform.Current, TypeSource.Root)).Ndk is ""
+		logger.Log("CheckShipped skipped: only macOS packs a program into an app and no Android NDK is installed")
 		return 0
 	folder = Directory.Temporary + "/Shipped_" + Process.Id
 	Directory.Create(folder)
-	problem = Verify(folder, 0)
+	problem = isMac then Verify(folder, 0) else Serve(folder)
 	ignore(Directory.Delete(folder))
 	if problem is not ""
 		return Error(problem)
-	logger.Log("CheckShipped passed: the app holds the program just linked while its tests still run")
+	logger.Log("CheckShipped passed: the package holds the program just linked while its tests still run")
 	0
+Serve(folder Text) Text slow
+	served = Process.Variable(server)
+	given = Process.Variable(slot)
+	Process.ChangeVariable(server, "")
+	Process.ChangeVariable(slot, "shipped" + Process.Id)
+	problem = Pack(folder, 0)
+	ignore(Process.RunTool(tool, "stop", seconds))
+	Process.ChangeVariable(slot, given)
+	Process.ChangeVariable(server, served)
+	problem
+Pack(folder Text, at Number) Text slow
+	if at is texts.Length
+		return ""
+	told = Build(folder + place, texts(at), " android")
+	if texts(at) is not in Print(File(folder + library).ReadBytes)
+		return "The Android library does not hold the " + texts(at) + ": " + told
+	Pack(folder, at + 1)
+Print(bytes Numbers) Text
+	CheckShipped.Print((0, 72, 105, 200)) is "Hi"
+	mutable printed = ""
+	for bytes
+		if value >= Character.Space and value < Character.Delete
+			printed = printed + Character(value)
+	printed
 Verify(folder Text, at Number) Text slow
 	if at is texts.Length
 		return ""
@@ -23,16 +52,21 @@ Verify(folder Text, at Number) Text slow
 	MacOSBundle(folder + place).Ship
 	linked = Process.RunTool(held, "", seconds).Output.Trim
 	packed = Process.RunTool(folder + shipped, "", seconds).Output.Trim
-	if linked is not texts(at) or packed is not linked
+	if linked is not texts(at) + 4 or packed is not linked
 		return "Build of " + texts(at) + ": linked prints " + linked + ", app prints " + packed
 	ignore(File(held).Rename(folder + place))
 	Verify(folder, at + 1)
 Link(program Text, text Text) Text slow
 	held = Intermediates.Target(program, true, "")
 	ignore(File(program).Rename(program + previous))
-	File(program + ".strict").Write(("has logger", "Run", "\tlogger.Log(\"" + text + "\")"))
-	built = Process.RunTool(CheckTests.Tool, "build \"" + program + ".strict\"", seconds)
-	logger.Log(built.Output + built.error)
+	logger.Log(Build(program, text, ""))
 	ignore(File(program).Rename(held))
 	ignore(File(program + previous).Rename(program))
 	held
+Build(program Text, text Text, option Text) Text slow
+	File(program + ".strict").Write((
+		"has logger", "Run", "\tlogger.Log(\"" + text + "\" + Double(2))", "Double(number) Number",
+		"\tShipped.Double(2) is 4", "\tnumber * 2"
+	))
+	built = Process.RunTool(tool, "build \"" + program + ".strict\"" + option, seconds)
+	built.Output + built.error
