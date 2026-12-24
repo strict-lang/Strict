@@ -130,7 +130,7 @@ IsAssignable(argument Text, declared Text, isExact Boolean) Boolean
 	Scaling.IsAssignable(TypeName.Number, TypeName.Generic, true) is false
 	Scaling.IsAssignable(TypeName.Number, TypeName.Generic, false)
 	Scaling.IsAssignable("Bytes", "Numbers", false) and Scaling.IsAssignable("Bytes", "Numbers", true) is false
-	isList = argument.StartsWith("List(") and argument.IndexOf(",") < 0
+	isList = argument.StartsWith("List(") and argument.IndexOf(" ") < 0
 	plural = isList then argument.Substring(5, argument.Length - 6) + "s" else argument
 	plural is declared then true else isExact is false and ListFits(types).IsWidened(argument, declared)
 Converts(argument Text, declared Text) Boolean

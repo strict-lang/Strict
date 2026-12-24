@@ -34,11 +34,12 @@ IsComparison(kind Number, left VmValue, right VmValue) Boolean
 	IsComparison(InstructionType.GreaterThan, VmValue.OfNumber(1), VmValue.OfNumber(3)) is false
 	IsComparison(InstructionType.NotEqual, VmValue.OfNumber(1), VmValue.OfNumber(1)) is false
 	IsComparison(InstructionType.Equal, VmValue.OfNumber(1), VmValue.OfNumber(2)) is false
-	IsComparison(InstructionType.OfType, VmValue.OfText("a"), VmValue.OfText(TypeName.Text))
+	IsComparison(InstructionType.OfType, VmValue(TypeName.Text, 1, "a", List(VmValue)), VmValue.OfText(TypeName.Character))
 	if kind is InstructionType.Equal or kind is InstructionType.NotEqual
 		return IsSame(left, right) is (kind is InstructionType.Equal)
 	if kind is InstructionType.OfType
-		return KindName(left.kind) is right.text
+		isLetter = left.kind is TypeName.Text and left.number is 1
+		return (isLetter then TypeName.Character else KindName(left.kind)) is right.text
 	IsOrdered(kind is InstructionType.LessThan, left, right)
 IsOrdered(isLess Boolean, left VmValue, right VmValue) Boolean
 	IsOrdered(false, Letter, VmValue.OfNumber(10))
@@ -56,6 +57,7 @@ KindName(kind Text) Text
 	KindName("Strict/List(Number)") is TypeName.List and KindName(TypeName.Number) is TypeName.Number
 	KindName("Strict/Examples/Pair") is "Pair"
 	IsComparison(InstructionType.OfType, Letter, VmValue.OfText(TypeName.Text)) is false
+	IsComparison(InstructionType.OfType, VmValue.OfText("a"), VmValue.OfText(TypeName.Text))
 	kind.Split("(").First.Split("/").Last
 IsSame(left VmValue, right VmValue) Boolean
 	IsSame(dimensionError, VmValue.OfError("")) and IsSame(VmValue.OfNumber(1), VmValue.OfNumber(1))

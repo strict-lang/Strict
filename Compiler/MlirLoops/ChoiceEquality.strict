@@ -1,0 +1,40 @@
+has equality Equality
+constant Sample = ChoiceEquality(Equality(Equality.Same, 0))
+constant spelled = "Character or Text"
+constant texts = "  ^texts:"
+constant returned = "    return %same : f64"
+constant branched = ("    %both = arith.andi %t0kr, %t1kr : i1", "    %either = arith.ori %t0kr, %t1kr : i1", "    cf.cond_br %both, ^texts, ^some", "  ^some:", "    cf.cond_br %either, ^mixed, ^numbers", "  ^numbers:", "    %equal = func.call @strict_equal_number(%a, %b) : (f64, f64) -> f64", "    return %equal : f64", "  ^mixed:")
+constant apart = ("    %apart = arith.constant 0.0 : f64", "    return %apart : f64")
+constant spelling = ("    %letter = arith.select %t0kr, %b, %a : f64", "    %text = arith.select %t0kr, %a, %b : f64", "    %written = func.call @strict_character_text(%letter) : (f64) -> f64", "    %like = func.call @strict_text_equal(%written, %text) : (f64, f64) -> f64", "    return %like : f64")
+constant numberHash = "    %counted = func.call @strict_hash_number(%a) : (f64) -> i64"
+constant letterHash = ("    %written = func.call @strict_character_text(%a) : (f64) -> f64", "    %counted = func.call @strict_hash_text(%written) : (f64) -> i64")
+Reference(kind Text) Text
+	Sample.Reference("Number or Text") is "Text" and Sample.Reference("List(Number) or Number") is "List(Number)"
+	alternatives = kind.Split(KindChecks.OrText)
+	alternatives.First is in KindChecks.Numeric then alternatives.Last else alternatives.First
+IsSpelled(kind Text) Boolean
+	Sample.IsSpelled(spelled) and Sample.IsSpelled("Text or Character") and Sample.IsSpelled("Number or Text") is false
+	alternatives = kind.Split(KindChecks.OrText)
+	TypeName.Character is in alternatives and TypeName.Text is in alternatives
+Lines(kind Text) Texts
+	Text.Combine(Sample.Lines(spelled)).IndexOf("@strict_text_equal(%written, %text)") > 0
+	Text.Combine(Sample.Lines("Number or Text")).IndexOf("%same = func.call @strict_text_equal(%a, %b)") > 0
+	Text.Combine(Sample.Lines("Number or List(Text)")).IndexOf("%same = func.call @strict_list_equal(%a, %b") > 0
+	compared = equality.Call(Layout(equality.function).Represent(Reference(kind)), "%same", "%a", "%b")
+	mixed = IsSpelled(kind) then spelling else apart
+	Classify("%a", 0) + Classify("%b", 1) + Split(compared, mixed)
+Classify(word Text, at Number) Texts
+	Sample.Classify("%b", 1).First is "    %t1ki = arith.bitcast %b : f64 to i64"
+	KindChecks(equality.function, at).Classify(word)
+Split(compared Texts, mixed Texts) Texts
+	Sample.Split(List(Text), apart).Last is "    return %same : f64"
+	branched + mixed + texts + compared + returned
+Hash(kind Text, hashed Text) Texts
+	Sample.Hash("Number or Text", "strict_hash_text").Last is "    return %hash : i64"
+	Text.Combine(Sample.Hash(spelled, "strict_hash_text")).IndexOf("@strict_character_text(%a)") > 0
+	constant signature = "(f64) -> i64"
+	call = "    %hash = func.call @" + hashed + "(%a) : " + signature
+	named = "    %named = func.constant @" + hashed + " : " + signature
+	counted = (IsSpelled(kind) then letterHash else List(Text) + numberHash) + "    return %counted : i64"
+	parted = Classify("%a", 0) + "    cf.cond_br %t0kr, ^texts, ^numbers" + "  ^numbers:"
+	parted + counted + texts + named + call + "    return %hash : i64"

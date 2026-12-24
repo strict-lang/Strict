@@ -269,11 +269,13 @@ Concrete(type Text) Text
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"
 	TypeCodegen("Strict/Dictionary(Text, Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Textss"
 	TypeCodegen("Strict/List(Number, Text)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "List(Number, Text)"
+	TypeCodegen("Strict/List(A or B)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "List(A or B)"
 	Hello.Concrete("Generic") is "Generic"
 	Hello.Concrete("Iterator(Generic)") is "Iterator"
 	open = fullName.IndexOf("(")
 	element = MethodBodies.Item(fullName.Substring(open + 1, fullName.Length - open - 2))
-	elements = fullName.StartsWith("Strict/List(") and fullName.IndexOf(",") > 0 then element else element + "s"
+	isPaired = fullName.StartsWith("Strict/List(") and fullName.IndexOf(",") > 0
+	elements = isPaired then element else element.IndexOf(" or ") < 0 then element + "s" else "List(" + element + ")"
 	other = type is in ("Generics", "List") then elements else Instantiation(inference.types).Own(fullName, type)
 	open is -1 then type.Replace("(Generic)", "") else (type is "Generic" then element else other)
 Local(type Text) Text

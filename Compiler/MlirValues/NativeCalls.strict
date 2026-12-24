@@ -35,7 +35,7 @@ Hash(key Text) Text
 	if key is TypeName.Text
 		return "strict_hash_text"
 	equality = Equality(function, position)
-	if key.StartsWith("List(")
+	if key.StartsWith("List(") or equality.IsChoice(key)
 		return Hashed + equality.Encode(key)
 	equality.IsKnown(key) then "strict_hash_" + function.Escape(key) else "strict_hash_number"
 Key(kind Text) Text
@@ -78,11 +78,18 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)
 	completed = Complete(helper, count, List(Text) + temps.Temp("m") + NameArguments(entry, kinds))
-	plain = MemoryEmission(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
+	plain = MemoryEmission(function, position).Pass(temps.Temp("r"), helper, completed, Compare(entry, Element(owner)))
 	call = helper.StartsWith(mapped) then Keying(helper, completed, owner) else plain
 	loaded = CallLoads(function, position).Loads(entry, type) + Textual(entry, kinds)
 	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
+Compare(entry InstructionEntry, element Text) Text
+	NativeCalls(Texts, 2).Compare(Search, "Number") is "Number"
+	arguments = PayloadDecoder(entry).Arguments
+	if arguments.Length is not 1
+		return element
+	given = Layout(function).Represent(KindFacts(function).KindOf(position, arguments.First))
+	Equality(function, position).IsChoice(given) then given else element
 IsSingleRounded(entry InstructionEntry) Boolean
 	NativeCalls(Texts, 2).IsSingleRounded(Search) is false
 	arguments = PayloadDecoder(entry).Arguments

@@ -4,6 +4,7 @@ constant Operators = (InstructionType.Add, InstructionType.Subtract, Instruction
 constant ErrorKinds = ("Error", "ErrorWithValue")
 constant Packed = ("Pair", "Flat")
 constant errorText = "Error|"
+constant orText = " or "
 constant forResult = "forResult"
 constant list = "List("
 IsConversion Boolean
@@ -92,7 +93,8 @@ Handles(entry InstructionEntry) Boolean
 		return true
 	kind = ComparedKind(entry, false)
 	isValue = kind is in Packed + TypeName.Error or kind.StartsWith(list) or Layout(function).IsStruct(kind)
-	(isValue or kind.StartsWith(errorText)) and entry.kind is in KindShapes.Comparisons
+	isChoice = kind.IndexOf(orText) > 0
+	(isValue or isChoice or kind.StartsWith(errorText)) and entry.kind is in KindShapes.Comparisons
 ComparedKind(entry InstructionEntry, isText Boolean) Text
 	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), true) is TypeName.Text
 	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), false) is "Shape"
@@ -103,8 +105,10 @@ ComparedKind(entry InstructionEntry, isText Boolean) Text
 	isRightError = right is in ErrorKinds
 	if isLeftError and isRightError
 		return TypeName.Error
-	packed = left is in Packed then left else right
-	plain = packed is in Packed then packed else isText then TypeName.Text else (isLeftError then right else left)
+	choice = left.IndexOf(orText) > 0 then left else right
+	packed = left is in Packed or choice is left then left else right
+	isWhole = packed is in Packed or choice.IndexOf(orText) > 0
+	plain = isWhole then packed else isText then TypeName.Text else (isLeftError then right else left)
 	isLeftError or isRightError then errorText + plain else plain
 Carried Texts
 	StepEntry(SingleEmit.Summing.function, SingleEmit.Summing.position).Carried is ("sum")

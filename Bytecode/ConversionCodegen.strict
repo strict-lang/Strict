@@ -63,6 +63,7 @@ constant Letter = Node(NodeKind.Index, "", (Pixels, ValueCodegen.One))
 constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.ReturnMarker, "Text")
 constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.One))
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
+constant spelled = "Character or Text"
 constant typeText = "Type"
 constant dictionary = "Dictionary("
 ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
@@ -192,9 +193,12 @@ Want(node Node, type Text, block CodeBlock) Node
 	Plain.Want(Letter, "", Lettered) is Letter
 	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "((1, 1))"
 	Plain.Want(ValueCodegen.One, TypeName.Text, Lettered) is ValueCodegen.One
+	Plain.Want(Letter, spelled, Lettered).children(1).text is TypeName.Character
 	Plain.Want(Node(NodeKind.Return, "", Letter), TypeName.Text, Lettered).Kind is NodeKind.Return
 	types = values.inference.types
 	source = values.TypeOf(node, block)
+	if source is TypeName.Character and type is in (spelled, "Text or Character")
+		return Change(node, "to", source, block)
 	isListed = types.IsPlural(type) and types.IsPlural(source)
 	wanted = isListed then types.ElementType(type) else type
 	isSpelled = wanted is TypeName.Text and (isListed then types.ElementType(source) else source) is TypeName.Character

@@ -12,7 +12,7 @@ constant refuseReached = refuseDir + "/Sub/Reached.strict"
 constant refuseUnreached = refuseDir + "/Unreached.strict"
 constant refuseAdded = refuseDir + "/Added.strict"
 constant refuseStamp = refuseDir + "/Sub/obj/Reached.strict.validated"
-constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
+constant Shaped = GeometryTypes.Sample.lines + OrTypes.Coded.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("Web/WebA.strict", faulty, List(Text), false) to Text
 constant strictExtension = ".strict"
@@ -205,12 +205,12 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	Found.IndexOf("BaseMethodMust") >= 0 and Found.IndexOf("NotFoundMust") >= 0 and Found.IndexOf("WriteMust") >= 0
 	Found.IndexOf("StatusNumberMust") >= 0 and Found.IndexOf("SingleElement") >= 0 and Found.IndexOf("NumberMustBe") >= 0
 	Found.IndexOf("BranchesMust") >= 0 and Found.IndexOf("ErrorMustNotBe") >= 0 and Found.IndexOf("BracketsMust") >= 0
-	Found.IndexOf("WidthAndHeightMustBeSize") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0
+	Found.IndexOf("WidthAndHeight") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0 and Found.IndexOf("OrType") >= 0
 	Found.IndexOf(ParameterLimit.Rule) >= 0 and Found.IndexOf(NameLimit.Rule) >= 0 and Found.IndexOf("FolderOrRepo") >= 0
 	CheckFile("T.strict", List(Text) + "has number", List(Text), false).Last to Text is NameLimit.Rule + ": T"
 	typeName = Path(path).FileName.RemoveExtension.text
 	limits = Limits(lines, isBase, Limits.Scale(path), typeName).Issues + SubstringLengths(lines).Issues
-	rules = TypeValidator(TypeShape(lines), mutations, typeName).Validate + limits
+	rules = TypeValidator(TypeShape(lines), mutations, typeName).Validate + limits + OrTypes(lines).Issues
 	named = Names(lines, typeName).Issues + Recursions(lines, typeName).Issues + Assertions(lines, typeName).Issues
 	names = named + Inlines(lines).Issues + ResultNames(lines, typeName).Issues
 	based = (isBase then List(ValidationIssue) else BaseCalls(lines).Issues) + NotFoundResults(lines).Issues

@@ -175,9 +175,9 @@ Plural(element Text) Text
 	Instantiation(Boxed).Argument("Meter", "x") is "Text"
 	Pairing.Argument("Couple(Text)", "second") is unknown
 	Pairing.Name(Mixed, Inferring, Scope("Couple", "Text"), KnownTypes.NoMembers) is ""
-	Pairing.Plural("Text") is "Texts"
+	Pairing.Plural("Text") is "Texts" and Pairing.Plural("Number or Text") is "List(Number or Text)"
 	Pairing.Plural("Couple(Text, Number)") is "List(Couple(Text, Number))"
-	element.IndexOf("(") < 0 then element + "s" else list + element + ")"
+	element.IndexOf("(") < 0 and element.IndexOf(" ") < 0 then element + "s" else list + element + ")"
 Own(fullName Text, type Text) Text
 	Pairing.Own("Strict/Couple(Text, Number)", "Couple") is "Couple(Text, Number)"
 	Pairing.Own("Strict/Dictionary(Text, Number)", TypeName.Dictionary) is TypeName.Dictionary

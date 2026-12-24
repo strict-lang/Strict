@@ -85,13 +85,14 @@ IsPlural(typeName Text) Boolean
 	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Sizes", 1) is "List(Number)"
 	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "size", 1) is TypeName.Number
 	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Abs", 1) is TypeName.Number
-	Sample.IsPlural("s") is false
+	Sample.IsPlural("s") is false and Sample.IsPlural("Text or Counts") is false
 	Sample.IsPlural("Count") is false
 	KnownTypes("Bus", NoMembers, NoMembers, NoMembers).IsPlural("Bus") is false
 	Sample.IsPlural("Counts")
 	Sample.IsPlural(TypeName.Text) is false
 	Sample.IsPlural("Xyz") is false
-	typeName.Length > 1 and typeName.EndsWith("s") then IsKnown(typeName) is false else false
+	isNamed = typeName.Length > 1 and typeName.EndsWith("s")
+	isNamed then typeName.IndexOf(" or ") < 0 and IsKnown(typeName) is false else false
 BaseName(typeName Text) Text
 	Instantiation.Boxed.ResolvedType("Meter", TypeName.Number, 1) is TypeName.Number
 	Instantiation.Boxed.ResolvedType("Meter", "Half", 1) is TypeName.Number

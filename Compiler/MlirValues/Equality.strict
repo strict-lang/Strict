@@ -47,6 +47,9 @@ Compare(entry InstructionEntry) Texts
 	kinds = KindFacts(function)
 	isText = kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
 	kind = StepEntry(function, position).ComparedKind(entry, isText)
+	choices = kind.Replace(errorText, "").Split(KindChecks.OrText)
+	if IsChoice(kind) and KindChecks(function, position).IsMixed(choices) is false
+		return List(Text) + function.Unsupport("comparison of a " + kind)
 	loads = Operand(entry.payload(1), "l", kind) + Operand(entry.payload(2), "r", kind)
 	predicate = entry.kind is InstructionType.NotEqual then "oeq" else "one"
 	flag = IrText.Indent + Temp("f") + " = arith.cmpf " + predicate + ", " + Temp("q") + zeroF64
@@ -76,7 +79,8 @@ Operand(register Number, suffix Text, compared Text) Texts
 	converter = compared is pairText then "strict_two_from_list" else "strict_flat_from_list"
 	if compared is in StepEntry.Packed and kind is not compared
 		return (loaded, MemoryEmission(function, position).Call(Temp(suffix), converter, Temp(suffix + "c")))
-	if compared is not TypeName.Text or kind is not "Character"
+	isSpelled = compared is TypeName.Text or IsChoice(compared) and TypeName.Text is in compared.Split(KindChecks.OrText)
+	if isSpelled is false or kind is not TypeName.Character or TypeName.Character is in compared.Split(KindChecks.OrText)
 		return List(Text) + function.Load(Temp(suffix), "%r" + register)
 	call = MemoryEmission(function, position).Call(Temp(suffix), "strict_character_text", List(Text) + Temp(suffix + "c"))
 	(loaded, call)
@@ -92,12 +96,17 @@ Call(kind Text, result Text, left Text, right Text) Texts
 		call = IrText.Indent + result + " = func.call @strict_error_or_equal(" + values + ")"
 		return (memory.Constant(result + "e", Helper(kind.Replace(errorText, "")), comparing), call + listSignature)
 	if kind.StartsWith(list) is false
-		return List(Text) + memory.Call(result, Helper(kind), (left, right))
+		return Name(kind, result) + memory.Call(result, Helper(kind), (left, right))
 	if Layout(function).Pair(kind).Length > 0
 		return Pair(kind, result, left, right)
 	helper = Helper(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
 	call = IrText.Indent + result + " = func.call @strict_list_equal(" + left + ", " + right + ", " + result + "e)"
 	(memory.Constant(result + "e", helper, comparing), call + listSignature)
+Name(kind Text, result Text) Texts
+	Equality(Same, 2).Name("Number or Text", "%q").First.IndexOf("%qn = func.constant @strict_nested_Number$eText") > 0
+	Equality(Same, 2).Name("Text", "%q").Length is 0
+	named = MemoryEmission(function, position).Constant(result + "n", Helper(kind), comparing)
+	IsChoice(kind) then List(Text) + named else List(Text)
 Pair(kind Text, result Text, left Text, right Text) Texts
 	Equality(Same, 2).Pair("List(List(Text, Shape))", "%q", "%l", "%r").Last.IndexOf("pairs_equal") > 0
 	Equality(Same, 2).Pair("List(Text, Shape)", "%q", "%l", "%r").First.IndexOf("@strict_text_equal") > 0
@@ -117,16 +126,23 @@ Helper(kind Text) Text
 	Equality(Same, 2).Helper("Number") is "strict_equal_number"
 	Equality(Same, 2).Helper("List(Text)") is "strict_list_equal_text"
 	Equality(Same, 2).Helper(TypeName.Error) is "strict_error_equal"
+	Equality(Same, 2).Helper("Number or Text") is "strict_nested_Number$eText"
 	named = NameKind(kind)
 	if named is not ""
 		return named
+	if IsChoice(kind)
+		return Nested + Encode(kind)
 	if kind.StartsWith(list)
 		suffix = KindFacts(function).ElementSuffix(kind)
 		return suffix is "" then Nested + Encode(kind) else "strict_list_equal_" + suffix
 	IsKnown(kind) then "strict_equal_" + function.Escape(kind) else "strict_equal_number"
 Encode(kind Text) Text
 	Equality(Same, 2).Encode("List(Text, Left/Shape)") is "List$oText$pLeft$sShape$c"
-	kind.Replace("(", "$o").Replace(")", "$c").Replace(", ", "$p").Replace("/", "$s")
+	kind.Replace("(", "$o").Replace(")", "$c").Replace(", ", "$p").Replace("/", "$s").Replace(KindChecks.OrText, "$e")
+IsChoice(kind Text) Boolean
+	Equality(Same, 2).IsChoice("Number or Text") and Equality(Same, 2).IsChoice("Text") is false
+	Equality(Same, 2).IsChoice("List(Number or Text)") is false
+	kind.StartsWith(list) is false and kind.IndexOf(KindChecks.OrText) > 0
 NameKind(kind Text) Text
 	Equality(Same, 2).NameKind("Flat") is "strict_flat_equal"
 	Equality(Same, 2).NameKind("Shape") is ""

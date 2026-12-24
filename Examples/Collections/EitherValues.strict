@@ -1,0 +1,33 @@
+has Content Number or Text
+constant letters = "abc"
+Count(text, isCounted Boolean) Number or Text
+	EitherValues.Count(letters, true) is 3 and EitherValues.Count(letters, false) is "abc!"
+	EitherValues.Count(letters, false) is not 3 and EitherValues.Count(letters, true) is not "abc!"
+	EitherValues.Count(letters, false) is EitherValues.Count("ab" + "c", false)
+	if isCounted
+		return text.Length
+	text + "!"
+Letter(text, isFirst Boolean) Character or Text
+	EitherValues.Letter(letters, true) is letters(0) and EitherValues.Letter(letters, false) is "abc!"
+	EitherValues.Letter(letters, true) is "a" and EitherValues.Letter(letters, true) is not "abc!"
+	if isFirst
+		return text(0)
+	text + "!"
+Kind(text, isFirst Boolean) Text
+	EitherValues.Kind(letters, true) is "letter a" and EitherValues.Kind(letters, false) is "text abc!"
+	result = Letter(text, isFirst)
+	result is Text then "text " + result else "letter " + result
+Holds(text, wanted Text) Boolean
+	EitherValues.Holds(letters, "abc!") and EitherValues.Holds(letters, letters) is false
+	Count(text, false) is in (wanted, letters)
+Has(text, wanted Number or Text) Boolean
+	EitherValues.Has(letters, 3) and EitherValues.Has(letters, "abc!") and EitherValues.Has(letters, 4) is false
+	wanted is in (Count(text, true), Count(text, false))
+Rows(text, isCounted Boolean) Number or Texts
+	EitherValues.Rows(letters, false) is (letters, "x") and EitherValues.Rows(letters, true) is not (letters, "x")
+	if isCounted
+		return text.Length
+	(text, "x")
+IsSame(text, isCounted Boolean) Boolean
+	EitherValues.IsSame(letters, true) and EitherValues.IsSame(letters, false)
+	EitherValues(Count(text, isCounted)) is EitherValues(Count(text, isCounted))

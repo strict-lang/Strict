@@ -35,6 +35,9 @@ constant Split = TextJoins(
 		List(Scope)
 	)
 )
+constant Eithers = Scope(("either", "names", "mixed", "failing"), ("Number or Text", "Texts", "List(Number or Text)", "Number or Error"))
+constant OneType = "OperatorNeedsOneType: either is a Number or Text, ask either is Number first"
+constant isText = " is a "
 constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
 constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter", "letter is (1, 2)")
 constant Absorbed = "OperatorMustAbsorbNegation: 2 + -1, write 2 - 1"
@@ -62,13 +65,30 @@ Issue(node Node, scope Scope, current Scope) Text
 	if isTyped is false and isCompared is false
 		return ""
 	right = inference.TypeOf(node.children(1), scope, current)
-	unequal = isCompared then Differ(node, left, right) else ""
+	unequal = isCompared then Differ(node, left, right) else Choose(node, (left, right))
 	if unequal is not "" or isTyped is false
 		return unequal
 	negated = Negate(node, left)
 	joined = negated is "" then Join(node, left, right) + Mix(node, left, right) + Bracket(node, left, right) else negated
 	several = joined is "" then Several(node, (left, right), scope) else joined
 	several is "" then Operator(node, left, right) else several
+Choose(node Node, types Texts) Text
+	operating.Issue(Read("either * 2"), Eithers, None) is OneType
+	operating.Issue(Read("2 < either"), Eithers, None).StartsWith("OperatorNeedsOneType: either is a Number or Text,")
+	operating.Issue(Read("either + either"), Eithers, None) is "" is false
+	operating.Issue(Read("either + \"a\""), Eithers, None) is ""
+	operating.Issue(Read("names + either"), Eithers, None) is ""
+	operating.Issue(Read("mixed + either"), Eithers, None) is ""
+	operating.Issue(Read("failing + 1"), Eithers, None) is ""
+	fits = ListFits(inference.types)
+	for types
+		other = types(1 - index)
+		isJoined = node.text is "+" and other is TypeName.Text or fits.IsList(other) or fits.IsList(value)
+		names = value.Split(" or ")
+		if names.Length > 1 and TypeName.Error is not in names and isJoined is false
+			operand = node.children(index)
+			return "OperatorNeedsOneType: " + operand + isText + value + ", ask " + operand + " is " + names.First + " first"
+	""
 Differ(node Node, left Text, right Text) Text
 	Split.Differ(Use(13), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
 	Split.Differ(Use(13), "Numbers", "Letter") is not "" and Split.Differ(Use(13), "Letter", "Text") is not ""
@@ -218,7 +238,7 @@ Several(node Node, types Texts, scope Scope) Text
 		isSingle = types(1 - index) is TypeName.Number or isSame
 		operand = node.children(index)
 		if isSingle and IsBorrowed(value, node.text, index) and instances.IsTypeName(operand, scope) is false
-			return "OperatorNeedsOneMember: " + operand + " is a " + value + Members(value) + Advice
+			return "OperatorNeedsOneMember: " + operand + isText + value + Members(value) + Advice
 	""
 Members(type Text) Text
 	Split.Members("Letter") is " of number, name"

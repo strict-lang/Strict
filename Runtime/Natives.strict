@@ -72,7 +72,7 @@ Convert(instance VmValue, target Text) VmValue
 	Shapes.Convert(VmValue.OfText("5"), strictNumber).number is 5
 	Shapes.Convert(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
 	Shapes.Convert(VmValue.OfNumber(2), strictText).text is "2"
-	Shapes.Convert(VmValue.OfNumber(75), strictCharacter).text is "7"
+	Shapes.Convert(VmValue.OfNumber(75), strictCharacter) is VmValue(TypeName.Text, 1, "7", List(VmValue))
 	Shapes.Convert(VmValue.OfText(""), strictCharacter).text is ""
 	Shapes.Convert(VmValue.OfText("ab"), strictCharacter).kind is in VmValue.ErrorKinds
 	Shapes.Convert(VmValue.OfBoolean(true), strictNumber) is VmValue.OfNumber(1)
@@ -87,7 +87,9 @@ Convert(instance VmValue, target Text) VmValue
 	text = instance to Text
 	if target is strictCharacter and instance.kind is "Text" and text.Length > 1
 		return VmValue.OfError("InvalidCharacter")
-	VmValue.OfText(target is strictCharacter then text.Substring(0, text.Length is 0 then 0 else 1) else text)
+	isLetter = target is strictCharacter
+	letter = isLetter then text.Substring(0, text.Length is 0 then 0 else 1) else text
+	VmValue(TypeName.Text, isLetter then 1 else 0, letter, List(VmValue))
 Parse(text Text) VmValue
 	Shapes.Parse("5").number is 5
 	Shapes.Parse("abc").items.First.text is "InvalidNumber: abc"
