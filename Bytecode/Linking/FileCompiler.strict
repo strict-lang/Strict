@@ -107,8 +107,10 @@ Issues(sources Texts, inference TypeInference, root = ".", files = List(Text), s
 	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
 	stamps = stamped.Length > 0 or files.Length is 0 then stamped else BinarySources(files).Stamped.Indexed
 	inferences = InferenceOrder(root).Each(sources, files, inference, stamps)
+	scope = FileScope(files)
+	games = scope.Games
 	for sources
-		ResolveCheck.Resolve(value, inferences(index), 0, files)
+		ResolveCheck.Resolve(value, scope.Hide(value, inferences(index), games), 0, files)
 Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
 	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0

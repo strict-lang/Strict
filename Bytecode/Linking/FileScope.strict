@@ -3,6 +3,7 @@ constant strictExtension = ".strict"
 constant games = "./Games/"
 constant anyFile = "Any.strict"
 constant Sample = FileScope(("./Games/B/Page.strict", "./Engine/Core.strict"))
+constant Known = TypeInference(KnownTypes(("Page", "Core"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Scope("Page", "Texts")), KnownTypes.NoMemberPair), KnownTypes.NoMemberPair)
 constant Clashing = FileScope(("./A/Choice.strict", "./C/Size.strict"))
 HasTarget(source Text, name Text, recorded Texts) Boolean
 	Sample.HasTarget("./Games/A/Menu.strict", "Page", List(Text)) is false
@@ -39,3 +40,31 @@ IsSameScope(origin Text, target Text, recorded Texts) Boolean
 		if Path(FileCompiler.Normalize(value)).PathOnly.text is folder
 			return true
 	false
+Games Dictionary(Text, Text)
+	Sample.Games.Length is 1 and Sample.Games("Page") is "./Games/B/Page.strict"
+	pool = SourcePool(0, beside = Beside.Of(files))
+	mutable places = Dictionary(Text, Text)
+	for files
+		if pool.IsInGame(value)
+			places(ResolveCheck.TypeName(value)) = FileCompiler.Normalize(value)
+	places
+Hide(source Text, inference TypeInference, places Dictionary(Text, Text)) TypeInference
+	Sample.Hide("./Engine/Core.strict", Known, Sample.Games).types.IsKnown("Page") is false
+	Sample.Hide("./Engine/Core.strict", Known, Sample.Games).types.IsKnown("Core")
+	Sample.Hide("./Games/B/Core.strict", Known, Sample.Games).types.IsKnown("Page")
+	hidden = Unseen(source, inference.types.MethodsOf(ResolveCheck.TypeName(source)).names, places)
+	if hidden.Length is 0
+		return inference
+	mutable positions = Dictionary(Text, Number)
+	for inference.types.names
+		if value is not in hidden and value is not in positions
+			positions(value) = index
+	TypeInference(KnownTypes(inference.types, positions = positions), inference.constants)
+Unseen(source Text, names Texts, places Dictionary(Text, Text)) Texts
+	Sample.Unseen("./Engine/Core.strict", ("Page", "Core"), Sample.Games) is ("Page")
+	Sample.Unseen("./Games/B/Core.strict", ("Page", "Core"), Sample.Games).Length is 0
+	if places.Length is 0 or SourcePool.Empty.IsInGame(FileCompiler.Normalize(source))
+		return List(Text)
+	for names
+		if value is in places and IsVisible(source, places(value), List(Text)) is false
+			value
