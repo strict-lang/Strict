@@ -125,16 +125,16 @@ IsShort(available Number, total Number) Boolean
 	None.IsShort(gigabyte, 128 * gigabyte) is false
 	runs = Commands.Length
 	runs > 0 and available > 0 and available < Spare(total) + runs * CommandBytes
-Width(available Number, total Number, others Number) Number
-	Pending.Width(40 * gigabyte, 128 * gigabyte, 4) is 5 and Pending.Width(40 * gigabyte, 128 * gigabyte, 0) is 1
-	Pending.Width(28 * gigabyte, 128 * gigabyte, 10) is 4 and Pending.Width(26 * gigabyte, 128 * gigabyte, 10) is 0
+Width(available Number, total Number, others Number, cores = ServerFamily.Threads) Number
+	Pending.Width(40 * gigabyte, 128 * gigabyte, 4, 12) is 5 and Pending.Width(40 * gigabyte, 128 * gigabyte, 0) is 1
+	Pending.Width(28 * gigabyte, 128 * gigabyte, 10, 12) is 4 and Pending.Width(26 * gigabyte, 128 * gigabyte, 10) is 0
 	Pending.Width(19 * gigabyte, 128 * gigabyte, 4) is 0 and Pending.Width(0, 0, 4) is 0
 	None.Width(90 * gigabyte, 128 * gigabyte, 4) is 0
 	runs = Commands.Length
 	free = available - Spare(total)
 	if runs is 0 or free <= 0
 		return 0
-	slots = ToolRunner.Wave(free, runs + others, CommandBytes)
+	slots = ToolRunner.Wave(free, runs + others, CommandBytes, cores)
 	slots < runs + others.Minimum(leastBeside) then 0 else slots
 Spare(total Number) Number
 	None.Spare(128 * gigabyte) is 20 * gigabyte and None.Spare(24 * gigabyte) is 4 * gigabyte
