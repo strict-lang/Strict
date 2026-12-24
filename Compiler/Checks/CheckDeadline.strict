@@ -5,7 +5,8 @@ constant isWindows = Process.OperatingSystem is "Windows"
 constant loopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
 constant windowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
 constant linuxOrphans = ("logger.Log(Process.RunTool(\"sh\", \"-c 'sleep 6; echo alive > MARK'\").exitCode to Text)", "logger.Log(Process.Find(\"sh\").Start(\"-c 'sleep 6; echo alive > MARK'\") to Text)")
-constant limited = isWindows then "/c set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& " else "-c 'STRICT_SERVER=0 STRICT_DEADLINE=2 "
+constant limited = isWindows then "/c set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& set TMP=TEMPORARY&& " else "-c 'STRICT_SERVER=0 STRICT_DEADLINE=2 "
+constant temporary = "/temporary"
 constant closed = isWindows then " <NUL" else " </dev/null'"
 constant pastLimit = "ran past its limit"
 constant Located = pastLimit + " of 2 s\n\tat A.B in A.strict"
@@ -20,15 +21,19 @@ Run Number
 	logger.Log("A command past its limit ends with its children and shows where it is stuck")
 	0
 Check(folder Text) slow
+	Directory.Create(folder + temporary)
 	CheckOrphans(folder)
+	left = Directory.Files(folder + temporary, "str*.tmp")
+	if isWindows and left.Length > 0
+		return Error("KilledRunLeftFiles: " + left.Length + " files stay for the output of its tools, " + left.First)
 	path = folder + "/Loops.strict"
 	File(path).Write(loopLines)
-	lost = Lost(Limit(Repeat(RunnerText.Test + path + " Spin", isWindows then StuckRuns else 1)))
+	lost = Lost(Limit(Repeat(RunnerText.Test + path + " Spin", isWindows then StuckRuns else 1), folder))
 	if lost.Length > 0
 		return Error("StuckStackLost in " + lost.Length + " of " + StuckRuns + " runs: " + lost.First)
 CheckOrphans(folder Text) slow
 	alive = folder + "/alive.txt"
-	results = Limit(Orphans(folder, alive))
+	results = Limit(Orphans(folder, alive), folder)
 	Process.Wait(8)
 	if File(alive).Exists
 		return Error("ChildOutlivedParent: " + results.First.Output + results.Last.Output)
@@ -41,8 +46,9 @@ Repeat(command Text, count Number) Texts
 	Repeat("a", 2) is ("a", "a")
 	for Range(0, count)
 		command
-Limit(commands Texts) List(ProcessResult) slow
-	lines = Wrap(commands, limited + "\"" + Process.Find(CheckTests.Tool).executable + "\" ")
+Limit(commands Texts, folder Text) List(ProcessResult) slow
+	start = limited.Replace("TEMPORARY", (folder + temporary).Replace("/", "\\"))
+	lines = Wrap(commands, start + "\"" + Process.Find(CheckTests.Tool).executable + "\" ")
 	Process.RunTools(isWindows then "cmd" else "sh", lines, ToolSeconds)
 Wrap(commands Texts, start Text) Texts
 	Wrap(("a", "b"), "c ") is ("c a" + closed, "c b" + closed)

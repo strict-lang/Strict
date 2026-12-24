@@ -213,7 +213,6 @@
   llvm.func @GetLocaleInfoA(i32, i32, !llvm.ptr, i32) -> i32
   llvm.func @SearchPathA(!llvm.ptr, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @GetTempPathA(i32, !llvm.ptr) -> i32
-  llvm.func @GetTempFileNameA(!llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> i32
   llvm.func @CreateFileA(!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
   llvm.func @GetStdHandle(i32) -> !llvm.ptr
   llvm.func @CreateProcessA(!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
@@ -732,7 +731,9 @@
   llvm.mlir.global internal constant @strict_windows("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00Windows\00") : !llvm.array<24 x i8>
   llvm.mlir.global internal constant @strict_path_variable("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00PATH\00") : !llvm.array<21 x i8>
   llvm.mlir.global internal constant @strict_exe_extension("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00.exe\00") : !llvm.array<21 x i8>
-  llvm.mlir.global internal constant @strict_temp_prefix("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00str\00") : !llvm.array<20 x i8>
+  llvm.mlir.global internal constant @strict_temp_process("str%x\00") : !llvm.array<6 x i8>
+  llvm.mlir.global internal constant @strict_temp_number("_%x.tmp\00") : !llvm.array<8 x i8>
+  llvm.mlir.global internal @strict_temp_count(0 : i32) : i32
   llvm.mlir.global internal constant @strict_quote_space("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00\22 \00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
@@ -1473,38 +1474,56 @@
     %result = arith.select %usable, %path, %empty : f64
     return %result : f64
   }
-  // GetTempFileNameA gives up with access denied when it tries the name of a file another process just deleted (13 of
-  // 48000 calls with 12 threads), the output of the tool was lost then: the next attempt starts at another name. Five of
-  // the 50 attempts of strict_file_retried are enough: in a folder that can not be written each one takes 0.13 s
-  func.func private @strict_temp_file() -> f64 {
+  // a new empty file str<process>_<number>.tmp in the temporary folder. GetTempFileNameA knows 65535 names and tries them
+  // one by one: 49000 files left by killed programs made one call wait for minutes. Another module of this process or a
+  // left file can have the name, the next number is free then
+  func.func private @strict_temp_opened(%name: !llvm.ptr, %attributes: !llvm.ptr, %flags: i32) -> !llvm.ptr {
     %size = arith.constant 1024 : i32
-    %bytes = arith.constant 1024 : i64
-    %unique = arith.constant 0 : i32
-    %directory = func.call @strict_alloc_text(%bytes) : (i64) -> !llvm.ptr
-    %length = llvm.call @GetTempPathA(%size, %directory) : (i32, !llvm.ptr) -> i32
-    %name = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
-    %prefixLengths = llvm.mlir.addressof @strict_temp_prefix : !llvm.ptr
-    %prefix = llvm.getelementptr %prefixLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %accessDenied = arith.constant 5 : i32
+    %length = llvm.call @GetTempPathA(%size, %name) : (i32, !llvm.ptr) -> i32
+    %length64 = arith.extui %length : i32 to i64
+    %end = llvm.getelementptr %name[%length64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %room = arith.constant 40 : i64
+    %processFormat = llvm.mlir.addressof @strict_temp_process : !llvm.ptr
+    %process = llvm.call @GetCurrentProcessId() : () -> i32
+    %named = llvm.call @strict_print_integer(%end, %room, %processFormat, %process) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %named64 = arith.extui %named : i32 to i64
+    %tail = llvm.getelementptr %end[%named64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %numberFormat = llvm.mlir.addressof @strict_temp_number : !llvm.ptr
+    %countSlot = llvm.mlir.addressof @strict_temp_count : !llvm.ptr
     %once = arith.constant 1 : i32
-    %first = arith.constant 45 : i32
-    cf.br ^try(%first : i32)
-  ^try(%attempt: i32):
-    %created = llvm.call @GetTempFileNameA(%directory, %prefix, %unique, %name) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> i32
-    %isCreated = arith.cmpi ne, %created, %unique : i32
-    cf.cond_br %isCreated, ^named, ^failed
+    %null = llvm.mlir.zero : !llvm.ptr
+    %write = arith.constant 1073741824 : i32
+    %allShare = arith.constant 7 : i32
+    %exists = arith.constant 80 : i32
+    %invalid = arith.constant -1 : i64
+    cf.br ^try
+  ^try:
+    %number = llvm.atomicrmw add %countSlot, %once monotonic : !llvm.ptr, i32
+    %numbered = llvm.call @strict_print_integer(%tail, %room, %numberFormat, %number) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %handle = llvm.call @CreateFileA(%name, %write, %allShare, %attributes, %once, %flags, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %isCreated = arith.cmpi ne, %address, %invalid : i64
+    cf.cond_br %isCreated, ^done, ^failed
   ^failed:
-    %next = arith.addi %attempt, %once : i32
-    %isRetried = func.call @strict_file_retried(%next, %accessDenied) : (i32, i32) -> i1
-    cf.cond_br %isRetried, ^try(%next : i32), ^named
-  ^named:
+    %error = llvm.call @GetLastError() : () -> i32
+    %isTaken = arith.cmpi eq, %error, %exists : i32
+    cf.cond_br %isTaken, ^try, ^done
+  ^done:
+    return %handle : !llvm.ptr
+  }
+  func.func private @strict_temp_file() -> f64 {
+    %bytes = arith.constant 1024 : i64
+    %name = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %normal = arith.constant 128 : i32
+    %handle = func.call @strict_temp_opened(%name, %null, %normal) : (!llvm.ptr, !llvm.ptr, i32) -> !llvm.ptr
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
     %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
     return %result : f64
   }
-  func.func private @strict_inherited_file(%name: !llvm.ptr, %access: i32, %disposition: i32) -> !llvm.ptr {
-    %share = arith.constant 3 : i32
-    %normal = arith.constant 128 : i32
-    %count = arith.constant 1 : i64
+  // a file a tool inherits, a new one or the input of the tool: Windows deletes it when nobody has it open any more, also
+  // when this program was killed, others can read it meanwhile
+  func.func private @strict_inherited_file(%name: !llvm.ptr, %isNew: i1) -> !llvm.ptr {
     %size = arith.constant 24 : i64
     %length = arith.constant 24 : i32
     %inherit = arith.constant 1 : i32
@@ -1515,8 +1534,17 @@
     llvm.store %length, %attributes : i32, !llvm.ptr
     %inheritSlot = llvm.getelementptr %attributes[16] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %inherit, %inheritSlot : i32, !llvm.ptr
+    %deleting = arith.constant 67109120 : i32
+    cf.cond_br %isNew, ^new, ^existing
+  ^new:
+    %made = func.call @strict_temp_opened(%name, %attributes, %deleting) : (!llvm.ptr, !llvm.ptr, i32) -> !llvm.ptr
+    return %made : !llvm.ptr
+  ^existing:
     %null = llvm.mlir.zero : !llvm.ptr
-    %handle = llvm.call @CreateFileA(%name, %access, %share, %attributes, %disposition, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %read = arith.constant -2147483648 : i32
+    %allShare = arith.constant 7 : i32
+    %present = arith.constant 3 : i32
+    %handle = llvm.call @CreateFileA(%name, %read, %allShare, %attributes, %present, %deleting, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
     return %handle : !llvm.ptr
   }
   // holds the file exclusively until File.Delete or the end of this process, Windows deletes it then; a file just
@@ -1562,11 +1590,11 @@
   ^done:
     return
   }
-  func.func private @strict_removed_file(%path: f64) -> f64 {
-    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+  func.func private @strict_removed_file(%name: !llvm.ptr, %handle: !llvm.ptr) -> f64 {
+    %path = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
     %read = func.call @strict_file_text(%path) : (f64) -> f64
     %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
-    %deleted = llvm.call @DeleteFileA(%name) : (!llvm.ptr) -> i32
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
     return %text : f64
   }
   // runs a program with the console of this one (its output appears right away) and returns its exit code
@@ -1576,6 +1604,7 @@
   llvm.func @UpdateProcThreadAttribute(!llvm.ptr, i32, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @DeleteProcThreadAttributeList(!llvm.ptr)
   llvm.func @GetHandleInformation(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @SetHandleInformation(!llvm.ptr, i32, i32) -> i32
   llvm.func @TerminateJobObject(!llvm.ptr, i32) -> i32
   llvm.func @ResumeThread(!llvm.ptr) -> i32
   llvm.mlir.global internal constant @strict_token_library("advapi32.dll\00") : !llvm.array<13 x i8>
@@ -1988,9 +2017,8 @@
     cf.cond_br %isPiped, ^open, ^done(%console : !llvm.ptr)
   ^open:
     %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
-    %read = arith.constant -2147483648 : i32
-    %existing = arith.constant 3 : i32
-    %file = func.call @strict_inherited_file(%inputName, %read, %existing) : (!llvm.ptr, i32, i32) -> !llvm.ptr
+    %isNew = arith.constant false
+    %file = func.call @strict_inherited_file(%inputName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
     cf.br ^done(%file : !llvm.ptr)
   ^done(%handle: !llvm.ptr):
     return %handle : !llvm.ptr
@@ -2013,24 +2041,22 @@
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
-    %outputPath = func.call @strict_temp_file() : () -> f64
-    %errorPath = func.call @strict_temp_file() : () -> f64
+    %nameBytes = arith.constant 1024 : i64
+    %outputName = func.call @strict_text_room(%nameBytes) : (i64) -> !llvm.ptr
+    %errorName = func.call @strict_text_room(%nameBytes) : (i64) -> !llvm.ptr
     %toolShareSlot = llvm.mlir.addressof @strict_tool_threads : !llvm.ptr
     %toolShare = llvm.load %toolShareSlot : !llvm.ptr -> i64
     %toolShareNumber = arith.sitofp %toolShare : i64 to f64
     %toolShareText = func.call @strict_number_text(%toolShareNumber) : (f64) -> f64
     %toolShareValue = func.call @strict_text_ptr(%toolShareText) : (f64) -> !llvm.ptr
-    %outputName = func.call @strict_named(%outputPath) : (f64) -> !llvm.ptr
-    %errorName = func.call @strict_named(%errorPath) : (f64) -> !llvm.ptr
     %commandText = func.call @strict_text_ptr(%command) : (f64) -> !llvm.ptr
     %startFolder = func.call @strict_folder_pointer() : () -> !llvm.ptr
     %startedAt = func.call @strict_clock() : () -> f64
     %lock = llvm.mlir.addressof @strict_process_lock : !llvm.ptr
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
-    %write = arith.constant 1073741824 : i32
-    %always = arith.constant 2 : i32
-    %output = func.call @strict_inherited_file(%outputName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
-    %error = func.call @strict_inherited_file(%errorName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
+    %isNew = arith.constant true
+    %output = func.call @strict_inherited_file(%outputName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
+    %error = func.call @strict_inherited_file(%errorName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
     %startupWords = arith.constant 14 : i64
     %startup = llvm.alloca %startupWords x i64 : (i64) -> !llvm.ptr
     %startupZero = arith.constant 0 : i32
@@ -2059,8 +2085,9 @@
     %toolJob = func.call @strict_job_made(%breakaway) : (i32) -> !llvm.ptr
     %started = func.call @strict_child_created(%startedText, %startFolder, %startup, %information, %toolJob) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     func.call @strict_tool_environment(%toolShare, %null) : (i64, !llvm.ptr) -> ()
-    %closedOutput = llvm.call @CloseHandle(%output) : (!llvm.ptr) -> i32
-    %closedError = llvm.call @CloseHandle(%error) : (!llvm.ptr) -> i32
+    // both files stay open here until they are read, tools started meanwhile do not get them
+    %keptOutput = llvm.call @SetHandleInformation(%output, %inherit, %noFlags) : (!llvm.ptr, i32, i32) -> i32
+    %keptError = llvm.call @SetHandleInformation(%error, %inherit, %noFlags) : (!llvm.ptr, i32, i32) -> i32
     %piped = llvm.icmp "ne" %input, %console : !llvm.ptr
     cf.cond_br %piped, ^closeInput, ^inputClosed
   ^closeInput:
@@ -2072,8 +2099,8 @@
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
     %unusedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
-    %unusedOutput = func.call @strict_removed_file(%outputPath) : (f64) -> f64
-    %unusedError = func.call @strict_removed_file(%errorPath) : (f64) -> f64
+    %unusedOutput = func.call @strict_removed_file(%outputName, %output) : (!llvm.ptr, !llvm.ptr) -> f64
+    %unusedError = func.call @strict_removed_file(%errorName, %error) : (!llvm.ptr, !llvm.ptr) -> f64
     %startCode = arith.constant 1.0 : f64
     %startTextLengths = llvm.mlir.addressof @strict_start_failed : !llvm.ptr
     %startText = llvm.getelementptr %startTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -2132,8 +2159,8 @@
     %closedProcess = llvm.call @CloseHandle(%process) : (!llvm.ptr) -> i32
     %closedThread = llvm.call @CloseHandle(%thread) : (!llvm.ptr) -> i32
     %closedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
-    %written = func.call @strict_removed_file(%outputPath) : (f64) -> f64
-    %reported = func.call @strict_removed_file(%errorPath) : (f64) -> f64
+    %written = func.call @strict_removed_file(%outputName, %output) : (!llvm.ptr, !llvm.ptr) -> f64
+    %reported = func.call @strict_removed_file(%errorName, %error) : (!llvm.ptr, !llvm.ptr) -> f64
     %timedOutTextLengths = llvm.mlir.addressof @strict_timed_out : !llvm.ptr
     %timedOutText = llvm.getelementptr %timedOutTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %timedOutMessage = func.call @strict_bits(%timedOutText) : (!llvm.ptr) -> f64
