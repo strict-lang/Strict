@@ -309,10 +309,14 @@ Pair(entry InstructionEntry, slots List(VmValue)) VmValue
 	VmValue(changing, 0, "", items)
 Other(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Value(InstructionEntry.Return(8), 0, Listed).number is 5
+	constant joining = InstructionEntry.Joining("List(Any)", InstructionType.Add, (0, 1, 2))
+	Twice.Other(joining, (Listed(7), Listed(0)), 0).Length is 3
+	constant isText = InstructionEntry(InstructionType.OfType, "Choice", (3, 0, 1, 2))
+	Twice.Other(isText, (Listed(0), VmValue.OfText(TypeName.Text)), 0).IsTrue
 	if entry.kind < InstructionType.BinaryOperatorsSeparator
 		place = entry.payload.Length - 2
 		right = place > 2 then PayloadDecoder(entry).Cache(place, machine.prototypes) else slots(entry.payload(2))
-		result = Operations.Result(entry.kind, slots(entry.payload(1)), right)
+		result = Operations.Result(TextGrowth.Kind(entry, place), slots(entry.payload(1)), right)
 		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
 	if entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd
 		return Loop(entry, slots, position)

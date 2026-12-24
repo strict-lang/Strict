@@ -3,6 +3,11 @@ constant Two = VmValue(Kind, 0, "", (VmValue.OfText("a"), VmValue.OfNumber(1)))
 Step(kind Number, left VmValue, right VmValue) VmValue
 	TextPieces.Step(TextGrowth.Collect, VmValue.OfText("a"), VmValue.OfNumber(1)) is Two
 	TextPieces.Step(TextGrowth.Join, Two, Two).text is "a1"
+	constant texts = VmValue.OfList(List(VmValue) + VmValue.OfText("a"))
+	TextPieces.Step(TextGrowth.Append, texts, VmValue.OfNumber(1)).items.Last.kind is TypeName.Number
+	TextPieces.Step(TextGrowth.Append, Operations.OneTwo, texts).Length is 3
+	if kind is TextGrowth.Append
+		return VmValue.OfList(left.items + (right.kind is TypeName.List then right.items else List(VmValue) + right))
 	kind is TextGrowth.Join then Join(left) else Collect(left, right)
 Collect(left VmValue, right VmValue) VmValue
 	TextPieces.Collect(Two, VmValue.OfText("b")).items.Length is 3

@@ -66,6 +66,16 @@ Named(type Number, register Number, name Text) InstructionEntry
 Binary(type Number, registers Numbers) InstructionEntry
 	InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)).payload is (3, 0, 1, 2)
 	InstructionEntry(type, List(Text), List(Number) + registers.Length + registers)
+Joining(collection Text, type Number, registers Numbers) InstructionEntry
+	InstructionEntry.Joining("List(Number or Text)", InstructionType.Add, (0, 1, 2)).texts.Length is 1
+	InstructionEntry.Joining("Anys", InstructionType.Add, (0, 1, 2)).texts.Length is 1
+	InstructionEntry.Joining("List(Text, Number)", InstructionType.Add, (0, 1, 2)).texts.Length is 1
+	InstructionEntry.Joining("List(Any)", InstructionType.Subtract, (0, 1, 2)).texts.Length is 0
+	constant plain = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+	InstructionEntry.Joining("Texts", InstructionType.Add, (0, 1, 2)) is plain
+	isSeveral = collection.StartsWith("List(") and (collection.IndexOf(" or ") > 0 or collection.IndexOf(", ") > 0)
+	isAdding = type is InstructionType.Add and (isSeveral or collection is in ("Anys", "List(Any)"))
+	InstructionEntry(InstructionEntry.Binary(type, registers), texts = isAdding then List(Text) + "mixed" else List(Text))
 Jump(type Number, number Number) InstructionEntry
 	InstructionEntry.Jump(InstructionType.LoopEnd, 300).payload is (172, 2)
 	InstructionEntry(type, List(Text), ByteEncoder.Empty.SevenBit(number).bytes)

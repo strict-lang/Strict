@@ -68,7 +68,9 @@ Operation(node Node, block CodeBlock) CodeBlock
 		return Composite(node, block)
 	left = ErrorCodegen(values).Compare(node, node.children(0), block)
 	right = ErrorCodegen(values).Right(node, left, true)
-	result = right.Load(InstructionEntry.Binary(OperatorType(node.text), (left.Result, right.Result, right.register)))
+	registers = (left.Result, right.Result, right.register)
+	collection = values.TypeOf(node.children(0), block)
+	result = right.Load(InstructionEntry.Joining(collection, OperatorType(node.text), registers))
 	node.text is in (">=", "<=") then result.OrEqual(left.Result, right.Result) else result
 Negative(operand Node, block CodeBlock) CodeBlock
 	Plain.IsMismatched(Parser(Tokenizer("1 is Dictionary(A, B)").Tokens).Parse, CodeBlock.Empty) is false
@@ -78,6 +80,8 @@ Negative(operand Node, block CodeBlock) CodeBlock
 	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.IsNot, mismatched.children), CodeBlock.Empty)
 	Plain.IsMismatched(Node(NodeKind.Binary, "<", mismatched.children), CodeBlock.Empty) is false
 	Plain.Negative(One, CodeBlock.Empty).instructions.Last.kind is InstructionType.Subtract
+	constant mixed = CodeBlock.Empty.Declare("x", "List(Any)")
+	Plain.Operation(Node(NodeKind.Binary, "+", (NoNode, One)), mixed).instructions.Last.texts.Length is 1
 	generated = values.Expression(operand, block)
 	zero = generated.Load(InstructionEntry.LoadNumber(generated.register, 0))
 	zero.Load(InstructionEntry.Binary(InstructionType.Subtract, (zero.Result, generated.Result, zero.register)))

@@ -2,6 +2,7 @@ has method MethodEntry
 has names Texts
 constant Collect = InstructionType.Power + 1
 constant Join = Collect + 1
+constant Append = Join + 1
 constant start = InstructionEntry(InstructionEntry.LoadText(0, ""), payload = (-2, 4, -1))
 constant begin = InstructionEntry.LoopBegin(0, -1)
 constant append = InstructionEntry.Binary(InstructionType.Add, (-2, 0, -2))
@@ -21,6 +22,11 @@ constant Restarted = TextGrowth.Of((begin, start, begin, append, end, Instructio
 Of(instructions List(InstructionEntry)) TextGrowth
 	TextGrowth.Of(List(InstructionEntry) + start).names.Length is 8
 	TextGrowth(MethodEntry("Run", List(MemberEntry), "None", instructions), SlotReads.First)
+Kind(entry InstructionEntry, place Number) Number
+	TextGrowth.Kind(InstructionEntry.Joining("Anys", InstructionType.Add, (0, 1, 2)), 2) is Append
+	TextGrowth.Kind(InstructionEntry.Joining("Texts", InstructionType.Add, (0, 1, 2)), 2) is InstructionType.Add
+	TextGrowth.Kind(InstructionEntry(append, texts = List(Text) + "b"), 4) is InstructionType.Add
+	entry.kind is InstructionType.Add and place is 2 and entry.texts.Length > 0 then Append else entry.kind
 Collected MethodEntry
 	Growing.Collected.instructions.Length is 6 and Growing.Collected.instructions(2).kind is Collect
 	Growing.Collected.instructions(4) is InstructionEntry.Binary(Join, (-2, -2, -2))

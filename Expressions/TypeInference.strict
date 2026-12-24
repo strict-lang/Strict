@@ -123,14 +123,16 @@ ConstructedType(node Node) Text
 	Sampled.ConstructedType(Parser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
 	Sampled.ConstructedType(Keyed) is "List(Dictionary(Number, Count))"
 	if node.Kind is not NodeKind.Call or node.text is not in (TypeName.Mutable, TypeName.List)
-		return node.text is TypeName.Dictionary and node.Kind is NodeKind.Call then node to Text else node.text
+		isSpelled = node.text is TypeName.Dictionary and node.Kind is NodeKind.Call or node.text is Keyword.Or
+		return isSpelled then node to Text else node.text
 	inner = ConstructedType(node.children(0))
 	if node.text is TypeName.Mutable
 		return inner
-	if inner.IndexOf("(") > 0
+	if inner.IndexOf("(") > 0 or inner.IndexOf(" ") > 0
 		return "List(" + inner + ")"
 	node.children(0).Kind is NodeKind.Call or types.IsPlural(inner) or types.IsKnown(inner) then inner + "s" else node.text
 IdentifierType(name Text, scope Scope, current Scope) Text
+	Sampled.TypeOf(Parser(Tokenizer("List(Number or Text)").Tokens).Parse, NoShape, NoShape) is "List(Number or Text)"
 	NoInference.MemberCallType(Node(NodeKind.Member, "+", (ToText, ToText)), NoShape, NoShape) is unknown
 	NoInference.MemberCallType(Parser(Tokenizer("t.value(1)").Tokens).Parse, Scope("t", "Bs"), NoShape) is "B"
 	NoInference.Call(Node(NodeKind.Call, TypeName.Mutable, (ToText, NoNode)), NoShape, NoShape) is TypeName.Mutable

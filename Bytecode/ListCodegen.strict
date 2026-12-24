@@ -103,13 +103,16 @@ Copy(node Node, block CodeBlock) CodeBlock
 	Plain.Copy(ValueCodegen.Edits(1), Shared).instructions(2).payload is (3, 0, 1, 2)
 	Plain.Copy(ValueCodegen.Edits(1), Shared).instructions(2).kind is InstructionType.Subtract
 	Plain.Copy(ValueCodegen.Edits(0), Shared).instructions(2).kind is InstructionType.Add
+	constant mixed = CodeBlock.Empty.Declare("values", "List(Any)").Sharing("values", true)
+	Plain.Copy(ValueCodegen.Edits(0), mixed).instructions(2).texts.Length is 1
 	list = values.Expression(node.children(0), block)
 	operand = ConversionCodegen(values).Operand(node, block)
-	isElement = ConversionCodegen(values).IsElement(values.TypeOf(node.children(0), block), operand, block)
+	type = values.TypeOf(node.children(0), block)
+	isElement = ConversionCodegen(values).IsElement(type, operand, block)
 	element = values.Expression(isElement then Node(NodeKind.List, "", List(Node) + operand) else operand, list)
 	operation = node.text is add then InstructionType.Add else InstructionType.Subtract
-	changed = element.Load(InstructionEntry.Binary(operation, (list.Result, element.Result, element.register)))
-	changed.Stored(node.children(0).text)
+	changed = InstructionEntry.Joining(type, operation, (list.Result, element.Result, element.register))
+	element.Load(changed).Stored(node.children(0).text)
 CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.CopiedBefore(writingLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
 	MethodCodegen.Plain.Body(branchCopy, CodeBlock.Empty).instructions.Last.payload.Length is 3

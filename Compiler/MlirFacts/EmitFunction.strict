@@ -52,7 +52,8 @@ Escape(name Text) Text
 	Counter.Escape("Iterator(Number)") is "Iterator_Number_"
 	Counter.Escape("List(Text, Shape)") is "List_Text_Shape_"
 	Counter.Escape("Frameworks/Account") is "Frameworks_Account"
-	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_").Replace("/", "_")
+	Counter.Escape("List(Number or Text)") is "List_Number_or_Text_"
+	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_").Replace("/", "_").Replace(" ", "_")
 Variant Text
 	Counter.Variant is ""
 	EmitFunction(Counter, Whole = ("tokens", "heads")).Variant is "x_heads_tokens"

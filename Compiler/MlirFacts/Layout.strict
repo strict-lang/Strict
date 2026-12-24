@@ -51,6 +51,7 @@ Represent(kind Text) Text
 	Wrapping.Represent("Texts") is "List(Text)" and Wrapping.Represent("Boolean") is "Boolean"
 	Wrapping.Represent("Dictionary(Text, Number)") is "List(List(Text, Number))"
 	Wrapping.Represent("Iterator(Shape)") is "List(Shape)" and Wrapping.Represent("Iterator(Byte)") is "List(Number)"
+	Wrapping.Represent("List(Number or Text)") is "List(Number or Text)"
 	if kind is in Plain
 		return kind
 	if kind.StartsWith(Keyed)

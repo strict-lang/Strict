@@ -127,11 +127,14 @@ Helper(kind Text) Text
 	Equality(Same, 2).Helper("List(Text)") is "strict_list_equal_text"
 	Equality(Same, 2).Helper(TypeName.Error) is "strict_error_equal"
 	Equality(Same, 2).Helper("Number or Text") is "strict_nested_Number$eText"
+	Equality(Same, 2).Helper("Text, Number") is "strict_nested_Text$eNumber"
 	named = NameKind(kind)
 	if named is not ""
 		return named
 	if IsChoice(kind)
 		return Nested + Encode(kind)
+	if kind.IndexOf(", ") > 0 and kind.IndexOf("(") < 0
+		return Helper(kind.Replace(", ", KindChecks.OrText))
 	if kind.StartsWith(list)
 		suffix = KindFacts(function).ElementSuffix(kind)
 		return suffix is "" then Nested + Encode(kind) else "strict_list_equal_" + suffix
