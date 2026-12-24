@@ -3,6 +3,7 @@ Language Text
 	Tag(Locale)
 Locale Text
 	System.Locale.Length >= 0
+	Process.OperatingSystem is not "MacOS" or System.Locale.Length > 1
 	""
 Tag(locale Text) Text
 	System.Tag("de_DE.UTF-8") is "de-DE" and System.Tag("fr-FR") is "fr-FR"

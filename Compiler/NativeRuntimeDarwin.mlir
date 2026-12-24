@@ -367,8 +367,68 @@
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
   llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
+  llvm.mlir.global internal constant @strict_core_foundation("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation\00") : !llvm.array<67 x i8>
+  llvm.mlir.global internal constant @strict_preferred_languages("CFLocaleCopyPreferredLanguages\00") : !llvm.array<31 x i8>
+  llvm.mlir.global internal constant @strict_array_count("CFArrayGetCount\00") : !llvm.array<16 x i8>
+  llvm.mlir.global internal constant @strict_array_value("CFArrayGetValueAtIndex\00") : !llvm.array<23 x i8>
+  llvm.mlir.global internal constant @strict_string_bytes("CFStringGetCString\00") : !llvm.array<19 x i8>
+  llvm.mlir.global internal constant @strict_foundation_release("CFRelease\00") : !llvm.array<10 x i8>
+  // LANG of a terminal, else the first language of the system settings like de-DE: a program started from the Dock, by
+  // another program or from the home screen of a phone has no LANG
   func.func private @strict_system_locale(%self: f64) -> f64 {
-    %result = func.call @strict_language_setting() : () -> f64
+    %setting = func.call @strict_language_setting() : () -> f64
+    %key = llvm.mlir.addressof @strict_language_variable : !llvm.ptr
+    %given = llvm.call @getenv(%key) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isUnset = llvm.icmp "eq" %given, %null : !llvm.ptr
+    cf.cond_br %isUnset, ^ask, ^given
+  ^given:
+    %first = llvm.load %given : !llvm.ptr -> i8
+    %end = arith.constant 0 : i8
+    %isEmpty = arith.cmpi eq, %first, %end : i8
+    cf.cond_br %isEmpty, ^ask, ^done(%setting : f64)
+  ^ask:
+    %path = llvm.mlir.addressof @strict_core_foundation : !llvm.ptr
+    %now = arith.constant 2 : i32
+    %library = llvm.call @dlopen(%path, %now) : (!llvm.ptr, i32) -> !llvm.ptr
+    %isMissing = llvm.icmp "eq" %library, %null : !llvm.ptr
+    cf.cond_br %isMissing, ^done(%setting : f64), ^opened
+  ^opened:
+    %languagesName = llvm.mlir.addressof @strict_preferred_languages : !llvm.ptr
+    %languages = llvm.call @dlsym(%library, %languagesName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %countName = llvm.mlir.addressof @strict_array_count : !llvm.ptr
+    %count = llvm.call @dlsym(%library, %countName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %valueName = llvm.mlir.addressof @strict_array_value : !llvm.ptr
+    %value = llvm.call @dlsym(%library, %valueName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %bytesName = llvm.mlir.addressof @strict_string_bytes : !llvm.ptr
+    %bytes = llvm.call @dlsym(%library, %bytesName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %releaseName = llvm.mlir.addressof @strict_foundation_release : !llvm.ptr
+    %release = llvm.call @dlsym(%library, %releaseName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %list = llvm.call %languages() : !llvm.ptr, () -> !llvm.ptr
+    %hasNone = llvm.icmp "eq" %list, %null : !llvm.ptr
+    cf.cond_br %hasNone, ^done(%setting : f64), ^listed
+  ^listed:
+    %none = arith.constant 0 : i64
+    %length = llvm.call %count(%list) : !llvm.ptr, (!llvm.ptr) -> i64
+    %hasOne = arith.cmpi sgt, %length, %none : i64
+    cf.cond_br %hasOne, ^read, ^released(%setting : f64)
+  ^read:
+    %name = llvm.call %value(%list, %none) : !llvm.ptr, (!llvm.ptr, i64) -> !llvm.ptr
+    %one = arith.constant 1 : i64
+    %size = arith.constant 64 : i64
+    %buffer = llvm.alloca %one x !llvm.array<64 x i8> : (i64) -> !llvm.ptr
+    %utf8 = arith.constant 134217984 : i32
+    %written = llvm.call %bytes(%name, %buffer, %size, %utf8) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, i64, i32) -> i8
+    %refused = arith.constant 0 : i8
+    %isWritten = arith.cmpi ne, %written, %refused : i8
+    cf.cond_br %isWritten, ^named, ^released(%setting : f64)
+  ^named:
+    %language = func.call @strict_text_from(%buffer) : (!llvm.ptr) -> f64
+    cf.br ^released(%language : f64)
+  ^released(%found: f64):
+    llvm.call %release(%list) : !llvm.ptr, (!llvm.ptr) -> ()
+    cf.br ^done(%found : f64)
+  ^done(%result: f64):
     return %result : f64
   }
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
