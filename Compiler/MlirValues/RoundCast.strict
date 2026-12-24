@@ -27,6 +27,26 @@ constant Kept = RoundCast(
 	),
 	5
 )
+constant thirded = InstructionEntry.Binary(InstructionType.Divide, (3, 4, 5))
+constant Literal = RoundCast(
+	EmitFunction(
+		Sample.function,
+		method = MethodEntry(
+			"Third",
+			List(MemberEntry),
+			"Strict/Number",
+			(
+				InstructionEntry.LoadNumber(0, 1),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "number"),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "number"),
+				InstructionEntry.LoadNumber(4, 3),
+				thirded,
+				InstructionEntry.Return(5)
+			)
+		)
+	),
+	4
+)
 constant Narrowed = ("    %t2cs = arith.truncf %t2c : f64 to f32", "    %t2cw = arith.extf %t2cs : f32 to f64")
 IsSingle(register Number) Boolean
 	Sample.IsSingle(1)
@@ -61,7 +81,21 @@ IsRounded(entry InstructionEntry) Boolean
 	Sample.IsRounded(Squared)
 	RoundCast(Sample.function, 4).IsRounded(Shifted(1)) is false
 	Sample.IsRounded(Read(1)) is false
-	entry.kind is not in Operators then false else IsSingle(entry.payload(1)) and IsSingle(entry.payload(2))
+	Literal.IsSingle(3) and Literal.IsSingle(4) and Literal.IsRounded(thirded) is false
+	if entry.kind is not in Operators or (IsSingle(entry.payload(1)) and IsSingle(entry.payload(2))) is false
+		return false
+	(IsConstant(entry.payload(1)) and IsConstant(entry.payload(2))) is false
+IsConstant(register Number) Boolean
+	RoundCast(Sample.function, 4).IsConstant(3) and Sample.IsConstant(1) is false
+	Kept.IsConstant(5) is false and Literal.IsConstant(3)
+	writer = KindFacts(function).Writer(position, register)
+	entry = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return entry.kind is InstructionType.LoadConstantToRegister and entry.texts.Length is 0
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is entry.texts(0)
+			return RoundCast(function, index).IsConstant(value.payload(0))
+	false
 Store(entry InstructionEntry) Texts
 	Sample.Store(Squared) is Narrowed + "    llvm.store %t2cw, %r2 : f64, !llvm.ptr"
 	RoundCast(Sample.function, 4).Store(Shifted(1)) is List(Text) + "    llvm.store %t4c, %r4 : f64, !llvm.ptr"

@@ -1,0 +1,27 @@
+has rate = 60
+has count Number
+constant whole = 16777216
+constant sixtieth = "0.016666666666666666"
+Step Number
+	ExactNumbers(count = 1).Step to Text is sixtieth
+	1 / rate
+Share(parts Number) Number
+	ExactNumbers(count = 1).Share(7) to Text is "0.14285714285714285"
+	count / parts
+Divide(number Number, parts = 3) Number
+	ExactNumbers.Divide(1) to Text is "0.3333333333333333"
+	ExactNumbers.Divide(1, 60) to Text is sixtieth
+	number / parts
+Nest(number Number) Number
+	ExactNumbers.Nest(1) to Text is "0.6666666666666666"
+	Divide(number + 1)
+Multiply(number Number, other Number) Number
+	ExactNumbers.Multiply(4097, 4097) to Text is "16785409"
+	number * other
+Return(number Number) Number
+	ExactNumbers.Return(whole) to Text is "1"
+	ExactNumbers.Return(whole * 2) to Text is "1"
+	number + 1 - number
+Sum(first Number, second Number, third Number) Number
+	ExactNumbers.Sum(0.5, whole, 0.5) to Text is "16777217"
+	first + second + third
