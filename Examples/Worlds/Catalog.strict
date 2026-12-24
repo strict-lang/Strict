@@ -7,5 +7,5 @@ Total Number
 	mutable sum = 0
 	for Range(0, 3)
 		sum = sum + value
-	bodies = 2 * Arena/Body(3, 4).Scaled + Arena/Body.Start.Scaled
+	bodies = Arena/Body.Start.Scaled + 2 * Arena/Body(3, 4).Scaled
 	sum + Arena/Scene.Units.Length + Starfall/Scene.Make(2).Units.First + bodies
