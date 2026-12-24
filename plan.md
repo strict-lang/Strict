@@ -6,6 +6,10 @@
 - Run edited or unready methods on the VM immediately. Preserve behavior and diagnostics. See [parity and failure tests](Development.md#proposed-native-fast-path).
 - Compare ten paired VmCompare runs on DeltaEngine, Ben and Solver against [the baseline](benchmarks.md#vm-and-native-baseline). Stop below 10% gain on DeltaEngine or above 50% of savings lost to marshaling.
 
+## Next seed
+
+- When Compiler/Bootstrap.mlir is made again: remove strict_process_lowered from the four platform runtimes, it stands beside strict_process_lower only because the old seed still calls it.
+
 ## Mobile
 
 - Test SoulCraft touch, drag, audio, rotation, background and resume in the simulator. Write saves in Documents. Read Content from the signed bundle.
