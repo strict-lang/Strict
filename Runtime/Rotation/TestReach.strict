@@ -41,6 +41,7 @@ constant TestedRunner = MethodEntry(
 	SampleA.methods.Last.instructions + SlowTests.Three.instructions
 )
 constant TestedCaller = TypeEntry("A", List(MemberEntry), (SampleA.methods.First, TestedRunner))
+constant secondCaller = TypeEntry(TestedCaller, Name = "C")
 constant FarRunner = MethodEntry(
 	TestCodegen.Runner,
 	List(MemberEntry),
@@ -89,20 +90,22 @@ TypeChanges(old TypeEntry, now TypeEntry) Texts
 Reaches(changed Texts) Boolean
 	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).Reaches(List(Text) + "B.Hit")
 	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).Reaches(List(Text) + "B.Miss") is false
-	ReachesFrom(current.First.Name, changed)
-ReachesFrom(startName Text, changed Texts) Boolean
-	TestReach((SampleA, SampleB), (SampleA, ChangedHit)).ReachesFrom("A", List(Text) + "B.Hit")
-	TestReach((SampleA, SampleB), (SampleA, ChangedMiss)).ReachesFrom("A", List(Text) + "B.Miss") is false
+	Explore(current.First.Name, changed, Dictionary(Text, Boolean)).Length is 0
+Explore(startName Text, changed Texts, known Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	SampleReach.Explore("A", List(Text) + "B.Hit", Dictionary(Text, Boolean)).Length is 0
+	SampleReach.Explore("A", List(Text) + "B.Miss", Dictionary(Text, Boolean)).Length is 5
+	SampleReach.Explore("A", List(Text) + "B.Hit", Dictionary(("A.Go", true))).Length is 3
+	byName = TypeMap
 	mutable queue = List(Mutable(Text)) + (startName + "." + TestCodegen.Runner) + (startName + Marker)
-	mutable seen = Dictionary(Text, Boolean) + (queue(0), true) + (queue(1), true)
+	mutable seen = known + (queue(0), true) + (queue(1), true)
 	for Limit
-		if index >= queue.Length or queue(index) is in changed or MatchesChanged(queue(index), changed, TypeMap)
-			return index < queue.Length
-		for Near(EdgeTargets(NodeInstructions(queue(index), TypeMap), Owner(queue(index))), TypeMap)
+		if index >= queue.Length or queue(index) is in changed or MatchesChanged(queue(index), changed, byName)
+			return index < queue.Length then Dictionary(Text, Boolean) else seen
+		for Near(EdgeTargets(NodeInstructions(queue(index), byName), Owner(queue(index))), byName)
 			if value is not in seen
 				seen(value) = true
 				queue.Add(value)
-	false
+	seen
 Near(targets Texts, byName Dictionary(Text, TypeEntry)) Texts
 	SampleReach.Near(("Strict/Folder/B.Hit", "Strict/Folder/B#"), SampleReach.TypeMap) is ("B.Hit", "B#")
 	SampleReach.Near(("Strict/Folder/C.Hit", "B.Hit"), SampleReach.TypeMap) is ("Strict/Folder/C.Hit", "B.Hit")
@@ -127,14 +130,21 @@ Affected List(TypeEntry)
 	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedHit)).Affected is (TestedCaller)
 	TestReach((TestedCaller, SampleB), (TestedCaller, ChangedMiss)).Affected.Length is 0
 	TestReach((FarCaller, SampleB), (FarCaller, ChangedHit)).Affected is (FarCaller)
+	TestReach((TestedCaller, secondCaller, SampleB), (TestedCaller, secondCaller, ChangedHit)).Affected.Length is 2
 	changed = ChangedList
 	prior = previous.Length > 0 then TypeMapOf(previous) else Dictionary(Text, TypeEntry)
-	isAll = changed.Length > 0 and Wildcard is in changed
+	isAll = prior.Length is 0 or Wildcard is in changed
+	mutable known = Dictionary(Text, Boolean)
 	mutable targets = List(Mutable(TypeEntry))
 	for current
-		isOwn = prior.Length is 0 or value.Name is not in prior or prior(value.Name) is not value
-		if SlowTests.Count(value) > 0 and (isOwn or isAll or changed.Length > 0 and ReachesFrom(value.Name, changed))
-			targets.Add(value)
+		if SlowTests.Count(value) > 0
+			missed = isAll or value.Name is not in prior or prior(value.Name) is not value then Dictionary(
+				Text, Boolean
+			) else Explore(value.Name, changed, known)
+			if missed.Length is 0
+				targets.Add(value)
+			else
+				known = missed
 	targets
 Owner(item Text) Text
 	TestReach(List(TypeEntry), List(TypeEntry)).Owner("A#") is "A"

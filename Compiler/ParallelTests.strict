@@ -20,9 +20,11 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	main = gate.Types.First
 	isApart = gate.pending.NeedsTests and IsApart(main, GpuMemory.HostTotal)
 	child = isApart then TestChild(logger, path).Start else TestChild(logger)
+	started = Process.Elapsed
 	foundTargets = gate.pending.NeedsTests then Inside(
 		TestReach(oldTypes, gate.Types).Affected, main, child.donePath is not ""
 	) else List(TypeEntry)
+	Phases.Report("Frontend / reached tests (" + foundTargets.Length + " types)", started)
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
 	foundRounds = FindRounds(gate, rest, root, oldStamps)
 	needsTest = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0
