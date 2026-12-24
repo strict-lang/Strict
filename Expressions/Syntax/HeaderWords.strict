@@ -1,0 +1,108 @@
+has header HeaderTokens
+constant declaring = (Keyword.Has, Keyword.Mutable, Keyword.Constant)
+constant endings = ("=", Keyword.With)
+constant roundings = ("Floor", "Ceiling")
+constant listEndings = (",", ")") + endings
+IsWhole Boolean
+	Words("has count Number") and Words("has count = 5") and Words("has Ben/Asking/Kata") and Words("has texts")
+	Words("has Amount Number with Step 0.01") and Words("mutable answer") and Words("has content Number or Text = 1")
+	Words("has count Number big") is false and Words("has rows List(Number) (Text)") is false
+	Words("has count big") is false and Words("constant a + b")
+	Words("Go") and Words("Go Number slow native") and Words("Go(count Number) Count or None")
+	Words("Go Number words") is false and Words("Go Number slow words") is false
+	Words("IsSquare = Width is Height") and Words("Double(factor = 2) = Area * factor")
+	Words("Go(count Number big) Number") is false and Words("+(other) Size")
+	Words("has") is false and Words("mutable") is false and Words("has 5 Number") is false
+	first = header.tokens.Length > 0 then header.tokens.First else ""
+	if header.tokens.Length < 2 or first is Keyword.Constant
+		return header.tokens.Length > 1 or first is not in declaring
+	first is in declaring then IsLetter(1) and IsEnding(FindEnd(1), endings) else IsMethod
+Words(line Text) Boolean
+	HeaderWords.Words("has count Number big") is false
+	Of(line).IsWhole
+Of(line Text) HeaderWords
+	HeaderWords.Of("has count").header.tokens is ("has", "count")
+	HeaderWords(HeaderTokens(Tokenizer(line).Tokens))
+IsMethod Boolean
+	Words("Total Number with Step 0.01") and Words("to Text") and Words("Go()")
+	Words("Go(count Number, ) Number") is false and Words("Go(, count Number)") is false
+	start = TypeEnd(header.tokens(1) is "(" then header.ParametersEnd + 1 else 1)
+	left = header.tokens.Slice(start, header.tokens.Length - start) - HeaderTokens.Trailing
+	(IsEnding(start, endings) or left.Length is 0) and Extra.Length is 0
+Extra Texts
+	HeaderWords.Of("Go(count Number big, texts) Number").Extra is ("count")
+	HeaderWords.Of("Go(mutable list, pairs List(key Generic), (Text) = 1)").Extra is ("(")
+	for header.ParametersEnd
+		at = index + 1
+		if header.IsParameterStart(at) and IsParameter(at) is false
+			header.tokens(at)
+IsParameter(at Number) Boolean
+	HeaderWords.Of("Go(a, )").IsParameter(2) and HeaderWords.Of("Go()").IsParameter(2)
+	HeaderWords.Of("Go(, a)").IsParameter(2) is false
+	HeaderWords.Of("Go(a, )").IsParameter(4) is false
+	HeaderWords.Of("Go(5 Number)").IsParameter(2) is false
+	IsLetter(at) then IsEnding(FindEnd(at), listEndings) else at is 2 and header.tokens(at) is ")"
+IsEnding(at Number, allowed Texts) Boolean
+	HeaderWords.Of("has a").IsEnding(2, List(Text)) and HeaderWords.Of("has a b").IsEnding(2, List(Text)) is false
+	HeaderWords.Of("has").IsEnding(2, List(Text))
+	at >= header.tokens.Length or header.tokens(at) is in allowed
+FindEnd(at Number) Number
+	HeaderWords.Of("has rows List(Number) or None").FindEnd(1) is 8
+	HeaderWords.Of("has Ben/Asking/Kata").FindEnd(1) is 6
+	HeaderWords.Of("has List(Number)").FindEnd(1) is 5
+	next = at + 1 < header.tokens.Length then header.tokens(at + 1) else ""
+	next is in ("/", "(", Keyword.Or) then TypeEnd(at) else TypeEnd(at + 1)
+TypeEnd(start Number) Number
+	HeaderWords.Of("has rows Dictionary(Text, List(Number)) slow").TypeEnd(2) is 11
+	HeaderWords.Of("has rows slow").TypeEnd(2) is 2
+	HeaderWords.Of("has Ben/Kata or None").TypeEnd(1) is 6
+	if start >= header.tokens.Length or IsTypeName(start) is false
+		return start
+	if start + 1 < header.tokens.Length and header.tokens(start + 1) is "/"
+		return TypeEnd(start + 2)
+	end = SkipBrackets(start + 1)
+	end < header.tokens.Length and header.tokens(end) is Keyword.Or then TypeEnd(end + 1) else end
+IsLetter(at Number) Boolean
+	HeaderWords.Of("has Number count / 5").IsLetter(1) and HeaderWords.Of("has Number count / 5").IsLetter(2)
+	HeaderWords.Of("has Number count / 5").IsLetter(3) is false
+	HeaderWords.Of("has Number count / 5").IsLetter(4) is false
+	header.tokens(at)(0).Lower is not header.tokens(at)(0).Upper
+IsTypeName(at Number) Boolean
+	HeaderWords.Of("has Number count /").IsTypeName(1)
+	HeaderWords.Of("has Number count /").IsTypeName(2) is false
+	HeaderWords.Of("has Number count /").IsTypeName(3) is false
+	header.tokens(at)(0).Lower is not header.tokens(at)(0)
+SkipBrackets(start Number) Number
+	HeaderWords.Of("a(b, (c)) d").SkipBrackets(1) is 8 and HeaderWords.Of("a b").SkipBrackets(1) is 1
+	if start >= header.tokens.Length or header.tokens(start) is not "("
+		return start
+	mutable depth = 0
+	for Range(start, header.tokens.Length)
+		depth = depth + Parser(header.tokens).BracketDelta(header.tokens(value))
+		if depth < 1
+			return value + 1
+	header.tokens.Length
+Values Texts
+	HeaderWords.Of("has count = 5 6 with value > 0").Values is ("5 6", "value > 0")
+	HeaderWords.Of("Go(a = f(1, 2), b Number with value > 0, c) Number").Values is ("f ( 1 , 2 )", "value > 0")
+	HeaderWords.Of("Total Number with Step 0.01").Values is ("0.01") and HeaderWords.Of("Go(a) Number").Values.Length is 0
+	for header.tokens
+		if value is in endings
+			TakeValue(index + 1)
+TakeValue(start Number) Text
+	HeaderWords.Of("Go(a = (1, 2), b) Number").TakeValue(4) is "( 1 , 2 )"
+	HeaderWords.Of("has a = 1 with a > 0").TakeValue(3) is "1" and HeaderWords.Of("has a =").TakeValue(3) is ""
+	HeaderWords.Of("has a Number with Step 0.5 Floor").TakeValue(4) is "0.5"
+	HeaderWords.Of("has a Number with Step 0.5 Floor Floor").TakeValue(4) is "0.5 Floor"
+	HeaderWords.Of("has a = 1 + Ceiling").TakeValue(3) is "1 + Ceiling"
+	HeaderWords.Of("has a Number with Step 0.5 words").TakeValue(4) is "0.5 words"
+	hasStep = start < header.tokens.Length and header.tokens(start) is "Step"
+	mutable depth = 0
+	mutable taken = List(Text)
+	for Range(hasStep then start + 1 else start, header.tokens.Length)
+		token = header.tokens(value)
+		if depth < 1 and token is in listEndings
+			return Text.Combine(taken, " ")
+		depth = depth + Parser(header.tokens).BracketDelta(token)
+		taken = hasStep and value is start + 2 and token is in roundings then taken else taken + token
+	Text.Combine(taken, " ")

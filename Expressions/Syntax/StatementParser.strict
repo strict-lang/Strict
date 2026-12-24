@@ -153,6 +153,7 @@ Problem(line Text) Text
 	StatementParser.Problem("a") is "ParsingFailed: a"
 	StatementParser.Problem("let b = \"a = for b\" + for") is "ParsingFailed: let b = \"a = for b\" + for"
 	StatementParser.Problem("mutable spent Number = 0").StartsWith(Declaration.Rule)
+	StatementParser.Problem("mutable") is "ParsingFailed: mutable"
 	redundant = Declaration.RedundantLocal(line)
 	if redundant is not ""
 		return redundant
@@ -160,6 +161,6 @@ Problem(line Text) Text
 	if words.Index(Keyword.For) > 0 and words(words.Index(Keyword.For) - 1) is "="
 		return forProblem + line + forHint
 	statement = StatementParser(words).ParseStatement
-	if statement.Kind is NodeKind.Invalid
+	if statement is not Error and statement.Kind is NodeKind.Invalid
 		return statement.text
 	(Tokenizer(line).HasOpenText then "TextMustEndOnItsLine: " else "ParsingFailed: ") + line

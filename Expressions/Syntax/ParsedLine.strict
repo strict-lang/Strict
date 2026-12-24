@@ -1,0 +1,54 @@
+IsBrokenHeader(line Text) Boolean
+	ParsedLine.IsBrokenHeader("has count = 5 6") and ParsedLine.IsBrokenHeader("Go(a = 1 with a > 0 b) Number")
+	ParsedLine.IsBrokenHeader("has count = -1 with value.Bits is 32 and value > -2") is false
+	ParsedLine.IsBrokenHeader("constant Pair = (\"a\",) + \"b\"") and ParsedLine.IsBrokenHeader("has pair = (1,)")
+	ParsedLine.IsBrokenHeader("constant LoadConstantToRegister") is false
+	ParsedLine.IsBrokenHeader("constant One = 1") is false
+	ParsedLine.IsBrokenHeader("constant None = Style()") is false and ParsedLine.IsBrokenHeader("has a = List()") is false
+	ParsedLine.IsBrokenHeader("	count = 5 6") is false
+	if line.StartsWith("	")
+		return false
+	for HeaderWords(HeaderTokens(Tokenizer(line).Tokens)).Values
+		if IsParsed(value.Replace("( )", "")) is false
+			return true
+	false
+IsParsed(line Text) Boolean
+	ParsedLine.IsParsed("let a = b + c") and ParsedLine.IsParsed("a = b + c")
+	ParsedLine.IsParsed("(number + other") is false and ParsedLine.IsParsed("a + b)") is false
+	ParsedLine.IsParsed("if generic is") and ParsedLine.IsParsed(Keyword.Not) is false
+	ParsedLine.IsParsed("* value") and ParsedLine.IsParsed("a + + b + c") is false
+	ParsedLine.IsParsed("number + other other") is false and ParsedLine.IsParsed("(, a)") is false
+	ParsedLine.IsParsed("mutable a = b") and ParsedLine.IsParsed("\"let go\"")
+	tokens = Tokenizer(line).Tokens
+	statement = StatementParser(tokens).ParseStatement
+	if statement is Error or Tokenizer.IsGrouped(tokens) is false
+		return false
+	isReduce = statement.Kind is NodeKind.Binary and statement.children.First.Kind is NodeKind.Missing
+	printed = Tokenizer(statement to Text).Tokens - "(" - ")"
+	expected = tokens - "(" - ")"
+	isLet = statement.text.StartsWith("let ") and tokens.First is not "let"
+	regenerated = isLet then printed.Slice(1, printed.Length - 1) else printed
+	IsComplete(isReduce then statement.children.Last else statement) and regenerated is expected
+IsComplete(node Node) Boolean
+	ParsedLine.IsComplete(Parser(Tokenizer("a + b * c").Tokens).Parse)
+	ParsedLine.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
+	ParsedLine.IsComplete(Node(NodeKind.Else, Keyword.Else))
+	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
+	ParsedLine.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
+	if node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children.First.text is not Keyword.Then
+		return false
+	for node.children
+		if value.Kind is NodeKind.Missing and IsOperand(node, index)
+			return false
+		if IsComplete(value) is false
+			return false
+	true
+IsOperand(node Node, position Number) Boolean
+	ParsedLine.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
+	ParsedLine.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false
+	ParsedLine.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
+	ParsedLine.IsOperand(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 0)
+	ParsedLine.IsOperand(Node(NodeKind.Member, "a", Node(NodeKind.Missing, "")), 0) is false
+	ParsedLine.IsOperand(Node(NodeKind.Not, Keyword.Not, Node(NodeKind.Missing, "")), 0)
+	isBinary = node.Kind is NodeKind.Binary and (position is 0 or node.text is not Keyword.Is)
+	node.Kind is in (NodeKind.Not, NodeKind.Negate, NodeKind.List) or isBinary

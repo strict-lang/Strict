@@ -166,7 +166,7 @@ Unparsable(lines Texts) Number
 	FileCompiler.Unparsable(("Run", "\t1 is 1", "", "\t1")) is 2 and FileCompiler.Unparsable(("\t1", "")) is -1
 	FileCompiler.Unparsable(("Run", "\tif a", "\t\t1", "\telse")) is 3 and Unparsable(MethodEnd.Falling.lines) is -1
 	Unparsable(Helped) is 1 and Unparsable(Trailing) is 1 and Unparsable(unspaced) is 0 and Unparsable(Opened) is 0
-	Unparsable(unclosed) is 0
+	Unparsable(unclosed) is 0 and Unparsable(("Run(count Number, ) Number", "\t1")) is 0
 	Unparsable(ConstantLines.Called.lines + "\t1") is -1 and Unparsable(ConstantLines.Texted.lines + "\t1") is -1
 	FileCompiler.Unparsable(("Run", "\tif A(", "\t\t1", "\t)", "\t\tb")) is -1
 	FileCompiler.Unparsable(("Run", "\ta = b then 1", "\t\telse 2", "\ta")) is 2
@@ -176,57 +176,11 @@ Unparsable(lines Texts) Number
 	for flat
 		next = index + 1 < flat.Length then flat(index + 1) else ""
 		isEmpty = value.Trim is "" and next.Trim is not ""
-		isBroken = value.StartsWith("	") then IsParsed(value.Trim) is false else Declaration.IsBroken(value)
+		isBroken = value.StartsWith("	") then ParsedLine.IsParsed(value.Trim) is false else Declaration.IsBroken(value)
 		isBare = FileCheck.IsBare(flat, ends(index)) or Nesting(flat).IsStray(index)
-		if isEmpty or isBroken or isBare or IsBrokenConstant(value) or Tokenizer(value).HasOpenText
+		if isEmpty or isBroken or isBare or ParsedLine.IsBrokenHeader(value) or Tokenizer(value).HasOpenText
 			return index
 	Number.NotFound
-IsBrokenConstant(line Text) Boolean
-	FileCompiler.IsBrokenConstant(Trailing.Last)
-	FileCompiler.IsBrokenConstant("constant LoadConstantToRegister") is false
-	FileCompiler.IsBrokenConstant(Trailing.First) is false
-	FileCompiler.IsBrokenConstant("constant None = Style()") is false and IsBrokenConstant("has pair = (1,)") is false
-	if line.StartsWith("constant ") is false
-		return false
-	IsComplete(StatementParser(Tokenizer(line).Tokens).ParseStatement) is false
-IsParsed(line Text) Boolean
-	FileCompiler.IsParsed("let a = b + c") and FileCompiler.IsParsed("a = b + c")
-	FileCompiler.IsParsed("(number + other") is false and FileCompiler.IsParsed("a + b)") is false
-	FileCompiler.IsParsed("if generic is") and FileCompiler.IsParsed(Keyword.Not) is false
-	FileCompiler.IsParsed("* value") and FileCompiler.IsParsed("a + + b + c") is false
-	FileCompiler.IsParsed("number + other other") is false and FileCompiler.IsParsed("(, a)") is false
-	tokens = Tokenizer(line).Tokens
-	statement = StatementParser(tokens).ParseStatement
-	if statement is Error or Tokenizer.IsGrouped(tokens) is false
-		return false
-	isReduce = statement.Kind is NodeKind.Binary and statement.children.First.Kind is NodeKind.Missing
-	printed = Tokenizer(statement to Text).Tokens - "(" - ")"
-	expected = tokens - "(" - ")"
-	isLet = statement.text.StartsWith("let ") and expected.Length > 0 and expected(0) is not "let"
-	regenerated = statement.Kind is NodeKind.Declaration and isLet then printed.Slice(1, printed.Length - 1) else printed
-	IsComplete(isReduce then statement.children.Last else statement) and regenerated is expected
-IsComplete(node Node) Boolean
-	FileCompiler.IsComplete(Parser(Tokenizer("a + b * c").Tokens).Parse)
-	FileCompiler.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
-	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
-	FileCompiler.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
-	if node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children.First.text is not Keyword.Then
-		return false
-	for node.children
-		if value.Kind is NodeKind.Missing and IsOperand(node, index)
-			return false
-		if IsComplete(value) is false
-			return false
-	true
-IsOperand(node Node, position Number) Boolean
-	FileCompiler.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
-	FileCompiler.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false
-	FileCompiler.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
-	FileCompiler.IsOperand(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 0)
-	FileCompiler.IsOperand(Node(NodeKind.Member, "a", Node(NodeKind.Missing, "")), 0) is false
-	FileCompiler.IsOperand(Node(NodeKind.Not, Keyword.Not, Node(NodeKind.Missing, "")), 0)
-	isBinary = node.Kind is NodeKind.Binary and (position is 0 or node.text is not Keyword.Is)
-	node.Kind is in (NodeKind.Not, NodeKind.Negate, NodeKind.List) or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)

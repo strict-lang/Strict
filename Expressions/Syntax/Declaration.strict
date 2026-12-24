@@ -15,13 +15,14 @@ IsBroken(line Text) Boolean
 	Declaration.IsBroken("Counts List#Text)") and Declaration.IsBroken("Counts List(Text")
 	Declaration.IsBroken("Counts Te$xt") and IsBroken("Add(x = \"(#\") List(Text)") is false
 	Declaration.IsBroken("Pick(line Text) Text\tPick(\"a\") is \"a\"")
+	Declaration.IsBroken("Pick(line Text) Text words") and Declaration.IsBroken("has count Number big")
 	tokens = Tokenizer(line).Tokens
 	if IsUnspaced(line) or tokens.Count("(") is not tokens.Count(")")
 		return true
 	for tokens
 		if value.Length is 1 and Tokenizer.IsWordCharacter(value) is false and value is not in signs
 			return true
-	false
+	HeaderWords(HeaderTokens(tokens)).IsWhole is false
 RedundantLocal(line Text) Text
 	Declaration.RedundantLocal("mutable spent Number = 0") is Rule + ": mutable spent Number = 0, write mutable spent = 0"
 	Declaration.RedundantLocal("constant rush Boolean = false").EndsWith(", write constant rush = false")
