@@ -108,6 +108,7 @@ Finish(looped CodeBlock, register Number) CodeBlock
 	at.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, at.register, forResult))
 Leading(body Node, block CodeBlock) CodeBlock
 	Plain.Leading(MethodCodegen.SumBody, CodeBlock.Empty).instructions.Length is 0
+	Plain.Leading(BodyParser("Go Numbers", "\t1 + 2", "\tfor 3", "\t\tvalue").Block(1, 1), CodeBlock.Empty) is Error
 	Plain.Collect(CodeBlock.Empty.At(1), list).instructions(0).texts is (forResult)
 	LoopCodegen(TypeSums.Paired.methods).Aggregation(ProductBody, "Pair") is ""
 	Plain.Aggregation(MethodCodegen.SumBody, "Pair") is ""
@@ -115,8 +116,10 @@ Leading(body Node, block CodeBlock) CodeBlock
 	Plain.Aggregate(BranchLoops, CodeBlock.Empty, "Numbers").scope.TypeOf(forResult) is "Numbers"
 	Plain.Aggregate(BranchLoops, CodeBlock.Empty, "Numbers").instructions.Length is 25
 	mutable result = block
+	errors = ErrorScope(methods.values)
 	for body.children.Length - 1
-		statement = methods.Statement(body.children(index), result.At(block.register), methods.HasElse(body, index))
+		used = errors.Used(errors.Drop(body.children(index), result), result)
+		statement = methods.Statement(used, result.At(block.register), methods.HasElse(body, index))
 		result = methods.Line(statement, result.instructions.Length, body.children(index).line)
 	result.At(block.register)
 AnyTrue(body Node) Node
