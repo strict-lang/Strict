@@ -6,6 +6,10 @@ constant Entitlements = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist v
 constant signedEntitlements = "--force --options runtime --timestamp --entitlements \"A.entitlements\" --sign \"D\" \"A.app\""
 constant string = "</string>"
 constant macOs = "/MacOS"
+constant detailed = MacOSBundle("obj/output/MacDetails/App")
+constant details = "Product: Two & Words\nCopyright: (c) A <B> 2026\n"
+constant isDetailed = Directory.Create("obj/output/MacDetails") is not Error and File("obj/output/MacDetails/Details.txt").Write(
+	details) is not Error
 constant appContents = ".app/Contents"
 constant resources = "/Resources"
 Name Text
@@ -38,11 +42,24 @@ Plist Texts
 	"<key>com.apple.security.cs.disable-library-validation</key><true/>" is in Entitlements
 	executable = "<key>CFBundleExecutable</key><string>" + Name + string
 	identifier = "<key>CFBundleIdentifier</key><string>lang.strict." + Name + string
-	bundleName = "<key>CFBundleName</key><string>" + Name + string
+	bundleName = "<key>CFBundleName</key><string>" + Product + string
 	shortVersion = "<key>CFBundleShortVersionString</key><string>" + Version + string
 	bundleVersion = "<key>CFBundleVersion</key><string>" + Version + string
 	icon = "<key>CFBundleIconFile</key><string>" + Name + string
-	Header + executable + identifier + bundleName + shortVersion + bundleVersion + icon + Footer
+	Header + executable + identifier + bundleName + shortVersion + bundleVersion + icon + Owned + Footer
+Product Text
+	MacOSBundle("Games/App/App").Product is "App"
+	isDetailed and "<key>CFBundleName</key><string>Two &amp; Words</string>" is in detailed.Plist
+	told = WindowsResource(base, ".").Told("Product")
+	told is "" then Name else Escape(told)
+Owned Texts
+	MacOSBundle("Games/App/App").Owned.Length is 0
+	isDetailed and "<key>NSHumanReadableCopyright</key><string>(c) A &lt;B&gt; 2026</string>" is in detailed.Plist
+	told = WindowsResource(base, ".").Told("Copyright")
+	told is "" then List(Text) else List(Text) + ("<key>NSHumanReadableCopyright</key><string>" + Escape(told) + string)
+Escape(text Text) Text
+	MacOSBundle.Escape("A & <B>") is "A &amp; &lt;B&gt;"
+	text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
 Identity(identities Text) Text
 	MacOSBundle.Identity(Listing) is "Developer ID Application: Some One (T1)"
 	MacOSBundle.Identity("     0 valid identities found") is "-"
