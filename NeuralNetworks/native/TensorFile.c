@@ -4,7 +4,9 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
+#ifndef __aarch64__
 #include <immintrin.h>
+#endif
 #include "strict.h"
 /* Reading and converting rows is throughput work, its pool (one per file) takes every logical processor: on 8 threads of
    an i9-13900KF the NVFP4 rows of the H3 text encoder waited for unpacking and quantizing. */
