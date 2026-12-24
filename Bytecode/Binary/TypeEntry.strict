@@ -201,7 +201,10 @@ Source Text
 	CharacterEntry.ConstantSlot(MethodEntry("number", List(MemberEntry), "C", List(InstructionEntry))) is -1
 	TypeEntry("Strict/../Two/B/Two_B_Choice", List(MemberEntry), List(MethodEntry)).Source is "../Two/B/Choice.strict"
 	TypeEntry("Strict/Script_same", List(MemberEntry), List(MethodEntry)).Source is "same.strict"
+	TypeEntry("Strict/S6_line/Dep", List(MemberEntry), List(MethodEntry)).Source is "S6_line/Dep.strict"
 	folder = Name.IndexOf("/") + 1
+	place = Name.LastIndexOf("/") + 1
 	renamed = Name.LastIndexOf("_") + 1
-	inner = renamed > 0 then Name.Substring(folder, Name.LastIndexOf("/") + 1 - folder) else ""
-	inner + Name.Substring(renamed.Maximum(folder)) + strictExtension
+	if renamed <= place
+		return Name.Substring(folder) + strictExtension
+	Name.Substring(folder, place - folder) + Name.Substring(renamed) + strictExtension
