@@ -1069,6 +1069,26 @@
     llvm.store %bytes, %reserve : i32, !llvm.ptr
     %guaranteed = llvm.call @SetThreadStackGuarantee(%reserve) : (!llvm.ptr) -> i32
     func.call @strict_unthrottled() : () -> ()
+    func.call @strict_console_spelled() : () -> ()
+    return
+  }
+  llvm.func @GetConsoleMode(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @SetConsoleOutputCP(i32) -> i32
+  // texts are UTF-8, a console window showed letters outside of ASCII in its old code page
+  func.func private @strict_console_spelled() {
+    %one = arith.constant 1 : i64
+    %none = arith.constant 0 : i32
+    %output = arith.constant -11 : i32
+    %utf8 = arith.constant 65001 : i32
+    %mode = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %handle = llvm.call @GetStdHandle(%output) : (i32) -> !llvm.ptr
+    %asked = llvm.call @GetConsoleMode(%handle, %mode) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isConsole = arith.cmpi ne, %asked, %none : i32
+    cf.cond_br %isConsole, ^console, ^done
+  ^console:
+    %changed = llvm.call @SetConsoleOutputCP(%utf8) : (i32) -> i32
+    cf.br ^done
+  ^done:
     return
   }
   llvm.func @GetCurrentProcess() -> !llvm.ptr
@@ -1232,18 +1252,29 @@
     %result = func.call @strict_time_text(%time) : (!llvm.ptr) -> f64
     return %result : f64
   }
+  llvm.mlir.global internal constant @strict_own_folder(".\00") : !llvm.array<2 x i8>
+  // a name with a folder starts at the current folder like on Linux, only a plain name is looked for in PATH
   func.func private @strict_tool_path(%name: f64) -> f64 {
     %size = arith.constant 1024 : i32
     %bytes = arith.constant 1024 : i64
     %none = arith.constant 0 : i32
     %variableLengths = llvm.mlir.addressof @strict_path_variable : !llvm.ptr
     %variable = llvm.getelementptr %variableLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %paths = llvm.call @getenv(%variable) : (!llvm.ptr) -> !llvm.ptr
+    %listed = llvm.call @getenv(%variable) : (!llvm.ptr) -> !llvm.ptr
     %extensionLengths = llvm.mlir.addressof @strict_exe_extension : !llvm.ptr
     %extension = llvm.getelementptr %extensionLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %file = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
     %buffer = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
+    %slash = arith.constant 47 : i32
+    %backslash = arith.constant 92 : i32
+    %slashAt = llvm.call @strchr(%file, %slash) : (!llvm.ptr, i32) -> !llvm.ptr
+    %backAt = llvm.call @strchr(%file, %backslash) : (!llvm.ptr, i32) -> !llvm.ptr
+    %hasSlash = llvm.icmp "ne" %slashAt, %null : !llvm.ptr
+    %hasBack = llvm.icmp "ne" %backAt, %null : !llvm.ptr
+    %hasFolder = arith.ori %hasSlash, %hasBack : i1
+    %own = llvm.mlir.addressof @strict_own_folder : !llvm.ptr
+    %paths = llvm.select %hasFolder, %own, %listed : i1, !llvm.ptr
     %length = llvm.call @SearchPathA(%paths, %file, %extension, %size, %buffer, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
     %found = arith.cmpi ugt, %length, %none : i32
     %fits = arith.cmpi ult, %length, %size : i32

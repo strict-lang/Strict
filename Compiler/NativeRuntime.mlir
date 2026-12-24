@@ -340,9 +340,8 @@
     %slash = func.call @strict_bits(%slashText) : (!llvm.ptr) -> f64
     %at = func.call @strict_text_last_index(%path, %slash) : (f64, f64) -> f64
     %start = arith.addf %at, %one : f64
-    %length = func.call @strict_text_long(%path) : (f64) -> f64
-    %rest = arith.subf %length, %start : f64
-    %name = func.call @strict_text_substring(%path, %start, %rest) : (f64, f64, f64) -> f64
+    %end = arith.constant -1.0 : f64
+    %name = func.call @strict_text_substring(%path, %start, %end) : (f64, f64, f64) -> f64
     return %name : f64
   }
   func.func private @strict_directory_directories(%self: f64, %path: f64) -> f64 {

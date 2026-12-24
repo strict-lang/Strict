@@ -1,0 +1,62 @@
+constant cyrillic = WorldNames.Spell((1048, 1074, 1072, 1085))
+constant chinese = WorldNames.Spell((29579, 23567, 26126))
+constant polish = WorldNames.Spell((321, 117, 107, 97, 115, 122))
+constant smiling = "A " + WorldNames.Spell(List(Number) + 128512)
+constant isWindows = Process.OperatingSystem is "Windows"
+constant ending = ".txt"
+constant key = "query HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem /v LongPathsEnabled"
+constant shell = isWindows then "cmd" else "sh"
+constant letters = 100
+Spell(codes Numbers) Text
+	WorldNames.Spell((72, 105)) is "Hi"
+	mutable text = ""
+	for codes
+		text = text + Character(value)
+	text
+Folder(name Text) Text
+	WorldNames.Folder("Hi") is "obj/output/Named Hi"
+	Directory.Spell("./" + chinese) is chinese and Directory.Spell(Folder(smiling)) is "Named " + smiling
+	"obj/output/Named " + name
+IsKept(name Text) Boolean slow
+	WorldNames.IsKept(cyrillic) and WorldNames.IsKept(chinese)
+	WorldNames.IsKept(polish) and WorldNames.IsKept(smiling)
+	folder = Folder(name)
+	Directory.Create(folder)
+	File(folder + "/" + name).Write(name)
+	File(folder + "/" + name).Rename(folder + "/" + name + ending)
+	folder is in Directory.Directories("obj/output") and Directory.Files(folder) is List(Text) + (
+		folder + "/" + name + ending
+	) and File(folder + "/" + name + ending).ReadText is name
+IsStarted(name Text) Boolean slow
+	WorldNames.IsStarted(cyrillic)
+	WorldNames.IsStarted(chinese)
+	WorldNames.IsStarted(polish)
+	WorldNames.IsStarted(smiling)
+	folder = Folder(name) + "/Started"
+	Directory.Delete(folder)
+	Directory.Create(Folder(name))
+	Process.ChangeVariable("WORLD_NAME", folder)
+	script = "obj/output/Named" + name.First.number + ".cmd"
+	File(script).Write(Commands(folder))
+	calling = "/c \"chcp 65001 >nul & cmd /c " + script.Replace("/", "\\") + "\""
+	Process.RunTool(shell, isWindows then calling else script).Output.Trim is folder and Directory.Exists(folder)
+Commands(folder Text) Text
+	isWindows or WorldNames.Commands("a") is "mkdir \"a\"\necho \"$WORLD_NAME\"\n"
+	made = "mkdir \"" + folder + "\""
+	isWindows then "@" + made.Replace("/", "\\") + " & @echo %WORLD_NAME%\n" else made + "\necho \"$WORLD_NAME\"\n"
+IsRunning(name Text) Boolean slow
+	isWindows is false or WorldNames.IsRunning(chinese)
+	program = Folder(name) + " tool/" + name + ".exe"
+	File(program).Write(File(Process.Find("where").executable).ReadBytes)
+	Process.RunTool(program, shell).Output.IndexOf(shell) > 0
+IsLongKept(name Text) Boolean slow
+	WorldNames.IsLongKept(polish) or WorldNames.HasShortPaths
+	folder = Folder(name) + ("/" + "x".Repeat(letters)).Repeat(3)
+	Directory.Create(folder)
+	File(folder + "/" + name).Write(name)
+	isKept = File(folder + "/" + name).ReadText is name
+	Directory.Delete(Folder(name) + "/" + "x".Repeat(letters))
+	isKept and Directory.Exists(folder) is false
+HasShortPaths Boolean slow
+	WorldNames.HasShortPaths is false or isWindows
+	isWindows and Process.RunTool("reg", key).Output.IndexOf("0x1") < 0

@@ -19,7 +19,6 @@ From 23 December 2026. Speeds are the makers' claims, nothing was tried. No rele
 
 - First: Kromoss, a finetune of MOSS-Image-Base with the same architecture, text encoder and VAE (Apache 2.0, int8 5.4 GB). Our Moss code should run it unchanged. Compare five images with today's model.
 - Largest possible gain: Spark sparse attention for H3 `fast` (Apache 2.0, in ComfyUI since 0.48.0), claimed 2.2 to 3.1 times faster at 1344x768 and 14 s. Try its grouping of similar tokens in our routed attention kernel, that choice cost us quality. No new model needed.
-- New feature: Kandinsky ImageSR 2.0, an upscaler for images in one step (MIT, int8 4.0 GB). Needs a small new transformer and the FLUX.1 VAE.
 - Look again in January: SANA-Video 2.5, video with sound (16B, Apache 2.0). No ComfyUI files or figures for 24 GB cards yet.
 - Owner's decision: the MiniMax H3 licence excludes the EU, the UK, South Korea and the USA, also for using the results there. MiniMax offers separate licences. Moss is Apache 2.0.
 - ComfyUI is at 0.49.0, our comparisons used 0.45.0 or older. Measure again before quoting them.

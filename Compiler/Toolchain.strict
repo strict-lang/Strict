@@ -146,9 +146,10 @@ Build(base Text, executable Text, reused = "") Text
 	mac = MacOSBuild.HostTarget(platform, isWeb, target)
 	inputs = Inputs(base)
 	files = inputs.StartsWith(clang) then inputs else NativeSources(natives).Objects(platform, root, cpu, mac)
-	resource = files.StartsWith(clang) then files else NativeSources(natives).Resource(base, platform, root)
-	if resource.StartsWith("llvm-rc failed") or resource.StartsWith(clangFailed)
-		return resource
+	isPlain = platform is not Platform.Windows or files.StartsWith(clang)
+	resource = isPlain then "" else WindowsResource(base, root).Linked
+	if resource.StartsWith(WindowsResource.Failed) or files.StartsWith(clangFailed)
+		return files.StartsWith(clangFailed) then files else resource
 	flags = MacOSBuild.Flag(mac, Optimization, Optimized.Replace(nativeText, cpu))
 	linking = inputs + files + resource + oText + Quote(executable) + flags + system + LinuxBuild.SysrootFlags(platform)
 	MacOSBuild(value).Finish(executable, linking)

@@ -3,13 +3,7 @@ constant Adding = NativeSources(List(Text) + "Examples/NativeAdd/native")
 constant paralleled = NativeSources(("Examples/NativeAdd/native", "NeuralNetworks/native"))
 constant Fresh = "obj/output/Fresh.1.exe"
 constant iconed = "Examples/NativeAdd/NativeAdd"
-constant resourced = " \"Examples/NativeAdd/NativeAdd.res\""
-constant Icon = Release(iconed).Icon
-constant Summed = " \"Examples/Sum.res\""
-constant rcExtension = ".rc"
 constant quote = " \""
-constant wholeResource = "obj/output/Whole.res"
-constant resHeader = (0, 0, 0, 0, 32, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0)
 constant linuxO = ".linux.o"
 constant cFiles = "*.c"
 constant flagsExtension = ".flags"
@@ -141,34 +135,6 @@ Fingerprint(inputs Texts) Text
 	for inputs
 		parts.Add(CacheReason.FileTextStamp(value))
 	Text.Combine(parts, "\t")
-Resource(base Text, platform Number, root Text) Text
-	Adding.Resource("Examples/Sum", Platform.Current, ".") is (Platform.Current is Platform.Windows then Summed else "")
-	Adding.Resource(iconed, Platform.Linux, ".") is ""
-	Adding.Resource(iconed, Platform.Current, ".") is (Platform.Current is Platform.Windows then resourced else "")
-	icon = Release(base).Icon
-	if platform is not Platform.Windows or File(icon).Exists is false
-		return ""
-	kept = Reuse(base + ".res", icon)
-	kept is "" then Compile(base, icon, platform, root) else kept
-Compile(base Text, icon Text, platform Number, root Text) Text
-	Adding.Compile(iconed, Icon, Platform.Windows, ".") is resourced or Platform.Current is not Platform.Windows
-	full = icon.IndexOf(":") > 0 then icon else Directory.Current.Replace("\\", "/") + "/" + icon
-	File(base + rcExtension).Write("GLFW_ICON ICON \"" + full + "\"")
-	compiler = Toolchain(platform, root).Locate("llvm-rc")
-	compiled = ToolRunner(compiler).Execute("/FO \"" + base + ".res\" \"" + base + ".rc\"")
-	File(base + rcExtension).Delete
-	compiled.HasFailed then "llvm-rc failed: " + compiled.error else quote + base + ".res\""
-Reuse(resource Text, icon Text) Text
-	Adding.Reuse("Compiler/Missing.res", "Compiler/NativeSources.strict") is ""
-	File(wholeResource).Write(resHeader + (1, 2)) is not Error
-	Adding.Reuse(wholeResource, "Compiler/Missing.ico") is quote + wholeResource + "\""
-	File("obj/output/Cut.res").Write("x") is not Error and Adding.Reuse("obj/output/Cut.res", Icon) is ""
-	File("obj/output/Bad.res").Write("5 x") is not Error
-	Adding.Reuse("obj/output/Bad.res", "Compiler/Missing.ico") is ""
-	bytes = File(resource).ReadBytes
-	hasHeader = bytes.Length >= resHeader.Length and bytes.Slice(0, resHeader.Length) is resHeader
-	isWhole = hasHeader and bytes.Length > File(icon).Length
-	isWhole and IsCurrent(resource, List(Text) + icon) then quote + resource + "\"" else ""
 LinuxLink(base Text, program Text, root Text, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
 	Adding.LinuxLink("obj/output/missing", "missing", ".").StartsWith("Linux build failed")
 	Adding.LinuxLink("obj/output/missing", "missing", ".", "/opt/sdk").StartsWith("Linux build failed")

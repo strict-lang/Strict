@@ -163,6 +163,7 @@ temp_inspect.csx
 *.exp
 *.lib
 *.res
+*.rc
 .continue/rules/*.md
 .output.txt
 transpiler-test-output.txt

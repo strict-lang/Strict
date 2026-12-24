@@ -1,0 +1,96 @@
+has base Text
+has root Text
+constant Detailed = WindowsResource("obj/output/Detailed/Detailed", ".")
+constant plain = WindowsResource("Examples/Sum", ".")
+constant header = (0, 0, 0, 0, 32, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0)
+constant rcExtension = ".rc"
+constant resExtension = ".res"
+constant Failed = "llvm-rc failed"
+constant elsewhere = Platform.Current is not Platform.Windows
+constant maximumPart = 65535
+constant schema = "http://schemas.microsoft.com/SMI/"
+constant assembly = "<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'><application><windowsSettings>"
+constant codePage = "<activeCodePage xmlns='" + schema + "2019/WindowsSettings'>UTF-8</activeCodePage>"
+constant longPaths = "<longPathAware xmlns='" + schema + "2016/WindowsSettings'>true</longPathAware>"
+constant Manifest = "1 24 { \"" + assembly + codePage + longPaths + "</windowsSettings></application></assembly>\" }"
+Linked Text slow
+	elsewhere or plain.Linked is " \"Examples/Sum.res\"" and plain.IsKept(plain.Script)
+	Directory.Create("obj/output/Taken.res") is not Error
+	elsewhere or WindowsResource("obj/output/Taken", ".").Linked.StartsWith(Failed)
+	script = Script
+	if (IsKept(script) and IsNewer(Release(base).Icon)) is false
+		File(base + resExtension).Delete
+		File(base + rcExtension).Write(script)
+		tool = ToolRunner(Toolchain(Platform.Windows, root).Locate("llvm-rc"))
+		compiled = tool.Execute("/C 65001 /FO \"" + base + resExtension + "\" \"" + base + rcExtension + "\"")
+		if compiled.HasFailed
+			return Failed + ": " + compiled.error
+	" \"" + base + resExtension + "\""
+IsKept(script Text) Boolean
+	Directory.Create("obj/output/Detailed") is not Error
+	File(Detailed.base + rcExtension).Write(Manifest) is not Error
+	File(Detailed.base + resExtension).Write(header + (1, 2)) is not Error
+	Detailed.IsKept(Manifest) and Detailed.IsKept("1 24 {}") is false
+	File(Detailed.base + resExtension).Write("5 x") is not Error and Detailed.IsKept(Manifest) is false
+	if File(base + rcExtension).Exists is false or File(base + resExtension).Exists is false
+		return false
+	bytes = File(base + resExtension).ReadBytes
+	hasHeader = bytes.Length > header.Length and bytes.Slice(0, header.Length) is header
+	hasHeader and File(base + rcExtension).ReadText is script
+IsNewer(icon Text) Boolean
+	plain.IsNewer("Missing.ico")
+	resource = File(base + resExtension)
+	File(icon).Exists is false or resource.Length > File(icon).Length and resource.Modified > File(icon).Modified
+Script Text
+	plain.Script.StartsWith("GLFW_ICON ICON \"")
+	Manifest is in plain.Script and "VALUE \"ProductName\", \"Sum\"" is in plain.Script
+	icon = Release(base).Icon
+	full = icon.IndexOf(":") > 0 then icon else Directory.Current.Replace("\\", "/") + "/" + icon
+	(File(icon).Exists then "GLFW_ICON ICON \"" + full + "\"\n" else "") + Manifest + "\n" + Details
+Details Text
+	Directory.Create("obj/output/Detailed/Content") is not Error
+	File("obj/output/Detailed/Content/Version.txt").Write("v2.31\n") is not Error
+	File("obj/output/Detailed/Details.txt").Write("Product: Two Words\nCompany: Some \"One\"\n") is not Error
+	Detailed.Details.StartsWith("1 VERSIONINFO FILEVERSION 2,31,0,0 PRODUCTVERSION 2,31,0,0")
+	"VALUE \"FileVersion\", \"2.31\"" is in Detailed.Details
+	"VALUE \"ProductName\", \"Two Words\"" is in Detailed.Details
+	"VALUE \"CompanyName\", \"Some One\"" is in Detailed.Details
+	"CompanyName" is not in plain.Details and "LegalCopyright" is not in plain.Details
+	bundle = MacOSBundle(base)
+	numbers = Numbers(bundle.Version)
+	told = Told("Product")
+	product = told is "" then bundle.Name else told
+	names = Entry("ProductName", product) + Entry("FileDescription", product) + Entry("CompanyName", Told("Company"))
+	versions = Entry("FileVersion", bundle.Version) + Entry("ProductVersion", bundle.Version)
+	strings = "{ BLOCK \"040904b0\" {" + names + versions + Entry("LegalCopyright", Told("Copyright")) + " } }"
+	fixed = "1 VERSIONINFO FILEVERSION " + numbers + " PRODUCTVERSION " + numbers + " { BLOCK \"StringFileInfo\" "
+	fixed + strings + " BLOCK \"VarFileInfo\" { VALUE \"Translation\", 0x409, 1200 } }"
+Entry(name Text, content Text) Text
+	plain.Entry("CompanyName", "") is ""
+	plain.Entry("ProductName", "A \"B\"") is " VALUE \"ProductName\", \"A B\""
+	content is "" then "" else " VALUE \"" + name + "\", \"" + content.Replace("\"", "").Replace("\\", "/") + "\""
+Told(name Text) Text
+	plain.Told("Company") is ""
+	details = File(Sources.Last)
+	for details.Exists then details.ReadLines else List(Text)
+		if value.StartsWith(name + ": ")
+			return value.Substring(name.Length + 2).Trim
+	""
+Sources Texts
+	plain.Sources is (Release("Examples/Sum").Icon, "Examples/Content/Version.txt", "Examples/Details.txt")
+	folder = Release(base).Parent
+	(Release(base).Icon, folder + "/Content/Version.txt", folder + "/Details.txt")
+Numbers(version Text) Text
+	plain.Numbers("1.0") is "1,0,0,0" and plain.Numbers("3.7.2.9.4") is "3,7,2,9"
+	plain.Numbers("2.beta") is "2,0,0,0" and plain.Numbers("70000.-1") is "65535,0,0,0"
+	parts = version.Split(".") + ("0", "0", "0")
+	mutable numbers = List(Mutable(Text))
+	for parts.Slice(0, 4)
+		numbers.Add(Part(value) to Text)
+	Text.Combine(numbers, ",")
+Part(text Text) Number
+	plain.Part("12") is 12 and plain.Part("2-beta") is 0
+	for text
+		if Tokenizer.IsDigit(value) is false
+			return 0
+	text is "" then 0 else (text to Number).Minimum(maximumPart)

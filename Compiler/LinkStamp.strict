@@ -33,7 +33,7 @@ IsCurrent(mlir Text) Boolean
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
 	LinkManifest(Released.base, Released.tools).Record(
 		Released.tools.Executable(Released.base),
-		(Released.base + mlirExtension, Process.Current.executable, Release(Released.base).Icon)
+		(Released.base + mlirExtension, Process.Current.executable) + WindowsResource(Released.base, ".").Sources
 	) is not Error
 	Released.IsCurrent(Empty)
 	Released.IsCurrent("module {\n  }") is false
@@ -44,7 +44,7 @@ IsCurrent(mlir Text) Boolean
 	Released.IsCurrent("x".Repeat(keptLimit)) is false and File(Released.base + stampExtension).Delete is not Error
 	isDigested = IsDigested(mlir.Length)
 	stampPath = base + (isDigested then stampExtension else mlirExtension)
-	inputs = (stampPath, Process.Current.executable, Release(base).Icon)
+	inputs = (stampPath, Process.Current.executable) + WindowsResource(base, tools.root).Sources
 	previous = File(stampPath)
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
 	if Path(base).FileName.text is strictName or isOtherCpu or previous.Exists is false
@@ -154,7 +154,7 @@ SeedExecutable(mlir Text, stage = unset, current = unset) Text
 	isSameCpu = File(seeded + cpuExtension).Exists and File(seeded + cpuExtension).ReadText is tools.cpu
 	if isEligible is false or ServerFamily.Owner(running) is not seedOwner or isSameCpu is false or prior.Exists is false
 		return ""
-	inputs = (seeded + mlirExtension, Release(base).Icon)
+	inputs = List(Text) + (seeded + mlirExtension) + WindowsResource(base, tools.root).Sources
 	prior.Length is mlir.Length and IsLinked(running, inputs) and prior.ReadText is mlir then running else ""
 IsSeedPlaced(source Text, target Text) Boolean slow
 	Directory.Create(SeededDir) is not Error and File(SeededExe).Write("seed") is not Error
