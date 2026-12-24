@@ -1,0 +1,40 @@
+has problem Text
+has path Text
+has files Texts
+constant near = List(Text) + "../Near/Gadget.strict"
+constant Sample = ProblemPlace("ResultMustBeUsed: 1 + 2 in A.strict:line 2, use", "A.strict", near)
+constant Unstored = ProblemPlace("NameNotStored: gone in A.strict:line 0", "A.strict", near)
+constant Nearby = ProblemPlace("NameNotStored: gone in Gadget.strict:line 7", "A.strict", near)
+constant inText = " in "
+constant lineTag = ":line "
+Issue(lines Texts) Text
+	Sample.Issue(List(Text)) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
+	Unstored.Issue(("has a", "Run", "	gone")) is "A.strict:line 3: NameNotStored: gone"
+	Nearby.Issue(List(Text)) is near.First + ":line 7: NameNotStored: gone"
+	told = problem.Substring(0, problem.IndexOf(inText))
+	after = problem.Substring(problem.IndexOf(lineTag) + lineTag.Length)
+	comma = after.IndexOf(",")
+	given = (comma < 0 then after else after.Substring(0, comma)) to Number
+	owned = Source is path then lines else File(Source).ReadLines
+	line = given > 0 then given else Mention(owned, told.Substring(told.IndexOf(": ") + 2))
+	ResolveCheck.Locate(Source, line, told + (comma < 0 then "" else after.Substring(comma)))
+Source Text
+	Sample.Source is "A.strict"
+	ProblemPlace("NameNotStored: gone in Logger.strict:line 7", "A.strict", near).Source is "./Logger.strict"
+	ProblemPlace("NameNotStored: gone in Nowhere.strict:line 7", "A.strict", near).Source is "A.strict"
+	start = problem.IndexOf(inText) + inText.Length
+	name = problem.Substring(start, problem.IndexOf(lineTag) - start)
+	if path is name or path.EndsWith("/" + name)
+		return path
+	if File("./" + name).Exists
+		return "./" + name
+	for files
+		if value.EndsWith("/" + name)
+			return value
+	path
+Mention(lines Texts, name Text) Number
+	Sample.Mention(("goner", "	gone"), "gone") is 2 and Sample.Mention(List(Text), "gone") is 1
+	for lines
+		if name is in Tokenizer(value).Tokens
+			return index + 1
+	1

@@ -183,14 +183,7 @@ CodegenIssue(lines Texts, header Number, problem Text) Text
 	linePos = problem.IndexOf(lineTag)
 	if inPos < 0 or linePos <= inPos
 		return ResolveCheck.Locate(path, SnippetLine(lines, header, problem), problem)
-	after = problem.Substring(linePos + lineTag.Length)
-	comma = after.IndexOf(",")
-	line = LineFrom(problem)
-	tail = comma < 0 then "" else after.Substring(comma)
-	source = problem.Substring(inPos + 4, linePos - inPos - 4)
-	isOwn = path.EndsWith(source) or File("./" + source).Exists is false
-	at = line > 0 then line else header + 1
-	ResolveCheck.Locate(isOwn then path else "./" + source, at, problem.Substring(0, inPos) + tail)
+	ProblemPlace(problem, path, chosen).Issue(lines)
 SnippetLine(lines Texts, header Number, problem Text) Number
 	Sample.SnippetLine(("Run", "	let x = 1", "	for 3"), 0, "LoopBodyMissing: body") is 3
 	Sample.SnippetLine(("Run", "	items.Add(1)", "	0"), 0, "IgnoredCallMustNotChange: items.Add(1), use it") is 2
