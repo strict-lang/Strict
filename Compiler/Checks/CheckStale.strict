@@ -2,6 +2,7 @@ has logger
 constant Steps = 4
 constant toolSeconds = 120
 constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
 constant full = " full"
 constant native = " native"
 constant strictExtension = ".strict"
@@ -25,7 +26,7 @@ Check(first Number, count Number) Text slow
 	Directory.Create(folder)
 	Directory.Change(folder)
 	problem = Find(first, count)
-	kept = problem is "" then Refresh(StaleChain.Of(first), "") + Refresh(StaleChain.Of(first), native) else problem
+	kept = problem is "" then Refresh(StaleChain.Of(first), "") + Refresh(StaleChain.Of(first), native) + Swap else problem
 	Process.ChangeVariable(server, served)
 	Directory.Change(home)
 	if kept is ""
@@ -70,6 +71,22 @@ Compare(what Text, got Text, expected Text) Text
 	CheckStale.Compare("build prints", "1", "1") is ""
 	CheckStale.Compare("build prints", "1", "2") is " build prints 1 instead of 2"
 	got is expected then "" else " " + what + " " + got + " instead of " + expected
+Swap Text slow
+	given = Process.Variable(slot)
+	Process.ChangeVariable(server, "")
+	Process.ChangeVariable(slot, "stale" + Process.Id)
+	problem = Load("1", 0) + Load("2", 1) + Load("1", 0)
+	ignore(Process.RunTool(tool, "stop", toolSeconds))
+	Process.ChangeVariable(slot, given)
+	problem
+Load(answer Text, code Number) Text slow
+	Directory.Create("Asking/native")
+	File("Asking/Answer.strict").Write("Points Number")
+	File("Asking/Asked.strict").Write(("has number", "Given Number", "\tAsked(1).Given is 2", "\tnumber + Answer.Points"))
+	exported = "STRICT_EXPORT double Answer_Points(double self) { return " + answer + "; }"
+	File("Asking/native/Answer.c").Write(("#include \"strict.h\"", exported))
+	result = Process.RunTool(tool, "test Asking/Asked.strict unit", toolSeconds)
+	Compare("test with C code returning " + answer, result.exitCode to Text, code to Text)
 Refresh(chain StaleChain, option Text) Text slow
 	Process.ChangeVariable(server, "")
 	WriteMain(chain)

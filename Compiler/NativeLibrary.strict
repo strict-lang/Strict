@@ -18,6 +18,8 @@ constant lockExtension = ".lock"
 constant optionsExtension = ".nativecache"
 constant cut = "obj/output/Cut.o"
 constant cutHeader = "obj/output/Cut.h"
+constant keptSeconds = 60
+constant versioned = "obj/output/Versioned.dll"
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
 	folder = sources.folders.First
@@ -33,8 +35,39 @@ Build(platform Number, root Text) Text
 	result = ToolRunner(clang).Execute(shared + sources.Arguments(platform, root) + oText + output + "\"")
 	Record(library, Finish(result, output, library), inputs, shared)
 Build(folder Text) Text
-	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
-	NativeLibrary(NativeSources(List(Text) + folder)).Build(Platform.Current, TypeSource.Root)
+	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.v")
+	built = NativeLibrary(NativeSources(List(Text) + folder)).Build(Platform.Current, TypeSource.Root)
+	built.StartsWith(builtText) then builtText + Version(built.Substring(builtText.Length)) else built
+Version(library Text) Text slow
+	Adding.Version("obj/output/Missing.dll") is "obj/output/Missing.dll"
+	File(versioned).Write("old") is not Error and File(Adding.Version(versioned)).ReadText is "old"
+	Adding.Version(versioned) is Adding.Version(versioned)
+	File(versioned).Rename(versioned + ".kept") is not Error and Process.Wait(0.01) is not Error
+	File(versioned).Write("new") is not Error and File(Adding.Version(versioned)).ReadText is "new"
+	if File(library).Exists is false
+		return library
+	base = Path(library).RemoveExtension.text
+	extension = library.Substring(base.Length)
+	version = base + ".v" + (File(library).Modified * 1000).Floor + extension
+	building = base + "." + RandomSuffixRange.Random.Floor + extension
+	if File(version).Exists
+		return version
+	File(building).Write(File(library).ReadBytes)
+	File(building).Rename(version)
+	Sweep(base, extension)
+	version
+Sweep(base Text, extension Text) slow
+	File("obj/output/Swept.v1.dll").Write("") is not Error and Adding.Sweep("obj/output/Swept", ".dll") is not Error
+	File("obj/output/Swept.v1.dll").Exists
+	for Directory.Files(Path(base).PathOnly.text, Path(base).FileName.text + ".*" + extension)
+		if IsLeftover(value.Substring(base.Length + 1)) and Time.Now - File(value).Modified > keptSeconds
+			File(value).Delete
+IsLeftover(name Text) Boolean
+	Adding.IsLeftover("v1798081.dll") and Adding.IsLeftover("old99.dll") and Adding.IsLeftover("12.dll")
+	(Adding.IsLeftover("extra.dll") or Adding.IsLeftover("v.dll")) is false
+	first = name.Split(".").First
+	digits = first.StartsWith("old") then first.Substring(3) else first.StartsWith("v") then first.Substring(1) else first
+	digits is not "" and digits to Number is not Error
 Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	mutable missing = List(Mutable(Text))
