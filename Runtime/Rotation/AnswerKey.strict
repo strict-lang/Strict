@@ -2,6 +2,7 @@ has folder Text
 has command Text
 has target Text
 constant strictExtension = ".strict"
+constant seeding = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant buildCommand = "build"
 constant buildOptions = (
 	"windows", "linux", "web", "edit", "android", "ios", "simulator", "fast", "library", "full"
@@ -38,6 +39,30 @@ IsStamped(stored Dictionary(Text, Number), files Texts) Boolean
 		if stored.Length > 0 and value is not in stored
 			return false
 	true
+IsSeeded(seeds List(TypeEntry), signatures Texts, path Text, stamps = Dictionary(Text, Number)) Boolean
+	AnswerKey.IsSeeded(seeding, List(Text) + "Strict/Character:", "./Examples/HelloLogger.strict")
+	AnswerKey.IsSeeded(seeding, List(Text) + "Strict/Character:", "./Character.strict") is false
+	AnswerKey.IsSeeded(seeding, List(Text), "./HelloLogger.strict") is false
+	AnswerKey.IsSeeded(seeding, ("Strict/Character:", "Strict/Number:"), "./HelloLogger.strict") is false
+	constant search = Dictionary(("./Search/HelloLogger.strict", 1))
+	AnswerKey.IsSeeded(seeding, List(Text) + "Strict/Character:", "./Verification/HelloLogger.strict", search) is false
+	AnswerKey.IsSeeded(seeding, List(Text) + "Strict/Character:", "./Search/HelloLogger.strict", search)
+	constant twins = Dictionary(("./Near/HelloLogger.strict", 1), ("./Far/HelloLogger.strict", 2))
+	AnswerKey.IsSeeded(seeding, List(Text) + "Strict/Character:", "./Near/HelloLogger.strict", twins) is false
+	isAligned = signatures.Length > 0 and seeds.Length is signatures.Length + 1
+	shortName = ResolveCheck.TypeName(path)
+	if isAligned is false or TypeEntry.ShortName(seeds.First.Name) is not shortName
+		return false
+	if stamps.Length is 0
+		return true
+	FileCompiler.Normalize(path) is in stamps and AnswerKey("", "", "").ShortCount(stamps, shortName) is 1
+ShortCount(stamps Dictionary(Text, Number), shortName Text) Number
+	AnswerKey(".", buildCommand, ".").ShortCount(Dictionary(("./A/X.strict", 1), ("./B/X.strict", 2)), "X") is 2
+	mutable count = 0
+	for stamps
+		if ResolveCheck.TypeName(value.Key) is shortName
+			count = count + 1
+	count
 IsGone(stored Dictionary(Text, Number), changed Texts) Boolean
 	AnswerKey.IsGone(Dictionary(("./Missing.strict", 5)), List(Text) + "Missing")
 	AnswerKey.IsGone(Dictionary(("./Any.strict", 5)), List(Text) + "Any") is false

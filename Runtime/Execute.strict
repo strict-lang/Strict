@@ -193,11 +193,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
-		isSameSet or (
-			seedSignatures.Length > 0 and seedTypes.Length is seedSignatures.Length + 1 and (
-				seedTypes.First.Name is FileCompiler.FullName(FileCompiler.Normalize(path), root)
-			)
-		) then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text)),
+		isSameSet or AnswerKey.IsSeeded(seedTypes, seedSignatures, path, sourceStamps) then value else Execute(
+			value, seedTypes = List(TypeEntry), seedSignatures = List(Text)
+		),
 		known = isSameSet and known.Length > 0 then (
 			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
 				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps

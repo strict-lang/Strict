@@ -11,7 +11,13 @@ ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
 		return Empty
-	BodyReuse(linker, FrontProfile.Seed(entries.First, entries, signatures), signatures, priorMain, Affected).Linked
+	started = Process.Elapsed
+	affected = Affected
+	seeded = FrontProfile.Seed(entries.First, entries, signatures)
+	round = BodyReuse(linker, seeded, signatures, priorMain, affected).Linked
+	compiled = round.entries.Length > 0 then "(" + affected.Length + " of " + entries.Length + " types)" else "refused"
+	Phases.Report("Frontend / kept link " + compiled, started)
+	round
 Affected Texts slow
 	Sample.Affected.Length is 0
 	mutable changed = Dictionary(Text, Boolean)
