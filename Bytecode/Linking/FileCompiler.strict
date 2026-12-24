@@ -184,6 +184,8 @@ Unparsable(lines Texts) Number
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
+	if unresolved.Length > 0
+		unresolved = List(Text) + PluralName(source).Issue(files) - "" + unresolved
 	checker = DefaultCheck(inference)
 	for judged > 0 then List(Text) else files
 		if value is not source and checker.HasCheckedMembers(ResolveCheck.TypeName(value))

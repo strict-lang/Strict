@@ -164,6 +164,10 @@ MethodTargets(entries List(TypeEntry)) Texts
 Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache
 	fast = Linker(root, main, known, BinarySources(files), isFast = true)
 	round = fast.Link((List(TypeEntry) + entry) + BaseRaw, signatures)
+	if round is Error
+		told = PluralName(source).Issue(files)
+		logger.Log(told is "" then ProblemPlace(round.Name, source, files).Issue(List(Text)) else told)
+		return ScriptCache(value, code = 1)
 	if FileCompiler.Check(round.linker, round.entries, source, inference).Length is 0
 		return ScriptCache(value, code = 1)
 	nextMachine = outer.Execute.Start(round.entries, Scripted.Path, false, true)
@@ -211,6 +215,9 @@ IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripte
 		return false
 	typed = location.Replace(Path(location).FileName.text, merged.types.names.Last + ".strict")
 	issues = ResolveCheck.Issues(typed, lines, merged)
+	told = issues.Length > 0 then PluralName(location).Issue(files) else ""
+	if told is not ""
+		logger.Log(told)
 	for issues
 		logger.Log(value.Replace(typed, location))
 	issues.Length is 0
@@ -233,7 +240,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	title = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
 	name = title(0).Upper is title(0) then title else "Script_" + title
 	merged = base.MergedInference(lines, name)
-	if IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
+	if base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
 	names = FileCompiler.FullNames(base.files, currentRoot) + (strict + name)
 	picked = MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)

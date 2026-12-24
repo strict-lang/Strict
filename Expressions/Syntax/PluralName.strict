@@ -1,0 +1,26 @@
+has source Text
+constant Listing = PluralName("./App/Jsons.strict")
+constant far = List(Text) + (Directory.Current + "/Json/Json.strict")
+Issue(files Texts) Text slow
+	Listing.Issue(far).StartsWith("./App/Jsons.strict:line 1: TypeNamedLikeList: Jsons is the list of Json in ")
+	PluralName("./App/Main.strict").Issue(far + "./App/Jsons.strict").StartsWith("./App/Jsons.strict:line 1: ")
+	Listing.Issue(List(Text) + "./Json/Json.strict") is "" and PluralName("./App/Json.strict").Issue(far) is ""
+	for (List(Text) + source + files).Unique
+		if IsFar(value) is false and value.EndsWith("s.strict")
+			told = PluralName(value).Describe(files)
+			if told is not ""
+				return told
+	""
+Describe(files Texts) Text slow
+	Listing.Describe(far).EndsWith("Json.strict, rename it") and Listing.Describe(List(Text)) is ""
+	name = Path(source).RemoveExtension.FileName.text
+	single = name.Substring(0, name.Length - 1)
+	for files
+		if IsFar(value) and value.EndsWith("/" + single + ".strict") and name is in Tokenizer(File(value).ReadText).Tokens
+			told = ":line 1: TypeNamedLikeList: " + name + " is the list of " + single
+			return source + told + " in " + value + ", rename it"
+	""
+IsFar(path Text) Boolean
+	Listing.IsFar("../Strict/Json/Json.strict") and Listing.IsFar("C:/Strict/Json.strict")
+	Listing.IsFar("./A.strict") is false
+	path.StartsWith("../") or path.StartsWith("/") or path.IndexOf(":") is 1
