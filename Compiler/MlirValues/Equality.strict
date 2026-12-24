@@ -105,8 +105,10 @@ Call(kind Text, result Text, left Text, right Text) Texts
 Name(kind Text, result Text) Texts
 	Equality(Same, 2).Name("Number or Text", "%q").First.IndexOf("%qn = func.constant @strict_nested_Number$eText") > 0
 	Equality(Same, 2).Name("Text", "%q").Length is 0
-	named = MemoryEmission(function, position).Constant(result + "n", Helper(kind), comparing)
-	IsChoice(kind) then List(Text) + named else List(Text)
+	Equality(Same, 2).Name("Text, Number", "%q").First.IndexOf("%qn = func.constant @strict_nested_Text$eNumber") > 0
+	helper = Helper(kind)
+	named = MemoryEmission(function, position).Constant(result + "n", helper, comparing)
+	helper.StartsWith(Nested) then List(Text) + named else List(Text)
 Pair(kind Text, result Text, left Text, right Text) Texts
 	Equality(Same, 2).Pair("List(List(Text, Shape))", "%q", "%l", "%r").Last.IndexOf("pairs_equal") > 0
 	Equality(Same, 2).Pair("List(Text, Shape)", "%q", "%l", "%r").First.IndexOf("@strict_text_equal") > 0
