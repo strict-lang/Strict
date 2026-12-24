@@ -12648,7 +12648,13 @@
     llvm.store %threshold, %thresholdSlot : i64, !llvm.ptr
     %liveSlot = llvm.mlir.addressof @strict_gc_live : !llvm.ptr
     llvm.store %marked, %liveSlot : i64, !llvm.ptr
-    %kept = arith.maxui %marked, %smallest : i64
+    // the texts of all windows and what lived at a young collection wait for a full one: one that finds little alive
+    // costs little, so 64 MB of them or 8 times the live bytes are enough, not always the budget (1 GB with 128 GB of
+    // memory: a server kept the text of every answer it had split)
+    %leastWaiting = arith.constant 67108864 : i64
+    %mostWaiting = arith.maxui %doubled, %leastWaiting : i64
+    %waiting = arith.minui %smallest, %mostWaiting : i64
+    %kept = arith.maxui %marked, %waiting : i64
     %keptSlot = llvm.mlir.addressof @strict_gc_kept : !llvm.ptr
     llvm.store %kept, %keptSlot : i64, !llvm.ptr
     llvm.store %zero, %promotedSlot : i64, !llvm.ptr
@@ -23266,8 +23272,22 @@
   }
   llvm.mlir.global internal thread_local @strict_read_paths(0 : i64) : i64
   llvm.mlir.global internal thread_local @strict_read_count(0 : i64) : i64
+  // 1 in a program that never asks for Process.FilesRead (ProgramEntry.IsNoting): a server that reads a file for every
+  // answer kept its path each time, about 100 bytes
+  llvm.mlir.global internal @strict_read_unnoted(0 : i64) : i64
+  func.func private @strict_files_unnoted() {
+    %one = arith.constant 1 : i64
+    %slot = llvm.mlir.addressof @strict_read_unnoted : !llvm.ptr
+    llvm.store %one, %slot : i64, !llvm.ptr
+    return
+  }
   func.func private @strict_file_noted(%path: f64) {
     %one = arith.constant 1 : i64
+    %unnotedSlot = llvm.mlir.addressof @strict_read_unnoted : !llvm.ptr
+    %unnoted = llvm.load %unnotedSlot : !llvm.ptr -> i64
+    %isUnnoted = arith.cmpi eq, %unnoted, %one : i64
+    cf.cond_br %isUnnoted, ^done, ^note
+  ^note:
     %eight = arith.constant 8 : i64
     %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
     %length = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
@@ -23287,6 +23307,8 @@
     %slot = llvm.getelementptr %grown[%count] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.ptr
     llvm.store %copy, %slot : !llvm.ptr, !llvm.ptr
     llvm.store %next, %countSlot : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
     return
   }
   func.func private @strict_process_filesread(%self: f64) -> f64 {

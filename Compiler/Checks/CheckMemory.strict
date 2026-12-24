@@ -235,6 +235,13 @@ CheckTools(folder Text) slow
 	ran = RunBuilt(folder + "/ToolOutputs", code, strictGpu0, "total 384000")
 	if ran is Error
 		return ran
+	read = "File(\"" + folder + "/short.txt\")"
+	written = "has logger\nRun\n\t" + read + ".Write(\"one line of 25 characters\\n\".Repeat(1000).TrimEnd)"
+	counted = written + "\n\tmutable total = 0\n\tfor 32000\n\t\ttotal = total + " + read + ".ReadLines.Length"
+	shown = counted + "\n\tlogger.Log(\"total \" + total + \" full \" + (Process.MemoryUsed > 500000000))"
+	answers = RunBuilt(folder + "/Answers", shown, strictGpu0, "total 32000000 full false")
+	if answers is Error
+		return answers
 RepeatedLine(line Text, count Number) Texts
 	RepeatedLine("a", 2) is ("a", "a")
 	for count
