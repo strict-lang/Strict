@@ -94,6 +94,9 @@ LinkedProgram(program Text) Text
 	MacOSBundle.LinkedProgram("obj/output/Missing/App") is "obj/output/Missing/App"
 	File("obj/output/HeldApp").Write("old") is not Error and File("obj/output/HeldApp.new").Write("new") is not Error
 	MacOSBundle.LinkedProgram("obj/output/HeldApp") is "obj/output/HeldApp.new"
+	Directory.Create("obj/output/Waited/.new") is not Error
+	File("obj/output/Waited/.new/App.html").Write("new") is not Error
+	MacOSBundle.LinkedProgram("obj/output/Waited/App.html") is "obj/output/Waited/.new/App.html"
 	held = Intermediates.Target(program, true, "")
 	File(held).Exists and File(held).Modified >= File(program).Modified then held else program
 Converting(icon Text) Text

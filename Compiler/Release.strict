@@ -6,6 +6,7 @@ constant contentText = "/Content"
 constant releaseContent = "/Release/Content"
 constant releaseText = "/Release"
 constant icoExtension = ".ico"
+constant htmlExtension = ".html"
 constant isBundled = Platform.Current is Platform.MacOS
 constant packaged = "obj/output/Release/" + Platform.NameOf(Platform.Current) + "/"
 constant consoleShell = "obj/output/Console.shell.html"
@@ -48,7 +49,8 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 		return
 	if isWeb
 		Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
-		return WasmImports.Prove(Parent + "/Release/Web/" + Label(BuildOutput.Deliver(base)))
+		page = MacOSBundle.LinkedProgram(Parent + "/Release/Web/" + Label(BuildOutput.Deliver(base)) + htmlExtension)
+		return WasmImports.Prove(page.Substring(0, page.Length - htmlExtension.Length))
 	if isReleased or isCrossing
 		NativePackage(isCrossing, isReleased)
 NativePackage(isCrossing Boolean, isReleased = false)

@@ -7,21 +7,59 @@ constant library = "/Release/Android/jniLibs/arm64-v8a/libmain.so"
 constant texts = ("first program", "second program")
 constant server = "STRICT_SERVER"
 constant slot = "STRICT_SLOT"
+constant android = " android"
+constant options = (" web", " windows", " linux", android)
+constant products = ("/Web/App.wasm", "/Windows/App.exe", "/Linux/App", "/Android/jniLibs/arm64-v8a/libmain.so")
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant isMac = Platform.Current is Platform.MacOS
 Run Number
-	if isMac is false and AndroidBuild(Toolchain(Platform.Current, TypeSource.Root)).Ndk is ""
-		logger.Log("CheckShipped skipped: only macOS packs a program into an app and no Android NDK is installed")
-		return 0
 	folder = Directory.Temporary + "/Shipped_" + Process.Id
 	Directory.Create(folder)
-	problem = isMac then Verify(folder, 0) else Serve(folder)
+	started = BuildEmpty(folder)
+	problem = started is not "" then started else isMac then Verify(folder, 0) else Serve(folder)
 	ignore(Directory.Delete(folder))
 	if problem is not ""
 		return Error(problem)
 	logger.Log("CheckShipped passed: the package holds the program just linked while its tests still run")
 	0
+CanBuild(option Text) Boolean
+	CheckShipped.CanBuild(" windows") is (Platform.Current is Platform.Windows)
+	host = Toolchain(Platform.Current, TypeSource.Root, isWeb = true)
+	hasTools = option is " web" then host.Missing("emcc").Length is 0 else (
+		option is android then AndroidBuild(host).Ndk is not "" else Platform.Current is Platform.Windows
+	)
+	hasTools or Skipped.IsLogged("CheckShipped" + option + ", its tools are not installed here") is false
+BuildEmpty(folder Text) Text slow
+	served = Process.Variable(server)
+	home = Directory.Current
+	Process.ChangeVariable(server, "0")
+	problem = tool is "" then "ToolNotFound" else Start(folder, 0)
+	Directory.Change(home)
+	Process.ChangeVariable(server, served)
+	problem
+Start(folder Text, at Number) Text slow
+	if at is options.Length
+		return ""
+	if CanBuild(options(at)) is false
+		return Start(folder, at + 1)
+	project = folder + "/Empty" + at
+	Seed(project)
+	Directory.Change(project)
+	built = Process.RunTool(tool, "build App/App.strict" + options(at), seconds)
+	if built.exitCode is not 0 or "Rested " is not in Print(File("App/Release" + products(at)).ReadBytes)
+		return "The first" + options(at) + " build of an empty folder: " + built.Output + built.error
+	Start(folder, at + 1)
+Seed(project Text) slow
+	Directory.Create(project + "/App")
+	Directory.Create(project + "/Rests")
+	File(project + "/Rests/Rested.strict").Write(("Waiting Number", "\tRested.Waiting is 7", "\t7"))
+	File(project + "/App/App.strict").Write((
+		"has logger", "Run", "\tlogger.Log(\"Rested \" + Rested.Waiting + App.Roll)", "Roll Number",
+		"\t10.Random < 10", "\t7"
+	))
 Serve(folder Text) Text slow
+	if CanBuild(android) is false
+		return ""
 	served = Process.Variable(server)
 	given = Process.Variable(slot)
 	Process.ChangeVariable(server, "")
@@ -34,7 +72,7 @@ Serve(folder Text) Text slow
 Pack(folder Text, at Number) Text slow
 	if at is texts.Length
 		return ""
-	told = Build(folder + place, texts(at), " android")
+	told = Build(folder + place, texts(at), android)
 	if texts(at) is not in Print(File(folder + library).ReadBytes)
 		return "The Android library does not hold the " + texts(at) + ": " + told
 	Pack(folder, at + 1)
