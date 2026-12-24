@@ -1,0 +1,8 @@
+has logger
+constant seconds = 20
+Run(child Text)
+	server = Socket.Local(0)
+	ran = Process.RunTool(child, "", seconds)
+	logger.Log("tool " + ran.Output.Trim + ran.error)
+	logger.Log("start " + Process.Find(child).Start(""))
+	Socket.Close(server)

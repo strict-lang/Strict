@@ -814,6 +814,50 @@
     %bits = func.call @strict_bits(%global) : (!llvm.ptr) -> f64
     return %bits : f64
   }
+  llvm.func @getppid() -> i32
+  // the child ends with its parent (PR_SET_PDEATHSIG, SIGKILL): no child can keep running without the strict that waits
+  // for it, the setting stays through the exec of the shell and of a single command it runs. A parent that ended before
+  // the call sends no signal any more, the child has another parent then and ends itself
+  func.func private @strict_child_bound(%parent: i32) {
+    %option = arith.constant 1 : i32
+    %signal = arith.constant 9 : i64
+    %zero = arith.constant 0 : i64
+    %set = llvm.call @prctl(%option, %signal, %zero, %zero, %zero) : (i32, i64, i64, i64, i64) -> i32
+    %now = llvm.call @getppid() : () -> i32
+    %isSame = arith.cmpi eq, %now, %parent : i32
+    cf.cond_br %isSame, ^done, ^end
+  ^end:
+    %killed = arith.constant 137 : i32
+    llvm.call @_exit(%killed) : (i32) -> ()
+    llvm.unreachable
+  ^done:
+    return
+  }
+  // a child keeps its input, output and errors: any other descriptor, a listening port or a locked file too, would stay
+  // open as long as the child lives
+  func.func private @strict_child_closed() {
+    %two = arith.constant 2 : i64
+    %limits = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %descriptors = arith.constant 7 : i32
+    %first = arith.constant 3 : i64
+    %one = arith.constant 1 : i64
+    %most = arith.constant 65536 : i64
+    llvm.store %most, %limits : i64, !llvm.ptr
+    %got = llvm.call @getrlimit(%descriptors, %limits) : (i32, !llvm.ptr) -> i32
+    %limit = llvm.load %limits : !llvm.ptr -> i64
+    %end = arith.minui %limit, %most : i64
+    cf.br ^next(%first : i64)
+  ^next(%at: i64):
+    %isLeft = arith.cmpi slt, %at, %end : i64
+    cf.cond_br %isLeft, ^close, ^done
+  ^close:
+    %descriptor = arith.trunci %at : i64 to i32
+    %closed = llvm.call @close(%descriptor) : (i32) -> i32
+    %after = arith.addi %at, %one : i64
+    cf.br ^next(%after : i64)
+  ^done:
+    return
+  }
   // runs a program with the console of this one (its output appears right away) and returns its exit code
   func.func private @strict_process_start(%path: f64, %arguments: f64) -> f64 {
     %pathLength = func.call @strict_text_long(%path) : (f64) -> f64
@@ -852,15 +896,13 @@
     %statusSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
     llvm.store %none, %statusSlot : i32, !llvm.ptr
     func.call @strict_flush() : () -> ()
+    %parent = llvm.call @getpid() : () -> i32
     %child = llvm.call @fork() : () -> i32
     %isChild = arith.cmpi eq, %child, %none : i32
     cf.cond_br %isChild, ^child, ^parent
   ^child:
-    // like a RunTool child it ends with its parent (PR_SET_PDEATHSIG, SIGKILL)
-    %pdeathOption = arith.constant 1 : i32
-    %pdeathSignal = arith.constant 9 : i64
-    %pdeathZero = arith.constant 0 : i64
-    %pdeathSet = llvm.call @prctl(%pdeathOption, %pdeathSignal, %pdeathZero, %pdeathZero, %pdeathZero) : (i32, i64, i64, i64, i64) -> i32
+    func.call @strict_child_bound(%parent) : (i32) -> ()
+    func.call @strict_child_closed() : () -> ()
     %executed = llvm.call @execl(%shell, %shellName, %shellCommand, %commandText, %null) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     %failure = arith.constant 127 : i32
     llvm.call @_exit(%failure) : (i32) -> ()
@@ -962,6 +1004,7 @@
     cf.cond_br %isChild, ^child, ^parent
   ^child:
     %session = llvm.call @setsid() : () -> i32
+    func.call @strict_child_closed() : () -> ()
     %executed = llvm.call @execl(%shell, %shellName, %shellCommand, %commandText, %null) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     llvm.call @_exit(%failure) : (i32) -> ()
     llvm.unreachable
@@ -1032,16 +1075,13 @@
     %usageBytes = arith.constant 144 : i64
     %usageCleared = llvm.call @memset(%usage, %none, %usageBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %startedAt = func.call @strict_clock() : () -> f64
+    %parent = llvm.call @getpid() : () -> i32
     %child = llvm.call @fork() : () -> i32
     %isChild = arith.cmpi eq, %child, %none : i32
     cf.cond_br %isChild, ^child, ^parent
   ^child:
-    // the child ends with its parent (PR_SET_PDEATHSIG, SIGKILL): a test child can not keep running without the strict
-    // that waits for it, the setting stays through the exec of the shell and of a single command it runs
-    %pdeathOption = arith.constant 1 : i32
-    %pdeathSignal = arith.constant 9 : i64
-    %pdeathZero = arith.constant 0 : i64
-    %pdeathSet = llvm.call @prctl(%pdeathOption, %pdeathSignal, %pdeathZero, %pdeathZero, %pdeathZero) : (i32, i64, i64, i64, i64) -> i32
+    func.call @strict_child_bound(%parent) : (i32) -> ()
+    func.call @strict_child_closed() : () -> ()
     %executed = llvm.call @execl(%shell, %shellName, %shellCommand, %commandText, %null) vararg(!llvm.func<i32 (ptr, ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     llvm.call @_exit(%failure) : (i32) -> ()
     llvm.unreachable

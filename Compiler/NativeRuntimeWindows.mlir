@@ -1383,22 +1383,13 @@
   // runs a program with the console of this one (its output appears right away) and returns its exit code
   llvm.func @CreateJobObjectA(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
   llvm.func @SetInformationJobObject(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
-  llvm.func @AssignProcessToJobObject(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @InitializeProcThreadAttributeList(!llvm.ptr, i32, i32, !llvm.ptr) -> i32
+  llvm.func @UpdateProcThreadAttribute(!llvm.ptr, i32, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @DeleteProcThreadAttributeList(!llvm.ptr)
+  llvm.func @GetHandleInformation(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @TerminateJobObject(!llvm.ptr, i32) -> i32
   llvm.func @ResumeThread(!llvm.ptr) -> i32
-  // every child strict waits for runs in one job that ends it when strict ends (kill on job close), also when strict is
-  // killed or crashes, so no test child keeps spinning without its parent; it starts suspended and is resumed in the job
-  llvm.mlir.global internal @strict_child_job(0 : i64) : i64
-  func.func private @strict_child_joined(%started: i32, %information: !llvm.ptr, %resume: i1) {
-    %none32 = arith.constant 0 : i32
-    %isStarted = arith.cmpi ne, %started, %none32 : i32
-    cf.cond_br %isStarted, ^job, ^done
-  ^job:
-    %zero = arith.constant 0 : i64
-    %jobSlot = llvm.mlir.addressof @strict_child_job : !llvm.ptr
-    %jobBits = llvm.load %jobSlot : !llvm.ptr -> i64
-    %hasJob = arith.cmpi ne, %jobBits, %zero : i64
-    cf.cond_br %hasJob, ^assign(%jobBits : i64), ^create
-  ^create:
+  func.func private @strict_job_made(%flags: i32) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
     %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %size = arith.constant 144 : i64
@@ -1406,69 +1397,132 @@
     %clear = arith.constant 0 : i32
     %cleared = llvm.call @memset(%limits, %clear, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %flagsSlot = llvm.getelementptr %limits[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %killOnCloseAndBreakaway = arith.constant 10240 : i32
-    llvm.store %killOnCloseAndBreakaway, %flagsSlot : i32, !llvm.ptr
+    llvm.store %flags, %flagsSlot : i32, !llvm.ptr
     %extendedLimits = arith.constant 9 : i32
     %size32 = arith.constant 144 : i32
     %set = llvm.call @SetInformationJobObject(%created, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
-    %createdBits = llvm.ptrtoint %created : !llvm.ptr to i64
-    llvm.store %createdBits, %jobSlot : i64, !llvm.ptr
-    cf.br ^assign(%createdBits : i64)
-  ^assign(%job: i64):
-    %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
-    %isJob = arith.cmpi ne, %job, %zero : i64
-    cf.cond_br %isJob, ^join, ^resume
-  ^join:
-    %jobHandle = llvm.inttoptr %job : i64 to !llvm.ptr
-    %assigned = llvm.call @AssignProcessToJobObject(%jobHandle, %process) : (!llvm.ptr, !llvm.ptr) -> i32
-    cf.br ^resume
-  ^resume:
-    cf.cond_br %resume, ^wake, ^done
-  ^wake:
-    %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
-    %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %resumed = llvm.call @ResumeThread(%thread) : (!llvm.ptr) -> i32
-    cf.br ^done
-  ^done:
-    return
+    return %created : !llvm.ptr
   }
-  // a tool run gets its own job inside the job of strict_child_joined, a timeout ends the whole tree (cmd /c and what
-  // it started); breakaway stays allowed and the job does not kill on close, servers a tool starts keep running
-  llvm.func @TerminateJobObject(!llvm.ptr, i32) -> i32
-  func.func private @strict_tool_job(%started: i32, %information: !llvm.ptr) -> !llvm.ptr {
+  // every child strict waits for runs in one job that ends it when strict ends (kill on job close, breakaway stays
+  // allowed), also when strict is killed or crashes, so no child keeps running or stays behind without its parent
+  llvm.mlir.global internal @strict_child_job(0 : i64) : i64
+  func.func private @strict_child_job_kept() -> i64 {
+    %zero = arith.constant 0 : i64
+    %jobSlot = llvm.mlir.addressof @strict_child_job : !llvm.ptr
+    %jobBits = llvm.load %jobSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasJob = arith.cmpi ne, %jobBits, %zero : i64
+    cf.cond_br %hasJob, ^done(%jobBits : i64), ^create
+  ^create:
+    %killOnCloseAndBreakaway = arith.constant 10240 : i32
+    %created = func.call @strict_job_made(%killOnCloseAndBreakaway) : (i32) -> !llvm.ptr
+    %createdBits = llvm.ptrtoint %created : !llvm.ptr to i64
+    %exchanged = llvm.cmpxchg %jobSlot, %zero, %createdBits acq_rel acquire : !llvm.ptr, i64
+    %before = llvm.extractvalue %exchanged[0] : !llvm.struct<(i64, i1)>
+    %isFirst = llvm.extractvalue %exchanged[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %isFirst, ^done(%createdBits : i64), ^other
+  ^other:
+    %closed = llvm.call @CloseHandle(%created) : (!llvm.ptr) -> i32
+    cf.br ^done(%before : i64)
+  ^done(%job: i64):
+    return %job : i64
+  }
+  // starts a child inside of its jobs (a process started first and put into a job after it stayed behind suspended when
+  // strict was killed in between) with nothing but its input, output and errors (startup[80] to [96]): any other
+  // handle, a listening port too, would stay open as long as the child lives. startup is a STARTUPINFOEXA (112 bytes)
+  func.func private @strict_child_created(%command: !llvm.ptr, %folder: !llvm.ptr, %startup: !llvm.ptr, %information: !llvm.ptr, %toolJob: !llvm.ptr) -> i32 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %three = arith.constant 3 : i64
+    %none = arith.constant 0 : i32
+    %inheritable = arith.constant 1 : i32
     %null = llvm.mlir.zero : !llvm.ptr
-    %none32 = arith.constant 0 : i32
-    %isStarted = arith.cmpi ne, %started, %none32 : i32
-    cf.cond_br %isStarted, ^job, ^done(%null : !llvm.ptr)
-  ^job:
-    %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    %size = arith.constant 144 : i64
-    %limits = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %cleared = llvm.call @memset(%limits, %none32, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    %flagsSlot = llvm.getelementptr %limits[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %breakaway = arith.constant 2048 : i32
-    llvm.store %breakaway, %flagsSlot : i32, !llvm.ptr
-    %extendedLimits = arith.constant 9 : i32
-    %size32 = arith.constant 144 : i32
-    %set = llvm.call @SetInformationJobObject(%created, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
-    %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
-    %assigned = llvm.call @AssignProcessToJobObject(%created, %process) : (!llvm.ptr, !llvm.ptr) -> i32
-    %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
-    %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %resumed = llvm.call @ResumeThread(%thread) : (!llvm.ptr) -> i32
-    cf.br ^done(%created : !llvm.ptr)
-  ^done(%job: !llvm.ptr):
-    return %job : !llvm.ptr
+    %handles = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
+    %flags = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %streams = llvm.getelementptr %startup[80] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.br ^stream(%zero, %zero, %zero : i64, i64, i64)
+  ^stream(%index: i64, %count: i64, %fit: i64):
+    %isLeft = arith.cmpi slt, %index, %three : i64
+    cf.cond_br %isLeft, ^known, ^listed
+  ^known:
+    %next = arith.addi %index, %one : i64
+    %fitting = arith.addi %fit, %one : i64
+    %streamSlot = llvm.getelementptr %streams[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %stream = llvm.load %streamSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi sgt, %stream, %zero : i64
+    cf.cond_br %isOpen, ^compare(%zero : i64), ^stream(%next, %count, %fit : i64, i64, i64)
+  ^compare(%at: i64):
+    %isCompared = arith.cmpi sge, %at, %count : i64
+    cf.cond_br %isCompared, ^ask, ^same
+  ^same:
+    %keptSlot = llvm.getelementptr %handles[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %kept = llvm.load %keptSlot : !llvm.ptr -> i64
+    %isSame = arith.cmpi eq, %kept, %stream : i64
+    %after = arith.addi %at, %one : i64
+    cf.cond_br %isSame, ^stream(%next, %count, %fitting : i64, i64, i64), ^compare(%after : i64)
+  ^ask:
+    llvm.store %none, %flags : i32, !llvm.ptr
+    %handle = llvm.inttoptr %stream : i64 to !llvm.ptr
+    %asked = llvm.call @GetHandleInformation(%handle, %flags) : (!llvm.ptr, !llvm.ptr) -> i32
+    %answer = llvm.load %flags : !llvm.ptr -> i32
+    %inherited = arith.andi %answer, %inheritable : i32
+    %isInherited = arith.cmpi ne, %inherited, %none : i32
+    cf.cond_br %isInherited, ^add, ^stream(%next, %count, %fit : i64, i64, i64)
+  ^add:
+    %addedSlot = llvm.getelementptr %handles[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %stream, %addedSlot : i64, !llvm.ptr
+    %more = arith.addi %count, %one : i64
+    cf.br ^stream(%next, %more, %fitting : i64, i64, i64)
+  ^listed:
+    %two32 = arith.constant 2 : i32
+    %two = arith.constant 2 : i64
+    %eight = arith.constant 8 : i64
+    %sizeSlot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    llvm.store %zero, %sizeSlot : i64, !llvm.ptr
+    %measured = llvm.call @InitializeProcThreadAttributeList(%null, %two32, %none, %sizeSlot) : (!llvm.ptr, i32, i32, !llvm.ptr) -> i32
+    %size = llvm.load %sizeSlot : !llvm.ptr -> i64
+    %attributes = llvm.alloca %size x i8 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    %prepared = llvm.call @InitializeProcThreadAttributeList(%attributes, %two32, %none, %sizeSlot) : (!llvm.ptr, i32, i32, !llvm.ptr) -> i32
+    %jobs = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %childJob = func.call @strict_child_job_kept() : () -> i64
+    llvm.store %childJob, %jobs : i64, !llvm.ptr
+    %toolSlot = llvm.getelementptr %jobs[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %toolJob, %toolSlot : !llvm.ptr, !llvm.ptr
+    %hasTool = llvm.icmp "ne" %toolJob, %null : !llvm.ptr
+    %jobCount = arith.select %hasTool, %two, %one : i64
+    %jobBytes = arith.muli %jobCount, %eight : i64
+    %jobList = arith.constant 131085 : i64
+    %jobsSet = llvm.call @UpdateProcThreadAttribute(%attributes, %none, %jobList, %jobs, %jobBytes, %null, %null) : (!llvm.ptr, i32, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
+    %hasHandles = arith.cmpi sgt, %count, %zero : i64
+    cf.cond_br %hasHandles, ^pass, ^start
+  ^pass:
+    %handleBytes = arith.muli %count, %eight : i64
+    %handleList = arith.constant 131074 : i64
+    %handlesSet = llvm.call @UpdateProcThreadAttribute(%attributes, %none, %handleList, %handles, %handleBytes, %null, %null) : (!llvm.ptr, i32, i64, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
+    cf.br ^start
+  ^start:
+    %length = arith.constant 112 : i32
+    llvm.store %length, %startup : i32, !llvm.ptr
+    %listSlot = llvm.getelementptr %startup[104] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %attributes, %listSlot : !llvm.ptr, !llvm.ptr
+    // named when all three pass (STARTF_USESTDHANDLES), else Windows gives a console program copies of the ones it knows
+    %flagsSlot = llvm.getelementptr %startup[60] : (!llvm.ptr) -> !llvm.ptr, i8
+    %given = llvm.load %flagsSlot : !llvm.ptr -> i32
+    %useHandles = arith.constant 256 : i32
+    %isWhole = arith.cmpi eq, %fit, %three : i64
+    %startFlags = arith.select %isWhole, %useHandles, %given : i32
+    llvm.store %startFlags, %flagsSlot : i32, !llvm.ptr
+    %inherit = arith.extui %hasHandles : i1 to i32
+    %extended = arith.constant 524288 : i32
+    %started = llvm.call @CreateProcessA(%null, %command, %null, %null, %inherit, %extended, %null, %folder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    llvm.call @DeleteProcThreadAttributeList(%attributes) : (!llvm.ptr) -> ()
+    return %started : i32
   }
   func.func private @strict_process_start(%path: f64, %arguments: f64) -> f64 {
     %count = arith.constant 1 : i64
-    %startupSize = arith.constant 104 : i64
-    %startupLength = arith.constant 104 : i32
+    %startupSize = arith.constant 112 : i64
     %informationSize = arith.constant 24 : i64
     %codeSize = arith.constant 4 : i64
-    %inherit = arith.constant 1 : i32
     %noFlags = arith.constant 0 : i32
-    %suspended = arith.constant 4 : i32
     %infinite = arith.constant -1 : i32
     %quoteTextLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
     %quoteText = llvm.getelementptr %quoteTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1480,20 +1534,29 @@
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
-    %startupWords = arith.constant 13 : i64
+    %startupWords = arith.constant 14 : i64
     %startup = llvm.alloca %startupWords x i64 : (i64) -> !llvm.ptr
     %startupZero = arith.constant 0 : i32
     %startupCleared = llvm.call @memset(%startup, %startupZero, %startupSize) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    llvm.store %startupLength, %startup : i32, !llvm.ptr
+    %inputHandle = arith.constant -10 : i32
+    %outputHandle = arith.constant -11 : i32
+    %errorHandle = arith.constant -12 : i32
+    %input = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
+    %output = llvm.call @GetStdHandle(%outputHandle) : (i32) -> !llvm.ptr
+    %error = llvm.call @GetStdHandle(%errorHandle) : (i32) -> !llvm.ptr
+    %inputSlot = llvm.getelementptr %startup[80] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %input, %inputSlot : !llvm.ptr, !llvm.ptr
+    %outputSlot = llvm.getelementptr %startup[88] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %output, %outputSlot : !llvm.ptr, !llvm.ptr
+    %errorSlot = llvm.getelementptr %startup[96] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %error, %errorSlot : !llvm.ptr, !llvm.ptr
     %informationWords = arith.constant 3 : i64
     %information = llvm.alloca %informationWords x i64 : (i64) -> !llvm.ptr
     %commandText = func.call @strict_text_ptr(%command) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     func.call @strict_flush() : () -> ()
     %startFolder = func.call @strict_folder_pointer() : () -> !llvm.ptr
-    %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    %resumeNow = arith.constant true
-    func.call @strict_child_joined(%started, %information, %resumeNow) : (i32, !llvm.ptr, i1) -> ()
+    %started = func.call @strict_child_created(%commandText, %startFolder, %startup, %information, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     %failed = arith.cmpi eq, %started, %noFlags : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
@@ -1513,7 +1576,7 @@
     return %exitNumber : f64
   }
   // Process.Launched: a hidden child in its own process group that inherits no handles and is not waited for, outside
-  // the job of strict_child_joined (breakaway, again inside it when an outer job does not allow that)
+  // the job of strict_child_job (breakaway, again inside it when an outer job does not allow that)
   // ends the process of id (0 is none) and waits up to 5 s until it is gone
   func.func private @strict_process_ended(%number: i32) -> i1 {
     %none = arith.constant 0 : i32
@@ -1667,14 +1730,12 @@
   }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %count = arith.constant 1 : i64
-    %startupSize = arith.constant 104 : i64
-    %startupLength = arith.constant 104 : i32
+    %startupSize = arith.constant 112 : i64
     %useHandles = arith.constant 256 : i32
     %inputHandle = arith.constant -10 : i32
     %informationSize = arith.constant 24 : i64
     %inherit = arith.constant 1 : i32
     %noFlags = arith.constant 0 : i32
-    %suspended = arith.constant 4 : i32
     %quoteTextLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
     %quoteText = llvm.getelementptr %quoteTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %quote = func.call @strict_bits(%quoteText) : (!llvm.ptr) -> f64
@@ -1703,11 +1764,10 @@
     %always = arith.constant 2 : i32
     %output = func.call @strict_inherited_file(%outputName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
     %error = func.call @strict_inherited_file(%errorName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
-    %startupWords = arith.constant 13 : i64
+    %startupWords = arith.constant 14 : i64
     %startup = llvm.alloca %startupWords x i64 : (i64) -> !llvm.ptr
     %startupZero = arith.constant 0 : i32
     %startupCleared = llvm.call @memset(%startup, %startupZero, %startupSize) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    llvm.store %startupLength, %startup : i32, !llvm.ptr
     %flagsSlot = llvm.getelementptr %startup[60] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %useHandles, %flagsSlot : i32, !llvm.ptr
     %console = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
@@ -1726,10 +1786,11 @@
     %outputBits = llvm.ptrtoint %output : !llvm.ptr to i64
     %isUnopened = arith.cmpi eq, %outputBits, %unopened : i64
     %startedText = arith.select %isUnopened, %null, %commandText : !llvm.ptr
-    %started = llvm.call @CreateProcessA(%null, %startedText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    %keepSuspended = arith.constant false
-    func.call @strict_child_joined(%started, %information, %keepSuspended) : (i32, !llvm.ptr, i1) -> ()
-    %toolJob = func.call @strict_tool_job(%started, %information) : (i32, !llvm.ptr) -> !llvm.ptr
+    // a tool has its own job inside of the one of all children, a timeout ends the whole tree (cmd /c and what it
+    // started); breakaway stays allowed and the job does not kill on close, servers a tool starts keep running
+    %breakaway = arith.constant 2048 : i32
+    %toolJob = func.call @strict_job_made(%breakaway) : (i32) -> !llvm.ptr
+    %started = func.call @strict_child_created(%startedText, %startFolder, %startup, %information, %toolJob) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     func.call @strict_tool_environment(%toolShare, %null) : (i64, !llvm.ptr) -> ()
     %closedOutput = llvm.call @CloseHandle(%output) : (!llvm.ptr) -> i32
     %closedError = llvm.call @CloseHandle(%error) : (!llvm.ptr) -> i32
@@ -1743,6 +1804,7 @@
     %failed = arith.cmpi eq, %started, %noFlags : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
+    %unusedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
     %unusedOutput = func.call @strict_removed_file(%outputPath) : (f64) -> f64
     %unusedError = func.call @strict_removed_file(%errorPath) : (f64) -> f64
     %startCode = arith.constant 1.0 : f64

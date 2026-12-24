@@ -1,0 +1,41 @@
+has logger
+constant seconds = 240
+constant source = "Compiler/Checks/Leaks/Passing.strict"
+constant expected = "tool 0 passed 0 passedstart 0"
+constant Tools = Toolchain(Platform.Current, ".")
+constant windows = (
+	"#ifdef _WIN32",
+	"#include <windows.h>",
+	"static int own(HANDLE h){return h==GetStdHandle(-10)||h==GetStdHandle(-11)||h==GetStdHandle(-12);}",
+	"static int count(void){DWORD f;int n=0;for(size_t i=4;i<8192;i+=4){HANDLE h=(HANDLE)i;",
+	"f=0;if(GetHandleInformation(h,&f)&&(f&1)&&!own(h))n++;}return n;}"
+)
+constant others = (
+	"#else",
+	"#include <fcntl.h>",
+	"static int count(void){int n=0;for(int i=3;i<1024;i++)if(fcntl(i,F_GETFD)!=-1)n++;return n;}",
+	"#endif"
+)
+constant main = ("#include <stdio.h>", "int main(void){int n=count();printf(\"%d passed\",n);return n;}")
+Run Number
+	folder = "obj/output/PassedCheck" + 1000000.Random.Floor
+	Directory.Create(folder)
+	child = TypeSource.Absolute(Tools.Executable(folder + "/child"))
+	File(folder + "/child.c").Write(windows + others + main)
+	made = Process.RunTool(CheckAudit.Clang, "\"" + folder + "/child.c\" -o \"" + child + "\"", seconds)
+	found = made.exitCode is 0 then Compare(child) else "ChildNotBuilt: " + made.error
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckPassed: a child gets its input, output and errors and no other handle or port")
+	0
+Compare(child Text) Text slow
+	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source, seconds)
+	if built.exitCode is not 0
+		return "NotBuilt " + source + ": " + built.Output + built.error
+	ran = Process.RunTool(Tools.Executable(NativeBuild.Output(source, true)), "\"" + child + "\"", seconds)
+	Differ(Text.Combine(Process.SplitLines(ran.Output + ran.error), " "))
+Differ(printed Text) Text
+	CheckPassed.Differ(expected) is ""
+	CheckPassed.Differ("tool 1 passed 1 passedstart 1").StartsWith("HandlesPassedToAChild: tool 1 passed")
+	printed is expected then "" else "HandlesPassedToAChild: " + printed
