@@ -39,6 +39,22 @@ Large features, difficult or long work and far fetched things, kept here until s
 - FormulaBatch (Math, Ben's batch evaluation) next steps: Grown loops (the total is a list there, FormulaRun only carries a number; Ben's Grown appends 0 when the body fails, to be settled with Ben before parity) and the GPU kernel (needs an evaluator without recursion and with flat list storage)
 - A memory limit for each process of `RunToolBatch` (2026-12-19, from Ben, whose guard ends a program over 4 GB): `ToolOptions.free` ends the tool started last when less memory is free than asked for, not the one that takes the most. Proposal: `ToolOptions.most`, on Windows `JOB_OBJECT_LIMIT_PROCESS_MEMORY` of the job each tool already has, on Linux `RLIMIT_AS` in the child; such a tool then stops with its own OutOfMemory error, which names its Strict methods
 
+## Edited builds without the module as one text
+Idea of 2026-12-24 from the work on edit speed, measured with a body edit in Arena Wars (1.65 s in all). Function bodies are already found in memory, but five steps still take the whole module as one text: keys of the call graph 0.08 s, safety 0.07, helpers and globals 0.06, GPU preparation 0.08, runtime text with its stamp and parts 0.17. That is about 0.45 s of an edit.
+- Carry the module as parts from emission to clang, so that only the part that owns the changed function is laid out, stamped and compared again. It is a new design across `EmitModule`, `NativeBuild`, `LinkStamp` and `MlirParts`, not one step.
+- A new function, a new call or a changed signature changes the layout of all parts and must take the full way of today.
+- Tests: each kind of edit (body, constant, new method, dependency, member, signature) compared with a `STRICT_FRESH` build function by function, two edits within one second, a build broken off, one method renamed with the same count.
+
+## Strict on small chips
+Wishes of 2026-12-24 from the Luke robot arm, the most useful first. Its `Kinematics.Solve`, `Kinematics.Forward` and `Planner.After` run unchanged on riscv32 without an operating system (ESP32-P4, tested in QEMU with 1863 rows, 1220 of 1227 results bit equal to the PC, the rest within 4 steps of a double, not on a board yet). The way there was the bitcode of the web build, a script that cuts out the entries and 120 lines of C.
+- Methods as a library: `strict build ArmPlan.strict library Solve Plan` writes a static archive with only what these need, without main and console. The closure is 878 functions and values today, 207 after 32 runtime functions are cut by hand.
+- Target riscv32 (ilp32f, no operating system) as an archive. The firmware is linked by its own tools, so no linker is needed.
+- Memory from the caller, free between the rounds of a loop, too little is an error. One Solve needs 640 bytes, a trajectory with 64 points 194 KB, because nothing is free before the call ends.
+- Stable names and a C header that says how a list, a type and an error look. The exported name is `ArmPlan_Plan_5` today and changes with the signature.
+- No traces and no accounting of test time in a release library, both pull in clock, console and text.
+- Constants without 64 bit atomics and thread memory when there is one task, riscv32 calls a library for each of them.
+- Single precision as a choice: the chip calculates `float` in hardware, 84 % of the instructions of a Solve are doubles in software.
+
 ## Waiting for the GPU
 - `Compiler/Checks/CheckGpuMemory.strict` and `CheckGpuResidency.strict` run once: `RunBuilt` and `BuiltAndRan` take fewer parameters (097842ad), only checked and compiled since.
 - A program whose `.ptx` index names files in a missing `ptx/sm_80` folder must stop with the missing line (fixed f820658b, never run on the GPU): copy exe, `.ptx` and `.runtime.ptx` alone into an empty folder and start it there.
