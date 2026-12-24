@@ -121,7 +121,7 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 		return false
 	changed = reason.Substring(changedPrefix.Length)
 	if changed.IndexOf(morePrefix) >= 0 or (
-		changed.EndsWith(".strict") is false or File(changed).Exists is false
+		changed.EndsWith(RunnerText.StrictExtension) is false or File(changed).Exists is false
 	)
 		return false
 	isListed = changed is in files or FileCompiler.Normalize(changed) is in files
@@ -145,6 +145,31 @@ UpdateInput(lines Texts, changed Text) Texts
 		found = found or path is changed
 		result.Add(path is changed then cache.Value(path) else lines(value * 2 + 1))
 	found then result else List(Text)
+FindChanged(files = List(Text)) Texts native
+	constant both = (samplePath, sampleDep)
+	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).FindChanged(both).Length is 0
+	CacheReason(sampleCache).FindChanged(both + numberStrict) is (numberStrict)
+	File(sampleDep).Write("Dep Number\n\t3") is not Error and CacheReason(sampleCache).FindChanged(both) is (sampleDep)
+	CacheReason(sampleCache).FindChanged is (sampleDep)
+	if File(cache.CacheFile).Exists is false
+		return FindUncommitted(files)
+	lines = File(cache.CacheFile).ReadLines
+	mutable stored = Dictionary(Text, Text)
+	for Range(0, ((lines.Length - 1) / 2).Floor)
+		stored(lines(value * 2 + 1)) = lines(value * 2 + 2)
+	for files.Length > 0 then files else lines
+		isSource = value.EndsWith(RunnerText.StrictExtension) and value.IndexOf("\t") < 0
+		if isSource and (value is not in stored or stored(value) is not cache.Value(value))
+			value
+FindUncommitted(files Texts, isRepo = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts
+	CacheReason.FindUncommitted((samplePath, sampleDep), false) is (samplePath, sampleDep)
+	CacheReason.FindUncommitted((samplePath, sampleDep), true).Length is 0
+	if isRepo is false
+		return files
+	dirty = SiblingIssues(".", List(Text)).DirtySources
+	for files
+		if (value.StartsWith("./") then value.Substring(2) else value) is in dirty
+			value
 HasMissingFile(files Texts) Boolean
 	CacheReason(sampleCache).HasMissingFile(List(Text) + (sampleFolder + "/Missing.strict"))
 	for files

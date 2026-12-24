@@ -21,6 +21,8 @@ constant linux = "linux"
 constant fast = "fast"
 constant releaseRefused = "ReleaseRefused"
 constant selfBuild = "Strict.strict"
+constant building = "build"
+constant unbuilt = "obj/output/Unbuilt.strict"
 constant refusedApp = "obj/output/Refused/App.strict"
 constant windows = "windows"
 constant macos = "macos"
@@ -57,7 +59,7 @@ Report(code Number, started Number, problem Text) Number
 		Phases.Report("Build FAILED (" + code + ")", started)
 	code
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number
-	if command is "build"
+	if command is building
 		return Check(rest, sources, emission)
 	request = TestRequest(rest)
 	if request.Message is not ""
@@ -69,7 +71,7 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
-	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
+	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0)) and IsTested(rest)
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false and gate.code is not 0
 		return gate.code
@@ -95,6 +97,10 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	cached = verified.code is 0 then builder.cached else cached
 	delivered = verified.code is 0 then builder.delivered.Replace(runningTests.target, runningTests.exe) else delivered
 	verified.code
+IsTested(rest Texts) Boolean
+	NativeCompiler.IsTested(List(Text) + "Compiler/Strict.strict")
+	File(unbuilt).Write("Run\n\t1") is not Error and NativeCompiler.IsTested((unbuilt, "."))
+	Path(rest(0)).FileName.text is selfBuild or CacheReason(NativeCache(building, rest)).FindChanged.Length is 0
 RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 	if isClean
 		return Answer.Empty
@@ -226,7 +232,7 @@ Executable(root Text, current Text) Text
 	isStrict = Path(current.Replace("\\", "/")).FileName.text.StartsWith("strict")
 	isStrict then current else root + "/strict" + Toolchain(Platform.Current, root).Extension
 Arguments(command Text, rest Texts) Text
-	NativeCompiler.Arguments("build", ("a b.strict", ".")) is "build \"a b.strict\" \".\""
+	NativeCompiler.Arguments(building, ("a b.strict", ".")) is "build \"a b.strict\" \".\""
 	mutable text = command
 	for rest
 		text = text + " \"" + value + "\""

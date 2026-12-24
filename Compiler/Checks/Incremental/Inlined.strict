@@ -1,4 +1,6 @@
 constant Restart = "=restart"
+constant Commit = "=commit"
+constant git = "git"
 constant inner = "Value(number Number) Number\n\tnumber + 1"
 constant middle = "Value(number Number) Number\n\tInner.Value(number) * 2"
 constant grown = " + number * 3".Repeat(120)
@@ -75,3 +77,21 @@ constant Traited = (
 	),
 	("4\n6", "Main.strict", shapes + drawn)
 )
+constant dep = "Twice(number Number) Number\n\tDep.Twice(2) is 4\n\tnumber * 2"
+constant lostTest = "!Dep.Twice(2) is 4"
+constant Lost = (
+	("8", "Dep.strict", dep, main, "has logger\nRun\n\tlogger.Log(Dep.Twice(4))"),
+	(lostTest, Restart, "", "Dep.strict", dep.Replace("number * 2", "number * 3")),
+	(lostTest, Restart, ""),
+	("8", Restart, "", "Dep.strict", dep, Commit, "init"),
+	(lostTest, "Dep.strict", dep.Replace("number * 2", "number * 3"), Commit, ""),
+	(lostTest, Restart, ""),
+	("8", "Dep.strict", dep, Commit, "")
+)
+Save(folder Text, first Text) slow
+	asked = "-C \"" + folder + "\" -c user.name=check -c user.email=check@localhost -c core.autocrlf=false "
+	if first is not ""
+		File(folder + "/.gitignore").Write("obj/\n*.exe\n*.pdb\n")
+		ignore(Process.RunTool(git, asked + first + " -q"))
+	ignore(Process.RunTool(git, asked + "add -A"))
+	ignore(Process.RunTool(git, asked + "commit -q -m saved"))

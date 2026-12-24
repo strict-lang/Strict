@@ -135,7 +135,7 @@ constant Hashes = (
 )
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
-	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited,
+	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited, Inlined.Lost,
 	Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
 	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Linked.NewType, Linked.NewGeneric, Linked.DropUse,
 	Linked.InlinedConst, Linked.SlowBody, Linked.ConstVal, Linked.ConstList, Linked.ConstType, Linked.ConstCond,
@@ -146,7 +146,7 @@ constant Scenarios = (
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Traited",
+	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost",
 	"Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
@@ -197,6 +197,8 @@ Cache(work Text, key Text, content Text) slow
 	if key is Stopped.Damage
 		for Directory.Files(work + "/" + content, "*")
 			File(value).Write("broken")
+	else if key is Inlined.Commit
+		Inlined.Save(work, content)
 	else
 		Directory.Change(work)
 		Process.ChangeVariable(serverVar, "0")
@@ -224,7 +226,7 @@ Apply(work Text, step Texts) slow
 	for Range(0, (step.Length - 1) / 2)
 		if step(1 + 2 * value) is Inlined.Restart
 			StopServers
-		else if step(1 + 2 * value) is Stopped.Interrupt or step(1 + 2 * value) is Stopped.Damage
+		else if step(1 + 2 * value) is in (Stopped.Interrupt, Stopped.Damage, Inlined.Commit)
 			Cache(work, step(1 + 2 * value), step(2 + 2 * value))
 		else if step(1 + 2 * value).StartsWith("=")
 			Process.ChangeVariable(step(1 + 2 * value).Substring(1), step(2 + 2 * value))
@@ -320,5 +322,5 @@ Copy(source Text, target Text) slow
 		File(target + "/" + Path(value.Replace("\\", "/")).FileName.text).Write(File(value).ReadBytes)
 	for Directory.Directories(source)
 		name = Path(value.Replace("\\", "/")).FileName.text
-		if name is not "obj"
+		if name is not in ("obj", ".git")
 			Copy(value, target + "/" + name)
