@@ -12,14 +12,14 @@ Unescaped Text
 	Escaped.Unescaped.Bytes is (97, 34, 98, 65, 195, 169, 240, 159, 152, 128, 10)
 	if raw.IndexOf("\\") < 0
 		return raw
-	mutable result = ""
+	mutable parts = List(Mutable(Text))
 	mutable at = 0
 	for as long as at < raw.Length
 		slash = raw.IndexOf("\\", at)
-		stop = slash < 0 then raw.Length else slash
-		result = result + raw.Substring(at, stop - at) + (slash < 0 then "" else Escape(slash + 1))
+		parts.Add(raw.Substring(at, (slash < 0 then raw.Length else slash) - at))
+		parts.Add(slash < 0 then "" else Escape(slash + 1))
 		at = slash < 0 then raw.Length else slash + Step(slash + 1)
-	result
+	Text.Combine(parts, "")
 Step(position Number) Number
 	Escaped.Step(2) is 2
 	Escaped.Step(5) is 6
