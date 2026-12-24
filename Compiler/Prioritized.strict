@@ -17,5 +17,6 @@ HasLowered Boolean slow
 		return true
 	false
 Restore(wasLowered Boolean) slow
+	HostedProcess.Undo
 	if wasLowered
 		ignore(Process.Lower(false))

@@ -53,6 +53,9 @@ constant lower = "Lower"
 constant runToolBatch = "RunToolBatch"
 constant start = "Start"
 constant loggerText = "Logger"
+constant undoing = "STRICT_UNDOING"
+constant kept = "STRICT_PROBE_KEPT"
+constant separating = "\n\t"
 Seconds Number
 	HostedProcess(Running).Seconds is Process.ToolSeconds
 	Process.RunTool("strict", "-c \"Process.Wait(3)\"", 0.3).exitCode is Process.TimedOutExitCode
@@ -156,10 +159,23 @@ Paused VmValue
 	if call.MethodName is wait
 		Process.Wait(call.Arguments.First.number)
 	if call.MethodName is changeVariable
-		Process.ChangeVariable(call.Arguments.First.text, call.Arguments(1).text)
+		Change(call.Arguments.First.text, call.Arguments(1).text)
 	if call.MethodName is lower
 		Process.Lower(call.Arguments.First.IsTrue)
 	VmValue.None
+Change(name Text, setting Text) slow
+	changed = Process.Variable(undoing)
+	if changed.IndexOf(separating + name + "=") < 0
+		Process.ChangeVariable(undoing, changed + separating + name + "=" + Process.Variable(name))
+	Process.ChangeVariable(name, setting)
+Undo slow
+	HostedProcess.Change(kept, "on") is not Error and HostedProcess.Change(kept, "off") is not Error
+	Process.Variable(kept) is "off" and HostedProcess.Undo is not Error and Process.Variable(kept) is ""
+	for Process.Variable(undoing).Split(separating)
+		at = value.IndexOf("=")
+		if at > 0
+			Process.ChangeVariable(value.Substring(0, at), value.Substring(at + 1))
+	Process.ChangeVariable(undoing, "")
 Texted Text
 	HostedProcess(Hosted.SystemCall).Texted is in ("Windows", "Linux", "MacOS", "Unknown")
 	if call.MethodName is "Variable"
