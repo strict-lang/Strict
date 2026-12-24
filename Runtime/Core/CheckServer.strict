@@ -30,6 +30,7 @@ Run Number
 	CheckRenamed
 	CheckRun
 	CheckNamesakes
+	CheckStop.CheckAll
 	Directory.Delete(Folder)
 	logger.Log("A served test sees every changed source, its stored verdict too")
 	0

@@ -1,0 +1,41 @@
+constant Folder = "obj/TestStop"
+constant answered = Folder + "/answered.txt"
+constant ready = Folder + "/ready.txt"
+constant slotName = "STRICT_SLOT"
+constant serverName = "STRICT_SERVER"
+constant readySeconds = 20
+constant pause = 0.05
+constant waiting = (
+	"Run",
+	"\tfake = ServerFamily(Resident.Variables).Server(Path(Process.Current.executable).PathOnly.text, 0)",
+	"\tserver = fake.Opened",
+	"\tFile(\"" + ready + "\").Write(\"ready\")",
+	"\tignore(fake.Accept(server, ServerFamily.Identify(Resident.OwnExecutable)))",
+	"\tProcess.Wait(0.5)",
+	"\tFile(\"" + answered + "\").Write(\"answered\")",
+	"\tfake.Close(server)"
+)
+CheckAll slow
+	Directory.Delete(Folder)
+	Directory.Create(Folder)
+	File(Folder + "/Waiting.strict").Write(waiting)
+	given = Process.Variable(slotName)
+	served = Process.Variable(serverName)
+	Process.ChangeVariable(slotName, "stopcheck")
+	Process.ChangeVariable(serverName, "0")
+	ignore(Process(CheckTests.Tool).Launch("run " + Folder + "/Waiting.strict"))
+	isReady = IsWritten(ready)
+	stopped = Process.RunTool(CheckTests.Tool, "stop", CheckTests.ToolSeconds)
+	Process.ChangeVariable(slotName, given)
+	Process.ChangeVariable(serverName, served)
+	if isReady is false
+		return Error("StopCheckServerNotReady")
+	if File(answered).Exists is false
+		return Error("StopEndedAnsweringServer: " + stopped.Output + stopped.error)
+IsWritten(path Text) Boolean slow
+	deadline = Process.Elapsed + readySeconds
+	for as long as Process.Elapsed < deadline
+		if File(path).Exists
+			return true
+		Process.Wait(pause)
+	false

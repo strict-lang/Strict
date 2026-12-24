@@ -1,0 +1,10 @@
+has port Number
+constant pause = 0.02
+IsLasting(seconds Number) Boolean slow
+	PortWatch(0).IsLasting(1) is false and PortWatch(1).IsLasting(0)
+	deadline = Process.Elapsed + seconds
+	for as long as Process.Elapsed < deadline
+		if Forwarding.Sample.IsDead(port)
+			return false
+		Process.Wait(pause)
+	true

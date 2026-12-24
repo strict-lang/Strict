@@ -131,8 +131,8 @@ Unserve(server Resident) slow
 	isIdle = File(server.Freed).Rename(claimed) is not Error and File(claimed).Exists
 	ServerStart(server).Drop
 	ignore(File(claimed).Delete)
-	id = isIdle and port > 0 and lines.Length > 1 and IsDead(port) is false then lines(1) to Number else 0
-	if id > 0
+	id = isIdle and port > 0 and lines.Length > 1 then lines(1) to Number else 0
+	if id > 0 and PortWatch(port).IsLasting(Resident.WakeSeconds)
 		ignore(Process.Stop(id))
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false and Sample.IsForwarded(("build", "full")) is false
