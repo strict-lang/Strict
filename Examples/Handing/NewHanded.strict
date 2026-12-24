@@ -1,0 +1,10 @@
+has word Text
+has Handing
+Pass(note HandedNote) HandedNote slow
+	HandedNote(note.text + word, note.amount)
+Choose(first HandedNote, second HandedNote, isFirst Boolean) HandedNote slow
+	isFirst then HandedNote(second.text + word) else first
+Pick(notes HandedNotes, at Number) HandedNote slow
+	HandedNote(notes(at).text + word)
+Twice(note HandedNote) HandedNote slow
+	Pass(HandedNote(note, amount = 9))

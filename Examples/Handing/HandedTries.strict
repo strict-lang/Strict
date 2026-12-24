@@ -1,0 +1,25 @@
+has handing Handing
+Decide(word Text) Handing slow
+	HandedTries(Decide("")).Waste(2) is "waste11"
+	word is "" then SameHanded else NewHanded(word)
+Given(count Number) Text slow
+	HandedTries(Decide("")).Given(3) is "a33waste22b33waste22"
+	HandedTries(Decide("!")).Given(3) is "a3!3waste22b3!!9waste22"
+	first = handing.Pass(HandedNote("a" + count, count))
+	second = handing.Twice(handing.Pass(HandedNote("b" + count, count)))
+	wasted = Waste(count)
+	first.Label + wasted + second.Label + wasted
+Select(count Number) Text slow
+	HandedTries(Decide("")).Select(3) is "c33waste22f33waste22"
+	HandedTries(Decide("!")).Select(3) is "d3!0waste22f3!0waste22"
+	HandedTries(Decide("")).Select(1) is "d11waste00e10waste00"
+	first = handing.Choose(HandedNote("c" + count, count), HandedNote("d" + count, count), count > 1)
+	second = handing.Pick((HandedNote("e" + count, 0), HandedNote("f" + count, count)), count > 1 then 1 else 0)
+	wasted = Waste(count)
+	first.Label + wasted + second.Label + wasted
+Waste(count Number) Text slow
+	HandedTries(Decide("")).Waste(3) is "waste22"
+	mutable wasted = List(HandedNote)
+	for count
+		wasted.Add(HandedNote("waste" + index, index))
+	wasted.Last.Label

@@ -44,6 +44,18 @@ constant selfing = Carried(
 	)
 )
 constant conditional = "conditional"
+constant passed = MethodEntry(Same, Name = "Passed", instructions = List(InstructionEntry))
+constant Passer = TypeEntry("Strict/Passer", List(MemberEntry), List(MethodEntry) + passed)
+constant Giver = TypeEntry(
+	"Strict/Giver",
+	List(MemberEntry) + MemberEntry("passer", "Strict/Passer", List(InstructionEntry), false),
+	List(MethodEntry) + MethodEntry(Same, Name = "Passed")
+)
+constant Maker = TypeEntry(Giver, Name = "Strict/Maker", methods = List(MethodEntry) + MethodEntry(passed, instructions = Making + InstructionEntry.Return(2)))
+constant Losing = TypeEntry(Giver, Name = "Strict/Losing", members = Giver.members + Holder.members, methods = List(MethodEntry) + MethodEntry(Stale, Name = "Passed"))
+constant passing = InstructionEntry(Calling, texts = ("Strict/Passer", "Passed", "Strict/Outer", "outer"))
+constant Dispatching = EmitFunction(Types + Passer + Giver + Maker, Holder, MethodEntry("Run", List(MemberEntry), "None", (Made + passing + Stored) + Ended))
+constant straying = Carried(EmitFunction(Dispatching, types = Dispatching.types + Losing))
 IsCarried(name Text) Boolean
 	Carrying.IsCarried("kept") and leaking.IsCarried("kept") is false and Copied.IsCarried("kept") is false
 	Branching.IsCarried("kept") and Branching.IsCarried("conditional0") is false
@@ -128,11 +140,16 @@ IsHeld(local Text, allowed Texts, depth Number) Boolean
 IsKeepingCall(at Number, allowed Texts, depth Number) Boolean
 	Carrying.IsKeepingCall(5, Kept, 0) and leaking.IsKeepingCall(5, Kept, 0) is false
 	Carrying.IsKeepingCall(2, Kept, 0) is false
-	callees = CalleeGraph(function.types).Call(function, at)
+	Carried(Dispatching).IsKeepingCall(5, Kept, 0) and straying.IsKeepingCall(5, Kept, 0) is false
+	callees = CalleeGraph(function.types).Bodies(function, at)
 	if callees.Length is 0 or depth > 6
 		return false
-	callee = Carried(callees.First, false)
-	callee.IsPassing(value, at, allowed, depth) and callee.IsReturning(Carry(callee.function).Typed, depth)
+	for callees
+		callee = Carried(value, false)
+		isPassing = callee.IsPassing(outer, at, allowed, depth)
+		if (isPassing and callee.IsReturning(Carry(value).Typed, depth)) is false
+			return false
+	true
 IsPassing(caller Carried, at Number, allowed Texts, depth Number) Boolean
 	Returning.IsPassing(Carrying, 5, Kept, 0)
 	Returning.IsPassing(Carrying, 5, Kept, 7) is false

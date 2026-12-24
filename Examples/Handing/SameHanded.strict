@@ -1,0 +1,9 @@
+has Handing
+Pass(note HandedNote) HandedNote slow
+	note
+Choose(first HandedNote, second HandedNote, isFirst Boolean) HandedNote slow
+	isFirst then first else second
+Pick(notes HandedNotes, at Number) HandedNote slow
+	notes(at)
+Twice(note HandedNote) HandedNote slow
+	Pass(Pass(note))

@@ -2,7 +2,7 @@ has function EmitFunction
 constant Scalars = ("Number", "Boolean", "None", "Text")
 constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
 IsCall(at Number, depth Number) Boolean
-	BodyWiring.FreshChecked.IsCall(3, 0) is false
+	BodyWiring.FreshChecked.IsCall(3, 0) is false and FreshSlots(Carried.Dispatching).IsCall(5, 0) is false
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
 	if entry.texts(1) is "from"
@@ -10,8 +10,11 @@ IsCall(at Number, depth Number) Boolean
 		return Layout(function).IsStruct(entry.texts(0)) or isBuilt
 	if Helpers(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in Helpers.Destining
 		return true
-	callees = CalleeGraph(function.types).Call(function, at)
-	depth < 4 and callees.Length > 0 and FreshSlots(callees.First).IsMethod(depth + 1, IsOwn(at, depth))
+	callees = CalleeGraph(function.types).Bodies(function, at)
+	for callees
+		if depth >= 4 or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
+			return false
+	callees.Length > 0
 IsOwn(at Number, depth Number) Boolean
 	BodyWiring.FreshChecked.IsOwn(3, 0)
 	FreshSlots(Ownership.RebuiltFunction).IsCall(2, 0)

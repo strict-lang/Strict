@@ -41,6 +41,12 @@ Call(function EmitFunction, position Number) List(EmitFunction)
 	called = EmitFunction(types, owner, callee, typeIndex = function.typeIndex)
 	none = List(EmitFunction)
 	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
+Bodies(function EmitFunction, position Number) List(EmitFunction)
+	CalleeGraph(Itemed.types).Bodies(Itemed, 2).Length is 1 and CalleeGraph(Itemed.types).Bodies(Itemed, 0).Length is 0
+	CalleeGraph(Carried.Dispatching.types).Bodies(Carried.Dispatching, 5).Length is 2
+	CalleeGraph(Carried.Dispatching.types).Call(Carried.Dispatching, 5).Length is 3
+	callees = Call(function, position)
+	callees.Length > 1 then callees.Slice(1, callees.Length - 1) else callees
 IsBodiless(function EmitFunction, position Number) Boolean
 	CalleeGraph(Shown.types).IsBodiless(Shown, 2) and CalleeGraph(Itemed.types).IsBodiless(Itemed, 2) is false
 	CalleeGraph(Itemed.types).IsBodiless(Itemed, 1) is false

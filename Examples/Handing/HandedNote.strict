@@ -1,0 +1,5 @@
+has text
+has amount = 0
+Label Text
+	HandedNote("a").Label is "a0"
+	text + amount
