@@ -22,6 +22,9 @@ constant Static = BareCalls(
 	)
 )
 constant loggerType = "Logger"
+constant Unfit = BareCalls(TypeInference(Composition.Limited, (None, None)))
+constant valued = (NodeKind.Declaration, NodeKind.Reassignment, NodeKind.Return)
+constant fillHint = " has no default, write "
 constant Based = BareCalls(
 	TypeInference(
 		KnownTypes(
@@ -164,6 +167,21 @@ Refuse(call Node, scope Scope, current Scope) Text
 	isReading = inference.types.ParameterScope(type).TypeOf(call.text + " needs") is not ""
 	isUnset = isReading and ConstantCalls(inference).HasDefaults(type) is false
 	isUnset then needsInstance + type + "." + call.text + staticHint else ""
+Fill(node Node, scope Scope, current Scope) Text
+	Unfit.Fill(FileCheck.Parse("Row"), None, Owning) is "MemberNeedsInstance: Row.cells" + fillHint + "Row(...)"
+	Unfit.Fill(FileCheck.Parse("true then Row else Row"), None, Owning) is not ""
+	Unfit.Fill(FileCheck.Parse("Row"), Scope("Row", "Number"), Owning) is ""
+	Unfit.Fill(FileCheck.Parse("Row(1)"), None, Owning) is "" and Unfit.Fill(FileCheck.Parse("true"), None, Owning) is ""
+	isHolder = node.text is in (Keyword.Then, Keyword.Else) or node.Kind is in valued
+	for isHolder then node.children else List(Node)
+		if Fill(value, scope, current) is not ""
+			return Fill(value, scope, current)
+	isType = node.Kind is in (NodeKind.Identifier, NodeKind.Type) and inference.types.IsKnown(node.text)
+	isNamed = scope.TypeOf(node.text) is not "" or current.TypeOf(node.text) is not ""
+	if isType is false or isNamed or inference.ConstantOf(current.owner, node.text) is not ""
+		return ""
+	unfilled = Composition(inference.types).FindUnset(node.text)
+	unfilled is "" then "" else needsInstance + unfilled + fillHint + node.text + "(...)"
 Share(names Texts, others Texts) Texts
 	BareCalls.Share(("a", "b"), ("b", "c")) is ("b")
 	for names

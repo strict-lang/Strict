@@ -1,6 +1,8 @@
 has types KnownTypes
 constant Counted = KnownTypes(("Box", "Count"), (Scope(List(Text) + "Count", List(Text) + "Count"), KnownTypes.CountMembers), (KnownTypes.NoMembers, KnownTypes.CountMethods), KnownTypes.NoMemberPair)
 constant shadowing = KnownTypes(Counted.names, Counted.members, (Scope(List(Text) + "Twice", List(Text) + "Number"), KnownTypes.CountMethods), KnownTypes.NoMemberPair)
+constant Limited = KnownTypes(("Row", "Box"), (Scope("cells", "Numbers"), Scope("row", "Row")), KnownTypes.NoMemberPair, (Scope(TypeShape.Constrained, "3"), KnownTypes.NoMembers))
+constant Filled = KnownTypes(Limited, parameters = (Scope((TypeShape.Constrained, "cells default"), ("3", "cells")), KnownTypes.NoMembers))
 constant Listed = KnownTypes(("Box", "List"), (Scope(List(Text) + "counts", List(Text) + "Counts"), KnownTypes.Lengths(0)), (KnownTypes.NoMembers, Scope(List(Text) + "First", List(Text) + "Generic")), KnownTypes.NoMemberPair)
 Compose(typeName Text) Scope
 	Composition(Counted).Compose("Box").TypeOf("Twice") is "Count"
@@ -27,3 +29,18 @@ IsComposite(type Text) Boolean
 	Composition(Counted).IsComposite("Count") and Composition(Listed).IsComposite("Counts") is false
 	Composition(KnownTypes.Measured).IsComposite("Length") is false
 	types.IsKnown(type) and types.MembersOf(type).names.Length > 0
+FindUnset(typeName Text, depth = 3) Text
+	Composition(Limited).FindUnset("Row") is "Row.cells" and Composition(Limited).FindUnset("Box") is "Row.cells"
+	Composition(Filled).FindUnset("Row") is "" and Composition(Filled).FindUnset("Box") is ""
+	Composition(Limited).FindUnset("Box", 0) is "" and Composition(Counted).FindUnset("Box") is ""
+	members = types.MembersOf(typeName)
+	given = types.ParameterScope(typeName)
+	isFlat = given.TypeOf(TypeShape.Constrained) is not in ("", "true")
+	for members.names
+		isSet = given.TypeOf(value + " default") is not ""
+		if isSet is false and isFlat
+			return typeName + "." + value
+		inner = isSet or depth is 0 then "" else FindUnset(members.types(index), depth - 1)
+		if inner is not ""
+			return inner
+	""

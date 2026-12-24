@@ -54,4 +54,3 @@
 - `texts.Count(x)` and `(texts - x).Length` of a List(Number or Text) are refused by the build (UnresolvedLink Any.Count, Any.Length), the VM runs both.
 - A method that calls itself 20000 times deep outside a tail call, or two methods calling each other 30000 times, is StackOverflow on the VM and right natively (obj/review-1224-vmnative/r1/RunCase.strict cases 0 and 1).
 - `strict build LukeControl/LukeControl.strict web edit` refuses a right page with WebImportsMissing, the full web build works. Cause and a failing test: LukeRobotArm/obj/sim/strict-web-edit.md (40fe89ed, 2026-12-24).
-- `mutable result = Matrix` (a flat type of a list without arguments) stops the native build with IndexOutOfRange in FlatSlots.Construct, line 141; the VM runs it.
