@@ -1,0 +1,19 @@
+has cents Number
+has currency = "EUR"
+has rate = 3
+constant bills = (OwnSums(300), OwnSums(100), OwnSums(200))
++(other) OwnSums
+	(OwnSums(300) + OwnSums(100)).cents is 400
+	OwnSums(cents + other.cents, currency, rate + other.rate)
+to Text
+	OwnSums(5) to Text is "5 EUR 3"
+	cents + " " + currency + " " + rate
+Total(wallets List(OwnSums)) OwnSums
+	OwnSums.Total(bills) to Text is "600 EUR 9"
+	OwnSums.Total(List(OwnSums)) to Text is "0 EUR 0"
+	for wallets
+		value
+Write(wallets List(OwnSums)) Text
+	OwnSums.Write(bills) is "600 EUR 9"
+	OwnSums.Write(List(OwnSums)) is "0 EUR 0"
+	"" + wallets.Sum
