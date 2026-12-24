@@ -4,6 +4,7 @@ constant entries = (2, 18, 2, 1, 101, 2, 103, 111, 0, 129, 1, 1, 101, 4, 115, 11
 constant Small = WasmImports(header + entries)
 constant idLimit = 128
 constant importSection = 2
+constant exportMark = "/** @export */"
 constant placed = "obj/output/WasmPlaced"
 constant isWritten = File(placed + ".wasm").Write(Small.bytes) is not Error and File(placed + ".js").Write("a={go:b}") is not Error
 Prove(base Text) slow
@@ -25,10 +26,15 @@ IsProvided(name Text, script Text) Boolean
 	WasmImports.IsProvided("go", "\"go\":1") and WasmImports.IsProvided("go", "a={logo,b}") is false
 	WasmImports.IsProvided("go", "a={go,b}") and WasmImports.IsProvided("go", "a(1,go,2);a={b:c,go,$d:e}")
 	WasmImports.IsProvided("go", "_go:1") is false and WasmImports.IsProvided("go", "go:1") is false
+	WasmImports.IsProvided("go", "a={\n  /** @export */ b: c,\n  /** @export */ go,\n  /** @export */ d\n}")
 	for (" ", "\n", "\t", ",", "{", "\"")
 		if (value + name + (value is "\"" then "\":" else ":")) is in script
 			return true
-	IsShort("{" + name, script) or IsShort("," + name, script)
+	dense = Dense(script)
+	IsShort("{" + name, dense) or IsShort("," + name, dense)
+Dense(script Text) Text
+	WasmImports.Dense("a={\r\n\t/** @export */ go\n}") is "a={go}"
+	script.Replace(exportMark, "").Replace(" ", "").Replace("\t", "").Replace("\r", "").Replace("\n", "")
 IsShort(named Text, script Text) Boolean
 	WasmImports.IsShort(",go", "a={b:c,go}") and WasmImports.IsShort("{go", "a={b:c,go}") is false
 	WasmImports.IsShort(",go", "a(1,go,2)") is false and WasmImports.IsShort(",go", "a={b:1,gold}") is false
