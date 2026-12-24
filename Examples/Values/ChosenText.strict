@@ -62,9 +62,7 @@ Select(position Number) Text
 Sign(label Text) Text
 	bracketed.Sign("") is "none" and bracketed.Sign("ab") + bracketed.Sign("**=") is "a^"
 	sign = label is "**=" then "^" else label.First
-	if label is ""
-		return "none"
-	sign
+	label is "" then "none" else sign
 Slice(start Number, count Number) Text
 	constant SliceOutOfRange = Error
 	bracketed.Slice(1, 2) is "(b"
