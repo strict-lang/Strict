@@ -120,15 +120,15 @@ Run Number
 		logger.Log(skipped)
 		return 0
 	folder = folderBase + 1000000.Random.Floor
-	found = Compare(folder, nodes.First + "/node")
+	found = Compare(folder, nodes.First + "/node", source + filtering)
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
 	logger.Log(passed)
 	0
-Compare(folder Text, node Text) Text slow
+Compare(folder Text, node Text, code Texts) Text slow
 	Directory.Create(folder)
-	File(folder + CheckWeb.MainFile).Write(source + filtering)
+	File(folder + CheckWeb.MainFile).Write(code)
 	expected = Process.RunTool(CheckTests.Tool, "run \"" + folder + CheckWeb.MainFile + "\"", seconds)
 	built = Process.RunTool(Intermediates.Shell, CheckWeb.BuildCmd(folder), seconds)
 	native = Process.RunTool(CheckTests.Tool, "build \"" + folder + CheckWeb.MainFile + "\"", seconds)

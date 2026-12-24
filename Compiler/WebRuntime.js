@@ -1034,29 +1034,32 @@ addToLibrary({
 		wakeUp(0);
 	})),
 	// a new kept result of the numbers of the left one and then of the right one (strict_gpu_web_joined), 0 on failure or
-	// when the halves of both would not line up (the host then joins them)
+	// when the halves of both would not line up (the host then joins them); without a left one (0) a copy of the right one
 	strict_webgpu_joined__deps: ['$strictWebGpu', '$strictWebGpuEncoder', '$strictWebGpuFlag', '$strictWebGpuCreated', '$strictWebGpuOutOfMemory'],
 	strict_webgpu_joined: (left, right) => {
 		const first = strictWebGpu.buffers[left], second = strictWebGpu.buffers[right], device = strictWebGpu.device;
 		const firstHalves = strictWebGpu.halves[left], secondHalves = strictWebGpu.halves[right];
-		if (!first || !second || !device || (firstHalves === undefined) !== (secondHalves === undefined) ||
+		if (left !== 0 && !first || !second || !device ||
+			left !== 0 && (firstHalves === undefined) !== (secondHalves === undefined) ||
 			(firstHalves !== undefined && (firstHalves === 0 || firstHalves % 2 !== 0)))
 			return 0;
+		const firstSize = left === 0 ? 0 : first.size;
 		let joined;
 		try {
-			joined = strictWebGpuCreated(first.size + second.size, 128 | 8 | 4);
+			joined = strictWebGpuCreated(firstSize + second.size, 128 | 8 | 4);
 		} catch (error) {
 			strictWebGpuOutOfMemory(error) || console.error('Joining WebGPU buffers failed: ' + error);
 			return 0;
 		}
 		const failures = strictWebGpuFlag();
 		const encoder = strictWebGpuEncoder();
-		encoder.copyBufferToBuffer(first, 0, joined, 0, first.size);
-		encoder.copyBufferToBuffer(second, 0, joined, first.size, second.size);
+		if (firstSize > 0)
+			encoder.copyBufferToBuffer(first, 0, joined, 0, firstSize);
+		encoder.copyBufferToBuffer(second, 0, joined, firstSize, second.size);
 		strictWebGpu.buffers[strictWebGpu.next] = joined;
 		strictWebGpu.failures[strictWebGpu.next] = failures;
-		if (firstHalves !== undefined)
-			strictWebGpu.halves[strictWebGpu.next] = firstHalves + secondHalves;
+		if (secondHalves !== undefined)
+			strictWebGpu.halves[strictWebGpu.next] = (firstHalves || 0) + secondHalves;
 		strictWebGpu.grown += joined.size;
 		return strictWebGpu.next++;
 	},

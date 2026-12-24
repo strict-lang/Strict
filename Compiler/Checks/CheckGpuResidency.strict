@@ -35,6 +35,7 @@ constant sliceC = "Parts(table Numbers, width Number) Numbers\n\tSliceJobs(Logge
 constant sliceD = "Squares(part Numbers) Number\n\tSliceJobs(Logger).Squares((1, 2)) is 5\n\tmutable total = 0\n\tfor part\n\t\ttotal = total + value * value\n\ttotal"
 constant sliceE = "Run\n\tmutable wrong = 0\n\tfor Range(0, 20)\n\t\tlet doubled = Doubled(Table(33 * Width, value))\n\t\tfor Parts(doubled, Width)\n\t\t\tlet part = doubled.Slice(index * Width, Width)"
 constant sliceF = "\t\t\tif value is not Squares(part + doubled.Slice(index * Width + 1, 1))\n\t\t\t\twrong = wrong + 1\n\tlogger.Log(\"sliced wrong \" + wrong)"
+constant own = "\n\tlet lent = Doubled(Table(4096, 1))\n\tmutable own = List(Number) + lent\n\town(0) = 5\n\tmutable rest = lent + List(Number)\n\trest(0) = 6\n\tlogger.Log(\"lent \" + lent(0) + \" \" + own(0) + \" \" + rest(0))"
 constant everyLoops = List(Text) + "STRICT_GPU=all"
 constant windows = "Windows"
 Run Number
@@ -54,10 +55,12 @@ Check(folder Text) slow
 	CheckViewingAndPending(folder)
 	CheckSliced(folder)
 CheckSliced(folder Text) slow
-	code = Text.Combine((sliceA, sliceB, sliceC, sliceD, sliceE, sliceF), "\n")
+	code = Text.Combine((sliceA, sliceB, sliceC, sliceD, sliceE, sliceF + own), "\n")
 	sliced = BuiltAndRan(folder, "SliceJobs", code, everyLoops)
 	if sliced is Error or "sliced wrong 0" is not in sliced
 		return Error("Threads slicing a list on the GPU: " + (sliced to Text))
+	if "lent 2 5 6" is not in sliced
+		return Error("A list on the GPU joined with an empty one: " + sliced)
 CheckPrimary(folder Text) slow
 	out = BuiltAndRan(folder, "GpuResidency", PrimaryCode, everyLoops + downloads)
 	if out is Error

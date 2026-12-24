@@ -1,0 +1,126 @@
+has words Texts
+has numbers Numbers
+constant Sample = ListOwners(("a", "b"), (1, 2, 3))
+constant Zero = 0
+constant Kept = (5, 6, 7)
+constant ages = Dictionary(("a", 1), ("b", 2))
+Run
+	for 2
+		logger.Log("folded " + Sample.Fold(1) + " " + Sample.Sum("ab"))
+		logger.Log("reassigned " + Sample.Reassign(1) + " " + Sample.Branch(1))
+		logger.Log("loops " + Sample.InLoop(1) + " " + Sample.Walk(1))
+		logger.Log("removed " + (Sample.Removed to Text) + " added " + (Sample.Add(9) to Text))
+		logger.Log("placed " + (Sample.Placed to Text) + " old " + Sample.Old("c"))
+		logger.Log("joined " + (Sample.Join(List(Text)) to Text) + " " + (Sample.Copy("x") to Text))
+		logger.Log("constant " + (Sample.OfConstant to Text) + " member " + (Sample.OfMember to Text))
+		logger.Log("made " + Sample.Make(1) + " aged " + Sample.Age("a"))
+Fold(add Number) Number
+	Sample.Fold(1) is 1
+	Sample.Fold(1) is 1
+	mutable list = (Zero, 2)
+	list(0) = list(0) + add
+	list(0)
+Sum(word Text) Text
+	Sample.Sum("c") is "ac"
+	Sample.Sum("d") is "ad"
+	mutable list = List(Text) + "a"
+	list(0) = list(0) + word
+	list(0)
+Reassign(add Number) Number
+	Sample.Reassign(1) is 1
+	Sample.Reassign(1) is 1
+	mutable list = List(Number) + add
+	list(0) = 4
+	list = List(Number) + 0
+	list(0) = list(0) + add
+	list(0)
+Branch(add Number) Number
+	Sample.Branch(1) is 1
+	Sample.Branch(1) is 1
+	mutable list = List(Number) + add
+	if add > 0
+		list = List(Number) + 0
+	list(0) = list(0) + add
+	list(0)
+InLoop(add Number) Number
+	Sample.InLoop(1) is 3
+	Sample.InLoop(1) is 3
+	mutable total = 0
+	for 3
+		mutable list = List(Number) + 0
+		list(0) = list(0) + add
+		total = total + list(0)
+	total
+Walk(add Number) Number
+	Sample.Walk(1) is 3
+	Sample.Walk(1) is 3
+	mutable list = List(Number) + 0 + 0
+	for list.Length
+		list(index) = list(index) + add + index
+	list(0) + list(1)
+Removed Numbers
+	Sample.Removed is (6, 7)
+	Sample.Removed is (6, 7)
+	mutable list = List(Number) + 5 + 6 + 7
+	list.Remove(5)
+	list
+Add(number Number) Numbers
+	Sample.Add(9) is (5, 9)
+	Sample.Add(9) is (5, 9)
+	mutable list = List(Number) + 5
+	list.Add(number)
+	list
+Placed Texts
+	Sample.Placed is ("a b")
+	Sample.Placed.First is "a b"
+	mutable parts = List(Text) + ""
+	for words
+		parts(parts.Length - 1) = Glue(parts.Last, value)
+	parts
+Glue(part Text, word Text) Text
+	Sample.Glue("a", "b") is "a b"
+	part + (part is "" then "" else " ") + word
+Old(word Text) Text
+	Sample.Old("c") is ""
+	Sample.Old("d") is ""
+	mutable parts = List(Text) + ""
+	old = parts.First
+	parts(0) = word
+	old
+Join(more Texts) Texts
+	Sample.Join(List(Text)) is ("qz")
+	Sample.Join(List(Text)) is ("qz")
+	mutable list = List(Text) + "q" + more
+	list(0) = list(0) + "z"
+	list
+Copy(word Text) Texts
+	Sample.Copy("x") is ("ax", "b")
+	Sample.Copy("x") is ("ax", "b")
+	mutable list = List(Text) + words
+	list(0) = list(0) + word
+	list
+OfConstant Numbers
+	Sample.OfConstant is (6, 6, 7)
+	Sample.OfConstant is (6, 6, 7)
+	mutable list = Kept
+	list(0) = list(0) + 1
+	list
+OfMember Numbers
+	Sample.OfMember is (2, 2, 3)
+	Sample.OfMember is (2, 2, 3)
+	mutable list = numbers
+	list(0) = list(0) + 1
+	list
+Make(add Number) Number
+	Sample.Make(1) is 1
+	Sample.Make(1) is 1
+	made = ListOwners(words, List(Number) + 0)
+	mutable list = made.numbers
+	list(0) = list(0) + add
+	list(0) + made.numbers(0)
+Age(name Text) Number
+	Sample.Age("a") is 2
+	Sample.Age("a") is 2
+	mutable counted = ages
+	counted(name) = counted(name) + 1
+	counted(name)

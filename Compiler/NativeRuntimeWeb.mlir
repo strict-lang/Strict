@@ -1397,19 +1397,17 @@
   ^left:
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %isEmpty = arith.cmpf oeq, %leftLength, %zero : f64
-    cf.cond_br %isEmpty, ^right, ^both
-  ^right:
-    return %right : f64
+    %rightBits = func.call @strict_gpu_bits(%right) : (f64) -> i64
+    cf.cond_br %isEmpty, ^join(%none, %rightBits : i64, i64), ^both
   ^both:
     %leftHandle = func.call @strict_gpu_web_handle(%left) : (f64) -> i64
     %leftBits = func.call @strict_gpu_bits(%left) : (f64) -> i64
-    %rightBits = func.call @strict_gpu_bits(%right) : (f64) -> i64
     %isLeftKept = arith.cmpi ne, %leftHandle, %none : i64
     %isSameFormat = arith.cmpi eq, %leftBits, %rightBits : i64
     %isJoinable = arith.andi %isLeftKept, %isSameFormat : i1
-    cf.cond_br %isJoinable, ^join, ^mixed
-  ^join:
-    %leftHandle32 = arith.trunci %leftHandle : i64 to i32
+    cf.cond_br %isJoinable, ^join(%leftHandle, %leftBits : i64, i64), ^mixed
+  ^join(%first: i64, %bits: i64):
+    %leftHandle32 = arith.trunci %first : i64 to i32
     %rightHandle32 = arith.trunci %rightHandle : i64 to i32
     %joined = llvm.call @strict_webgpu_joined(%leftHandle32, %rightHandle32) : (i32, i32) -> i32
     %failed = arith.constant 0 : i32
@@ -1422,7 +1420,7 @@
     %buffer = arith.extui %joined : i32 to i64
     %device = arith.shli %buffer, %eight : i64
     %webClass = arith.constant 255 : i64
-    %result = func.call @strict_gpu_resident(%count, %device, %webClass, %leftBits) : (i64, i64, i64, i64) -> f64
+    %result = func.call @strict_gpu_resident(%count, %device, %webClass, %bits) : (i64, i64, i64, i64) -> f64
     return %result : f64
   ^mixed:
     %mixed = func.call @strict_gpu_web_mixed(%left, %right) : (f64, f64) -> f64

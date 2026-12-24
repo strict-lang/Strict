@@ -65,6 +65,17 @@ Append(binary Node, list Node, element Node) Node
 		if value.Kind is not element.Kind
 			return binary
 	Node(NodeKind.List, "", elements + element)
+IsLiteralList(node Node) Boolean
+	Limits.IsLiteralList(Parser(Tokenizer("List(Number) + 0 + 2").Tokens).Parse)
+	Limits.IsLiteralList(Node(NodeKind.List, "", (Limit, Two)))
+	Limits.IsLiteralList(Parser(Tokenizer("List(Number) + x").Tokens).Parse) is false
+	Limits.IsLiteralList(Parser(Tokenizer("List(Number)").Tokens).Parse) is false
+	Limits.IsLiteralList(Two) is false
+	folded = Fold(node)
+	for folded.children
+		if Fold(value).IsLiteral is false
+			return false
+	folded.Kind is NodeKind.List
 Inline(body Node) Node
 	Limits.Inline(Local).Kind is NodeKind.Body
 	Limits.Constant(Node(NodeKind.Identifier, TypeName.Error)).Kind is NodeKind.Identifier

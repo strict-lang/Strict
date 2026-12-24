@@ -17365,8 +17365,8 @@
     %added = func.call @strict_list_add(%list, %element) : (f64, f64) -> f64
     return %added : f64
   }
-  // two lists computed on the GPU are joined there (WebGPU buffers by strict_gpu_web_joined), an empty list before one is
-  // just that list; a host list after 32 bit
+  // two lists computed on the GPU are joined there (WebGPU buffers by strict_gpu_web_joined), an empty list and one of
+  // them give a copy: the sum belongs to its variable, which writes into it in place; a host list after 32 bit
   // floats on the GPU moves there too (one Embedded tile of the H3 video VAE went down and up again for 8192 registers)
   func.func private @strict_list_concat(%left: f64, %right: f64) -> f64 {
     %scanned = arith.constant false
@@ -17407,7 +17407,9 @@
     %rightEmpty = arith.cmpf oeq, %rightLength, %zero : f64
     cf.cond_br %rightEmpty, ^left, ^lift
   ^left:
-    return %left : f64
+    %leftCopy = func.call @strict_gpu_duplicate(%left) : (f64) -> f64
+    %isLeftCopied = arith.cmpf une, %leftCopy, %zero : f64
+    cf.cond_br %isLeftCopied, ^done(%leftCopy : f64), ^host
   ^lift:
     %lifted = func.call @strict_gpu_moved(%right) : (f64) -> f64
     %isLifted = arith.cmpf une, %lifted, %zero : f64
@@ -17424,7 +17426,9 @@
     %dropLeft = arith.andi %isEmpty, %noLeftDevice : i1
     cf.cond_br %dropLeft, ^right, ^both
   ^right:
-    return %right : f64
+    %rightCopy = func.call @strict_gpu_duplicate(%right) : (f64) -> f64
+    %isRightCopied = arith.cmpf une, %rightCopy, %zero : f64
+    cf.cond_br %isRightCopied, ^done(%rightCopy : f64), ^host
   ^both:
     %leftDevice = func.call @strict_gpu_device(%left) : (f64) -> i64
     %leftResides = arith.cmpi ne, %leftDevice, %none : i64
@@ -30934,6 +30938,36 @@
     return %moved : f64
   ^returned:
     func.call @strict_gpu_give(%block, %class) : (i64, i64) -> ()
+    cf.br ^failed
+  ^failed:
+    return %zero : f64
+  }
+  // the numbers of a list on the card in a block of their own, 0.0 without room for them
+  func.func private @strict_gpu_duplicate(%list: f64) -> f64 {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1 : i64
+    %eight = arith.constant 8 : i64
+    %number = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %number : f64 to i64
+    %format = func.call @strict_gpu_format(%list) : (f64) -> i64
+    %formatBytes = arith.divui %format, %eight : i64
+    %width = arith.maxui %formatBytes, %one : i64
+    %bytes = arith.muli %count, %width : i64
+    %device = func.call @strict_gpu_device(%list) : (f64) -> i64
+    func.call @strict_gpu_rotated(%device) : (i64) -> ()
+    %class = func.call @strict_gpu_class(%bytes) : (i64) -> i64
+    %fresh = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %hasFresh = arith.cmpi ne, %fresh, %none : i64
+    cf.cond_br %hasFresh, ^copy, ^failed
+  ^copy:
+    %isCopied = func.call @strict_gpu_copy(%fresh, %device, %bytes) : (i64, i64, i64) -> i1
+    cf.cond_br %isCopied, ^resides, ^returned
+  ^resides:
+    %copied = func.call @strict_gpu_resident(%count, %fresh, %class, %format) : (i64, i64, i64, i64) -> f64
+    return %copied : f64
+  ^returned:
+    func.call @strict_gpu_give(%fresh, %class) : (i64, i64) -> ()
     cf.br ^failed
   ^failed:
     return %zero : f64

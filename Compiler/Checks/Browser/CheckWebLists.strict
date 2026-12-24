@@ -1,0 +1,18 @@
+has logger
+constant folderBase = "obj/output/ListCheck"
+constant owners = "Compiler/Checks/Browser/ListOwners.strict"
+constant skipped = "CheckWebLists skipped: web builds need Tools/emsdk"
+constant passed = "CheckWebLists passed: a list written in place leaves constants, members and other lists alone on the web and natively"
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log(skipped)
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	code = File(owners).ReadText.Replace("ListOwners", "WebTwiceApp").Replace("\r", "").Lines
+	found = CheckWebLoops.Compare(folder, nodes.First + "/node", code)
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log(passed)
+	0
