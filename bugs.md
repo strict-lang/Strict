@@ -45,3 +45,4 @@
 - macOS, also with the compiler before: `strict test <file> native` fails in the root folder for Directory.strict line 14 (starts cmd), Process.strict lines 20 and 33 and Trial.strict line 22 (Mac's agent, 2026-12-24).
 - macOS: `strict test . native` over all folders ends after 19 minutes without a test with "unsupported: call of Strict/List(LoopBody).Last in LoopBodies_$Tests_0", then NoProgramEmitted (NativeBuild.strict line 82). Validators/LoopBodies.strict alone passes. Not tried on Windows yet.
 - macOS: the native test of Compiler leaves a folder named "C:" in the repository, and NativeCache.strict line 90 depends on what other tests leave behind.
+- A test that calls Process.ChangeVariable on the VM changes the variables of the build server for good: the next native test of another request inherited CheckRestarted=1 (stage 48, 2026-12-24) and took the other branch. The server has to put back what a request changed.

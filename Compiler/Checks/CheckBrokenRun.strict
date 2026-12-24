@@ -12,14 +12,26 @@ constant CapturedFile = "/Captured.strict"
 constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text))")
 constant CapturedExpected = "0,false"
 constant RunCommand = "run \""
+constant RestartedFile = "/Restarted.strict"
+constant Restarted = (
+	"Again Number native",
+	"\tRestarted.Again is 0",
+	"\tisTest = Process.Current.executable.IndexOf(\".test\") > 0",
+	"\tif isTest is false or Process.Variable(\"CheckRestarted\") is \"1\"",
+	"\t\treturn 0",
+	"\tProcess.ChangeVariable(\"CheckRestarted\", \"1\")",
+	"\tProcess.RunTool(Process.Current.executable, \"\").exitCode"
+)
+constant RestartedExpected = "TestStartsItself: "
 Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
-	found = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder) + CheckCaptured(folder)
+	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
+	found = refused + CheckCaptured(folder) + CheckRestarted(folder)
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckBrokenRun passed: strict run refuses a method without a body and a wrong type it uses")
+	logger.Log("CheckBrokenRun passed: strict run refuses empty methods, wrong types and a test starting itself")
 	0
 Prepare(folder Text) slow
 	Directory.Create(folder)
@@ -29,6 +41,7 @@ Prepare(folder Text) slow
 	File(folder + UndeclaredFile).Write(Undeclared)
 	File(folder + "/Holder.strict").Write(Holder)
 	File(folder + CapturedFile).Write(Captured)
+	File(folder + RestartedFile).Write(Restarted)
 Try(path Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
 	Problem(path, ran.exitCode, ran.Output)
@@ -41,6 +54,9 @@ Problem(path Text, exitCode Number, printed Text) Text
 CheckUndeclared(folder Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, "check \"" + folder + UndeclaredFile + "\"", seconds)
 	ran.exitCode is not 0 and UndeclaredExpected is in ran.Output then "" else "UndeclaredAccepted: " + ran.Output
+CheckRestarted(folder Text) Text slow
+	ran = Process.RunTool(CheckTests.Tool, "test \"" + folder + RestartedFile + "\" native", seconds)
+	ran.exitCode is not 0 and RestartedExpected is in ran.Output then "" else "RestartedAccepted: " + ran.Output
 CheckCaptured(folder Text) Text slow
 	path = folder + CapturedFile
 	vm = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)

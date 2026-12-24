@@ -23362,8 +23362,68 @@
   }
   llvm.mlir.global internal constant @strict_separators("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00/\5C\00") : !llvm.array<19 x i8>
   llvm.func @strpbrk(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+  // a native test that starts Process.Current starts all its tests again, each of them the next one: more than 9000
+  // processes in 9 minutes on 2026-12-24. The test program is refused as soon as it starts itself, / and \ are equal
+  llvm.mlir.global internal constant @strict_test_ending(".test.exe\00") : !llvm.array<10 x i8>
+  llvm.mlir.global internal constant @strict_test_itself("TestStartsItself: %s, Process.Current is the test program in a native test and would run all tests again without end, start the built program by its path\0A\00") : !llvm.array<155 x i8>
+  func.func private @strict_test_refused(%path: f64) {
+    %unset = arith.constant 0.0 : f64
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %own = func.call @strict_process_current(%unset) : (f64) -> f64
+    %ownSize = func.call @strict_text_size(%own) : (f64) -> i64
+    %size = func.call @strict_text_size(%path) : (f64) -> i64
+    %ownText = func.call @strict_text_ptr(%own) : (f64) -> !llvm.ptr
+    %text = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %ending = llvm.mlir.addressof @strict_test_ending : !llvm.ptr
+    %shortLength = arith.constant 5 : i64
+    %longLength = arith.constant 9 : i64
+    %none = arith.constant 0 : i32
+    %shortStart = arith.subi %ownSize, %shortLength : i64
+    %shortAt = arith.maxsi %shortStart, %zero : i64
+    %longStart = arith.subi %ownSize, %longLength : i64
+    %longAt = arith.maxsi %longStart, %zero : i64
+    %shortTail = llvm.getelementptr %ownText[%shortAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %longTail = llvm.getelementptr %ownText[%longAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %shortOrder = llvm.call @strncmp(%shortTail, %ending, %shortLength) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %longOrder = llvm.call @strncmp(%longTail, %ending, %longLength) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %isShort = arith.cmpi eq, %shortOrder, %none : i32
+    %isLong = arith.cmpi eq, %longOrder, %none : i32
+    %isTest = arith.ori %isShort, %isLong : i1
+    %isSized = arith.cmpi eq, %size, %ownSize : i64
+    %isAsked = arith.andi %isTest, %isSized : i1
+    cf.cond_br %isAsked, ^compare(%zero : i64), ^done
+  ^compare(%index: i64):
+    %isOver = arith.cmpi sge, %index, %size : i64
+    cf.cond_br %isOver, ^refused, ^letter
+  ^letter:
+    %slash = arith.constant 47 : i8
+    %backslash = arith.constant 92 : i8
+    %ownSlot = llvm.getelementptr %ownText[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %slot = llvm.getelementptr %text[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %ownRaw = llvm.load %ownSlot : !llvm.ptr -> i8
+    %raw = llvm.load %slot : !llvm.ptr -> i8
+    %ownIsBack = arith.cmpi eq, %ownRaw, %backslash : i8
+    %isBack = arith.cmpi eq, %raw, %backslash : i8
+    %ownLetter = arith.select %ownIsBack, %slash, %ownRaw : i8
+    %letter = arith.select %isBack, %slash, %raw : i8
+    %isSame = arith.cmpi eq, %ownLetter, %letter : i8
+    %next = arith.addi %index, %one : i64
+    cf.cond_br %isSame, ^compare(%next : i64), ^done
+  ^refused:
+    %message = llvm.mlir.addressof @strict_test_itself : !llvm.ptr
+    %printed = llvm.call @printf(%message, %ownText) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    %all = llvm.mlir.zero : !llvm.ptr
+    %flushed = llvm.call @fflush(%all) : (!llvm.ptr) -> i32
+    %code = arith.constant 1 : i32
+    llvm.call @exit(%code) : (i32) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   // a program given with a folder starts from the folder of this thread, a bare name is searched on the PATH
   func.func private @strict_program_joined(%path: f64) -> f64 {
+    func.call @strict_test_refused(%path) : (f64) -> ()
     %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
     %separatorsLengths = llvm.mlir.addressof @strict_separators : !llvm.ptr
     %separators = llvm.getelementptr %separatorsLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
