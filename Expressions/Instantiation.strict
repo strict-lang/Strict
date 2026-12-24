@@ -36,6 +36,7 @@ constant Renamed = Instantiation(KnownTypes(Couples.names, (Couples.members(0), 
 constant Nesting = Parser(Tokenizer("Couple(pair, 2)").Tokens).Parse
 constant Paired = Scope("pair", "Couple(Text, Text)")
 constant generics = "Generics"
+constant collections = (TypeName.List, TypeName.Dictionary, "Iterator")
 constant unknown = "Unknown"
 constant list = "List("
 constant dictionary = "Dictionary("
@@ -81,7 +82,7 @@ Argument(instanceType Text, name Text) Text
 	Pairing.Argument("List(Text)", "elements") is "Text"
 	arguments = Arguments(instanceType)
 	base = types.BaseName(instanceType)
-	if arguments.Length is 0 or base is in (TypeName.List, TypeName.Dictionary, "Iterator")
+	if arguments.Length is 0 or base is in collections
 		return arguments.Length is 1 then arguments(0) else types.ElementType(instanceType)
 	position = Position(instanceType, name)
 	position >= 0 and position < arguments.Length then arguments(position) else unknown
@@ -218,6 +219,25 @@ Substitute(instanceType Text, template Text) Text
 			arguments.Add(argument)
 	isEmptied = arguments.Length is 0 and template.IndexOf("(") > 0
 	isEmptied then instanceType else types.BaseName(instanceType) + "(" + Text.Combine(arguments, ", ") + ")"
+Resolve(instanceType Text, name Text, type Text) Text
+	Pairing.Resolve("Couple(Text, Number)", "second", TypeName.Generic) is "Number"
+	Pairing.Resolve("Couple(Text, Number)", "Swapped", "Couple(second, first)") is "Couple(Number, Text)"
+	Pairing.Resolve("Couple(Text)", "Copies", TypeName.List) is "Texts"
+	Pairing.Resolve("Couple(Text)", "Copies", generics) is "Texts"
+	Pairing.Resolve("Couple(Text, Number)", "Copies", TypeName.List) is TypeName.List
+	Pairing.Resolve("Couple", "Copies", TypeName.List) is TypeName.List
+	Pairing.Resolve("List(Text)", "Copies", TypeName.List) is ""
+	Instantiation(Boxed).Resolve("Meter", "Copies", TypeName.List) is ""
+	if type is TypeName.Generic
+		return Argument(instanceType, name)
+	base = types.BaseName(instanceType)
+	if type.IndexOf("(") > 0 and types.BaseName(type) is base
+		return Substitute(instanceType, type)
+	isOpen = base is not in collections and TypeName.Generic is in types.MembersOf(base).types
+	if isOpen is false or type is not in (TypeName.List, generics)
+		return ""
+	arguments = Arguments(instanceType)
+	arguments.Length is 1 then Plural(arguments(0)) else type
 Fill(owner Text, type Text) Text
 	Pairing.Fill("Strict/List(Number)", "Dictionary(Generic, Boolean)") is "Dictionary(Number, Boolean)"
 	Pairing.Fill("Strict/List(Number)", "List(Generic)") is "List(Number)"

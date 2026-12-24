@@ -196,10 +196,9 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	type = DeclaredType(instanceType, name, depth)
 	if type is ""
 		return unknown
-	if type is TypeName.Generic
-		return Instantiation(value).Argument(instanceType, name)
-	if type.IndexOf("(") > 0 and BaseName(type) is BaseName(instanceType)
-		return Instantiation(value).Substitute(instanceType, type)
+	resolved = Instantiation(value).Resolve(instanceType, name, type)
+	if resolved is not ""
+		return resolved
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
 	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is TypeName.Any
 	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type

@@ -1,0 +1,19 @@
+has content Generic
+has label Text
+Copies(count Number) List
+	Crate("in", "t").Copies(3) is ("in", "in", "in") and Crate("in", "t").Copies(2)(1) is "in"
+	Crate(7, "n").Copies(2) is (7, 7) and Crate(7, "n").Copies(2).Sum is 14
+	Crate("in", "t").Copies(2).Last + Crate("in", "t").Copies(2).Length is "in2"
+	Text.Combine(Crate("in", "t").Copies(2), "+") is "in+in"
+	for count
+		content
+Repeat(count Number) List(Generic)
+	Crate("in", "t").Repeat(2) to Text is "(in, in)" and Crate(7, "n").Repeat(2) to Text is "(7, 7)"
+	for count
+		content
+Pair List
+	Crate("in", "t").Pair to Text is "(in, in)" and Crate(7, "n").Pair to Text is "(7, 7)"
+	(content, content)
+Told Text
+	Crate("in", "t").Told is "t: in, in" and Crate(7, "n").Told is "n: 7, 7"
+	label + ": " + (Pair.First to Text) + ", " + (Pair.Last to Text)
