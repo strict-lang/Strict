@@ -30,6 +30,7 @@ constant Unquoting = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant spelledLoads = ("    %t7lx = llvm.load %r3 : !llvm.ptr -> f64", "    %t7r = llvm.load %r2 : !llvm.ptr -> f64", "    %t7sa = llvm.load %spelled3 : !llvm.ptr -> f64")
 constant spelledWrites = ("    %t7sn = func.call @strict_text_written(%t7lx, %t7sa, %t7r) : (f64, f64, f64) -> f64", "    llvm.store %t7sn, %spelled3 : f64, !llvm.ptr", "    llvm.store %t7lx, %r4 : f64, !llvm.ptr")
 constant Quoting = EmitFunction(List(TypeEntry) + Quoted, Quoted, MethodEntry("Run", List(MemberEntry) + MemberEntry("quoted", "Strict/Quoted", List(InstructionEntry), false), "None", Unquoting))
+constant listOf = "List("
 constant numberOrText = (TypeName.Number, TypeName.Text)
 Temp(suffix Text) Text
 	TextOps(Joined, 7).Convert(Joined.method.instructions(7)) is numberText
@@ -49,7 +50,7 @@ Convert(entry InstructionEntry) Texts
 		return Codes(function, position).EmitCode(instance, result)
 	if target is TypeName.Number
 		return EmitNumber(instance, result)
-	if target.StartsWith("List(")
+	if target.StartsWith(listOf)
 		return Elements(instance, target, result)
 	copied = function.Copy("%r" + instance, result, Temp("y"))
 	target is in (TypeName.Text, TypeName.Character) then Textual(instance, target, result) else copied
@@ -100,7 +101,7 @@ TextBits(register Number, suffix Text) Texts
 	TextOps(Joined, 5).TextBits(2, "b").Last.IndexOf("@strict_converted(%t5b, %t5bxc)") > 0
 	TextOps(Joined, 6).TextBits(1, "b").Length is 3
 	declared = TextConversions(function, position).KindAt(register)
-	if declared.IndexOf(" or ") > 0
+	if declared.IndexOf(KindChecks.OrText) > 0 and declared.StartsWith(listOf) is false
 		return KindChecks(function, position).EmitText(register, suffix, declared)
 	kind = TextConversions(function, position).Printable(declared)
 	if kind is TypeName.Text

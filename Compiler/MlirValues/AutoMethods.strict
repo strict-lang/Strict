@@ -167,7 +167,13 @@ ElementConversion(kind Text) Text
 	Sample.ElementConversion("List(List(Text))") is "strict_list_text_lists_text"
 	AutoMethods(PairSlots.Sample.function).ElementConversion("List(Pairing)") is "strict_list_text_two"
 	Sample.ElementConversion("List(Boolean)") is "strict_list_text_boolean"
-	inner = Conversion(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
+	Sample.ElementConversion("List(Number or Text)") is "strict_list_text_mixed"
+	Sample.ElementConversion("List(Boolean or Text)") is skip
+	element = KindFacts(function).ElementKind(kind)
+	alternatives = element.Split(KindChecks.OrText)
+	if TypeName.Number is in alternatives and KindChecks(function, 0).IsMixed(alternatives)
+		return "strict_list_text_mixed"
+	inner = Conversion(Layout(function).Represent(element))
 	if inner is in ("strict_list_text_text", "strict_list_text_number")
 		return inner.Replace(strictListText, "strict_list_text_lists_")
 	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text")

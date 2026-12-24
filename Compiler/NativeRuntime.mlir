@@ -20999,6 +20999,32 @@
     %text = func.call @strict_list_text_mapped(%list, %converter) : (f64, (f64) -> f64) -> f64
     return %text : f64
   }
+  func.func private @strict_mixed_text(%value: f64) -> f64 {
+    %bits = arith.bitcast %value : f64 to i64
+    %nothing = arith.constant 0 : i64
+    %shift = arith.constant 48 : i64
+    %firstTag = arith.constant 32761 : i64
+    %lastTag = arith.constant 32767 : i64
+    %top = arith.shrui %bits, %shift : i64
+    %isLow = arith.cmpi eq, %top, %nothing : i64
+    %isSet = arith.cmpi ne, %bits, %nothing : i64
+    %isPointer = arith.andi %isLow, %isSet : i1
+    %isFrom = arith.cmpi uge, %top, %firstTag : i64
+    %isTo = arith.cmpi ule, %top, %lastTag : i64
+    %isTagged = arith.andi %isFrom, %isTo : i1
+    %isText = arith.ori %isPointer, %isTagged : i1
+    cf.cond_br %isText, ^given, ^number
+  ^given:
+    return %value : f64
+  ^number:
+    %text = func.call @strict_number_text(%value) : (f64) -> f64
+    return %text : f64
+  }
+  func.func private @strict_list_text_mixed(%list: f64) -> f64 {
+    %converter = func.constant @strict_mixed_text : (f64) -> f64
+    %text = func.call @strict_list_text_mapped(%list, %converter) : (f64, (f64) -> f64) -> f64
+    return %text : f64
+  }
   func.func private @strict_list_text_character(%list: f64) -> f64 {
     %converter = func.constant @strict_character_text : (f64) -> f64
     %text = func.call @strict_list_text_mapped(%list, %converter) : (f64, (f64) -> f64) -> f64
