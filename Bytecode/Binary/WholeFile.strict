@@ -92,10 +92,8 @@ Place(temporary Text, isWritten Boolean) slow
 	if isWritten is false
 		File(temporary).Delete
 		return Error("FileNotWritten: " + path)
-	renamed = File(temporary).Rename(path)
+	ignore(File(temporary).Rename(path))
 	File(temporary).Delete
-	if renamed is Error
-		return renamed
 Torn Number native
 	Sample.Torn is 0
 	small = File("README.md").ReadBytes
