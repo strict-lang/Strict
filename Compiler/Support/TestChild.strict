@@ -57,3 +57,9 @@ ReadCode(isDone Boolean) Text slow
 		return first
 	Process.Wait(pollSeconds)
 	File(donePath).ReadText.Trim
+IsApart(main TypeEntry, memory Number) Boolean
+	TestChild(Logger).IsApart(TestReach.TestedSample, 0)
+	TestChild(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes)
+	TestChild(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes - 1) is false
+	TestChild(Logger).IsApart(TypeEntry.HelloLogger, 0) is false
+	SlowTests.Count(main) > 0 and (memory is 0 or memory >= ResidentBudget.LargeMachineBytes)

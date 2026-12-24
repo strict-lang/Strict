@@ -1,0 +1,54 @@
+has files Texts
+has edited Texts
+has root = "."
+constant MostTested = 8
+constant Body = "./Examples/Worlds/Arena/Body.strict"
+constant Ghost = "./Examples/Worlds/Arena/Ghost.strict"
+constant Catalog = "./Examples/Worlds/Catalog.strict"
+constant Sample = EditedUsers((Body, Ghost, Catalog), List(Text) + Body)
+constant None = EditedUsers(List(Text), List(Text))
+constant red = "obj/output/EditedUser.strict"
+constant Changed = Answer(Answer.Empty, stamps = Dictionary((Body, 2)), files = List(Text) + Body)
+Of(gate Answer, stamps Dictionary(Text, Number), recorded Texts, place Text) EditedUsers
+	None.Of(Changed, Dictionary((Body, 1)), List(Text), ".").edited is (Body)
+	None.Of(Changed, Dictionary((Body, 2)), List(Text), ".").edited.Length is 0
+	None.Of(Changed, Dictionary((Ghost, 2)), List(Text), ".").edited is (Body)
+	None.Of(Changed, Dictionary(Text, Number), List(Text) + Body, ".").edited is (Body)
+	mutable found = List(Text)
+	for gate.files
+		isLost = stamps.Length > 0 and value is not in stamps
+		if isLost or value is in recorded or value is in stamps and gate.stamps(value) is not stamps(value)
+			found = found + value
+	EditedUsers(gate.files, found, place)
+All Texts slow
+	Sample.All is (Ghost, Catalog) and None.All.Length is 0
+	names = ResolveCheck.TypeNames(edited)
+	sources = SourceFiles(root)
+	for names.Length is 0 then List(Text) else files - edited
+		if (sources.Mention(value) - names).Length < sources.Mention(value).Length
+			value
+Failed Texts slow
+	Sample.Failed.Length is 0
+	File(red).Write("Run\n\t1") is not Error and VerdictLog.Of(red).MarkFailed(List(TypeEntry)) is not Error
+	EditedUsers(List(Text) + red, List(Text)).Failed is (red)
+	for files
+		if VerdictLog.Of(value).IsFailed
+			value
+Near(users Texts) Texts
+	Sample.Near((Ghost, Catalog)) is (Ghost)
+	Sample.Near(List(Text) + Ghost + Ghost.Replace("Ghost", "Scene")).Length is 2
+	folders = Folders(edited)
+	mutable near = List(Text)
+	for users
+		if near.Length < MostTested and Path(value).PathOnly.text is in folders
+			near = near + value
+	near
+Folders(paths Texts) Texts
+	Sample.Folders((Body, Catalog)) is ("./Examples/Worlds/Arena", "./Examples/Worlds")
+	for paths
+		Path(value).PathOnly.text
+Hint(count Number) Text
+	Sample.Hint(0) is ""
+	Sample.Hint(3) is "3 further users of Body were not tested, strict check tests them"
+	names = Text.Combine(ResolveCheck.TypeNames(edited), ", ")
+	count is 0 then "" else count + " further users of " + names + " were not tested, strict check tests them"

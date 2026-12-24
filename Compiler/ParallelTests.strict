@@ -6,11 +6,15 @@ has logPath = ""
 has target = ""
 has targets List(TypeEntry)
 has depRounds List(LinkRound)
+has users = EditedUsers.None
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
 constant helloFile = "Examples/HelloLogger.strict"
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
+constant usedFile = "./obj/output/EditedBase.strict"
+constant userFile = "./obj/output/EditedUse.strict"
+constant edited = ParallelTests(Logger, "obj/output/EditedMain.strict", users = EditedUsers((usedFile, userFile), List(Text) + usedFile))
 constant apart = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
 constant foreign = Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary(("C:/base/Text.strict", 2)), List(Text) + "C:/base/Text.strict")
 Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests
@@ -18,35 +22,40 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	if gate.Types.Length is 0 or gate.pending.NeedsTests is false and Path(path).FileName.text is "Strict.strict"
 		return value
 	main = gate.Types.First
-	isApart = gate.pending.NeedsTests and IsApart(main, GpuMemory.HostTotal)
-	child = isApart then TestChild(logger, path).Start else TestChild(logger)
+	child = gate.pending.NeedsTests and TestChild(logger).IsApart(main, GpuMemory.HostTotal) then TestChild(
+		logger, path
+	).Start else TestChild(logger)
 	started = Process.Elapsed
 	foundTargets = gate.pending.NeedsTests then Inside(
 		TestReach(oldTypes, gate.Types).Affected, main, child.donePath is not ""
 	) else List(TypeEntry)
 	Phases.Report("Frontend / reached tests (" + foundTargets.Length + " types)", started)
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
-	foundRounds = FindRounds(gate, rest, root, oldStamps)
+	recorded = oldStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(gate.files) else List(Text)
+	foundRounds = FindRounds(gate, recorded, root, oldStamps)
 	needsTest = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0
 	builtExe = needsTest then FindExecutable(rest, root) else ""
 	staged = needsTest then Intermediates.Target(builtExe, true, "") else ""
-	ParallelTests(logger, path, builtExe, child.donePath, child.logPath, staged, foundTargets, foundRounds)
+	ParallelTests(
+		logger,
+		path,
+		builtExe,
+		child.donePath,
+		child.logPath,
+		staged,
+		foundTargets,
+		foundRounds,
+		users.Of(gate, oldStamps, recorded, root)
+	)
 FindExecutable(rest Texts, root Text) Text
 	ParallelTests(Logger, helloFile).FindExecutable(List(Text) + helloFile, ".").IndexOf("Examples/HelloLogger") >= 0
 	build = NativeCompiler.Configure(NativeCompiler.Options(rest), path)
 	Toolchain(build.Target, root, isWeb = build.isWeb, isReleased = build.isReleased).Executable(
 		NativeBuild.Output(path, NativeBuild.IsProgram(path), Process.Variable("STRICT_STAGE"))
 	)
-FindRounds(gate Answer, rest Texts, root Text, stamps Dictionary(Text, Number)) List(LinkRound)
+FindRounds(gate Answer, recorded Texts, root Text, stamps Dictionary(Text, Number)) List(LinkRound)
 	ParallelTests(Logger).FindRounds(Answer.Empty, List(Text) + helloFile, ".", Dictionary(Text, Number)).Length is 0
-	recorded = stamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(gate.files) else List(Text)
 	DepRounds(ChangedFiles(gate, stamps, root, recorded), gate, root)
-IsApart(main TypeEntry, memory Number) Boolean
-	ParallelTests(Logger).IsApart(TestReach.TestedSample, 0)
-	ParallelTests(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes)
-	ParallelTests(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes - 1) is false
-	ParallelTests(Logger).IsApart(TypeEntry.HelloLogger, 0) is false
-	SlowTests.Count(main) > 0 and (memory is 0 or memory >= ResidentBudget.LargeMachineBytes)
 Inside(reached List(TypeEntry), main TypeEntry, isApart Boolean) List(TypeEntry)
 	ParallelTests(Logger).Inside(List(TypeEntry), TestReach.TestedSample, true).Length is 0
 	ParallelTests(Logger).Inside(List(TypeEntry), TestReach.TestedSample, false) is (TestReach.TestedSample)
@@ -76,7 +85,8 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	total = first.code + tested.code + ChildCode
 	if total > 0
 		return FailChanged(gate, Answer(tested, code = total))
-	Answer(Promote(isFull), gate.known, constants = tested.constants, trial = tested.trial)
+	placed = Answer(Promote(isFull), gate.known, constants = tested.constants, trial = tested.trial)
+	placed.code is 0 then TestUsers(placed, gate) else placed
 ChildCode Number slow
 	ParallelTests(Logger).ChildCode is 0
 	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.ChildCode is 1
@@ -101,6 +111,25 @@ FailChanged(gate Answer, tested Answer) Answer slow
 		constants = tested.constants,
 		trial = tested.trial
 	).DropStamps(names)
+TestUsers(placed Answer, gate Answer) Answer native
+	ParallelTests(Logger).TestUsers(Answer.Empty, Answer.Empty).code is 0
+	File(usedFile).Write("Go Number\n\t2") is not Error
+	File(userFile).Write("Run Number\n\tEditedBase.Go is 1\n\tEditedBase.Go") is not Error
+	edited.TestUsers(Answer.Empty, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 1
+	started = Process.Elapsed
+	found = users.All
+	near = users.Near(found)
+	hint = users.Hint(found.Length - near.Length)
+	if hint is not ""
+		logger.Log(hint)
+	stale = Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
+	if stale.Length is 0
+		Phases.Report("Frontend / users of the edit (" + found.Length + ", none to test)", started)
+		return placed
+	running = Execute(known = gate.known, cached = placed.constants, trial = placed.trial)
+	tested = ParallelTests(value, depRounds = DepRounds(stale, gate, users.root)).TestRounds(running)
+	Phases.Report("Frontend / tests of users (" + stale.Length + " of " + found.Length + ")", started)
+	tested.code is 0 then placed else ParallelTests(logger, path).FailChanged(gate, tested)
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0
 	mutable total = 0
