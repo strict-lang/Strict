@@ -108,7 +108,10 @@ Track(project Text) Texts slow
 	"../Strict/Compiler/Mlir" is in TypeFolders.None.Track("../Strict")
 	"../Strict" is not in TypeFolders.None.Track("../Strict")
 	TypeFolders.None.Track("obj/output/Missing").Length is 0
+	hasWorktrees and TypeFolders.None.Track(worktreeRoot + "/Repo").Length is 0
 	staged = project + "/.git/index"
+	if File(staged).Exists is false
+		return Folders(project)
 	kept = Memo.Texts(staged, Tracking.Indexed)
 	tracked = kept.Length > 0 then kept.Slice(1, kept.Length - 1) else Tracking.Tree(project)
 	if tracked.Length is 1 and tracked.First is Tracking.Unknown
