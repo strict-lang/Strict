@@ -118,8 +118,9 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Process.Lower(false) is not Error and Strict.Log((test, "Missing.strict", ".")).code is not 0
-	Process.IsLowered is false
-	Strict.Log((build, "Missing.strict", ".")).code is not 0 and Process.IsLowered is false
+	constant started = Process.IsLowered
+	Strict.Log((test, "Missing.strict", ".")).code is not 0 and Process.IsLowered is started
+	Strict.Log((build, "Missing.strict", ".")).code is not 0 and Process.IsLowered is started
 	Process.Lower(true) is not Error and Strict.Log((test, "Missing.strict", ".")).code is not 0
 	Process.IsLowered is (Process.OperatingSystem is "Windows") and Process.Lower(false) is not Error
 	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
