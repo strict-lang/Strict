@@ -4398,6 +4398,7 @@
   llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_computed(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal thread_local @strict_claim_clock(0.0 : f64) : f64
+  llvm.mlir.global internal thread_local @strict_claim_timed(0 : i64) : i64
   llvm.mlir.global internal @strict_pool1_busy(0 : i64) : i64
   llvm.mlir.global internal @strict_pool1_job(0 : i64) : i64
   llvm.mlir.global internal @strict_pool1_body(0 : i64) : i64
@@ -4777,7 +4778,8 @@
     return %sentinel : f64
   }
   // a pool worker that reaches a return only records its index and the caller computes the value of the lowest one,
-  // a body whose rerun spent over 100 microseconds before its claim computes its value on the pool from then on
+  // a body whose rerun spent over 100 microseconds before its claim computes its value on the pool from then on. Only
+  // such a rerun asks for the time, on the web it took 3.7 of the 40 ms of a frame of Starfall
   func.func private @strict_parallel_claim(%context: !llvm.ptr, %index: i64) -> f64 {
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
     %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
@@ -4790,6 +4792,14 @@
     %zeroFloat = arith.constant 0.0 : f64
     cf.cond_br %isAnyPool, ^pool, ^compute
   ^compute:
+    %timedSlot = llvm.mlir.addressof @strict_claim_timed : !llvm.ptr
+    %timed = llvm.load %timedSlot : !llvm.ptr -> i64
+    %untimed = arith.constant 0 : i64
+    %isTimed = arith.cmpi ne, %timed, %untimed : i64
+    cf.cond_br %isTimed, ^time, ^own
+  ^own:
+    return %zeroFloat : f64
+  ^time:
     %claimed = func.call @strict_clock() : () -> f64
     %claimedSlot = llvm.mlir.addressof @strict_claim_clock : !llvm.ptr
     llvm.store %claimed, %claimedSlot : f64, !llvm.ptr
@@ -5232,9 +5242,13 @@
     cf.cond_br %isClaimed, ^rerunClaimed, ^earlyStored
   ^rerunClaimed:
     %winnerEnd = arith.addi %winner, %one : i64
+    %timedSlot = llvm.mlir.addressof @strict_claim_timed : !llvm.ptr
+    %timedBefore = llvm.load %timedSlot : !llvm.ptr -> i64
+    llvm.store %one, %timedSlot : i64, !llvm.ptr
     %rerunStart = func.call @strict_clock() : () -> f64
     %rerun = llvm.call %function(%context, %winner, %winnerEnd) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
     %claimedSlot = llvm.mlir.addressof @strict_claim_clock : !llvm.ptr
+    llvm.store %timedBefore, %timedSlot : i64, !llvm.ptr
     %claimedAt = llvm.load %claimedSlot : !llvm.ptr -> f64
     %rerunSpent = arith.subf %claimedAt, %rerunStart : f64
     %rerunLimit = arith.constant 1.0e-4 : f64

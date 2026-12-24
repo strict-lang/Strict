@@ -20,7 +20,9 @@ const answer = (url, options) => {
 	return fs.existsSync(file) ? new Response(fs.readFileSync(file), { headers: { "Content-Length": String(fs.statSync(file).size),
 		"Content-Type": file.endsWith(".wasm") ? "application/wasm" : "text/plain" } }) : missing();
 };
-const sandbox = { setTimeout, clearTimeout, setInterval, clearInterval, Response, TransformStream, AbortController, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance, crypto, navigator,
+let clocked = 0;
+const clock = { now() { clocked++; return performance.now(); }, timeOrigin: performance.timeOrigin, mark() {}, measure() {} };
+const sandbox = { setTimeout, clearTimeout, setInterval, clearInterval, Response, TransformStream, AbortController, WebAssembly, TextDecoder, TextEncoder, URL, Blob, performance: clock, crypto, navigator,
 	console: { log: text => printed.push(text), error: text => { printed.push(text); logged.push(text); }, warn: text => printed.push(text) },
 	document: { body: { append() {} }, getElementById: element, addEventListener() {}, createElement: () => element("made"), querySelector: () => null },
 	location: { pathname: "/Fun.html", protocol: "https:", href: "https://a.b/Fun.html" },
@@ -74,6 +76,7 @@ const asked = async Module => {
 	if (process.argv[3]) await until(() => element("status").textContent.includes(process.argv[3]), process.argv[3] + " on the page");
 	else if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
 	else if (sandbox.Module.strictAskedFiles) await asked(sandbox.Module);
+	assert(clocked < 3000, "the program asked " + clocked + " times for the time");
 	console.log(printed.join("\n"));
 	process.exit(0);
 })().catch(error => { console.log("WebProgram failed: " + error.message); process.exit(1); });

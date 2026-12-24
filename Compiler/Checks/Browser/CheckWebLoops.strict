@@ -114,13 +114,37 @@ constant filtering = (
 	"\t\tif Check(value) is not Error",
 	"\t\t\t\"n\" + value"
 )
+constant finding = (
+	"has logger",
+	"constant many = 20000",
+	"Run",
+	"\tlogger.Log(\"found \" + Sum(Count(many)))",
+	"Count(count Number) Numbers",
+	"\tWebTwiceApp.Count(3) is (0, 1, 2)",
+	"\tfor count",
+	"\t\tindex",
+	"Sum(numbers Numbers) Number",
+	"\tWebTwiceApp.Sum((4, 2, 0)) is 5",
+	"\tmutable total = 0",
+	"\tfor numbers",
+	"\t\ttotal = total + Find(numbers, index % 7)",
+	"\ttotal",
+	"Find(numbers Numbers, wanted Number) Number",
+	"\tWebTwiceApp.Find((3, 5), 5) is 2",
+	"\tfor numbers",
+	"\t\tif value is wanted",
+	"\t\t\treturn index + 1",
+	"\t0"
+)
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
 	if nodes is Error or nodes.Length is 0
 		logger.Log(skipped)
 		return 0
 	folder = folderBase + 1000000.Random.Floor
-	found = Compare(folder, nodes.First + "/node", source + filtering)
+	node = nodes.First + "/node"
+	looped = Compare(folder, node, source + filtering)
+	found = looped is "" then Compare(folder, node, finding) else looped
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
