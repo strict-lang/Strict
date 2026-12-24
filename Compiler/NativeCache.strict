@@ -46,7 +46,9 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	prefix + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
-	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).Output is "./Examples/Release/Windows/Sum.exe"
+	Platform.Current is not Platform.Windows or NativeCache(
+		build, ("Examples/Sum.strict", ".", windowsText)
+	).Output is "./Examples/Release/Windows/Sum.exe"
 	program = command is build and NativeBuild.IsProgram(rest(0))
 	base = NativeBuild.Output(rest(0), program)
 	if webText is in NativeCompiler.Options(rest)

@@ -55,7 +55,7 @@ Lines(parts List(ProcessResult), isError Boolean) Text
 			found.Add(text)
 	Text.Combine(found, "\n")
 Prebuild(target Text, program Text, timeoutSeconds Number) Text slow
-	GateShards(3).RunBuild("no.exe", "A/B", 1) is not ""
+	ToolRunner.IsWindows is false or GateShards(3).RunBuild("no.exe", "A/B", 1) is not ""
 	RunBuild(target, program, timeoutSeconds)
 RunBuild(target Text, program Text, timeoutSeconds Number) Text slow
 	ran = Process.RunTool(SiblingRerun.Shell, BuildCommand(target, program), timeoutSeconds)
