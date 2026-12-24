@@ -8,10 +8,11 @@ constant publishLine = "    llvm.store %count, %countSlot atomic monotonic {alig
 constant exA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant exB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published,test_kept"
+constant exE = ",test_unpacked"
 constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared,test_set,test_read"
 constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
 constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y"
-constant modes = ownedModes + " early inherited quiet volatile"
+constant modes = ownedModes + " early inherited quiet volatile dictionary"
 constant returnParts = (
 	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
 	"%r = func.call @strict_parallel_return(%c, %i, %v) : (!llvm.ptr, i64, f64) -> f64\nreturn %r : f64\n}",
@@ -39,7 +40,7 @@ constant driverParts = (
 	"extern i64 test_swept(void*),test_owned(void*),test_copies(void*),test_put_card(void*),",
 	"test_job_garbage(void*),test_pinned(void*),test_carried(void*),test_checked_collection(void*);",
 	"extern i64 test_reused_counts(void*,_Bool),test_scan_invalidation(void*),test_pool_gpu(void),",
-	"test_published(void*),test_kept(void*);extern void test_released(void);",
+	"test_published(void*),test_kept(void*),test_unpacked(void*);extern void test_released(void);",
 	"extern f64 test_cached(void),test_literal(void),test_first(void),test_second(void),",
 	"test_tools(char**,i64),test_parallel(f64(*)(void*,i64,i64),void*,i64);",
 	"static size_t ws(void){PROCESS_MEMORY_COUNTERS c={sizeof(c)};",
@@ -69,9 +70,11 @@ constant driverParts = (
 	"u.dwLowDateTime)+(f64)(((ULONGLONG)k.dwHighDateTime<<32)|k.dwLowDateTime))/10000;}",
 	"static f64 body(void*x,i64 f,i64 t){if(*(int*)x==1){waited(rdy);Sleep(2);",
 	"}else if(atomic_load(&pub))atomic_fetch_add(&pre,1);return 0;}",
-	"static f64 spin(void*x,i64 f,i64 t){LARGE_INTEGER q,s,e;QueryPerformanceFrequency(&q);",
+	"static atomic_llong spun;static int paced;f64 test_elapsed(f64 r){return paced?atomic_load(&spun)*1e-4/15:r;}",
+	"static f64 spin(void*x,i64 f,i64 t){LARGE_INTEGER q,s,e;static __thread int stalled;",
+	"if(paced&&++stalled==(GetCurrentThreadId()==cal?2:1))Sleep(2);QueryPerformanceFrequency(&q);",
 	"QueryPerformanceCounter(&s);do QueryPerformanceCounter(&e);",
-	"while((e.QuadPart-s.QuadPart)*10000<(t-f)*q.QuadPart);return 0;}",
+	"while((e.QuadPart-s.QuadPart)*10000<(t-f)*q.QuadPart);atomic_fetch_add(&spun,t-f);return 0;}",
 	"static int own_threads(void){int n=0;THREADENTRY32 e={sizeof(e)};",
 	"HANDLE s=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);for(BOOL o=Thread32First(s,&e);o;o=Thread32Next(s,&e))",
 	"n+=e.th32OwnerProcessID==GetCurrentProcessId();CloseHandle(s);return n;}",
@@ -109,9 +112,11 @@ constant driverParts = (
 	"sprintf(p,\"ov%d\",r);sprintf(q,\"text %d\",r);f64 at=txt(p);test_set(at,txt(q));test_parallel(reader,&at,64);}",
 	"printf(\"%d missed\",atomic_load(&missed));return missed!=0;}",
 	"if(c>1&&v[1][0]=='y'){i64 r=test_kept(&c);printf(\"%lld\",r);return r!=0;}",
+	"if(c>1&&v[1][0]=='d'){i64 r=test_unpacked(&c);printf(\"%lld lost\",r);return r!=0;}",
 	"if(c>1&&v[1][0]=='h'){if(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<20)return 0;",
 	"_putenv_s(\"STRICT_THREADS\",\"20\");pub_e=CreateEventA(0,1,1,0);int idle=0,n=own_threads();",
-	"test_parallel(spin,&idle,100);int first=own_threads()-n;test_parallel(spin,&idle,20000);",
+	"cal=GetCurrentThreadId();paced=1;test_parallel(spin,&idle,100);int first=own_threads()-n;",
+	"atomic_store(&spun,0);test_parallel(spin,&idle,20000);",
 	"int all=own_threads()-n;printf(\"%d %d\\n\",first,all);return first>15||all<19;}",
 	"if(c>1&&v[1][0]=='u')return test_put_card(&c)!=1;if(c>1&&v[1][0]=='b'){i64 b=test_copies(&c);",
 	"return b>0&&b<(200<<20)?0:1;}",
@@ -144,7 +149,7 @@ Run(threads = wakeThreads) Number
 BuiltAndCheck(folder Text, threads Text) slow
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
-	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (exA + exB + exC + exD) + " " + optFlags
+	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (exA + exB + exC + exD + exE) + " " + optFlags
 	opt = Process.RunTool(CheckAudit.Opt, oArgs + oText + folder + "/pool.1\"", ToolSeconds)
 	if opt.exitCode is not 0
 		return Error("OptFailed: " + opt.Output + opt.error)
@@ -187,7 +192,7 @@ PatchedPoolRun(runtime Text) Text
 	mutable sub = runtime.Substring(s2, e2 - s2)
 	sub = sub.Replace("  ^look:\n", "  ^look:\n    llvm.call @test_claiming(%job) : (i64) -> ()\n")
 	sub = sub.Replace("  ^leave:\n", "  ^leave:\n    llvm.call @test_retired(%job) : (i64) -> ()\n")
-	runtime.Substring(0, s2) + sub + runtime.Substring(e2)
+	PoolPace.Runtime(runtime.Substring(0, s2) + sub + runtime.Substring(e2))
 MlirConst(path Text, name Text) Text slow
 	prefix = "constant " + name + " = "
 	mutable resolved = ""

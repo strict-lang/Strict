@@ -14284,6 +14284,8 @@
     %unpackedPair = func.call @strict_dictionary_pair(%unpackedKey, %unpackedVal) : (f64, f64) -> f64
     %copyPairSlot = llvm.getelementptr %copyItems[%pairIndex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_list_store_in(%copyPairSlot, %unpackedPair, %copyView) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    // a collection between two pairs makes the copy old, without its card a young collection sweeps the later pairs
+    func.call @strict_gc_card(%copyPairSlot) : (!llvm.ptr) -> ()
     %nextPair = arith.addi %pairIndex, %step : i64
     cf.br ^pairs(%nextPair : i64)
   ^check(%index: i64):

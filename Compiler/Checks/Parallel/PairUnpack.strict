@@ -1,0 +1,22 @@
+Mlir Text
+	PairUnpack.Mlir.Length > 0
+	mutable out = List(Text) + "func.func @test_unpacked(%s: ~p) -> i64 {\n~cgc_init(%s) : (~p) -> ()"
+	out = out + "%yl = ~a1048576 : i64\n%ls = ~mad@strict_gc_young_limit : ~p\n~s%yl, %ls : i64, ~p\n%o = ~a1 : i64"
+	out = out + "%z = ~a0 : i64\n%kp = llvm.alloca %o x f64 : (i64) -> ~p\n%em = ~clist_empty() : () -> f64"
+	out = out + "~s%em, %kp : f64, ~p\n%h = func.constant @strict_hash_number : (f64) -> i64\n%cn = ~a40000 : i64"
+	out = out + "%e = func.constant @strict_equal_number : (f64, f64) -> f64\ncf.br ^fl(%z : i64)\n^fl(%i: i64):"
+	out = out + "%m = arith.cmpi ult, %i, %cn : i64\ncf.cond_br %m, ^st, ^rd\n^st:\n%d = ~l%kp : ~p -> f64"
+	out = out + "%k = arith.sitofp %i : i64 to f64\n%nx = arith.addi %i, %o : i64"
+	out = out + "%nd = ~cdictionary_set_owned(%d, %k, %k, %h, %e) :"
+	out = out + "(f64, f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64\n~s%nd, %kp : f64, ~p\ncf.br ^fl(%nx : i64)"
+	"\n" + Text.Combine(out, "\n") + "\n" + Pairs
+Pairs Text
+	PairUnpack.Pairs.Length > 0
+	mutable out = List(Text) + "^rd:\n%fd = ~l%kp : ~p -> f64\n%it = ~clist_items(%fd) : (f64) -> ~p"
+	out = out + "cf.br ^ck(%z, %z : i64, i64)\n^ck(%j: i64, %bad: i64):\n%mj = arith.cmpi ult, %j, %cn : i64"
+	out = out + "cf.cond_br %mj, ^pr, ^dn\n^pr:\n%ps = ~g%it[%j] : (~p, i64) -> ~p, f64\n%pv = ~l%ps : ~p -> f64"
+	out = out + "%pp = ~cptr(%pv) : (f64) -> ~p\n%ks = ~g%pp[7] : (~p) -> ~p, f64\n%kv = ~l%ks : ~p -> f64"
+	out = out + "%jf = arith.sitofp %j : i64 to f64\n%ok = arith.cmpf oeq, %kv, %jf : f64"
+	out = out + "%in = arith.select %ok, %z, %o : i64\n%nb = arith.addi %bad, %in : i64\n%nj = arith.addi %j, %o : i64"
+	out = out + "cf.br ^ck(%nj, %nb : i64, i64)\n^dn:\nreturn %bad : i64\n}"
+	Text.Combine(out, "\n")

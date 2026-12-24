@@ -1,0 +1,16 @@
+constant opened = "  func.func private @strict_pool_needs_rest()"
+constant closed = "  func.func private @strict_pool_late_created()"
+constant elapsedLine = "    %elapsed = func.call @strict_pool_job_elapsed() : () -> f64"
+constant realLine = "    %real = func.call @strict_pool_job_elapsed() : () -> f64"
+constant clockLine = "    %elapsed = llvm.call @test_elapsed(%real) : (f64) -> f64"
+constant declared = "  llvm.func @test_elapsed(f64) -> f64\n"
+Runtime(runtime Text) Text
+	PoolPace.Runtime(opened + "\n" + elapsedLine + "\n" + closed).Split("test_elapsed").Length is 3
+	PoolPace.Runtime(opened + "\n" + closed) is Error
+	opening = runtime.IndexOf(opened)
+	closing = runtime.IndexOf(closed, opening)
+	sub = runtime.Substring(opening, closing - opening)
+	if elapsedLine is not in sub
+		return Error("Missing the elapsed line of strict_pool_needs_rest")
+	paced = sub.Replace(elapsedLine, realLine + "\n" + clockLine)
+	runtime.Substring(0, opening) + declared + paced + runtime.Substring(closing)
