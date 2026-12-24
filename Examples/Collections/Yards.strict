@@ -1,0 +1,11 @@
+has spots List(Size)
+has flags List(Size)
+constant two = Yards((Size(1, 2), Size(2, 3)), List(Size))
+Make Yards
+	Make.spots.Length is 1
+	Yards(List(Size) + Size(1, 2), List(Size))
+Yards(kind Text) List(Size)
+	two.Yards("a").Length is 2
+	Make.Yards("a").First.Height is 2
+	Make.Yards("b").Length is 0
+	kind is "a" then spots else flags

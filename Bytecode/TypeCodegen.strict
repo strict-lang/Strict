@@ -171,10 +171,12 @@ Starts(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(Method
 		return List(MethodEntry)
 	generator = given.target.fullName is "" then Generator else given
 	type = generator.target.TypeName
-	if DefaultInstance(generator).HasComputed(type) is false
+	defaults = DefaultInstance(generator)
+	if defaults.HasComputed(type) is false
 		return List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
-	code = generator.Expression(Node(NodeKind.Call, type), CodeBlock(List(InstructionEntry), 0, 0, scope))
+	made = Node(NodeKind.MethodCall, type, Node(NodeKind.Type, type))
+	code = defaults.Construct(made, CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
 Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")
