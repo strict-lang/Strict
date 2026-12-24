@@ -891,13 +891,46 @@
   llvm.mlir.global internal thread_local @strict_power_exponent(0 : i64) : i64
   llvm.mlir.global internal thread_local @strict_power_result(4607182418800017408 : i64) : i64
   // base ^ exponent, the same bits as the last power of this thread (a growth per frame in a loop over particles)
-  // reuse its result, pow takes about 30 ns
+  // reuse its result, pow takes about 30 ns. The exponents 2, 0.5, 1, 0 and -1 are what LLVM makes of them when they are
+  // known at build time (pow of the C library gives another last bit for 0.4 % of the squares), without a thread local
   func.func private @strict_power(%base: f64, %exponent: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %one = arith.constant 1.0 : f64
+    %exponentBits = arith.bitcast %exponent : f64 to i64
+    cf.switch %exponentBits : i64, [
+      default: ^any,
+      4611686018427387904: ^square,
+      4602678819172646912: ^root,
+      4607182418800017408: ^done(%base : f64),
+      0: ^done(%one : f64),
+      -4616189618054758400: ^inverse
+    ]
+  ^square:
+    %square = arith.mulf %base, %base : f64
+    cf.br ^done(%square : f64)
+  ^root:
+    %signedRoot = llvm.intr.sqrt(%base) : (f64) -> f64
+    %root = llvm.intr.fabs(%signedRoot) : (f64) -> f64
+    %lowest = arith.constant 0xFFF0000000000000 : f64
+    %highest = arith.constant 0x7FF0000000000000 : f64
+    %isLowest = arith.cmpf oeq, %base, %lowest : f64
+    %bounded = arith.select %isLowest, %highest, %root : f64
+    cf.br ^done(%bounded : f64)
+  ^inverse:
+    %inverse = arith.divf %one, %base : f64
+    cf.br ^done(%inverse : f64)
+  ^any:
+    %baseIsKnown = llvm.call_intrinsic "llvm.is.constant.f64"(%base) : (f64) -> i1
+    %exponentIsKnown = llvm.call_intrinsic "llvm.is.constant.f64"(%exponent) : (f64) -> i1
+    %isKnown = arith.andi %baseIsKnown, %exponentIsKnown : i1
+    cf.cond_br %isKnown, ^known, ^kept
+  ^known:
+    %folded = llvm.intr.pow(%base, %exponent) : (f64, f64) -> f64
+    cf.br ^done(%folded : f64)
+  ^kept:
     %baseSlot = llvm.mlir.addressof @strict_power_base : !llvm.ptr
     %exponentSlot = llvm.mlir.addressof @strict_power_exponent : !llvm.ptr
     %resultSlot = llvm.mlir.addressof @strict_power_result : !llvm.ptr
     %baseBits = arith.bitcast %base : f64 to i64
-    %exponentBits = arith.bitcast %exponent : f64 to i64
     %lastBase = llvm.load %baseSlot : !llvm.ptr -> i64
     %lastExponent = llvm.load %exponentSlot : !llvm.ptr -> i64
     %sameBase = arith.cmpi eq, %baseBits, %lastBase : i64
@@ -907,14 +940,16 @@
   ^reused:
     %lastBits = llvm.load %resultSlot : !llvm.ptr -> i64
     %last = arith.bitcast %lastBits : i64 to f64
-    return %last : f64
+    cf.br ^done(%last : f64)
   ^computed:
     %power = llvm.intr.pow(%base, %exponent) : (f64, f64) -> f64
     %powerBits = arith.bitcast %power : f64 to i64
     llvm.store %baseBits, %baseSlot : i64, !llvm.ptr
     llvm.store %exponentBits, %exponentSlot : i64, !llvm.ptr
     llvm.store %powerBits, %resultSlot : i64, !llvm.ptr
-    return %power : f64
+    cf.br ^done(%power : f64)
+  ^done(%result: f64):
+    return %result : f64
   }
   // a Validated call whose checked members were copied unchanged from a validated instance of the type (MlirValidated)
   func.func private @strict_validated(%instance: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
@@ -7449,6 +7484,7 @@
     %keptRuns = arith.constant 67108864 : i64
     func.call @strict_gc_trim_runs(%keptRuns) : (i64) -> ()
     func.call @strict_gpu_unpin_spare() : () -> ()
+    func.call @strict_gpu_unspill_copies() : () -> ()
     cf.br ^runs(%full : i1)
   ^fail:
     %failedInJob = func.call @strict_rc_busy() : () -> i1
@@ -29663,6 +29699,19 @@
   ^done(%usable: i1):
     return %usable : i1
   }
+  // pinned copies of bytes would leave less than an eighth of the memory of the machine (at least 6 GB) free: the rows
+  // stay in the list too, without a copy they are packed again. Clearing a card pinned 8 GB unasked, H3 Video had 0.1 left
+  func.func private @strict_gpu_spill_crowds(%bytes: i64) -> i1 {
+    %leftSlot = llvm.mlir.addressof @strict_gc_left : !llvm.ptr
+    %left = llvm.load %leftSlot : !llvm.ptr -> i64
+    %eighthShift = arith.constant 3 : i64
+    %eighth = arith.shli %left, %eighthShift : i64
+    %least = arith.constant 6442450944 : i64
+    %kept = arith.maxui %eighth, %least : i64
+    %asked = arith.addi %kept, %bytes : i64
+    %isShort = func.call @strict_memory_short(%asked) : (i64) -> i1
+    return %isShort : i1
+  }
   // copies the device rows of entry into pinned host memory once (header word, then header and rows), the GPU is idle
   func.func private @strict_gpu_spill(%entry: !llvm.ptr) {
     %none = arith.constant 0 : i64
@@ -29711,7 +29760,10 @@
     %budget = arith.constant 8589934592 : i64
     %fits = arith.cmpi ule, %spilledAfter, %budget : i64
     %spillable = arith.andi %readable, %fits : i1
-    cf.cond_br %spillable, ^pin, ^done
+    cf.cond_br %spillable, ^room, ^done
+  ^room:
+    %crowded = func.call @strict_gpu_spill_crowds(%total) : (i64) -> i1
+    cf.cond_br %crowded, ^done, ^pin
   ^pin:
     %pinned = func.call @strict_gpu_pinned(%total) : (i64) -> i64
     %isPinned = arith.cmpi ne, %pinned, %none : i64
@@ -30252,6 +30304,38 @@
     cf.cond_br %isHost, ^unhost, ^next(%following : i64)
   ^unhost:
     llvm.store %none, %hostSlot : i64, !llvm.ptr
+    cf.br ^next(%following : i64)
+  ^done:
+    return
+  }
+  // the pinned copies of rows whose list lives go back too when the heap finds no room, they are packed again
+  func.func private @strict_gpu_unspill_copies() {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %slots = arith.constant 1024 : i64
+    %spilledSlot = llvm.mlir.addressof @strict_gpu_spilled_bytes : !llvm.ptr
+    %spilled = llvm.load %spilledSlot : !llvm.ptr -> i64
+    %hasCopies = arith.cmpi ne, %spilled, %none : i64
+    cf.cond_br %hasCopies, ^wait, ^done
+  ^wait:
+    func.call @strict_gpu_synchronize() : () -> ()
+    cf.br ^next(%none : i64)
+  ^next(%index: i64):
+    %more = arith.cmpi slt, %index, %slots : i64
+    cf.cond_br %more, ^check, ^done
+  ^check:
+    %slot = func.call @strict_gpu_spill_at(%index) : (i64) -> !llvm.ptr
+    %listBits = llvm.load %slot : !llvm.ptr -> i64
+    %hostedFlags = llvm.mlir.addressof @strict_gpu_spill_hosted : !llvm.ptr
+    %hostedSlot = llvm.getelementptr %hostedFlags[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<1024 x i64>
+    %hosted = llvm.load %hostedSlot : !llvm.ptr -> i64
+    %isUsed = arith.cmpi ne, %listBits, %none : i64
+    %isCopied = arith.cmpi eq, %hosted, %none : i64
+    %isCopy = arith.andi %isUsed, %isCopied : i1
+    %following = arith.addi %index, %one : i64
+    cf.cond_br %isCopy, ^release, ^next(%following : i64)
+  ^release:
+    func.call @strict_gpu_unspill_slot(%index, %slot) : (i64, !llvm.ptr) -> ()
     cf.br ^next(%following : i64)
   ^done:
     return

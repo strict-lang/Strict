@@ -131,7 +131,7 @@ An optional second argument names the root, the folder of Strict's base types (d
 - Exit codes: 0 at least one test line ran and all passed, 1 a test failed, 2 called wrongly, 3 refused before or while it ran, 4 out of time or memory or a test too slow, 5 a fault of Strict or a system without the needed limits (macOS until now). Only 0 is a pass.
 - `StrangerText` refuses what the parser does not understand, names outside of the base data types, `native` and `slow` methods, more than 65536 letters and nesting beyond 40. `Bytecode/Allowing/Allowed.strict` is the short list of native methods a stranger may reach, a new one is refused until somebody adds it. `CallGate` walks all reachable calls before the run and `Routes` asks again at each call.
 - The run is a child without rights (`TestBudget.Confine`): it writes no file, starts no program, gets no more memory than told and ends with its parent. On Windows sockets are closed only by the short list. Neither a server nor a build is started.
-- `Compiler/Checks/Closed/CheckClosed.strict` tries `Attempts.txt` and the texts in BenServer/Reading, a new way around it belongs in there as one line. No server uses the command yet.
+- `Compiler/Checks/Closed/CheckClosed.strict` tries `Attempts.txt` and the texts in BenServer/Reading, a new way around it belongs in there as one line. BenServer runs returned code through it behind its own reader, switched off until the owner opens it. It reads the lines `Test passed:`, keep their form.
 
 ### Mutation
 

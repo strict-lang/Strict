@@ -1,5 +1,6 @@
 has logger
 constant growthLimit = 60
+constant bytesPerMegabyte = 1048576
 constant grewText = " grew "
 constant megabytes = " MB"
 constant closed = "open false"
@@ -16,6 +17,17 @@ constant askA = "has logger\nEscaped(count Number) Numbers\n\tWarmQuery(Logger).
 constant askB = "\t\t\t\tspot = spot * spot + start\n\t\t\t\tsteps = steps + 1\n\t\tsteps\nWarmed(rounds Number) Number\n\tmutable total = 0\n\tfor rounds\n\t\ttotal = total + Escaped(4000)(0)\n\ttotal\nAsked(seconds Number) Number"
 constant askC = "\tWarmQuery(Logger).Asked(0) is 0\n\tlet started = Process.Elapsed\n\tfor as long as GpuMemory.Available is 0 and Process.Elapsed - started < seconds\n\t\tProcess.Wait(0.05)\n\tGpuMemory.Available"
 constant askD = "Run\n\tlet warmed = Warmed(3000)\n\tlet first = Asked(3)\n\tlogger.Log(\"warm \" + warmed + \" asked \" + (first > 0) + \" open \" + (GpuMemory.Stamped >= 0))"
+constant shortest = 4
+constant clearedCard = "ClearedCard"
+constant same = "same true"
+constant keptText = " kept "
+constant keptLimit = 900
+constant clearA = "has logger\nconstant columns = 32768\nNumbers(count Number) Numbers\n\tClearedCard(Logger).Numbers(2) is (0, 1)\n\tfor count\n\t\tindex % 7\nRows(count Number) List(Numbers)"
+constant clearB = "\tClearedCard(Logger).Rows(0).Length is 0\n\tfor count\n\t\tNumbers(columns + index % 1)"
+constant clearC = "Filled(times Number) Number\n\tClearedCard(Logger).Filled(0) is 0\n\tfor times\n\t\tRows(512).Length\nRun\n\tlet batch = Batch(Rows(2048), Numbers(2048))\n\tlet tokens = Numbers(columns * 8)"
+constant clearD = "\tlet first = batch.Sums(tokens).Sum\n\tGpuMemory.Trim\n\tlet before = Process.MemoryUsed\n\tGpuMemory.Evict\n\tlet grew = Process.MemoryUsed - before"
+constant clearE = "\tlet filled = Filled(20)\n\tlet kept = Process.MemoryUsed - before\n\tlet same = filled is 10240 and batch.Sums(tokens).Sum is first"
+constant clearF = "\tlogger.Log(\"same \" + same + \" grew \" + (grew / 1048576).Round + \" MB, kept \" + (kept / 1048576).Round + \" MB\")"
 constant sliceA = "has logger\nTable(count Number) Numbers\n\tDeviceSlice(Logger).Table(2) is (1, 1.125)\n\tfor count\n\t\tindex / 8 + 1\nEnds(table Numbers) Text\n\tDeviceSlice(Logger).Ends((1, 2, 3, 4)) is \"1 3 4\""
 constant sliceB = "\tlet head = table.Slice(0, table.Length / 2)\n\tlet tail = table.Slice(table.Length / 2, table.Length / 2)\n\t(head.First to Text) + \" \" + tail.First + \" \" + table.Length"
 constant sliceC = "Run\n\tlogger.Log(\"sliced \" + Ends(Table(20000)))"
@@ -59,4 +71,32 @@ Device(folder Text) Text slow
 	if asked is not in query
 		return Error("FreeGpuMemoryUnknownBesideTheOpeningThread: " + query)
 	cut = CheckGpuResidency.BuiltAndRan(folder, "DeviceSlice", sliceA + "\n" + sliceB + "\n" + sliceC, everyLoop)
-	cut is Error then cut else sliced is in cut then checked else Error("SliceShortenedItsList: " + cut)
+	if cut is Error
+		return cut
+	kept = ClearCard(folder)
+	kept is Error then kept else sliced is in cut then checked + kept else Error("SliceShortenedItsList: " + cut)
+ClearCard(folder Text) Text slow
+	code = clearA + "\n" + clearB + "\n" + clearC + "\n" + clearD + "\n" + clearE + "\n" + clearF
+	left = "STRICT_FREE=" + (GpuMemory.HostAvailable / bytesPerMegabyte / shortest).Floor
+	cleared = CheckGpuResidency.BuiltAndRan(folder, clearedCard, code, List(Text) + left)
+	if cleared is Error
+		return cleared
+	filled = CheckGpuResidency.Launch(folder, clearedCard, List(Text) + "STRICT_HEAP=1400").Output
+	pins = CheckPins(cleared)
+	pins is Error then pins else pins + CheckReturned(filled)
+CheckReturned(output Text) Text
+	CheckDeviceMemory.CheckReturned("same true grew 518 MB, kept 621 MB") is ", a full heap takes its copies back"
+	CheckDeviceMemory.CheckReturned("same true grew 518 MB, kept 1135 MB") is Error
+	CheckDeviceMemory.CheckReturned("same false grew 518 MB, kept 621 MB") is Error
+	kept = output.Split(keptText).Last.Split(megabytes).First to Number
+	if same is not in output or kept is Error or kept > keptLimit
+		return Error("FullHeapKeepsPinnedCopies: " + output)
+	", a full heap takes its copies back"
+CheckPins(output Text) Text
+	CheckDeviceMemory.CheckPins("same true grew 3 MB, kept 700 MB") is ", a cleared card pins nothing when memory is short"
+	CheckDeviceMemory.CheckPins("same true grew 512 MB, kept 9 MB") is Error
+	CheckDeviceMemory.CheckPins("same false grew 1 MB, kept 9 MB") is Error
+	grew = output.Split(grewText).Last.Split(megabytes).First to Number
+	if same is not in output or grew is Error or grew > growthLimit
+		return Error("ClearedCardPinnedMemory: " + output)
+	", a cleared card pins nothing when memory is short"
