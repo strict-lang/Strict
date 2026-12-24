@@ -170,7 +170,7 @@ constant leftoverBody = (
 constant mrArithCmpiUlt = "%mr = arith.cmpi ult, %i, %to : i64\ncf.cond_br %mr, ^al, ^dn\n^al:"
 All Text
 	CheckParallelMlir.All.Length > 0
-	kept = m39 + "\n" + Text.Combine(keptParts, "\n")
+	kept = BornMarked.Mlir + m39 + "\n" + Text.Combine(keptParts, "\n")
 	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + PairUnpack.Mlir + kept
 	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @strict_").Replace("~a", "arith.constant ")
 	written = spelled.Replace("~g", "llvm.getelementptr ").Replace("~l", "llvm.load ").Replace("~s", "llvm.store ")

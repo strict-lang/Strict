@@ -1,0 +1,34 @@
+Mlir Text
+	BornMarked.Mlir.Length > 0
+	mutable out = List(Text) + "func.func @test_child(%y: ~p) attributes {llvm.passthrough = [\"noinline\"]} {"
+	out = out + "%sm = ~a32 : i64\n%ch = ~calloc(%sm) : (i64) -> ~p\n%cb = ~cbits(%ch) : (~p) -> f64"
+	out = out + "~s%cb, %y : f64, ~p\n~crc_written_in(%y, %y) : (~p, ~p) -> ()\nreturn\n}"
+	"\n" + Text.Combine(out, "\n") + "\n" + Others
+Others Text
+	BornMarked.Others.Length > 0
+	mutable out = List(Text) + "func.func @test_others() attributes {llvm.passthrough = [\"noinline\"]} {"
+	out = out + "%o = ~a1 : i64\n%z = ~a0 : i64\n%n = ~a64 : i64\n%sz = ~a48 : i64\ncf.br ^lp(%z : i64)"
+	out = out + "^lp(%i: i64):\n%more = arith.cmpi ult, %i, %n : i64\ncf.cond_br %more, ^al, ^dn\n^al:"
+	out = out + "%a = ~calloc(%sz) : (i64) -> ~p\n%b = ~calloc_text(%sz) : (i64) -> ~p\n%ni = arith.addi %i, %o : i64"
+	out = out + "cf.br ^lp(%ni : i64)\n^dn:\nreturn\n}"
+	Text.Combine(out, "\n") + "\n" + Freed
+Freed Text
+	BornMarked.Freed.Length > 0
+	mutable out = List(Text) + "func.func @test_newborn(%s: ~p) -> i64 {\n~cgc_init(%s) : (~p) -> ()"
+	out = out + "~crc_counted() : () -> ()\n%yl = ~a67108864 : i64\n%ls = ~mad@strict_gc_young_limit : ~p"
+	out = out + "~s%yl, %ls : i64, ~p\n%o = ~a1 : i64\n%z = ~a0 : i64\n%sz = ~a640 : i64\n%ks = ~a32 : i64"
+	out = out + "%kb = ~calloc(%ks) : (i64) -> ~p\n%kw = llvm.ptrtoint %kb : ~p to i64"
+	out = out + "%x = ~calloc(%sz) : (i64) -> ~p\n%xw = llvm.ptrtoint %x : ~p to i64\n%xb = ~cbits(%x) : (~p) -> f64"
+	out = out + "%no = ~a0.0 : f64\n~crc_dead(%xb, %no) : (f64, f64) -> ()\n~crc_reclaim() : () -> ()"
+	out = out + "%lm = ~a400 : i64\ncf.br ^nx(%z : i64)\n^nx(%i: i64):\n%y = ~calloc(%sz) : (i64) -> ~p"
+	out = out + "%yw = llvm.ptrtoint %y : ~p to i64\n%same = arith.cmpi eq, %yw, %xw : i64"
+	out = out + "%ni = arith.addi %i, %o : i64\n%last = arith.cmpi uge, %ni, %lm : i64"
+	Text.Combine(out, "\n") + "\n" + Filled
+Filled Text
+	BornMarked.Filled.Length > 0
+	mutable out = List(Text) + "%stop = arith.ori %same, %last : i1\ncf.cond_br %stop, ^fill, ^nx(%ni : i64)"
+	out = out + "^fill:\nfunc.call @test_child(%y) : (~p) -> ()\nfunc.call @test_others() : () -> ()"
+	out = out + "%yg = ~afalse\n~cgc_run(%yg) : (i1) -> ()\n%cv = ~l%y : ~p -> i64"
+	out = out + "%kept = ~cgc_is_marked(%cv) : (i64) -> i1\n%held = ~cgc_is_marked(%kw) : (i64) -> i1"
+	out = out + "%both = arith.andi %kept, %held : i1\n%r = arith.extui %both : i1 to i64\nreturn %r : i64\n}"
+	Text.Combine(out, "\n") + "\n"

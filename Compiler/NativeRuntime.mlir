@@ -10236,6 +10236,7 @@
     %next = arith.addi %class, %one : i64
     cf.br ^unsweep(%next : i64)
   ^mark:
+    func.call @strict_gc_spans_forgotten() : () -> ()
     func.call @strict_gc_unmark_large() : () -> ()
     func.call @strict_gc_pages_young() : () -> ()
     %cleanOnly = arith.constant false
@@ -12578,6 +12579,38 @@
   ^done:
     return
   }
+  // the free spans of every class, the open span of every lane and the blocks the counts gave back are forgotten: a
+  // collection sweeps the pages again, and the marking of the whole heap in a reclaim (STRICT_RC_CHECK) must not hand
+  // out a block a stale stack word made it mark, the first stores into a new block have no card (the next young
+  // collection swept what such a block held, a cold check with STRICT_YOUNG=1 crashed in one of three runs)
+  func.func private @strict_gc_spans_forgotten() {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %classCount = arith.constant 64 : i64
+    cf.br ^reset(%zero : i64)
+  ^reset(%resetClass: i64):
+    %moreResets = arith.cmpi ult, %resetClass, %classCount : i64
+    cf.cond_br %moreResets, ^resetOne, ^lanes
+  ^resetOne:
+    %spans = llvm.mlir.addressof @strict_gc_spans : !llvm.ptr
+    %spanSlot = llvm.getelementptr %spans[0, %resetClass] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x i64>
+    llvm.store %zero, %spanSlot : i64, !llvm.ptr
+    %nextReset = arith.addi %resetClass, %one : i64
+    cf.br ^reset(%nextReset : i64)
+  ^lanes:
+    %lanes = llvm.mlir.addressof @strict_gc_lanes : !llvm.ptr
+    %lanesBytes = arith.constant 524288 : i64
+    %noByte = arith.constant 0 : i32
+    %clearedLanes = llvm.call @memset(%lanes, %noByte, %lanesBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %laneSpans = llvm.mlir.addressof @strict_gc_lane_spans : !llvm.ptr
+    %laneSpansBytes = arith.constant 262144 : i64
+    %clearedSpans = llvm.call @memset(%laneSpans, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %lanePending = llvm.mlir.addressof @strict_gc_lane_pending : !llvm.ptr
+    %clearedPending = llvm.call @memset(%lanePending, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    func.call @strict_gc_lanes_carried() : () -> ()
+    func.call @strict_rc_collected() : () -> ()
+    return
+  }
   func.func private @strict_gc_run(%requested: i1) {
     func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
@@ -12607,7 +12640,7 @@
   ^young:
     %scan = arith.constant true
     func.call @strict_gc_cards_done(%scan) : (i1) -> ()
-    cf.br ^reset(%zero : i64)
+    cf.br ^mark
   ^unsweep(%class: i64):
     %more = arith.cmpi ult, %class, %classCount : i64
     cf.cond_br %more, ^unsweepOne, ^unmarked
@@ -12620,28 +12653,9 @@
     func.call @strict_gc_pages_young() : () -> ()
     %skip = arith.constant false
     func.call @strict_gc_cards_done(%skip) : (i1) -> ()
-    cf.br ^reset(%zero : i64)
-  ^reset(%resetClass: i64):
-    %moreResets = arith.cmpi ult, %resetClass, %classCount : i64
-    cf.cond_br %moreResets, ^resetOne, ^mark
-  ^resetOne:
-    %spans = llvm.mlir.addressof @strict_gc_spans : !llvm.ptr
-    %spanSlot = llvm.getelementptr %spans[0, %resetClass] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x i64>
-    llvm.store %zero, %spanSlot : i64, !llvm.ptr
-    %nextReset = arith.addi %resetClass, %one : i64
-    cf.br ^reset(%nextReset : i64)
+    cf.br ^mark
   ^mark:
-    %lanes = llvm.mlir.addressof @strict_gc_lanes : !llvm.ptr
-    %lanesBytes = arith.constant 524288 : i64
-    %noByte = arith.constant 0 : i32
-    %clearedLanes = llvm.call @memset(%lanes, %noByte, %lanesBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    %laneSpans = llvm.mlir.addressof @strict_gc_lane_spans : !llvm.ptr
-    %laneSpansBytes = arith.constant 262144 : i64
-    %clearedSpans = llvm.call @memset(%laneSpans, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    %lanePending = llvm.mlir.addressof @strict_gc_lane_pending : !llvm.ptr
-    %clearedPending = llvm.call @memset(%lanePending, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    func.call @strict_gc_lanes_carried() : () -> ()
-    func.call @strict_rc_collected() : () -> ()
+    func.call @strict_gc_spans_forgotten() : () -> ()
     %markedSlot = llvm.mlir.addressof @strict_gc_marked : !llvm.ptr
     llvm.store %zero, %markedSlot : i64, !llvm.ptr
     %markedLargeSlot = llvm.mlir.addressof @strict_gc_marked_large : !llvm.ptr
