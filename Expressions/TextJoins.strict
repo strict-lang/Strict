@@ -10,6 +10,7 @@ constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any"), ("T
 constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "kinds is sizes", "nested is sizes.Slice(0, 1)", "2 is in any")
 constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
+constant Holding = TextJoins(ResolveCheck.Inference(("Any.strict", "List.strict", "Number.strict", "Examples/Collections/CountedWords.strict")))
 constant Checking = ArgumentTypes(operating.inference)
 constant None = KnownTypes.NoMembers
 constant Arithmetic = "MethodNotFound: Character.*, a Character has no arithmetic, write c.number * 2"
@@ -65,7 +66,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	if unequal is not "" or isTyped is false
 		return unequal
 	negated = Negate(node, left)
-	joined = negated is "" then Join(node, left, right) + Mix(node, left, right) + Bracket(node, left) else negated
+	joined = negated is "" then Join(node, left, right) + Mix(node, left, right) + Bracket(node, left, right) else negated
 	several = joined is "" then Several(node, (left, right), scope) else joined
 	several is "" then Operator(node, left, right) else several
 Differ(node Node, left Text, right Text) Text
@@ -145,8 +146,9 @@ Refuse(node Node, left Text, right Text) Text
 	isCoded = left is TypeName.Number and right is TypeName.Character and node.text is in ("+", "-", "*", "/", "%", "^")
 	coded = "ArgumentTypeMismatch: Number." + node.text + " got a Character, write " + (node.children(1) to Text)
 	isCoded then coded + ".number" else ""
-Bracket(node Node, left Text) Text
-	operating.Bracket(Read("size * (4)"), TypeName.Number) is Bracketed
+Bracket(node Node, left Text, right Text) Text
+	operating.Bracket(Read("size * (4)"), TypeName.Number, "Numbers") is Bracketed
+	Holding.Bracket(Read("words is (2)"), "CountedWords", "Numbers") is ""
 	operating.Issue(Read("2 > (1)"), Keyed, None).EndsWith("write 2 > 1")
 	operating.Issue(Read("2 - (name)"), Keyed, None).StartsWith("ArgumentTypeMismatch: name in brackets")
 	operating.Issue(Read("sizes * (4)"), Keyed, None) is ""
@@ -154,14 +156,15 @@ Bracket(node Node, left Text) Text
 	operating.Issue(Read("2 * (3, 4)"), Keyed, None) is ""
 	owner = ArgumentTypes(inference).Owner(left, node.text)
 	declared = inference.types.ParameterScope(owner).TypeOf(node.text + " types")
-	right = node.children(1)
-	isSingle = right.Kind is NodeKind.List and right.children.Length is 1
-	isList = ListFits(inference.types).IsList(left) or ListFits(inference.types).IsList(declared)
+	list = node.children(1)
+	isSingle = list.Kind is NodeKind.List and list.children.Length is 1
+	fits = ListFits(inference.types)
+	isList = fits.IsList(left) or fits.IsList(declared) or fits.IsHeld(right, left)
 	isJoined = left is in (TypeName.Text, TypeName.Generic) or node.text is "+" and left is TypeName.Number
 	if isSingle is false or isList or isJoined or declared is in ("", TypeName.Generic, TypeName.Any)
 		return ""
 	constant advice = " in brackets is a list with one element, remove the brackets or write "
-	argumentTypeMismatch + right.children(0) + advice + Node(node.Kind, node.text, (node.children(0), right.children(0)))
+	argumentTypeMismatch + list.children(0) + advice + Node(node.Kind, node.text, (node.children(0), list.children(0)))
 Mix(node Node, left Text, right Text) Text
 	operating.Issue(Read("sizes + name"), Keyed, None) is Mixed
 	operating.Issue(Read("sizes + true"), Keyed, None).EndsWith("to a list of Number")
