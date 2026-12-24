@@ -772,6 +772,11 @@
     %zero = arith.constant 0.0 : f64
     return %zero : f64
   }
+  // never asked for a full collection or an end: a page can not tell, the heap ends at its limit
+  func.func private @strict_memory_short(%left: i64) -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
   // Process.Id: a browser page has no process id
   func.func private @strict_process_id(%self: f64) -> f64 {
     %none = arith.constant 0.0 : f64

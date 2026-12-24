@@ -1950,6 +1950,16 @@
     %bytes = arith.uitofp %available : i64 to f64
     return %bytes : f64
   }
+  // less memory than left is free: a growing heap collects and then ends instead of taking all of the machine
+  func.func private @strict_memory_short(%left: i64) -> i1 {
+    %available = func.call @strict_memory_available() : () -> f64
+    %asked = arith.uitofp %left : i64 to f64
+    %none = arith.constant 0.0 : f64
+    %isKnown = arith.cmpf ogt, %available, %none : f64
+    %isLess = arith.cmpf olt, %available, %asked : f64
+    %isShort = arith.andi %isKnown, %isLess : i1
+    return %isShort : i1
+  }
   // Process.Id: the id of this process, a strict.exe self-build skips its own server when it restarts them
   func.func private @strict_process_id(%self: f64) -> f64 {
     %process = llvm.call @GetCurrentProcessId() : () -> i32

@@ -1182,6 +1182,11 @@
     %zero = arith.constant 0.0 : f64
     return %zero : f64
   }
+  // never asked for a full collection or an end: free memory is unknown, the system ends a program itself when memory runs out
+  func.func private @strict_memory_short(%left: i64) -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
   llvm.func @pthread_attr_init(!llvm.ptr) -> i32
   llvm.func @pthread_attr_setstacksize(!llvm.ptr, i64) -> i32
   llvm.func @pthread_create(!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32

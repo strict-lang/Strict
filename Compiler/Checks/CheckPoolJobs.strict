@@ -6,6 +6,12 @@ constant Filled = "has logger\nFilled(at Number, count Number) Number\n\tPoolGro
 constant Seconds = "Seconds(dictionaries Number, entries Number) Number\n\tPoolGrowth(Logger).Seconds(2, 3) < 1\n\tstarted = Process.Elapsed\n\ttotal = Lengths(dictionaries, entries).Sum\n\tProcess.Elapsed - started + total * 0.0\n"
 constant Listed = "Lengths(dictionaries Number, entries Number) Numbers\n\tPoolGrowth(Logger).Lengths(2, 3) is (3, 3)\n\tfor dictionaries\n\t\tFilled(index, entries)\n"
 constant Compared = "Run\n\tsmall = Seconds(1280, 400)\n\tlarge = Seconds(64, 8000)\n\tlogger.Log(large < small * 4 + 0.2 then \"grown in place\" else \"copied while growing: \" + large + \" s\")"
+constant Texts = "has logger\nDoubled(rounds Number) Text\n\tPoolTexts(Logger).Doubled(1) is \"xx\"\n\tmutable whole = \"x\"\n\tfor rounds\n\t\twhole = whole + whole\n\twhole\n"
+constant Growths = "Grown(seed Text, rounds Number) Number\n\tPoolTexts(Logger).Grown(\"a\", 2) is 3\n\tmutable whole = seed\n\tfor rounds\n\t\twhole = whole + index % 10\n\twhole.Length\n"
+constant Together = "Lengths(seed Text, count Number) Numbers\n\tPoolTexts(Logger).Lengths(\"a\", 2) is (1002, 1002)\n\tfor count\n\t\tGrown(seed + index, 1000)\nRun\n\tlogger.Log(\"total \" + Lengths(Doubled(20), 8).Sum)"
+constant textsName = "/PoolTexts"
+constant SmallHeap = "STRICT_HEAP=256&& set STRICT_THREADS=4"
+constant NoRoom = "STRICT_FREE=1000000&& set STRICT_THREADS=4"
 Run Number
 	folder = "Examples/PoolJobsCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -13,10 +19,18 @@ Run Number
 	output = CheckMemory.RunBuilt(folder + "/PoolJobs", Words + Lengths + Rounds, CheckMemory.LogEnv, "total 400000")
 	growing = Filled + Seconds + Listed + Compared
 	grown = CheckMemory.RunBuilt(folder + "/PoolGrowth", growing, CheckMemory.LogEnv, "grown in place")
+	texts = grown is Error then grown else CheckTexts(folder)
 	Directory.Delete(folder)
-	if grown is Error
-		return grown
+	if texts is Error
+		return texts
 	if output is Error or output.Split("Collection: ").Length > 5
 		return Error("PoolJobsCollectedTooOften: " + output)
 	logger.Log("CheckPoolJobs passed")
 	0
+CheckTexts(folder Text) slow
+	kept = CheckMemory.RunBuilt(folder + textsName, Texts + Growths + Together, SmallHeap, "total 8396616")
+	if kept is Error
+		return kept
+	short = Process.RunTool("cmd", "/c set " + NoRoom + "&& \"" + folder + textsName + ".exe\"", CheckMemory.ToolSeconds)
+	if short.exitCode is 0 or "no room left on the machine for heap pages" is not in short.Output
+		return Error("HeapGrewWithoutRoom: " + short.Output)

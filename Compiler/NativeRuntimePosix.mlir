@@ -1186,6 +1186,11 @@
     %result = arith.sitofp %counted : i64 to f64
     return %result : f64
   }
+  // never asked for a full collection or an end: the free pages leave out the file cache the kernel gives back, it ends a program itself when memory runs out
+  func.func private @strict_memory_short(%left: i64) -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
   llvm.func @pthread_self() -> i64
   llvm.func @pthread_getattr_np(i64, !llvm.ptr) -> i32
   llvm.func @pthread_attr_getstack(!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32

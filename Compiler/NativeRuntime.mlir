@@ -2472,8 +2472,8 @@
     %block = func.call @strict_alloc_text(%blockSize) : (i64) -> !llvm.ptr
     %placedBlock = llvm.getelementptr %block[%header] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
-    %contextBytes = arith.constant 40 : i64
-    %context = func.call @strict_malloc(%contextBytes) : (i64) -> !llvm.ptr
+    %contextWords = arith.constant 5 : i64
+    %context = llvm.alloca %contextWords x i64 : (i64) -> !llvm.ptr
     llvm.store %flat, %context : !llvm.ptr, !llvm.ptr
     %blockSlot = llvm.getelementptr %context[1] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
     llvm.store %placedBlock, %blockSlot : !llvm.ptr, !llvm.ptr
@@ -2485,7 +2485,6 @@
     llvm.store %total, %totalSlot : i64, !llvm.ptr
     %body = func.constant @strict_packed_placing : (!llvm.ptr, i64, i64) -> f64
     %ran = func.call @strict_parallel(%body, %context, %count) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
-    llvm.call @free(%context) : (!llvm.ptr) -> ()
     llvm.call @free(%offsets) : (!llvm.ptr) -> ()
     cf.br ^written(%none : i64)
   ^written(%writtenIndex: i64):
@@ -3224,6 +3223,66 @@
     return %argumentsError : f64
   }
   llvm.mlir.global internal constant @strict_gc_heap_switch("\0B\00\00\00\00\00\00\00\0B\00\00\00\00\00\00\00STRICT_HEAP\00") : !llvm.array<28 x i8>
+  llvm.mlir.global internal constant @strict_gc_free_switch("\0B\00\00\00\00\00\00\00\0B\00\00\00\00\00\00\00STRICT_FREE\00") : !llvm.array<28 x i8>
+  // the bytes of memory a growing heap leaves to the machine: STRICT_FREE in MB, else 1/64 of it, and the heap this
+  // counts from (a quarter of the memory, any size with STRICT_FREE), so a small program never pays for a big one;
+  // shortage is 1 when that much was not left at the last step of 64 MB, 2 after a full collection ran since
+  llvm.mlir.global internal @strict_gc_left(0 : i64) : i64
+  llvm.mlir.global internal @strict_gc_left_from(0 : i64) : i64
+  llvm.mlir.global internal @strict_gc_shortage(0 : i64) : i64
+  func.func private @strict_gc_left_init(%hostBytes: i64) {
+    %nameLengths = llvm.mlir.addressof @strict_gc_free_switch : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %setting = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isUnset = llvm.icmp "eq" %setting, %unset : !llvm.ptr
+    %smallShift = arith.constant 6 : i64
+    %quarterShift = arith.constant 2 : i64
+    %small = arith.shrui %hostBytes, %smallShift : i64
+    %quarter = arith.shrui %hostBytes, %quarterShift : i64
+    cf.cond_br %isUnset, ^store(%small, %quarter : i64, i64), ^given
+  ^given:
+    %megabytes = llvm.call @atoll(%setting) : (!llvm.ptr) -> i64
+    %megabyteShift = arith.constant 20 : i64
+    %bytes = arith.shli %megabytes, %megabyteShift : i64
+    %anySize = arith.constant 0 : i64
+    cf.br ^store(%bytes, %anySize : i64, i64)
+  ^store(%left: i64, %from: i64):
+    %leftSlot = llvm.mlir.addressof @strict_gc_left : !llvm.ptr
+    llvm.store %left, %leftSlot : i64, !llvm.ptr
+    %fromSlot = llvm.mlir.addressof @strict_gc_left_from : !llvm.ptr
+    llvm.store %from, %fromSlot : i64, !llvm.ptr
+    return
+  }
+  // asked before a heap of committed bytes grows to ending: 0 go on, 1 the machine is short of memory and a full
+  // collection comes first (inside a pool job at its next safepoint), 2 one ran and it is still short
+  func.func private @strict_gc_short(%committed: i64, %ending: i64) -> i64 {
+    %none = arith.constant 0 : i64
+    %asked = arith.constant 1 : i64
+    %collected = arith.constant 2 : i64
+    %stepShift = arith.constant 26 : i64
+    %before = arith.shrui %committed, %stepShift : i64
+    %after = arith.shrui %ending, %stepShift : i64
+    %isStep = arith.cmpi ne, %before, %after : i64
+    %fromSlot = llvm.mlir.addressof @strict_gc_left_from : !llvm.ptr
+    %from = llvm.load %fromSlot : !llvm.ptr -> i64
+    %isBig = arith.cmpi ugt, %ending, %from : i64
+    %isChecked = arith.andi %isStep, %isBig : i1
+    cf.cond_br %isChecked, ^measure, ^unchanged
+  ^unchanged:
+    return %none : i64
+  ^measure:
+    %leftSlot = llvm.mlir.addressof @strict_gc_left : !llvm.ptr
+    %left = llvm.load %leftSlot : !llvm.ptr -> i64
+    %isShort = func.call @strict_memory_short(%left) : (i64) -> i1
+    %shortageSlot = llvm.mlir.addressof @strict_gc_shortage : !llvm.ptr
+    %shortage = llvm.load %shortageSlot : !llvm.ptr -> i64
+    %isCollected = arith.cmpi eq, %shortage, %collected : i64
+    %next = arith.select %isCollected, %collected, %asked : i64
+    %state = arith.select %isShort, %next, %none : i64
+    llvm.store %state, %shortageSlot : i64, !llvm.ptr
+    return %state : i64
+  }
   // STRICT_HEAP sets the collector heap in MB, a native run checks the 1 GB of iOS
   func.func private @strict_gc_heap_bytes() -> i64 {
     %heapSlot = llvm.mlir.addressof @strict_heap_bytes : !llvm.ptr
@@ -3326,6 +3385,7 @@
     %roomy = arith.select %isUnknown, %unlimited, %halfHost : i64
     %roomySlot = llvm.mlir.addressof @strict_gc_roomy : !llvm.ptr
     llvm.store %roomy, %roomySlot : i64, !llvm.ptr
+    func.call @strict_gc_left_init(%hostBytes) : (i64) -> ()
     %budgetShift = arith.constant 7 : i64
     %hostShare = arith.shrui %hostBytes, %budgetShift : i64
     %budget = arith.maxui %hostShare, %usualThreshold : i64
@@ -3926,6 +3986,8 @@
   llvm.mlir.global internal constant @strict_gc_malloc_name("\1E\00\00\00\00\00\00\00\1E\00\00\00\00\00\00\00an allocation outside the heap\00") : !llvm.array<47 x i8>
   llvm.mlir.global internal constant @strict_gc_huge_name("\18\00\00\00\00\00\00\00\18\00\00\00\00\00\00\00one allocation over 1 TB\00") : !llvm.array<41 x i8>
   llvm.mlir.global internal constant @strict_gc_pages_name("\22\00\00\00\00\00\00\00\22\00\00\00\00\00\00\00heap pages after a full collection\00") : !llvm.array<51 x i8>
+  llvm.mlir.global internal constant @strict_gc_job_pages_name("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00heap pages inside a parallel loop\00") : !llvm.array<50 x i8>
+  llvm.mlir.global internal constant @strict_gc_short_name("\2A\00\00\00\00\00\00\00\2A\00\00\00\00\00\00\00no room left on the machine for heap pages\00") : !llvm.array<59 x i8>
   // OutOfMemory naming what the system did not give (what, bytes) and the heap the program had
   func.func private @strict_gc_fail_bytes(%what: !llvm.ptr, %bytes: i64) {
     %shift = arith.constant 20 : i64
@@ -5787,7 +5849,7 @@
     return
   }
   // the safepoint of allocations inside pool jobs: a due collection is a young one, it frees what the job threads made
-  // since the last one while they all wait; full ones (a fifth of a compiler build, every 0.4 s) wait until the job ends
+  // since the last one while they all wait; a full one waits until the job ends unless the young ones kept too much
   func.func private @strict_gc_poll_due() {
     func.call @strict_gc_poll() : () -> ()
     %due = func.call @strict_gc_young_due() : () -> i1
@@ -5804,11 +5866,43 @@
     %grew = arith.extui %byGrowth : i1 to i64
     %grewSlot = llvm.mlir.addressof @strict_gc_grew : !llvm.ptr
     llvm.store %grew, %grewSlot : i64, !llvm.ptr
-    %young = arith.constant false
-    func.call @strict_gc_run(%young) : (i1) -> ()
+    %full = func.call @strict_gc_job_full() : () -> i1
+    func.call @strict_gc_run(%full) : (i1) -> ()
     cf.br ^done
   ^done:
     return
+  }
+  // a young collection keeps what lives at its moment for good, a long pool job (a text growing in a loop) left all of
+  // it behind: 54 GB with 1 MB live. A full one runs in the job once the young ones kept more than the last full one,
+  // an eighth of the heap or of the memory of the machine
+  func.func private @strict_gc_job_full() -> i1 {
+    %agedSlot = llvm.mlir.addressof @strict_gc_aged : !llvm.ptr
+    %aged = llvm.load %agedSlot : !llvm.ptr -> i64
+    %keptSlot = llvm.mlir.addressof @strict_gc_kept : !llvm.ptr
+    %kept = llvm.load %keptSlot : !llvm.ptr -> i64
+    %budgetSlot = llvm.mlir.addressof @strict_gc_budget : !llvm.ptr
+    %budget = llvm.load %budgetSlot : !llvm.ptr -> i64
+    %usual = arith.maxui %kept, %budget : i64
+    %limitSlot = llvm.mlir.addressof @strict_gc_limit : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %heap = arith.subi %limit, %base : i64
+    %eighthShift = arith.constant 3 : i64
+    %heapShare = arith.shrui %heap, %eighthShift : i64
+    %roomySlot = llvm.mlir.addressof @strict_gc_roomy : !llvm.ptr
+    %roomy = llvm.load %roomySlot : !llvm.ptr -> i64
+    %quarterShift = arith.constant 2 : i64
+    %hostShare = arith.shrui %roomy, %quarterShift : i64
+    %share = arith.minui %heapShare, %hostShare : i64
+    %room = arith.minui %usual, %share : i64
+    %isGrown = arith.cmpi ugt, %aged, %room : i64
+    %shortageSlot = llvm.mlir.addressof @strict_gc_shortage : !llvm.ptr
+    %shortage = llvm.load %shortageSlot : !llvm.ptr -> i64
+    %asked = arith.constant 1 : i64
+    %isShort = arith.cmpi eq, %shortage, %asked : i64
+    %full = arith.ori %isGrown, %isShort : i1
+    return %full : i1
   }
   // true when all other registered threads are parked and wait until strict_gc_start; false when another thread
   // collected meanwhile (this one was parked) or this one holds the collector lock while other threads run
@@ -7327,7 +7421,10 @@
     func.call @strict_gpu_unpin_spare() : () -> ()
     cf.br ^runs(%full : i1)
   ^fail:
-    %whatLengths = llvm.mlir.addressof @strict_gc_pages_name : !llvm.ptr
+    %failedInJob = func.call @strict_rc_busy() : () -> i1
+    %collectedName = llvm.mlir.addressof @strict_gc_pages_name : !llvm.ptr
+    %jobName = llvm.mlir.addressof @strict_gc_job_pages_name : !llvm.ptr
+    %whatLengths = llvm.select %failedInJob, %jobName, %collectedName : i1, !llvm.ptr
     %what = llvm.getelementptr %whatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %asked = arith.muli %count, %pageSize : i64
     func.call @strict_gc_fail_bytes(%what, %asked) : (!llvm.ptr, i64) -> ()
@@ -7351,7 +7448,23 @@
     %inJob = func.call @strict_rc_busy() : () -> i1
     %outsideJob = arith.cmpi eq, %inJob, %collected : i1
     %crowdingFirst = arith.andi %crowding, %uncollected : i1
-    %collectFirst = arith.andi %crowdingFirst, %outsideJob : i1
+    %heapStartSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
+    %heapStart = llvm.load %heapStartSlot : !llvm.ptr -> i64
+    %committedHeap = arith.subi %committed, %heapStart : i64
+    %endingHeap = arith.subi %ending, %heapStart : i64
+    %shortage = func.call @strict_gc_short(%committedHeap, %endingHeap) : (i64, i64) -> i64
+    %isAsked = arith.cmpi eq, %shortage, %one : i64
+    %isShort = arith.cmpi ugt, %shortage, %one : i64
+    %shortFirst = arith.andi %isAsked, %uncollected : i1
+    %collecting = arith.ori %crowdingFirst, %shortFirst : i1
+    %collectFirst = arith.andi %collecting, %outsideJob : i1
+    cf.cond_br %isShort, ^short, ^weighed
+  ^short:
+    %shortLengths = llvm.mlir.addressof @strict_gc_short_name : !llvm.ptr
+    %shortName = llvm.getelementptr %shortLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    func.call @strict_gc_fail_bytes(%shortName, %commitBytes) : (!llvm.ptr, i64) -> ()
+    return %zero : i64
+  ^weighed:
     cf.cond_br %collectFirst, ^exhausted, ^committing
   ^committing:
     %isCommitted = func.call @strict_committed(%committedPointer, %commitBytes) : (!llvm.ptr, i64) -> i1
@@ -12541,6 +12654,12 @@
     llvm.store %zero, %promotedSlot : i64, !llvm.ptr
     %agedReset = llvm.mlir.addressof @strict_gc_aged : !llvm.ptr
     llvm.store %zero, %agedReset : i64, !llvm.ptr
+    %shortageSlot = llvm.mlir.addressof @strict_gc_shortage : !llvm.ptr
+    %shortage = llvm.load %shortageSlot : !llvm.ptr -> i64
+    %wasShort = arith.cmpi ne, %shortage, %zero : i64
+    %collectedShort = arith.constant 2 : i64
+    %shortNow = arith.select %wasShort, %collectedShort, %zero : i64
+    llvm.store %shortNow, %shortageSlot : i64, !llvm.ptr
     %poolMinimum = arith.constant 1024 : i64
     %pageShift = arith.constant 16 : i64
     %thresholdPages = arith.shrui %threshold, %pageShift : i64
@@ -24412,7 +24531,7 @@
     %zero = arith.constant 0.0 : f64
     %zeroI = arith.constant 0 : i64
     %twoI = arith.constant 2 : i64
-    %size = arith.constant 128 : i64
+    %contextWords = arith.constant 16 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
     %lines = arith.fptosi %count : f64 to i64
@@ -24422,7 +24541,7 @@
     return %results : f64
   ^runAll:
     %items = func.call @strict_list_items(%results) : (f64) -> !llvm.ptr
-    %context = func.call @strict_malloc(%size) : (i64) -> !llvm.ptr
+    %context = llvm.alloca %contextWords x i64 : (i64) -> !llvm.ptr
     llvm.store %self, %context : f64, !llvm.ptr
     %nameSlot = llvm.getelementptr %context[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %name, %nameSlot : f64, !llvm.ptr
@@ -24489,7 +24608,6 @@
     cf.br ^finish
   ^finish:
     llvm.call @free(%running) : (!llvm.ptr) -> ()
-    llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
     return %filled : f64
   }
@@ -36780,8 +36898,8 @@
     %countHigh = arith.shli %count, %countShift : i64
     %strideAndCount = arith.ori %rowStride, %countHigh : i64
     llvm.store %strideAndCount, %staging : i64, !llvm.ptr
-    %contextBytes = arith.constant 64 : i64
-    %context = func.call @strict_malloc(%contextBytes) : (i64) -> !llvm.ptr
+    %contextWords = arith.constant 8 : i64
+    %context = llvm.alloca %contextWords x i64 : (i64) -> !llvm.ptr
     llvm.store %items, %context : !llvm.ptr, !llvm.ptr
     %stagingSlot = llvm.getelementptr %context[1] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr
     llvm.store %staging, %stagingSlot : !llvm.ptr, !llvm.ptr
@@ -36801,7 +36919,6 @@
     %body = func.constant @strict_gpu_gathering : (!llvm.ptr, i64, i64) -> f64
     %ran = func.call @strict_parallel(%body, %context, %count) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
     %mixed = llvm.load %mixedSlot : !llvm.ptr -> i64
-    llvm.call @free(%context) : (!llvm.ptr) -> ()
     %uniformRows = arith.cmpi eq, %mixed, %none : i64
     cf.br ^flagged
   ^flagged:
