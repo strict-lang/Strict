@@ -120,9 +120,7 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	started = Process.Elapsed
 	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
-		if File(target + optionsExtension).Exists and (
-			Text.Combine(File(target + optionsExtension).ReadLines, "\n") is options
-		) and sources.IsCurrent(target, inputs)
+		if Text.Combine(Fusion.Read(target + optionsExtension), "\n") is options and sources.IsCurrent(target, inputs)
 			return builtText + target
 		failure = Failure(target, inputs, began)
 		if failure is not ""
