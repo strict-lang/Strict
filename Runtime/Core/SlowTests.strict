@@ -49,13 +49,16 @@ CountAll(paths Texts) Numbers slow
 	SlowTests.CountAll(List(Text) + "Missing.strict") is (-1)
 	for paths
 		CountStored(value)
-CountStored(path Text) Number slow
+CountStored(path Text, isWhole = false) Number slow
 	SlowTests.CountStored("Missing.strict") is -1
 	entries = path.EndsWith(RunnerText.StrictExtension) then ReadEntries(path) else List(ZipEntry)
-	entries.Length is 0 then Number.NotFound else Tally(OwnOffers(BinaryFile(FileCompiler.Normalize(path)).Path), entries)
-CountLeftOut(path Text) Number slow
+	if entries.Length is 0
+		return Number.NotFound
+	kept = Tally(OwnOffers(BinaryFile(FileCompiler.Normalize(path)).Path), entries)
+	isWhole and kept >= 0 then kept + Total(CountLeftOut(path, true)) else kept
+CountLeftOut(path Text, isAny = false) Number slow
 	SlowTests.CountLeftOut("Missing.strict") is 0 and SlowTests.CountLeftOut("Examples/Sum.strict") is 0
-	entries = TypeSource.IsInternalPath(path) then ReadEntries(path) else List(ZipEntry)
+	entries = isAny or TypeSource.IsInternalPath(path) then ReadEntries(path) else List(ZipEntry)
 	if entries.Length is 0
 		return 0
 	decoder = EntryDecoder.Of(entries(1).content)
