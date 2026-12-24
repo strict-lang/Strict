@@ -53,3 +53,15 @@ Latest Text
 	for text
 		best = best.Length < 1 or value > best then value else best
 	best
+Select(position Number) Text
+	bracketed.Select(0) + bracketed.Select(1) + bracketed.Select(2) is "A(other"
+	if text(position) is
+		"a" then "A"
+		"(" then text(position)
+		else "other"
+Slice(start Number, count Number) Text
+	constant SliceOutOfRange = Error
+	bracketed.Slice(1, 2) is "(b"
+	bracketed.Slice(4, 9) is SliceOutOfRange
+	bracketed.Slice(7, 1) is SliceOutOfRange
+	text.Slice(start, count)

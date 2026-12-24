@@ -19472,6 +19472,11 @@
   }
   // joins a list of characters into a text, the result of a List(Character) method called on a native Text
   func.func private @strict_characters_text(%list: f64) -> f64 {
+    %failed = func.call @strict_is_failure(%list) : (f64) -> i1
+    cf.cond_br %failed, ^error, ^listed
+  ^error:
+    return %list : f64
+  ^listed:
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64

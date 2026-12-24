@@ -26,7 +26,8 @@ Case(selector Node, line Node, block CodeBlock) CodeBlock
 	isElse = line.Kind is NodeKind.ElseValue or typed is trueText
 	comparison = Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
 	condition = isElse then block else OperatorCodegen(values).Condition(comparison, block)
-	generated = ErrorCodegen(values).Handle(line.children.Last, condition)
+	result = ConversionCodegen(values).Want(line.children.Last, block.scope.TypeOf(CodeBlock.ReturnMarker), condition)
+	generated = ErrorCodegen(values).Handle(result, condition)
 	added = generated.Add(InstructionEntry.Return(generated.Result))
 	returned = MethodCodegen(values).Line(added, condition.instructions.Length, line.line)
 	isElse then returned else returned.Add(InstructionEntry.Jump(InstructionType.JumpEnd, condition.nextId - 1))
