@@ -1,6 +1,5 @@
 constant ToolSeconds = 270
 constant runSeconds = 60
-constant compileSeconds = 60
 constant lineCount = 1000
 constant Doublings = 17
 constant LineWidth = 80000
@@ -71,6 +70,11 @@ constant handParts = (
 	"\t\tchk = Filled(300, index + 1)\n\t\ttotal = total + made(5) + chk(5)\n\tlogger.Log(\"total \" + total)"
 )
 constant churnSrc = "Sums(count Number) Numbers\n\tChurning(Logger).Sums(2).Length is 2\n\tfor count\n\t\tFilled(50000, index).Sum\nRun\n\tmutable total = 0\n\tfor 50\n\t\ttotal = total + Sums(2000).Sum\n\tlogger.Log(\"total \" + total)"
+constant failedParts = (
+	"has logger\nRun\n\tlong = \"obj/missing\" + \"x\".Repeat(3000)\n\tmutable failed = 0\n",
+	"\tfor 20000\n\t\tif FileDigest.Sha256(long) is Error\n\t\t\tfailed = failed + 1\n",
+	"\tlogger.Log(\"failed \" + failed + \" full \" + (Process.MemoryUsed > 40000000))"
+)
 constant collection = "Collection: "
 constant item = "ITEM"
 constant two = "TWO"
@@ -98,7 +102,7 @@ CheckJobAndPressure(folder Text) slow
 		return exe
 	File(folder + "/job.c").Write(JobCode.Split("\n"))
 	clang = Toolchain(Platform.Current, ".").Locate("clang")
-	comp = Process.RunTool(clang, "-O2 \"" + folder + "/job.c\" -o \"" + folder + "/job.exe\"", compileSeconds)
+	comp = Process.RunTool(clang, "-O2 \"" + folder + "/job.c\" -o \"" + folder + "/job.exe\"", runSeconds)
 	if comp.exitCode is not 0
 		return Error("JobCompileFailed: " + comp.Output + comp.error)
 	job = folder + "/job.exe"
@@ -242,6 +246,9 @@ CheckTools(folder Text) slow
 	answers = RunBuilt(folder + "/Answers", shown, strictGpu0, "total 32000000 full false")
 	if answers is Error
 		return answers
+	failures = RunBuilt(folder + "/FailedNames", Text.Combine(failedParts, ""), strictGpu0, "failed 20000 full false")
+	if failures is Error
+		return failures
 RepeatedLine(line Text, count Number) Texts
 	RepeatedLine("a", 2) is ("a", "a")
 	for count

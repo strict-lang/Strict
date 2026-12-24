@@ -24,7 +24,7 @@ static const char* text_of(double value)
 	return text ? text : "";
 }
 
-/* the Error keeps the name it is given, so every failure with details gets its own (failures are rare) */
+/* the name of the Error is copied right after the call like a text result, so it is kept and freed like one */
 static double failed(const char* format, ...)
 {
 	char* name = malloc(320);
@@ -34,6 +34,8 @@ static double failed(const char* format, ...)
 	va_start(arguments, format);
 	vsnprintf(name, 320, format, arguments);
 	va_end(arguments);
+	free(returned);
+	returned = name;
 	return strict_fail(name);
 }
 

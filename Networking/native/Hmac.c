@@ -138,11 +138,13 @@ STRICT_EXPORT double Hmac_Sha256(double self, double secret, double message)
 	return hexed(digest);
 }
 
-/* the Error keeps its name, every failed path gets its own (failures are rare) */
+/* the name of the Error is copied right after the call, the next failure of the thread frees it */
 static double file_failed(const char* reason, const char* path)
 {
+	static _Thread_local char* name;
 	size_t size = strlen(reason) + strlen(path) + 1;
-	char* name = malloc(size);
+	free(name);
+	name = malloc(size);
 	if (!name)
 		return strict_fail(reason);
 	snprintf(name, size, "%s%s", reason, path);
