@@ -4,9 +4,15 @@ has bytes = -1
 has Table = Dictionary(Text, Text)
 constant Empty = EmissionSlot("", -1, -1, Dictionary(Text, Text))
 constant Missing = "Bytecode/Missing.emitted"
+constant PartsSuffix = ".parts"
+constant parted = "obj/output/Keyed/Parted.emitted"
+constant isParted = Directory.Create("obj/output/Keyed") is not Error and Directory.Create(parted + PartsSuffix) is not Error
 Has(file Text) Boolean
 	Empty.Has(Missing) is false
-	path is file and modified is File(file).Modified and bytes is File(file).Length
+	Empty.Keep(Missing, Dictionary(("a", "b"))).Has(Missing) is false
+	isParted and Empty.Keep(parted, Dictionary(("a", "b"))).Has(parted)
+	inParts = bytes is -1 and File(file).Exists is false and Directory.Exists(file + PartsSuffix)
+	path is file and (inParts or modified is File(file).Modified and bytes is File(file).Length)
 Keep(file Text, rows Dictionary(Text, Text)) EmissionSlot
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Table("a") is "b"
 	exists = File(file).Exists
