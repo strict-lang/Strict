@@ -1,6 +1,10 @@
 constant fox = "The quick brown fox jumps over the lazy dog"
 constant longKey = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 constant Order = "symbol=BTCUSDT&side=BUY&timestamp=1730260000000"
+constant local = "http://127.0.0.1:"
+constant asking = "GET"
+constant success = 200
+constant keyLines = "Authorization: Bearer k\nCookie: s=1\nX-Api-Key: k\nMade-Up: 1\nRANGE: bytes=0-1\nAccept: */*"
 Signatures Number
 	Hmac.Sha256("key", fox) is "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
 	Hmac.Sha256("", "") is "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad"
@@ -13,10 +17,53 @@ Digests Number slow
 	FileDigest.Sha256("obj/missing.txt") is Error("FileNotFound: obj/missing.txt")
 	0
 Online Number slow
-	Http.Fetch("GET", "https://api.binance.com/api/v3/time").status is 200
-	Http.Fetch("GET", "https://api.binance.com/api/v3/time").body.StartsWith("{\"serverTime\":")
-	Await(Http.Start("GET", "https://api.binance.com/api/v3/time")).body.StartsWith("{\"serverTime\":")
+	Http.Fetch(asking, "https://api.binance.com/api/v3/time").status is 200
+	Http.Fetch(asking, "https://api.binance.com/api/v3/time").body.StartsWith("{\"serverTime\":")
+	Await(Http.Start(asking, "https://api.binance.com/api/v3/time")).body.StartsWith("{\"serverTime\":")
 	0
+Redirects Number slow
+	HttpChecks.Forward(true).Sorted is ("accept", "authorization", "cookie", "made-up", "range", "x-api-key")
+	HttpChecks.Forward(false).Sorted is ("accept", "range")
+	HttpChecks.Repeat("200 OK\r\nSet-Cookie: kept=1").IndexOf("kept=1") < 0
+	0
+Repeat(status Text) Text slow
+	server = Socket.Local(0)
+	address = local + Socket.Port(server) + "/"
+	mutable asked = ""
+	for 2
+		request = Http.Start(asking, address, "", "", 5)
+		asked = Answer(server, status)
+		asked = Await(request).status is success then asked else "kept=1"
+	Socket.Close(server)
+	asked
+Forward(isSameServer Boolean) Texts slow
+	first = Socket.Local(0)
+	other = Socket.Local(0)
+	request = Http.Start(asking, local + Socket.Port(first) + "/start", "", keyLines, 5)
+	asked = Redirect(first, isSameServer then first else other)
+	response = Await(request)
+	Socket.Close(first)
+	Socket.Close(other)
+	Keep(response.status is success then asked else "")
+Keep(asked Text) Texts
+	HttpChecks.Keep("GET / HTTP/1.1\r\nAuthorization: b\r\nUp: 1\r\nRANGE: 1\r\n\r\n") is ("authorization", "range")
+	HttpChecks.Keep("").Length is 0
+	for asked.Lower.Lines
+		if "\n" + value.Split(":").First + ":" is in "\n" + keyLines.Lower
+			value.Split(":").First
+Redirect(first Number, target Number) Text slow
+	moved = Answer(first, "302 Found\r\nLocation: " + local + Socket.Port(target) + "/next")
+	moved is Error then moved else Answer(target, "200 OK")
+Answer(server Number, status Text) Text slow
+	if Socket.Waiting(server, 5) is not 1
+		return Error("NoHttpRequest: " + server)
+	client = Socket.Accept(server)
+	mutable asked = ""
+	for as long as asked.EndsWith("\r\n\r\n") is false
+		asked = asked + Text.Utf8(Socket.Receive(client, 1))
+	Socket.Send(client, ("HTTP/1.1 " + status + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").Bytes)
+	Socket.Close(client)
+	asked
 Await(request Number) HttpResponse slow
 	mutable response = Http.Receive(request)
 	for as long as response.status is 0

@@ -271,9 +271,20 @@ Op codes: 1 to 10 `+ - * / % is > < >= <=`, 11 and, 12 or, 13 not, 14 Negate, 15
 Windows uses WinHTTP (TLS 1.2 and 1.3, the system proxy), Linux and macOS load
 libcurl when first used (no headers needed to build), the web a synchronous
 XMLHttpRequest. The OS or curl checks the certificates. Bodies are texts, their
-UTF-8 bytes pass through unchanged. `Http.strict` tests the url checks and the
-response format offline, `HttpChecks.strict` the signatures and (Slow) a request
-to api.binance.com.
+UTF-8 bytes pass through unchanged. Redirects are followed, 10 at most. The
+header lines of the caller are for the server of the url: once a redirect leaves
+its scheme, host or port only `Accept`, `Accept-Language`, `User-Agent`, `Range`,
+`If-Range`, `If-None-Match` and `If-Modified-Since` go along, with a body also
+`Content-Type`, `Content-Encoding` and `Content-Language`. So a key stays behind
+under any name, also when a later redirect leads back. A redirect from https to
+http is not followed (its response is the result). `seconds` counts for the
+whole chain: curl limits the whole request with it, WinHTTP each step (it counts
+in steps of about 4 s) and every further request of a chain gets only the rest.
+The browser follows redirects by its own rules, current ones drop
+`Authorization` on the way to another origin and take no `Cookie` line from a
+script. `Http.strict` tests the url checks and the response format offline,
+`HttpChecks.strict` the signatures and (Slow) a request to api.binance.com and a
+redirect between two local ports.
 
 TCP/IP sockets: a client connects to a host, a server listens on a port and
 accepts, both send and receive bytes.

@@ -22,6 +22,7 @@ Run Number
 		return Error("DirectoryNotCreated")
 	result = Check(folder)
 	Directory.Delete(folder)
+	logger.Log(result is Error then "Socket checks failed" else "Loopbacks pass on a used port, Http stays small")
 	result is Error then result else 0
 Check(folder Text) slow
 	parallel = CheckedThreads(folder)
@@ -35,7 +36,16 @@ Check(folder Text) slow
 	for results
 		if value.exitCode is not 0
 			return Error("ConcurrentSocketChecksFailed: " + value.Output + value.error)
-	logger.Log("Concurrent loopbacks pass with the old fixed port occupied")
+	asked = Process.OperatingSystem is windows then Ask(folder) else ""
+	if asked is Error
+		return asked
+Ask(folder Text) Text slow
+	mutable code = "has logger\nFailed(count Number) Number slow\n\tfor count\n\t\t"
+	code = code + "Http.Fetch(\"GET\", \"http://127.0.0.1:1/\", \"\", \"no colon\") is Error then 1 else 0\n"
+	code = code + "Run\n\tfirst = Failed(10000)\n\tProcess.Collect\n\tearly = Process.MemoryUsed\n"
+	code = code + "\tsecond = Failed(10000)\n\tProcess.Collect\n\tlogger.Log(\"failed \" + (first + second) + "
+	code = code + "\" grown \" + (Process.MemoryUsed - early > 8000000))"
+	CheckMemory.RunBuilt(folder + "/Sessions", code, "STRICT_GPU=0", "failed 20000 grown false")
 RanConcurrent List(ProcessResult) slow
 	extension = Process.OperatingSystem is windows then exeExtension else ""
 	Process.RunTools("Networking/obj/SocketChecks.test" + extension, EmptyArguments, ToolSeconds)
