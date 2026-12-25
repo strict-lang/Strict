@@ -60,7 +60,8 @@ SeedFiles(folder Text, versions Texts) slow
 	File(folder + jsFile).Write(jsPrefix + versions(2) + jsSuffix)
 	File(folder + configFile).Write(versions(3))
 CheckMatches(folder Text, versions Texts) Text slow
-	release = folder + "/Release/" + Platform.NameOf(Platform.Current)
+	place = "/Release/" + Platform.NameOf(Platform.Current)
+	release = folder + place + (Platform.Current is Platform.MacOS then "/WebApp.app/Contents/Resources" else "")
 	if File(release + ignoredFile).Exists
 		return "TestFixtureCopiedToRelease"
 	gotShell = File(release + shellFile).ReadText
