@@ -21,6 +21,7 @@ has constantLines = Dictionary(Text, Text)
 has editedFiles = List(Text)
 has isAllowing = false
 has isSavingHomes = true
+has isSeedFailed = false
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant allow = "allow"
 constant adderFiles = SourceFiles(".").Of(Adder.source)
@@ -258,7 +259,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		clean = broken.Recover(linked is Error then linked.Name else "", files, types, known, isTested and isQuiet is false)
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
-	shouldTest = isTested and TestReach(seedTypes, linked.entries).IsNeeded(selection)
+	shouldTest = isTested and (isSeedFailed or TestReach(seedTypes, linked.entries).IsNeeded(selection))
 	deferredTests = isTested and isDeferringTests and IsEdited(path) is false and selection is ""
 	tested = shouldTest and deferredTests is false then TestTypes(
 		linked.entries, path, isQuiet

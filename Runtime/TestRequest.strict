@@ -124,11 +124,13 @@ Resume(last Answer) Execute
 	Shown.Resume(Answer(0, Dictionary(Text, TypeEntry))).isDeferring is false
 	TestRequest(("a.strict", ".")).Resume(served).isDeferring is false
 	TestRequest((".", ".", unit)).Resume(served).isDeferring is false
+	Shown.Resume(Answer(served, code = 1)).isSeedFailed and Shown.Resume(served).isSeedFailed is false
 	Execute(
 		Executing(last.known, last.inferred, last.Types, last.signatures),
 		sourceStamps = last.stamps,
 		constantLines = last.digests,
 		trial = last.trial,
+		isSeedFailed = last.code is not 0,
 		isDeferring = last.pending.IsServed and IsMutating is false and Candidates is "" and (
 			Directory.Exists(rest(0)) is false
 		)
