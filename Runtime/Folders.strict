@@ -180,6 +180,6 @@ Directories(paths Texts) Texts
 	found
 Width(cores Number) Number
 	Folders.Width(96) is maxChildren
-	Folders.Width(6) is 3
-	Folders.Width(1) is 0
-	(cores / 2).Floor.Minimum(maxChildren)
+	Folders.Width(8) is 6 and Folders.Width(4) is 4
+	Folders.Width(1) is 1
+	(cores / 2 + 2).Floor.Clamp(1, cores.Minimum(maxChildren))
