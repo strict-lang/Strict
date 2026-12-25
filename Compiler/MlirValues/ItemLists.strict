@@ -229,6 +229,8 @@ Copy(entry InstructionEntry) Texts
 	Text.Combine(ItemLists(Written, 2).Copy(memberCopy)).Length is 535
 	Text.Combine(ItemLists(Written, 2).Copy(Written.method.instructions(2))).Length is 173
 	path = MemoryEmission(function, position).Unwrap(entry.texts(0))
+	if FlatDictionary(function, position).IsEligible(path)
+		return List(Text)
 	copy = MemoryEmission(function, position).Call(Temp("c"), "strict_list_copy", (Temp("l"), zero))
 	variable = IrText.ValuePrefix + path
 	if path.IndexOf(".") < 0

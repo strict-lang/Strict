@@ -57,7 +57,7 @@ Store(entry InstructionEntry) Texts
 	Text.Combine(Owner.Store(Ownership.Built(2))).Length is 332
 	Text.Combine(Owner.Store(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "#this"))).Length is 90
 	slot = entry.texts(0) is "#this" then "%instance" else IrText.ValuePrefix + entry.texts(0)
-	copied = function.Copy("%r" + entry.payload(0), slot, "%t" + position)
+	copied = FlatDictionary(function, position).Store(entry, slot)
 	name = entry.texts(0)
 	if Carried(function).IsPlain(name) is false or Ownership(function).IsReference(name) is false
 		return copied

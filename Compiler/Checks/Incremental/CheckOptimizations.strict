@@ -37,8 +37,9 @@ constant pkgAppCode = (
 	"\tsorted = (9, 3, 7, 1, 5).Sorted",
 	"\tbuilt = BuildText((\"aa\", \"bb\", \"cc\"))",
 	"\ttallied = CountWords((\"x\", \"y\", \"x\", \"z\", \"x\"))",
+	"\tbytes = CountBytes((1, 2, 1, 3, 1))",
 	"\trow1 = \"\" + blurred.First.red + \" \" + (mat.First * 100).Floor + \" \" + (summed * 100).Floor",
-	"\tlogger.Log(row1 + \" \" + sorted.First + \" \" + built + \" \" + tallied(\"x\"))",
+	"\tlogger.Log(row1 + \" \" + sorted.First + \" \" + built + \" \" + tallied(\"x\") + \" \" + bytes)",
 	"Filled Picture",
 	"\tPkgApp(Logger).Filled.tones.Length is 16",
 	"\tPicture(4, 4, MadeShades(16), List(Number))",
@@ -92,7 +93,14 @@ constant pkgAppCode = (
 	"\tmutable counts = Dictionary(Text, Number)",
 	"\tfor words",
 	"\t\tcounts(value) = (value is in counts then counts(value) else 0) + 1",
-	"\tcounts"
+	"\tcounts",
+	"CountBytes(items Numbers) Number",
+	"\tPkgApp(Logger).CountBytes((1, 2, 1)) is 4",
+	"\tmutable seen = Dictionary(Byte, Number)",
+	"\tfor items",
+	"\t\tkey = Byte(value)",
+	"\t\tseen(key) = (key is in seen then seen(key) else 0) + 1",
+	"\tseen.Length + seen(Byte(1))"
 )
 constant helperCode = (
 	"constant Radius = 1",
@@ -126,7 +134,14 @@ constant helperCode = (
 	"\tmutable table = Dictionary(Text, Number)",
 	"\tfor keys",
 	"\t\ttable(value) = (value is in table then table(value) else 0) + 1",
-	"\ttable"
+	"\ttable",
+	"TallyBytes(raw Numbers) Number",
+	"\tOutsideHelper.TallyBytes((1, 2, 1)) is 4",
+	"\tmutable histogram = Dictionary(Byte, Number)",
+	"\tfor raw",
+	"\t\tslot = Byte(value)",
+	"\t\thistogram(slot) = (slot is in histogram then histogram(slot) else 0) + 1",
+	"\thistogram.Length + histogram(Byte(1))"
 )
 constant outsideAppCode = (
 	"has logger",
@@ -139,9 +154,10 @@ constant outsideAppCode = (
 	"\tranked = OutsideHelper.Ordered((9, 3, 7, 1, 5))",
 	"\tjoined = OutsideHelper.Assemble((\"aa\", \"bb\", \"cc\"))",
 	"\tmap = OutsideHelper.Tally((\"x\", \"y\", \"x\", \"z\", \"x\"))",
+	"\thist = OutsideHelper.TallyBytes((1, 2, 1, 3, 1))",
 	"\tsameBlur = smoothed is direct then smoothed.First.red else -1",
 	"\trow1 = \"\" + sameBlur + \" \" + (prod.First * 100).Floor + \" \" + (total * 100).Floor",
-	"\tlogger.Log(row1 + \" \" + ranked.First + \" \" + joined + \" \" + map(\"x\"))",
+	"\tlogger.Log(row1 + \" \" + ranked.First + \" \" + joined + \" \" + map(\"x\") + \" \" + hist)",
 	"Seeded Picture",
 	"\tOutsideApp(Logger).Seeded.tones.Length is 16",
 	"\tPicture(4, 4, Palette(16), List(Number))",
@@ -172,7 +188,7 @@ constant outsideAppCode = (
 	"\t\ttotal = total + value * 2",
 	"\ttotal"
 )
-constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_gpu_shared( @strict_gpu_products_matrix( @strict_parallel ^fsloop"
+constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_gpu_shared( @strict_gpu_products_matrix( @strict_parallel ^fsloop %fdv_"
 constant sampleOutIr = "OutsideHelperPatchAveraged PictureSampleAveraged SpanValuesAveraged " + samplePkgIr
 constant requiredForms = (
 	"OutsideHelperPatchAveraged",
@@ -181,7 +197,8 @@ constant requiredForms = (
 	"@strict_gpu_shared(",
 	"@strict_gpu_products_matrix(",
 	"@strict_parallel",
-	vectorTag
+	vectorTag,
+	"%fdv_"
 )
 Run Number
 	if File(tool).Exists is false
@@ -234,7 +251,8 @@ VerifyForms(pkgMlir Text, outMlir Text) Text
 	if pkgMlir.IndexOf("NeighborsAveraged") < 0 or CountHits(pkgMlir, withinTag) < 5
 		return "MissingOptimizedForm: PkgApp missing NeighborsAveraged or unswitched Within"
 	for requiredForms
-		if outMlir.IndexOf(value) < 0 or value.StartsWith("@") and pkgMlir.IndexOf(value) < 0
+		isBoth = value.StartsWith("@") or value.StartsWith("%")
+		if outMlir.IndexOf(value) < 0 or isBoth and pkgMlir.IndexOf(value) < 0
 			return "MissingOptimizedForm: missing " + value + " in emitted MLIR"
 	isMissingOut = CountHits(outMlir, withinTag) < 5 or pkgMlir.IndexOf(vectorTag) < 0
 	isMissingOut then "MissingOptimizedForm: unswitching/vector" else ""

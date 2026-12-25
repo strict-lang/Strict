@@ -74,6 +74,8 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	temps = Temps(position)
 	if helper is "strict_number_rounded" and IsSingleRounded(entry)
 		return RoundCast(function, position).Round(entry)
+	if FlatDictionary(function, position).Emit(entry, helper).Length > 0
+		return FlatDictionary(function, position).Emit(entry, helper)
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)

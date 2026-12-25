@@ -39,7 +39,7 @@ AllSlots(handed Texts) Texts
 		lines.Add(line)
 	for at, line in function.method.instructions.Length, LoopAt(at, function.method.instructions(at))
 		lines.Add(line)
-	lines + GroupMemo(function, 0).Memos + handed + EmitLines(function).Allocated + Entry
+	lines + GroupMemo(function, 0).Memos + FlatDictionary(function).Slots + handed + EmitLines(function).Allocated + Entry
 LoopAt(position Number, step InstructionEntry) Texts
 	Counted.LoopAt(0, InstructionEntry.Return(0)).Length is 0
 	step.kind is InstructionType.LoopBegin then LoopSlots(position) else List(Text)

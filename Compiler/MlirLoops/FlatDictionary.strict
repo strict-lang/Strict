@@ -1,0 +1,357 @@
+has function EmitFunction
+has position = 0
+constant seenName = "seen"
+constant regFour = "%r4"
+constant fdPrefix = "%fd"
+constant byteMap = "Strict/Dictionary(Byte, Number)"
+constant startBytes = (
+	InstructionEntry(InstructionType.LoadConstantToRegister, byteMap, (0, 6, -1, 0)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, seenName),
+	InstructionEntry(InstructionType.CopyList, seenName, -1)
+)
+constant loadSeen = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, seenName)
+constant setCall = InstructionEntry.Invoke(4, (byteMap, "set", byteMap, "key", "val"), (2, 3), 1)
+constant hasCall = InstructionEntry.Invoke(4, (byteMap, "in", "Strict/Boolean", "probe"), List(Number) + 2, 1)
+constant lenCall = InstructionEntry.Invoke(4, (byteMap, "Length", "Number"), List(Number), 1)
+constant ByteHistogram = EmitFunction(
+	(EmitFunction.Shape, Layout.Byting),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"Number",
+		startBytes + (
+			loadSeen,
+			InstructionEntry.LoadNumber(2, 0),
+			InstructionEntry.LoadNumber(3, 1),
+			setCall,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, seenName),
+			loadSeen,
+			lenCall,
+			InstructionEntry.Return(4)
+		)
+	)
+)
+constant ReturningBytes = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(ByteHistogram.method, instructions = startBytes + (loadSeen, InstructionEntry.Return(1)))
+)
+constant IteratingBytes = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = startBytes + (
+			loadSeen,
+			InstructionEntry.LoopBegin(1, -1),
+			InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+		)
+	)
+)
+constant AliasedBytes = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = startBytes + (loadSeen, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "copy"))
+	)
+)
+constant PassingBytes = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = startBytes + (loadSeen, InstructionEntry.Invoke(4, (byteMap, "Code", "Strict/Text"), List(Number), 1))
+	)
+)
+constant TextKeyed = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = (
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Dictionary(Text, Number)", (0, 6, -1, 0)),
+			startBytes(1)
+		)
+	)
+)
+constant TextValued = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = (
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Dictionary(Byte, Text)", (0, 6, -1, 0)),
+			startBytes(1)
+		)
+	)
+)
+constant listLength = "strict_list_length"
+constant dictHas = "strict_dictionary_has"
+constant dictGet = "strict_dictionary_get"
+constant dictSet = "strict_dictionary_set"
+constant dictAdd = "strict_dictionary_add"
+constant dictRemove = "strict_dictionary_remove"
+constant mutators = (dictSet, dictAdd, dictRemove)
+constant allowedHelpers = (listLength, dictHas, dictGet) + mutators
+constant valPtrLine = "    %fd#vp = llvm.getelementptr %fdv_$[%fd#ks] : (!llvm.ptr, i64) -> !llvm.ptr, f64"
+constant storePresLine = "    llvm.store %fd#np, %fd#kp : i8, !llvm.ptr"
+constant loadCountLine = "    %fd#ln = llvm.load %fdn_$ : !llvm.ptr -> i64"
+constant storeCountLine = "    llvm.store %fd#un, %fdn_$ : i64, !llvm.ptr"
+constant storeZeroLine = "    llvm.store %zero, & : f64, !llvm.ptr"
+constant doneTail = ("    cf.br ^fd#done", "  ^fd#done:")
+constant slotHeader = (
+	"    %fd256 = arith.constant 256 : i64",
+	"    %fdz32 = arith.constant 0 : i32",
+	"    %fdz64 = arith.constant 0 : i64",
+	"    %fdz8 = arith.constant 0 : i8",
+	"    %fdo8 = arith.constant 1 : i8",
+	"    %fdtrue = arith.constant true"
+)
+constant slotTemplate = (
+	"    %fdv_$ = llvm.alloca %fd256 x f64 : (i64) -> !llvm.ptr",
+	"    %fdp_$ = llvm.alloca %fd256 x i8 : (i64) -> !llvm.ptr",
+	"    %fdm_$ = llvm.call @memset(%fdp_$, %fdz32, %fd256) : (!llvm.ptr, i32, i64) -> !llvm.ptr",
+	"    %fdn_$ = llvm.alloca %one x i64 : (i64) -> !llvm.ptr",
+	"    llvm.store %fdz64, %fdn_$ : i64, !llvm.ptr"
+)
+constant clearTemplate = (
+	"    %t#fdm = llvm.call @memset(%fdp_$, %fdz32, %fd256) : (!llvm.ptr, i32, i64) -> !llvm.ptr",
+	"    llvm.store %fdz64, %fdn_$ : i64, !llvm.ptr",
+	"    %t# = arith.constant 0.0 : f64",
+	"    llvm.store %t#, & : f64, !llvm.ptr"
+)
+constant lengthTemplate = (
+	"    %fd#n = llvm.load %fdn_$ : !llvm.ptr -> i64",
+	"    %fd#r = arith.sitofp %fd#n : i64 to f64",
+	"    llvm.store %fd#r, & : f64, !llvm.ptr"
+)
+constant keyTemplate = (
+	"    %fd#kf = llvm.load & : !llvm.ptr -> f64",
+	"    %fd#ki = arith.fptosi %fd#kf : f64 to i64",
+	"    %fd#kb = arith.sitofp %fd#ki : i64 to f64",
+	"    %fd#ke = arith.cmpf oeq, %fd#kf, %fd#kb : f64",
+	"    %fd#kg = arith.cmpi sge, %fd#ki, %fdz64 : i64",
+	"    %fd#kl = arith.cmpi slt, %fd#ki, %fd256 : i64",
+	"    %fd#ka = arith.andi %fd#ke, %fd#kg : i1",
+	"    %fd#kv = arith.andi %fd#ka, %fd#kl : i1",
+	"    %fd#ks = arith.select %fd#kv, %fd#ki, %fdz64 : i64",
+	"    %fd#kp = llvm.getelementptr %fdp_$[%fd#ks] : (!llvm.ptr, i64) -> !llvm.ptr, i8",
+	"    %fd#kr = llvm.load %fd#kp : !llvm.ptr -> i8",
+	"    %fd#kn = arith.cmpi ne, %fd#kr, %fdz8 : i8",
+	"    %fd#kh = arith.andi %fd#kv, %fd#kn : i1"
+)
+constant getHitTemplate = (
+	"    cf.cond_br %fd#kh, ^fd#hit, ^fd#miss",
+	"  ^fd#hit:",
+	valPtrLine,
+	"    %fd#vv = llvm.load %fd#vp : !llvm.ptr -> f64",
+	"    llvm.store %fd#vv, & : f64, !llvm.ptr",
+	"    cf.br ^fd#done",
+	"  ^fd#miss:"
+)
+constant setTemplate = (
+	valPtrLine,
+	"    %fd#ov = llvm.load %fd#vp : !llvm.ptr -> f64",
+	"    %fd#nv = arith.select %fd#kv, %fd#vf, %fd#ov : f64",
+	"    llvm.store %fd#nv, %fd#vp : f64, !llvm.ptr",
+	"    %fd#np = arith.select %fd#kv, %fdo8, %fd#kr : i8",
+	storePresLine,
+	"    %fd#nw = arith.xori %fd#kn, %fdtrue : i1",
+	"    %fd#ad = arith.andi %fd#kv, %fd#nw : i1",
+	"    %fd#dl = arith.extui %fd#ad : i1 to i64",
+	loadCountLine,
+	"    %fd#un = arith.addi %fd#ln, %fd#dl : i64",
+	storeCountLine,
+	storeZeroLine
+)
+constant removeTemplate = (
+	"    %fd#np = arith.select %fd#kh, %fdz8, %fd#kr : i8",
+	storePresLine,
+	"    %fd#dl = arith.extui %fd#kh : i1 to i64",
+	loadCountLine,
+	"    %fd#un = arith.subi %fd#ln, %fd#dl : i64",
+	storeCountLine,
+	storeZeroLine
+)
+constant errorTemplate = (
+	"    %fd#en = llvm.mlir.addressof $ : !llvm.ptr",
+	"    %fd#ep = llvm.getelementptr %fd#en[16] : (!llvm.ptr) -> !llvm.ptr, i8",
+	"    %fd#ek = func.call @strict_error_named(%fd#ep) : (!llvm.ptr) -> f64"
+)
+Names Texts
+	FlatDictionary(ByteHistogram).Names is (seenName)
+	FlatDictionary(ReturningBytes).Names.Length is 0
+	if function.FastLoop >= 0 or function.IsDeferred
+		return List(Text)
+	for function.VariableNames
+		if IsEligible(value)
+			value
+IsEligible(name Text) Boolean
+	FlatDictionary(TextKeyed).IsEligible(seenName) is false
+	FlatDictionary(Ownership.Growing).IsEligible(seenName) is false
+	FlatDictionary(ReturningBytes).IsEligible(seenName) is false
+	FlatDictionary(IteratingBytes).IsEligible(seenName) is false
+	FlatDictionary(PassingBytes).IsEligible(seenName) is false
+	FlatDictionary(AliasedBytes).IsEligible(seenName) is false
+	FlatDictionary(TextValued).IsEligible(seenName) is false
+	FlatDictionary(ByteHistogram).IsEligible(seenName)
+	function.FastLoop < 0 and function.IsDeferred is false and IsByteDictionary(name) and IsContained(name)
+IsByteDictionary(name Text) Boolean
+	FlatDictionary(ByteHistogram).IsByteDictionary(seenName)
+	FlatDictionary(TextKeyed).IsByteDictionary(seenName) is false
+	FlatDictionary(TextValued).IsByteDictionary(seenName) is false
+	FlatDictionary(Ownership.Growing).IsByteDictionary(seenName) is false
+	isTemp = name.IndexOf("(") >= 0 or name is in Ownership.Temporaries or name.StartsWith("listResult")
+	isSpecial = isTemp or name.StartsWith("conditional") or name is ErrorCodegen.Tested
+	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
+	kind = TypeEntry.ShortName(KindFacts(function).VariableKind(function.method.instructions.Length, name))
+	pair = kind.StartsWith("Dictionary(") then Layout(function).Pair(kind) else List(Text)
+	isLocal = isSpecial is false and isOuter is false and pair.Length is 2
+	isLocal and Layout(function).IsByte(pair(0)) and Layout(function).IsNumeric(pair(1))
+IsContained(name Text) Boolean
+	FlatDictionary(ByteHistogram).IsContained(seenName)
+	FlatDictionary(ReturningBytes).IsContained(seenName) is false
+	FlatDictionary(AliasedBytes).IsContained(seenName) is false
+	mutable hasInit = false
+	for function.method.instructions
+		touches = name is in value.texts or value.texts.Length > 0 and value.texts(0).StartsWith(name + "(")
+		if touches and IsAllowedStep(index, name) is false
+			return false
+		hasInit = hasInit or value.kind is InstructionType.StoreRegisterToVariable and IsEmptyStore(index, name)
+	hasInit
+IsAllowedStep(at Number, name Text) Boolean
+	FlatDictionary(ByteHistogram).IsAllowedStep(1, seenName)
+	FlatDictionary(ByteHistogram).IsAllowedStep(2, seenName)
+	FlatDictionary(ReturningBytes).IsAllowedStep(3, seenName) is false
+	entry = function.method.instructions(at)
+	if entry.kind is InstructionType.CopyList
+		return entry.texts(0) is name
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return entry.texts(0) is name and IsSafeLoad(at, name)
+	isStore = entry.kind is InstructionType.StoreRegisterToVariable and entry.texts(0) is name
+	isStore and (IsEmptyStore(at, name) or IsMutatedStore(at, name))
+IsEmptyStore(at Number, name Text) Boolean
+	FlatDictionary(ByteHistogram).IsEmptyStore(1, seenName)
+	FlatDictionary(ByteHistogram).IsEmptyStore(7, seenName) is false
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.StoreRegisterToVariable or entry.texts(0) is not name
+		return false
+	writer = KindFacts(function).Writer(at, entry.payload(0))
+	if writer < 0 or function.method.instructions(writer).kind is not InstructionType.LoadConstantToRegister
+		return false
+	PayloadDecoder(function.method.instructions(writer)).Value(1).items.Length is 0
+IsMutatedStore(at Number, name Text) Boolean
+	FlatDictionary(ByteHistogram).IsMutatedStore(7, seenName)
+	FlatDictionary(ByteHistogram).IsMutatedStore(1, seenName) is false
+	steps = function.method.instructions
+	reg = steps(at).payload(0)
+	hasCheck = at >= 2 and steps(at - 1).kind is InstructionType.CheckError and steps(at - 1).payload(0) is reg
+	callAt = hasCheck then at - 2 else at - 1
+	if callAt < 0 or steps(callAt).kind is not InstructionType.Invoke or steps(callAt).payload(0) is not reg
+		return false
+	helper = Helpers(function, callAt).NativeHelper(steps(callAt), PayloadDecoder(steps(callAt)))
+	helper is in mutators and Ownership(function).Load(callAt, PayloadDecoder(steps(callAt)).Instance) is name
+IsSafeLoad(at Number, name Text) Boolean
+	FlatDictionary(ByteHistogram).IsSafeLoad(3, seenName)
+	FlatDictionary(ReturningBytes).IsSafeLoad(3, seenName) is false
+	FlatDictionary(IteratingBytes).IsSafeLoad(3, seenName) is false
+	FlatDictionary(AliasedBytes).IsSafeLoad(3, seenName) is false
+	FlatDictionary(PassingBytes).IsSafeLoad(3, seenName) is false
+	steps = function.method.instructions
+	reg = steps(at).payload(0)
+	reuse = LoadReuse(steps)
+	for Range(at + 1, steps.Length)
+		step = steps(value)
+		isWriteName = step.kind is in Layout.Writers and step.texts.Length > 0 and step.texts.Last is name
+		if step.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd) or isWriteName
+			return false
+		if step.kind is not InstructionType.CheckError and reg is in reuse.Reads(step)
+			return IsSafeCall(value, reg, name) and IsDeadAfter(value, reg)
+		if reuse.Write(step) is reg
+			return true
+	false
+IsSafeCall(at Number, reg Number, name Text) Boolean
+	FlatDictionary(ByteHistogram).IsSafeCall(6, 1, seenName)
+	FlatDictionary(PassingBytes).IsSafeCall(4, 1, seenName) is false
+	steps = function.method.instructions
+	entry = steps(at)
+	decoder = PayloadDecoder(entry)
+	if entry.kind is not InstructionType.Invoke or decoder.Instance is not reg or reg is in decoder.Arguments
+		return false
+	helper = Helpers(function, at).NativeHelper(entry, decoder)
+	if helper is not in mutators
+		return helper is in allowedHelpers
+	storeAt = at + 1 < steps.Length and steps(at + 1).kind is InstructionType.CheckError then at + 2 else at + 1
+	storeAt < steps.Length and IsMutatedStore(storeAt, name) and IsDeadAfter(storeAt, entry.payload(0))
+IsDeadAfter(after Number, reg Number) Boolean
+	FlatDictionary(ByteHistogram).IsDeadAfter(6, 1)
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	if reuse.Write(steps(after)) is reg
+		return true
+	mutable isKilled = false
+	for Range(after + 1, steps.Length)
+		isJoin = steps(value).kind is in (InstructionType.JumpEnd, InstructionType.LoopBegin, InstructionType.LoopEnd)
+		isKilled = isJoin then false else isKilled
+		if isKilled is false and reg is in reuse.Reads(steps(value))
+			return false
+		isKilled = isKilled or reuse.Write(steps(value)) is reg
+	true
+Slots Texts
+	FlatDictionary(ByteHistogram).Slots.Length is 11
+	FlatDictionary(ReturningBytes).Slots.Length is 0
+	names = Names
+	if names.Length is 0
+		return List(Text)
+	mutable lines = List(Mutable(Text))
+	for slotHeader
+		lines.Add(value)
+	for slotIndex, line in names.Length, Place(slotTemplate, function.Escape(names(slotIndex)))
+		lines.Add(line)
+	lines
+Store(entry InstructionEntry, slot Text) Texts
+	FlatDictionary(ByteHistogram, 1).Store(ByteHistogram.method.instructions(1), IrText.ValuePrefix + seenName).Length is 4
+	FlatDictionary(ByteHistogram, 7).Store(ByteHistogram.method.instructions(7), IrText.ValuePrefix + seenName).Length is 2
+	FlatDictionary(ReturningBytes, 1).Store(ReturningBytes.method.instructions(1), "%v_a").Length is 2
+	name = entry.texts(0)
+	if IsEligible(name) is false
+		return function.Copy("%r" + entry.payload(0), slot, "%t" + position)
+	if IsEmptyStore(position, name)
+		return Place(clearTemplate, function.Escape(name), slot)
+	Place(("    %t# = arith.constant 0.0 : f64", "    llvm.store %t#, & : f64, !llvm.ptr"), "", slot)
+Emit(entry InstructionEntry, helper Text) Texts
+	FlatDictionary(ByteHistogram, 9).Emit(lenCall, listLength).First.IndexOf("%fdn_seen") > 0
+	Text.Combine(FlatDictionary(ByteHistogram, 6).Emit(hasCall, dictHas)).IndexOf("uitofp") > 0
+	Text.Combine(FlatDictionary(ByteHistogram, 6).Emit(setCall, dictSet)).IndexOf("%fdv_seen") > 0
+	FlatDictionary(ReturningBytes, 3).Emit(lenCall, listLength).Length is 0
+	instance = PayloadDecoder(entry).Instance
+	name = instance >= 0 then Ownership(function).Load(position, instance) else ""
+	if name is "" or helper is not in allowedHelpers or IsEligible(name) is false
+		return List(Text)
+	esc = function.Escape(name)
+	dest = "%r" + entry.payload(0)
+	if helper is listLength
+		return Place(lengthTemplate, esc, dest)
+	args = PayloadDecoder(entry).Arguments
+	Place(keyTemplate, esc, "%r" + args(0)) + Mutate(esc, args, dest, helper)
+Mutate(esc Text, args Numbers, dest Text, helper Text) Texts
+	Text.Combine(FlatDictionary(ByteHistogram, 6).Mutate(seenName, (2, 3), regFour, dictGet)).IndexOf("key_not_found") > 0
+	Text.Combine(FlatDictionary(ByteHistogram, 6).Mutate(seenName, (2, 3), regFour, dictAdd)).IndexOf("duplicate_key") > 0
+	Text.Combine(FlatDictionary(ByteHistogram, 6).Mutate(seenName, (2, 3), regFour, dictRemove)).IndexOf("arith.subi") > 0
+	if helper is dictHas
+		return Place(("    %fd#r = arith.uitofp %fd#kh : i1 to f64", "    llvm.store %fd#r, & : f64, !llvm.ptr"), esc, dest)
+	if helper is dictGet
+		return Place(getHitTemplate, esc, dest) + NamedError(false, dest) + Place(doneTail, esc)
+	if helper is dictRemove
+		return Place(removeTemplate, esc, dest)
+	put = List(Text) + function.Load(fdPrefix + position + "vf", "%r" + args(1)) + Place(setTemplate, esc, dest)
+	if helper is dictSet
+		return put
+	dup = Place(("    cf.cond_br %fd#kh, ^fd#dup, ^fd#put", "  ^fd#dup:"), esc) + NamedError(true, dest)
+	dup + Place(("    cf.br ^fd#done", "  ^fd#put:"), esc) + put + Place(doneTail, esc)
+NamedError(isDuplicate Boolean, dest Text) Texts
+	FlatDictionary(ByteHistogram, 6).NamedError(false, regFour).First.IndexOf("not_found") > 0
+	tag = fdPrefix + position
+	symbol = isDuplicate then "@strict_duplicate_key" else "@strict_key_not_found"
+	traced = MemoryEmission(function, position).Trace(tag + "ek", tag + "er", "strict_trace")
+	Place(errorTemplate, symbol) + traced + function.Store(tag + "er", dest)
+Place(template Texts, esc Text, target = "") Texts
+	FlatDictionary(ByteHistogram, 6).Place(List(Text) + "# $ &", seenName, regFour) is ("6 seen %r4")
+	for template
+		value.Replace("#", position to Text).Replace("$", esc).Replace("&", target)
