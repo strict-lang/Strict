@@ -26,12 +26,15 @@ IsGreen(path Text) Boolean slow
 	ValidateCheck.Validate(greenUser, ".", List(Text)) is 0 and Execute.Test(greenUser, ".") is 0
 	GroupCheck(".").IsGreen(greenUser)
 	File(RuleQuarter.Stamp(greenUser)).Write("validators|0\n") is not Error and GroupCheck(".").IsGreen(greenUser) is false
-	ValidateCheck.Validate(greenUser, ".", List(Text)) is 0 and File(greenDep).Write("Go Number\n\t2") is not Error
+	ValidateCheck.Validate(greenUser, ".", List(Text)) is 0 and File(NamedFiles.Rerun(greenUser)).Write("") is not Error
+	GroupCheck(".").IsGreen(greenUser) and File(NamedFiles.Rerun(greenUser)).Delete is not Error
+	File(greenDep).Write("Go Number\n\t2") is not Error
 	GroupCheck(".").IsGreen(greenUser) is false and Execute.Test(greenUser, ".") > 0
 	IsFileGreen(path, SourceFiles(root), cached)
 IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number)) Boolean slow
 	GroupCheck(".").IsFileGreen("./Missing.strict", SourceFiles("."), cached) is false
-	if VerdictLog.Of(path).IsPassed(NamedFiles.None) is false
+	verdict = VerdictLog.Of(path)
+	if verdict.IsPassed(NamedFiles.None) is false and verdict.IsKept is false
 		return false
 	stamp = File(RuleQuarter.Stamp(path))
 	if stamp.Exists is false or stamp.ReadText.StartsWith(RuleQuarter.CompilerPrefix) is false
