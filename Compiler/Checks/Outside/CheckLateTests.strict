@@ -1,0 +1,54 @@
+has logger
+constant Late = "obj/output/LateTests/Nap.strict"
+constant Wrong = "obj/output/WrongTests/Doze.strict"
+constant Quick = "obj/output/QuickTests/Wake.strict"
+constant buildSeconds = CommandLimit.Scale(60)
+constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
+constant builds = "build "
+constant checks = "check "
+constant limitText = " ms, the limit is 200 ms"
+constant tooSlow = "Test too slow: Nap.Busy("
+constant judged = "A slow test with the right result does not stop a plain build, a wrong one and a release do"
+constant busy = "Busy(seconds Number) Number"
+constant waiting = (
+	"\tstarted = Process.Elapsed",
+	"\tfor as long as Process.Elapsed - started < seconds",
+	"\t\tignore(started)",
+	"\t3"
+)
+constant issue = ":line 4: "
+Run Number slow
+	given = (Process.Variable(server), Process.Variable(slot))
+	Process.ChangeVariable(server, "0")
+	Judge
+	Process.ChangeVariable(server, "")
+	Process.ChangeVariable(slot, "late" + Process.Id)
+	Serve
+	Process.ChangeVariable(server, given(0))
+	Process.ChangeVariable(slot, given(1))
+	logger.Log(judged)
+	0
+Judge slow
+	File(Late).Write(Lines("Nap", "0.5) is 3"))
+	File(Wrong).Write(Lines("Doze", "0.5) is 4"))
+	File(Quick).Write(Lines("Wake", "0.01) is 3"))
+	Expect(builds + Late, true, limitText)
+	Expect(builds + Late + " " + Process.OperatingSystem.Lower, false, tooSlow)
+	Expect(checks + Path(Late).PathOnly.text, false, tooSlow)
+	Expect("test " + Late, false, tooSlow)
+	Expect(builds + Quick + " " + Process.OperatingSystem.Lower, true, "Checked obj/output/QuickTests with all its tests")
+	Expect(builds + Wrong, false, "Test failed: Doze.Busy(0.5) is 4")
+Serve slow
+	File(Late).Write(Lines("Nap", "0.6) is 3"))
+	Expect(builds + Late, true, limitText)
+	Expect(checks + Late, false, tooSlow)
+	ignore(Process.RunTool(CheckTests.Tool, "stop", buildSeconds))
+Lines(name Text, test Text) Texts
+	CheckLateTests.Lines("A", "1) is 3")(1) is "\tA.Busy(1) is 3"
+	("Run Number", "\t" + name + ".Busy(" + test, "\t0", busy, "\t" + name + ".Busy(0) is 3") + waiting
+Expect(command Text, isGood Boolean, wanted Text) slow
+	result = Process.RunTool(CheckTests.Tool, command, buildSeconds)
+	shown = result.Output + result.error
+	if (result.exitCode is 0) is not isGood or wanted is not in shown or issue is in shown
+		return Error("LateTestJudgedWrong: " + command + ": exit " + result.exitCode + "\n" + shown)

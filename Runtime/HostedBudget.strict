@@ -6,6 +6,8 @@ constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runt
 constant Rest = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Rest", "Strict/Number", "tests"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
 constant confining = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Confine", "Strict/Number", "bytes"), 0, -1), List(VmValue), VmValue.None))
+constant allowing = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Allow", "Strict/Number", "seconds"), 0, -1), List(VmValue), VmValue.None))
+constant none = List(VmValue) + VmValue.OfNumber(0)
 constant rest = "Rest"
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
@@ -29,6 +31,8 @@ Measure(arguments List(VmValue)) VmValue
 	Threaded.Measure((VmValue.OfText("128"), VmValue.OfNumber(128))).number is 128
 	TestBudget.Threads("hybrid:8x2x1,16x1x0", 32) is 16 and TestBudget.Threads("hybrid:64x2x0", 128) is 0
 	TestBudget.Threads("hybrid:6x2x2,8x1x1,2x1x0", 22) is 12 and TestBudget.Threads("cpulist:0-15\n", 32) is 16
+	TestBudget.Threads("share", 4) is 4 and TestBudget.Threads("share", 8) is 8 and TestBudget.Threads("share", 1) is 2
+	TestBudget.Threads("share", 16) is 12 and TestBudget.Threads("share", 128) is 96
 	TestBudget.Threads("cpulist:0-7,16-23", 32) is 16 and TestBudget.Threads("cpulist:0-31", 32) is 0
 	if call.MethodName is "Overran"
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
@@ -48,9 +52,11 @@ Decide(arguments List(VmValue)) Number
 	TestBudget.Repays(40000, 3000000, 500000) is 1 and TestBudget.Repays(40000, 4000000, 500000) is 0
 	TestBudget.Repays(32768, 1, 0) is 1 and TestBudget.Repays(32767, 1, 0) is 0 and TestBudget.Repays(0, 0, 9) is 0
 	TestBudget.Repays(1, 4, 5) is 1 and TestBudget.Repays(9, 40, 10) is 1 and TestBudget.Repays(9, 45, 10) is 0
-	confining.Decide(List(VmValue) + VmValue.OfNumber(500)) is 0
+	confining.Decide(List(VmValue) + VmValue.OfNumber(500)) is 0 and allowing.Decide(none) is 0
 	if call.MethodName is "Confine"
 		return 0
+	if call.MethodName is "Allow"
+		return TestBudget.Allow(arguments(0).number)
 	if call.MethodName is "Threads"
 		return TestBudget.Threads(arguments(0).text, arguments(1).number)
 	if call.MethodName is "Busy"

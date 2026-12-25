@@ -189,6 +189,11 @@ Bitcode(part Text) Text
 	native = MacOSBuild(value).Bitcode(isPlaces, Optimized, Optimization)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
 	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + oText + Quote(part + ".o") + flags
+IsWhole Boolean
+	OnWindows.IsWhole is false and Toolchain(OnWindows, isReleased = true).IsWhole is false
+	Toolchain(Platform.MacOS, "/s", isReleased = true).IsWhole and Toolchain(Platform.MacOS, "/s").IsWhole is false
+	Toolchain(Platform.MacOS, "/s", isReleased = true, isEdited = true).IsWhole is false
+	platform is Platform.MacOS and isReleased and isEdited is false and isWeb is false
 IsThin Boolean
 	OnLinux.IsThin and Toolchain(OnWindows, isReleased = true).IsThin and Toolchain(OnWindows, isWeb = true).IsThin
 	OnWindows.IsThin is false

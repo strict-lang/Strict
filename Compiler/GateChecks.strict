@@ -14,7 +14,8 @@ constant Programs = (
 	"Compiler/Checks/Closed/CheckConfined", "Compiler/Checks/Closed/CheckClosed", "Runtime/Core/CheckHomes",
 	"Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates",
 	"Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory",
-	"Compiler/Checks/Outside/CheckPulled", "Compiler/Checks/Incremental/CheckStored",
+	"Compiler/Checks/Outside/CheckPulled", "Compiler/Checks/Outside/CheckLateTests",
+	"Compiler/Checks/Incremental/CheckStored",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
 	"Compiler/Checks/Incremental/CheckIncremental"
 )

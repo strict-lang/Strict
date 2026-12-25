@@ -45,7 +45,9 @@ IsSplit Boolean
 	MacOSBuild(Toolchain(Platform.MacOS, "/s")).IsSplit is false and MacOSBuild(Toolchain.OnLinux).IsSplit is false
 	Directory.Create(partTools) is not Error and File(partTools + linker).Write("own") is not Error
 	MacOSBuild(Toolchain(Platform.MacOS, "obj/output/Mac")).IsSplit
-	tools.platform is Platform.MacOS and tools.isWeb is false and tools.Locate(linker) is not ""
+	MacOSBuild(Toolchain(Platform.MacOS, "obj/output/Mac", isReleased = true)).IsSplit is false
+	isParted = tools.platform is Platform.MacOS and tools.isWeb is false and tools.IsWhole is false
+	isParted and tools.Locate(linker) is not ""
 Prepare(part Text) Text
 	onArm64.Prepare("p").StartsWith(arm64Part + preparing + "\"p\"")
 	Missing.Prepare("p").EndsWith(" -o \"p.o\"")
@@ -102,7 +104,8 @@ Build(base Text, executable Text, firstMlir Text, secondMlir Text, firstArch = P
 Compile(base Text, output Text, mlir Text, architecture Text) Text
 	built = Toolchain(tools, cpu = architecture.Lower, target = Target(architecture), emitted = mlir).Build(base, output)
 	if built.StartsWith(builtPrefix)
-		Phases.Step("Compiled and linked for " + architecture, 0)
+		way = tools.isReleased is false then "" else (IsSplit then " in parts" else " in one piece")
+		Phases.Step("Compiled and linked for " + architecture + way, 0)
 	built
 Cleanup(base Text, output Text)
 	File(output).Delete

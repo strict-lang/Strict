@@ -58,6 +58,7 @@ constant exit = " exit "
 constant threadsText = " threads "
 constant logicalText = " logical "
 constant hybridSample = "0-1"
+constant few = 8
 Run Number
 	Build("Threaded", Program)
 	Build(waves, Waves)
@@ -65,7 +66,9 @@ Run Number
 	CheckRefused("3x")
 	CheckTaken("2")
 	CheckTaken("3")
-	CheckHybridCap
+	CheckShare
+	if Platform.Current is not Platform.MacOS
+		CheckHybridCap
 	CheckWaves
 	CheckSharing
 	logger.Log("A wrong STRICT_THREADS ends the program, a hybrid cap keeps wave threads, low memory ends the last tool")
@@ -83,6 +86,12 @@ CheckTaken(setting Text) slow
 	result = Start(setting, "")
 	if result.Output.StartsWith(setting + threadsText) is false
 		return Error("ThreadsNotTaken: " + setting + exit + result.exitCode + " " + result.Output)
+CheckShare slow
+	logical = GateChecks.Cores(Process.Executed.First, Process.Variable(processors))
+	wanted = logical <= few then logical else (logical * 3 / 4).Floor
+	result = Start("", "0-" + (logical - 1))
+	if result.Output.StartsWith(wanted.Maximum(2) + threadsText) is false
+		return Error("CoresNotUsed: " + wanted + " of " + logical + exit + result.exitCode + " " + result.Output)
 CheckHybridCap slow
 	logical = GateChecks.Cores(Process.Executed.First, Process.Variable(processors))
 	if logical <= 2

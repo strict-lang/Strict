@@ -1096,6 +1096,67 @@
     %redirected = arith.select %isElsewhere, %one, %none : f64
     return %redirected : f64
   }
+  // a plain build of a program goes on when a test on the VM is right and only slow, its thread allows more seconds
+  // (TestBudget.Allow, 0 is the usual limit) and counts the tests that were over the usual one
+  llvm.mlir.global internal thread_local @strict_test_allowed(0.0 : f64) : f64
+  llvm.mlir.global internal thread_local @strict_test_lates(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_test_late_name("\20\00\00\00\00\00\00\00\20\00\00\00\00\00\00\00Slow test, the build goes on: %s\00") : !llvm.array<49 x i8>
+  llvm.mlir.global internal constant @strict_test_late_time("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00 took %d ms, the limit is 200 ms\0A\00") : !llvm.array<50 x i8>
+  llvm.mlir.global internal constant @strict_test_late_text("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%s\00") : !llvm.array<19 x i8>
+  func.func private @strict_testbudget_allow(%self: f64, %seconds: f64) -> f64 {
+    %none = arith.constant 0 : i64
+    %allowedSlot = llvm.mlir.addressof @strict_test_allowed : !llvm.ptr
+    llvm.store %seconds, %allowedSlot : f64, !llvm.ptr
+    %latesSlot = llvm.mlir.addressof @strict_test_lates : !llvm.ptr
+    %lates = llvm.load %latesSlot : !llvm.ptr -> i64
+    llvm.store %none, %latesSlot : i64, !llvm.ptr
+    %count = arith.sitofp %lates : i64 to f64
+    return %count : f64
+  }
+  func.func private @strict_test_limit() -> f64 {
+    %usual = arith.constant 0.2 : f64
+    %allowedSlot = llvm.mlir.addressof @strict_test_allowed : !llvm.ptr
+    %allowed = llvm.load %allowedSlot : !llvm.ptr -> f64
+    %limit = arith.maximumf %usual, %allowed : f64
+    return %limit : f64
+  }
+  // the line goes where the tests of the file write, a test may capture the output of its thread
+  func.func private @strict_test_late(%place: i64, %seconds: f64) {
+    %one = arith.constant 1 : i64
+    %zero = arith.constant 0 : i64
+    %latesSlot = llvm.mlir.addressof @strict_test_lates : !llvm.ptr
+    %lates = llvm.load %latesSlot : !llvm.ptr -> i64
+    %more = arith.addi %lates, %one : i64
+    llvm.store %more, %latesSlot : i64, !llvm.ptr
+    %thousand = arith.constant 1000.0 : f64
+    %milliseconds = arith.mulf %seconds, %thousand : f64
+    %rounded = arith.fptosi %milliseconds : f64 to i32
+    %room = arith.constant 64 : i64
+    %took = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
+    %timeLengths = llvm.mlir.addressof @strict_test_late_time : !llvm.ptr
+    %timeFormat = llvm.getelementptr %timeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %written = llvm.call @strict_print_integer(%took, %room, %timeFormat, %rounded) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %nameLengths = llvm.mlir.addressof @strict_test_late_name : !llvm.ptr
+    %nameFormat = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %textLengths = llvm.mlir.addressof @strict_test_late_text : !llvm.ptr
+    %textFormat = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %name = llvm.inttoptr %place : i64 to !llvm.ptr
+    %outputSlot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
+    %output = llvm.load %outputSlot : !llvm.ptr -> i64
+    %served = arith.cmpi ne, %output, %zero : i64
+    cf.cond_br %served, ^answer, ^print
+  ^answer:
+    func.call @strict_log_handle(%output, %nameFormat, %name) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    func.call @strict_log_handle(%output, %textFormat, %took) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^done
+  ^print:
+    %named = llvm.call @printf(%nameFormat, %name) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    %timed = llvm.call @printf(%textFormat, %took) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    func.call @strict_flush() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   // a negative number is the files left: -1 for none after this one
   func.func private @strict_testbudget_rest(%self: f64, %tests: f64) -> f64 {
     %none = arith.constant 0.0 : f64
@@ -1320,7 +1381,7 @@
   func.func private @strict_testbudget_watch(%self: f64, %place: f64, %isSlow: f64) -> f64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %limit = arith.constant 0.2 : f64
+    %limit = func.call @strict_test_limit() : () -> f64
     %started = func.call @strict_test_begin(%self, %place, %isSlow, %limit) : (f64, f64, f64, f64) -> f64
     %stoppedSlot = llvm.mlir.addressof @strict_vm_stopped : !llvm.ptr
     llvm.store %zero, %stoppedSlot : i64, !llvm.ptr
@@ -1647,6 +1708,25 @@
     %isTooSlow = arith.andi %wasSlow, %wasArmed : i1
     %shiftSlot = llvm.getelementptr %deadlineSlot[4] : (!llvm.ptr) -> !llvm.ptr, i64
     %shift = llvm.load %shiftSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> f64
+    // over the usual limit within the seconds this thread allows: its time from the deadline, which moved with the shift
+    %usualLimit = arith.constant 0.2 : f64
+    %isAllowing = arith.cmpf ogt, %guardLimit, %usualLimit : f64
+    %testBegun = arith.subf %until, %guardLimit : f64
+    %spent = arith.subf %now, %testBegun : f64
+    %usualGuard = arith.mulf %usualLimit, %guardFactor : f64
+    %isLong = arith.cmpf ogt, %spent, %usualLimit : f64
+    %isWaiting = arith.cmpf ogt, %wallSpent, %usualGuard : f64
+    %isBeyond = arith.ori %isLong, %isWaiting : i1
+    %isRight = arith.xori %isTooSlow, %true : i1
+    %isAllowed = arith.andi %isAllowing, %isRight : i1
+    %wasTimed = arith.andi %active, %isBeyond : i1
+    %isLate = arith.andi %isAllowed, %wasTimed : i1
+    cf.cond_br %isLate, ^late, ^done(%shift, %now, %isTooSlow, %wallShown : f64, f64, i1, f64)
+  ^late:
+    %latePlaceSlot = llvm.getelementptr %deadlineSlot[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %latePlace = llvm.load %latePlaceSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %lateSeconds = arith.select %isWaiting, %wallSpent, %spent : f64
+    func.call @strict_test_late(%latePlace, %lateSeconds) : (i64, f64) -> ()
     cf.br ^done(%shift, %now, %isTooSlow, %wallShown : f64, f64, i1, f64)
   ^done(%moved: f64, %ended: f64, %isOver: i1, %waited: f64):
     %measuredZero = arith.constant 0.0 : f64
@@ -21797,9 +21877,31 @@
     %hybFloat = arith.sitofp %hybRes : i64 to f64
     return %hybFloat : f64
   ^plain:
+    // "share" asks for the threads without a setting (strict_pool_share)
+    %charS = arith.constant 115 : i8
+    %isShare = arith.cmpi eq, %first, %charS : i8
+    cf.cond_br %isShare, ^share, ^given
+  ^share:
+    %shared = func.call @strict_pool_share(%most) : (i64) -> i64
+    %sharedFloat = arith.sitofp %shared : i64 to f64
+    return %sharedFloat : f64
+  ^given:
     %chosen = func.call @strict_threads_chosen(%text, %most) : (!llvm.ptr, i64) -> i64
     %number = arith.sitofp %chosen : i64 to f64
     return %number : f64
+  }
+  // the threads of the pool without a setting: every processor of a small machine, three quarters of more than eight
+  func.func private @strict_pool_share(%processors: i64) -> i64 {
+    %two = arith.constant 2 : i64
+    %three = arith.constant 3 : i64
+    %four = arith.constant 4 : i64
+    %few = arith.constant 8 : i64
+    %triple = arith.muli %processors, %three : i64
+    %quarters = arith.divsi %triple, %four : i64
+    %isSmall = arith.cmpi sle, %processors, %few : i64
+    %share = arith.select %isSmall, %processors, %quarters : i64
+    %threads = arith.maxsi %share, %two : i64
+    return %threads : i64
   }
   // the threads of the pool: STRICT_THREADS when it is a number from 1 to the logical processors (1 runs every loop on
   // the calling thread, 0 and an empty one are the default), anything else ends the program before a thread starts; the

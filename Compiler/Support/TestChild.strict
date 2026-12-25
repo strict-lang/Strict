@@ -2,8 +2,11 @@ has logger
 has path = ""
 has donePath = ""
 has logPath = ""
+has isAllowing = false
 constant waitSeconds = 60
 constant pollSeconds = 0.02
+constant Late = -1
+constant slowLine = "Test too slow: a is 1 in Run at A.strict:line 2 (200 ms)"
 constant probe = TestChild(Logger, "obj/output/TestChild.strict", "obj/output/TestChild.done", "obj/output/TestChild.log")
 Start TestChild slow
 	TestChild(Logger, "obj/output/Missing.strict").Start.donePath is ""
@@ -33,6 +36,8 @@ Launch(source Text, done Text, log Text) Number slow
 	Process("sh").Launch("-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
 TestCode Number slow
 	File("obj/output/TestChild.done").Write("1") is not Error and probe.TestCode is 1
+	File("obj/output/TestChild.done").Write("1") is not Error and File(probe.logPath).Write(slowLine) is not Error
+	TestChild(probe, isAllowing = true).TestCode is Late
 	started = Process.Elapsed
 	for as long as File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
 		Process.Wait(pollSeconds)
@@ -42,11 +47,12 @@ TestCode Number slow
 	codeText = ReadCode(isDone)
 	testCode = codeText is "" then 1 else codeText to Number
 	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
-	if testCode is not 0 and output is not ""
+	isLate = isAllowing and ToolRunner.IsTooSlowOnly(ProcessResult(testCode, output, ""))
+	if testCode is not 0 and output is not "" and isLate is false
 		logger.Log(output)
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
-	testCode
+	isLate then Late else testCode
 ReadCode(isDone Boolean) Text slow
 	TestChild(Logger).ReadCode(false) is "1"
 	File("obj/output/TestChild.done").Write("0") is not Error and probe.ReadCode(true) is "0"

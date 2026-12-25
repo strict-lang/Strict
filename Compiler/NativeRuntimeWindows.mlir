@@ -2437,13 +2437,9 @@
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     // hybrid CPUs cap the parallel pool at P-core threads (16 of 32 on an 8P+16E laptop) while tool/link waves keep all 32;
-    // homogeneous CPUs (AiServer) keep three quarters of logical processors (96 of 128)
+    // homogeneous CPUs share strict_pool_share (96 of 128 on AiServer)
     %two = arith.constant 2 : i64
-    %three = arith.constant 3 : i64
-    %four = arith.constant 4 : i64
-    %triple = arith.muli %wide, %three : i64
-    %threeQuarters = arith.divsi %triple, %four : i64
-    %uniformStandard = arith.maxsi %threeQuarters, %two : i64
+    %uniformStandard = func.call @strict_pool_share(%wide) : (i64) -> i64
     %hybrid = func.call @strict_windows_hybrid(%wide) : (i64) -> i64
     %isHybrid = arith.cmpi sgt, %hybrid, %zero : i64
     %hybridStandard = arith.maxsi %hybrid, %two : i64

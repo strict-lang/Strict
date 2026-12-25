@@ -1488,11 +1488,7 @@
     %printed = llvm.call @strict_print_integer(%number, %room, %format, %count) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
     %name = llvm.mlir.addressof @strict_num_processors_var : !llvm.ptr
     %exported = llvm.call @setenv(%name, %number, %keep) : (!llvm.ptr, !llvm.ptr, i32) -> i32
-    // a quarter of the logical processors was fastest for memory bound GPT-2 decoding (13900KF), compute bound loops could use all
-    %four = arith.constant 4 : i64
-    %two = arith.constant 2 : i64
-    %quarter = arith.divsi %processors, %four : i64
-    %standard = arith.maxsi %quarter, %two : i64
+    %standard = func.call @strict_pool_share(%processors) : (i64) -> i64
     %threads = func.call @strict_pool_size(%standard, %processors) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
     return %workers : i64

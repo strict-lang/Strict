@@ -1508,13 +1508,9 @@
     %varName = llvm.getelementptr %varLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %exported = llvm.call @setenv(%varName, %numBuf, %zero32) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     // hybrid CPUs cap the parallel pool at P-core threads (16 of 32) while tool/link waves read NUMBER_OF_PROCESSORS (32);
-    // homogeneous CPUs keep three quarters of logical processors
+    // homogeneous CPUs share strict_pool_share
     %two = arith.constant 2 : i64
-    %three = arith.constant 3 : i64
-    %four = arith.constant 4 : i64
-    %triple = arith.muli %processors, %three : i64
-    %threeQuarters = arith.divsi %triple, %four : i64
-    %uniformStandard = arith.maxsi %threeQuarters, %two : i64
+    %uniformStandard = func.call @strict_pool_share(%processors) : (i64) -> i64
     %hybrid = func.call @strict_posix_hybrid(%processors) : (i64) -> i64
     %isHybrid = arith.cmpi sgt, %hybrid, %zero : i64
     %hybridStandard = arith.maxsi %hybrid, %two : i64

@@ -12,7 +12,7 @@ Manifest(executable Text, inputs Texts, linked = "") Text slow
 	).IndexOf("missing.exe=missing") < 0
 	sources = NativeSources(tools.natives)
 	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
-	head = tools.cpu + "\t" + (tools.isReleased to Text) + "\t" + tools.Importing(base)
+	head = tools.cpu + "\t" + tools.isReleased + tools.IsWhole + "\t" + tools.Importing(base)
 	exe = File(linked is "" then executable else linked)
 	delivered = executable + "=" + (exe.Exists then exe.Modified to Text + ":" + exe.Length to Text else "missing")
 	Text.Combine((List(Text) + head + delivered) + Stamps(inputs, true) + Stamps(objects, false), "\n")

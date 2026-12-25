@@ -73,8 +73,8 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and HoldCheck(rest(1)).IsTrusted(rest(0)) and IsTested(rest)
 	gate = RunGate(rest, sources, isClean)
-	if isClean is false and gate.code is not 0
-		return gate.code
+	if isClean is false and gate.code % TestCodegen.SlowStep is not 0
+		return gate.code % TestCodegen.SlowStep
 	runningTests = ParallelTests(logger, rest(0)).Prepare(gate, rest, answer.Types, answer.stamps)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
@@ -94,9 +94,10 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
 		pending = gate.pending
 	)
-	cached = verified.code is 0 then builder.cached else cached
-	delivered = verified.code is 0 then builder.delivered.Replace(runningTests.target, runningTests.exe) else delivered
-	verified.code
+	code = verified.code % TestCodegen.SlowStep
+	cached = code is 0 then builder.cached else cached
+	delivered = code is 0 then builder.delivered.Replace(runningTests.target, runningTests.exe) else delivered
+	code
 IsTested(rest Texts) Boolean
 	NativeCompiler.IsTested(List(Text) + "Compiler/Strict.strict")
 	File(unbuilt).Write("Run\n\t1") is not Error and NativeCompiler.IsTested((unbuilt, "."))
@@ -106,7 +107,9 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 		return Answer.Empty
 	serverMode = Process.Variable("STRICT_SERVER")
 	isSingleFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
+	plain = Execute(isAllowing = IsPlain(rest))
 	hosted = Execute(
+		plain,
 		known = answer.known,
 		inferred = answer.inferred,
 		seedTypes = answer.Types,
@@ -123,9 +126,15 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 	)
 	isSingleFile then (
 		serverMode is "0"
-			then Execute.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
+			then plain.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
 			else hosted.Serve(rest(0), rest(1), true, sources)
 	) else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
+IsPlain(rest Texts) Boolean
+	NativeCompiler.IsPlain((unbuilt, ".")) and NativeCompiler.IsPlain((unbuilt, ".", fast))
+	NativeCompiler.IsPlain((unbuilt, ".", windows)) is false and NativeCompiler.IsPlain((unbuilt, ".", web)) is false
+	NativeCompiler.IsPlain((unbuilt, ".", "full")) is false and NativeCompiler.IsPlain((selfBuild, ".")) is false
+	build = Configure(Options(rest), rest(0))
+	(build.isReleased or build.isCrossing or build.isWeb or build.isFull or IsMobile(rest)) is false
 IsMobile(rest Texts) Boolean
 	NativeCompiler.IsMobile((unbuilt, ".", "android")) and NativeCompiler.IsMobile((unbuilt, ".", ios))
 	NativeCompiler.IsMobile((unbuilt, ".", windows)) is false and NativeCompiler.IsMobile((unbuilt, ".")) is false
@@ -143,6 +152,7 @@ IsRefused(rest Texts) Boolean native
 	folder = ReleaseFolder(rest(0)).Checked
 	strict = Executable(rest(1), Process.Current.executable)
 	checked = Process.RunTool(Intermediates.Shell, FolderQuarter.Force(strict, "check \"" + folder + "\""))
+	Phases.Step("Checked " + folder + " with all its tests and rules", 0)
 	if checked.exitCode is 0
 		return false
 	for (checked.Output + "\n" + checked.error).Lines
@@ -221,15 +231,18 @@ Configure(options Texts, path = "") NativeBuild
 	NativeCompiler.Configure((web, "edit")).isEdited
 	NativeCompiler.Configure(List(Text) + "full").isFull
 	NativeCompiler.Configure(List(Text), "./Strict.strict").isReleased
+	NativeCompiler.Configure(List(Text), "./Strict.strict").isEdited
+	NativeCompiler.Configure(List(Text) + macos).isEdited is false
 	isWeb = web is in options
 	configured = NativeBuild(linux is in options and isWeb is false, isWeb, android is in options, ios is in options)
 	isFast = fast is in options
 	isMacGame = Platform.Current is Platform.MacOS and isFast is false and isWeb is false and IsGame(path)
-	isReleased = windows is in options or macos is in options or Path(path).FileName.text is selfBuild or isMacGame
+	isAsked = windows is in options or macos is in options
+	isReleased = isAsked or Path(path).FileName.text is selfBuild or isMacGame
 	isSimulator = simulator is in options
 	isFull = "full" is in options or Process.Variable("STRICT_FULL_GATE") is "1"
 	built = NativeBuild(configured, isSimulator = isSimulator, isReleased = isReleased, isFast = isFast)
-	NativeBuild(built, isEdited = "edit" is in options, isFull = isFull)
+	NativeBuild(built, isEdited = "edit" is in options or isReleased and isAsked is false, isFull = isFull)
 Options(rest Texts) Texts
 	NativeCompiler.Options(("a.strict", ".", linux)) is (linux)
 	rest.Length > 2 then rest.Slice(2, rest.Length - 2) else List(Text)
