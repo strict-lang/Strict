@@ -15,6 +15,7 @@ constant laned = MethodEntry(Next, instructions = List(InstructionEntry) + Instr
 constant Keeping = ChangeMap(EmitFunction((Ticker, Caller), Ticker, Next), 2)
 constant feeding = ChangeMap(EmitFunction((Ticker, Caller), Ticker, Fed), 2)
 constant Key = "changed "
+constant tracedCall = ("    %a = func.call @Ticker_Next_0()", "    %b = func.call @strict_traced(%a)", "    llvm.store %b, %r0")
 constant indexedSample = ChangeMap.Index((Ticker, Caller), Dictionary(Text, Number))
 Keep(isUnchanged Boolean) Texts
 	Keeping.Keep(false).First is "    %t2c0v = llvm.load %v_changed_instance : !llvm.ptr -> f64"
@@ -61,11 +62,25 @@ Kind(register Number) Text
 	offset is 1 then TypeEntry.ShortName(entry.texts(0)) else TypeEntry.ShortName(Callee.parameters(offset - 2).typeName)
 With(emitted Texts) Texts
 	Taking.With(List(Text) + "a").Length is 4
+	Taking.With(tracedCall).Slice(1, 3) is Taking.Taken and Taking.With(tracedCall).Last is tracedCall.Last
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke or CanChange(entry.texts(0)) is false
 		return emitted
 	taken = Taken
-	taken.Length is 0 then emitted else emitted + taken
+	if taken.Length is 0
+		return emitted
+	at = TraceIn(emitted)
+	emitted.Slice(0, at) + taken + emitted.Slice(at, emitted.Length - at)
+TraceIn(emitted Texts) Number
+	Taking.TraceIn(tracedCall) is 1
+	Taking.TraceIn(tracedCall + "  ^t0joined:") is 4 and Taking.TraceIn(List(Text) + "a") is 1
+	mutable found = emitted.Length
+	for emitted
+		if value.StartsWith("  ^")
+			found = emitted.Length
+		else if found is emitted.Length and value.IndexOf("call @strict_trace") > 0
+			found = index
+	found
 Index(types List(TypeEntry), table Dictionary(Text, Number)) Dictionary(Text, Number)
 	indexedSample(Key) > 0 and indexedSample(Key + "Ticker") is 1
 	ChangeMap.Index(List(TypeEntry) + Caller, Dictionary(Text, Number))(Key) is 0
