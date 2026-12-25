@@ -9,6 +9,8 @@ has isEdited = false
 has isFull = false
 has isSelf = false
 has emitted = ""
+has stamp = ""
+has isLowered = false
 constant Needed = ("mlir-opt", "mlir-translate", "clang", "opt", "llc")
 constant windowsFolders = ("C:/Program Files/LLVM/bin/", "C:/msys64/ucrt64/bin/")
 constant linuxRelease = "LLVM-23.1.3-Linux-X64"
@@ -140,7 +142,7 @@ Build(base Text, executable Text, reused = "") Text
 	OnWindows.Build("obj/output/missing", "missing.exe").StartsWith("mlir-opt failed")
 	if LinkStamp(base, value).IsSeedPlaced(reused, executable)
 		return builtText + executable
-	lowered = BuildProfile.Lower(value, base)
+	lowered = isLowered then "" else BuildProfile.Lower(value, base)
 	if lowered is not ""
 		return lowered
 	ready = WindowsLink.Ensure
@@ -158,10 +160,10 @@ Build(base Text, executable Text, reused = "") Text
 	linking = inputs + files + resource + oText + Quote(executable) + flags + system + LinuxBuild.SysrootFlags(platform)
 	MacOSBuild(value).Finish(executable, linking)
 Inputs(base Text) Text
-	Toolchain(Platform.MacOS, "/s").Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
+	Toolchain(Platform.MacOS, "/s").Inputs("obj/output/Unlinked") is "\"obj/output/Unlinked.ll\""
 	File("obj/output/Whole.ll").Write("") is not Error
 	OnLinux.Inputs("obj/output/Whole") is "\"obj/output/Whole.ll\""
-	OnLinux.Inputs("obj/output/missing") is LinuxBuild(OnLinux).Link("obj/output/missing")
+	OnLinux.Inputs("obj/output/Unlinked") is LinuxBuild(OnLinux).Link("obj/output/Unlinked")
 	if platform is Platform.MacOS or File(base + llExtension).Exists
 		return Quote(base + llExtension) + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false

@@ -1,0 +1,172 @@
+has memory ModuleMemory
+has base Text
+has program = ""
+has stamp = ""
+has IsLowered = false
+has Problem = ""
+constant Skipped = "module edited"
+constant setting = "STRICT_EDITED_PARTS"
+constant going = Text.Combine(MlirSplit.CallingFunction, "\n")
+constant longer = going.Replace("    return %r", "    %s = arith.addf %r, %r : f64\n    return %s")
+constant called = "  func.func private @B(%p0: f64) -> f64 {\n    return %p0 : f64\n  }"
+constant kept = ModuleMemory(
+	"obj/A",
+	Text.Combine(MlirSplit.Sample.lines, "\n"),
+	"tail",
+	sections = MlirSplit.SampleHeader + going + called + "}",
+	next = MlirSplit.SampleHeader + longer + called + "}"
+)
+constant Sample = EditedModule(kept, "obj/A")
+constant released = NativeBuild.Unbuilt
+constant digested = EditedModule(ModuleMemory(kept, digests = ("a", "b", "c", "d", "e", "f")), "obj/A")
+constant grown = Text.Combine(MlirSplit.Sample.lines + "}", "\n")
+constant reversed = EditedModule(ModuleMemory(kept, next = kept.sections, sections = kept.next), "obj/A")
+IsHosted(build NativeBuild) Boolean
+	Sample.IsHosted(released) is false
+	Sample.IsHosted(NativeBuild(false, isWeb = true)) is false
+	Sample.IsHosted(NativeBuild(true)) is false
+	EditedModule(kept, "obj/A.test").IsHosted(NativeBuild(false)) is false
+	EditedModule(kept, "./Compiler/obj/Strict").IsHosted(NativeBuild(false)) is false
+	isShipped = build.isWeb or build.isAndroid or build.isIOS or build.isReleased or build.isFull or build.isCrossing
+	isParted = Platform.Current is Platform.Windows and ServerFamily.Threads >= 4 and RuntimeFiles.IsSelf(base) is false
+	isShipped is false and isParted and base.EndsWith(".test") is false and Process.Variable(setting) is not "0"
+Fit(build NativeBuild, text Text) ModuleMemory
+	Sample.Fit(NativeBuild(false), "module {\n}").isFitted is Sample.IsHosted(NativeBuild(false))
+	Sample.Fit(released, "module {\n}") is kept
+	EditedModule(kept, "obj/B").Fit(NativeBuild(false), "module {\n}") is kept
+	Sample.Fit(NativeBuild(false), "unsupported: x") is kept
+	started = Process.Elapsed
+	isAsked = IsHosted(build) and memory.IsComparable(base) and text.StartsWith("module {")
+	differing = isAsked then memory.Differing else List(Number)
+	reason = isAsked then Unfit(differing) else "not kept"
+	edited = reason is "" then Edit(differing) else EditedParts(MlirParts.Sample, reason)
+	note = edited.Refused is "" then "" else ", " + edited.Refused
+	Phases.Report("Host sections (" + differing.Length + " of " + memory.next.Length + " differ" + note + ")", started)
+	edited.Refused is "" then Keep(edited.parts) else memory
+IsSwappable(text Text) Boolean
+	EditedModule.IsSwappable(going) and EditedModule.IsSwappable("  llvm.func @a() {\n  }")
+	EditedModule.IsSwappable("  llvm.mlir.global @t(0) : f64")
+	EditedModule.IsSwappable("module {") is false and EditedModule.IsSwappable("  llvm.func") is false
+	text.StartsWith("  func.func ") or text.StartsWith("  llvm.func ") or text.StartsWith(MlirSplit.Visible)
+Unfit(differing Numbers) Text
+	Sample.Unfit(List(Number) + 3) is ""
+	Sample.Unfit(List(Number) + 5) is "section 5 is no function or global"
+	EditedModule(ModuleMemory(kept, text = ""), "obj/A").Unfit(List(Number) + 3) is "no kept text"
+	for differing
+		if IsSwappable(memory.sections(value)) is false or IsSwappable(memory.next(value)) is false
+			return "section " + value + " is no function or global"
+	memory.text is "" and memory.laid.IsLaid is false then "no kept text" else ""
+Edit(differing Numbers) EditedParts
+	Sample.Edit(List(Number) + 3).parts.starts is (3, 8)
+	Sample.Edit(List(Number) + 3).Refused is ""
+	Sample.Edit((3, 4)).parts.ends is (7, 10)
+	reversed.Edit(List(Number) + 3).Refused is "KeptLinesDiffer"
+	globals = Globals(differing)
+	mutable current = Laid.Renewed(Pick(memory.sections, globals), Pick(memory.next, globals))
+	for differing
+		isFunction = value is not in globals and current.Refused is ""
+		current = isFunction then current.Swapped(memory.sections(value), memory.next(value)) else current
+	current
+Globals(differing Numbers) Numbers
+	Sample.Globals((2, 3)) is (2)
+	Sample.Globals(List(Number) + 3).Length is 0
+	for differing
+		if memory.sections(value).StartsWith(MlirSplit.Visible)
+			value
+Pick(texts Texts, at Numbers) Texts
+	EditedModule.Pick(("a", "b", "c"), (2, 0)) is ("c", "a")
+	for at
+		texts(value)
+Laid EditedParts
+	Sample.Laid.parts.known.Length is 2
+	Sample.Laid.parts.starts is (3, 7)
+	EditedModule(Sample.Keep(MlirParts.Sample), "obj/A").Laid.parts.starts is (3, 7)
+	if memory.laid.IsLaid
+		return EditedParts(Parts(memory.laid))
+	laid = MlirParts(MlirSplit(memory.text.Lines)).Laid
+	EditedParts(MlirParts(laid, known = laid.Keys))
+Parts(laid LaidMemory) MlirParts
+	EditedModule.Parts(EditedModule.Save(MlirParts.Sample)) is MlirParts.Sample
+	MlirParts(
+		MlirSplit(laid.Lines),
+		laid.starts,
+		laid.Declarations,
+		laid.owners,
+		laid.Shared,
+		laid.Placed,
+		laid.ends,
+		laid.Nowhere,
+		laid.SharedMap,
+		laid.DeclMap,
+		laid.Keys
+	)
+Save(parts MlirParts) LaidMemory
+	EditedModule.Save(MlirParts.Sample).starts is (3, 7) and EditedModule.Save(MlirParts.Sample).ends is (6, 9)
+	EditedModule.Save(MlirParts.Sample).IsLaid
+	LaidMemory(
+		parts.split.lines,
+		parts.starts,
+		parts.ends,
+		parts.owners,
+		parts.declarations,
+		parts.shared,
+		parts.placed,
+		parts.nowhere,
+		parts.known,
+		parts.sharedMap,
+		parts.declMap
+	)
+Keep(parts MlirParts) ModuleMemory
+	Sample.Keep(MlirParts.Sample).isFitted and Sample.Keep(MlirParts.Sample).text is ""
+	Sample.Keep(MlirParts.Sample).sections is kept.next
+	Sample.Keep(MlirParts.Sample).digests.Length is kept.next.Length
+	Sample.Keep(MlirParts.Sample).tail is "tail"
+	ModuleMemory(base, "", memory.tail, true, Save(parts), memory.next, memory.next, Digests)
+Digests Texts
+	Sample.Digests(3) is LinkStamp.Digest(longer)
+	digested.Digests.First is "a" and digested.Digests(3) is LinkStamp.Digest(longer)
+	for memory.next
+		memory.IsSame(index) then memory.digests(index) else LinkStamp.Digest(value)
+Stamp Text
+	EditedModule(ModuleMemory("obj/A", "", "t", digests = ("a", "b")), "obj/A").Stamp is LinkStamp.Digest("a\nb\nt")
+	LinkStamp.Digest(Text.Combine(memory.digests + memory.tail, "\n"))
+Joined Number
+	Sample.Joined is Text.Combine(kept.next, "\n").Length
+	mutable total = memory.next.Length - 1
+	for memory.next
+		total = total + value.Length
+	total
+Lowered(build NativeBuild, mlir Text, tools Toolchain) EditedModule slow
+	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).stamp is ""
+	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).memory is kept
+	if memory.isFitted is false
+		return Recorded(build, mlir, tools)
+	started = Process.Elapsed
+	parts = Parts(memory.laid)
+	tuned = Toolchain(tools, isEdited = build.isEdited, stamp = Stamp)
+	fault = mlir is "" then "" else Fault(build, parts, mlir, tools)
+	isCurrent = fault is "" and build.IsUnchanged(base, "", tuned)
+	lowered = fault is not "" or isCurrent then fault else parts.Lower(base, tuned)
+	Phases.Report("Host edited parts", started)
+	EditedModule(ModuleMemory(memory, isFitted = false, next = List(Text)), base, "", Stamp, true, lowered)
+Fault(build NativeBuild, parts MlirParts, mlir Text, tools Toolchain) Text
+	Sample.Fault(released, MlirParts.Sample, grown, Toolchain.OnWindows) is "EditedLinesDiffer"
+	fresh = MlirParts(MlirSplit(mlir.Lines)).Laid
+	if fresh.split.lines is not parts.split.lines
+		return "EditedLinesDiffer"
+	isLaid = fresh.starts is parts.starts and fresh.ends is parts.ends and fresh.owners is parts.owners
+	if isLaid is false or fresh.declarations is not parts.declarations or fresh.Pieces is not parts.Pieces
+		return "EditedPiecesDiffer"
+	scratch = EditedModule(ModuleMemory(memory, isFitted = false, digests = List(Text)), base, program)
+	scratch.Recorded(build, mlir, tools).stamp is Stamp then "" else "EditedStampDiffers"
+Recorded(build NativeBuild, mlir Text, tools Toolchain) EditedModule
+	Sample.Recorded(released, "module {\n}", Toolchain.OnWindows).memory is kept
+	Sample.Recorded(released, "module {\n}", Toolchain.OnWindows).stamp is ""
+	joined = Joined
+	isWhole = IsHosted(build) and memory.next.Length > 1 and memory.next.Last is "}"
+	isPlain = isWhole and LinkStamp(base, tools).IsDigested(mlir.Length)
+	if isPlain is false or program.Length is not joined - 1 + PtxCache.Empty.Length or mlir.Length <= joined
+		return EditedModule(memory, base)
+	tail = LinkStamp.Digest(mlir.Substring(joined - 1))
+	recorded = ModuleMemory(base, mlir, tail, false, LaidMemory.Empty, memory.next, List(Text), Digests)
+	EditedModule(recorded, base, "", EditedModule(recorded, base).Stamp)

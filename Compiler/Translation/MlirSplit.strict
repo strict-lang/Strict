@@ -11,8 +11,8 @@ constant CallingFunction = ("  func.func private @A() -> f64 attributes {llvm.li
 constant calledFunction = ("  func.func private @B(%p0: f64) -> f64 {", "    return %p0 : f64", "  }", "}")
 constant Sample = MlirSplit(SampleHeader + CallingFunction + calledFunction)
 constant Linking = MlirSplit("  llvm.linker_options [\"a\"]")
-constant RuntimeParts = (Toolchain.Parts / 8).Floor.Clamp(1, 8)
-constant UserParts = (Toolchain.Parts - RuntimeParts - 1).Maximum(2)
+constant RuntimeParts = (ToolRunner.Parts / 8).Floor.Clamp(1, 8)
+constant UserParts = (ToolRunner.Parts - RuntimeParts - 1).Maximum(2)
 constant ProgramMade = ("strict_places_fill", "strict_places", "strict_gpu_ptx")
 constant Common = Sample.Shared
 constant Placing = Sample.Place(Common)
@@ -54,10 +54,10 @@ Owner(line Text) Number
 	Sample.Owner("  func.func @Xy_Go_0() {") is RuntimeParts + HashCode("Xy_Go").number % UserParts
 	Sample.Owner("  func.func @Xor_Run_0Cached() {") is Sample.Owner("  func.func @Xor_Run_0_loop2() {")
 	Sample.Owner("  func.func @Xor_Run_0() {") is Sample.Owner("  llvm.mlir.global constant @lXor_Run_0_1(\"a\") : x")
-	Sample.Owner("  func.func private @strict_places_fill() -> i64 {") is Toolchain.Parts - 1
+	Sample.Owner("  func.func private @strict_places_fill() -> i64 {") is ToolRunner.Parts - 1
 	name = Name(line)
 	if name is in ProgramMade
-		return Toolchain.Parts - 1
+		return ToolRunner.Parts - 1
 	if name.StartsWith("strict_")
 		return HashCode(name).number % RuntimeParts
 	words = name.Split("_")

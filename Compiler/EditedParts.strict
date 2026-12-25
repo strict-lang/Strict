@@ -1,0 +1,194 @@
+has parts MlirParts
+has Refused = ""
+constant kept = EditedParts(MlirParts(MlirParts.Sample, known = MlirParts.Sample.Keys))
+constant going = Text.Combine(MlirSplit.CallingFunction, "\n")
+constant longer = going.Replace("    return %r", "    %s = arith.addf %r, %r : f64\n    return %s")
+constant callText = "func.call @"
+constant otherCall = "call @"
+constant notFunctions = "NotOnlyFunctions"
+constant globalChanged = "GlobalChanged"
+constant global = MlirSplit.SampleHeader.Last
+constant renewed = global.Replace("\"a", "\"bc").Replace("<2 x", "<3 x")
+Swapped(old Text, next Text) EditedParts
+	kept.Swapped(going, longer).parts.starts is (3, 8) and kept.Swapped(going, longer).parts.ends is (7, 10)
+	kept.Swapped(going, longer).parts.known.First is not kept.parts.known.First
+	kept.Swapped(going, longer).parts.known.Last is kept.parts.known.Last
+	kept.Swapped(going, longer).Swapped(longer, going).parts.split.lines is kept.parts.split.lines
+	kept.Swapped(going, longer).Swapped(longer, going).parts.known is kept.parts.known
+	kept.Swapped(going, going.Replace("@B()", "@C()")).Refused is "OutlineChanged"
+	kept.Swapped("  x", longer).Refused is notFunctions
+	before = Functions(old)
+	after = Functions(next)
+	reason = Refusal(before, after)
+	if reason is not ""
+		return EditedParts(parts, reason)
+	mutable swapped = value
+	for before
+		swapped = swapped.Replaced(swapped.Index(value.First), after(index))
+	swapped
+Functions(text Text) List(Texts)
+	EditedParts.Functions(going + "\n" + going).Length is 2
+	EditedParts.Functions(going).First.Length is 4
+	EditedParts.Functions(going + "\n  llvm.func @p()").Length is 0
+	EditedParts.Functions("\n" + going).Length is 0
+	EditedParts.Functions(going.Replace("\n  }", "")).Length is 0
+	EditedParts.Functions(going.Replace("\n", "\r\n")).Length is 0
+	EditedParts.Functions(going.Replace("\n  }", "\nunsupported: x\n  }")).Length is 0
+	lines = text.Split("\n")
+	scan = MlirScan(MlirSplit(lines)).Run
+	for (Cover(text, scan) is lines.Length then scan.starts else List(Number))
+		lines.Slice(value, scan.ends(index) - value + 1)
+Cover(text Text, scan MlirScan) Number
+	EditedParts.Cover("a", MlirScan.Sample) is 7
+	EditedParts.Cover("a\r", MlirScan.Sample) is 0 and EditedParts.Cover("a\nunsupported: b", MlirScan.Sample) is 0
+	EditedParts.Cover("a", MlirScan(MlirSplit.Sample, (3, 7), List(Number) + 6)) is 0
+	if scan.ends.Length is not scan.starts.Length or text.IndexOf("\r") >= 0 or text.IndexOf("\nunsupported:") >= 0
+		return 0
+	mutable total = 0
+	for scan.starts
+		total = total + scan.ends(index) - value + 1
+	total
+Refusal(before List(Texts), after List(Texts)) Text
+	kept.Refusal(List(Texts), List(Texts)) is notFunctions
+	kept.Refusal(EditedParts.Functions(going), EditedParts.Functions(longer)) is ""
+	kept.Refusal(EditedParts.Functions(going), EditedParts.Functions(going + "\n" + going)) is notFunctions
+	if before.Length is 0 or before.Length is not after.Length
+		return notFunctions
+	for before
+		reason = Mismatch(value, after(index))
+		if reason is not ""
+			return reason
+	""
+Mismatch(old Texts, next Texts) Text
+	kept.Mismatch(MlirSplit.CallingFunction, longer.Split("\n")) is ""
+	kept.Mismatch(longer.Split("\n"), longer.Split("\n")) is "KeptLinesDiffer"
+	kept.Mismatch(going.Replace("@A()", "@Z()").Split("\n"), longer.Split("\n")) is "HeaderChanged"
+	kept.Mismatch(MlirSplit.CallingFunction, longer.Replace("@A()", "@Z()").Split("\n")) is "HeaderChanged"
+	kept.Mismatch(MlirSplit.CallingFunction, longer.Replace("@B()", "@C()").Split("\n")) is "OutlineChanged"
+	at = Index(old.First)
+	if at < 0 or old.First is not next.First
+		return "HeaderChanged"
+	if parts.split.lines.Slice(parts.starts(at), parts.ends(at) - parts.starts(at) + 1) is not old
+		return "KeptLinesDiffer"
+	if Outline(old) is not Outline(next)
+		return "OutlineChanged"
+	IsSmall(at, 0) is IsSmall(at, next.Length - old.Length) then "" else "SizeChanged"
+Index(header Text) Number
+	kept.Index(MlirSplit.CallingFunction.First) is 0
+	kept.Index("  func.func private @B(%p0: f64) -> f64 {") is 1
+	kept.Index("  func.func @Missing() {") is Number.NotFound
+	name = parts.split.Name(header)
+	name is in parts.declMap then parts.declMap(name) else Number.NotFound
+IsSmall(at Number, grown Number) Boolean
+	kept.IsSmall(0, 0) and kept.IsSmall(0, MlirCallers.Small - 4)
+	kept.IsSmall(0, MlirCallers.Small - 3) is false
+	kept.IsSmall(1, 0) and kept.IsSmall(1, MlirCallers.Small - 3) is false
+	following = at + 1 < parts.starts.Length then parts.starts(at + 1) else parts.split.lines.Length
+	following - parts.starts(at) + grown <= MlirCallers.Small
+Outline(lines Texts) Text
+	EditedParts.Outline(MlirSplit.CallingFunction) is "A( \n!B( "
+	EditedParts.Outline(("    return", "  }")) is ""
+	mutable marks = List(Mutable(Text))
+	for lines
+		if value.IndexOf("@") >= 0
+			marks.Add(Marks(value))
+	Text.Combine(marks, "\n")
+Marks(line Text) Text
+	EditedParts.Marks("    %r = func.call @B() : () -> f64") is "!B( "
+	EditedParts.Marks("    %a = llvm.call @x_1(%b) : f") is "?x_1( "
+	EditedParts.Marks("    %a = llvm.mlir.addressof @y : !llvm.ptr") is "y "
+	EditedParts.Marks("    %a = constant @strict_rows_web : f @z(") is "strict_rows_web z( "
+	mutable marks = line.IndexOf(callText) > 0 then "!" else line.IndexOf(otherCall) > 0 then "?" else ""
+	mutable at = line.IndexOf("@")
+	for as long as at >= 0
+		token = MlirScan.Token(line, at + 1)
+		isCalled = at + 1 + token.Length < line.Length and line(at + 1 + token.Length) is "("
+		marks = marks + token + (isCalled then "( " else " ")
+		at = line.IndexOf("@", at + 1)
+	marks
+Replaced(at Number, next Texts) EditedParts
+	kept.Replaced(0, longer.Split("\n")).parts.split.lines.Length is 12
+	kept.Replaced(1, MlirSplit.CallingFunction).parts.starts is (3, 7)
+	kept.Replaced(1, MlirSplit.CallingFunction).parts.ends is (6, 10)
+	kept.Replaced(1, MlirSplit.CallingFunction).parts.split.lines.Last is "}"
+	start = parts.starts(at)
+	finish = parts.ends(at)
+	lines = parts.split.lines
+	spliced = lines.Slice(0, start) + next + lines.Slice(finish + 1, lines.Length - finish - 1)
+	grown = next.Length - (finish - start + 1)
+	key = MlirParts(MlirSplit(next), List(Number) + 0, ends = List(Number) + (next.Length - 1)).Keys.First
+	moved = MlirParts(
+		parts,
+		split = MlirSplit(spliced),
+		starts = Shift(parts.starts, at + 1, grown),
+		ends = Shift(parts.ends, at, grown),
+		known = Put(parts.known, at, key)
+	)
+	EditedParts(moved)
+Shift(numbers Numbers, first Number, grown Number) Numbers
+	EditedParts.Shift((3, 7, 9), 1, 2) is (3, 9, 11)
+	EditedParts.Shift((3, 7), 2, 2) is (3, 7)
+	for numbers
+		index >= first then value + grown else value
+Put(items Texts, at Number, text Text) Texts
+	EditedParts.Put(("a", "b"), 1, "k") is ("a", "k")
+	EditedParts.Put(("a", "b"), 2, "k") is ("a", "b")
+	for items
+		index is at then text else value
+Renewed(olds Texts, nexts Texts) EditedParts
+	kept.Renewed(List(Text) + global, List(Text) + renewed).parts.split.lines(2) is renewed
+	kept.Renewed(List(Text) + global, List(Text) + renewed).parts.shared.Last is renewed
+	kept.Renewed(List(Text) + global, List(Text) + renewed).parts.split.lines.Length is 11
+	kept.Renewed(List(Text) + global, List(Text) + renewed.Replace("@t(", "@u(")).Refused is globalChanged
+	kept.Renewed(List(Text) + renewed, List(Text) + global).Refused is globalChanged
+	kept.Renewed(List(Text), List(Text)).parts is kept.parts
+	found = Spots(olds)
+	reason = Unplace(olds, nexts, found)
+	if reason is not "" or olds.Length is 0
+		return EditedParts(parts, reason)
+	mutable renames = Dictionary(Text, Text)
+	for olds
+		renames(value) = nexts(index)
+	sorted = found.Sorted
+	lines = parts.split.lines
+	middle = Rename(lines.Slice(sorted.First, sorted.Last - sorted.First + 1), renames)
+	spliced = lines.Slice(0, sorted.First) + middle + lines.Slice(sorted.Last + 1, lines.Length - sorted.Last - 1)
+	EditedParts(MlirParts(parts, split = MlirSplit(spliced), shared = Rename(parts.shared, renames)))
+Unplace(olds Texts, nexts Texts, found Numbers) Text
+	kept.Unplace(List(Text) + global, List(Text) + renewed, List(Number) + 2) is ""
+	kept.Unplace(List(Text) + global, List(Text) + renewed, List(Number) + Number.NotFound) is globalChanged
+	kept.Unplace(List(Text) + global, List(Text) + going, List(Number) + 2) is globalChanged
+	kept.Unplace(List(Text) + global, List(Text) + (renewed + "\n"), List(Number) + 2) is globalChanged
+	kept.Unplace(List(Text) + global, List(Text) + renewed.Replace("@t(", "@u("), List(Number) + 2) is globalChanged
+	for olds
+		next = nexts(index)
+		isGlobal = value.StartsWith(MlirSplit.Visible) and next.StartsWith(MlirSplit.Visible) and next.IndexOf("\n") < 0
+		if isGlobal is false or found(index) < 0 or Marks(value) is not Marks(next) or IsShared(value) is false
+			return globalChanged
+	""
+IsShared(line Text) Boolean
+	kept.IsShared(global)
+	kept.IsShared(renewed) is false
+	kept.IsShared(global.Replace("@t(", "@u(")) is false
+	name = parts.split.Name(line)
+	name is in parts.sharedMap and parts.shared(parts.sharedMap(name)) is line
+Spots(olds Texts) Numbers
+	kept.Spots(List(Text) + global) is (2)
+	kept.Spots(("  missing", global)) is (Number.NotFound, 2)
+	kept.Spots(List(Text) + MlirSplit.CallingFunction.First) is (Number.NotFound)
+	mutable wanted = Dictionary(Text, Number)
+	for olds
+		wanted(value) = Number.NotFound
+	for gap, line in Range(0, parts.starts.Length + 1), Gap(gap)
+		if parts.split.lines(line) is in wanted
+			wanted(parts.split.lines(line)) = line
+	for olds
+		wanted(value)
+Gap(at Number) Range
+	kept.Gap(0) is Range(0, 3) and kept.Gap(1) is Range(7, 7) and kept.Gap(2) is Range(10, 11)
+	first = at is 0 then 0 else parts.ends(at - 1) + 1
+	Range(first, at < parts.starts.Length then parts.starts(at) else parts.split.lines.Length)
+Rename(items Texts, renames Dictionary(Text, Text)) Texts
+	EditedParts.Rename(("a", "b"), Dictionary(("a", "c"))) is ("c", "b")
+	for items
+		value is in renames then renames(value) else value

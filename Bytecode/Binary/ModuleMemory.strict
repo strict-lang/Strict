@@ -1,0 +1,37 @@
+has target = ""
+has text = ""
+has tail = ""
+has isFitted = false
+has laid = LaidMemory.Empty
+has sections Texts
+has next Texts
+has digests Texts
+constant Empty = ModuleMemory("")
+constant Sample = ModuleMemory("obj/A", sections = ("module {", "  a", "}"), next = ("module {", "  b", "}"))
+Sectioned(parts Texts, device = "", scripts = "") ModuleMemory
+	ModuleMemory.Empty.Sectioned(("a", "b")).next is ("a", "b")
+	Sample.Sectioned(("a", "}"), "device").next is ("a", "}", "device")
+	Sample.Sectioned(("a", "}"), "", "scripts").next.Last is "scripts"
+	Sample.Sectioned(("a", "b")).sections is Sample.sections
+	ModuleMemory(Sample, isFitted = true).Sectioned(("a", "b")).isFitted is false
+	ModuleMemory(value, isFitted = false, next = parts + ((List(Text) + device + scripts) - ""))
+IsComparable(base Text) Boolean
+	Sample.IsComparable("obj/A")
+	Sample.IsComparable("obj/B") is false
+	ModuleMemory("obj/A", sections = ("a", "}"), next = List(Text) + "}").IsComparable("obj/A") is false
+	ModuleMemory("obj/A", sections = List(Text) + "}", next = List(Text) + "}").IsComparable("obj/A") is false
+	ModuleMemory("obj/A", sections = ("a", "}"), next = ("}", "a")).IsComparable("obj/A") is false
+	target is base and next.Length > 1 and sections.Length is next.Length and next.Last is "}"
+Differing Numbers
+	Sample.Differing is (1)
+	ModuleMemory.Empty.Differing.Length is 0
+	Sample.Sectioned(Sample.sections).Differing.Length is 0
+	for sections
+		if value is not next(index)
+			index
+IsSame(at Number) Boolean
+	Sample.IsSame(0) is false
+	ModuleMemory(Sample, digests = ("1", "2", "3")).IsSame(0)
+	ModuleMemory(Sample, digests = ("1", "2", "3")).IsSame(1) is false
+	ModuleMemory(Sample, digests = ("1", "2")).IsSame(0) is false
+	digests.Length is next.Length and sections.Length is next.Length and sections(at) is next(at)

@@ -86,9 +86,11 @@ Emit(base Text, root Text) Text
 	text = module.Text
 	Phases.Report("MLIR emission", started)
 	before = Process.Elapsed
-	ready = Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
+	fitted = EditedModule(module.memory.module, base).Fit(value, text)
+	isSkipped = fitted.isFitted and Process.Variable("STRICT_EMISSION_CHECK") is not "1"
+	ready = isSkipped then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
-	cached = module.memory.Kept(module.Cached)
+	cached = EmissionMemory(module.memory.Kept(module.Cached), module = fitted)
 	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
 	isShipped then ShortPaths(ready, TypeSource.Root).Ship(Discovery.Here.above) else ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
@@ -146,11 +148,13 @@ Build(base Text, program Text, tools Toolchain, isCounting = false) slow
 		return CrossBuild(base, program, tools, isCounting)
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
 	isUniversal = MacOSBuild.IsUniversal(base, tools, isAndroid or isIOS or isFast or isCounting)
-	mlir = BuildProfile.Runtime(value, program, files)
-	built = Rebuilt(
+	mlir = program is EditedModule.Skipped then "" else BuildProfile.Runtime(value, program, files)
+	edited = EditedModule(cached.module, base, program).Lowered(value, mlir, tools)
+	cached = EmissionMemory(cached, module = edited.memory)
+	built = edited.Problem is not "" then edited.Problem else Rebuilt(
 		base,
 		mlir,
-		tools,
+		Toolchain(tools, stamp = edited.stamp, isLowered = edited.IsLowered),
 		isUniversal then Mlir(program, files, Platform.MacOS, MacOSBuild.Other) else ""
 	)
 	if built.StartsWith(builtText) is false

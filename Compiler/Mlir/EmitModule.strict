@@ -153,11 +153,11 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), u
 	wired = Wire(counted)
 	main = ProgramEntry(wired.First, wired.Slice(1, wired.Length - 1), entrySymbol).Main
 	mutable globals = Globals(functions, memory)
-	host = outer.Text.Combine(lines + globals.Lines(usedTypes, hasUsed) + table + main + "}", "\n")
-	memory = globals.memory
-	Phases.Report("Emission / globals and assembly", before)
+	host = lines + globals.Lines(usedTypes, hasUsed) + table + main + "}"
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
-	device is "" and scripts is "" then host else outer.Text.Combine((host, device, scripts) - "", "\n")
+	memory = EmissionMemory(globals.memory, module = globals.memory.module.Sectioned(host, device, scripts))
+	Phases.Report("Emission / globals and assembly", before)
+	outer.Text.Combine(memory.module.next, "\n")
 Functions List(EmitFunction) slow
 	Counters.Functions.Length is 1
 	Pair.Functions.Length is 2

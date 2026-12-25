@@ -92,12 +92,14 @@ StepIssue(folder Text, code Text, expected Text) Text slow
 	"OutputMismatch: expected " + expected + ", got " + ran.Output + ran.error
 IsCounterOk(output Text) Boolean
 	CheckEditSpeed(Logger).IsCounterOk(probeLog)
+	CheckEditSpeed(Logger).IsCounterOk(probeLog + "\n[build] Host sections (0 of 219 differ, not kept): 0 s")
+	CheckEditSpeed(Logger).IsCounterOk(probeLog + "\nEmitting all 2 functions, 0 of 2 cached matched") is false
 	CheckEditSpeed(Logger).IsCounterOk(failedLog) is false
 	linked = output.IndexOf(linkingMark)
 	tested = output.IndexOf(verifyMark)
 	hasReusedMark = output.IndexOf("reused from emission cache") > 0 or output.IndexOf("reused)") > 0
 	hasReuse = (hasReusedMark or output.IndexOf("cached matched") > 0) and (
-		output.IndexOf("(0 reused)") < 0 and output.IndexOf("0 of ") < 0
+		output.IndexOf("(0 reused)") < 0 and output.IndexOf(" 0 of ") < 0
 	)
 	linked >= 0 and tested > linked and discoveryMark is in output and hasReuse
 RunEdits(folder Text, exe Text, slot Text) Number slow

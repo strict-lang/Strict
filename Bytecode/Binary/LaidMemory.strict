@@ -1,0 +1,19 @@
+has Lines Texts
+has starts Numbers
+has ends Numbers
+has owners Numbers
+has Declarations Texts
+has Shared Texts
+has Placed Numbers
+has Nowhere Texts
+has Keys Texts
+has SharedMap = Dictionary(Text, Number)
+has DeclMap = Dictionary(Text, Number)
+constant Empty = LaidMemory(List(Text), List(Number), List(Number), List(Number))
+constant Sample = LaidMemory(("module {", "  func.func @A() {", "  }", "}"), List(Number) + 1, List(Number) + 2, List(Number) + 0)
+IsLaid Boolean
+	LaidMemory.Empty.IsLaid is false
+	Sample.IsLaid
+	LaidMemory(Sample.Lines, List(Number), List(Number), List(Number)).IsLaid is false
+	LaidMemory(Sample.Lines, Sample.starts, List(Number), Sample.owners).IsLaid is false
+	starts.Length > 0 and ends.Length is starts.Length and owners.Length is starts.Length

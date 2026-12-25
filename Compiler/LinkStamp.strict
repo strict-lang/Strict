@@ -49,7 +49,7 @@ IsCurrent(mlir Text) Boolean
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
 	if Path(base).FileName.text is strictName or isOtherCpu or previous.Exists is false
 		return false
-	matches = isDigested then previous.ReadText is Digest(mlir) else (
+	matches = isDigested then previous.ReadText is Stamp(mlir) else (
 		previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
 	)
 	if matches is false
@@ -71,7 +71,7 @@ Record(mlir Text, isCross = false)
 	Self.Record("x".Repeat(keptLimit)) is not Error and File(Self.base + mlirExtension).Exists
 	source = File(base + mlirExtension)
 	if isCross is false and IsDigested(mlir.Length)
-		File(base + stampExtension).Write(Digest(mlir))
+		File(base + stampExtension).Write(Stamp(mlir))
 		source.Delete
 	else
 		isKept = isCross or IsKept(mlir.Length)
@@ -81,8 +81,14 @@ IsDigested(length Number) Boolean
 	Released.IsDigested(keptLimit) and Released.IsDigested(keptLimit - 1) is false
 	Self.IsDigested(keptLimit) is false and LinkStamp(Self.base + ".stage3", Released.tools).IsDigested(keptLimit) is false
 	LinkStamp(Self.base.Replace(strictName, seedName), Released.tools).IsDigested(keptLimit) is false
+	LinkStamp(Released.base, Toolchain(Released.tools, stamp = "7:s")).IsDigested(0)
 	name = Path(base).FileName.text
-	length >= keptLimit and name is not in (strictName, seedName) and name.StartsWith(strictName + ".stage") is false
+	isNamed = name is not in (strictName, seedName) and name.StartsWith(strictName + ".stage") is false
+	tools.stamp is not "" or length >= keptLimit and isNamed
+Stamp(mlir Text) Text
+	Released.Stamp("fa") is LinkStamp.Digest("fa")
+	LinkStamp(Released.base, Toolchain(Released.tools, stamp = "7:s")).Stamp("fa") is "7:s"
+	tools.stamp is "" then Digest(mlir) else tools.stamp
 IsKept(length Number) Boolean
 	Released.IsKept(unkeptLength)
 	LinkStamp("obj/Tests.test", Released.tools).IsKept(1)

@@ -8,6 +8,7 @@ has ends Numbers
 has nowhere Texts
 has sharedMap = Dictionary(Text, Number)
 has declMap = Dictionary(Text, Number)
+has known Texts
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
 constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Swapped.Functions.Own(1))
@@ -136,6 +137,10 @@ Pieces Texts
 Keys Texts
 	Sample.Keys.First.IndexOf("@A() -> f64 {\n") is 12
 	Sample.Keys.Last is not Unknown.Keys.Last
+	MlirParts(Sample, known = ("a", "b")).Keys is ("a", "b")
+	MlirParts(Sample, known = List(Text) + "a").Keys is Sample.Keys
+	if known.Length > 0 and known.Length is starts.Length
+		return known
 	for starts
 		body = split.lines.Slice(value + 1, ends(index) - value)
 		split.Public(split.lines(value)) + "\n" + LinkStamp.Digest(Text.Combine(body, "\n"))
