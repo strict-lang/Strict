@@ -12,8 +12,6 @@ constant Placing = List(Text) + "Directory.Current"
 constant Marked = Baseline(Mutants("obj/output/Marked.strict"))
 constant current = InstructionEntry.Invoke(0, ("Strict/Directory", "Current", "Strict/Text"), List(Number), -1)
 constant Placed = TypeEntry(Reading.First, methods = List(MethodEntry) + MethodEntry(Reader, instructions = List(InstructionEntry) + current))
-constant ignoredReplayInputs = ("Logger", "TextWriter", "Memo")
-constant LoggedRunner = TypeEntry(Reading.First, methods = List(MethodEntry) + MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = MethodEntry.HelloRun.instructions))
 constant Packaged = "its package is not mutated"
 constant Rooted = "base types are not mutated"
 constant undrawn = "not drawn for this sample"
@@ -157,14 +155,13 @@ IsReaching(method MethodEntry, reaching Texts) Boolean
 Reach(types List(TypeEntry)) Texts
 	Sampled.Reach(List(TypeEntry) + Rolling) is ("Number.Random")
 	Sampled.Reach(Reading) is ("File.ReadLines")
-	Sampled.Reach(List(TypeEntry) + LoggedRunner).Length is 0
 	Sampled.Reach(Used).Length is 0 and Sampled.Reach(Specialized).Length is 0
 	mutable reached = List(Mutable(Text))
 	if types.Length is 0
 		return reached
 	walk = Reachable(types)
 	for method, call in walk.From(mutants.Runner(types.First), walk.Named), method.instructions
-		if mutants.IsInputCall(call) and TypeEntry.ShortName(call.texts(0)) is not in ignoredReplayInputs
+		if mutants.IsInputCall(call)
 			reached.Add(TypeEntry.ShortName(call.texts(0)) + "." + call.texts(1))
 	reached.Unique
 Mark(types List(TypeEntry))

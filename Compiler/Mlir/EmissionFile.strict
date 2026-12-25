@@ -83,9 +83,8 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 			lines.Add(header + Mark(value, emitted(index)))
 			lines.Add(emitted(index))
 			current(value) = emitted(index)
-	text = Text.Combine(lines + header, "\n")
-	if File(path).Exists is false or File(path).ReadText is not text
-		WholeFile(path).Write(text)
+	lines.Add(header)
+	WholeFile(path).Write(Text.Combine(lines, "\n"))
 	current
 Endings(lf Text, crlf Text) Boolean slow
 	Written.Endings("obj/output/Keyed/lf.txt", "obj/output/Keyed/crlf.txt")

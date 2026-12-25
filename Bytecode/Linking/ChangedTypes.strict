@@ -35,12 +35,7 @@ Spread(marked Dictionary(Text, Boolean)) Dictionary(Text, Boolean) slow
 IsHeaded(path Text, marked Dictionary(Text, Boolean)) Boolean slow
 	isChained and Chained.IsHeaded(Second, widthChange)
 	Chained.IsHeaded(bodied, Dictionary(("ChangeThird", true))) is false
-	constant kind = "headed"
-	kept = Memo.Texts(path, kind)
-	lines = kept.Length > 0 then kept else Memo.Keep(
-		path, kind, KeptInference.Empty.Describe(Fusion.Read(path)).Lines + ""
-	)
-	for lines
+	for KeptInference.Empty.Describe(Fusion.Read(path)).Lines
 		if IsAny(Tokenizer(value).Names, marked)
 			return true
 	false
