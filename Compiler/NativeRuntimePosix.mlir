@@ -1026,7 +1026,9 @@
     %none = arith.constant 0 : i32
     %failure = arith.constant 127 : i32
     %noProcess = arith.constant 0.0 : f64
-    %pathLength = func.call @strict_text_long(%path) : (f64) -> f64
+    %located = func.call @strict_program_joined(%path) : (f64) -> f64
+    %startable = func.call @strict_tool_path(%located) : (f64) -> f64
+    %pathLength = func.call @strict_text_long(%startable) : (f64) -> f64
     %isMissing = arith.cmpf oeq, %pathLength, %noProcess : f64
     cf.cond_br %isMissing, ^failed, ^start
   ^start:
@@ -1039,7 +1041,6 @@
     %execText = func.call @strict_text_of(%execQuote) : (!llvm.ptr) -> f64
     %quoteSpaceText = func.call @strict_text_of(%quoteSpace) : (!llvm.ptr) -> f64
     %quietText = func.call @strict_text_of(%quiet) : (!llvm.ptr) -> f64
-    %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%execText, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpaceText) : (f64, f64) -> f64
     %called = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64

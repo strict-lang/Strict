@@ -11,7 +11,9 @@ Change(path) slow
 Delete(path Text) slow
 	Directory.Delete("Missing/Deleted") is not Error
 	File("obj/Busy/in/a").Write("a") is not Error
-	Process.RunTool("cmd", "/c start /b /d obj\\Busy\\in cmd /c \"ping -n 1 ::1&ping -n 1 ::1\"").exitCode < 1
+	Process.OperatingSystem is not "Windows" or Process.RunTool(
+		"cmd", "/c start /b /d obj\\Busy\\in cmd /c \"ping -n 1 ::1&ping -n 1 ::1\""
+	).exitCode < 1
 	Directory.Delete("obj/Busy") is not Error
 	isWindows = Process.OperatingSystem is "Windows"
 	command = isWindows then "/c rd /s /q \"" + path.Replace("/", "\\") + "\"" else "-rf \"" + path + "\""

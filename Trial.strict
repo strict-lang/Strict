@@ -23,4 +23,5 @@ Ran Text slow
 	if Name is ""
 		return ""
 	Write
-	Process.RunTool(Process.Find("strict").executable, "test " + Located + " unit").Output
+	tool = Process.Find("strict").executable
+	Process.RunTool(tool is "" then "./strict" else tool, "test " + Located + " unit").Output
