@@ -32,12 +32,12 @@ is(other) Boolean
 +(other) List
 	(1, 2, 3) + (4, 5) is (1, 2, 3, 4, 5)
 	("Hello", "World") + (1, 2) is ("Hello", "World", "1", "2")
-	("1", "2") + (3, 4) is ("1", "2", "3", "4")
-	("1", "2") to Numbers + (3, 4) is (1, 2, 3, 4)
+	("1", "2") + (3, 4) is ("1", "2", "3", "4") and ("1", "2") to Numbers + (3, 4) is (1, 2, 3, 4)
 	("3", "4") + (1, 2) to Text is ("3", "4", "(1, 2)")
 	("3", "4") + (1, 2) to Texts is ("3", "4", "1", "2")
 	(1 + 2) * 3 is not 1 + 2 * 3
 	(("1", "2") + (3, 4)) to Numbers is (1, 2, 3, 4)
+	("1", "nope", "3") to Numbers is Error and "1,nope,3".Split(",") to Numbers is Error
 	3 + (4) is (3, 4)
 	(1) + ("Hi") is Error("Cannot downcast Text to Number for list: Text \"Hi\"")
 	elements + other.elements
