@@ -1,0 +1,25 @@
+constant Held = "obj/ForeignReads/Held.txt"
+constant Ready = "obj/ForeignReads/Ready.txt"
+constant LongestWait = 20
+constant Pause = 0.02
+HasRefused(text Text) Boolean slow
+	Intermediates.IsWindows is false or ForeignReads.HasRefused("held")
+	File(Held).Write(text)
+	File(Ready).Delete
+	holder = Process.Find("powershell").Launch("-NoProfile -Command \"" + Locking + "\"")
+	Await(holder > 0 then Process.Elapsed + LongestWait else 0)
+	unreadable = Error("FileNotReadable: " + Held)
+	refused = File(Held).ReadText is unreadable and File(Held).ReadBytes is unreadable
+	File(Ready).Delete
+	refused
+Locking Text
+	ForeignReads.Locking.IndexOf("Lock(0") > 0
+	opened = "$f=[IO.File]::Open('" + Held + "','Open','ReadWrite','ReadWrite');$f.Lock(0,100);"
+	opened + "Set-Content '" + Ready + "' a;while(Test-Path '" + Ready + "'){Start-Sleep -m 20}"
+Await(deadline Number) slow
+	ForeignReads.Await(0) is not Error
+	for as long as Process.Elapsed < deadline and File(Ready).Exists is false
+		Process.Wait(Pause)
+ReadFolder(path Text) Number slow
+	ForeignReads.ReadFolder("Compiler") is 0
+	File(path).ReadBytes.Length

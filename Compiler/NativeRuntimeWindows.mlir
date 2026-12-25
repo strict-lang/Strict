@@ -203,8 +203,9 @@
   ^done:
     return
   }
-  llvm.func @FindFirstFileA(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-  llvm.func @FindNextFileA(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @FindFirstFileW(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+  llvm.func @FindNextFileW(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @WideCharToMultiByte(i32, i32, !llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @FindClose(!llvm.ptr) -> i32
   llvm.func @GetFileAttributesA(!llvm.ptr) -> i32
   llvm.func @CreateDirectoryA(!llvm.ptr, !llvm.ptr) -> i32
@@ -450,17 +451,34 @@
   ^hit:
     return %cached : f64
   ^query:
-    %size = arith.constant 1024 : i64
-    %limit = arith.constant 1023 : i32
+    %usual = arith.constant 1024 : i64
+    cf.br ^sized(%usual : i64)
+  ^sized(%size: i64):
+    %limit = arith.trunci %size : i64 to i32
     %path = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %length = llvm.call @GetCurrentDirectoryA(%limit, %path) : (i32, !llvm.ptr) -> i32
     %index = arith.extui %length : i32 to i64
+    %isShort = arith.cmpi uge, %index, %size : i64
+    cf.cond_br %isShort, ^sized(%index : i64), ^read
+  ^read:
     %end = llvm.getelementptr %path[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %terminator = arith.constant 0 : i8
     llvm.store %terminator, %end : i8, !llvm.ptr
     %system = func.call @strict_text_sealed(%path) : (!llvm.ptr) -> f64
     %result = func.call @strict_folder_current(%system) : (f64) -> f64
     return %result : f64
+  }
+  // a symbolic link, a junction or another reparse point
+  func.func private @strict_entry_linked(%name: !llvm.ptr) -> i1 {
+    %none = arith.constant 0 : i32
+    %unknown = arith.constant -1 : i32
+    %linkFlag = arith.constant 1024 : i32
+    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %masked = arith.andi %attributes, %linkFlag : i32
+    %isLink = arith.cmpi ne, %masked, %none : i32
+    %isKnown = arith.cmpi ne, %attributes, %unknown : i32
+    %result = arith.andi %isLink, %isKnown : i1
+    return %result : i1
   }
   func.func private @strict_directory_create(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
@@ -473,6 +491,37 @@
     return %result : f64
   }
   llvm.func @SetCurrentDirectoryA(!llvm.ptr) -> i32
+  llvm.func @GetFullPathNameW(!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+  // the absolute path of name, null for none: GetFullPathNameA refuses more than 260 characters whatever its buffer holds
+  func.func private @strict_full_path(%name: !llvm.ptr) -> !llvm.ptr {
+    %none = arith.constant 0 : i32
+    %one = arith.constant 1 : i64
+    %three = arith.constant 3 : i64
+    %untilZero = arith.constant -1 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %bytes = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
+    %room = arith.addi %bytes, %one : i64
+    %room32 = arith.trunci %room : i64 to i32
+    %wide = llvm.alloca %room x i16 : (i64) -> !llvm.ptr
+    %widened = llvm.call @MultiByteToWideChar(%none, %none, %name, %untilZero, %wide, %room32) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %needed = llvm.call @GetFullPathNameW(%wide, %none, %null, %null) : (!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %isRefused = arith.cmpi eq, %needed, %none : i32
+    cf.cond_br %isRefused, ^missing, ^resolve
+  ^resolve:
+    %characters = arith.extui %needed : i32 to i64
+    %wideFull = llvm.alloca %characters x i16 : (i64) -> !llvm.ptr
+    %length = llvm.call @GetFullPathNameW(%wide, %needed, %wideFull, %null) : (!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %isResolved = arith.cmpi ult, %length, %needed : i32
+    cf.cond_br %isResolved, ^narrow, ^missing
+  ^narrow:
+    %size = arith.muli %characters, %three : i64
+    %size32 = arith.trunci %size : i64 to i32
+    %full = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
+    %narrowed = llvm.call @WideCharToMultiByte(%none, %none, %wideFull, %untilZero, %full, %size32, %null, %null) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    return %full : !llvm.ptr
+  ^missing:
+    return %null : !llvm.ptr
+  }
   // this thread changes its folder (strict_folder) and the process folder follows for native libraries, they open
   // relative paths there (GgufFile.c); requests run one at a time per process, threads in one server have to pass paths
   func.func private @strict_directory_change(%self: f64, %path: f64) -> f64 {
@@ -483,16 +532,10 @@
     cf.cond_br %isFolder, ^change, ^done(%no : f64)
   ^change:
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %size = arith.constant 1024 : i64
-    %limit = arith.constant 1023 : i32
-    %full = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
-    %length = llvm.call @GetFullPathNameA(%name, %limit, %full, %null) : (!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
-    %nothing = arith.constant 0 : i32
-    %isFull = arith.cmpi ugt, %length, %nothing : i32
-    %fits = arith.cmpi ult, %length, %limit : i32
-    %isResolved = arith.andi %isFull, %fits : i1
-    cf.cond_br %isResolved, ^keep, ^done(%no : f64)
+    %full = func.call @strict_full_path(%name) : (!llvm.ptr) -> !llvm.ptr
+    %isFull = llvm.icmp "ne" %full, %null : !llvm.ptr
+    cf.cond_br %isFull, ^keep, ^done(%no : f64)
   ^keep:
     func.call @strict_folder_changed(%full) : (!llvm.ptr) -> ()
     %processFolder = llvm.call @SetCurrentDirectoryA(%full) : (!llvm.ptr) -> i32
@@ -510,10 +553,59 @@
     %result = func.call @strict_text_concat(%prefix, %name) : (f64, f64) -> f64
     return %result : f64
   }
+  // FindFirstFile and FindNextFile with the entry in data as the A functions give it (attributes, write time at 20, link
+  // tag at 36, name at 44) and room for every name: those stop the listing at a name of more than 259 UTF-8 bytes
+  func.func private @strict_find_first(%search: !llvm.ptr, %data: !llvm.ptr) -> !llvm.ptr {
+    %one = arith.constant 1 : i64
+    %none = arith.constant 0 : i32
+    %untilZero = arith.constant -1 : i32
+    %entryBytes = arith.constant 592 : i64
+    %invalid = arith.constant -1 : i64
+    %bytes = llvm.call @strlen(%search) : (!llvm.ptr) -> i64
+    %room = arith.addi %bytes, %one : i64
+    %room32 = arith.trunci %room : i64 to i32
+    %wide = llvm.alloca %room x i16 : (i64) -> !llvm.ptr
+    %entry = llvm.alloca %entryBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %widened = llvm.call @MultiByteToWideChar(%none, %none, %search, %untilZero, %wide, %room32) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %handle = llvm.call @FindFirstFileW(%wide, %entry) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %isFound = arith.cmpi ne, %address, %invalid : i64
+    cf.cond_br %isFound, ^found, ^done
+  ^found:
+    func.call @strict_find_entry(%entry, %data) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return %handle : !llvm.ptr
+  }
+  func.func private @strict_find_next(%handle: !llvm.ptr, %data: !llvm.ptr) -> i32 {
+    %none = arith.constant 0 : i32
+    %entryBytes = arith.constant 592 : i64
+    %entry = llvm.alloca %entryBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %more = llvm.call @FindNextFileW(%handle, %entry) : (!llvm.ptr, !llvm.ptr) -> i32
+    %hasMore = arith.cmpi ne, %more, %none : i32
+    cf.cond_br %hasMore, ^found, ^done
+  ^found:
+    func.call @strict_find_entry(%entry, %data) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return %more : i32
+  }
+  func.func private @strict_find_entry(%entry: !llvm.ptr, %data: !llvm.ptr) {
+    %none = arith.constant 0 : i32
+    %untilZero = arith.constant -1 : i32
+    %headBytes = arith.constant 44 : i64
+    %nameRoom = arith.constant 1040 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %copied = llvm.call @memcpy(%data, %entry, %headBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %wideName = llvm.getelementptr %entry[44] : (!llvm.ptr) -> !llvm.ptr, i8
+    %name = llvm.getelementptr %data[44] : (!llvm.ptr) -> !llvm.ptr, i8
+    %narrowed = llvm.call @WideCharToMultiByte(%none, %none, %wideName, %untilZero, %name, %nameRoom, %null, %null) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    return
+  }
   func.func private @strict_directory_files_listed(%self: f64, %path: f64, %pattern: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64
-    %size = arith.constant 320 : i64
+    %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
@@ -529,7 +621,7 @@
     %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
     %data = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
     %created = func.call @strict_list_new(%four, %zero) : (f64, f64) -> f64
-    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
     %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
     cf.cond_br %failed, ^done(%created : f64), ^entry(%created : f64)
@@ -549,7 +641,7 @@
     %added = func.call @strict_list_add(%before, %full) : (f64, f64) -> f64
     cf.br ^next(%added : f64)
   ^next(%current: f64):
-    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %more = func.call @strict_find_next(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
     %hasMore = arith.cmpi ne, %more, %none : i32
     cf.cond_br %hasMore, ^entry(%current : f64), ^close(%current : f64)
   ^close(%all: f64):
@@ -561,7 +653,7 @@
   // newest write time of the files in a folder matching a pattern, read from the listing (not its subfolders), 0 for none
   func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 320 : i64
+    %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
@@ -578,7 +670,7 @@
     %search = func.call @strict_path_join(%path, %chosen) : (f64, f64) -> f64
     %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
     %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
     %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
     cf.cond_br %failed, ^done(%zero : f64), ^entry(%zero : f64)
@@ -593,7 +685,7 @@
     %seconds = arith.divf %ticks, %perSecond : f64
     %own = arith.select %isFile, %seconds, %zero : f64
     %later = arith.maximumf %newest, %own : f64
-    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %more = func.call @strict_find_next(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
     %hasMore = arith.cmpi ne, %more, %none : i32
     cf.cond_br %hasMore, ^entry(%later : f64), ^close(%later : f64)
   ^close(%all: f64):
@@ -602,13 +694,15 @@
   ^done(%result: f64):
     return %result : f64
   }
-  // newest write time of the folder, its subfolders and files: one listing per folder, no call per file
+  // newest write time of the folder, its subfolders and files: one listing per folder, no call per file; nothing behind
+  // a link, one to a folder above never ended
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 320 : i64
+    %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
+    %notLinked = arith.constant false
     %end = arith.constant 0 : i8
     %epoch = arith.constant 116444736000000000 : i64
     %perSecond = arith.constant 1.0e7 : f64
@@ -618,7 +712,7 @@
     %search = func.call @strict_path_join(%path, %any) : (f64, f64) -> f64
     %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
     %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
     %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
     cf.cond_br %failed, ^done(%zero : f64), ^entry(%zero : f64)
@@ -633,7 +727,18 @@
     %isShort = arith.cmpi eq, %second, %end : i8
     %isSelf = arith.andi %isDotName, %isShort : i1
     %isNamed = arith.xori %isDotName, %isDirectory : i1
-    %isChild = arith.andi %isDirectory, %isNamed : i1
+    %linkFlag = arith.constant 1024 : i32
+    %linkPart = arith.andi %attributes, %linkFlag : i32
+    %isTagged = arith.cmpi ne, %linkPart, %none : i32
+    %tagSlot = llvm.getelementptr %data[36] : (!llvm.ptr) -> !llvm.ptr, i8
+    %tag = llvm.load %tagSlot {alignment = 4 : i64} : !llvm.ptr -> i32
+    %namesOther = arith.constant 536870912 : i32
+    %otherPart = arith.andi %tag, %namesOther : i32
+    %isOther = arith.cmpi ne, %otherPart, %none : i32
+    %isLink = arith.andi %isTagged, %isOther : i1
+    %isOwn = arith.cmpi eq, %isLink, %notLinked : i1
+    %isInside = arith.andi %isNamed, %isOwn : i1
+    %isChild = arith.andi %isDirectory, %isInside : i1
     %writeSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
     %fileTime = llvm.load %writeSlot {alignment = 4 : i64} : !llvm.ptr -> i64
     %since = arith.subi %fileTime, %epoch : i64
@@ -654,7 +759,7 @@
     %deeper = arith.maximumf %before, %inner : f64
     cf.br ^next(%deeper : f64)
   ^next(%current: f64):
-    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %more = func.call @strict_find_next(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
     %hasMore = arith.cmpi ne, %more, %none : i32
     cf.cond_br %hasMore, ^entry(%current : f64), ^close(%current : f64)
   ^close(%all: f64):
@@ -665,11 +770,11 @@
   }
   // the last name of a path like the disk spells it, found without listing its folder; the given one when it is missing
   func.func private @strict_directory_spell(%self: f64, %path: f64) -> f64 {
-    %size = arith.constant 320 : i64
+    %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
     %searchText = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
     %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
     cf.cond_br %failed, ^missing, ^found
@@ -685,7 +790,7 @@
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64
-    %size = arith.constant 320 : i64
+    %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
     %directoryFlag = arith.constant 16 : i32
     %none = arith.constant 0 : i32
@@ -696,7 +801,7 @@
     %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
     %data = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
     %created = func.call @strict_list_new(%four, %zero) : (f64, f64) -> f64
-    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
     %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
     cf.cond_br %failed, ^done(%created : f64), ^entry(%created : f64)
@@ -719,7 +824,7 @@
     %added = func.call @strict_list_add(%before, %full) : (f64, f64) -> f64
     cf.br ^next(%added : f64)
   ^next(%current: f64):
-    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %more = func.call @strict_find_next(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
     %hasMore = arith.cmpi ne, %more, %none : i32
     cf.cond_br %hasMore, ^entry(%current : f64), ^close(%current : f64)
   ^close(%all: f64):
@@ -758,12 +863,18 @@
     return %result : f64
   }
   func.func private @strict_process_current(%self: f64) -> f64 {
-    %size = arith.constant 1024 : i64
-    %limit = arith.constant 1023 : i32
+    %usual = arith.constant 1024 : i64
     %null = llvm.mlir.zero : !llvm.ptr
+    cf.br ^sized(%usual : i64)
+  ^sized(%size: i64):
+    %limit = arith.trunci %size : i64 to i32
     %path = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %length = llvm.call @GetModuleFileNameA(%null, %path, %limit) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %index = arith.extui %length : i32 to i64
+    %isCut = arith.cmpi uge, %index, %size : i64
+    %twice = arith.addi %size, %size : i64
+    cf.cond_br %isCut, ^sized(%twice : i64), ^read
+  ^read:
     %end = llvm.getelementptr %path[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %terminator = arith.constant 0 : i8
     llvm.store %terminator, %end : i8, !llvm.ptr
@@ -934,12 +1045,17 @@
     %isOpened = arith.cmpi ne, %address, %invalid : i64
     cf.cond_br %isOpened, ^widen, ^done(%false : i1)
   ^widen:
-    %roomBytes = arith.constant 2080 : i64
+    %newBytes = llvm.call @strlen(%newName) : (!llvm.ptr) -> i64
+    %step = arith.constant 1 : i64
+    %tailBytes = arith.constant 32 : i64
+    %doubled = arith.shli %newBytes, %step : i64
+    %roomBytes = arith.addi %doubled, %tailBytes : i64
     %rename = llvm.alloca %roomBytes x i8 {alignment = 8 : i64} : (i64) -> !llvm.ptr
     %wide = llvm.getelementptr %rename[20] : (!llvm.ptr) -> !llvm.ptr, i8
     %none = arith.constant 0 : i32
     %untilZero = arith.constant -1 : i32
-    %wideRoom = arith.constant 1024 : i32
+    %wideCount = arith.addi %newBytes, %step : i64
+    %wideRoom = arith.trunci %wideCount : i64 to i32
     %length = llvm.call @MultiByteToWideChar(%none, %none, %newName, %untilZero, %wide, %wideRoom) : (i32, i32, !llvm.ptr, i32, !llvm.ptr, i32) -> i32
     %isShort = arith.cmpi sgt, %length, %none : i32
     cf.cond_br %isShort, ^replace, ^close(%false : i1)
@@ -1459,8 +1575,7 @@
   llvm.mlir.global internal constant @strict_own_folder(".\00") : !llvm.array<2 x i8>
   // a name with a folder starts at the current folder like on Linux, only a plain name is looked for in PATH
   func.func private @strict_tool_path(%name: f64) -> f64 {
-    %size = arith.constant 1024 : i32
-    %bytes = arith.constant 1024 : i64
+    %usual = arith.constant 1024 : i32
     %none = arith.constant 0 : i32
     %variableLengths = llvm.mlir.addressof @strict_path_variable : !llvm.ptr
     %variable = llvm.getelementptr %variableLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1468,7 +1583,6 @@
     %extensionLengths = llvm.mlir.addressof @strict_exe_extension : !llvm.ptr
     %extension = llvm.getelementptr %extensionLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %file = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
-    %buffer = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %slash = arith.constant 47 : i32
     %backslash = arith.constant 92 : i32
@@ -1479,15 +1593,20 @@
     %hasFolder = arith.ori %hasSlash, %hasBack : i1
     %own = llvm.mlir.addressof @strict_own_folder : !llvm.ptr
     %paths = llvm.select %hasFolder, %own, %listed : i1, !llvm.ptr
+    cf.br ^search(%usual : i32)
+  ^search(%size: i32):
+    %bytes = arith.extui %size : i32 to i64
+    %buffer = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
     %length = llvm.call @SearchPathA(%paths, %file, %extension, %size, %buffer, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
     %found = arith.cmpi ugt, %length, %none : i32
-    %fits = arith.cmpi ult, %length, %size : i32
-    %usable = arith.andi %found, %fits : i1
+    %isShort = arith.cmpi uge, %length, %size : i32
+    cf.cond_br %isShort, ^search(%length : i32), ^searched
+  ^searched:
     %path = func.call @strict_text_sealed(%buffer) : (!llvm.ptr) -> f64
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
-    cf.cond_br %usable, ^kind, ^missing
+    cf.cond_br %found, ^kind, ^missing
   ^kind:
     %isFile = func.call @strict_file_present(%buffer) : (!llvm.ptr) -> i1
     cf.cond_br %isFile, ^found, ^missing
@@ -2196,7 +2315,6 @@
   }
   llvm.func @LoadLibraryA(!llvm.ptr) -> !llvm.ptr
   llvm.func @GetProcAddress(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-  llvm.func @GetFullPathNameA(!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   func.func private @strict_library_call(%path: f64, %symbol: f64, %arguments: f64) -> f64 {
     %null = llvm.mlir.zero : !llvm.ptr
     %cachedFn = func.call @strict_library_cached(%path, %symbol) : (f64, f64) -> !llvm.ptr
@@ -2204,11 +2322,9 @@
     cf.cond_br %isCached, ^found(%cachedFn : !llvm.ptr), ^load
   ^load:
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %size = arith.constant 4096 : i32
-    %room = arith.constant 4096 : i64
-    %full = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
-    %noPart = llvm.mlir.zero : !llvm.ptr
-    %fullLength = llvm.call @GetFullPathNameA(%name, %size, %full, %noPart) : (!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %resolved = func.call @strict_full_path(%name) : (!llvm.ptr) -> !llvm.ptr
+    %isUnresolved = llvm.icmp "eq" %resolved, %null : !llvm.ptr
+    %full = llvm.select %isUnresolved, %name, %resolved : i1, !llvm.ptr
     %library = llvm.call @LoadLibraryA(%full) : (!llvm.ptr) -> !llvm.ptr
     %isMissing = llvm.icmp "eq" %library, %null : !llvm.ptr
     cf.cond_br %isMissing, ^noLibrary, ^loaded
@@ -2673,7 +2789,10 @@
   func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr) -> i64 {
     %none = arith.constant 0 : i64
     %pathSize = arith.constant 260 : i32
-    %length = llvm.call @GetTempPathA(%pathSize, %buffer) : (i32, !llvm.ptr) -> i32
+    %given = llvm.call @GetTempPathA(%pathSize, %buffer) : (i32, !llvm.ptr) -> i32
+    %nowhere = arith.constant 0 : i32
+    %hasRoom = arith.cmpi ult, %given, %pathSize : i32
+    %length = arith.select %hasRoom, %given, %nowhere : i32
     %length64 = arith.extui %length : i32 to i64
     %end = llvm.getelementptr %buffer[%length64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %nameLengths = llvm.mlir.addressof @strict_gpu_lock_file : !llvm.ptr

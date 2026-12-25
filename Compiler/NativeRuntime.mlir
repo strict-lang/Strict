@@ -16,6 +16,7 @@
   llvm.func @rename(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @fgetc(!llvm.ptr) -> i32
   llvm.func @fputc(i32, !llvm.ptr) -> i32
+  llvm.func @ferror(!llvm.ptr) -> i32
   llvm.func @fflush(!llvm.ptr) -> i32
   func.func private @strict_flush() {
     %null = llvm.mlir.zero : !llvm.ptr
@@ -14315,7 +14316,7 @@
     %result = arith.andi %startsWithDot, %isDotted : i1
     return %result : i1
   }
-  // newest modification time of a folder, its subfolders and files (Windows lists the times with the names instead)
+  // newest modification time of a folder, its subfolders without those behind a link and files (Windows lists the times with the names instead)
   func.func private @strict_directory_newest_tree(%path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %isFile = arith.constant false
@@ -14342,6 +14343,10 @@
     %path = llvm.load %slot : !llvm.ptr -> f64
     cf.cond_br %isFolder, ^folder(%path : f64), ^file(%path : f64)
   ^folder(%folder: f64):
+    %folderName = func.call @strict_named(%folder) : (f64) -> !llvm.ptr
+    %isLink = func.call @strict_entry_linked(%folderName) : (!llvm.ptr) -> i1
+    cf.cond_br %isLink, ^file(%folder : f64), ^inside
+  ^inside:
     %nested = func.call @strict_directory_newest_tree(%folder) : (f64) -> f64
     cf.br ^compared(%nested : f64)
   ^file(%file: f64):
@@ -24671,7 +24676,11 @@
     %toStart = llvm.call @fseek(%file, %start, %beginning) : (!llvm.ptr, i64, i32) -> i32
     %buffer = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %count = llvm.call @fread(%buffer, %one, %size, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %failure = llvm.call @ferror(%file) : (!llvm.ptr) -> i32
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    %isBroken = arith.cmpi ne, %failure, %beginning : i32
+    cf.cond_br %isBroken, ^absent, ^whole
+  ^whole:
     %isEmpty = arith.cmpi eq, %count, %start : i64
     cf.cond_br %isEmpty, ^empty, ^made
   ^empty:
@@ -25070,16 +25079,20 @@
     cf.cond_br %more, ^separate, ^close(%complete : i1)
   ^separate:
     %first = arith.cmpi eq, %index, %start : i64
-    cf.cond_br %first, ^text, ^newline
+    cf.cond_br %first, ^text(%complete : i1), ^newline
   ^newline:
-    cf.cond_br %crlf, ^carriageReturn, ^lineFeed
+    cf.cond_br %crlf, ^carriageReturn, ^lineFeed(%complete : i1)
   ^carriageReturn:
     %putCarriage = llvm.call @fputc(%carriage, %file) : (i32, !llvm.ptr) -> i32
-    cf.br ^lineFeed
-  ^lineFeed:
+    %isCarriagePut = arith.cmpi eq, %putCarriage, %carriage : i32
+    %carriedOn = arith.andi %complete, %isCarriagePut : i1
+    cf.br ^lineFeed(%carriedOn : i1)
+  ^lineFeed(%fed: i1):
     %put = llvm.call @fputc(%newline, %file) : (i32, !llvm.ptr) -> i32
-    cf.br ^text
-  ^text:
+    %isPut = arith.cmpi eq, %put, %newline : i32
+    %ended = arith.andi %fed, %isPut : i1
+    cf.br ^text(%ended : i1)
+  ^text(%soFar: i1):
     %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %line = llvm.load %slot : !llvm.ptr -> f64
     %content = func.call @strict_text_data(%line) : (f64) -> !llvm.ptr
@@ -25095,7 +25108,7 @@
     %length = arith.select %stripped, %lastIndex, %fullLength : i64
     %written = llvm.call @fwrite(%content, %step, %length, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
     %whole = arith.cmpi eq, %written, %length : i64
-    %stillComplete = arith.andi %complete, %whole : i1
+    %stillComplete = arith.andi %soFar, %whole : i1
     %next = arith.addi %index, %step : i64
     cf.br ^line(%next, %stillComplete : i64, i1)
   ^close(%allWritten: i1):
@@ -25134,6 +25147,7 @@
   func.func private @strict_file_readbytes(%path: f64) -> f64 {
     %start = arith.constant 0 : i64
     %one = arith.constant 1 : i64
+    %endless = arith.constant 9223372036854775807 : i64
     %byteFormat = arith.constant 9 : i64
     %ending = arith.constant 2 : i32
     %beginning = arith.constant 0 : i32
@@ -25153,14 +25167,31 @@
     %toEnd = llvm.call @fseek(%file, %start, %ending) : (!llvm.ptr, i64, i32) -> i32
     %told = llvm.call @ftell(%file) : (!llvm.ptr) -> i64
     %toStart = llvm.call @fseek(%file, %start, %beginning) : (!llvm.ptr, i64, i32) -> i32
-    %known = arith.cmpi sgt, %told, %start : i64
+    %hasSize = arith.cmpi sgt, %told, %start : i64
+    %isLimited = arith.cmpi slt, %told, %endless : i64
+    %known = arith.andi %hasSize, %isLimited : i1
     cf.cond_br %known, ^fill, ^empty
   ^fill:
     %bytes = func.call @strict_packed_new(%told, %byteFormat) : (i64, i64) -> f64
     %data = func.call @strict_list_data(%bytes) : (f64) -> !llvm.ptr
     %count = llvm.call @fread(%data, %one, %told, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %failure = llvm.call @ferror(%file) : (!llvm.ptr) -> i32
     %filled = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    %isBroken = arith.cmpi ne, %failure, %beginning : i32
+    cf.cond_br %isBroken, ^unopened, ^complete
+  ^complete:
+    %isWhole = arith.cmpi eq, %count, %told : i64
+    cf.cond_br %isWhole, ^whole, ^shorter
+  ^whole:
     return %bytes : f64
+  ^shorter:
+    %isNothing = arith.cmpi eq, %count, %start : i64
+    cf.cond_br %isNothing, ^absent, ^cut
+  ^cut:
+    %cut = func.call @strict_packed_new(%count, %byteFormat) : (i64, i64) -> f64
+    %cutData = func.call @strict_list_data(%cut) : (f64) -> !llvm.ptr
+    %cutCopied = llvm.call @memcpy(%cutData, %data, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    return %cut : f64
   ^empty:
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
     cf.br ^absent
@@ -25447,6 +25478,19 @@
   ^write:
     %inputPath = func.call @strict_temp_file() : () -> f64
     %written = func.call @strict_file_writetext(%inputPath, %input) : (f64, f64) -> f64
+    %isUnwritten = func.call @strict_is_failure(%written) : (f64) -> i1
+    cf.cond_br %isUnwritten, ^unwritten, ^piped
+  ^unwritten:
+    %leftover = func.call @strict_file_delete(%inputPath) : (f64) -> f64
+    llvm.store %oldFolder, %ownSlot : i64, !llvm.ptr
+    %failedCode = arith.constant 1.0 : f64
+    %reasonLengths = llvm.mlir.addressof @strict_file_not_written : !llvm.ptr
+    %reasonText = llvm.getelementptr %reasonLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %reason = func.call @strict_bits(%reasonText) : (!llvm.ptr) -> f64
+    %unwrittenError = func.call @strict_text_concat(%reason, %inputPath) : (f64, f64) -> f64
+    %unstarted = func.call @strict_process_result(%failedCode, %empty, %unwrittenError, %zero, %zero) : (f64, f64, f64, f64, f64) -> f64
+    return %unstarted : f64
+  ^piped:
     %inputName = func.call @strict_named(%inputPath) : (f64) -> !llvm.ptr
     %inputBits = llvm.ptrtoint %inputName : !llvm.ptr to i64
     llvm.store %inputBits, %inputSlot : i64, !llvm.ptr

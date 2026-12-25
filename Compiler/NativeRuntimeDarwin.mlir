@@ -207,6 +207,15 @@
     %result = func.call @strict_folder_current(%system) : (f64) -> f64
     return %result : f64
   }
+  llvm.func @readlink(!llvm.ptr, !llvm.ptr, i64) -> i64
+  func.func private @strict_entry_linked(%name: !llvm.ptr) -> i1 {
+    %one = arith.constant 1 : i64
+    %none = arith.constant 0 : i64
+    %target = llvm.alloca %one x i8 : (i64) -> !llvm.ptr
+    %length = llvm.call @readlink(%name, %target, %one) : (!llvm.ptr, !llvm.ptr, i64) -> i64
+    %result = arith.cmpi sge, %length, %none : i64
+    return %result : i1
+  }
   func.func private @strict_directory_create(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %mode = arith.constant 511 : i32
@@ -218,7 +227,8 @@
     return %result : f64
   }
   llvm.func @chdir(!llvm.ptr) -> i32
-  // only this thread changes its folder (strict_folder), the folder of the process stays
+  // this thread changes its folder (strict_folder) and the process folder follows for native libraries, they open
+  // relative paths there: threads in one server have to pass paths
   func.func private @strict_directory_change(%self: f64, %path: f64) -> f64 {
     %exists = func.call @strict_directory_exists(%self, %path) : (f64, f64) -> f64
     %no = arith.constant 0.0 : f64
@@ -256,12 +266,38 @@
     %order = llvm.call @strcasecmp(%leftName, %rightName) : (!llvm.ptr, !llvm.ptr) -> i32
     llvm.return %order : i32
   }
+  llvm.mlir.global internal constant @strict_itself("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00.\00") : !llvm.array<18 x i8>
+  // whether an entry of a listing is a folder: a link counts as what it leads to like on Windows, some file systems
+  // give no type at all (0)
+  func.func private @strict_entry_folder(%type: i8, %path: f64, %entryName: !llvm.ptr) -> i1 {
+    %folderType = arith.constant 4 : i8
+    %unknownType = arith.constant 0 : i8
+    %linkType = arith.constant 10 : i8
+    %existing = arith.constant 0 : i32
+    %isFolder = arith.cmpi eq, %type, %folderType : i8
+    %isUnknown = arith.cmpi eq, %type, %unknownType : i8
+    %isLink = arith.cmpi eq, %type, %linkType : i8
+    %isOpen = arith.ori %isUnknown, %isLink : i1
+    cf.cond_br %isOpen, ^ask, ^done(%isFolder : i1)
+  ^ask:
+    %entryText = func.call @strict_text_from(%entryName) : (!llvm.ptr) -> f64
+    %itselfLengths = llvm.mlir.addressof @strict_itself : !llvm.ptr
+    %itselfText = llvm.getelementptr %itselfLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %itself = func.call @strict_bits(%itselfText) : (!llvm.ptr) -> f64
+    %full = func.call @strict_path_join(%path, %entryText) : (f64, f64) -> f64
+    %inside = func.call @strict_path_join(%full, %itself) : (f64, f64) -> f64
+    %insideName = func.call @strict_named(%inside) : (f64) -> !llvm.ptr
+    %checked = llvm.call @access(%insideName, %existing) : (!llvm.ptr, i32) -> i32
+    %found = arith.cmpi eq, %checked, %existing : i32
+    cf.br ^done(%found : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   func.func private @strict_directory_files_listed(%self: f64, %path: f64, %pattern: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64
     %none = arith.constant 0 : i32
     %slotSize = arith.constant 8 : i64
-    %directoryType = arith.constant 4 : i8
     %anyTextLengths = llvm.mlir.addressof @strict_any_file : !llvm.ptr
     %anyText = llvm.getelementptr %anyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %any = func.call @strict_bits(%anyText) : (!llvm.ptr) -> f64
@@ -285,11 +321,12 @@
     %typeSlot = llvm.getelementptr %entry[20] : (!llvm.ptr) -> !llvm.ptr, i8
     %type = llvm.load %typeSlot : !llvm.ptr -> i8
     %fileName = llvm.getelementptr %entry[21] : (!llvm.ptr) -> !llvm.ptr, i8
-    %isFile = arith.cmpi ne, %type, %directoryType : i8
     %matched = llvm.call @fnmatch(%patternText, %fileName, %none) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %isMatch = arith.cmpi eq, %matched, %none : i32
-    %take = arith.andi %isFile, %isMatch : i1
-    cf.cond_br %take, ^add(%found : f64), ^next(%found : f64)
+    cf.cond_br %isMatch, ^matched, ^next(%found : f64)
+  ^matched:
+    %isFolder = func.call @strict_entry_folder(%type, %path, %fileName) : (i8, f64, !llvm.ptr) -> i1
+    cf.cond_br %isFolder, ^next(%found : f64), ^add(%found : f64)
   ^add(%before: f64):
     %nameBits = func.call @strict_text_from(%fileName) : (!llvm.ptr) -> f64
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
@@ -347,7 +384,6 @@
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64
     %slotSize = arith.constant 8 : i64
-    %directoryType = arith.constant 4 : i8
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %created = func.call @strict_list_new(%four, %zero) : (f64, f64) -> f64
     %directory = llvm.call @strict_opendir(%name) : (!llvm.ptr) -> !llvm.ptr
@@ -362,7 +398,7 @@
     %typeSlot = llvm.getelementptr %entry[20] : (!llvm.ptr) -> !llvm.ptr, i8
     %type = llvm.load %typeSlot : !llvm.ptr -> i8
     %fileName = llvm.getelementptr %entry[21] : (!llvm.ptr) -> !llvm.ptr, i8
-    %isDirectory = arith.cmpi eq, %type, %directoryType : i8
+    %isDirectory = func.call @strict_entry_folder(%type, %path, %fileName) : (i8, f64, !llvm.ptr) -> i1
     %isDotName = func.call @strict_is_dot_name(%fileName) : (!llvm.ptr) -> i1
     %notDot = arith.xori %isDotName, %isDirectory : i1
     %take = arith.andi %isDirectory, %notDot : i1

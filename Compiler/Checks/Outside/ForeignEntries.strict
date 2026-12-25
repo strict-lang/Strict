@@ -1,0 +1,27 @@
+constant Place = "obj/ForeignEntries/"
+constant between = "\" \""
+Count(name Text) Number slow
+	Intermediates.IsWindows is false or ForeignEntries.Count((Character(228) to Text).Repeat(200)) is 3
+	ForeignEntries.Count((Character(228) to Text).Repeat(100)) is 3
+	folder = Place + "Long" + name.Length + "/"
+	File(folder + "a").Write("a")
+	File(folder + "k" + name).Write("k")
+	File(folder + "z").Write("z")
+	listed = Directory.Files(folder).Length
+	Directory.Delete(folder)
+	listed
+HasEnded(name Text) Boolean slow
+	ForeignEntries.HasEnded("Again")
+	folder = Place + "Cycle"
+	File(folder + "/a").Write("a")
+	above = Directory.Current + "/" + folder
+	linked = Link(folder + "/" + name, above) + Link(folder + "/Other" + name, above)
+	hasListed = Directory.Directories(folder).Length is 2 and Directory.Files(folder).Length is 1
+	hasTime = Directory.ReadModified(folder) > 0
+	Directory.Delete(folder)
+	linked is 0 and hasListed and hasTime
+Link(path Text, target Text) Number slow
+	ForeignEntries.Link(Place + "Missing/Link", Place + "Missing") is not 0
+	windows = "/c mklink /J \"" + path.Replace("/", "\\") + between + target.Replace("/", "\\") + "\""
+	posix = "-s \"" + target + between + path + "\""
+	Process.RunTool(Intermediates.IsWindows then "cmd" else "ln", Intermediates.IsWindows then windows else posix).exitCode
