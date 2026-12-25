@@ -19,7 +19,7 @@ Create(pattern Text) VmValue
 	Built.Member(1).items.Length is Regex("ab+c").steps.Length
 	HostedRegex(Invocation(Matching.entry, List(VmValue) + VmValue.OfText("xabbc"), Built)).Result.IsTrue
 	HostedRegex(Building).Create("(").kind is "Strict/Error"
-	HostedRegex(Building).Create("(\\w+)=").Member(3).text is "="
+	HostedRegex(Building).Create("(a|b)cd").Member(3).text is Regex("(a|b)cd").anchor
 	HostedRegex(Building).Create("(\\w+)=").Member(4).number is Regex("(\\w+)=").firstStep
 	regex = Regex(pattern)
 	if regex is Error
