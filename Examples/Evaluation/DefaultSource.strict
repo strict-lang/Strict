@@ -1,0 +1,13 @@
+has first = 1
+has second = 2
+constant Amount = 60
+constant Word = "int"
+constant Insets = (60, 0, 60, 16)
+constant Place = Vector2(3, 4)
+constant IsWide = 3 > 2
+Both Numbers
+	DefaultSource.Both is (1, 2)
+	(first, second)
+Scale(by Number) Numbers
+	DefaultSource.Scale(2) is (2, 4)
+	(first * by, second * by)

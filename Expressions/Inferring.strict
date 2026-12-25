@@ -31,6 +31,8 @@ constant Asking = TypeShape("Ask(limit = Clock.Now(1)) Number", "\tlimit")
 constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
 constant Summed = (TypeShape("constant Level = Origin.Base + 2", "Base Number", "\t1"), TypeShape("has size = Origin.Level", "Add(more = Origin.Level) Number", "\tsize + more"))
 constant Adding = Inferring(("Origin.strict", "Taker.strict"), Summed, List(Text))
+constant Made = (TypeShape("Go(x = Many(4, 5).Both) Number", "\tx.Sum"), TypeShape("has a = 1", "has b = 2", "Both Numbers", "\t(a, b)"))
+constant maker = Inferring(("Making.strict", "Many.strict"), Made, List(Text))
 constant noPositions = Dictionary(Text, Number)
 Raw TypeInference
 	deadlined.Raw.types.MembersOf("Clock").TypeOf("deadline") is "Number"
@@ -41,6 +43,7 @@ Raw TypeInference
 	Shared.Raw.constants(2).TypeOf("Empty") is "Frameworks/Account(\"\")"
 	implementing.Raw.types.ParameterScope("Mock").TypeOf("from") is "platform"
 	Adding.Raw.types.ParameterScope("Taker").TypeOf("Add types") is "Number"
+	maker.Raw.types.ParameterScope("Making").TypeOf("Go types") is "Numbers"
 	Adding.Raw.types.MembersOf("Taker").TypeOf("size") is "Number"
 	plain = Plain
 	given = Given(plain, plain.types.parameters)
@@ -133,7 +136,7 @@ Extend(shape TypeShape, methods Scope, names Texts, positions = Dictionary(Text,
 					call = index + 4 < tokens.Length and tokens(index + 4) is "(" then "(" else ""
 					given = tokens(index + 1) + "." + tokens(index + 3) + call
 					scope = scope.With(given, Resolve(shape, given, names, positions))
-	scope
+	scope.WithAll(known.names, known.types)
 Skips(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Texts
 	implementing.Skips(mocking(1), mocks) is ("Checker")
 	Bounded.Skips(mocking(1), mocks) is ("Checker")

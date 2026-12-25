@@ -1,5 +1,6 @@
 has varying Texts
 has constants Texts
+constant forText = "for "
 constant Grid = BodyParser(("Run", "\tfor y, x in 3, 2", "\t\tlet z = Grow(y) + x")).Block(1, 1).children.First
 constant Steps = LoopNames(("value", "index", "row"), List(Text) + "Kilo")
 Of(loop Node, known Texts, mutables Texts) LoopNames
@@ -54,7 +55,7 @@ Iterators(node Node) Texts
 	LoopNames.Iterators(Node(NodeKind.For, "for row, column")) is List(Text)
 	LoopNames.Iterators(Node(NodeKind.For, "row in")) is List(Text)
 	LoopNames.Iterators(Node(NodeKind.For, "for row, column in")) is ("row", "column")
-	isNamed = node.text.StartsWith("for ") and node.text.EndsWith(" in")
+	isNamed = node.text.StartsWith(forText) and node.text.EndsWith(" in")
 	isNamed then node.text.Substring(4, node.text.Length - 7).Split(", ") else List(Text)
 Names(node Node) Texts
 	LoopNames.Names(Node(NodeKind.Declaration, "let width", List(Node) + Node(NodeKind.Number, "1"))) is ("width")
@@ -67,3 +68,16 @@ Names(node Node) Texts
 Root(node Node) Text
 	LoopNames.Root(Node(NodeKind.Member, "Length", List(Node) + Node(NodeKind.Identifier, "list"))) is "list"
 	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then Root(node.children(0)) else node.text
+HasLoop(lines Texts, position Number) Boolean
+	LoopNames.HasLoop(DefaultCheck.Countdown, 1)
+	LoopNames.HasLoop(("Twice(value Number) Number", "\tvalue * 2"), 1) is false
+	mutable header = 0
+	for Range(0, position + 1)
+		if lines(value).StartsWith("\t") is false
+			header = value
+	for Range(header + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return false
+		if lines(value).Trim.StartsWith(forText)
+			return true
+	false

@@ -39,11 +39,12 @@ constant loopNameMustNot = "LoopNameMustNotBeDeclared: "
 constant hiding = "VariableHidesMemberUseDifferentName: "
 constant hidden = ("constant empty = 1", "Run", "\tempty = 2", "\tempty")
 constant constantText = "constant "
+constant absent = "ConstantNotFound: Count.Missing"
 CheckSupport(path Text, lines Texts) Texts
 	coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
 	Counting.CheckSupport("A.strict", Moving).First is "A.strict:line 1: CannotUseKeywordsAsName: from"
 	Counting.CheckSupport("A.strict", Countdown).First is "A.strict:line 2: LoopNameMustNotBeDeclared: index"
-	Counting.CheckSupport("A.strict", Missed).First is "A.strict:line 1: ConstantNotFound: Count.Missing"
+	Counting.CheckSupport("A.strict", Missed).First is "A.strict:line 1: " + absent
 	Counting.CheckSupport("A.strict", Shifting).First is "A.strict:line 1: LoopNameMustNotBeDeclared: index"
 	Counting.CheckSupport("A", List(Text) + "has value Number").Length is 1
 	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is unstepped
@@ -121,21 +122,8 @@ IsLoopName(name Text, lines Texts, position Number) Boolean
 	DefaultCheck.IsLoopName(Implicit.Value, ("Twice(value Number) Number", "\tvalue * 2"), 0) is false
 	DefaultCheck.IsLoopName("index", Countdown, 1)
 	DefaultCheck.IsLoopName("other", Countdown, 1) is false
-	DefaultCheck.HasLoop(Methods, 3) and DefaultCheck.HasLoop(Methods, 5) is false
-	name is in loopVariables and (name is "outer" or HasLoop(lines, position))
-HasLoop(lines Texts, position Number) Boolean
-	DefaultCheck.HasLoop(Countdown, 1)
-	DefaultCheck.HasLoop(("Twice(value Number) Number", "\tvalue * 2"), 1) is false
-	mutable header = 0
-	for Range(0, position + 1)
-		if lines(value).StartsWith("\t") is false
-			header = value
-	for Range(header + 1, lines.Length)
-		if lines(value).StartsWith("\t") is false
-			return false
-		if lines(value).Trim.StartsWith("for ")
-			return true
-	false
+	LoopNames.HasLoop(Methods, 3) and LoopNames.HasLoop(Methods, 5) is false
+	name is in loopVariables and (name is "outer" or LoopNames.HasLoop(lines, position))
 Keyword(path Text, lines Texts) Texts
 	Counting.Keyword("A.strict", List(Text) + "Moved(other Number) Number").Length is 0
 	Counting.Keyword("A.strict", List(Text) + "has (from)").Length is 0
@@ -156,7 +144,7 @@ LoopParameters(path Text, lines Texts) Texts
 	mutable issues = List(Mutable(Text))
 	for lines
 		line = index + 1
-		if TypeShape(lines).IsMethodHeader(value) and HasLoop(lines, index)
+		if TypeShape(lines).IsMethodHeader(value) and LoopNames.HasLoop(lines, index)
 			for HeaderTokens(Tokenizer(value).Tokens).ParameterNames
 				if value is in loopVariables
 					issues.Add(ResolveCheck.Locate(path, line, loopNameMustNot + value))
@@ -169,8 +157,9 @@ CheckDefaults(path Text, lines Texts) Texts
 	shape = TypeShape(lines)
 	for lines
 		tokens = Tokenizer(value).Tokens
-		isDefault = shape.IsMemberLine(value) and value.StartsWith(constantText) is false and tokens.Index("=") > 0
-		issue = isDefault then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
+		isMember = shape.IsMemberLine(value) and value.StartsWith(constantText) is false and tokens.Index("=") > 0
+		checked = isMember then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
+		issue = shape.IsMethodHeader(value) then HeaderIssue(HeaderTokens(tokens)) else checked
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
 Issue(tokens Texts) Text
@@ -192,8 +181,19 @@ Issue(tokens Texts) Text
 	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
 		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
 	Missing(node)
+HeaderIssue(header HeaderTokens) Text
+	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, x = Count.Missing)").Tokens)) is absent
+	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(x = Count(1, 2).Missing)").Tokens)) is absent
+	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = Count.Limit, x = Count(1, 2).Twice)").Tokens)) is ""
+	entries = HeaderEntries(header)
+	for "=" is in header.tokens then header.ParametersEnd else 0
+		given = header.IsParameterStart(index) then entries.Default(index) else List(Text)
+		missing = given.Length > 0 then Missing(Parser(given).Parse) else ""
+		if missing is not ""
+			return missing
+	""
 Missing(node Node) Text
-	Counting.Missing(Parser(Tokenizer("Count.Missing").Tokens).Parse) is "ConstantNotFound: Count.Missing"
+	Counting.Missing(Parser(Tokenizer("Count.Missing").Tokens).Parse) is absent
 	Counting.Missing(Parser(Tokenizer("Count.Limit").Tokens).Parse) is ""
 	Counting.Missing(Parser(Tokenizer("Count.number").Tokens).Parse) is ""
 	Counting.IsWrapper(Parser(Tokenizer("Number(Count(1, 2))").Tokens).Parse) is false

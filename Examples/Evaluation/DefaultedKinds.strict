@@ -1,0 +1,33 @@
+has number
+AddAmount(more = DefaultSource.Amount) Number
+	DefaultedKinds(1).AddAmount is 61
+	DefaultedKinds(1).AddAmount(5) is 6
+	more + number
+AddInsets(insets = DefaultSource.Insets) Number
+	DefaultedKinds(1).AddInsets is 137
+	DefaultedKinds(1).AddInsets((1, 2, 3)) is 7
+	insets.Sum + number
+Join(word = DefaultSource.Word) Text
+	DefaultedKinds(1).Join is "int1"
+	DefaultedKinds(1).Join("ab") is "ab1"
+	word + number
+AddHeight(place = DefaultSource.Place) Number
+	DefaultedKinds(1).AddHeight is 5
+	DefaultedKinds(1).AddHeight(Vector2(7, 8)) is 9
+	place.Y + number
+Choose(isWide = DefaultSource.IsWide) Number
+	DefaultedKinds(1).Choose is 1
+	DefaultedKinds(1).Choose(false) is 0
+	isWide then number else 0
+AddBoth(both = DefaultSource.Both) Number
+	DefaultedKinds(1).AddBoth is 4
+	DefaultedKinds(1).AddBoth((4, 5, 6)) is 16
+	both.Sum + number
+AddMade(made = DefaultSource(4, 5).Both) Number
+	DefaultedKinds(1).AddMade is 10
+	DefaultedKinds(1).AddMade((1, 2)) is 4
+	made.Sum + number
+AddScaled(scaled = DefaultSource.Scale(2)) Number
+	DefaultedKinds(1).AddScaled is 7
+	DefaultedKinds(1).AddScaled((1, 2)) is 4
+	scaled.Sum + number

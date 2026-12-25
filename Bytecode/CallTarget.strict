@@ -116,7 +116,7 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf(parsable).TypeOf(name) is not ""
 		return Declare(isParsable then parsable else "Any", name, argumentTypes, typesText)
 	if type is TypeName and Header(name).tokens.Length > 0
-		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ParameterTypes
+		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ResolvedTypes(types.ParameterScope(type))
 	if name is not in (type, short, Implicit.From) or declared.Length > 0
 		return declared
 	known = types.MembersOf(type)
