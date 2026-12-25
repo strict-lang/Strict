@@ -121,7 +121,7 @@ Complete(icon Text)
 		logger.Log("sips could not convert " + icon)
 	identity = Identity(ToolRunner("security").Execute("find-identity -v -p codesigning").Output)
 	app = Contents.Substring(0, Contents.Length - 9)
-	signed = ToolRunner("codesign").Execute(Signing(identity, app, EntitlementsPath))
+	signed = Codesign("codesign", 2).Sign(Signing(identity, app, EntitlementsPath))
 	logger.Log(Outcome(identity, app, signed.HasFailed, signed.error))
 	if signed.HasFailed
 		return Error("CodesignFailed")
