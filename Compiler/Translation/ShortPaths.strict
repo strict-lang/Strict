@@ -5,6 +5,7 @@ constant placed = start + "wA_B_0(\"A.B\\00C:/s/A.strict\\001\\00\") : !llvm.arr
 constant short = placed.Replace("C:/s/", "").Replace("22", "17")
 constant Sample = ShortPaths(placed + "  b \"C:/s/c\"\n" + placed, "C:/s")
 constant twice = start + "sA_0(\"C:/s/A C:/s/B\") : !llvm.array<13 x i8>\n"
+constant accented = "C:/" + Text.Utf8((195, 188))
 Ship(above Text) Text
 	Sample.Ship("..") is Sample.Shorten
 	constant outside = placed.Replace("C:/s/A", "../../s/D/A").Replace("22", "27")
@@ -13,6 +14,7 @@ Ship(above Text) Text
 Shorten Text
 	Sample.Shorten is short + "  b \"C:/s/c\"\n" + short
 	ShortPaths(twice, "C:/s").Shorten is twice.Replace("C:/s/", "").Replace("13", "3")
+	ShortPaths(twice.Replace("C:/s", accented).Replace("13", "15"), accented).Shorten is ShortPaths(twice, "C:/s").Shorten
 	ShortPaths("./a", ".").Shorten is "./a"
 	if folder is "."
 		return program
@@ -20,7 +22,7 @@ Shorten Text
 	mutable texts = List(Mutable(Text)) + parts.First
 	mutable removed = 0
 	for Range(1, parts.Length)
-		removed = removed > 0 or IsPlace(parts(value - 1)) then removed + folder.Length + 1 else 0
+		removed = removed > 0 or IsPlace(parts(value - 1)) then removed + folder.Bytes.Length + 1 else 0
 		texts.Add(removed > 0 then Resize(parts(value), removed) else folder + "/" + parts(value))
 		removed = "\n" is in parts(value) then 0 else removed
 	Text.Combine(texts, "")
