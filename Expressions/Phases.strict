@@ -3,6 +3,7 @@ constant shown = "STRICT_PHASES"
 constant hidden = "0"
 constant joined = "2"
 constant clock = "STRICT_CLOCK"
+constant unset = "0 0"
 constant Part = "STRICT_PART"
 constant listing = ("Building", "01.2s: Checked", "a", "10.0s: Linked", "Total: 11.2s, A.exe built")
 constant total = "Total: "
@@ -32,12 +33,14 @@ Join(isJoined Boolean)
 	Process.ChangeVariable(shown, isJoined then joined else "1")
 Told Number
 	Process.ChangeVariable(clock, "5 12") is not Error and Phases.Told is 12
-	parts = Process.Variable(clock).Split(" ")
-	parts.Length is 2 then parts.Last to Number else 0
+	Begun.Split(" ").Last to Number
 Passed Number
 	Phases.Collect(48, "a", "A").Trim.Lines.Last is "Total: 05.0s, A" and Phases.Passed >= 50
-	parts = Process.Variable(clock).Split(" ")
-	parts.Length is 2 then ((Process.Elapsed - (parts.First to Number)) * 10).Round else 0
+	((Process.Elapsed - (Begun.Split(" ").First to Number)) * 10).Round
+Begun Text
+	Process.ChangeVariable(clock, "") is not Error and Phases.Begun is unset
+	started = Process.Variable(clock)
+	started is "" then unset else started
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
@@ -49,7 +52,7 @@ Step(phase Text, least = 5)
 	before = Told
 	if Process.Variable(shown) is hidden or IsDetailed or now - before < least
 		return
-	Process.ChangeVariable(clock, Process.Variable(clock).Split(" ").First + " " + now)
+	Process.ChangeVariable(clock, Begun.Split(" ").First + " " + now)
 	logger.Log(Line(phase, (now - before) / 10))
 End(result Text)
 	Phases.Problem(Phases.Collect(48, "a", "A")) is "the times add up to 0.2, not to 5"
