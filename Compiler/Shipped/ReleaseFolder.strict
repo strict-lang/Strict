@@ -24,12 +24,12 @@ Unproven(root Text) Texts slow
 	)
 	Execute.Stale(Own(used, root))
 Own(used Texts, root Text) Texts
-	ReleaseFolder(Logger, user).Own(List(Text) + shared, ".") is (shared)
+	ReleaseFolder(Logger, user).Own((shared, "./Examples/NativeAdd/native/Adder.c"), ".") is (shared)
 	ReleaseFolder(Logger, user).Own(List(Text) + shared, "./Examples").Length is 1
 	ReleaseFolder(Logger, user).Own(List(Text) + "C:/base/Text.strict", "C:/base").Length is 0
 	project = EditedUsers(List(Text), List(Text), root)
 	for used
-		if project.IsOwn(value)
+		if value.EndsWith(".strict") and project.IsOwn(value)
 			value
 IsRefused(root Text) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
@@ -45,12 +45,18 @@ HasProblem(shown Text, paths Texts) Boolean slow
 	if paths.Length is 0
 		return false
 	joined = Text.Combine(paths, "\" \"")
-	checked = Process.RunTool(Intermediates.Shell, FolderQuarter.Force(strict, "check \"" + joined + "\""))
+	checked = Process.RunTool(ToolRunner.Shell, FolderQuarter.Force(strict, "check \"" + joined + "\""))
 	Phases.Step("Checked " + shown + " with all its tests and rules", 0)
 	if checked.exitCode is 0
 		return false
-	for (checked.Output + "\n" + checked.error).Lines
-		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
-			logger.Log(value)
+	logger.Log(Text.Combine(Reasons((checked.Output + "\n" + checked.error).Trim.Lines), "\n"))
 	logger.Log("Release build refused, every test and validator check of " + shown + " has to pass")
 	true
+Reasons(lines Texts) Texts
+	ReleaseFolder(Logger, user).Reasons(("Test passed: a in A at A.strict:line 2", "  got: 2")) is ("  got: 2")
+	ReleaseFolder(Logger, user).Reasons(("a", "FileNotFound: b")) is ("FileNotFound: b")
+	mutable reasons = List(Mutable(Text))
+	for lines
+		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
+			reasons.Add(value)
+	reasons.Length > 0 then reasons else List(Text) + lines.Last
