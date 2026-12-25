@@ -1,5 +1,6 @@
 constant Held = "obj/ForeignReads/Held.txt"
 constant Ready = "obj/ForeignReads/Ready.txt"
+constant Written = Ready + ".new"
 constant LongestWait = 20
 constant Pause = 0.02
 HasRefused(text Text) Boolean slow
@@ -15,7 +16,8 @@ HasRefused(text Text) Boolean slow
 Locking Text
 	ForeignReads.Locking.IndexOf("Lock(0") > 0
 	opened = "$f=[IO.File]::Open('" + Held + "','Open','ReadWrite','ReadWrite');$f.Lock(0,100);"
-	opened + "Set-Content '" + Ready + "' a;while(Test-Path '" + Ready + "'){Start-Sleep -m 20}"
+	written = "Set-Content '" + Written + "' a;Move-Item '" + Written + "' '" + Ready + "';"
+	opened + written + "for($i=0;$i -lt 500 -and (Test-Path '" + Ready + "');$i++){Start-Sleep -m 20}"
 Await(deadline Number) slow
 	ForeignReads.Await(0) is not Error
 	for as long as Process.Elapsed < deadline and File(Ready).Exists is false
