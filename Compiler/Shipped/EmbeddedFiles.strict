@@ -1,24 +1,70 @@
 has sources Texts
 constant Marker = "#embed "
 constant includeMarker = "#include \""
+constant quote = "\""
+constant slash = "/"
+constant emptyText = ""
 constant Shipped = EmbeddedFiles("Compiler/Shipped/native/Included.c")
+constant probeDir = "obj/output/IncProbe"
+constant probeC = probeDir + "/Main.c"
+constant probeDefs = probeDir + "/defs.h"
+constant probeMid = probeDir + "/inc/mid.h"
+constant probeDeep = probeDir + "/inc/deep.h"
+constant probeTop = probeDir + "/top.h"
 Found Texts
 	EmbeddedFiles("Networking/native/Socket.c").Found.Length is 0
 	"Compiler/Shipped/native/../../NativeRuntime.mlir" is in Shipped.Found
 	Mark(Marker)
-Included Texts
+Included Texts slow
 	"Compiler/Shipped/native/../../NativeRuntime.mlir" is not in Shipped.Included
-	for Mark(includeMarker).Unique
-		if File(value).Exists
+	Directory.Create(probeDir + "/inc") is not Error
+	File(probeC).Write("#include <stdio.h>\n#include \"defs.h\"\n#include \"inc/mid.h\"") is not Error
+	File(probeDefs).Write("#include \"inc/deep.h\"") is not Error
+	File(probeDeep).Write("#define V 1") is not Error
+	File(probeMid).Write("#include \"deep.h\"\n#include \"top.h\"") is not Error
+	File(probeTop).Write("#define T 2") is not Error
+	probeDefs is in EmbeddedFiles(probeC).Included and probeTop is in EmbeddedFiles(probeC).Included
+	probeMid is in EmbeddedFiles(probeC).Included and probeDeep is in EmbeddedFiles(probeC).Included
+	roots = Roots
+	mutable found = List(Text)
+	mutable pending = Mark(includeMarker)
+	for 32
+		if pending.Length is 0
+			return found
+		current = Next(pending, found)
+		found = found + current
+		pending = More(current, roots) - found
+	found
+Next(pending Texts, found Texts) Texts slow
+	EmbeddedFiles(List(Text)).Next(List(Text) + "obj/output/MissingInc.h", List(Text)).Length is 0
+	for pending.Unique
+		if value is not in found and File(value).Exists
 			value
-Mark(marker Text) Texts
+More(files Texts, roots Texts) Texts slow
+	EmbeddedFiles(List(Text)).More(List(Text), List(Text)).Length is 0
+	mutable found = List(Text)
+	for files
+		raw = EmbeddedFiles(List(Text) + value).Mark(emptyText)
+		found = found + EmbeddedFiles(List(Text) + value).Mark(includeMarker)
+		for root, name in roots, raw
+			found = found + (root + name)
+	found
+Roots Texts
+	EmbeddedFiles(List(Text) + "a/b/c.c").Roots is ("a/b/")
+	mutable found = List(Text)
+	for sources
+		found = found + (Path(value).PathOnly.text + slash)
+	found.Unique
+Mark(marker Text) Texts slow
 	EmbeddedFiles("Networking/native/Socket.c").Mark(Marker).Length is 0
 	mutable found = List(Text)
 	for sources
-		pieces = File(value).ReadText.Split(marker)
-		found = found + Locate(Path(value).PathOnly.text + "/", pieces.Slice(1, pieces.Length - 1))
+		pieces = File(value).ReadText.Split(marker is emptyText then includeMarker else marker)
+		folder = marker is emptyText then emptyText else Path(value).PathOnly.text + slash
+		found = found + Locate(folder, pieces.Slice(1, pieces.Length - 1))
 	found
 Locate(folder Text, pieces Texts) Texts
 	Shipped.Locate("a/", ("\"b.js\"\n};", "\"../c.txt\"")) is ("a/b.js", "a/../c.txt")
+	Shipped.Locate("a/", List(Text) + "inc/val.h\"\n") is ("a/inc/val.h")
 	for pieces
-		folder + value.Split("\"")(1)
+		folder + (value.StartsWith(quote) then value.Split(quote)(1) else value.Split(quote)(0))
