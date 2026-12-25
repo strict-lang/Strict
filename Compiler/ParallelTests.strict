@@ -85,8 +85,8 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	total = first.code + tested.code + ChildCode
 	if total > 0
 		return FailChanged(gate, Answer(tested, code = total))
-	placed = Answer(Promote(isFull), gate.known, constants = tested.constants, trial = tested.trial)
-	placed.code is 0 then TestUsers(placed, gate) else placed
+	passed = TestUsers(Answer(0, gate.known, constants = tested.constants, trial = tested.trial), gate)
+	Answer(passed, code = passed.code is 0 then Promote(isFull) else passed.code + Discard)
 ChildCode Number slow
 	ParallelTests(Logger).ChildCode is 0
 	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.ChildCode is 1
@@ -111,7 +111,7 @@ FailChanged(gate Answer, tested Answer) Answer slow
 		constants = tested.constants,
 		trial = tested.trial
 	).DropStamps(names)
-TestUsers(placed Answer, gate Answer) Answer native
+TestUsers(passed Answer, gate Answer) Answer native
 	ParallelTests(Logger).TestUsers(Answer.Empty, Answer.Empty).code is 0
 	File(usedFile).Write("Go Number\n\t2") is not Error
 	File(userFile).Write("Run Number\n\tEditedBase.Go is 1\n\tEditedBase.Go") is not Error
@@ -125,11 +125,11 @@ TestUsers(placed Answer, gate Answer) Answer native
 	stale = Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
 	if stale.Length is 0
 		Phases.Report("Frontend / users of the edit (" + found.Length + ", none to test)", started)
-		return placed
-	running = Execute(known = gate.known, cached = placed.constants, trial = placed.trial)
+		return passed
+	running = Execute(known = gate.known, cached = passed.constants, trial = passed.trial)
 	tested = ParallelTests(value, depRounds = DepRounds(stale, gate, users.root)).TestRounds(running)
 	Phases.Report("Frontend / tests of users (" + stale.Length + " of " + found.Length + ")", started)
-	tested.code is 0 then placed else ParallelTests(logger, path).FailChanged(gate, tested)
+	tested.code is 0 then passed else ParallelTests(logger, path).FailChanged(gate, tested)
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0
 	mutable total = 0

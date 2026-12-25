@@ -17,6 +17,7 @@ constant isOtherHeld = heldFirst > 0 and File(heldPath).InMemory("Run\n\t2") is 
 constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(midPath) else 0
 constant CompilerStamp = Identify(Process.Current.executable)
 constant strictExtension = ".strict"
+constant nativeAdder = "./Examples/NativeAdd/native/Adder.c"
 constant digestText = "digest128"
 constant stampProject = "stamp1"
 constant stampBase = "stamp0"
@@ -50,6 +51,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	BinarySources.Track(midPath) is BinarySources.Stamp(midPath)
 	isOtherHeld and BinarySources.Stamp(heldPath) is not heldFirst and File(heldPath).InMemory("") is not Error
 	BinarySources.Stamp("./Any.strict", "", File("./Any.strict").Modified) is BinarySources.Stamp("./Any.strict")
+	BinarySources.Stamp(nativeAdder, "", 5) is not Mark(5000, File(nativeAdder).Length)
 	root = prefix is "*" then TypeSource.Root else ""
 	resolved = prefix is "*" then (root is "." then "" else RealPath.Key(root) + "/") else prefix
 	isProject = resolved is "" or RealPath.Key(path.Replace("\\", "/")).StartsWith(resolved) is false
@@ -61,7 +63,8 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	length = File(path).Length
 	if modified is 0 and length > 0
 		return Mark(HashCode(File(path).ReadText).Absolute, length)
-	content = modified > 0 and path.EndsWith(strictExtension) then Digest128.Word(Digest(path), 0) else 0
+	isRead = path.EndsWith(strictExtension) or path.IndexOf("/native/") >= 0
+	content = modified > 0 and isRead then Digest128.Word(Digest(path), 0) else 0
 	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
 Indexed Dictionary(Text, Number)

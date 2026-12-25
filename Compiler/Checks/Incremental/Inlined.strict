@@ -123,6 +123,42 @@ constant Touched = (
 	("!ArgumentMustNotBeChangedInItsCall", "Helper.strict", helper + "box.Next"),
 	("3 1", "Helper.strict", helper + copied)
 )
+constant added = "Value(number Number) Number\n\tDep.Value(0) > 0\n\tnumber + 1"
+constant UserTest = (
+	(
+		"6",
+		"Dep.strict", added,
+		"Middle.strict", "Value(number Number) Number\n\tMiddle.Value(5) is 6\n\tDep.Value(number)",
+		main, "has logger\nRun\n\tlogger.Log(Middle.Value(5))"
+	),
+	("!Middle.Value(5) is 6", "Dep.strict", added.Replace("+ 1", "+ 2")),
+	("6", "Dep.strict", added)
+)
+constant counting = "mutable count = 0\nNext Number\n\tcount + 1"
+constant changing = counting.Replace("count + 1", "count = count + 1\n\tcount")
+constant bridgeFile = "native/Bridge.c"
+constant bridge = "#include \"strict.h\"\nSTRICT_EXPORT double Bridge_Points(double self) { return 17; }"
+constant Bridged = (
+	("17", "Bridge.strict", "Points Number", bridgeFile, bridge, main, "has logger\nRun\n\tlogger.Log(Bridge.Points)"),
+	("18", bridgeFile, RandomEdits.SameTime + bridge.Replace("17", "18")),
+	("!Bridge_Points", bridgeFile, "-")
+)
+constant BridgedTest = (
+	("?0", "Bridge.strict", "Points Number", bridgeFile, bridge,
+		"Use.strict", "Value Number\n\tUse.Value is 17\n\tBridge.Points"),
+	("?1", bridgeFile, RandomEdits.SameTime + bridge.Replace("17", "18"))
+)
+constant Toggled = (
+	(
+		"1 0",
+		"Ticker.strict", counting,
+		"Middle.strict", "Shown Text\n\tmutable ticker = Ticker(0)\n\tnext = ticker.Next\n\tnext + \" \" + ticker.count",
+		main, "has logger\nRun\n\tlogger.Log(Middle.Shown)"
+	),
+	("1 1", "Ticker.strict", changing),
+	("1 0", "Ticker.strict", counting),
+	("1 1", "Ticker.strict", changing)
+)
 constant TwoServers = (
 	(
 		"1 6",

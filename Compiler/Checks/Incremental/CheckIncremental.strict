@@ -77,13 +77,6 @@ constant Nearer = (
 constant picks = "has logger\nRun\n\tlogger.Log(Pick(2))\n\tlogger.Log(Pick(\"test\"))\nPick(count Number) Number\n\t11\nPick(name Text) Number\n\t22"
 constant Overloads = (("11\n22", mainFile, picks), ("22\n11", mainFile, picks.Replace("\t11", "\tXX").Replace("\t22", "\t11").Replace("\tXX", "\t22")))
 constant Colliding = (("Aa", mainFile, "has logger\nRun\n\tlogger.Log(\"Aa\")"), ("BB", mainFile, sameTime + "has logger\nRun\n\tlogger.Log(\"BB\")"))
-constant bridgeFile = "native/Bridge.c"
-constant bridge = "#include \"strict.h\"\nSTRICT_EXPORT double Bridge_Points(double self) { return 17; }"
-constant Bridged = (
-	("17", "Bridge.strict", "Points Number", bridgeFile, bridge, mainFile, "has logger\nRun\n\tlogger.Log(Bridge.Points)"),
-	("18", bridgeFile, sameTime + bridge.Replace("17", "18")),
-	("!Bridge_Points", bridgeFile, "-")
-)
 constant Symbols = (("s", mainFile, "has logger\nRun\n\tlogger.Log(\"s\")"), ("s\nsymbols", "=" + symbolsVar, "1"))
 constant Icons = (("i\nicon", "Main.ico", TestIcon.Mark + "90", mainFile, "has logger\nRun\n\tlogger.Log(\"i\")"), ("i\nicon", "Main.ico", TestIcon.Mark + "165"))
 constant twin = "has real Number\nhas imaginary Number\nSquared Twin\n\tTwin(real * real - imaginary * imaginary, 2 * real * imaginary)"
@@ -134,9 +127,9 @@ constant Hashes = (
 	("3", mainFile, "has logger\nRun\n\tlogger.Log(BB(1).Value)")
 )
 constant Scenarios = (
-	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
+	Layered, Generics, Nearer, Overloads, Colliding, Inlined.Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
 	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited, Inlined.Lost, Inlined.KeptConst,
-	Inlined.Touched, Inlined.TwoServers,
+	Inlined.Touched, Inlined.TwoServers, Inlined.Toggled, Inlined.UserTest, Inlined.BridgedTest,
 	Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
 	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Linked.NewType, Linked.NewGeneric, Linked.DropUse,
 	Linked.InlinedConst, Linked.SlowBody, Linked.ConstVal, Linked.ConstList, Linked.ConstType, Linked.ConstCond,
@@ -148,6 +141,7 @@ constant Scenarios = (
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
 	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "TwoServers",
+	"Toggled", "UserTest", "BridgedTest",
 	"Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",

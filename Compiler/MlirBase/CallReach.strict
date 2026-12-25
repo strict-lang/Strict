@@ -48,6 +48,12 @@ constant firstReach = CallReach((reachCallerPlain, reachHelper)).Apply(
 constant becameReachable = CallReach((reachCaller, reachHelper), memory = firstReach.memory).Apply(
 	List(EmitFunction) + EmitFunction((reachCaller, reachHelper), reachCaller, reachCaller.methods.First)
 )
+constant reachCounting = TypeEntry(
+	callerName, List(MemberEntry), MethodEntry(runName, List(MemberEntry), noneName, Bodied.methods.First.instructions)
+)
+constant droppedReach = CallReach((reachCounting, reachHelper), memory = becameReachable.memory).Apply(
+	List(EmitFunction) + EmitFunction((reachCounting, reachHelper), reachCounting, reachCounting.methods.First)
+)
 constant begunRec = CallReach((reachCaller, reachHelperRec), memory = becameReachable.memory).Apply(
 	List(EmitFunction) + EmitFunction((reachCaller, reachHelperRec), reachCaller, reachCaller.methods.First)
 )
@@ -137,7 +143,8 @@ Touch(made EmitFunction, precomputed = 0) CallReach
 	prior = memory.HashOf(made.Symbol)
 	memory = memory.Note(made.Symbol, next)
 	if prior is not 0 and prior is not next and memory.Call(dirty) is not "1"
-		if Join(Callees(made)) is not memory.Call(made.Symbol + "|" + prior)
+		ignore(Callees(made))
+		if memory.Call(CalleeGraph(types).Key(made, memory)) is not memory.Call(made.Symbol + "|" + prior)
 			memory = memory.Remember(dirty, "1")
 	Seal(recursion)
 Prepare(known List(EmitFunction)) CallReach
@@ -149,9 +156,10 @@ Prepare(known List(EmitFunction)) CallReach
 	Seal(reached.recursion)
 Apply(roots List(EmitFunction)) CallReach slow
 	firstReach.recursion.functions.Length is 1 and becameReachable.recursion.functions.Length is 2
-	CallReach((reachCallerPlain, reachHelper), memory = becameReachable.memory).Apply(
-		List(EmitFunction) + EmitFunction((reachCallerPlain, reachHelper), reachCallerPlain, reachCallerPlain.methods.First)
-	).recursion.functions.Length is 1
+	droppedReach.recursion.functions.Length is 1
+	CallReach((reachCaller, reachHelper), memory = droppedReach.memory).Apply(
+		List(EmitFunction) + EmitFunction((reachCaller, reachHelper), reachCaller, reachCaller.methods.First)
+	).recursion.functions.Length is 2
 	begunRec.recursion.Recursive(begunRec.recursion.Edges) is ("Helper_Go_0")
 	mutable prepared = Prepare(roots)
 	saved = prepared.memory.Call(closure)

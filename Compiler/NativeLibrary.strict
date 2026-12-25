@@ -27,13 +27,14 @@ Build(platform Number, root Text) Text
 	library = base + Platform.LibraryExtension(platform)
 	shared = platform is Platform.Windows then "-shared -O2 -DSTRICT_LIBRARY" else "-shared -fPIC -O2 -DSTRICT_LIBRARY"
 	inputs = sources.Files + sources.Inputs(platform, root)
-	previous = Wait(library, inputs, shared)
+	options = shared + "\n" + sources.Fingerprint(inputs)
+	previous = Wait(library, inputs, options)
 	if previous is not ""
 		return previous
 	output = base + "." + RandomSuffixRange.Random.Floor + Platform.LibraryExtension(platform)
 	clang = Toolchain(platform, root).Locate(clangText)
 	result = ToolRunner(clang).Execute(shared + sources.Arguments(platform, root) + oText + output + "\"")
-	Record(library, Finish(result, output, library), inputs, shared)
+	Record(library, Finish(result, output, library), inputs, options)
 Build(folder Text) Text
 	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.v")
 	built = NativeLibrary(NativeSources(List(Text) + folder)).Build(Platform.Current, TypeSource.Root)
