@@ -150,7 +150,7 @@ Extra(type Text, entry TypeEntry) Texts slow
 	head = Head(type)
 	if head.Length < 2 or head(1).Name.EndsWith(".bytecode") is false
 		return List(Text)
-	EntryDecoder.Of(head(1).content).Offered.Unique - BinaryLinks.User.CollectNames(entry)
+	OwnOffers.Stable.Beyond(EntryDecoder.Of(head(1).content).Offered, entry)
 Head(type Text) List(ZipEntry) slow
 	Single.Head("Strict/Missing").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))

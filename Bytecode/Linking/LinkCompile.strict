@@ -5,6 +5,7 @@ constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)
 constant Rerun = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
 constant Unoptimized = LinkCompile(Linker(Linker.Sample, main = TypeCodegen(Linker.Sample.main, isOptimizing = false)))
+constant Worded = TypeEntry("Strict/Digit", List(MemberEntry), List(MethodEntry) + MethodEntry("to", List(MemberEntry), "Strict/Text", List(InstructionEntry)))
 constant crcName = "Strict/Bytecode/Binary/Crc"
 LinkedType(type Text, methods Texts, compiled TypeEntry) TypeEntry slow
 	Sample.LinkedType("Strict/Logger", List(Text), Sample.Compiling("Strict/Logger", List(Text))).Name is "Strict/Logger"
@@ -60,8 +61,11 @@ Keep(own TypeEntry, compiled TypeEntry) List(MethodEntry)
 IsReplaced(method MethodEntry, compiled TypeEntry) Boolean
 	Housed.IsReplaced(MethodEntry.HelloRun, Rerun)
 	Housed.IsReplaced(MethodEntry.HelloRun, Adding) is false
+	Housed.IsReplaced(Worded.methods.First, Worded)
+	Housed.IsReplaced(TypeEntry.ToNumber, Worded) is false
+	name = BinaryLinks.User.CollectNames(TypeEntry(compiled, methods = List(MethodEntry) + method)).First
 	for compiled.methods
-		if value.Name is method.Name and value.ParameterNames is method.ParameterNames
+		if BinaryLinks.User.IsNamed(value, name) and value.ParameterNames is method.ParameterNames
 			return true
 	false
 Home(type Text, methods Texts) TypeEntry slow

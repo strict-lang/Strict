@@ -27,6 +27,11 @@ Decode(entries List(ZipEntry)) Texts
 	if stored.Length > 0
 		return stored.Slice(1, stored.Length - 1)
 	Keep(entries, offeredKind, EntryDecoder.Of(entries(1).content).Offered)
+Beyond(offered Texts, entry TypeEntry) Texts
+	Stable.Beyond(("to", "to Text", "to Number", "to"), TypeEntry.Converting).Length is 0
+	Stable.Beyond(("to", "to Text", "to", "to Number"), LinkCompile.Worded) is ("to Number")
+	Stable.Beyond(("Run", "Run"), LinkCompile.Worded) is ("Run")
+	BinaryLinks.User.Absent(entry, offered.Unique) - "to"
 Size(entries List(ZipEntry)) Text
 	Stable.Size(BinaryFile.Packing) is (BinaryFile.Packing(1).content.Length to Text)
 	Stable.Size(List(ZipEntry)) is ""
