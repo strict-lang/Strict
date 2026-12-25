@@ -1,8 +1,9 @@
 /* HTTP and HTTPS requests: method, url, body and request header lines ("Name: value", one per line) give one text,
    "<status>\n<header lines, each ending in \n>\n<body>" (Http.Response reads it). Windows uses WinHTTP, Linux and
    macOS libcurl (loaded when first used), the web a synchronous XMLHttpRequest; the OS or curl checks certificates.
-   Bodies are texts: their bytes (UTF-8) pass through unchanged. Failures: InvalidHttpUrl, HttpResponseTooLarge (more
-   than maximum bytes) and HttpFailed with what the platform reported.
+   Bodies are texts: their bytes (UTF-8, also a zero byte) pass through unchanged. Failures: InvalidHttpUrl,
+   InvalidHttpText (a zero byte in the method, url or header lines), HttpResponseTooLarge (more than maximum bytes) and
+   HttpFailed with what the platform reported.
    A redirect is followed (10 at most) while it stays at the same scheme, host and port. Every other redirect is not
    followed, its response (301, 302, 303, 307 or 308 with the Location line) is the result. A caller that needs another
    host asks for it with elsewhere: then only harmless header lines go along (carried below), so a key is safe under any
@@ -25,6 +26,13 @@ static const char* text_of(double value)
 {
 	const char* text = strict_text(value);
 	return text ? text : "";
+}
+
+/* the method, the url and the header lines are read up to a zero byte by every platform, so one with a zero byte inside
+   would ask for something else than its text says */
+static int whole(double value)
+{
+	return strlen(text_of(value)) == strict_text_size(value);
 }
 
 /* the name of the Error is copied right after the call like a text result, so it is kept and freed like one */
@@ -53,9 +61,23 @@ static int valid_url(const char* url)
 
 /* the browser decides about timeouts, proxies and cross origin requests itself; the script must not contain escapes
    like \n, Emscripten turns them into the characters before the script is parsed */
-EM_JS_DEPS(http, "$stringToNewUTF8,$UTF8ToString");
-EM_JS(char*, http_requested, (const char* method, const char* url, const char* body, const char* lines,
-	int elsewhere), {
+EM_JS_DEPS(http, "malloc,$UTF8ToString");
+EM_JS(strict_sized_text*, http_requested, (const char* method, const char* url, const char* body, size_t size,
+	const char* lines, int elsewhere), {
+	function sized(text)
+	{
+		var bytes = new TextEncoder().encode(text);
+		var result = _malloc(bytes.length + 9);
+		if (result)
+		{
+			HEAPU8.fill(0, result, result + 8);
+			for (var index = 0, left = bytes.length; index < 6; index++, left = Math.floor(left / 256))
+				HEAPU8[result + index] = left % 256;
+			HEAPU8.set(bytes, result + 8);
+			HEAPU8[result + 8 + bytes.length] = 0;
+		}
+		return result;
+	}
 	try
 	{
 		var newline = String.fromCharCode(10);
@@ -67,40 +89,40 @@ EM_JS(char*, http_requested, (const char* method, const char* url, const char* b
 			if (colon > 0)
 				request.setRequestHeader(line.substring(0, colon).trim(), line.substring(colon + 1).trim());
 		});
-		var content = UTF8ToString(body);
+		var content = new TextDecoder().decode(HEAPU8.slice(body, body + size));
 		request.send(content.length ? content : null);
 		if (!elsewhere && new URL(request.responseURL).origin != new URL(UTF8ToString(url)).origin)
-			return stringToNewUTF8("!redirect to another host");
+			return sized("!redirect to another host");
 		var received = request.getAllResponseHeaders().split(String.fromCharCode(13)).join("");
-		return stringToNewUTF8(request.status + newline + received + newline + request.responseText);
+		return sized(request.status + newline + received + newline + request.responseText);
 	}
 	catch (error)
 	{
-		return stringToNewUTF8("!" + error);
+		return sized("!" + error);
 	}
 });
 
-static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
-	double maximum, int elsewhere)
+static double requested(const char* method, const char* url, const char* body, size_t size, const char* lines,
+	double seconds, double maximum, int elsewhere)
 {
-	char* text = http_requested(method, url, body, lines, elsewhere);
+	strict_sized_text* text = http_requested(method, url, body, size, lines, elsewhere);
 	if (!text)
 		return strict_fail("NotEnoughMemory");
-	if (text[0] == '!')
+	if (text->data[0] == '!')
 	{
-		double result = failed("HttpFailed (%s)", text + 1);
+		double result = failed("HttpFailed (%s)", text->data + 1);
 		free(text);
 		return result;
 	}
-	char* separator = strstr(text, "\n\n");
-	if (separator && strlen(separator + 2) > (size_t)maximum)
+	char* separator = strstr(text->data, "\n\n");
+	if (separator && text->size - (size_t)(separator + 2 - text->data) > (size_t)maximum)
 	{
 		free(text);
 		return strict_fail("HttpResponseTooLarge");
 	}
 	free(returned);
-	returned = text;
-	return strict_text_result(text);
+	returned = (char*)text;
+	return strict_sized_result(text);
 }
 
 #else
@@ -139,9 +161,10 @@ static int appended(collected* target, const char* data, size_t size)
 static double responded(long status, const collected* headers, const collected* content)
 {
 	size_t size = 32 + headers->used + content->used;
-	char* text = malloc(size);
-	if (!text)
+	strict_sized_text* sized = malloc(sizeof(strict_sized_text) + size);
+	if (!sized)
 		return strict_fail("NotEnoughMemory");
+	char* text = sized->data;
 	size_t written = (size_t)snprintf(text, size, "%ld\n", status);
 	if (headers->used)
 		memcpy(text + written, headers->data, headers->used);
@@ -150,9 +173,10 @@ static double responded(long status, const collected* headers, const collected* 
 	if (content->used)
 		memcpy(text + written, content->data, content->used);
 	text[written + content->used] = 0;
+	sized->size = written + content->used;
 	free(returned);
-	returned = text;
-	return strict_text_result(text);
+	returned = (char*)sized;
+	return strict_sized_result(sized);
 }
 
 /* 1 when the name of a header line is the given one, which is written in small letters */
@@ -480,8 +504,8 @@ static char* windows_next(const windows_request* request)
 	return next;
 }
 
-static double windows_sent(windows_request* request, const char* body, DWORD milliseconds, DWORD* status,
-	collected* headers, collected* content)
+static double windows_sent(windows_request* request, const char* body, size_t bodySize, DWORD milliseconds,
+	DWORD* status, collected* headers, collected* content)
 {
 	HINTERNET session = opened();
 	if (!session)
@@ -500,7 +524,7 @@ static double windows_sent(windows_request* request, const char* body, DWORD mil
 	DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
 	if (!WinHttpSetOption(request->request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)))
 		return windows_failure("WinHttpSetOption");
-	DWORD size = (DWORD)strlen(body);
+	DWORD size = (DWORD)bodySize;
 	if (!WinHttpSendRequest(request->request, request->lines[0] ? request->lines : WINHTTP_NO_ADDITIONAL_HEADERS,
 		(DWORD)-1L, size ? (void*)body : WINHTTP_NO_REQUEST_DATA, size, size, 0))
 		return windows_failure("WinHttpSendRequest");
@@ -546,8 +570,8 @@ static int windows_parsed(windows_request* request, const char* url)
 }
 
 /* one request and its response, a redirect is not followed: next is the address it names */
-static double exchanged(const char* method, const char* address, const char* body, const char* lines, long milliseconds,
-	long* status, collected* headers, collected* content, char** next)
+static double exchanged(const char* method, const char* address, const char* body, size_t bodySize, const char* lines,
+	long milliseconds, long* status, collected* headers, collected* content, char** next)
 {
 	windows_request request = { 0 };
 	DWORD code = 0;
@@ -557,7 +581,7 @@ static double exchanged(const char* method, const char* address, const char* bod
 	if (strict_bits(result) == 0 && (!request.verb || !request.lines))
 		result = strict_fail("InvalidHttpText");
 	if (strict_bits(result) == 0)
-		result = windows_sent(&request, body, (DWORD)milliseconds, &code, headers, content);
+		result = windows_sent(&request, body, bodySize, (DWORD)milliseconds, &code, headers, content);
 	*status = (long)code;
 	if (strict_bits(result) == 0)
 		*next = windows_next(&request);
@@ -675,14 +699,14 @@ static curl_slist* curl_lines(const char* lines)
 	return list;
 }
 
-static double curl_sent(void* handle, const char* method, const char* body, long milliseconds, collected* headers,
-	collected* content)
+static double curl_sent(void* handle, const char* method, const char* body, size_t bodySize, long milliseconds,
+	collected* headers, collected* content)
 {
 	if (strcmp(method, "HEAD") == 0)
 		curl.easy_setopt(handle, CURLOPT_NOBODY, 1L);
-	else if (strcmp(method, "GET") != 0 || body[0])
+	else if (strcmp(method, "GET") != 0 || bodySize)
 	{
-		curl.easy_setopt(handle, CURLOPT_POSTFIELDSIZE, (long)strlen(body));
+		curl.easy_setopt(handle, CURLOPT_POSTFIELDSIZE, (long)bodySize);
 		curl.easy_setopt(handle, CURLOPT_POSTFIELDS, body);
 	}
 	else
@@ -703,8 +727,8 @@ static double curl_sent(void* handle, const char* method, const char* body, long
 }
 
 /* one request and its response, a redirect is not followed: next is the address it names */
-static double exchanged(const char* method, const char* address, const char* body, const char* lines, long milliseconds,
-	long* status, collected* headers, collected* content, char** next)
+static double exchanged(const char* method, const char* address, const char* body, size_t bodySize, const char* lines,
+	long milliseconds, long* status, collected* headers, collected* content, char** next)
 {
 	pthread_once(&curl_once, curl_loaded);
 	void* handle = curl.ready ? curl.easy_init() : NULL;
@@ -714,7 +738,7 @@ static double exchanged(const char* method, const char* address, const char* bod
 	char* named_next = NULL;
 	curl.easy_setopt(handle, CURLOPT_URL, address);
 	curl.easy_setopt(handle, CURLOPT_HTTPHEADER, list);
-	double result = curl_sent(handle, method, body, milliseconds, headers, content);
+	double result = curl_sent(handle, method, body, bodySize, milliseconds, headers, content);
 	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_RESPONSE_CODE, status) != 0)
 		result = strict_fail("HttpFailed (curl_easy_getinfo)");
 	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_REDIRECT_URL, &named_next) == 0 && named_next)
@@ -741,8 +765,8 @@ static double late(void)
 
 /* Follows redirects itself instead of letting WinHTTP or curl do it: whether one is followed, the header lines, the
    method and the rest of the seconds are decided for each request, the same way on every platform */
-static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
-	double maximum, int elsewhere)
+static double requested(const char* method, const char* url, const char* body, size_t size, const char* lines,
+	double seconds, double maximum, int elsewhere)
 {
 	collected headers = { 0 }, content = { 0 };
 	headers.maximum = content.maximum = (size_t)maximum;
@@ -754,7 +778,7 @@ static double requested(const char* method, const char* url, const char* body, c
 		char* next = NULL;
 		double rest = seconds > 0 ? ending - now() : 1;
 		headers.used = content.used = 0;
-		result = rest <= 0 ? late() : exchanged(method, address, body, fewer ? fewer : lines,
+		result = rest <= 0 ? late() : exchanged(method, address, body, size, fewer ? fewer : lines,
 			seconds > 0 ? (long)(rest * 1000) + 1 : 0, &status, &headers, &content, &next);
 		int isMoved = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
 		if (strict_bits(result) != 0 || !next || !isMoved || !followed(address, next, elsewhere))
@@ -768,11 +792,12 @@ static double requested(const char* method, const char* url, const char* body, c
 		{
 			method = "GET";
 			body = "";
+			size = 0;
 		}
 		if (fewer || !same_server(url, next))
 		{
 			free(fewer);
-			fewer = carried_lines(lines, body[0] != 0);
+			fewer = carried_lines(lines, size != 0);
 			if (!fewer)
 				result = strict_fail("NotEnoughMemory");
 		}
@@ -792,8 +817,12 @@ static double requested(const char* method, const char* url, const char* body, c
 STRICT_EXPORT double Http_Request(double self, double method, double url, double body, double headerLines,
 	double seconds, double maximum, double isElsewhere)
 {
-	return valid_url(text_of(url)) ? requested(text_of(method), text_of(url), text_of(body), text_of(headerLines),
-		seconds, maximum, isElsewhere != 0) : strict_fail("InvalidHttpUrl");
+	if (!valid_url(text_of(url)))
+		return strict_fail("InvalidHttpUrl");
+	if (!whole(method) || !whole(url) || !whole(headerLines))
+		return strict_fail("InvalidHttpText");
+	return requested(text_of(method), text_of(url), text_of(body), (size_t)strict_text_size(body), text_of(headerLines),
+		seconds, maximum, isElsewhere != 0);
 }
 
 /* Started requests run on threads of their own (on the web right away, it has no threads), Polled gives "0\n\n" while
@@ -803,6 +832,7 @@ STRICT_EXPORT double Http_Request(double self, double method, double url, double
 static struct
 {
 	char *method, *url, *body, *lines, *text;
+	size_t size;
 	double seconds, maximum, result;
 	uint64_t uses;
 	int state, elsewhere;
@@ -833,7 +863,7 @@ static void worked(size_t slot)
 {
 	free(returned);
 	returned = NULL;
-	double result = requested(requests[slot].method, requests[slot].url, requests[slot].body, requests[slot].lines,
+	double result = requested(requests[slot].method, requests[slot].url, requests[slot].body, requests[slot].size, requests[slot].lines,
 		requests[slot].seconds, requests[slot].maximum, requests[slot].elsewhere);
 	released(slot);
 	locked();
@@ -873,6 +903,8 @@ STRICT_EXPORT double Http_Start(double self, double method, double url, double b
 {
 	if (!valid_url(text_of(url)))
 		return strict_fail("InvalidHttpUrl");
+	if (!whole(method) || !whole(url) || !whole(headerLines))
+		return strict_fail("InvalidHttpText");
 	locked();
 	size_t slot = 0;
 	while (slot < REQUESTS && requests[slot].state)
@@ -884,7 +916,10 @@ STRICT_EXPORT double Http_Start(double self, double method, double url, double b
 		return strict_fail("TooManyHttpRequests");
 	requests[slot].method = strdup(text_of(method));
 	requests[slot].url = strdup(text_of(url));
-	requests[slot].body = strdup(text_of(body));
+	requests[slot].size = (size_t)strict_text_size(body);
+	requests[slot].body = malloc(requests[slot].size + 1);
+	if (requests[slot].body)
+		memcpy(requests[slot].body, text_of(body), requests[slot].size + 1);
 	requests[slot].lines = strdup(text_of(headerLines));
 	requests[slot].seconds = seconds;
 	requests[slot].maximum = maximum;

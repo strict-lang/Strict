@@ -1,0 +1,35 @@
+constant held = "user" + Character(0) + "admin"
+constant local = "http://127.0.0.1:"
+constant headEnd = "\r\n\r\n"
+constant refused = Error("InvalidHttpText")
+Signatures Number
+	Hmac.Sha256("secret", held) is "9eae0784e7ef09be7b267269e867563fc5520c6446fd5a813465b0b06098f871"
+	Hmac.Sha256("se" + Character(0) + "cret", "user") is "09147820b82ab3499ff54b621e619449ceb0ad1b285b452bf2ea41f1e65bb70c"
+	Hmac.Sha256("", Character(0) to Text) is "6620b31f2924b8c01547745f41825d322336f83ebb13d723678789d554d8a3ef"
+	Hmac.Sha256("secret", held.Substring(0, 4)) is "9b46c34925f5b319786d5cede4dc72ed7cb02061e1526303928ceddbd6c2c5ca"
+	0
+Refusals Number slow
+	Http.Fetch("GET" + Character(0), local) is refused
+	Http.Fetch("GET", local + Character(0) + "1/") is refused
+	Http.Fetch("GET", local, "", "A: b" + Character(0) + "c") is refused
+	Http.Start("GET", local + Character(0) + "1/") is refused
+	0
+Carry(body Text) HttpResponse slow
+	BodyChecks.Carry(held).body is held
+	BodyChecks.Carry(Character(0) to Text).body.Bytes is (0)
+	BodyChecks.Carry("").body is ""
+	server = Socket.Local(0)
+	request = Http.Start("POST", local + Socket.Port(server) + "/", body, "", 5)
+	client = Socket.Accept(server)
+	Reply(client, body.Bytes.Length)
+	Socket.Close(client)
+	Socket.Close(server)
+	HttpChecks.Await(request)
+Reply(client Number, bodyLength Number) slow
+	mutable head = ""
+	for as long as head.EndsWith(headEnd) is false
+		head = head + Text.Utf8(Socket.Receive(client, 1))
+	body = bodyLength > 0 then Socket.Receive(client, bodyLength) else List(Number)
+	Socket.Send(client, ("HTTP/1.1 200 OK\r\nContent-Length: " + bodyLength + "\r\nConnection: close" + headEnd).Bytes)
+	if bodyLength > 0
+		Socket.Send(client, body)

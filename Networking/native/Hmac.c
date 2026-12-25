@@ -120,20 +120,18 @@ STRICT_EXPORT double Hmac_Sha256(double self, double secret, double message)
 {
 	const char* key = strict_text(secret);
 	const char* text = strict_text(message);
-	key = key ? key : "";
-	text = text ? text : "";
 	unsigned char block[64] = { 0 }, inner[64], outer[64], innerDigest[32], digest[32];
-	size_t keySize = strlen(key);
+	size_t keySize = (size_t)strict_text_size(secret);
 	if (keySize > 64)
 		digested((const unsigned char*)key, keySize, 0, 0, block);
-	else
+	else if (keySize)
 		memcpy(block, key, keySize);
 	for (int index = 0; index < 64; index++)
 	{
 		inner[index] = block[index] ^ 0x36;
 		outer[index] = block[index] ^ 0x5c;
 	}
-	digested(inner, 64, (const unsigned char*)text, strlen(text), innerDigest);
+	digested(inner, 64, (const unsigned char*)text, (size_t)strict_text_size(message), innerDigest);
 	digested(outer, 64, innerDigest, 32, digest);
 	return hexed(digest);
 }

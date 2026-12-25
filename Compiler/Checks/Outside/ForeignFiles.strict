@@ -1,0 +1,14 @@
+has path Text
+constant held = "ab" + Character(0) + "cd"
+constant scratch = "obj/ForeignFiles.txt"
+Join(lines Texts) Text slow
+	ForeignFiles(scratch).Join((held, "", held)) is held + "\n\n" + held
+	ForeignFiles(scratch).Join(List(Text) + (Character(0) to Text)).Bytes is (0)
+	File(path).Write(lines)
+	stored = File(path).ReadText
+	File(path).Delete
+	stored
+Count(text Text) Number slow
+	ForeignFiles(scratch).Count(held) is 5
+	File(path).InMemory(text)
+	File(path).Length

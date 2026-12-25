@@ -18,6 +18,15 @@ static inline double strict_value(uint64_t bits) { union { double number; uint64
 /* Arguments are borrowed for the call only. */
 static inline const void* strict_address(double value) { return (const void*)(uintptr_t)(strict_bits(value) & 0xFFFFFFFFFFFFull); }
 static inline const char* strict_text(double value) { return (const char*)strict_address(value); }
+/* The bytes of a Text argument, also those behind a zero byte, where strlen ends. */
+static inline uint64_t strict_text_size(double value)
+{
+	const unsigned char* text = (const unsigned char*)strict_address(value);
+	uint64_t size = 0;
+	for (int index = 0; text && index < 8; index++)
+		size |= (uint64_t)text[index - 16] << index * 8;
+	return size;
+}
 /* A Numbers argument is the list Strict holds, read where it is: strict_count numbers, doubles at strict_items or, when
    that is 0, packed at strict_data in strict_format (32 floats, 16 halves, 17 bfloat16, 9 bytes, 33 4 byte lanes);
    strict_number reads each of them. Lists in other formats arrive as doubles. */
@@ -50,6 +59,10 @@ static inline const unsigned char* strict_data(double list)
 }
 /* The caller copies a returned Text or Numbers right away, it only has to live until the call returns. */
 static inline double strict_text_result(const char* text) { return strict_value((uint64_t)(uintptr_t)text); }
+/* A Text result with its size in front, for bytes that can hold a zero byte: strict_text_result ends there. The data ends
+   with a zero byte too, a program built before this result was known reads up to it. */
+typedef struct { uint64_t size; char data[]; } strict_sized_text;
+static inline double strict_sized_result(const strict_sized_text* text) { return strict_value(0x7FFE000000000000ull | (uint64_t)(uintptr_t)text->data); }
 static inline double strict_numbers_result(const strict_numbers* numbers) { return strict_value((uint64_t)(uintptr_t)numbers); }
 /* Numbers stored with fewer bits: count values as 32 bit floats, 16 bit halves or 8 bit quantized (bits is 32, 16 or 8),
    returned with strict_packed_result. A List(Numbers) result is a strict_numbers whose items are Numbers or packed results,

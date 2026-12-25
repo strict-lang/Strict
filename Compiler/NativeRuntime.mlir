@@ -2462,9 +2462,25 @@
     %result = arith.select %isTagged, %canonical, %value : f64
     return %result : f64
   }
+  // a Text result of C: up to its zero byte (strict_text_result) or as many bytes as stand in front (strict_sized_result)
   func.func private @strict_foreign_text(%result: f64) -> f64 {
     %failed = func.call @strict_foreign_failed(%result) : (f64) -> i1
-    cf.cond_br %failed, ^fail, ^copy
+    cf.cond_br %failed, ^fail, ^ask
+  ^ask:
+    %bits = arith.bitcast %result : f64 to i64
+    %shift = arith.constant 48 : i64
+    %top = arith.shrui %bits, %shift : i64
+    %sizedTag = arith.constant 32766 : i64
+    %isSized = arith.cmpi eq, %top, %sizedTag : i64
+    cf.cond_br %isSized, ^sized, ^copy
+  ^sized:
+    %content = func.call @strict_ptr(%result) : (f64) -> !llvm.ptr
+    %bytesSlot = llvm.getelementptr %content[-8] : (!llvm.ptr) -> !llvm.ptr, i8
+    %bytes = llvm.load %bytesSlot : !llvm.ptr -> i64
+    %room = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
+    %moved = llvm.call @memcpy(%room, %content, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %made = func.call @strict_text_made(%room, %bytes) : (!llvm.ptr, i64) -> f64
+    return %made : f64
   ^fail:
     %error = func.call @strict_foreign_error(%result) : (f64) -> f64
     return %error : f64
@@ -3141,7 +3157,8 @@
   }
   llvm.mlir.global internal constant @strict_library_no_failure("\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00") : !llvm.array<17 x i8>
   func.func private @strict_library_textslot(%library: f64, %text: f64) -> f64 {
-    return %text : f64
+    %flat = func.call @strict_text_flat(%text) : (f64) -> f64
+    return %flat : f64
   }
   func.func private @strict_library_numbersslot(%library: f64, %numbers: f64) -> f64 {
     %ready = func.call @strict_list_ready(%numbers) : (f64) -> f64
@@ -23934,8 +23951,7 @@
     %isOverridden = arith.cmpf one, %overriddenText, %zero : f64
     cf.cond_br %isOverridden, ^overridden, ^disk
   ^overridden:
-    %text = func.call @strict_text_ptr(%overriddenText) : (f64) -> !llvm.ptr
-    %textBytes = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
+    %textBytes = func.call @strict_text_size(%overriddenText) : (f64) -> i64
     cf.br ^done(%textBytes : i64)
   ^disk:
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
@@ -25066,8 +25082,8 @@
   ^text:
     %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %line = llvm.load %slot : !llvm.ptr -> f64
-    %content = func.call @strict_text_ptr(%line) : (f64) -> !llvm.ptr
-    %fullLength = llvm.call @strlen(%content) : (!llvm.ptr) -> i64
+    %content = func.call @strict_text_data(%line) : (f64) -> !llvm.ptr
+    %fullLength = func.call @strict_text_size(%line) : (f64) -> i64
     %hasContent = arith.cmpi sgt, %fullLength, %start : i64
     %lastIndex = arith.subi %fullLength, %step : i64
     %lastAt = arith.select %hasContent, %lastIndex, %start : i64
