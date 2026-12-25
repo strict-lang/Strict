@@ -975,6 +975,7 @@
   llvm.mlir.global internal @strict_watch_line(-1 : i32) : i32
   llvm.func @fcntl(i32, i32, ...) -> i32
   llvm.func @pthread_once(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @read(i32, !llvm.ptr, i64) -> i64
   llvm.func @pipe(!llvm.ptr) -> i32
   llvm.func @dup2(i32, i32) -> i32
   llvm.func @dprintf(i32, !llvm.ptr, ...) -> i32
