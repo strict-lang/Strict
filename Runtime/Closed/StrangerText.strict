@@ -2,6 +2,7 @@ has name Text
 has text Text
 constant Longest = 65536
 constant Deepest = 40
+constant Widest = 1000
 constant Bases = ("Any", "Boolean", "Byte", "Character", "Codeable", "Dictionary", "Enum", "Error", "ErrorWithValue", "Generic", "HashCode", "Iterator", "Length", "List", "Method", "Mutable", "Name", "Number", "Parsable", "Range", "Stacktrace", "Text", "Type", "Variable")
 constant Good = StrangerText("Added", "has number\nTwice Number\n\tAdded(2).Twice is 4\n\tnumber * 2")
 constant notUnderstood = "NotUnderstood: line "
@@ -9,6 +10,7 @@ constant ending = ".strict"
 constant MostLetters = 50
 constant Uppers = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 constant Others = "abcdefghijklmnopqrstuvwxyz0123456789"
+constant escape = "\\"
 constant quote = "\""
 constant opened = ("(", "[", "{", "\t")
 constant closed = (")", "]", "}")
@@ -68,27 +70,52 @@ Shape Text
 	Good.Shape is "" and StrangerText("Added", "Go Number slow\n\t1").Shape is notUnderstood + 1
 	constant nested = "((((((((((((((((((((("
 	StrangerText("Added", nested + nested).Shape is "TooDeep: 42"
+	StrangerText("Added", "Go Number\n\t1" + " + 1".Repeat(300)).Shape is "LineTooLong: 2"
 	lines = text.Lines
 	odd = Ascii.Issue(Source, lines)
 	if odd is not ""
 		return odd
-	if Depth(text) > Deepest
-		return "TooDeep: " + Depth(text)
+	wide = Wide(lines)
+	if Depth(text) > Deepest or wide > 0
+		return wide > 0 then "LineTooLong: " + wide else "TooDeep: " + Depth(text)
 	broken = FileCompiler.Unparsable(lines)
 	bodiless = broken < 0 then Bodiless(lines) else List(Number) + broken
 	bodiless.Length > 0 then notUnderstood + (bodiless.First + 1).Floor else ""
+Wide(lines Texts) Number
+	Good.Wide(("a", "b".Repeat(Widest))) is 0 and Good.Wide(("a", "b".Repeat(Widest + 1))) is 2
+	for lines
+		if value.Length > Widest
+			return index + 1
+	0
 Depth(given Text) Number
-	Good.Depth("((a), (b(c)))") is 3 and Good.Depth(")(") is 0 and Good.Depth("\t\t\ta\n\tb") is 3
+	Good.Depth("a = \"))))\" + ((1))") is 2 and Good.Depth("a = \"\\\")\" + (1)") is 1
+	Good.Depth("((a), (b(c)))") is 3 and Good.Depth(")(") is 1 and Good.Depth("\t\t\ta\n\tb") is 3
+	Good.Depth("(\n(\n(\n") is 3
 	mutable depth = 0
+	mutable nested = 0
 	mutable deepest = 0
-	for given
-		depth = Step(depth, value to Text)
-		deepest = deepest.Maximum(depth)
+	for Unquote(given)
+		letter = value to Text
+		depth = Step(depth, letter)
+		nested = letter is in ("\n", "\t") then nested else Step(nested, letter)
+		deepest = deepest.Maximum(depth).Maximum(nested)
 	deepest
+Unquote(given Text) Text
+	Good.Unquote("a(\"b)\")\n\"c") is "a()\n"
+	Good.Unquote("\"a\\\"b\"c") is "c" and Good.Unquote("\"a\nb") is "\nb"
+	mutable isQuoted = false
+	mutable kept = ""
+	for given.Replace(escape + escape, "").Replace(escape + quote, "")
+		letter = value to Text
+		isMark = letter is quote
+		isQuoted = letter is not "\n" and isQuoted is not isMark
+		if isQuoted is false and isMark is false
+			kept = kept + letter
+	kept
 Step(depth Number, letter Text) Number
 	Good.Step(3, "(") is 4 and Good.Step(3, ")") is 2 and Good.Step(3, "a") is 3 and Good.Step(3, "\t") is 4
-	Good.Step(3, "\n") is 0
-	letter is "\n" then 0 else depth + (letter is in opened then 1 else letter is in closed then -1 else 0)
+	Good.Step(3, "\n") is 0 and Good.Step(0, ")") is 0
+	letter is "\n" then 0 else (depth + (letter is in opened then 1 else letter is in closed then -1 else 0)).Maximum(0)
 Bodiless(lines Texts) Numbers
 	Good.Bodiless(("has a Number", "Go Number", "Back Number slow", "\t1")) is (1, 2)
 	Good.Bodiless(("constant A = (", "\t1, 2", ")", "Go Number", "\t1")).Length is 0
