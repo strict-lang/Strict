@@ -5,3 +5,11 @@ Result Numbers
 	for input
 		if value is Number
 			value
+Describe(key Text) Text
+	ListFiltering((2, "hi")).Describe("0") is "3"
+	ListFiltering((2, "hi")).Describe("1") is "hi!"
+	mutable values = Dictionary(Text, Number or Text)
+	for input
+		values(index to Text) = value
+	found = values(key)
+	found is Number then (found + 1) to Text else found + "!"
