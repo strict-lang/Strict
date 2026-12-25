@@ -85,11 +85,11 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
 Compare(entry InstructionEntry, element Text) Text
 	NativeCalls(Texts, 2).Compare(Search, "Number") is "Number"
+	NativeCalls(Texts, 2).Compare(Search, "List(Text)") is "Number or List(Text)"
 	arguments = PayloadDecoder(entry).Arguments
 	if arguments.Length is not 1
 		return element
-	given = Layout(function).Represent(KindFacts(function).KindOf(position, arguments.First))
-	Equality(function, position).IsChoice(given) then given else element
+	NumberFormats.Choose(Layout(function).Represent(KindFacts(function).KindOf(position, arguments.First)), element)
 IsSingleRounded(entry InstructionEntry) Boolean
 	NativeCalls(Texts, 2).IsSingleRounded(Search) is false
 	arguments = PayloadDecoder(entry).Arguments

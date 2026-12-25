@@ -105,8 +105,8 @@ ComparedKind(entry InstructionEntry, isText Boolean) Text
 	isRightError = right is in ErrorKinds
 	if isLeftError and isRightError
 		return TypeName.Error
-	choice = left.IndexOf(orText) > 0 then left else right
-	packed = left is in Packed or choice is left then left else right
+	choice = NumberFormats.Choose(left, right)
+	packed = left is in Packed then left else choice
 	isWhole = packed is in Packed or choice.IndexOf(orText) > 0
 	plain = isWhole then packed else isText then TypeName.Text else (isLeftError then right else left)
 	isLeftError or isRightError then errorText + plain else plain
