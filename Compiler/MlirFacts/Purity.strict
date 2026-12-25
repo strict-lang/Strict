@@ -158,7 +158,7 @@ IsLocal(entry InstructionEntry) Boolean
 	if entry.kind is not in (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
 		return true
 	name = entry.texts.Last.Split("(").First
-	if name is allowed
+	if allowed is not "" and name is in allowed.Split(",")
 		return true
 	end = function.method.LoopEndOf(position)
 	for function.method.instructions
@@ -175,7 +175,8 @@ IsWritable(name Text) Boolean
 	Doubling.IsLocal(InstructionEntry.Return(0))
 	Clamping.IsLocal(MethodCodegen.StoreConstant(InstructionEntry.Print("conditional0"), forResult)) is false
 	Doubling.IsIntrinsic(Doubling.function, 4) is false
-	isOwn = name is forResult or name is allowed
+	Purity(Doubling.function, 2, true, "sum,sq").IsWritable("sq")
+	isOwn = name is forResult or allowed is not "" and name is in allowed.Split(",")
 	isOwn or IsLocal(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, name))
 IsPureCall(inspected EmitFunction, at Number, depth Number) Boolean
 	Doubling.IsPureCall(Doubling.function, 4, 0)

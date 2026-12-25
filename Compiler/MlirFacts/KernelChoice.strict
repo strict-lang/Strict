@@ -25,6 +25,33 @@ constant mutatedLoop = EmitFunction(
 		instructions = StepFacts.ValueLoop + InstructionEntry.Set(List(Text), (1, 7)) + StepFacts.WrittenLoopEnd
 	)
 )
+constant dualInit = (
+	InstructionEntry.LoadNumber(0, 0),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "sum"),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "total")
+)
+constant dualStep = (
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "sum"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "total"),
+	InstructionEntry.Binary(InstructionType.Add, (5, 2, 6)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "total")
+)
+constant dualEnd = (
+	InstructionEntry.Jump(InstructionType.LoopEnd, 9),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "sum"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "total"),
+	InstructionEntry.Binary(InstructionType.Add, (7, 8, 9)),
+	InstructionEntry.Return(9)
+)
+constant DualSumming = EmitFunction(
+	LoopSamples.Summing,
+	method = MethodEntry(
+		"Dual",
+		List(MemberEntry) + StepFacts.Items,
+		"Strict/Number",
+		dualInit + LoopSamples.NumbersLoop + LoopSamples.ElementRead + LoopSamples.SumAdded + dualStep + dualEnd
+	)
+)
 IsFiltering Boolean
 	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFiltering
 	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFiltering
@@ -74,15 +101,24 @@ HasReturn Boolean
 		if function.method.instructions(value).kind is InstructionType.Return
 			return true
 	false
+ReductionNames Texts
+	KernelChoice(SingleEmit.Summing.function, 2).ReductionNames is List(Text) + "sum"
+	KernelChoice(DualSumming, 4).ReductionNames is ("sum", "total")
+	KernelChoice(DualSumming, 4).IsParallel
+	KernelChoice(StepFacts.Doubling, 2).ReductionNames.Length is 0
+	carried = StepEntry(function, position).Carried
+	if StepEntry(function, position).IsCollecting or carried.Length is 0 or carried.Length > 4
+		return List(Text)
+	for carried
+		isValue = KindFacts(function).VariableKind(position, value) is in valueKinds
+		if isValue is false or value is in ("value", "index", forResult) or ReductionOp(value) is ""
+			return List(Text)
+	carried
 ReductionName Text
 	KernelChoice(SingleEmit.Summing.function, 2).ReductionName is "sum"
+	KernelChoice(DualSumming, 4).ReductionName is "sum,total"
 	KernelChoice(StepFacts.Doubling, 2).ReductionName is ""
-	carried = StepEntry(function, position).Carried
-	if StepEntry(function, position).IsCollecting or carried.Length is not 1
-		return ""
-	name = carried.First
-	isValue = KindFacts(function).VariableKind(position, name) is in valueKinds
-	isValue and name is not in ("value", "index", forResult) and ReductionOp(name) is not "" then name else ""
+	Text.Combine(ReductionNames, ",")
 ReductionOp(name Text) Text
 	KernelChoice(SingleEmit.Summing.function, 2).ReductionOp("sum") is "add"
 	KernelChoice(StepFacts.Doubling, 2).ReductionOp(forResult) is ""

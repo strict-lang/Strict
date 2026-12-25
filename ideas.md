@@ -54,4 +54,6 @@ Wishes from the Luke robot arm, the most useful first. Its planner already runs 
 - Qwen3.5-9B: fuse about 760 small kernels a token (1 of 6.9 ms), tree drafts.
 - Ternary Bonsai 27B: 5 to 8 tokens in one kernel for `LookupDecoding`, fewer small kernels (3.2 of 11 ms a token), fewer new CUDA graphs with 10 GB (22 to 24 instead of 12 to 14 ms), CPU loops that unpack 3 bit rows.
 - Qwen3.8-Flash-Next: draft acceptance on longer answers (12 of 24, llama.cpp reports 89 %), cheaper 3 token `Steps`, the QSA indexer past 2051 tokens.
+- Match the remaining nine neural kernels in `TensorEmission` by loop and operator shape instead of method name, so external neural packages get the same GPU and SIMD kernels as `NeuralNetworks`. First step: extract structural matchers beside `MatrixExpr` for `Softmax`, `RmsNorm` and `RopeRotated` with leading refusal tests for mismatched bounds or side effects.
+- Match `TokenRows`, `GatedRows` and `BiasedDot` by their expression DAG rather than fixed register order, so reordered operands, hoisted constants or inlined helpers still fuse into one device launch. First step: normalize associative sum and product trees over row loads into a canonical term list before `KernelShape` checks them.
 - Later: Qwen3-Coder-Next 80B-A3B, Qwen3-Coder-30B with all experts, image blur on the GPU, Apple Silicon, AMD GPUs.

@@ -27,7 +27,7 @@ Join(released Text) Texts
 Fill(reduce ParallelReduce, released Text, filler Texts) Texts
 	ParallelEarly(Doubling, 2).Fill(ParallelReduce(Doubling, 2), "rel", List(Text)).Last is "rel"
 	isCollect = StepEntry(function, position).IsCollecting
-	filled = (reduce.IsActive then reduce.Merge else isCollect then filler else List(Text)) + released
+	filled = (reduce.IsActive then reduce.Merge(released) else isCollect then filler else List(Text)) + released
 	loaded = (List(Text) + function.Load(Temp("pl"), forResultVariable)) + filled
 	reduce.IsActive or isCollect is false then filled else loaded
 Start(items Text) Texts

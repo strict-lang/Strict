@@ -153,7 +153,8 @@ Child Texts
 	wired.Child.Last is "  }"
 	header = "  func.func private @" + function.Symbol + loopText + position + Signature
 	count = function.Parameters.Length
-	allocated = function.body.Allocate(function)
+	nan = ParallelReduce(function, position).HasMinMax then List(Text) + ParallelReduce.RnanSlot else List(Text)
+	allocated = function.body.Allocate(function) + nan
 	List(Text) + header + Restore(0, count) + allocated + Restore(count, Snapshot.Length) + Iterated + "  }"
 Restore(first Number, limit Number) Texts
 	Doubling.Restore(0, 1).Last is "    %p0 = llvm.load %t2qa0 : !llvm.ptr -> f64"
@@ -206,6 +207,7 @@ Body Texts
 	given = GivenSlot(function, position)
 	early = ParallelEarly(function, position)
 	mutable lines = given.Member is "" then List(Text) else given.Holing
+	reduce = ParallelReduce(function, position)
 	hidden = SerialCall(function, position).Hidden
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if value is not in hidden
@@ -213,7 +215,7 @@ Body Texts
 			isCollect = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
 			raw = entry.kind is InstructionType.Return then early.Return(value) else function.body.Emit(function, value)
 			plain = entry.kind is InstructionType.LoopBegin then early.Forward(raw, value) else raw
-			emitted = isCollect then Collect(value) else plain
+			emitted = isCollect then Collect(value) else plain + reduce.GuardStore(value)
 			lines = lines + function.Label(value) + emitted
 	end = function.method.LoopEndOf(position)
 	end < function.method.instructions.Length then lines + function.Label(end) else lines
