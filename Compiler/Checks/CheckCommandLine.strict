@@ -144,7 +144,7 @@ SeedMiniRepo(repo Text) slow
 		ignore(PartCache.IsCopied(value, repo + "/" + value.Replace("\\", "/").Replace("./", "")))
 	ignore(PartCache.IsCopied("Networking/native/Socket.c", repo + "/Networking/native/Socket.c"))
 	ignore(Release(repo).IsPlaced(CheckTests.Tool, Place(repo, CheckTests.Tool)))
-	ignore(PulledProject(repo).Lend(repo))
+	ignore(MacOSTools.Lend(repo))
 	File(repo + "/Compiler/Strict.strict").Write(miniStrict)
 	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
 	for Range(0, 9)
