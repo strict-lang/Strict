@@ -880,7 +880,7 @@
     %two = arith.constant 2 : i64
     %slashCharacter = arith.constant 47 : i8
     %terminator = arith.constant 0 : i8
-    %file = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %file = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %fileSize = llvm.call @strlen(%file) : (!llvm.ptr) -> i64
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1185,7 +1185,7 @@
   }
   // children started afterwards inherit it, an empty value removes the variable
   func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
-    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
     %first = llvm.load %setting : !llvm.ptr -> i8
     %end = arith.constant 0 : i8

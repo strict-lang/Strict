@@ -340,7 +340,7 @@
     return %present : i1
   }
   func.func private @strict_directory_exists(%self: f64, %path: f64) -> f64 {
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %directory = llvm.call @opendir(%name) : (!llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %exists = llvm.icmp "ne" %directory, %null : !llvm.ptr
@@ -404,7 +404,7 @@
   }
   llvm.func @chdir(!llvm.ptr) -> i32
   func.func private @strict_directory_change(%self: f64, %path: f64) -> f64 {
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %changed = llvm.call @chdir(%name) : (!llvm.ptr) -> i32
     %zero = arith.constant 0 : i32
     %isChanged = arith.cmpi eq, %changed, %zero : i32
@@ -466,7 +466,7 @@
     %isEmpty = arith.cmpf oeq, %patternLength, %zero : f64
     %chosen = arith.select %isEmpty, %any, %safePattern : f64
     %patternText = func.call @strict_text_ptr(%chosen) : (f64) -> !llvm.ptr
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %created = func.call @strict_list_new(%four, %zero) : (f64, f64) -> f64
     %directory = llvm.call @opendir(%name) : (!llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
@@ -543,7 +543,7 @@
     %zero = arith.constant 0.0 : f64
     %four = arith.constant 4.0 : f64
     %slotSize = arith.constant 8 : i32
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %created = func.call @strict_list_new(%four, %zero) : (f64, f64) -> f64
     %directory = llvm.call @opendir(%name) : (!llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
@@ -694,8 +694,8 @@
   }
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
-    %newName = func.call @strict_text_ptr(%newPath) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
+    %newName = func.call @strict_name_whole(%newPath) : (f64) -> !llvm.ptr
     %renamed = llvm.call @rename(%name, %newName) : (!llvm.ptr, !llvm.ptr) -> i32
     %done = arith.constant 0 : i32
     %isMoved = arith.cmpi eq, %renamed, %done : i32
@@ -734,7 +734,7 @@
   ^disk:
     %size = arith.constant 256 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %status = llvm.call @stat(%name, %buffer) : (!llvm.ptr, !llvm.ptr) -> i32
     %none = arith.constant 0 : i32
     %failed = arith.cmpi ne, %status, %none : i32
@@ -799,7 +799,7 @@
   }
   // children started afterwards inherit it, an empty value removes the variable
   func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
-    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
     %first = llvm.load %setting : !llvm.ptr -> i8
     %end = arith.constant 0 : i8

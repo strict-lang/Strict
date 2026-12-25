@@ -1619,7 +1619,7 @@
     %listed = llvm.call @getenv(%variable) : (!llvm.ptr) -> !llvm.ptr
     %extensionLengths = llvm.mlir.addressof @strict_exe_extension : !llvm.ptr
     %extension = llvm.getelementptr %extensionLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %file = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %file = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %slash = arith.constant 47 : i32
     %backslash = arith.constant 92 : i32
@@ -2082,7 +2082,7 @@
   }
   // children started afterwards inherit it, an empty value removes the variable (_putenv_s also updates getenv)
   func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
-    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
     %changed = llvm.call @_putenv_s(%key, %setting) : (!llvm.ptr, !llvm.ptr) -> i32
     %none = arith.constant 0.0 : f64

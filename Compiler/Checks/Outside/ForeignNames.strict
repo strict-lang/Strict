@@ -1,0 +1,45 @@
+constant Folder = "obj/ForeignNames"
+constant Kept = "kept.txt"
+constant Hidden = Character(0) + ".png"
+constant Secret = "secret"
+constant version = "--version"
+Read(name Text) Text slow
+	ForeignNames.Read(Kept) is Secret
+	ForeignNames.Read(Kept + Hidden) is Error and ForeignNames.Read("missing.txt") is Error
+	Prepare
+	File(Folder + "/" + name).ReadText
+HasKept(name Text) Boolean slow
+	ForeignNames.HasKept(Kept + Hidden)
+	ForeignNames.HasKept(Kept) is false
+	Prepare
+	file = File(Folder + "/" + name)
+	if file.Exists
+		file.Delete
+	File(Folder + "/" + Kept).Exists
+HasCreated(name Text) Boolean slow
+	ForeignNames.HasCreated("made" + Hidden) is false
+	ForeignNames.HasCreated("made")
+	Prepare
+	File(Folder + "/" + name).Write(Secret) is not Error and File(Folder + "/made").Exists
+IsFolder(name Text) Boolean slow
+	ForeignNames.IsFolder("." + Hidden) is false
+	ForeignNames.IsFolder(".")
+	Prepare
+	Directory.Exists(Folder + "/" + name)
+IsKnown(variable Text) Boolean slow
+	ForeignNames.IsKnown("PATH")
+	ForeignNames.IsKnown("PATH" + Hidden) is false
+	Process.Variable(variable) is not ""
+Run(tool Text) Number slow
+	ForeignNames.Run(ForeignArguments.Strict + Hidden) is not 0
+	Process.Find(ForeignArguments.Strict + Hidden).IsAvailable is false
+	ForeignNames.Run(ForeignArguments.Strict) is 0
+	Process.RunTool(tool, version).exitCode
+Launch(program Text) Number slow
+	ForeignNames.Launch(ForeignArguments.Strict + Hidden) is Error
+	Process(program).Launch(version)
+Prepare slow
+	ForeignNames.Prepare is not Error
+	Directory.Delete(Folder)
+	Directory.Create(Folder)
+	File(Folder + "/" + Kept).Write(Secret)

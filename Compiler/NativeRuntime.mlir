@@ -18131,7 +18131,7 @@
     cf.cond_br %isThere, ^done(%none : f64), ^parent
   ^parent:
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
-    %fullName = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
+    %fullName = func.call @strict_name_whole(%full) : (f64) -> !llvm.ptr
     %length = func.call @strict_parent_length(%fullName) : (!llvm.ptr) -> i64
     %hasParent = arith.cmpi sgt, %length, %nothing : i64
     cf.cond_br %hasParent, ^parentCheck, ^failed
@@ -20573,7 +20573,7 @@
   llvm.mlir.global internal constant @strict_variable_unset("\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00") : !llvm.array<17 x i8>
   // the value of the environment variable name, "" when it is not set
   func.func private @strict_process_variable(%self: f64, %name: f64) -> f64 {
-    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %result = func.call @strict_environment(%key) : (!llvm.ptr) -> f64
     return %result : f64
   }
@@ -25168,7 +25168,7 @@
     %zero = arith.constant 0.0 : f64
     %nothing = arith.constant 0 : i64
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
-    %name = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%full) : (f64) -> !llvm.ptr
     %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
@@ -25252,7 +25252,7 @@
     %pointer = func.call @strict_text_ptr(%ended) : (f64) -> !llvm.ptr
     %bytes = func.call @strict_text_bytes(%pointer) : (!llvm.ptr) -> i64
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
-    %name = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%full) : (f64) -> !llvm.ptr
     %first = func.call @strict_file_appended(%name, %pointer, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %isUnopened = arith.cmpi eq, %first, %unopened : i32
     cf.cond_br %isUnopened, ^folders, ^judge(%first : i32)
