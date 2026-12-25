@@ -51,11 +51,30 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
-	mixed = Mix(node, type, scope, current) + Nest(node, scope, current)
+	mixed = Mix(node, type, scope, current) + Nest(node, scope, current) + Construct(node, scope, current)
 	if mixed is not ""
 		return mixed
 	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
+Construct(node Node, scope Scope, current Scope) Text
+	Typed.Issue(Read("List(size)"), Rows, Named) is "ListNeedsElementType: List(size) got a value, write (size)"
+	Typed.Construct(Read("List(size, 5)"), Rows, Named).EndsWith("write (size, 5)")
+	Typed.Construct(Read("List(\"a\")"), Rows, Named).EndsWith("write (\"a\")")
+	Typed.Construct(Read("List(size)"), Rows, Scope("List", "Text")) is ""
+	Typed.Construct(Read("List(Number)"), Rows, Named) is ""
+	Typed.Construct(Read("List(Number)"), Scope("Number", "Text"), Named) is ""
+	Typed.Construct(Read("List(outer.Number)"), Rows, Named) is ""
+	Typed.Construct(Read("List(Mutable(Number))"), Rows, Named) is ""
+	Typed.Construct(Read("List(Number or Text)"), Rows, Named) is ""
+	isList = node.Kind is NodeKind.Call and node.text is TypeName.List and node.children.Length > 0
+	if isList is false or current.TypeOf(TypeName.List) is not ""
+		return ""
+	element = node.children.First
+	isNamed = element.Kind is in (NodeKind.Member, NodeKind.Identifier) and inference.types.IsKnown(element.text)
+	isSpelled = isNamed or element.text is in (TypeName.Mutable, Keyword.Or)
+	if isSpelled or element.Kind is NodeKind.Type or Instantiation(inference.types).IsTypeName(element, scope)
+		return ""
+	"ListNeedsElementType: " + node + " got a value, write " + Node(NodeKind.List, "", node.children)
 Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(17), Named, NumberMethods).EndsWith(": pair(1) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Named, NumberMethods).StartsWith("ListMustHaveOneType: pair.First reads a ")
