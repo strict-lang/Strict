@@ -80,13 +80,30 @@ Matches(lines Texts) Boolean
 	NativeCache(build, ("A.strict", "C:/s")).Matches(("C:/s/strict.exe", "1")) is false
 	for Range(0, lines.Length / 2)
 		position = value * 2
-		if Value(lines(position)) is not lines(position + 1)
+		path = lines(position)
+		if IsSame(path, lines(position + 1), Value(path)) is false
 			return false
 	true
+IsSame(path Text, stored Text, current Text) Boolean
+	NativeCache(build, ("A.strict", ".")).IsSame("A.c", "10:abc", "11:abc") is false
+	NativeCache(build, ("A.strict", ".")).IsSame("A.strict", "10:abc", "10:abc")
+	if current is stored
+		return true
+	if path.EndsWith(strictFiles.Substring(1)) is false
+		return false
+	sAt = stored.IndexOf(":")
+	cAt = current.IndexOf(":")
+	sameDigest = sAt > 0 and cAt > 0 and stored.Length > sAt + 1 and stored.Substring(sAt) is current.Substring(cAt)
+	sameDigest and (FileCompiler.Problems(List(Text) + path) - "").Length is 0
 Save(inputs Texts)
 	if IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is "" and Matches(inputs)
 		before = Process.Elapsed
-		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
+		text = Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n")
+		temporary = CacheFile + "." + 1000000000.Random.Floor + ".tmp"
+		File(temporary).Write(text)
+		if Text.Combine(File(temporary).ReadLines, "\n") is text
+			ignore(File(temporary).Rename(CacheFile))
+		File(temporary).Delete
 		Phases.Report("Build stamp write", before)
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache(test, ("Math", ".", "native")).Inputs(List(Text))
@@ -190,9 +207,3 @@ FindReleases(parent Text) Texts
 			files = files + (value + "/" + name)
 	linux = parent + "/Release/Linux/" + name.Replace(".exe", "")
 	File(linux).Exists then files + linux else files
-Write(text Text)
-	temporary = CacheFile + "." + 1000000000.Random.Floor + ".tmp"
-	File(temporary).Write(text)
-	if Text.Combine(File(temporary).ReadLines, "\n") is text
-		ignore(File(temporary).Rename(CacheFile))
-	File(temporary).Delete

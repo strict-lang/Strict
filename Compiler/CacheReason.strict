@@ -72,13 +72,23 @@ IsWebPrepared Boolean
 	) is not Error and File(sampleWebCache.Output).Write("html") is not Error and sampleWebCache.Save(
 		sampleWebCache.Snapshot(sampleWebCache.Inputs(List(Text) + samplePath).Unique)
 	) is not Error
-Mismatch(lines Texts) Text
+Mismatch(lines Texts) Text native
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		sampleContent + "\n\n"
+	) is not Error and sampleCache.IsCurrent
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		"Run Number\n\n\t1"
+	) is not Error and sampleCache.IsCurrent is false
+	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
+		sampleContent + "\n\t"
+	) is not Error and sampleCache.IsCurrent is false
 	mutable first = ""
 	mutable count = 0
 	for Range(0, lines.Length / 2)
 		position = value * 2
-		if cache.Value(lines(position)) is not lines(position + 1)
-			first = first is "" then lines(position) else first
+		path = lines(position)
+		if cache.IsSame(path, lines(position + 1), cache.Value(path)) is false
+			first = first is "" then path else first
 			count = count + 1
 	count is 0 then "" else (
 		count is 1 then changedPrefix + first else changedPrefix + first + " (+" + (count - 1) + " more)"
@@ -249,6 +259,8 @@ FileTextStamp(path Text) Text
 	if file.Exists is false
 		return "0"
 	dot = path.LastIndexOf(".")
+	if dot >= 0 and path.Substring(dot) is textExtensions.First
+		return file.ReadText.Length + ":" + BinarySources.Digest(path)
 	if dot >= 0 and path.Substring(dot) is in textExtensions
 		return LinkStamp.Digest(file.ReadText)
 	if Path(path).FileName.RemoveExtension.text is "strict"
