@@ -2,6 +2,7 @@ has logger
 constant seconds = 120
 constant previous = ".previous"
 constant place = "/Shipped"
+constant changing = "/Changing"
 constant shipped = "/Release/MacOS/Shipped.app/Contents/MacOS/Shipped"
 constant library = "/Release/Android/jniLibs/arm64-v8a/libmain.so"
 constant texts = ("first program", "second program")
@@ -14,9 +15,9 @@ constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant isMac = Platform.Current is Platform.MacOS
 Run Number
 	folder = Directory.Temporary + "/Shipped_" + Process.Id
-	Directory.Create(folder)
+	Directory.Create(folder + changing)
 	started = BuildEmpty(folder)
-	problem = started is not "" then started else isMac then Verify(folder, 0) else Serve(folder)
+	problem = started is not "" then started else isMac then Verify(folder + changing, 0) else Serve(folder + changing)
 	ignore(Directory.Delete(folder))
 	if problem is not ""
 		return Error(problem)
