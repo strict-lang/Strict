@@ -10,7 +10,7 @@ Quick overview: [README.md](README.md) | Developer guide: [Development.md](Devel
 - A conditional as one of several arguments needs brackets: `Text(value, (isShort then 2 else 4))`.
 - The condition of `if`, `else if`, `then` and `for as long as` is a Boolean, `strict check` refuses any other type (`ConditionMustBeBoolean`): write `if number % 2 is not 0`, not `if number % 2`.
 - Constraints follow `with`: `has Width Number with value > 0`, `Run(frames = 0 with value >= 0)`. A value that does not fit is `Error("ConstraintNotMet: ...")`, an Error that a `from` returns stays that Error.
-- A decimal is a Number with a step: `has price Number with Step 0.01` rounds every value going into it (half to even), plain Number arithmetic stays binary. Only a Number has a step (`StepMustBeOnNumber`).
+- A decimal is a Number with a step: `has price Number with Step 0.01` rounds every value going into it (half to even), plain Number arithmetic stays binary. Only a Number has a step (`StepMustBeOnNumber`). A value out of decimal range produces `Error("DecimalOverflow")` on the call just like a `with` constraint: `Price(1e15) is Error`.
 - Sums in a `for` may be added in any order (vectorized, parallel), compare sums of fractions with `IsNearlyEqual`.
 - `(x)` is a list with one element, brackets around operators only group: `(5 + 3) * 2 is 16`.
 - `and`, `or` and `xor` of Numbers are bitwise: `12 and 10 is 8`.

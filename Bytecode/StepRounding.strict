@@ -21,6 +21,7 @@ constant Hi = ValueCodegen.Hi
 constant NewGreeter = ValueCodegen.NewGreeter
 constant stepped = "Stepped"
 constant stepText = " step"
+constant ResultPrefix = "stepResult"
 Round(node Node, block CodeBlock) Node
 	Plain.Round(Price, CodeBlock.Empty) is Price
 	Plain.Round(Plain.Wrap(Price, "0.01"), CodeBlock.Empty) to Text is "price.Stepped(0.01)"
@@ -151,3 +152,39 @@ Finest(first Text, second Text) Text
 	if first is "" or second is ""
 		return first is "" then second else first
 	first to Number < second to Number then first else second
+HasStepped(call Node, owner Text, start Number) Boolean
+	Plain.HasStepped(Node(NodeKind.Call, "Greet"), "Greeter", 0) is false
+	Stepping.HasStepped(Node(NodeKind.Call, "Greeter", (Hi, Plain.Wrap(One, "0.01"))), "Greeter", 0)
+	for Range(start, call.children.Length)
+		if StepFor(call, owner, value - start, call.children(value)) is not ""
+			return true
+	false
+StepFor(call Node, owner Text, position Number, argument Node) Text
+	Plain.StepFor(Node(NodeKind.Call, "Greet"), "Greeter", 0, One) is ""
+	Stepping.StepFor(Node(NodeKind.Call, "Greeter"), "Greeter", 1, Plain.Wrap(One, "0.01")) is "0.01"
+	if (argument.Kind is NodeKind.MethodCall and argument.text is stepped and argument.children.Length > 1) is false
+		return ""
+	hasType = call.children.Length > 0 and call.children(0).Kind is NodeKind.Type
+	isCreating = (call.Kind is NodeKind.Call or hasType) and values.inference.types.IsKnown(call.text)
+	names = isCreating then values.inference.types.MembersOf(owner).names else Parameters(owner, call.text)
+	if position < 0 or position >= names.Length
+		return ""
+	key = (isCreating then names(position) else call.text + " " + names(position)) + stepText
+	values.inference.types.ParameterScope(owner).TypeOf(key)
+StepArgument(node Node, endId Number, block CodeBlock) CodeBlock
+	Stepping.StepArgument(
+		Plain.Wrap(One, "0.01"), 1, CodeBlock.Empty
+	).instructions.Last.texts is List(Text) + (ResultPrefix + 1)
+	inner = values.Expression(ConversionCodegen(values).Convert(node.children(0), TypeName.Number, block), block)
+	inputName = "stepInput" + inner.nextId
+	declared = inner.Stored(inputName).WithNextId.Declare(inputName, TypeName.Number)
+	rest = node.children.Slice(1, node.children.Length - 1)
+	call = Node(node.Kind, node.text, (Node(NodeKind.Identifier, inputName)) + rest, node.line)
+	steppedNode = ErrorCodegen(values).Handle(call, declared)
+	jump = ByteEncoder.Empty.SevenBit(endId).bytes
+	checked = steppedNode.Add(
+		InstructionEntry(
+			InstructionType.CheckError, List(Text) + (ResultPrefix + endId), List(Number) + steppedNode.Result + jump
+		)
+	)
+	CodeBlock(checked.instructions, checked.register, checked.nextId, block.scope)

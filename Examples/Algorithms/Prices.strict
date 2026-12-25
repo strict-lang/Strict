@@ -11,3 +11,8 @@ Discount(amount Number with Step 0.01 Floor) Number with Step 0.01
 	Prices(0.1, 1).Discount(0.015) is 0.09
 	Prices(1, 1).Discount(0.019) is 0.99
 	price - amount
+Describe(amount Number) Text
+	Prices.Describe(1) is "1"
+	Prices.Describe(1e15) is "DecimalOverflow"
+	created = Prices(amount, 1)
+	created is Error then created.Name else created.price to Text

@@ -229,18 +229,27 @@ IsTypeName(node Node, block CodeBlock) Boolean
 	node.Kind is NodeKind.Identifier and isFree and inference.types.IsKnown(node.text)
 Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 	Plain.Invoke(Node(NodeKind.Call, "Greet"), CodeBlock.Empty, -1, "Text").instructions(0).texts.Last is "Strict/Text"
+	StepRounding.Stepping.values.Invoke(
+		Node(NodeKind.Call, "Greet", StepRounding.Plain.Wrap(One, "0.01")), CodeBlock.Empty, -1, TypeName.Text
+	).instructions.Last.kind is InstructionType.LoadVariableToRegister
 	owner = Owner(node, block)
 	filled = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
 	signature = Specialization(value).Sign(filled, owner, returnType, block)
 	call = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
 	types = ConversionCodegen(value).ArgumentTypes(filled, owner, block)
 	parameters = Specialization(value).Parameters(filled, owner, types)
-	mutable result = block
+	hasStep = returnType is not TypeName.None and StepRounding(value).HasStepped(call, owner, ArgumentStart(node))
+	mutable result = hasStep then block.WithNextId else block
 	mutable arguments = List(Mutable(Number))
 	for Range(ArgumentStart(node), call.children.Length)
-		result = Elements.Argument(call.children(value), value - ArgumentStart(node), parameters, result)
+		position = value - ArgumentStart(node)
+		stepped = hasStep and StepRounding(outer).StepFor(call, owner, position, call.children(value)) is not ""
+		result = stepped then StepRounding(outer).StepArgument(
+			call.children(value), block.nextId, result
+		) else Elements.Argument(call.children(value), position, parameters, result)
 		arguments.Add(result.Result)
-	result.Load(InstructionEntry.Invoke(result.register, signature, arguments, instance))
+	invoked = result.Load(InstructionEntry.Invoke(result.register, signature, arguments, instance))
+	hasStep then invoked.Joined(StepRounding.ResultPrefix + block.nextId, block.nextId) else invoked
 ArgumentStart(node Node) Number
 	Plain.Owner(Node(NodeKind.Call, "B"), CodeBlock.Empty) is "B"
 	Plain.Owner(Node(NodeKind.Call, "Missing"), CodeBlock.Empty) is "Greeter"
