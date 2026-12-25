@@ -110,7 +110,8 @@ FailChanged(gate Answer, tested Answer) Answer slow
 	for targets
 		names.Add(TypeEntry.ShortName(value.Name))
 	for depRounds
-		names.Add(TypeEntry.ShortName(value.entries.First.Name))
+		if value.entries.Length > 0
+			names.Add(TypeEntry.ShortName(value.entries.First.Name))
 	Answer(
 		tested.code,
 		gate.known,
@@ -152,6 +153,9 @@ TestRounds(running Execute) Answer slow
 	Answer(total, running.known, constants = running.cached, trial = running.trial)
 RunRound(running Execute, linked LinkRound) Answer slow
 	ParallelTests(Logger).RunRound(Execute, LinkRound.Greeting).code is 0
+	ParallelTests(Logger).RunRound(Execute, FileCompiler.Unlinked).code is 1
+	if linked.entries.Length is 0
+		return Answer(1, running.known, constants = running.cached, trial = running.trial)
 	located = Locate(linked)
 	got = running.TestTypes(linked.entries, located, true)
 	if got.code > 0

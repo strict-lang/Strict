@@ -3,19 +3,44 @@ constant usedFile = "./obj/output/RoundOrderBase.strict"
 constant userFile = "./obj/output/RoundOrderUser.strict"
 constant dirOk = Directory.Create("obj/output") is not Error
 constant filesOk = dirOk and File(usedFile).Write("Go Number\n\t2") is not Error
+constant brokenFile = "./obj/output/RoundOrderBroken.strict"
+constant isBrokenWritten = File(brokenFile).Write("Go(number, added Number) Number\n\tRoundOrderBroken.Go(1) is 1\n\tnumber + added") is not Error
+constant brokenFiles = isBrokenWritten then SourceFiles(".").Of(brokenFile) else List(Text)
+constant brokenHost = MethodGroups.Prepare(FileCompiler(true, isSaving = false, isChecked = true), brokenFiles, ".", InferenceDisk(".").Load(brokenFiles))
+constant greeter = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/HelloLogger")
 constant ready = filesOk and File(userFile).Write("Run Number\n\tRoundOrderBase.Go") is not Error
 Collect(files Texts, gate Answer, compiler FileCompiler) List(LinkRound)
 	RoundOrder.Collect(List(Text), Answer.Empty, FileCompiler).Length is 0
+	RoundOrder.Collect(
+		List(Text) + brokenFile, Answer(Answer.Empty, files = brokenFiles), brokenHost
+	).First.entries.Length is 0
 	mutable rounds = List(Mutable(LinkRound))
 	mutable current = compiler
 	for Sort(files)
-		linked = current.Build(value, root, gate.files, compiler.Inferred, true, current.Known, gate.stamps)
+		host = FileCompiler(current, isChecked = IsLinked(value, gate.Types))
+		linked = host.Build(value, root, gate.files, compiler.Inferred, true, current.Known, gate.stamps)
 		current = linked.entries.Length > 0 then MethodGroups.Advance(current, linked) else current
-		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) is 0
-			VerdictLog.Of(value).ClearFailed
-		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) > 0
+		if IsDue(value, linked)
 			rounds.Add(linked)
 	rounds
+IsLinked(path Text, types List(TypeEntry)) Boolean
+	RoundOrder.IsLinked("./HelloLogger.strict", List(TypeEntry) + greeter)
+	RoundOrder.IsLinked("./HelloLogger.strict", List(TypeEntry)) is false
+	name = FileCompiler.FullName(path, root)
+	for types
+		if value.Name is name
+			return true
+	false
+IsDue(path Text, linked LinkRound) Boolean
+	ready and RoundOrder.IsDue(userFile, LinkRound.Greeting) is false and VerdictLog.Of(userFile).IsFailed is false
+	RoundOrder.IsDue(userFile, FileCompiler.Unlinked) and VerdictLog.Of(userFile).IsFailed
+	if linked.entries.Length is 0
+		VerdictLog.Of(path).MarkFailed
+		return true
+	hasTests = SlowTests.Count(linked.entries.First) > 0
+	if hasTests is false
+		VerdictLog.Of(path).ClearFailed
+	hasTests
 Sort(files Texts) Texts
 	ready and RoundOrder.Sort((userFile, usedFile)).First is usedFile
 	if files.Length < 2
