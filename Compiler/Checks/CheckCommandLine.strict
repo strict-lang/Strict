@@ -1,5 +1,5 @@
 has logger
-constant NativeOnly = ("IsVm Boolean", "\tNativeOnly.IsVm", "\tProcess.Current.executable.EndsWith(\".test.exe\") is false")
+constant NativeOnly = ("IsVm Boolean", "\tNativeOnly.IsVm", "\tProcess.Current.executable.IndexOf(\".test\") < 0")
 constant Good = ("has number", "Twice Number", "\tGood(2).Twice is 4", "\tnumber * 2")
 constant Long = "\tnumber * 2 + 0 * 1111111111 + 0 * 2222222222 + 0 * 3333333333 + 0 * 4444444444 + 0 * 5555555555 + 0 * 66"
 constant Bad = ("has number", "Twice Number", "\tBad(2).Twice is 4", Long)
@@ -143,7 +143,8 @@ SeedMiniRepo(repo Text) slow
 	for Directory.Files(".", "*.strict") + Directory.Files("Compiler", "NativeRuntime*.mlir")
 		ignore(PartCache.IsCopied(value, repo + "/" + value.Replace("\\", "/").Replace("./", "")))
 	ignore(PartCache.IsCopied("Networking/native/Socket.c", repo + "/Networking/native/Socket.c"))
-	ignore(PartCache.IsCopied(CheckTests.Tool, Place(repo, CheckTests.Tool)))
+	ignore(Release(repo).IsPlaced(CheckTests.Tool, Place(repo, CheckTests.Tool)))
+	ignore(MacOSTools.Lend(repo))
 	File(repo + "/Compiler/Strict.strict").Write(miniStrict)
 	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
 	for Range(0, 9)
