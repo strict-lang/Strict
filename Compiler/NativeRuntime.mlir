@@ -5147,6 +5147,12 @@
     %function = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
+    %emptyRange = arith.cmpi sge, %from, %count : i64
+    cf.cond_br %emptyRange, ^emptyDone, ^claimLevel0
+  ^emptyDone:
+    %noFailure = arith.constant 0.0 : f64
+    return %noFailure : f64
+  ^claimLevel0:
     // the busy flag is claimed at once: two threads outside the pool checking it first could both start a job
     %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
     %claim = llvm.cmpxchg %busySlot, %zero, %one acq_rel monotonic : !llvm.ptr, i64
@@ -5248,7 +5254,9 @@
     %probedElements = arith.subi %count, %from : i64
     %smallLimit = arith.constant 64 : i64
     %probedSmall = arith.cmpi sle, %probedElements, %smallLimit : i64
-    %remember = arith.andi %probeSucceeded, %probedSmall : i1
+    %fullRange = arith.cmpi eq, %from, %zero : i64
+    %wholeSmall = arith.andi %probedSmall, %fullRange : i1
+    %remember = arith.andi %probeSucceeded, %wholeSmall : i1
     cf.cond_br %remember, ^small, ^probedDone
   ^small:
     %smallKeyAt = arith.shli %keyIndex, %one : i64
@@ -26313,22 +26321,23 @@
     cf.cond_br %failed, ^cpu(%none : i64), ^started
   ^started:
     func.call @strict_gpu_merge_started(%resident, %share) : (f64, i64) -> ()
-    cf.br ^cpu(%share : i64)
+    %hasCpuRest = arith.cmpi slt, %share, %count : i64
+    cf.cond_br %hasCpuRest, ^cpu(%share : i64), ^merge(%share, %zero : i64, f64)
   ^cpu(%start: i64):
     %failure = func.call @strict_parallel_from(%body, %context, %start, %count) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64) -> f64
     %nothingTaken = arith.cmpi eq, %start, %none : i64
-    cf.cond_br %nothingTaken, ^done(%failure : f64), ^merge
-  ^merge:
+    cf.cond_br %nothingTaken, ^done(%failure : f64), ^merge(%start, %failure : i64, f64)
+  ^merge(%mergedStart: i64, %cpuFailure: f64):
     func.call @strict_gpu_merge_finished(%host) : (f64) -> ()
     %flag = func.call @strict_gpu_failure_flag() : () -> !llvm.ptr
     %flagged = llvm.load %flag : !llvm.ptr -> i64
     %gpuFailed = arith.cmpi ne, %flagged, %none : i64
-    cf.cond_br %gpuFailed, ^rerun, ^done(%failure : f64)
+    cf.cond_br %gpuFailed, ^rerun, ^done(%cpuFailure : f64)
   ^rerun:
     llvm.store %earlier, %flag : i64, !llvm.ptr
-    %again = func.call @strict_parallel_from(%body, %context, %none, %start) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64) -> f64
+    %again = func.call @strict_parallel_from(%body, %context, %none, %mergedStart) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64) -> f64
     %isFailure = func.call @strict_is_failure(%again) : (f64) -> i1
-    %first = arith.select %isFailure, %again, %failure : f64
+    %first = arith.select %isFailure, %again, %cpuFailure : f64
     cf.br ^done(%first : f64)
   ^done(%result: f64):
     return %result : f64
