@@ -13,6 +13,19 @@ constant plainType = TypeEntry(
 )
 constant returningNumber = Machine(Resolver(List(TypeEntry) + runType).Resolved)
 constant returningNone = Machine(Resolver(List(TypeEntry) + plainType).Resolved)
+constant changedAnswer = (
+	InstructionEntry.LoadNumber(0, 7),
+	InstructionEntry(InstructionType.Return, List(Text), (0, 0))
+)
+constant changingType = TypeEntry(
+	"Strict/Changed",
+	List(MemberEntry),
+	(
+		MethodEntry(runText, List(MemberEntry), "Strict/Number", changedAnswer),
+		MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", changedAnswer)
+	)
+)
+constant returningChange = Machine(Resolver(List(TypeEntry) + changingType).Resolved)
 constant fallbackRun = TypeEntry(
 	"A",
 	List(MemberEntry),
@@ -27,6 +40,7 @@ ExitCode(typeName Text, arguments List(VmValue)) Number
 	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).ExitCode("HelloLogger", List(VmValue)) is 1
 	ProgramRun(returningNumber.Prepared).ExitCode("Strict/Returned", List(VmValue)) is 7
 	ProgramRun(returningNone.Prepared).ExitCode("Strict/Plain", List(VmValue)) is 0
+	ProgramRun(returningChange.Prepared).ExitCode("Strict/Changed", List(VmValue)) is 7
 	main = Natives(machine.types).TypeOf(typeName)
 	run = RunMethod(main, arguments.Length)
 	result = Execute(main, run, arguments)
@@ -49,14 +63,20 @@ RunMethod(main TypeEntry, count Number) MethodEntry
 	exact.instructions.Length > 0 then exact else main.Callee(runText, 1, TypeName.None, List(Text))
 Execute(main TypeEntry, run MethodEntry, arguments List(VmValue)) VmValue
 	instance = machine.Start(main)
-	machine.Execute(run, machine.Bound(main, instance, run, machine.Cast(run.parameters, arguments), instance), main.Name)
+	bound = machine.Bound(main, instance, run, machine.Cast(run.parameters, arguments), instance)
+	Answer(machine.Execute(run, bound, main.Name))
+Answer(result VmValue) VmValue
+	ProgramRun.Answer(VmValue("Changing", 0, "", (VmValue.Failed, VmValue.OfNumber(7)))) is VmValue.Failed
+	ProgramRun.Answer(VmValue.OfNumber(7)).number is 7
+	result.kind is "Changing" then result.items.First else result
 Test(typeName Text, runner Text) VmValue
 	ProgramRun(Machine.Hello).Test("HelloLogger", TestCodegen.Runner).number is 0
 	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).Test("HelloLogger", TestCodegen.Runner).kind is "Strict/Error"
+	ProgramRun(returningChange.Prepared).Test("Strict/Changed", TestCodegen.Runner).number is 7
 	main = Natives(machine.types).TypeOf(typeName)
 	tests = main.Callee(runner, 0, TypeName.None, List(Text))
 	instance = machine.Start(main)
-	machine.Execute(tests, machine.Bound(main, instance, tests, List(VmValue), instance), main.Name)
+	Answer(machine.Execute(tests, machine.Bound(main, instance, tests, List(VmValue), instance), main.Name))
 HasRun(type TypeEntry) Boolean
 	ProgramRun.HasRun(TypeEntry.HelloLogger)
 	ProgramRun.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry))) is false

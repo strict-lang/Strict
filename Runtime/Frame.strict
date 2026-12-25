@@ -198,7 +198,12 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 		Bind(entry, slots),
 		depth
 	) else Accessor(machine).Reach(Call(entry, slots)))
-	result.kind is "Strict/Error" or result.kind is strictErrorWithValue then Trace(result, position, slots) else result
+	isFailed = result.kind is "Strict/Error" or result.kind is strictErrorWithValue
+	isFailed or result.kind is changing and Looping.IsFailed(result.items.First) then Trace(
+		result,
+		position,
+		slots
+	) else result
 Bind(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	Twice.Bind(Accessor.DirectCall, Listed).Length is 9 and Twice.Bind(Accessor.DirectCall, Listed).First is Listed.First
 	type = machine.types(entry.payload(-6))
@@ -245,8 +250,10 @@ Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Invocation(entry, arguments, instance, depth + 1, flag + 1 + entry.payload(flag))
 Trace(error VmValue, position Number, slots List(VmValue)) VmValue
 	Twice.Trace(VmValue.OfError("a"), 0, Listed).Traces.IndexOf("at Doubler.Twice in Doubler.strict:line") > 0
-	if error.kind is strictErrorWithValue
-		return VmValue(error.kind, error.number, error.text, (Trace(error.items(0), position, slots), error.items(1)))
+	Twice.Trace(VmValue(changing, 0, "", (VmValue.OfError("a"), Zero, Zero)), 0, Listed).items.First.Traces is not ""
+	if error.kind is strictErrorWithValue or error.kind is changing
+		traced = List(VmValue) + Trace(error.items(0), position, slots)
+		return VmValue(error, items = traced + error.items.Slice(1, error.items.Length - 1))
 	traces = error.items(1).items
 	isShown = traces.Length < 2 and slots.Length > MembersSlot and owner is in machine.places
 	resolved = owner is in machine.sources then machine.sources(owner) else TypeSource.Resolve(owner, machine.folder)

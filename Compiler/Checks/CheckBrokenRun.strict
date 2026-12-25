@@ -8,9 +8,33 @@ constant UndeclaredFile = "/Undeclared.strict"
 constant Undeclared = ("has logger", "Run", "\tlogger.Log(missingName)")
 constant UndeclaredExpected = "Undeclared.strict:line 3: NameNotFound: missingName"
 constant Holder = ("has count Number", "has flag Boolean")
-constant CapturedFile = "/Captured.strict"
+constant CapturedName = "Captured"
 constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text) + \"\\n\\nlast\")")
 constant CapturedExpected = "0,false\n\nlast"
+constant FailingName = "Failing"
+constant Failing = (
+	"has logger",
+	"mutable total = 0",
+	"Step Number",
+	"\ttotal = total + 1",
+	"\tError(\"Broken\")",
+	"Pass Number",
+	"\tStep + 1",
+	"Run",
+	"\tlogger.Log(Pass to Text)"
+)
+constant FailingExpected = "Broken\n\tat Failing.Step in Failing.strict:line 5\n\tat Failing.Pass in Failing.strict:line 7\n\tat Failing.Run in Failing.strict:line 9"
+constant LeavingName = "Leaving"
+constant Leaving = (
+	"has logger",
+	"mutable total = 0",
+	"Run",
+	"\ttotal = total + 1",
+	"\tif total > 0",
+	"\t\treturn Error(\"Broken\")",
+	"\tlogger.Log(total)"
+)
+constant LeavingExpected = "Broken\n\tat Leaving.Run in Leaving.strict:line 6"
 constant RunCommand = "run \""
 constant TestCommand = "test \""
 constant LongFile = "/Longer.strict"
@@ -31,12 +55,14 @@ Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
 	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
-	found = refused + CheckCaptured(folder) + CheckRestarted(folder) + CheckLonger(folder, "unit")
-	shown = CheckLonger(folder, "native")
+	same = CheckSame(folder, CapturedName, CapturedExpected)
+	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
+	found = refused + same + failed + CheckRestarted(folder)
+	shown = CheckLonger(folder, "unit") + CheckLonger(folder, "native")
 	Directory.Delete(folder)
 	if found + shown is not ""
 		return Error(found + shown + " with " + CheckTests.Tool)
-	logger.Log("CheckBrokenRun passed: strict run refuses empty methods, wrong types and a test starting itself")
+	logger.Log("CheckBrokenRun passed: strict run refuses empty methods and wrong types and shows an Error")
 	0
 Prepare(folder Text) slow
 	Directory.Create(folder)
@@ -45,7 +71,9 @@ Prepare(folder Text) slow
 	File(folder + JudgingFile).Write(Judging)
 	File(folder + UndeclaredFile).Write(Undeclared)
 	File(folder + "/Holder.strict").Write(Holder)
-	File(folder + CapturedFile).Write(Captured)
+	File(folder + "/" + CapturedName + ".strict").Write(Captured)
+	File(folder + "/" + FailingName + ".strict").Write(Failing)
+	File(folder + "/" + LeavingName + ".strict").Write(Leaving)
 	File(folder + RestartedFile).Write(Restarted)
 	File(folder + LongFile).Write(Longer)
 Try(path Text) Text slow
@@ -70,18 +98,21 @@ HasShortened(printed Text) Boolean
 CheckLonger(folder Text, kind Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, TestCommand + folder + LongFile + "\" " + kind, seconds)
 	ran.exitCode is not 0 and HasShortened(ran.Output) then "" else "LongValueShown " + kind + ": " + ran.Output
-HasCaptured(printed Text) Boolean
-	CheckBrokenRun.HasCaptured("0,false\r\n\r\nlast\r\n")
-	CheckBrokenRun.HasCaptured("0,false\nlast") is false
-	CapturedExpected is in printed.Replace("\r", "")
-CheckCaptured(folder Text) Text slow
-	path = folder + CapturedFile
-	vm = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
-	if vm.exitCode is not 0 or HasCaptured(vm.Output) is false
-		return "CapturedVmFailed: " + vm.Output
-	built = Process.RunTool(CheckTests.Tool, "build \"" + path + "\"", seconds)
+HasEnded(name Text, exitCode Number, printed Text, expected Text) Boolean
+	CheckBrokenRun.HasEnded(CapturedName, 0, "0,false\r\n\r\nlast\r\n", CapturedExpected)
+	CheckBrokenRun.HasEnded(CapturedName, 0, "0,false\nlast", CapturedExpected) is false
+	CheckBrokenRun.HasEnded(FailingName, 1, FailingExpected, FailingExpected)
+	CheckBrokenRun.HasEnded(FailingName, 0, FailingExpected, FailingExpected) is false
+	exitCode is (name is CapturedName then 0 else 1) and expected is in printed.Replace("\r", "")
+CheckSame(folder Text, name Text, expected Text) Text slow
+	path = folder + "/" + name
+	source = path + ".strict\""
+	interpreted = Process.RunTool(CheckTests.Tool, RunCommand + source, seconds)
+	if HasEnded(name, interpreted.exitCode, interpreted.Output, expected) is false
+		return name + "RunFailed: " + interpreted.exitCode + " " + interpreted.Output
+	built = Process.RunTool(CheckTests.Tool, "build \"" + source, seconds)
 	if built.exitCode is not 0
-		return "CapturedBuildFailed: " + built.Output
-	exe = folder + "/Captured" + (Platform.Current is Platform.Windows then ".exe" else "")
-	native = Process.RunTool(exe, "", seconds)
-	native.exitCode is 0 and HasCaptured(native.Output) then "" else "CapturedNativeFailed: " + native.Output
+		return name + "BuildFailed: " + built.Output
+	native = Process.RunTool(path + (Platform.Current is Platform.Windows then ".exe" else ""), "", seconds)
+	isSame = HasEnded(name, native.exitCode, native.Output, expected)
+	isSame then "" else name + "NativeFailed: " + native.exitCode + " " + native.Output
