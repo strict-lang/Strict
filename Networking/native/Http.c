@@ -3,11 +3,14 @@
    macOS libcurl (loaded when first used), the web a synchronous XMLHttpRequest; the OS or curl checks certificates.
    Bodies are texts: their bytes (UTF-8) pass through unchanged. Failures: InvalidHttpUrl, HttpResponseTooLarge (more
    than maximum bytes) and HttpFailed with what the platform reported.
-   Redirects are followed (10 at most), but the caller's header lines are for the server of the url: once a redirect
-   leaves its scheme, host or port only harmless lines go along (carried below), so a key is safe under any name, also
-   when a later redirect leads back. A redirect from https to http is not followed, its response is the result. The
-   seconds count for the whole chain. The browser follows redirects itself: current ones drop Authorization on the way
-   to another origin and take no Cookie line from a script. */
+   A redirect is followed (10 at most) while it stays at the same scheme, host and port. Every other redirect is not
+   followed, its response (301, 302, 303, 307 or 308 with the Location line) is the result. A caller that needs another
+   host asks for it with elsewhere: then only harmless header lines go along (carried below), so a key is safe under any
+   name, also when a later redirect leads back. Never followed are a redirect from https to http and one from another
+   computer to this one (is_own), which would reach services that trust their own computer. The seconds count for the
+   whole chain. The browser follows redirects itself and does not show them: when the answer came from another origin
+   nobody asked for, the request fails; current ones drop Authorization on the way and take no Cookie line from a
+   script. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <ctype.h>
 #include <stdarg.h>
@@ -51,7 +54,8 @@ static int valid_url(const char* url)
 /* the browser decides about timeouts, proxies and cross origin requests itself; the script must not contain escapes
    like \n, Emscripten turns them into the characters before the script is parsed */
 EM_JS_DEPS(http, "$stringToNewUTF8,$UTF8ToString");
-EM_JS(char*, http_requested, (const char* method, const char* url, const char* body, const char* lines), {
+EM_JS(char*, http_requested, (const char* method, const char* url, const char* body, const char* lines,
+	int elsewhere), {
 	try
 	{
 		var newline = String.fromCharCode(10);
@@ -65,6 +69,8 @@ EM_JS(char*, http_requested, (const char* method, const char* url, const char* b
 		});
 		var content = UTF8ToString(body);
 		request.send(content.length ? content : null);
+		if (!elsewhere && new URL(request.responseURL).origin != new URL(UTF8ToString(url)).origin)
+			return stringToNewUTF8("!redirect to another host");
 		var received = request.getAllResponseHeaders().split(String.fromCharCode(13)).join("");
 		return stringToNewUTF8(request.status + newline + received + newline + request.responseText);
 	}
@@ -75,9 +81,9 @@ EM_JS(char*, http_requested, (const char* method, const char* url, const char* b
 });
 
 static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
-	double maximum)
+	double maximum, int elsewhere)
 {
-	char* text = http_requested(method, url, body, lines);
+	char* text = http_requested(method, url, body, lines, elsewhere);
 	if (!text)
 		return strict_fail("NotEnoughMemory");
 	if (text[0] == '!')
@@ -171,33 +177,191 @@ static int carried(const char* name, size_t length, int withBody)
 }
 
 /* 1 when the request after a redirect is sent again as it was, with its body: 307 and 308 repeat it, 303 asks with
-   GET (a HEAD stays one) and after 301 and 302 a POST becomes a GET. WinHTTP does the same on its own */
+   GET (a HEAD stays one) and after 301 and 302 a POST becomes a GET */
 static int repeated(long status, const char* method)
 {
 	return status == 303 ? strcmp(method, "HEAD") == 0 :
 		(status != 301 && status != 302) || strcmp(method, "POST") != 0;
 }
 
+/* the caller's header lines that may go along to another server, each ending in \n. The text is made of the names and
+   values found here, so nothing depends on reading the lines the way WinHTTP or curl does */
+static char* carried_lines(const char* lines, int withBody)
+{
+	char* kept = malloc(strlen(lines) + 2);
+	size_t used = 0;
+	for (const char* line = lines; kept && *line; line += strcspn(line, "\r\n"), line += strspn(line, "\r\n"))
+	{
+		const char* name = line + strspn(line, " \t");
+		size_t length = strcspn(name, "\r\n");
+		if (!carried(name, strcspn(name, ":; \t\r\n"), withBody))
+			continue;
+		memcpy(kept + used, name, length);
+		used += length;
+		kept[used++] = '\n';
+	}
+	if (kept)
+		kept[used] = 0;
+	return kept;
+}
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <wchar.h>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <winhttp.h>
+#include <shlwapi.h>
+#define strncasecmp _strnicmp
+#else
+#include <arpa/inet.h>
+#include <dlfcn.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <pthread.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+#endif
+
+/* the host and the port of a http or https url (80 and 443 when none is written). 0 for a host with a user, an escape
+   or other signs, such a host is never the same and never followed, so nothing depends on reading it the way others
+   do */
+static int host_of(const char* url, const char** host, size_t* length, long* port)
+{
+	static const char plain[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:[]";
+	int secure = strncmp(url, "https://", 8) == 0;
+	*host = url + (secure ? 8 : 7);
+	*length = strcspn(*host, "/?#");
+	if (*length == 0 || strspn(*host, plain) < *length)
+		return 0;
+	const char* found = NULL;
+	for (size_t at = *length; at > 0 && (*host)[at - 1] != ']' && !found; at--)
+		if ((*host)[at - 1] == ':')
+			found = *host + at;
+	*port = found && found < *host + *length ? strtol(found, NULL, 10) : secure ? 443 : 80;
+	if (found)
+		*length = (size_t)(found - 1 - *host);
+	return *length > 0;
+}
+
+/* 1 when both http or https urls have the same scheme, host and port */
+static int same_server(const char* first, const char* second)
+{
+	const char *host, *other;
+	size_t length, otherLength;
+	long port, otherPort;
+	return host_of(first, &host, &length, &port) && host_of(second, &other, &otherLength, &otherPort) &&
+		(strncmp(first, "https://", 8) == 0) == (strncmp(second, "https://", 8) == 0) && port == otherPort &&
+		length == otherLength && strncasecmp(host, other, length) == 0;
+}
+
+/* 1 when a socket can be bound to the address, which only works with an address of this computer (127.0.0.1 and ::1,
+   0.0.0.0 and the ones of its network cards), and for the link local ones (169.254.x.x and fe80::), where services
+   for this computer alone answer */
+static int is_own_address(const struct addrinfo* found)
+{
+	struct sockaddr_in plain = { 0 };
+	const struct sockaddr* address = found->ai_addr;
+	size_t size = found->ai_addrlen;
+	int family = found->ai_family;
+	if (family == AF_INET6)
+	{
+		const struct in6_addr* long_address = &((const struct sockaddr_in6*)address)->sin6_addr;
+		if (IN6_IS_ADDR_LINKLOCAL(long_address))
+			return 1;
+		if (IN6_IS_ADDR_V4MAPPED(long_address) || IN6_IS_ADDR_V4COMPAT(long_address))
+		{
+			plain.sin_family = AF_INET;
+			memcpy(&plain.sin_addr, (const unsigned char*)long_address + 12, 4);
+			if (IN6_IS_ADDR_LOOPBACK(long_address))
+				return 1;
+			address = (const struct sockaddr*)&plain;
+			size = sizeof(plain);
+			family = AF_INET;
+		}
+	}
+	if (family == AF_INET)
+	{
+		uint32_t bits = ntohl(((const struct sockaddr_in*)address)->sin_addr.s_addr);
+		if (bits >> 24 == 127 || bits >> 24 == 0 || bits >> 16 == 0xA9FE)
+			return 1;
+	}
+#ifdef _WIN32
+	SOCKET probe = socket(family, SOCK_DGRAM, 0);
+	int isOwn = probe != INVALID_SOCKET && bind(probe, address, (int)size) == 0;
+	if (probe != INVALID_SOCKET)
+		closesocket(probe);
+#else
+	int probe = socket(family, SOCK_DGRAM, 0);
+	int isOwn = probe >= 0 && bind(probe, address, (socklen_t)size) == 0;
+	if (probe >= 0)
+		close(probe);
+#endif
+	return isOwn;
+}
+
+/* 1 when one of the addresses the host of the url has now belongs to this computer, or when its host has none */
+static int is_own(const char* url)
+{
+	const char* host;
+	size_t length;
+	long port;
+	char name[256];
+	if (!host_of(url, &host, &length, &port) || length >= sizeof(name))
+		return 1;
+	if (host[0] == '[' && length > 2)
+	{
+		host++;
+		length -= 2;
+	}
+	memcpy(name, host, length);
+	name[length] = 0;
+#ifdef _WIN32
+	WSADATA started;
+	if (WSAStartup(MAKEWORD(2, 2), &started) != 0)
+		return 1;
+#endif
+	struct addrinfo hints = { 0 }, *found = NULL;
+	hints.ai_socktype = SOCK_DGRAM;
+	int isOwn = getaddrinfo(name, NULL, &hints, &found) != 0;
+	if (!isOwn)
+	{
+		for (const struct addrinfo* next = found; next && !isOwn; next = next->ai_next)
+			isOwn = is_own_address(next);
+		freeaddrinfo(found);
+	}
+#ifdef _WIN32
+	WSACleanup();
+#endif
+	return isOwn;
+}
+
+/* 1 when the redirect from one address to the next one is followed */
+static int followed(const char* address, const char* next, int elsewhere)
+{
+	const char* host;
+	size_t length;
+	long port;
+	if (!valid_url(next) || !host_of(next, &host, &length, &port) ||
+		(strncmp(address, "https://", 8) == 0 && strncmp(next, "http://", 7) == 0))
+		return 0;
+	return same_server(address, next) || (elsewhere && (!is_own(next) || is_own(address)));
+}
+
+#ifdef _WIN32
 #ifndef WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3
 #define WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3 0x00002000
 #endif
 
-/* method, sent (the caller's header lines), body (1 while one goes along), elsewhere (1 once a redirect left the server
-   of the url), ending (the tick when the seconds are over, 0 without a limit) and expired follow the redirects */
 typedef struct
 {
 	HINTERNET connection, request;
 	wchar_t *address, *verb, *lines, *host, *path;
-	const char *method, *sent;
-	ULONGLONG ending;
 	INTERNET_PORT port;
 	DWORD secure;
-	int body, elsewhere, expired;
 } windows_request;
 
 static wchar_t* wide(const char* text)
@@ -270,15 +434,14 @@ static double windows_failure(const char* call)
 	return failed("HttpFailed (Windows error %lu in %s)", (unsigned long)GetLastError(), call);
 }
 
-/* the header lines of the response, or with WINHTTP_QUERY_FLAG_REQUEST_HEADERS as kind of the request, without the
-   first line (status or method), WinHTTP gives them with \r\n and an empty last line */
-static int windows_headers(HINTERNET request, DWORD kind, collected* headers)
+/* the header lines of the response without its status line, WinHTTP gives them with \r\n and an empty last line */
+static int windows_headers(HINTERNET request, collected* headers)
 {
 	DWORD size = 0;
-	WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF | kind, WINHTTP_HEADER_NAME_BY_INDEX,
+	WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX,
 		WINHTTP_NO_OUTPUT_BUFFER, &size, WINHTTP_NO_HEADER_INDEX);
 	wchar_t* raw = GetLastError() == ERROR_INSUFFICIENT_BUFFER ? malloc(size + sizeof(wchar_t)) : NULL;
-	if (!raw || !WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF | kind, WINHTTP_HEADER_NAME_BY_INDEX, raw,
+	if (!raw || !WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX, raw,
 		&size, WINHTTP_NO_HEADER_INDEX))
 	{
 		free(raw);
@@ -302,84 +465,19 @@ static int windows_headers(HINTERNET request, DWORD kind, collected* headers)
 	return kept;
 }
 
-/* Takes the caller's header lines that must stay behind off the request: an empty value with the replace flag removes
-   one line and reports 12150 when none is left. 0 when a line could not be removed */
-static int windows_left(HINTERNET handle, const char* lines, int withBody)
+/* the address the Location line of a redirect names, seen from the one that was asked, NULL without one */
+static char* windows_next(const windows_request* request)
 {
-	for (const char* line = lines; *line; line += strcspn(line, "\r\n"), line += strspn(line, "\r\n"))
-	{
-		const char* name = line + strspn(line, " \t");
-		size_t length = strcspn(name, ": \t\r\n");
-		wchar_t header[128];
-		if (length == 0 || carried(name, length, withBody))
-			continue;
-		int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, (int)length, header, 126);
-		if (count <= 0)
-			return 0;
-		header[count] = L':';
-		header[count + 1] = 0;
-		while (WinHttpAddRequestHeaders(handle, header, (DWORD)-1L, WINHTTP_ADDREQ_FLAG_REPLACE))
-			continue;
-		if (GetLastError() != ERROR_WINHTTP_HEADER_NOT_FOUND)
-			return 0;
-	}
-	return 1;
-}
-
-/* 1 when every header line the request still has is one of WinHTTP's own or may go along. They are read back as
-   WinHTTP holds them, so nothing depends on reading the caller's lines the way WinHTTP does */
-static int windows_checked(HINTERNET handle, int withBody)
-{
-	static const char* const own[] = { "host", "connection", "content-length" };
-	collected lines = { 0 };
-	lines.maximum = 1 << 20;
-	int isSafe = windows_headers(handle, WINHTTP_QUERY_FLAG_REQUEST_HEADERS, &lines);
-	for (const char* line = lines.data; isSafe && line && *line; line += strcspn(line, "\n"), line += *line == '\n')
-	{
-		size_t length = strcspn(line, ":\n");
-		isSafe = carried(line, length, withBody) || named(line, length, own[0]) || named(line, length, own[1]) ||
-			named(line, length, own[2]);
-	}
-	free(lines.data);
-	return isSafe;
-}
-
-/* WinHTTP follows a redirect with the request as it is, so this runs before each one: a request that left the server
-   of the url keeps only the lines that may go along, and the steps of the next request get the rest of the seconds.
-   A request that could keep a line, or whose seconds are over, is closed instead, which ends it with an error */
-static void CALLBACK windows_redirected(HINTERNET handle, DWORD_PTR context, DWORD status, void* address, DWORD length)
-{
-	windows_request* request = (windows_request*)context;
-	URL_COMPONENTS parts = { 0 };
-	DWORD answered = 0, size = sizeof(answered);
-	parts.dwStructSize = sizeof(parts);
-	parts.dwHostNameLength = (DWORD)-1;
-	if (status != WINHTTP_CALLBACK_STATUS_REDIRECT || !request->request)
-		return;
-	int isKept = WinHttpQueryHeaders(handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &answered,
-		&size, NULL);
-	if (!repeated((long)answered, request->method))
-	{
-		request->method = "GET";
-		request->body = 0;
-	}
-	if (!address || !WinHttpCrackUrl((const wchar_t*)address, 0, 0, &parts) || parts.nPort != request->port ||
-		(parts.nScheme == INTERNET_SCHEME_HTTPS) != (request->secure != 0) ||
-		parts.dwHostNameLength != wcslen(request->host) ||
-		_wcsnicmp(parts.lpszHostName, request->host, parts.dwHostNameLength) != 0)
-		request->elsewhere = 1;
-	LONGLONG rest = (LONGLONG)(request->ending - GetTickCount64());
-	int limit = rest > 0 ? (int)rest : 0;
-	request->expired = request->ending && rest <= 0;
-	isKept = isKept && !request->expired &&
-		(!request->ending || WinHttpSetTimeouts(handle, limit, limit, limit, limit));
-	isKept = isKept && (!request->elsewhere || (windows_left(handle, request->sent, request->body) &&
-		windows_checked(handle, request->body)));
-	if (!isKept)
-	{
-		WinHttpCloseHandle(handle);
-		request->request = NULL;
-	}
+	wchar_t location[8192], combined[8192];
+	DWORD size = sizeof(location), length = 8192;
+	if (!WinHttpQueryHeaders(request->request, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, location, &size,
+		WINHTTP_NO_HEADER_INDEX) || FAILED(UrlCombineW(request->address, location, combined, &length, 0)))
+		return NULL;
+	int bytes = WideCharToMultiByte(CP_UTF8, 0, combined, -1, NULL, 0, NULL, NULL);
+	char* next = bytes > 0 ? malloc((size_t)bytes) : NULL;
+	if (next)
+		WideCharToMultiByte(CP_UTF8, 0, combined, -1, next, bytes, NULL, NULL);
+	return next;
 }
 
 static double windows_sent(windows_request* request, const char* body, DWORD milliseconds, DWORD* status,
@@ -399,25 +497,18 @@ static double windows_sent(windows_request* request, const char* body, DWORD mil
 	if (!WinHttpSetTimeouts(request->request, milliseconds, milliseconds, milliseconds, milliseconds) ||
 		!WinHttpSetOption(request->request, WINHTTP_OPTION_DISABLE_FEATURE, &cookies, sizeof(cookies)))
 		return windows_failure("WinHttpSetOption");
-	DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
-	if (WinHttpSetStatusCallback(request->request, windows_redirected, WINHTTP_CALLBACK_FLAG_REDIRECT, 0) ==
-		WINHTTP_INVALID_STATUS_CALLBACK)
-		return windows_failure("WinHttpSetStatusCallback");
+	DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
 	if (!WinHttpSetOption(request->request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)))
 		return windows_failure("WinHttpSetOption");
 	DWORD size = (DWORD)strlen(body);
 	if (!WinHttpSendRequest(request->request, request->lines[0] ? request->lines : WINHTTP_NO_ADDITIONAL_HEADERS,
-		(DWORD)-1L, size ? (void*)body : WINHTTP_NO_REQUEST_DATA, size, size, (DWORD_PTR)request))
+		(DWORD)-1L, size ? (void*)body : WINHTTP_NO_REQUEST_DATA, size, size, 0))
 		return windows_failure("WinHttpSendRequest");
 	DWORD statusSize = sizeof(*status);
 	if (!WinHttpReceiveResponse(request->request, NULL) || !WinHttpQueryHeaders(request->request,
 		WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, status, &statusSize, NULL))
-	{
-		if (request->expired)
-			SetLastError(ERROR_WINHTTP_TIMEOUT);
 		return windows_failure("WinHttpReceiveResponse");
-	}
-	if (!windows_headers(request->request, 0, headers))
+	if (!windows_headers(request->request, headers))
 		return headers->exceeded ? strict_fail("HttpResponseTooLarge") : windows_failure("WinHttpQueryHeaders");
 	char chunk[65536];
 	for (;;)
@@ -454,26 +545,22 @@ static int windows_parsed(windows_request* request, const char* url)
 	return 1;
 }
 
-static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
-	double maximum)
+/* one request and its response, a redirect is not followed: next is the address it names */
+static double exchanged(const char* method, const char* address, const char* body, const char* lines, long milliseconds,
+	long* status, collected* headers, collected* content, char** next)
 {
 	windows_request request = { 0 };
-	collected headers = { 0 }, content = { 0 };
-	headers.maximum = content.maximum = (size_t)maximum;
-	DWORD status = 0;
-	double result = windows_parsed(&request, url) ? 0 : strict_fail("InvalidHttpUrl");
+	DWORD code = 0;
+	double result = windows_parsed(&request, address) ? 0 : strict_fail("InvalidHttpUrl");
 	request.verb = wide(method);
 	request.lines = header_lines(lines);
-	request.method = method;
-	request.sent = lines;
-	request.body = body[0] != 0;
-	request.ending = seconds > 0 ? GetTickCount64() + (ULONGLONG)(seconds * 1000) : 0;
 	if (strict_bits(result) == 0 && (!request.verb || !request.lines))
 		result = strict_fail("InvalidHttpText");
 	if (strict_bits(result) == 0)
-		result = windows_sent(&request, body, (DWORD)(seconds * 1000), &status, &headers, &content);
+		result = windows_sent(&request, body, (DWORD)milliseconds, &code, headers, content);
+	*status = (long)code;
 	if (strict_bits(result) == 0)
-		result = responded((long)status, &headers, &content);
+		*next = windows_next(&request);
 	if (request.request)
 		WinHttpCloseHandle(request.request);
 	if (request.connection)
@@ -483,17 +570,21 @@ static double requested(const char* method, const char* url, const char* body, c
 	free(request.lines);
 	free(request.host);
 	free(request.path);
-	free(headers.data);
-	free(content.data);
 	return result;
 }
 
-#else
-#include <dlfcn.h>
-#include <pthread.h>
-#include <strings.h>
-#include <time.h>
+static double now(void)
+{
+	return (double)GetTickCount64() / 1000;
+}
 
+static double late(void)
+{
+	SetLastError(ERROR_WINHTTP_TIMEOUT);
+	return windows_failure("WinHttpReceiveResponse");
+}
+
+#else
 /* the few libcurl functions and numbers used, stable in its ABI for many years: loading it when first used builds a
    program without curl headers, macOS ships libcurl and Linux nearly always has libcurl.so.4 */
 #define CURLOPT_WRITEDATA 10001
@@ -574,47 +665,14 @@ static size_t header_received(char* data, size_t size, size_t count, void* targe
 	return appended(headers, data, line) && appended(headers, "\n", 1) ? length : 0;
 }
 
-/* the caller's header lines, once the request left the server of the url only the ones that may go along */
-static curl_slist* curl_lines(const char* lines, int elsewhere, int withBody)
+static curl_slist* curl_lines(const char* lines)
 {
 	curl_slist* list = NULL;
 	char *copy = strdup(lines), *rest = NULL;
 	for (char* line = copy ? strtok_r(copy, "\r\n", &rest) : NULL; line; line = strtok_r(NULL, "\r\n", &rest))
-	{
-		const char* name = line + strspn(line, " \t");
-		if (!elsewhere || carried(name, strcspn(name, ":; \t"), withBody))
-			list = curl.slist_append(list, line);
-	}
+		list = curl.slist_append(list, line);
 	free(copy);
 	return list;
-}
-
-/* 1 when both http or https urls have the same scheme, host and port (80 and 443 when none is written). A host with
-   a user, an escape or other signs is never the same, so nothing depends on reading it the way curl does */
-static int same_server(const char* first, const char* second)
-{
-	static const char plain[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:[]";
-	const char* hosts[2];
-	size_t lengths[2];
-	long ports[2];
-	int secure[2];
-	for (int index = 0; index < 2; index++)
-	{
-		const char* url = index ? second : first;
-		secure[index] = strncmp(url, "https://", 8) == 0;
-		hosts[index] = url + (secure[index] ? 8 : 7);
-		size_t length = strcspn(hosts[index], "/?#");
-		if (strspn(hosts[index], plain) < length)
-			return 0;
-		const char* port = NULL;
-		for (size_t at = length; at > 0 && hosts[index][at - 1] != ']' && !port; at--)
-			if (hosts[index][at - 1] == ':')
-				port = hosts[index] + at;
-		lengths[index] = port ? (size_t)(port - 1 - hosts[index]) : length;
-		ports[index] = port && port < hosts[index] + length ? strtol(port, NULL, 10) : secure[index] ? 443 : 80;
-	}
-	return secure[0] == secure[1] && ports[0] == ports[1] && lengths[0] == lengths[1] &&
-		strncasecmp(hosts[0], hosts[1], lengths[0]) == 0;
 }
 
 static double curl_sent(void* handle, const char* method, const char* body, long milliseconds, collected* headers,
@@ -644,83 +702,98 @@ static double curl_sent(void* handle, const char* method, const char* body, long
 		failed("HttpFailed (curl error %d: %s)", code, curl.easy_strerror(code));
 }
 
-/* the next request of a redirect: its address, and GET without a body unless the request is repeated */
-static double curl_redirected(char** address, const char* next, const char** method, const char** body, long status)
-{
-	char* copied = strdup(next);
-	if (!copied)
-		return strict_fail("NotEnoughMemory");
-	free(*address);
-	*address = copied;
-	if (!repeated(status, *method))
-	{
-		*method = "GET";
-		*body = "";
-	}
-	return 0;
-}
-
-static double curl_now(void)
-{
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
-}
-
-/* Follows redirects itself instead of letting curl do it: the header lines, the method and the rest of the seconds
-   are set for each request, the same way with every version of libcurl. 28 is curl's own error for a timeout */
-static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
-	double maximum)
+/* one request and its response, a redirect is not followed: next is the address it names */
+static double exchanged(const char* method, const char* address, const char* body, const char* lines, long milliseconds,
+	long* status, collected* headers, collected* content, char** next)
 {
 	pthread_once(&curl_once, curl_loaded);
 	void* handle = curl.ready ? curl.easy_init() : NULL;
 	if (!handle)
 		return strict_fail("HttpFailed (libcurl.so.4 or libcurl.4.dylib not found)");
+	curl_slist* list = curl_lines(lines);
+	char* named_next = NULL;
+	curl.easy_setopt(handle, CURLOPT_URL, address);
+	curl.easy_setopt(handle, CURLOPT_HTTPHEADER, list);
+	double result = curl_sent(handle, method, body, milliseconds, headers, content);
+	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_RESPONSE_CODE, status) != 0)
+		result = strict_fail("HttpFailed (curl_easy_getinfo)");
+	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_REDIRECT_URL, &named_next) == 0 && named_next)
+		*next = strdup(named_next);
+	curl.easy_cleanup(handle);
+	curl.slist_free_all(list);
+	return result;
+}
+
+static double now(void)
+{
+	struct timespec time;
+	clock_gettime(CLOCK_MONOTONIC, &time);
+	return (double)time.tv_sec + (double)time.tv_nsec / 1e9;
+}
+
+/* 28 is curl's own error for a timeout */
+static double late(void)
+{
+	pthread_once(&curl_once, curl_loaded);
+	return failed("HttpFailed (curl error 28: %s)", curl.ready ? curl.easy_strerror(28) : "timeout");
+}
+#endif
+
+/* Follows redirects itself instead of letting WinHTTP or curl do it: whether one is followed, the header lines, the
+   method and the rest of the seconds are decided for each request, the same way on every platform */
+static double requested(const char* method, const char* url, const char* body, const char* lines, double seconds,
+	double maximum, int elsewhere)
+{
 	collected headers = { 0 }, content = { 0 };
 	headers.maximum = content.maximum = (size_t)maximum;
-	curl_slist* list = NULL;
-	char* address = strdup(url);
-	double result = address ? 0 : strict_fail("NotEnoughMemory"), ending = curl_now() + seconds;
+	char *address = strdup(url), *fewer = NULL;
+	double result = address ? 0 : strict_fail("NotEnoughMemory"), ending = now() + seconds;
 	long status = 0;
-	int elsewhere = 0;
-	for (int followed = 0; strict_bits(result) == 0; followed++)
+	for (int count = 0; strict_bits(result) == 0; count++)
 	{
 		char* next = NULL;
-		double rest = seconds > 0 ? ending - curl_now() : 1;
-		curl.slist_free_all(list);
-		list = curl_lines(lines, elsewhere, body[0] != 0);
+		double rest = seconds > 0 ? ending - now() : 1;
 		headers.used = content.used = 0;
-		curl.easy_setopt(handle, CURLOPT_URL, address);
-		curl.easy_setopt(handle, CURLOPT_HTTPHEADER, list);
-		result = rest <= 0 ? failed("HttpFailed (curl error %d: %s)", 28, curl.easy_strerror(28)) :
-			curl_sent(handle, method, body, seconds > 0 ? (long)(rest * 1000) + 1 : 0, &headers, &content);
-		if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &status) != 0)
-			result = strict_fail("HttpFailed (curl_easy_getinfo)");
-		if (strict_bits(result) != 0 || curl.easy_getinfo(handle, CURLINFO_REDIRECT_URL, &next) != 0 || !next ||
-			(strncmp(address, "https://", 8) == 0 && strncmp(next, "http://", 7) == 0))
+		result = rest <= 0 ? late() : exchanged(method, address, body, fewer ? fewer : lines,
+			seconds > 0 ? (long)(rest * 1000) + 1 : 0, &status, &headers, &content, &next);
+		int isMoved = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+		if (strict_bits(result) != 0 || !next || !isMoved || !followed(address, next, elsewhere))
+		{
+			free(next);
 			break;
-		result = followed == 10 ? strict_fail("HttpFailed (more than 10 redirects)") :
-			!valid_url(next) ? strict_fail("HttpFailed (redirect to another protocol)") :
-			curl_redirected(&address, next, &method, &body, status);
-		elsewhere = elsewhere || (strict_bits(result) == 0 && !same_server(url, address));
+		}
+		if (count == 10)
+			result = strict_fail("HttpFailed (more than 10 redirects)");
+		if (!repeated(status, method))
+		{
+			method = "GET";
+			body = "";
+		}
+		if (fewer || !same_server(url, next))
+		{
+			free(fewer);
+			fewer = carried_lines(lines, body[0] != 0);
+			if (!fewer)
+				result = strict_fail("NotEnoughMemory");
+		}
+		free(address);
+		address = next;
 	}
 	if (strict_bits(result) == 0)
 		result = responded(status, &headers, &content);
-	curl.easy_cleanup(handle);
-	curl.slist_free_all(list);
 	free(address);
+	free(fewer);
 	free(headers.data);
 	free(content.data);
 	return result;
 }
 #endif
-#endif
 
 STRICT_EXPORT double Http_Request(double self, double method, double url, double body, double headerLines,
-	double seconds, double maximum)
+	double seconds, double maximum, double isElsewhere)
 {
 	return valid_url(text_of(url)) ? requested(text_of(method), text_of(url), text_of(body), text_of(headerLines),
-		seconds, maximum) : strict_fail("InvalidHttpUrl");
+		seconds, maximum, isElsewhere != 0) : strict_fail("InvalidHttpUrl");
 }
 
 /* Started requests run on threads of their own (on the web right away, it has no threads), Polled gives "0\n\n" while
@@ -732,7 +805,7 @@ static struct
 	char *method, *url, *body, *lines, *text;
 	double seconds, maximum, result;
 	uint64_t uses;
-	int state;
+	int state, elsewhere;
 } requests[REQUESTS];
 
 #ifdef _WIN32
@@ -761,7 +834,7 @@ static void worked(size_t slot)
 	free(returned);
 	returned = NULL;
 	double result = requested(requests[slot].method, requests[slot].url, requests[slot].body, requests[slot].lines,
-		requests[slot].seconds, requests[slot].maximum);
+		requests[slot].seconds, requests[slot].maximum, requests[slot].elsewhere);
 	released(slot);
 	locked();
 	requests[slot].result = result;
@@ -796,7 +869,7 @@ static int thread_started(size_t slot) { worked(slot); return 1; }
 #endif
 
 STRICT_EXPORT double Http_Start(double self, double method, double url, double body, double headerLines,
-	double seconds, double maximum)
+	double seconds, double maximum, double isElsewhere)
 {
 	if (!valid_url(text_of(url)))
 		return strict_fail("InvalidHttpUrl");
@@ -815,6 +888,7 @@ STRICT_EXPORT double Http_Start(double self, double method, double url, double b
 	requests[slot].lines = strdup(text_of(headerLines));
 	requests[slot].seconds = seconds;
 	requests[slot].maximum = maximum;
+	requests[slot].elsewhere = isElsewhere != 0;
 	double number = (double)(requests[slot].uses * REQUESTS + slot + 1);
 	int copied = requests[slot].method && requests[slot].url && requests[slot].body && requests[slot].lines;
 	if (copied && thread_started(slot))

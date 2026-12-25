@@ -268,7 +268,7 @@ Op codes: 1 to 10 `+ - * / % is > < >= <=`, 11 and, 12 or, 13 not, 14 Negate, 15
 
 ## Networking
 
-- `Http.Fetch(method, url, body, headers, seconds, maximum)`: the `HttpResponse`
+- `Http.Fetch(method, url, body, headers, seconds, maximum, isElsewhere)`: the `HttpResponse`
   (`status`, `headers` and `body`) of a request, any status is a response.
   `headers` are "Name: value" lines, `body` and `headers` default to empty,
   `seconds` (15) limits each step, `maximum` (64 MB) the bytes of the response.
@@ -289,16 +289,24 @@ Op codes: 1 to 10 `+ - * / % is > < >= <=`, 11 and, 12 or, 13 not, 14 Negate, 15
 Windows uses WinHTTP (TLS 1.2 and 1.3, the system proxy), Linux and macOS load
 libcurl when first used (no headers needed to build), the web a synchronous
 XMLHttpRequest. The OS or curl checks the certificates. Bodies are texts, their
-UTF-8 bytes pass through unchanged. Redirects are followed, 10 at most. The
+UTF-8 bytes pass through unchanged. A redirect is followed (10 at most) while it
+stays at the scheme, host and port of the url. Any other one is not followed, its
+response (301, 302, 303, 307 or 308 and the `Location` line) is the result. Pass
+true for `isElsewhere` to follow it to another host too. A redirect from https to
+http is never followed, nor one from another computer to this one (127.0.0.1,
+localhost, link local and own addresses, a name that can not be resolved counts
+as own). The name is resolved once for this check and again by the system for the
+request, so a name server that changes its answer in between is not covered. The
 header lines of the caller are for the server of the url: once a redirect leaves
 its scheme, host or port only `Accept`, `Accept-Language`, `User-Agent`, `Range`,
 `If-Range`, `If-None-Match` and `If-Modified-Since` go along, with a body also
 `Content-Type`, `Content-Encoding` and `Content-Language`. So a key stays behind
-under any name, also when a later redirect leads back. A redirect from https to
-http is not followed (its response is the result). `seconds` counts for the
+under any name, also when a later redirect leads back. `seconds` counts for the
 whole chain: curl limits the whole request with it, WinHTTP each step (it counts
 in steps of about 4 s) and every further request of a chain gets only the rest.
-The browser follows redirects by its own rules, current ones drop
+The browser follows redirects by its own rules and does not show them: an answer
+from another origin is `HttpFailed (redirect to another host)` unless
+`isElsewhere` is true. Current ones drop
 `Authorization` on the way to another origin and take no `Cookie` line from a
 script. `Http.strict` tests the url checks and the response format offline,
 `HttpChecks.strict` the signatures and (Slow) a request to api.binance.com and a

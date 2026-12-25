@@ -1,12 +1,12 @@
 constant FormHeader = "Content-Type: application/x-www-form-urlencoded"
 constant long = "0123456789".Repeat(30) + "ftp://a.b"
-Fetch(method Text, url Text, body Text = "", headers Text = "", seconds Number = 15, maximum Number = 67108864) HttpResponse slow
+Fetch(method Text, url Text, body Text = "", headers Text = "", seconds Number = 15, maximum Number = 67108864, isElsewhere = false) HttpResponse slow
 	Http.Fetch("GET", "ftp://example.com") is Error("InvalidHttpUrl")
 	Http.Fetch("GET", "https://") is Error("InvalidHttpUrl")
 	Http.Fetch("GET", long.Substring(300)) is Error("InvalidHttpUrl")
-	Response(Request(method, url, body, headers, seconds, maximum))
-Request(method Text, url Text, body Text, headers Text, seconds Number, maximum Number) Text slow
-Start(method Text, url Text, body Text = "", headers Text = "", seconds Number = 15, maximum Number = 67108864) Number slow
+	Response(Request(method, url, body, headers, seconds, maximum, isElsewhere))
+Request(method Text, url Text, body Text, headers Text, seconds Number, maximum Number, isElsewhere Boolean) Text slow
+Start(method Text, url Text, body Text = "", headers Text = "", seconds Number = 15, maximum Number = 67108864, isElsewhere = false) Number slow
 Receive(request Number) HttpResponse slow
 	Http.Receive(0) is Error("InvalidHttpRequest")
 	Http.Start("GET", "ftp://example.com") is Error("InvalidHttpUrl")

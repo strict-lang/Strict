@@ -3,7 +3,9 @@ constant longKey = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWX
 constant Order = "symbol=BTCUSDT&side=BUY&timestamp=1730260000000"
 constant local = "http://127.0.0.1:"
 constant asking = "GET"
+constant begin = "/start"
 constant success = 200
+constant megabyte = 1048576
 constant keyLines = "Authorization: Bearer k\nCookie: s=1\nX-Api-Key: k\nMade-Up: 1\nRANGE: bytes=0-1\nAccept: */*"
 Signatures Number
 	Hmac.Sha256("key", fox) is "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
@@ -25,6 +27,7 @@ Redirects Number slow
 	HttpChecks.Forward(true).Sorted is ("accept", "authorization", "cookie", "made-up", "range", "x-api-key")
 	HttpChecks.Forward(false).Sorted is ("accept", "range")
 	HttpChecks.Repeat("200 OK\r\nSet-Cookie: kept=1").IndexOf("kept=1") < 0
+	HttpChecks.Stay is 302
 	0
 Repeat(status Text) Text slow
 	server = Socket.Local(0)
@@ -36,10 +39,22 @@ Repeat(status Text) Text slow
 		asked = Await(request).status is success then asked else "kept=1"
 	Socket.Close(server)
 	asked
+Stay Number slow
+	first = Socket.Local(0)
+	other = Socket.Local(0)
+	request = Http.Start(asking, local + Socket.Port(first) + begin, "", "", 5)
+	moved = Answer(first, Move(Socket.Port(other)))
+	response = Await(request)
+	Socket.Close(first)
+	Socket.Close(other)
+	moved is Error then moved else response.status
+Move(port Number) Text
+	HttpChecks.Move(5) is "302 Found\r\nLocation: http://127.0.0.1:5/next"
+	"302 Found\r\nLocation: " + local + port + "/next"
 Forward(isSameServer Boolean) Texts slow
 	first = Socket.Local(0)
 	other = Socket.Local(0)
-	request = Http.Start(asking, local + Socket.Port(first) + "/start", "", keyLines, 5)
+	request = Http.Start(asking, local + Socket.Port(first) + begin, "", keyLines, 5, megabyte, isSameServer is false)
 	asked = Redirect(first, isSameServer then first else other)
 	response = Await(request)
 	Socket.Close(first)
@@ -52,7 +67,7 @@ Keep(asked Text) Texts
 		if "\n" + value.Split(":").First + ":" is in "\n" + keyLines.Lower
 			value.Split(":").First
 Redirect(first Number, target Number) Text slow
-	moved = Answer(first, "302 Found\r\nLocation: " + local + Socket.Port(target) + "/next")
+	moved = Answer(first, Move(Socket.Port(target)))
 	moved is Error then moved else Answer(target, "200 OK")
 Answer(server Number, status Text) Text slow
 	if Socket.Waiting(server, 5) is not 1
