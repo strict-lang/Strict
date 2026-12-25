@@ -25,10 +25,14 @@ constant seedCopy = "obj/output/SeedCheck"
 constant copyGit = seedCopy + "/.git"
 constant sum = "Examples/Sum.exe"
 constant cachedStamp = "obj/SeedCheckCompiler.stamp"
-constant validCmd = "set \"STRICT_STAGE=seed\"\n.\\strict.stageseed.exe build Compiler/Strict.strict"
+constant clearedCmd = "del /q strict.new.exe"
+constant clearedSh = "rm -f strict.new\n"
+constant builtCmd = "strict.stageseed.exe build Compiler/Strict.strict"
+constant builtSh = "./$seeded build Compiler/Strict.strict"
+constant validCmd = "set \"STRICT_STAGE=seed\"\n" + clearedCmd + "\n.\\" + builtCmd
 constant deleting = "del /q Compiler\\Shipped\\native\\*.o"
 constant checking = "if defined CHECK goto :check\n"
-constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
+constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n" + clearedSh + builtSh
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
 	natives = Declare(runtime)
@@ -88,11 +92,10 @@ Scripts(windows Text, unix Text) Text
 	CheckBootstrap.Scripts("if exist strict.exe set \"STRICT_STAGE=seed\"", validSh).StartsWith("BootstrapScript:")
 	CheckBootstrap.Scripts(validCmd, "[ -x strict ] && stage=seed").StartsWith("BootstrapScript:")
 	CheckBootstrap.Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText) is ""
-	isCmdStaged = "\nset \"STRICT_STAGE=seed\"\n" is in "\n" + windows
-	isCmdBuilt = "strict.stageseed.exe build Compiler/Strict.strict" is in windows
-	isShStaged = "\nSTRICT_STAGE=seed " is in "\n" + unix and "./$seeded build Compiler/Strict.strict" is in unix
-	isStaged = isCmdStaged and isCmdBuilt and isShStaged
-	isStaged then Short(windows, unix) else "BootstrapScript: seed stage must stay isolated from strict"
+	isCmdStaged = IsBefore("\n" + windows, "\nset \"STRICT_STAGE=seed\"\n", builtCmd)
+	isStaged = isCmdStaged and IsBefore("\n" + unix, "\nSTRICT_STAGE=seed ", builtSh)
+	problem = Short(windows, unix) + Stale(windows, unix)
+	isStaged then problem else "BootstrapScript: seed stage must stay isolated from strict"
 Short(windows Text, unix Text) Text
 	CheckBootstrap.Short(checking + deleting, "") is "" and CheckBootstrap.Short(validCmd, validSh) is ""
 	CheckBootstrap.Short(deleting + "\n" + checking, "").StartsWith("BootstrapDeletes:")
@@ -101,8 +104,19 @@ Short(windows Text, unix Text) Text
 	for (" %FULL%", " $full", " full")
 		if Command.Entry + value is in windows + unix
 			return "BootstrapGate: a build from the seed runs no gate, only strict build full does"
-	isDeleting = windows.IndexOf(deleting) >= 0 and windows.IndexOf(deleting) < windows.IndexOf(checking)
+	isDeleting = IsBefore(windows, deleting, checking)
 	isDeleting then "BootstrapDeletes: a check beside other builds must not delete objects they link" else ""
+Stale(windows Text, unix Text) Text
+	CheckBootstrap.Stale(validCmd, validSh) is ""
+	CheckBootstrap.Stale(builtCmd, validSh).StartsWith("BootstrapStale:")
+	CheckBootstrap.Stale(validCmd, builtSh + "\n" + clearedSh).StartsWith("BootstrapStale:")
+	isCleared = IsBefore(windows, clearedCmd, builtCmd) and IsBefore(unix, clearedSh, builtSh)
+	isCleared then "" else "BootstrapStale: an old strict.new must be gone before the build that may write one"
+IsBefore(text Text, first Text, second Text) Boolean
+	CheckBootstrap.IsBefore("ab", "a", "b")
+	CheckBootstrap.IsBefore("ba", "a", "b") is false
+	CheckBootstrap.IsBefore("b", "a", "b") is false
+	text.IndexOf(first) >= 0 and text.IndexOf(first) < text.IndexOf(second)
 Declare(lines Texts) Dictionary(Text, Text)
 	CheckBootstrap.Declare(runtimeLines)("strict_process_runtools") is heads.First
 	CheckBootstrap.Declare(runtimeLines)("strict_parallel_worth") is heads.Last

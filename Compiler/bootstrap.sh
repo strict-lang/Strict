@@ -91,6 +91,8 @@ if [ ! -x $seeded ]; then echo "$seeded not found"; exit 1; fi
 done_step "Built a first strict with the seed compiler"
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
 # every cache is cold after the seed, the build may take longer than the usual limit
+# one that an earlier build left would be told below as the new one
+rm -f strict.new
 STRICT_SERVER=0 STRICT_DEADLINE=0 ./$seeded build Compiler/Strict.strict >obj/Seed.log 2>&1 || stopped
 ./$seeded stop >/dev/null 2>&1 || true
 rm -f $seeded

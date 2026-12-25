@@ -255,6 +255,8 @@ rem every cache is cold after the seed, the build may take longer than the usual
 set "STRICT_DEADLINE=0"
 rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
 set "STRICT_SERVER=0"
+rem one that an earlier build left would be told below as the new one
+del /q strict.new.exe 2>nul
 .\strict.stageseed.exe build Compiler/Strict.strict >obj\Seed.log 2>&1 || goto :build_failed
 .\strict.stageseed.exe stop >nul 2>&1
 rem stop returns before the server has ended, Windows refuses to delete a running executable
