@@ -1,18 +1,21 @@
 has round LinkRound
 constant anyType = "Strict/Any."
 constant untested = ", a value of several types only has the methods of Any, test it before: x is Text then x.Length"
+constant unknownType = "Strict/Unknown."
+constant untyped = ", its type is not known here, a result Generic needs a type with one Generic member: read the member itself"
 constant Sample = LinkProblem(LinkRound.Single)
 Explain(target Text) Text
 	Sample.Explain("Strict/Missing.Go") is "UnresolvedLink: Strict/Missing.Go, there is no ./Missing.strict"
 	Sample.Explain("Strict/Logger.Go") is "UnresolvedLink: Strict/Logger.Go, taken from ./Logger.strict"
 	Sample.Explain("Strict/B.Go") is "UnresolvedLink: Strict/B.Go in ./Bytecode/A.strict, there is no ./B.strict"
 	Sample.Explain("Strict/Any.Length") is "UnresolvedLink: Strict/Any.Length" + untested
+	Sample.Explain("Strict/Unknown.Code") is "UnresolvedLink: Strict/Unknown.Code" + untyped
 	File("obj/output/Stray.strict").Write("Run\n\t1\nconstant A = 1") is not Error
 	Sample.Explain("Strict/obj/output/Stray.A").EndsWith(":line 3: MembersMustComeBeforeMethods: constant A = 1")
 	path = round.linker.SourcePath(target.Substring(0, target.LastIndexOf(".")))
 	found = "UnresolvedLink: " + target + Place(target)
-	if target.StartsWith(anyType)
-		return found + untested
+	if target.StartsWith(anyType) or target.StartsWith(unknownType)
+		return found + (target.StartsWith(anyType) then untested else untyped)
 	if File(path).Exists is false
 		return found + ", there is no " + path
 	misplaced = ResolveCheck.Misplace(path, File(path).ReadLines)

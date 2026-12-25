@@ -80,12 +80,14 @@ Argument(instanceType Text, name Text) Text
 	Pairing.Argument("Couple(Text, Number)", "first") is "Text"
 	Pairing.Argument("Iterator(Text)", "first") is "Text"
 	Pairing.Argument("List(Text)", "elements") is "Text"
+	Pairing.Argument("Couple(Text)", "Unwrap") is "Text" and Pairing.Argument("Couple(Text, Number)", "Unwrap") is unknown
 	arguments = Arguments(instanceType)
 	base = types.BaseName(instanceType)
 	if arguments.Length is 0 or base is in collections
 		return arguments.Length is 1 then arguments(0) else types.ElementType(instanceType)
 	position = Position(instanceType, name)
-	position >= 0 and position < arguments.Length then arguments(position) else unknown
+	found = arguments.Length is 1 and types.MembersOf(instanceType).TypeOf(name) is "" then 0 else position
+	found >= 0 and found < arguments.Length then arguments(found) else unknown
 Position(instanceType Text, name Text) Number
 	Pairing.Position("Couple(Text, Number)", "second") is 1
 	Pairing.Position("Couple(Text, Number)", "missing") is -1

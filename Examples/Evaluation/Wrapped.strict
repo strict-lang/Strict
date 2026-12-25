@@ -1,0 +1,9 @@
+has Content Generic
+has Size Number
+Unwrap Generic
+	Wrapped(3, 7).Unwrap is 3
+	Wrapped(3, 7).Unwrap + Wrapped(3, 7).Size is 10
+	Wrapped("ab", 7).Unwrap is "ab"
+	Wrapped("ab", 7).Unwrap.Length is 2
+	Wrapped((1, 2), 7).Unwrap.Sum is 3
+	Content
