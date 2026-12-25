@@ -107,18 +107,26 @@ Bucket(key Text) Number
 LoadParts(keys Texts) Dictionary(Text, Text) slow
 	Written.LoadParts(List(Text) + sampleKey).Length >= 0
 	Written.IsBrokenPartRejected
+	wanted = Want(keys)
 	mutable seen = Dictionary(Number, Boolean)
 	mutable result = Dictionary(Text, Text)
 	for keys
 		bucket = Bucket(value)
 		if bucket is not in seen
 			seen(bucket) = true
-			for ParsePart(path + partsSuffix + "/" + bucket + emittedExt).keysAndValues
+			for ParsePart(path + partsSuffix + "/" + bucket + emittedExt, wanted).keysAndValues
 				result(value.Key) = value.Value
 	result
-ParsePart(part Text) Dictionary(Text, Text) slow
+Want(keys Texts) Dictionary(Text, Boolean)
+	sampleKey is in Written.Want(List(Text) + sampleKey)
+	mutable wanted = Dictionary(Text, Boolean)
+	for keys
+		wanted(value) = true
+	wanted
+ParsePart(part Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text) slow
 	File(part).Exists and WholeFile(part).IsFresh then EmissionCache.Counting.Parse(
-		File(part).ReadText
+		File(part).ReadText,
+		wanted
 	) else Dictionary(Text, Text)
 IsBrokenPartRejected Boolean slow
 	part = brokenDir + partsSuffix + "/" + Bucket(sampleKey) + emittedExt
