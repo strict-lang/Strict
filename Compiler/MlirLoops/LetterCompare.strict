@@ -1,0 +1,77 @@
+has function EmitFunction
+has position Number
+constant steps = KindFacts.LetterText + (InstructionEntry.LoadText(2, "\""), InstructionEntry.Binary(InstructionType.Equal, (1, 2)))
+constant twice = steps + InstructionEntry.Binary(InstructionType.NotEqual, (2, 1)) + InstructionEntry.Return(1)
+constant Sample = LetterCompare(LetterCompare.Run(twice), 3)
+constant asciiCount = 128
+constant several = LetterCompare(LetterCompare.Run(List(InstructionEntry) + InstructionEntry.LoadText(0, "ab")), 1)
+constant numbered = LetterCompare(LetterCompare.Run(List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1)), 1)
+constant flagStored = ", %flag : i1, !llvm.ptr"
+Run(instructions List(InstructionEntry)) EmitFunction
+	LetterCompare.Run(steps).method.instructions.Length is 4
+	method = MethodEntry("Run", List(MemberEntry), "None", instructions)
+	EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, method)
+Emit(entry InstructionEntry) Texts
+	Sample.Emit(steps.Last)(1) is "    %t3k = arith.constant 34.0 : f64"
+	Sample.Emit(steps.Last)(2) is "    %t3f = arith.cmpf oeq, %t3l, %t3k : f64"
+	Text.Combine(LetterCompare(Sample.function, 4).Emit(twice(4))).IndexOf("arith.cmpf une, ") > 0
+	LetterCompare(Equality.Same, 2).Emit(Equality.Same.method.instructions(2)).Length is 5
+	code = Code(entry)
+	if code < 0
+		return Equality(function, position).Compare(entry)
+	predicate = entry.kind is InstructionType.Equal then "oeq" else "une"
+	letter = Literal(entry.payload(2)) < 0 then entry.payload(2) else entry.payload(1)
+	number = IrText.Indent + Temp("k") + " = arith.constant " + code + ".0" + IrText.OfF64
+	compare = IrText.Indent + Temp("f") + " = arith.cmpf " + predicate
+	compared = compare + ", " + Temp("l") + ", " + Temp("k") + IrText.OfF64
+	stored = "    llvm.store " + Temp("f") + flagStored
+	lines = (function.Load(Temp("l"), "%r" + letter), number, compared, stored)
+	entry.payload(0) is not 3 then lines else lines + ExactMath(function, position).EmitNumber(Temp("f"), entry)
+Code(entry InstructionEntry) Number
+	Sample.Code(steps.Last) is 34
+	Sample.Code(twice(4)) is 34
+	Sample.Code(InstructionEntry.Binary(InstructionType.LessThan, (1, 2))) is Number.NotFound
+	Sample.Code(InstructionEntry.Binary(InstructionType.Equal, (0, 2))) is Number.NotFound
+	if entry.kind is not in KindShapes.Comparisons
+		return Number.NotFound
+	kinds = KindFacts(function)
+	isFirst = kinds.KindOf(position, entry.payload(1)) is TypeName.Character
+	isSecond = kinds.KindOf(position, entry.payload(2)) is TypeName.Character
+	isFirst is isSecond then Number.NotFound else Literal(entry.payload(isFirst then 2 else 1))
+Literal(register Number) Number
+	Sample.Literal(2) is 34 and Sample.Literal(1) is Number.NotFound
+	several.Literal(0) is Number.NotFound and numbered.Literal(0) is Number.NotFound
+	writer = KindFacts(function).Writer(position, register)
+	if writer < 0 or function.method.instructions(writer).kind is not InstructionType.LoadConstantToRegister
+		return Number.NotFound
+	OfText(PayloadDecoder(function.method.instructions(writer)).Value(1).text)
+OfText(text Text) Number
+	LetterCompare.OfText("a") is 97
+	LetterCompare.OfText("7") is 55
+	LetterCompare.OfText("") is Number.NotFound and LetterCompare.OfText("ab") is Number.NotFound
+	code = text.Length is 1 then text(0).number else asciiCount
+	code < asciiCount then code else Number.NotFound
+Load(entry InstructionEntry) Texts
+	LetterCompare(Sample.function, 2).Load(steps(2)).Length is 0
+	LetterCompare(Sample.function, 0).Load(steps.First).Length > 1
+	if IsUnread
+		return List(Text)
+	LiteralPool(function, position).Literal(PayloadDecoder(entry).Value(1), "%r" + entry.payload(0), "")
+IsUnread Boolean
+	LetterCompare(Sample.function, 2).IsUnread
+	LetterCompare(Sample.function, 0).IsUnread is false
+	LetterCompare(LetterCompare.Run(steps + InstructionEntry.Return(2)), 2).IsUnread is false
+	entry = function.method.instructions(position)
+	if OfText(PayloadDecoder(entry).Value(1).text) < 0
+		return false
+	reuse = LoadReuse(function.method.instructions)
+	for Range(position + 1, function.method.instructions.Length)
+		next = function.method.instructions(value)
+		if entry.payload(0) is in reuse.Reads(next) and LetterCompare(function, value).Code(next) < 0
+			return false
+		if reuse.Write(next) is entry.payload(0)
+			return true
+	true
+Temp(suffix Text) Text
+	Sample.Temp("f") is "%t3f"
+	Temps(position).Temp(suffix)

@@ -26,7 +26,7 @@ Emitted Texts
 	entry = function.method.instructions(position)
 	kind = entry.kind
 	if kind is InstructionType.LoadConstantToRegister
-		return LiteralPool(function, position).Literal(PayloadDecoder(entry).Value(1), "%r" + entry.payload(0), "")
+		return LetterCompare(function, position).Load(entry)
 	if kind is InstructionType.StoreConstantToVariable
 		return LiteralPool(function, position).Literal(PayloadDecoder(entry).Value(0), "%v_" + entry.texts.Last, "")
 	if kind is InstructionType.LoadVariableToRegister
@@ -80,7 +80,7 @@ Calculate(entry InstructionEntry) Texts
 	if entry.kind is InstructionType.OfType
 		return KindChecks(function, position).EmitTest(entry)
 	if StepEntry(function, position).Handles(entry)
-		return Equality(function, position).Compare(entry)
+		return LetterCompare(function, position).Emit(entry)
 	if entry.kind > InstructionType.ArithmeticSeparator
 		return loads + Compare(entry, left + ", " + right)
 	lines = loads + Operate(entry.kind, left, right) + RoundCast(function, position).Store(entry)
