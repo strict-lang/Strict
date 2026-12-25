@@ -1434,7 +1434,7 @@
     %claim = arith.constant false
     %slot = func.call @strict_test_mine(%claim) : (i1) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
-    %hasSlot = arith.cmpi ne, %slot, %null : !llvm.ptr
+    %hasSlot = llvm.icmp "ne" %slot, %null : !llvm.ptr
     cf.cond_br %hasSlot, ^slot_check, ^done(%none : f64)
   ^slot_check:
     %vmStartSlot = llvm.getelementptr %slot[10] : (!llvm.ptr) -> !llvm.ptr, i64
@@ -4038,11 +4038,61 @@
   ^done:
     return
   }
+  // who waits for which constant: the owner token of the waiting thread and the state it waits for, 1024 pairs. The token
+  // is an address inside the memory of its thread, it is only compared: the thread may have ended meanwhile
+  llvm.mlir.global internal @strict_constant_waiters(dense<0> : tensor<2048xi64>) {alignment = 64 : i64} : !llvm.array<2048 x i64>
+  // the first pair with this token, null without one; with claim a free pair gets it
+  func.func private @strict_constant_waiter(%token: i64, %claim: i1) -> !llvm.ptr {
+    %none = arith.constant 0 : i64
+    %two = arith.constant 2 : i64
+    %count = arith.constant 2048 : i64
+    %nothing = llvm.mlir.zero : !llvm.ptr
+    %table = llvm.mlir.addressof @strict_constant_waiters : !llvm.ptr
+    cf.br ^look(%none : i64)
+  ^look(%at: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^pair, ^done(%nothing : !llvm.ptr)
+  ^pair:
+    %pair = llvm.getelementptr %table[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %next = arith.addi %at, %two : i64
+    %found = llvm.load %pair atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isFree = arith.cmpi eq, %found, %none : i64
+    %takes = arith.andi %isFree, %claim : i1
+    cf.cond_br %takes, ^take, ^compare
+  ^compare:
+    %same = arith.cmpi eq, %found, %token : i64
+    cf.cond_br %same, ^done(%pair : !llvm.ptr), ^look(%next : i64)
+  ^take:
+    %claimed = llvm.cmpxchg %pair, %none, %token acq_rel acquire : !llvm.ptr, i64
+    %owns = llvm.extractvalue %claimed[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %owns, ^done(%pair : !llvm.ptr), ^look(%next : i64)
+  ^done(%result: !llvm.ptr):
+    return %result : !llvm.ptr
+  }
+  // the owner of the constant the thread with this token waits for, 0 when it waits for none
+  func.func private @strict_constant_next(%token: i64) -> i64 {
+    %none = arith.constant 0 : i64
+    %false = arith.constant false
+    %nothing = llvm.mlir.zero : !llvm.ptr
+    %pair = func.call @strict_constant_waiter(%token, %false) : (i64, i1) -> !llvm.ptr
+    %isMissing = llvm.icmp "eq" %pair, %nothing : !llvm.ptr
+    cf.cond_br %isMissing, ^done(%none : i64), ^waiting
+  ^waiting:
+    %setSlot = llvm.getelementptr %pair[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %waited = llvm.load %setSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isEmpty = arith.cmpi eq, %waited, %none : i64
+    cf.cond_br %isEmpty, ^done(%none : i64), ^owned
+  ^owned:
+    %waitedSet = llvm.inttoptr %waited : i64 to !llvm.ptr
+    %owner = llvm.load %waitedSet atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    cf.br ^done(%owner : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
   // waits until the constant state at %set is ready, true when the threads owning it and the constants they wait
   // for lead back to this thread (%wait, its owner token): none of them can ever finish
   func.func private @strict_constant_blocked(%set: !llvm.ptr, %wait: !llvm.ptr) -> i1 {
     %setAddress = llvm.ptrtoint %set : !llvm.ptr to i64
-    llvm.store %setAddress, %wait atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %self = llvm.ptrtoint %wait : !llvm.ptr to i64
     %none = arith.constant 0 : i64
     %ready = arith.constant 2 : i64
@@ -4050,6 +4100,19 @@
     %longest = arith.constant 4096 : i64
     %false = arith.constant false
     %true = arith.constant true
+    %nothing = llvm.mlir.zero : !llvm.ptr
+    cf.br ^enter
+  ^enter:
+    %pair = func.call @strict_constant_waiter(%self, %true) : (i64, i1) -> !llvm.ptr
+    %isFull = llvm.icmp "eq" %pair, %nothing : !llvm.ptr
+    cf.cond_br %isFull, ^full, ^entered
+  ^full:
+    func.call @strict_gc_poll() : () -> ()
+    llvm.call @strict_pause() : () -> ()
+    cf.br ^enter
+  ^entered:
+    %waitSlot = llvm.getelementptr %pair[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %setAddress, %waitSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     cf.br ^spin
   ^spin:
     func.call @strict_gc_poll() : () -> ()
@@ -4066,17 +4129,12 @@
     %stops = arith.ori %isFree, %isLong : i1
     cf.cond_br %stops, ^spin, ^owned
   ^owned:
-    %ownerWait = llvm.inttoptr %owner : i64 to !llvm.ptr
-    %waited = llvm.load %ownerWait atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isWaiting = arith.cmpi ne, %waited, %none : i64
-    cf.cond_br %isWaiting, ^next, ^spin
-  ^next:
-    %waitedSet = llvm.inttoptr %waited : i64 to !llvm.ptr
-    %nextOwner = llvm.load %waitedSet atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %nextOwner = func.call @strict_constant_next(%owner) : (i64) -> i64
     %nextSteps = arith.addi %steps, %one : i64
     cf.br ^walk(%nextOwner, %nextSteps : i64, i64)
   ^done(%cycle: i1):
-    llvm.store %none, %wait atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %none, %waitSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %none, %pair atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return %cycle : i1
   }
   // a method entered with less than 1 MB of the main stack left returns a StackOverflow Error (the Strict VM after

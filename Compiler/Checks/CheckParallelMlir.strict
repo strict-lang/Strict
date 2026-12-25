@@ -342,7 +342,7 @@ CardsTail Text
 ToolsPart Text
 	CheckParallelMlir.ToolsPart.Length > 0
 	mutable out = List(Text)
-	out = out + "llvm.func @test_claiming(i64)\nllvm.func @test_publishing(i64)\nllvm.func @test_retired(i64)"
+	out = out + "llvm.func @test_claiming(i64)\nllvm.func @test_publishing(i64)\nllvm.func @test_retired(i64)\nllvm.func @test_walking()"
 	out = out + "llvm.mlir.global internal constant @test_shell(\"cmd\\00\") : !llvm.array<4 x i8>"
 	out = out + "func.func @test_tools(%ln: ~p, %cn: i64) -> f64 {\n%z = ~a0.0 : f64\n%st = ~a0 : i64\n%o = ~a1 : i64"
 	out = out + "%to = arith.sitofp %cn : i64 to f64\n%ls = ~clist_new(%to, %to) : (f64, f64) -> f64\ncf.br ^nx(%st : i64)"
