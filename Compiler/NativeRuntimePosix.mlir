@@ -586,6 +586,7 @@
   }
   llvm.func @open(!llvm.ptr, i32, ...) -> i32
   llvm.func @flock(i32, i32) -> i32
+  llvm.func @futimens(i32, !llvm.ptr) -> i32
   // closes the descriptor of a file this process holds with File.IsLocked, entries keep descriptor + 1 as 0 means free
   func.func private @strict_file_unlocked(%path: f64) {
     %zero = arith.constant 0 : i64
@@ -601,7 +602,7 @@
   ^done:
     return
   }
-  // holds an exclusive lock on the file until File.Delete or the end of this process
+  // holds an exclusive lock on the file until File.Delete or the end of this process, a file that was left gets the time of now
   func.func private @strict_file_islocked(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %flags = arith.constant 524354 : i32
@@ -622,6 +623,8 @@
     %no = arith.constant 0.0 : f64
     return %no : f64
   ^held:
+    %now = llvm.mlir.zero : !llvm.ptr
+    %renewed = llvm.call @futimens(%descriptor, %now) : (i32, !llvm.ptr) -> i32
     %stored = arith.extsi %descriptor : i32 to i64
     %one = arith.constant 1 : i64
     %kept = arith.addi %stored, %one : i64
