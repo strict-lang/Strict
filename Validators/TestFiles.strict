@@ -17,6 +17,10 @@ Issues List(ValidationIssue)
 	Saving.Issues.First to Text is "TestMustNotTouchFiles: ArenaProfile.Empty.Saved is not Error" + Hint
 	Saving.Issues.First.Line is 2 and Listing.Issues.First.Line is 1
 	Marked.Issues.Length is 0 and Inside.Issues.Length is 0
+	TestFiles(
+		"Demo/Writer.strict",
+		("constant filePath = \"out.txt\"", "Run", "\tFile(filePath).Write(\"ok\")")
+	).Issues.Length is 0
 	Deeper.Issues.Length is 0
 	Saving.Issues.Length is 1 and Listing.Issues.First.ruleName is testMustNotTouch and Doubled.Issues.Length is 2
 	TestFiles(Marked.path, Marked.lines, Saving.reaching).Issues.Length is 0
@@ -32,7 +36,9 @@ Issues List(ValidationIssue)
 	issues
 IsUnit(header Text) Boolean
 	Saving.IsUnit("Count Number") and Saving.IsUnit("Saved Number slow") is false and Saving.IsUnit("Go native") is false
-	Tokenizer(header).Tokens.Last is not in ("slow", "native")
+	Saving.IsUnit("Run") is false and Saving.IsUnit("Run Number") is false
+	tokens = Tokenizer(header).Tokens
+	tokens.First is not "Run" and tokens.Last is not in ("slow", "native")
 FindTouches(header Number) List(ValidationIssue)
 	Saving.FindTouches(0).Length is 1 and Listing.FindTouches(1).Length is 0
 	for TestChecks(lines).Tests(header)
