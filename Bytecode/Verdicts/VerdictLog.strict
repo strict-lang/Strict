@@ -70,7 +70,7 @@ Differs(before Text, now Text) Text
 	""
 Head(uses Text) Texts
 	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is ""
-	(BinarySources.CompilerStamp to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
+	(FrontendStamp.VmCurrent to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
 Judge(stored Texts, head Texts, print Text, failed Number) Text
 	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=4", 0) is "kept passed same"
 	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=5", 1) is "kept failed other A"
@@ -106,6 +106,11 @@ IsKept Boolean
 	Logging.cache.Save(grown) is not Error and Deciding.IsKept
 	Deciding.Note(first, 1) is not Error and Deciding.IsKept is false
 	VerdictLog(BinaryFile("./Missing.strict"), true, true).IsKept is false
+	Logging.Renew(first) is not Error and File(Logging.Path).Write(
+		(List(Text) + (FrontendStamp.VmCurrent + 1 to Text)) + File(Logging.Path).ReadLines.Slice(
+			1, File(Logging.Path).ReadLines.Length - 1
+		)
+	) is not Error and Deciding.IsKept is false
 	if isDeciding is false or File(Path).Exists is false
 		return false
 	stored = File(Path).ReadLines
@@ -113,11 +118,14 @@ IsKept Boolean
 		return false
 	head = Head(stored(3))
 	head.Last is not unknownHash and stored.Slice(0, head.Length) is head
-IsPassed(named NamedFiles) Boolean
+IsPassed(named NamedFiles, isRerun = false) Boolean
 	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew(first) is not Error
 	FileUse.Single.IsWritten(spare + "8") and Deciding.IsPassed(NamedFiles.None)
+	File(NamedFiles.Rerun(FileUse.Single.cache.source)).Write("") is not Error
+	Deciding.IsPassed(NamedFiles.None) is false and Deciding.IsPassed(NamedFiles.None, true)
+	File(NamedFiles.Rerun(FileUse.Single.cache.source)).Delete is not Error
 	Logging.IsPassed(NamedFiles.None) is false
-	named.IsPassed(cache.source) or IsKept and named.IsPassed(cache.source, false, true)
+	named.IsPassed(cache.source, isRerun) or IsKept and named.IsPassed(cache.source, isRerun, true)
 Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored
