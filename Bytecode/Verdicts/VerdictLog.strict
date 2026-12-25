@@ -26,7 +26,7 @@ FailedPath Text
 	cache.Path.Replace(binaryExtension, ".failed")
 Head(uses Text) Texts
 	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is ""
-	(BinarySources.CompilerStamp to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
+	(FrontendStamp.VmCurrent to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
 Note(failed Number)
 	Logging.cache.Save(tested) is not Error and Logging.Note(1) is not Error
 	File(Logging.cache.Path).Exists is false
