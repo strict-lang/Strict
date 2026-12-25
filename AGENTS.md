@@ -81,6 +81,7 @@ File(path).Write(text.Replace("old", "new"))
 - Exercise slow tests by method or natively. A plain file test includes mutation. Never mutate IO or model loading.
 - Require zero issues from `strict check <changed folder>` in seconds. Avoid casual root sweeps.
 - Test changed files, their package on VM and native, and one direct consumer. Reserve expensive runs for the agreed gate.
+- Times a command prints add up: one line per step in the order they end, each with the time since the line before, work side by side is one step, only the last line has the total (Expressions/Phases.strict, both bootstrap scripts). Name a single program only when it fails or is far too slow, never by an internal name alone.
 - Keep exit codes visible. Report missing tools, linker and platform failures. Record second-pass-only successes as faults with test and line.
 - Measure Release builds without competing builds. Report time, allocations and size. Below 5% is noise. Prefer speed from 5%. Record the cost of semantic fixes.
 - Keep diagnostics costing over about 1% out of release. Surface errors in every mode.

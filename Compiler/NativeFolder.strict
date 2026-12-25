@@ -37,7 +37,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	mutable profile = BuildProfile
 	inlined = profile.Inline(Order(MissingNatives(types, path, root).Complete, paths.Length), memory.inlined)
 	Phases.Report("Frontend done", started)
-	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files", started)
+	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files")
 	EmitModule(
 		inlined,
 		isProgram then "Run" else TestCodegen.Runner,

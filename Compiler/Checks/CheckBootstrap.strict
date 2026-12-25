@@ -51,9 +51,16 @@ Seeded Text slow
 	ran = Process.RunTool(Intermediates.Shell, seedCheck, seedSeconds)
 	if ran.exitCode is 0 and File(cachedSeed).Exists
 		File(cachedStamp).Write(stamp)
+	problem = Judge(ran)
+	problem is "" then Ship(TypeSource.Absolute(CheckTests.Tool)) else problem
+Judge(ran ProcessResult) Text
+	CheckBootstrap.Judge(ProcessResult(1, "a", "b")) is "BootstrapSeedFails: ab"
+	CheckBootstrap.Judge(ProcessResult(0, "01.0s: a\nTotal: 03.0s, b", "")).StartsWith("BootstrapTimes: ")
+	CheckBootstrap.Judge(ProcessResult(0, "01.0s: a\nTotal: 01.0s, b", "")) is ""
+	untold = Phases.Problem(ran.Output)
 	if ran.exitCode is not 0
 		return "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
-	Ship(TypeSource.Absolute(CheckTests.Tool))
+	untold is "" then "" else "BootstrapTimes: " + untold
 Ship(tool Text) Text slow
 	home = Directory.Current
 	Directory.Create(copyGit)

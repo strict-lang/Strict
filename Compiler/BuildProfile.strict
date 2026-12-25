@@ -7,7 +7,6 @@ constant pkgTools = Toolchain(Platform.Current, stagePkg)
 constant skipTools = Toolchain(Platform.Current, stageSkip)
 constant subfolderBytes = 80000
 constant rootChunkLimit = 8
-constant strictStage = "STRICT_STAGE"
 constant buildVerb = "build"
 constant changedPrefix = "changed "
 constant inputsLabel = "Dependency inventory ("
@@ -18,7 +17,7 @@ constant typesLabel = " types)"
 constant ofLabel = " of "
 Reason(cache NativeCache, phase = "Compiler build cache") Text
 	started = Process.Elapsed
-	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable(strictStage)) is not ""
+	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable("STRICT_STAGE")) is not ""
 	reason = isDisabled then "uncached" else CacheReason(cache).Text
 	Phases.Report(phase + (reason is "" then " hit" else " miss"), started)
 	if reason is ""
@@ -59,27 +58,15 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty, reason = "") Number
 	) else compiler.Compile(cache.command, rest, files, emission)
 	cached = compiler.cached
 	answer = compiler.answer
-	if result is 0 and compiler.delivered is not ""
-		logger.Log(Announce(compiler.delivered, Process.Elapsed - started))
 	if result is 0
 		cache.Save(inputs)
+	if result is 0 and compiler.delivered is not ""
+		Phases.End(Announce(compiler.delivered))
 	result
-Announce(delivered Text, elapsed Number, stage = Process.Variable(strictStage), owner = "\t") Text
-	BuildProfile.Announce("Built ./strict.exe", 562.31, "", "") is "Total: 562.3s, strict.exe built"
-	constant seedOut = "Built ./obj/strict.stageseed.exe"
-	BuildProfile.Announce(seedOut, 218.5, "seed", "") is "Seed stage: 218.5s, strict.stageseed.exe built"
-	BuildProfile.Announce("Built ./strict.exe", 156.3, "", "strict.stageseed") is "Final stage: 156.3s, strict.exe built"
-	BuildProfile.Announce("Built ./obj/strict.stage2.exe", 19.4, "2", "") is "Stage 2: 19.4s, strict.stage2.exe built"
-	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1, "", "") is "Total: 01.0s, A.exe built"
-	BuildProfile.Announce("", 1, "", "") is ""
-	if delivered is ""
-		return ""
-	cleaned = Intermediates.Stage(stage)
-	caller = owner is "\t" then ServerFamily.Owner(Process.Current.executable) else owner
-	fromSeed = caller is "strict.stageseed" then "Final stage" else "Total"
-	label = cleaned is "seed" then "Seed stage" else (cleaned is not "" then "Stage " + cleaned else fromSeed)
-	built = Path(delivered.Substring(6).Split(", ").First).FileName.text
-	label + ": " + Phases.Seconds(elapsed) + "s, " + built + " built"
+Announce(delivered Text) Text
+	BuildProfile.Announce("Built ./obj/strict.stage2.exe") is "strict.stage2.exe built"
+	BuildProfile.Announce("Built ./obj/A.exe, unchanged") is "A.exe built"
+	Path(delivered.Substring(6).Split(", ").First).FileName.text + " built"
 Runtime(build NativeBuild, program Text, files RuntimeFiles) Text
 	started = Process.Elapsed
 	text = build.Mlir(program, files, build.Target)

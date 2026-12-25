@@ -54,6 +54,9 @@ Build(code Number, part Text, label Text) Text slow
 	isTested = "Test passed" is in output or "tests passed" is in output or code is 0 and "Test failed" is in output
 	logger.Log((Process.Elapsed - started).Round(1) + "s: " + label)
 	isRight = ran.exitCode is code and part is in output and isTested is false
+	untold = "Total: " is in output then Phases.Problem(ran.Output) else ""
+	if untold is not ""
+		return " " + label + ": " + untold + "\n" + output
 	isRight then "" else " " + label + " ended with " + ran.exitCode + " without " + part + ": " + output
 Refused Text slow
 	before = File(project.Executable).Modified

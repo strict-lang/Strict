@@ -106,7 +106,7 @@ CheckPulled(repo Text) Text slow
 	Directory.Change(home)
 	if "strict build full updates it" is not in committed.Output or "rebuilding" is in committed.Output
 		return "CommitRebuiltStrict: a local commit has to print one line and rebuild nothing: " + committed.Output
-	"older than Strict sources, rebuilding" is in pulled.Output then "" else "PullRebuiltNothing: " + pulled.Output
+	"rebuilding it first" is in pulled.Output then "" else "PullRebuiltNothing: " + pulled.Output
 Place(repo Text, tool Text) Text
 	CheckCommandLine.Place("a", "./strict.new.exe") is "a/strict.exe"
 	CheckCommandLine.Place("a", "./strict.new") is "a/strict"

@@ -101,6 +101,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	if folder is not home
 		Directory.Change(folder)
 	Socket.Output(socket)
+	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	isCode = Scripted.IsRun(arguments)
 	key = AnswerCache.Key(folder, arguments)
 	isSame = last.folder is "" or last.folder is key or last.folder is folder
@@ -124,7 +125,6 @@ Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Log((build, "Missing.strict", ".")).code is not 0 and Process.IsLowered is started
 	Process.Lower(true) is not Error and Strict.Log((test, "Missing.strict", ".")).code is not 0
 	Process.IsLowered is (Process.OperatingSystem is "Windows") and Process.Lower(false) is not Error
-	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	home = RealPath.Of(".")
 	Directory.Change(home)
 	wasLowered = Prioritized(arguments).HasLowered

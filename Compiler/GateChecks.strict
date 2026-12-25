@@ -1,6 +1,7 @@
 has target Text
 has previous = ""
 constant commandSeconds = CommandLimit.Scale(1800)
+constant slowSeconds = CommandLimit.Scale(900)
 constant gigabyte = 1073741824
 constant spareBytes = 20 * gigabyte
 constant Programs = (
@@ -34,6 +35,7 @@ Refuse Text slow
 	end = Intermediates.IsWindows then Commands else List(Text)
 	sharded = GateShards(end.Length > 0 then shardCount else 0)
 	built = sharded.count > 0 then sharded.Prebuild(target, Programs.Last, commandSeconds) else ""
+	Phases.Step("Built the program that compares edits with fresh builds")
 	built is "" then Rest(end, sharded, Intermediates.Checks(Intermediates.Changes(previous))) else Stop(
 		Report(Programs.Length - 1, built)
 	)
@@ -49,8 +51,28 @@ Rest(end Texts, sharded GateShards, rest Texts) Text slow
 			allEnd.Length is 0 then List(Text) else Programs.Slice(0, allEnd.Length)
 		)
 	)
+	count = rest.Length + end.Length
+	logger.Log("Checking the new strict with " + count + " programs, tests and folders side by side, 10 to 20 minutes")
+	ran = Beside(commands, labels)
+	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
+	refused = JudgeAll(rest, sharded.Merge(ran))
+	Phases.Step("Proved that the new strict builds itself to the same code")
+	refused
+Beside(commands Texts, labels Texts) List(ProcessResult) slow
+	Missing.Beside(Passing, List(Text) + "a").First.exitCode is 0
+	before = logger.Capture(true)
 	ran = ToolRunner(Intermediates.Shell).Waves(commands, ToolRunner.CommandBytes, labels, Width(commands.Length))
-	JudgeAll(rest, sharded.Merge(ran))
+	for (before + "\n" + Slowest(logger.Capture(false).Lines, slowSeconds)).Trim.Lines
+		logger.Log(value)
+	ran
+Slowest(lines Texts, limit Number) Text
+	Missing.Slowest(("700.5s: A/B", "20.0s: C"), 600) is "Far too slow: A/B with 701 s"
+	Missing.Slowest(List(Text) + "20.0s: C", 600) is ""
+	mutable found = List(Mutable(Text))
+	for Phases.Times(lines, Phases.Timed, "")
+		if value > limit
+			found.Add(lines(index).Split(Phases.Timed).Last + " with " + value.Round + " s")
+	found.Length is 0 then "" else "Far too slow: " + Text.Combine(found)
 Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) Number
 	Missing.Width(10, 100 * gigabyte, 128 * gigabyte) > 1 and Missing.Width(10, 19 * gigabyte, 128 * gigabyte) is 1
 	Missing.Width(10, 8 * gigabyte, 24 * gigabyte) is 1

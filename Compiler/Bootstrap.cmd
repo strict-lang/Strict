@@ -7,12 +7,15 @@ if "%~1"==":part" goto :part
 rem check: only proves the seed builds the current sources into obj, nothing is replaced (CheckBootstrap)
 set "CHECK="
 if /i "%~1"=="check" set "CHECK=1"
-rem every finished step prints the time since the previous one, like 12.3s: Lowered the seed's MLIR, and the total at the end
+rem every finished step prints the time since the line before, like 12.3s: Lowered the seed's MLIR, together they are the total in
+rem the last line. STRICT_SPENT has the tenths of a second strict build has already told (SelfTarget.Seed)
 call :clock
 set "BEGUN=%CENTI%"
+if not defined STRICT_SPENT set "STRICT_SPENT=0"
+set "TOLD=%STRICT_SPENT%"
 rem a strict.exe that does not even answer its version is not worth keeping, the new one takes its place
 if not defined CHECK if exist ..\strict.exe ..\strict.exe version >nul 2>&1 || (del ..\strict.broken.exe 2>nul & ren ..\strict.exe strict.broken.exe & echo strict.exe does not start, it is now strict.broken.exe)
-if defined CHECK (echo Checking that the seed Bootstrap.mlir builds the current sources, nothing is replaced.) else (echo Building strict.exe from the seed Bootstrap.mlir in three steps: the seed compiler, with it a first strict, with that one strict.exe. No tests run.)
+if defined CHECK (echo Checking that the seed Bootstrap.mlir builds the current sources, nothing is replaced.) else (echo Building strict.exe from the seed Bootstrap.mlir in three steps: the seed compiler, with it a first strict, with that one strict.exe. No tests run, it takes 2 to 7 minutes.)
 rem an old strict server would answer the new strict.exe
 if not defined CHECK if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 rem the install checks run strict by name, it is on the PATH (README)
@@ -194,8 +197,6 @@ if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
 if defined CHECK if exist "%~dp0..\obj\SeedCheckCompiler.exe" goto :check_cached
-call :clock
-set "MARK=%CENTI%"
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > %WORK%.mlir
 goto :lower
@@ -241,29 +242,30 @@ rem an older compiler would keep the object of runtime files that have changed. 
 del /q Compiler\Shipped\native\*.o 2>nul
 set "STRICT_STAGE=seed"
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
-obj\SeedCompiler.exe build Compiler/Strict.strict . windows || goto :failed
+obj\SeedCompiler.exe build Compiler/Strict.strict . windows >obj\Seed.log 2>&1 || goto :build_failed
 set "STRICT_STAGE="
 del obj\SeedCompiler.exe
 rem a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
 if exist obj\strict.stageseed.exe move /y obj\strict.stageseed.exe strict.stageseed.exe >nul
 if not exist strict.stageseed.exe echo strict.stageseed.exe not found
-if not exist strict.stageseed.exe goto :failed
+if not exist strict.stageseed.exe goto :build_failed
+call :done "Built a first strict with the seed compiler"
 set "STRICT_GPU=%GPU%"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
 rem every cache is cold after the seed, the build may take longer than the usual limit
 set "STRICT_DEADLINE=0"
 rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
 set "STRICT_SERVER=0"
-.\strict.stageseed.exe build Compiler/Strict.strict || goto :failed
+.\strict.stageseed.exe build Compiler/Strict.strict >obj\Seed.log 2>&1 || goto :build_failed
 .\strict.stageseed.exe stop >nul 2>&1
 rem stop returns before the server has ended, Windows refuses to delete a running executable
 for /l %%N in (1,1,20) do if exist strict.stageseed.exe (del strict.stageseed.exe 2>nul & if exist strict.stageseed.exe ping -n 2 127.0.0.1 >nul)
 if exist strict.stageseed.exe echo strict.stageseed.exe is still running, delete it when it has ended
 if exist strict.new.exe echo The sources are not as pushed, so strict.exe stays. The new one is strict.new.exe, strict build full checks and installs it.
 if not exist strict.exe echo strict.exe not found
-if not exist strict.exe goto :failed
-call :took %BEGUN%
-echo Total: %SECONDS%s %CD%\strict.exe
+if not exist strict.exe goto :build_failed
+call :done "Built strict.exe with the first strict"
+call :total "strict.exe built"
 exit /b 0
 :check_cached
 cd ..
@@ -279,22 +281,24 @@ set "STRICT_STAGE=seedcheck"
 set "STRICT_SERVER=0"
 pushd obj\output\SeedCheck
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
-"%~dp0..\obj\SeedCheckCompiler.exe" build Compiler/Strict.strict . windows
+"%~dp0..\obj\SeedCheckCompiler.exe" build Compiler/Strict.strict . windows >"%~dp0..\obj\Seed.log" 2>&1
 set "BUILT=%ERRORLEVEL%"
 if not exist obj\strict.stageseedcheck.exe set "BUILT=1"
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
 popd
 if not "%BUILT%"=="0" (
     if exist obj\SeedCheckCompiler.exe del obj\SeedCheckCompiler.exe
-    goto :failed
+    goto :build_failed
 )
-call :took %BEGUN%
-echo Total: %SECONDS%s, the seed builds the current sources
+call :done "Built a first strict with the seed compiler"
+call :total "the seed builds the current sources"
 exit /b 0
+:build_failed
+type obj\Seed.log
 :failed
 if exist obj\SeedCompiler.exe del obj\SeedCompiler.exe
-call :took %BEGUN%
-echo Total: %SECONDS%s, the bootstrap failed
+call :done "Stopped"
+call :total "the bootstrap failed"
 exit /b 1
 
 rem centiseconds since midnight from %TIME% (HH:MM:SS.cc or HH:MM:SS,cc), the 1 in front keeps 08 and 09 decimal
@@ -302,18 +306,22 @@ rem centiseconds since midnight from %TIME% (HH:MM:SS.cc or HH:MM:SS,cc), the 1 
 set "NOW=%TIME: =0%"
 set /a "CENTI=((1%NOW:~0,2%-100)*3600+(1%NOW:~3,2%-100)*60+(1%NOW:~6,2%-100))*100+(1%NOW:~9,2%-100)"
 exit /b 0
-rem prints the time since the previous finished step with what %1 finished
+rem prints the time since the previous line with what %1 finished. The tenths told so far are kept, so the lines add up to the total
 :done
-call :took %MARK%
-echo %SECONDS%s: %~1
-set "MARK=%CENTI%"
-exit /b 0
-rem seconds since the centiseconds %1 with one decimal, like 05.2
-:took
 call :clock
-set /a "PASSED=CENTI-%~1"
+set /a "PASSED=CENTI-BEGUN"
 if %PASSED% lss 0 set /a "PASSED+=8640000"
-set /a "WHOLE=PASSED/100, TENTH=PASSED%%100/10"
+set /a "TENTHS=PASSED/10+STRICT_SPENT, ADDED=TENTHS-TOLD, TOLD=TENTHS"
+call :shown %ADDED%
+if not defined STRICT_PART echo %SECONDS%s: %~1
+exit /b 0
+:total
+call :shown %TOLD%
+if not defined STRICT_PART echo Total: %SECONDS%s, %~1
+exit /b 0
+rem %1 tenths of a second with one decimal, like 05.2
+:shown
+set /a "WHOLE=%1/10, TENTH=%1%%10"
 set "SECONDS=%WHOLE%.%TENTH%"
 if %WHOLE% lss 10 set "SECONDS=0%SECONDS%"
 exit /b 0

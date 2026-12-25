@@ -59,7 +59,7 @@ Again(arguments Text, label Text, failed ProcessResult, seconds = Process.ToolSe
 	Echo.Again(Echoed + "a", "Echo a", ProcessResult(1, "", "")).exitCode is 0
 	ToolRunner("noSuchStrictTool").Again("", "x", ProcessResult(1, "", "")).exitCode is not 0
 	logger.Log(Rerunning(label, failed))
-	Process.RunTools(name, List(Text) + arguments, seconds, List(Text) + label).First
+	Process.RunTool(name, arguments, seconds)
 Rerunning(label Text, failed ProcessResult) Text
 	Echo.Rerunning("S", flaky) is Rerun + "S" + Beside + "1): Test failed: a | got: 2 | x | y | z"
 	Echo.Rerunning("S", slow).EndsWith("1): Test too slow: b in Go at A.strict:line 2 (9 ms) | " + slowShown)

@@ -1,11 +1,19 @@
 constant isRequested = Process.Variable("STRICT_BUILD_PROFILE") is "1"
 constant shown = "STRICT_PHASES"
-constant shownFor = ("build", "check")
+constant hidden = "0"
+constant joined = "2"
+constant clock = "STRICT_CLOCK"
+constant Part = "STRICT_PART"
+constant listing = ("Building", "01.2s: Checked", "a", "10.0s: Linked", "Total: 11.2s, A.exe built")
+constant total = "Total: "
+constant Timed = "s: "
+constant summed = "s, "
+constant rounding = 0.05
 IsDetailed Boolean
 	isRequested
 Line(phase Text, elapsed Number) Text
 	Phases.Line("MLIR emission", 5.891) is "05.9s: MLIR emission"
-	Seconds(elapsed) + "s: " + phase
+	Seconds(elapsed) + Timed + phase
 Seconds(seconds Number) Text
 	Phases.Seconds(0.9) is "00.9" and Phases.Seconds(5.24) is "05.2"
 	Phases.Seconds(41) is "41.0" and Phases.Seconds(123.45) is "123.5"
@@ -13,21 +21,75 @@ Seconds(seconds Number) Text
 	whole = (tenths / 10).Floor
 	(whole < 10 then "0" else "") + whole + "." + tenths % 10
 Choose(command Text)
-	Process.ChangeVariable(shown, Setting(command, IsDetailed))
+	Process.ChangeVariable(shown, Process.Variable(Part) is "" then Setting(command, IsDetailed) else hidden)
+	Process.ChangeVariable(clock, "" + Process.Elapsed + " 0")
 Setting(command Text, isProfiled Boolean) Text
-	Phases.Setting("build", false) is "1" and Phases.Setting("check", false) is "1" and Phases.Setting("run", true) is "0"
-	Phases.Setting("test", true) is "1" and Phases.Setting("test", false) is "0"
-	command is in shownFor or command is "test" and isProfiled then "1" else "0"
+	Phases.Setting("build", false) is "1" and Phases.Setting("check", false) is "1"
+	Phases.Setting("run", true) is hidden
+	Phases.Setting("test", true) is "1" and Phases.Setting("test", false) is hidden
+	command is in ("build", "check") or command is "test" and isProfiled then "1" else hidden
+Join(isJoined Boolean)
+	Process.ChangeVariable(shown, isJoined then joined else "1")
+Told Number
+	Process.ChangeVariable(clock, "5 12") is not Error and Phases.Told is 12
+	parts = Process.Variable(clock).Split(" ")
+	parts.Length is 2 then parts.Last to Number else 0
+Passed Number
+	Phases.Collect(48, "a", "A").Trim.Lines.Last is "Total: 05.0s, A" and Phases.Passed >= 50
+	parts = Process.Variable(clock).Split(" ")
+	parts.Length is 2 then ((Process.Elapsed - (parts.First to Number)) * 10).Round else 0
 Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
 	if Process.Variable(shown) is not "0" and IsDetailed
 		logger.Log("  [build] " + phase + ": " + elapsed.Round(4) + " s")
-Step(phase Text, started Number, always = false)
-	Phases.Step("a", Process.Elapsed) is not Error
-	elapsed = Process.Elapsed - started
-	if Process.Variable(shown) is not "0" and IsDetailed is false and (always or elapsed >= 0.5)
-		logger.Log(Line(phase, elapsed))
+Step(phase Text, least = 5)
+	Phases.Collect(12, "a", "").Trim is "03.8s: a"
+	now = Passed
+	before = Told
+	if Process.Variable(shown) is hidden or IsDetailed or now - before < least
+		return
+	Process.ChangeVariable(clock, Process.Variable(clock).Split(" ").First + " " + now)
+	logger.Log(Line(phase, (now - before) / 10))
+End(result Text)
+	Phases.Problem(Phases.Collect(48, "a", "A")) is "the times add up to 0.2, not to 5"
+	setting = Process.Variable(shown)
+	if setting is joined
+		Step(result, 0)
+	else if setting is not hidden
+		Step("Saved what the next build reuses", 1)
+		logger.Log(total + Seconds((IsDetailed then Passed else Told) / 10) + summed + result)
+Collect(told Number, phase Text, result Text) Text
+	Phases.Collect(0, "a", "b").Trim.Lines is ("05.0s: a", "Total: 05.0s, b")
+	Join(false)
+	Process.ChangeVariable(clock, "" + (Process.Elapsed - 5) + " " + told)
+	ignore(logger.Capture(true))
+	Step(phase)
+	if result is not ""
+		End(result)
+	logger.Capture(false)
+Problem(output Text) Text
+	Phases.Problem(Text.Combine(listing, "\n")) is ""
+	Phases.Problem(Text.Combine(listing + "b", "\n")) is "the last line is not the total: b"
+	Phases.Problem(Text.Combine(listing + listing, "\n")) is "2 lines have a total"
+	Phases.Problem("01.0s: a\nTotal: 02.0s, b") is "the times add up to 1, not to 2"
+	lines = output.Trim.Lines
+	totals = Times(lines, summed, total)
+	sum = Times(lines, Timed, "").Sum
+	if totals.Length is not 1
+		return "" + totals.Length + " lines have a total"
+	if lines.Last.StartsWith(total) is false
+		return "the last line is not the total: " + lines.Last
+	isSame = (sum - totals.First).Absolute < rounding
+	isSame then "" else "the times add up to " + sum.Round(1) + ", not to " + totals.First
+Times(lines Texts, ending Text, start Text) Numbers
+	Phases.Times(listing, Timed, "") is (1.2, 10)
+	Phases.Times(listing, summed, total) is List(Number) + 11.2
+	for lines
+		if value.StartsWith(start) and value.IndexOf(ending) > start.Length
+			amount = value.Substring(start.Length, value.IndexOf(ending) - start.Length) to Number
+			if amount is not Error
+				amount
 Shapes(files Texts) List(TypeShape)
 	started = Process.Elapsed
 	shapes = ResolveCheck.Shapes(files)

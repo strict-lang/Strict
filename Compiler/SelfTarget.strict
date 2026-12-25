@@ -59,7 +59,8 @@ Seed(arguments Texts, code Number) Number slow
 	SelfTarget(SelfBuild("obj/output/Missing", "strict.exe")).Seed(plain, 1) is 1
 	if code is in (0, BuildLock.Busy) or IsSelfBuild(arguments) is false or CanSeed(arguments) is false
 		return code
-	logger.Log(SeedNotice(code))
+	Phases.Step(SeedNotice(code), 0)
+	Process.ChangeVariable("STRICT_SPENT", "" + Phases.Told)
 	isWindows = Process.OperatingSystem is "Windows"
 	script = TypeSource.Absolute(build.root) + (isWindows then "/Compiler/Bootstrap.cmd" else "/Compiler/bootstrap.sh")
 	shell = isWindows then Process.Variable("ComSpec") else "sh"

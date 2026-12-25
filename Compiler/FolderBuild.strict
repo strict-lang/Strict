@@ -45,11 +45,13 @@ Result Number slow
 		return chosen.Length is 1 then Command.Launch(Command.Root(chosen + options), ".") else Several(programs)
 	wanted = Buildable(programs, options)
 	failing = BuildAll(wanted, options)
-	logger.Log(Summary(wanted, failing))
+	Phases.Join(false)
+	Phases.End(Summary(wanted, failing))
 	failing.Length
 BuildAll(programs Texts, options Texts) Texts slow
 	FolderBuild(List(Text)).BuildAll(List(Text), List(Text)).Length is 0
 	mutable failing = List(Text)
+	Phases.Join(true)
 	for programs
 		if index > 0
 			logger.Log(" ")
@@ -79,11 +81,11 @@ Write(name Text, lines Texts) Text slow
 	File(Pages + name + strictExtension).Write(lines)
 	Pages + name + strictExtension
 Summary(built Texts, failing Texts) Text
-	FolderBuild(List(Text)).Summary(("./A.strict", "./B.strict"), List(Text)) is "Built 2 programs: A, B"
-	FolderBuild(List(Text)).Summary(("A", "B"), List(Text) + "B") is "Built 1 of 2 programs: A, failed: B"
+	FolderBuild(List(Text)).Summary(("./A.strict", "./B.strict"), List(Text)) is "built 2 programs: A, B"
+	FolderBuild(List(Text)).Summary(("A", "B"), List(Text) + "B") is "built 1 of 2 programs: A, failed: B"
 	total = failing.Length is 0 then "" else " of " + built.Length
 	failed = failing.Length is 0 then "" else ", failed: " + Text.Combine(Names(failing, List(Text)))
-	"Built " + (built.Length - failing.Length) + total + " programs: " + Text.Combine(Names(built, failing)) + failed
+	"built " + (built.Length - failing.Length) + total + " programs: " + Text.Combine(Names(built, failing)) + failed
 Names(paths Texts, skipped Texts) Texts
 	FolderBuild(List(Text)).Names(("./A.strict", "B.strict"), List(Text) + "B.strict") is List(Text) + "A"
 	for paths
