@@ -33,7 +33,7 @@ strict test Math full                     use nothing stored: remove what strict
 strict build Examples/Sum.strict          pass cached or current unit tests, then build Examples/Sum.exe
 strict build Examples/Values/OwnLength.strict  a type without Run: build obj/OwnLength.test.exe and run it, the exit code is its failed tests
 strict build Examples/Sum.strict windows  also the executable in Release/Windows (Release/<Platform> on other systems)
-strict build Examples/Sum.strict linux    also the Linux executable in Release/Linux (Windows links it itself, WSL with gcc is only needed once: its library files are kept in Tools/LinuxSysroot, delete that folder after installing another -dev package there; STRICT_LINUX_SYSROOT names other files)
+strict build Examples/Sum.strict linux    also the Linux executable in Release/Linux (on Windows through WSL)
 strict build Examples/Sum.strict web      .html, .js and .wasm for the browser in Release/Web (Emscripten, installed when missing)
 strict build Examples/Sum.strict web edit faster web build to try an edit in Release/Trial/Web (not optimized, no Closure, also for games, also with a Strict folder ahead of its strict.exe), publish with web
 strict build Examples/Sum.strict android  arm64-v8a shared library and assets in Release/Android (Android NDK)

@@ -154,15 +154,9 @@ CacheKey(file Text, platform Number, root Text, options Text) Text slow
 	isWeb = platform is Platform.Web
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
 	compiledFlags = isWeb then WebBuild.Compiled else Tune(options) + host
-	tools = FindTools(platform, root)
+	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
 	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(isWeb then emccText else clangText))
 	options + host + "\n" + sources.Fingerprint(inputs) + "\t" + compiledFlags + "\t" + clangVersion
-FindTools(platform Number, root Text) Toolchain
-	Adding.FindTools(Platform.Web, ".").isWeb and Adding.FindTools(Platform.Web, ".").platform is Platform.Current
-	Adding.FindTools(Platform.Linux, ".").platform is Platform.Current
-	Adding.FindTools(Platform.MacOS, ".").platform is Platform.MacOS
-	isCrossing = platform is Platform.Web or platform is Platform.Linux
-	Toolchain(isCrossing then Platform.Current else platform, root, isWeb = platform is Platform.Web)
 Tune(options Text) Text
 	Adding.Tune(" -DX") is Toolchain.Optimized
 	Adding.Tune(MacOSBuild.Arm64Target) is " -Wno-override-module -O3"
@@ -188,7 +182,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Tune(options) + (
 		platform is not Platform.Windows then "" else WindowsLink.Target
 	)) + options
-	tools = FindTools(platform, root)
+	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
 	cmds = LibraryParts.DepCommands(files, suffix, flags)
 	for ToolRunner(tools.Locate(isWeb then emccText else clangText)).ExecuteAll(cmds)
 		file = files(index)
