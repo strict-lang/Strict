@@ -130,10 +130,13 @@ Reserve(callee MethodEntry, call InstructionEntry) Number
 IsWatching(instructions List(InstructionEntry)) Boolean
 	Sample.IsWatching(Calling.instructions) is false
 	Sample.IsWatching(List(InstructionEntry) + MadeError)
+	Sample.IsWatching(CodeBlock.Empty.Stored(ChangedInstance.Name).instructions)
 	Sample.IsWatching(List(InstructionEntry) + readTested) and Sample.IsWatching(List(InstructionEntry) + AnyError)
 	Failed.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6), false).Name is "Squared"
 	for instructions
 		if value.kind is InstructionType.Invoke and TypeEntry.ShortName(value.texts(0)) is "Error"
+			return true
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is ChangedInstance.Name
 			return true
 		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is ErrorCodegen.Tested
 			return true

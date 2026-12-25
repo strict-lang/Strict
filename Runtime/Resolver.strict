@@ -52,7 +52,7 @@ Methods(type TypeEntry) List(MethodEntry)
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)).Length is 1
 	Doubling.Methods(Machine.Doubler).First.Slots is (9)
 	for type.methods
-		method = MethodEntry(value, instructions = RecordCopy(types, value.instructions).Fused)
+		method = MethodEntry(value, instructions = FailureTail(RecordCopy(types, value.instructions).Fused).Routed)
 		reads = Reads(type, method)
 		names = Slots(type, method, reads)
 		scratch = names.Length + LoadReuse(method.instructions).RegisterCount

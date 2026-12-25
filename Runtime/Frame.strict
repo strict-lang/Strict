@@ -37,7 +37,12 @@ Finish(arguments List(VmValue)) List(VmValue)
 		if position >= count
 			if hasDeadline is false and slots(LoopSlot).items.Length is not 2
 				return slots
-			return Looping.Close(slots, machine.deadline, true)
+			tail = Looping.IsFailed(slots(LoopSlot)) then FailureTail(instructions).Exit else Number.NotFound
+			if tail < 0
+				return Looping.Close(slots, machine.deadline, true)
+			slots(instructions(tail).payload(0)) = slots(LoopSlot)
+			slots(LoopSlot) = VmValue.None
+			position = tail
 		if index is nextCheck
 			nextCheck = nextCheck + CheckSteps
 			if IsLate(index, position)
@@ -64,9 +69,9 @@ Finish(arguments List(VmValue)) List(VmValue)
 				position = Looping.Next(slots(IndexSlot), position, last)
 		else
 			result = Value(entry, position, slots)
-			slots(entry.Target) = result
-			if kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2 and Looping.IsFailed(result)
-				slots(LoopSlot) = Trace(result, position, slots)
+			isRefused = kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2 and Looping.IsFailed(result)
+			slots(isRefused then LoopSlot else entry.Target) = isRefused then Trace(result, position, slots) else result
+			if isRefused
 				position = count
 			else if kind < InstructionType.ArithmeticSeparator or kind is InstructionType.FieldLoad
 				position = position + 1

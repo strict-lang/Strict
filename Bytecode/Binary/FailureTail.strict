@@ -1,0 +1,48 @@
+has instructions List(InstructionEntry)
+constant Name = "$failure"
+constant checked = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0)
+constant Leaving = FailureTail((
+	checked,
+	InstructionEntry.Return(0),
+	InstructionEntry.Jump(InstructionType.JumpEnd, 4),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, Name),
+	checked,
+	InstructionEntry.Return(1)
+))
+constant Straight = FailureTail(List(InstructionEntry) + InstructionEntry.Return(0))
+constant Writing = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(0)")
+Begin Number
+	Leaving.Begin is 3 and Straight.Begin is Number.NotFound
+	for instructions
+		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is Name
+			return index
+	Number.NotFound
+IsNeeded Boolean
+	Leaving.IsNeeded and Straight.IsNeeded is false
+	FailureTail(List(InstructionEntry) + InstructionEntry.LoopBegin(0, -1)).IsNeeded
+	FailureTail(List(InstructionEntry) + Writing).IsNeeded
+	for instructions
+		isElement = value.kind is InstructionType.StoreRegisterToVariable and value.texts(0).IndexOf("(") > 0
+		if value.kind is in (InstructionType.CheckError, InstructionType.LoopBegin) or isElement
+			return true
+	false
+Routed List(InstructionEntry)
+	Leaving.Routed(0) is InstructionEntry(InstructionType.CheckError, List(Text) + Name, (0, 4))
+	Leaving.Routed(4) is checked and Straight.Routed is Straight.instructions
+	Leaving.Routed.Last is Leaving.Routed.First and Leaving.Routed.Length is 7
+	begin = Begin
+	begin < 1 then instructions else Aim(begin, instructions(begin - 1).payload) + Leading(instructions(begin - 1).payload)
+Aim(begin Number, target Numbers) List(InstructionEntry)
+	Leaving.Aim(3, List(Number) + 4)(0) is Leaving.Leading(List(Number) + 4)
+	for instructions
+		isRouted = index < begin and value.kind is InstructionType.CheckError and value.texts.Length is 0
+		isRouted then InstructionEntry(value, texts = List(Text) + Name, payload = value.payload + target) else value
+Leading(target Numbers) InstructionEntry
+	Straight.Leading(List(Number) + 4).payload is (0, 4)
+	InstructionEntry(InstructionType.CheckError, List(Text) + Name, List(Number) + 0 + target)
+Exit Number
+	FailureTail(Leaving.Routed).Exit is 6 and Leaving.Exit is Number.NotFound
+	FailureTail(List(InstructionEntry)).Exit is Number.NotFound
+	last = instructions.Length - 1
+	isExit = last > 0 and instructions(last).kind is InstructionType.CheckError
+	isExit and instructions(last).texts.Length > 0 then last else Number.NotFound

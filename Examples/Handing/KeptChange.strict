@@ -1,0 +1,50 @@
+mutable count = 0
+mutable items = List(Number)
+constant failure = Error("NotEven")
+Tally(entry Number) Number
+	KeptChange.Tally(2) is 1 and KeptChange.Tally(1) is 1
+	mutable kept = KeptChange
+	found = kept.Pass(entry)
+	found is Error then kept.count else kept.items.Length
+Gather(entry Number) Numbers
+	KeptChange.Gather(2) is (7, 2) and KeptChange.Gather(1) is (7, 1)
+	mutable kept = KeptChange
+	first = kept.Choose(7)
+	second = kept.Choose(entry)
+	first is Error or second is Error then kept.items else kept.items + kept.count
+Walk(limit Number) Number
+	KeptChange.Walk(3) is 2
+	mutable kept = KeptChange
+	found = kept.Repeat(limit)
+	found is Error then kept.count else 0
+Put(place Number) Number
+	KeptChange.Put(0) is 1 and KeptChange.Put(5) is 2
+	mutable kept = KeptChange
+	found = kept.Write(place)
+	found is Error then kept.count + 1 else kept.count
+Pass(entry Number) Number
+	KeptChange.Pass(4) is 5 and KeptChange.Pass(3) is Error
+	count = count + 1
+	items = items + entry
+	Check(entry) + count
+Choose(entry Number) Number
+	KeptChange.Choose(3) is failure
+	count = count + 1
+	items = items + entry
+	entry > 5 then failure else Check(entry)
+Repeat(limit Number) Number
+	KeptChange.Repeat(1) is 0 and KeptChange.Repeat(2) is Error
+	mutable sum = 0
+	for limit
+		count = count + 1
+		sum = sum + Check(index)
+	sum
+Write(place Number) Number
+	KeptChange.Write(0) is 1 and KeptChange.Write(5) is Error
+	count = count + 1
+	items = items + count
+	items(place) = count
+	items.Length
+Check(entry Number) Number
+	KeptChange.Check(2) is 2 and KeptChange.Check(1) is failure
+	entry % 2 is 0 then entry else failure

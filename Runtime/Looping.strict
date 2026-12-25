@@ -8,6 +8,7 @@ constant Inner = Describe(VmValue.OfNumber(2), VmValue.None, 9, VmValue("Changin
 constant CountedFirst = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(0), Counting)
 constant Plain = (VmValue.None, VmValue.OfText("a"), VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(4))
 constant Begin = InstructionEntry(InstructionType.LoopBegin, List(Text), (6, 8), 0, Frame.LoopSlot)
+constant Writing = InstructionEntry(InstructionType.StoreRegisterToVariable, List(Text) + "a", (2, 3, 4), 0, 1)
 constant changing = "Changing"
 Begun(restore VmValue, iterable VmValue, ending VmValue, begin Number) VmValue
 	Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7).items(0).number is 0
@@ -100,8 +101,11 @@ Spread(entry InstructionEntry, slots List(VmValue), result VmValue) List(VmValue
 	Spread(Begin, Plain, Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7))(5).kind is Kind
 	Spread(Begin, Plain, Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7))(4).number is 0
 	Spread(InstructionEntry.Return(4), Plain, Plain(5)) is Plain
+	Spread(Writing, Plain, VmValue.Failed)(1).text is "a"
+	Spread(Writing, Plain, VmValue.Failed)(Frame.LoopSlot) is VmValue.Failed
 	mutable spread = slots
-	spread(entry.Target) = result
+	isRefused = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2 and IsFailed(result)
+	spread(isRefused then Frame.LoopSlot else entry.Target) = result
 	if IsSpread(entry.kind) and result.kind is changing
 		for result.items
 			spread(entry.Target + index) = value

@@ -24,7 +24,8 @@ Keep(isUnchanged Boolean) Texts
 	ChangeMap(Taking.function, 1).Keep(false).Length + ChangeMap(Taking.function, 1).Keep(true).Length is 0
 	Keeping.Keep(true)(1) is Keeping.Address(ChangedInstance.Name, 0)
 	feeding.Keep(true).First is "    %t2c0v = llvm.load %v_food : !llvm.ptr -> f64"
-	if CanChange(function.type.Name) is false
+	isHandedBack = isUnchanged and FailureTail(function.method.instructions).Begin > position
+	if CanChange(function.type.Name) is false or isHandedBack
 		return List(Text)
 	mutable lines = List(Mutable(Text))
 	for Names(function.method)

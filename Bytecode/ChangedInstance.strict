@@ -49,6 +49,20 @@ constant Lowered = CodeBlock(Returning.instructions, 7, 0, CodeBlock.Empty.scope
 constant Storing = CodeBlock.Empty.At(9).Stored(Name)
 constant Literal = Node(NodeKind.Member, "Next", Node(NodeKind.Text, "ticker"))
 constant this = "#this"
+constant Failing = TypeCodegen(
+	"Strict/Ticker",
+	(
+		"mutable count Number",
+		"Next(number Number) Number",
+		"\tcount = count + 1",
+		"\tFind(number) + count",
+		"Find(number Number) Number",
+		"\tnumber is 0 then Error(\"zero\") else number"
+	),
+	ValueCodegen.NoTypes,
+	List(Text)
+)
+constant TailLoad = Failing.Method(1).instructions(FailureTail(Failing.Method(1).instructions).Begin)
 Keep(code CodeBlock) CodeBlock
 	Ticking.Method(2).instructions.Last.kind is InstructionType.Return
 	Ticking.Method(2).instructions(Ticking.Method(2).instructions.Length - 2).texts is (Name)
@@ -61,7 +75,17 @@ Keep(code CodeBlock) CodeBlock
 		if value.kind is InstructionType.Return
 			instructions = instructions + built.instructions
 		instructions.Add(value)
-	CodeBlock(instructions, built.register, built.nextId, code.scope)
+	kept = CodeBlock(instructions, built.register, built.nextId, code.scope)
+	FailureTail(code.instructions).IsNeeded then HandBack(kept) else kept
+HandBack(kept CodeBlock) CodeBlock
+	Failing.Method(1).instructions.Last.payload.First is TailLoad.payload.First
+	TailLoad.texts is (FailureTail.Name)
+	FailureTail(Ticking.Method(2).instructions).Begin is Number.NotFound
+	landed = kept.Add(InstructionEntry.Jump(InstructionType.JumpEnd, kept.nextId))
+	failed = landed.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, kept.register, FailureTail.Name))
+	built = Build(CodeBlock(List(InstructionEntry), failed.register, failed.nextId + 1, kept.scope))
+	left = failed.instructions + built.instructions + InstructionEntry.Return(kept.register)
+	CodeBlock(left, built.register, built.nextId, kept.scope)
 Call(node Node, call Node, block CodeBlock) CodeBlock
 	Ticked.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	ChangedInstance(Ticking.Generator, "Next").Call(

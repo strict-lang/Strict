@@ -2,6 +2,8 @@ has function EmitFunction
 constant Counted = EmitBody(EmitFunction.Counter)
 constant wired = EmitBody(SerialFill.Texting.function)
 constant instance = "%instance"
+constant returned = "    return %"
+constant leaving = ("    return %t1tr : f64", "  ^bb1:")
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
 	EmitBody(Checks.Presenting).Text.EndsWith("    return %framed : f64\n  }")
@@ -69,11 +71,25 @@ Body Texts
 BodyLines(hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	Counted.BodyLines(List(Number) + 0, EmitLines(EmitFunction.Counter)).Last is "    return %zero : f64"
 	mutable lines = List(Mutable(Text))
-	for at, line in function.method.instructions.Length, StepLines(at, hidden, counter, hasHanded)
-		lines.Add(line)
 	instructions = function.method.instructions
+	tail = ChangeMap(function, 0).CanChange(function.type.Name) then FailureTail(instructions).Begin else Number.NotFound
+	for at, line in instructions.Length, HandBack(at, StepLines(at, hidden, counter, hasHanded), tail)
+		lines.Add(line)
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)
+HandBack(position Number, emitted Texts, tail Number) Texts
+	Counted.HandBack(0, leaving, Number.NotFound) is leaving
+	Counted.HandBack(0, leaving, 7) is ("    llvm.store %t1tr, %v_$failure : f64, !llvm.ptr", "    cf.br ^bb6", "  ^bb1:")
+	if position >= tail - 1 or function.method.instructions(position).kind is InstructionType.Return
+		return emitted
+	mutable lines = List(Mutable(Text))
+	for emitted
+		if value.StartsWith(returned)
+			failure = value.Substring(returned.Length - 1, value.Length - returned.Length - IrText.OfF64.Length + 1)
+			lines = lines + (function.Store(failure, IrText.ValuePrefix + FailureTail.Name), "    cf.br ^bb" + (tail - 1))
+		else if value is not EmitLines.Stop
+			lines.Add(value)
+	lines
 StepLines(position Number, hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	Counted.StepLines(0, List(Number) + 0, EmitLines(EmitFunction.Counter)).Length is 0
 	isHidden = hidden.Length > 0 and position is in hidden

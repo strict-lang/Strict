@@ -53,8 +53,10 @@ Store(entry InstructionEntry, laned Texts, loaded Texts) Text
 	Sample.Store(Kept, List(Text), "2 other") is "pair ?other"
 	Sample.Store(ElementStore.Last, "2 Pair", "2 other") is "pairs(0) -"
 	Sample.Store(Picking, "2 Pair", "2 other") is "pairs -"
+	Sample.Store(InstructionEntry(Kept, texts = List(Text) + "#this"), "2 Pair", List(Text)) is "#this -"
 	isNamed = entry.kind is not InstructionType.StoreRegisterToVariable
-	isFixed = isNamed or entry.texts(0).IndexOf("(") > 0 or entry.texts(0).StartsWith("changed_")
+	isKept = entry.texts(0) is "#this" or entry.texts(0).StartsWith("changed_")
+	isFixed = isNamed or isKept or entry.texts(0).IndexOf("(") > 0
 	type = isFixed then "" else FindType(laned, entry.payload(0) to Text)
 	source = isFixed then "" else FindType(loaded, entry.payload(0) to Text)
 	entry.texts(0) + " " + (type is not "" then type else source is "" then "-" else "?" + source)

@@ -39,6 +39,23 @@ constant Ending = TracedFrame(
 		"Strict/Doubler"
 	)
 )
+constant Refused = TracedFrame(
+	Frame(
+		Frame.Doubling,
+		MethodEntry(
+			"Twice",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry(InstructionType.StoreRegisterToVariable, "a(9)", (2, 1, Resolver.LiteralIndex, 9), 1, 1),
+				InstructionEntry(InstructionType.Return, List(Text), List(Number) + 1, 2, Frame.ResultSlot),
+				InstructionEntry(InstructionType.Return, List(Text), List(Number) + 3, 3, Frame.ResultSlot),
+				InstructionEntry(InstructionType.CheckError, FailureTail.Name, (0, 3, 2), 4, 3)
+			)
+		),
+		"Strict/Doubler"
+	)
+)
 constant sevens = TracedFrame(Frame(Machine(List(TypeEntry) + TypeEntry("Strict/Seven", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry))), Frame.Twice.method, "Strict/Seven"))
 constant Stopped = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None)
 constant Seven = VmValue.OfNumber(7)
@@ -49,8 +66,12 @@ constant hitText = "$Hit "
 constant setText = "$Set "
 Finish(arguments List(VmValue)) List(VmValue)
 	TracedFrame(Frame.Twice).Finish(Frame.Listed).Index(VmValue.OfNumber(42)) is Frame.ResultSlot
-	mutable slots = List(VmValue) + arguments
-	mutable position = 0
+	Follow(List(VmValue) + arguments, 0)
+Follow(started List(VmValue), begin Number) List(VmValue)
+	Refused.Follow(Started, 0)(Frame.ResultSlot).kind is "Strict/Error"
+	Refused.Follow(Started, 0)(1).kind is TypeName.None
+	mutable slots = started
+	mutable position = begin
 	mutable isReporting = false
 	untraced = Frame(Machine(frame.machine, isTracing = false), frame.method, frame.owner, frame.depth)
 	for as long as position < frame.method.instructions.Length
@@ -58,8 +79,25 @@ Finish(arguments List(VmValue)) List(VmValue)
 		isReporting = IsReporting(entry, isReporting)
 		slots = Looping.Spread(entry, slots, (isReporting then untraced else frame).Value(entry, position, slots))
 		Log(position, slots)
-		position = entry.kind < InstructionType.Return then position + 1 else frame.Next(entry, position, slots)
-	Looping.ReturnSlots(slots)
+		position = Advance(position, slots)
+	Leave(slots)
+Advance(position Number, slots List(VmValue)) Number
+	Refused.Advance(0, Started) is 1
+	Refused.Advance(0, Frame.Broken) is 4
+	entry = frame.method.instructions(position)
+	if entry.kind is InstructionType.StoreRegisterToVariable and Looping.IsFailed(slots(Frame.LoopSlot))
+		return frame.method.instructions.Length
+	entry.kind < InstructionType.Return then position + 1 else frame.Next(entry, position, slots)
+Leave(slots List(VmValue)) List(VmValue)
+	Refused.Leave(Frame.Broken)(Frame.ResultSlot).kind is "Strict/Error"
+	Refused.Leave(Started) is Started
+	tail = Looping.IsFailed(slots(Frame.LoopSlot)) then FailureTail(frame.method.instructions).Exit else Number.NotFound
+	if tail < 0
+		return Looping.ReturnSlots(slots)
+	mutable landed = slots
+	landed(frame.method.instructions(tail).payload(0)) = slots(Frame.LoopSlot)
+	landed(Frame.LoopSlot) = VmValue.None
+	Follow(landed, tail)
 IsReporting(entry InstructionEntry, isReporting Boolean) Boolean
 	reporting.IsReporting(InstructionEntry.Print("x"), true)
 	reporting.IsReporting(InstructionEntry.Print("x"), false) is false
