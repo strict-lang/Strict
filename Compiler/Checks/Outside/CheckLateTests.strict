@@ -29,15 +29,19 @@ Run Number slow
 	Process.ChangeVariable(slot, given(1))
 	logger.Log(judged)
 	0
-Judge slow
+Prepare slow
+	for (Late, Wrong, Quick)
+		Directory.Delete(Path(value).PathOnly.text)
 	File(Late).Write(Lines("Nap", "0.5) is 3"))
 	File(Wrong).Write(Lines("Doze", "0.5) is 4"))
 	File(Quick).Write(Lines("Wake", "0.01) is 3"))
+Judge slow
+	Prepare
 	Expect(builds + Late, true, limitText)
 	Expect(builds + Late + " " + Process.OperatingSystem.Lower, false, tooSlow)
 	Expect(checks + Path(Late).PathOnly.text, false, tooSlow)
 	Expect("test " + Late, false, tooSlow)
-	Expect(builds + Quick + " " + Process.OperatingSystem.Lower, true, "Checked obj/output/QuickTests with all its tests")
+	Expect(builds + Quick + " " + Process.OperatingSystem.Lower, true, "QuickTests with all its tests and rules")
 	Expect(builds + Wrong, false, "Test failed: Doze.Busy(0.5) is 4")
 Serve slow
 	File(Late).Write(Lines("Nap", "0.6) is 3"))
