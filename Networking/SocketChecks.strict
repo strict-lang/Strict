@@ -14,6 +14,21 @@ Failures Number slow
 	Loopback(Socket.Local(0)) is not Error
 	Reopen(Socket.Listen(0)) is not Error
 	0
+Reach(host Text) Number slow
+	SocketChecks.Reach(localhost) is not Error
+	SocketChecks.Reach(localhost + Character(0) + "bad") is Error("HostNotFound")
+	server = Socket.Local(0)
+	client = Socket.Connect(host, Socket.Port(server))
+	Socket.Close(server)
+	if client is not Error
+		Socket.Close(client)
+	client
+WaitClosed(server Number) Number slow
+	SocketChecks.WaitClosed(Socket.Local(0)) is Error("InvalidSocket")
+	Socket.Waiting(999999) is Error("InvalidSocket")
+	open = Socket.Waiting(server)
+	Socket.Close(server)
+	open is 0 then Socket.Waiting(server) else open
 Grow(server Number) Number slow
 	SocketChecks.Grow(Socket.Local(0)) < allowedGrowth
 	client = Socket.Connect(localhost, Socket.Port(server))

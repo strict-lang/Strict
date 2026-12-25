@@ -156,6 +156,20 @@ static int again(socket_handle handle, int isWrite)
 	return interrupted() || (would_block() && ready(handle, isWrite, 1000000));
 }
 
+/* A host with a zero byte inside would be looked up as the part before it, which is another one than its text says. */
+static int is_host(double host)
+{
+	const char* name = strict_text(host);
+	return name != 0 && strlen(name) == strict_text_size(host);
+}
+
+static int is_open(socket_handle handle)
+{
+	int type = 0;
+	socket_size size = (socket_size)sizeof(type);
+	return getsockopt(handle, SOL_SOCKET, SO_TYPE, (char*)&type, &size) == 0;
+}
+
 static int is_port(double port)
 {
 	return port >= 0 && port <= 65535 && port == (double)(int)port;
@@ -173,7 +187,7 @@ STRICT_EXPORT double Socket_Connect(double self, double host, double port)
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
-	if (getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
+	if (!is_host(host) || getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
 		return strict_fail("HostNotFound");
 	socket_handle handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
 	if (handle == no_socket)
@@ -259,7 +273,8 @@ STRICT_EXPORT double Socket_Waiting(double self, double server, double seconds)
 {
 	if (handle_of(server) == no_socket)
 		return strict_fail("InvalidSocket");
-	return ready(handle_of(server), 0, seconds);
+	int isReady = ready(handle_of(server), 0, seconds);
+	return isReady || is_open(handle_of(server)) ? isReady : strict_fail("InvalidSocket");
 }
 
 STRICT_EXPORT double Socket_Send(double self, double socket, double bytes)
@@ -410,7 +425,7 @@ STRICT_EXPORT double Socket_Try(double self, double host, double port, double se
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
-	if (getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
+	if (!is_host(host) || getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
 		return strict_fail("HostNotFound");
 	socket_handle handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
 	if (handle == no_socket || !set_nonblocking(handle, 1))
@@ -501,7 +516,7 @@ STRICT_EXPORT double Socket_Tell(double self, double beacon, double host, double
 	memset(&address, 0, sizeof(address));
 	address.sin_family = AF_INET;
 	address.sin_port = htons((unsigned short)(int)port);
-	if (inet_pton(AF_INET, strict_text(host), &address.sin_addr) != 1)
+	if (!is_host(host) || inet_pton(AF_INET, strict_text(host), &address.sin_addr) != 1)
 		return strict_fail("HostNotFound");
 	return told(handle_of(beacon), &address, bytes);
 }
