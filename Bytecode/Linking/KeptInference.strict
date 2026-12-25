@@ -78,7 +78,9 @@ Signature(lines Texts, isForInference = false) Text
 	Describe(lines, isForInference) + "|" + (Defaults(lines).Needing to Text)
 Describe(lines Texts, isForInference = false) Text
 	Empty.Describe(("has a Number", "Go Number", "\t1")) is Empty.Describe(("has a Number", "Go Number", "\ta"))
-	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods
+	Empty.Describe(("Go(a Tal)", "\ta.Size")) is not Empty.Describe(("Go(a Tal)", "\ta = Tal(1)"))
+	touched = ChangedParameters(lines).Add(KnownTypes.NoMembers) to Text
+	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods + "|" + touched
 	constants = ConstantLines(lines).Unindented
 	Text.Combine((isForInference then ConstantSignature(constants).Normalized else constants) + marks, "\n")
 Mentioned(files Texts, at Number) KeptInference

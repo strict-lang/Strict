@@ -107,6 +107,35 @@ constant KeptConst = (
 	("!UnresolvedLink: Strict/Rule.Scale", "Rule.strict", scaled),
 	("5 30 11", "Rule.strict", "constant Scale = 6\n" + scaled)
 )
+constant helper = "Show(ticker Ticker, more Number) Number\n\tticker.count * 100 + more\nAct(mutable box Ticker) Number\n\t"
+constant copied = "mutable own = box\n\town.Next"
+constant Touched = (
+	(
+		"1 1",
+		"Ticker.strict", "mutable count = 0\nNext Number\n\tcount = count + 1\n\tcount",
+		"Helper.strict", helper + copied,
+		"Middle.strict", "Shown Number\n\tmutable ticker = Ticker(0)\n\tHelper.Show(ticker, Helper.Act(ticker))",
+		"Warm.strict", tone + "1",
+		main, "has logger\nRun\n\tlogger.Log(Warm.Tone + \" \" + Middle.Shown)"
+	),
+	("2 1", "Warm.strict", tone + "2"),
+	("3 1", "Warm.strict", tone + "3"),
+	("!ArgumentMustNotBeChangedInItsCall", "Helper.strict", helper + "box.Next"),
+	("3 1", "Helper.strict", helper + copied)
+)
+constant TwoServers = (
+	(
+		"1 6",
+		"Dep.strict", "Value(number Number) Number\n\tnumber + 2",
+		"Warm.strict", tone + "1",
+		main, "has logger\nRun\n\tlogger.Log(Warm.Tone + \" \" + Dep.Value(4))"
+	),
+	("2 6", "Warm.strict", tone + "2"),
+	("3 6", "Warm.strict", tone + "3"),
+	("3 9", Stopped.Other, "", "Dep.strict", "Value(number Number) Number\n\tnumber + 5"),
+	("3 9", Stopped.Other, ""),
+	("4 9", "Warm.strict", tone + "4")
+)
 Save(folder Text, first Text) slow
 	asked = "-C \"" + folder + GitFolder.Own + "-c user.name=check -c user.email=check@localhost -c core.autocrlf=false "
 	if first is not ""

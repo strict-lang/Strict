@@ -1,5 +1,6 @@
 constant Interrupt = "=interrupt"
 constant Damage = "#damage"
+constant Other = "=other"
 constant ToolVariable = "STRICT_INCREMENTAL_TOOL"
 constant TestSuffix = "_test"
 constant Installed = TypeSource.Absolute("strict.exe")
@@ -46,8 +47,14 @@ Calls(group Number) Texts
 	Stopped.Calls(2)(9) is "M20(1)"
 	for Range(group * 10 - 9, group * 10 + 1)
 		"M" + value + "(1)"
+Break(folder Text) slow
+	for Directory.Files(folder, "*")
+		File(value).Write("broken")
 Stop slow
 	ignore(Process.RunTool(Installed, "stop"))
+Turn(slot Text) Text
+	Stopped.Turn("101") is "101_test" and Stopped.Turn("101_test") is "101"
+	slot.EndsWith(TestSuffix) then slot.Substring(0, slot.Length - TestSuffix.Length) else slot + TestSuffix
 Slot(only Text) Text
 	Stopped.Slot("") is "97"
 	Stopped.Slot("Layered") is "97"

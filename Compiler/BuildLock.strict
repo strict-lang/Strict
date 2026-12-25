@@ -34,5 +34,4 @@ Owner Text
 IsFreed Boolean
 	Again.IsTaken and Again.IsFreed and Again.IsTaken and Again.IsFreed
 	File(Owner).Delete
-	File(Path).Delete
-	File(Path).Exists is false
+	File(Path).Delete is not Error

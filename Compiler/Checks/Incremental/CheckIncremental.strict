@@ -136,6 +136,7 @@ constant Hashes = (
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
 	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited, Inlined.Lost, Inlined.KeptConst,
+	Inlined.Touched, Inlined.TwoServers,
 	Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
 	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Linked.NewType, Linked.NewGeneric, Linked.DropUse,
 	Linked.InlinedConst, Linked.SlowBody, Linked.ConstVal, Linked.ConstList, Linked.ConstType, Linked.ConstCond,
@@ -146,7 +147,7 @@ constant Scenarios = (
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst",
+	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "TwoServers",
 	"Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
@@ -183,7 +184,7 @@ Check(seed Number, count Number, only Text) Text slow
 	problem
 StopServers slow
 	slot = Process.Variable(slotVar)
-	base = slot is "" or slot.EndsWith(Stopped.TestSuffix) then "97" else slot
+	base = slot is "" or slot.EndsWith(Stopped.TestSuffix) then (slot is "" then "97" else Stopped.Turn(slot)) else slot
 	Process.ChangeVariable(serverVar, "")
 	for (base, base + Stopped.TestSuffix)
 		Process.ChangeVariable(slotVar, value)
@@ -195,8 +196,9 @@ StopServers slow
 	Process.ChangeVariable(symbolsVar, "")
 Cache(work Text, key Text, content Text) slow
 	if key is Stopped.Damage
-		for Directory.Files(work + "/" + content, "*")
-			File(value).Write("broken")
+		Stopped.Break(work + "/" + content)
+	else if key is Stopped.Other
+		Process.ChangeVariable(slotVar, Stopped.Turn(Process.Variable(slotVar)))
 	else if key is Inlined.Commit
 		Inlined.Save(work, content)
 	else
@@ -226,7 +228,7 @@ Apply(work Text, step Texts) slow
 	for Range(0, (step.Length - 1) / 2)
 		if step(1 + 2 * value) is Inlined.Restart
 			StopServers
-		else if step(1 + 2 * value) is in (Stopped.Interrupt, Stopped.Damage, Inlined.Commit)
+		else if step(1 + 2 * value) is in (Stopped.Interrupt, Stopped.Damage, Stopped.Other, Inlined.Commit)
 			Cache(work, step(1 + 2 * value), step(2 + 2 * value))
 		else if step(1 + 2 * value).StartsWith("=")
 			Process.ChangeVariable(step(1 + 2 * value).Substring(1), step(2 + 2 * value))

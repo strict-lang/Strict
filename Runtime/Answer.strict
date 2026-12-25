@@ -34,6 +34,8 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 	Answer(Character, stamps = SampleStamps).Stamped(0, SampleStamps).stamps("./Number.strict") is 5
 	Answer(Character, stamps = SampleStamps).Stamped(0).stamps("./Number.strict") is -1
 	Character.Stamped(0).notes.Length is 0 and Character.Stamped(Time.Now).notes.Length is 2
+	Answer(Character, stamps = SampleStamps, Types = Pair).Stamped(0).Types.Length is 0
+	Answer(Character, Types = Pair).Stamped(0).Types.Length is 2
 	base = DropStamps(UnusedGenerated)
 	updated = FrontendStamp.FindChanged(files, started, base.stamps, verified)
 	stamped = FrontendStamp.NextStamps(files, started, base.stamps, verified)
@@ -44,7 +46,8 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 			made = SourceNote(Sign(value), SourceFiles(".").Mention(value))
 			if BinarySources.Stamp(value) is stamped(value)
 				noted(value) = made
-	Answer(base, stamps = stamped, digests = digested, notes = noted)
+	types = AnswerKey.IsStamped(base.stamps, files) then Types else List(TypeEntry)
+	Answer(base, stamps = stamped, digests = digested, notes = noted, Types = types)
 UnusedGenerated Texts
 	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")
 	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
