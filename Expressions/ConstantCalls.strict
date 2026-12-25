@@ -33,6 +33,21 @@ constant hiding = ConstantCalls(
 		TypeInference.Limits
 	)
 )
+constant forwarding = ConstantCalls(
+	TypeInference(
+		KnownTypes(
+			("Count", "Area", "Game"),
+			(
+				KnownTypes.NoMembers,
+				Scope(List(Text) + "Limit", List(Text) + "Number"),
+				Scope(List(Text) + "area", List(Text) + "Area")
+			),
+			(KnownTypes.NoMembers, Scope(List(Text) + "Count", List(Text) + "Area"), KnownTypes.NoMembers),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		TypeInference.Limits + KnownTypes.NoMembers
+	)
+)
 constant namesake = Node(NodeKind.MethodCall, "Area", (Node(NodeKind.Type, "Area"), Node(NodeKind.Identifier, "size")))
 constant Made = Node(NodeKind.MethodCall, "Area", namesake.children + Node(NodeKind.Number, "2"))
 constant unknown = "Unknown"
@@ -64,6 +79,8 @@ IsTypeReceiver(node Node, scope Scope, current Scope = KnownTypes.NoMembers) Boo
 	Counting.IsTypeReceiver(twiceNode, selfCount, Scope("Count", "Text"))
 	hiding.IsTypeReceiver(limitNode, Scope("Count", "Area")) is false
 	hiding.IsTypeReceiver(limitNode, KnownTypes.NoMembers)
+	forwarding.IsTypeReceiver(limitNode, Scope(Implicit.Value, "Game"), KnownTypes.NoMembers.Owned("Game"))
+	forwarding.IsTypeReceiver(limitNode, KnownTypes.NoMembers, Scope("Count", "Area").Owned("Area")) is false
 	isId = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0 and node.children(0).Kind is "Identifier"
 	first = isId then node.children(0).text else ""
 	if first is "" or inference.types.IsKnown(first) is false
@@ -75,7 +92,9 @@ IsTypeReceiver(node Node, scope Scope, current Scope = KnownTypes.NoMembers) Boo
 		return true
 	valued = inference.TypeOf(node.children(0), scope, current)
 	isStatic = isNamed or valued is not first and HasStatic(first, node.text)
-	isStatic and (valued is first or HasAccess(valued, node.text, node.Kind is NodeKind.Member) is false)
+	own = scope.TypeOf(first) + current.TypeOf(first) + inference.ConstantOf(self, first)
+	isForwarded = isNamed and own is "" and inference.types.DeclaredType(self, first, 0) is ""
+	isStatic and (valued is first or isForwarded or HasAccess(valued, node.text, node.Kind is NodeKind.Member) is false)
 HasStatic(typeName Text, member Text) Boolean
 	Limiting.HasStatic("Count", "Limit")
 	Counting.HasStatic("Count", "Twice")
