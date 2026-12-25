@@ -66,7 +66,7 @@ addToLibrary({
 		poolLimit: 0, queueLimit: 0 },
 	$strictWebGpuAwaited__deps: ['$strictWebGpu'],
 	$strictWebGpuAwaited: async (promise) => {
-		if (!navigator.userAgent.includes('Firefox'))
+		if (typeof navigator === 'undefined' || !navigator.userAgent.includes('Firefox'))
 			return await promise;
 		let isDone = false, first = true;
 		const watched = Promise.resolve(promise).finally(() => isDone = true);
@@ -90,7 +90,7 @@ addToLibrary({
 	// written again only after the GPU ran the commands of its submit, buffers are destroyed only after their submit
 	// consecutive kernels share one compute pass (each pass is a command of its own), any other command ends it
 	// phones and tablets, their GPU shares the memory with everything else
-	$strictWebGpuMobile: () => /Android|iPhone|iPad|Mobi/.test(navigator.userAgent),
+	$strictWebGpuMobile: () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobi/.test(navigator.userAgent),
 	// bytes ahead of the GPU (new results, buffers destroyed after their submit, staging buffers, uploads) a kernel waits
 	// for the oldest submit above: 1 GB (2 GB or no limit made 720x1280 Flux decodes vary from 3 to 6 s, 512 MB was
 	// slower), 256 MB on phones and tablets (a Galaxy S25 Ultra ran 3 GB ahead of its GPU, MossWeb's step 1 was killed)
@@ -534,7 +534,7 @@ addToLibrary({
 	strict_webgpu_ready: (name) => {
 		const shaders = Module['strictShaders'], key = UTF8ToString(name);
 		const usable = shaders && shaders[key] && strictWebGpu.pipelines[key] !== null;
-		return usable && navigator.gpu && !strictWebGpu.failed ? 1 : 0;
+		return usable && typeof navigator !== 'undefined' && navigator.gpu && !strictWebGpu.failed ? 1 : 0;
 	},
 	// a runtime kernel (NativeRuntimeWgsl.js) takes every value rounded to 32 bit floats (a whole number also exactly as
 	// the second place of its slot): lists of 64 bit, 32 bit or bfloat16 (bits 17) numbers, other formats run on the CPU;
@@ -676,7 +676,7 @@ addToLibrary({
 			return null;
 		strictWebGpu.destroying = false;
 		try {
-			const adapter = await navigator.gpu.requestAdapter();
+			const adapter = typeof navigator !== 'undefined' && navigator.gpu ? await navigator.gpu.requestAdapter() : null;
 			const limits = adapter && adapter.limits;
 			const requiredLimits = limits && { maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize,
 				maxBufferSize: limits.maxBufferSize,
