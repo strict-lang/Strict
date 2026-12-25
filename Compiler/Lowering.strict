@@ -7,6 +7,7 @@ constant Flags = Standard + " -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D
 constant Linked = "-lpsapi -lshell32 -lole32 -luuid -ladvapi32 -lws2_32 -lntdll -lpthread -lz -l:libzstd.a -lxml2"
 constant Host = Lowering(Toolchain(Platform.Windows, "."))
 constant Sourceless = Lowering(Toolchain(Platform.Windows, "obj/output/Sourceless"))
+constant Spaced = Lowering(Toolchain(Platform.Windows, "obj/output/Spa ced"))
 constant Adding = ("  func.func @Lowered(%left: f64, %right: f64) -> f64 {", "    %sum = arith.addf %left, %right : f64")
 constant Tiny = (List(Text) + "module {") + Adding + ("    return %sum : f64", "  }", "}")
 constant Part = "obj/output/Lowered-0"
@@ -40,10 +41,11 @@ IsBuilt Boolean slow
 Arguments Texts slow
 	Host.Arguments.First is Flags and Host.Arguments.Last is Linked
 	Host.Arguments(1) is "\"./Compiler/NativeLower.cpp\" -o \"" + Host.Shim + "\""
+	Spaced.Arguments(1) is "\"./Compiler/NativeLower.cpp\" -o \"./Tools/StrictLower.0.dll\""
 	msys + "lib/libLLVM-23.dll.a" is not in Host.Arguments
 	mutable lines = List(Mutable(Text))
 	lines.Add(Flags)
-	lines.Add("\"" + tools.root + Source + "\" -o \"" + Shim + "\"")
+	lines.Add("\"." + Source + "\" -o \"." + Shim.Substring(tools.root.Length) + "\"")
 	lines.Add("-static -Wl,--gc-sections -Wl,--start-group")
 	for Directory.Files(msys + lib, "libMLIR*.a") + Directory.Files(msys + lib, "libLLVM*.a")
 		if value.EndsWith(".dll.a") is false
@@ -53,13 +55,12 @@ Build Text slow
 	Directory.Create("obj/output/Sourceless") is not Error
 	Sourceless.Build.StartsWith("g++ failed")
 	File(Sourceless.Shim + failedExtension).Exists and Sourceless.IsBuilt is false
-	listed = tools.root + "/Tools/StrictLower.rsp"
 	Directory.Create(tools.root + "/Tools")
-	File(listed).Write(Arguments)
+	File(tools.root + "/Tools/StrictLower.rsp").Write(Arguments)
 	bin = (msys + "bin").Replace("/", "\\")
 	Logger.Log("Building " + Shim + " for lowering in process, once per machine, about 20 s")
-	command = "/c \"set \"PATH=" + bin + ";%PATH%\" && \"" + bin + "\\g++.exe\" @\"" + listed + "\"\""
-	built = Process.RunTool("cmd", command)
+	command = "/c \"set \"PATH=" + bin + ";%PATH%\" && \"" + bin + "\\g++.exe\" @\"Tools/StrictLower.rsp\"\""
+	built = Process.RunToolBatch("cmd", List(Text) + command, ToolOptions(folder = tools.root)).First
 	if built.HasSucceeded
 		return ""
 	File(Shim + failedExtension).Write(built.error + built.Output)

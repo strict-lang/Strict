@@ -17,6 +17,8 @@ constant placedLine = ":line "
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
 constant toolText = "Tool "
+constant Narrow = ToolRunner("mlir-opt")
+constant Foreign = "obj/" + Character(252)
 constant orphanPing = "/c cmd /c ping -n 9 127.0.0.79"
 constant orphanFilter = "Name='PING.EXE' and CommandLine like '%127.0.0.79%'"
 constant orphanQuery = "-NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"" + orphanFilter + "\\\"\""
@@ -50,11 +52,24 @@ Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0, free = 
 	if arguments.Length is 0
 		return List(ProcessResult)
 	size = limit > 0 then limit.Minimum(arguments.Length) else Wave(GpuMemory.HostAvailable, arguments.Length, bytes)
-	Process.RunToolBatch(name, arguments, ToolOptions(seconds, labels, size, free = free))
+	folder = Place(arguments.First)
+	Process.RunToolBatch(name, Shorten(arguments, folder), ToolOptions(seconds, labels, size, folder, free = free))
+Place(argument Text) Text
+	Narrow.Place("\"" + Foreign + "/a.mlir\" -o \"b\"") is (IsWindows then Foreign else "")
+	Narrow.Place("\"obj/a.mlir\" -o \"b\"") is "" and Narrow.Place("--version") is ""
+	Echo.Place("\"" + Foreign + "/a.mlir\"") is ""
+	quoted = argument.Split("\"")
+	isNarrow = IsWindows and quoted.Length > 1 and Path(name).FileName.text.StartsWith(Narrow.name)
+	isNarrow and quoted(1).Bytes.Length > quoted(1).Length then Path(quoted(1)).PathOnly.text else ""
+Shorten(arguments Texts, folder Text) Texts
+	Narrow.Shorten(List(Text) + "\"a/b.mlir\" -o \"a/c\"", "a") is List(Text) + "\"b.mlir\" -o \"c\""
+	Narrow.Shorten(List(Text) + "a/b", "") is List(Text) + "a/b"
+	for arguments
+		folder is "" then value else value.Replace("\"" + folder + "/", "\"")
 Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
-	IsCrash(result.exitCode) then Clean(Process.RunTool(name, arguments)) else result
+	IsCrash(result.exitCode) then Clean(Waves(List(Text) + arguments).First) else result
 Again(arguments Text, label Text, failed ProcessResult, seconds = Process.ToolSeconds) ProcessResult slow
 	Echo.Again(Echoed + "a", "Echo a", ProcessResult(1, "", "")).exitCode is 0
 	ToolRunner("noSuchStrictTool").Again("", "x", ProcessResult(1, "", "")).exitCode is not 0

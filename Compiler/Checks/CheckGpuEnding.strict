@@ -1,5 +1,5 @@
 has logger
-constant folderBase = "obj/output/GpuEnding"
+constant folderBase = "obj/output/Gpu " + Character(252) + "ber"
 constant toolSeconds = 120
 constant callMilliseconds = 400
 constant opened = "cuInit"
