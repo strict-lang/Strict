@@ -19664,6 +19664,28 @@
   ^done:
     return %text : f64
   }
+  llvm.mlir.global internal constant @strict_single_digit("\19\00\00\00\00\00\00\00\19\00\00\00\00\00\00\00CanOnlyConvertSingleDigit\00") : !llvm.array<42 x i8>
+  func.func private @strict_number_character(%value: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %ten = arith.constant 10.0 : f64
+    %one = arith.constant 1.0 : f64
+    %nonNegative = arith.cmpf oge, %value, %zero : f64
+    %underTen = arith.cmpf olt, %value, %ten : f64
+    %inRange = arith.andi %nonNegative, %underTen : i1
+    %rem = arith.remf %value, %one : f64
+    %whole = arith.cmpf oeq, %rem, %zero : f64
+    %ok = arith.andi %inRange, %whole : i1
+    cf.cond_br %ok, ^digit, ^invalid
+  ^digit:
+    %zeroChar = arith.constant 48.0 : f64
+    %code = arith.addf %zeroChar, %value : f64
+    return %code : f64
+  ^invalid:
+    %nameLengths = llvm.mlir.addressof @strict_single_digit : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %error = func.call @strict_error_named(%name) : (!llvm.ptr) -> f64
+    return %error : f64
+  }
   llvm.mlir.global internal constant @strict_invalid_character("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00InvalidCharacter\00") : !llvm.array<33 x i8>
   // a text converted to a Character: its only character, an empty text has none, two or more are InvalidCharacter
   func.func private @strict_text_character(%text: f64) -> f64 {

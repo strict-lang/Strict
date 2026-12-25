@@ -59,18 +59,24 @@ Textual(instance Number, target Text, result Text) Texts
 	Text.Combine(TextOps(Joined, 7).Textual(0, TypeName.Text, "%r3")).IndexOf("@strict_converted(%t7v, %t7vxc)") > 0
 	TextOps(Joined, 7).Textual(0, "Text", "%r3")(1) is "    %t7vxc = func.constant @strict_text_itself : (f64) -> f64"
 	TextOps(Joined, 7).Textual(0, TypeName.Text, "%r3")(0) is "    %t7v = llvm.load %r0 : !llvm.ptr -> f64"
-	TextOps(Joined, 7).Textual(1, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_at(%t7vx, %zero)") > 0
+	TextOps(Joined, 7).Textual(1, "Character", "%r3").Length is 3
+	TextOps(Joined, 7).Textual(1, "Character", "%r3")(1).IndexOf("%t7vc = func.call @strict_number_character(%t7v)") > 0
 	TextOps(Joined, 7).Textual(0, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_character(%t7vx)") > 0
 	TextOps(Joined, 7).Textual(1, TypeName.Character, "%r3").Last is "    llvm.store %t7vc, %r3 : f64, !llvm.ptr"
-	conversions = TextConversions(function, position)
-	isText = conversions.Printable(conversions.KindAt(instance)) is TypeName.Text
 	loaded = function.Load(Temp("v"), "%r" + instance)
+	conversions = TextConversions(function, position)
+	kind = conversions.KindAt(instance)
+	if target is TypeName.Character and kind is TypeName.Number
+		return (
+			loaded,
+			MemoryEmission(function, position).Call(Temp("vc"), "strict_number_character", List(Text) + Temp("v")),
+			function.Store(Temp("vc"), result)
+		)
 	checked = MemoryEmission(function, position).Converting(Temp("vx"), "strict_text_itself", Temp("v"))
-	text = isText then List(Text) + loaded + checked else TextBits(instance, "v")
-	memory = MemoryEmission(function, position)
-	character = memory.Call(Temp("vc"), "strict_text_character", List(Text) + Temp("vx"))
-	first = isText then character else memory.Call(Temp("vc"), "strict_text_at", (Temp("vx"), "%zero"))
-	target is "Text" then text + function.Store(Temp("vx"), result) else text + first + function.Store(Temp("vc"), result)
+	text = conversions.Printable(kind) is TypeName.Text then List(Text) + loaded + checked else TextBits(instance, "v")
+	character = MemoryEmission(function, position).Call(Temp("vc"), "strict_text_character", List(Text) + Temp("vx"))
+	stored = target is TypeName.Text then function.Store(Temp("vx"), result) else function.Store(Temp("vc"), result)
+	(target is TypeName.Text then text else text + character) + stored
 Elements(instance Number, target Text, result Text) Texts
 	Text.Combine(TextOps(Listing, 1).Elements(0, "List(Number)", "%r1")).IndexOf("@strict_list_numbers(") > 0
 	TextOps(Listing, 1).Elements(0, "List(Number)", "%r1") is elementLines

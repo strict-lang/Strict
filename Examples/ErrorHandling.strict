@@ -4,6 +4,7 @@ Found Number
 	ErrorHandling(5).Found is 5
 	ErrorHandling(0).Found is missing
 	ErrorHandling(0).Found is Error
+	10 to Character is Error and -1 to Character is Error and 5 to Character is "5"
 	number > 0 then number else missing
 Doubled Number
 	ErrorHandling(5).Doubled is 10

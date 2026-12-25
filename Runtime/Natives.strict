@@ -72,7 +72,8 @@ Convert(instance VmValue, target Text) VmValue
 	Shapes.Convert(VmValue.OfText("5"), strictNumber).number is 5
 	Shapes.Convert(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
 	Shapes.Convert(VmValue.OfNumber(2), strictText).text is "2"
-	Shapes.Convert(VmValue.OfNumber(75), strictCharacter) is VmValue(TypeName.Text, 1, "7", List(VmValue))
+	Shapes.Convert(VmValue.OfNumber(75), strictCharacter).kind is in VmValue.ErrorKinds
+	Shapes.Convert(VmValue.OfNumber(7), strictCharacter) is VmValue(TypeName.Text, 1, "7", List(VmValue))
 	Shapes.Convert(VmValue.OfText(""), strictCharacter).text is ""
 	Shapes.Convert(VmValue.OfText("ab"), strictCharacter).kind is in VmValue.ErrorKinds
 	Shapes.Convert(VmValue.OfBoolean(true), strictNumber) is VmValue.OfNumber(1)
@@ -82,12 +83,20 @@ Convert(instance VmValue, target Text) VmValue
 		return ConvertList(instance, target)
 	if target is in (strictNumber, "Strict/Byte")
 		return instance.kind is in numberKinds then VmValue.OfNumber(instance.number) else Parse(instance.text)
+	target is strictCharacter then ConvertCharacter(instance) else VmValue(
+		TypeName.Text, 0, instance to Text, List(VmValue)
+	)
+ConvertCharacter(instance VmValue) VmValue
+	Shapes.ConvertCharacter(VmValue.OfNumber(7)) is VmValue(TypeName.Text, 1, "7", List(VmValue))
+	Shapes.ConvertCharacter(VmValue.OfNumber(-1)).kind is in VmValue.ErrorKinds
+	Shapes.ConvertCharacter(VmValue.OfText("")).text is ""
+	Shapes.ConvertCharacter(VmValue.OfText("ab")).kind is in VmValue.ErrorKinds
+	if instance.kind is in numberKinds
+		ok = instance.kind is TypeName.Number and instance.number >= 0 and instance.number < 10 and instance.number % 1 is 0
+		digit = Character(Character.ZeroCharacter + (ok then instance.number else 0)) to Text
+		return ok then VmValue(TypeName.Text, 1, digit, List(VmValue)) else VmValue.OfError("CanOnlyConvertSingleDigit")
 	text = instance to Text
-	if target is strictCharacter and instance.kind is "Text" and text.Length > 1
-		return VmValue.OfError("InvalidCharacter")
-	isLetter = target is strictCharacter
-	letter = isLetter then text.Substring(0, text.Length is 0 then 0 else 1) else text
-	VmValue(TypeName.Text, isLetter then 1 else 0, letter, List(VmValue))
+	text.Length > 1 then VmValue.OfError("InvalidCharacter") else VmValue(TypeName.Text, 1, text, List(VmValue))
 ConvertList(instance VmValue, target Text) VmValue
 	("1", "nope", "3") to Numbers is Error and "1,nope,3".Split(",") to Numbers is Error
 	Shapes.ConvertList(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
