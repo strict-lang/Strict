@@ -1,0 +1,59 @@
+has text
+constant zero = Character(0) to Text
+constant Held = "Ab" + zero + "cD"
+constant longTail = "xY".Repeat(200)
+constant slash = 47
+constant replacement = 65533
+Codes Numbers
+	ForeignTexts(Text.Utf8((192, 175))).Codes is (192)
+	ForeignTexts(Text.Utf8((192, 128))).Codes is (192)
+	ForeignTexts(Text.Utf8((128, 128))).Codes is (128)
+	ForeignTexts(Text.Utf8((224, 128, 175))).Codes is (224)
+	ForeignTexts(Text.Utf8((237, 160, 128))).Codes is (237)
+	ForeignTexts(Text.Utf8((244, 144, 128, 128, 65))).Codes is (244, 65)
+	ForeignTexts(Text.Utf8((226, 130, 65, 226, 130, 172, 195))).Codes is (226, 65, 8364, 195)
+	ForeignTexts(Text.Utf8((195, 164, 240, 159, 152, 128, 255))).Codes is (228, 128512, 255)
+	for text
+		value.number
+CodesAt Numbers
+	ForeignTexts(Text.Utf8((192, 175, 65, 224, 128))).CodesAt is (192, 65, 224)
+	ForeignTexts(Text.Utf8((128, 65, 195, 164))).CodesAt is (128, 65, 228)
+	ForeignTexts(longTail + Text.Utf8((128, 128, 65, 195, 164))).CodesAt.Slice(400, 2) is (65, 228)
+	for text.Length
+		text(index).number
+Join(bytes Numbers) Text
+	ForeignTexts.Join((226, 130, 172, 65)) is Text.Utf8((226, 130, 172, 65))
+	ForeignTexts.Join((226, 130, 172, 65)).Length is 2 and ForeignTexts.Join((226, 130, 172))(0).number is 8364
+	ForeignTexts.Join((128, 128)).Length is 1 and ForeignTexts.Join((65, 128, 66)).Length is 2
+	mutable result = ""
+	for bytes
+		result = result + Text.Utf8(List(Number) + value)
+	result
+Cased Text
+	ForeignTexts("A" + zero + "B".Repeat(40)).Cased is "a" + zero + "b".Repeat(40)
+	ForeignTexts(Held + longTail).Cased is "ab" + zero + "cd" + "xy".Repeat(200)
+	ForeignTexts(Held).Cased.Length is 5 and Held.Upper is "AB" + zero + "CD" and Held.Capitalize is Held
+	("a" + zero + "b").Capitalize is "A" + zero + "b"
+	text.Lower
+Find(part Text) Number
+	ForeignTexts("abc").Find(zero) is -1 and ForeignTexts("abc").Find("") is 0
+	ForeignTexts(Held).Find(zero) is 2 and ForeignTexts(Held).Find("c") is 3 and ForeignTexts(Held).Find("cD") is 3
+	ForeignTexts(Held).Find(zero + "c") is 2 and ForeignTexts(Held).Find(zero + "d") is -1
+	ForeignTexts(longTail + zero + "end").Find("end") is 401 and ForeignTexts(longTail + zero + "end").Find("xx") is -1
+	ForeignTexts("a/b").Find(Text.Utf8((192, 175))) is -1 and ForeignTexts(Text.Utf8((192, 175))).Find("/") is -1
+	ForeignTexts(Text.Utf8((195, 164, 0, 65))).Find("A") is 2
+	ForeignTexts(Text.Utf8((128, 65, 195, 164))).Find("A") is 1
+	text.IndexOf(part)
+IsSameUntilZero Boolean
+	ForeignTexts(Held).IsSameUntilZero
+	changed = text + "x"
+	other = text + "y"
+	changed.StartsWith(other) is false and changed is not other and changed < other
+Character(code Number) Text
+	ForeignTexts.Character(-4369) is Text.Utf8((239, 191, 189))
+	ForeignTexts.Character(1114112)(0).number is replacement
+	outer.Character(code) to Text
+Contains(bytes Numbers, code Number) Boolean
+	ForeignTexts.Contains((192, 175), slash) is false
+	ForeignTexts.Contains((195, 164, slash), slash)
+	Text.Utf8(bytes).IndexOf(outer.Character(code)) >= 0

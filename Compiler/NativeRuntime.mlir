@@ -4454,6 +4454,23 @@
     %characters = llvm.load %charactersSlot {alignment = 1 : i64} : !llvm.ptr -> i64
     return %characters : i64
   }
+  // 1 when a text begins with a byte that continues a character (10xxxxxx): the first byte of a text is always the start
+  // of a character, so a text with bytes is never one without characters
+  func.func private @strict_text_stray(%data: !llvm.ptr, %bytes: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0 : i64
+    %hasBytes = arith.cmpi ne, %bytes, %zero : i64
+    cf.cond_br %hasBytes, ^look, ^none
+  ^look:
+    %mask = arith.constant -64 : i8
+    %continuing = arith.constant -128 : i8
+    %byte = llvm.load %data : !llvm.ptr -> i8
+    %top = arith.andi %byte, %mask : i8
+    %isStray = arith.cmpi eq, %top, %continuing : i8
+    %stray = arith.extui %isStray : i1 to i64
+    return %stray : i64
+  ^none:
+    return %zero : i64
+  }
   // the characters of bytes UTF-8 bytes: every byte that does not continue a character (10xxxxxx)
   func.func private @strict_text_counted(%data: !llvm.ptr, %bytes: i64) -> i64 {
     %zero = arith.constant 0 : i64
@@ -4512,7 +4529,9 @@
     %terminator = arith.constant 0 : i8
     %end = llvm.getelementptr %data[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %terminator, %end : i8, !llvm.ptr
-    %characters = func.call @strict_text_counted(%data, %bytes) : (!llvm.ptr, i64) -> i64
+    %starts = func.call @strict_text_counted(%data, %bytes) : (!llvm.ptr, i64) -> i64
+    %stray = func.call @strict_text_stray(%data, %bytes) : (!llvm.ptr, i64) -> i64
+    %characters = arith.addi %starts, %stray : i64
     func.call @strict_text_sized(%data, %bytes, %characters) : (!llvm.ptr, i64, i64) -> ()
     %result = func.call @strict_bits(%data) : (!llvm.ptr) -> f64
     return %result : f64
@@ -17186,7 +17205,7 @@
     %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
     %rightSize = func.call @strict_text_size(%right) : (f64) -> i64
     %shared = arith.minui %leftSize, %rightSize : i64
-    %compared = llvm.call @strncmp(%a, %b, %shared) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%a, %b, %shared) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %before = arith.cmpi slt, %compared, %zero : i32
     %same = arith.cmpi eq, %compared, %zero : i32
     %shorter = arith.cmpi ult, %leftSize, %rightSize : i64
@@ -19667,7 +19686,11 @@
     %high = arith.select %goesBack, %baseOffset, %offset : i64
     %from = llvm.getelementptr %data[%low] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %bytes = arith.subi %high, %low : i64
-    %between = func.call @strict_text_counted(%from, %bytes) : (!llvm.ptr, i64) -> i64
+    %starts = func.call @strict_text_counted(%from, %bytes) : (!llvm.ptr, i64) -> i64
+    %isWholeStart = arith.cmpi eq, %low, %zero : i64
+    %firstBytes = arith.select %isWholeStart, %bytes, %zero : i64
+    %stray = func.call @strict_text_stray(%from, %firstBytes) : (!llvm.ptr, i64) -> i64
+    %between = arith.addi %starts, %stray : i64
     %ahead = arith.addi %baseIndex, %between : i64
     %behind = arith.subi %baseIndex, %between : i64
     %index = arith.select %goesBack, %behind, %ahead : i64
@@ -19690,7 +19713,9 @@
     llvm.store %walked, %walkedSlot : i8, !llvm.ptr
     return %index : i64
   }
-  // the code point of the UTF-8 character starting at a byte; a sequence cut short ends at its last continuation byte
+  // the code point of the UTF-8 character starting at a byte. Bytes that are no character (cut short, longer than needed
+  // like C0 AF for a slash, a surrogate, above 10FFFF, a byte that only continues one) have the code of their first byte,
+  // so none of them reads as a character below 128
   func.func private @strict_text_code(%data: !llvm.ptr, %offset: i64) -> i64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -19709,7 +19734,13 @@
     %leadByte = llvm.load %slot : !llvm.ptr -> i8
     %lead = arith.extui %leadByte : i8 to i64
     %isAscii = arith.cmpi ult, %lead, %ascii : i64
-    cf.cond_br %isAscii, ^done(%lead : i64), ^wide
+    cf.cond_br %isAscii, ^done(%lead : i64), ^starting
+  ^starting:
+    %afterFour = arith.constant 248 : i64
+    %isLead = arith.cmpi uge, %lead, %tops : i64
+    %isKnown = arith.cmpi ult, %lead, %afterFour : i64
+    %isStart = arith.andi %isLead, %isKnown : i1
+    cf.cond_br %isStart, ^wide, ^done(%lead : i64)
   ^wide:
     %isFour = arith.cmpi uge, %lead, %fourLead : i64
     %isThree = arith.cmpi uge, %lead, %threeLead : i64
@@ -19722,14 +19753,14 @@
     cf.br ^next(%start, %more, %second : i64, i64, i64)
   ^next(%code: i64, %left: i64, %position: i64):
     %any = arith.cmpi ne, %left, %zero : i64
-    cf.cond_br %any, ^take, ^done(%code : i64)
+    cf.cond_br %any, ^take, ^whole
   ^take:
     %nextSlot = llvm.getelementptr %data[%position] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %nextByte = llvm.load %nextSlot : !llvm.ptr -> i8
     %wideByte = arith.extui %nextByte : i8 to i64
     %top = arith.andi %wideByte, %tops : i64
     %isContinued = arith.cmpi eq, %top, %ascii : i64
-    cf.cond_br %isContinued, ^add, ^done(%code : i64)
+    cf.cond_br %isContinued, ^add, ^done(%lead : i64)
   ^add:
     %shifted = arith.shli %code, %six : i64
     %payload = arith.andi %wideByte, %low : i64
@@ -19737,6 +19768,22 @@
     %fewer = arith.subi %left, %one : i64
     %following = arith.addi %position, %one : i64
     cf.br ^next(%joined, %fewer, %following : i64, i64, i64)
+  ^whole:
+    %leastThree = arith.constant 2048 : i64
+    %leastFour = arith.constant 65536 : i64
+    %largest = arith.constant 1114111 : i64
+    %surrogates = arith.constant 55296 : i64
+    %surrogateCount = arith.constant 2048 : i64
+    %shortLeast = arith.select %isThree, %leastThree, %ascii : i64
+    %least = arith.select %isFour, %leastFour, %shortLeast : i64
+    %isNeeded = arith.cmpi uge, %code, %least : i64
+    %isInside = arith.cmpi ule, %code, %largest : i64
+    %fromSurrogates = arith.subi %code, %surrogates : i64
+    %isNoSurrogate = arith.cmpi uge, %fromSurrogates, %surrogateCount : i64
+    %isBetween = arith.andi %isNeeded, %isInside : i1
+    %isValid = arith.andi %isBetween, %isNoSurrogate : i1
+    %chosen = arith.select %isValid, %code, %lead : i64
+    cf.br ^done(%chosen : i64)
   ^done(%result: i64):
     return %result : i64
   }
@@ -20011,7 +20058,7 @@
     %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
     %rightSize = func.call @strict_text_size(%right) : (f64) -> i64
     %shared = arith.minui %leftSize, %rightSize : i64
-    %compared = llvm.call @strncmp(%a, %b, %shared) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%a, %b, %shared) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %before = arith.cmpi slt, %compared, %zero : i32
     %same = arith.cmpi eq, %compared, %zero : i32
     %shorter = arith.cmpi ult, %leftSize, %rightSize : i64
@@ -20036,7 +20083,7 @@
     %whole = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
     %a = llvm.getelementptr %whole[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %b = func.call @strict_text_data(%prefix) : (f64) -> !llvm.ptr
-    %compared = llvm.call @strncmp(%a, %b, %length) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%a, %b, %length) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %same = arith.cmpi eq, %compared, %zero : i32
     cf.br ^done(%same : i1)
   ^done(%starts: i1):
@@ -20045,7 +20092,6 @@
   }
   func.func private @strict_text_find(%text: f64, %search: f64, %start: f64) -> f64 {
     %none = arith.constant -1.0 : f64
-    %nothing = arith.constant 0 : i8
     %textBits = arith.bitcast %text : f64 to i64
     %isSpan = func.call @strict_span_is(%textBits) : (i64) -> i1
     cf.cond_br %isSpan, ^span, ^whole
@@ -20082,21 +20128,44 @@
     cf.cond_br %short, ^missing, ^search
   ^search:
     %from = llvm.getelementptr %a[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %first = llvm.load %b : !llvm.ptr -> i8
-    %isEmpty = arith.cmpi eq, %first, %nothing : i8
-    cf.cond_br %isEmpty, ^general, ^second
-  ^second:
-    %secondSlot = llvm.getelementptr %b[1] : (!llvm.ptr) -> !llvm.ptr, i8
-    %following = llvm.load %secondSlot : !llvm.ptr -> i8
-    %isSingle = arith.cmpi eq, %following, %nothing : i8
+    %size = func.call @strict_text_size(%text) : (f64) -> i64
+    %left = arith.subi %size, %offset : i64
+    %searchSize = func.call @strict_text_size(%search) : (f64) -> i64
+    %oneByte = arith.constant 1 : i64
+    %isSingle = arith.cmpi eq, %searchSize, %oneByte : i64
     cf.cond_br %isSingle, ^single, ^general
   ^single:
+    // strchr and strstr are the fastest and end at a zero byte: what they find is right unless the searched text holds
+    // one, what they do not find can still be behind one
+    %nothing = arith.constant 0 : i8
+    %first = llvm.load %b : !llvm.ptr -> i8
+    %isZeroByte = arith.cmpi eq, %first, %nothing : i8
+    cf.cond_br %isZeroByte, ^bytes, ^character
+  ^character:
     %character = arith.extui %first : i8 to i32
     %character_found = llvm.call @strchr(%from, %character) : (!llvm.ptr, i32) -> !llvm.ptr
-    cf.br ^found(%character_found : !llvm.ptr)
+    cf.br ^checked(%character_found : !llvm.ptr)
   ^general:
+    %searchSeen = llvm.call @strlen(%b) : (!llvm.ptr) -> i64
+    %isPlainSearch = arith.cmpi eq, %searchSeen, %searchSize : i64
+    cf.cond_br %isPlainSearch, ^fast, ^bytes
+  ^fast:
     %text_found = llvm.call @strstr(%from, %b) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    cf.br ^found(%text_found : !llvm.ptr)
+    cf.br ^checked(%text_found : !llvm.ptr)
+  ^checked(%candidate: !llvm.ptr):
+    %nowhere = llvm.mlir.zero : !llvm.ptr
+    %isSeen = llvm.icmp "ne" %candidate, %nowhere : !llvm.ptr
+    cf.cond_br %isSeen, ^found(%candidate : !llvm.ptr), ^unseen
+  ^unseen:
+    %seen = llvm.call @strlen(%from) : (!llvm.ptr) -> i64
+    %isPlainText = arith.cmpi uge, %seen, %left : i64
+    cf.cond_br %isPlainText, ^missing, ^bytes
+  ^bytes:
+    %byteAt = func.call @strict_bytes_find(%from, %left, %b, %searchSize) : (!llvm.ptr, i64, !llvm.ptr, i64) -> i64
+    %noByte = arith.constant 0 : i64
+    %isByteFound = arith.cmpi sge, %byteAt, %noByte : i64
+    %byteSlot = llvm.getelementptr %from[%byteAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    cf.cond_br %isByteFound, ^found(%byteSlot : !llvm.ptr), ^missing
   ^found(%found: !llvm.ptr):
     %null = llvm.mlir.zero : !llvm.ptr
     %isNull = llvm.icmp "eq" %found, %null : !llvm.ptr
@@ -20394,12 +20463,21 @@
     %copied = func.call @strict_text_copy(%bits) : (f64) -> f64
     return %copied : f64
   }
+  // a copy of a text with all its bytes, also behind a zero byte (strict_text_copy ends a C text there)
+  func.func private @strict_text_twin(%text: f64) -> f64 {
+    %source = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
+    %data = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
+    %copied = llvm.call @memcpy(%data, %source, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %made = func.call @strict_text_made(%data, %bytes) : (!llvm.ptr, i64) -> f64
+    return %made : f64
+  }
   func.func private @strict_text_cased(%text: f64, %upper: i1) -> f64 {
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1 : i64
     %start = arith.constant 0 : i64
     %length = func.call @strict_text_long(%text) : (f64) -> f64
-    %copy = func.call @strict_text_copy(%text) : (f64) -> f64
+    %copy = func.call @strict_text_twin(%text) : (f64) -> f64
     %pointer = func.call @strict_text_ptr(%copy) : (f64) -> !llvm.ptr
     %count = arith.fptosi %length : f64 to i64
     cf.br ^check(%start : i64)
@@ -20430,10 +20508,22 @@
   ^exit:
     return %copy : f64
   }
+  // the code of a Character as a whole number: 65533 (the sign for no character) for one below 0, above 10FFFF or NaN
+  func.func private @strict_character_code(%code: f64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0.0 : f64
+    %largest = arith.constant 1114111.0 : f64
+    %unknown = arith.constant 65533.0 : f64
+    %isAbove = arith.cmpf oge, %code, %zero : f64
+    %isBelow = arith.cmpf ole, %code, %largest : f64
+    %isCode = arith.andi %isAbove, %isBelow : i1
+    %known = arith.select %isCode, %code, %unknown : f64
+    %wide = arith.fptoui %known : f64 to i64
+    return %wide : i64
+  }
   // a character as a text: the shared text of one byte for ASCII, its UTF-8 bytes in a text of its own otherwise
   func.func private @strict_character_text(%code: f64) -> f64 {
     %ascii = arith.constant 128 : i64
-    %wide = arith.fptoui %code : f64 to i64
+    %wide = func.call @strict_character_code(%code) : (f64) -> i64
     %isAscii = arith.cmpi ult, %wide, %ascii : i64
     cf.cond_br %isAscii, ^single, ^encode
   ^single:
@@ -22817,7 +22907,12 @@
     %second = llvm.call @memcpy(%end, %rightParts#0, %rightParts#1) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %last = llvm.getelementptr %buffer[%total] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %terminator, %last : i8, !llvm.ptr
-    %characters = arith.addi %leftParts#2, %rightParts#2 : i64
+    %isJoined = arith.constant 0 : i64
+    %hasLeft = arith.cmpi ne, %leftParts#1, %isJoined : i64
+    %joined = arith.select %hasLeft, %rightParts#1, %isJoined : i64
+    %stray = func.call @strict_text_stray(%rightParts#0, %joined) : (!llvm.ptr, i64) -> i64
+    %both = arith.addi %leftParts#2, %rightParts#2 : i64
+    %characters = arith.subi %both, %stray : i64
     func.call @strict_text_sized(%buffer, %total, %characters) : (!llvm.ptr, i64, i64) -> ()
     %result = func.call @strict_bits(%buffer) : (!llvm.ptr) -> f64
     return %result : f64
@@ -23118,7 +23213,7 @@
   ^copy:
     %index = arith.sitofp %at : i64 to f64
     %value = func.call @strict_list_get(%bytes, %index) : (f64, f64) -> f64
-    %byte = arith.fptoui %value : f64 to i8
+    %byte = func.call @strict_byte_packed(%value) : (f64) -> i8
     %slot = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %byte, %slot : i8, !llvm.ptr
     %next = arith.addi %at, %one : i64
@@ -23163,7 +23258,7 @@
     %starts = arith.cmpi eq, %byte, %first : i8
     cf.cond_br %starts, ^compare, ^loop(%next : i64)
   ^compare:
-    %compared = llvm.call @strncmp(%from, %needle, %size) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%from, %needle, %size) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %isFound = arith.cmpi eq, %compared, %same : i32
     cf.cond_br %isFound, ^found(%at : i64), ^loop(%next : i64)
   ^found(%position: i64):
@@ -23316,7 +23411,11 @@
     %total = arith.addi %leftLength, %rightLength : i64
     %leftCharacters = func.call @strict_text_characters(%a) : (!llvm.ptr) -> i64
     %rightCharacters = func.call @strict_text_count(%right) : (f64) -> i64
-    %characters = arith.addi %leftCharacters, %rightCharacters : i64
+    %hasLeft = arith.cmpi ne, %leftLength, %zero : i64
+    %joined = arith.select %hasLeft, %rightLength, %zero : i64
+    %stray = func.call @strict_text_stray(%b, %joined) : (!llvm.ptr, i64) -> i64
+    %both = arith.addi %leftCharacters, %rightCharacters : i64
+    %characters = arith.subi %both, %stray : i64
     %address = llvm.ptrtoint %a : !llvm.ptr to i64
     %block = arith.subi %address, %lengths : i64
     %busy = func.call @strict_rc_busy() : () -> i1
@@ -23393,7 +23492,7 @@
     %terminator = arith.constant 0 : i8
     %buffer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
     %index = arith.fptosi %at : f64 to i64
-    %wide = arith.fptoui %code : f64 to i64
+    %wide = func.call @strict_character_code(%code) : (f64) -> i64
     %slot = llvm.getelementptr %buffer[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %bytes = func.call @strict_text_encoded(%slot, %wide) : (!llvm.ptr, i64) -> i64
     %next = arith.addi %index, %bytes : i64
@@ -23815,7 +23914,7 @@
   func.func private @strict_text_capitalize(%text: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %length = func.call @strict_text_long(%text) : (f64) -> f64
-    %copy = func.call @strict_text_copy(%text) : (f64) -> f64
+    %copy = func.call @strict_text_twin(%text) : (f64) -> f64
     %pointer = func.call @strict_text_ptr(%copy) : (f64) -> !llvm.ptr
     %first = llvm.load %pointer : !llvm.ptr -> i8
     %wide = arith.extui %first : i8 to i32
@@ -24308,7 +24407,9 @@
     %block = func.call @strict_malloc(%size) : (i64) -> !llvm.ptr
     %copy = llvm.getelementptr %block[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %copied = llvm.call @memcpy(%copy, %pointer, %withEnd) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %characters = func.call @strict_text_counted(%copy, %bytes) : (!llvm.ptr, i64) -> i64
+    %starts = func.call @strict_text_counted(%copy, %bytes) : (!llvm.ptr, i64) -> i64
+    %stray = func.call @strict_text_stray(%copy, %bytes) : (!llvm.ptr, i64) -> i64
+    %characters = arith.addi %starts, %stray : i64
     func.call @strict_text_sized(%copy, %bytes, %characters) : (!llvm.ptr, i64, i64) -> ()
     %result = func.call @strict_bits(%copy) : (!llvm.ptr) -> f64
     return %result : f64
@@ -24638,7 +24739,8 @@
   func.func private @strict_text_fed(%text: f64) -> f64 {
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
     %carriage32 = arith.constant 13 : i32
-    %found = llvm.call @strchr(%pointer, %carriage32) : (!llvm.ptr, i32) -> !llvm.ptr
+    %size = func.call @strict_text_bytes(%pointer) : (!llvm.ptr) -> i64
+    %found = llvm.call @memchr(%pointer, %carriage32, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %clean = llvm.icmp "eq" %found, %null : !llvm.ptr
     cf.cond_br %clean, ^unchanged, ^copy
