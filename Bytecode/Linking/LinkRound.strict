@@ -233,10 +233,18 @@ Repeating(earlier List(LinkRound)) LinkRound
 	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))
 Refreshed List(TypeEntry)
 	Single.Refreshed is Single.entries
+	LinkRound(
+		Linker(
+			Linker.Hello,
+			Known = Dictionary((Twice.signatures.First, TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry))))
+		),
+		(Linker.Go, TypeEntry.HelloLogger),
+		Twice.signatures
+	).Refreshed(1).Name is "Logger"
 	mutable result = List(Mutable(TypeEntry)) + entries.First
 	for signatures
 		if value is in linker.Known
-			result.Add(linker.Known(value))
+			result.Add(TypeEntry(linker.Known(value), Name = linker.main.Local(Signature(value).Type)))
 		else
 			parsed = Signature(value)
 			result.Add(LinkSeed(linker).Entry(parsed.Type, parsed.Names))

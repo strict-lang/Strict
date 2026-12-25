@@ -44,12 +44,18 @@ FunctionLines(files Dictionary(Text, Text), keys = List(Text)) List(Texts)
 	mutable result = List(Mutable(Texts))
 	for functions
 		lineKey = keys.Length is functions.Length then lineTag + keys(index) else ""
-		result.Add(memory.HasCall(lineKey) then memory.Call(lineKey).Split("\n") else Function(value, files(value.type.Name)))
+		result.Add(FunctionLinesOf(value, files, lineKey))
 		if lineKey is not "" and memory.HasCall(lineKey) is false
 			added(lineKey) = Text.Combine(result.Last, "\n")
 	if added.Length > 0
 		memory = memory.RememberAll(added)
 	result
+FunctionLinesOf(function EmitFunction, files Dictionary(Text, Text), lineKey Text) Texts
+	constant counter = Counted.functions.First
+	Counted.FunctionLinesOf(counter, Counted.Files, "") is Counted.Function(counter, "Counter.strict")
+	if memory.HasCall(lineKey)
+		return memory.Call(lineKey).Split("\n")
+	Text.Combine(Function(function, files(function.type.Name)), "\n").Split("\n")
 Methods List(MethodEntry)
 	Counted.Methods.Length is 1
 	for functions
