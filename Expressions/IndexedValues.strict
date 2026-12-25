@@ -37,6 +37,7 @@ constant indexMustBeNumber = "IndexMustBeNumber: "
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant got = " got a "
 constant wanted = " for a "
+constant listsOnly = ", only a list is converted to a list"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
 constant taking = ("Add", "Insert", "Count", "Index")
 Issue(node Node, scope Scope, current Scope) Text
@@ -51,7 +52,8 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
-	mixed = Mix(node, type, scope, current) + Nest(node, scope, current) + Construct(node, scope, current)
+	made = Construct(node, scope, current) + Spread(node, scope, current)
+	mixed = Mix(node, type, scope, current) + Nest(node, scope, current) + made
 	if mixed is not ""
 		return mixed
 	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
@@ -75,6 +77,19 @@ Construct(node Node, scope Scope, current Scope) Text
 	if isSpelled or element.Kind is NodeKind.Type or Instantiation(inference.types).IsTypeName(element, scope)
 		return ""
 	"ListNeedsElementType: " + node + " got a value, write " + Node(NodeKind.List, "", node.children)
+Spread(node Node, scope Scope, current Scope) Text
+	Typed.Issue(Read("name to Numbers"), Rows, Named) is Typed.Spread(Read("name to Numbers"), Rows, Named)
+	Typed.Spread(Read("name to Numbers"), Rows, Named).EndsWith("got a Text for a Numbers" + listsOnly)
+	Typed.Spread(Read("name to Texts"), Scope("name", TypeName.Character), Named).EndsWith(listsOnly)
+	Typed.Spread(Read("size to Texts"), Rows, Named).IndexOf("got a Number for a Texts") > 0
+	Typed.Spread(Read("words to Numbers"), Rows, Named) is "" and Typed.Spread(Read("size to Text"), Rows, Named) is ""
+	Typed.Spread(Read("(size, 5) to Texts"), Rows, Named) is "" and Typed.Spread(Read("rows + row"), Rows, Named) is ""
+	if node.Kind is not NodeKind.Binary or node.text is not "to"
+		return ""
+	target = node.children.Last.text
+	source = inference.TypeOf(node.children.First, scope, current)
+	isLifted = source is in ListFits.Plain + TypeName.Character and ListFits(inference.types).IsList(target)
+	isLifted then argumentTypeMismatch + node + got + source + wanted + target + listsOnly else ""
 Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(17), Named, NumberMethods).EndsWith(": pair(1) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Named, NumberMethods).StartsWith("ListMustHaveOneType: pair.First reads a ")
