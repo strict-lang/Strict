@@ -47,6 +47,12 @@ constant IsLoweredCall = Invocation(
 	List(VmValue),
 	VmValue.None
 )
+constant Stopping = Invocation(
+	InstructionEntry.Invoke(1, ("Strict/Process", stop, "Strict/Number", "id"), 0, -1),
+	List(VmValue) + VmValue.OfNumber(0),
+	VmValue.None
+)
+constant stop = "Stop"
 constant wait = "Wait"
 constant changeVariable = "ChangeVariable"
 constant lower = "Lower"
@@ -69,6 +75,7 @@ Result VmValue
 	HostedProcess(Hosted.SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
 	HostedProcess(batching).Result.items.Length is 0
+	HostedProcess(Stopping).Result.kind is "Strict/Error"
 	Process.Find("strict").Launch("version") > 0
 	Process.Find("strict").Launch("-c \"Process.Wait(1)\"") > 0
 	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
@@ -76,7 +83,7 @@ Result VmValue
 		return Direct
 	if TypeEntry.ShortName(call.TypeName) is "GpuMemory"
 		return Memory
-	if call.MethodName is in (start, "Launch")
+	if call.MethodName is in (start, "Launch", stop)
 		return Spawned
 	if call.MethodName is in (wait, "Collect", changeVariable, lower)
 		return Paused
@@ -109,6 +116,10 @@ Evaluate(code Text, options ToolOptions) Text
 	Process.RunToolBatch("strict", List(Text) + ("-c \"logger.Log(" + code + ")\""), options).First.Output.Trim
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
+	HostedProcess(Stopping).Spawned.kind is "Strict/Error"
+	if call.MethodName is stop
+		stopped = Process.Stop(call.Arguments.First.number)
+		return stopped is Error then VmValue.OfError(stopped.Name.text) else VmValue.OfNumber(stopped)
 	process = Process(call.Instance.Member(0).text)
 	arguments = call.Arguments.First.text
 	if call.MethodName is start
