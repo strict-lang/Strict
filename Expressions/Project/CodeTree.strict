@@ -4,6 +4,8 @@ constant Depth = 8
 constant Outside = CodeTree("obj/output/Missing")
 constant Ignored = "Examples/ProjectRule/Debug"
 constant Shadowed = "obj/output/Shadowed"
+constant Doubtful = "obj/output/InnerRules"
+constant New = "obj/output/NewFolder"
 constant gitFolder = "/.git"
 constant objFolder = "/obj"
 Folders Texts slow
@@ -18,15 +20,19 @@ Folders Texts slow
 	Collect(SeenList)
 SeenList Texts slow
 	Outside.SeenList is ("+.")
-	Directory.Create(Shadowed) is not Error and CodeTree(Shadowed).SeenList is ("+.")
+	Directory.Create(Shadowed + "/Debug") is not Error and CodeTree(Shadowed).SeenList is ("+.", "+Debug")
 	File(Shadowed + Kept).ReadLines.Last is "-."
-	CodeTree(Shadowed).Remember("./.gitignore 1", "+.") is not Error and CodeTree(Shadowed).SeenList is ("+.")
-	File(Shadowed + Kept).ReadLines.Last is "-."
+	CodeTree(Shadowed).Remember("./.gitignore 1", "+.") is not Error
+	CodeTree(Shadowed).SeenList is ("+.", "+Debug") and File(Shadowed + Kept).ReadLines.Last is "-."
+	Directory.Create(New + "/Math") is not Error and CodeTree(New).SeenList is ("+.", "+Math")
+	Directory.Exists(New + objFolder) is false
 	rules = Rules
 	stamp = rules + " " + File(rules).Modified
 	kept = Recall(stamp)
-	seen = rules is "" then List(Text) + "-." else Seen(List(Text) + ".", kept)
-	if rules is not "" and seen is not kept and Tracking.Unknown is not in seen
+	found = rules is "" then List(Text) + "-." else Seen(List(Text) + ".", kept)
+	seen = "-." is in found then List(Text) + "-." else found
+	hasFolder = Directory.Exists(folder + objFolder) or HasIgnored(seen)
+	if rules is not "" and seen is not kept and Tracking.Unknown is not in seen and hasFolder
 		Remember(stamp, seen)
 	"-." is in seen or Tracking.Unknown is in seen then Seen(List(Text) + ".", List(Text), true) else seen
 SeenFolders Texts slow
@@ -40,7 +46,7 @@ Rules Text slow
 	mutable root = folder
 	for Depth
 		if Directory.Exists(root + gitFolder) or File(root + gitFolder).Exists
-			return root + "/.gitignore"
+			return root + IgnoreRules.FileName
 		root = root + "/.."
 	""
 Recall(stamp Text) Texts slow
@@ -55,10 +61,16 @@ Remember(stamp Text, seen Texts) slow
 	if Directory.Exists(folder + objFolder) is false
 		Directory.Create(folder + objFolder)
 	File(folder + Kept).Write(List(Text) + stamp + seen)
+HasIgnored(seen Texts) Boolean
+	Outside.HasIgnored(("+.", "-A")) and Outside.HasIgnored(List(Text) + "+A") is false
+	for seen
+		if value.StartsWith("-")
+			return true
+	false
 Seen(candidates Texts, known Texts, isPlain = false) Texts slow
 	Outside.Seen(List(Text), List(Text)).Length is 0
 	Outside.Seen(List(Text) + "A", List(Text) + "-A") is ("-A")
-	Outside.Seen(List(Text) + "A", List(Text)) is (Tracking.Unknown)
+	Outside.Seen(List(Text) + "Debug", List(Text)) is (Tracking.Unknown)
 	CodeTree("./Math").Seen(List(Text) + ".", List(Text), true) is ("+.")
 	if candidates.Length is 0
 		return List(Text)
@@ -67,12 +79,12 @@ Seen(candidates Texts, known Texts, isPlain = false) Texts slow
 Judge(candidates Texts, known Texts, isPlain = false) Texts slow
 	Outside.Judge(("A", "B"), ("+A", "-B")) is ("+A", "-B")
 	Outside.Judge(("A", "B"), List(Text), true) is ("+A", "+B")
-	Outside.Judge(List(Text) + "A", List(Text)) is (Tracking.Unknown)
+	Outside.Judge(List(Text) + "Debug", List(Text)) is (Tracking.Unknown)
 	CodeTree(".").Judge(("Math", "obj"), List(Text)) is ("+Math", "-obj")
-	asked = isPlain then List(Text) else Fresh(candidates, known)
-	ignored = asked.Length is 0 then List(Text) else Ask(asked)
-	if Tracking.Unknown is in ignored
-		return List(Text) + Tracking.Unknown
+	asked = isPlain then List(Text) else FindDoubts(Fresh(candidates, known))
+	ignored = asked.Length is 0 then List(Text) else Ask(List(Text) + "." + asked)
+	if Tracking.Unknown is in ignored or "." is in ignored
+		return List(Text) + ("." is in ignored then "-." else Tracking.Unknown)
 	for candidates
 		"-" + value is in known or value is in ignored then "-" + value else "+" + value
 Fresh(candidates Texts, known Texts) Texts
@@ -80,6 +92,28 @@ Fresh(candidates Texts, known Texts) Texts
 	for candidates
 		if "+" + value is not in known and "-" + value is not in known
 			value
+FindDoubts(places Texts) Texts slow
+	CodeTree(".").FindDoubts((".", "Math", "obj", "Examples/ProjectRule/Debug")) is ("obj", "Examples/ProjectRule/Debug")
+	Outside.FindDoubts(("A", "Debug")) is ("Debug")
+	inner = places.Length is 0 or places is (".") then List(Text) else places - "."
+	rules = inner.Length is 0 then IgnoreRules(List(Text)) else IgnoreRules.Of(folder, Rules)
+	for inner
+		if rules.CanIgnore(Locate(value)) or IsInnerDoubt(value)
+			value
+IsInnerDoubt(place Text) Boolean slow
+	Directory.Create(Doubtful + "/Inner/Data") is not Error
+	File(Doubtful + "/Inner/.gitignore").Write("Da*") is not Error
+	CodeTree(Doubtful).IsInnerDoubt("Inner/Data") and CodeTree(Doubtful).IsInnerDoubt("Inner/Math") is false
+	CodeTree(Doubtful).IsInnerDoubt("Data") is false
+	parts = place.Split("/")
+	for parts.Length - 1
+		upper = Full(Text.Combine(parts.Slice(0, index + 1), "/")) + IgnoreRules.FileName
+		if File(upper).Exists and IgnoreRules(File(upper).ReadLines).CanIgnore(Locate(place))
+			return true
+	false
+Locate(place Text) Text
+	CodeTree(".").Locate("A/B") is Directory.Current.Replace("\\", "/") + "/A/B"
+	(Directory.Current.Replace("\\", "/") + "/" + Full(place)).Replace("/./", "/")
 Ask(places Texts) Texts slow
 	CodeTree(".").Ask(("Math", "obj", Ignored)) is ("obj", Ignored)
 	CodeTree(".").Ask(List(Text) + "Math").Length is 0

@@ -1,0 +1,88 @@
+has lines Texts
+constant FileName = "/.gitignore"
+constant Unsure = "*"
+constant Depth = 8
+constant everyFolder = ("!*/", "!*", "!**/")
+constant deepRule = "**"
+constant escape = "\\"
+constant rangeSigns = ("-", "!", "^", ":", escape)
+constant Listed = IgnoreRules(("*", "!*/", "[Dd]ebug/", "**/[Pp]ackages/*", "/Tools/", "# Math", "", "Backup*/", "!Kept"))
+constant Named = IgnoreRules(List(Text) + "Data")
+Of(folder Text, rules Text) IgnoreRules slow
+	IgnoreRules.Of(".", "./.gitignore").CanIgnore("A/Debug")
+	IgnoreRules.Of(".", "./.gitignore").CanIgnore("A/Math") is false
+	IgnoreRules.Of("./Math", "./Math/../.gitignore").CanIgnore("Math/Debug")
+	IgnoreRules.Of("./Math", "Missing").CanIgnore("Math/Any")
+	mutable found = List(Text)
+	mutable place = folder
+	for Depth
+		found = Read(place + FileName) + found
+		if place + FileName is rules
+			return IgnoreRules(Outer(place) + found + Doubts(place))
+		place = place + "/.."
+	IgnoreRules(List(Text) + Unsure)
+Outer(root Text) Texts slow
+	Listed.Outer("obj/output/Missing") is Listed.Read(Listed.Home + "/.config/git/ignore")
+	Read(Home + "/.config/git/ignore") + Read(root + "/.git/info/exclude")
+Doubts(root Text) Texts slow
+	Listed.Doubts("obj/output/Missing") is (Unsure)
+	isPlain = Directory.Exists(root + "/.git")
+	settings = Read(root + "/.git/config") + Read(Home + "/.gitconfig") + Read(Home + "/.config/git/config")
+	hasMore = "excludesfile" is in Text.Combine(settings, " ").Lower
+	isPlain and hasMore is false then List(Text) else List(Text) + Unsure
+Home Text slow
+	Directory.Exists(Listed.Home)
+	profile = Process.Variable("USERPROFILE")
+	profile is "" then Process.Variable("HOME") else profile
+Read(path Text) Texts slow
+	"obj/" is not in Listed.Read("./Missing/.gitignore") and "!*/" is in Listed.Read("./.gitignore")
+	File(path).Exists then File(path).ReadLines else List(Text)
+CanIgnore(path Text) Boolean
+	Listed.CanIgnore("C:/A/Debug") and Listed.CanIgnore("C:\\A\\Packages\\Any") and Listed.CanIgnore("A/Tools")
+	(Listed.CanIgnore("A/Math") or Listed.CanIgnore("A/Any") or Listed.CanIgnore("A/Kept")) is false
+	Listed.CanIgnore("A/BackupOld") and Named.CanIgnore("A/data") and Named.CanIgnore("A/DataBase") is false
+	parts = path.Replace("\\", "/").Lower.Split("/")
+	mutable isPossible = false
+	for lines
+		rule = value.Trim
+		isPossible = rule is in everyFolder then false else isPossible or IsRule(rule) and EndsAs(rule.Lower, parts)
+	isPossible
+IsRule(line Text) Boolean
+	Listed.IsRule("Debug/") and (Listed.IsRule("") or Listed.IsRule("# A") or Listed.IsRule("!A")) is false
+	line is not "" and line(0) is not "#" and line(0) is not "!"
+EndsAs(rule Text, parts Texts) Boolean
+	Listed.EndsAs("b/c/", ("a", "b", "c")) and Listed.EndsAs("a/c", ("a", "b", "c")) is false
+	Listed.EndsAs("/c", ("a", "c")) and Listed.EndsAs("a/**", ("d", "c")) and Listed.EndsAs("a/b", List(Text) + "b")
+	names = (rule.EndsWith("/") then rule.Substring(0, rule.Length - 1) else rule).Split("/")
+	for names
+		name = names(names.Length - 1 - index)
+		if name is "" or name is deepRule or index >= parts.Length
+			return true
+		if Fits(name, parts(parts.Length - 1 - index)) is false
+			return false
+	true
+Fits(rule Text, name Text) Boolean
+	Listed.Fits("a*c", "abbc") and Listed.Fits("a?c", "abc") and Listed.Fits("*", "")
+	Listed.Fits("a*c", "abd") is false
+	Listed.Fits("generated\\ files", "generated files") and Listed.Fits("", "") and Listed.Fits("a", "") is false
+	if rule is "" or name is ""
+		return rule.Replace("*", "") is name
+	if rule(0) is "*"
+		return Fits(rule.Substring(1), name) or Fits(rule, name.Substring(1))
+	if rule(0) is "[" or rule(0) is escape
+		return rule(0) is escape or FitsRange(rule, name)
+	(rule(0) is "?" or rule(0) is name(0)) and Fits(rule.Substring(1), name.Substring(1))
+FitsRange(rule Text, name Text) Boolean
+	Listed.FitsRange("[dd]ebug", "debug") and Listed.FitsRange("[dd]ebug", "rebug") is false
+	Listed.FitsRange("[a-z]b", "xb") and Listed.FitsRange("[a-z]b", "xc") is false and Listed.FitsRange("[ab", "c")
+	end = rule.IndexOf("]")
+	if end < 2
+		return true
+	signs = rule.Substring(1, end - 1)
+	(HasRange(signs) or name(0) is in signs) and Fits(rule.Substring(end + 1), name.Substring(1))
+HasRange(signs Text) Boolean
+	Listed.HasRange("a-z") and Listed.HasRange("!a") and Listed.HasRange("ab") is false
+	for rangeSigns
+		if value is in signs
+			return true
+	false
