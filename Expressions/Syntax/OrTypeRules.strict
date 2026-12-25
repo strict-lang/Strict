@@ -1,0 +1,42 @@
+has lines Texts
+constant Rule = "OrTypeMustMixValueAndReference"
+constant numeric = ("Number", "Boolean", "Character", "Byte")
+constant Needless = ", leave out Error, any result is one"
+constant Untold = ", a built program can not tell them apart"
+constant sampleFile = "A.strict"
+constant mixed = OrTypeRules(("has either Number or Text", "Rows(a, b Texts or Number) List(Number or Text)", "Go Shape or Number"))
+Locate(path Text) Texts
+	OrTypeRules(List(Text) + "Kind(x Number or Character) Text").Locate(sampleFile) is List(Text) + (
+		sampleFile + ":line 1: " + Rule + ": Number or Character" + Untold
+	)
+	mixed.Locate(sampleFile).Length is 0
+	OrTypeRules(("Go Texts or Text", "\t1", "Told Text or List(Number)")).Locate(sampleFile).Length is 2
+	mutable issues = List(Mutable(Text))
+	for lines
+		lineNumber = index + 1
+		for Problems(value)
+			issues.Add(path + ":line " + lineNumber + ": " + Rule + ": " + value)
+	issues
+Problems(line Text) Texts
+	mixed.Problems("Go Number or Boolean").Length is 1 and mixed.Problems("or Number").Length is 0
+	mixed.Problems("\tNumber or Boolean").Length is 0 and mixed.Problems("has a = Number or Boolean").Length is 0
+	mixed.Problems("has a Text with Number or Boolean").Length is 0 and mixed.Problems("Number or").Length is 0
+	tokens = Tokenizer(line.StartsWith("\t") then "" else line.Split(" = ").First.Split(" with ").First).Tokens
+	for tokens
+		problem = value is "or" and index > 0 and index + 1 < tokens.Length then Problem(
+			tokens(index - 1), tokens(index + 1)
+		) else ""
+		if problem is not ""
+			problem
+Problem(first Text, second Text) Text
+	mixed.Problem("Number", "Text") is "" and mixed.Problem(")", "Number") is "" and mixed.Problem("Shape", "Kind") is ""
+	mixed.Problem(")", "Text") is "a list or Text" + Untold
+	mixed.Problem("Number", "Error") is "Number or Error" + Needless
+	named = (first is ")" then "a list" else first) + " or " + second
+	if "Error" is in (first, second)
+		return named + Needless
+	isAlike = first is in numeric and second is in numeric or IsReference(first) and IsReference(second)
+	isAlike then named + Untold else ""
+IsReference(name Text) Boolean
+	mixed.IsReference("Texts") and mixed.IsReference("List") and mixed.IsReference("Number") is false
+	name is in (")", "Text", "List", "Dictionary") or name.EndsWith("s")
