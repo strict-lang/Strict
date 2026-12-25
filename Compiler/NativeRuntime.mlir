@@ -1368,7 +1368,18 @@
     %nested = arith.cmpi sgt, %level, %zero : i64
     %fits = arith.cmpi slt, %level, %capacity : i64
     %watched = arith.andi %nested, %fits : i1
-    cf.cond_br %watched, ^watch, ^done(%none : f64)
+    cf.cond_br %watched, ^armed, ^done(%none : f64)
+  ^armed:
+    %claim = arith.constant false
+    %slot = func.call @strict_test_mine(%claim) : (i1) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasSlot = arith.cmpi ne, %slot, %null : !llvm.ptr
+    cf.cond_br %hasSlot, ^slot_check, ^done(%none : f64)
+  ^slot_check:
+    %vmStartSlot = llvm.getelementptr %slot[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %vmStart = llvm.load %vmStartSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %watching = arith.cmpi ne, %vmStart, %zero : i64
+    cf.cond_br %watching, ^watch, ^done(%none : f64)
   ^watch:
     %cpu = func.call @strict_thread_seconds() : () -> f64
     %wall = func.call @strict_clock() : () -> f64
