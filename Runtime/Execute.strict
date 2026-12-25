@@ -21,6 +21,7 @@ has constantLines = Dictionary(Text, Text)
 has editedFiles = List(Text)
 has isAllowing = false
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
+constant allow = "allow"
 constant adderFiles = SourceFiles(".").Of(Adder.source)
 constant unstamped = BinarySources(List(Text))
 constant renewed = LinkRound(LinkRound.Greeting, entries = LinkRound.Greeting.entries + TypeEntry.CharacterEntry)
@@ -350,9 +351,9 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
 		TypeEntry
 	) + unique.First
-	ignore(TestBudget.Allow(isAllowing then Process.ToolSeconds else 0))
+	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
 	counts = ProgramRun(machine).Tests(tested, isQuiet or quietUntil > 0, quietUntil)
-	failed = ProgramRun.SumFailures(counts) + TestBudget.Allow(0) * TestCodegen.SlowStep
+	failed = ProgramRun.SumFailures(counts) + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep
 	Directory.Change(home)
 	if selection is "" and IsEdited(path) is false
 		VerdictLog.Of(path).Note(types, failed)

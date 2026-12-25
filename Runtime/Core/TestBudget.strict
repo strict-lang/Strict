@@ -17,8 +17,6 @@ Rest(tests Number) Number
 Watch(place Text, kind Number) Number
 Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)
-Allow(seconds Number) Number
-	seconds * 0
 Confine(bytes Number) Number
 	bytes * 0
 Threads(setting Text, processors Number) Number

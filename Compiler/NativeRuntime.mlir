@@ -1097,13 +1097,13 @@
     return %redirected : f64
   }
   // a plain build of a program goes on when a test on the VM is right and only slow, its thread allows more seconds
-  // (TestBudget.Allow, 0 is the usual limit) and counts the tests that were over the usual one
+  // (TestBudget.Threads("allow", seconds), 0 is the usual limit) and counts the tests that were over the usual one
   llvm.mlir.global internal thread_local @strict_test_allowed(0.0 : f64) : f64
   llvm.mlir.global internal thread_local @strict_test_lates(0 : i64) : i64
   llvm.mlir.global internal constant @strict_test_late_name("\20\00\00\00\00\00\00\00\20\00\00\00\00\00\00\00Slow test, the build goes on: %s\00") : !llvm.array<49 x i8>
   llvm.mlir.global internal constant @strict_test_late_time("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00 took %d ms, the limit is 200 ms\0A\00") : !llvm.array<50 x i8>
   llvm.mlir.global internal constant @strict_test_late_text("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%s\00") : !llvm.array<19 x i8>
-  func.func private @strict_testbudget_allow(%self: f64, %seconds: f64) -> f64 {
+  func.func private @strict_test_allow(%seconds: f64) -> f64 {
     %none = arith.constant 0 : i64
     %allowedSlot = llvm.mlir.addressof @strict_test_allowed : !llvm.ptr
     llvm.store %seconds, %allowedSlot : f64, !llvm.ptr
@@ -21938,7 +21938,18 @@
     // "share" asks for the threads without a setting (strict_pool_share)
     %charS = arith.constant 115 : i8
     %isShare = arith.cmpi eq, %first, %charS : i8
-    cf.cond_br %isShare, ^share, ^given
+    cf.cond_br %isShare, ^share, ^other
+  ^other:
+    // "allow" sets the seconds a test may take on this thread (strict_test_allow), the builds of older compilers know Threads
+    %charA = arith.constant 97 : i8
+    %allowSize = arith.constant 5 : i64
+    %isA = arith.cmpi eq, %first, %charA : i8
+    %isFive = arith.cmpi eq, %len, %allowSize : i64
+    %isAllow = arith.andi %isA, %isFive : i1
+    cf.cond_br %isAllow, ^allow, ^given
+  ^allow:
+    %lates = func.call @strict_test_allow(%processors) : (f64) -> f64
+    return %lates : f64
   ^share:
     %shared = func.call @strict_pool_share(%most) : (i64) -> i64
     %sharedFloat = arith.sitofp %shared : i64 to f64
