@@ -18,6 +18,9 @@ constant nativeText = "native"
 constant macSampleTarget = " --target=x86_64-apple-macos11.0"
 Open slow
 	Directory.Create("obj/output/PartOpen") is not Error
+	Directory.Create(Recall) is not Error and PartCache(Recall).Open is not Error
+	File(PartCache(Recall).Locate("lone", "fa") + ".o").Write("ab".Bytes) is not Error
+	PartCache(Recall).IsRecalled(Recall + "/bad", "lone", "fa") is false
 	PartCache("obj/output/PartOpen").Open is not Error
 	File("obj/output/PartOpen/Tools/PartCache/old.o").Write("x".Bytes) is not Error
 	PartCache("obj/output/PartOpen").Open is not Error
@@ -87,7 +90,8 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 		Open
 	located = FindPath(stamp, key)
 	expected = Expect(stamp, key)
-	sealed = WholeFile(located + ".o").IsFresh then File(located + keyExtension).ReadText else ""
+	isSealed = WholeFile(located + ".o").IsFresh and File(located + keyExtension).Exists
+	sealed = isSealed then File(located + keyExtension).ReadText else ""
 	content = sealed.StartsWith(expected) then sealed.Substring(expected.Length) else ""
 	bytes = WholeFile(located + ".o").Match(content)
 	if bytes.Length is 0
