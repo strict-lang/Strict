@@ -15,15 +15,15 @@ One(folder Text, rule Text) Number slow
 TreeFiles(folder Text) Texts slow
 	ProjectRules(".").TreeFiles(Fixture).Length > 0
 	if folder.EndsWith(strictExtension)
-		return Own(SourceFiles(root).Of(FileCompiler.Normalize(folder)))
+		return Own(SourceFiles(root).Of(FileCompiler.Normalize(folder)), FileCompiler.Normalize(folder))
 	mutable files = List(Mutable(Text))
 	for ResolveCheck.Tree(folder)
 		files = files + Directory.Files(value, strictFiles)
 	files
-Own(files Texts) Texts
-	ProjectRules(".").Own(("A.strict", "/b/Text.strict", "C:/b/Text.strict", "./C.strict")) is ("A.strict", "./C.strict")
+Own(files Texts, checked Text) Texts
+	ProjectRules(".").Own(("C:/b/Any.strict", "A.strict", "./C.strict"), "A.strict") is ("A.strict", "./C.strict")
 	for files
-		if index is 0 or value.StartsWith("./")
+		if value is checked or value.StartsWith("./")
 			value
 Issues(rules Text, files Texts, folder = "") Number native
 	ProjectRules(".").Issues(Fixture + "Validators", List(Text) + (Fixture + "Crate.strict")) is 1

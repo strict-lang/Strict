@@ -73,14 +73,13 @@ Finish(body Node) Node
 	making.Finish(BodyParser(madeHead + "\ta = 5").Method(2)).children.Last.text is "a"
 	making.Finish(madeLast) is madeLast and making.Finish(madeValue) is madeValue
 	nexting.Finish(madeBranch) is madeBranch
+	making.Finish(BodyParser(madeHead).Method(2)).children.Length is 0
 	members = values.target.shape.MemberScope.names
-	if method is not Implicit.From or members.Length is not 1
+	if method is not Implicit.From or members.Length is not 1 or IsAssigning(body, members.First) is false
 		return body
 	last = body.children.Last
 	isGiven = IsWriting(last, members.First) and last.children.Last.IsLiteral is false
-	if isGiven or IsAssigning(body, members.First) is false
-		return body
-	Node(body, children = body.children + Node(NodeKind.Identifier, members.First))
+	isGiven then body else Node(body, children = body.children + Node(NodeKind.Identifier, members.First))
 IsAssigning(node Node, name Text) Boolean
 	ChangedInstance.IsAssigning(BodyParser(madeHead + "\tif b > 3" + "\t\ta = b").Method(2), "a")
 	ChangedInstance.IsAssigning(madeValue, "a") is false
