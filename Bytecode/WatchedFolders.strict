@@ -33,8 +33,12 @@ Siblings Texts slow
 		files = files + (File(value + anyStrict).Exists then List(Text) else Track(value))
 	files
 Mark Text slow
-	Own.Mark.Length > 1
-	"" + HashCode(Text.Combine(Siblings, "\n")).number
+	Own.Mark is WatchedFolders.Print(Own.Siblings)
+	Print(Siblings)
+Print(files Texts) Text
+	WatchedFolders.Print(("a", "b")) is not WatchedFolders.Print(("b", "a"))
+	WatchedFolders.Print(List(Text)).Length > 0
+	"" + HashCode(Text.Combine(files, "\n")).number
 Track(project Text) Texts slow
 	"../Strict/Math/Size.strict" is in Own.Track("../Strict")
 	mutable files = List(Mutable(Text))
