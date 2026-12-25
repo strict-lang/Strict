@@ -214,7 +214,7 @@ Wait(target Text, inputs Texts, options Text) Text slow
 		failure = Failure(target, inputs, began)
 		if failure is not ""
 			return failure
-		if File(target + lockExtension).IsLocked
+		if BuildLock.Again.CanLock(target + lockExtension, inputs)
 			return ""
 		Process.Wait(0.1)
 	""

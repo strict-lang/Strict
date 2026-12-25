@@ -35,3 +35,16 @@ IsFreed Boolean
 	Again.IsTaken and Again.IsFreed and Again.IsTaken and Again.IsFreed
 	File(Owner).Delete
 	File(Path).Delete is not Error
+CanLock(lock Text, inputs Texts) Boolean slow
+	File("obj/output/Fresh.h").Write("x") is not Error and File("obj/output/Fresh.lock").Delete is not Error
+	Again.CanLock("obj/output/Fresh.lock", List(Text) + "obj/output/Fresh.h")
+	File("obj/output/Fresh.lock").Modified > File("obj/output/Fresh.h").Modified
+	File("obj/output/Fresh.lock").Delete is not Error
+	constant settleWait = 0.02
+	file = File(lock)
+	if file.Exists is false
+		for inputs
+			if File(value).Exists and Time.Now - File(value).Modified < settleWait
+				Process.Wait(settleWait)
+				return file.IsLocked
+	file.IsLocked
