@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds a seed compiler from Bootstrap.mlir without any Strict binary, with it strict in the Strict folder and with that one itself
+# Builds a seed compiler from the folder Bootstrap without any Strict binary, with it strict in the Strict folder and with that one itself
 # Needs mlir-opt, mlir-translate and clang
 # The seed has no GPU code, so its compiler runs on the CPU
 set -e
 cd "$(dirname "$0")"
-# every finished step prints the time since the line before, like 12s: Lowered the seed's MLIR, together they are the total in the
+# every finished step prints the time since the line before, like 12s: Lowered the runtime, together they are the total in the
 # last line. STRICT_SPENT has the tenths of a second strict build has already told (SelfTarget.Seed)
 begun=$(($(date +%s) - ${STRICT_SPENT:-0} / 10))
 told=$((${STRICT_SPENT:-0} / 10))
@@ -13,7 +13,7 @@ if [ -e ../strict ] && ! ../strict version >/dev/null 2>&1; then
 	mv -f ../strict ../strict.broken
 	echo "strict does not start, it is now strict.broken"
 fi
-echo "Building strict from the seed Bootstrap.mlir in three steps: the seed compiler, with it a first strict, with that one strict. No tests run, it takes 2 to 15 minutes."
+echo "Building strict from the seed in Compiler/Bootstrap in three steps: the seed compiler, with it a first strict, with that one strict. No tests run, it takes 2 to 15 minutes."
 done_step() {
 	passed=$(($(date +%s) - begun))
 	[ -n "$STRICT_PART" ] || printf '%02ds: %s\n' $((passed - told)) "$1"
@@ -50,31 +50,27 @@ if [ $platform = MacOS ] && ! command -v mlir-opt >/dev/null; then
 	curl -fsSL "https://micro.mamba.pm/api/micromamba/osx-$conda/latest" | tar -xj -C "$mamba" bin/micromamba
 	MAMBA_ROOT_PREFIX="$mamba" "$mamba/bin/micromamba" create -y -q -p ../Tools/LLVM-23.1.3-MacOS -c conda-forge clang=23.1.3 mlir=23.1.3 llvm-tools=23.1.3
 fi
-{ cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
-passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
-# bytecode between the two tools is written and read 5 s faster than text
+# the seed is LLVM code already, only the runtime of the current sources is lowered. Bootstrap.mlir declares for it what the seed
+# has. The seed uses values of the runtime, they must be visible to its parts
+{ cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } | sed "s/^  llvm.mlir.global internal /  llvm.mlir.global /" > NativeCompiler.$platform.mlir
+passes="--convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 mlir-opt NativeCompiler.$platform.mlir --verify-each=false $passes --emit-bytecode -o NativeCompiler.$platform.mlirbc
-done_step "Lowered the seed's MLIR"
-mlir-translate --mlir-to-llvmir NativeCompiler.$platform.mlirbc -o NativeCompiler.$platform.ll
-done_step "Translated to LLVM IR"
-# one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side
-# the tools strict itself installs on Linux are without llvm-split, the module is one part then
-if command -v llvm-split >/dev/null; then
-	llvm-split -j 8 -o NativeCompiler.$platform.part NativeCompiler.$platform.ll
-else
-	cp NativeCompiler.$platform.ll NativeCompiler.$platform.part0
-fi
+mlir-translate --mlir-to-llvmir NativeCompiler.$platform.mlirbc -o NativeCompiler.$platform.part0
+done_step "Lowered the runtime"
 cflags="-O1 -march=native -Wno-override-module"
 [ "$architecture" = Arm64 ] && cflags="-O1 -Wno-override-module"
 [ "$platform" = MacOS ] && cflags="$cflags -mmacosx-version-min=11.0"
+# part 0 is the runtime, 1 to 8 are the seed
 compiling=
-for part in NativeCompiler.$platform.part?; do
-	clang -c -x ir "$part" -o "$part.o" $cflags &
+for part in 0 1 2 3 4 5 6 7 8; do
+	source=Bootstrap/$part.ll
+	[ $part = 0 ] && source=NativeCompiler.$platform.part0
+	clang -c -x ir "$source" -o "NativeCompiler.$platform.part$part.o" $cflags &
 	compiling="$compiling $!"
 done
 for process in $compiling; do wait $process; done
 clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c Shipped/native/Included.c -I . -o NativeCompiler $cflags $linked
-rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.mlirbc NativeCompiler.$platform.mlir
+rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.mlirbc NativeCompiler.$platform.mlir
 done_step "Compiled the seed compiler"
 cd ..
 # an older compiler would keep the object of runtime files that have changed

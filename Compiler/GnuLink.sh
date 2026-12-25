@@ -173,7 +173,8 @@ if [ "${GNU_FULL:-1}" != 1 ]; then
 	exit 0
 fi
 echo "Lowering the seed the way Bootstrap.cmd does"
-# Bootstrap.mlir already opens the module. The GNU concat drops the one MSVC linker line, then closes it.
+# Bootstrap.mlir opens the module and declares what the seed has. The GNU concat drops the one MSVC linker line, then closes it.
+# The values of the runtime must be visible to the parts of the seed in Compiler/Bootstrap
 {
 	cat Compiler/Bootstrap.mlir
 	echo
@@ -182,15 +183,15 @@ echo "Lowering the seed the way Bootstrap.cmd does"
 	grep -v '^  llvm.linker_options' Compiler/NativeRuntimeWindows.mlir
 	echo
 	echo "}"
-} > "$work/NativeCompiler.mlir"
-mlir-opt "$work/NativeCompiler.mlir" $passes -o "$work/NativeCompiler.llvm.mlir"
+} | sed 's/^  llvm.mlir.global internal /  llvm.mlir.global /' > "$work/NativeCompiler.mlir"
+mlir-opt "$work/NativeCompiler.mlir" ${passes#--symbol-dce } -o "$work/NativeCompiler.llvm.mlir"
 mlir-translate --mlir-to-llvmir "$work/NativeCompiler.llvm.mlir" -o "$work/NativeCompiler.ll"
 if grep -n '^!llvm.linker.options\|^!llvm.dependent-libraries' "$work/NativeCompiler.ll"; then
 	echo "lowered seed still has MSVC linker metadata" >&2
 	exit 1
 fi
 echo "Linking the seed through the wrapper, with the GNU flags Bootstrap.cmd passes"
-"$work/link-wrapper" "$work/NativeCompiler.ll" Networking/native/Socket.c -I Compiler -lws2_32 -o "$work/NativeCompiler.exe" -O3 -march=native -Wno-override-module -L"$gcc_lib" --target=x86_64-w64-windows-gnu --sysroot="$sysroot" -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc
+"$work/link-wrapper" "$work/NativeCompiler.ll" Compiler/Bootstrap/*.ll Networking/native/Socket.c -I Compiler -lws2_32 -o "$work/NativeCompiler.exe" -O1 -march=native -Wno-override-module -L"$gcc_lib" --target=x86_64-w64-windows-gnu --sysroot="$sysroot" -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc
 if [ -f "$work/NativeCompiler.ll.nolink.ll" ]; then
 	echo "wrapper rewrote a seed that should already have been clean" >&2
 	exit 1

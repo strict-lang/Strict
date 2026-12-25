@@ -154,6 +154,7 @@ Compiler/NativeCompiler.checked
 *.llvm.mlir
 !Compiler/NativeRuntime*.mlir
 !Compiler/Bootstrap.mlir
+!Compiler/Bootstrap/*.ll
 *.obj
 *.o
 /Tools/

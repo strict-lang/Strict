@@ -3,17 +3,16 @@ constant runtimeLines = (
 	"  func.func private @strict_process_runtools(%a: f64, %b: f64, %c: f64, %d: f64, %e: f64) -> f64 {",
 	"  func.func private @strict_parallel_worth(%f: (!llvm.ptr, i64, i64) -> f64, %count: i64) -> i1 {"
 )
-constant goodCalls = (
-	"    %1 = call @strict_process_runtools(%a, %b, %c, %d, %e) : (f64, f64, f64, f64, f64) -> f64",
-	"    %2 = call @strict_parallel_worth(%f, %n) : ((!llvm.ptr, i64, i64) -> f64, i64) -> i1"
+constant heads = (
+	"declare double @strict_process_runtools(double, double, double, double, double)",
+	"declare i1 @strict_parallel_worth(ptr, i64)"
 )
-constant badCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f64, f64, f64, f64) -> f64"
-constant badCalls = List(Text) + badCall
-constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
-constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
+constant badHead = "declare double @strict_process_runtools(double, double, double, ptr)"
+constant declared = "declare "
+constant seedFolder = "Compiler/Bootstrap"
 constant seedSeconds = CommandLimit.Scale(600)
 constant seedCheck = "/c Compiler\\Bootstrap.cmd check"
-constant seedInputs = (
+constant seedInputs = Directory.Files(seedFolder, "*.ll") + (
 	"Compiler/Bootstrap.cmd",
 	"Compiler/Bootstrap.mlir",
 	"Compiler/NativeRuntime.mlir",
@@ -32,16 +31,28 @@ constant checking = "if defined CHECK goto :check\n"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
-	arities = RuntimeArities(runtime)
+	natives = Declare(runtime)
 	scripts = Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText)
-	problem = Mismatch(File("Compiler/Bootstrap.mlir").ReadLines, arities) + scripts
+	problem = Mismatch(Declarations, natives) + scripts
 	if problem is not ""
 		return Error(problem)
 	seeded = Seeded
 	if seeded is not ""
 		return Error(seeded)
-	logger.Log("CheckBootstrap passed: " + arities.Length + " runtime natives match Compiler/Bootstrap.mlir")
+	logger.Log("CheckBootstrap passed: " + natives.Length + " runtime natives match the seed in " + seedFolder)
 	0
+Declarations Texts slow
+	CheckBootstrap.Declarations.Length > 100
+	mutable found = List(Text)
+	for Directory.Files(seedFolder, "*.ll")
+		found = found + Select(File(value).ReadLines)
+	found
+Select(lines Texts) Texts
+	CheckBootstrap.Select(heads + "@s = constant [9 x i8] c\"declare double @strict_a()\\00\"") is heads
+	CheckBootstrap.Select(List(Text) + "declare double @Any_Go_0(double)").Length is 0
+	for lines
+		if value.StartsWith(declared) and value.IndexOf(" @strict_") > 0
+			value
 Seeded Text slow
 	if Intermediates.IsWindows is false
 		return ""
@@ -92,50 +103,20 @@ Short(windows Text, unix Text) Text
 			return "BootstrapGate: a build from the seed runs no gate, only strict build full does"
 	isDeleting = windows.IndexOf(deleting) >= 0 and windows.IndexOf(deleting) < windows.IndexOf(checking)
 	isDeleting then "BootstrapDeletes: a check beside other builds must not delete objects they link" else ""
-RuntimeArities(lines Texts) Dictionary(Text, Number)
-	CheckBootstrap.RuntimeArities(runtimeLines)("strict_process_runtools") is 5
-	CheckBootstrap.RuntimeArities(runtimeLines)("strict_parallel_worth") is 2
-	mutable arities = Dictionary(Text, Number)
+Declare(lines Texts) Dictionary(Text, Text)
+	CheckBootstrap.Declare(runtimeLines)("strict_process_runtools") is heads.First
+	CheckBootstrap.Declare(runtimeLines)("strict_parallel_worth") is heads.Last
+	split = MlirSplit(lines)
+	mutable natives = Dictionary(Text, Text)
+	for split.Starts
+		natives(split.Name(lines(value))) = LlvmModule(lines).Declare(split.Declare(lines(value)))
+	natives
+Mismatch(lines Texts, natives Dictionary(Text, Text)) Text
+	CheckBootstrap.Mismatch(heads + "declare void @strict_own() #1", CheckBootstrap.Declare(runtimeLines)) is ""
+	CheckBootstrap.Mismatch(List(Text) + (heads.First + " #3"), CheckBootstrap.Declare(runtimeLines)) is ""
+	CheckBootstrap.Mismatch(List(Text) + badHead, Declare(runtimeLines)).StartsWith("BootstrapSignatureMismatch:")
 	for lines
-		trimmed = value.Trim
-		if trimmed.StartsWith("func.func ") or trimmed.StartsWith("llvm.func ")
-			at = trimmed.IndexOf("@strict_")
-			open = at < 0 then Number.NotFound else trimmed.IndexOf("(", at)
-			count = open > at then TopArgumentCount(trimmed, open + 1) else Number.NotFound
-			if count >= 0
-				arities = arities.Add(trimmed.Substring(at + 1, open - at - 1), count)
-	arities
-Mismatch(lines Texts, arities Dictionary(Text, Number)) Text
-	CheckBootstrap.Mismatch(goodCalls + stringGlobal, CheckBootstrap.RuntimeArities(runtimeLines)) is ""
-	CheckBootstrap.Mismatch(badCalls, RuntimeArities(runtimeLines)).StartsWith("BootstrapSignatureMismatch:")
-	for lines
-		trimmed = value.Trim
-		callAt = IsCallLine(trimmed) then trimmed.IndexOf("call @strict_") else Number.NotFound
-		open = callAt < 0 then Number.NotFound else trimmed.IndexOf("(", callAt + 5)
-		if open > callAt + 5
-			name = trimmed.Substring(callAt + 6, open - callAt - 6)
-			count = TopArgumentCount(trimmed, open + 1)
-			if count >= 0 and name is in arities and arities(name) is not count
-				return "BootstrapSignatureMismatch: " + name + " called with " + count + ", defined with " + arities(name)
+		name = MlirSplit.Sample.Name(value)
+		if name is in natives and value.StartsWith(natives(name)) is false
+			return "BootstrapSignatureMismatch: the seed has " + value + ", the runtime " + natives(name)
 	""
-IsCallLine(trimmed Text) Boolean
-	CheckBootstrap.IsCallLine("%1 = call @strict_a()") and CheckBootstrap.IsCallLine("call @strict_a()")
-	CheckBootstrap.IsCallLine("llvm.mlir.global internal constant @x(\"call @strict_a()\")") is false
-	for callPrefixes
-		if trimmed.StartsWith(value)
-			return true
-	false
-TopArgumentCount(line Text, start Number) Number
-	CheckBootstrap.TopArgumentCount("a()", 2) is 0
-	CheckBootstrap.TopArgumentCount("a(x, y)", 2) is 2
-	CheckBootstrap.TopArgumentCount("a((x, y) -> z, w)", 2) is 2
-	mutable depth = 0
-	mutable commas = 0
-	mutable hasContent = false
-	for Range(start, line.Length)
-		if line(value) is ")" and depth is 0
-			return hasContent then commas + 1 else 0
-		depth = depth + (line(value) is "(" then 1 else (line(value) is ")" then -1 else 0))
-		commas = commas + (depth is 0 and line(value) is "," then 1 else 0)
-		hasContent = hasContent or line(value) is not " " and line(value) is not "\t"
-	Number.NotFound

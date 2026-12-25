@@ -1565,11 +1565,6 @@
     return %slot : !llvm.ptr
   }
   // the priority stays as it is: a raised nice value cannot be lowered again without privileges
-  // the seed compiler (Compiler/Bootstrap.mlir) calls the name Process.Lower had before its rename, until the seed is made again
-  func.func private @strict_process_lowered(%self: f64, %on: f64) -> f64 {
-    %result = func.call @strict_process_lower(%self, %on) : (f64, f64) -> f64
-    return %result : f64
-  }
   func.func private @strict_process_lower(%self: f64, %on: f64) -> f64 {
     %none = arith.constant 0.0 : f64
     return %none : f64

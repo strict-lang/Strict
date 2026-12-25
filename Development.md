@@ -6,7 +6,7 @@
 
 Put the Strict root with strict.exe and Any.strict on PATH. No .NET runtime is required.
 For a first compiler or an unusable one, use `Compiler\Bootstrap.cmd` on Windows or `sh Compiler/bootstrap.sh` on Linux and macOS.
-This stops old servers, builds a temporary compiler from Compiler/Bootstrap.mlir and rebuilds the compiler with current sources. It runs no tests.
+This stops old servers, builds a temporary compiler from the seed in Compiler/Bootstrap and rebuilds the compiler with current sources. It runs no tests.
 An existing compiler stays in place until the new one starts and answers its version. One that does not start is renamed to strict.broken.exe.
 
 After `git pull` type `strict build`. It builds the pulled sources with the strict.exe that is there, incrementally, runs no tests and replaces strict.exe.

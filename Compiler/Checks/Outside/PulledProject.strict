@@ -46,7 +46,7 @@ Start Text slow
 	started
 Sources Texts slow
 	for Process.RunTool(git, listed).Output.Lines
-		if value is not "Compiler/Bootstrap.mlir" and File(value).Exists
+		if value.StartsWith("Compiler/Bootstrap/") is false and File(value).Exists
 			value
 Told(ran ProcessResult) Text
 	PulledProject("a").Told(ProcessResult(0, "a", "")) is ""

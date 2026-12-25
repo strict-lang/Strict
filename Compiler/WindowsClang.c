@@ -1,5 +1,5 @@
 /* Puts msys2 ucrt64 clang in front of the seed compiler.
-   Bootstrap.mlir still asks for the MSVC link spellings (-Wl,-Brepro, -Wl,/STACK,
+   The seed still asks for the MSVC link spellings (-Wl,-Brepro, -Wl,/STACK,
    -Wl,clang_rt.builtins-x86_64.lib, -Wl,/mllvm:, -Wl,/opt:lldltojobs) and the runtime
    carries /DEFAULTLIB:legacy_stdio_definitions.lib. The ucrt64 clang builds this wrapper;
    it rewrites those, drops MSVC default-lib metadata from any LLVM IR it is given, and

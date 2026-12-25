@@ -1,7 +1,10 @@
-constant Passes = " --mem2reg --cse --canonicalize -o "
-constant Lowered = "Compiler/obj/Seed.opt.mlir"
-constant ToolSeconds = 270
-constant compilerBootstrapMlir = "Compiler/Bootstrap.mlir"
+constant module = "Compiler/obj/Seed.mlir"
+constant folder = "Compiler/Bootstrap/"
+constant shrinking = "-S \"-passes=default<O1>,strip\" "
+constant shipped = (1, 2, 3, 4, 5, 6, 7, 8)
+constant runtimeFiles = ("Compiler/NativeRuntime.mlir", "Compiler/NativeRuntimeWindows.mlir")
+constant Runtime = Dictionary(("strict_go", 0))
+constant twoHeads = ("  func.func private @strict_go() -> f64 {", "  func.func @Seed_Run_0() -> f64 {")
 Run(arguments Texts) Number
 	if arguments.Length is 0
 		Write
@@ -16,12 +19,40 @@ IsCleanBuild(rest Texts) Boolean
 Write
 	if Process.Variable("STRICT_GPU") is not "0"
 		return Error("SeedNeedsStrictGpuZero")
-	tool = Toolchain(Platform.Current, ".").Locate("mlir-opt")
-	shrunk = Process.RunTool(tool, "Compiler/obj/Seed.mlir" + Passes + Lowered, ToolSeconds)
-	if shrunk.exitCode is not 0
-		return Error("SeedNotShrunk: " + shrunk.Output + shrunk.error)
-	File(compilerBootstrapMlir).Write(Cut(File(Lowered).ReadText, File("Compiler/NativeRuntime.mlir").ReadLines.First))
-	logger.Log("Written Compiler/Bootstrap.mlir, " + File(compilerBootstrapMlir).Length + " bytes")
-Cut(module Text, runtime Text) Text
-	Seed.Cut("module {\n  a\n  b\n  c\n}", "  b") is "module {\n  a\n"
-	module.Substring(0, module.IndexOf("\n" + runtime) + 1)
+	Directory.Create(folder)
+	runtime = Names(File(runtimeFiles.First).ReadLines + File(runtimeFiles.Last).ReadLines)
+	left = Share(MlirParts(MlirSplit(File(module).ReadLines)).Laid, runtime).Direct(module, shipped)
+	if left.Length > 0
+		return Error("SeedNotTranslated: part " + left.First)
+	problem = Lowering(Toolchain(Platform.Current, ".")).RunTool("opt", Shrinking(module))
+	if problem is not ""
+		return Error("SeedNotShrunk: " + problem)
+	logger.Log("Written " + folder + ", " + shipped.Length + " parts")
+Shrinking(base Text) Texts
+	Seed.Shrinking("a").First is "-S \"-passes=default<O1>,strip\" \"a-1\" -o \"Compiler/Bootstrap/1.ll\""
+	for shipped
+		shrinking + "\"" + base + "-" + value + "\" -o \"" + folder + value + ".ll\""
+Share(laid MlirParts, runtime Dictionary(Text, Number)) MlirParts
+	Seed.Share(MlirParts.Sample, Dictionary(("A", 0))).owners.First is 0
+	Seed.Share(MlirParts.Sample, Dictionary(("A", 0))).owners.Last is in shipped
+	owners = Merge(laid.owners, Heads(laid), runtime)
+	MlirParts(laid, owners = owners, placed = Merge(laid.placed, laid.shared, runtime))
+Heads(laid MlirParts) Texts
+	Seed.Heads(MlirParts.Sample).Last is "  func.func private @B(%p0: f64) -> f64 {"
+	for laid.starts
+		laid.split.lines(value)
+Names(lines Texts) Dictionary(Text, Number)
+	"A" is in Seed.Names(MlirSplit.Sample.lines) and "t" is in Seed.Names(MlirSplit.Sample.lines)
+	split = MlirSplit(lines)
+	mutable names = Dictionary(Text, Number)
+	for split.Starts
+		names(split.Name(lines(value))) = 0
+	for split.Shared
+		names(split.Name(value)) = 0
+	names
+Merge(owners Numbers, lines Texts, runtime Dictionary(Text, Number)) Numbers
+	Seed.Merge((3, 11), twoHeads, Runtime) is (0, 4)
+	Seed.Merge((-1, 0), ("  llvm.func @puts()", MlirSplit.LinkerOptions + " [\"a\"]"), Runtime) is (-1, 0)
+	for owners
+		isRuntime = lines(index).StartsWith(MlirSplit.LinkerOptions) or MlirSplit.Sample.Name(lines(index)) is in runtime
+		value < 0 then value else isRuntime then 0 else 1 + value % shipped.Length

@@ -7,7 +7,7 @@ constant pulled = source.IsMarkedPushed
 constant full = "full"
 constant plain = ("build", "Strict.strict")
 constant strictStage = "STRICT_STAGE"
-constant seedRebuild = ", building strict from the seed Compiler/Bootstrap.mlir"
+constant seedRebuild = ", building strict from the seed in Compiler/Bootstrap"
 IsRoot Boolean
 	Here.IsRoot
 	elsewhere.IsRoot is false
