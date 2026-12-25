@@ -1,15 +1,27 @@
 has projects Texts
 constant anyStrict = "/Any.strict"
 constant repoFolder = "obj/output/Discovered"
-constant isPrepared = Directory.Create(repoFolder + "/Repo/.git") is not Error
+constant repository = "/.git"
+constant isPrepared = Directory.Create(repoFolder + "/Repo" + repository) is not Error
 constant shipped = "../Strict"
 constant tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
 constant alone = " This strict.exe has no Strict folder, projects like DeltaEngine need the one inside the Strict folder."
 constant apart = ", projects can only be used from the same drive, move one of them"
 All Texts slow
 	shipped is in Discovery.All
-	near = TypeFolders.None.Siblings
+	isInside = Discovery(List(Text)).IsNested(Directory.Current.Replace("\\", "/"))
+	near = isInside then List(Text) else TypeFolders.None.Siblings
 	near + Discovery(near).Further(Here.above)
+IsNested(folder Text) Boolean slow
+	isPrepared and Discovery(List(Text)).IsNested(repoFolder + "/Repo") is false
+	Discovery(List(Text)).IsNested(repoFolder + "/Repo/Inner/Deep")
+	parts = folder.Split("/")
+	if Directory.Exists(folder + repository) or File(folder + repository).Exists
+		return false
+	for Range(1, parts.Length)
+		if Directory.Exists(Text.Combine(parts.Slice(0, index), "/") + repository)
+			return true
+	false
 Here Beside slow
 	Discovery.Here.above is ".."
 	Beside.From(Directory.Current, TypeSource.Absolute(TypeSource.Root))
