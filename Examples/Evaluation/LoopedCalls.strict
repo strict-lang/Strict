@@ -1,0 +1,51 @@
+has Base Number
+has Mult Number
+constant sample = LoopedCalls(3, 5)
+constant items = (LoopedCalls(10, 20), LoopedCalls(30, 40))
+constant words = ("a", "bb", "ccc")
+Shift(me LoopedCalls, off Number) LoopedCalls
+	sample.Shift(LoopedCalls(1, 2), 2) is LoopedCalls(3, 3)
+	LoopedCalls(me.Base + off, me.Mult + 1)
+Step(off Number) LoopedCalls
+	sample.Step(2) is LoopedCalls(5, 6)
+	Shift(value, off)
+Weigh(other LoopedCalls) Number
+	sample.Weigh(LoopedCalls(1, 2)) is 102
+	other.Base * 100 + other.Mult
+SumItems Number
+	sample.SumItems is 4612
+	mutable sum = 0
+	for items
+		sum = sum + Weigh(Step(value.Base))
+	sum
+SumWords Number
+	sample.SumWords is 1518
+	mutable sum = 0
+	for words
+		sum = sum + Weigh(Step(value.Length))
+	sum
+SumRange Number
+	sample.SumRange is 912
+	mutable sum = 0
+	for Range(1, 3)
+		sum = sum + Weigh(Step(value))
+	sum
+SumNested Number
+	sample.SumNested is 10766
+	mutable sum = 0
+	for items
+		sum = sum + Weigh(Step(value.Mult))
+		for words
+			sum = sum + Weigh(Step(value.Length))
+		sum = sum + Weigh(Step(index))
+	sum + Weigh(Step(1))
+SumNamed Number
+	sample.SumNamed is 15036
+	mutable sum = 0
+	for item, word in items, words
+		sum = sum + Weigh(Step(item.Base + word.Length))
+	sum
+Weights Numbers
+	sample.Weights is (406, 506, 606)
+	for words
+		Weigh(Step(value.Length))

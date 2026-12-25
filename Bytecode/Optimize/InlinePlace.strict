@@ -1,0 +1,38 @@
+has instructions List(InstructionEntry)
+has position Number
+constant reading = Loading(Implicit.Value)
+constant given = MemberEntry("index", "Strict/Number", List(InstructionEntry), false)
+constant counting = Loading(Implicit.Index)
+constant looping = (InstructionEntry.LoopBegin(0, -1), Inliner.Again.instructions.First, InstructionEntry.Jump(InstructionType.LoopEnd, 2))
+constant looped = InlinePlace(looping, 1)
+CanTake(callee MethodEntry, call InstructionEntry) Boolean
+	looped.CanTake(reading, Inliner.Again.instructions.First) is false
+	looped.CanTake(counting, Inliner.Again.instructions.First) is false
+	looped.CanTake(MethodEntry(counting, parameters = List(MemberEntry) + given), Inliner.Again.instructions.First)
+	looped.CanTake(reading, Inliner.Calling.instructions(1))
+	looped.CanTake(Inliner.Plain, Inliner.Again.instructions.First)
+	InlinePlace(looping, 0).CanTake(reading, Inliner.Again.instructions.First)
+	looped.CanTake(Inliner.NoMethod, Inliner.Again.instructions.First) is false
+	callee.Name is not "" and not (InlineRules(callee).IsOwn(call) and HasLoopName(callee) and IsLooped)
+Loading(name Text) MethodEntry
+	Loading(Implicit.Value).Name is "Load" and Loading(Implicit.Index).instructions.Length is 2
+	loading = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, name)
+	MethodEntry("Load", List(MemberEntry), "Strict/Number", (loading, InstructionEntry.Return(0)))
+HasLoopName(callee MethodEntry) Boolean
+	looped.HasLoopName(reading) and looped.HasLoopName(counting)
+	looped.HasLoopName(Inliner.Plain) is false
+	reuse = LoadReuse(callee.instructions)
+	for callee.instructions
+		read = reuse.Variable(value)
+		if read is in (Implicit.Value, Implicit.Index) and read is not in callee.ParameterNames
+			return true
+	false
+IsLooped Boolean
+	looped.IsLooped and InlinePlace(looping, 0).IsLooped is false
+	InlinePlace(looping + looping, 3).IsLooped is false and InlinePlace(looping + looping, 4).IsLooped
+	InlinePlace(looping.First + looping, 4).IsLooped
+	mutable depth = 0
+	for position
+		kind = instructions(value).kind
+		depth = depth + (kind is InstructionType.LoopBegin then 1 else kind is InstructionType.LoopEnd then -1 else 0)
+	depth > 0

@@ -97,7 +97,7 @@ Inline(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean)
 	Sample.Inline(Caller, Summing, false) is Summing
 	for instructions
 		next = index + 1 < instructions.Length then instructions(index + 1) else value
-		if Inlinable(owner, value, next, isWatching).Name is not ""
+		if InlinePlace(instructions, index).CanTake(Inlinable(owner, value, next, isWatching), value)
 			return Replace(owner, instructions, isWatching)
 	instructions
 Replace(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean) List(InstructionEntry)
@@ -106,11 +106,11 @@ Replace(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean
 	mutable base = LoadReuse(instructions).RegisterCount
 	for instructions
 		callee = Inlinable(owner, value, index + 1 < instructions.Length then instructions(index + 1) else value, isWatching)
-		if callee.Name is ""
-			result.Add(value)
-		else
+		if InlinePlace(instructions, index).CanTake(callee, value)
 			result = result + Splice(owner, callee, value, base).Spliced
-		base = base + Reserve(callee, value)
+			base = base + Reserve(callee, value)
+		else
+			result.Add(value)
 	result
 Reserve(callee MethodEntry, call InstructionEntry) Number
 	Splitting.Reserve(NoMethod, StructLanes.Calling(4)) is 0

@@ -1,0 +1,11 @@
+has index Number
+has Size Number
+Place(off Number) Number
+	LoopedIndex(7, 2).Place(1) is 71
+	index * 10 + off
+SumPlaces Number
+	LoopedIndex(7, 2).SumPlaces is 216
+	mutable sum = 0
+	for ("a", "bb", "ccc")
+		sum = sum + Place(value.Length)
+	sum
