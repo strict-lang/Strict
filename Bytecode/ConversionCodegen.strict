@@ -65,6 +65,7 @@ constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.O
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
 constant spelled = "Character or Text"
 constant typeText = "Type"
+constant hashCode = "HashCode"
 constant dictionary = "Dictionary("
 ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
 	Plain.ArgumentTypes(Node(NodeKind.Call, "Greet", ValueCodegen.One), "Greeter", CodeBlock.Empty) is ("Unknown")
@@ -146,9 +147,17 @@ Retype(node Node, block CodeBlock) Node
 	Plain.Retype(ValueCodegen.ToText, CodeBlock.Empty) is ValueCodegen.ToText
 	Plain.Retype(Typing, CodeBlock.Empty) to Text is "Type(\"Number\", \"Strict\")"
 	Plain.Retype(Node(NodeKind.Call, "to", Typing.children), CodeBlock.Empty).text is "to"
-	if (node.Kind is NodeKind.Binary and node.text is "to" and node.children(1).text is typeText) is false
+	Plain.Retype(Parser(Tokenizer("\"hi\" to HashCode").Tokens).Parse, CodeBlock.Empty).text is hashCode
+	Plain.Retype(Parser(Tokenizer("5 to HashCode").Tokens).Parse, CodeBlock.Empty) to Text is "HashCode(5)"
+	constant hashed = Node(NodeKind.Binary, "to", (NewColor, Node(NodeKind.Identifier, hashCode)))
+	Colored.Retype(hashed, CodeBlock.Empty) is hashed
+	target = node.Kind is NodeKind.Binary and node.text is "to" then node.children(1).text else ""
+	source = target is in (typeText, hashCode) then node.children(0) else node
+	type = target is hashCode then values.TypeOf(source, block) else ""
+	if type is in ListFits.Plain or type is TypeName.Character or ListFits(values.inference.types).IsList(type)
+		return Node(NodeKind.Call, hashCode, List(Node) + source, node.line)
+	if target is not typeText
 		return node
-	source = node.children(0)
 	if source.Kind is NodeKind.Text
 		return TypeValue(values.target.FullName(source.Unquoted))
 	known = values.TypeOf(source, block)
