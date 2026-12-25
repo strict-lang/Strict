@@ -7,6 +7,8 @@ constant begin = "/start"
 constant success = 200
 constant megabyte = 1048576
 constant keyLines = "Authorization: Bearer k\nCookie: s=1\nX-Api-Key: k\nMade-Up: 1\nRANGE: bytes=0-1\nAccept: */*"
+constant foxDigest = "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
+constant plainSha = "STRICT_SHA_PLAIN"
 Signatures Number
 	Hmac.Sha256("key", fox) is "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
 	Hmac.Sha256("", "") is "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad"
@@ -15,9 +17,17 @@ Signatures Number
 	0
 Digests Number slow
 	File("obj/fox.txt").Write(fox) is not Error
-	FileDigest.Sha256("obj/fox.txt") is "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
+	File("obj/twoFoxes.txt").Write(fox + " " + fox) is not Error
+	FileDigest.Sha256("obj/fox.txt") is foxDigest
+	HttpChecks.PlainDigest("obj/twoFoxes.txt") is FileDigest.Sha256("obj/twoFoxes.txt")
 	FileDigest.Sha256("obj/missing.txt") is Error("FileNotFound: obj/missing.txt")
 	0
+PlainDigest(path Text) Text slow
+	File("obj/fox.txt").Write(fox) is not Error and HttpChecks.PlainDigest("obj/fox.txt") is foxDigest
+	Process.ChangeVariable(plainSha, "1")
+	digest = FileDigest.Sha256(path)
+	Process.ChangeVariable(plainSha, "")
+	digest
 Online Number slow
 	Http.Fetch(asking, "https://api.binance.com/api/v3/time").status is 200
 	Http.Fetch(asking, "https://api.binance.com/api/v3/time").body.StartsWith("{\"serverTime\":")
