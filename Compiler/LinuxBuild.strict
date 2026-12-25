@@ -4,6 +4,7 @@ constant Target = " --target=x86_64-unknown-linux-gnu"
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
 constant ltoPrefix = "-r -m elf_x86_64 --lto-O3 --thinlto-jobs=" + ServerFamily.Threads + " -mllvm -mcpu="
 constant thinLink = " -flto=thin -fuse-ld=lld -Wl,--thinlto-jobs=" + ServerFamily.Threads + " -Wl,-mllvm=-mcpu="
+constant limitedImports = " -Wl,-mllvm=-import-instr-limit=25"
 constant linker = "ld.lld"
 constant linuxExtension = ".linux"
 constant sysrootOption = " --sysroot=\""
@@ -39,9 +40,13 @@ IsSplit Boolean
 Link(base Text) Text
 	LinuxBuild(Toolchain.OnLinux).Link("a/obj/Sum").StartsWith(thinLink + "native -Xlinker")
 	LinuxBuild(Toolchain.OnLinux).Link("a/obj/Sum").IndexOf("\"--thinlto-cache-dir=a/obj/Sum.lto\"") > 0
-	cache = " -Xlinker " + tools.Quote("--thinlto-cache-dir=" + WindowsLink.LtoBase(base) + kept)
+	LinuxBuild(Toolchain.OnLinux).Link("a/obj/Strict.stage2").EndsWith(limitedImports)
+	LinuxBuild(Toolchain.OnLinux).Link("a/obj/Sum").IndexOf(limitedImports) < 0
+	linked = WindowsLink.LtoBase(base)
+	cache = " -Xlinker " + tools.Quote("--thinlto-cache-dir=" + linked + kept)
 	policy = " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
-	tools.PartObjects(base) + thinLink + tools.cpu + cache + policy
+	importing = linked.EndsWith("/Strict") then limitedImports else ""
+	tools.PartObjects(base) + thinLink + tools.cpu + cache + policy + importing
 WslPath(path Text) Text
 	LinuxBuild.WslPath("C:/code/A") is "/mnt/c/code/A"
 	LinuxBuild.WslPath("D:\\B\\c") is "/mnt/d/B/c"
