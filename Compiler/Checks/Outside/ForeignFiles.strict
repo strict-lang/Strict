@@ -8,6 +8,12 @@ Join(lines Texts) Text slow
 	stored = File(path).ReadText
 	File(path).Delete
 	stored
+Line(index Number) Text slow
+	ForeignFiles("obj/ForeignLines.txt").Line(2) is "c" and ForeignFiles("obj/ForeignLines.txt").Line(0) is "a"
+	File(path).Write(("a", "b", "c"))
+	line = File(path).ReadLines(index)
+	File(path).Delete
+	line
 Count(text Text) Number slow
 	ForeignFiles(scratch).Count(held) is 5
 	File(path).InMemory(text)

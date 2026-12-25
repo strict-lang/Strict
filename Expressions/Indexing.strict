@@ -1,4 +1,5 @@
 has types KnownTypes
+constant InheritedDepth = 3
 constant Triggers = Indexing(KnownTypes(List(Text) + "Trigger", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Position", "Moved"), ("Numbers", "Numbers")), List(Scope) + Scope(("Position", "Moved"), ("", "by"))))
 constant Inferring = TypeInference(Triggers.types, List(Scope) + KnownTypes.NoMembers)
 constant Positioned = Parser(Tokenizer("t.Position(0)").Tokens).Parse
@@ -11,6 +12,14 @@ constant Trees = Indexing(
 		(KnownTypes.NoMembers, Scope("get", "name"))
 	)
 )
+constant Reading = Indexing(
+	KnownTypes(
+		("Reader", "Page"),
+		(KnownTypes.NoMembers, Scope("reader", "Reader")),
+		(Scope(("Lines", "Words"), ("Texts", "Texts")), KnownTypes.NoMembers),
+		(Scope(("Lines", "Words"), ("", "by")), KnownTypes.NoMembers)
+	)
+)
 constant Measuring = Indexing(KnownTypes.Measured)
 constant Sample = Indexing(KnownTypes.Sample)
 IsIndexed(typeName Text, name Text, arguments Number) Boolean
@@ -21,8 +30,13 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	Triggers.IsIndexed("Trigger", "Position", 2) is false and Measuring.IsIndexed("Length", "Length", 1) is false
 	Indexing(KnownTypes.Sample).IsIndexed("Count", "Twice", 1) is false
 	Trees.IsIndexed("Saved", "Decoded", 1) and Trees.IsIndexed("Saved", "Decoded", 2) is false
+	Reading.IsIndexed("Page", "Lines", 1) and Reading.IsIndexed("Page", "Lines", 2) is false
+	Reading.IsIndexed("Page", "Words", 1) is false and Reading.IsIndexed("Page", "Missing", 1) is false
 	if types.MembersOf(typeName).TypeOf(name) is not "" and types.MethodsOf(typeName).TypeOf(name) is ""
 		return true
+	holder = types.Holder(typeName, name, InheritedDepth)
+	if holder is not ""
+		return IsIndexed(types.MembersOf(typeName).TypeOf(holder), name, arguments)
 	returned = types.MethodsOf(typeName).TypeOf(name)
 	isList = returned is not "" and types.ElementType(returned) is not returned
 	isGot = types.ParametersOf(returned, "get", 1).Length is 1
