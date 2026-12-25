@@ -20,6 +20,20 @@ constant Listed = EmitFunction(
 		(Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
 	)
 )
+constant Refused = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"from",
+		List(MemberEntry),
+		"Strict/Shape",
+		(
+			InstructionEntry.LoadText(0, "x"),
+			InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "name"), 0, -1),
+			InstructionEntry.Return(1)
+		)
+	)
+)
 constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
 constant Passed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", KindFacts.LetterText + Shown))
@@ -116,6 +130,29 @@ IsCreating(register Number) Boolean
 		if later.kind is in Writers and later.payload(0) is register
 			return false
 	false
+IsRefusing(register Number) Boolean
+	Failures(Refused, 2).IsRefusing(1)
+	Failures(Refused, 2).IsRefusing(0) is false
+	Failures(Refused, 1).IsRefusing(1) is false
+	for position.Minimum(function.method.instructions.Length)
+		entry = function.method.instructions(index)
+		isWriting = entry.kind is InstructionType.IndexCall or entry.kind is InstructionType.FieldLoad
+		if (isWriting or entry.kind is in Writers) and entry.payload.First is register and (
+			IsFailing(function, index, 0) or IsLocal(entry)
+		)
+			return true
+	false
+IsLocal(entry InstructionEntry) Boolean
+	Failures(Refused, 0).IsLocal(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "made"))
+	Failures(Refused, 0).IsLocal(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width")) is false
+	Failures(Refused, 0).IsLocal(InstructionEntry.LoadNumber(0, 1)) is false
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return false
+	name = entry.texts(0)
+	for function.type.members
+		if value.Name is name
+			return false
+	name is not in function.method.ParameterNames
 IsNativeText(callee EmitFunction, at Number) Boolean
 	Failures(Showing, 3).IsNativeText(Showing, 2)
 	Failures(Showing, 3).IsNativeText(Showing, 1) is false

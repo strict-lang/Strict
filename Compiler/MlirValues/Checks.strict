@@ -146,6 +146,16 @@ Select(starting Number, ending Number) Texts
 	end = function.Load(checked + "fe", "%r" + ending)
 	select = IrText.Indent + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
 	(start, test, end, select, function.Store(checked + "sf", "%r" + ending))
+Refuse(leaving InstructionEntry) Texts
+	Checks(Layout.Packing.function, 2).Refuse(InstructionEntry.Return(0)).Length is 0
+	Checks(Failures.Refused, 2).Refuse(InstructionEntry.Return(1)).Last is "  ^bb2made:"
+	Checks(Failures.Refused, 2).Refuse(InstructionEntry.Return(1))(2) is "    cf.cond_br %t2k, ^bb2e, ^bb2made"
+	isPlain = function.FastLoop < 0 and function.IsDeferred is false
+	register = leaving.payload(0)
+	if isPlain is false or Failures(function, position).IsRefusing(register) is false
+		return List(Text)
+	made = bbText + position + "made"
+	Check(leaving, register, made) + ("  " + made + ":")
 Unset(loaded Text) Texts
 	Checks(Failures.Unsettable, 0).Unset("%t0").Last is "  ^bb0set:"
 	Checks(Failures.Unsettable, 0).Unset("%t0").First is "    %t0n = arith.cmpf oeq, %t0, %zero : f64"
@@ -161,7 +171,9 @@ Left(entry InstructionEntry, traced Text) Texts
 	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
 	Returning.Left(Returning.function.method.instructions(1), "%t1tr") is ("    return %t1tr : f64")
 	if entry.texts.Length is 0
-		return ChangeMap(function, position).Keep(true) + EmitLines(function).End + ("    return " + traced + " : f64")
+		isKept = function.method.instructions(position).kind is InstructionType.Return
+		kept = isKept then List(Text) else ChangeMap(function, position).Keep(true)
+		return kept + EmitLines(function).End + ("    return " + traced + " : f64")
 	target = BranchFacts(function, position).JumpEnd(PayloadDecoder(entry).SevenBit(1))
 	(function.Store(traced, "%v_" + entry.texts(0)), cfBrBb + target)
 EmitReturn(target EmitFunction, register Number) Texts

@@ -11,6 +11,7 @@ constant Indexing = MethodEntry("At", List(MemberEntry) + MemberEntry("index", "
 constant CountingLoop = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant Logged = MethodEntry("Add", MemberEntry.LoggerMember, "Strict/Number", List(InstructionEntry))
 constant Initializing = MethodEntry("from", List(MemberEntry), "Strict/A", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "logger")))
+constant Fixing = MethodEntry(Initializing, instructions = List(InstructionEntry) + InstructionEntry(InstructionType.StoreConstantToVariable, List(Text) + "logger", (1, 5, -1, 0)))
 constant Branching = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Return(1)))
 constant loopEntry = InstructionEntry.LoopBegin(0, -1)
 constant resultStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult")
@@ -83,13 +84,15 @@ Integers(names EntryNames) Numbers
 IsInitializer(members List(MemberEntry)) Boolean
 	Initializing.IsInitializer(List(MemberEntry) + MemberEntry.LoggerMember)
 	GoRun.IsInitializer(List(MemberEntry) + MemberEntry.LoggerMember) is false
+	Fixing.IsInitializer(List(MemberEntry) + MemberEntry.LoggerMember)
 	if Name is not "from"
 		return false
 	mutable names = List(Mutable(Text))
 	for members
 		names.Add(value.Name)
 	for instructions
-		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is in names
+		isWritten = value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is in names
+		if isWritten or value.kind is InstructionType.StoreConstantToVariable and value.texts.Last is in names
 			return true
 	false
 ParameterNames Texts

@@ -35,6 +35,34 @@ constant Leaving = (
 	"\tlogger.Log(total)"
 )
 constant LeavingExpected = "Broken\n\tat Leaving.Run in Leaving.strict:line 6"
+constant MakingName = "Making"
+constant Refusing = (
+	"has number",
+	"has total = 0",
+	"from(count Number)",
+	"\ttotal = 7",
+	"\tif count > 3",
+	"\t\treturn Error(\"Refused\")",
+	"\tnumber = count"
+)
+constant Choosing = (
+	"has text",
+	"from(count Number)",
+	"\tif count > 3",
+	"\t\ttext = \"many\"",
+	"\telse",
+	"\t\ttext = \"few\" + count"
+)
+constant Fixing = ("has number", "has total = 0", "from(name Text)", "\tnumber = 5", "\ttotal = 7")
+constant Making = (
+	"has logger",
+	"Run",
+	"\tlogger.Log(Choosing(2).text + Choosing(5).text + Fixing(\"a\").number + Fixing(\"a\").total)",
+	"\tlogger.Log(\"\" + Refusing(2).total + (Refusing(5) is Error))",
+	"\tlogger.Log(Refusing(5).total)"
+)
+constant MakingExpected = "few2many57\n7true\nError: Refused\n\tat Refusing.from"
+constant sourceEnding = ".strict"
 constant RunCommand = "run \""
 constant TestCommand = "test \""
 constant LongFile = "/Longer.strict"
@@ -57,7 +85,7 @@ Run Number
 	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
 	same = CheckSame(folder, CapturedName, CapturedExpected)
 	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
-	found = refused + same + failed + CheckRestarted(folder)
+	found = refused + same + failed + CheckSame(folder, MakingName, MakingExpected) + CheckRestarted(folder)
 	shown = CheckLonger(folder, "unit") + CheckLonger(folder, "native")
 	Directory.Delete(folder)
 	if found + shown is not ""
@@ -71,11 +99,17 @@ Prepare(folder Text) slow
 	File(folder + JudgingFile).Write(Judging)
 	File(folder + UndeclaredFile).Write(Undeclared)
 	File(folder + "/Holder.strict").Write(Holder)
-	File(folder + "/" + CapturedName + ".strict").Write(Captured)
-	File(folder + "/" + FailingName + ".strict").Write(Failing)
-	File(folder + "/" + LeavingName + ".strict").Write(Leaving)
+	File(folder + "/" + CapturedName + sourceEnding).Write(Captured)
+	File(folder + "/" + FailingName + sourceEnding).Write(Failing)
+	PrepareEnding(folder)
 	File(folder + RestartedFile).Write(Restarted)
 	File(folder + LongFile).Write(Longer)
+PrepareEnding(folder Text) slow
+	File(folder + "/" + LeavingName + sourceEnding).Write(Leaving)
+	File(folder + "/Refusing.strict").Write(Refusing)
+	File(folder + "/Choosing.strict").Write(Choosing)
+	File(folder + "/Fixing.strict").Write(Fixing)
+	File(folder + "/" + MakingName + sourceEnding).Write(Making)
 Try(path Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
 	Problem(path, ran.exitCode, ran.Output)

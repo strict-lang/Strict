@@ -188,12 +188,11 @@ Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) Method
 	chosen = generator.target.fullName is "" then Generator else generator
 	scope = MethodScope(header, chosen.target)
 	returnType = Declare(header, chosen)
-	rawBody = BodyParser(lines).Method(start + 1)
-	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, chosen.methods)
-	body = TestLines(chosen).Guard(unshadowed, header, start + 1, scope)
+	unshadowed = ConstantCalls(inference).UnshadowBody(BodyParser(lines).Method(start + 1), scope, chosen.methods)
+	instance = ChangedInstance(chosen, header.tokens(0))
+	body = TestLines(chosen).Guard(instance.Finish(unshadowed), header, start + 1, scope)
 	code = MethodCodegen(chosen).Generate(body, scope, BodyType(header, chosen))
-	checked = CheckElision(ChangedInstance(chosen, header.tokens(0)).Keep(code).instructions).Reduced
-	optimized = LoadReuse(checked).Optimized
+	optimized = LoadReuse(CheckElision(instance.Keep(code).instructions).Reduced).Optimized
 	MethodEntry(header.tokens(0), Parameters(header, chosen), returnType, optimized)
 Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"

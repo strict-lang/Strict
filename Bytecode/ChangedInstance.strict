@@ -63,6 +63,35 @@ constant Failing = TypeCodegen(
 	List(Text)
 )
 constant TailLoad = Failing.Method(1).instructions(FailureTail(Failing.Method(1).instructions).Begin)
+constant making = ChangedInstance(TypeCodegen("Strict/C", ("has a Number", "from(b Number)", "\ta = b"), ValueCodegen.NoTypes, List(Text)).Generator, Implicit.From)
+constant madeBranch = BodyParser(madeHead + "\ta = b" + "\tif b > 3" + "\t\treturn 3").Method(2)
+constant madeHead = ("has a Number", "from(b Number)")
+constant madeValue = BodyParser(madeHead + "\tb + 1").Method(2)
+constant madeLast = BodyParser(madeHead + "\ta = b").Method(2)
+Finish(body Node) Node
+	making.Finish(madeBranch).children.Last.text is "a"
+	making.Finish(BodyParser(madeHead + "\ta = 5").Method(2)).children.Last.text is "a"
+	making.Finish(madeLast) is madeLast and making.Finish(madeValue) is madeValue
+	nexting.Finish(madeBranch) is madeBranch
+	members = values.target.shape.MemberScope.names
+	if method is not Implicit.From or members.Length is not 1
+		return body
+	last = body.children.Last
+	isGiven = IsWriting(last, members.First) and last.children.Last.IsLiteral is false
+	if isGiven or IsAssigning(body, members.First) is false
+		return body
+	Node(body, children = body.children + Node(NodeKind.Identifier, members.First))
+IsAssigning(node Node, name Text) Boolean
+	ChangedInstance.IsAssigning(BodyParser(madeHead + "\tif b > 3" + "\t\ta = b").Method(2), "a")
+	ChangedInstance.IsAssigning(madeValue, "a") is false
+	for node.children
+		if IsWriting(value, name) or IsAssigning(value, name)
+			return true
+	false
+IsWriting(node Node, name Text) Boolean
+	ChangedInstance.IsWriting(madeLast.children.First, "a")
+	ChangedInstance.IsWriting(madeLast.children.First, "b") is false
+	node.Kind is NodeKind.Reassignment and node.children.First.text is name
 Keep(code CodeBlock) CodeBlock
 	Ticking.Method(2).instructions.Last.kind is InstructionType.Return
 	Ticking.Method(2).instructions(Ticking.Method(2).instructions.Length - 2).texts is (Name)

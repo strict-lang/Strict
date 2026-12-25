@@ -61,7 +61,7 @@ Leave(entry InstructionEntry) Texts
 	Copy.Leave(InstructionEntry.Return(1)) is Returning
 	kept = ChangeMap(function, position).Keep(false)
 	if Layout(function).IsInitializer
-		return kept + PlaceSpans(function).EmitReturn(position)
+		return kept + Checks(function, position).Refuse(entry) + PlaceSpans(function).EmitReturn(position)
 	dying = Dying(function, position).EmitReturn(entry) + HandGiving(function, position).Released
 	loaded = (List(Text) + function.Load(Temp(""), "%r" + entry.payload(0))) + dying
 	kept + loaded + ("    return " + Temp("") + IrText.OfF64)

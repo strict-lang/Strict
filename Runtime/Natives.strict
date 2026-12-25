@@ -194,8 +194,10 @@ Fresh(type TypeEntry, creating = List(Text)) VmValue
 Construct(type TypeEntry, finished List(VmValue)) VmValue
 	Shapes.Construct(Shape, Frame.Listed).items.First.number is 1
 	Shapes.Construct(Shape, (VmValue.None, VmValue.None, VmValue.OfError("a"))).kind is "Strict/Error"
+	constant failing = VmValue("Changing", 0, "", (VmValue.Failed, VmValue.OfNumber(3)))
+	Shapes.Construct(Shape, (VmValue.None, VmValue.None, failing)) is failing
 	result = finished(Frame.ResultSlot)
-	if Looping.IsFailed(result)
+	if Looping.IsFailed(ProgramRun.Answer(result))
 		return result
 	natives = value
 	mutable values = List(Mutable(VmValue))
