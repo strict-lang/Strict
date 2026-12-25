@@ -3,11 +3,16 @@ has isTexted Boolean
 has declared = ""
 constant Plain = TextListOps(2, false)
 constant Texted = TextListOps(2, true, "List")
+constant letters = "List(Character)"
 constant f64F64 = ") : (f64) -> f64"
 IsListed Boolean
 	Texted.IsListed and Plain.IsListed is false
-	TextListOps(Texted, declared = "List(Character)").IsListed
-	isTexted and TypeEntry.ShortName(declared) is in ("List", "List(Character)")
+	TextListOps(Texted, declared = letters).IsListed
+	isTexted and TypeEntry.ShortName(declared) is in ("List", letters)
+Kept(kind Text) TextListOps
+	Texted.Kept(letters).Back.Length is 0 and Texted.Kept(letters).Result is "%t2r"
+	Texted.Kept("Text") is Texted
+	kind is letters then TextListOps(position, isTexted) else value
 Instance Text
 	Plain.Instance is "%t2m" and Texted.Instance is "%t2x"
 	Temps(position).Temp(isTexted then "x" else "m")

@@ -33,6 +33,20 @@ constant Spellings = EmitFunction(
 		(InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
 	)
 )
+constant Reversed = EmitFunction(
+	List(TypeEntry) + Spelled,
+	Spelled,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			InstructionEntry.LoadText(0, "ab"),
+			InstructionEntry.Invoke(1, ("Strict/List(Character)", "Reverse", "Strict/List(Character)"), List(Number), 0),
+			Spelling
+		)
+	)
+)
 constant boxer = Instances(Embedded.Boxer, 1)
 constant given = MemberEntry(Outer.members(0), initial = List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1))
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
@@ -87,12 +101,18 @@ Wrap(entry InstructionEntry) Texts
 Spread(argument Number, owner TypeEntry, target Number) Texts
 	Text.Combine(Instances(Spellings, 2).Spread(1, Spelled, 2)).IndexOf("@strict_text_list(%t2o)") > 0
 	Instances(Shapes, 1).Spread(0, EmitFunction.Shape, 1).Length is 2
+	constant plain = TypeEntry(Spelled, Name = "Strict/Text")
+	Text.Combine(Instances(Reversed, 2).Spread(1, plain, 2)).IndexOf("@strict_characters_text(%t2o)") > 0
+	Instances(Spellings, 2).Spread(1, plain, 2).Length is 2
 	copied = function.Copy("%r" + argument, "%r" + target, Temp("o"))
 	stored = Traits(function.types).Order(owner)
 	kind = KindFacts(function).KindOf(position, argument)
-	if (stored.Length is 1 and owner.Name is not "Strict/Text" and Helpers.IsTexted(stored.First.typeName, kind)) is false
+	isSpelled = Helpers.IsTexted(kind, owner.Name)
+	isListed = stored.Length is 1 and owner.Name is not "Strict/Text" and Helpers.IsTexted(stored.First.typeName, kind)
+	if isSpelled is false and isListed is false
 		return copied
-	converted = IrText.Indent + Temp("x") + " = func.call @strict_text_list(" + Temp("o") + f64F64
+	helper = isSpelled then "@strict_characters_text(" else "@strict_text_list("
+	converted = IrText.Indent + Temp("x") + " = func.call " + helper + Temp("o") + f64F64
 	(function.Load(Temp("o"), "%r" + argument), converted, function.Store(Temp("x"), "%r" + target))
 MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
 	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0

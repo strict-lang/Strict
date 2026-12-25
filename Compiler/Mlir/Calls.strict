@@ -94,13 +94,18 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	if callee.instructions.Length is 0 and target.IsForeign is false
 		return List(Text) + function.Unsupport("call of " + type.Name + "." + decoder.Text(2))
 	types = Text.Combine(Temps(position).ArgumentTypes(target.Parameters.Length), ", ")
-	texts = TextListOps(position, Helpers(function, position).IsTextListCall(entry, type), callee.declaredType)
+	texts = Convert(entry, type, callee)
 	names = Text.Combine(List(Text) + texts.Instance + Temps(position).ArgumentNames(callee.parameters.Length), ", ")
 	idle = Cached(target).Called is "Socket_Accept" then indent + "func.call @strict_gc_collect_idle() : () -> ()" else ""
 	call = indent + texts.Result + " = func.call @" + Cached(target).Called + "(" + names + ") : (" + types + ") -> f64"
 	returned = Spent(function, position).Dead + Checks(function, position).EmitReturn(target, entry.payload(0))
 	loads = CallLoads(function, position).Loads(entry, type) + (idle is "" then List(Text) else List(Text) + idle)
 	WholeCall(function, position).Dispatch(texts.Call(loads, Defaults(callee, count), call) + returned)
+Convert(entry InstructionEntry, type TypeEntry, callee MethodEntry) TextListOps
+	Calls(Shapes, 2).Convert(Area, AreaShape, AreaShape.methods.First) is TextListOps(2, false, "Strict/Number")
+	helpers = Helpers(function, position)
+	converting = TextListOps(position, helpers.IsTextListCall(entry, type), callee.declaredType)
+	converting.Kept(helpers.KindName(PayloadDecoder(entry).ReturnType))
 Defaults(callee MethodEntry, count Number) Texts
 	shapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49
 	Text.Combine(Calls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false))).Length is 448
