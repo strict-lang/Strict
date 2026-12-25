@@ -10,7 +10,7 @@ constant probeUseReady = probeReady and File(probeUse).Write("Run Number\n\tProb
 constant probeOtherReady = probeUseReady and File(probeOther).Write("Go Number\n\t9") is not Error
 Path(stamp Number = FrontendStamp.Current) Text
 	Sample.Path(7).EndsWith("_7.inference") and Sample.Path(7) is not "./obj/Shared_7.inference"
-	root + "/obj/Shared_" + SharedLinks.Project + "_" + stamp + ".inference"
+	SharedLinks(root).Path(stamp).Replace(".links", ".inference")
 Format(files Texts, stamps Numbers, inference TypeInference) Text slow
 	Sample.Format(FileCompiler.Logging, (1, 2, 3), InferenceDisk.Logged).StartsWith("5 ")
 	mutable texts = List(Mutable(Text)) + files + inference.types.names

@@ -11,6 +11,8 @@ constant subKnown = Dictionary(("Strict/List(Supply):Run", subList), ("Strict/Li
 constant listOnly = List(Text) + "./List.strict"
 constant subFiles = ("./List.strict", "App/Supply.strict")
 constant clashFiles = ("./List.strict", "A/Supply.strict", "B/Supply.strict")
+constant ownFiles = (listOnly.First, "App/List.strict", "App/Supply.strict")
+constant ownKnown = Dictionary(("Strict/List:Run", TypeEntry(subList, Name = "Strict/List")))
 constant listPrefix = "Strict/List("
 constant dictPrefix = "Strict/Dictionary("
 constant listMembers = (
@@ -120,12 +122,16 @@ Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProj
 	LinkSignature(clashFiles).Select(subKnown, listOnly, List(Text), true).Length is 0
 	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text) + "Supply", true).Length is 0
 	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text), false).Length is 0
+	LinkSignature(subFiles).Select(ownKnown, listOnly, List(Text), true).Length is 1
+	LinkSignature(ownFiles).Select(ownKnown, listOnly, List(Text), true).Length is 0
 	names = ResolveCheck.TypeNames(files)
 	baseNames = ResolveCheck.TypeNames(baseFiles)
+	own = ResolveCheck.TypeNames(files - baseFiles)
+	refused = exclude + (own - (own - baseNames))
 	all = names + (Mentions.Reserved - names)
-	base = MarkOwned(baseNames + (Mentions.Reserved - baseNames), exclude)
-	owned = MarkOwned(all, exclude)
-	unique = isProject then MarkOwned(all, exclude, true) else owned
+	base = MarkOwned(baseNames + (Mentions.Reserved - baseNames), refused)
+	owned = MarkOwned(all, refused)
+	unique = isProject then MarkOwned(all, refused, true) else owned
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
 		if IsCached(value.Value, owned, base, isProject) or isProject and IsProjectGeneric(value.Value, unique)
