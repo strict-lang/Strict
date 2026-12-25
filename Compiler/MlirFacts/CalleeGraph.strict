@@ -19,7 +19,21 @@ constant Itemed = EmitFunction(
 )
 constant coding = "Code"
 constant Quoting = TypeEntry(TypeName.Text, List(MemberEntry), List(MethodEntry) + MethodEntry(Texting, Name = coding))
-constant Priced = EmitFunction(List(TypeEntry) + Quoting, Quoting, Codes.Pricing.method)
+constant Prices = MemberEntry("prices", "Strict/Dictionary(Text, Number)", List(InstructionEntry), false)
+constant Pricing = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry) + Prices,
+		"None",
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "prices"),
+			InstructionEntry.Invoke(1, ("Strict/Dictionary(Text, Number)", "Code", "Strict/Text"), List(Number), 0)
+		)
+	)
+)
+constant Priced = EmitFunction(List(TypeEntry) + Quoting, Quoting, Pricing.method)
 constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
 constant ZeroedList = List(InstructionEntry) + Itemed.method.instructions.First
 constant Shifted = InstructionEntry(ZeroedList.First.kind, ZeroedList.First.texts, ZeroedList.First.payload, 9, ZeroedList.First.Target)
@@ -46,7 +60,7 @@ Call(function EmitFunction, position Number) List(EmitFunction)
 	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
 CollectCoding(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(Priced.types).Call(Priced, 1).First.Symbol is "Text_Code_0"
-	CalleeGraph(Priced.types).CollectCoding(Codes.Pricing, 1).Length is 0
+	CalleeGraph(Priced.types).CollectCoding(Pricing, 1).Length is 0
 	CalleeGraph(Itemed.types).CollectCoding(Itemed, 1).Length is 0
 	if Helpers(function, position).IsPairCode(function.method.instructions(position)) is false
 		return List(EmitFunction)

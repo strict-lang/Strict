@@ -1,21 +1,7 @@
 has function EmitFunction
 has position Number
-constant Prices = MemberEntry("prices", "Strict/Dictionary(Text, Number)", List(InstructionEntry), false)
-constant Pricing = EmitFunction(
-	List(TypeEntry),
-	EmitFunction.Shape,
-	MethodEntry(
-		"Run",
-		List(MemberEntry) + Prices,
-		"None",
-		(
-			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "prices"),
-			InstructionEntry.Invoke(1, ("Strict/Dictionary(Text, Number)", "Code", "Strict/Text"), List(Number), 0)
-		)
-	)
-)
 EmitCode(instance Number, result Text) Texts
-	Text.Combine(Codes(Pricing, 1).EmitCode(0, "%r1")).IndexOf("@Text_Code_0 :") > 0
+	Text.Combine(Codes(CalleeGraph.Pricing, 1).EmitCode(0, "%r1")).IndexOf("@Text_Code_0 :") > 0
 	texts = TextOps(function, position)
 	kind = TypeEntry.ShortName(PayloadDecoder(function.method.instructions(position)).Text(1))
 	loaded = function.Load(texts.Temp("c"), "%r" + instance)

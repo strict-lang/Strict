@@ -38,7 +38,7 @@ Owner(entry InstructionEntry, type TypeEntry) Text
 	instance = PayloadDecoder(entry).Instance
 	instance >= 0 then KindFacts(function).KindOf(position, instance) else type.Name
 IsPairCode(entry InstructionEntry) Boolean
-	Helpers(Codes.Pricing, 1).IsPairCode(Codes.Pricing.method.instructions(1))
+	Helpers(CalleeGraph.Pricing, 1).IsPairCode(CalleeGraph.Pricing.method.instructions(1))
 	Helpers(TextOps.Joined, 7).IsPairCode(TextOps.Joined.method.instructions(7)) is false
 	hasInstance = PayloadDecoder(entry).Instance >= 0
 	if PayloadDecoder(entry).Text(2) is not "Code" or hasInstance is false
