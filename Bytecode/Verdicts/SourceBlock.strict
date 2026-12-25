@@ -2,6 +2,10 @@ has name Text
 has header Text
 has code = List(Text)
 has IsMembers = false
+constant Size = 5
+constant Declared = "members"
+constant Operator = "operator"
+constant Constant = "constant"
 constant Sample = SourceBlock("Give", "Give(other Number) Number", List(Text) + "	other + Base.Two")
 constant Grouped = SourceBlock("", "", ("has number", "has Count = Limit"), true)
 Words Texts
@@ -21,10 +25,12 @@ IsWord(token Text) Boolean
 IsOperator Boolean
 	SourceBlock("+", "+(other) Number").IsOperator and Sample.IsOperator is false and Grouped.IsOperator is false
 	name is not "" and IsWord(name) is false
-Hash(isWhole Boolean, position Number) Number
-	Sample.Hash(true, 0) is not Sample.Hash(false, 0) and Sample.Hash(true, 0) is not Sample.Hash(true, 1)
-	Sample.Hash(true, 0) is SourceBlock("Give", Sample.header, Sample.code).Hash(true, 0)
-	HashCode(Summary(isWhole, position)).number
-Summary(isWhole Boolean, position Number) Text
-	Sample.Summary(false, 0) is "Give0\nGive(other Number) Number"
-	name + position + "\n" + header + (isWhole then "\n" + Text.Combine(code, "\n") else "")
+Kept Texts
+	Sample.Kept.Length is Size and Sample.Kept.Last is "Give other Number Base Two" and Sample.Kept(1) is ""
+	Sample.Kept(2) is SourceBlock(Sample, code = List(Text)).Kept(2)
+	Sample.Kept(3) is not SourceBlock(Sample, code = List(Text)).Kept(3)
+	SourceBlock(Sample, header = "constant A = 1").Kept(1) is Constant and Grouped.Kept(1) is Declared
+	SourceBlock("+", "+(other) Number").Kept(1) is Operator
+	plain = IsOperator then Operator else (header.StartsWith("constant ") then Constant else "")
+	whole = Digest128.Hash(header + "\n" + Text.Combine(code, "\n"))
+	(name, IsMembers then Declared else plain, Digest128.Hash(header), whole, Text.Combine(Words, " "))

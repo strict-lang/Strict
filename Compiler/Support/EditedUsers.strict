@@ -30,7 +30,7 @@ All Texts slow
 			value
 Failed Texts slow
 	Sample.Failed.Length is 0
-	File(red).Write("Run\n\t1") is not Error and VerdictLog.Of(red).MarkFailed(List(TypeEntry)) is not Error
+	File(red).Write("Run\n\t1") is not Error and VerdictLog.Of(red).MarkFailed is not Error
 	EditedUsers(List(Text) + red, List(Text)).Failed is (red)
 	EditedUsers(List(Text) + red, List(Text), "obj").Failed.Length is 0
 	for files

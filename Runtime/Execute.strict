@@ -341,7 +341,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged(stamped.sources, checkedTimes)
 		stored = (List(TypeEntry) + whole) + kept.Slice(1, kept.Length - 1)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), stored, links - ""))
-		VerdictLog.Of(cache.source).Renew(types, sourced)
+		VerdictLog.Of(cache.source).Renew(sourced)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(TypeEntry)) Answer
 	started = Process.Elapsed
 	home = Directory.Current
@@ -356,7 +356,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	failed = ProgramRun.SumFailures(counts) + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep
 	Directory.Change(home)
 	if selection is "" and IsEdited(path) is false
-		VerdictLog.Of(path).Note(types, failed)
+		VerdictLog.Of(path).Note(failed)
 	for counts
 		if value > 0
 			target = tested(index).Name is unique.First.Name then path else TypeSource(tested(index)).Locate(

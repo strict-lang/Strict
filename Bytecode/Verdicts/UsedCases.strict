@@ -57,13 +57,13 @@ Unseen Texts
 	for changes
 		if Change(value) is first
 			value
-Change(change Text) Number
+Change(change Text) Text
 	Moved.Change("is 9 -> is 9") is Moved.Change("has number -> has number")
 	parts = change.Split(separator)
 	if (supplyText + deepText).IndexOf(parts(0)) < 0
 		return Error("CaseNotFound: " + parts(0))
 	Hash(supplyText.Replace(parts(0), parts(1)), deepText.Replace(parts(0), parts(1)))
-Hash(supplied Text, deepened Text) Number
+Hash(supplied Text, deepened Text) Text
 	Moved.Hash(supplyText, "") is Moved.Hash(supplyText, "") and Moved.Hash(supplyText, "") is not Moved.Hash("", "")
-	called = UsedPart("Supply", supplied.Split(newline), List(Text) + "Give", true)
-	UsedHash(user, (called, UsedPart("Deep", deepened.Split(newline), ("Go", "Inner"), true))).Value
+	called = UsedPart("Supply", UsedFile.Summarize(supplied.Split(newline)), List(Text) + "Give", true)
+	UsedHash(user, (called, UsedPart("Deep", UsedFile.Summarize(deepened.Split(newline)), ("Go", "Inner"), true))).Digest

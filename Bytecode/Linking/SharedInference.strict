@@ -145,11 +145,13 @@ HasUniqueNames(names Texts) Boolean
 	true
 HasPluralShadow(storedNames Texts, subsetNames Texts, members List(Scope)) Boolean
 	SharedInference.HasPluralShadow(("Item", "Items"), List(Text) + "Item", List(Scope) + Scope("x", "Items"))
+	SharedInference.HasPluralShadow(("Item", "A/Items"), List(Text) + "Item", List(Scope) + Scope("x", "Items"))
 	SharedInference.HasPluralShadow(("Item", "Items"), List(Text) + "Item", List(Scope) + Scope("x", "Number")) is false
 	subset = Mentions.MarkNames(subsetNames)
 	for storedNames
-		isShadow = value is not in subset and value.EndsWith("s") and value.Substring(0, value.Length - 1) is in subset
-		if isShadow and UsesMemberType(members, value)
+		short = value.Split("/").Last
+		isShadow = value is not in subset and short.EndsWith("s") and short.Substring(0, short.Length - 1) is in subset
+		if isShadow and (UsesMemberType(members, value) or UsesMemberType(members, short))
 			return true
 	false
 UsesMemberType(members List(Scope), typeName Text) Boolean

@@ -102,8 +102,8 @@ ChildCode(base Execute, gate Answer) Number slow
 FailChanged(gate Answer, tested Answer) Answer slow
 	ParallelTests(Logger).FailChanged(Answer.Empty, Answer.Empty).code is 0
 	ignore(Discard)
-	FailVerdicts(gate.Types)
-	VerdictLog.Of(path).MarkFailed(gate.Types)
+	FailVerdicts
+	VerdictLog.Of(path).MarkFailed
 	mutable names = List(Mutable(Text)) + ResolveCheck.TypeName(path)
 	for targets
 		names.Add(TypeEntry.ShortName(value.Name))
@@ -153,7 +153,7 @@ RunRound(running Execute, linked LinkRound) Answer slow
 	located = Locate(linked)
 	got = running.TestTypes(linked.entries, located, true)
 	if got.code > 0
-		VerdictLog.Of(located).MarkFailed(linked.entries)
+		VerdictLog.Of(located).MarkFailed
 	else
 		VerdictLog.Of(located).ClearFailed
 	got
@@ -189,13 +189,13 @@ DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 		FileCompiler(true, isSaving = false, isChecked = true, Known = gate.known), gate.files, root, inference
 	)
 	RoundOrder(root).Collect(files, gate, compiler)
-FailVerdicts(types List(TypeEntry))
-	ParallelTests(Logger).FailVerdicts(List(TypeEntry)) is not Error
+FailVerdicts
+	ParallelTests(Logger).FailVerdicts is not Error
 	folder = Path(path).PathOnly.text
 	for targets
 		located = TypeSource(value).Locate(folder)
 		if located is not path and Execute.IsEdited(located) is false
-			VerdictLog.Of(located).MarkFailed(types)
+			VerdictLog.Of(located).MarkFailed
 Promote(isFull Boolean) Number slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
 	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists

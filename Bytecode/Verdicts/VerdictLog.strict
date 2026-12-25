@@ -3,18 +3,13 @@ has isLogging = false
 has isDeciding = false
 constant Logging = VerdictLog(FileUse.Single.cache, true)
 constant first = List(TypeEntry) + TypeEntry.HelloLogger
-constant shifted = TypeEntry(TypeEntry.HelloLogger, methods = List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
-constant moved = InstructionEntry(MethodEntry.PrintHi, line = 9)
-constant separator = "\t"
 constant binaryExtension = ".strictbinary"
-constant assigned = "="
-constant headLength = 5
+constant headLength = 4
 constant packed = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + FileUse.GiveLine)
 constant tested = Logging.cache.Pack(FileUse.Single.Header, List(TypeEntry) + BinaryLinks.Tested, List(Text) + FileUse.GiveLine)
 constant grown = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + FileUse.GiveLine.Replace("Give", "Give;Spare"))
 constant isSupplied = FileUse.Single.Header.Length > 0 and FileUse.Single.IsWritten("Give Number\n	1")
-constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew(first) is not Error
-constant Kept = "kept"
+constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew is not Error
 constant edited = BinarySources(List(Text) + FileUse.Single.cache.source, List(Number) + 1)
 constant unknownHash = "0"
 constant Deciding = VerdictLog(Logging, isDeciding = true)
@@ -29,82 +24,30 @@ Path Text
 FailedPath Text
 	Logging.FailedPath.EndsWith("/UseMain.failed")
 	cache.Path.Replace(binaryExtension, ".failed")
-Print(types List(TypeEntry)) Text
-	Logging.Print(first) is Logging.Print(first) and Logging.Print(first) is not Logging.Print(List(TypeEntry) + shifted)
-	mutable printed = List(Mutable(Text))
-	for types
-		type = value.Name
-		for value.members
-			printed.Add(type + " " + value.Name + assigned + HashCode(value.typeName + Spell(value.initial)).number)
-		for value.methods
-			printed.Add(type + " " + Title(value) + assigned + HashCode(Spell(value.instructions)).number)
-	Text.Combine(printed, separator)
-Title(method MethodEntry) Text
-	Logging.Title(MethodEntry.HelloRun) is "Run None"
-	mutable title = method.Name + " " + method.declaredType
-	for method.parameters
-		title = title + " " + value.typeName
-	title
-Spell(instructions List(InstructionEntry)) Text
-	Logging.Spell(moved) is Logging.Spell(MethodEntry.PrintHi) and Logging.Spell(moved) is not ""
-	mutable lines = List(Mutable(Text))
-	for instructions
-		lines.Add(value.kind + Text.Combine(Unline(value.texts), ",") + Text.Combine(value.payload, ","))
-	Text.Combine(lines, "\n")
-Unline(names Texts) Texts
-	Logging.Unline(("invariant70x1", "flat7w", "A.Go")) is ("invariant.x.", "flat.w", "A.Go")
-	Logging.Unline(List(Text) + "elementIndex1027") is ("elementIndex.")
-	for names
-		isNumbered = value.StartsWith("invariant") or value.StartsWith("flat") or value.StartsWith("elementIndex")
-		isNumbered then Regex("\\d+").Replace(value, ".") else value
-Differs(before Text, now Text) Text
-	Logging.Differs("A Go=1\tB Run=2", "B Run=2\tC More=3") is ""
-	Logging.Differs("A Go=1\tB Run=2", "B Run=3") is "B Run"
-	mutable known = Dictionary(Text, Text)
-	for before.Split(separator)
-		known(value.Split(assigned).First) = value.Split(assigned).Last
-	for now.Split(separator)
-		title = value.Split(assigned).First
-		if title is in known then known(title) is not value.Split(assigned).Last else false
-			return title
-	""
 Head(uses Text) Texts
 	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is ""
 	(BinarySources.CompilerStamp to Text, BinarySources.Digest(cache.source), FileUse(cache).Digest(uses))
-Judge(stored Texts, head Texts, print Text, failed Number) Text
-	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=4", 0) is "kept passed same"
-	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "3"), "A=5", 1) is "kept failed other A"
-	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "2", "9"), "A=5", 0) is "stale passed other A"
-	Logging.Judge(("1", "2", "3", "u", "A=4"), ("1", "9", "3"), "A=4", 0) is ""
-	Logging.Judge(List(Text), List(Text), "", 0) is ""
-	if stored.Length < headLength or stored(0) is not head(0) or stored(1) is not head(1)
-		return ""
-	changed = Differs(stored(4), print)
-	predicted = stored(2) is head(2) then Kept else "stale"
-	predicted + (failed is 0 then " passed" else " failed") + (changed is "" then " same" else " other " + changed)
-Note(types List(TypeEntry), failed Number)
-	Logging.cache.Save(tested) is not Error and Logging.Note(first, 1) is not Error
+Note(failed Number)
+	Logging.cache.Save(tested) is not Error and Logging.Note(1) is not Error
 	File(Logging.cache.Path).Exists is false
-	VerdictLog(Logging, isLogging = false).Note(first, 1) is not Error
-	isLogged and Logging.Note(first, 0) is not Error and File(Logging.Path).ReadLines.Last is "kept passed same"
-	isLogged and Logging.Note(List(TypeEntry) + shifted, 1) is not Error
-	File(Logging.Path).ReadLines.Last .StartsWith("kept failed other HelloLogger Run")
+	VerdictLog(Logging, isLogging = false).Note(1) is not Error
+	isLogged and Logging.Note(0) is not Error and File(Logging.Path).ReadLines.Slice(2, 1) is not (unknownHash)
+	isLogged and Logging.Note(1) is not Error and File(Logging.Path).ReadLines.Slice(2, 1) is (unknownHash)
+	if failed is 0
+		return
 	if isLogging and File(Path).Exists
-		stored = File(Path).ReadLines
-		judged = stored.Length < headLength then "" else Judge(stored, Head(stored(3)), Print(types), failed)
-		File(Path).Write((failed > 0 then Fail(stored) else stored) + (judged is "" then List(Text) else List(Text) + judged))
-		if failed > 0
-			File(FailedPath).Write("")
-	if failed > 0 and File(cache.Path).Exists
+		File(Path).Write(Fail(File(Path).ReadLines))
+		File(FailedPath).Write("")
+	if File(cache.Path).Exists
 		File(cache.Path).Delete
 IsKept Boolean
 	isLogged and Logging.cache.Save(packed) is not Error
-	Logging.Renew(first) is not Error and Deciding.IsKept and Logging.IsKept is false
+	Logging.Renew is not Error and Deciding.IsKept and Logging.IsKept is false
 	FileUse.Single.IsWritten(spare + "7") and Deciding.IsKept
 	FileUse.Single.IsWritten("Give Number\n	2") and Deciding.IsKept is false
 	FileUse.Single.IsWritten(spare + "7") and Deciding.IsKept
 	Logging.cache.Save(grown) is not Error and Deciding.IsKept
-	Deciding.Note(first, 1) is not Error and Deciding.IsKept is false
+	Deciding.Note(1) is not Error and Deciding.IsKept is false
 	VerdictLog(BinaryFile("./Missing.strict"), true, true).IsKept is false
 	if isDeciding is false or File(Path).Exists is false
 		return false
@@ -114,7 +57,7 @@ IsKept Boolean
 	head = Head(stored(3))
 	head.Last is not unknownHash and stored.Slice(0, head.Length) is head
 IsPassed(named NamedFiles) Boolean
-	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew(first) is not Error
+	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
 	FileUse.Single.IsWritten(spare + "8") and Deciding.IsPassed(NamedFiles.None)
 	Logging.IsPassed(NamedFiles.None) is false
 	named.IsPassed(cache.source) or IsKept and named.IsPassed(cache.source, false, true)
@@ -124,28 +67,26 @@ Fail(stored Texts) Texts
 		index is 2 then unknownHash else value
 IsFailed Boolean
 	VerdictLog(BinaryFile("./Missing.strict")).IsFailed is false
-	isLogged and Logging.Renew(first) is not Error and Logging.MarkFailed(first) is not Error and Logging.IsFailed
-	File(Logging.FailedPath).Exists and Logging.Renew(first) is not Error and Logging.IsFailed is false
+	isLogged and Logging.Renew is not Error and Logging.MarkFailed is not Error and Logging.IsFailed
+	File(Logging.FailedPath).Exists and Logging.Renew is not Error and Logging.IsFailed is false
 	isLogging and File(FailedPath).Exists and File(Path).Exists
-MarkFailed(types List(TypeEntry))
-	isLogged and Logging.MarkFailed(first) is not Error and Logging.IsFailed
+MarkFailed
+	isLogged and Logging.MarkFailed is not Error and Logging.IsFailed
 	if isLogging and File(Path).Exists is false
-		File(Path).Write(Head("") + "" + Print(types))
-	Note(types, 1)
+		File(Path).Write(Head("") + "")
+	Note(1)
 ClearFailed
 	Logging.ClearFailed is not Error
 	if IsFailed
 		File(Path).Delete
 		File(FailedPath).Delete
-Renew(types List(TypeEntry), sourced = BinarySources(List(Text)))
-	isLogged and File(Logging.Path).Delete is not Error and Logging.Renew(first, edited) is not Error
+Renew(sourced = BinarySources(List(Text)))
+	isLogged and File(Logging.Path).Delete is not Error and Logging.Renew(edited) is not Error
 	File(Logging.Path).Exists is false
-	Logging.Renew(first) is not Error and File(Logging.Path).ReadLines.Length >= headLength
+	Logging.Renew is not Error and File(Logging.Path).ReadLines.Length >= headLength
 	if isLogging
-		stored = File(Path).Exists then File(Path).ReadLines else List(Text)
-		history = stored.Slice(headLength.Minimum(stored.Length), (stored.Length - headLength).Maximum(0))
 		uses = FileUse(cache).Uses(cache.Unpack(WholeFile(cache.Path).SealedBytes))
-		lines = Head(uses) + uses + Print(types) + history
+		lines = Head(uses) + uses
 		if sourced.IsUnchanged
 			File(Path).Write(lines)
 			if File(FailedPath).Exists

@@ -53,6 +53,9 @@ ReadShared(files Texts, stamps Numbers) TypeInference slow
 	direct.types.names.Length > 0 then direct else UnpackShared(content, files, stamps)
 UnpackShared(content Text, files Texts, stamps Numbers) TypeInference slow
 	Sample.UnpackShared("bad", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	constant shared = SharedInference.Sample.Format(InferenceOrder.Trials, (1, 2, 3), trialsInferred)
+	Sample.UnpackShared(shared, List(Text) + InferenceOrder.Trials.Last, List(Number) + 3).types.names is ("Ghost")
+	Sample.UnpackShared(shared, List(Text) + InferenceOrder.Trials(1), List(Number) + 2).types.names.Length is 0
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
 	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
@@ -71,13 +74,8 @@ ValidShared(texts Texts, meta Numbers, files Texts, positions Numbers) TypeInfer
 	projected = SharedInference.Sample.Project(files, texts, meta.Slice(4 + meta(2) * 2, meta(2) * 8), positions)
 	if projected.types.names.Length is not files.Length
 		return InferenceDisk.Empty
-	storedNames = texts.Slice(meta(2), meta(2))
-	if SharedInference.HasUniqueNames(storedNames)
+	if SharedInference.HasUniqueNames(texts.Slice(meta(2), meta(2)))
 		return projected
-	storedFiles = texts.Slice(0, meta(2))
-	for storedNames
-		if value.IndexOf("/") >= 0 and storedFiles(index) is not in files
-			return InferenceDisk.Empty
 	projected.types.names is FolderTypes(
 		files, Phases.Shapes(files)
 	).Repeating.Names then projected else InferenceDisk.Empty

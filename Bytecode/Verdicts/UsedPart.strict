@@ -1,60 +1,48 @@
 has typeName Text
-has lines Texts
+has kept Texts
 has linked = List(Text)
 has isLinked = false
-has split List(SourceBlock)
 constant SupplyLines = ("has number", "constant Base = 5", "constant Derived = Base + 1", "Give(other Number) Number", "	Supply(1).Give(2) is 9", "	number + other + Derived", "Spare Number", "	number", "+(other Number) Number", "	number + other")
-constant Supply = UsedPart("Supply", SupplyLines, List(Text) + "Give", true)
-constant Plain = UsedPart("Supply", SupplyLines)
-constant constantText = "constant "
+constant Supply = UsedPart("Supply", UsedFile.Summarize(SupplyLines), List(Text) + "Give", true)
+constant Plain = UsedPart("Supply", Supply.kept)
 constant operator = ("+(other Number) Number", "	number + other")
+constant respared = UsedFile.Summarize(SupplyLines.Slice(0, 7) + "	number * 2" + operator)
 constant named = Dictionary(("Spare", true))
 constant none = Dictionary(Text, Boolean)
-Blocks List(SourceBlock)
-	Supply.Blocks.Length is 6 and UsedPart(Supply, split = Plain.Blocks.Slice(0, 2)).Blocks.Length is 2
-	split.Length > 0 then split else BlockSplit(lines).All
-Once UsedPart
-	Plain.Once.split.Length is 6 and Plain.Once.Hash(none) is Plain.Hash(none)
-	UsedPart(typeName, lines, linked, isLinked, Blocks)
+Starts Numbers
+	Supply.Starts is (2, 7, 12, 17, 22, 27) and Supply.kept(7) is "Base"
+	for Range(0, ((kept.Length - UsedFile.Head) / SourceBlock.Size).Floor)
+		UsedFile.Head + value * SourceBlock.Size
 Direct Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
 	Plain.Direct.Length is 0
 	mutable words = List(Text)
-	for isLinked then Blocks else List(SourceBlock)
-		if value.IsMembers or value.name is in linked
-			words = words + value.Words
+	for isLinked then Starts else List(Number)
+		if kept(value + 1) is SourceBlock.Declared or kept(value) is in linked
+			words = words + WordsAt(value)
 	words.Unique
+WordsAt(start Number) Texts
+	Supply.WordsAt(7) is ("constant", "Base")
+	kept(start + SourceBlock.Size - 1).Split(" ")
 Follow(words Dictionary(Text, Boolean)) Texts
 	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
 	Plain.Follow(Dictionary(("Give", true))).Length is 0 and Plain.Follow(none).Length is 0
 	mutable found = List(Text)
-	for Blocks
-		if value.header.StartsWith(constantText) and value.name is in words
-			found = found + value.Words
+	for Starts
+		if kept(value + 1) is SourceBlock.Constant and kept(value) is in words
+			found = found + WordsAt(value)
 	found.Unique
-Hash(words Dictionary(Text, Boolean)) Number
-	Plain.Hash(none) is Plain.Hash(Dictionary(("Other", true)))
-	Plain.Hash(named) is not Plain.Hash(none)
-	Plain.Hash(named) is UsedPart(Plain, lines = Plain.lines.Slice(0, 7) + "	number * 2" + operator).Hash(named)
-	Supply.Hash(none) is not Plain.Hash(none)
-	mutable counts = Dictionary(Text, Number)
-	shape = TypeShape(lines)
-	mutable sum = (shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)
-	for Blocks
-		if value.name is in linked or value.IsMembers or value.IsOperator or value.name is in words
-			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
-			isBody = value.name is in linked or value.IsMembers or value.header.StartsWith(constantText)
-			sum = (sum + value.Hash(isBody, counts(value.name))) % HashCode.UnsignedRange
-	sum
 Digest(words Dictionary(Text, Boolean)) Text
 	Plain.Digest(none) is Plain.Digest(Dictionary(("Other", true)))
-	Plain.Digest(named) is not Plain.Digest(none)
+	Plain.Digest(named) is not Plain.Digest(none) and Supply.Digest(none) is not Plain.Digest(none)
+	Plain.Digest(named) is UsedPart(Plain, kept = respared).Digest(named)
 	mutable counts = Dictionary(Text, Number)
-	shape = TypeShape(lines)
-	mutable parts = List(Mutable(Text)) + (((shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)) to Text)
-	for Blocks
-		if value.name is in linked or value.IsMembers or value.IsOperator or value.name is in words
-			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
-			isBody = value.name is in linked or value.IsMembers or value.header.StartsWith(constantText)
-			parts.Add(value.Summary(isBody, counts(value.name)))
+	mutable parts = List(Mutable(Text)) + kept.First
+	for Starts
+		name = kept(value)
+		kind = kept(value + 1)
+		if name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Operator) or name is in words
+			counts(name) = (name is in counts then counts(name) else 0) + 1
+			isWhole = name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Constant)
+			parts.Add(name + counts(name) + "\n" + kept(value + (isWhole then 3 else 2)))
 	Digest128.Hash(Text.Combine(parts, "\n"))
