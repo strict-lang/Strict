@@ -97,9 +97,14 @@ HasFailed(shown Text, checked ProcessResult) Boolean
 	Phases.Step(checkedPrefix + shown + checkedSuffix, 0)
 	if checked.exitCode is 0
 		return false
-	logger.Log(Text.Combine(Reasons((checked.Output + "\n" + checked.error).Trim.Lines), "\n"))
+	logger.Log(Text.Combine(Reasons(SkipHints((checked.Output + "\n" + checked.error).Trim.Lines)), "\n"))
 	logger.Log("Release build refused, every test and validator check of " + shown + " has to pass")
 	true
+SkipHints(lines Texts) Texts
+	ReleaseFolder(Logger, user).SkipHints(("A.strict:line 3: Hint: slow", "exited with 2")) is ("exited with 2")
+	for lines
+		if RunnerText.IsHint(value) is false
+			value
 Reasons(lines Texts) Texts
 	ReleaseFolder(Logger, user).Reasons(("Test passed: a in A at A.strict:line 2", "  got: 2")) is ("  got: 2")
 	ReleaseFolder(Logger, user).Reasons(("a", "FileNotFound: b")) is ("FileNotFound: b")
@@ -107,4 +112,4 @@ Reasons(lines Texts) Texts
 	for lines
 		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
 			reasons.Add(value)
-	reasons.Length > 0 then reasons else List(Text) + lines.Last
+	reasons.Length > 0 then reasons else lines.Slice((lines.Length - 1).Maximum(0), lines.Length.Minimum(1))

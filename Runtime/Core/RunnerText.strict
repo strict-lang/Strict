@@ -9,9 +9,15 @@ constant UnitNative = " unit native"
 IssueCount(output Text) Number
 	RunnerText.IssueCount("A.strict:line 3: X: y\nB.strict:line 1: Z: w\nA.strict:line 3: X: y") is 2
 	RunnerText.IssueCount("Test failed: A in B at A.strict:line 2\n\tat A.strict:line 9 in Go") is 0
+	RunnerText.IssueCount("A.strict:line 3: Hint: Go loops one by one") is 0
 	mutable count = 0
 	for output.Replace("\r", "").Lines.Unique
 		at = value.IndexOf(":line ")
-		if at > 0 and value.StartsWith("Test ") is false and value.StartsWith("\t") is false and value.IndexOf(": ", at) > 0
+		isIssue = at > 0 and value.IndexOf(": ", at) > 0 and IsHint(value) is false
+		if isIssue and value.StartsWith("Test ") is false and value.StartsWith("\t") is false
 			count = count + 1
 	count
+IsHint(line Text) Boolean
+	RunnerText.IsHint("A.strict:line 3: Hint: Go loops one by one")
+	RunnerText.IsHint("A.strict:line 3: NameNotFound: Hint") is false
+	line.IndexOf(": Hint: ") > 0
