@@ -131,9 +131,10 @@ Days(year Number, month Number, day Number) Number
 	days = era * daysPerEra + dayOfEra - daysBeforeEpoch
 	Time(days * Duration.Day.seconds).Date is (year, month, day) then days else Error(invalidTime + year)
 RoundUp(step Number) Time
-	Time(61).RoundUp(60) is Time(120)
-	Time(120).RoundUp(60) is Time(120)
-	Time(((seconds + step - 1) / step).Floor * step)
+	Time(61).RoundUp(60) is Time(120) and Time(120).RoundUp(60) is Time(120)
+	Time(61).RoundUp(1) is Time(61) and Time(61).RoundUp(0) is Error(invalidTime + 0)
+	Time(61).RoundUp(-60) is Error(invalidTime + -60)
+	step <= 0 then Error(invalidTime + step) else Time(((seconds + step - 1) / step).Floor * step)
 IsWithin(start Time, end Time) Boolean
 	Moment.IsWithin(Time(0), Time(1800000000))
 	Moment.IsWithin(Time(0), Time(10)) is false
