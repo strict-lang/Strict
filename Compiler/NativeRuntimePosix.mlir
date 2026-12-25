@@ -96,6 +96,7 @@
   llvm.func @waitpid(i32, !llvm.ptr, i32) -> i32
   llvm.func @wait4(i32, !llvm.ptr, i32, !llvm.ptr) -> i32
   llvm.func @kill(i32, i32) -> i32
+  llvm.func @usleep(i32) -> i32
   llvm.func @sched_yield() -> i32
   // a thread that waited long gives its processor to a thread that is ready to run
   llvm.func @strict_yield() {
@@ -1265,54 +1266,6 @@
     func.call @strict_tool_stream_moved(%streams, %index, %bytes) : (!llvm.ptr, i64, i64) -> ()
     return %yes : i1
   }
-  llvm.func @poll(!llvm.ptr, i64, i32) -> i32
-  // until a stream of the tool can go on, at most a millisecond. An input nobody reads any more is closed, it would
-  // never wait again
-  func.func private @strict_pipes_awaited(%streams: !llvm.ptr) {
-    %none = arith.constant 0 : i64
-    %one = arith.constant 1 : i64
-    %three = arith.constant 3 : i64
-    %handleWord = arith.constant 4 : i64
-    %openWord = arith.constant 8 : i64
-    %closedHandle = arith.constant -1 : i32
-    %reads = arith.constant 1 : i32
-    %writes = arith.constant 4 : i32
-    %asked = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
-    cf.br ^next(%none : i64)
-  ^next(%index: i64):
-    %isLeft = arith.cmpi slt, %index, %three : i64
-    cf.cond_br %isLeft, ^add, ^wait
-  ^add:
-    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
-    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
-    %opened = llvm.load %openSlot : !llvm.ptr -> i64
-    %handle = llvm.load %handleSlot : !llvm.ptr -> i32
-    %isOpen = arith.cmpi ne, %opened, %none : i64
-    %isInput = arith.cmpi eq, %index, %none : i64
-    %asking = arith.select %isOpen, %handle, %closedHandle : i32
-    %events = arith.select %isInput, %writes, %reads : i32
-    %entry = llvm.getelementptr %asked[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
-    %eventsSlot = llvm.getelementptr %entry[1] : (!llvm.ptr) -> !llvm.ptr, i32
-    llvm.store %asking, %entry : i32, !llvm.ptr
-    llvm.store %events, %eventsSlot : i32, !llvm.ptr
-    %after = arith.addi %index, %one : i64
-    cf.br ^next(%after : i64)
-  ^wait:
-    %millisecond = arith.constant 1 : i32
-    %ready = llvm.call @poll(%asked, %three, %millisecond) : (!llvm.ptr, i64, i32) -> i32
-    %answerSlot = llvm.getelementptr %asked[3] : (!llvm.ptr) -> !llvm.ptr, i16
-    %answer = llvm.load %answerSlot : !llvm.ptr -> i16
-    %left = arith.constant 8 : i16
-    %noAnswer = arith.constant 0 : i16
-    %leaving = arith.andi %answer, %left : i16
-    %isLeaving = arith.cmpi ne, %leaving, %noAnswer : i16
-    cf.cond_br %isLeaving, ^close, ^done
-  ^close:
-    func.call @strict_pipe_closed(%streams, %none) : (!llvm.ptr, i64) -> ()
-    cf.br ^done
-  ^done:
-    return
-  }
   // everything an ended tool wrote: the pipe holds at most a part of it, a program it left running can go on writing
   func.func private @strict_pipe_text(%streams: !llvm.ptr, %index: i64) -> f64 {
     %none = arith.constant 0 : i64
@@ -1335,6 +1288,7 @@
     %noHang = arith.constant 1 : i32
     %killSignal = arith.constant 9 : i32
     %failure = arith.constant 127 : i32
+    %millisecond = arith.constant 1000 : i32
     %inputStream = arith.constant 0 : i64
     %outputStream = arith.constant 1 : i64
     %errorStream = arith.constant 2 : i64
@@ -1441,7 +1395,7 @@
     %later = arith.addi %sleeping, %step : i32
     cf.cond_br %isMoved, ^wait(%later : i32), ^pause
   ^pause:
-    func.call @strict_pipes_awaited(%streams) : (!llvm.ptr) -> ()
+    %slept = llvm.call @usleep(%millisecond) : (i32) -> i32
     cf.br ^wait(%later : i32)
   ^kill(%killedCode: f64, %killedMessage: f64):
     %killed = llvm.call @kill(%child, %killSignal) : (i32, i32) -> i32
