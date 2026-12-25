@@ -171,3 +171,17 @@ Guard(name Text, block CodeBlock) CodeBlock
 	Plain.Guard("a", Plain.Fallible("a", Numbered)).instructions.Last.kind is InstructionType.CheckError
 	Plain.Guard("a", Numbered).instructions.Length is 0
 	IsFallible(name, block) then values.Expression(Node(NodeKind.Identifier, name), block).At(block.register) else block
+WriteElement(item Node, name Text, endId Number, block CodeBlock) CodeBlock
+	Plain.WriteElement(
+		ValueCodegen.ToText, "listResult0", 1, ValueCodegen.XNum
+	).instructions(-2).kind is InstructionType.CheckError
+	Plain.WriteElement(
+		ValueCodegen.One, "listResult0", 1, CodeBlock.Empty
+	).instructions(-2).kind is not InstructionType.CheckError
+	written = values.Expression(item, block)
+	canFail = ErrorCodegen(values).CanFail(item, block)
+	jump = ByteEncoder.Empty.SevenBit(endId).bytes
+	next = canFail then written.Add(
+		InstructionEntry(InstructionType.CheckError, List(Text) + name, List(Number) + written.Result + jump)
+	) else written
+	next.Add(InstructionEntry.Named(InstructionType.InvokeWriteToList, next.Result, name)).At(block.register)

@@ -77,16 +77,22 @@ Build(node Node, block CodeBlock) CodeBlock
 	Plain.Build(
 		Node(NodeKind.List, "", (ValueCodegen.NoNode, ValueCodegen.One)),
 		CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 6
+	Plain.Build(
+		Node(NodeKind.List, "", ValueCodegen.ToText), CodeBlock.Empty.Declare("x", TypeName.Number)
+	).instructions(-2).kind is InstructionType.JumpEnd
 	name = "listResult" + block.nextId
 	type = values.TypeOf(node, block)
 	element = values.inference.types.ElementType(type)
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, values.target.FullName(type), (0, 6, -1, 0))
-	mutable result = block.Add(MethodCodegen.StoreConstant(empty, name)).WithNextId
+	mutable result = block.Add(MethodCodegen.StoreConstant(empty, name)).WithNextId.WithNextId
+	mutable hasCheck = false
 	for node.children
-		written = values.Expression(ConversionCodegen(values).Want(value, element, result), result)
-		write = InstructionEntry.Named(InstructionType.InvokeWriteToList, written.Result, name)
-		result = written.Add(write).At(block.register)
-	result.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, name))
+		result = ErrorScope(values).WriteElement(
+			ConversionCodegen(values).Want(value, element, result), name, block.nextId + 1, result
+		)
+		hasCheck = hasCheck or result.instructions(-2).kind is InstructionType.CheckError
+	ended = hasCheck then result.Add(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId + 1)) else result
+	ended.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, name))
 Add(node Node, block CodeBlock) CodeBlock
 	Plain.Add(ValueCodegen.Edits(0), Owned).register is 2
 	Plain.Add(ValueCodegen.Edits(1), Owned).instructions(1).kind is InstructionType.InvokeRemove

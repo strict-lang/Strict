@@ -77,11 +77,9 @@ Convert(instance VmValue, target Text) VmValue
 	Shapes.Convert(VmValue.OfText("ab"), strictCharacter).kind is in VmValue.ErrorKinds
 	Shapes.Convert(VmValue.OfBoolean(true), strictNumber) is VmValue.OfNumber(1)
 	Shapes.Convert(VmValue.OfNumber(90), "Strict/Byte").number is 90
+	Shapes.Convert(VmValue.OfList(VmValue.OfText("nope")), "Strict/List(Number)").kind is in VmValue.ErrorKinds
 	if target.StartsWith("Strict/List(")
-		mutable converted = List(Mutable(VmValue))
-		for instance.items
-			converted.Add(Convert(value, target is "Strict/List(Text)" then strictText else strictNumber))
-		return VmValue.OfList(converted)
+		return ConvertList(instance, target)
 	if target is in (strictNumber, "Strict/Byte")
 		return instance.kind is in numberKinds then VmValue.OfNumber(instance.number) else Parse(instance.text)
 	text = instance to Text
@@ -90,6 +88,16 @@ Convert(instance VmValue, target Text) VmValue
 	isLetter = target is strictCharacter
 	letter = isLetter then text.Substring(0, text.Length is 0 then 0 else 1) else text
 	VmValue(TypeName.Text, isLetter then 1 else 0, letter, List(VmValue))
+ConvertList(instance VmValue, target Text) VmValue
+	Shapes.ConvertList(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
+	Shapes.ConvertList(VmValue.OfList(VmValue.OfText("nope")), "Strict/List(Number)").kind is in VmValue.ErrorKinds
+	mutable converted = List(Mutable(VmValue))
+	for instance.items
+		entry = Convert(value, target is "Strict/List(Text)" then strictText else strictNumber)
+		if entry.kind is in VmValue.ErrorKinds
+			return entry
+		converted.Add(entry)
+	VmValue.OfList(converted)
 Parse(text Text) VmValue
 	Shapes.Parse("5").number is 5
 	Shapes.Parse("abc").items.First.text is "InvalidNumber: abc"

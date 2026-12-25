@@ -23147,7 +23147,10 @@
     cf.br ^add(%asText : f64)
   ^number:
     %asNumber = func.call @strict_text_number(%element) : (f64) -> f64
-    cf.br ^add(%asNumber : f64)
+    %failed = func.call @strict_is_failure(%asNumber) : (f64) -> i1
+    cf.cond_br %failed, ^error, ^add(%asNumber : f64)
+  ^error:
+    return %asNumber : f64
   ^add(%converted: f64):
     %added = func.call @strict_list_add(%built, %converted) : (f64, f64) -> f64
     %next = arith.addf %index, %one : f64
