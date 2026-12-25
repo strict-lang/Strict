@@ -100,9 +100,10 @@ IsCallable(depth Number) Boolean
 HasWholeParameters Boolean
 	Nested.HasWholeParameters is false
 	Row.HasWholeParameters
+	usedOwn = WholeInstance(function).Members(function.method.parameters.Length)
 	for Traits(function.types).Order(function.type)
 		isKnown = WholeKinds(function).IsText(value.Name) or WholeInstance(function).Kind(value.typeName) is not ""
-		if value.Name is in function.VariableNames and isKnown is false
+		if value.Name is in usedOwn and isKnown is false
 			return false
 	for function.method.parameters
 		if value.typeName is not strictNumber and WholeInstance(function).ParameterKind(value) is "i"

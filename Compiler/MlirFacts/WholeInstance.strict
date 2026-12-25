@@ -113,7 +113,8 @@ ParameterKind(parameter MemberEntry) Text
 OwnKind(name Text) Text
 	Fits.OwnKind("width") is "i"
 	Sized.OwnKind("width") is "-"
-	isOwn = UsesSelf and name is in Traits(function.types).StoredNames(function.type)
+	WholeInstance(EmitFunction(Types + mixedGrid, mixedGrid, Fitting)).OwnKind("raw") is "-"
+	isOwn = UsesSelf and name is in Members(function.method.parameters.Length)
 	isOwn then MemberKind(function.type.Name, name) else (WholeKinds(function).IsText(name) then "t" else "-")
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
