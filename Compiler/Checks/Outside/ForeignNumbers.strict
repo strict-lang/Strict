@@ -1,0 +1,31 @@
+has text
+constant Refused = ("0x10", "-0x10", "0X1F", "0x1.8p3", "nan(0x10)", "nan()")
+constant Broken = ("42 ", "", "-", ".", "1e", "e5", "--1", "1.2.3", "1,5", "5 5", "1f")
+constant forged = ("nan(0x2000000000008)", "nan(0x3000041414141)", "-nan(0x2000041414141)", "NAN(2251799813685256)")
+constant accepted = ("+5", ".5", "5.", "-.5", "007", "1E5", "1e-2", " 42", "\t42", " 8095.0", "12345678901234567890")
+constant expected = (5, 0.5, 5, -0.5, 7, 100000, 0.01, 42, 42, 8095, 12345678901234567890)
+IsRefused Boolean
+	ForeignNumbers("0x10").IsRefused
+	ForeignNumbers("12").IsRefused is false
+	ForeignNumbers("42" + Character(0)).IsRefused and ForeignNumbers("42" + Character(0) + "junk").IsRefused
+	ForeignNumbers(Character(0) + "42").IsRefused
+	text to Number is Error
+CountRefused(texts Texts) Number
+	ForeignNumbers.CountRefused(Refused) is Refused.Length
+	ForeignNumbers.CountRefused(Broken) is Broken.Length
+	ForeignNumbers.CountRefused(forged) is forged.Length
+	ForeignNumbers.CountRefused(accepted) is 0
+	mutable count = 0
+	for texts
+		if ForeignNumbers(value).IsRefused
+			count = count + 1
+	count
+Convert(texts Texts) Numbers
+	ForeignNumbers.Convert(accepted) is expected
+	ForeignNumbers.Convert(("1e999", "-1e999", "Infinity", "-Infinity")) is (1 / 0, -1 / 0, 1 / 0, -1 / 0)
+	for texts
+		value to Number
+Restore(number) Text
+	ForeignNumbers.Restore(1 / 0) is "Infinity" and ForeignNumbers.Restore(-1 / 0) is "-Infinity"
+	ForeignNumbers.Restore(0 / 0) is "NaN" and ForeignNumbers.Restore(0.1) is "0.1"
+	(number to Text to Number) to Text

@@ -13490,8 +13490,7 @@
     %marker = arith.constant 100000000 : i64
     %file = func.call @strict_text_after(%location) : (!llvm.ptr) -> !llvm.ptr
     %digits = func.call @strict_text_after(%file) : (!llvm.ptr) -> !llvm.ptr
-    %digitBits = func.call @strict_bits(%digits) : (!llvm.ptr) -> f64
-    %firstNumber = func.call @strict_text_number(%digitBits) : (f64) -> f64
+    %firstNumber = llvm.call @atof(%digits) : (!llvm.ptr) -> f64
     %first = arith.fptosi %firstNumber : f64 to i64
     %offset = arith.subi %line, %marker : i64
     %sum = arith.addi %first, %offset : i64
@@ -15268,8 +15267,7 @@
     %fileLength = llvm.call @strlen(%file) : (!llvm.ptr) -> i64
     %afterFile = arith.addi %fileLength, %one : i64
     %lineText = llvm.getelementptr %file[%afterFile] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %lineBits = func.call @strict_bits(%lineText) : (!llvm.ptr) -> f64
-    %lineNumber = func.call @strict_text_number(%lineBits) : (f64) -> f64
+    %lineNumber = llvm.call @atof(%lineText) : (!llvm.ptr) -> f64
     %line = arith.fptosi %lineNumber : f64 to i64
     %traced = func.call @strict_error_trace(%error, %location, %line) : (f64, !llvm.ptr, i64) -> f64
     return %traced : f64
@@ -22296,17 +22294,20 @@
     return %result : f64
   }
   llvm.mlir.global internal constant @strict_invalid_number("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00InvalidNumber: \00") : !llvm.array<32 x i8>
-  // all of the text has to be the number, strtod alone reads "abc" as 0 and "12 monkeys" as 12; a short span (a
-  // number in a file line) is ended with its zero byte on the stack instead of being copied to the heap
+  llvm.mlir.global internal constant @strict_number_foreign("xX(\00") : !llvm.array<4 x i8>
+  // all of the text has to be the number, also what stands behind a zero byte: strtod alone reads "abc" as 0 and
+  // "12 monkeys" as 12. Hex and "nan(0x...)" are none: on Linux and macOS strtod puts those bits into the number, which
+  // made an Error pointer of a text from outside. Infinity, NaN (to Text writes them), 1e999 and a blank in front are
+  // read. A short span (a number in a file line) is ended with its zero byte on the stack, not copied to the heap
   func.func private @strict_text_number(%text: f64) -> f64 {
     %one = arith.constant 1 : i64
     %endSlot = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
     %buffer = llvm.alloca %one x !llvm.array<64 x i8> : (i64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
     %bits = arith.bitcast %text : f64 to i64
     %isSpan = func.call @strict_span_is(%bits) : (i64) -> i1
     cf.cond_br %isSpan, ^spanned, ^heap
   ^spanned:
-    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
     %limit = arith.constant 64 : i64
     %isShort = arith.cmpi ult, %bytes, %limit : i64
     cf.cond_br %isShort, ^stack, ^heap
@@ -22323,12 +22324,17 @@
   ^parse(%a: !llvm.ptr):
     %result = llvm.call @strtod(%a, %endSlot) : (!llvm.ptr, !llvm.ptr) -> f64
     %end = llvm.load %endSlot : !llvm.ptr -> !llvm.ptr
-    %last = llvm.load %end : !llvm.ptr -> i8
-    %none = arith.constant 0 : i8
-    %isAtEnd = arith.cmpi eq, %last, %none : i8
+    %expected = llvm.getelementptr %a[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %isAtEnd = llvm.icmp "eq" %end, %expected : !llvm.ptr
     %isMoved = llvm.icmp "ne" %end, %a : !llvm.ptr
     %isWhole = arith.andi %isAtEnd, %isMoved : i1
-    cf.cond_br %isWhole, ^number, ^invalid
+    cf.cond_br %isWhole, ^whole, ^invalid
+  ^whole:
+    %foreign = llvm.mlir.addressof @strict_number_foreign : !llvm.ptr
+    %found = llvm.call @strpbrk(%a, %foreign) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %nowhere = llvm.mlir.zero : !llvm.ptr
+    %isDecimal = llvm.icmp "eq" %found, %nowhere : !llvm.ptr
+    cf.cond_br %isDecimal, ^number, ^invalid
   ^number:
     return %result : f64
   ^invalid:
@@ -22346,6 +22352,11 @@
   func.func private @strict_text_boolean(%text: f64) -> f64 {
     %zero = arith.constant 0 : i32
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
+    %size = func.call @strict_text_size(%text) : (f64) -> i64
+    %visible = llvm.call @strlen(%pointer) : (!llvm.ptr) -> i64
+    %isPlain = arith.cmpi eq, %size, %visible : i64
+    cf.cond_br %isPlain, ^plain, ^invalid
+  ^plain:
     %trueTextLengths = llvm.mlir.addressof @strict_true_text : !llvm.ptr
     %trueText = llvm.getelementptr %trueTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %trueOrder = llvm.call @strcmp(%pointer, %trueText) : (!llvm.ptr, !llvm.ptr) -> i32
