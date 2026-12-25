@@ -1,0 +1,10 @@
+constant localhost = "127.0.0.1"
+Hear(bytes Numbers) Text slow
+	SocketHandles.Hear((65, 0, 66)) is localhost + "\tA" + Character(0) + "B"
+	SocketHandles.Hear("x".Repeat(5000).Bytes).Length is localhost.Length + 5001
+	SocketHandles.Hear(List(Number)) is localhost + "\t"
+	beacon = Socket.Beacon(0)
+	sent = Socket.Tell(beacon, localhost, Socket.Port(beacon), bytes)
+	heard = Socket.Waiting(beacon, 5) is 1 then Socket.Hear(beacon) else "nothing after " + sent
+	Socket.Close(beacon)
+	heard

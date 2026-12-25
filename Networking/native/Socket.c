@@ -5,8 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <time.h>
 #ifndef _WIN32
 #include <fcntl.h>
+#include <poll.h>
 #endif
 #include "strict.h"
 #ifdef _WIN32
@@ -17,10 +19,11 @@
 #include <windows.h>
 #define close_socket closesocket
 typedef int socket_size;
+typedef SOCKET socket_handle;
+#define no_socket INVALID_SOCKET
 #else
 #include <sys/socket.h>
 #include <sys/ioctl.h>
-#include <sys/select.h>
 #include <netdb.h>
 #include <unistd.h>
 #include <arpa/inet.h>
@@ -28,6 +31,12 @@ typedef int socket_size;
 #include <netinet/tcp.h>
 #define close_socket close
 typedef socklen_t socket_size;
+typedef int socket_handle;
+#define no_socket -1
+#endif
+
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
 #endif
 
 #ifdef _WIN32
@@ -39,18 +48,39 @@ static BOOL CALLBACK started(PINIT_ONCE once, PVOID argument, PVOID* context)
 }
 #endif
 
-/* Windows sockets are made without the overlapped flag, so a Logger with this handle as output can WriteFile to it. */
-static int open_socket(int family, int type, int protocol)
+/* The number of a socket is its whole handle (Windows has 64 bits for it), every other number is no socket. */
+static socket_handle handle_of(double number)
 {
 #ifdef _WIN32
-	return (int)WSASocketW(family, type, protocol, 0, 0, 0);
+	return number >= 1 && number <= 9007199254740991.0 ? (socket_handle)number : no_socket;
 #else
-	return (int)socket(family, type, protocol);
+	return number >= 1 && number <= 2147483647.0 ? (socket_handle)number : no_socket;
+#endif
+}
+
+/* A send to a closed connection fails, it never ends the program with SIGPIPE (macOS has no flag for one send). */
+static socket_handle without_signal(socket_handle handle)
+{
+#ifdef SO_NOSIGPIPE
+	int flag = 1;
+	if (handle != no_socket)
+		setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, (const char*)&flag, (socket_size)sizeof(flag));
+#endif
+	return handle;
+}
+
+/* Windows sockets are made without the overlapped flag, so a Logger with this handle as output can WriteFile to it. */
+static socket_handle open_socket(int family, int type, int protocol)
+{
+#ifdef _WIN32
+	return WSASocketW(family, type, protocol, 0, 0, 0);
+#else
+	return without_signal(socket(family, type, protocol));
 #endif
 }
 
 /* Small writes (log lines of a resident server request) go out at once instead of waiting for the delayed ACK. */
-static int sent_at_once(int handle)
+static socket_handle sent_at_once(socket_handle handle)
 {
 	int flag = 1;
 	setsockopt(handle, IPPROTO_TCP, TCP_NODELAY, (const char*)&flag, (socket_size)sizeof(flag));
@@ -66,13 +96,64 @@ static int ensure_started(void)
 #endif
 }
 
-static int invalid(void)
+static int would_block(void)
 {
 #ifdef _WIN32
-	return (int)INVALID_SOCKET;
+	return WSAGetLastError() == WSAEWOULDBLOCK;
 #else
-	return -1;
+	return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS;
 #endif
+}
+
+static int interrupted(void)
+{
+#ifdef _WIN32
+	return WSAGetLastError() == WSAEINTR;
+#else
+	return errno == EINTR;
+#endif
+}
+
+#ifndef _WIN32
+static double clock_seconds(void)
+{
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
+}
+#endif
+
+/* Waits up to seconds until the socket can be read or written, 1 when it can. An fd_set of Windows is a list of handles,
+   the one of the other systems has a bit for each handle below 1024 only, so they use poll. */
+static int ready(socket_handle handle, int isWrite, double seconds)
+{
+	double wait = seconds > 0 ? (seconds < 1000000 ? seconds : 1000000) : 0;
+#ifdef _WIN32
+	fd_set asked, failed;
+	FD_ZERO(&asked);
+	FD_SET(handle, &asked);
+	failed = asked;
+	struct timeval limit = {(long)wait, (long)((wait - (long)wait) * 1000000)};
+	return select(0, isWrite ? 0 : &asked, isWrite ? &asked : 0, isWrite ? &failed : 0, &limit) > 0;
+#else
+	double end = clock_seconds() + wait;
+	struct pollfd asked = {handle, isWrite ? POLLOUT : POLLIN, 0};
+	for (;;)
+	{
+		double left = end - clock_seconds();
+		int answered = poll(&asked, 1, left > 0 ? (int)(left * 1000) + 1 : 0);
+		if (answered > 0)
+			return (asked.revents & POLLNVAL) == 0;
+		if (answered == 0 || errno != EINTR)
+			return 0;
+	}
+#endif
+}
+
+/* After a failed send or receive: 1 when a signal came between or the socket was only not ready and now is. */
+static int again(socket_handle handle, int isWrite)
+{
+	return interrupted() || (would_block() && ready(handle, isWrite, 1000000));
 }
 
 static int is_port(double port)
@@ -94,8 +175,8 @@ STRICT_EXPORT double Socket_Connect(double self, double host, double port)
 	hints.ai_socktype = SOCK_STREAM;
 	if (getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
 		return strict_fail("HostNotFound");
-	int handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
-	if (handle == invalid())
+	socket_handle handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
+	if (handle == no_socket)
 	{
 		freeaddrinfo(list);
 		return strict_fail("SocketFailed");
@@ -118,8 +199,8 @@ static double listening(double port, unsigned long host)
 		return strict_fail("InvalidPort");
 	if (!ensure_started())
 		return strict_fail("SocketStartupFailed");
-	int handle = open_socket(AF_INET, SOCK_STREAM, 0);
-	if (handle == invalid())
+	socket_handle handle = open_socket(AF_INET, SOCK_STREAM, 0);
+	if (handle == no_socket)
 		return strict_fail("SocketFailed");
 	int reuse = 1;
 #ifdef _WIN32
@@ -152,40 +233,39 @@ STRICT_EXPORT double Socket_Local(double self, double port)
 
 STRICT_EXPORT double Socket_Port(double self, double socket)
 {
-	if ((int)socket <= 0)
+	if (handle_of(socket) == no_socket)
 		return strict_fail("InvalidSocket");
 	struct sockaddr_in address;
 	socket_size size = sizeof(address);
-	if (getsockname((int)socket, (struct sockaddr*)&address, &size) != 0)
+	if (getsockname(handle_of(socket), (struct sockaddr*)&address, &size) != 0)
 		return strict_fail("SocketAddressFailed");
 	return ntohs(address.sin_port);
 }
 
 STRICT_EXPORT double Socket_Accept(double self, double server)
 {
-	if ((int)server <= 0)
+	if (handle_of(server) == no_socket)
 		return strict_fail("InvalidSocket");
-	int handle = (int)accept((int)server, 0, 0);
-	if (handle == invalid())
+	socket_handle handle;
+	do
+		handle = without_signal(accept(handle_of(server), 0, 0));
+	while (handle == no_socket && interrupted());
+	if (handle == no_socket)
 		return strict_fail("AcceptFailed");
 	return (double)sent_at_once(handle);
 }
 
 STRICT_EXPORT double Socket_Waiting(double self, double server, double seconds)
 {
-	if ((int)server <= 0)
+	if (handle_of(server) == no_socket)
 		return strict_fail("InvalidSocket");
-	fd_set readable;
-	FD_ZERO(&readable);
-	FD_SET((int)server, &readable);
-	double wait = seconds > 0 ? seconds : 0;
-	struct timeval limit = {(long)wait, (long)((wait - (long)wait) * 1000000)};
-	return select((int)server + 1, &readable, 0, 0, &limit) > 0 ? 1 : 0;
+	return ready(handle_of(server), 0, seconds);
 }
 
 STRICT_EXPORT double Socket_Send(double self, double socket, double bytes)
 {
-	if ((int)socket <= 0)
+	socket_handle handle = handle_of(socket);
+	if (handle == no_socket)
 		return strict_fail("InvalidSocket");
 	size_t count = (size_t)strict_count(bytes);
 	if (count == 0)
@@ -199,7 +279,10 @@ STRICT_EXPORT double Socket_Send(double self, double socket, double bytes)
 	size_t sent = 0;
 	while (sent < count)
 	{
-		int written = (int)send((int)socket, (const char*)buffer + sent, (int)(count - sent), 0);
+		size_t left = count - sent < 1073741824 ? count - sent : 1073741824;
+		int written = (int)send(handle, (const char*)buffer + sent, (int)left, MSG_NOSIGNAL);
+		if (written < 0 && again(handle, 1))
+			continue;
 		if (written <= 0)
 		{
 			if (!isBytes)
@@ -213,11 +296,13 @@ STRICT_EXPORT double Socket_Send(double self, double socket, double bytes)
 	return 0;
 }
 
-/* The list of the last call is kept until the next one, the caller copies it right away. */
+/* Waits for all count bytes, an Error when the connection ends before. The list of the last call is kept until the next
+   one, the caller copies it right away. */
 STRICT_EXPORT double Socket_Receive(double self, double socket, double count)
 {
 	static _Thread_local strict_numbers* result;
-	if ((int)socket <= 0)
+	socket_handle handle = handle_of(socket);
+	if (handle == no_socket)
 		return strict_fail("InvalidSocket");
 	int wanted = (int)count;
 	if (wanted < 0)
@@ -233,7 +318,9 @@ STRICT_EXPORT double Socket_Receive(double self, double socket, double count)
 	int got = 0;
 	while (got < wanted)
 	{
-		int read = (int)recv((int)socket, (char*)buffer + got, wanted - got, 0);
+		int read = (int)recv(handle, (char*)buffer + got, wanted - got, 0);
+		if (read < 0 && again(handle, 0))
+			continue;
 		if (read <= 0)
 		{
 			free(buffer);
@@ -258,16 +345,16 @@ STRICT_EXPORT double Socket_Receive(double self, double socket, double count)
 
 STRICT_EXPORT double Socket_Pending(double self, double socket)
 {
-	if ((int)socket <= 0)
+	if (handle_of(socket) == no_socket)
 		return strict_fail("InvalidSocket");
 	int count = 0;
 #ifdef _WIN32
 	u_long value = 0;
-	if (ioctlsocket((SOCKET)socket, FIONREAD, &value) != 0)
+	if (ioctlsocket(handle_of(socket), FIONREAD, &value) != 0)
 		return strict_fail("PendingFailed");
 	count = (int)value;
 #else
-	if (ioctl((int)socket, FIONREAD, &count) != 0)
+	if (ioctl(handle_of(socket), FIONREAD, &count) != 0)
 		return strict_fail("PendingFailed");
 #endif
 	return (double)count;
@@ -275,25 +362,16 @@ STRICT_EXPORT double Socket_Pending(double self, double socket)
 
 STRICT_EXPORT double Socket_Close(double self, double socket)
 {
-	if ((int)socket > 0)
-		close_socket((int)socket);
+	if (handle_of(socket) != no_socket)
+		close_socket(handle_of(socket));
 	return 0;
 }
 
-static int would_block(void)
-{
-#ifdef _WIN32
-	return WSAGetLastError() == WSAEWOULDBLOCK;
-#else
-	return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS;
-#endif
-}
-
-static int set_nonblocking(int handle, int enabled)
+static int set_nonblocking(socket_handle handle, int enabled)
 {
 #ifdef _WIN32
 	u_long mode = enabled ? 1 : 0;
-	return ioctlsocket((SOCKET)handle, FIONBIO, &mode) == 0;
+	return ioctlsocket(handle, FIONBIO, &mode) == 0;
 #else
 	int flags = fcntl(handle, F_GETFL, 0);
 	if (flags < 0)
@@ -307,7 +385,7 @@ static int set_nonblocking(int handle, int enabled)
 }
 
 /* Windows tries a refused port of this computer again for 2 s, the other systems fail at once. */
-static void refuse_at_once(int handle, const struct sockaddr* address)
+static void refuse_at_once(socket_handle handle, const struct sockaddr* address)
 {
 #ifdef _WIN32
 	if (ntohl(((const struct sockaddr_in*)address)->sin_addr.s_addr) >> 24 != 127)
@@ -334,10 +412,10 @@ STRICT_EXPORT double Socket_Try(double self, double host, double port, double se
 	hints.ai_socktype = SOCK_STREAM;
 	if (getaddrinfo(strict_text(host), service, &hints, &list) != 0 || list == 0)
 		return strict_fail("HostNotFound");
-	int handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
-	if (handle == invalid() || !set_nonblocking(handle, 1))
+	socket_handle handle = open_socket(list->ai_family, list->ai_socktype, list->ai_protocol);
+	if (handle == no_socket || !set_nonblocking(handle, 1))
 	{
-		if (handle != invalid())
+		if (handle != no_socket)
 			close_socket(handle);
 		freeaddrinfo(list);
 		return strict_fail("SocketFailed");
@@ -353,12 +431,7 @@ STRICT_EXPORT double Socket_Try(double self, double host, double port, double se
 	freeaddrinfo(list);
 	if (!connected)
 	{
-		fd_set writable, failed;
-		FD_ZERO(&writable);
-		FD_SET(handle, &writable);
-		failed = writable;
-		struct timeval limit = {(long)seconds, (long)((seconds - (long)seconds) * 1000000)};
-		if (select(handle + 1, 0, &writable, &failed, &limit) <= 0)
+		if (!ready(handle, 1, seconds))
 		{
 			close_socket(handle);
 			return strict_fail("ConnectionFailed");
@@ -384,8 +457,8 @@ STRICT_EXPORT double Socket_Beacon(double self, double port)
 		return strict_fail("InvalidPort");
 	if (!ensure_started())
 		return strict_fail("SocketStartupFailed");
-	int handle = open_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-	if (handle == invalid())
+	socket_handle handle = open_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	if (handle == no_socket)
 		return strict_fail("SocketFailed");
 	int reuse = 1;
 	int broadcast = 1;
@@ -404,9 +477,9 @@ STRICT_EXPORT double Socket_Beacon(double self, double port)
 	return (double)handle;
 }
 
-static double told(int beacon, struct sockaddr_in* address, double bytes)
+static double told(socket_handle beacon, struct sockaddr_in* address, double bytes)
 {
-	if (beacon <= 0)
+	if (beacon == no_socket)
 		return strict_fail("InvalidSocket");
 	size_t count = (size_t)strict_count(bytes);
 	unsigned char* buffer = count == 0 ? 0 : (unsigned char*)malloc(count);
@@ -414,7 +487,8 @@ static double told(int beacon, struct sockaddr_in* address, double bytes)
 		return strict_fail("OutOfMemory");
 	for (size_t index = 0; index < count; index++)
 		buffer[index] = (unsigned char)(int)strict_number(bytes, index);
-	int sent = (int)sendto(beacon, (const char*)buffer, (int)count, 0, (struct sockaddr*)address, (socket_size)sizeof(*address));
+	int sent = (int)sendto(beacon, (const char*)buffer, (int)count, MSG_NOSIGNAL, (struct sockaddr*)address,
+		(socket_size)sizeof(*address));
 	free(buffer);
 	return sent < 0 ? strict_fail("SendFailed") : 0;
 }
@@ -429,7 +503,7 @@ STRICT_EXPORT double Socket_Tell(double self, double beacon, double host, double
 	address.sin_port = htons((unsigned short)(int)port);
 	if (inet_pton(AF_INET, strict_text(host), &address.sin_addr) != 1)
 		return strict_fail("HostNotFound");
-	return told((int)beacon, &address, bytes);
+	return told(handle_of(beacon), &address, bytes);
 }
 
 STRICT_EXPORT double Socket_Shout(double self, double beacon, double port, double bytes)
@@ -441,25 +515,32 @@ STRICT_EXPORT double Socket_Shout(double self, double beacon, double port, doubl
 	address.sin_family = AF_INET;
 	address.sin_port = htons((unsigned short)(int)port);
 	address.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-	return told((int)beacon, &address, bytes);
+	return told(handle_of(beacon), &address, bytes);
 }
 
-static char heard_text[4096];
-
-/* One datagram, or an empty text when nothing is waiting. "sender-ip\\tbody". */
+/* One datagram with all its bytes, or an empty text when nothing is waiting. "sender-ip\\tbody". The text of the last call
+   is kept for its thread until the next one, the caller copies it right away. */
 STRICT_EXPORT double Socket_Hear(double self, double beacon)
 {
-	if ((int)beacon <= 0)
+	static _Thread_local strict_sized_text* heard;
+	const size_t largest = 65536;
+	if (handle_of(beacon) == no_socket)
 		return strict_fail("InvalidSocket");
-	char buffer[2048];
+	if (heard == 0)
+		heard = (strict_sized_text*)malloc(sizeof(strict_sized_text) + INET_ADDRSTRLEN + 2 + largest);
+	if (heard == 0)
+		return strict_fail("OutOfMemory");
+	char* body = heard->data + INET_ADDRSTRLEN + 1;
 	struct sockaddr_in sender;
 	socket_size size = sizeof(sender);
-	int got = (int)recvfrom((int)beacon, buffer, (int)sizeof(buffer) - 1, 0, (struct sockaddr*)&sender, &size);
+	int got = (int)recvfrom(handle_of(beacon), body, (int)largest, 0, (struct sockaddr*)&sender, &size);
 	if (got < 0)
 		return would_block() ? strict_text_result("") : strict_fail("ReceiveFailed");
-	buffer[got] = 0;
-	char ip[64];
-	inet_ntop(AF_INET, &sender.sin_addr, ip, sizeof(ip));
-	snprintf(heard_text, sizeof(heard_text), "%s\t%s", ip, buffer);
-	return strict_text_result(heard_text);
+	inet_ntop(AF_INET, &sender.sin_addr, heard->data, INET_ADDRSTRLEN);
+	size_t head = strlen(heard->data);
+	heard->data[head] = '\t';
+	memmove(heard->data + head + 1, body, (size_t)got);
+	heard->size = head + 1 + (size_t)got;
+	heard->data[heard->size] = 0;
+	return strict_sized_result(heard);
 }
