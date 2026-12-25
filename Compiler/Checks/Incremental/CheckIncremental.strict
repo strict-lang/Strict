@@ -136,7 +136,7 @@ constant Scenarios = (
 	Linked.ConstBody, Linked.ConstRange, Linked.ConstRefused, Linked.BodyNewCall, Linked.BodySigChange,
 	Linked.ConstChain, Linked.ConstDefault, Linked.ConstInline, Linked.ConstLoop,
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
-	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember
+	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -146,7 +146,7 @@ constant names = (
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
 	"ConstChain", "ConstDefault", "ConstInline", "ConstLoop", "Parted", "Interrupted",
-	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember"
+	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false

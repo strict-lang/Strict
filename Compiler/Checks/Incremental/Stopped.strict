@@ -31,6 +31,23 @@ constant Swapped = (
 	("3240", "=" + ToolVariable, "", wide, Stopped.Wide(0)),
 	("3241", wide, Stopped.Wide(5))
 )
+constant GrownTrait = (
+	(
+		"#0",
+		"Metric.strict", "Value Number\nWeight Number",
+		"Gauge.strict", Text.Combine((
+			"has Metric\nhas raw Number\nValue Number\n\tGauge(4).Value is 8\n\traw * 2",
+			"Weight Number\n\tGauge(4).Weight is 4\n\traw"
+		), "\n"),
+		main, Text.Combine((
+			"has logger\nconstant Four = 4\nRun\n\tmetric = Gauge(Four)",
+			"\tlogger.Log((metric.Value + metric.Weight) to Text)"
+		), "\n")
+	),
+	List(Text) + "12",
+	("!Gauge(4).Value is 8", "Metric.strict", "Value Number\nWeight Number\nExtra Number"),
+	List(Text) + "#2"
+)
 Wide(changed Numbers) Text
 	Stopped.Wide(5).EndsWith("\nAll Number\n\tG1 + G2 + G3 + G4 + G5 + G6 + G7 + G8")
 	Text.Combine(Methods(changed) + Groups + ("All Number\n\tG1 + G2 + G3 + G4 + G5 + G6 + G7 + G8"), "\n")

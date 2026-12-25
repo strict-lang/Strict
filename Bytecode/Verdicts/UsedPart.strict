@@ -9,6 +9,8 @@ constant operator = ("+(other Number) Number", "	number + other")
 constant respared = UsedFile.Summarize(SupplyLines.Slice(0, 7) + "	number * 2" + operator)
 constant named = Dictionary(("Spare", true))
 constant none = Dictionary(Text, Boolean)
+constant traits = ("1", "3")
+constant metric = UsedFile.Summarize(("Value Number", "Weight Number"))
 Starts Numbers
 	Supply.Starts is (2, 7, 12, 17, 22, 27) and Supply.kept(7) is "Base"
 	for Range(0, ((kept.Length - UsedFile.Head) / SourceBlock.Size).Floor)
@@ -36,12 +38,14 @@ Digest(words Dictionary(Text, Boolean)) Text
 	Plain.Digest(none) is Plain.Digest(Dictionary(("Other", true)))
 	Plain.Digest(named) is not Plain.Digest(none) and Supply.Digest(none) is not Plain.Digest(none)
 	Plain.Digest(named) is UsedPart(Plain, kept = respared).Digest(named)
+	UsedPart("Metric", metric).Digest(none) is not UsedPart("Metric", UsedFile.Summarize("Value Number")).Digest(none)
 	mutable counts = Dictionary(Text, Number)
 	mutable parts = List(Mutable(Text)) + kept.First
+	isTrait = kept.First is in traits
 	for Starts
 		name = kept(value)
 		kind = kept(value + 1)
-		if name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Operator) or name is in words
+		if isTrait or name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Operator) or name is in words
 			counts(name) = (name is in counts then counts(name) else 0) + 1
 			isWhole = name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Constant)
 			parts.Add(name + counts(name) + "\n" + kept(value + (isWhole then 3 else 2)))
