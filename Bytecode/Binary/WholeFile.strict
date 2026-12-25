@@ -11,6 +11,7 @@ constant held = "obj/output/Whole/held"
 constant ContentMark = "\n// content "
 constant Since = "STRICT_FRESH"
 constant SealSize = 7
+constant ClockStep = 0.02
 constant byteValues = 256
 Write(bytes Bytes) slow
 	Directory.Create("obj/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
@@ -39,6 +40,13 @@ Seal(text Text) slow
 	File(Sample.path).Write(File(Sample.path).ReadText.Replace("c", "e")) is not Error and Sample.SealedText is ""
 	Sample.Seal("ab\ncd") is not Error and File(Sample.path).Write("cd") is not Error and Sample.SealedText is ""
 	Write(text + "\n" + Sum(text.Bytes))
+Begin slow
+	Process.ChangeVariable(Since, "1") is not Error and WholeFile("").Begin is not Error
+	Process.Variable(Since).Length > 1 and Sample.Write("ab".Bytes) is not Error and Sample.IsFresh
+	Process.ChangeVariable(Since, "") is not Error
+	if Process.Variable(Since) is "1"
+		Process.ChangeVariable("STRICT_SERVER", "0")
+		Process.ChangeVariable(Since, "" + (Time.Now - ClockStep))
 IsFresh Boolean slow
 	Sample.Write("ab".Bytes) is not Error and Sample.IsFresh
 	WholeFile("obj/output/Whole/Missing").IsFresh is false

@@ -16,7 +16,7 @@ constant Programs = (
 	"Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory",
 	"Compiler/Checks/Outside/CheckPulled", "Compiler/Checks/Outside/CheckLateTests",
 	"Compiler/Checks/Outside/CheckLinuxSpeed",
-	"Compiler/Checks/Incremental/CheckStored",
+	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckSameProgram",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
 	"Compiler/Checks/Incremental/CheckIncremental"
 )
@@ -98,7 +98,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 32 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	Missing.Commands.Length is 33 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
 	for Programs
 		Command(value)
 Cores(executed Number, processors Text) Number
@@ -110,7 +110,7 @@ Command(program Text) Text
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
 	"/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 32 run): a b"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 33 run): a b"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
