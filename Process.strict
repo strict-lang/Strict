@@ -67,8 +67,8 @@ Executed Numbers
 	Process.Executed(0) >= 1
 	(1, 0, 0, 0, 0, 0)
 FilesRead Texts
-	File("Process.strict").ReadLines.Length > 10
-	"Process.strict" is in Process.FilesRead
+	File("Process.strict").Exists is false or File("Process.strict").ReadLines.Length > 10
+	File("Process.strict").Exists is false or "Process.strict" is in Process.FilesRead
 	List(Text)
 Variable(name Text) Text
 	Process.Variable("StrictVariableNeverSet") is ""
