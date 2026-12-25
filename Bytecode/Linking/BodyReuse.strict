@@ -20,20 +20,7 @@ ForMain(source Text) LinkRound slow
 	round
 Affected Texts slow
 	Sample.Affected.Length is 0
-	mutable changed = Dictionary(Text, Boolean)
-	for edited
-		if ConstantsOf(value) is not ""
-			changed(ResolveCheck.TypeName(value)) = true
-	changed.Length is 0 then edited else SpreadEdited(changed)
-SpreadEdited(changed Dictionary(Text, Boolean)) Texts slow
-	Sample.SpreadEdited(Dictionary(Text, Boolean)).Length is 0
-	sources = linker.Sourced.sources
-	stale = ChangedTypes.Of(sources).Find(changed, Dictionary(Text, TypeEntry))
-	mutable result = List(Mutable(Text)) + edited
-	for sources
-		if ResolveCheck.TypeName(value) is in stale and value is not in result
-			result.Add(value)
-	result
+	edited
 Linked LinkRound slow
 	Sample.Linked.entries.Length is 0
 	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false
@@ -49,15 +36,21 @@ Update(prepared Linker) List(TypeEntry) slow
 	mutable result = List(Mutable(TypeEntry)) + MergedMain(entries.First, priorMain)
 	for signatures
 		prior = entries(index + 1)
-		path = prepared.SourcePath(Signature(value).Type)
-		isUnchanged = edited.Length > 0 and path is not in edited
-		next = value is in refreshed.Known then refreshed.Known(value) else (
-			isUnchanged then prior else Compile(refreshed, value, prior.Name)
-		)
+		next = NextEntry(refreshed, value, prior)
 		if Fits(prior, next) is false
 			return List(TypeEntry)
 		result.Add(next)
 	result
+NextEntry(refreshed Linker, signature Text, prior TypeEntry) TypeEntry slow
+	constant knowing = BodyReuse(Linker.Knowing, Linker.Go, List(Text))
+	knowing.NextEntry(Linker.Knowing, "Strict/Bytecode/HelloLogger:", Linker.Go).Name is "HelloLogger"
+	path = refreshed.SourcePath(Signature(signature).Type)
+	if edited.Length > 0 and path is not in edited
+		return prior
+	compiled = signature is in refreshed.Known then refreshed.Known(signature) else Compile(
+		refreshed, signature, prior.Name
+	)
+	MethodAlignment(prior, compiled).Align
 Refresh(prepared Linker) Linker slow
 	Sample.Refresh(Linker.Sample).Known.Length is 0
 	mutable known = Dictionary(Text, TypeEntry)
@@ -104,9 +97,7 @@ Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Counted) is false
 	if prior.Name is not next.Name or prior.members is not next.members
 		return false
-	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods) or HasSameDefaults(
-		prior.methods, next.methods
-	) is false
+	if MethodAlignment(prior, next).Fits is false
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
 HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
@@ -143,17 +134,3 @@ RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictio
 		key = ConstantKey + value
 		next(key) = key is in prior and value is not in paths then prior(key) else ConstantsOf(value)
 	next
-HasSameDefaults(prior List(MethodEntry), next List(MethodEntry)) Boolean
-	Sample.HasSameDefaults(Linker.Go.methods, Linker.Go.methods)
-	for prior
-		if value.parameters is not next(index).parameters
-			return false
-	true
-MethodSignatures(methods List(MethodEntry)) Texts
-	Sample.MethodSignatures(Linker.Go.methods) is ("Run()->None")
-	for methods
-		value.Name + "(" + Text.Combine(Parameters(value.parameters), ",") + ")->" + value.declaredType
-Parameters(members List(MemberEntry)) Texts
-	Sample.Parameters(List(MemberEntry) + MemberEntry.SevenMember) is ("a:b")
-	for members
-		value.Name + ":" + value.typeName

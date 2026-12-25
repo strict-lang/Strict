@@ -1,0 +1,114 @@
+has prior TypeEntry
+has next TypeEntry
+constant ChangedPrefix = "changed_"
+constant ChangedInstanceName = "changed_instance"
+constant SampleName = "Sample"
+constant NoType = "None"
+constant Mutating = MethodEntry(
+	"Tick",
+	List(MemberEntry),
+	NoType,
+	List(InstructionEntry) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, ChangedInstanceName)
+)
+constant SamplePair = (
+	TypeEntry(SampleName, List(MemberEntry), List(MethodEntry) + Mutating),
+	TypeEntry(SampleName, List(MemberEntry), List(MethodEntry) + MethodEntry.HelloRun)
+)
+constant Sample = MethodAlignment(SamplePair.First, SamplePair.First)
+Align TypeEntry
+	Sample.Align is SamplePair.First
+	if prior.Name is not next.Name or prior.methods.Length is not next.methods.Length
+		return next
+	TypeEntry(next, methods = Reorder(prior.methods, next.methods))
+Fits Boolean
+	Sample.Fits
+	MethodAlignment(
+		SamplePair.First, TypeEntry(SampleName, List(MemberEntry), List(MethodEntry) + MethodEntry.Indexing)
+	).Fits is false
+	MethodAlignment(SamplePair.First, TypeEntry(SamplePair.Last, methods = List(MethodEntry) + Mutating)).Fits
+	MethodAlignment(
+		SamplePair.First, TypeEntry(SamplePair.First, methods = List(MethodEntry) + MethodEntry.HelloRun)
+	).Fits is false
+	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods)
+		return false
+	HasSameDefaults and HasSameMutations
+Reorder(first List(MethodEntry), second List(MethodEntry)) List(MethodEntry)
+	Sample.Reorder((MethodEntry.Indexing, MethodEntry.Logged), (MethodEntry.Logged, MethodEntry.Indexing)) is (
+		MethodEntry.Indexing, MethodEntry.Logged
+	)
+	Sample.Reorder((MethodEntry.GoRun, MethodEntry.GoRun), (MethodEntry.GoRun, MethodEntry.GoRun)).Length is 0
+	Sample.Reorder(List(MethodEntry) + MethodEntry.Indexing, List(MethodEntry)).Length is 0
+	if first.Length is not second.Length
+		return List(MethodEntry)
+	priorKeys = MethodSignatures(first)
+	nextKeys = MethodSignatures(second)
+	if priorKeys.Unique.Length is not priorKeys.Length or nextKeys.Unique.Length is not nextKeys.Length
+		return List(MethodEntry)
+	priorKeys is nextKeys then second else MapByKey(second, priorKeys, nextKeys)
+MapByKey(second List(MethodEntry), priorKeys Texts, nextKeys Texts) List(MethodEntry)
+	Sample.MapByKey(
+		List(MethodEntry) + MethodEntry.HelloRun, List(Text) + "Run()->None", List(Text) + "Run()->None"
+	).Length is 1
+	mutable byKey = Dictionary(Text, MethodEntry)
+	for second
+		byKey(nextKeys(index)) = value
+	mutable reordered = List(Mutable(MethodEntry))
+	for priorKeys
+		if value is not in byKey
+			return List(MethodEntry)
+		reordered.Add(byKey(value))
+	reordered
+HasSameDefaults Boolean
+	Sample.HasSameDefaults
+	MethodAlignment(
+		TypeEntry(
+			SampleName,
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry("At", MemberEntry.SevenMember, NoType, List(InstructionEntry))
+		),
+		TypeEntry(
+			SampleName,
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry(
+				"At",
+				List(MemberEntry) + MemberEntry("a", "b", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false),
+				NoType,
+				List(InstructionEntry)
+			)
+		)
+	).HasSameDefaults is false
+	for prior.methods
+		if value.parameters is not next.methods(index).parameters
+			return false
+	true
+HasSameMutations Boolean
+	Sample.HasSameMutations
+	MethodAlignment(SamplePair.First, SamplePair.Last).HasSameMutations is false
+	for prior.methods
+		if FindChanges(value) is not FindChanges(next.methods(index))
+			return false
+	true
+FindChanges(method MethodEntry) Texts
+	Sample.FindChanges(Mutating) is (ChangedInstanceName)
+	Sample.FindChanges(MethodEntry.HelloRun).Length is 0
+	mutable names = List(Mutable(Text))
+	for method.instructions
+		isStored = value.kind is InstructionType.StoreRegisterToVariable
+		if isStored and IsChange(value.texts(0)) and value.texts(0) is not in names
+			names.Add(value.texts(0))
+	names
+IsChange(name Text) Boolean
+	Sample.IsChange(ChangedInstanceName) and Sample.IsChange("changed_0")
+	Sample.IsChange("changed_X") is false
+	isIndexed = name.Length > ChangedPrefix.Length and name.StartsWith(ChangedPrefix) and (
+		name.LastIndexOf("_") is ChangedPrefix.Length - 1
+	)
+	name is ChangedInstanceName or (isIndexed then Tokenizer.IsDigit(name(ChangedPrefix.Length)) else false)
+MethodSignatures(methods List(MethodEntry)) Texts
+	Sample.MethodSignatures(List(MethodEntry) + MethodEntry.HelloRun) is ("Run()->None")
+	for methods
+		value.Name + "(" + Text.Combine(Parameters(value.parameters), ",") + ")->" + value.declaredType
+Parameters(members List(MemberEntry)) Texts
+	Sample.Parameters(List(MemberEntry) + MemberEntry.SevenMember) is ("a:b")
+	for members
+		value.Name + ":" + value.typeName
