@@ -1,4 +1,5 @@
 has bytes Numbers
+has maximum = 67108864
 constant storedSample = Inflate((1, 2, 0, 253, 255, 104, 105))
 constant fixedSample = Inflate((75, 76, 74, 78, 4, 35, 0))
 constant dynamicSample = Inflate((21, 136, 193, 13, 0, 48, 16, 130, 102, 5, 189, 253, 87, 168, 125, 16, 2, 234, 21, 188, 81, 35, 21, 126, 64, 50, 119, 43, 251, 15))
@@ -10,39 +11,62 @@ constant DistanceBits = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8
 constant Order = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)
 constant Powers = (1, 2, 4, 8, 16, 32, 64, 128)
 constant NineBitLiterals = 144
+constant storedLimit = 65535
+constant invalidDeflate = "InvalidDeflate"
 constant fixedLiteralCodes = Huffman.From(storedSample.FixedLengths)
 constant fixedDistanceCodes = Huffman.From(
 	(5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5)
 )
 Inflated Numbers
-	storedSample.Inflated is (104, 105)
-	fixedSample.Inflated is (97, 98, 99, 97, 98, 99, 97, 98, 99)
-	dynamicSample.Inflated is dynamicText
+	storedSample.Inflated is (104, 105) and Inflate(storedSample.bytes, 2).Inflated is (104, 105)
+	fixedSample.Inflated is (97, 98, 99, 97, 98, 99, 97, 98, 99) and dynamicSample.Inflated is dynamicText
 	Inflate((0, 1, 0, 254, 255, 104, 1, 1, 0, 254, 255, 105)).Inflated is (104, 105)
+	Inflate(storedSample.bytes, 1).Inflated is Error and Inflate(fixedSample.bytes, 8).Inflated is Error
+	Inflate(List(Number)).Inflated is Error and Inflate((0, 0, 0, 255, 255)).Inflated is Error
+	Inflate((1, 2, 0, 0, 0, 104, 105)).Inflated is Error and Inflate((1, 2, 0, 253, 255, 104)).Inflated is Error
+	Inflate((75, 4, 66, 0)).Inflated is Error and Inflate((5, 0, 0, 128, 0, 0)).Inflated is Error
+	Inflate((23, 136, 193, 13, 0)).Inflated is Error and Inflate((3, 198, 199, 0)).Inflated is Error
+	Inflate((1, 0, 0, 255, 255), 0).Inflated.Length is 0
+	Inflate((1, 0, 0, 255, 255), Number.NotFound).Inflated is Error(invalidDeflate)
 	mutable state = Inflation(List(Number), 0)
 	for bytes.Length
 		isLast = Bit(state.position) is 1
 		state = Block(Inflation(state.output, state.position + 3), Bits(state.position + 1, 2))
 		if isLast
 			return state.output
-	state.output
+	Error(invalidDeflate)
 Block(state Inflation, kind Number) Inflation
 	storedSample.Block(Inflation(List(Number), 3), 0).output is (104, 105)
+	storedSample.Block(Inflation(List(Number), 3), 3) is Error
 	if kind is 0
 		return Store(state)
+	if kind is 3
+		return Error(invalidDeflate)
 	kind is 1 then DecodeBlock(state, fixedLiteralCodes, fixedDistanceCodes) else Dynamic(state)
 Store(state Inflation) Inflation
 	storedSample.Store(Inflation(List(Number), 3)).position is 56
 	storedSample.Store(Inflation((1, 2), 3)).output is (1, 2, 104, 105)
-	storedSample.Store(Inflation((1, 2), 3)).position is 56
+	Inflate((1, 0, 1, 255, 254) + storedSample.FixedLengths).Store(Inflation(List(Number), 3)).output.Length is 256
+	Inflate((1, 0, 0, 255, 255)).Store(Inflation(List(Number), 3)).position is 40
+	Inflate((1, 2, 0, 0, 0, 104, 105)).Store(Inflation(List(Number), 3)) is Error(invalidDeflate)
+	Inflate((1, 2, 0, 253, 255, 104)).Store(Inflation(List(Number), 3)) is Error(invalidDeflate)
+	Inflate(storedSample.bytes, 3).Store(Inflation((1, 2), 3)) is Error(invalidDeflate)
+	Inflate((1, 0, 0)).Store(Inflation(List(Number), 3)) is Error(invalidDeflate)
 	start = ((state.position + 7) / 8).Floor
+	if start + 4 > bytes.Length
+		return Error(invalidDeflate)
+	size = bytes(start) + bytes(start + 1) * Byte.Values
+	complement = bytes(start + 2) + bytes(start + 3) * Byte.Values
+	if size + complement is not storedLimit or start + 4 + size > bytes.Length or state.output.Length + size > maximum
+		return Error(invalidDeflate)
 	mutable output = state.output
-	for bytes(start) + bytes(start + 1) * Byte.Values
+	for size
 		output = output + bytes(start + 4 + index)
-	Inflation(output, (start + 4 + output.Length - state.output.Length) * 8)
+	Inflation(output, (start + 4 + size) * 8)
 DecodeBlock(state Inflation, literals Huffman, distances Huffman) Inflation
 	fixedSample.DecodeBlock(Inflation(List(Number), 3), fixedLiteralCodes, fixedDistanceCodes).output.Length is 9
 	fixedSample.DecodeBlock(Inflation(List(Number), 3), fixedLiteralCodes, fixedDistanceCodes).position is 54
+	Inflate(List(Number) + 0).DecodeBlock(Inflation(List(Number), 0), Huffman.Sample, fixedDistanceCodes) is Error
 	stream = value
 	mutable output = state.output
 	mutable position = state.position
@@ -53,24 +77,47 @@ DecodeBlock(state Inflation, literals Huffman, distances Huffman) Inflation
 			return Inflation(output, position)
 		output = Match(output, symbol.number, position, distances)
 		position = symbol.number < Symbol.FirstLength then position else After(symbol.number, position, distances)
-	Inflation(output, position)
+	Error(invalidDeflate)
 Match(output Numbers, symbol Number, position Number, distances Huffman) Numbers
 	Inflate((0, 73)).Match((1, 2, 3, 4, 5, 6, 7), 265, 8, fixedDistanceCodes).Sum is 82
-	Inflate((0, 73)).Match((1, 2), 97, 8, fixedDistanceCodes) is (1, 2, 97)
+	Inflate((0, 73), 3).Match((1, 2), 97, 8, fixedDistanceCodes) is (1, 2, 97)
+	Inflate((0, 73), 2).Match((1, 2), 97, 8, fixedDistanceCodes) is Error(invalidDeflate)
+	Inflate((0, 0)).Match((1, 2), 285, 8, fixedDistanceCodes).Length is 260
+	Inflate((0, 73)).Match((1, 2), 286, 8, fixedDistanceCodes) is Error(invalidDeflate)
+	Inflate((0, 73)).Match((1, 2), 287, 8, fixedDistanceCodes) is Error(invalidDeflate)
+	Inflate(0).Match((1, 2), 257, 0, Huffman(Huffman.Sample.counts, (30, 30, 30, 30)).Tabled) is Error(invalidDeflate)
+	Inflate(0).Match((1, 2), 257, 0, Huffman(Huffman.Sample.counts, (31, 31, 31, 31)).Tabled) is Error(invalidDeflate)
 	if symbol < Symbol.EndOfBlock
-		return output + symbol
-	length = LengthBases(symbol - Symbol.FirstLength) + Bits(position, LengthBits(symbol - Symbol.FirstLength))
-	afterLength = position + LengthBits(symbol - Symbol.FirstLength)
+		return output.Length < maximum then output + symbol else Error(invalidDeflate)
+	lengthIndex = symbol - Symbol.FirstLength
+	if lengthIndex >= LengthBases.Length
+		return Error(invalidDeflate)
+	length = LengthBases(lengthIndex) + Bits(position, LengthBits(lengthIndex))
+	afterLength = position + LengthBits(lengthIndex)
 	code = distances.Decode(value, afterLength)
+	if code.number >= DistanceBases.Length
+		return Error(invalidDeflate)
 	Copy(output, length, DistanceBases(code.number) + Bits(afterLength + code.bits, DistanceBits(code.number)))
 After(symbol Number, position Number, distances Huffman) Number
-	Inflate((0, 73)).After(265, 8, fixedDistanceCodes) is 15
+	Inflate((0, 73)).After(265, 8, fixedDistanceCodes) is 15 and Inflate((0, 0)).After(285, 8, fixedDistanceCodes) is 13
 	Inflate((0, 73)).After(269, 8, fixedDistanceCodes) is 18
-	afterLength = position + LengthBits(symbol - Symbol.FirstLength)
+	Inflate((0, 73)).After(286, 8, fixedDistanceCodes) is Error(invalidDeflate)
+	Inflate((0, 73)).After(287, 8, fixedDistanceCodes) is Error(invalidDeflate)
+	Inflate((0, 0, 0)).After(257, 8, Huffman(Huffman.Sample.counts, (29, 29, 29, 29)).Tabled) is 22
+	Inflate((0, 0, 0)).After(257, 8, Huffman(Huffman.Sample.counts, (30, 30, 30, 30)).Tabled) is Error(invalidDeflate)
+	lengthIndex = symbol - Symbol.FirstLength
+	if lengthIndex >= LengthBases.Length
+		return Error(invalidDeflate)
+	afterLength = position + LengthBits(lengthIndex)
 	code = distances.Decode(value, afterLength)
-	afterLength + code.bits + DistanceBits(code.number)
+	code.number < DistanceBases.Length then afterLength + code.bits + DistanceBits(code.number) else Error(invalidDeflate)
 Copy(output Numbers, length Number, distance Number) Numbers
-	storedSample.Copy((1, 2), 3, 2) is (1, 2, 1, 2, 1)
+	storedSample.Copy((1, 2), 3, 2) is (1, 2, 1, 2, 1) and storedSample.Copy((1, 2), 2, 1) is (1, 2, 2, 2)
+	Inflate(storedSample.bytes, 5).Copy((1, 2), 3, 2).Length is 5
+	Inflate(storedSample.bytes, 4).Copy((1, 2), 3, 2) is Error(invalidDeflate)
+	storedSample.Copy((1, 2), 3, 3) is Error(invalidDeflate) and storedSample.Copy((1, 2), 3, 0) is Error(invalidDeflate)
+	if distance < 1 or distance > output.Length or output.Length + length > maximum
+		return Error(invalidDeflate)
 	start = output.Length - distance
 	mutable result = output
 	for length
@@ -96,25 +143,30 @@ CodeLengths(position Number, count Number) Numbers
 		order < count then Bits(position + order * 3, 3) else 0
 Lengths(state Inflation, codes Huffman, count Number) Inflation
 	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 2).output is (1, 2)
-	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).output is (1, 2, 0, 1)
+	storedSample.Lengths(Inflation(List(Number), 0), Huffman.Sample, 2).output is (0, 1)
 	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).position is 3
-	storedSample.Lengths(Inflation((1, 2, 3), 0), Huffman.Sample, 2).output is (1, 2, 3)
+	Inflate(List(Number)).Lengths(Inflation((1, 2, 3), 0), Huffman.Sample, 2) is Error(invalidDeflate)
+	Inflate(0).Lengths(Inflation(List(Number), 0), Huffman(Huffman.Sample.counts, (17, 17, 17, 17)).Tabled, 1) is Error
+	stream = value
 	mutable current = state
 	for count
 		if current.output.Length >= count
-			return current
-		symbol = codes.Decode(Inflate(bytes), current.position)
+			return current.output.Length is count then current else Error(invalidDeflate)
+		symbol = codes.Decode(stream, current.position)
 		current = Repeat(Inflation(current.output, current.position + symbol.bits), symbol.number)
-	current
+	current.output.Length is count then current else Error(invalidDeflate)
 Repeat(state Inflation, symbol Number) Inflation
 	storedSample.Repeat(Inflation((1, 2), 0), 16).output is (1, 2, 2, 2, 2, 2)
 	storedSample.Repeat(Inflation((1, 2), 0), 16).position is 2
-	storedSample.Repeat(Inflation((1, 2), 8), 17).position is 11
+	storedSample.Repeat(Inflation(List(Number), 0), 16) is Error(invalidDeflate)
+	storedSample.Repeat(Inflation(List(Number), 8), 17).position is 11
 	storedSample.Repeat(Inflation((1, 2), 8), 18).position is 15
 	storedSample.Repeat(Inflation((1, 2), 8), 18).output is (1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 	constant LongZerosMinimum = 11
 	if symbol < Symbol.RepeatPrevious
 		return Inflation(state.output + symbol, state.position)
+	if symbol is Symbol.RepeatPrevious and state.output.Length is 0
+		return Error(invalidDeflate)
 	extra = symbol is Symbol.RepeatPrevious then 2 else symbol is Symbol.RepeatZeros then 3 else 7
 	times = Bits(state.position, extra) + (symbol is Symbol.RepeatLongZeros then LongZerosMinimum else 3)
 	previous = symbol is Symbol.RepeatPrevious then state.output.Last else 0
@@ -126,11 +178,13 @@ Fill(output Numbers, number Number, times Number) Numbers
 		result = result + number
 	result
 Bits(position Number, count Number) Number
-	storedSample.Bits(0, 3) is 1
-	storedSample.Bits(8, 2) is 2
-	Inflate((255, 255, 255)).Bits(7, 13) is 8191
-	Inflate(255).Bits(7, 1) is 1
+	storedSample.Bits(0, 3) is 1 and storedSample.Bits(8, 2) is 2
+	Inflate((255, 255, 255)).Bits(7, 13) is 8191 and Inflate(255).Bits(7, 1) is 1
 	Inflate(255).Bits(8, 0) is 0 and Inflate((0, 0, 255)).Bits(7, 13) is 7680
+	Inflate(255).Bits(6, 3) is Error(invalidDeflate) and Inflate(255).Bits(9, 0) is Error(invalidDeflate)
+	Inflate(255).Bits(Number.NotFound, 1) is Error(invalidDeflate)
+	if position < 0 or position + count > bytes.Length * 8
+		return Error(invalidDeflate)
 	if count is 0
 		return 0
 	at = (position / 8).Floor
@@ -138,19 +192,18 @@ Bits(position Number, count Number) Number
 	high = at + 2 < bytes.Length then bytes(at + 2) else 0
 	((bytes(at) + (middle + high * Byte.Values) * Byte.Values) / Powers(position % 8)).Floor % 2 ^ count
 Peek(position Number) Number
-	storedSample.Peek(0) is 1
-	storedSample.Peek(8) is 2
-	storedSample.Peek(3) is 64
-	storedSample.Peek(53) is 3
-	Inflate((255, 255)).Peek(0) is 511
-	Inflate((255, 255)).Peek(15) is 1
+	storedSample.Peek(0) is 1 and storedSample.Peek(8) is 2 and storedSample.Peek(3) is 64
+	storedSample.Peek(53) is 3 and Inflate((255, 255)).Peek(0) is 511 and Inflate((255, 255)).Peek(15) is 1
+	storedSample.Peek(56) is Error and storedSample.Peek(Number.NotFound) is Error
+	if position < 0
+		return Error(invalidDeflate)
 	at = (position / 8).Floor
 	high = at + 1 < bytes.Length then bytes(at + 1) else 0
 	((bytes(at) + high * Byte.Values) / Powers(position % 8)).Floor % 2 ^ Huffman.TableBits
 Bit(position Number) Number
-	storedSample.Bit(0) is 1
-	storedSample.Bit(1) is 0
-	(bytes((position / 8).Floor) and Powers(position % 8)) > 0 then 1 else 0
+	storedSample.Bit(0) is 1 and storedSample.Bit(1) is 0 and storedSample.Bit(55) is 0
+	storedSample.Bit(56) is Error and storedSample.Bit(Number.NotFound) is Error
+	position < 0 then Error(invalidDeflate) else (bytes((position / 8).Floor) and Powers(position % 8)) > 0 then 1 else 0
 FixedLengths Numbers
 	storedSample.FixedLengths.Count(7) is 24
 	storedSample.FixedLengths.Count(8) is 152

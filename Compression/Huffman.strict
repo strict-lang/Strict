@@ -5,10 +5,27 @@ constant Sample = Huffman.From((2, 1, 3, 3))
 constant Longest = Huffman((0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1), (5, 9)).Tabled
 constant codeLengthCount = 16
 constant TableBits = 9
+constant invalidHuffman = "InvalidHuffman"
 From(lengths Numbers) Huffman
 	Huffman.From((2, 1, 3, 3)).symbols is (1, 0, 2, 3)
 	Huffman.From((2, 2, 2, 2)).Decode(Inflate(3), 0) is Symbol(3, 2)
-	Huffman(Counts(lengths), Sort(lengths)).Tabled
+	Huffman.From((1, 1, 1)) is Error and Huffman.From(List(Number) + 16) is Error
+	counted = Counts(lengths)
+	IsValid(lengths, counted) then Huffman(counted, Sort(lengths)).Tabled else Error(invalidHuffman)
+IsValid(lengths Numbers, codeCounts Numbers) Boolean
+	Sample.IsValid((2, 1, 3, 3), Sample.Counts((2, 1, 3, 3)))
+	Sample.IsValid(List(Number) + 0, Sample.Counts(List(Number) + 0))
+	Sample.IsValid((1, 1, 1), Sample.Counts((1, 1, 1))) is false
+	Sample.IsValid(List(Number) + 16, Sample.Counts(List(Number) + 16)) is false
+	Sample.IsValid(List(Number) + Number.NotFound, Sample.Counts(List(Number) + Number.NotFound)) is false
+	if codeCounts.Sum is not lengths.Length - lengths.Count(0)
+		return false
+	mutable available = 1
+	for Range(1, codeCounts.Length)
+		available = available * 2 - codeCounts(value)
+		if available < 0
+			return false
+	true
 Entry(bits Number) Symbol
 	Sample.Entry(0) is Symbol(1, 1)
 	Sample.Entry(511) is Symbol(3, 3)
@@ -48,12 +65,20 @@ Decode(stream Inflate, position Number) Symbol
 	Sample.Decode(Inflate(List(Number) + 6), 1) is Symbol(2, 3)
 	Longest.Decode(Inflate((1, 0)), 0) is Symbol(9, 16)
 	Sample.Decode(Inflate((1, 7)), 0) is Symbol(0, 2) and Sample.Decode(Inflate((1, 7)), 8) is Symbol(3, 3)
+	Huffman.From((2, 2, 2, 2)).Decode(Inflate(3), 6) is Symbol(0, 2)
+	Huffman(List(Number) + 0, List(Number), List(Symbol) + Symbol(7, 1)).Decode(Inflate(0), 0) is Symbol(7, 1)
+	Sample.Decode(Inflate(List(Number) + 128), 7) is Error
+	Huffman.From(List(Number) + 0).Decode(Inflate(0), 0) is Error
 	entry = table(stream.Peek(position))
-	entry.bits > 0 then entry else Walk(stream, position)
+	if entry.bits is 0
+		return Walk(stream, position)
+	position + entry.bits <= stream.bytes.Length * 8 then entry else Error(invalidHuffman)
 Walk(stream Inflate, position Number) Symbol
 	Longest.Walk(Inflate((1, 0)), 0) is Symbol(9, 16)
 	Sample.Walk(Inflate((1, 7)), 0) is Symbol(0, 2) and Sample.Walk(Inflate((1, 7)), 8) is Symbol(3, 3)
 	Huffman.From((2, 2, 2, 2)).Walk(Inflate(3), 0) is Symbol(3, 2)
+	Longest.Walk(Inflate(List(Number) + 1), 0) is Error
+	Huffman.From((0, 1)).Walk(Inflate(List(Number) + 1), 0) is Error
 	mutable relative = 0
 	mutable offset = 0
 	for Range(1, counts.Length)
@@ -61,4 +86,4 @@ Walk(stream Inflate, position Number) Symbol
 		offset = offset + counts(value - 1)
 		if relative < counts(value)
 			return Symbol(symbols(offset + relative), value)
-	Symbol(-1, 0)
+	Error(invalidHuffman)
