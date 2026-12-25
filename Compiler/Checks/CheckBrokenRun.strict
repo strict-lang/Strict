@@ -35,6 +35,27 @@ constant Leaving = (
 	"\tlogger.Log(total)"
 )
 constant LeavingExpected = "Broken\n\tat Leaving.Run in Leaving.strict:line 6"
+constant PassingName = "Passing"
+constant Passing = (
+	"has logger",
+	"Inner(count Number) Number",
+	"\tif count > 3",
+	"\t\treturn Error(\"Broken\")",
+	"\tcount",
+	"Middle(count Number) Number",
+	"\tif count > 30",
+	"\t\treturn 0",
+	"\tInner(count + 1) + 1",
+	"Outer(count Number) Number",
+	"\tif count > 30",
+	"\t\treturn 0",
+	"\tMiddle(count + 1) + 1",
+	"Run",
+	"\tlogger.Log(Outer(3))"
+)
+constant PassingInner = "Broken\n\tat Passing.Inner(count 5) in Passing.strict:line 4"
+constant PassingMiddle = "\n\tat Passing.Middle(count 4) in Passing.strict:line 9"
+constant PassingExpected = PassingInner + PassingMiddle + "\n\tat Passing.Outer(count 3) in Passing.strict:line 13"
 constant MakingName = "Making"
 constant Refusing = (
 	"has number",
@@ -54,14 +75,22 @@ constant Choosing = (
 	"\t\ttext = \"few\" + count"
 )
 constant Fixing = ("has number", "has total = 0", "from(name Text)", "\tnumber = 5", "\ttotal = 7")
+constant Doubling = (
+	"has code Number",
+	"from(entry Number)",
+	"\tcode = entry * 2",
+	"from(text Text)",
+	"\tcode = text.Length"
+)
 constant Making = (
 	"has logger",
 	"Run",
+	"\tlogger.Log(Doubling(\"hello\").code + Doubling(7).code)",
 	"\tlogger.Log(Choosing(2).text + Choosing(5).text + Fixing(\"a\").number + Fixing(\"a\").total)",
 	"\tlogger.Log(\"\" + Refusing(2).total + (Refusing(5) is Error))",
 	"\tlogger.Log(Refusing(5).total)"
 )
-constant MakingExpected = "few2many57\n7true\nError: Refused\n\tat Refusing.from"
+constant MakingExpected = "19\nfew2many57\n7true\nError: Refused\n\tat Refusing.from"
 constant sourceEnding = ".strict"
 constant RunCommand = "run \""
 constant TestCommand = "test \""
@@ -85,7 +114,8 @@ Run Number
 	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
 	same = CheckSame(folder, CapturedName, CapturedExpected)
 	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
-	found = refused + same + failed + CheckSame(folder, MakingName, MakingExpected) + CheckRestarted(folder)
+	passed = CheckSame(folder, PassingName, PassingExpected)
+	found = refused + same + failed + passed + CheckSame(folder, MakingName, MakingExpected) + CheckRestarted(folder)
 	shown = CheckLonger(folder, "unit") + CheckLonger(folder, "native")
 	Directory.Delete(folder)
 	if found + shown is not ""
@@ -109,6 +139,8 @@ PrepareEnding(folder Text) slow
 	File(folder + "/Refusing.strict").Write(Refusing)
 	File(folder + "/Choosing.strict").Write(Choosing)
 	File(folder + "/Fixing.strict").Write(Fixing)
+	File(folder + "/" + PassingName + sourceEnding).Write(Passing)
+	File(folder + "/Doubling.strict").Write(Doubling)
 	File(folder + "/" + MakingName + sourceEnding).Write(Making)
 Try(path Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)

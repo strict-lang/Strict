@@ -1,4 +1,11 @@
 has values ValueCodegen
+constant making = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(Overloads.Defaulted.types, List(Scope) + KnownTypes.NoMembers),
+		KnownTypes.NoMembers,
+		CallTarget(Overloads.Defaulted.types, CallTarget.Greeter, "Strict/C", List(Text))
+	)
+)
 constant Plain = ConversionCodegen(ValueCodegen.Plain)
 constant ColorTypes = TypeInference.Colors.types
 constant Colored = ConversionCodegen(ValueCodegen(TypeInference(ColorTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
@@ -68,6 +75,7 @@ constant typeText = "Type"
 constant hashCode = "HashCode"
 constant dictionary = "Dictionary("
 ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
+	making.ArgumentTypes(Node(NodeKind.Call, "D", ValueCodegen.One), "D", CodeBlock.Empty) is ("Number")
 	Plain.ArgumentTypes(Node(NodeKind.Call, "Greet", ValueCodegen.One), "Greeter", CodeBlock.Empty) is ("Unknown")
 	Plain.Retype(Node(NodeKind.Binary, "+", Typing.children), CodeBlock.Empty).text is "+"
 	Plain.Retype(Node(NodeKind.Call, "to", Typing.children), CodeBlock.Empty).Kind is NodeKind.Call
@@ -77,7 +85,9 @@ ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions.Length is 9
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions(0).texts(1) is "converted0"
 	kinded.Textual(Node("", "", (ValueCodegen.Hi, Node(NodeKind.Call, "Kind"))), Pixelated).Kind is NodeKind.Binary
-	isOverloaded = values.target.IsOverloaded(node.text, owner)
+	short = TypeEntry.ShortName(owner)
+	isMaking = node.Kind is NodeKind.Call and (node.text is short or short.StartsWith(node.text + "("))
+	isOverloaded = values.target.IsOverloaded(isMaking then Implicit.From else node.text, owner)
 	for Range(values.ArgumentStart(node), node.children.Length)
 		isOverloaded then values.TypeOf(node.children(value), block) else "Unknown"
 Assign(node Node, block CodeBlock) Node
