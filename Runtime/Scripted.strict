@@ -10,6 +10,7 @@ constant Filled = ("Run", "\tTwice", "Twice Number", "\tmutable two = 2", "\ttwo
 constant Given = ("value", "index", "outer", "arguments", "logger")
 constant declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
 constant NewLine = Character(1) to Text
+constant CodePlace = 2
 constant Tab = Character(2) to Text
 constant member = "member"
 constant hasText = "has "
@@ -32,12 +33,13 @@ Pack(arguments Texts) Texts
 	Scripted.Pack((runText, "-c", "a\n\tb")) is (runText, "-c", "a" + NewLine + Tab + "b")
 	Scripted.Pack(("-c", "a\n\tb")) is (runText, "-c", "a" + NewLine + Tab + "b")
 	Scripted.Pack(("test", "a\tb")) is ("test", "a\tb")
+	Scripted.Pack(("-c", "a\nb", "c\n\td")) is (runText, "-c", "a" + NewLine + "b", "c\n\td")
 	isShort = arguments.Length > 1 then arguments(0) is "-c" else false
 	expanded = isShort then List(Text) + runText + arguments else arguments
 	if IsCode(expanded) is false
 		return expanded
 	for expanded
-		value.Replace("\n", NewLine).Replace("\t", Tab)
+		index is CodePlace then value.Replace("\n", NewLine).Replace("\t", Tab) else value
 Lines Texts
 	Loop.Lines is ("for Range(17, 32)", "\tlogger.Log(value)")
 	Scripted("if true" + NewLine + Tab + "1\r").Lines is ("if true", "\t1")
