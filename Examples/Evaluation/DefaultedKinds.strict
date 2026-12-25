@@ -31,3 +31,18 @@ AddScaled(scaled = DefaultSource.Scale(2)) Number
 	DefaultedKinds(1).AddScaled is 7
 	DefaultedKinds(1).AddScaled((1, 2)) is 4
 	scaled.Sum + number
+CountParts(parts = "a,b".Split(",")) Number
+	DefaultedKinds(1).CountParts is 3
+	DefaultedKinds(1).CountParts(("x", "y", "z")) is 4
+	parts.Length + number
+AddTotal(total = (1, 2, 3).Sum) Number
+	DefaultedKinds(1).AddTotal is 7
+	DefaultedKinds(1).AddTotal(5) is 6
+	total + number
+AddLength(length = "abcd".Length) Number
+	DefaultedKinds(1).AddLength is 5
+	DefaultedKinds(1).AddLength + DefaultedKinds(1).CountParts is 8
+	length + number
+AddAll Number
+	DefaultedKinds(1).AddAll is 10
+	AddTotal + CountParts

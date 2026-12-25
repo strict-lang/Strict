@@ -46,8 +46,10 @@ ParameterTypes Texts
 Key(tokens Texts) Text
 	Adding.Key(("O", ".", "Get", "(", "1", ")")) is "O.Get(" and Adding.Key(("O", ".", "Limit")) is "O.Limit"
 	Adding.Key(("O", ".", "Get", "(", "1", ")", ".", "Length")) is "O.Get(1).Length"
-	isCall = tokens.Length > 4 and tokens(1) is "." and tokens(3) is "("
-	isWhole = isCall and Monotone.InX.Matching(tokens, 3) is tokens.Length - 1
+	Adding.Key(Tokenizer("\"a,b\".Split(\",\")").Tokens) is "\"a,b\".Split(\",\")"
+	isCall = tokens.Length > 4 and tokens(1) + tokens(3) is ".("
+	isNamed = isCall and Parser(tokens).Leaf(tokens(0)).Kind is NodeKind.Identifier
+	isWhole = isNamed and Monotone.InX.Matching(tokens, 3) is tokens.Length - 1
 	isWhole then tokens(0) + "." + tokens(2) + "(" else Text.Combine(tokens, "")
 ResolvedTypes(parameters Scope) Texts
 	Pair.ResolvedTypes(Scope(("A", "A types"), ("x,y", "Combat/A,Text"))) is ("Combat/A", "Text")

@@ -139,13 +139,15 @@ Follow(shapes List(TypeShape), parameters Scope, found Scope) Scope
 	for parameters.names
 		if value.EndsWith(" default") and parameters.types(index).IndexOf(".") > 0
 			tokens = Tokenizer(parameters.types(index)).Tokens
-			all = tokens.Length > 2 and tokens(1) is "." then Compute(shapes, tokens(0), tokens(2), all) else Call(tokens, all)
+			isMember = tokens.Length > 2 and tokens(1) is "." and inference.types.IsKnown(tokens(0))
+			all = isMember then Compute(shapes, tokens(0), tokens(2), all) else Call(tokens, all)
 	all
 Call(tokens Texts, found Scope) Scope
 	Chained.Call(Tokenizer("Box(3).Inner").Tokens, NoScope).types is ("Item")
 	Chained.Call(Tokenizer("Box(3).Missing").Tokens, NoScope) is NoScope
 	Chained.Call(Tokenizer("0.5").Tokens, NoScope) is NoScope
-	if tokens.Length < 4 or tokens(1) is not "("
+	Chained.Call(Tokenizer("(1, 2)").Tokens, NoScope) is NoScope
+	if "." is not in tokens
 		return found
 	key = Text.Combine(tokens, "")
 	type = found.TypeOf(key) is "" then Infer(Parser(tokens).Parse, "", NoScope) else ""
