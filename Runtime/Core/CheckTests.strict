@@ -25,6 +25,7 @@ constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
 constant PassedLine = "Test passed: LazyFixture.Check is \"seven\""
 constant zebraStrict = "/Zebra.strict"
 constant manualFixture = "manual fixture"
+constant goesOn = "Slow test, the build goes on: OverBudget.Delay is 1"
 constant number004 = "0.04"
 constant sharesStrict = "/Shares.strict"
 constant windows = "Windows"
@@ -69,7 +70,7 @@ CheckBudget(folder Text) slow
 	CheckFail(RunTests(TestCommand(overSource).Unit, Pooled), deadlineName, "OverBudgetVm")
 	if File(folder + "/obj/OverBudget.strictbinary").Exists
 		return Error("FailedUnitWasCached")
-	CheckPass(RunTests("build " + overSource, Pooled), "Slow test, the build goes on: OverBudget.Delay is 1", "OverBudgetBuild")
+	CheckPass(RunTests("build " + overSource, Pooled), goesOn, "OverBudgetBuild")
 	CheckFail(RunTests(TestCommand(overSource).UnitNative, Pooled), deadlineName, "OverBudgetNative")
 	CheckSharedBudget(folder)
 CheckSharedBudget(folder Text) slow

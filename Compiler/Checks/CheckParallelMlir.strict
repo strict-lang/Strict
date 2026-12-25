@@ -342,7 +342,7 @@ CardsTail Text
 ToolsPart Text
 	CheckParallelMlir.ToolsPart.Length > 0
 	mutable out = List(Text)
-	out = out + "llvm.func @test_claiming(i64)\nllvm.func @test_publishing(i64)\nllvm.func @test_retired(i64)\nllvm.func @test_walking()"
+	out = out + "llvm.func @test_claiming(i64)\nllvm.func @test_publishing(i64)\nllvm.func @test_retired(i64)"
 	out = out + "llvm.mlir.global internal constant @test_shell(\"cmd\\00\") : !llvm.array<4 x i8>"
 	out = out + "func.func @test_tools(%ln: ~p, %cn: i64) -> f64 {\n%z = ~a0.0 : f64\n%st = ~a0 : i64\n%o = ~a1 : i64"
 	out = out + "%to = arith.sitofp %cn : i64 to f64\n%ls = ~clist_new(%to, %to) : (f64, f64) -> f64\ncf.br ^nx(%st : i64)"
@@ -356,7 +356,7 @@ ToolsTail Text
 	mutable out = List(Text)
 	out = out + "%t = ~a30.0 : f64\n%sp = ~ctext_from(%sh) : (~p) -> f64"
 	out = out + "%rs = ~cprocess_runtools(%z, %sp, %ls, %t, %z) : (f64, f64, f64, f64, f64) -> f64"
-	out = out + "return %rs : f64\n}"
+	out = out + "return %rs : f64\n}\nllvm.func @test_walking()"
 	out = out + "func.func @test_parallel(%bd: ~p, %cx: ~p, %cn: i64) -> f64 {"
 	out = out + "%cb = builtin.unrealized_conversion_cast %bd : ~p to (~p, i64, i64) -> f64"
 	out = out + "%rs = ~cparallel(%cb, %cx, %cn) : ((~p, i64, i64) -> f64, ~p, i64) -> f64\nreturn %rs : f64\n}"
