@@ -4,12 +4,16 @@ constant uncached = "}"
 constant Sample = ObjectIndex("{ \"bones\": [1, 2], \"loop\": true, \"escaped\\nkey\": \"ok\" }")
 constant Padding = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "\"pad\": \"0123456789abcdef0123456789abcdef0123456789abcdef\", ")
 constant Large = ObjectIndex("{\"first\": 11, \"nested\": {\"last\": 99}, " + Padding + "\"last\": 42}")
+constant Cached = ObjectIndex("{\"\\u12\": 1, " + Padding + "\"a\": 2}")
 Get(key Text) Json
 	Sample.Get("loop") to Text is "true"
-	Sample.Get("escaped\nkey") to Text is "ok"
-	Sample.Get("missing") to Text is ""
+	Sample.Get("escaped\nkey") to Text is "ok" and Sample.Get("missing") to Text is ""
 	Large.Get("first") to Number is 11 and Large.Get("last") to Number is 42
 	Large.Get("nested").get("last") to Number is 99 and Large.Get("missing") to Text is ""
+	Cached.Remember(Sample.Entries, "loop") to Text is "true" and Cached.Get("loop") to Text is "true"
+	ObjectIndex("{\"a\": 1, \"\\u12\": 2}").Get("a") to Number is 1
+	ObjectIndex("{\"a\": 1, " + Padding + "\"b\": 2}").Get("b") to Number is 2
+	ObjectIndex("{\"a\": 1, " + Padding + "\"\\u12\": 2}").Get("a") is Error
 	if text.Length < indexedLength
 		return Find(key)
 	hit = Recall(key)
@@ -17,45 +21,56 @@ Get(key Text) Json
 Find(key Text) Json
 	ObjectIndex("{\"\\u0061\": 7}").Find("a") to Number is 7
 	ObjectIndex("{\"a\\bb\": 5, \"a\\\\b\": 9}").Find("a\\b") to Number is 9
+	ObjectIndex("{\"a\": 1, a}").Find("a") to Number is 1 and ObjectIndex("{\"a\"}").Find("a") to Text is ""
+	ObjectIndex("").Find("a") to Text is "" and ObjectIndex("[\"a\": 1]").Find("a") to Text is ""
+	ObjectIndex("{\"a\":").Find("a") to Text is ""
 	json = Json(text)
 	open = json.Skip(0)
-	mutable at = text.StartsWith("{", open) then json.Skip(open + 1) else text.Length
-	for as long as IsEntry(at)
+	if open >= text.Length or text.characters(open).number is not Json.OpenBrace
+		return Json("")
+	FindMember(json, json.Skip(open + 1), key)
+FindMember(json Json, first Number, key Text) Json
+	Sample.FindMember(Json(Sample.text), 2, "loop") to Text is "true"
+	Sample.FindMember(Json(Sample.text), 2, "missing") to Text is ""
+	ObjectIndex("{\"a\":").FindMember(Json("{\"a\":"), 1, "a") to Text is ""
+	chars = text.characters
+	mutable at = first
+	for as long as at < text.Length and chars(at).number is not Json.CloseBrace
 		start = json.MemberValue(at)
-		finish = json.ValueEnd(start)
+		if start < 0 or start >= text.Length
+			return Json("")
+		finish = json.ValueEnd(start).Minimum(text.Length)
 		if Matches(json, at, key)
-			return json.Slice(start, finish)
-		after = json.Skip(finish)
-		at = text.StartsWith(",", after) then json.Skip(after + 1) else after
+			return Json(text.Substring(start, finish - start))
+		at = json.NextAfter(finish)
 	Json("")
-IsEntry(at Number) Boolean
-	Sample.IsEntry(2) and Sample.IsEntry(Sample.text.Length) is false
-	at < text.Length and text(at).number is not Json.CloseBrace and text(at).number is not Json.CloseBracket
 Matches(json Json, at Number, key Text) Boolean
-	Sample.Matches(Json(Sample.text), 2, "bones")
-	Sample.Matches(Json(Sample.text), 2, "bo") is false
-	end = json.StringEnd(at)
-	rawLength = end - at - 2
-	if rawLength is key.Length and "\\" is not in key
-		return text.StartsWith(key, at + 1)
-	slash = rawLength > key.Length then text.IndexOf("\\", at + 1) else -1
-	slash >= 0 and slash < end - 1 and json.Unquote(at) is key
+	Sample.Matches(Json(Sample.text), 2, "bones") and Sample.Matches(Json(Sample.text), 2, "bo") is false
+	ObjectIndex("{\"a\\nb\": 1}").Matches(Json("{\"a\\nb\": 1}"), 1, "a\nb")
+	ObjectIndex("{\"a\\b\": 1}").Matches(Json("{\"a\\b\": 1}"), 1, "a\\b") is false
+	json.Unquote(at, json.StringEnd(at)) is key
 Entries Dictionary(Text, Text)
-	Sample.Entries("loop") is "true"
-	Sample.Entries("escaped\nkey") is "\"ok\""
+	Sample.Entries("loop") is "true" and Sample.Entries("escaped\nkey") is "\"ok\""
+	ObjectIndex("{\"a\": 1, \"a\": 2}").Entries("a") is "1"
+	ObjectIndex("{\"\\u12\": 1}").Entries is Error and ObjectIndex("[1]").Entries.Length is 0
 	json = Json(text)
 	open = json.Skip(0)
 	parts = json.Parts(open)
 	mutable entries = Dictionary(Text, Text)
-	for Range(0, text.StartsWith("{", open) then (parts.Length - 1) / 2 else 0)
+	for Range(0, open < text.Length and text.characters(open).number is Json.OpenBrace then (parts.Length - 1) / 2 else 0)
 		keyAt = parts(value * 2)
-		name = json.Unquote(keyAt)
-		if name is not in entries
-			entries(name) = json.Slice(json.MemberValue(keyAt), parts(value * 2 + 1)).text
+		name = json.Unquote(keyAt, json.StringEnd(keyAt))
+		valueStart = json.MemberValue(keyAt)
+		finish = parts(value * 2 + 1).Minimum(text.Length)
+		entries(name) = name is in entries then entries(name) else text.Substring(valueStart, finish - valueStart)
 	entries
 Recall(key Text) Text
-	Sample.Recall("loop").Length > 0
-	key is uncached then "" else uncached
+	Large.Get("first") to Number is 11 and Large.Recall("first") is "11"
+	Cached.Remember(Sample.Entries, "loop") to Text is "true" and Cached.Recall("loop") is "true"
+	Large.Recall("missing") is "" and Sample.Recall("first") is uncached
+	if text is Cached.text
+		return Remember(Sample.Entries, key).text
+	text is Large.text then Remember(Entries, key).text else uncached
 Remember(entries Dictionary(Text, Text), key Text) Json
 	Sample.Remember(Sample.Entries, "loop") to Text is "true"
 	Sample.Remember(Sample.Entries, "missing") to Text is ""

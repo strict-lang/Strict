@@ -1,55 +1,107 @@
 has raw Text
-constant carriageReturn = 13
 constant Escaped = JsonText("a\\\"b\\u0041\\u00e9\\ud83d\\ude00\\n")
 constant HexDigits = "0123456789abcdef"
+constant Invalid = "JsonNotValid"
+constant Controls = ("\n", "\t", "\r", Character(8) to Text, Character(12) to Text, "\"", "\\", "/")
+constant escapes = "ntrbf\"\\/"
+constant no = Number.NotFound
+constant tb = 9
+constant lf = 10
+constant cr = 13
+constant pairEnd = 11
+constant sp = 32
+constant qt = 34
+constant plusSign = 43
+constant cm = 44
+constant minusSign = 45
+constant dotCode = 46
+constant slashCode = 47
+constant d0 = 48
+constant d9 = 57
+constant upperA = 65
+constant eUpper = 69
+constant upperF = 70
+constant ok = 91
+constant backslash = 92
+constant ck = 93
+constant lowerA = 97
+constant bCode = 98
+constant el = 101
+constant fCode = 102
+constant lCode = 108
+constant nCode = 110
+constant rCode = 114
+constant sCode = 115
+constant tCode = 116
+constant uCode = 117
+constant ob = 123
 constant highSurrogate = 55296
 constant lowSurrogate = 56320
-constant surrogateValues = 1024
-constant supplementaryStart = 65536
-constant Controls = ("\n", "\t", "\r", Character(8) to Text, Character(12) to Text)
+constant surrogateEnd = 57344
 Unescaped Text
 	JsonText("plain").Unescaped is "plain" and JsonText("a\\nb").Unescaped is "a\nb"
 	Escaped.Unescaped.Bytes is (97, 34, 98, 65, 195, 169, 240, 159, 152, 128, 10)
-	if raw.IndexOf("\\") < 0
-		return raw
+	JsonText("a\nb").Unescaped is Error(Invalid) and JsonText("\\x").Unescaped is Error(Invalid)
+	JsonText("\\u12").Unescaped is Error(Invalid) and JsonText("\\ud800\\u0041").Unescaped is Error(Invalid)
+	JsonText("\\ud800").Unescaped is Error(Invalid) and JsonText("\\udc00").Unescaped is Error(Invalid)
+	JsonText("a\\").Unescaped is Error(Invalid)
+	if HasControl(raw.Length)
+		return Error(Invalid)
 	mutable parts = List(Mutable(Text))
 	mutable at = 0
 	for as long as at < raw.Length
-		slash = raw.IndexOf("\\", at)
-		parts.Add(raw.Substring(at, (slash < 0 then raw.Length else slash) - at))
-		parts.Add(slash < 0 then "" else Escape(slash + 1))
-		at = slash < 0 then raw.Length else slash + Step(slash + 1)
+		hit = raw.IndexOf("\\", at)
+		parts.Add(raw.Substring(at, (hit < 0 then raw.Length else hit) - at) + (hit < 0 then "" else Escape(hit + 1)))
+		at = hit < 0 then raw.Length else EscapeChecked(hit + 1, raw.Length)
 	Text.Combine(parts, "")
-Step(position Number) Number
-	Escaped.Step(2) is 2
-	Escaped.Step(5) is 6
-	Escaped.Step(17) is 12
-	constant PairEscapeLength = 12
-	raw(position) is not "u" then 2 else IsPair(position) then PairEscapeLength else 6
 Escape(position Number) Text
-	Escaped.Escape(2) is "\""
-	Escaped.Escape(29) is "\n"
+	Escaped.Escape(2) is "\"" and Escaped.Escape(29) is "\n"
 	Escaped.Escape(17).Bytes is (240, 159, 152, 128)
-	code = raw(position) to Text
-	high = Hex(position + 1)
-	if code is "u"
-		offset = high % surrogateValues * surrogateValues - lowSurrogate
-		return Utf8(IsPair(position) then supplementaryStart + offset + Hex(position + 7) else high)
-	found = "ntrbf".IndexOf(code)
-	found < 0 then code else Controls(found)
-IsPair(position Number) Boolean
-	Escaped.IsPair(17)
-	Escaped.IsPair(11) is false
-	JsonText("\\ud800\\udc00").IsPair(1) and JsonText("\\udc00\\udc00").IsPair(1) is false
-	JsonText("\\ud800abcdef").IsPair(1) is false
-	high = Hex(position + 1)
-	high >= highSurrogate and high < lowSurrogate and raw.StartsWith("\\u", position + 5)
+	JsonText("\\ud7ff").Escape(1).Bytes is (237, 159, 191) and JsonText("\\ue000").Escape(1).Bytes is (238, 128, 128)
+	JsonText("a\\").Escape(2) is Error(Invalid) and JsonText("a").Escape(3) is Error(Invalid)
+	JsonText("\\x").Escape(1) is Error(Invalid) and JsonText("\\ud800").Escape(1) is Error(Invalid)
+	JsonText("\\udc00").Escape(1) is Error(Invalid) and JsonText("\\udfff").Escape(1) is Error(Invalid)
+	constant surrogateValues = 1024
+	constant supplementaryStart = 65536
+	if position >= raw.Length
+		return Error(Invalid)
+	if raw(position).number is not uCode
+		found = escapes.IndexOf(raw(position) to Text)
+		return found < 0 then Error(Invalid) else Controls(found)
+	if EscapeChecked(position, raw.Length) is position + pairEnd
+		highOffset = (Hex(position + 1) - highSurrogate) * surrogateValues
+		return Utf8(supplementaryStart + highOffset + Hex(position + 7) - lowSurrogate)
+	single = Hex(position + 1)
+	single >= highSurrogate and single < surrogateEnd then Error(Invalid) else Utf8(single)
 Hex(position Number) Number
-	Escaped.Hex(6) is 65
-	JsonText("D83d").Hex(0) is 55357
+	Escaped.Hex(6) is 65 and JsonText("D83d").Hex(0) is 55357
+	JsonText("12").Hex(0) is Error(Invalid) and JsonText("123g").Hex(0) is Error(Invalid)
+	parsed = HexValue(position, raw.Length)
+	parsed < 0 then Error(Invalid) else parsed
+HexValue(position Number, length Number) Number
+	Escaped.HexValue(6, 31) is 65 and JsonText("D83d").HexValue(0, 4) is 55357
+	JsonText("09af").HexValue(0, 4) is 2479 and JsonText("AF09").HexValue(0, 4) is 44809
+	JsonText("12").HexValue(0, 2) is -1 and JsonText("123g").HexValue(0, 4) is -1
+	JsonText("1234").HexValue(-1, 4) is -1 and JsonText("123/").HexValue(0, 4) is -1
+	JsonText("123:").HexValue(0, 4) is -1 and JsonText("123@").HexValue(0, 4) is -1
+	JsonText("123G").HexValue(0, 4) is -1 and JsonText("123`").HexValue(0, 4) is -1
+	constant upperBase = 55
+	constant hexBase = 87
+	constant hexRadix = 16
+	chars = raw.characters
+	if position < 0 or position + 4 > length
+		return no
 	mutable number = 0
-	for Range(position, position + 4)
-		number = number * HexDigits.Length + HexDigits.IndexOf(raw(value).Lower)
+	for 4
+		code = chars(position + index).number
+		digit = (
+			code <= d9 then code - d0
+			else code >= lowerA and code <= fCode then code - hexBase
+			else code >= upperA and code <= upperF then code - upperBase else no
+		)
+		if digit < 0
+			return no
+		number = number * hexRadix + digit
 	number
 Utf8(code Number) Text
 	Escaped.Utf8(65) is "A"
@@ -57,7 +109,185 @@ Utf8(code Number) Text
 	Escaped.Utf8(8364).Bytes is (226, 130, 172)
 	Escaped.Utf8(128512).Bytes is (240, 159, 152, 128)
 	Character(code) to Text
-IsSpace(item Character) Boolean
-	JsonText.IsSpace(Character(" ")) and JsonText.IsSpace(Character("a")) is false
-	code = item.number
-	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is carriageReturn
+HasControl(length Number) Boolean
+	JsonText("plain").HasControl(5) is false and JsonText(" ").HasControl(1) is false
+	JsonText("a\nb").HasControl(3) and JsonText(Text.Utf8(List(Number) + 0)).HasControl(1)
+	chars = raw.characters
+	mutable at = 0
+	for as long as at < length
+		if chars(at).number < sp
+			return true
+		at = at + 1
+	false
+IsWhole Boolean
+	JsonText(" {\"a\": [1, \"b\", false]} ").IsWhole and JsonText("{\"a\": [1").IsWhole is false
+	JsonText("[0, 9, 0.5, -2e+3, true, null, {}]\t\r\n").IsWhole and JsonText("[1}").IsWhole is false
+	JsonText("1, 2").IsWhole is false and JsonText("1]").IsWhole is false and JsonText("").IsWhole is false
+	JsonText("{\"a\":1,}").IsWhole is false and JsonText("{\"a\"}").IsWhole is false
+	JsonText("/").IsWhole is false and JsonText(":").IsWhole is false and JsonText("[[]]").IsWhole
+	IsValid(raw.Length)
+IsValid(length Number) Boolean
+	JsonText(" {\"a\": [12, \"b\", false], \"c\": -2} ").IsValid(34) and JsonText("[\"x\"]").IsValid(5)
+	JsonText("[0, 99, 0.5, -2e+3, true, null, {}, []]\t\r\n").IsValid(42) and JsonText("-1").IsValid(2)
+	JsonText("true").IsValid(4) and JsonText("false").IsValid(5) and JsonText("null").IsValid(4)
+	(JsonText("{\"a\": [1").IsValid(8) or JsonText("[1}").IsValid(3) or JsonText("{\"a\":1]").IsValid(7)) is false
+	(JsonText("1,\"a\":2").IsValid(7) or JsonText("1]").IsValid(2) or JsonText("").IsValid(0)) is false
+	(JsonText("{\"a\":1,}").IsValid(8) or JsonText("{\"a\"}").IsValid(5) or JsonText("[1,]").IsValid(4)) is false
+	(JsonText("[,1]").IsValid(4) or JsonText("/").IsValid(1) or JsonText(":1").IsValid(2)) is false
+	(JsonText("\"a").IsValid(2) or JsonText("tru").IsValid(3) or JsonText("{\"a\",1}").IsValid(7)) is false
+	(JsonText("[1 2]").IsValid(5) or JsonText("{1:2}").IsValid(5) or JsonText("{\"a\":1,2:3}").IsValid(11)) is false
+	(JsonText("{\"a\"\"b\":1}").IsValid(10) or JsonText(":").IsValid(1)) is false
+	constant cl = 58
+	chars = raw.characters
+	mutable sk = 1
+	mutable st = 0
+	mutable at = 0
+	for length
+		if index is at and st is not no
+			ch = chars(index).number
+			sk = ch is ob or ch is Json.CloseBrace or ch is ok or ch is ck then NextStack(ch, sk, st) else sk
+			st = (
+				ch is sp or ch is tb or ch is lf or ch is cr then st
+				else ch is qt and st <= 3 then (st > 1 then 4 else 5)
+				else (ch is minusSign or ch >= d0 and ch <= d9 or ch is tCode or ch is fCode or ch is nCode) and st <= 1 then 5
+				else ch is cl and st is 4 then 0
+				else ch is cm and st is 5 and sk > 1 then (sk % 2 is 1 then 3 else 0)
+				else ch is ob or ch is ok or ch is Json.CloseBrace or ch is ck
+				then (ch is ob then 2 else ch is ok then 1 else 5)
+				else no
+			)
+			at = (
+				ch is qt then Str(index, length) else ch is minusSign or ch >= d0 and ch <= d9 then Num(index, length)
+				else ch is tCode or ch is fCode or ch is nCode then Word(index, length) else index + 1
+			)
+	at is length and sk is 1 and st is 5
+NextStack(ch Number, sk Number, st Number) Number
+	JsonText("").NextStack(ob, 1, 0) is 3 and JsonText("").NextStack(Json.CloseBrace, 3, 2) is 1
+	JsonText("").NextStack(ok, 3, 0) is 6 and JsonText("").NextStack(ck, 6, 5) is 3
+	JsonText("").NextStack(ok, 2, 1) is 4 and JsonText("").NextStack(ck, 2, 1) is 1
+	JsonText("").NextStack(ok, Json.DepthLimit - 1, 0) is Json.DepthLimit * 2 - 2
+	JsonText("").NextStack(ob, 1, 2) is -1 and JsonText("").NextStack(ok, Json.DepthLimit, 0) is -1
+	JsonText("").NextStack(ok, Json.DepthLimit + 1, 0) is -1 and JsonText("").NextStack(qt, 3, 5) is -1
+	JsonText("").NextStack(ck, 0, 5) is -1 and JsonText("").NextStack(Json.CloseBrace, 1, 5) is -1
+	JsonText("").NextStack(Json.CloseBrace, 3, 3) is -1 and JsonText("").NextStack(ck, 3, 5) is -1
+	JsonText("").NextStack(Json.CloseBrace, 2, 5) is -1 and JsonText("").NextStack(ck, 2, 2) is -1
+	if ch is ob or ch is ok
+		return st > 1 or sk >= Json.DepthLimit then no else sk * 2 + (ch is ob then 1 else 0)
+	isBrace = ch is Json.CloseBrace and sk % 2 is 1 and (st is 2 or st is 5)
+	isBracket = ch is ck and sk % 2 is 0 and (st is 1 or st is 5)
+	sk > 1 and (isBrace or isBracket) then (sk / 2).Floor else no
+Str(start Number, length Number) Number
+	JsonText("\"plain \"").Str(0, 8) is 8
+	JsonText("\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"").Str(0, 18) is 18
+	JsonText("\"a\\\"\\n\\u00e9\\ud83d\\ude00\"").Str(0, 25) is 25
+	JsonText("\"unclosed").Str(0, 9) is -1 and JsonText("\"a\nb\"").Str(0, 5) is -1
+	JsonText("\"\\x\"").Str(0, 4) is -1 and JsonText("\"\\ud800\\u0041\"").Str(0, 14) is -1
+	chars = raw.characters
+	mutable at = start + 1
+	for as long as at is not no and at < length
+		code = chars(at).number
+		if code is qt
+			return at + 1
+		at = code < sp then no else code is backslash then EscapeChecked(at + 1, length) else at + 1
+	no
+EscapeChecked(position Number, length Number) Number
+	JsonText("\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"").Str(0, 18) is 18
+	JsonText("\\ud7ff").EscapeChecked(1, 6) is 6 and JsonText("\\ue000").EscapeChecked(1, 6) is 6
+	JsonText("\\ud800\\udc00\"").EscapeChecked(1, 13) is 12 and JsonText("\\udbff\\udfff").EscapeChecked(1, 12) is 12
+	JsonText("\\x").EscapeChecked(1, 2) is -1 and JsonText("\\").EscapeChecked(1, 1) is -1
+	JsonText("\\u123g").EscapeChecked(1, 6) is -1 and JsonText("\\ud800").EscapeChecked(1, 6) is -1
+	JsonText("\\udc00").EscapeChecked(1, 6) is -1 and JsonText("\\udfff").EscapeChecked(1, 6) is -1
+	JsonText("\\ud800\\udbff").EscapeChecked(1, 12) is -1 and JsonText("\\ud800\\ue000").EscapeChecked(1, 12) is -1
+	JsonText("\\ud800Xudc00").EscapeChecked(1, 12) is -1 and JsonText("\\ud800\\xdc00").EscapeChecked(1, 12) is -1
+	JsonText("\\ud800\\udc0").EscapeChecked(1, 11) is -1
+	chars = raw.characters
+	code = position < length then chars(position).number else 0
+	isSimple = code is qt or code is backslash or code is slashCode or code is bCode or code is fCode
+	isEscape = isSimple or code is nCode or code is rCode or code is tCode
+	if code is not uCode
+		return isEscape then position + 1 else no
+	high = HexValue(position + 1, length)
+	hasSecond = position + pairEnd <= length and chars(position + 5).number is backslash
+	low = hasSecond and chars(position + 6).number is uCode then HexValue(position + 7, length) else 0
+	if high >= highSurrogate and high < lowSurrogate
+		return low >= lowSurrogate and low < surrogateEnd then position + pairEnd else no
+	high < 0 or high >= lowSurrogate and high < surrogateEnd then no else position + 5
+Word(start Number, length Number) Number
+	JsonText("true").Word(0, 4) is 4 and JsonText("false").Word(0, 5) is 5 and JsonText("null").Word(0, 4) is 4
+	JsonText("tru").Word(0, 3) is -1 and JsonText("xrue").Word(0, 4) is -1 and JsonText("txue").Word(0, 4) is -1
+	JsonText("trie").Word(0, 4) is -1 and JsonText("trux").Word(0, 4) is -1 and JsonText("xull").Word(0, 4) is -1
+	JsonText("nxll").Word(0, 4) is -1 and JsonText("nuxl").Word(0, 4) is -1 and JsonText("nulx").Word(0, 4) is -1
+	JsonText("fals").Word(0, 4) is -1 and JsonText("xalse").Word(0, 5) is -1 and JsonText("fxlse").Word(0, 5) is -1
+	JsonText("faxse").Word(0, 5) is -1 and JsonText("falxe").Word(0, 5) is -1 and JsonText("falsx").Word(0, 5) is -1
+	chars = raw.characters
+	if start + 4 > length
+		return no
+	c0 = chars(start).number
+	c1 = chars(start + 1).number
+	c2 = chars(start + 2).number
+	c3 = chars(start + 3).number
+	isTrue = c0 is tCode and c1 is rCode and c2 is uCode and c3 is el
+	isNull = c0 is nCode and c1 is uCode and c2 is lCode and c3 is lCode
+	isFalse = c0 is fCode and c1 is lowerA and c2 is lCode and c3 is sCode
+	hasFifth = start + 5 <= length and chars(start + 4).number is el
+	isTrue or isNull then start + 4 else isFalse and hasFifth then start + 5 else no
+Num(start Number, length Number) Number
+	JsonText("0").Num(0, 1) is 1 and JsonText("90").Num(0, 2) is 2 and JsonText("-12.34e-5").Num(0, 9) is 9
+	JsonText("0.5E+2").Num(0, 6) is 6 and JsonText("0e2").Num(0, 3) is 3 and JsonText("1e2").Num(0, 3) is 3
+	JsonText("").Num(0, 0) is -1 and JsonText(".5").Num(0, 2) is -1 and JsonText("01.").Num(0, 3) is -1
+	JsonText("01").Num(0, 2) is -1 and JsonText("00").Num(0, 2) is -1 and JsonText("09").Num(0, 2) is -1
+	JsonText("+1").Num(0, 2) is -1 and JsonText("-").Num(0, 1) is -1 and JsonText("/").Num(0, 1) is -1
+	JsonText(":").Num(0, 1) is -1 and JsonText("1.").Num(0, 2) is -1 and JsonText("1e+").Num(0, 3) is -1
+	JsonText("01e").Num(0, 3) is -1
+	chars = raw.characters
+	sign = start < length and chars(start).number is minusSign then start + 1 else start
+	first = sign < length then chars(sign).number else 0
+	afterZero = sign + 1 < length then chars(sign + 1).number else 0
+	whole = first is d0 then (afterZero >= d0 and afterZero <= d9 then no else sign + 1) else DigitsEnd(sign, length, 0)
+	hasDot = whole is not no and whole < length and chars(whole).number is dotCode
+	dotEnd = hasDot then DigitsEnd(whole + 1, length, 0) else whole
+	exp = dotEnd is not no and dotEnd < length then chars(dotEnd).number else 0
+	exp is el or exp is eUpper then DigitsEnd(dotEnd + 1, length, 1) else dotEnd
+DigitsEnd(start Number, length Number, allowSign Number) Number
+	JsonText("123a").DigitsEnd(0, 4, 0) is 3 and JsonText("09").DigitsEnd(0, 2, 0) is 2
+	JsonText("a").DigitsEnd(0, 1, 0) is -1 and JsonText("+5").DigitsEnd(0, 2, 1) is 2
+	JsonText("-0").DigitsEnd(0, 2, 1) is 2 and JsonText("+").DigitsEnd(0, 1, 1) is -1
+	JsonText("").DigitsEnd(0, 0, 1) is -1 and JsonText("+5").DigitsEnd(0, 2, 0) is -1
+	JsonText("/").DigitsEnd(0, 1, 0) is -1 and JsonText(":").DigitsEnd(0, 1, 0) is -1
+	chars = raw.characters
+	next = allowSign is 1 and start < length then chars(start).number else 0
+	first = start + (next is plusSign or next is minusSign then 1 else 0)
+	mutable at = first
+	for as long as at < length
+		code = chars(at).number
+		if code < d0 or code > d9
+			return at is first then no else at
+		at = at + 1
+	at is first then no else at
+Bracket(start Number, limit Number) Number
+	JsonText("[1, [2]]").Bracket(0, 50) is 8 and JsonText("[1").Bracket(0, 50) is 2
+	JsonText("{\"a\": \"a]{\", \"b\": [\"x\\\"y\\\\\"]}").Bracket(0, 50) is 29
+	JsonText("[".Repeat(3)).Bracket(0, 2) is -1
+	BracketScan(start, limit, raw.Length)
+BracketScan(start Number, limit Number, length Number) Number
+	JsonText("[1, [2]] ").BracketScan(0, 50, 9) is 8 and JsonText("{\"a\": 1} ").BracketScan(0, 50, 9) is 8
+	JsonText("[\"}[\\\"\", \"\\\\\"] ").BracketScan(0, 50, 15) is 14
+	JsonText("{\"a\": \"]{][\\\"}\"} ").BracketScan(0, 50, 17) is 16
+	JsonText("[1").BracketScan(0, 50, 2) is 2 and JsonText("[\"a\"").BracketScan(0, 50, 4) is 4
+	JsonText("[[]]").BracketScan(0, 2, 4) is 4 and JsonText("[[[").BracketScan(0, 2, 3) is -1
+	JsonText(" 1").BracketScan(0, 50, 2) is 2
+	chars = raw.characters
+	mutable depth = 0
+	mutable state = 0
+	for Range(start, length)
+		code = chars(value).number
+		isClose = state is 0 and (code is Json.CloseBrace or code is ck)
+		depth = depth + (state is 0 and (code is ob or code is ok) then 1 else isClose then -1 else 0)
+		if depth > limit or isClose and depth <= 0
+			return depth > limit then no else value + 1
+		state = (
+			state is 0 then (code is qt then 1 else 0)
+			else state is 1 and code is backslash then 2
+			else state is 1 and code is qt then 0 else 1
+		)
+	length
