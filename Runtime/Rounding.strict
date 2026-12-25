@@ -6,6 +6,8 @@ constant Limited = MemberEntry("Limit", "Strict/Number", List(InstructionEntry),
 constant Single = Rounding(32)
 constant Counter = TypeEntry("Strict/Counter", List(MemberEntry) + MemberEntry("count", "Strict/Number", InstructionEntry(InstructionType.Set, List(Text), (1, 7, 0)), false), List(MethodEntry))
 constant Empty = TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry))
+constant validatedMethod = MethodEntry("Validated", List(MemberEntry), TypeName.None, List(InstructionEntry))
+constant ValidatedByte = TypeEntry(Natives.Byted, methods = List(MethodEntry) + validatedMethod)
 constant Bytes = Natives(List(TypeEntry) + Natives.Byted)
 constant Swapped = Invocation(InstructionEntry.Invoke(2, ("Strict/Shape", "from", "Strict/Shape", "logger", "width"), 0, -1), (VmValue.OfNumber(3), VmValue.OfNumber(5)), VmValue.None)
 constant byteCall = Invocation(Natives.NewShape.entry, (VmValue.OfNumber(3), VmValue.OfNumber(9)), VmValue.None)
@@ -89,12 +91,28 @@ Wrap(type TypeEntry, call Invocation) VmValue
 	Single.Wrap(Empty, Natives.NewSingle).number is 0.1 and Single.bits is 32
 	Single.Wrap(Empty, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is TypeName.None
 	Single.Wrap(Holder, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is "Strict/Degree"
+	Single.Wrap(
+		ValidatedByte,
+		Invocation(Natives.NewShape.entry, List(VmValue) + VmValue.OfNumber(256), VmValue.None)
+	).number is 256
 	if call.Arguments.Length is 0
 		initial = type.members.Length is 0 then VmValue.None else Natives(List(TypeEntry)).Initial(type.members.First)
 		return initial.kind is not "None" or type.members.Length is 0 then initial else VmValue(call.TypeName, 0, "", noItems)
 	memberBits = type.members.Length is 0 then Number.DoubleBits else type.members.First.Bits
 	argument = call.Arguments.First
-	(memberBits is in (0, Number.DoubleBits) then argument else Rounding(memberBits).Of(argument)).As(call.TypeName)
+	rounded = memberBits is in (0, Number.DoubleBits) or IsUnwrapped(type, memberBits, argument)
+	(rounded then argument else Rounding(memberBits).Of(argument)).As(call.TypeName)
+IsUnwrapped(type TypeEntry, width Number, raw VmValue) Boolean
+	Single.IsUnwrapped(Natives.Byted, 8, VmValue.OfNumber(256)) is false
+	Single.IsUnwrapped(ValidatedByte, 8, VmValue.OfNumber(256))
+	Single.IsUnwrapped(ValidatedByte, 8, VmValue.OfNumber(-1))
+	Single.IsUnwrapped(ValidatedByte, 8, VmValue.OfNumber(127.5)) is false
+	if width is not 8 or raw.kind is not TypeName.Number or raw.number >= 0 and raw.number < Byte.Values
+		return false
+	for type.methods
+		if value.Name is "Validated"
+			return true
+	false
 Members(type TypeEntry, call Invocation, natives Natives, prototype VmValue) List(VmValue)
 	Single.Members(Natives.Shape, Natives.NewShape, Natives.Shapes, VmValue.None).First.number is 3
 	Single.Members(Natives.Shape, Swapped, Natives.Shapes, VmValue.None).First.number is 5

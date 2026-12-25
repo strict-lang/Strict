@@ -9,6 +9,7 @@ Found Number
 Doubled Number
 	ErrorHandling(5).Doubled is 10
 	ErrorHandling(0).Doubled is missing
+	Byte(-1) is Error and Byte(256) is Error and Byte(127.5) is Byte(127)
 	Found * 2
 IsSmall Boolean
 	ErrorHandling(2).IsSmall
