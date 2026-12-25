@@ -44,6 +44,8 @@ Text Text native
 		return "no cache"
 	if File(cache.Output).Exists is false
 		return "output missing"
+	if Intermediates.IsPlaceable(cache.Output)
+		return Path(Intermediates.FindBuilt(cache.Output)).FileName.text + " waits"
 	lines = File(cache.CacheFile).ReadLines
 	if lines.Length < 2 or lines.Length % 2 is not 1
 		return "cache outdated"

@@ -192,6 +192,18 @@ FindBuilt(executable Text) Text slow
 	Intermediates.FindBuilt("obj/output/Waited.exe") is "obj/output/Waited.exe"
 	waiting = Target(executable, true, "")
 	File(waiting).Exists then waiting else executable
+IsWaiting(executable Text) Boolean slow
+	File("obj/output/Late.exe").Write("old") is not Error and Intermediates.IsWaiting("obj/output/Late.exe") is false
+	File("obj/output/Late.new.exe").Write("new") is not Error and Intermediates.IsWaiting("obj/output/Late.exe")
+	File("obj/output/Late.new.exe").Delete is not Error
+	waiting = Target(executable, true, "")
+	File(waiting).Exists and File(waiting).Modified >= File(executable).Modified
+IsPlaceable(executable Text) Boolean slow
+	File("obj/output/Ready.exe").Write("old") is not Error and File("obj/output/Ready.new.exe").Write("new") is not Error
+	Intermediates.IsPlaceable("obj/output/Ready.exe")
+	File("obj/output/Ready.new.exe").Delete is not Error and Intermediates.IsPlaceable("obj/output/Ready.exe") is false
+	gate = RefusedGate(executable, Target(executable, true, ""))
+	IsWaiting(executable) and gate.Blocked + gate.Ungated is ""
 Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 1) is "a.old.exe"
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"

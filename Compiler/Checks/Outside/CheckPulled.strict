@@ -8,6 +8,7 @@ constant edited = 2
 constant building = "build"
 constant built = Path(project.Executable).FileName.text + " built"
 constant kept = Path(Intermediates.Target(project.Executable, true, "")).FileName.text + " built"
+constant waiting = kept.Replace("built", "(last build")
 Run Number
 	home = Directory.Current
 	saved = Saved
@@ -40,7 +41,10 @@ Pull Text slow
 	second = first + pushed is "" then Replace("build after the next pull") else first + pushed
 	same = second is "" then Build(0, "is up to date", "build without a change") else second
 	project.Edit(edited + 1)
-	same is "" then Refused else same
+	refused = same is "" then Refused else same
+	told = refused is "" then Build(0, waiting, "own edit again, the answer names the new one") else refused
+	sent = told is "" then project.Push else told
+	sent is "" then Replace("build after the push of the own edit") else sent
 Replace(label Text) Text slow
 	before = File(project.Executable).Modified
 	problem = Build(0, built, label)
