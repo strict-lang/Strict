@@ -132,8 +132,9 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 	if build.isFast or Intermediates.Stage(stage) is not ""
 		return
 	if Path(base).FileName.text is "Strict"
-		BuiltSources(tools.root).Settle(tools.Executable(base))
-		CodegenStamp(tools.root).Promote(tools.Executable(base))
+		built = Intermediates.FindBuilt(tools.Executable(base))
+		BuiltSources(tools.root).Settle(built)
+		CodegenStamp(tools.root).Promote(built)
 	started = Process.Elapsed
 	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)
 	Phases.Report("Packaging", started)

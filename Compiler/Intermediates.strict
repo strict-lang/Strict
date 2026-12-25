@@ -185,6 +185,13 @@ Target(executable Text, isSwapped Boolean, stage Text) Text
 		folder = Path(executable).PathOnly.text
 		return (folder is "" then ".new/" else folder + "/.new/") + Path(executable).FileName.text
 	isSwapped then stem + ".new" + extension else executable
+FindBuilt(executable Text) Text slow
+	File("obj/output/Waited.new.exe").Write("x") is not Error
+	Intermediates.FindBuilt("obj/output/Waited.exe") is "obj/output/Waited.new.exe"
+	File("obj/output/Waited.new.exe").Delete is not Error
+	Intermediates.FindBuilt("obj/output/Waited.exe") is "obj/output/Waited.exe"
+	waiting = Target(executable, true, "")
+	File(waiting).Exists then waiting else executable
 Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 1) is "a.old.exe"
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"
