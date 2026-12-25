@@ -1,7 +1,7 @@
 has logger
 constant Folder = "obj/TestHomes"
 constant deepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two Number", "	Deep(1).Two is 3", "	number + 2")
-constant brokenCode = ("has number", "One Number", "	Deep(1).One is 9", "	number + 1")
+constant brokenCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + Missing")
 constant changedCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two(extra Text) Number", "	Deep(1).Two(\"a\") is 4", "	number + extra.Length + 2")
 constant Head = List(Text) + "has number"
 constant Home = BinaryFile("./" + Folder + "/Deep.strict")
@@ -57,23 +57,20 @@ CheckBroken slow
 		return Error("BrokenHomeNotLinkedAgain")
 CheckPlainBuild slow
 	StampOldHome
-	files = SourceFiles(".").Of(appPath)
-	plain = Execute(isSavingHomes = false).Verify(
-		appPath, ".", files, ResolveCheck.Inference(files), true, canWarm = false
-	)
+	plain = FileCompiler(vault = LinkVault(isSavingHomes = false)).Compile(appPath, ".", true)
 	oldEntries = Home.Unpack(WholeFile(Home.Path).SealedBytes)
 	uncheck = BinaryFile.Uncheck(
 		List(Text) + Home.source, BinarySources(List(Text) + Home.source).Stamped.Indexed, NamedFiles.None
 	)
-	if plain.code is not 0 or Home.Current(oldEntries).Length > 0 or Home.source is not in uncheck
+	if plain.Length is 0 or Home.Current(oldEntries).Length > 0 or Home.source is not in uncheck
 		return Error("PlainBuildAcceptedOldHome")
 	File(Folder + deepPath).Write(brokenCode)
-	if Execute.Test(Home.source, ".") is 0
+	if FileCompiler.Compile(Home.source, ".", true).Length > 0
 		return Error("ChangedDepNotJudgedAfterPlainBuild")
 StampOldHome slow
 	File(Folder + deepPath).Write(deepCode)
 	Use(appText, oneMethod)
-	if Execute.Test(Home.source, ".") is not 0
+	if FileCompiler.Compile(Home.source, ".", true).Length is 0
 		return Error("InitialDepTestFailed")
 	types = Home.Types(Home.Unpack(WholeFile(Home.Path).SealedBytes))
 	mutable stamped = Stamped
