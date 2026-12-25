@@ -110,7 +110,7 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 		return Answer.Empty
 	serverMode = Process.Variable("STRICT_SERVER")
 	isSingleFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
-	plain = Execute(isAllowing = IsPlain(rest))
+	plain = Execute(isAllowing = IsPlain(rest), isSavingHomes = Configure(Options(rest)).isFull)
 	hosted = Execute(
 		plain,
 		known = answer.known,

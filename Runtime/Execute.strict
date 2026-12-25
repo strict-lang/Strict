@@ -20,6 +20,7 @@ has isDeferringTests = false
 has constantLines = Dictionary(Text, Text)
 has editedFiles = List(Text)
 has isAllowing = false
+has isSavingHomes = true
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant allow = "allow"
 constant adderFiles = SourceFiles(".").Of(Adder.source)
@@ -248,7 +249,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		true,
 		judged,
 		isChecked = isPrechecked,
-		vault = vault,
+		vault = isSavingHomes then vault else LinkVault(vault, isSavingHomes = false),
 		edited = editedFiles
 	)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
@@ -383,7 +384,14 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
 	isSeed = Process.Variable(strictStage).StartsWith(seedPrefix)
 	kept = inferred.Result.folder is not "" then inferred.Result.joined else TypeInference.NoInference
-	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked, Inferred = kept)
+	compiler = FileCompiler(
+		false,
+		selection,
+		isSaving = isSeed is false,
+		isChecked = isChecked,
+		Inferred = kept,
+		vault = isSavingHomes then LinkVault.Empty else LinkVault(isSavingHomes = false)
+	)
 	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
 Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false, skipped = 0) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"

@@ -39,7 +39,7 @@ Folder(isClean = false) NativeFolder
 	NativeBuild(selection = "A").Folder.selection is "A"
 	NativeBuild(isRecursive = false).Folder.isRecursive is false
 	NativeBuild.Folder(true).isChecked
-	NativeFolder(selection, isRecursive, gated, isClean)
+	NativeFolder(selection, isRecursive, gated, isClean, isSavingHomes = isFull)
 IsProgram(path Text) Boolean
 	NativeBuild.IsProgram("Examples/Sum.strict")
 	NativeBuild.IsProgram("Character.strict") is false
