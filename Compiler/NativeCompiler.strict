@@ -150,17 +150,7 @@ IsRefused(rest Texts) Boolean native
 	isSelf = Path(rest(0)).FileName.text is selfBuild
 	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
 		return false
-	folder = ReleaseFolder(rest(0)).Checked
-	strict = Executable(rest(1), Process.Current.executable)
-	checked = Process.RunTool(Intermediates.Shell, FolderQuarter.Force(strict, "check \"" + folder + "\""))
-	Phases.Step("Checked " + folder + " with all its tests and rules", 0)
-	if checked.exitCode is 0
-		return false
-	for (checked.Output + "\n" + checked.error).Lines
-		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
-			logger.Log(value)
-	logger.Log("Release build refused, every test and validator check of " + folder + " has to pass")
-	true
+	ReleaseFolder(logger, rest(0), Executable(rest(1), Process.Current.executable)).IsRefused(rest(1))
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
 	cached = emission
 	options = Options(rest)

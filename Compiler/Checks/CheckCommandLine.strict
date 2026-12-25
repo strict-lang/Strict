@@ -9,6 +9,8 @@ constant SquareSum = ("has number", "Result Number", "\tSquareSum(3).Result is 1
 constant Squaring = List(Text) + "logger.Log(\"=\" + SquareSum(3).Result)"
 constant brokenApp = ("Run Number", "\t1 is 2", "\t0")
 constant editedApp = ("Run Number", "\t1 is 3", "\t0")
+constant brokenShared = ("has number", "Broken Number", "\tShared(2).Broken is 999", "\tnumber + 1")
+constant sharing = ("has logger", "Run", "\tlogger.Log(\"got \" + Shared(1).Broken)")
 constant miniStrict = (
 	"has logger",
 	"Run Number",
@@ -61,7 +63,8 @@ Problem(built Number, builtFull Number, checked Text, ran Text) Text
 		return "ScriptFolderShadowsBaseType: a program Numbers beside a script broke Json.Values in strict run"
 	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
 CheckRepos(outside Text) Text slow
-	repoChecks = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckSelfBuild(outside + "/SelfUpToDate")
+	cleanChecks = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckCleanRelease(outside + "/CleanRelease")
+	repoChecks = cleanChecks + CheckSelfBuild(outside + "/SelfUpToDate")
 	repoChecks + CheckPulled(outside + "/Pulled") + CheckReleaseFiles.Verify(outside + "/ReleaseFiles")
 CheckCleanDirty(repo Text) Text slow
 	Directory.Create(repo)
@@ -78,6 +81,18 @@ CheckCleanDirty(repo Text) Text slow
 	if dirtyFirst.exitCode is 0 or dirtyAgain.exitCode is 0
 		return "DirtyBuildSkippedCheck: dirty checkout did not check BrokenApp.strict "
 	cleanBuilt.exitCode is 0 then "" else "CleanBuildRanCheck: clean checkout failed on skipped test: " + cleanBuilt.Output
+CheckCleanRelease(repo Text) Text slow
+	Directory.Create(repo + "/Sub")
+	File(repo + "/.gitignore").Write("obj/\nRelease/\n")
+	File(repo + "/Shared.strict").Write(brokenShared)
+	app = repo + "/Sub/Sharing.strict"
+	File(app).Write(sharing)
+	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
+	ignore(Process.RunTool(gitTool, gitAt + repo + GitFolder.Own + "add .gitignore Shared.strict Sub"))
+	ignore(Process.RunTool(gitTool, gitAt + repo + commitAll))
+	released = CheckTests.RunTests(buildPrefix + "\"" + app + "\" windows", CheckTests.Alone)
+	isRefused = released.exitCode is not 0 and "Shared.strict" is in released.Output
+	isRefused then "" else "CleanReleaseSkippedTest: a used type of another folder was not tested: " + released.Output
 CheckSelfBuild(repo Text) Text slow
 	SeedMiniRepo(repo)
 	exe = Place(repo, CheckTests.Tool)

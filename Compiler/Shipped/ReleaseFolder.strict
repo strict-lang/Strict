@@ -1,8 +1,56 @@
+has logger
 has target Text
+has strict = ""
+constant AtOnce = 40
+constant UsedLine = 3
+constant shared = "./obj/output/Releasing/ReleaseShared.strict"
+constant user = "obj/output/Releasing/ReleaseUser.strict"
 Checked Text
-	ReleaseFolder("Backend.strict").Checked is "."
-	ReleaseFolder(".\\Backend.strict").Checked is "."
-	ReleaseFolder("Compiler/Strict.strict").Checked is "Compiler"
-	ReleaseFolder("Compiler").Checked is "Compiler"
+	ReleaseFolder(Logger, "Backend.strict").Checked is "."
+	ReleaseFolder(Logger, ".\\Backend.strict").Checked is "."
+	ReleaseFolder(Logger, "Compiler/Strict.strict").Checked is "Compiler"
+	ReleaseFolder(Logger, "Compiler").Checked is "Compiler"
 	folder = Directory.Exists(target) then target else Path(target).PathOnly.text
 	folder is "" then "." else folder
+Unproven(root Text) Texts slow
+	Directory.Create("obj/output/Releasing") is not Error
+	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
+	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
+	shared is in ReleaseFolder(Logger, user).Unproven(".")
+	log = File(VerdictLog.Of(target).Path)
+	noted = log.Exists then log.ReadLines else List(Text)
+	used = noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
+		FileCompiler.Normalize(target)
+	)
+	Execute.Stale(Own(used, root))
+Own(used Texts, root Text) Texts
+	ReleaseFolder(Logger, user).Own(List(Text) + shared, ".") is (shared)
+	ReleaseFolder(Logger, user).Own(List(Text) + shared, "./Examples").Length is 1
+	ReleaseFolder(Logger, user).Own(List(Text) + "C:/base/Text.strict", "C:/base").Length is 0
+	project = EditedUsers(List(Text), List(Text), root)
+	for used
+		if project.IsOwn(value)
+			value
+IsRefused(root Text) Boolean slow
+	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
+	if HasProblem(Checked, List(Text) + Checked)
+		return true
+	left = Directory.Exists(target) then List(Text) else Unproven(root)
+	for Range(0, (left.Length / AtOnce).Ceiling)
+		if HasProblem("used files of other folders", left.Slice(value * AtOnce, AtOnce.Minimum(left.Length - value * AtOnce)))
+			return true
+	false
+HasProblem(shown Text, paths Texts) Boolean slow
+	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
+	if paths.Length is 0
+		return false
+	joined = Text.Combine(paths, "\" \"")
+	checked = Process.RunTool(Intermediates.Shell, FolderQuarter.Force(strict, "check \"" + joined + "\""))
+	Phases.Step("Checked " + shown + " with all its tests and rules", 0)
+	if checked.exitCode is 0
+		return false
+	for (checked.Output + "\n" + checked.error).Lines
+		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
+			logger.Log(value)
+	logger.Log("Release build refused, every test and validator check of " + shown + " has to pass")
+	true
