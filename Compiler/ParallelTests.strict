@@ -129,6 +129,7 @@ TestUsers(passed Answer, gate Answer) Answer native
 	running = Execute(known = gate.known, cached = passed.constants, trial = passed.trial)
 	tested = ParallelTests(value, depRounds = DepRounds(stale, gate, users.root)).TestRounds(running)
 	Phases.Report("Frontend / tests of users (" + stale.Length + " of " + found.Length + ")", started)
+	Phases.Step("Tested the files that use the change: " + stale.Length)
 	tested.code is 0 then passed else ParallelTests(logger, path).FailChanged(gate, tested)
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0

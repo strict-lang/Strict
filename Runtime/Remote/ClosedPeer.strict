@@ -1,0 +1,8 @@
+constant host = "127.0.0.1"
+Connect Number slow
+	ClosedPeer.Connect > 0
+	server = Socket.Local(0)
+	client = Socket.Connect(host, Socket.Port(server))
+	Socket.Close(Socket.Accept(server))
+	Socket.Close(server)
+	client

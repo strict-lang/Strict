@@ -199,11 +199,13 @@ Claim(server Resident, socket Number) Text
 	File(server.Freed + "." + port).Exists then port to Text else noClaim
 IsGreeted(socket Number) Boolean
 	Sample.IsGreeted(0) is false
+	Sample.IsGreeted(ClosedPeer.Connect) is false
 	waited = Socket.Waiting(socket, Resident.GreetingSeconds)
 	if waited is Error or waited is not 1
 		return false
 	greeting = Resident.Greeting
-	ByteEncoder(Socket.Receive(socket, greeting.Length)).Spell(0, greeting.Length) is greeting
+	received = Socket.Receive(socket, greeting.Length)
+	received is Error then false else ByteEncoder(received).Spell(0, greeting.Length) is greeting
 Stream(socket Number) Number
 	Sample.Stream(0) is Dropped
 	mutable code = -2
