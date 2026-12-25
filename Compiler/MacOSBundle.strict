@@ -3,11 +3,6 @@ constant Listing = "  1) 0A1B \"Developer ID Application: Some One (T1)\"\n     
 constant Header = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist version=\"1.0\"><dict>")
 constant Footer = ("<key>LSMinimumSystemVersion</key><string>" + MacOSBuild.MinVersion + "</string>", "<key>CFBundlePackageType</key><string>APPL</string>", "<key>NSHighResolutionCapable</key><true/>", "</dict></plist>")
 constant Entitlements = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist version=\"1.0\"><dict>", "<key>com.apple.security.cs.disable-library-validation</key><true/>", "</dict></plist>")
-constant noTime = "A timestamp was expected but was not found."
-constant signedOnce = "obj/output/SignedOnce.txt"
-constant lateWindows = "/c if exist \"" + signedOnce + "\" (exit 0) else (echo a> \"" + signedOnce + "\" & echo " + noTime + ">&2 & exit 1)"
-constant lateUnix = "-c \"if [ -e " + signedOnce + " ]; then exit 0; fi; echo a > " + signedOnce + "; echo " + noTime + " >&2; exit 1\""
-constant lateSigning = ToolRunner.IsWindows then lateWindows else lateUnix
 constant signedEntitlements = "--force --options runtime --timestamp --entitlements \"A.entitlements\" --sign \"D\" \"A.app\""
 constant string = "</string>"
 constant macOs = "/MacOS"
@@ -126,22 +121,7 @@ Complete(icon Text)
 		logger.Log("sips could not convert " + icon)
 	identity = Identity(ToolRunner("security").Execute("find-identity -v -p codesigning").Output)
 	app = Contents.Substring(0, Contents.Length - 9)
-	signed = Sign(ToolRunner("codesign"), Signing(identity, app, EntitlementsPath))
+	signed = ToolRunner("codesign").Execute(Signing(identity, app, EntitlementsPath))
 	logger.Log(Outcome(identity, app, signed.HasFailed, signed.error))
 	if signed.HasFailed
 		return Error("CodesignFailed")
-Sign(tool ToolRunner, arguments Text, left = 3) ProcessResult slow
-	MacOSBundle.Sign(ToolRunner("noSuchStrictTool"), "").HasFailed
-	File(signedOnce).Delete is not Error and MacOSBundle.Sign(ToolRunner(ToolRunner.Shell), lateSigning).HasSucceeded
-	File(signedOnce).Exists
-	signed = tool.Execute(arguments)
-	if left is 0 or IsTimeMissing(signed) is false
-		return signed
-	logger.Log("The time server of Apple gave no answer, signing again")
-	Process.Wait(4 - left)
-	Sign(tool, arguments, left - 1)
-IsTimeMissing(result ProcessResult) Boolean
-	MacOSBundle.IsTimeMissing(ProcessResult(1, "", "A.app: " + noTime))
-	MacOSBundle.IsTimeMissing(ProcessResult(1, "", "A.app: no identity found")) is false
-	MacOSBundle.IsTimeMissing(ProcessResult(0, "", noTime)) is false
-	result.HasFailed and result.error.IndexOf("timestamp") >= 0
