@@ -1,39 +1,132 @@
 has lines Texts
-has folder = ""
+has source = ""
+has lookup = FusedAverage.NoLookup
+has known = FusedAverage.NoKnown
 constant neighborSum = ("\t\tif image.IsInside(pixel, x, y)", "\t\t\tsum = sum + image.Colors(pixel + x + y * image.Size.Width).Red", "\tsum")
 constant Sums = ("Sums(image Image, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in Range(-1, 2), Range(-1, 2)") + neighborSum
-constant Blurring = Callees(Sums, "ImageProcessing")
+constant ImageLookup = Callees.OfFiles(("ImageProcessing/Image.strict", "ImageProcessing/Color.strict", "Math/Size.strict", "Byte.strict"))
+constant ClashedLookup = FolderTypes(("A/Image.strict", "B/Image.strict"), (TypeShape("has Size"), TypeShape("has Size"))).Repeating
+constant rgScopes = (Scope(("Red", "Green"), ("Byte", "Byte")), Scope("number", "Number"))
+constant rgKnown = KnownTypes(("Rg", "Byte"), rgScopes, rgScopes, rgScopes)
+constant namedScopes = (Scope(("Red", "Title"), ("Byte", "Text")), Scope("number", "Number"))
+constant namedKnown = KnownTypes(("Named", "Byte"), namedScopes, namedScopes, namedScopes)
+constant Blurring = Callees(Sums, "ImageProcessing/BenchBlur.strict", ImageLookup)
 constant Inside = "\tcolumn >= 0 and column < Width and row >= 0 and row < Height"
+OfFiles(files Texts) FolderTypes slow
+	Callees.OfFiles(List(Text) + "Byte.strict").shapes.Length is 1
+	mutable shapes = List(Mutable(TypeShape))
+	for files
+		shapes.Add(TypeShape(Fusion.Read(value)))
+	FolderTypes(files, shapes).Repeating
+Shapes(files Texts) List(TypeShape) slow
+	Callees.Shapes(List(Text) + "Byte.strict").First.lines.Length > 0
+	loaded = OfFiles(files)
+	for files
+		TypeShape(Fusion(loaded.shapes(index).lines, value, loaded).Fused)
+ShapeIn(path Text, files Texts, shapes List(TypeShape)) TypeShape slow
+	Callees.ShapeIn("Byte.strict", List(Text) + "Byte.strict", List(TypeShape)).lines.Length > 0
+	raw = Fusion.Read(path)
+	at = files.Index(path)
+	hasAll = shapes.Length is files.Length
+	replaced = at >= 0 and hasAll then shapes.Slice(0, at) + TypeShape(raw) + shapes.Slice(
+		at + 1, shapes.Length - at - 1
+	) else shapes
+	allFiles = at >= 0 then files else List(Text) + path + files
+	allShapes = at < 0 and hasAll then List(TypeShape) + TypeShape(raw) + shapes else replaced
+	TypeShape(Fusion(raw, path, FolderTypes(allFiles, allShapes).Repeating).Fused)
 Lines(receiver Text, method Text, at Number) Texts
-	Blurring.Lines("image", "IsInside", 4).Last is Inside
-	Blurring.Lines("image", "IsInside", 4).First is "IsInside(pixel Number, x Number, y Number) Boolean"
+	Callees(Sums, "C/Work.strict", ClashedLookup).Lines("image", "IsInside", 4).Length is 0
 	Blurring.Lines("image", "Missing", 4).Length is 0
 	Blurring.Lines("pixel", "Floor", 4).Length is 0
+	Blurring.Lines("image", "IsInside", 4).Last is Inside
+	Blurring.Lines("image", "IsInside", 4).First is "IsInside(pixel Number, x Number, y Number) Boolean"
+	Callees(Sums, "Other/Work.strict", ImageLookup).Lines("Image", "IsInside", 4).Last is Inside
 	Blurring.Lines("", "Sums", 4) is Sums
 	found = receiver is "" then lines else Source(TypeOf(receiver, at))
 	for found
-		if value.StartsWith(method + "(") or value is method
-			return found.Slice(index, Callees(found, folder).BlockEnd(index) - index)
+		isMatch = value.StartsWith(method + "(") or value.StartsWith(method + " ") or value is method
+		if TypeShape(found).IsMethodHeader(value) and isMatch
+			return found.Slice(index, Callees(found).BlockEnd(index) - index)
 	List(Text)
 Source(type Text) Texts
-	Blurring.Source("Image").First is "has Size"
+	Callees(Sums, "C/Work.strict", ClashedLookup).Source("Image").Length is 0
 	Blurring.Source("").Length is 0
 	Blurring.Source("Missing").Length is 0
-	path = folder + "/" + type + ".strict"
-	type is not "" and folder is not "" and File(path).Exists then File(path).ReadLines else List(Text)
+	Callees(Sums, "Other/Work.strict", ImageLookup).Source("Image").First is "has Size"
+	Blurring.Source("Image").First is "has Size"
+	ShapeOf(type).lines
+ShapeOf(type Text) TypeShape
+	Callees(Sums, "C/Work.strict", ClashedLookup).ShapeOf("Image").lines.Length is 0
+	Blurring.ShapeOf("Color").MemberScope.names.First is "Red"
+	if type is "" or lookup.files.Length is 0
+		return TypeShape(List(Text))
+	at = FileIndex(type)
+	if at < 0
+		return TypeShape(List(Text))
+	at < lookup.shapes.Length then lookup.shapes(at) else TypeShape(Fusion.Read(lookup.files(at)))
+FileIndex(type Text) Number
+	Callees(Sums, "C/Work.strict", ClashedLookup).FileIndex("Image") is Number.NotFound
+	Callees(Sums, "A/Work.strict", ClashedLookup).FileIndex("Image") is 0
+	Blurring.FileIndex("ImageProcessing/Color") is 1
+	if type.IndexOf("/") >= 0
+		positions = lookup.Positions(lookup.Names(source))
+		return type is in positions then positions(type) else Number.NotFound
+	shorts = lookup.shortNames.Length > 0 then lookup.shortNames else ResolveCheck.TypeNames(lookup.files)
+	same = TypeChoice(lines).FindSameName(lookup.files, shorts, type)
+	chosen = same.Length > 1 then lookup.Primary(lookup.Choice(lines), same, source, type) else ""
+	picked = same.Length is 1 then same.First else chosen
+	picked is "" then Number.NotFound else lookup.files.Index(picked)
+MemberScope(type Text) Scope
+	Callees(Sums, "C/Work.strict", ClashedLookup).MemberScope("Image").names.Length is 0
+	Callees(Sums, "", FusedAverage.NoLookup, rgKnown).MemberScope("Rg").names is ("Red", "Green")
+	Blurring.MemberScope("Color").names is ("Red", "Green", "Blue", "Alpha")
+	if known.names.Length > 0 and known.names.Count(type) is 1 and known.IsKnown(type)
+		return known.MembersOf(type)
+	ShapeOf(type).MemberScope
+IsAveragedType(element Text) Boolean
+	Callees(Sums, "", FusedAverage.NoLookup, namedKnown).IsAveragedType("Named") is false
+	Callees(Sums, "C/Work.strict", ClashedLookup).IsAveragedType("Image") is false
+	Blurring.IsAveragedType("Number")
+	Blurring.IsAveragedType("Color")
+	if element is TypeName.Number
+		return true
+	members = MemberScope(element)
+	if members.names.Length < 2
+		return false
+	for members.types
+		if value is not TypeName.Number and value is not "Byte" and MemberScope(value).TypeOf("number") is not TypeName.Number
+			return false
+	true
 TypeOf(name Text, at Number) Text
-	Blurring.TypeOf("image", 2) is "Image"
-	Blurring.TypeOf("pixel", 2) is "Number"
+	Callees(Sums, "C/Work.strict", ClashedLookup).TypeOf("image", 2) is ""
 	Blurring.TypeOf("nothing", 2) is ""
-	Callees(("has image Image", "Run", "\timage"), "").TypeOf("image", 2) is "Image"
-	Callees(("has image Image", "Run", "\t1", "Other(image Number)", "\t1"), "").TypeOf("image", 4) is "Number"
-	Callees(("has folder = \"\"", "Run", "\tfolder"), "").TypeOf("folder", 2) is "Text"
+	Blurring.TypeOf("image", 2) is "Image"
+	Blurring.TypeOf("Image", 2) is "Image"
+	Blurring.TypeOf("pixel", 2) is "Number"
+	Callees(("has image Image", "Run", "\timage")).TypeOf("image", 2) is "Image"
+	Callees(("has image Image", "Run", "\t1", "Other(image Number)", "\t1")).TypeOf("image", 4) is "Number"
+	Callees(("has folder = \"\"", "Run", "\tfolder")).TypeOf("folder", 2) is "Text"
+	if name is ""
+		return ""
 	mutable header = 0
 	for at
 		header = Nesting.Indent(lines(index)) is 0 then index else header
 	parameters = HeaderTokens(Tokenizer(lines(header)).Tokens)
 	position = parameters.ParameterNames.Index(name)
-	position < 0 then TypeShape(lines).MemberScope.TypeOf(name) else parameters.ParameterTypes(position)
+	declared = position < 0 then TypeShape(lines).MemberScope.TypeOf(name) else parameters.ParameterTypes(position)
+	resolved = declared is not "" then declared else LocalType(name, header + 1, at)
+	isBuiltin = resolved is TypeName.Number or resolved is "Text" or resolved is "Boolean"
+	isMissing = resolved is not "" and lookup.files.Length > 0 and isBuiltin is false and FileIndex(resolved) < 0
+	isUpper = name(0).Lower is not name(0) and FileIndex(name) >= 0
+	isMissing then "" else (resolved is not "" then resolved else (isUpper then name else ""))
+LocalType(name Text, fromLine Number, toLine Number) Text
+	Blurring.LocalType("missing", 1, 2) is ""
+	Callees(("Run", "\timg = Image(1)", "\timg"), "Other/Work.strict", ImageLookup).LocalType("img", 1, 2) is "Image"
+	for Range(fromLine, toLine.Minimum(lines.Length))
+		tokens = Tokenizer(lines(value).TrimStart).Tokens
+		if tokens.Length >= 3 and tokens(0) is name and tokens(1) is "=" and FileIndex(tokens(2)) >= 0
+			return tokens(2)
+	""
 Parts(text Text) Texts
 	Blurring.Parts("pixel, f(a, b), value") is ("pixel", "f(a, b)", "value")
 	mutable parts = List(Mutable(Text))

@@ -70,7 +70,7 @@ CompileClean(raw Texts, known Dictionary(Text, TypeEntry), problem = "") LinkRou
 LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry), problem = "") LinkRound slow
 	File(path).InMemory(Text.Combine(stubbed, "\n"))
 	inferred = InferenceDisk(root).Load(chosen, stamped)
-	fused = Fusion(stubbed, Path(path).PathOnly.text).Fused
+	fused = Fusion(stubbed, path, FolderTypes(chosen, List(TypeShape)).Repeating, inferred.types).Fused
 	fullName = FileCompiler.FullName(path, root)
 	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
 	entry = FrontProfile.Entry(main, true, compiler.isQuiet, compiler.selection)
@@ -154,7 +154,7 @@ CleanTyped(lines Texts) Texts slow
 		current = next
 	List(Text)
 CleanCodegen(lines Texts, inferred TypeInference) Texts slow
-	fused = Fusion(lines, Path(path).PathOnly.text).Fused
+	fused = Fusion(lines, path, FolderTypes(chosen, List(TypeShape)).Repeating, inferred.types).Fused
 	fullName = FileCompiler.FullName(path, root)
 	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
 	tester = TestCodegen(main, compiler.isQuiet, compiler.selection)

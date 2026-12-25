@@ -130,8 +130,7 @@ Inference(files Texts) TypeInference
 	inferring = Inferring(files, shapes, Generics(files, shapes))
 	inferring.Refine(inferring.Raw)
 Shapes(files Texts) List(TypeShape)
-	for files
-		TypeShape(Fusion(Fusion.Read(value), Path(value).PathOnly.text).Fused)
+	Callees.Shapes(files)
 Generics(files Texts, shapes List(TypeShape)) Texts
 	ResolveCheck.Generics(("A.strict", "B.strict"), Itemed) is ("B")
 	for shapes

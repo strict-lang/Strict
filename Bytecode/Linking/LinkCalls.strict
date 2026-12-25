@@ -2,6 +2,7 @@ has paths = Dictionary(Text, Text)
 has fused = Dictionary(Text, Texts)
 has edges = Dictionary(Text, Texts)
 has isChecked = false
+has lookup = FusedAverage.NoLookup
 constant Sample = LinkCalls(
 	Dictionary(("Strict/Logger", "./Logger.strict")),
 	Dictionary(("./Logger.strict", ("has text Text", "Log(message Text)", "\t1"))),
@@ -34,7 +35,8 @@ Prepare(linker Linker, entries List(TypeEntry), signatures Texts) Linker
 	isCold = entries.Length is 1 and (hasKnown or hasRun and linker.Known.Length * 3 < sources.Length)
 	if isCold and signatures.Length is 0 and sources.Length >= InferenceDisk.MinimumFiles
 		return Linker(linker, calls = BuildCold(linker, sources, names, mapped))
-	Linker(linker, calls = LinkCalls(mapped, isChecked = linker.calls.isChecked))
+	folders = FolderTypes(sources, List(TypeShape)).Repeating
+	Linker(linker, calls = LinkCalls(mapped, isChecked = linker.calls.isChecked, lookup = folders))
 FullNames(linker Linker, sources Texts) Texts
 	LinkCalls.FullNames(Linker.Hello, List(Text) + "./Logger.strict") is ("Strict/Logger")
 	isSame = linker.main.typeNames.Length is sources.Length
@@ -62,14 +64,16 @@ MapPaths(names Texts, sources Texts) Dictionary(Text, Text)
 BuildCold(linker Linker, sources Texts, names Texts, mapped Dictionary(Text, Text)) LinkCalls
 	constant cold = LinkCalls.BuildCold(Linker.Hello, List(Text) + "./Any.strict", List(Text) + "Strict/Any", anyMap)
 	cold.fused.Length is 1
-	allFused = FusedAll(sources)
+	loaded = Callees.OfFiles(sources)
+	allFused = FusedAll(sources, loaded)
 	scanner = LinkScan.Of(linker, names)
 	scanned = ScannedAll(scanner, names, allFused)
-	LinkCalls(mapped, MapFused(sources, allFused), ParseEdges(scanned), linker.calls.isChecked)
-FusedAll(sources Texts) List(Texts) slow
+	LinkCalls(mapped, MapFused(sources, allFused), ParseEdges(scanned), linker.calls.isChecked, loaded)
+FusedAll(sources Texts, loaded = FusedAverage.NoLookup) List(Texts) slow
 	LinkCalls.FusedAll(List(Text) + "./Any.strict").First.Length > 0
+	table = loaded.files.Length is sources.Length then loaded else Callees.OfFiles(sources)
 	for sources
-		Fusion(Fusion.Read(value), Path(value).PathOnly.text).Fused
+		Fusion(table.shapes(index).lines, value, table).Fused
 ScannedAll(scanner LinkScan, names Texts, allFused List(Texts)) List(Texts)
 	LinkCalls.ScannedAll(LinkScan.Sample, List(Text) + "Strict/Count", List(Texts) + LinkScan.CountLines).First.Length is 1
 	for names
@@ -89,9 +93,9 @@ ParseEdges(scanned List(Texts)) Dictionary(Text, Texts)
 		if parts.Length > 1
 			result(parts.First) = parts.Slice(1, parts.Length - 1)
 	result
-Fuse(path Text, folder Text) Texts
-	Sample.Fuse("./Logger.strict", ".").First is "has text Text"
-	path is in fused then fused(path) else Fusion(Fusion.Read(path), folder).Fused
+Fuse(path Text, known = FusedAverage.NoKnown) Texts
+	Sample.Fuse("./Logger.strict").First is "has text Text"
+	path is in fused then fused(path) else Fusion(Fusion.Read(path), path, lookup, known).Fused
 Expand(targets Texts) Texts
 	LinkCalls.Expand(List(Text) + "Strict/A.Run") is ("Strict/A.Run")
 	Sample.Expand(List(Text) + "Strict/A.Run") is ("Strict/A.Run", "Strict/B.Go", "Strict/C.Done")

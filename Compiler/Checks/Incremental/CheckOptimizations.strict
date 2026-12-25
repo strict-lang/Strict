@@ -1,0 +1,237 @@
+has logger
+constant serverVar = "STRICT_SERVER"
+constant gpuVar = "STRICT_GPU"
+constant failedPrefix = "Failed:"
+constant withinTag = "_Within"
+constant vectorTag = "^fsloop"
+constant toolSeconds = CommandLimit.Scale(120)
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant shadeCode = (
+	"has red Byte",
+	"has green Byte",
+	"has blue Byte"
+)
+constant pictureCode = (
+	"has width Number",
+	"has height Number",
+	"has tones List(Shade)",
+	"constant Span = 1",
+	"Within(spot Number, dx Number, dy Number) Boolean",
+	"\tPicture(2, 2, List(Shade)).Within(0, 0, 0)",
+	"\tcol = spot % width + dx",
+	"\trow = (spot / width).Floor + dy",
+	"\tcol >= 0 and col < width and row >= 0 and row < height",
+	"Sample(spot Number) List(Shade)",
+	"\tfor dy, dx in Range(-Span, Span + 1), Range(-Span, Span + 1)",
+	"\t\tif Within(spot, dx, dy)",
+	"\t\t\ttones(spot + dx + dy * width)"
+)
+constant pkgAppCode = (
+	"has logger",
+	"constant Span = 1",
+	"Run",
+	"\tpic = Filled",
+	"\tblurred = Blur(pic, pic.tones)",
+	"\tmat = Multiply(Grid(4, 3), Grid(4, 5), 4)",
+	"\tsummed = Total(Grid(16, 2)) + RangeValues(8).Average",
+	"\tsorted = (9, 3, 7, 1, 5).Sorted",
+	"\tbuilt = BuildText((\"aa\", \"bb\", \"cc\"))",
+	"\ttallied = CountWords((\"x\", \"y\", \"x\", \"z\", \"x\"))",
+	"\trow1 = \"\" + blurred.First.red + \" \" + (mat.First * 100).Floor + \" \" + (summed * 100).Floor",
+	"\tlogger.Log(row1 + \" \" + sorted.First + \" \" + built + \" \" + tallied(\"x\"))",
+	"Filled Picture",
+	"\tPkgApp(Logger).Filled.tones.Length is 16",
+	"\tPicture(4, 4, MadeShades(16))",
+	"MadeShades(count Number) List(Shade)",
+	"\tPkgApp(Logger).MadeShades(2).Length is 2",
+	"\tfor count",
+	"\t\tShade(Byte(index * 10 + 5), Byte(index * 6 + 3), Byte(index * 4 + 1))",
+	"Blur(pic Picture, tones List(Shade)) List(Shade)",
+	"\tPkgApp(Logger).Blur(PkgApp(Logger).Filled, PkgApp(Logger).Filled.tones).Length is 16",
+	"\tfor tones",
+	"\t\tNeighbors(pic, tones, index).Average",
+	"Neighbors(pic Picture, tones List(Shade), spot Number) List(Shade)",
+	"\tPkgApp(Logger).Neighbors(PkgApp(Logger).Filled, PkgApp(Logger).Filled.tones, 5).Length is 9",
+	"\tfor dy, dx in Range(-Span, Span + 1), Range(-Span, Span + 1)",
+	"\t\tif pic.Within(spot, dx, dy)",
+	"\t\t\ttones(spot + dx + dy * pic.width)",
+	"Grid(size Number, factor Number) Float32s",
+	"\tPkgApp(Logger).Grid(2, 3).Length is 4",
+	"\tfor size * size",
+	"\t\t(index * factor + 1) * 0.25",
+	"Multiply(left Float32s, right Float32s, size Number) Float32s",
+	"\tPkgApp(Logger).Multiply(PkgApp(Logger).Grid(2, 1), PkgApp(Logger).Grid(2, 1), 2).Length is 4",
+	"\tfor size * size",
+	"\t\tDot(left, right, size, index)",
+	"Dot(left Float32s, right Float32s, size Number, cell Number) Number",
+	"\tPkgApp(Logger).Dot((1, 2, 3, 4), (1, 0, 0, 1), 2, 0) is 1",
+	"\trow = (cell / size).Floor * size",
+	"\tcol = cell % size",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(row + index) * right(index * size + col)",
+	"\tsum",
+	"Total(items Float32s) Number",
+	"\tPkgApp(Logger).Total((1, 2, 3)) is 12",
+	"\tmutable total = 0",
+	"\tfor items",
+	"\t\ttotal = total + value * 2",
+	"\ttotal",
+	"RangeValues(limit Number) Numbers",
+	"\tPkgApp(Logger).RangeValues(2) is (1, 3)",
+	"\tfor limit",
+	"\t\tindex * 2 + 1",
+	"BuildText(parts Texts) Text",
+	"\tPkgApp(Logger).BuildText((\"a\", \"b\")) is \"a;b;\"",
+	"\tmutable result = \"\"",
+	"\tfor parts",
+	"\t\tresult = result + value + \";\"",
+	"\tresult",
+	"CountWords(words Texts) Dictionary(Text, Number)",
+	"\tPkgApp(Logger).CountWords((\"a\", \"a\"))(\"a\") is 2",
+	"\tmutable counts = Dictionary(Text, Number)",
+	"\tfor words",
+	"\t\tcounts(value) = (value is in counts then counts(value) else 0) + 1",
+	"\tcounts"
+)
+constant helperCode = (
+	"constant Radius = 1",
+	"Patch(canvas Picture, palette List(Shade), at Number) List(Shade)",
+	"\tfor oy, ox in Range(-Radius, Radius + 1), Range(-Radius, Radius + 1)",
+	"\t\tif canvas.Within(at, ox, oy)",
+	"\t\t\tpalette(at + ox + oy * canvas.width)",
+	"InnerSum(matA Float32s, matB Float32s, span Number, slot Number) Number",
+	"\tOutsideHelper.InnerSum((1, 2, 3, 4), (1, 0, 0, 1), 2, 0) is 1",
+	"\tbase = (slot / span).Floor * span",
+	"\toffset = slot % span",
+	"\tmutable acc = 0",
+	"\tfor span",
+	"\t\tacc = acc + matA(base + index) * matB(index * span + offset)",
+	"\tacc",
+	"SpanValues(count Number) Numbers",
+	"\tOutsideHelper.SpanValues(2) is (1, 3)",
+	"\tfor count",
+	"\t\tindex * 2 + 1",
+	"Ordered(entries Numbers) Numbers",
+	"\tOutsideHelper.Ordered((3, 1)) is (1, 3)",
+	"\tentries.Sorted",
+	"Assemble(chunks Texts) Text",
+	"\tOutsideHelper.Assemble((\"a\", \"b\")) is \"a;b;\"",
+	"\tmutable buf = \"\"",
+	"\tfor chunks",
+	"\t\tbuf = buf + value + \";\"",
+	"\tbuf",
+	"Tally(keys Texts) Dictionary(Text, Number)",
+	"\tOutsideHelper.Tally((\"a\", \"a\"))(\"a\") is 2",
+	"\tmutable table = Dictionary(Text, Number)",
+	"\tfor keys",
+	"\t\ttable(value) = (value is in table then table(value) else 0) + 1",
+	"\ttable"
+)
+constant outsideAppCode = (
+	"has logger",
+	"Run",
+	"\tcanvas = Seeded",
+	"\tsmoothed = SmoothStatic(canvas, canvas.tones)",
+	"\tdirect = SmoothInstance(canvas)",
+	"\tprod = Product(Matrix(4, 3), Matrix(4, 5), 4)",
+	"\ttotal = VectorSum(Matrix(16, 2)) + OutsideHelper.SpanValues(8).Average",
+	"\tranked = OutsideHelper.Ordered((9, 3, 7, 1, 5))",
+	"\tjoined = OutsideHelper.Assemble((\"aa\", \"bb\", \"cc\"))",
+	"\tmap = OutsideHelper.Tally((\"x\", \"y\", \"x\", \"z\", \"x\"))",
+	"\tsameBlur = smoothed is direct then smoothed.First.red else -1",
+	"\trow1 = \"\" + sameBlur + \" \" + (prod.First * 100).Floor + \" \" + (total * 100).Floor",
+	"\tlogger.Log(row1 + \" \" + ranked.First + \" \" + joined + \" \" + map(\"x\"))",
+	"Seeded Picture",
+	"\tOutsideApp(Logger).Seeded.tones.Length is 16",
+	"\tPicture(4, 4, Palette(16))",
+	"Palette(limit Number) List(Shade)",
+	"\tOutsideApp(Logger).Palette(2).Length is 2",
+	"\tfor limit",
+	"\t\tShade(Byte(index * 10 + 5), Byte(index * 6 + 3), Byte(index * 4 + 1))",
+	"SmoothStatic(canvas Picture, palette List(Shade)) List(Shade)",
+	"\tOutsideApp(Logger).SmoothStatic(OutsideApp(Logger).Seeded, OutsideApp(Logger).Seeded.tones).Length is 16",
+	"\tfor palette",
+	"\t\tOutsideHelper.Patch(canvas, palette, index).Average",
+	"SmoothInstance(canvas Picture) List(Shade)",
+	"\tOutsideApp(Logger).SmoothInstance(OutsideApp(Logger).Seeded).Length is 16",
+	"\tfor canvas.tones.Length",
+	"\t\tcanvas.Sample(index).Average",
+	"Matrix(span Number, step Number) Float32s",
+	"\tOutsideApp(Logger).Matrix(2, 3).Length is 4",
+	"\tfor span * span",
+	"\t\t(index * step + 1) * 0.25",
+	"Product(matA Float32s, matB Float32s, span Number) Float32s",
+	"\tOutsideApp(Logger).Product(OutsideApp(Logger).Matrix(2, 1), OutsideApp(Logger).Matrix(2, 1), 2).Length is 4",
+	"\tfor span * span",
+	"\t\tOutsideHelper.InnerSum(matA, matB, span, index)",
+	"VectorSum(values Float32s) Number",
+	"\tOutsideApp(Logger).VectorSum((1, 2, 3)) is 12",
+	"\tmutable total = 0",
+	"\tfor values",
+	"\t\ttotal = total + value * 2",
+	"\ttotal"
+)
+constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_parallel ^fsloop"
+constant sampleOutIr = "OutsideHelperPatchAveraged PictureSampleAveraged SpanValuesAveraged " + samplePkgIr
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	problem = Check
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/Incremental/CheckOptimizations.strict repeats it with " + tool)
+	logger.Log("CheckOptimizations passed: package and external programs emit matching forms with " + tool)
+	0
+Check Text slow
+	home = Directory.Current
+	served = Process.Variable(serverVar)
+	gpu = Process.Variable(gpuVar)
+	folder = Directory.Temporary + "/Opt_" + Process.Id
+	WriteProject(folder)
+	Directory.Change(folder)
+	Process.ChangeVariable(serverVar, "0")
+	Process.ChangeVariable(gpuVar, "0")
+	problem = VerifyProject
+	Process.ChangeVariable(gpuVar, gpu)
+	Process.ChangeVariable(serverVar, served)
+	Directory.Change(home)
+	ignore(problem is "" then Directory.Delete(folder) is not Error else false)
+	problem
+WriteProject(folder Text) slow
+	Directory.Create(folder + "/Pkg")
+	Directory.Create(folder + "/Outside")
+	ignore(Process.RunTool("git", "init -q \"" + folder + "\""))
+	File(folder + "/Pkg/Shade.strict").Write(shadeCode)
+	File(folder + "/Pkg/Picture.strict").Write(pictureCode)
+	File(folder + "/Pkg/PkgApp.strict").Write(pkgAppCode)
+	File(folder + "/Outside/OutsideHelper.strict").Write(helperCode)
+	File(folder + "/Outside/OutsideApp.strict").Write(outsideAppCode)
+VerifyProject Text slow
+	pkgOut = BuildAndRun("Pkg/PkgApp")
+	if pkgOut.StartsWith(failedPrefix)
+		return "PkgApp " + pkgOut
+	outOut = BuildAndRun("Outside/OutsideApp")
+	if outOut.StartsWith(failedPrefix)
+		return "OutsideApp " + outOut
+	if pkgOut is not outOut
+		return "OutputMismatch: PkgApp='" + pkgOut + "' vs OutsideApp='" + outOut + "'"
+	VerifyForms(File("./Pkg/obj/PkgApp.emitted").ReadText, File("./Outside/obj/OutsideApp.emitted").ReadText)
+BuildAndRun(program Text) Text slow
+	built = Process.RunTool(tool, "build " + program + ".strict", toolSeconds)
+	if built.exitCode is not 0
+		return failedPrefix + " build " + built.Output + built.error
+	ran = Process.RunTool("./" + program + (Process.OperatingSystem is "Windows" then ".exe" else ""), "", toolSeconds)
+	ran.exitCode is 0 then ran.Output.Trim else failedPrefix + " run " + ran.Output + ran.error
+VerifyForms(pkgMlir Text, outMlir Text) Text
+	CheckOptimizations(Logger).VerifyForms(samplePkgIr, sampleOutIr) is ""
+	CheckOptimizations(Logger).VerifyForms("Averaged", "no_fusion").StartsWith("MissingOptimizedForm:")
+	if pkgMlir.IndexOf("NeighborsAveraged") < 0 or CountHits(pkgMlir, withinTag) < 5
+		return "MissingOptimizedForm: PkgApp missing NeighborsAveraged or unswitched Within"
+	for ("OutsideHelperPatchAveraged", "PictureSampleAveraged", "SpanValuesAveraged", "@strict_parallel", vectorTag)
+		if outMlir.IndexOf(value) < 0 or value.StartsWith("@") and pkgMlir.IndexOf(value) < 0
+			return "MissingOptimizedForm: missing " + value + " in emitted MLIR"
+	isMissingOut = CountHits(outMlir, withinTag) < 5 or pkgMlir.IndexOf(vectorTag) < 0
+	isMissingOut then "MissingOptimizedForm: unswitching/vector" else ""
+CountHits(text Text, needle Text) Number
+	CheckOptimizations(Logger).CountHits("a_Within b_Within c", withinTag) is 2
+	text.Split(needle).Length - 1

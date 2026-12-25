@@ -147,7 +147,8 @@ BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen =
 	constant reordered = ("./Text.strict", "./Logger.strict", "./TextWriter.strict")
 	constant built = MethodGroups.BuildMain(preparedLogging, "./Logger.strict", ".", InferenceDisk.Logged, reordered)
 	built.typeNames.First is "Strict/Text"
-	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
+	folders = FolderTypes(chosen, List(TypeShape)).Repeating
+	lines = Fusion(Fusion.Read(source), source, folders, inf.types).Fused
 	isSame = host.Files.Length > 0 and host.Files is chosen
 	names = isSame then host.Names else FileCompiler.FullNames(chosen, root)
 	mapped = isSame and host.Packages.Length > 0 then host.Packages else MethodHeaders.Packages(names)

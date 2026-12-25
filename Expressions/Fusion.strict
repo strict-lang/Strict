@@ -1,8 +1,11 @@
 has lines Texts
-has folder = ""
+has source = ""
+has lookup = FusedAverage.NoLookup
+has known = FusedAverage.NoKnown
 constant Averaging = Fusion(("Run Number", "\tOnes(2).Average + 1", "Ones(count Number) Numbers", "\tOnes(2) is (1, 1)", "\tfor count", "\t\t1"))
 constant Grays = ("Run Color", "\tGrays(2).Average", "Grays(count Number) Colors", "\tfor count", "\t\tColor(1, 1, 1)")
-constant Coloring = Fusion(Grays, "ImageProcessing")
+constant Coloring = Fusion(Grays, "ImageProcessing/BenchBlur.strict", Callees.ImageLookup)
+constant Crossed = Fusion(FusedAverage.CallerLines, "App/Work.strict", FusedAverage.SampleLookup)
 constant average = ").Average"
 constant tabs = "\t\t"
 Read(path Text) Texts slow
@@ -10,43 +13,74 @@ Read(path Text) Texts slow
 	Fusion.Read("Any.strict").Length > 3
 	read = File(path).ReadLines
 	read is Error then List(Text) else read
+AveragedMarks(raw Texts) Texts
+	Fusion.AveragedMarks(("Run", "\t1")).Length is 0
+	Fusion.AveragedMarks(Averaging.lines) is ("Ones(2).Average + 1")
+	for raw
+		if value.IndexOf(average) >= 0
+			value.Trim
+Lookup Callees
+	Coloring.Lookup.MemberScope("Color").names.First is "Red"
+	Callees(lines, source, lookup, known)
 Fused Texts
+	Fusion(Grays, "C/Work.strict", Callees.ClashedLookup).Fused is Grays
 	Averaging.Fused(1) is "\tOnesAveraged(2) + 1"
 	Averaging.Fused(6) is "OnesAveraged(count Number) Number"
 	Averaging.Fused.Last is "\tfusedSum / fusedCount"
+	Crossed.Fused(3) is "\t\tHelperPatchAveraged(pic, shades, index)"
+	Crossed.Fused(6) is "\t\tPictureSampleAveraged(pic, index)"
 	mutable result = Rewritten
 	for Called
-		result = result + FusedAverage(Fusion(lines, folder), value).Lines
-	Unswitching(result, folder).Lines
+		result = result + Synthesize(value)
+	Unswitching(result, source, lookup, known).Lines
+Helper(key = "") FusedAverage
+	Averaging.Helper("Ones").name is "Ones"
+	FusedAverage(Fusion(lines, source, lookup, known), key)
+Synthesize(key Text) Texts
+	Averaging.Synthesize("Ones").First is "OnesAveraged(count Number) Number"
+	Crossed.Synthesize("Helper.Patch").First is "HelperPatchAveraged(pic Picture, shades List(Shade), spot Number) Shade"
+	Crossed.Synthesize("Picture:Sample").First is "PictureSampleAveraged(fusedSelf Picture, spot Number) Shade"
+	if key.IndexOf(".") < 0 and key.IndexOf(":") < 0
+		return Helper(key).Lines
+	adapted = Helper.Adapt(key)
+	methodName = HeaderTokens(Tokenizer(adapted.First).Tokens).tokens.First
+	FusedAverage(Fusion(adapted, source, lookup, known), methodName).Lines
 Rewritten Texts
 	Averaging.Rewritten(2) is "Ones(count Number) Numbers"
 	for lines
-		FusedLine(value)
-FusedLine(line Text) Text
+		FusedLine(value, index)
+FusedLine(line Text, lineIndex = 0) Text
 	Averaging.FusedLine("\tOnes(2).Average") is "\tOnesAveraged(2)"
-	if Average(line) is ""
+	Crossed.FusedLine("\t\tHelper.Patch(pic, shades, index).Average", 3) is "\t\tHelperPatchAveraged(pic, shades, index)"
+	key = Average(line, lineIndex)
+	if key is ""
 		return line
+	if key.IndexOf(".") > 0 or key.IndexOf(":") > 0
+		return Helper.RewriteCall(line, key)
 	at = line.IndexOf(average)
 	start = Opening(line, at)
 	call = "Averaged" + line.Substring(start, at + 1 - start)
 	line.Substring(0, start) + call + line.Substring(at + 9, line.Length - at - 9)
 Called Texts
 	Averaging.Called is ("Ones")
+	Crossed.Called is ("Helper.Patch", "Picture:Sample")
 	mutable names = List(Mutable(Text))
 	for lines
-		name = Average(value)
+		name = Average(value, index)
 		if name is not "" and name is not in names
 			names.Add(name)
 	names
-Average(line Text) Text
-	Averaging.Average("\tOnes(2).Average") is "Ones"
+Average(line Text, lineIndex = 0) Text
 	Averaging.Average("\tx.Ones(2).Average") is ""
+	Averaging.Average("\tOnes(2).Average") is "Ones"
+	Crossed.Average("\t\tHelper.Patch(pic, shades, index).Average", 3) is "Helper.Patch"
 	at = line.IndexOf(average)
 	start = at < 0 then -1 else Opening(line, at)
 	if start < 1
 		return ""
 	name = Name(line, start)
-	(start - name.Length is 0 or line(start - name.Length - 1) is not ".") and IsFusable(name) then name else ""
+	isOwn = start - name.Length is 0 or line(start - name.Length - 1) is not "."
+	isOwn then (IsFusable(name) then name else "") else Helper.Key(line, lineIndex)
 Opening(line Text, closing Number) Number
 	Averaging.Opening("Ones(f(2)).Average", 9) is 4
 	mutable depth = 0
@@ -62,15 +96,18 @@ Name(line Text, start Number) Text
 	mutable begin = start
 	for start
 		character = line(start - 1 - index)
-		if begin is start - index and character.Upper is not character.Lower
+		isWord = character.Upper is not character.Lower or character >= "0" and character <= "9"
+		if begin is start - index and isWord
 			begin = start - 1 - index
 	line.Substring(begin, start - begin)
 IsFusable(name Text) Boolean
-	Averaging.IsFusable("Ones")
 	Averaging.IsFusable("Run") is false
+	Fusion(Grays, "C/Work.strict", Callees.ClashedLookup).IsFusable("Grays") is false
+	Averaging.IsFusable("Ones")
+	Coloring.IsFusable("Grays")
 	header = Header(name)
 	element = header < 0 then "" else Element(lines(header))
-	if element is "" or element is not "Number" and MemberScope(element).names.Length is 0
+	if element is "" or Lookup.IsAveragedType(element) is false
 		return false
 	ending = Ending(header)
 	mutable last = ""
@@ -102,8 +139,8 @@ Element(header Text) Text
 	returned = HeaderTokens(Tokenizer(header).Tokens).ReturnType
 	returned.EndsWith("s") then returned.Substring(0, returned.Length - 1) else ""
 MemberScope(element Text) Scope
+	Averaging.MemberScope("Color").names.Length is 0
 	Coloring.MemberScope("Color").names is ("Red", "Green", "Blue", "Alpha")
 	Coloring.MemberScope("Color").types is ("Byte", "Byte", "Byte", "Byte")
-	Averaging.MemberScope("Color").names.Length is 0
-	path = folder + "/" + element + ".strict"
-	TypeShape(folder is not "" and File(path).Exists then File(path).ReadLines else List(Text)).MemberScope
+	Fusion(Grays, "Other/Work.strict", Callees.ImageLookup).MemberScope("Color").names is ("Red", "Green", "Blue", "Alpha")
+	Lookup.MemberScope(element)

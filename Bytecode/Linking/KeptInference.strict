@@ -64,7 +64,7 @@ IsReusable(files Texts, path Text, isVerified = false) Boolean
 	if tested is not path or base.files is not files or folder is not Directory.Current
 		return false
 	isFresh = isVerified or Stamps(Rest(files, path)) is stamps
-	isFresh and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines, true) is signature
+	isFresh and Signature(Callees.ShapeIn(path, base.files, base.shapes).lines, true) is signature
 Signature(lines Texts, isForInference = false) Text
 	Empty.Signature(("Run", "\t1")) is Empty.Signature(("Run", "\t2"))
 	Empty.Signature(("has items Generics", "Run", "\t1")) is not Empty.Signature(("has items Numbers", "Run", "\t1"))
@@ -83,7 +83,8 @@ Describe(lines Texts, isForInference = false) Text
 	touched = ChangedParameters(lines).Add(KnownTypes.NoMembers) to Text
 	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods + "|" + touched
 	constants = ConstantLines(lines).Unindented
-	Text.Combine((isForInference then ConstantSignature(constants).Normalized else constants) + marks, "\n")
+	averaged = Fusion.AveragedMarks(lines)
+	Text.Combine((isForInference then ConstantSignature(constants).Normalized else constants) + marks + averaged, "\n")
 Mentioned(files Texts, at Number) KeptInference
 	Writing.base.files is Pair and Writing.stamps.Length is 1
 	shapes = Phases.Shapes(files)
@@ -95,7 +96,7 @@ Mentioned(files Texts, at Number) KeptInference
 	KeptInference(Directory.Current, inferring, stamped, inferred, typed, mentioned, typed, files(at), signed)
 Replaced(files Texts, at Number) KeptInference
 	Writing.Replaced(Pair, 1).joined is ResolveCheck.Inference(Pair)
-	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
+	shape = Callees.ShapeIn(files(at), base.files, base.shapes)
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at + 1, base.shapes.Length - at - 1)
 	folders = FolderTypes(files, shapes)
 	indexed = TypeInference(KnownTypes(raw.types, positions = folders.Positions(raw.types.names)), raw.constants)
@@ -148,7 +149,7 @@ Fresh(rest Texts, names Texts) KeptInference
 	KeptInference(Directory.Current, inferring, current, inferred, typed, names, inferred)
 Joined(files Texts, at Number) KeptInference
 	loggers.Joined(Swapped, 1).joined.types.names is ("TextWriter", "Logger")
-	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
+	shape = Callees.ShapeIn(files(at), base.files, base.shapes)
 	templates = shape.UsesGenerics then base.templates + ResolveCheck.TypeName(files(at)) else base.templates
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at, base.shapes.Length - at)
 	leaf = Alone(files(at), shape, templates)

@@ -122,7 +122,7 @@ PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInferen
 	if problem is not ""
 		return List(Text) + (ErrorPrefix + problem)
 	folder = Path(path).PathOnly.text
-	fused = compile.linker.calls.Fuse(path, folder)
+	fused = compile.linker.calls.Fuse(path, current.types)
 	generator = Automatic(fused, TypeEntry.ShortName(type), Instantiation(current.types))
 	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
 	MemberAverage(type, current.types).Replace(automatic)

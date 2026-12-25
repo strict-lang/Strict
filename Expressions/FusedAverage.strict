@@ -1,32 +1,70 @@
 has fusion Fusion
-has name Text
+has name = ""
+constant NoLookup = FolderTypes(List(Text), List(TypeShape))
+constant NoKnown = KnownTypes(List(Text), List(Scope), List(Scope), List(Scope))
 constant Ones = FusedAverage(Fusion.Averaging, "Ones")
 constant Grays = FusedAverage(Fusion.Coloring, "Grays")
 constant Assigning = FusedAverage(Fusion(("Ones(count Number) Numbers", "\tReady", "\tone = 1", "\tfor count", "\t\tone")), "Ones")
+constant shadeShape = TypeShape("has red Byte", "has green Byte")
+constant picHead = ("has Size", "has shades List(Shade)", "constant Span = 1", "Within(spot Number, dx Number, dy Number) Boolean")
+constant picCheck = ("\tcol = spot % Width + dx", "\trow = (spot / Width).Floor + dy", "\tcol >= 0 and col < Width and row >= 0 and row < Height")
+constant picLoop = ("Sample(spot Number) List(Shade)", "\tfor dy, dx in Range(-Span, Span + 1), Range(-Span, Span + 1)", "\t\tif Within(spot, dx, dy)", "\t\t\tshades(spot + dx + dy * Width)")
+constant picLines = picHead + picCheck + picLoop
+constant helperLines = (
+	"constant Span = 1",
+	"Patch(pic Picture, shades List(Shade), spot Number) List(Shade)",
+	"\tfor dy, dx in Range(-Span, Span + 1), Range(-Span, Span + 1)",
+	"\t\tif pic.Within(spot, dx, dy)",
+	"\t\t\tshades(spot + dx + dy * pic.Width)"
+)
+constant badLines = ("has secret Number", "Leak(count Number) Numbers", "\tfor count", "\t\tsecret")
+constant sampleFiles = ("Pkg/Shade.strict", "Pkg/Picture.strict", "Tools/Helper.strict", "Tools/Bad.strict", "Math/Size.strict")
+constant sampleShapes = (shadeShape, TypeShape(picLines), TypeShape(helperLines), TypeShape(badLines), TypeShape("has Width Number", "has Height Number"))
+constant SampleLookup = FolderTypes(sampleFiles, sampleShapes).Repeating
+constant clashLookup = FolderTypes(("A/Picture.strict", "B/Picture.strict", "Pkg/Shade.strict"), (TypeShape(picLines), TypeShape(picLines), shadeShape)).Repeating
+constant CallerLines = (
+	"Smooth(pic Picture) List(Shade)",
+	"\tshades = pic.shades",
+	"\tfor shades.Length",
+	"\t\tHelper.Patch(pic, shades, index).Average",
+	"Direct(pic Picture) List(Shade)",
+	"\tfor pic.shades.Length",
+	"\t\tpic.Sample(index).Average"
+)
+constant Sample = FusedAverage(Fusion(CallerLines, "App/Work.strict", SampleLookup))
+constant Clashed = FusedAverage(Fusion(CallerLines, "C/Work.strict", clashLookup))
 constant sum = "Sum"
 constant fused = "fused"
+constant averaged = "Averaged"
+constant average = ").Average"
+constant selfName = "fusedSelf"
+constant doubleTab = "\t\t"
+constant sampleScopes = (List(Text) + "Span", List(Text) + "Width")
 Lines Texts
 	Ones.Lines.Last is "\tfusedSum / fusedCount"
 	Grays.Lines(6) is "\tfor count"
 	Grays.Lines(8) is "\t\tfusedRed = fusedRed + fused.Red"
 	lines = fusion.lines
-	ending = fusion.Ending(fusion.Header(name))
+	header = fusion.Header(name)
+	ending = fusion.Ending(header)
 	last = lines(ending - 1)
 	tabs = last.Substring(0, Nesting.Indent(last))
-	start = Statements(ending)
+	start = BodyStart(lines.Slice(header, ending - header)) + header
 	Signature + lines.Slice(start, ending - start - 1) + (tabs + "fused = " + last.TrimStart) + Accumulate(tabs) + Result
-Element Text
-	Grays.Element is "Color"
-	fusion.Element(fusion.lines(fusion.Header(name)))
 Members Texts
 	Ones.Members is (sum)
-	Element is TypeName.Number then List(Text) + sum else fusion.MemberScope(Element).names
+	Grays.Members.First is "Red"
+	element = fusion.Element(fusion.lines(fusion.Header(name)))
+	element is TypeName.Number then List(Text) + sum else fusion.MemberScope(element).names
 Signature Texts
 	Grays.Signature(0) is "GraysAveraged(count Number) Color"
 	Grays.Signature(2) is "\tmutable fusedRed = 0"
 	header = fusion.lines(fusion.Header(name))
-	parameters = header.Substring(name.Length, header.LastIndexOf(" ") - name.Length)
-	mutable result = List(Text) + (name + "Averaged" + parameters + " " + Element)
+	element = fusion.Element(header)
+	open = header.IndexOf("(")
+	endParams = open > 0 then Callees(List(Text)).Closing(header, open) + 1 else name.Length
+	parameters = header.Substring(name.Length, endParams - name.Length)
+	mutable result = List(Text) + (name + averaged + parameters + " " + element)
 	for List(Text) + "Count" + Members
 		result = result + ("\tmutable fused" + value + " = 0")
 	result
@@ -40,19 +78,160 @@ Accumulate(tabs Text) Texts
 Result Text
 	Ones.Result is "\tfusedSum / fusedCount"
 	Grays.Result.StartsWith("\tColor(Byte(fusedRed / fusedCount), Byte(fusedGreen / fusedCount), ")
-	if Element is TypeName.Number
+	element = fusion.Element(fusion.lines(fusion.Header(name)))
+	if element is TypeName.Number
 		return "\tfusedSum / fusedCount"
-	types = fusion.MemberScope(Element).types
+	types = fusion.MemberScope(element).types
 	mutable averages = List(Mutable(Text))
 	for Members
-		average = fused + value + " / fusedCount"
-		averages.Add(types(index) is TypeName.Number then average else types(index) + "(" + average + ")")
-	"\t" + Element + "(" + Text.Combine(averages) + ")"
-Statements(ending Number) Number
-	Ones.Statements(6) is 4 and Assigning.Statements(5) is 2
-	for Range(fusion.Header(name) + 1, ending)
-		tokens = Tokenizer(fusion.lines(value).TrimStart).Tokens
+		item = fused + value + " / fusedCount"
+		averages.Add(types(index) is TypeName.Number then item else types(index) + "(" + item + ")")
+	"\t" + element + "(" + Text.Combine(averages) + ")"
+BodyStart(body Texts) Number
+	Ones.BodyStart(Fusion.Averaging.lines.Slice(2, 4)) is 2 and Assigning.BodyStart(Assigning.fusion.lines) is 2
+	for Range(1, body.Length)
+		tokens = Tokenizer(body(value).TrimStart).Tokens
 		isAssigned = tokens.Length > 1 and tokens(1) is "="
 		if tokens.First is in (Keyword.For, "let", Keyword.Mutable, Keyword.If, Keyword.Return) or isAssigned
 			return value
-	ending
+	body.Length
+Key(line Text, at Number) Text
+	Clashed.Key("\t\tpic.Sample(index).Average", 6) is ""
+	Sample.Key("\t\tBad.Leak(2).Average", 2) is ""
+	Sample.Key("\t\tOnes(2).Average", 2) is ""
+	Sample.Key("\t\tHelper.Patch(pic, shades, index).Average", 3) is "Helper.Patch"
+	Sample.Key("\t\tpic.Sample(index).Average", 6) is "Picture:Sample"
+	callees = fusion.Lookup
+	parts = Target(line)
+	owner = parts.Length is 2 then callees.TypeOf(parts.First, at) else ""
+	if owner is ""
+		return ""
+	isInstance = parts.First is not owner
+	synth = owner + parts.Last + averaged
+	body = callees.Lines(parts.First, parts.Last, at)
+	isFree = synth is not in TypeShape(callees.lines).MethodScope.names
+	isFree and IsCrossFusable(body, owner, isInstance) then owner + (isInstance then ":" else ".") + parts.Last else ""
+Target(line Text) Texts
+	Sample.Target("\tOnes(2).Average").Length is 0
+	Sample.Target("\tf().Ones(2).Average").Length is 0
+	Sample.Target("\tpic.Sample(index).Average") is ("pic", "Sample")
+	closing = line.IndexOf(average)
+	open = closing < 0 then -1 else fusion.Opening(line, closing)
+	method = open < 2 then "" else fusion.Name(line, open)
+	dot = open - method.Length - 1
+	receiver = method is not "" and dot > 0 and line(dot) is "." then fusion.Name(line, dot) else ""
+	before = dot - receiver.Length
+	isClean = receiver is not "" and (before is 0 or line(before - 1) is not in (".", ")", "]"))
+	isClean then (receiver, method) else List(Text)
+IsCrossFusable(body Texts, owner Text, isInstance Boolean) Boolean
+	Sample.IsCrossFusable(badLines.Slice(1, 3), "Bad", false) is false
+	Sample.IsCrossFusable(List(Text), "Helper", false) is false
+	Sample.IsCrossFusable(helperLines.Slice(1, 4), "Helper", false)
+	Sample.IsCrossFusable(picLoop, "Picture", true)
+	element = body.Length < 3 then "" else fusion.Element(body.First)
+	params = body.Length < 3 then List(Text) else HeaderTokens(Tokenizer(body.First).Tokens).ParameterNames
+	if element is "" or fusion.Lookup.IsAveragedType(element) is false or isInstance and params.Length >= 4
+		return false
+	mutable last = ""
+	for Range(1, body.Length)
+		last = body(value).StartsWith(doubleTab) then last else body(value)
+	last.StartsWith("\tfor") and body.Last.StartsWith(doubleTab) and IsSafeBody(body, owner, isInstance, params)
+IsSafeBody(body Texts, owner Text, isInstance Boolean, params Texts) Boolean
+	Sample.IsSafeBody(badLines.Slice(1, 3), "Bad", false, List(Text) + "count") is false
+	Sample.IsSafeBody(picLoop, "Picture", true, List(Text) + "spot")
+	members = OwnedMembers(owner)
+	for Range(BodyStart(body), body.Length)
+		tokens = Tokenizer(body(value).TrimStart).Tokens
+		if tokens.Length > 1 and tokens(1) is "=" and tokens.First is in members
+			return false
+		if isInstance is false and MentionsBare(tokens, members, params)
+			return false
+	true
+MentionsBare(tokens Texts, targets Texts, locals Texts) Boolean
+	Sample.MentionsBare(("pic", ".", "Width"), List(Text) + "Width", List(Text)) is false
+	Sample.MentionsBare(("Width", "+", "1"), List(Text) + "Width", List(Text))
+	for tokens
+		if (index > 0 and tokens(index - 1) is ".") is false and value is not in locals and value is in targets
+			return true
+	false
+OwnedMembers(owner Text) Texts
+	"Width" is in Sample.OwnedMembers("Picture") and "shades" is in Sample.OwnedMembers("Picture")
+	callees = fusion.Lookup
+	scope = callees.ShapeOf(owner).MemberScope
+	mutable result = List(Mutable(Text)) + scope.names
+	for scope.names
+		if value is scope.types(index) or scope.names.Length is 1
+			sub = callees.ShapeOf(scope.types(index))
+			result = result + sub.MemberScope.names + sub.MethodScope.names
+	result
+RewriteCall(line Text, key Text) Text
+	Sample.RewriteCall(
+		"\t\tHelper.Patch(pic, shades, index).Average", "Helper.Patch"
+	) is "\t\tHelperPatchAveraged(pic, shades, index)"
+	Sample.RewriteCall("\t\tpic.Sample(index).Average", "Picture:Sample") is "\t\tPictureSampleAveraged(pic, index)"
+	parts = Target(line)
+	closing = line.IndexOf(average)
+	open = fusion.Opening(line, closing)
+	spanStart = open - parts.Last.Length - 1 - parts.First.Length
+	inside = line.Substring(open + 1, closing - open - 1)
+	isInstance = key.IndexOf(":") > 0
+	owner = key.Split(isInstance then ":" else ".").First
+	joined = isInstance then (inside.Trim is "" then parts.First else parts.First + ", " + inside) else inside
+	call = owner + parts.Last + averaged + "(" + joined + ")"
+	line.Substring(0, spanStart) + call + line.Substring(closing + 9, line.Length - closing - 9)
+Adapt(key Text) Texts
+	Sample.Adapt("Helper.Patch").First is "HelperPatch(pic Picture, shades List(Shade), spot Number) List(Shade)"
+	Sample.Adapt("Helper.Patch")(1).StartsWith("\tfor dy, dx in Range(-Helper.Span, ")
+	Sample.Adapt("Picture:Sample").First is "PictureSample(fusedSelf Picture, spot Number) List(Shade)"
+	Sample.Adapt("Picture:Sample")(2) is "\t\tif fusedSelf.Within(spot, dx, dy)"
+	Sample.Adapt("Picture:Sample")(3) is "\t\t\tfusedSelf.shades(spot + dx + dy * fusedSelf.Width)"
+	isInstance = key.IndexOf(":") > 0
+	split = key.Split(isInstance then ":" else ".")
+	owner = split.First
+	raw = Callees(fusion.Lookup.ShapeOf(owner).lines).Lines("", split.Last, 0)
+	start = BodyStart(raw)
+	header = AdaptedHeader(raw.First, owner, split.Last, isInstance)
+	params = HeaderTokens(Tokenizer(raw.First).Tokens).ParameterNames + ("value", "index", "outer")
+	List(Text) + header + QualifyBody(raw.Slice(start, raw.Length - start), owner, isInstance, params)
+AdaptedHeader(header Text, owner Text, method Text, isInstance Boolean) Text
+	Sample.AdaptedHeader("Go(n Number) Numbers", "Pic", "Go", true) is "PicGo(fusedSelf Pic, n Number) Numbers"
+	Sample.AdaptedHeader("All Numbers", "Pic", "All", true) is "PicAll(fusedSelf Pic) Numbers"
+	rest = header.Substring(method.Length, header.Length - method.Length)
+	if isInstance is false
+		return owner + method + rest
+	open = "(" + selfName + " " + owner + (rest.StartsWith("()") then "" else ", ")
+	withArgs = owner + method + open + (rest.StartsWith("(") then rest.Substring(1) else "")
+	rest.StartsWith("(") then withArgs else owner + method + "(" + selfName + " " + owner + ")" + rest
+QualifyBody(lines Texts, owner Text, isInstance Boolean, initial Texts) Texts
+	Sample.QualifyBody(List(Text) + "\tSpan", "Picture", true, List(Text)) is List(Text) + "\tPicture.Span"
+	shape = fusion.Lookup.ShapeOf(owner)
+	statics = shape.ConstantScope.names + (isInstance then List(Text) else shape.MethodScope.names)
+	scopes = (statics, isInstance then OwnedMembers(owner) + shape.MethodScope.names else List(Text))
+	mutable locals = List(Mutable(Text)) + initial
+	mutable out = List(Mutable(Text))
+	for lines
+		locals = ExtendedLocals(locals, value)
+		out.Add(QualifyLine(value, owner, scopes, locals))
+	out
+ExtendedLocals(locals Texts, line Text) Texts
+	Sample.ExtendedLocals(List(Text), "\tfor dy, dx in 2, 3") is ("dy", "dx")
+	Sample.ExtendedLocals(List(Text), "\tcol = 1") is ("col")
+	tokens = Tokenizer(line.TrimStart).Tokens
+	if tokens.First is Keyword.For and StatementParser(tokens).IsNamed
+		return locals + StatementParser(tokens).IteratorNames
+	if tokens.First is Keyword.Mutable and tokens.Length > 2
+		return locals + tokens(1)
+	tokens.Length > 2 and tokens(1) is "=" then locals + tokens.First else locals
+QualifyLine(line Text, owner Text, scopes List(Texts), locals Texts) Text
+	Sample.QualifyLine("\tpic.Width + Width + Span", "Picture", sampleScopes, List(Text) + "pic").EndsWith("Picture.Span")
+	tokens = Tokenizer(line).Tokens
+	mutable written = ""
+	mutable rest = line
+	for tokens
+		at = rest.IndexOf(value)
+		skip = index > 0 and tokens(index - 1) is "." or index is 0 and tokens.Length > 1 and tokens(1) is "="
+		onSelf = value is in scopes.Last then selfName + "." + value else value
+		onOwner = value is in scopes.First then owner + "." + value else onSelf
+		written = written + rest.Substring(0, at) + (skip or value is in locals then value else onOwner)
+		rest = rest.Substring(at + value.Length)
+	written + rest
