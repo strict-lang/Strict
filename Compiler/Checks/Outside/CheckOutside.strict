@@ -2,6 +2,8 @@ has logger
 constant serverVariable = "STRICT_SERVER"
 constant maths = "App/Maths.strict"
 constant doubled = "/Lib/Doubled.strict"
+constant ruleFile = "/Validators/OnlyOwnFiles.strict"
+constant notAllowed = "Doubled.strict:line 1: NotAllowedHere"
 constant untested = ("has number", "Twice Number", "	Doubled(1).Twice is 2", "	number + number")
 constant banned = ("has number", "Twice Number", "	Doubled(1).Twice is 2", "	Banned", "Banned Number", "	number + number")
 constant rule = (
@@ -32,9 +34,12 @@ Run Number
 	0
 Release(project FarProject) Text slow
 	Directory.Create(project.folder + "/Validators")
-	File(project.folder + "/Validators/OnlyOwnFiles.strict").Write(rule)
+	File(project.folder + ruleFile).Write(rule)
 	released = "build " + maths + " " + Platform.NameOf(Platform.Current).Lower
 	File(project.folder + doubled).Write(untested)
 	allowed = project.Ask("check " + maths, 0, "Validation issues: 0") + project.Ask(released, 0, "Compiled and linked")
+	File(project.folder + ruleFile).Write(Text.Combine(rule, "\n").Replace("\"Banned\"", "\"number + number\""))
+	ruleChanged = project.Ask(released, 1, notAllowed)
+	File(project.folder + ruleFile).Write(rule)
 	File(project.folder + doubled).Write(banned)
-	allowed + project.Ask(released, 1, "Doubled.strict:line 1: NotAllowedHere")
+	allowed + ruleChanged + project.Ask(released, 1, notAllowed)

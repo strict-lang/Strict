@@ -1,5 +1,6 @@
 has root Text
 constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Shipped", "Compiler/Translation", "Compiler/Web")
+constant Dot = CodegenStamp(".")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreParents = ("Compiler", "Bytecode", "Expressions", "Runtime", "Validators")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
@@ -7,15 +8,30 @@ constant Range = 1000000007
 constant Output = CodegenStamp("obj/output")
 constant Waiting = CodegenStamp("obj/output/Waiting")
 constant Promoting = CodegenStamp("obj/output/Promoting")
+constant relinkedExe = "obj/output/Promoting/relinked.exe"
 constant Kept = CodegenStamp("obj/output/Kept")
 constant keptExe = "obj/output/Kept/strict.new.exe"
 constant keptProven = "obj/output/Kept/Strict.proven.mlir"
 constant objStrictCodegen = "/obj/Strict.codegen"
 constant objStrictSources = "/obj/Strict.sources"
+constant objStrictVm = "/obj/Strict.vm"
+constant objStrictCheck = "/obj/Strict.check"
+constant pendingExtension = ".pending"
 constant stampsExtension = ".stamps"
 constant strictFiles = "*.strict"
 constant compiler = "/Compiler/"
 constant compilerMlir = "/Compiler/Mlir"
+constant nonVmChecks = "/Compiler/Checks/"
+constant nonVmFiles = (
+	"/Compiler/AndroidBuild.strict",
+	"/Compiler/IOSBuild.strict",
+	"/Compiler/MacOSBundle.strict",
+	"/Compiler/WebBuild.strict",
+	"/Compiler/Release.strict",
+	"/Compiler/WindowsResource.strict",
+	"/Compiler/Support/Codesign.strict",
+	"/Compiler/Support/MacOSIcon.strict"
+)
 Built Text slow
 	Output.Built is Output.Built
 	Output.Built is not Output.Hashed
@@ -62,25 +78,31 @@ Hash(file Text) Number slow
 	Output.Hash("List.strict") is not Output.Hash("./List.strict")
 	(HashCode(file).number * HashCode.Multiplier + HashCode(File(file).ReadText).number) % Range
 Runtimes Texts slow
-	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Runtimes
+	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Runtimes and "./Compiler/strict.h" is in Dot.Runtimes
 	"./Compiler/WebRuntime.js" is in CodegenStamp(".").Runtimes
 	"./Compiler/WebShell.test.cjs" is not in CodegenStamp(".").Runtimes
 	mutable files = List(Text)
-	for ("NativeRuntime*.mlir", "*.js", "*.html", "*.metal")
+	for ("NativeRuntime*.mlir", "strict.h", "*.js", "*.html", "*.metal")
 		files = files + Directory.Files(root + "/Compiler", value)
 	files
-FrontendSources Texts slow
-	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
-	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
-	"./Bytecode/Linking/BinaryFile.strict" is in CodegenStamp(".").FrontendSources
-	"./Expressions/BodyParser.strict" is in CodegenStamp(".").FrontendSources
-	"./Validators/AccumulatedLoops.strict" is in CodegenStamp(".").FrontendSources
-	"./Number.strict" is in CodegenStamp(".").FrontendSources and "./Text.strict" is in CodegenStamp(".").FrontendSources
-	"./Runtime/Core/TestBudget.strict" is in CodegenStamp(".").FrontendSources
-	"./Regex/Regex.strict" is in CodegenStamp(".").FrontendSources
+FrontendSources(isVmOnly = false) Texts slow
+	"./Compiler/NativeChunks.strict" is in Dot.FrontendSources
+	"./Compiler/MlirParts.strict" is not in Dot.FrontendSources
+	"./Bytecode/Linking/BinaryFile.strict" is in Dot.FrontendSources
+	"./Expressions/BodyParser.strict" is in Dot.FrontendSources
+	"./Validators/AccumulatedLoops.strict" is in Dot.FrontendSources
+	"./Number.strict" is in Dot.FrontendSources and "./Text.strict" is in Dot.FrontendSources
+	"./Runtime/Core/TestBudget.strict" is in Dot.FrontendSources and "./Regex/Regex.strict" is in Dot.FrontendSources
+	"./Compiler/MlirValues/Equality.strict" is in Dot.FrontendSources(true)
+	"./Compiler/NativeRuntime.mlir" is in Dot.FrontendSources(true)
+	"./Compiler/AndroidBuild.strict" is not in Dot.FrontendSources(true)
 	for Inputs
-		isFrontend = value.IndexOf(compiler) < 0 or IsCodegen(value, Path(value).FileName.text) is false
-		if value.EndsWith(".strict") and isFrontend
+		at = value.IndexOf(compiler)
+		isVm = isVmOnly and value.IndexOf(nonVmChecks) < 0 and (
+			at < 0 or value.Substring(at) is not in nonVmFiles
+		)
+		isCodegen = at >= 0 and IsCodegen(value, Path(value).FileName.text)
+		if isVm or isVmOnly is false and value.EndsWith(".strict") and isCodegen is false
 			value
 Hashed Text slow
 	Output.Hashed is Output.Hashed
@@ -106,6 +128,8 @@ IsCodegen(path Text, name Text) Boolean
 	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/Equality.strict", "Equality.strict")
 	CodegenStamp(".").IsCodegen("./Compiler/SelfBuild.strict", "SelfBuild.strict") is false
 	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/GpuCheck.strict", "GpuCheck.strict")
+	"./Compiler/strict.h" is in Dot.FrontendSources(true)
+	"./Compiler/Checks/CheckBuild.strict" is not in Dot.FrontendSources(true)
 	isCheck = name.StartsWith("Check") or name.EndsWith("Check.strict")
 	if name is "CodegenStamp.strict" or path.IndexOf(compilerMlir) < 0 and isCheck
 		return false
@@ -120,7 +144,7 @@ Pending(path Text) slow
 	File("obj/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
 	File("obj/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
 	File("obj/output/Waiting/obj/Strict.frontend.pending").ReadText is Waiting.Sum(Waiting.Runtimes, 0)
-	File("obj/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
+	File("obj/output/Waiting/obj/Strict.vm.pending").ReadText is Waiting.Sum(Waiting.FrontendSources(true), 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		known = Hashes(Inputs)
@@ -128,6 +152,8 @@ Pending(path Text) slow
 		File(root + "/obj/Strict.sources.pending").Write(Sum(Inputs, ExecutableHash, known))
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
 		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources + Runtimes, 0, known))
+		File(root + "/obj/Strict.vm.pending").Write(Sum(FrontendSources(true), 0, known))
+		File(root + objStrictCheck + pendingExtension).Write(Sum(CheckStamp.Files(Inputs), 0, known))
 Promote(executable Text) slow
 	Directory.Create("obj/output/Promoting") is not Error and Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
@@ -135,12 +161,12 @@ Promote(executable Text) slow
 	Promoting.Promote(Process.Current.executable) is not Error
 	File("obj/output/Promoting/obj/Strict.codegen.pending").Exists is false
 	BinarySources.Recall("obj/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
-	File("obj/output/Promoting/relinked.exe").Write("x") is not Error
-	Promoting.Promote("obj/output/Promoting/relinked.exe") is not Error
-	BinarySources.Recall(Promoting.root + objStrictCodegen, "obj/output/Promoting/relinked.exe") is Promoting.Hashed
+	File(relinkedExe).Write("x") is not Error
+	Promoting.Promote(relinkedExe) is not Error
+	BinarySources.Recall(Promoting.root + objStrictCodegen, relinkedExe) is Promoting.Hashed
 	BinarySources.Recall(Promoting.root + objStrictSources, Process.Current.executable) is Promoting.Built
-	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend")
-		pending = File(root + value + ".pending")
+	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend", objStrictVm, objStrictCheck)
+		pending = File(root + value + pendingExtension)
 		existing = File(root + value)
 		hash = pending.Exists then pending.ReadText else (existing.Exists then existing.ReadLines.First else "")
 		FrontendStamp(executable).Record(root + value, hash)

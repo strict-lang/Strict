@@ -1,0 +1,34 @@
+constant rootFile = "./"
+constant strictExtension = ".strict"
+constant checkFolders = (
+	"/Validators/",
+	"/Expressions/",
+	"/Bytecode/",
+	"/Runtime/",
+	"/Compiler/Strict.strict",
+	"/Compiler/Support/LoopHints.strict",
+	"/Compiler/Shipped/ReleaseFolder.strict",
+	"/Compiler/Shipped/GroupCheck.strict"
+)
+Files(inputs Texts) Texts
+	CheckStamp.Files(List(Text) + "./Number.strict") is ("./Number.strict")
+	CheckStamp.Files(List(Text) + "./Validators/Limits.strict") is ("./Validators/Limits.strict")
+	CheckStamp.Files(List(Text) + "./Compiler/MlirValues/Equality.strict").Length is 0
+	CheckStamp.Files(List(Text) + "./Compiler/Strict.strict") is ("./Compiler/Strict.strict")
+	for inputs
+		if IsCheckInput(value)
+			value
+IsCheckInput(path Text) Boolean
+	CheckStamp.IsCheckInput("./Compiler/Support/LoopHints.strict")
+	CheckStamp.IsCheckInput("./Compiler/AndroidBuild.strict") is false
+	if path.EndsWith(strictExtension) is false
+		return false
+	isRoot = path.StartsWith(rootFile) and path.IndexOf("/", rootFile.Length) < 0
+	isRoot or HasAny(path, checkFolders)
+HasAny(path Text, parts Texts) Boolean
+	CheckStamp.HasAny("./Validators/Limits.strict", checkFolders)
+	CheckStamp.HasAny("./Compiler/AndroidBuild.strict", checkFolders) is false
+	for parts
+		if path.IndexOf(value) >= 0
+			return true
+	false

@@ -32,16 +32,20 @@ Run(folder Text, root Text) Number native
 	isSingle = folder.EndsWith(strictExtension) or parts.Length is 1 and Files(parts.First).Length <= 1
 	single = isSingle and parts.Length is 1 then Files(parts.First) else List(Text)
 	reached = single.Length is 1 then SourceFiles(root).Of(single.First, single) else List(Text)
-	mutable issues = ValidateParts(root, folder, parts).Run(SourceFiles(root), reached)
+	partsIssues = ValidateParts(root, folder, parts).Run(SourceFiles(root), reached)
 	before = Process.Elapsed
 	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
 	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder, reached).Count
-	issues = issues + cycles + ProjectRules(root).Check(folder) + excused + Log(folder, FolderRules(folder).ReadmeIssues)
+	mutable issues = partsIssues + cycles + ProjectRules(root).Check(folder) + excused + Log(
+		folder, FolderRules(folder).ReadmeIssues
+	)
 	Phases.Report("Check dependency cycles and project rules", before)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
 	issues = issues + Folders.TestFolder(folder, root)
 	Phases.Report("Check tests", tested)
+	if partsIssues is 0 and issues > 0
+		RuleQuarter(folder, parts).Forget(isSingle then (single.Length > 0 then single else parts) else parts)
 	issues
 Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Number native
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Validate(EmptyPart, ".", List(Text)) is 0
@@ -127,7 +131,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
 	Stamp(
 		(reached + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
-		unreached + mutations + QualifiedTypes.Twins(files, sources.types)
+		unreached + mutations + QualifiedTypes.Twins(files, sources.types) + ProjectRules(root).RuleStamps
 	)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is RuleQuarter.CompilerLine + missing

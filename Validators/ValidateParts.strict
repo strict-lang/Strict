@@ -18,7 +18,9 @@ Run(sources SourceFiles, reached Texts) Number slow
 	stale = Pending(sources, reached, width > 1)
 	if stale.Length > 1 and width > 1
 		WarmInference(stale, sources)
-		isTurning = RuleQuarter.IsTurning(AllFiles(stale).Length, FolderQuarter.Whole)
+		isTurning = RuleQuarter.IsTurning(
+			AllFiles(stale).Length, FolderQuarter.Whole or Process.Variable("STRICT_WHOLE_CHECK") is "1"
+		)
 		issues = issues + Folders.RunFolders(RuleQuarter.Commands(stale, root, isTurning), width)
 		RuleQuarter.Report(stale, isTurning)
 		Phases.Report(ValidateCheck.ValidatedText + folder, started)

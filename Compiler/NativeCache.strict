@@ -98,7 +98,9 @@ Inputs(sources Texts) Texts
 	support = command is build then SupportFiles(base, sources).Sources(rest(1)) else List(Text)
 	webInputs = (webText is in NativeCompiler.Options(rest) then web.Inputs(base) else List(Text)) + support
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + (
-		NativeInputs(Folders(sources)) + WindowsResource(base, rest(1)).Sources
+		NativeInputs(Folders(sources)) + WindowsResource(base, rest(1)).Sources + (
+			command is build then ProjectRules(rest(1)).RuleFiles else List(Text)
+		)
 	)
 	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)

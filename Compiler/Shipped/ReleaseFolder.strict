@@ -6,6 +6,10 @@ constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
 constant tested = "obj/output/Releasing/ReleaseTested.strict"
 constant user = "obj/output/Releasing/ReleaseUser.strict"
+constant checkCommand = "check \""
+constant quotedJoin = "\" \""
+constant checkedPrefix = "Checked "
+constant checkedSuffix = " with all its tests and rules"
 Checked Text
 	ReleaseFolder(Logger, "Backend.strict").Checked is "."
 	ReleaseFolder(Logger, ".\\Backend.strict").Checked is "."
@@ -18,12 +22,7 @@ Unproven(root Text) Texts slow
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
-	log = File(VerdictLog.Of(target).Path)
-	noted = log.Exists then log.ReadLines else List(Text)
-	used = noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
-		FileCompiler.Normalize(target)
-	)
-	Execute.Stale(Own(used, root))
+	Execute.Stale(UsedOwn(root))
 Verify(root Text, isAllowing Boolean) Answer slow
 	ReleaseFolder(Logger, shared).Verify(".", false).code is 0
 	ReleaseFolder(Logger, "Examples").Verify(".", false).code is 0
@@ -42,20 +41,54 @@ Own(used Texts, root Text) Texts
 			value
 IsRefused(root Text) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
-	if HasProblem(Checked, List(Text) + Checked)
+	checked = TreeFiles
+	if HasFolderIssue(root, checked)
 		return true
-	left = Directory.Exists(target) then List(Text) else Unproven(root)
-	for Range(0, (left.Length / AtOnce).Ceiling)
-		if HasProblem("used files of other folders", left.Slice(value * AtOnce, AtOnce.Minimum(left.Length - value * AtOnce)))
-			return true
-	false
+	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
+	used.Length > 0 and HasBatchProblem(root, "used files of other folders", used)
+TreeFiles Texts slow
+	ReleaseFolder(Logger, "Missing/App.strict").TreeFiles.Length is 0
+	if Directory.Exists(Checked) is false
+		return List(Text)
+	for folder, file in ResolveCheck.Tree(Checked), Directory.Files(folder, "*.strict")
+		FileCompiler.Normalize(file)
+UsedOwn(root Text) Texts slow
+	ReleaseFolder(Logger, user).UsedOwn(".").Length > 0
+	log = File(VerdictLog.Of(target).Path)
+	noted = log.Exists then log.ReadLines else List(Text)
+	used = noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
+		FileCompiler.Normalize(target)
+	)
+	Own(used, root)
+HasFolderIssue(root Text, files Texts) Boolean slow
+	ReleaseFolder(Logger, "Missing/App.strict").HasFolderIssue(".", List(Text)) is false
+	if Directory.Exists(Checked) is false
+		return false
+	isSingle = files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1
+	isClean = GroupCheck(root).Stale(files).Length is 0 and FolderRules(Checked).ReadmeIssues.Length is 0
+	isValid = isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
+	isValid is false and HasProblem(Checked, List(Text) + Checked)
+HasBatchProblem(root Text, shown Text, paths Texts) Boolean slow
+	ReleaseFolder(Logger, user, "./strict").HasBatchProblem(".", "nothing", List(Text)) is false
+	if paths.Length is 0
+		return false
+	listPath = Checked + "/obj/ReleaseTargets_" + Process.Id + ".txt"
+	Directory.Create(Checked + "/obj")
+	File(listPath).Write(paths)
+	checked = Process.RunTool(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode)
+	File(listPath).Delete
+	HasFailed(shown, checked)
 HasProblem(shown Text, paths Texts) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
-	joined = Text.Combine(paths, "\" \"")
-	checked = Process.RunTool(ToolRunner.Shell, FolderQuarter.Force(strict, "check \"" + joined + "\""))
-	Phases.Step("Checked " + shown + " with all its tests and rules", 0)
+	HasFailed(
+		shown,
+		Process.RunTool(ToolRunner.Shell, FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\""))
+	)
+HasFailed(shown Text, checked ProcessResult) Boolean
+	ReleaseFolder(Logger, user).HasFailed("nothing", ProcessResult) is false
+	Phases.Step(checkedPrefix + shown + checkedSuffix, 0)
 	if checked.exitCode is 0
 		return false
 	logger.Log(Text.Combine(Reasons((checked.Output + "\n" + checked.error).Trim.Lines), "\n"))

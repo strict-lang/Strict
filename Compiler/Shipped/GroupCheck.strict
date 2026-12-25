@@ -1,0 +1,127 @@
+has root Text
+has cached = Dictionary(Text, Number)
+constant BatchMode = "batch"
+constant RulesMode = "validate-batch"
+constant wholeVar = "STRICT_WHOLE_CHECK"
+constant chunkLimit = 8
+constant validators = "./Validators"
+constant objFolder = "/obj"
+constant textEnding = ".txt"
+constant greenDir = "obj/output/GroupGreen"
+constant greenDep = greenDir + "/Dep.strict"
+constant greenUser = greenDir + "/User.strict"
+IsWhole Boolean
+	GroupCheck(".").IsWhole is (Process.Variable(wholeVar) is "1")
+	Process.Variable(wholeVar) is "1"
+Known(files Texts, sources SourceFiles) Dictionary(Text, Number) slow
+	GroupCheck(".").Known(List(Text), SourceFiles(".")).Length is 0
+	mutable all = List(Mutable(Text))
+	for first, second in files, sources.Of(first, files)
+		all.Add(second)
+	BinarySources(MethodGroups.UniqueTexts(all)).Stamped.Indexed
+IsGreen(path Text) Boolean slow
+	GroupCheck(".").IsGreen("./Missing.strict") is false
+	Directory.Create(greenDir) is not Error and File(greenDep).Write("Go Number\n\t1") is not Error
+	File(greenUser).Write("Run Number\n\tDep.Go is 1\n\tDep.Go") is not Error
+	ValidateCheck.Validate(greenUser, ".", List(Text)) is 0 and Execute.Test(greenUser, ".") is 0
+	GroupCheck(".").IsGreen(greenUser)
+	File(RuleQuarter.Stamp(greenUser)).Write("validators|0\n") is not Error and GroupCheck(".").IsGreen(greenUser) is false
+	ValidateCheck.Validate(greenUser, ".", List(Text)) is 0 and File(greenDep).Write("Go Number\n\t2") is not Error
+	GroupCheck(".").IsGreen(greenUser) is false and Execute.Test(greenUser, ".") > 0
+	IsFileGreen(path, SourceFiles(root), cached)
+IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number)) Boolean slow
+	GroupCheck(".").IsFileGreen("./Missing.strict", SourceFiles("."), cached) is false
+	if VerdictLog.Of(path).IsPassed(NamedFiles.None) is false
+		return false
+	stamp = File(RuleQuarter.Stamp(path))
+	if stamp.Exists is false or stamp.ReadText.StartsWith(RuleQuarter.CompilerPrefix) is false
+		return false
+	stamp.ReadText is ValidateCheck(stamps, sources).Key(path, root, List(Text), sources)
+Stale(files Texts) Texts slow
+	GroupCheck(".").Stale(List(Text)).Length is 0
+	GroupCheck(".").Stale(List(Text) + "./Missing.strict") is ("./Missing.strict")
+	if files.Length is 0
+		return files
+	normalized = Folders.Normalize(files)
+	sources = SourceFiles(root)
+	stamps = Known(normalized, sources)
+	for normalized
+		if IsFileGreen(value, sources, stamps) is false
+			value
+RunFile(path Text, rulesOnly Boolean) Number slow
+	Directory.Create("obj/output/Batch") is not Error and File("obj/output/Batch/Empty.txt").Write("") is not Error
+	GroupCheck(".").RunFile("obj/output/Batch/Empty.txt", true) is 0
+	paths = File(path).ReadLines - ""
+	rulesOnly then ValidateBatch(paths) else Run(paths)
+Run(targets Texts) Number slow
+	GroupCheck(".").Run(List(Text)) is 0
+	files = Stale(targets)
+	if files.Length is 0
+		logger.Log("Validation issues: 0")
+		return 0
+	issues = ValidateAll(files) + ProjectIssues(files)
+	untested = Execute.Stale(files)
+	total = issues + (untested.Length > 0 then Folders.Verify(untested, root) else 0)
+	if total > 0
+		RuleQuarter(root, files).Forget(files)
+	total
+ValidateAll(files Texts) Number slow
+	GroupCheck(".").ValidateAll(List(Text)) is 0
+	width = Folders.Width(ServerFamily.Threads)
+	if files.Length <= chunkLimit or width < 2
+		return ValidateBatch(files)
+	paths = WriteChunks(ChunkFiles(files, width))
+	issues = Folders.RunFolders(Commands(paths), width)
+	DeleteFiles(paths)
+	issues
+ValidateBatch(files Texts) Number slow
+	GroupCheck(".").ValidateBatch(List(Text)) is 0
+	if files.Length is 0
+		return 0
+	sources = SourceFiles(root)
+	checker = ValidateCheck(Known(files, sources), sources)
+	mutable issues = 0
+	for files
+		issues = issues + LoopHints(value).Report(checker.Validate(value, root, List(Text), sources))
+	issues
+ProjectIssues(files Texts) Number slow
+	GroupCheck(".").ProjectIssues(List(Text)) is 0
+	hasRules = File("./Any.strict").Exists is false and Directory.Exists(validators)
+	hasRules and files.Length > 0 then CheckProject(files) else 0
+CheckProject(files Texts) Number slow
+	GroupCheck(".").CheckProject(List(Text)) is 0
+	targetFile = validators + objFolder + "/Targets_" + Process.Id + textEnding
+	Directory.Create(validators + objFolder)
+	File(targetFile).Write(UnionTree(files))
+	issues = ProjectRules(root).Check("@" + targetFile)
+	File(targetFile).Delete
+	issues
+UnionTree(files Texts) Texts slow
+	GroupCheck(".").UnionTree(List(Text)).Length is 0
+	mutable union = List(Mutable(Text))
+	for first, second in files, ProjectRules(root).TreeFiles(first)
+		union.Add(second)
+	MethodGroups.UniqueTexts(union)
+ChunkFiles(files Texts, width Number) List(Texts)
+	GroupCheck(".").ChunkFiles(("a", "b", "c"), 2) is (("a", "b"), ("c"))
+	size = (files.Length / width).Ceiling.Maximum(1)
+	mutable chunks = List(Mutable(Texts))
+	for Range(0, (files.Length / size).Ceiling)
+		start = value * size
+		chunks.Add(files.Slice(start, size.Minimum(files.Length - start)))
+	chunks
+WriteChunks(chunks List(Texts)) Texts slow
+	GroupCheck(".").WriteChunks(List(Texts)).Length is 0
+	Directory.Create(root + objFolder)
+	for chunks
+		path = root + "/obj/Batch" + index + "_" + Process.Id + textEnding
+		File(path).Write(value)
+		path
+Commands(paths Texts) Texts
+	GroupCheck(".").Commands(List(Text) + "a.txt").First is "check \"a.txt\" \".\" validate-batch"
+	for paths
+		"check \"" + value + "\" \"" + root + "\" " + RulesMode
+DeleteFiles(paths Texts) slow
+	GroupCheck(".").DeleteFiles(List(Text)) is not Error
+	for paths
+		File(value).Delete

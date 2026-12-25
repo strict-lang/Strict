@@ -186,10 +186,12 @@ Check(checker ValidateCheck, rest Texts) Number slow
 		return ValidateCheck(isTurning = rest(2) is RuleQuarter.Turning).Validate(rest(0), rest(1), List(Text))
 	if rest.Length is 3 and rest(2).StartsWith("rule:")
 		return ProjectRules(rest(1)).One(rest(0), rest(2).Substring(5, rest(2).Length - 5))
-	mutable issues = 0
-	for (List(Text) + rest(0)) + (rest.Slice(2, rest.Length - 2) - Command.Full)
-		issues = issues + LoopHints(value).Report(checker.Run(value, rest(1)))
-	issues
+	if rest.Length is 3 and rest(2) is in (GroupCheck.BatchMode, GroupCheck.RulesMode)
+		return GroupCheck(rest(1)).RunFile(rest(0), rest(2) is GroupCheck.RulesMode)
+	targets = (List(Text) + rest(0)) + (rest.Slice(2, rest.Length - 2) - Command.Full)
+	if targets.Length > 1
+		return GroupCheck(rest(1)).Run(targets)
+	LoopHints(targets.First).Report(checker.Run(targets.First, rest(1)))
 Update(updater Repositories, folder Text) slow
 	logger.Log("Updated " + updater.Update(folder) + " packages in " + folder)
 Examine(rest Texts, last Answer) Answer slow
