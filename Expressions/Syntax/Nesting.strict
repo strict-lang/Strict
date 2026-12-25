@@ -7,9 +7,18 @@ IsOpening(line Text) Boolean
 	isLoop or line is Keyword.Else or line.StartsWith("if ") or line.StartsWith("else if ")
 IsStray(position Number) Boolean
 	Split.IsStray(2) and Split.IsStray(1) is false and Nesting(("Run", "\tif a", "\t\t1")).IsStray(2) is false
+	Nesting(("constant A = 5", "\t+ 6")).IsStray(1) and Nesting(("Total = 5", "\t+ 6")).IsStray(1)
 	previous = position > 0 then lines(position - 1) else ""
 	deeper = Nesting.Indent(lines(position)) > Nesting.Indent(previous)
-	previous.StartsWith("\t") and deeper and IsOpening(previous.Trim) is false
+	deeper and (previous.StartsWith("\t") then IsOpening(previous.Trim) is false else IsWhole(previous))
+IsWhole(line Text) Boolean
+	Nesting.IsWhole("has count = 5") and Nesting.IsWhole("Area = Width * 2") and Nesting.IsWhole("Next(add = 1) = add")
+	(Nesting.IsWhole("Next(add = 1) Number") or Nesting.IsWhole("Run") or Nesting.IsWhole("")) is false
+	tokens = Tokenizer(line).Tokens
+	if tokens.Length < 2 or tokens.First is in ("has", "mutable", "constant")
+		return tokens.Length > 1
+	assigned = HeaderTokens(tokens).ParametersEnd + 1
+	assigned < tokens.Length and tokens(assigned) is "="
 Indent(line Text) Number
 	Nesting.Indent("\t\ta") is 2
 	line.Length - line.TrimStart.Length

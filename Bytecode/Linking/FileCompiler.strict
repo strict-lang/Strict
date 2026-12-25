@@ -181,7 +181,7 @@ Unparsable(lines Texts) Number
 	Unparsable(unclosed) is 0 and Unparsable(("Run(count Number, ) Number", "\t1")) is 0
 	Unparsable(ConstantLines.Called.lines + "\t1") is -1 and Unparsable(ConstantLines.Texted.lines + "\t1") is -1
 	FileCompiler.Unparsable(("Run", "\tif A(", "\t\t1", "\t)", "\t\tb")) is -1
-	FileCompiler.Unparsable(("Run", "\ta = b then 1", "\t\telse 2", "\ta")) is 2
+	Unparsable(("Run", "\ta = b then 1", "\t\telse 2", "\ta")) is 2 and Unparsable(("constant A = 5", "\t+ 1")) is 1
 	constants = ConstantLines(lines)
 	flat = constants.Flat
 	ends = constants.Ends
