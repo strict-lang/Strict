@@ -1,0 +1,67 @@
+has target Text
+has module Text
+constant place = "obj/output/CleanBuild"
+constant Sample = CleanBuild("a.exe", "a.mlir")
+constant folders = (place + "/First", place + "/Second")
+constant limit = CommandLimit.Scale(1800)
+constant windowsClear = "set STRICT_SERVER=0&& set STRICT_STAGE=&& set STRICT_FULL_GATE=&& set STRICT_FRESH=&& "
+constant unixClear = "STRICT_SERVER=0 STRICT_STAGE= STRICT_FULL_GATE= STRICT_FRESH= "
+constant differing = "CleanBuildsDiffer: "
+constant firstFile = place + "/First.bin"
+constant secondFile = place + "/Second.bin"
+Install(free Text) Text slow
+	if Directory.Exists(".git") is false
+		return ""
+	problem = Refusal
+	if problem is not ""
+		return problem
+	taken = StageSwap(CleanFolder(folders.First).Executable, target).Take(free)
+	Directory.Delete(place)
+	taken
+Refusal Text slow
+	Directory.Delete(place)
+	prepared = Prepare(folders.First) + Prepare(folders.Last)
+	if prepared is not ""
+		return "CleanFolderNotMade:" + prepared
+	ran = ToolRunner(ToolRunner.Shell).Waves(Commands, ToolRunner.CommandBytes, folders, folders.Length, 0, limit)
+	failed = Failure(ran)
+	failed is "" then CompareAll else failed
+Prepare(folder Text) Text slow
+	clean = CleanFolder(folder)
+	clean.Export + clean.Finish(target)
+Commands Texts
+	Sample.Commands.Length is 2 and Sample.Commands.First is not Sample.Commands.Last
+	Sample.Commands.First.IndexOf("CleanBuild") > 0 and Sample.Commands.First.IndexOf("STRICT_SERVER=0") > 0
+	for folders
+		root = CleanFolder(value).Root
+		windows = "/c cd /d \"" + root.Replace("/", "\\") + "\"&& " + windowsClear + ".\\strict.exe build"
+		CleanFolder.IsWindows then windows else "-c \"cd '" + root + "' && " + unixClear + "./strict build\""
+Failure(results List(ProcessResult)) Text
+	Sample.Failure(List(ProcessResult) + ProcessResult(0, "built", "")) is ""
+	Sample.Failure(List(ProcessResult) + ProcessResult(1, "a", "b")) is "CleanBuildFailed: a b"
+	for results
+		if value.exitCode is not 0
+			return "CleanBuildFailed: " + (value.Output + " " + value.error).Trim
+	""
+CompareAll Text slow
+	emitted = Compare(module, CleanFolder(folders.First).Root + "/Compiler/obj/Strict.mlir")
+	emitted is "" then Compare(CleanFolder(folders.First).Executable, CleanFolder(folders.Last).Executable) else emitted
+Compare(first Text, second Text) Text slow
+	Directory.Create(place) is not Error and File(firstFile).Write("ab") is not Error
+	File(secondFile).Write("ab") is not Error and Sample.Compare(firstFile, secondFile) is ""
+	File(secondFile).Write("ac") is not Error
+	Sample.Compare(firstFile, secondFile).StartsWith(differing + firstFile + " (2 bytes) and ")
+	Sample.Compare(firstFile, secondFile).EndsWith(secondFile + " (2 bytes), at byte 1")
+	one = File(first).ReadBytes
+	two = File(second).ReadBytes
+	if one is two
+		return ""
+	shown = first + " (" + one.Length + " bytes) and " + second + " (" + two.Length + " bytes), at byte "
+	differing + shown + FirstDifference(one, two)
+FirstDifference(one Bytes, two Bytes) Number
+	CleanBuild.FirstDifference("abc".Bytes, "abd".Bytes) is 2
+	CleanBuild.FirstDifference("ab".Bytes, "abd".Bytes) is 2
+	for one
+		if index >= two.Length or value is not two(index)
+			return index
+	one.Length

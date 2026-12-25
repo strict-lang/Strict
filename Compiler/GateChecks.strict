@@ -58,7 +58,10 @@ Rest(end Texts, sharded GateShards) Text slow
 	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
 	refused = JudgeAll(rest, sharded.Merge(ran))
 	Phases.Step("Proved that the new strict builds itself to the same code")
-	refused
+	installed = refused is "" then CleanBuild(target, fixpoint.Module).Install(Intermediates.Free(target)) else refused
+	ignore(CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target))
+	Phases.Step("Built it twice more from nothing in new folders, both files have to be the same")
+	installed
 Beside(commands Texts, labels Texts) List(ProcessResult) slow
 	Missing.Beside(Passing, List(Text) + "a").First.exitCode is 0
 	before = logger.Capture(true)
@@ -134,7 +137,7 @@ Stage2Refusal(fixpoint Fixpoint, results List(ProcessResult)) Text slow
 	fixed.Settle.IndexOf("reaches no fixpoint") > 0
 	GateChecks(fixed.target, fixed.executable).Stage2Refusal(fixed, failedCheck).IndexOf(Intermediates.Staging) > 0
 	if fixpoint.IsProven
-		CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target)
+		logger.Log("Same module as before, no second stage" + CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target))
 		return JudgePrograms(results)
 	if File(fixpoint.Module).Exists is false and File(fixpoint.Earlier(2)).Exists
 		File(fixpoint.Earlier(2)).Rename(fixpoint.Module)

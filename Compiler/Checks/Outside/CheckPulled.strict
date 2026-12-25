@@ -7,8 +7,8 @@ constant variables = ("STRICT_SERVER", "STRICT_STAGE", "STRICT_FULL_GATE", "STRI
 constant edited = 2
 constant building = "build"
 constant changed = "/Math/Degrees.strict"
-constant built = Path(project.Executable).FileName.text + " built"
-constant kept = Path(Intermediates.Target(project.Executable, true, "")).FileName.text + " built"
+constant built = Path(project.Clean.Executable).FileName.text + " built"
+constant kept = Path(Intermediates.Target(project.Clean.Executable, true, "")).FileName.text + " built"
 constant waiting = kept.Replace("built", "(last build")
 Run Number
 	home = Directory.Current
@@ -17,7 +17,7 @@ Run Number
 		Process.ChangeVariable(value, "")
 	prepared = PulledProject(place).Prepare(tool)
 	outside = project.Outside
-	Directory.Change(project.Root)
+	Directory.Change(project.Clean.Root)
 	problem = prepared is "" then Pull + (project.Outside is outside then "" else " a neighbor was changed") else prepared
 	found = problem is "" then Neighbor(project.folder) else problem
 	Directory.Change(home)
@@ -29,13 +29,13 @@ Run Number
 	0
 Neighbor(folder Text) Text slow
 	project.Extend
-	outside = FarProject(Directory.Temporary + "/PulledChecks_" + Process.Id, project.Executable)
-	inside = FarProject(folder + "/Strict/obj/output/PulledChecks", project.Executable)
+	outside = FarProject(Directory.Temporary + "/PulledChecks_" + Process.Id, project.Clean.Executable)
+	inside = FarProject(folder + "/Strict/obj/output/PulledChecks", project.Clean.Executable)
 	Release(outside) + outside.Try(FarProject.Far) + inside.Try(FarProject.Far.Slice(0, 2)) + outside.Serve
 Release(outside FarProject) Text slow
 	outside.Write(FarProject.Own.First)
 	Directory.Change(outside.folder)
-	source = File(project.Root + changed)
+	source = File(project.Clean.Root + changed)
 	before = source.ReadText
 	command = "build App/Maths.strict " + Platform.NameOf(Platform.Current).Lower
 	allowed = outside.Ask(command, 0, "Compiled and linked")
@@ -49,23 +49,23 @@ Saved Texts slow
 Pull Text slow
 	first = Replace("first build after a pull")
 	project.Edit(edited)
-	pushed = project.Push
+	pushed = project.Clean.Push
 	second = first + pushed is "" then Replace("build after the next pull") else first + pushed
 	same = second is "" then Build(0, "is up to date", "build without a change") else second
 	project.Edit(edited + 1)
 	refused = same is "" then Refused else same
 	told = refused is "" then Build(0, waiting, "own edit again, the answer names the new one") else refused
-	sent = told is "" then project.Push else told
+	sent = told is "" then project.Clean.Push else told
 	sent is "" then Replace("build after the push of the own edit") else sent
 Replace(label Text) Text slow
-	before = File(project.Executable).Modified
+	before = File(project.Clean.Executable).Modified
 	problem = Build(0, built, label)
 	started = File(PulledProject.Started).Exists then " a check program was started" else ""
-	stayed = File(project.Executable).Modified is before then " strict was not replaced" else ""
-	problem + started + stayed + CheckPaths.Expect(project.Executable, "version", 0, "")
+	stayed = File(project.Clean.Executable).Modified is before then " strict was not replaced" else ""
+	problem + started + stayed + CheckPaths.Expect(project.Clean.Executable, "version", 0, "")
 Build(code Number, part Text, label Text) Text slow
 	started = Process.Elapsed
-	ran = Process.RunTool(project.Executable, building, buildSeconds)
+	ran = Process.RunTool(project.Clean.Executable, building, buildSeconds)
 	output = ran.Output + ran.error
 	isTested = "Test passed" is in output or "tests passed" is in output or code is 0 and "Test failed" is in output
 	logger.Log((Process.Elapsed - started).Round(1) + "s: " + label)
@@ -75,7 +75,7 @@ Build(code Number, part Text, label Text) Text slow
 		return " " + label + ": " + untold + "\n" + output
 	isRight then "" else " " + label + " ended with " + ran.exitCode + " without " + part + ": " + output
 Refused Text slow
-	before = File(project.Executable).Modified
+	before = File(project.Clean.Executable).Modified
 	problem = Build(0, kept, "build with an own edit, strict stays")
-	isKept = File(project.Executable).Modified is before
+	isKept = File(project.Clean.Executable).Modified is before
 	problem + (isKept then "" else " an own edit replaced strict without strict build full")

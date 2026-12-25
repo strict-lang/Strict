@@ -196,7 +196,7 @@ Keep(proven Text, executable Text) slow
 	codegen = BinarySources.Recall(root + objStrictCodegen, executable)
 	sources = BinarySources.Recall(root + objStrictSources, executable)
 	File(proven + stampsExtension).Write(codegen is "" or sources is "" then "" else codegen + "\n" + sources)
-Adopt(proven Text, executable Text) slow
+Adopt(proven Text, executable Text) Text slow
 	File(Kept.root + objStrictCodegen).Write("33\n" + File(keptExe).Modified) is not Error
 	Kept.Adopt(keptProven + "2", keptExe) is not Error
 	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "33"
@@ -207,11 +207,11 @@ Adopt(proven Text, executable Text) slow
 	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "11"
 	kept = File(proven + stampsExtension)
 	stamps = kept.Exists then kept.ReadLines else List(Text)
-	reused = stamps.Length is 2 then ", the caches of its strict stay valid" else ""
-	logger.Log("Same module as the last fixpoint (" + proven + "), no second stage" + reused)
-	if stamps.Length is 2
-		FrontendStamp(executable).Record(root + objStrictCodegen, stamps(0))
-		FrontendStamp(executable).Record(root + objStrictSources, stamps(1))
+	if stamps.Length is not 2
+		return ""
+	FrontendStamp(executable).Record(root + objStrictCodegen, stamps(0))
+	FrontendStamp(executable).Record(root + objStrictSources, stamps(1))
+	", the caches of its strict stay valid"
 PromoteTarget(executable Text, target Text) slow
 	Output.PromoteTarget("obj/output/app.exe", "obj/output/app.new.exe") is not Error
 	if Path(executable).FileName.RemoveExtension.text is "strict"
