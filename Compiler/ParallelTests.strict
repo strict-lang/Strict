@@ -15,6 +15,8 @@ constant helloFile = "Examples/HelloLogger.strict"
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
 constant usedFile = "./obj/output/EditedBase.strict"
 constant userFile = "./obj/output/EditedUse.strict"
+constant usedBody = "Go Number\n\t2"
+constant userBody = "Run Number\n\tEditedBase.Go is 1\n\tEditedBase.Go"
 constant edited = ParallelTests(Logger, "obj/output/EditedMain.strict", users = EditedUsers((usedFile, userFile), List(Text) + usedFile))
 constant apart = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
 constant late = Answer(Answer.Empty, code = TestCodegen.SlowStep * 2)
@@ -47,7 +49,9 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 		staged,
 		foundTargets,
 		foundRounds,
-		users.Of(gate, oldStamps, recorded, root),
+		NativeCompiler.Configure(
+			NativeCompiler.Options(rest)
+		).isFull then users.Of(gate, oldStamps, recorded, root) else EditedUsers.None,
 		NativeCompiler.IsPlain(rest)
 	)
 FindExecutable(rest Texts, root Text) Text
@@ -74,6 +78,10 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	ParallelTests(Logger).FinishChanged(0, Answer.Empty).code is 0
 	File("obj/output/ParallelTests.done").Write("0") is not Error and probe.FinishChanged(0, Answer.Empty).code is 0
 	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.FinishChanged(0, Answer.Empty).code is 1
+	File(usedFile).Write(usedBody) is not Error
+	File(userFile).Write(userBody) is not Error
+	edited.FinishChanged(0, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 0
+	edited.FinishChanged(0, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile)), true).code is 1
 	base = Execute(known = gate.known, cached = gate.constants, trial = gate.trial, isAllowing = isAllowing)
 	if builtCode is not 0
 		ignore(ChildCode(base, gate))
@@ -85,7 +93,7 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	total = gate.code + first.code + tested.code + ChildCode(base, gate)
 	if total % TestCodegen.SlowStep > 0
 		return FailChanged(gate, Answer(tested, code = total % TestCodegen.SlowStep))
-	Finish(TestUsers(Answer(tested, code = total), gate), gate, isFull)
+	Finish(isFull then TestUsers(Answer(tested, code = total), gate) else Answer(tested, code = total), gate, isFull)
 Finish(passed Answer, gate Answer, isFull Boolean) Answer slow
 	ParallelTests(Logger).Finish(Answer.Empty, Answer.Empty, false).code is 0
 	ParallelTests(Logger).Finish(Answer(Answer.Empty, code = 2), Answer.Empty, false).code is 2
@@ -121,8 +129,8 @@ FailChanged(gate Answer, tested Answer) Answer slow
 	).DropStamps(names)
 TestUsers(passed Answer, gate Answer) Answer native
 	ParallelTests(Logger).TestUsers(Answer.Empty, Answer.Empty).code is 0
-	File(usedFile).Write("Go Number\n\t2") is not Error
-	File(userFile).Write("Run Number\n\tEditedBase.Go is 1\n\tEditedBase.Go") is not Error
+	File(usedFile).Write(usedBody) is not Error
+	File(userFile).Write(userBody) is not Error
 	edited.TestUsers(Answer.Empty, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 1
 	started = Process.Elapsed
 	found = users.All
