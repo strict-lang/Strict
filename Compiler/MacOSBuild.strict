@@ -100,7 +100,10 @@ Build(base Text, executable Text, firstMlir Text, secondMlir Text, firstArch = P
 	Cleanup(secondBase, secondOut)
 	linked.HasFailed then "lipo failed: " + linked.error + linked.Output else builtPrefix + executable
 Compile(base Text, output Text, mlir Text, architecture Text) Text
-	Toolchain(tools, cpu = architecture.Lower, target = Target(architecture), emitted = mlir).Build(base, output)
+	built = Toolchain(tools, cpu = architecture.Lower, target = Target(architecture), emitted = mlir).Build(base, output)
+	if built.StartsWith(builtPrefix)
+		Phases.Step("Compiled and linked for " + architecture, 0)
+	built
 Cleanup(base Text, output Text)
 	File(output).Delete
 	Intermediates.Remove(base)

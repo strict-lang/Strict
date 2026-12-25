@@ -1,0 +1,43 @@
+has sources NativeSources
+has platform Number
+has root Text
+constant Adding = LibraryParts(NativeSources.Adding, Platform.Current, ".")
+constant Flags = " -O2 -DSTRICT_LIBRARY"
+constant output = "obj/output/Sharing" + Platform.LibraryExtension(Platform.Current)
+constant leftover = "obj/output/Sharing.txt"
+constant objectExtension = ".shared.o"
+constant broken = List(ProcessResult) + ProcessResult(1, "", "no")
+constant suffixRange = 999999
+Link(library Text) ProcessResult slow
+	File(output).Delete is not Error and Adding.Link(output).HasFailed is false and File(output).Exists
+	Directory.Files("Examples/NativeAdd/native", "*" + objectExtension).Length is 0
+	tokens = sources.Words(sources.Flags(platform, root))
+	files = sources.Files + sources.Sources(tokens)
+	suffix = "." + suffixRange.Random.Floor + objectExtension
+	clang = ToolRunner(Toolchain(platform, root).Locate("clang"))
+	flags = (platform is Platform.Windows then "" else " -fPIC") + Flags + " -I\"" + root + "/Compiler\""
+	Phases.Step("Checked the files before " + sources.folders.First)
+	compiled = clang.ExecuteAll(NativeLibrary(sources).Commands(files, suffix, flags + sources.Options(tokens, false)))
+	linked = Join(clang, compiled, Objects(files, suffix), sources.Options(tokens, true) + " -o \"" + library + "\"")
+	Phases.Step("Compiled and linked the C files of " + sources.folders.First)
+	linked
+Join(clang ToolRunner, compiled List(ProcessResult), objects Texts, ending Text) ProcessResult slow
+	File(leftover).Write("") is not Error
+	Adding.Join(ToolRunner(""), broken, List(Text) + leftover, "") is broken.First and File(leftover).Exists is false
+	mutable linking = "-shared"
+	for objects
+		linking = linking + " \"" + value + "\""
+	failed = FindFailed(compiled)
+	linked = failed.Length > 0 then compiled(failed.First) else clang.Execute(linking + ending)
+	for objects
+		ignore(File(value).Delete)
+	linked
+FindFailed(compiled List(ProcessResult)) Numbers
+	Adding.FindFailed(broken) is (0) and Adding.FindFailed(List(ProcessResult)).Length is 0
+	for compiled
+		if value.HasFailed
+			index
+Objects(files Texts, suffix Text) Texts
+	Adding.Objects(List(Text) + "a/b.c", ".1.o") is ("a/b.1.o")
+	for files
+		Path(value).RemoveExtension.text + suffix
