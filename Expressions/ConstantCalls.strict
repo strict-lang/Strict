@@ -22,6 +22,17 @@ constant twinned = ConstantCalls(
 		ArgumentTypes.Shapes
 	)
 )
+constant hiding = ConstantCalls(
+	TypeInference(
+		KnownTypes(
+			("Count", "Area"),
+			(KnownTypes.NoMembers, Scope(List(Text) + "Limit", List(Text) + "Number")),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		TypeInference.Limits
+	)
+)
 constant namesake = Node(NodeKind.MethodCall, "Area", (Node(NodeKind.Type, "Area"), Node(NodeKind.Identifier, "size")))
 constant Made = Node(NodeKind.MethodCall, "Area", namesake.children + Node(NodeKind.Number, "2"))
 constant unknown = "Unknown"
@@ -51,18 +62,20 @@ IsTypeReceiver(node Node, scope Scope, current Scope = KnownTypes.NoMembers) Boo
 	Limiting.IsTypeReceiver(limitNode, Scope("Count", TypeName.Number))
 	Counting.IsTypeReceiver(twiceNode, selfCount, Owning) is false
 	Counting.IsTypeReceiver(twiceNode, selfCount, Scope("Count", "Text"))
+	hiding.IsTypeReceiver(limitNode, Scope("Count", "Area")) is false
+	hiding.IsTypeReceiver(limitNode, KnownTypes.NoMembers)
 	isId = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0 and node.children(0).Kind is "Identifier"
 	first = isId then node.children(0).text else ""
 	if first is "" or inference.types.IsKnown(first) is false
 		return false
 	self = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
 	isOwn = scope.TypeOf(ErrorMarker) is first and self is not "" and inference.ConstantOf(self, first) is not ""
-	if node.Kind is NodeKind.Member and inference.ConstantOf(first, node.text) is not "" or isOwn
-		return true
-	if BareCalls(inference).Fewest(self, first) > 0 and scope.TypeOf(first) is ""
+	isNamed = node.Kind is NodeKind.Member and inference.ConstantOf(first, node.text) is not ""
+	if isOwn or isNamed is false and BareCalls(inference).Fewest(self, first) > 0 and scope.TypeOf(first) is ""
 		return true
 	valued = inference.TypeOf(node.children(0), scope, current)
-	valued is not first and HasStatic(first, node.text) and HasAccess(valued, node.text) is false
+	isStatic = isNamed or valued is not first and HasStatic(first, node.text)
+	isStatic and (valued is first or HasAccess(valued, node.text, node.Kind is NodeKind.Member) is false)
 HasStatic(typeName Text, member Text) Boolean
 	Limiting.HasStatic("Count", "Limit")
 	Counting.HasStatic("Count", "Twice")
@@ -80,10 +93,13 @@ HasDefaults(typeName Text) Boolean
 		if value is not "logger" and params.TypeOf(value + " default") is ""
 			return false
 	true
-HasAccess(typeName Text, member Text) Boolean
+HasAccess(typeName Text, member Text, isPlain = false) Boolean
 	Counting.HasAccess("Count", "Twice")
-	Counting.HasAccess("Text", "Twice") is false
+	Counting.HasAccess("Text", "Twice") is false and Counting.HasAccess("Count", "Twice", true)
+	ConstantCalls(FileCheck.Requiring.inference).HasAccess("Count", "Twice", true) is false
 	if typeName is "" or typeName is unknown
+		return false
+	if isPlain and BareCalls(inference).Fewest(inference.types.BaseName(typeName), member) > 0
 		return false
 	isDeclared = inference.types.DeclaredType(typeName, member, 3) is not ""
 	isDeclared or inference.types.MemberType(typeName, member) is not unknown

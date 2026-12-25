@@ -17,6 +17,25 @@ constant painting = ConstantFolding(
 		TypeInference.Limits
 	)
 )
+constant Overlaid = ConstantFolding(
+	"Text",
+	TypeInference(
+		KnownTypes(
+			("Count", "Text"),
+			KnownTypes.NoMemberPair,
+			(KnownTypes.NoMembers, Scope(List(Text) + "Count", List(Text) + "Counts")),
+			KnownTypes.NoMemberPair
+		),
+		(Scope(List(Text) + "Limit", List(Text) + "3"), KnownTypes.NoMembers)
+	)
+)
+constant Hiding = ConstantFolding(
+	"Text",
+	TypeInference(
+		KnownTypes.Sample,
+		(Scope(List(Text) + "Limit", List(Text) + "3"), Scope(List(Text) + "Count", List(Text) + "5"))
+	)
+)
 constant Limit = Node(NodeKind.Identifier, "Limit")
 constant Two = Node(NodeKind.Number, "2")
 constant Count = Node(NodeKind.Identifier, "Count")
@@ -130,10 +149,18 @@ Constant(node Node) Node
 	isError then Node(NodeKind.Call, TypeName.Error, Node(NodeKind.Text, "\"" + node.text + "\"")) else aliased
 Aliase(node Node, aliases Texts) Node
 	Limits.Aliase(Limit, List(Text) + "Count.Limit").Kind is NodeKind.Identifier
+	Hiding.Aliase(Parser(Tokenizer("Count.Limit").Tokens).Parse, List(Text)).Kind is NodeKind.Member
+	Hiding.Aliase(Node(NodeKind.Member, "Limit", Node(NodeKind.Type, "Count")), List(Text)).text is "3"
+	Overlaid.Aliase(Parser(Tokenizer("Count.Limit").Tokens).Parse, List(Text)).text is "3"
 	isOther = node.Kind is NodeKind.Member and node.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type)
-	if node.Kind is not NodeKind.Identifier and isOther is false
-		return node
 	owner = isOther then node.children(0).text else typeName
+	types = inference.types
+	own = types.MembersOf(typeName).TypeOf(owner) + types.MethodsOf(typeName).TypeOf(owner)
+	isConstant = inference.ConstantOf(typeName, owner) is not ""
+	isHidden = own is in ("", owner) then isConstant else ConstantCalls(inference).HasAccess(own, node.text, true)
+	isValue = isOther and isHidden and node.children(0).Kind is NodeKind.Identifier
+	if node.Kind is not NodeKind.Identifier and isOther is false or isValue
+		return node
 	key = owner + "." + node.text
 	if inference.ConstantOf(owner, node.text) is "" or key is in aliases
 		return node

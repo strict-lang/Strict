@@ -177,22 +177,27 @@ RewriteConstants(scope Scope, at Number, names Texts) Scope
 	constant made = Scope("Empty", "Text.Go(Account(\"Account\"), Ui/Account.Size)")
 	constant written = "Text.Go(Frameworks/Account(\"Account\"), Ui/Account.Size)"
 	Sample.RewriteConstants(made, 2, Sample.Names).types is (written)
+	constant doubled = Scope(("Account", "Two"), ("Account(\"\")", "User(Account, 2)"))
+	Sample.RewriteConstants(doubled, 2, Sample.Names).types is ("Frameworks/Account(\"\")", "User(Account, 2)")
 	FolderTypes(Accounts).RewriteConstants(made, 2, Sample.Names) is made
 	if repeated.Length is 0 or at >= files.Length
 		return scope
 	mutable rewritten = List(Mutable(Text))
 	for scope.types
-		rewritten.Add(RewriteText(value, files(at), names))
+		rewritten.Add(RewriteText(value, files(at), names, scope.With(scope.names(index), "")))
 	Scope(scope.names, rewritten, owner = scope.owner)
-RewriteText(text Text, source Text, names Texts) Text
+RewriteText(text Text, source Text, names Texts, own = KnownTypes.NoMembers) Text
 	Sample.RewriteText("Account(1)", Accounts(2), Sample.Names) is "Frameworks/Account(1)"
+	constant hidden = Scope("Account", "User(1)")
+	Sample.RewriteText("(Account, 1)", Accounts(2), Sample.Names, hidden) is "(Account, 1)"
+	Sample.RewriteText("Account(1)", Accounts(2), Sample.Names, hidden) is "Frameworks/Account(1)"
 	mutable written = ""
 	mutable rest = text
 	for Tokenizer(text).Tokens
 		at = rest.IndexOf(value)
 		if at < 0
 			return text
-		isType = value is in repeated and written.EndsWith("/") is false and written.EndsWith(".") is false
+		isType = value is in repeated and own.IsWord(Tokenizer(text).Tokens, index) is false
 		written = written + rest.Substring(0, at) + (isType then RewriteType(value, "", source, names) else value)
 		rest = rest.Substring(at + value.Length)
 	written + rest
