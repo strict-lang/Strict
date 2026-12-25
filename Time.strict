@@ -10,9 +10,14 @@ constant fourYearDays = 1460
 constant centuryDays = 36524
 constant marchToJulyDays = 153
 constant clockLength = 19
+constant shortClock = 16
 constant HourStart = 11
 constant MinuteStart = 14
 constant secondStart = 17
+constant maxYear = 9999
+constant maxHour = 23
+constant maxMinute = 59
+constant invalidTime = "InvalidTime: "
 constant justNow = "just now"
 Now Number
 	Time.Now > 1.7e9
@@ -35,10 +40,12 @@ Date Numbers
 	(yearOfEra + era * yearsPerEra + (month <= 2 then 1 else 0), month, day)
 Clock Numbers
 	Moment.Clock is (22, 13, 20)
+	Time(1700000000.75).Clock is (22, 13, 20)
 	day = Duration.Day.seconds
 	hour = Duration.Hour.seconds
 	minute = Duration.Minute.seconds
-	ofDay = seconds - (seconds / day).Floor * day
+	whole = seconds.Floor
+	ofDay = whole - (whole / day).Floor * day
 	((ofDay / hour).Floor, ((ofDay % hour) / minute).Floor, ofDay % minute)
 IsoDate Text
 	Moment.IsoDate is "2023-11-14"
@@ -52,34 +59,77 @@ to Text
 	Moment to Text is "2023-11-14 22:13:20"
 	IsoDate + " " + IsoTime
 Iso8601 Text
-	Moment.Iso8601 is "2023-11-14T22:13:20Z"
+	Moment.Iso8601 is "2023-11-14T22:13:20Z" and Time(-0.2).Iso8601 is "1969-12-31T23:59:59Z"
+	Time(1700000000.75).Iso8601 is "2023-11-14T22:13:20Z" and Time(1700000000 + 1e-9).Iso8601 is "2023-11-14T22:13:20Z"
 	IsoDate + "T" + IsoTime + "Z"
 Pad(number Number) Text
 	Moment.Pad(7) is "07"
 	Moment.Pad(12) is "12"
 	number < 10 then "0" + number else "" + number
 Parse(text Text) Time
-	Time.Parse("2023-11-14 22:13:20") is Moment
-	Time.Parse("2023-11-14T22:13:20Z") is Moment
-	Time.Parse("1970-01-01") is Time(0)
-	Time.Parse("Nov 14") is Error
-	if text.Length < 10 or text(4) is not "-" or text(7) is not "-"
-		return Error("InvalidTime: " + text)
-	date = Days(text.Substring(0, 4) to Number, text.Substring(5, 2) to Number, text.Substring(8, 2) to Number)
-	hasClock = text.Length >= clockLength
-	hours = hasClock then text.Substring(HourStart, 2) to Number else 0
-	minutes = hasClock then text.Substring(MinuteStart, 2) to Number else 0
-	clock = hours * Duration.Hour.seconds + minutes * Duration.Minute.seconds
-	Time(date * Duration.Day.seconds + clock + (hasClock then text.Substring(secondStart, 2) to Number else 0))
+	Time.Parse("2023-11-14 22:13:20") is Moment and Time.Parse("2023-11-14T22:13:20Z") is Moment
+	Time.Parse("1970-01-01") is Time(0) and Time.Parse("1970-01-01T00:00:00+00:00") is Time(0)
+	Time.Parse("2024-02-29") is Time(1709164800) and Time.Parse("2000-02-29") is Time(951782400)
+	Time.Parse("2023-11-14 22:13") is Time(1699999980) and Time.Parse("2023-11-14T22:13Z") is Time(1699999980)
+	Time.Parse("2023-11-14T23:13:20+01:00") is Moment and Time.Parse("2023-11-14T16:43:20-05:30") is Moment
+	Time.Parse("2023-11-14T23:43:20+0130") is Moment and Time.Parse("2023-11-14T23:13+01") is Time(1699999980)
+	Time.Parse("Nov 14") is Error and Time.Parse("2023/11-14") is Error and Time.Parse("2023-11/14") is Error
+	Time.Parse("2023-02-29") is Error and Time.Parse("1900-02-29") is Error and Time.Parse("2023-04-31") is Error
+	Time.Parse("2023-00-10") is Error and Time.Parse("2023-11-14X22:13") is Error and Time.Parse("2023- 1-01") is Error
+	(
+		Time.Parse("2023-11-14 22.13") is Error and Time.Parse("2023-11-14 22:1") is Error and
+		Time.Parse("2023-11-14 24:00") is Error and Time.Parse("2023-11-14 22:60") is Error and
+		Time.Parse("2023-11-14 22:13:60") is Error and Time.Parse("2023-11-14T22:13:20+24:00") is Error and
+		Time.Parse("2023-11-14T22:13:20+01x30") is Error and Time.Parse("2023-11-14T22:13:20+013") is Error and
+		Time.Parse("2023-11-14T22:13:20-01:60") is Error and Time.Parse("2023-11-14T22:13:20X") is Error
+	)
+	days = (
+		text.Length >= 10
+		then Days(text.Substring(0, 4) to Number, text.Substring(5, 2) to Number, text.Substring(8, 2) to Number)
+		else Error(invalidTime + text)
+	)
+	iso = days is Error then "" else Time(days * Duration.Day.seconds).IsoDate
+	if days is Error or "0".Repeat(10 - iso.Length) + iso is not text.Substring(0, 10) or text.Length is 10
+		return (
+			days is not Error and "0".Repeat(10 - iso.Length) + iso is text.Substring(0, 10)
+			then Time(days * Duration.Day.seconds) else Error(invalidTime + text)
+		)
+	if text.Length < shortClock or text(10) is not " " and text(10) is not "T"
+		return Error(invalidTime + text)
+	hasSec = text.Length >= clockLength and text(shortClock) is ":"
+	hours = text.Substring(HourStart, 2) to Number
+	minutes = text.Substring(MinuteStart, 2) to Number
+	sec = hasSec then text.Substring(secondStart, 2) to Number else 0
+	if hours is Error or minutes is Error or sec is Error or hours > maxHour
+		return Error(invalidTime + text)
+	clock = hours * Duration.Hour.seconds + minutes * Duration.Minute.seconds + sec
+	zone = text.Substring(hasSec then clockLength else shortClock)
+	zh = zone.Length >= 3 then zone.Substring(1, 2) to Number else 0
+	zm = zone.Length >= 5 then zone.Substring(zone.Length - 2, 2) to Number else 0
+	if (
+		Time(clock).IsoTime is not (hasSec then text.Substring(HourStart, 8) else text.Substring(HourStart, 5) + ":00") or
+		zh is Error or zm is Error or zh > maxHour or zm > maxMinute or zone is not "" and zone is not "Z" and
+		zone is not (zone.StartsWith("-") then "-" else "+") + Pad(zh) +
+		(zone.Length is 6 then ":" else "") + (zone.Length is 3 then "" else Pad(zm))
+	)
+		return Error(invalidTime + text)
+	Time(
+		days * Duration.Day.seconds + clock -
+		(zone.StartsWith("-") then -1 else 1) * (zh * Duration.Hour.seconds + zm * Duration.Minute.seconds)
+	)
 Days(year Number, month Number, day Number) Number
-	Moment.Days(2023, 11, 14) is 19675
-	Moment.Days(1970, 1, 1) is 0
+	Moment.Days(2023, 11, 14) is 19675 and Moment.Days(1969, 12, 31) is -1
+	Moment.Days(1970, 1, 1) is 0 and Moment.Days(0, 1, 1) is -719528
+	Moment.Days(2023, 2, 29) is Error and Moment.Days(1900, 2, 29) is Error and Moment.Days(-1, 1, 1) is Error
+	if year is Error or month is Error or day is Error or year < 0 or year > maxYear
+		return Error(invalidTime + year)
 	shiftedYear = month <= 2 then year - 1 else year
 	era = (shiftedYear / yearsPerEra).Floor
 	yearOfEra = shiftedYear - era * yearsPerEra
 	dayOfYear = ((marchToJulyDays * (month > 2 then month - 3 else month + 9) + 2) / 5).Floor + day - 1
 	dayOfEra = yearOfEra * daysPerYear + (yearOfEra / 4).Floor - (yearOfEra / 100).Floor + dayOfYear
-	era * daysPerEra + dayOfEra - daysBeforeEpoch
+	days = era * daysPerEra + dayOfEra - daysBeforeEpoch
+	Time(days * Duration.Day.seconds).Date is (year, month, day) then days else Error(invalidTime + year)
 RoundUp(step Number) Time
 	Time(61).RoundUp(60) is Time(120)
 	Time(120).RoundUp(60) is Time(120)
