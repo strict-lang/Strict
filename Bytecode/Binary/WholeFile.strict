@@ -69,6 +69,12 @@ Content Text slow
 	WholeFile("obj/output/Whole/Missing").Content is ContentMark + "1"
 	Sample.Write("ab".Bytes) is not Error and Sample.Content is ContentMark + Sample.Sum("ab".Bytes)
 	ContentMark + Sum(File(path).Exists then File(path).ReadBytes else List(Byte))
+Match(content Text) Bytes slow
+	Sample.Write("ab".Bytes) is not Error and Sample.Match(Sample.Content) is "ab".Bytes and Sample.Match("x").Length is 0
+	WholeFile("obj/output/Whole/Missing").Match(WholeFile("obj/output/Whole/Missing").Content).Length is 0
+	bytes = File(path).Exists then File(path).ReadBytes else List(Byte)
+	kept = bytes is Error then List(Byte) else bytes
+	ContentMark + Sum(kept) is content then kept else List(Byte)
 Mark(bytes Bytes) Bytes
 	Sample.Mark(List(Byte)) is (1, 0, 0, 0, 0, 0, 0)
 	Sample.Mark((255, 1)) is (2, 2, 0, 0, 0, 0, 0)

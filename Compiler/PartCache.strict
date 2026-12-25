@@ -57,7 +57,6 @@ IsCopied(source Text, into Text) Boolean slow
 	temporary = into + "." + (1000000000.Random.Floor to Text) + ".tmp"
 	if File(temporary).Write(File(source).ReadBytes) is Error
 		return false
-	File(into).Delete
 	File(temporary).Rename(into) is not Error and File(into).Exists
 FindPath(stamp Text, key Text) Text
 	PartCache("o").FindPath("#42|digest", "fa") is "o/Tools/PartCache/42"
@@ -87,11 +86,14 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	if stamp.StartsWith("#") is false
 		Open
 	located = FindPath(stamp, key)
-	expected = Expect(stamp, key) + WholeFile(located + ".o").Content
-	if WholeFile(located + ".o").IsFresh is false or File(located + keyExtension).ReadText is not expected
+	expected = Expect(stamp, key)
+	sealed = WholeFile(located + ".o").IsFresh then File(located + keyExtension).ReadText else ""
+	content = sealed.StartsWith(expected) then sealed.Substring(expected.Length) else ""
+	bytes = WholeFile(located + ".o").Match(content)
+	if bytes.Length is 0
 		return false
 	File(part + ownedExtension).Delete
-	File(part + ".o").Write(File(located + ".o").ReadBytes) is not Error
+	File(part + ".o").Write(bytes) is not Error
 Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
