@@ -218,7 +218,7 @@ PartsCompiled(base Text) Boolean
 	built = File(Executable(base))
 	PartCache(root, isFull).HasPublished(parted, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
-	OnWindows.PartObjects("obj/output/missing") is ""
+	OnWindows.PartObjects("obj/output/partless") is ""
 	File("obj/output/Cpu.skylake-0.o").Write("o".Bytes) is not Error
 	Toolchain(Platform.Windows, ".", cpu = "skylake").PartObjects("obj/output/Cpu").IndexOf("Cpu.skylake-0.o") > 0
 	mutable parts = ""

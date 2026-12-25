@@ -13,6 +13,7 @@ constant git = "git"
 constant ending = ".strict"
 constant tar = "tar"
 constant gitFolder = "/.git"
+constant toolsFolder = "/Tools"
 constant brokenFile = "/Broken.strict"
 constant listed = "ls-files -c -o --exclude-standard"
 constant marking = "update-ref refs/remotes/origin/master HEAD"
@@ -33,7 +34,12 @@ Prepare(tool Text) Text slow
 	)
 	Surround
 	Trip
-	copied + Copy(tool) + Start + Push
+	copied + Copy(tool) + Tools + Start + Push
+Tools Text slow
+	if Process.OperatingSystem is not "MacOS"
+		return ""
+	Directory.Create(Root + toolsFolder)
+	Told(Process.RunTool("cp", "-cR ." + toolsFolder + "/" + MacOSTools.Release + " " + Root + toolsFolder))
 Start Text slow
 	started = Told(Process.RunTool(git, "init -q " + Root))
 	File(Root + gitFolder + "/objects/info/alternates").Write(TypeSource.Absolute(".git/objects"))

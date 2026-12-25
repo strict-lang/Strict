@@ -20,8 +20,8 @@ constant Programs = (
 )
 constant Missing = GateChecks("no.exe")
 constant Alone = ToolRunner(Intermediates.Shell)
-constant Passing = List(Text) + "/c exit 0"
-constant Failing = List(Text) + "/c exit 1"
+constant Passing = List(Text) + (Intermediates.IsWindows then "/c exit 0" else "-c 'exit 0'")
+constant Failing = List(Text) + (Intermediates.IsWindows then "/c exit 1" else "-c 'exit 1'")
 constant passed = ProcessResult(0, "", "")
 constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
 constant failsStrict = " fails strict "
@@ -90,7 +90,7 @@ JudgePrograms(results List(ProcessResult)) Text slow
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0
-	Intermediates.IsWindows is false or Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
+	Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
 	for results
 		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, commandSeconds).exitCode is not 0
 			failed = target + failsStrict + active(index) + exitPrefix + value.exitCode + exitSuffix
