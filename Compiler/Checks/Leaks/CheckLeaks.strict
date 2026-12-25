@@ -1,6 +1,7 @@
 has logger
 constant holding = "Compiler/Checks/Leaks/Holding.strict"
-constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding)
+constant named = "Compiler/Checks/Leaks/Named.strict"
+constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding, named)
 constant logVariable = "STRICT_GC_LOG"
 constant youngVariable = "STRICT_YOUNG"
 constant countVariable = "STRICT_RC_CHECK"
@@ -36,7 +37,8 @@ Measure(source Text) Texts slow
 		return List(Text) + ("NotBuilt " + source + ": " + built.Output + built.error)
 	ran = Launch(source, source is holding then smallYoung else "", "", enabled)
 	lines = Process.SplitLines(ran.Output + ran.error)
-	found = Leaks(lines, source is not holding) + (source is sources.First then Recount(source, lines) else List(Text))
+	recounted = source is sources.First then Recount(source, lines) else List(Text)
+	found = Leaks(lines, source is not in (holding, named)) + recounted
 	ran.exitCode is 0 then found else found + (exited + ran.exitCode + ofSource + source)
 Launch(source Text, young Text, counting Text, logging Text) ProcessResult slow
 	Process.ChangeVariable(logVariable, logging)

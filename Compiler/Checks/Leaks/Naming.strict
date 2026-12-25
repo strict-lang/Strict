@@ -1,0 +1,13 @@
+has Realtime
+has frame Number
+has names Texts
+constant count = 300000
+constant ticker = Ticker(0, 0)
+Present Naming
+	Naming(0, List(Text)).Present.names.Length is 0
+	next = frame + ticker.Row(frame).Length / Ticker.RowLength
+	Naming(next, next is 3 then Names else names)
+Names Texts
+	Naming(0, List(Text)).Names.Last is "name " + (count - 1)
+	for count
+		"name " + index

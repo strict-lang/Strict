@@ -1,0 +1,7 @@
+has logger
+constant frames = 1500
+Run
+	mutable naming = Naming(0, List(Text))
+	for frames
+		naming = naming.Present
+	logger.Log("frames " + naming.frame + ", names " + naming.names.Length)

@@ -11816,7 +11816,8 @@
   llvm.mlir.global internal @strict_frame_collecting(0.0 : f64) : f64
   // the Presented of a Realtime type returns (MlirLines.End): from the first frame on collections wait for the end of
   // a frame unless it allocated more than the frame budget (strict_gc_due), what the frames left behind is freed at
-  // the first frame end 19 times as long after the last one as it took (frame end collections take at most 5 %); a
+  // the first frame end 19 times as long after the last one as it took (frame end collections take at most 5 %) or
+  // after 64 MB: one collection that the system interrupted let a loop run on until the frame budget was used up; a
   // full one once what frames left old passes 8 times what the last full one kept (16 MB at least), not the host budget
   // zeroes the stack below the caller: the frames of a frame end collection reuse the memory the frame just left,
   // a pointer still lying there would keep what the frame made alive and young
@@ -11846,7 +11847,15 @@
     %ratio = arith.constant 19.0 : f64
     %waiting = arith.mulf %collecting, %ratio : f64
     %waited = arith.cmpf oge, %since, %waiting : f64
-    %isDue = arith.andi %allocated, %waited : i1
+    %limitSlot = llvm.mlir.addressof @strict_gc_young_limit : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %enabled = arith.cmpi ne, %limit, %none : i64
+    %frameRoom = arith.constant 67108864 : i64
+    %bounded = arith.minui %limit, %frameRoom : i64
+    %overLimit = arith.cmpi ugt, %young, %bounded : i64
+    %crowded = arith.andi %overLimit, %enabled : i1
+    %waitedOrCrowded = arith.ori %waited, %crowded : i1
+    %isDue = arith.andi %allocated, %waitedOrCrowded : i1
     cf.cond_br %isDue, ^collect, ^done
   ^collect:
     %endingSlot = llvm.mlir.addressof @strict_gc_ending : !llvm.ptr
