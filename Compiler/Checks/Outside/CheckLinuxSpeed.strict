@@ -1,0 +1,59 @@
+has logger
+constant folder = "obj/output/LinuxPace"
+constant most = 2.5
+constant tries = 3
+constant seconds = CommandLimit.Scale(120)
+constant linuxTool = "wsl"
+constant best = "best "
+constant code = (
+	"has logger",
+	"constant rounds = 9",
+	"constant steps = 2000000",
+	"constant keys = 61",
+	"Run Number",
+	"\tPace.Work(10) is 45",
+	"\tmutable best = 1000",
+	"\tfor rounds",
+	"\t\tstarted = Process.Elapsed",
+	"\t\tresult = Work(steps)",
+	"\t\ttook = Process.Elapsed - started",
+	"\t\tbest = result > 0 and took < best then took else best",
+	"\tlogger.Log(\"best \" + best)",
+	"\t0",
+	"Work(count Number) Number",
+	"\tPace.Work(3) is 3",
+	"\tmutable found = Dictionary(Number, Number)",
+	"\tfor count",
+	"\t\tkey = index % keys",
+	"\t\tfound(key) = (key is in found then found(key) else 0) + index",
+	"\tmutable sum = 0",
+	"\tfor keys",
+	"\t\tsum = sum + (index is in found then found(index) else 0)",
+	"\tsum"
+)
+Run Number slow
+	if Process.OperatingSystem is not "Windows" or Process.RunTool(linuxTool, "-e true", seconds).exitCode is not 0
+		logger.Log("CheckLinuxSpeed needs Windows with WSL, nothing compared")
+		return 0
+	Directory.Delete(folder)
+	File(folder + "/Pace.strict").Write(code)
+	linux = Fastest("linux", linuxTool, "-e ./" + folder + "/Release/Linux/Pace")
+	own = Fastest("windows", folder + "/Release/Windows/Pace.exe", "")
+	if linux > own * most
+		return Error("LinuxProgramTooSlow: " + linux + " s, built for Windows " + own + " s, allowed " + most + " times")
+	logger.Log("A Linux program built on Windows takes " + linux + " s, the Windows one " + own + " s")
+	0
+Fastest(platform Text, tool Text, arguments Text) Number slow
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Pace.strict " + platform, seconds)
+	if built.exitCode is not 0
+		return Error("LinuxSpeedNotBuilt: " + built.Output + built.error)
+	mutable fastest = 1000
+	for tries
+		fastest = fastest.Minimum(Seconds(Process.RunTool(tool, arguments, seconds)))
+	fastest
+Seconds(result ProcessResult) Number
+	CheckLinuxSpeed.Seconds(ProcessResult(0, "best 0.5\n", "")) is 0.5
+	CheckLinuxSpeed.Seconds(ProcessResult(1, "", "x")) is Error
+	if result.exitCode is not 0 or best is not in result.Output
+		return Error("PaceDidNotRun: " + result.Output + result.error)
+	result.Output.Split(best).Last.Trim to Number
