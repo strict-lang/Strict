@@ -94,7 +94,7 @@ Fresh(candidates Texts, known Texts) Texts
 			value
 FindDoubts(places Texts) Texts slow
 	CodeTree(".").FindDoubts((".", "Math", "obj", "Examples/ProjectRule/Debug")) is ("obj", "Examples/ProjectRule/Debug")
-	Outside.FindDoubts(("A", "Debug")) is ("Debug")
+	CodeTree("./Math").FindDoubts(("A", "Debug")) is ("Debug")
 	inner = places.Length is 0 or places is (".") then List(Text) else places - "."
 	rules = inner.Length is 0 then IgnoreRules(List(Text)) else IgnoreRules.Of(folder, Rules)
 	for inner
