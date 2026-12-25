@@ -22,18 +22,27 @@ Of(gate Answer, stamps Dictionary(Text, Number), recorded Texts, place Text) Edi
 	EditedUsers(gate.files, found, place)
 All Texts slow
 	Sample.All is (Ghost, Catalog) and None.All.Length is 0
+	EditedUsers(Sample, root = "./Examples").All.Length is 0
 	names = ResolveCheck.TypeNames(edited)
 	sources = SourceFiles(root)
 	for names.Length is 0 then List(Text) else files - edited
-		if (sources.Mention(value) - names).Length < sources.Mention(value).Length
+		if (sources.Mention(value) - names).Length < sources.Mention(value).Length and IsOwn(value)
 			value
 Failed Texts slow
 	Sample.Failed.Length is 0
 	File(red).Write("Run\n\t1") is not Error and VerdictLog.Of(red).MarkFailed(List(TypeEntry)) is not Error
 	EditedUsers(List(Text) + red, List(Text)).Failed is (red)
+	EditedUsers(List(Text) + red, List(Text), "obj").Failed.Length is 0
 	for files
-		if VerdictLog.Of(value).IsFailed
+		if VerdictLog.Of(value).IsFailed and IsOwn(value)
 			value
+IsOwn(path Text) Boolean
+	Sample.IsOwn(Body) and EditedUsers(Sample, root = "./Examples").IsOwn(Body) is false
+	EditedUsers(Sample, root = "C:/base").IsOwn(Body) and EditedUsers(Sample, root = "./Examples/World").IsOwn(Body)
+	if root is "."
+		return true
+	base = RealPath.Key(TypeSource.Absolute(root)) + "/"
+	RealPath.Key(TypeSource.Absolute(path)).StartsWith(base) is false
 Near(users Texts) Texts
 	Sample.Near((Ghost, Catalog)) is (Ghost)
 	Sample.Near(List(Text) + Ghost + Ghost.Replace("Ghost", "Scene")).Length is 2

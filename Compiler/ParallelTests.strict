@@ -156,13 +156,13 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".", recorded 
 	ParallelTests(Logger, "C:/base/A.strict").ChangedFiles(foreign, Dictionary(Text, Number)).Length is 0
 	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(Text, Number), ".", foreign.files) is foreign.files
 	main = FileCompiler.Normalize(path)
-	base = root is "." then "" else RealPath.Key(TypeSource.Absolute(root)) + "/"
+	owner = EditedUsers(List(Text), List(Text), root)
 	isCold = stamps.Length is 0
 	for gate.files
 		isLost = isCold and value is in recorded and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
 		isChanged = isLost or isCold is false and (value is not in stamps or gate.stamps(value) is not stamps(value))
 		isTested = value is not main and (isChanged or VerdictLog.Of(value).IsFailed)
-		if isTested and (base is "" or RealPath.Key(TypeSource.Absolute(value)).StartsWith(base) is false)
+		if isTested and owner.IsOwn(value)
 			value
 DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	ParallelTests(Logger).DepRounds(List(Text), Answer.Empty).Length is 0
