@@ -87,6 +87,8 @@ constant Held = FileCheck(
 constant RequiredThrice = KnownTypes(requiredTwice.names, requiredTwice.members, requiredTwice.methods, List(Scope) + requirements)
 constant unknownText = "Unknown"
 constant generics = "Generics"
+constant nameNotFound = "NameNotFound: "
+constant outerIndex = "outer.index"
 Unknown(scoped ScopedStatement, current Scope) Text
 	Counting.Unknown(TwiceCall, KnownTypes.NoMembers) is ""
 	Counting.Unknown(missingCall, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
@@ -98,7 +100,7 @@ Unknown(scoped ScopedStatement, current Scope) Text
 	locals = (knownSet.Length > 0 then List(Text) else known) + scoped.scope.names + ValueNames(scoped.scope)
 	names = UnknownNames(scoped.statement, locals)
 	if names.Length > 0
-		return "NameNotFound: " + names.First
+		return nameNotFound + names.First
 	calls = BareCalls(inference)
 	unfilled = calls.Fill(scoped.statement, scoped.scope, current)
 	bare = calls.First(BareCalls.Names(scoped.statement), scoped.scope, current) + unfilled
@@ -151,10 +153,17 @@ MethodIssue(node Node, scope Scope, current Scope) Text
 	Counting.Unknown(Increment, Counted) is not ""
 	Counting.UnknownMethods(hiddenBody, Counted, Counted).Length is 0
 	Counting.CallIssue(hiddenCall, Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
+	Counting.MethodIssue(
+		Counting.Parse("outer.index"), Counted, Counted
+	).StartsWith(nameNotFound) and Counting.MethodIssue(
+		Counting.Parse("outer.index"), Counted.With(MethodBodies.OuterIndex, "Number"), Counted
+	) is ""
 	Counting.MethodIssue(Counting.Parse("1 > 0 and (count)"), Counted, Counted).StartsWith("LogicalOperandIsAList")
 	Counting.MethodIssue(Counting.Parse("Count.Twice"), selfCounted, Owning).StartsWith("AmbiguousName")
 	Held.MethodIssue(Held.Parse("Twice(1, 2, 3)"), Counted.With("self type", "Box"), Counted).StartsWith("NoOverloadFits")
 	hiding = HiddenType(inference)
+	if node.text is Implicit.Index and scope.TypeOf(MethodBodies.OuterIndex) is "" and node to Text is outerIndex
+		return nameNotFound + outerIndex + ", use it inside a nested for loop"
 	forwarded = hiding.FindForwarded(node, scope, current)
 	hidden = hiding.Ambiguous(node, scope, current) + hiding.Issue(node, scope, current) + forwarded
 	instance = IsCall(node) then ConstantCalls(inference).Receiver(node, scope, current) else ""

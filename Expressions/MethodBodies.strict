@@ -22,6 +22,7 @@ constant checkedA = BodyParser("Run", "\tif a is Error", "\t\ta").Block(1, 1).ch
 constant Looped = MethodBodies("Demo", TypeShape("Run", "	mutable t = 1", "	for (1, 2)", "		t = 2", "	t"), NoInference).Statements
 constant list = "List("
 constant elseValue = "ElseValue"
+constant OuterIndex = " outerIndex"
 Statements ScopedStatements
 	Demo.Statements.Length is 2
 	Demo.Statements.Last.line is 3
@@ -102,12 +103,18 @@ LoopScope(statement Node, scope Scope) Scope
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf("value") is "Number"
 	MethodBodies("Range", Sample, NoInference).LoopScope(checkedA, ErrorNarrowing.NumberA).TypeOf("a") is "Error"
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.Else, Keyword.Else), NoScope).TypeOf("index") is ""
+	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf(OuterIndex) is ""
+	MethodBodies("Range", Sample, NoInference).LoopScope(
+		Node(NodeKind.For, "for"),
+		NoScope.With("index", "Number")
+	).TypeOf(OuterIndex) is "Number"
 	if statement.Kind is NodeKind.If
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
 	if statement.Kind is not NodeKind.For
 		return scope
 	iterated = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
-	scope.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, Element(iterated)).With("index", "Number")
+	marked = scope.TypeOf(Implicit.Index) is "" then scope else scope.With(OuterIndex, TypeName.Number)
+	marked.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, Element(iterated)).With("index", "Number")
 Element(iterated Text) Text
 	Demo.Element("Dictionary(Text, Number)") is "List(Text, Number)"
 	Demo.Element("Dictionary(Text, Text)") is "Texts"
