@@ -1,6 +1,5 @@
 has logger
 constant serverVar = "STRICT_SERVER"
-constant gpuVar = "STRICT_GPU"
 constant failedPrefix = "Failed:"
 constant withinTag = "_Within"
 constant vectorTag = "^fsloop"
@@ -172,12 +171,13 @@ constant outsideAppCode = (
 	"\t\ttotal = total + value * 2",
 	"\ttotal"
 )
-constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_gpu_products_matrix( @strict_parallel ^fsloop"
+constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_gpu_shared( @strict_gpu_products_matrix( @strict_parallel ^fsloop"
 constant sampleOutIr = "OutsideHelperPatchAveraged PictureSampleAveraged SpanValuesAveraged " + samplePkgIr
 constant requiredForms = (
 	"OutsideHelperPatchAveraged",
 	"PictureSampleAveraged",
 	"SpanValuesAveraged",
+	"@strict_gpu_shared(",
 	"@strict_gpu_products_matrix(",
 	"@strict_parallel",
 	vectorTag
@@ -193,14 +193,11 @@ Run Number
 Check Text slow
 	home = Directory.Current
 	served = Process.Variable(serverVar)
-	gpu = Process.Variable(gpuVar)
 	folder = Directory.Temporary + "/Opt_" + Process.Id
 	WriteProject(folder)
 	Directory.Change(folder)
 	Process.ChangeVariable(serverVar, "0")
-	Process.ChangeVariable(gpuVar, "0")
 	problem = VerifyProject
-	Process.ChangeVariable(gpuVar, gpu)
 	Process.ChangeVariable(serverVar, served)
 	Directory.Change(home)
 	ignore(problem is "" then Directory.Delete(folder) is not Error else false)

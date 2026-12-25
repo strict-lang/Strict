@@ -11,16 +11,21 @@ constant Types = (Layout.Byting, KernelSamples.Rgb, Grid)
 constant Fits = WholeInstance(EmitFunction(Types, Grid, Fitting))
 constant Sized = WholeInstance(EmitFunction(Types, Grid, Sizing))
 constant coupled = WholeInstance(EmitFunction(Types + KernelSamples.Sizing, Grid, Sizing))
+constant rawMember = MemberEntry("raw", "Strict/List(Number)", List(InstructionEntry), false)
+constant mixedGrid = TypeEntry("Strict/Mixed", Grid.members + rawMember, List(MethodEntry))
+constant rawOnly = TypeEntry("Strict/RawOnly", List(MemberEntry) + rawMember, List(MethodEntry))
 IsInstance(typeName Text) Boolean
 	Sized.IsInstance("Grid")
 	Sized.IsInstance("Number") is false
+	WholeInstance(EmitFunction(Types + mixedGrid, mixedGrid, Fitting)).IsInstance("Mixed")
+	WholeInstance(EmitFunction(Types + rawOnly, rawOnly, Fitting)).IsInstance("RawOnly") is false
 	short = TypeEntry.ShortName(typeName)
 	if Layout(function).IsStruct(short) is false
 		return false
 	for Traits(function.types).Order(function.TypeOf(short))
-		if Kind(value.typeName) is ""
-			return false
-	true
+		if Kind(value.typeName) is not ""
+			return true
+	false
 MemberKind(typeName Text, member Text) Text
 	Sized.MemberKind("Grid", "width") is "i"
 	Sized.MemberKind("Grid", "cells") is "d"

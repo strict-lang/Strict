@@ -18,8 +18,18 @@ Part(function EmitFunction) Text
 	mutable devices = List(Mutable(Text))
 	for callees
 		devices.Add(Text.Combine(GpuEmit.Functions(List(EmitFunction) + value), "\n"))
+	for WholeCallees(function)
+		devices.Add(value)
 	worth = IsWorth(function) then "\n" + Worth else ""
 	Text.Combine(kernels, "\n") + worth + kernelEnd + Text.Combine(devices, Separator)
+WholeCallees(function EmitFunction) Texts
+	DeviceParts.WholeCallees(WholeKernel.Kernel.function).Length is 1
+	DeviceParts.WholeCallees(StepFacts.Doubling).Length is 0
+	mutable blocks = List(Mutable(Text))
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin and WholeKernel(function, index).IsKernel
+			blocks = blocks + KernelBody(function, index).FlatCallees
+	blocks
 Parts(functions List(EmitFunction)) Texts
 	DeviceParts.Parts(List(EmitFunction) + StepFacts.Doubling) is (Doubled)
 	for functions

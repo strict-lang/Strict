@@ -87,6 +87,8 @@ IsSourced Boolean
 		isIndexed = name is "" and Source(value) is Implicit.Index
 		if kinds(index) is "o" and (name is "" or MemberKinds(index).Length is 0)
 			return false
+		if kinds(index) is "d" and name is ""
+			return false
 		if kinds(index) is "i" and isIndexed is false and name is ""
 			return false
 	true
@@ -139,9 +141,11 @@ IsList(name Text) Boolean
 Kind(name Text) Text
 	Kernel.Kind("board_width") is "i"
 	Kernel.Kind("x") is "i"
+	Kernel.Kind("board_cells") is "d"
 	dot = name.IndexOf("_")
 	if dot < 0
-		return "i"
+		short = Layout(function).Represent(TypeEntry.ShortName(TypeName(name)))
+		return KindShapes(function).IsPacked(KindFacts(function).ElementKind(short)) then "d" else "i"
 	member = name.Substring(dot + 1, name.Length - dot - 1)
 	WholeInstance(function).MemberKind(TypeName(name.Substring(0, dot)), member)
 TypeName(variable Text) Text

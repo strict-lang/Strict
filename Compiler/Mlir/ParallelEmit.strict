@@ -81,7 +81,8 @@ Enough Texts
 	Text.Combine(Compiling.Forked).IndexOf("forkable") < 0
 	args = "(" + Temp("pn") + ", " + Temp("pt") + ")"
 	compared = indent + Temp(pwc) + " = func.call @strict_parallel_enough" + args + " : (i64, i64) -> i1"
-	isGpu = KernelChoice(function, position).IsCompiler then false else Cost(function, position).IsReachingGpu
+	isKernel = WholeKernel(function, position).IsKernel
+	isGpu = KernelChoice(function, position).IsCompiler then false else Cost(function, position).IsReachingGpu or isKernel
 	flag = Temp(isGpu then "pwr" else "pww")
 	body = indent + Temp(pwf) + funcConstant + Symbol + colon + Shape
 	called = "(" + Temp(pwf) + ", " + Temp("pn") + closeColonOpen + Shape + ", i64) -> i1"
@@ -128,7 +129,7 @@ Joined Texts
 	called + failed + returned + early + rest + ("    cf.br ^loop" + position + exit)
 Launch(reduce ParallelReduce, operands Text) Texts
 	Doubling.Launch(ParallelReduce(Doubling.function, 2), "()").First.IndexOf("@strict_parallel()") > 0
-	uncertain = Cost(function, position).IsUncertain
+	uncertain = Cost(function, position).IsUncertain and WholeKernel(function, position).IsKernel is false
 	target = reduce.IsActive then "@strict_parallel_probe_ordered" else "@strict_parallel_probe"
 	ordered = List(Text) + (indent + Temp("pr") + " = func.call @strict_parallel_ordered" + operands)
 	probed = List(Text) + (indent + Temp("pr") + funcCall + target + operands)

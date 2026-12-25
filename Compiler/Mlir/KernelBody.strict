@@ -28,8 +28,17 @@ Lines Texts
 	started = (List(Text) + header) + Threads + failing + GroupMemo.Plain + "  ^body:"
 	started + Arguments + Stored + Failed + TypeOps.Ending
 Kernels Texts
-	Body.Kernels.Length is Body.Lines.Length * 2 + Body.Functions.Length
-	Lines + KernelBody(EmitFunction(function, Float = "f32"), position).Lines + Functions
+	Body.Kernels.Length is Body.Lines.Length * 2
+	Lines + KernelBody(EmitFunction(function, Float = "f32"), position).Lines
+FlatCallees Texts
+	Body.FlatCallees.Length is 1
+	mutable symbols = List(Mutable(Text))
+	mutable blocks = List(Mutable(Text))
+	for Flatten(WholeKernel(function, position).Callee, 0)
+		if value.Symbol is not in symbols
+			symbols.Add(value.Symbol)
+			blocks.Add(Text.Combine(Privatize(WholeFlat(value).Lines), "\n"))
+	blocks
 Freed Text
 	Body.Freed is ", %f_board_cells_d: !llvm.ptr, %f_board_cells_n: i64, %f_board_cells_b: i64"
 	kernel = WholeKernel(function, position)
@@ -67,6 +76,8 @@ Names Texts
 		name = kernel.Source(value)
 		if kinds(index) is "o"
 			names = names + MemberNames(name, index)
+		else if kinds(index) is "d"
+			names.Add(fTextText + name + "_d")
 		else
 			names.Add(name is Implicit.Index then "%at" else "%w" + index)
 	names
