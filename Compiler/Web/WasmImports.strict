@@ -39,8 +39,11 @@ IsShort(named Text, script Text) Boolean
 	WasmImports.IsShort(",go", "a={b:c,go}") and WasmImports.IsShort("{go", "a={b:c,go}") is false
 	WasmImports.IsShort(",go", "a(1,go,2)") is false and WasmImports.IsShort(",go", "a={b:1,gold}") is false
 	WasmImports.IsShort(",go", "a=b,go,c=d;e:f") is false
-	for script.Split(named)
-		if index > 0 and IsProperty(value)
+	WasmImports.IsShort(",go", "a={b,go,gone}") and WasmImports.IsShort(",go", "a={b,go,c,gone:d}")
+	WasmImports.IsShort(",go", "a={b,gone,gold}") is false
+	parts = script.Split(named)
+	for parts
+		if index > 0 and IsProperty(Text.Combine(parts.Slice(index, parts.Length - index), named))
 			return true
 	false
 IsProperty(after Text) Boolean
