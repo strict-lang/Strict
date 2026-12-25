@@ -13,7 +13,7 @@ constant kept = ".lto"
 constant libraryFlag = "\" -L\""
 Build(base Text) Text
 	Missing.Build("obj/output/missing").StartsWith("mlir-opt failed")
-	linux = Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target)
+	linux = Crossing
 	lowered = linux.Lower(base + linuxExtension, "", Toolchain.Parts)
 	if lowered is not ""
 		return lowered
@@ -23,6 +23,9 @@ Build(base Text) Text
 	if compiled.HasFailed
 		return linker + " failed: " + compiled.error
 	NativeSources(tools.natives).LinuxLink(base, BuildOutput.ReleasePath(base, "Linux"), tools.root)
+Crossing Toolchain
+	Missing.Crossing.IsThin and Missing.Crossing.Bitcode("p").StartsWith("-c -flto=thin -x ir")
+	Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target, isReleased = true)
 Relocatable(base Text) Text
 	Missing.Relocatable("a").EndsWith(" -o \"a.o\"")
 	Missing.Relocatable("a").StartsWith(ltoPrefix + "native" + Sections)
