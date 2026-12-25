@@ -196,12 +196,15 @@ MemberType(instanceType Text, name Text) Text
 ResolvedType(instanceType Text, name Text, depth Number) Text
 	Sample.ResolvedType("Count", "Twice", 1) is "Count"
 	Sample.ResolvedType("Count(Number)", "Twice", 1) is "Count(Number)"
+	mapping.ResolvedType("Dictionary(Text, Number)", "Sorted", 1) is "List(List(Text, Number))"
 	type = DeclaredType(instanceType, name, depth)
 	if type is ""
 		return unknown
 	resolved = Instantiation(value).Resolve(instanceType, name, type)
 	if resolved is not ""
 		return resolved
+	if type is TypeName.List and BaseName(instanceType) is TypeName.Dictionary
+		return Instantiation(value).PairType(instanceType, TypeName.List)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
 	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is TypeName.Any
 	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type
