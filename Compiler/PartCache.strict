@@ -80,7 +80,9 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	File(Recall + "/hit.o").Write("ab".Bytes) is not Error
 	PartCache(Recall).Keep(Recall + "/hit", "stamp", "fa") is not Error
 	File(Recall + "/hit.o").Delete is not Error and PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fa")
-	File(Recall + "/hit.o").ReadBytes is "ab".Bytes and File(Recall + "/hit.o").Delete is not Error
+	File(Recall + "/hit.o").ReadBytes is "ab".Bytes and PartCache.IsCurrent(Recall + "/hit", "fa") and File(
+		Recall + "/hit.o"
+	).Delete is not Error
 	PartCache(Recall).IsRecalled(Recall + "/hit", LinkStamp.Tag("stamp", "f", "a"), "fa")
 	PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fb") is false
 	PartCache(Recall).IsRecalled(Recall + "/hit", "#" + HashCode("stamp|fa").number + "|other", "fa") is false
@@ -97,7 +99,7 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	if bytes.Length is 0
 		return false
 	File(part + ownedExtension).Delete
-	File(part + ".o").Write(bytes) is not Error
+	File(part + ".o").Write(bytes) is not Error and File(part + ownedExtension).Write(key + content) is not Error
 Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
