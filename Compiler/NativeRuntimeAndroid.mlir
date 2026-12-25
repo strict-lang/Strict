@@ -1,5 +1,4 @@
   llvm.mlir.global internal constant @strict_linux("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00Android\00") : !llvm.array<24 x i8>
-  llvm.mlir.global internal constant @strict_temp_template("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00./strictXXXXXX\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_shell("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00/system/bin/sh\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_online(97 : i32) : i32
   llvm.mlir.global internal constant @strict_physical_pages(98 : i32) : i32
@@ -40,17 +39,6 @@
     %segmentation = arith.constant 11 : i32
     %installed = llvm.call @sigaction(%segmentation, %action, %null) : (i32, !llvm.ptr, !llvm.ptr) -> i32
     return
-  }
-  func.func private @strict_temp_file() -> f64 {
-    %size = arith.constant 15 : i64
-    %templateLengths = llvm.mlir.addressof @strict_temp_template : !llvm.ptr
-    %template = llvm.getelementptr %templateLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %name = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
-    %copied = llvm.call @memcpy(%name, %template, %size) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %descriptor = llvm.call @mkstemp(%name) : (!llvm.ptr) -> i32
-    %closed = llvm.call @close(%descriptor) : (i32) -> i32
-    %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
-    return %result : f64
   }
   func.func private @strict_stack_lowest(%stack: !llvm.ptr) -> i64 {
     %lowest = func.call @strict_thread_stack_lowest(%stack) : (!llvm.ptr) -> i64

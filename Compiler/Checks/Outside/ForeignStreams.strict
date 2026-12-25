@@ -1,0 +1,44 @@
+constant Streams = "obj/ForeignStreams"
+constant Much = 10000000
+constant Endless = 60
+constant Soon = 5
+constant temporary = "TMP"
+constant Loud = "-c 'yes o 2>&- | head -c 10000000 & yes e 2>&- | head -c 10000000 >&2; wait'"
+constant Late = "-c 'echo early; echo why >&2; sleep 60'"
+constant Leaving = "-c 'sleep 8 & echo started'"
+constant Linked = "-c 'readlink /proc/self/fd/0 /proc/self/fd/1 | grep -v pipe'"
+constant shellText = "-NoProfile -Command \"$o='oooooooooo'*10000;$e='e'*100000;"
+constant shellLoud = shellText + "foreach($i in 1..100){[Console]::Out.Write($o);[Console]::Error.Write($e)}\""
+constant shellLate = "-NoProfile -Command \"[Console]::Out.Write('early');[Console]::Error.Write('why');Start-Sleep 60\""
+Fill ProcessResult slow
+	ForeignStreams.Fill.HasSucceeded
+	ForeignStreams.Fill.Output.Length is Much and ForeignStreams.Fill.error.Length is Much
+	Ask(shellLoud, Loud)
+Ask(windows Text, others Text, seconds = Endless) ProcessResult slow
+	ForeignStreams.Ask(shellLate, Late, 3).exitCode is Process.TimedOutExitCode
+	ForeignStreams.Ask(shellLate, Late, 3).Output.Trim is "early"
+	tool = Intermediates.IsWindows then "powershell" else "sh"
+	Process.RunTool(tool, Intermediates.IsWindows then windows else others, seconds)
+Give(input Text, windows Text, others Text) ProcessResult slow
+	ForeignStreams.Give("o".Repeat(Much), "/c exit 3", "-c 'exit 3'").exitCode is 3
+	ForeignStreams.Give("o".Repeat(Much), "/c exit 3", "-c 'exit 3'").Seconds < Soon
+	ForeignStreams.Give("b\na\n", "/c sort", "-c sort").Output.Replace("\r", "") is "a\nb\n"
+	tool = Intermediates.IsWindows then "cmd" else "sh"
+	arguments = Intermediates.IsWindows then windows else others
+	Process.RunToolBatch(tool, List(Text) + arguments, ToolOptions(Endless, input = input)).First
+Echo(input Text) Text slow
+	ForeignStreams.Echo("o".Repeat(Much)) is (Much to Text)
+	reading = List(Text) + "-c \"logger.Log(Process.Input.Length)\""
+	Process.RunToolBatch(ForeignArguments.Strict, reading, ToolOptions(Endless, input = input)).First.Output.Trim
+Leave ProcessResult slow
+	ForeignStreams.Leave.Output.StartsWith("started") and ForeignStreams.Leave.Seconds < Soon
+	Give("", "/c echo started& start /b ping -n 8 127.0.0.1", Leaving)
+FindFiles Text slow
+	ForeignStreams.FindFiles is ""
+	Directory.Create(Streams)
+	usual = Process.Variable(temporary)
+	Process.ChangeVariable(temporary, Directory.Current + "/" + Streams)
+	listed = Give("kept", "/c dir /b \"%TMP%\"", Linked).Output.Trim
+	Process.ChangeVariable(temporary, usual)
+	Directory.Delete(Streams)
+	listed

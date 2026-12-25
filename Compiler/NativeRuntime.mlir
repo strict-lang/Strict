@@ -25011,15 +25011,6 @@
     %error = func.call @strict_error_text(%named) : (f64) -> f64
     return %error : f64
   }
-  // tool outputs read once and deleted: a missing one is ""
-  func.func private @strict_file_or_empty(%text: f64) -> f64 {
-    %failed = func.call @strict_is_failure(%text) : (f64) -> i1
-    %emptyLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
-    %empty = llvm.getelementptr %emptyLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %none = func.call @strict_bits(%empty) : (!llvm.ptr) -> f64
-    %result = arith.select %failed, %none, %text : f64
-    return %result : f64
-  }
   func.func private @strict_bom_length(%buffer: !llvm.ptr, %count: i64) -> i64 {
     %none = arith.constant 0 : i64
     %three = arith.constant 3 : i64
@@ -25742,8 +25733,9 @@
     return %filled : f64
   }
   // ToolOptions folder and input: the tool starts in that folder (joined to the one of this thread) and reads the input
-  // text from a temporary file as its standard input (strict_tool_input, opened by each platform's execute)
+  // text from a pipe as its standard input (strict_tool_input, a copy, and its bytes, written by each platform's execute)
   llvm.mlir.global internal thread_local @strict_tool_input(0 : i64) : i64
+  llvm.mlir.global internal thread_local @strict_tool_input_bytes(0 : i64) : i64
   func.func private @strict_process_runtool_in(%self: f64, %name: f64, %line: f64, %seconds: f64, %folder: f64, %input: f64) -> f64 {
     %none = arith.constant 0 : i64
     %zero = arith.constant 0.0 : f64
@@ -25771,58 +25763,115 @@
     llvm.store %joinedBits, %ownSlot : i64, !llvm.ptr
     cf.br ^given
   ^given:
-    cf.cond_br %hasInput, ^write, ^run(%zero : f64)
+    cf.cond_br %hasInput, ^write, ^run(%none : i64)
   ^write:
-    %inputPath = func.call @strict_temp_file() : () -> f64
-    %written = func.call @strict_file_writetext(%inputPath, %input) : (f64, f64) -> f64
-    %isUnwritten = func.call @strict_is_failure(%written) : (f64) -> i1
-    cf.cond_br %isUnwritten, ^unwritten, ^piped
-  ^unwritten:
-    %leftover = func.call @strict_file_delete(%inputPath) : (f64) -> f64
-    llvm.store %oldFolder, %ownSlot : i64, !llvm.ptr
-    %failedCode = arith.constant 1.0 : f64
-    %reasonLengths = llvm.mlir.addressof @strict_file_not_written : !llvm.ptr
-    %reasonText = llvm.getelementptr %reasonLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %reason = func.call @strict_bits(%reasonText) : (!llvm.ptr) -> f64
-    %unwrittenError = func.call @strict_text_concat(%reason, %inputPath) : (f64, f64) -> f64
-    %unstarted = func.call @strict_process_result(%failedCode, %empty, %unwrittenError, %zero, %zero) : (f64, f64, f64, f64, f64) -> f64
-    return %unstarted : f64
-  ^piped:
-    %inputName = func.call @strict_named(%inputPath) : (f64) -> !llvm.ptr
-    %inputBits = llvm.ptrtoint %inputName : !llvm.ptr to i64
-    llvm.store %inputBits, %inputSlot : i64, !llvm.ptr
-    cf.br ^run(%inputPath : f64)
-  ^run(%path: f64):
+    %inputBytes = func.call @strict_text_size(%input) : (f64) -> i64
+    %inputData = func.call @strict_text_ptr(%input) : (f64) -> !llvm.ptr
+    %copy = func.call @strict_malloc(%inputBytes) : (i64) -> !llvm.ptr
+    %copied = llvm.call @memcpy(%copy, %inputData, %inputBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %copyBits = llvm.ptrtoint %copy : !llvm.ptr to i64
+    %bytesSlot = llvm.mlir.addressof @strict_tool_input_bytes : !llvm.ptr
+    llvm.store %copyBits, %inputSlot : i64, !llvm.ptr
+    llvm.store %inputBytes, %bytesSlot : i64, !llvm.ptr
+    cf.br ^run(%copyBits : i64)
+  ^run(%given: i64):
     %result = func.call @strict_process_runtool(%self, %name, %line, %seconds) : (f64, f64, f64, f64) -> f64
     llvm.store %oldFolder, %ownSlot : i64, !llvm.ptr
     llvm.store %none, %inputSlot : i64, !llvm.ptr
     cf.cond_br %hasInput, ^remove, ^done
   ^remove:
-    %removed = func.call @strict_file_delete(%path) : (f64) -> f64
+    %used = llvm.inttoptr %given : i64 to !llvm.ptr
+    llvm.call @free(%used) : (!llvm.ptr) -> ()
     cf.br ^done
   ^done:
     return %result : f64
   }
-  llvm.mlir.global internal constant @strict_input_redirect("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00 < \00") : !llvm.array<20 x i8>
-  // a shell command reading the ToolOptions input file (Posix processes start through sh)
-  func.func private @strict_input_command(%command: f64) -> f64 {
+  // the three streams of a started tool, input, output and errors, are records of nine words: 0 to 3 belong to the platform
+  // (OVERLAPPED), 4 is the end this program holds, 5 the bytes, 6 how many went through, 7 the room for them, 8 it is open
+  func.func private @strict_tool_stream_slot(%streams: !llvm.ptr, %index: i64, %word: i64) -> !llvm.ptr {
+    %words = arith.constant 9 : i64
+    %start = arith.muli %index, %words : i64
+    %place = arith.addi %start, %word : i64
+    %slot = llvm.getelementptr %streams[%place] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    return %slot : !llvm.ptr
+  }
+  // clears the records and hands the input of the ToolOptions to the first one, answers if there is one
+  func.func private @strict_tool_streams_made(%streams: !llvm.ptr) -> i1 {
     %none = arith.constant 0 : i64
+    %zero = arith.constant 0 : i32
+    %bytes = arith.constant 216 : i64
+    %dataWord = arith.constant 5 : i64
+    %roomWord = arith.constant 7 : i64
+    %cleared = llvm.call @memset(%streams, %zero, %bytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %inputSlot = llvm.mlir.addressof @strict_tool_input : !llvm.ptr
-    %inputBits = llvm.load %inputSlot : !llvm.ptr -> i64
-    %isPiped = arith.cmpi ne, %inputBits, %none : i64
-    cf.cond_br %isPiped, ^redirect, ^done(%command : f64)
-  ^redirect:
-    %redirectTextLengths = llvm.mlir.addressof @strict_input_redirect : !llvm.ptr
-    %redirectText = llvm.getelementptr %redirectTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %redirect = func.call @strict_bits(%redirectText) : (!llvm.ptr) -> f64
-    %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
-    %inputText = func.call @strict_text_from(%inputName) : (!llvm.ptr) -> f64
-    %inputWord = func.call @strict_shell_quoted(%inputText) : (f64) -> f64
-    %redirecting = func.call @strict_text_concat(%command, %redirect) : (f64, f64) -> f64
-    %redirected = func.call @strict_text_concat(%redirecting, %inputWord) : (f64, f64) -> f64
-    cf.br ^done(%redirected : f64)
-  ^done(%result: f64):
-    return %result : f64
+    %sizeSlot = llvm.mlir.addressof @strict_tool_input_bytes : !llvm.ptr
+    %input = llvm.load %inputSlot : !llvm.ptr -> i64
+    %size = llvm.load %sizeSlot : !llvm.ptr -> i64
+    %dataSlot = func.call @strict_tool_stream_slot(%streams, %none, %dataWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %roomSlot = func.call @strict_tool_stream_slot(%streams, %none, %roomWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    llvm.store %input, %dataSlot : i64, !llvm.ptr
+    llvm.store %size, %roomSlot : i64, !llvm.ptr
+    %hasInput = arith.cmpi ne, %input, %none : i64
+    return %hasInput : i1
+  }
+  // where the next bytes of a stream are and how many fit: the rest of the input, at least 64 KB of room for an output
+  func.func private @strict_tool_stream_next(%streams: !llvm.ptr, %index: i64) -> (!llvm.ptr, i64) {
+    %none = arith.constant 0 : i64
+    %dataWord = arith.constant 5 : i64
+    %lengthWord = arith.constant 6 : i64
+    %roomWord = arith.constant 7 : i64
+    %dataSlot = func.call @strict_tool_stream_slot(%streams, %index, %dataWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %lengthSlot = func.call @strict_tool_stream_slot(%streams, %index, %lengthWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %roomSlot = func.call @strict_tool_stream_slot(%streams, %index, %roomWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %length = llvm.load %lengthSlot : !llvm.ptr -> i64
+    %room = llvm.load %roomSlot : !llvm.ptr -> i64
+    %left = arith.subi %room, %length : i64
+    %least = arith.constant 65536 : i64
+    %isInput = arith.cmpi eq, %index, %none : i64
+    %fits = arith.cmpi sge, %left, %least : i64
+    %isReady = arith.ori %isInput, %fits : i1
+    cf.cond_br %isReady, ^ready(%left : i64), ^grow
+  ^grow:
+    %two = arith.constant 2 : i64
+    %doubled = arith.muli %room, %two : i64
+    %bigger = arith.addi %doubled, %least : i64
+    %old = llvm.load %dataSlot : !llvm.ptr -> !llvm.ptr
+    %block = func.call @strict_realloc(%old, %bigger) : (!llvm.ptr, i64) -> !llvm.ptr
+    llvm.store %block, %dataSlot : !llvm.ptr, !llvm.ptr
+    llvm.store %bigger, %roomSlot : i64, !llvm.ptr
+    %more = arith.subi %bigger, %length : i64
+    cf.br ^ready(%more : i64)
+  ^ready(%free: i64):
+    %most = arith.constant 1073741824 : i64
+    %count = arith.minsi %free, %most : i64
+    %data = llvm.load %dataSlot : !llvm.ptr -> !llvm.ptr
+    %next = llvm.getelementptr %data[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    return %next, %count : !llvm.ptr, i64
+  }
+  func.func private @strict_tool_stream_moved(%streams: !llvm.ptr, %index: i64, %bytes: i64) {
+    %lengthWord = arith.constant 6 : i64
+    %lengthSlot = func.call @strict_tool_stream_slot(%streams, %index, %lengthWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %length = llvm.load %lengthSlot : !llvm.ptr -> i64
+    %after = arith.addi %length, %bytes : i64
+    llvm.store %after, %lengthSlot : i64, !llvm.ptr
+    return
+  }
+  // what a closed output held as Text, its bytes are freed
+  func.func private @strict_tool_stream_text(%streams: !llvm.ptr, %index: i64) -> f64 {
+    %dataWord = arith.constant 5 : i64
+    %lengthWord = arith.constant 6 : i64
+    %dataSlot = func.call @strict_tool_stream_slot(%streams, %index, %dataWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %lengthSlot = func.call @strict_tool_stream_slot(%streams, %index, %lengthWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %data = llvm.load %dataSlot : !llvm.ptr -> !llvm.ptr
+    %length = llvm.load %lengthSlot : !llvm.ptr -> i64
+    %skipped = func.call @strict_bom_length(%data, %length) : (!llvm.ptr, i64) -> i64
+    %start = llvm.getelementptr %data[%skipped] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %kept = arith.subi %length, %skipped : i64
+    %room = func.call @strict_text_room(%kept) : (i64) -> !llvm.ptr
+    %copied = llvm.call @memcpy(%room, %start, %kept) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    llvm.call @free(%data) : (!llvm.ptr) -> ()
+    %text = func.call @strict_text_made(%room, %kept) : (!llvm.ptr, i64) -> f64
+    return %text : f64
   }
   // ToolOptions free: the context of the batch and the line of the tool this thread waits for, 0 without such a limit
   llvm.mlir.global internal thread_local @strict_tool_batch(0 : i64) : i64

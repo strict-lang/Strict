@@ -1,6 +1,5 @@
   llvm.mlir.global internal constant @strict_heap_bytes(68719476736 : i64) : i64
   llvm.mlir.global internal constant @strict_macos("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00MacOS\00") : !llvm.array<22 x i8>
-  llvm.mlir.global internal constant @strict_temp_template("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00/tmp/strictXXXXXX\00") : !llvm.array<34 x i8>
   // the web runs kernels as WebGPU shaders (NativeRuntimeWeb.mlir), everywhere else the device code takes them
   func.func private @strict_gpu_shaded(%name: !llvm.ptr, %count: i64, %source: f64, %kind: i64, %values: !llvm.ptr, %valueCount: i64, %mask: i64, %format: i64) -> f64 {
     %none = arith.constant 0.0 : f64
@@ -100,19 +99,6 @@
     return %library : !llvm.ptr
   ^failed:
     return %null : !llvm.ptr
-  }
-  func.func private @strict_temp_file() -> f64 {
-    %templateLengths = llvm.mlir.addressof @strict_temp_template : !llvm.ptr
-    %template = llvm.getelementptr %templateLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %length = llvm.call @strlen(%template) : (!llvm.ptr) -> i64
-    %one = arith.constant 1 : i64
-    %size = arith.addi %length, %one : i64
-    %name = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
-    %copied = llvm.call @memcpy(%name, %template, %size) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %descriptor = llvm.call @mkstemp(%name) : (!llvm.ptr) -> i32
-    %closed = llvm.call @close(%descriptor) : (i32) -> i32
-    %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
-    return %result : f64
   }
   llvm.func @sandbox_init(!llvm.ptr, i64, !llvm.ptr) -> i32
   llvm.func @setrlimit(i32, !llvm.ptr) -> i32

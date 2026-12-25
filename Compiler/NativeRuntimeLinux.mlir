@@ -1,5 +1,4 @@
   llvm.mlir.global internal constant @strict_linux("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00Linux\00") : !llvm.array<22 x i8>
-  llvm.mlir.global internal constant @strict_temp_template("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00/tmp/strictXXXXXX\00") : !llvm.array<34 x i8>
   llvm.mlir.global internal constant @strict_shell("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00/bin/sh\00") : !llvm.array<24 x i8>
   llvm.mlir.global internal constant @strict_online(84 : i32) : i32
   llvm.mlir.global internal constant @strict_physical_pages(85 : i32) : i32
@@ -118,17 +117,6 @@
     %segmentation = arith.constant 11 : i32
     %installed = llvm.call @sigaction(%segmentation, %action, %null) : (i32, !llvm.ptr, !llvm.ptr) -> i32
     return
-  }
-  func.func private @strict_temp_file() -> f64 {
-    %size = arith.constant 18 : i64
-    %templateLengths = llvm.mlir.addressof @strict_temp_template : !llvm.ptr
-    %template = llvm.getelementptr %templateLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %name = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
-    %copied = llvm.call @memcpy(%name, %template, %size) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %descriptor = llvm.call @mkstemp(%name) : (!llvm.ptr) -> i32
-    %closed = llvm.call @close(%descriptor) : (i32) -> i32
-    %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
-    return %result : f64
   }
   // the web runs kernels as WebGPU shaders (NativeRuntimeWeb.mlir), everywhere else the device code takes them
   func.func private @strict_gpu_shaded(%name: !llvm.ptr, %count: i64, %source: f64, %kind: i64, %values: !llvm.ptr, %valueCount: i64, %mask: i64, %format: i64) -> f64 {

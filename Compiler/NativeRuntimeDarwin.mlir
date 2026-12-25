@@ -115,7 +115,6 @@
   llvm.func @setenv(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @unsetenv(!llvm.ptr) -> i32
   llvm.func @access(!llvm.ptr, i32) -> i32
-  llvm.func @mkstemp(!llvm.ptr) -> i32
   llvm.func @close(i32) -> i32
   llvm.func @unlink(!llvm.ptr) -> i32
   llvm.func @fork() -> i32
@@ -440,8 +439,6 @@
   llvm.mlir.global internal constant @strict_shell_name("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00sh\00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_shell_command("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00-c\00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_launch_quiet("\1B\00\00\00\00\00\00\00\1B\00\00\00\00\00\00\00 </dev/null >/dev/null 2>&1\00") : !llvm.array<44 x i8>
-  llvm.mlir.global internal constant @strict_output_redirect("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00 > \00") : !llvm.array<20 x i8>
-  llvm.mlir.global internal constant @strict_error_redirect("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 2> \00") : !llvm.array<21 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
   llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
@@ -937,13 +934,6 @@
   ^missing:
     return %empty : f64
   }
-  func.func private @strict_removed_file(%path: f64) -> f64 {
-    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %read = func.call @strict_file_text(%path) : (f64) -> f64
-    %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
-    %deleted = llvm.call @unlink(%name) : (!llvm.ptr) -> i32
-    return %text : f64
-  }
   llvm.mlir.global internal constant @strict_export_threads("\16\00\00\00\00\00\00\00\16\00\00\00\00\00\00\00export STRICT_THREADS=\00") : !llvm.array<39 x i8>
   llvm.mlir.global internal constant @strict_export_end("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00; \00") : !llvm.array<19 x i8>
   // the start of a tool's shell command: exports STRICT_THREADS for a child of a tool batch (a share above 0)
@@ -1245,45 +1235,201 @@
     %startError = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
     return %startError : f64
   }
+  // the standard streams of a tool are pipes. An end below 3 (this program runs with a closed standard stream) moves up,
+  // the child puts its ends at 0, 1 and 2 one after the other
+  func.func private @strict_pipe_end(%end: i32) -> i32 {
+    %first = arith.constant 3 : i32
+    %duplicate = arith.constant 0 : i32
+    %isFree = arith.cmpi sge, %end, %first : i32
+    cf.cond_br %isFree, ^done(%end : i32), ^move
+  ^move:
+    %moved = llvm.call @fcntl(%end, %duplicate, %first) vararg(!llvm.func<i32 (i32, i32, ...)>) : (i32, i32, i32) -> i32
+    %closed = llvm.call @close(%end) : (i32) -> i32
+    cf.br ^done(%moved : i32)
+  ^done(%result: i32):
+    return %result : i32
+  }
+  // the end of the child is word 0, this one never waits in a read or write
+  func.func private @strict_pipe_opened(%streams: !llvm.ptr, %index: i64) -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %zero = arith.constant 0 : i32
+    %handleWord = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %ends = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %made = llvm.call @pipe(%ends) : (!llvm.ptr) -> i32
+    %isMade = arith.cmpi eq, %made, %zero : i32
+    cf.cond_br %isMade, ^place, ^done
+  ^place:
+    %lastSlot = llvm.getelementptr %ends[1] : (!llvm.ptr) -> !llvm.ptr, i32
+    %reading = llvm.load %ends : !llvm.ptr -> i32
+    %writing = llvm.load %lastSlot : !llvm.ptr -> i32
+    %readEnd = func.call @strict_pipe_end(%reading) : (i32) -> i32
+    %writeEnd = func.call @strict_pipe_end(%writing) : (i32) -> i32
+    %isInput = arith.cmpi eq, %index, %none : i64
+    %child = arith.select %isInput, %readEnd, %writeEnd : i32
+    %own = arith.select %isInput, %writeEnd, %readEnd : i32
+    %childSlot = func.call @strict_tool_stream_slot(%streams, %index, %none) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %ownSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    llvm.store %child, %childSlot : i32, !llvm.ptr
+    llvm.store %own, %ownSlot : i32, !llvm.ptr
+    llvm.store %one, %openSlot : i64, !llvm.ptr
+    %setFlags = arith.constant 4 : i32
+    %withoutWaiting = arith.constant 4 : i32
+    %set = llvm.call @fcntl(%own, %setFlags, %withoutWaiting) vararg(!llvm.func<i32 (i32, i32, ...)>) : (i32, i32, i32) -> i32
+    cf.br ^done
+  ^done:
+    return %isMade : i1
+  }
+  // the pipes of a tool, the input only when the ToolOptions hold one, answers if all are there
+  func.func private @strict_pipes_opened(%streams: !llvm.ptr) -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %yes = arith.constant true
+    %hasInput = func.call @strict_tool_streams_made(%streams) : (!llvm.ptr) -> i1
+    cf.cond_br %hasInput, ^input, ^outputs(%yes : i1)
+  ^input:
+    %isInputOpen = func.call @strict_pipe_opened(%streams, %none) : (!llvm.ptr, i64) -> i1
+    cf.br ^outputs(%isInputOpen : i1)
+  ^outputs(%isReady: i1):
+    %isOutputOpen = func.call @strict_pipe_opened(%streams, %one) : (!llvm.ptr, i64) -> i1
+    %isErrorOpen = func.call @strict_pipe_opened(%streams, %two) : (!llvm.ptr, i64) -> i1
+    %isWritable = arith.andi %isOutputOpen, %isErrorOpen : i1
+    %isWhole = arith.andi %isReady, %isWritable : i1
+    return %isWhole : i1
+  }
+  // each end of the tool: the child puts it at its place, the parent closes it
+  func.func private @strict_pipes_given(%streams: !llvm.ptr, %isChild: i1) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %three = arith.constant 3 : i64
+    %openWord = arith.constant 8 : i64
+    cf.br ^next(%none : i64)
+  ^next(%index: i64):
+    %isLeft = arith.cmpi slt, %index, %three : i64
+    cf.cond_br %isLeft, ^look, ^done
+  ^look:
+    %after = arith.addi %index, %one : i64
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^give, ^next(%after : i64)
+  ^give:
+    %endSlot = func.call @strict_tool_stream_slot(%streams, %index, %none) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %end = llvm.load %endSlot : !llvm.ptr -> i32
+    cf.cond_br %isChild, ^place, ^close
+  ^place:
+    %standard = arith.trunci %index : i64 to i32
+    %placed = llvm.call @dup2(%end, %standard) : (i32, i32) -> i32
+    cf.br ^next(%after : i64)
+  ^close:
+    %closed = llvm.call @close(%end) : (i32) -> i32
+    cf.br ^next(%after : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_pipe_closed(%streams: !llvm.ptr, %index: i64) {
+    %none = arith.constant 0 : i64
+    %handleWord = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^close, ^closed
+  ^close:
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handle = llvm.load %handleSlot : !llvm.ptr -> i32
+    %ended = llvm.call @close(%handle) : (i32) -> i32
+    llvm.store %none, %openSlot : i64, !llvm.ptr
+    cf.br ^closed
+  ^closed:
+    return
+  }
+  // reads what an output holds or writes what fits of the input, answers if something went through. All input written
+  // or an output without a writer closes it
+  func.func private @strict_pipe_pumped(%streams: !llvm.ptr, %index: i64) -> i1 {
+    %none = arith.constant 0 : i64
+    %no = arith.constant false
+    %yes = arith.constant true
+    %handleWord = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^look, ^still
+  ^still:
+    return %no : i1
+  ^look:
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handle = llvm.load %handleSlot : !llvm.ptr -> i32
+    %next, %count = func.call @strict_tool_stream_next(%streams, %index) : (!llvm.ptr, i64) -> (!llvm.ptr, i64)
+    %isInput = arith.cmpi eq, %index, %none : i64
+    cf.cond_br %isInput, ^rest, ^read
+  ^rest:
+    %isWritten = arith.cmpi eq, %count, %none : i64
+    cf.cond_br %isWritten, ^close, ^write
+  ^write:
+    %written = llvm.call @write(%handle, %next, %count) : (i32, !llvm.ptr, i64) -> i64
+    cf.br ^moved(%written, %no : i64, i1)
+  ^read:
+    %read = llvm.call @read(%handle, %next, %count) : (i32, !llvm.ptr, i64) -> i64
+    %isOver = arith.cmpi eq, %read, %none : i64
+    cf.br ^moved(%read, %isOver : i64, i1)
+  ^moved(%bytes: i64, %isEnd: i1):
+    cf.cond_br %isEnd, ^close, ^count
+  ^close:
+    func.call @strict_pipe_closed(%streams, %index) : (!llvm.ptr, i64) -> ()
+    return %no : i1
+  ^count:
+    %isMoved = arith.cmpi sgt, %bytes, %none : i64
+    cf.cond_br %isMoved, ^add, ^still
+  ^add:
+    func.call @strict_tool_stream_moved(%streams, %index, %bytes) : (!llvm.ptr, i64, i64) -> ()
+    return %yes : i1
+  }
+  // everything an ended tool wrote: the pipe holds at most a part of it, a program it left running can go on writing
+  func.func private @strict_pipe_text(%streams: !llvm.ptr, %index: i64) -> f64 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %rounds = arith.constant 1024 : i64
+    cf.br ^next(%none : i64)
+  ^next(%round: i64):
+    %isMoved = func.call @strict_pipe_pumped(%streams, %index) : (!llvm.ptr, i64) -> i1
+    %after = arith.addi %round, %one : i64
+    %isLeft = arith.cmpi slt, %after, %rounds : i64
+    %isAgain = arith.andi %isMoved, %isLeft : i1
+    cf.cond_br %isAgain, ^next(%after : i64), ^close
+  ^close:
+    func.call @strict_pipe_closed(%streams, %index) : (!llvm.ptr, i64) -> ()
+    %text = func.call @strict_tool_stream_text(%streams, %index) : (!llvm.ptr, i64) -> f64
+    return %text : f64
+  }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %none = arith.constant 0 : i32
     %noHang = arith.constant 1 : i32
     %killSignal = arith.constant 9 : i32
     %failure = arith.constant 127 : i32
     %millisecond = arith.constant 1000 : i32
-    %thousand = arith.constant 1000.0 : f64
-    %milliseconds = arith.mulf %seconds, %thousand : f64
-    %limit = arith.fptosi %milliseconds : f64 to i32
+    %inputStream = arith.constant 0 : i64
+    %outputStream = arith.constant 1 : i64
+    %errorStream = arith.constant 2 : i64
+    %streamWords = arith.constant 27 : i64
+    %streams = llvm.alloca %streamWords x i64 : (i64) -> !llvm.ptr
     %step = arith.constant 1 : i32
     %statusSize = arith.constant 8 : i64
-    %outputRedirectLengths = llvm.mlir.addressof @strict_output_redirect : !llvm.ptr
-    %outputRedirect = llvm.getelementptr %outputRedirectLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %errorRedirectLengths = llvm.mlir.addressof @strict_error_redirect : !llvm.ptr
-    %errorRedirect = llvm.getelementptr %errorRedirectLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %outputText = func.call @strict_text_of(%outputRedirect) : (!llvm.ptr) -> f64
-    %errorText = func.call @strict_text_of(%errorRedirect) : (!llvm.ptr) -> f64
-    %outputPath = func.call @strict_temp_file() : () -> f64
-    %errorPath = func.call @strict_temp_file() : () -> f64
     %toolPrefix = func.call @strict_tool_prefix() : () -> f64
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %call = func.call @strict_shell_call(%located, %arguments) : (f64, f64) -> f64
     %isUncallable = func.call @strict_is_failure(%call) : (f64) -> i1
     cf.cond_br %isUncallable, ^uncallable, ^callable
   ^uncallable:
-    %refusedOutput = func.call @strict_file_delete(%outputPath) : (f64) -> f64
-    %refusedError = func.call @strict_file_delete(%errorPath) : (f64) -> f64
     %refusedArguments = func.call @strict_arguments_result(%path) : (f64) -> f64
     return %refusedArguments : f64
   ^callable:
     %listed = func.call @strict_text_concat(%toolPrefix, %call) : (f64, f64) -> f64
-    %outputWord = func.call @strict_shell_quoted(%outputPath) : (f64) -> f64
-    %errorWord = func.call @strict_shell_quoted(%errorPath) : (f64) -> f64
-    %called = func.call @strict_input_command(%listed) : (f64) -> f64
-    %toOutput = func.call @strict_text_concat(%called, %outputText) : (f64, f64) -> f64
-    %withOutput = func.call @strict_text_concat(%toOutput, %outputWord) : (f64, f64) -> f64
-    %toError = func.call @strict_text_concat(%withOutput, %errorText) : (f64, f64) -> f64
-    %command = func.call @strict_text_concat(%toError, %errorWord) : (f64, f64) -> f64
-    %placed = func.call @strict_folder_command(%command) : (f64) -> f64
+    %placed = func.call @strict_folder_command(%listed) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %status = func.call @strict_alloc_text(%statusSize) : (i64) -> !llvm.ptr
@@ -1294,19 +1440,27 @@
     %usageCleared = llvm.call @memset(%usage, %none, %usageBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %startedAt = func.call @strict_clock() : () -> f64
     func.call @strict_child_watched() : () -> ()
+    %isPiped = func.call @strict_pipes_opened(%streams) : (!llvm.ptr) -> i1
+    cf.cond_br %isPiped, ^start, ^startFailed
+  ^start:
     %child = llvm.call @fork() : () -> i32
     %isChild = arith.cmpi eq, %child, %none : i32
     cf.cond_br %isChild, ^child, ^parent
   ^child:
+    %inChild = arith.constant true
+    func.call @strict_pipes_given(%streams, %inChild) : (!llvm.ptr, i1) -> ()
     func.call @strict_child_bound() : () -> ()
     func.call @strict_child_executed(%commandText) : (!llvm.ptr) -> ()
     llvm.unreachable
   ^parent:
     %notStarted = arith.cmpi slt, %child, %none : i32
+    %inParent = arith.constant false
+    func.call @strict_pipes_given(%streams, %inParent) : (!llvm.ptr, i1) -> ()
     cf.cond_br %notStarted, ^startFailed, ^wait(%none : i32)
   ^startFailed:
-    %unusedOutput = func.call @strict_removed_file(%outputPath) : (f64) -> f64
-    %unusedError = func.call @strict_removed_file(%errorPath) : (f64) -> f64
+    func.call @strict_pipe_closed(%streams, %inputStream) : (!llvm.ptr, i64) -> ()
+    func.call @strict_pipe_closed(%streams, %outputStream) : (!llvm.ptr, i64) -> ()
+    func.call @strict_pipe_closed(%streams, %errorStream) : (!llvm.ptr, i64) -> ()
     %startCode = arith.constant 1.0 : f64
     %startTextLengths = llvm.mlir.addressof @strict_start_failed : !llvm.ptr
     %startText = llvm.getelementptr %startTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1323,7 +1477,9 @@
     %hasEnded = arith.cmpi eq, %ended, %child : i32
     cf.cond_br %hasEnded, ^exited, ^check(%waited : i32)
   ^check(%elapsed: i32):
-    %timedOut = arith.cmpi sge, %elapsed, %limit : i32
+    %lateClock = func.call @strict_clock() : () -> f64
+    %running = arith.subf %lateClock, %startedAt : f64
+    %timedOut = arith.cmpf oge, %running, %seconds : f64
     cf.cond_br %timedOut, ^late, ^ask(%elapsed : i32)
   ^late:
     %timeoutCode = arith.constant 124.0 : f64
@@ -1346,8 +1502,15 @@
     %shortMessage = func.call @strict_bits(%shortText) : (!llvm.ptr) -> f64
     cf.br ^kill(%shortCode, %shortMessage : f64, f64)
   ^sleep(%sleeping: i32):
-    %slept = llvm.call @usleep(%millisecond) : (i32) -> i32
+    %inputMoved = func.call @strict_pipe_pumped(%streams, %inputStream) : (!llvm.ptr, i64) -> i1
+    %outputMoved = func.call @strict_pipe_pumped(%streams, %outputStream) : (!llvm.ptr, i64) -> i1
+    %errorMoved = func.call @strict_pipe_pumped(%streams, %errorStream) : (!llvm.ptr, i64) -> i1
+    %streamMoved = arith.ori %outputMoved, %errorMoved : i1
+    %isMoved = arith.ori %inputMoved, %streamMoved : i1
     %later = arith.addi %sleeping, %step : i32
+    cf.cond_br %isMoved, ^wait(%later : i32), ^pause
+  ^pause:
+    %slept = llvm.call @usleep(%millisecond) : (i32) -> i32
     cf.br ^wait(%later : i32)
   ^kill(%killedCode: f64, %killedMessage: f64):
     %killed = llvm.call @kill(%child, %killSignal) : (i32, i32) -> i32
@@ -1370,8 +1533,9 @@
     cf.br ^collect(%exitNumber, %noMessage, %none : f64, f64, i32)
   ^collect(%result: f64, %override: f64, %hasOverride: i32):
     func.call @strict_child_released(%child) : (i32) -> ()
-    %written = func.call @strict_removed_file(%outputPath) : (f64) -> f64
-    %reported = func.call @strict_removed_file(%errorPath) : (f64) -> f64
+    func.call @strict_pipe_closed(%streams, %inputStream) : (!llvm.ptr, i64) -> ()
+    %written = func.call @strict_pipe_text(%streams, %outputStream) : (!llvm.ptr, i64) -> f64
+    %reported = func.call @strict_pipe_text(%streams, %errorStream) : (!llvm.ptr, i64) -> f64
     %useOverride = arith.cmpi ne, %hasOverride, %none : i32
     %message = arith.select %useOverride, %override, %reported : f64
     %finishedAt = func.call @strict_clock() : () -> f64

@@ -873,9 +873,9 @@
   llvm.mlir.global internal constant @strict_windows("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00Windows\00") : !llvm.array<24 x i8>
   llvm.mlir.global internal constant @strict_path_variable("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00PATH\00") : !llvm.array<21 x i8>
   llvm.mlir.global internal constant @strict_exe_extension("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00.exe\00") : !llvm.array<21 x i8>
-  llvm.mlir.global internal constant @strict_temp_process("str%x\00") : !llvm.array<6 x i8>
-  llvm.mlir.global internal constant @strict_temp_number("_%x.tmp\00") : !llvm.array<8 x i8>
-  llvm.mlir.global internal @strict_temp_count(0 : i32) : i32
+  llvm.mlir.global internal constant @strict_pipe_process("\\\\.\\pipe\\strict-%x\00") : !llvm.array<19 x i8>
+  llvm.mlir.global internal constant @strict_pipe_number("-%x\00") : !llvm.array<4 x i8>
+  llvm.mlir.global internal @strict_pipe_count(0 : i32) : i32
   llvm.mlir.global internal constant @strict_quote_space("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00\22 \00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
@@ -1652,78 +1652,223 @@
   ^missing:
     return %empty : f64
   }
-  // a new empty file str<process>_<number>.tmp in the temporary folder. GetTempFileNameA knows 65535 names and tries them
-  // one by one: 49000 files left by killed programs made one call wait for minutes. Another module of this process or a
-  // left file can have the name, the next number is free then
-  func.func private @strict_temp_opened(%name: !llvm.ptr, %attributes: !llvm.ptr, %flags: i32) -> !llvm.ptr {
-    %size = arith.constant 1024 : i32
-    %length = llvm.call @GetTempPathA(%size, %name) : (i32, !llvm.ptr) -> i32
-    %length64 = arith.extui %length : i32 to i64
-    %end = llvm.getelementptr %name[%length64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %room = arith.constant 40 : i64
-    %processFormat = llvm.mlir.addressof @strict_temp_process : !llvm.ptr
-    %process = llvm.call @GetCurrentProcessId() : () -> i32
-    %named = llvm.call @strict_print_integer(%end, %room, %processFormat, %process) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
-    %named64 = arith.extui %named : i32 to i64
-    %tail = llvm.getelementptr %end[%named64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %numberFormat = llvm.mlir.addressof @strict_temp_number : !llvm.ptr
-    %countSlot = llvm.mlir.addressof @strict_temp_count : !llvm.ptr
+  // the standard streams of a tool are named pipes, only those can be waited for together with the end of the tool:
+  // Windows has no overlapped reads of CreatePipe. The tool gets a plain handle, this end is never inherited
+  llvm.func @CreateNamedPipeA(!llvm.ptr, i32, i32, i32, i32, i32, i32, !llvm.ptr) -> !llvm.ptr
+  llvm.func @CreateEventA(!llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+  llvm.func @GetOverlappedResult(!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @GetTickCount64() -> i64
+  llvm.func @CancelIoEx(!llvm.ptr, !llvm.ptr) -> i32
+  llvm.func @WaitForMultipleObjects(i32, !llvm.ptr, i32, i32) -> i32
+  func.func private @strict_pipe_opened(%streams: !llvm.ptr, %index: i64) -> !llvm.ptr {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0 : i32
     %once = arith.constant 1 : i32
     %null = llvm.mlir.zero : !llvm.ptr
-    %write = arith.constant 1073741824 : i32
-    %allShare = arith.constant 7 : i32
-    %exists = arith.constant 80 : i32
+    %nameBytes = arith.constant 64 : i64
+    %name = llvm.alloca %nameBytes x i8 : (i64) -> !llvm.ptr
+    %processFormat = llvm.mlir.addressof @strict_pipe_process : !llvm.ptr
+    %process = llvm.call @GetCurrentProcessId() : () -> i32
+    %named = llvm.call @strict_print_integer(%name, %nameBytes, %processFormat, %process) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %named64 = arith.extui %named : i32 to i64
+    %tail = llvm.getelementptr %name[%named64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %tailBytes = arith.subi %nameBytes, %named64 : i64
+    %numberFormat = llvm.mlir.addressof @strict_pipe_number : !llvm.ptr
+    %countSlot = llvm.mlir.addressof @strict_pipe_count : !llvm.ptr
+    %isInput = arith.cmpi eq, %index, %none : i64
+    // write or read, overlapped, the first of its name
+    %inputMode = arith.constant 1074266114 : i32
+    %outputMode = arith.constant 1074266113 : i32
+    %mode = arith.select %isInput, %inputMode, %outputMode : i32
+    %localBytes = arith.constant 8 : i32
+    %room = arith.constant 65536 : i32
     %invalid = arith.constant -1 : i64
-    cf.br ^try
-  ^try:
+    %taken = arith.constant 5 : i32
+    %tries = arith.constant 100 : i32
+    cf.br ^try(%zero : i32)
+  ^try(%tried: i32):
     %number = llvm.atomicrmw add %countSlot, %once monotonic : !llvm.ptr, i32
-    %numbered = llvm.call @strict_print_integer(%tail, %room, %numberFormat, %number) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
-    %handle = llvm.call @CreateFileA(%name, %write, %allShare, %attributes, %once, %flags, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
-    %address = llvm.ptrtoint %handle : !llvm.ptr to i64
-    %isCreated = arith.cmpi ne, %address, %invalid : i64
-    cf.cond_br %isCreated, ^done, ^failed
+    %numbered = llvm.call @strict_print_integer(%tail, %tailBytes, %numberFormat, %number) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %held = llvm.call @CreateNamedPipeA(%name, %mode, %localBytes, %once, %room, %room, %zero, %null) : (!llvm.ptr, i32, i32, i32, i32, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %heldBits = llvm.ptrtoint %held : !llvm.ptr to i64
+    %isHeld = arith.cmpi ne, %heldBits, %invalid : i64
+    cf.cond_br %isHeld, ^connect, ^failed
   ^failed:
     %error = llvm.call @GetLastError() : () -> i32
-    %isTaken = arith.cmpi eq, %error, %exists : i32
-    cf.cond_br %isTaken, ^try, ^done
-  ^done:
-    return %handle : !llvm.ptr
-  }
-  func.func private @strict_temp_file() -> f64 {
-    %bytes = arith.constant 1024 : i64
-    %name = func.call @strict_text_room(%bytes) : (i64) -> !llvm.ptr
-    %null = llvm.mlir.zero : !llvm.ptr
-    %normal = arith.constant 128 : i32
-    %handle = func.call @strict_temp_opened(%name, %null, %normal) : (!llvm.ptr, !llvm.ptr, i32) -> !llvm.ptr
-    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
-    %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
-    return %result : f64
-  }
-  // a file a tool inherits, a new one or the input of the tool: Windows deletes it when nobody has it open any more, also
-  // when this program was killed, others can read it meanwhile
-  func.func private @strict_inherited_file(%name: !llvm.ptr, %isNew: i1) -> !llvm.ptr {
-    %size = arith.constant 24 : i64
-    %length = arith.constant 24 : i32
-    %inherit = arith.constant 1 : i32
+    %isTaken = arith.cmpi eq, %error, %taken : i32
+    %again = arith.addi %tried, %once : i32
+    %isLeft = arith.cmpi slt, %again, %tries : i32
+    %isRetried = arith.andi %isTaken, %isLeft : i1
+    cf.cond_br %isRetried, ^try(%again : i32), ^refused
+  ^refused:
+    return %held : !llvm.ptr
+  ^connect:
+    %handleWord = arith.constant 4 : i64
+    %eventWord = arith.constant 3 : i64
+    %openWord = arith.constant 8 : i64
+    %one = arith.constant 1 : i64
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %eventSlot = func.call @strict_tool_stream_slot(%streams, %index, %eventWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %event = llvm.call @CreateEventA(%null, %once, %zero, %null) : (!llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    llvm.store %held, %handleSlot : !llvm.ptr, !llvm.ptr
+    llvm.store %event, %eventSlot : !llvm.ptr, !llvm.ptr
+    llvm.store %one, %openSlot : i64, !llvm.ptr
     %attributeWords = arith.constant 3 : i64
+    %length = arith.constant 24 : i64
     %attributes = llvm.alloca %attributeWords x i64 : (i64) -> !llvm.ptr
-    %attributesZero = arith.constant 0 : i32
-    %attributesCleared = llvm.call @memset(%attributes, %attributesZero, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    llvm.store %length, %attributes : i32, !llvm.ptr
-    %inheritSlot = llvm.getelementptr %attributes[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    llvm.store %inherit, %inheritSlot : i32, !llvm.ptr
-    %deleting = arith.constant 67109120 : i32
-    cf.cond_br %isNew, ^new, ^existing
-  ^new:
-    %made = func.call @strict_temp_opened(%name, %attributes, %deleting) : (!llvm.ptr, !llvm.ptr, i32) -> !llvm.ptr
-    return %made : !llvm.ptr
-  ^existing:
-    %null = llvm.mlir.zero : !llvm.ptr
-    %read = arith.constant -2147483648 : i32
-    %allShare = arith.constant 7 : i32
+    %inheritSlot = llvm.getelementptr %attributes[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %securitySlot = llvm.getelementptr %attributes[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %length, %attributes : i64, !llvm.ptr
+    llvm.store %none, %securitySlot : i64, !llvm.ptr
+    llvm.store %one, %inheritSlot : i64, !llvm.ptr
+    // the tool reads or writes and can ask what kind of file it has
+    %reading = arith.constant -2147483392 : i32
+    %writing = arith.constant 1073741952 : i32
+    %access = arith.select %isInput, %reading, %writing : i32
     %present = arith.constant 3 : i32
-    %handle = llvm.call @CreateFileA(%name, %read, %allShare, %attributes, %present, %deleting, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
-    return %handle : !llvm.ptr
+    %given = llvm.call @CreateFileA(%name, %access, %zero, %attributes, %present, %zero, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    return %given : !llvm.ptr
+  }
+  // asks for the next bytes of an output or writes the rest of the input, all written closes it: the tool sees its end
+  func.func private @strict_pipe_asked(%streams: !llvm.ptr, %index: i64) {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0 : i32
+    %pending = arith.constant 997 : i32
+    %handleWord = arith.constant 4 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %overlapped = func.call @strict_tool_stream_slot(%streams, %index, %none) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handle = llvm.load %handleSlot : !llvm.ptr -> !llvm.ptr
+    %next, %count = func.call @strict_tool_stream_next(%streams, %index) : (!llvm.ptr, i64) -> (!llvm.ptr, i64)
+    %bytes = arith.trunci %count : i64 to i32
+    %isInput = arith.cmpi eq, %index, %none : i64
+    %isWritten = arith.cmpi eq, %count, %none : i64
+    cf.cond_br %isWritten, ^close, ^ask
+  ^ask:
+    cf.cond_br %isInput, ^write, ^read
+  ^write:
+    %written = llvm.call @WriteFile(%handle, %next, %bytes, %null, %overlapped) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    cf.br ^asked(%written : i32)
+  ^read:
+    %read = llvm.call @ReadFile(%handle, %next, %bytes, %null, %overlapped) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    cf.br ^asked(%read : i32)
+  ^asked(%done: i32):
+    %isDone = arith.cmpi ne, %done, %zero : i32
+    cf.cond_br %isDone, ^open, ^look
+  ^look:
+    %error = llvm.call @GetLastError() : () -> i32
+    %isPending = arith.cmpi eq, %error, %pending : i32
+    cf.cond_br %isPending, ^open, ^refused
+  ^refused:
+    // a refused call can leave the record marked as waiting, nothing would ever end that
+    llvm.store %none, %overlapped : i64, !llvm.ptr
+    cf.br ^close
+  ^close:
+    func.call @strict_pipe_closed(%streams, %index) : (!llvm.ptr, i64) -> ()
+    return
+  ^open:
+    return
+  }
+  // takes what went through since the last time and asks for more, answers if something did
+  func.func private @strict_pipe_pumped(%streams: !llvm.ptr, %index: i64) -> i1 {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0 : i32
+    %one = arith.constant 1 : i64
+    %pending = arith.constant 259 : i64
+    %handleWord = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %no = arith.constant false
+    %yes = arith.constant true
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^look, ^still
+  ^look:
+    %overlapped = func.call @strict_tool_stream_slot(%streams, %index, %none) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %state = llvm.load volatile %overlapped : !llvm.ptr -> i64
+    %isPending = arith.cmpi eq, %state, %pending : i64
+    cf.cond_br %isPending, ^still, ^take
+  ^still:
+    return %no : i1
+  ^take:
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handle = llvm.load %handleSlot : !llvm.ptr -> !llvm.ptr
+    %countSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    llvm.store %zero, %countSlot : i32, !llvm.ptr
+    %taken = llvm.call @GetOverlappedResult(%handle, %overlapped, %countSlot, %zero) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+    %isTaken = arith.cmpi ne, %taken, %zero : i32
+    cf.cond_br %isTaken, ^more, ^over
+  ^more:
+    %count = llvm.load %countSlot : !llvm.ptr -> i32
+    %count64 = arith.extui %count : i32 to i64
+    func.call @strict_tool_stream_moved(%streams, %index, %count64) : (!llvm.ptr, i64, i64) -> ()
+    func.call @strict_pipe_asked(%streams, %index) : (!llvm.ptr, i64) -> ()
+    return %yes : i1
+  ^over:
+    func.call @strict_pipe_closed(%streams, %index) : (!llvm.ptr, i64) -> ()
+    return %yes : i1
+  }
+  // closes this end, a program the tool left running can still hold the other one: an open read or write ends first,
+  // Windows writes into the bytes and the record until then
+  func.func private @strict_pipe_closed(%streams: !llvm.ptr, %index: i64) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %zero = arith.constant 0 : i32
+    %waiting = arith.constant 1 : i32
+    %pending = arith.constant 259 : i64
+    %eventWord = arith.constant 3 : i64
+    %handleWord = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^look, ^closed
+  ^look:
+    %overlapped = func.call @strict_tool_stream_slot(%streams, %index, %none) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handleSlot = func.call @strict_tool_stream_slot(%streams, %index, %handleWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %eventSlot = func.call @strict_tool_stream_slot(%streams, %index, %eventWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %handle = llvm.load %handleSlot : !llvm.ptr -> !llvm.ptr
+    %event = llvm.load %eventSlot : !llvm.ptr -> !llvm.ptr
+    %state = llvm.load volatile %overlapped : !llvm.ptr -> i64
+    %isPending = arith.cmpi eq, %state, %pending : i64
+    cf.cond_br %isPending, ^cancel, ^close
+  ^cancel:
+    %countSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    llvm.store %zero, %countSlot : i32, !llvm.ptr
+    %cancelled = llvm.call @CancelIoEx(%handle, %overlapped) : (!llvm.ptr, !llvm.ptr) -> i32
+    %finished = llvm.call @GetOverlappedResult(%handle, %overlapped, %countSlot, %waiting) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+    %isFinished = arith.cmpi ne, %finished, %zero : i32
+    cf.cond_br %isFinished, ^last, ^close
+  ^last:
+    %count = llvm.load %countSlot : !llvm.ptr -> i32
+    %count64 = arith.extui %count : i32 to i64
+    func.call @strict_tool_stream_moved(%streams, %index, %count64) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^close
+  ^close:
+    %handleClosed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    %eventClosed = llvm.call @CloseHandle(%event) : (!llvm.ptr) -> i32
+    llvm.store %none, %openSlot : i64, !llvm.ptr
+    cf.br ^closed
+  ^closed:
+    return
+  }
+  // everything an ended tool wrote: the pipe holds at most 64 KB of it, a program it left running can go on writing
+  func.func private @strict_pipe_text(%streams: !llvm.ptr, %index: i64) -> f64 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %rounds = arith.constant 1024 : i64
+    cf.br ^next(%none : i64)
+  ^next(%round: i64):
+    %isMoved = func.call @strict_pipe_pumped(%streams, %index) : (!llvm.ptr, i64) -> i1
+    %after = arith.addi %round, %one : i64
+    %isLeft = arith.cmpi slt, %after, %rounds : i64
+    %isAgain = arith.andi %isMoved, %isLeft : i1
+    cf.cond_br %isAgain, ^next(%after : i64), ^close
+  ^close:
+    func.call @strict_pipe_closed(%streams, %index) : (!llvm.ptr, i64) -> ()
+    %text = func.call @strict_tool_stream_text(%streams, %index) : (!llvm.ptr, i64) -> f64
+    return %text : f64
   }
   // holds the file exclusively until File.Delete or the end of this process, Windows deletes it then; a file just
   // deleted stays pending (access denied) while another process (a scanner) still has it open, that is retried
@@ -1767,13 +1912,6 @@
     cf.br ^done
   ^done:
     return
-  }
-  func.func private @strict_removed_file(%name: !llvm.ptr, %handle: !llvm.ptr) -> f64 {
-    %path = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
-    %read = func.call @strict_file_text(%path) : (f64) -> f64
-    %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
-    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
-    return %text : f64
   }
   // runs a program with the console of this one (its output appears right away) and returns its exit code
   llvm.func @CreateJobObjectA(!llvm.ptr, !llvm.ptr) -> !llvm.ptr
@@ -2170,46 +2308,107 @@
     func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
     return %waited : i32
   }
-  // waits for the tool: 0 it ended, 1 its batch has less memory free than it keeps (strict_tool_crowded, asked four times
-  // a second), else the time is over
-  func.func private @strict_process_watched(%process: !llvm.ptr, %timeout: i32) -> i32 {
+  // the process and each stream with an open read or write, whatever comes first
+  func.func private @strict_process_wait_streams(%process: !llvm.ptr, %streams: !llvm.ptr, %timeout: i32) -> i32 attributes {llvm.passthrough = ["noinline", ["disable-tail-calls", "true"]]} {
     %none = arith.constant 0 : i64
+    %zero = arith.constant 0 : i32
+    %one = arith.constant 1 : i64
+    %three = arith.constant 3 : i64
+    %most = arith.constant 4 : i64
+    %openWord = arith.constant 8 : i64
+    %handles = llvm.alloca %most x !llvm.ptr : (i64) -> !llvm.ptr
+    llvm.store %process, %handles : !llvm.ptr, !llvm.ptr
+    cf.br ^next(%none, %one : i64, i64)
+  ^next(%index: i64, %count: i64):
+    %isLeft = arith.cmpi slt, %index, %three : i64
+    cf.cond_br %isLeft, ^look, ^wait
+  ^look:
+    %after = arith.addi %index, %one : i64
+    %openSlot = func.call @strict_tool_stream_slot(%streams, %index, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %opened = llvm.load %openSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi ne, %opened, %none : i64
+    cf.cond_br %isOpen, ^add, ^next(%after, %count : i64, i64)
+  ^add:
+    %eventSlot = func.call @strict_tool_stream_slot(%streams, %index, %three) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %event = llvm.load %eventSlot : !llvm.ptr -> !llvm.ptr
+    %handleSlot = llvm.getelementptr %handles[%count] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.ptr
+    llvm.store %event, %handleSlot : !llvm.ptr, !llvm.ptr
+    %more = arith.addi %count, %one : i64
+    cf.br ^next(%after, %more : i64, i64)
+  ^wait:
+    %count32 = arith.trunci %count : i64 to i32
+    llvm.call @llvm.eh.unwind.init() : () -> ()
+    %stackPointer = llvm.call_intrinsic "llvm.stacksave.p0"() : () -> !llvm.ptr
+    %low = llvm.ptrtoint %stackPointer : !llvm.ptr to i64
+    %entry = func.call @strict_gc_own_entry() : () -> !llvm.ptr
+    func.call @strict_gc_parked(%entry, %low) : (!llvm.ptr, i64) -> ()
+    %waited = llvm.call @WaitForMultipleObjects(%count32, %handles, %zero, %timeout) : (i32, !llvm.ptr, i32, i32) -> i32
+    func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
+    return %waited : i32
+  }
+  // waits for the tool and moves its streams meanwhile: 0 it ended, 1 its batch has less memory free than it keeps
+  // (strict_tool_crowded, asked four times a second), else the time is over
+  func.func private @strict_process_watched(%process: !llvm.ptr, %streams: !llvm.ptr, %timeout: i32) -> i32 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
     %ended = arith.constant 0 : i32
     %crowded = arith.constant 1 : i32
     %over = arith.constant 258 : i32
-    %quarter = arith.constant 250 : i32
+    %quarter = arith.constant 250 : i64
     %batchSlot = llvm.mlir.addressof @strict_tool_batch : !llvm.ptr
     %batch = llvm.load %batchSlot : !llvm.ptr -> i64
     %isKeeping = arith.cmpi ne, %batch, %none : i64
-    %step = arith.select %isKeeping, %quarter, %timeout : i32
-    cf.br ^wait(%timeout : i32)
-  ^wait(%left: i32):
-    %slice = arith.minsi %left, %step : i32
-    %waited = func.call @strict_process_wait_handle(%process, %slice) : (!llvm.ptr, i32) -> i32
-    %isOpen = arith.cmpi eq, %waited, %over : i32
-    cf.cond_br %isOpen, ^open, ^done(%waited : i32)
-  ^open:
-    %rest = arith.subi %left, %slice : i32
-    %isOver = arith.cmpi sle, %rest, %ended : i32
-    cf.cond_br %isOver, ^done(%over : i32), ^ask
+    %limit = arith.extui %timeout : i32 to i64
+    %start = llvm.call @GetTickCount64() : () -> i64
+    %end = arith.addi %start, %limit : i64
+    %firstAsk = arith.addi %start, %quarter : i64
+    func.call @strict_pipe_asked(%streams, %one) : (!llvm.ptr, i64) -> ()
+    func.call @strict_pipe_asked(%streams, %two) : (!llvm.ptr, i64) -> ()
+    %openWord = arith.constant 8 : i64
+    %inputSlot = func.call @strict_tool_stream_slot(%streams, %none, %openWord) : (!llvm.ptr, i64, i64) -> !llvm.ptr
+    %inputOpen = llvm.load %inputSlot : !llvm.ptr -> i64
+    %hasInput = arith.cmpi ne, %inputOpen, %none : i64
+    cf.cond_br %hasInput, ^give, ^wait(%start, %firstAsk : i64, i64)
+  ^give:
+    func.call @strict_pipe_asked(%streams, %none) : (!llvm.ptr, i64) -> ()
+    cf.br ^wait(%start, %firstAsk : i64, i64)
+  ^wait(%now: i64, %nextAsk: i64):
+    %left = arith.subi %end, %now : i64
+    %untilAsk = arith.subi %nextAsk, %now : i64
+    %nearest = arith.minsi %left, %untilAsk : i64
+    %step = arith.select %isKeeping, %nearest, %left : i64
+    %slice64 = arith.maxsi %step, %none : i64
+    %slice = arith.trunci %slice64 : i64 to i32
+    %waited = func.call @strict_process_wait_streams(%process, %streams, %slice) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    %isEnded = arith.cmpi eq, %waited, %ended : i32
+    cf.cond_br %isEnded, ^done(%ended : i32), ^pump
+  ^pump:
+    %inputMoved = func.call @strict_pipe_pumped(%streams, %none) : (!llvm.ptr, i64) -> i1
+    %outputMoved = func.call @strict_pipe_pumped(%streams, %one) : (!llvm.ptr, i64) -> i1
+    %errorMoved = func.call @strict_pipe_pumped(%streams, %two) : (!llvm.ptr, i64) -> i1
+    %later = llvm.call @GetTickCount64() : () -> i64
+    %isOver = arith.cmpi sge, %later, %end : i64
+    cf.cond_br %isOver, ^done(%over : i32), ^check
+  ^check:
+    %isTime = arith.cmpi sge, %later, %nextAsk : i64
+    %isAsked = arith.andi %isKeeping, %isTime : i1
+    cf.cond_br %isAsked, ^ask, ^wait(%later, %nextAsk : i64, i64)
   ^ask:
     %isCrowded = func.call @strict_tool_crowded() : () -> i1
-    cf.cond_br %isCrowded, ^done(%crowded : i32), ^wait(%rest : i32)
+    %following = arith.addi %later, %quarter : i64
+    cf.cond_br %isCrowded, ^done(%crowded : i32), ^wait(%later, %following : i64, i64)
   ^done(%result: i32):
     return %result : i32
   }
-  // the console input unless a ToolOptions input file waits for this tool (strict_tool_input)
-  func.func private @strict_tool_stdin(%console: !llvm.ptr) -> !llvm.ptr {
+  // the console input unless the ToolOptions hold an input for this tool, that goes through a pipe
+  func.func private @strict_tool_stdin(%console: !llvm.ptr, %streams: !llvm.ptr) -> !llvm.ptr {
     %none = arith.constant 0 : i64
-    %inputSlot = llvm.mlir.addressof @strict_tool_input : !llvm.ptr
-    %inputBits = llvm.load %inputSlot : !llvm.ptr -> i64
-    %isPiped = arith.cmpi ne, %inputBits, %none : i64
-    cf.cond_br %isPiped, ^open, ^done(%console : !llvm.ptr)
+    %hasInput = func.call @strict_tool_streams_made(%streams) : (!llvm.ptr) -> i1
+    cf.cond_br %hasInput, ^open, ^done(%console : !llvm.ptr)
   ^open:
-    %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
-    %isNew = arith.constant false
-    %file = func.call @strict_inherited_file(%inputName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
-    cf.br ^done(%file : !llvm.ptr)
+    %pipe = func.call @strict_pipe_opened(%streams, %none) : (!llvm.ptr, i64) -> !llvm.ptr
+    cf.br ^done(%pipe : !llvm.ptr)
   ^done(%handle: !llvm.ptr):
     return %handle : !llvm.ptr
   }
@@ -2237,9 +2436,11 @@
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
-    %nameBytes = arith.constant 1024 : i64
-    %outputName = func.call @strict_text_room(%nameBytes) : (i64) -> !llvm.ptr
-    %errorName = func.call @strict_text_room(%nameBytes) : (i64) -> !llvm.ptr
+    %streamWords = arith.constant 27 : i64
+    %streams = llvm.alloca %streamWords x i64 : (i64) -> !llvm.ptr
+    %inputStream = arith.constant 0 : i64
+    %outputStream = arith.constant 1 : i64
+    %errorStream = arith.constant 2 : i64
     %toolShareSlot = llvm.mlir.addressof @strict_tool_threads : !llvm.ptr
     %toolShare = llvm.load %toolShareSlot : !llvm.ptr -> i64
     %toolShareNumber = arith.sitofp %toolShare : i64 to f64
@@ -2250,17 +2451,16 @@
     %startedAt = func.call @strict_clock() : () -> f64
     %lock = llvm.mlir.addressof @strict_process_lock : !llvm.ptr
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
-    %isNew = arith.constant true
-    %output = func.call @strict_inherited_file(%outputName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
-    %error = func.call @strict_inherited_file(%errorName, %isNew) : (!llvm.ptr, i1) -> !llvm.ptr
+    %console = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
+    %input = func.call @strict_tool_stdin(%console, %streams) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %output = func.call @strict_pipe_opened(%streams, %outputStream) : (!llvm.ptr, i64) -> !llvm.ptr
+    %error = func.call @strict_pipe_opened(%streams, %errorStream) : (!llvm.ptr, i64) -> !llvm.ptr
     %startupWords = arith.constant 14 : i64
     %startup = llvm.alloca %startupWords x i64 : (i64) -> !llvm.ptr
     %startupZero = arith.constant 0 : i32
     %startupCleared = llvm.call @memset(%startup, %startupZero, %startupSize) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %flagsSlot = llvm.getelementptr %startup[60] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %useHandles, %flagsSlot : i32, !llvm.ptr
-    %console = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
-    %input = func.call @strict_tool_stdin(%console) : (!llvm.ptr) -> !llvm.ptr
     %inputSlot = llvm.getelementptr %startup[80] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %input, %inputSlot : !llvm.ptr, !llvm.ptr
     %outputSlot = llvm.getelementptr %startup[88] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -2273,7 +2473,15 @@
     func.call @strict_tool_environment(%toolShare, %toolShareValue) : (i64, !llvm.ptr) -> ()
     %unopened = arith.constant -1 : i64
     %outputBits = llvm.ptrtoint %output : !llvm.ptr to i64
-    %isUnopened = arith.cmpi eq, %outputBits, %unopened : i64
+    %errorBits = llvm.ptrtoint %error : !llvm.ptr to i64
+    %isOutputUnopened = arith.cmpi eq, %outputBits, %unopened : i64
+    %isErrorUnopened = arith.cmpi eq, %errorBits, %unopened : i64
+    %inputBits = llvm.ptrtoint %input : !llvm.ptr to i64
+    %isInputMissing = arith.cmpi eq, %inputBits, %unopened : i64
+    %isInputPiped = llvm.icmp "ne" %input, %console : !llvm.ptr
+    %isInputUnopened = arith.andi %isInputMissing, %isInputPiped : i1
+    %isOutUnopened = arith.ori %isOutputUnopened, %isErrorUnopened : i1
+    %isUnopened = arith.ori %isOutUnopened, %isInputUnopened : i1
     %startedText = arith.select %isUnopened, %null, %commandText : !llvm.ptr
     // a tool has its own job inside of the one of all children, a timeout ends the whole tree (cmd /c and what it
     // started); breakaway stays allowed and the job does not kill on close, servers a tool starts keep running
@@ -2281,9 +2489,9 @@
     %toolJob = func.call @strict_job_made(%breakaway) : (i32) -> !llvm.ptr
     %started = func.call @strict_child_created(%startedText, %startFolder, %startup, %information, %toolJob) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     func.call @strict_tool_environment(%toolShare, %null) : (i64, !llvm.ptr) -> ()
-    // both files stay open here until they are read, tools started meanwhile do not get them
-    %keptOutput = llvm.call @SetHandleInformation(%output, %inherit, %noFlags) : (!llvm.ptr, i32, i32) -> i32
-    %keptError = llvm.call @SetHandleInformation(%error, %inherit, %noFlags) : (!llvm.ptr, i32, i32) -> i32
+    // only the tool holds its ends from here on, tools started meanwhile do not get them
+    %givenOutput = llvm.call @CloseHandle(%output) : (!llvm.ptr) -> i32
+    %givenError = llvm.call @CloseHandle(%error) : (!llvm.ptr) -> i32
     %piped = llvm.icmp "ne" %input, %console : !llvm.ptr
     cf.cond_br %piped, ^closeInput, ^inputClosed
   ^closeInput:
@@ -2295,8 +2503,9 @@
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
     %unusedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
-    %unusedOutput = func.call @strict_removed_file(%outputName, %output) : (!llvm.ptr, !llvm.ptr) -> f64
-    %unusedError = func.call @strict_removed_file(%errorName, %error) : (!llvm.ptr, !llvm.ptr) -> f64
+    func.call @strict_pipe_closed(%streams, %inputStream) : (!llvm.ptr, i64) -> ()
+    func.call @strict_pipe_closed(%streams, %outputStream) : (!llvm.ptr, i64) -> ()
+    func.call @strict_pipe_closed(%streams, %errorStream) : (!llvm.ptr, i64) -> ()
     %startCode = arith.constant 1.0 : f64
     %startTextLengths = llvm.mlir.addressof @strict_start_failed : !llvm.ptr
     %startText = llvm.getelementptr %startTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -2315,7 +2524,7 @@
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
     %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %waited = func.call @strict_process_watched(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    %waited = func.call @strict_process_watched(%process, %streams, %timeout) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %timedOut = arith.cmpi ne, %waited, %noFlags : i32
     %isShort = arith.cmpi eq, %waited, %inherit : i32
     cf.cond_br %timedOut, ^kill, ^exited
@@ -2355,8 +2564,9 @@
     %closedProcess = llvm.call @CloseHandle(%process) : (!llvm.ptr) -> i32
     %closedThread = llvm.call @CloseHandle(%thread) : (!llvm.ptr) -> i32
     %closedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
-    %written = func.call @strict_removed_file(%outputName, %output) : (!llvm.ptr, !llvm.ptr) -> f64
-    %reported = func.call @strict_removed_file(%errorName, %error) : (!llvm.ptr, !llvm.ptr) -> f64
+    func.call @strict_pipe_closed(%streams, %inputStream) : (!llvm.ptr, i64) -> ()
+    %written = func.call @strict_pipe_text(%streams, %outputStream) : (!llvm.ptr, i64) -> f64
+    %reported = func.call @strict_pipe_text(%streams, %errorStream) : (!llvm.ptr, i64) -> f64
     %timedOutTextLengths = llvm.mlir.addressof @strict_timed_out : !llvm.ptr
     %timedOutText = llvm.getelementptr %timedOutTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %timedOutMessage = func.call @strict_bits(%timedOutText) : (!llvm.ptr) -> f64
