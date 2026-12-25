@@ -165,7 +165,7 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 	command is test then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
 Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
 	if command is format
-		logger.Log(Command.Format(rest(0)))
+		logger.Log(Command.Format(Command.Typed is in rest then Command.Typed else rest(0)))
 	if command is update
 		Update(Repositories("."), rest(0))
 	isBaseline = command is check and rest.Length > 2 and rest(2) is "baseline"

@@ -1,6 +1,17 @@
+constant marker = "let "
 constant Digits = "1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,1,2"
 constant Packed = "\t(" + Digits + "," + Digits + ")"
 constant Long = "constant Pairing = Purity(Emit(\"" + "x".Repeat(100) + "\", 2), 3)"
+constant filler = "\"" + "x".Repeat(110) + "\""
+constant Wrapped = (
+	"Run(name Text) Text",
+	"\tmutable text = name.Replace(", "\t\t" + filler + ", \"let (\")",
+	"\tif Add(", "\t\t" + filler + ",", "\t\tAdd(", "\t\t\t1,", "\t\t\t2", "\t\t)", "\t) is \")\"",
+	"\t\treturn text.Trim.Replace(", "\t\t\t" + filler + ",", "\t\t\t\"b\"", "\t\t).Trim",
+	"\tfor (", "\t\t" + filler + ",", "\t\tname", "\t)",
+	"\t\ttext = value + Add(", "\t\t\t(" + filler + ", 3)", "\t\t)",
+	"\tnot (text is name) then Add(", "\t\t" + filler, "\t) else -(1 + 2)"
+)
 constant Quoted = ("constant A = \"\"\"", "\tx\"\"\"", "Run", "\t1")
 constant Longer = Long.Replace("x\"", "xxxxxxxxxxxxxxx\"")
 Format(lines Texts) Texts
@@ -18,6 +29,38 @@ Format(lines Texts) Texts
 			if shape.IsMethodHeader(value)
 				formatted = formatted + Body(lines, index + 1)
 	formatted
+Guard(lines Texts) Texts slow
+	RoundTrip.Guard(("Run", "\tx=(1,2)")) is ("Run", "\tx = (1, 2)") and RoundTrip.Guard(Wrapped) is Wrapped
+	Refuse(lines, Format(lines))
+Refuse(lines Texts, formatted Texts) Texts slow
+	RoundTrip.Refuse(("Run", "\t1-(2-3)"), ("Run", "\t1 - (2 - 3)")) is ("Run", "\t1 - (2 - 3)")
+	RoundTrip.Refuse(("Run", "\t1-(2-3)"), ("Run", "\t1 - 2 - 3")) is Error
+	RoundTrip.Refuse(("has x ", "Run", "\t1"), ("has y", "Run", "\t1")) is Error
+	isKept = Words(lines) is Words(formatted) and Trees(lines) is Trees(formatted)
+	isKept then formatted else Error("FormatWouldChangeTheCode")
+Words(lines Texts) Texts
+	RoundTrip.Words(("Run", "\tlet x=(1, 2)")) is ("Run", "x", "=", "1", ",", "2")
+	mutable words = List(Text)
+	for lines
+		words = words + Marks(value.Trim)
+	words
+Marks(line Text) Texts
+	RoundTrip.Marks("let x=(1, 2)") is ("x", "=", "1", ",", "2")
+	for Tokenizer(line).Tokens
+		if value is not in ("let", "(", ")")
+			value
+Trees(lines Texts) Texts slow
+	RoundTrip.Trees(("Run", "\t1+a")) is ("Body[Binary+[Number1[]Identifiera[]]]")
+	shape = TypeShape(lines)
+	for lines
+		if value.StartsWith("\t") is false and shape.IsMethodHeader(value)
+			Shape(BodyParser(lines).Block(index + 1, 1))
+Shape(node Node) Text
+	RoundTrip.Shape(Node(NodeKind.Number, "1")) is "Number1[]"
+	mutable text = node.Kind + node.text + "["
+	for node.children
+		text = text + Shape(value)
+	text + "]"
 Split(line Text, indentation Text, suffix Text) Texts
 	RoundTrip.Split("constant A = B(1)", "", "") is ("constant A = B(1)")
 	RoundTrip.Split(Long, "", "").Length is 4 and RoundTrip.Split(Long, "", "")(3) is ")"
@@ -78,9 +121,23 @@ Body(lines Texts, start Number) Texts slow
 	RoundTrip.Body(("Run", Packed), 1) is (Packed)
 	RoundTrip.Body(("Run", "\t1", Packed), 1) is ("\t1", Packed)
 	RoundTrip.Body(("Run", "\tx = (1,2)", "\tx"), 1).First is "\tx = (1, 2)"
-	for BodyParser(lines).Block(start, 1).Lines("	")
-		unmarked = value.Replace("\tlet ", "\t")
-		unmarked.Length > Limits.MaxCharacters then lines(start + index) else unmarked
+	RoundTrip.Body(("Run", "\ta(", "\t\t1", "\t)", Packed), 1) is ("\ta(1)", Packed)
+	RoundTrip.Body(("Run", "\tlet x = \"\tlet y\""), 1) is ("\tx = \"\tlet y\"")
+	block = BodyParser(lines).Block(start, 1)
+	statements = block.Statements
+	mutable body = List(Mutable(Text))
+	for block.Lines("\t")
+		body = body + Statement(value, lines, statements(index).line - 1)
+	body
+Statement(text Text, lines Texts, first Number) Texts
+	RoundTrip.Statement("\t\tlet a = 1", List(Text), 0) is ("\t\ta = 1")
+	RoundTrip.Statement(Packed + Packed, ("Run", "\tA(", "\t\t1", "\t)", "\t2"), 1) is ("\tA(", "\t\t1", "\t)")
+	start = text.Length - text.TrimStart.Length
+	isMarked = text.TrimStart.StartsWith(marker)
+	unmarked = isMarked then text.Substring(0, start) + text.Substring(start + marker.Length) else text
+	if unmarked.Length <= Limits.MaxCharacters
+		return List(Text) + unmarked
+	lines.Slice(first, ConstantLines(lines).End(first) - first + 1)
 Tab(lines Texts) Texts
 	RoundTrip.Tab(("Run", "    1")) is ("Run", "\t1")
 	RoundTrip.Tab(("    Run", "        1")) is ("Run", "\t1")

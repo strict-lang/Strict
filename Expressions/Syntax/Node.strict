@@ -49,7 +49,8 @@ BinaryText Text
 	Parser(Tokenizer("not a is false").Tokens).Parse to Text is "not a is false"
 	Parser(Tokenizer("not a and not b").Tokens).Parse to Text is "not a and not b"
 	Parser(Tokenizer("a is (not b)").Tokens).Parse to Text is "a is (not b)"
-	constant left = ChildText(0, Precedence, notOperandPrecedence)
+	Parser(Tokenizer("(a then b else c) then d else e").Tokens).Parse to Text is "(a then b else c) then d else e"
+	constant left = ChildText(0, text is Keyword.Then then Precedence + 1 else Precedence, notOperandPrecedence)
 	constant right = ChildText(1, Precedence + 1, comparisonPrecedence)
 	if left is ""
 		return right is "" then text else text + " " + right
@@ -69,10 +70,11 @@ UnaryText Text
 	Node(NodeKind.Not, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "a"))).UnaryText is "not a"
 	Node(NodeKind.Negate, "", (One, One)).UnaryText is "-1"
 	Node(NodeKind.Index, "", (identifier, One)).CallText is "a(1)"
-	constant negatePrecedence = 15
+	Parser(Tokenizer("-(a to Number) to Text").Tokens).Parse to Text is "-(a to Number) to Text"
+	Parser(Tokenizer("not (a % 2)").Tokens).Parse to Text is "not (a % 2)"
 	if Kind is NodeKind.Not
-		return "not " + ChildText(0, notOperandPrecedence)
-	Kind is NodeKind.Negate then "-" + ChildText(0, negatePrecedence) else StatementText
+		return "not " + ChildText(0, memberPrecedence)
+	Kind is NodeKind.Negate then "-" + ChildText(0, memberPrecedence) else StatementText
 StatementText Text
 	Node(NodeKind.Return, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "1"))).StatementText is "return 1"
 	Node("Declaration", "let a", (Node("Number", "1"), Node("Number", "1"))).StatementText is "let a = 1"

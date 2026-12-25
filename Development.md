@@ -46,6 +46,7 @@ strict build Policy.strict library        Policy.dll (.so, .dylib) exporting the
 strict build Games/App/App.strict         a windowed program goes into Games/App/Release with its Content (macOS: a signed .app)
 strict check Examples                     validate a folder (type rules, unused members, limits)
 strict format Examples/Sum.strict         print the file in its canonical form
+strict format -                           the same for the source read from standard input
 strict test Examples/Sum.strict native    build and run the tests natively
 strict test . native --no-recursive       build and run only the root types' tests
 strict test Examples/Sum.strict shown     run every test, including Slow, and print each one, without mutation
