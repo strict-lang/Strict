@@ -62,7 +62,7 @@ Stamp(path Text) Text
 	built.Length < minuteLength then "unknown" else built.Substring(0, minuteLength)
 Message Text
 	source = rest(0)
-	executable = Output
+	executable = Intermediates.IsWaiting(Output) then Intermediates.FindBuilt(Output) else Output
 	changed = " (last changed " + Stamp(source) + ")"
 	built = " (last build " + Stamp(executable) + ")"
 	prefix = command is test then "Tests up to date: " else "Up to date: "
@@ -70,7 +70,7 @@ Message Text
 IsCurrent Boolean
 	if Intermediates.Stage(Process.Variable(strictStage)) is not "" or IsEnabled is false
 		return false
-	if WholeFile(CacheFile).IsFresh is false or File(Output).Exists is false
+	if WholeFile(CacheFile).IsFresh is false or File(Output).Exists is false or Intermediates.IsPlaceable(Output)
 		return false
 	lines = File(CacheFile).ReadLines
 	lines.Length > 1 and lines.Length % 2 is 1 and lines.First is Key and Matches(lines.Slice(1, lines.Length - 1))
