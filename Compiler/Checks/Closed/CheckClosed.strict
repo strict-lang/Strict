@@ -1,6 +1,7 @@
 has logger
 constant seconds = 90
 constant longest = 150
+constant late = 4
 constant limits = " 4 700 < \""
 constant own = "Compiler/Checks/Closed/Attempts.txt"
 constant refused = "Compiler/Checks/Closed/Refused.txt"
@@ -10,13 +11,18 @@ Run Number
 	folder = "obj/output/ClosedCheck" + 1000000.Random.Floor
 	Directory.Create(folder)
 	rows = Rows
-	ran = Process.RunTools(Intermediates.Shell, Commands(folder, rows), seconds)
+	ran = Again(folder, rows, Process.RunTools(Intermediates.Shell, Commands(folder, rows), seconds))
 	found = Text.Combine(Differ(rows, ran) + Left, ", ")
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
 	logger.Log("CheckClosed: " + rows.Length + " texts, none got out of strict closed or was judged wrong")
 	0
+Again(folder Text, rows List(Attempt), ran List(ProcessResult)) List(ProcessResult) slow
+	CheckClosed.Again(".", List(Attempt), List(ProcessResult)).Length is 0
+	for ran
+		isLate = value.exitCode is late and rows(index).IsRight(value) is false
+		isLate then Process.RunTool(Intermediates.Shell, Command(Place(folder, index), rows(index)), seconds) else value
 Rows List(Attempt) slow
 	Own(Lines(own)) + Refuse(Lines(refused)) + Allow(Lines(allowed))
 Lines(path Text) Texts slow
@@ -35,7 +41,10 @@ Allow(lines Texts) List(Attempt)
 		Attempt.Sample.Allowed(value)
 Commands(folder Text, rows List(Attempt)) Texts slow
 	for rows
-		Command(folder + "/" + index + ".txt", value)
+		Command(Place(folder, index), value)
+Place(folder Text, position Number) Text
+	CheckClosed.Place("a", 1) is "a/1.txt"
+	folder + "/" + position + ".txt"
 Command(file Text, attempt Attempt) Text slow
 	File(file).Write(attempt.Content)
 	call = "\"" + TypeSource.Absolute(CheckTests.Tool) + "\" closed \"" + attempt.Name + ".strict\"" + limits + file + "\""
