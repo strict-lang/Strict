@@ -34,6 +34,11 @@ constant unknown = "Unknown"
 constant sideScope = Scope("other", "Side")
 constant indexes = " indexes "
 constant indexMustBeNumber = "IndexMustBeNumber: "
+constant argumentTypeMismatch = "ArgumentTypeMismatch: "
+constant got = " got a "
+constant wanted = " for a "
+constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
+constant taking = ("Add", "Insert", "Count", "Index")
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
 	Typed.Issue(Parse(1), Named, NumberMethods) is "IndexedValueMustHaveElements: other.Floor(1) indexes a Number"
@@ -46,7 +51,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
-	mixed = Mix(node, type, scope, current)
+	mixed = Mix(node, type, scope, current) + Nest(node, scope, current)
 	if mixed is not ""
 		return mixed
 	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
@@ -67,6 +72,27 @@ Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	held = type.StartsWith("List(") then ListFits(inference.types).Unwrap(type) else List(Text)
 	isMixed = held.Length > 1 and (held - ListFits.Plain).Length < held.Length
 	isMixed then "ListMustHaveOneType: " + node + " reads a " + type + ", use .Key and .Value" else ""
+Nest(node Node, scope Scope, current Scope) Text
+	Typed.Issue(Read("rows.Insert(1, size)"), Rows, Named).EndsWith(": rows.Insert(1, size) got a Number for a Numbers")
+	Typed.Nest(Read("rows + size"), Rows, Named) is "ArgumentTypeMismatch: rows + size got a Number for a Numbers"
+	Typed.Nest(Read("words + name"), Rows, Named).EndsWith("got a Text for a Texts")
+	Typed.Nest(Read("groups.Add(name, size)"), Rows, Named).EndsWith("got a Number for a Numbers")
+	Typed.Nest(Read("groups.Add(name, row)"), Rows, Named) is ""
+	Typed.Nest(Read("size is in rows"), Rows, Named).EndsWith("got a Number for a Numbers")
+	Typed.Nest(Read("rows + row"), Rows, Named) is "" and Typed.Nest(Read("row + size"), Rows, Named) is ""
+	Typed.Nest(Read("row is in rows"), Rows, Named) is "" and Typed.Nest(Read("rows is size"), Rows, Named) is ""
+	isAsked = node.text is in (Keyword.IsIn, Keyword.IsNotIn)
+	if node.children.Length < 2 or isAsked is false and node.text is not "+" and node.text is not in taking
+		return ""
+	fits = ListFits(inference.types)
+	type = inference.TypeOf(node.children(isAsked then 1 else 0), scope, current)
+	listed = fits.IsList(type) then fits.ReplaceGeneric(type, List(Text) + TypeName.Generic) else List(Text)
+	isMapped = type.StartsWith(ListFits.Mapping) and node.text is "Add"
+	held = isMapped then Instantiation(inference.types).Arguments(type) else listed
+	element = held.Length > 0 then held.Last else ""
+	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
+	isAlone = fits.IsList(element) and (single is in ListFits.Plain or fits.IsNested(element, single))
+	isAlone then argumentTypeMismatch + node + got + single + wanted + element else ""
 Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
 	Typed.Index(Parse(12), TypeName.Number, Named, NumberMethods) is ""
@@ -92,7 +118,7 @@ Key(node Node, type Text, argument Text) Text
 	Typed.Key(Parse(24), "Dictionary(Number, Text)", TypeName.Text).EndsWith("got a Text for a Number")
 	key = Instantiation(inference.types).Arguments(type).First
 	isWrong = ListFits(inference.types).IsOther(argument, key)
-	isWrong then "ArgumentTypeMismatch: " + node + " got a " + argument + " for a " + key else ""
+	isWrong then argumentTypeMismatch + node + got + argument + wanted + key else ""
 Slot(node Node, type Text) Text
 	Sided.Slot(Parse(0), "Side") is "wide" and Sided.Slot(Parse(29), "Side") is "high"
 	Sided.Slot(Parse(30), "Side") is "" and Sided.Slot(Parse(31), "Side") is ""
@@ -150,6 +176,9 @@ HasNoParameters(type Text, method Text) Boolean
 	Typed.HasNoParameters(TypeName.Number, "Shift") is false
 	parameters = inference.types.ParameterScope(type)
 	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
+Read(line Text) Node
+	Read("rows + row") to Text is "rows + row"
+	Parser(Tokenizer(line).Tokens).Parse
 Parse(at Number) Node
 	Parse(1) to Text is "other.Floor(1)"
 	Parser(Tokenizer(Indexes(at)).Tokens).Parse
