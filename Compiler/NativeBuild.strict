@@ -20,7 +20,7 @@ constant uncrossed = "only a Windows build also builds Linux (WSL)"
 constant Crossed = "obj/output/Crossed/Strict"
 constant Windowed = Toolchain(Platform.Windows, ".")
 constant elsewhere = Platform.Current is not Platform.Windows
-constant Broken = "module {\n  func.func private @A() {\n    vector.print %missing : f64\n    return\n  }\n}"
+constant Broken = "module {\n  func.func private @A() {\n    scf.if %missing {\n    }\n    return\n  }\n}"
 constant Unbuilt = NativeBuild(false, isReleased = true)
 constant cpuNotice = "llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64)"
 constant builtText = "Built "
