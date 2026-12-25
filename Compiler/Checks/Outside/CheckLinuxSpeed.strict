@@ -3,8 +3,11 @@ constant folder = "obj/output/LinuxPace"
 constant most = 2.5
 constant tries = 3
 constant seconds = CommandLimit.Scale(120)
-constant linuxTool = "wsl"
+constant copied = "/tmp/StrictPace"
+constant ready = "ready"
+constant linuxRuns = "-e sh -c \"echo " + ready + " && cp ./" + folder + "/Release/Linux/Pace " + copied + " && for i in 1 2 3; do " + copied + " || exit 1; done && rm " + copied + "\""
 constant best = "best "
+constant needed = "CheckLinuxSpeed needs Windows with WSL, nothing compared"
 constant code = (
 	"has logger",
 	"constant rounds = 9",
@@ -32,28 +35,43 @@ constant code = (
 	"\tsum"
 )
 Run Number slow
-	if Process.OperatingSystem is not "Windows" or Process.RunTool(linuxTool, "-e true", seconds).exitCode is not 0
-		logger.Log("CheckLinuxSpeed needs Windows with WSL, nothing compared")
+	if Process.OperatingSystem is not "Windows"
+		logger.Log(needed)
 		return 0
+	Prepare
+	ran = Process.RunTool("wsl", linuxRuns, seconds)
+	if ready is not in ran.Output
+		logger.Log(needed)
+		return 0
+	Compare(Fastest(ran), FastestOwn)
+	0
+Prepare slow
 	Directory.Delete(folder)
 	File(folder + "/Pace.strict").Write(code)
-	linux = Fastest("linux", linuxTool, "-e ./" + folder + "/Release/Linux/Pace")
-	own = Fastest("windows", folder + "/Release/Windows/Pace.exe", "")
+	Build("linux")
+	Build("windows")
+Compare(linux Number, own Number)
+	CheckLinuxSpeed.Compare(0.2, 0.1) is not Error
+	CheckLinuxSpeed.Compare(0.3, 0.1) is Error("LinuxProgramTooSlow: 0.3 s, built for Windows 0.1 s, allowed 2.5 times")
 	if linux > own * most
 		return Error("LinuxProgramTooSlow: " + linux + " s, built for Windows " + own + " s, allowed " + most + " times")
 	logger.Log("A Linux program built on Windows takes " + linux + " s, the Windows one " + own + " s")
-	0
-Fastest(platform Text, tool Text, arguments Text) Number slow
+Build(platform Text) slow
 	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Pace.strict " + platform, seconds)
 	if built.exitCode is not 0
 		return Error("LinuxSpeedNotBuilt: " + built.Output + built.error)
+FastestOwn Number slow
 	mutable fastest = 1000
 	for tries
-		fastest = fastest.Minimum(Seconds(Process.RunTool(tool, arguments, seconds)))
+		fastest = fastest.Minimum(Fastest(Process.RunTool(folder + "/Release/Windows/Pace.exe", "", seconds)))
 	fastest
-Seconds(result ProcessResult) Number
-	CheckLinuxSpeed.Seconds(ProcessResult(0, "best 0.5\n", "")) is 0.5
-	CheckLinuxSpeed.Seconds(ProcessResult(1, "", "x")) is Error
+Fastest(result ProcessResult) Number
+	CheckLinuxSpeed.Fastest(ProcessResult(0, "ready\nbest 0.5\nbest 0.4\nbest 0.6\n", "")) is 0.4
+	CheckLinuxSpeed.Fastest(ProcessResult(1, "", "x")) is Error
 	if result.exitCode is not 0 or best is not in result.Output
 		return Error("PaceDidNotRun: " + result.Output + result.error)
-	result.Output.Split(best).Last.Trim to Number
+	mutable fastest = 1000
+	for result.Output.Replace("\r", "").Lines
+		if value.StartsWith(best)
+			fastest = fastest.Minimum(value.Replace(best, "").Trim to Number)
+	fastest
