@@ -1,183 +1,115 @@
 has target Text
 has previous = ""
-has isFull = false
-constant siblingSeconds = 1800
-constant Quick = ("Compiler/Checks/CheckBootstrap", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
-constant Rotated = ("Compiler/Checks/CheckPaths", "Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckStale", "Compiler/Checks/CheckReplace", "Compiler/Checks/CheckDeadline", "Compiler/Checks/Incremental/CheckIncremental")
+constant commandSeconds = CommandLimit.Scale(1800)
+constant gigabyte = 1073741824
+constant spareBytes = 20 * gigabyte
 constant Programs = (
-	Quick(0), Rotated(0), Rotated(2), Rotated(1), "Compiler/Checks/CheckWeb", Rotated(3), Rotated(4),
-	"Runtime/Core/CheckCache", "Runtime/Core/CheckTests", "Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel",
-	"Compiler/Checks/Browser/CheckWebLoops", "Compiler/Checks/Browser/CheckWebNumbers",
-	"Compiler/Checks/Device/CheckKernelFiles", "Compiler/Checks/Leaks/CheckPassed",
-	"Compiler/Checks/Outside/CheckOutside", "Compiler/Checks/Closed/CheckConfined", "Compiler/Checks/Closed/CheckClosed"
-) + Quick.Slice(1, 5) + ("Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory") + (
-	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckShipped",
-	"Compiler/Checks/Incremental/CheckEditSpeed", Rotated.Last
+	"Compiler/Checks/CheckBootstrap", "Compiler/Checks/CheckPaths", "Compiler/Checks/CheckStale",
+	"Runtime/Rotation/CheckTurns", "Compiler/Checks/CheckWeb", "Compiler/Checks/CheckReplace",
+	"Compiler/Checks/CheckDeadline", "Runtime/Core/CheckCache", "Runtime/Core/CheckTests",
+	"Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel", "Compiler/Checks/Browser/CheckWebLoops",
+	"Compiler/Checks/Browser/CheckWebNumbers", "Compiler/Checks/Device/CheckKernelFiles",
+	"Compiler/Checks/Leaks/CheckPassed", "Compiler/Checks/Outside/CheckOutside",
+	"Compiler/Checks/Closed/CheckConfined", "Compiler/Checks/Closed/CheckClosed", "Runtime/Core/CheckHomes",
+	"Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates",
+	"Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory",
+	"Compiler/Checks/Outside/CheckPulled", "Compiler/Checks/Incremental/CheckStored",
+	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
+	"Compiler/Checks/Incremental/CheckIncremental"
 )
 constant Missing = GateChecks("no.exe")
-constant heavyCheck = "test Compiler native"
-constant compilerCheck = "check Compiler"
-constant dependencyChecks = ("check Expressions", "check Bytecode", "check Runtime")
 constant Alone = ToolRunner(Intermediates.Shell)
 constant Passing = List(Text) + "/c exit 0"
 constant Failing = List(Text) + "/c exit 1"
-constant passed = SiblingGate.Passed
+constant passed = ProcessResult(0, "", "")
 constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
-constant Slow = "Skipped checking the new strict on this machine ("
-constant slowBytes = 2e10
-constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant failsStrict = " fails strict "
 constant exitPrefix = " (exit "
 constant exitSuffix = "), "
 constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant shardCount = 13
-constant fullLimit = coreCount >= 32 then 16 else (coreCount >= 16 then 8 else 4)
-constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
-Judge(results List(ProcessResult), rerun SiblingRerun) Text slow
-	Missing.Judge(List(ProcessResult) + passed, SiblingRerun.None) is ""
-	Missing.Judge((passed, ProcessResult(1, "a\nb", "")), SiblingRerun.None) is "CheckHomes (2 of 6 run): a b"
-	constant last = (passed, passed, passed, passed, passed, passed, SiblingGate.LongLine)
-	Missing.Judge(last, SiblingRerun.Pending).StartsWith("sibling check MissingB: ")
-	count = results.Length.Minimum(Chosen.Length)
-	failed = JudgePrograms(results.Slice(0, count))
-	failed is "" then Stop(rerun.Refusal(results.Slice(count, results.Length - count))) else Stop(failed)
+constant widest = coreCount >= 32 then 16 else (coreCount >= 16 then 8 else 4)
+Refuse Text slow
+	end = Intermediates.IsWindows then Commands else List(Text)
+	sharded = GateShards(end.Length > 0 then shardCount else 0)
+	built = sharded.count > 0 then sharded.Prebuild(target, Programs.Last, commandSeconds) else ""
+	built is "" then Rest(end, sharded, Intermediates.Checks(Intermediates.Changes(previous))) else Stop(
+		Report(Programs.Length - 1, built)
+	)
+Rest(end Texts, sharded GateShards, rest Texts) Text slow
+	fixpoint = Fixpoint(previous, target)
+	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
+	allEnd = sharded.count > 0 then end.Slice(0, end.Length - 1) else end
+	commands = sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
+		Intermediates.Commands(target, rest) + staged + allEnd
+	)
+	labels = sharded.Labels(Programs.Last) + (
+		rest + (fixpoint.IsProven then List(Text) else List(Text) + "Second stage") + (
+			allEnd.Length is 0 then List(Text) else Programs.Slice(0, allEnd.Length)
+		)
+	)
+	ran = ToolRunner(Intermediates.Shell).Waves(commands, ToolRunner.CommandBytes, labels, Width(commands.Length))
+	JudgeAll(rest, sharded.Merge(ran))
+Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) Number
+	Missing.Width(10, 100 * gigabyte, 128 * gigabyte) > 1 and Missing.Width(10, 19 * gigabyte, 128 * gigabyte) is 1
+	Missing.Width(10, 8 * gigabyte, 24 * gigabyte) is 1
+	constant jobMemory = 2.5e9
+	spare = free - (total / 6).Minimum(spareBytes)
+	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckHomes (2 of 6 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 30 run): a b"
 	for results
-		program = Chosen(index)
-		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, siblingSeconds).exitCode is not 0
+		program = Programs(index)
+		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, commandSeconds).exitCode is not 0
 			return Report(index, value.Output + value.error)
 	""
-Siblings SiblingGate
-	Missing.Siblings.target is "no.exe"
-	SiblingGate(target, previous)
-UncheckChecks(checks Texts) SiblingRerun slow
-	Missing.UncheckChecks(List(Text)).Failed is ""
-	repos = isFull then Siblings.Existing else List(Text)
-	if checks.Length + repos.Length > 0
-		logger.Log(Intermediates.Checking(checks))
-	if (isFull then repos.Length > 0 and heavyCheck is in checks else compilerCheck is in checks) is false
-		return RunWave(checks, repos, isFull then fullLimit else 0)
-	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
-	later = checks - Intermediates.Thorough - Intermediates.Guarded - dependencyChecks
-	both = deps.Failed is "" then RunWave(checks - dependencyChecks - later, repos, isFull then fullLimit else 0) else deps
-	after = both.Failed is "" then RunWave(later, List(Text)) else both
-	after.Failed is "" then both else after
-RunWave(active Texts, repos Texts, limit = 0) SiblingRerun slow
-	Missing.RunWave(List(Text), List(Text)).Failed is ""
-	if active.Length is 0 and repos.Length is 0
-		return SiblingRerun.None
-	Siblings.Open(repos)
-	commands = Siblings.Commands(repos, target) + Intermediates.Commands(target, active)
-	results = ToolRunner(Intermediates.Shell).Waves(commands, SiblingRerun.CommandBytes, repos + active, limit)
-	swept = results.Slice(0, repos.Length)
-	ran = results.Slice(repos.Length, active.Length)
-	failed = CheckFailure(active, commands.Slice(repos.Length, active.Length), ran)
-	stopped = repos.Length is 0 then failed else Stop(failed)
-	SiblingRerun(Siblings, repos, swept, Siblings.Refuse(repos, swept), stopped)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0
 	Intermediates.IsWindows is false or Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
 	for results
-		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, siblingSeconds).exitCode is not 0
+		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, commandSeconds).exitCode is not 0
 			failed = target + failsStrict + active(index) + exitPrefix + value.exitCode + exitSuffix
 			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 6 and GateChecks("no.exe", "", true).Commands.Length is 29
-	for Chosen
+	Missing.Commands.Length is 30 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	for Programs
 		Command(value)
-Chosen Texts
-	Missing.Chosen is Quick and GateChecks("no.exe", "", true).Chosen is Programs
-	isFull then Programs else Quick
-Skips(executable Text) Boolean
-	Missing.Skips("game.exe") is false
-	Missing.Skips("strict.exe") is isSlowMachine
-	GateChecks("no.exe", "", true).Skips("strict.exe") is false
-	if isFull or isSlowMachine is false or Path(executable).FileName.RemoveExtension.text is not "strict"
-		return false
-	logger.Log(Slow + coreCount + " cores, " + (GpuMemory.HostTotal / 1073741824).Round + " GB" + Rerun)
-	true
 Cores(executed Number, processors Text) Number
 	Missing.Cores(8, "128") is 128 and Missing.Cores(8, "") is 8 and Missing.Cores(16, "bad") is 16
 	parsed = processors is "" then 0 else processors to Number
 	parsed is Error then executed else executed.Maximum(parsed)
-IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
-	GateChecks.IsSlow("1", "", 128, 2e11) and GateChecks.IsSlow("", "", 8, 2e11) and GateChecks.IsSlow("", "", 16, 1.7e10)
-	GateChecks.IsSlow("", "", 128, 2e11) is false and GateChecks.IsSlow("", "", 16, 0) is false
-	GateChecks.IsSlow("1", "1", 8, 1e10) is false
-	full is not "1" and (bootstrap is "1" or cores <= 8 or bytes > 0 and bytes < slowBytes)
 Command(program Text) Text
 	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&&")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
 	"/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 6 run): a b"
-	GateChecks("no.exe", "", true).Report(0, "x") is "CheckBootstrap (1 of 29 run): x"
-	run = " (" + (position + 1) + " of " + Chosen.Length + " run): "
-	Chosen(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 30 run): a b"
+	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
+	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
 	Missing.Stop("a") is "a"
 	ignore(Process.RunTool(target, "stop"))
 	result
-Overlap(changed Texts) Text slow
-	Missing.Overlap(List(Text)) is ""
-	isFull is false then "" else OverlapRest(Intermediates.Checks(changed, true))
-OverlapRest(rest Texts) Text slow
-	Missing.OverlapRest(List(Text)) is ""
-	if isFull is false
-		return ""
-	end = Intermediates.IsWindows then Commands else List(Text)
-	sharded = GateShards(end.Length > 0 then shardCount else 0)
-	built = sharded.count > 0 then sharded.Prebuild(target, Chosen.Last, siblingSeconds) else ""
-	if built is not ""
-		return Stop(Report(Chosen.Length - 1, built))
-	repos = Siblings.Existing
-	Siblings.Open(repos)
-	fixpoint = Fixpoint(previous, target, true)
-	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
-	allEnd = sharded.count > 0 then end.Slice(0, end.Length - 1) else end
-	commands = Siblings.Commands(repos, target) + (
-		sharded.Commands(end.Length > 0 then end.Last else "", 1000000.Random.Floor) + (
-			Intermediates.Commands(target, rest) + staged + allEnd
-		)
-	)
-	labels = repos + sharded.Labels(Chosen.Last) + (
-		rest + (fixpoint.IsProven then List(Text) else List(Text) + "Second stage") + (
-			allEnd.Length is 0 then List(Text) else Chosen.Slice(0, allEnd.Length)
-		)
-	)
-	ran = ToolRunner(Intermediates.Shell).Waves(
-		commands, SiblingRerun.CommandBytes, labels, SiblingRerun.None.Limit(commands.Length, fullLimit)
-	)
-	JudgeBoth(repos, rest, sharded.Merge(ran, repos.Length))
-JudgeBoth(repos Texts, checks Texts, results List(ProcessResult)) Text slow
+JudgeAll(checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
-	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
-	Missing.JudgeBoth(List(Text), List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
-	constant late = SiblingRerun.IsLateReady then SiblingRerun.Late.Share(Passing, Passing, 3).Last else passed
-	ToolRunner.IsWindows is false or SiblingRerun.Late.Failure(List(ProcessResult) + late).IndexOf("sibling") is 0
+	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
+	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
 	constant hang = List(Text) + "/c ping -n 9 127.0.0.79"
 	Intermediates.IsWindows is false or Alone.Waves(hang, 1e9, List(Text) + "Hang", 1, 0, 0.4).First.exitCode is 124
-	sweptResults = results.Slice(0, repos.Length)
-	checked = results.Slice(repos.Length, checks.Length)
-	stage1 = CheckFailure(checks, Intermediates.Commands(target, checks), checked)
-	stage2Start = repos.Length + checks.Length
-	stage2Slice = results.Slice(stage2Start, results.Length - stage2Start)
-	stage2 = Stage2Refusal(Fixpoint(previous, target, true), stage2Slice)
-	if stage1 is not "" or stage2 is not ""
-		return Stop(stage1 is "" then stage2 else stage2 is "" then stage1 else stage1 + "; " + stage2)
-	swept = SiblingRerun(Siblings, repos, sweptResults, Siblings.Refuse(repos, sweptResults), "")
-	Stop(DeltaGames(target).After("../DeltaEngine", "DeltaEngine" is in repos, swept.Refusal(List(ProcessResult))))
+	checked = CheckFailure(checks, Intermediates.Commands(target, checks), results.Slice(0, checks.Length))
+	later = results.Slice(checks.Length, results.Length - checks.Length)
+	stage2 = Stage2Refusal(Fixpoint(previous, target), later)
+	Stop(checked is "" then stage2 else stage2 is "" then checked else checked + "; " + stage2)
 Stage2Refusal(fixpoint Fixpoint, results List(ProcessResult)) Text slow
 	constant fixed = Fixpoint.Sample
 	Fixpoint.IsMade(Fixpoint.Folders) and File(fixed.Earlier(1)).Write("a\nb") is not Error
 	File(fixed.Module).Write("a\nc") is not Error
 	fixed.Settle.IndexOf("reaches no fixpoint") > 0
-	GateChecks(fixed.target, fixed.executable, true).Stage2Refusal(fixed, failedCheck).IndexOf(Intermediates.Staging) > 0
+	GateChecks(fixed.target, fixed.executable).Stage2Refusal(fixed, failedCheck).IndexOf(Intermediates.Staging) > 0
 	if fixpoint.IsProven
 		CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target)
 		return JudgePrograms(results)

@@ -1,0 +1,88 @@
+has folder Text
+constant Broken = "Run Number\n\tBroken.Run is 2\n\tMissing(3"
+constant neighbors = ("DeltaEngine", "Ben", "BenServer", "Solver", "StrictComfy")
+constant camera = "has eye Vector3\nhas target Vector3\nhas fieldOfView = Degrees(45)\nhas far = 250\nconstant Above = Camera3D(Vector3(0, -10, 10), Vector3.Zero)\nFocal Number\n\tAbove.Focal > 2\n\t1 / Degrees(fieldOfView.number / 2).Tan"
+constant gpu = "State(first Number, second Number)\n\tGpu.State(1, 2) is not Error\n\tif first + second is 0\n\t\treturn Error(\"WindowNotOpen\")"
+constant engine = (("Camera3D", camera), ("GameApplication", "has handle Number\nhas name Text\nhas held Numbers\nconstant Closed = GameApplication(0, \"\", List(Number))"), ("Gpu", gpu))
+constant Started = "obj/CheckStarted"
+constant tripping = "\tFile(\"" + Started + "\").Write(\"started\")"
+constant Edited = "/Path.strict"
+constant expected = "Path(\"\").Broken is "
+constant failing = "\nBroken Number\n\t" + expected + "2\n\t1"
+constant git = "git"
+constant ending = ".strict"
+constant tar = "tar"
+constant gitFolder = "/.git"
+constant brokenFile = "/Broken.strict"
+constant listed = "ls-files -c -o --exclude-standard"
+constant marking = "update-ref refs/remotes/origin/master HEAD"
+constant committing = "-c user.name=a -c user.email=a@b commit -q -m pulled"
+Root Text
+	PulledProject("a").Root is "a/Strict"
+	folder + "/Strict"
+Executable Text
+	PulledProject("a").Executable.StartsWith("a/Strict/strict")
+	Root + "/strict" + (Intermediates.IsWindows then ".exe" else "")
+Prepare(tool Text) Text slow
+	Directory.Create(Root + "/obj")
+	list = folder + "/files.txt"
+	packed = folder + "/files.tar"
+	File(list).Write(Text.Combine(Sources, "\n"))
+	copied = Told(Process.RunTool(tar, "-cf " + packed + " -T " + list)) + Told(
+		Process.RunTool(tar, "-xf " + packed + " -C " + Root)
+	)
+	Surround
+	Trip
+	copied + Copy(tool) + Start + Push
+Start Text slow
+	started = Told(Process.RunTool(git, "init -q " + Root))
+	File(Root + gitFolder + "/objects/info/alternates").Write(TypeSource.Absolute(".git/objects"))
+	started
+Sources Texts slow
+	for Process.RunTool(git, listed).Output.Lines
+		if value is not "Compiler/Bootstrap.mlir" and File(value).Exists
+			value
+Told(ran ProcessResult) Text
+	PulledProject("a").Told(ProcessResult(0, "a", "")) is ""
+	PulledProject("a").Told(ProcessResult(1, "a", "b")) is " ab"
+	ran.exitCode is 0 then "" else " " + ran.Output + ran.error
+Surround slow
+	for neighbors
+		Directory.Create(folder + "/" + value + gitFolder)
+		File(folder + "/" + value + brokenFile).Write(Broken)
+Extend slow
+	package = folder + "/" + neighbors.First + "/Graphics3D"
+	Directory.Create(package)
+	for engine
+		File(package + "/" + value.First + ending).Write(value.Last)
+Trip slow
+	for GateChecks.Programs
+		program = File(Root + "/" + value + ending)
+		program.Write(Mark(program.ReadLines))
+	source = File(Root + Edited)
+	source.Write(source.ReadText.Trim + failing)
+Mark(lines Texts) Texts
+	PulledProject("a").Mark(("Run(b Texts)", "\t0", "RunAll")) is ("Run(b Texts)", tripping, "\t0", "RunAll")
+	mutable marked = List(Text)
+	for lines
+		isStart = value.Split(" ").First.Split("(").First is "Run"
+		marked = marked + (isStart then (value, tripping) else List(Text) + value)
+	marked
+Copy(tool Text) Text slow
+	quoted = "\"" + tool + "\" \"" + Executable + "\""
+	windows = "/c copy /y " + quoted.Replace("/", "\\")
+	Told(Process.RunTool(Intermediates.Shell, Intermediates.IsWindows then windows else "-c 'cp " + quoted + "'"))
+Push Text slow
+	at = "-C \"" + Root + GitFolder.Own
+	added = Told(Process.RunTool(git, at + "-c core.safecrlf=false add -A"))
+	added + Told(Process.RunTool(git, at + committing)) + Told(Process.RunTool(git, at + marking))
+Edit(before Number) slow
+	source = File(Root + Edited)
+	source.Write(source.ReadText.Replace(expected + before, expected + (before + 1)))
+Outside Text slow
+	mutable found = ""
+	for neighbors
+		place = folder + "/" + value
+		files = Directory.Files(place) + Directory.Directories(place) + Directory.Files(place + gitFolder)
+		found = found + Text.Combine(files, " ") + " " + File(place + brokenFile).Modified + "\n"
+	found

@@ -3,14 +3,14 @@ constant seconds = 90
 constant longest = 150
 constant limits = " 4 700 < \""
 constant own = "Compiler/Checks/Closed/Attempts.txt"
-constant refused = "../BenServer/Reading/Refused.txt"
-constant allowed = "../BenServer/Reading/Allowed.txt"
+constant refused = "Compiler/Checks/Closed/Refused.txt"
+constant allowed = "Compiler/Checks/Closed/Allowed.txt"
 constant reached = "obj/output/Reached.txt"
 Run Number
 	folder = "obj/output/ClosedCheck" + 1000000.Random.Floor
 	Directory.Create(folder)
 	rows = Rows
-	ran = Process.RunTools(SiblingRerun.Shell, Commands(folder, rows), seconds)
+	ran = Process.RunTools(Intermediates.Shell, Commands(folder, rows), seconds)
 	found = Text.Combine(Differ(rows, ran) + Left, ", ")
 	Directory.Delete(folder)
 	if found is not ""

@@ -1,17 +1,10 @@
-constant ctfCode = "r = CaptureTheFlagProcessor(CaptureTheFlagProcessor.Teams).Advance(309, 3)\nlogger.Log(r.units.Length)"
-constant benCode = "mutable n = 0\nfor 500\n\tn = n + Balance.Sample.Body(\"word\").parameters.Length\nlogger.Log(n)"
-constant solverCode = "mutable n = 0\nfor 50\n\tn = n + Checking.Answer(\"input * input\", \"input\", \"4\").Length\nlogger.Log(n)"
+constant usage = "Usage: VmCompare <exeA> <exeB> <pairs> <label> <file with the code>, run in the folder the code belongs to"
 Run(arguments Texts) slow
-	if arguments.Length < 2
-		return Error("Usage: VmCompare <exeA> <exeB> [pairs] [filter]")
+	if arguments.Length is not 5
+		return Error(usage)
 	root = Directory.Current
 	exes = (AbsolutePath(root, arguments(0)), AbsolutePath(root, arguments(1)))
-	pairs = arguments.Length > 2 then arguments(2) to Number else 10
-	filter = arguments.Length > 3 then arguments(3) else ""
-	for (("DeltaEngine", "../DeltaEngine", ctfCode), ("Ben", "../Ben", benCode), ("Solver", "../Solver", solverCode))
-		if filter is "" or value(0) is filter
-			Compare(value(0), (AbsolutePath(root, value(1)), value(2)), exes, pairs)
-	Directory.Change(root)
+	Compare(arguments(3), (root, File(arguments(4)).ReadText), exes, arguments(2) to Number)
 AbsolutePath(base Text, path Text) Text
 	VmCompare.AbsolutePath("C:\\a", "b.exe") is "C:\\a\\b.exe"
 	VmCompare.AbsolutePath("C:\\a", "C:\\b.exe") is "C:\\b.exe"

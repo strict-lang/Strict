@@ -1,6 +1,12 @@
 has executable Text
 has target Text
 constant Probe = RefusedGate("obj/output/Refusing/strict.exe", "obj/output/Refusing/strict.new.exe")
+constant isStored = Directory.Create(Probe.Folder + "/obj") is not Error and File(Probe.target).Write("new") is not Error
+constant Ready = isStored and File(Probe.Folder + "/obj/Strict.sources").Write("7\n" + (File(Probe.target).Modified to Text)) is not Error
+constant pulled = GitFolder("obj/output/PushedRefusing")
+constant isPulled = pulled.IsMarkedPushed
+constant pulledStrict = pulled.folder + "/strict.exe"
+constant ownSources = " is kept, its sources are not as pushed, only strict build full replaces "
 constant Marker = "/obj/Strict.refused"
 Folder Text
 	Probe.Folder is "obj/output/Refusing"
@@ -8,12 +14,10 @@ Folder Text
 	folder = Path(executable).PathOnly.text
 	folder is "" then "." else folder
 Sources Text
-	Directory.Create(Probe.Folder + "/obj") is not Error and File(Probe.target).Write("new") is not Error
-	File(Probe.Folder + "/obj/Strict.sources").Write("7\n" + (File(Probe.target).Modified to Text)) is not Error
-	Probe.Sources is "7"
+	Ready and Probe.Sources is "7"
 	BinarySources.Recall(Folder + "/obj/Strict.sources", target)
 Keep(refusal Text) Text
-	Probe.Keep("refused") is "refused" and File(Probe.Folder + Marker).ReadText is "7"
+	Ready and Probe.Keep("refused") is "refused" and File(Probe.Folder + Marker).ReadText is "7"
 	Probe.Blocked.Length > 0
 	Probe.Keep("") is "" and Probe.Blocked is ""
 	marker = File(Folder + Marker)
@@ -30,8 +34,11 @@ Blocked Text
 		return ""
 	target + " has the sources strict build full refused, " + executable + " stays until strict build full passes"
 Ungated Text slow
-	File(Probe.executable).Write("old") is not Error and Probe.Ungated.Length > 0
+	Ready and File(Probe.executable).Write("old") is not Error and Probe.Ungated.Length > 0
 	RefusedGate("obj/output/Missing/strict.exe", "obj/output/Missing/strict.new.exe").Ungated is ""
 	RefusedGate("obj/output/Refusing/app.exe", Probe.target).Ungated is ""
-	isNamed = Path(executable).FileName.RemoveExtension.text is "strict" and File(executable).Exists
-	isNamed then target + " is kept, only strict build full replaces " + executable else ""
+	isPulled and File(pulledStrict).Write("old") is not Error
+	RefusedGate(pulledStrict, Probe.target).Ungated is ""
+	if Path(executable).FileName.RemoveExtension.text is not "strict" or File(executable).Exists is false
+		return ""
+	HoldCheck(Folder).IsAsPushed then "" else target + ownSources + executable

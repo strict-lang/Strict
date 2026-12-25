@@ -1,6 +1,6 @@
 has logger
 constant Steps = 4
-constant toolSeconds = 120
+constant toolSeconds = CommandLimit.Scale(120)
 constant server = "STRICT_SERVER"
 constant slot = "STRICT_SLOT"
 constant full = " full"

@@ -17,14 +17,14 @@ constant miniStrict = (
 	"\tlogger.Log(isMatch then Process.Current.executable + \" is up to date\" else \"REBUILT\")",
 	"\tisMatch then 0 else 1"
 )
-constant buildSeconds = 120
+constant buildSeconds = CommandLimit.Scale(120)
 constant exeEnding = ".exe"
 constant buildCommand = "build"
 constant buildPrefix = "build "
 constant gitTool = "git"
 constant gitInit = "init -q \""
 constant gitAt = "-C \""
-constant commitAll = "\" -c user.name=a -c user.email=a@b commit -q -a -m edit"
+constant commitAll = GitFolder.Own + "-c user.name=a -c user.email=a@b commit -q -a -m edit"
 constant testDirty = "test Compiler/Dirty0.strict unit"
 Run Number
 	folder = "obj/output/CommandLineCheck" + 1000000.Random.Floor
@@ -70,8 +70,8 @@ CheckCleanDirty(repo Text) Text slow
 	app = repo + "/BrokenApp.strict"
 	File(app).Write(brokenApp)
 	dirtyFirst = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
-	ignore(Process.RunTool(gitTool, gitAt + repo + "\" add .gitignore BrokenApp.strict"))
-	ignore(Process.RunTool(gitTool, gitAt + repo + "\" -c user.name=a -c user.email=a@b commit -q -m init"))
+	ignore(Process.RunTool(gitTool, gitAt + repo + GitFolder.Own + "add .gitignore BrokenApp.strict"))
+	ignore(Process.RunTool(gitTool, gitAt + repo + GitFolder.Own + "-c user.name=a -c user.email=a@b commit -q -m init"))
 	cleanBuilt = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
 	File(app).Write(editedApp)
 	dirtyAgain = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
@@ -96,7 +96,7 @@ CheckPulled(repo Text) Text slow
 	SeedMiniRepo(repo)
 	exe = Place(repo, CheckTests.Tool)
 	File(repo + "/Compiler/Dirty1.strict").Write("has count = 10")
-	ignore(Process.RunTool(gitTool, gitAt + repo + "\" add Compiler/Dirty1.strict"))
+	ignore(Process.RunTool(gitTool, gitAt + repo + GitFolder.Own + "add Compiler/Dirty1.strict"))
 	ignore(Process.RunTool(gitTool, gitAt + repo + commitAll))
 	home = Directory.Current
 	Directory.Change(repo)

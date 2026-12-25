@@ -1,0 +1,36 @@
+# Tries a strict candidate on the repositories beside Strict before an install on AiServer. Started by hand, never by strict itself.
+# It only reports: it changes, restores and installs nothing.
+# powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe [DeltaEngine Ben ...]
+param([Parameter(Mandatory)][string]$Candidate, [Parameter(ValueFromRemainingArguments)][string[]]$Repositories)
+$strict = Split-Path $PSScriptRoot
+$exe = (Resolve-Path $Candidate).Path
+if (-not $Repositories) { $Repositories = 'DeltaEngine', 'Ben', 'Solver', 'StrictComfy', 'BenServer', 'DeltaEngineServer' }
+$logs = Join-Path $strict 'obj/output/Neighbors'
+New-Item -ItemType Directory -Force $logs | Out-Null
+$env:STRICT_GATE = '1'
+$env:STRICT_ALL_TESTS = '1'
+$env:STRICT_DEADLINE = '0'
+$env:STRICT_SERVER = '0'
+$env:STRICT_GPU = '0'
+$running = foreach ($name in $Repositories) {
+	$folder = Join-Path (Split-Path $strict) $name
+	if (-not (Test-Path "$folder/*.strict")) { continue }
+	$start = @{ FilePath = $exe; ArgumentList = 'check .'; WorkingDirectory = $folder; NoNewWindow = $true; PassThru = $true
+		RedirectStandardOutput = "$logs/$name.txt"; RedirectStandardError = "$logs/$name.err.txt" }
+	$before = git -C $folder status --porcelain -uall | Out-String
+	$process = Start-Process @start
+	$process.PriorityClass = 'BelowNormal'
+	$null = $process.Handle
+	[pscustomobject]@{ Name = $name; Folder = $folder; Before = $before; Process = $process }
+}
+$failed = 0
+foreach ($one in $running) {
+	$one.Process.WaitForExit()
+	$seconds = [int]($one.Process.ExitTime - $one.Process.StartTime).TotalSeconds
+	$issues = Select-String -Path "$logs/$($one.Name).txt" -Pattern 'Validation issues' | Select-Object -Last 1
+	"$($one.Name): exit $($one.Process.ExitCode), $seconds s, $($issues.Line) ($logs/$($one.Name).txt)"
+	if ((git -C $one.Folder status --porcelain -uall | Out-String) -ne $one.Before) { "$($one.Name): its files changed meanwhile" }
+	if ($one.Process.ExitCode -ne 0) { $failed++ }
+}
+"$failed of $(@($running).Count) repositories failed"
+exit $failed

@@ -91,5 +91,5 @@ Write slow
 	for Files
 		Directory.Create(Path(folder + value.First).PathOnly.text)
 		File(folder + value.First + strictExtension).Write(value.Slice(1, value.Length - 1))
-	for place, command in (inside, outside), ("init -q", "add -A")
-		ignore(Process.RunTool("git", "-C \"" + folder + place + "\" " + command))
+	for place, command in (inside, outside), ("\" init -q", GitFolder.Own + "add -A")
+		ignore(Process.RunTool("git", "-C \"" + folder + place + command))

@@ -6,7 +6,12 @@ set -e
 cd "$(dirname "$0")"
 # every finished step prints the time since the previous one, like 12s: Lowered the seed's MLIR, and the total at the end
 begun=$(date +%s)
-echo "The bootstrap first lowers the seed MLIR (10s), translates it to LLVM IR (7s), compiles it in parallel (8s) and uses the seed to build the new strict executable (2+ minutes). Then all tests and checks run and a GPU optimized build is made (5+ minutes)."
+# a strict that does not even answer its version is not worth keeping, the new one takes its place
+if [ -e ../strict ] && ! ../strict version >/dev/null 2>&1; then
+	mv -f ../strict ../strict.broken
+	echo "strict does not start, it is now strict.broken"
+fi
+echo "Building strict from the seed Bootstrap.mlir in three steps: the seed compiler, with it a first strict, with that one strict. No tests run."
 done_step() {
 	printf '%02ds: %s\n' $(($(date +%s) - mark)) "$1"
 	mark=$(date +%s)
@@ -39,9 +44,10 @@ fi
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
 passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 mark=$(date +%s)
-mlir-opt NativeCompiler.$platform.mlir $passes -o NativeCompiler.$platform.llvm.mlir
+# bytecode between the two tools is written and read 5 s faster than text
+mlir-opt NativeCompiler.$platform.mlir --verify-each=false $passes --emit-bytecode -o NativeCompiler.$platform.mlirbc
 done_step "Lowered the seed's MLIR"
-mlir-translate --mlir-to-llvmir NativeCompiler.$platform.llvm.mlir -o NativeCompiler.$platform.ll
+mlir-translate --mlir-to-llvmir NativeCompiler.$platform.mlirbc -o NativeCompiler.$platform.ll
 done_step "Translated to LLVM IR"
 # one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side
 llvm-split -j 8 -o NativeCompiler.$platform.part NativeCompiler.$platform.ll
@@ -55,7 +61,7 @@ for part in 0 1 2 3 4 5 6 7; do
 done
 for process in $compiling; do wait $process; done
 clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c Shipped/native/Included.c -I . -o NativeCompiler $cflags $linked
-rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.llvm.mlir NativeCompiler.$platform.mlir
+rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.mlirbc NativeCompiler.$platform.mlir
 done_step "Compiled the seed compiler in 8 parts side by side"
 cd ..
 # an older compiler would keep the object of runtime files that have changed
@@ -65,10 +71,7 @@ release=linux
 if [ "$(uname)" = Darwin ]; then
 	release=
 fi
-# a strict that is here stays until a new one is built: the seed builds a stage beside it.
-# A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
-bootstrap=1
-[ -x strict ] && bootstrap=
+# a strict that is here stays until a new one starts and answers its version: the seed builds a stage beside it
 seeded=strict.stageseed
 STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
 rm -f Compiler/NativeCompiler
@@ -76,11 +79,10 @@ rm -f Compiler/NativeCompiler
 if [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
 if [ ! -x $seeded ]; then echo "$seeded not found"; exit 1; fi
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
-# every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
-full=full
-[ -n "$bootstrap" ] && full=
-STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build Compiler/Strict.strict $full
+# every cache is cold after the seed, the build may take longer than the usual limit
+STRICT_SERVER=0 STRICT_DEADLINE=0 ./$seeded build Compiler/Strict.strict
 ./$seeded stop >/dev/null 2>&1 || true
 rm -f $seeded
+if [ -e strict.new ]; then echo "The sources are not as pushed, so strict stays. The new one is strict.new, strict build full checks and installs it."; fi
 if [ ! -x strict ]; then echo "strict not found"; exit 1; fi
 printf 'Total: %ds %s/strict\n' $(($(date +%s) - begun)) "$(pwd)"

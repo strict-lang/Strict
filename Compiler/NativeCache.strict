@@ -89,7 +89,7 @@ Save(inputs Texts)
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache(test, ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache(build, ("Examples/Sum.strict", ".")).Inputs(List(Text))
-	"./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
+	ContentBuilder.HasPacked and "./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
 	web = WebBuild(Toolchain(Platform.Current, rest(1), isWeb = true))

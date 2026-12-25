@@ -166,7 +166,7 @@ FindUncommitted(files Texts, isRepo = Directory.Exists(".git") and Process.RunTo
 	CacheReason.FindUncommitted((samplePath, sampleDep), true).Length is 0
 	if isRepo is false
 		return files
-	dirty = SiblingIssues(".", List(Text)).DirtySources
+	dirty = GitFolder(".").DirtySources
 	for files
 		if (value.StartsWith("./") then value.Substring(2) else value) is in dirty
 			value

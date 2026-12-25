@@ -34,7 +34,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	rest = arguments.Slice(1, arguments.Length - 1)
 	lock = BuildLock(logger, rest(0), Text.Combine(arguments, " "))
 	if lock.IsTaken is false
-		return 1
+		return BuildLock.Busy
 	started = Process.Elapsed
 	cache = NativeCache(arguments(0), rest)
 	reason = BuildProfile.Reason(cache)
@@ -71,7 +71,7 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
-	isClean = Configure(Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0)) and IsTested(rest)
+	isClean = Configure(Options(rest)).isFull is false and HoldCheck(rest(1)).IsTrusted(rest(0)) and IsTested(rest)
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false and gate.code is not 0
 		return gate.code

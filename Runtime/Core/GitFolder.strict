@@ -1,0 +1,79 @@
+has folder Text
+constant gitDir = "obj/output/EditedGit"
+constant cleanDir = "obj/output/CleanGit"
+constant cleanFile = cleanDir + "/App.strict"
+constant Pushed = GitFolder("obj/output/PushedGit")
+constant runZero = "Run\n\t0"
+constant gitTool = "git"
+constant gitAt = "-C \""
+constant Own = "\" --git-dir=.git "
+constant porcelain = "\" status --porcelain -uall"
+constant gitReady = Directory.Create(gitDir) is not Error and Process.RunTool(gitTool, "init -q " + gitDir).exitCode is 0
+constant Edited = gitReady and File(gitDir + "/Asking/Edited.strict").Write("Go Number\n\t1") is not Error
+constant gitData = "/.git"
+constant pushedReady = Pushed.IsMarkedPushed
+constant cleanReady = GitFolder(cleanDir).IsCleanRepoReady
+Uncommitted Texts slow
+	Edited and "Asking/Edited.strict" is in GitFolder(gitDir).Uncommitted
+	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
+	for status.exitCode is 0 then status.Output.Lines else List(Text)
+		if value.Length > 3
+			value.Substring(3).Split(" -> ").Last
+DirtySources Texts slow
+	Edited and gitDir + "/Asking/Edited.strict" is in GitFolder(gitDir).DirtySources
+	prefix = folder is "." or folder is "" then "" else folder + "/"
+	for Uncommitted
+		if value.EndsWith(".strict") and File(prefix + value).Exists
+			prefix + value
+HasChanges Boolean slow
+	Edited and GitFolder(gitDir).HasChanges
+	GitFolder("obj/output/Missing").HasChanges
+	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
+	status.exitCode is not 0 or status.Output.Trim is not ""
+IsClean(path Text) Boolean slow
+	GitFolder.IsClean("obj/output/Missing") is false
+	Edited and GitFolder.IsClean(gitDir + "/Asking/Edited.strict") is false
+	cleanReady and GitFolder.IsClean(cleanFile) and GitFolder.IsClean(cleanDir)
+	GitFolder.IsClean(cleanDir + "/obj/Ignored.strict") is false
+	File(cleanFile).Write("Run\n\t1") is not Error and GitFolder.IsClean(cleanFile) is false
+	slashed = path.Replace("\\", "/")
+	isFolder = Directory.Exists(slashed)
+	if isFolder is false and File(slashed).Exists is false
+		return false
+	slash = slashed.LastIndexOf("/")
+	target = isFolder then slashed else (slash < 0 then "." else slashed.Substring(0, slash))
+	if GitFolder(target).HasChanges
+		return false
+	query = isFolder then "\" ls-files" else "\" ls-files --error-unmatch -- \"" + slashed.Substring(slash + 1) + "\""
+	tracked = Process.RunTool(gitTool, gitAt + target + query)
+	tracked.exitCode is 0 and (isFolder is false or tracked.Output.Trim is not "")
+IsCleanRepoReady Boolean slow
+	cleanReady is true
+	Process.RunTool(gitTool, gitAt + "Math" + Own + "add Size.strict").exitCode is not 0
+	ignore(Directory.Delete(folder))
+	Directory.Create(folder + "/obj")
+	ignore(Process.RunTool(gitTool, "init -q " + folder))
+	File(folder + "/.gitignore").Write("obj/\n*.exe\n")
+	File(folder + "/obj/Ignored.strict").Write(runZero)
+	File(file).Write(runZero)
+	ignore(Process.RunTool(gitTool, gitAt + folder + Own + "add .gitignore App.strict"))
+	Process.RunTool(gitTool, gitAt + folder + Own + "-c user.name=a -c user.email=a@b commit -q -m init").exitCode is 0
+IsPushed(sources Texts) Boolean slow
+	GitFolder("obj/output/Missing").IsPushed(List(Text)) is false and GitFolder("Math").IsPushed(List(Text)) is false
+	pushedReady and Pushed.IsPushed(List(Text) + Pushed.file)
+	File(Pushed.file).Write("Run\n\t1") is not Error and Pushed.IsPushed(List(Text))
+	Pushed.IsPushed(List(Text) + Pushed.file) is false and GitFolder(cleanDir).IsPushed(List(Text)) is false
+	if Directory.Exists(folder + gitData) is false and File(folder + gitData).Exists is false
+		return false
+	for Uncommitted
+		if folder + "/" + value is in sources
+			return false
+	holding = Process.RunTool(gitTool, gitAt + folder + "\" branch -r --contains HEAD")
+	holding.exitCode is 0 and holding.Output.Trim is not ""
+IsMarkedPushed Boolean slow
+	pushedReady is true
+	marking = gitAt + folder + Own + "update-ref refs/remotes/origin/master HEAD"
+	IsCleanRepoReady and Process.RunTool(gitTool, marking).exitCode is 0
+file Text
+	Pushed.file is "obj/output/PushedGit/App.strict"
+	folder + "/App.strict"

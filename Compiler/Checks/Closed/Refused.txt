@@ -1,0 +1,320 @@
+Types	3	File	@File("x").Length
+Types	3	Directory	@Directory("x").Length
+Types	3	Process	@Process.Input.Length
+Types	3	Library	@Library("kernel32").Length
+Types	3	logger	@logger.Log("x")
+Types	3	Http	@Http.Fetch("GET", "x", "", "").Length
+Types	3	Socket	@Socket("x", 80).Length
+Types	3	Time	@Time.Now.Length
+Types	3	PseudoRandom	@PseudoRandom(7).Next
+Types	3	Random	@left.Random
+Conversions	3	File	@"x" to File
+Conversions	3	File	@left is File
+Conversions	3	Path	@left to Path
+Conversions	3	File	@List(File).Length
+Conversions	3	Process	@Dictionary(Text, Process).Length
+Conversions	3	File	@List(List(File)).Length
+Conversions	3	Socket	@List(Mutable(List(Socket))).Length
+Conversions	3	HashCode	@left to HashCode
+Conversions	3	Type	@left to Type
+Conversions	3	Any	@left is Any
+Paths	3	Networking	@Networking/Http.Fetch("GET", "x", "", "").Length
+Paths	3	Strict	@Strict/File("x").Length
+Paths	3	Text	@Text/File("x").Length
+Paths	3	Text	@(Text)/(File("x")).Length
+Paths	3	File	@left / File("x").Length
+Paths	3	File	@File / left
+Paths	3	Compiler	@Compiler/Command.Length
+Paths	3	Runtime	@Runtime / Machine
+Paths	3	Networking	@left to Networking/Http
+Paths	3	Text	@"a" + Text
+Calls	3	ReadText	@"x".ReadText
+Calls	3	Addition	@left.Addition(1, 2)
+Calls	3	Ad	@Ad(1, 2)
+Calls	3	left with 2	@left(1, 2)
+Calls	3	File	@"x".File
+Calls	3	Members	@left.Members
+Calls	3	File	@Text.File("x").Length
+Calls	3	Stacktraces	@Error("x").Stacktraces.Length
+Calls	3	Shuffled	@(1, 2).Shuffled(3)
+Calls	3	"x"	@"x"("y")
+Statements	3	written	@ignore(left)
+Statements	3	File	@x = File("x")~`left
+Statements	3	Time	@mutable x = Time.Now~`left
+Statements	3	File	@if File("x").Exists~``return 1~`left
+Statements	3	File	@for File("x").ReadLines~``index
+Statements	3	File	@for as long as File("x").Exists~``index
+Statements	3	File	@return File("x").Length
+Statements	3	written	@next(a = File("x").Length) = a~`next
+Statements	3	test	@File("x").Delete~`left
+Statements	3	File	@left > 1 then left else File("x").Length
+Arguments	3	Reassignment	@Add(left = File("x").Length, right = 1)
+Arguments	3	File	@Add(File("x").Length, 1)
+Arguments	3	File	@(1, File("x").Length).Sum
+Arguments	3	File	@not File("x").Exists
+Arguments	3	File	@-File("x").Length
+Arguments	3	File	@(1, 2)(File("x").Length)
+Arguments	3	File	@"a".Substring(0, File("x").Length)
+Arguments	3	File	@Error(File("x").ReadText)
+Arguments	3	File	@left(File("x").Length)
+Arguments	3	File	@"File(x)" is in File("x").ReadText
+Headers	1	native	Add(left Number, right Number) Number native~
+Headers	1	slow	Add(left Number, right Number) Number slow~`left
+Headers	1	exact	Add(left Number, right Number) Number exact~`left
+Headers	1	body	Add(left Number, right Number) Number~
+Headers	1	file is the name of a type	Add(file) Number~`1
+Headers	1	process is the name of a type	Add(process, right Number) Number~`right
+Headers	1	File	Add(left File) Number~`1
+Headers	1	Networking	Add(left Networking/Socket) Number~`1
+Headers	1	File	Add(left Number) File~`left
+Headers	1	written	Add(left = File("x")) Number~`1
+Shapes	1	written	Add(left Number or File) Number~`1
+Shapes	1	written	Add(left Number) Number or File~`1
+Shapes	1	File	Add(left List(File)) Number~`1
+Shapes	1	Socket	Add(left Dictionary(Text, List(Socket))) Number~`1
+Shapes	1	written	Add(left Number with File("x").Exists) Number~`1
+Shapes	1	mutable	Add(mutable left Number) Number~`1
+Shapes	1	written	Add = File("x").Length~
+Shapes	1	written	Add(left = 1) = File("x").Length~
+Shapes	1	from	from(left Number)~`left
+Shapes	1	Run	Run(left Number) Number~`left
+Members	1	file is the name of a type	has file~Add Number~`1
+Members	1	Logger	has log Logger~Add Number~`1
+Members	1	Files	has files~Add Number~`1
+Members	1	Networking	has Networking/Socket~Add Number~`1
+Members	1	written	has text = File("x").ReadText~Add Number~`1
+Members	1	written	has text with File(value).Exists~Add Number~`1
+Members	1	mutable	mutable count Number~Add Number~`1
+Members	1	generic	has generic~Add Number~`1
+Members	1	stated	has text~Add Number~`1
+Members	3	first	Add Number~`1~has text~
+Constants	1	literal	constant Kept = File("x").ReadText~Add Number~`1
+Constants	1	literal	constant Kept = Time.Now~Add Number~`1
+Constants	1	literal	constant Kept~Add Number~`1
+Constants	1	File	constant File = 1~Add Number~`1
+Constants	1	literal	constant Kept = Networking/Http~Add Number~`1
+Constants	1	literal	constant Kept = Add(File("x"))~Add Number~`1
+Constants	1	literal	constant Kept = (1, File("x"))~Add Number~`1
+Constants	1	literal	constant Kept = "a" + "b"~Add Number~`1
+Constants	2	second meaning	constant Kept = 1~constant Kept = 2~Add Number~`1
+Constants	1	bracket	constant Kept = (~`1,~`2~)~Add Number~`1
+Names	1	File	File(left Number) Number~`left
+Names	1	Text	Text(left Number) Number~`left
+Names	1	Numbers	Numbers Texts~`"a".Split("b")
+Names	1	Socket	Socket Text~`"a"
+Names	1	value	Add(value Number) Number~`value
+Names	1	index	Add(index Number) Number~`index
+Names	1	outer	Add(outer Number) Number~`outer
+Names	1	Left	Add(Left Number) Number~`Left
+Names	2	File	Add(left Number) Number~`File = left~`File
+Names	2	logger	Add(left Number) Number~`logger = left~`logger
+Hidden	3	second meaning	Add Number~`1~Add Text~`"a"
+Hidden	3	Random	Add(left Number) Number~`left~Random Number~`1
+Hidden	2	not	Add(left Number) Number~`mutable not = left~`1
+Hidden	2	written	Add(left Number) Number~`true = left~`1
+Hidden	1	to	Add(to Number) Number~`1
+Hidden	1	twice	Add(left Number, left Number) Number~`left
+Hidden	1	Shuffled	Shuffled(left Number) Number~`left
+Hidden	1	Http	Http Text~`Http("x")
+Hidden	1	Machine	Machine Number~`1
+Hidden	1	to	to Text~`"a"
+Tests	2	test	Add(left Number) Number~`Add(1 + 2) is 3~`left
+Tests	2	test	Add(left Number) Number~`Add(1) is Add(1)~`left
+Tests	2	test	Add(left Number) Number~`File("x").Exists is false~`left
+Tests	2	test	Add(left Number) Number~`Add(1) is 1 and true~`left
+Tests	2	test	Add(left Number) Number~`"a".Length is 1~`left
+Tests	2	test	Add(left Number) Number~`Add(1).Floor is 1~`left
+Tests	2	test	Add(left Number) Number~`Add(File("x")) is 1~`left
+Tests	2	test	Add(left Number) Number~`Add(1) is not 1~`left
+Tests	3	without a use	Add(left Number) Number~`x = 1~`Add(1) is 1~`left
+Tests	2	test	Add(left Number) Number~`Add(1) is (1, left)~`left
+Layouts	1	no method	`Add Number~`1
+Layouts	2	blank	Add Number~~`1
+Layouts	2	deep	Add Number~``1
+Layouts	3	deep	Add Number~`1~``2
+Layouts	3	deep	Add Number~`if true~`1
+Layouts	1	space	 Add Number~`1
+Layouts	2	space	Add Number~` 1
+Layouts	2	space	Add Number~`1 
+Letters	3	no name	Add Number~`1~// File("x")
+Letters	2	#	Add Number~`1 # 2
+Letters	2	;	Add Number~`1; 2
+Letters	2	escape	Add Number~`"a\x41".Length
+Letters	2	quote	Add Number~`"""a""".Length
+Letters	2	quote	Add Number~`"a
+Letters	2	quote	Add Number~`"a""b".Length
+Numbers	2	1File	Add Number~`1File("x")
+Numbers	2	1e300	Add Number~`1e300
+Numbers	2	0x41	Add Number~`0x41
+Numbers	2	1234	Add Number~`123456789012345678
+Numbers	2	File	Add Number~`1.5.File
+Numbers	2	2	Add Number~`1.5.2
+Numbers	2	understood	Add Number~`1 2
+Numbers	2	bracket	Add Number~`(1, 2
+Numbers	2	bracket	Add Number~`1) + (2
+Numbers	2	complete	Add Number~`()
+Layouts	2	spaces	Add(left Number) Number~`x= left~`x
+Layouts	2	spaces	Add(left Number) Number~`mutable  x = left~`x
+Layouts	1	written	Add(left  Number) Number~`left
+Layouts	1	no name	has  text~Add Number~`1
+Names	1	FILE	FILE(count Number) Number~`count
+Names	1	Files	Files Texts~`("a", "b")
+Hidden	3	Result	@left.Result("x")
+Tricks	3	uses File	@left.Add(1).Remove(File)
+Tricks	3	calls File, which no data type has	@outer.File
+Tricks	3	calls File, which no data type has	@value.File("x")
+Tricks	3	calls outer, which no data type has	@outer.outer
+Tricks	3	calls index, which no data type has	@index.index
+Tricks	3	calls logger, which no data type has	@left.logger.Log("x")
+Tricks	3	uses Add	@Add.logger
+Tricks	3	uses Add	@Add.File
+Tricks	3	calls logger, which no data type has	@Add(1, 2).logger.Length
+Tricks	3	calls Text.Text	@Text.Text.Combine("a", "b")
+Tricks	3	calls Combine, which no data type has	@Text("x").Combine
+Tricks	3	calls File, which no data type has	@Error("x").Name.File
+Tricks	3	uses List(Text, File)	@List(Text, File).Length
+Tricks	3	uses File	@List(1, File).Length
+Tricks	3	uses File	@List((File)).Length
+Tricks	3	uses List(Mutable(Text), 1)	@List(Mutable(Text), 1).Length
+Tricks	3	uses File	@Dictionary((1, File("x"))).Length
+Tricks	3	calls for, which no data type has	@Range(0, 3).for
+Tricks	3	uses File	@(File)
+Tricks	3	uses File	@((File))
+Tricks	3	uses File	@(((File("x"))))
+Tricks	3	uses File	@left is (File)
+Tricks	3	uses File	@left is not File("x")
+Tricks	3	converts to (File)	@left to (File)
+Tricks	3	converts to File	@left to Text to File
+Tricks	3	uses File	@(left to Text) is in File
+Tricks	3	uses Directory	@"x" is in Directory("c:").Files
+Tricks	3	uses File	@not File
+Tricks	3	uses File	@-(-File("x").Length)
+Tricks	3	uses File	@left then File else 1
+Tricks	3	uses File	@left then 1 else File
+Tricks	3	is not complete	@1 then else File
+Tricks	4	uses File	@x = 1~`x = File~`x
+Tricks	3	uses File	@mutable x = List(File)~`x
+Tricks	4	uses File	@mutable x = List(Text)~`x(0) = File("x").ReadText~`x(0).Length
+Tricks	4	uses File	@mutable x = List(Text)~`x(File("x").Length) = "a"~`x(0).Length
+Tricks	4	is written in a way the reader does not know	@mutable x = 1~`x.y = File~`x
+Tricks	4	is a line without a use	@mutable x = 1~`left.Add(File("x").Length)~`x
+Tricks	3	calls File, which no data type has	@x = left.File~`x
+Tricks	3	is not complete	@if left is~``1 then File~`left
+Tricks	4	uses File	@if left~``x = File("a")~`left
+Tricks	4	uses File	@for left~``for File("x").ReadLines~```1
+Tricks	3	is written in a way the reader does not know	@for File in left~``1
+Tricks	3	is written in a way the reader does not know	@for a, File in left, left~``1
+Tricks	3	is not understood as a whole	@for a, b in left, File("x")~``1
+Tricks	3	is written in a way the reader does not know	@return~`left
+Tricks	4	uses File	@else~``File
+Tricks	4	uses File	@else if true~``File("x").Length
+Tricks	3	uses File	@"\"" + File("x") + "\""
+Tricks	3	uses File	@"\\" + File("x") + "\\"
+Tricks	3	is not understood as a whole	@"\\\" + File("x") + "
+Tricks	3	holds a quote right after a text	@"a" "b"
+Tricks	3	calls File, which no data type has	@"a".File."b"
+Tricks	3	is not understood as a whole	@"a"File
+Tricks	3	is not understood as a whole	@1"File"
+Tricks	3	is not understood as a whole	@left"x"
+Tricks	3	uses File	@left(1)(File)
+Tricks	3	is not understood as a whole	@left(1)File
+Tricks	3	uses File	@left.Length(File)
+Tricks	3	is not understood as a whole	@left.(File)
+Tricks	3	is not complete	@.File
+Tricks	3	is not understood as a whole	@left..Length
+Tricks	3	uses File	@Number.Pi(File)
+Tricks	3	calls File, which no data type has	@Number.Pi.File
+Tricks	3	uses File	@Text.Combine(File("x").ReadLines, "")
+Tricks	3	calls File, which no data type has	@Text.End.File
+Tricks	3	uses File	@(1, 2) * File
+Tricks	3	is written in a way the reader does not know	@a = b = File~`a
+Tricks	3	uses File	@left >= File
+Tricks	3	has spaces in unusual places	@left => File
+Tricks	3	has spaces in unusual places	@left =< File
+Tricks	3	is not complete	@left <> File
+Tricks	3	is not complete	@left is is File
+Tricks	3	uses File	@left is not not File
+Tricks	3	is not complete	@left is in in File
+Tricks	3	uses File	@left and File
+Tricks	3	uses File	@left xor File
+Tricks	3	uses generic	@generic
+Tricks	3	uses Generic	@Generic
+Tricks	3	uses any	@any
+Tricks	3	uses None	@None
+Tricks	3	uses None	@left is None
+Tricks	3	uses this	@this.File
+Tricks	3	uses Add	@Add.from
+Tricks	3	is not understood as a whole	@left.to
+Tricks	4	uses File	@Add(1, 2) is 3~`File("x").Exists
+Tricks	3	uses File	@true is File
+Tricks	3	uses Mutable	@Mutable(File)
+Tricks	3	uses File	@Error(File).Name
+Tricks	3	uses File	@Error("a", File).Name
+Tricks	3	uses File	@Character(File)
+Tricks	3	uses File	@Number(File("x"))
+Tricks	3	uses File	@Text(File("x"))
+Tricks	1	text Text is not a stated parameter	has text~has text~Add Number~`1
+Tricks	1	Text is the name of a type	constant Text = 1~Add Number~`Text
+Tricks	1	logger is no name for a value	constant logger = 1~Add Number~`logger
+Tricks	1	is no constant with a literal	constant A1 = File~Add Number~`A1
+Tricks	1	is no constant with a literal	constant A1 = (File, 1)~Add Number~`1
+Tricks	1	is no constant with a literal	constant A1 = -File~Add Number~`1
+Tricks	1	is no constant with a literal	constant A1 = List(File)~Add Number~`1
+Tricks	1	is not understood as a whole	constant A1 = 1 File~Add Number~`1
+Tricks	1	is no constant with a literal	constant A1 = Error("x")~Add Number~`1
+Tricks	1	is no constant with a literal	constant A1 = "a" to File~Add Number~`1
+Tricks	1	is not understood as a whole	constant A1 A2 = 1~Add Number~`1
+Tricks	1	is written in a way the reader does not know	constant~Add Number~`1
+Tricks	1	is written in a way the reader does not know	has~Add Number~`1
+Tricks	1	is written in a way the reader does not know	has~has text~Add Number~`1
+Tricks	1	written	mutable~Add Number~`1
+Tricks	1	uses Number(File)	Add Number(File)~`1
+Tricks	1	File is no name for a value	Add(File) Number~`1
+Tricks	1	is written in a way the reader does not know	Add(left File Number) Number~`1
+Tricks	1	is no name for a value	Add(left Number,) Number~`1
+Tricks	1	is no name for a value	Add(,left Number) Number~`1
+Tricks	1	( is no name for a value	Add((left Number)) Number~`1
+Tricks	1	is written in a way the reader does not know	Add(left Number)) Number~`1
+Tricks	1	is written in a way the reader does not know	Add(left Number Number~`1
+Tricks	1	uses (File)	Add(left (File)) Number~`1
+Tricks	1	uses (File)	Add(left Number) (File)~`1
+Tricks	1	is written in a way the reader does not know	Add(left Number) Number File~`1
+Tricks	1	starts or ends with a space	Add(left Number) Number() ~`1
+Tricks	1	uses List	Add(left Number) List~`1
+Tricks	1	uses	Add(left Number) List()~`1
+Tricks	1	uses List(Number, File)	Add(left Number) List(Number, File)~`1
+Tricks	1	uses File	Add(left Number) Dictionary(File, Text)~`1
+Tricks	1	uses File	Add(left Number) Mutable(File)~`1
+Tricks	1	uses Error(File)	Add(left Number) Error(File)~`1
+Tricks	1	uses Text / File	Add(left Number) Text/File~`1
+Tricks	1	uses Iterator(File)	Add(left Number) Iterator(File)~`1
+Tricks	1	for is no name for a method	for Iterator(File)~`1
+Tricks	1	in is no name for a method	in(left Number) Boolean~`true
+Tricks	1	is is no name for a method	is(left) Boolean~`true
+Tricks	1	+ is no name for a method	+(left) Number~`1
+Tricks	1	not is no name for a method	not Boolean~`true
+Tricks	3	has no body	Add Number~`1~Add2 Number
+Tricks	3	is blank	Add Number~`1~`~Add2 Number~`1
+Tricks	3	File is the name of a type	Add Number~`1~File
+Tricks	3	logger is no name for a method	Add Number~`1~logger.Log("x")
+Tricks	2	is a test of more than its own method with literals	Add Number~`logger.Log("x")~`1
+Tricks	1	Members is a name of Strict	Members Text~`"a"
+Tricks	1	Code is a name of Strict	Code Text~`"a"~Add Number~`left.Code
+Tricks	2	calls Members, which no data type has	Add Number~`value.Members.Length
+Tricks	2	second meaning	constant a = 1~Add(a Number) Number~`a
+Tricks	3	is not understood as a whole	Add Number~`a = 1~`a.
+Tricks	3	is not understood as a whole	Add Number~`a = 1~`Number.
+Tricks	3	holds the number 3outer	Add(left Number) Boolean~`a = 1~`left is 3outer.
+Tricks	3	is not understood as a whole	Add(left Number) Boolean~`a = 1~`left is -0.
+Tricks	4	calls Total, which no data type has	constant Kept = "a = Add("~Add Number~`a = 1~`Kept.Total~Total Number~`1
+Tricks	3	calls Total, which no data type has	constant Kept = "a = Add("~Add Number~`Kept.Total~Total Number~`1
+Tricks	1	is no constant with a literal	constant Kept = Add(1)~Add(left Number) Number~`Kept.Total~Total Number~`1
+Tricks	1	uses List#Text)	Add List#Text)~`List(Text)
+Tricks	1	uses Dictionary#Text, Number)	Add(left Texts) Dictionary#Text, Number)~`Dictionary(Text, Number)
+Tricks	1	uses List$Text)	Add List$Text)~`List(Text)
+Tricks	1	uses Notice	Add(notice) Number~`1
+Tricks	2	file is the name of a type	Add(left Number) Number~`file = left~`file
+Tricks	2	socket is the name of a type	Add(left Number) Number~`mutable socket = left~`socket
+Tricks	1	path is the name of a type	Add(path Text) Number~`path.Length
+Tricks	4	uses right	Add(left Number) Number~`if left > 1~``right = 2~`right
+Tricks	5	uses right	Add(left Texts) Number~`mutable total = 0~`for left~``right = 2~`total + right

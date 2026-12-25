@@ -6,8 +6,11 @@
 
 Put the Strict root with strict.exe and Any.strict on PATH. No .NET runtime is required.
 For a first compiler or an unusable one, use `Compiler\Bootstrap.cmd` on Windows or `sh Compiler/bootstrap.sh` on Linux and macOS.
-This stops old servers, builds a temporary compiler from Compiler/Bootstrap.mlir and rebuilds the compiler with current sources.
-An existing compiler stays in place until the new one passes the install checks. First bootstrap has no previous compiler. Its second stage is the proof.
+This stops old servers, builds a temporary compiler from Compiler/Bootstrap.mlir and rebuilds the compiler with current sources. It runs no tests.
+An existing compiler stays in place until the new one starts and answers its version. One that does not start is renamed to strict.broken.exe.
+
+After `git pull` type `strict build`. It builds the pulled sources with the strict.exe that is there, incrementally, runs no tests and replaces strict.exe.
+Only when that build fails it says so and goes to the seed. Without a changed source it ends at once.
 A long garbage collection during bootstrap is a warning.
 
 Use LLVM 23 with mlir-opt, mlir-translate, llvm-split, clang, opt and llc.
@@ -181,7 +184,9 @@ One process per OS user (`strict coordinator`) admits GPU and memory jobs. Its p
 ## Install
 
 Compiler/Strict.strict builds the root executable. `strict build Strict.strict` is an alias.
-A normal self-build leaves strict.new.exe. Use STRICT_STAGE=0 only for experiments.
+`strict build` replaces strict.exe when the compiler sources are as pushed: none of them is edited and the commit is on the remote. AiServer ran the gate before the push.
+With own edits or an own commit it checks the changed files and leaves strict.new.exe, test them with `strict test <file>`. Only `strict build full` replaces strict.exe then: this folder, everything from nothing, with all tests and checks of this folder.
+No strict command builds, checks or reads another repository. Use STRICT_STAGE=0 only for experiments.
 A pull or checkout can trigger a rebuild. A local edit or commit can report a stale compiler.
 Keep obj/Strict.hold with a live PID and process start time. An invalid or stale hold is removed silently.
 
@@ -189,12 +194,12 @@ Keep obj/Strict.hold with a live PID and process start time. An invalid or stale
 2. Build Compiler/Strict.strict with STRICT_STAGE=8. Set STRICT_STAGE=9 and build it with obj/strict.stage8.exe. Set STRICT_STAGE=8 and repeat with obj/strict.stage9.exe.
 3. Compare Compiler/obj/Strict.stage8.mlir and Strict.stage9.mlir. Test changed packages natively with stage 9. Never set STRICT_GATE for native tests here.
 4. Run each Compiler/GateChecks.Programs entry with stage 9 and STRICT_CHECKED pointing at it.
-5. For each Compiler/MlirBase/SiblingGate.Siblings root run stage 9 `check .` with STRICT_GATE=1, STRICT_ALL_TESTS=1 and STRICT_DEADLINE=0. Record status before and after. Report writes or uncommitted faults. Never restore sibling files.
+5. On AiServer try the candidate on the repositories beside Strict: `powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe [names]`. It runs `check .` in each with all tests, side by side below normal priority, and reports exit codes, times and changed files. It restores and installs nothing.
 6. Clear the gate, stage, checked executable and deadline settings. Ask the coordinator for install approval. Require a clean tree and all tests and checks green before `strict build full`.
 7. Report commit, first eight SHA-256 digits and time or refusal. Renew the hold after install.
 
-Sibling checks compare against the previous compiler. The gate can retry when a sibling changes. Report existing and uncommitted issues separately. A failure that vanishes on retry still needs investigation.
-Full checks keep the fixpoint even on smaller machines. Ordinary builds can skip checks on eight or fewer cores, under 20 GB or with STRICT_BOOTSTRAP=1. STRICT_FULL_GATE=1 requests the checks.
+Compare a red neighbor with the installed strict.exe. Report existing and uncommitted issues separately. A failure that vanishes on retry still needs investigation.
+Full checks keep the fixpoint on smaller machines too, their time limits grow with fewer cores. STRICT_FULL_GATE=1 requests the checks.
 The gate compares emitted modules, reusing a proven match when valid. On divergence check Compiler/obj/Strict.mlir.differs. A third stage must reproduce the second.
 Windows keeps the prior executable as strict.old.exe or a numbered variant. A running build can finish on the old one.
 Resident programs can restart hidden with their arguments in the build directory. Check the reported PID and path on failure.

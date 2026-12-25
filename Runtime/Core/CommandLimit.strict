@@ -3,6 +3,7 @@ constant unitSeconds = 300
 constant checkSeconds = 600
 constant longSeconds = 1800
 constant daySeconds = 86400
+constant measuredCores = 32
 constant Hint = " s, set STRICT_DEADLINE to more seconds (0 turns it off)"
 constant Unit = CommandLimit(("test", "Math/Size.strict", ".", "unit"))
 constant test = "test"
@@ -19,6 +20,11 @@ Seconds Number
 	isUnit = command is test and isFile and "unit" is in arguments and "native" is not in arguments
 	isLong = command is in (test, "build") and "nightly" is not in arguments
 	isUnit then unitSeconds else (command is "check" then checkSeconds else (isLong then longSeconds else 0))
+Scale(seconds Number, cores = 0) Number
+	CommandLimit.Scale(600, 128) is 600 and CommandLimit.Scale(600, 32) is 600
+	CommandLimit.Scale(600, 8) is 2400 and CommandLimit.Scale(100, 12) is 267
+	CommandLimit.Scale(0, 4) is 0 and CommandLimit.Scale(100, 1) is 3200 and CommandLimit.Scale(100) >= 100
+	(seconds * (measuredCores / (cores > 0 then cores else Process.Executed.First)).Maximum(1)).Ceiling
 Tool(setting = Process.Variable("STRICT_DEADLINE")) Number
 	CommandLimit.Tool("") is longSeconds and CommandLimit.Tool("7200") is 7200
 	CommandLimit.Tool("0") is daySeconds
@@ -26,6 +32,6 @@ Tool(setting = Process.Variable("STRICT_DEADLINE")) Number
 	limit > 0 then limit else daySeconds
 Armed Texts slow
 	setting = Process.Variable("STRICT_DEADLINE")
-	limit = setting is "" then Seconds else setting to Number
+	limit = setting is "" then Scale(Seconds) else setting to Number
 	TestBudget.Limit(limit, "strict " + Text.Combine(arguments, " ") + " ran past its limit of " + limit + Hint)
 	arguments

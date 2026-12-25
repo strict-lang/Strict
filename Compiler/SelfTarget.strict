@@ -1,14 +1,13 @@
 has build SelfBuild
 constant Here = SelfTarget(SelfBuild(".", "strict.exe"))
 constant elsewhere = SelfTarget(SelfBuild("obj/output", "strict.exe"))
-constant seedDir = "obj/output/SeedNeeded"
-constant seedAbs = TypeSource.Absolute(seedDir)
-constant seedReady = Directory.Create(seedDir) is not Error and File(seedDir + "/strict.exe").Write("x") is not Error
-constant seedFresh = seedReady then File(seedDir + "/strict.exe").Modified + 1 else 1
-constant bootstrapMlir = "/Compiler/Bootstrap.mlir"
+constant source = GitFolder("obj/output/PushedTarget")
+constant Pulled = SelfTarget(SelfBuild(source.folder, source.folder + "/strict.exe"))
+constant pulled = source.IsMarkedPushed
+constant full = "full"
+constant plain = ("build", "Strict.strict")
 constant strictStage = "STRICT_STAGE"
-constant seedOlder = " is older than Compiler/Bootstrap.mlir"
-constant seedRebuild = ", building strict from that seed"
+constant seedRebuild = ", building strict from the seed Compiler/Bootstrap.mlir"
 IsRoot Boolean
 	Here.IsRoot
 	elsewhere.IsRoot is false
@@ -23,8 +22,8 @@ IsSelfBuild(arguments Texts, folder = "") Boolean
 	Here.IsSelfBuild(("build", "Examples/Sum.strict")) is false
 	Here.IsSelfBuild(("test", "Strict.strict")) is false
 	elsewhere.IsSelfBuild(("build", ".")) is false
-	Here.IsSelfBuild(("build", "full"), TypeSource.Absolute("."))
-	Here.IsSelfBuild(("build", "full"), "obj/output") is false
+	Here.IsSelfBuild(("build", full), TypeSource.Absolute("."))
+	Here.IsSelfBuild(("build", full), "obj/output") is false
 	current = folder is "" then IsRoot else IsAt(folder)
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	isBuild = arguments.Length > 0 and arguments(0) is "build"
@@ -35,40 +34,32 @@ IsDirect(resident Resident, request Text, arguments Texts) Boolean
 	Here.IsDirect(Resident("."), Resident.Request("obj/output", ("build", "a.strict")), ("build", "a.strict")) is false
 	ServerFamily.IsDirectBuild(arguments) or IsSelfBuild(arguments, resident.Folder(request))
 IsUpToDate(arguments Texts, stage = "\t") Boolean slow
-	Here.IsUpToDate(("build", "full")) is false
+	Here.IsUpToDate(("build", full)) is false
 	Here.IsUpToDate(("build", "Examples/Sum.strict")) is false
 	Here.IsUpToDate(List(Text) + "build", "1") is false
 	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
 	active = Intermediates.Stage(stage is "\t" then Process.Variable(strictStage) else stage)
-	isFull = "full" is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
+	isFull = full is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
 	isInstalled and IsSelfBuild(arguments) and isFull is false and build.IsUnchanged(".")
-IsSeedNeeded(arguments Texts, seedTime = -1, folder = "") Boolean
-	seedReady and SelfTarget(SelfBuild(seedDir, "strict.exe")).IsSeedNeeded(("build", "Strict.strict"), seedFresh, seedAbs)
-	SelfTarget(SelfBuild(seedDir, "strict.exe")).IsSeedNeeded(("build", "Strict.strict"), 0, seedAbs) is false
-	constant staged = SelfTarget(SelfBuild(seedDir, "strict.stage1.exe"))
-	staged.IsSeedNeeded(("build", "Strict.strict"), seedFresh, seedAbs) is false
-	Here.IsSeedNeeded(("build", "Examples/Sum.strict"), seedFresh) is false
-	if HoldCheck(build.root).IsInstalled(build.executable) is false or IsSelfBuild(arguments, folder) is false
-		return false
-	exeTime = File(build.TargetExecutable).Modified
-	exeTime > 0 and (seedTime < 0 then File(build.root + bootstrapMlir).Modified else seedTime) > exeTime
-SeedNotice(stage = Process.Variable(strictStage)) Text
-	Here.SeedNotice("") is Here.build.Shown + seedOlder + seedRebuild
-	Here.SeedNotice("0") is Here.build.Shown + seedOlder + seedRebuild
-	Here.SeedNotice("1").IndexOf("ignoring STRICT_STAGE=1") > 0
-	active = Intermediates.Stage(stage)
-	ignored = ", ignoring STRICT_STAGE=" + active + " to bootstrap and replace " + build.Shown + " from that seed"
-	build.Shown + seedOlder + (active is "" then seedRebuild else ignored)
+SeedNotice(code Number) Text
+	Here.SeedNotice(3) is Here.build.Shown + " can not build the pulled sources (exit code 3)" + seedRebuild
+	build.Shown + " can not build the pulled sources (exit code " + code + ")" + seedRebuild
+CanSeed(arguments Texts, stage = Process.Variable(strictStage)) Boolean slow
+	pulled and Pulled.CanSeed(plain, "") and Pulled.CanSeed(plain, "8") is false
+	Pulled.CanSeed(("build", full), "") is false and elsewhere.CanSeed(plain, "") is false
+	SelfTarget(SelfBuild(source.folder, "strict.stageseed.exe")).CanSeed(plain, "") is false
+	File(source.file).Write("Run\n\t3") is not Error and Pulled.CanSeed(plain, "") is false
+	isPlain = Intermediates.Stage(stage) is "" and full is not in arguments
+	isPlain and HoldCheck(build.root).IsInstalled(build.executable) and HoldCheck(build.root).IsAsPushed
 Seed(arguments Texts, code Number) Number slow
-	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1
-	Here.Seed(("build", "Strict.strict"), 0) is 0
-	SelfTarget(SelfBuild("obj/output/Missing", "strict.exe")).Seed(("build", "Strict.strict"), 1) is 1
-	isOlder = File(build.root + bootstrapMlir).Modified > File(build.TargetExecutable).Modified
-	if code is 0 or IsSelfBuild(arguments) is false or isOlder is false
+	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1 and Here.Seed(plain, 0) is 0
+	Here.Seed(plain, BuildLock.Busy) is BuildLock.Busy
+	SelfTarget(SelfBuild("obj/output/Missing", "strict.exe")).Seed(plain, 1) is 1
+	if code is in (0, BuildLock.Busy) or IsSelfBuild(arguments) is false or CanSeed(arguments) is false
 		return code
-	logger.Log(SeedNotice)
+	logger.Log(SeedNotice(code))
 	isWindows = Process.OperatingSystem is "Windows"
 	script = TypeSource.Absolute(build.root) + (isWindows then "/Compiler/Bootstrap.cmd" else "/Compiler/bootstrap.sh")
 	shell = isWindows then Process.Variable("ComSpec") else "sh"

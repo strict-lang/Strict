@@ -2,7 +2,7 @@ has path Text
 constant only = ("strictbinary", "validated", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted")
 constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "sources", "link", "links", "turn", "folders", "hints", "checked", "test")
 constant programs = ("exe", "js", "wasm", "html", "map")
-constant owners = ("Tests", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
+constant owners = ("Tests", "Bootstrap", "NativeCompiler", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
 constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")
 constant home = "obj/output/StoredFile"
 constant objFolder = "/obj"
@@ -35,7 +35,7 @@ HasOnly(parts Texts) Boolean
 	false
 IsNamed(start Text) Boolean slow
 	StoredFile("Math/obj/Links_3_5.links").IsNamed("Links_3_5") and StoredFile("Math/obj/Size-3.o").IsNamed("Size-3")
-	StoredFile("Math/obj/Replies.o").IsNamed("Replies") is false
+	StoredFile("Math/obj/Replies.o").IsNamed("Replies") is false and StoredFile("obj/Bootstrap-0.o").IsNamed("Bootstrap-0")
 	owner = start.Split("-").First.Split("_").First
 	owner is in owners or File(Path(path).PathOnly.text + "/../" + owner + ".strict").Exists
 IsFolder Boolean

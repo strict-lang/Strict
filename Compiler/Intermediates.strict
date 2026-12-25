@@ -13,7 +13,7 @@ constant Guarded = ("build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory
 constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check Expressions")
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
-constant Shell = SiblingRerun.Shell
+constant Shell = ToolRunner.Shell
 constant maxFileChecks = 8
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant gotFailure = "Test failed: a\n  got: 2\nb\nc\nd\ne\nf\ng"
@@ -90,11 +90,10 @@ Replace(executable Text, target Text, isFull = false) Text
 		File(Path(executable).RemoveExtension.text + pdb).Delete
 		ignore(File(Path(target).RemoveExtension.text + pdb).Rename(Path(executable).RemoveExtension.text + pdb))
 	CodegenStamp.Output.FinishSwap(executable, target, old)
-	SiblingBaseline(".").Adopt(executable, isFull)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("obj/output/A.exe", "obj/output/A.new.exe") is ""
-	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("no") is "no"
+	RefusedGate.Ready and RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("no") is "no"
 	Intermediates.Refuse(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Length > 0
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
 	File(RefusedGate.Probe.executable).Write("old") is not Error
@@ -105,9 +104,7 @@ Refuse(executable Text, target Text, isFull = false) Text
 	unrunnable = Unrunnable(executable, target) + (isAllowed then "" else gate.Blocked + gate.Ungated)
 	if unrunnable is not "" or isFull is false or Path(executable).FileName.RemoveExtension.text is not strict
 		return unrunnable
-	refusal = gate.Keep(GateChecks(target, executable, true).Overlap(Changes(executable)))
-	SiblingBaseline(gate.Folder).Settle(SiblingGate.Siblings, refusal is "")
-	refusal
+	gate.Keep(GateChecks(target, executable).Refuse)
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("obj/output/A.exe", "obj/output/A.new.exe") is ""
 	Intermediates.Unrunnable("obj/output/strict.exe", "obj/output/missing.new.exe").Length > 0
@@ -116,22 +113,6 @@ Unrunnable(executable Text, target Text) Text
 		return ""
 	ran = Process.RunTool(target, "version")
 	ran.exitCode is 0 then "" else target + " does not run (version exit " + ran.exitCode + "), " + executable + " stays"
-Uncheck(executable Text, target Text, isFull = false) SiblingRerun slow
-	Intermediates.Uncheck("obj/output/A.exe", "obj/output/A.new.exe").Failed is ""
-	Intermediates.Uncheck("obj/output/Missing/strict.exe", "obj/output/missing.new.exe").Failed is ""
-	Directory.Create(Rooted) is not Error and Directory.Create(Rooted + "/Compiler") is not Error
-	File(Rooted + "/Compiler/A.strict").Write("has a Number") is not Error
-	Intermediates.Uncheck(Rooted + "/strict.exe", "obj/output/missing.new.exe").Failed.Length > 0
-	if Path(executable).FileName.RemoveExtension.text is not strict
-		return SiblingRerun.None
-	changed = Changes(executable)
-	if changed.Length is 0 and isFull is false
-		return SiblingRerun.None
-	checks = Checks(changed, isFull)
-	GateChecks(target, executable, isFull).UncheckChecks(checks)
-Checking(checks Texts) Text
-	Intermediates.Checking(("check A", "test B native")) is "Checking the new executable: check A, test B native"
-	"Checking the new executable: " + Text.Combine(checks, ", ")
 Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
 	Intermediates.Told(" \n") is ""
@@ -150,19 +131,17 @@ Told(output Text) Text
 		else if value.Split(": ").First is not in ("Test failed", "Test passed") and value.Trim.StartsWith("at ") is false
 			lines.Add(value)
 	", it ended with: " + Text.Combine(failed + lines.Slice((lines.Length - 6).Maximum(0), lines.Length.Minimum(6)), " | ")
-Checks(changed Texts, isFull = false) Texts
-	Intermediates.Checks(List(Text) + "Expressions/A.strict") is (List(Text) + "check Expressions/A.strict") + Guarded
-	Intermediates.Checks(List(Text) + "Expressions/A.strict", true) is Thorough + Guarded
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9"), true).Slice(6, 3).Last is "check Runtime"
-	thorough = isFull then Thorough else List(Text)
+Checks(changed Texts) Texts
+	Intermediates.Checks(List(Text) + "Runtime/A.strict") is Thorough + "check Runtime/A.strict" + Guarded
+	Intermediates.Checks(List(Text) + "Expressions/A.strict") is Thorough + Guarded
+	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(6, 3).Last is "check Runtime"
 	if changed.Length > maxFileChecks
-		return thorough + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
+		return Thorough + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
 	mutable checks = List(Text)
 	for changed
-		if isFull is false or value.Replace("\\", "/").IndexOf("Expressions/") < 0
+		if value.Replace("\\", "/").IndexOf("Expressions/") < 0
 			checks = checks + (check + value)
-	thorough + checks + Guarded
+	Thorough + checks + Guarded
 Commands(target Text, checks = Guarded) Texts
 	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
@@ -185,7 +164,7 @@ Changes(executable Text) Texts slow
 	folder = Path(executable).PathOnly.text
 	root = folder is "" then "." else folder
 	isRepo = File(executable).Exists and TypeSource.IsProject(root)
-	dirty = isRepo then SiblingIssues(root, List(Text)).DirtySources else List(Text)
+	dirty = isRepo then GitFolder(root).DirtySources else List(Text)
 	if dirty.Length > 0 or isRepo
 		return dirty
 	built = File(executable).Modified

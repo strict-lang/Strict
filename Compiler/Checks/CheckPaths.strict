@@ -1,7 +1,7 @@
 has logger
 constant Steps = 8
 constant Singles = 4
-constant toolSeconds = 120
+constant toolSeconds = CommandLimit.Scale(120)
 constant full = " full"
 constant server = "STRICT_SERVER"
 constant drawing = "Game/Drawing.strict"

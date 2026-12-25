@@ -1,5 +1,7 @@
 has name Text
 constant IsWindows = Process.OperatingSystem is "Windows"
+constant Shell = IsWindows then "cmd" else "sh"
+constant CommandBytes = 2e9
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant jobBytes = 1e9

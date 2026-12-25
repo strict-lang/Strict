@@ -92,8 +92,9 @@ File(path).Write(text.Replace("old", "new"))
 - Use strict stop only for the intended executable. Compare stages with STRICT_SERVER=0.
 - After Compiler, Bytecode or Expressions changes build and test stage 8. Reserve stage 0 for experiments. Never install a stage manually.
 - For a crashed or badly stalled self-build use Compiler/Bootstrap.cmd under install controls. Keep older compilers compatible with live runtime sources.
-- Before requesting install follow [the gate](Development.md#install). Require the 8 to 9 to 8 module match, stage 9 native package tests, all GateChecks programs and all SiblingGate repositories.
-- Use STRICT_GATE=1 only for sibling checks. Freeze Strict source edits during those checks.
+- Before requesting install follow [the gate](Development.md#install). Require the 8 to 9 to 8 module match, stage 9 native package tests, all GateChecks programs and a green Compiler/Neighbors.ps1.
+- No strict command ever builds, checks or reads a repository beside the current one. Only Compiler/Neighbors.ps1, started by hand, tries a candidate on them. Freeze Strict source edits meanwhile.
+- `strict build` after a pull stays fast: it builds, runs no test and no check program, and replaces strict.exe. CheckPulled guards it.
 - Require a clean tree and coordinator approval for `strict build full`. Report commit, first eight SHA-256 digits and time or refusal immediately.
 - Regenerate the seed at most daily after significant build-path work, only if bootstrap fails or a push needs it. Verify by bootstrapping.
 - Split out types instead of growing TypeInference, KnownTypes, ResolveCheck, FileCheck, TypeShape, Machine or Frame.

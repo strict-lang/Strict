@@ -10,8 +10,9 @@ if /i "%~1"=="check" set "CHECK=1"
 rem every finished step prints the time since the previous one, like 12.3s: Lowered the seed's MLIR, and the total at the end
 call :clock
 set "BEGUN=%CENTI%"
-if defined CHECK (echo Bootstrapping to verify Bootstrap.mlir builds the current sources.) else if exist ..\strict.exe (echo Bootstrapping from Bootstrap.mlir to rebuild strict.exe from the seed.) else (echo Bootstrapping from Bootstrap.mlir because no strict.exe is present yet.)
-echo The bootstrap first lowers the seed MLIR (10s), translates it to LLVM IR (7s), compiles it in parallel (8s) and uses the seed to build the new strict executable (2+ minutes). Then all tests and checks run and a GPU optimized build is made (5+ minutes).
+rem a strict.exe that does not even answer its version is not worth keeping, the new one takes its place
+if not defined CHECK if exist ..\strict.exe ..\strict.exe version >nul 2>&1 || (del ..\strict.broken.exe 2>nul & ren ..\strict.exe strict.broken.exe & echo strict.exe does not start, it is now strict.broken.exe)
+if defined CHECK (echo Checking that the seed Bootstrap.mlir builds the current sources, nothing is replaced.) else (echo Building strict.exe from the seed Bootstrap.mlir in three steps: the seed compiler, with it a first strict, with that one strict.exe. No tests run.)
 rem an old strict server would answer the new strict.exe
 if not defined CHECK if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 rem the install checks run strict by name, it is on the PATH (README)
@@ -185,79 +186,80 @@ rem quoted, and not inside (), so a PATH entry like Program Files (x86) does not
 set "PATH=%CLANG_DIR%;%MSYS_BIN%;%PATH%"
 
 :build
+rem all files of the seed go to obj: a check beside other builds writes and deletes nothing in the folders of the sources
+if not exist ..\obj mkdir ..\obj
+set "WORK=..\obj\Seed"
+if defined CHECK set "WORK=..\obj\SeedCheck"
 if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
-if defined CHECK if exist "%~dp0..\obj\NativeCompiler.seedcheck.exe" goto :check_cached
+if defined CHECK if exist "%~dp0..\obj\SeedCheckCompiler.exe" goto :check_cached
 call :clock
 set "MARK=%CENTI%"
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
-(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
+(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > %WORK%.mlir
 goto :lower
 :gnu_mlir
 rem MinGW ld.lld has no liblegacy_stdio_definitions.a; snprintf is already in libucrt. The MSVC path keeps the line.
 findstr /v /b /c:"  llvm.linker_options" NativeRuntimeWindows.mlir > "%TEMP%\strict-runtime-windows.mlir"
 if errorlevel 1 goto :strip_failed
 if not errorlevel 0 goto :strip_failed
-(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type "%TEMP%\strict-runtime-windows.mlir" & echo. & echo }) > NativeCompiler.mlir
+(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type "%TEMP%\strict-runtime-windows.mlir" & echo. & echo }) > %WORK%.mlir
 goto :lower
 :strip_failed
 echo Could not drop the MSVC linker options from the runtime.
 exit /b 1
 :lower
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
-"%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
+rem bytecode between the two tools is written and read 5 s faster than text
+"%MLIR_OPT%" %WORK%.mlir --verify-each=false %PASSES% --emit-bytecode -o %WORK%.mlirbc || exit /b 1
 call :done "Lowered the seed's MLIR"
-"%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
+"%MLIR_TRANSLATE%" --mlir-to-llvmir %WORK%.mlirbc -o %WORK%.ll || exit /b 1
 call :done "Translated to LLVM IR"
 rem one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side.
 rem The parts are text so the GNU wrapper can drop the MSVC library lines. -O1: the seed only builds strict.exe once
-del /q NativeCompiler.part* 2>nul
-"%LLVM_SPLIT%" -S -j 8 -o NativeCompiler.part NativeCompiler.ll || exit /b 1
+del /q %WORK%.part* 2>nul
+"%LLVM_SPLIT%" -S -j 8 -o %WORK%.part %WORK%.ll || exit /b 1
 for /l %%P in (0,1,7) do start "" /b cmd /c ""%~f0" :part %%P"
 :parts_wait
 ping -n 2 127.0.0.1 >nul
-for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.done goto :parts_wait
-for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok goto :part_failed
+for /l %%P in (0,1,7) do if not exist %WORK%.part%%P.done goto :parts_wait
+for /l %%P in (0,1,7) do if not exist %WORK%.part%%P.ok goto :part_failed
 rem without the manifest every Strict program carries (WindowsResource) Windows gives the seed its paths in the old code
 rem page, llvm-rc could not read an umlaut in them and the bootstrap ended with NotBuilt
->NativeCompiler.rc echo 1 24 { "<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'><application><windowsSettings><activeCodePage xmlns='http://schemas.microsoft.com/SMI/2019/WindowsSettings'>UTF-8</activeCodePage><longPathAware xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>true</longPathAware></windowsSettings></application></assembly>" }
-"%LLVM_RC%" /C 65001 /FO NativeCompiler.res NativeCompiler.rc || exit /b 1
-"%COMPILE_CLANG%" NativeCompiler.res NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c Shipped\native\Included.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
-del /q NativeCompiler.part* NativeCompiler.ll NativeCompiler.llvm.mlir NativeCompiler.mlir NativeCompiler.rc NativeCompiler.res
+>%WORK%.rc echo 1 24 { "<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'><application><windowsSettings><activeCodePage xmlns='http://schemas.microsoft.com/SMI/2019/WindowsSettings'>UTF-8</activeCodePage><longPathAware xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>true</longPathAware></windowsSettings></application></assembly>" }
+"%LLVM_RC%" /C 65001 /FO %WORK%.res %WORK%.rc || exit /b 1
+"%COMPILE_CLANG%" %WORK%.res %WORK%.part0.o %WORK%.part1.o %WORK%.part2.o %WORK%.part3.o %WORK%.part4.o %WORK%.part5.o %WORK%.part6.o %WORK%.part7.o ..\Networking\native\Socket.c Shipped\native\Included.c -I . -lws2_32 -o %WORK%Compiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+del /q %WORK%.*
 call :done "Compiled the seed compiler in 8 parts side by side"
 cd ..
 set "GPU=%STRICT_GPU%"
-rem an older compiler would keep the object of runtime files that have changed
-del /q Compiler\Shipped\native\*.o 2>nul
 set "STRICT_GPU=0"
-rem a strict.exe that is here stays until a new one passed the install checks: the seed builds a stage beside it.
-rem A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
-if not exist strict.exe set "STRICT_BOOTSTRAP=1"
+rem a strict.exe that is here stays until a new one starts and answers its version: the seed builds a stage beside it.
 if defined CHECK goto :check
+rem an older compiler would keep the object of runtime files that have changed. Never in a check: other builds link them
+del /q Compiler\Shipped\native\*.o 2>nul
 set "STRICT_STAGE=seed"
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
-Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || goto :failed
+obj\SeedCompiler.exe build Compiler/Strict.strict . windows || goto :failed
 set "STRICT_STAGE="
-del Compiler\NativeCompiler.exe
+del obj\SeedCompiler.exe
 rem a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
 if exist obj\strict.stageseed.exe move /y obj\strict.stageseed.exe strict.stageseed.exe >nul
 if not exist strict.stageseed.exe echo strict.stageseed.exe not found
 if not exist strict.stageseed.exe goto :failed
 set "STRICT_GPU=%GPU%"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
-rem every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
+rem every cache is cold after the seed, the build may take longer than the usual limit
 set "STRICT_DEADLINE=0"
 rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
 set "STRICT_SERVER=0"
-rem only strict build full replaces an existing strict.exe, a first bootstrap has none
-set "FULL=full"
-if defined STRICT_BOOTSTRAP set "FULL="
-.\strict.stageseed.exe build Compiler/Strict.strict %FULL% || goto :failed
+.\strict.stageseed.exe build Compiler/Strict.strict || goto :failed
 .\strict.stageseed.exe stop >nul 2>&1
 rem stop returns before the server has ended, Windows refuses to delete a running executable
 for /l %%N in (1,1,20) do if exist strict.stageseed.exe (del strict.stageseed.exe 2>nul & if exist strict.stageseed.exe ping -n 2 127.0.0.1 >nul)
 if exist strict.stageseed.exe echo strict.stageseed.exe is still running, delete it when it has ended
+if exist strict.new.exe echo The sources are not as pushed, so strict.exe stays. The new one is strict.new.exe, strict build full checks and installs it.
 if not exist strict.exe echo strict.exe not found
 if not exist strict.exe goto :failed
 call :took %BEGUN%
@@ -268,8 +270,6 @@ cd ..
 set "STRICT_GPU=0"
 goto :check_run
 :check
-if not exist obj mkdir obj
-move /y Compiler\NativeCompiler.exe obj\NativeCompiler.seedcheck.exe >nul
 :check_run
 robocopy . obj\output\SeedCheck *.strict *.mlir *.c *.cpp *.h *.flags *.metal *.js *.html *.cmd *.sh *.txt *.json *.csv *.xml /MIR /MAX:5000000 /XD .git .github .claude artifacts obj Release Tools /XF Bootstrap.mlir /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 goto :failed
@@ -279,20 +279,20 @@ set "STRICT_STAGE=seedcheck"
 set "STRICT_SERVER=0"
 pushd obj\output\SeedCheck
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
-"%~dp0..\obj\NativeCompiler.seedcheck.exe" build Compiler/Strict.strict . windows
+"%~dp0..\obj\SeedCheckCompiler.exe" build Compiler/Strict.strict . windows
 set "BUILT=%ERRORLEVEL%"
 if not exist obj\strict.stageseedcheck.exe set "BUILT=1"
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
 popd
 if not "%BUILT%"=="0" (
-    if exist obj\NativeCompiler.seedcheck.exe del obj\NativeCompiler.seedcheck.exe
+    if exist obj\SeedCheckCompiler.exe del obj\SeedCheckCompiler.exe
     goto :failed
 )
 call :took %BEGUN%
 echo Total: %SECONDS%s, the seed builds the current sources
 exit /b 0
 :failed
-if exist Compiler\NativeCompiler.exe del Compiler\NativeCompiler.exe
+if exist obj\SeedCompiler.exe del obj\SeedCompiler.exe
 call :took %BEGUN%
 echo Total: %SECONDS%s, the bootstrap failed
 exit /b 1
@@ -319,10 +319,10 @@ if %WHOLE% lss 10 set "SECONDS=0%SECONDS%"
 exit /b 0
 
 :part_failed
-for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok type NativeCompiler.part%%P.log
+for /l %%P in (0,1,7) do if not exist %WORK%.part%%P.ok type %WORK%.part%%P.log
 exit /b 1
 rem one part of step 3, started by the script itself with :part and the number
 :part
-"%COMPILE_CLANG%" -c -x ir NativeCompiler.part%2 -o NativeCompiler.part%2.o -O1 -march=native -Wno-override-module %TARGET_FLAGS% >NativeCompiler.part%2.log 2>&1 && echo ok>NativeCompiler.part%2.ok
-echo done>NativeCompiler.part%2.done
+"%COMPILE_CLANG%" -c -x ir %WORK%.part%2 -o %WORK%.part%2.o -O1 -march=native -Wno-override-module %TARGET_FLAGS% >%WORK%.part%2.log 2>&1 && echo ok>%WORK%.part%2.ok
+echo done>%WORK%.part%2.done
 exit /b 0

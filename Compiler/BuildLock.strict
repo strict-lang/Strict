@@ -1,6 +1,7 @@
 has logger
 has target Text
 has command = ""
+constant Busy = 75
 constant Again = BuildLock(logger, "obj/output/Again.strict", "build obj/output/Again.strict")
 Path Text
 	BuildLock(logger, "Examples/Sum.strict").Path is "./Examples/obj/Sum.strict.lock"

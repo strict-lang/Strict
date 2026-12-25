@@ -1,12 +1,15 @@
 has root Text
 constant FileName = "/obj/Strict.hold"
 constant gone = "gone"
+constant pushed = GitFolder("obj/output/PushedHold")
+constant trusted = GitFolder("obj/output/TrustedHold")
+constant isPushed = pushed.IsMarkedPushed
+constant isTrusted = trusted.IsMarkedPushed
 constant historyFile = "/.git/logs/HEAD"
 constant incoming = ("pull", "merge", "rebase", "reset", "checkout", "clone", "commit (merge)")
 constant pullFirst = "a b x <y> 50 +0100\tpull: Fast-forward\nb c x <y> 60 +0100\tcommit: z"
 constant pulled = Directory.Create("obj/output/Pulled/.git/logs") is not Error
 IsHeld Boolean slow
-	SelfBuild("obj/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
 	HoldCheck("obj/output/Missing").IsHeld is false
 	Directory.Create("obj/output/Held/obj") is not Error
 	File("obj/output/Held/obj/Strict.hold").Write("0 0\nstale") is not Error
@@ -36,6 +39,19 @@ IsPulled(since Number) Boolean slow
 		if IsIncoming(value, since)
 			return true
 	false
+IsAsPushed Boolean slow
+	HoldCheck("obj/output/Missing").IsAsPushed is false
+	isPushed and HoldCheck(pushed.folder).IsAsPushed
+	File(pushed.file).Write("Run\n\t2") is not Error
+	HoldCheck(pushed.folder).IsAsPushed is false
+	GitFolder(root).IsPushed(CodegenStamp(root).Inputs) and IsHeld is false
+IsTrusted(path Text) Boolean slow
+	HoldCheck("obj/output/Missing").IsTrusted("obj/output/Missing/Strict.strict") is false
+	isTrusted and HoldCheck(trusted.folder).IsTrusted(trusted.file)
+	File(trusted.folder + "/Notes.md").Write("own") is not Error
+	HoldCheck(trusted.folder).IsTrusted(trusted.file) is false
+	HoldCheck(trusted.folder).IsTrusted(trusted.folder + "/Strict.strict")
+	GitFolder.IsClean(path) or Path(path).FileName.text is "Strict.strict" and IsAsPushed
 IsIncoming(entry Text, since Number) Boolean
 	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tpull --ff origin: Fast-forward", 40)
 	HoldCheck(".").IsIncoming("a b x <y> 50 +0100\tpull --ff origin: Fast-forward", 50) is false

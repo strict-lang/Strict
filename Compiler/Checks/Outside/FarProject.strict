@@ -1,9 +1,13 @@
 has folder Text
+has tool Text
 constant start = ("has logger", "Run")
+constant ending = ".strict"
 constant logged = "\tlogger.Log(\"\" + "
 constant focal = "(Camera3D.Above.Focal * 1000).Floor"
 constant handle = "GameApplication.Closed.handle"
 constant starting = ("Start(app GameApplication) Number", "\tStart(GameApplication.Closed) is 250", "\tapp.handle + Camera3D.Above.far")
+constant viewing = "App/Viewing.strict"
+constant edited = "\tlogger.Log(\"\" + (Camera3D.Above.Focal * 100).Floor)"
 constant Own = (
 	(("Maths", "2", "0") + start) + (logged + "(Vector3(1, 2, 3).X + Degrees(0).Cos))"),
 	(("Parsing", "2", "0") + start) + (logged + "Json(\"[1, 2]\").Values.Length)")
@@ -22,5 +26,26 @@ Write(program Texts) slow
 	File(folder + "/Lib/Doubled.strict").Write(("has number", "Twice Number", "\tDoubled(4).Twice is 8", "\tnumber * 2"))
 	File(Source(program.First)).Write(program.Slice(3, program.Length - 3))
 Source(name Text) Text
-	FarProject("C:/Outside").Source("Viewing") is "C:/Outside/App/Viewing.strict"
-	folder + "/App/" + name + ".strict"
+	FarProject("C:/Outside", "").Source("Viewing") is "C:/Outside/App/Viewing.strict"
+	folder + "/App/" + name + ending
+Try(programs List(Texts)) Text slow
+	mutable problem = ""
+	for programs
+		Write(value)
+		Directory.Change(folder)
+		file = "App/" + value.First + ending
+		code = value(2) to Number
+		if problem is ""
+			problem = Ask("run " + file, code, value(1)) + Ask(file, code, value(1))
+	problem
+Serve Text slow
+	Directory.Change(folder)
+	tested = Ask("test App/Starter.strict unit", 0, "All tests passed")
+	Process.ChangeVariable("STRICT_SERVER", "")
+	first = Ask(viewing, 0, Far.First(1))
+	File(Source(Far.First.First)).Write(Far.First.Slice(3, 2) + edited)
+	answered = tested + first + Ask(viewing, 0, "241")
+	ignore(Process.RunTool(tool, "stop"))
+	answered
+Ask(command Text, code Number, part Text) Text slow
+	CheckPaths.Expect(tool, command, code, part)

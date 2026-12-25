@@ -39,8 +39,7 @@ Run(arguments Texts) Number
 		return 0
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
 	unserved = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
-	forwarded = target.IsSeedNeeded(arguments) then 1 else unserved
-	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
+	code = unserved is Forwarding.Ended then 1 else unserved is Error then Log(passed).code else unserved
 	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is coordinatorText

@@ -84,4 +84,4 @@ Write(step Texts) slow
 Call(command Text) slow
 	Sample.Call("status") is not Error
 	for repositories
-		ignore(Process.RunTool(git, "-C \"" + folder + value + "\" -c user.name=a -c user.email=a@b " + command))
+		ignore(Process.RunTool(git, "-C \"" + folder + value + GitFolder.Own + "-c user.name=a -c user.email=a@b " + command))

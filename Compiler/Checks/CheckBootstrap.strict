@@ -11,7 +11,7 @@ constant badCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f6
 constant badCalls = List(Text) + badCall
 constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
 constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
-constant seedSeconds = 600
+constant seedSeconds = CommandLimit.Scale(600)
 constant seedCheck = "/c Compiler\\Bootstrap.cmd check"
 constant seedInputs = (
 	"Compiler/Bootstrap.cmd",
@@ -21,12 +21,14 @@ constant seedInputs = (
 	"Compiler/WindowsClang.c",
 	"Networking/native/Socket.c"
 )
-constant cachedSeed = "obj/NativeCompiler.seedcheck.exe"
+constant cachedSeed = "obj/SeedCheckCompiler.exe"
 constant seedCopy = "obj/output/SeedCheck"
 constant copyGit = seedCopy + "/.git"
 constant sum = "Examples/Sum.exe"
-constant cachedStamp = "obj/NativeCompiler.seedcheck.stamp"
+constant cachedStamp = "obj/SeedCheckCompiler.stamp"
 constant validCmd = "set \"STRICT_STAGE=seed\"\n.\\strict.stageseed.exe build Compiler/Strict.strict"
+constant deleting = "del /q Compiler\\Shipped\\native\\*.o"
+constant checking = "if defined CHECK goto :check\n"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
@@ -71,7 +73,18 @@ Scripts(windows Text, unix Text) Text
 	isCmdStaged = "\nset \"STRICT_STAGE=seed\"\n" is in "\n" + windows
 	isCmdBuilt = "strict.stageseed.exe build Compiler/Strict.strict" is in windows
 	isShStaged = "\nSTRICT_STAGE=seed " is in "\n" + unix and "./$seeded build Compiler/Strict.strict" is in unix
-	isCmdStaged and isCmdBuilt and isShStaged then "" else "BootstrapScript: seed stage must stay isolated from strict"
+	isStaged = isCmdStaged and isCmdBuilt and isShStaged
+	isStaged then Short(windows, unix) else "BootstrapScript: seed stage must stay isolated from strict"
+Short(windows Text, unix Text) Text
+	CheckBootstrap.Short(checking + deleting, "") is "" and CheckBootstrap.Short(validCmd, validSh) is ""
+	CheckBootstrap.Short(deleting + "\n" + checking, "").StartsWith("BootstrapDeletes:")
+	CheckBootstrap.Short(validCmd + " %FULL%", validSh).StartsWith("BootstrapGate:")
+	CheckBootstrap.Short(validCmd, validSh + " $full").StartsWith("BootstrapGate:")
+	for (" %FULL%", " $full", " full")
+		if Command.Entry + value is in windows + unix
+			return "BootstrapGate: a build from the seed runs no gate, only strict build full does"
+	isDeleting = windows.IndexOf(deleting) >= 0 and windows.IndexOf(deleting) < windows.IndexOf(checking)
+	isDeleting then "BootstrapDeletes: a check beside other builds must not delete objects they link" else ""
 RuntimeArities(lines Texts) Dictionary(Text, Number)
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_process_runtools") is 5
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_parallel_worth") is 2

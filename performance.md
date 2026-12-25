@@ -7,7 +7,7 @@
 - After one file edit measure ResolveCheck for dependents and shared link writes after the answer. Compare served and direct time and memory separately.
 - For an incremental Compiler native test measure serial inlining, global passes and repeated link-cache reads. Compare one changed chunk with the same edit.
 - For a clean Compiler native test prove every register is written before reading it before removing zero stores. Compare cold frontend, lowering and clang time separately.
-- Profile a full install with a sibling rerun. Measure peak RAM and wall time in SiblingRerun.Width, sibling validation and linking, Compiler native tests, Layered, CheckPaths, CheckStale, CheckTurns and CheckReplace. Keep 20 GB free.
+- Profile a full install. Measure peak RAM and wall time in GateChecks.Width, Compiler native tests, Layered, CheckPaths, CheckStale, CheckTurns and CheckReplace. Keep 20 GB free.
 - Measure warm Solver Checks/Checking.strict requests. Try reusing SourceFiles.Of on unstored failing files. Count CodeTree.Folders traversals and time NamedFiles.IsPassed.
 - Test moving dead local lists in Frame.Build instead of strict_list_copy. Compare record updates and CaptureTheFlag speed. Keep slots inside Frame.
 - Measure reads of small numeric lists on the web with local buffer reuse enabled.

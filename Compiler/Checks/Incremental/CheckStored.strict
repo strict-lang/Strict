@@ -2,7 +2,7 @@ has logger
 constant serverVar = "STRICT_SERVER"
 constant slotVar = "STRICT_SLOT"
 constant freshVar = "STRICT_FRESH"
-constant toolSeconds = 120
+constant toolSeconds = CommandLimit.Scale(120)
 constant kept = "/emitted"
 constant emitted = "./obj/Main.emitted"
 constant stepText = " step "

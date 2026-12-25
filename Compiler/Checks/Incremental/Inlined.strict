@@ -89,7 +89,7 @@ constant Lost = (
 	("8", "Dep.strict", dep, Commit, "")
 )
 Save(folder Text, first Text) slow
-	asked = "-C \"" + folder + "\" -c user.name=check -c user.email=check@localhost -c core.autocrlf=false "
+	asked = "-C \"" + folder + GitFolder.Own + "-c user.name=check -c user.email=check@localhost -c core.autocrlf=false "
 	if first is not ""
 		File(folder + "/.gitignore").Write("obj/\n*.exe\n*.pdb\n")
 		ignore(Process.RunTool(git, asked + first + " -q"))
