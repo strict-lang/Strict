@@ -70,7 +70,7 @@ Message Text
 IsCurrent Boolean
 	if Intermediates.Stage(Process.Variable(strictStage)) is not "" or IsEnabled is false
 		return false
-	if File(CacheFile).Exists is false or File(Output).Exists is false
+	if WholeFile(CacheFile).IsFresh is false or File(Output).Exists is false
 		return false
 	lines = File(CacheFile).ReadLines
 	lines.Length > 1 and lines.Length % 2 is 1 and lines.First is Key and Matches(lines.Slice(1, lines.Length - 1))
