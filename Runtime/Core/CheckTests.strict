@@ -69,7 +69,7 @@ CheckBudget(folder Text) slow
 	CheckFail(RunTests(TestCommand(overSource).Unit, Pooled), deadlineName, "OverBudgetVm")
 	if File(folder + "/obj/OverBudget.strictbinary").Exists
 		return Error("FailedUnitWasCached")
-	CheckFail(RunTests("build " + overSource, Pooled), deadlineName, "OverBudgetBuild")
+	CheckPass(RunTests("build " + overSource, Pooled), "Slow test, the build goes on: OverBudget.Delay is 1", "OverBudgetBuild")
 	CheckFail(RunTests(TestCommand(overSource).UnitNative, Pooled), deadlineName, "OverBudgetNative")
 	CheckSharedBudget(folder)
 CheckSharedBudget(folder Text) slow

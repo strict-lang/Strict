@@ -81,7 +81,7 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 30 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 31 run): a b"
 	for results
 		program = Programs(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, commandSeconds).exitCode is not 0
@@ -97,7 +97,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 30 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	Missing.Commands.Length is 31 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
 	for Programs
 		Command(value)
 Cores(executed Number, processors Text) Number
@@ -109,7 +109,7 @@ Command(program Text) Text
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
 	"/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 30 run): a b"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 31 run): a b"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
