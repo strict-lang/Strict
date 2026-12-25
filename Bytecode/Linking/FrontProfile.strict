@@ -49,7 +49,7 @@ Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(
 	quick = isRepeated and seeded.Length > 1 then (
 		(signatures - linker.Known).Length is 0 and IsRepeated(entry, types.First) then LinkRound(
 			linker, seeded, signatures
-		) else (edited.Length > 0 then BodyReuse.Empty else BodyReuse(linker, seeded, signatures, types.First, edited).Linked)
+		) else BodyReuse(linker, seeded, signatures, types.First, edited).Linked
 	) else BodyReuse.Empty
 	signed = seeded.Length > 1 then signatures else List(Text)
 	linked = quick.entries.Length > 0 then quick else linker.Link(seeded, signed)
