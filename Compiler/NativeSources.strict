@@ -1,4 +1,5 @@
 has folders Texts
+has prebuilt = List(Text)
 constant Adding = NativeSources(List(Text) + "Examples/NativeAdd/native")
 constant paralleled = NativeSources(("Examples/NativeAdd/native", "NeuralNetworks/native"))
 constant Fresh = "obj/output/Fresh.1.exe"
@@ -49,11 +50,12 @@ Arguments(platform Number, root Text) Text
 Objects(platform Number, root Text, cpu = "native", target = "") Text
 	Adding.Objects(Platform.Current, ".").StartsWith(quote + NativeLibrary.AdderObject + "\"")
 	NativeSources(List(Text)).Objects(Platform.Current, ".") is ""
+	NativeSources(List(Text) + "Missing/native", List(Text) + "a.o").Objects(Platform.Current, ".") is " \"a.o\""
 	Adding.Objects(Platform.Current, ".", "x86-64-v2").IndexOf("Adder.x86-64-v2.") > 0
 	if folders.Length is 0
 		return ""
 	mutable arguments = ""
-	for Build(platform, root, cpu, target)
+	for prebuilt.Length > 0 then prebuilt else Build(platform, root, cpu, target)
 		if value.StartsWith("clang failed")
 			return value
 		arguments = arguments + quote + value + "\""
@@ -63,6 +65,9 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 	Adding.Build(Platform.Current, ".", "x64", MacOSBuild.X64Target).Length is 1
 	paralleled.Build(Platform.Current, ".", "native").Length > 1
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText.StartsWith("\n")
+	NativeSources(List(Text) + "Missing/native", List(Text) + "a.o").Build(Platform.Current, ".", "native") is ("a.o")
+	if prebuilt.Length > 0
+		return prebuilt
 	library = NativeLibrary(value, cpu = cpu)
 	sysrootFlag = LinuxBuild.CompileSysroot(platform, sysroot)
 	cpuFlag = target is not "" then target else (cpu is "native" then "" else " -march=" + cpu)

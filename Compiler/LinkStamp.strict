@@ -61,7 +61,9 @@ IsLinked(executable Text, inputs Texts) Boolean slow
 	Released.IsLinked(addedExe, List(Text))
 	Released.IsLinked("obj/output/Missing.exe", List(Text)) is false
 	sources = NativeSources(tools.natives)
-	objects = tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
+	objects = tools.builtNatives.Length > 0 then tools.builtNatives else (
+		tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
+	)
 	for objects
 		if value.StartsWith("clang failed")
 			return false

@@ -184,12 +184,18 @@ Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
 		return tools.Installing(missing)
+	targetCpu = isReleased then "x86-64-v3" else "native"
+	hostTarget = MacOSBuild.HostTarget(tools.platform, tools.isWeb, tools.target)
+	natives = isAndroid or isIOS or tools.isWeb or tools.natives.Length is 0 then tools.builtNatives else NativeSources(
+		tools.natives, tools.builtNatives
+	).Build(tools.platform, tools.root, targetCpu, hostTarget)
 	tuned = Toolchain(
 		tools,
-		cpu = isReleased then "x86-64-v3" else "native",
+		cpu = targetCpu,
 		isReleased = isReleased,
 		isEdited = isEdited,
-		isFull = isFull
+		isFull = isFull,
+		builtNatives = natives
 	)
 	if IsUnchanged(base, mlir, tuned)
 		return builtText + tuned.Executable(base) + ", unchanged"
