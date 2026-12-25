@@ -1,11 +1,25 @@
 has bytes Numbers
 constant Repeated = (1, 2, 3, 1, 2, 3, 1, 2, 3, 4)
-constant repeatedCodes = (3, 3, 140, 8, 76, 8, 204, 8, 16, 7, 0, 0, 8, 5, 0, 0, 44, 8, 0, 7)
+constant packedRepeated = (99, 100, 98, 134, 32, 22, 0)
 constant zlibHeader = 120
 constant storedBlockLimit = 65535
 constant WindowSize = 32768
+constant windowMask = 32767
 constant longestMatch = 258
+constant minMatch = 3
 constant headCount = 32768
+constant tableSize = 65536
+constant chainLimit = 12
+constant hashHigh = 1049
+constant hashMid = 257
+constant wordBitsScale = 262144
+constant spanScale = 65536
+constant fiveBits = 5
+constant sevenBits = 7
+constant byteBits = 8
+constant nineBits = 9
+constant bitMask3 = 7
+constant maxLengthCode = 28
 Stored Numbers
 	Deflate((1, 2, 3)).Stored is (120, 1, 1, 3, 0, 252, 255, 1, 2, 3, 0, 13, 0, 7)
 	Inflate(Inflate.Part(Deflate((104, 105)).Stored, 2, 7)).Inflated is (104, 105)
@@ -19,110 +33,140 @@ Block(number Number) Numbers
 	start = number * storedBlockLimit
 	size = (bytes.Length - start).Clamp(0, storedBlockLimit)
 	complement = storedBlockLimit - size
-	header = (Final(start + size), size % Byte.Values, (size / Byte.Values).Floor, complement % Byte.Values)
+	isFinal = start + size >= bytes.Length then 1 else 0
+	header = (isFinal, size % Byte.Values, (size / Byte.Values).Floor, complement % Byte.Values)
 	header + (complement / Byte.Values).Floor + Inflate.Part(bytes, start, size)
-Final(end Number) Number
-	Deflate((1, 2, 3)).Final(2) is 0 and Deflate((1, 2, 3)).Final(3) is 1
-	end >= bytes.Length then 1 else 0
 Adler Numbers
 	Deflate((1, 2, 3)).Adler is (0, 13, 0, 7)
-	constant AdlerModulus = 65521
+	constant adlerModulus = 65521
 	mutable low = 1
 	mutable high = 0
 	for bytes
-		low = (low + value) % AdlerModulus
-		high = (high + low) % AdlerModulus
+		low = (low + value) % adlerModulus
+		high = (high + low) % adlerModulus
 	((high / Byte.Values).Floor, high % Byte.Values, (low / Byte.Values).Floor, low % Byte.Values)
 Zlib Numbers slow
-	Inflate(Inflate.Part(Deflate(Repeated).Zlib, 2, Deflate(Repeated).Zlib.Length - 2)).Inflated is Repeated
-	Inflate(Inflate.Part(Deflate(List(Number)).Zlib, 2, 4)).Inflated.Length is 0
+	Inflate(Inflate.Part(Deflate(Repeated).Zlib, 2, Deflate(Repeated).Zlib.Length - 6)).Inflated is Repeated
+	Inflate(Inflate.Part(Deflate(List(Number)).Zlib, 2, 2)).Inflated.Length is 0
 	Inflate.Part(Deflate(Repeated).Zlib, 0, 2) is (120, 1)
-	(List(Number) + zlibHeader + 1) + Pack(Codes) + Adler
-Codes Numbers
-	Deflate(Repeated).Codes is repeatedCodes
-	Deflate((1, 2, 3, 1, 2, 3)).Codes is (3, 3, 140, 8, 76, 8, 204, 8, 64, 7, 0, 0, 8, 5, 0, 0, 0, 7)
-	mutable codes = List(Mutable(Number)) + 3 + 3
-	mutable heads = Heads
-	mutable position = 0
-	for as long as position < bytes.Length
-		candidate = heads(Key(position)) - 1
-		heads(Key(position)) = position + 1
-		length = Match(candidate, position)
-		codes = codes + Symbols(length, position, candidate)
-		position = position + (length >= 3 then length else 1)
-	codes + 0 + 7
-Match(candidate Number, position Number) Number
+	(List(Number) + zlibHeader + 1) + PackWords(EncodedWords) + Adler
+EncodedWords Numbers
+	Deflate(Repeated).PackWords(Deflate(Repeated).EncodedWords) is packedRepeated
+	Inflate(packedRepeated).Inflated is Repeated
+	mutable words = List(Mutable(Number)) + (3 * wordBitsScale + 3)
+	mutable table = Zeroes(tableSize)
+	mutable pos = 0
+	for as long as pos < bytes.Length
+		best = pos + 2 >= bytes.Length then 0 else SearchChain(table, pos, table(Key(pos)) - 1)
+		table(headCount + (pos and windowMask)) = table(Key(pos))
+		table(Key(pos)) = pos + 1
+		words = AppendToken(words, (best / spanScale).Floor, pos, best % spanScale)
+		pos = pos + (best >= minMatch * spanScale then (best / spanScale).Floor else 1)
+	words + (sevenBits * wordBitsScale)
+AppendToken(words List(Mutable(Number)), bestLen Number, pos Number, distance Number) List(Mutable(Number))
+	Deflate(Repeated).AppendToken(List(Mutable(Number)), 0, 0, 0).First is 8 * wordBitsScale + 140
+	Deflate(List(Number) + 144).AppendToken(List(Mutable(Number)), 0, 0, 0).First is 9 * wordBitsScale + 19
+	Deflate(Repeated).AppendToken(List(Mutable(Number)), 3, 3, 3).Length is 2
+	constant eightBitOffset = 48
+	constant nineBitOffset = 256
+	mutable out = words
+	if bestLen < minMatch
+		byte = bytes(pos)
+		bits = byte < Inflate.NineBitLiterals then byteBits else nineBits
+		raw = (byte < Inflate.NineBitLiterals then eightBitOffset else nineBitOffset) + byte
+		out.Add(bits * wordBitsScale + Reverse(raw, bits))
+		return out
+	out.Add(LengthWord(bestLen))
+	out.Add(DistanceWord(distance))
+	out
+SearchChain(table Numbers, position Number, firstCandidate Number) Number
+	Deflate(Repeated).SearchChain(Deflate(Repeated).Zeroes(tableSize), 3, 0) is 6 * spanScale + 3
+	mutable candidate = firstCandidate
+	mutable best = 2 * spanScale
+	for chainLimit
+		bestLen = (best / spanScale).Floor
+		if candidate < 0 or position - candidate > WindowSize or bestLen >= longestMatch
+			return best >= minMatch * spanScale then best else 0
+		len = Match(candidate, position, bestLen)
+		best = len > bestLen then len * spanScale + position - candidate else best
+		candidate = table(headCount + (candidate and windowMask)) - 1
+	best >= minMatch * spanScale then best else 0
+Match(candidate Number, position Number, currentBest = 0) Number
 	Deflate(Repeated).Match(0, 3) is 6
 	Deflate(Repeated).Match(-1, 3) is 0 and Deflate(Repeated).Match(-1, 9) is 0
 	Deflate((1, 2, 1, 2)).Match(0, 2) is 2
-	Deflate(Deflate(Repeated).Heads + 0 + 0).Match(0, 32769) is 0
-	Deflate(Deflate(Repeated).Heads + Repeated).Match(16385, 16386) is 258
+	Deflate(Deflate(Repeated).Zeroes(headCount) + 0 + 0).Match(0, 32769) is 0
 	if candidate < 0 or position - candidate > WindowSize
 		return 0
 	most = (bytes.Length - position).Clamp(0, longestMatch)
+	hasGuard = currentBest >= minMatch and currentBest < most
+	if hasGuard and bytes(candidate + currentBest) is not bytes(position + currentBest)
+		return 0
 	for most
 		if bytes(candidate + index) is not bytes(position + index)
 			return index
 	most
-Symbols(length Number, position Number, candidate Number) Numbers
-	Deflate(Repeated).Symbols(0, 0, -1) is (140, 8)
-	Deflate(Repeated).Symbols(3, 3, 0).Length is 8 and Deflate(Repeated).Symbols(3, 6, 3) is (64, 7, 0, 0, 8, 5, 0, 0)
-	length >= 3 then LengthCodes(length) + DistanceCodes(position - candidate) else Literal(bytes(position))
-Literal(byte Number) Numbers
-	Deflate(Repeated).Literal(1) is (140, 8)
-	Deflate(Repeated).Literal(144) is (19, 9)
-	constant EightBitOffset = 48
-	constant NineBitOffset = 256
-	byte < Inflate.NineBitLiterals then (Reverse(EightBitOffset + byte, 8), 8) else (Reverse(NineBitOffset + byte, 9), 9)
-LengthCodes(length Number) Numbers
-	Deflate(Repeated).LengthCodes(3) is (64, 7, 0, 0)
-	Deflate(Repeated).LengthCodes(258) is (163, 8, 0, 0)
-	Deflate(Repeated).LengthCodes(12) is (72, 7, 1, 1)
-	constant SevenBitLengths = 23
-	constant EightBitLengthOffset = 169
-	code = Bucket(Inflate.LengthBases, length)
-	huffman = code < SevenBitLengths then (Reverse(code + 1, 7), 7) else (Reverse(code + EightBitLengthOffset, 8), 8)
-	huffman + (length - Inflate.LengthBases(code), Inflate.LengthBits(code))
-DistanceCodes(distance Number) Numbers
-	Deflate(Repeated).DistanceCodes(3) is (8, 5, 0, 0)
-	code = Bucket(Inflate.DistanceBases, distance)
-	(Reverse(code, 5), 5, distance - Inflate.DistanceBases(code), Inflate.DistanceBits(code))
-Bucket(bases Numbers, number Number) Number
-	Deflate(Repeated).Bucket(Inflate.LengthBases, 10) is 7
-	Deflate(Repeated).Bucket(Inflate.LengthBases, 258) is 28
-	for bases
-		if index + 1 is bases.Length
-			return index
-		if bases(index + 1) > number
-			return index
-	0
+LengthWord(length Number) Number
+	Deflate.LengthWord(3) is 7 * wordBitsScale + 64 and Deflate.LengthWord(12) is 8 * wordBitsScale + 200
+	Deflate.LengthWord(258) is 8 * wordBitsScale + 163
+	constant sevenBitLengths = 23
+	constant eightBitLengthOffset = 169
+	code = length is longestMatch then maxLengthCode else Bucket(length - minMatch, byteBits, 2)
+	baseBits = code < sevenBitLengths then sevenBits else byteBits
+	raw = Reverse(code + (code < sevenBitLengths then 1 else eightBitLengthOffset), baseBits)
+	extra = (length - Inflate.LengthBases(code)) * Shift(baseBits)
+	(baseBits + Inflate.LengthBits(code)) * wordBitsScale + raw + extra
+DistanceWord(distance Number) Number
+	Deflate.DistanceWord(3) is 5 * wordBitsScale + 8
+	code = Bucket(distance - 1, 4, 1)
+	extra = (distance - Inflate.DistanceBases(code)) * Shift(fiveBits)
+	(fiveBits + Inflate.DistanceBits(code)) * wordBitsScale + Reverse(code, fiveBits) + extra
+Bucket(span Number, directLimit Number, shiftOffset Number) Number
+	Deflate.Bucket(0, byteBits, 2) is 0 and Deflate.Bucket(9, byteBits, 2) is 8 and Deflate.Bucket(224, byteBits, 2) is 27
+	Deflate.Bucket(0, 4, 1) is 0 and Deflate.Bucket(4, 4, 1) is 4 and Deflate.Bucket(32767, 4, 1) is 29
+	if span < directLimit
+		return span
+	extra = HighBit(span) - shiftOffset
+	extra * (directLimit / 2).Floor + (span / Shift(extra)).Floor
+HighBit(number Number) Number
+	Deflate.HighBit(4) is 2 and Deflate.HighBit(8) is 3 and Deflate.HighBit(256) is 8 and Deflate.HighBit(32767) is 14
+	mutable rest = number >= Byte.Values then (number / Byte.Values).Floor else number
+	mutable bit = number >= Byte.Values then byteBits else 0
+	for sevenBits
+		if rest >= 2
+			rest = (rest / 2).Floor
+			bit = bit + 1
+	bit
 Reverse(code Number, length Number) Number
-	Deflate(Repeated).Reverse(1, 7) is 64
-	Deflate(Repeated).Reverse(6, 3) is 3
+	Deflate.Reverse(1, 7) is 64 and Deflate.Reverse(6, 3) is 3
 	mutable result = 0
+	mutable rest = code
 	for length
-		result = result * 2 + (code / 2 ^ index).Floor % 2
+		result = result * 2 + (rest and 1)
+		rest = (rest / 2).Floor
 	result
-Pack(codes Numbers) Numbers
-	Deflate(Repeated).Pack((3, 3, 0, 7)) is (3, 0) and Deflate(Repeated).Pack((5, 3, 100, 7, 1, 6)) is (37, 7)
+PackWords(words Numbers) Numbers
+	Deflate(Repeated).PackWords((3 * wordBitsScale + 3, 7 * wordBitsScale)) is (3, 0)
 	mutable packed = List(Mutable(Number))
-	mutable accumulator = 0
-	mutable count = 0
-	for (codes.Length / 2).Floor
-		accumulator = accumulator + codes(index * 2) * 2 ^ (count % 8)
-		count = count % 8 + codes(index * 2 + 1)
-		for (count / 8).Floor
-			packed.Add(accumulator % Byte.Values)
-			accumulator = (accumulator / Byte.Values).Floor
-	count % 8 > 0 then packed + accumulator else packed
-Heads Numbers slow
-	Deflate(Repeated).Heads.Length is 32768
-	for headCount
+	mutable state = 0
+	for words
+		mutable acc = (state / byteBits).Floor + (value % wordBitsScale) * Shift(state and bitMask3)
+		total = (state and bitMask3) + (value / wordBitsScale).Floor
+		for (total / byteBits).Floor
+			packed.Add(acc and Byte.Max)
+			acc = (acc / Byte.Values).Floor
+		state = acc * byteBits + (total and bitMask3)
+	(state and bitMask3) > 0 then packed + (state / byteBits).Floor else packed
+Zeroes(size Number) List(Mutable(Number)) slow
+	Deflate(Repeated).Zeroes(4) is (0, 0, 0, 0)
+	for size
 		0
 Key(position Number) Number
-	Deflate(Repeated).Key(0) is 515
+	Deflate(Repeated).Key(0) is not Deflate((99, 2, 3, 1)).Key(0)
 	Deflate(Repeated).Key(8) is 0
-	Deflate(Repeated).Key(1) is 769
 	if position + 2 >= bytes.Length
 		return 0
-	((bytes(position) * Byte.Values + bytes(position + 1)) * Byte.Values + bytes(position + 2)) % headCount
+	bytes(position) * hashHigh + bytes(position + 1) * hashMid + bytes(position + 2) and windowMask
+Shift(bits Number) Number
+	Deflate.Shift(0) is 1 and Deflate.Shift(7) is 128 and Deflate.Shift(13) is 8192
+	bits < byteBits then Inflate.Powers(bits) else Byte.Values * Inflate.Powers(bits - byteBits)
