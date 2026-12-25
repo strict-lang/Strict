@@ -91,9 +91,10 @@ IsArgumentFree(typeName Text, mentioned Texts) Boolean
 	Sample.IsArgumentFree("Strict/A/Keeper", List(Text) + "Choice")
 	Sample.IsArgumentFree("Strict/List(Text)", List(Text) + "Choice")
 	Sample.IsArgumentFree("Strict/List(Choice)", List(Text) + "Choice") is false
-	arguments = typeName.IndexOf("(") < 0 then "" else typeName.Substring(typeName.IndexOf("("))
-	for mentioned
-		if arguments.IndexOf(value) >= 0
+	Sample.IsArgumentFree("Strict/List(ReChoice)", List(Text) + "Choice")
+	arguments = typeName.Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",")
+	for Range(1, arguments.Length)
+		if TypeEntry.ShortName(arguments(value)) is in mentioned
 			return false
 	true
 Mention(entry TypeEntry) Texts
