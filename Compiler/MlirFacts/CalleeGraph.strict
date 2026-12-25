@@ -17,6 +17,9 @@ constant Itemed = EmitFunction(
 		)
 	)
 )
+constant coding = "Code"
+constant Quoting = TypeEntry(TypeName.Text, List(MemberEntry), List(MethodEntry) + MethodEntry(Texting, Name = coding))
+constant Priced = EmitFunction(List(TypeEntry) + Quoting, Quoting, Codes.Pricing.method)
 constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
 constant ZeroedList = List(InstructionEntry) + Itemed.method.instructions.First
 constant Shifted = InstructionEntry(ZeroedList.First.kind, ZeroedList.First.texts, ZeroedList.First.payload, 9, ZeroedList.First.Target)
@@ -33,7 +36,7 @@ Call(function EmitFunction, position Number) List(EmitFunction)
 		return TextConversions(function, position).Conversions
 	decoder = PayloadDecoder(entry)
 	if Helpers(function, position).NativeHelper(entry, decoder) is not "" or IsBodiless(function, position)
-		return List(EmitFunction)
+		return CollectCoding(function, position)
 	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	traits = Traits(types, function.typeIndex)
 	owner = traits.Owner(type, decoder.Callee(type))
@@ -41,6 +44,17 @@ Call(function EmitFunction, position Number) List(EmitFunction)
 	called = EmitFunction(types, owner, callee, typeIndex = function.typeIndex)
 	none = List(EmitFunction)
 	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
+CollectCoding(function EmitFunction, position Number) List(EmitFunction)
+	CalleeGraph(Priced.types).Call(Priced, 1).First.Symbol is "Text_Code_0"
+	CalleeGraph(Priced.types).CollectCoding(Codes.Pricing, 1).Length is 0
+	CalleeGraph(Itemed.types).CollectCoding(Itemed, 1).Length is 0
+	if Helpers(function, position).IsPairCode(function.method.instructions(position)) is false
+		return List(EmitFunction)
+	type = function.TypeOf(TypeName.Text)
+	method = type.Callee(coding, 0, TypeName.Text, List(Text))
+	if method.instructions.Length is 0
+		return List(EmitFunction)
+	List(EmitFunction) + EmitFunction(function.types, type, method, typeIndex = function.typeIndex)
 Bodies(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(Itemed.types).Bodies(Itemed, 2).Length is 1 and CalleeGraph(Itemed.types).Bodies(Itemed, 0).Length is 0
 	CalleeGraph(Carried.Dispatching.types).Bodies(Carried.Dispatching, 5).Length is 2

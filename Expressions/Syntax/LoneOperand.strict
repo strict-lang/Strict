@@ -16,6 +16,16 @@ Ask(operand Node, type Text) Text
 	isAsked = names.Length > 1 and TypeName.Error is not in names
 	advice = " is a " + type + ", ask " + operand + " is " + names.First + " first"
 	isAsked then "OperatorNeedsOneType: " + operand + advice else ""
+Lack(node Node, listed Text) Text
+	LoneOperand.Lack(Read("sizes ^ 2"), "Numbers") is "MethodNotFound: Numbers.^"
+	LoneOperand.Lack(Read("(-2) ^ 2"), "Numbers").EndsWith(".^, (-2) is a list with one element, name the number")
+	LoneOperand.Lack(Read("sizes * 2"), "Numbers") is "" and LoneOperand.Lack(Read("2 % 2"), "") is ""
+	if listed is "" or node.text is not in ("%", "^")
+		return ""
+	first = node.children(0)
+	isLone = first.Kind is NodeKind.List and first.children.Length is 1
+	advice = isLone then ", " + first + " is a list with one element, name the number" else ""
+	"MethodNotFound: " + listed + "." + node.text + advice
 Read(code Text) Node
 	LoneOperand.Read("either").text is "either"
 	Parser(Tokenizer(code).Tokens).Parse

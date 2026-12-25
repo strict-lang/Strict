@@ -27,6 +27,7 @@ constant askingFile = "./obj/ScriptTypes/Asking.strict"
 constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Error(\"Matched\")")
 constant ownRegex = ("has number", "Twice Number", "\tRegex(2).Twice is 4", "\tnumber * 2")
 constant askingOwn = ("Run", "\tif Regex(3).Twice is not 6", "\t\treturn Error(\"WrongRegex\")")
+constant Umlauts = ("Run Text", "\t\"" + Character(228) + "\"")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant owning = ("has words Texts", "has numbers", "constant Pair = Owners((\"a\", \"b\"), (6, 2))", "Run Number", "\tPair.Summed(1)", "Summed(more Number) Number", "\tnumbers(0) + more")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
@@ -209,9 +210,14 @@ Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) Scr
 IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false
 	Sample.IsValidated(Emptied, Sample.MergedInference(Emptied), Logger, "obj/ScriptTypesVal/Scratch.strict") is false
+	Sample.IsValidated(Umlauts, Sample.MergedInference(Umlauts), Logger, "obj/ScriptTypesVal/Scratch.strict") is false
+	Sample.IsValidated(Umlauts, Sample.MergedInference(Umlauts), Logger)
 	broken = FileCompiler.Unparsable(lines)
-	if broken >= 0
-		logger.Log(ResolveCheck.Locate(location, broken + 1, FileCheck.Problem(lines, broken)))
+	ascii = location is Scripted.Path then "" else Ascii.Issue(location, lines)
+	parsed = broken < 0 then "" else FileCheck.Problem(lines, broken)
+	problem = broken < 0 then ascii else ResolveCheck.Locate(location, broken + 1, parsed)
+	if problem is not ""
+		logger.Log(problem)
 		return false
 	typed = location.Replace(Path(location).FileName.text, merged.types.names.Last + ".strict")
 	issues = ResolveCheck.Issues(typed, lines, merged)

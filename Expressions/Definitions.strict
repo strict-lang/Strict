@@ -15,6 +15,7 @@ constant redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(
 constant growing = BodyParser("Run", "\tvalue = value + 1").Block(1, 1).children(0)
 constant Changing = Node(NodeKind.Declaration, "mutable next", letNext.children)
 constant naming = Node(NodeKind.Reassignment, "", (callsNext, Body))
+constant Subtracted = BodyParser(("Run", "\ta - b")).Block(1, 1).children(0)
 constant letText = "let "
 constant computedNameMustNot = "ComputedNameMustNotBeAssigned: "
 Inline(body Node, start Number) Node
@@ -121,11 +122,26 @@ Substitute(node Node, definitions Nodes) Node
 		if node.Kind is in (NodeKind.Identifier, NodeKind.Call) and node.text is value.text
 			applied = Apply(value, children)
 			return Node(applied.Kind, applied.text, applied.children, node.line)
-	Node(node.Kind, node.text, children, node.line)
+	Absorb(node, children)
+Absorb(node Node, children Nodes) Node
+	Positions.Absorb(Subtracted, (Subtracted.children(0), Node(NodeKind.Number, "-3"))) to Text is "a + 3"
+	constant negated = Node(NodeKind.Negate, "-", List(Node) + nextTwo)
+	Positions.Absorb(Subtracted, (Subtracted.children(0), negated)) to Text is "a + next(2)"
+	Positions.Absorb(Subtracted, Subtracted.children) is Subtracted
+	isSum = node.Kind is NodeKind.Binary and node.text is in ("+", "-") and children.Length is 2
+	if isSum is false or children(1) is node.children(1)
+		return Node(node.Kind, node.text, children, node.line)
+	added = children(1)
+	isNegative = added.Kind is NodeKind.Number and added.text.StartsWith("-")
+	if isNegative is false and added.Kind is not NodeKind.Negate
+		return Node(node.Kind, node.text, children, node.line)
+	operand = isNegative then Node(NodeKind.Number, added.text.Substring(1)) else added.children(0)
+	Node(node.Kind, node.text is "+" then "-" else "+", (children(0), operand), node.line)
 Apply(definition Node, arguments Nodes) Node
 	Positions.Apply(Next, List(Node)) to Text is "position + 1"
 	Positions.Apply(Next, List(Node) + Node(NodeKind.Identifier, "step")) to Text is "position + step"
 	Positions.Apply(Double, List(Node) + Node(NodeKind.Number, "3")) to Text is "3 * 2"
+	Positions.Apply(Next, List(Node) + Node(NodeKind.Number, "-3")) to Text is "position - 3"
 	Positions.Apply(Double, List(Node)) to Text is "x * 2"
 	mutable bound = List(Mutable(Node))
 	for definition.children(0).children

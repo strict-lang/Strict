@@ -52,6 +52,7 @@ constant emptyTrait = TypeCodegen(
 	List(Text)
 )
 constant length = "Length"
+constant counting = "Count"
 constant file = "File"
 constant strictExtension = ".strict"
 constant strict = "Strict/"
@@ -179,12 +180,15 @@ IsNative(type Text, method Text) Boolean
 	Sample.IsNative("Strict/Expressions/Phases", "IsDetailed")
 	(Sample.IsNative("Strict/Text", "Upper") or Sample.IsNative("Strict/Range", length)) is false
 	Sample.IsNative("Strict/Bytecode/B", "to") is false
+	Sample.IsNative("Strict/List(Number)", "Count") and Sample.IsNative("Strict/List(Character)", "Count") is false
 	Sample.IsNative("Strict/Dictionary(Number, Number)", "get")
 	Sample.IsNative("Strict/Number", "to")
 	Sample.IsNative("Strict/NativeIO", "Exists") is false
 	if type.LastIndexOf("/") > 6
 		return HostedMethods.IsHosted(TypeEntry.ShortName(type), method)
-	if method is in (length, "Count") or SourceName(type) is TypeName.Dictionary
+	if method is counting and TypeEntry.ShortName(type) is "List(Character)"
+		return false
+	if method is in (length, counting) or SourceName(type) is TypeName.Dictionary
 		return SourceName(type) is in ("List", file, TypeName.Dictionary) or type is "Strict/Text" and method is length
 	if Instantiation.IsBaseName(TypeEntry.ShortName(type)) is false and SourceName(type) is not in (file, "Directory")
 		return false

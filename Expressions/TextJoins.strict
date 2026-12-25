@@ -143,6 +143,13 @@ Join(node Node, left Text, right Text) Text
 	"ListToTextMustBeExplicit: " + node + " converts the list " + list + " implicitly, write " + list + " to Text"
 Operator(node Node, left Text, right Text) Text
 	operating.Issue(Parse(9), None, None) is ""
+	operating.Issue(Read("sizes ^ 2"), Keyed, None) is "MethodNotFound: Numbers.^"
+	operating.Issue(Read("name % 2"), Keyed, None) is "MethodNotFound: Text.%"
+	operating.Issue(Read("2 ^ 3 % 2"), Keyed, None) is ""
+	isListed = left is TypeName.Text or ListFits(inference.types).IsList(left)
+	lacking = LoneOperand.Lack(node, isListed then left else "")
+	if lacking is not ""
+		return lacking
 	joining = right is TypeName.Text or inference.types.IsPlural(right)
 	isJoined = node.text is "+" and (left is TypeName.Text or left is TypeName.Number and joining)
 	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is

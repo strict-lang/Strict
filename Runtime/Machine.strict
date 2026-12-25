@@ -8,6 +8,7 @@ has isQuiet = false
 has isSampling = false
 has places = Dictionary(Text, Number)
 has quietUntil = 0
+constant strictError = "Strict/Error"
 constant Unset = Accessor.Unset
 constant Hello = Machine(List(TypeEntry) + TypeEntry.HelloLogger)
 constant TwiceMethod = MethodEntry("Twice", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 21), InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)), InstructionEntry.Return(1)))
@@ -38,7 +39,7 @@ Cast(parameters List(MemberEntry), arguments List(VmValue)) List(VmValue)
 	Hello.Cast(List(MemberEntry) + MemberEntry.LoggerMember, List(VmValue) + VmValue.OfText("a")).First.text is "a"
 	Hello.Cast(List(MemberEntry) + MemberEntry.NumbersMember, List(VmValue) + VmValue.OfText("5")).First.items.Length is 1
 	Hello.Cast((MemberEntry.NumbersMember, Paired.members.Last), (VmValue.OfText("5"), VmValue.OfText("6"))).Length is 2
-	Hello.Cast(List(MemberEntry) + Paired.members.Last, List(VmValue) + VmValue.OfText("abc")).Last.kind is "Strict/Error"
+	Hello.Cast(List(MemberEntry) + Paired.members.Last, List(VmValue) + VmValue.OfText("abc")).Last.kind is strictError
 	Hello.Cast(List(MemberEntry), List(VmValue) + VmValue.OfText("a")).Length is 0
 	if parameters.Length is 0
 		return List(VmValue)
@@ -54,7 +55,7 @@ RunTests(typeName Text, runner Text = TestCodegen.Runner) Number
 	Machine(Hello, deadline = 0.000001).RunTests("HelloLogger") is 1
 	Defaulting.RunTests("Pair") is 5
 	result = ProgramRun(value).Test(typeName, runner)
-	result.kind is "Strict/Error" then 1 else result.number
+	result.kind is strictError then 1 else result.number
 Start(main TypeEntry) VmValue
 	Defaulting.Start(Defaulting.types.First).items.Last.number is 5
 	Hello.Start(TypeEntry.HelloLogger) is Natives(Hello.types).Fresh(TypeEntry.HelloLogger)
@@ -93,7 +94,7 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 		else
 			Member(type, instance, Storage.Place(method, index), mode, prototype)
 Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
-	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
+	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is strictError
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, VmValue.None).number is 7
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, Natives(List(TypeEntry)).Fresh(Wrapper)).number is 7
 	Hello.Member(Linked, VmValue.None, 6, 0, VmValue.None) is Accessor.Unset
@@ -120,7 +121,7 @@ Argument(method MethodEntry, arguments List(VmValue), position Number) VmValue
 		return VmValue.None
 	position < arguments.Length then arguments(position) else Natives(types).Initial(method.parameters(position))
 MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
-	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 0).kind is "Strict/Error"
+	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 0).kind is strictError
 	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 1).number is 7
 	Hello.MemberValue(TypeEntry.CharacterEntry, VmValue.OfText("a"), 0).number is 97
 	Hello.MemberValue(TypeEntry.CharacterEntry, VmValue.None, 0) is Unset
@@ -164,7 +165,7 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	frame = Frame(value, method, owner, depth)
 	(isTracing or isSampling then SampledFrame(frame).Chosen(locals) else frame.Finish(locals))(Frame.ResultSlot)
 Call(call Invocation) VmValue
-	Machine(List(TypeEntry) + Doubler).Call(Invocation.AddCall).kind is "Strict/Error"
+	Machine(List(TypeEntry) + Doubler).Call(Invocation.AddCall).kind is strictError
 	Hello.Call(Invocation.Uppered).text is "AB"
 	Hello.Call(Invocation.Emptied).text is ""
 	Hello.Cast((MemberEntry.LoggerMember, Paired.members.Last), (VmValue.OfText("5"), VmValue.OfText("6")))(0).text is "5"
@@ -205,7 +206,9 @@ Enter(entry InstructionEntry, bound List(VmValue), depth Number) VmValue
 	Execute(type.methods(entry.payload(-5)), bound, type.Name, depth + 1)
 Field(entry InstructionEntry, instance VmValue) VmValue
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), VmValue.OfText("ab")).text is "ab"
-	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "c", (1, 0, -1)), VmValue.OfError("a")).kind is "Strict/Error"
+	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "c", (1, 0, -1)), VmValue.OfError("a")).kind is strictError
+	constant naming = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (1, 0, -1))
+	Hello.Field(naming, VmValue.OfError("a")) is VmValue.OfText("a")
 	Machine(List(TypeEntry) + TypeEntry.CharacterEntry).Field(Coded, VmValue.OfText("a")).number is 97
 	Pairing.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (1, 0, 0, 1)), Resolver.Two).number is 2
 	if entry.payload.Length > 3 then entry.payload(2) >= 0 else false
@@ -215,7 +218,7 @@ Field(entry InstructionEntry, instance VmValue) VmValue
 	for owner.members
 		if value.Name is entry.texts(0)
 			return MemberValue(owner, instance, index)
-	instance
+	instance.kind is strictError and entry.texts(0) is "Name" then instance.items.First else instance
 Log(message Text)
 	Hello.Log("") is not Error
 	Machine(Hello, isQuiet = true).Log("a") is not Error
