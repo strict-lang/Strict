@@ -1,8 +1,8 @@
 Chosen(remote Text, verdict Text, free Texts) Text
-	Placement.Chosen("AiServer", "go", List(Text)) is "AiServer"
-	Placement.Chosen("", "go", List(Text) + "AiServer") is ""
-	Placement.Chosen("any", "go", List(Text) + "AiServer") is ""
-	Placement.Chosen("any", "wait", List(Text) + "AiServer") is "AiServer"
+	Placement.Chosen("Lab", "go", List(Text)) is "Lab"
+	Placement.Chosen("", "go", List(Text) + "Lab") is ""
+	Placement.Chosen("any", "go", List(Text) + "Lab") is ""
+	Placement.Chosen("any", "wait", List(Text) + "Lab") is "Lab"
 	Placement.Chosen("Any", "refused", List(Text)) is ""
-	Placement.Chosen("any", "free", ("Ben-Work-PC", "AiServer")) is "Ben-Work-PC"
+	Placement.Chosen("any", "free", ("Desk", "Lab")) is "Desk"
 	Peers.IsAny(remote) is false then remote else verdict is "go" then "" else free.Length is 0 then "" else free.First

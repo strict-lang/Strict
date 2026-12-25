@@ -1,5 +1,5 @@
 Start(words Texts) Text
-	PeerRun.Start(("run", "AiServer")) is "1"
+	PeerRun.Start(("run", "Lab")) is "1"
 	if words.Length < 3
 		return "1"
 	ran = Process.RunTool(words(2), Text.Combine(words.Slice(3, words.Length - 3), " "))

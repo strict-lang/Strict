@@ -25,7 +25,7 @@ When `simctl install` hangs even with an empty app, stop the `CoreSimulatorServi
 ## Legacy references
 
 - `DeltaEngine.Frameworks.IOS` in the old C# DeltaEngine checkout: `RootViewController.cs` owns the GLK view, frame callback and Retina scaling; `IOSWindow.cs`, `Input/IOSTouch.cs`, `Multimedia/*`, `Authentication/*` and `Achievements/*` show the previous bindings. Its current project targets plain `net10.0`; this is reference code, not a verified working iOS build.
-- `//AiServer/code/MacOSCodeFolderSafe2018/code/SoulCraft3IOS/SoulCraft/Info.plist`: `de.mobilebits.soulcraft3`, version 1.0, minimum iOS 8.0. This identifies an old SoulCraft 3 project, not necessarily the released SoulCraft app.
-- `//AiServer/code/MacOSCodeFolderSafe2018/code/SoulCraft1` and `code/HeroesOfSoulCraftIOS`: older engine/game sources. The backup also contains old IPA files and provisioning material; treat these as historical references, not current signing assets.
+- In the backup of the old Mac code folder, `SoulCraft3IOS/SoulCraft/Info.plist`: `de.mobilebits.soulcraft3`, version 1.0, minimum iOS 8.0. This identifies an old SoulCraft 3 project, not necessarily the released SoulCraft app.
+- In the same backup, `SoulCraft1` and `HeroesOfSoulCraftIOS`: older engine/game sources. The backup also contains old IPA files and provisioning material; treat these as historical references, not current signing assets.
 
 Apple documents static libraries and separate platform variants in [Creating a multiplatform binary framework bundle](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle).

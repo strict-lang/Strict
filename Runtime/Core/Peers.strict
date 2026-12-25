@@ -1,35 +1,67 @@
-constant Home = "Ben-Home-PC"
-constant Server = "AiServer"
-constant Named = (Home, "Ben-Work-PC", Server)
-constant Hosts = ("10.0.0.1", "10.0.0.2", "10.0.0.3")
 constant Port = 17431
+constant Sample = Peers(("Desk 192.0.2.1 17431", "Lab 192.0.2.2 17500"))
+constant windows = "Windows"
+constant format = "one line per computer, its name, address and port, as Lab 192.0.2.2 17431"
+has lines = List(Text)
+Place Text
+	Peers.Place.EndsWith("/peers")
+	isWindows = Process.OperatingSystem is windows
+	home = Process.Variable(isWindows then "LOCALAPPDATA" else "HOME")
+	home + (isWindows then "/Strict" else "/.config/strict") + "/peers"
+Own Peers
+	Peers.Own.Host("missing") is ""
+	Read(Place)
+Read(path Text) Peers
+	Peers.Read("obj/output/NoPeers").lines.Length is 0
+	File("obj/output/Peers").Write("Desk 192.0.2.1 17431\n\nLab 192.0.2.2 17500\n") is not Error
+	Peers.Read("obj/output/Peers") is Sample
+	File(path).Exists then Peers(File(path).ReadLines - "") else Peers
+Names Texts
+	Sample.Names is ("Desk", "Lab")
+	for lines
+		value.Split(" ").First
+Part(name Text, at Number) Text
+	Sample.Part("Lab", 2) is "17500"
+	Sample.Part("Lab", 3) is ""
+	Sample.Part("missing", 1) is ""
+	line = Names.Index(name)
+	parts = line < 0 then List(Text) else lines(line).Split(" ")
+	at < parts.Length then parts(at) else ""
 Host(name Text) Text
-	Peers.Host(Server) is "10.0.0.3"
-	Peers.Host(Home) is "10.0.0.1"
-	Peers.Host("missing") is ""
-	at = Named.Index(name)
-	at < 0 then "" else Hosts(at)
+	Sample.Host("Desk") is "192.0.2.1"
+	Sample.Host("missing") is ""
+	Part(name, 1)
+PortOf(name Text) Number
+	Sample.PortOf("Lab") is 17500
+	Peers(List(Text) + "Desk 192.0.2.1").PortOf("Desk") is Port
+	port = Part(name, 2)
+	port is "" then Port else port to Number
+Unknown(name Text) Text
+	Sample.Unknown("Garage") is "No computer named Garage in " + Place + ", it names Desk, Lab"
+	Peers.Unknown("Lab") is "No computers are known for --remote, write them to " + Place + ": " + format
+	known = "No computer named " + name + " in " + Place + ", it names " + Text.Combine(Names, ", ")
+	lines.Length is 0 then "No computers are known for --remote, write them to " + Place + ": " + format else known
 IsAny(name Text) Boolean
 	Peers.IsAny("any")
 	Peers.IsAny("Any")
-	Peers.IsAny(Server) is false
+	Peers.IsAny("Lab") is false
 	Peers.IsAny("") is false
 	name is "any" or name is "Any"
+Connect(name Text) Number
+	Peers.Connect("missing") is Error
+	host = Host(name)
+	host is "" then Error("PeerNotFound") else Socket.Connect(host, PortOf(name))
 Probe(line Text) Texts slow
-	Peers.Host("missing") is ""
-	for Named
+	Peers.Probe("").Length is 0
+	for Names
 		if IsAnswered(value, line)
 			value
 IsAnswered(name Text, line Text) Boolean slow
-	Peers.Host("missing") is ""
-	host = Host(name)
-	if host is ""
-		return false
-	socket = Socket.Connect(host, Port)
+	Peers.IsAnswered("missing", "") is false
+	socket = Connect(name)
 	if socket is Error
 		return false
 	Resident("").Send(socket, line.Replace("need\t", "fit\t") + "\n")
 	reply = Resident("").Receive(socket, "\n")
 	Socket.Close(socket)
 	reply.Trim.StartsWith("go")
-

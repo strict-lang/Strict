@@ -3,14 +3,14 @@ constant Any = "any"
 constant Ben = "any"
 constant Sample = Remote
 Target(arguments Texts, absent Text) Text
-	Sample.Target(("--remote", "AiServer", "a"), "") is "AiServer"
+	Sample.Target(("--remote", "Lab", "a"), "") is "Lab"
 	Sample.Target(("a", "b"), "") is ""
 	Sample.Target(("--remote", "any"), "") is "any"
 	Sample.Target(List(Text), Ben) is "any"
 	at = arguments.Index(Flag)
 	at < 0 or at + 1 >= arguments.Length then absent else arguments(at + 1)
 Without(arguments Texts) Texts
-	Sample.Without(("--remote", "AiServer", "--quality", "fast")) is ("--quality", "fast")
+	Sample.Without(("--remote", "Lab", "--quality", "fast")) is ("--quality", "fast")
 	Sample.Without(("--quality", "fast")) is ("--quality", "fast")
 	mutable kept = List(Mutable(Text))
 	mutable skip = false
@@ -33,15 +33,17 @@ Send(arguments Texts, absent Text, reply Text, line Text) Number
 	verdict = reply.Split("\t").First
 	if Peers.IsAny(remote) is false or verdict is "go" or verdict is ""
 		return Number.NotFound
-	chosen = Placement.Chosen(remote, verdict, Peers.Probe(line))
+	peers = Peers.Own
+	if peers.lines.Length is 0 and Flag is in arguments
+		logger.Log(peers.Unknown(remote))
+	chosen = Placement.Chosen(remote, verdict, peers.Probe(line))
 	chosen is "" then Number.NotFound else Forward(chosen, Without(arguments))
 Forward(name Text, arguments Texts) Number
 	Sample.Forward("missing", List(Text)) is Error
-	host = Peers.Host(name)
-	if host is ""
-		logger.Log("No peer named " + name)
-		return Error("PeerNotFound")
-	socket = Socket.Connect(host, Peers.Port)
+	peers = Peers.Own
+	if peers.Host(name) is ""
+		logger.Log(peers.Unknown(name))
+	socket = peers.Connect(name)
 	socket is Error then socket else Finish(socket, arguments)
 Finish(socket Number, arguments Texts) Number
 	Peers.Host("missing") is ""
