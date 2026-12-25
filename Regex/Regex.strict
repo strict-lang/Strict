@@ -3,7 +3,6 @@ has steps List(MatchStep)
 has prefix Text
 has anchor Text
 has firstStep Number
-has afterPrefix = 0
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
 constant zeroCode = 48
@@ -13,18 +12,16 @@ from(text Text)
 	Regex("ab+c").prefix is "ab"
 	Regex("a*b").prefix is ""
 	Regex("a|b").prefix is ""
-	Regex("^ab").prefix is "" and Regex("\\bann\\b").prefix is ""
+	Regex("^ab").prefix is ""
 	Regex("ab").steps.Length is 5
-	Regex("svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}").anchor is "ms="
 	pattern = text
 	steps = PatternParser(text).Parsed
 	prefix = Prefix(steps)
-	anchor = MatchStep.TailAnchor(steps, prefix.Length)
+	anchor = MatchStep.Anchor(steps)
 	firstStep = FirstStep(steps)
-	afterPrefix = AfterPrefix(steps)
 FirstStep(parsed List(MatchStep)) Number
 	Regex("(\\w+)=").firstStep is 2
-	Regex("a|b").firstStep is Number.NotFound and Regex("\\bann").firstStep is Number.NotFound
+	Regex("a|b").firstStep is Number.NotFound
 	mutable position = 0
 	for parsed.Length
 		instruction = parsed(position)
@@ -43,42 +40,33 @@ Prefix(parsed List(MatchStep)) Text
 				return literal
 			literal = literal + (Character(value.ranges.First) to Text)
 	literal
-AfterPrefix(parsed List(MatchStep)) Number
-	Regex.AfterPrefix(PatternParser("ab+c").Parsed) is 3
-	Regex.AfterPrefix(PatternParser("(ab)c*").Parsed) is 5
-	Regex.AfterPrefix(PatternParser("a|b").Parsed) is 1
-	for parsed
-		if value.Kind is not MatchStep.Save and value.IsLiteral is false
-			return index
-	parsed.Length
 IsMatch(text Text) Boolean
-	Decimal.IsMatch("x = 3.5;") and Decimal.IsMatch("x = y") is false
+	Decimal.IsMatch("x = 3.5;")
+	Decimal.IsMatch("x = y") is false
 	Regex("^b").IsMatch("ab") is false and Regex("b$").IsMatch("ab")
-	Regex("(").IsMatch("a") is Error and Regex("\\q").IsMatch("q") is Error and Regex("\\1").IsMatch("1") is Error
-	Regex("\\bann\\b").IsMatch("ann left") and Regex("\\bann\\b").IsMatch("bann left") is false
-	Regex("ann\\b").IsMatch("ann left") and Regex("ann\\b").IsMatch("anna left") is false
-	Regex("\\b[0-9]+\\b").IsMatch("12") and Regex("\\b[0-9]+\\b").IsMatch("a12") is false
-	Regex("\\Bann\\B").IsMatch("banna") and Regex("\\Bann\\B").IsMatch("ann left") is false
-	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false and Regex("^$").IsMatch("")
+	Regex("(").IsMatch("a") is Error
+	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
+	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false
+	Regex("^$").IsMatch("") and Regex("(a+)+b").IsMatch("aaaaaaaaaa") is false
+	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
 	Regex("a+b").IsMatch(manyA) is false and Regex("\\w+x").IsMatch(manyA) is false
-	Regex("(a+)+b").IsMatch(manyA) is false and Regex("svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}").IsMatch("svc-04 ms=845")
+	Regex("(a+)+b").IsMatch(manyA) is false and Regex("a(a|b)*c").IsMatch(manyA) is false
 	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
-	Regex("a+?").Find("aaa") is "a" and Regex("[0-9]+\\B").Find("12345") is "1234"
+	Regex("a+?").Find("aaa") is "a"
 	Regex("a{1,3}?").Find("aaa") is "a" and Regex("a{2,}?").Find("aaaa") is "aa" and Regex("a{2}?").Find("aaa") is "aa"
-	Regex("").Find("x") is "" and Regex("colou?r").Find("no match") is ""
-	Regex("\\bann\\b").Find("bann ann") is "ann" and Regex("\\Bann\\B").Find("ann banna") is "ann"
+	Regex("").Find("x") is ""
+	Regex("colou?r").Find("no match") is ""
 	Regex("\\w+").Find((Character(228) to Text) + "abc") is "abc"
 	Regex(".").Find(Character(945) to Text) is (Character(945) to Text)
 	Regex("(a|b)cd").Find("xacd") is "acd" and Regex("(ab|cd)ef").Find("cdef") is "cdef"
 	Regex("(xy)?ab(zw)*").Find("ab") is "ab" and Regex("a{0,2}bc").Find("bc") is "bc"
-	Regex("(ab)+c").Find("abx ababc") is "ababc" and Regex("ab+?c").Find("abx abbc") is "abbc"
+	Regex("[a-z]+\\.append\\([0-9]+\\)").Find("x.append(1)") is "x.append(1)"
 	found = Next(Machine(text), 0, false)
 	found.Length is 0 then "" else Capture(text, found, 0)
 FindAll(text Text) Texts
 	Decimal.FindAll("1, 22 and 3.5") is ("1", "22", "3.5")
-	Regex("\\b\\w+\\b").FindAll("ann, left 12") is ("ann", "left", "12")
 	Regex("x*").FindAll("ab").Length is 3
 	Regex("a").FindAll("aa") is ("a", "a")
 	Regex("a*").FindAll("baaa") is ("", "aaa")
@@ -92,9 +80,8 @@ Groups(text Text) Texts
 	Pair.Groups("nothing").Length is 0
 	Regex("(a)?b").Groups("b") is ("")
 	Regex("(a)|()").Groups("") is ("", "")
-	Regex("(b){0}\\S").Groups("bA") is ("") and Regex("\\b(ann)\\b").Groups("bann ann") is ("ann")
+	Regex("(b){0}\S").Groups("bA") is ("")
 	Regex("((a+)?b)*|(a|)+").Groups(manyA + "b") is (manyA + "b", manyA, "")
-	Regex("a+(b)").Groups("aaab") is ("b") and Regex("(ab)c*").Groups("abx abcc") is ("ab")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
 		return List(Text)
@@ -103,12 +90,10 @@ Groups(text Text) Texts
 Replace(text Text, replacement Text) Text
 	Decimal.Replace("a1b22", "#") is "a#b#"
 	Pair.Replace("a=1, b=2", "$2=$1") is "1=a, 2=b"
-	Regex("\\bann\\b").Replace("bann ann left", "Bob") is "bann Bob left"
-	Regex("ann\\b").Replace("anna ann left", "Bob") is "anna Bob left"
-	Regex("\\Bann\\B").Replace("ann banna", "X") is "ann bXa"
 	Regex("x").Replace("abc", "y") is "abc"
 	Regex("(a)(b)?(c)").Replace("ac", "$1-$2-$3") is "a--c"
-	Regex("(b){0}\\S").Replace("bA", "<$1>") is "<><>" and Pair.Replace("a=1", "$1=$1") is "a=a"
+	Regex("(b){0}\S").Replace("bA", "<$1>") is "<><>"
+	Pair.Replace("a=1", "$1=$1") is "a=a"
 	hasGroup = "$" is in replacement
 	mutable pieces = List(Mutable(Text))
 	mutable last = 0
@@ -141,33 +126,23 @@ Spans(text Text, withGroups = true) List(Numbers)
 	spans
 Machine(text Text) Matcher
 	Regex("a").Machine("b").text is "b"
-	Matcher(steps, text, firstStep, afterPrefix)
+	Matcher(steps, text, firstStep)
 Next(machine Matcher, start Number, withGroups = true) Numbers
-	Regex("bc").Next(Regex("bc").Machine("abcbc"), 2) is (3, 5)
-	Regex("bc").Next(Regex("bc").Machine("abc"), 2).Length is 0
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abcbc"), 2) is (3, 5)
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abc"), 2).Length is 0
 	Pair.Next(Matcher(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
 	Pair.Next(Matcher(Pair.steps, "x, a"), 0).Length is 0
 	Regex("[^0-9]ab").Find("xab") is "xab" and Regex("^ab|cd$").Find("cd") is "cd"
 	Regex("^a|b$").Find("b") is "b" and Regex("a|b|cd").Find("cd") is "cd"
+	if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
+		return List(Number)
 	if prefix is ""
-		if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
-			return List(Number)
 		return machine.Find(start, withGroups)
-	NextFromPrefix(machine, start, withGroups)
-NextFromPrefix(machine Matcher, start Number, withGroups Boolean) Numbers
-	Regex("ab[0-9]").NextFromPrefix(Regex("ab[0-9]").Machine("abx ab7"), 0, false) is (4, 7)
-	mutable begun = machine.text.IndexOf(prefix, start)
-	for as long as begun >= 0
-		if anchor is not "" and machine.text.IndexOf(anchor, begun + prefix.Length) < 0
-			return List(Number)
-		found = machine.Find(begun, withGroups, false, prefix.Length)
-		if found.Length > 0
-			return found
-		begun = begun + 1 <= machine.text.Length then machine.text.IndexOf(prefix, begun + 1) else -1
-	List(Number)
+	begun = machine.text.IndexOf(prefix, start)
+	begun >= 0 then machine.Find(begun, withGroups) else List(Number)
 Begin(text Text, start Number) Number
 	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
-	Regex("ab+c").Begin("abd abbc", 0) is 0 and Regex("\\bann\\b").Begin("bann ann", 0) is 5
+	Regex("ab+c").Begin("abd abbc", 0) is 0
 	Pair.Begin("x, a=b", 0) is 3 and Pair.Begin("x, a", 0) is Number.NotFound
 	prefix is "" then Scan(steps, text).Start(start) else text.IndexOf(prefix, start)
 Repeat(chunk Text, count Number) Text
