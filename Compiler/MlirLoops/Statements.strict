@@ -32,7 +32,8 @@ Emitted Texts
 	if kind is InstructionType.LoadVariableToRegister
 		return Load(entry)
 	if kind is InstructionType.StoreRegisterToVariable
-		return OwnedSlot(function, position).Store(entry)
+		flat = FlatDictionary(function, position).Store(entry)
+		return flat.Length > 0 then flat else OwnedSlot(function, position).Store(entry)
 	kind is InstructionType.Return then Leave(entry) else Jump(entry)
 Load(entry InstructionEntry) Texts
 	unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"

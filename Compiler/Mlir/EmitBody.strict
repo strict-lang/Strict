@@ -121,6 +121,8 @@ EmitList(lists ItemLists) Texts
 	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in wired.EmitList(ItemLists(wired.function, 4))
 	EmitBody(StepFacts.Doubling).EmitList(ItemLists(StepFacts.Doubling, 5)) is ItemLists(StepFacts.Doubling, 5).Emitted
 	entry = function.method.instructions(lists.position)
+	if entry.kind is InstructionType.CopyList and FlatDictionary(function, lists.position).IsEligible(entry.texts(0))
+		return List(Text)
 	isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
 	filling = SerialFill(function, isResult then function.method.LoopBeginOf(lists.position) else -1)
 	filling.IsFilling then filling.Store(lists.position) else lists.Emitted

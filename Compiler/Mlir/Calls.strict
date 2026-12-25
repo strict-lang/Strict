@@ -79,7 +79,9 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	count = PayloadDecoder(entry).ArgumentCount
 	helper = Helpers(function, position).NativeHelper(entry, decoder)
 	if helper is not ""
-		return Destined(function, position).Aim(entry, NativeCalls(function, position).Emit(entry, type, helper))
+		flat = FlatDictionary(function, position).Emit(entry, helper)
+		chosen = flat.Length > 0 then flat else NativeCalls(function, position).Emit(entry, type, helper)
+		return Destined(function, position).Aim(entry, chosen)
 	compiled = Destined(function, position).Aim(entry, Compile(entry, decoder, type, count))
 	giving = HandGiving(function, position)
 	member = giving.Member

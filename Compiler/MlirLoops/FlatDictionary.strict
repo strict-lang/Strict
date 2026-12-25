@@ -305,16 +305,17 @@ Slots Texts
 	for slotIndex, line in names.Length, Place(slotTemplate, function.Escape(names(slotIndex)))
 		lines.Add(line)
 	lines
-Store(entry InstructionEntry, slot Text) Texts
-	FlatDictionary(ByteHistogram, 1).Store(ByteHistogram.method.instructions(1), IrText.ValuePrefix + seenName).Length is 4
-	FlatDictionary(ByteHistogram, 7).Store(ByteHistogram.method.instructions(7), IrText.ValuePrefix + seenName).Length is 2
-	FlatDictionary(ReturningBytes, 1).Store(ReturningBytes.method.instructions(1), "%v_a").Length is 2
+Store(entry InstructionEntry) Texts
+	FlatDictionary(ByteHistogram, 1).Store(ByteHistogram.method.instructions(1)).Length is 4
+	FlatDictionary(ByteHistogram, 7).Store(ByteHistogram.method.instructions(7)).Length is 1
+	FlatDictionary(ReturningBytes, 1).Store(ReturningBytes.method.instructions(1)).Length is 0
 	name = entry.texts(0)
 	if IsEligible(name) is false
-		return function.Copy("%r" + entry.payload(0), slot, "%t" + position)
+		return List(Text)
+	slot = IrText.ValuePrefix + name
 	if IsEmptyStore(position, name)
 		return Place(clearTemplate, function.Escape(name), slot)
-	Place(("    %t# = arith.constant 0.0 : f64", "    llvm.store %t#, & : f64, !llvm.ptr"), "", slot)
+	List(Text) + function.Store("%zero", slot)
 Emit(entry InstructionEntry, helper Text) Texts
 	FlatDictionary(ByteHistogram, 9).Emit(lenCall, listLength).First.IndexOf("%fdn_seen") > 0
 	Text.Combine(FlatDictionary(ByteHistogram, 6).Emit(hasCall, dictHas)).IndexOf("uitofp") > 0
