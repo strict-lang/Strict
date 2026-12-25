@@ -13,7 +13,7 @@ if [ -e ../strict ] && ! ../strict version >/dev/null 2>&1; then
 	mv -f ../strict ../strict.broken
 	echo "strict does not start, it is now strict.broken"
 fi
-echo "Building strict from the seed in Compiler/Bootstrap in three steps: the seed compiler, with it a first strict, with that one strict. No tests run, it takes 2 to 15 minutes."
+echo "Building strict from the seed in Compiler/Bootstrap in three steps: the seed compiler, with it a first strict, with that one strict. No tests run, it takes about 1 minute."
 done_step() {
 	passed=$(($(date +%s) - begun))
 	[ -n "$STRICT_PART" ] || printf '%02ds: %s\n' $((passed - told)) "$1"

@@ -15,7 +15,7 @@ if not defined STRICT_SPENT set "STRICT_SPENT=0"
 set "TOLD=%STRICT_SPENT%"
 rem a strict.exe that does not even answer its version is not worth keeping, the new one takes its place
 if not defined CHECK if exist ..\strict.exe ..\strict.exe version >nul 2>&1 || (del ..\strict.broken.exe 2>nul & ren ..\strict.exe strict.broken.exe & echo strict.exe does not start, it is now strict.broken.exe)
-if defined CHECK (echo Checking that the seed in Compiler\Bootstrap builds the current sources, nothing is replaced.) else (echo Building strict.exe from the seed in Compiler\Bootstrap in three steps: the seed compiler, with it a first strict, with that one strict.exe. No tests run, it takes 2 to 7 minutes.)
+if defined CHECK (echo Checking that the seed in Compiler\Bootstrap builds the current sources, nothing is replaced.) else (echo Building strict.exe from the seed in Compiler\Bootstrap in three steps: the seed compiler, with it a first strict, with that one strict.exe. No tests run, it takes about 1 minute.)
 rem an old strict server would answer the new strict.exe
 if not defined CHECK if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 rem the install checks run strict by name, it is on the PATH (README)

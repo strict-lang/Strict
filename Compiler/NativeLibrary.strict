@@ -116,10 +116,13 @@ Commands(files Texts, suffix Text, flags Text) Texts
 		"-c \"" + value + "\"" + flags + oText + Path(value).RemoveExtension.text + suffix + "\""
 Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
+	File("obj/output/W.dll").Write("d") is not Error and File("obj/output/W.dll.nativecache").Write("k") is not Error
+	Process.Wait(0.02) is not Error and File("obj/output/W.h").Write("h") is not Error
+	Adding.Wait("obj/output/W.dll", List(Text) + "obj/output/W.h", "k") is builtText + "obj/output/W.dll"
 	started = Process.Elapsed
 	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
-		if Text.Combine(Fusion.Read(target + optionsExtension), "\n") is options and sources.IsCurrent(target, inputs)
+		if Text.Combine(Fusion.Read(target + optionsExtension), "\n") is options and WholeFile(target).IsFresh
 			return builtText + target
 		failure = Failure(target, inputs, began)
 		if failure is not ""

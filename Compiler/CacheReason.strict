@@ -241,12 +241,14 @@ TreeStamp(path Text, rest Texts) Text
 FileTextStamp(path Text) Text
 	CacheReason.FileTextStamp("obj/output/Missing.c") is "0"
 	CacheReason.FileTextStamp("./Any.strict") is LinkStamp.Digest(File("./Any.strict").ReadText)
-	if Path(path).FileName.RemoveExtension.text is "strict"
-		return "" + BinarySources.Identify(path)
+	Directory.Create(sampleFolder) is not Error and File(sampleFolder + "/strict.h").Write("a") is not Error
+	CacheReason.FileTextStamp(sampleFolder + "/strict.h") is LinkStamp.Digest("a")
 	file = File(path)
 	if file.Exists is false
 		return "0"
 	dot = path.LastIndexOf(".")
 	if dot >= 0 and path.Substring(dot) is in textExtensions
 		return LinkStamp.Digest(file.ReadText)
+	if Path(path).FileName.RemoveExtension.text is "strict"
+		return "" + BinarySources.Identify(path)
 	"" + BinarySources.Track(path)

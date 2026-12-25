@@ -127,13 +127,14 @@ HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Directory.Files(Published + toolsPartCache, "*.o").Length is 0 and File(Published + "/p-0").Write("ir") is not Error
 	PartCache(Published).HasPublished(Published + "/p", Toolchain.OnWindows)
 	Directory.Files(Published + toolsPartCache, "*.o").Length is 1
-	stamp = Stamp(tools)
-	Trim(Limit)
-	Open
+	mutable stamp = ""
 	for Toolchain.Parts
 		part = base + "-" + value
 		text = File(part).Exists and File(part + ownedExtension).Exists and IsFresh(part, since) then Seal(part) else ""
 		if text is not "" and IsShared(value, text, root)
+			if stamp is ""
+				Trim(Limit)
+				stamp = Stamp(tools)
 			Keep(part, stamp, text)
 	true
 IsShared(index Number, owned Text, folder Text) Boolean

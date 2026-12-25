@@ -5,6 +5,8 @@ constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
 constant keptA = Answer(First, folder = ".|./A.strict|")
 constant keptX = Answer(Second, folder = "A|./X.strict|")
+constant keptWarm = Answer(Answer.Warm, folder = "A")
+constant keptB = Answer(Second, emission = Answer.Warm.emission)
 constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Answer(0, Answer.Known, "C")).Keep("D", Answer(0, Answer.Known, "D")).Keep("A", First).Keep("E", Answer(0, Answer.Known, "E"))
 constant Overflow = Filled(Limit)
 constant depKnown = Dictionary(("Strict/Text:", TypeEntry.CharacterEntry))
@@ -45,13 +47,15 @@ Keep(folder Text, answer Answer, isStopping = false) AnswerCache
 	Overflow.For("B").folder is "" and Overflow.For("K0").folder is "K0"
 	Five.For("B").folder is "B"
 	Five.For("A").folder is "A"
-	AnswerCache.Keep("A", Answer.Warm).Keep("B", Second).For("A").emission is EmissionMemory.Empty
+	AnswerCache.Keep("A", keptWarm).Keep("B", Second).For("A").emission is keptWarm.emission
+	AnswerCache.Keep("A", keptWarm).Keep("B", keptB).For("A").emission is EmissionMemory.Empty
 	if folder is ""
 		return AnswerCache(entries, isStopping)
+	evict = answer.emission.notes.compiler is not "" or answer.emission.files.path is not ""
 	mutable kept = List(Mutable(Answer))
 	for entries
 		if value.folder is not folder
-			kept.Add(Answer(value, emission = EmissionMemory.Empty))
+			kept.Add(evict then Answer(value, emission = EmissionMemory.Empty) else value)
 	kept.Add(answer)
 	AnswerCache(kept.Length > Limit then kept.Slice(kept.Length - Limit, Limit) else kept, isStopping)
 Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selection Text) Boolean
