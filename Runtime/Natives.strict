@@ -89,6 +89,7 @@ Convert(instance VmValue, target Text) VmValue
 	letter = isLetter then text.Substring(0, text.Length is 0 then 0 else 1) else text
 	VmValue(TypeName.Text, isLetter then 1 else 0, letter, List(VmValue))
 ConvertList(instance VmValue, target Text) VmValue
+	("1", "nope", "3") to Numbers is Error and "1,nope,3".Split(",") to Numbers is Error
 	Shapes.ConvertList(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
 	Shapes.ConvertList(VmValue.OfList(VmValue.OfText("nope")), "Strict/List(Number)").kind is in VmValue.ErrorKinds
 	mutable converted = List(Mutable(VmValue))

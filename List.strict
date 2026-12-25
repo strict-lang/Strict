@@ -2,7 +2,6 @@ has iterator
 has elements Generics
 to Text
 	(1, 2) to Text is "(1, 2)"
-	("1", "nope", "3") to Numbers is Error and "1,nope,3".Split(",") to Numbers is Error
 	Text.Combine(value).ToBrackets
 Code Text
 	(1, 2).Code is "(1, 2)"
