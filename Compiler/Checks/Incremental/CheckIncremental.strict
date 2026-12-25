@@ -129,7 +129,7 @@ constant Hashes = (
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Inlined.Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
 	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited, Inlined.Lost, Inlined.KeptConst,
-	Inlined.Touched, Inlined.TwoServers, Inlined.Toggled, Inlined.UserTest, Inlined.BridgedTest,
+	Inlined.Touched, Inlined.Between, Inlined.TwoServers, Inlined.Toggled, Inlined.UserTest, Inlined.BridgedTest,
 	Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
 	Linked.SteadyBody, Linked.BodyThenSig, Linked.CoveredBody, Linked.NewType, Linked.NewGeneric, Linked.DropUse,
 	Linked.InlinedConst, Linked.SlowBody, Linked.ConstVal, Linked.ConstList, Linked.ConstType, Linked.ConstCond,
@@ -140,7 +140,7 @@ constant Scenarios = (
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "TwoServers",
+	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "Between", "TwoServers",
 	"Toggled", "UserTest", "BridgedTest",
 	"Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",

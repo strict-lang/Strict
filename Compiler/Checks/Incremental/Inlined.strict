@@ -123,6 +123,22 @@ constant Touched = (
 	("!ArgumentMustNotBeChangedInItsCall", "Helper.strict", helper + "box.Next"),
 	("3 1", "Helper.strict", helper + copied)
 )
+constant deepened = "Do(mutable box Ticker) Number\n\tmutable own = box\n\town.Next"
+constant Between = (
+	(
+		"1 1",
+		"Ticker.strict", "mutable count = 0\nNext Number\n\tcount = count + 1\n\tcount",
+		"Deep.strict", deepened,
+		"Helper.strict", helper + "Deep.Do(box)",
+		"Middle.strict", "Shown Number\n\tmutable ticker = Ticker(0)\n\tHelper.Show(ticker, Helper.Act(ticker))",
+		"Warm.strict", tone + "1",
+		main, "has logger\nRun\n\tlogger.Log(Warm.Tone + \" \" + Middle.Shown)"
+	),
+	("2 1", "Warm.strict", tone + "2"),
+	("!ArgumentMustNotBeChangedInItsCall", "Deep.strict", "Do(mutable box Ticker) Number\n\tbox.Next"),
+	("!ArgumentMustNotBeChangedInItsCall", "Warm.strict", tone + "3"),
+	("3 1", "Deep.strict", deepened)
+)
 constant added = "Value(number Number) Number\n\tDep.Value(0) > 0\n\tnumber + 1"
 constant UserTest = (
 	(

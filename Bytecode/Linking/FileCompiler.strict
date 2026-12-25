@@ -37,6 +37,7 @@ constant caseLoop = "obj/CaseLoop/Probe.strict"
 constant caseLoopReady = Directory.Create("obj/CaseLoop") is not Error and File(caseLoop).Write("has point VECTOR2\nRun Number\n\t1") is not Error
 constant noTypes = Dictionary(Text, TypeEntry)
 constant parent = "../"
+constant ordering = "./Examples/ErrorOrder.strict"
 constant fastHost = FileCompiler(isSaving = false, isChecked = true)
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry) slow
 	fastHost.Compile(Logging.First, ".", false, Logging).First.Name is "Logger"
@@ -95,7 +96,8 @@ Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInferenc
 	FileCompiler(isChecked = true).Check(Linker.Sample, Logged, "./A.strict", ResolveCheck.Counting) is Logged
 	named = NamedFiles.Of(linker.Sourced.sources)
 	compiled = isChecked then noTexts else (onlyEdited.Length > 0 then onlyEdited else Sources(linker, linked, source))
-	sources = BinaryFile.Uncheck(compiled, linker.Sourced.Indexed, named)
+	stale = BinaryFile.Uncheck(compiled, linker.Sourced.Indexed, named)
+	sources = stale.Length > 0 then (stale + Changing(compiled)).Unique else stale
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)
 	mutable failures = 0
@@ -103,6 +105,11 @@ Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInferenc
 		failures = failures + value.Length
 		CachePrune.Judge(value)
 	failures is 0 then linked else List(TypeEntry)
+Changing(paths Texts) Texts
+	FileCompiler.Changing(("./Examples/HelloLogger.strict", ordering)) is (ordering)
+	for paths
+		if Text.Combine(File(value).ReadLines, "").IndexOf("mutable ") >= 0
+			value
 Issues(sources Texts, inference TypeInference, root = ".", files = List(Text), stamped = Dictionary(Text, Number)) List(Texts)
 	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
 	stamps = stamped.Length > 0 or files.Length is 0 then stamped else BinarySources(files).Stamped.Indexed
