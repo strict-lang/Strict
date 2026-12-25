@@ -88,6 +88,25 @@ constant Lost = (
 	(lostTest, Restart, ""),
 	("8", "Dep.strict", dep, Commit, "")
 )
+constant tone = "Tone Number\n\t"
+constant scaled = "Get Number\n\t7"
+constant KeptConst = (
+	(
+		"1 6 10",
+		"Dep.strict", "constant Gain = 2\nGet Number\n\tGain",
+		"Rule.strict", "constant Scale = 5\n" + scaled,
+		"Caller.strict", "Scaled(x Number) Number\n\tx + Rule.Scale",
+		"Warm.strict", tone + "1",
+		main, "has logger\nRun\n\tlogger.Log(Warm.Tone + \" \" + (3 * Dep.Gain) + \" \" + Caller.Scaled(5))"
+	),
+	("2 6 10", "Warm.strict", tone + "2"),
+	("3 6 10", "Warm.strict", tone + "3"),
+	("3 30 10", "Dep.strict", "constant Gain = 10\nGet Number\n\tGain"),
+	("4 30 10", "Warm.strict", tone + "4"),
+	("5 30 10", "Warm.strict", tone + "5"),
+	("!UnresolvedLink: Strict/Rule.Scale", "Rule.strict", scaled),
+	("5 30 11", "Rule.strict", "constant Scale = 6\n" + scaled)
+)
 Save(folder Text, first Text) slow
 	asked = "-C \"" + folder + GitFolder.Own + "-c user.name=check -c user.email=check@localhost -c core.autocrlf=false "
 	if first is not ""

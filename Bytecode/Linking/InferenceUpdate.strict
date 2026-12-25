@@ -48,7 +48,9 @@ FromText(body Text, meta Numbers, changed Numbers) TypeInference
 	old
 HasSigChange(changed Numbers, sigs Numbers) Boolean slow
 	Sample.HasSigChange(Zero, (0, 0, 0))
-	Sample.HasSigChange(Zero, LinkSignature(FileCompiler.Logging).Sigs) is false
+	Sample.HasSigChange(
+		Zero, LinkSignature(FileCompiler.Logging).Sigs(BinarySources(FileCompiler.Logging).Stamped.stamps)
+	) is false
 	for changed
 		if LinkSignature.HasSigChange(files(value), sigs, value)
 			return true

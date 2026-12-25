@@ -6,7 +6,7 @@ has edited = List(Text)
 constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
 constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
 constant constantPrefix = "constant "
-constant constKeyPrefix = "const|"
+constant ConstantKey = "const|"
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
@@ -112,10 +112,11 @@ Fits(prior TypeEntry, next TypeEntry) Boolean
 HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
 	BodyReuse.HasConstantChange(List(Text), Dictionary(Text, Text)) is false
 	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(Text, Text))
-	if prior.Length > 0
-		return false
+	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("b.strict", "5")))
+	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", "constant A = 1")))
+	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", ""))) is false
 	for paths
-		key = constKeyPrefix + value
+		key = ConstantKey + value
 		if key is not in prior or ConstantsOf(value) is not prior(key)
 			return true
 	false
@@ -131,10 +132,16 @@ ConstantsOf(path Text) Text
 RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictionary(Text, Text)
 	constant emptyRec = BodyReuse.RecordConstants(List(Text) + "Missing.strict", Dictionary(Text, Text), List(Text))
 	emptyRec("const|Missing.strict") is ""
-	mutable next = prior
-	isInit = paths.Length is 0 or sources.Length > 0 and constKeyPrefix + sources.First is not in prior
-	for isInit then sources else paths
-		next(constKeyPrefix + value) = ConstantsOf(value)
+	constant recorded = Dictionary(("const|a", "1"), ("const|b", "2"), ("c", "3"))
+	BodyReuse.RecordConstants(List(Text) + "a", recorded, List(Text)) is Dictionary(("c", "3"), ("const|a", "1"))
+	BodyReuse.RecordConstants(List(Text) + "a", recorded, List(Text) + "a")("const|a") is ""
+	mutable next = Dictionary(Text, Text)
+	for prior
+		if value.Key.StartsWith(ConstantKey) is false
+			next(value.Key) = value.Value
+	for sources
+		key = ConstantKey + value
+		next(key) = key is in prior and value is not in paths then prior(key) else ConstantsOf(value)
 	next
 HasSameDefaults(prior List(MethodEntry), next List(MethodEntry)) Boolean
 	Sample.HasSameDefaults(Linker.Go.methods, Linker.Go.methods)

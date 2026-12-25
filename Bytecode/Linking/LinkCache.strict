@@ -183,7 +183,8 @@ Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Te
 	mutable payload = List(Mutable(Number))
 	for block, item in encoded, block
 		payload.Add(item)
-	header = Header(files + LinkSignature.Keys(kept), stamps, EntryNames.Lengths(encoded), LinkSignature(files).Sigs)
+	sigs = LinkSignature(files).Sigs(stamps)
+	header = Header(files + LinkSignature.Keys(kept), stamps, EntryNames.Lengths(encoded), sigs)
 	WholeFile(CachePath(files, isProject)).Seal(header + payload)
 Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current Numbers, storedSigs = List(Number)) Dictionary(Text, TypeEntry) slow
 	Sample.Filter(Dictionary(("Strict/Dep:", subEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 9)).Length is 0

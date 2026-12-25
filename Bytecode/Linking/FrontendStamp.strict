@@ -76,9 +76,10 @@ FilterStamps(stamps Dictionary(Text, Number), changed Texts) Dictionary(Text, Nu
 	kept
 FilterDigests(digests Dictionary(Text, Text), kept Dictionary(Text, Number)) Dictionary(Text, Text)
 	FrontendStamp.FilterDigests(Dictionary(("./Any.strict", "d")), sampleStamp).Length is 1
+	FrontendStamp.FilterDigests(Dictionary(("./Old.strict", "d"), ("const|./Old.strict", "c")), sampleStamp).Length is 1
 	mutable result = Dictionary(Text, Text)
 	for digests
-		if value.Key is in kept
+		if value.Key is in kept or value.Key.StartsWith(BodyReuse.ConstantKey)
 			result(value.Key) = value.Value
 	result
 Stale(files Texts, stamp Number) Texts

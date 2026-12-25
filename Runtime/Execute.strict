@@ -193,7 +193,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
-		isSameSet or AnswerKey.IsSeeded(seedTypes, seedSignatures, path, sourceStamps) then value else Execute(
+		isSameSet or BodyReuse.HasConstantChange(
+			BodyReuse.Select(files, sourceStamps, indexed), constantLines
+		) is false and AnswerKey.IsSeeded(seedTypes, seedSignatures, path, sourceStamps) then value else Execute(
 			value, seedTypes = List(TypeEntry), seedSignatures = List(Text)
 		),
 		known = isSameSet and known.Length > 0 then (
@@ -245,9 +247,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		judged,
 		isChecked = isPrechecked,
 		vault = vault,
-		edited = editedFiles.Length > 0 and BodyReuse.HasConstantChange(
-			editedFiles, constantLines
-		) is false then editedFiles else List(Text)
+		edited = editedFiles
 	)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
@@ -299,7 +299,9 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 			sourceStamps(value) is not indexed(value)
 		)
 			values = (LinkSignature.SigHash(absPath) to Text, indexed(value) to Text, BinarySources.Digest(absPath))
-			ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, values))
+			ignore(BinarySources.Stamp(value) is not indexed(value) or Memo.Keep(
+				sigKey, LinkSignature.SigHashKind, values
+			).Length > 0)
 	Answer(
 		answer,
 		known = answer.Forget(own),

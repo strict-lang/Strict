@@ -40,10 +40,13 @@ ChangedNames(stored Numbers, current Numbers) Dictionary(Text, Boolean)
 		if stored(index) is not current(index)
 			changed(ResolveCheck.TypeName(value)) = true
 	changed
-Sigs Numbers slow
-	LinkSignature(List(Text) + "./Missing.strict").Sigs is (0)
+Sigs(stamps Numbers) Numbers slow
+	LinkSignature(List(Text) + "./Missing.strict").Sigs(List(Number) + 0) is (0)
+	LinkSignature(List(Text) + "./Any.strict").Sigs(List(Number) + 1) is (0)
+	LinkSignature(List(Text) + "./Any.strict").Sigs(BinarySources(List(Text) + "./Any.strict").Stamped.stamps).First > 0
 	for files
-		SigHash(value)
+		signed = (SigHash(value), BinarySources.Stamp(value))
+		signed.Last is stamps(index) then signed.First else 0
 Sign(stamps Numbers, excluded Texts) Numbers slow
 	Sample.Sign((1, 2), List(Text) + "Supply") is (1, 0)
 	LinkSignature(List(Text) + "./Any.strict").Sign(List(Number) + 1, List(Text) + "Any") is (SigHash("./Any.strict"))

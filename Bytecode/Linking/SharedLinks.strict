@@ -63,7 +63,7 @@ SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeE
 		payload = EntryNames.Flatten(encoded)
 		keys = files + LinkSignature.Keys(selected)
 		lengths = EntryNames.Lengths(encoded)
-		sigs = LinkSignature(files).Sigs
+		sigs = LinkSignature(files).Sigs(sourced.stamps)
 		Directory.Create(root + "/obj")
 		ignore(needProj and WholeFile(cache.CachePath(files, true)).Seal(
 			cache.Header(keys, signed, lengths, sigs) + payload
@@ -105,12 +105,20 @@ IsStale(bytes Numbers, meta Numbers) Boolean slow
 	names = EntryDecoder.Of(bytes.Slice(4, HeaderSize(bytes))).names
 	names.Length < meta(2) or BinarySources(names.Slice(0, meta(2))).Stamped.stamps is not meta.Slice(4, meta(2))
 WriteShared(files Texts, stamps Numbers, kept Dictionary(Text, TypeEntry)) slow
+	allReady and File(supplyFile).Write("constant Limit = 1\nGo Number\n\t1") is not Error
+	constant lateFiles = baseTen + extraFile + supplyFile + depFile
+	constant built = BinarySources(lateFiles).Stamped.stamps
+	SharedLinks(probeRoot).WriteShared(lateFiles, built, probeKnown) is not Error
+	SharedLinks(probeRoot).Load(lateFiles, BinarySources(lateFiles).Stamped.stamps).Length is 3
+	File(supplyFile).Write("constant Limit = 3\nGo Number\n\t1") is not Error
+	SharedLinks(probeRoot).WriteShared(lateFiles, built, probeKnown) is not Error
+	SharedLinks(probeRoot).Load(lateFiles, BinarySources(lateFiles).Stamped.stamps).Length is 1
 	Directory.Create(root + "/obj")
 	encoded = EntryNames.EncodeTypes(kept)
 	mutable payload = List(Mutable(Number))
 	for block, item in encoded, block
 		payload.Add(item)
-	sigs = LinkSignature(files).Sigs
+	sigs = LinkSignature(files).Sigs(stamps)
 	header = LinkCache(root).Header(files + LinkSignature.Keys(kept), stamps, EntryNames.Lengths(encoded), sigs)
 	WholeFile(Path).Seal(header + payload)
 Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow

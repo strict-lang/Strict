@@ -13,11 +13,12 @@ ReadDisk(path Text, files Texts, stamps Numbers) TypeInference slow
 	probeReady and File(probeFile).Write("Go Number\n\t1") is not Error
 	constant probeFiles = FileCompiler.Logging + probeFile
 	constant probePath = probeRoot + "/probe.inference"
-	InferenceDisk(probeRoot).Write(probePath, probeFiles, (1, 2, 3, 4), ResolveCheck.Inference(probeFiles)) is not Error
+	constant probeStamps = BinarySources(probeFiles).Stamped.stamps
+	InferenceDisk(probeRoot).Write(probePath, probeFiles, probeStamps, ResolveCheck.Inference(probeFiles)) is not Error
 	File(probeFile).Write("Go Number\n\t2") is not Error
-	Sample.ReadDisk(probePath, probeFiles, (1, 2, 3, 9)).types.names.Length is 4
+	Sample.ReadDisk(probePath, probeFiles, BinarySources(probeFiles).Stamped.stamps).types.names.Length is 4
 	File(probeFile).Write("Go Text\n\t\"2\"") is not Error
-	Sample.ReadDisk(probePath, probeFiles, (1, 2, 3, 10)).types.names.Length is 0
+	Sample.ReadDisk(probePath, probeFiles, BinarySources(probeFiles).Stamped.stamps).types.names.Length is 0
 	content = WholeFile(path).SealedText
 	direct = InferenceDisk.Sample.Unpack(content, files, stamps)
 	direct.types.names.Length > 0 then direct else UnpackDisk(content, files, stamps)

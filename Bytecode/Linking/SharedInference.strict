@@ -15,7 +15,7 @@ Format(files Texts, stamps Numbers, inference TypeInference) Text slow
 	Sample.Format(FileCompiler.Logging, (1, 2, 3), InferenceDisk.Logged).StartsWith("5 ")
 	mutable texts = List(Mutable(Text)) + files + inference.types.names
 	base = (InferenceDisk.Version, FrontendStamp.Current, files.Length, inference.types.names.Length)
-	mutable counts = List(Mutable(Number)) + base + stamps + LinkSignature(files).Sigs
+	mutable counts = List(Mutable(Number)) + base + stamps + LinkSignature(files).Sigs(stamps)
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
