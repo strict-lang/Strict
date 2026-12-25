@@ -2,6 +2,11 @@ has function EmitFunction
 has position Number
 constant Deep = 16
 constant Asked = Process.Variable("STRICT_SERIAL")
+constant allFilter = "all"
+constant atText = " at "
+constant explainPrefix = "Explain loop "
+constant serialPrefix = "serial ("
+constant cpuParallel = "CPU parallel"
 constant Stored = ("has words Texts", "has logger", "mutable seen Number")
 constant Pure = ("Deep(word Text, left Number) Number", "\tleft is 0 then word.Length else Deep(word, left - 1)", "Depths Numbers", "\tfor words", "\t\tDeep(value, 3)")
 constant Short = ("Measure(word Text) Number", "\tword.Length + 1", "Lengths Numbers", "\tfor words", "\t\tMeasure(value)")
@@ -65,15 +70,55 @@ Describe(inspected EmitFunction, at Number, depth Number) Text slow
 	inner = isOther then Inner(callees.First, 0, callees.First.method.instructions.Length, depth + 1) else ""
 	inner is "" then here else here + " -> " + inner
 Serials Texts
-	ForkCount(Loops(3), 0).Serials is List(Text) + ("Serial loop Words_Noises_0 at 2: " + ForkCount(Loops(3), 2).Reason)
-	ForkCount(Loops(1), 0).Serials.Length is 0
+	ForkCount(Loops(3), 0).Serials.First is "Serial loop Words_Noises_0" + atText + "2: " + ForkCount(Loops(3), 2).Reason
+	ForkCount(Loops(1), 0).Serials.Length is 0 and ForkCount(Loops(3), 0).Serials.Length is 1
 	mutable found = List(Mutable(Text))
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and KernelChoice(function, index).IsParallel is false
-			found = found + ("Serial loop " + function.Symbol + " at " + index + ": " + ForkCount(function, index).Reason)
+			found = found + ("Serial loop " + function.Symbol + atText + index + ": " + ForkCount(function, index).Reason)
 	found
+Matches(filter Text, symbol Text) Boolean
+	ForkCount.Matches("", Loops(1).Symbol) is false
+	ForkCount.Matches("1", Loops(1).Symbol) and ForkCount.Matches(allFilter, Loops(1).Symbol)
+	ForkCount.Matches("Words", Loops(1).Symbol) and ForkCount.Matches("Tally", Loops(1).Symbol) is false
+	filter is not "" and (filter is "1" or filter is allFilter or symbol.IndexOf(filter) >= 0)
+Explains Texts slow
+	ForkCount(Loops(1), 0).Explains.First is explainPrefix + "Words_Depths_0" + atText + "2: " + cpuParallel
+	ForkCount(Loops(3), 0).Explains.First.IndexOf(serialPrefix) > 0
+	fused = "Explain fusion " + function.Symbol
+	mutable notes = function.Symbol.IndexOf("Averaged_") > 0 then List(Text) + fused else List(Text)
+	matrix = MatrixMultiply(function).Match
+	if matrix.Length > 0
+		return notes + (explainPrefix + function.Symbol + ": matrix " + matrix.First)
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin
+			notes = notes + (explainPrefix + function.Symbol + atText + index + ": " + ForkCount(function, index).LoopNote)
+	notes
+LoopNote Text slow
+	ForkCount(Loops(1), 2).LoopNote is cpuParallel
+	ForkCount(Loops(3), 2).LoopNote.StartsWith(serialPrefix)
+	choice = KernelChoice(function, position)
+	if choice.IsParallel is false
+		return serialPrefix + Reason + ")"
+	if WholeKernel(function, position).IsKernel
+		return GpuCheck(function, position).IsGpu then "whole GPU+CPU" else "whole CPU (" + GpuBlocker + ")"
+	if choice.ReductionNames.Length > 0
+		return "parallel reduce (" + choice.ReductionName + ")"
+	GpuCheck(function, position).IsGpu then "GPU+CPU parallel" else cpuParallel
+GpuBlocker Text
+	ForkCount(Loops(1), 2).GpuBlocker.Length > 0
+	end = function.method.LoopEndOf(position)
+	found = GpuContract(function, position).Blocker(function, position + 1, end, 0)
+	found is "" then "no device kernel" else found
 Report(functions List(EmitFunction)) slow
-	for functions
-		if Asked is not "" and value.Symbol.IndexOf(Asked) >= 0
-			for ForkCount(value, 0).Serials
-				Logger.Log(value)
+	explained = Process.Variable("STRICT_EXPLAIN")
+	if Asked is not "" or explained is not ""
+		for functions
+			ForkCount(value, 0).ReportOne(explained)
+ReportOne(explained Text) slow
+	if Asked is not "" and function.Symbol.IndexOf(Asked) >= 0
+		for Serials
+			Logger.Log(value)
+	if ForkCount.Matches(explained, function.Symbol)
+		for Explains
+			Logger.Log(value)
