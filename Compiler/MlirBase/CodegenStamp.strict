@@ -12,7 +12,6 @@ constant keptExe = "obj/output/Kept/strict.new.exe"
 constant keptProven = "obj/output/Kept/Strict.proven.mlir"
 constant objStrictCodegen = "/obj/Strict.codegen"
 constant objStrictSources = "/obj/Strict.sources"
-constant objStrictVm = "/obj/Strict.vm"
 constant stampsExtension = ".stamps"
 constant strictFiles = "*.strict"
 constant compiler = "/Compiler/"
@@ -70,7 +69,7 @@ Runtimes Texts slow
 	for ("NativeRuntime*.mlir", "*.js", "*.html", "*.metal")
 		files = files + Directory.Files(root + "/Compiler", value)
 	files
-FrontendSources(isVmOnly = false) Texts slow
+FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
 	"./Bytecode/Linking/BinaryFile.strict" is in CodegenStamp(".").FrontendSources
@@ -79,12 +78,9 @@ FrontendSources(isVmOnly = false) Texts slow
 	"./Number.strict" is in CodegenStamp(".").FrontendSources and "./Text.strict" is in CodegenStamp(".").FrontendSources
 	"./Runtime/Core/TestBudget.strict" is in CodegenStamp(".").FrontendSources
 	"./Regex/Regex.strict" is in CodegenStamp(".").FrontendSources
-	"./Compiler/MlirValues/Equality.strict" is not in CodegenStamp(".").FrontendSources(true)
 	for Inputs
-		isFrontend = value.IndexOf(compiler) < 0 or isVmOnly is false and IsCodegen(
-			value, Path(value).FileName.text
-		) is false
-		if isVmOnly and value.IndexOf(compiler) < 0 or value.EndsWith(".strict") and isFrontend
+		isFrontend = value.IndexOf(compiler) < 0 or IsCodegen(value, Path(value).FileName.text) is false
+		if value.EndsWith(".strict") and isFrontend
 			value
 Hashed Text slow
 	Output.Hashed is Output.Hashed
@@ -124,9 +120,7 @@ Pending(path Text) slow
 	File("obj/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
 	File("obj/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
 	File("obj/output/Waiting/obj/Strict.frontend.pending").ReadText is Waiting.Sum(Waiting.Runtimes, 0)
-	File("obj/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0) and File(
-		"obj/output/Waiting/obj/Strict.vm.pending"
-	).ReadText is Waiting.Sum(Waiting.FrontendSources(true), 0)
+	File("obj/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		known = Hashes(Inputs)
@@ -134,7 +128,6 @@ Pending(path Text) slow
 		File(root + "/obj/Strict.sources.pending").Write(Sum(Inputs, ExecutableHash, known))
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
 		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources + Runtimes, 0, known))
-		File(root + "/obj/Strict.vm.pending").Write(Sum(FrontendSources(true), 0, known))
 Promote(executable Text) slow
 	Directory.Create("obj/output/Promoting") is not Error and Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
@@ -146,7 +139,7 @@ Promote(executable Text) slow
 	Promoting.Promote("obj/output/Promoting/relinked.exe") is not Error
 	BinarySources.Recall(Promoting.root + objStrictCodegen, "obj/output/Promoting/relinked.exe") is Promoting.Hashed
 	BinarySources.Recall(Promoting.root + objStrictSources, Process.Current.executable) is Promoting.Built
-	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend", objStrictVm)
+	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend")
 		pending = File(root + value + ".pending")
 		existing = File(root + value)
 		hash = pending.Exists then pending.ReadText else (existing.Exists then existing.ReadLines.First else "")

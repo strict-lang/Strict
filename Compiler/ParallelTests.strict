@@ -170,7 +170,7 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".", recorded 
 	owner = EditedUsers(List(Text), List(Text), root)
 	isCold = stamps.Length is 0
 	for gate.files
-		isLost = isCold and value is in recorded and VerdictLog.Of(value).IsPassed(NamedFiles.None, true) is false
+		isLost = isCold and value is in recorded and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
 		isChanged = isLost or isCold is false and (value is not in stamps or gate.stamps(value) is not stamps(value))
 		isTested = value is not main and (isChanged or VerdictLog.Of(value).IsFailed)
 		if isTested and owner.IsOwn(value)
@@ -186,9 +186,14 @@ DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	isLoaded = loaded.types.names is ResolveCheck.TypeNames(gate.files)
 	inference = isLoaded then loaded else InferenceDisk(root).Load(gate.files, gate.stamps)
 	compiler = MethodGroups.Prepare(
-		FileCompiler(true, isSaving = false, isChecked = true, Known = gate.known), gate.files, root, inference
+		FileCompiler(true, isSaving = false, isChecked = true), gate.files, root, inference
 	)
-	RoundOrder(root).Collect(files, gate, compiler)
+	for files
+		linked = compiler.Build(value, root, gate.files, inference, true, gate.known, gate.stamps)
+		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) is 0
+			VerdictLog.Of(value).ClearFailed
+		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) > 0
+			linked
 FailVerdicts(types List(TypeEntry))
 	ParallelTests(Logger).FailVerdicts(List(TypeEntry)) is not Error
 	folder = Path(path).PathOnly.text
