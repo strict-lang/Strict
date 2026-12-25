@@ -50,7 +50,7 @@ Fold(node Node, block CodeBlock) Node
 	scope = block.scope.With("self type", values.target.TypeName)
 	unshadowed = ConstantCalls(values.inference).Unshadow(node, scope, values.methods)
 	typed = block.scope.TypeOf("outer") is "" then folding.Outer(unshadowed) else unshadowed
-	aligned = PairParts(values).Align(folding.Fold(typed), block)
+	aligned = KindTests(values).Spell(PairParts(values).Align(folding.Fold(typed), block), block)
 	ConversionCodegen(values).Retype(ListJoins(values).Merge(aligned, block), block)
 Handle(node Node, block CodeBlock) CodeBlock
 	Plain.Handle(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
