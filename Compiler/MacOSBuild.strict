@@ -9,6 +9,7 @@ constant builtPrefix = "Built "
 constant overrideFlag = " -Wno-override-module"
 constant unoptimized = " -O0"
 constant onArm64 = MacOSBuild(Toolchain(Platform.MacOS, ".", target = Arm64Target))
+constant onHost = MacOSBuild(Toolchain(Platform.MacOS, ".", builtNatives = List(Text) + "Host.o"))
 constant testExtension = ".test"
 constant linker = "ld"
 constant partTools = "obj/output/Mac/Tools/" + MacOSTools.Release + "/bin/"
@@ -101,8 +102,18 @@ Build(base Text, executable Text, firstMlir Text, secondMlir Text, firstArch = P
 	Cleanup(firstBase, firstOut)
 	Cleanup(secondBase, secondOut)
 	linked.HasFailed then "lipo failed: " + linked.error + linked.Output else builtPrefix + executable
+Tools(architecture Text, mlir Text) Toolchain
+	onHost.Tools(Platform.Arm64, "").target is Arm64Target
+	onHost.Tools(Platform.Arm64, "").builtNatives is List(Text)
+	Toolchain(
+		tools,
+		cpu = architecture.Lower,
+		target = Target(architecture),
+		emitted = mlir,
+		builtNatives = List(Text)
+	)
 Compile(base Text, output Text, mlir Text, architecture Text) Text
-	built = Toolchain(tools, cpu = architecture.Lower, target = Target(architecture), emitted = mlir).Build(base, output)
+	built = Tools(architecture, mlir).Build(base, output)
 	if built.StartsWith(builtPrefix)
 		way = tools.isReleased is false then "" else (IsSplit then " in parts" else " in one piece")
 		Phases.Step("Compiled and linked for " + architecture + way, 0)
