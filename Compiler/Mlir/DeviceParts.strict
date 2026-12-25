@@ -3,7 +3,9 @@ constant Separator = "\n// device callee\n"
 constant Header = "module attributes {llvm.target_triple = \"nvptx64-nvidia-cuda\"} {"
 constant Doubled = DeviceParts.Part(StepFacts.Doubling)
 constant Worth = "// worth the GPU"
-constant isEveryLoop = Process.Variable("STRICT_GPU") is "all"
+constant idle = "module {\n}"
+constant worthy = "module {\n" + Worth + "\n}"
+constant switch = Process.Variable("STRICT_GPU")
 Part(function EmitFunction) Text
 	Doubled.StartsWith(DeviceEmit.DoublingHeader)
 	DeviceParts.Part(StepFacts.Timing) is ""
@@ -57,12 +59,12 @@ IsHeavy(function EmitFunction, position Number) Boolean
 	isWorked = isRead or isGrouped or Cost(function, position).Shift >= 4
 	isMeant = GpuContract(function, position).HasContract
 	WholeKernel(function, position).IsKernel or isProduct or isWorked or isMeant
-IsLaunched(program Text, device Text) Boolean
-	DeviceParts.IsLaunched("", "module {\n" + Worth + "\n}")
-	DeviceParts.IsLaunched("x = func.call @strict_gpu_products(y", "module {\n}")
-	DeviceParts.IsLaunched("func.func private @strict_gpu_products(", "module {\n}") is isEveryLoop
-	DeviceParts.IsLaunched("", "module {\n}") is isEveryLoop
-	device.IndexOf(Worth) >= 0 or IsNativeCalled(program) or isEveryLoop
+IsLaunched(program Text, device Text, gpu = switch) Boolean
+	DeviceParts.IsLaunched("", worthy, "") and DeviceParts.IsLaunched("", worthy, "0") is false
+	DeviceParts.IsLaunched("x = func.call @strict_gpu_products(y", idle, "cpu")
+	DeviceParts.IsLaunched("func.func private @strict_gpu_products(", idle, "") is false
+	DeviceParts.IsLaunched("", idle, "") is false and DeviceParts.IsLaunched("", idle, "all")
+	gpu is not "0" and (device.IndexOf(Worth) >= 0 or IsNativeCalled(program) or gpu is "all")
 IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false
