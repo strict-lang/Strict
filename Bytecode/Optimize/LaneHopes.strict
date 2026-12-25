@@ -1,6 +1,14 @@
 has flow LaneFlow
 has stores Texts
 constant Sample = LaneHopes(LaneFlow.Sample, ("a Pair", "a ?b", "b ?a", "c Pair", "c -", "d ?c", "e ?e", "f Pair", "f Other", "g ?f"))
+Receive(members List(MemberEntry)) List(InstructionEntry)
+	Sample.Receive(StructLanes.Pair.members).First.texts is ("real")
+	Sample.Receive(StructLanes.Pair.members).Length is 2
+	constant splitReal = LaneFlow(LaneFlow.Sample.types, List(Text), "real Pair")
+	LaneHopes(splitReal, List(Text)).Receive(StructLanes.Pair.members).Length is 1
+	for members
+		if flow.FindType(flow.fixed, value.Name) is ""
+			InstructionEntry(InstructionType.StoreConstantToVariable, value.Name, 0)
 Hoped Texts
 	Sample.Hoped is ("a Pair", "b Pair")
 	LaneHopes(LaneFlow.Sample, ("a Pair", "b -")).Hoped is ("a Pair")

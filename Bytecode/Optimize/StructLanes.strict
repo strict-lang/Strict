@@ -22,6 +22,9 @@ constant Custom = TypeEntry("Strict/Custom", (Real, Imaginary), List(MethodEntry
 constant Labeled = TypeEntry("Strict/Named", (MemberEntry("name", "Strict/Text", List(InstructionEntry), false), Real), List(MethodEntry))
 constant Kept = TypeEntry("Strict/Kept", (Real, MemberEntry("Zero", "Strict/Kept", List(InstructionEntry), true)), List(MethodEntry))
 constant Splitting = StructLanes(Inliner((Caller, Pair), true).Inlined)
+constant Given = MemberEntry("pair", "Strict/Pair", List(InstructionEntry), false)
+constant Returning = LaneFlow.Copying + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "changed_0")
+constant Stepping = MethodEntry("Step", List(MemberEntry) + Given, "None", Returning)
 constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Size", List(InstructionEntry))
 constant Widths = (0, Number.SingleBits, Number.DoubleBits)
 constant DataLess = List(Text) + "Strict/Iterator"
@@ -98,9 +101,13 @@ Unlane(method MethodEntry) MethodEntry
 	MethodEntry(method, instructions = Inliner(types, typeMap = typeMap).Loop(method.instructions))
 Rewritten(type TypeEntry, method MethodEntry, skips LaneSkips) MethodEntry
 	Sample.Rewritten(Caller, MethodEntry.CountingLoop, LaneSkips(Sample.types)) is MethodEntry.CountingLoop
+	constant made = MethodEntry("Step", List(MemberEntry), "None", Returning)
+	(Sample.Rewritten(Caller, Stepping, LaneSkips.None).instructions to Text).IndexOf("pair_real") is -1
+	(Sample.Rewritten(Caller, made, LaneSkips.None).instructions to Text).IndexOf("pair_real") > 0
 	fixed = LaneNesting(types, 0, typeMap).CollectFixed(type, method)
 	flow = LaneFlow(types, LaneFlow(types, typeMap = typeMap).Lists(type, method), fixed, skips, typeMap)
-	variables = flow.Variables(method.instructions, List(Text), 4) + fixed
+	received = LaneHopes(flow, List(Text)).Receive(type.members + method.parameters)
+	variables = flow.Variables(received + method.instructions, List(Text), 4) + fixed
 	lanes = StructLanes(types, LoadReuse(method.instructions).RegisterCount, typeMap)
 	mutable laned = List(Text)
 	mutable result = List(InstructionEntry)
