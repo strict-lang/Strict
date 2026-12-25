@@ -13490,7 +13490,8 @@
     %marker = arith.constant 100000000 : i64
     %file = func.call @strict_text_after(%location) : (!llvm.ptr) -> !llvm.ptr
     %digits = func.call @strict_text_after(%file) : (!llvm.ptr) -> !llvm.ptr
-    %firstNumber = llvm.call @atof(%digits) : (!llvm.ptr) -> f64
+    %digitBits = func.call @strict_bits(%digits) : (!llvm.ptr) -> f64
+    %firstNumber = func.call @strict_text_number(%digitBits) : (f64) -> f64
     %first = arith.fptosi %firstNumber : f64 to i64
     %offset = arith.subi %line, %marker : i64
     %sum = arith.addi %first, %offset : i64
@@ -15267,7 +15268,8 @@
     %fileLength = llvm.call @strlen(%file) : (!llvm.ptr) -> i64
     %afterFile = arith.addi %fileLength, %one : i64
     %lineText = llvm.getelementptr %file[%afterFile] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %lineNumber = llvm.call @atof(%lineText) : (!llvm.ptr) -> f64
+    %lineBits = func.call @strict_bits(%lineText) : (!llvm.ptr) -> f64
+    %lineNumber = func.call @strict_text_number(%lineBits) : (f64) -> f64
     %line = arith.fptosi %lineNumber : f64 to i64
     %traced = func.call @strict_error_trace(%error, %location, %line) : (f64, !llvm.ptr, i64) -> f64
     return %traced : f64
@@ -22294,135 +22296,22 @@
     return %result : f64
   }
   llvm.mlir.global internal constant @strict_invalid_number("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00InvalidNumber: \00") : !llvm.array<32 x i8>
-  llvm.mlir.global internal constant @strict_number_powers(dense<[1.0, 10.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15]> : tensor<16xf64>) : !llvm.array<16 x f64>
-  // a decimal number from its first to its last byte: a sign, digits, a point before, between or after them, an exponent
-  // with digits. Nothing else is one (nan, inf, hex, blanks, a zero byte), on every system: strtod reads those, on Linux
-  // and macOS it even puts the bits of "nan(0x...)" into the number, which made an Error pointer of a text from outside.
-  // 0 is no number, 1 the exact number (at most 15 digits, so digits and power are exact), 2 needs the rounding of strtod
-  func.func private @strict_number_read(%data: !llvm.ptr, %size: i64) -> (i64, f64) {
-    %zero = arith.constant 0 : i64
-    %one = arith.constant 1 : i64
-    %two = arith.constant 2 : i64
-    %ten = arith.constant 10 : i64
-    %exact = arith.constant 15 : i64
-    %nothing = arith.constant 0.0 : f64
-    %no = arith.constant false
-    %yes = arith.constant true
-    %zeroDigit = arith.constant 48 : i8
-    %tenDigits = arith.constant 10 : i8
-    %plus = arith.constant 43 : i8
-    %minus = arith.constant 45 : i8
-    %point = arith.constant 46 : i8
-    %small = arith.constant 32 : i8
-    %marker = arith.constant 101 : i8
-    %hasBytes = arith.cmpi sgt, %size, %zero : i64
-    cf.cond_br %hasBytes, ^sign, ^invalid
-  ^sign:
-    %first = llvm.load %data : !llvm.ptr -> i8
-    %isMinus = arith.cmpi eq, %first, %minus : i8
-    %isPlus = arith.cmpi eq, %first, %plus : i8
-    %isSigned = arith.ori %isMinus, %isPlus : i1
-    %start = arith.extui %isSigned : i1 to i64
-    cf.br ^digits(%start, %zero, %zero, %zero, %no : i64, i64, i64, i64, i1)
-  ^digits(%at: i64, %value: i64, %count: i64, %fraction: i64, %hasPoint: i1):
-    %more = arith.cmpi slt, %at, %size : i64
-    cf.cond_br %more, ^look, ^ended
-  ^look:
-    %slot = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %byte = llvm.load %slot : !llvm.ptr -> i8
-    %digit = arith.subi %byte, %zeroDigit : i8
-    %isDigit = arith.cmpi ult, %digit, %tenDigits : i8
-    %next = arith.addi %at, %one : i64
-    cf.cond_br %isDigit, ^digit, ^other
-  ^digit:
-    %wide = arith.extui %digit : i8 to i64
-    %shifted = arith.muli %value, %ten : i64
-    %longer = arith.addi %shifted, %wide : i64
-    %hasRoom = arith.cmpi slt, %count, %exact : i64
-    %kept = arith.select %hasRoom, %longer, %value : i64
-    %counted = arith.addi %count, %one : i64
-    %behind = arith.extui %hasPoint : i1 to i64
-    %places = arith.addi %fraction, %behind : i64
-    cf.br ^digits(%next, %kept, %counted, %places, %hasPoint : i64, i64, i64, i64, i1)
-  ^other:
-    %isPoint = arith.cmpi eq, %byte, %point : i8
-    %isFirstPoint = arith.xori %hasPoint, %yes : i1
-    %isDecimal = arith.andi %isPoint, %isFirstPoint : i1
-    cf.cond_br %isDecimal, ^digits(%next, %value, %count, %fraction, %yes : i64, i64, i64, i64, i1), ^marked
-  ^marked:
-    %lowered = arith.ori %byte, %small : i8
-    %isMarker = arith.cmpi eq, %lowered, %marker : i8
-    %hasDigits = arith.cmpi sgt, %count, %zero : i64
-    %hasSign = arith.cmpi slt, %next, %size : i64
-    %isExponent = arith.andi %isMarker, %hasDigits : i1
-    %isLong = arith.andi %isExponent, %hasSign : i1
-    cf.cond_br %isLong, ^exponentSign, ^invalid
-  ^exponentSign:
-    %signSlot = llvm.getelementptr %data[%next] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %signByte = llvm.load %signSlot : !llvm.ptr -> i8
-    %isLess = arith.cmpi eq, %signByte, %minus : i8
-    %isMore = arith.cmpi eq, %signByte, %plus : i8
-    %isExponentSigned = arith.ori %isLess, %isMore : i1
-    %signWidth = arith.extui %isExponentSigned : i1 to i64
-    %power = arith.addi %next, %signWidth : i64
-    %hasPower = arith.cmpi slt, %power, %size : i64
-    cf.cond_br %hasPower, ^exponent(%power : i64), ^invalid
-  ^exponent(%powerAt: i64):
-    %powerSlot = llvm.getelementptr %data[%powerAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %powerByte = llvm.load %powerSlot : !llvm.ptr -> i8
-    %powerDigit = arith.subi %powerByte, %zeroDigit : i8
-    %isPower = arith.cmpi ult, %powerDigit, %tenDigits : i8
-    cf.cond_br %isPower, ^exponentNext, ^invalid
-  ^exponentNext:
-    %powerNext = arith.addi %powerAt, %one : i64
-    %morePower = arith.cmpi slt, %powerNext, %size : i64
-    cf.cond_br %morePower, ^exponent(%powerNext : i64), ^rounded
-  ^ended:
-    %isShort = arith.cmpi sle, %count, %exact : i64
-    %isAny = arith.cmpi sgt, %count, %zero : i64
-    cf.cond_br %isAny, ^whole, ^invalid
-  ^whole:
-    cf.cond_br %isShort, ^exactly, ^rounded
-  ^exactly:
-    %powers = llvm.mlir.addressof @strict_number_powers : !llvm.ptr
-    %powerOfTen = llvm.getelementptr %powers[%fraction] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %divisor = llvm.load %powerOfTen : !llvm.ptr -> f64
-    %whole = arith.sitofp %value : i64 to f64
-    %magnitude = arith.divf %whole, %divisor : f64
-    %negated = arith.negf %magnitude : f64
-    %number = arith.select %isMinus, %negated, %magnitude : f64
-    return %one, %number : i64, f64
-  ^rounded:
-    return %two, %nothing : i64, f64
-  ^invalid:
-    return %zero, %nothing : i64, f64
-  }
-  // all of the text has to be the number (strict_number_read), a number too large for a Number is none; a short span (a
+  // all of the text has to be the number, strtod alone reads "abc" as 0 and "12 monkeys" as 12; a short span (a
   // number in a file line) is ended with its zero byte on the stack instead of being copied to the heap
   func.func private @strict_text_number(%text: f64) -> f64 {
     %one = arith.constant 1 : i64
     %endSlot = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
     %buffer = llvm.alloca %one x !llvm.array<64 x i8> : (i64) -> !llvm.ptr
-    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
-    %source = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
-    %read:2 = func.call @strict_number_read(%source, %bytes) : (!llvm.ptr, i64) -> (i64, f64)
-    %isExact = arith.cmpi eq, %read#0, %one : i64
-    cf.cond_br %isExact, ^exact, ^inexact
-  ^exact:
-    return %read#1 : f64
-  ^inexact:
-    %none = arith.constant 0 : i64
-    %isNone = arith.cmpi eq, %read#0, %none : i64
-    cf.cond_br %isNone, ^invalid, ^long
-  ^long:
     %bits = arith.bitcast %text : f64 to i64
     %isSpan = func.call @strict_span_is(%bits) : (i64) -> i1
     cf.cond_br %isSpan, ^spanned, ^heap
   ^spanned:
+    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
     %limit = arith.constant 64 : i64
     %isShort = arith.cmpi ult, %bytes, %limit : i64
     cf.cond_br %isShort, ^stack, ^heap
   ^stack:
+    %source = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
     %copied = llvm.call @memcpy(%buffer, %source, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %ending = llvm.getelementptr %buffer[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %zeroByte = arith.constant 0 : i8
@@ -22433,12 +22322,13 @@
     cf.br ^parse(%pointer : !llvm.ptr)
   ^parse(%a: !llvm.ptr):
     %result = llvm.call @strtod(%a, %endSlot) : (!llvm.ptr, !llvm.ptr) -> f64
-    %infinite = arith.constant 0x7FF0000000000000 : f64
-    %least = arith.constant 0xFFF0000000000000 : f64
-    %isBelow = arith.cmpf olt, %result, %infinite : f64
-    %isAbove = arith.cmpf ogt, %result, %least : f64
-    %isFinite = arith.andi %isBelow, %isAbove : i1
-    cf.cond_br %isFinite, ^number, ^invalid
+    %end = llvm.load %endSlot : !llvm.ptr -> !llvm.ptr
+    %last = llvm.load %end : !llvm.ptr -> i8
+    %none = arith.constant 0 : i8
+    %isAtEnd = arith.cmpi eq, %last, %none : i8
+    %isMoved = llvm.icmp "ne" %end, %a : !llvm.ptr
+    %isWhole = arith.andi %isAtEnd, %isMoved : i1
+    cf.cond_br %isWhole, ^number, ^invalid
   ^number:
     return %result : f64
   ^invalid:
@@ -22456,11 +22346,6 @@
   func.func private @strict_text_boolean(%text: f64) -> f64 {
     %zero = arith.constant 0 : i32
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
-    %size = func.call @strict_text_size(%text) : (f64) -> i64
-    %visible = llvm.call @strlen(%pointer) : (!llvm.ptr) -> i64
-    %isPlain = arith.cmpi eq, %size, %visible : i64
-    cf.cond_br %isPlain, ^plain, ^invalid
-  ^plain:
     %trueTextLengths = llvm.mlir.addressof @strict_true_text : !llvm.ptr
     %trueText = llvm.getelementptr %trueTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %trueOrder = llvm.call @strcmp(%pointer, %trueText) : (!llvm.ptr, !llvm.ptr) -> i32
