@@ -74,7 +74,8 @@ Icone(executable Text) Text
 	File("obj/output/Edited.html").Write("<head></head>") is not Error
 	Editing.Icone("obj/output/Edited.html") is "Built obj/output/Edited.html"
 	page = Text.Combine(File(executable).ReadLines, "\n")
-	source = executable.Replace("/.new/", "/").Replace("/Release/Web/", "/obj/").Replace(htmlExtension, "")
+	placed = executable.Replace("/.new/", "/").Replace(Toolchain.TrialFolder, "Web")
+	source = placed.Replace("/Release/Web/", "/obj/").Replace(htmlExtension, "")
 	own = Release(source).Icon is not TypeSource.Root + "/Strict.ico"
 	File(executable).Write(Favicons(page, own then "favicon.ico" else "https://strict-lang.org/img/favicon.ico"))
 	"Built " + executable

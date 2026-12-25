@@ -32,7 +32,7 @@ MobilePackage(platform Number)
 		Content(Parent + releaseContent)
 	release = Parent + "/Release/iOS"
 	Refresh(release, release + contentText, base, (".ios.a", ".simulator.a"))
-Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
+Package(web = "", isCrossing = false, platform = -1, isReleased = false)
 	Release("Examples/Sum").Package is not Error
 	Release("Missing/App.test").Package is not Error
 	Release("obj/output/Windowed/App").Package is not Error
@@ -47,9 +47,9 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
 		return
-	if isWeb
-		Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
-		page = MacOSBundle.LinkedProgram(Parent + "/Release/Web/" + Label(BuildOutput.Deliver(base)) + htmlExtension)
+	if web is not ""
+		Refresh(web, web + contentText, base, List(Text))
+		page = MacOSBundle.LinkedProgram(web + "/" + Label(BuildOutput.Deliver(base)) + htmlExtension)
 		return WasmImports.Prove(page.Substring(0, page.Length - htmlExtension.Length))
 	if isReleased or isCrossing
 		NativePackage(isCrossing, isReleased)

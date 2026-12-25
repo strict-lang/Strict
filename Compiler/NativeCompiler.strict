@@ -153,7 +153,8 @@ IsRefused(rest Texts) Boolean native
 	isSelf = Path(rest(0)).FileName.text is selfBuild
 	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
 		return false
-	ReleaseFolder(logger, rest(0), Executable(rest(1), Process.Current.executable)).IsRefused(rest(1))
+	tool = Executable(rest(1), Process.Current.executable)
+	ReleaseFolder(logger, rest(0), tool, build.isWeb and build.isEdited).IsRefused(rest(1))
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
 	cached = emission
 	options = Options(rest)

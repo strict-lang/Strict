@@ -1,5 +1,6 @@
 has root Text
 has executable Text
+constant Stopped = "Release build refused, "
 constant CommitFile = "/obj/Strict.commit"
 constant probe = GitFolder("obj/output/TestedGit")
 constant isReady = probe.IsMarkedPushed
@@ -46,4 +47,4 @@ Refusal(used Texts) Text slow
 	if changed.Length is 0
 		return ""
 	tested = "the tested commit " + Commit.Substring(0, shortHash) + " of " + executable
-	"Release build refused, " + root + " is not as in " + tested + ": " + Text.Combine(changed, ", ")
+	Stopped + root + " is not as in " + tested + ": " + Text.Combine(changed, ", ")

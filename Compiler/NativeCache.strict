@@ -46,14 +46,16 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	prefix + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
+	NativeCache(build, ("Examples/Sum.strict", ".", webText, editText)).Output is "./Examples/Release/Trial/Web/Sum.html"
 	Platform.Current is not Platform.Windows or NativeCache(
 		build, ("Examples/Sum.strict", ".", windowsText)
 	).Output is "./Examples/Release/Windows/Sum.exe"
 	program = command is build and NativeBuild.IsProgram(rest(0))
 	base = NativeBuild.Output(rest(0), program)
-	if webText is in NativeCompiler.Options(rest)
-		return Release(base).Parent + "/Release/Web/" + Path(base).FileName.text + htmlExtension
-	Toolchain(Platform.Current, rest(1), isReleased = windowsText is in NativeCompiler.Options(rest)).Executable(base)
+	options = NativeCompiler.Options(rest)
+	if webText is in options
+		return Toolchain(Platform.Current, rest(1), isWeb = true, isEdited = editText is in options).Executable(base)
+	Toolchain(Platform.Current, rest(1), isReleased = windowsText is in options).Executable(base)
 Stamp(path Text) Text
 	NativeCache.Stamp("obj/output/missing") is "unknown"
 	NativeCache.Stamp(Process.Current.executable).Length is 16

@@ -12,6 +12,7 @@ has emitted = ""
 has stamp = ""
 has isLowered = false
 has builtNatives = List(Text)
+constant TrialFolder = "Trial/Web"
 constant Needed = ("mlir-opt", "mlir-translate", "clang", "opt", "llc")
 constant windowsFolders = ("C:/Program Files/LLVM/bin/", "C:/msys64/ucrt64/bin/")
 constant linuxRelease = "LLVM-23.1.3-Linux-X64"
@@ -76,12 +77,13 @@ Executable(base Text) Text
 	OnWindows.Executable("./Math/obj/Tests.test") is "./Math/obj/Tests.test.exe"
 	OnLinux.Executable("./Examples/obj/ProcessImage") is "./Examples/ProcessImage"
 	Toolchain(OnWindows, isWeb = true).Executable("./A/obj/B") is "./A/Release/Web/B.html"
+	Toolchain(OnWindows, isWeb = true, isEdited = true).Executable("./A/obj/B") is "./A/Release/Trial/Web/B.html"
 	Toolchain(Platform.Android, ".").Executable("./A/obj/B") is "./A/B.android.so"
 	Toolchain(OnWindows, isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Release/Windows/Sum.exe"
 	Toolchain(OnWindows, isReleased = true).Executable("./Compiler/obj/Strict") is "./strict.exe"
 	Toolchain(Platform.MacOS, ".", isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Sum"
 	if isWeb
-		return BuildOutput.ReleasePath(base, "Web") + ".html"
+		return BuildOutput.ReleasePath(base, isEdited then TrialFolder else "Web") + ".html"
 	program = BuildOutput.Deliver(base)
 	if platform is Platform.Android
 		return program + ".android.so"

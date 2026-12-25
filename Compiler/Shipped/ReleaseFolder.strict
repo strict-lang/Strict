@@ -1,6 +1,7 @@
 has logger
 has target Text
 has strict = ""
+has isTrial = false
 constant AtOnce = 40
 constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
@@ -41,15 +42,20 @@ Own(used Texts, root Text) Texts
 			value
 IsRefused(root Text) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
-	strange = root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root))
-	if strange is not ""
-		logger.Log(strange)
+	if IsStopped(root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root)))
 		return true
 	checked = TreeFiles
 	if HasFolderIssue(root, checked)
 		return true
 	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
 	used.Length > 0 and HasBatchProblem(root, "used files of other folders", used)
+IsStopped(strange Text) Boolean
+	ReleaseFolder(Logger, user).IsStopped(TestedState.Stopped + "a")
+	ReleaseFolder(Logger, user, isTrial = true).IsStopped(TestedState.Stopped + "a") is false
+	ReleaseFolder(Logger, user).IsStopped("") is false
+	if strange is not ""
+		logger.Log(isTrial then strange.Replace(TestedState.Stopped, "Only to try, not to publish: ") else strange)
+	strange is not "" and isTrial is false
 TreeFiles Texts slow
 	ReleaseFolder(Logger, "Missing/App.strict").TreeFiles.Length is 0
 	if Directory.Exists(Checked) is false

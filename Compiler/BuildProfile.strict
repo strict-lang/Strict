@@ -136,7 +136,9 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 		BuiltSources(tools.root).Settle(built)
 		CodegenStamp(tools.root).Promote(built)
 	started = Process.Elapsed
-	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)
+	page = Toolchain(tools, isEdited = build.isEdited).Executable(base)
+	web = tools.isWeb then Path(page).PathOnly.text else ""
+	Release(base).Package(web, build.isCrossing, build.Target, build.isReleased)
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
