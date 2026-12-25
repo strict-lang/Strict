@@ -3,15 +3,23 @@ has seen Texts
 constant Steps = 12
 constant Sample = ProvenChanges(
 	KnownTypes(
-		("Ticker", "Tal", "List", "Show", "Shape"),
+		("Ticker", "Tal", "List", "Show", "Shape", "Runner"),
 		(
 			Scope(("count", "queue", "other", "Shape"), ("Number", "List(Task)", "Tal", "Shape")),
 			Scope("note", "Number"),
 			KnownTypes.NoMembers,
 			KnownTypes.NoMembers,
+			KnownTypes.NoMembers,
+			Scope(("runner", "step"), ("Shape", "Number"))
+		),
+		(
+			KnownTypes.NoMembers,
+			KnownTypes.NoMembers,
+			KnownTypes.NoMembers,
+			KnownTypes.NoMembers,
+			KnownTypes.NoMembers,
 			KnownTypes.NoMembers
 		),
-		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
 		(
 			Scope(
 				(
@@ -32,7 +40,8 @@ constant Sample = ProvenChanges(
 				("Pass touches 0", "Read touches 0", "On touches 0", "Any touches 0", "from touches 1", "Again touches 0"),
 				("Next", "Length", "Pass@0", ".Pass@0", "=", "Again@0")
 			),
-			Scope((" trait", "Move types"), ("true", "Ticker"))
+			Scope((" trait", "Move types"), ("true", "Ticker")),
+			Scope("Dash alters", "step:=")
 		)
 	)
 )
@@ -83,11 +92,12 @@ IsChanged(type Text, method Text) Boolean
 	isMutable and name is not method or Alter(type, name).Length > 0
 IsTraitChange(type Text, method Text) Boolean
 	Sample.IsTraitChange("Shape", "Move") and Sample.IsTraitChange("Shape", "Area") is false
+	Sample.IsTraitChange("Shape", "Dash")
 	Sample.IsTraitChange("Ticker", "Next") is false and Sample.IsTraitChange("Shape", "Note") is false
 	if types.ParameterScope(type).TypeOf(trait) is ""
 		return false
 	for types.names
-		if types.MembersOf(value).TypeOf(type) is type and Alter(value, method).Length > 0
+		if type is in types.MembersOf(value).types and Alter(value, method).Length > 0
 			return true
 	false
 IsHanded(kind Text, use Text, owner Text) Boolean
