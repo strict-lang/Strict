@@ -25,6 +25,7 @@ constant xI8 = " x i8>"
 constant openQuote = "(\""
 constant llvmArray = "\") : !llvm.array<"
 constant colon = " : "
+constant umlaut = outer.Text.Utf8((195, 188))
 constant llvmPtrLlvmPtr = " : !llvm.ptr, !llvm.ptr"
 Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
 	Counted.Lines.Length is 14
@@ -107,12 +108,13 @@ Function(function EmitFunction, file Text) Texts
 	Counted.Function(Calls.Shapes, "Shape.strict").Length is 3
 	constant lined = EmitFunction(Calls.Shapes, method = Lined)
 	Counted.Function(lined, "Shape.strict").First.EndsWith("Shape.Run\\00Shape.strict\\005\\00" + llvmArray + "25 x i8>")
+	Counted.Function(lined, "Shap" + umlaut + ".strict").First.EndsWith("26 x i8>")
 	location = TypeSource(function.type).Location(function.method.Name, file)
 	valued = Valued(function)
 	first = function.FirstLine to Text
 	content = location.Replace(inText, number00) + number00 + first + number00 + valued.Named + "\")"
 	where = "  llvm.mlir.global internal constant @w" + function.Symbol + openQuote + content
-	located = where + " : !llvm.array<" + (location.Length - 1 + first.Length + valued.Size) + xI8
+	located = where + " : !llvm.array<" + (location.Bytes.Length - 1 + first.Length + valued.Size) + xI8
 	mutable lines = List(Mutable(Text)) + located
 	mutable hasLoop = false
 	for function.method.instructions
@@ -156,12 +158,14 @@ Global(function EmitFunction, position Number, file Text) Text
 NameGlobal(function EmitFunction, position Number, file Text) Text
 	Counted.NameGlobal(Counted.functions.First, 0, "Counter.strict").IndexOf("Run\\00") > 0
 	Counted.NameGlobal(Counted.functions.First, 0, "C.strict").IndexOf("\\00Counter.Run\\00C.strict\\000\\00") > 0
+	Counted.NameGlobal(Counted.functions.First, 0, "C.strict").EndsWith("27 x i8>")
+	Counted.NameGlobal(Counted.functions.First, 0, umlaut + ".strict").EndsWith("28 x i8>")
 	name = function.method.Name
 	location = TypeSource(function.type).Location(name, file)
 	line = function.method.instructions(position).line to Text
 	content = name + number00 + location.Replace(inText, number00) + number00 + line + number00
 	global = "  llvm.mlir.global internal constant @s" + function.Symbol + "_" + position
-	global + openQuote + content + llvmArray + (name.Length + location.Length + line.Length) + xI8
+	global + openQuote + content + llvmArray + (name.Length + location.Bytes.Length + line.Length) + xI8
 PrintGlobal(function EmitFunction, position Number, entry InstructionEntry) Text
 	Counted.PrintGlobal(Calls.Shapes, 3, Calls.Shapes.method.instructions(3)).StartsWith("  llvm")
 	constants = ConstantPool(function, position)

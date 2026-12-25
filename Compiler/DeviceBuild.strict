@@ -161,6 +161,7 @@ Emb(host Text, ptx Texts, base Text) Text
 Reference(host Text, base Text, newer Text) Text
 	Missing.Reference("module {\n}", "A", "// a").EndsWith("hash:A\\001446433\\00\") : !llvm.array<15 x i8>\n}")
 	Missing.Reference("module {\n}", "A", "// abc").EndsWith("hash:A\\0026501\\00\") : !llvm.array<13 x i8>\n}")
+	Missing.Reference("module {\n}", Text.Utf8((195, 188)), "// a").EndsWith("!llvm.array<16 x i8>\n}")
 	PtxCache("obj/output/Shared.runtime").Remember("module {\n}", ("// b", "")) is ("// b", "")
 	Missing.Reference("module {\n}", "obj/output/Shared", "// a").IndexOf("hash:Shared\\007868034\\00") > 0
 	stem = Path(base).FileName.text
@@ -168,5 +169,5 @@ Reference(host Text, base Text, newer Text) Text
 	constant hashModulus = 9999991
 	hash = "" + (HashCode(newer + shared).number % hashModulus)
 	global = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"hash:" + stem + "\\00" + hash + "\\00\")"
-	declared = global + " : !llvm.array<" + (stem.Length + hash.Length + 7) + " x i8>\n}"
+	declared = global + " : !llvm.array<" + (stem.Bytes.Length + hash.Length + 7) + " x i8>\n}"
 	host.Substring(0, host.Length - 1) + declared
