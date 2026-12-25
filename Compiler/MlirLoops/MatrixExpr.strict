@@ -1,0 +1,186 @@
+has function EmitFunction
+has bindings = Dictionary(Text, Text)
+constant arithmetic = (InstructionType.Add, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
+constant pureInside = (
+	InstructionType.LoadVariableToRegister,
+	InstructionType.LoadConstantToRegister,
+	InstructionType.IndexCall,
+	InstructionType.CheckError
+)
+constant Sample = MatrixExpr(TensorEmission.Multiplying.function)
+constant storedCode = ("Run Number", "\tx = 3", "\ty = x + 2", "\t(y / 2).Floor + (1, 2)(0)")
+constant storedEntry = TypeCodegen("Strict/SampleExpr", storedCode, ValueCodegen.NoTypes, List(Text)).Entry
+constant storedSample = MatrixExpr(EmitFunction(List(TypeEntry) + storedEntry, storedEntry, storedEntry.methods.First))
+constant floorName = "Floor"
+constant accTag = "$acc"
+JoinOp(op Text, left Text, right Text) Text
+	MatrixExpr.JoinOp("+", "b", "a") is "(+ a b)"
+	MatrixExpr.JoinOp("+", "(+ c a)", "b") is "(+ a b c)"
+	MatrixExpr.JoinOp("*", "1", "x") is "x" and MatrixExpr.JoinOp("+", "0", "x") is "x"
+	if left is "?" or right is "?"
+		return "?"
+	if op is "+" and (left is "0" or right is "0")
+		return left is "0" then right else left
+	if op is "*" and (left is "1" or right is "1")
+		return left is "1" then right else left
+	"(" + op + " " + Text.Combine((Parts(op, left) + Parts(op, right)).Sorted, " ") + ")"
+Parts(op Text, expr Text) Texts
+	MatrixExpr.Parts("+", "(+ a (* b c))") is ("a", "(* b c)")
+	prefix = "(" + op + " "
+	if expr.StartsWith(prefix) is false or expr.EndsWith(")") is false
+		return List(Text) + expr
+	SplitTop(expr.Substring(prefix.Length, expr.Length - prefix.Length - 1))
+SplitTop(body Text) Texts
+	MatrixExpr.SplitTop("a (* b c) d") is ("a", "(* b c)", "d")
+	mutable out = List(Mutable(Text))
+	mutable depth = 0
+	mutable start = 0
+	for body.Length
+		ch = body(index)
+		depth = depth + (ch is "(" then 1 else (ch is ")" then -1 else 0))
+		if depth is 0 and ch is " "
+			out.Add(body.Substring(start, index - start))
+			start = index + 1
+	out + body.Substring(start)
+OfRegister(position Number, register Number, depth = 0) Text
+	Sample.OfRegister(0, 99) is "?"
+	Sample.OfRegister(0, 0, 12) is "?"
+	writer = depth > 10 or register < 0 then -1 else KindFacts(function).Writer(position, register)
+	if writer < 0
+		return "?"
+	entry = function.method.instructions(writer)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return OfVariable(writer, entry.texts(0), depth + 1)
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return WholeText(PayloadDecoder(entry).Value(1))
+	if entry.kind is InstructionType.IndexCall
+		return Index(writer, entry, depth + 1)
+	byOp = entry.kind is in arithmetic then Binary(writer, entry, depth + 1) else "?"
+	entry.kind is InstructionType.Invoke then Call(writer, entry, depth + 1) else byOp
+OfVariable(position Number, name Text, depth Number) Text
+	Sample.OfVariable(0, "left", 0) is "left"
+	if name is in bindings
+		return bindings(name)
+	stores = CountStores(name)
+	if stores is 0
+		return name
+	stored = stores is 1 then KindFacts(function).Store(position, name) else -1
+	stored < 0 then "?" else OfStored(stored, depth + 1)
+OfStored(stored Number, depth Number) Text
+	storedSample.OfStored(0, 0) is "3" or storedSample.OfStored(0, 0) is "?"
+	entry = function.method.instructions(stored)
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return WholeText(PayloadDecoder(entry).Value(0))
+	entry.kind is InstructionType.StoreRegisterToVariable then OfRegister(stored, entry.payload(0), depth) else "?"
+CountStores(name Text) Number
+	Sample.CountStores("left") is 0
+	storedSample.CountStores("x") is 1
+	mutable count = 0
+	for function.method.instructions
+		isReg = value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+		isConst = value.kind is InstructionType.StoreConstantToVariable and value.texts.Last is name
+		count = isReg or isConst then count + 1 else count
+	count
+Binary(position Number, entry InstructionEntry, depth Number) Text
+	Sample.Binary(0, InstructionEntry(InstructionType.Add, "", (2, 98, 99)), 0) is "?"
+	left = OfRegister(position, entry.payload(1), depth)
+	right = OfRegister(position, entry.payload(2), depth)
+	if left is "?" or right is "?"
+		return "?"
+	if entry.kind is InstructionType.Add or entry.kind is InstructionType.Multiply
+		return JoinOp(entry.kind is InstructionType.Add then "+" else "*", left, right)
+	"(" + left + (entry.kind is InstructionType.Divide then "/" else "%") + right + ")"
+Index(position Number, entry InstructionEntry, depth Number) Text
+	Sample.Index(0, InstructionEntry(InstructionType.IndexCall, "left", (2, 99, -1)), 0) is "?"
+	base = OfVariable(position, entry.texts(0), depth)
+	idx = OfRegister(position, entry.payload(1), depth)
+	base is "?" or idx is "?" then "?" else base + "[" + idx + "]"
+Call(position Number, entry InstructionEntry, depth Number) Text
+	Sample.Call(0, InstructionEntry.Invoke(0, ("Strict/Number", "Abs", "Strict/Number"), List(Number), -1), 0) is "?"
+	decoder = PayloadDecoder(entry)
+	if decoder.Text(2) is not floorName or decoder.Instance < 0
+		return "?"
+	arg = OfRegister(position, decoder.Instance, depth)
+	arg is "?" then "?" else "Floor(" + arg + ")"
+WholeText(literal VmValue) Text
+	Sample.WholeText(VmValue.OfText("a")) is "?"
+	Sample.WholeText(VmValue.OfNumber(2.5)) is "?" and Sample.WholeText(VmValue.OfNumber(3)) is "3"
+	isNum = literal.kind is in (TypeName.Number, "Strict/Number")
+	isNum and literal.number is literal.number.Floor then literal.number to Text else "?"
+CallBindings(callAt Number, callee EmitFunction) Dictionary(Text, Text)
+	Sample.CallBindings(0, Sample.function).Length is 1
+	decoder = PayloadDecoder(function.method.instructions(callAt))
+	mutable mapped = Dictionary(("index", "$k"))
+	for callee.method.parameters
+		mapped(value.Name) = index < decoder.ArgumentCount then OfRegister(callAt, decoder.Arguments(index)) else "?"
+	mapped
+InnerDot(callee EmitFunction, mapped Dictionary(Text, Text)) Texts
+	Sample.InnerDot(EmitFunction.Counter, Dictionary(Text, Text)).Length is 0
+	loops = LoopPositions(callee)
+	if loops.Length is not 1
+		return List(Text)
+	loopAt = loops.First
+	endAt = callee.method.LoopEndOf(loopAt)
+	if StepEntry(callee, loopAt).IsCollecting or callee.method.instructions(loopAt).payload(1) is 1
+		return List(Text)
+	acc = AccumulatorName(callee, loopAt, endAt)
+	if acc is "" or IsPureDotLoop(callee, loopAt, endAt, acc) is false
+		return List(Text)
+	storeAt = AccStore(callee, loopAt, endAt, acc)
+	innerCount = MatrixExpr(callee, mapped).OfRegister(loopAt, callee.method.instructions(loopAt).payload(0))
+	mutable withAcc = mapped
+	withAcc(acc) = accTag
+	accExpr = MatrixExpr(callee, withAcc).OfRegister(storeAt, callee.method.instructions(storeAt).payload(0))
+	UnpackDot(innerCount, accExpr)
+LoopPositions(callee EmitFunction) Numbers
+	Sample.LoopPositions(EmitFunction.Counter).Length is 1
+	Sample.LoopPositions(storedSample.function).Length is 0
+	for callee.method.instructions
+		if value.kind is InstructionType.LoopBegin
+			index
+AccumulatorName(callee EmitFunction, loopAt Number, endAt Number) Text
+	Sample.AccumulatorName(EmitFunction.Counter, 0, 0) is ""
+	steps = callee.method.instructions
+	if steps.Length < endAt + 3 or steps.Last.kind is not InstructionType.Return
+		return ""
+	retWriter = KindFacts(callee).Writer(steps.Length - 1, steps.Last.payload(0))
+	if retWriter <= endAt or steps(retWriter).kind is not InstructionType.LoadVariableToRegister
+		return ""
+	acc = steps(retWriter).texts(0)
+	initAt = KindFacts(callee).Store(loopAt, acc)
+	isConst = initAt >= 0 and steps(initAt).kind is InstructionType.StoreConstantToVariable
+	isZero = isConst and WholeText(PayloadDecoder(steps(initAt)).Value(0)) is "0"
+	isZero and MatrixExpr(callee).CountStores(acc) is 2 then acc else ""
+IsPureDotLoop(callee EmitFunction, loopAt Number, endAt Number, acc Text) Boolean
+	Sample.IsPureDotLoop(EmitFunction.Counter, 0, 0, "sum") is false
+	for Range(loopAt + 1, endAt)
+		entry = callee.method.instructions(value)
+		isAllowed = entry.kind is in pureInside or entry.kind is in arithmetic
+		isFloor = entry.kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is floorName
+		isAccStore = entry.kind is InstructionType.StoreRegisterToVariable and entry.texts(0) is acc
+		if (isAllowed or isFloor or isAccStore) is false
+			return false
+	AccStore(callee, loopAt, endAt, acc) > loopAt
+AccStore(callee EmitFunction, loopAt Number, endAt Number, acc Text) Number
+	Sample.AccStore(EmitFunction.Counter, 0, 0, "sum") is -1
+	for Range(loopAt + 1, endAt)
+		entry = callee.method.instructions(value)
+		if entry.kind is InstructionType.StoreRegisterToVariable and entry.texts(0) is acc
+			return value
+	Number.NotFound
+UnpackDot(innerCount Text, accExpr Text) Texts
+	Sample.UnpackDot("n", "(+ $acc (* a[0] b[1]))") is ("n", "a", "0", "b", "1")
+	Sample.UnpackDot("n", "(+ $acc a[0])").Length is 0
+	sumParts = Parts("+", accExpr)
+	if innerCount is "?" or sumParts.Length is not 2 or sumParts.First is not accTag
+		return List(Text)
+	mulParts = Parts("*", sumParts.Last)
+	if mulParts.Length is not 2
+		return List(Text)
+	b1 = mulParts.First.IndexOf("[")
+	b2 = mulParts.Last.IndexOf("[")
+	if b1 < 1 or b2 < 1 or mulParts.First.EndsWith("]") is false or mulParts.Last.EndsWith("]") is false
+		return List(Text)
+	i1 = mulParts.First.Substring(b1 + 1, mulParts.First.Length - b1 - 2)
+	i2 = mulParts.Last.Substring(b2 + 1, mulParts.Last.Length - b2 - 2)
+	(innerCount, mulParts.First.Substring(0, b1), i1, mulParts.Last.Substring(0, b2), i2)

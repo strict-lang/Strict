@@ -1,0 +1,238 @@
+has function EmitFunction
+constant matrixCall = "    %tensored = func.call @strict_gpu_products_matrix(%tensorPtx, "
+constant matrixSig = ") : (!llvm.ptr, f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, f64) -> f64"
+constant f64Call = "    %tensored = func.call @strict_cpu_products_f64("
+constant f64Sig = ") : (f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64) -> f64"
+constant stridedHead = "    %tensored = func.call @strict_gpu_products(%tensorPtx, %mm0, %mm1, %mm2, %mm3, %mm4)"
+constant stridedCall = stridedHead + " : (!llvm.ptr, f64, f64, f64, f64, f64) -> f64"
+constant ptxLine = "    %tensorPtx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr"
+constant plainKind = "plain"
+constant stridedKind = "strided"
+constant rowTag = "$row"
+constant colTag = "$col"
+constant cellTag = "$cell"
+constant divCell = "Floor(($cell/"
+constant modCell = "($cell%"
+constant at0 = "[0]"
+constant at1 = "[1]"
+constant at2 = "[2]"
+constant at3 = "[3]"
+constant constOne = "arith.constant 1"
+constant baseArgs = "%mmL, %mmR, %mm1, %mmd3, %mmd4, %mmd5, %mmz, %mmz, %mmd4, %mm1, %mmz, %mmz, %mmri, %mmrc"
+constant sampleDotCode = (
+	"Dot(left Float32s, right Float32s, size Number, cell Number) Number",
+	"\trow = (cell / size).Floor * size",
+	"\tcol = cell % size",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(row + index) * right(index * size + col)",
+	"\tsum",
+	"Multiply(left Float32s, right Float32s, size Number) Float32s",
+	"\tfor size * size",
+	"\t\tDot(left, right, size, index)",
+	"Elementwise(left Float32s, right Float32s, size Number) Float32s",
+	"\tfor size",
+	"\t\tleft(index) * right(index)",
+	"Dot64(left Numbers, right Numbers, size Number, cell Number) Number",
+	"\trow = (cell / size).Floor * size",
+	"\tcol = cell % size",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(row + index) * right(index * size + col)",
+	"\tsum",
+	"Multiply64(left Numbers, right Numbers, size Number) Numbers",
+	"\tfor size * size",
+	"\t\tDot64(left, right, size, index)"
+)
+constant sampleEntry = TypeCodegen("Strict/SampleMat", sampleDotCode, ValueCodegen.NoTypes, List(Text)).Entry
+constant sampleMul = EmitFunction(List(TypeEntry) + sampleEntry, sampleEntry, sampleEntry.methods(1))
+constant sampleElem = EmitFunction(List(TypeEntry) + sampleEntry, sampleEntry, sampleEntry.methods(2))
+constant sampleMul64 = EmitFunction(List(TypeEntry) + sampleEntry, sampleEntry, sampleEntry.methods(4))
+constant samplePlainSpec = (plainKind, "left", "right", "size", "size", "size", "size", "1")
+constant sampleDot1D = ("size", "left", "(+ $k (* Floor(($cell/size)) size))", "right", "(+ ($cell%size) (* $k size))")
+constant sampleDot2D = ("size", "left", "(+ $k (* $row size))", "right", "(+ $col (* $k size))")
+constant stridedSpec = (stridedKind, "left", "right", "shape", "strides")
+Prologue Texts
+	MatrixMultiply(EmitFunction.Counter).Prologue.Length is 0
+	MatrixMultiply(sampleElem).Prologue.Length is 0
+	Text.Combine(MatrixMultiply(sampleMul).Prologue, "\n").IndexOf("@strict_gpu_products_matrix(") > 0
+	Text.Combine(MatrixMultiply(sampleMul64).Prologue, "\n").IndexOf("@strict_cpu_products_f64(") > 0
+	short = TypeEntry.ShortName(function.method.returnType)
+	if Layout(function).Represent(short) is not "List(Number)"
+		return List(Text)
+	spec = Match
+	spec.Length is 0 then List(Text) else spec.First is stridedKind then EmitStrided(spec) else EmitPlain(spec)
+Match Texts
+	MatrixMultiply(sampleElem).Match.Length is 0
+	MatrixMultiply(sampleMul).Match is samplePlainSpec
+	loops = MatrixExpr(function).LoopPositions(function)
+	if loops.Length is 1
+		return Match1D(loops.First)
+	loops.Length is 2 then Match2D(loops.First, loops.Last) else List(Text)
+Match1D(loopAt Number) Texts
+	MatrixMultiply(sampleElem).Match1D(0).Length is 0
+	MatrixMultiply(sampleMul).Match1D(MatrixExpr(sampleMul).LoopPositions(sampleMul).First).First is plainKind
+	callAt = FindSingleCall(loopAt, function.method.LoopEndOf(loopAt))
+	if callAt < 0 or StepEntry(function, loopAt).IsCollecting is false
+		return List(Text)
+	callees = CalleeGraph(function.types).Call(function, callAt)
+	if callees.Length is not 1
+		return List(Text)
+	outerExpr = MatrixExpr(function, Dictionary(("index", cellTag)))
+	outerCount = outerExpr.OfRegister(loopAt, function.method.instructions(loopAt).payload(0))
+	dot = outerExpr.InnerDot(callees.First, outerExpr.CallBindings(callAt, callees.First))
+	if dot.Length is not 5
+		return List(Text)
+	plain = TryPlain1D(outerCount, dot)
+	plain.Length > 0 then plain else TryStrided(outerCount, dot)
+Match2D(outerLoop Number, innerLoop Number) Texts
+	MatrixMultiply(sampleElem).Match2D(0, 1).Length is 0
+	innerEnd = function.method.LoopEndOf(innerLoop)
+	isNested = innerLoop > outerLoop and innerEnd < function.method.LoopEndOf(outerLoop)
+	callAt = isNested then FindSingleCall(innerLoop, innerEnd) else -1
+	callees = callAt >= 0 then CalleeGraph(function.types).Call(function, callAt) else List(EmitFunction)
+	if callees.Length is not 1 or StepEntry(function, outerLoop).IsCollecting is false
+		return List(Text)
+	outerExpr = MatrixExpr(function, IteratorBindings2D(outerLoop, innerLoop, callAt))
+	plainExpr = MatrixExpr(function)
+	rows = plainExpr.OfRegister(outerLoop, function.method.instructions(outerLoop).payload(0))
+	cols = plainExpr.OfRegister(innerLoop, function.method.instructions(innerLoop).payload(0))
+	dot = outerExpr.InnerDot(callees.First, outerExpr.CallBindings(callAt, callees.First))
+	dot.Length is 5 then CheckRowCol((rows, cols), dot, (rowTag, colTag)) else List(Text)
+IteratorBindings2D(outerLoop Number, innerLoop Number, callAt Number) Dictionary(Text, Text)
+	MatrixMultiply(sampleMul).IteratorBindings2D(0, 1, 2)("outer") is rowTag
+	mutable map = Dictionary(("outer", rowTag), ("value", colTag))
+	for Range(outerLoop + 1, callAt)
+		entry = function.method.instructions(value)
+		src = value < innerLoop then rowTag else MatrixExpr(function, map).OfRegister(value, entry.payload(0))
+		if entry.kind is InstructionType.StoreRegisterToVariable and (src is rowTag or src is colTag)
+			map(entry.texts(0)) = src
+	map
+FindSingleCall(loopAt Number, endAt Number) Number
+	MatrixMultiply(sampleElem).FindSingleCall(2, 6) is -1
+	mutable found = Number.NotFound
+	for Range(loopAt + 1, endAt)
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is not "Floor"
+			if found >= 0
+				return Number.NotFound
+			found = value
+		if entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is not "forResult"
+			return Number.NotFound
+	found
+TryPlain1D(outerCount Text, dot Texts) Texts
+	MatrixMultiply(sampleMul).TryPlain1D("(* size size)", sampleDot1D) is samplePlainSpec
+	factors = MatrixExpr.Parts("*", outerCount)
+	if factors.Length is not 2
+		return List(Text)
+	c1 = factors.Last
+	firstTry = CheckRowCol((factors.First, c1), dot, (divCell + c1 + "))", modCell + c1 + ")"))
+	c2 = factors.First
+	firstTry.Length > 0 then firstTry else CheckRowCol((factors.Last, c2), dot, (divCell + c2 + "))", modCell + c2 + ")"))
+CheckRowCol(dims Texts, dot Texts, terms Texts) Texts
+	MatrixMultiply(sampleMul).CheckRowCol(("n", "n"), ("n", "left", "0", "right", "0"), (rowTag, colTag)).Length is 0
+	MatrixMultiply(sampleMul).CheckRowCol(("size", "size"), sampleDot2D, (rowTag, colTag)) is samplePlainSpec
+	rows = dims.First
+	cols = dims.Last
+	inner = dot(0)
+	if AreSlots((dot(1), dot(3), rows, inner, cols)) is false
+		return List(Text)
+	rowPat = MatrixExpr.JoinOp("+", "$k", MatrixExpr.JoinOp("*", terms.First, inner))
+	colStd = MatrixExpr.JoinOp("+", terms.Last, MatrixExpr.JoinOp("*", "$k", cols))
+	colTr = MatrixExpr.JoinOp("+", "$k", MatrixExpr.JoinOp("*", terms.Last, inner))
+	if dot(2) is rowPat and (dot(4) is colStd or dot(4) is colTr)
+		return (plainKind, dot(1), dot(3), rows, inner, cols) + (dot(4) is colStd then (cols, "1") else ("1", inner))
+	if dot(4) is rowPat and (dot(2) is colStd or dot(2) is colTr)
+		return (plainKind, dot(3), dot(1), rows, inner, cols) + (dot(2) is colStd then (cols, "1") else ("1", inner))
+	List(Text)
+TryStrided(outerCount Text, dot Texts) Texts
+	MatrixMultiply(sampleMul).TryStrided("x", ("k", "a", "0", "b", "0")).Length is 0
+	shape = ShapeSlot(outerCount, dot(0))
+	st = StrideSlot(dot(2))
+	if shape is "" or st is "" or AreSlots((dot(1), dot(3), shape, st)) is false
+		return List(Text)
+	batch = divCell + MatrixExpr.JoinOp("*", shape + at1, shape + at3) + "))"
+	lHead = MatrixExpr.JoinOp("+", st + at0, MatrixExpr.JoinOp("*", batch, st + at1))
+	rowTerm = MatrixExpr.JoinOp("*", "(" + divCell + shape + at3 + "))%" + shape + at1 + ")", st + at2)
+	lFull = MatrixExpr.JoinOp("+", lHead, MatrixExpr.JoinOp("+", rowTerm, MatrixExpr.JoinOp("*", "$k", st + at3)))
+	rHead = MatrixExpr.JoinOp("+", st + "[4]", MatrixExpr.JoinOp("*", batch, st + "[5]"))
+	colTerm = MatrixExpr.JoinOp("*", modCell + shape + at3 + ")", st + "[7]")
+	rFull = MatrixExpr.JoinOp("+", rHead, MatrixExpr.JoinOp("+", colTerm, MatrixExpr.JoinOp("*", "$k", st + "[6]")))
+	if dot(2) is lFull and dot(4) is rFull
+		return (stridedKind, dot(1), dot(3), shape, st)
+	dot(4) is lFull and dot(2) is rFull then (stridedKind, dot(3), dot(1), shape, st) else List(Text)
+ShapeSlot(outerCount Text, innerCount Text) Text
+	MatrixMultiply(sampleMul).ShapeSlot("(* s[0] s[1] s[3])", "s[2]") is "s"
+	MatrixMultiply(sampleMul).ShapeSlot("(* n n)", "n") is ""
+	at = innerCount.EndsWith(at2) then innerCount.Length - 3 else -1
+	slot = at > 0 then innerCount.Substring(0, at) else ""
+	pair = slot is "" then "" else MatrixExpr.JoinOp("*", slot + at0, slot + at1)
+	expected = slot is "" then "" else MatrixExpr.JoinOp("*", pair, slot + at3)
+	slot is not "" and outerCount is expected then slot else ""
+StrideSlot(indexExpr Text) Text
+	MatrixMultiply(sampleMul).StrideSlot("(+ st[0] x)") is "st"
+	MatrixMultiply(sampleMul).StrideSlot("x") is ""
+	at = indexExpr.IndexOf(at0)
+	if at < 1
+		return ""
+	sub = indexExpr.Substring(0, at)
+	sp = sub.LastIndexOf(" ")
+	sp >= 0 then sub.Substring(sp + 1, sub.Length - sp - 1) else sub
+AreSlots(names Texts) Boolean
+	MatrixMultiply(sampleMul).AreSlots(("left", "right", "size"))
+	MatrixMultiply(sampleMul).AreSlots(("left", "a+b")) is false
+	valid = function.method.ParameterNames + OwnMemberNames
+	for names
+		if value is not in valid
+			return false
+	true
+OwnMemberNames Texts
+	MatrixMultiply(TensorEmission.Multiplying.function).OwnMemberNames.First is "left"
+	for function.type.members
+		if value.IsConstant is false
+			value.Name
+SlotBits(name Text) Number
+	MatrixMultiply(sampleMul).SlotBits("left") is 32 and MatrixMultiply(sampleMul64).SlotBits("left") is 64
+	for function.method.parameters + function.type.members
+		if value.IsConstant is false and value.Name is name
+			return value.Bits is 32 or NumberFormats.Format(TypeEntry.ShortName(value.typeName)) is 32 then 32 else 64
+	64
+ExactSlot(used Texts) Text
+	MatrixMultiply(TensorEmission.Multiplying.function).ExactSlot(("left", "right", "shape", "strides")) is "exact"
+	MatrixMultiply(sampleMul).ExactSlot(("left", "right", "size")) is ""
+	for function.method.parameters + function.type.members
+		short = TypeEntry.ShortName(value.typeName)
+		if value.IsConstant is false and value.Name is not in used and short is in (TypeName.Number, "Boolean")
+			return value.Name
+	""
+EmitStrided(spec Texts) Texts
+	MatrixMultiply(TensorEmission.Multiplying.function).EmitStrided(stridedSpec).Length > 5
+	used = spec.Slice(1, 4)
+	exactName = ExactSlot(used)
+	if (SlotBits(spec(1)) is 32 and SlotBits(spec(2)) is 32) is false and exactName is ""
+		return List(Text)
+	mutable lines = List(Mutable(Text))
+	for used
+		lines.Add(function.Load("%mm" + index, IrText.ValuePrefix + value))
+	constExact = "    %mm4 = arith.constant " + (function.method.IsExact then "1.0" else "0.0") + IrText.OfF64
+	picked = exactName is not "" then function.Load("%mm4", IrText.ValuePrefix + exactName) else constExact
+	lines + picked + ptxLine + stridedCall + TensorEmission.Ending
+EmitPlain(spec Texts) Texts
+	Text.Combine(MatrixMultiply(sampleMul).EmitPlain(samplePlainSpec), "\n").IndexOf("@strict_gpu_products_matrix(") > 0
+	Text.Combine(MatrixMultiply(sampleMul64).EmitPlain(samplePlainSpec), "\n").IndexOf("@strict_cpu_products_f64(") > 0
+	ret32 = NumberFormats.Format(TypeEntry.ShortName(function.method.returnType)) is 32
+	in32 = SlotBits(spec(1)) is 32 and SlotBits(spec(2)) is 32
+	if ret32 and in32 is false or ret32 and function.method.IsExact
+		return List(Text)
+	vPref = IrText.ValuePrefix
+	mutable lines = List(Mutable(Text)) + function.Load("%mmL", vPref + spec(1)) + function.Load("%mmR", vPref + spec(2))
+	for Range(3, 6)
+		lines.Add(function.Load("%mmd" + value + "f", vPref + spec(value)))
+		lines.Add("    %mmd" + value + " = arith.fptosi %mmd" + value + "f : f64 to i64")
+	rIn = "    %mmri = " + (spec(6) is "1" then constOne else "arith.addi %mmd5, %mmz") + IrText.OfI64
+	rCol = "    %mmrc = " + (spec(7) is "1" then constOne else "arith.addi %mmd4, %mmz") + IrText.OfI64
+	f32Lines = ("    %mmOne = arith.constant 1.0 : f64", ptxLine, matrixCall + baseArgs + ", %mmOne" + matrixSig)
+	isFast32 = ret32 and in32 and function.method.IsExact is false
+	tail = isFast32 then f32Lines else List(Text) + (f64Call + baseArgs + f64Sig)
+	consts = ("    %mmz = arith.constant 0 : i64", "    %mm1 = " + constOne + IrText.OfI64, rIn, rCol)
+	lines + consts + tail + TensorEmission.Ending

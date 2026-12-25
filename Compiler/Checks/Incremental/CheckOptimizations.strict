@@ -172,8 +172,16 @@ constant outsideAppCode = (
 	"\t\ttotal = total + value * 2",
 	"\ttotal"
 )
-constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_parallel ^fsloop"
+constant samplePkgIr = "NeighborsAveraged _Within _Within _Within _Within _Within @strict_gpu_products_matrix( @strict_parallel ^fsloop"
 constant sampleOutIr = "OutsideHelperPatchAveraged PictureSampleAveraged SpanValuesAveraged " + samplePkgIr
+constant requiredForms = (
+	"OutsideHelperPatchAveraged",
+	"PictureSampleAveraged",
+	"SpanValuesAveraged",
+	"@strict_gpu_products_matrix(",
+	"@strict_parallel",
+	vectorTag
+)
 Run Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
@@ -227,7 +235,7 @@ VerifyForms(pkgMlir Text, outMlir Text) Text
 	CheckOptimizations(Logger).VerifyForms("Averaged", "no_fusion").StartsWith("MissingOptimizedForm:")
 	if pkgMlir.IndexOf("NeighborsAveraged") < 0 or CountHits(pkgMlir, withinTag) < 5
 		return "MissingOptimizedForm: PkgApp missing NeighborsAveraged or unswitched Within"
-	for ("OutsideHelperPatchAveraged", "PictureSampleAveraged", "SpanValuesAveraged", "@strict_parallel", vectorTag)
+	for requiredForms
 		if outMlir.IndexOf(value) < 0 or value.StartsWith("@") and pkgMlir.IndexOf(value) < 0
 			return "MissingOptimizedForm: missing " + value + " in emitted MLIR"
 	isMissingOut = CountHits(outMlir, withinTag) < 5 or pkgMlir.IndexOf(vectorTag) < 0

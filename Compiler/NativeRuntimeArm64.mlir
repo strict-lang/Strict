@@ -18,3 +18,19 @@
     llvm.call %send(%encoder, %selector, %grid, %group) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> ()
     llvm.return
   }
+  func.func private @strict_cpu_has_avx2_fma() -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
+  func.func private @strict_gemm_6x16_fma(%kc: i64, %ac: !llvm.ptr, %bc: !llvm.ptr, %c: !llvm.ptr, %ldc: i64, %firstK: i1) {
+    %c6 = arith.constant 6 : i64
+    %c16 = arith.constant 16 : i64
+    func.call @strict_gemm_f32_edge(%c6, %c16, %kc, %ac, %bc, %c, %ldc, %firstK) : (i64, i64, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    return
+  }
+  func.func private @strict_gemm_4x8_f64_avx2(%kc: i64, %ac: !llvm.ptr, %bc: !llvm.ptr, %c: !llvm.ptr, %ldc: i64, %firstK: i1) {
+    %c4 = arith.constant 4 : i64
+    %c8 = arith.constant 8 : i64
+    func.call @strict_gemm_f64_edge(%c4, %c8, %kc, %ac, %bc, %c, %ldc, %firstK) : (i64, i64, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    return
+  }

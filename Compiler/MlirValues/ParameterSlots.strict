@@ -34,6 +34,7 @@ constant Bytes = ParameterSlots(
 		)
 	)
 )
+constant Lanes = ParameterSlots(ByteLanes.Collecting)
 constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
 constant Membered = ParameterSlots(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry("Picked", List(MemberEntry), "Strict/List(Number)", GpuNumberSamples.Picking)))
 constant Texting = TypeEntry("Strict/Text", Holding.members, List(MethodEntry))
@@ -71,27 +72,41 @@ HasList(entries List(MemberEntry)) Boolean
 		if value.typeName.StartsWith("Strict/List(")
 			return true
 	false
+IsLanes(name Text) Boolean
+	Lanes.IsLanes("colors")
+	Reading.IsLanes("numbers") is false
+	for function.method.parameters + Layout(function).Indexed
+		short = Layout(function).Represent(TypeEntry.ShortName(value.typeName))
+		if value.Name is name and KindShapes(function).IsPacked(KindFacts(function).ElementKind(short))
+			return true
+	false
 Start(name Text, parameter Text) Texts
 	Reading.Start("numbers", "%p1").First is "    %h_numbers = func.call @strict_list_hoisted(%p1) : (f64) -> !llvm.ptr"
 	Reading.Start("numbers", "%p1").Last is "    %k_numbers = func.call @strict_list_version() : () -> i64"
 	Bytes.Start("pixels", "%p1").Last is "    %b_pixels = func.call @strict_list_host_bytes(%p1) : (f64) -> !llvm.ptr"
+	Lanes.Start("colors", "%p1").Last is "    %l_colors = func.call @strict_list_host_lanes(%p1) : (f64) -> !llvm.ptr"
 	items = "    %h_" + name + " = func.call @strict_list_hoisted(" + parameter + f64LlvmPtr
 	length = "    %n_" + name + " = func.call @strict_list_length(" + parameter + ") : (f64) -> f64"
 	started = (items, length, "    %k_" + name + " = func.call @strict_list_version() : () -> i64")
 	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + f64LlvmPtr
-	Layout(function).IsBytes(name) then started + bytes else started
+	lanes = "    %l_" + name + " = func.call @strict_list_host_lanes(" + parameter + f64LlvmPtr
+	Layout(function).IsBytes(name) then started + bytes else (IsLanes(name) then started + lanes else started)
 Read(name Text, temp Text) Text
 	Reading.Read("a", "%").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
 	Bytes.Read("pixels", "%").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
+	Lanes.Read("colors", "%").IndexOf("@strict_hoisted_lane_read(%l_colors, %h_colors") > 0
 	operands = "(%h_" + name + ", %n_" + name + ", " + temp + "i, " + temp + "nb, %k_" + name + ", " + temp + "l)"
 	if Layout(function).IsBytes(name)
 		call = IrText.Indent + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
 		return call + operands.Substring(1) + byteReadTypes
+	if IsLanes(name)
+		laneCall = IrText.Indent + temp + "x = func.call @strict_hoisted_lane_read(%l_" + name + ", "
+		return laneCall + operands.Substring(1) + byteReadTypes
 	"    " + temp + "x = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
 Fetch(name Text, temp Text) Texts
 	Reading.Fetch("a", "%").Length is 1
 	deferring.Fetch("a", "%").Length is 3
-	if function.IsDeferred and Layout(function).IsBytes(name) is false
+	if function.IsDeferred and Layout(function).IsBytes(name) is false and IsLanes(name) is false
 		return Defer(name, temp + "i", temp + "x")
 	List(Text) + Read(name, temp)
 Defer(name Text, position Text, result Text) Texts

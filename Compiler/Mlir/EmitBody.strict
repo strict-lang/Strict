@@ -19,8 +19,9 @@ Text Text
 	handed = HandedArguments(function, 0).Slots
 	body = BodyLines(SerialCall(function, -1).Hidden, EmitLines(function), handed.Length > 0)
 	outlined = ParallelEmit(function, 0).Outlined + Cached(function).Wrapper + EmitLines(function).Wrapper(signed)
-	lines = List(Text) + header + AllSlots(handed) + TensorEmission(function).Prologue + body + "  }" + outlined
-	outer.Text.Combine(lines, "\n")
+	matrix = MatrixMultiply(function).Prologue
+	prologue = matrix.Length > 0 then matrix else TensorEmission(function).Prologue
+	outer.Text.Combine(List(Text) + header + AllSlots(handed) + prologue + body + "  }" + outlined, "\n")
 Slots Texts
 	Counted.Slots.Length is 17
 	outer.Text.Combine(EmitBody(LoopGroups.Norming.function).Slots).IndexOf("%memo11 = llvm.alloca") > 0

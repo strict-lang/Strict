@@ -5,6 +5,7 @@ constant Doubled = DeviceParts.Part(StepFacts.Doubling)
 constant Worth = "// worth the GPU"
 constant idle = "module {\n}"
 constant worthy = "module {\n" + Worth + "\n}"
+constant callPrefix = "call "
 constant switch = Process.Variable("STRICT_GPU")
 Part(function EmitFunction) Text
 	Doubled.StartsWith(DeviceEmit.DoublingHeader)
@@ -67,8 +68,11 @@ IsLaunched(program Text, device Text, gpu = switch) Boolean
 	gpu is not "0" and (device.IndexOf(Worth) >= 0 or IsNativeCalled(program) or gpu is "all")
 IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
+	DeviceParts.IsNativeCalled("x = func.call " + TensorEmission.MatrixMarker + "y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false
+	if program.IndexOf(callPrefix + TensorEmission.MatrixMarker) >= 0
+		return true
 	for TensorEmission.Kinds
-		if program.IndexOf("call " + TensorEmission.Attending.Marker(value)) >= 0
+		if program.IndexOf(callPrefix + TensorEmission.Attending.Marker(value)) >= 0
 			return true
 	false

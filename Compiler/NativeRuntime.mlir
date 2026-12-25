@@ -38765,3 +38765,1039 @@
     %res = func.call @strict_text_made(%out, %c32) : (!llvm.ptr, i64) -> f64
     return %res : f64
   }
+  func.func private @strict_list_host_lanes(%list: f64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %holder = func.call @strict_list_holder(%list) : (f64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %unset = llvm.icmp "eq" %holder, %null : !llvm.ptr
+    cf.cond_br %unset, ^none, ^check
+  ^check:
+    %dataSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %dataBits = llvm.load %dataSlot : !llvm.ptr -> f64
+    %zero = arith.constant 0.0 : f64
+    %onHost = arith.cmpf one, %dataBits, %zero : f64
+    cf.cond_br %onHost, ^host, ^none
+  ^host:
+    %lanes = func.call @strict_list_lanes(%list) : (f64) -> !llvm.ptr
+    return %lanes : !llvm.ptr
+  ^none:
+    return %null : !llvm.ptr
+  }
+  func.func private @strict_hoisted_lane_read(%lanes: !llvm.ptr, %items: !llvm.ptr, %length: f64, %index: f64, %name: f64, %version: i64, %list: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isPlain = llvm.icmp "eq" %lanes, %null : !llvm.ptr
+    cf.cond_br %isPlain, ^plain, ^checked
+  ^plain:
+    %plainValue = func.call @strict_hoisted_read(%items, %length, %index, %name, %version, %list) : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64
+    return %plainValue : f64
+  ^checked:
+    %zero = arith.constant 0.0 : f64
+    %below = arith.cmpf olt, %index, %zero : f64
+    %above = arith.cmpf uge, %index, %length : f64
+    %outside = arith.ori %below, %above : i1
+    cf.cond_br %outside, ^plain, ^lane
+  ^lane:
+    %at = arith.fptosi %index : f64 to i64
+    %slot = llvm.getelementptr %lanes[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i32
+    %word = llvm.load %slot : !llvm.ptr -> i32
+    %number = arith.uitofp %word : i32 to f64
+    return %number : f64
+  }
+  func.func private @strict_gemm_f32_edge(%mr: i64, %nr: i64, %kc: i64, %ac: !llvm.ptr, %bc: !llvm.ptr, %c: !llvm.ptr, %ldc: i64, %firstK: i1) {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c6 = arith.constant 6 : i64
+    %c16 = arith.constant 16 : i64
+    %zf = arith.constant 0.0 : f32
+    cf.br ^rloop(%c0 : i64)
+  ^rloop(%r: i64):
+    %rmore = arith.cmpi slt, %r, %mr : i64
+    cf.cond_br %rmore, ^rbody, ^rdone
+  ^rbody:
+    %roff = arith.muli %r, %ldc : i64
+    cf.br ^jloop(%c0 : i64)
+  ^jloop(%j: i64):
+    %jmore = arith.cmpi slt, %j, %nr : i64
+    cf.cond_br %jmore, ^jbody, ^jdone
+  ^jbody:
+    %cidx = arith.addi %roff, %j : i64
+    %cptr = llvm.getelementptr %c[%cidx] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    cf.cond_br %firstK, ^kstart(%zf : f32), ^cload
+  ^cload:
+    %oldc = llvm.load %cptr : !llvm.ptr -> f32
+    cf.br ^kstart(%oldc : f32)
+  ^kstart(%initAcc: f32):
+    cf.br ^kloop(%c0, %initAcc : i64, f32)
+  ^kloop(%k: i64, %acc: f32):
+    %kmore = arith.cmpi slt, %k, %kc : i64
+    cf.cond_br %kmore, ^kbody, ^kdone
+  ^kbody:
+    %aidxBase = arith.muli %k, %c6 : i64
+    %aidx = arith.addi %aidxBase, %r : i64
+    %aptr = llvm.getelementptr %ac[%aidx] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %aval = llvm.load %aptr : !llvm.ptr -> f32
+    %bidxBase = arith.muli %k, %c16 : i64
+    %bidx = arith.addi %bidxBase, %j : i64
+    %bptr = llvm.getelementptr %bc[%bidx] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %bval = llvm.load %bptr : !llvm.ptr -> f32
+    %prod = arith.mulf %aval, %bval : f32
+    %nacc = arith.addf %acc, %prod : f32
+    %kn = arith.addi %k, %c1 : i64
+    cf.br ^kloop(%kn, %nacc : i64, f32)
+  ^kdone:
+    llvm.store %acc, %cptr : f32, !llvm.ptr
+    %jn = arith.addi %j, %c1 : i64
+    cf.br ^jloop(%jn : i64)
+  ^jdone:
+    %rn = arith.addi %r, %c1 : i64
+    cf.br ^rloop(%rn : i64)
+  ^rdone:
+    return
+  }
+  func.func private @strict_gemm_f64_edge(%mr: i64, %nr: i64, %kc: i64, %ac: !llvm.ptr, %bc: !llvm.ptr, %c: !llvm.ptr, %ldc: i64, %firstK: i1) {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c4 = arith.constant 4 : i64
+    %c8 = arith.constant 8 : i64
+    %zd = arith.constant 0.0 : f64
+    cf.br ^rloop(%c0 : i64)
+  ^rloop(%r: i64):
+    %rmore = arith.cmpi slt, %r, %mr : i64
+    cf.cond_br %rmore, ^rbody, ^rdone
+  ^rbody:
+    %roff = arith.muli %r, %ldc : i64
+    cf.br ^jloop(%c0 : i64)
+  ^jloop(%j: i64):
+    %jmore = arith.cmpi slt, %j, %nr : i64
+    cf.cond_br %jmore, ^jbody, ^jdone
+  ^jbody:
+    %cidx = arith.addi %roff, %j : i64
+    %cptr = llvm.getelementptr %c[%cidx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    cf.cond_br %firstK, ^kstart(%zd : f64), ^cload
+  ^cload:
+    %oldc = llvm.load %cptr : !llvm.ptr -> f64
+    cf.br ^kstart(%oldc : f64)
+  ^kstart(%initAcc: f64):
+    cf.br ^kloop(%c0, %initAcc : i64, f64)
+  ^kloop(%k: i64, %acc: f64):
+    %kmore = arith.cmpi slt, %k, %kc : i64
+    cf.cond_br %kmore, ^kbody, ^kdone
+  ^kbody:
+    %aidxBase = arith.muli %k, %c4 : i64
+    %aidx = arith.addi %aidxBase, %r : i64
+    %aptr = llvm.getelementptr %ac[%aidx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %aval = llvm.load %aptr : !llvm.ptr -> f64
+    %bidxBase = arith.muli %k, %c8 : i64
+    %bidx = arith.addi %bidxBase, %j : i64
+    %bptr = llvm.getelementptr %bc[%bidx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %bval = llvm.load %bptr : !llvm.ptr -> f64
+    %prod = arith.mulf %aval, %bval : f64
+    %nacc = arith.addf %acc, %prod : f64
+    %kn = arith.addi %k, %c1 : i64
+    cf.br ^kloop(%kn, %nacc : i64, f64)
+  ^kdone:
+    llvm.store %acc, %cptr : f64, !llvm.ptr
+    %jn = arith.addi %j, %c1 : i64
+    cf.br ^jloop(%jn : i64)
+  ^jdone:
+    %rn = arith.addi %r, %c1 : i64
+    cf.br ^rloop(%rn : i64)
+  ^rdone:
+    return
+  }
+  func.func private @strict_gemm_prepare_input(%list: f64) -> (!llvm.ptr, i64) {
+    %packed = func.call @strict_list_packed(%list) : (f64) -> i64
+    %c0 = arith.constant 0 : i64
+    %c32 = arith.constant 32 : i64
+    %isPlain = arith.cmpi eq, %packed, %c0 : i64
+    cf.cond_br %isPlain, ^plain, ^check32
+  ^plain:
+    %items = func.call @strict_list_start(%list) : (f64) -> !llvm.ptr
+    return %items, %c0 : !llvm.ptr, i64
+  ^check32:
+    %isF32 = arith.cmpi eq, %packed, %c32 : i64
+    cf.cond_br %isF32, ^f32, ^other
+  ^f32:
+    %data = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
+    return %data, %c32 : !llvm.ptr, i64
+  ^other:
+    %null = llvm.mlir.zero : !llvm.ptr
+    return %null, %packed : !llvm.ptr, i64
+  }
+  func.func private @strict_gemm_read_f32(%ptr: !llvm.ptr, %fmt: i64, %list: f64, %at: i64) -> f32 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %c32 = arith.constant 32 : i64
+    %c0 = arith.constant 0 : i64
+    %isF32 = arith.cmpi eq, %fmt, %c32 : i64
+    cf.cond_br %isF32, ^f32, ^check0
+  ^f32:
+    %fp = llvm.getelementptr %ptr[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %fv = llvm.load %fp : !llvm.ptr -> f32
+    return %fv : f32
+  ^check0:
+    %isF64 = arith.cmpi eq, %fmt, %c0 : i64
+    cf.cond_br %isF64, ^f64, ^general
+  ^f64:
+    %dp = llvm.getelementptr %ptr[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dv = llvm.load %dp : !llvm.ptr -> f64
+    %df = arith.truncf %dv : f64 to f32
+    return %df : f32
+  ^general:
+    %gv = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
+    %gf = arith.truncf %gv : f64 to f32
+    return %gf : f32
+  }
+  func.func private @strict_gemm_read_f64(%ptr: !llvm.ptr, %fmt: i64, %list: f64, %at: i64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %c0 = arith.constant 0 : i64
+    %c32 = arith.constant 32 : i64
+    %isF64 = arith.cmpi eq, %fmt, %c0 : i64
+    cf.cond_br %isF64, ^f64, ^check32
+  ^f64:
+    %dp = llvm.getelementptr %ptr[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dv = llvm.load %dp : !llvm.ptr -> f64
+    return %dv : f64
+  ^check32:
+    %isF32 = arith.cmpi eq, %fmt, %c32 : i64
+    cf.cond_br %isF32, ^f32, ^general
+  ^f32:
+    %fp = llvm.getelementptr %ptr[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %fv = llvm.load %fp : !llvm.ptr -> f32
+    %fd = arith.extf %fv : f32 to f64
+    return %fd : f64
+  ^general:
+    %gv = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
+    return %gv : f64
+  }
+  func.func private @strict_cpu_products_slice(%ctx: !llvm.ptr, %panelFrom: i64, %panelTo: i64) -> f64 {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c6 = arith.constant 6 : i64
+    %c16 = arith.constant 16 : i64
+    %kcMax = arith.constant 256 : i64
+    %ncMax = arith.constant 128 : i64
+    %zf = arith.constant 0.0 : f32
+    %zero64 = arith.constant 0.0 : f64
+    %empty = arith.cmpi sge, %panelFrom, %panelTo : i64
+    cf.cond_br %empty, ^retEmpty, ^setup
+  ^retEmpty:
+    return %zero64 : f64
+  ^setup:
+    %apSlot = llvm.getelementptr %ctx[0] : (!llvm.ptr) -> !llvm.ptr, i64
+    %afSlot = llvm.getelementptr %ctx[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %alSlot = llvm.getelementptr %ctx[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %bpSlot = llvm.getelementptr %ctx[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %bfSlot = llvm.getelementptr %ctx[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %blSlot = llvm.getelementptr %ctx[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %cpSlot = llvm.getelementptr %ctx[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rowsSlot = llvm.getelementptr %ctx[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    %innerSlot = llvm.getelementptr %ctx[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %colsSlot = llvm.getelementptr %ctx[9] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lsSlot = llvm.getelementptr %ctx[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lbSlot = llvm.getelementptr %ctx[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lrSlot = llvm.getelementptr %ctx[12] : (!llvm.ptr) -> !llvm.ptr, i64
+    %liSlot = llvm.getelementptr %ctx[13] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rsSlot = llvm.getelementptr %ctx[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rbSlot = llvm.getelementptr %ctx[15] : (!llvm.ptr) -> !llvm.ptr, i64
+    %riSlot = llvm.getelementptr %ctx[16] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rcSlot = llvm.getelementptr %ctx[17] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rppSlot = llvm.getelementptr %ctx[18] : (!llvm.ptr) -> !llvm.ptr, i64
+    %avxSlot = llvm.getelementptr %ctx[19] : (!llvm.ptr) -> !llvm.ptr, i64
+    %apBits = llvm.load %apSlot : !llvm.ptr -> i64
+    %aptr = llvm.inttoptr %apBits : i64 to !llvm.ptr
+    %afmt = llvm.load %afSlot : !llvm.ptr -> i64
+    %alist = llvm.load %alSlot : !llvm.ptr -> f64
+    %bpBits = llvm.load %bpSlot : !llvm.ptr -> i64
+    %bptr = llvm.inttoptr %bpBits : i64 to !llvm.ptr
+    %bfmt = llvm.load %bfSlot : !llvm.ptr -> i64
+    %blist = llvm.load %blSlot : !llvm.ptr -> f64
+    %cpBits = llvm.load %cpSlot : !llvm.ptr -> i64
+    %cptr = llvm.inttoptr %cpBits : i64 to !llvm.ptr
+    %rows = llvm.load %rowsSlot : !llvm.ptr -> i64
+    %inner = llvm.load %innerSlot : !llvm.ptr -> i64
+    %cols = llvm.load %colsSlot : !llvm.ptr -> i64
+    %leftStart = llvm.load %lsSlot : !llvm.ptr -> i64
+    %leftBatch = llvm.load %lbSlot : !llvm.ptr -> i64
+    %leftRow = llvm.load %lrSlot : !llvm.ptr -> i64
+    %leftInner = llvm.load %liSlot : !llvm.ptr -> i64
+    %rightStart = llvm.load %rsSlot : !llvm.ptr -> i64
+    %rightBatch = llvm.load %rbSlot : !llvm.ptr -> i64
+    %rightInner = llvm.load %riSlot : !llvm.ptr -> i64
+    %rightCol = llvm.load %rcSlot : !llvm.ptr -> i64
+    %panelsPerBatch = llvm.load %rppSlot : !llvm.ptr -> i64
+    %avxInt = llvm.load %avxSlot : !llvm.ptr -> i64
+    %useAvx = arith.cmpi ne, %avxInt, %c0 : i64
+    %acBytes = arith.constant 6144 : i64
+    %bcBytes = arith.constant 131072 : i64
+    %acBuf = llvm.call @malloc(%acBytes) : (i64) -> !llvm.ptr
+    %bcBuf = llvm.call @malloc(%bcBytes) : (i64) -> !llvm.ptr
+    %lastPanel = arith.subi %panelTo, %c1 : i64
+    %batchFirst = arith.divui %panelFrom, %panelsPerBatch : i64
+    %batchLast = arith.divui %lastPanel, %panelsPerBatch : i64
+    cf.br ^bloop(%batchFirst : i64)
+  ^bloop(%batch: i64):
+    %bmore = arith.cmpi sle, %batch, %batchLast : i64
+    cf.cond_br %bmore, ^bbody, ^bdone
+  ^bbody:
+    %bPanelBase = arith.muli %batch, %panelsPerBatch : i64
+    %bPanelLim = arith.addi %bPanelBase, %panelsPerBatch : i64
+    %gLo = arith.maxsi %panelFrom, %bPanelBase : i64
+    %gHi = arith.minsi %panelTo, %bPanelLim : i64
+    %pLo = arith.subi %gLo, %bPanelBase : i64
+    %pHi = arith.subi %gHi, %bPanelBase : i64
+    %aBatchOff = arith.muli %batch, %leftBatch : i64
+    %aBatchBase = arith.addi %leftStart, %aBatchOff : i64
+    %bBatchOff = arith.muli %batch, %rightBatch : i64
+    %bBatchBase = arith.addi %rightStart, %bBatchOff : i64
+    %batchCells = arith.muli %rows, %cols : i64
+    %cBatchBase = arith.muli %batch, %batchCells : i64
+    cf.br ^jcloop(%c0 : i64)
+  ^jcloop(%jc: i64):
+    %jcmore = arith.cmpi slt, %jc, %cols : i64
+    cf.cond_br %jcmore, ^jcbody, ^jcdone
+  ^jcbody:
+    %remN = arith.subi %cols, %jc : i64
+    %nc = arith.minsi %ncMax, %remN : i64
+    cf.br ^pcloop(%c0 : i64)
+  ^pcloop(%pc: i64):
+    %pcmore = arith.cmpi slt, %pc, %inner : i64
+    cf.cond_br %pcmore, ^pcbody, ^pcdone
+  ^pcbody:
+    %remK = arith.subi %inner, %pc : i64
+    %kc = arith.minsi %kcMax, %remK : i64
+    %firstK = arith.cmpi eq, %pc, %c0 : i64
+    cf.br ^packBPanel(%c0 : i64)
+  ^packBPanel(%jrPack: i64):
+    %jrpmore = arith.cmpi slt, %jrPack, %nc : i64
+    cf.cond_br %jrpmore, ^packBPBody, ^packBAllDone
+  ^packBPBody:
+    %remNrp = arith.subi %nc, %jrPack : i64
+    %nrp = arith.minsi %c16, %remNrp : i64
+    %colBaseP = arith.addi %jc, %jrPack : i64
+    %bPanelIdx = arith.divui %jrPack, %c16 : i64
+    %bPanelStride = arith.muli %kc, %c16 : i64
+    %bPanelOff = arith.muli %bPanelIdx, %bPanelStride : i64
+    cf.br ^packBK(%c0 : i64)
+  ^packBK(%kb: i64):
+    %kbmore = arith.cmpi slt, %kb, %kc : i64
+    cf.cond_br %kbmore, ^packBKBody, ^packBKDone
+  ^packBKBody:
+    %bKPos = arith.addi %pc, %kb : i64
+    %bKOff = arith.muli %bKPos, %rightInner : i64
+    %bRowDst = arith.muli %kb, %c16 : i64
+    %bDstBase = arith.addi %bPanelOff, %bRowDst : i64
+    cf.br ^packBJ(%c0 : i64)
+  ^packBJ(%jb: i64):
+    %jbmore = arith.cmpi slt, %jb, %c16 : i64
+    cf.cond_br %jbmore, ^packBJBody, ^packBJDone
+  ^packBJBody:
+    %jbValid = arith.cmpi slt, %jb, %nrp : i64
+    %bDstIdx = arith.addi %bDstBase, %jb : i64
+    %bDstPtr = llvm.getelementptr %bcBuf[%bDstIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    cf.cond_br %jbValid, ^loadB, ^zeroB
+  ^loadB:
+    %bColPos = arith.addi %colBaseP, %jb : i64
+    %bColOff = arith.muli %bColPos, %rightCol : i64
+    %bIdx0 = arith.addi %bBatchBase, %bKOff : i64
+    %bIdx = arith.addi %bIdx0, %bColOff : i64
+    %bVal = func.call @strict_gemm_read_f32(%bptr, %bfmt, %blist, %bIdx) : (!llvm.ptr, i64, f64, i64) -> f32
+    llvm.store %bVal, %bDstPtr : f32, !llvm.ptr
+    cf.br ^nextBJ
+  ^zeroB:
+    llvm.store %zf, %bDstPtr : f32, !llvm.ptr
+    cf.br ^nextBJ
+  ^nextBJ:
+    %jbn = arith.addi %jb, %c1 : i64
+    cf.br ^packBJ(%jbn : i64)
+  ^packBJDone:
+    %kbn = arith.addi %kb, %c1 : i64
+    cf.br ^packBK(%kbn : i64)
+  ^packBKDone:
+    %jrpn = arith.addi %jrPack, %c16 : i64
+    cf.br ^packBPanel(%jrpn : i64)
+  ^packBAllDone:
+    cf.br ^ploop(%pLo : i64)
+  ^ploop(%panelInBatch: i64):
+    %pmore = arith.cmpi slt, %panelInBatch, %pHi : i64
+    cf.cond_br %pmore, ^pbody, ^pdone
+  ^pbody:
+    %rowStart = arith.muli %panelInBatch, %c6 : i64
+    %remRows = arith.subi %rows, %rowStart : i64
+    %mr = arith.minsi %c6, %remRows : i64
+    cf.br ^packA(%c0 : i64)
+  ^packA(%ka: i64):
+    %kamore = arith.cmpi slt, %ka, %kc : i64
+    cf.cond_br %kamore, ^packAK, ^packADone
+  ^packAK:
+    %aKPos = arith.addi %pc, %ka : i64
+    %aKOff = arith.muli %aKPos, %leftInner : i64
+    %aDstBase = arith.muli %ka, %c6 : i64
+    cf.br ^packAR(%c0 : i64)
+  ^packAR(%ra: i64):
+    %ramore = arith.cmpi slt, %ra, %c6 : i64
+    cf.cond_br %ramore, ^packARBody, ^packARDone
+  ^packARBody:
+    %raValid = arith.cmpi slt, %ra, %mr : i64
+    %aDstIdx = arith.addi %aDstBase, %ra : i64
+    %aDstPtr = llvm.getelementptr %acBuf[%aDstIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    cf.cond_br %raValid, ^loadA, ^zeroA
+  ^loadA:
+    %aRowPos = arith.addi %rowStart, %ra : i64
+    %aRowOff = arith.muli %aRowPos, %leftRow : i64
+    %aIdx0 = arith.addi %aBatchBase, %aRowOff : i64
+    %aIdx = arith.addi %aIdx0, %aKOff : i64
+    %aVal = func.call @strict_gemm_read_f32(%aptr, %afmt, %alist, %aIdx) : (!llvm.ptr, i64, f64, i64) -> f32
+    llvm.store %aVal, %aDstPtr : f32, !llvm.ptr
+    cf.br ^nextAR
+  ^zeroA:
+    llvm.store %zf, %aDstPtr : f32, !llvm.ptr
+    cf.br ^nextAR
+  ^nextAR:
+    %ran = arith.addi %ra, %c1 : i64
+    cf.br ^packAR(%ran : i64)
+  ^packARDone:
+    %kan = arith.addi %ka, %c1 : i64
+    cf.br ^packA(%kan : i64)
+  ^packADone:
+    cf.br ^jrloop(%c0 : i64)
+  ^jrloop(%jr: i64):
+    %jrmore = arith.cmpi slt, %jr, %nc : i64
+    cf.cond_br %jrmore, ^jrbody, ^jrdone
+  ^jrbody:
+    %remNr = arith.subi %nc, %jr : i64
+    %nr = arith.minsi %c16, %remNr : i64
+    %colBase = arith.addi %jc, %jr : i64
+    %jrPanel = arith.divui %jr, %c16 : i64
+    %jrStride = arith.muli %kc, %c16 : i64
+    %bcPanelOff = arith.muli %jrPanel, %jrStride : i64
+    %bcPanelPtr = llvm.getelementptr %bcBuf[%bcPanelOff] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %fullM = arith.cmpi eq, %mr, %c6 : i64
+    %fullN = arith.cmpi eq, %nr, %c16 : i64
+    %isFull = arith.andi %fullM, %fullN : i1
+    %fastFull = arith.andi %isFull, %useAvx : i1
+    %cRowOff = arith.muli %rowStart, %cols : i64
+    %cOff0 = arith.addi %cBatchBase, %cRowOff : i64
+    %cTileOff = arith.addi %cOff0, %colBase : i64
+    %cTilePtr = llvm.getelementptr %cptr[%cTileOff] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    cf.cond_br %fastFull, ^fullFma, ^edgeScalar
+  ^fullFma:
+    func.call @strict_gemm_6x16_fma(%kc, %acBuf, %bcPanelPtr, %cTilePtr, %cols, %firstK) : (i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    cf.br ^nextJr
+  ^edgeScalar:
+    func.call @strict_gemm_f32_edge(%mr, %nr, %kc, %acBuf, %bcPanelPtr, %cTilePtr, %cols, %firstK) : (i64, i64, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    cf.br ^nextJr
+  ^nextJr:
+    %jrn = arith.addi %jr, %c16 : i64
+    cf.br ^jrloop(%jrn : i64)
+  ^jrdone:
+    %pn = arith.addi %panelInBatch, %c1 : i64
+    cf.br ^ploop(%pn : i64)
+  ^pdone:
+    %pcn = arith.addi %pc, %kcMax : i64
+    cf.br ^pcloop(%pcn : i64)
+  ^pcdone:
+    %jcn = arith.addi %jc, %ncMax : i64
+    cf.br ^jcloop(%jcn : i64)
+  ^jcdone:
+    %bn = arith.addi %batch, %c1 : i64
+    cf.br ^bloop(%bn : i64)
+  ^bdone:
+    llvm.call @free(%acBuf) : (!llvm.ptr) -> ()
+    llvm.call @free(%bcBuf) : (!llvm.ptr) -> ()
+    return %zero64 : f64
+  }
+  func.func private @strict_cpu_products(%left: f64, %right: f64, %batches: i64, %rows: i64, %inner: i64, %cols: i64, %leftStart: i64, %leftBatch: i64, %leftRow: i64, %leftInner: i64, %rightStart: i64, %rightBatch: i64, %rightInner: i64, %rightCol: i64) -> f64 {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c2 = arith.constant 2 : i64
+    %c5 = arith.constant 5 : i64
+    %c6 = arith.constant 6 : i64
+    %c20 = arith.constant 20 : i64
+    %c32 = arith.constant 32 : i64
+    %batchRows = arith.muli %batches, %rows : i64
+    %totalOut = arith.muli %batchRows, %cols : i64
+    %outList = func.call @strict_packed_new(%totalOut, %c32) : (i64, i64) -> f64
+    %cptr = func.call @strict_list_data(%outList) : (f64) -> !llvm.ptr
+    %aptr, %afmt = func.call @strict_gemm_prepare_input(%left) : (f64) -> (!llvm.ptr, i64)
+    %bptr, %bfmt = func.call @strict_gemm_prepare_input(%right) : (f64) -> (!llvm.ptr, i64)
+    %rowsUp = arith.addi %rows, %c5 : i64
+    %panelsPerBatch = arith.divui %rowsUp, %c6 : i64
+    %totalPanels = arith.muli %batches, %panelsPerBatch : i64
+    %hasAvx = func.call @strict_cpu_has_avx2_fma() : () -> i1
+    %avxInt = arith.select %hasAvx, %c1, %c0 : i64
+    %ctx = llvm.alloca %c20 x i64 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %apBits = llvm.ptrtoint %aptr : !llvm.ptr to i64
+    %bpBits = llvm.ptrtoint %bptr : !llvm.ptr to i64
+    %cpBits = llvm.ptrtoint %cptr : !llvm.ptr to i64
+    %s0 = llvm.getelementptr %ctx[0] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s1 = llvm.getelementptr %ctx[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s2 = llvm.getelementptr %ctx[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s3 = llvm.getelementptr %ctx[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s4 = llvm.getelementptr %ctx[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s5 = llvm.getelementptr %ctx[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s6 = llvm.getelementptr %ctx[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s7 = llvm.getelementptr %ctx[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s8 = llvm.getelementptr %ctx[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s9 = llvm.getelementptr %ctx[9] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s10 = llvm.getelementptr %ctx[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s11 = llvm.getelementptr %ctx[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s12 = llvm.getelementptr %ctx[12] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s13 = llvm.getelementptr %ctx[13] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s14 = llvm.getelementptr %ctx[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s15 = llvm.getelementptr %ctx[15] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s16 = llvm.getelementptr %ctx[16] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s17 = llvm.getelementptr %ctx[17] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s18 = llvm.getelementptr %ctx[18] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s19 = llvm.getelementptr %ctx[19] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %apBits, %s0 : i64, !llvm.ptr
+    llvm.store %afmt, %s1 : i64, !llvm.ptr
+    llvm.store %left, %s2 : f64, !llvm.ptr
+    llvm.store %bpBits, %s3 : i64, !llvm.ptr
+    llvm.store %bfmt, %s4 : i64, !llvm.ptr
+    llvm.store %right, %s5 : f64, !llvm.ptr
+    llvm.store %cpBits, %s6 : i64, !llvm.ptr
+    llvm.store %rows, %s7 : i64, !llvm.ptr
+    llvm.store %inner, %s8 : i64, !llvm.ptr
+    llvm.store %cols, %s9 : i64, !llvm.ptr
+    llvm.store %leftStart, %s10 : i64, !llvm.ptr
+    llvm.store %leftBatch, %s11 : i64, !llvm.ptr
+    llvm.store %leftRow, %s12 : i64, !llvm.ptr
+    llvm.store %leftInner, %s13 : i64, !llvm.ptr
+    llvm.store %rightStart, %s14 : i64, !llvm.ptr
+    llvm.store %rightBatch, %s15 : i64, !llvm.ptr
+    llvm.store %rightInner, %s16 : i64, !llvm.ptr
+    llvm.store %rightCol, %s17 : i64, !llvm.ptr
+    llvm.store %panelsPerBatch, %s18 : i64, !llvm.ptr
+    llvm.store %avxInt, %s19 : i64, !llvm.ptr
+    %totalOps = arith.muli %totalOut, %inner : i64
+    %minParOps = arith.constant 4194304 : i64
+    %bigOps = arith.cmpi sge, %totalOps, %minParOps : i64
+    %enoughPanels = func.call @strict_parallel_enough(%totalPanels, %c2) : (i64, i64) -> i1
+    %goPar = arith.andi %bigOps, %enoughPanels : i1
+    cf.cond_br %goPar, ^par, ^seq
+  ^par:
+    %worker = func.constant @strict_cpu_products_slice : (!llvm.ptr, i64, i64) -> f64
+    %parRes = func.call @strict_parallel(%worker, %ctx, %totalPanels) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
+    cf.br ^finish
+  ^seq:
+    %seqRes = func.call @strict_cpu_products_slice(%ctx, %c0, %totalPanels) : (!llvm.ptr, i64, i64) -> f64
+    cf.br ^finish
+  ^finish:
+    func.call @strict_packed_canonical(%cptr, %totalOut, %c32) : (!llvm.ptr, i64, i64) -> ()
+    return %outList : f64
+  }
+  func.func private @strict_cpu_products_f64_slice(%ctx: !llvm.ptr, %panelFrom: i64, %panelTo: i64) -> f64 {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c4 = arith.constant 4 : i64
+    %c8 = arith.constant 8 : i64
+    %kcMax = arith.constant 256 : i64
+    %ncMax = arith.constant 64 : i64
+    %zd = arith.constant 0.0 : f64
+    %empty = arith.cmpi sge, %panelFrom, %panelTo : i64
+    cf.cond_br %empty, ^retEmpty, ^setup
+  ^retEmpty:
+    return %zd : f64
+  ^setup:
+    %apSlot = llvm.getelementptr %ctx[0] : (!llvm.ptr) -> !llvm.ptr, i64
+    %afSlot = llvm.getelementptr %ctx[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %alSlot = llvm.getelementptr %ctx[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %bpSlot = llvm.getelementptr %ctx[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %bfSlot = llvm.getelementptr %ctx[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %blSlot = llvm.getelementptr %ctx[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %cpSlot = llvm.getelementptr %ctx[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rowsSlot = llvm.getelementptr %ctx[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    %innerSlot = llvm.getelementptr %ctx[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %colsSlot = llvm.getelementptr %ctx[9] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lsSlot = llvm.getelementptr %ctx[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lbSlot = llvm.getelementptr %ctx[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %lrSlot = llvm.getelementptr %ctx[12] : (!llvm.ptr) -> !llvm.ptr, i64
+    %liSlot = llvm.getelementptr %ctx[13] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rsSlot = llvm.getelementptr %ctx[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rbSlot = llvm.getelementptr %ctx[15] : (!llvm.ptr) -> !llvm.ptr, i64
+    %riSlot = llvm.getelementptr %ctx[16] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rcSlot = llvm.getelementptr %ctx[17] : (!llvm.ptr) -> !llvm.ptr, i64
+    %rppSlot = llvm.getelementptr %ctx[18] : (!llvm.ptr) -> !llvm.ptr, i64
+    %avxSlot = llvm.getelementptr %ctx[19] : (!llvm.ptr) -> !llvm.ptr, i64
+    %apBits = llvm.load %apSlot : !llvm.ptr -> i64
+    %aptr = llvm.inttoptr %apBits : i64 to !llvm.ptr
+    %afmt = llvm.load %afSlot : !llvm.ptr -> i64
+    %alist = llvm.load %alSlot : !llvm.ptr -> f64
+    %bpBits = llvm.load %bpSlot : !llvm.ptr -> i64
+    %bptr = llvm.inttoptr %bpBits : i64 to !llvm.ptr
+    %bfmt = llvm.load %bfSlot : !llvm.ptr -> i64
+    %blist = llvm.load %blSlot : !llvm.ptr -> f64
+    %cpBits = llvm.load %cpSlot : !llvm.ptr -> i64
+    %cptr = llvm.inttoptr %cpBits : i64 to !llvm.ptr
+    %rows = llvm.load %rowsSlot : !llvm.ptr -> i64
+    %inner = llvm.load %innerSlot : !llvm.ptr -> i64
+    %cols = llvm.load %colsSlot : !llvm.ptr -> i64
+    %leftStart = llvm.load %lsSlot : !llvm.ptr -> i64
+    %leftBatch = llvm.load %lbSlot : !llvm.ptr -> i64
+    %leftRow = llvm.load %lrSlot : !llvm.ptr -> i64
+    %leftInner = llvm.load %liSlot : !llvm.ptr -> i64
+    %rightStart = llvm.load %rsSlot : !llvm.ptr -> i64
+    %rightBatch = llvm.load %rbSlot : !llvm.ptr -> i64
+    %rightInner = llvm.load %riSlot : !llvm.ptr -> i64
+    %rightCol = llvm.load %rcSlot : !llvm.ptr -> i64
+    %panelsPerBatch = llvm.load %rppSlot : !llvm.ptr -> i64
+    %avxInt = llvm.load %avxSlot : !llvm.ptr -> i64
+    %useAvx = arith.cmpi ne, %avxInt, %c0 : i64
+    %acBytes = arith.constant 8192 : i64
+    %bcBytes = arith.constant 131072 : i64
+    %acBuf = llvm.call @malloc(%acBytes) : (i64) -> !llvm.ptr
+    %bcBuf = llvm.call @malloc(%bcBytes) : (i64) -> !llvm.ptr
+    %lastPanel = arith.subi %panelTo, %c1 : i64
+    %batchFirst = arith.divui %panelFrom, %panelsPerBatch : i64
+    %batchLast = arith.divui %lastPanel, %panelsPerBatch : i64
+    cf.br ^bloop(%batchFirst : i64)
+  ^bloop(%batch: i64):
+    %bmore = arith.cmpi sle, %batch, %batchLast : i64
+    cf.cond_br %bmore, ^bbody, ^bdone
+  ^bbody:
+    %bPanelBase = arith.muli %batch, %panelsPerBatch : i64
+    %bPanelLim = arith.addi %bPanelBase, %panelsPerBatch : i64
+    %gLo = arith.maxsi %panelFrom, %bPanelBase : i64
+    %gHi = arith.minsi %panelTo, %bPanelLim : i64
+    %pLo = arith.subi %gLo, %bPanelBase : i64
+    %pHi = arith.subi %gHi, %bPanelBase : i64
+    %aBatchOff = arith.muli %batch, %leftBatch : i64
+    %aBatchBase = arith.addi %leftStart, %aBatchOff : i64
+    %bBatchOff = arith.muli %batch, %rightBatch : i64
+    %bBatchBase = arith.addi %rightStart, %bBatchOff : i64
+    %batchCells = arith.muli %rows, %cols : i64
+    %cBatchBase = arith.muli %batch, %batchCells : i64
+    cf.br ^jcloop(%c0 : i64)
+  ^jcloop(%jc: i64):
+    %jcmore = arith.cmpi slt, %jc, %cols : i64
+    cf.cond_br %jcmore, ^jcbody, ^jcdone
+  ^jcbody:
+    %remN = arith.subi %cols, %jc : i64
+    %nc = arith.minsi %ncMax, %remN : i64
+    cf.br ^pcloop(%c0 : i64)
+  ^pcloop(%pc: i64):
+    %pcmore = arith.cmpi slt, %pc, %inner : i64
+    cf.cond_br %pcmore, ^pcbody, ^pcdone
+  ^pcbody:
+    %remK = arith.subi %inner, %pc : i64
+    %kc = arith.minsi %kcMax, %remK : i64
+    %firstK = arith.cmpi eq, %pc, %c0 : i64
+    cf.br ^packBPanel(%c0 : i64)
+  ^packBPanel(%jrPack: i64):
+    %jrpmore = arith.cmpi slt, %jrPack, %nc : i64
+    cf.cond_br %jrpmore, ^packBPBody, ^packBAllDone
+  ^packBPBody:
+    %remNrp = arith.subi %nc, %jrPack : i64
+    %nrp = arith.minsi %c8, %remNrp : i64
+    %colBaseP = arith.addi %jc, %jrPack : i64
+    %bPanelIdx = arith.divui %jrPack, %c8 : i64
+    %bPanelStride = arith.muli %kc, %c8 : i64
+    %bPanelOff = arith.muli %bPanelIdx, %bPanelStride : i64
+    cf.br ^packBK(%c0 : i64)
+  ^packBK(%kb: i64):
+    %kbmore = arith.cmpi slt, %kb, %kc : i64
+    cf.cond_br %kbmore, ^packBKBody, ^packBKDone
+  ^packBKBody:
+    %bKPos = arith.addi %pc, %kb : i64
+    %bKOff = arith.muli %bKPos, %rightInner : i64
+    %bRowDst = arith.muli %kb, %c8 : i64
+    %bDstBase = arith.addi %bPanelOff, %bRowDst : i64
+    cf.br ^packBJ(%c0 : i64)
+  ^packBJ(%jb: i64):
+    %jbmore = arith.cmpi slt, %jb, %c8 : i64
+    cf.cond_br %jbmore, ^packBJBody, ^packBJDone
+  ^packBJBody:
+    %jbValid = arith.cmpi slt, %jb, %nrp : i64
+    %bDstIdx = arith.addi %bDstBase, %jb : i64
+    %bDstPtr = llvm.getelementptr %bcBuf[%bDstIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    cf.cond_br %jbValid, ^loadB, ^zeroB
+  ^loadB:
+    %bColPos = arith.addi %colBaseP, %jb : i64
+    %bColOff = arith.muli %bColPos, %rightCol : i64
+    %bIdx0 = arith.addi %bBatchBase, %bKOff : i64
+    %bIdx = arith.addi %bIdx0, %bColOff : i64
+    %bVal = func.call @strict_gemm_read_f64(%bptr, %bfmt, %blist, %bIdx) : (!llvm.ptr, i64, f64, i64) -> f64
+    llvm.store %bVal, %bDstPtr : f64, !llvm.ptr
+    cf.br ^nextBJ
+  ^zeroB:
+    llvm.store %zd, %bDstPtr : f64, !llvm.ptr
+    cf.br ^nextBJ
+  ^nextBJ:
+    %jbn = arith.addi %jb, %c1 : i64
+    cf.br ^packBJ(%jbn : i64)
+  ^packBJDone:
+    %kbn = arith.addi %kb, %c1 : i64
+    cf.br ^packBK(%kbn : i64)
+  ^packBKDone:
+    %jrpn = arith.addi %jrPack, %c8 : i64
+    cf.br ^packBPanel(%jrpn : i64)
+  ^packBAllDone:
+    cf.br ^ploop(%pLo : i64)
+  ^ploop(%panelInBatch: i64):
+    %pmore = arith.cmpi slt, %panelInBatch, %pHi : i64
+    cf.cond_br %pmore, ^pbody, ^pdone
+  ^pbody:
+    %rowStart = arith.muli %panelInBatch, %c4 : i64
+    %remRows = arith.subi %rows, %rowStart : i64
+    %mr = arith.minsi %c4, %remRows : i64
+    cf.br ^packA(%c0 : i64)
+  ^packA(%ka: i64):
+    %kamore = arith.cmpi slt, %ka, %kc : i64
+    cf.cond_br %kamore, ^packAK, ^packADone
+  ^packAK:
+    %aKPos = arith.addi %pc, %ka : i64
+    %aKOff = arith.muli %aKPos, %leftInner : i64
+    %aDstBase = arith.muli %ka, %c4 : i64
+    cf.br ^packAR(%c0 : i64)
+  ^packAR(%ra: i64):
+    %ramore = arith.cmpi slt, %ra, %c4 : i64
+    cf.cond_br %ramore, ^packARBody, ^packARDone
+  ^packARBody:
+    %raValid = arith.cmpi slt, %ra, %mr : i64
+    %aDstIdx = arith.addi %aDstBase, %ra : i64
+    %aDstPtr = llvm.getelementptr %acBuf[%aDstIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    cf.cond_br %raValid, ^loadA, ^zeroA
+  ^loadA:
+    %aRowPos = arith.addi %rowStart, %ra : i64
+    %aRowOff = arith.muli %aRowPos, %leftRow : i64
+    %aIdx0 = arith.addi %aBatchBase, %aRowOff : i64
+    %aIdx = arith.addi %aIdx0, %aKOff : i64
+    %aVal = func.call @strict_gemm_read_f64(%aptr, %afmt, %alist, %aIdx) : (!llvm.ptr, i64, f64, i64) -> f64
+    llvm.store %aVal, %aDstPtr : f64, !llvm.ptr
+    cf.br ^nextAR
+  ^zeroA:
+    llvm.store %zd, %aDstPtr : f64, !llvm.ptr
+    cf.br ^nextAR
+  ^nextAR:
+    %ran = arith.addi %ra, %c1 : i64
+    cf.br ^packAR(%ran : i64)
+  ^packARDone:
+    %kan = arith.addi %ka, %c1 : i64
+    cf.br ^packA(%kan : i64)
+  ^packADone:
+    cf.br ^jrloop(%c0 : i64)
+  ^jrloop(%jr: i64):
+    %jrmore = arith.cmpi slt, %jr, %nc : i64
+    cf.cond_br %jrmore, ^jrbody, ^jrdone
+  ^jrbody:
+    %remNr = arith.subi %nc, %jr : i64
+    %nr = arith.minsi %c8, %remNr : i64
+    %colBase = arith.addi %jc, %jr : i64
+    %jrPanel = arith.divui %jr, %c8 : i64
+    %jrStride = arith.muli %kc, %c8 : i64
+    %bcPanelOff = arith.muli %jrPanel, %jrStride : i64
+    %bcPanelPtr = llvm.getelementptr %bcBuf[%bcPanelOff] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %fullM = arith.cmpi eq, %mr, %c4 : i64
+    %fullN = arith.cmpi eq, %nr, %c8 : i64
+    %isFull = arith.andi %fullM, %fullN : i1
+    %fastFull = arith.andi %isFull, %useAvx : i1
+    %cRowOff = arith.muli %rowStart, %cols : i64
+    %cOff0 = arith.addi %cBatchBase, %cRowOff : i64
+    %cTileOff = arith.addi %cOff0, %colBase : i64
+    %cTilePtr = llvm.getelementptr %cptr[%cTileOff] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    cf.cond_br %fastFull, ^fullAvx, ^edgeScalar
+  ^fullAvx:
+    func.call @strict_gemm_4x8_f64_avx2(%kc, %acBuf, %bcPanelPtr, %cTilePtr, %cols, %firstK) : (i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    cf.br ^nextJr
+  ^edgeScalar:
+    func.call @strict_gemm_f64_edge(%mr, %nr, %kc, %acBuf, %bcPanelPtr, %cTilePtr, %cols, %firstK) : (i64, i64, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    cf.br ^nextJr
+  ^nextJr:
+    %jrn = arith.addi %jr, %c8 : i64
+    cf.br ^jrloop(%jrn : i64)
+  ^jrdone:
+    %pn = arith.addi %panelInBatch, %c1 : i64
+    cf.br ^ploop(%pn : i64)
+  ^pdone:
+    %pcn = arith.addi %pc, %kcMax : i64
+    cf.br ^pcloop(%pcn : i64)
+  ^pcdone:
+    %jcn = arith.addi %jc, %ncMax : i64
+    cf.br ^jcloop(%jcn : i64)
+  ^jcdone:
+    %bn = arith.addi %batch, %c1 : i64
+    cf.br ^bloop(%bn : i64)
+  ^bdone:
+    llvm.call @free(%acBuf) : (!llvm.ptr) -> ()
+    llvm.call @free(%bcBuf) : (!llvm.ptr) -> ()
+    return %zd : f64
+  }
+  func.func private @strict_cpu_products_f64(%left: f64, %right: f64, %batches: i64, %rows: i64, %inner: i64, %cols: i64, %leftStart: i64, %leftBatch: i64, %leftRow: i64, %leftInner: i64, %rightStart: i64, %rightBatch: i64, %rightInner: i64, %rightCol: i64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c2 = arith.constant 2 : i64
+    %c3 = arith.constant 3 : i64
+    %c4 = arith.constant 4 : i64
+    %c20 = arith.constant 20 : i64
+    %trueVal = arith.constant true
+    %leftLast = func.call @strict_gpu_products_last(%leftStart, %leftBatch, %batches, %leftRow, %rows, %leftInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
+    %rightLast = func.call @strict_gpu_products_last(%rightStart, %rightBatch, %batches, %rightCol, %cols, %rightInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
+    %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
+    %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
+    %leftCount = arith.fptosi %leftLength : f64 to i64
+    %rightCount = arith.fptosi %rightLength : f64 to i64
+    %batchRows = arith.muli %batches, %rows : i64
+    %totalOut = arith.muli %batchRows, %cols : i64
+    %someCount = arith.cmpi sgt, %totalOut, %c0 : i64
+    %someInner = arith.cmpi sgt, %inner, %c0 : i64
+    %leftFrom = arith.cmpi sge, %leftLast, %c0 : i64
+    %rightFrom = arith.cmpi sge, %rightLast, %c0 : i64
+    %leftInside = arith.cmpi slt, %leftLast, %leftCount : i64
+    %rightInside = arith.cmpi slt, %rightLast, %rightCount : i64
+    %sized = arith.andi %someCount, %someInner : i1
+    %leftFits = arith.andi %leftFrom, %leftInside : i1
+    %rightFits = arith.andi %rightFrom, %rightInside : i1
+    %bothFit = arith.andi %leftFits, %rightFits : i1
+    %fits = arith.andi %sized, %bothFit : i1
+    cf.cond_br %fits, ^alloc, ^unable
+  ^unable:
+    return %zero : f64
+  ^alloc:
+    %totalOutF = arith.sitofp %totalOut : i64 to f64
+    %outList = func.call @strict_list_reserved(%totalOutF, %totalOutF, %c0, %trueVal) : (f64, f64, i64, i1) -> f64
+    %cptr = func.call @strict_list_start(%outList) : (f64) -> !llvm.ptr
+    %aptr, %afmt = func.call @strict_gemm_prepare_input(%left) : (f64) -> (!llvm.ptr, i64)
+    %bptr, %bfmt = func.call @strict_gemm_prepare_input(%right) : (f64) -> (!llvm.ptr, i64)
+    %rowsUp = arith.addi %rows, %c3 : i64
+    %panelsPerBatch = arith.divui %rowsUp, %c4 : i64
+    %totalPanels = arith.muli %batches, %panelsPerBatch : i64
+    %hasAvx = func.call @strict_cpu_has_avx2_fma() : () -> i1
+    %avxInt = arith.select %hasAvx, %c1, %c0 : i64
+    %ctx = llvm.alloca %c20 x i64 {alignment = 8 : i64} : (i64) -> !llvm.ptr
+    %apBits = llvm.ptrtoint %aptr : !llvm.ptr to i64
+    %bpBits = llvm.ptrtoint %bptr : !llvm.ptr to i64
+    %cpBits = llvm.ptrtoint %cptr : !llvm.ptr to i64
+    %s0 = llvm.getelementptr %ctx[0] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s1 = llvm.getelementptr %ctx[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s2 = llvm.getelementptr %ctx[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s3 = llvm.getelementptr %ctx[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s4 = llvm.getelementptr %ctx[4] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s5 = llvm.getelementptr %ctx[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s6 = llvm.getelementptr %ctx[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s7 = llvm.getelementptr %ctx[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s8 = llvm.getelementptr %ctx[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s9 = llvm.getelementptr %ctx[9] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s10 = llvm.getelementptr %ctx[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s11 = llvm.getelementptr %ctx[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s12 = llvm.getelementptr %ctx[12] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s13 = llvm.getelementptr %ctx[13] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s14 = llvm.getelementptr %ctx[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s15 = llvm.getelementptr %ctx[15] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s16 = llvm.getelementptr %ctx[16] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s17 = llvm.getelementptr %ctx[17] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s18 = llvm.getelementptr %ctx[18] : (!llvm.ptr) -> !llvm.ptr, i64
+    %s19 = llvm.getelementptr %ctx[19] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %apBits, %s0 : i64, !llvm.ptr
+    llvm.store %afmt, %s1 : i64, !llvm.ptr
+    llvm.store %left, %s2 : f64, !llvm.ptr
+    llvm.store %bpBits, %s3 : i64, !llvm.ptr
+    llvm.store %bfmt, %s4 : i64, !llvm.ptr
+    llvm.store %right, %s5 : f64, !llvm.ptr
+    llvm.store %cpBits, %s6 : i64, !llvm.ptr
+    llvm.store %rows, %s7 : i64, !llvm.ptr
+    llvm.store %inner, %s8 : i64, !llvm.ptr
+    llvm.store %cols, %s9 : i64, !llvm.ptr
+    llvm.store %leftStart, %s10 : i64, !llvm.ptr
+    llvm.store %leftBatch, %s11 : i64, !llvm.ptr
+    llvm.store %leftRow, %s12 : i64, !llvm.ptr
+    llvm.store %leftInner, %s13 : i64, !llvm.ptr
+    llvm.store %rightStart, %s14 : i64, !llvm.ptr
+    llvm.store %rightBatch, %s15 : i64, !llvm.ptr
+    llvm.store %rightInner, %s16 : i64, !llvm.ptr
+    llvm.store %rightCol, %s17 : i64, !llvm.ptr
+    llvm.store %panelsPerBatch, %s18 : i64, !llvm.ptr
+    llvm.store %avxInt, %s19 : i64, !llvm.ptr
+    %totalOps = arith.muli %totalOut, %inner : i64
+    %minParOps = arith.constant 2097152 : i64
+    %bigOps = arith.cmpi sge, %totalOps, %minParOps : i64
+    %enoughPanels = func.call @strict_parallel_enough(%totalPanels, %c2) : (i64, i64) -> i1
+    %goPar = arith.andi %bigOps, %enoughPanels : i1
+    cf.cond_br %goPar, ^par, ^seq
+  ^par:
+    %worker = func.constant @strict_cpu_products_f64_slice : (!llvm.ptr, i64, i64) -> f64
+    %parRes = func.call @strict_parallel(%worker, %ctx, %totalPanels) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
+    cf.br ^canon(%c0 : i64)
+  ^seq:
+    %seqRes = func.call @strict_cpu_products_f64_slice(%ctx, %c0, %totalPanels) : (!llvm.ptr, i64, i64) -> f64
+    cf.br ^canon(%c0 : i64)
+  ^canon(%ci: i64):
+    %cmore = arith.cmpi slt, %ci, %totalOut : i64
+    cf.cond_br %cmore, ^cbody, ^cdone
+  ^cbody:
+    %cslot = llvm.getelementptr %cptr[%ci] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %craw = llvm.load %cslot : !llvm.ptr -> f64
+    %cclean = func.call @strict_canonical(%craw) : (f64) -> f64
+    llvm.store %cclean, %cslot : f64, !llvm.ptr
+    %cin = arith.addi %ci, %c1 : i64
+    cf.br ^canon(%cin : i64)
+  ^cdone:
+    %filled = func.call @strict_list_filled_numbers(%outList, %totalOutF) : (f64, f64) -> f64
+    return %filled : f64
+  }
+  llvm.mlir.global internal @strict_gemm_gpu_min_cached(-1 : i64) : i64
+  llvm.mlir.global internal constant @strict_gemm_gpu_min_env("STRICT_GEMM_GPU_MIN\00") : !llvm.array<20 x i8>
+  func.func private @strict_gemm_gpu_threshold() -> i64 {
+    %slot = llvm.mlir.addressof @strict_gemm_gpu_min_cached : !llvm.ptr
+    %cached = llvm.load %slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %neg = arith.constant -1 : i64
+    %known = arith.cmpi ne, %cached, %neg : i64
+    cf.cond_br %known, ^fast, ^init
+  ^fast:
+    return %cached : i64
+  ^init:
+    %defaultMin = arith.constant 536870912 : i64
+    %envName = llvm.mlir.addressof @strict_gemm_gpu_min_env : !llvm.ptr
+    %envVal = llvm.call @getenv(%envName) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasEnv = llvm.icmp "ne" %envVal, %null : !llvm.ptr
+    cf.cond_br %hasEnv, ^parse, ^store(%defaultMin : i64)
+  ^parse:
+    %parsed = llvm.call @atoll(%envVal) : (!llvm.ptr) -> i64
+    cf.br ^store(%parsed : i64)
+  ^store(%chosen: i64):
+    llvm.store %chosen, %slot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %chosen : i64
+  }
+  func.func private @strict_gpu_products_raw(%ptx: !llvm.ptr, %left: f64, %right: f64, %batches: i64, %rows: i64, %inner: i64, %columns: i64, %leftStart: i64, %leftBatch: i64, %leftRow: i64, %leftInner: i64, %rightStart: i64, %rightBatch: i64, %rightInner: i64, %rightColumn: i64, %exact: f64, %count: i64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %seven = arith.constant 7 : i64
+    %fourteen = arith.constant 14 : i64
+    %fifteen = arith.constant 15 : i64
+    %thirtyTwo = arith.constant 32 : i64
+    %slots = llvm.alloca %fifteen x f64 : (i64) -> !llvm.ptr
+    llvm.store %left, %slots : f64, !llvm.ptr
+    %s1 = llvm.getelementptr %slots[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s2 = llvm.getelementptr %slots[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s3 = llvm.getelementptr %slots[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s4 = llvm.getelementptr %slots[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s5 = llvm.getelementptr %slots[5] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s6 = llvm.getelementptr %slots[6] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s7 = llvm.getelementptr %slots[7] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s8 = llvm.getelementptr %slots[8] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s9 = llvm.getelementptr %slots[9] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s10 = llvm.getelementptr %slots[10] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s11 = llvm.getelementptr %slots[11] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s12 = llvm.getelementptr %slots[12] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s13 = llvm.getelementptr %slots[13] : (!llvm.ptr) -> !llvm.ptr, f64
+    %s14 = llvm.getelementptr %slots[14] : (!llvm.ptr) -> !llvm.ptr, f64
+    %fb = arith.sitofp %batches : i64 to f64
+    %fr = arith.sitofp %rows : i64 to f64
+    %fi = arith.sitofp %inner : i64 to f64
+    %fc = arith.sitofp %columns : i64 to f64
+    %fls = arith.sitofp %leftStart : i64 to f64
+    %flb = arith.sitofp %leftBatch : i64 to f64
+    %flr = arith.sitofp %leftRow : i64 to f64
+    %fli = arith.sitofp %leftInner : i64 to f64
+    %frs = arith.sitofp %rightStart : i64 to f64
+    %frb = arith.sitofp %rightBatch : i64 to f64
+    %fri = arith.sitofp %rightInner : i64 to f64
+    %frc = arith.sitofp %rightColumn : i64 to f64
+    llvm.store %right, %s1 : f64, !llvm.ptr
+    llvm.store %fb, %s2 : f64, !llvm.ptr
+    llvm.store %fr, %s3 : f64, !llvm.ptr
+    llvm.store %fi, %s4 : f64, !llvm.ptr
+    llvm.store %fc, %s5 : f64, !llvm.ptr
+    llvm.store %fls, %s6 : f64, !llvm.ptr
+    llvm.store %flb, %s7 : f64, !llvm.ptr
+    llvm.store %flr, %s8 : f64, !llvm.ptr
+    llvm.store %fli, %s9 : f64, !llvm.ptr
+    llvm.store %frs, %s10 : f64, !llvm.ptr
+    llvm.store %frb, %s11 : f64, !llvm.ptr
+    llvm.store %fri, %s12 : f64, !llvm.ptr
+    llvm.store %frc, %s13 : f64, !llvm.ptr
+    llvm.store %exact, %s14 : f64, !llvm.ptr
+    %webNameLengths = llvm.mlir.addressof @strict_gpu_products_web : !llvm.ptr
+    %webName = llvm.getelementptr %webNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %kernelKind = arith.constant 2 : i64
+    %listMask = arith.constant 3 : i64
+    %kernelFormat = arith.constant 32 : i64
+    %webbed = func.call @strict_gpu_shaded(%webName, %count, %zero, %kernelKind, %slots, %fourteen, %listMask, %kernelFormat) : (!llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64) -> f64
+    %isWebbed = arith.cmpf one, %webbed, %zero : f64
+    cf.cond_br %isWebbed, ^webDone, ^run
+  ^webDone:
+    return %webbed : f64
+  ^run:
+    %sixteen = arith.constant 16 : i64
+    %eight = arith.constant 8 : i64
+    %rowsUp = arith.addi %rows, %fifteen : i64
+    %rowTiles = arith.divui %rowsUp, %sixteen : i64
+    %columnsUp = arith.addi %columns, %seven : i64
+    %columnTiles = arith.divui %columnsUp, %eight : i64
+    %perBatch = arith.muli %rowTiles, %columnTiles : i64
+    %tiles = arith.muli %batches, %perBatch : i64
+    %threads = arith.muli %tiles, %thirtyTwo : i64
+    %spare = arith.subi %count, %one : i64
+    %sixtyFour = arith.constant 64 : i64
+    %manyRows = arith.cmpi sge, %rows, %sixtyFour : i64
+    %manyColumns = arith.cmpi sge, %columns, %thirtyTwo : i64
+    %isLarge = arith.andi %manyRows, %manyColumns : i1
+    %isRounded = arith.cmpf oeq, %exact, %zero : f64
+    %tiled = arith.andi %isLarge, %isRounded : i1
+    %threadsUp = arith.addi %threads, %spare : i64
+    %lanesNeeded = arith.divui %threadsUp, %count : i64
+    %warpLanes = arith.maxui %lanesNeeded, %one : i64
+    %tileLanes = arith.constant -1024 : i64
+    %lanes = arith.select %tiled, %tileLanes, %warpLanes : i64
+    %warpName = llvm.mlir.addressof @strict_gpu_products_name : !llvm.ptr
+    %warpSlot = llvm.mlir.addressof @strict_gpu_products_slot : !llvm.ptr
+    %tileName = llvm.mlir.addressof @strict_gpu_product_tiles_name : !llvm.ptr
+    %tileSlot = llvm.mlir.addressof @strict_gpu_product_tiles_slot : !llvm.ptr
+    %name = llvm.select %tiled, %tileName, %warpName : i1, !llvm.ptr
+    %slotPair = llvm.select %tiled, %tileSlot, %warpSlot : i1, !llvm.ptr
+    %listsMask = arith.constant 3 : i64
+    %brainPacked = arith.constant 17 : i64
+    %exactPacked = arith.constant 32 : i64
+    %basePacked = arith.select %isRounded, %brainPacked, %exactPacked : i64
+    %workShift = arith.constant 5120 : i64
+    %resultPacked = arith.addi %basePacked, %workShift : i64
+    %noGuards2 = arith.constant 0 : i64
+    %result = func.call @strict_gpu_run(%ptx, %name, %slotPair, %count, %zero, %none, %slots, %fifteen, %listsMask, %none, %none, %lanes, %none, %resultPacked, %noGuards2) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64) -> f64
+    return %result : f64
+  }
+  func.func private @strict_gpu_products_matrix(%ptx: !llvm.ptr, %left: f64, %right: f64, %batches: i64, %rows: i64, %inner: i64, %columns: i64, %leftStart: i64, %leftBatch: i64, %leftRow: i64, %leftInner: i64, %rightStart: i64, %rightBatch: i64, %rightInner: i64, %rightColumn: i64, %exact: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %leftLast = func.call @strict_gpu_products_last(%leftStart, %leftBatch, %batches, %leftRow, %rows, %leftInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
+    %rightLast = func.call @strict_gpu_products_last(%rightStart, %rightBatch, %batches, %rightColumn, %columns, %rightInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
+    %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
+    %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
+    %leftCount = arith.fptosi %leftLength : f64 to i64
+    %rightCount = arith.fptosi %rightLength : f64 to i64
+    %batchRows = arith.muli %batches, %rows : i64
+    %count = arith.muli %batchRows, %columns : i64
+    %someCount = arith.cmpi sgt, %count, %none : i64
+    %someInner = arith.cmpi sgt, %inner, %none : i64
+    %leftFrom = arith.cmpi sge, %leftLast, %none : i64
+    %rightFrom = arith.cmpi sge, %rightLast, %none : i64
+    %leftInside = arith.cmpi slt, %leftLast, %leftCount : i64
+    %rightInside = arith.cmpi slt, %rightLast, %rightCount : i64
+    %sized = arith.andi %someCount, %someInner : i1
+    %leftFits = arith.andi %leftFrom, %leftInside : i1
+    %rightFits = arith.andi %rightFrom, %rightInside : i1
+    %bothFit = arith.andi %leftFits, %rightFits : i1
+    %fits = arith.andi %sized, %bothFit : i1
+    cf.cond_br %fits, ^decide, ^unable
+  ^decide:
+    %totalMuls = arith.muli %count, %inner : i64
+    %leftDev = func.call @strict_gpu_device(%left) : (f64) -> i64
+    %rightDev = func.call @strict_gpu_device(%right) : (f64) -> i64
+    %leftOnGpu = arith.cmpi ne, %leftDev, %none : i64
+    %rightOnGpu = arith.cmpi ne, %rightDev, %none : i64
+    %alreadyOnGpu = arith.ori %leftOnGpu, %rightOnGpu : i1
+    %resMin = arith.constant 1048576 : i64
+    %coldMin = func.call @strict_gemm_gpu_threshold() : () -> i64
+    %chosenMin = arith.select %alreadyOnGpu, %resMin, %coldMin : i64
+    %wantGpu = arith.cmpi sge, %totalMuls, %chosenMin : i64
+    cf.cond_br %wantGpu, ^tryGpu, ^cpu
+  ^tryGpu:
+    %gpuRes = func.call @strict_gpu_products_raw(%ptx, %left, %right, %batches, %rows, %inner, %columns, %leftStart, %leftBatch, %leftRow, %leftInner, %rightStart, %rightBatch, %rightInner, %rightColumn, %exact, %count) : (!llvm.ptr, f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, f64, i64) -> f64
+    %gpuOk = arith.cmpf one, %gpuRes, %zero : f64
+    cf.cond_br %gpuOk, ^gpuDone, ^cpu
+  ^gpuDone:
+    return %gpuRes : f64
+  ^cpu:
+    %cpuRes = func.call @strict_cpu_products(%left, %right, %batches, %rows, %inner, %columns, %leftStart, %leftBatch, %leftRow, %leftInner, %rightStart, %rightBatch, %rightInner, %rightColumn) : (f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64) -> f64
+    return %cpuRes : f64
+  ^unable:
+    return %zero : f64
+  }

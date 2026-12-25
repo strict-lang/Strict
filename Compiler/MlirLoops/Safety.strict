@@ -140,7 +140,7 @@ IsHeavy(function EmitFunction, isDevice = false) Boolean
 WasHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.WasHeavy(TokenRows.Summing.function)
 	Rowed.WasHeavy(Rowed.functions.First) is false
-	if isDevice is false and TensorEmission(function).Kind is not ""
+	if isDevice is false and (TensorEmission(function).Kind is not "" or MatrixMultiply(function).Match.Length > 0)
 		return true
 	for function.method.instructions
 		isLoop = value.kind is InstructionType.LoopBegin
