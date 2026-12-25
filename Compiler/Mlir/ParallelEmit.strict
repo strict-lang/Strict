@@ -79,10 +79,11 @@ Enough Texts
 	Held.Enough(1) is "    %t2pwr = func.call @strict_parallel_forkable() : () -> i1"
 	Text.Combine(Held.Forked).IndexOf("forkable") > 0 and Text.Combine(Doubling.Forked).IndexOf("forkable") < 0
 	Text.Combine(Compiling.Forked).IndexOf("forkable") < 0
+	Text.Combine(ParallelEmit(WholeKernel.Kernel.function, 5).Enough).IndexOf("forkable") < 0
 	args = "(" + Temp("pn") + ", " + Temp("pt") + ")"
 	compared = indent + Temp(pwc) + " = func.call @strict_parallel_enough" + args + " : (i64, i64) -> i1"
-	isKernel = WholeKernel(function, position).IsKernel
-	isGpu = KernelChoice(function, position).IsCompiler then false else Cost(function, position).IsReachingGpu or isKernel
+	noForkable = KernelChoice(function, position).IsCompiler or WholeKernel(function, position).IsKernel
+	isGpu = noForkable then false else Cost(function, position).IsReachingGpu
 	flag = Temp(isGpu then "pwr" else "pww")
 	body = indent + Temp(pwf) + funcConstant + Symbol + colon + Shape
 	called = "(" + Temp(pwf) + ", " + Temp("pn") + closeColonOpen + Shape + ", i64) -> i1"
