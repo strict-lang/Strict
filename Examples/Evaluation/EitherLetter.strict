@@ -1,0 +1,58 @@
+has content Character or Text
+constant letters = "abc"
+constant lowerB = 98
+Kind(letter Character or Text) Text
+	EitherLetter.Kind(letters(1)) is "letter" and EitherLetter.Kind(letters) is "text"
+	EitherLetter.Kind(letters.First) is "letter" and EitherLetter.Kind("b") is "text"
+	EitherLetter.Kind(Character(lowerB)) is "letter" and EitherLetter.Kind(Character.Tab) is "letter"
+	EitherLetter.Kind(Character("b")) is "letter" and EitherLetter.Kind("b" to Character) is "letter"
+	letter is Character then "letter" else "text"
+Kinds(text) Texts
+	EitherLetter.Kinds("ab") is ("letter", "letter") and EitherLetter.Kinds("").Length is 0
+	for text
+		Kind(value)
+Held Text
+	EitherLetter(letters(1)).Held is "letter b" and EitherLetter("b").Held is "text b"
+	EitherLetter(Character(lowerB)).Held is "letter b"
+	content is Character then "letter " + content else "text " + content
+Change(text, position Number) Text
+	EitherLetter.Change(letters, 1) is "letter" and EitherLetter.Change(letters, -1) is "text"
+	mutable chosen = Chosen(text)
+	if position >= 0
+		chosen = text(position)
+	Kind(chosen)
+Chosen(text) Character or Text
+	EitherLetter.Chosen("ab") is "ab" and EitherLetter.Chosen("a") is "a"
+	text
+Pick(position Number, isLetter Boolean) Character or Text
+	EitherLetter.Kind(EitherLetter.Pick(1, true)) is "letter" and EitherLetter.Kind(EitherLetter.Pick(1, false)) is "text"
+	EitherLetter.Pick(1, true) is "b"
+	if isLetter
+		return letters(position)
+	letters
+Make(number) Character or Text
+	EitherLetter.Kind(EitherLetter.Make(lowerB)) is "letter" and EitherLetter.Make(lowerB) is "b"
+	Character(number)
+Mark(parts List(Character or Text)) Text
+	EitherLetter.Mark((letters(0), "b", "ab")) is "CTT" and EitherLetter.Mark(("ab", letters(0), letters(1))) is "TCC"
+	EitherLetter.Mark(("a", "b")) is "TT" and EitherLetter.Mark((letters(0), letters(1))) is "CC"
+	EitherLetter.Mark(EitherLetter.Spread(letters)) is "CCC"
+	mutable marked = ""
+	for parts
+		marked = marked + (value is Character then "C" else "T")
+	marked
+Spread(text) Characters
+	EitherLetter.Spread("ab").Length is 2
+	for text
+		value
+Gather(text) List(Character or Text)
+	EitherLetter.Mark(EitherLetter.Gather("ab")) is "CCT"
+	mutable found = List(Mutable(Character or Text))
+	for text
+		found.Add(value)
+	found.Add(text)
+	found
+Label(position Number) Text
+	EitherLetter.Label(1) is "CT2"
+	mixed = (letters(position), "b")
+	Mark(mixed) + mixed.Length

@@ -81,8 +81,8 @@ Build(node Node, block CodeBlock) CodeBlock
 		Node(NodeKind.List, "", ValueCodegen.ToText), CodeBlock.Empty.Declare("x", TypeName.Number)
 	).instructions(-2).kind is InstructionType.JumpEnd
 	name = "listResult" + block.nextId
-	type = values.TypeOf(node, block)
-	element = values.inference.types.ElementType(type)
+	type = node.text is "" then values.TypeOf(node, block) else node.text
+	element = KindTests(values).FindPart(type)
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, values.target.FullName(type), (0, 6, -1, 0))
 	mutable result = block.Add(MethodCodegen.StoreConstant(empty, name)).WithNextId.WithNextId
 	mutable hasCheck = false

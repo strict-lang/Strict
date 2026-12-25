@@ -71,6 +71,7 @@ constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.
 constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.One))
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
 constant spelled = "Character or Text"
+constant orText = " or "
 constant typeText = "Type"
 constant hashCode = "HashCode"
 constant dictionary = "Dictionary("
@@ -110,6 +111,11 @@ Convert(node Node, type Text, block CodeBlock) Node
 	Colored.Convert(ValueCodegen.Ones, "ColorValue", CodeBlock.Empty).text is "ColorValue"
 	kinded.Convert(Node(NodeKind.Call, "Kind"), TypeName.Text, CodeBlock.Empty).text is "to"
 	Opened.Convert(ValueCodegen.Ones, any, CodeBlock.Empty) is ValueCodegen.Ones
+	Plain.Convert(Letter, spelled, Lettered).children(1).text is TypeName.Character
+	Plain.Convert(Pixels, spelled, Lettered) is Pixels
+	marked = type.IndexOf(orText) > 0 then KindTests(values).Mark(node, type, block) else node
+	if marked is not node
+		return marked
 	if values.inference.types.IsPlural(type)
 		return Elements(Hold(node, type, block), type, block)
 	isConstructed = values.inference.types.IsKnown(type) and type is not in TypeInference.Primitives
@@ -216,8 +222,8 @@ Want(node Node, type Text, block CodeBlock) Node
 	Plain.Want(Node(NodeKind.Return, "", Letter), TypeName.Text, Lettered).Kind is NodeKind.Return
 	types = values.inference.types
 	source = values.TypeOf(node, block)
-	if source is TypeName.Character and type is in (spelled, "Text or Character")
-		return Change(node, "to", source, block)
+	if type.IndexOf(orText) > 0
+		return KindTests(values).Mark(node, type, block)
 	isListed = types.IsPlural(type) and types.IsPlural(source)
 	wanted = isListed then types.ElementType(type) else type
 	isSpelled = wanted is TypeName.Text and (isListed then types.ElementType(source) else source) is TypeName.Character

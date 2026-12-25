@@ -4,6 +4,8 @@ constant Mixed = CodeBlock.Empty.Declare("x", "B or Text")
 constant isB = Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, "x"), Node(NodeKind.Identifier, "B")))
 constant listed = "List("
 constant Lettered = CodeBlock.Empty.Declare("x", "Character").Declare("either", "Number or Text").Declare("items", "List(Number or Text)")
+constant spelled = "Character or Text"
+constant Marked = Lettered.Declare("items", "List(Character or Text)").Declare("letters", "Characters").Declare("texts", "Texts")
 Spell(node Node, block CodeBlock) Node
 	Plain.Spell(Read("either is x"), Lettered) to Text is "either is x to Text"
 	Plain.Spell(Read("x is in items"), Lettered) to Text is "x to Text is in items"
@@ -12,16 +14,50 @@ Spell(node Node, block CodeBlock) Node
 	Plain.Spell(Read("x.Code(either)"), Lettered) is Read("x.Code(either)")
 	Plain.Spell(Read("either is \"a\""), Lettered) is Read("either is \"a\"")
 	Plain.Spell(Read("x is in \"ab\""), Lettered) is Read("x is in \"ab\"")
+	Plain.Spell(Read("items.Add(x)"), Marked) to Text is "items.Add(x to Character)"
+	Plain.Spell(Read("x is in items"), Marked) is Read("x is in items")
 	if node.children.Length < 2 or node.Kind is not in (NodeKind.Binary, NodeKind.MethodCall)
 		return node
 	mutable children = node.children
 	for Range(node.Kind is NodeKind.Binary then 0 else 1, children.Length)
-		type = values.TypeOf(node.children(value is 0 then 1 else 0), block)
-		wanted = Alternatives(node.Kind is NodeKind.Binary or type.StartsWith(listed) then Element(type) else "")
-		isSpelled = TypeName.Text is in wanted and TypeName.Character is not in wanted
-		if isSpelled and values.TypeOf(node.children(value), block) is TypeName.Character
-			children(value) = Node(NodeKind.Binary, "to", (node.children(value), Node(NodeKind.Identifier, TypeName.Text)))
+		target = FindTarget(node, values.TypeOf(node.children(value is 0 then 1 else 0), block))
+		if target is not "" and values.TypeOf(node.children(value), block) is TypeName.Character
+			children(value) = Turn(node.children(value), target)
 	Node(node.Kind, node.text, children, node.line)
+FindTarget(node Node, type Text) Text
+	Plain.FindTarget(Read("x + y"), spelled) is TypeName.Character and Plain.FindTarget(Read("x is y"), spelled) is ""
+	Plain.FindTarget(Read("x is y"), "Number or Text") is TypeName.Text
+	Plain.FindTarget(Read("x.Go(y)"), spelled) is ""
+	wanted = Alternatives(node.Kind is NodeKind.Binary or type.StartsWith(listed) then Element(type) else "")
+	if TypeName.Character is in wanted
+		return node.Kind is NodeKind.MethodCall or node.text is "+" then TypeName.Character else ""
+	TypeName.Text is in wanted then TypeName.Text else ""
+Turn(node Node, type Text) Node
+	Plain.Turn(Read("x"), TypeName.Text) to Text is "x to Text"
+	Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)))
+Mark(node Node, type Text, block CodeBlock) Node
+	Plain.Mark(Read("x"), spelled, Marked) to Text is "x to Character"
+	Plain.Mark(Read("x"), "Text", Marked) is Read("x")
+	Plain.Mark(Read("texts"), "List(Character or Text)", Marked) is Read("texts")
+	Plain.Mark(Read("letters"), "List(Character or Text)", Marked).Kind is NodeKind.Converted
+	Plain.Mark(Read("letters"), spelled, Marked) is Read("letters")
+	Plain.Mark(Read("(x, x)"), "List(Character or Text)", Marked).text is "List(Character or Text)"
+	if TypeName.Character is not in Alternatives(Element(type))
+		return node
+	source = values.TypeOf(node, block)
+	if type.StartsWith(listed) is false
+		return source is TypeName.Character then Turn(node, source) else node
+	if node.Kind is NodeKind.List
+		return Node(node.Kind, type, node.children, node.line)
+	types = values.inference.types
+	isLetters = types.IsPlural(source) and types.ElementType(source) is TypeName.Character
+	isLetters then Node(NodeKind.Converted, type, (node, Turn(Read(Implicit.Value), TypeName.Character))) else node
+FindPart(type Text) Text
+	Plain.FindPart("List(Character, Text)") is spelled and Plain.FindPart("Texts") is TypeName.Text
+	Plain.FindPart("List(Character, Number)") is KnownTypes.Sample.ElementType("List(Character, Number)")
+	names = type.IndexOf(", ") > 0 then Instantiation(values.inference.types).Arguments(type) else List(Text)
+	isBoth = TypeName.Character is in names and TypeName.Text is in names
+	isBoth then spelled else values.inference.types.ElementType(type)
 Read(line Text) Node
 	Read("x is x").children.Length is 2
 	Parser(Tokenizer(line).Tokens).Parse
