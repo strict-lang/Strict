@@ -121,6 +121,10 @@ Project(path Text) Text slow
 		folder = Path(folder).PathOnly.text
 	isOther = RealPath.Key(folder) is not RealPath.Key(Directory.Current.Replace("\\", "/"))
 	IsProject(folder) and isOther then folder else ""
+Inside(project Text, full Text) Text
+	Sizing.Inside("", "Q:/a/B.strict") is "Q:/a/B.strict"
+	Sizing.Inside("/linked/Game", "/linked/Game/Sub/A.strict") is "./Sub/A.strict"
+	Relative(project is "" then full else Directory.Current + full.Substring(project.Length))
 IsProject(folder Text) Boolean slow
 	Sizing.IsProject(".")
 	Sizing.IsProject("Examples") is false

@@ -34,12 +34,12 @@ Prepare(tool Text) Text slow
 	)
 	Surround
 	Trip
-	copied + Copy(tool) + Tools + Start + Push
-Tools Text slow
+	copied + Copy(tool) + Lend(Root) + Start + Push
+Lend(root Text) Text slow
 	if Process.OperatingSystem is not "MacOS"
 		return ""
-	Directory.Create(Root + toolsFolder)
-	Told(Process.RunTool("cp", "-cR ." + toolsFolder + "/" + MacOSTools.Release + " " + Root + toolsFolder))
+	Directory.Create(root + toolsFolder)
+	Told(Process.RunTool("cp", "-cR ." + toolsFolder + "/" + MacOSTools.Release + " " + root + toolsFolder))
 Start Text slow
 	started = Told(Process.RunTool(git, "init -q " + Root))
 	File(Root + gitFolder + "/objects/info/alternates").Write(TypeSource.Absolute(".git/objects"))
