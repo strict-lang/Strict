@@ -180,7 +180,7 @@ FieldKind(writer Number, entry InstructionEntry) Text
 	Lettered.FieldKind(2, Coded) is TypeName.Number
 	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (5, 6, -1))) is TypeName.Text
 	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Stacktraces", "Error"), (5, 6, -1))) is not "Text"
-	kind = KindOf(writer, entry.payload(1))
+	kind = NumberFormats.ChooseOwner(KindOf(writer, entry.payload(1)), entry)
 	wrapped = entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
 	if entry.texts(0) is Implicit.Value or wrapped is not ""
 		return entry.texts(0) is Implicit.Value then kind else wrapped

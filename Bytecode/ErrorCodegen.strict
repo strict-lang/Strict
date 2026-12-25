@@ -147,7 +147,7 @@ Narrow(condition Node, block CodeBlock) CodeBlock
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.IsNot, IsError.children), Counted) is Counted
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.Is, (Greeting, BareError)), Counted) is Counted
 	if IsErrorComparison(condition, block) is false
-		return block
+		return KindTests(values).Narrow(condition, block, true)
 	target = condition.children(0)
 	condition.text is Keyword.Is and target.Kind is NodeKind.Identifier then block.Declare(target.text, "Error") else block
 AnyError(node Node, block CodeBlock) Node

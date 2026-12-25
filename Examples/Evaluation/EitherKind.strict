@@ -1,0 +1,31 @@
+has item Number or Text
+CountLetters Number
+	EitherKind("abc").CountLetters is 3
+	EitherKind(5).CountLetters is 0
+	item is Text then item.Length else 0
+Round Number
+	EitherKind(5.5).Round is 5
+	EitherKind("abc").Round is 3
+	item is not Text then item.Floor else item.Length
+Shout Text
+	EitherKind("abc").Shout is "ABC!"
+	EitherKind(2).Shout is "2!"
+	(item is Text then item.Upper else item to Text) + "!"
+Measure Number
+	EitherKind("abc").Measure is 10
+	EitherKind(4).Measure is 25
+	if item is Number
+		more = item + 1
+		return more * more
+	letters = item + "de"
+	letters.Length + item.Length + letters.IndexOf("d") - 1
+SumAll(items List(Number or Text)) Number
+	EitherKind(1).SumAll((1.5, "abc", 2)) is 6
+	mutable sum = 0
+	for items
+		sum = sum + (value is Text then value.Length else value.Floor)
+	sum
+Widest(size Range or Number) Number
+	EitherKind(1).Widest(Range(2, 5)) is 3
+	EitherKind(1).Widest(7) is 7
+	size is Range then size.Length else size

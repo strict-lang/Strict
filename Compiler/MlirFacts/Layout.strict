@@ -34,8 +34,8 @@ IsAliased(entry InstructionEntry, position Number) Boolean
 	Layout(PlaceSpans.Logged).IsAliased(LoggerField, 2)
 	Layout(KindFacts.Graded.function).IsAliased(KindFacts.Characters, 1)
 	kinds = KindFacts(function)
-	isValue = entry.texts(0) is "value" or IsStruct(kinds.KindOf(position, entry.payload(1))) is false
-	isValue or TypeEntry.ShortName(kinds.WrittenKind(position)) is "Logger"
+	kind = NumberFormats.ChooseOwner(kinds.KindOf(position, entry.payload(1)), entry)
+	entry.texts(0) is "value" or IsStruct(kind) is false or TypeEntry.ShortName(kinds.WrittenKind(position)) is "Logger"
 IsStruct(typeName Text) Boolean
 	Layout(KernelSamples.Lanes).IsStruct("Rgb") is false
 	Wrapping.IsStruct("Shape")

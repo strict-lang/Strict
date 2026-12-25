@@ -43,6 +43,30 @@ Alternatives(type Text) Texts
 	Plain.Alternatives("B or Text") is ("B", "Text") and Plain.Alternatives("B").Length is 0
 	names = type.Split(" or ")
 	names.Length > 1 then names else List(Text)
+Narrow(condition Node, block CodeBlock, isHolding Boolean) CodeBlock
+	Plain.Narrow(isB, Mixed, true).scope.TypeOf("x") is "B" and Plain.Narrow(isB, Mixed, false).scope.TypeOf("x") is "Text"
+	Plain.Narrow(Read("x is not B"), Mixed, true).scope.TypeOf("x") is "Text"
+	Plain.Narrow(isB, CodeBlock.Empty.Declare("x", "A or B or Text"), false).scope.TypeOf("x") is "A or B or Text"
+	Plain.Narrow(Read("x.First is B"), Mixed, true) is Mixed and Plain.Narrow(Read("x"), Mixed, true) is Mixed
+	Plain.Narrow(isB, CodeBlock.Empty.Declare("x", "Generic"), true).scope.TypeOf("x") is "Generic"
+	if IsRuntime(condition, block) is false or condition.children(0).Kind is not NodeKind.Identifier
+		return block
+	tested = condition.children.Last.text
+	names = Alternatives(values.TypeOf(condition.children(0), block))
+	left = condition.text is Keyword.Is is isHolding then List(Text) + tested else names - tested
+	names.Length is 0 or left.Length is not 1 then block else block.Declare(condition.children(0).text, left.First)
+Widen(condition Node, block CodeBlock, before CodeBlock) CodeBlock
+	Plain.Widen(isB, Plain.Narrow(isB, Mixed, true), Mixed).scope.TypeOf("x") is "B or Text"
+	Plain.Widen(isB, Mixed, Mixed) is Mixed and Plain.Widen(Read("x"), Mixed, Mixed) is Mixed
+	if condition.children.Length is 0 or block.scope.names.Length is before.scope.names.Length
+		return block
+	target = condition.children(0)
+	type = values.TypeOf(target, before)
+	values.TypeOf(target, block) is type then block else block.Declare(target.text, type)
+FindScope(condition Node, before CodeBlock, branch CodeBlock) Scope
+	Plain.FindScope(isB, Mixed, Mixed.Load(InstructionEntry.LoadNumber(0, 1))) is Mixed.scope
+	Plain.FindScope(isB, Mixed, Mixed.Nothing).TypeOf("x") is "Text"
+	branch.instructions.Last.kind is InstructionType.Return then Narrow(condition, before, false).scope else before.scope
 EmitTest(node Node, block CodeBlock) CodeBlock
 	Plain.EmitTest(isB, Mixed).instructions.Last.kind is InstructionType.OfType
 	Plain.EmitTest(isB, Mixed).instructions.Last.texts is ("B", "B", "Text")

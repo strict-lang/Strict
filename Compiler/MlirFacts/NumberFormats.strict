@@ -25,6 +25,14 @@ Choose(left Text, right Text) Text
 	isNumberFirst = left is in plainNumbers and IsReference(right)
 	isNumberLast = right is in plainNumbers and IsReference(left)
 	isNumberFirst or isNumberLast then left + orText + right else right
+ChooseOwner(kind Text, load InstructionEntry) Text
+	constant characters = InstructionEntry(InstructionType.FieldLoad, ("characters", "Strict/Text"), (1, 0, -1, -2))
+	NumberFormats.ChooseOwner("Number or Text", characters) is "Text"
+	NumberFormats.ChooseOwner("Shape", characters) is "Shape"
+	NumberFormats.ChooseOwner("Number or Shape", characters) is "Number or Shape"
+	NumberFormats.ChooseOwner("Number or Text", InstructionEntry(characters, texts = "characters")) is "Number or Text"
+	owner = TypeEntry.ShortName(load.texts.Last)
+	orText is in kind and owner is in kind.Split(orText) then owner else kind
 IsReference(kind Text) Boolean
 	NumberFormats.IsReference("List(Text)") and NumberFormats.IsReference("Shape") is false
 	NumberFormats.IsReference("Text or Number") is false

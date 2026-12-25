@@ -209,10 +209,10 @@ Choice(node Node, block CodeBlock) CodeBlock
 	type = values.TypeOf(node, block)
 	narrowed = ErrorCodegen(values).Narrow(decision.children(0), checked)
 	chosen = ConversionCodegen(values).ChoiceBranch(decision.children(1), type, narrowed).Chosen(name, checked.nextId - 1)
-	isNarrowed = narrowed.scope.names.Length > checked.scope.names.Length
-	target = isNarrowed then decision.children(0).children(0).text else ""
-	restored = isNarrowed then chosen.Declare(target, checked.scope.TypeOf(target)) else chosen
-	ConversionCodegen(values).ChoiceBranch(node.children(1), type, restored).Joined(name, chosen.nextId - 1)
+	kinds = KindTests(values)
+	others = kinds.Narrow(decision.children(0), kinds.Widen(decision.children(0), chosen, checked), false)
+	joined = ConversionCodegen(values).ChoiceBranch(node.children(1), type, others).Joined(name, chosen.nextId - 1)
+	kinds.Widen(decision.children(0), joined, checked)
 Logical(node Node, block CodeBlock) CodeBlock
 	Plain.Logical(Node("", Keyword.And, (One, One)), CodeBlock.Empty).instructions(4).kind < InstructionType.JumpToIdIfTrue
 	Plain.Logical(Node("", Keyword.Or, (One, One)), CodeBlock.Empty).instructions(4).kind is InstructionType.JumpToIdIfTrue

@@ -244,7 +244,8 @@ Conditional(node Node, block CodeBlock, hasElse Boolean, aggregation Text) CodeB
 	condition = OperatorCodegen(values).Condition(node.children(0), block)
 	wanted = aggregation is "" then TypeName.None else ""
 	narrowed = Value(node.children.Last, ErrorCodegen(values).Narrow(node.children(0), condition), wanted)
-	branch = CodeBlock(narrowed.instructions, narrowed.register, narrowed.nextId, condition.scope)
+	after = KindTests(values).FindScope(node.children(0), condition, narrowed)
+	branch = CodeBlock(narrowed.instructions, narrowed.register, narrowed.nextId, after)
 	body = aggregation is "" then branch else LoopCodegen(MethodCodegen(values)).Collect(branch, aggregation)
 	skipsElse = hasElse and body.instructions.Last.kind is not InstructionType.Return
 	(skipsElse then body.Flagged else body).Add(InstructionEntry.Jump(InstructionType.JumpEnd, condition.nextId - 1))

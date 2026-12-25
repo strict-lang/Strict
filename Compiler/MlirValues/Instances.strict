@@ -186,7 +186,7 @@ Field(entry InstructionEntry) Texts
 	Text.Combine(Instances(Failures.Chains, 1).Field(Failures.Following)).IndexOf("@strict_member_unset()") > 0
 	if entry.texts is ("Name", "Error")
 		return ErrorName(entry)
-	kind = KindFacts(function).KindOf(position, entry.payload(1))
+	kind = NumberFormats.ChooseOwner(KindFacts(function).KindOf(position, entry.payload(1)), entry)
 	if Layout(function).IsAliased(entry, position)
 		return ByteLanes(function, position).Aliase(entry, kind)
 	slot = Traits(function.types).StoredNames(function.TypeOf(kind)).Index(entry.texts(0))
