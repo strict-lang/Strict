@@ -108,8 +108,11 @@ BaseName(typeName Text) Text
 	Instantiation.Boxed.ResolvedType("Meter", "Abs", 1) is "Meter"
 	Instantiation.Boxed.ResolvedType("Meter", "Copy", 1) is "Meter"
 	Sample.BaseName("Counts") is TypeName.List
+	Sample.BaseName("Couple(Text, Number)s") is TypeName.List
 	Sample.BaseName("Count(Number)") is "Count"
 	Sample.BaseName("Count") is "Count"
+	if typeName.EndsWith(")s") and IsKnown(typeName) is false
+		return TypeName.List
 	open = typeName.IndexOf("(")
 	if open > 0
 		return typeName.Substring(0, open)

@@ -14,4 +14,5 @@ Swapped Couple
 	Couple(second, first)
 Total Number
 	Couple("ab", "c").Total is 3
+	(Couple("x", 1), Couple("y", 2)).Index(Couple("y", 2)) is 1
 	first.Length + second.Length
