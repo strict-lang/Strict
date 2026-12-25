@@ -1,0 +1,67 @@
+has root = "."
+constant usedFile = "./obj/output/RoundOrderBase.strict"
+constant userFile = "./obj/output/RoundOrderUser.strict"
+constant dirOk = Directory.Create("obj/output") is not Error
+constant filesOk = dirOk and File(usedFile).Write("Go Number\n\t2") is not Error
+constant ready = filesOk and File(userFile).Write("Run Number\n\tRoundOrderBase.Go") is not Error
+Collect(files Texts, gate Answer, compiler FileCompiler) List(LinkRound)
+	RoundOrder.Collect(List(Text), Answer.Empty, FileCompiler).Length is 0
+	mutable rounds = List(Mutable(LinkRound))
+	mutable current = compiler
+	for Sort(files)
+		linked = current.Build(value, root, gate.files, compiler.Inferred, true, current.Known, gate.stamps)
+		current = linked.entries.Length > 0 then MethodGroups.Advance(current, linked) else current
+		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) is 0
+			VerdictLog.Of(value).ClearFailed
+		if linked.entries.Length > 0 and SlowTests.Count(linked.entries.First) > 0
+			rounds.Add(linked)
+	rounds
+Sort(files Texts) Texts
+	ready and RoundOrder.Sort((userFile, usedFile)).First is usedFile
+	if files.Length < 2
+		return files
+	byType = MapFiles(files)
+	mutable state = Dictionary(Text, Number)
+	mutable ordered = List(Mutable(Text))
+	for files
+		if value is not in state
+			for Visit(value, byType, state)
+				state(value) = 2
+				ordered.Add(value)
+	ordered
+Visit(start Text, byType Dictionary(Text, Text), prior Dictionary(Text, Number)) Texts
+	RoundOrder.Visit(usedFile, Dictionary((usedFile, usedFile)), Dictionary(Text, Number)) is (usedFile)
+	mutable state = prior
+	mutable stack = List(Text) + start
+	mutable ordered = List(Mutable(Text))
+	for as long as stack.Length > 0
+		top = stack.Last
+		if top is in state and state(top) is 1
+			ordered.Add(top)
+		stack = top is in state then stack.Slice(0, stack.Length - 1) else stack + FilterDeps(top, byType, state)
+		state(top) = top is in state then 2 else 1
+	ordered
+FilterDeps(file Text, byType Dictionary(Text, Text), state Dictionary(Text, Number)) Texts
+	ready and RoundOrder.FilterDeps(
+		userFile, Dictionary(("RoundOrderBase", usedFile)), Dictionary(Text, Number)
+	) is (usedFile)
+	ready and RoundOrder.FilterDeps(
+		userFile, Dictionary(("RoundOrderBase", usedFile)), Dictionary((usedFile, 1))
+	).Length is 0
+	for FindDeps(file, byType)
+		if value is not in state
+			value
+MapFiles(files Texts) Dictionary(Text, Text)
+	RoundOrder.MapFiles(("a/Foo.strict", "b/Bar.strict"))("Foo") is "a/Foo.strict"
+	mutable map = Dictionary(Text, Text)
+	for files
+		name = TypeFolders.FileType(value)
+		if name is not in map
+			map(name) = value
+	map
+FindDeps(file Text, byType Dictionary(Text, Text)) Texts
+	ready and RoundOrder.FindDeps(userFile, Dictionary(("RoundOrderBase", usedFile))) is (usedFile)
+	for SourceFiles(root).Mention(file)
+		short = value.IndexOf("/") >= 0 then value.Substring(value.LastIndexOf("/") + 1) else value
+		if short is in byType and byType(short) is not file
+			byType(short)
