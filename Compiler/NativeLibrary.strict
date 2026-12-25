@@ -24,21 +24,44 @@ constant emccText = "emcc"
 constant probeDir = "obj/output/NativeProbe"
 constant probeC = probeDir + "/Probe.c"
 constant probeH = probeDir + "/Probe.h"
+constant probeNested = probeDir + "/sub/Nested.h"
 constant probeVal1 = "#define VAL 1"
 constant probeSource = NativeSources(List(Text) + probeDir)
+constant probeLib = NativeLibrary(probeSource)
+constant nativeCpu = "native"
+constant marchNative = "-march=native"
+constant missingKey = "<missing>"
+constant releaseCpu = "x86-64-v3"
+constant releaseFlag = " -march=x86-64-v3"
+constant nestedDef = "#define NESTED 1"
+constant probeCode = "#include \"Probe.h\"\n#include \"sub/Nested.h\"\nint P(void) { return VAL + NESTED; }"
+constant probeCache = probeDir + "/Probe" + Platform.ObjectExtension(Platform.Current) + optionsExtension
+constant probeLock = probeDir + "/Probe" + Platform.ObjectExtension(Platform.Current) + lockExtension
+constant releaseCache = probeDir + "/Probe." + releaseCpu + Platform.ObjectExtension(Platform.Current) + optionsExtension
+constant releaseLock = probeDir + "/Probe." + releaseCpu + Platform.ObjectExtension(Platform.Current) + lockExtension
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
 	folder = sources.folders.First
 	base = folder + "/" + Path(Path(folder).PathOnly.text).FileName.text
 	library = base + Platform.LibraryExtension(platform)
-	shared = platform is Platform.Windows then "-shared -O2 -DSTRICT_LIBRARY" else "-shared -fPIC -O2 -DSTRICT_LIBRARY"
-	inputs = sources.Files + sources.Inputs(platform, root)
-	options = shared + "\n" + sources.Fingerprint(inputs)
-	previous = Wait(library, inputs, options)
+	parsed = LibraryParts.Parse(LibraryParts.DepPath(library))
+	inputs = parsed.Length > 0 then parsed else sources.Files + sources.Inputs(platform, root)
+	parts = LibraryParts(sources, platform, root)
+	previous = Wait(library, inputs, parts.BuildKey(inputs))
 	if previous is not ""
 		return previous
 	output = base + "." + RandomSuffixRange.Random.Floor + Platform.LibraryExtension(platform)
-	Record(library, Finish(LibraryParts(sources, platform, root).Link(output), output, library), inputs, options)
+	built = Finish(parts.Link(output), output, library)
+	if built is builtText + library and File(LibraryParts.DepPath(output)).Exists
+		ignore(File(LibraryParts.DepPath(library)).Delete)
+		ignore(File(LibraryParts.DepPath(output)).Rename(LibraryParts.DepPath(library)))
+	stored = built is builtText + library then LibraryParts.Parse(LibraryParts.DepPath(library)) else inputs
+	Record(
+		library,
+		built,
+		stored.Length > 0 then stored else inputs,
+		parts.BuildKey(stored.Length > 0 then stored else inputs)
+	)
 Build(folder Text) Text
 	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.v")
 	built = NativeLibrary(NativeSources(List(Text) + folder)).Build(Platform.Current, TypeSource.Root)
@@ -75,6 +98,13 @@ IsLeftover(name Text) Boolean
 	digits is not "" and digits to Number is not Error
 Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
+	Directory.Create(probeDir + "/sub") is not Error and File(probeH).Write(probeVal1) is not Error
+	File(probeNested).Write(nestedDef) is not Error and File(probeC).Write(probeCode) is not Error
+	File(releaseLock).Delete is not Error and Process.Wait(0.02) is not Error
+	probeSource.Build(Platform.Current, ".", releaseCpu).Length is 1
+	File(releaseCache).ReadText.IndexOf(marchNative) < 0 and File(releaseCache).Write(marchNative) is not Error
+	NativeLibrary(probeSource, cpu = releaseCpu).WaitObject(probeC, Platform.Current, ".", releaseFlag) is ""
+	File(releaseLock).Delete is not Error and Process.Wait(0.02) is not Error
 	mutable missing = List(Mutable(Text))
 	mutable previous = List(Mutable(Text))
 	for files
@@ -89,23 +119,36 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 WaitObject(file Text, platform Number, root Text, options Text) Text slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	Adding.WaitObject(NativeSources.Adding.Files.First, Platform.Current, ".", "") is builtText + AdderObject
-	Directory.Create(probeDir) is not Error and File(probeH).Write(probeVal1) is not Error and File(
-		probeC
-	).Write("#include \"Probe.h\"\nint P(void) { return VAL; }") is not Error
-	probeSource.Build(Platform.Current, ".", "native").Length is 1
-	Process.Wait(0.02) is not Error and File(probeH).Write(probeVal1) is not Error
+	Directory.Create(probeDir + "/sub") is not Error and File(probeH).Write(probeVal1) is not Error
+	File(probeNested).Write(nestedDef) is not Error and File(probeC).Write(probeCode) is not Error
+	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
 	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "").StartsWith(builtText)
 	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", " -DVAL=2") is ""
-	File(probeH).Write("#define VAL 2") is not Error
+	File(probeLock).Delete is not Error and File(probeH).Write("#define VAL 2") is not Error
 	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "") is ""
-	inputs = sources.Inputs(platform, root) + file
-	Wait(Object(file, platform), inputs, CacheKey(file, platform, root, options))
+	File(probeLock).Delete is not Error
+	target = Object(file, platform)
+	depPath = LibraryParts.DepPath(target)
+	isDep = File(depPath).Exists
+	parsed = isDep then LibraryParts.Parse(depPath) else List(Text)
+	inputs = parsed.Length > 0 then parsed else List(Text) + file
+	isLeaked = cpu is not nativeCpu and Text.Combine(Fusion.Read(target + optionsExtension), "\n").IndexOf(
+		marchNative
+	) >= 0
+	Wait(target, inputs, isDep and isLeaked is false then CacheKey(file, platform, root, options) else missingKey)
 CacheKey(file Text, platform Number, root Text, options Text) Text slow
 	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "").IndexOf(Tune("")) >= 0
 	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "") is not Adding.CacheKey(
 		NativeSources.Adding.Files.First, Platform.Current, ".", " -DX"
 	)
-	inputs = sources.Inputs(platform, root) + file
+	NativeLibrary(NativeSources.Adding, cpu = releaseCpu).CacheKey(
+		NativeSources.Adding.Files.First, Platform.Current, ".", releaseFlag
+	).IndexOf(marchNative) < 0
+	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "").IndexOf(
+		Process.Current.executable
+	) < 0
+	parsed = LibraryParts.Parse(LibraryParts.DepPath(Object(file, platform)))
+	inputs = parsed.Length > 0 then parsed else sources.Inputs(platform, root) + file
 	isWeb = platform is Platform.Web
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
 	compiledFlags = isWeb then WebBuild.Compiled else Tune(options) + host
@@ -115,23 +158,36 @@ CacheKey(file Text, platform Number, root Text, options Text) Text slow
 Tune(options Text) Text
 	Adding.Tune(" -DX") is Toolchain.Optimized
 	Adding.Tune(MacOSBuild.Arm64Target) is " -Wno-override-module -O3"
-	options.IndexOf("-apple-macos") < 0 then Toolchain.Optimized else Toolchain.Optimized.Replace(" -march=native", "")
+	NativeLibrary(NativeSources.Adding, cpu = releaseCpu).Tune("") is " -Wno-override-module -O3"
+	Adding.Tune(releaseFlag) is " -Wno-override-module -O3"
+	isNative = cpu is nativeCpu and options.IndexOf("-apple-macos") < 0 and options.IndexOf(" -march=") < 0
+	isNative then Toolchain.Optimized else Toolchain.Optimized.Replace(" " + marchNative, "")
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(noObject)
 	hasEmcc is false and Skipped.IsLogged(unwebbed) or webbed.First.EndsWith("/Adder.web.o")
 	hasEmcc is false and Skipped.IsLogged(unwebbed) or File(webObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
+	Directory.Create(probeDir + "/sub") is not Error and File(probeH).Write(probeVal1) is not Error
+	File(probeNested).Write(nestedDef) is not Error and File(probeC).Write(probeCode) is not Error
+	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
+	File(probeNested).Write("#define NESTED 2") is not Error
+	probeLib.WaitObject(probeC, Platform.Current, ".", "") is "" and File(probeLock).Delete is not Error
+	File(probeNested).Write(nestedDef) is not Error and File(probeC).Write(probeCode + "\n") is not Error
+	probeLib.WaitObject(probeC, Platform.Current, ".", "") is "" and File(probeLock).Delete is not Error
 	if files.Length is 0
 		return List(Text)
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"
 	isWeb = platform is Platform.Web
-	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
-	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Tune(options) + host) + options
+	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Tune(options) + (
+		platform is not Platform.Windows then "" else WindowsLink.Target
+	)) + options
 	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
-	for ToolRunner(tools.Locate(isWeb then "emcc" else clangText)).ExecuteAll(Commands(files, suffix, flags))
+	cmds = LibraryParts.DepCommands(files, suffix, flags)
+	for ToolRunner(tools.Locate(isWeb then emccText else clangText)).ExecuteAll(cmds)
 		file = files(index)
 		target = Object(file, platform)
-		inputs = sources.Inputs(platform, root) + file
+		depTemp = LibraryParts.DepPath(Path(file).RemoveExtension.text + suffix)
 		built = Finish(value, Path(file).RemoveExtension.text + suffix, target)
+		inputs = LibraryParts.CollectDeps(depTemp, target, file, built is builtText + target)
 		Record(target, built, inputs, CacheKey(file, platform, root, options))
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
@@ -145,6 +201,9 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	File("obj/output/W.dll").Write("d") is not Error and File("obj/output/W.dll.nativecache").Write("k") is not Error
 	Process.Wait(0.02) is not Error and File("obj/output/W.h").Write("h") is not Error
 	Adding.Wait("obj/output/W.dll", List(Text) + "obj/output/W.h", "k") is builtText + "obj/output/W.dll"
+	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
+	File(probeCache).Write(probeLib.CacheKey(probeC, Platform.Current, ".", "") + "v0") is not Error
+	probeLib.WaitObject(probeC, Platform.Current, ".", "") is "" and File(probeLock).Delete is not Error
 	started = Process.Elapsed
 	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
@@ -179,12 +238,13 @@ Record(target Text, built Text, inputs Texts, options Text) Text slow
 	File(cut + optionsExtension).Exists is false and File(cut + builtNativecache).Exists is false
 	isKept = IsSettled(target + lockExtension, inputs)
 	for (builtNativecache, optionsExtension)
-		if File(target + value).Exists
-			File(target + value).Delete
+		ignore(File(target + value).Delete)
 	if isKept
 		File(target + builtNativecache).Write(built)
 	if isKept and built is builtText + target
 		File(target + optionsExtension).Write(options)
+	if isKept is false
+		ignore(File(LibraryParts.DepPath(target)).Delete)
 	File(target + lockExtension).Delete
 	built
 IsSettled(lock Text, inputs Texts) Boolean slow

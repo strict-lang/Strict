@@ -7,28 +7,106 @@ constant output = "obj/output/Sharing" + Platform.LibraryExtension(Platform.Curr
 constant leftover = "obj/output/Sharing.txt"
 constant objectExtension = ".shared.o"
 constant broken = List(ProcessResult) + ProcessResult(1, "", "no")
-constant suffixRange = 999999
+constant libraryFlag = " -DSTRICT_LIBRARY"
+constant failedPrefix = "clang failed"
+constant sharedFlag = "-shared"
+constant picOption = " -fPIC"
+constant plainCpuName = "native"
+constant picCpuName = "pic"
+constant libraryCpuName = "library"
+constant libraryPicCpuName = "library-pic"
+constant builtPrefix = "Built "
+constant shareDir = "obj/output/ShareNative"
+constant sharePlain = shareDir + "/Plain.c"
+constant shareVia = shareDir + "/Via.c"
+constant shareViaH = shareDir + "/Via.h"
+constant shareSource = NativeSources(List(Text) + shareDir)
+constant DepExtension = ".d"
+constant probeExtension = ".probe"
+constant strictInclude = "/Compiler/strict.h"
+constant plainInclude = "Compiler/strict.h"
+constant escapedSpace = "\\ "
+constant nativeSegment = "/native/"
+constant objPrefix = "obj/"
+constant clangTool = "clang"
+constant sampleD = "obj/output/SampleDeps.d"
+constant probeHeader = "obj/output/DepsStrictProbe.c"
 Link(library Text) ProcessResult slow
 	File(output).Delete is not Error and Adding.Link(output).HasFailed is false and File(output).Exists
 	Directory.Files("Examples/NativeAdd/native", "*" + objectExtension).Length is 0
+	Directory.Create(shareDir) is not Error and File(sharePlain).Write(
+		"// strict.h\nint PlainFn(void) { return 7; }"
+	) is not Error
+	File(shareViaH).Write("#include \"strict.h\"\n#define VIA_NUM 3") is not Error
+	File(shareVia).Write("#include \"Via.h\"\nint ViaFn(void) { return VIA_NUM; }") is not Error
+	LibraryParts(shareSource, Platform.Current, ".").Link(
+		shareDir + "/Share" + Platform.LibraryExtension(Platform.Current)
+	).HasFailed is false
+	NativeLibrary(shareSource, cpu = Platform.Current is Platform.Windows then plainCpuName else picCpuName).WaitObject(
+		sharePlain, Platform.Current, ".", Platform.Current is Platform.Windows then "" else picOption
+	).StartsWith(builtPrefix)
+	File(
+		NativeLibrary(
+			shareSource, cpu = Platform.Current is Platform.Windows then plainCpuName else picCpuName
+		).Object(sharePlain, Platform.Current) + ".lock"
+	).Exists is false
+	NativeLibrary(
+		shareSource, cpu = Platform.Current is Platform.Windows then libraryCpuName else libraryPicCpuName
+	).WaitObject(
+		shareVia,
+		Platform.Current,
+		".",
+		(Platform.Current is Platform.Windows then "" else picOption) + libraryFlag
+	).StartsWith(builtPrefix)
 	tokens = sources.Words(sources.Flags(platform, root))
 	files = sources.Files + sources.Sources(tokens)
-	suffix = "." + suffixRange.Random.Floor + objectExtension
-	clang = ToolRunner(Toolchain(platform, root).Locate("clang"))
-	flags = (platform is Platform.Windows then "" else " -fPIC") + Flags + " -I\"" + root + "/Compiler\""
-	Phases.Step("Checked the files before " + sources.folders.First)
-	compiled = clang.ExecuteAll(NativeLibrary(sources).Commands(files, suffix, flags + sources.Options(tokens, false)))
-	linked = Join(clang, compiled, Objects(files, suffix), sources.Options(tokens, true) + " -o \"" + library + "\"")
-	Phases.Step("Compiled and linked the C files of " + sources.folders.First)
+	clang = ToolRunner(Toolchain(platform, root).Locate(clangTool))
+	objects = BuildObjects(clang, files, sources.Options(tokens, false))
+	failure = FirstFailed(objects)
+	if failure is not ""
+		return ProcessResult(1, "", failure)
+	linked = LinkCommand(clang, objects, sources.Options(tokens, true) + " -o \"" + library + "\"")
+	if linked.HasFailed is false
+		WriteManifest(DepPath(library), files, objects)
 	linked
+BuildObjects(clang ToolRunner, files Texts, baseOptions Text) Texts slow
+	LibraryParts(NativeSources(List(Text)), Platform.Current, ".").BuildObjects(ToolRunner(""), List(Text), "").Length is 0
+	isPic = platform is not Platform.Windows
+	picFlag = isPic then picOption else ""
+	plainCpu = isPic then picCpuName else plainCpuName
+	libraryCpu = isPic then libraryPicCpuName else libraryCpuName
+	host = platform is Platform.Windows then WindowsLink.Target else ""
+	used = Probe(clang, files, " -I\"" + root + "/Compiler\"" + host + baseOptions + picFlag)
+	mutable plainFiles = List(Mutable(Text))
+	mutable libraryFiles = List(Mutable(Text))
+	for files
+		if used(index)
+			libraryFiles.Add(value)
+		else
+			plainFiles.Add(value)
+	plainObjects = NativeLibrary(sources, cpu = plainCpu).Objects(plainFiles, platform, root, baseOptions + picFlag)
+	libraryObjects = NativeLibrary(sources, cpu = libraryCpu).Objects(
+		libraryFiles, platform, root, baseOptions + picFlag + libraryFlag
+	)
+	plainObjects + libraryObjects
+FirstFailed(objects Texts) Text
+	LibraryParts.FirstFailed(List(Text) + "a.o") is ""
+	LibraryParts.FirstFailed(List(Text) + (failedPrefix + ": no")) is failedPrefix + ": no"
+	for objects
+		if value.StartsWith(failedPrefix)
+			return value
+	""
+LinkCommand(clang ToolRunner, objects Texts, ending Text) ProcessResult slow
+	LibraryParts.LinkCommand(ToolRunner(""), List(Text) + "a.o", "").HasFailed
+	mutable linking = sharedFlag
+	for objects
+		linking = linking + " \"" + value + "\""
+	clang.Execute(linking + ending)
 Join(clang ToolRunner, compiled List(ProcessResult), objects Texts, ending Text) ProcessResult slow
 	File(leftover).Write("") is not Error
 	Adding.Join(ToolRunner(""), broken, List(Text) + leftover, "") is broken.First and File(leftover).Exists is false
-	mutable linking = "-shared"
-	for objects
-		linking = linking + " \"" + value + "\""
 	failed = FindFailed(compiled)
-	linked = failed.Length > 0 then compiled(failed.First) else clang.Execute(linking + ending)
+	linked = failed.Length > 0 then compiled(failed.First) else LinkCommand(clang, objects, ending)
 	for objects
 		ignore(File(value).Delete)
 	linked
@@ -41,3 +119,97 @@ Objects(files Texts, suffix Text) Texts
 	Adding.Objects(List(Text) + "a/b.c", ".1.o") is ("a/b.1.o")
 	for files
 		Path(value).RemoveExtension.text + suffix
+DepPath(target Text) Text
+	LibraryParts.DepPath("a/native/b.o") is "a/obj/b.o.d"
+	LibraryParts.DepPath("a/native/sub/b.o") is "a/obj/sub_b.o.d"
+	LibraryParts.DepPath("obj/output/b.o") is "obj/output/b.o.d"
+	normalized = target.Replace("\\", "/")
+	at = normalized.IndexOf(nativeSegment)
+	if at < 0 or normalized.StartsWith(objPrefix) or normalized.IndexOf("/" + objPrefix) >= 0
+		return normalized + DepExtension
+	tail = normalized.Substring(at + nativeSegment.Length).Replace("/", "_")
+	normalized.Substring(0, at) + "/" + objPrefix + tail + DepExtension
+Parse(depPath Text) Texts
+	LibraryParts.Parse("obj/output/Missing.d").Length is 0
+	File(sampleD).Write("a.o: a.c b.h \\\n  sub\\ c.h sub\\d.h") is not Error
+	LibraryParts.Parse(sampleD) is ("a.c", "b.h", "sub c.h", "sub/d.h")
+	if File(depPath).Exists is false
+		return List(Text)
+	flat = File(depPath).ReadText.Replace("\r\n", "\n").Replace("\\\n", " ")
+	at = flat.IndexOf(": ")
+	at < 0 then List(Text) else SplitDeps(flat.Substring(at + 2))
+SplitDeps(tail Text) Texts
+	LibraryParts.SplitDeps("a.c  sub\\ b.h").Length is 2
+	mutable deps = List(Mutable(Text))
+	for tail.Replace(escapedSpace, "\t").Split(" ")
+		item = value.Trim.Replace("\t", " ").Replace("\\", "/")
+		if item is not "" and item is not in deps
+			deps.Add(item)
+	deps
+DepCommands(files Texts, suffix Text, flags Text) Texts
+	LibraryParts.DepCommands(List(Text) + "a/b.c", ".1.o", " -O2") is (
+		"-c \"a/b.c\" -O2 -MMD -MF \"a/b.1.o.d\" -o \"a/b.1.o\""
+	)
+	for files
+		built = Path(value).RemoveExtension.text + suffix
+		dep = DepPath(built)
+		ignore(Directory.Create(Path(dep).PathOnly.text))
+		"-c \"" + value + "\"" + flags + " -MMD -MF \"" + dep + "\" -o \"" + built + "\""
+CollectDeps(depTemp Text, target Text, file Text, isBuilt Boolean) Texts
+	LibraryParts.CollectDeps("obj/output/Missing.o.d", "obj/output/Missing.o", "a.c", false) is ("a.c")
+	depTarget = DepPath(target)
+	ignore(Directory.Create(Path(depTarget).PathOnly.text))
+	if isBuilt and File(depTemp).Exists
+		ignore(File(depTarget).Delete)
+		ignore(File(depTemp).Rename(depTarget))
+	else
+		ignore(File(depTemp).Delete)
+	deps = isBuilt then Parse(depTarget) else List(Text)
+	isBuilt and deps.Length > 0 then (deps + file).Unique else List(Text) + file
+Probe(clang ToolRunner, files Texts, flags Text) Booleans slow
+	LibraryParts.Probe(ToolRunner(""), List(Text), "").Length is 0
+	File(probeHeader).Write("#include \"strict.h\"\nint F(void) { return 1; }\n") is not Error
+	LibraryParts.Probe(
+		ToolRunner(Toolchain(Platform.Current, ".").Locate(clangTool)), List(Text) + probeHeader, " -I\"Compiler\""
+	).First
+	if files.Length is 0
+		return List(Boolean)
+	ignore(clang.ExecuteAll(ProbeCommands(files, flags)))
+	for files
+		depPath = DepPath(value + probeExtension)
+		deps = Parse(depPath)
+		ignore(File(depPath).Delete)
+		HasStrictHeader(deps)
+ProbeCommands(files Texts, flags Text) Texts
+	LibraryParts.ProbeCommands(List(Text) + "a/b.c", " -O2") is ("-E -MM \"a/b.c\" -O2 -MF \"a/b.c.probe.d\"")
+	for files
+		depPath = DepPath(value + probeExtension)
+		ignore(Directory.Create(Path(depPath).PathOnly.text))
+		"-E -MM \"" + value + "\"" + flags + " -MF \"" + depPath + "\""
+HasStrictHeader(deps Texts) Boolean
+	LibraryParts.HasStrictHeader(List(Text) + "./Compiler/strict.h")
+	LibraryParts.HasStrictHeader(List(Text) + "a.h") is false
+	for deps
+		if value.EndsWith(strictInclude) or value is plainInclude
+			return true
+	false
+WriteManifest(depPath Text, files Texts, objects Texts)
+	Adding.WriteManifest(sampleD, List(Text) + "a.c", List(Text) + "obj/output/Missing.o") is not Error
+	ignore(Directory.Create(Path(depPath).PathOnly.text))
+	mutable merged = List(Text)
+	for objects
+		merged = merged + Parse(DepPath(value))
+	ignore(File(depPath).Write("library: " + Text.Combine(EscapeDeps((files + merged).Unique), " ")))
+EscapeDeps(paths Texts) Texts
+	LibraryParts.EscapeDeps(List(Text) + "a b.c") is List(Text) + "a\\ b.c"
+	for paths
+		value.Replace("\\", "/").Replace(" ", escapedSpace)
+BuildKey(inputs Texts) Text slow
+	Adding.BuildKey(NativeSources.Adding.Files).Length > 0
+	tokens = sources.Words(sources.Flags(platform, root))
+	shared = platform is Platform.Windows then "-shared -DSTRICT_LIBRARY" else "-shared -fPIC -DSTRICT_LIBRARY"
+	tools = Toolchain(platform, root)
+	tune = Toolchain.Optimized.Replace(" -march=native", "")
+	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(clangTool))
+	options = shared + sources.Options(tokens, true) + sources.Options(tokens, false) + tune + clangVersion
+	options + "\n" + sources.Fingerprint(inputs)

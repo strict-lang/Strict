@@ -6,6 +6,13 @@ constant Fresh = "obj/output/Fresh.1.exe"
 constant iconed = "Examples/NativeAdd/NativeAdd"
 constant quote = " \""
 constant linuxO = ".linux.o"
+constant linuxMlir = ".linux.mlir"
+constant missingOut = "obj/output/missing"
+constant sampleSdk = "/opt/sdk"
+constant gpuOut = "obj/output/gpu"
+constant cpuOut = "obj/output/cpu"
+constant mlirGlobal = "llvm.mlir.global internal constant "
+constant gpuWanted = "@strict_gpu_wants(1 : i64)"
 constant cFiles = "*.c"
 constant flagsExtension = ".flags"
 constant nativeMode = "native"
@@ -68,9 +75,9 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 	Adding.Build(Platform.Current, ".", nativeMode) is (NativeLibrary.AdderObject)
 	Adding.Build(Platform.Current, ".", "x64", MacOSBuild.X64Target).Length is 1
 	paralleled.Build(Platform.Current, ".", nativeMode).Length > 1
-	File(NativeLibrary.AdderObject + ".nativecache").ReadText.Split("\t").Length is Adding.Inputs(
-		Platform.Current, "."
-	).Length + 3
+	File(NativeLibrary.AdderObject + ".nativecache").ReadText.Split(
+		"\t"
+	).Length is LibraryParts.Parse(LibraryParts.DepPath(NativeLibrary.AdderObject)).Length + 2
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText.StartsWith("\n")
 	NativeSources(List(Text) + "Missing/native", List(Text) + placeholderObj).Build(
 		Platform.Current, ".", nativeMode
@@ -167,22 +174,34 @@ Fingerprint(inputs Texts) Text
 		parts.Add(CacheReason.FileTextStamp(value))
 	Text.Combine(parts, "\t")
 LinuxLink(base Text, program Text, root Text, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
-	Adding.LinuxLink("obj/output/missing", "missing", ".").StartsWith("Linux build failed")
-	Adding.LinuxLink("obj/output/missing", "missing", ".", "/opt/sdk").StartsWith("Linux build failed")
+	Adding.LinuxLink(missingOut, "missing", ".").StartsWith("Linux build failed")
+	Adding.LinuxLink(missingOut, "missing", ".", sampleSdk).StartsWith("Linux build failed")
 	if File(base + linuxO).Exists is false
 		return "Linux build failed: missing " + base + linuxO
 	tools = Toolchain(Platform.Windows, root)
-	mutable sources = folders.Length is 0 then "" else " -I" + tools.Quote(LinuxBuild.WslPath(root + "/Compiler"))
-	for Files
-		sources = sources + " " + tools.Quote(LinuxBuild.WslPath(value))
-	mode = folders.Length is 0 and sysroot is "" then "-e gcc -static" else "-e gcc -no-pie"
+	mode = WantsDynamicLinux(base, sysroot) then "-e gcc -no-pie" else "-e gcc -static"
 	gcc = mode + LinuxBuild.SysrootFlags(Platform.Linux, sysroot, true) + " "
 	linkage = gcc + tools.Quote(LinuxBuild.WslPath(base + linuxO))
 	libraries = " -Wl,--gc-sections -lm -lpthread" + Wsl(Flags(Platform.Linux, root), tools)
 	output = " -o " + tools.Quote(LinuxBuild.WslPath(program)) + libraries
+	include = tools.Quote(LinuxBuild.WslPath(root + "/Compiler"))
+	mutable sources = folders.Length is 0 then "" else " -O3 -march=x86-64-v3 -I" + include
+	for Files
+		sources = sources + " " + tools.Quote(LinuxBuild.WslPath(value))
 	Release(base).Creat(Path(program).PathOnly.text)
 	linked = ToolRunner("wsl").Execute(linkage + sources + output, "Linking for Linux in WSL")
 	linked.HasFailed then "Linux build failed (needs WSL with gcc): " + linked.error else "Built " + program + " for Linux"
+WantsDynamicLinux(base Text, sysroot Text) Boolean
+	Adding.WantsDynamicLinux(missingOut, "")
+	NativeSources(List(Text)).WantsDynamicLinux(missingOut, "") is false
+	NativeSources(List(Text)).WantsDynamicLinux(missingOut, sampleSdk)
+	File(gpuOut + linuxMlir).Write(mlirGlobal + gpuWanted) is not Error
+	NativeSources(List(Text)).WantsDynamicLinux(gpuOut, "")
+	File(cpuOut + linuxMlir).Write(mlirGlobal + "@strict_gpu_wants(0 : i64)") is not Error
+	NativeSources(List(Text)).WantsDynamicLinux(cpuOut, "") is false
+	if folders.Length > 0 or sysroot is not ""
+		return true
+	File(base + linuxMlir).Exists and gpuWanted is in File(base + linuxMlir).ReadText
 Wsl(flags Text, tools Toolchain) Text
 	Adding.Wsl(" -DX -IC:/s/a C:/s/b.c -lm", Toolchain.OnWindows) is " -DX -I\"/mnt/c/s/a\" \"/mnt/c/s/b.c\" -lm"
 	mutable converted = ""
