@@ -24,7 +24,7 @@ MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of
 Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game commands from the game checkout.
 ```
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
-strict run -c "logger.Log(1 + 2 to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
+strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
 strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
 strict test Examples/Sum.strict unit      run only unit tests, no mutation testing (a folder on the VM too)
@@ -94,7 +94,7 @@ Walk(folder Text) Texts
 		found = found + Walk(value)
 	found
 ```
-- External process / env vars (`Process.RunTool` returns `ProcessResult` with `exitCode`, `Output`, `error`, `Succeeded`):
+- External process / env vars (`Process.RunTool` returns `ProcessResult` with `exitCode`, `Output`, `error`, `HasSucceeded`):
 ```powershell
 .\strict.exe -c @'
 res = Process.RunTool("git", "status -s")

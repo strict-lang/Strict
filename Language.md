@@ -7,7 +7,7 @@ Quick overview: [README.md](README.md) | Developer guide: [Development.md](Devel
 - Source uses printable ASCII and tabs. Load other text from a file or build it from code points.
 - Split a long call after `(`. Put each argument one tab deeper on its own line. Align `)` with the opening line and continue the expression there.
 - Precedence from loosest to tightest: `then`/`else`, `or`, `xor`, `and`, comparisons (`is`, `is not`, `is in`, `is not in`, `<`, `>`, `<=`, `>=`), `in`, `+`/`-`, `*`/`/`/`%` (left to right: `a % b / c` is `(a % b) / c`), `^`, `to`. A prefix `not` belongs to the one operand that follows it and needs no brackets inside `and`/`or` chains: `isOpen and not isLocked or isForced` is `(isOpen and (not isLocked)) or isForced`; negate a comparison with `is not`, `is not in` or brackets (`not (a < b)`).
-- A conditional as one of several arguments needs brackets: `Text(value, (isShort then 2 else 4))`.
+- A conditional as one of several arguments needs brackets: `value.Substring(0, (isShort then 2 else 4))`.
 - The condition of `if`, `else if`, `then` and `for as long as` is a Boolean, `strict check` refuses any other type (`ConditionMustBeBoolean`): write `if number % 2 is not 0`, not `if number % 2`.
 - Constraints follow `with`: `has Width Number with value > 0`, `Run(frames = 0 with value >= 0)`. A value that does not fit is `Error("ConstraintNotMet: ...")`, an Error that a `from` returns stays that Error.
 - A decimal is a Number with a step: `has price Number with Step 0.01` rounds every value going into it (half to even), plain Number arithmetic stays binary. Only a Number has a step (`StepMustBeOnNumber`). A value out of decimal range produces `Error("DecimalOverflow")` on the call just like a `with` constraint: `Price(1e15) is Error`.
@@ -30,7 +30,7 @@ Quick overview: [README.md](README.md) | Developer guide: [Development.md](Devel
 - A type name means the type of its own folder, else a base type, else the one inside the nearest folder above it (its subfolders included, up to the project root), else the one of the own project, a Strict package or a project next to it (a project without Strict next to it takes the projects next to the running Strict, which has to be on the same drive); two at the first place that has it are `AmbiguousType`.
 - Outside types that the short name cannot reach are written `package/folder/TypeName` only in declarations, method bodies use the plain type name; packages come from the README.
 - `constant` for values computed from constants, a plain assignment (`total = input + 5`) for everything else that doesn't change, `mutable` only when a value really changes. A constant that calls a method, joins lists or nests values that are not only numbers (`TypeInference(KnownTypes(...), NoShapes)`) is built once, a number, a text and a value made of numbers (`Complex(1, 0)`, `Size(Width(2), 3)`) are put where they are used; the default of an omitted constructor argument follows the same rule.
-- An Error is handled where it shows up (returned, kept in a variable or checked with `is Error`), any other use returns it to the caller with one more stack trace line. A check of a call that cannot return Error, such as `PseudoRandom.Next`, is `ErrorCheckCannotFail`. `ignore(File.Delete(path))` calls and drops the result and any Error, the only way to drop an Error on purpose; the call must not change a mutable value (`IgnoredCallMustNotChange`), and `x is Error then a else a` is `ConditionalBranchesMustDiffer`. See `Examples/ErrorHandling.strict`.
+- An Error is handled where it shows up (returned, kept in a variable or checked with `is Error`), any other use returns it to the caller with one more stack trace line. A check of a call that cannot return Error, such as `PseudoRandom.Next`, is `ErrorCheckCannotFail`. `ignore(File(path).Delete)` calls and drops the result and any Error, the only way to drop an Error on purpose; the call must not change a mutable value (`IgnoredCallMustNotChange`), and `x is Error then a else a` is `ConditionalBranchesMustDiffer`. See `Examples/ErrorHandling.strict`.
 - A result, member or parameter can have one of several types: `IsJobDone Boolean or Text`, `has input List(Number or Text)`, or `Dictionary(Text, Number or Text)`. `value is Number` on such a value is tested when it runs and `value` is a Number in its `then` or `if` branch; on one known type it is decided when compiling. Only the Any methods (`to Text`, `is`, ...) can be called on it (`Examples/Collections/ListFiltering.strict`), arithmetic, `<` and `>` on it are refused (`OperatorNeedsOneType`), `+` joins it to a Text or a list. `is` and `is in` compare it with either type, a Character and the Text of that one character are equal. Natively an or-type holds one of Number, Boolean, Character or Byte and one type whose values are references (Text, lists, records), in one 8 byte word: the test asks whether the word is a reference. Two values (`Number or Character`), two references (`Texts or Text`) and `or Error` are refused (`OrTypeMustMixValueAndReference`).
 - A list holds one type. `("a", 2)` is a pair for a Dictionary, read with `.Key` and `.Value`, its `(0)`, `.First` and `.Last` are a `ListMustHaveOneType`. A list mixing numbers and texts only fits `List(Number or Text)`: for `Numbers` or `Texts` it is an `ArgumentTypeMismatch`, `ReassignmentTypeMismatch` or `ReturnTypeMismatch`. The keys and values of a `Dictionary(Text, Number)` are checked the same way: in `Add`, `set`, `get`, `Remove` and `kinds(key)`, and when a whole dictionary is passed, assigned or returned.
 - Converting a list with `to Numbers` converts each element and returns the first `Error`: `("1", "nope", "3") to Numbers` is `Error("InvalidNumber: nope")`.
@@ -83,14 +83,6 @@ Quick overview: [README.md](README.md) | Developer guide: [Development.md](Devel
 ```
 A negative start of `Substring` and `Slice` counts from the end (`"abcd".Substring(-2, 2) is "cd"`, `(1, 2, 3).Slice(-1, 1) is (3)`), a range that does not fit into the text or list is an Error (`SubstringOutOfRange`, `SliceOutOfRange`, a `Slice` of 0 elements is always the empty list), on the VM and natively.
 
-Use `or None` for an optional value. You can check for None but cannot assign it.
-
-```strict
-has Parent Context or None
-if Parent is None
-	logger.Log("This is the root")
-```
-
 ## Members, variables, constants
 Members are defined at the top of a type file, before the first method (`MembersMustComeBeforeMethods`). A type is composed of its members and can be passed as any of them (the other way round only a type with one member takes its value directly, a Number, a list or a Boolean for a type with several members is refused with `ArgumentTypeMismatch` or `ReturnTypeMismatch`: write `Holder(value)`), but an operator the type does not have is not taken from a member when the type has several: arithmetic or a comparison with a Number or with the same type is refused (`OperatorNeedsOneMember`: read a member or call a method like `Rod(prices, length).Result`, a type with one member is that member; a Number member lends only Number's own methods, its iterator lends nothing, so a Character has no Length), if a member type is a trait (methods without implementation) the type implements its methods. A type that defines `<` (List and Text do) gets `>`, `<=` and `>=` from it: `a > b` is `b < a`, `a >= b` is `not a < b`, so `((3, 1), (3, 9)).Maximum is (3, 9)`. Members are `has` (the default), `constant` (precomputed, anything built only from constants is a constant too) or `mutable` (rare, only for optimizations). A member or parameter can have a default like `has activation = Activation.Sigmoid`. A copy with some members replaced names them: `Unit(unit, health = unit.health - damage)`, a positional argument after the copied instance is `CopyChangesMustBeNamed`.
 
@@ -101,9 +93,9 @@ Any is the basis of every type and gives each one `from`, `to Type`, `to Text`, 
 has number
 from(text)
 	Character("b") is "b"
-	Character(7) is Tab
+	Character(9) is Tab
 	Character("ab") is Error
-	text.Characters(0)
+	text.Length is 1 then text(0) else Error
 ```
 A Text is a list of characters (`has characters`): `Length`, `text(index)`, `Substring`, `IndexOf` and a `for` over it count characters (code points, `Character(8364) to Text` is one character of three bytes), `Bytes` gives its UTF-8 bytes and `Text.Utf8(bytes)` the text of such bytes; a Name is a Text with constraints (`has text with Length > 1 and " " is not in value`). A type with one member is that member: `Byte(5)` prints as `5`, calling it with a value of that member wraps the value unless the type has its own `from` taking it: `Float8(0.3)` is `0.3125` (E4M3: the nearest value, ties to even, at most 448, the same on the Strict VM, the CPU and the GPU).
 
@@ -193,4 +185,6 @@ Filter, map and reduce like a pipe in functional languages (the even numbers up 
 for Range(0, 10)
 	if value % 2 is 0
 		value * 10
-```More in `Examples/RemoveParentheses.strict` and the other examples.
+```
+More in `Examples/RemoveParentheses.strict` and the other examples.
+
