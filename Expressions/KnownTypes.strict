@@ -67,6 +67,8 @@ constant mapping = KnownTypes(
 )
 constant unknown = "Unknown"
 constant textOrList = (TypeName.Text, TypeName.List)
+constant isNearlyEqual = "IsNearlyEqual"
+constant nonNear = (TypeName.Text, TypeName.List, "Iterator")
 IsKnown(typeName Text) Boolean
 	Sample.ResolvedType(TypeName.Text, "Missing", 1) is unknown
 	Instantiation.Couples.ResolvedType("Couple(Text, Number)", "second", 1) is TypeName.Number
@@ -226,13 +228,20 @@ DeclaredType(typeName Text, name Text, depth Number) Text
 	Options.DeclaredType(TypeName.Text, "to", 3) is TypeName.Text
 	constant table = KnownTypes("Dictionary", Scope("pairs", TypeName.List), NoMembers, NoMembers)
 	table.DeclaredType("Dictionary(Text, Number)", "pairs", 1) is "List(List(Text, Number))"
+	constant iteratedList = KnownTypes(
+		("List", "Iterator"),
+		(Scope("iterator", "Iterator"), Scope("length", "Number")),
+		NoMemberPair,
+		NoMemberPair
+	)
+	iteratedList.DeclaredType("Numbers", "IsNearlyEqual", 3) is ""
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	member = typeMembers.TypeOf(name)
 	if member is not "" and (member is not name or MethodsOf(member).TypeOf(name) is "")
 		return Instantiation(value).PairType(typeName, member)
 	if MethodsOf(typeName).TypeOf(name) is not "" or depth is 0
 		return MethodsOf(typeName).TypeOf(name)
-	holder = Holder(typeName, name, depth)
+	holder = name is isNearlyEqual and BaseName(typeName) is in textOrList then "" else Holder(typeName, name, depth)
 	type = holder is "" then Inherit(typeName, name) else MemberMethodType(typeMembers.TypeOf(holder), name, depth - 1)
 	pairs = type is several then Instantiation(value).PairType(typeName, TypeName.List) else TypeName.List
 	pairs is TypeName.List then type else ElementType(pairs)
@@ -242,8 +251,8 @@ Inherit(typeName Text, name Text) Text
 	Options.Inherit(TypeName.Text, "to") is TypeName.Text
 	Options.Inherit("Settings", "IsNearlyEqual") is "Boolean"
 	Options.Inherit(TypeName.Text, "IsNearlyEqual") is ""
-	if name is "IsNearlyEqual" and MethodsOf(TypeName.Any).TypeOf(name) is ""
-		return BaseName(typeName) is not in textOrList and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
+	if name is isNearlyEqual and MethodsOf(TypeName.Any).TypeOf(name) is ""
+		return BaseName(typeName) is not in nonNear and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
 	if name is not in ("Parsed", "Usage")
 		trait = name is "Code" then "Codeable" else (name is "Members" then "Reflection" else TypeName.Any)
 		return MethodsOf(trait).TypeOf(name) is "" then MethodsOf("Any").TypeOf(name) else MethodsOf(trait).TypeOf(name)

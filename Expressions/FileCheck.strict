@@ -166,13 +166,19 @@ CallIssue(call Node, scope Scope, current Scope, receiver = "") Text
 	Requiring.CallIssue(TwiceCall.statement, Counted, KnownTypes.NoMembers) is "ArgumentMissing: Count.Twice got 0 of 1"
 	Counting.CallIssue(hiddenCall, Counted, Scope(List(Text) + "Count", List(Text) + "Text")).EndsWith("use outer.Count")
 	Limiting.CallIssue(Counting.Parse("count.Limit(1)"), Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Limit"
+	Counting.CallIssue(
+		Counting.Parse("\"a\".IsNearlyEqual(\"b\")"),
+		Counted,
+		KnownTypes.NoMembers
+	) is "MethodNotFound: Text.IsNearlyEqual, compare elements"
 	instance = receiver is "" then ConstantCalls(inference).Receiver(call, scope, current) else receiver
 	hidden = call.children(0).text
 	isHidden = call.children(0).Kind is NodeKind.Identifier and inference.types.IsKnown(hidden) and instance is not hidden
 	hint = isHidden then HiddenType.Hint(inference.Origin(hidden, scope), hidden) else ""
 	isScalar = call.children.Length > 1 then ConstantCalls(inference).IsScalar(instance, call.text) else false
 	if IsMissing(instance, call.text) or isScalar
-		return "MethodNotFound: " + instance + "." + call.text + hint
+		isElement = hint is "" and call.text is "IsNearlyEqual" and inference.types.BaseName(instance) is in ("Text", "List")
+		return "MethodNotFound: " + instance + "." + call.text + (isElement then ", compare elements" else hint)
 	fewest = BareCalls(inference).Fewest(instance, call.text)
 	issue = "ArgumentMissing: " + instance + "." + call.text + " got " + (call.children.Length - 1) + " of " + fewest
 	fewest > call.children.Length - 1 then issue else BareCalls(inference).Refuse(call, scope, current)
