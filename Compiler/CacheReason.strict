@@ -18,6 +18,7 @@ constant numberStrict = "./Number.strict"
 constant morePrefix = " (+"
 constant strictGlob = "*.strict"
 constant depSuffix = "/Dep.strict"
+constant parentFolder = "../"
 constant linkedFolder = "obj/output/ReasonLinked"
 Text Text native
 	CacheReason.IsPrepared(sampleContent) and sampleCache.IsCurrent
@@ -168,12 +169,13 @@ FindChanged(files = List(Text)) Texts native
 			value
 FindUncommitted(files Texts, isRepo = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts
 	CacheReason.FindUncommitted((samplePath, sampleDep), false) is (samplePath, sampleDep)
-	CacheReason.FindUncommitted((samplePath, sampleDep), true).Length is 0
+	CacheReason.FindUncommitted((samplePath, sampleDep), true) is (samplePath, sampleDep)
+	CacheReason.FindUncommitted(List(Text) + "./Examples/Sum.strict", true).Length is 0
 	if isRepo is false
 		return files
-	dirty = GitFolder(".").DirtySources
+	trusted = GitFolder(".").Tracked - GitFolder(".").DirtySources
 	for files
-		if (value.StartsWith("./") then value.Substring(2) else value) is in dirty
+		if value.StartsWith(parentFolder) is false and value.Replace("./", "") is not in trusted
 			value
 HasMissingFile(files Texts) Boolean
 	CacheReason(sampleCache).HasMissingFile(List(Text) + (sampleFolder + "/Missing.strict"))

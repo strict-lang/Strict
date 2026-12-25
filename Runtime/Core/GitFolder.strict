@@ -25,6 +25,11 @@ DirtySources Texts slow
 	for Uncommitted
 		if value.EndsWith(".strict") and File(prefix + value).Exists
 			prefix + value
+Tracked Texts slow
+	cleanReady and GitFolder(cleanDir).Tracked is ("App.strict")
+	GitFolder("obj/output/Missing").Tracked.Length is 0
+	listed = Process.RunTool(gitTool, gitAt + folder + "\" ls-files -- \"*.strict\"")
+	listed.exitCode is 0 then listed.Output.Lines else List(Text)
 HasChanges Boolean slow
 	Edited and GitFolder(gitDir).HasChanges
 	GitFolder("obj/output/Missing").HasChanges
