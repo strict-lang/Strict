@@ -18,7 +18,20 @@ constant Named = Scope(("other", "others", "name", "done", "thing", "pair", "pai
 constant Leading = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)")
 constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)", "other.digits(1, 2)")
 constant mixing = ("pair(1)", "pair.First", "pairs(0)", "pairs.First", "pair.Length", "(1, \"a\", 2) to Text", "(1, \"a\") to Text")
-constant Indexes = Leading + Later + mixing + ("counts(other)", "counts(name)", "pairs(0)(0)", "pairs(0)(name)", "(1, \"a\")(1)")
+constant Indexes = Leading + Later + mixing + ("counts(other)", "counts(name)", "pairs(0)(0)", "pairs(0)(name)", "(1, \"a\")(1)", "other(1)", "other(2)", "other(name)")
+constant Sided = IndexedValues(
+	TypeInference(
+		KnownTypes(
+			List(Text) + "Side",
+			List(Scope) + Scope(("Limit", "wide", "high"), ("Number", "Number", "Number")),
+			List(Scope) + KnownTypes.NoMembers,
+			List(Scope) + KnownTypes.NoMembers
+		),
+		List(Scope) + Scope("Limit", "3")
+	)
+)
+constant unknown = "Unknown"
+constant sideScope = Scope("other", "Side")
 constant indexes = " indexes "
 constant indexMustBeNumber = "IndexMustBeNumber: "
 Issue(node Node, scope Scope, current Scope) Text
@@ -36,7 +49,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	mixed = Mix(node, type, scope, current)
 	if mixed is not ""
 		return mixed
-	isScalar = type is in (TypeName.Number, "Boolean")
+	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
 Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(17), Named, NumberMethods).EndsWith(": pair(1) reads a List(Text, Number), use .Key and .Value")
@@ -72,7 +85,7 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	if count > 1
 		return indexMustBeNumber + node + indexes + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
-	isIndex = argument is in (TypeName.Number, "Byte", "Range", "Unknown", "")
+	isIndex = argument is in (TypeName.Number, "Byte", "Range", unknown, "")
 	isIndex then "" else indexMustBeNumber + node + indexes + type + " with a " + argument
 Key(node Node, type Text, argument Text) Text
 	Typed.Key(Parse(24), "Dictionary(Number, Text)", TypeName.Number) is ""
@@ -80,6 +93,28 @@ Key(node Node, type Text, argument Text) Text
 	key = Instantiation(inference.types).Arguments(type).First
 	isWrong = ListFits(inference.types).IsOther(argument, key)
 	isWrong then "ArgumentTypeMismatch: " + node + " got a " + argument + " for a " + key else ""
+Slot(node Node, type Text) Text
+	Sided.Slot(Parse(0), "Side") is "wide" and Sided.Slot(Parse(29), "Side") is "high"
+	Sided.Slot(Parse(30), "Side") is "" and Sided.Slot(Parse(31), "Side") is ""
+	Sided.Issue(Parse(0), sideScope, KnownTypes.NoMembers) is ""
+	Sided.Issue(Parse(30), sideScope, KnownTypes.NoMembers) is "IndexedValueMustHaveElements: other(2) indexes a Side"
+	Typed.Slot(Parse(4), "Numbers") is "" and Typed.Slot(Parse(5), "Text") is ""
+	place = node.children.Last
+	at = place.Kind is NodeKind.Number then place.text to Number else -1
+	names = Slots(type)
+	at >= 0 and at < names.Length then names(at) else ""
+Slots(type Text) Texts
+	Sided.Slots("Side") is ("wide", "high")
+	Sided.Slots("Sides").Length is 0 and Typed.Slots(TypeName.Number).Length is 0
+	types = inference.types
+	hasElements = types.ElementType(type) is not unknown or types.MethodsOf(type).TypeOf(Keyword.For) is not ""
+	if hasElements or type is TypeName.Error
+		return List(Text)
+	mutable names = List(Mutable(Text))
+	for types.MembersOf(type).names
+		if inference.ConstantOf(type, value) is ""
+			names.Add(value)
+	names.Length > 1 then names else List(Text)
 IndexedType(node Node, scope Scope, current Scope) Text
 	Typed.IndexedType(Parse(0), Named, NumberMethods) is TypeName.Number
 	Typed.IndexedType(Parse(9), Named, Scope(List(Text) + "count", List(Text) + TypeName.Number)) is TypeName.Number

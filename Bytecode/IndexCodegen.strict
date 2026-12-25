@@ -22,6 +22,7 @@ constant Limited = IndexCodegen(
 constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
+constant sided = IndexCodegen(ValueCodegen(IndexedValues.Sided.inference, MethodCodegen.NoScope, CallTarget.Plain))
 constant sizeText = "Size"
 constant get = "get"
 constant dictionary = "Dictionary("
@@ -80,11 +81,16 @@ EmitIndex(node Node, block CodeBlock) CodeBlock
 	Plain.EmitIndex(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is InstructionType.IndexCall
 	Plain.EmitIndex(Node(NodeKind.Call, "failed", One), Failed).instructions.Last.kind is InstructionType.Invoke
 	Plain.EmitIndex(Node(NodeKind.Call, "named", One), Named).instructions.Last.kind is InstructionType.Invoke
+	constant side = CodeBlock.Empty.Declare("other", "Side")
+	sided.EmitIndex(Node(NodeKind.Call, "other", One), side).instructions.Last.kind is not InstructionType.IndexCall
 	isCall = node.Kind is NodeKind.Call
 	named = Source(node)
 	type = values.TypeOf(named, block)
 	if type.StartsWith(dictionary) or values.inference.types.MethodsOf(type).TypeOf(get) is not ""
 		return ErrorCodegen(values).Handle(Node(NodeKind.MethodCall, get, (named, node.children.Last)), block)
+	member = IndexedValues(values.inference).Slot(node, type)
+	if member is not ""
+		return values.Expression(Node(NodeKind.Member, member, named), block)
 	folded = ConstantFolding(values.target.TypeName, values.inference).Fold(Node(NodeKind.Identifier, node.text))
 	isConstant = folded.Kind is NodeKind.Call and folded.text is TypeName.Error
 	isError = isCall and (block.scope.TypeOf(node.text) is TypeName.Error or isConstant)
