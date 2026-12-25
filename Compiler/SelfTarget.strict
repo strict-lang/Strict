@@ -40,9 +40,12 @@ IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
 	active = Intermediates.Stage(stage is "\t" then Process.Variable(strictStage) else stage)
-	isFull = full is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
-	isInstalled and IsSelfBuild(arguments) and isFull is false and build.IsUnchanged(".")
+	isInstalled and IsSelfBuild(arguments) and IsForced(arguments) is false and build.IsUnchanged(".")
+IsForced(arguments Texts, since = Process.Variable(WholeFile.Since)) Boolean
+	Here.IsForced(("build", full), "")
+	Here.IsForced(plain, "1")
+	since is not "" or full is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
 SeedNotice(code Number) Text
 	Here.SeedNotice(3) is Here.build.Shown + " can not build the pulled sources (exit code 3)" + seedRebuild
 	build.Shown + " can not build the pulled sources (exit code " + code + ")" + seedRebuild
