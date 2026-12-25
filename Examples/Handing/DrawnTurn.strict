@@ -1,0 +1,11 @@
+has seed Number
+has phase Number
+At(stream Number) DrawnTurn
+	DrawnTurn.At(1).phase.Round(3) is 0.996
+	clock = PseudoRandom(stream).Get(0, 1)
+	own = DrawnTurn(stream, 0)
+	DrawnTurn(stream, own.Pick(0, 1) + clock)
+Pick(low Number, high Number) Number
+	mutable random = PseudoRandom(seed)
+	ignore(random.Skip(1))
+	random.Get(low, high)

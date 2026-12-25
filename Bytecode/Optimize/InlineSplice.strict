@@ -26,6 +26,24 @@ constant Changing = InlineSplice(
 	"",
 	List(Text)
 )
+constant returnedText = "returned"
+constant Drawing = InlineSplice(
+	MethodEntry(
+		"Draw",
+		List(MemberEntry),
+		"Strict/Number",
+		(
+			InstructionEntry.Invoke(1, ("Strict/R", "Next", "Strict/Number"), List(Number), 0),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "random"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "random"),
+			InstructionEntry.Return(2)
+		)
+	),
+	InstructionEntry.Invoke(9, ("Strict/P", "Draw", "Strict/Number"), List(Number), 3),
+	4,
+	"",
+	List(Text)
+)
 constant Valued = InlineSplice(
 	MethodEntry(
 		"V",
@@ -76,14 +94,33 @@ Spliced List(InstructionEntry)
 	Sample.Spliced(2).texts.First is "inline2_elements"
 	Changing.Spliced.Last is InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "inline4_changed_instance")
 	Changing.Spliced(1) is InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "inline4_small")
-	returned = IsChanging and callee.declaredType is "None" then -1 else callee.instructions.Last.payload(0) + base
+	Drawing.Spliced(1).payload(0) is 6
+	Drawing.Spliced(4) is InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "inline4_returned")
+	isOwn = IsApart or IsChanging and callee.declaredType is "None"
+	returned = isOwn then -1 else callee.instructions.Last.payload(0) + base
 	mutable result = Prologue
 	for callee.instructions
 		if index < callee.instructions.Length - (IsChecked then 2 else 1)
 			result = result + Move(value, returned)
+	result = result + (IsApart then Returning else List(InstructionEntry))
 	instance = Prefix + ChangedInstance.Name
 	changed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, call.payload(0) + 1, instance)
 	IsChanging then result + changed else result
+IsApart Boolean
+	Drawing.IsApart and Sample.IsApart is false and Changing.IsApart is false
+	register = callee.instructions.Last.payload(0)
+	for callee.instructions
+		if value.kind is InstructionType.Invoke and index + 1 < callee.instructions.Length
+			next = callee.instructions(index + 1)
+			first = value.payload(0)
+			isWritten = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) > first
+			if isWritten and register >= first and register <= first + value.payload(3) + 1
+				return true
+	false
+Returning List(InstructionEntry)
+	Drawing.Returning.First is InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "inline4_returned")
+	load = InstructionEntry.Named(InstructionType.LoadVariableToRegister, call.payload(0), Prefix + returnedText)
+	(Store(callee.instructions.Last.payload(0) + base, returnedText), InstructionEntry(load, line = call.line))
 IsChanging Boolean
 	Changing.IsChanging and Sample.IsChanging is false
 	for callee.instructions
