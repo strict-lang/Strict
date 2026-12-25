@@ -188,6 +188,8 @@ RewriteConstants(scope Scope, at Number, names Texts) Scope
 	Scope(scope.names, rewritten, owner = scope.owner)
 RewriteText(text Text, source Text, names Texts, own = KnownTypes.NoMembers) Text
 	Sample.RewriteText("Account(1)", Accounts(2), Sample.Names) is "Frameworks/Account(1)"
+	Sample.RewriteText("2 / Account.Size", Accounts(2), Sample.Names) is "2 / Frameworks/Account.Size"
+	Sample.RewriteText("Ui/Account.Size", Accounts(2), Sample.Names) is "Ui/Account.Size"
 	constant hidden = Scope("Account", "User(1)")
 	Sample.RewriteText("(Account, 1)", Accounts(2), Sample.Names, hidden) is "(Account, 1)"
 	Sample.RewriteText("Account(1)", Accounts(2), Sample.Names, hidden) is "Frameworks/Account(1)"
@@ -197,7 +199,7 @@ RewriteText(text Text, source Text, names Texts, own = KnownTypes.NoMembers) Tex
 		at = rest.IndexOf(value)
 		if at < 0
 			return text
-		isType = value is in repeated and own.IsWord(Tokenizer(text).Tokens, index) is false
+		isType = value is in repeated and own.IsWord(Tokenizer(text).Tokens, index, at is 0) is false
 		written = written + rest.Substring(0, at) + (isType then RewriteType(value, "", source, names) else value)
 		rest = rest.Substring(at + value.Length)
 	written + rest

@@ -49,12 +49,13 @@ Position(name Text, ordinal Number) Number
 			if found is ordinal
 				return index
 	Number.NotFound
-IsWord(tokens Texts, at Number) Boolean
+IsWord(tokens Texts, at Number, isClose = true) Boolean
 	constant own = Scope(("Holding", "Held"), ("Cross(1)", "(1, 2)"))
 	own.IsWord(("Holding", ",", "4"), 0) and own.IsWord(("Holding", "(", "4"), 0) is false
 	own.IsWord(("Held", "(", "0"), 0) and own.IsWord(("Other", ","), 0) is false
-	own.IsWord((".", "Wide"), 1) and own.IsWord(("/", "Deep"), 1)
-	if at > 0 and tokens(at - 1) is in (".", "/")
+	own.IsWord((".", "Wide"), 1) and own.IsWord(("/", "Deep"), 1) and own.IsWord(("/", "Deep"), 1, false) is false
+	before = at > 0 then tokens(at - 1) else ""
+	if before is "." or isClose and before is "/"
 		return true
 	definition = TypeOf(tokens(at))
 	isCalled = at + 1 < tokens.Length and tokens(at + 1) is "("
