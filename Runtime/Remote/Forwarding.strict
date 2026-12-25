@@ -110,10 +110,11 @@ Killed Number slow
 	Forwarding(unserving, Nowhere).Killed is 1
 	File(Resident(unserving, ServerFamily(Resident.Variables).Tester.Name).Stamped).Write("59993\n0") is not Error
 	Forwarding(unserving, Nowhere).Killed is 1
+	File(Resident(unserving, ServerFamily(Resident.Variables).All(2).Name).Stamped).Write("59992\n0") is not Error
+	Forwarding(unserving, Nowhere).Killed is 1
 	mutable killed = 0
-	own = ServerFamily(Resident.Variables)
-	for Range(0, Resident.Servers * 2)
-		server = (value < Resident.Servers then own else own.Tester).Server(root, value % Resident.Servers)
+	for family, slot in ServerFamily(Resident.Variables).All, Range(0, Resident.Servers)
+		server = family.Server(root, slot)
 		if File(server.Stamped).Exists
 			killed = killed + 1
 		Unserve(server)

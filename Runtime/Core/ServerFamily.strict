@@ -4,6 +4,7 @@ constant test = "test"
 constant strictServeThreads = "STRICT_SERVE_THREADS"
 constant minServeThreads = 4
 constant maxServeThreads = 16
+constant Lowered = " below normal"
 constant processorsText = "NUMBER_OF_PROCESSORS"
 Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
@@ -22,11 +23,18 @@ Server(root Text, slot Number) Resident
 	ServerFamily("").Server("obj/output", 0).Stamped is "obj/output/obj/strict.server"
 	ServerFamily("").Server("obj/output", 2).Stamped is "obj/output/obj/strict.server2"
 	Resident(root, Name + (slot is 0 then "" else slot to Text))
-Owner(executable Text) Text
+All List(ServerFamily)
+	ServerFamily("4\t\t\t\t").All(1).variables is "4_test\t\t\t\t"
+	ServerFamily("4\t\t\t\t").All(2).variables is "4\t\t\t\t" + Lowered
+	ServerFamily("4\t\t\t\t").All(2).All(2).variables is "4\t\t\t\t"
+	kept = variables.Length - Lowered.Length
+	other = ServerFamily(variables.EndsWith(Lowered) then variables.Substring(0, kept) else variables + Lowered)
+	(value, Tester, other, other.Tester)
+Owner(executable Text, isLowered = false) Text
 	ServerFamily.Owner("C:/s/strict.exe") is "" and ServerFamily.Owner("C:/s/strict.stage1.exe") is "strict.stage1"
-	ServerFamily.Owner("/s/strict") is ""
+	ServerFamily.Owner("/s/strict") is "" and ServerFamily.Owner("/s/strict", true) is Lowered
 	name = Path(TypeFolders.FileType(executable)).RemoveExtension.text
-	name is strict then "" else name
+	(name is strict then "" else name) + (isLowered then Lowered else "")
 IsDirectBuild(arguments Texts) Boolean
 	ServerFamily.IsDirectBuild(("build", strict))
 	ServerFamily.IsDirectBuild(("build", "Compiler/Strict.strict"))
