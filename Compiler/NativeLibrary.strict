@@ -19,6 +19,8 @@ constant optionsExtension = ".nativecache"
 constant cut = "obj/output/Cut.o"
 constant cutHeader = "obj/output/Cut.h"
 constant keptSeconds = 60
+constant leftLock = "obj/output/Left.lock"
+constant leftInput = "obj/output/Left.h"
 constant versioned = "obj/output/Versioned.dll"
 constant emccText = "emcc"
 constant probeDir = "obj/output/NativeProbe"
@@ -251,6 +253,10 @@ IsSettled(lock Text, inputs Texts) Boolean slow
 	Adding.IsSettled("obj/output/Missing.lock", NativeSources.Adding.Files) is false
 	Adding.IsSettled("Compiler/NativeLibrary.strict", List(Text) + "Compiler/NativeLibrary.strict") is false
 	Adding.IsSettled("Compiler/NativeLibrary.strict", List(Text) + "obj/output/Missing.h")
+	Platform.Current is Platform.Windows or File(leftLock).Write("") is not Error
+	File(leftInput).Write("") is not Error and Process.Wait(0.02) is not Error
+	File(leftLock).IsLocked and Adding.IsSettled(leftLock, List(Text) + leftInput)
+	File(leftLock).Delete is not Error
 	started = File(lock).Exists then File(lock).Modified else 0
 	for inputs
 		if File(value).Exists and File(value).Modified >= started
