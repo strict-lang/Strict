@@ -14,10 +14,58 @@ Multiplied Numbers native
 	Tall.Multiplied(4899).IsNearlyEqual(Softmax.Weight(Tall.left, 2760, 40, Tall.right, 2760, 1), 0.0001)
 	Products(Tall, exact = 1).Multiplied(4899).IsNearlyEqual(Softmax.Weight(Tall.left, 2760, 40, Tall.right, 2760, 1))
 	Wide.Multiplied(4898).IsNearlyEqual(Softmax.Weight(Wide.left, 2760, 40, Wide.right, 68, 70), 0.0001)
+	if shape(0) is 1 and strides(3) is 1
+		return exact is 0 then MultiplySingle(ToSingle(left), TransposedSingle) else MultiplyDouble(TransposedRight)
 	for shape(0) * shape(1) * shape(3)
 		batch = (index / (shape(1) * shape(3))).Floor
 		first = strides(0) + batch * strides(1) + ((index / shape(3)).Floor % shape(1)) * strides(2)
 		Sum(first, strides(4) + batch * strides(5) + (index % shape(3)) * strides(7))
+ToSingle(values Numbers) Float32s
+	Products.ToSingle((1, 2)).Length is 2
+	for values
+		Float32(value)
+TransposedSingle Float32s
+	Pair.TransposedSingle.Length is 4
+	cols = shape(3)
+	depth = shape(2)
+	base = strides(4)
+	for cols * depth
+		Float32(right(base + (index % depth) * strides(6) + (index / depth).Floor * strides(7)))
+TransposedRight Numbers
+	Pair.TransposedRight is (5, 7, 6, 8)
+	cols = shape(3)
+	depth = shape(2)
+	base = strides(4)
+	for cols * depth
+		right(base + (index % depth) * strides(6) + (index / depth).Floor * strides(7))
+MultiplySingle(leftSingle Float32s, rightSingle Float32s) Numbers
+	Pair.MultiplySingle(Products.ToSingle(Pair.left), Pair.TransposedSingle) is (19, 22, 43, 50)
+	cols = shape(3)
+	depth = shape(2)
+	rowStride = strides(2)
+	leftBase = strides(0)
+	for shape(1) * cols
+		DotSingle(leftSingle, rightSingle, leftBase + (index / cols).Floor * rowStride, (index % cols) * depth)
+DotSingle(leftSingle Float32s, rightSingle Float32s, leftStart Number, rightStart Number) Number
+	Pair.DotSingle(Products.ToSingle((1, 2)), Products.ToSingle((5, 7)), 0, 0) is 19
+	mutable sum = 0
+	for shape(2)
+		sum = sum + leftSingle(leftStart + index) * rightSingle(rightStart + index)
+	sum
+MultiplyDouble(transposed Numbers) Numbers
+	Pair.MultiplyDouble(Pair.TransposedRight) is (19, 22, 43, 50)
+	cols = shape(3)
+	depth = shape(2)
+	rowStride = strides(2)
+	leftBase = strides(0)
+	for shape(1) * cols
+		DotDouble(transposed, leftBase + (index / cols).Floor * rowStride, (index % cols) * depth)
+DotDouble(transposed Numbers, leftStart Number, rightStart Number) Number
+	Pair.DotDouble((5, 7, 6, 8), 0, 0) is 19
+	mutable sum = 0
+	for shape(2)
+		sum = sum + left(leftStart + index) * transposed(rightStart + index)
+	sum
 Sum(first Number, second Number) Number
 	Pair.Sum(1, 0) is 31
 	mutable sum = 0

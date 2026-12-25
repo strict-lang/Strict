@@ -1,5 +1,11 @@
 has lines Texts
 constant Sample = Csv(("variety", "5.1,3.5,1.4,.2,0", "7,3.2,4.7,1.4,1"))
+constant minusCode = 45
+constant dotCode = 46
+constant zeroCode = 48
+constant nineCode = 57
+constant ten = 10
+constant maxFastChars = 15
 Classify(classes Number) Dataset
 	Sample.Classify(2).inputs is ((0, 1, 0, 0), (1, 0, 1, 1))
 	Sample.Classify(2).targets is ((1, 0), (0, 1))
@@ -11,8 +17,36 @@ Rows List(Numbers)
 		Parse(lines(value))
 Parse(line Text) Numbers
 	Sample.Parse("5.1,3.5,1.4,.2,0") is (5.1, 3.5, 1.4, 0.2, 0)
-	for line.Split(",")
-		value to Number
+	Sample.Parse("1.25,-0.50,1e2") is (1.25, -0.5, 100)
+	mutable values = List(Mutable(Number))
+	mutable start = 0
+	mutable comma = line.IndexOf(",")
+	for as long as comma >= 0
+		values.Add(ParseField(line, start, comma))
+		start = comma + 1
+		comma = line.IndexOf(",", start)
+	values.Add(ParseField(line, start, line.Length))
+	values
+ParseField(line Text, start Number, finish Number) Number
+	Csv.ParseField("5.1,-0.25", 0, 3) is 5.1 and Csv.ParseField("5.1,-0.25", 4, 9) is -0.25
+	sign = start < finish and line(start).number is minusCode then -1 else 1
+	begin = sign < 0 then start + 1 else start
+	parsed = begin < finish and finish - begin <= maxFastChars then ScanDecimal(line, begin, finish) else Number.NotFound
+	if parsed is Number.NotFound or sign < 0 and parsed is 0
+		return line.Substring(start, finish - start) to Number
+	sign * parsed
+ScanDecimal(line Text, begin Number, finish Number) Number
+	Csv.ScanDecimal("12.5", 0, 4) is 12.5 and Csv.ScanDecimal("1e2", 0, 3) is Number.NotFound
+	mutable mantissa = 0
+	mutable scale = 0
+	for Range(begin, finish)
+		code = line(value).number
+		isDot = code is dotCode and scale is 0
+		if isDot is false and (code < zeroCode or code > nineCode)
+			return Number.NotFound
+		mantissa = isDot then mantissa else mantissa * ten + code - zeroCode
+		scale = isDot then 1 else scale * (scale > 0 then ten else 1)
+	scale > 0 then mantissa / scale else mantissa
 Scale(rows List(Numbers)) List(Numbers)
 	Sample.Scale(((1, 5, 0), (3, 5, 1))) is ((0, 0), (1, 0))
 	lows = Extremes(rows, false)
@@ -22,7 +56,14 @@ Scale(rows List(Numbers)) List(Numbers)
 Extremes(rows List(Numbers), isHighest Boolean) Numbers
 	Sample.Extremes(((1, 5, 0), (3, 4, 1)), true) is (3, 5)
 	for rows.First.Length - 1
-		isHighest then Column(rows, index).Maximum else Column(rows, index).Minimum
+		ColumnExtreme(rows, index, isHighest)
+ColumnExtreme(rows List(Numbers), position Number, isHighest Boolean) Number
+	Sample.ColumnExtreme(((1, 5, 0), (3, 4, 1)), 1, false) is 4
+	mutable best = rows.First(position)
+	for rows
+		candidate = value(position)
+		best = (isHighest then candidate > best else candidate < best) then candidate else best
+	best
 Column(rows List(Numbers), position Number) Numbers
 	Sample.Column(((1, 5, 0), (3, 4, 1)), 1) is (5, 4)
 	for rows

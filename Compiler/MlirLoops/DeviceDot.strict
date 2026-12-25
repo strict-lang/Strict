@@ -6,13 +6,18 @@ constant Squaring = DeviceDot(EmitFunction(List(TypeEntry) + GpuLayerSamples.Lay
 constant Loads = (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister)
 constant Indexing = (InstructionType.IndexCall, InstructionType.CheckError)
 constant Accumulating = (InstructionType.Multiply, InstructionType.Add, InstructionType.StoreRegisterToVariable, InstructionType.LoopEnd)
+constant pairLoads = (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister)
+constant swappedTail = (InstructionType.Multiply, InstructionType.LoadVariableToRegister, InstructionType.Add, InstructionType.StoreRegisterToVariable, InstructionType.LoopEnd)
 constant Kinds = Loads + Indexing + Accumulating
+constant swappedKinds = pairLoads + Indexing + swappedTail
 constant Types = " : (!llvm.ptr, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, i64, i64) -> f32"
 constant offsetIndexing = (InstructionType.Add, InstructionType.IndexCall, InstructionType.CheckError)
-constant Offsets = Loads + offsetIndexing + (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister) + offsetIndexing + Accumulating
+constant Offsets = Loads + offsetIndexing + pairLoads + offsetIndexing + Accumulating
+constant swappedOffsets = pairLoads + offsetIndexing + pairLoads + offsetIndexing + swappedTail
 constant Lanes = ", %lane, %lanes)"
 constant offsetTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
-constant productAt = 12
+constant swappedMulAt = 11
+constant offsetMulAt = 12
 constant sumAt = 13
 constant storeAt = 14
 constant squareTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
@@ -24,8 +29,9 @@ IsDot Boolean
 	instructions = function.method.instructions
 	if function.Float is not IrText.F32 or instructions(at).kind is not InstructionType.LoopBegin
 		return false
-	kinds = function.method.LoopEndOf(at) is at + Offsets.Length then Offsets else Kinds
-	IsSequence(kinds) and (kinds.Length is Offsets.Length then IsOffsetShaped else IsShaped)
+	if function.method.LoopEndOf(at) is at + Offsets.Length
+		return (IsSequence(Offsets) or IsSequence(swappedOffsets)) and IsOffsetShaped
+	(IsSequence(Kinds) or IsSequence(swappedKinds)) and IsShaped
 IsSequence(kinds Numbers) Boolean
 	DeviceDot(Summed, 11).IsSequence((Kinds(0), InstructionType.Return, Summed.method.instructions(0).kind)) is false
 	Summing.IsSequence(Kinds.Reverse) is false
@@ -41,26 +47,34 @@ IsSequence(kinds Numbers) Boolean
 	true
 IsShaped Boolean
 	Summing.IsShaped
-	instructions = function.method.instructions
-	read = instructions(at + 4)
-	product = instructions(at + 6)
-	added = instructions(at + 7)
-	isIndexed = instructions(at + 3).texts(0) is Implicit.Index and read.payload(1) is instructions(at + 3).payload(0)
-	isProduct = product.payload(1) is instructions(at + 2).payload(0) and product.payload(2) is read.payload(0)
-	isSum = added.payload(1) is instructions(at + 1).payload(0) and added.payload(2) is product.payload(3)
-	isStored = instructions(at + 8).payload(0) is added.payload(3) and instructions(at + 8).texts(0) is Sum
-	instructions(at + 2).texts(0) is "value" and isIndexed and isProduct and isSum and isStored
+	steps = function.method.instructions
+	swapped = IsSequence(swappedKinds)
+	base = swapped then 1 else 2
+	mulAt = swapped then at + 5 else at + 6
+	sumLoad = swapped then at + 6 else at + 1
+	idx = steps(at + base + 1)
+	isIdx = idx.texts(0) is Implicit.Index and steps(at + base + 2).payload(1) is idx.payload(0)
+	isMul = HasPair(steps(mulAt), steps(at + base).payload(0), steps(at + base + 2).payload(0))
+	isAdd = HasPair(steps(at + 7), steps(sumLoad).payload(0), steps(mulAt).payload(3))
+	isStored = steps(at + 8).payload(0) is steps(at + 7).payload(3) and steps(at + 8).texts(0) is Sum
+	steps(at + base).texts(0) is "value" and isIdx and isMul and isAdd and isStored
 IsOffsetShaped Boolean
 	Squaring.IsOffsetShaped
-	instructions = function.method.instructions
-	product = instructions(at + productAt)
-	added = instructions(at + sumAt)
-	reads = (instructions(at + 5).payload(0), instructions(at + 10).payload(0))
-	isRead = (product.payload(1), product.payload(2)) is reads
-	isSum = added.payload(1) is instructions(at + 1).payload(0) and added.payload(2) is product.payload(3)
-	store = instructions(at + storeAt)
-	isStored = store.payload(0) is added.payload(3) and store.texts(0) is Sum
-	IsIndexed(at + 2) and IsIndexed(at + 7) and isRead and isSum and isStored
+	steps = function.method.instructions
+	swapped = IsSequence(swappedOffsets)
+	base = swapped then 1 else 2
+	mulAt = swapped then at + swappedMulAt else at + offsetMulAt
+	sumLoad = swapped then at + offsetMulAt else at + 1
+	isRead = HasPair(steps(mulAt), steps(at + base + 3).payload(0), steps(at + base + 8).payload(0))
+	isSum = HasPair(steps(at + sumAt), steps(sumLoad).payload(0), steps(mulAt).payload(3))
+	store = steps(at + storeAt)
+	isStored = store.payload(0) is steps(at + sumAt).payload(3) and store.texts(0) is Sum
+	IsIndexed(at + base) and IsIndexed(at + base + 5) and isRead and isSum and isStored
+HasPair(entry InstructionEntry, first Number, second Number) Boolean
+	DeviceDot.HasPair(InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)), 1, 2)
+	DeviceDot.HasPair(InstructionEntry.Binary(InstructionType.Add, (2, 1, 3)), 1, 2)
+	DeviceDot.HasPair(InstructionEntry.Binary(InstructionType.Add, (2, 4, 3)), 1, 2) is false
+	(entry.payload(1), entry.payload(2)) is (first, second) or (entry.payload(1), entry.payload(2)) is (second, first)
 IsIndexed(load Number) Boolean
 	Squaring.IsIndexed(4)
 	Squaring.IsIndexed(3) is false
@@ -71,9 +85,9 @@ IsIndexed(load Number) Boolean
 		return false
 	summed = instructions(load + 2)
 	loads = (instructions(load), instructions(load + 1))
-	isAdded = (summed.payload(1), summed.payload(2)) is (loads.First.payload(0), loads.Last.payload(0))
+	isAdded = HasPair(summed, loads.First.payload(0), loads.Last.payload(0))
 	isRead = instructions(load + 3).payload(1) is summed.payload(3)
-	isAdded and isRead and loads.First.texts(0) is not Implicit.Index and loads.Last.texts(0) is Implicit.Index
+	isAdded and isRead and loads.First.texts(0) is Implicit.Index is not (loads.Last.texts(0) is Implicit.Index)
 IsCovered Boolean
 	DeviceDot(Summed, 12).IsCovered is false
 	DeviceDot(Summed, 0).IsCovered is false
@@ -89,10 +103,10 @@ Emitted Texts
 	Summing.Emitted.Last.StartsWith("    llvm.store %d2s1, %v_sum : f32, !llvm.ptr")
 	Text.Combine(Squaring.Emitted).IndexOf("@strict_device_squares(%failed, %d2xd, %d2xb, %d2xn, %d2ci, %d2ai") > 0
 	if function.method.LoopEndOf(at) is at + Offsets.Length
-		reads = function.method.instructions(at + 5).texts(0) is function.method.instructions(at + 10).texts(0)
-		starts = function.method.instructions(at + 2).texts(0) is function.method.instructions(at + 7).texts(0)
-		return reads and starts then SquaredEmitted else OffsetEmitted
-	other = Variable(4)
+		base = IsSequence(swappedOffsets) then 1 else 2
+		reads = Variable(base + 3) is Variable(base + 8)
+		return reads and Variable(base) is Variable(base + 5) then SquaredEmitted else OffsetEmitted
+	other = Variable(IsSequence(swappedKinds) then 3 else 4)
 	rows = Temp("rd") + ", " + Temp("rb") + ", " + Temp("rn") + ", "
 	operands = rows + Temp("od") + ", " + Temp("ob") + ", " + Temp("on") + ", %lane, %lanes)"
 	call = IrText.Indent + Temp("") + " = func.call @strict_device_dots(%failed, " + operands + Types
@@ -102,21 +116,21 @@ OffsetEmitted Texts
 	Squaring.OffsetEmitted(3) is "    %d2yd = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
 	Squaring.OffsetEmitted(57).StartsWith("    %d2 = func.call @strict_device_offset_dots(%failed, %d2xd, %d2xb, %d2xn")
 	Squaring.OffsetEmitted.Last.StartsWith("    llvm.store %d2s1, %v_sum : f32, !llvm.ptr")
-	instructions = function.method.instructions
-	parts = Parts("x", Variable(5)) + Parts("y", Variable(10))
-	counted = Whole("a", Variable(2)) + Whole("b", Variable(7))
+	base = IsSequence(swappedOffsets) then 1 else 2
+	parts = Parts("x", Variable(base + 3)) + Parts("y", Variable(base + 8))
+	counted = Whole("a", Variable(base)) + Whole("b", Variable(base + 5))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", " + Temp("ai") + ", "
 	second = Temp("yd") + ", " + Temp("yb") + ", " + Temp("yn") + ", " + Temp("bi") + ", " + Temp("ci") + Lanes
 	call = IrText.Indent + Temp("") + " = func.call @strict_device_offset_dots(%failed, " + first + second + offsetTypes
-	parts + counted + Whole("c", "%r" + instructions(at).payload(0)) + call + Accumulated
+	parts + counted + Whole("c", "%r" + function.method.instructions(at).payload(0)) + call + Accumulated
 SquaredEmitted Texts
 	Squaring.SquaredEmitted(0) is "    %d2xd = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
 	Squaring.SquaredEmitted(3) is "    %d2aif = llvm.load %v_start : !llvm.ptr -> f32"
 	Squaring.SquaredEmitted(20) is "    %d2cif = llvm.load %r0 : !llvm.ptr -> f32"
 	Squaring.SquaredEmitted.Last.StartsWith("    llvm.store %d2s1, %v_sum : f32, !llvm.ptr")
-	instructions = function.method.instructions
-	parts = Parts("x", Variable(5))
-	counted = Whole("a", Variable(2)) + Whole("c", "%r" + instructions(at).payload(0))
+	base = IsSequence(swappedOffsets) then 1 else 2
+	parts = Parts("x", Variable(base + 3))
+	counted = Whole("a", Variable(base)) + Whole("c", "%r" + function.method.instructions(at).payload(0))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", "
 	operands = "%failed, " + first + Temp("ci") + ", " + Temp("ai") + Lanes + squareTypes
 	parts + counted + (List(Text) + ("    " + Temp("") + " = func.call @strict_device_squares(" + operands)) + Accumulated
@@ -125,8 +139,9 @@ Operands Texts
 	Squaring.Operands is ("input", "input")
 	instructions = function.method.instructions
 	if function.method.LoopEndOf(at) is at + Offsets.Length
-		return (instructions(at + 5).texts(0), instructions(at + 10).texts(0))
-	List(Text) + instructions(at + 4).texts(0)
+		base = IsSequence(swappedOffsets) then 1 else 2
+		return (instructions(at + base + 3).texts(0), instructions(at + base + 8).texts(0))
+	List(Text) + instructions(at + (IsSequence(swappedKinds) then 3 else 4)).texts(0)
 IsOperand(name Text) Boolean
 	DeviceDot(Summed, 6).IsOperand("input")
 	DeviceDot(Summed, 6).IsOperand("row") is false
@@ -151,7 +166,9 @@ Sum Text
 	Summing.Emitted(6).StartsWith("    %d2 = func.call @strict_device_dots(")
 	Summing.Emitted(6).EndsWith("%d2od, %d2ob, %d2on, %lane, %lanes)" + Types)
 	Summing.Sum is "sum"
-	function.method.instructions(at + 1).texts(0)
+	isLong = function.method.LoopEndOf(at) is at + Offsets.Length
+	slot = isLong then (IsSequence(swappedOffsets) then offsetMulAt else 1) else (IsSequence(swappedKinds) then 6 else 1)
+	function.method.instructions(at + slot).texts(0)
 Parts(letter Text, list Text) Texts
 	Summing.Parts("r", "%r0")(1) is "    %d2rb = llvm.load %r0_b : !llvm.ptr -> i64"
 	Summing.Parts("r", "%r0").Last is "    %d2rn = llvm.load %r0_n : !llvm.ptr -> i64"
@@ -164,4 +181,7 @@ Temp(suffix Text) Text
 	"%d" + at + suffix
 Variable(offset Number) Text
 	Summing.Variable(4).StartsWith(IrText.ValuePrefix)
-	IrText.ValuePrefix + function.method.instructions(at + offset).texts(0)
+	Squaring.Variable(2) is "%v_start"
+	entry = function.method.instructions(at + offset)
+	isIndex = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is Implicit.Index
+	IrText.ValuePrefix + (isIndex then function.method.instructions(at + offset + 1).texts(0) else entry.texts(0))
