@@ -36,10 +36,9 @@ Refuse Text slow
 	sharded = GateShards(end.Length > 0 then shardCount else 0)
 	built = sharded.count > 0 then sharded.Prebuild(target, Programs.Last, commandSeconds) else ""
 	Phases.Step("Built the program that compares edits with fresh builds")
-	built is "" then Rest(end, sharded, Intermediates.Checks(Intermediates.Changes(previous))) else Stop(
-		Report(Programs.Length - 1, built)
-	)
-Rest(end Texts, sharded GateShards, rest Texts) Text slow
+	built is "" then Rest(end, sharded) else Stop(Report(Programs.Length - 1, built))
+Rest(end Texts, sharded GateShards) Text slow
+	rest = Intermediates.Thorough + Intermediates.Guarded
 	fixpoint = Fixpoint(previous, target)
 	staged = fixpoint.IsProven then List(Text) else List(Text) + fixpoint.Prepare(target, 2)
 	allEnd = sharded.count > 0 then end.Slice(0, end.Length - 1) else end

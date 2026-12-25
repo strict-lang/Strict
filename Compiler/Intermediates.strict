@@ -8,13 +8,11 @@ constant heldFile = Held.base + ".exe"
 constant Busy = " is in use by another program"
 constant stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Rooted = "obj/output/Rooted"
-constant sourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "Runtime/Remote", "")
 constant Guarded = ("build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
-constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check Expressions")
+constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check .")
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
 constant Shell = ToolRunner.Shell
-constant maxFileChecks = 8
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant gotFailure = "Test failed: a\n  got: 2\nb\nc\nd\ne\nf\ng"
 constant Kept = "obj\\output\\Held.old.exe"
@@ -131,17 +129,6 @@ Told(output Text) Text
 		else if value.Split(": ").First is not in ("Test failed", "Test passed") and value.Trim.StartsWith("at ") is false
 			lines.Add(value)
 	", it ended with: " + Text.Combine(failed + lines.Slice((lines.Length - 6).Maximum(0), lines.Length.Minimum(6)), " | ")
-Checks(changed Texts) Texts
-	Intermediates.Checks(List(Text) + "Runtime/A.strict") is Thorough + "check Runtime/A.strict" + Guarded
-	Intermediates.Checks(List(Text) + "Expressions/A.strict") is Thorough + Guarded
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(6, 3).Last is "check Runtime"
-	if changed.Length > maxFileChecks
-		return Thorough + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
-	mutable checks = List(Text)
-	for changed
-		if value.Replace("\\", "/").IndexOf("Expressions/") < 0
-			checks = checks + (check + value)
-	Thorough + checks + Guarded
 Commands(target Text, checks = Guarded) Texts
 	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
@@ -149,6 +136,7 @@ Commands(target Text, checks = Guarded) Texts
 Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
+	Intermediates.Locally("a.exe", Thorough.Last).IndexOf("STRICT_GUARD=1") > 0 and Thorough.Last is "check ."
 	IsWindows is false or Intermediates.Locally("a.exe", "check Compiler").StartsWith(windowsLocally + "set STRICT_GUARD")
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
 	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
@@ -158,19 +146,6 @@ Locally(target Text, command Text) Text
 		return windowsLocally + (guard is "" then "" else "set " + guard + "&& ") + quoted
 	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= "
 	"-c \"" + flags + quoted.Replace("\"", "'") + "\""
-Changes(executable Text) Texts slow
-	Intermediates.Changes("obj/output/Missing/strict.exe").Length is 0
-	Intermediates.Changes("./missing.exe").Length > 0
-	folder = Path(executable).PathOnly.text
-	root = folder is "" then "." else folder
-	isRepo = File(executable).Exists and TypeSource.IsProject(root)
-	dirty = isRepo then GitFolder(root).DirtySources else List(Text)
-	if dirty.Length > 0 or isRepo
-		return dirty
-	built = File(executable).Modified
-	for sub, file in sourceFolders, Directory.Files(sub is "" then root else root + "/" + sub, "*.strict")
-		if File(file).Modified > built
-			file
 Free(executable Text) Text
 	Intermediates.Free("obj/output/Missing/A.exe") is "obj/output/Missing/A.old.exe"
 	Intermediates.Free("obj/output/Missing/Game") is "obj/output/Missing/Game.old"
