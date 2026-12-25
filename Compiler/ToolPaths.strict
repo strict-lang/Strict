@@ -1,5 +1,7 @@
 has names Texts
 constant Found = ToolPaths(Toolchain.Needed + ("lld-link", "llvm-rc", "clang++")).Located
+constant clangPath = Toolchain(Platform.Windows, ".").Locate("clang")
+constant versionKind = "compilerVersion"
 Located Dictionary(Text, Text) slow
 	ToolPaths(List(Text) + "noSuchStrictTool").Located.Length is 0
 	ToolPaths(List(Text) + "clang").Located.Length is (Platform.Current is Platform.Windows then 1 else 0)
@@ -11,3 +13,13 @@ Located Dictionary(Text, Text) slow
 		if path is not ""
 			found(value) = path
 	found
+Version(tool Text) Text slow
+	ToolPaths(List(Text)).Version("") is ""
+	ToolPaths(List(Text)).Version(clangPath).Length > 0 or clangPath is ""
+	if tool is ""
+		return ""
+	cached = Memo.Texts(tool, versionKind)
+	if cached.Length > 0
+		return cached.First
+	line = Process.RunTool(tool, "--version").Output.Lines.First
+	Memo.Keep(tool, versionKind, List(Text) + line).First

@@ -8,6 +8,8 @@ constant quote = " \""
 constant linuxO = ".linux.o"
 constant cFiles = "*.c"
 constant flagsExtension = ".flags"
+constant nativeMode = "native"
+constant placeholderObj = "a.o"
 Files Texts
 	Adding.Files is List(Text) + "Examples/NativeAdd/native/Adder.c"
 	mutable files = List(Mutable(Text))
@@ -50,7 +52,9 @@ Arguments(platform Number, root Text) Text
 Objects(platform Number, root Text, cpu = "native", target = "") Text
 	Adding.Objects(Platform.Current, ".").StartsWith(quote + NativeLibrary.AdderObject + "\"")
 	NativeSources(List(Text)).Objects(Platform.Current, ".") is ""
-	NativeSources(List(Text) + "Missing/native", List(Text) + "a.o").Objects(Platform.Current, ".") is " \"a.o\""
+	NativeSources(List(Text) + "Missing/native", List(Text) + placeholderObj).Objects(
+		Platform.Current, "."
+	) is quote + placeholderObj + "\""
 	Adding.Objects(Platform.Current, ".", "x86-64-v2").IndexOf("Adder.x86-64-v2.") > 0
 	if folders.Length is 0
 		return ""
@@ -61,21 +65,28 @@ Objects(platform Number, root Text, cpu = "native", target = "") Text
 		arguments = arguments + quote + value + "\""
 	arguments + Options(Words(Flags(platform, root)), true)
 Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Texts
-	Adding.Build(Platform.Current, ".", "native") is (NativeLibrary.AdderObject)
+	Adding.Build(Platform.Current, ".", nativeMode) is (NativeLibrary.AdderObject)
 	Adding.Build(Platform.Current, ".", "x64", MacOSBuild.X64Target).Length is 1
-	paralleled.Build(Platform.Current, ".", "native").Length > 1
+	paralleled.Build(Platform.Current, ".", nativeMode).Length > 1
+	File(NativeLibrary.AdderObject + ".nativecache").ReadText.Split("\t").Length is Adding.Inputs(
+		Platform.Current, "."
+	).Length + 3
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText.StartsWith("\n")
-	NativeSources(List(Text) + "Missing/native", List(Text) + "a.o").Build(Platform.Current, ".", "native") is ("a.o")
+	NativeSources(List(Text) + "Missing/native", List(Text) + placeholderObj).Build(
+		Platform.Current, ".", nativeMode
+	) is (placeholderObj)
 	if prebuilt.Length > 0
 		return prebuilt
-	library = NativeLibrary(value, cpu = cpu)
 	sysrootFlag = LinuxBuild.CompileSysroot(platform, sysroot)
 	cpuFlag = target is not "" then target else (cpu is "native" then "" else " -march=" + cpu)
 	mutable objects = List(Text)
 	for folders
-		tokens = Words(NativeSources(List(Text) + value).Flags(platform, root))
+		folder = NativeSources(List(Text) + value)
+		tokens = Words(folder.Flags(platform, root))
 		options = Options(tokens, false) + cpuFlag + sysrootFlag
-		objects = objects + library.Objects(Directory.Files(value, cFiles) + Sources(tokens), platform, root, options)
+		objects = objects + NativeLibrary(folder, cpu = cpu).Objects(
+			Directory.Files(value, cFiles) + Sources(tokens), platform, root, options
+		)
 	objects
 Words(flags Text) Texts
 	Adding.Words("-DX -I\"C:/my s/a\" \"C:/my s/b.c\"") is ("-DX", "-IC:/my s/a", "C:/my s/b.c")
@@ -119,8 +130,10 @@ Inputs(platform Number, root Text) Texts
 	"Compiler/Shipped/native/../../WebRuntime.js" is in shipping.Inputs(Platform.Windows, ".")
 	mutable inputs = List(Text) + (root + "/Compiler/strict.h")
 	for folders
-		inputs = inputs + Directory.Files(value, "*.h") + EmbeddedFiles(Directory.Files(value, cFiles)).Found
-		inputs = inputs + (value + "/" + Platform.NameOf(platform) + flagsExtension)
+		local = Directory.Files(value, cFiles)
+		headers = Directory.Files(value, "*.h")
+		found = headers + EmbeddedFiles(local).Found + EmbeddedFiles(local + headers).Included
+		inputs = (inputs + found).Unique + (value + "/" + Platform.NameOf(platform) + flagsExtension)
 	inputs
 Place(building Text, library Text) Text
 	Adding.Place("Examples/NativeAdd/native/Missing.1.dll", iconed + ".dll") is iconed + ".dll"

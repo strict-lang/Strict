@@ -20,6 +20,12 @@ constant cut = "obj/output/Cut.o"
 constant cutHeader = "obj/output/Cut.h"
 constant keptSeconds = 60
 constant versioned = "obj/output/Versioned.dll"
+constant emccText = "emcc"
+constant probeDir = "obj/output/NativeProbe"
+constant probeC = probeDir + "/Probe.c"
+constant probeH = probeDir + "/Probe.h"
+constant probeVal1 = "#define VAL 1"
+constant probeSource = NativeSources(List(Text) + probeDir)
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
 	folder = sources.folders.First
@@ -83,9 +89,29 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 WaitObject(file Text, platform Number, root Text, options Text) Text slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	Adding.WaitObject(NativeSources.Adding.Files.First, Platform.Current, ".", "") is builtText + AdderObject
+	Directory.Create(probeDir) is not Error and File(probeH).Write(probeVal1) is not Error and File(
+		probeC
+	).Write("#include \"Probe.h\"\nint P(void) { return VAL; }") is not Error
+	probeSource.Build(Platform.Current, ".", "native").Length is 1
+	Process.Wait(0.02) is not Error and File(probeH).Write(probeVal1) is not Error
+	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "").StartsWith(builtText)
+	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", " -DVAL=2") is ""
+	File(probeH).Write("#define VAL 2") is not Error
+	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "") is ""
 	inputs = sources.Inputs(platform, root) + file
-	host = platform is Platform.Web or platform is not Platform.Windows then "" else WindowsLink.Target
-	Wait(Object(file, platform), inputs, options + host + "\n" + sources.Fingerprint(inputs))
+	Wait(Object(file, platform), inputs, CacheKey(file, platform, root, options))
+CacheKey(file Text, platform Number, root Text, options Text) Text slow
+	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "").IndexOf(Tune("")) >= 0
+	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "") is not Adding.CacheKey(
+		NativeSources.Adding.Files.First, Platform.Current, ".", " -DX"
+	)
+	inputs = sources.Inputs(platform, root) + file
+	isWeb = platform is Platform.Web
+	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
+	compiledFlags = isWeb then WebBuild.Compiled else Tune(options) + host
+	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
+	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(isWeb then emccText else clangText))
+	options + host + "\n" + sources.Fingerprint(inputs) + "\t" + compiledFlags + "\t" + clangVersion
 Tune(options Text) Text
 	Adding.Tune(" -DX") is Toolchain.Optimized
 	Adding.Tune(MacOSBuild.Arm64Target) is " -Wno-override-module -O3"
@@ -106,7 +132,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 		target = Object(file, platform)
 		inputs = sources.Inputs(platform, root) + file
 		built = Finish(value, Path(file).RemoveExtension.text + suffix, target)
-		Record(target, built, inputs, options + host + "\n" + sources.Fingerprint(inputs))
+		Record(target, built, inputs, CacheKey(file, platform, root, options))
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
 	PartCache.Prefix(Path(file).RemoveExtension.text, cpu) + Platform.ObjectExtension(platform)

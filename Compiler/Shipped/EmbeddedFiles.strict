@@ -1,12 +1,21 @@
 has sources Texts
 constant Marker = "#embed "
+constant includeMarker = "#include \""
 constant Shipped = EmbeddedFiles("Compiler/Shipped/native/Included.c")
 Found Texts
 	EmbeddedFiles("Networking/native/Socket.c").Found.Length is 0
 	"Compiler/Shipped/native/../../NativeRuntime.mlir" is in Shipped.Found
+	Mark(Marker)
+Included Texts
+	"Compiler/Shipped/native/../../NativeRuntime.mlir" is not in Shipped.Included
+	for Mark(includeMarker).Unique
+		if File(value).Exists
+			value
+Mark(marker Text) Texts
+	EmbeddedFiles("Networking/native/Socket.c").Mark(Marker).Length is 0
 	mutable found = List(Text)
 	for sources
-		pieces = File(value).ReadText.Split(Marker)
+		pieces = File(value).ReadText.Split(marker)
 		found = found + Locate(Path(value).PathOnly.text + "/", pieces.Slice(1, pieces.Length - 1))
 	found
 Locate(folder Text, pieces Texts) Texts
