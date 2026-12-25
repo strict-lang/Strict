@@ -12,6 +12,10 @@ constant CapturedFile = "/Captured.strict"
 constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text) + \"\\n\\nlast\")")
 constant CapturedExpected = "0,false\n\nlast"
 constant RunCommand = "run \""
+constant TestCommand = "test \""
+constant LongFile = "/Longer.strict"
+constant Longer = ("Letters Text", "\tLonger.Letters is \"\"", "\t\"ab\".Repeat(400)")
+constant kept = 250
 constant RestartedFile = "/Restarted.strict"
 constant Restarted = (
 	"Again Number native",
@@ -27,10 +31,11 @@ Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
 	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
-	found = refused + CheckCaptured(folder) + CheckRestarted(folder)
+	found = refused + CheckCaptured(folder) + CheckRestarted(folder) + CheckLonger(folder, "unit")
+	shown = CheckLonger(folder, "native")
 	Directory.Delete(folder)
-	if found is not ""
-		return Error(found + " with " + CheckTests.Tool)
+	if found + shown is not ""
+		return Error(found + shown + " with " + CheckTests.Tool)
 	logger.Log("CheckBrokenRun passed: strict run refuses empty methods, wrong types and a test starting itself")
 	0
 Prepare(folder Text) slow
@@ -42,6 +47,7 @@ Prepare(folder Text) slow
 	File(folder + "/Holder.strict").Write(Holder)
 	File(folder + CapturedFile).Write(Captured)
 	File(folder + RestartedFile).Write(Restarted)
+	File(folder + LongFile).Write(Longer)
 Try(path Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, RunCommand + path + "\"", seconds)
 	Problem(path, ran.exitCode, ran.Output)
@@ -55,8 +61,15 @@ CheckUndeclared(folder Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, "check \"" + folder + UndeclaredFile + "\"", seconds)
 	ran.exitCode is not 0 and UndeclaredExpected is in ran.Output then "" else "UndeclaredAccepted: " + ran.Output
 CheckRestarted(folder Text) Text slow
-	ran = Process.RunTool(CheckTests.Tool, "test \"" + folder + RestartedFile + "\" native", seconds)
+	ran = Process.RunTool(CheckTests.Tool, TestCommand + folder + RestartedFile + "\" native", seconds)
 	ran.exitCode is not 0 and RestartedExpected is in ran.Output then "" else "RestartedAccepted: " + ran.Output
+HasShortened(printed Text) Boolean
+	CheckBrokenRun.HasShortened("got: \"" + "ab".Repeat(kept) + "...")
+	CheckBrokenRun.HasShortened("got: \"" + "ab".Repeat(kept + 1)) is false
+	"got: \"" + "ab".Repeat(kept - 1) is in printed and "ab".Repeat(kept + 1) is not in printed and "..." is in printed
+CheckLonger(folder Text, kind Text) Text slow
+	ran = Process.RunTool(CheckTests.Tool, TestCommand + folder + LongFile + "\" " + kind, seconds)
+	ran.exitCode is not 0 and HasShortened(ran.Output) then "" else "LongValueShown " + kind + ": " + ran.Output
 HasCaptured(printed Text) Boolean
 	CheckBrokenRun.HasCaptured("0,false\r\n\r\nlast\r\n")
 	CheckBrokenRun.HasCaptured("0,false\nlast") is false

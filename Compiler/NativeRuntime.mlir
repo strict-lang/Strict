@@ -209,6 +209,33 @@
     %text = func.call @strict_capture_taken() : () -> f64
     return %text : f64
   }
+  // a confined process (TestBudget.Confine) prints at most 100 KB: the line that does not fit is left out, the message is
+  // printed instead of it and the process ends, StrangerTest reads the message
+  llvm.mlir.global internal @strict_log_confined(0 : i64) : i64
+  llvm.mlir.global internal @strict_log_printed(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_log_over("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00closed run wrote more than 100 KB\00") : !llvm.array<50 x i8>
+  func.func private @strict_log_count(%text: !llvm.ptr) {
+    %one = arith.constant 1 : i64
+    %most = arith.constant 100000 : i64
+    %length = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
+    %line = arith.addi %length, %one : i64
+    %printedSlot = llvm.mlir.addressof @strict_log_printed : !llvm.ptr
+    %before = llvm.atomicrmw add %printedSlot, %line acq_rel : !llvm.ptr, i64
+    %printed = arith.addi %before, %line : i64
+    %isOver = arith.cmpi ugt, %printed, %most : i64
+    cf.cond_br %isOver, ^over, ^done
+  ^over:
+    %messageLengths = llvm.mlir.addressof @strict_log_over : !llvm.ptr
+    %message = llvm.getelementptr %messageLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %formatLengths = llvm.mlir.addressof @strict_gpu_unloaded_format : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %told = llvm.call @printf(%format, %message) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    func.call @strict_flush() : () -> ()
+    func.call @strict_test_quit() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_log(%format: !llvm.ptr, %text: !llvm.ptr) {
     %first = llvm.load %format : !llvm.ptr -> i8
     %secondAddress = llvm.getelementptr %format[1] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -227,7 +254,15 @@
     %console = arith.constant 0 : i64
     %output = func.call @strict_output_handle() : () -> i64
     %isConsole = arith.cmpi eq, %output, %console : i64
-    cf.cond_br %isConsole, ^console, ^routed
+    cf.cond_br %isConsole, ^confined, ^routed
+  ^confined:
+    %confinedSlot = llvm.mlir.addressof @strict_log_confined : !llvm.ptr
+    %confined = llvm.load %confinedSlot : !llvm.ptr -> i64
+    %isConfined = arith.cmpi ne, %confined, %console : i64
+    cf.cond_br %isConfined, ^count, ^console
+  ^count:
+    func.call @strict_log_count(%text) : (!llvm.ptr) -> ()
+    cf.br ^console
   ^console:
     %printed = llvm.call @printf(%format, %text) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
     func.call @strict_flush() : () -> ()
@@ -1895,10 +1930,14 @@
     return %none : f64
   }
   // the process gives up what code of strangers must not have, for good and for all its threads (TestBudget.Confine):
-  // memory over so many bytes, starting programs, writing files and more, as the system can; 0 when it can not
+  // memory over so many bytes, starting programs, writing files, printing over 100 KB (strict_log_count) and more, as
+  // the system can; 0 when it can not
   func.func private @strict_testbudget_confine(%self: f64, %bytes: f64) -> f64 {
     %size = arith.fptosi %bytes : f64 to i64
     %isConfined = func.call @strict_confined(%size) : (i64) -> i1
+    %confined = arith.extui %isConfined : i1 to i64
+    %confinedSlot = llvm.mlir.addressof @strict_log_confined : !llvm.ptr
+    llvm.store %confined, %confinedSlot : i64, !llvm.ptr
     %result = arith.uitofp %isConfined : i1 to f64
     return %result : f64
   }
@@ -3524,8 +3563,7 @@
     func.call @strict_rc_init() : () -> ()
     %checkNameLengths = llvm.mlir.addressof @strict_rc_check_switch : !llvm.ptr
     %checkName = llvm.getelementptr %checkNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %checkSetting = llvm.call @getenv(%checkName) : (!llvm.ptr) -> !llvm.ptr
-    %checkPointer = llvm.ptrtoint %checkSetting : !llvm.ptr to i64
+    %checkPointer = func.call @strict_rc_check_wanted(%checkName) : (!llvm.ptr) -> i64
     %checkingSlot = llvm.mlir.addressof @strict_rc_checking : !llvm.ptr
     llvm.store %checkPointer, %checkingSlot : i64, !llvm.ptr
     %noCheck = arith.constant 0 : i64
@@ -9043,6 +9081,22 @@
   }
   // reference counts: every heap object counts the references that other heap objects hold to it, locals are not
   // counted; a small page keeps an i32 per object at the offset in header word 6, a large object in header word 5
+  // 1 when the variable is set to anything but 0
+  func.func private @strict_rc_check_wanted(%name: !llvm.ptr) -> i64 {
+    %setting = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i64
+    %isSet = llvm.icmp "ne" %setting, %null : !llvm.ptr
+    cf.cond_br %isSet, ^read, ^done(%none : i64)
+  ^read:
+    %first = llvm.load %setting : !llvm.ptr -> i8
+    %zeroCharacter = arith.constant 48 : i8
+    %isWanted = arith.cmpi ne, %first, %zeroCharacter : i8
+    %wanted = arith.extui %isWanted : i1 to i64
+    cf.br ^done(%wanted : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
   llvm.mlir.global internal @strict_rc_checking(0 : i64) : i64
   llvm.mlir.global internal @strict_rc_missing(0 : i64) : i64
   llvm.mlir.global internal constant @strict_rc_check_switch("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00STRICT_RC_CHECK\00") : !llvm.array<32 x i8>

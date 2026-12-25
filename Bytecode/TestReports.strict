@@ -10,6 +10,10 @@ constant errorText = "(testActual to Text).Replace((testActual to Text).Lines.Fi
 constant errorShown = "testActual is Error then " + errorText + " else "
 constant Shown = Parser(Tokenizer(errorShown + "testActual.Code").Tokens).Parse
 constant Duration = Parser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed).Round(2) + \" ms)\"").Tokens).Parse
+constant Shortened = Parser(Tokenizer("testActual.Length > 500 then testActual.Substring(0, 500) + \"...\" else testActual").Tokens).Parse
+constant cutting = "Cut"
+constant getting = "Got"
+constant textType = "Strict/Text"
 constant Elapsed = Parser(Tokenizer("Process.Elapsed").Tokens).Parse
 constant Even = TestReports(TestCodegen.Even.types)
 constant Erring = TestReports(TypeCodegen("Strict/Erring", ("Error(number Number) Number", "\tError(2) is 2", "\tnumber"), TypeCodegen.NoTypes, List(Text)))
@@ -59,20 +63,26 @@ Carry(base Scope, current Scope) Scope
 			result = result.With(value, current.types(index))
 	result
 Helpers(scope Scope) List(MethodEntry) slow
-	Even.Helpers(gotNumber).First.Name is "$TestsGot0" and Even.Helpers(gotNumber).First.instructions.Length is 30
+	Even.Helpers(gotNumber).First.Name is "$TestsGot0" and Even.Helpers(gotNumber).First.instructions.Length is 31
 	Even.Helpers(gotNumber.With(Nearing, "Number")).Last.Name is "$TestsNear0"
 	Even.Helpers(gotNumber).Last.Name is "$TestsTook" and Even.Helpers(gotNumber).Last.parameters is (elapsedParameter)
-	TestReports(Even.types, true).Helpers(gotNumber).Length is 1
+	TestReports(Even.types, true).Helpers(gotNumber).Length is 2
+	TestReports(Even.types, true).Helpers(gotNumber).Last.Name is "$TestsCut"
 	Even.Helpers(Either).First is Even.Helper("Got0", ErrorCodegen.Tested, "Boolean or Text", plainly)
 	mutable helpers = List(Mutable(MethodEntry))
 	for MarkAll(scope, Showing)
-		shown = value is TypeName.None then Nothing else value.IndexOf(" or ") > 0 then plainly else Shown
-		helpers.Add(Helper("Got" + index, ErrorCodegen.Tested, value, shown))
+		helpers.Add(Helper(getting + index, ErrorCodegen.Tested, value, Told(value)))
+	if helpers.Length > 0
+		helpers.Add(Helper(cutting, ErrorCodegen.Tested, "Text", Shortened))
 	if isQuiet is false
 		helpers.Add(Helper("Took", elapsedText, "Number", Unshadow(Duration)))
 	for MarkAll(scope, Nearing)
 		helpers.Add(Near(value, index))
 	helpers
+Told(type Text) Node
+	TestReports.Told(TypeName.None) is Nothing and TestReports.Told("Text") is Shown
+	TestReports.Told("Number or Text") is plainly
+	type is TypeName.None then Nothing else type.IndexOf(" or ") > 0 then plainly else Shown
 Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	Even.Helper("Got1", ErrorCodegen.Tested, "Number", Shown).Name is "$TestsGot1"
 	Even.Helper("Took", elapsedText, "Number", Even.Unshadow(Duration)).returnType is "Strict/Text"
@@ -83,8 +93,11 @@ Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	declared = type is TypeName.None then "Error" else type
 	generated = neutral.Expression(expression, CodeBlock.Empty.Declare(parameter, declared))
 	entry = MemberEntry(parameter, neutral.target.FullName(declared), List(InstructionEntry), false)
-	returned = generated.Add(InstructionEntry.Return(generated.Result))
-	MethodEntry(TestCodegen.Runner + name, List(MemberEntry) + entry, "Strict/Text", returned.instructions)
+	shortened = (types.fullName, TestCodegen.Runner + cutting, textType, parameter)
+	invoked = InstructionEntry.Invoke(generated.register, shortened, List(Number) + generated.Result, -1)
+	shown = name.StartsWith(getting) then generated.Load(invoked) else generated
+	returned = shown.Add(InstructionEntry.Return(shown.Result))
+	MethodEntry(TestCodegen.Runner + name, List(MemberEntry) + entry, textType, returned.instructions)
 Near(kind Text, ordinal Number) MethodEntry slow
 	nearNumbers.Name is "$TestsNear0" and nearNumbers.returnType is "Strict/Boolean"
 	nearNumbers.parameters.Last.Name is Expected and nearText.IndexOf("Strict/Unknown, ") is -1

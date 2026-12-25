@@ -1,8 +1,9 @@
 has logger
 constant seconds = 240
 constant source = "Compiler/Checks/Closed/Confined.strict"
-constant Kinds = ("read", "loop", "listen", "write", "delete", "tool", "memory")
+constant Kinds = ("read", "loop", "listen", "write", "delete", "tool", "memory", "print")
 constant megabytes = 500
+constant longest = 100100
 Run Number
 	folder = "obj/output/ConfinedCheck" + 1000000.Random.Floor
 	Directory.Create(folder)
@@ -11,7 +12,7 @@ Run Number
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckConfined: a confined program writes no file, starts no program and gets no more memory than told")
+	logger.Log("CheckConfined: a confined program writes no file, starts no program, prints and takes no more than told")
 	0
 Compare(folder Text) Text slow
 	free = Try(folder, 0)
@@ -38,8 +39,10 @@ IsRight(kind Text, ran ProcessResult, limit Number) Boolean
 	CheckConfined.IsRight("tool", ProcessResult(0, "tool refused confined", ""), 1)
 	CheckConfined.IsRight("memory", ProcessResult(1, "", "Error: OutOfMemory"), 1)
 	CheckConfined.IsRight("write", ProcessResult(0, "write done free", ""), 0)
-	isDone = ran.exitCode is 0 and ran.Output.Trim is kind + " done " + (limit is 0 then "free" else "confined")
-	isDone is (limit is 0 or kind is in Permitted)
+	CheckConfined.IsRight("print", ProcessResult(1, "a".Repeat(longest), ""), 1) is false
+	told = "\n" + kind + " done " + (limit is 0 then "free" else "confined")
+	isDone = ran.exitCode is 0 and ("\n" + ran.Output.Trim).EndsWith(told)
+	isDone is (limit is 0 or kind is in Permitted) and (limit is 0 or ran.Output.Length < longest)
 Permitted Texts
 	"write" is not in CheckConfined.Permitted
 	Process.OperatingSystem is "Windows" then Kinds.Slice(0, 3) else Kinds.Slice(0, 2)

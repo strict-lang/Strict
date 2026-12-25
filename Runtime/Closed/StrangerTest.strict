@@ -15,6 +15,7 @@ constant unable = 15
 constant inside = "inside"
 constant Usage = "Usage: strict closed <Name.strict> [seconds] [megabytes], the file as text on the input"
 constant Late = "closed run out of time after "
+constant Loud = "closed run wrote more than 100 KB"
 constant Unconfined = "This system has no way to take the rights of a running program, so nothing was run"
 constant Sample = StrangerTest(("closed", "Added.strict", "3"))
 Code Number slow
@@ -67,11 +68,12 @@ Judge(ran ProcessResult) Number slow
 	isTold = ("\n" + ran.Output).IndexOf("\n" + StrangerRun.Refusal) >= 0
 	isTold or ran.exitCode is StrangerRun.Refused then Refused else Known(ran)
 Known(ran ProcessResult) Number
+	Sample.Known(ProcessResult(1, Loud, "")) is Exhausted and Sample.Known(ProcessResult(11, Loud, "")) is Failed
 	Sample.Known(ProcessResult(124, "", "")) is Exhausted and Sample.Known(ProcessResult(1, Late + "3 s", "")) is Exhausted
 	if ran.exitCode is StrangerRun.Passed
 		return Passed
 	if ran.exitCode is StrangerRun.Failed
 		return Failed
 	said = ran.Output + ran.error
-	isExhausted = said.IndexOf(Late) >= 0 or said.IndexOf("Error: OutOfMemory") >= 0
+	isExhausted = said.IndexOf(Late) >= 0 or said.IndexOf(Loud) >= 0 or said.IndexOf("Error: OutOfMemory") >= 0
 	ran.exitCode is in (Process.TimedOutExitCode, StrangerRun.Slow) or isExhausted then Exhausted else Faulty
