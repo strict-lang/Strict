@@ -26,8 +26,10 @@ Line(missing Texts) Text
 	"call \"" + Place + "\"" + tools + (clang is in missing then " clang" else "")
 Write Text slow
 	ToolScript(TypeSource.Root, Platform.Current).Write.IndexOf("Tools.") > 0
+	ToolScript("obj/output/WrittenTools", Platform.Windows).Write is "obj\\output\\WrittenTools\\Tools\\Tools.cmd"
+	File("obj/output/WrittenTools/Tools/Tools.cmd").Exists
 	Directory.Create(root + "/Tools")
-	File(Place).Write(RuntimeFiles(root).Read(Name))
+	File(root + "/Tools/" + Name).Write(RuntimeFiles(root).Read(Name))
 	Place
 Unproven(lines Texts) Texts
 	OnLinux.Unproven((summed, "echo Downloading", piped)) is (piped)
