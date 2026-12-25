@@ -29,8 +29,24 @@ constant Split = TextJoins(
 				Both,
 				Both
 			),
-			(None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None),
-			(None, None, Scope("+", "other"), None, Scope("+", "other"), None, None)
+			(
+				None,
+				None,
+				Scope(("+", "<", ">"), ("Number", TypeName.Boolean, TypeName.Boolean)),
+				None,
+				Scope(("+", "<"), ("Money", TypeName.Boolean)),
+				None,
+				None
+			),
+			(
+				None,
+				None,
+				Scope(("+", "<", ">"), ("other", "other", "other")),
+				None,
+				Scope(("+", "<"), ("other", "other")),
+				None,
+				None
+			)
 		),
 		List(Scope)
 	)
@@ -254,11 +270,14 @@ IsBorrowed(type Text, operator Text, position Number) Boolean
 	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", Keyword.Is, 1) is false
 	Split.IsBorrowed("Money", "+", 1) and Split.IsBorrowed("Money", "+", 0) is false
 	Split.IsBorrowed("Money", Keyword.Is, 0) and Split.IsBorrowed("Numbers", "+", 1) is false
+	Split.IsBorrowed("Money", ">", 0) is false and Split.IsBorrowed("Letter", ">", 0)
 	Split.IsBorrowed("List(Text)", "+", 1) is false and Split.IsBorrowed(TypeName.Text, "+", 1) is false
 	isSeveral = inference.types.IsKnown(type) and inference.types.MembersOf(type).names.Length > 1
 	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
 		return false
-	position > 0 or operator is Keyword.Is or ArgumentTypes(inference).Owner(type, operator) is not type
+	derived = operator is in (">", "<=", ">=") and inference.types.MethodsOf(type).TypeOf("<") is not ""
+	isOtherOwner = ArgumentTypes(inference).Owner(type, operator) is not type
+	position > 0 or operator is Keyword.Is or derived is false and isOtherOwner
 Use(at Number) Node
 	Use(0) to Text is "letter + 1"
 	Parser(Tokenizer(Uses(at)).Tokens).Parse
