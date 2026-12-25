@@ -64,7 +64,7 @@ Problem(built Number, builtFull Number, checked Text, ran Text) Text
 	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
 CheckRepos(outside Text) Text slow
 	cleanChecks = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckCleanRelease(outside + "/CleanRelease")
-	repoChecks = cleanChecks + CheckSelfBuild(outside + "/SelfUpToDate")
+	repoChecks = cleanChecks + CheckKnownRed(outside + "/KnownRed") + CheckSelfBuild(outside + "/SelfUpToDate")
 	repoChecks + CheckPulled(outside + "/Pulled") + CheckReleaseFiles.Verify(outside + "/ReleaseFiles")
 CheckCleanDirty(repo Text) Text slow
 	Directory.Create(repo)
@@ -93,6 +93,16 @@ CheckCleanRelease(repo Text) Text slow
 	released = CheckTests.RunTests(buildPrefix + "\"" + app + "\" windows", CheckTests.Alone)
 	isRefused = released.exitCode is not 0 and "Shared.strict" is in released.Output
 	isRefused then "" else "CleanReleaseSkippedTest: a used type of another folder was not tested: " + released.Output
+CheckKnownRed(repo Text) Text slow
+	Directory.Create(repo)
+	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
+	File(repo + "/Shared.strict").Write(brokenShared)
+	app = repo + "/Sharing.strict"
+	File(app).Write(sharing)
+	tested = CheckTests.RunTests("test \"" + repo + "\" unit", CheckTests.Alone)
+	built = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
+	isRefused = tested.exitCode is not 0 and built.exitCode is not 0 and "Shared(2).Broken is 999" is in built.Output
+	isRefused then "" else "BuildSkippedKnownRedTest: a used type had a red test: " + built.Output
 CheckSelfBuild(repo Text) Text slow
 	SeedMiniRepo(repo)
 	exe = Place(repo, CheckTests.Tool)

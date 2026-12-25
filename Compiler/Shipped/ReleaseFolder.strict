@@ -4,6 +4,7 @@ has strict = ""
 constant AtOnce = 40
 constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
+constant tested = "obj/output/Releasing/ReleaseTested.strict"
 constant user = "obj/output/Releasing/ReleaseUser.strict"
 Checked Text
 	ReleaseFolder(Logger, "Backend.strict").Checked is "."
@@ -23,6 +24,14 @@ Unproven(root Text) Texts slow
 		FileCompiler.Normalize(target)
 	)
 	Execute.Stale(Own(used, root))
+Verify(root Text, isAllowing Boolean) Answer slow
+	ReleaseFolder(Logger, shared).Verify(".", false).code is 0
+	ReleaseFolder(Logger, "Examples").Verify(".", false).code is 0
+	File(tested).Write("Run Number\n\t1") is not Error and Execute.Test(tested, ".") is 0
+	ReleaseFolder(Logger, tested).Verify(".", false).code is 0
+	isProven = Directory.Exists(target) is false and Execute.Stale(List(Text) + target).Length is 0
+	left = isProven then Unproven(root) else List(Text)
+	left.Length is 0 then Answer.Empty else Execute(isAllowing = isAllowing).Failures(left, left, root, true)
 Own(used Texts, root Text) Texts
 	ReleaseFolder(Logger, user).Own((shared, "./Examples/NativeAdd/native/Adder.c"), ".") is (shared)
 	ReleaseFolder(Logger, user).Own(List(Text) + shared, "./Examples").Length is 1
