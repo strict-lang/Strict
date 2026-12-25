@@ -1,0 +1,34 @@
+has tool Text
+has pause Number
+constant tries = 4
+constant noStamp = "A.app: A timestamp was expected but was not found."
+constant noServer = "A.app: The timestamp service is not available."
+constant unanswered = ("A timestamp was expected but was not found", "The timestamp service is not available")
+constant madeUp = Codesign("sh", 0.001)
+constant answered = "obj/output/Answered"
+constant refusing = "-c \"echo '" + noStamp + "' >&2; exit 1\""
+constant late = "-c \"test -f " + answered + " && exit 0; touch " + answered + "; echo '" + noServer + "' >&2; exit 1\""
+constant again = "Apple's time server gave no answer, signing again in "
+Sign(arguments Text, attempt Number = 1) ProcessResult slow
+	logger.Capture(true) is ""
+	ToolRunner.IsWindows or madeUp.Sign(refusing).HasFailed
+	ToolRunner.IsWindows or logger.Capture(false).IndexOf(again + "0.004 s, try 4 of 4") >= 0
+	Directory.Create("obj/output") is not Error and File(answered).Write("") is not Error
+	File(answered).Delete is not Error
+	ToolRunner.IsWindows or madeUp.Sign(late).exitCode is 0
+	ToolRunner.IsWindows or madeUp.Sign("-c \"exit 3\"").exitCode is 3
+	result = ToolRunner(tool).Execute(arguments)
+	if result.HasFailed is false or IsUnanswered(result.error) is false or attempt >= tries
+		return result
+	seconds = Seconds(attempt)
+	logger.Log(again + seconds + " s, try " + (attempt + 1) + " of " + tries)
+	Process.Wait(seconds)
+	Sign(arguments, attempt + 1)
+IsUnanswered(reason Text) Boolean
+	Codesign.IsUnanswered(noStamp) and Codesign.IsUnanswered(noServer)
+	Codesign.IsUnanswered("A.app: timestamps differ by 9 seconds - check your system clock") is false
+	Codesign.IsUnanswered("D: no identity found") is false
+	reason.IndexOf(unanswered.First) >= 0 or reason.IndexOf(unanswered.Last) >= 0
+Seconds(attempt Number) Number
+	Codesign("codesign", 2).Seconds(1) is 2 and Codesign("codesign", 2).Seconds(3) is 8
+	pause * 2 ^ (attempt - 1)
