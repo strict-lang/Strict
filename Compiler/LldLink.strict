@@ -68,7 +68,7 @@ Run(arguments Text) ProcessResult slow
 	Host.Run(" \"obj/output/none.o\" -o \"obj/output/none.exe\"").HasFailed
 	isPlain = tools.platform is Platform.Windows and tools.target is "" and tools.isWeb is false
 	if IsSymbols and isPlain and WindowsLink.IsGnu
-		logger.Log("Skipping .pdb symbols with msys2 clang; install LLVM (" + WindowsTools.InstallLlvmCommand + ") for .pdb")
+		logger.Log("Skipping .pdb symbols with msys2 clang; install LLVM (" + ToolScript.InstallLlvm + ") for .pdb")
 	linking = IsSymbols and isPlain and WindowsLink.IsGnu is false then arguments + symbolic else arguments
 	direct = isPlain and Driven.Length is 2 then Translate(linking) else ""
 	driver = ToolRunner(tools.Locate(clangText))

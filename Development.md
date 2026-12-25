@@ -14,7 +14,7 @@ Only when that build fails it says so and goes to the seed. Without a changed so
 A long garbage collection during bootstrap is a warning.
 
 Use LLVM 23 with mlir-opt, mlir-translate, llvm-split, clang, opt and llc.
-Bootstrap installs missing tools through winget and MSYS2 on Windows, an LLVM release on Linux or micromamba on macOS.
+Bootstrap installs missing tools with `Compiler/Tools.cmd` through winget and MSYS2 on Windows and with `Compiler/Tools.sh` on Linux and macOS. Both compare every download with a fixed SHA-256 before anything of it is unpacked.
 If Windows blocks a tool, ask for a targeted allow-list entry. Disabling Smart App Control can require reinstalling older Windows to restore it.
 Windows prefers LLVM with the Visual Studio SDK for linking and STRICT_SYMBOLS=1 PDB files. MSYS2 ucrt64 is the fallback without PDBs. Check obj/windows-link.
 MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of MLIR. Inspect the .failed marker before retrying. Set STRICT_LOWER=tools before server startup to force external tools.

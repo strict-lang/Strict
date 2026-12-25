@@ -98,6 +98,12 @@ static const unsigned char webShell_html[] = {
 static const unsigned char metalPrelude_metal[] = {
 #embed "../../MetalPrelude.metal"
 };
+static const unsigned char tools_sh[] = {
+#embed "../../Tools.sh"
+};
+static const unsigned char tools_cmd[] = {
+#embed "../../Tools.cmd"
+};
 
 typedef struct { const char* name; const unsigned char* bytes; size_t count; } included_file;
 #define INCLUDED(file, name) { name, file, sizeof file }
@@ -131,7 +137,9 @@ static const included_file included_files[] = {
 	INCLUDED(nativeRuntimeWgsl_js, "NativeRuntimeWgsl.js"),
 	INCLUDED(webRuntime_js, "WebRuntime.js"),
 	INCLUDED(webShell_html, "WebShell.html"),
-	INCLUDED(metalPrelude_metal, "MetalPrelude.metal")
+	INCLUDED(metalPrelude_metal, "MetalPrelude.metal"),
+	INCLUDED(tools_sh, "Tools.sh"),
+	INCLUDED(tools_cmd, "Tools.cmd")
 };
 
 /* the text of a file, empty when there is none of that name */

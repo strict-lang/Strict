@@ -2,7 +2,7 @@ has root Text
 has isSelf = false
 constant Shipped = RuntimeFiles(".")
 constant Edited = RuntimeFiles(".", true)
-constant Pages = ("NativeRuntimeWgsl.js", "WebRuntime.js", "WebShell.html", "MetalPrelude.metal")
+constant Pages = ("NativeRuntimeWgsl.js", "WebRuntime.js", "WebShell.html", "MetalPrelude.metal", "Tools.sh", "Tools.cmd")
 IsSelf(base Text) Boolean
 	RuntimeFiles.IsSelf("./Compiler/obj/Strict") and RuntimeFiles.IsSelf("C:/s/Compiler/obj/Strict.stage2")
 	RuntimeFiles.IsSelf("./obj/Strict") is false and RuntimeFiles.IsSelf("./Compiler/obj/Stricter") is false

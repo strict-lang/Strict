@@ -46,10 +46,9 @@ set "COMPILE_CLANG=%CLANG%"
 set "TARGET_FLAGS="
 set "LINK_FLAGS=-Wl,-Brepro -Wl,/STACK:67108864"
 
-rem Check for required tools and install if missing (versions/URLs match WindowsTools.strict)
+rem Check for required tools and install if missing
 set "MSYS_TOOLS_MISSING=0"
 set "CLANG_MISSING=0"
-set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 if not exist "%MLIR_OPT%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%MLIR_TRANSLATE%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%LLVM_SPLIT%" set "MSYS_TOOLS_MISSING=1"
@@ -57,51 +56,19 @@ if not exist "%LLVM_SPLIT%" set "MSYS_TOOLS_MISSING=1"
 if "%MSYS_TOOLS_MISSING%"=="0" goto :tools_ready
 echo Installing required build tools...
 
-rem Install MSYS2 and its packages if mlir-opt or mlir-translate are missing
-if "%MSYS_TOOLS_MISSING%"=="1" (
-    if not exist "C:\msys64\usr\bin\pacman.exe" (
-        echo Installing MSYS2...
-        winget install -e --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
-        if errorlevel 1 (
-            echo Failed to install MSYS2
-            exit /b 1
-        )
-    )
-    
-    rem Initialize MSYS2 keyring and sync databases if needed (fresh install)
-    if not exist "C:\msys64\var\lib\pacman\sync\ucrt64.db" (
-        echo Initializing MSYS2 keyring...
-        C:\msys64\usr\bin\bash.exe -lc "pacman-key --init && pacman-key --populate msys2"
-        if errorlevel 1 (
-            echo Warning: keyring initialization had issues, continuing anyway
-        )
-        echo Syncing package databases...
-        C:\msys64\usr\bin\pacman.exe -Sy --noconfirm
-        if errorlevel 1 (
-            echo Failed to sync package databases
-            exit /b 1
-        )
-    )
-    
-    rem Install MLIR and LLVM tools via MSYS2 pacman (versions match WindowsTools.strict)
-    echo Installing MLIR and LLVM tools from MSYS2...
-    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%libgcc-16.2.0-6-any.pkg.tar.zst %REPO%libstdc++-16.2.0-6-any.pkg.tar.zst %REPO%libatomic-16.2.0-6-any.pkg.tar.zst %REPO%libgomp-16.2.0-6-any.pkg.tar.zst %REPO%libquadmath-16.2.0-6-any.pkg.tar.zst %REPO%cc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-16.2.0-6-any.pkg.tar.zst %REPO%mlir-23.1.3-1-any.pkg.tar.zst %REPO%llvm-23.1.3-1-any.pkg.tar.zst %REPO%llvm-libs-23.1.3-1-any.pkg.tar.zst %REPO%llvm-tools-23.1.3-1-any.pkg.tar.zst %REPO%lld-23.1.3-1-any.pkg.tar.zst
-    if errorlevel 1 (
-        echo Failed to install MSYS2 packages
-        exit /b 1
-    )
-    
-    rem Verify tools are now present
-    if not exist "%MLIR_OPT%" (
-        echo ERROR: mlir-opt.exe not found at %MLIR_OPT% after installation
-        exit /b 1
-    )
-    if not exist "%MLIR_TRANSLATE%" (
-        echo ERROR: mlir-translate.exe not found at %MLIR_TRANSLATE% after installation
-        exit /b 1
-    )
-    echo MSYS2 tools installed successfully
+rem Tools.cmd compares every download with its SHA-256 before anything of it is unpacked
+call "%~dp0Tools.cmd" llvm
+if errorlevel 1 exit /b 1
+rem Verify tools are now present
+if not exist "%MLIR_OPT%" (
+    echo ERROR: mlir-opt.exe not found at %MLIR_OPT% after installation
+    exit /b 1
 )
+if not exist "%MLIR_TRANSLATE%" (
+    echo ERROR: mlir-translate.exe not found at %MLIR_TRANSLATE% after installation
+    exit /b 1
+)
+echo MSYS2 tools installed successfully
 
 :tools_ready
 rem Smart App Control blocks the unsigned msys2 tools; running one reports it. Admin rights do not lift that block
@@ -146,7 +113,7 @@ goto :build
 echo Visual Studio libraries not found, compiling and linking with the msys2 ucrt64 clang instead.
 if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
-C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%compiler-rt-23.1.3-1-any.pkg.tar.zst %REPO%clang-libs-23.1.3-1-any.pkg.tar.zst %REPO%clang-23.1.3-1-any.pkg.tar.zst
+call "%~dp0Tools.cmd" clang
 if errorlevel 1 goto :gnu_install_failed
 if not errorlevel 0 goto :gnu_install_failed
 if exist "%GNU_CLANG%" goto :gnu_present

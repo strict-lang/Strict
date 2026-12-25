@@ -1,17 +1,5 @@
-has root Text
 constant Release = "LLVM-23.1.3-MacOS"
-constant micromamba = "https://micro.mamba.pm/api/micromamba/osx-"
-constant Packages = " -c conda-forge clang=23.1.3 mlir=23.1.3 llvm-tools=23.1.3"
 Link(platform Number) Text
 	MacOSTools.Link(Platform.Linux) is " -lm -lpthread"
 	MacOSTools.Link(Platform.MacOS) is " -lm -lpthread -Wl,-stack_size,0x4000000"
 	platform is Platform.MacOS then " -lm -lpthread -Wl,-stack_size,0x4000000" else " -lm -lpthread"
-Lines Texts
-	MacOSTools("/s").Lines.First is "mkdir -p /s/Tools/micromamba"
-	MacOSTools("/s").Lines.Last.EndsWith(Packages)
-	MacOSTools("/s").Lines(1).IndexOf(Platform.Architecture is "Arm64" then "osx-arm64/" else "osx-64/") > 0
-	mamba = root + "/Tools/micromamba"
-	created = mamba + "/bin/micromamba create -y -q -p " + root + "/Tools/" + Release + Packages
-	conda = Platform.Architecture is "Arm64" then "arm64" else "64"
-	download = "curl -sL " + micromamba + conda + "/latest | tar -xj -C " + mamba + " bin/micromamba"
-	("mkdir -p " + mamba, download, "MAMBA_ROOT_PREFIX=" + mamba + " " + created)

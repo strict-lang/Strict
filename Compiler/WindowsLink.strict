@@ -86,7 +86,8 @@ Ensure Text
 		return ""
 	if File(pacman).Exists is false
 		return "clang failed: msys2 is missing, so the ucrt64 clang cannot be installed"
-	ran = Process.RunTool(pacman, "-U --noconfirm --needed" + WindowsTools.ClangArguments, installSeconds)
+	placed = ToolScript(TypeSource.Root, Platform.Windows).Write
+	ran = Process.RunTool("cmd", "/c \"\"" + placed + "\" clang\"", installSeconds)
 	ran.HasSucceeded then "" else "clang failed: " + ran.Output + ran.error
 Target Text
 	WindowsLink.Target is (WindowsLink.IsGnu then GnuTarget else "")
