@@ -170,7 +170,7 @@ Other(type Text, declared Text) Text
 	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
 	isOther = isBase or isUnlisted or isUnwrapped or IsFlagged(type, declared)
 	isWrong = type is not in (TypeName.Error, "ErrorWithValue") and isOther
-	isWrong then returnTypeMismatchA + type + isReturnedFor + declared else ""
+	isWrong then returnTypeMismatchA + type + isReturnedFor + declared + Composition(types).Write(type, declared) else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	coupling.Split(Early, Scope(Finals.names, List(Text) + "Couple(Number, Number)"), Making) is ""
@@ -190,10 +190,13 @@ Declare(lines Texts, line Number) Text
 	naming.Issue(ScopedStatement(Joined.statement, Dropped, 1), Named, Lines) is ""
 	naming.Issue(Returned, Named, ("Names Unknowns", "\tvalue")) is "" and naming.Issue(Bodied, Named, Lines) is ""
 	naming.Issue(Counted, Named, ("Count Number", "\tvalue")) is ""
-	Header(lines, line).ReturnType
+	naming.Declare(("has Text", "Half = 5"), 1) is TypeName.None
+	lines(line).StartsWith("\t") then Header(lines, line).ReturnType else TypeName.None
 Header(lines Texts, line Number) HeaderTokens
 	naming.Header(Lines, 1).tokens.First is "Names"
 	naming.Header(Lines, 0).tokens.Length is 0
+	constant held = TypeInference(Composition.Partial.types, KnownTypes.NoMemberPair)
+	ReturnTypes(held).Other(TypeName.Number, "Held").EndsWith("returned for Held, write Held(placed = value)")
 	coupling.Split(Early, Scope(("Made", "Made"), ("Couple(Number, Number)", "Couple(Text, Number)")), Making) is ""
 	for Range(0, line).Reverse
 		if lines(value).StartsWith("\t") is false

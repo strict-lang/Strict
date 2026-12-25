@@ -6,7 +6,26 @@ constant Filled = KnownTypes(Limited, parameters = (Scope((TypeShape.Constrained
 constant Listed = KnownTypes(("Box", "List"), (Scope(List(Text) + "counts", List(Text) + "Counts"), KnownTypes.Lengths(0)), (KnownTypes.NoMembers, Scope(List(Text) + "First", List(Text) + "Generic")), KnownTypes.NoMemberPair)
 constant scaled = Composition(ListFits.Scaling.types)
 constant real = Composition(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict")).types)
+constant Partial = Composition(
+	KnownTypes(
+		("Held", "Kept", "Lone"),
+		(
+			Scope(("items", "placed"), ("Numbers", "Number")),
+			Scope(("logger", "count"), ("Logger", "Number")),
+			Scope(List(Text) + "items", List(Text) + "Numbers")
+		),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
+constant Holding = KnownTypes(
+	("Coder", "Grid"),
+	(Scope(("grid", "Means"), ("Grid", "Numbers")), KnownTypes.NoMembers),
+	(KnownTypes.NoMembers, Scope(List(Text) + "Means", List(Text) + "Number")),
+	(KnownTypes.NoMembers, Scope(("Means", "Means types"), ("map", "Text")))
+)
 constant texts = "Texts"
+constant Inner = ", collect the inner list in a method of its own"
 constant Advice = " each time, add lists to a mutable list instead"
 Compose(typeName Text) Scope
 	Composition(Counted).Compose("Box").TypeOf("Twice") is "Count"
@@ -29,6 +48,25 @@ Hold(members Scope) Scope
 			names = names + fields.names + methods.names
 			kinds = kinds + fields.types + methods.types
 	Scope(names, kinds)
+IsPart(argument Text, parameter Text) Boolean
+	Partial.IsPart("Numbers", "Held") and Partial.IsPart(TypeName.Number, "Held")
+	Partial.IsPart(TypeName.Boolean, "Kept")
+	Partial.IsPart("Numbers", "Lone") is false and Partial.IsPart("Lone", "Held") is false
+	Partial.IsPart("Numbers", TypeName.Text) is false and Partial.IsPart("Dictionary(Text, Number)", "Held")
+	(real.IsPart("Generics", TypeName.List) or real.IsPart("Numbers", TypeName.List)) is false
+	isListed = ListFits(types).IsList(argument) or argument.StartsWith("Dictionary(")
+	isPlain = isListed or argument is in (TypeName.Boolean, TypeName.Number)
+	isBase = Instantiation.IsBaseName(parameter) or parameter is TypeName.List
+	isPlain and isBase is false and types.MembersOf(parameter).names.Length > 1
+Write(argument Text, parameter Text) Text
+	Partial.Write("Numbers", "Held") is ", write Held(value)"
+	Partial.Write(TypeName.Number, "Kept") is ", write Kept(count = value)"
+	Partial.Write("Numbers", "Lone") + Partial.Write("Texts", "Held") is ""
+	members = types.MembersOf(parameter)
+	at = members.types.Index(argument)
+	if at < 0 or IsPart(argument, parameter) is false
+		return ""
+	", write " + parameter + "(" + (at is 0 then "" else members.names(at) + " = ") + "value)"
 IsComposite(type Text) Boolean
 	Composition(Counted).IsComposite("Count") and Composition(Listed).IsComposite("Counts") is false
 	Composition(KnownTypes.Measured).IsComposite("Length") is false
@@ -52,14 +90,16 @@ Spread(type Text, declared Text) Text
 	scaled.Spread("Numbers", "Numbers") is ", a for collects one Number" + Advice
 	scaled.Spread("Numbers", "List(Number)") is not "" and scaled.Spread("Numbers", texts) is not ""
 	scaled.Spread("Number", "Numbers") + scaled.Spread("Numbers", "List(Numbers)") is ""
+	scaled.Spread("Number", "List(Numbers)") is Inner
+	real.Spread("Character", texts) + real.Spread("", "List(Numbers)") + real.Spread("Unknown", "List(Numbers)") is ""
 	scaled.Spread("Numbers", "Generics") + scaled.Spread("Numbers", "Number") is ""
 	real.Spread(texts, texts) is not "" and real.Spread("List(Text)", texts) is not ""
 	real.Spread("Characters", texts) + real.Spread("Text", texts) is ""
 	Composition(DefaultInstance.Bags).Spread(texts, "Bags") is ""
 	fits = ListFits(types)
 	wanted = fits.Elements(declared)
-	if fits.IsList(type) is false or wanted.Length is not 1 or fits.IsList(wanted.First)
-		return ""
+	if wanted.Length is not 1 or fits.IsList(type) is false or fits.IsList(wanted.First)
+		return wanted.Length is 1 and fits.Elements(wanted.First) is (type) then Inner else ""
 	isSame = fits.Elements(type) is wanted
 	isOther = fits.IsHeld(type, wanted.First) is false and (isSame or fits.IsUnequal(type, wanted.First))
 	isSame and wanted.First is in ListFits.Plain or isOther then ", a for collects one " + wanted.First + Advice else ""
