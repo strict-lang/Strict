@@ -9,7 +9,7 @@ constant starting = ("Start(app GameApplication) Number", "\tStart(GameApplicati
 constant viewing = "App/Viewing.strict"
 constant edited = "\tlogger.Log(\"\" + (Camera3D.Above.Focal * 100).Floor)"
 constant Own = (
-	(("Maths", "2", "0") + start) + (logged + "(Vector3(1, 2, 3).X + Degrees(0).Cos))"),
+	(("Maths", "10", "0") + start) + (logged + "(Vector3(1, 2, 3).X + Degrees(0).Cos + Doubled(4).Twice))"),
 	(("Parsing", "2", "0") + start) + (logged + "Json(\"[1, 2]\").Values.Length)")
 )
 constant Far = (

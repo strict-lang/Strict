@@ -1,5 +1,19 @@
 has logger
 constant serverVariable = "STRICT_SERVER"
+constant maths = "App/Maths.strict"
+constant doubled = "/Lib/Doubled.strict"
+constant untested = ("has number", "Twice Number", "	Doubled(1).Twice is 2", "	number + number")
+constant banned = ("has number", "Twice Number", "	Doubled(1).Twice is 2", "	Banned", "Banned Number", "	number + number")
+constant rule = (
+	"Run(files Texts) Number",
+	"	mutable issues = 0",
+	"	for files",
+	"		isForeign = value.IndexOf(\"App/\") < 0 and value.IndexOf(\"Lib/\") < 0",
+	"		if isForeign or File(value).ReadText.IndexOf(\"Banned\") >= 0",
+	"			logger.Log(value + \":line 1: NotAllowedHere\")",
+	"			issues = issues + 1",
+	"	issues"
+)
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run Number
 	home = Directory.Current
@@ -8,7 +22,7 @@ Run Number
 	Process.ChangeVariable(serverVariable, "0")
 	problem = File(tool).Exists then project.Try(FarProject.Own) + project.Ask(
 		"build App/Maths.strict web", 0, "Maths.html built"
-	) else "ToolNotFound: " + tool
+	) + Release(project) else "ToolNotFound: " + tool
 	Process.ChangeVariable(serverVariable, served)
 	Directory.Change(home)
 	if problem is not ""
@@ -16,3 +30,11 @@ Run Number
 	Directory.Delete(project.folder)
 	logger.Log("CheckOutside passed: " + FarProject.Own.Length + " programs of a project without Strict beside it")
 	0
+Release(project FarProject) Text slow
+	Directory.Create(project.folder + "/Validators")
+	File(project.folder + "/Validators/OnlyOwnFiles.strict").Write(rule)
+	released = "build " + maths + " " + Platform.NameOf(Platform.Current).Lower
+	File(project.folder + doubled).Write(untested)
+	allowed = project.Ask("check " + maths, 0, "Validation issues: 0") + project.Ask(released, 0, "Compiled and linked")
+	File(project.folder + doubled).Write(banned)
+	allowed + project.Ask(released, 1, "Doubled.strict:line 1: NotAllowedHere")

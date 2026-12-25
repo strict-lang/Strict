@@ -32,5 +32,18 @@ foreach ($one in $running) {
 	if ((git -C $one.Folder status --porcelain -uall | Out-String) -ne $one.Before) { "$($one.Name): its files changed meanwhile" }
 	if ($one.Process.ExitCode -ne 0) { $failed++ }
 }
-"$failed of $(@($running).Count) repositories failed"
+$engine = Join-Path (Split-Path $strict) 'DeltaEngine'
+if ($Repositories -contains 'DeltaEngine' -and (Test-Path $engine)) {
+	foreach ($command in 'check Frameworks/WindowPlacement.strict', 'build Games/LogoApp windows') {
+		$log = "$logs/DeltaEngine.$($command.Split(' ')[0]).txt"
+		$start = @{ FilePath = $exe; ArgumentList = $command; WorkingDirectory = $engine; NoNewWindow = $true; PassThru = $true
+			RedirectStandardOutput = $log; RedirectStandardError = "$log.err" }
+		$process = Start-Process @start
+		$null = $process.Handle
+		$process.WaitForExit()
+		"DeltaEngine $($command): exit $($process.ExitCode), $(Get-Content $log -Tail 1) ($log)"
+		if ($process.ExitCode -ne 0) { $failed++ }
+	}
+}
+"$failed of $(@($running).Count) repositories and the release of a game failed"
 exit $failed
