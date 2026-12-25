@@ -56,7 +56,7 @@ IsCurrent(mlir Text) Boolean
 		return false
 	IsLinked(tools.Executable(base), inputs) and LinkManifest(base, tools).IsCurrent(tools.Executable(base), inputs)
 IsLinked(executable Text, inputs Texts) Boolean slow
-	Adding.IsLinked("./Compiler/strict.h", List(Text)) is false
+	Adding.IsLinked(NativeLibrary.AdderObject, List(Text)) is false
 	File(addedExe).Write("exe") is not Error and Adding.IsLinked(addedExe, List(Text))
 	Released.IsLinked(addedExe, List(Text))
 	Released.IsLinked("obj/output/Missing.exe", List(Text)) is false
