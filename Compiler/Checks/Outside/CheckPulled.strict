@@ -6,6 +6,7 @@ constant buildSeconds = CommandLimit.Scale(900)
 constant variables = ("STRICT_SERVER", "STRICT_STAGE", "STRICT_FULL_GATE", "STRICT_FRESH")
 constant edited = 2
 constant building = "build"
+constant changed = "/Math/Degrees.strict"
 constant built = Path(project.Executable).FileName.text + " built"
 constant kept = Path(Intermediates.Target(project.Executable, true, "")).FileName.text + " built"
 constant waiting = kept.Replace("built", "(last build")
@@ -30,7 +31,18 @@ Neighbor(folder Text) Text slow
 	project.Extend
 	outside = FarProject(Directory.Temporary + "/PulledChecks_" + Process.Id, project.Executable)
 	inside = FarProject(folder + "/Strict/obj/output/PulledChecks", project.Executable)
-	outside.Try(FarProject.Far) + inside.Try(FarProject.Far.Slice(0, 2)) + outside.Serve
+	Release(outside) + outside.Try(FarProject.Far) + inside.Try(FarProject.Far.Slice(0, 2)) + outside.Serve
+Release(outside FarProject) Text slow
+	outside.Write(FarProject.Own.First)
+	Directory.Change(outside.folder)
+	source = File(project.Root + changed)
+	before = source.ReadText
+	command = "build App/Maths.strict " + Platform.NameOf(Platform.Current).Lower
+	allowed = outside.Ask(command, 0, "Compiled and linked")
+	source.Write(before + "\n")
+	refused = outside.Ask(command, 1, "is not as in the tested commit")
+	source.Write(before)
+	allowed + refused
 Saved Texts slow
 	for variables
 		Process.Variable(value)

@@ -148,6 +148,7 @@ Pending(path Text) slow
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		known = Hashes(Inputs)
+		File(root + TestedState.CommitFile + pendingExtension).Write(TestedState.Head(root))
 		File(root + "/obj/Strict.codegen.pending").Write(Sum(Sources + Runtimes, 0, known))
 		File(root + "/obj/Strict.sources.pending").Write(Sum(Inputs, ExecutableHash, known))
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
@@ -165,7 +166,10 @@ Promote(executable Text) slow
 	Promoting.Promote(relinkedExe) is not Error
 	BinarySources.Recall(Promoting.root + objStrictCodegen, relinkedExe) is Promoting.Hashed
 	BinarySources.Recall(Promoting.root + objStrictSources, Process.Current.executable) is Promoting.Built
-	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend", objStrictVm, objStrictCheck)
+	for (
+		objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend", objStrictVm, objStrictCheck,
+		TestedState.CommitFile
+	)
 		pending = File(root + value + pendingExtension)
 		existing = File(root + value)
 		hash = pending.Exists then pending.ReadText else (existing.Exists then existing.ReadLines.First else "")

@@ -41,6 +41,10 @@ Own(used Texts, root Text) Texts
 			value
 IsRefused(root Text) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
+	strange = root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root))
+	if strange is not ""
+		logger.Log(strange)
+		return true
 	checked = TreeFiles
 	if HasFolderIssue(root, checked)
 		return true
@@ -54,12 +58,14 @@ TreeFiles Texts slow
 		FileCompiler.Normalize(file)
 UsedOwn(root Text) Texts slow
 	ReleaseFolder(Logger, user).UsedOwn(".").Length > 0
+	Own(FindUsed(root), root)
+FindUsed(root Text) Texts slow
+	"./Any.strict" is in ReleaseFolder(Logger, user).FindUsed(".")
 	log = File(VerdictLog.Of(target).Path)
 	noted = log.Exists then log.ReadLines else List(Text)
-	used = noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
+	noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
 		FileCompiler.Normalize(target)
 	)
-	Own(used, root)
 HasFolderIssue(root Text, files Texts) Boolean slow
 	ReleaseFolder(Logger, "Missing/App.strict").HasFolderIssue(".", List(Text)) is false
 	if Directory.Exists(Checked) is false

@@ -1,0 +1,49 @@
+has root Text
+has executable Text
+constant CommitFile = "/obj/Strict.commit"
+constant probe = GitFolder("obj/output/TestedGit")
+constant isReady = probe.IsMarkedPushed
+constant Probe = TestedState(probe.folder, Process.Current.executable)
+constant gitData = "/.git"
+constant shortHash = 8
+constant nativeFolder = "/native"
+constant header = "Compiler/strict.h"
+constant missing = TestedState("obj/output/Missing", "missing.exe")
+constant own = List(Text) + probe.file
+Head(folder Text) Text slow
+	TestedState.Head("obj/output/Missing") is ""
+	isReady and TestedState.Head(probe.folder).Length > shortHash
+	Directory.Exists(folder + gitData) or File(folder + gitData).Exists then Lines(folder, "rev-parse HEAD").First else ""
+Lines(folder Text, question Text) Texts slow
+	isReady and TestedState.Lines(probe.folder, "ls-files") is (".gitignore", "App.strict")
+	asked = Process.RunTool("git", "-C \"" + folder + "\" " + question)
+	asked.exitCode is 0 and asked.Output.Trim is not "" then asked.Output.Trim.Lines else List(Text) + ""
+Commit Text slow
+	missing.Commit is ""
+	BinarySources.Recall(root + CommitFile, executable)
+FindChanged(used Texts) Texts slow
+	isReady and FrontendStamp(Probe.executable).Record(probe.folder + CommitFile, Head(probe.folder)) is not Error
+	Probe.FindChanged(own).Length is 0
+	File(probe.file).Write("Run\n\t5") is not Error and Probe.FindChanged(own) is ("App.strict")
+	Probe.FindChanged(List(Text) + "Other.strict").Length is 0
+	missing.FindChanged(own).Length is 0
+	if Commit is ""
+		return List(Text)
+	mutable keys = Dictionary(Text, Boolean)
+	for used
+		keys(Key(value)) = true
+		keys(Key(Path(value).PathOnly.text + nativeFolder)) = true
+	for Lines(root, "diff --name-only " + Commit) + Lines(root, "ls-files -o --exclude-standard")
+		key = Key(root + "/" + value)
+		if value is header or key is in keys or Path(key).PathOnly.text is in keys
+			value
+Key(path Text) Text
+	missing.Key("./a.strict") is missing.Key("a.strict")
+	RealPath.Key(TypeSource.Absolute(FileCompiler.Normalize(path)))
+Refusal(used Texts) Text slow
+	missing.Refusal(List(Text)) is ""
+	changed = FindChanged(used)
+	if changed.Length is 0
+		return ""
+	tested = "the tested commit " + Commit.Substring(0, shortHash) + " of " + executable
+	"Release build refused, " + root + " is not as in " + tested + ": " + Text.Combine(changed, ", ")
