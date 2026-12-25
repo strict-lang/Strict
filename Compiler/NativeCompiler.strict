@@ -145,9 +145,10 @@ IsRefused(rest Texts) Boolean native
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
 	NativeCompiler.IsRefused((refusedApp, ".")) is false
 	NativeCompiler.IsRefused((refusedApp, ".", windows))
+	NativeCompiler.IsRefused((refusedApp, ".", "android")) and NativeCompiler.IsRefused((refusedApp, ".", ios))
 	build = Configure(Options(rest), rest(0))
 	isSelf = Path(rest(0)).FileName.text is selfBuild
-	if isSelf or build.isReleased is false and build.isCrossing is false and build.isWeb is false
+	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
 		return false
 	folder = ReleaseFolder(rest(0)).Checked
 	strict = Executable(rest(1), Process.Current.executable)
