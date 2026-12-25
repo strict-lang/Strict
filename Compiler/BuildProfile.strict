@@ -152,8 +152,8 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
-	parts = tools.platform is Platform.Windows and ServerFamily.Threads >= 4 then Toolchain.Parts else 1
-	lowered = tools.Lower(base, "", parts)
+	isSplit = tools.platform is Platform.Windows or LinuxBuild(tools).IsSplit
+	lowered = tools.Lower(base, "", isSplit and ServerFamily.Threads >= 4 then Toolchain.Parts else 1)
 	Phases.Report("Host lowering and translation", started)
 	lowered
 ChunkCount(paths Texts, limit Number, isSubfolder Boolean) Number

@@ -23,6 +23,7 @@ constant noImports = " -Wl,/mllvm:-import-instr-limit=0"
 constant Edited = " -Wl,/mllvm:-import-instr-limit=25"
 constant OnWindows = Toolchain(Platform.Windows, "C:/s")
 constant OnLinux = Toolchain(Platform.Linux, "/s")
+constant unpacking = " | XZ_OPT=-T0 tar -xJ --occurrence -C "
 constant tools = "/Tools"
 constant llExtension = ".ll"
 constant nativeText = "native"
@@ -108,7 +109,7 @@ InstallLines(missing Texts) Texts
 LinuxLines Texts
 	OnLinux.LinuxLines.First is "mkdir -p /s/Tools"
 	OnLinux.LinuxLines.Length is 2
-	OnLinux.LinuxLines.Last.StartsWith("curl -sL " + linuxDownload + linuxRelease + ".tar.xz | XZ_OPT=-T0 tar -xJ --occurrence -C ")
+	OnLinux.LinuxLines.Last.StartsWith("curl -sL " + linuxDownload + linuxRelease + ".tar.xz" + unpacking)
 	OnLinux.LinuxLines.Last.EndsWith(" " + linuxRelease + "/bin/amdgpu-arch " + linuxRelease + "/lib/clang/23/include")
 	OnLinux.LinuxLines.Last.IndexOf("/Tools " + linuxRelease + "/bin/clang " + linuxRelease + "/bin/clang-23 ") > 0
 	constant Tools = (clang, "clang-23", "mlir-opt", "mlir-translate", "opt", "llc")
@@ -116,7 +117,7 @@ LinuxLines Texts
 	bin = " " + linuxRelease + binText
 	members = bin + Text.Combine(Tools + Offload, bin) + " " + linuxRelease + "/lib/clang/23/include"
 	download = linuxDownload + linuxRelease + ".tar.xz"
-	("mkdir -p " + root + tools, "curl -sL " + download + (" | XZ_OPT=-T0 tar -xJ --occurrence -C " + root + tools + members))
+	("mkdir -p " + root + tools, "curl -sL " + download + (unpacking + root + tools + members))
 Launch(script Text) Text
 	OnWindows.Launch("C:/s/Tools/Install.cmd") is "/c start \"Strict tools\" cmd /k \"C:\\s\\Tools\\Install.cmd\""
 	OnLinux.Launch("/s/Tools/install.sh") is "-c \"nohup sh /s/Tools/install.sh > /s/Tools/install.log 2>&1 &\""
@@ -157,17 +158,20 @@ Build(base Text, executable Text, reused = "") Text
 	linking = inputs + files + resource + oText + Quote(executable) + flags + system + LinuxBuild.SysrootFlags(platform)
 	MacOSBuild(value).Finish(executable, linking)
 Inputs(base Text) Text
-	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
-	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false
+	Toolchain(Platform.MacOS, "/s").Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
+	File("obj/output/Whole.ll").Write("") is not Error
+	OnLinux.Inputs("obj/output/Whole") is "\"obj/output/Whole.ll\""
+	OnLinux.Inputs("obj/output/missing") is LinuxBuild(OnLinux).Link("obj/output/missing")
+	if platform is Platform.MacOS or File(base + llExtension).Exists
 		return Quote(base + llExtension) + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
 		return "clang failed: the parts of " + base
-	parts = PartObjects(base)
+	if platform is Platform.Linux
+		return LinuxBuild(value).Link(base)
 	prefix = WindowsLink.CachePrefix(isWeb) + WindowsLink.LtoBase(base) + ".lto"
-	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
-	cache = " -Xlinker " + Quote(prefix) + policy
+	cache = " -Xlinker " + Quote(prefix) + WindowsLink.Policy(isWeb) + LtoCachePolicy
 	thin = WindowsLink.Thin(isWeb).Replace(nativeText, cpu) + Importing(base) + cache
-	parts + (IsThin then thin else WindowsLink.Direct(isWeb)) + " -Wno-unused-command-line-argument"
+	PartObjects(base) + (IsThin then thin else WindowsLink.Direct(isWeb)) + " -Wno-unused-command-line-argument"
 Importing(base Text) Text
 	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else noImports)
 	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
