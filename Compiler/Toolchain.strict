@@ -164,12 +164,14 @@ Inputs(base Text) Text
 	File("obj/output/Whole.ll").Write("") is not Error
 	OnLinux.Inputs("obj/output/Whole") is "\"obj/output/Whole.ll\""
 	OnLinux.Inputs("obj/output/Unlinked") is LinuxBuild(OnLinux).Link("obj/output/Unlinked")
-	if platform is Platform.MacOS or File(base + llExtension).Exists
+	if platform is Platform.MacOS and MacOSBuild(value).IsSplit is false or File(base + llExtension).Exists
 		return Quote(base + llExtension) + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
 		return "clang failed: the parts of " + base
 	if platform is Platform.Linux
 		return LinuxBuild(value).Link(base)
+	if platform is Platform.MacOS
+		return MacOSBuild(value).Link(base)
 	prefix = WindowsLink.CachePrefix(isWeb) + WindowsLink.LtoBase(base) + ".lto"
 	cache = " -Xlinker " + Quote(prefix) + WindowsLink.Policy(isWeb) + LtoCachePolicy
 	thin = WindowsLink.Thin(isWeb).Replace(nativeText, cpu) + Importing(base) + cache
@@ -196,6 +198,8 @@ Bitcode(part Text) Text
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
 	OnWindows.Bitcode("p-" + (Parts - 1)).EndsWith(" -O0") and OnWindows.Bitcode("p").EndsWith(Optimization)
 	Toolchain(OnWindows, isReleased = true).Bitcode("p-" + (Parts - 1)).EndsWith(Optimization)
+	if platform is Platform.MacOS and isWeb is false
+		return MacOSBuild(value).Prepare(part)
 	isPlaces = IsThin is false and part.EndsWith("-" + (Parts - 1))
 	native = MacOSBuild(value).Bitcode(isPlaces, Optimized, Optimization)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
@@ -213,9 +217,11 @@ PartsCompiled(base Text) Boolean
 		part = parted + "-" + value
 		if File(part).Exists and File(part + ".o").Exists is false
 			compiling.Add(Bitcode(part))
-	for ToolRunner(Locate(clang)).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)", ToolRunner.PartBytes)
+	tool = platform is Platform.MacOS and isWeb is false then "opt" else clang
+	label = "Host " + tool + " (" + compiling.Length + " jobs)"
+	for ToolRunner(Locate(tool)).ExecuteAll(compiling, label, ToolRunner.PartBytes)
 		if value.HasFailed
-			Logger.Log("clang failed (exit " + value.exitCode + closeColon + value.Output + value.error)
+			Logger.Log(tool + " failed (exit " + value.exitCode + closeColon + value.Output + value.error)
 			return false
 	built = File(Executable(base))
 	PartCache(root, isFull).HasPublished(parted, value, built.Exists then built.Modified else 0)

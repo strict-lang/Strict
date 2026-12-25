@@ -1472,11 +1472,22 @@
     %bytes = arith.uitofp %resident : i64 to f64
     return %bytes : f64
   }
+  llvm.mlir.global internal constant @strict_num_processors_var("NUMBER_OF_PROCESSORS\00") : !llvm.array<21 x i8>
+  llvm.mlir.global internal constant @strict_int_format("%d\00") : !llvm.array<3 x i8>
   func.func private @strict_pool_planned() -> i64 {
     %online = arith.constant 58 : i32
     %processors = llvm.call @sysconf(%online) : (i32) -> i64
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
+    // tool and link waves read NUMBER_OF_PROCESSORS like on Windows and Linux, a value from outside stays
+    %keep = arith.constant 0 : i32
+    %room = arith.constant 32 : i64
+    %number = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
+    %count = arith.trunci %processors : i64 to i32
+    %format = llvm.mlir.addressof @strict_int_format : !llvm.ptr
+    %printed = llvm.call @strict_print_integer(%number, %room, %format, %count) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %name = llvm.mlir.addressof @strict_num_processors_var : !llvm.ptr
+    %exported = llvm.call @setenv(%name, %number, %keep) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     // a quarter of the logical processors was fastest for memory bound GPT-2 decoding (13900KF), compute bound loops could use all
     %four = arith.constant 4 : i64
     %two = arith.constant 2 : i64

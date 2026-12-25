@@ -139,7 +139,7 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
-	isSplit = tools.platform is Platform.Windows or LinuxBuild(tools).IsSplit
+	isSplit = tools.platform is Platform.Windows or LinuxBuild(tools).IsSplit or MacOSBuild(tools).IsSplit
 	lowered = tools.Lower(base, "", isSplit and ServerFamily.Threads >= 4 then Toolchain.Parts else 1)
 	Phases.Report("Host lowering and translation", started)
 	lowered

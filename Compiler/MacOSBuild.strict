@@ -8,6 +8,15 @@ constant binaryExtension = ".bin"
 constant builtPrefix = "Built "
 constant overrideFlag = " -Wno-override-module"
 constant unoptimized = " -O0"
+constant onArm64 = MacOSBuild(Toolchain(Platform.MacOS, ".", target = Arm64Target))
+constant testExtension = ".test"
+constant linker = "ld"
+constant partTools = "obj/output/Mac/Tools/" + MacOSTools.Release + "/bin/"
+constant thinLink = " -flto=thin -Wl,-mllvm,-O3 -Wl,-prune_interval_lto,0 -Wl,-prune_after_lto,604800"
+constant x64Part = " -mtriple=x86_64-apple-macosx" + MinVersion + " -mcpu=penryn"
+constant arm64Part = " -mtriple=arm64-apple-macosx" + MinVersion + " -mcpu=apple-m1"
+constant preparing = " \"-passes=thinlto-pre-link<O3>\" -thinlto-bc "
+constant importing = " -Wl,-mllvm,-import-instr-limit="
 Other Text
 	MacOSBuild.Other is in (Platform.X64, Platform.Arm64)
 	Platform.Architecture is Platform.Arm64 then Platform.X64 else Platform.Arm64
@@ -32,6 +41,26 @@ Bitcode(isPlaces Boolean, optimized Text, optimization Text) Text
 	chosen = winDefault then WindowsLink.Target else tools.target
 	placed = isPlaces then optimized.Replace(optimization, unoptimized) else optimized
 	Flag(macTarget, isPlaces then unoptimized else optimization, chosen + placed.Replace("native", tools.cpu))
+IsSplit Boolean
+	MacOSBuild(Toolchain(Platform.MacOS, "/s")).IsSplit is false and MacOSBuild(Toolchain.OnLinux).IsSplit is false
+	Directory.Create(partTools) is not Error and File(partTools + linker).Write("own") is not Error
+	MacOSBuild(Toolchain(Platform.MacOS, "obj/output/Mac")).IsSplit
+	tools.platform is Platform.MacOS and tools.isWeb is false and tools.Locate(linker) is not ""
+Prepare(part Text) Text
+	onArm64.Prepare("p").StartsWith(arm64Part + preparing + "\"p\"")
+	Missing.Prepare("p").EndsWith(" -o \"p.o\"")
+	MacOSBuild(Toolchain(Platform.MacOS, ".", target = X64Target)).Prepare("p").StartsWith(x64Part)
+	isArm64 = HostTarget(tools.platform, tools.isWeb, tools.target) is Arm64Target
+	(isArm64 then arm64Part else x64Part) + preparing + tools.Quote(part) + " -o " + tools.Quote(part + ".o")
+Link(base Text) Text
+	Missing.Link("a/obj/Sum").StartsWith(thinLink + " -Xlinker -cache_path_lto -Xlinker \"a/obj/Sum.lto\"")
+	Missing.Link("a/obj/Sum").IndexOf(importing) is -1
+	Missing.Link("a/obj/Strict.stage8").EndsWith("\"a/obj/Strict.lto\"" + importing + "25")
+	Missing.Link("a/obj/Tests.test").EndsWith(importing + "0")
+	kept = WindowsLink.LtoBase(base)
+	cache = " -Xlinker -cache_path_lto -Xlinker " + tools.Quote(kept + ".lto")
+	limited = kept.EndsWith("/Strict") then importing + "25" else ""
+	tools.PartObjects(base) + thinLink + cache + (base.EndsWith(testExtension) then importing + "0" else limited)
 Finish(executable Text, linking Text) Text
 	Directory.Create(Path(executable).PathOnly.text)
 	linked = LldLink(tools).Run(linking)
@@ -47,7 +76,7 @@ IsUniversal(base Text, toolchain Toolchain, isBlocked Boolean) Boolean
 	MacOSBuild.IsUniversal("Math/obj/Tests.test", Toolchain(Platform.MacOS, "."), false) is false
 	MacOSBuild.IsUniversal("Compiler/obj/Strict", Toolchain(Platform.MacOS, "."), false) is false
 	MacOSBuild.IsUniversal("Examples/obj/Sum", Toolchain(Platform.MacOS, "."), false)
-	isApp = base.EndsWith(".test") is false and RuntimeFiles.IsSelf(base) is false
+	isApp = base.EndsWith(testExtension) is false and RuntimeFiles.IsSelf(base) is false
 	toolchain.platform is Platform.MacOS and toolchain.isWeb is false and isBlocked is false and isApp
 Lipo(x64 Text, arm64 Text, output Text) Text
 	MacOSBuild.Lipo("a.x64", "a.arm64", "a") is "-create \"a.x64\" \"a.arm64\" -output \"a\""
