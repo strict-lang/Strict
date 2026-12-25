@@ -62,6 +62,7 @@ Fold(node Node) Node
 	Limits.Fold(Node(NodeKind.Binary, "/", (Limit, Node(NodeKind.Number, "0")))).Kind is NodeKind.Binary
 	Limits.Fold(Node("Binary", "*", (Node("Number", "0"), Node("Number", "-1")))).Kind is "Binary"
 	Limits.Fold(Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "x"), Two))).Kind is NodeKind.Binary
+	Limits.Fold(Parser(Tokenizer("1e308 * 1e308").Tokens).Parse).Kind is NodeKind.Binary
 	negated = Negate(Constant(node))
 	if negated.Kind is not NodeKind.Binary or negated.text is not in ("+", "-", "*", "/", "%")
 		return negated
@@ -70,7 +71,9 @@ Fold(node Node) Node
 	if left.Kind is not NodeKind.Number or right.Kind is not NodeKind.Number or right.text is in ("0", "-0")
 		return Append(negated, left, right)
 	folded = Calculate(negated.text, left.text to Number, right.text to Number)
-	folded is 0 and 1 / folded < 0 then Append(negated, left, right) else Node(NodeKind.Number, folded to Text)
+	text = folded to Text
+	isWritten = (folded is not 0 or 1 / folded > 0) and Tokenizer.IsDigit(text(text.Length - 1))
+	isWritten then Node(NodeKind.Number, text) else Append(negated, left, right)
 Append(binary Node, list Node, element Node) Node
 	Limits.Fold(Parser(Tokenizer("List(Number) + 0 + 2").Tokens).Parse) to Text is "(0, 2)"
 	Limits.Append(Plus, Parser(Tokenizer("List(Text)").Tokens).Parse, Two).Kind is NodeKind.Binary
