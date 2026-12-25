@@ -14,20 +14,21 @@ constant Building = Invocation(Constructing, List(VmValue) + VmValue.OfText("ab+
 constant Built = HostedRegex(Building).Result
 constant Stepped = HostedRegex(Building).Step(MatchStep.NotNewLine)
 constant machining = Invocation(Matching, entry = InstructionEntry(Matching.entry, texts = ("Strict/Regex/Regex", "Machine")))
+constant WordMatch = Invocation(Matching.entry, List(VmValue) + VmValue.OfText("ann left"), VmValue.OfText("\\bann\\b"))
 Create(pattern Text) VmValue
 	Built.kind is "Strict/Regex/Regex" and Built.Member(0).text is "ab+c" and Built.Member(2).text is "ab"
 	Built.Member(1).items.Length is Regex("ab+c").steps.Length
 	HostedRegex(Invocation(Matching.entry, List(VmValue) + VmValue.OfText("xabbc"), Built)).Result.IsTrue
-	HostedRegex(Building).Create("(").kind is "Strict/Error"
-	HostedRegex(Building).Create("(\\w+)=").Member(3).number is Regex("(\\w+)=").firstStep
+	HostedRegex(Building).Create("(").kind is "Strict/Error" and HostedRegex(Building).Create("\\q").kind is "Strict/Error"
+	HostedRegex(Building).Create("(\\w+)=").Member(4).number is Regex("(\\w+)=").firstStep
 	regex = Regex(pattern)
 	if regex is Error
 		return VmValue.OfError("InvalidPattern")
 	mutable steps = List(Mutable(VmValue))
 	for regex.steps
 		steps.Add(Step(value))
-	found = VmValue.OfNumber(regex.firstStep)
-	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix), found))
+	tail = (VmValue.OfText(regex.anchor), VmValue.OfNumber(regex.firstStep), VmValue.OfNumber(regex.afterPrefix))
+	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix)) + tail)
 Step(step MatchStep) VmValue
 	Stepped.kind is "Strict/Regex/MatchStep" and Stepped.Member(0).number is MatchStep.Consume
 	Stepped.Member(1).items.Length is 2 and Stepped.Member(1).items.First.number is 10 and Stepped.Member(2).IsTrue
@@ -45,6 +46,7 @@ Result VmValue
 	HostedRegex(Matching).Result.IsTrue and HostedRegex(Searching).Result.text is "-7"
 	HostedRegex(finding).Result.items.Last.text is "-22" and HostedRegex(Replacing).Result.text is "a#b#"
 	HostedRegex(Grouping).Result.items.Last.text is "b" and HostedRegex(Splitting).Result.items.Last.text is "b"
+	HostedRegex(WordMatch).Result.IsTrue
 	text = call.Arguments.First.text
 	if call.MethodName is Implicit.From
 		return Create(text)

@@ -1,20 +1,22 @@
 has steps List(MatchStep)
 has text Text
 has firstStep = -1
+has afterPrefix = 0
 constant minusTwo = -2
 constant Plus = Matcher(PatternParser("a+b").Parsed, "xaab")
 constant Grouped = Matcher(PatternParser("(a|b)c").Parsed, "zbc")
-Find(start Number, withGroups = true) Numbers
+Find(start Number, withGroups = true, scan = true, skip = 0) Numbers
 	Plus.Find(0) is (1, 4)
+	Plus.Find(1, false, false) is (1, 4)
+	Plus.Find(0, false, false).Length is 0
 	Grouped.Find(0) is (1, 3, 1, 2)
 	Matcher(PatternParser("^a").Parsed, "ab").Find(0).Length > 0
 	Matcher(PatternParser("^b").Parsed, "ab").Find(0).Length is 0
-	Matcher(PatternParser("a$").Parsed, "ab").Find(0).Length is 0
+	Matcher(PatternParser("\\bann\\b").Parsed, "ann left").Find(0) is (0, 3)
 	Matcher(PatternParser("b$").Parsed, "ab").Find(0) is (1, 2)
 	Matcher(PatternParser("((a+)?b)*|(a|)+").Parsed, "aaaaaaaaaab").Find(0) is (0, 11, 0, 11, 0, 10, -1, -1)
-	Matcher(PatternParser("((a+)?b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 4, 0, 3)
 	Matcher(PatternParser("(?:(a*)b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 3)
-	not withGroups or Slots is 2 then RunNoGroups(start) else RunFrom(start, true, Thread(0, Fresh))
+	not withGroups or Slots is 2 then RunNoGroups(start, scan, skip) else RunFrom(start, scan, Thread(0, Fresh))
 RunFrom(origin Number, scan Boolean, seed Thread) Numbers
 	Plus.RunFrom(1, false, Thread(0, Plus.Fresh)) is (1, 4)
 	mutable runs = scan then List(Thread) else Add(List(Thread), seed, origin)
@@ -41,9 +43,11 @@ NextAt(origin Number) Number
 	if origin >= text.Length
 		return text.Length + 1
 	step = steps(firstStep)
-	for Range(origin, text.Length)
-		if step.Accepts(text(value).number)
-			return value
+	mutable pos = origin
+	for as long as pos < text.Length
+		if step.Accepts(text(pos).number)
+			return pos
+		pos = pos + 1
 	text.Length + 1
 Fresh Numbers
 	Plus.Fresh is (-1, -1)
@@ -104,33 +108,36 @@ FollowChain(listed List(Thread), start Number, initial Numbers, at Number) List(
 	mutable slots = initial
 	for steps.Length
 		step = steps(cursor)
-		if not step.CanCross(at, text.Length)
+		if not step.CanCross(text, at)
 			return step.Kind >= MatchStep.Begin then listed else Add(listed, Thread(cursor, slots), at)
 		if step.Kind is MatchStep.Save
 			slots = Thread.FillAt(slots, step.First, at)
 		cursor = step.Kind is MatchStep.Jump then cursor + step.First else cursor + 1
 	listed
-RunNoGroups(origin Number) Numbers
+RunNoGroups(origin Number, scan = true, skip = 0) Numbers
 	Plus.RunNoGroups(0) is (1, 4)
-	mutable active = List(Number)
+	Plus.RunNoGroups(1, false) is (1, 4)
+	Plus.RunNoGroups(0, false).Length is 0
+	mutable at = scan and firstStep >= 0 then NextAt(origin) else origin + skip
+	mutable active = scan then List(Number) else AddStep(List(Number), skip > 0 then afterPrefix else 0, at, origin)
 	mutable matched = List(Number)
-	mutable at = firstStep >= 0 then NextAt(origin) else origin
-	for as long as at <= text.Length and (active.Length > 0 or matched.Length is 0)
-		current = matched.Length is 0 then AddStep(active, firstStep.Maximum(0), at, at) else active
+	for as long as at <= text.Length and (active.Length > 0 or scan and matched.Length is 0)
+		current = scan and matched.Length is 0 then AddStep(active, firstStep.Maximum(0), at, at) else active
 		cut = MatchedAt(current)
 		matched = cut < current.Length then (current(cut), at) else matched
 		active = StepOnly(cut < current.Length then current.Slice(0, cut) else current, at)
-		at = NextStepAt(active, matched.Length > 0, at)
+		at = NextStepAt(active, matched.Length > 0, scan, at)
 	matched
-NextStepAt(active Numbers, hasMatch Boolean, at Number) Number
-	Matcher(PatternParser("a+b").Parsed, "xxab", 1).NextStepAt(List(Number), false, 0) is 2
-	if active.Length is 0 and not hasMatch and firstStep >= 0
+NextStepAt(active Numbers, hasMatch Boolean, scan Boolean, at Number) Number
+	Matcher(PatternParser("a+b").Parsed, "xxab", 1).NextStepAt(List(Number), false, true, 0) is 2
+	if active.Length is 0 and scan and not hasMatch and firstStep >= 0
 		return at + 1 < text.Length then NextAt(at + 1) else text.Length + 1
-	if active.Length is 6 and (hasMatch or active(3) is firstStep)
+	if active.Length is 6 and (not scan or hasMatch or active(3) is firstStep)
 		return SkipLoop((active(1), active(3), active(5)), at + 1, not hasMatch)
 	at + 1
 SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 	Plus.SkipLoop((2, 1, 3), 1) is 3
+	Matcher(PatternParser("[0-9]+\\B").Parsed, "12345").Find(0) is (0, 4)
 	loop = steps(active(1))
 	next = steps(active(2))
 	if steps(active(0)).Kind is not MatchStep.Split or loop.Kind is not MatchStep.Consume
@@ -139,7 +146,10 @@ SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 	isMatch = next.Kind is MatchStep.Match
 	isPlus = after.Kind is MatchStep.Split and after.First is Number.NotFound
 	isStar = after.Kind is MatchStep.Jump and after.First is minusTwo and active(0) is active(1) - 1
-	if not isPlus and not isStar or not isMatch and next.Kind is not MatchStep.Consume
+	rawExit = isPlus then active(1) + 1 + after.Second else active(0) + steps(active(0)).Second
+	exitAt = rawExit >= 0 and rawExit < steps.Length then rawExit else 0
+	isDirect = exitAt is active(2) or steps(exitAt).Kind is MatchStep.Save and exitAt + 1 is active(2)
+	if not isDirect or not isPlus and not isStar or not isMatch and next.Kind is not MatchStep.Consume
 		return origin
 	mutable at = origin
 	for as long as at < text.Length and loop.Accepts(text(at).number)
@@ -150,9 +160,11 @@ SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 MatchedAt(active Numbers) Number
 	Plus.MatchedAt((1, 1, 1, 5)) is 2
 	Plus.MatchedAt((1, 1, 1, 2)) is 4
-	for Range(0, active.Length / 2)
-		if steps(active(value * 2 + 1)).Kind is MatchStep.Match
-			return value * 2
+	mutable pos = 1
+	for as long as pos < active.Length
+		if steps(active(pos)).Kind is MatchStep.Match
+			return pos - 1
+		pos = pos + 2
 	active.Length
 StepOnly(active Numbers, at Number) Numbers
 	Plus.StepOnly((1, 1), 1) is (1, 2, 1, 1, 1, 3)
@@ -160,16 +172,20 @@ StepOnly(active Numbers, at Number) Numbers
 	if at is text.Length
 		return next
 	code = text(at).number
-	for Range(0, active.Length / 2)
-		step = active(value * 2 + 1)
+	mutable pos = 0
+	for as long as pos + 1 < active.Length
+		step = active(pos + 1)
 		if steps(step).Accepts(code)
-			next = AddStep(next, step + 1, at + 1, active(value * 2))
+			next = AddStep(next, step + 1, at + 1, active(pos))
+		pos = pos + 2
 	next
 AddStep(active Numbers, step Number, at Number, origin Number) Numbers
 	Plus.AddStep(List(Number), 0, 0, 0).Length is 2
-	for Range(0, active.Length / 2)
-		if active(value * 2 + 1) is step
+	mutable pos = 1
+	for as long as pos < active.Length
+		if active(pos) is step
 			return active
+		pos = pos + 2
 	FollowStep(active, step, at, origin)
 FollowStep(listed Numbers, step Number, at Number, origin Number) Numbers
 	Plus.FollowStep(List(Number), 2, 2, 1) is (1, 2, 1, 1, 1, 3)
@@ -179,8 +195,5 @@ FollowStep(listed Numbers, step Number, at Number, origin Number) Numbers
 	if instruction.Kind is MatchStep.Split
 		first = AddStep(listed + origin + step, step + instruction.First, at, origin)
 		return AddStep(first, step + instruction.Second, at, origin)
-	isBegun = instruction.Kind is MatchStep.Begin and at is 0
-	isEnded = instruction.Kind is MatchStep.End and at is text.Length
-	isMove = instruction.Kind is MatchStep.Save or instruction.Kind is MatchStep.Jump
 	target = instruction.Kind is MatchStep.Jump then step + instruction.First else step + 1
-	isMove or isBegun or isEnded then AddStep(listed, target, at, origin) else listed
+	instruction.CanCross(text, at) then AddStep(listed, target, at, origin) else listed

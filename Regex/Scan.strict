@@ -49,15 +49,12 @@ Join(pairs Numbers, step Number, origin Number, at Number) Numbers
 Trace(pairs Numbers, step Number, origin Number, at Number) Numbers
 	Plus.Trace((1, 2), 2, 1, 2) is (1, 2, 1, 1, 1, 3)
 	Scan(PatternParser("^a").Parsed, "ba").Trace((1, 1), 1, 1, 1) is (1, 1)
+	Scan(PatternParser("\\bann\\b").Parsed, "bann ann").Start(0) is 5
 	kind = steps(step)
 	if kind.Kind is MatchStep.Split
 		return Join(Join(pairs, step + kind.First, origin, at), step + kind.Second, origin, at)
-	if kind.Kind is MatchStep.Save
-		return Join(pairs, step + 1, origin, at)
-	isBegun = kind.Kind is MatchStep.Begin and at is 0
-	isEnded = kind.Kind is MatchStep.End and at is text.Length
 	target = kind.Kind is MatchStep.Jump then step + kind.First else step + 1
-	kind.Kind is MatchStep.Jump or isBegun or isEnded then Join(pairs, target, origin, at) else pairs
+	kind.CanCross(text, at) then Join(pairs, target, origin, at) else pairs
 Has(pairs Numbers, step Number) Boolean
 	Plus.Has((2, 1), 1) and Plus.Has((2, 1), 2) is false
 	Plus.Has((2, 1, 4, 3), 3)

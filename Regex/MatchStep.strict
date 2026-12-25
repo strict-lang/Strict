@@ -10,7 +10,9 @@ constant Save = 3
 constant Match = 4
 constant Begin = 5
 constant End = 6
+constant Boundary = 7
 constant Letters = MatchStep(Consume, (97, 99))
+constant Word = MatchStep(Consume, (48, 57, 65, 90, 95, 95, 97, 122))
 constant NotNewLine = MatchStep(Consume, (10, 10), true)
 Accepts(code Number) Boolean
 	Letters.Accepts(98)
@@ -20,17 +22,37 @@ Accepts(code Number) Boolean
 	NotNewLine.Accepts(10) is false
 	MatchStep(Consume, (97, 97, 100, 102)).Accepts(101)
 	MatchStep(Consume, (97, 97, 100, 102)).Accepts(98) is false
+	MatchStep(Split).Accepts(97) is false
+	if Kind is not Consume
+		return false
 	if ranges.Length is 2
 		inside = code >= ranges(0) and code <= ranges(1)
 		return isNegated then not inside else inside
-	for Range(0, ranges.Length / 2)
-		if code >= ranges(value * 2) and code <= ranges(value * 2 + 1)
-			return isNegated is false
+	AcceptsRanges(code)
+AcceptsRanges(code Number) Boolean
+	MatchStep(Consume, (56, 56, 57, 57)).AcceptsRanges(57)
+	MatchStep(Consume, (56, 56, 57, 57)).AcceptsRanges(55) is false
+	mutable at = 0
+	for as long as at + 1 < ranges.Length
+		if code >= ranges(at) and code <= ranges(at + 1)
+			return not isNegated
+		at = at + 2
 	isNegated
-CanCross(at Number, length Number) Boolean
-	MatchStep(Jump).CanCross(0, 1) and MatchStep(Begin).CanCross(0, 1)
-	MatchStep(Begin).CanCross(1, 1) is false and MatchStep(End).CanCross(1, 1)
-	Kind is Jump or Kind is Save or Kind is Begin and at is 0 or Kind is End and at is length
+CanCross(text Text, at Number) Boolean
+	MatchStep(Jump).CanCross("a", 0) and MatchStep(Begin).CanCross("a", 0)
+	MatchStep(Begin).CanCross("a", 1) is false and MatchStep(End).CanCross("a", 1)
+	MatchStep(Boundary).CanCross("ann left", 0) and MatchStep(Boundary).CanCross("ann left", 3)
+	MatchStep(Boundary).CanCross("ann left", 1) is false and MatchStep(Boundary, isNegated = true).CanCross("ann", 1)
+	if Kind is Jump or Kind is Save or Kind is Begin and at is 0 or Kind is End and at is text.Length
+		return true
+	if Kind is not Boundary
+		return false
+	isBoundary = IsWord(text, at - 1) is not IsWord(text, at)
+	isNegated then not isBoundary else isBoundary
+IsWord(text Text, at Number) Boolean
+	MatchStep.IsWord("a_9", 0) and MatchStep.IsWord("a_9", 1) and MatchStep.IsWord("a_9", 2)
+	MatchStep.IsWord("a ", 1) is false and MatchStep.IsWord("a", -1) is false and MatchStep.IsWord("a", 1) is false
+	at >= 0 and at < text.Length and Word.Accepts(text(at).number)
 Literal(code Number) MatchStep
 	MatchStep.Literal(97).Accepts(97)
 	MatchStep.Literal(97).Accepts(98) is false
@@ -51,16 +73,27 @@ Anchor(parsed List(MatchStep)) Text
 	MatchStep.Anchor(PatternParser("(xy)*ab(zw)*").Parsed) is "ab"
 	MatchStep.Anchor(PatternParser("^ab$").Parsed) is "ab"
 	MatchStep.Anchor(PatternParser("^ab|cd$").Parsed) is ""
+	TailAnchor(parsed, 0)
+TailAnchor(parsed List(MatchStep), skip Number) Text
+	MatchStep.TailAnchor(PatternParser("svc-(0|1).*ms=[89]").Parsed, 4) is "ms="
+	MatchStep.TailAnchor(PatternParser("strict_\\w+").Parsed, 7) is ""
+	MatchStep.TailAnchor(PatternParser("ab[0-9]").Parsed, 2) is ""
 	mutable best = ""
 	mutable current = ""
+	mutable skipped = 0
 	mutable position = 0
 	for as long as position < parsed.Length
-		step = parsed(position)
-		kept = step.Kind is Save then current else ""
-		current = step.IsLiteral then current + Character(step.ranges.First) to Text else kept
+		current = NextLiteral(parsed(position), current, skipped >= skip)
+		skipped = parsed(position).IsLiteral then skipped + 1 else (parsed(position).Kind is Save then skipped else skip)
 		best = current.Length > best.Length then current else best
 		position = Skip(parsed, position)
 	best
+NextLiteral(step MatchStep, current Text, isAfterPrefix Boolean) Text
+	MatchStep.NextLiteral(MatchStep.Literal(97), "x", true) is "xa"
+	MatchStep.NextLiteral(MatchStep.Literal(97), "x", false) is ""
+	if step.IsLiteral and isAfterPrefix
+		return current + Character(step.ranges.First) to Text
+	step.Kind is Save then current else ""
 Skip(parsed List(MatchStep), at Number) Number
 	MatchStep.Skip(PatternParser("a|b").Parsed, 1) is 5
 	MatchStep.Skip(PatternParser("a*").Parsed, 1) is 4
