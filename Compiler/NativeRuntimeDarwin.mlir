@@ -216,6 +216,18 @@
     %result = arith.cmpi sge, %length, %none : i64
     return %result : i1
   }
+  func.func private @strict_is_separator(%byte: i8) -> i1 {
+    %slash = arith.constant 47 : i8
+    %result = arith.cmpi eq, %byte, %slash : i8
+    return %result : i1
+  }
+  // removes a file, an empty folder or a link, not what it leads to
+  func.func private @strict_entry_removed(%name: !llvm.ptr) -> i1 {
+    %success = arith.constant 0 : i32
+    %removed = llvm.call @remove(%name) : (!llvm.ptr) -> i32
+    %result = arith.cmpi eq, %removed, %success : i32
+    return %result : i1
+  }
   func.func private @strict_directory_create(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %mode = arith.constant 511 : i32
@@ -427,11 +439,9 @@
   llvm.mlir.global internal constant @strict_shell("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00/bin/sh\00") : !llvm.array<24 x i8>
   llvm.mlir.global internal constant @strict_shell_name("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00sh\00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_shell_command("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00-c\00") : !llvm.array<19 x i8>
-  llvm.mlir.global internal constant @strict_exec_quote("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00exec \22\00") : !llvm.array<23 x i8>
   llvm.mlir.global internal constant @strict_launch_quiet("\1B\00\00\00\00\00\00\00\1B\00\00\00\00\00\00\00 </dev/null >/dev/null 2>&1\00") : !llvm.array<44 x i8>
-  llvm.mlir.global internal constant @strict_quote_space("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00\22 \00") : !llvm.array<19 x i8>
-  llvm.mlir.global internal constant @strict_output_redirect("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 > \22\00") : !llvm.array<21 x i8>
-  llvm.mlir.global internal constant @strict_error_redirect("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00\22 2> \22\00") : !llvm.array<23 x i8>
+  llvm.mlir.global internal constant @strict_output_redirect("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00 > \00") : !llvm.array<20 x i8>
+  llvm.mlir.global internal constant @strict_error_redirect("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 2> \00") : !llvm.array<21 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
   llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
@@ -1108,16 +1118,14 @@
     %signals = arith.constant 127 : i32
     %none = arith.constant 0 : i32
     %signaled = arith.constant 128 : i32
-    %execQuoteLengths = llvm.mlir.addressof @strict_exec_quote : !llvm.ptr
-    %execQuote = llvm.getelementptr %execQuoteLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %quoteSpaceLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
-    %quoteSpace = llvm.getelementptr %quoteSpaceLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %execText = func.call @strict_text_of(%execQuote) : (!llvm.ptr) -> f64
-    %quoteSpaceText = func.call @strict_text_of(%quoteSpace) : (!llvm.ptr) -> f64
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
-    %quoted = func.call @strict_text_concat(%execText, %located) : (f64, f64) -> f64
-    %program = func.call @strict_text_concat(%quoted, %quoteSpaceText) : (f64, f64) -> f64
-    %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %command = func.call @strict_shell_call(%located, %arguments) : (f64, f64) -> f64
+    %isUncallable = func.call @strict_is_failure(%command) : (f64) -> i1
+    cf.cond_br %isUncallable, ^uncallable, ^callable
+  ^uncallable:
+    %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
@@ -1204,18 +1212,16 @@
     %isMissing = arith.cmpf oeq, %pathLength, %noProcess : f64
     cf.cond_br %isMissing, ^failed, ^start
   ^start:
-    %execQuoteLengths = llvm.mlir.addressof @strict_exec_quote : !llvm.ptr
-    %execQuote = llvm.getelementptr %execQuoteLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %quoteSpaceLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
-    %quoteSpace = llvm.getelementptr %quoteSpaceLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %quietLengths = llvm.mlir.addressof @strict_launch_quiet : !llvm.ptr
     %quiet = llvm.getelementptr %quietLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %execText = func.call @strict_text_of(%execQuote) : (!llvm.ptr) -> f64
-    %quoteSpaceText = func.call @strict_text_of(%quoteSpace) : (!llvm.ptr) -> f64
     %quietText = func.call @strict_text_of(%quiet) : (!llvm.ptr) -> f64
-    %quoted = func.call @strict_text_concat(%execText, %located) : (f64, f64) -> f64
-    %program = func.call @strict_text_concat(%quoted, %quoteSpaceText) : (f64, f64) -> f64
-    %called = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %called = func.call @strict_shell_call(%located, %arguments) : (f64, f64) -> f64
+    %isUncallable = func.call @strict_is_failure(%called) : (f64) -> i1
+    cf.cond_br %isUncallable, ^uncallable, ^callable
+  ^uncallable:
+    %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
     %command = func.call @strict_text_concat(%called, %quietText) : (f64, f64) -> f64
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
@@ -1250,35 +1256,33 @@
     %limit = arith.fptosi %milliseconds : f64 to i32
     %step = arith.constant 1 : i32
     %statusSize = arith.constant 8 : i64
-    %execQuoteLengths = llvm.mlir.addressof @strict_exec_quote : !llvm.ptr
-    %execQuote = llvm.getelementptr %execQuoteLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %quoteSpaceLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
-    %quoteSpace = llvm.getelementptr %quoteSpaceLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %outputRedirectLengths = llvm.mlir.addressof @strict_output_redirect : !llvm.ptr
     %outputRedirect = llvm.getelementptr %outputRedirectLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %errorRedirectLengths = llvm.mlir.addressof @strict_error_redirect : !llvm.ptr
     %errorRedirect = llvm.getelementptr %errorRedirectLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %quoteLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
-    %quote = llvm.getelementptr %quoteLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %execText = func.call @strict_text_of(%execQuote) : (!llvm.ptr) -> f64
-    %quoteSpaceText = func.call @strict_text_of(%quoteSpace) : (!llvm.ptr) -> f64
     %outputText = func.call @strict_text_of(%outputRedirect) : (!llvm.ptr) -> f64
     %errorText = func.call @strict_text_of(%errorRedirect) : (!llvm.ptr) -> f64
-    %quoteText = func.call @strict_text_of(%quote) : (!llvm.ptr) -> f64
     %outputPath = func.call @strict_temp_file() : () -> f64
     %errorPath = func.call @strict_temp_file() : () -> f64
     %toolPrefix = func.call @strict_tool_prefix() : () -> f64
-    %prefixed = func.call @strict_text_concat(%toolPrefix, %execText) : (f64, f64) -> f64
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
-    %quoted = func.call @strict_text_concat(%prefixed, %located) : (f64, f64) -> f64
-    %program = func.call @strict_text_concat(%quoted, %quoteSpaceText) : (f64, f64) -> f64
-    %listed = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %call = func.call @strict_shell_call(%located, %arguments) : (f64, f64) -> f64
+    %isUncallable = func.call @strict_is_failure(%call) : (f64) -> i1
+    cf.cond_br %isUncallable, ^uncallable, ^callable
+  ^uncallable:
+    %refusedOutput = func.call @strict_file_delete(%outputPath) : (f64) -> f64
+    %refusedError = func.call @strict_file_delete(%errorPath) : (f64) -> f64
+    %refusedArguments = func.call @strict_arguments_result(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
+    %listed = func.call @strict_text_concat(%toolPrefix, %call) : (f64, f64) -> f64
+    %outputWord = func.call @strict_shell_quoted(%outputPath) : (f64) -> f64
+    %errorWord = func.call @strict_shell_quoted(%errorPath) : (f64) -> f64
     %called = func.call @strict_input_command(%listed) : (f64) -> f64
     %toOutput = func.call @strict_text_concat(%called, %outputText) : (f64, f64) -> f64
-    %withOutput = func.call @strict_text_concat(%toOutput, %outputPath) : (f64, f64) -> f64
+    %withOutput = func.call @strict_text_concat(%toOutput, %outputWord) : (f64, f64) -> f64
     %toError = func.call @strict_text_concat(%withOutput, %errorText) : (f64, f64) -> f64
-    %withError = func.call @strict_text_concat(%toError, %errorPath) : (f64, f64) -> f64
-    %command = func.call @strict_text_concat(%withError, %quoteText) : (f64, f64) -> f64
+    %command = func.call @strict_text_concat(%toError, %errorWord) : (f64, f64) -> f64
     %placed = func.call @strict_folder_command(%command) : (f64) -> f64
     %commandText = func.call @strict_text_ptr(%placed) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr

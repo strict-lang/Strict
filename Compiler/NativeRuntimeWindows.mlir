@@ -480,6 +480,43 @@
     %result = arith.andi %isLink, %isKnown : i1
     return %result : i1
   }
+  llvm.func @SetFileAttributesA(!llvm.ptr, i32) -> i32
+  llvm.func @RemoveDirectoryA(!llvm.ptr) -> i32
+  func.func private @strict_is_separator(%byte: i8) -> i1 {
+    %slash = arith.constant 47 : i8
+    %backslash = arith.constant 92 : i8
+    %isSlash = arith.cmpi eq, %byte, %slash : i8
+    %isBackslash = arith.cmpi eq, %byte, %backslash : i8
+    %result = arith.ori %isSlash, %isBackslash : i1
+    return %result : i1
+  }
+  // removes a file, also a read only one, an empty folder or a link, not what it leads to
+  func.func private @strict_entry_removed(%name: !llvm.ptr) -> i1 {
+    %none = arith.constant 0 : i32
+    %readOnly = arith.constant 1 : i32
+    %directoryFlag = arith.constant 16 : i32
+    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %readOnlyPart = arith.andi %attributes, %readOnly : i32
+    %isReadOnly = arith.cmpi ne, %readOnlyPart, %none : i32
+    cf.cond_br %isReadOnly, ^writable, ^kind
+  ^writable:
+    %cleared = arith.xori %attributes, %readOnly : i32
+    %changed = llvm.call @SetFileAttributesA(%name, %cleared) : (!llvm.ptr, i32) -> i32
+    cf.br ^kind
+  ^kind:
+    %masked = arith.andi %attributes, %directoryFlag : i32
+    %isDirectory = arith.cmpi ne, %masked, %none : i32
+    cf.cond_br %isDirectory, ^folder, ^file
+  ^folder:
+    %removed = llvm.call @RemoveDirectoryA(%name) : (!llvm.ptr) -> i32
+    cf.br ^done(%removed : i32)
+  ^file:
+    %deleted = llvm.call @DeleteFileA(%name) : (!llvm.ptr) -> i32
+    cf.br ^done(%deleted : i32)
+  ^done(%success: i32):
+    %result = arith.cmpi ne, %success, %none : i32
+    return %result : i1
+  }
   func.func private @strict_directory_create(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
@@ -1967,6 +2004,12 @@
     %quoteSpaceTextLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
     %quoteSpaceText = llvm.getelementptr %quoteSpaceTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %quoteSpace = func.call @strict_bits(%quoteSpaceText) : (!llvm.ptr) -> f64
+    %isWhole = func.call @strict_arguments_whole(%path, %arguments) : (f64, f64) -> i1
+    cf.cond_br %isWhole, ^callable, ^uncallable
+  ^uncallable:
+    %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
@@ -2056,6 +2099,12 @@
     %quoteSpaceTextLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
     %quoteSpaceText = llvm.getelementptr %quoteSpaceTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %quoteSpace = func.call @strict_bits(%quoteSpaceText) : (!llvm.ptr) -> f64
+    %isWhole = func.call @strict_arguments_whole(%path, %arguments) : (f64, f64) -> i1
+    cf.cond_br %isWhole, ^callable, ^uncallable
+  ^uncallable:
+    %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
@@ -2178,6 +2227,12 @@
     %quoteSpaceTextLengths = llvm.mlir.addressof @strict_quote_space : !llvm.ptr
     %quoteSpaceText = llvm.getelementptr %quoteSpaceTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %quoteSpace = func.call @strict_bits(%quoteSpaceText) : (!llvm.ptr) -> f64
+    %isWhole = func.call @strict_arguments_whole(%path, %arguments) : (f64, f64) -> i1
+    cf.cond_br %isWhole, ^callable, ^uncallable
+  ^uncallable:
+    %refusedArguments = func.call @strict_arguments_result(%path) : (f64) -> f64
+    return %refusedArguments : f64
+  ^callable:
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64

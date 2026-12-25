@@ -17981,6 +17981,142 @@
   ^done:
     return %current : f64
   }
+  // removes a folder with all inside. A link is removed itself (strict_entry_removed), one that cannot be removed stays:
+  // nothing behind a link is ever touched
+  func.func private @strict_folder_removed(%path: f64) -> i1 {
+    %none = arith.constant 0.0 : f64
+    %yes = arith.constant true
+    %no = arith.constant false
+    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %isRemoved = func.call @strict_entry_removed(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isRemoved, ^done(%yes : i1), ^kept
+  ^kept:
+    %isLink = func.call @strict_entry_linked(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isLink, ^done(%no : i1), ^empty
+  ^empty:
+    %folders = func.call @strict_directory_directories_listed(%none, %path) : (f64, f64) -> f64
+    func.call @strict_folders_removed(%folders) : (f64) -> ()
+    %files = func.call @strict_directory_files_listed(%none, %path, %none) : (f64, f64, f64) -> f64
+    func.call @strict_folders_removed(%files) : (f64) -> ()
+    %isEmptied = func.call @strict_entry_removed(%name) : (!llvm.ptr) -> i1
+    cf.br ^done(%isEmptied : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
+  func.func private @strict_folders_removed(%paths: f64) {
+    %first = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %length = func.call @strict_list_length(%paths) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    cf.br ^check(%first : i64)
+  ^check(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^item, ^done
+  ^item:
+    %items = func.call @strict_list_items(%paths) : (f64) -> !llvm.ptr
+    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %path = llvm.load %slot : !llvm.ptr -> f64
+    %isRemoved = func.call @strict_folder_removed(%path) : (f64) -> i1
+    %following = arith.addi %index, %one : i64
+    cf.br ^check(%following : i64)
+  ^done:
+    return
+  }
+  // the length of a path without separators at its end, 0 when its last name is none that can be deleted: the root, a
+  // drive, the folder itself or its parent (. and ..)
+  func.func private @strict_deletable_length(%path: f64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %dot = arith.constant 46 : i8
+    %colon = arith.constant 58 : i8
+    %name = func.call @strict_text_data(%path) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%path) : (f64) -> i64
+    cf.br ^cut(%bytes : i64)
+  ^cut(%length: i64):
+    %hasMore = arith.cmpi sgt, %length, %zero : i64
+    cf.cond_br %hasMore, ^last, ^done(%zero : i64)
+  ^last:
+    %lastAt = arith.subi %length, %one : i64
+    %lastSlot = llvm.getelementptr %name[%lastAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %last = llvm.load %lastSlot : !llvm.ptr -> i8
+    %isCut = func.call @strict_is_separator(%last) : (i8) -> i1
+    cf.cond_br %isCut, ^cut(%lastAt : i64), ^back(%lastAt : i64)
+  ^back(%start: i64):
+    %isFirst = arith.cmpi eq, %start, %zero : i64
+    cf.cond_br %isFirst, ^named(%start : i64), ^before
+  ^before:
+    %beforeAt = arith.subi %start, %one : i64
+    %beforeSlot = llvm.getelementptr %name[%beforeAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %before = llvm.load %beforeSlot : !llvm.ptr -> i8
+    %isEnd = func.call @strict_is_separator(%before) : (i8) -> i1
+    cf.cond_br %isEnd, ^named(%start : i64), ^back(%beforeAt : i64)
+  ^named(%begin: i64):
+    %nameLength = arith.subi %length, %begin : i64
+    %firstSlot = llvm.getelementptr %name[%begin] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %first = llvm.load %firstSlot : !llvm.ptr -> i8
+    %startsWithDot = arith.cmpi eq, %first, %dot : i8
+    %endsWithDot = arith.cmpi eq, %last, %dot : i8
+    %isShort = arith.cmpi sle, %nameLength, %two : i64
+    %areDots = arith.andi %startsWithDot, %endsWithDot : i1
+    %isDotName = arith.andi %areDots, %isShort : i1
+    %isDrive = arith.cmpi eq, %last, %colon : i8
+    %isRefused = arith.ori %isDotName, %isDrive : i1
+    %result = arith.select %isRefused, %zero, %length : i64
+    cf.br ^done(%result : i64)
+  ^done(%deletable: i64):
+    return %deletable : i64
+  }
+  llvm.mlir.global internal constant @strict_directory_not_deleted("\15\00\00\00\00\00\00\00\15\00\00\00\00\00\00\00DirectoryNotDeleted: \00") : !llvm.array<38 x i8>
+  // Directory.Delete: tries again for a second, a program that ends holds its folder a moment longer
+  func.func private @strict_directory_delete(%self: f64, %path: f64) -> f64 {
+    %none = arith.constant 0.0 : f64
+    %nothing = arith.constant 0 : i64
+    %second = arith.constant 1.0 : f64
+    %pause = arith.constant 0.01 : f64
+    %bytes = func.call @strict_text_size(%path) : (f64) -> i64
+    %isUnnamed = arith.cmpi eq, %bytes, %nothing : i64
+    cf.cond_br %isUnnamed, ^done, ^named
+  ^named:
+    %length = func.call @strict_deletable_length(%path) : (f64) -> i64
+    %isRefused = arith.cmpi eq, %length, %nothing : i64
+    cf.cond_br %isRefused, ^failed, ^cut
+  ^cut:
+    %source = func.call @strict_text_data(%path) : (f64) -> !llvm.ptr
+    %room = func.call @strict_text_room(%length) : (i64) -> !llvm.ptr
+    %copied = llvm.call @memcpy(%room, %source, %length) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %folder = func.call @strict_text_made(%room, %length) : (!llvm.ptr, i64) -> f64
+    %name = func.call @strict_named(%folder) : (f64) -> !llvm.ptr
+    %startedAt = func.call @strict_clock() : () -> f64
+    cf.br ^check
+  ^check:
+    %exists = func.call @strict_directory_exists(%none, %folder) : (f64, f64) -> f64
+    %isMissing = arith.cmpf oeq, %exists, %none : f64
+    cf.cond_br %isMissing, ^missing, ^remove
+  ^missing:
+    %isLost = func.call @strict_entry_linked(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isLost, ^unlink, ^done
+  ^unlink:
+    %isUnlinked = func.call @strict_entry_removed(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isUnlinked, ^done, ^failed
+  ^remove:
+    %isRemoved = func.call @strict_folder_removed(%folder) : (f64) -> i1
+    cf.cond_br %isRemoved, ^done, ^late
+  ^late:
+    %now = func.call @strict_clock() : () -> f64
+    %waited = arith.subf %now, %startedAt : f64
+    %isLate = arith.cmpf ogt, %waited, %second : f64
+    cf.cond_br %isLate, ^failed, ^wait
+  ^wait:
+    %paused = func.call @strict_process_wait(%none, %pause) : (f64, f64) -> f64
+    cf.br ^check
+  ^failed:
+    %errorLengths = llvm.mlir.addressof @strict_directory_not_deleted : !llvm.ptr
+    %error = func.call @strict_file_error(%errorLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %error : f64
+  ^done:
+    return %none : f64
+  }
   llvm.mlir.global internal constant @strict_directory_not_created("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00DirectoryNotCreated\00") : !llvm.array<36 x i8>
   // Directory.Create: None when the directory is there afterwards, else an Error; a missing parent is created first
   func.func private @strict_directory_created(%made: i1, %path: f64) -> f64 {
@@ -24186,8 +24322,252 @@
   ^done(%result: f64):
     return %result : f64
   }
-  llvm.mlir.global internal constant @strict_folder_enter("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00cd '\00") : !llvm.array<21 x i8>
-  llvm.mlir.global internal constant @strict_folder_then("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00' && \00") : !llvm.array<22 x i8>
+  // writes a byte of a word in single quotes, a single quote ends the word, stands alone and opens it again
+  func.func private @strict_shell_put(%room: !llvm.ptr, %at: i64, %byte: i8) -> i64 {
+    %quote = arith.constant 39 : i8
+    %slash = arith.constant 92 : i8
+    %one = arith.constant 1 : i64
+    %four = arith.constant 4 : i64
+    %slot = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %byte, %slot : i8, !llvm.ptr
+    %isQuote = arith.cmpi eq, %byte, %quote : i8
+    cf.cond_br %isQuote, ^quote, ^plain
+  ^plain:
+    %after = arith.addi %at, %one : i64
+    return %after : i64
+  ^quote:
+    %second = llvm.getelementptr %slot[1] : (!llvm.ptr) -> !llvm.ptr, i8
+    %third = llvm.getelementptr %slot[2] : (!llvm.ptr) -> !llvm.ptr, i8
+    %last = llvm.getelementptr %slot[3] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %slash, %second : i8, !llvm.ptr
+    llvm.store %quote, %third : i8, !llvm.ptr
+    llvm.store %quote, %last : i8, !llvm.ptr
+    %behind = arith.addi %at, %four : i64
+    return %behind : i64
+  }
+  // a text as one word of sh in single quotes, the shell reads nothing inside
+  func.func private @strict_shell_quoted(%text: f64) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %quote = arith.constant 39 : i8
+    %source = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%text) : (f64) -> i64
+    %longest = arith.shli %bytes, %two : i64
+    %size = arith.addi %longest, %two : i64
+    %room = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
+    llvm.store %quote, %room : i8, !llvm.ptr
+    cf.br ^next(%zero, %one : i64, i64)
+  ^next(%index: i64, %at: i64):
+    %more = arith.cmpi slt, %index, %bytes : i64
+    cf.cond_br %more, ^put, ^close
+  ^put:
+    %slot = llvm.getelementptr %source[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %byte = llvm.load %slot : !llvm.ptr -> i8
+    %after = func.call @strict_shell_put(%room, %at, %byte) : (!llvm.ptr, i64, i8) -> i64
+    %following = arith.addi %index, %one : i64
+    cf.br ^next(%following, %after : i64, i64)
+  ^close:
+    %end = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %quote, %end : i8, !llvm.ptr
+    %length = arith.addi %at, %one : i64
+    %word = func.call @strict_text_made(%room, %length) : (!llvm.ptr, i64) -> f64
+    return %word : f64
+  }
+  func.func private @strict_shell_byte(%source: !llvm.ptr, %bytes: i64, %index: i64) -> i8 {
+    %none = arith.constant 0 : i8
+    %isInside = arith.cmpi slt, %index, %bytes : i64
+    cf.cond_br %isInside, ^read, ^done(%none : i8)
+  ^read:
+    %slot = llvm.getelementptr %source[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %byte = llvm.load %slot : !llvm.ptr -> i8
+    cf.br ^done(%byte : i8)
+  ^done(%result: i8):
+    return %result : i8
+  }
+  // the arguments of a program as words of sh in single quotes, a blank in front of each: the program gets them as they
+  // are, no variable, pattern, comment or command in them is read. The words are those Windows makes: blanks and tabs
+  // part them, double quotes hold them together, a backslash counts only in front of a double quote. Only here a word
+  // that starts with a single quote goes on to the next one, so sh -c '...' stays one word. An Error when a quote stays
+  // open: the program would get a guess
+  func.func private @strict_shell_words(%arguments: f64) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %spare = arith.constant 8 : i64
+    %no = arith.constant false
+    %yes = arith.constant true
+    %blank = arith.constant 32 : i8
+    %tab = arith.constant 9 : i8
+    %single = arith.constant 39 : i8
+    %double = arith.constant 34 : i8
+    %slash = arith.constant 92 : i8
+    %source = func.call @strict_text_data(%arguments) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%arguments) : (f64) -> i64
+    %longest = arith.shli %bytes, %two : i64
+    %size = arith.addi %longest, %spare : i64
+    %room = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
+    cf.br ^next(%zero, %zero, %zero, %no, %no : i64, i64, i64, i1, i1)
+  ^next(%index: i64, %at: i64, %held: i64, %isLed: i1, %isInside: i1):
+    %following = arith.addi %index, %one : i64
+    %more = arith.cmpi slt, %index, %bytes : i64
+    cf.cond_br %more, ^byte, ^end
+  ^byte:
+    %byte = func.call @strict_shell_byte(%source, %bytes, %index) : (!llvm.ptr, i64, i64) -> i8
+    %isBlank = arith.cmpi eq, %byte, %blank : i8
+    %isTab = arith.cmpi eq, %byte, %tab : i8
+    %isGap = arith.ori %isBlank, %isTab : i1
+    %isFree = arith.cmpi eq, %held, %zero : i64
+    %isParting = arith.andi %isGap, %isFree : i1
+    %isSingle = arith.cmpi eq, %byte, %single : i8
+    cf.cond_br %isParting, ^part, ^word
+  ^part:
+    cf.cond_br %isInside, ^close, ^next(%following, %at, %zero, %no, %no : i64, i64, i64, i1, i1)
+  ^close:
+    %closeSlot = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %single, %closeSlot : i8, !llvm.ptr
+    %closed = arith.addi %at, %one : i64
+    cf.br ^next(%following, %closed, %zero, %no, %no : i64, i64, i64, i1, i1)
+  ^word:
+    cf.cond_br %isInside, ^inside(%at, %isLed : i64, i1), ^open
+  ^open:
+    %blankSlot = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %openSlot = llvm.getelementptr %blankSlot[1] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %blank, %blankSlot : i8, !llvm.ptr
+    llvm.store %single, %openSlot : i8, !llvm.ptr
+    %opened = arith.addi %at, %two : i64
+    cf.cond_br %isSingle, ^next(%following, %opened, %two, %yes, %yes : i64, i64, i64, i1, i1), ^inside(%opened, %no : i64, i1)
+  ^inside(%to: i64, %isSh: i1):
+    %isHeldSingle = arith.cmpi eq, %held, %two : i64
+    cf.cond_br %isHeldSingle, ^heldSingle, ^free
+  ^heldSingle:
+    cf.cond_br %isSingle, ^next(%following, %to, %zero, %isSh, %yes : i64, i64, i64, i1, i1), ^literal
+  ^free:
+    %isShFree = arith.andi %isSh, %isFree : i1
+    %isReopened = arith.andi %isShFree, %isSingle : i1
+    cf.cond_br %isReopened, ^next(%following, %to, %two, %isSh, %yes : i64, i64, i64, i1, i1), ^kind
+  ^kind:
+    %isDouble = arith.cmpi eq, %byte, %double : i8
+    cf.cond_br %isDouble, ^double, ^other
+  ^double:
+    %nextByte = func.call @strict_shell_byte(%source, %bytes, %following) : (!llvm.ptr, i64, i64) -> i8
+    %isNextDouble = arith.cmpi eq, %nextByte, %double : i8
+    %isHeldDouble = arith.cmpi eq, %held, %one : i64
+    %isDoubled = arith.andi %isNextDouble, %isHeldDouble : i1
+    %turned = arith.subi %one, %held : i64
+    cf.cond_br %isDoubled, ^doubled, ^next(%following, %to, %turned, %isSh, %yes : i64, i64, i64, i1, i1)
+  ^doubled:
+    %quoted = func.call @strict_shell_put(%room, %to, %double) : (!llvm.ptr, i64, i8) -> i64
+    %behindBoth = arith.addi %index, %two : i64
+    cf.br ^next(%behindBoth, %quoted, %held, %isSh, %yes : i64, i64, i64, i1, i1)
+  ^other:
+    %isSlash = arith.cmpi eq, %byte, %slash : i8
+    cf.cond_br %isSlash, ^count(%following, %one : i64, i64), ^literal
+  ^count(%look: i64, %slashes: i64):
+    %seen = func.call @strict_shell_byte(%source, %bytes, %look) : (!llvm.ptr, i64, i64) -> i8
+    %isMore = arith.cmpi eq, %seen, %slash : i8
+    %lookOn = arith.addi %look, %one : i64
+    %counted = arith.addi %slashes, %one : i64
+    cf.cond_br %isMore, ^count(%lookOn, %counted : i64, i64), ^before
+  ^before:
+    %isBeforeDouble = arith.cmpi eq, %seen, %double : i8
+    %isBeforeSingle = arith.cmpi eq, %seen, %single : i8
+    %isBeforeShSingle = arith.andi %isBeforeSingle, %isShFree : i1
+    %isBeforeQuote = arith.ori %isBeforeDouble, %isBeforeShSingle : i1
+    %half = arith.shrui %slashes, %one : i64
+    %kept = arith.select %isBeforeQuote, %half, %slashes : i64
+    %odd = arith.andi %slashes, %one : i64
+    %isOdd = arith.cmpi eq, %odd, %one : i64
+    %isEscape = arith.andi %isBeforeQuote, %isOdd : i1
+    cf.br ^fill(%zero, %to : i64, i64)
+  ^fill(%filled: i64, %fillAt: i64):
+    %isLeft = arith.cmpi slt, %filled, %kept : i64
+    cf.cond_br %isLeft, ^slash, ^filledAll
+  ^slash:
+    %slashed = func.call @strict_shell_put(%room, %fillAt, %slash) : (!llvm.ptr, i64, i8) -> i64
+    %fillOn = arith.addi %filled, %one : i64
+    cf.br ^fill(%fillOn, %slashed : i64, i64)
+  ^filledAll:
+    cf.cond_br %isEscape, ^escaped, ^next(%look, %fillAt, %held, %isSh, %yes : i64, i64, i64, i1, i1)
+  ^escaped:
+    %escapedAt = func.call @strict_shell_put(%room, %fillAt, %seen) : (!llvm.ptr, i64, i8) -> i64
+    cf.br ^next(%lookOn, %escapedAt, %held, %isSh, %yes : i64, i64, i64, i1, i1)
+  ^literal:
+    %literalAt = func.call @strict_shell_put(%room, %to, %byte) : (!llvm.ptr, i64, i8) -> i64
+    cf.br ^next(%following, %literalAt, %held, %isSh, %yes : i64, i64, i64, i1, i1)
+  ^end:
+    %isClosed = arith.cmpi eq, %held, %zero : i64
+    cf.cond_br %isClosed, ^ended, ^open_end
+  ^open_end:
+    %failure = func.call @strict_any_error() : () -> f64
+    return %failure : f64
+  ^ended:
+    cf.cond_br %isInside, ^last, ^done(%at : i64)
+  ^last:
+    %lastSlot = llvm.getelementptr %room[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %single, %lastSlot : i8, !llvm.ptr
+    %ended = arith.addi %at, %one : i64
+    cf.br ^done(%ended : i64)
+  ^done(%length: i64):
+    %words = func.call @strict_text_made(%room, %length) : (!llvm.ptr, i64) -> f64
+    return %words : f64
+  }
+  llvm.mlir.global internal constant @strict_shell_exec("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00exec \00") : !llvm.array<22 x i8>
+  llvm.mlir.global internal constant @strict_invalid_arguments("\12\00\00\00\00\00\00\00\12\00\00\00\00\00\00\00InvalidArguments: \00") : !llvm.array<35 x i8>
+  // whether a program can be started by this name with these arguments: a system call reads both up to the first zero
+  // character
+  func.func private @strict_arguments_whole(%program: f64, %arguments: f64) -> i1 {
+    %none = arith.constant 0 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %all = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %data = func.call @strict_text_data(%all) : (f64) -> !llvm.ptr
+    %bytes = func.call @strict_text_size(%all) : (f64) -> i64
+    %found = llvm.call @memchr(%data, %none, %bytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %result = llvm.icmp "eq" %found, %null : !llvm.ptr
+    return %result : i1
+  }
+  // the Error of arguments no program can get, with the program and without them, they can hold a secret
+  func.func private @strict_arguments_error(%program: f64) -> f64 {
+    %lengths = llvm.mlir.addressof @strict_invalid_arguments : !llvm.ptr
+    %error = func.call @strict_file_error(%lengths, %program) : (!llvm.ptr, f64) -> f64
+    return %error : f64
+  }
+  // the same as the result of a tool that was not started
+  func.func private @strict_arguments_result(%program: f64) -> f64 {
+    %code = arith.constant 1.0 : f64
+    %zero = arith.constant 0.0 : f64
+    %lengths = llvm.mlir.addressof @strict_invalid_arguments : !llvm.ptr
+    %text = llvm.getelementptr %lengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %prefix = func.call @strict_bits(%text) : (!llvm.ptr) -> f64
+    %problem = func.call @strict_text_concat(%prefix, %program) : (f64, f64) -> f64
+    %emptyLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyText = llvm.getelementptr %emptyLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
+    %result = func.call @strict_process_result(%code, %empty, %problem, %zero, %zero) : (f64, f64, f64, f64, f64) -> f64
+    return %result : f64
+  }
+  // the command of sh that becomes the program with these arguments, an Error when they are none
+  func.func private @strict_shell_call(%program: f64, %arguments: f64) -> f64 {
+    %isWhole = func.call @strict_arguments_whole(%program, %arguments) : (f64, f64) -> i1
+    cf.cond_br %isWhole, ^split, ^refused
+  ^refused:
+    %refusal = func.call @strict_any_error() : () -> f64
+    return %refusal : f64
+  ^split:
+    %words = func.call @strict_shell_words(%arguments) : (f64) -> f64
+    %isOpen = func.call @strict_is_failure(%words) : (f64) -> i1
+    cf.cond_br %isOpen, ^refused, ^call
+  ^call:
+    %execLengths = llvm.mlir.addressof @strict_shell_exec : !llvm.ptr
+    %execText = llvm.getelementptr %execLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %exec = func.call @strict_bits(%execText) : (!llvm.ptr) -> f64
+    %name = func.call @strict_shell_quoted(%program) : (f64) -> f64
+    %named = func.call @strict_text_concat(%exec, %name) : (f64, f64) -> f64
+    %call = func.call @strict_text_concat(%named, %words) : (f64, f64) -> f64
+    return %call : f64
+  }
+  llvm.mlir.global internal constant @strict_folder_enter("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00cd \00") : !llvm.array<20 x i8>
+  llvm.mlir.global internal constant @strict_folder_then("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 && \00") : !llvm.array<21 x i8>
   // a shell command started from the folder of this thread (Posix processes start through sh)
   func.func private @strict_folder_command(%command: f64) -> f64 {
     %none = arith.constant 0 : i64
@@ -24202,7 +24582,8 @@
     %thenText = llvm.getelementptr %thenTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %then = func.call @strict_bits(%thenText) : (!llvm.ptr) -> f64
     %folderPointer = llvm.inttoptr %folder : i64 to !llvm.ptr
-    %folderText = func.call @strict_text_from(%folderPointer) : (!llvm.ptr) -> f64
+    %folderName = func.call @strict_text_from(%folderPointer) : (!llvm.ptr) -> f64
+    %folderText = func.call @strict_shell_quoted(%folderName) : (f64) -> f64
     %entering = func.call @strict_text_concat(%enter, %folderText) : (f64, f64) -> f64
     %entered = func.call @strict_text_concat(%entering, %then) : (f64, f64) -> f64
     %placed = func.call @strict_text_concat(%entered, %command) : (f64, f64) -> f64
@@ -24216,10 +24597,22 @@
     %pointer = llvm.inttoptr %folder : i64 to !llvm.ptr
     return %pointer : !llvm.ptr
   }
+  // the name a system call gets. It reads up to the first zero byte, a text with one inside would be another file than it
+  // says: such a name becomes the empty one, which no system has or creates
   func.func private @strict_named(%path: f64) -> !llvm.ptr {
     %joined = func.call @strict_folder_joined(%path) : (f64) -> f64
-    %name = func.call @strict_text_ptr(%joined) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%joined) : (f64) -> !llvm.ptr
     return %name : !llvm.ptr
+  }
+  func.func private @strict_name_whole(%text: f64) -> !llvm.ptr {
+    %name = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
+    %size = func.call @strict_text_size(%text) : (f64) -> i64
+    %visible = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
+    %isWhole = arith.cmpi eq, %size, %visible : i64
+    %emptyLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %empty = llvm.getelementptr %emptyLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %result = llvm.select %isWhole, %name, %empty : i1, !llvm.ptr
+    return %result : !llvm.ptr
   }
   llvm.mlir.global internal @strict_process_folder(0 : i64) : i64
   // Directory.Change keeps the absolute folder for this thread, the one before is freed outside of pool jobs
@@ -25402,7 +25795,7 @@
   ^done:
     return %result : f64
   }
-  llvm.mlir.global internal constant @strict_input_redirect("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 < \22\00") : !llvm.array<21 x i8>
+  llvm.mlir.global internal constant @strict_input_redirect("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00 < \00") : !llvm.array<20 x i8>
   // a shell command reading the ToolOptions input file (Posix processes start through sh)
   func.func private @strict_input_command(%command: f64) -> f64 {
     %none = arith.constant 0 : i64
@@ -25414,14 +25807,11 @@
     %redirectTextLengths = llvm.mlir.addressof @strict_input_redirect : !llvm.ptr
     %redirectText = llvm.getelementptr %redirectTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %redirect = func.call @strict_bits(%redirectText) : (!llvm.ptr) -> f64
-    %quoteTextLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
-    %quoteText = llvm.getelementptr %quoteTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %quote = func.call @strict_bits(%quoteText) : (!llvm.ptr) -> f64
     %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
     %inputText = func.call @strict_text_from(%inputName) : (!llvm.ptr) -> f64
+    %inputWord = func.call @strict_shell_quoted(%inputText) : (f64) -> f64
     %redirecting = func.call @strict_text_concat(%command, %redirect) : (f64, f64) -> f64
-    %named = func.call @strict_text_concat(%redirecting, %inputText) : (f64, f64) -> f64
-    %redirected = func.call @strict_text_concat(%named, %quote) : (f64, f64) -> f64
+    %redirected = func.call @strict_text_concat(%redirecting, %inputWord) : (f64, f64) -> f64
     cf.br ^done(%redirected : f64)
   ^done(%result: f64):
     return %result : f64

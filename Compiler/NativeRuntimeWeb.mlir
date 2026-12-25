@@ -380,10 +380,22 @@
     %result = arith.cmpi sge, %length, %none : i64
     return %result : i1
   }
+  func.func private @strict_is_separator(%byte: i8) -> i1 {
+    %slash = arith.constant 47 : i8
+    %result = arith.cmpi eq, %byte, %slash : i8
+    return %result : i1
+  }
+  // removes a file, an empty folder or a link, not what it leads to
+  func.func private @strict_entry_removed(%name: !llvm.ptr) -> i1 {
+    %success = arith.constant 0 : i32
+    %removed = llvm.call @remove(%name) : (!llvm.ptr) -> i32
+    %result = arith.cmpi eq, %removed, %success : i32
+    return %result : i1
+  }
   func.func private @strict_directory_create(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %mode = arith.constant 511 : i32
-    %name = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr
     %created = llvm.call @mkdir(%name, %mode) : (!llvm.ptr, i32) -> i32
     %success = arith.constant 0 : i32
     %made = arith.cmpi eq, %created, %success : i32

@@ -102,6 +102,10 @@ res = Process.RunTool("git", "status -s")
 logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 '@
 ```
+  The arguments are one text. Blanks and tabs part its words, double quotes hold a word together, `\"` is a double quote inside. The program gets the words as they are, on Linux and macOS too: `$`, `~`, `*`, `;`, `|` and `>` mean nothing. Build a word from a value with `CommandLine.Quote(value)`, it takes blanks, quotes, a newline and an empty text on every system.
+  Pipes and variables need a shell by name: `Process.RunTool("sh", "-c 'ls | wc -l'")`. Single quotes hold a word together only on Linux and macOS and only from its start. Text from outside never belongs into `sh -c`, `cmd /c` or `powershell -Command`, no quoting makes it safe there.
+  A zero character is `InvalidArguments`, and so is a quote that stays open on Linux and macOS (on Windows each program reads its own line). `RunTool` then gives exit code 1, `Launch` and `Start` an Error.
+  `Directory.Delete(path)` removes a folder with all inside, of a link only the link. The root, a drive and a path that ends in `.` or `..` are `DirectoryNotDeleted`.
 
 ## Validation
 

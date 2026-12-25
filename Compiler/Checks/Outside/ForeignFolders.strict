@@ -1,0 +1,28 @@
+constant Place = "obj/ForeignFolders/"
+constant inside = "/In/a.txt"
+constant Kept = Place + "Kept"
+constant Target = Place + "Target"
+constant Links = Place + "Links"
+constant link = "/Link"
+HasDeleted(name Text) Boolean slow
+	ForeignFolders.HasDeleted("a %OS% b") and ForeignFolders.HasDeleted("a $HOME `id` it's; b & c")
+	ForeignFolders.HasDeleted("a/") and ForeignFolders.HasDeleted("a//")
+	File(Place + name + inside).Write(name)
+	Directory.Delete(Place + name) is not Error and Directory.Exists(Place + name) is false
+HasRefused(ending Text) Boolean slow
+	ForeignFolders.HasRefused("/..") and ForeignFolders.HasRefused("/.") and ForeignFolders.HasRefused("/../")
+	File(Kept + inside).Write(ending)
+	path = Kept + "/In" + ending
+	refused = Directory.Delete(path) is Error("DirectoryNotDeleted: " + path) and File(Kept + inside).Exists
+	Directory.Delete(Kept)
+	refused
+HasSpared(ending Text) Boolean slow
+	ForeignFolders.HasSpared("") and ForeignFolders.HasSpared("/Link") and ForeignFolders.HasSpared("/Link/")
+	File(Target + inside).Write(ending)
+	Directory.Create(Links)
+	linked = ForeignEntries.Link(Links + link, Directory.Current + "/" + Target)
+	deleted = Directory.Delete(Links + ending) is not Error and Directory.Exists(Links + link) is false
+	spared = linked is 0 and deleted and File(Target + inside).Exists
+	Directory.Delete(Links)
+	Directory.Delete(Target)
+	spared

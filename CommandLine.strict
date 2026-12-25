@@ -60,6 +60,20 @@ Spell(name Text) Text
 		letter = value to Text
 		spelled = spelled + (letter.Lower is letter or index is 0 then letter.Lower else "_" + letter.Lower)
 	spelled
+Quote(argument Text) Text
+	CommandLine.Quote("a b") is "\"a b\"" and CommandLine.Quote("") is "\"\"" and CommandLine.Quote("a\\b") is "\"a\\b\""
+	CommandLine.Quote("a\"b\"") is "\"a\\\"b\\\"\"" and CommandLine.Quote("a b\\") is "\"a b\\\\\""
+	CommandLine.Quote("a\\\"b") is "\"a\\\\\\\"b\""
+	mutable text = "\""
+	for argument.Split("\"")
+		text = text + (index > 0 then "\\\"" else "") + Escape(value)
+	text + "\""
+Escape(part Text) Text
+	CommandLine.Escape("a\\\\") is "a\\\\\\\\" and CommandLine.Escape("\\a") is "\\a" and CommandLine.Escape("") is ""
+	mutable plain = part.Length
+	for as long as plain > 0 and part(plain - 1) is "\\"
+		plain = plain - 1
+	part + part.Substring(plain)
 Usage(defaults Texts, descriptions Texts) Text
 	Flags.Usage(("1", "false"), ("Outputs", "")) is "--count 1  Outputs\n--json_output false"
 	Text.Combine(Lines(defaults, descriptions), "\n")

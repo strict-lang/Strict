@@ -1,0 +1,37 @@
+constant Shown = "obj/ForeignArguments.strict"
+constant Strict = Intermediates.IsWindows then "./strict.exe" else "./strict"
+constant Refused = "InvalidArguments: "
+constant Hard = ("a\"b", "c d", "$HOME `id` %OS%", "", "e\nf", Character(228) to Text, "it's", "g\\", "'h i'", "*;|&")
+Pass(arguments Text) Text slow
+	ForeignArguments.Pass("a; echo b") is "a;|echo|b"
+	ForeignArguments.Pass("$HOME $(id) `id` ~ * ? {a,b} a&b a|b > x < y") is "$HOME|$(id)|`id`|~|*|?|{a,b}|a&b|a|b|>|x|<|y"
+	ForeignArguments.Pass("#ff0000 --color=#fff !a") is "#ff0000|--color=#fff|!a"
+	ForeignArguments.Pass("\"a  $HOME\" \"it's\" b'c \"\" d\te") is "a  $HOME|it's|b'c||d|e"
+	ForeignArguments.Pass("a\\b \"c\\d\\\\\" e\\\"f \"g\\\"h\" i\"j k\"l") is "a\\b|c\\d\\|e\"f|g\"h|ij kl"
+	Show(arguments).Output.Trim
+Show(arguments Text) ProcessResult slow
+	ForeignArguments.Show("").HasSucceeded
+	File(Shown).Write(("has logger", "Run(arguments Texts)", "\tlogger.Log(Text.Combine(arguments, \"|\"))"))
+	Process.RunTool(Strict, "run " + Shown + " " + arguments)
+Shell(command Text) Text slow
+	Intermediates.IsWindows or ForeignArguments.Shell("-c 'a=1; echo \"$a\" | tr 1 2'") is "2"
+	Intermediates.IsWindows or ForeignArguments.Shell("-c \"a=1; echo $a | tr 1 2\"") is "2"
+	Intermediates.IsWindows or ForeignArguments.Shell("-c 'echo '\\''a b'\\'''") is "a b"
+	Process.RunTool("sh", command).Output.Trim
+Enter(folder Text) Text slow
+	Intermediates.IsWindows or ForeignArguments.Enter("obj/It's $HOME").EndsWith("/It's $HOME")
+	Directory.Create(folder)
+	ran = Process.RunToolBatch("pwd", List(Text) + "", ToolOptions(folder = folder)).First.Output.Trim
+	Directory.Delete(folder)
+	ran
+Keep(arguments Texts) Text slow
+	ForeignArguments.Keep(Hard) is Text.Combine(Hard, "|")
+	mutable line = ""
+	for arguments
+		line = line + " " + CommandLine.Quote(value)
+	Show(line).Output.Replace("\r", "").Trim
+Refuse(arguments Text) Text slow
+	ForeignArguments.Refuse("a" + Character(0) + "b").StartsWith(Refused)
+	Intermediates.IsWindows or ForeignArguments.Refuse("a \"b c").StartsWith(Refused)
+	Intermediates.IsWindows or ForeignArguments.Refuse("a 'b c").StartsWith(Refused)
+	Show(arguments).error
