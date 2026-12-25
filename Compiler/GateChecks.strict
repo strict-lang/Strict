@@ -82,7 +82,7 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 32 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 33 run): a b"
 	for results
 		program = Programs(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, commandSeconds).exitCode is not 0
