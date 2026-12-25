@@ -6,6 +6,11 @@ has inlined = InlinedMemory.Empty
 has module = ModuleMemory.Empty
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
+constant UnchangedNotes = "obj/output/Keyed/Same.emitted"
+constant SameCreated = Directory.Create("obj/output/Keyed") is not Error
+constant SameWritten = SameCreated and EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(UnchangedNotes).HasCall("k")
+constant isSamePrepared = SameWritten and Process.Wait(0.02) is not Error
+constant sameModified = isSamePrepared then File(UnchangedNotes + notesExtension).Modified else 0
 constant notesExtension = ".notes"
 HasFile(file Text) Boolean
 	EmissionMemory.Empty.HasFile(EmissionSlot.Missing) is false
@@ -64,8 +69,13 @@ Kept(emitted Text) EmissionMemory
 	Directory.Create("obj/output/Keyed") is not Error
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")
 	File(Noted + notesExtension).Exists
+	isSamePrepared and EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(
+		UnchangedNotes
+	).HasCall("k") and File(UnchangedNotes + notesExtension).Modified is sameModified
 	if emitted is not ""
-		WholeFile(emitted + notesExtension).Seal(notes.Saved)
+		saved = notes.Saved
+		if WholeFile(emitted + notesExtension).SealedText is not saved
+			WholeFile(emitted + notesExtension).Seal(saved)
 	value
 Recalled(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Recalled(Noted).Call("k") is "A"
