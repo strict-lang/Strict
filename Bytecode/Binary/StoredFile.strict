@@ -1,6 +1,6 @@
 has path Text
 constant only = ("strictbinary", "validated", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted")
-constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "sources", "link", "links", "turn", "folders", "hints", "checked", "test")
+constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "failed", "sources", "link", "links", "turn", "folders", "hints", "checked", "test")
 constant programs = ("exe", "js", "wasm", "html", "map")
 constant owners = ("Tests", "Bootstrap", "NativeCompiler", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
 constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")

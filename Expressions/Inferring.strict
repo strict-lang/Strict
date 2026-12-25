@@ -180,11 +180,6 @@ RefineChanged(inference TypeInference, old TypeInference, changed Numbers) TypeI
 	methods = ShapeTyping(indexed).ChangedScopes(shapes, old.types.methods, dirty)
 	parameters = Overloads(types).ChangedParameters(shapes, old.types.parameters, dirty)
 	TypeInference(KnownTypes(types, methods = methods, parameters = parameters), inference.constants)
-RefinedParameters(types KnownTypes, previous Scope, index Number, recompute Boolean) Scope
-	Writing.RefinedParameters(Writing.Raw.types, Scope(List(Text), List(Text)), 0, false).names.Length is 0
-	if recompute is false
-		return previous
-	ResolveCheck.OverloadedMembers(types, shapes, types.members(index).types, types.parameters(index))
 ChangedNames(indexed TypeInference, old TypeInference, changed Numbers) Texts
 	Writing.ChangedNames(Writing.Raw, Writing.Raw, List(Number) + 0) is ("File")
 	mutable names = List(Mutable(Text))
@@ -197,11 +192,15 @@ Delta(old TypeInference, changed Numbers) TypeInference
 	Writing.Delta(Writing.Refine(Writing.Raw), List(Number) + 0) is Writing.Refine(Writing.Raw)
 	remade.Delta(Aliased.Refine(Aliased.Raw), List(Number) + 0) is remade.Refine(remade.Raw)
 	counted.Delta(passing.Refine(passing.Raw), List(Number) + 2) is counted.Refine(counted.Raw)
+	RefineChanged(Renew(old, changed), old, changed)
+Renew(old TypeInference, changed Numbers) TypeInference
+	Writing.Renew(Writing.Raw, List(Number) + 0) is Writing.Raw
+	remade.Renew(Aliased.Raw, List(Number) + 0) is remade.Raw
+	counted.Renew(passing.Raw, List(Number) + 2) is counted.Raw
 	folders = FolderTypes(files, shapes).Repeating
 	names = folders.Names
 	if names is not old.types.names
-		return Refine(Raw)
+		return Raw
 	partial = CrossChanges(names, shapes).Partial(value, folders, old, changed)
 	given = Given(partial, partial.types.parameters)
-	full = given.names.Length is known.names.Length then partial else Inferring(value, known = given).Delta(old, changed)
-	RefineChanged(full, old, changed)
+	given.names.Length is known.names.Length then partial else Inferring(value, known = given).Renew(old, changed)

@@ -18,6 +18,7 @@ constant worlds = ("./Examples/Worlds/Arena/Scene.strict", "./Examples/Worlds/St
 constant Strays = (worlds(0), worlds(1), "./Examples/Worlds/Auth/Account.strict")
 constant One = List(Scope) + KnownTypes.NoMembers
 constant Counted = TypeInference(KnownTypes(List(Text) + "TextWriter", List(Scope) + KnownTypes.CountMembers, One, One), One)
+constant Both = Empty.Fresh(Pair, List(Text))
 constant Writing = Empty.Of(Pair, "TextWriter.strict")
 constant Reading = ("mutable n Number", "Go Number", "\tn")
 constant doctored = KeptInference(loggers, raw = Counted, refined = Counted)
@@ -130,11 +131,21 @@ Mention(sources Texts) Texts
 Fresh(rest Texts, names Texts) KeptInference
 	Empty.Fresh(Writer, List(Text)).refined is ResolveCheck.Inference(Writer)
 	Empty.Fresh(Writer, List(Text)).IsKept(Writer)
+	constant later = KeptInference(Both, stamps = List(Number) + 1 + Both.stamps.Last)
+	later.Fresh(Pair, List(Text)).refined is Both.refined and later.Fresh(Pair, List(Text)).raw is Both.raw
+	constant marked = KnownTypes(Both.refined.types, methods = KnownTypes.NoMemberPair)
+	constant reused = KeptInference(later, refined = TypeInference(marked, Both.refined.constants))
+	reused.Fresh(Pair, List(Text)).refined.types.methods.Last is KnownTypes.NoMemberPair.Last
 	current = Stamps(rest)
 	shapes = Phases.Shapes(rest)
 	inferring = Inferring(rest, shapes, ResolveCheck.Generics(rest, shapes))
-	inferred = inferring.Raw
-	KeptInference(Directory.Current, inferring, current, inferred, inferring.Refine(inferred), names, inferred)
+	changed = Fits(rest) and stamps.Length is current.Length then InferenceCache.None.FindChanged(
+		stamps, current
+	) else List(Number)
+	isPartial = changed.Length > 0 and changed.Length <= InferenceDisk.MaxLeaves
+	inferred = isPartial then inferring.Renew(raw, changed) else inferring.Raw
+	typed = isPartial then inferring.RefineChanged(inferred, refined, changed) else inferring.Refine(inferred)
+	KeptInference(Directory.Current, inferring, current, inferred, typed, names, inferred)
 Joined(files Texts, at Number) KeptInference
 	loggers.Joined(Swapped, 1).joined.types.names is ("TextWriter", "Logger")
 	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
