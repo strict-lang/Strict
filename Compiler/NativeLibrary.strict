@@ -32,7 +32,7 @@ constant probeSource = NativeSources(List(Text) + probeDir)
 constant probeLib = NativeLibrary(probeSource)
 constant nativeCpu = "native"
 constant marchNative = "-march=native"
-constant missingKey = "<missing>"
+constant outdated = "<outdated>"
 constant releaseCpu = "x86-64-v3"
 constant releaseFlag = " -march=x86-64-v3"
 constant nestedDef = "#define NESTED 1"
@@ -51,7 +51,7 @@ Build(platform Number, root Text) Text
 	parts = LibraryParts(sources, platform, root)
 	previous = Wait(library, inputs, parts.BuildKey(inputs))
 	if previous is not ""
-		return previous
+		return previous is outdated then Build(platform, root) else previous
 	output = base + "." + RandomSuffixRange.Random.Floor + Platform.LibraryExtension(platform)
 	built = Finish(parts.Link(output), output, library)
 	if built is builtText + library and File(LibraryParts.DepPath(output)).Exists
@@ -137,7 +137,8 @@ WaitObject(file Text, platform Number, root Text, options Text) Text slow
 	isLeaked = cpu is not nativeCpu and Text.Combine(Fusion.Read(target + optionsExtension), "\n").IndexOf(
 		marchNative
 	) >= 0
-	Wait(target, inputs, isDep and isLeaked is false then CacheKey(file, platform, root, options) else missingKey)
+	waited = Wait(target, inputs, isDep and isLeaked is false then CacheKey(file, platform, root, options) else outdated)
+	waited is outdated then WaitObject(file, platform, root, options) else waited
 CacheKey(file Text, platform Number, root Text, options Text) Text slow
 	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "").IndexOf(Tune("")) >= 0
 	Adding.CacheKey(NativeSources.Adding.Files.First, Platform.Current, ".", "") is not Adding.CacheKey(
@@ -206,6 +207,8 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
 	File(probeCache).Write(probeLib.CacheKey(probeC, Platform.Current, ".", "") + "v0") is not Error
 	probeLib.WaitObject(probeC, Platform.Current, ".", "") is "" and File(probeLock).Delete is not Error
+	File("obj/output/R.dll.d").Write("R.dll: obj/output/W.h") is not Error
+	Adding.Wait("obj/output/R.dll", List(Text) + "obj/output/W.c", "") is outdated
 	started = Process.Elapsed
 	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
@@ -215,9 +218,20 @@ Wait(target Text, inputs Texts, options Text) Text slow
 		if failure is not ""
 			return failure
 		if BuildLock.Again.CanLock(target + lockExtension, inputs)
-			return ""
+			return IsClaimed(target, inputs) then "" else outdated
 		Process.Wait(0.1)
 	""
+IsClaimed(target Text, inputs Texts) Boolean slow
+	Adding.IsClaimed("obj/output/Missing.dll", List(Text) + "obj/output/W.h")
+	File("obj/output/C.dll.d").Write("C.dll: obj/output/W.h") is not Error and File("obj/output/C.dll.lock").IsLocked
+	Adding.IsClaimed("obj/output/C.dll", List(Text) + "obj/output/W.h") and File("obj/output/C.dll.lock").Exists
+	Adding.IsClaimed("obj/output/C.dll", List(Text) + "obj/output/W.c") is false
+	File("obj/output/C.dll.lock").Exists is false
+	latest = LibraryParts.Parse(LibraryParts.DepPath(target))
+	if latest.Length is 0 or latest is inputs
+		return true
+	File(target + lockExtension).Delete
+	false
 Failure(target Text, inputs Texts, since Number) Text slow
 	File(cut + builtNativecache).Write(Failing) is not Error and Adding.Failure(cut, List(Text), 0) is Failing
 	Adding.Failure(cut, List(Text), Time.Now + 1) is ""
