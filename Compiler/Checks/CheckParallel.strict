@@ -1,5 +1,5 @@
 constant ToolSeconds = CommandLimit.Scale(280)
-constant shortSeconds = 30
+constant shortSeconds = CommandLimit.Scale(30)
 constant failAttempts = 12
 constant outputFolder = "obj/output/ParallelCheck"
 constant batchSlowCount = 4
