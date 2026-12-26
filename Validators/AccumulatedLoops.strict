@@ -16,6 +16,19 @@ constant Joined = AccumulatedLoops(
 )
 constant ownJoined = AccumulatedLoops(("All Texts", "	mutable all = List(Text)", "	for 2", "		all = all + Pair", "	all", "Pair Texts", "	(\"a\", \"b\")"))
 constant Summed = AccumulatedLoops(("Running(numbers Numbers) Numbers", "	Running((1, 2)) is (1, 3)", "	mutable sums = List(Number)", "	for numbers", "		sums = sums + (sums.Last + value)", "	sums"))
+constant Sharing = AccumulatedLoops(
+	("All Texts", "\tmutable all = List(Text)", "\tfor 2", "\t\tall = all + Other.Words", "\tall"),
+	"Page",
+	TypeInference(
+		KnownTypes(
+			("Page", "Wording"),
+			KnownTypes.NoMemberPair,
+			(Scope("Other", "Wording"), Scope("Words", "Texts")),
+			KnownTypes.NoMemberPair
+		),
+		KnownTypes.NoMemberPair
+	)
+)
 constant Start = ("A Numbers", "\tmutable all = List(Number)")
 constant Adding = Start + ("\tfor 2", "\t\tall.Add(1)")
 constant Texted = ("J(texts Texts) Texts", "\tmutable all = List(Text)", "\tfor texts")
@@ -51,13 +64,15 @@ Loop(at Number) Text
 	element is "" then "" else name + ", write " + lines(at + 1).Trim + " with " + element + " as its body"
 IsJoined(at Number) Boolean
 	Joined.IsJoined(4) and Mapped.IsJoined(4) is false
+	Sharing.IsJoined(3) and Sharing.Issues.Length is 0
 	AccumulatedLoops(Both + ("\t\tall = all + value", "\tall")).IsJoined(5) is false
 	AccumulatedLoops(Texted + ("\t\tall.Add(value + texts)", "\tall")).IsJoined(3) is false
 	AccumulatedLoops(List(Text) + "has kept List(Text)" + Texted + ("\t\tall = all + kept", "\tall")).IsJoined(4)
+	current = inference.types.MethodsOf(typeName).Owned(typeName)
 	for MethodBodies(typeName, TypeShape(lines), inference).Statements
 		if value.line is at and value.statement.Kind is NodeKind.Reassignment
 			added = value.statement.children(1)
-			inferred = added.Kind is NodeKind.Binary then inference.TypeOf(added.children(1), value.scope, value.scope) else ""
+			inferred = added.Kind is NodeKind.Binary then inference.TypeOf(added.children(1), value.scope, current) else ""
 			own = added.Kind is NodeKind.Binary then OwnType(added.children(1)) else ""
 			type = own is "" then inferred else own
 			return type is "" then false else type.StartsWith("List(") or inference.types.IsPlural(type)
