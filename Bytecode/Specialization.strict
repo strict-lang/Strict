@@ -58,7 +58,10 @@ Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"
 	Plain.Name(Passing, List(Text) + "Generic", "Using", CodeBlock.Empty.Declare("w", "Halver")) is "Through(Halver)"
-	arguments = Arguments(node, block)
+	Plain.Name(
+		Parser(Tokenizer("Through(1, 2)").Tokens).Parse, List(Text) + "Generic", "Using", Wrapping
+	) is "Through(Numbers)"
+	arguments = Arguments(values.Elements.Group(node, values.ArgumentStart(node), parameters.Length), block)
 	mutable actuals = List(Text)
 	for parameters
 		trait = IsTrait(value)

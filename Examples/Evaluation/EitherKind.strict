@@ -11,6 +11,12 @@ Shout Text
 	EitherKind("abc").Shout is "ABC!"
 	EitherKind(2).Shout is "2!"
 	(item is Text then item.Upper else item to Text) + "!"
+Describe Text
+	EitherKind(2).Describe is "3"
+	EitherKind("hi").Describe is "hi has 2"
+	if item is
+		Number then (item + 1) to Text
+		Text then item + " has " + item.Length
 Measure Number
 	EitherKind("abc").Measure is 10
 	EitherKind(4).Measure is 25

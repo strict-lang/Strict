@@ -23,6 +23,15 @@ Order(last Number) Texts
 	MixedRows.Order(2) is ("(a, 1, 5)", "(a, 1, 2)")
 	rows = (("a", 1, last), ("a", 1, 5))
 	(rows.Maximum to Text, rows.Minimum to Text)
+Replace(name Text, count Number) Texts
+	MixedRows.Replace("n", 7) is ("(n, a, 7)", "(1, 7, 5)")
+	mutable row = (count, "a", 2)
+	row(-1) = count
+	row(-3) = name
+	mutable counts = (1, 2, 3)
+	counts(-2) = count
+	counts(-1) = counts(-3) + 4
+	(row to Text, counts to Text)
 IsKnown(last Number) Boolean
 	MixedRows.IsKnown(3)
 	MixedRows.IsKnown(5) is false

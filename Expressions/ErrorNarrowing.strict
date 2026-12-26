@@ -8,6 +8,9 @@ constant NumberA = Scope(List(Text) + "a", List(Text) + "Number")
 constant mixedA = Scope(List(Text) + "a", List(Text) + "Number or Text")
 constant IsBoolean = Parser(Tokenizer("a is Boolean").Tokens).Parse
 constant IsNumber = Parser(Tokenizer("a is Number").Tokens).Parse
+constant selecting = Node(NodeKind.Binary, Keyword.Is, (Checked.children(0), Node.Missing))
+constant numbered = Parser(Tokenizer("Number then a").Tokens).Parse
+constant cased = " case"
 constant orText = " or "
 Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Checked, NumberA, NumberA).TypeOf("a") is TypeName.Error
@@ -20,9 +23,20 @@ Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, mixedA, mixedA) is mixedA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, NumberA, NumberA) is NumberA
 	isChecked = condition.Kind is "Binary" and condition.text is Keyword.Is and condition.children(0).Kind is "Identifier"
+	if isChecked and condition.children(1).Kind is NodeKind.Missing
+		return scope.With(cased, condition.children(0).text)
 	isError = isChecked and inference.TypeOf(condition.children(1), scope, methods) is TypeName.Error
 	tested = isChecked then condition.children(1).text else ""
 	checkedType = isChecked then inference.TypeOf(condition.children(0), scope, methods) else ""
 	isAlternative = checkedType.IndexOf(orText) > 0 and tested is in checkedType.Split(orText)
 	narrowed = isError then TypeName.Error else isAlternative then tested else ""
 	narrowed is "" then scope else scope.With(condition.children(0).text, narrowed)
+Case(line Node, scope Scope, methods Scope) Scope
+	constant chosen = ErrorNarrowing(MethodBodies.NoInference).Narrow(selecting, mixedA, mixedA)
+	ErrorNarrowing(MethodBodies.NoInference).Case(numbered, chosen, mixedA).TypeOf("a") is "Number"
+	ErrorNarrowing(MethodBodies.NoInference).Case(numbered, mixedA, mixedA) is mixedA
+	ErrorNarrowing(MethodBodies.NoInference).Case(Checked, chosen, mixedA) is chosen
+	subject = line.text is Keyword.Then then scope.TypeOf(cased) else ""
+	if subject is ""
+		return scope
+	Narrow(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, subject), line.children(0))), scope, methods)

@@ -195,8 +195,11 @@ IsKept(target Node) Boolean
 	Plain.IsKept(Node(NodeKind.Call, "a", One))
 	Plain.IsKept(One)
 	Limited.IsKept(limitWrite.children(0)) is false
+	Plain.IsKept(Node(NodeKind.Call, "a", Node(NodeKind.Number, "-1"))) is false
+	Plain.IsKept(Node(NodeKind.Call, "a", Node(NodeKind.Number, "1.5"))) is false
 	if (target.Kind is in (NodeKind.Call, NodeKind.MethodCall)) is false or target.children.Length is 0
 		return true
 	index = GridIndex(target)
-	isOwnConstant = values.inference.ConstantOf(values.target.TypeName, index.text) is not ""
-	index.Kind is NodeKind.Number or index.Kind is NodeKind.Identifier and isOwnConstant is false
+	if index.Kind is NodeKind.Number
+		return (index.text to Number).Absolute.Floor to Text is index.text
+	index.Kind is NodeKind.Identifier and values.inference.ConstantOf(values.target.TypeName, index.text) is ""

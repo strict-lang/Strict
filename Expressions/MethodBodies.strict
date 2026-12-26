@@ -84,7 +84,9 @@ Flatten(body Node, outerScope Scope, start = 0) ScopedStatements
 	for body.children
 		node = ConstantCalls(inference).Unshadow(value, scope, Methods)
 		line = node.line > 0 then node.line - 1 else start + found.Length
-		found.Add(ScopedStatement(node, index + 1 < body.children.Length then scope.With(dropKey, DropVal) else scope, line))
+		found.Add(ScopedStatement(node, ErrorNarrowing(inference).Case(
+			node, index + 1 < body.children.Length then scope.With(dropKey, DropVal) else scope, Methods
+		), line))
 		if node.HasBody
 			found = found + Flatten(node.children.Last, LoopScope(node, scope), line + 1)
 		scope = Declare(node, scope)

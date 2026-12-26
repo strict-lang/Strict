@@ -13,6 +13,8 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - Named iterators over counts (`for row, column in rows, width`) as one flat loop, then NeuralNetworks, Math/Matrix and the image decoders can name theirs without losing their kernels.
 - Mutants for methods that use files, clock or sockets when their tests only write to their own obj folder. New kinds that found real gaps in BenServer: swap a sibling member of the same type, shift a clock argument, drop an unused statement, force a condition, replace a text that names a folder or kind.
 - Judge the expensive tests with `Runtime/Cost/TestValue.strict`. First step for native tests: a list of the runtime functions each one reaches.
+- `<`, Minimum and Maximum of rows with a text and a list, `("b", (2, 1))`, in a build, which refuses them today: two kinds of references can not be told apart when the program runs. First step: compare the two values of a pair by their own types instead of calling List.<.
+- The same strict on Linux from a new folder and from an update: only two FILE names in the symbol table differ, the parts of the seed are renamed by LinkStamp.AdoptParts. First step: give clang the name of the part, not of the program.
 
 ## Runtime and libraries
 - Faster VM loops: a step costs about 340 ns, nearly all of it dispatch. First step: a profile per instruction kind, then dispatch load, operator, loop end and jump first and fuse the most common pairs. DeltaEngine's sound tests would no longer be slow.
