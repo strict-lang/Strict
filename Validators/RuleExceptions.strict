@@ -21,7 +21,7 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 	Sample.Open("A/Bag.strict", List(ValidationIssue) + Grown).Length is 3
 	RuleExceptions(List(Text) + Hosted).Open("A/Bag.strict", List(ValidationIssue) + Issued).Length is 0
 	Sample.Open("Dot.strict", List(ValidationIssue)).Length is 0
-	active = FilterPrefixes(path, issues)
+	active = issues - Warnings(issues)
 	mutable left = Find(Shorten(path))
 	mutable open = List(Mutable(ValidationIssue))
 	for active
@@ -32,21 +32,22 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 	for left
 		open.Add(ValidationIssue(unneeded, value, 1))
 	open
-FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
-	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)
-	logger.Capture(true) is "" and None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
-	None.FilterPrefixes("A/B.strict", List(ValidationIssue) + redundant, false).Length is 0
-	logger.Capture(false).Split("Warning: ").Length is 3
-	if isStrict
-		return issues
-	hasPrefixes = HasPrefixes(false)
-	mutable kept = List(Mutable(ValidationIssue))
+Warnings(issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
+	None.Warnings(List(ValidationIssue) + Issued, false).Length is 0
+	None.Warnings((Issued, Prefixed), false) is (Prefixed)
+	None.Warnings((Issued, redundant), false) is (redundant)
+	None.Warnings((redundant, Prefixed), true).Length is 0
+	hasPrefixes = HasPrefixes(isStrict)
 	for issues
-		if value.ruleName is RedundantTypes.Rule or value.ruleName is TypePrefixes.Rule and hasPrefixes is false
-			logger.Log("Warning: " + ResolveCheck.Locate(path, value.Line, value to Text))
-		else
-			kept.Add(value)
-	kept
+		isLoose = value.ruleName is RedundantTypes.Rule or value.ruleName is TypePrefixes.Rule and hasPrefixes is false
+		if isLoose and isStrict is false
+			value
+WarningLines(path Text, issues ValidationIssues, isStrict = File("./Any.strict").Exists) Texts
+	None.WarningLines("A.strict", (Issued, redundant), false) is (
+		"Warning: A.strict:line 1: " + RedundantTypes.Rule + ": x"
+	)
+	for Warnings(issues, isStrict).Unique
+		"Warning: " + ResolveCheck.Locate(path, value.Line, value to Text)
 HasPrefixes(isStrict Boolean = File("./Any.strict").Exists) Boolean
 	None.HasPrefixes(false) is false and None.HasPrefixes(true)
 	RuleExceptions(List(Text) + ("A/A2.strict: " + TypePrefixes.Rule + ": A2")).HasPrefixes(false)

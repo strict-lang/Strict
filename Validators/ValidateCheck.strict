@@ -40,6 +40,7 @@ Run(folder Text, root Text) Number native
 		folder, FolderRules(folder).ReadmeIssues
 	)
 	Phases.Ask("Looked for package cycles and ran the rules of the project", before)
+	KeptWarnings(folder).Tell(parts)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
 	issues = issues + Folders.TestFolder(folder, root)
@@ -195,6 +196,7 @@ Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference 
 	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference, BinarySources(reached).Stamped.Indexed)
 	for files
 		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
+		KeptWarnings(value).Keep(exceptions.WarningLines(value, issues))
 		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, inferences(index), 0, reached))
 Report(issues Texts) Number
 	Report(List(Text)) is 0

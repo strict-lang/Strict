@@ -1,0 +1,37 @@
+has path Text
+constant extension = ".warned"
+constant folder = "obj/output/KeptWarnings"
+constant warnedFile = folder + "/Kept.strict"
+constant sampleLine = "Warning: ./" + warnedFile + ":line 2: RedundantType: x"
+constant Sample = KeptWarnings(warnedFile)
+Place Text
+	Sample.Place is "./" + folder + "/obj/Kept.strict" + extension + BuildOutput.GateSuffix
+	BuildOutput.Intermediate(path) + extension + BuildOutput.GateSuffix
+Keep(lines Texts) slow
+	Directory.Create(folder + "/obj") is not Error and Sample.Keep(List(Text) + sampleLine) is not Error
+	File(Sample.Place).ReadText is sampleLine
+	Sample.Keep(List(Text)) is not Error and File(Sample.Place).Exists is false
+	if lines.Length > 0
+		Directory.Create(Path(Place).PathOnly.text)
+		File(Place).Write(Text.Combine(lines, "\n"))
+	else if File(Place).Exists
+		File(Place).Delete
+Tell(parts Texts, isStrict = File("./Any.strict").Exists) slow
+	Directory.Create(folder + "/obj") is not Error and File(warnedFile).Write("Run\n\t1") is not Error
+	Sample.Keep(List(Text) + sampleLine) is not Error and logger.Capture(true) is ""
+	Sample.Tell(List(Text) + folder, false) is not Error and Sample.Tell(List(Text) + folder, false) is not Error
+	Sample.Tell(List(Text) + folder, true) is not Error
+	logger.Capture(false).Split("Warning: ").Length is 3
+	for isStrict then List(Text) else Collect(parts)
+		logger.Log(value)
+Collect(parts Texts) Texts slow
+	File(warnedFile).Write("Run\n\t1") is not Error and Sample.Keep(List(Text) + sampleLine) is not Error
+	Sample.Collect(List(Text) + warnedFile).Length is 1 and Sample.Collect(List(Text) + "Missing").Length is 0
+	File(warnedFile).Delete is not Error and Sample.Collect(List(Text) + folder).Length is 0
+	for part, file in parts, Files(part)
+		kept = File(KeptWarnings(file).Place)
+		if File(file).Exists and kept.Exists
+			kept.ReadText
+Files(part Text) Texts slow
+	Sample.Files(warnedFile) is (warnedFile)
+	part.EndsWith(".strict") then List(Text) + part else Directory.Files(part, "*.strict")
