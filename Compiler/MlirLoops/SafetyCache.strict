@@ -6,6 +6,7 @@ constant hashPrefix = "|sh|"
 constant typeShapePrefix = "|ts|"
 constant pureKind = "sp"
 constant callsKey = "|sc"
+constant namesKey = "|sn"
 constant callMainKind = "sc0"
 constant callPooledKind = "sc1"
 constant callDeviceKind = "sc2"
@@ -24,13 +25,16 @@ DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number)).Arm("t")).DirtyIndices is (0, 1, 2)
+	constant fewer = SafetyCache(Safety.Rows.Slice(0, 2), Safety.Rowed.edges, sample.Save(Dictionary(Text, Number)))
+	SafetyCache(Safety.Rows, Safety.Rowed.edges, fewer.Save(Dictionary(Text, Number))).DirtyIndices.Last is 2
 	if functions.Length is 0 or memory.notes.shape is "" or memory.Call(ShapeKey) is not memory.notes.shape
 		return All
 	digests = given.Length is functions.Length then given else Digests
 	shapes = TypeShapes
+	last = Mentions.MarkNames(memory.Call(namesKey).Split("\n"))
 	mutable flags = List(Mutable(Number))
 	for functions
-		isHash = memory.Call(hashPrefix + value.Symbol) is digests(index)
+		isHash = value.Symbol is in last and memory.Call(hashPrefix + value.Symbol) is digests(index)
 		flags.Add(isHash and memory.Call(typeShapePrefix + value.type.Name) is shapes(value.type.Name) then 0 else 1)
 	for Spread(flags)
 		if value is 1
@@ -84,7 +88,11 @@ DirtyMap(dirty Numbers) Dictionary(Number, Boolean)
 Save(pures Dictionary(Text, Number), given = List(Text), calls = Dictionary(Text, Number)) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
 	mutable added = Dictionary(Text, Number)
-	mutable digests = Dictionary((ShapeKey, memory.notes.shape), (callsKey, calls.Length > 0 then "1" else ""))
+	mutable digests = Dictionary(
+		(ShapeKey, memory.notes.shape),
+		(callsKey, calls.Length > 0 then "1" else ""),
+		(namesKey, Text.Combine(CallCycles.Symbols(functions), "\n"))
+	)
 	shapes = TypeShapes
 	mutable nextMethods = Dictionary(Text, MethodEntry)
 	for functions
@@ -97,8 +105,13 @@ Save(pures Dictionary(Text, Number), given = List(Text), calls = Dictionary(Text
 	calls.Length is 0 then updated else SaveCallFlags(updated, calls)
 HasCalls Boolean
 	sample.HasCalls is false
+	SafetyCache(
+		Safety.Rows.Slice(0, 2), sample.edges, sample.Save(Dictionary(Text, Number), List(Text), Dictionary(("A", 1)))
+	).HasCalls is false
 	sample.Save(Dictionary(Text, Number), List(Text), Dictionary(("Rows_Doubled_1", 1))).Call(callsKey) is "1"
-	memory.Call(callsKey) is "1"
+	memory.Call(callsKey) is "1" and memory.Call(namesKey) is Text.Combine(
+		CallCycles.Symbols(functions), "\n"
+	)
 LoadCalls Dictionary(Text, Number)
 	sample.LoadCalls.Length is 9
 	mutable calls = Dictionary(Text, Number)
@@ -130,7 +143,7 @@ Raw(kind Number, dirty Numbers) Numbers
 	dirtySet = DirtyMap(dirty)
 	safety = Safety(functions, edges, memory)
 	flagKind = rawKindPrefix + kind + "|"
-	hasStored = HasCalls
+	hasStored = memory.Call(callsKey) is "1"
 	for functions
 		cached = hasStored and index is not in dirtySet then memory.Flag(
 			flagKind, flagKind + value.Symbol
@@ -157,8 +170,9 @@ WithRaw(dirty Numbers, raws List(Numbers)) EmissionMemory
 WithRawKind(out EmissionMemory, row Numbers, kind Number, dirtySet Dictionary(Number, Boolean)) EmissionMemory
 	sample.WithRawKind(EmissionMemory.Empty, (0, 0, 1), 0, Dictionary(Number, Boolean)).notes.direct.Length is 3
 	prefix = rawKindPrefix + kind + "|"
+	hasStored = memory.Call(callsKey) is "1"
 	mutable flags = Dictionary(Text, Number)
 	for functions
-		if HasCalls is false or index is in dirtySet or memory.Flag(prefix, prefix + value.Symbol) is Number.NotFound
+		if hasStored is false or index is in dirtySet or memory.Flag(prefix, prefix + value.Symbol) is Number.NotFound
 			flags(prefix + value.Symbol) = row(index)
 	flags.Length > 0 then out.SetFlags(prefix, flags) else out

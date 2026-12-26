@@ -12,8 +12,8 @@ constant missingFile = "./Missing.strict"
 constant numberType = "Number"
 constant helperName = "Helper"
 constant stampsExtension = ".stamps"
-constant constKey = "const|"
-constant constPrefix = "constant "
+constant appliedKind = "appliedStamps"
+constant settledSeconds = 2
 constant probeDir = "./obj/output/KnownReuseProbe"
 constant probeFile = probeDir + "/Item.strict"
 constant probeReady = Directory.Create(probeDir + "/obj") is not Error and File(probeFile).Write("Run Number\n\t1") is not Error
@@ -178,12 +178,14 @@ UnseenNames(names Texts, known Dictionary(Text, Boolean)) Texts
 Cache(root Text, normalized Text, known = Dictionary(Text, Number)) Texts slow
 	KnownMentions.Cache(".", "", Dictionary(Text, Number)).Length is 0
 	stampsPath = SourceDisk(root).CachePath(normalized) + stampsExtension
-	if known.Length is 0 and normalized is not "" and File(stampsPath).Exists
+	isNeeded = known.Length is 0 and normalized is not "" and Memo.Has(stampsPath, appliedKind) is false
+	if isNeeded and File(stampsPath).Exists
 		limit = File(stampsPath).Modified
 		lines = WholeFile(stampsPath).SealedText.Split("\n")
 		if lines.Length > 1 and lines.First is root + "\t" + FrontendStamp.Current
 			for lines.Slice(1, lines.Length - 1)
 				ApplyStamp(value, limit)
+		ignore(Memo.Keep(stampsPath, appliedKind, List(Text) + "1"))
 	SourceDisk(root).Read(normalized, known)
 ApplyStamp(line Text, limit Number)
 	KnownMentions.ApplyStamp("bad", 0) is not Error
@@ -192,7 +194,7 @@ ApplyStamp(line Text, limit Number)
 		return
 	file = File(parts(0))
 	modified = file.Modified
-	if modified > 0 and modified < limit and (modified * 1000).Floor to Text is parts(1) and (
+	if modified > 0 and modified + settledSeconds < limit and (modified * 1000).Floor to Text is parts(1) and (
 		file.Length to Text is parts(2)
 	)
 		ignore(Memo.Keep(parts(0), "stamp1", List(Text) + parts(4)))
@@ -200,8 +202,6 @@ ApplyStamp(line Text, limit Number)
 			ignore(Memo.Keep(parts(0), "stamp0", List(Text) + parts(4)))
 		ignore(Memo.Keep(parts(0), "digest128", List(Text) + parts(5)))
 		ignore(Memo.Keep(parts(0), SourceScans.SignatureKind, List(Text) + parts(6)))
-	else
-		ignore(Memo.Keep(parts(0), "oldSig", List(Text) + parts(6)))
 SaveStamps(root Text, normalized Text, files Texts) Texts slow
 	KnownMentions.SaveStamps(".", "", List(Text)).Length is 0
 	if files.Length is 0 or normalized is "" or SourceDisk(root).IsHeld(normalized)
@@ -222,44 +222,3 @@ SaveStamps(root Text, normalized Text, files Texts) Texts slow
 			), "\t"))
 	ignore(WholeFile(SourceDisk(root).CachePath(normalized) + stampsExtension).Seal(Text.Combine(rows, "\n")))
 	files
-MarkedConstants(edited Texts, prior Dictionary(Text, Text)) Dictionary(Text, Boolean) slow
-	KnownMentions.MarkedConstants(List(Text), Dictionary(Text, Text)).Length is 0
-	mutable marked = Dictionary(Text, Boolean)
-	for edited
-		mutable found = List(Mutable(Text))
-		for File(value).Exists then Fusion.Read(value) else List(Text)
-			if value.StartsWith(constPrefix)
-				found.Add(value)
-		key = constKey + value
-		if Text.Combine(found, "\n") is not (key is in prior then prior(key) else "")
-			marked(ResolveCheck.TypeName(value)) = true
-	marked
-UsedConstants(files Texts, spread Dictionary(Text, Boolean), prior Dictionary(Text, Text), edited = List(Text)) Texts
-	KnownMentions.UsedConstants(List(Text), Dictionary(Text, Boolean), Dictionary(Text, Text)).Length is 0
-	KnownMentions.UsedConstants(
-		(missingFile, crateLead),
-		Dictionary(("Missing", true)),
-		Dictionary((constKey + missingFile, constPrefix + "Lim = 1")),
-		List(Text) + missingFile
-	) is ("Lim")
-	mutable names = List(Mutable(Text))
-	for edited.Length > 0 then edited else files
-		if edited.Length > 0 or ResolveCheck.TypeName(value) is in spread
-			oldLines = constKey + value is in prior then prior(constKey + value).Split("\n") else List(Text)
-			nowLines = File(value).Exists then ConstantLines(Fusion.Read(value)).Unindented else List(Text)
-			for edited.Length > 0 then oldLines - nowLines + (nowLines - oldLines) else oldLines + nowLines
-				name = value.StartsWith(constPrefix) then value.Substring(9).Trim.Split(" ").First.Split("=").First.Split(
-					"("
-				).First else ""
-				if name is not "" and name is not in names
-					names.Add(name)
-	names
-HasAnyToken(file Text, names Texts) Boolean
-	KnownMentions.HasAnyToken(missingFile, List(Text))
-	if names.Length is 0
-		return true
-	text = Text.Combine(Fusion.Read(file), "\n")
-	for names
-		if text.IndexOf(value) >= 0
-			return true
-	false

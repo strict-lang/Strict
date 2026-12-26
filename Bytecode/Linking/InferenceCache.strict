@@ -148,9 +148,10 @@ SharedDirty(sourced BinarySources, pos Numbers, stored Numbers) Numbers slow
 	total = (stored.Length / 2).Floor
 	storedStamps = stored.Slice(0, total)
 	storedSigs = stored.Slice(total, total)
+	signing = LinkSignature(sourced.sources)
 	mutable dirty = List(Mutable(Number))
 	for pos
-		if value < 0 or storedStamps(value) is not sourced.stamps(index) and LinkSignature.HasSigChange(
+		if value < 0 or storedStamps(value) is not sourced.stamps(index) and signing.HasSigChange(
 			sourced.sources(index), storedSigs, value
 		)
 			dirty.Add(index)

@@ -1,0 +1,78 @@
+constant Variable = "STRICT_INCREMENTAL_TURN"
+constant Served = "1"
+constant Direct = "0"
+constant leafFile = "Logic/Leaf.strict"
+constant spanned = "\tamount * Span"
+constant leaf = Text.Combine((
+	"has level Number\nconstant Span = 420",
+	"Power(count Number) Number\n\tLogic/Leaf(1).Power(2) is 7\n\t(count + level) * 2 + 1",
+	"Spanned(amount Number) Number\n\tLogic/Leaf(1).Spanned(0) is 0\n\tamount * Span",
+	"Shift(count Number) Number\n\tLogic/Leaf(1).Shift(0) is 0\n\tcount * 3"
+), "\n")
+constant middle = Text.Combine((
+	"has level Number\nTwice(count Number) Number\n\tMiddle(1).Twice(2) is 14\n\tLogic/Leaf(level).Power(count) * 2",
+	"Wide(count Number) Number\n\tMiddle(1).Wide(0) is 0\n\tLogic/Leaf(level).Spanned(count)",
+	"Far(count Number) Number\n\tMiddle(1).Far(0) is 0\n\tcount * Logic/Leaf.Span",
+	"Moved(count Number) Number\n\tMiddle(1).Moved(2) is 6\n\tLogic/Leaf(level).Shift(count)"
+), "\n")
+constant main = Text.Combine((
+	"has logger\nRun\n\tlogger.Log((Middle(1).Twice(3) to Text) + \" \" + (Middle(1).Wide(2) to Text))",
+	"\tlogger.Log((Middle(1).Far(1) to Text) + \" \" + (Middle(1).Moved(1) to Text))"
+), "\n")
+constant unchanged = "18 840\n420 3"
+constant Edits = (
+	("18 842\n421 3", leaf.Replace("420", "421")),
+	("18 850\n420 3", leaf.Replace(spanned, spanned + " + amount * 5")),
+	(
+		"18 850\n420 3",
+		leaf.Replace("Number\nconstant", "Number\nhas extra = 5\nconstant").Replace(spanned, spanned + " + amount * extra")
+	),
+	("!Power(2) is 7", leaf.Replace("* 2 + 1", "* 2 + 2")),
+	("!Moved(2) is 6", leaf.Replace("\tcount * 3", "\tcount * 4"))
+)
+constant holder = "has first Number\nhas second Number"
+constant readerMain = "has logger\nRun\n\tlogger.Log(Reader.Read(Holder(1, 2)) to Text)"
+constant Returned = (
+	(
+		"6",
+		"Holder.strict", holder,
+		"Reader.strict", "Read(holder) Number\n\tmutable sum = 0\n\tfor 3\n\t\tsum = sum + holder.second\n\tsum",
+		"Main.strict", readerMain
+	),
+	(
+		"2",
+		"Holder.strict", holder.Replace("second Number", "second Byte"),
+		"Main.strict", "has logger\nRun\n\tlogger.Log(Holder(1, 2).second to Text)"
+	),
+	("6", "Main.strict", readerMain),
+	("6", "Holder.strict", holder)
+)
+constant Reseeded = (
+	(
+		"2",
+		"Base.strict", "constant Seed = 1",
+		"Alias.strict", "constant Doubled = Base.Seed * 2",
+		"Reader.strict", "Read Number\n\tAlias.Doubled",
+		"Main.strict", "has logger\nRun\n\tlogger.Log(Reader.Read to Text)"
+	),
+	("4", "Base.strict", "constant Seed = 2"),
+	("2", "Base.strict", "constant Seed = 1")
+)
+constant ServedFirst = Alternated.Steps(Served, Direct)
+constant DirectFirst = Alternated.Steps(Direct, Served)
+Steps(first Text, second Text) List(Texts)
+	Alternated.Steps(Served, Direct).Length is Edits.Length * 4 + 1
+	Alternated.Steps(Served, Direct)(1) is Alternated.Turn(Served, Edits.First.First, Edits.First.Last)
+	Alternated.Steps(Served, Direct)(3).Last is Edits.First.Last and Alternated.Steps(Served, Direct)(4).Last is leaf
+	mutable steps = List(Mutable(List(Text))) + (
+		Turn(first, unchanged, leaf) + "Middle.strict" + middle + "Main.strict" + main
+	)
+	for Edits
+		steps.Add(Turn(first, value.First, value.Last))
+		steps.Add(Turn(first, unchanged, leaf))
+		steps.Add(Turn(second, value.First, value.Last))
+		steps.Add(Turn(second, unchanged, leaf))
+	steps
+Turn(server Text, expected Text, content Text) Texts
+	Alternated.Turn(Direct, "3", "Run") is ("3", "=" + Variable, Direct, leafFile, "Run")
+	(expected, "=" + Variable, server, leafFile, content)

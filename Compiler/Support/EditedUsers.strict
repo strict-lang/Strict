@@ -78,15 +78,14 @@ Safe(oldTypes List(TypeEntry), newTypes List(TypeEntry), recorded Texts) EditedU
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newBody, List(Text)).All.Length is 0
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newUnused, List(Text)).edited.Length is 0
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + addedUsed, List(Text)).edited is (Body)
-	prior = AnswerKey.SeedTypes(oldTypes, edited)
-	if edited.Length is 0 or prior.Length is 0 or newTypes.Length is 0 or HasNonStrict(recorded)
+	if edited.Length is 0 or oldTypes.Length is 0 or newTypes.Length is 0 or HasNonStrict(recorded)
 		return value
 	ambiguity = LinkSignature.Ambiguous(ResolveCheck.TypeNames(files))
 	mutable kept = List(Text)
 	for edited
-		if ResolveCheck.TypeName(value) is in ambiguity or IsAffecting(value, prior, newTypes)
+		if ResolveCheck.TypeName(value) is in ambiguity or IsAffecting(value, oldTypes, newTypes)
 			kept = kept + value
-	filters = Filters(kept, ambiguity, prior, newTypes)
+	filters = Filters(kept, ambiguity, oldTypes, newTypes)
 	EditedUsers(files, kept, root, filters.Length > 0 then filters else needed)
 Filters(kept Texts, ambiguity Texts, old List(TypeEntry), next List(TypeEntry)) Dictionary(Text, Texts) slow
 	None.Filters(List(Text), List(Text), List(TypeEntry), List(TypeEntry)).Length is 0
@@ -186,10 +185,11 @@ MentionsAny(names Texts, editedFile Text) Boolean slow
 	false
 ContainsAny(path Text, names Texts) Boolean slow
 	None.ContainsAny("MissingFileProbe.strict", List(Text) + "Any") is false
-	if File(path).Exists is false
-		return false
-	words = Tokenizer(Text.Combine(Fusion.Read(path), "\n")).Names
+	constant used = "obj/output/EditedContains.strict"
+	File(used).Write("Run Number\n\tLeaf(1).Shift(2)") is not Error and None.ContainsAny(used, List(Text) + "Shift")
+	None.ContainsAny(used, List(Text) + "Added") is false
+	content = File(path).Exists then Text.Combine(Fusion.Read(path), "\n") else ""
 	for names
-		if value is in words
+		if content.IndexOf(value) >= 0
 			return true
 	false

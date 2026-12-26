@@ -2,7 +2,6 @@ has folder Text
 has command Text
 has target Text
 constant strictExtension = ".strict"
-constant serverVariable = "STRICT_SERVER"
 constant missingStrict = "./Missing.strict"
 constant seeding = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant buildCommand = "build"
@@ -93,16 +92,6 @@ SeedStamps(path Text) Dictionary(Text, Number) slow
 	start > 0 then BinarySources(
 		cache.Root(header.names), header.stream.Slice(start + 2, header.names.Length)
 	).Indexed else Dictionary(Text, Number)
-SeededStamps(path Text, oldStamps Dictionary(Text, Number)) Dictionary(Text, Number) slow
-	AnswerKey.SeededStamps(missingStrict, Dictionary(Text, Number)).Length is 0
-	oldStamps.Length > 0 or Process.Variable(serverVariable) is not "0" then oldStamps else SeedStamps(path)
-SeedFiles(files Texts) List(TypeEntry) slow
-	AnswerKey.SeedFiles(List(Text) + missingStrict).Length is 0
-	for files
-		cache = BinaryFile(FileCompiler.Normalize(value))
-		entries = File(cache.Path).Exists then cache.Head(WholeFile(cache.Path).SealedBytes) else List(ZipEntry)
-		if SeedHeader(entries).stream.Length > 0 and entries(1).Name.EndsWith(".bytecode")
-			EntryDecoder.Of(entries(1).content).Type
 SeedAll(path Text, files Texts) List(TypeEntry) slow
 	AnswerKey.SeedAll(missingStrict, List(Text)).Length is 0
 	cache = BinaryFile(FileCompiler.Normalize(path))
@@ -113,21 +102,6 @@ SeedAll(path Text, files Texts) List(TypeEntry) slow
 	types.Length > 1 and TypeEntry.ShortName(types.First.Name) is ResolveCheck.TypeName(path) then types else List(
 		TypeEntry
 	)
-Fallback(path Text, files Texts, edited Texts) List(TypeEntry) slow
-	AnswerKey.Fallback(missingStrict, List(Text), List(Text)).Length is 0
-	isSmall = edited.Length > 0 and edited.Length <= InferenceDisk.MaxLeaves and FileCompiler.Normalize(
-		path
-	) is not in edited
-	isSmall then SeedAll(path, files) else List(TypeEntry)
-SeedSignatures(types List(TypeEntry)) Texts
-	AnswerKey.SeedSignatures(seeding) is List(Text) + (TypeEntry.CharacterEntry.Name + ":")
-	for types.Slice(1, types.Length - 1)
-		value.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(value), BinaryLinks.Separator)
-SeedTypes(prior List(TypeEntry), files Texts) List(TypeEntry) slow
-	AnswerKey.SeedTypes(List(TypeEntry), List(Text) + missingStrict).Length is 0
-	prior.Length > 0 or files.Length is 0 or Process.Variable(
-		serverVariable
-	) is not "0" then prior else SeedFiles(files)
 Stamp(stored Dictionary(Text, Number), path Text) Number
 	AnswerKey.Stamp(Dictionary(("./Any.strict", 5)), "./Any.strict") is 5
 	AnswerKey.Stamp(Dictionary(Text, Number), missingStrict) is 0

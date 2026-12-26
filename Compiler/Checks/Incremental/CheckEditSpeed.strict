@@ -48,7 +48,27 @@ Check(folder Text) Text slow
 	for Range(0, rounds)
 		candTimes.Add(RunEdits(folder + "/c", tool, candSlot))
 		baseTimes.Add(RunEdits(folder + "/b", installed, baseSlot))
-	Compare(Median(candTimes), Median(baseTimes))
+	slow = Compare(Median(candTimes), Median(baseTimes))
+	slow is "" then PullProblem(folder + "/pull") else slow
+PullProblem(folder Text) Text slow
+	candidate = PullSeconds(folder + "/c", tool, candSlot)
+	allowed = PullSeconds(folder + "/b", installed, baseSlot) * maxRatio + marginSeconds
+	measured = candidate.Round(3) + " s for a pull of many files, allowed " + allowed.Round(3) + " s"
+	if candidate > allowed
+		return "PullSlow: " + measured
+	logger.Log("CheckEditSpeed passed: " + measured)
+	""
+PullSeconds(folder Text, exe Text, slot Text) Number slow
+	Process.ChangeVariable(slotVar, slot)
+	mutable times = List(Mutable(Number))
+	for Range(0, rounds + 1)
+		PulledProject(folder).Write(value + 2)
+		Process.Wait(PulledProject.SettleSeconds)
+		started = Process.Elapsed
+		if BuildMain(exe, folder).exitCode is not 0
+			return validCeiling
+		times.Add(Process.Elapsed - started)
+	Median(times.Slice(1, rounds))
 Compare(candMed Number, baseMed Number) Text slow
 	kept = Fusion.Read(drifts)
 	before = Known(kept, Stamp(installed))

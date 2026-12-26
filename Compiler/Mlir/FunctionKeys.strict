@@ -5,6 +5,7 @@ has memory = EmissionMemory.Empty
 constant fkTypeKey = "|fkt"
 constant fkDigestPrefix = "|fd|"
 constant fkWeightKind = "fw"
+constant heldName = "Holder"
 constant holding = TypeEntry(UsedTypes.Holder, methods = List(MethodEntry) + MethodEntry.CountingLoop)
 constant calling = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Holder", "Run", "None"), List(Number), -1))
 constant caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + calling)
@@ -67,16 +68,23 @@ CombineWeights(mentions Numbers) Numbers
 		own = Closures.Wide(value.Symbol + "|" + digests(index))
 		(own + Mark(value.safeCalls, value.Symbol) + mentions(index)) % Closures.Limit
 TypeStamp(hashes Dictionary(Text, Number)) Text
-	Reached.TypeStamp(Dictionary(("Holder", 5))) is Reached.TypeStamp(Dictionary(("Holder", 5)))
+	Reached.TypeStamp(Dictionary((heldName, 5))) is Reached.TypeStamp(Dictionary((heldName, 5)))
 	mutable sum = 0
 	for hashes
 		sum = (sum + HashCode(value.Key + "=" + value.Value).number) % Closures.Limit
 	sum to Text
 Mentions(hashes Dictionary(Text, Number), typeKey Text) Numbers
 	Reached.Mentions(Dictionary(Text, Number), "").Length is 3
+	constant before = Dictionary((heldName, 5))
+	constant after = Dictionary((heldName, 7))
+	constant older = Reached.StoreMemory(EmissionMemory.Empty, "5", Reached.Mentions(before, "5"))
+	constant renewed = FunctionKeys(Listed.Slice(2, 1), List(Numbers) + List(Number), List(Text) + "c").StoreMemory(
+		older, "7", List(Number) + 0
+	)
+	FunctionKeys(Reached, memory = renewed).Mentions(after, "7") is Reached.Mentions(after, "7")
 	if memory.Call(fkTypeKey) is typeKey and typeKey is not ""
 		for functions
-			cached = memory.Call(fkDigestPrefix + value.Symbol) is digests(index) then memory.Flag(
+			cached = memory.Call(fkDigestPrefix + value.Symbol) is JoinStamp(index, typeKey) then memory.Flag(
 				fkWeightKind, fkWeightKind + "|" + value.Symbol
 			) else Number.NotFound
 			cached is not Number.NotFound then cached else MentionDirect(value, hashes)
@@ -84,8 +92,11 @@ Mentions(hashes Dictionary(Text, Number), typeKey Text) Numbers
 		mentioned = Collect(hashes)
 		for functions
 			Mention(value, mentioned)
+JoinStamp(index Number, typeKey Text) Text
+	Reached.JoinStamp(1, "7") is "b 7"
+	digests(index) + " " + typeKey
 MentionDirect(function EmitFunction, hashes Dictionary(Text, Number)) Number
-	Reached.MentionDirect(Listed(1), Dictionary(("Holder", 5))) >= 0
+	Reached.MentionDirect(Listed(1), Dictionary((heldName, 5))) >= 0
 	mutable sum = 0
 	for Sign(function)
 		sum = (sum + Sum(value, hashes)) % Closures.Limit
@@ -98,17 +109,17 @@ StoreMemory(prior EmissionMemory, typeKey Text, mentions Numbers) EmissionMemory
 	mutable addedCalls = isSame then Dictionary(Text, Text) else Dictionary((fkTypeKey, typeKey))
 	mutable addedFlags = Dictionary(Text, Number)
 	for functions
-		if isSame is false or prior.Call(fkDigestPrefix + value.Symbol) is not digests(index) or prior.Flag(
+		if isSame is false or prior.Call(fkDigestPrefix + value.Symbol) is not JoinStamp(index, typeKey) or prior.Flag(
 			fkWeightKind, fkWeightKind + "|" + value.Symbol
 		) is Number.NotFound
-			addedCalls(fkDigestPrefix + value.Symbol) = digests(index)
+			addedCalls(fkDigestPrefix + value.Symbol) = JoinStamp(index, typeKey)
 			addedFlags(fkWeightKind + "|" + value.Symbol) = mentions(index)
 	addedCalls.Length is 0 and addedFlags.Length is 0 then prior else prior.RememberAll(
 		addedCalls
 	).SetFlags(fkWeightKind, addedFlags)
 Collect(hashes Dictionary(Text, Number)) Dictionary(Text, Number)
-	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Strict/Holder") is 5
-	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Run") is 0
+	Reached.Collect(Dictionary((heldName, 5), ("Inner", 7)))("Strict/Holder") is 5
+	Reached.Collect(Dictionary((heldName, 5), ("Inner", 7)))("Run") is 0
 	mutable known = Dictionary(Text, Number)
 	for function, entry, text in functions, function.method.instructions, entry.texts
 		if text is not in known
@@ -118,7 +129,7 @@ Collect(hashes Dictionary(Text, Number)) Dictionary(Text, Number)
 			known(text) = Sum(text, hashes)
 	known
 Sum(text Text, hashes Dictionary(Text, Number)) Number
-	Reached.Sum("Strict/List(Holder)", Dictionary(("Holder", 5), ("List", 7))) is 12
+	Reached.Sum("Strict/List(Holder)", Dictionary((heldName, 5), ("List", 7))) is 12
 	Reached.Sum("Spare.Zoom", Dictionary(("=Zoom", 3))) is 3
 	mutable sum = 0
 	for TypeKeys.Both.Names(text)

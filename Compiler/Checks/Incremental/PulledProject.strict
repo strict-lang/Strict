@@ -1,0 +1,22 @@
+has folder Text
+constant SettleSeconds = 2.1
+constant count = 150
+constant letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+constant opening = "has logger\nRun\n\tlogger.Log(Total to Text)\nTotal Number\n\tmutable sum = 0"
+constant probe = PulledProject("obj/output/PulledProject")
+Write(factor Number) slow
+	probe.Write(4) is not Error and File(probe.folder + "/PartAA.strict").ReadText is Code("PartAA", 4)
+	File(probe.folder + "/Main.strict").ReadText.EndsWith("\tsum = sum + PartFT(1).Turn.Move(1)\n\tsum")
+	ignore(Directory.Create(folder))
+	mutable lines = List(Mutable(Text)) + opening
+	for Range(0, count)
+		File(folder + "/" + Name(value) + ".strict").Write(Code(Name(value), factor))
+		lines.Add("\tsum = sum + " + Name(value) + "(1).Turn.Move(1)")
+	File(folder + "/Main.strict").Write(Text.Combine(lines + "\tsum", "\n"))
+Name(index Number) Text
+	probe.Name(0) is "PartAA" and probe.Name(27) is "PartBB"
+	"Part" + letters((index / letters.Length).Floor) + letters(index % letters.Length)
+Code(name Text, factor Number) Text
+	probe.Code("A", 2).EndsWith("\tcount * 2\nTurn A\n\tA(level + 0)")
+	tested = "has level Number\nMove(count Number) Number\n\t" + name + "(1).Move(0) is 0\n"
+	tested + "\tcount * " + factor + "\nTurn " + name + "\n\t" + name + "(level + 0)"

@@ -199,9 +199,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
-		PendingStore.Empty.ServeHost(
-			value, path, files, isSameSet then List(Text) else BodyReuse.Select(files, sourceStamps, indexed)
-		),
+		PendingStore.Empty.ServeHost(value, path, BodyReuse.Select(files, sourceStamps, indexed), isSameSet),
 		known = isSameSet and known.Length > 0 then (
 			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
 				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps
@@ -222,9 +220,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	)
 	answer = Execute(
 		seeded,
-		editedFiles = BodyReuse.ConstantUsers(
-			files, BodyReuse.Select(files, sourceStamps, indexed), constantLines, FileCompiler.Normalize(path)
-		)
+		editedFiles = BodyReuse.Select(files, sourceStamps, indexed)
 	).Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(
@@ -303,14 +299,17 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
 	indexed = linked.linker.Sourced.Indexed
 	for linked.linker.Sourced.sources
-		if value is not in sourceStamps or sourceStamps(value) is not indexed(value)
-			sigKey = RealPath.Key(TypeSource.Absolute(value))
-			if Memo.Has(sigKey, LinkSignature.SigHashKind) is false or BinarySources.Stamp(value) is not indexed(value)
-				ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, SourceScans.Describe(value, indexed(value))).Length > 0)
+		sigKey = RealPath.Key(TypeSource.Absolute(value))
+		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
+			sourceStamps(value) is not indexed(value)
+		)
+			ignore(BinarySources.Stamp(value) is not indexed(value) or Memo.Keep(
+				sigKey, LinkSignature.SigHashKind, SourceScans.Describe(value, indexed(value))
+			).Length > 0)
 	Answer(
 		answer,
 		known = answer.Forget(own),
-		digests = BodyReuse.KeepConstants(constantLines, linked.linker.Sourced.sources, editedFiles)
+		digests = BodyReuse.RecordConstants(linked.linker.Sourced.sources, constantLines, editedFiles)
 	)
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
@@ -345,10 +344,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 		cache.Save(cache.Pack(
 			sourced.Seal(cache.source),
 			(List(TypeEntry) + whole) + kept.Slice(1, kept.Length - 1),
-			links - "",
-			editedFiles.Length > 0 then PendingStore.Empty.ReusedEntries(cache, whole.Name, editedFiles) else Dictionary(
-				Text, ZipEntry
-			)
+			links - ""
 		))
 		VerdictLog.Of(cache.source).Renew(sourced)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(TypeEntry)) Answer

@@ -9,9 +9,10 @@ has root = ""
 has checked = noSources
 has known = Dictionary(Text, TypeEntry)
 constant noSources = BinarySources(List(Text))
-constant bytecodeExt = ".bytecode"
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
+constant startFile = "./A.strict"
+constant addedFile = "./B.strict"
 constant lateRoot = "obj/output/LinksLate"
 constant latePath = LinkCache(lateRoot).CachePath(LinkCache.Many, true)
 constant lateSources = BinarySources(LinkCache.Many).Stamped
@@ -82,59 +83,31 @@ SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Exe
 		execute.known,
 		execute.known.Length * 2 >= sourced.sources.Length or sourced.sources.Length < InferenceDisk.MinimumFiles
 	)
-	seedStamps = path is not "" and execute.seedTypes.Length is 0 then AnswerKey.SeedStamps(path) else Dictionary(
-		Text, Number
+	Execute(execute, known = cachedKnown, sourceStamps = sourced.Indexed, vault = lazyVault)
+ServeHost(execute Execute, path Text, changed Texts, isSameSet Boolean) Execute
+	PendingStore.Empty.ServeHost(Execute, "Missing.strict", List(Text), true) is Execute
+	constant seeded = Execute(seedTypes = LinkRound.Greeting.entries, seedSignatures = List(Text) + "Strict/Missing:")
+	PendingStore.Empty.ServeHost(seeded, "Missing.strict", List(Text) + "A.strict", false).seedTypes.Length is 0
+	isValid = isSameSet or BodyReuse.HasConstantChange(changed, execute.constantLines) is false and AnswerKey.IsSeeded(
+		execute.seedTypes, execute.seedSignatures, path, execute.sourceStamps
 	)
-	raw = seedStamps.Length > 0 then BodyReuse.Select(sourced.sources, seedStamps, sourced.Indexed, true) else List(
-		Text
+	isValid then execute else Execute(execute, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+FindPrior(path Text, last Answer) Answer slow
+	Empty.FindPrior("Missing.strict", Answer.Edited) is Answer.Edited
+	Empty.FindPrior("Missing.strict", Answer.Empty).stamps.Length is 0
+	last.stamps.Length > 0 or Process.Variable("STRICT_SERVER") is not "0" then last else Answer(
+		last, Types = AnswerKey.SeedAll(path, List(Text)), stamps = AnswerKey.SeedStamps(path)
 	)
-	edited = seedStamps.Length > 0 then (
-		execute.constantLines.Length is 0 and HasSameSigs(raw) then raw else BodyReuse.ConstantUsers(
-			sourced.sources, raw, execute.constantLines, FileCompiler.Normalize(path)
-		)
-	) else execute.editedFiles
-	isBody = edited.Length > 0 and edited.Length <= InferenceDisk.MaxLeaves and FileCompiler.Normalize(
-		path
-	) is not in edited
-	seeds = isBody then AnswerKey.SeedAll(path, sourced.sources) else execute.seedTypes
-	sigs = seeds.Length > 1 and execute.seedSignatures.Length is 0 then AnswerKey.SeedSignatures(
-		seeds
-	) else execute.seedSignatures
-	Execute(
-		execute,
-		known = cachedKnown,
-		sourceStamps = sourced.Indexed,
-		vault = lazyVault,
-		seedTypes = seeds,
-		seedSignatures = sigs,
-		editedFiles = edited
+FillStamps(stored Dictionary(Text, Number), gate Answer) Dictionary(Text, Number)
+	Empty.FillStamps(Dictionary(Text, Number), Answer.Edited).Length is 0
+	constant next = Answer(
+		Answer.Empty, stamps = Dictionary((startFile, 2), (addedFile, 3)), files = (startFile, addedFile)
 	)
-HasSameSigs(paths Texts) Boolean slow
-	PendingStore.Empty.HasSameSigs(List(Text))
-	for paths
-		old = Memo.Texts(value, "oldSig")
-		if old.Length is 0 or old.First is not (LinkSignature.SigHash(value) to Text)
-			return false
-	true
-ReusedEntries(cache BinaryFile, ownName Text, editedFiles Texts) Dictionary(Text, ZipEntry)
-	PendingStore.Empty.ReusedEntries(BinaryFile("Missing.strict"), "", List(Text)).Length is 0
-	if File(cache.Path).Exists is false
-		return Dictionary(Text, ZipEntry)
-	skipped = ResolveCheck.TypeNames(editedFiles) + TypeEntry.ShortName(ownName)
-	mutable map = Dictionary(Text, ZipEntry)
-	for cache.Unpack(WholeFile(cache.Path).SealedBytes)
-		if value.Name.EndsWith(bytecodeExt) and TypeEntry.ShortName(value.Name.Replace(bytecodeExt, "")) is not in skipped
-			map(value.Name) = value
-	map
-ServeHost(execute Execute, path Text, files Texts, changed Texts) Execute slow
-	PendingStore.Empty.ServeHost(Execute, "Missing.strict", List(Text), List(Text)) is Execute
-	seeds = execute.seedTypes.Length > 0 then execute.seedTypes else AnswerKey.Fallback(path, files, changed)
-	sigs = execute.seedTypes.Length > 0 then execute.seedSignatures else (
-		seeds.Length > 1 then AnswerKey.SeedSignatures(seeds) else List(Text)
-	)
-	isValid = changed.Length is 0 or BodyReuse.HasConstantChange(
-		changed, execute.constantLines, true
-	) is false and AnswerKey.IsSeeded(seeds, sigs, path, execute.sourceStamps)
-	isValid then Execute(execute, seedTypes = seeds, seedSignatures = sigs) else Execute(
-		execute, seedTypes = List(TypeEntry), seedSignatures = List(Text)
-	)
+	Empty.FillStamps(Dictionary((startFile, 1)), next) is Dictionary((startFile, 1), (addedFile, 3))
+	if stored.Length is 0
+		return stored
+	mutable filled = stored
+	for gate.files
+		if value is not in filled
+			filled(value) = AnswerKey.Stamp(gate.stamps, value)
+	filled

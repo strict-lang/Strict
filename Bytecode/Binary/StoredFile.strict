@@ -1,6 +1,6 @@
 has path Text
 constant only = ("strictbinary", "validated", "warned", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted")
-constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "failed", "sources", "link", "links", "turn", "folders", "hints", "checked", "test")
+constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "failed", "sources", "stamps", "link", "links", "turn", "folders", "hints", "checked", "test")
 constant programs = ("exe", "js", "wasm", "html", "map")
 constant owners = ("Tests", "Bootstrap", "NativeCompiler", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
 constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")
@@ -17,6 +17,7 @@ IsOwn Boolean slow
 	StoredFile("obj/A.lto/llvmcache-1").IsOwn and StoredFile("obj/Tests.part1-0.txt").IsOwn
 	StoredFile("Math/obj/Size.test").IsOwn and StoredFile("Math/obj/Tests").IsOwn is false
 	StoredFile("Math/obj/Validated.stamp").IsOwn and StoredFile("Math/obj/Size.test-3.o").IsOwn
+	StoredFile("Math/obj/.sources.stamps").IsOwn and StoredFile("Math/obj/Replies.stamps").IsOwn is false
 	StoredFile("Math/obj/Validated.stamp.gate").IsOwn and StoredFile("Math/obj/Size.rc").IsOwn
 	parts = Path(path).FileName.text.Split(".")
 	last = parts.Last

@@ -20,12 +20,13 @@ Outdate(stored BinarySources, sigs Numbers, requested BinarySources) Texts slow
 	constant moved = BinarySources(List(Text) + "./Math/A.strict", List(Number) + 1)
 	LinkVault.Outdate(BinarySources.Mixed, (0, 0, 0), moved) is ("A")
 	known = LinkSignature.MarkOwned(ResolveCheck.TypeNames(stored.sources))
+	signing = LinkSignature(requested.sources)
 	pos = SharedInference.IndexFiles(stored.sources)
 	mutable outdated = List(Mutable(Text))
 	for requested.sources
 		short = ResolveCheck.TypeName(value)
 		isEdited = value is in pos and stored.stamps(pos(value)) is not requested.stamps(index)
-		hasChange = isEdited and LinkSignature.HasSigChange(value, sigs, pos(value))
+		hasChange = isEdited and signing.HasSigChange(value, sigs, pos(value))
 		if value is not in pos and short is in known or hasChange
 			outdated.Add(short)
 	outdated

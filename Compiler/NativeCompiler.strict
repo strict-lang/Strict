@@ -73,17 +73,19 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and IsTested(rest) and HoldCheck(rest(1)).IsTrusted(rest(0))
+	before = PendingStore.Empty.FindPrior(rest(0), answer)
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false
-		isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(rest(0)).FileName.text is selfBuild or IsPlain(
-			rest
-		) and gate.Types.Length > 0 and Directory.Exists(rest(0)) is false and (
-			answer.Types.Length > 0 or File(BinaryFile(FileCompiler.Normalize(rest(0))).Path).Exists
-		)
+		isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(rest(0)).FileName.text is selfBuild
 		judged = isJudged then gate else ReleaseFolder(logger, rest(0)).Verify(rest(1), IsPlain(rest))
 		if judged.code % TestCodegen.SlowStep is not 0
 			return judged.code % TestCodegen.SlowStep
-	runningTests = ParallelTests(logger, rest(0)).Prepare(gate, rest, answer.Types, answer.stamps)
+	runningTests = ParallelTests(logger, rest(0)).Prepare(
+		gate,
+		rest,
+		before.Types,
+		answer.stamps.Length > 0 then answer.stamps else PendingStore.Empty.FillStamps(before.stamps, gate)
+	)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
 		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false

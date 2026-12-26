@@ -127,7 +127,7 @@ InvalidNames(files Texts, stored Numbers, current Numbers, storedSigs Numbers) D
 			keptSig = index < storedSigs.Length then storedSigs(index) else KeptSig(memo, stored, index)
 			isInvalid = stored.Length is 0 then IsStale(
 				value, index < current.Length then current(index) else 0, memo, keptSig
-			) else LinkSignature.HasSigChange(value, List(Number) + keptSig, 0)
+			) else LinkSignature(files).HasSigChange(value, List(Number) + keptSig, 0)
 			if isInvalid
 				invalid(ResolveCheck.TypeName(value)) = true
 	invalid

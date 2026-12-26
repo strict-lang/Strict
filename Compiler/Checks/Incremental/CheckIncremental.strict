@@ -137,7 +137,8 @@ constant Scenarios = (
 	Linked.ConstBody, Linked.ConstRange, Linked.ConstRefused, Linked.BodyNewCall, Linked.BodySigChange,
 	Linked.ConstChain, Linked.ConstDefault, Linked.ConstInline, Linked.ConstLoop,
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
-	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait
+	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait,
+	Alternated.ServedFirst, Alternated.DirectFirst, Alternated.Returned, Alternated.Reseeded
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -147,7 +148,8 @@ constant names = (
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
 	"ConstChain", "ConstDefault", "ConstInline", "ConstLoop", "Parted", "Interrupted",
-	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait"
+	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
+	"ServedFirst", "DirectFirst", "Returned", "Reseeded"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -214,6 +216,7 @@ RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
 RunScenario(work Text, steps List(Texts), cutoff Text) Text slow
 	Process.ChangeVariable(symbolsVar, "")
 	Process.ChangeVariable(Stopped.ToolVariable, "")
+	Process.ChangeVariable(Alternated.Variable, "")
 	for steps
 		Apply(work, value)
 		problem = Step(work, value.First, work + "Fresh" + index, cutoff)
@@ -255,8 +258,9 @@ Step(work Text, expected Text, fresh Text, cutoff Text) Text slow
 	ignore(Directory.Delete(fresh))
 	if Fits(reference, expected) is false
 		return "the fresh build gave [" + reference + "], written down is [" + expected + "]"
-	served = Build(work, "1", "", command)
-	direct = Build(work, "0", "", command)
+	turn = Process.Variable(Alternated.Variable)
+	served = turn is Alternated.Direct then reference else Build(work, Alternated.Served, "", command)
+	direct = turn is Alternated.Served then reference else Build(work, Alternated.Direct, "", command)
 	Differs("served", served, reference, expected) + Differs("direct", direct, reference, expected)
 Differs(kind Text, quick Text, reference Text, expected Text) Text
 	probe.Differs("served", "exit 0: 3\n", "exit 0: 3\n", "3") is ""

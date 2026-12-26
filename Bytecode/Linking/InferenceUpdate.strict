@@ -62,8 +62,9 @@ SigChanged(changed Numbers, sigs Numbers) Numbers slow
 	Sample.SigChanged(
 		Zero, LinkSignature(FileCompiler.Logging).Sigs(BinarySources(FileCompiler.Logging).Stamped.stamps)
 	).Length is 0
+	signing = LinkSignature(files)
 	for changed
-		if LinkSignature.HasSigChange(files(value), sigs, value)
+		if signing.HasSigChange(files(value), sigs, value)
 			value
 Delta(old TypeInference, changed Numbers) TypeInference
 	Sample.Delta(InferenceDisk.Logged, Zero) is InferenceDisk.Logged

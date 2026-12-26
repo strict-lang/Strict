@@ -57,8 +57,7 @@ Describe(type TypeEntry, position Number) Text
 	flat = KindShapes.Key + type.Name is in known then known(KindShapes.Key + type.Name) else -1
 	isChanging = ChangeMap.Key + type.Name is in known
 	mutable parts = List(Mutable(Text)) + type.Name + Members(type) + Text.Combine(traits.StoredNames(type), ",")
-	isEmptyMethod = type.members.Length is 0 and type.methods.Length > 0
-	parts.Add((IsMain(type, position) to Text) + "," + isEmptyMethod + "," + flat + "," + isChanging)
+	parts.Add((IsMain(type, position) to Text) + "," + (type.methods.Length > 0) + "," + flat + "," + isChanging)
 	for type.methods
 		if value.Name is validated
 			parts.Add(CalleeGraph.MethodDigest(value))
