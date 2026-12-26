@@ -82,8 +82,10 @@ Unknown(names Texts) Texts
 	Mentions(("constant Limit = 3", "has count = Limit")).Unknown(List(Text) + "Number") is List(Text)
 	Mentions(("has base = 0", "Add(slot = base) Number", "\tslot")).Unknown(List(Text) + "Number") is List(Text)
 	Mentions(("has number", "Any number is wrong")).Unknown(List(Text) + "Number") is ("number")
-	all = MarkNames(names + Constants + Renamed)
-	for Declare(TypeShape(lines)) + TypeShape(lines).UsedTypes
+	Mentions(("Go(x Number) Number", "\tGo(3) is 4")).Unknown(List(Text) + "Number").Length is 0
+	shape = TypeShape(lines)
+	all = MarkNames(names + Constants + Renamed + shape.MethodScope.names)
+	for Declare(shape) + shape.UsedTypes
 		if IsKnown(value, all) is false
 			value
 Renamed Texts

@@ -105,15 +105,14 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	total = gate.code + first.code + tested.code + ChildCode(base, gate)
 	if total % TestCodegen.SlowStep > 0
 		return FailChanged(gate, Answer(tested, code = total % TestCodegen.SlowStep))
-	Finish(TestUsers(Answer(tested, code = total), gate), gate, isFull)
-Finish(passed Answer, gate Answer, isFull Boolean) Answer slow
-	ParallelTests(Logger).Finish(Answer.Empty, Answer.Empty, false).code is 0
-	ParallelTests(Logger).Finish(Answer(Answer.Empty, code = 2), Answer.Empty, false).code is 2
-	ParallelTests(Logger).Finish(late, Answer.Empty, false).code is late.code
+	Finish(TestUsers(Answer(tested, code = total), gate), isFull)
+Finish(passed Answer, isFull Boolean) Answer slow
+	ParallelTests(Logger).Finish(Answer.Empty, false).code is 0
+	ParallelTests(Logger).Finish(Answer(Answer.Empty, code = 2), false).code is 2
+	ParallelTests(Logger).Finish(late, false).code is late.code
 	failed = passed.code % TestCodegen.SlowStep
 	code = failed is 0 then Promote(isFull) else failed + Discard
-	isLate = code is 0 and passed.code > 0
-	Answer(isLate then FailChanged(gate, passed) else passed, code = isLate then passed.code else code)
+	Answer(passed, code = code is 0 and passed.code > 0 then passed.code else code)
 ChildCode(base Execute, gate Answer) Number slow
 	ParallelTests(Logger).ChildCode(Execute, Answer.Empty) is 0
 	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.ChildCode(Execute, Answer.Empty) is 1
