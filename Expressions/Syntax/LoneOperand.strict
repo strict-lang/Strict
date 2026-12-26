@@ -12,9 +12,11 @@ Operands(node Node) Nodes
 Ask(operand Node, type Text) Text
 	LoneOperand.Ask(Read("either"), "Number or Text") is OneType and LoneOperand.Ask(Read("either"), "Text") is ""
 	LoneOperand.Ask(Read("either"), "Number or Error") is ""
+	LoneOperand.Ask(Read("cell.Either"), "Number or Text").EndsWith(", give it a name and ask that name is Number first")
 	names = type.Split(" or ")
 	isAsked = names.Length > 1 and TypeName.Error is not in names
-	advice = " is a " + type + ", ask " + operand + " is " + names.First + " first"
+	asked = operand.Kind is NodeKind.Identifier then "ask " + operand else "give it a name and ask that name"
+	advice = " is a " + type + ", " + asked + " is " + names.First + " first"
 	isAsked then "OperatorNeedsOneType: " + operand + advice else ""
 Lack(node Node, listed Text) Text
 	LoneOperand.Lack(Read("sizes ^ 2"), "Numbers") is "MethodNotFound: Numbers.^"

@@ -30,6 +30,7 @@ constant Sampled = TypeInference(KnownTypes.Sample, Limits)
 constant Keyed = Parser(Tokenizer("List(Dictionary(Number, Count))").Tokens).Parse
 constant NoNode = Node(NodeKind.Identifier, "x")
 constant Entries = Scope(("entry", "entries"), ("Entry", "List(Entry)"))
+constant chosen = "either is Number then either else either is Text then 1 else either"
 constant ToText = Node(NodeKind.Binary, "to", (NoNode, Node(NodeKind.Identifier, "Text")))
 constant Pairs = Parser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
 constant Typed = Parser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse
@@ -319,16 +320,16 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(Parser(Tokenizer("12 and 10").Tokens).Parse, NoShape, NoShape) is TypeName.Number
 	NoInference.BinaryType(Node(NodeKind.Binary, "<", (Node(NodeKind.Missing, ""), ToText)), NoShape, NoShape) is "Text"
 	NoInference.ConditionalType(Node(NodeKind.Binary, Keyword.Then, (NoNode, NoNode)), NoShape, NoShape) is "y"
+	NoInference.TypeOf(LoneOperand.Read(chosen), LoneOperand.Eithers, NoShape) is "Number"
 	NoInference.TypeOf(Parser(Tokenizer("true then other else 1").Tokens).Parse, NoShape, NoShape) is TypeName.Number
 	NoInference.TypeOf(Parser(Tokenizer("true then Range(3) else Numbers").Tokens).Parse, NoShape, NoShape) is "Numbers"
-	if node.text is Keyword.Then
-		return TypeOf(node.children(1), scope, current)
+	narrowed = ErrorNarrowing(value).Inside(node, 1, scope, current)
 	thenType = TypeOf(node.children(0), scope, current)
-	if thenType is in (TypeName.Error, unknown)
-		return TypeOf(node.children(1), scope, current)
+	if node.text is Keyword.Then or thenType is in (TypeName.Error, unknown)
+		return TypeOf(node.children(1), narrowed, current)
 	first = types.IsPlural(thenType) then types.ElementType(thenType) else thenType
-	elseType = first is in (TypeName.Range, TypeName.Character) then TypeOf(node.children(1), scope, current) else ""
-	common = BranchTypes(value).Common(node, thenType, scope, current)
+	elseType = first is in (TypeName.Range, TypeName.Character) then TypeOf(node.children(1), narrowed, current) else ""
+	common = BranchTypes(value).Common(node, thenType, narrowed, current)
 	types.IsPlural(elseType) or elseType is TypeName.Text then elseType else common
 Converter(source Text, type Text) Text
 	Colors.Converter(TypeName.Text, TypeName.Text) is "" and Colors.Converter(TypeName.Number, TypeName.Text) is ""

@@ -1,0 +1,20 @@
+has logger
+Total(left Number or Text, right Number or Text) Number
+	NestedChoice.Total(2, 3) is 5
+	NestedChoice.Total(2, "abc") is 6
+	NestedChoice.Total("ab", 3) is 5
+	NestedChoice.Total("ab", "abc") is 7
+	if left is
+		Number then right is Number then left + right else left * right.Length
+		else right is Number then left.Length + right else left.Length + right.Length + 2
+Size(item Number or Text) Number
+	NestedChoice.Size(2) is 3
+	NestedChoice.Size("ab") is 3
+	(item is Number then item else item.Length) + 1
+Pick(left Number, right Number) Number
+	NestedChoice.Pick(1, 2) is 5
+	NestedChoice.Pick(1, 3) is 6
+	NestedChoice.Pick(2, 2) is 0
+	left is 1 then right is 2 then 5 else 6 else 0
+Run
+	logger.Log("" + Total(2, 3) + " " + Total(2, "abc") + " " + Total("ab", 3) + " " + Size("ab") + " " + Pick(1, 3))

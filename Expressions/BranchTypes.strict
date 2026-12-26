@@ -87,7 +87,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	if node.Kind is not NodeKind.Binary or node.text is not Keyword.Else or node.children(0).text is not Keyword.Then
 		return ""
 	thenType = Then(node.children(0), scope, current)
-	elseType = inference.TypeOf(node.children(1), scope, current)
+	elseType = inference.TypeOf(node.children(1), ErrorNarrowing(inference).Inside(node, 1, scope, current), current)
 	checks = ArgumentTypes(inference)
 	isMismatch = checks.IsMismatch(elseType, thenType) or checks.IsMismatch(thenType, elseType)
 	isMixed = isMismatch and IsRanged(thenType, elseType) is false or IsSplit(thenType, elseType)
@@ -180,7 +180,8 @@ Then(branch Node, scope Scope, current Scope) Text
 	Sizing.Issue(Sized, Counted, Counted).EndsWith("gives a Size or a Area")
 	Sizing.Issue(Areas, Counted, Counted).EndsWith("gives a Area or a Size")
 	erred.Issue(elseFailed, Failed, Failed) is "" and erred.Issue(thenFailed, Failed, Failed) is ""
-	IsHanded(branch) then TypeName.Error else inference.TypeOf(branch.children(1), scope, current)
+	narrowed = ErrorNarrowing(inference).Inside(branch, 1, scope, current)
+	IsHanded(branch) then TypeName.Error else inference.TypeOf(branch.children(1), narrowed, current)
 IsHanded(branch Node) Boolean
 	Sizing.IsHanded(Handed.children(0))
 	Sizing.IsHanded(Other.children(0)) is false
