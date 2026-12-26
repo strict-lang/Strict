@@ -1,0 +1,71 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant folderBase = "obj/output/OnePieceCheck"
+constant name = "/OnePiece"
+constant source = name + ".strict"
+constant threads = "STRICT_THREADS"
+constant passed = "CheckOnePiece passed: least, most and both in one loop build in one piece and give the results of the VM"
+constant code = (
+	"has logger",
+	"constant few = (3, 5)",
+	"constant many = 6000",
+	"Run",
+	"\tlogger.Log(\"least \" + Least(few) + \" \" + Least(Count(many)))",
+	"\tlogger.Log(\"most \" + Most(few) + \" \" + Most(Count(many)))",
+	"\tlogger.Log(\"spread \" + Spread(few) + \" \" + Spread(Count(many)))",
+	"Count(count Number) Numbers",
+	"\tOnePiece.Count(3) is (1, 2, 3)",
+	"\tfor count",
+	"\t\tindex % 7 + 1",
+	"Least(numbers Numbers) Number",
+	"\tOnePiece.Least(few) is 6",
+	"\tmutable least = 1000000",
+	"\tfor numbers",
+	"\t\tleast = least.Minimum(value * 2)",
+	"\tleast",
+	"Most(numbers Numbers) Number",
+	"\tOnePiece.Most(few) is 10",
+	"\tmutable most = -1000000",
+	"\tfor numbers",
+	"\t\tmost = most.Maximum(value * 2)",
+	"\tmost",
+	"Spread(numbers Numbers) Number",
+	"\tOnePiece.Spread(few) is 4",
+	"\tmutable least = 1000000",
+	"\tmutable most = -1000000",
+	"\tfor numbers",
+	"\t\tleast = least.Minimum(value * 2)",
+	"\t\tmost = most.Maximum(value * 2)",
+	"\tmost - least"
+)
+Run Number slow
+	folder = folderBase + 1000000.Random.Floor
+	found = Compare(folder)
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log(passed)
+	0
+Compare(folder Text) Text slow
+	Directory.Create(folder)
+	File(folder + source).Write(code)
+	expected = Process.RunTool(CheckTests.Tool, "run " + folder + source, seconds)
+	built = Build(folder)
+	if expected.exitCode is not 0 or built.exitCode is not 0
+		return "OnePieceNotBuilt: " + expected.Output + expected.error + built.Output + built.error
+	if File(folder + "/obj" + name + ".mlir").Exists is false
+		return "BuiltInParts: " + built.Output
+	ran = Process.RunTool(folder + name + (Intermediates.IsWindows then ".exe" else ""), "", seconds)
+	Differing(expected.Output, ran.Output + ran.error)
+Build(folder Text) ProcessResult slow
+	before = Process.Variable(threads)
+	Process.ChangeVariable(threads, "2")
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + source, seconds)
+	Process.ChangeVariable(threads, before)
+	built
+Differing(expected Text, got Text) Text
+	CheckOnePiece.Differing("least 6\n", "least 6\r\n") is ""
+	CheckOnePiece.Differing("least 6", "least 7") is "OnePieceDiffers: least 6 on the VM, least 7 natively"
+	shown = got.Replace("\r", "").Trim
+	wanted = expected.Replace("\r", "").Trim
+	shown is wanted then "" else "OnePieceDiffers: " + wanted + " on the VM, " + shown + " natively"
