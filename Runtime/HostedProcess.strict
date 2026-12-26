@@ -47,6 +47,16 @@ constant IsLoweredCall = Invocation(
 	List(VmValue),
 	VmValue.None
 )
+constant IsTestingCall = Invocation(
+	InstructionEntry.Invoke(0, ("Strict/Process", "IsTesting", "Strict/Boolean"), List(Number), -1),
+	List(VmValue),
+	VmValue.None
+)
+constant InterpretedCall = Invocation(
+	InstructionEntry.Invoke(0, ("Strict/Process", "IsInterpreted", "Strict/Boolean"), List(Number), -1),
+	List(VmValue),
+	VmValue.None
+)
 constant Stopping = Invocation(
 	InstructionEntry.Invoke(1, ("Strict/Process", stop, "Strict/Number", "id"), 0, -1),
 	List(VmValue) + VmValue.OfNumber(0),

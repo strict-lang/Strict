@@ -5,18 +5,23 @@ constant inner = "Tower"
 constant deep = "/Games/" + inner
 constant name = "HighKeep.strict"
 constant running = "run "
-constant total = "total 9 in "
+constant testing = "test "
+constant passed = "All tests passed"
+constant total = "total 9 read in "
+constant compiled = "total 9 built in "
+constant building = "build "
 constant keep = (
 	"has logger",
 	"has level = 1",
 	"constant Start = HighKeep(level = 4)",
 	"Total Number",
-	"	Start.Total is 9",
+	"	Start.Total is 10",
 	"	level + Stone(5).Weight + Guard(0).Watched",
 	"Run",
-	"	logger.Log(\"total \" + Start.Total + \" in \" + Path(Directory.Current).FileName.text)"
+	"	kind = Process.IsInterpreted then \" read in \" else \" built in \"",
+	"	logger.Log(\"total \" + Start.Total + kind + Path(Directory.Current).FileName.text)"
 )
-constant guard = ("has number", "Watched Number", "	HighKeep.Start.level - 4")
+constant guard = ("has number", "Watched Number", "	HighKeep.Start.level - (Process.IsTesting then 3 else 4)")
 constant stone = ("has size Number", "Weight Number", "	Stone(5).Weight is 5", "	size")
 Problem Text slow
 	Directory.Create(folder + "/.git")
@@ -27,13 +32,17 @@ Problem Text slow
 	File(folder + "/Parts/Stone.strict").Write(stone)
 	served = Process.Variable(server)
 	Process.ChangeVariable(server, "0")
-	checked = Everywhere("check ", "Validation issues: 0") + Everywhere("test ", "All tests passed")
-	alone = checked + Everywhere(running, total)
+	alone = Everywhere("check ", "Validation issues: 0") + Everywhere(testing, passed) + Everywhere(running, total)
 	Process.ChangeVariable(server, "")
-	shared = Everywhere(running, total)
+	shared = Everywhere(testing, passed) + Everywhere(running, total)
 	ignore(Process.RunTool(tool, "stop"))
 	Process.ChangeVariable(server, served)
-	alone + shared
+	alone + shared + Built
+Built Text slow
+	Directory.Change(folder + deep)
+	CheckPaths.Expect(tool, building + name, 0, "built") + CheckPaths.Expect(
+		"./" + name.Replace(".strict", Platform.Current is Platform.Windows then ".exe" else ""), "", 0, compiled + inner
+	)
 Everywhere(command Text, answer Text) Text slow
 	isRun = command is running
 	Directory.Change(folder + deep)

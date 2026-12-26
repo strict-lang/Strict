@@ -1,0 +1,10 @@
+has logger
+constant atStart = Process.IsTesting
+Tell Text
+	WhileTesting.Tell is "tested, tested at start"
+	Name(Process.IsTesting) + ", " + Name(atStart) + " at start"
+Name(isTested Boolean) Text
+	WhileTesting.Name(false) is "played"
+	isTested then "tested" else "played"
+Run
+	logger.Log(Tell)

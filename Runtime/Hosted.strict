@@ -90,9 +90,11 @@ Read(name Text) Text
 Processed VmValue
 	Hosted(SystemCall).Processed.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	Hosted(HostedProcess.IsLoweredCall).Processed.kind is "Boolean"
+	Hosted(HostedProcess.IsTestingCall).Processed.kind is "Boolean"
+	Hosted(HostedProcess.InterpretedCall).Processed is VmValue.TrueValue
 	name = call.MethodName
-	if name is in ("IsDetailed", isLowered)
-		return VmValue.OfBoolean(name is isLowered then Process.IsLowered else Phases.IsDetailed)
+	if name.StartsWith("Is")
+		return VmValue.OfBoolean(HostedBudget(call).IsTrue)
 	if name is in (elapsed, filesRead, "Executed", memoryUsed, "Id")
 		return name is elapsed then VmValue.OfNumber(Process.Elapsed) else Report(name)
 	if name is in ("OperatingSystem", "Built", "Variable", "Locale")

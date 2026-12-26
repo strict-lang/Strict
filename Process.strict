@@ -52,6 +52,10 @@ Wait(seconds Number) slow
 Lower(on Boolean) slow
 	Error("Process.Lower needs the native runtime to change the priority, lowered " + on)
 IsLowered Boolean
+IsTesting Boolean
+	false
+IsInterpreted Boolean
+	false
 Collect
 Elapsed Number
 	Process.Elapsed > 0

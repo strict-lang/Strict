@@ -1467,10 +1467,37 @@
   }
   // a native test executable calls this first (MlirEntry.Poisoning): every page of unscanned objects is poisoned, a
   // byte read before it is written fails a test instead of reading as zero by luck
+  // Process.IsTesting: only a compiled test program calls strict_gc_poison_on, it is testing from its start to its end.
+  // The VM is testing while it runs the tests of a type (TestBudget.Testing), a script run later is not
+  llvm.mlir.global internal @strict_testing(0 : i64) : i64
+  func.func private @strict_testbudget_testing(%self: f64, %change: f64) -> f64 {
+    %slot = llvm.mlir.addressof @strict_testing : !llvm.ptr
+    %step = arith.fptosi %change : f64 to i64
+    %before = llvm.atomicrmw add %slot, %step acq_rel : !llvm.ptr, i64
+    %after = arith.addi %before, %step : i64
+    %count = arith.sitofp %after : i64 to f64
+    return %count : f64
+  }
+  func.func private @strict_process_istesting(%self: f64) -> f64 {
+    %slot = llvm.mlir.addressof @strict_testing : !llvm.ptr
+    %count = llvm.load %slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %zero = arith.constant 0 : i64
+    %testing = arith.cmpi sgt, %count, %zero : i64
+    %answer = arith.uitofp %testing : i1 to f64
+    return %answer : f64
+  }
+  // Process.IsInterpreted: the VM answers true (Runtime/Hosted.strict), a compiled program is never interpreted
+  func.func private @strict_process_isinterpreted(%self: f64) -> f64 {
+    %no = arith.constant 0.0 : f64
+    return %no : f64
+  }
   func.func private @strict_gc_poison_on() {
     %poisonByte = arith.constant 171 : i32
     %poisonSlot = llvm.mlir.addressof @strict_gc_poison : !llvm.ptr
     llvm.store %poisonByte, %poisonSlot : i32, !llvm.ptr
+    %testingSlot = llvm.mlir.addressof @strict_testing : !llvm.ptr
+    %one = arith.constant 1 : i64
+    llvm.store %one, %testingSlot : i64, !llvm.ptr
     return
   }
   func.func private @strict_testbudget_start(%self: f64, %place: f64, %isSlow: f64) -> f64 {

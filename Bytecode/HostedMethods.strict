@@ -1,7 +1,7 @@
 constant TextMethods = ("File.ReadText", "File.WriteText", "File.Append")
 constant fileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
 constant directoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Newest", "Directory.Spell", "Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Delete", "Directory.Current")
-constant processMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead", "Process.IsLowered", "System.Locale")
+constant processMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead", "Process.IsLowered", "Process.IsTesting", "Process.IsInterpreted", "System.Locale")
 constant toolMethods = ("Process.Find", "Process.RunTool", "Process.RunTools", "Process.RunToolBatch", "Process.Start", "Process.Launch", "Process.Stop", "Process.ChangeVariable", "Process.Lower", "Process.Executed", "Process.Wait", "Process.Collect")
 constant mathMethods = ("Number.Logarithm", "Number.Random", "Number.Atan", "Degrees.Sin", "Degrees.Cos", "Degrees.Tan", "Ratio.Asin", "Ratio.Acos")
 constant libraryMethods = ("Library.Call", "Library.TextSlot", "Library.NumbersSlot", "Library.TextResult", "Library.NumbersResult", "Library.Failure")
@@ -9,7 +9,7 @@ constant Budgeted = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Entere
 constant runtimeMethods = ("Time.Now", "Socket.Output", "Phases.IsDetailed", "ConstantCache.At", "ConstantCache.Store") + Budgeted
 constant gpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "GpuMemory.Finish", "GpuMemory.Freed", "GpuMemory.HostAvailable", "GpuMemory.HostTotal")
 constant memoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "FrameSlots.Open", "Logger.Capture", "Strict.Test")
-constant budgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays", "TestBudget.Confine")
+constant budgetMethods = ("TestBudget.Overran", "TestBudget.Testing", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays", "TestBudget.Confine")
 constant Methods = fileMethods + TextMethods + directoryMethods + processMethods + toolMethods + mathMethods + libraryMethods + runtimeMethods + budgetMethods + gpuMethods + memoMethods
 constant Types = ("File", "Directory", "Process", "Number", "Degrees", "Ratio", "Library", "TestBudget", "Time", "Socket", "Phases", "ConstantCache", "GpuMemory", "Memo", "Sampler", "FrameSlots", "Logger", "Strict", "System")
 IsHosted(type Text, method Text) Boolean
