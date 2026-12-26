@@ -12,6 +12,26 @@ constant raisedNames = ("Error", "Name", "Stacktrace", "List(Stacktrace)")
 constant strictPrefix = "Strict/"
 constant errorSource = "/Error.strict"
 constant raising = TypeEntry("Error", List(MemberEntry) + Holder, List(MethodEntry) + Built)
+constant halved = MissingNatives(
+	(
+		Traits.Checker,
+		Traits.Half,
+		TypeEntry(
+			Builder,
+			methods = List(MethodEntry) + MethodEntry(
+				Building,
+				instructions = List(InstructionEntry) + InstructionEntry.Invoke(
+					1,
+					(Traits.Checker.Name, "IsReady", "Strict/Boolean"),
+					List(Number),
+					-1
+				)
+			)
+		)
+	),
+	"Runtime/Foreign.strict",
+	"."
+)
 Complete List(TypeEntry) native
 	MissingNatives(List(TypeEntry) + Foreign.Adder, "Runtime/Foreign.strict", ".").Complete is (Foreign.Adder)
 	builders.Complete.Length is 5 and builders.Complete(1).Name is "Strict/Error"
@@ -40,9 +60,26 @@ Stubbed List(TypeEntry) slow
 IsUnsourced(type TypeEntry) Boolean slow
 	builders.IsUnsourced(Builder) and builders.IsUnsourced(Foreign.Adder) is false
 	MissingNatives((Builder, Library), "Runtime/Foreign.strict", ".").IsUnsourced(Builder) is false
-	if NativeFolder.IsNative(type, types) is false or Traits(types).Candidates(type).Length > 0
+	if NativeFolder.IsNative(type, types) is false or IsImplemented(type)
 		return false
 	Directory.Exists(TypeSource(type).NativeFolder(path, root)) is false
+IsImplemented(trait TypeEntry) Boolean
+	builders.IsImplemented(Builder) is false and halved.IsImplemented(Traits.Checker) is false
+	MissingNatives((Traits.Checker, Traits.Half), "Runtime/Foreign.strict", ".").IsImplemented(Traits.Checker)
+	found = Traits(types).Candidates(trait)
+	for trait.methods
+		isOpen = value.instructions.Length is 0 and TraitMethods(types).ForMethod(found, value.Name).Length is 0
+		if isOpen and IsCalled(trait, value.Name)
+			return false
+	found.Length > 0
+IsCalled(trait TypeEntry, name Text) Boolean
+	halved.IsCalled(Traits.Checker, "IsReady") and halved.IsCalled(Traits.Checker, "IsChecked") is false
+	halved.IsCalled(Traits.Half, "IsReady") is false
+	for owner, method, entry in types, owner.methods, method.instructions
+		isNamed = entry.kind is InstructionType.Invoke and entry.texts.Length > 1
+		if isNamed and entry.texts(1) is name and Natives(types).TypeOf(entry.texts(0)).Name is trait.Name
+			return true
+	false
 Stub(type TypeEntry) TypeEntry
 	builders.Stub(Builder).methods.Length is 1
 	builders.Stub(Builder).methods.First.instructions(1).texts.First is "Strict/Error"
