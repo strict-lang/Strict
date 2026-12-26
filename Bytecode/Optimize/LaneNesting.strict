@@ -77,6 +77,7 @@ Rebuilt(register Number, type Text, line Number) List(InstructionEntry)
 	BuiltFrom(lanesText + register, Inliner(types).TypeOf(type), register, line)
 BuiltFrom(lane Text, type TypeEntry, target Number, line Number) List(InstructionEntry)
 	Sample.BuiltFrom("lanes2", Nested, 2, 0).Last.texts(3) is "left"
+	Sample.BuiltFrom("lanes2", TypeEntry(StructLanes.Pair, Name = "Pair"), 2, 0).Last.texts(0) is "Strict/Pair"
 	mutable lines = List(InstructionEntry)
 	mutable args = List(Number)
 	mutable names = List(Text)
@@ -86,7 +87,8 @@ BuiltFrom(lane Text, type TypeEntry, target Number, line Number) List(Instructio
 			lines = lines + LaneBuilt(StructLanes.Lane(lane, value.Name), value, slot, line)
 			args = args + slot
 			names = names + value.Name
-	made = InstructionEntry.Invoke(target, (type.Name, "from", TypeEntry.ShortName(type.Name)) + names, args, -1)
+	full = type.Name.IndexOf("/") < 0 then "Strict/" + type.Name else type.Name
+	made = InstructionEntry.Invoke(target, (full, "from", TypeEntry.ShortName(type.Name)) + names, args, -1)
 	lines + InstructionEntry(made.kind, made.texts, made.payload, line)
 LaneBuilt(lane Text, member MemberEntry, target Number, line Number) List(InstructionEntry)
 	Sample.LaneBuilt("lanes2_left", Nested.members.First, 8, 0).Last.texts(1) is "from"
