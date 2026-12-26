@@ -68,6 +68,39 @@ constant heldRows = (
 	"\tlet held = \"begun \" + begun + \" kept \" + kept + \" MB, released \"",
 	"\tlogger.Log(held + released + \" kept \" + Grown(before) + \" MB\")"
 )
+constant heldFile = (
+	"has logger",
+	"Numbers(count Number) Numbers",
+	"\tFileHeld(Logger).Numbers(2) is (0, 1)",
+	"\tfor count",
+	"\t\tindex",
+	"Begun(path Text) Number",
+	"\tFileHeld(Logger).Begun(\"none\") is Error",
+	"\tRowsAhead(Safetensors(path)).Start(\"a\").Length",
+	"Ended(path Text) Number native",
+	"\tFileHeld(Logger).Ended(\"none\") is Error",
+	"\tlet ahead = RowsAhead(Safetensors(path))",
+	"\tahead.Finish(ahead.Start(\"a\")).Length",
+	"Grown(before Number) Number",
+	"\tFileHeld(Logger).Grown(Process.MemoryUsed) < 100",
+	"\tProcess.Collect",
+	"\t((Process.MemoryUsed - before) / 1048576).Round",
+	"Run",
+	"\tlet path = \"held.safetensors\"",
+	"\tlet rows = \"{\\\"a.weight\\\":{\\\"dtype\\\":\\\"I8\\\",\\\"shape\\\":[4096,16383],\"",
+	"\tlet area = \"\\\"data_offsets\\\":[0,67104768]},\"",
+	"\tlet scales = \"\\\"a.weight_scale\\\":{\\\"dtype\\\":\\\"F32\\\",\\\"shape\\\":[4096,1],\"",
+	"\tlet place = \"\\\"data_offsets\\\":[67092480,67108864]}}\"",
+	"\tTensorFile.Write(path, rows + area + scales + place, Numbers(16777216))",
+	"\tProcess.Collect",
+	"\tlet before = Process.MemoryUsed",
+	"\tlet begun = Begun(path)",
+	"\tProcess.Collect",
+	"\tProcess.Wait(0.5)",
+	"\tlet held = \"begun \" + begun + \" kept \" + Grown(before) + \" MB, released \"",
+	"\tlet ended = Ended(path)",
+	"\tlogger.Log(held + ended + \" kept \" + (Grown(before) - 70).Maximum(0) + \" MB\")"
+)
 Run Number
 	folder = "obj/output/DeviceMemory" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -100,7 +133,12 @@ Hold(folder Text) Text slow
 	if built.exitCode is not 0
 		return Error("BuildFailed " + rowsHeld + ": " + built.Output + built.error)
 	held = CheckGpuResidency.Launch(folder, rowsHeld, CheckGpuResidency.Unset)
-	held.exitCode is 0 then Keep(held.Output) else Error("RunFailed " + rowsHeld + ": " + held.Output + held.error)
+	kept = held.exitCode is 0 then Keep(held.Output) else Error("RunFailed " + rowsHeld + ": " + held.Output + held.error)
+	kept is Error then kept else HoldFile(folder)
+HoldFile(folder Text) Text slow
+	code = Text.Combine(heldFile, "\n")
+	held = CheckGpuResidency.BuiltAndRan(folder, "FileHeld", code, CheckGpuResidency.Unset, false)
+	held is Error then held else Keep(held)
 Keep(output Text) Text
 	CheckDeviceMemory.Keep("begun 4096 kept 64 MB, released 1 kept 0 MB") is heldText
 	CheckDeviceMemory.Keep("begun 4096 kept 0 MB, released 1 kept 0 MB") is Error

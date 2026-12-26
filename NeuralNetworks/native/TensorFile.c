@@ -986,12 +986,14 @@ static int FillJoined(void)
 	filling.placing.file = 0;
 	free(filling.factors);
 	filling.factors = 0;
+	strict_held(0);
 	return !atomic_load(&filling.placing.failed);
 }
 
 STRICT_EXPORT double TensorFile_Quantize(double self, double path, double entry, double scales, double tokenBits);
 /* The list of TensorFile_Quantize at once, its rows are filled meanwhile: TensorFile_Finish before anything reads
-   them. Read like TensorFile_Quantize when the rows can not be filled on the side (the web, I4 rows, no header). */
+   them, the runtime keeps them until then (strict_held). Read like TensorFile_Quantize when the rows can not be
+   filled on the side (the web, I4 rows, no header). */
 STRICT_EXPORT double TensorFile_Start(double self, double path, double entry, double scales, double tokenBits)
 {
 	if (!ThreadReady())
@@ -1025,6 +1027,7 @@ STRICT_EXPORT double TensorFile_Start(double self, double path, double entry, do
 	atomic_store(&filling.placing.failed, 0);
 	filling.chunks = (tensor->height + RowsOfChunk(tensor) - 1) / RowsOfChunk(tensor);
 	filling.list = result;
+	strict_held(result);
 	atomic_store(&filling.next, 0);
 #ifndef __EMSCRIPTEN__
 	for (int index = 0; index < FillThreads; index++)
