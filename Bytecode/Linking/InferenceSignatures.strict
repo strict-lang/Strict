@@ -74,11 +74,11 @@ ValidShared(texts Texts, meta Numbers, files Texts, positions Numbers) TypeInfer
 	projected = SharedInference.Sample.Project(files, texts, meta.Slice(4 + meta(2) * 2, meta(2) * 8), positions)
 	if projected.types.names.Length is not files.Length
 		return InferenceDisk.Empty
-	if SharedInference.HasUniqueNames(texts.Slice(meta(2), meta(2)))
+	stored = texts.Slice(meta(2), meta(2))
+	if SharedInference.HasUniqueNames(stored)
 		return projected
-	projected.types.names is FolderTypes(
-		files, Phases.Shapes(files)
-	).Repeating.Names then projected else InferenceDisk.Empty
+	isSame = projected.types.names is FolderTypes(files, Phases.Shapes(files)).Repeating.Names
+	isSame and FileScope(files).IsWhole(projected, stored) then projected else InferenceDisk.Empty
 Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers slow
 	Sample.Positions(("a", "b"), (5, 1, 2, 2, 1, 2, 0, 0), ("b", "a"), (2, 1)) is (1, 0)
 	storedIndex = SharedInference.IndexFiles(storedFiles)

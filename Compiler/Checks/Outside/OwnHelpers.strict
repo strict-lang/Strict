@@ -1,0 +1,66 @@
+has folder Text
+has tool Text
+constant main = "Main.strict"
+constant user = "Use" + Process.Id
+constant ending = ".strict"
+constant program = ("has logger", "constant Five = 5", "Run", "\tlogger.Log(" + user + "(Five).Total)")
+constant own = "60 own 5 5"
+constant library = "10 5s 2"
+constant range = (
+	"Range",
+	"has start Number",
+	"has limit Number",
+	"Sum Number",
+	"\tRange(1, 5).Sum is 60",
+	"\t(start + limit) * 10"
+)
+constant duration = (
+	"Duration",
+	"has seconds Number",
+	"Minutes Number",
+	"\tDuration(3).Minutes is 30",
+	"\tseconds * 10",
+	"to Text",
+	"\tDuration(3) to Text is \"own 3\"",
+	"\t\"own \" + seconds"
+)
+constant queue = (
+	"PriorityQueue",
+	"has entries Numbers",
+	"has Size Number",
+	"Pushed(entry Number) PriorityQueue",
+	"\tPriorityQueue((1, 2), 0).Pushed(5).Size is 5",
+	"\tPriorityQueue(entries, entry)"
+)
+constant one = "/One"
+constant two = "/Two"
+constant changing = "/Changing"
+constant start = ("has limit Number", "constant Queue = PriorityQueue((7, 8), 0)", "Total Text")
+constant Sample = OwnHelpers("./obj/output/OwnHelpers", "")
+Write(place Text, isOwn Boolean) slow
+	Sample.Write("/One", true) is not Error and File(Sample.folder + "/One/Range.strict").Exists
+	Directory.Create(folder + place + "/.git")
+	size = isOwn then ".Size" else ".entries.Length"
+	helped = "Range(1, limit).Sum + \" \" + (Duration(limit) to Text) + \" \" + Queue.Pushed(5)" + size
+	test = "\t" + user + "(5).Total is \"" + (isOwn then own else library) + "\""
+	File(folder + place + "/" + user + ending).Write(start + (test, "\t\"\" + " + helped))
+	File(folder + place + "/" + main).Write(program)
+	for isOwn then (range, duration, queue) else List(Texts)
+		File(folder + place + "/" + value.First + ending).Write(value.Slice(1, value.Length - 1))
+Problem Text slow
+	Write(changing, true)
+	before = Check(changing)
+	for (range, duration, queue)
+		File(folder + changing + "/" + value.First + ending).Delete
+	Write(changing, false)
+	after = before + Run(changing, library) + Check(changing)
+	Write(one, true)
+	Write(two, false)
+	after + Check(one) + Run(one, own) + Check(two) + Run(two, library)
+Check(place Text) Text slow
+	Directory.Change(folder + place)
+	TwinNames(folder, tool).Ask("check .", "Validation issues: 0")
+Run(place Text, part Text) Text slow
+	Directory.Change(folder + place)
+	twin = TwinNames(folder, tool)
+	twin.Ask("run " + main, part) + twin.Ask("build " + main, "Main.exe built") + twin.Ask(main, part)

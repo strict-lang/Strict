@@ -4,6 +4,8 @@ constant games = "./Games/"
 constant anyFile = "Any.strict"
 constant Sample = FileScope(("./Games/B/Page.strict", "./Engine/Core.strict"))
 constant Known = TypeInference(KnownTypes(("Page", "Core"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Scope("Page", "Texts")), KnownTypes.NoMemberPair), KnownTypes.NoMemberPair)
+constant Mixed = TypeInference(Known.types, (Scope("Kept", "List(B/Core)"), KnownTypes.NoMembers))
+constant stored = ("Page", "Core", "B/Core")
 constant Clashing = FileScope(("./A/Choice.strict", "./C/Size.strict"))
 HasTarget(source Text, name Text, recorded Texts) Boolean
 	Sample.HasTarget("./Games/A/Menu.strict", "Page", List(Text)) is false
@@ -40,6 +42,18 @@ IsSameScope(origin Text, target Text, recorded Texts) Boolean
 		if Path(FileCompiler.Normalize(value)).PathOnly.text is folder
 			return true
 	false
+IsWhole(inference TypeInference, names Texts) Boolean
+	Sample.IsWhole(Known, stored) and Sample.IsWhole(Mixed, stored) is false
+	types = inference.types
+	mutable qualified = List(Mutable(Text))
+	for scope, type in types.members + types.methods + types.parameters + inference.constants, scope.types
+		if type.IndexOf("/") >= 0
+			qualified.Add(type)
+	used = Text.Combine(qualified, "\n")
+	for names
+		if value.IndexOf("/") >= 0 and used.IndexOf(value) >= 0 and value is not in types.names
+			return false
+	true
 Games Dictionary(Text, Text)
 	Sample.Games.Length is 1 and Sample.Games("Page") is "./Games/B/Page.strict"
 	pool = SourcePool(0, beside = Beside.Of(files))

@@ -24,7 +24,7 @@ Run Number
 	Process.ChangeVariable(serverVariable, "0")
 	problem = File(tool).Exists then project.Try(FarProject.Own) + project.Ask(
 		"build App/Maths.strict web", 0, "Maths.html built"
-	) + Release(project) + TwinNames(project.folder + "/Twins", tool).Problem else "ToolNotFound: " + tool
+	) + Release(project) + TryNames(project.folder) else "ToolNotFound: " + tool
 	Process.ChangeVariable(serverVariable, served)
 	Directory.Change(home)
 	if problem is not ""
@@ -32,6 +32,8 @@ Run Number
 	Directory.Delete(project.folder)
 	logger.Log("CheckOutside passed: " + FarProject.Own.Length + " programs of a project without Strict beside it")
 	0
+TryNames(folder Text) Text slow
+	TwinNames(folder + "/Twins", tool).Problem + OwnHelpers(folder + "/Helped", tool).Problem
 Release(project FarProject) Text slow
 	Directory.Create(project.folder + "/Validators")
 	File(project.folder + ruleFile).Write(rule)
