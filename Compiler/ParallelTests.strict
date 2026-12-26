@@ -56,8 +56,12 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	)
 FindExecutable(rest Texts, root Text) Text
 	ParallelTests(Logger, helloFile).FindExecutable(List(Text) + helloFile, ".").IndexOf("Examples/HelloLogger") >= 0
+	ParallelTests(Logger, helloFile).FindExecutable((helloFile, ".", "web"), ".").IndexOf("Release/Web/") > 0
+	ParallelTests(Logger, helloFile).FindExecutable((helloFile, ".", "web", "edit"), ".").IndexOf("Trial/Web/") > 0
 	build = NativeCompiler.Configure(NativeCompiler.Options(rest), path)
-	Toolchain(build.Target, root, isWeb = build.isWeb, isReleased = build.isReleased).Executable(
+	Toolchain(
+		build.Target, root, isWeb = build.isWeb, isReleased = build.isReleased, isEdited = build.isEdited
+	).Executable(
 		NativeBuild.Output(path, NativeBuild.IsProgram(path), Process.Variable("STRICT_STAGE"))
 	)
 Inside(reached List(TypeEntry), main TypeEntry, isApart Boolean) List(TypeEntry)
