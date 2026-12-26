@@ -24,7 +24,9 @@ constant androidExtension = ".android.so"
 constant oldSuffix = ".old"
 constant exeExtension = ".exe"
 constant htmlExtension = ".html"
-constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& set STRICT_EMISSION_CHECK=1&& "
+constant WindowsPath = "/c set \"PATH=%PATH%;%CD%\"&& "
+constant OtherPath = "PATH=$PATH:$PWD "
+constant windowsLocally = WindowsPath + "set STRICT_SERVER=0&& set STRICT_FRESH=&& set STRICT_EMISSION_CHECK=1&& "
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
 	File("obj/output/Released.x86-64-v3-1.mlir").Write("module {\n}") is not Error
@@ -136,6 +138,7 @@ Commands(target Text, checks = Guarded) Texts
 Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
+	Intermediates.Locally("a.exe", "check Compiler").IndexOf(IsWindows then "%PATH%;%CD%" else "$PATH:$PWD") > 0
 	Intermediates.Locally("a.exe", Thorough.Last).IndexOf("STRICT_GUARD=1") > 0 and Thorough.Last is "check ."
 	IsWindows is false or Intermediates.Locally("a.exe", "check Compiler").StartsWith(windowsLocally + "set STRICT_GUARD")
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
@@ -144,7 +147,7 @@ Locally(target Text, command Text) Text
 	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
 		return windowsLocally + (guard is "" then "" else "set " + guard + "&& ") + quoted
-	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= STRICT_EMISSION_CHECK=1 "
+	flags = OtherPath + strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= STRICT_EMISSION_CHECK=1 "
 	"-c \"" + flags + quoted.Replace("\"", "'") + "\""
 Free(executable Text) Text
 	Intermediates.Free("obj/output/Missing/A.exe") is "obj/output/Missing/A.old.exe"
