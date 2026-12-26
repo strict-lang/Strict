@@ -61,11 +61,13 @@ Add(entry InstructionEntry, isList Boolean) Text
 	ListOperators(Mixed, 5).Add(Arithmetic(5), false) is "strict_list_prepend"
 	ListOperators(downcast, 2).Add(downcast.method.instructions(2), true) is "strict_list_downcast"
 	ListOperators(Joining, 2).Add(numbersJoined(2), true) is "strict_list_concat_numbers"
+	constant mixing = InstructionEntry.Joining("List(Number or Text)", InstructionType.Add, (0, 1, 2))
+	ListOperators(downcast, 2).Add(mixing, true) is "strict_list_concat"
 	ListOperators(SingleAdding, 2).Add(singleAddedSteps(2), false) is "strict_list_add_single"
 	if StepEntry(function, position).IsList(entry.payload(1)) is false
 		return "strict_list_prepend"
 	isNumbers = ElementSuffix(entry.payload(1)) is number
-	isDowncast = isList and isNumbers and ElementSuffix(entry.payload(2)) is text
+	isDowncast = isList and isNumbers and entry.texts.Length is 0 and ElementSuffix(entry.payload(2)) is text
 	isPlain = IsNumbers(entry.payload(1)) and IsNumbers(entry.payload(2))
 	joined = isPlain then "strict_list_concat_numbers" else "strict_list_concat"
 	isSingle = NumberFormats.Format(KindFacts(function).KindOf(position, entry.payload(1))) is NumberFormats.Float32Format

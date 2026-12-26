@@ -1,0 +1,10 @@
+Put(count Number) Text
+	AppendedRows.Put(5) is "3 (5, z)"
+	more = ((1, "a", 2), (3, "c", 4)) + (count, "z")
+	more.Length + " " + (more.Last to Text)
+Join(word Text) Text
+	AppendedRows.Join("x") is "(1, a, x, y) (2, b, 3, x, y)"
+	words = (word, "y")
+	pair = (1, "a") + words
+	row = (2, "b", 3) + words
+	(pair to Text) + " " + (row to Text)
