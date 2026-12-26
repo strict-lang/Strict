@@ -3,12 +3,13 @@ has position Number
 constant Lanes = 256
 constant ptrSlot = " : (!llvm.ptr) -> !llvm.ptr, f64"
 constant elemSlot = " : (!llvm.ptr, i64) -> !llvm.ptr, f64"
-constant i64Slot = " : (!llvm.ptr, i64) -> !llvm.ptr, i64"
+constant i64Slot = " : (!llvm.ptr) -> !llvm.ptr, i64"
 constant i64Ptr = " : i64, !llvm.ptr"
 constant loadI64 = " : !llvm.ptr -> i64"
 constant loadF64 = " : !llvm.ptr -> f64"
 constant Summing = ParallelReduce(SingleEmit.Summing.function, 2)
 constant Dual = ParallelReduce(KernelChoice.DualSumming, 4)
+constant Least = ParallelReduce(ReductionChoice.MinFunc, 2)
 constant min = "min"
 constant max = "max"
 constant mul = "mul"
@@ -153,6 +154,7 @@ SpecialCheck(tag Text, val Text) Texts
 ChildExit(slotIndex Number) Texts
 	Summing.ChildExit(3).Last.StartsWith(llvmStore)
 	Summing.ChildExit(3).First.IndexOf("@strict_parallel_chunk_slot(%context, %from)") > 0
+	Least.ChildExit(3).Last is "    %t2rng = llvm.atomicrmw _or %t2rnp, %t2rnk monotonic : !llvm.ptr, i64"
 	lane = "    " + Temp("rl") + " = func.call @strict_parallel_chunk_slot(%context, %from) : (!llvm.ptr, i64) -> i64"
 	pab = IrText.Indent + Temp(pabText) + " = llvm.getelementptr %context[" + slotIndex + "]" + ptrSlot
 	buf = IrText.Indent + Temp("rb") + llvmLoad + Temp(pabText) + " : !llvm.ptr -> !llvm.ptr"
@@ -164,7 +166,7 @@ ChildExit(slotIndex Number) Texts
 	np = Temp("rnp")
 	val = IrText.Indent + nk + " = llvm.load %rnan" + loadI64
 	ptr = IrText.Indent + np + llvmGetelementptr + Temp("rb") + "[" + Lanes * count + "]" + i64Slot
-	rmw = IrText.Indent + Temp("rng") + " = llvm.atomicrmw or " + np + ", " + nk + " monotonic : !llvm.ptr, i64"
+	rmw = IrText.Indent + Temp("rng") + " = llvm.atomicrmw _or " + np + ", " + nk + " monotonic : !llvm.ptr, i64"
 	lines + (val, ptr, rmw)
 Merge(released = "") Texts
 	Summing.Merge.Last.StartsWith(llvmStore)
@@ -175,6 +177,7 @@ Merge(released = "") Texts
 	lines
 MergeNanGuard(released Text) Texts
 	Summing.MergeNanGuard("    rel").Last is "  ^loop2mgo:"
+	Summing.MergeNanGuard("").First is "    %t2mnp = llvm.getelementptr %t2rb[256] : (!llvm.ptr) -> !llvm.ptr, i64"
 	choice = KernelChoice(function, position)
 	mp = Temp("mnp")
 	mv = Temp("mnv")
