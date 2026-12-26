@@ -28,6 +28,8 @@ Emit(texts List(EmitFunction)) Texts slow
 	Directory.Create("obj/output/Keyed") is not Error
 	Filed.Hold(Counting.functions).module.memory.Call(keysText) is Filed.Keys(Counting.functions).First
 	File(Sent.module.Cached).Write(damaged) is not Error
+	Process.Variable(emissionCheckName) is "1" or Sent.Emit(Counting.functions) is Counting.Fresh(Counting.functions)
+	Process.Variable(emissionCheckName) is not "1" or Sent.Emit(Counting.functions) is Error
 	Sent.Emit(Counting.functions) is Counting.Fresh(Counting.functions)
 	if module.Cached is ""
 		return Fresh(texts)

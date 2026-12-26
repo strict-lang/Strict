@@ -24,6 +24,7 @@ constant Programs = (
 	"Compiler/Checks/Incremental/CheckOptimizations", "Compiler/Checks/Incremental/CheckIncremental"
 )
 constant Missing = GateChecks("no.exe")
+constant Unproven = GateChecks(Fixpoint.Other.target, Fixpoint.Other.executable)
 constant Alone = ToolRunner(Intermediates.Shell)
 constant windowsRun = Intermediates.WindowsPath + "set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\""
 constant otherRun = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"no.exe\" STRICT_SERVER= \"no.exe\" \"A/B.strict\"'"
@@ -147,8 +148,8 @@ Stop(result Text) Text slow
 	result
 JudgeAll(checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
-	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
-	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
+	Unproven.JudgeAll(List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
+	Unproven.JudgeAll(List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
 	checked = CheckFailure(checks, Intermediates.Commands(target, checks), results.Slice(0, checks.Length))
 	later = results.Slice(checks.Length, results.Length - checks.Length)
 	stage2 = Stage2Refusal(Fixpoint(previous, target), later)
