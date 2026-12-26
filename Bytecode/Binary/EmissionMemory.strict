@@ -7,6 +7,7 @@ has module = ModuleMemory.Empty
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
 constant notesExtension = ".notes"
+constant helpersValKey = "|helpersVal"
 HasFile(file Text) Boolean
 	EmissionMemory.Empty.HasFile(EmissionSlot.Missing) is false
 	files.Has(file)
@@ -65,14 +66,15 @@ Kept(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")
 	File(Noted + notesExtension).Exists
 	if emitted is not ""
-		WholeFile(emitted + notesExtension).Seal(notes.Saved)
+		stripped = notes.HasCall(helpersValKey) then notes.Remember(helpersValKey, "") else notes
+		ignore(NotesParts(emitted + notesExtension).Save(stripped.Saved))
 	value
 Recalled(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Recalled(Noted).Call("k") is "A"
 	EmissionMemory.Empty.Prepared("t").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Remember("j", "B").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Recalled("").Call("k") is ""
-	saved = WholeFile(emitted + notesExtension).SealedText
+	saved = emitted is "" then "" else NotesParts(emitted + notesExtension).Load
 	if emitted is "" or notes.calls.Length > 0 or saved is ""
 		return value
 	loaded = notes.Loaded(saved)

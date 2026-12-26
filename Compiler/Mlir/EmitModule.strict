@@ -130,7 +130,7 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
 	hashes = TypeKeys(functions.First.types, functions.First.typeIndex).Hashes
 	key = Emission(functions, List(Text)).LayoutKey(used, hashes)
-	if memory.Call(helpersKey) is not key or memory.HasCall(HelpersKept) is false
+	if memory.Call(helpersKey) is not key or memory.Call(HelpersKept) is "" and used.Length > 0
 		memory = EmissionFile("").CacheHelpers(used, functions.First, memory, hashes).Remember(helpersKey, key)
 	saved = memory.Call(HelpersKept)
 	saved is "" then List(Text) else saved.Split(helpersJoin)

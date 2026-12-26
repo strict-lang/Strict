@@ -10,6 +10,7 @@ constant emittedExt = ".emitted"
 constant brokenDir = "obj/output/Keyed/Broken.emitted"
 constant sampleKey = "Hud_Scale_0|a"
 constant goodBody = "good"
+constant helperKeyPrefix = "|hl|"
 IsCompared Boolean
 	EmissionFile("obj/Game.release.emitted").IsCompared
 	EmissionFile("obj/Game.emitted").IsCompared or Process.Variable("STRICT_SERVER") is not "0"
@@ -54,17 +55,24 @@ CacheHelpers(used List(TypeEntry), first EmitFunction, memory EmissionMemory, ha
 	Written.CacheHelpers(
 		List(TypeEntry), EmitModule.Counters.Functions.First, EmissionMemory.Empty, Dictionary(Text, Number)
 	).Call(EmitModule.HelpersKept) is ""
-	constant helperKeyPrefix = "|hl|"
 	mutable next = Dictionary(Text, Text)
-	mutable built = List(Mutable(Text))
 	for used
 		saved = memory.Call(helperKeyPrefix + value.Name)
 		mark = hashes(TypeEntry.Base(value.Name)) + ":"
-		part = saved.StartsWith(mark) then saved.Substring(mark.Length) else HelperPart(value, first)
-		next(helperKeyPrefix + value.Name) = mark + part
+		if saved.StartsWith(mark) is false
+			next(helperKeyPrefix + value.Name) = mark + HelperPart(value, first)
+	updated = memory.RememberAll(next)
+	updated.Remember(EmitModule.HelpersKept, BuiltHelpers(used, updated))
+BuiltHelpers(used List(TypeEntry), memory EmissionMemory) Text
+	Written.BuiltHelpers(List(TypeEntry), EmissionMemory.Empty) is ""
+	mutable built = List(Mutable(Text))
+	for used
+		saved = memory.Call(helperKeyPrefix + value.Name)
+		colon = saved.IndexOf(":")
+		part = colon >= 0 then saved.Substring(colon + 1) else ""
 		if part is not ""
 			built.Add(part)
-	memory.RememberAll(next.set(EmitModule.HelpersKept, Text.Combine(built, blankLine)))
+	Text.Combine(built, blankLine)
 HelperPart(item TypeEntry, first EmitFunction) Text
 	Written.HelperPart(EmitModule.Counters.types.First, EmitModule.Counters.Functions.First) is ""
 	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + AutoMethods(first).FunctionsOf(List(TypeEntry) + item)

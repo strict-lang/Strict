@@ -96,13 +96,7 @@ Loaded(text Text) EmissionNotes
 	Empty.Loaded("x\ny\nc\tk\t").HasCall("k")
 	Empty.Loaded("x\ny").shape is "y"
 	Empty.Loaded("").calls.Length is 0
-	lines = text.Split("\n")
-	mutable notes = Empty.Prepared(lines.First).Arm(lines.Length > 1 then lines(1) else "")
-	for lines
-		tab = value.IndexOf("\t", 2)
-		if index > 1 and tab > 0
-			notes = notes.Restore(value, tab)
-	notes
+	text is "" then Empty else NotesParts.Parse(text)
 Restore(line Text, tab Number) EmissionNotes
 	Empty.Restore("b\ts\t3", 3).HashOf("s") is 3
 	Empty.Restore("c\tk\tA\tB", 3).Call("k") is "A\nB"

@@ -140,22 +140,26 @@ Source(stale Texts, root Text, sources Texts) Texts
 	if stale.Length is 0 or sources.Length > 0
 		return stale.Length is 0 then List(Text) else sources
 	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale, sourceStamps)
-Stale(paths Texts) Texts native
+Stale(paths Texts, isDependency = false) Texts native
 	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t1") is not Error
 	File(staleMain).Write("Run Number\n\tDep.Go + 1") is not Error
 	Execute.Test(staleMain, ".") is 0 and Execute.Stale(List(Text) + staleMain).Length is 0
 	File(staleMain).Write("Run Number\n\tDep.Go + 2") is not Error and Execute.Stale(List(Text) + staleMain).Length is 1
 	Execute.Test(staleMain, ".") is 0 and Execute.Stale(List(Text) + staleMain).Length is 0
-	File(staleDep).Write("Go Number\n\t2") is not Error and Execute.Stale(List(Text) + staleMain).Length is 1
+	File(NamedFiles.Rerun(staleMain)).Write("") is not Error and Execute.Stale(List(Text) + staleMain).Length is 1 and (
+		Execute.Stale(List(Text) + staleMain, true).Length is 0 and File(NamedFiles.Rerun(staleMain)).Delete is not Error
+	)
+	File(staleDep).Write("Go Number\n\t2") is not Error and Execute.Stale(List(Text) + staleMain, true).Length is 1
 	BinaryFile(staleMain).Save(staleOld) is not Error and Execute.Stale(List(Text) + staleMain).Length is 1
-	File(nativeMain).Write("Run Number\n\t1") is not Error and File(nativeSource).Write("int one;") is not Error
-	Execute.Test(nativeMain, ".") is 0 and Execute.Stale(List(Text) + nativeMain).Length is 0
+	File(nativeMain).Write("Run Number\n\t1") is not Error and File(nativeSource).Write("int one;") is not Error and (
+		Execute.Test(nativeMain, ".") is 0 and Execute.Stale(List(Text) + nativeMain).Length is 0
+	)
 	File(nativeSource).Write("int two;") is not Error and Execute.Stale(List(Text) + nativeMain).Length is 1
 	if selection is not "" and selection is not "*"
 		return paths
 	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths).Stamped(paths)
 	for paths
-		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(named)
+		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(named, isDependency)
 		isPassed = selection is not "*" or SlowTests.IsPassed(value)
 		isReplayed = isMutating is false or MutationCache(value, selection is "*").IsCurrent
 		if isCurrent is false or isPassed is false or isReplayed is false

@@ -1,0 +1,111 @@
+has path Text
+constant Count = 16
+constant PartsMark = "parts"
+constant PartsSuffix = ".parts"
+constant notesExt = ".notes"
+constant Threshold = 65536
+constant probe = NotesParts("obj/output/Keyed/NotesParts.notes")
+constant broken = NotesParts("obj/output/Keyed/NotesBroken.notes")
+constant smallText = "s\n\nc\tk\tA"
+constant changedText = "s\n\nc\tAlpha\t1\nc\tBeta\t2"
+constant updatedText = "s\n\nc\tAlpha\t9\nc\tBeta\t2"
+constant partFile = probe.path + PartsSuffix + "/" + NotesParts.Bucket("c\tBeta\t2") + notesExt
+constant brokenPart = broken.path + PartsSuffix + "/" + NotesParts.Bucket("c\tBeta\t2") + notesExt
+constant EmptyStamp = NotesParts.Stamp("")
+Parse(text Text) EmissionNotes
+	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").Call("k") is "A\nB"
+	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").HashOf("s") is 3
+	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").Flag("heavy", "x") is 1
+	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").Flag("direct", "y") is 0
+	lines = text.Split("\n")
+	EmissionNotes(
+		lines.First,
+		lines.Length > 1 then lines(1) else "",
+		ParseCalls(lines),
+		ParseNumbers(lines, "d\t"),
+		ParseNumbers(lines, "h\t"),
+		ParseNumbers(lines, "b\t")
+	)
+ParseCalls(lines Texts) Dictionary(Text, Text)
+	NotesParts.ParseCalls(("s", "", "c\tk\tA\tB", "c\t\tbad", "b\tx\t1"))("k") is "A\nB"
+	mutable result = Dictionary(Text, Text)
+	for lines
+		tab = value.IndexOf("\t", 2)
+		if index > 1 and tab > 0 and value.StartsWith("c\t")
+			result(value.Substring(2, tab - 2)) = value.Substring(tab + 1).Replace("\t", "\n")
+	result
+ParseNumbers(lines Texts, prefix Text) Dictionary(Text, Number)
+	NotesParts.ParseNumbers(("s", "", "b\tx\t7", "h\ty\t1"), "b\t")("x") is 7
+	mutable result = Dictionary(Text, Number)
+	for lines
+		tab = value.IndexOf("\t", 2)
+		if index > 1 and tab > 0 and value.StartsWith(prefix)
+			result(value.Substring(2, tab - 2)) = value.Substring(tab + 1) to Number
+	result
+Bucket(line Text) Number
+	NotesParts.Bucket("c\tAlpha\t1") < Count and NotesParts.Bucket("c\tAlpha\t1") >= 0
+	tab = line.IndexOf("\t", 2)
+	HashCode(tab > 2 then line.Substring(2, tab - 2) else line).Absolute % Count
+Indices(lines Texts) Numbers
+	NotesParts.Indices(("s", "", "c\ta\t1")) is (-1, -1, NotesParts.Bucket("c\ta\t1"))
+	for lines
+		index > 1 and value is not "" then Bucket(value) else -1
+BucketLines(bucket Number, lines Texts, indices Numbers) Text
+	NotesParts.BucketLines(0, ("s", "", "c\ta\t1"), (-1, -1, 0)) is "c\ta\t1"
+	mutable kept = List(Mutable(Text))
+	for lines
+		if indices(index) is bucket
+			kept.Add(value)
+	Text.Combine(kept, "\n")
+Stamp(text Text) Text
+	NotesParts.Stamp("") is HashCode("").number + ":0"
+	HashCode(text).number + ":" + text.Length
+Save(saved Text, limit = Threshold) Text slow
+	Directory.Create("obj/output/Keyed") is not Error
+	probe.Save(smallText) is smallText and probe.Load is smallText
+	probe.Save(changedText, 10) is changedText and Parse(probe.Load).Call("Alpha") is "1"
+	Parse(probe.Load).Call("Beta") is "2" and probe.IsUpdatedUnchanged
+	lines = saved.Split("\n")
+	if saved.Length < limit or lines.Length < 4
+		if WholeFile(path).SealedText is not saved
+			WholeFile(path).Seal(saved)
+		return saved
+	SaveParts(lines, WholeFile(path).SealedText.Split("\n"), saved)
+IsUpdatedUnchanged Boolean slow
+	File(partFile).Exists and Process.Wait(0.02) is not Error
+	sameTime = File(partFile).Modified
+	probe.Save(updatedText, 10) is updatedText and File(partFile).Modified is sameTime and (
+		Parse(probe.Load).Call("Alpha") is "9" and Parse(probe.Load).Call("Beta") is "2"
+	)
+SaveParts(lines Texts, prev Texts, saved Text) Text slow
+	isParts = prev.Length is Count + 4 and prev(2) is PartsMark
+	total = Stamp(saved)
+	if isParts and prev(3) is total
+		return saved
+	ignore(Directory.Create(path + PartsSuffix))
+	stamps = PartStamps(lines, Indices(lines), prev, isParts)
+	WholeFile(path).Seal(Text.Combine((lines(0), lines(1), PartsMark, total) + stamps, "\n"))
+	saved
+PartStamps(lines Texts, indices Numbers, prev Texts, isParts Boolean) Texts slow
+	for Range(0, Count)
+		SaveBucket(value, BucketLines(value, lines, indices), isParts then prev(4 + value) else "")
+SaveBucket(bucket Number, text Text, previous Text) Text slow
+	stamp = Stamp(text)
+	part = path + PartsSuffix + "/" + bucket + notesExt
+	if text is not "" and (previous is not stamp or File(part).Exists is false)
+		WholeFile(part).Seal(text)
+	stamp
+Load Text slow
+	broken.Save(changedText, 10) is changedText and File(brokenPart).Delete is not Error and broken.Load is ""
+	text = WholeFile(path).SealedText
+	lines = text.Split("\n")
+	if lines.Length < Count + 4 or lines(2) is not PartsMark
+		return text
+	mutable parts = List(Mutable(Text))
+	for Range(0, Count)
+		if lines(4 + value) is not EmptyStamp
+			part = WholeFile(path + PartsSuffix + "/" + value + notesExt).SealedText
+			if part is ""
+				return ""
+			parts.Add(part)
+	Text.Combine((lines(0), lines(1)) + parts, "\n")

@@ -34,6 +34,8 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 Five steps of an edit still read the whole module as one text, about 0.45 of 1.65 s in Arena Wars.
 - Carry the module as parts from emission to clang and stamp only the part that owns the changed function, a new design across `EmitModule`, `NativeBuild`, `LinkStamp` and `MlirParts`.
 - A new function, call or signature takes the full way of today. First step: compare each kind of edit with a `STRICT_FRESH` build function by function.
+- Avoid re-verifying unaffected intermediate callers in `ReleaseFolder.Verify` (`Menu`, `Store` taking `1.21 s` in ArenaWars on `MenuView` edits) when added or edited methods are not called by them, and avoid testing the edited file twice between `ReleaseFolder.Verify` and `ParallelTests`. First step: verify why `VerdictLog.IsKept` invalidated callers on an unused method edit and skip `ParallelTests` re-runs for files `ReleaseFolder.Verify` just passed in the same build.
+- Skip rescanning `1647` functions in `EmitModule` (`reachability` `0.07 s`, `safety` `0.09 s`, `function bodies` key check `0.24 s`, and `GPU preparation` `0.12 s` in ArenaWars) when `1647/1647` bodies hit cache. First step: key `Emission` reachability and safety passes on changed function symbols inside `NotesParts` so unchanged functions reuse prior pass results directly.
 
 ## Strict on small chips
 Wishes from the Luke robot arm, the most useful first. Its planner already runs unchanged on riscv32 in QEMU (ESP32-P4, not on a board yet) through the bitcode of the web build and a script.

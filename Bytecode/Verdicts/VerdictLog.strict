@@ -56,11 +56,14 @@ IsKept Boolean
 		return false
 	head = Head(stored(3))
 	head.Last is not unknownHash and stored.Slice(0, head.Length) is head
-IsPassed(named NamedFiles) Boolean
+IsPassed(named NamedFiles, isRerun = false) Boolean
 	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
 	FileUse.Single.IsWritten(spare + "8") and Deciding.IsPassed(NamedFiles.None)
-	Logging.IsPassed(NamedFiles.None) is false
-	named.IsPassed(cache.source) or IsKept and named.IsPassed(cache.source, false, true)
+	Logging.IsPassed(NamedFiles.None) is false and Logging.IsPassed(NamedFiles.None, true) is false
+	File(NamedFiles.Rerun(Logging.cache.source)).Write("") is not Error and Deciding.IsPassed(
+		NamedFiles.None, true
+	) and File(NamedFiles.Rerun(Logging.cache.source)).Delete is not Error
+	named.IsPassed(cache.source, isRerun) or IsKept and named.IsPassed(cache.source, isRerun, true)
 Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored

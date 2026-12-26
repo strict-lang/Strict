@@ -23,11 +23,14 @@ Unproven(root Text) Texts slow
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
-	Execute.Stale(UsedOwn(root))
+	Execute.Stale(UsedOwn(root), true)
 Verify(root Text, isAllowing Boolean) Answer slow
 	ReleaseFolder(Logger, shared).Verify(".", false).code is 0
 	ReleaseFolder(Logger, "Examples").Verify(".", false).code is 0
 	File(tested).Write("Run Number\n\t1") is not Error and Execute.Test(tested, ".") is 0
+	File(NamedFiles.Rerun(tested)).Write("") is not Error
+	FileCompiler.Normalize(tested) is not in ReleaseFolder(Logger, tested).Unproven(".")
+	File(NamedFiles.Rerun(tested)).Delete is not Error
 	ReleaseFolder(Logger, tested).Verify(".", false).code is 0
 	isProven = Directory.Exists(target) is false and Execute.Stale(List(Text) + target).Length is 0
 	left = isProven then Unproven(root) else List(Text)
