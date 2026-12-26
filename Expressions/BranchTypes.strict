@@ -45,6 +45,17 @@ constant Limiting = BranchTypes(
 		(Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
+constant Keeping = BranchTypes(
+	TypeInference(
+		KnownTypes(
+			checkers.names + "Keeper",
+			checkers.members + Scope("check", "Checker"),
+			checkers.methods + KnownTypes.NoMembers,
+			checkers.parameters + KnownTypes.NoMembers
+		),
+		List(Scope)
+	)
+)
 constant Picked = Parser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
 constant Typed = BranchTypes(
@@ -97,9 +108,12 @@ Share(first Text, second Text) Text
 	Picking.Share("RealCheck", "MockCheck") is "Checker" and Picking.Share("RealCheck", "RealCheck") is "RealCheck"
 	Picking.Share("RealCheck", "Checker") is "Checker" and Picking.Share("Checker", "MockCheck") is "Checker"
 	coupled.Share("Number", "Text") is "Number" and coupled.Share("Couple(Text)", "Couple(Number)") is "Couple(Text)"
+	Keeping.Share("Keeper(RealCheck)", "Keeper(MockCheck)") is "Keeper" and Keeping.Share("Keeper", "Keeper") is "Keeper"
 	types = inference.types
-	if types.BaseName(first) is types.BaseName(second)
-		return first
+	base = types.BaseName(first)
+	if base is types.BaseName(second)
+		isFixed = first is second or Instantiation.IsBaseName(first) or Composition(types).IsHolding(base)
+		return isFixed or types.IsKnown(base) is false then first else base
 	for types.MembersOf(first).types + first
 		isHeld = value is second or value is in types.MembersOf(second).types
 		isTrait = isHeld and types.ParameterScope(value).TypeOf(" trait") is "true"
@@ -132,11 +146,14 @@ IsSwapped(type Text, target Text) Boolean
 	Picking.IsSwapped("RealCheck", "MockCheck") and Picking.IsSwapped("RealCheck", "Checker") is false
 	Picking.IsSwapped("RealCheck", "RealCheck") is false and coupled.IsSwapped("Number", "Couple") is false
 	(coupled.IsSwapped("Couple(Text)", "Couple") or coupled.IsSwapped("Unknown", "Couple")) is false
+	Keeping.IsSwapped("Keeper(RealCheck)", "Keeper(MockCheck)") and coupled.IsSwapped("Couple(Text)", "Couple(Number)")
+	(Keeping.IsSwapped("Keeper", "Keeper(MockCheck)") or Keeping.IsSwapped("Keeper(MockCheck)", "Keeper")) is false
 	types = inference.types
 	if types.IsPlural(type) and types.IsPlural(target)
 		return IsSwapped(types.ElementType(type), types.ElementType(target))
 	isRecords = Group(type) is recorded and Group(target) is recorded
-	isTraded = isRecords and IsUntold(type, target) or Share(target, type) is not target
+	isUnlike = Share(target, type) is not target and type is not types.BaseName(target)
+	isTraded = isRecords and IsUntold(type, target) or isUnlike
 	isTraded and inference.Converter(type, target) is ""
 IsCovering(type Text, trait Text) Boolean
 	Picking.IsCovering("MockCheck", "Checker")
@@ -175,6 +192,7 @@ IsHanded(branch Node) Boolean
 Refuse(node Node, scope Scope, current Scope) Text
 	coupled.Refuse(Parse("(true, 1, 2)"), Counted, Counted).EndsWith(") mixes a Boolean and a Number" + untold)
 	coupled.Refuse(Parse("(\"a\", 1, 2)"), Counted, Counted) is ""
+	coupled.Refuse(Parse("(Couple(1, 2), Couple(\"a\", 2), Couple(1, 3))"), Counted, Counted).EndsWith(untold)
 	coupled.Refuse(Parse("(true, 1)"), Counted, Counted) is ""
 	kinds = node.Kind is NodeKind.List and node.children.Length > 2 then Unwrap(node, scope, current) else List(Text)
 	for first, second in kinds, kinds
@@ -200,7 +218,8 @@ IsUntold(first Text, second Text) Boolean
 	if groups is (listed, listed)
 		return ListFits(inference.types).IsUnequal(first, second)
 	isSame = inference.types.BaseName(first) is inference.types.BaseName(second)
-	groups is not (recorded, recorded) or isSame is false and IsShared(first, second) is false
+	isApart = IsSplit(first, second) or isSame is false and IsShared(first, second) is false
+	groups is not (recorded, recorded) or isApart
 Group(kind Text) Text
 	coupled.Group("Boolean") is valued and coupled.Group("Text") is "Text" and coupled.Group("Texts") is listed
 	coupled.Group("Couple") is recorded and coupled.Group("Generics") is "" and coupled.Group("Error") is ""

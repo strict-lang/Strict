@@ -1,0 +1,10 @@
+has name Text
+Reviewed Text
+	Booth("real").Reviewed is "true true true"
+	Booth("ok").Reviewed is "true false true"
+	rows = (Ticket("ok", MockCheck), Ticket(name, RealCheck), Ticket("real", RealCheck))
+	"" + rows(0).IsValid + " " + rows(1).IsValid + " " + rows(2).IsValid
+IsAccepted(isReal Boolean) Boolean
+	Booth("real").IsAccepted(true) and Booth("ok").IsAccepted(false)
+	Booth("real").IsAccepted(false) is false and Booth("ok").IsAccepted(true) is false
+	(isReal then Ticket(name, RealCheck) else Ticket(name, MockCheck)).IsValid

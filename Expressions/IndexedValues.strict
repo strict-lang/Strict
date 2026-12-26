@@ -134,7 +134,8 @@ Nest(node Node, scope Scope, current Scope) Text
 	element = Element(inference.TypeOf(node.children(isAsked then 1 else 0), scope, current), node.text)
 	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
 	fits = ListFits(inference.types)
-	isOther = fits.IsNested(element, single) or Composition(inference.types).IsUnpaired(single, element)
+	isUnlike = BranchTypes(inference).IsSwapped(single, element)
+	isOther = isUnlike or fits.IsNested(element, single) or Composition(inference.types).IsUnpaired(single, element)
 	isAlone = fits.IsList(element) and (single is in ListFits.Plain or isOther)
 	isAlone then argumentTypeMismatch + node + got + single + wanted + element else ""
 Element(type Text, method Text) Text
