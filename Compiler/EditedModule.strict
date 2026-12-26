@@ -171,7 +171,7 @@ Recorded(build NativeBuild, mlir Text, tools Toolchain) EditedModule
 	Sample.Recorded(released, "module {\n}", Toolchain.OnWindows).stamp is ""
 	hostEnd = HostEnd
 	isPlain = IsHosted(build) and hostEnd > 0 and LinkStamp(base, tools).IsDigested(mlir.Length)
-	isHostOnly = memory.next.Last is "}"
+	isHostOnly = memory.next.Length > 0 and memory.next.Last is "}"
 	if isPlain is false or mlir.Length <= hostEnd or (
 		isHostOnly and program.Length is not hostEnd - 1 + PtxCache.Empty.Length
 	)
