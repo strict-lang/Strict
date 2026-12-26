@@ -1,0 +1,141 @@
+has logger
+constant seconds = 120
+constant folderBase = "obj/output/MemoryCheck"
+constant trial = "/Release/Trial/Web/WebTwiceApp.html\""
+constant settings = ("STRICT_GC_LOG", "STRICT_RC_CHECK", "STRICT_YOUNG")
+constant fewRounds = "constant rounds = 40"
+constant manyRounds = "constant rounds = 900"
+constant skipped = "CheckWebMemory skipped: web builds need Tools/emsdk"
+constant passed = "CheckWebMemory passed: lists, texts and dictionaries survive the collector on the web, dead objects full of numbers do not"
+constant full = "Collection: full, "
+constant sound = "Reference counts checked: 0 too low"
+constant most = 6
+constant shard = (
+	"has Weight Number",
+	"has Turn Number",
+	"has Label Text",
+	"has Inner List(Shard)",
+	"constant scale = 0.1337",
+	"constant seven = 7",
+	"Deeper(count Number) Shard",
+	"\tShard(1, 2, \"a\", List(Shard)).Deeper(2).Depth is 3",
+	"\tmutable deep = value",
+	"\tfor count",
+	"\t\tdeep = Shard(deep.Weight * scale + index / seven, index / seven, \"deep \" + index, List(Shard) + deep)",
+	"\tdeep",
+	"Depth Number",
+	"\tShard(1, 2, \"a\", List(Shard)).Depth is 1",
+	"\tmutable depth = 1",
+	"\tmutable inner = Inner",
+	"\tfor as long as inner.Length > 0",
+	"\t\tdepth = depth + 1",
+	"\t\tinner = inner.First.Inner",
+	"\tdepth",
+	"Total Number",
+	"\tShard(1, 2, \"ab\", List(Shard)).Total is 4",
+	"\tmutable total = 0",
+	"\tmutable inner = List(Shard) + value",
+	"\tfor as long as inner.Length > 0",
+	"\t\ttotal = total + inner.First.Turn.Floor % seven + inner.First.Label.Length",
+	"\t\tinner = inner.First.Inner",
+	"\ttotal"
+)
+constant source = (
+	"has logger",
+	"constant many = 2100",
+	"constant deepest = 3000",
+	"constant fewer = 300",
+	"constant cut = 5000",
+	"constant scale = 0.1337",
+	"constant seven = 7",
+	"constant thirteen = 13",
+	"constant rounds = 40",
+	"Run",
+	"\tdeep = Shard(1, 2, \"start\", List(Shard)).Deeper(deepest)",
+	"\twords = Words(many)",
+	"\trows = Rows(fewer)",
+	"\tmutable counts = Dictionary(Text, Number)",
+	"\tfor words",
+	"\t\tcounts(value) = index / seven",
+	"\tmiddle = Text.Combine(words, \" \").Substring(many, cut)",
+	"\tparts = middle.Split(\" \")",
+	"\tlogger.Log(\"churned \" + Churn(rounds))",
+	"\tlogger.Log(\"deep \" + deep.Depth + \" \" + deep.Total)",
+	"\tlogger.Log(\"rows \" + rows.Length + \" \" + Sum(rows))",
+	"\tlogger.Log(\"counts \" + counts.Length + \" \" + counts(\"word 7\") + \" \" + counts(\"word 21\"))",
+	"\tlogger.Log(\"parts \" + parts.Length + \" \" + parts(fewer) + \" \" + parts.Last + \" \" + middle.Length)",
+	"Words(count Number) Texts",
+	"\tWebTwiceApp.Words(2) is (\"word 0\", \"word 1\")",
+	"\tfor count",
+	"\t\t\"word \" + index",
+	"Rows(count Number) List(Numbers)",
+	"\tWebTwiceApp.Rows(2) is ((0, 0), (0.1337, 7))",
+	"\tfor count",
+	"\t\t(index * scale, index * seven)",
+	"Sum(rows List(Numbers)) Number",
+	"\tWebTwiceApp.Sum(Rows(2)) is 7",
+	"\tmutable total = 0",
+	"\tfor rows",
+	"\t\ttotal = total + value.First.Floor + value.Last",
+	"\ttotal",
+	"Churn(count Number) Number",
+	"\tWebTwiceApp.Churn(1) is 21000",
+	"\tmutable kept = List(Shard)",
+	"\tmutable made = 0",
+	"\tfor count",
+	"\t\tkept = Groups(kept.Length + index)",
+	"\t\tmade = made + kept.Length * kept.First.Inner.Length",
+	"\tmade",
+	"Groups(seed Number) List(Shard)",
+	"\tWebTwiceApp.Groups(1).Length is 10",
+	"\tweight = seed * scale",
+	"\tfor 10",
+	"\t\tShard(weight + index, index / seven, \"group \" + index, Shards(seed + index))",
+	"Shards(seed Number) List(Shard)",
+	"\tWebTwiceApp.Shards(1).Length is many",
+	"\tfor many",
+	"\t\tShard((seed + index * scale) / seven, (seed + index) / thirteen, \"\", List(Shard))"
+)
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log(skipped)
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	Directory.Create(folder)
+	File(folder + "/Shard.strict").Write(shard)
+	node = nodes.First + "/node"
+	differing = CheckWebLoops.Compare(folder, node, source)
+	found = differing is "" then Grow(folder, node) else differing
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log(passed)
+	0
+Grow(folder Text, node Text) Text slow
+	File(folder + CheckWeb.MainFile).Write(Text.Combine(source, "\n").Replace(fewRounds, manyRounds))
+	built = Process.RunTool(CheckTests.Tool, "build \"" + folder + CheckWeb.MainFile + "\" web edit", seconds)
+	if built.exitCode is not 0
+		return "WebMemoryNotBuilt: " + built.Output + built.error
+	for settings
+		Process.ChangeVariable(value, "1")
+	ran = Process.RunTool(node, CheckWebLoops.Runner + folder + trial, seconds)
+	for settings
+		Process.ChangeVariable(value, "")
+	Judge(ran.Output.Lines)
+Judge(lines Texts) Text
+	CheckWebMemory.Judge((full + "3.06 ms, 0 MB marked, 34 MB heap", sound)) is ""
+	CheckWebMemory.Judge((sound, full + "3 ms, 42 MB marked", full + "1 ms, 0 MB marked")).StartsWith("WebKeepsDead")
+	CheckWebMemory.Judge(List(Text) + (full + "3.06 ms, 0 MB marked")).StartsWith("WebMemoryNotChecked")
+	CheckWebMemory.Judge((sound, "Reference counts checked: 2 too low")).StartsWith("WebLosesObjects")
+	mutable marked = Number.NotFound
+	for lines
+		if value.StartsWith("Reference counts checked") and value is not sound
+			return "WebLosesObjects: " + value
+		marked = value.StartsWith(full) then marked.Maximum(FindMarked(value)) else marked
+	if marked is Number.NotFound or sound is not in lines
+		return "WebMemoryNotChecked: " + Text.Combine(lines, "\n")
+	marked > most then "WebKeepsDeadObjects: " + marked + " MB were alive, at most " + most + " are used" else ""
+FindMarked(line Text) Number
+	CheckWebMemory.FindMarked(full + "3.06 ms, 42 MB marked, 34 MB heap") is 42
+	line.Split(", ")(2).Split(" ").First to Number

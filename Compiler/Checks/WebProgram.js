@@ -1,7 +1,7 @@
 const fs = require("fs"), vm = require("vm"), assert = require("assert"), path = require("path");
 const html = fs.readFileSync(process.argv[2], "utf8"), folder = path.dirname(process.argv[2]);
 const early = "Content/early.txt", missing = () => new Response("no", { status: 404 });
-const printed = [], fetched = [], logged = [], elements = {}, broken = { [early]: [missing], "Content/gone.txt": [missing],
+const settings = {}, printed = [], fetched = [], logged = [], elements = {}, broken = { [early]: [missing], "Content/gone.txt": [missing],
 	"Content/now.txt": Array(3).fill(() => { throw new TypeError("Failed to fetch"); }) };
 const element = id => elements[id] ??= { id, style: {}, classList: { toggle() {} }, addEventListener() {}, focus() {}, click() {}, remove() {}, getContext: () => null };
 const until = async (isDone, what) => {
@@ -70,13 +70,15 @@ const asked = async Module => {
 	vm.createContext(sandbox);
 	vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], sandbox);
 	sandbox.Module.waitsForFirstFrame = true;
+	Object.assign(settings, Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("STRICT_GC_") || name === "STRICT_RC_CHECK" || name === "STRICT_YOUNG")));
+	sandbox.Module.preRun = [sandbox.Module.preRun ?? [], () => Object.assign(sandbox.ENV ?? {}, settings)].flat();
 	vm.runInContext(fs.readFileSync(process.argv[2].replace(/html$/, "js"), "utf8"), sandbox);
 	if (sandbox.Module.strictAskedFiles) broken["Content/never.jpg"] = [() => new Promise(() => {})];
 	await until(() => printed.length > logged.length, "output");
 	if (process.argv[3]) await until(() => element("status").textContent.includes(process.argv[3]), process.argv[3] + " on the page");
 	else if (sandbox.Module.strictLaterFiles) await content(sandbox.Module);
 	else if (sandbox.Module.strictAskedFiles) await asked(sandbox.Module);
-	else assert(clocked < 3000, "the program asked " + clocked + " times for the time");
+	else assert(clocked < 3000 || Object.keys(settings).length, "the program asked " + clocked + " times for the time");
 	console.log(printed.join("\n"));
 	process.exit(0);
 })().catch(error => { console.log("WebProgram failed: " + error.message); process.exit(1); });
