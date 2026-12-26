@@ -89,7 +89,7 @@ Hint Text slow
 	if IsCandidate is false
 		return ""
 	wide = Wide
-	file = TypeSource(function.type).Locate("") + ":line "
+	file = InstalledLibrary.Show(TypeSource(function.type).Locate("")) + ":line "
 	looped = ": " + function.method.Name + " loops over 64 bit numbers (" + Text.Combine(wide, ", ") + ")"
 	hint = file + function.method.instructions(position).line + ": " + Rule + looped
 	wide.Length is 0 then "" else hint + Advice

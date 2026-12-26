@@ -2,6 +2,8 @@ has target Text
 has module Text
 constant place = "obj/output/CleanBuild"
 constant Sample = CleanBuild("a.exe", "a.mlir")
+constant keeping = CleanBuild("obj/output/KeptLibrary/strict.exe", "a.mlir")
+constant library = InstalledLibrary(keeping.target)
 constant folders = (place + "/First", place + "/Second")
 constant limit = CommandLimit.Scale(1800)
 constant windowsClear = "set STRICT_SERVER=0&& set STRICT_STAGE=&& set STRICT_FULL_GATE=&& set STRICT_FRESH=&& "
@@ -16,8 +18,26 @@ Install(free Text) Text slow
 	if problem is not ""
 		return problem
 	taken = StageSwap(CleanFolder(folders.First).Executable, target).Take(free)
+	if taken is "" and InstalledLibrary.IsKeeping
+		Keep
 	Directory.Delete(place)
 	taken
+Keep slow
+	Directory.Create(folders.Last + "/Strict/Math") is not Error and Directory.Create(library.Home) is not Error
+	File(library.executable).Write("x") is not Error and keeping.Keep is not Error and library.Noted is not ""
+	Directory.Exists(library.Home + library.Noted + "/Math")
+	Directory.Create(library.Home + InstalledLibrary.Folder + "/1") is not Error and keeping.Keep is not Error
+	Directory.Exists(library.Home + InstalledLibrary.Folder + "/1") is false and library.Noted is not ""
+	installed = InstalledLibrary(target)
+	parent = installed.Home + InstalledLibrary.Folder
+	last = File(installed.Mark).Exists then File(installed.Mark).ReadLines.Last else ""
+	name = Time.Now.Floor to Text
+	Directory.Create(parent)
+	for Directory.Directories(parent)
+		if Path(value).FileName.text is not last
+			Directory.Delete(value)
+	if File(folders.Last).Rename(parent + "/" + name) is not Error
+		installed.Note(name)
 Refusal Text slow
 	Directory.Delete(place)
 	prepared = Prepare(folders.First) + Prepare(folders.Last)

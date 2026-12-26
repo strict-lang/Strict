@@ -27,7 +27,7 @@ Root Text slow
 	if File("Any.strict").Exists
 		return "."
 	folder = RealPath.Home
-	File(folder + "/Any.strict").Exists then folder else Path(folder).PathOnly.text
+	File(folder + "/Any.strict").Exists then InstalledLibrary.From(folder) else Path(folder).PathOnly.text
 Spell(root Text) Text slow
 	TypeSource.Spell(".") is "." and TypeSource.Spell(Directory.Current + "/") is "."
 	TypeSource.Spell("C:\x\Strict\\") is "C:/x/Strict"

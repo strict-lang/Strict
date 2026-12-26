@@ -102,7 +102,7 @@ FilesFor(keys Texts) Dictionary(Text, Text) slow
 	for functions
 		need = keys.Length is not functions.Length or memory.HasCall(lineTag + keys(index)) is false
 		if need and value.type.Name is not in files
-			files.Add(value.type.Name, TypeSource(value.type).Locate(""))
+			files.Add(value.type.Name, InstalledLibrary.Show(TypeSource(value.type).Locate("")))
 	files
 Function(function EmitFunction, file Text) Texts
 	Counted.Function(Calls.Shapes, "Shape.strict").Length is 3

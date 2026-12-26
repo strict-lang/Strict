@@ -23,7 +23,8 @@ Shim Text slow
 	Host.Shim.StartsWith("./Tools/StrictLower.") and Host.Shim.EndsWith(".dll")
 	Host.Shim is not "./Tools/StrictLower.0.dll"
 	source = File(tools.root + Source)
-	tools.root + "/Tools/StrictLower." + (source.Exists then HashCode(source.ReadText).number else 0) + ".dll"
+	hash = source.Exists then HashCode(source.ReadText).number else 0
+	InstalledLibrary.Share(tools.root) + "/Tools/StrictLower." + hash + ".dll"
 IsUsed(lines Number) Boolean slow
 	Lowering(Toolchain.OnWindows).IsUsed(1) is false
 	Host.IsUsed(0) is false and Host.IsUsed(Budget + 1) is false
@@ -45,7 +46,7 @@ Arguments Texts slow
 	msys + "lib/libLLVM-23.dll.a" is not in Host.Arguments
 	mutable lines = List(Mutable(Text))
 	lines.Add(Flags)
-	lines.Add("\"." + Source + "\" -o \"." + Shim.Substring(tools.root.Length) + "\"")
+	lines.Add("\"." + Source + "\" -o \"." + Shim.Substring(InstalledLibrary.Share(tools.root).Length) + "\"")
 	lines.Add("-static -Wl,--gc-sections -Wl,--start-group")
 	for Directory.Files(msys + lib, "libMLIR*.a") + Directory.Files(msys + lib, "libLLVM*.a")
 		if value.EndsWith(".dll.a") is false
@@ -55,12 +56,13 @@ Build Text slow
 	Directory.Create("obj/output/Sourceless") is not Error
 	Sourceless.Build.StartsWith("g++ failed")
 	File(Sourceless.Shim + failedExtension).Exists and Sourceless.IsBuilt is false
-	Directory.Create(tools.root + "/Tools")
-	File(tools.root + "/Tools/StrictLower.rsp").Write(Arguments)
+	shared = InstalledLibrary.Share(tools.root)
+	Directory.Create(shared + "/Tools")
+	File(shared + "/Tools/StrictLower.rsp").Write(Arguments)
 	bin = (msys + "bin").Replace("/", "\\")
 	Logger.Log("Building " + Shim + " for lowering in process, once per machine, about 20 s")
 	command = "/c \"set \"PATH=" + bin + ";%PATH%\" && \"" + bin + "\\g++.exe\" @\"Tools/StrictLower.rsp\"\""
-	built = Process.RunToolBatch("cmd", List(Text) + command, ToolOptions(folder = tools.root)).First
+	built = Process.RunToolBatch("cmd", List(Text) + command, ToolOptions(folder = shared)).First
 	if built.HasSucceeded
 		return ""
 	File(Shim + failedExtension).Write(built.error + built.Output)

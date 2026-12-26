@@ -27,12 +27,13 @@ Open slow
 	File("obj/output/PartOpen/Tools/PartCache/old.o").Exists
 	PartCache("no/such").Open is not Error
 	if Directory.Exists(root)
-		Directory.Create(root + "/Tools")
-		Directory.Create(root + toolsPartCache)
+		shared = InstalledLibrary.Share(root)
+		Directory.Create(shared + "/Tools")
+		Directory.Create(shared + toolsPartCache)
 Locate(stamp Text, key Text) Text
 	PartCache("o").Locate("s", "k").StartsWith("o/Tools/PartCache/")
 	PartCache("o").Locate("s", "k") is not PartCache("o").Locate("t", "k")
-	root + "/Tools/PartCache/" + (HashCode(stamp + "|" + key).number to Text)
+	InstalledLibrary.Share(root) + toolsPartCache + "/" + (HashCode(stamp + "|" + key).number to Text)
 IsCurrent(part Text, key Text) Boolean slow
 	PtxCache("obj/output/Current").Save((".o", ownedExtension), ("compiled", "a")) is not Error
 	PartCache.IsCurrent("obj/output/Current", "a") is false
@@ -68,7 +69,8 @@ FindPath(stamp Text, key Text) Text
 	if stamp.StartsWith("#") is false
 		return Locate(stamp, key)
 	bar = stamp.IndexOf("|")
-	root + toolsPartCache + "/" + (bar > 0 then stamp.Substring(1, bar - 1) else stamp.Substring(1))
+	shared = InstalledLibrary.Share(root) + toolsPartCache + "/"
+	shared + (bar > 0 then stamp.Substring(1, bar - 1) else stamp.Substring(1))
 Expect(stamp Text, key Text) Text
 	PartCache.Expect("#42|digest", "fa") is "digest"
 	PartCache.Expect("#42", "fa") is LinkStamp.Digest("fa")
@@ -202,7 +204,7 @@ Trim(limit Number, maxBytes = 2e9) slow
 	File("obj/output/PartTrim/Tools/PartCache/c.o").Write("cc".Bytes) is not Error
 	PartCache("obj/output/PartTrim").Trim(10, 3) is not Error
 	Directory.Files("obj/output/PartTrim/Tools/PartCache", "*.o").Length is 1
-	folder = root + toolsPartCache
+	folder = InstalledLibrary.Share(root) + toolsPartCache
 	files = Directory.Exists(folder) then Directory.Files(folder, "*.o") else List(Text)
 	mutable bytes = 0
 	for files

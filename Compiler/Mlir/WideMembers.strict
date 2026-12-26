@@ -44,7 +44,8 @@ Hint Text slow
 	wide = IsCandidate then Wide(Element, "", 0) else List(Text)
 	if wide.Length is 0
 		return ""
-	file = TypeSource(function.type).Locate("") + ":line " + function.method.instructions(position).line
+	shown = InstalledLibrary.Show(TypeSource(function.type).Locate(""))
+	file = shown + ":line " + function.method.instructions(position).line
 	loops = ": " + NarrowLoop.Rule + ": " + function.method.Name + " loops over " + TypeEntry.ShortName(Element)
 	file + loops + " with 64 bit numbers (" + Text.Combine(wide, ", ") + Advice
 Element Text

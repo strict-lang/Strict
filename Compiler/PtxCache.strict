@@ -114,8 +114,8 @@ SharedKept(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	File(base + gpuMlir).Write(device)
 	reduced = Keep(builder.tools, "") is "" then Read(gpuKeptMlir) else device
 	key = Fingerprint(reduced, isTiling, builder, "")
-	folder = builder.tools.root + "/Tools/PtxCache"
-	Directory.Create(builder.tools.root + "/Tools")
+	folder = InstalledLibrary.Share(builder.tools.root) + "/Tools/PtxCache"
+	Directory.Create(Path(folder).PathOnly.text)
 	Directory.Create(folder)
 	cache = PtxCache(folder + "/" + HashCode(key).number + moduleFolder)
 	previous = cache.Wait(key, isTiling)
