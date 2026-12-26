@@ -5,6 +5,7 @@ constant Sample = Huffman.From((2, 1, 3, 3))
 constant Longest = Huffman((0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1), (5, 9)).Tabled
 constant codeLengthCount = 16
 constant TableBits = 9
+constant bitMask4 = 15
 constant invalidHuffman = "InvalidHuffman"
 From(lengths Numbers) Huffman
 	Huffman.From((2, 1, 3, 3)).symbols is (1, 0, 2, 3)
@@ -33,7 +34,7 @@ Entry(bits Number) Symbol
 	mutable offset = 0
 	mutable rest = bits
 	for Range(1, TableBits + 1)
-		relative = (relative - counts(value - 1)) * 2 + rest % 2
+		relative = (relative - counts(value - 1)) * 2 + (rest and 1)
 		rest = (rest / 2).Floor
 		offset = offset + counts(value - 1)
 		if relative < counts(value)
@@ -47,8 +48,90 @@ Tabled Huffman
 	Huffman(counts, symbols, Entries)
 Entries List(Symbol)
 	Sample.Entries.Length is 512
-	for 2 ^ TableBits
+	for 512
 		Entry(index)
+LiteralTable Numbers
+	Sample.LiteralTable.Length is 512 and Sample.LiteralTable(0) is 1 * 64 + 1 and Longest.LiteralTable(1) is 0
+	for table
+		(
+			value.bits is 0
+			or value.number is Symbol.EndOfBlock
+			or value.number >= Symbol.FirstLength + Inflate.LengthBases.Length
+			then 0
+			else (
+				value.number < Symbol.EndOfBlock
+				then value.number * 64 + value.bits
+				else (
+					(Inflate.LengthBits(value.number - Symbol.FirstLength) + 1) * 512
+					+ Inflate.LengthBases(value.number - Symbol.FirstLength)
+				) * 64 + value.bits
+			)
+		)
+DistanceTable Numbers
+	Inflate.FixedDistanceCodes.DistanceTable.Length is 512
+	Inflate.FixedDistanceCodes.DistanceTable(4) is (5 * 16 + 1) * 16 + 5
+	for table
+		(
+			value.bits is 0 or value.number >= Inflate.DistanceBases.Length
+			then 0
+			else (Inflate.DistanceBases(value.number) * 16 + Inflate.DistanceBits(value.number)) * 16 + value.bits
+		)
+BitPower(bits Number) Number
+	Huffman.BitPower(0) is 1 and Huffman.BitPower(5) is 32 and Huffman.BitPower(13) is 8192
+	low = ((bits and 1) > 0 then 2 else 1) * ((bits and 2) > 0 then 4 else 1)
+	low * ((bits and 4) > 0 then 16 else 1) * ((bits and 8) > 0 then Byte.Values else 1)
+FastSpan(window Number, lit Number, dist Number, currentLength Number) Number
+	Huffman.FastSpan(73 * Byte.Values, ((1 + 1) * 512 + 11) * 64 + 8, (5 * 16 + 1) * 16 + 5, 7) is 6 * 32768 + 12 * 64 + 15
+	Huffman.FastSpan(0, (512 + 258) * 64 + 8, 16 * 16 + 5, 1) is 32768 + 258 * 64 + 13
+	Huffman.FastSpan(73 * Byte.Values, ((1 + 1) * 512 + 11) * 64 + 8, 0, 7) is 0
+	Huffman.FastSpan(73 * Byte.Values, ((1 + 1) * 512 + 11) * 64 + 8, (5 * 16 + 1) * 16 + 5, 5) is 0
+	litBits = lit and Inflate.BitMask6
+	extraLength = (lit / 32768).Floor - 1
+	afterLiteral = (window / BitPower(litBits)).Floor
+	lengthPower = BitPower(extraLength)
+	length = ((lit / 64).Floor and Inflate.TableMask) + (afterLiteral and lengthPower - 1)
+	distBits = dist and bitMask4
+	extraDistance = (dist / 16).Floor and bitMask4
+	distance = (
+		(dist / Byte.Values).Floor
+		+ (((afterLiteral / lengthPower).Floor / BitPower(distBits)).Floor and BitPower(extraDistance) - 1)
+	)
+	(
+		dist > 0 and distance <= currentLength
+		then distance * 32768 + length * 64 + litBits + extraLength + distBits + extraDistance
+		else 0
+	)
+SlowNext(stream Inflate, position Number, distances Huffman, currentLength Number) Number
+	Inflate.FixedLiteralCodes.SlowNext(Inflate((0, 73)), 0, Inflate.FixedDistanceCodes, 0) is -8
+	Inflate.FixedLiteralCodes.SlowNext(Inflate((64, 0)), 0, Inflate.FixedDistanceCodes, 1) is 32768 + 3 * 64 + 12
+	Inflate.FixedLiteralCodes.SlowNext(Inflate((64, 0)), 0, Inflate.FixedDistanceCodes, 0) is Error(Inflate.InvalidDeflate)
+	symbol = Decode(stream, position)
+	if symbol.number is Symbol.EndOfBlock
+		return -1 - (position + symbol.bits)
+	if symbol.number < Symbol.EndOfBlock
+		return currentLength < stream.maximum then symbol.number * 64 + symbol.bits else Error(Inflate.InvalidDeflate)
+	span = distances.SlowSpan(stream, symbol, position)
+	distance = (span / 32768).Floor
+	(
+		distance < 1 or distance > currentLength or currentLength + ((span / 64).Floor and Inflate.TableMask) > stream.maximum
+		then Error(Inflate.InvalidDeflate)
+		else span
+	)
+SlowSpan(stream Inflate, symbol Symbol, position Number) Number
+	Inflate.FixedDistanceCodes.SlowSpan(Inflate((0, 73)), Symbol(265, 0), 8) is 6 * 32768 + 12 * 64 + 7
+	Inflate.FixedDistanceCodes.SlowSpan(Inflate((0, 73)), Symbol(286, 0), 8) is Error(Inflate.InvalidDeflate)
+	afterSymbol = position + symbol.bits
+	lengthIndex = symbol.number - Symbol.FirstLength
+	if lengthIndex >= Inflate.LengthBases.Length
+		return Error(Inflate.InvalidDeflate)
+	length = Inflate.LengthBases(lengthIndex) + stream.Bits(afterSymbol, Inflate.LengthBits(lengthIndex))
+	afterLength = afterSymbol + Inflate.LengthBits(lengthIndex)
+	code = Decode(stream, afterLength)
+	if code.number >= Inflate.DistanceBases.Length
+		return Error(Inflate.InvalidDeflate)
+	distance = Inflate.DistanceBases(code.number) + stream.Bits(afterLength + code.bits, Inflate.DistanceBits(code.number))
+	totalBits = symbol.bits + Inflate.LengthBits(lengthIndex) + code.bits + Inflate.DistanceBits(code.number)
+	distance * 32768 + length * 64 + totalBits
 Counts(lengths Numbers) Numbers
 	Sample.Counts((2, 1, 3, 3)).Length is 16
 	Sample.Counts((2, 1, 3, 3)).Sum is 4

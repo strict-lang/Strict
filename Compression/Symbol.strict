@@ -1,5 +1,5 @@
-has number Number
-has bits Number
+has number Number with value.Bits is 32
+has bits Number with value.Bits is 32
 constant EndOfBlock = 256
 constant FirstLength = 257
 constant RepeatPrevious = 16
