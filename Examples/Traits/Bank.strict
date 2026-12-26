@@ -20,7 +20,9 @@ IsSame(prefix Text) Boolean
 Remember(prefix Text) Number
 	Bank.Opened("a").Remember("b") is 5
 	Bank.Opened("a").Remember("a") is 3
+	Bank.Opened("a").Remember("") is 4
 	mutable known = Dictionary(Vault, Number)
 	known(vaults(0)) = 3
+	known(vaults(1)) = 4
 	known(vaults(2)) = 5
-	known(RealVault(prefix))
+	known(prefix is "" then MemoryVault else RealVault(prefix))
