@@ -65,7 +65,7 @@ constant driverParts = (
 	"static void waited(HANDLE e){if(WaitForSingleObject(e,5000)!=WAIT_OBJECT_0)",
 	"{fprintf(stderr,\"Timeout\\n\");exit(3);}}",
 	"void test_claiming(i64 j){if(j==1&&GetCurrentThreadId()!=cal){SetEvent(rdy);waited(pub_e);}}",
-	"void test_publishing(i64 n){if(n==2){atomic_store(&pub,1);SetEvent(pub_e);waited(ret_e);",
+	"void test_publishing(i64 n){if(n==3)Sleep(20);if(n==2){atomic_store(&pub,1);SetEvent(pub_e);waited(ret_e);",
 	"atomic_store(&pub,0);}}void test_retired(i64 j){if(j==1&&GetCurrentThreadId()!=cal)SetEvent(ret_e);}",
 	"static f64 tail(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal)waited(beg_e);else{SetEvent(beg_e);",
 	"Sleep(300);}return 0;}",
@@ -309,7 +309,7 @@ DriverFinal Text
 	mutable out = List(Text)
 	out = out + "if(c>1){_putenv_s(\"STRICT_THREADS\",\"1\");return test_carried(&c)!=3;}"
 	out = out + ("_putenv_s(\"STRICT_THREADS\",\"2\");cal=GetCurrentThreadId();rdy=CreateEventA(0,1,0,0);" + parallelTest)
-	out = out + "pub_e=CreateEventA(0,1,0,0);ret_e=CreateEventA(0,1,0,0);int n1=1,n2=2;test_parallel(body,&n1,1);"
+	out = out + "pub_e=CreateEventA(0,1,0,0);ret_e=CreateEventA(0,1,0,0);int n1=1,n2=2;test_parallel(body,&n1,3);"
 	out = out + "test_parallel(body,&n2,2);CloseHandle(rdy);CloseHandle(pub_e);CloseHandle(ret_e);"
 	out = out + "return atomic_load(&pre)!=0||test_pinned(&n1)!=0;}"
 	Text.Combine(out, "\n")
