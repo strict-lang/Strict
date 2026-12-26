@@ -29,6 +29,8 @@ RedundantLocal(line Text) Text
 	Declaration.RedundantLocal("let count Number = 1").EndsWith(", write count = 1")
 	Declaration.RedundantLocal("spent Number = 0").EndsWith(", write spent = 0")
 	Declaration.RedundantLocal("spent = 0") is "" and Declaration.RedundantLocal("a + b = 1") is ""
+	Declaration.RedundantLocal("mutable item Number or Text = 0") is ""
+	Declaration.RedundantLocal("mutable rows Texts = Texts").EndsWith(", write mutable rows = Texts")
 	equalAt = line.IndexOf(equals)
 	if equalAt < 0
 		return ""
@@ -39,8 +41,22 @@ RedundantLocal(line Text) Text
 	nameAt = hasKeyword then 1 else 0
 	if before.Length <= nameAt + 1 or IsLocalName(before(nameAt)) is false or IsTypeTokens(before, nameAt + 1) is false
 		return ""
+	if before.First is Keyword.Mutable and IsSame(before.Slice(2, before.Length - 2), line.Substring(equalAt + 3)) is false
+		return ""
 	prefix = hasKeyword and before.First is not "let" then before.First + " " + before(1) else before(nameAt)
 	Rule + ": " + line + writeText + prefix + line.Substring(equalAt)
+WriteType(statement Node) Text
+	Declaration.WriteType(StatementParser(Tokenizer("mutable a B or Text = b").Tokens).ParseStatement) is " B or Text"
+	Declaration.WriteType(StatementParser(Tokenizer("mutable a = b").Tokens).ParseStatement) is ""
+	last = statement.children.Last
+	statement.children.Length is 2 and last.Kind is NodeKind.Type then " " + last.children(0).text else ""
+IsSame(type Texts, given Text) Boolean
+	Declaration.IsSame(List(Text) + "Number", "0") and Declaration.IsSame(("Number", "or", "Text"), "0") is false
+	Declaration.IsSame(List(Text) + "Text", "\"a\"") and Declaration.IsSame(List(Text) + "Number", "count") is false
+	assigned = Tokenizer(given).Tokens
+	if assigned is type
+		return true
+	type.Length is 1 and assigned.Length is 1 and Parser(assigned).Leaf(assigned.First).Kind is type.First
 IsLocalName(token Text) Boolean
 	Declaration.IsLocalName("spent") and Declaration.IsLocalName("Spent") is false
 	Declaration.IsLocalName("1") is false

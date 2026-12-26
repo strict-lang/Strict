@@ -137,9 +137,11 @@ Reading(name Text, scope Scope) Texts
 	Plain.Reading("x", Plain.Narrow(isB, Mixed, false).scope) is ("x", "Text")
 	Plain.Reading("x", Plain.Narrow(isB, Mixed, true).scope) is ("x") and Plain.Reading("x", Mixed.scope) is ("x")
 	Plain.Reading("x", Plain.Widen(isB, Plain.Narrow(isB, Mixed, false), Mixed).scope) is ("x")
+	Plain.Reading("x", Rebinding(Mixed.scope).Keep("x", "B or Text")) is ("x", "B or Text")
 	proven = scope.TypeOf(name + ProvenMarker)
 	isProven = proven is not "" and proven is scope.TypeOf(name)
-	isProven then (name, proven) else List(Text) + name
+	isWider = scope.TypeOf(name + ScopeMarker.Declared) is not ""
+	isProven or isWider then (name, scope.TypeOf(name)) else List(Text) + name
 Widen(condition Node, block CodeBlock, before CodeBlock) CodeBlock
 	Plain.Widen(isB, Plain.Narrow(isB, Mixed, true), Mixed).scope.TypeOf("x") is "B or Text"
 	Plain.Widen(Read("x is B and 1 > 0"), Plain.Narrow(isB, Mixed, true), Mixed).scope.TypeOf("x") is "B or Text"

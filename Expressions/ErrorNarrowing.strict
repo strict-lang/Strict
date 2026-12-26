@@ -19,6 +19,13 @@ constant joining = Parser(Tokenizer("a is Number and a is Error").Tokens).Parse
 constant either = Parser(Tokenizer("a is Number or a is Error").Tokens).Parse
 constant leaving = BodyParser("Run", "	if a is not Number", "		return 0", "	else if a is Text", "		1", "	else", "		2").Block(1, 1)
 constant orText = " or "
+constant trait = " trait"
+constant traited = ErrorNarrowing(TypeInference(BranchTypes.Traited, (Scope("Checker", "1"), Scope("Guard", "1"), Scope("Desk", "1"))))
+constant widened = StatementParser(Tokenizer("mutable a Number or Text = 1").Tokens).ParseStatement
+constant wrong = StatementParser(Tokenizer("mutable a Number or Text = true").Tokens).ParseStatement
+constant same = StatementParser(Tokenizer("mutable b Number or Text = a").Tokens).ParseStatement
+constant looping = BodyParser("Run", "	mutable a = 1", "	for 2", "		a = \"b\"").Method(1)
+constant keptA = Rebinding(mixedA).Keep("a", "Number or Text").With("a", "Number")
 Narrow(condition Node, scope Scope, methods Scope, isHolding = true) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Checked, NumberA, NumberA).TypeOf("a") is TypeName.Error
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Compared, NumberA, NumberA).TypeOf("a") is "Number"
@@ -82,7 +89,11 @@ Enter(body Node, at Number, scope Scope, methods Scope) Scope
 Following(body Node, at Number, scope Scope, methods Scope) Scope
 	plain.Following(leaving, 0, mixedA, mixedA).TypeOf("a") is "Number"
 	plain.Following(leaving, 1, mixedA, mixedA) is mixedA
-	IsLeaving(body, at) then Narrow(body.children(at).children(0), scope, methods, false) else scope
+	plain.Following(looping, 1, keptA, mixedA).TypeOf("a") is "Number or Text"
+	node = body.children(at)
+	assigned = node.Kind is NodeKind.Reassignment then inference.TypeOf(node.children(1), scope, methods) else ""
+	changed = Rebinding(scope).Forget(node, assigned)
+	IsLeaving(body, at) then Narrow(node.children(0), changed, methods, false) else changed
 IsLeaving(body Node, at Number) Boolean
 	IsLeaving(leaving, 0) and IsLeaving(leaving, 1) is false and IsLeaving(leaving, 2) is false
 	node = body.children(at)
@@ -118,6 +129,40 @@ Alternatives(type Text) Texts
 	at = type.IndexOf(orText)
 	bracket = type.IndexOf("(")
 	at > 0 and (bracket < 0 or at < bracket) then type.Split(orText) else List(Text) + type
+Widen(node Node, scope Scope, methods Scope) Text
+	plain.Widen(widened, mixedA, mixedA) is ""
+	plain.Widen(wrong, mixedA, mixedA) is "ReassignmentTypeMismatch: a is a Number or Text, got a Boolean"
+	plain.Widen(same, mixedA, mixedA) is Declaration.Rule + ": mutable b Number or Text = a, write mutable b = a"
+	written = node.children(1).text
+	type = inference.TypeOf(node.children(0), scope, methods)
+	if type is written or IsWide(written) is false
+		return Declaration.Rule + ": " + node + ", write " + node.text + " = " + node.children(0)
+	mismatch = "ReassignmentTypeMismatch: " + node.text.Split(" ").Last + " is a " + written
+	IsHeld(type, written) then "" else mismatch + ", got a " + type
+IsLost(type Text, declared Text, isOther Boolean) Boolean
+	plain.IsLost("Boolean", "Number or Text", false) and plain.IsLost("Text", "Number", true)
+	plain.IsLost("Text", "Number or Text", true) is false
+	IsWide(declared) then IsHeld(type, declared) is false else isOther
+IsWide(type Text) Boolean
+	plain.IsWide("Number or Text") and plain.IsWide("List(Number or Text)") and plain.IsWide("Number") is false
+	traited.IsWide("Checker") and traited.IsWide("Checkers") and traited.IsWide("Guard") is false
+	isList = inference.types.IsPlural(type) or type.StartsWith("List(")
+	element = isList then inference.types.ElementType(type) else type
+	Alternatives(element).Length > 1 or inference.types.ParameterScope(element).TypeOf(trait) is "true"
+IsHeld(type Text, declared Text) Boolean
+	plain.IsHeld("Text", "Number or Text") and plain.IsHeld("Number or Text", "Number or Text or Boolean")
+	plain.IsHeld("Number or Boolean", "Number or Text") is false
+	for Alternatives(type)
+		if IsAccepted(value, declared) is false
+			return false
+	true
+IsAccepted(type Text, declared Text) Boolean
+	plain.IsAccepted("Text", "Number or Text") and plain.IsAccepted("Boolean", "Number or Text") is false
+	arguments = ArgumentTypes(inference)
+	for Alternatives(declared)
+		if arguments.Mismatch(List(Text) + type, List(Text) + value) is Number.NotFound
+			return true
+	false
 Exclude(body Node, at Number, scope Scope, methods Scope) Scope
 	plain.Exclude(cases, 1, mixedA, mixedA) is mixedA
 	subject = scope.TypeOf(cased)

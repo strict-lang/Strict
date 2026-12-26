@@ -50,6 +50,7 @@ constant ownNext = Node(NodeKind.Call, "Next")
 constant ownSize = Node(NodeKind.Call, "Size")
 constant listMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, Keyword.Mutable)
 constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, Keyword.Mutable).Declare("Counts" + MutableMarker, Keyword.Mutable)
+constant widening = BodyParser("Run", "\tmutable a Number or Text = 1").Method(1).children(0)
 constant add = "Add"
 constant remove = "Remove"
 Prepare(body Node, block CodeBlock) CodeBlock
@@ -63,6 +64,10 @@ Prepare(body Node, block CodeBlock) CodeBlock
 	for Reassign(body)
 		if values.target.IsMember(values.target.TypeName, value) is false
 			prepared = Fallible(value, prepared)
+	for body.Statements
+		if value.Kind is NodeKind.Reassignment and value.children(0).Kind is NodeKind.Identifier
+			type = values.TypeOf(value.children(0), prepared)
+			prepared = Rescope(prepared, Rebinding(prepared.scope).Keep(value.children(0).text, type))
 	prepared
 Reassign(node Node) Texts
 	Plain.Reassign(BodyParser("Run", "\tmutable a = 1", "\tfor 2", "\t\ta = Greet").Method(1)) is ("a")
@@ -179,6 +184,26 @@ Leave(ended CodeBlock, entered CodeBlock, before CodeBlock) CodeBlock
 	Plain.Leave(Mutated, Mutated, CodeBlock.Empty) is CodeBlock.Empty
 	isApart = entered.scope.names.Length > before.scope.names.Length
 	isApart then CodeBlock(ended.instructions, ended.register, ended.nextId, before.scope) else ended
+Keep(node Node, block CodeBlock) CodeBlock
+	Plain.Keep(widening, CodeBlock.Empty).scope.TypeOf("a") is "Number or Text"
+	Plain.Keep(reassigning.children(0), Scalar) is Scalar
+	last = node.children.Last
+	name = Tokenizer(node.text).Tokens.Last
+	typed = last.Kind is NodeKind.Type then block.Declare(name, last.text) else block
+	isMutable = node.text.StartsWith("mutable ")
+	isMutable then Rescope(typed, Rebinding(typed.scope).Keep(name, typed.scope.TypeOf(name))) else typed
+Forget(statement Node, block CodeBlock) CodeBlock
+	constant kept = Plain.Keep(widening, CodeBlock.Empty)
+	Plain.Forget(reassigning.children(1), kept.Declare("a", "Number")).scope.TypeOf("a") is "Number or Text"
+	Plain.Forget(reassigning.children(1), Scalar) is Scalar
+	rebinding = Rebinding(block.scope)
+	if rebinding.IsKeeping is false
+		return block
+	isAssigned = statement.Kind is NodeKind.Reassignment
+	Rescope(block, rebinding.Forget(statement, isAssigned then values.TypeOf(statement.children(1), block) else ""))
+Rescope(block CodeBlock, scope Scope) CodeBlock
+	Plain.Rescope(Scalar, Scalar.scope) is Scalar and Plain.Rescope(Scalar, CodeBlock.Empty.scope).scope.names.Length is 0
+	CodeBlock(block.instructions, block.register, block.nextId, scope)
 Guard(name Text, block CodeBlock) CodeBlock
 	Plain.Guard("a", Plain.Fallible("a", Numbered)).instructions.Last.kind is InstructionType.CheckError
 	Plain.Guard("a", Numbered).instructions.Length is 0

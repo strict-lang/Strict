@@ -28,7 +28,9 @@ Problems(line Text) Texts
 	mixed.Problems("has a Text with Number or Boolean").Length is 0 and mixed.Problems("Number or").Length is 0
 	mixed.Problems("Go(a = 1, b Number or Boolean = 2) Number or Text").Length is 1
 	mixed.Problems("Go(a = (1, 2 or 3), b Number with value > 1 or value < 0) Number").Length is 0
-	tokens = Declare(Tokenizer(line.StartsWith("\t") then "" else line).Tokens)
+	mixed.Problems("\tmutable a Number or Boolean = 1").Length is 1 and mixed.Problems("\tmutable a = b or c").Length is 0
+	isPlain = line.StartsWith("\t") and line.Trim.StartsWith("mutable ") is false
+	tokens = Declare(Tokenizer(isPlain then "" else line.Trim).Tokens)
 	for tokens
 		problem = value is "or" and index > 0 and index + 1 < tokens.Length then Problem(
 			tokens(index - 1), tokens(index + 1)

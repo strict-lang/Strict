@@ -117,8 +117,13 @@ Assign(node Node, block CodeBlock) Node
 	Colored.Operand(Node(NodeKind.Binary, "-", (NewColor, newColorValue)), CodeBlock.Empty) is newColorValue
 	Colored.Operand(Node(NodeKind.Binary, "-", (Pixels, Pixels)), Pixelated) is Pixels
 	Plain.Assign(Node(NodeKind.Declaration, "a", PairParts.Mixed), Lettered).children(0).children(0).text is "to"
-	right = PairParts(values).Align(node.children.Last, block)
-	node.Kind is NodeKind.Declaration then right else Convert(right, values.TypeOf(node.children(0), block), block)
+	last = node.children.Last
+	isTyped = node.Kind is NodeKind.Declaration and last.Kind is NodeKind.Type
+	right = PairParts(values).Align(isTyped then node.children(0) else last, block)
+	if node.Kind is NodeKind.Declaration
+		return isTyped then Convert(right, last.text, block) else right
+	target = node.children(0)
+	Convert(right, Rebinding(block.scope).Restore(target to Text, values.TypeOf(target, block)), block)
 Convert(node Node, type Text, block CodeBlock) Node
 	Colored.Convert(newColorValue, "Color", CodeBlock.Empty).text is "Color"
 	Colored.Convert(NewColor, "ColorValue", CodeBlock.Empty).text is "to"

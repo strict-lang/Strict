@@ -61,6 +61,8 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
 	naming.Issue(ScopedStatement(Node(NodeKind.Else, Keyword.Else), Named, 1), Named, Counting) is ""
 	node = scoped.statement
+	if node.Kind is NodeKind.Declaration and node.children.Last.Kind is NodeKind.Type
+		return ErrorNarrowing(inference).Widen(node, scoped.scope, current)
 	if node.Kind is in (NodeKind.Reassignment, NodeKind.Return)
 		return node.Kind is NodeKind.Return then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
 	if node.HasBody or node.Kind is NodeKind.Else
@@ -97,6 +99,7 @@ Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	isWrong then returnTypeMismatchA + type + " is collected for " + declared + spread else ""
 IsFlagged(type Text, declared Text) Boolean
 	naming.IsFlagged("Booleans", "Numbers") and naming.IsFlagged("Booleans", "Texts") is false
+	naming.Reassign(renaming, Scope("name", "Text or Boolean"), Named).EndsWith("name is a Text or Boolean, got a Number")
 	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", TypeName.Number) is false
 	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is TypeName.Number
 Reassign(node Node, scope, current Scope) Text
@@ -110,11 +113,12 @@ Reassign(node Node, scope, current Scope) Text
 	naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
 	constant same = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Identifier, "name")))
 	naming.Reassign(same, Scope("name", "Numbers"), Named) is ""
-	target = inference.TypeOf(node.children(0), scope, current)
+	target = Rebinding(scope).Restore(node.children(0) to Text, inference.TypeOf(node.children(0), scope, current))
 	type = inference.TypeOf(node.children(1), scope, current)
 	isSingle = inference.types.IsPlural(target) and inference.types.ElementType(target) is type
 	isOther = Other(type, target) is not "" or BranchTypes(inference).IsSwapped(type, target)
-	isWrong = node.children(0).text is not "value" and (isSingle or isOther)
+	isLost = isSingle or ErrorNarrowing(inference).IsLost(type, target, isOther)
+	isWrong = node.children(0).text is not "value" and isLost
 	isWrong then "ReassignmentTypeMismatch: " + node.children(0) + " is a " + target + ", got a " + type else ""
 Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Mismatch(Joined.statement, Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"

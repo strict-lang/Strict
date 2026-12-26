@@ -123,7 +123,7 @@ Value(body Node, block CodeBlock, wanted Text) CodeBlock
 		used = isLast and wanted is not TypeName.None then dropped else errors.Used(dropped, entered)
 		rewritten = ConversionCodegen(values).Want(used, isLast then wanted else "", entered)
 		statement = Statement(rewritten, entered.At(block.register), HasElse(body, index))
-		result = errors.Leave(Line(statement, result.instructions.Length, value.line), entered, result)
+		result = errors.Forget(value, errors.Leave(Line(statement, result.instructions.Length, value.line), entered, result))
 	CodeBlock(result.instructions, result.register, result.nextId, block.scope)
 Line(block CodeBlock, start Number, line Number) CodeBlock
 	Plain.Line(Plain.Body(BodyParser("Run", "\t1").Block(1, 1), CodeBlock.Empty), 0, 7).instructions(0).line is 2
@@ -178,7 +178,9 @@ Assignment(node Node, block CodeBlock) CodeBlock
 	name = AssignedName(node)
 	assigned = ConversionCodegen(values).Assign(node, block)
 	stored = Store(assigned, name, block, node.Kind is NodeKind.Declaration)
-	node.Kind is NodeKind.Declaration then Declare(stored, name, assigned, node.text.StartsWith("mutable ")) else stored
+	if node.Kind is not NodeKind.Declaration
+		return stored
+	ErrorScope(values).Keep(node, Declare(stored, name, assigned, node.text.StartsWith("mutable ")))
 Store(assigned Node, name Text, block CodeBlock, isDeclaration Boolean) CodeBlock
 	Plain.Store(One, "a", CodeBlock.Empty, true).instructions.Length is 1
 	Plain.Store(Node(NodeKind.Identifier, "Error"), "a", CodeBlock.Empty, true).instructions(0).texts is ("a")

@@ -1,0 +1,44 @@
+has count Number
+constant names = ("one", "two", "three")
+Found Number or Text
+	WiderVariable(1).Found is "one"
+	WiderVariable(7).Found is 7
+	mutable found Number or Text = count
+	if count < names.Length + 1
+		found = names(count - 1)
+	found
+Said Text
+	WiderVariable(1).Said is "text one with 3"
+	WiderVariable(7).Said is "number 8"
+	mutable found Number or Text = count
+	if found is Number and count < 4
+		found = names(count - 1)
+	found is Number then "number " + (found + 1) else "text " + found + " with " + found.Length
+Shown Text
+	WiderVariable(1).Shown is "aone one"
+	WiderVariable(7).Shown is "a7 7"
+	mutable found Number or Text = count
+	if count < 4
+		found = names(count - 1)
+	"a" + found + " " + (found to Text)
+Marked Text
+	WiderVariable(1).Marked is "range 5" and WiderVariable(7).Marked is "count 7"
+	mutable marked Number or Range = count
+	if count < 4
+		marked = Range(count, 6)
+	marked is Number then "count " + marked else "range " + marked.Length
+Turned Text
+	WiderVariable(2).Turned is "4 then 4!"
+	WiderVariable(3).Turned is "5 then 5! then 5!!"
+	mutable item Number or Text = count + 2
+	mutable steps = item to Text
+	for count - 1
+		item = item + "!"
+		steps = steps + " then " + item
+	steps
+Rows Text
+	WiderVariable(1).Rows is "(1, one, 1, 2)"
+	mutable rows List(Number or Text) = (count, names(0))
+	for 2
+		rows = rows + (index + 1)
+	rows to Text

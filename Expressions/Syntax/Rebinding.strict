@@ -1,0 +1,49 @@
+has scope Scope
+constant orText = " or "
+constant Mixed = Rebinding(Scope(List(Text) + "a", List(Text) + "Number or Text"))
+constant Narrowed = Rebinding(Mixed.Keep("a", "Number or Text").With("a", "Number"))
+constant word = Node(NodeKind.Identifier, "a")
+constant changing = Node(NodeKind.Reassignment, "", (word, Node(NodeKind.Text, "\"b\"")))
+constant choosing = Node(NodeKind.If, Keyword.If, (word, Node(NodeKind.Body, "", List(Node) + changing)))
+constant looped = Node(NodeKind.For, Keyword.For, (word, Node(NodeKind.Body, "", List(Node) + choosing)))
+constant left = Node(
+	NodeKind.If,
+	Keyword.If,
+	(word, Node(NodeKind.Body, "", (changing, Node(NodeKind.Return, "", List(Node) + word))))
+)
+Keep(name Text, type Text) Scope
+	Mixed.Keep("a", "Number or Text").TypeOf("a" + ScopeMarker.Declared) is "Number or Text"
+	Mixed.Keep("a", "Number") is Mixed.scope
+	kept = scope.With(ScopeMarker.Declared, "true").With(name + ScopeMarker.Declared, type)
+	type.IndexOf(orText) < 0 then scope else kept
+IsKeeping Boolean
+	Narrowed.IsKeeping and Mixed.IsKeeping is false
+	scope.TypeOf(ScopeMarker.Declared) is not ""
+Restore(name Text, type Text) Text
+	Narrowed.Restore("a", "Number") is "Number or Text" and Narrowed.Restore("b", "Number") is "Number"
+	kept = scope.TypeOf(name + ScopeMarker.Declared)
+	kept is "" then type else kept
+Forget(statement Node, assigned = "") Scope
+	Narrowed.Forget(looped).TypeOf("a") is "Number or Text" and Narrowed.Forget(left) is Narrowed.scope
+	Narrowed.Forget(looped.children.Last) is Narrowed.scope
+	Mixed.Forget(looped) is Mixed.scope
+	if statement.Kind is NodeKind.Reassignment
+		return Widen(statement.children(0) to Text, assigned)
+	if IsKeeping is false or IsRepeated(statement) is false
+		return scope
+	mutable changed = scope
+	for statement.children.Last.Statements
+		if value.Kind is NodeKind.Reassignment
+			changed = Rebinding(changed).Widen(value.children(0) to Text)
+	changed
+IsRepeated(statement Node) Boolean
+	IsRepeated(looped) and IsRepeated(left) is false and IsRepeated(Node.One) is false
+	if statement.HasBody is false or statement.children.Last.children.Length is 0
+		return false
+	statement.children.Last.children.Last.Kind is not NodeKind.Return
+Widen(name Text, assigned = "") Scope
+	Narrowed.Widen("a").TypeOf("a") is "Number or Text" and Narrowed.Widen("b") is Narrowed.scope
+	Narrowed.Widen("a", "Number") is Narrowed.scope and Narrowed.Widen("a", "Text").TypeOf("a") is "Number or Text"
+	kept = scope.TypeOf(name + ScopeMarker.Declared)
+	current = scope.TypeOf(name)
+	kept is "" or current is in ("", kept, assigned) then scope else scope.With(name, kept)

@@ -122,7 +122,7 @@ Leading(body Node, block CodeBlock) CodeBlock
 		used = errors.Used(errors.Drop(body.children(index), entered), entered)
 		statement = methods.Statement(used, entered.At(block.register), methods.HasElse(body, index))
 		ended = methods.Line(statement, result.instructions.Length, body.children(index).line)
-		result = errors.Leave(ended, entered, result)
+		result = errors.Forget(body.children(index), errors.Leave(ended, entered, result))
 	result.At(block.register)
 AnyTrue(body Node) Node
 	Plain.AnyTrue(DoubledBody).children.Last.Kind is NodeKind.Boolean
@@ -186,7 +186,7 @@ Unpeel(node Node, block CodeBlock, aggregation Text) CodeBlock
 	loop = Repeating(methods.values).Rewritten(node)
 	isCollected = aggregation is not ""
 	copied = ListCodegen(methods.values).CopiedBefore(loop, block, isCollected)
-	declared = Declare(loop, copied)
+	declared = Declare(loop, ErrorScope(methods.values).Forget(loop, copied))
 	collected = isCollected then ListCodegen(methods.values).Disown(loop, declared, true) else declared
 	body = loop.children.Last
 	looped = isCollected then AggregatedLoop(body, collected, aggregation) else methods.Value(body, declared, "None")

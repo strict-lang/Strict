@@ -78,11 +78,12 @@ UnaryText Text
 StatementText Text
 	Node(NodeKind.Return, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "1"))).StatementText is "return 1"
 	Node("Declaration", "let a", (Node("Number", "1"), Node("Number", "1"))).StatementText is "let a = 1"
+	StatementParser(Tokenizer("mutable a Number or B = 1").Tokens).ParseStatement to Text is "mutable a Number or B = 1"
 	Node(NodeKind.Else, Keyword.Else).StatementText is Keyword.Else
 	Node(NodeKind.For, Keyword.For, (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).StatementText is Keyword.For
 	Node(NodeKind.For, "for as long as", List(Node) + Node(NodeKind.Number, "1")).StatementText is "for as long as 1"
 	if Kind is NodeKind.Declaration
-		return text + equals + ChildText(0, 0)
+		return text + Declaration.WriteType(value) + equals + ChildText(0, 0)
 	if Kind is in (NodeKind.Reassignment, NodeKind.Computed)
 		return ChildText(0, 0) + equals + ChildText(1, 0)
 	if HasValue is false or Kind is not in keywordKinds

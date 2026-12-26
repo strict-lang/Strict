@@ -53,7 +53,7 @@ HeaderScope(header HeaderTokens, members Scope) Scope
 	concrete = Instantiation(inference.types).Members(typeName, members)
 	mutable scope = concrete.With("value", InstanceType).With("self type", typeName).WithAll(header.ParameterNames, types)
 	for header.MutableParameters + Changes(shape.lines).Members + RefParameters(header) + Initialize(header)
-		scope = scope.With(value + " mutable", Keyword.Mutable)
+		scope = Rebinding(scope.With(value + " mutable", Keyword.Mutable)).Keep(value, scope.TypeOf(value))
 	scope
 InstanceType Text
 	MethodBodies("List", Sample, NoInference).InstanceType is "Generics"
@@ -118,7 +118,8 @@ LoopScope(statement Node, scope Scope) Scope
 	if statement.Kind is not NodeKind.For
 		return scope
 	iterated = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
-	marked = scope.TypeOf(Implicit.Index) is "" then scope else scope.With(OuterIndex, TypeName.Number)
+	kept = Rebinding(scope).Forget(statement)
+	marked = scope.TypeOf(Implicit.Index) is "" then kept else kept.With(OuterIndex, TypeName.Number)
 	marked.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, Element(iterated)).With("index", "Number")
 Element(iterated Text) Text
 	Demo.Element("Dictionary(Text, Number)") is "List(Text, Number)"
@@ -169,7 +170,10 @@ Declare(statement Node, scope Scope) Scope
 		return scope
 	name = Tokenizer(statement.text).Tokens.Last
 	keyword = Tokenizer(statement.text).Tokens.First
-	scope.With(name, inference.TypeOf(statement.children(0), scope, Methods)).With(name + " " + keyword, keyword)
+	last = statement.children.Last
+	type = inference.TypeOf(last.Kind is NodeKind.Type then last else statement.children(0), scope, Methods)
+	declared = scope.With(name, type).With(name + " " + keyword, keyword)
+	keyword is Keyword.Mutable then Rebinding(declared).Keep(name, type) else declared
 StatementType(scoped ScopedStatement) Text
 	Demo.StatementType(ScopedStatement(Node(NodeKind.Number, "1"), NoScope, 0)) is "Number"
 	statement = scoped.statement

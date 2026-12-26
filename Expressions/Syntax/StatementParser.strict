@@ -26,9 +26,31 @@ ParseStatement Node
 	StatementParser(Tokenizer("let a = for b").Tokens).ParseStatement.Kind is NodeKind.Invalid
 	first = tokens(0)
 	if first is in ("let", Keyword.Constant, Keyword.Mutable)
-		declared = Node(NodeKind.Declaration, first + " " + tokens(1), Rest(3))
-		return tokens.Length > 3 and tokens(3) is "for" then Node("Invalid", forProblem + declared + forHint) else declared
+		return IsTyped then Typed else Declare(3)
 	first is ignoreText then Ignored else first is in Starters then Keyword(first) else ParseAssignmentOrExpression
+Declare(start Number) Node
+	StatementParser(Tokenizer("let a = 1").Tokens).Declare(3) to Text is "let a = 1"
+	declared = Node(NodeKind.Declaration, tokens(0) + " " + tokens(1), Rest(start))
+	isLoop = tokens.Length > start and tokens(start) is Keyword.For
+	isLoop then Node(NodeKind.Invalid, forProblem + declared + forHint) else declared
+IsTyped Boolean
+	StatementParser(Tokenizer("mutable a Number or Text = 1").Tokens).IsTyped
+	StatementParser(Tokenizer("mutable a = (b = 1)").Tokens).IsTyped is false
+	StatementParser(Tokenizer("constant a Number or Text = 1").Tokens).IsTyped is false
+	assignment = tokens.Index("=")
+	tokens(0) is Keyword.Mutable and assignment > 2 and Declaration.IsTypeTokens(tokens.Slice(0, assignment), 2)
+Typed Node
+	StatementParser(Tokenizer("mutable a Number or Text = 1").Tokens).Typed.children.Last.text is "Number or Text"
+	StatementParser(Tokenizer("mutable a List(Text) or Text = 1").Tokens).Typed.children.Last.text is "Texts or Text"
+	StatementParser(Tokenizer("mutable a Number = 1").Tokens).Typed.Kind is NodeKind.Invalid
+	StatementParser(Tokenizer("mutable a Number or Text = for 2").Tokens).Typed.Kind is NodeKind.Invalid
+	issue = Declaration.RedundantLocal(Text.Combine(tokens, " "))
+	if issue is not ""
+		return Node(NodeKind.Invalid, issue)
+	declared = Declare(tokens.Index("=") + 1)
+	written = Node(NodeKind.Type, Text.Combine(tokens.Slice(2, tokens.Index("=") - 2), " "))
+	type = Node(NodeKind.Type, HeaderTokens(tokens).TypeName(2), written)
+	declared.Kind is NodeKind.Invalid then declared else Node(declared.Kind, declared.text, declared.children + type)
 Ignored Node
 	StatementParser(Tokenizer("ignore(File.Delete(name))").Tokens).ParseStatement to Text is "ignore(File.Delete(name))"
 	StatementParser(Tokenizer("ignore(Run)").Tokens).ParseStatement.Kind is NodeKind.Ignore

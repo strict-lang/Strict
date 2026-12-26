@@ -109,7 +109,8 @@ Kinds(lines Texts) Dictionary(Text, Text)
 	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0
 	mutable kinds = Dictionary(Text, Text)
 	for lines
-		tokens = value.StartsWith("\t") or value.IndexOf(" or ") < 0 then List(Text) else Tokenizer(value).Tokens
+		isPlain = value.StartsWith("\t") and value.Trim.StartsWith("mutable ") is false
+		tokens = isPlain or value.IndexOf(" or ") < 0 then List(Text) else Tokenizer(value).Tokens
 		for tokens
 			isBeside = index > 0 and tokens(index - 1) is "or" or index + 1 < tokens.Length and tokens(index + 1) is "or"
 			kind = isBeside and value is not in kinds then Unwrap(value) else ""
