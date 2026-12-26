@@ -85,7 +85,7 @@ IsZeroOrderDuplicateAndSharedKept Boolean
 	small(negZero) = 9
 	small.Add(3, 3)
 	isDup = duplicate is Error and older.Length is 3 and older(0) is 0 and 1 / older.First.Key > 0
-	isDup and 1 / small.First.Key < 0 and small.Slice(0, 3) to Text is zeroOrderText and 3 is not in older
+	isDup and 1 / small.First.Key > 0 and small.Slice(0, 3) to Text is zeroOrderText and 3 is not in older
 IsCompositeZeroAndNanKept Boolean
 	CheckDictionaryFallback.IsCompositeZeroAndNanKept
 	negZero = (minusOneText to Number) * 0
@@ -96,7 +96,7 @@ IsCompositeZeroAndNanKept Boolean
 	shared = lists
 	lists((negZero, 1)) = 64
 	withNan = lists.Add(nanList, 10).Add(nanList, 100)
-	kept = shared((0, 1)) is 0 and lists((0, 1)) is 64 and lists.Length is 16
+	kept = shared((0, 1)) is 0 and lists((0, 1)) is 64 and 1 / lists.First.Key(0) > 0 and lists.Length is 16
 	kept and nanList is not in withNan and withNan.Length is 16 + 2
 IsChoiceZeroAndNanKept Boolean
 	CheckDictionaryFallback.IsChoiceZeroAndNanKept

@@ -38,7 +38,7 @@ set(key Generic, mappedValue Generic) Mutable(Dictionary)
 	if in(key) is false
 		return Add(key, mappedValue)
 	for keysAndValues
-		value.Key is key then (key, mappedValue) else value
+		value.Key is key then (value.Key, mappedValue) else value
 Remove(key Generic) Mutable(Dictionary)
 	Dictionary((1, 1), (2, 2)).Remove(1).Length is 1
 	keysAndValues.Remove((key, get(key)))

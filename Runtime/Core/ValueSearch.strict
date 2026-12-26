@@ -63,9 +63,10 @@ IsWanted(pair List(VmValue), key VmValue) Boolean
 ReplacePair(position Number, pair VmValue) List(VmValue)
 	ValueSearch(Table.ReplacePair(30, VmValue.OfList(VmValue.OfNumber(30), Filled))).Key(VmValue.OfNumber(30)) is 30
 	Table.ReplacePair(30, VmValue.OfList(VmValue.OfNumber(30), Filled))(30).items.Last is Filled
+	1 / Table.ReplacePair(0, VmValue.OfList(VmValue.OfNumber(-1 * 0), Filled)).First.items.First.number > 0
 	Table.items(30).items.Last.number is 60
 	mutable changed = items
-	changed(position) = pair
+	changed(position) = VmValue.OfList(items(position).items.First, pair.items.Last)
 	changed
 Scan(key VmValue) Number
 	ValueSearch(Pairs).Scan(VmValue.OfNumber(5)) is 1

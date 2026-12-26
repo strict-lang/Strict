@@ -20025,35 +20025,20 @@
   }
   func.func private @strict_dictionary_update_list(%dictionary: f64, %key: f64, %value: f64, %probed: i64, %isSet: i1, %owned: i1) -> f64 attributes {llvm.passthrough = ["noinline"]} {
     %zero = arith.constant 0 : i64
-    %nothing = arith.constant 0.0 : f64
-    %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
     %found = arith.cmpi sge, %probed, %zero : i64
     cf.cond_br %found, ^replaceList, ^appendList
   ^replaceList:
+    %oldPair = func.call @strict_list_at(%dictionary, %probed) : (f64, i64) -> f64
+    %keptKey = func.call @strict_list_at(%oldPair, %zero) : (f64, i64) -> f64
+    %keptPair = func.call @strict_dictionary_pair(%keptKey, %value) : (f64, f64) -> f64
     %at = arith.sitofp %probed : i64 to f64
-    %written = func.call @strict_dictionary_replace(%dictionary, %at, %pair) : (f64, f64, f64) -> f64
+    %written = func.call @strict_dictionary_replace(%dictionary, %at, %keptPair) : (f64, f64, f64) -> f64
     return %written : f64
   ^appendList:
+    %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
     %result = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
     %recorded = func.call @strict_dictionary_record(%dictionary, %result, %probed, %owned) : (f64, f64, i64, i1) -> f64
     return %recorded : f64
-  }
-  func.func private @strict_dictionary_put_key(%slot: !llvm.ptr, %key: f64, %equal: (f64, f64) -> f64) attributes {llvm.passthrough = ["alwaysinline"]} {
-    %textEq = func.constant @strict_text_equal : (f64, f64) -> f64
-    %givenEq = builtin.unrealized_conversion_cast %equal : (f64, f64) -> f64 to !llvm.ptr
-    %knownTextEq = builtin.unrealized_conversion_cast %textEq : (f64, f64) -> f64 to !llvm.ptr
-    %isText = llvm.icmp "eq" %givenEq, %knownTextEq : !llvm.ptr
-    cf.cond_br %isText, ^done, ^checkBits
-  ^checkBits:
-    %oldBits = llvm.load %slot : !llvm.ptr -> i64
-    %newBits = arith.bitcast %key : f64 to i64
-    %changed = arith.cmpi ne, %oldBits, %newBits : i64
-    cf.cond_br %changed, ^store, ^done
-  ^store:
-    func.call @strict_rc_put(%slot, %key) : (!llvm.ptr, f64) -> ()
-    cf.br ^done
-  ^done:
-    return
   }
   func.func private @strict_dictionary_update(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %isSet: i1, %owned: i1) -> f64 {
     %none = arith.constant -1 : i64
@@ -20098,12 +20083,9 @@
     %replaceOwned = arith.andi %owned, %replaceAlone : i1
     %inPlaceWrite = arith.andi %replaceOwned, %replaceMine : i1
     %valBase = arith.muli %found#0, %two : i64
-    %keyIdx = arith.addi %valBase, %one : i64
     %valIdx = arith.addi %valBase, %two : i64
     cf.cond_br %inPlaceWrite, ^flatInPlace, ^flatCopyWrite
   ^flatInPlace:
-    %writeKeySlot = llvm.getelementptr %found#4[%keyIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    func.call @strict_dictionary_put_key(%writeKeySlot, %key, %equal) : (!llvm.ptr, f64, (f64, f64) -> f64) -> ()
     %writeSlot = llvm.getelementptr %found#4[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%writeSlot, %value) : (!llvm.ptr, f64) -> ()
     %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
@@ -20114,8 +20096,6 @@
   ^flatCopyWrite:
     %noHandover = arith.constant false
     %clonedWrite:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %found#6, %found#6, %noHandover) : (f64, f64, f64, f64, i1) -> (f64, !llvm.ptr, !llvm.ptr)
-    %copyKeySlot = llvm.getelementptr %clonedWrite#2[%keyIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    func.call @strict_dictionary_put_key(%copyKeySlot, %key, %equal) : (!llvm.ptr, f64, (f64, f64) -> f64) -> ()
     %copySlot = llvm.getelementptr %clonedWrite#2[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%copySlot, %value) : (!llvm.ptr, f64) -> ()
     return %clonedWrite#0 : f64
@@ -20404,15 +20384,52 @@
     return %result : f64
   }
   func.func private @strict_valuesearch_replacepair(%pairs: f64, %at: f64, %pair: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1 : i64
     %position = arith.fptosi %at : f64 to i64
     %replaced = func.call @strict_list_at(%pairs, %position) : (f64, i64) -> f64
+    %oldKey = func.call @strict_value_key(%replaced) : (f64) -> f64
+    %newKey = func.call @strict_value_key(%pair) : (f64) -> f64
+    %hasOld = arith.cmpf one, %oldKey, %zero : f64
+    %hasNew = arith.cmpf one, %newKey, %zero : f64
+    %bothPairs = arith.andi %hasOld, %hasNew : i1
+    cf.cond_br %bothPairs, ^keepFirstKey, ^writeGiven
+  ^keepFirstKey:
+    %pairPtr = func.call @strict_ptr(%pair) : (f64) -> !llvm.ptr
+    %pairItemsSlot = llvm.getelementptr %pairPtr[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %pairItems = llvm.load %pairItemsSlot : !llvm.ptr -> f64
+    %newVal = func.call @strict_list_at(%pairItems, %one) : (f64, i64) -> f64
+    %keptItems = func.call @strict_dictionary_pair(%oldKey, %newVal) : (f64, f64) -> f64
+    %boxSize = arith.constant 32 : i64
+    %box = func.call @strict_alloc(%boxSize) : (i64) -> !llvm.ptr
+    %p0 = llvm.getelementptr %pairPtr[0] : (!llvm.ptr) -> !llvm.ptr, f64
+    %f0 = llvm.load %p0 : !llvm.ptr -> f64
+    %s0 = llvm.getelementptr %box[0] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %f0, %s0 : f64, !llvm.ptr
+    func.call @strict_rc_written_in(%s0, %box) : (!llvm.ptr, !llvm.ptr) -> ()
+    %p1 = llvm.getelementptr %pairPtr[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %f1 = llvm.load %p1 : !llvm.ptr -> f64
+    %s1 = llvm.getelementptr %box[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %f1, %s1 : f64, !llvm.ptr
+    %p2 = llvm.getelementptr %pairPtr[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %f2 = llvm.load %p2 : !llvm.ptr -> f64
+    %s2 = llvm.getelementptr %box[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %f2, %s2 : f64, !llvm.ptr
+    func.call @strict_rc_written_in(%s2, %box) : (!llvm.ptr, !llvm.ptr) -> ()
+    %s3 = llvm.getelementptr %box[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %keptItems, %s3 : f64, !llvm.ptr
+    func.call @strict_rc_written_in(%s3, %box) : (!llvm.ptr, !llvm.ptr) -> ()
+    %keptPair = func.call @strict_bits(%box) : (!llvm.ptr) -> f64
+    %kept = func.call @strict_dictionary_replace(%pairs, %at, %keptPair) : (f64, f64, f64) -> f64
+    return %kept : f64
+  ^writeGiven:
     %oldHash = func.call @strict_hash_pair(%replaced) : (f64) -> i64
     %newHash = func.call @strict_hash_pair(%pair) : (f64) -> i64
     %same = arith.cmpi eq, %oldHash, %newHash : i64
     cf.cond_br %same, ^keep, ^drop
   ^keep:
-    %kept = func.call @strict_dictionary_replace(%pairs, %at, %pair) : (f64, f64, f64) -> f64
-    return %kept : f64
+    %replacedSame = func.call @strict_dictionary_replace(%pairs, %at, %pair) : (f64, f64, f64) -> f64
+    return %replacedSame : f64
   ^drop:
     %written = func.call @strict_list_write(%pairs, %at, %pair) : (f64, f64, f64) -> f64
     return %written : f64
