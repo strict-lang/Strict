@@ -96,6 +96,8 @@ Argument(instanceType Text, name Text) Text
 	Pairing.Argument("Couple(Text)", "Unwrap") is "Text" and Pairing.Argument("Couple(Text, Number)", "Unwrap") is unknown
 	arguments = Arguments(instanceType)
 	base = types.BaseName(instanceType)
+	if name.IndexOf("(") > 0 and types.BaseName(name) is base
+		return Substitute(instanceType, name)
 	if arguments.Length is 0 or base is in collections
 		return arguments.Length is 1 then arguments(0) else types.ElementType(instanceType)
 	position = Position(instanceType, name)
@@ -241,6 +243,8 @@ Substitute(instanceType Text, template Text) Text
 	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(checker, platform)") is "Mock(MockCheck)"
 	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(platform, label)") is "Mock(MockCheck)"
 	Instantiation(mocks).Substitute("Mock", "Mock(checker)") is "Mock"
+	constant inner = "Couple(Couple(second, first), first)"
+	Pairing.Substitute("Couple(Text, Number)", inner) is "Couple(Couple(Number, Text), Text)"
 	Instantiation(Boxed).Substitute("Meter", "Meter(Number)") is "Meter"
 	Pairing.Substitute("List(Text)", "Numbers") is "List()" and Pairing.Own("Strict/List(Text)", "Numbers") is "List()"
 	members = types.MembersOf(instanceType)
