@@ -12,6 +12,16 @@ constant Mimic = TypeEntry(
 	request.members,
 	(Half.methods.First, MethodEntry(checking, Name = "IsReady", instructions = Half.methods.First.instructions))
 )
+constant Super = TypeEntry(
+	"Strict/A/Super",
+	Half.members,
+	List(MethodEntry) + MethodEntry("Bonus", List(MemberEntry), "Strict/Number", List(InstructionEntry))
+)
+constant Champ = TypeEntry(
+	"Strict/A/Champ",
+	List(MemberEntry) + MemberEntry("super", "Strict/A/Super", List(InstructionEntry), false),
+	Half.methods
+)
 constant SecondHalf = TypeEntry(Half, Name = "Strict/A/SecondHalf")
 HasOwn(methods List(MethodEntry)) Boolean
 	constant tested = MethodEntry(MethodEntry.HelloRun, Name = "$Tests")
@@ -65,6 +75,32 @@ Holders(trait TypeEntry) List(TypeEntry)
 	for types
 		if IsHolding(value, trait) and HasAnyBody(value, trait)
 			value
+Under(trait TypeEntry, depth = 4) List(TypeEntry)
+	TraitMethods((Checker, Super, Champ)).Under(Checker) is (Super)
+	TraitMethods((Checker, Half)).Under(Checker).Length is 0
+	TraitMethods((Checker, Super)).Under(Checker, 0).Length is 0
+	mutable found = List(Mutable(TypeEntry))
+	for types
+		if depth > 0 and IsHolding(value, trait) and IsTrait(value)
+			found = found + value + Under(value, depth - 1)
+	found
+Inheritors(trait TypeEntry) List(TypeEntry)
+	TraitMethods((Checker, Super, Champ)).Inheritors(Checker) is (Champ)
+	TraitMethods((Checker, Half, SecondHalf)).Inheritors(Checker).Length is 0
+	under = Under(trait)
+	for under.Length > 0 then types else List(TypeEntry)
+		if IsBelow(value, trait, under)
+			value
+IsBelow(candidate TypeEntry, trait TypeEntry, under List(TypeEntry)) Boolean
+	TraitMethods(List(TypeEntry)).IsBelow(Champ, Checker, List(TypeEntry) + Super)
+	TraitMethods(List(TypeEntry)).IsBelow(Half, Checker, List(TypeEntry) + Super) is false
+	TraitMethods(List(TypeEntry)).IsBelow(Champ, Checker, List(TypeEntry) + Checker) is false
+	if IsHolding(candidate, trait) or HasAnyBody(candidate, trait) is false
+		return false
+	for under
+		if IsHolding(candidate, value)
+			return true
+	false
 ForMethod(candidates List(TypeEntry), name Text) List(TypeEntry)
 	TraitMethods(List(TypeEntry)).ForMethod(List(TypeEntry) + Half, "IsChecked") is (Half)
 	TraitMethods(List(TypeEntry)).ForMethod(List(TypeEntry) + Half, "IsReady").Length is 0

@@ -52,7 +52,7 @@ Candidates(trait TypeEntry) List(TypeEntry)
 		return List(TypeEntry)
 	if Key + trait.Name is in known
 		return Recall(trait)
-	mutable found = List(Mutable(TypeEntry))
+	mutable found = TraitMethods(types).Inheritors(trait)
 	for types
 		if IsImplementing(value, trait)
 			found.Add(value)

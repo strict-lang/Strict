@@ -50,7 +50,8 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is both
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks).Length is 0
 	Limited.Implementers(List(Text), mocks + limitedEntry) is ("Strict/A/Checker.IsChecked")
-	Gather(targets + Compare(targets, entries), entries) + Signs(entries)
+	linked = Gather(targets + Compare(targets, entries), entries) + Signs(entries)
+	linked + TraitFamily(value, entries).Collect(Traits(targets))
 Signs(entries List(TypeEntry)) Texts
 	Limited.Signs(List(TypeEntry) + limitedEntry) is ("Strict/A/Checker.IsChecked")
 	Limited.Signs(mocks + checkerEntry).Length is 0
@@ -138,11 +139,12 @@ Link(holder Text, trait Text, method Text) Texts
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 2
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsChecked") is ("Strict/A/MockCheck.IsChecked")
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 0
+	Linking.Link("Strict/A/Checker", "Strict/A/MockCheck", "IsChecked") is ("Strict/A/Checker.IsChecked")
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "to").Length is 2
 	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
 	if method is not converted and defined.TypeOf(method) is ""
 		return List(Text)
-	for inference.types.MethodsOf(TypeEntry.ShortName(trait)).names
+	for (inference.types.MethodsOf(TypeEntry.ShortName(trait)).names + method).Unique
 		if defined.TypeOf(value) is not ""
 			holder + "." + value
 Traits(targets Texts) Texts

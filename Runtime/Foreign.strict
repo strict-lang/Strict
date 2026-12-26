@@ -40,9 +40,12 @@ constant textSlot = "TextSlot"
 Called VmValue
 	Foreign(Invocation.AddCall, List(TypeEntry)).Called.items.First.text is "Unsupported native call T.Add"
 	Framed.Called.items.First.text.StartsWith(missingText)
+	constant inheriting = TypeEntry("T", List(MemberEntry), List(MethodEntry) + ForeignMethod.Next)
+	Foreign(Invocation.AddCall, List(TypeEntry) + inheriting).Called.items.First.text is missingText + ": T.Add"
 	rowing.Called.items.First.text.StartsWith("NativeArgumentNotPassed: Adder.Add rows")
 	type = Natives(types).TypeOf(call.TypeName)
-	built = IsForeign(type) then Keep(type) else "Unsupported native call " + call.TypeName + "." + call.MethodName
+	missing = TraitMethods(types).IsTrait(type) then missingText + ": " else "Unsupported native call "
+	built = IsForeign(type) then Keep(type) else missing + call.TypeName + "." + call.MethodName
 	if built.StartsWith(builtText) is false
 		return VmValue.OfError(built)
 	library = Library(built.Substring(6, built.Length - 6))

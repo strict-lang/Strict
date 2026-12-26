@@ -1,0 +1,6 @@
+has Rated
+has Entry Generic
+has Weight Number
+Rate Number
+	Judged("a", 2).Rate is 4
+	Weight * 2

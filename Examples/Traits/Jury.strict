@@ -1,0 +1,9 @@
+has start Number
+Rates Numbers
+	Jury(4).Rates is (4, 8, 10)
+	rated = List(Rated) + Winner(start) + Judged(1, start) + Judged("a", start + 1)
+	(rated(0).Rate, rated(1).Rate, rated(2).Rate)
+Bonuses Numbers
+	Jury(4).Bonuses is (8, 4)
+	praised = List(Praised) + Winner(start)
+	(praised(0).Bonus, praised(0).Rate)

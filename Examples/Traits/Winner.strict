@@ -1,0 +1,8 @@
+has Praised
+has points Number
+Rate Number
+	Winner(3).Rate is 3
+	points
+Bonus Number
+	Winner(3).Bonus is 6
+	points * 2

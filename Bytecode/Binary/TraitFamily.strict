@@ -1,0 +1,57 @@
+has links TraitLinks
+has entries List(TypeEntry)
+constant converted = "to"
+constant Layered = TraitFamily(
+	TraitLinks(
+		TypeInference(
+			KnownTypes(
+				("Checker", "Super", "Champ"),
+				(KnownTypes.NoMembers, Scope("checker", "Checker"), Scope("super", "Super")),
+				(Scope("IsChecked", "Boolean"), Scope("Bonus", "Number"), Scope(("IsChecked", "Bonus"), ("Boolean", "Number"))),
+				(Scope(" trait", "true"), Scope(" trait", "true"), KnownTypes.NoMembers)
+			),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		"Strict/A"
+	),
+	(TraitMethods.Super, TraitMethods.Champ)
+)
+Collect(traits Texts) Texts
+	Layered.Collect(List(Text) + "Strict/A/Checker") is (
+		"Strict/A/Super.Bonus",
+		"Strict/A/Champ.IsChecked",
+		"Strict/A/Champ.Bonus"
+	)
+	Layered.Collect(List(Text) + "Strict/A/Super").Length is 0 and Layered.Collect(List(Text)).Length is 0
+	nested = Nested
+	mutable found = List(Mutable(Text))
+	for nested.Length > 0 then traits else List(Text)
+		found = found + Reach(value, value, nested, 4)
+	found.Unique
+Nested List(TypeEntry)
+	Layered.Nested is (TraitMethods.Super)
+	for entries
+		if value.members.Length > 0 and TypeSource.IsBase(value.Name) is false and links.IsMarked(links.Place(value.Name))
+			value
+Reach(root Text, trait Text, nested List(TypeEntry), depth Number) Texts
+	Layered.Reach("Strict/A/Checker", "Strict/A/Checker", List(TypeEntry) + TraitMethods.Super, 1).Length is 3
+	Layered.Reach("Strict/A/Checker", "Strict/A/Checker", List(TypeEntry) + TraitMethods.Super, 0).Length is 0
+	mutable found = List(Mutable(Text))
+	for entry, member in nested, entry.members
+		if depth > 0 and links.Place(member.typeName) is links.Place(trait)
+			found = found + Bodies(root, entry) + Reach(root, entry.Name, nested, depth - 1)
+	found
+Bodies(root Text, entry TypeEntry) Texts
+	Layered.Bodies("Strict/A/Checker", TraitMethods.Super).First is "Strict/A/Super.Bonus"
+	Layered.Bodies("Strict/A/Checker", TraitMethods.Champ).Length is 2
+	sub = links.Place(entry.Name)
+	holders = links.Holders(entries, List(Text) + sub)
+	mutable found = Signs(entry, sub)
+	for sub is in holders then holders(sub) else List(Text)
+		found = found + links.Link(value, root, converted) + links.Link(value, sub, converted)
+	found
+Signs(entry TypeEntry, name Text) Texts
+	Layered.Signs(TraitMethods.Super, "Strict/A/Super") is ("Strict/A/Super.Bonus")
+	for links.inference.types.MethodsOf(TypeEntry.ShortName(name)).names
+		if links.IsConstant(entry, value) is false
+			name + "." + value
