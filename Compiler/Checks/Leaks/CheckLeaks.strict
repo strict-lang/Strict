@@ -1,7 +1,8 @@
 has logger
 constant holding = "Compiler/Checks/Leaks/Holding.strict"
 constant named = "Compiler/Checks/Leaks/Named.strict"
-constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding, named)
+constant widening = "Compiler/Checks/Leaks/Widening.strict"
+constant sources = ("Compiler/Checks/Leaks/LeakPatterns.strict", "Compiler/Checks/Leaks/Frames.strict", holding, named, widening)
 constant logVariable = "STRICT_GC_LOG"
 constant youngVariable = "STRICT_YOUNG"
 constant countVariable = "STRICT_RC_CHECK"
@@ -35,7 +36,7 @@ Measure(source Text) Texts slow
 	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source)
 	if built.exitCode is not 0
 		return List(Text) + ("NotBuilt " + source + ": " + built.Output + built.error)
-	ran = Launch(source, source is holding then smallYoung else "", "", enabled)
+	ran = Launch(source, source is holding then smallYoung else source is widening then enabled else "", "", enabled)
 	lines = Process.SplitLines(ran.Output + ran.error)
 	recounted = source is sources.First then Recount(source, lines) else List(Text)
 	found = Leaks(lines, source is not in (holding, named)) + recounted

@@ -1,0 +1,48 @@
+constant rounds = 60
+constant shortest = 600
+constant word = "word "
+constant probe = Widening
+Run Number
+	mutable lost = 0
+	for rounds
+		length = shortest + index
+		lost = lost + CountLost(Join(length)) + CountLost(Append(length)) + CountLost(Change(length))
+	lost is 0 then 0 else Error("Texts of a list of numbers were lost: " + lost)
+CountLost(mixed List(Number or Text)) Number
+	probe.CountLost(probe.Join(4)) is 0
+	probe.CountLost(probe.CreateNumbers(4)) is 2
+	mutable lost = 0
+	half = mixed.Length / 2
+	for half
+		if "" + mixed(index + half) is not word + index
+			lost = lost + 1
+	lost
+Join(count Number) List(Number or Text)
+	probe.Join(2) is (0, 1, "word 0", "word 1")
+	mutable mixed = List(Number or Text)
+	mixed = CreateNumbers(count)
+	mixed + CreateWords(count)
+Append(count Number) List(Number or Text)
+	probe.Append(2) is (0, 1, "word 0", "word 1")
+	mutable mixed = List(Number or Text)
+	mixed = CreateNumbers(count)
+	for count
+		mixed = mixed + (word + index)
+	mixed
+Change(count Number) List(Number or Text)
+	probe.Change(2) is (0, 1, "word 0", "word 1")
+	mutable mixed = List(Number or Text)
+	mixed = CreateNumbers(count * 2)
+	for count
+		mixed(count + index) = word + index
+	mixed
+CreateNumbers(count Number) Numbers
+	probe.CreateNumbers(4) is (0, 1, 2, 3)
+	mutable numbers = (0, 1)
+	for count - 2
+		numbers = numbers + numbers.Length
+	numbers
+CreateWords(count Number) Texts
+	probe.CreateWords(2) is ("word 0", "word 1")
+	for count
+		word + index
