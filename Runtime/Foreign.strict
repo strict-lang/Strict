@@ -1,6 +1,7 @@
 has call Invocation
 has types List(TypeEntry)
 has folder = ""
+has libraries = ConstantCache(List(VmValue))
 constant Add = MethodEntry("Add", (MemberEntry("left", "Strict/Number", List(InstructionEntry), false), MemberEntry("right", "Strict/Number", List(InstructionEntry), false)), "Strict/Number", List(InstructionEntry))
 constant Defaulted = MethodEntry("Add", Add.parameters + MemberEntry.SevenMember, "Strict/Number", List(InstructionEntry))
 constant Adder = TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Add)
@@ -29,6 +30,10 @@ constant needsNative = " is a list the VM can not pass to C code, mark the metho
 constant Counter = ForeignMethod.Counter
 constant Framed = Foreign(Invocation(InstructionEntry.Invoke(3, ("Strict/Math/Frame", "Add", "Strict/Number", "left", "right"), (0, 0), -1), (VmValue.OfNumber(1), VmValue.OfNumber(2)), VmValue.None), List(TypeEntry) + Framing)
 constant Counting = Foreign(Invocation(InstructionEntry.Invoke(1, (Counter.Name, "Next", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(7).As(Counter.Name)), List(TypeEntry) + Counter)
+constant keptAdder = VmValue("Strict/Examples/NativeAdd/Adder.Add", 0, builtText + "kept.dll", List(VmValue))
+constant emptied = ConstantCache(List(VmValue) + ConstantCache.Libraries)
+constant holding = ConstantCache(List(VmValue) + VmValue(ConstantCache.Libraries, items = List(VmValue) + keptAdder))
+constant builtText = "Built "
 constant callText = "Call"
 constant textSlot = "TextSlot"
 Called VmValue
@@ -36,8 +41,8 @@ Called VmValue
 	Framed.Called.items.First.text.StartsWith("TraitHasNoImplementation")
 	rowing.Called.items.First.text.StartsWith("NativeArgumentNotPassed: Adder.Add rows")
 	type = Natives(types).TypeOf(call.TypeName)
-	built = IsForeign(type) then Build(type) else "Unsupported native call " + call.TypeName + "." + call.MethodName
-	if built.StartsWith("Built ") is false
+	built = IsForeign(type) then Keep(type) else "Unsupported native call " + call.TypeName + "." + call.MethodName
+	if built.StartsWith(builtText) is false
 		return VmValue.OfError(built)
 	library = Library(built.Substring(6, built.Length - 6))
 	method = Method(type)
@@ -47,6 +52,22 @@ Called VmValue
 Construct(type TypeEntry) VmValue
 	Framed.Construct(Framing) is Framed.Called
 	IsForeign(type) then Called else Rounding.Single.Build(type, call, Natives(types, folder), type.IsStruct, VmValue.None)
+Keep(type TypeEntry) Text
+	Foreign(Adding, libraries = holding).Keep(Adder) is "Built kept.dll"
+	Adding.Keep(Framing) is Adding.Build(Framing)
+	Foreign(Adding, libraries = emptied).Keep(Framing) is Adding.Build(Framing)
+	shelf = libraries.OrNone(libraries.entries.Length - 1)
+	if shelf.kind is not ConstantCache.Libraries.kind or Unpass(Method(type)) is not ""
+		return Build(type)
+	name = type.Name + "." + call.MethodName
+	for shelf.items
+		if value.kind is name
+			return value.text
+	built = Build(type)
+	if built.StartsWith(builtText)
+		kept = shelf.items + VmValue(name, 0, built, List(VmValue))
+		libraries.Store(libraries.entries.Length - 1, VmValue(shelf, items = kept))
+	built
 Build(type TypeEntry) Text
 	Adding.Build(Framing).StartsWith("TraitHasNoImplementation: Frame.Add has no body")
 	Keeping.Called.items.First.text.StartsWith("TraitHasNoImplementation: Frame.Add")

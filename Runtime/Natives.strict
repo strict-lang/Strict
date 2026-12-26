@@ -1,5 +1,6 @@
 has types List(TypeEntry)
 has folder = ""
+has libraries = ConstantCache(List(VmValue))
 constant Width = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
 constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), List(MethodEntry))
 constant wordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
@@ -36,7 +37,7 @@ Result(call Invocation, route = -1) VmValue
 	if name is "from"
 		type = route >= 0 then types(route) else TypeOf(call.TypeName)
 		if type.members.Length is 1 and type.methods.Length > 0
-			return Foreign(call, types, folder).Construct(type)
+			return Foreign(call, types, folder, libraries).Construct(type)
 		return Rounding.Single.Build(type, call, value, type.IsStruct, VmValue.None)
 	if name is in ("to", "Code")
 		return name is "to" then Convert(call.Instance, call.ReturnType) else VmValue.OfText(ValueCode(call.Instance).Code)
@@ -146,7 +147,7 @@ Query(name Text, instance VmValue, call Invocation) VmValue
 	position = name is in ("in", indexText) then ValueSearch(instance.items).Index(call.Arguments.First) else -1
 	if name is "in"
 		return VmValue.OfBoolean(position >= 0)
-	name is indexText then VmValue.OfNumber(position) else Foreign(call, types, folder).Called
+	name is indexText then VmValue.OfNumber(position) else Foreign(call, types, folder, libraries).Called
 Search(name Text, text Text, arguments List(VmValue)) VmValue
 	Shapes.Search("StartsWith", "abbc", bcTwo).IsTrue and Shapes.Search("IndexOf", "bcbcbc", bcTwo).number is 2
 	Shapes.Search(substring, "abc", bcTwo).text is "ab" and Shapes.Search(substring, "a", bcTwo) is Cut

@@ -70,6 +70,15 @@ Native execution alone was 6 to 24 times faster. This excludes 1.3 to 3.9 s of c
 
 ## VM dispatch, scripts and game workloads
 
+### 2026-12-26
+
+Torins Defense on the VM, average ms a frame at 1280 x 720 (FrameBench of DeltaEngine, `strict run`, AiServer, one run each, the same game state). The release build needs 4.3, 1.1, 1.8 and 3.3 ms.
+
+| Step | Menu | Level 1 | Level 10 | Level 20 |
+|---|---|---|---|---|
+| 943291b0a | 756.4 | 247.1 | 383.9 | 329.4 |
+| A call of a native library no longer reads and hashes its C sources each time, once for each run is enough | 471.9 | 101.1 | 220.2 | 183.2 |
+
 ### 2026-12-22
 
 - VM `LoopEnd` step + `Frame.Finish` hoist/check step (`Runtime/Frame.strict`: `LoopEnd` updates `LoopSlot` / `SmallNumbers` and jumps `begin + 1` inline without `Value` -> `Other` -> `Loop` -> `EndLoop` or `Next` -> `Looping.Next`, replaces `index % CheckSteps` `@strict_remainder` with `nextCheck = End`, and hoists `instructions`/`count`/`hasDeadline`; 10 alternating pairs `VmCompare.strict`, `obj/strict.stage8.exe` vs `obj/strict.stage9.exe`, `STRICT_SERVER=0 STRICT_GPU=0 STRICT_GATE=1`, same outputs `9`/`1500`/`100`): `DeltaEngine` `907.95 (858.83..943.02) -> 891.9 (855.95..916.66) ms` (`-1.77%`), `Ben` `29.58 (28.48..30.2) -> 28.5 (27.85..30.23) ms` (`-3.65%`), `Solver` `18.25 (17.68..21.93) -> 17.97 (17.53..18.44) ms` (`-1.53%`), 100k empty increment loop `27.45 -> 19.02 ms` (`-30.71%`). A full inline dispatch of all 7 hot instruction kinds in `Frame.Finish` bloated `@Frame_Finish_1` (`1128 -> 3334` MLIR lines) and was dropped (`DeltaEngine` `-0.48%`); reordering `isPlain` before `LoopEnd` also slowed (`+0.39%` `DeltaEngine`, `+15.52%` `Ben`) and was dropped.

@@ -18,7 +18,8 @@ Computed Machine
 	for machine.types
 		created.Add(Fill(index))
 	loads = ConstantLoads(machine.types, created.Length)
-	Machine(machine, types = loads.Rewritten, prototypes = ConstantCache(created + loads.Decoded))
+	filled = (created + loads.Decoded) + ConstantCache.Libraries
+	Machine(machine, types = loads.Rewritten, prototypes = ConstantCache(filled))
 Fill(route Number) VmValue
 	Constants(Machine.Hello.Prepared).Fill(0).kind is "HelloLogger"
 	type = machine.types(route)

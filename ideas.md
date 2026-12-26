@@ -20,7 +20,7 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - Faster VM loops: a step costs about 340 ns, nearly all of it dispatch. First step: a profile per instruction kind, then dispatch load, operator, loop end and jump first and fuse the most common pairs. DeltaEngine's sound tests would no longer be slow.
 - One global per distinct text literal, so `kind is "Number"` compares pointers (memcmp is 2.6 % of a VM step). First step: name them by content hash like the `@dp` defaults.
 - A child process ends with its parent on macOS too. First step: a kqueue NOTE_EXIT watcher on the parent, checked by `Runtime/CheckTests.strict` on a Mac.
-- Precise roots on the web: Asyncify keeps dead locals, so old values can stay in memory. First step: reference locals in a shadow stack frame.
+- Precise roots on the web: Asyncify keeps dead locals, so old values can stay in memory. Mirroring live locals onto the shadow stack without Asyncify grew Torins Defense from 7.63 to 9.18 MB (+20 %, gz 2.23 to 2.43 MB) and Rocket Commander from 4.64 to 5.34 MB (+15 %, gz 1.35 to 1.41 MB) without faster frames (3.5 to 3.7 against 4.1 ms). ASYNCIFY_IGNORE_INDIRECT saved 3.0 to 5.1 % with no gain in frames and gives 0 without an error on a missed indirect wait.
 - A short piece cut out of a long text keeps the whole text in memory (`strict_text_part`). First step: when a full collection finds only small pieces of a large text, copy them and free it.
 - Method names in stack traces on macOS (same calls, untested) and on the web (no frames yet).
 - Profile lines and stage times drawn live in the app, only with `STRICT_BUILD_PROFILE` or a new `STRICT_RUNTIME_PROFILE`.

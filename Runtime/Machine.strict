@@ -59,6 +59,9 @@ RunTests(typeName Text, runner Text = TestCodegen.Runner) Number
 Start(main TypeEntry) VmValue
 	Defaulting.Start(Defaulting.types.First).items.Last.number is 5
 	Hello.Start(TypeEntry.HelloLogger) is Natives(Hello.types).Fresh(TypeEntry.HelloLogger)
+	Machine(Hello, prototypes = ConstantCache.Filled).Start(TypeEntry.HelloLogger) is not Error
+	ConstantCache.Filled.entries.First.items.Length is 0
+	prototypes.Renew
 	fresh = Natives(types).Fresh(main, "Strict/Logger")
 	start = DefaultInstance.Start(main)
 	if start.instructions.Length is 0
