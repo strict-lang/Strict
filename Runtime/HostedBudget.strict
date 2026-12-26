@@ -8,7 +8,7 @@ constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/
 constant confining = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Confine", "Strict/Number", "bytes"), 0, -1), List(VmValue), VmValue.None))
 constant rest = "Rest"
 constant finish = "Finish"
-constant Asked = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Testing", "Strict/Number", "change"), 0, -1), List(VmValue), VmValue.None))
+constant Testing = "testing"
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
 	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
@@ -38,20 +38,17 @@ Measure(arguments List(VmValue)) VmValue
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
 	if call.MethodName is "IsRedirected"
 		return VmValue.OfBoolean(TestBudget.IsRedirected)
-	isCount = call.MethodName is in (rest, finish, "Testing")
-	VmValue.OfNumber(isCount then Count(arguments(0).number) else Decide(arguments))
+	VmValue.OfNumber(call.MethodName is in (rest, finish) then Count(arguments(0).number) else Decide(arguments))
 IsTrue Boolean
-	HostedBudget(HostedProcess.InterpretedCall).IsTrue
+	HostedBudget(HostedProcess.InterpretedCall).IsTrue and HostedBudget(HostedProcess.IsTestingCall).IsTrue
 	HostedBudget(HostedProcess.IsLoweredCall).IsTrue is Process.IsLowered
 	name = call.MethodName
 	if name is "IsTesting"
-		return Process.IsTesting
+		return TestBudget.Threads(Testing, 0) > 0
 	name is "IsInterpreted" or (name is "IsLowered" then Process.IsLowered else Phases.IsDetailed)
 Count(number Number) Number
-	Asked.Count(0) >= 0 and Rest.Count(-1) is 0
-	if call.MethodName is finish
-		return TestBudget.Finish(number)
-	call.MethodName is rest then TestBudget.Rest(number) else TestBudget.Testing(number)
+	Rest.Count(-1) is 0
+	call.MethodName is finish then TestBudget.Finish(number) else TestBudget.Rest(number)
 Decide(arguments List(VmValue)) Number
 	Busy.Decide((VmValue.OfNumber(0), VmValue.OfNumber(1))) is 0
 	Threaded.Decide((VmValue.OfText("129"), VmValue.OfNumber(128))) is -1

@@ -1468,9 +1468,9 @@
   // a native test executable calls this first (MlirEntry.Poisoning): every page of unscanned objects is poisoned, a
   // byte read before it is written fails a test instead of reading as zero by luck
   // Process.IsTesting: only a compiled test program calls strict_gc_poison_on, it is testing from its start to its end.
-  // The VM is testing while it runs the tests of a type (TestBudget.Testing), a script run later is not
+  // The VM is testing while it runs the tests of a type (strict_testbudget_threads with "testing"), a script run later is not
   llvm.mlir.global internal @strict_testing(0 : i64) : i64
-  func.func private @strict_testbudget_testing(%self: f64, %change: f64) -> f64 {
+  func.func private @strict_tests_running(%change: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_testing : !llvm.ptr
     %step = arith.fptosi %change : f64 to i64
     %before = llvm.atomicrmw add %slot, %step acq_rel : !llvm.ptr, i64
@@ -23846,7 +23846,17 @@
     %isA = arith.cmpi eq, %first, %charA : i8
     %isFive = arith.cmpi eq, %len, %allowSize : i64
     %isAllow = arith.andi %isA, %isFive : i1
-    cf.cond_br %isAllow, ^allow, ^given
+    cf.cond_br %isAllow, ^allow, ^counted
+  ^counted:
+    // "testing" counts the tests the VM runs now (Process.IsTesting)
+    %charT = arith.constant 116 : i8
+    %isT = arith.cmpi eq, %first, %charT : i8
+    %isSeven = arith.cmpi eq, %len, %seven : i64
+    %isTesting = arith.andi %isT, %isSeven : i1
+    cf.cond_br %isTesting, ^testing, ^given
+  ^testing:
+    %running = func.call @strict_tests_running(%processors) : (f64) -> f64
+    return %running : f64
   ^allow:
     %lates = func.call @strict_test_allow(%processors) : (f64) -> f64
     return %lates : f64

@@ -14,8 +14,6 @@ Skip(tests Text) Number
 	tests.Length * 0
 Rest(tests Number) Number
 	tests * 0
-Testing(change Number) Number
-	change * 0
 Watch(place Text, kind Number) Number
 Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)

@@ -79,9 +79,9 @@ Test(typeName Text, runner Text) VmValue
 	ProgramRun(Machine.Hello).Test("HelloLogger", TestCodegen.Runner).number is 0
 	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).Test("HelloLogger", TestCodegen.Runner).kind is "Strict/Error"
 	ProgramRun(returningChange.Prepared).Test("Strict/Changed", TestCodegen.Runner).number is 7
-	ignore(TestBudget.Testing(1))
+	ignore(TestBudget.Threads(HostedBudget.Testing, 1))
 	result = Judge(typeName, runner)
-	ignore(TestBudget.Testing(-1))
+	ignore(TestBudget.Threads(HostedBudget.Testing, -1))
 	result
 Judge(typeName Text, runner Text) VmValue
 	ProgramRun(Machine.Hello).Judge("HelloLogger", TestCodegen.Runner).number is 0
