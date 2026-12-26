@@ -34,14 +34,14 @@ Of(original VmValue) VmValue
 Round(number Number) Number
 	Rounding(8).Round(127.5) is 127
 	Rounding(8).Round(256) is 0
-	Rounding(8).Round(-1) is 255
+	Rounding(8).Round(-1) is 255 and Rounding(8).Round(-3.5) is 253
 	Single.Round(0.1) is 0.10000000149011612
 	Single.Round(16777219) is 16777220 and Single.Round(-0.1) is -0.10000000149011612
 	Single.Round(1E39) is 1 / 0 and Single.Round(1e-46) is 0 and Single.Round(0) is 0
 	(Single.Of(VmValue.OfList((VmValue.OfNumber(0.1), VmValue.OfNumber(1)))).items.First.number is 0.1) is false
 	Single.Of(VmValue("Strict/Error", 0.1, "", List(VmValue))).number is 0.1 and Single.bits is 32
 	Single.Of(VmValue("Strict/ErrorWithValue", 0.1, "", List(VmValue))).number is 0.1 and Single.bits is 32
-	bits is 8 then (number.Floor % Byte.Values + Byte.Values) % Byte.Values else number.Rounded(bits)
+	bits is 8 then (number.Truncated % Byte.Values + Byte.Values) % Byte.Values else number.Rounded(bits)
 Bits(member MemberEntry, natives Natives) Number
 	Single.Bits(Natives.Width, Natives.Shapes) is 64
 	Single.Bits(Natives.Pixel.members.First, Natives(List(TypeEntry) + Natives.Byted)) is 8
