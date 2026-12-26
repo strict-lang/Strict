@@ -8,6 +8,7 @@ has targets List(TypeEntry)
 has depRounds List(LinkRound)
 has users = EditedUsers.None
 has isAllowing = false
+has isServed = false
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
@@ -17,6 +18,10 @@ constant usedFile = "./obj/output/EditedBase.strict"
 constant userFile = "./obj/output/EditedUse.strict"
 constant edited = ParallelTests(Logger, "obj/output/EditedMain.strict", users = EditedUsers((usedFile, userFile), List(Text) + usedFile))
 constant apart = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
+constant laterFile = "./obj/output/EditedLater.strict"
+constant isLaterWritten = File(laterFile).Write("Go Number\n\tEditedLater.Go > 0\n\t" + Time.Now.Floor) is not Error
+constant laterRounds = isLaterWritten then ParallelTests(Logger).DepRounds(List(Text) + laterFile, Answer(Answer.Empty, files = SourceFiles(".").Of(laterFile))) else List(LinkRound)
+constant later = PendingStore.Empty.Later(laterRounds)
 constant late = Answer(Answer.Empty, code = TestCodegen.SlowStep * 2)
 constant strictA = "A.strict"
 constant foreignText = "C:/base/Text.strict"
@@ -140,6 +145,9 @@ TestUsers(passed Answer, gate Answer) Answer native
 	File(usedFile).Write("Go Number\n\t2") is not Error
 	File(userFile).Write("Run Number\n\tEditedBase.Go is 1\n\tEditedBase.Go") is not Error
 	edited.TestUsers(Answer.Empty, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 1
+	File(userFile).Write("Run Number\n\tEditedBase.Go is 2\n\tEditedBase.Go") is not Error
+	edited.TestUsers(Answer.Empty, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 0
+	Execute.Stale(List(Text) + userFile, true).Length is 0
 	started = Process.Elapsed
 	found = users.All
 	near = users.Near(found)
@@ -151,7 +159,7 @@ TestUsers(passed Answer, gate Answer) Answer native
 		Phases.Report("Frontend / users of the edit (" + found.Length + ", none to test)", started)
 		return passed
 	running = Execute(known = gate.known, cached = passed.constants, trial = passed.trial)
-	tested = ParallelTests(value, depRounds = DepRounds(stale, gate, users.root)).TestRounds(running)
+	tested = ParallelTests(value, depRounds = DepRounds(stale, gate, users.root), isServed = false).TestRounds(running)
 	Phases.Report("Frontend / tests of users (" + stale.Length + " of " + found.Length + ")", started)
 	Phases.Step("Tested the files that use the change: " + stale.Length)
 	failed = tested.code % TestCodegen.SlowStep
@@ -175,6 +183,8 @@ RunRound(running Execute, linked LinkRound) Answer slow
 		VerdictLog.Of(located).MarkFailed
 	else
 		VerdictLog.Of(located).ClearFailed
+		if isServed is false and Execute.IsEdited(located) is false
+			Execute.Record(located, "", linked)
 	got
 Locate(linked LinkRound) Text
 	ParallelTests(Logger, "Compiler/ParallelTests.strict").Locate(apart) is "./Examples/HelloLogger.strict"
@@ -205,6 +215,12 @@ DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	constant plain = ParallelTests(Logger)
 	constant recorded = plain.ChangedFiles(Answer.Empty, Dictionary(Text, Number), ".", List(Text) + helloFile)
 	plain.DepRounds(recorded, Answer.Empty).Length is 0
+	laterRounds.Length is 1 and Execute.Stale(List(Text) + laterFile, true).Length is 1
+	later.Save is PendingStore.Empty
+	Execute.Stale(List(Text) + laterFile, true).Length is 0
+	File(laterFile).Write("Go Number\n\t5") is not Error
+	later.Save is PendingStore.Empty
+	Execute.Stale(List(Text) + laterFile, true).Length is 1
 	if files.Length is 0
 		return List(LinkRound)
 	loaded = gate.inferred.Result.joined

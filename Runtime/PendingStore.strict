@@ -8,6 +8,8 @@ has NeedsTests = false
 has root = ""
 has checked = noSources
 has known = Dictionary(Text, TypeEntry)
+has rounds = List(LinkRound)
+has given = noSources
 constant noSources = BinarySources(List(Text))
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
@@ -36,7 +38,7 @@ constant Away = PendingStore(
 IsEmpty Boolean
 	PendingStore.Empty.IsEmpty
 	PendingStore(BinaryFile.Probe, BinarySources(List(Text)), LinkRound.Greeting).IsEmpty is false
-	linked.entries.Length is 0
+	linked.entries.Length is 0 and rounds.Length is 0
 IsUnchanged Boolean
 	PendingStore.Empty.IsUnchanged
 	for stamped.sources
@@ -66,12 +68,31 @@ Save PendingStore slow
 	home = Directory.Current
 	if folder is not ""
 		Directory.Change(folder)
-	if IsUnchanged
+	SaveRounds
+	SaveMain
+	Directory.Change(home)
+	Empty
+SaveMain slow
+	PendingStore.Empty.SaveMain is not Error
+	if linked.entries.Length > 0 and IsUnchanged
 		Baseline(Mutants(file.source)).Mark(linked.entries)
 		Execute("Go").Store(file, stamped, linked, times)
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
-	Directory.Change(home)
-	Empty
+SaveRounds slow
+	PendingStore.Empty.SaveRounds is not Error
+	for rounds
+		path = value.linker.SourcePath(value.linker.main.fullName)
+		if Execute.IsEdited(path) is false and value.linker.Sourced.sources is given.sources
+			Execute.Record(path, "", LinkRound(value, linker = Linker(value.linker, Sourced = given)))
+Later(found List(LinkRound)) PendingStore
+	PendingStore.Empty.Later(List(LinkRound)) is PendingStore.Empty
+	PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting).rounds.Length is 1
+	if found.Length is 0
+		return value
+	sourced = found.First.linker.Sourced
+	PendingStore(
+		value, folder = Directory.Current, rounds = found, given = BinarySources(sourced, digests = sourced.ReadDigests)
+	)
 SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Execute slow
 	PendingStore.Empty.SeedHost(Execute, "", ".", BinarySources(List(Text))) is Execute
 	lazyVault = execute.known.Length is 0 and path is not "" and execute.vault.Keys.Length is 0 then LinkCache(
@@ -98,14 +119,15 @@ FindPrior(path Text, last Answer) Answer slow
 	last.stamps.Length > 0 or Process.Variable("STRICT_SERVER") is not "0" then last else Answer(
 		last, Types = AnswerKey.SeedAll(path, List(Text)), stamps = AnswerKey.SeedStamps(path)
 	)
-FillStamps(stored Dictionary(Text, Number), gate Answer) Dictionary(Text, Number)
+FillStamps(stored Dictionary(Text, Number), gate Answer, last = Answer.Empty) Dictionary(Text, Number)
 	Empty.FillStamps(Dictionary(Text, Number), Answer.Edited).Length is 0
+	Empty.FillStamps(Dictionary((startFile, 1)), Answer.Edited, Answer.Edited) is Answer.Edited.stamps
 	constant next = Answer(
 		Answer.Empty, stamps = Dictionary((startFile, 2), (addedFile, 3)), files = (startFile, addedFile)
 	)
 	Empty.FillStamps(Dictionary((startFile, 1)), next) is Dictionary((startFile, 1), (addedFile, 3))
-	if stored.Length is 0
-		return stored
+	if last.stamps.Length > 0 or stored.Length is 0
+		return last.stamps
 	mutable filled = stored
 	for gate.files
 		if value is not in filled

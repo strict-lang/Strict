@@ -1,6 +1,18 @@
 has sign Text
 has Mentions = List(Text)
+has lines = List(Text)
 constant None = SourceNote("")
+Of(path Text, signed Text) SourceNote slow
+	SourceNote.Of("./Missing.strict", "a").lines.Length is 0 and SourceNote.Of("./Any.strict", "a").sign is "a"
+	SourceNote.Of("./Any.strict", "").lines.Length is 0
+	hasLines = signed is not "" and File(path).Exists
+	SourceNote(signed, SourceFiles(".").Mention(path), hasLines then File(path).ReadLines else List(Text))
+IsHidden(path Text, others Texts) Boolean slow
+	SourceNote.Of("./Math/Size.strict", "a").IsHidden("./Math/Size.strict", List(Text))
+	SourceNote.Of("./Math/Size.strict", "").IsHidden("./Math/Size.strict", List(Text)) is false
+	SourceNote("a", lines = List(Text) + "Go Number").IsHidden("./Any.strict", List(Text)) is false
+	SourceNote.Of("./Math/Size.strict", "a").IsHidden("./Missing.strict", List(Text)) is false
+	lines.Length > 0 and File(path).Exists and LocalChange(lines, File(path).ReadLines).IsHidden(others - path)
 IsSigned Boolean
 	SourceNote("a").IsSigned and None.IsSigned is false
 	sign is not ""

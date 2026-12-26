@@ -71,6 +71,17 @@ Run(targets Texts) Number slow
 	if total > 0
 		RuleQuarter(root, files).Forget(files)
 	total
+Try(files Texts) Number slow
+	logger.Capture(true) is ""
+	File("obj/output/Batch/Red.strict").Write("Go Number\n\tRed.Go is 2\n\t1") is not Error
+	GroupCheck(".").Try(List(Text) + "obj/output/Batch/Red.strict") > 0
+	logger.Capture(false).IndexOf("tests failed in obj/output/Batch/Red") < 0
+	before = logger.Capture(true)
+	failed = Folders.Verify(files, root)
+	ignore(logger.Capture(false))
+	if before is not ""
+		logger.Log(before)
+	failed
 ValidateAll(files Texts) Number slow
 	GroupCheck(".").ValidateAll(List(Text)) is 0
 	width = Folders.Width(ServerFamily.Threads)

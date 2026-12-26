@@ -2,10 +2,11 @@ has logger
 has target Text
 has strict = ""
 has isTrial = false
-constant AtOnce = 40
+constant AtOnce = 8
 constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
 constant tested = "obj/output/Releasing/ReleaseTested.strict"
+constant slowPassed = Answer(Answer.Empty, code = TestCodegen.SlowStep)
 constant user = "obj/output/Releasing/ReleaseUser.strict"
 constant checkCommand = "check \""
 constant quotedJoin = "\" \""
@@ -18,23 +19,43 @@ Checked Text
 	ReleaseFolder(Logger, "Compiler").Checked is "Compiler"
 	folder = Directory.Exists(target) then target else Path(target).PathOnly.text
 	folder is "" then "." else folder
-Unproven(root Text) Texts slow
+Unproven(root Text, later = List(Text)) Texts slow
 	Directory.Create("obj/output/Releasing") is not Error
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
-	Execute.Stale(UsedOwn(root), true)
-Verify(root Text, isAllowing Boolean) Answer slow
+	shared is not in ReleaseFolder(Logger, user).Unproven(".", List(Text) + shared)
+	started = Process.Elapsed
+	found = Execute.Stale(UsedOwn(root) - later, true)
+	Phases.Report("Frontend / used files (" + found.Length + " without a passed test)", started)
+	found
+Judge(gate Answer, root Text, isAllowing Boolean, later Texts) Number slow
+	ReleaseFolder(Logger, tested).Judge(Answer(Answer.Empty, code = 2), ".", true, List(Text)) is 2
+	ReleaseFolder(Logger, "Strict.strict").Judge(slowPassed, ".", true, List(Text)) is 0
+	ReleaseFolder(Logger, "Examples").Judge(Answer.Empty, ".", true, List(Text)) is 0
+	isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(target).FileName.text is "Strict.strict"
+	(isJudged then gate else Verify(root, isAllowing, later)).code % TestCodegen.SlowStep
+Verify(root Text, isAllowing Boolean, later = List(Text)) Answer slow
 	ReleaseFolder(Logger, shared).Verify(".", false).code is 0
 	ReleaseFolder(Logger, "Examples").Verify(".", false).code is 0
 	File(tested).Write("Run Number\n\t1") is not Error and Execute.Test(tested, ".") is 0
 	File(NamedFiles.Rerun(tested)).Write("") is not Error
 	FileCompiler.Normalize(tested) is not in ReleaseFolder(Logger, tested).Unproven(".")
 	File(NamedFiles.Rerun(tested)).Delete is not Error
+	Execute.Failures(
+		ReleaseFolder(Logger, tested).Unproven("."), ReleaseFolder(Logger, tested).Unproven("."), ".", true
+	).code is 0
 	ReleaseFolder(Logger, tested).Verify(".", false).code is 0
 	isProven = Directory.Exists(target) is false and Execute.Stale(List(Text) + target).Length is 0
-	left = isProven then Unproven(root) else List(Text)
+	left = Spread(isProven then Unproven(root, later) else List(Text), root, later)
 	left.Length is 0 then Answer.Empty else Execute(isAllowing = isAllowing).Failures(left, left, root, true)
+Spread(files Texts, root Text, later = List(Text)) Texts slow
+	ReleaseFolder(Logger, user).Spread(List(Text) + shared, ".") is (shared)
+	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
+	File(user).Write("Run Number\n\tReleaseShared.Go is 2\n\tReleaseShared.Go") is not Error
+	FileCompiler.Normalize(user) is in ReleaseFolder(Logger, user).Spread(List(Text) + shared, ".", List(Text) + user)
+	isMany = files.Length > AtOnce or files.Length > 0 and later.Length > 0
+	isMany and GroupCheck(root).Try(files) is 0 then List(Text) else (isMany then Unproven(root) else files)
 Own(used Texts, root Text) Texts
 	ReleaseFolder(Logger, user).Own((shared, "./Examples/NativeAdd/native/Adder.c"), ".") is (shared)
 	ReleaseFolder(Logger, user).Own(List(Text) + shared, "./Examples").Length is 1

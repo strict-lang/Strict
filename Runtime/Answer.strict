@@ -43,7 +43,7 @@ Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 	mutable noted = base.notes
 	for files
 		if value is not in noted or noted(value).IsSigned is false
-			made = SourceNote(Sign(value), SourceFiles(".").Mention(value))
+			made = SourceNote.Of(value, Sign(value))
 			if BinarySources.Stamp(value) is stamped(value)
 				noted(value) = made
 	types = AnswerKey.IsStamped(base.stamps, files) then Types else List(TypeEntry)
@@ -150,11 +150,14 @@ Changed Texts
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
 	Answer(Character, notes = Dictionary((Sources.Last, SourceNote("other")))).Head(List(Text) + "Number") is ("Number")
+	Answer(Character, notes = Dictionary((Sources.Last, SourceNote("other")))).Head(List(Text) + "Other").Length is 0
+	mutable resigned = List(Text)
 	for stamps.Length > 0 then Paths else files
-		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
-		sign = value is in notes then notes(value).sign else ""
-		if name is in changed and (sign is "" or Sign(value) is not sign)
-			name
+		note = value is in notes then notes(value) else SourceNote.None
+		if ResolveCheck.TypeName(value) is in changed and (note.IsSigned is false or Sign(value) is not note.sign)
+			resigned = resigned + value
+	near = resigned.Length is 0 then resigned else Spread(ResolveCheck.TypeNames(resigned)) + changed
+	HeadChanges(notes, near).Names(resigned, Paths)
 Sign(path Text) Text slow
 	Character.Sign("./Missing.strict") is "" and Character.Sign("./Number.strict") is ""
 	if File(path).Exists is false

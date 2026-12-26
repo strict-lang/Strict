@@ -1,0 +1,24 @@
+has notes Dictionary(Text, SourceNote)
+has near Texts
+constant size = "./Math/Size.strict"
+constant sized = Dictionary((size, SourceNote.Of(size, "other")))
+constant unsized = Dictionary((size, SourceNote("other")))
+Names(resigned Texts, paths Texts) Texts slow
+	HeadChanges(sized, List(Text) + "Size").Names(List(Text) + size, List(Text) + size).Length is 0
+	HeadChanges(unsized, List(Text) + "Size").Names(List(Text) + size, List(Text) + size) is ("Size")
+	HeadChanges(Dictionary(Text, SourceNote), List(Text)).Names(List(Text) + size, List(Text)) is ("Size")
+	HeadChanges(sized, List(Text)).Names(List(Text), List(Text) + size).Length is 0
+	others = Users(paths)
+	for resigned
+		if Note(value).IsHidden(value, others) is false
+			ResolveCheck.TypeName(value)
+Note(path Text) SourceNote
+	HeadChanges(unsized, List(Text)).Note(size).sign is "other"
+	HeadChanges(unsized, List(Text)).Note("./Missing.strict") is SourceNote.None
+	path is in notes then notes(path) else SourceNote.None
+Users(paths Texts) Texts
+	HeadChanges(sized, List(Text) + "Size").Users((size, "./Any.strict")) is (size)
+	HeadChanges(sized, List(Text)).Users(List(Text) + size).Length is 0
+	for paths
+		if ResolveCheck.TypeName(value) is in near
+			value

@@ -1,0 +1,128 @@
+has old Texts
+has next Texts
+constant reserved = ("from", "to", "is", "in", "for", "Iterator", "Run", "Start", "Index", "Length", "Hash", "Compare")
+constant plain = ("has number", "constant Base = 5", "constant Wide = Base + 1", "Give(other Number) Number", "	number + other", "Keep Number", "	Give(Wide)")
+constant added = plain + ("Fresh(count Number) Number", "	count + 1")
+constant Adding = LocalChange(plain, added)
+constant widened = LocalChange(plain, (plain.First, "constant Base = 6") + plain.Slice(2, plain.Length - 2))
+constant folder = "obj/output/LocalChange"
+constant other = folder + "/Other.strict"
+constant user = folder + "/User.strict"
+constant isWritten = Directory.Create(folder) is not Error and File(other).Write("Go Number\n	1") is not Error and File(user).Write("Go Number\n	LocalChange(1).Fresh(2) + LocalChange.Wide") is not Error
+IsHidden(others Texts) Boolean slow
+	isWritten and Adding.IsHidden(List(Text) + other) and Adding.IsHidden((other, user)) is false
+	widened.IsHidden(List(Text) + other) and widened.IsHidden(List(Text) + user) is false
+	LocalChange(added, plain).IsHidden(List(Text) + other) and LocalChange(plain, plain).IsHidden(List(Text) + other)
+	LocalChange(plain, plain + ("Run", "	1")).IsHidden(List(Text) + other) is false
+	LocalChange(plain, plain + ("+(other Number) Number", "	number")).IsHidden(List(Text) + other) is false
+	LocalChange(plain, List(Text) + "has text" + plain).IsHidden(List(Text) + other) is false
+	if IsPlain(old) is false or IsPlain(next) is false
+		return false
+	names = Names
+	CanHide(names) and HasMention(others, names) is false and Seen(old, names) is Seen(next, names)
+IsPlain(lines Texts) Boolean
+	Adding.IsPlain(plain) and Adding.IsPlain(("Go Number", "Size Number")) is false
+	Adding.IsPlain(("has item Generic", "Go Number", "	1")) is false
+	Adding.IsPlain(("Go(", "	first Number) Number", "	1")) is false
+	shape = TypeShape(lines)
+	shape.IsTrait is false and shape.UsesGenerics is false and HasOpenHeader(lines) is false
+HasOpenHeader(lines Texts) Boolean
+	Adding.HasOpenHeader(("Go(", "	first Number) Number")) and Adding.HasOpenHeader(plain) is false
+	for BlockSplit(lines).All
+		if value.IsMembers is false and value.Kept(1) is not SourceBlock.Constant and value.header.EndsWith("(")
+			return true
+	false
+Names Texts
+	Adding.Names is ("Fresh") and LocalChange(plain, plain).Names.Length is 0
+	widened.Names is ("Base", "Wide")
+	before = Headers(old)
+	after = Headers(next)
+	mutable changed = Dictionary(Text, Boolean)
+	for before
+		if value.Key is not in after or after(value.Key) is not value.Value
+			changed(value.Key) = true
+	for after
+		if value.Key is not in before
+			changed(value.Key) = true
+	Grow(changed)
+Headers(lines Texts) Dictionary(Text, Text)
+	Adding.Headers(plain)("Give") is "\nGive(other Number) Number"
+	Adding.Headers(plain)("") is "\n\nhas number"
+	mutable headers = Dictionary(Text, Text)
+	for BlockSplit(lines).All
+		seen = value.header + (IsWhole(value) then "\n" + Text.Combine(value.code, "\n") else "")
+		headers(value.name) = (value.name is in headers then headers(value.name) else "") + "\n" + seen
+	headers
+IsWhole(block SourceBlock) Boolean
+	Adding.IsWhole(SourceBlock("A", "constant A = (")) and Adding.IsWhole(SourceBlock.Sample) is false
+	block.IsMembers or block.Kept(1) is SourceBlock.Constant
+Grow(changed Dictionary(Text, Boolean)) Texts
+	Adding.Grow(Dictionary(("Base", true))) is ("Base", "Wide") and Adding.Grow(Dictionary(("Give", true))) is ("Give")
+	mutable grown = changed
+	for changed.Length is 0 then List(SourceBlock) else BlockSplit(old).All + BlockSplit(next).All
+		if value.name is not in grown and IsNaming(value, grown)
+			grown(value.name) = true
+	if grown.Length > changed.Length
+		return Grow(grown)
+	for grown
+		value.Key
+IsNaming(block SourceBlock, names Dictionary(Text, Boolean)) Boolean
+	Adding.IsNaming(SourceBlock.Sample, Dictionary(("Number", true)))
+	Adding.IsNaming(SourceBlock.Sample, Dictionary(("Base", true))) is false
+	for SourceBlock(block, code = IsWhole(block) then block.code else List(Text)).Words
+		if value is in names
+			return true
+	false
+CanHide(names Texts) Boolean
+	Adding.CanHide(List(Text) + "Fresh") and Adding.CanHide(("Fresh", "to")) is false
+	Adding.CanHide(List(Text) + "+") is false and Adding.CanHide(List(Text) + "") is false
+	Adding.CanHide(List(Text))
+	for names
+		if value is in reserved or SourceBlock.IsWord(value) is false
+			return false
+	true
+HasMention(others Texts, names Texts) Boolean slow
+	isWritten and Adding.HasMention(List(Text) + user, List(Text) + "Fresh")
+	Adding.HasMention(List(Text) + other, List(Text) + "Fresh") is false
+	Adding.HasMention(List(Text) + other, List(Text) + "Other")
+	for others
+		if IsNamed(ResolveCheck.TypeName(value) + "\n" + File(value).ReadText, names)
+			return true
+	false
+IsNamed(text Text, names Texts) Boolean
+	Adding.IsNamed("a.Fresh(1)", List(Text) + "Fresh") and Adding.IsNamed("a.Old", List(Text) + "Fresh") is false
+	Adding.IsNamed("Freshly a.Fresh", List(Text) + "Fresh") and Adding.IsNamed("Freshly", List(Text) + "Fresh") is false
+	Adding.IsNamed("IsFresh Fresh2", List(Text) + "Fresh") is false
+	for names
+		if text.IndexOf(value) >= 0 and HasWord(text.Split(value))
+			return true
+	false
+HasWord(parts Texts) Boolean
+	Adding.HasWord(("a.", "(1)")) and Adding.HasWord(("Is", "")) is false and Adding.HasWord(("", "ly b")) is false
+	Adding.HasWord(List(Text) + "a") is false and Adding.HasWord(("", ""))
+	for parts
+		if index > 0 and IsApart(parts(index - 1), true) and IsApart(value, false)
+			return true
+	false
+IsApart(part Text, isBefore Boolean) Boolean
+	Adding.IsApart("a.", true) and Adding.IsApart("a", true) is false and Adding.IsApart("", false)
+	Adding.IsApart("2", false) is false and Adding.IsApart(" b", false)
+	part is "" or IsNamePart(isBefore then part.Last else part.First) is false
+IsNamePart(letter Character) Boolean
+	Adding.IsNamePart("a".First) and Adding.IsNamePart("7".First) and Adding.IsNamePart(".".First) is false
+	letter.Lower is not letter.Upper or letter is in "0123456789"
+Seen(lines Texts, hidden Texts) Texts
+	Adding.Seen(plain, List(Text)) is Adding.Seen(added, List(Text) + "Fresh")
+	constant changing = ("mutable count Number", "Next Number", "	count = count + 1", "	count")
+	Adding.Seen(changing, List(Text)) is not Adding.Seen(changing, List(Text) + "Next")
+	changed = Text.Combine(Changes(lines).Methods - hidden, " ")
+	read = Text.Combine(Changes(lines, true).Methods - hidden, " ")
+	needing = Text.Combine(Defaults(lines).Needing - hidden, " ")
+	(List(Text) + changed + read + needing) + Touch(lines, hidden) + Fusion.AveragedMarks(lines)
+Touch(lines Texts, hidden Texts) Texts
+	constant touching = ("Paint(ticker Ticker)", "	ticker.Next", "Keep(ticker Ticker)", "	ticker.Next")
+	Adding.Touch(touching, List(Text)).Length > Adding.Touch(touching, List(Text) + "Paint").Length
+	scope = ChangedParameters(lines).Add(KnownTypes.NoMembers)
+	for scope.names
+		if value.Split(" ").First is not in hidden
+			value + ":" + scope.types(index)

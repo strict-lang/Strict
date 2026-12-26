@@ -74,17 +74,14 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		return Error(releaseRefused)
 	isClean = Configure(Options(rest)).isFull is false and IsTested(rest) and HoldCheck(rest(1)).IsTrusted(rest(0))
 	before = PendingStore.Empty.FindPrior(rest(0), answer)
-	gate = RunGate(rest, sources, isClean)
-	if isClean is false
-		isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(rest(0)).FileName.text is selfBuild
-		judged = isJudged then gate else ReleaseFolder(logger, rest(0)).Verify(rest(1), IsPlain(rest))
-		if judged.code % TestCodegen.SlowStep is not 0
-			return judged.code % TestCodegen.SlowStep
-	runningTests = ParallelTests(logger, rest(0)).Prepare(
-		gate,
-		rest,
-		before.Types,
-		answer.stamps.Length > 0 then answer.stamps else PendingStore.Empty.FillStamps(before.stamps, gate)
+	gate = isClean then Answer.Empty else RunGate(rest, sources, before)
+	if gate.code % TestCodegen.SlowStep is not 0
+		return gate.code % TestCodegen.SlowStep
+	runningTests = ParallelTests(
+		ParallelTests(logger, rest(0)).Prepare(
+			gate, rest, before.Types, PendingStore.Empty.FillStamps(before.stamps, gate, answer)
+		),
+		isServed = answer.pending.IsServed
 	)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
@@ -103,7 +100,9 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		digests = isClean then builder.answer.digests else gate.digests,
 		constants = runningTests.target is not "" then verified.constants else gate.constants,
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
-		pending = gate.pending
+		pending = answer.pending.IsServed and verified.code is 0 then gate.pending.Later(
+			runningTests.depRounds
+		) else gate.pending
 	)
 	late = SlowTests.Slow(gate.code + verified.code + builder.tested.Maximum(0))
 	code = verified.code % TestCodegen.SlowStep
@@ -114,9 +113,7 @@ IsTested(rest Texts) Boolean
 	NativeCompiler.IsTested(List(Text) + "Compiler/Strict.strict")
 	File(unbuilt).Write("Run\n\t1") is not Error and NativeCompiler.IsTested((unbuilt, "."))
 	Path(rest(0)).FileName.text is selfBuild or CacheReason(NativeCache(building, rest)).FindChanged.Length is 0
-RunGate(rest Texts, sources Texts, isClean Boolean) Answer
-	if isClean
-		return Answer.Empty
+RunGate(rest Texts, sources Texts, before Answer) Answer
 	serverMode = Process.Variable("STRICT_SERVER")
 	isSingleFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
 	plain = Execute(isAllowing = IsPlain(rest), isSavingHomes = Configure(Options(rest)).isFull)
@@ -136,11 +133,16 @@ RunGate(rest Texts, sources Texts, isClean Boolean) Answer
 			Options(rest)
 		).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
 	)
-	isSingleFile then (
+	ran = isSingleFile then (
 		serverMode is "0"
 			then plain.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
 			else hosted.Serve(rest(0), rest(1), true, sources)
 	) else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
+	changed = ParallelTests(logger, rest(0)).ChangedFiles(
+		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
+	)
+	judged = ReleaseFolder(logger, rest(0)).Judge(ran, rest(1), IsPlain(rest), changed)
+	judged is 0 then ran else Answer(ran, code = judged)
 IsPlain(rest Texts) Boolean
 	NativeCompiler.IsPlain((unbuilt, ".")) and NativeCompiler.IsPlain((unbuilt, ".", fast))
 	NativeCompiler.IsPlain((unbuilt, ".", windows)) is false and NativeCompiler.IsPlain((unbuilt, ".", web)) is false
