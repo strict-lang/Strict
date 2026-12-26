@@ -1,0 +1,14 @@
+constant factor = 10
+Known(count Number) Text
+	ToneKeys.Known(1) is "true true false 10 20"
+	ToneKeys.Known(3) is "true true false 30 20"
+	known = Dictionary(Tone or Text, Number).Add(Tone.Red, factor * count).Add("a", factor + factor)
+	first = "" + (Tone.Red is in known) + " " + ("a" is in known) + " " + (Tone.Green is in known)
+	first + " " + known(Tone.Red) + " " + known("a")
+Show(tone Tone or Text) Text
+	ToneKeys.Show(Tone.Green) is "green"
+	ToneKeys.Show(Tone.Red) is "red"
+	ToneKeys.Show("a") is "a!"
+	if tone is Text
+		return tone + "!"
+	tone is Tone.Green then "green" else "red"

@@ -119,11 +119,12 @@ Wrapped Text
 	if Instantiation.IsBaseName(short) or short is in (loggerText, file)
 		return ""
 	changing = Changing
-	numbered = members.Length > 0 and members.First.typeName is strictNumber and methods.Length is 0
+	hasOwn = TraitMethods.HasOwn(methods)
+	numbered = members.Length > 0 and members.First.typeName is strictNumber and hasOwn is false
 	if changing.Length is 1
 		return ShortName(changing.First.typeName)
 	isTexts = members.Length > 0 and members.First.IsConstant and members.First.typeName is "Strict/Text"
-	numbered and changing.Length is 0 then TypeName.Number else isTexts and methods.Length is 0 then TypeName.Text else ""
+	numbered and changing.Length is 0 then TypeName.Number else isTexts and hasOwn is false then TypeName.Text else ""
 IsStruct Boolean
 	HelloLogger.IsStruct is false and CharacterEntry.IsStruct is false
 	Converting.IsStruct
@@ -134,7 +135,7 @@ IsStruct Boolean
 	if Instantiation.IsBaseName(short) or short is in (loggerText, file)
 		return short is in (loggerText, file)
 	changing = Changing.Length
-	if members.Length is 0 or methods.Length > 0
+	if members.Length is 0 or TraitMethods.HasOwn(methods)
 		return members.Length is 0 or changing is not 1
 	changing is not 1 and (changing > 0 or members.First.typeName is not strictNumber)
 Changing List(MemberEntry)

@@ -13,6 +13,14 @@ constant Mimic = TypeEntry(
 	(Half.methods.First, MethodEntry(checking, Name = "IsReady", instructions = Half.methods.First.instructions))
 )
 constant SecondHalf = TypeEntry(Half, Name = "Strict/A/SecondHalf")
+HasOwn(methods List(MethodEntry)) Boolean
+	constant tested = MethodEntry(MethodEntry.HelloRun, Name = "$Tests")
+	TraitMethods.HasOwn((tested, MethodEntry.HelloRun)) and TraitMethods.HasOwn(List(MethodEntry)) is false
+	TraitMethods.HasOwn(List(MethodEntry) + tested) is false
+	for methods
+		if value.Name.StartsWith("$") is false
+			return true
+	false
 IsTrait(type TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).IsTrait(Checker)
 	TraitMethods(List(TypeEntry)).IsTrait(request) is false

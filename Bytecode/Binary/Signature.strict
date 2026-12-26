@@ -1,4 +1,5 @@
 has text Text
+constant collections = ("Strict/List", "Strict/Dictionary")
 Type Text
 	Signature("Strict/Logger:Log").Type is "Strict/Logger"
 	text.Substring(0, text.IndexOf(":"))
@@ -7,3 +8,12 @@ Names Texts
 	Signature("Strict/B:F(A, B);Go").Names is ("F(A, B)", "Go")
 	Signature("Strict/Logger:").Names.Length is 0
 	text.Substring(text.IndexOf(":") + 1, text.Length - text.IndexOf(":") - 1).Split(";") - ""
+Parts Texts
+	Signature("Strict/Dictionary(Tone or Text, Number)").Parts is ("Tone", "Text", "Number")
+	Signature("Strict/Tone or Text").Parts is ("Strict/Tone", "Text")
+	Signature("Strict/List(List(Byte))").Parts.Length is 0 and Signature("Strict/Tone").Parts.Length is 0
+	open = text.IndexOf("(")
+	isFlat = open is text.LastIndexOf("(") and text.Split("(").First is in collections
+	inner = isFlat then text.Substring(open + 1).Replace(")", "") else (open < 0 then text else "")
+	names = inner.Replace(" or ", ", ").Split(", ")
+	isFlat or names.Length > 1 then names else List(Text)

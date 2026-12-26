@@ -32,7 +32,6 @@ constant Housed = Linker(Sample, Homes = Dictionary(("Strict/Logger", TypeEntry.
 constant IsChecking = Process.Variable("STRICT_LINK_CHECK") is "1"
 constant Placed = BinarySources(List(Text) + "/elsewhere/Tripling.strict")
 constant Valued = "Strict/Dictionary(Number, Byte)"
-constant Collections = ("Strict/List(", "Strict/Dictionary(")
 constant Natives = ("to", Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "Exists", "ReadLines")
 constant emptyScope = List(Scope) + KnownTypes.NoMembers
 constant traitMarked = List(Scope) + Scope(" trait", "true")
@@ -242,15 +241,12 @@ Elements(types Texts, package Text) Texts
 	Sample.UsedTypes(Parameters) is ("Strict/List(MemberEntry)", "Strict/Bytecode/Binary/MemberEntry")
 	Sample.Elements(List(Text) + "Strict/List(Character)", "Strict") is ("Strict/List(Character)", "Strict/Character")
 	Sample.Elements(List(Text) + Valued, "Strict") is (Valued, "Strict/Number", "Strict/Byte")
+	Sample.Elements(List(Text) + "Strict/A/Tone or Text", "Strict").Slice(1, 2) is ("Strict/A/Tone", "Strict/Text")
 	mutable result = List(Mutable(Text))
 	for types
 		result.Add(value)
-		isFlat = value.Split("(").First + "(" is in Collections and value.IndexOf("(") is value.LastIndexOf("(")
-		inner = isFlat then value.Substring(value.IndexOf("(") + 1).Replace(")", "").Split(", ") else List(Text)
-		if inner.Length > 0
-			result.Add(Qualify(inner.First, package))
-		if inner.Length > 1
-			result.Add(Qualify(inner.Last, package))
+		for Signature(value).Parts
+			result.Add(value.IndexOf("/") < 0 then Qualify(value, package) else value)
 	result
 Qualify(element Text, package Text) Text
 	Sample.Elements(List(Text) + "Strict/List(List(Byte))", "Strict") is ("Strict/List(List(Byte))")
