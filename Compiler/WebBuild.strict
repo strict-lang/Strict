@@ -154,7 +154,8 @@ Preload(folder Text, base Text) Text
 	)
 	if target is not "" and target is not parent
 		Release(base).Mirror(target + contentText)
-	listed = ContentList.Of(parent, ContentBuilder(parent).Content, IsAsking)
+	content = ContentList.Of(parent, ContentBuilder(parent).Content, IsAsking)
+	listed = ContentList(content.lines, content.files + WrittenNames(base).Names(parent), content.isAsking)
 	if listed.Issue is not "" or listed.Script is ""
 		return listed.Issue
 	File(base + preJsText).Write(listed.Script)

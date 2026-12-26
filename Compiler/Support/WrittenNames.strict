@@ -1,0 +1,21 @@
+has base Text
+constant sample = "obj/output/WrittenNames"
+constant tableFile = "Assets/table.txt"
+constant sampleCode = ("constant table = \"" + tableFile + "\"", "Run Number", "\tFile(table).Length")
+Names(parent Text) Texts slow
+	WrittenNames("Missing/App").Names("Missing").Length is 0
+	Directory.Create(sample + "/Assets") is not Error and File(sample + "/App.strict").Write(sampleCode) is not Error
+	File(sample + "/" + tableFile).Write("1") is not Error and File(sample + "/App.css").Write("a") is not Error
+	File(sample + "/notes.md").Write("n") is not Error and File(sample + "/App.files").Write("notes.md") is not Error
+	WrittenNames(sample + "/App").Names(sample) is ("notes.md", tableFile)
+	files = SupportFiles(base)
+	stem = BuildOutput.Deliver(base)
+	page = Path(stem).FileName.text + "."
+	mutable names = List(Mutable(Text))
+	for files.DirectEntries(stem, parent)
+		if value.Key.StartsWith(page) is false
+			names.Add(value.Key)
+	for files.CodeEntries(stem, parent, TypeSource.Root)
+		if value.Key is not in names and files.IsPlaced("Web", value.Key)
+			names.Add(value.Key)
+	names
