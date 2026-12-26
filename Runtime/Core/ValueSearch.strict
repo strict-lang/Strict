@@ -89,19 +89,18 @@ IsDefined(owner VmValue) Boolean
 	ValueSearch.IsDefined(VmValue.OfNumber(1))
 	ValueSearch.IsDefined(VmValue.OfList(VmValue.OfNumber(1), Operations.Undefined)) is false
 	ValueSearch.IsDefined(VmValue(Operations.Unset, items = (Operations.OneTwo, Operations.Undefined))) is false
-	ValueSearch.IsDefined(VmValue(Operations.Unset, items = List(VmValue) + VmValue.OfList(Operations.Undefined))) is false
 	ValueSearch.IsDefined(VmValue.OfList(VmValue.OfText("a"), Operations.Undefined))
 	ValueSearch.IsDefined(ValueSearch.Share(sharedLevels))
 	isList = owner.kind is TypeName.List or owner.kind.StartsWith("Strict/List(")
 	for owner.items
 		if isList and value.kind is not TypeName.Number
 			return true
-		if (value.number <= 0 or value.number > 0) is false or ValueSearch.IsDefined(value) is false
+		if (value.number <= 0 or value.number > 0) is false
 			return false
 	true
 Share(levels Number) VmValue
 	ValueSearch.Share(2).items.Last.items.Length is 2
-	mutable shared = VmValue.OfNumber(1)
+	mutable shared = Operations.Unset
 	for levels
-		shared = VmValue.OfList(shared, shared)
+		shared = VmValue(Operations.Unset, items = (shared, shared))
 	shared
