@@ -24742,8 +24742,6 @@
     %rightValue = func.call @strict_list_get(%right, %one) : (f64, f64) -> f64
     %equalValues = func.call_indirect %valueEqual(%leftValue, %rightValue) : (f64, f64) -> f64
     return %equalValues : f64
-  ^equal:
-    return %one : f64
   ^different:
     return %zero : f64
   }
