@@ -37,11 +37,12 @@ ParseField(line Text, start Number, finish Number) Number
 	sign * parsed
 ScanDecimal(line Text, begin Number, finish Number) Number
 	Csv.ScanDecimal("12.5", 0, 4) is 12.5 and Csv.ScanDecimal("1e2", 0, 3) is Number.NotFound
+	Csv.ScanDecimal(".", 0, 1) is Number.NotFound and Csv.ScanDecimal(".5", 0, 2) is 0.5
 	mutable mantissa = 0
 	mutable scale = 0
 	for Range(begin, finish)
 		code = line(value).number
-		isDot = code is dotCode and scale is 0
+		isDot = code is dotCode and scale is 0 and finish - begin > 1
 		if isDot is false and (code < zeroCode or code > nineCode)
 			return Number.NotFound
 		mantissa = isDot then mantissa else mantissa * ten + code - zeroCode
