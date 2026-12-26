@@ -2,6 +2,12 @@ has steps List(MatchStep)
 has text Text
 constant Plus = Scan(PatternParser("a+b").Parsed, "xaab")
 constant Pair = Scan(PatternParser("(\w+)=(\w*)").Parsed, "say a, b=c")
+constant PetHeads = PatternParser("cat|dog").Parsed
+constant maxHeadDepth = 12
+constant maxHeads = 8
+constant fastBudget = 512
+constant exhausted = -2
+constant noMatchBase = -1000
 Start(origin Number) Number
 	Plus.Start(0) is 1 and Plus.Start(2) is 2 and Plus.Start(3) is Number.NotFound
 	Pair.Start(0) is 7 and Scan(PatternParser("a+b").Parsed, "xxxxxaab").Start(0) is 5
@@ -49,15 +55,12 @@ Join(pairs Numbers, step Number, origin Number, at Number) Numbers
 Trace(pairs Numbers, step Number, origin Number, at Number) Numbers
 	Plus.Trace((1, 2), 2, 1, 2) is (1, 2, 1, 1, 1, 3)
 	Scan(PatternParser("^a").Parsed, "ba").Trace((1, 1), 1, 1, 1) is (1, 1)
+	Scan(PatternParser("\\bann\\b").Parsed, "bann ann").Start(0) is 5
 	kind = steps(step)
 	if kind.Kind is MatchStep.Split
 		return Join(Join(pairs, step + kind.First, origin, at), step + kind.Second, origin, at)
-	if kind.Kind is MatchStep.Save
-		return Join(pairs, step + 1, origin, at)
-	isBegun = kind.Kind is MatchStep.Begin and at is 0
-	isEnded = kind.Kind is MatchStep.End and at is text.Length
 	target = kind.Kind is MatchStep.Jump then step + kind.First else step + 1
-	kind.Kind is MatchStep.Jump or isBegun or isEnded then Join(pairs, target, origin, at) else pairs
+	kind.CanCross(text, at) then Join(pairs, target, origin, at) else pairs
 Has(pairs Numbers, step Number) Boolean
 	Plus.Has((2, 1), 1) and Plus.Has((2, 1), 2) is false
 	Plus.Has((2, 1, 4, 3), 3)
@@ -65,3 +68,106 @@ Has(pairs Numbers, step Number) Boolean
 		if index % 2 is 1 and value is step
 			return true
 	false
+Heads Numbers
+	Scan(PatternParser("cat|dog|fox").Parsed, "").Heads.Length is 3
+	Scan(PetHeads, "").Heads.Length is 2
+	Scan(PatternParser("(0[0-9]|1[0-5])").Parsed, "").Heads.Length is 2
+	Scan(PatternParser("a|").Parsed, "").Heads.Length is 0
+	Scan(PatternParser("a*").Parsed, "").Heads.Length is 0
+	Scan(PatternParser("^cat|dog").Parsed, "").Heads.Length is 0
+	Scan(PatternParser("\\bcat|dog").Parsed, "").Heads.Length is 0
+	Scan(PatternParser(".|a").Parsed, "").Heads.Length is 0
+	CollectHeads(0, 0, List(Number))
+HeadsFor(scan Boolean, firstStep Number) Numbers
+	Plus.HeadsFor(true, 1) is List(Number) + 1
+	Scan(PetHeads, "zzdog").HeadsFor(true, Number.NotFound).Length is 2
+	Plus.HeadsFor(false, 1) is List(Number) + Number.NotFound
+	not scan then List(Number) + Number.NotFound else (firstStep >= 0 then List(Number) + firstStep else Heads)
+CollectHeads(at Number, depth Number, current Numbers) Numbers
+	Plus.CollectHeads(0, 0, List(Number)) is List(Number) + 1
+	if depth > maxHeadDepth or at < 0 or at >= steps.Length
+		return List(Number)
+	step = steps(at)
+	if step.Kind is MatchStep.Consume
+		if step.isNegated or current.Length >= maxHeads
+			return List(Number)
+		return at is in current then current else current + at
+	FollowHead(step, at, depth, current)
+FollowHead(step MatchStep, at Number, depth Number, current Numbers) Numbers
+	Plus.FollowHead(MatchStep(MatchStep.Save), 0, 0, List(Number)) is List(Number) + 1
+	if step.Kind is MatchStep.Save or step.Kind is MatchStep.Jump
+		return CollectHeads(step.Kind is MatchStep.Jump then at + step.First else at + 1, depth + 1, current)
+	if step.Kind is not MatchStep.Split
+		return List(Number)
+	left = CollectHeads(at + step.First, depth + 1, current)
+	left.Length is 0 then left else CollectHeads(at + step.Second, depth + 1, left)
+NextHead(heads Numbers, origin Number) Number
+	Scan(PetHeads, "zzzdog").NextHead(Scan(PetHeads, "").Heads, 0) is 3
+	Scan(PetHeads, "zzzz").NextHead(Scan(PetHeads, "").Heads, 0) is 5
+	Plus.NextHead(List(Number) + 1, 0) is 1
+	if heads.Length is 0 or origin >= text.Length
+		return heads.Length is 0 then origin else text.Length + 1
+	if heads.Length > 1
+		return NextMultiHead(heads, origin)
+	step = steps(heads(0))
+	mutable pos = origin
+	for as long as pos < text.Length
+		if step.Accepts(text(pos).number)
+			return pos
+		pos = pos + 1
+	text.Length + 1
+NextMultiHead(heads Numbers, origin Number) Number
+	Scan(PetHeads, "zzzdog").NextMultiHead(Scan(PetHeads, "").Heads, 0) is 3
+	mutable pos = origin
+	for as long as pos < text.Length
+		if AcceptsAny(heads, text(pos).number)
+			return pos
+		pos = pos + 1
+	text.Length + 1
+AcceptsAny(heads Numbers, code Number) Boolean
+	Plus.AcceptsAny(List(Number) + 1, 97)
+	Plus.AcceptsAny(List(Number) + 1, 98) is false
+	for heads
+		if steps(value).Accepts(code)
+			return true
+	false
+FastFind(origin Number, scan Boolean, heads Numbers) Numbers
+	Plus.FastFind(1, true, List(Number) + 1) is (1, 4)
+	Plus.FastFind(0, false, List(Number) + Number.NotFound).Length is 0
+	Scan(PetHeads, "zzzzzdog!").FastFind(0, true, Scan(PetHeads, "").Heads) is (5, 8)
+	Scan(PatternParser("(a+)+b").Parsed, "aaaaaaaaaaaa").FastFind(0, true, List(Number))(0) is exhausted
+	mutable at = origin
+	mutable budget = fastBudget
+	for as long as at <= text.Length
+		tried = TryFast(0, at, budget)
+		if tried >= exhausted
+			return tried >= 0 then (at, tried) else List(Number) + exhausted
+		budget = noMatchBase - tried
+		at = not scan or at >= text.Length then text.Length + 1 else NextScan(heads, at + 1)
+	List(Number)
+NextScan(heads Numbers, fromAt Number) Number
+	Plus.NextScan(List(Number) + 1, 0) is 1
+	Plus.NextScan(List(Number), 0) is 0
+	heads.Length > 0 and heads(0) >= 0 then NextHead(heads, fromAt) else fromAt
+TryFast(stepAt Number, at Number, budget Number) Number
+	Plus.TryFast(0, 1, fastBudget) is 4
+	Plus.TryFast(0, 0, fastBudget) <= noMatchBase
+	Plus.TryFast(0, 1, 0) is exhausted
+	if budget <= 0
+		return exhausted
+	step = steps(stepAt)
+	if step.Kind is MatchStep.Match
+		return at
+	if step.Kind is not MatchStep.Consume
+		return TryBranch(step, stepAt, at, budget - 1)
+	if at < text.Length and step.Accepts(text(at).number)
+		return TryFast(stepAt + 1, at + 1, budget - 1)
+	noMatchBase - (budget - 1)
+TryBranch(step MatchStep, stepAt Number, at Number, nextBudget Number) Number
+	Plus.TryBranch(MatchStep(MatchStep.Save), 0, 1, fastBudget) is 4
+	if step.Kind is MatchStep.Split
+		first = TryFast(stepAt + step.First, at, nextBudget)
+		return first >= exhausted then first else TryFast(stepAt + step.Second, at, noMatchBase - first)
+	if step.CanCross(text, at)
+		return TryFast(step.Kind is MatchStep.Jump then stepAt + step.First else stepAt + 1, at, nextBudget)
+	noMatchBase - nextBudget

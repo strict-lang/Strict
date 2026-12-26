@@ -1,9 +1,11 @@
 has call Invocation
 constant Type = "Strict/Regex/Regex"
-constant Names = ("IsMatch", "Find", "FindAll", "Groups", "Replace", "Split")
+constant spansName = "Spans"
+constant Names = ("IsMatch", "Find", "FindAll", "Groups", "Replace", "Split", spansName)
 constant Digits = VmValue.OfText("-?\\d+")
 constant Matching = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "IsMatch", "Strict/Boolean", "text"), 0, 0), List(VmValue) + VmValue.OfText("x = 35"), Digits)
 constant finding = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "FindAll", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("1, -22"), Digits)
+constant spanning = Invocation(InstructionEntry.Invoke(1, (Type, spansName, "Strict/List(Numbers)", "text"), 0, 0), List(VmValue) + VmValue.OfText("1, -22"), Digits)
 constant Grouping = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Groups", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("a=b"), VmValue.OfText("(\\w)=(\\w)"))
 constant Splitting = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Split", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("a1b"), Digits)
 constant Replacing = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Replace", "Strict/Text", "text", "replacement"), (0, 1), 0), (VmValue.OfText("a1b22"), VmValue.OfText("#")), Digits)
@@ -56,7 +58,18 @@ Result VmValue
 		return VmValue.OfText(regex.Find(text))
 	if call.MethodName is "Replace"
 		return VmValue.OfText(regex.Replace(text, call.Arguments.Last.text))
+	CollectionResult(regex, text)
+CollectionResult(regex Regex, text Text) VmValue
+	HostedRegex(spanning).Result.items.Last.items.First.number is 3
+	if call.MethodName is spansName
+		return SpanValues(regex.Spans(text, call.Count < 2 or call.Arguments(1).IsTrue))
 	TextEdits.Values(call.MethodName is "FindAll" then regex.FindAll(text) else SplitText(regex, text))
+SpanValues(spans List(Numbers)) VmValue
+	HostedRegex(Building).SpanValues(List(Numbers) + (0, 6)).items.First.items.Last.number is 6
+	mutable items = List(Mutable(VmValue))
+	for spans
+		items.Add(Foreign(call, List(TypeEntry)).Elements(value))
+	VmValue.OfList(items)
 SplitText(regex Regex, text Text) Texts
 	HostedRegex(Splitting).SplitText(Regex("\\d"), "a1b") is ("a", "b")
 	call.MethodName is "Groups" then regex.Groups(text) else regex.Split(text)
