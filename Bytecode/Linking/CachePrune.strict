@@ -1,11 +1,18 @@
 has root Text
 constant maximumAge = 3 * Duration.Day.seconds
-constant Patterns = ("Inference_*.inference", "Project_*.links", "Links_*.links")
+constant Patterns = (
+	"Inference_*.inference",
+	"Project_*.links",
+	"Links_*.links",
+	"Shared_*.links",
+	"ScriptBase_*.strictbinary"
+)
 constant objFolder = "/obj"
 constant Forgotten = "/obj/strict.fresh"
 constant Marker = Path(Process.Current.executable).PathOnly.text + Forgotten
 constant Swept = "obj/output/Swept"
 constant Old = Swept + "/obj/Inference_1_1.inference"
+constant OldScript = Swept + "/obj/ScriptBase_1_1.strictbinary"
 constant stores = ("*.links", "*.link", "*.inference", "Source.scans", ".sources")
 constant linkedFile = Swept + "/PruneLinked.strict"
 constant startFile = Swept + "/PruneStart.strict"
@@ -26,7 +33,8 @@ Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + objFolder) is not Error
 	File(Old).Write("x") is not Error
 	CachePrune(Swept).Sweep(Time.Now) is not Error and File(Old).Exists
-	CachePrune(Swept).Sweep(Time.Now + maximumAge + 60) is not Error and File(Old).Exists is false
+	File(OldScript).Write("x") is not Error and CachePrune(Swept).Sweep(Time.Now + maximumAge + 60) is not Error
+	File(Old).Exists is false and File(OldScript).Exists is false
 	for pattern, path in Patterns, Directory.Files(root + objFolder, pattern)
 		if now - File(path).Modified > maximumAge
 			File(path).Delete
