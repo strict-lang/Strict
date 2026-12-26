@@ -117,15 +117,15 @@ Automatic Text
 	VmValue("Strict/Process", 0, "", List(VmValue) + OfText("a") + None).Automatic is "(a)"
 	Failed.Automatic is "Error: x\n\tat B.C in B.strict:line 7"
 	VmValue("P", 0, "", (OfText("a"), OfText("b"))).Automatic is "(a, b)"
+	VmValue("P", 0, "", (OfText(""), OfText(""), OfNumber(0))).Automatic is "(, , 0)"
 	VmValue("P", 0, ",1,", (OfText("a"), OfText("b"), OfText("c"))).Automatic is "(a, c)"
 	if kind is strictError
 		return "Error: " + items(0).text + Traces
-	mutable result = ""
+	mutable shown = List(Mutable(outer.Text))
 	for items
 		if value.kind is not TypeName.None and (text is "" or "," + index + "," is not in text)
-			shown = value to Text
-			result = result is "" then shown else result + ", " + shown
-	"(" + result + ")"
+			shown.Add(value to Text)
+	"(" + outer.Text.Combine(shown, ", ") + ")"
 Traces Text
 	Failed.Traces is "\n\tat B.C in B.strict:line 7"
 	Failed.items(1).items.First.kind is "Strict/Stacktrace"
