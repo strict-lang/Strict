@@ -1,0 +1,17 @@
+has logger
+Known(prices Dictionary(List(Number, Text), Number)) Number
+	PairKeys.Known(Dictionary(List(Number, Text), Number)) is 0
+	prices.Length
+Total Number
+	PairKeys.Total is 12
+	mutable prices = Dictionary(List(Number, Text), Number)
+	prices.Add((1, "a"), 5)
+	prices.Add((2, "b"), 7)
+	prices((1, "a")) + prices((2, "b"))
+Name(name Text) Text
+	PairKeys.Name("x") is "a1"
+	mutable entries = Dictionary(Text, List(Number, Text))
+	entries.Add("x", (1, "a"))
+	entries(name).Value + entries(name).Key
+Run
+	logger.Log(Total + " " + Name("x"))

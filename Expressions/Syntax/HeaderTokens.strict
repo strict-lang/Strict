@@ -6,6 +6,7 @@ constant deleting = HeaderTokens(Tokenizer("Deleted(path Text) slow").Tokens)
 constant Made = HeaderTokens(Tokenizer("Made(pair Couple(Text, Number), count Number) Couple(Number, Text)").Tokens)
 constant native = "native"
 constant slow = "slow"
+constant paired = "Dictionary(List(Number, Text), Number)"
 constant orText = " or "
 constant keyed = "Dictionary(Number or Text, List(Number or Text))"
 DeclaredType(nameIndex Number) Text
@@ -86,7 +87,8 @@ TypeName(start Number) Text
 		return inner
 	if inner.IndexOf(orText) > 0
 		return tokens(start) + "(" + inner + Further(start) + ")"
-	tokens(start) is TypeName.List and inner.Lower is not inner then inner + "s" else Arguments(start, inner)
+	isListed = tokens(start) is TypeName.List and inner.Lower is not inner
+	isListed and Further(start) is "" then inner + "s" else Arguments(start, inner)
 Arguments(start Number, inner Text) Text
 	HeaderTokens("Map", "(", "Text", ",", TypeName.Number, ")").Arguments(0, "Text") is "Map(Text, Number)"
 	HeaderTokens("Dictionary", "(", "Text", ")").Arguments(0, "Text") is "Dictionary(Text)"
@@ -168,6 +170,7 @@ ParameterNames Texts
 			tokens(index)
 ParameterTypes Texts
 	HeaderTokens(Tokenizer("Add(x Number, mutable count, t = \"a\")").Tokens).ParameterTypes is ("Number", "Count", "Text")
+	HeaderTokens(Tokenizer("A(rows Dictionary(List(Number, Text), Number))").Tokens).ParameterTypes is (paired)
 	for ParametersEnd
 		if IsParameterStart(index)
 			ParameterType(index)

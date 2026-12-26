@@ -124,12 +124,14 @@ ConstructedType(node Node) Text
 	Sampled.TypeOf(Parser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
 	Sampled.ConstructedType(Parser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
 	Sampled.ConstructedType(Keyed) is "List(Dictionary(Number, Count))"
-	if node.Kind is not NodeKind.Call or node.text is not in (TypeName.Mutable, TypeName.List)
-		isSpelled = node.text is TypeName.Dictionary and node.Kind is NodeKind.Call or node.text is Keyword.Or
-		return isSpelled then node to Text else node.text
-	inner = ConstructedType(node.children(0))
+	isCall = node.Kind is NodeKind.Call
+	if isCall is false or node.text is not in (TypeName.Mutable, TypeName.List)
+		return isCall and node.text is TypeName.Dictionary or node.text is Keyword.Or then node to Text else node.text
+	first = ConstructedType(node.children(0))
 	if node.text is TypeName.Mutable
-		return inner
+		return first
+	last = node.children.Length is 2 then ConstructedType(node.children(1)) else first
+	inner = last is first then first else first + ", " + last
 	if inner.IndexOf("(") > 0 or inner.IndexOf(" ") > 0
 		return "List(" + inner + ")"
 	node.children(0).Kind is NodeKind.Call or types.IsPlural(inner) or types.IsKnown(inner) then inner + "s" else node.text
@@ -160,6 +162,8 @@ Call(node Node, scope Scope, current Scope) Text
 	NoInference.Call(Node(NodeKind.Call, "Mutable", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Number"
 	NoInference.Call(Pairs, NoShape, NoShape) is "Dictionary(Number, Text)"
 	NoInference.Call(Typed, NoShape, NoShape) is "Dictionary(Text, Number)"
+	constant keyed = Parser(Tokenizer("Dictionary(List(Number, Text), Number)").Tokens).Parse
+	NoInference.Call(keyed, NoShape, NoShape) is "Dictionary(List(Number, Text), Number)"
 	NoInference.Call(
 		Parser(Tokenizer("Dictionary(Text, Number or Text)").Tokens).Parse,
 		NoShape,
@@ -168,16 +172,17 @@ Call(node Node, scope Scope, current Scope) Text
 	hashing.Call(Node(NodeKind.Call, "Hash", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Hash(Number)"
 	isOwn = node.text is in ConstantCalls.Built and current.TypeOf(node.text) is not ""
 	isBuilt = isOwn is false or ConstantCalls(value).IsConstructor(node, scope, current)
+	instances = Instantiation(types)
 	if isBuilt and node.text is TypeName.Dictionary and node.children.Length > 0
 		pair = node.children(0).Kind is NodeKind.List then node.children(0).children else node.children
 		key = pair(0).text is Keyword.Or then ConstructedType(pair(0)) else TypeOf(pair(0), scope, current)
 		mapped = pair.Last.text is Keyword.Or then ConstructedType(pair.Last) else TypeOf(pair.Last, scope, current)
 		return "Dictionary(" + key + ", " + mapped + ")"
 	if isBuilt and node.text is TypeName.List
-		return Instantiation(types).Plural(ConstructedType(node.children(0)))
+		return node.children.Length is 2 then ConstructedType(node) else instances.Plural(ConstructedType(node.children(0)))
 	if node.text is TypeName.Mutable and node.children.Length is 1
 		return TypeOf(node.children(0), scope, current)
-	instantiated = Instantiation(types).Name(node, value, scope, current)
+	instantiated = instances.Name(node, value, scope, current)
 	overloaded = instantiated is "" then Overloads(types).CheckReturn(node, value, scope, current) else instantiated
 	overloaded is "" then CallType(node.text, scope, current) else overloaded
 CallType(name Text, scope Scope, current Scope) Text
