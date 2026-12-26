@@ -1308,12 +1308,173 @@
   llvm.func @SetThreadStackGuarantee(!llvm.ptr) -> i32
   llvm.func @ExitProcess(i32)
   llvm.mlir.global internal constant @strict_overflow_text("\58\00\00\00\00\00\00\00\58\00\00\00\00\00\00\00Error: StackOverflow, methods called each other without end until the stack was used up\0A\00") : !llvm.array<105 x i8>
+  // STRICT_FAULTS names a file, a strict that runs tests and builds sets it for its children: an access violation adds
+  // its code, the address it touched, its thread, its process and whether the process was ending already, then the
+  // places on its stack as offset and module. Nothing here needs the C library, which is gone when a process ends
+  llvm.func @GetEnvironmentVariableA(!llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @K32GetMappedFileNameA(!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.mlir.global internal constant @strict_fault_switch("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00STRICT_FAULTS\00") : !llvm.array<30 x i8>
+  llvm.mlir.global internal @strict_fault_ending(0 : i64) : i64
+  llvm.func @strict_fault_leaving() {
+    %one = llvm.mlir.constant(1 : i64) : i64
+    %slot = llvm.mlir.addressof @strict_fault_ending : !llvm.ptr
+    llvm.store %one, %slot : i64, !llvm.ptr
+    llvm.return
+  }
+  func.func private @strict_fault_digits(%line: !llvm.ptr, %at: i64, %value: i64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %four = arith.constant 4 : i64
+    %nine = arith.constant 9 : i64
+    %count = arith.constant 16 : i64
+    %low = arith.constant 15 : i64
+    %figure = arith.constant 48 : i64
+    %letter = arith.constant 87 : i64
+    cf.br ^digit(%zero : i64)
+  ^digit(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^write, ^done
+  ^write:
+    %left = arith.subi %low, %index : i64
+    %shift = arith.muli %left, %four : i64
+    %shifted = arith.shrui %value, %shift : i64
+    %part = arith.andi %shifted, %low : i64
+    %isLetter = arith.cmpi sgt, %part, %nine : i64
+    %start = arith.select %isLetter, %letter, %figure : i64
+    %sum = arith.addi %part, %start : i64
+    %character = arith.trunci %sum : i64 to i8
+    %place = arith.addi %at, %index : i64
+    %slot = llvm.getelementptr %line[%place] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %character, %slot : i8, !llvm.ptr
+    %next = arith.addi %index, %one : i64
+    cf.br ^digit(%next : i64)
+  ^done:
+    %end = arith.addi %at, %count : i64
+    %space = arith.constant 32 : i8
+    %spaceSlot = llvm.getelementptr %line[%end] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %space, %spaceSlot : i8, !llvm.ptr
+    %result = arith.addi %end, %one : i64
+    return %result : i64
+  }
+  func.func private @strict_fault_place(%line: !llvm.ptr, %at: i64, %address: i64) -> i64 {
+    %one = arith.constant 1 : i64
+    %words = arith.constant 6 : i64
+    %bytes = arith.constant 48 : i64
+    %none = arith.constant 0 : i64
+    %info = llvm.alloca %words x i64 : (i64) -> !llvm.ptr
+    %baseSlot = llvm.getelementptr %info[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %none, %baseSlot : i64, !llvm.ptr
+    %pointer = llvm.inttoptr %address : i64 to !llvm.ptr
+    %got = llvm.call @VirtualQuery(%pointer, %info, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> i64
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %offset = arith.subi %address, %base : i64
+    %named = func.call @strict_fault_digits(%line, %at, %offset) : (!llvm.ptr, i64, i64) -> i64
+    %name = llvm.getelementptr %line[%named] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %own = arith.constant -1 : i64
+    %process = llvm.inttoptr %own : i64 to !llvm.ptr
+    %room = arith.constant 300 : i32
+    %length = llvm.call @K32GetMappedFileNameA(%process, %pointer, %name, %room) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+    %length64 = arith.extui %length : i32 to i64
+    %end = arith.addi %named, %length64 : i64
+    %feed = arith.constant 10 : i8
+    %feedSlot = llvm.getelementptr %line[%end] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %feed, %feedSlot : i8, !llvm.ptr
+    %result = arith.addi %end, %one : i64
+    return %result : i64
+  }
+  func.func private @strict_fault_note(%record: !llvm.ptr) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %pathSize = arith.constant 1100 : i64
+    %path = llvm.alloca %pathSize x i8 : (i64) -> !llvm.ptr
+    %nameLengths = llvm.mlir.addressof @strict_fault_switch : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %pathLimit = arith.constant 1080 : i32
+    %given = llvm.call @GetEnvironmentVariableA(%name, %path, %pathLimit) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    %isNamed = arith.cmpi ult, %given, %pathLimit : i32
+    %unset = arith.constant 0 : i32
+    %isSet = arith.cmpi ne, %given, %unset : i32
+    %isGiven = arith.andi %isNamed, %isSet : i1
+    cf.cond_br %isGiven, ^collect, ^done
+  ^collect:
+    %lineSize = arith.constant 9000 : i64
+    %line = llvm.alloca %lineSize x i8 : (i64) -> !llvm.ptr
+    %code = llvm.load %record : !llvm.ptr -> i32
+    %code64 = arith.extui %code : i32 to i64
+    %coded = func.call @strict_fault_digits(%line, %zero, %code64) : (!llvm.ptr, i64, i64) -> i64
+    %touchedSlot = llvm.getelementptr %record[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    %touched = llvm.load %touchedSlot : !llvm.ptr -> i64
+    %aimed = func.call @strict_fault_digits(%line, %coded, %touched) : (!llvm.ptr, i64, i64) -> i64
+    %thread = llvm.call @GetCurrentThreadId() : () -> i32
+    %thread64 = arith.extui %thread : i32 to i64
+    %threaded = func.call @strict_fault_digits(%line, %aimed, %thread64) : (!llvm.ptr, i64, i64) -> i64
+    %process = llvm.call @GetCurrentProcessId() : () -> i32
+    %process64 = arith.extui %process : i32 to i64
+    %owned = func.call @strict_fault_digits(%line, %threaded, %process64) : (!llvm.ptr, i64, i64) -> i64
+    %endingSlot = llvm.mlir.addressof @strict_fault_ending : !llvm.ptr
+    %ending = llvm.load %endingSlot : !llvm.ptr -> i64
+    %headed = func.call @strict_fault_digits(%line, %owned, %ending) : (!llvm.ptr, i64, i64) -> i64
+    %feed = arith.constant 10 : i8
+    %feedAt = arith.subi %headed, %one : i64
+    %feedSlot = llvm.getelementptr %line[%feedAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %feed, %feedSlot : i8, !llvm.ptr
+    %instructionSlot = llvm.getelementptr %record[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %instruction = llvm.load %instructionSlot : !llvm.ptr -> i64
+    %placed = func.call @strict_fault_place(%line, %headed, %instruction) : (!llvm.ptr, i64, i64) -> i64
+    %limit = arith.constant 24 : i64
+    %frames = llvm.alloca %limit x i64 : (i64) -> !llvm.ptr
+    %skipped = arith.constant 0 : i32
+    %wanted = arith.constant 24 : i32
+    %captured = llvm.call @RtlCaptureStackBackTrace(%skipped, %wanted, %frames, %null) : (i32, i32, !llvm.ptr, !llvm.ptr) -> i16
+    %count = arith.extui %captured : i16 to i64
+    cf.br ^frame(%zero, %placed : i64, i64)
+  ^frame(%index: i64, %at: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^add, ^write
+  ^add:
+    %slot = llvm.getelementptr %frames[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %pc = llvm.load %slot : !llvm.ptr -> i64
+    %added = func.call @strict_fault_place(%line, %at, %pc) : (!llvm.ptr, i64, i64) -> i64
+    %following = arith.addi %index, %one : i64
+    cf.br ^frame(%following, %added : i64, i64)
+  ^write:
+    %appending = arith.constant 4 : i32
+    %shareAll = arith.constant 7 : i32
+    %always = arith.constant 4 : i32
+    %normal = arith.constant 128 : i32
+    %file = llvm.call @CreateFileA(%path, %appending, %shareAll, %null, %always, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %fileBits = llvm.ptrtoint %file : !llvm.ptr to i64
+    %invalid = arith.constant -1 : i64
+    %isOpen = arith.cmpi ne, %fileBits, %invalid : i64
+    cf.cond_br %isOpen, ^save, ^done
+  ^save:
+    %size = arith.trunci %at : i64 to i32
+    %countSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %written = llvm.call @WriteFile(%file, %line, %size, %countSlot, %null) : (!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
+    %closed = llvm.call @CloseHandle(%file) : (!llvm.ptr) -> i32
+    cf.br ^done
+  ^done:
+    return
+  }
   llvm.func @strict_overflow_handler(%pointers: !llvm.ptr) -> i32 {
     %record = llvm.load %pointers : !llvm.ptr -> !llvm.ptr
     %code = llvm.load %record : !llvm.ptr -> i32
     %overflow = llvm.mlir.constant(-1073741571 : i32) : i32
     %isOverflow = llvm.icmp "eq" %code, %overflow : i32
-    cf.cond_br %isOverflow, ^report, ^search
+    cf.cond_br %isOverflow, ^report, ^other
+  ^other:
+    %violation = llvm.mlir.constant(-1073741819 : i32) : i32
+    %isViolation = llvm.icmp "eq" %code, %violation : i32
+    %endingSlot = llvm.mlir.addressof @strict_fault_ending : !llvm.ptr
+    %ending = llvm.load %endingSlot : !llvm.ptr -> i64
+    %running = llvm.mlir.constant(0 : i64) : i64
+    %isEnding = llvm.icmp "ne" %ending, %running : i64
+    %isNoted = llvm.and %isViolation, %isEnding : i1
+    cf.cond_br %isNoted, ^note, ^search
+  ^note:
+    func.call @strict_fault_note(%record) : (!llvm.ptr) -> ()
+    cf.br ^search
   ^report:
     %textLengths = llvm.mlir.addressof @strict_overflow_text : !llvm.ptr
     %text = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1334,6 +1495,7 @@
   llvm.func @strict_crash_handler(%pointers: !llvm.ptr) -> i32 {
     %record = llvm.load %pointers : !llvm.ptr -> !llvm.ptr
     %code = llvm.load %record : !llvm.ptr -> i32
+    func.call @strict_fault_note(%record) : (!llvm.ptr) -> ()
     %textLengths = llvm.mlir.addressof @strict_access_text : !llvm.ptr
     %text = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %printed = llvm.call @printf(%text) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32
@@ -1420,6 +1582,8 @@
     %added = llvm.call @AddVectoredExceptionHandler(%first, %handler) : (i32, !llvm.ptr) -> !llvm.ptr
     %crashHandler = llvm.mlir.addressof @strict_crash_handler : !llvm.ptr
     %previousFilter = llvm.call @SetUnhandledExceptionFilter(%crashHandler) : (!llvm.ptr) -> !llvm.ptr
+    %leaving = llvm.mlir.addressof @strict_fault_leaving : !llvm.ptr
+    %registered = llvm.call @atexit(%leaving) : (!llvm.ptr) -> i32
     %one = arith.constant 1 : i64
     %reserve = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
     %bytes = arith.constant 65536 : i32

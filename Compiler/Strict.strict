@@ -22,7 +22,7 @@ constant status = "status"
 constant closed = "closed"
 Run(arguments Texts) Number
 	WholeFile("").Begin
-	resident = Resident(Path(Process.Current.executable).PathOnly.text)
+	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
 	command = arguments.Length > 0 then arguments(0) else ""
 	Phases.Choose(command)
 	if command is in (coordinatorText, serve, "linked", status)

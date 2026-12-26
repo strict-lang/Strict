@@ -1,0 +1,35 @@
+has logger
+constant seconds = 240
+constant head = ("#include \"strict.h\"", "#include <stdlib.h>", "static void Break(void) { *(volatile int*)4660 = 1; }")
+constant arming = ("__attribute__((constructor)) static void Arm(void) { atexit(Break); }", "STRICT_EXPORT double Breaker_Late(double self) { return 5; }")
+constant breaking = "STRICT_EXPORT double Breaker_Now(double self) { Break(); return 1; }"
+constant program = ("has logger", "Run(arguments Texts)", "\tlogger.Log(\"late \" + Breaker.Late)", "\tif arguments.First is \"now\"", "\t\tlogger.Log(\"now \" + Breaker.Now)")
+constant touched = " 0000000000001234 "
+constant ending = " 0000000000000001"
+Run Number
+	if Platform.Current is not Platform.Windows
+		logger.Log("CheckFaults skipped: only the Windows runtime writes a file for a crash")
+		return 0
+	folder = "obj/output/FaultCheck" + 1000000.Random.Floor
+	Directory.Create(folder + "/native")
+	found = Try(folder)
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckFaults passed: a crash is written down with its place, also when the process was ending already")
+	0
+Try(folder Text) Text slow
+	File(folder + "/Breaker.strict").Write(("Late Number", "Now Number"))
+	File(folder + "/native/Breaker.c").Write(head + arming + breaking)
+	File(folder + "/Breaking.strict").Write(program)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Breaking.strict", seconds)
+	built.exitCode is 0 then Crash(folder, "now", false) + Crash(folder, "late", true) else built.Output + built.error
+Crash(folder Text, argument Text, isEnding Boolean) Text slow
+	path = TypeSource.Absolute(folder) + "/" + argument + ".txt"
+	Process.ChangeVariable(FaultLog.Switch, path)
+	ran = Process.RunTool(folder + "/Breaking.exe", argument, seconds)
+	Process.ChangeVariable(FaultLog.Switch, "")
+	lines = File(path).Exists then File(path).ReadLines else List(Text)
+	isWritten = lines.Length > 2 and touched is in lines.First and lines.First.EndsWith(ending) is isEnding
+	isRight = isWritten and "Breaking.exe" is in lines(1) and "late 5" is in ran.Output
+	isRight then "" else "CrashNotWritten: " + argument + " exit " + ran.exitCode + " " + Text.Combine(lines, "\n")

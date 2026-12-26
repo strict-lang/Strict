@@ -1,0 +1,11 @@
+has root Text
+constant Switch = "STRICT_FAULTS"
+constant sample = FaultLog("obj/output/Faulted")
+Path Text
+	sample.Path is "obj/output/Faulted/obj/Faults.txt"
+	root + "/obj/Faults.txt"
+Watched Text slow
+	sample.Watched is sample.root and Process.Variable(Switch) is not ""
+	if Process.Variable(Switch) is ""
+		Process.ChangeVariable(Switch, Path)
+	root
