@@ -1,7 +1,8 @@
 /* Runs a method as the list of small steps the compiler writes for it, without making machine code. A step is one line of
    text: its name, then its operands. Every value has a cell of 8 bytes in the frame of its call, numbers of 32 bits and
    less are kept sign extended, a Boolean is 0 or 1. Operands: 5 is a cell, #1.5 a number, #0x7FF8000000000000 its bits,
-   ~1.5 a number of 32 bits, $-3 an integer, @name a function or a value of the program, >12 the line a jump goes to. */
+   ~1.5 a number of 32 bits, $-3 an integer, @name a function or a value of the program, &d_iii@name the address compiled code calls a
+   function at (its result and inputs as for calls), >12 the line a jump goes to. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define WORDS(places) (1 + ((places) + 3) / 4)
 #define NEXT(places) GO(at + WORDS(places))
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
-typedef struct method { const char* name; cell* code; const cell* pool; int64_t cells; void* address; } method;
+typedef struct method { const char* name; cell* code; const cell* pool; int64_t cells; void* address; void* (*local)(void); void* entry; } method;
 
 #define ONE(name, field, value) HANDLER(name) { cell a = IN(1); OUT.field = (value); NEXT(2); }
 #define TWO(name, field, value) HANDLER(name) { cell a = IN(1), b = IN(2); OUT.field = (value); NEXT(3); }
@@ -140,6 +141,8 @@ HANDLER(claim)
 }
 HANDLER(count) { OUT.i = __atomic_fetch_add((int64_t*)IN(1).p, IN(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
 HANDLER(fence) { __atomic_thread_fence(__ATOMIC_SEQ_CST); NEXT(0); }
+/* The place of a value each thread has for itself */
+HANDLER(local) { OUT.p = ((const method*)IN(1).p)->local(); NEXT(2); }
 HANDLER(jump) { JUMP(0, 0); }
 HANDLER(if) { if (IN(0).i) JUMP(1, 0); JUMP(1, 1); }
 HANDLER(return) { RETURN(IN(0).d); }
@@ -228,7 +231,7 @@ static const known steps[] = {
 	BRANCH(sgt) BRANCH(sge) BRANCH(ult) BRANCH(ule) BRANCH(ugt) BRANCH(uge) STEP(load, 3) STEP(load1, 3) STEP(load8, 3)
 	STEP(load16, 3) STEP(load32, 3) STEP(store, 3) STEP(store8, 3) STEP(store16, 3) STEP(store32, 3) STEP(cell, 3)
 	STEP(offset, 4) STEP(select, 4) STEP(acquire, 2) STEP(release, 2) STEP(claim, 4) STEP(count, 3) STEP(return, 1)
-	STEP(fence, 0) { "jump", do_jump, 0, 1 }, { "if", do_if, 1, 2 }, LIST1(, 2) LIST1(d, 3) LIST1(i, 3) LIST2(d) LIST2(i)
+	STEP(fence, 0) STEP(local, 2) { "jump", do_jump, 0, 1 }, { "if", do_if, 1, 2 }, LIST1(, 2) LIST1(d, 3) LIST1(i, 3) LIST2(d) LIST2(i)
 	LIST3(dd) LIST3(di) LIST3(id) LIST3(ii) LIST4(ddd) LIST4(ddi) LIST4(did) LIST4(dii) LIST4(idd) LIST4(idi) LIST4(iid)
 	LIST4(iii) STEP(call_d_ddddd, 7) STEP(call_v_ddddd, 7) STEP(call_v_iiiii, 7) STEP(call_w_iiiii, 7)
 	STEP(call_d_iidid, 7) STEP(call_d_idddid, 8) STEP(call_d_iiiddi, 8) STEP(call_d_diidddd, 9) STEP(call_d_iidddid, 9)
@@ -290,8 +293,86 @@ static method* find_method(const char* name, size_t size)
 }
 static int is_end(char letter) { return letter == ' ' || letter == '\n' || !letter; }
 
-typedef struct { cell* code; cell* pool; int64_t* starts; int64_t used, cells; int pooled;
-	const method* owned[80]; int named; char problem[160]; } assembly;
+/* Compiled code calls a method in steps at an address of its own: nothing is made while running, these small functions
+   are part of the program and each is given to one method */
+#define ENTRIES 2048
+#define NOT_INLINE __attribute__((noinline))
+enum { ENTRY_d_iii, ENTRY_d_d, ENTRY_d_dd, ENTRY_i_d, ENTRY_b_dd, ENTRY_FORMS };
+static const method* entered[ENTRY_FORMS][ENTRIES];
+static int given[ENTRY_FORMS];
+static NOT_INLINE double run_d_iii(int64_t a, int64_t b, int64_t c, int index)
+{
+	cell values[3] = { { .i = a }, { .i = b }, { .i = c } };
+	return enter(entered[ENTRY_d_iii][index], values, 3);
+}
+static NOT_INLINE double run_d_d(double a, int index) { cell value = { a }; return enter(entered[ENTRY_d_d][index], &value, 1); }
+static NOT_INLINE double run_d_dd(double a, double b, int index)
+{
+	cell values[2] = { { a }, { b } };
+	return enter(entered[ENTRY_d_dd][index], values, 2);
+}
+static NOT_INLINE int64_t run_i_d(double a, int index)
+{
+	cell value = { a };
+	value.d = enter(entered[ENTRY_i_d][index], &value, 1);
+	return value.i;
+}
+static NOT_INLINE _Bool run_b_dd(double a, double b, int index)
+{
+	cell values[2] = { { a }, { b } };
+	values[0].d = enter(entered[ENTRY_b_dd][index], values, 2);
+	return values[0].i;
+}
+#define SIXTEEN(use, digits) use(digits##0) use(digits##1) use(digits##2) use(digits##3) use(digits##4) use(digits##5) \
+	use(digits##6) use(digits##7) use(digits##8) use(digits##9) use(digits##A) use(digits##B) use(digits##C) \
+	use(digits##D) use(digits##E) use(digits##F)
+#define BLOCK(use, digits) SIXTEEN(use, digits##0) SIXTEEN(use, digits##1) SIXTEEN(use, digits##2) \
+	SIXTEEN(use, digits##3) SIXTEEN(use, digits##4) SIXTEEN(use, digits##5) SIXTEEN(use, digits##6) \
+	SIXTEEN(use, digits##7) SIXTEEN(use, digits##8) SIXTEEN(use, digits##9) SIXTEEN(use, digits##A) \
+	SIXTEEN(use, digits##B) SIXTEEN(use, digits##C) SIXTEEN(use, digits##D) SIXTEEN(use, digits##E) SIXTEEN(use, digits##F)
+#define MOST(use) BLOCK(use, 0x0) BLOCK(use, 0x1) BLOCK(use, 0x2) BLOCK(use, 0x3) BLOCK(use, 0x4) BLOCK(use, 0x5) \
+	BLOCK(use, 0x6) BLOCK(use, 0x7)
+#define SOME(use) BLOCK(use, 0x0)
+#define LOOP(index) static double entry_d_iii_##index(int64_t a, int64_t b, int64_t c) { return run_d_iii(a, b, c, index); }
+#define SINGLE(index) static double entry_d_d_##index(double a) { return run_d_d(a, index); }
+#define PAIR(index) static double entry_d_dd_##index(double a, double b) { return run_d_dd(a, b, index); }
+#define HASH(index) static int64_t entry_i_d_##index(double a) { return run_i_d(a, index); }
+#define SAME(index) static _Bool entry_b_dd_##index(double a, double b) { return run_b_dd(a, b, index); }
+MOST(LOOP)
+SOME(SINGLE)
+SOME(PAIR)
+SOME(HASH)
+SOME(SAME)
+#define LOOP_PLACE(index) (void*)entry_d_iii_##index,
+#define SINGLE_PLACE(index) (void*)entry_d_d_##index,
+#define PAIR_PLACE(index) (void*)entry_d_dd_##index,
+#define HASH_PLACE(index) (void*)entry_i_d_##index,
+#define SAME_PLACE(index) (void*)entry_b_dd_##index,
+static void* const loop_entries[] = { MOST(LOOP_PLACE) };
+static void* const single_entries[] = { SOME(SINGLE_PLACE) };
+static void* const pair_entries[] = { SOME(PAIR_PLACE) };
+static void* const hash_entries[] = { SOME(HASH_PLACE) };
+static void* const same_entries[] = { SOME(SAME_PLACE) };
+static const struct { const char* form; void* const* places; int count; } entries[ENTRY_FORMS] = {
+	{ "d_iii", loop_entries, 2048 }, { "d_d", single_entries, 256 }, { "d_dd", pair_entries, 256 },
+	{ "i_d", hash_entries, 256 }, { "b_dd", same_entries, 256 }
+};
+/* the address of a method, none when the form is unknown or all its entries are given */
+static void* entry_of(method* named, const char* form, size_t size)
+{
+	if (named->address || named->entry)
+		return named->address ? named->address : named->entry;
+	for (int kind = 0; kind < ENTRY_FORMS; kind++)
+		if (strlen(entries[kind].form) == size && !strncmp(entries[kind].form, form, size) && given[kind] < entries[kind].count)
+		{
+			entered[kind][given[kind]] = named;
+			named->entry = entries[kind].places[given[kind]++];
+		}
+	return named->entry;
+}
+
+typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t used, cells, first; int pooled;
+	const method* owned[80]; int named, isLocal; const char* refused; char problem[160]; } assembly;
 static int refuse(assembly* made, const char* reason, const char* at)
 {
 	size_t length = strlen(reason);
@@ -324,11 +405,20 @@ static int operand(assembly* made, const char* text, const char* end)
 		value.i = (int64_t)strtoull(text + 1, 0, 16);
 	else if (*text == '#')
 		value.d = strtod(text + 1, 0);
+	else if (*text == '&')
+	{
+		const char* name = strchr(text, '@') + 1;
+		value.p = entry_of(find_method(name, (size_t)(end - name)), text + 1, (size_t)(name - text - 2));
+		if (!value.p)
+			made->refused = text;
+	}
 	else if (*text == '@')
 	{
 		method* named = find_method(text + 1, (size_t)(end - text - 1));
 		value.p = named && named->address ? named->address : (void*)named;
-		if (named && !named->address && made->named < 80)
+		if (named && named->local)
+			made->isLocal = 1;
+		else if (named && !named->address && made->named < 80)
 			made->owned[made->named++] = named;
 	}
 	else
@@ -344,20 +434,42 @@ static int is_own(const assembly* made, const uint16_t* places, int count)
 			return 1;
 	return 0;
 }
+/* a value of a thread is asked for just before the step that uses it, in a cell behind all the others */
+static uint16_t ask_local(assembly* made, uint16_t place, int count)
+{
+	cell* start = made->code + made->used;
+	start->p = (void*)find_step("local", 5)->run;
+	((uint16_t*)(start + 1))[0] = (uint16_t)(made->first + count);
+	((uint16_t*)(start + 1))[1] = place;
+	made->used += WORDS(2);
+	if (made->first + count >= made->cells)
+		made->cells = made->first + count + 1;
+	return (uint16_t)(made->first + count);
+}
+/* the first cell no step of the text uses */
+static int64_t free_cell(const char* text)
+{
+	int64_t most = 0;
+	for (const char* at = text; *at; at++)
+		if (*at == ' ' && at[1] >= '0' && at[1] <= '9' && atoi(at + 1) >= most)
+			most = atoi(at + 1) + 1;
+	return most;
+}
 static int assemble(assembly* made, const char* text)
 {
 	int64_t line = 0;
+	made->first = free_cell(text);
 	for (const char* at = text; *at; line++)
 	{
 		const char* end = at;
 		while (!is_end(*end))
 			end++;
 		const known* one = find_step(at, (size_t)(end - at));
-		cell* start = made->code + made->used;
-		uint16_t* places = (uint16_t*)(start + 1);
-		int count = 0, jumps = 0, isCall = !strncmp(at, "call_", 5);
+		uint16_t places[84];
+		int count = 0, jumps = 0, locals = 0;
 		int32_t targets[2];
 		made->named = 0;
+		made->starts[line] = made->used;
 		while (*end == ' ')
 		{
 			const char* from = ++end;
@@ -366,14 +478,22 @@ static int assemble(assembly* made, const char* text)
 			if (*from == '>' && jumps < 2)
 				targets[jumps++] = atoi(from + 1);
 			else if (count < 80)
-				places[count++] = (uint16_t)operand(made, from, end);
+			{
+				made->isLocal = 0;
+				places[count] = (uint16_t)operand(made, from, end);
+				if (made->isLocal)
+					places[count] = ask_local(made, places[count], locals++);
+				count++;
+			}
 		}
+		if (made->refused)
+			return refuse(made, "NoEntry: ", made->refused);
 		for (int index = 0; index < count; index++)
 			if (!(places[index] & 0x8000) && places[index] >= made->cells)
 				made->cells = places[index] + 1;
 		if (count == 3 && !strncmp(at, "cell ", 5) && places[1] + places[2] > made->cells)
 			made->cells = places[1] + places[2];
-		if (isCall && is_own(made, places, count) && count < 66)
+		if (!strncmp(at, "call_", 5) && count < 66 && is_own(made, places, count))
 		{
 			memmove(places + 3, places + 2, (size_t)(count - 2) * sizeof *places);
 			places[2] = (uint16_t)(count++ - 2);
@@ -383,22 +503,24 @@ static int assemble(assembly* made, const char* text)
 			return refuse(made, "UnknownStep: ", at);
 		if (jumps != one->jumps || (one->places >= 0 && count != one->places))
 			return refuse(made, "WrongOperands: ", at);
+		cell* start = made->code + made->used;
 		start->p = (void*)one->run;
-		made->starts[line] = made->used * 4 + jumps;
+		memcpy(start + 1, places, (size_t)count * sizeof *places);
+		made->jumping[line] = jumps ? made->used * 4 + jumps : 0;
 		made->used += WORDS(count);
 		if (jumps)
 			memcpy(made->code + made->used++, targets, sizeof targets);
 		at = *end ? end + 1 : end;
 	}
-	made->starts[line] = made->used * 4;
+	made->starts[line] = made->used;
 	for (int64_t index = 0; index < line; index++)
 	{
-		int32_t* targets = (int32_t*)(made->code + made->starts[index + 1] / 4 - 1);
-		for (int jump = 0; jump < made->starts[index] % 4; jump++)
+		int32_t* targets = (int32_t*)(made->code + made->starts[index + 1] - 1);
+		for (int jump = 0; jump < made->jumping[index] % 4; jump++)
 		{
 			if (targets[jump] < 0 || targets[jump] >= line)
 				return refuse(made, "JumpOutside", "");
-			targets[jump] = (int32_t)(made->starts[targets[jump]] / 4 - made->starts[index] / 4);
+			targets[jump] = (int32_t)(made->starts[targets[jump]] - made->jumping[index] / 4);
 		}
 	}
 	return 1;
@@ -411,10 +533,11 @@ STRICT_EXPORT double StepCode_Store(double self, double name, double text)
 	size_t size = strlen(source), lines = 2;
 	for (size_t index = 0; index < size; index++)
 		lines += source[index] == '\n';
-	assembly made = { (cell*)calloc(size + 2 * lines, sizeof(cell)), (cell*)calloc(size + 1, sizeof(cell)),
-		(int64_t*)calloc(lines, sizeof(int64_t)) };
+	assembly made = { (cell*)calloc(2 * size + 2 * lines, sizeof(cell)), (cell*)calloc(size + 1, sizeof(cell)),
+		(int64_t*)calloc(lines, sizeof(int64_t)), (int64_t*)calloc(lines, sizeof(int64_t)) };
 	int isGood = assemble(&made, source) && made.pooled < 0x8000;
 	free(made.starts);
+	free(made.jumping);
 	if (isGood)
 	{
 		method* stored = find_method(strict_text(name), strlen(strict_text(name)));
@@ -428,6 +551,12 @@ STRICT_EXPORT double StepCode_Store(double self, double name, double text)
 	memcpy(problem, made.problem, sizeof problem);
 	return strict_text_result(problem);
 }
+/* Whether a function or value of this name is known */
+STRICT_EXPORT double StepCode_Has(double self, double name)
+{
+	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
+	return found && (found->address || found->local || found->code) ? 1 : 0;
+}
 /* Runs a stored method with numbers as its inputs */
 STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
 {
@@ -440,9 +569,38 @@ STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
 	return found && found->code ? enter(found, values, count) : 0.0 / 0.0;
 }
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
-   the steps (StepTable, StepCode_Connect) */
+   the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */
 STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int64_t count)
 {
 	for (int64_t index = 0; index < count; index++, names += strlen(names) + 1)
-		find_method(names, strlen(names))->address = addresses[index];
+		if (*names == '~')
+			find_method(names + 1, strlen(names + 1))->local = (void* (*)(void))addresses[index];
+		else
+			find_method(names, strlen(names))->address = addresses[index];
+}
+static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
+/* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */
+STRICT_EXPORT double StepCode_Place(double self, double name, double content)
+{
+	const char* text = strict_text(content);
+	size_t size = strlen(text), used = 0;
+	cell none[1];
+	assembly made = { 0, none };
+	char* place = (char*)calloc((*text >= '0' && *text <= '9' ? (size_t)atoll(text) : size) + sizeof(cell), 1);
+	if (*text == '"')
+		for (const char* at = text + 1; at < text + size - 1; at++)
+			if (*at == '\\' && at + 2 < text + size - 1)
+			{
+				place[used++] = (char)(digit(at[1]) * 16 + digit(at[2]));
+				at += 2;
+			}
+			else
+				place[used++] = *at;
+	else if (*text == '#' || *text == '$')
+	{
+		operand(&made, text, text + size);
+		*(cell*)place = none[0];
+	}
+	find_method(strict_text(name), strlen(strict_text(name)))->address = place;
+	return strict_text_result("");
 }

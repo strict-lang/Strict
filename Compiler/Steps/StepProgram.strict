@@ -1,0 +1,94 @@
+has methods Dictionary(Text, Texts)
+has places Dictionary(Text, Text)
+constant named = ("module {", "  llvm.mlir.global internal constant @cA_1(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Hello\\00\") : !llvm.array<22 x i8>", "  llvm.mlir.global internal @kA_1(1.5 : f64) : f64", "  llvm.mlir.global internal @dA_1(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>")
+constant counting = ("  func.func private @A_Count_1(%p0: f64) -> f64 {", "    %c = llvm.mlir.addressof @cA_1 : !llvm.ptr", "    %t = func.call @strict_text_constant(%c) : (!llvm.ptr) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
+constant main = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()", "    %one = arith.constant 1.0 : f64")
+constant ended = ("    %result = func.call @A_Count_1(%one) : (f64) -> f64", "    %code = arith.fptosi %result : f64 to i32", "    func.call @strict_rc_finished() : () -> ()", "    return %code : i32", "  }", "}")
+constant Sample = StepProgram.Read(named + counting + main + ended)
+constant closed = "  }"
+constant entry = "main"
+constant returned = "    return "
+constant function = "  func.func "
+constant starting = ("@strict_gc_init(", "@strict_rc_counted(", "@strict_rc_finished(", "llvm.addressofreturnaddress.p0")
+Read(lines Texts) StepProgram
+	StepProgram.Read(List(Text) + "module {").methods.Length is 0
+	mutable found = Dictionary(Text, Texts)
+	mutable placed = Dictionary(Text, Text)
+	mutable start = 0
+	for lines
+		if value.StartsWith(LlvmGlobal.Prefix)
+			placed(StepTable.Name(value)) = Content(value)
+		start = value.StartsWith(function) and value.EndsWith("{") then index else start
+		if value is closed
+			found(StepTable.Name(lines(start))) = lines.Slice(start, index - start + 1)
+	StepProgram(found, placed)
+Content(line Text) Text
+	Content("  llvm.mlir.global internal constant @c(\"a (b)\\00\") : !llvm.array<6 x i8>") is "\"a (b)\\00\""
+	Content("  llvm.mlir.global internal @k(-1.5 : f64) : f64") is "#-1.5"
+	Content("  llvm.mlir.global internal @s(3 : i64) : i64") is "$3"
+	Content("  llvm.mlir.global internal @d(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>") is "128"
+	open = line.IndexOf("(") + 1
+	at = line.LastIndexOf(LlvmStep.OfType)
+	given = line.Substring(open, at - open - 1)
+	if given.StartsWith("\"")
+		return given
+	if given.StartsWith("dense<0>")
+		return StepType(line.Substring(at + LlvmStep.OfType.Length)).Bytes to Text
+	StepNames(List(Text)).Constant(given)
+IsStarting(line Text) Boolean
+	Sample.IsStarting(main(1)) and Sample.IsStarting(main(3)) and Sample.IsStarting(main(4)) is false
+	for starting
+		if line.IndexOf(value) > 0
+			return true
+	false
+Begin Texts
+	Sample.Begin.First is "  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {"
+	Sample.Begin.Slice(4, 3) is ("    %left = arith.sitofp %code : i32 to f64", "    return %left : f64", closed)
+	lines = methods(entry)
+	last = lines(lines.Length - 2)
+	code = last.Substring(returned.Length, last.IndexOf(LlvmStep.OfType) - returned.Length)
+	kept = Stay(lines.Slice(0, lines.Length - 2)) + ("    %left = arith.sitofp " + code + " : i32 to f64")
+	kept + "    return %left : f64" + closed
+Stay(lines Texts) Texts
+	Sample.Stay(main) is (main.First, main.Last)
+	for lines
+		if IsStarting(value) is false
+			value
+Mention(written Text) Texts
+	Sample.Mention("call_d_i 1 @a.b 2\nmov 1 &d_d@c\nreturn 1") is ("a.b", "c")
+	for written.Split("@")
+		if index > 0
+			value.Split("\n").First.Split(" ").First
+Keep(name Text) Texts native
+	Sample.Keep("A_Count_1") is ("strict_text_constant", "cA_1", "strict_text_length")
+	Sample.Keep("missing") is Error("MissingFunction: missing")
+	if name is not in methods
+		return Missing(name)
+	written = StepMethod(name is entry then Begin else methods(name)).Written
+	problem = Place(Mention(written)) + StepCode.Store(name, written)
+	problem is "" then Mention(written) else Error(problem + " in " + name)
+Missing(name Text) Texts native
+	Sample.Missing("missing") is Error("MissingFunction: missing")
+	StepCode.Has(name) then List(Text) else Error("MissingFunction: " + name)
+Place(names Texts) Text native
+	Sample.Place("missing") is ""
+	mutable problem = ""
+	for names
+		if value is in places and StepCode.Has(value) is false
+			problem = problem + StepCode.Place(value, places(value))
+	problem
+Load Number native
+	StepCode.Connect > 0 and Sample.Load is 5
+	mutable pending = List(Mutable(Text)) + entry
+	mutable seen = Dictionary((entry, true))
+	mutable position = 0
+	for as long as position < pending.Length
+		for Keep(pending(position))
+			if value is not in seen
+				seen(value) = true
+				pending.Add(value)
+		position = position + 1
+	pending.Length
+Start Number native
+	Sample.Start is 5
+	StepCode.Connect > 0 and Load > 0 then StepCode.Enter(entry, List(Number)) else Number.NotFound

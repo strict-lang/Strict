@@ -1,7 +1,5 @@
 has step LlvmStep
 constant typed = ") : ("
-constant forms = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "i"), ("i1", "i"))
-constant results = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "w"), ("i1", "b"), ("void", "v"))
 constant plainAddress = "@strict_ptr"
 Read(line Text) StepCall
 	StepCall.Read("func.call @f() : () -> f64").step.rest is "@f() : () -> f64"
@@ -19,20 +17,9 @@ Steps Texts
 		return List(Text) + step.Unknown
 	name = rest.Substring(0, open)
 	inputs = step.Operands(rest.Substring(open + 1, closed - open - 1))
-	kind = name is plainAddress then "ptr" else "call_" + Form(LlvmSignature(rest.Substring(closed + typed.Length - 1)))
+	kind = name is plainAddress then "ptr" else "call_" + StepForm(rest.Substring(closed + typed.Length - 1)).Name
 	callee = name is plainAddress then "" else " " + (name.StartsWith("@") then name else step.Operand(name))
 	List(Text) + Text.Combine(List(Text) + (kind + " " + Kept + callee) + inputs, " ")
-Form(signature LlvmSignature) Text
-	StepCall.Read("func.call @f() : () -> f64").Form(LlvmSignature("(f64, !llvm.ptr) -> ()")) is "v_di"
-	StepCall.Read("func.call @f() : () -> f64").Form(LlvmSignature("() -> (f64, f64)")) is Error
-	if signature.Returned is not in results
-		return step.Unknown
-	mutable form = results(signature.Returned) + "_"
-	for signature.Parameters
-		if value is not in forms
-			return step.Unknown
-		form = form + forms(value)
-	form
 Kept Text
 	StepCall.Read("func.call @f() : () -> f64").Kept is "%t"
 	StepCall(LlvmStep.Parse(LlvmStep.NoNames, "    func.call @f() : () -> ()")).Kept is "%none"

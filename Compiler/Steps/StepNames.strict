@@ -19,12 +19,15 @@ All Dictionary(Text, Text)
 Name(step LlvmStep) Text
 	StepNames.Read("%z = llvm.mlir.zero : !llvm.ptr") is None and StepNames.Read("%z = llvm.mlir.undef : i64") is None
 	StepNames.Read("%z = llvm.mlir.constant(3 : i32) : i32") is "$3"
-	StepNames.Read("%z = func.constant @f : (f64) -> f64") is "@f"
+	StepNames.Read("%z = func.constant @f : (f64) -> f64") is "&d_d@f"
 	if step.operation is "arith.constant"
 		return Constant(step.rest)
 	if step.operation is wrapped
 		return Constant(step.rest.Substring(1, step.rest.IndexOf(")") - 1))
-	step.rest.StartsWith(":") then None else step.rest.Substring(0, step.rest.IndexOf(LlvmStep.OfType))
+	at = step.rest.IndexOf(LlvmStep.OfType)
+	if step.operation is "func.constant"
+		return "&" + StepForm(step.rest.Substring(at + LlvmStep.OfType.Length)).Name + step.rest.Substring(0, at)
+	at <= 0 then None else step.rest.Substring(0, at)
 Read(line Text) Text
 	StepNames.Read("%z = arith.constant 2.5 : f64") is "#2.5"
 	Sample.Name(LlvmStep.Parse(LlvmStep.NoNames, "    " + line))

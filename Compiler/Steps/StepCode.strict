@@ -1,3 +1,5 @@
 Store(name Text, steps Text) Text
+Place(name Text, content Text) Text
+Has(name Text) Boolean
 Enter(name Text, inputs Numbers) Number
 Connect Number
