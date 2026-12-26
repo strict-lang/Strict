@@ -65,8 +65,11 @@ Stepped(step Number, rounding Text = "Even") Number
 	-0.125.Stepped(0.01) is -0.12
 	0.129.Stepped(0.01, "Floor") is 0.12
 	0.75.Stepped(0.25) is 0.75
-	inverse = (1 / step).Round(6)
-	(value * inverse).Counted(rounding) / inverse
+	123.Stepped(3) to Text is "123" and 60.Stepped(60) to Text is "60" and 123.Stepped(10000000) is 0
+	1.Stepped(0.3).IsNearlyEqual(0.9, 0.000000000000001) and 7.6.Stepped(2.5) is 7.5
+	parts = (1 / step).Round
+	isWhole = (parts * step - 1).Absolute < relativeTolerance
+	isWhole then (value * parts).Counted(rounding) / parts else (value / step).Counted(rounding) * step
 Counted(rounding Text) Number
 	12.5.Counted(even) is 12
 	13.5.Counted(even) is 14
