@@ -16,7 +16,7 @@ constant latePath = LinkCache(lateRoot).CachePath(LinkCache.Many, true)
 constant lateSources = BinarySources(LinkCache.Many).Stamped
 constant awayMain = "obj/output/PendingAway/Inner/HelloLogger.strict"
 constant awayDep = "obj/output/PendingAway/Dep.strict"
-constant awayStored = "obj/output/PendingAway/Inner/obj/HelloLogger.strictbinary"
+constant awayStored = BinaryFile(awayMain).Path
 constant awayFolders = Directory.Create("obj/output/PendingAway") is not Error and (
 	Directory.Create("obj/output/PendingAway/Inner") is not Error
 )

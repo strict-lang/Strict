@@ -61,13 +61,14 @@ CopyTime(source Text, target Text) slow
 CheckUnlisted slow
 	File(Single).Write(Good)
 	CheckTests.CheckPass(Test(Single + RunnerText.Unit), "All tests passed", "ListedSource")
+	objPath = Directory.Files(Folder + "/obj", "Single*.strictbinary").First
 	home = BinaryFile("./" + Single)
-	entries = home.Unpack(WholeFile(home.Path).SealedBytes)
+	entries = home.Unpack(WholeFile(objPath).SealedBytes)
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
 	stamp = BinarySources.Stamp(anyStrict)
 	stamped = EntryNames(List(Text) + anyStrict).Integers + header.stream(start) + header.stream(start + 1) + stamp
-	home.Save(home.Pack(stamped, home.Types(entries), List(Text)))
+	WholeFile(objPath).Seal(home.Pack(stamped, home.Types(entries), List(Text)))
 	File(Single).Write(Bad)
 	CheckTests.CheckFail(Test(Single + RunnerText.Unit), RunnerText.OneFailed, "UnlistedSource")
 CheckAdded slow

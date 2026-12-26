@@ -19,10 +19,10 @@ Of(source Text) VerdictLog
 	isFull = BuildOutput.GateSuffix is not "" or Process.Variable("STRICT_ALL_TESTS") is "1"
 	VerdictLog(BinaryFile(FileCompiler.Normalize(source)), true, isFull is false)
 Path Text
-	Logging.Path.EndsWith("/UseMain.used")
+	Logging.Path.EndsWith("/UseMain" + BinaryLinks.Extension.Replace(binaryExtension, ".used"))
 	cache.Path.Replace(binaryExtension, ".used")
 FailedPath Text
-	Logging.FailedPath.EndsWith("/UseMain.failed")
+	Logging.FailedPath.EndsWith("/UseMain" + BinaryLinks.Extension.Replace(binaryExtension, ".failed"))
 	cache.Path.Replace(binaryExtension, ".failed")
 Head(uses Text) Texts
 	Logging.Head("").Length is 3 and VerdictLog(BinaryFile("./Missing.strict")).Head("")(1) is ""

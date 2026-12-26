@@ -55,7 +55,7 @@ Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeE
 	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
 	selected.Name is "" then BinaryLinks.Unknown else selected
 Location(parts Texts) Text
-	User.Location(Homing).EndsWith("Bytecode/obj/Homed.strictbinary")
+	User.Location(Homing).EndsWith("Bytecode/obj/Homed" + BinaryLinks.Extension)
 	User.Location(List(Text) + "a") is "" and User.Location(("", "A", "Run")) is ""
 	if parts.Length is not 3 or parts(0) is ""
 		return ""

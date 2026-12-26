@@ -30,7 +30,7 @@ constant renewed = LinkRound(LinkRound.Greeting, entries = LinkRound.Greeting.en
 constant older = LinkRound(renewed, entries = LinkRound.Greeting.entries + TypeEntry(TypeEntry.CharacterEntry, methods = List(MethodEntry) + MethodEntry.GoRun))
 constant midDep = "obj/StoreMid/Dep.strict"
 constant midMain = "obj/StoreMid/Main.strict"
-constant midDir = Directory.Create("obj/StoreMid") is not Error and File("obj/StoreMid/obj/Main.strictbinary").Delete is not Error
+constant midDir = Directory.Create("obj/StoreMid") is not Error and File(BinaryFile(midMain).Path).Delete is not Error
 constant midReady = midDir and File(midDep).Write("Go Number\n\t1") is not Error and File(midMain).Write("Run Number\n\tDep.Go") is not Error
 constant midStamped = midReady then BinarySources((midMain, midDep)).Stamped else unstamped
 constant staleDep = "obj/output/StaleOne/Dep.strict"
@@ -334,7 +334,7 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	BinaryFile.Probe.Unpack(WholeFile(BinaryFile.Probe.Path).SealedBytes)(2).content is TypeEntry.CharacterEntry.Bytes
 	midReady and File(midDep).Write("Go Number\n\t22") is not Error
 	Execute.Store(BinaryFile(midMain), midStamped, LinkRound.Greeting, midStamped.times) is not Error
-	File("obj/StoreMid/obj/Main.strictbinary").Exists is false
+	File(BinaryFile(midMain).Path).Exists is false
 	folder = Path(cache.source).PathOnly.text
 	types = linked.entries
 	links = BinaryLinks(cache).Lines(types, linked.TypeNames, linked.linker)

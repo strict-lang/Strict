@@ -79,7 +79,7 @@ constant number1Is1 = "\t1 is 1"
 constant quoteQuote = "\" \""
 constant native = " native"
 constant compilerChangeStrict = "/CompilerChange.strict"
-constant objCompilerUsedStrictbinary = "/obj/CompilerUsed.strictbinary"
+constant compilerUsedGlob = "/obj/CompilerUsed*.strictbinary"
 constant touch = "touch \""
 constant number0Text = "\" 0"
 constant nativeChange = "NativeChange"
@@ -237,7 +237,8 @@ CheckNativeFolder(folder Text, helper Text) slow
 	s1 = Process.RunTool(Tool, stop, shortSeconds)
 	if s1.exitCode < 0 or Process.RunTool(cmdText, cmd, ToolSeconds).exitCode is not 0
 		return Error("FibonacciFailed")
-	File("NeuralNetworks/obj/Layer.strictbinary").Delete
+	for Directory.Files("NeuralNetworks/obj", "Layer*.strictbinary")
+		File(value).Delete
 	r2 = Process.RunTool(Tool, "test NeuralNetworks/Layer.strict", ToolSeconds)
 	if r2.exitCode is not 0 or "GgufFileNotReadable" is in r2.Output
 		return Error("LayerRelativePathFailed: " + r2.Output)
@@ -264,23 +265,30 @@ CheckCompilerChange(folder Text, helper Text) slow
 	File(folder + "/CompilerUsed.strict").Write(("Doubled(number Number) Number", "\tDoubled(2) is 4", "\tnumber * 2"))
 	src = folder + compilerChangeStrict
 	File(src).Write(("Tripled(number Number) Number", "\tTripled(2) is 6", "\tCompilerUsed.Doubled(number) + number"))
-	usedBin = folder + objCompilerUsedStrictbinary
 	if Process.RunTool(Tool, test + src + native, ToolSeconds).exitCode is not 0
 		return Error("CompilerChangeInitFailed")
+	usedBin = Directory.Files(
+		Path(folder + compilerUsedGlob).PathOnly.text,
+		Path(compilerUsedGlob).FileName.text
+	).First
 	stored = File(usedBin).Modified
 	tc = Process.RunTool(helper, touch + src + number0Text, shortSeconds)
 	t1 = Process.RunTool(Tool, test + src + native, ToolSeconds)
 	if tc.exitCode is not 0 or t1.exitCode is not 0 or File(usedBin).Modified is not stored
-		return Error("UnchangedCompiler")
+		return Error("UnchangedCompiler: " + folder)
 	CheckCompilerTouch(folder, helper, stored)
 CheckCompilerTouch(folder Text, helper Text, stored Number) slow
 	src = folder + compilerChangeStrict
-	usedBin = folder + objCompilerUsedStrictbinary
 	tA = Process.RunTool(helper, touch + Tool + "\" 1000000000", shortSeconds)
 	t2 = Process.RunTool(Tool, test + src + native, ToolSeconds)
 	tB = Process.RunTool(helper, touch + Tool + "\" -1000000000", shortSeconds)
-	if tA.exitCode is not 0 or tB.exitCode is not 0 or t2.exitCode is not 0 or File(usedBin).Modified is stored
-		return Error("ChangedCompilerReusedOldBytecode: " + usedBin)
+	files = Directory.Files(
+		Path(folder + compilerUsedGlob).PathOnly.text,
+		Path(compilerUsedGlob).FileName.text
+	)
+	isNew = files.Length is not 1 or File(files.First).Modified is not stored
+	if tA.exitCode is not 0 or tB.exitCode is not 0 or t2.exitCode is not 0 or isNew is false
+		return Error("ChangedCompilerReusedOldBytecode: " + folder)
 	if Build(folder, nativeChange, "") is Error
 		return Error("NativeChangeInitFailed")
 	for ("Networking/native/Hmac.c", "Networking/Hmac.strict")

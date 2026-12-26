@@ -5,8 +5,11 @@ constant fivesCode = ("has number", "Five Number", "	Fives(1).Five is 6", "	numb
 constant fivesChanged = ("has number", "Five Number", "	Fives(1).Five is 17", "	number + 16")
 constant usesCode = ("has number", "Sum Number", "	Uses(1).Sum is 1 + Fives(0).Five", "	number + Fives(0).Five")
 constant fivesStrict = "/Fives.strict"
-constant objUsesMutations = "/obj/Uses.mutations"
+constant usesName = "Uses"
 constant fivesStrictUnitMutations = "Fives.strict unit mutations"
+MutationFile(name Text) Text slow
+	found = Directory.Files(Folder + "/obj", name + "*.mutations")
+	found.Length > 0 then found.First else Folder + "/obj/" + name + ".mutations"
 Run Number
 	if Directory.Exists(Folder)
 		Directory.Delete(Folder)
@@ -20,16 +23,16 @@ Run Number
 	0
 CheckKept slow
 	CheckTests.CheckPass(Test("Fives.strict"), Made, "MutantCounts")
-	File(Folder + "/obj/Fives.mutations").Delete
+	File(MutationFile("Fives")).Delete
 	CheckTests.CheckPass(Test("Fives.strict"), Made, "NoKeptResult")
 	CheckTests.CheckPass(Test("Fives.strict"), Made, "KeptResult")
 	CheckTests.CheckPass(Test(fivesStrictUnitMutations), Made, "SampleReplaysWhole")
 CheckChanged slow
 	CheckTests.CheckPass(Test("Uses.strict"), " 0 survived", "UserMutants")
-	kept = File(Folder + objUsesMutations).ReadText
+	kept = File(MutationFile(usesName)).ReadText
 	File(Folder + fivesStrict).Write(fivesChanged)
 	CheckTests.CheckPass(Test("Uses.strict"), " 0 survived", "ChangedUser")
-	if File(Folder + objUsesMutations).ReadText is kept
+	if File(MutationFile(usesName)).ReadText is kept
 		return Error("MutationsKeptForChangedDependency")
 	CheckTests.CheckPass(Test(fivesStrictUnitMutations), "(a sample: Five)", "Sample")
 Test(arguments Text) ProcessResult slow

@@ -17,7 +17,9 @@ Total(counted Number) Number
 	SlowTests.Total(7) is 7
 	counted % TestCodegen.SlowStep + Slow(counted)
 Marker(path Text) Text
-	SlowTests.Marker("Examples/Sum.strict").EndsWith("Examples/obj/Sum.slowpassed")
+	SlowTests.Marker("Examples/Sum.strict").EndsWith(
+		"Examples/obj/Sum" + BinaryLinks.Extension.Replace(".strictbinary", ".slowpassed")
+	)
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".slowpassed")
 Unit(path Text) Text slow
 	SlowTests.Unit("Missing.strict") is "0 "

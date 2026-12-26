@@ -9,7 +9,7 @@ constant bytecodeExtension = ".bytecode"
 constant linksText = "links"
 constant strictbinaryExtension = ".strictbinary"
 Path Text
-	Probe.Path is "./Bytecode/obj/Probe.strictbinary"
+	Probe.Path is "./Bytecode/obj/Probe" + BinaryLinks.Extension
 	intermediate = BuildOutput.Intermediate(source)
 	intermediate.Substring(0, intermediate.Length - 7) + BinaryLinks.Extension
 Save(bytes Bytes)
@@ -101,8 +101,8 @@ Current(entries List(ZipEntry)) List(TypeEntry)
 			return List(TypeEntry)
 	types
 Relative(target Text) Text
-	Probe.Relative("./Examples/obj/A.strictbinary") is "../../Examples/obj/A.strictbinary"
-	Probe.Relative("./Bytecode/obj/A.strictbinary") is "A.strictbinary"
+	Probe.Relative("./Examples/obj/A" + BinaryLinks.Extension) is "../../Examples/obj/A" + BinaryLinks.Extension
+	Probe.Relative("./Bytecode/obj/A" + BinaryLinks.Extension) is "A" + BinaryLinks.Extension
 	here = value.Path.Substring(0, value.Path.LastIndexOf("/")).Split("/")
 	there = target.Split("/")
 	mutable shared = 0

@@ -144,7 +144,7 @@ Lists(paths Texts, heads = List(List(ZipEntry))) List(Texts) slow
 		cache = BinaryFile(FileCompiler.Normalize(value))
 		LinkedHomes(cache).Sources(read(index)) + cache.source
 Rerun(path Text) Text
-	NamedFiles.Rerun("./A/B.strict") is "./A/obj/B.rerun"
+	NamedFiles.Rerun("./A/B.strict") is "./A/obj/B" + BinaryLinks.Extension.Replace(".strictbinary", ".rerun")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".rerun")
 IsRerun(path Text) Boolean
 	IsRerunWritten and IsRerun(Rerunning.source)

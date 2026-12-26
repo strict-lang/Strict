@@ -237,7 +237,10 @@ Edit(path Text, content Text) slow
 	else if content.StartsWith(sameTime)
 		KeepTime(path, content.Substring(sameTime.Length))
 	else
-		File(path).Write(content)
+		for path.EndsWith("/obj/Main.strictbinary") then Directory.Files(
+			Path(path).PathOnly.text, "Main*.strictbinary"
+		) else List(Text) + path
+			File(value).Write(content)
 KeepTime(path Text, content Text) slow
 	item = "-NoProfile -Command \"(Get-Item '" + path + "').LastWriteTimeUtc"
 	ticks = Process.RunTool(powershell, item + ".Ticks\"").Output.Trim

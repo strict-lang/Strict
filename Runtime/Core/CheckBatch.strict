@@ -2,7 +2,8 @@ constant Root = "obj/TestBatch"
 constant slowFile = Root + "/SlowBatch.strict"
 constant failFile = Root + "/FailBatch.strict"
 constant mixedFile = Root + "/MixedBatch.strict"
-constant binaryPath = Root + "/obj/MixedBatch.strictbinary"
+constant binaryFolder = Root + "/obj"
+constant binaryGlob = "MixedBatch*.strictbinary"
 constant churnCount = 6
 constant stoppedWithin = 1000
 constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=checkbatch&& ", "env -u STRICT_SERVER STRICT_SLOT=checkbatch ")
@@ -141,7 +142,7 @@ CheckMixedBatch slow
 	VerifyMixed(CheckTests.RunTests(TestCommand(mixedFile).UnitNative, CheckTests.Alone), "MixedNative")
 VerifyMixed(result ProcessResult, tag Text) slow
 	combined = result.Output + result.error
-	if result.exitCode is 0 or File(binaryPath).Exists
+	if result.exitCode is 0 or Directory.Files(binaryFolder, binaryGlob).Length > 0
 		return Error(tag + "ShouldFailUncached: exit=" + result.exitCode + "\n" + combined)
 	for expectedErrors
 		if combined.Split(value).Length is not 2

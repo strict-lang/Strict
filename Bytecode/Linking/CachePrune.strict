@@ -19,7 +19,7 @@ constant startFile = Swept + "/PruneStart.strict"
 constant isLinked = Directory.Create(Swept + objFolder) is not Error and File(linkedFile).Write("constant Limit = 1") is not Error and File(startFile).Write("Run Number\n\tPruneLinked.Limit") is not Error
 constant packagedFile = Swept + "/PrunePackaged.strict"
 constant isPackaged = Directory.Create(Swept) is not Error and File(packagedFile).Write("Run Math/Size\n\tMath/Size(1, 2)") is not Error
-constant stored = Swept + "/obj/PruneLinked.strictbinary"
+constant stored = BinaryFile(linkedFile).Path
 constant Doubted = "STRICT_DOUBTED"
 constant server = "STRICT_SERVER"
 constant Refused = "Could not replace "
@@ -29,6 +29,12 @@ constant lineMark = ":line "
 constant versionOnly = List(Text) + "version"
 constant foreign = Swept + "/obj/Replies.links"
 constant Marked = Swept + "/obj/Caches.pruned"
+constant keptVersions = 2
+constant legacyTag = "legacy"
+constant zeroCode = 48
+constant nineCode = 57
+constant versioned = ("strictbinary", "used", "failed", "rerun", "slowpassed", "mutations")
+constant scriptPrefix = "ScriptBase_"
 Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + objFolder) is not Error
 	File(Old).Write("x") is not Error
@@ -38,6 +44,62 @@ Sweep(now Number) slow
 	for pattern, path in Patterns, Directory.Files(root + objFolder, pattern)
 		if now - File(path).Modified > maximumAge
 			File(path).Delete
+	for ((List(Text) + root) + ResolveCheck.Tree(root)).Unique
+		SweepVersions(value, now)
+VersionTag(name Text) Text
+	CachePrune.VersionTag("Main.123.strictbinary") is "123"
+	CachePrune.VersionTag("Main.123.strictbinary.gate") is "123"
+	CachePrune.VersionTag("Main.123.used") is "123"
+	CachePrune.VersionTag("Main.strictbinary") is legacyTag
+	CachePrune.VersionTag("Tests.test-0.strictbinary") is ""
+	CachePrune.VersionTag("ScriptBase_1_1.strictbinary") is ""
+	parts = name.Split(".")
+	if parts.Length is 2 and parts(1) is versioned.First and name.StartsWith(scriptPrefix) is false
+		return legacyTag
+	isGate = parts.Length is 4 and parts(2) is versioned.First and parts(3) is "gate"
+	if isGate is false and (parts.Length is not 3 or parts(2) is not in versioned)
+		return ""
+	tag = parts(1)
+	isDigit = tag.Length > 0 and tag.First.number >= zeroCode and tag.First.number <= nineCode
+	isDigit and tag to Number >= 0 then tag else ""
+Latest(files Texts, now Number, current Text) Dictionary(Text, Number) slow
+	mutable latest = Dictionary(Text, Number)
+	for files
+		tag = VersionTag(Path(value).FileName.text)
+		mtime = tag is "" or tag is current or tag is legacyTag then 0 else File(value).Modified
+		if mtime > 0 and now - mtime <= maximumAge and (tag is not in latest or mtime > latest(tag))
+			latest(tag) = mtime
+	latest
+KeptTags(latest Dictionary(Text, Number)) Dictionary(Text, Boolean)
+	CachePrune.KeptTags(Dictionary(("1", 10), ("2", 20), ("3", 30))).Length is keptVersions
+	mutable kept = Dictionary(Text, Boolean)
+	for keptVersions
+		mutable best = ""
+		for latest
+			if value.Key is not in kept and (best is "" or value.Value > latest(best))
+				best = value.Key
+		if best is not ""
+			kept(best) = true
+	kept
+SweepVersions(folder Text, now Number) slow
+	Directory.Create(Swept + objFolder) is not Error
+	File(Swept + "/obj/OldVer.111.strictbinary").Write("x") is not Error and Process.Wait(0.02) is not Error
+	File(Swept + "/obj/OldVer.222.strictbinary").Write("x") is not Error and Process.Wait(0.02) is not Error
+	File(Swept + "/obj/OldVer.333.strictbinary").Write("x") is not Error
+	CachePrune(Swept).SweepVersions(Swept, Time.Now) is not Error
+	File(Swept + "/obj/OldVer.111.strictbinary").Exists is false and File(Swept + "/obj/OldVer.222.strictbinary").Exists
+	File(Swept + "/obj/OldVer.333.strictbinary").Exists
+	current = BinarySources.CompilerStamp to Text
+	files = Directory.Files(folder + objFolder)
+	kept = KeptTags(Latest(files, now, current))
+	for files
+		tag = VersionTag(Path(value).FileName.text)
+		isExpired = now - File(value).Modified > maximumAge
+		isOld = tag is legacyTag then isExpired else (
+			tag is not "" and tag is not current and (tag is not in kept or isExpired)
+		)
+		if isOld
+			File(value).Delete
 Forget(paths Texts) slow
 	isLinked and File(Swept + "/obj/Shared_1.links").Write("x") is not Error and File(foreign).Write("x") is not Error
 	File(Swept + "/obj/Source.scans").Write("x") is not Error and File(stored).Write("x") is not Error

@@ -6,7 +6,7 @@ constant Needed = TypeEntry(Homed, Name = "Strict/Bytecode/Homed")
 constant Empty = BinarySources(List(Text)).Header
 constant Written = Home.Save(Home.Pack(Empty, List(TypeEntry) + Homed, List(Text))) is not Error
 constant Linking = "../../Bytecode/obj/Homed\tStrict/Bytecode/Homed\tRun"
-constant Extension = ".strictbinary" + BuildOutput.GateSuffix
+constant Extension = "." + BinarySources.CompilerStamp + ".strictbinary" + BuildOutput.GateSuffix
 constant Separator = ";"
 constant Texted = MethodEntry(MethodEntry.HelloRun, Name = "Texted", declaredType = "Strict/Text")
 constant Converter = TypeEntry("A", List(MemberEntry), (MethodEntry(Texted, Name = "to"), Texted))
@@ -135,10 +135,10 @@ Own(entries List(ZipEntry)) TypeEntry
 	BinaryLinks(BinaryFile.Probe).Own(Home.Unpack(Home.Pack(Empty, List(TypeEntry), "a"))) is Unknown
 	entries.Length > 1 and entries(1).Name.EndsWith(".bytecode") then EntryDecoder.Of(entries(1).content).Type else Unknown
 Relative(target Text) Text
-	User.Relative("./Bytecode/obj/Homed.strictbinary") is "../../Bytecode/obj/Homed"
-	User.Relative("./Examples/obj/Other.strictbinary") is "Other"
-	User.Relative("C:/a/obj/Other.strictbinary") is "C:/a/obj/Other"
-	User.Relative("/a/obj/Other.strictbinary") is "/a/obj/Other"
+	User.Relative("./Bytecode/obj/Homed" + Extension) is "../../Bytecode/obj/Homed"
+	User.Relative("./Examples/obj/Other" + Extension) is "Other"
+	User.Relative("C:/a/obj/Other" + Extension) is "C:/a/obj/Other"
+	User.Relative("/a/obj/Other" + Extension) is "/a/obj/Other"
 	place = TypeSource.Absolute(target) is target then target else file.Relative(target)
 	place.Substring(0, place.Length - Extension.Length)
 Resolve(stored List(TypeEntry), entry ZipEntry) List(TypeEntry)

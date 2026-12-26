@@ -17,7 +17,7 @@ Stamp Text
 	MutationCache("obj/output/Cached.strict", true).Stamp.StartsWith(wholeText)
 	(isWhole then wholeText else "unit ") + MutationMark(path).SourceHash + versions
 Location Text
-	Sample.Location.EndsWith("Cached.mutations")
+	Sample.Location.EndsWith("Cached" + BinaryLinks.Extension.Replace(".strictbinary", ".mutations"))
 	MutationMark(path).Location
 IsCurrent Boolean
 	Sample.Save(survived, MutationSources.Base) is not Error and Sample.IsCurrent

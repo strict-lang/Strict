@@ -1,7 +1,7 @@
 has path Text
 constant Sample = MutationMark("obj/output/Marked.strict")
 Location Text
-	Sample.Location.EndsWith("Marked.mutations")
+	Sample.Location.EndsWith("Marked" + BinaryLinks.Extension.Replace(".strictbinary", ".mutations"))
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
 SourceHash Text
 	MutationMark("obj/output/Missing.strict").SourceHash is "0"

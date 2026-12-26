@@ -68,7 +68,7 @@ CheckBudget(folder Text) slow
 	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	SlowWork.Pause(3)"))
 	overSource = folder + "/OverBudget.strict"
 	CheckFail(RunTests(TestCommand(overSource).Unit, Pooled), deadlineName, "OverBudgetVm")
-	if File(folder + "/obj/OverBudget.strictbinary").Exists
+	if Directory.Files(folder + "/obj", "OverBudget*.strictbinary").Length > 0
 		return Error("FailedUnitWasCached")
 	CheckPass(RunTests("build " + overSource, Pooled), goesOn, "OverBudgetBuild")
 	CheckFail(RunTests(TestCommand(overSource).UnitNative, Pooled), deadlineName, "OverBudgetNative")

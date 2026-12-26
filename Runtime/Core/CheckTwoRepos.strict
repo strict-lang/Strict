@@ -77,7 +77,10 @@ Snapshot(folder Text) Texts slow
 		files = files + Snapshot(value)
 	files
 Strays Texts slow
-	for ("App", "Core", "obj/App", "obj/Core", "obj/Main.strictbinary", "obj/Shared.strictbinary")
+	bins = Directory.Files(objFolder.Substring(1), "Main*.strictbinary") + Directory.Files(
+		objFolder.Substring(1), "Shared*.strictbinary"
+	)
+	for ("App", "Core", "obj/App", "obj/Core") + bins
 		if File(value).Exists or Directory.Exists(value)
 			value
 SeedRepo(repo Text, own Text, other Text, amount Number) slow
@@ -107,14 +110,15 @@ ServerPort Text slow
 	files = Directory.Files(binDir + objFolder, "strict.server*")
 	files.Length is 0 then "" else File(files.First).ReadText.Trim
 SealForOldStamp slow
+	objPath = Directory.Files(Path("./" + SwapTarget).PathOnly.text + objFolder, "*.strictbinary").First
 	home = BinaryFile("./" + SwapTarget)
-	entries = home.Unpack(WholeFile(home.Path).SealedBytes)
+	entries = home.Unpack(WholeFile(objPath).SealedBytes)
 	names = EntryDecoder.Of(entries.First.content).names
 	File(SwapTarget).Write(badSwap)
 	stamped = BinarySources(home.Root(names)).Stamped
 	ownDigest = Digest128.Words(BinarySources.Digest(home.source))
 	header = EntryNames(names).Integers + TypeEntry.FormatVersion + oldStamp + stamped.stamps + ownDigest
-	home.Save(home.Pack(header, home.Types(entries), List(Text)))
+	WholeFile(objPath).Seal(home.Pack(header, home.Types(entries), List(Text)))
 VerifyReplaced(portBefore Text, strictRoot Text) slow
 	CheckTests.CheckFail(RunSwapped("test " + SwapTarget + strictRoot + " unit"), "1 tests failed", "AfterReplaceVm")
 	portAfter = ServerPort
