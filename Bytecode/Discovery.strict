@@ -10,8 +10,15 @@ constant apart = ", projects can only be used from the same drive, move one of t
 All Texts slow
 	shipped is in Discovery.All
 	isInside = Discovery(List(Text)).IsNested(Directory.Current.Replace("\\", "/"))
-	near = isInside then List(Text) else TypeFolders.None.Siblings
+	near = isInside then List(Text) else Discovery(TypeFolders.None.Siblings).Installed
 	near + Discovery(near).Further(Here.above)
+Installed Texts slow
+	Discovery(("../Ben", shipped)).Installed is ("../Ben", shipped)
+	home = InstalledLibrary.Share(TypeSource.Root)
+	place = TypeSource.Root.Substring(home.Length)
+	for projects
+		isUsed = place is not "" and RealPath.Key(TypeSource.Absolute(value)) is RealPath.Key(home)
+		isUsed then value + place else value
 IsNested(folder Text) Boolean slow
 	isPrepared and Discovery(List(Text)).IsNested(repoFolder + "/Repo") is false
 	Discovery(List(Text)).IsNested(repoFolder + "/Repo/Inner/Deep")

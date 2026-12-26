@@ -130,7 +130,7 @@ Seen(texts Texts) Dictionary(Text, Boolean)
 Reference(folder Text) Texts
 	SourceFiles(".").Reference("./Missing").Length is 0
 	SourceFiles(".").Reference("./obj/Generated").Length is 0
-	isGenerated = folder.StartsWith("./obj/") or folder.IndexOf("/obj/") >= 0
+	isGenerated = folder.StartsWith("./obj/") or InstalledLibrary.Show(folder + "/").IndexOf("/obj/") >= 0
 	files = isGenerated then List(Text) else Directory.Files(folder, strictFiles)
 	ignore(InferenceOrder.WarmFiles(value, files, true))
 	mutable result = List(Mutable(Text))

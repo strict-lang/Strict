@@ -6,6 +6,10 @@ constant strictFolder = "/Strict"
 constant marked = "/Math/Marked.strict"
 constant which = "run App/Which.strict"
 constant openText = "open"
+constant lone = "Early"
+constant repository = "/.git"
+constant early = "has number\nOnly Text\n\tEarly(1).Only is \"early\"\n\t\"early\""
+constant telling = "has marked\nTwice Text\n\tTold(Marked(1)).Twice.Length > 0\n\tmarked.Only + marked.Only"
 constant copyText = "copy"
 constant asking = "has logger\nRun\n\tlogger.Log(Marked(1).Only)"
 constant failing = "has logger\nRun\n\tlogger.Log(\"\" + Marked(1).Count(2))"
@@ -35,11 +39,24 @@ Prepare(strict CleanFolder) Text slow
 	InstalledLibrary(strict.Executable).Note(kept)
 	File(copy.Root + TestedState.CommitFile).Write(TestedState.Head(copy.Root))
 	CodegenStamp(copy.Root).Promote(strict.Executable)
-	Directory.Create(strict.folder + "/Own/.git")
-	Directory.Create(strict.folder + "/Own/App")
-	File(strict.folder + "/Own/App/Which.strict").Write(asking)
-	File(strict.folder + "/Own/App/Failing.strict").Write(failing)
+	Beside(strict)
 	made
+Beside(strict CleanFolder) slow
+	own = strict.folder + "/Own"
+	Directory.Create(own + repository)
+	Directory.Create(own + "/App")
+	Directory.Create(own + "/Late")
+	File(own + "/App/Which.strict").Write(asking)
+	File(own + "/App/Failing.strict").Write(failing)
+	File(own + "/App/Told.strict").Write(telling)
+	File(own + "/Late/UsesEarly.strict").Write(asking.Replace("Marked", lone))
+	File(strict.Root + "/Math/Early.strict").Write(early)
+	Other(strict.folder + "/Other")
+Other(folder Text) slow
+	Directory.Create(folder + repository)
+	Directory.Create(folder + "/Math")
+	File(folder + "/Any.strict").Write("has generic")
+	Mark(folder, "other")
 Mark(root Text, name Text) slow
 	quoted = "\"" + name + "\"\n"
 	File(root + marked).Write("has number\nOnly Text\n\tMarked(1).Only is " + quoted + "\t" + quoted + counting)
@@ -50,7 +67,10 @@ Compare(strict CleanFolder) Text slow
 	Switch("0", openText)
 	switched = CheckPaths.Expect(strict.Executable, which, 0, openText)
 	Switch("0", "")
-	used + named + switched + Protect(strict) + Inside(strict) + Stale(strict)
+	used + named + switched + Folders(strict) + Protect(strict) + Inside(strict) + Stale(strict)
+Folders(strict CleanFolder) Text slow
+	unknown = CheckPaths.Expect(strict.Executable, "run Late/UsesEarly.strict", 1, lone)
+	unknown + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
 Protect(strict CleanFolder) Text slow
 	command = "build App/Which.strict " + Platform.NameOf(Platform.Current).Lower
 	allowed = CheckPaths.Expect(strict.Executable, command, 0, "Total: ")

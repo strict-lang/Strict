@@ -29,7 +29,7 @@ InPlace(clones Texts, type Text) Text slow
 	""
 Development Text
 	TypeSource.Absolute(TypeSource.Root).StartsWith(Repositories.Development + "/")
-	Path(Path(TypeSource.Absolute(TypeSource.Root)).PathOnly.text).PathOnly.text
+	Path(Path(TypeSource.Absolute(InstalledLibrary.Share(TypeSource.Root))).PathOnly.text).PathOnly.text
 IsHere(folder Text) Boolean
 	Repositories.IsHere(Directory.Current)
 	Repositories.IsHere("C:/Missing") is false
@@ -43,7 +43,7 @@ Clones Texts
 		clone = RealPath.Spell(Development + "/" + value)
 		if Directory.Exists(clone) and clone is not in clones
 			clones.Add(clone)
-	clones
+	Discovery(clones).Installed
 Own(owner Text) Texts
 	Repositories.Own("missing-owner").Length is 0
 	for Directory.Directories(Development + "/" + owner)
