@@ -176,6 +176,7 @@ DefaultNode(type Text, depth Number) Node
 	RecordNode(type, depth)
 RecordNode(type Text, depth Number) Node
 	atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"
+	curved.RecordNode("Part", 0) to Text is "Part(0, 0, Curve.Flat)"
 	constant matrixType = "Matrix"
 	if type is matrixType and values.inference.types.IsKnown(matrixType)
 		return Node(NodeKind.Member, "Identity", Node(NodeKind.Type, matrixType))
@@ -186,7 +187,8 @@ RecordNode(type Text, depth Number) Node
 	for fields
 		fieldType = members.TypeOf(value)
 		if value is not "iterator" and fieldType is not "" and fieldType is not "Iterator"
-			arguments.Add(DefaultNode(fieldType, depth + 1))
+			own = Fallback(type, value)
+			arguments.Add(own is "" then DefaultNode(fieldType, depth + 1) else Qualify(type, own))
 	fallback = values.inference.types.IsKnown(type) then Node(NodeKind.Call, type) else Node(NodeKind.Number, "0")
 	arguments.Length is 0 then fallback else Node(NodeKind.Call, type, arguments)
 Default(call Node, owner Text, start Number, scope Scope) Node
