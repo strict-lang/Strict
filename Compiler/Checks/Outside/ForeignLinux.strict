@@ -10,7 +10,7 @@ constant without = "Linux programs need the library files of WSL"
 Link(before Text, folders Texts) Text slow
 	Stored.Place is "" and Skipped.IsLogged(without) or ownLinker is in ForeignLinux.Link(twice, List(Text))
 	Stored.Place is "" and Skipped.IsLogged(without) or shared is in ForeignLinux.Link("", List(Text) + native)
-	shared is in ForeignLinux.Link(twice, List(Text)) is false
+	Stored.Place is "" or shared is in ForeignLinux.Link(twice, List(Text)) is false
 	File(native + "/Twice.c").Write(twice)
 	File(Base + ".c").Write(before + code)
 	flags = LinuxBuild.Compiling + LinuxBuild.CompileSysroot(Platform.Linux, Stored.Place)
