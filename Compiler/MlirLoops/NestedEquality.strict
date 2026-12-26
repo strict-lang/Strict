@@ -2,12 +2,14 @@ has equality Equality
 constant shapes = NestedEquality(Equality(Equality.Same, 2))
 constant Marker = "func.constant @" + Equality.Nested
 constant hash = "hash_"
+constant texts = "text_"
 constant nodeTag = "|n|"
 constant same = "    return %same : f64"
 constant start = "  func.func private @"
 constant sizeHash = ("    %length = func.call @strict_list_length(%a) : (f64) -> f64", "    %hash = func.call @strict_hash_number(%length) : (f64) -> i64")
 constant listHash = "    %hash = func.call @strict_list_hash(%a, %element) : (f64, (f64) -> i64) -> i64"
 constant hashed = ("    return %hash : i64", "  }")
+constant mapper = "%element"
 constant used = "    %t2q = func.constant @strict_nested_List$oList$oShape$c$c : (f64, f64) -> f64"
 Functions(emitted Texts, known = Texts) Texts
 	shapes.Functions(List(Text) + "    return %a : f64").Length is 0
@@ -89,7 +91,7 @@ Hash(name Text, kind Text) Text
 	if Layout(function).Pair(kind).Length > 0
 		return Text.Combine(List(Text) + header + sizeHash + hashed, "\n")
 	element = NativeCalls(function, 0).Hash(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
-	elementConstant = MemoryEmission(function, 0).Constant("%element", element, "(f64) -> i64")
+	elementConstant = MemoryEmission(function, 0).Constant(mapper, element, "(f64) -> i64")
 	Text.Combine((header, elementConstant, listHash) + hashed, "\n")
 Body(name Text) Text
 	shapes.Body("hash_List$oShape$c") is shapes.Hash("hash_List$oShape$c", "List(Shape)")
@@ -97,10 +99,20 @@ Body(name Text) Text
 	kind = Decode(name)
 	if name.StartsWith(hash)
 		return Hash(name, Decode(name.Substring(hash.Length)))
+	if name.StartsWith(texts)
+		return Show(name, Decode(name.Substring(texts.Length)))
 	header = start + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
 	if equality.IsChoice(kind)
 		return Choice(header, kind, false)
 	Text.Combine(List(Text) + header + equality.Call(kind, "%same", "%a", "%b") + same + hashed.Last, "\n")
+Show(name Text, kind Text) Text
+	shapes.Show("text_List$oList$oBoolean$c$c", "List(List(Boolean))").IndexOf("@strict_list_text_boolean : (f64)") > 0
+	function = equality.function
+	header = start + Equality.Nested + name + "(%a: f64) -> f64 {"
+	converter = AutoMethods(function).Converter(KindFacts(function).ElementKind(kind))
+	element = MemoryEmission(function, 0).Constant(mapper, converter, "(f64) -> f64")
+	constant mapped = "    %same = func.call @strict_list_text_mapped(%a, %element) : (f64, (f64) -> f64) -> f64"
+	Text.Combine((header, element, mapped, same) + hashed.Last, "\n")
 Choice(header Text, kind Text, isHash Boolean) Text
 	shapes.Body("Number$eText").IndexOf("cf.cond_br %both, ^texts, ^some") > 0
 	shapes.Body("hash_Number$eText").IndexOf("%hash = func.call @strict_hash_text(%a)") > 0

@@ -1,0 +1,19 @@
+has Tint Color
+has Flags List(Booleans)
+constant red = Color(1, 0, 0, 1)
+constant colors = ((red, Color(0, 0, 0, 1)), (Color(1, 1, 0, 1), Color(1, 0, 1, 1)))
+Shown Text
+	NestedTexts(red, ((true, false), (true, true))).Shown is "((1, 0, 0, 1), ((true, false), (true, true)))"
+	value to Text
+Numbers(cubes List(List(Numbers))) Text
+	NestedTexts.Numbers((((1, 2), (3, 4)), ((5, 6), (7, 8)))) is "(((1, 2), (3, 4)), ((5, 6), (7, 8)))"
+	cubes to Text
+Words(words List(Characters)) Text
+	NestedTexts.Words((("a", "b", "c"), ("y", "z"))) is "((a, b, c), (y, z))"
+	words to Text
+Colors(rows List(Colors)) Text
+	NestedTexts.Colors(colors) is "(((1, 0, 0, 1), (0, 0, 0, 1)), ((1, 1, 0, 1), (1, 0, 1, 1)))"
+	rows to Text
+Mixed Text
+	NestedTexts.Mixed is "((1, a), (2, b))"
+	((1, "a"), (2, "b")) to Text

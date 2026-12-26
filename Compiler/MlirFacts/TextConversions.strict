@@ -35,13 +35,16 @@ Helper(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Helper(TypeName.Error) is "strict_error_report"
 	TextConversions(TextOps.Joined, 0).Helper("List(Text)") is "strict_list_text_text"
 	TextConversions(TextOps.Joined, 0).Helper("Shape") is ""
+	TextConversions(KernelSamples.Lanes, 0).Helper("List(Rgb)") is ""
 	if kind is in ("Number", "Character", "Boolean")
 		return strict + kind.Lower + text
 	if kind is TypeName.Error
 		return "strict_error_report"
 	if kind is in (pair, "Flat") or kind.StartsWith(lanes)
 		return kind is pair then "strict_two_text" else strict + kind.Lower + text
-	suffix = kind.StartsWith("List(") then KindFacts(function).ElementSuffix(kind) else ""
+	facts = KindFacts(function)
+	isPlain = kind.StartsWith("List(") and KindShapes(function).IsPacked(facts.ElementKind(kind)) is false
+	suffix = isPlain then facts.ElementSuffix(kind) else ""
 	suffix is "" then "" else "strict_list_text_" + suffix
 Conversions List(EmitFunction)
 	TextConversions(TextOps.Joined, 2).Conversions.Length is 0

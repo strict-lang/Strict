@@ -8,6 +8,12 @@ constant native = " native"
 constant strictExtension = ".strict"
 constant mainName = "ChainMain"
 constant planted = "./obj/Shared_1.links"
+constant programExtension = Process.OperatingSystem is "Windows" then ".exe" else ""
+constant painting = "Painting"
+constant hasLogger = "has logger"
+constant runLine = "Run slow"
+constant buildCommand = "build "
+constant notBuilt = " does not build: "
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -26,7 +32,8 @@ Check(first Number, count Number) Text slow
 	Directory.Create(folder)
 	Directory.Change(folder)
 	problem = Find(first, count)
-	kept = problem is "" then Refresh(StaleChain.Of(first), "") + Refresh(StaleChain.Of(first), native) + Swap else problem
+	chain = StaleChain.Of(first)
+	kept = problem is "" then Refresh(chain, "") + Refresh(chain, native) + Swap + Retype else problem
 	Process.ChangeVariable(server, served)
 	Directory.Change(home)
 	if kept is ""
@@ -51,16 +58,15 @@ Follow(chain StaleChain, step Number) Text slow
 	changed = Test(chain.CountChanged(next), step % 2 is 0 then "" else native)
 	tested + changed is "" then Follow(next, step + 1) else " step " + step + ":" + tested + changed
 WriteMain(chain StaleChain) slow
-	mutable lines = ("has logger", "Run slow")
+	mutable lines = (hasLogger, runLine)
 	for StaleChain.Count
 		lines = lines + ("\tlogger.Log(" + chain.Name((index * 2 + chain.seed) % StaleChain.Count) + ".Checked)")
 	File(mainName + strictExtension).Write(lines)
 Build(chain StaleChain, option Text) Text slow
-	result = Process.RunTool(tool, "build " + mainName + strictExtension + option, toolSeconds)
+	result = Process.RunTool(tool, buildCommand + mainName + strictExtension + option, toolSeconds)
 	if result.exitCode is not 0
-		return " does not build: " + result.Output + result.error
-	program = "./" + mainName + (Process.OperatingSystem is "Windows" then ".exe" else "")
-	printed = Text.Combine(Process.RunTool(program, "", toolSeconds).Output.Lines, ", ")
+		return notBuilt + result.Output + result.error
+	printed = Text.Combine(Process.RunTool("./" + mainName + programExtension, "", toolSeconds).Output.Lines, ", ")
 	Compare("build" + option + " prints", printed, chain.Printed)
 Test(failing Number, option Text) Text slow
 	command = "test ." + option
@@ -87,6 +93,19 @@ Load(answer Text, code Number) Text slow
 	File("Asking/native/Answer.c").Write(("#include \"strict.h\"", exported))
 	result = Process.RunTool(tool, "test Asking/Asked.strict unit", toolSeconds)
 	Compare("test with C code returning " + answer, result.exitCode to Text, code to Text)
+Retype Text slow
+	constant shown = "\tlogger.Log(((tone, tone), (tone, tone)) to Text)"
+	File(painting + strictExtension).Write((hasLogger, runLine, "\ttone = Tone", shown))
+	constant members = ("has red Byte", "has green Byte")
+	Paint(members, "(0, 0)") + Paint(members + "has blue Byte", "(0, 0, 0)")
+Paint(members Texts, tone Text) Text slow
+	File("Tone.strict").Write(members)
+	result = Process.RunTool(tool, buildCommand + painting + strictExtension, toolSeconds)
+	if result.exitCode is not 0
+		return " " + painting + notBuilt + result.Output + result.error
+	printed = Process.RunTool("./" + painting + programExtension, "", toolSeconds).Output.Trim
+	row = "(" + tone + ", " + tone + ")"
+	Compare("nested text", printed, "(" + row + ", " + row + ")")
 Refresh(chain StaleChain, option Text) Text slow
 	Process.ChangeVariable(server, "")
 	WriteMain(chain)

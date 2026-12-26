@@ -114,7 +114,7 @@ Nest(emitted Texts, helpers Texts, first EmitFunction) Texts
 		checker.Missing(emitted, keys, memory)
 	)
 NestExpand(checker NestedEquality, allNames Texts, added Dictionary(Text, Text)) Texts
-	namesKey = outer.Text.Combine(allNames, ",")
+	namesKey = outer.Text.Combine(allNames, ",") + helpersJoin + memory.Call(helpersKey)
 	if memory.Call(nestedKey) is namesKey and memory.HasCall(nestedVal)
 		memory = memory.RememberAll(added)
 		return memory.Call(nestedVal) is "" then List(Text) else memory.Call(nestedVal).Split(helpersJoin)

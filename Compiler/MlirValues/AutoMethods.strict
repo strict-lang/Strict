@@ -30,6 +30,9 @@ constant funcCall = " = func.call @"
 constant strictListText = "strict_list_text_"
 constant skip = "skip"
 constant strictAutomatic = "strict_automatic_"
+constant NestedText = Equality.Nested + "text_"
+constant mixedText = "strict_mixed_text"
+constant textEnd = "_text"
 constant closeBrace = "  }"
 constant valueF64F64 = "(%value: f64) -> f64 {"
 Functions Texts
@@ -144,6 +147,8 @@ Convert(target Text, kind Text, loaded Text) Texts
 	if Layout(function).Pair(kind).Length > 0
 		return Pairs(target, kind, loaded)
 	conversion = Conversion(kind)
+	if conversion.StartsWith(NestedText)
+		return MemoryEmission(function, 0).Converting(target, conversion, loaded)
 	call = MemoryEmission(function, 0).Call(target, conversion, List(Text) + loaded)
 	conversion is "" then List(Text) else List(Text) + call
 Pairs(target Text, kind Text, loaded Text) Texts
@@ -169,22 +174,28 @@ ElementConversion(kind Text) Text
 	Sample.ElementConversion("List(Boolean)") is "strict_list_text_boolean"
 	Sample.ElementConversion("List(Number or Text)") is "strict_list_text_mixed"
 	Sample.ElementConversion("List(Boolean or Text)") is skip
-	element = KindFacts(function).ElementKind(kind)
-	alternatives = element.Split(KindChecks.OrText)
-	if TypeName.Number is in alternatives and KindChecks(function, 0).IsMixed(alternatives)
-		return "strict_list_text_mixed"
-	inner = Conversion(Layout(function).Represent(element))
+	Sample.ElementConversion("List(List(Boolean))") is "strict_nested_text_List$oList$oBoolean$c$c"
+	inner = Conversion(KindFacts(function).ElementKind(kind))
 	if inner is in ("strict_list_text_text", "strict_list_text_number")
 		return inner.Replace(strictListText, "strict_list_text_lists_")
-	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text")
-		return inner.Replace("_text", "").Replace("strict_", strictListText)
-	inner.StartsWith(strictAutomatic) then inner.Replace(strictAutomatic, "strict_automatic_list_") else skip
+	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text", mixedText)
+		return inner.Replace(textEnd, "").Replace("strict_", strictListText)
+	if inner.StartsWith(strictAutomatic) and inner.StartsWith("strict_automatic_list_list_") is false
+		return inner.Replace(strictAutomatic, "strict_automatic_list_")
+	inner is skip then skip else NestedText + Equality(function, 0).Encode(kind)
 Conversion(kind Text) Text
 	Sample.Conversion("Text") is ""
 	Sample.Conversion("Number") is "strict_number_text"
 	Sample.Conversion("Shape") is "strict_automatic_Shape"
 	Sample.Conversion("Logger") is skip
 	Sample.Conversion("Float32") is "strict_number_text"
+	AutoMethods(KernelSamples.Lanes).Conversion("Rgb") is "strict_lanes3_text"
+	Sample.Conversion("Text or Number") is "strict_mixed_text"
+	alternatives = kind.Split(KindChecks.OrText)
+	if TypeName.Number is in alternatives and KindChecks(function, 0).IsMixed(alternatives)
+		return mixedText
+	if KindShapes(function).IsPacked(kind)
+		return "strict_lanes" + KindShapes(function).LaneNames(kind).Length + textEnd
 	represented = Layout(function).Represent(kind)
 	if represented is "Text"
 		return ""
