@@ -123,7 +123,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	ownB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	ownB.Call(typedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Plain.Call(typeText, CodeBlock.Empty).instructions.First.texts(1) is "from"
-	if node.Kind is NodeKind.Binary
+	if node.Kind is NodeKind.Binary or SelectorCodegen(value).IsUntested(node, block)
 		return Hold(node, block)
 	isBuilt = node.text is in ConstantCalls.Built and target.Header(node.text).tokens.Length is 0
 	if node.Kind is NodeKind.Call and (isBuilt or node.text is TypeName.Mutable)

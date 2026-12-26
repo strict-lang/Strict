@@ -35,6 +35,12 @@ constant Typing = Instantiation(KnownTypes(Couples.names, (Couples.members(0), K
 constant Renamed = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "left,right"), KnownTypes.NoMembers)))
 constant Nesting = Parser(Tokenizer("Couple(pair, 2)").Tokens).Parse
 constant Paired = Scope("pair", "Couple(Text, Text)")
+constant Summed = KnownTypes(
+	("Sum", "Text"),
+	(Scope("number", "Number"), KnownTypes.NoMembers),
+	KnownTypes.NoMemberPair,
+	(Scope(("from", "from types"), ("generic", "Generic")), KnownTypes.NoMembers)
+)
 constant generics = "Generics"
 constant collections = (TypeName.List, TypeName.Dictionary, "Iterator")
 constant unknown = "Unknown"
@@ -48,6 +54,9 @@ Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, Scope("Couple", "Text")) is ""
 	Pairing.Name(Copying, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Nesting, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Couple(Text, Text), Number)"
+	constant rowSum = Parser(Tokenizer("Sum((1, \"a\"))").Tokens).Parse
+	constant summing = TypeInference(Summed, KnownTypes.NoMemberPair)
+	Instantiation(Summed).Name(rowSum, summing, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Sum(List(Number or Text))"
 	isChanged = node.children.Length > 1 then node.children(1).Kind is NodeKind.Reassignment else false
 	if types.BaseName(isChanged then inference.TypeOf(node.children(0), scope, current) else "") is node.text
 		return Name(Copy(node, types.MembersOf(node.text).names), inference, scope, current)
@@ -56,7 +65,8 @@ Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	mutable arguments = List(Mutable(Text))
 	for declared
 		if IsGeneric(value) and index < node.children.Length
-			arguments.Add(inference.TypeOf(node.children(index), scope, current))
+			type = inference.TypeOf(node.children(index), scope, current)
+			arguments.Add(Composition(types).IsHolding(node.text) then type else Composition.Widen(type))
 	arguments.Length is 0 then "" else node.text + "(" + Text.Combine(arguments, ", ") + ")"
 ConstructorTypes(node Node) Texts
 	Pairing.Argument("Couple(Text, Number)", "missing") is unknown

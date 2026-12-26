@@ -12,6 +12,7 @@ constant selecting = Node(NodeKind.Binary, Keyword.Is, (Checked.children(0), Nod
 constant numbered = Parser(Tokenizer("Number then a").Tokens).Parse
 constant cased = " case"
 constant dropped = "dropped"
+constant cases = BodyParser("Run", "	if a is", "		Number then a", "		else a.Length").Block(1, 1).children(0).children.Last
 constant plain = ErrorNarrowing(MethodBodies.NoInference)
 constant choosing = Parser(Tokenizer("a is Number then a else a").Tokens).Parse
 constant joining = Parser(Tokenizer("a is Number and a is Error").Tokens).Parse
@@ -72,6 +73,9 @@ Enter(body Node, at Number, scope Scope, methods Scope) Scope
 	plain.Enter(leaving, 2, mixedA, mixedA).TypeOf("a") is "Number"
 	plain.Enter(leaving, 1, mixedA, mixedA).TypeOf("a") is "Number"
 	plain.Enter(leaving, 0, mixedA, mixedA) is mixedA
+	plain.Enter(cases, 1, mixedA.With(cased, "a"), mixedA).TypeOf("a") is "Text"
+	if at > 0 and body.children(at).Kind is NodeKind.ElseValue
+		return Exclude(body, at, scope, methods)
 	if at is 0 or body.children(at).Kind is not in (NodeKind.Else, NodeKind.ElseIf)
 		return scope
 	Narrow(body.children(at - 1).children(0), Enter(body, at - 1, scope, methods), methods, false)
@@ -98,6 +102,15 @@ Alternative(type Text, written Text) Text
 		if value is written or elements.Length > 0 and fits.Unwrap(value) is elements
 			return value
 	""
+Exclude(body Node, at Number, scope Scope, methods Scope) Scope
+	plain.Exclude(cases, 1, mixedA, mixedA) is mixedA
+	subject = scope.TypeOf(cased)
+	if at is 0 or subject is ""
+		return scope
+	Narrow(Compare(subject, body.children(at - 1)), Exclude(body, at - 1, scope, methods), methods, false)
+Compare(subject Text, line Node) Node
+	plain.Compare("a", cases.children(0)) is IsNumber
+	Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, subject), line.children(0)))
 Entry(body Node, at Number, scope Scope, methods Scope) ScopedStatement
 	plain.Entry(leaving, 2, mixedA, mixedA).scope.TypeOf("a") is "Number"
 	plain.Entry(leaving, 1, mixedA, mixedA).statement.Kind is NodeKind.ElseIf
@@ -111,6 +124,4 @@ Case(line Node, scope Scope, methods Scope, isLast = true) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Case(Checked, chosen, mixedA) is chosen
 	kept = isLast then scope else scope.With(ScopeMarker.Dropped, dropped)
 	subject = line.text is Keyword.Then then scope.TypeOf(cased) else ""
-	if subject is ""
-		return kept
-	Narrow(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, subject), line.children(0))), kept, methods)
+	subject is "" then kept else Narrow(Compare(subject, line), kept, methods)

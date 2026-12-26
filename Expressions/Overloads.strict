@@ -222,7 +222,7 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 		return types.MemberType(instanceType, node.text)
 	parameters = types.ParameterNames(types.parameters(position).TypeOf(node.text + typesText))
 	specialized = Specialize(declared, parameters, arguments)
-	specialized is declared then types.MemberType(instanceType, node.text) else specialized
+	specialized is declared then types.MemberType(instanceType, node.text) else Composition.Widen(specialized)
 Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize(generics, generics, "Numbers") is "Numbers"
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, generics), (TypeName.Number, "Texts")) is "Text"

@@ -1,0 +1,26 @@
+Each(items Generic) Text
+	Each((1, "a")) is "1n at "
+	Each(("a", 1)) is "at 1n "
+	Each((1, "a", 2)) is "1n at 2n "
+	mutable all = ""
+	for items
+		all = all + (value to Text) + Kind(value) + " "
+	all
+Kind(item Generic) Text
+	Kind("a") is "t" and Kind(5) is "n"
+	item is Number then "n" else "t"
+Size(item Number or Text) Number
+	Size("abc") is 3 and Size(5) is 6
+	if item is
+		Number then item + 1
+		else item.Length
+Show(word Text, count Number) Text
+	GenericPairs.Show("ab", 5) is "abt 5n 5n abt "
+	Each((word, count)) + Each((count, word))
+Join(count Number) Number
+	GenericPairs.Join(5) is HashCode.Combine("a5", 1)
+	HashCode(("a" + count, 1)).number
+Hash(word Text, count Number) Numbers
+	GenericPairs.Hash("a", 1) is (3008, 128, 3970, 3008)
+	both = HashCode((word, count)).number
+	(HashCode.Combine(word, count), HashCode.Combine(count, word), HashCode.Combine(count, word, 2), both)

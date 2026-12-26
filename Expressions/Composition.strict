@@ -118,6 +118,10 @@ Widen(type Text) Text
 	Composition.Widen("List(Numbers, Texts)") is "List(Numbers, Texts)"
 	pair = MethodBodies.Pair(type)
 	pair.Length is 0 then type else ListFits.Opening + MixedList(MixedList(pair).Parts.Unique).Element + ")"
+IsHolding(type Text) Boolean
+	coupled.IsHolding("Couple") and coupled.IsHolding(TypeName.Text) is false
+	bucket.IsHolding("Bucket")
+	Text.Combine(types.MembersOf(type).types).IndexOf(TypeName.Generic) >= 0
 IsPart(argument Text, parameter Text) Boolean
 	Partial.IsPart("Numbers", "Held") and Partial.IsPart(TypeName.Number, "Held")
 	Partial.IsPart(TypeName.Boolean, "Kept")

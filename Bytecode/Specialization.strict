@@ -61,7 +61,10 @@ Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(
 		Parser(Tokenizer("Through(1, 2)").Tokens).Parse, List(Text) + "Generic", "Using", Wrapping
 	) is "Through(Numbers)"
-	arguments = Arguments(values.Elements.Group(node, values.ArgumentStart(node), parameters.Length), block)
+	Plain.Name(
+		Parser(Tokenizer("Through(1, \"a\")").Tokens).Parse, List(Text) + "Generic", "Using", Wrapping
+	) is "Through(List(Number or Text))"
+	arguments = Arguments(values.Elements.Group(node, values.ArgumentStart(node), parameters.Length), block, parameters)
 	mutable actuals = List(Text)
 	for parameters
 		trait = IsTrait(value)
@@ -70,7 +73,7 @@ Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 		if actual.StartsWith(value + "(") or (value is TypeName.Generic or trait) and actual is not in ("", "Generic", value)
 			actuals = actuals + actual
 	actuals.Length is 0 then node.text else node.text + "(" + Text.Combine(arguments) + ")"
-Arguments(node Node, block CodeBlock) Texts
+Arguments(node Node, block CodeBlock, parameters Texts) Texts
 	Plain.Start(("Through(wrapped Wrapped) Number", "	1", "Through(other Number) Number", "	2"), "Through(Number)") is 0
 	Plain.Specialize(Coding, 1, Halving).instructions.Length is 2
 	Plain.Complete(Coding, Unused, ("Strict/Boxes/Using." + Halving, "Strict/Boxes/Using." + Halving)).methods.Length is 1
@@ -80,8 +83,11 @@ Arguments(node Node, block CodeBlock) Texts
 	Plain.Name(Passing, ("Wrapped", "Wrapped"), "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Generic", "Using", CodeBlock.Empty.Declare("w", "Generic")) is "Through"
 	traited.Name(Passing, List(Text) + "Counter", "Using", CodeBlock.Empty.Declare("w", "Counter")) is "Through"
-	for Range(values.ArgumentStart(node), node.children.Length)
-		values.TypeOf(node.children(value), block)
+	first = values.ArgumentStart(node)
+	for Range(first, node.children.Length)
+		type = values.TypeOf(node.children(value), block)
+		isOpen = value - first < parameters.Length then parameters(value - first) is TypeName.Generic else false
+		isOpen then Composition.Widen(type) else type
 IsPlain(owner Text) Boolean
 	Plain.IsPlain("Using")
 	Plain.IsPlain("Strict/Wrapped(Halver)") is false

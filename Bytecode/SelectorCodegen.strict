@@ -7,17 +7,42 @@ constant cased = Plain.Case(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One
 constant aCase = Node(NodeKind.Binary, Keyword.Then, (Node(NodeKind.Identifier, "A"), One))
 constant Picked = BodyParser("Pick Number", "\tif 2 is", "\t\t1 then 10", "\t\t2 then 20").Block(1, 1).children(0)
 constant trueText = "true"
+constant openFrom = Scope(("from", "from types"), ("generic", TypeName.Generic))
+constant none = KnownTypes.NoMembers
+constant summing = SelectorCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				("Sum", "Box", "B"),
+				(Scope("number", TypeName.Number), Scope("generic", TypeName.Generic), none),
+				(none, none, none),
+				(openFrom, openFrom, none)
+			),
+			(none, none, none)
+		),
+		none,
+		CallTarget.Plain
+	)
+)
+constant summed = Node(NodeKind.Call, "Sum", ValueCodegen.NoNode)
+constant bySubject = BodyParser("Pick Text", "	if x is", "		B then \"b\"", "		else x.Upper").Block(1, 1).children(0)
 constant coded = Node(NodeKind.Member, "Code", ValueCodegen.NoNode)
 Select(node Node, block CodeBlock) CodeBlock
 	Plain.Select(Picked, CodeBlock.Empty).instructions.Length is 14
 	Plain.Case(Typed, aCase, CodeBlock.Empty.Declare("x", "B")).instructions.Length is 0
+	Plain.Select(bySubject, KindTests.Mixed).scope.TypeOf("x") is "B or Text"
+	Plain.Select(bySubject, KindTests.Mixed).instructions.Last.kind is InstructionType.Return
 	mutable result = block
 	mutable isDecided = false
 	for node.children.Last.children
 		if isDecided is false
-			result = Case(node.children(0), value, result.At(block.register))
-			isDecided = TypeCase(node.children(0), value, block) is trueText
-	result
+			isDecided = TypeCase(node.children(0), value, result) is trueText
+			chosen = Case(node.children(0), value, result.At(block.register))
+			result = KindTests(values).Narrow(Join(node.children(0), value), chosen, false)
+	KindTests(values).Widen(node.children(0), result, block)
+Join(selector Node, line Node) Node
+	Plain.Join(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One))) is IsOne
+	Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
 Case(selector Node, line Node, block CodeBlock) CodeBlock
 	Plain.Case(IsOne, Node(NodeKind.ElseValue, "", One), CodeBlock.Empty).instructions.Length is 2
 	(cased.instructions.Length, cased.instructions(5).line) is (7, 3)
@@ -25,7 +50,7 @@ Case(selector Node, line Node, block CodeBlock) CodeBlock
 	if typed is "false"
 		return block
 	isElse = line.Kind is NodeKind.ElseValue or typed is trueText
-	comparison = Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
+	comparison = Join(selector, line)
 	condition = isElse then block else OperatorCodegen(values).Condition(comparison, block)
 	narrowed = isElse then block else ErrorCodegen(values).Narrow(comparison, condition)
 	result = ConversionCodegen(values).Want(line.children.Last, block.scope.TypeOf(CodeBlock.ReturnMarker), narrowed)
@@ -38,15 +63,23 @@ TypeCase(selector Node, line Node, block CodeBlock) Text
 	Plain.TypeCase(Typed, aCase, CodeBlock.Empty.Declare("x", "B")) is "false"
 	Plain.TypeCase(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One)), CodeBlock.Empty) is ""
 	Plain.TypeCase(Typed, Node(NodeKind.ElseValue, "", aCase.children), CodeBlock.Empty.Declare("x", "B")) is ""
-	comparison = Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
-	line.Kind is NodeKind.ElseValue then "" else OperatorCodegen(values).Decide(comparison, block)
+	line.Kind is NodeKind.ElseValue then "" else OperatorCodegen(values).Decide(Join(selector, line), block)
 IsUntested(node Node, block CodeBlock) Boolean
 	Plain.IsUntested(coded, KindTests.Mixed) and Plain.IsUntested(coded, ValueCodegen.XNum) is false
 	Plain.IsUntested(coded, CodeBlock.Empty.Declare("x", "A or B or Text")) is false
-	if node.text is not "Code" or node.Kind is not NodeKind.Member
+	summing.IsUntested(summed, KindTests.Mixed) and Plain.IsUntested(summed, KindTests.Mixed) is false
+	if (node.text is "Code" and node.Kind is NodeKind.Member or IsOpen(node)) is false
 		return false
 	names = KindTests(values).Alternatives(values.TypeOf(node.children.First, block))
 	names.Length is 2 and KindTests(values).IsRuntime(Compare(node.children.First, names.First), block)
+IsOpen(node Node) Boolean
+	summing.IsOpen(summed) and Plain.IsOpen(summed) is false
+	summing.IsOpen(coded) is false and summing.IsOpen(Node(NodeKind.Call, "Box", ValueCodegen.NoNode)) is false
+	if node.Kind is not NodeKind.Call or node.children.Length is not 1
+		return false
+	types = values.inference.types
+	isTaking = types.ParameterScope(node.text).TypeOf("from types") is TypeName.Generic
+	isTaking and Composition(types).IsHolding(node.text) is false
 Compare(receiver Node, kind Text) Node
 	Plain.Compare(ValueCodegen.NoNode, "B") is Parser("x", "is", "B").Parse
 	Node(NodeKind.Binary, Keyword.Is, (receiver, Node(NodeKind.Identifier, kind)))
