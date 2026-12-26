@@ -96,9 +96,10 @@ ParamGuard(types KnownTypes, ownerShort Text, method Text) Text
 ParamKind(types KnownTypes, param Text) Text
 	LinkScan.ParamKind(KnownTypes.Sample, "Number") is "ok"
 	LinkScan.ParamKind(KnownTypes.Sample, TypeName.Generic) is "no"
+	LinkScan.ParamKind(KnownTypes.Sample, "List(Generic)") is "no"
 	LinkScan.ParamKind(Specialization.Traits, "Counter") is "no"
 	LinkScan.ParamKind(Specialization.Traits, "Tally") is guardedText
-	if param is TypeName.Generic or param is genericsText
+	if param.IndexOf(TypeName.Generic) >= 0
 		return "no"
 	if param.IndexOf("(") >= 0 or types.IsPlural(param)
 		return "ok"

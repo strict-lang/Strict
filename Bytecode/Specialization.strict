@@ -25,6 +25,9 @@ constant Traits = KnownTypes(
 constant traited = Specialization(ValueCodegen(TypeInference(Traits, (KnownTypes.NoMembers, KnownTypes.NoMembers)), Scope(List(Text), List(Text)), CallTarget(Traits, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Wrap = Parser(Tokenizer("Wrapped(w)").Tokens).Parse
 constant Doubled = KnownTypes("Using", KnownTypes.NoMembers, Scope(("Through", "Through"), ("Number", "Number")), Scope(("Through", "Through types", "Through", "Through types"), ("wrapped", "Wrapped", "other", "Number")))
+constant listed = "Generics"
+constant genericList = "List(Generic)"
+constant genericEnd = ") Generic"
 constant Overloaded = Specialization(ValueCodegen(TypeInference(Doubled, List(Scope) + KnownTypes.NoMembers), Scope(List(Text), List(Text)), CallTarget(Doubled, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Number)"
 constant Marked = DefaultInstance.TypedReceiver(DefaultInstance.Stepping)
@@ -68,9 +71,10 @@ Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	mutable actuals = List(Text)
 	for parameters
 		trait = IsTrait(value)
-		isTyped = IsGeneric(value) or IsPlain(owner) and value is TypeName.Generic
+		isTyped = IsGeneric(value) or IsPlain(owner) and IsOpen(value)
 		actual = isTyped and index < arguments.Length then arguments(index) else ""
-		if actual.StartsWith(value + "(") or (value is TypeName.Generic or trait) and actual is not in ("", "Generic", value)
+		isActual = IsOpen(actual) is false and actual is not in ("", value)
+		if actual.StartsWith(value + "(") or (IsOpen(value) or trait) and isActual
 			actuals = actuals + actual
 	actuals.Length is 0 then node.text else node.text + "(" + Text.Combine(arguments) + ")"
 Arguments(node Node, block CodeBlock, parameters Texts) Texts
@@ -88,6 +92,14 @@ Arguments(node Node, block CodeBlock, parameters Texts) Texts
 		type = values.TypeOf(node.children(value), block)
 		isOpen = value - first < parameters.Length then parameters(value - first) is TypeName.Generic else false
 		isOpen then Composition.Widen(type) else type
+IsOpen(type Text) Boolean
+	Plain.IsOpen(TypeName.Generic) and Plain.IsOpen(genericList) and Plain.IsOpen("Wrapped") is false
+	Plain.Name(Passing, List(Text) + listed, "Using", CodeBlock.Empty.Declare("w", "Texts")) is "Through(Texts)"
+	Plain.Name(Passing, List(Text) + genericList, "Using", CodeBlock.Empty.Declare("w", "Texts")) is "Through(Texts)"
+	Plain.Name(Passing, List(Text) + listed, "Using", CodeBlock.Empty.Declare("w", listed)) is "Through"
+	Plain.Header("First(items List(Generic)) Generic", "First(Texts)") is "First(items Texts) Text"
+	Plain.Header("First(items Generics) Generic", "First(Texts)") is "First(items Texts) Text"
+	type is in (TypeName.Generic, listed, genericList)
 IsPlain(owner Text) Boolean
 	Plain.IsPlain("Using")
 	Plain.IsPlain("Strict/Wrapped(Halver)") is false
@@ -136,7 +148,17 @@ Header(line Text, name Text) Text
 		rest = header.Substring(at + base.Length, header.Length - at - base.Length)
 		header = at < 0 or base is " " then header else header.Substring(0, at + 1) + value + rest
 		after = at < 0 or base is " " then after else at + value.Length
-	header
+	Return(line, name, header)
+Return(line Text, name Text, header Text) Text
+	Plain.Return("First(items List(Generic)) Generic", "First(Texts)", "First(items Texts) Generic").EndsWith(") Text")
+	Plain.Return("Give(item Generic) Generic", "Give(Text)", "Give(item Text) Generic").EndsWith(") Generic")
+	declared = HeaderTokens(Tokenizer(line).Tokens).ParameterTypes
+	if line.EndsWith(genericEnd) is false or listed is not in declared and genericList is not in declared
+		return header
+	element = Overloads(values.target.types).Specialize(
+		TypeName.Generic, declared, Instantiation(values.target.types).Arguments(name)
+	)
+	header.Substring(0, header.Length - TypeName.Generic.Length) + element
 WriteTypes(line Text) Text
 	Plain.WriteTypes("T(generic, wrapped) Number") is "T(generic Generic, wrapped Wrapped) Number"
 	Plain.WriteTypes("T(amount, generic Generic)") is "T(amount, generic Generic)"
@@ -156,7 +178,8 @@ Parameter(line Text, name Text, index Number) Text
 	parameters = HeaderTokens(Tokenizer(line).Tokens).ParameterTypes
 	if arguments.Length is parameters.Length
 		type = parameters(index)
-		return IsGeneric(type) or type is TypeName.Generic then type else ""
+		written = type is listed and line.IndexOf(listed) < 0 then genericList else type
+		return IsGeneric(type) or IsOpen(type) then written else ""
 	actual = arguments(index)
 	actual.IndexOf("(") > 0 then actual.Substring(0, actual.IndexOf("(")) else TypeName.Generic
 Methods(codegen TypeCodegen, names Texts) List(MethodEntry)

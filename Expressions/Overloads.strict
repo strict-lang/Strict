@@ -12,6 +12,7 @@ constant Scaler = KnownTypes(
 	)
 )
 constant Scaling = Overloads(Scaler)
+constant genericList = "List(Generic)"
 constant labelsParameters = Scope(("Labels", "Labels types", "Labels", "Labels types"), ("", "", "label,count", "Numbers,Number"))
 constant Labeler = KnownTypes(List(Text) + "Labeler", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Labels", "Labels"), ("Numbers", "List(Numbers)")).Owned("Labeler"), List(Scope) + labelsParameters)
 constant Labeling = Overloads(Labeler)
@@ -230,17 +231,33 @@ Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, TypeName.Generic), (TypeName.Number, "Texts")) is "Texts"
 	Picking.Specialize(TypeName.Generic, List(Text) + TypeName.Generic, List(Text)) is TypeName.Generic
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, TypeName.Generic), List(Text)) is TypeName.Generic
-	Picking.Specialize("List(Generic)", (TypeName.Number, "List(Generic)"), (TypeName.Number, "Texts")) is "Texts"
+	Picking.Specialize(genericList, (TypeName.Number, genericList), (TypeName.Number, "Texts")) is "Texts"
+	Picking.Specialize(TypeName.Generic, List(Text) + genericList, List(Text) + "Texts") is "Text"
 	constant paired = "Dictionary(Generic, Generic)"
 	Picking.Specialize(paired, List(Text) + paired, List(Text) + "Dictionary(Text, Number)") is "Dictionary(Text, Number)"
 	Picking.Specialize(paired, List(Text) + TypeName.Generic, List(Text) + "Text") is paired
 	if type is not in (TypeName.Generic, generics)
-		return declared.Index(type) is in Range(0, arguments.Length) then arguments(declared.Index(type)) else type
-	at = declared.Index(generics) >= 0 then declared.Index(generics) else declared.Index(TypeName.Generic)
+		isSame = declared.Index(type) is in Range(0, arguments.Length)
+		return isSame then arguments(declared.Index(type)) else Fill(type, declared, arguments)
+	listed = declared.Index(generics) >= 0 then declared.Index(generics) else declared.Index(genericList)
+	at = listed >= 0 then listed else declared.Index(TypeName.Generic)
 	if at < 0 or at >= arguments.Length
 		return type
-	element = declared(at) is generics then types.ElementType(arguments(at)) else arguments(at)
+	element = listed >= 0 then types.ElementType(arguments(at)) else arguments(at)
 	type is generics then Instantiation(types).Plural(element) else element
+Fill(type Text, declared Texts, arguments Texts) Text
+	constant both = (TypeName.Generic, TypeName.Generic)
+	Picking.Fill("Dictionary(Generic, Generic)", both, ("Text", "Numbers")) is "Dictionary(Text, Numbers)"
+	Picking.Fill("Dictionary(Generic, Generic)", both, List(Text) + "Text") is "Dictionary(Generic, Generic)"
+	Picking.Fill(genericList, both, ("List(Text, Number)", "Text")) is "List(List(Number or Text))"
+	Picking.Fill(genericList, List(Text) + "Number", List(Text) + "Number") is genericList
+	mutable filled = type
+	for declared
+		at = filled.IndexOf(TypeName.Generic)
+		if value is TypeName.Generic and index < arguments.Length and at >= 0
+			rest = filled.Substring(at + TypeName.Generic.Length)
+			filled = filled.Substring(0, at) + Composition.Widen(arguments(index)) + rest
+	TypeName.Generic is in filled then type else filled
 Ambiguities(path Text, lines Texts) Texts
 	Scaling.Ambiguities("A", Valued) is (Clashing)
 	Scaling.Ambiguities("A", ("to Text", "\t\"a\"", "to Number", "\t1")).Length is 0

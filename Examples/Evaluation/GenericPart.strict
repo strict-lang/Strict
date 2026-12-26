@@ -1,0 +1,10 @@
+Select(items List(Generic)) Generic
+	Select((1, 2)) is 1
+	items.First
+Pack(key Generic, content Generic) Dictionary(Generic, Generic)
+	Pack("a", 2)("a") is 2
+	Dictionary(Generic, Generic).Add(key, content)
+Describe(word Text, count Number) Text
+	GenericPart.Describe("ab", 3) is "3ab 5 2 3"
+	first = Select((count, 9)) + Select((word, "c")) + " " + (Select((count, 9)) + 2)
+	first + " " + Pack(count, word)(count).Length + " " + Pack(word, (count, "x", 1))(word).Length
