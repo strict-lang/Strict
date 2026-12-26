@@ -68,7 +68,7 @@ Elements(type Text) Texts
 IsMixing(argument Text, parameter Text) Boolean
 	constant mixed = "List(Number, Text)"
 	Scaling.IsMixing(mixed, "Numbers") and Scaling.IsMixing(mixed, "List(Mutable(Text))")
-	Scaling.IsMixing(mixed + "s", "List(Mutable(Numbers))")
+	Scaling.IsMixing(mixed + "s", "List(Mutable(Numbers))") and Scaling.IsMixing("List(Number or Text)", "Numbers")
 	Scaling.IsMixing("List(Numbers, List(Number, Text))", "List(Numbers)")
 	(Scaling.IsMixing(mixed, "List(Number or Text)") or Scaling.IsMixing(mixed, "Generics")) is false
 	(Scaling.IsMixing("List(Byte, Number)", "Numbers") or Scaling.IsMixing("List(Number)", "Texts")) is false
@@ -80,7 +80,7 @@ IsMixing(argument Text, parameter Text) Boolean
 	if argument.StartsWith(Mapping) and parameter.StartsWith(Mapping)
 		return IsUnlike(argument, parameter)
 	wanted = Unwrap(parameter)
-	held = argument.StartsWith(Opening) then Unwrap(argument) else List(Text)
+	held = argument.StartsWith(Opening) then MixedList(Unwrap(argument)).Parts else List(Text)
 	first = wanted.Length is 1 then wanted.First else ""
 	element = first.StartsWith(mutating) then first.Substring(8, first.Length - 9) else first
 	for wanted.Length is 1 then held else List(Text)

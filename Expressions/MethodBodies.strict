@@ -144,9 +144,11 @@ Pair(type Text) Texts
 	MethodBodies.Pair("Texts, Number").Length is 0
 	MethodBodies.Pair("List(Text)").Length is 0
 	MethodBodies.Pair("List(Text, List(Number))") is ("Text", "List(Number)")
+	MethodBodies.Pair("List(List(Number or Text), Number)") is ("List(Number or Text)", "Number")
 	comma = type.IndexOf(", ")
-	isPair = type.StartsWith(list) and comma > 0 and type.Substring(5, comma - 5).IndexOf("(") < 0
-	isPair then (type.Substring(5, comma - 5), type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
+	first = type.StartsWith(list) and comma > 0 then type.Substring(5, comma - 5) else ""
+	isPair = first is not "" and first.Count("(") is first.Count(")")
+	isPair then (first, type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
 Declare(statement Node, scope Scope) Scope
 	Demo.StatementType(Looped(0)) is "Number"
 	Demo.StatementType(ScopedStatement(Node(NodeKind.Return, "", List(Node) + Node.One), NoScope, 0)) is "Number"

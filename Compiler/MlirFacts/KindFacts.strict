@@ -200,7 +200,9 @@ MembersKind(members List(MemberEntry), name Text) Text
 	""
 ElementKind(container Text) Text
 	Graded.ConstantKind(VmValue.OfList(List(VmValue)), List(Text)) is "List(Number)"
-	Graded.ConstantKind(VmValue.OfList(VmValue.OfText("a"), VmValue.OfNumber(1), VmValue.OfNumber(2)), "a") is "List(Text)"
+	Graded.ConstantKind(
+		VmValue.OfList(VmValue.OfText("a"), VmValue.OfNumber(1), VmValue.OfNumber(2)), "a"
+	) is "List(Number or Text)"
 	Lettered.KindOf(0, 5) is TypeName.Number
 	Graded.ElementKind("List(TypeEntry)") is "TypeEntry"
 	Graded.ElementKind(TypeName.Text) is "Character"
@@ -219,9 +221,13 @@ ConstantKind(literal VmValue, texts Texts) Text
 		return TypeEntry.ShortName(literal.kind)
 	if literal.items.Length is 0
 		return texts.Length is 0 then "List(Number)" else TypeEntry.ShortName(texts(0))
-	first = ConstantKind(literal.items.First, List(Text))
-	last = ConstantKind(literal.items.Last, List(Text))
-	list + first + (literal.items.Length is 2 and last is not first then ", " + last else "") + ")"
+	isPair = literal.items.Length is 2
+	mutable kinds = List(Mutable(Text))
+	for literal.items
+		kind = ConstantKind(value, List(Text))
+		if kind is not in kinds and (isPair or value.kind is not TypeName.List or value.items.Length > 0)
+			kinds.Add(kind)
+	list + NumberFormats.Mix(kinds, isPair) + ")"
 ElementSuffix(kind Text) Text
 	Graded.ElementSuffix("List(Text, Number)") is ""
 	Graded.ElementSuffix("List(Text)") is "text"

@@ -1,0 +1,49 @@
+constant known = (("a", 1, 2), ("b", 4, 3))
+constant places = Dictionary((("a", 1, 2), 5), (("a", 1, 3), 6))
+Show(name Text, count Number) Texts
+	MixedRows.Show("n", 7) is ("((a, 1, 2), (n, 7, 3))", "(n, 7, 3)")
+	rows = (("a", 1, 2), (name, count, 3))
+	(rows to Text, rows.Last to Text)
+Turn(name Text, count Number) Text
+	MixedRows.Turn("n", 7) is "((7, n, 3), (7, 3, n), (n, c, 7), (7, n, c))"
+	((count, name, 3), (count, 3, name), (name, "c", count), (count, name, "c")) to Text
+Fixed Text
+	MixedRows.Fixed is "((1, 9, x), (a, b, 1))"
+	((1, 9, "x"), ("a", "b", 1)) to Text
+IsSame(last Number) Boolean
+	MixedRows.IsSame(2)
+	MixedRows.IsSame(3) is false
+	("a", 1, last) is ("a", 1, 2)
+IsNamed(name Text) Boolean
+	MixedRows.IsNamed("x")
+	MixedRows.IsNamed("y") is false
+	(1, 9, name) is (1, 9, "x")
+Order(last Number) Texts
+	MixedRows.Order(9) is ("(a, 1, 9)", "(a, 1, 5)")
+	MixedRows.Order(2) is ("(a, 1, 5)", "(a, 1, 2)")
+	rows = (("a", 1, last), ("a", 1, 5))
+	(rows.Maximum to Text, rows.Minimum to Text)
+IsKnown(last Number) Boolean
+	MixedRows.IsKnown(3)
+	MixedRows.IsKnown(5) is false
+	("b", 4, last) is in known
+Place(last Number) Number
+	MixedRows.Place(2) is 5
+	MixedRows.Place(3) is 6
+	places(("a", 1, last))
+Extend(name Text) Texts
+	MixedRows.Extend("n") is ("(a, 1, n, 7)", "(1, n)")
+	row = ("a", 1, name)
+	((row + 7) to Text, row.Slice(1, 2) to Text)
+Keep(name Text) Text
+	MixedRows.Keep("n") is "((k, (a, 1, n)), (l, (b, 2, z)))"
+	Dictionary(("k", ("a", 1, name)), ("l", ("b", 2, "z"))) to Text
+Join(name Text) Text
+	MixedRows.Join("n") is "a-1-n-"
+	mutable text = ""
+	for ("a", 1, name)
+		text = text + value + "-"
+	text
+Write(input List(Number or Text)) Text
+	MixedRows.Write((1, 9, "x")) is "(1, 9, x)"
+	input to Text

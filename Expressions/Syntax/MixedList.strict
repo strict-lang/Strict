@@ -1,0 +1,16 @@
+has kinds Texts
+constant Plain = ("Boolean", "Number", "Text")
+constant OrText = " or "
+Element Text
+	MixedList("Number").Element is "Number"
+	MixedList(("Text", "Number")).Element is "Number or Text"
+	MixedList(("Number", "List(Text)")).Element is "List(Text) or Number"
+	MixedList(("Numbers", "List(Number, Text)", "Texts")).Element is "Numbers, List(Number, Text)"
+	hasPlain = (kinds - Plain).Length < kinds.Length
+	hasPlain then Text.Combine(kinds.Sorted, OrText) else Text.Combine(kinds.Slice(0, kinds.Length.Minimum(2)), ", ")
+Parts Texts
+	MixedList("Number or Text").Parts is ("Number", "Text")
+	MixedList(("Numbers", "Text")).Parts is ("Numbers", "Text")
+	MixedList("List(Number or Text)").Parts is ("List(Number or Text)")
+	joined = Text.Combine(kinds, OrText)
+	kinds.Length is 0 or "(" is in joined then kinds else joined.Split(OrText)
