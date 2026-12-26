@@ -44,18 +44,23 @@ Result Number slow
 	if given(0) is run
 		return chosen.Length is 1 then Command.Launch(Command.Root(chosen + options), ".") else Several(programs)
 	wanted = Buildable(programs, options)
+	Phases.Join(true)
 	failing = BuildAll(wanted, options)
 	Phases.Join(false)
 	Phases.End(Summary(wanted, failing))
 	failing.Length
 BuildAll(programs Texts, options Texts) Texts slow
 	FolderBuild(List(Text)).BuildAll(List(Text), List(Text)).Length is 0
+	home = TypeSource.Absolute(".")
+	project = programs.Length is 0 then "" else TypeSource.Project(programs.First)
 	mutable failing = List(Text)
-	Phases.Join(true)
+	if project is not ""
+		Directory.Change(project)
 	for programs
 		if index > 0
 			logger.Log(" ")
-		if Command.Native(build, (List(Text) + value + TypeSource.Root) + options) is not 0
+		placed = project is "" then value else TypeSource.Inside(project, TypeSource.Collapse(home + "/" + value))
+		if Command.Native(build, (List(Text) + placed + TypeSource.Root) + options) is not 0
 			failing = failing + value
 	failing
 Buildable(programs Texts, options Texts) Texts slow

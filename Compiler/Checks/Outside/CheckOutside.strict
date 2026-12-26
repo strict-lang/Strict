@@ -24,7 +24,7 @@ Run Number
 	Process.ChangeVariable(serverVariable, "0")
 	problem = File(tool).Exists then project.Try(FarProject.Own) + project.Ask(
 		"build App/Maths.strict web", 0, "Maths.html built"
-	) + Release(project) + TryNames(project.folder) else "ToolNotFound: " + tool
+	) + Release(project) + BuildNested(project) + TryNames(project.folder) else "ToolNotFound: " + tool
 	Process.ChangeVariable(serverVariable, served)
 	Directory.Change(home)
 	if problem is not ""
@@ -32,6 +32,14 @@ Run Number
 	Directory.Delete(project.folder)
 	logger.Log("CheckOutside passed: " + FarProject.Own.Length + " programs of a project without Strict beside it")
 	0
+BuildNested(project FarProject) Text slow
+	inner = project.folder + "/App/Inner"
+	Directory.Create(inner)
+	File(inner + "/Main.strict").Write(("has logger", "Run", "\tlogger.Log(\"\" + Doubled(4).Twice)"))
+	Directory.Change(inner)
+	built = project.Ask("build", 0, "Main.exe built")
+	Directory.Change(project.folder)
+	built
 TryNames(folder Text) Text slow
 	named = TwinNames(folder + "/Twins", tool).Problem + OwnHelpers(folder + "/Helped", tool).Problem
 	named + FreshClone(folder + "/Cloned", tool).Problem
