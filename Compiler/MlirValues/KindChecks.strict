@@ -32,16 +32,36 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	Plain.EmitText(0, "b", "Boolean or Text").Last is "    %t4bx = arith.select %t4kr, %t4b, %t4bn : f64"
 	Plain.EmitText(0, "b", "Number or Boolean").First.StartsWith("unsupported: text of")
 	alternatives = kind.Split(OrText)
-	if IsMixed(alternatives) is false or "Text" is not in alternatives
+	reference = alternatives.First is in Numeric then alternatives.Last else alternatives.First
+	own = function.TypeOf(reference).Callee("to", 0, TypeName.Text, List(Text))
+	isOwn = Layout(function).IsStruct(reference) and own.instructions.Length > 0
+	either = TypeName.Text is in alternatives and IsMixed(alternatives) then TypeName.Text else Convert(kind)
+	if either is in ("", AutoMethods.Skip) or isOwn
 		return List(Text) + function.Unsupport("text of " + kind)
+	input = TextOps(function, position).Temp(suffix)
+	converted = MemoryEmission(function, position).Converting(input + "x", either, input)
+	shown = either is TypeName.Text then Choose(input, alternatives) else List(Text) + converted
+	List(Text) + function.Load(input, "%r" + register) + shown
+Choose(input Text, alternatives Texts) Texts
+	Plain.Choose("%b", ("Boolean", "Text")).Last is "    %bx = arith.select %t4kr, %b, %bn : f64"
 	numeric = alternatives.First is in Numeric then alternatives.First else alternatives.Last
-	texts = TextOps(function, position)
-	input = texts.Temp(suffix)
 	helper = TextConversions(function, position).Helper(numeric)
-	converted = MemoryEmission(function, position).Converting(texts.Temp(suffix + "n"), helper, input)
-	chosen = "arith.select " + Temp("r") + ", " + input + ", " + texts.Temp(suffix + "n") + " : f64"
-	loaded = List(Text) + function.Load(input, "%r" + register)
-	loaded + converted + Classify(input) + NameTest(texts.Temp(suffix + "x"), chosen)
+	converted = MemoryEmission(function, position).Converting(input + "n", helper, input)
+	chosen = "arith.select " + Temp("r") + ", " + input + ", " + input + "n : f64"
+	converted + Classify(input) + NameTest(input + "x", chosen)
+Convert(kind Text) Text
+	Plain.Convert("Number or Text") is AutoMethods.Mixed and Plain.Convert("Text") is ""
+	Plain.Convert("Number or List(Number)") is "strict_nested_text_Number$eList$oNumber$c"
+	Plain.Convert("Boolean or Text") is "" and Plain.Convert("Number or Logger") is AutoMethods.Skip
+	alternatives = kind.Split(OrText)
+	if alternatives.Length < 2 or IsMixed(alternatives) is false
+		return ""
+	if TypeName.Text is in alternatives
+		return "Number" is in alternatives then AutoMethods.Mixed else ""
+	automatic = AutoMethods(function)
+	converters = (automatic.Conversion(alternatives.First), automatic.Conversion(alternatives.Last))
+	isKnown = AutoMethods.Skip is not in converters
+	isKnown then AutoMethods.NestedText + Equality(function, 0).Encode(kind) else AutoMethods.Skip
 Reference(slot Text) Texts
 	Plain.Reference("%r0").Last is "    %t4kr = arith.ori %t4ka, %t4km : i1"
 	(List(Text) + function.Load(Temp("v"), slot)) + Classify(Temp("v"))

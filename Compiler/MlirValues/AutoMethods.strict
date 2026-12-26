@@ -28,10 +28,10 @@ constant pairSignature = " : (f64, (f64) -> f64, (f64) -> f64) -> f64"
 constant f64F64F64 = ") : (f64, f64) -> f64"
 constant funcCall = " = func.call @"
 constant strictListText = "strict_list_text_"
-constant skip = "skip"
+constant Skip = "skip"
 constant strictAutomatic = "strict_automatic_"
 constant NestedText = Equality.Nested + "text_"
-constant mixedText = "strict_mixed_text"
+constant Mixed = "strict_mixed_text"
 constant textEnd = "_text"
 constant closeBrace = "  }"
 constant valueF64F64 = "(%value: f64) -> f64 {"
@@ -133,7 +133,7 @@ IsSkipped(kind Text) Boolean
 	Sample.IsSkipped("Dictionary(Number, Missing)")
 	Sample.IsSkipped("Dictionary(Text, Number)") is false
 	pair = Layout(function).Pair(kind)
-	skip is in (pair.Length is 0 then List(Text) + Conversion(kind) else (Converter(pair(0)), Converter(pair(1))))
+	Skip is in (pair.Length is 0 then List(Text) + Conversion(kind) else (Converter(pair(0)), Converter(pair(1))))
 Add(count Number, text Text, loaded Text, kind Text) Text
 	Sample.Add(0, "%x0", "%v", "Number") is "    %l1 = func.call @strict_list_add(%l0, %x0) : (f64, f64) -> f64"
 	Sample.Add(1, "%x1", "%v", "Shape").IndexOf("@strict_list_add_set(%l1, %x1, %v)") > 0
@@ -167,33 +167,37 @@ Converter(kind Text) Text
 	conversion = Conversion(kind)
 	conversion is "" then "strict_text_itself" else conversion
 ElementConversion(kind Text) Text
-	Sample.ElementConversion("List(Logger)") is skip
+	Sample.ElementConversion("List(Logger)") is Skip
 	Sample.ElementConversion("List(Shape)") is "strict_automatic_list_Shape"
 	Sample.ElementConversion("List(List(Text))") is "strict_list_text_lists_text"
 	AutoMethods(PairSlots.Sample.function).ElementConversion("List(Pairing)") is "strict_list_text_two"
 	Sample.ElementConversion("List(Boolean)") is "strict_list_text_boolean"
 	Sample.ElementConversion("List(Number or Text)") is "strict_list_text_mixed"
-	Sample.ElementConversion("List(Boolean or Text)") is skip
+	Sample.ElementConversion("List(Boolean or Text)") is Skip
 	Sample.ElementConversion("List(List(Boolean))") is "strict_nested_text_List$oList$oBoolean$c$c"
+	Sample.ElementConversion("List(Number, Text)") is "strict_nested_text_List$oNumber$pText$c"
+	Sample.ElementConversion("List(Number, Logger)") is Skip
+	if MethodBodies.Pair(kind).Length > 0
+		return IsSkipped(kind) then Skip else NestedText + Equality(function, 0).Encode(kind)
 	inner = Conversion(KindFacts(function).ElementKind(kind))
 	if inner is in ("strict_list_text_text", "strict_list_text_number")
 		return inner.Replace(strictListText, "strict_list_text_lists_")
-	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text", mixedText)
+	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text", Mixed)
 		return inner.Replace(textEnd, "").Replace("strict_", strictListText)
 	if inner.StartsWith(strictAutomatic) and inner.StartsWith("strict_automatic_list_list_") is false
 		return inner.Replace(strictAutomatic, "strict_automatic_list_")
-	inner is skip then skip else NestedText + Equality(function, 0).Encode(kind)
+	inner is Skip then Skip else NestedText + Equality(function, 0).Encode(kind)
 Conversion(kind Text) Text
 	Sample.Conversion("Text") is ""
 	Sample.Conversion("Number") is "strict_number_text"
 	Sample.Conversion("Shape") is "strict_automatic_Shape"
-	Sample.Conversion("Logger") is skip
+	Sample.Conversion("Logger") is Skip
 	Sample.Conversion("Float32") is "strict_number_text"
 	AutoMethods(KernelSamples.Lanes).Conversion("Rgb") is "strict_lanes3_text"
 	Sample.Conversion("Text or Number") is "strict_mixed_text"
-	alternatives = kind.Split(KindChecks.OrText)
-	if TypeName.Number is in alternatives and KindChecks(function, 0).IsMixed(alternatives)
-		return mixedText
+	either = KindChecks(function, 0).Convert(kind)
+	if either is not ""
+		return either
 	if KindShapes(function).IsPacked(kind)
 		return "strict_lanes" + KindShapes(function).LaneNames(kind).Length + textEnd
 	represented = Layout(function).Represent(kind)
@@ -205,4 +209,4 @@ Conversion(kind Text) Text
 	represented.StartsWith("List(") then ElementConversion(represented) else Structure(represented)
 Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
-	Equality(function, 0).IsKnown(kind) then strictAutomatic + function.Escape(kind) else skip
+	Equality(function, 0).IsKnown(kind) then strictAutomatic + function.Escape(kind) else Skip

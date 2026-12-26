@@ -1,9 +1,14 @@
 has lines Texts
+has kinds = Dictionary(Text, Text)
 constant Rule = "OrTypeMustMixValueAndReference"
 constant numeric = ("Number", "Boolean", "Character", "Byte")
 constant Needless = ", leave out Error, any result is one"
 constant Untold = ", a built program can not tell them apart"
 constant sampleFile = "A.strict"
+constant known = OrTypeRules(
+	List(Text) + "Turn(count = 1, item Radius or Number = 2) Text",
+	Dictionary(("Radius", "Number"), ("Name", "Text"), ("Parcel", "Parcel"))
+)
 constant mixed = OrTypeRules(("has either Number or Text", "Rows(a, b Texts or Number) List(Number or Text)", "Go Shape or Number"))
 Locate(path Text) Texts
 	OrTypeRules(List(Text) + "Kind(x Number or Character) Text").Locate(sampleFile) is List(Text) + (
@@ -21,22 +26,41 @@ Problems(line Text) Texts
 	mixed.Problems("Go Number or Boolean").Length is 1 and mixed.Problems("or Number").Length is 0
 	mixed.Problems("\tNumber or Boolean").Length is 0 and mixed.Problems("has a = Number or Boolean").Length is 0
 	mixed.Problems("has a Text with Number or Boolean").Length is 0 and mixed.Problems("Number or").Length is 0
-	tokens = Tokenizer(line.StartsWith("\t") then "" else line.Split(" = ").First.Split(" with ").First).Tokens
+	mixed.Problems("Go(a = 1, b Number or Boolean = 2) Number or Text").Length is 1
+	mixed.Problems("Go(a = (1, 2 or 3), b Number with value > 1 or value < 0) Number").Length is 0
+	tokens = Declare(Tokenizer(line.StartsWith("\t") then "" else line).Tokens)
 	for tokens
 		problem = value is "or" and index > 0 and index + 1 < tokens.Length then Problem(
 			tokens(index - 1), tokens(index + 1)
 		) else ""
 		if problem is not ""
 			problem
+Declare(tokens Texts) Texts
+	mixed.Declare(("Go", "(", "a", "=", "1", ",", "b", ")", "Text")) is ("Go", "(", "a", ",", "b", ")", "Text")
+	mixed.Declare(("has", "a", "Text", "with", "value", "or", "b")) is ("has", "a", "Text")
+	mutable depth = 0
+	mutable left = Number.NotFound
+	for tokens
+		depth = depth + (value is "(" then 1 else (value is ")" then -1 else 0))
+		left = left >= 0 and (depth < left or depth is left and value is ",") then Number.NotFound else left
+		left = left < 0 and value is in ("=", "with") then depth else left
+		if left < 0
+			value
 Problem(first Text, second Text) Text
+	known.Problem("Radius", "Number") is "Radius or Number" + Untold and known.Problem("Radius", "Text") is ""
+	known.Problem("Name", "Number") is "" and known.Problem("Name", "Text") is "Name or Text" + Untold
+	known.Problem("Parcel", "Text") is "Parcel or Text" + Untold and known.Problem("Parcel", "Number") is ""
 	mixed.Problem("Number", "Text") is "" and mixed.Problem(")", "Number") is "" and mixed.Problem("Shape", "Kind") is ""
 	mixed.Problem(")", "Text") is "a list or Text" + Untold
 	mixed.Problem("Number", "Error") is "Number or Error" + Needless
 	named = (first is ")" then "a list" else first) + " or " + second
 	if "Error" is in (first, second)
 		return named + Needless
-	isAlike = first is in numeric and second is in numeric or IsReference(first) and IsReference(second)
-	isAlike then named + Untold else ""
+	IsValue(first) and IsValue(second) or IsReference(first) and IsReference(second) then named + Untold else ""
+IsValue(name Text) Boolean
+	known.IsValue("Radius") and known.IsValue("Name") is false and mixed.IsValue("Radius") is false
+	name is in numeric or name is in kinds and kinds(name) is in numeric
 IsReference(name Text) Boolean
 	mixed.IsReference("Texts") and mixed.IsReference("List") and mixed.IsReference("Number") is false
-	name is in (")", "Text", "List", "Dictionary") or name.EndsWith("s")
+	known.IsReference("Parcel") and known.IsReference("Radius") is false
+	name is in kinds then IsValue(name) is false else name is in (")", "Text", "List", "Dictionary") or name.EndsWith("s")

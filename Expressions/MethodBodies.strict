@@ -102,13 +102,15 @@ Methods Scope
 LoopScope(statement Node, scope Scope) Scope
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf("value") is "Number"
 	MethodBodies("Range", Sample, NoInference).LoopScope(checkedA, ErrorNarrowing.NumberA).TypeOf("a") is "Error"
+	constant otherwise = Node(NodeKind.ElseIf, "", checkedA.children)
+	MethodBodies("Range", Sample, NoInference).LoopScope(otherwise, ErrorNarrowing.NumberA).TypeOf("a") is "Error"
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.Else, Keyword.Else), NoScope).TypeOf("index") is ""
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf(OuterIndex) is ""
 	MethodBodies("Range", Sample, NoInference).LoopScope(
 		Node(NodeKind.For, "for"),
 		NoScope.With("index", "Number")
 	).TypeOf(OuterIndex) is "Number"
-	if statement.Kind is NodeKind.If
+	if statement.Kind is in (NodeKind.If, NodeKind.ElseIf)
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
 	if statement.Kind is not NodeKind.For
 		return scope
@@ -145,10 +147,15 @@ Pair(type Text) Texts
 	MethodBodies.Pair("List(Text)").Length is 0
 	MethodBodies.Pair("List(Text, List(Number))") is ("Text", "List(Number)")
 	MethodBodies.Pair("List(List(Number or Text), Number)") is ("List(Number or Text)", "Number")
+	MethodBodies.Pair("List(List(Number, Text), List(Text, Number))") is ("List(Number, Text)", "List(Text, Number)")
 	comma = type.IndexOf(", ")
 	first = type.StartsWith(list) and comma > 0 then type.Substring(5, comma - 5) else ""
-	isPair = first is not "" and first.Count("(") is first.Count(")")
-	isPair then (first, type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
+	if first is ""
+		return List(Text)
+	isClosed = first.Count("(") is first.Count(")")
+	rest = type.Substring(comma + 2, type.Length - comma - 3)
+	parts = isClosed then (first, rest) else HeaderEntries.Adding.SplitTypes(type.Substring(5, type.Length - 6))
+	parts.Length is 2 then parts else List(Text)
 Declare(statement Node, scope Scope) Scope
 	Demo.StatementType(Looped(0)) is "Number"
 	Demo.StatementType(ScopedStatement(Node(NodeKind.Return, "", List(Node) + Node.One), NoScope, 0)) is "Number"

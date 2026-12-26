@@ -60,9 +60,12 @@ IsRefused(entry InstructionEntry, kind Text) Boolean
 	Equality(Same, 2).IsRefused(RationalMath.Less, "Text, List(Number)")
 	Equality(Same, 2).IsRefused(RationalMath.Less, textNumber) is false
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Text, List(Number)") is false
-	choices = kind.Replace(errorText, "").Replace(", ", KindChecks.OrText).Split(KindChecks.OrText)
-	isRow = entry.kind is not in KindShapes.Comparisons and kind.StartsWith(list) is false and choices.Length > 1
-	(isRow or IsChoice(kind)) and KindChecks(function, position).IsMixed(choices) is false
+	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Error|List(Number or Text)") is false
+	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Error|Text or List(Text)")
+	compared = kind.Replace(errorText, "")
+	choices = compared.Replace(", ", KindChecks.OrText).Split(KindChecks.OrText)
+	isRow = entry.kind is not in KindShapes.Comparisons and compared.StartsWith(list) is false and choices.Length > 1
+	(isRow or IsChoice(compared)) and KindChecks(function, position).IsMixed(choices) is false
 Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Order(Greater, TypeName.Text).First.IndexOf("@strict_text_less(%t2r, %t2l)") > 0
 	Equality(Same, 2).Order(Same.method.instructions(2), "Shape").Length is 1

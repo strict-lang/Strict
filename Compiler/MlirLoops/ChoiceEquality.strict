@@ -2,6 +2,7 @@ has equality Equality
 constant Sample = ChoiceEquality(Equality(Equality.Same, 0))
 constant spelled = "Character or Text"
 constant texts = "  ^texts:"
+constant parting = ("    cf.cond_br %t0kr, ^texts, ^numbers", "  ^numbers:")
 constant returned = "    return %same : f64"
 constant branched = ("    %both = arith.andi %t0kr, %t1kr : i1", "    %either = arith.ori %t0kr, %t1kr : i1", "    cf.cond_br %both, ^texts, ^some", "  ^some:", "    cf.cond_br %either, ^mixed, ^numbers", "  ^numbers:", "    %equal = func.call @strict_equal_number(%a, %b) : (f64, f64) -> f64", "    return %equal : f64", "  ^mixed:")
 constant apart = ("    %apart = arith.constant 0.0 : f64", "    return %apart : f64")
@@ -29,6 +30,16 @@ Classify(word Text, at Number) Texts
 Split(compared Texts, mixed Texts) Texts
 	Sample.Split(List(Text), apart).Last is "    return %same : f64"
 	branched + mixed + texts + compared + returned
+Show(kind Text) Texts
+	Sample.Show("Number or Shape").Last is "    return %written : f64"
+	Text.Combine(Sample.Show("Number or Shape")).IndexOf("%shown = func.call @strict_number_text(%a)") > 0
+	reference = Reference(kind)
+	numeric = kind.Split(KindChecks.OrText) - reference
+	automatic = AutoMethods(equality.function)
+	number = automatic.Convert("%shown", numeric.First, "%a") + "    return %shown : f64"
+	written = automatic.Convert("%written", reference, "%a")
+	last = written.Length is 0 then "    return %a : f64" else "    return %written : f64"
+	Classify("%a", 0) + parting + number + texts + written + last
 Hash(kind Text, hashed Text) Texts
 	Sample.Hash("Number or Text", "strict_hash_text").Last is "    return %hash : i64"
 	Text.Combine(Sample.Hash(spelled, "strict_hash_text")).IndexOf("@strict_character_text(%a)") > 0
@@ -36,5 +47,4 @@ Hash(kind Text, hashed Text) Texts
 	call = "    %hash = func.call @" + hashed + "(%a) : " + signature
 	named = "    %named = func.constant @" + hashed + " : " + signature
 	counted = (IsSpelled(kind) then letterHash else List(Text) + numberHash) + "    return %counted : i64"
-	parted = Classify("%a", 0) + "    cf.cond_br %t0kr, ^texts, ^numbers" + "  ^numbers:"
-	parted + counted + texts + named + call + "    return %hash : i64"
+	Classify("%a", 0) + parting + counted + texts + named + call + "    return %hash : i64"

@@ -52,6 +52,10 @@ constant Typed = BranchTypes(
 		KnownTypes.NoMemberPair
 	)
 )
+constant valued = "value"
+constant listed = "list"
+constant recorded = "record"
+constant untold = ", a built program can not tell them apart"
 constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
 constant Odd = BranchTypes.Parse("if number % 2")
 constant Ranging = BranchTypes(TypeInference(ListFits.Ranged, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
@@ -122,6 +126,43 @@ IsHanded(branch Node) Boolean
 	Sizing.Issue(Handed, Counted, Counted) is ""
 	condition = branch.children(0)
 	condition.text is "is" and condition.children.Last.text is "Error" and condition.children(0) is branch.children(1)
+Refuse(node Node, scope Scope, current Scope) Text
+	coupled.Refuse(Parse("(true, 1, 2)"), Counted, Counted).EndsWith(") mixes a Boolean and a Number" + untold)
+	coupled.Refuse(Parse("(\"a\", 1, 2)"), Counted, Counted) is ""
+	coupled.Refuse(Parse("(true, 1)"), Counted, Counted) is ""
+	kinds = node.Kind is NodeKind.List and node.children.Length > 2 then Unwrap(node, scope, current) else List(Text)
+	for first, second in kinds, kinds
+		if kinds.Index(first) < kinds.Index(second) and IsUntold(first, second)
+			return "ListMustHaveOneType: " + node + " mixes a " + first + " and a " + second + untold
+	""
+Unwrap(row Node, scope Scope, current Scope) Texts
+	coupled.Unwrap(Parse("(1, \"a\", 2)"), Counted, Counted) is ("Number", "Text")
+	mutable kinds = List(Mutable(Text))
+	for row.children
+		kind = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))
+		if kind is not in kinds
+			kinds.Add(kind)
+	kinds
+IsUntold(first Text, second Text) Boolean
+	coupled.IsUntold("Boolean", "Number") and coupled.IsUntold("Number", "Text") is false
+	coupled.IsUntold("Texts", "Text") and coupled.IsUntold("Numbers", "Texts") and coupled.IsUntold("Couple", "Text")
+	(coupled.IsUntold("Numbers", "Numbers") or coupled.IsUntold("Couple", "Number")) is false
+	Picking.IsUntold("Generics", "Text") is false and coupled.IsUntold("Couple", "Couple(Text, Number)") is false
+	groups = (Group(first), Group(second))
+	if "" is in groups or groups.First is valued is not (groups.Last is valued)
+		return false
+	if groups is (listed, listed)
+		return ListFits(inference.types).IsUnequal(first, second)
+	isSame = inference.types.BaseName(first) is inference.types.BaseName(second)
+	groups is not (recorded, recorded) or isSame is false and IsShared(first, second) is false
+Group(kind Text) Text
+	coupled.Group("Boolean") is valued and coupled.Group("Text") is "Text" and coupled.Group("Texts") is listed
+	coupled.Group("Couple") is recorded and coupled.Group("Generics") is "" and coupled.Group("Error") is ""
+	if kind is in (TypeName.Number, TypeName.Boolean)
+		return valued
+	if kind is TypeName.Text or Composition(inference.types).IsRecord(kind)
+		return kind is TypeName.Text then kind else recorded
+	ListFits(inference.types).IsList(kind) and kind is not in ("List", "Generics", "Anys") then listed else ""
 Condition(node Node, scope Scope, current Scope) Text
 	Typed.Condition(Odd, Flags, Counted) is "ConditionMustBeBoolean: number % 2 is a Number"
 	Typed.Condition(Parse("else if number"), Flags, Counted) is "ConditionMustBeBoolean: number is a Number"

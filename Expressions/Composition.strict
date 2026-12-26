@@ -8,14 +8,15 @@ constant scaled = Composition(ListFits.Scaling.types)
 constant real = Composition(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict")).types)
 constant Partial = Composition(
 	KnownTypes(
-		("Held", "Kept", "Lone"),
+		("Held", "Kept", "Lone", "Named"),
 		(
 			Scope(("items", "placed"), ("Numbers", "Number")),
 			Scope(("logger", "count"), ("Logger", "Number")),
-			Scope(List(Text) + "items", List(Text) + "Numbers")
+			Scope(List(Text) + "items", List(Text) + "Numbers"),
+			Scope("name", "Text")
 		),
-		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
-		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
 constant Holding = KnownTypes(
@@ -48,6 +49,42 @@ Hold(members Scope) Scope
 			names = names + fields.names + methods.names
 			kinds = kinds + fields.types + methods.types
 	Scope(names, kinds)
+Unwrap(typeName Text, depth = 0) Text
+	Composition(KnownTypes.Nested).Unwrap("G") is "Length" and Composition(KnownTypes.Cycled).Unwrap("B") is "B"
+	Partial.Unwrap("Lone") is "Numbers" and Partial.Unwrap("Held") is "Held" and Partial.Unwrap("Missing") is "Missing"
+	real.Unwrap(TypeName.Text) is TypeName.Text and real.Unwrap("Numbers") is "Numbers"
+	isBase = types.IsPlural(typeName) or Instantiation.IsBaseName(typeName)
+	members = isBase then List(Text) else types.MembersOf(typeName).types
+	members.Length is 1 and depth < 8 then Unwrap(members.First, depth + 1) else typeName
+IsRecord(kind Text) Boolean
+	Partial.IsRecord("Held") and Partial.IsRecord("Lone") is false and real.IsRecord(TypeName.Text) is false
+	isOpen = kind is in (TypeName.Range, TypeName.Error) or types.IsPlural(kind) or Instantiation.IsBaseName(kind)
+	isOpen is false and types.MembersOf(kind).types.Length > 1
+IsMixed(type Text, first Text, isRow Boolean) Boolean
+	Partial.IsMixed("Held", TypeName.Number, true) and Partial.IsMixed(TypeName.Text, "Held", true)
+	Partial.IsMixed("Held", TypeName.Number, false) is false and Partial.IsMixed("Held", "Kept", true) is false
+	Partial.IsMixed("Lone", TypeName.Number, true) is false and Partial.IsMixed("Held", "Held", true) is false
+	Partial.IsMixed(TypeName.Text, TypeName.Number, false)
+	Partial.IsMixed(TypeName.Number, "Named", true) and Partial.IsMixed(TypeName.Text, "Named", true) is false
+	fits = ListFits(types)
+	isAlike = fits.IsOther(type, first, true) is false and fits.Elements(type).Length < 2
+	isAlike is false or isRow and (IsApart(Unwrap(type), Unwrap(first)) or IsApart(Unwrap(first), Unwrap(type)))
+IsApart(kind Text, other Text) Boolean
+	Partial.IsApart(TypeName.Number, "Held") and Partial.IsApart(TypeName.Number, TypeName.Text)
+	Partial.IsApart("Held", TypeName.Number) is false and Partial.IsApart(TypeName.Text, TypeName.Text) is false
+	kind is in MixedList.Plain and (IsRecord(other) or ListFits(types).IsOther(other, kind))
+Kinds(lines Texts) Dictionary(Text, Text)
+	Partial.Kinds(List(Text) + "Go(a Lone or Text) Held or Number") is Dictionary(("Lone", "Numbers"), ("Held", "Held"))
+	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0
+	mutable kinds = Dictionary(Text, Text)
+	for lines
+		tokens = value.StartsWith("\t") or value.IndexOf(" or ") < 0 then List(Text) else Tokenizer(value).Tokens
+		for tokens
+			isBeside = index > 0 and tokens(index - 1) is "or" or index + 1 < tokens.Length and tokens(index + 1) is "or"
+			kind = isBeside and value is not in kinds then Unwrap(value) else ""
+			if kind is not "" and (kind is not value or types.MembersOf(value).types.Length > 1)
+				kinds(value) = kind
+	kinds
 IsPart(argument Text, parameter Text) Boolean
 	Partial.IsPart("Numbers", "Held") and Partial.IsPart(TypeName.Number, "Held")
 	Partial.IsPart(TypeName.Boolean, "Kept")

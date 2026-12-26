@@ -4,6 +4,7 @@ constant Marker = "func.constant @" + Equality.Nested
 constant hash = "hash_"
 constant texts = "text_"
 constant nodeTag = "|n|"
+constant result = "%same"
 constant same = "    return %same : f64"
 constant start = "  func.func private @"
 constant sizeHash = ("    %length = func.call @strict_list_length(%a) : (f64) -> f64", "    %hash = func.call @strict_hash_number(%length) : (f64) -> i64")
@@ -104,11 +105,17 @@ Body(name Text) Text
 	header = start + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
 	if equality.IsChoice(kind)
 		return Choice(header, kind, false)
-	Text.Combine(List(Text) + header + equality.Call(kind, "%same", "%a", "%b") + same + hashed.Last, "\n")
+	Text.Combine(List(Text) + header + equality.Call(kind, result, "%a", "%b") + same + hashed.Last, "\n")
 Show(name Text, kind Text) Text
 	shapes.Show("text_List$oList$oBoolean$c$c", "List(List(Boolean))").IndexOf("@strict_list_text_boolean : (f64)") > 0
+	shapes.Body("text_Number$eShape").IndexOf("@strict_automatic_Shape(%a)") > 0
+	shapes.Body("text_List$oNumber$pText$c").IndexOf("%same = func.call @strict_pair_text(%a, %samek, %samev)") > 0
 	function = equality.function
 	header = start + Equality.Nested + name + "(%a: f64) -> f64 {"
+	if equality.IsChoice(kind)
+		return Text.Combine(List(Text) + header + ChoiceEquality(equality).Show(kind) + hashed.Last, "\n")
+	if MethodBodies.Pair(kind).Length > 0
+		return Text.Combine(List(Text) + header + AutoMethods(function).Pairs(result, kind, "%a") + same + hashed.Last, "\n")
 	converter = AutoMethods(function).Converter(KindFacts(function).ElementKind(kind))
 	element = MemoryEmission(function, 0).Constant(mapper, converter, "(f64) -> f64")
 	constant mapped = "    %same = func.call @strict_list_text_mapped(%a, %element) : (f64, (f64) -> f64) -> f64"

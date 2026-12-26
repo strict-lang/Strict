@@ -70,7 +70,8 @@ Gather(texts Texts) Dictionary(Text, Number)
 	named
 Tokens(text Text) Texts
 	Probe.Tokens("Strict/List(Inner, Text)") is ("Strict", "List", "Inner", "Text", "")
-	text.Replace("(", "/").Replace(")", "/").Replace(",", "/").Replace(" ", "").Split("/")
+	Probe.Tokens("Strict/Inner or Number") is ("Strict", "Inner", "Number")
+	text.Replace(" or ", "/").Replace("(", "/").Replace(")", "/").Replace(",", "/").Replace(" ", "").Split("/")
 Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
 	"Inner" is in Probe.Close(Dictionary(("Holder", 0)))
 	"Spare" is not in Probe.Close(Dictionary(("Holder", 0)))

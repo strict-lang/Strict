@@ -103,6 +103,9 @@ FindScope(condition Node, before CodeBlock, branch CodeBlock) Scope
 	Plain.FindScope(isB, Mixed, Mixed.Load(InstructionEntry.LoadNumber(0, 1))) is Mixed.scope
 	Plain.FindScope(isB, Mixed, Mixed.Nothing).TypeOf("x") is "Text"
 	branch.instructions.Last.kind is InstructionType.Return then Narrow(condition, before, false).scope else before.scope
+Unwrap(name Text) Text
+	Plain.Unwrap("B") is "B" and Plain.Unwrap(TypeName.Text) is TypeName.Text
+	Composition(values.inference.types).Unwrap(name)
 EmitTest(node Node, block CodeBlock) CodeBlock
 	Plain.EmitTest(isB, Mixed).instructions.Last.kind is InstructionType.OfType
 	Plain.EmitTest(isB, Mixed).instructions.Last.texts is ("B", "B", "Text")
@@ -112,7 +115,9 @@ EmitTest(node Node, block CodeBlock) CodeBlock
 		tested = Node(NodeKind.Binary, Keyword.Is, node.children)
 		return values.Expression(Node(NodeKind.Not, Keyword.Not, List(Node) + tested), block)
 	left = values.Expression(node.children(0), block)
-	name = values.inference.types.BaseName(node.children.Last.text)
+	name = Unwrap(values.inference.types.BaseName(node.children.Last.text))
 	wanted = left.Load(InstructionEntry.LoadText(left.register, name))
-	named = (List(Text) + name) + Alternatives(values.TypeOf(node.children(0), block))
+	mutable named = List(Text) + name
+	for Alternatives(values.TypeOf(node.children(0), block))
+		named = named + Unwrap(value)
 	wanted.Load(InstructionEntry(InstructionType.OfType, named, (3, left.Result, wanted.Result, wanted.register)))

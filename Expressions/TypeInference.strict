@@ -266,7 +266,7 @@ Collect(node Node, scope Scope, current Scope) Text
 	mutable kinds = List(Mutable(Text)) + first
 	for node.children
 		type = value.Kind is literal then first else TypeOf(value, scope, current)
-		isMixed = ListFits(types).IsOther(type, first, true) or ListFits(types).Elements(type).Length > 1
+		isMixed = Composition(types).IsMixed(type, first, node.children.Length > 2)
 		if type is not in kinds and isMixed
 			kinds.Add(type)
 	held = node.children.Length is 2 then Text.Combine(kinds, ", ") else MixedList(kinds).Element

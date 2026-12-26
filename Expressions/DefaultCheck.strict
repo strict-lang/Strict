@@ -49,7 +49,9 @@ CheckSupport(path Text, lines Texts) Texts
 	Counting.CheckSupport("A", List(Text) + "has value Number").Length is 1
 	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is unstepped
 	Counting.CheckSupport("A", List(Text) + "Kind(x Number or Character) Text").First.StartsWith("A:line 1: OrType")
-	named = LoopNames(path, lines) + LoopParameters(path, lines) + Members(path, lines) + OrTypeRules(lines).Locate(path)
+	Keeping.CheckSupport("A", List(Text) + "Kind(x Valued or Number) Text").First.IndexOf("Valued or Number") > 0
+	chosen = OrTypeRules(lines, Composition(inference.types).Kinds(lines)).Locate(path)
+	named = LoopNames(path, lines) + LoopParameters(path, lines) + Members(path, lines) + chosen
 	CheckDefaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
 Members(path Text, lines Texts) Texts
 	coupled.Members("A", ("has value Number", "has pair Couple")).Length is 2

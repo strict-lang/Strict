@@ -25,6 +25,7 @@ constant Declared = Scope(("Made", "Made"), ("Couple", "Couple"))
 constant call = "Call"
 constant unknown = "Unknown"
 constant constantText = "constant "
+constant indexed = ") ("
 InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	Counting.InferTypes(TypeShape("constant a = 1"), KnownTypes.NoMembers, "Count").names.Length is 0
 	Counting.InferTypes(Twice, KnownTypes.NoMembers, "Count").TypeOf("Twice") is "Number"
@@ -136,10 +137,12 @@ Follow(shapes List(TypeShape), parameters Scope, found Scope) Scope
 	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Level"), NoScope).types is ("Number")
 	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Missing"), NoScope).names.Length is 0
 	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Level > 0"), NoScope).types is ("Boolean")
+	summing.Follow(List(TypeShape), Scope("a default", "( 1 , 2 ) ( 0 )"), NoScope).types is ("Number")
 	mutable all = found
 	for parameters.names
-		if value.EndsWith(" default") and parameters.types(index).IndexOf(".") > 0
-			tokens = Tokenizer(parameters.types(index)).Tokens
+		given = parameters.types(index)
+		if value.EndsWith(" default") and (given.IndexOf(".") > 0 or given.IndexOf(indexed) > 0)
+			tokens = Tokenizer(given).Tokens
 			isMember = shapes.Length > 0 and tokens.Length is 3 and tokens(1) is "." and inference.types.IsKnown(tokens(0))
 			all = isMember then Compute(shapes, tokens(0), tokens(2), all) else Call(tokens, all)
 	all
@@ -155,7 +158,7 @@ Call(tokens Texts, found Scope) Scope
 	Chained.Call(Tokenizer("Box(3).Missing").Tokens, NoScope) is NoScope
 	Chained.Call(Tokenizer("0.5").Tokens, NoScope) is NoScope
 	Chained.Call(Tokenizer("(1, 2)").Tokens, NoScope) is NoScope
-	if "." is not in tokens
+	if "." is not in tokens and Text.Combine(tokens, " ").IndexOf(indexed) < 0
 		return found
 	key = HeaderEntries.Adding.Key(tokens)
 	type = found.TypeOf(key) is "" then Infer(Parser(tokens).Parse, "", NoScope) else ""

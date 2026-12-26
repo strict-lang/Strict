@@ -127,7 +127,7 @@ Check(node Node, scope Scope, current Scope) Text
 	Indexing.Check(IndexedValues.Parse(0), IndexedValues.Named, Counted).StartsWith("IndexedValueMustHaveElements")
 	ArgumentTypes(BranchTypes.Typed.inference).Check(BranchTypes.Odd, BranchTypes.Flags, Counted).Length > 0
 	branches = BranchTypes(inference)
-	lone = branches.Alone(node, scope, current)
+	lone = branches.Alone(node, scope, current) + branches.Refuse(node, scope, current)
 	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current) + lone
 	branched = branches.Issue(node, scope, current) + joined
 	indexed = IndexedValues(inference).Issue(node, scope, current)
