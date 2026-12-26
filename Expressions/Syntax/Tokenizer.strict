@@ -8,7 +8,6 @@ constant GreaterThan = 62
 constant lowercaseE = 101
 constant uppercaseE = 69
 constant carriageReturn = 13
-constant wordCodes = Tokenizer("").Words
 Tokens Texts
 	Tokenizer("a + b").Tokens is ("a", "+", "b")
 	Tokenizer("Add(5, x.y)").Tokens is ("Add", "(", "5", ",", "x", ".", "y", ")")
@@ -106,16 +105,9 @@ IsWordCode(code Number) Boolean
 	IsWordCode(123) is false and IsWordCode(96) is false and IsWordCode(91) is false
 	IsWordCode(64) is false and IsWordCode(58) is false and IsWordCode(47) is false
 	IsWordCode(228) is false and IsWordCode(-1) is false and IsWordCode(-200) is false
-	code >= Character.ZeroCharacter and code <= Character.LowercaseZ then wordCodes(code) else false
-Words Booleans
-	Tokenizer("").Words.Length is 123
-	Tokenizer("").Words(97) and Tokenizer("").Words(48) and Tokenizer("").Words(95) is false
-	Tokenizer("").Words(65) and Tokenizer("").Words(90) and Tokenizer("").Words(91) is false
-	Tokenizer("").Words(64) is false and Tokenizer("").Words(96) is false
-	for Range(0, Character.LowercaseZ + 1)
-		isLower = value >= Character.LowercaseA
-		isUpper = value >= Character.UppercaseA and value <= Character.UppercaseZ
-		isLower or isUpper or IsDigitCode(value)
+	isLower = code >= Character.LowercaseA and code <= Character.LowercaseZ
+	isUpper = code >= Character.UppercaseA and code <= Character.UppercaseZ
+	isLower or isUpper or IsDigitCode(code)
 IsDigit(character Text) Boolean
 	IsDigit("7")
 	IsDigit("a") is false

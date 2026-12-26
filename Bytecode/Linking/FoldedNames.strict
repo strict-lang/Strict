@@ -62,9 +62,17 @@ NonStrict Texts
 HeadMap(files Dictionary(Text, Text)) Dictionary(Text, Texts)
 	IsWritten and "FoldedDeeper" is in Pair.HeadMap(Pair.Files)(Copying)
 	mutable result = Dictionary(Text, Texts)
-	for files.keysAndValues
-		result(value.Value) = Head(value.Value)
+	mutable paths = List(Mutable(Text))
+	for files
+		paths.Add(value.Value)
+	found = ReadHeads(paths)
+	for paths
+		result(value) = found(index)
 	result
+ReadHeads(paths Texts) List(Texts)
+	IsWritten and Pair.ReadHeads(List(Text) + "obj/output/Missing/A.strict").First.Length is 0
+	for paths
+		Head(value)
 HasSources Boolean
 	FoldedNames(List(Text)).HasSources is false and Pair.Prepared.HasSources
 	grouped.Length > 0 or extras.Length > 0

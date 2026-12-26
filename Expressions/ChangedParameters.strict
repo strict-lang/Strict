@@ -19,7 +19,7 @@ Add(scope Scope) Scope
 	mutable added = scope
 	for Headers
 		header = HeaderTokens(Tokenizer(lines(value)).Tokens)
-		uses = Uses(value)
+		uses = header.ParameterNames.Length is 0 and names.Length is 0 then List(TokenUses) else Uses(value)
 		added = AddNamed(AddTouches(added, header, uses), header.tokens(0) + Suffix, Alter(uses, names))
 	added
 AddNamed(scope Scope, name Text, entries Texts) Scope

@@ -90,6 +90,8 @@ HasEdited(paths Texts) Boolean
 	false
 VerifyChunks(pending Texts, root Text, width Number, isSplit Boolean) Number slow
 	Sample.VerifyChunks(List(Text), ".", 4, true) is 0
+	if isSplit and pending.Length > 0
+		FileScope(pending).Warm(root, SourceFiles("."))
 	seeded = isSplit and width > 1 then Preseed(pending, root) else List(Text)
 	rest = seeded.Length is 2 then pending - seeded.First else pending
 	failedSeed = seeded.Length is 2 then seeded.Last to Number else 0

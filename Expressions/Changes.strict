@@ -64,7 +64,7 @@ Find(members Texts, changing Texts) Texts
 	mutable result = List(Mutable(Text))
 	for lines
 		isHeader = value.StartsWith("\t") is false and TypeShape(lines).IsMethodHeader(value)
-		method = isHeader then Tokenizer(value).Tokens.First else method
+		method = isHeader then value.Substring(0, Tokenizer(value).TokenLength(0)) else method
 		isScanned = method is in changing or isReading and value.IndexOf(equals) > 0
 		isBody = value.StartsWith("\t") or isHeader and isScanned
 		if isBody and method is not in result and IsTouching(index, members, changing)

@@ -130,7 +130,12 @@ RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictio
 	for prior
 		if value.Key.StartsWith(ConstantKey) is false
 			next(value.Key) = value.Value
+	constants = ReadConstants(sources, prior, paths)
+	for sources
+		next(ConstantKey + value) = constants(index)
+	next
+ReadConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Texts
+	BodyReuse.ReadConstants(("a", "b"), Dictionary(("const|a", "1"), ("const|b", "2")), List(Text) + "b") is ("1", "")
 	for sources
 		key = ConstantKey + value
-		next(key) = key is in prior and value is not in paths then prior(key) else ConstantsOf(value)
-	next
+		key is in prior and value is not in paths then prior(key) else ConstantsOf(value)

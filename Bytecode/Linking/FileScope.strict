@@ -6,6 +6,10 @@ constant Sample = FileScope(("./Games/B/Page.strict", "./Engine/Core.strict"))
 constant Known = TypeInference(KnownTypes(("Page", "Core"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Scope("Page", "Texts")), KnownTypes.NoMemberPair), KnownTypes.NoMemberPair)
 constant Mixed = TypeInference(Known.types, (Scope("Kept", "List(B/Core)"), KnownTypes.NoMembers))
 constant stored = ("Page", "Core", "B/Core")
+constant Pathed = TypeInference(Known.types, (Scope("Kept", "Page(\"./B/Core.strict\")"), KnownTypes.NoMembers))
+constant quote = "\""
+constant warmRoot = "obj/output/WarmScope"
+constant warmed = List(Text) + "./Any.strict"
 constant Clashing = FileScope(("./A/Choice.strict", "./C/Size.strict"))
 HasTarget(source Text, name Text, recorded Texts) Boolean
 	Sample.HasTarget("./Games/A/Menu.strict", "Page", List(Text)) is false
@@ -44,16 +48,33 @@ IsSameScope(origin Text, target Text, recorded Texts) Boolean
 	false
 IsWhole(inference TypeInference, names Texts) Boolean
 	Sample.IsWhole(Known, stored) and Sample.IsWhole(Mixed, stored) is false
+	Sample.IsWhole(Pathed, stored)
 	types = inference.types
 	mutable qualified = List(Mutable(Text))
 	for scope, type in types.members + types.methods + types.parameters + inference.constants, scope.types
 		if type.IndexOf("/") >= 0
-			qualified.Add(type)
+			qualified.Add(FileScope.Unquote(type))
 	used = Text.Combine(qualified, "\n")
 	for names
 		if value.IndexOf("/") >= 0 and used.IndexOf(value) >= 0 and value is not in types.names
 			return false
 	true
+Warm(root Text, sources SourceFiles) native
+	Directory.Create(warmRoot + "/obj") is not Error and File(SharedInference(warmRoot).Path).Write("") is not Error
+	FileScope(warmed).Warm(warmRoot, SourceFiles(".")) is not Error
+	SharedInference(warmRoot).ShouldWrite(warmed.Length) is false
+	if (FileCompiler.Problems(files) - "").Length is 0
+		ignore(InferenceDisk(root).Load(sources.Of(files.First, files)))
+Unquote(expression Text) Text
+	FileScope.Unquote("B/Core") is "B/Core"
+	FileScope.Unquote("A(\"C/D\") + B/Core(\"E\")") is "A() + B/Core()"
+	FileScope.Unquote("A(\"C\\\"/D\") + B/Core(\"E\\\\\")") is "A() + B/Core()"
+	if expression.IndexOf(quote) < 0
+		return expression
+	mutable outside = ""
+	for expression.Replace("\\\\", "").Replace("\\\"", "").Split(quote)
+		outside = outside + (index % 2 is 0 then value else "")
+	outside
 Games Dictionary(Text, Text)
 	Sample.Games.Length is 1 and Sample.Games("Page") is "./Games/B/Page.strict"
 	pool = SourcePool(0, beside = Beside.Of(files))

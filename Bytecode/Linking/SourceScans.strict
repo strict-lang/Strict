@@ -7,6 +7,7 @@ constant packagesKind = "packages"
 constant headsKind = "heads"
 constant mentionsKind = "mentions"
 constant SignatureKind = "signature"
+constant describedFile = "./Number.strict"
 constant objPrefix = "./obj/"
 constant objFolder = "/obj/"
 constant Nothing = "-"
@@ -81,6 +82,11 @@ Apply(line Text)
 	KeepKind(file, mentionsKind, parts(3), false)
 	KeepKind(file, headsKind, parts(4), true)
 	KeepKind(file, SignatureKind, parts(5), false)
+Describe(file Text, stamp Number) Texts
+	SourceScans.Describe(describedFile, 7).First is LinkSignature.SigHash(describedFile) to Text
+	SourceScans.Describe(describedFile, 7).Last is BinarySources.Digest(describedFile)
+	Memo.Has(TypeSource.Absolute(describedFile), SignatureKind) is false
+	(LinkSignature.SigHash(file) to Text, stamp to Text, BinarySources.Digest(TypeSource.Absolute(file)))
 IsRefused(line Text) Boolean
 	Sample.IsRefused("bad")
 	Sample.IsRefused(".\t1\t?\t?\t?\t?")

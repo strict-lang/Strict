@@ -30,8 +30,8 @@ Run(sources SourceFiles, reached Texts) Number slow
 WarmInference(stale Texts, sources SourceFiles) slow
 	ValidateParts(".", dir, checkedDirs).WarmInference(checkedDirs, SourceFiles(".")) is not Error
 	allFiles = AllFiles(stale)
-	if allFiles.Length >= InferenceDisk.MinimumFiles and (FileCompiler.Problems(allFiles) - "").Length is 0
-		ignore(InferenceDisk(root).Load(sources.Of(allFiles.First, allFiles)))
+	if allFiles.Length >= InferenceDisk.MinimumFiles
+		FileScope(allFiles).Warm(root, sources)
 AllFiles(folders Texts) Texts slow
 	ValidateParts.AllFiles(List(Text) + "Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	mutable found = List(Mutable(Text))

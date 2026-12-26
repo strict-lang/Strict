@@ -301,14 +301,12 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
 	indexed = linked.linker.Sourced.Indexed
 	for linked.linker.Sourced.sources
-		absPath = TypeSource.Absolute(value)
-		sigKey = RealPath.Key(absPath)
+		sigKey = RealPath.Key(TypeSource.Absolute(value))
 		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
 			sourceStamps(value) is not indexed(value)
 		)
-			values = (LinkSignature.SigHash(absPath) to Text, indexed(value) to Text, BinarySources.Digest(absPath))
 			ignore(BinarySources.Stamp(value) is not indexed(value) or Memo.Keep(
-				sigKey, LinkSignature.SigHashKind, values
+				sigKey, LinkSignature.SigHashKind, SourceScans.Describe(value, indexed(value))
 			).Length > 0)
 	Answer(
 		answer,
