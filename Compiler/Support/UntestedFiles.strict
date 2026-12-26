@@ -20,10 +20,12 @@ Hint(count Number) Text
 	if count < 2
 		return count is 0 then "" else "1 committed file was not tested" + advice + "it"
 	count + " committed files were not tested" + advice + "them"
+Describe(isFirst Boolean) Text slow
+	File(fresh).Write("Go Number\n\t3") is not Error and Sample.Describe(false) is ""
+	UntestedFiles(List(Text) + fresh).Describe(true) is "1 committed file was not tested, strict check tests it"
+	isFirst then Hint(Find.Length) else ""
 Tell(isFirst Boolean) slow
-	File(fresh).Write("Go Number\n\t3") is not Error and logger.Capture(true) is ""
-	UntestedFiles(List(Text) + fresh).Tell(true) is not Error and Sample.Tell(false) is not Error
-	logger.Capture(false).Trim is "1 committed file was not tested, strict check tests it"
-	hint = isFirst then Hint(Find.Length) else ""
+	Sample.Tell(false) is not Error
+	hint = Describe(isFirst)
 	if hint is not ""
 		logger.Log(hint)
