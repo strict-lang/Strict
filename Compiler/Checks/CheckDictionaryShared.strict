@@ -77,7 +77,7 @@ IsGrownCopyApart Boolean
 	copy(3) = 0
 	copy.Add(9, 9)
 	apart = kept.Length is 9 and -1 is not in kept and dict(3) is 4 and 9 is not in dict and copy(3) is 0
-	apart and dict.Length is 9 + 8 and -1 * 0 is not in dict and 0 is in dict and copy(9) is 9 and copy(-8) is 7
+	apart and dict.Length is 9 + 8 and -1 * 0 is in dict and 0 is in dict and copy(9) is 9 and copy(-8) is 7
 GrowTexts(count Number) Dictionary(Text, Number)
 	CheckDictionaryShared.GrowTexts(2).Length is 2
 	mutable dict = Dictionary(Text, Number)

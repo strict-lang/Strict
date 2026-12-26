@@ -1,5 +1,8 @@
 constant expectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
 constant removedOrderText = "((alpha, 1), (verylongstationname17, 9))"
+constant zeroOrderText = "((0, 9), (1, 1), (2, 2))"
+constant minusOneText = "-1"
+constant zeroText = "0"
 constant firstKey = "alpha"
 constant middleKey = "middle_key_13"
 constant stationKey = "verylongstationname17"
@@ -73,3 +76,53 @@ ReturnedEntry(target Text) Numbers
 	old = stats(stationKey)
 	stats(stationKey) = (old(0) + 5, old(1) + 1)
 	stats(target)
+IsZeroOrderDuplicateAndSharedKept Boolean
+	CheckDictionaryFallback.IsZeroOrderDuplicateAndSharedKept
+	negZero = (minusOneText to Number) * 0
+	duplicate = Dictionary(Number, Number).Add(0, 1).Add(negZero, 2)
+	mutable small = Dictionary((0, 0), (1, 1), (2, 2))
+	older = small
+	small(negZero) = 9
+	small.Add(3, 3)
+	isDup = duplicate is Error and older.Length is 3 and older(0) is 0 and 1 / older.First.Key > 0
+	isDup and 1 / small.First.Key < 0 and small.Slice(0, 3) to Text is zeroOrderText and 3 is not in older
+IsCompositeZeroAndNanKept Boolean
+	CheckDictionaryFallback.IsCompositeZeroAndNanKept
+	negZero = (minusOneText to Number) * 0
+	nanList = (1, (zeroText to Number) / 0)
+	mutable lists = Dictionary(Numbers, Number)
+	for 16
+		lists = lists.Add((index, 1), index)
+	shared = lists
+	lists((negZero, 1)) = 64
+	withNan = lists.Add(nanList, 10).Add(nanList, 100)
+	kept = shared((0, 1)) is 0 and lists((0, 1)) is 64 and lists.Length is 16
+	kept and nanList is not in withNan and withNan.Length is 16 + 2
+IsChoiceZeroAndNanKept Boolean
+	CheckDictionaryFallback.IsChoiceZeroAndNanKept
+	negZero = (minusOneText to Number) * 0
+	nan = (zeroText to Number) / 0
+	mutable choices = Dictionary(Number or Text, Number).Add(0, 5).Add(zeroText, 6)
+	choices(negZero) = 8
+	dup = choices.Add(negZero, 9)
+	withNan = choices.Add(nan, 1).Add(nan, 2)
+	choices(0) is 8 and choices(zeroText) is 6 and dup is Error and nan is not in withNan and withNan.Length is 4
+IsPairAndFlatKeysKept Boolean
+	CheckDictionaryFallback.IsPairAndFlatKeysKept
+	negZero = (minusOneText to Number) * 0
+	nan = (zeroText to Number) / 0
+	mutable pairs = Dictionary(Vector2, Number)
+	mutable flats = Dictionary(Matrix, Number)
+	for 8
+		pairs = pairs.Add(Vector2(index, 1), index)
+		flats = flats.Add(Matrix.Translation(Vector3(index, 1, 2)), index)
+	pairs(Vector2(negZero, 1)) = 32
+	flats(Matrix.Translation(Vector3(negZero, 1, 2))) = 64
+	nanPair = Vector2(1, nan)
+	nanFlat = Matrix.Translation(Vector3(1, nan, 2))
+	withNan = pairs.Add(nanPair, 1).Add(nanPair, 2)
+	flatNan = flats.Add(nanFlat, 1).Add(nanFlat, 2)
+	zeroPairOk = pairs(Vector2(0, 1)) is 32 and pairs.Add(Vector2(negZero, 1), 9) is Error
+	zeroFlatOk = flats(Matrix.Translation(Vector3(0, 1, 2))) is 64
+	nanOk = nanPair is not in withNan and withNan.Length is 10 and nanFlat is not in flatNan and flatNan.Length is 10
+	zeroPairOk and zeroFlatOk and nanOk

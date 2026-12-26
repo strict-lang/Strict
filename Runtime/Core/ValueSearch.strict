@@ -32,9 +32,9 @@ Key(key VmValue) Number
 	ValueSearch(List(VmValue) + Pairs.First).Key(VmValue.OfNumber(5)) is -1
 	ValueSearch((VmValue.EmptyList, Pairs.Last)).Key(VmValue.OfNumber(5)) is 1
 	ValueSearch(List(VmValue) + VmValue.OfList(Operations.Unset, VmValue.OfNumber(5))).Key(Filled) is 0
-	ValueSearch(List(VmValue) + VmValue.OfList(VmValue.OfNumber(0), Filled)).Key(VmValue.OfNumber(-1 * 0)) is -1
+	ValueSearch(List(VmValue) + VmValue.OfList(VmValue.OfNumber(0), Filled)).Key(VmValue.OfNumber(-1 * 0)) is 0
 	Table.Key(VmValue.OfNumber(39)) is 39 and Table.Key(VmValue.OfNumber(40)) is -1
-	Table.Key(VmValue.OfNumber(-1 * 0)) is -1 and Table.Key(VmValue.OfText("7")) is -1
+	Table.Key(VmValue.OfNumber(-1 * 0)) is 0 and Table.Key(VmValue.OfText("7")) is -1
 	Mixed.Key(VmValue.OfText("7")) is 40 and Mixed.Key(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(2))) is 41
 	Mixed.Key(Filled) is 42 and Mixed.Key(Operations.Letter) is -1
 	if items.Length < indexedLength
@@ -59,7 +59,7 @@ IsWanted(pair List(VmValue), key VmValue) Boolean
 	if pair.Length is not 2
 		return false
 	isShaped = key.items.Length > 0 and pair.First.kind is key.kind
-	IsSameKey(pair.First, key) or isShaped and Operations.IsAlike(pair.First, key)
+	Matches(pair.First, key) or isShaped and Operations.IsAlike(pair.First, key)
 ReplacePair(position Number, pair VmValue) List(VmValue)
 	ValueSearch(Table.ReplacePair(30, VmValue.OfList(VmValue.OfNumber(30), Filled))).Key(VmValue.OfNumber(30)) is 30
 	Table.ReplacePair(30, VmValue.OfList(VmValue.OfNumber(30), Filled))(30).items.Last is Filled
@@ -70,16 +70,14 @@ ReplacePair(position Number, pair VmValue) List(VmValue)
 Scan(key VmValue) Number
 	ValueSearch(Pairs).Scan(VmValue.OfNumber(5)) is 1
 	for items
-		if value.items.Length is 2 then IsSameKey(value.items.First, key) else false
+		if value.items.Length is 2 then Matches(value.items.First, key) else false
 			return index
 	key.items.Length > 0 then Alike(key, true) else Number.NotFound
-IsSameKey(left VmValue, right VmValue) Boolean
-	ValueSearch.IsSameKey(VmValue.OfNumber(0), VmValue.OfNumber(-1 * 0)) is false
-	ValueSearch.IsSameKey(VmValue.OfText("a"), VmValue.OfText("a"))
-	Matches(left, right) and (right.number is not 0 or 1 / left.number is 1 / right.number)
 Matches(left VmValue, right VmValue) Boolean
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("a"))
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("b")) is false
+	ValueSearch.Matches(VmValue.OfNumber(0), VmValue.OfNumber(-1 * 0))
+	ValueSearch.Matches(Operations.Undefined, Operations.Undefined) is false
 	ValueSearch.Matches(VmValue.OfNumber(1), VmValue(VmValue.OfNumber(1), number = 2)) is false
 	ValueSearch.Matches(VmValue("A", 0, "", List(VmValue)), VmValue.None) is false
 	ValueSearch.Matches(VmValue.OfList(VmValue.OfNumber(1)), VmValue.EmptyList) is false

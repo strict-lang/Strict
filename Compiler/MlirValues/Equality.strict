@@ -6,10 +6,9 @@ constant listSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
 constant pairSignature = " : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64"
 constant comparing = "(f64, f64) -> f64"
 constant prologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64")
-constant prologueSame = ("    %aBits = arith.bitcast %a : f64 to i64", "    %bBits = arith.bitcast %b : f64 to i64", "    %same = arith.cmpi eq, %aBits, %bBits : i64")
-constant prologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
+constant prologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %bothUnset = arith.andi %aUnset, %bUnset : i1")
 constant prologuePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
-constant prologueCheck = prologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + prologueUnset
+constant prologueCheck = prologueUnset + ("    cf.cond_br %bothUnset, ^equal, ^check", "  ^check:", "    %unset = arith.ori %aUnset, %bUnset : i1")
 constant Prologue = prologueConstants + prologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + prologuePointers + "    cf.br ^m0"
 constant errorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant Numbered = EmitFunction(
@@ -199,9 +198,9 @@ Functions Texts
 	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	Equality(Same, 2).Compare(WholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
 	Equality(Same, 2).Compare(FilterEmit.Kept.instructions(5))(3).IndexOf(" oeq,") > 0
-	Equality(Same, 0).Functions.Length is 31
-	Equality(EmitFunction(Same.types + EmitFunction.Shape, EmitFunction.Shape, Same.method), 0).Functions.Length is 31
-	Equality(Layout.Wrapping.function, 0).Functions.Length is 31
+	Equality(Same, 0).Functions.Length is 29
+	Equality(EmitFunction(Same.types + EmitFunction.Shape, EmitFunction.Shape, Same.method), 0).Functions.Length is 29
+	Equality(Layout.Wrapping.function, 0).Functions.Length is 29
 	FunctionsOf(function.types)
 FunctionsOf(chosen List(TypeEntry)) Texts
 	Equality(Same, 0).FunctionsOf(List(TypeEntry)).Length is 0
@@ -222,7 +221,7 @@ Function(type TypeEntry) Texts
 	Equality(Same, 0).Function(EmitFunction.Shape).First.StartsWith("  func.func private @strict_equal_Shape(")
 	Text.Combine(Equality(Embedded.Boxer, 0).Function(Embedded.Boxed)).IndexOf("%pa[2]") > 0
 	Text.Combine(Equality(Embedded.Boxer, 0).Function(Embedded.Boxed)).IndexOf("@strict_bits(%t0a0)") > 0
-	Equality(Same, 0).Function(Same.type)(24) is "  ^m1:"
+	Equality(Same, 0).Function(Same.type)(22) is "  ^m1:"
 	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0) is Checked
 	stored = Traits(function.types).Order(type)
 	name = function.Escape(Helpers(function, 0).KindName(type.Name))

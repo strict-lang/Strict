@@ -19083,9 +19083,43 @@
     return %result : i64
   }
   func.func private @strict_hash_number(%key: f64) -> i64 {
-    %bits = arith.bitcast %key : f64 to i64
+    %zero = arith.constant 0.0 : f64
+    %normalized = arith.addf %key, %zero : f64
+    %bits = arith.bitcast %normalized : f64 to i64
     %result = func.call @strict_hash_mixed(%bits) : (i64) -> i64
     return %result : i64
+  }
+  func.func private @strict_hash_two(%pair: f64) -> i64 {
+    %thirtyOne = arith.constant 31 : i64
+    %x = func.call @strict_two_x(%pair) : (f64) -> f64
+    %y = func.call @strict_two_y(%pair) : (f64) -> f64
+    %hx = func.call @strict_hash_number(%x) : (f64) -> i64
+    %hy = func.call @strict_hash_number(%y) : (f64) -> i64
+    %scaled = arith.muli %hx, %thirtyOne : i64
+    %sum = arith.addi %scaled, %hy : i64
+    %result = func.call @strict_hash_mixed(%sum) : (i64) -> i64
+    return %result : i64
+  }
+  func.func private @strict_hash_flat(%flat: f64) -> i64 {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %thirtyOne = arith.constant 31 : i64
+    %count = func.call @strict_flat_length(%flat) : (f64) -> f64
+    %seed = arith.fptosi %count : f64 to i64
+    cf.br ^loop(%zero, %seed : f64, i64)
+  ^loop(%index: f64, %acc: i64):
+    %more = arith.cmpf olt, %index, %count : f64
+    cf.cond_br %more, ^step, ^done
+  ^step:
+    %item = func.call @strict_flat_at(%flat, %index) : (f64, f64) -> f64
+    %itemHash = func.call @strict_hash_number(%item) : (f64) -> i64
+    %scaled = arith.muli %acc, %thirtyOne : i64
+    %added = arith.addi %scaled, %itemHash : i64
+    %mixed = func.call @strict_hash_mixed(%added) : (i64) -> i64
+    %next = arith.addf %index, %one : f64
+    cf.br ^loop(%next, %mixed : f64, i64)
+  ^done:
+    return %acc : i64
   }
   func.func private @strict_hash_mixed(%value: i64) -> i64 {
     %shift = arith.constant 33 : i64
@@ -19341,19 +19375,8 @@
     %smallSlot = llvm.getelementptr %smallItems[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %smallPair = llvm.load %smallSlot : !llvm.ptr -> f64
     %smallKey = func.call @strict_list_at(%smallPair, %empty) : (f64, i64) -> f64
-    %smallKeyBits = arith.bitcast %smallKey : f64 to i64
-    %keyBits = arith.bitcast %key : f64 to i64
-    %signBit = arith.constant -9223372036854775808 : i64
-    %bothBits = arith.ori %smallKeyBits, %keyBits : i64
-    %zeroSignDiff = arith.cmpi eq, %bothBits, %signBit : i64
-    %exactSmall = arith.cmpi eq, %smallKeyBits, %keyBits : i64
+    %smallMatched = func.call @strict_dictionary_keys_match(%smallKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
     %next = arith.addi %at, %one : i64
-    cf.cond_br %exactSmall, ^found(%at, %smallPair : i64, f64), ^checkSmallEqual
-  ^checkSmallEqual:
-    cf.cond_br %zeroSignDiff, ^scan(%next : i64), ^callSmallEqual
-  ^callSmallEqual:
-    %smallSame = func.call_indirect %equal(%smallKey, %key) : (f64, f64) -> f64
-    %smallMatched = arith.cmpf one, %smallSame, %zero : f64
     cf.cond_br %smallMatched, ^found(%at, %smallPair : i64, f64), ^scan(%next : i64)
   ^search:
     %table = func.call @strict_dictionary_index(%dictionary, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
@@ -19380,8 +19403,7 @@
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
     %pairKey = func.call @strict_list_at(%pair, %empty) : (f64, i64) -> f64
-    %same = func.call_indirect %equal(%pairKey, %key) : (f64, f64) -> f64
-    %matched = arith.cmpf one, %same, %zero : f64
+    %matched = func.call @strict_dictionary_keys_match(%pairKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
     cf.cond_br %matched, ^found(%position, %pair : i64, f64), ^probe(%wrapped : i64)
   ^found(%foundPos: i64, %foundPair: f64):
     %foundVal = func.call @strict_list_at(%foundPair, %one) : (f64, i64) -> f64
@@ -19419,7 +19441,7 @@
   ^none:
     return %null : !llvm.ptr
   }
-  // keys compared with strict_equal_number are found by their exact bits (0 is not -0 as a key): no call for them,
+  // keys compared with strict_equal_number match with IEEE equality (0 is -0, NaN is never found): no call for them,
   // their hash is inlined
   func.func private @strict_dictionary_numeric(%equal: (f64, f64) -> f64) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %number = func.constant @strict_equal_number : (f64, f64) -> f64
@@ -19452,19 +19474,11 @@
   func.func private @strict_dictionary_keys_match(%candidate: f64, %key: f64, %equal: (f64, f64) -> f64) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %yes = arith.constant true
-    %no = arith.constant false
-    %candidateBits = arith.bitcast %candidate : f64 to i64
-    %keyBits = arith.bitcast %key : f64 to i64
-    %exact = arith.cmpi eq, %candidateBits, %keyBits : i64
-    cf.cond_br %exact, ^matched, ^checkZero
-  ^checkZero:
-    %signBit = arith.constant -9223372036854775808 : i64
-    %bothBits = arith.ori %candidateBits, %keyBits : i64
-    %zeroSignDiff = arith.cmpi eq, %bothBits, %signBit : i64
-    cf.cond_br %zeroSignDiff, ^missed, ^checkNumber
-  ^checkNumber:
     %numeric = func.call @strict_dictionary_numeric(%equal) : ((f64, f64) -> f64) -> i1
-    cf.cond_br %numeric, ^missed, ^checkTextEqual
+    cf.cond_br %numeric, ^compareNumber, ^checkTextEqual
+  ^compareNumber:
+    %sameNum = arith.cmpf oeq, %candidate, %key : f64
+    return %sameNum : i1
   ^checkTextEqual:
     %textEq = func.constant @strict_text_equal : (f64, f64) -> f64
     %givenEq = builtin.unrealized_conversion_cast %equal : (f64, f64) -> f64 to !llvm.ptr
@@ -19472,6 +19486,13 @@
     %isTextEq = llvm.icmp "eq" %givenEq, %knownTextEq : !llvm.ptr
     cf.cond_br %isTextEq, ^directTextEqual, ^callEqual
   ^directTextEqual:
+    %candBits = arith.bitcast %candidate : f64 to i64
+    %keyBits = arith.bitcast %key : f64 to i64
+    %samePtr = arith.cmpi eq, %candBits, %keyBits : i64
+    cf.cond_br %samePtr, ^matchedText, ^runTextEqual
+  ^matchedText:
+    return %yes : i1
+  ^runTextEqual:
     %sameText = func.call @strict_text_equal(%candidate, %key) : (f64, f64) -> f64
     %okText = arith.cmpf one, %sameText, %zero : f64
     return %okText : i1
@@ -19479,10 +19500,6 @@
     %same = func.call_indirect %equal(%candidate, %key) : (f64, f64) -> f64
     %ok = arith.cmpf one, %same, %zero : f64
     return %ok : i1
-  ^matched:
-    return %yes : i1
-  ^missed:
-    return %no : i1
   }
   func.func private @strict_dictionary_lookup(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> (i64, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, f64, i64) attributes {llvm.passthrough = ["alwaysinline"]} {
     %none = arith.constant -1 : i64
@@ -20021,6 +20038,23 @@
     %recorded = func.call @strict_dictionary_record(%dictionary, %result, %probed, %owned) : (f64, f64, i64, i1) -> f64
     return %recorded : f64
   }
+  func.func private @strict_dictionary_put_key(%slot: !llvm.ptr, %key: f64, %equal: (f64, f64) -> f64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %textEq = func.constant @strict_text_equal : (f64, f64) -> f64
+    %givenEq = builtin.unrealized_conversion_cast %equal : (f64, f64) -> f64 to !llvm.ptr
+    %knownTextEq = builtin.unrealized_conversion_cast %textEq : (f64, f64) -> f64 to !llvm.ptr
+    %isText = llvm.icmp "eq" %givenEq, %knownTextEq : !llvm.ptr
+    cf.cond_br %isText, ^done, ^checkBits
+  ^checkBits:
+    %oldBits = llvm.load %slot : !llvm.ptr -> i64
+    %newBits = arith.bitcast %key : f64 to i64
+    %changed = arith.cmpi ne, %oldBits, %newBits : i64
+    cf.cond_br %changed, ^store, ^done
+  ^store:
+    func.call @strict_rc_put(%slot, %key) : (!llvm.ptr, f64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_dictionary_update(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %isSet: i1, %owned: i1) -> f64 {
     %none = arith.constant -1 : i64
     %minusTwo = arith.constant -2 : i64
@@ -20064,9 +20098,12 @@
     %replaceOwned = arith.andi %owned, %replaceAlone : i1
     %inPlaceWrite = arith.andi %replaceOwned, %replaceMine : i1
     %valBase = arith.muli %found#0, %two : i64
+    %keyIdx = arith.addi %valBase, %one : i64
     %valIdx = arith.addi %valBase, %two : i64
     cf.cond_br %inPlaceWrite, ^flatInPlace, ^flatCopyWrite
   ^flatInPlace:
+    %writeKeySlot = llvm.getelementptr %found#4[%keyIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_dictionary_put_key(%writeKeySlot, %key, %equal) : (!llvm.ptr, f64, (f64, f64) -> f64) -> ()
     %writeSlot = llvm.getelementptr %found#4[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%writeSlot, %value) : (!llvm.ptr, f64) -> ()
     %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
@@ -20077,6 +20114,8 @@
   ^flatCopyWrite:
     %noHandover = arith.constant false
     %clonedWrite:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %found#6, %found#6, %noHandover) : (f64, f64, f64, f64, i1) -> (f64, !llvm.ptr, !llvm.ptr)
+    %copyKeySlot = llvm.getelementptr %clonedWrite#2[%keyIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_dictionary_put_key(%copyKeySlot, %key, %equal) : (!llvm.ptr, f64, (f64, f64) -> f64) -> ()
     %copySlot = llvm.getelementptr %clonedWrite#2[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%copySlot, %value) : (!llvm.ptr, f64) -> ()
     return %clonedWrite#0 : f64
@@ -22437,11 +22476,6 @@
     return %flat : f64
   }
   func.func private @strict_flat_equal(%left: f64, %right: f64) -> f64 {
-    %leftBits = arith.bitcast %left : f64 to i64
-    %rightBits = arith.bitcast %right : f64 to i64
-    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
-    cf.cond_br %sameBits, ^same, ^measure
-  ^measure:
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
     %leftCount = func.call @strict_flat_length(%left) : (f64) -> f64
@@ -23648,11 +23682,16 @@
     %one = arith.constant 1.0 : f64
     %start = arith.constant 0 : i64
     %step = arith.constant 1 : i64
-    // one immutable list is equal to itself without comparing its items
+    // only text lists can shortcut pointer identity without checking for NaN elements
     %leftBits = arith.bitcast %left : f64 to i64
     %rightBits = arith.bitcast %right : f64 to i64
     %isSame = arith.cmpi eq, %leftBits, %rightBits : i64
-    cf.cond_br %isSame, ^equal, ^measure
+    %textFn = func.constant @strict_text_equal : (f64, f64) -> f64
+    %givenFn = builtin.unrealized_conversion_cast %element : (f64, f64) -> f64 to !llvm.ptr
+    %knownTextFn = builtin.unrealized_conversion_cast %textFn : (f64, f64) -> f64 to !llvm.ptr
+    %isTextList = llvm.icmp "eq" %givenFn, %knownTextFn : !llvm.ptr
+    %canShortcut = arith.andi %isSame, %isTextList : i1
+    cf.cond_br %canShortcut, ^equal, ^measure
   ^measure:
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
@@ -24692,11 +24731,6 @@
   }
   func.func private @strict_pair_equal(%left: f64, %right: f64, %keyEqual: (f64, f64) -> f64, %valueEqual: (f64, f64) -> f64) -> f64 {
     %one = arith.constant 1.0 : f64
-    %leftBits = arith.bitcast %left : f64 to i64
-    %rightBits = arith.bitcast %right : f64 to i64
-    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
-    cf.cond_br %sameBits, ^equal, ^measure
-  ^measure:
     %zero = arith.constant 0.0 : f64
     %leftKey = func.call @strict_list_get(%left, %zero) : (f64, f64) -> f64
     %rightKey = func.call @strict_list_get(%right, %zero) : (f64, f64) -> f64
@@ -24745,11 +24779,6 @@
     %one = arith.constant 1.0 : f64
     %iZero = arith.constant 0 : i64
     %iOne = arith.constant 1 : i64
-    %leftBits = arith.bitcast %left : f64 to i64
-    %rightBits = arith.bitcast %right : f64 to i64
-    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
-    cf.cond_br %sameBits, ^equal, ^measure
-  ^measure:
     %zero = arith.constant 0.0 : f64
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
