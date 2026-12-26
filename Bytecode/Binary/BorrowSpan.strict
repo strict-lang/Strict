@@ -1,0 +1,41 @@
+has instructions List(InstructionEntry)
+constant naming = (
+	InstructionType.LoadVariableToRegister,
+	InstructionType.StoreRegisterToVariable,
+	InstructionType.IndexCall,
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove
+)
+constant loops = (InstructionType.LoopBegin, InstructionType.LoopEnd, InstructionType.Jump, InstructionType.JumpEnd)
+constant conditions = (InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
+constant Joins = loops + conditions + (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+constant loadKept = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "kept")
+constant adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+constant reloaded = BorrowSpan((loadKept, adding, loadKept, adding))
+constant branched = BorrowSpan((loadKept, InstructionEntry.Jump(InstructionType.JumpEnd, 1), loadKept, adding))
+IsNamed(step InstructionEntry, name Text) Boolean
+	BorrowSpan.IsNamed(loadKept, "kept") and BorrowSpan.IsNamed(loadKept, "seen") is false
+	BorrowSpan.IsNamed(InstructionEntry(InstructionType.IndexCall, "kept", (6, 5, -1)), "kept")
+	step.kind is in naming and step.texts.Length > 0 then step.texts(0) is name else false
+IsOverwritten(bornAt Number, limit Number, register Number) Boolean
+	reloaded.IsOverwritten(0, 4, 0)
+	reloaded.IsOverwritten(0, 2, 0) is false and branched.IsOverwritten(0, 4, 0) is false
+	End(bornAt, limit, register) < limit
+Readers(bornAt Number, limit Number, register Number) Numbers
+	reloaded.Readers(0, 4, 0) is (1)
+	branched.Readers(0, 4, 0) is (3)
+	reloaded.Readers(0, 1, 0).Length is 0
+	for Range(bornAt + 1, limit.Minimum(End(bornAt, limit, register) + 1))
+		step = instructions(value)
+		if step.kind is not InstructionType.CheckError and register is in LoadReuse(instructions).Reads(step)
+			value
+End(bornAt Number, limit Number, register Number) Number
+	reloaded.End(0, 4, 0) is 2
+	reloaded.End(0, 4, 1) is 4 and branched.End(0, 4, 0) is 4
+	for Range(bornAt + 1, limit)
+		if instructions(value).kind is in Joins
+			return limit
+		if LoadReuse(instructions).Write(instructions(value)) is register
+			return value
+	limit

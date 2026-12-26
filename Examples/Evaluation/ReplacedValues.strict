@@ -1,0 +1,33 @@
+constant keyCount = 3
+Sum(rounds Number) Numbers
+	ReplacedValues.Sum(7) is (9, 3)
+	mutable dict = Dictionary((0, (0, 0)), (1, (0, 0)), (2, (0, 0)))
+	for rounds
+		old = dict(index % keyCount)
+		dict(index % keyCount) = (old(0) + index, old(1) + 1)
+	dict(0)
+Direct(rounds Number) Numbers
+	ReplacedValues.Direct(7) is (9, 3)
+	mutable dict = Dictionary((0, (0, 0)), (1, (0, 0)), (2, (0, 0)))
+	for rounds
+		key = index % keyCount
+		dict(key) = (dict(key)(0) + index, dict(key)(1) + 1)
+	dict(0)
+Late(rounds Number) Numbers
+	ReplacedValues.Late(4) is (10, 10)
+	mutable dict = Dictionary((1, (3, 4)), (2, (5, 6)))
+	mutable sums = (0, 0)
+	for rounds
+		old = dict(1)
+		dict(1) = (index, index + 1)
+		dict(2) = (index * 100, 5)
+		sums = (sums(0) + old(0) + old.Length - 1, sums(1) + old.Last)
+	sums
+Copy(rounds Number) Numbers
+	ReplacedValues.Copy(3) is (2, 1)
+	mutable dict = Dictionary((1, (3, 4)), (2, (5, 6)))
+	kept = dict
+	for rounds
+		old = dict(1)
+		dict(1) = (index, old(0))
+	(dict(1)(0), kept(1)(0) - 2)

@@ -202,18 +202,16 @@ IsConsumed(at Number, reloadAt Number) Boolean
 	OwnedDictionary(RefusedLiveAfter).IsConsumed(2, 6) is false
 	OwnedDictionary(RefusedHeapField).IsConsumed(2, 6) is false
 	OwnedDictionary(Ownership.Growing).IsConsumed(2, 6) is false
-	steps = function.method.instructions
-	register = steps(at).payload(0)
-	if IsDeadAround(at, reloadAt, register) is false
+	register = function.method.instructions(at).payload(0)
+	span = BorrowSpan(function.method.instructions)
+	limit = LimitOf(reloadAt)
+	if span.IsOverwritten(at, limit, register) is false and IsDeadAround(at, limit, register) is false
 		return false
-	reuse = LoadReuse(steps)
 	mutable sawGet = false
-	for Range(at + 1, reloadAt)
-		step = steps(value)
-		if step.kind is not InstructionType.CheckError and register is in reuse.Reads(step)
-			if IsSafeMapRead(value, register, reloadAt) is false
-				return false
-			sawGet = sawGet or IsDictionaryGet(step, register)
+	for span.Readers(at, limit, register)
+		if IsSafeMapRead(value, register, limit) is false
+			return false
+		sawGet = sawGet or IsDictionaryGet(function.method.instructions(value), register)
 	sawGet
 IsSafeGet(getAt Number, register Number, name Text) Boolean
 	OwnedDictionary(ConsumedFresh).IsSafeGet(4, 1, seenName)
@@ -225,14 +223,33 @@ IsSafeGet(getAt Number, register Number, name Text) Boolean
 		return false
 	IsBorrowConsumed(getAt, step.payload(0), NextLimit(getAt, name), true)
 NextLimit(afterAt Number, name Text) Number
-	OwnedDictionary(ConsumedFresh).NextLimit(4, seenName) is 6
+	OwnedDictionary(ConsumedFresh).NextLimit(4, seenName) is 7
 	OwnedDictionary(RefusedReturned).NextLimit(4, seenName) is 6
 	steps = function.method.instructions
 	for Range(afterAt + 1, steps.Length)
 		step = steps(value)
 		if step.kind is in KindFacts.NameSteps and step.texts(0) is name or Ownership(function).Grown(value) is name
-			return value
+			return LimitOf(value)
 	steps.Length
+LimitOf(reloadAt Number) Number
+	OwnedDictionary(ConsumedFresh).LimitOf(6) is 7 and OwnedDictionary(AllowedScalarField).LimitOf(6) is 6
+	OwnedDictionary(ConsumedFresh).LimitOf(5) is 5 and OwnedDictionary(ConsumedLocal).LimitOf(8) is 9
+	steps = function.method.instructions
+	reload = steps(reloadAt)
+	if reload.kind is not InstructionType.LoadVariableToRegister
+		return reloadAt
+	for Range(reloadAt + 1, steps.Length)
+		if Ownership(function).Grown(value) is reload.texts(0)
+			return PayloadDecoder(steps(value)).Instance is reload.payload(0) then value else reloadAt
+		if IsEnding(steps(value), reload)
+			return reloadAt
+	reloadAt
+IsEnding(step InstructionEntry, reload InstructionEntry) Boolean
+	OwnedDictionary(ConsumedFresh).IsEnding(storeSeen7, reloadSeen4)
+	OwnedDictionary(ConsumedFresh).IsEnding(loadKey2, reloadSeen4) is false
+	steps = function.method.instructions
+	isRead = reload.payload(0) is in LoadReuse(steps).Reads(step)
+	step.kind is in BorrowSpan.Joins or isRead or BorrowSpan(steps).IsNamed(step, reload.texts(0))
 IsSpread(ownerName Text, kind Text) Boolean
 	OwnedDictionary.IsSpread(textMap, "Strict/List(Text, Number)")
 	OwnedDictionary.IsSpread(textMap, textMap) is false
@@ -263,18 +280,15 @@ IsBorrowConsumed(getAt Number, valReg Number, reloadAt Number, allowStore Boolea
 	OwnedDictionary(ConsumedFresh).IsBorrowConsumed(4, 3, 6, true)
 	OwnedDictionary(RefusedStored).IsBorrowConsumed(4, 3, 5, true) is false
 	OwnedDictionary(RefusedLiveAfter).IsBorrowConsumed(4, 3, 6, true) is false
-	if IsDeadAround(getAt, reloadAt, valReg) is false
+	span = BorrowSpan(function.method.instructions)
+	isGone = span.IsOverwritten(getAt, reloadAt, valReg)
+	if isGone is false and IsDeadAround(getAt, reloadAt, valReg) is false
 		return false
-	steps = function.method.instructions
-	reuse = LoadReuse(steps)
-	mutable consumed = false
-	for Range(getAt + 1, reloadAt)
-		step = steps(value)
-		if step.kind is not InstructionType.CheckError and valReg is in reuse.Reads(step)
-			if IsSafeBorrowUse(value, valReg, reloadAt, allowStore) is false
-				return false
-			consumed = true
-	consumed
+	readers = span.Readers(getAt, reloadAt, valReg)
+	for readers
+		if IsSafeBorrowUse(value, valReg, reloadAt, allowStore) is false
+			return false
+	isGone or readers.Length > 0
 IsSafeBorrowUse(useAt Number, valReg Number, reloadAt Number, allowStore Boolean) Boolean
 	OwnedDictionary(ConsumedFresh).IsSafeBorrowUse(5, 3, 6, true)
 	OwnedDictionary(RefusedIdentity).IsSafeBorrowUse(5, 3, 6, true) is false
@@ -304,7 +318,7 @@ IsLocalConsumed(storeAt Number, local Text, reloadAt Number) Boolean
 	mutable consumed = false
 	for Range(storeAt + 1, reloadAt)
 		step = function.method.instructions(value)
-		if step.kind is in KindFacts.NameSteps and step.texts(0) is local
+		if BorrowSpan(function.method.instructions).IsNamed(step, local)
 			if IsSafeLocalStep(value, step, reloadAt) is false
 				return false
 			consumed = true
@@ -329,8 +343,7 @@ IsLocalUnread(startAt Number, endAt Number, local Text) Boolean
 	OwnedDictionary(RefusedStoredLive).IsLocalUnread(8, RefusedStoredLive.method.instructions.Length, keptName) is false
 	steps = function.method.instructions
 	for Range(startAt, endAt)
-		step = steps(value)
-		if step.kind is in KindFacts.NameSteps and step.texts(0) is local
+		if BorrowSpan(function.method.instructions).IsNamed(steps(value), local)
 			return false
 	true
 IsDeadAround(bornAt Number, reloadAt Number, register Number) Boolean
