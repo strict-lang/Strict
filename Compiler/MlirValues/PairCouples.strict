@@ -2,6 +2,7 @@ has function EmitFunction
 has position Number
 constant Sizing = KernelSamples.Sizing
 constant Sized = InstructionEntry.Invoke(2, ("Strict/Math/Sizing", "from", "Sizing", "Width", "Height"), (0, 1), -1)
+constant unsized = InstructionEntry.Invoke(0, ("Strict/Math/Sizing", "from", "Sizing"), List(Number), -1)
 constant Heights = InstructionEntry(InstructionType.FieldLoad, "Height", (3, 2, -1))
 constant walkers = (MemberEntry("a", "Iterator", List(InstructionEntry), false), MemberEntry("b", "Strict/Iterator", List(InstructionEntry), false), MemberEntry("c", "Number", List(InstructionEntry), false))
 constant Sample = PairCouples(EmitFunction(List(TypeEntry) + Sizing, Sizing, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 4), Sized, Heights))), 2)
@@ -41,8 +42,8 @@ Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	halves = KindShapes(function).Halves(function.TypeOf(typeName, true))
 	temp = "%t" + position + "c"
 	packed = IrText.Indent + temp + "p = func.call @strict_two_packed(" + temp + "x, " + temp + "y) : (f64, f64) -> f64"
-	first = function.Load(temp + "x", Argument(entry, halves.First.Name, 0))
-	second = function.Load(temp + "y", Argument(entry, halves.Last.Name, 1))
+	first = Given(entry, halves.First.Name, 0, temp + "x")
+	second = Given(entry, halves.Last.Name, 1, temp + "y")
 	(first, second, packed, function.Store(temp + "p", "%r" + entry.payload(0)))
 Single(entry InstructionEntry, kind Text) Texts
 	sampleShapes.IsHalf(MemberEntry("Width", TypeName.Number, List(InstructionEntry) + Heights, false, 32)) is false
@@ -53,8 +54,14 @@ Single(entry InstructionEntry, kind Text) Texts
 	temp = "%t" + position + "c"
 	rounding = member.Bits is 8 then "@strict_byte(" else strictSingle
 	rounded = IrText.Indent + temp + "r = func.call " + rounding + temp + "x) : (f64) -> f64"
-	loaded = function.Load(temp + "x", Argument(entry, member.Name, 0))
+	loaded = Given(entry, member.Name, 0, temp + "x")
 	(loaded, rounded, function.Store(temp + "r", "%r" + entry.payload(0)))
+Given(entry InstructionEntry, name Text, fallback Number, target Text) Text
+	Sample.Given(Sized, "Height", 0, "%y") is "    %y = llvm.load %r1 : !llvm.ptr -> f64"
+	Sample.Given(unsized, "Height", 1, "%y") is "    %y = arith.constant 0x0000000000000000 : f64"
+	isGiven = PayloadDecoder(entry).Arguments.Length > 0
+	defaulted = ByteLanes(function, position).Default(entry, name, target)
+	isGiven then function.Load(target, Argument(entry, name, fallback)) else defaulted
 Argument(entry InstructionEntry, name Text, fallback Number) Text
 	sampleShapes.IsHalf(MemberEntry("Width", "Strict/Number", List(InstructionEntry), false)) is false
 	Sample.Argument(Sized, "Height", 0) is "%r1"

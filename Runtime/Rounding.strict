@@ -14,6 +14,7 @@ constant byteCall = Invocation(Natives.NewShape.entry, (VmValue.OfNumber(3), VmV
 constant Maximal = VmValue("Strict/Byte", 0, "", (VmValue.None, VmValue.OfNumber(255)))
 constant plainTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Logger", "Strict/Texts", "Strict/Numbers", "Strict/Bytes", "Number", "Text", "Boolean")
 constant noItems = List(VmValue)
+constant iterating = "iterator"
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry))
 constant plainKinds = (TypeName.Text, TypeName.Boolean, TypeName.None, TypeName.List)
 Of(original VmValue) VmValue
@@ -145,8 +146,9 @@ Positional(call Invocation, name Text, position Number) Number
 	Single.Positional(Swapped, "width", 1) is 1
 	Single.Positional(Swapped, "width", 0) is 1
 	Single.Positional(Swapped, "missing", 0) is 0
-	if call.ParameterName(position) is name
-		return position
+	Single.Positional(Swapped, iterating, 0) is Swapped.Count
+	if name is iterating or call.ParameterName(position) is name
+		return name is iterating then call.Count else position
 	found = call.ParameterNames.Index(name)
 	isCopy = call.entry.payload(call.Flag) is 1
 	found >= 0 then found else isCopy then call.Count else position

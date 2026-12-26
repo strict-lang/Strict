@@ -17,3 +17,14 @@ Colors(rows List(Colors)) Text
 Mixed Text
 	NestedTexts.Mixed is "((1, a), (2, b))"
 	((1, "a"), (2, "b")) to Text
+Unset Text
+	NestedTexts.Unset is "(0, 0) 0"
+	size = Size
+	"" + size + " " + size.Width
+Black Text
+	NestedTexts.Black is "(0, 0, 0, 255) 255"
+	tint = Color
+	"" + tint + " " + tint.Alpha
+Span(first Number, end Number) Text
+	NestedTexts.Span(1, 2) is "(1, 2)"
+	Range(first, end) to Text
