@@ -1,7 +1,7 @@
 has function EmitFunction
 has position Number
 constant Row = WholeLoopEmit(KernelSamples.Row, 6)
-constant Entering = "cf.cond_br %t6whok, ^loop6whole(%t6whz, %t6wh2 : i64, i64), ^loop6generic"
+constant Entering = "cf.cond_br %t6whok, ^loop6whole(%t6whz, %t6wh2 : i64, i64), ^loop6plain"
 constant loopCompared = ("    %t6whn = arith.fptosi %t6n : f64 to i64", "    " + Entering, "  ^loop6whole(%t6ki: i64, %t6u0: i64):", "    %t6whm = arith.cmpi slt, %t6ki, %t6whn : i64")
 constant bodyStarted = ("    cf.cond_br %t6whm, ^loop6wholebody, ^loop6wholeexit", "  ^loop6wholebody:", "    %t6whone = arith.constant 1 : i64", "    %t6gs = arith.addi %t6ki, %t6whz : i64", "    %t6cs = arith.addi %t6ki, %t6whz : i64")
 constant Started = loopCompared + bodyStarted
@@ -38,12 +38,12 @@ constant whnext = "whnext"
 constant arithAddi = " = arith.addi "
 Versioned Texts
 	Text.Combine(BodyWiring.WholeLoop(Row).Versioned).IndexOf(Entering) > 0
-	BodyWiring.WholeLoop(Row).Versioned.Last is "  ^loop6generic:"
+	BodyWiring.WholeLoop(Row).Versioned.Last is "  ^loop6plain:"
 	WholeLoopEmit(StepFacts.Counting, 0).Versioned.Length is 0
-	Text.Combine(EmitLoops(BodyWiring.Wire(KernelSamples.Row), 6).Begin).IndexOf("  ^loop6generic:") > 0
+	Text.Combine(EmitLoops(BodyWiring.Wire(KernelSamples.Row), 6).Begin).IndexOf("  ^loop6plain:") > 0
 	if WholeEmit(function, position).IsWhole is false
 		return List(Text)
-	WholeGuard(function, position).Guarded + Counted + Looped + Exited + (loop + position + "generic:")
+	WholeGuard(function, position).Guarded + Counted + Looped + Exited + (loop + position + "plain:")
 Counted Texts
 	Row.Counted is Started
 	Row.Counted.Last is "    %t6cs = arith.addi %t6ki, %t6whz : i64"
@@ -63,7 +63,7 @@ Entered Text
 	for StepEntry(single.function, single.position).Carried
 		initial = initial + ", " + Temp("wh" + (first + index))
 	arguments = "(" + Temp(whz) + initial + IrText.OfI64 + single.Repeat("", IrText.I64) + ")"
-	cfCondBr + Temp("whok") + loopText + position + whole + arguments + loopText + position + "generic"
+	cfCondBr + Temp("whok") + loopText + position + whole + arguments + loopText + position + "plain"
 Looped Texts
 	BodyWiring.WholeLoop(Row).Looped.Last is "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)"
 	single = SingleEmit(function, position)

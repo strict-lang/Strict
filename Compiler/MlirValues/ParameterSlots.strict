@@ -37,6 +37,8 @@ constant Bytes = ParameterSlots(
 constant Lanes = ParameterSlots(ByteLanes.Collecting)
 constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
 constant Membered = ParameterSlots(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry("Picked", List(MemberEntry), "Strict/List(Number)", GpuNumberSamples.Picking)))
+constant ByteHolding = TypeEntry("Strict/ByteHolding", List(MemberEntry) + StepFacts.ByteNumbers, List(MethodEntry))
+constant ByteMembered = ParameterSlots(EmitFunction(List(TypeEntry) + ByteHolding, ByteHolding, Membered.function.method))
 constant Texting = TypeEntry("Strict/Text", Holding.members, List(MethodEntry))
 constant Pairs = ParameterSlots(EmitFunction(List(TypeEntry) + PairSlots.Pairing, PairSlots.Pairing, Membered.function.method))
 constant memberedLayout = Layout(Membered.function)
@@ -67,9 +69,12 @@ Hoist(entries List(MemberEntry)) Texts
 	lines
 HasList(entries List(MemberEntry)) Boolean
 	Reading.HasList(Reading.function.method.parameters)
+	Reading.HasList(List(MemberEntry) + StepFacts.ByteNumbers)
+	ByteMembered.Hoist(Layout(ByteMembered.function).Indexed).Last.IndexOf("@strict_list_host_bytes(%q_numbers)") > 0
 	Reading.HasList(List(MemberEntry)) is false
+	Reading.HasList(List(MemberEntry) + MemberEntry.LoggerMember) is false
 	for entries
-		if value.typeName.StartsWith("Strict/List(")
+		if NumberFormats.IsPackedList(value.typeName)
 			return true
 	false
 IsLanes(name Text) Boolean

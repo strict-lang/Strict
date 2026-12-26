@@ -5,6 +5,8 @@ constant Lookup = Crc(List(Number)).Table
 Value Number
 	Crc(49, 50, 51, 52, 53, 54, 55, 56, 57).Value is 3.421780262e9
 	Crc(104, 105).Value is 3.633523372e9
+	Crc("123456789".Bytes).Value is 3.421780262e9 and Crc(List(Byte)).Value is 0
+	Crc((-1, 300)).Value is 3.760554862e9 and Crc((49.9, 50)).Value is 1.330857165e9
 	mutable crc = allBits
 	for bytes
 		crc = Lookup((crc xor value) and Byte.Max) xor (crc / Byte.Values).Floor

@@ -19,6 +19,12 @@ constant workerSums = (600, 600, 600, 600, 600, 600, 600, 600)
 constant rowTotal = 10700
 constant lastStart = 99
 constant unsorted = ("z", "a", "m")
+constant expectedCrc = 3.421780262e9
+constant fourBytesSum = 202
+constant crcDigits = "123456789"
+constant crcPrefix = "1234"
+constant mixedTail = (1.5, 300)
+constant mixedExpected = (97, 98, 1.5, 300)
 BigBytes Bytes
 	CheckSlice.BigBytes.Length is size
 	for size
@@ -89,7 +95,24 @@ IsListReuseOk Boolean slow
 	shared = row
 	row = (9, 8, 7, 6, 5, 4, 3, 2, 1)
 	shared.First is lastStart and RefusedReuse(row).numbers.First is 9 and RefusedReuse(List(Number)).IsOk
+IndexedBytesSum(raw Bytes) Number
+	CheckSlice.IndexedBytesSum(crcPrefix.Bytes) is fourBytesSum
+	mutable total = 0
+	for raw.Length
+		total = total + raw(index)
+	total
+IsPackedBytesAndCrcOk Boolean slow
+	joined = crcPrefix.Bytes + "56789".Bytes
+	if joined is not crcDigits.Bytes or joined is "123456780".Bytes or Text.Utf8(joined) is not crcDigits
+		return false
+	if List(Byte) + joined is not joined or joined + List(Byte) is not joined or Text.Utf8(List(Byte)) is not ""
+		return false
+	if "ab".Bytes + mixedTail is not mixedExpected or IndexedBytesSum(crcPrefix.Bytes) is not fourBytesSum
+		return false
+	Crc(joined).Value is expectedCrc and Crc(List(Byte)).Value is 0 and Crc(BigBytes).Value > 0
 Run slow
 	if IsSliceOk is false or IsTextSortOk is false or IsConcurrentCollectOk is false or IsListReuseOk is false
 		return Error("CheckSliceFailed")
+	if IsPackedBytesAndCrcOk is false
+		return Error("CheckPackedBytesFailed")
 	logger.Log("CheckSlice passed")

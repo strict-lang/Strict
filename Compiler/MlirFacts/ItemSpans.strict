@@ -1,14 +1,24 @@
 has function EmitFunction
 has position Number
+constant strictBytes = "Strict/Bytes"
+constant byteKinds = ("Bytes", "List(Byte)", strictBytes, "Strict/List(Byte)")
+constant otherBytesType = TypeEntry("Other/Bytes", List(MemberEntry), List(MethodEntry))
 Iterated Number
 	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Iterated is 9
+	ItemSpans.Looping(List(TypeEntry), strictBytes).Iterated is 9
+	ItemSpans.Looping(List(TypeEntry) + otherBytesType, "Other/Bytes").Iterated is 0
 	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Iterated is NumberFormats.LanesFormat
 	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Iterated is 0
 	entry = function.method.instructions(position)
 	kind = entry.payload(1) is 1 then "" else KindFacts(function).KindOf(position, entry.payload(0))
-	if kind is in ("Bytes", "List(Byte)")
+	if kind is in byteKinds and function.TypeOf(kind).Name is in byteKinds + ""
 		return 9
 	KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind)) then NumberFormats.LanesFormat else 0
+Looping(types List(TypeEntry), loadedKind Text) ItemSpans
+	ItemSpans.Looping(List(TypeEntry), strictBytes).position is 1
+	load = InstructionEntry(InstructionType.LoadConstantToRegister, loadedKind, (0, 6, -1, 0))
+	steps = (load, InstructionEntry.LoopBegin(0, -1), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
+	ItemSpans(EmitFunction(types, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", steps)), 1)
 Item Text
 	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Item is "byte"
 	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Item is "lane"

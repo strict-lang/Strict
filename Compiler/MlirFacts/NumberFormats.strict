@@ -2,6 +2,7 @@ constant Float32Format = 32
 constant BFloat16Format = 17
 constant LanesFormat = 33
 constant PackedNames = ("Float32s", "BFloat16s", "Float8s", "Bytes")
+constant packedTypes = ("Strict/Float32s", "Strict/NeuralNetworks/BFloat16s", "Strict/Float8s", "Strict/Bytes")
 constant Formats = (Float32Format, BFloat16Format, 7, 9)
 constant Digits = "0123456789ABCDEF"
 constant HexBase = 16
@@ -37,6 +38,12 @@ IsReference(kind Text) Boolean
 	NumberFormats.IsReference("List(Text)") and NumberFormats.IsReference("Shape") is false
 	NumberFormats.IsReference("Text or Number") is false
 	kind.IndexOf(orText) < 0 and (kind is "Text" or kind.StartsWith(list))
+IsPackedList(typeName Text) Boolean
+	NumberFormats.IsPackedList("Strict/Bytes") and NumberFormats.IsPackedList("Strict/List(Byte)")
+	NumberFormats.IsPackedList("Strict/NeuralNetworks/BFloat16s") and NumberFormats.IsPackedList("Strict/Float32s")
+	NumberFormats.IsPackedList("Other/Bytes") is false and NumberFormats.IsPackedList("Strict/Inner/Bytes") is false
+	NumberFormats.IsPackedList("Strict/Dictionary(Text, Number)") is false
+	typeName.StartsWith("Strict/List(") or typeName is in packedTypes
 Hex(number Number) Text
 	NumberFormats.Hex(-2) is "0xC000000000000000"
 	bytes = ByteEncoder.Empty.Double(number).bytes

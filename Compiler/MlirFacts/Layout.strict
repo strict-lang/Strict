@@ -26,6 +26,8 @@ constant Keyed = "Dictionary("
 constant iterated = "Iterator("
 constant Plain = ("Number", "Text", "Boolean", "Character", "None")
 constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
+constant mutatedBytes = MethodEntry("Run", List(MemberEntry) + StepFacts.ByteNumbers, "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "numbers")))
+constant foreignBytes = MethodEntry("Run", List(MemberEntry) + MemberEntry("numbers", "Other/Bytes", List(InstructionEntry), false), "None", List(InstructionEntry))
 constant list = "List("
 IsAliased(entry InstructionEntry, position Number) Boolean
 	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "value", (2, 1, -1)), 2)
@@ -131,15 +133,22 @@ FixedLists Texts
 	Layout(ParameterSlots.Reading.function).FixedLists is ("numbers")
 	Layout(LoopSamples.Listed).FixedLists.Length is 0
 	Layout(ParameterSlots.Membered.function).FixedLists is ("numbers")
+	Layout(StepFacts.Bytewise).FixedLists is ("numbers")
+	Layout(ParameterSlots.ByteMembered.function).FixedLists is ("numbers")
+	Layout(EmitFunction(StepFacts.Bytewise, method = mutatedBytes)).FixedLists.Length is 0
+	Layout(EmitFunction(StepFacts.Bytewise, method = foreignBytes)).FixedLists.Length is 0
 	if function.method.Name.StartsWith("$Tests")
 		return List(Text)
 	for function.method.parameters + Indexed
-		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)
+		if NumberFormats.IsPackedList(value.typeName) and IsFixed(value.Name)
 			value.Name
 IsBytes(name Text) Boolean
 	Layout(ParameterSlots.Bytes.function).IsBytes("pixels")
+	Layout(StepFacts.Bytewise).IsBytes("numbers")
+	Layout(ParameterSlots.ByteMembered.function).IsBytes("numbers")
 	Layout(ParameterSlots.Reading.function).IsBytes("numbers") is false
-	for function.method.parameters
+	Layout(ParameterSlots.Membered.function).IsBytes("numbers") is false
+	for function.method.parameters + Indexed
 		if value.Name is name and value.typeName is in ("Strict/List(Byte)", "Strict/Bytes")
 			return true
 	false
