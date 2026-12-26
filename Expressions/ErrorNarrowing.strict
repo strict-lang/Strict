@@ -102,6 +102,22 @@ Alternative(type Text, written Text) Text
 		if value is written or elements.Length > 0 and fits.Unwrap(value) is elements
 			return value
 	""
+Chosen(type Text, declared Text) Text
+	plain.Chosen("Text", "Number or Text") is "Text" and plain.Chosen("Boolean", "Number or Text") is "Number"
+	plain.Chosen("Number or Text", "Number") is "Number or Text" and plain.Chosen("Text", "Number") is "Number"
+	plain.Chosen("Numbers", "Number or List(Number)") is "List(Number)"
+	if Alternatives(type).Length > 1
+		return type
+	for Alternatives(declared)
+		if ArgumentTypes(inference).IsBaseMismatch(type, value) is false
+			return value
+	Alternatives(declared).First
+Alternatives(type Text) Texts
+	ErrorNarrowing.Alternatives("Number or List(Text)") is ("Number", "List(Text)")
+	ErrorNarrowing.Alternatives("List(Number or Text)") is ("List(Number or Text)")
+	at = type.IndexOf(orText)
+	bracket = type.IndexOf("(")
+	at > 0 and (bracket < 0 or at < bracket) then type.Split(orText) else List(Text) + type
 Exclude(body Node, at Number, scope Scope, methods Scope) Scope
 	plain.Exclude(cases, 1, mixedA, mixedA) is mixedA
 	subject = scope.TypeOf(cased)

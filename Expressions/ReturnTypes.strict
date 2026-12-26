@@ -126,6 +126,8 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Mismatch(Node(NodeKind.Binary, "then", (Judged.statement, Judged.statement)), Judged, Named, Counting) is ""
 	constant fallback = Parser(Tokenizer("name else 5").Tokens).Parse
 	naming.Mismatch(fallback, Joined, Named, Counting) is ""
+	naming.Mismatch(Joined.statement, Joined, Named, ("C Number or Boolean", "	value")).EndsWith("for Number or Boolean")
+	naming.Mismatch(Joined.statement, Joined, Named, ("Counting(a Number or Text) Number", "	value")) is not ""
 	if node.Kind is NodeKind.ElseValue or node.text is Keyword.Then
 		return Mismatch(node.children.Last, scoped, current, lines)
 	if node.text is Keyword.Else and node.children(0).text is Keyword.Then
@@ -134,8 +136,11 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	declared = Declare(lines, scoped.line)
 	type = inference.TypeOf(node, scoped.scope, current)
 	isSingle = inference.types.IsPlural(declared) and inference.types.ElementType(declared) is type
-	other = node.text is Keyword.Else or "or" is in Header(lines, scoped.line).tokens then "" else Other(type, declared)
-	isSingle then returnTypeMismatchA + type + isReturnedFor + declared + hint else other
+	chosen = ErrorNarrowing(inference).Chosen(type, declared)
+	other = node.text is Keyword.Else or chosen is type then "" else Other(type, chosen)
+	isSingle then returnTypeMismatchA + type + isReturnedFor + declared + hint else other.Replace(
+		isReturnedFor + chosen, isReturnedFor + declared
+	)
 Branch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Branch(Judged.statement, Judged, Named, Counting) is ""
 	naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
