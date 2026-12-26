@@ -84,6 +84,9 @@ Convert(instance VmValue, target Text) VmValue
 		return ConvertList(instance, target)
 	if target is in (strictNumber, "Strict/Byte")
 		return instance.kind is in numberKinds then VmValue.OfNumber(instance.number) else Parse(instance.text)
+	if target is not in (strictCharacter, strictText)
+		missing = TypeEntry.ShortName(instance.kind) + ".to " + TypeEntry.ShortName(target)
+		return VmValue.OfError("MethodNotFound: " + missing)
 	target is strictCharacter then ConvertCharacter(instance) else VmValue(
 		TypeName.Text, 0, instance to Text, List(VmValue)
 	)
@@ -101,6 +104,7 @@ ConvertCharacter(instance VmValue) VmValue
 ConvertList(instance VmValue, target Text) VmValue
 	Shapes.ConvertList(VmValue.OfList(VmValue.OfNumber(6)), "Strict/List(Number)").items.First.number is 6
 	Shapes.ConvertList(VmValue.OfList(VmValue.OfText("nope")), "Strict/List(Number)").kind is in VmValue.ErrorKinds
+	Shapes.Convert(VmValue.OfNumber(5), "Strict/Shape") is VmValue.OfError("MethodNotFound: Number.to Shape")
 	mutable converted = List(Mutable(VmValue))
 	for instance.items
 		entry = Convert(value, target is "Strict/List(Text)" then strictText else strictNumber)
