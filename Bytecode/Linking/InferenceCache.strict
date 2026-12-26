@@ -72,7 +72,10 @@ Update(files Texts, stamps Numbers) TypeInference
 	for decoded
 		if value.folder is Directory.Current and value.base.files is files and value.stamps.Length is stamps.Length
 			changed = FindChanged(value.stamps, stamps)
-			if changed.Length is 0
+			isHit = changed.Length is 0 or changed.Length <= InferenceDisk.MaxLeaves and FrontendStamp(
+				""
+			).InvalidNames(files, value.stamps, stamps, List(Number)).Length is 0
+			if isHit
 				return value.joined
 			if changed.Length <= InferenceDisk.MaxLeaves
 				shapes = Phases.Shapes(files)

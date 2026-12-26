@@ -27,7 +27,10 @@ Keep(last Answer, current Text, isSame Boolean) Answer slow
 	home = Enter
 	kept = last.Keep(current, isSame)
 	Directory.Change(home)
-	kept
+	isSeed = arguments.Length > 0 and arguments(0) is building and isSame and kept.Types.Length is 0
+	isSeed and last.Types.Length > 1 and last.Types.Length is last.signatures.Length + 1 then Answer(
+		kept, Types = last.Types, signatures = last.signatures
+	) else kept
 Stamp(carried Answer, started Number, verified Dictionary(Text, Number)) Answer slow
 	IsReady and Request.Stamp(Unstamped, Time.Now + 60, Dictionary(Text, Number)).stamps(key) is BinarySources.Stamp(inner)
 	BinarySources.Stamp(inner) > 0 and File(inner).Exists
