@@ -199,10 +199,8 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
-		isSameSet or BodyReuse.HasConstantChange(
-			BodyReuse.Select(files, sourceStamps, indexed), constantLines, true
-		) is false and AnswerKey.IsSeeded(seedTypes, seedSignatures, path, sourceStamps) then value else Execute(
-			value, seedTypes = List(TypeEntry), seedSignatures = List(Text)
+		PendingStore.Empty.ServeHost(
+			value, path, files, isSameSet then List(Text) else BodyReuse.Select(files, sourceStamps, indexed)
 		),
 		known = isSameSet and known.Length > 0 then (
 			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
@@ -229,8 +227,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		)
 	).Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
-		types = answer.Types
-		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
+		logger.Log(Summary(
+			0, path, false, 0, 0, SlowTests.CountFirst(answer.Types), false, LeftOutTests.Find(answer.Types)
+		))
 	isLate = isWarm is false and answer.code is 0 and answer.pending.IsEmpty is false
 	AnswerCache.Save(
 		isLate then Answer(

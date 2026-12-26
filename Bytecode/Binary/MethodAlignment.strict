@@ -33,6 +33,16 @@ Fits Boolean
 	if aligned.Length < prior.methods.Length or IsSafeAdded(aligned, prior.methods.Length) is false
 		return false
 	HasSameDefaults and HasSameMutations
+HasSameMembers Boolean
+	Sample.HasSameMembers
+	if prior.members.Length is not next.members.Length
+		return false
+	for prior.members
+		other = next.members(index)
+		isConst = value.IsConstant and other.IsConstant and value.Name is other.Name and value.typeName is other.typeName
+		if value is not other and isConst is false
+			return false
+	true
 IsSafeAdded(aligned List(MethodEntry), start Number) Boolean
 	Sample.IsSafeAdded(List(MethodEntry) + Mutating, 0) is false
 	Sample.IsSafeAdded(List(MethodEntry) + MethodEntry.HelloRun, 0) is false

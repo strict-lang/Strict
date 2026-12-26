@@ -64,13 +64,15 @@ Refresh(prepared Linker) Linker slow
 		if path is in edited and ConstantsOf(path) is not ""
 			known(value) = Compile(Linker(prepared, Known = known), value, entries(index + 1).Name)
 	Linker(prepared, Known = known)
-Select(files Texts, before Dictionary(Text, Number), current Dictionary(Text, Number)) Texts
+Select(files Texts, before Dictionary(Text, Number), current Dictionary(Text, Number), onlyExisting = false) Texts
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 2))) is ("a.strict")
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 1))).Length is 0
+	BodyReuse.Select(List(Text) + "b.strict", Dictionary(("a.strict", 1)), Dictionary(("b.strict", 2)), true).Length is 0
 	if before.Length is 0
 		return List(Text)
 	for files
-		if value is not in before or value is not in current or before(value) is not current(value)
+		missing = onlyExisting is false and value is not in before
+		if missing or value is in before and (value is not in current or before(value) is not current(value))
 			value
 MergedMain(entry TypeEntry, last TypeEntry) TypeEntry
 	Sample.MergedMain(Linker.Go, Linker.Go) is Linker.Go
@@ -89,7 +91,7 @@ Compile(prepared Linker, signature Text, name Text) TypeEntry slow
 FitsMain(entry TypeEntry, last TypeEntry) Boolean
 	Sample.FitsMain(Linker.Go, Linker.Go)
 	Sample.FitsMain(Linker.Counted, Linker.Go) is false
-	if entry.Name is not last.Name or entry.members is not last.members
+	if entry.Name is not last.Name or MethodAlignment(entry, last).HasSameMembers is false
 		return false
 	if (FrontProfile.Names(entry.methods) - FrontProfile.Names(last.methods)).Length > 0
 		return false
@@ -97,7 +99,7 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or prior.members is not next.members
+	if prior.Name is not next.Name or MethodAlignment(prior, next).HasSameMembers is false
 		return false
 	if MethodAlignment(prior, next).Fits is false
 		return false

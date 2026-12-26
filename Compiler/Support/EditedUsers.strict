@@ -186,8 +186,10 @@ MentionsAny(names Texts, editedFile Text) Boolean slow
 	false
 ContainsAny(path Text, names Texts) Boolean slow
 	None.ContainsAny("MissingFileProbe.strict", List(Text) + "Any") is false
-	content = Text.Combine(Fusion.Read(path), "\n")
+	if File(path).Exists is false
+		return false
+	words = Tokenizer(Text.Combine(Fusion.Read(path), "\n")).Names
 	for names
-		if content.IndexOf(value) >= 0
+		if value is in words
 			return true
 	false

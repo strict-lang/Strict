@@ -85,7 +85,9 @@ SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Exe
 	seedStamps = path is not "" and execute.seedTypes.Length is 0 then AnswerKey.SeedStamps(path) else Dictionary(
 		Text, Number
 	)
-	raw = seedStamps.Length > 0 then BodyReuse.Select(sourced.sources, seedStamps, sourced.Indexed) else List(Text)
+	raw = seedStamps.Length > 0 then BodyReuse.Select(sourced.sources, seedStamps, sourced.Indexed, true) else List(
+		Text
+	)
 	edited = seedStamps.Length > 0 then (
 		execute.constantLines.Length is 0 and HasSameSigs(raw) then raw else BodyReuse.ConstantUsers(
 			sourced.sources, raw, execute.constantLines, FileCompiler.Normalize(path)
@@ -124,3 +126,15 @@ ReusedEntries(cache BinaryFile, ownName Text, editedFiles Texts) Dictionary(Text
 		if value.Name.EndsWith(bytecodeExt) and TypeEntry.ShortName(value.Name.Replace(bytecodeExt, "")) is not in skipped
 			map(value.Name) = value
 	map
+ServeHost(execute Execute, path Text, files Texts, changed Texts) Execute slow
+	PendingStore.Empty.ServeHost(Execute, "Missing.strict", List(Text), List(Text)) is Execute
+	seeds = execute.seedTypes.Length > 0 then execute.seedTypes else AnswerKey.Fallback(path, files, changed)
+	sigs = execute.seedTypes.Length > 0 then execute.seedSignatures else (
+		seeds.Length > 1 then AnswerKey.SeedSignatures(seeds) else List(Text)
+	)
+	isValid = changed.Length is 0 or BodyReuse.HasConstantChange(
+		changed, execute.constantLines, true
+	) is false and AnswerKey.IsSeeded(seeds, sigs, path, execute.sourceStamps)
+	isValid then Execute(execute, seedTypes = seeds, seedSignatures = sigs) else Execute(
+		execute, seedTypes = List(TypeEntry), seedSignatures = List(Text)
+	)
