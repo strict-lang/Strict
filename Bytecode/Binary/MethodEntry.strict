@@ -125,9 +125,16 @@ SignatureTypes Texts
 InvokedTypes Texts
 	Converting.InvokedTypes is ("Strict/Text")
 	HelloRun.InvokedTypes.Length is 0
+	constant listed = InstructionEntry.Invoke(0, ("Strict/List(Tag)", "to", "Strict/Text"), List(Number), -1)
+	constant converting = MethodEntry(HelloRun, instructions = List(InstructionEntry) + listed)
+	converting.InvokedTypes is ("Strict/List(Tag)", "Strict/Text")
+	mutable types = List(Mutable(Text))
 	for instructions
 		if value.kind is InstructionType.Invoke
-			value.texts(2)
+			if value.texts(1) is "to" and value.texts.First.EndsWith(")")
+				types.Add(value.texts.First)
+			types.Add(value.texts(2))
+	types
 Invoked Texts
 	GoRun.Invoked is ("Strict/B.Go")
 	Linker.DictionaryCode.Invoked is ("Strict/Dictionary(Number, Text).Code", "Strict/Text.Code")
