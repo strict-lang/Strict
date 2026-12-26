@@ -158,7 +158,7 @@ ConstantUsers(files Texts, changed Texts, prior Dictionary(Text, Text), main = "
 	if marked.Length is 0
 		return changed
 	spread = ChangedTypes.Of(files).Spread(marked)
-	names = KnownMentions.UsedConstants(files, spread, prior)
+	names = KnownMentions.UsedConstants(files, spread, prior, changed)
 	for files
 		if value is in changed or value is not main and ChangedTypes.IsAny(
 			SourceFiles(".").Mention(value), spread

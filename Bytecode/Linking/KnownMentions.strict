@@ -234,14 +234,20 @@ MarkedConstants(edited Texts, prior Dictionary(Text, Text)) Dictionary(Text, Boo
 		if Text.Combine(found, "\n") is not (key is in prior then prior(key) else "")
 			marked(ResolveCheck.TypeName(value)) = true
 	marked
-UsedConstants(files Texts, spread Dictionary(Text, Boolean), prior Dictionary(Text, Text)) Texts
+UsedConstants(files Texts, spread Dictionary(Text, Boolean), prior Dictionary(Text, Text), edited = List(Text)) Texts
 	KnownMentions.UsedConstants(List(Text), Dictionary(Text, Boolean), Dictionary(Text, Text)).Length is 0
+	KnownMentions.UsedConstants(
+		(missingFile, crateLead),
+		Dictionary(("Missing", true)),
+		Dictionary((constKey + missingFile, constPrefix + "Lim = 1")),
+		List(Text) + missingFile
+	) is ("Lim")
 	mutable names = List(Mutable(Text))
-	for files
-		if ResolveCheck.TypeName(value) is in spread
+	for edited.Length > 0 then edited else files
+		if edited.Length > 0 or ResolveCheck.TypeName(value) is in spread
 			oldLines = constKey + value is in prior then prior(constKey + value).Split("\n") else List(Text)
-			lines = oldLines + (File(value).Exists then ConstantLines(Fusion.Read(value)).Unindented else List(Text))
-			for lines
+			nowLines = File(value).Exists then ConstantLines(Fusion.Read(value)).Unindented else List(Text)
+			for edited.Length > 0 then oldLines - nowLines + (nowLines - oldLines) else oldLines + nowLines
 				name = value.StartsWith(constPrefix) then value.Substring(9).Trim.Split(" ").First.Split("=").First.Split(
 					"("
 				).First else ""

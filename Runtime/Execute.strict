@@ -195,7 +195,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources)
 	files = Source(path, root, sources)
-	checked = BinarySources(files).Stamped(sourceStamps)
+	checked = BinarySources(files).Stamped(sourceStamps, false)
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
@@ -266,7 +266,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	shouldTest = isTested and (isSeedFailed or TestReach(seedTypes, linked.entries).IsNeeded(selection))
-	deferredTests = isTested and isDeferringTests and IsEdited(path) is false and selection is ""
+	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is ""
 	tested = shouldTest and deferredTests is false then TestTypes(
 		linked.entries, path, isQuiet
 	) else Answer(0, known, constants = cached)
@@ -303,13 +303,10 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
 	indexed = linked.linker.Sourced.Indexed
 	for linked.linker.Sourced.sources
-		sigKey = RealPath.Key(TypeSource.Absolute(value))
-		if value is not in sourceStamps or Memo.Has(sigKey, LinkSignature.SigHashKind) is false or (
-			sourceStamps(value) is not indexed(value)
-		)
-			ignore(BinarySources.Stamp(value) is not indexed(value) or Memo.Keep(
-				sigKey, LinkSignature.SigHashKind, SourceScans.Describe(value, indexed(value))
-			).Length > 0)
+		if value is not in sourceStamps or sourceStamps(value) is not indexed(value)
+			sigKey = RealPath.Key(TypeSource.Absolute(value))
+			if Memo.Has(sigKey, LinkSignature.SigHashKind) is false or BinarySources.Stamp(value) is not indexed(value)
+				ignore(Memo.Keep(sigKey, LinkSignature.SigHashKind, SourceScans.Describe(value, indexed(value))).Length > 0)
 	Answer(
 		answer,
 		known = answer.Forget(own),

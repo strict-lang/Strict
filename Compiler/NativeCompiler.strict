@@ -90,10 +90,10 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	verified = runningTests.FinishChanged(ToldSlow.Judge(builder.tested), gate, Configure(Options(rest)).isFull)
-	answer = verified.code is not 0 then Answer(verified, code = 0) else Answer(
+	answer = verified.code % TestCodegen.SlowStep is not 0 then Answer(verified, code = 0) else Answer(
 		builder.answer,
 		known = isClean then builder.answer.known else gate.known,
-		stamps = isClean then builder.answer.stamps else gate.stamps,
+		stamps = isClean then builder.answer.stamps else (verified.code > 0 then verified.stamps else gate.stamps),
 		files = isClean then builder.answer.files else gate.files,
 		Types = isClean then builder.answer.Types else gate.Types,
 		signatures = isClean then builder.answer.signatures else gate.signatures,

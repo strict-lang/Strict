@@ -25,21 +25,25 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	ParallelTests(Logger).Prepare(Answer.Empty, List(Text), List(TypeEntry), Dictionary(Text, Number)).target is ""
 	if gate.Types.Length is 0 or gate.pending.NeedsTests is false and Path(path).FileName.text is "Strict.strict"
 		return value
-	child = gate.pending.NeedsTests and TestChild(logger).IsApart(gate.Types.First, GpuMemory.HostTotal) then TestChild(
-		logger, path
-	).Start else TestChild(logger)
-	started = Process.Elapsed
-	foundTargets = gate.pending.NeedsTests then Inside(
-		TestReach(oldTypes, gate.Types).Affected, gate.Types.First, child.donePath is not ""
-	) else List(TypeEntry)
-	Phases.Report("Frontend / reached tests (" + foundTargets.Length + " types)", started)
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
 	seedStamps = AnswerKey.SeededStamps(path, oldStamps)
 	recorded = seedStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(
 		gate.files
 	) else List(Text)
+	prior = oldTypes.Length > 0 then oldTypes else AnswerKey.Fallback(
+		path, gate.files, recorded.Length > 0 then recorded else BodyReuse.Select(gate.files, seedStamps, gate.stamps)
+	)
+	child = gate.pending.NeedsTests and NativeCompiler.Configure(
+		NativeCompiler.Options(rest)
+	).isFull and TestChild(logger).IsApart(gate.Types.First, GpuMemory.HostTotal) then TestChild(
+		logger, path
+	).Start else TestChild(logger)
+	started = Process.Elapsed
+	foundTargets = gate.pending.NeedsTests then Inside(
+		TestReach(prior, gate.Types).Affected, gate.Types.First, child.donePath is not ""
+	) else List(TypeEntry)
+	Phases.Report("Frontend / reached tests (" + foundTargets.Length + " types)", started)
 	foundRounds = DepRounds(ChangedFiles(gate, seedStamps, root, recorded), gate, root)
-	prior = oldTypes.Length > 0 then oldTypes else AnswerKey.Fallback(path, gate.files, recorded)
 	foundUsers = NativeCompiler.Configure(NativeCompiler.Options(rest)).isFull then users.Of(
 		gate, seedStamps, recorded, root
 	) else users.Of(gate, seedStamps, recorded, root).Safe(

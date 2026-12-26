@@ -21,13 +21,14 @@ constant nativeAdder = "./Examples/NativeAdd/native/Adder.c"
 constant digestText = "digest128"
 constant stampProject = "stamp1"
 constant stampBase = "stamp0"
-Stamped(known = Dictionary(Text, Number)) BinarySources
+Stamped(known = Dictionary(Text, Number), withDigests = true) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped.digests.First.Length is 32
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
+	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5)), false).digests.Length is 0
 	BinarySources(List(Text) + "./README.md").Stamped.stamps.First > 0 and Memo.Has("./README.md", stampProject)
-	BinarySources(sources, Read(known), digests = ReadDigests)
+	BinarySources(sources, Read(known), digests = withDigests then ReadDigests else List(Text))
 ReadDigests Texts
 	BinarySources(List(Text) + "./Any.strict").ReadDigests.First.Length is 32
 	for sources
@@ -54,7 +55,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	BinarySources.Stamp(nativeAdder, "", 5) is not Mark(5000, File(nativeAdder).Length)
 	root = prefix is "*" then TypeSource.Root else ""
 	resolved = prefix is "*" then (root is "." then "" else RealPath.Key(root) + "/") else prefix
-	isProject = resolved is "" or RealPath.Key(path.Replace("\\", "/")).StartsWith(resolved) is false
+	isProject = resolved is "" then true else RealPath.Key(path.Replace("\\", "/")).StartsWith(resolved) is false
 	memoKind = isProject then stampProject else stampBase
 	cached = changed < 0 then Memo.Texts(path, memoKind) else List(Text)
 	if cached.Length > 0
