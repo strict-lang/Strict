@@ -16,7 +16,7 @@ Keep(lines Texts) slow
 		File(Place).Write(Text.Combine(lines, "\n"))
 	else if File(Place).Exists
 		File(Place).Delete
-Tell(parts Texts, isStrict = File("./Any.strict").Exists) slow
+Tell(parts Texts, isStrict Boolean = File("./Any.strict").Exists) slow
 	Directory.Create(folder + "/obj") is not Error and File(warnedFile).Write("Run\n\t1") is not Error
 	Sample.Keep(List(Text) + sampleLine) is not Error and logger.Capture(true) is ""
 	Sample.Tell(List(Text) + folder, false) is not Error and Sample.Tell(List(Text) + folder, false) is not Error

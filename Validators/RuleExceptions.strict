@@ -42,7 +42,7 @@ Warnings(issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists
 		isLoose = value.ruleName is RedundantTypes.Rule or value.ruleName is TypePrefixes.Rule and hasPrefixes is false
 		if isLoose and isStrict is false
 			value
-WarningLines(path Text, issues ValidationIssues, isStrict = File("./Any.strict").Exists) Texts
+WarningLines(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) Texts
 	None.WarningLines("A.strict", (Issued, redundant), false) is (
 		"Warning: A.strict:line 1: " + RedundantTypes.Rule + ": x"
 	)
