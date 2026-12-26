@@ -1,0 +1,42 @@
+has folder Text
+has tool Text
+constant main = "App/Main.strict"
+constant origin = "/Origin"
+constant Sample = FreshClone("./obj/output/FreshClone", "")
+constant halved = ("has number", "Half Number", "\tHalved(4).Half is 3", "\tnumber / 2")
+constant doubled = ("has number", "Twice Number", "\tDoubled(4).Twice is 8", "\tnumber * 2")
+constant program = ("has logger", "Run", "\tlogger.Log(\"\" + (Halved(8).Half + Doubled(1).Twice))")
+constant committing = "-c user.name=a -c user.email=a@b commit -q -m cloned"
+constant Untested = "3 committed files were not tested, strict check tests them"
+constant failing = "Test failed: Halved(4).Half is 3"
+constant building = "build " + main
+Write slow
+	Sample.Write is not Error and File(Sample.folder + origin + "/" + main).Exists
+	for List(Text) + "/App" + "/Lib"
+		Directory.Create(folder + origin + value)
+	File(folder + origin + "/Lib/Halved.strict").Write(halved)
+	File(folder + origin + "/Lib/Doubled.strict").Write(doubled)
+	File(folder + origin + "/" + main).Write(program)
+	File(folder + origin + "/.gitignore").Write(("obj/", "Release/", "*.exe"))
+Git(command Text) Text slow
+	Sample.Git("version") is ""
+	ran = Process.RunTool("git", command)
+	ran.exitCode is 0 then "" else " git " + command + ": " + ran.Output + ran.error
+Commit Text slow
+	at = "-C \"" + folder + origin + GitFolder.Own
+	Git("init -q \"" + folder + origin + "\"") + Git(at + "-c core.safecrlf=false add -A") + Git(at + committing)
+Clone(name Text) Text slow
+	cloned = Git("clone -q \"" + folder + origin + "\" \"" + folder + "/" + name + "\"")
+	Directory.Change(folder + "/" + name)
+	cloned
+Problem Text slow
+	Write
+	first = Commit + Clone("Plain") + Ask(building, 0, Untested)
+	again = Process.RunTool(tool, building).Output
+	repeated = again.IndexOf("not tested") >= 0 then " a second build told it again: " + again else ""
+	released = Clone("Released") + Ask(building + " " + Platform.NameOf(Platform.Current).Lower, 1, failing)
+	first + repeated + released + Clone("Full") + Ask(building + " full", 1, failing) + Clone("Checked") + Ask(
+		"check Lib", 1, failing
+	)
+Ask(command Text, code Number, part Text) Text slow
+	FarProject(folder, tool).Ask(command, code, part)

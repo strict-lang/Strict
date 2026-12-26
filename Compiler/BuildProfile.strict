@@ -60,6 +60,9 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty, reason = "") Number
 	answer = compiler.answer
 	if result is 0
 		cache.Save(inputs)
+		UntestedFiles(files, rest(1)).Tell(
+			reason is "no cache" and cache.command is buildVerb and NativeCompiler.IsPlain(rest)
+		)
 	if result is 0 and compiler.delivered is not ""
 		Phases.End(Announce(compiler.delivered))
 	result

@@ -33,7 +33,8 @@ Run Number
 	logger.Log("CheckOutside passed: " + FarProject.Own.Length + " programs of a project without Strict beside it")
 	0
 TryNames(folder Text) Text slow
-	TwinNames(folder + "/Twins", tool).Problem + OwnHelpers(folder + "/Helped", tool).Problem
+	named = TwinNames(folder + "/Twins", tool).Problem + OwnHelpers(folder + "/Helped", tool).Problem
+	named + FreshClone(folder + "/Cloned", tool).Problem
 Release(project FarProject) Text slow
 	Directory.Create(project.folder + "/Validators")
 	File(project.folder + ruleFile).Write(rule)

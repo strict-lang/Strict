@@ -1,0 +1,29 @@
+has files Texts
+has root = "."
+constant folder = "./obj/output/UntestedFiles/"
+constant fresh = folder + "Fresh.strict"
+constant passed = folder + "Passed.strict"
+constant Sample = UntestedFiles((fresh, passed, "../UntestedNeighbor/Near.strict"))
+constant advice = ", strict check tests "
+Find Texts slow
+	File(passed).Write("Go Number\n\tPassed.Go is 1\n\t1") is not Error
+	File(fresh).Write("Go Number\n\t2") is not Error
+	Execute.Test(passed, ".") is 0 and Sample.Find is (fresh)
+	owner = EditedUsers(List(Text), List(Text), root)
+	for files
+		isInside = value.StartsWith("../") is false and owner.IsOwn(value)
+		if isInside and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
+			value
+Hint(count Number) Text
+	Sample.Hint(0) is "" and Sample.Hint(1) is "1 committed file was not tested, strict check tests it"
+	Sample.Hint(12) is "12 committed files were not tested, strict check tests them"
+	if count < 2
+		return count is 0 then "" else "1 committed file was not tested" + advice + "it"
+	count + " committed files were not tested" + advice + "them"
+Tell(isFirst Boolean) slow
+	File(fresh).Write("Go Number\n\t3") is not Error and logger.Capture(true) is ""
+	UntestedFiles(List(Text) + fresh).Tell(true) is not Error and Sample.Tell(false) is not Error
+	logger.Capture(false).Trim is "1 committed file was not tested, strict check tests it"
+	hint = isFirst then Hint(Find.Length) else ""
+	if hint is not ""
+		logger.Log(hint)
