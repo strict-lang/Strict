@@ -1,5 +1,6 @@
 has request Text
 constant line = 6
+constant everyVariable = "="
 constant ownPrefix = "STRICT_"
 constant asked = CallerSettings(Resident.Request("C:/a", ("run", "a.strict"), "1", "7")).Send(("A=1", probed))
 constant probed = "StrictCallerProbe=top\tb=c\nStrictCallerExtra=none"
@@ -9,8 +10,9 @@ Send(variables = CallerSettings.Listed) Text
 	written = Text.Combine(variables, Resident.Parting).Replace("\n", Resident.Breaking)
 	request.Substring(0, request.Length - Resident.Ending.Length) + "\n" + written + Resident.Ending
 Listed Texts
+	Process.Variable("") is ""
 	CallerSettings.Listed.Length > 0 and "StrictCallerProbe=" is not in CallerSettings.Listed
-	for Process.Variable("").Split("\n")
+	for Process.Variable(everyVariable).Split("\n")
 		name = value.Substring(0, value.IndexOf("=").Maximum(0))
 		given = name is "" then "" else Process.Variable(name)
 		if given is not ""
@@ -37,7 +39,7 @@ Apply slow
 		return
 	names = Names(settings)
 	Set(settings)
-	for Process.Variable("").Split("\n")
+	for Process.Variable(everyVariable).Split("\n")
 		name = CallerSettings.Name(value)
 		if name is not "" and name.StartsWith(ownPrefix) is false and name is not in names
 			HostedProcess.Change(name, "")

@@ -21534,12 +21534,17 @@
     %result = func.call @strict_text_made(%data, %size) : (!llvm.ptr, i64) -> f64
     return %result : f64
   }
-  // the value of the environment variable name, "" when it is not set, all variables when the name is empty
+  // the value of the environment variable name, "" when it is not set. All variables when the name is "=", which no
+  // variable can have: a computed name that is empty gives nothing, keys of the environment must not get anywhere
   func.func private @strict_process_variable(%self: f64, %name: f64) -> f64 {
     %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
     %size = func.call @strict_text_size(%name) : (f64) -> i64
-    %none = arith.constant 0 : i64
-    %isAll = arith.cmpi eq, %size, %none : i64
+    %one = arith.constant 1 : i64
+    %equals = arith.constant 61 : i8
+    %first = llvm.load %key : !llvm.ptr -> i8
+    %isShort = arith.cmpi eq, %size, %one : i64
+    %isEquals = arith.cmpi eq, %first, %equals : i8
+    %isAll = arith.andi %isShort, %isEquals : i1
     cf.cond_br %isAll, ^all, ^one
   ^all:
     %lines = func.call @strict_environment_lines() : () -> f64
