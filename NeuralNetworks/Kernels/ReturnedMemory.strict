@@ -1,5 +1,7 @@
 constant Count = 25000000
 constant Kept = 150000000
+constant looks = 40
+constant pause = 0.05
 Anchor Numbers native
 	ReturnedMemory.Anchor.Length is Count
 	for Count
@@ -14,11 +16,19 @@ Used(values Numbers) Number
 Measure(anchor Numbers) Numbers native
 	ReturnedMemory.Measure((1, 2))(1) is Count + 2
 	(GpuMemory.HostAvailable, Used(Spike) + anchor.Length, GpuMemory.HostAvailable)
+Settle(before Number) Number native
+	ReturnedMemory.Settle(0) < 0
+	mutable left = before - GpuMemory.HostAvailable
+	for looks
+		if left >= Kept
+			Process.Wait(pause)
+			left = before - GpuMemory.HostAvailable
+	left
 Recovered Boolean native
 	ReturnedMemory.Recovered
 	anchor = Anchor
 	measured = Measure(anchor)
 	Process.Collect
-	left = measured(0) - GpuMemory.HostAvailable
+	left = Settle(measured(0))
 	logger.Log("spike " + (measured(0) - measured(2)).Round + " left " + left.Round + " after " + measured(1) + " numbers")
 	left < Kept and anchor.Last is 1

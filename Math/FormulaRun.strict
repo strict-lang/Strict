@@ -155,7 +155,7 @@ Collect(position Number, element Number, total Number, place Number) Numbers
 	FormulaRun.Of(Numbers + Limit + (2, 41, 2, 3)).Collect(2, 0, 0, 0) is (1, 2, 3, 4, 2)
 	FormulaRun.Of(Numbers + Element + (4, 2, 0, 3)).Collect(2, 0, 0, 0) is (1, 2, 3, 4)
 	FormulaRun.Of(Yes + series + (5, 0, 0, 4)).Collect(3, 0, 0, 0) is (1, 2, 3)
-	FormulaRun.Of(Lost + series + (5, 0, 0, 6)).Collect(5, 0, 0, 0) is FormulaOperation.Lost
+	FormulaOperation.IsLost(FormulaRun.Of(Lost + series + (5, 0, 0, 6)).Collect(5, 0, 0, 0))
 	if position < 0
 		return FormulaOperation.Lost
 	if batch.Kind(position) is
@@ -195,9 +195,9 @@ Iterate(position Number, element Number, total Number, place Number) Numbers
 	FormulaRun.Of(Numbers + Element + Limit + (2, 1, 2, 3, 4, 2, 0, 5)).Iterate(4, 0, 0, 0) is (3, 4, 5, 6)
 	FormulaRun.Of(Numbers + Position + (4, 3, 0, 3)).Iterate(2, 0, 0, 0) is (0, 1, 2, 3)
 	FormulaRun.Of(Numbers + Total + (4, 2, 0, 3)).Iterate(2, 0, 7, 0) is (7, 7, 7, 7)
-	FormulaRun.Of(Gone + Element + (4, 2, 0, 7)).Iterate(6, 0, 0, 0) is FormulaOperation.Lost
-	FormulaRun.Of(Numbers + Lost + (4, 2, 0, 5)).Iterate(4, 0, 0, 0) is FormulaOperation.Lost
-	FormulaRun.Of(Numbers + Lost + (4, 1, 0, 5)).Iterate(4, 0, 0, 0) is FormulaOperation.Lost
+	FormulaOperation.IsLost(FormulaRun.Of(Gone + Element + (4, 2, 0, 7)).Iterate(6, 0, 0, 0))
+	FormulaOperation.IsLost(FormulaRun.Of(Numbers + Lost + (4, 2, 0, 5)).Iterate(4, 0, 0, 0))
+	FormulaOperation.IsLost(FormulaRun.Of(Numbers + Lost + (4, 1, 0, 5)).Iterate(4, 0, 0, 0))
 	FormulaRun.Of(Numbers + No + (4, 1, 0, 3)).Iterate(2, 0, 0, 0).Length is 0
 	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 5, 0, 6)).Iterate(5, 0, 0, 0) is (3, 5, 8, 12)
 	code = batch.Code(position)
@@ -219,8 +219,8 @@ Map(body Number, numbers Numbers, total Number) Numbers
 		Scalar(body, value, total, index)
 Scan(position Number, element Number, total Number, place Number) Numbers
 	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 5, 0, 6)).Scan(5, 0, 0, 0) is (3, 5, 8, 12)
-	FormulaRun.Of(Gone + Limit + Element + (4, 5, 0, 8)).Scan(7, 0, 0, 0) is FormulaOperation.Lost
-	FormulaRun.Of(Numbers + Limit + Lost + (4, 5, 0, 6)).Scan(5, 0, 0, 0) is FormulaOperation.Lost
+	FormulaOperation.IsLost(FormulaRun.Of(Gone + Limit + Element + (4, 5, 0, 8)).Scan(7, 0, 0, 0))
+	FormulaOperation.IsLost(FormulaRun.Of(Numbers + Limit + Lost + (4, 5, 0, 6)).Scan(5, 0, 0, 0))
 	FormulaRun.Of((1, 0, 0, 2) + Limit + Element + (4, 5, 0, 4)).Scan(3, 0, 0, 0).Length is 0
 	body = position - 1
 	initial = batch.Before(body)
@@ -235,7 +235,7 @@ Scan(position Number, element Number, total Number, place Number) Numbers
 	Sound(states)
 Sound(numbers Numbers) Numbers
 	Sample.Sound((1, 2)) is (1, 2)
-	Sample.Sound((1, 0 / 0, 2)) is FormulaOperation.Lost
+	FormulaOperation.IsLost(Sample.Sound((1, 0 / 0, 2)))
 	Sample.Sound(List(Number)).Length is 0
 	for numbers
 		if value.IsFinite is false
