@@ -11,6 +11,7 @@ constant idle = Resident(unserving, "8")
 constant other = Resident(unserving, "e1")
 constant Dropped = -3
 constant noPort = 0
+constant stopMark = ".stopped"
 constant startSeconds = 3
 constant noInput = (" <NUL", " </dev/null")
 constant noClaim = ""
@@ -92,10 +93,14 @@ Request(socket Number, request Text) Number
 	Sample.Request(0, "") is Unserved
 	Server.Send(socket, request) is Error then Unserved else Stream(socket)
 Interrupt(server Resident, port Number) Number
-	Missing.Interrupt(Resident("obj/output/Missing"), 0) is Ended
-	stamp = File(server.Stamped)
-	if stamp.Exists and stamp.ReadLines.First is (port to Text)
+	File(other.Stamped).Delete is not Error and Missing.Interrupt(other, 59991) is Unserved
+	File(other.Stamped).Write("59991\n0") is not Error and Missing.Interrupt(other, 59991) is Unserved
+	Sample.Unserve(other) is not Error and Missing.Interrupt(other, 59990) is Unserved
+	Missing.Interrupt(other, 59991) is Ended and Missing.Interrupt(other, 59991) is Unserved
+	mark = File(server.Stamped + stopMark)
+	if mark.Exists is false or mark.ReadText is not (port to Text)
 		return Unserved
+	mark.Delete
 	logger.Log("strict stop ended this request")
 	Ended
 Stop slow
@@ -131,6 +136,7 @@ Unserve(server Resident) slow
 	lines = File(server.Stamped).ReadLines
 	claimed = server.Freed + ".stop"
 	isIdle = File(server.Freed).Rename(claimed) is not Error and File(claimed).Exists
+	File(server.Stamped + stopMark).Write(port to Text)
 	ServerStart(server).Drop
 	ignore(File(claimed).Delete)
 	id = isIdle and port > 0 and lines.Length > 1 then lines(1) to Number else 0
