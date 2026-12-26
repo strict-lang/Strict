@@ -11,8 +11,14 @@ constant IsNumber = Parser(Tokenizer("a is Number").Tokens).Parse
 constant selecting = Node(NodeKind.Binary, Keyword.Is, (Checked.children(0), Node.Missing))
 constant numbered = Parser(Tokenizer("Number then a").Tokens).Parse
 constant cased = " case"
+constant dropped = "dropped"
+constant plain = ErrorNarrowing(MethodBodies.NoInference)
+constant choosing = Parser(Tokenizer("a is Number then a else a").Tokens).Parse
+constant joining = Parser(Tokenizer("a is Number and a is Error").Tokens).Parse
+constant either = Parser(Tokenizer("a is Number or a is Error").Tokens).Parse
+constant leaving = BodyParser("Run", "	if a is not Number", "		return 0", "	else if a is Text", "		1", "	else", "		2").Block(1, 1)
 constant orText = " or "
-Narrow(condition Node, scope Scope, methods Scope) Scope
+Narrow(condition Node, scope Scope, methods Scope, isHolding = true) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Checked, NumberA, NumberA).TypeOf("a") is TypeName.Error
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Compared, NumberA, NumberA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Negated, NumberA, NumberA).TypeOf("a") is "Number"
@@ -22,21 +28,89 @@ Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Node(NodeKind.Identifier, "a"), NumberA, NumberA) is NumberA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, mixedA, mixedA) is mixedA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, NumberA, NumberA) is NumberA
-	isChecked = condition.Kind is "Binary" and condition.text is Keyword.Is and condition.children(0).Kind is "Identifier"
-	if isChecked and condition.children(1).Kind is NodeKind.Missing
+	plain.Narrow(either, mixedA, mixedA, false).TypeOf("a") is "Text" and plain.Narrow(either, mixedA, mixedA) is mixedA
+	if condition.Kind is not NodeKind.Binary
+		return scope
+	if condition.text is (isHolding then Keyword.And else Keyword.Or)
+		first = Narrow(condition.children(0), scope, methods, isHolding)
+		return Narrow(condition.children(1), first, methods, isHolding)
+	if condition.text is not in (Keyword.Is, Keyword.IsNot) or condition.children(0).Kind is not NodeKind.Identifier
+		return scope
+	isSame = condition.text is Keyword.Is is isHolding
+	narrowed = Remaining(condition, scope, methods, isSame)
+	isError = isHolding and isSame and inference.TypeOf(condition.children(1), scope, methods) is TypeName.Error
+	if isHolding and condition.children(1).Kind is NodeKind.Missing
 		return scope.With(cased, condition.children(0).text)
-	isError = isChecked and inference.TypeOf(condition.children(1), scope, methods) is TypeName.Error
-	tested = isChecked then condition.children(1).text else ""
-	checkedType = isChecked then inference.TypeOf(condition.children(0), scope, methods) else ""
-	isAlternative = checkedType.IndexOf(orText) > 0 and tested is in checkedType.Split(orText)
-	narrowed = isError then TypeName.Error else isAlternative then tested else ""
-	narrowed is "" then scope else scope.With(condition.children(0).text, narrowed)
-Case(line Node, scope Scope, methods Scope) Scope
+	kind = isError then TypeName.Error else narrowed
+	kind is "" then scope else scope.With(condition.children(0).text, kind)
+Remaining(condition Node, scope Scope, methods Scope, isSame Boolean) Text
+	plain.Narrow(IsNumber, mixedA, mixedA, false).TypeOf("a") is "Text"
+	plain.Narrow(joining, mixedA, mixedA).TypeOf("a") is TypeName.Error
+	plain.Remaining(IsNumber, mixedA, mixedA, true) is "Number"
+	plain.Remaining(IsNumber, mixedA, mixedA, false) is "Text"
+	plain.Remaining(IsBoolean, mixedA, mixedA, false) is ""
+	plain.Remaining(IsNumber, NumberA, NumberA, false) is ""
+	type = inference.TypeOf(condition.children(0), scope, methods)
+	tested = type.IndexOf(orText) > 0 then Alternative(type, condition.children(1) to Text) else ""
+	others = tested is "" then List(Text) else type.Split(orText) - tested
+	isSame then tested else others.Length is 1 then others.First else ""
+Inside(node Node, at Number, scope Scope, methods Scope) Scope
+	plain.Inside(choosing, 1, mixedA, mixedA).TypeOf("a") is "Text"
+	plain.Inside(choosing.children(0), 1, mixedA, mixedA).TypeOf("a") is "Number"
+	plain.Inside(joining, 1, mixedA, mixedA).TypeOf("a") is "Number"
+	plain.Inside(either, 1, mixedA, mixedA).TypeOf("a") is "Text"
+	plain.Inside(either, 0, mixedA, mixedA) is mixedA
+	plain.Inside(IsNumber, 1, mixedA, mixedA) is mixedA
+	if at is not 1 or node.Kind is not NodeKind.Binary
+		return scope
+	first = node.children(0)
+	if node.text is Keyword.Else and first.text is Keyword.Then
+		return Narrow(first.children(0), scope, methods, false)
+	isBranch = node.text is in (Keyword.Then, Keyword.And, Keyword.Or)
+	isBranch then Narrow(first, scope, methods, node.text is not Keyword.Or) else scope
+Enter(body Node, at Number, scope Scope, methods Scope) Scope
+	plain.Enter(leaving, 2, mixedA, mixedA).TypeOf("a") is "Number"
+	plain.Enter(leaving, 1, mixedA, mixedA).TypeOf("a") is "Number"
+	plain.Enter(leaving, 0, mixedA, mixedA) is mixedA
+	if at is 0 or body.children(at).Kind is not in (NodeKind.Else, NodeKind.ElseIf)
+		return scope
+	Narrow(body.children(at - 1).children(0), Enter(body, at - 1, scope, methods), methods, false)
+Following(body Node, at Number, scope Scope, methods Scope) Scope
+	plain.Following(leaving, 0, mixedA, mixedA).TypeOf("a") is "Number"
+	plain.Following(leaving, 1, mixedA, mixedA) is mixedA
+	IsLeaving(body, at) then Narrow(body.children(at).children(0), scope, methods, false) else scope
+IsLeaving(body Node, at Number) Boolean
+	IsLeaving(leaving, 0) and IsLeaving(leaving, 1) is false and IsLeaving(leaving, 2) is false
+	node = body.children(at)
+	if node.Kind is not in (NodeKind.If, NodeKind.ElseIf) or node.children.Last.children.Length is 0
+		return false
+	node.children.Last.children.Last.Kind is NodeKind.Return and (node.Kind is NodeKind.If or IsLeaving(body, at - 1))
+Alternative(type Text, written Text) Text
+	ErrorNarrowing(MethodBodies.NoInference).Alternative("Number or Text", "Text") is "Text"
+	ErrorNarrowing(MethodBodies.NoInference).Alternative("Number or List(Text)", "List(Text)") is "List(Text)"
+	ErrorNarrowing(MethodBodies.NoInference).Alternative("Number or Text", "Boolean") is ""
+	ErrorNarrowing(TypeInference(KnownTypes.Sample, TypeInference.Limits)).Alternative(
+		"Number or Numbers", "List(Number)"
+	) is "Numbers"
+	fits = ListFits(inference.types)
+	elements = fits.IsList(written) then fits.Unwrap(written) else List(Text)
+	for type.Split(orText)
+		if value is written or elements.Length > 0 and fits.Unwrap(value) is elements
+			return value
+	""
+Entry(body Node, at Number, scope Scope, methods Scope) ScopedStatement
+	plain.Entry(leaving, 2, mixedA, mixedA).scope.TypeOf("a") is "Number"
+	plain.Entry(leaving, 1, mixedA, mixedA).statement.Kind is NodeKind.ElseIf
+	entered = Enter(body, at, scope, methods)
+	ScopedStatement(ConstantCalls(inference).Unshadow(body.children(at), entered, methods), entered, 0)
+Case(line Node, scope Scope, methods Scope, isLast = true) Scope
+	plain.Case(numbered, mixedA, mixedA, false).TypeOf(ScopeMarker.Dropped) is dropped
 	constant chosen = ErrorNarrowing(MethodBodies.NoInference).Narrow(selecting, mixedA, mixedA)
 	ErrorNarrowing(MethodBodies.NoInference).Case(numbered, chosen, mixedA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Case(numbered, mixedA, mixedA) is mixedA
 	ErrorNarrowing(MethodBodies.NoInference).Case(Checked, chosen, mixedA) is chosen
+	kept = isLast then scope else scope.With(ScopeMarker.Dropped, dropped)
 	subject = line.text is Keyword.Then then scope.TypeOf(cased) else ""
 	if subject is ""
-		return scope
-	Narrow(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, subject), line.children(0))), scope, methods)
+		return kept
+	Narrow(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, subject), line.children(0))), kept, methods)

@@ -167,6 +167,18 @@ IsFallible(name Text, block CodeBlock) Boolean
 	Listing.Drop(Node(NodeKind.Member, remove, Increment.children), Listed).Kind is NodeKind.Member
 	Listing.Drop(Node(NodeKind.Member, "Increment", Node(NodeKind.Call, "Counts")), Listed).Kind is NodeKind.Member
 	block.scope.TypeOf(name + fallibleMarker) is not ""
+Beside(node Node, block CodeBlock) CodeBlock
+	constant tested = (ErrorCodegen.IsError, ValueCodegen.One)
+	Plain.Beside(Node(NodeKind.Binary, Keyword.And, tested), Numbered).scope.TypeOf("a") is "Error"
+	Plain.Beside(Node(NodeKind.Binary, Keyword.Or, tested), Numbered) is Numbered
+	first = node.children(0)
+	isBoth = node.text is Keyword.And
+	isBoth then ErrorCodegen(values).Narrow(first, block) else KindTests(values).Narrow(first, block, false)
+Leave(ended CodeBlock, entered CodeBlock, before CodeBlock) CodeBlock
+	Plain.Leave(Mutated, CodeBlock.Empty, CodeBlock.Empty) is Mutated
+	Plain.Leave(Mutated, Mutated, CodeBlock.Empty) is CodeBlock.Empty
+	isApart = entered.scope.names.Length > before.scope.names.Length
+	isApart then CodeBlock(ended.instructions, ended.register, ended.nextId, before.scope) else ended
 Guard(name Text, block CodeBlock) CodeBlock
 	Plain.Guard("a", Plain.Fallible("a", Numbered)).instructions.Last.kind is InstructionType.CheckError
 	Plain.Guard("a", Numbered).instructions.Length is 0

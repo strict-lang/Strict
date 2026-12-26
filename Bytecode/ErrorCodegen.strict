@@ -146,6 +146,9 @@ Narrow(condition Node, block CodeBlock) CodeBlock
 	Plain.Narrow(IsOne, Counted).scope.TypeOf("a") is "Count"
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.IsNot, IsError.children), Counted) is Counted
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.Is, (Greeting, BareError)), Counted) is Counted
+	Plain.Narrow(Node(NodeKind.Binary, Keyword.And, (IsOne, IsError)), Counted).scope.TypeOf("a") is TypeName.Error
+	if condition.Kind is NodeKind.Binary and condition.text is Keyword.And
+		return Narrow(condition.children(1), Narrow(condition.children(0), block))
 	if IsErrorComparison(condition, block) is false
 		return KindTests(values).Narrow(condition, block, true)
 	target = condition.children(0)

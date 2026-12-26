@@ -141,10 +141,10 @@ UnknownMethods(node Node, scope Scope, current Scope) Texts
 	issue = MethodIssue(node, scope, current)
 	if issue is not ""
 		unknown = unknown + issue
-	narrowed = node.text is Keyword.Then then ErrorNarrowing(inference).Narrow(node.children(0), scope, current) else scope
+	narrowing = ErrorNarrowing(inference)
 	for node.children
 		if value.Kind is not NodeKind.Body
-			unknown = unknown + UnknownMethods(value, narrowed, current)
+			unknown = unknown + UnknownMethods(value, narrowing.Inside(node, index, scope, current), current)
 	unknown
 MethodIssue(node Node, scope Scope, current Scope) Text
 	Counting.MethodIssue(missingCall.statement, Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"

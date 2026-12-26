@@ -12,6 +12,7 @@ constant primeCall = Node(NodeKind.MethodCall, "Primes", (Node(NodeKind.Identifi
 constant Looped = BodyParser("Run", "\tfor 3", "\t\tvalues(index + 1) = 5").Block(1, 1)
 constant Computed = BodyParser("Run", "\tvalues(index + 1) = 5").Block(1, 1)
 constant Named = CodeBlock.Empty.Declare("named", "Dictionary(Text, Number)")
+constant Proving = CodeBlock.Empty.Declare("text", "Text").Declare("text" + KindTests.ProvenMarker, "Text")
 constant Limited = IndexCodegen(
 	ValueCodegen(
 		ConstantFolding.Counts,
@@ -120,11 +121,13 @@ WithValue(node Node, block CodeBlock) CodeBlock
 	wrapped.Load(InstructionEntry.Invoke(wrapped.register, signature, (error.Result, wrapped.Result), -1))
 Element(node Node, block CodeBlock) CodeBlock
 	Plain.Element(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.payload is (1, 0, -1)
+	Plain.Element(Node(NodeKind.Call, "text", One), Proving).instructions.First.texts is ("text", "Text")
 	Plain.Element(Node(NodeKind.MethodCall, "text", (ValueCodegen.NewGreeter, One)), CodeBlock.Empty).nextId is 1
 	named = ConstantFolding(values.target.TypeName, values.inference).Fold(Node(NodeKind.Identifier, node.text))
 	isComputed = named.Kind is not NodeKind.Identifier and named.IsLiteral is false
 	isMethod = values.target.Header(node.text).tokens.Length > 0
-	isNamed = node.Kind is NodeKind.Call and isComputed is false and isMethod is false
+	isProven = KindTests(values).Reading(node.text, block.scope).Length > 1
+	isNamed = node.Kind is NodeKind.Call and (isComputed or isMethod or isProven) is false
 	source = node.Kind is NodeKind.Call then (isMethod then Node(NodeKind.Call, node.text) else named) else Source(node)
 	list = isNamed then ErrorScope(values).Guard(node.text, block) else values.Expression(source, block)
 	name = isNamed then node.text else "list" + list.nextId

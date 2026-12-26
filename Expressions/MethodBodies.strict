@@ -2,8 +2,6 @@ has typeName Text
 has shape TypeShape
 has inference TypeInference
 constant fromGeneric = HeaderTokens(Tokenizer("from(generic)").Tokens)
-constant dropKey = " dropped"
-constant DropVal = "dropped"
 constant numberHeader = HeaderTokens(Tokenizer("Add(number Number) Number").Tokens)
 constant Unlined = Node(NodeKind.Body, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2")))
 constant NoScope = Scope(("x", "z"), ("y", "w"))
@@ -81,15 +79,18 @@ Flatten(body Node, outerScope Scope, start = 0) ScopedStatements
 	MethodBodies("Demo", TypeShape(BodyParser.Positions), NoInference).Statements.Last.line is 5
 	mutable found = List(Mutable(ScopedStatement))
 	mutable scope = outerScope
+	narrowing = ErrorNarrowing(inference)
 	for body.children
-		node = ConstantCalls(inference).Unshadow(value, scope, Methods)
-		line = node.line > 0 then node.line - 1 else start + found.Length
-		found.Add(ScopedStatement(node, ErrorNarrowing(inference).Case(
-			node, index + 1 < body.children.Length then scope.With(dropKey, DropVal) else scope, Methods
-		), line))
+		entered = narrowing.Entry(body, index, scope, Methods)
+		node = entered.statement
+		found.Add(ScopedStatement(
+			node,
+			narrowing.Case(node, entered.scope, Methods, index + 1 is body.children.Length),
+			node.line > 0 then node.line - 1 else start + found.Length
+		))
 		if node.HasBody
-			found = found + Flatten(node.children.Last, LoopScope(node, scope), line + 1)
-		scope = Declare(node, scope)
+			found = found + Flatten(node.children.Last, LoopScope(node, entered.scope), found.Last.line + 1)
+		scope = Declare(node, narrowing.Following(body, index, scope, Methods))
 	found
 Methods Scope
 	Demo.Methods.names.Length is 0

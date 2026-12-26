@@ -1,0 +1,10 @@
+IsSame(count Number) Boolean
+	MixedParts.IsSame(1)
+	first = Couple("k", (count, "a", 2))
+	second = Couple("k", (count, "a", 2))
+	first is second and (first, second).Index(second) is 0 and first is not Couple("k", (count, "b", 2))
+Show(count Number) Text
+	MixedParts.Show(1) is "(k, (1, a, 2)) ((1, 10), (a, 2)) ((a, (1, x)))"
+	keyed = Dictionary(Number or Text, Number).Add(count, 10).Add("a", 2)
+	rows = Dictionary(Text, List(Number or Text)).Add("a", (count, "x"))
+	(Couple("k", (count, "a", 2)) to Text) + " " + (keyed to Text) + " " + (rows to Text)

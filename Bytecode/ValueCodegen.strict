@@ -81,7 +81,8 @@ Variable(node Node, block CodeBlock) CodeBlock
 		return ChangedInstance(value, node.text).Call(node, node, block)
 	if isFree
 		return TypeValue(node, block)
-	block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, node.text))
+	loaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, node.text)
+	block.Load(InstructionEntry(loaded, texts = KindTests(value).Reading(node.text, block.scope)))
 TypeValue(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.kind is not InstructionType.Invoke
 	Plain.Call(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
@@ -281,7 +282,8 @@ Owner(node Node, block CodeBlock) Text
 		receiver = TypeOf(node.children(0), block)
 		outside = receiver.EndsWith(")") then receiver.Split("(").First else receiver
 		owner = node.text is in ("Key", "Value") then receiver else Composition.Widen(receiver)
-		return outside.IndexOf(" or ") > 0 then "Any" else owner
+		built = receiver.Split("/").Last is node.text then TypeOf(node, block) else ""
+		return outside.IndexOf(" or ") > 0 then "Any" else built.StartsWith(receiver + "(") then built else owner
 	isOwnMethod = methods.TypeOf(node.text) is not ""
 	instance = TypeOf(node, block)
 	if inference.types.IsKnown(node.text) and not isOwnMethod

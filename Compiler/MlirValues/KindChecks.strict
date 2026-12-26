@@ -54,13 +54,24 @@ Choose(input Text, alternatives Texts) Texts
 	converted = MemoryEmission(function, position).Converting(input + "n", helper, input)
 	chosen = "arith.select " + Temp("r") + ", " + input + ", " + input + "n : f64"
 	converted + Classify(input) + NameTest(input + "x", chosen)
+IsEither(kind Text) Boolean
+	Plain.IsEither("Number or Text") and Plain.IsEither("Number or List(Text)")
+	Plain.IsEither("Pair(Text, List(Number or Text))") is false and Plain.IsEither("Text") is false
+	Plain.IsEither("Dictionary(Number or Text, Number)") is false and Plain.IsEither("Pair(A or B) or Text")
+	parts = kind.Split(OrText)
+	mutable depth = 0
+	for parts
+		depth = depth + value.Split("(").Length - value.Split(")").Length
+		if depth is 0 and index + 1 < parts.Length
+			return true
+	false
 Convert(kind Text) Text
 	Plain.Convert("Number or Text") is AutoMethods.Mixed and Plain.Convert("Text") is ""
 	Plain.Convert("Number or List(Number)") is "strict_nested_text_Number$eList$oNumber$c"
 	Plain.Convert("Boolean or Text") is "strict_nested_text_Boolean$eText"
 	Plain.Convert("Float32 or Text") is AutoMethods.Mixed and Plain.Convert("Number or Logger") is AutoMethods.Skip
 	alternatives = kind.Split(OrText)
-	if alternatives.Length < 2 or IsMixed(alternatives) is false
+	if IsEither(kind) is false or IsMixed(alternatives) is false
 		return ""
 	automatic = AutoMethods(function)
 	converters = (automatic.Conversion(alternatives.First), automatic.Conversion(alternatives.Last))

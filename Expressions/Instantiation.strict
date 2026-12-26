@@ -186,7 +186,9 @@ Own(fullName Text, type Text) Text
 	Pairing.Own("Strict/Dictionary(Text, Number)", TypeName.Dictionary) is TypeName.Dictionary
 	Pairing.Own("Strict/Couple(Text, Number)", "Text") is "Text"
 	Pairing.Own("Strict/Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
-	typeName = fullName.Substring(fullName.LastIndexOf("/") + 1)
+	Pairing.Own("Strict/Couple(Couple(Text, Text), Text)", "Couple(Text, Text)") is "Couple(Text, Text)"
+	Pairing.Own("Strict/A/Couple(A/Couple(Text, Text), Text)", "Couple") is "Couple(A/Couple(Text, Text), Text)"
+	typeName = fullName.Substring(fullName.Split("(").First.LastIndexOf("/") + 1)
 	if type is in (TypeName.List, TypeName.Dictionary) or types.BaseName(type) is not types.BaseName(typeName)
 		return type
 	type is types.BaseName(typeName) then typeName else Substitute(typeName, type)
@@ -206,6 +208,7 @@ Template(shape TypeShape, position Number, typeName Text) Text
 Substitute(instanceType Text, template Text) Text
 	Pairing.Substitute("Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
 	Pairing.Substitute("Couple(Text, Number)", "Couple(1, first)") is "Couple(Text, Number)"
+	Pairing.Substitute("Couple(Couple(Text, Text), Text)", "Couple(Text, Text)") is "Couple(Text, Text)"
 	Pairing.Substitute("Couple(Text, Number)", "Couple(first, second, first)") is "Couple(Text, Number)"
 	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(checker, platform)") is "Mock(MockCheck)"
 	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(platform, label)") is "Mock(MockCheck)"
@@ -213,6 +216,9 @@ Substitute(instanceType Text, template Text) Text
 	Instantiation(Boxed).Substitute("Meter", "Meter(Number)") is "Meter"
 	Pairing.Substitute("List(Text)", "Numbers") is "List()" and Pairing.Own("Strict/List(Text)", "Numbers") is "List()"
 	members = types.MembersOf(instanceType)
+	isTyped = IsTypeName(Parser(Tokenizer(template).Tokens).Parse, KnownTypes.NoMembers) and "(Generic" is not in template
+	if isTyped and (members.names - Arguments(template)).Length is members.names.Length
+		return template
 	mutable arguments = List(Mutable(Text))
 	for Arguments(template)
 		if index < members.types.Length then IsGeneric(members.types(index)) else false

@@ -7,6 +7,9 @@ constant Lettered = CodeBlock.Empty.Declare("x", "Character").Declare("either", 
 constant spelled = "Character or Text"
 constant plain = (TypeName.Number, TypeName.Text)
 constant orText = " or "
+constant ProvenMarker = " proven"
+constant branched = BodyParser("Run", "	if x is B", "		1", "	else", "		2").Block(1, 1)
+constant listing = CodeBlock.Empty.Declare("x", "B or Texts")
 constant Marked = Lettered.Declare("items", "List(Character or Text)").Declare("letters", "Characters").Declare("texts", "Texts")
 Spell(node Node, block CodeBlock) Node
 	Plain.Spell(Read("either is x"), Lettered) to Text is "either is x to Text"
@@ -93,10 +96,17 @@ IsRuntime(node Node, block CodeBlock) Boolean
 	Plain.IsRuntime(Node(NodeKind.Binary, "+", isB.children), Mixed) is false
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
-	if OperatorCodegen(values).IsTypeTest(node.children.Last, block) is false
-		return false
 	type = values.TypeOf(node.children(0), block)
-	type is "Generic" or node.children.Last.text is in Alternatives(type)
+	tested = FindTested(node, type)
+	if ListFits(values.inference.types).IsList(tested)
+		return true
+	(type is "Generic" or tested is not "") and OperatorCodegen(values).IsTypeTest(node.children.Last, block)
+FindTested(node Node, type Text) Text
+	Plain.FindTested(isB, "B or Text") is "B"
+	Plain.FindTested(isB, "Number or Text") is "" and Plain.FindTested(isB, "B") is ""
+	Plain.FindTested(Read("x is List(Text)"), "Number or Texts") is "Texts"
+	narrowing = ErrorNarrowing(values.inference)
+	Alternatives(type).Length is 0 then "" else narrowing.Alternative(type, node.children.Last to Text)
 Alternatives(type Text) Texts
 	Plain.Alternatives("B or Text") is ("B", "Text") and Plain.Alternatives("B").Length is 0
 	Plain.Alternatives("List(B or Text)").Length is 0
@@ -108,17 +118,36 @@ Narrow(condition Node, block CodeBlock, isHolding Boolean) CodeBlock
 	Plain.Narrow(isB, CodeBlock.Empty.Declare("x", "A or B or Text"), false).scope.TypeOf("x") is "A or B or Text"
 	Plain.Narrow(Read("x.First is B"), Mixed, true) is Mixed and Plain.Narrow(Read("x"), Mixed, true) is Mixed
 	Plain.Narrow(isB, CodeBlock.Empty.Declare("x", "Generic"), true).scope.TypeOf("x") is "Generic"
+	Plain.Narrow(Read("x is B or x is y"), Mixed, false).scope.TypeOf("x") is "Text"
+	if isHolding is false and condition.Kind is NodeKind.Binary and condition.text is Keyword.Or
+		return Narrow(condition.children(1), Narrow(condition.children(0), block, false), false)
 	if IsRuntime(condition, block) is false or condition.children(0).Kind is not NodeKind.Identifier
 		return block
-	tested = condition.children.Last.text
-	names = Alternatives(values.TypeOf(condition.children(0), block))
+	type = values.TypeOf(condition.children(0), block)
+	names = Alternatives(type)
+	tested = FindTested(condition, type)
 	left = condition.text is Keyword.Is is isHolding then List(Text) + tested else names - tested
-	names.Length is 0 or left.Length is not 1 then block else block.Declare(condition.children(0).text, left.First)
+	if names.Length is 0 or left.Length is not 1
+		return block
+	name = condition.children(0).text
+	isHeld = left.First is TypeName.Text or ListFits(values.inference.types).IsList(left.First)
+	narrowed = block.Declare(name, left.First)
+	isHeld then narrowed.Declare(name + ProvenMarker, left.First) else narrowed
+Reading(name Text, scope Scope) Texts
+	Plain.Reading("x", Plain.Narrow(isB, Mixed, false).scope) is ("x", "Text")
+	Plain.Reading("x", Plain.Narrow(isB, Mixed, true).scope) is ("x") and Plain.Reading("x", Mixed.scope) is ("x")
+	Plain.Reading("x", Plain.Widen(isB, Plain.Narrow(isB, Mixed, false), Mixed).scope) is ("x")
+	proven = scope.TypeOf(name + ProvenMarker)
+	isProven = proven is not "" and proven is scope.TypeOf(name)
+	isProven then (name, proven) else List(Text) + name
 Widen(condition Node, block CodeBlock, before CodeBlock) CodeBlock
 	Plain.Widen(isB, Plain.Narrow(isB, Mixed, true), Mixed).scope.TypeOf("x") is "B or Text"
+	Plain.Widen(Read("x is B and 1 > 0"), Plain.Narrow(isB, Mixed, true), Mixed).scope.TypeOf("x") is "B or Text"
 	Plain.Widen(isB, Mixed, Mixed) is Mixed and Plain.Widen(Read("x"), Mixed, Mixed) is Mixed
 	if condition.children.Length is 0 or block.scope.names.Length is before.scope.names.Length
 		return block
+	if condition.Kind is NodeKind.Binary and condition.text is in (Keyword.And, Keyword.Or)
+		return Widen(condition.children(0), Widen(condition.children(1), block, before), before)
 	target = condition.children(0)
 	type = values.TypeOf(target, before)
 	values.TypeOf(target, block) is type then block else block.Declare(target.text, type)
@@ -126,6 +155,11 @@ FindScope(condition Node, before CodeBlock, branch CodeBlock) Scope
 	Plain.FindScope(isB, Mixed, Mixed.Load(InstructionEntry.LoadNumber(0, 1))) is Mixed.scope
 	Plain.FindScope(isB, Mixed, Mixed.Nothing).TypeOf("x") is "Text"
 	branch.instructions.Last.kind is InstructionType.Return then Narrow(condition, before, false).scope else before.scope
+Enter(body Node, at Number, block CodeBlock) CodeBlock
+	Plain.Enter(branched, 1, Mixed).scope.TypeOf("x") is "Text" and Plain.Enter(branched, 0, Mixed) is Mixed
+	if at is 0 or body.children(at).Kind is not in (NodeKind.Else, NodeKind.ElseIf)
+		return block
+	Narrow(body.children(at - 1).children(0), Enter(body, at - 1, block), false)
 Unwrap(name Text) Text
 	Plain.Unwrap("B") is "B" and Plain.Unwrap(TypeName.Text) is TypeName.Text
 	Composition(values.inference.types).Unwrap(name)
@@ -133,14 +167,18 @@ EmitTest(node Node, block CodeBlock) CodeBlock
 	Plain.EmitTest(isB, Mixed).instructions.Last.kind is InstructionType.OfType
 	Plain.EmitTest(isB, Mixed).instructions.Last.texts is ("B", "B", "Text")
 	Plain.EmitTest(isB, Mixed).instructions(1) is InstructionEntry.LoadText(1, "B")
+	Plain.EmitTest(Read("x is Texts"), listing).instructions.Last.texts is ("List", "B", "Texts")
 	Plain.EmitTest(Node(NodeKind.Binary, Keyword.IsNot, isB.children), Mixed).instructions.Last.texts(1) is Keyword.Not
 	if node.text is Keyword.IsNot
 		tested = Node(NodeKind.Binary, Keyword.Is, node.children)
 		return values.Expression(Node(NodeKind.Not, Keyword.Not, List(Node) + tested), block)
 	left = values.Expression(node.children(0), block)
-	name = Unwrap(values.inference.types.BaseName(node.children.Last.text))
+	types = values.inference.types
+	fits = ListFits(types)
+	isList = fits.IsList(node.children.Last to Text)
+	name = isList then TypeName.List else Unwrap(types.BaseName(node.children.Last.text))
 	wanted = left.Load(InstructionEntry.LoadText(left.register, name))
 	mutable named = List(Text) + name
 	for Alternatives(values.TypeOf(node.children(0), block))
-		named = named + Unwrap(value)
+		named = named + (fits.IsList(value) then value else Unwrap(value))
 	wanted.Load(InstructionEntry(InstructionType.OfType, named, (3, left.Result, wanted.Result, wanted.register)))

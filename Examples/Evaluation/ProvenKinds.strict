@@ -1,0 +1,42 @@
+Join(given Number or Text, count Number) Texts
+	ProvenKinds.Join("b", 5) is ("bb", "b5", "bbbb", "b") and ProvenKinds.Join(3, 5) is ("n", "n")
+	if given is Text
+		mutable copy = given
+		copy = copy + given
+		return (given + given, given + count, copy + copy, given(0) to Text)
+	("n", "n")
+Grow(given Number or Numbers) Numbers
+	ProvenKinds.Grow((1, 2)) is (1, 2, 7) and ProvenKinds.Grow(3) is (0, 0)
+	if given is Numbers
+		return given + 7
+	(0, 0)
+Shrink(given Number or List(Text)) Texts
+	ProvenKinds.Shrink(("a", "b")) is ("b") and ProvenKinds.Shrink(3) is ("n", "n")
+	given is List(Text) then given - "a" else ("n", "n")
+Count(given Number or Numbers) Number
+	ProvenKinds.Count((1, 2)) is 6 and ProvenKinds.Count(3) is 0
+	if given is not Numbers
+		return 0
+	mutable sum = given(0)
+	for given
+		sum = sum + value
+	sum + given.Length
+Letters(given Number or Text) Number
+	ProvenKinds.Letters("abc") is 3 and ProvenKinds.Letters(3) is 0
+	mutable count = 0
+	if given is Text
+		for given
+			count = count + 1
+	count
+Double(row List(Number or Text)) Text
+	ProvenKinds.Double((5, "abc", 7, "d")) is "abcabcdd"
+	mutable all = ""
+	for row
+		if value is Text
+			all = all + (value + value)
+	all
+IsSame(given Number or Numbers) Boolean
+	ProvenKinds.IsSame((1, 2)) and ProvenKinds.IsSame((1, 3)) is false and ProvenKinds.IsSame(1) is false
+	if given is Numbers
+		return given is (1, 2)
+	false

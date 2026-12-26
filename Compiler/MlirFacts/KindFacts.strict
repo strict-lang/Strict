@@ -29,7 +29,9 @@ constant Chosen = KindFacts(
 			Failed,
 			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "conditional0"),
 			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "failure"),
-			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "conditional0")
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "conditional0"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "logical0"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "logical0")
 		))
 	)
 )
@@ -64,7 +66,10 @@ WrittenKind(writer Number) Text
 	entry = function.method.instructions(writer)
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return ConstantKind(PayloadDecoder(entry).Value(1), entry.texts)
-	if entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.IndexCall)
+	isLoad = entry.kind is InstructionType.LoadVariableToRegister
+	if isLoad and entry.texts.Length > 1
+		return entry.texts.Last
+	if isLoad or entry.kind is InstructionType.IndexCall
 		variable = VariableKind(writer, entry.texts(0))
 		return entry.kind is InstructionType.IndexCall then ElementKind(variable) else variable
 	if entry.kind is InstructionType.Invoke
@@ -108,12 +113,12 @@ VariableKind(position Number, name Text) Text
 	Graded.VariableKind(2, "letter") is TypeName.Text
 	Graded.VariableKind(2, "width") is TypeName.Number
 	Chosen.VariableKind(5, "conditional0") is "Shape" and Chosen.VariableKind(5, "failure") is TypeName.Error
-	Chosen.KindOf(6, 8) is "Shape"
+	Chosen.KindOf(6, 8) is "Shape" and Chosen.VariableKind(8, "logical0") is "Shape"
 	found = Store(position, name)
 	if found < 0
 		return DeclaredKind(position, name)
 	kind = StoredKind(found, name)
-	isFailed = kind is TypeName.Error and name.IndexOf(choice) >= 0
+	isFailed = kind is TypeName.Error and (name.IndexOf(choice) >= 0 or name.IndexOf("logical") >= 0)
 	other = isFailed then Store(found, name) else Number.NotFound
 	other < 0 then kind else StoredKind(other, name)
 StoredKind(found Number, name Text) Text

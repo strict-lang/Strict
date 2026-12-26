@@ -149,7 +149,8 @@ Move(entry InstructionEntry, returned Number) InstructionEntry
 	Sample.Move(InstructionEntry.Jump(InstructionType.JumpEnd, 2), 3).payload is (186, 23)
 	Owning.Move(StructLanes.Squared.instructions(0), 3).texts is ("real")
 	rebased = LoadReuse(List(InstructionEntry)).Rebase(entry, base)
-	texts = entry.kind is in Inliner.Renamed then List(Text) + Rename(entry.texts.First) else entry.texts
+	others = entry.texts.Slice(1, entry.texts.Length - 1)
+	texts = entry.kind is in Inliner.Renamed then List(Text) + Rename(entry.texts.First) + others else entry.texts
 	payload = entry.kind is in Jumps then Jump(entry) else Register(rebased, returned, call.payload(0))
 	InstructionEntry(entry.kind, texts, payload, call.line)
 Rename(name Text) Text

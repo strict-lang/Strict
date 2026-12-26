@@ -1,0 +1,9 @@
+Find(count Number) Numbers
+	PathedPairs.Find(5) is (2, 2, 1, 1)
+	row = (Algorithms/Couple("a", count), Algorithms/Couple("b", 2), Algorithms/Couple("a", count))
+	same = Algorithms/Couple("a", count)
+	(row.Unique.Length, row.Count(same), row.Index(Algorithms/Couple("b", 2)), row.Remove(same).Length)
+Show(count Number) Text
+	PathedPairs.Show(5) is "(a, 5) 6"
+	pair = Algorithms/Couple("a", count)
+	(pair to Text) + " " + (pair.second + pair.first.Length)

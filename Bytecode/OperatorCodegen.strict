@@ -239,7 +239,11 @@ Logical(node Node, block CodeBlock) CodeBlock
 	left = Operand(node.children(first), block)
 	name = "logical" + left.nextId
 	jump = node.text is Keyword.And then InstructionType.JumpToIdIfFalse else InstructionType.JumpToIdIfTrue
-	Operand(node.children(1 - first), left.Skipping(name, jump)).Joined(name, left.nextId)
+	if first is 1
+		return Operand(node.children(0), left.Skipping(name, jump)).Joined(name, left.nextId)
+	beside = ErrorScope(values).Beside(node, left)
+	joined = Operand(node.children(1), beside.Skipping(name, jump)).Joined(name, left.nextId)
+	KindTests(values).Widen(node.children(0), joined, left)
 Operand(node Node, block CodeBlock) CodeBlock
 	Plain.Operand(TestComparison.Logical, CodeBlock.Empty).scope.Count(TestReports.Nearing) is 0
 	Testing.Operand(TestComparison.Logical, CodeBlock.Empty).scope.Count(TestReports.Nearing) is 1

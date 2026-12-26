@@ -257,6 +257,7 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	Sizing.CountIssue(depthCopies(1), "Area", List(Text) + "Size", 0) is ""
 	Logged.CountIssue(Made, "Wrong", "", 0) is ""
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text), 0) is ""
+	Couples.CountIssue(Spread, "Couple", List(Text), 0) is "TooManyArguments: Couple got 3 of 2"
 	Sizing.CountIssue(Created, "Count", ("Size", TypeName.Number), 0) is ""
 	Sizing.CountIssue(Spread, "Count.Spread", List(Text) + "Areas", 0) is ""
 	Sizing.CountIssue(Grown, "Count.Grow", ("Area", "Size"), 2) is "ArgumentMissing: Count.Grow got 1 of 2"
@@ -267,8 +268,9 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 		if value.Kind is not NodeKind.Reassignment and (index > 0 or call.Kind is not NodeKind.MethodCall)
 			given = given + 1
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
-	if IsListed(types) or "" is in types or isGeneric and name.IndexOf(".") < 0
-		return ""
+	isBare = isGeneric and name.IndexOf(".") < 0
+	if IsListed(types) or "" is in types or isBare
+		return isBare and IsListed(types) is false then Composition(inference.types).Surplus(name, given, types) else ""
 	if given < fewest
 		return "ArgumentMissing: " + name + got + given + ofText + fewest
 	given <= types.Length then "" else "TooManyArguments: " + name + got + given + ofText + types.Length

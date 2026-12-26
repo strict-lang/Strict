@@ -26,6 +26,16 @@ constant Holding = KnownTypes(
 	(KnownTypes.NoMembers, Scope(("Means", "Means types"), ("map", "Text")))
 )
 constant texts = "Texts"
+constant unfilled = ", a member of type Generics gets no value, use the type Generic for it"
+constant coupled = Composition(Instantiation.Couples)
+constant bucket = Composition(
+	KnownTypes(
+		"Bucket",
+		Scope(("Tag", "Items"), (TypeName.Text, "List(Generic)")),
+		KnownTypes.NoMembers,
+		KnownTypes.NoMembers
+	)
+)
 constant mixed = "List(Number or Text)"
 constant Inner = ", collect the inner list in a method of its own"
 constant Advice = " each time, add lists to a mutable list instead"
@@ -80,6 +90,16 @@ IsForeign(type Text, wanted Text) Boolean
 	Partial.IsForeign(TypeName.Number, "Lone") is false and Partial.IsForeign("Held", TypeName.Text) is false
 	isOther = types.BaseName(type) is not types.BaseName(wanted) and wanted is not in types.MembersOf(type).types
 	isOther and IsRecord(wanted) and (type is in MixedList.Plain or IsRecord(type))
+Surplus(name Text, given Number, parameters Texts) Text
+	coupled.Surplus("Couple", 2, List(Text)) is "" and coupled.Surplus("Couple", 3, ("A", "B", "C")) is ""
+	coupled.Surplus("Couple", 3, List(Text)) is "TooManyArguments: Couple got 3 of 2"
+	bucket.Surplus("Bucket", 2, List(Text)) is "TooManyArguments: Bucket got 2 of 1" + unfilled
+	members = types.MembersOf(name)
+	unfit = members.types.Count("Generics") + members.types.Count("List(Generic)")
+	limit = (members.names.Length - unfit).Maximum(parameters.Length)
+	if name is in ConstantCalls.Built + "Iterator" or given <= limit
+		return ""
+	"TooManyArguments: " + name + " got " + given + " of " + limit + (unfit > 0 then unfilled else "")
 Kinds(lines Texts) Dictionary(Text, Text)
 	Partial.Kinds(List(Text) + "Go(a Lone or Text) Held or Number") is Dictionary(("Lone", "Numbers"), ("Held", "Held"))
 	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0

@@ -1,0 +1,36 @@
+constant none = "none"
+Judge(given Number or Text) Text
+	ProvenFlow.Judge(5) is "big" and ProvenFlow.Judge(-5) is "none" and ProvenFlow.Judge("a") is "none"
+	if given is Number and given > 0
+		return "big"
+	none
+Sum(left Number or Text, right Number or Text) Number
+	ProvenFlow.Sum(5, 6) is 11 and ProvenFlow.Sum(5, "a") is 0 and ProvenFlow.Sum("a", 5) is 0
+	left is Number and right is Number then left + right else 0
+Twice(given Number or Text) Number
+	ProvenFlow.Twice(5) is 10 and ProvenFlow.Twice("abc") is 0
+	if given is not Number
+		return 0
+	given * 2
+Measure(given Number or Text) Number
+	ProvenFlow.Measure(5) is 10 and ProvenFlow.Measure("abc") is 3
+	given is Text then given.Length else given * 2
+Total(row List(Number or Text)) Number
+	ProvenFlow.Total((5, "abc", 7)) is 15
+	mutable sum = 0
+	for row
+		if value is Number
+			sum = sum + value
+		else
+			sum = sum + value.Length
+	sum
+IsSmall(given Number or Text) Boolean
+	ProvenFlow.IsSmall(1) and ProvenFlow.IsSmall(5) is false and ProvenFlow.IsSmall("abc") is false
+	(given is not Number or given > 2) is false
+Name(given Number or Text, isLoud Boolean) Text
+	ProvenFlow.Name("a", true) is "aa" and ProvenFlow.Name("a", false) is "a" and ProvenFlow.Name(5, true) is "6"
+	if given is Number
+		return (given + 1) to Text
+	else if isLoud
+		return given + given
+	given

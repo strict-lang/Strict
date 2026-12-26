@@ -167,7 +167,8 @@ Encode(kind Text) Text
 IsChoice(kind Text) Boolean
 	Equality(Same, 2).IsChoice("Number or Text") and Equality(Same, 2).IsChoice("Text") is false
 	Equality(Same, 2).IsChoice("List(Number or Text)") is false
-	kind.StartsWith(list) is false and kind.IndexOf(KindChecks.OrText) > 0
+	Equality(Same, 2).IsChoice("Couple(Text, List(Number or Text))") is false
+	kind.StartsWith(list) is false and KindChecks(function, position).IsEither(kind)
 NameKind(kind Text) Text
 	Equality(Same, 2).NameKind("Flat") is "strict_flat_equal"
 	Equality(Same, 2).NameKind("Shape") is ""

@@ -107,7 +107,7 @@ TextBits(register Number, suffix Text) Texts
 	TextOps(Joined, 5).TextBits(2, "b").Last.IndexOf("@strict_converted(%t5b, %t5bxc)") > 0
 	TextOps(Joined, 6).TextBits(1, "b").Length is 3
 	declared = TextConversions(function, position).KindAt(register)
-	if declared.IndexOf(KindChecks.OrText) > 0 and declared.StartsWith(listOf) is false
+	if KindChecks(function, position).IsEither(declared) and declared.StartsWith(listOf) is false
 		return KindChecks(function, position).EmitText(register, suffix, declared)
 	kind = TextConversions(function, position).Printable(declared)
 	if kind is TypeName.Text

@@ -1,0 +1,7 @@
+IsFail Boolean
+	IsFail is Error
+	Error("NeverTrue")
+Combine(isAsked Boolean) Text
+	FailedLogic.Combine(false) is "falsetrue"
+	FailedLogic.Combine(true) is Error
+	"" + (isAsked and IsFail) + (not isAsked or IsFail)

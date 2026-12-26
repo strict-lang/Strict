@@ -118,9 +118,11 @@ Leading(body Node, block CodeBlock) CodeBlock
 	mutable result = block
 	errors = ErrorScope(methods.values)
 	for body.children.Length - 1
-		used = errors.Used(errors.Drop(body.children(index), result), result)
-		statement = methods.Statement(used, result.At(block.register), methods.HasElse(body, index))
-		result = methods.Line(statement, result.instructions.Length, body.children(index).line)
+		entered = KindTests(methods.values).Enter(body, index, result)
+		used = errors.Used(errors.Drop(body.children(index), entered), entered)
+		statement = methods.Statement(used, entered.At(block.register), methods.HasElse(body, index))
+		ended = methods.Line(statement, result.instructions.Length, body.children(index).line)
+		result = errors.Leave(ended, entered, result)
 	result.At(block.register)
 AnyTrue(body Node) Node
 	Plain.AnyTrue(DoubledBody).children.Last.Kind is NodeKind.Boolean

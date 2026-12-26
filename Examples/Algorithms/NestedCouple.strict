@@ -1,0 +1,9 @@
+constant inside = "inner"
+constant around = "outer"
+Unwrap(count Number) Number
+	NestedCouple.Unwrap(7) is 8
+	Couple(around, Couple(inside, count)).second.second + 1
+Show(count Number) Text
+	NestedCouple.Show(7) is "(outer, (inner, 7)) (inner, 7) inner"
+	nested = Couple(around, Couple(inside, count))
+	(nested to Text) + " " + (nested.second to Text) + " " + nested.second.first
