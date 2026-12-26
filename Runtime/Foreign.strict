@@ -34,11 +34,12 @@ constant keptAdder = VmValue("Strict/Examples/NativeAdd/Adder.Add", 0, builtText
 constant emptied = ConstantCache(List(VmValue) + ConstantCache.Libraries)
 constant holding = ConstantCache(List(VmValue) + VmValue(ConstantCache.Libraries, items = List(VmValue) + keptAdder))
 constant builtText = "Built "
+constant missingText = "TraitHasNoImplementation"
 constant callText = "Call"
 constant textSlot = "TextSlot"
 Called VmValue
 	Foreign(Invocation.AddCall, List(TypeEntry)).Called.items.First.text is "Unsupported native call T.Add"
-	Framed.Called.items.First.text.StartsWith("TraitHasNoImplementation")
+	Framed.Called.items.First.text.StartsWith(missingText)
 	rowing.Called.items.First.text.StartsWith("NativeArgumentNotPassed: Adder.Add rows")
 	type = Natives(types).TypeOf(call.TypeName)
 	built = IsForeign(type) then Keep(type) else "Unsupported native call " + call.TypeName + "." + call.MethodName
@@ -56,15 +57,16 @@ Keep(type TypeEntry) Text
 	Foreign(Adding, libraries = holding).Keep(Adder) is "Built kept.dll"
 	Adding.Keep(Framing) is Adding.Build(Framing)
 	Foreign(Adding, libraries = emptied).Keep(Framing) is Adding.Build(Framing)
+	emptied.OrNone(0).items.Last.kind is "Strict/Math/Frame.Add"
 	shelf = libraries.OrNone(libraries.entries.Length - 1)
-	if shelf.kind is not ConstantCache.Libraries.kind or Unpass(Method(type)) is not ""
+	if shelf.kind is not ConstantCache.Libraries.kind
 		return Build(type)
 	name = type.Name + "." + call.MethodName
 	for shelf.items
-		if value.kind is name
+		if value.kind is name and (value.text.StartsWith(builtText) is false or Unpass(Method(type)) is "")
 			return value.text
 	built = Build(type)
-	if built.StartsWith(builtText)
+	if built.StartsWith(builtText) or built.StartsWith(missingText)
 		kept = shelf.items + VmValue(name, 0, built, List(VmValue))
 		libraries.Store(libraries.entries.Length - 1, VmValue(shelf, items = kept))
 	built
