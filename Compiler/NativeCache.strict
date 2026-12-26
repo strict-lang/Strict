@@ -36,13 +36,13 @@ CacheFile Text
 	suffix = options.Length is 0 then "" else "." + Text.Combine(options, ".")
 	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + suffix + ".nativecache"
 Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS"), mode = WindowsLink.Mode, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
-	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
+	Adding.Key.StartsWith(CacheVersion.Current + "\t" + BinarySources.CompilerStamp + "\t")
 	Adding.Key("0") is not Adding.Key("all")
 	Adding.Key("0", "") is not Adding.Key("0", "1")
 	Adding.Key("0", "", "gnu") is not Adding.Key("0", "", "msvc")
 	Adding.Key("0", "", "msvc", "") is not Adding.Key("0", "", "msvc", "/opt/sdk")
 	Adding.Key.IndexOf(Directory.Current) < 0
-	prefix = "4\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + mode
+	prefix = CacheVersion.Current + "\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + mode
 	prefix + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"

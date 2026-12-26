@@ -1,0 +1,9 @@
+has path Text
+constant Current = "5"
+constant Sample = CacheVersion("obj/output/CacheVersion.nativecache")
+constant tab = "\t"
+IsReadable Boolean slow
+	File(Sample.path).Write("4\tolder") is not Error and Sample.IsReadable is false
+	File(Sample.path).Write(Current + "\tkept") is not Error and Sample.IsReadable
+	CacheVersion("obj/output/NoCache.nativecache").IsReadable is false
+	File(path).Exists and File(path).ReadText.StartsWith(Current + tab)

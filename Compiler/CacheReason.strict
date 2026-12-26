@@ -19,6 +19,8 @@ constant morePrefix = " (+"
 constant strictGlob = "*.strict"
 constant depSuffix = "/Dep.strict"
 constant parentFolder = "../"
+constant outdated = "cache outdated"
+constant committed = "./Examples/Sum.strict"
 constant linkedFolder = "obj/output/ReasonLinked"
 Text Text native
 	CacheReason.IsPrepared(sampleContent) and sampleCache.IsCurrent
@@ -48,11 +50,11 @@ Text Text native
 	if Intermediates.IsPlaceable(cache.Output)
 		return Path(Intermediates.FindBuilt(cache.Output)).FileName.text + " waits"
 	lines = File(cache.CacheFile).ReadLines
-	if lines.Length < 2 or lines.Length % 2 is not 1
-		return "cache outdated"
+	if lines.Length < 2 or lines.Length % 2 is not 1 or CacheVersion(cache.CacheFile).IsReadable is false
+		return outdated
 	lines.First is not cache.Key then KeyReason(lines.First) else Mismatch(lines.Slice(1, lines.Length - 1))
 KeyReason(line Text) Text
-	CacheReason(sampleCache).KeyReason("4\t0\tx") is "compiler changed"
+	CacheReason(sampleCache).KeyReason("5\t0\tx") is "compiler changed"
 	CacheReason(sampleCache).KeyReason(sampleCache.Key + "\tfast") is "options changed"
 	stored = line.Split("\t")
 	current = cache.Key.Split("\t")
@@ -165,7 +167,9 @@ FindChanged(files = List(Text)) Texts native
 	CacheReason(sampleCache).FindChanged(both + numberStrict) is (numberStrict)
 	File(sampleDep).Write("Dep Number\n\t3") is not Error and CacheReason(sampleCache).FindChanged(both) is (sampleDep)
 	CacheReason(sampleCache).FindChanged is (sampleDep)
-	if File(cache.CacheFile).Exists is false
+	File(sampleCache.CacheFile).Write("4\tolder\n" + sampleDep + "\n1") is not Error
+	CacheReason(sampleCache).Text is outdated and CacheReason(sampleCache).FindChanged(both + committed) is both
+	if CacheVersion(cache.CacheFile).IsReadable is false
 		return FindUncommitted(files)
 	lines = File(cache.CacheFile).ReadLines
 	mutable stored = Dictionary(Text, Text)
@@ -175,15 +179,17 @@ FindChanged(files = List(Text)) Texts native
 		isSource = value.EndsWith(RunnerText.StrictExtension) and value.IndexOf("\t") < 0
 		if isSource and (value is not in stored or stored(value) is not cache.Value(value))
 			value
-FindUncommitted(files Texts, isRepo = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts
-	CacheReason.FindUncommitted((samplePath, sampleDep), false) is (samplePath, sampleDep)
-	CacheReason.FindUncommitted((samplePath, sampleDep), true) is (samplePath, sampleDep)
-	CacheReason.FindUncommitted(List(Text) + "./Examples/Sum.strict", true).Length is 0
-	if isRepo is false
-		return files
-	trusted = GitFolder(".").Tracked - GitFolder(".").DirtySources
+FindUncommitted(files Texts, isRepo Boolean = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts
+	CacheReason(sampleCache).FindUncommitted((samplePath, sampleDep), false) is (samplePath, sampleDep)
+	CacheReason(sampleCache).FindUncommitted((samplePath, sampleDep), true) is (samplePath, sampleDep)
+	CacheReason(sampleCache).FindUncommitted(List(Text) + committed, true).Length is 0
+	constant Outside = NativeCache("build", (samplePath, "./Examples"))
+	CacheReason(Outside).FindUncommitted((samplePath, committed), false) is (samplePath)
+	owner = EditedUsers(files, files, cache.rest.Length > 1 then cache.rest(1) else ".")
+	trusted = isRepo then GitFolder(".").Tracked - GitFolder(".").DirtySources else List(Text)
 	for files
-		if value.StartsWith(parentFolder) is false and value.Replace("./", "") is not in trusted
+		isTrusted = isRepo and (value.StartsWith(parentFolder) or value.Replace("./", "") is in trusted)
+		if isTrusted is false and owner.IsOwn(value)
 			value
 HasMissingFile(files Texts) Boolean
 	CacheReason(sampleCache).HasMissingFile(List(Text) + (sampleFolder + "/Missing.strict"))
@@ -255,6 +261,8 @@ FileTextStamp(path Text) Text
 	CacheReason.FileTextStamp("./Any.strict") is LinkStamp.Digest(File("./Any.strict").ReadText)
 	Directory.Create(sampleFolder) is not Error and File(sampleFolder + "/strict.h").Write("a") is not Error
 	CacheReason.FileTextStamp(sampleFolder + "/strict.h") is LinkStamp.Digest("a")
+	File(sampleDep).Write("Dep Number\n\t2") is not Error
+	CacheVersion.Current + " " + CacheReason.FileTextStamp(sampleDep) is "5 13:b4f14df4074ad24b82a06e2486b1537c"
 	file = File(path)
 	if file.Exists is false
 		return "0"
