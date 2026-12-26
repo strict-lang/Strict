@@ -52,6 +52,7 @@ FindDoubled(runtime Text) Text
 	RuntimeFiles.FindDoubled("  llvm.func @a() {\n  llvm.mlir.global internal @b(\n  func.func private @a(") is "@a"
 	RuntimeFiles.FindDoubled("  llvm.func @a()\n    llvm.call @a()") is ""
 	RuntimeFiles.FindDoubled(Edited.Read("NativeRuntime.mlir") + Edited.Assemble(Platform.Windows)) is ""
+	RuntimeFiles.FindDoubled(Edited.Read("NativeRuntime.mlir") + Edited.Assemble(Platform.MacOS)) is ""
 	mutable seen = Dictionary(Text, Boolean)
 	for runtime.Lines
 		name = Declare(value)

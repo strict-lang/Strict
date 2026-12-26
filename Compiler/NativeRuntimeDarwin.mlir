@@ -1186,7 +1186,6 @@
     return %no : i1
   }
   // the variables of this process, NAME=value each, a zero pointer ends them
-  llvm.func @_NSGetEnviron() -> !llvm.ptr
   func.func private @strict_environment_entries() -> !llvm.ptr {
     %place = llvm.call @_NSGetEnviron() : () -> !llvm.ptr
     %entries = llvm.load %place : !llvm.ptr -> !llvm.ptr
