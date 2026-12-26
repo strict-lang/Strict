@@ -271,10 +271,14 @@ Fill(owner Text, type Text) Text
 	Pairing.Fill("Strict/List(Number)", "List(Generic)") is "List(Number)"
 	Pairing.Fill("Strict/Dictionary(Text, Number)", "List(Generic)") is "List(Generic)"
 	Pairing.Fill("Strict/List(Number)", "Number") is "Number"
+	constant mapping = "Dictionary(Generic, Boolean)"
+	Pairing.Fill("Strict/List(Dictionary(Text, Number))", mapping) is "Dictionary(Dictionary(Text, Number), Boolean)"
+	Pairing.Fill("Strict/List(Text, Number)s", mapping) is "Dictionary(List(Text, Number), Boolean)"
 	open = owner.IndexOf("(")
-	if open < 0 or owner.IndexOf(",") > 0
+	arguments = Arguments(open < 0 then owner else owner.Substring(owner.Substring(0, open).LastIndexOf("/") + 1))
+	if arguments.Length is not 1
 		return type
-	argument = owner.Substring(open + 1, owner.Length - open - 2)
+	argument = arguments.First
 	first = type.Replace("(Generic)", "(" + argument + ")").Replace("(Generic, ", "(" + argument + ", ")
 	first.Replace(", Generic)", ", " + argument + ")").Replace(", Generic,", ", " + argument + ",")
 IsBaseName(short Text) Boolean

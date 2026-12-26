@@ -1,3 +1,15 @@
 Grown(count Number) Text
 	UniqueRows.Grown(4) is "((4, a), (3, b))"
 	(((count, "a"), (3, "b")) + (count, "a")).Unique to Text
+Rows(count Number) Number
+	UniqueRows.Rows(1100) is 5
+	mutable rows = List(Dictionary(Text, Number))
+	for count
+		rows = rows + Dictionary(Text, Number).Add("k", index % 5)
+	rows.Unique.Length
+Pairs(count Number) Number
+	UniqueRows.Pairs(1100) is 7
+	mutable rows = ((0, "a"), (1, "a"))
+	for count
+		rows = rows + (index % 7, "a")
+	rows.Unique.Length
