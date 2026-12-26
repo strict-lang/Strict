@@ -21,7 +21,9 @@ IsComparable(base Text) Boolean
 	ModuleMemory("obj/A", sections = ("a", "}"), next = List(Text) + "}").IsComparable("obj/A") is false
 	ModuleMemory("obj/A", sections = List(Text) + "}", next = List(Text) + "}").IsComparable("obj/A") is false
 	ModuleMemory("obj/A", sections = ("a", "}"), next = ("}", "a")).IsComparable("obj/A") is false
-	target is base and next.Length > 1 and sections.Length is next.Length and next.Last is "}"
+	ModuleMemory("obj/A", sections = ("a", "}", "d"), next = ("a", "}", "d")).IsComparable("obj/A")
+	closed = next.Last is "}" or next.Length > 2 and next(next.Length - 2) is "}"
+	target is base and next.Length > 1 and sections.Length is next.Length and closed
 Differing Numbers
 	Sample.Differing is (1)
 	ModuleMemory.Empty.Differing.Length is 0

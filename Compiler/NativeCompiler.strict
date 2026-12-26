@@ -72,10 +72,14 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
-	isClean = Configure(Options(rest)).isFull is false and HoldCheck(rest(1)).IsTrusted(rest(0)) and IsTested(rest)
+	isClean = Configure(Options(rest)).isFull is false and IsTested(rest) and HoldCheck(rest(1)).IsTrusted(rest(0))
 	gate = RunGate(rest, sources, isClean)
 	if isClean is false
-		isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(rest(0)).FileName.text is selfBuild
+		isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(rest(0)).FileName.text is selfBuild or IsPlain(
+			rest
+		) and gate.Types.Length > 0 and Directory.Exists(rest(0)) is false and (
+			answer.Types.Length > 0 or File(BinaryFile(FileCompiler.Normalize(rest(0))).Path).Exists
+		)
 		judged = isJudged then gate else ReleaseFolder(logger, rest(0)).Verify(rest(1), IsPlain(rest))
 		if judged.code % TestCodegen.SlowStep is not 0
 			return judged.code % TestCodegen.SlowStep
@@ -94,6 +98,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		Types = isClean then builder.answer.Types else gate.Types,
 		signatures = isClean then builder.answer.signatures else gate.signatures,
 		inferred = isClean then builder.answer.inferred else gate.inferred,
+		digests = isClean then builder.answer.digests else gate.digests,
 		constants = runningTests.target is not "" then verified.constants else gate.constants,
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
 		pending = gate.pending

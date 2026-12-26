@@ -30,7 +30,7 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	place = SourceDisk(root).Place(start)
-	cached = SourceDisk(root).Read(place, known)
+	cached = KnownMentions.Cache(root, place, known)
 	if cached.Length > 0
 		return cached
 	reused = KnownMentions.Reuse(root, place, known)
@@ -39,7 +39,9 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
 	rest = found.Length > base.Length then found.Slice(base.Length, found.Length - base.Length).Sorted else List(Text)
-	SourceDisk(root).Write(place, found.Length > base.Length then base + rest else found, read.Stamps)
+	KnownMentions.SaveStamps(
+		root, place, SourceDisk(root).Write(place, found.Length > base.Length then base + rest else found, read.Stamps)
+	)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0

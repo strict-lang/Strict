@@ -263,15 +263,11 @@ FileTextStamp(path Text) Text
 	CacheVersion.Current + " " + CacheReason.FileTextStamp(sampleDep) is "5 13:b4f14df4074ad24b82a06e2486b1537c"
 	File(sampleDep).Write("" + Character(65279) + "Dep Number\n\t2") is not Error
 	CacheReason.FileTextStamp(sampleDep).StartsWith("marked 13:b4f14df4")
-	file = File(path)
-	if file.Exists is false
+	if File(path).Exists is false
 		return "0"
 	dot = path.LastIndexOf(".")
-	if dot >= 0 and path.Substring(dot) is textExtensions.First
-		mark = FileCompiler.IsMarked(file.ReadBytes) then "marked " else ""
-		return mark + file.ReadText.Length + ":" + BinarySources.Digest(path)
 	if dot >= 0 and path.Substring(dot) is in textExtensions
-		return LinkStamp.Digest(file.ReadText)
-	if Path(path).FileName.RemoveExtension.text is "strict"
-		return "" + BinarySources.Identify(path)
-	"" + BinarySources.Track(path)
+		return CacheVersion(path).TextStamp(path.Substring(dot) is textExtensions.First)
+	Path(path).FileName.RemoveExtension.text is "strict" then "" + BinarySources.Identify(path) else (
+		"" + BinarySources.Track(path)
+	)

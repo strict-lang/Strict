@@ -106,28 +106,26 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	File(linkGood).Write("Run Number\n\tBaseA.Go is 3\n\tBaseA.Go") is not Error
 	LinkCache(linkRoot).Load(linkFiles + linkGood, BinarySources(linkFiles + linkGood).Stamped.stamps).Length is 0
 	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).code is 0
-	files = Source(stale, root, sources)
-	checked = BinarySources(files).Stamped(sourceStamps)
-	lazyVault = known.Length is 0 and paths.Length is 1 and (
-		stale.Length is 1 and vault.Keys.Length is 0
-	) then LinkCache(root).Vault(
-		files,
-		checked.stamps
-	) else vault
-	cachedKnown = lazyVault.Keys.Length > 0 then known else LinkCache(root).At(
-		files, checked.stamps, known, known.Length * 2 >= files.Length or files.Length < InferenceDisk.MinimumFiles
+	checked = BinarySources(Source(stale, root, sources)).Stamped(sourceStamps)
+	mutable host = PendingStore.Empty.SeedHost(
+		value, paths.Length is 1 and stale.Length is 1 then paths.First else "", root, checked
 	)
-	mutable host = Execute(value, known = cachedKnown, sourceStamps = checked.Indexed, vault = lazyVault)
-	types = InferenceDisk(root).Load(files, host.sourceStamps)
+	types = InferenceDisk(root).Load(checked.sources, host.sourceStamps)
 	mutable failed = Answer(0, known)
 	for paths
-		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)
-		got = value is in stale then host.Verify(value, root, files, types, isQuiet, true, checked.times) else hit
+		got = value is in stale and (TestBudget.Rest(index - paths.Length) >= 0 or true) then host.Verify(
+			value, root, checked.sources, types, isQuiet, true, checked.times
+		) else Answer(Cache(value), known)
 		host = value is in stale then Execute(host, known = got.known) else host
 		if (got.code is 0 or value is not in stale) and isQuiet is false and quietUntil is 0
 			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types), false, LeftOutTests.Find(got.Types)))
 		failed = Answer(got, code = failed.code + got.code)
-	Answer(failed, code = LinkCache(root).Save(checked, host.known, paths, failed.code))
+	Answer(
+		failed,
+		code = LinkCache(root).Save(checked, host.known, paths, failed.code),
+		stamps = checked.Indexed,
+		inferred = paths.Length is 1 then InferenceCache.None.Keep(checked.sources, checked.stamps, types) else inferred
+	)
 Cache(path Text) Number
 	Execute.Cache("Missing.strict") is 0
 	Execute(isMutating = true).Cache("Missing.strict") is 0
@@ -202,7 +200,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
 		isSameSet or BodyReuse.HasConstantChange(
-			BodyReuse.Select(files, sourceStamps, indexed), constantLines
+			BodyReuse.Select(files, sourceStamps, indexed), constantLines, true
 		) is false and AnswerKey.IsSeeded(seedTypes, seedSignatures, path, sourceStamps) then value else Execute(
 			value, seedTypes = List(TypeEntry), seedSignatures = List(Text)
 		),
@@ -225,7 +223,10 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		joined, files, root, indexed, checked.stamps
 	)
 	answer = Execute(
-		seeded, editedFiles = BodyReuse.Select(files, sourceStamps, indexed)
+		seeded,
+		editedFiles = BodyReuse.ConstantUsers(
+			files, BodyReuse.Select(files, sourceStamps, indexed), constantLines, FileCompiler.Normalize(path)
+		)
 	).Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		types = answer.Types
@@ -313,7 +314,7 @@ Judge(tested Answer, linked LinkRound, path Text, begun Number) Answer
 	Answer(
 		answer,
 		known = answer.Forget(own),
-		digests = BodyReuse.RecordConstants(linked.linker.Sourced.sources, constantLines, editedFiles)
+		digests = BodyReuse.KeepConstants(constantLines, linked.linker.Sourced.sources, editedFiles)
 	)
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
@@ -335,18 +336,24 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 	midReady and File(midDep).Write("Go Number\n\t22") is not Error
 	Execute.Store(BinaryFile(midMain), midStamped, LinkRound.Greeting, midStamped.times) is not Error
 	File(BinaryFile(midMain).Path).Exists is false
-	folder = Path(cache.source).PathOnly.text
 	types = linked.entries
 	links = BinaryLinks(cache).Lines(types, linked.TypeNames, linked.linker)
 	kept = BinaryLinks(cache).Keep(types, links)
 	own = BinaryLinks(cache).Claim(cache.Head(WholeFile(cache.Path).SealedBytes), stamped.Indexed)
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
 	linkedNames = BinarySources.Names(types)
-	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
-	sourced = stamped.Typed(kept, folder).Named(names)
+	sourced = stamped.Typed(kept, Path(cache.source).PathOnly.text).Named(
+		linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
+	)
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged(stamped.sources, checkedTimes)
-		stored = (List(TypeEntry) + whole) + kept.Slice(1, kept.Length - 1)
-		cache.Save(cache.Pack(sourced.Seal(cache.source), stored, links - ""))
+		cache.Save(cache.Pack(
+			sourced.Seal(cache.source),
+			(List(TypeEntry) + whole) + kept.Slice(1, kept.Length - 1),
+			links - "",
+			editedFiles.Length > 0 then PendingStore.Empty.ReusedEntries(cache, whole.Name, editedFiles) else Dictionary(
+				Text, ZipEntry
+			)
+		))
 		VerdictLog.Of(cache.source).Renew(sourced)
 TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(TypeEntry)) Answer
 	started = Process.Elapsed

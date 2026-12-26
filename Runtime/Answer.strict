@@ -24,6 +24,7 @@ constant Warm = Answer(0, Known, emission = EmissionMemory.Empty.Keep(EmissionSl
 constant Logging = Answer(Character, inferred = InferenceCache.Logged)
 constant loggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
 constant SampleStamps = Dictionary(("./Number.strict", 5))
+constant sigSplit = "\n~\n"
 constant Edited = Answer(
 	Logging, stamps = Dictionary(("./Logger.strict", 5)), Types = Pair, signatures = List(Text) + "A:"
 )
@@ -83,7 +84,9 @@ Keep(current Text, keepTypes = false) Answer
 	spread = isSameFolder and changed.Length > 0 then Spread(Head(changed)).Unique else List(Text)
 	fresh = isSameFolder then Forget(spread, changed - spread) else Dictionary(Text, TypeEntry)
 	same = isSameFolder and fresh.Length is known.Length and IsReused((changed + spread).Unique)
-	kept = same or keepTypes and isSameFolder and spread.Length is 0 and AnswerKey.IsGone(stamps, changed) is false and (
+	kept = same or keepTypes and isSameFolder and (
+		spread.Length is 0 or Head(changed, true).Length is 0
+	) and AnswerKey.IsGone(stamps, changed) is false and (
 		signatures.Length > 0 and Types.Length is signatures.Length + 1
 	) then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
@@ -143,24 +146,26 @@ Changed Texts
 	root = TypeSource.Root
 	prefix = root is "." then "" else RealPath.Key(root) + "/"
 	for stamps
-		if BinarySources.Stamp(value.Key, prefix) is not value.Value or value.Key is not in digests or (
-			BinarySources.Digest(value.Key) is not digests(value.Key)
-		)
+		if BinarySources.Stamp(value.Key, prefix) is not value.Value or value.Key is not in digests
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
-Head(changed Texts) Texts slow
+Head(changed Texts, isForInference = false) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
 	Answer(Character, notes = Dictionary((Sources.Last, SourceNote("other")))).Head(List(Text) + "Number") is ("Number")
 	for stamps.Length > 0 then Paths else files
 		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
 		sign = value is in notes then notes(value).sign else ""
-		if name is in changed and (sign is "" or Sign(value) is not sign)
+		expected = isForInference and sign.IndexOf(sigSplit) >= 0 then sign.Split(sigSplit).First else sign
+		if name is in changed and (expected is "" or Sign(value, isForInference) is not expected)
 			name
-Sign(path Text) Text slow
+Sign(path Text, isForInference = false) Text slow
 	Character.Sign("./Missing.strict") is "" and Character.Sign("./Number.strict") is ""
 	if File(path).Exists is false
 		return ""
 	lines = File(path).ReadLines
-	IsDeclared(path, lines) then KeptInference.Empty.Signature(lines) else ""
+	if IsDeclared(path, lines) is false
+		return ""
+	inf = KeptInference.Empty.Signature(lines, true)
+	isForInference then inf else inf + sigSplit + KeptInference.Empty.Signature(lines)
 IsDeclared(path Text, lines Texts) Boolean
 	Character.IsDeclared("./Number.strict", "Go Number") is false
 	Logging.IsDeclared("./Logger.strict", loggerLines)

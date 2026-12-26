@@ -37,9 +37,13 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	).ReadShared(files, stamps)
 	if cached.types.names.Length > 0
 		return cached
+	shared = File(SharedInference(root).Path).Exists then SharedInference(root).Path else ""
 	leaves = Leaves(files)
-	update = InferenceUpdate(path, files, stamps)
-	leaves.Length > 0 then Leaf(files, stamps, leaves) else FrontProfile.Rewrite(InferenceDisk(root), update)
+	update = InferenceUpdate(path, files, stamps, shared)
+	leaves.Length > 0 and shared is "" then Leaf(files, stamps, leaves) else FrontProfile.Rewrite(
+		InferenceDisk(root),
+		update
+	)
 ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	Sample.ChosenFiles("./B/Only.strict", sharedPair + "./B/Only.strict").First is "./B/Body.strict"

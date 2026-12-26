@@ -1,6 +1,10 @@
 has functions List(EmitFunction)
 has edges List(Numbers)
 has digests Texts
+has memory = EmissionMemory.Empty
+constant fkTypeKey = "|fkt"
+constant fkDigestPrefix = "|fd|"
+constant fkWeightKind = "fw"
 constant holding = TypeEntry(UsedTypes.Holder, methods = List(MethodEntry) + MethodEntry.CountingLoop)
 constant calling = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Holder", "Run", "None"), List(Number), -1))
 constant caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + calling)
@@ -22,7 +26,9 @@ Keys Texts
 	Reached.Keys(2) is FunctionKeys(Listed, rows, ("x", "b", "c")).Keys(2)
 	Reached.Keys(1) is not FunctionKeys(Edited, rows, Reached.digests).Keys(1)
 	Reached.Keys(2) is FunctionKeys(Edited, rows, Reached.digests).Keys(2)
-	weights = Weights
+	KeysFor(Weights)
+KeysFor(weights Numbers) Texts
+	Reached.KeysFor((1, 2, 4)).Length is 3
 	closed = Closures(Valid, weights).Hashes
 	called = Callers(weights)
 	for functions
@@ -53,11 +59,53 @@ Weights Numbers
 	FunctionKeys(List(EmitFunction), List(Numbers), List(Text)).Weights.Length is 0
 	if functions.Length is 0
 		return List(Number)
-	mentioned = Collect(TypeKeys(functions.First.types, functions.First.typeIndex).Hashes)
+	hashes = TypeKeys(functions.First.types, functions.First.typeIndex).Hashes
+	CombineWeights(Mentions(hashes, TypeStamp(hashes)))
+CombineWeights(mentions Numbers) Numbers
+	Reached.CombineWeights((0, 0, 0)).Length is 3
 	for functions
 		own = Closures.Wide(value.Symbol + "|" + digests(index))
-		marked = Mark(value.safeCalls, value.Symbol)
-		(own + marked + Mention(value, mentioned)) % Closures.Limit
+		(own + Mark(value.safeCalls, value.Symbol) + mentions(index)) % Closures.Limit
+TypeStamp(hashes Dictionary(Text, Number)) Text
+	Reached.TypeStamp(Dictionary(("Holder", 5))) is Reached.TypeStamp(Dictionary(("Holder", 5)))
+	mutable sum = 0
+	for hashes
+		sum = (sum + HashCode(value.Key + "=" + value.Value).number) % Closures.Limit
+	sum to Text
+Mentions(hashes Dictionary(Text, Number), typeKey Text) Numbers
+	Reached.Mentions(Dictionary(Text, Number), "").Length is 3
+	if memory.Call(fkTypeKey) is typeKey and typeKey is not ""
+		for functions
+			cached = memory.Call(fkDigestPrefix + value.Symbol) is digests(index) then memory.Flag(
+				fkWeightKind, fkWeightKind + "|" + value.Symbol
+			) else Number.NotFound
+			cached is not Number.NotFound then cached else MentionDirect(value, hashes)
+	else
+		mentioned = Collect(hashes)
+		for functions
+			Mention(value, mentioned)
+MentionDirect(function EmitFunction, hashes Dictionary(Text, Number)) Number
+	Reached.MentionDirect(Listed(1), Dictionary(("Holder", 5))) >= 0
+	mutable sum = 0
+	for Sign(function)
+		sum = (sum + Sum(value, hashes)) % Closures.Limit
+	for entry, text in function.method.instructions, entry.texts
+		sum = (sum + Sum(text, hashes)) % Closures.Limit
+	sum
+StoreMemory(prior EmissionMemory, typeKey Text, mentions Numbers) EmissionMemory
+	Reached.StoreMemory(EmissionMemory.Empty, "t", (1, 2, 3)).Call(fkTypeKey) is "t"
+	isSame = prior.Call(fkTypeKey) is typeKey and typeKey is not ""
+	mutable addedCalls = isSame then Dictionary(Text, Text) else Dictionary((fkTypeKey, typeKey))
+	mutable addedFlags = Dictionary(Text, Number)
+	for functions
+		if isSame is false or prior.Call(fkDigestPrefix + value.Symbol) is not digests(index) or prior.Flag(
+			fkWeightKind, fkWeightKind + "|" + value.Symbol
+		) is Number.NotFound
+			addedCalls(fkDigestPrefix + value.Symbol) = digests(index)
+			addedFlags(fkWeightKind + "|" + value.Symbol) = mentions(index)
+	addedCalls.Length is 0 and addedFlags.Length is 0 then prior else prior.RememberAll(
+		addedCalls
+	).SetFlags(fkWeightKind, addedFlags)
 Collect(hashes Dictionary(Text, Number)) Dictionary(Text, Number)
 	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Strict/Holder") is 5
 	Reached.Collect(Dictionary(("Holder", 5), ("Inner", 7)))("Run") is 0

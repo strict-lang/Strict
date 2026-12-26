@@ -15,12 +15,13 @@ Path Text
 Save(bytes Bytes)
 	Probe.Save(Greeting) is not Error and WholeFile(Probe.Path).SealedBytes is Greeting
 	WholeFile(Path).Seal(bytes)
-Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
+Pack(header Numbers, types List(TypeEntry), links Texts, reused = Dictionary(Text, ZipEntry)) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
 	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is linksText
 	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
 	for types
-		entries.Add(ZipEntry(value.Name + bytecodeExtension, value.Bytes))
+		key = value.Name + bytecodeExtension
+		entries.Add(key is in reused then reused(key) else ZipEntry(key, value.Bytes))
 	if links.Length > 0
 		entries.Add(ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes(Text.Combine(links, "\n"))))
 	ZipWriter(entries, false).AsBytes

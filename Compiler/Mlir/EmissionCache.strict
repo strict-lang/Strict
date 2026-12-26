@@ -136,7 +136,14 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
 	reached = CallCycles(functions, 1, edges).Edges
-	KeyList(texts, FunctionKeys(functions, reached, Digests).Keys, shared, Mentions.MarkNames(recursive))
+	fk = FunctionKeys(functions, reached, Digests, module.memory)
+	hashes = functions.Length > 0 then TypeKeys(functions.First.types, functions.First.typeIndex).Hashes else Dictionary(
+		Text, Number
+	)
+	typeKey = fk.TypeStamp(hashes)
+	mentions = fk.Mentions(hashes, typeKey)
+	module = EmitModule(module, memory = fk.StoreMemory(module.memory, typeKey, mentions))
+	KeyList(texts, fk.KeysFor(fk.CombineWeights(mentions)), shared, Mentions.MarkNames(recursive))
 Digests Texts
 	Counting.Digests is List(Text) + Counting.MethodHash(Counting.functions.First, "")
 	isHashed = module.memory.notes.shape is not ""

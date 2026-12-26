@@ -7,6 +7,8 @@ constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
 constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
 constant constantPrefix = "constant "
 constant ConstantKey = "const|"
+constant sampleFile = "a.strict"
+constant sampleKey = ConstantKey + sampleFile
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
@@ -100,17 +102,28 @@ Fits(prior TypeEntry, next TypeEntry) Boolean
 	if MethodAlignment(prior, next).Fits is false
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
-HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
+HasConstantChange(paths Texts, prior Dictionary(Text, Text), onlyNames = false) Boolean
 	BodyReuse.HasConstantChange(List(Text), Dictionary(Text, Text)) is false
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(Text, Text))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("b.strict", "5")))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", "constant A = 1")))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", ""))) is false
+	BodyReuse.HasConstantChange(List(Text) + sampleFile, Dictionary(Text, Text))
+	BodyReuse.HasConstantChange(List(Text) + sampleFile, Dictionary(("b.strict", "5")))
+	BodyReuse.HasConstantChange(List(Text) + sampleFile, Dictionary((sampleKey, "constant A = 1")))
+	BodyReuse.HasConstantChange(List(Text) + sampleFile, Dictionary((sampleKey, ""))) is false
+	BodyReuse.HasConstantChange(List(Text) + sampleFile, Dictionary((sampleKey, "")), true) is false
 	for paths
 		key = ConstantKey + value
-		if key is not in prior or ConstantsOf(value) is not prior(key)
+		if key is not in prior
+			return true
+		found = ConstantsOf(value)
+		if onlyNames then ConstantNames(found) is not ConstantNames(prior(key)) else found is not prior(key)
 			return true
 	false
+ConstantNames(raw Text) Texts
+	BodyReuse.ConstantNames("constant A = 1\nconstant B = 2") is ("A", "B")
+	BodyReuse.ConstantNames("") is List(Text)
+	for raw is "" then List(Text) else raw.Split("\n")
+		rest = value.StartsWith(constantPrefix) then value.Substring(constantPrefix.Length).Trim else ""
+		if rest is not ""
+			rest.Split(" ").First.Split("=").First.Split("(").First
 ConstantsOf(path Text) Text
 	BodyReuse.ConstantsOf("Missing.strict") is ""
 	if File(path).Exists is false
@@ -120,6 +133,35 @@ ConstantsOf(path Text) Text
 		if value.StartsWith(constantPrefix)
 			lines.Add(value)
 	Text.Combine(lines, "\n")
+KeepConstants(prior Dictionary(Text, Text), sources Texts, paths Texts) Dictionary(Text, Text)
+	constant kept = Dictionary(("const|a", "1"))
+	BodyReuse.KeepConstants(kept, List(Text) + "a", List(Text)) is kept
+	BodyReuse.KeepConstants(kept, ("a", "Missing.strict"), List(Text))("const|Missing.strict") is ""
+	if prior.Length is 0 or paths.Length > 16
+		return RecordConstants(sources, prior, paths)
+	mutable next = prior
+	for paths
+		next(ConstantKey + value) = ConstantsOf(value)
+	for sources
+		key = ConstantKey + value
+		if key is not in next
+			next(key) = ConstantsOf(value)
+	next
+ConstantUsers(files Texts, changed Texts, prior Dictionary(Text, Text), main = "") Texts slow
+	BodyReuse.ConstantUsers(List(Text), List(Text), Dictionary(Text, Text)).Length is 0
+	BodyReuse.ConstantUsers(
+		List(Text) + sampleFile, List(Text) + sampleFile, Dictionary((sampleKey, "constant A = 1"))
+	) is List(Text) + sampleFile
+	marked = KnownMentions.MarkedConstants(changed, prior)
+	if marked.Length is 0
+		return changed
+	spread = ChangedTypes.Of(files).Spread(marked)
+	names = KnownMentions.UsedConstants(files, spread, prior)
+	for files
+		if value is in changed or value is not main and ChangedTypes.IsAny(
+			SourceFiles(".").Mention(value), spread
+		) and KnownMentions.HasAnyToken(value, names)
+			value
 RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictionary(Text, Text)
 	constant emptyRec = BodyReuse.RecordConstants(List(Text) + "Missing.strict", Dictionary(Text, Text), List(Text))
 	emptyRec("const|Missing.strict") is ""

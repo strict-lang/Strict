@@ -137,6 +137,12 @@ Joined Number
 	for memory.next
 		total = total + value.Length
 	total
+HostEnd Number
+	Sample.HostEnd is Sample.Joined
+	EditedModule(ModuleMemory("obj/A", next = ("a", "}", "gpu")), "obj/A").HostEnd is 3
+	if memory.next.Length > 1 and memory.next.Last is "}"
+		return Joined
+	memory.next.Length > 2 and memory.next(memory.next.Length - 2) is "}" then Joined - 1 - memory.next.Last.Length else 0
 Lowered(build NativeBuild, mlir Text, tools Toolchain) EditedModule slow
 	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).stamp is ""
 	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).memory is kept
@@ -163,11 +169,13 @@ Fault(build NativeBuild, parts MlirParts, mlir Text, tools Toolchain) Text
 Recorded(build NativeBuild, mlir Text, tools Toolchain) EditedModule
 	Sample.Recorded(released, "module {\n}", Toolchain.OnWindows).memory is kept
 	Sample.Recorded(released, "module {\n}", Toolchain.OnWindows).stamp is ""
-	joined = Joined
-	isWhole = IsHosted(build) and memory.next.Length > 1 and memory.next.Last is "}"
-	isPlain = isWhole and LinkStamp(base, tools).IsDigested(mlir.Length)
-	if isPlain is false or program.Length is not joined - 1 + PtxCache.Empty.Length or mlir.Length <= joined
+	hostEnd = HostEnd
+	isPlain = IsHosted(build) and hostEnd > 0 and LinkStamp(base, tools).IsDigested(mlir.Length)
+	isHostOnly = memory.next.Last is "}"
+	if isPlain is false or mlir.Length <= hostEnd or (
+		isHostOnly and program.Length is not hostEnd - 1 + PtxCache.Empty.Length
+	)
 		return EditedModule(memory, base)
-	tail = LinkStamp.Digest(mlir.Substring(joined - 1))
+	tail = LinkStamp.Digest(mlir.Substring(hostEnd - 1))
 	recorded = ModuleMemory(base, mlir, tail, false, LaidMemory.Empty, memory.next, List(Text), Digests)
 	EditedModule(recorded, base, "", EditedModule(recorded, base).Stamp)

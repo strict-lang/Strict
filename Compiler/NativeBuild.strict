@@ -90,7 +90,9 @@ Emit(base Text, root Text) Text
 	isSkipped = fitted.isFitted and Process.Variable("STRICT_EMISSION_CHECK") is not "1"
 	ready = isSkipped then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
+	saveAt = Process.Elapsed
 	cached = EmissionMemory(module.memory.Kept(module.Cached), module = fitted)
+	Phases.Report("Emission / notes save", saveAt)
 	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
 	isShipped then ShortPaths(ready, TypeSource.Root).Ship(Discovery.Here.above) else ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number

@@ -1,7 +1,9 @@
 has path Text
 has files Texts
 has stamps Numbers
+has fallback = ""
 constant Sample = InferenceUpdate(InferenceDisk.SampleFile, FileCompiler.Logging, (1, 2, 3))
+constant maxSigChanges = 64
 constant sampleMeta = (InferenceDisk.Version, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
 constant Zero = List(Number) + 0
 constant trialsInferred = ResolveCheck.Inference(InferenceOrder.Trials)
@@ -18,7 +20,13 @@ Compute TypeInference slow
 	Sample.Compute is InferenceDisk.Logged
 	content = WholeFile(path).SealedText
 	split = content.IndexOf("\n")
-	split <= 0 then ResolveCheck.Inference(files) else Unpack(content, split)
+	if split > 0
+		return Unpack(content, split)
+	shared = fallback is "" then "" else WholeFile(fallback).SealedText
+	sharedSplit = shared.IndexOf("\n")
+	sharedSplit > 0 then InferenceCache.None.UnpackShared(
+		files, stamps, shared, sharedSplit
+	) else ResolveCheck.Inference(files)
 Unpack(content Text, split Number) TypeInference
 	Sample.Unpack(sampleText, sampleText.IndexOf("\n")) is InferenceDisk.Logged
 	Sample.Unpack("bad\n", 3) is ResolveCheck.Inference(FileCompiler.Logging)
@@ -28,33 +36,35 @@ Unpack(content Text, split Number) TypeInference
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
 		return ResolveCheck.Inference(files)
 	changed = FindChanged(meta.Slice(4, meta(2)))
-	if changed.Length is 0 or changed.Length > InferenceDisk.MaxLeaves
+	if changed.Length is 0
 		return ResolveCheck.Inference(files)
 	FromText(content.Substring(split + 1, content.Length - split - 1), meta, changed)
 FromText(body Text, meta Numbers, changed Numbers) TypeInference
 	Sample.FromText(Text.Combine(FileCompiler.Logging, "\n"), sampleMeta, Zero) is InferenceDisk.Logged
 	Sample.FromText("short", typedMeta, Zero) is ResolveCheck.Inference(FileCompiler.Logging)
 	texts = body.Split("\n")
-	total = meta(2) + meta(3) * 5 + meta.Slice(4 + meta(2) * 2, meta(3) * 8).Sum
-	if texts.Length < total or texts.Slice(0, meta(2)) is not files
+	if texts.Length < meta(2) + meta(3) * 5 + meta.Slice(
+		4 + meta(2) * 2, meta(3) * 8
+	).Sum or texts.Slice(0, meta(2)) is not files
+		return ResolveCheck.Inference(files)
+	sigs = SigChanged(changed, meta.Slice(4 + meta(2), meta(2)))
+	if sigs.Length > maxSigChanges or changed.Length > InferenceDisk.MaxLeaves and sigs.Length > InferenceDisk.MaxLeaves
 		return ResolveCheck.Inference(files)
 	old = InferenceDisk(".").Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
-	if HasSigChange(changed, meta.Slice(4 + meta(2), meta(2)))
-		delta = Delta(old, changed)
-		if Process.Variable("STRICT_DELTA_CHECK") is "1"
-			if delta is not ResolveCheck.Inference(files)
-				return Error("DeltaMismatch")
+	if sigs.Length > 0
+		delta = Delta(old, sigs)
+		if Process.Variable("STRICT_DELTA_CHECK") is "1" and delta is not ResolveCheck.Inference(files)
+			return Error("DeltaMismatch")
 		return delta
 	old
-HasSigChange(changed Numbers, sigs Numbers) Boolean slow
-	Sample.HasSigChange(Zero, (0, 0, 0))
-	Sample.HasSigChange(
+SigChanged(changed Numbers, sigs Numbers) Numbers slow
+	Sample.SigChanged(Zero, (0, 0, 0)) is Zero
+	Sample.SigChanged(
 		Zero, LinkSignature(FileCompiler.Logging).Sigs(BinarySources(FileCompiler.Logging).Stamped.stamps)
-	) is false
+	).Length is 0
 	for changed
 		if LinkSignature.HasSigChange(files(value), sigs, value)
-			return true
-	false
+			value
 Delta(old TypeInference, changed Numbers) TypeInference
 	Sample.Delta(InferenceDisk.Logged, Zero) is InferenceDisk.Logged
 	shapes = Phases.Shapes(files)

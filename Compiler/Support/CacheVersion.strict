@@ -2,8 +2,20 @@ has path Text
 constant Current = "5"
 constant Sample = CacheVersion("obj/output/CacheVersion.nativecache")
 constant tab = "\t"
+constant stampMemoKind = "textStamp"
 IsReadable Boolean slow
 	File(Sample.path).Write("4\tolder") is not Error and Sample.IsReadable is false
 	File(Sample.path).Write(Current + "\tkept") is not Error and Sample.IsReadable
 	CacheVersion("obj/output/NoCache.nativecache").IsReadable is false
 	File(path).Exists and File(path).ReadText.StartsWith(Current + tab)
+TextStamp(isStrict Boolean) Text
+	CacheVersion("./Any.strict").TextStamp(true).EndsWith(":" + BinarySources.Digest("./Any.strict"))
+	kept = Memo.Texts(path, stampMemoKind)
+	if kept.Length > 0
+		return kept.First
+	text = File(path).ReadText
+	mark = isStrict and FileCompiler.IsMarked(File(path).ReadBytes) then "marked " else ""
+	result = isStrict then mark + text.Length + ":" + BinarySources.Digest(path) else (
+		(text.Length to Text) + ":" + Digest128.Hash(text)
+	)
+	Memo.Keep(path, stampMemoKind, List(Text) + result).First

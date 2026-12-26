@@ -52,14 +52,14 @@ Marked List(EmitFunction)
 	Safety((Rows.First, allocChanged, Rows(2)), Rowed.edges, warmed.memory).Applied.marked.First.safeCalls(
 		Rows(1).Symbol
 	) is 0
-	calls = Calls
 	cache = SafetyCache(functions, edges, memory)
 	digests = cache.Digests
 	dirty = cache.DirtyIndices(digests)
+	calls = dirty.Length is 0 and cache.HasCalls then cache.LoadCalls else CallsWith(cache, dirty)
 	seeded = cache.SeedPures(functions.First.typeIndex, dirty)
 	computed = dirty.Length is 0 then seeded else Deeper(Deeper(Deeper(seeded, 3, dirty), 2, dirty), 1, dirty)
 	pures = SealTable(functions, edges).Sealing(computed)
-	memory = cache.Save(computed, digests)
+	memory = SafetyCache(functions, edges, memory).Save(computed, digests, calls)
 	for functions
 		EmitFunction(value, safeCalls = calls, typeIndex = pures)
 Pures Dictionary(Text, Number)
@@ -81,6 +81,20 @@ Purities(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Boo
 	for dirty.Length is 0 then SafetyCache(functions, edges, memory).All else dirty
 		plain = EmitFunction(functions(value).types, functions(value).type, functions(value).method, typeIndex = table)
 		Purity(plain, 0).IsPureMethod(plain, depth)
+CallsWith(cache SafetyCache, dirty Numbers) Dictionary(Text, Number)
+	Rowed.CallsWith(SafetyCache(Rows, Rowed.edges, EmissionMemory.Empty), (0, 1, 2))("Rows_Doubled_1") is 1
+	raws = (cache.Raw(0, dirty), cache.Raw(1, dirty), cache.Raw(2, dirty), cache.Raw(3, dirty))
+	memory = cache.WithRaw(dirty, raws)
+	flags = Spread(raws(0))
+	heavy = Spread(raws(2))
+	pooled = Pooling(functions, edges, raws(1)).Kinds
+	devices = Spread(raws(3))
+	mutable calls = Dictionary(Text, Number)
+	for functions
+		calls(value.Symbol) = flags(index) is 1 then 0 else (heavy(index) is 1 then 2 else 1)
+		calls(Purity.Pooled + value.Symbol) = pooled(index)
+		calls(Cost.Reaching + value.Symbol) = devices(index)
+	ErringMap(functions).Mark(calls)
 Calls Dictionary(Text, Number)
 	Rowed.Calls("Rows_Doubled_1") is 1
 	Rowed.Calls("Rows_Timed_1") is 0

@@ -87,8 +87,41 @@ SaveParts(lines Texts, prev Texts, saved Text) Text slow
 	WholeFile(path).Seal(Text.Combine((lines(0), lines(1), PartsMark, total) + stamps, "\n"))
 	saved
 PartStamps(lines Texts, indices Numbers, prev Texts, isParts Boolean) Texts slow
-	for Range(0, Count)
-		SaveBucket(value, BucketLines(value, lines, indices), isParts then prev(4 + value) else "")
+	SaveTree(lines, indices, isParts then prev else List(Text), 128)
+SaveTree(lines Texts, indices Numbers, prev Texts, node Number) Texts slow
+	NotesParts.SaveTree(List(Text), List(Number), List(Text), 0) is List(Text) + EmptyStamp
+	if node < 16
+		return List(Text) + SaveBucket(
+			node, Text.Combine(lines, "\n"), prev.Length > node + 4 then prev(node + 4) else ""
+		)
+	bit = (node / 16).Floor
+	texts = SplitText(lines, indices, bit)
+	masks = SplitMask(indices, bit)
+	next = (bit / 2).Floor * 16 + node % 16
+	SaveTree(texts.First, masks.First, prev, next) + SaveTree(
+		texts.Last, masks.Last, prev, next + bit
+	)
+SplitText(lines Texts, indices Numbers, bit Number) List(Texts)
+	NotesParts.SplitText(("a", "b", "c"), (0, 2, 1), 2) is (("a", "c"), List(Text) + "b")
+	mutable lo = List(Mutable(Text))
+	mutable hi = List(Mutable(Text))
+	for lines
+		idx = indices(index)
+		if idx >= 0 and (idx / bit).Floor % 2 is 0
+			lo.Add(value)
+		else if idx >= 0
+			hi.Add(value)
+	(lo, hi)
+SplitMask(indices Numbers, bit Number) List(Numbers)
+	NotesParts.SplitMask((0, 2, -1), 2) is (List(Number) + 0, List(Number) + 2)
+	mutable lo = List(Mutable(Number))
+	mutable hi = List(Mutable(Number))
+	for indices
+		if value >= 0 and (value / bit).Floor % 2 is 0
+			lo.Add(value)
+		else if value >= 0
+			hi.Add(value)
+	(lo, hi)
 SaveBucket(bucket Number, text Text, previous Text) Text slow
 	stamp = Stamp(text)
 	part = path + PartsSuffix + "/" + bucket + notesExt

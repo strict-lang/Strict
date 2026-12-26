@@ -9,6 +9,7 @@ has root = ""
 has checked = noSources
 has known = Dictionary(Text, TypeEntry)
 constant noSources = BinarySources(List(Text))
+constant bytecodeExt = ".bytecode"
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
 constant lateRoot = "obj/output/LinksLate"
@@ -70,3 +71,56 @@ Save PendingStore slow
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
 	Directory.Change(home)
 	Empty
+SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Execute slow
+	PendingStore.Empty.SeedHost(Execute, "", ".", BinarySources(List(Text))) is Execute
+	lazyVault = execute.known.Length is 0 and path is not "" and execute.vault.Keys.Length is 0 then LinkCache(
+		folderRoot
+	).Vault(sourced.sources, sourced.stamps) else execute.vault
+	cachedKnown = lazyVault.Keys.Length > 0 then execute.known else LinkCache(folderRoot).At(
+		sourced.sources,
+		sourced.stamps,
+		execute.known,
+		execute.known.Length * 2 >= sourced.sources.Length or sourced.sources.Length < InferenceDisk.MinimumFiles
+	)
+	seedStamps = path is not "" and execute.seedTypes.Length is 0 then AnswerKey.SeedStamps(path) else Dictionary(
+		Text, Number
+	)
+	raw = seedStamps.Length > 0 then BodyReuse.Select(sourced.sources, seedStamps, sourced.Indexed) else List(Text)
+	edited = seedStamps.Length > 0 then (
+		execute.constantLines.Length is 0 and HasSameSigs(raw) then raw else BodyReuse.ConstantUsers(
+			sourced.sources, raw, execute.constantLines, FileCompiler.Normalize(path)
+		)
+	) else execute.editedFiles
+	isBody = edited.Length > 0 and edited.Length <= InferenceDisk.MaxLeaves and FileCompiler.Normalize(
+		path
+	) is not in edited
+	seeds = isBody then AnswerKey.SeedAll(path, sourced.sources) else execute.seedTypes
+	sigs = seeds.Length > 1 and execute.seedSignatures.Length is 0 then AnswerKey.SeedSignatures(
+		seeds
+	) else execute.seedSignatures
+	Execute(
+		execute,
+		known = cachedKnown,
+		sourceStamps = sourced.Indexed,
+		vault = lazyVault,
+		seedTypes = seeds,
+		seedSignatures = sigs,
+		editedFiles = edited
+	)
+HasSameSigs(paths Texts) Boolean slow
+	PendingStore.Empty.HasSameSigs(List(Text))
+	for paths
+		old = Memo.Texts(value, "oldSig")
+		if old.Length is 0 or old.First is not (LinkSignature.SigHash(value) to Text)
+			return false
+	true
+ReusedEntries(cache BinaryFile, ownName Text, editedFiles Texts) Dictionary(Text, ZipEntry)
+	PendingStore.Empty.ReusedEntries(BinaryFile("Missing.strict"), "", List(Text)).Length is 0
+	if File(cache.Path).Exists is false
+		return Dictionary(Text, ZipEntry)
+	skipped = ResolveCheck.TypeNames(editedFiles) + TypeEntry.ShortName(ownName)
+	mutable map = Dictionary(Text, ZipEntry)
+	for cache.Unpack(WholeFile(cache.Path).SealedBytes)
+		if value.Name.EndsWith(bytecodeExt) and TypeEntry.ShortName(value.Name.Replace(bytecodeExt, "")) is not in skipped
+			map(value.Name) = value
+	map

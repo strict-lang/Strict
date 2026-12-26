@@ -103,6 +103,20 @@ SeedFiles(files Texts) List(TypeEntry) slow
 		entries = File(cache.Path).Exists then cache.Head(WholeFile(cache.Path).SealedBytes) else List(ZipEntry)
 		if SeedHeader(entries).stream.Length > 0 and entries(1).Name.EndsWith(".bytecode")
 			EntryDecoder.Of(entries(1).content).Type
+SeedAll(path Text, files Texts) List(TypeEntry) slow
+	AnswerKey.SeedAll(missingStrict, List(Text)).Length is 0
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	bytes = File(cache.Path).Exists then WholeFile(cache.Path).SealedBytes else List(Byte)
+	entries = bytes.Length > 0 then cache.Unpack(bytes) else List(ZipEntry)
+	isReady = (files.Length is 0 or FileCompiler.Normalize(path) is in files) and entries.Length > 2
+	types = isReady and SeedHeader(entries).stream.Length > 0 then cache.Types(entries) else List(TypeEntry)
+	types.Length > 1 and TypeEntry.ShortName(types.First.Name) is ResolveCheck.TypeName(path) then types else List(
+		TypeEntry
+	)
+SeedSignatures(types List(TypeEntry)) Texts
+	AnswerKey.SeedSignatures(seeding) is List(Text) + (TypeEntry.CharacterEntry.Name + ":")
+	for types.Slice(1, types.Length - 1)
+		value.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(value), BinaryLinks.Separator)
 SeedTypes(prior List(TypeEntry), files Texts) List(TypeEntry) slow
 	AnswerKey.SeedTypes(List(TypeEntry), List(Text) + missingStrict).Length is 0
 	prior.Length > 0 or files.Length is 0 or Process.Variable(

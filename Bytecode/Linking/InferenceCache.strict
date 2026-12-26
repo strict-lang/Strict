@@ -7,6 +7,8 @@ constant None = InferenceCache(List(KeptInference))
 constant Logged = None.Of(KeptInference.Pair, "Logger.strict")
 constant Written = Logged.Of(KeptInference.Writer + "Text.strict", "Text.strict")
 constant keptSample = None.Keep(KeptInference.Pair, (1, 2), InferenceDisk.Logged)
+constant reversedLogging = FileCompiler.Logging.Reverse
+constant reversedInferred = ResolveCheck.Inference(reversedLogging)
 Of(files Texts, path Text) InferenceCache
 	Logged.entries.Length is 1 and Logged.Result.joined is ResolveCheck.Inference(KeptInference.Pair)
 	Written.entries.Length is 1 and Written.Of(KeptInference.Pair, "Logger.strict").entries.Length is 2
@@ -82,3 +84,94 @@ FindChanged(stored Numbers, current Numbers) Numbers
 	for stored
 		if value is not current(index)
 			index
+UnpackShared(files Texts, stamps Numbers, content Text, split Number) TypeInference slow
+	constant packed = SharedInference.Sample.Format(reversedLogging, (1, 2, 3), reversedInferred)
+	None.UnpackShared(FileCompiler.Logging, (0, 0, 0), packed, packed.IndexOf("\n")) is InferenceDisk.Logged
+	None.UnpackShared(FileCompiler.Logging, (1, 2, 3), "bad\n", 3) is InferenceDisk.Logged
+	meta = InferenceUpdate.Sample.ParseNumbers(content.Substring(0, split))
+	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
+	if isHead is false or meta(2) < InferenceDisk.MinimumFiles and meta(2) is not files.Length or meta(3) is not meta(2)
+		return ResolveCheck.Inference(files)
+	if meta.Length < 4 + meta(2) * 10
+		return ResolveCheck.Inference(files)
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	counts = meta.Slice(4 + meta(2) * 2, meta(2) * 8)
+	if texts.Length < meta(2) * 6 + counts.Sum or SharedInference.HasUniqueNames(
+		texts.Slice(meta(2), meta(2))
+	) is false
+		return ResolveCheck.Inference(files)
+	FromShared(BinarySources(files, stamps), texts, counts, meta.Slice(4, meta(2) * 2))
+FromShared(sourced BinarySources, texts Texts, counts Numbers, stored Numbers) TypeInference
+	constant zero = List(Number) + (0, 0, 0, 0, 0, 0, 0, 0) + (0, 0, 0, 0, 0, 0, 0, 0) + (0, 0, 0, 0, 0, 0, 0, 0)
+	constant emptySource = BinarySources(FileCompiler.Logging, (0, 0, 0))
+	None.FromShared(emptySource, ("a", "b", "c"), zero, (1, 2, 3, 0, 0, 0)) is InferenceDisk.Logged
+	pos = FilePositions(sourced.sources, SharedInference.IndexFiles(texts.Slice(0, (counts.Length / 8).Floor)))
+	keptPos = KeptNumbers(pos)
+	dirty = SharedDirty(sourced, pos, stored)
+	if keptPos.Length is 0 or dirty.Length > 64
+		return ResolveCheck.Inference(sourced.sources)
+	kept = SharedInference.Sample.Project(KeptFiles(sourced.sources, pos), texts, counts, keptPos)
+	if kept.types.names.Length is not keptPos.Length
+		return ResolveCheck.Inference(sourced.sources)
+	dirty.Length is 0 and kept.types.names.Length is sourced.sources.Length then kept else RunSharedDelta(
+		sourced.sources, kept, pos, dirty
+	)
+RunSharedDelta(files Texts, kept TypeInference, pos Numbers, dirty Numbers) TypeInference
+	None.RunSharedDelta(FileCompiler.Logging, InferenceDisk.Logged, (0, 1, 2), List(Number)) is InferenceDisk.Logged
+	shapes = Phases.Shapes(files)
+	folders = FolderTypes(files, shapes).Repeating
+	if ResolveCheck.TypeNames(files).Length is not files.Length
+		return ResolveCheck.Inference(files)
+	old = Pad(kept, pos, folders.Names, folders.Positions(folders.Names))
+	dirty.Length is 0 then old else Inferring(files, shapes, ResolveCheck.Generics(files, shapes)).Delta(old, dirty)
+FilePositions(files Texts, storedIndex Dictionary(Text, Number)) Numbers
+	None.FilePositions(FileCompiler.Logging, Dictionary(("./Missing.strict", 0))).First is -1
+	for files
+		value is in storedIndex then storedIndex(value) else -1
+KeptFiles(files Texts, pos Numbers) Texts
+	None.KeptFiles(FileCompiler.Logging, (0, -1, 2)) is (FileCompiler.Logging.First, FileCompiler.Logging.Last)
+	for pos
+		if value >= 0
+			files(index)
+KeptNumbers(pos Numbers) Numbers
+	None.KeptNumbers((0, -1, 2)) is (0, 2)
+	for pos
+		if value >= 0
+			value
+SharedDirty(sourced BinarySources, pos Numbers, stored Numbers) Numbers slow
+	None.SharedDirty(BinarySources(FileCompiler.Logging, (0, 0, 0)), (0, -1, 2), (0, 0, 0, 0, 0, 0)) is List(
+		Number
+	) + 1
+	total = (stored.Length / 2).Floor
+	storedStamps = stored.Slice(0, total)
+	storedSigs = stored.Slice(total, total)
+	mutable dirty = List(Mutable(Number))
+	for pos
+		if value < 0 or storedStamps(value) is not sourced.stamps(index) and LinkSignature.HasSigChange(
+			sourced.sources(index), storedSigs, value
+		)
+			dirty.Add(index)
+	dirty
+PadScopes(scopes Scopes, pos Numbers, names Texts) Scopes
+	None.PadScopes(InferenceDisk.Logged.types.members, (0, 1, 2), InferenceDisk.Logged.types.names).Length is 3
+	mutable next = 0
+	for pos
+		if value >= 0
+			next = next + 1
+			scopes(next - 1)
+		else
+			Scope(names(index))
+Pad(kept TypeInference, pos Numbers, names Texts, positions Dictionary(Text, Number)) TypeInference
+	None.Pad(
+		InferenceDisk.Logged, (0, 1, 2), InferenceDisk.Logged.types.names, InferenceDisk.Logged.types.positions
+	) is InferenceDisk.Logged
+	TypeInference(
+		KnownTypes(
+			names,
+			PadScopes(kept.types.members, pos, names),
+			PadScopes(kept.types.methods, pos, names),
+			PadScopes(kept.types.parameters, pos, names),
+			positions
+		),
+		PadScopes(kept.constants, pos, names)
+	)
