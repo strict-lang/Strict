@@ -180,7 +180,7 @@ Track(path Text) Number
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("obj/output/Missing/obj/Strict.sources", "strict.exe") is ""
 	File(twoBuilds).Write("7\n1\n42\n" + File("./Any.strict").Modified) is not Error
-	BinarySources.Recall(twoBuilds, "./Any.strict") is "42" and BinarySources.Recall(twoBuilds, "./Number.strict") is ""
+	BinarySources.Recall(twoBuilds, "./Any.strict") is "42" and BinarySources.Recall(twoBuilds, twoBuilds) is ""
 	stamp = File(stampFile)
 	lines = stamp.Exists then stamp.ReadLines else List(Text)
 	modified = File(executable).Modified to Text
