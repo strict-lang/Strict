@@ -2,7 +2,7 @@ constant ToolSeconds = 120
 constant runSeconds = 15
 constant chainLength = 70
 constant chainLast = 69
-constant mlirLockHeadA = ("module {", "  llvm.func @test_open(!llvm.ptr, i32, ...) -> i32", "  llvm.func @test_flock(i32, i32) -> i32", "  llvm.func @test_close(i32) -> i32")
+constant mlirLockHeadA = ("module {", "  llvm.func @test_open(!llvm.ptr, i32, ...) -> i32", "  llvm.func @test_flock(i32, i32) -> i32", "  llvm.func @test_close(i32) -> i32", "  llvm.func @futimens(i32, !llvm.ptr) -> i32")
 constant mlirLockHeadB = ("  func.func private @strict_named(%value: f64) -> !llvm.ptr {", "    %bits = arith.bitcast %value : f64 to i64", "    %pointer = llvm.inttoptr %bits : i64 to !llvm.ptr", "    return %pointer : !llvm.ptr", "  }")
 constant locksC = (
 	"#include <assert.h>",
@@ -10,6 +10,7 @@ constant locksC = (
 	"extern double lock_Posix(double), lock_Darwin(double);",
 	"static int descriptors, blocked, invalid;",
 	"int test_open(void* name, int flags, ...) { return invalid || descriptors == 64 ? -1 : ++descriptors; }",
+	"int futimens(int descriptor, const void* times) { assert(descriptor >= 0 && !times); return 0; }",
 	"int test_flock(int descriptor, int flags) { assert(descriptor >= 0); return blocked ? -1 : 0; }",
 	"int test_close(int descriptor) { assert(descriptor > 0); --descriptors; return 0; }",
 	"int main(void) { double (*locks[])(double) = {lock_Posix, lock_Darwin};",
