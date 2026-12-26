@@ -192,9 +192,13 @@ Disown(node Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Children(node, IsShared(node, block) then block.Disowned(node.children(0) to Text) else block, isUsed)
 Children(node Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.Children(BodyParser("Run", "\tlet saved = values").Block(1, 1), Owned, false).Owns("values") is false
+	Plain.Children(BodyParser("Run", "\tlet more = values + 1").Block(1, 1), Owned, false).Owns("values") is false
+	Plain.Children(Appending, Owned, false).Owns("values")
 	mutable result = block
+	isAppend = IsAppend(node, block)
 	for node.children
-		used = IsUsed(node, index, isUsed) and Borrowing(values, borrowing).IsBorrowed(node, index, result) is false
+		isPassed = isAppend is false and IsUsed(node, index, isUsed)
+		used = isPassed and Borrowing(values, borrowing).IsBorrowed(node, index, result) is false
 		result = Disown(value, result, used)
 	result
 IsShared(node Node, block CodeBlock) Boolean
@@ -213,8 +217,8 @@ IsUsed(parent Node, position Number, isUsed Boolean) Boolean
 	isBranch = isLast and (parent.Kind is in ("If", elseIf, "Else", "ElseValue", "For") or parent.text is Keyword.Then)
 	if isBranch or parent.text is Keyword.Else
 		return isUsed
-	if parent.Kind is NodeKind.MethodCall and position is 0
-		return isUsed and parent.text is in (add, "Remove")
+	if position is 0 and parent.Kind is in (NodeKind.MethodCall, NodeKind.Binary)
+		return isUsed and Borrowing(values, borrowing).IsPassing(parent)
 	instance = parent.text is in (Keyword.IsIn, Keyword.IsNotIn) then 1 else 0
 	position is not instance or parent.Kind is not in ("Member", "Binary", "If", elseIf, "Reassignment")
 Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBlock

@@ -65,8 +65,9 @@ IsMove(step InstructionEntry, after InstructionEntry, builder Text) Boolean
 IsSafe(target Text, storeAt Number) Boolean
 	Kept.IsSafe("other", 3)
 	Kept.IsSafe("kept", 3) is false
+	Kept.IsSafe("rows(value)", 3) is false
 	owner = Ownership(function)
-	if target is in function.Parameters or target is in Traits(function.types).StoredNames(function.type)
+	if IsOutside(target)
 		return false
 	for function.method.instructions
 		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is target and owner.IsFresh(
@@ -80,6 +81,11 @@ IsSafe(target Text, storeAt Number) Boolean
 			if index > position and index < storeAt or IsSafeLoad(index, value.payload(0)) is false
 				return false
 	true
+IsOutside(target Text) Boolean
+	Kept.IsOutside("rows(value)") and Kept.IsOutside("row.values")
+	Kept.IsOutside("other") is false
+	isPlace = target.IndexOf("(") > 0 or target.IndexOf(".") > 0
+	isPlace or target is in function.Parameters or target is in Traits(function.types).StoredNames(function.type)
 IsSafeLoad(at Number, register Number) Boolean
 	Kept.IsSafeLoad(1, 1) is false
 	Kept.IsSafeLoad(0, 0)

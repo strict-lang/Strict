@@ -51,6 +51,13 @@ Keeps(name Text, count Number, position Number) Boolean
 	checking = ListCodegen(values, borrowing + (name + "/" + position))
 	owned = CodeBlock.Empty.Sharing(parameters(position), false)
 	checking.Disown(BodyParser(lines).Method(start + 1), owned, true).Owns(parameters(position)) is false
+IsPassing(parent Node) Boolean
+	lending.IsPassing(ValueCodegen.Edits(0)) and lending.IsPassing(ListCodegen.Appending.children.Last)
+	lending.IsPassing(ValueCodegen.ToText) is false and lending.IsPassing(ValueCodegen.GreeterText) is false
+	if parent.Kind is NodeKind.MethodCall
+		return parent.text is in ("Add", "Remove")
+	isConverted = parent.text is "to" and parent.children.Last.text is not in (TypeName.Text, TypeName.Number)
+	parent.Kind is NodeKind.Binary and (parent.text is "+" or isConverted)
 Header(name Text, count Number) Number
 	lending.Header("Keep", 1) is 2
 	lending.Header("Twice", 1) is -1

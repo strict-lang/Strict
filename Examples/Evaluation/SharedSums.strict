@@ -1,0 +1,23 @@
+Sum(count Number) Text
+	SharedSums.Sum(3) is "((1, 2, 0), (7, 2, 1), (7, 2, 2))"
+	mutable rows = List(Numbers)
+	mutable numbers = (1, 2)
+	for count
+		rows = rows + (numbers + value)
+		numbers(0) = 7
+	rows to Text
+Join(count Number) Text
+	SharedSums.Join(3) is "(0, 1, 2, 5) (0, 1, 2) (7, 1, 2)"
+	mutable numbers = List(Number)
+	for count
+		numbers.Add(value)
+	more = numbers + 5
+	same = numbers to Numbers
+	numbers(0) = 7
+	more to Text + " " + same to Text + " " + numbers to Text
+Fill(count Number) Text
+	SharedSums.Fill(3) is "((0, 7), (1, 7), (2, 7))"
+	mutable rows = ((2, 1), (4, 4), (10, 0))
+	for count
+		rows(value) = (index, 7)
+	rows to Text
