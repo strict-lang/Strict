@@ -1,0 +1,7 @@
+has word Text
+Doubled Number
+	WrappedLength("hi").Doubled is 4
+	WrappedLength(word + word).Length
+Measure(tag WrappedLength) Number
+	WrappedLength("a").Measure(WrappedLength("abc")) is 4
+	word.Length + tag.Length

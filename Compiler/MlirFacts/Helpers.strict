@@ -26,13 +26,18 @@ Candidate(entry InstructionEntry, decoder PayloadDecoder) Text
 	count = PayloadDecoder(entry).ArgumentCount
 	isWrite = decoder.Text(2) is write and decoder.Names.Length is 1
 	name = isWrite then write + decoder.Names.First.Capitalize else decoder.Text(2)
-	declared = Helper(type.Name, name, count)
+	declared = Declare(type, name, count)
 	owner = Owner(entry, type)
 	owned = Helper(owner, name, count)
 	paired = PackedKinds(function, position).PairHelper(entry, owner, name)
 	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
 	helper = ReadText(function, position).Helper(paired is "" then fallback else paired)
 	helper.StartsWith(strictList) and IsTexted(type.Name, owner) then "" else helper
+Declare(type TypeEntry, name Text, count Number) Text
+	Helpers(Layout.Wrapping.function, 0).Declare(Layout.Angle, "Floor", 0) is "strict_floor"
+	Helpers(Layout.Wrapping.function, 0).Declare(Layout.Angle, "Rows", 0) is ""
+	helper = Helper(type.Name, name, count)
+	helper is "" then Helper(Layout(function).Owner(type, name).Name, name, count) else helper
 Owner(entry InstructionEntry, type TypeEntry) Text
 	Helpers(Calls.Shapes, 2).Owner(Calls.Area, Calls.AreaShape) is "Shape"
 	instance = PayloadDecoder(entry).Instance
