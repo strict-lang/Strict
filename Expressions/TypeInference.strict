@@ -268,6 +268,8 @@ Collect(node Node, scope Scope, current Scope) Text
 	NoInference.Collect(Parser(Tokenizer("(\"a\", 2, \"b\")").Tokens).Parse, NoShape, NoShape) is "List(Number or Text)"
 	constant rows = Parser(Tokenizer("((1, 2), (3, 4), (5, \"a\"))").Tokens).Parse
 	NoInference.Collect(rows, NoShape, NoShape) is "List(Numbers, List(Number, Text))"
+	constant unlike = Parser(Tokenizer("((1, \"a\"), (\"b\", 2), (3, \"c\", 4))").Tokens).Parse
+	NoInference.Collect(unlike, NoShape, NoShape) is "List(List(Number or Text))"
 	NoInference.Collect(Parser(Tokenizer("(1, 2, (3, 4))").Tokens).Parse, NoShape, NoShape) is "List(Number or Numbers)"
 	first = TypeOf(node.children(0), scope, current)
 	literal = node.children(0).Kind is in (NodeKind.Number, NodeKind.Text) then node.children(0).Kind else NodeKind.Missing
@@ -277,9 +279,10 @@ Collect(node Node, scope Scope, current Scope) Text
 		isMixed = Composition(types).IsMixed(type, first, node.children.Length > 2)
 		if type is not in kinds and isMixed
 			kinds.Add(type)
-	held = node.children.Length is 2 then Text.Combine(kinds, ", ") else MixedList(kinds).Element
-	common = kinds.Length is 1 then BranchTypes(value).Common(node, first, scope, current) else first
-	kinds.Length is 1 then Instantiation(types).Plural(common) else ListFits.Opening + held + ")"
+	merged = kinds.Length > 1 then Composition.Merge(kinds) else kinds
+	held = node.children.Length is 2 then Text.Combine(merged, ", ") else MixedList(merged).Element
+	common = merged.Length is 1 then BranchTypes(value).Common(node, merged.First, scope, current) else first
+	merged.Length is 1 then Instantiation(types).Plural(common) else ListFits.Opening + held + ")"
 BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(ToText, NoShape, NoShape) is TypeName.Text
 	NoInference.BinaryType(Parser(Tokenizer("3 + (4)").Tokens).Parse, NoShape, NoShape) is "Numbers"

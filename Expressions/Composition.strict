@@ -119,6 +119,17 @@ Widen(type Text) Text
 	Composition.Widen("List(Numbers, Texts)") is "List(Numbers, Texts)"
 	pair = MethodBodies.Pair(type)
 	pair.Length is 0 then type else ListFits.Opening + MixedList(MixedList(pair).Parts.Unique).Element + ")"
+Merge(kinds Texts) Texts
+	Composition.Merge((paired, "List(Text, Number)")) is (List(Text) + mixed)
+	Composition.Merge((mixed, paired)) is (List(Text) + mixed)
+	Composition.Merge(("Numbers", paired)) is ("Numbers", paired)
+	Composition.Merge((TypeName.Number, TypeName.Text)) is (TypeName.Number, TypeName.Text)
+	mutable merged = List(Mutable(Text))
+	for kinds
+		wide = Widen(value)
+		if wide is not in merged
+			merged.Add(wide)
+	merged.Length is 1 and merged.First.IndexOf(MixedList.OrText) > 0 then merged else kinds
 IsUnpaired(type Text, wanted Text) Boolean
 	real.IsUnpaired(TypeName.Text, paired) and real.IsUnpaired("Numbers", paired)
 	real.IsUnpaired(TypeName.Number, paired) and real.IsUnpaired(TypeName.Text, "Numbers")

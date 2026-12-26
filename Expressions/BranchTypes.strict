@@ -118,10 +118,15 @@ Couple(node Node, scope Scope, current Scope) Text
 	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"
 	Picking.Couple(Parse("(RealCheck, RealCheck)"), Counted, Counted) is "RealChecks"
 	coupled.Couple(Parse("(\"a\", 1)"), Counted, Counted) is "List(Text, Number)"
+	constant unlike = coupled.Couple(Parse("((1, \"a\", 2), (3, \"c\"))"), Counted, Counted)
+	unlike is coupled.Couple(Parse("((1, \"a\", 2), (3, \"c\", 4))"), Counted, Counted)
+	coupled.Couple(Parse("((1, \"a\"), (\"b\", 2))"), Counted, Counted) is "List(List(Number, Text), List(Text, Number))"
 	first = inference.TypeOf(node.children(0), scope, current)
 	second = inference.TypeOf(node.children(1), scope, current)
-	common = Share(first, second)
-	isApart = common is first and Share(second, first) is second
+	row = Composition.Widen(first)
+	isRow = first is not second and row is in (first, second) and row is Composition.Widen(second)
+	common = isRow then row else Share(first, second)
+	isApart = isRow is false and common is first and Share(second, first) is second
 	isApart then MethodBodies.Item(first + ", " + second) else Instantiation(inference.types).Plural(common)
 IsSwapped(type Text, target Text) Boolean
 	Picking.IsSwapped("RealCheck", "MockCheck") and Picking.IsSwapped("RealCheck", "Checker") is false
