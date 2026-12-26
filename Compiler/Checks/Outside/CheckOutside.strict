@@ -37,7 +37,7 @@ BuildNested(project FarProject) Text slow
 	Directory.Create(inner)
 	File(inner + "/Main.strict").Write(("has logger", "Run", "\tlogger.Log(\"\" + Doubled(4).Twice)"))
 	Directory.Change(inner)
-	built = project.Ask("build", 0, "Main.exe built")
+	built = project.Ask("build", 0, OwnHelpers.Built)
 	Directory.Change(project.folder)
 	built
 TryNames(folder Text) Text slow

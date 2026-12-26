@@ -1,6 +1,7 @@
 has folder Text
 has tool Text
 constant main = "Main.strict"
+constant Built = "Main" + Toolchain(Platform.Current, ".").Extension + " built"
 constant user = "Use" + Process.Id
 constant ending = ".strict"
 constant program = ("has logger", "constant Five = 5", "Run", "\tlogger.Log(" + user + "(Five).Total)")
@@ -63,4 +64,4 @@ Check(place Text) Text slow
 Run(place Text, part Text) Text slow
 	Directory.Change(folder + place)
 	twin = TwinNames(folder, tool)
-	twin.Ask("run " + main, part) + twin.Ask("build " + main, "Main.exe built") + twin.Ask(main, part)
+	twin.Ask("run " + main, part) + twin.Ask("build " + main, Built) + twin.Ask(main, part)

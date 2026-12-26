@@ -18,6 +18,17 @@ Spell(path Text) Text slow
 		name = value.EndsWith(":") then value.Upper else isGiven then value else Name(parent, value)
 		folder = index is 0 then name else folder + "/" + name
 	folder
+Follow(path Text) Text slow
+	RealPath.Follow("Math/Size.strict") is "Math/Size.strict" and RealPath.Follow("/Missing/a") is "/Missing/a"
+	Process.OperatingSystem is not "MacOS" or RealPath.Follow("/tmp/Missing.strict") is "/private/tmp/Missing.strict"
+	folder = Path(path).PathOnly.text
+	if isExact is false or path.StartsWith("/") is false or Directory.Exists(folder) is false
+		return path
+	home = Directory.Current
+	Directory.Change(folder)
+	real = Directory.Current + path.Substring(folder.Length)
+	Directory.Change(home)
+	real
 Key(path Text) Text
 	RealPath.Key("Math/Size") is (isExact then "Math/Size" else "math/size")
 	isExact then path else path.Lower
