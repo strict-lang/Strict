@@ -168,17 +168,14 @@ Classify(stored BinarySources, sigs Numbers, requested BinarySources) List(Texts
 	SharedLinks.Classify(samplePair, (0, 0), extraPair) is (List(Text) + "A.strict", List(Text), List(Text))
 	SharedLinks.Classify(samplePair, (0, 0), pluralPair) is (List(Text) + "A.strict", List(Text), List(Text) + "As")
 	pos = SharedInference.IndexFiles(stored.sources)
-	known = LinkSignature.MarkOwned(ResolveCheck.TypeNames(stored.sources))
 	mutable matched = List(Mutable(Text))
 	mutable evicted = List(Mutable(Text))
-	mutable invalid = List(Mutable(Text))
 	for requested.sources
-		short = ResolveCheck.TypeName(value)
-		isSame = value is in pos and stored.stamps(pos(value)) is requested.stamps(index)
-		ignore(isSame then matched.Add(value) else (value is in pos then evicted.Add(short) else evicted))
-		hasChange = value is in pos and isSame is false and LinkSignature.HasSigChange(value, sigs, pos(value))
-		ignore(value is not in pos and short is in known or hasChange then invalid.Add(short) else invalid)
-	(matched, evicted, invalid)
+		if value is in pos and stored.stamps(pos(value)) is requested.stamps(index)
+			matched.Add(value)
+		else if value is in pos
+			evicted.Add(ResolveCheck.TypeName(value))
+	(matched, evicted, LinkVault.Outdate(stored, sigs, requested))
 DecodeSelected(bytes Numbers, meta Numbers, keys Texts, state List(Texts)) Dictionary(Text, TypeEntry) slow
 	allShorts = ResolveCheck.TypeNames(state(0))
 	presentShorts = ResolveCheck.TypeNames(state(1)) + state(2)

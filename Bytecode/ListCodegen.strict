@@ -100,7 +100,7 @@ Add(node Node, block CodeBlock) CodeBlock
 	colored.Add(addColor, ConversionCodegen.Pixelated.Sharing("pixels", false)).instructions(3).texts(1) is "to"
 	name = node.children(0).text
 	if block.Owns(name) is false
-		return Copy(node, block)
+		return Copy(node, block).Stored(name)
 	added = values.Expression(ConversionCodegen(values).Operand(node, block), block)
 	kind = node.text is add then InstructionType.InvokeWriteToList else InstructionType.InvokeRemove
 	written = added.Add(InstructionEntry.Named(kind, added.Result, name))
@@ -117,8 +117,7 @@ Copy(node Node, block CodeBlock) CodeBlock
 	isElement = ConversionCodegen(values).IsElement(type, operand, block)
 	element = values.Expression(isElement then Node(NodeKind.List, "", List(Node) + operand) else operand, list)
 	operation = node.text is add then InstructionType.Add else InstructionType.Subtract
-	changed = InstructionEntry.Joining(type, operation, (list.Result, element.Result, element.register))
-	element.Load(changed).Stored(node.children(0).text)
+	element.Load(InstructionEntry.Joining(type, operation, (list.Result, element.Result, element.register)))
 CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.CopiedBefore(writingLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
 	MethodCodegen.Plain.Body(branchCopy, CodeBlock.Empty).instructions.Last.payload.Length is 3

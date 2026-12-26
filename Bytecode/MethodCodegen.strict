@@ -152,7 +152,7 @@ HasElse(body Node, position Number) Boolean
 Statement(node Node, previous CodeBlock, hasElse Boolean) CodeBlock
 	Plain.Statement(Node(NodeKind.Return, "", One), CodeBlock.Empty, false).instructions.Length is 2
 	Plain.Body(elseValued, InRun).instructions.Last.kind is not InstructionType.Subtract
-	block = ListCodegen(values).Disown(node, previous, false)
+	block = ListCodegen(values).Disown(node, ListJoins(values).Mark(node, previous), false)
 	if node.Kind is in (NodeKind.Declaration, NodeKind.Reassignment)
 		return Assignment(IndexCodegen(values).Key(node, block), block)
 	if node.Kind is in (NodeKind.If, NodeKind.ElseIf, NodeKind.Else, NodeKind.ElseValue)

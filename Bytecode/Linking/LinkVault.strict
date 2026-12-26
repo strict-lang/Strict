@@ -15,6 +15,20 @@ constant Sample = LinkVault(
 	Dictionary(Text, Text),
 	List(Text) + loggerKey
 )
+Outdate(stored BinarySources, sigs Numbers, requested BinarySources) Texts slow
+	LinkVault.Outdate(BinarySources.Mixed, (0, 0, 0), BinarySources.Mixed).Length is 0
+	constant moved = BinarySources(List(Text) + "./Math/A.strict", List(Number) + 1)
+	LinkVault.Outdate(BinarySources.Mixed, (0, 0, 0), moved) is ("A")
+	known = LinkSignature.MarkOwned(ResolveCheck.TypeNames(stored.sources))
+	pos = SharedInference.IndexFiles(stored.sources)
+	mutable outdated = List(Mutable(Text))
+	for requested.sources
+		short = ResolveCheck.TypeName(value)
+		isEdited = value is in pos and stored.stamps(pos(value)) is not requested.stamps(index)
+		hasChange = isEdited and LinkSignature.HasSigChange(value, sigs, pos(value))
+		if value is not in pos and short is in known or hasChange
+			outdated.Add(short)
+	outdated
 Has(key Text) Boolean
 	Sample.Has(loggerKey)
 	Sample.Has("Strict/Missing:") is false

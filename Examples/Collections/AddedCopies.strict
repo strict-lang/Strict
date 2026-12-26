@@ -1,0 +1,24 @@
+Count(last Number) Numbers
+	AddedCopies.Count(4) is (3, 4, 9, 4, 3, 3)
+	mutable list = (1, 2, 3)
+	more = list.Add(last)
+	kept = list.Length
+	sum = list.Add(5).Length + list.Remove(1).Length + list.Length
+	list.Add(last)
+	list = list.Remove(1)
+	list = list.Add(7)
+	list.Remove(2)
+	(kept, more.Length, sum, list.Add(8).Length, list.Length, list.First)
+Total(values Numbers) Number
+	AddedCopies.Total((1, 2)) is 5
+	mutable own = values
+	own.Add(3).Length + own.Length
+Growing(count Number) Number
+	AddedCopies.Growing(3) is 6
+	mutable list = List(Number)
+	for count
+		list = list.Add(index)
+	mutable total = list.Length
+	for list
+		total = total + value
+	total

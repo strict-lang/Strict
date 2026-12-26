@@ -1,10 +1,28 @@
 has values ValueCodegen
 constant Plain = ListJoins(ValueCodegen.Plain)
+constant changing = " changing"
+constant edits = ("Add", "Remove")
+constant renewed = BodyParser(ListCodegen.Taking, "\tvalues = values.Add(4)").Method(1).children(0)
+constant adding = Node(NodeKind.MethodCall, "Add", (Node(NodeKind.Identifier, "values"), Node(NodeKind.Number, "4")))
 constant Split = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))").Block(1, 1)
 constant Reused = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))", "	part").Block(1, 1)
 constant Looped = BodyParser("Run", "	part = (1, a)", "	for 3", "		F(part + (3, 4))").Block(1, 1)
 constant Joining = Parser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
 constant Converting = Parser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
+Edit(node Node, block CodeBlock) CodeBlock
+	Plain.Edit(adding, ListCodegen.Owned).instructions.Last.kind is InstructionType.Add
+	constant changed = ListCodegen.Owned.Declare(changing, adding to Text)
+	Plain.Edit(adding, changed).instructions(1).kind is InstructionType.InvokeWriteToList
+	isChanged = block.scope.TypeOf(changing) is node to Text
+	isChanged then values.Elements.Add(node, block) else values.Elements.Copy(node, block)
+Mark(node Node, block CodeBlock) CodeBlock
+	Plain.Mark(adding, ListCodegen.Owned).scope.TypeOf(changing) is adding to Text
+	Plain.Mark(Node(NodeKind.Return, "", adding), ListCodegen.Owned).scope.TypeOf(changing) is ""
+	Plain.Mark(renewed, ListCodegen.Owned).scope.TypeOf(changing) is adding to Text
+	isKept = node.Kind is NodeKind.Reassignment and node.children.Last.children.Length > 0
+	isSame = isKept then node.children.Last.children(0) to Text is node.children(0) to Text else false
+	edited = isSame then node.children.Last else node
+	block.Declare(changing, edited.Kind is NodeKind.MethodCall and edited.text is in edits then edited to Text else "")
 Join(body Node) Node
 	Plain.Join(Split).children.Length is 1
 	Plain.Join(Split).children.First to Text is "F((1, a) + (3, 4))"

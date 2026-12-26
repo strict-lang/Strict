@@ -137,7 +137,7 @@ Call(node Node, block CodeBlock) CodeBlock
 		return DefaultInstance(value).Call(node, block)
 	first = node.children(0)
 	isListVariable = first.Kind is NodeKind.Identifier and inference.types.IsPlural(TypeOf(first, block))
-	node.text is in ("Add", "Remove") and isListVariable then Elements.Add(node, block) else Hold(node, block)
+	node.text is in ("Add", "Remove") and isListVariable then ListJoins(value).Edit(node, block) else Hold(node, block)
 Hold(node Node, block CodeBlock) CodeBlock
 	Boxing.Hold(boxWidth, Boxes).instructions.Last.texts is ("Width", "Size")
 	Plain.Hold(GreeterText, CodeBlock.Empty) is Plain.InstanceCall(GreeterText, CodeBlock.Empty)
@@ -293,7 +293,7 @@ Elements ListCodegen
 	Plain.Variable(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty.Declare("Error", "Text")).instructions.Length is 1
 	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 2
 	Plain.Construct(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 1
-	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.texts is ("values")
+	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.kind is InstructionType.Add
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.texts(1) is "Add"
 	Plain.InstanceCall(Parser("outer", ".", "x").Parse, OuterNum).instructions(0).texts(0) is "outer"
 	Plain.InstanceCall(Node(NodeKind.Not, "index", Node(NodeKind.Identifier, "outer")), OuterNum).Result is 1
