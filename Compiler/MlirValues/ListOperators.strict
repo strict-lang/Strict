@@ -34,6 +34,8 @@ constant Moduled = EmitFunction(
 constant Mixed = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Arithmetic))
 constant number = "number"
 constant text = "text"
+constant numberSuffix = "_number"
+constant owned = "strict_list_add_owned"
 constant strictListAddSeeded = "strict_list_add_seeded"
 ElementSuffix(register Number) Text
 	KindFacts(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Invoke, (0, 0, 9))) is "Number"
@@ -56,7 +58,7 @@ Helper(entry InstructionEntry) Text
 		return Add(entry, isList)
 	division = entry.kind is InstructionType.Modulo then "strict_list_modulo" else "strict_list_divided"
 	operation = entry.kind is InstructionType.Multiply then "strict_list_times" else division
-	isList then operation else operation + "_number"
+	isList then operation else operation + numberSuffix
 Add(entry InstructionEntry, isList Boolean) Text
 	ListOperators(Mixed, 5).Add(Arithmetic(5), false) is "strict_list_prepend"
 	ListOperators(downcast, 2).Add(downcast.method.instructions(2), true) is "strict_list_downcast"
@@ -78,29 +80,31 @@ IsNumbers(register Number) Boolean
 	ListOperators(Worded, 2).IsNumbers(0) is false
 	Layout(function).Represent(KindFacts(function).KindOf(position, register)) is "List(Number)"
 Adder Text
-	ListOperators(Appended.Filling.function, 4).Adder is strictListAddSeeded
+	ListOperators(Appended.Filling.function, 4).Adder is strictListAddSeeded + numberSuffix
+	ListOperators(Appended.Growing.function, 4).Adder is owned
 	ListOperators(LoopSamples.Listed, 4).Adder is "strict_list_add"
 	appended = Appended(function, position)
 	if appended.IsOwned is false
 		return "strict_list_add"
-	appended.Seed is "" then "strict_list_add_owned" else strictListAddSeeded
+	base = appended.Seed is "" then owned else strictListAddSeeded
+	IsNumbers(function.method.instructions(position).payload(1)) then base + numberSuffix else base
 Operands(entry InstructionEntry) Texts
 	ListOperators(Appended.Filling.function, 4).Operands(Appended.Added(0)).Length is 3
 	ListOperators(LoopSamples.Listed, 4).Operands(Steps(4)).Length is 2
 	names = Temps(position)
 	plain = (names.Temp("a"), names.Temp("b"))
-	Helper(entry) is strictListAddSeeded then plain + names.Temp("s") else plain
+	Helper(entry).StartsWith(strictListAddSeeded) then plain + names.Temp("s") else plain
 Seeding(entry InstructionEntry) Texts
 	ListOperators(Appended.Filling.function, 4).Seeding(Appended.Added(0)).First.IndexOf("%v_numbers") > 0
 	ListOperators(LoopSamples.Listed, 4).Seeding(Steps(4)).Length is 0
-	if Helper(entry) is not strictListAddSeeded
+	if Helper(entry).StartsWith(strictListAddSeeded) is false
 		return List(Text)
 	seed = Temps(position).Temp("s")
 	List(Text) + function.Load(seed, "%v_" + Appended(function, position).Seed)
 Operate(entry InstructionEntry) Texts
 	ListOperators(LoopSamples.Listed, 4).Operate(Steps(4)).Length is 4
 	Text.Combine(ListOperators(LoopSamples.Listed, 5).Operate(Steps(5)), "").IndexOf("strict_list_concat") > 0
-	ListOperators(Appended.Filling.function, 4).Operate(Appended.Added(0))(3).IndexOf("_seeded(") > 0
+	ListOperators(Appended.Filling.function, 4).Operate(Appended.Added(0))(3).IndexOf("_seeded") > 0
 	names = Temps(position)
 	result = names.Temp("c")
 	kinds = KindFacts(function)
