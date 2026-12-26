@@ -3,12 +3,13 @@ constant serverVar = "STRICT_SERVER"
 constant slotVar = "STRICT_SLOT"
 constant freshVar = "STRICT_FRESH"
 constant symbolsVar = "STRICT_SYMBOLS"
+constant emissionCheckVar = "STRICT_EMISSION_CHECK"
 constant exeExt = Process.OperatingSystem is "Windows" then ".exe" else ""
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant failed = "build failed "
 constant sameTime = RandomEdits.SameTime
 constant powershell = "powershell"
-constant variables = (serverVar, slotVar, freshVar, symbolsVar)
+constant variables = (serverVar, slotVar, freshVar, symbolsVar, emissionCheckVar)
 constant probe = CheckIncremental(Logger)
 constant panelFile = "Ui/Panel.strict"
 constant scoreFile = "Logic/Score.strict"
@@ -164,7 +165,8 @@ Check(seed Number, count Number, only Text) Text slow
 		Process.Variable(serverVar),
 		Process.Variable(slotVar),
 		Process.Variable(freshVar),
-		Process.Variable(symbolsVar)
+		Process.Variable(symbolsVar),
+		Process.Variable(emissionCheckVar)
 	)
 	slot = Stopped.Slot(only)
 	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed + "_" + Process.Id
@@ -284,6 +286,7 @@ Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	Directory.Change(folder)
 	Process.ChangeVariable(serverVar, server)
 	Process.ChangeVariable(freshVar, cutoff)
+	Process.ChangeVariable(emissionCheckVar, server is "0" and cutoff is "" then "1" else "")
 	isBuild = command.EndsWith(RunnerText.StrictExtension)
 	exe = isBuild then folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt) else ""
 	before = isBuild then File(exe).Modified else 0

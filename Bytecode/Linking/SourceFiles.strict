@@ -33,6 +33,9 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 	cached = SourceDisk(root).Read(place, known)
 	if cached.Length > 0
 		return cached
+	reused = KnownMentions.Reuse(root, place, known)
+	if reused.Length > 0
+		return reused
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
 	rest = found.Length > base.Length then found.Slice(base.Length, found.Length - base.Length).Sorted else List(Text)

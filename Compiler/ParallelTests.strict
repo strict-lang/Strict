@@ -18,7 +18,9 @@ constant userFile = "./obj/output/EditedUse.strict"
 constant edited = ParallelTests(Logger, "obj/output/EditedMain.strict", users = EditedUsers((usedFile, userFile), List(Text) + usedFile))
 constant apart = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
 constant late = Answer(Answer.Empty, code = TestCodegen.SlowStep * 2)
-constant foreign = Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary(("C:/base/Text.strict", 2)), List(Text) + "C:/base/Text.strict")
+constant strictA = "A.strict"
+constant foreignText = "C:/base/Text.strict"
+constant foreign = Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary((foreignText, 2)), List(Text) + foreignText)
 Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests
 	ParallelTests(Logger).Prepare(Answer.Empty, List(Text), List(TypeEntry), Dictionary(Text, Number)).target is ""
 	if gate.Types.Length is 0 or gate.pending.NeedsTests is false and Path(path).FileName.text is "Strict.strict"
@@ -33,22 +35,28 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	) else List(TypeEntry)
 	Phases.Report("Frontend / reached tests (" + foundTargets.Length + " types)", started)
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
-	recorded = oldStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(gate.files) else List(Text)
-	foundRounds = DepRounds(ChangedFiles(gate, oldStamps, root, recorded), gate, root)
+	seedStamps = AnswerKey.SeededStamps(path, oldStamps)
+	recorded = seedStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(
+		gate.files
+	) else List(Text)
+	foundRounds = DepRounds(ChangedFiles(gate, seedStamps, root, recorded), gate, root)
 	foundUsers = NativeCompiler.Configure(NativeCompiler.Options(rest)).isFull then users.Of(
-		gate, oldStamps, recorded, root
-	) else users.Of(gate, oldStamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
+		gate, seedStamps, recorded, root
+	) else users.Of(gate, seedStamps, recorded, root).Safe(
+		oldTypes,
+		oldTypes.Length is 0 and foundRounds.Length > 0 then users.RoundEntries(foundRounds) else gate.Types,
+		recorded
+	)
 	builtExe = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0 or (
 		foundUsers.edited.Length > 0
 	) then FindExecutable(rest, root) else ""
-	staged = builtExe is "" then "" else Intermediates.Target(builtExe, true, "")
 	ParallelTests(
 		logger,
 		path,
 		builtExe,
 		child.donePath,
 		child.logPath,
-		staged,
+		builtExe is "" then "" else Intermediates.Target(builtExe, true, ""),
 		foundTargets,
 		foundRounds,
 		foundUsers,
@@ -173,17 +181,23 @@ Locate(linked LinkRound) Text
 	ParallelTests(Logger, "Compiler/ParallelTests.strict").Locate(apart) is "./Examples/HelloLogger.strict"
 	linked.linker.SourcePath(linked.linker.main.fullName)
 ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".", recorded = List(Text)) Texts
-	ParallelTests(Logger, "A.strict").ChangedFiles(Answer.Empty, Dictionary(Text, Number)).Length is 0
-	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1))).Length is 1
-	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(("C:/base/Text.strict", 1)), "C:/base").Length is 0
+	ParallelTests(Logger, strictA).ChangedFiles(Answer.Empty, Dictionary(Text, Number)).Length is 0
+	ParallelTests(Logger, strictA).ChangedFiles(foreign, Dictionary((foreignText, 1))).Length is 1
+	ParallelTests(Logger, strictA).ChangedFiles(
+		Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary(Text, Number), List(Text) + foreignText),
+		Dictionary((foreignText, 1))
+	).Length is 1
+	ParallelTests(Logger, strictA).ChangedFiles(foreign, Dictionary((foreignText, 1)), "C:/base").Length is 0
 	ParallelTests(Logger, "C:/base/A.strict").ChangedFiles(foreign, Dictionary(Text, Number)).Length is 0
-	ParallelTests(Logger, "A.strict").ChangedFiles(foreign, Dictionary(Text, Number), ".", foreign.files) is foreign.files
+	ParallelTests(Logger, strictA).ChangedFiles(foreign, Dictionary(Text, Number), ".", foreign.files) is foreign.files
 	main = FileCompiler.Normalize(path)
 	owner = EditedUsers(List(Text), List(Text), root)
 	isCold = stamps.Length is 0
 	for gate.files
 		isLost = isCold and value is in recorded and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
-		isChanged = isLost or isCold is false and (value is not in stamps or gate.stamps(value) is not stamps(value))
+		isChanged = isLost or isCold is false and (
+			value is not in stamps or AnswerKey.Stamp(gate.stamps, value) is not stamps(value)
+		)
 		isTested = value is not main and (isChanged or VerdictLog.Of(value).IsFailed)
 		if isTested and owner.IsOwn(value)
 			value
@@ -198,7 +212,16 @@ DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	isLoaded = loaded.types.names is ResolveCheck.TypeNames(gate.files)
 	inference = isLoaded then loaded else InferenceDisk(root).Load(gate.files, gate.stamps)
 	compiler = MethodGroups.Prepare(
-		FileCompiler(true, isSaving = false, isChecked = true, Known = gate.known), gate.files, root, inference
+		FileCompiler(
+			true,
+			isSaving = false,
+			isChecked = true,
+			Known = gate.known,
+			vault = LinkCache(root).Vault(gate.files, AnswerKey.VaultStamps(gate.stamps, gate.files))
+		),
+		gate.files,
+		root,
+		inference
 	)
 	RoundOrder(root).Collect(files, gate, compiler)
 FailVerdicts

@@ -195,7 +195,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 			digests = constantLines
 		)
 	if Process.Variable("STRICT_SERVER") is "0"
-		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources).code, known)
+		return Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
@@ -211,9 +211,11 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps
 			)
 		) else (
-			isSameSet is false and known.Length * 2 >= files.Length and sourceStamps.Length > 0 then LinkCache(
-				root
-			).Filter(known, files, List(Number), checked.stamps) else LinkCache(root).At(files, checked.stamps, known, false)
+			isSameSet is false and (
+				known.Length * 2 >= files.Length or known.Length > 0 and FileCompiler.Normalize(path) is in sourceStamps
+			) and sourceStamps.Length > 0 then LinkCache(root).Filter(
+				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps
+			) else LinkCache(root).At(files, checked.stamps, known, false)
 		),
 		sourceStamps = indexed
 	)

@@ -3,7 +3,8 @@ constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant place = "obj/output/PullTest" + Process.Id
 constant project = PulledProject(TypeSource.Absolute(".") + "/" + place)
 constant buildSeconds = CommandLimit.Scale(900)
-constant variables = ("STRICT_SERVER", "STRICT_STAGE", "STRICT_FULL_GATE", "STRICT_FRESH")
+constant emissionCheck = "STRICT_EMISSION_CHECK"
+constant variables = ("STRICT_SERVER", "STRICT_STAGE", "STRICT_FULL_GATE", "STRICT_FRESH", emissionCheck)
 constant edited = 2
 constant building = "build"
 constant changed = "/Math/Degrees.strict"
@@ -14,7 +15,7 @@ Run Number
 	home = Directory.Current
 	saved = Saved
 	for variables
-		Process.ChangeVariable(value, "")
+		Process.ChangeVariable(value, value is emissionCheck then "1" else "")
 	prepared = PulledProject(place).Prepare(tool)
 	outside = project.Outside
 	Directory.Change(project.Clean.Root)

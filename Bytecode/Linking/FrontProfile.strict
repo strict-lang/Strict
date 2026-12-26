@@ -18,9 +18,9 @@ Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept
 	if ready.Name is not ""
 		return ready
 	started = Process.Elapsed
-	canCache = withTests and host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
-	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown
-	entry = withTests then CachedEntry(TestCodegen(main, isQuiet, selection, kept), cached) else main.Entry
+	entry = withTests then CachedEntry(
+		TestCodegen(main, isQuiet, selection, kept), host.Recall(main.fullName)
+	) else main.Entry
 	Phases.Report("Frontend / main codegen (" + entry.methods.Length + " methods)", started)
 	entry
 CachedEntry(codegen TestCodegen, cached TypeEntry, givenTests = List(MethodEntry), tried = List(Text)) TypeEntry

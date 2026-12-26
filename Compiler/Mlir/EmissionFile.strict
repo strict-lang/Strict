@@ -1,4 +1,5 @@
 has path Text
+constant emissionCheck = "STRICT_EMISSION_CHECK"
 constant blankLine = "\n\n"
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
 constant Pair = EmissionCache.Separator + EmissionFile.Mark("a", "x") + "\nx" + EmissionCache.Separator + EmissionFile.Mark("b", "y") + "\ny" + EmissionCache.Separator
@@ -13,9 +14,12 @@ constant goodBody = "good"
 constant helperKeyPrefix = "|hl|"
 IsCompared Boolean
 	EmissionFile("obj/Game.release.emitted").IsCompared
-	EmissionFile("obj/Game.emitted").IsCompared or Process.Variable("STRICT_SERVER") is not "0"
-	isAsked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
-	isAsked or Process.Variable("STRICT_SERVER") is "0" or ".release.emitted" is in path
+	EmissionFile("obj/Game.emitted").IsCompared is (
+		Process.Variable(emissionCheck) is "1" or Process.Variable(WholeFile.Since) is not ""
+	)
+	Process.Variable(emissionCheck) is "1" or (
+		Process.Variable(WholeFile.Since) is not "" or ".release.emitted" is in path
+	)
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3

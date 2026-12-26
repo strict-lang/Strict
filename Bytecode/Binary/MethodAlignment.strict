@@ -17,7 +17,7 @@ constant SamplePair = (
 constant Sample = MethodAlignment(SamplePair.First, SamplePair.First)
 Align TypeEntry
 	Sample.Align is SamplePair.First
-	if prior.Name is not next.Name or prior.methods.Length is not next.methods.Length
+	if prior.Name is not next.Name or prior.methods.Length > next.methods.Length
 		return next
 	TypeEntry(next, methods = Reorder(prior.methods, next.methods))
 Fits Boolean
@@ -29,16 +29,29 @@ Fits Boolean
 	MethodAlignment(
 		SamplePair.First, TypeEntry(SamplePair.First, methods = List(MethodEntry) + MethodEntry.HelloRun)
 	).Fits is false
-	if MethodSignatures(prior.methods) is not MethodSignatures(next.methods)
+	aligned = Reorder(prior.methods, next.methods)
+	if aligned.Length < prior.methods.Length or IsSafeAdded(aligned, prior.methods.Length) is false
 		return false
 	HasSameDefaults and HasSameMutations
+IsSafeAdded(aligned List(MethodEntry), start Number) Boolean
+	Sample.IsSafeAdded(List(MethodEntry) + Mutating, 0) is false
+	Sample.IsSafeAdded(List(MethodEntry) + MethodEntry.HelloRun, 0) is false
+	Sample.IsSafeAdded(List(MethodEntry) + MethodEntry.Logged, 0)
+	for Range(start, aligned.Length)
+		method = aligned(value)
+		if method.Name is in ("Run", "from", "to") or (
+			Tokenizer(method.Name).Names is not List(Text) + method.Name or FindChanges(method).Length > 0
+		)
+			return false
+	true
 Reorder(first List(MethodEntry), second List(MethodEntry)) List(MethodEntry)
 	Sample.Reorder((MethodEntry.Indexing, MethodEntry.Logged), (MethodEntry.Logged, MethodEntry.Indexing)) is (
 		MethodEntry.Indexing, MethodEntry.Logged
 	)
 	Sample.Reorder((MethodEntry.GoRun, MethodEntry.GoRun), (MethodEntry.GoRun, MethodEntry.GoRun)).Length is 0
 	Sample.Reorder(List(MethodEntry) + MethodEntry.Indexing, List(MethodEntry)).Length is 0
-	if first.Length is not second.Length
+	Sample.Reorder(List(MethodEntry) + MethodEntry.Indexing, (MethodEntry.Logged, MethodEntry.Indexing)).Length is 2
+	if first.Length > second.Length
 		return List(MethodEntry)
 	priorKeys = MethodSignatures(first)
 	nextKeys = MethodSignatures(second)
@@ -57,7 +70,14 @@ MapByKey(second List(MethodEntry), priorKeys Texts, nextKeys Texts) List(MethodE
 		if value is not in byKey
 			return List(MethodEntry)
 		reordered.Add(byKey(value))
-	reordered
+	reordered + AddedByKey(second, priorKeys, nextKeys)
+AddedByKey(second List(MethodEntry), priorKeys Texts, nextKeys Texts) List(MethodEntry)
+	Sample.AddedByKey(
+		List(MethodEntry) + MethodEntry.HelloRun, List(Text), List(Text) + "Run()->None"
+	).Length is 1
+	for nextKeys
+		if value is not in priorKeys
+			second(index)
 HasSameDefaults Boolean
 	Sample.HasSameDefaults
 	MethodAlignment(
@@ -77,15 +97,21 @@ HasSameDefaults Boolean
 			)
 		)
 	).HasSameDefaults is false
+	aligned = Reorder(prior.methods, next.methods)
+	if aligned.Length < prior.methods.Length
+		return false
 	for prior.methods
-		if value.parameters is not next.methods(index).parameters
+		if value.parameters is not aligned(index).parameters
 			return false
 	true
 HasSameMutations Boolean
 	Sample.HasSameMutations
 	MethodAlignment(SamplePair.First, SamplePair.Last).HasSameMutations is false
+	aligned = Reorder(prior.methods, next.methods)
+	if aligned.Length < prior.methods.Length
+		return false
 	for prior.methods
-		if FindChanges(value) is not FindChanges(next.methods(index))
+		if FindChanges(value) is not FindChanges(aligned(index))
 			return false
 	true
 FindChanges(method MethodEntry) Texts

@@ -39,6 +39,11 @@ constant noTypes = Dictionary(Text, TypeEntry)
 constant parent = "../"
 constant ordering = "./Examples/ErrorOrder.strict"
 constant fastHost = FileCompiler(isSaving = false, isChecked = true)
+Recall(name Text) TypeEntry
+	FileCompiler(Covered = Dictionary(("Strict/A", List(Text) + "Strict/A:Run"))).Recall("Strict/A").Name is ""
+	FileCompiler.Recall("Strict/A").Name is ""
+	key = isOptimizing and Linker.IsChecking is false and name is in Covered then Covered(name).Last else ""
+	key is in Known then Known(key) else BinaryLinks.Unknown
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry) slow
 	fastHost.Compile(Logging.First, ".", false, Logging).First.Name is "Logger"
 	started = Process.Elapsed

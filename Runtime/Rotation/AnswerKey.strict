@@ -2,6 +2,8 @@ has folder Text
 has command Text
 has target Text
 constant strictExtension = ".strict"
+constant serverVariable = "STRICT_SERVER"
+constant missingStrict = "./Missing.strict"
 constant seeding = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant buildCommand = "build"
 constant buildOptions = (
@@ -72,3 +74,44 @@ IsGone(stored Dictionary(Text, Number), changed Texts) Boolean
 		if name is in changed and File(value.Key).Exists is false
 			return true
 	false
+SeedHeader(entries List(ZipEntry)) EntryDecoder
+	AnswerKey.SeedHeader(List(ZipEntry)).stream.Length is 0
+	if entries.Length < 2 or entries.First.Name is not "sources"
+		return EntryDecoder(List(Number), List(Text))
+	header = EntryDecoder.Of(entries.First.content)
+	start = header.stream.Length >= 4 then 1 + header.stream(0) else 0
+	start > 0 and header.stream.Length is start + 2 + header.names.Length + 4 and (
+		header.stream(start + 1) is BinarySources.CompilerStamp and header.stream(start) is TypeEntry.FormatVersion
+	) then header else EntryDecoder(List(Number), List(Text))
+SeedStamps(path Text) Dictionary(Text, Number) slow
+	AnswerKey.SeedStamps(missingStrict).Length is 0
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	if File(cache.Path).Exists is false
+		return Dictionary(Text, Number)
+	header = SeedHeader(cache.Head(WholeFile(cache.Path).SealedBytes))
+	start = header.stream.Length >= 4 then 1 + header.stream(0) else 0
+	start > 0 then BinarySources(
+		cache.Root(header.names), header.stream.Slice(start + 2, header.names.Length)
+	).Indexed else Dictionary(Text, Number)
+SeededStamps(path Text, oldStamps Dictionary(Text, Number)) Dictionary(Text, Number) slow
+	AnswerKey.SeededStamps(missingStrict, Dictionary(Text, Number)).Length is 0
+	oldStamps.Length > 0 or Process.Variable(serverVariable) is not "0" then oldStamps else SeedStamps(path)
+SeedFiles(files Texts) List(TypeEntry) slow
+	AnswerKey.SeedFiles(List(Text) + missingStrict).Length is 0
+	for files
+		cache = BinaryFile(FileCompiler.Normalize(value))
+		entries = File(cache.Path).Exists then cache.Head(WholeFile(cache.Path).SealedBytes) else List(ZipEntry)
+		if SeedHeader(entries).stream.Length > 0 and entries(1).Name.EndsWith(".bytecode")
+			EntryDecoder.Of(entries(1).content).Type
+SeedTypes(prior List(TypeEntry), files Texts) List(TypeEntry) slow
+	AnswerKey.SeedTypes(List(TypeEntry), List(Text) + missingStrict).Length is 0
+	prior.Length > 0 or files.Length is 0 or Process.Variable(
+		serverVariable
+	) is not "0" then prior else SeedFiles(files)
+Stamp(stored Dictionary(Text, Number), path Text) Number
+	AnswerKey.Stamp(Dictionary(("./Any.strict", 5)), "./Any.strict") is 5
+	AnswerKey.Stamp(Dictionary(Text, Number), missingStrict) is 0
+	path is in stored then stored(path) else BinarySources.Stamp(path)
+VaultStamps(stamps Dictionary(Text, Number), files Texts) Numbers
+	AnswerKey.VaultStamps(Dictionary(Text, Number), List(Text)).Length is 0
+	Stamps(stamps.Length > 0 then stamps else BinarySources(files).Stamped.Indexed, files)

@@ -1,0 +1,172 @@
+constant EmptyType = TypeEntry("", List(MemberEntry), List(MethodEntry))
+has prior = EmptyType
+has current = EmptyType
+constant Empty = EditedMethods(EmptyType, EmptyType)
+constant strictExtension = ".strict"
+constant specialNames = ("Run", "from", "to", "Default", "Create")
+constant wildCard = "*"
+constant NoneMark = "-"
+constant invokeKinds = (
+	InstructionType.Invoke,
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove
+)
+constant moved = MemberEntry("Count", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), true)
+constant plain = MemberEntry("value", "Strict/Number", List(InstructionEntry), false)
+constant invoker = MethodEntry(
+	"Outer",
+	List(MemberEntry),
+	"Strict/Number",
+	List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Item", "At"), List(Number), -1)
+)
+constant sample = EditedMethods(
+	TypeEntry("Strict/Item", List(MemberEntry), List(MethodEntry) + MethodEntry.Indexing),
+	TypeEntry("Strict/Item", List(MemberEntry), List(MethodEntry) + MethodEntry.Indexing)
+)
+constant callerEntry = TypeEntry("Strict/Item", List(MemberEntry), (MethodEntry.Indexing, invoker))
+ForType(oldEntries List(TypeEntry), newEntries List(TypeEntry), file Text) Texts slow
+	Empty.ForType(List(TypeEntry), List(TypeEntry), "A.c").Length is 0
+	Empty.ForType(
+		List(TypeEntry) + sample.prior, List(TypeEntry) + callerEntry, "./obj/Missing/Item.strict"
+	).Length is 1
+	if file.EndsWith(strictExtension) is false or Directory.Exists(Path(file).PathOnly.text + "/native")
+		return List(Text)
+	oldEntries.Length is 0 or oldEntries.Length is not newEntries.Length then List(Text) else CollectNeeds(
+		oldEntries, newEntries
+	)
+CollectNeeds(oldEntries List(TypeEntry), newEntries List(TypeEntry)) Texts
+	sample.CollectNeeds(List(TypeEntry) + sample.prior, List(TypeEntry) + callerEntry) is ("Outer")
+	mutable names = List(Mutable(Text))
+	for oldEntries
+		found = EditedMethods(value, newEntries(index)).Needs
+		if found.Length is 0
+			return List(Text)
+		names = found is List(Text) + NoneMark then names else names + found
+	names.Length is 0 then List(Text) + NoneMark else names.Unique
+Needs Texts
+	sample.Needs is List(Text) + NoneMark
+	EditedMethods(sample.prior, callerEntry).Needs is ("Outer")
+	if TypeEntry.ShortName(prior.Name) is not TypeEntry.ShortName(current.Name)
+		return List(Text)
+	seeds = DirectChanges
+	if seeds is List(Text) + wildCard
+		return List(Text)
+	if seeds.Length is 0
+		return List(Text) + NoneMark
+	closed = Closure(seeds)
+	HasSpecial(closed) then List(Text) else closed
+DirectChanges Texts
+	sample.DirectChanges.Length is 0
+	consts = ChangedConsts
+	if consts is List(Text) + wildCard
+		return List(Text) + wildCard
+	direct = ChangedMethods
+	direct is List(Text) + wildCard then List(Text) + wildCard else direct + consts
+ChangedConsts Texts
+	sample.ChangedConsts.Length is 0
+	EditedMethods(
+		TypeEntry("Strict/A", List(MemberEntry) + moved, List(MethodEntry)),
+		TypeEntry("Strict/A", List(MemberEntry) + plain, List(MethodEntry))
+	).ChangedConsts is List(Text) + wildCard
+	if Members(prior.members, false) is not Members(current.members, false)
+		return List(Text) + wildCard
+	DiffMembers(Members(prior.members, true), Members(current.members, true))
+DiffMembers(oldConsts List(MemberEntry), newConsts List(MemberEntry)) Texts
+	sample.DiffMembers(List(MemberEntry) + moved, List(MemberEntry)).First is "Count"
+	mutable changed = List(Mutable(Text))
+	for oldConsts
+		if value is not in newConsts
+			changed.Add(value.Name)
+	for newConsts
+		if value is not in oldConsts and value.Name is not in changed
+			changed.Add(value.Name)
+	changed
+Members(members List(MemberEntry), isConst Boolean) List(MemberEntry)
+	sample.Members(List(MemberEntry) + moved + plain, false) is List(MemberEntry) + plain
+	sample.Members(List(MemberEntry) + moved + plain, true) is List(MemberEntry) + moved
+	for members
+		if value.IsConstant is isConst
+			value
+ChangedMethods Texts
+	sample.ChangedMethods.Length is 0
+	EditedMethods(sample.prior, callerEntry).ChangedMethods is ("Outer")
+	oldMethods = NonTests(prior.methods)
+	newMethods = NonTests(current.methods)
+	ChangedBodies(oldMethods, newMethods, Headers(oldMethods), Headers(newMethods))
+ChangedBodies(old List(MethodEntry), next List(MethodEntry), oldKeys Texts, newKeys Texts) Texts
+	sample.ChangedBodies(List(MethodEntry), List(MethodEntry), List(Text), List(Text)).Length is 0
+	mutable changed = List(Mutable(Text))
+	for oldKeys
+		at = newKeys.Index(value)
+		if at < 0
+			return List(Text) + wildCard
+		if old(index).parameters is not next(at).parameters or old(index).instructions is not next(at).instructions
+			changed.Add(old(index).Name)
+	changed + AddedNames(oldKeys, newKeys, next)
+AddedNames(oldKeys Texts, newKeys Texts, newMethods List(MethodEntry)) Texts
+	sample.AddedNames(List(Text), List(Text) + "Run()->None", List(MethodEntry) + MethodEntry.HelloRun) is ("Run")
+	for newKeys
+		if value is not in oldKeys
+			newMethods(index).Name
+NonTests(methods List(MethodEntry)) List(MethodEntry)
+	sample.NonTests(List(MethodEntry) + MethodEntry(
+		TestCodegen.Runner, List(MemberEntry), "None", List(InstructionEntry)
+	)).Length is 0
+	for methods
+		if value.Name.StartsWith(TestCodegen.Runner) is false
+			value
+Headers(methods List(MethodEntry)) Texts
+	sample.Headers(List(MethodEntry) + MethodEntry.HelloRun) is ("Run()->None")
+	for methods
+		value.Name + "(" + Text.Combine(Parameters(value.parameters), ",") + ")->" + value.declaredType
+Parameters(members List(MemberEntry)) Texts
+	sample.Parameters(List(MemberEntry) + plain) is ("value:Strict/Number")
+	for members
+		value.Name + ":" + value.typeName
+Closure(seeds Texts) Texts
+	EditedMethods(sample.prior, callerEntry).Closure(List(Text) + "At") is ("At", "Outer")
+	mutable closed = List(Text) + seeds
+	methods = NonTests(current.methods)
+	for Range(0, methods.Length)
+		stepped = StepClosure(closed, methods)
+		if stepped.Length is closed.Length
+			return closed
+		closed = stepped
+	closed
+StepClosure(closed Texts, methods List(MethodEntry)) Texts
+	EditedMethods(sample.prior, callerEntry).StepClosure(List(Text) + "At", callerEntry.methods) is ("At", "Outer")
+	mutable next = List(Mutable(Text)) + closed
+	for methods
+		if value.Name is not in next and IsUsing(value.instructions, closed)
+			next.Add(value.Name)
+	next
+IsUsing(instructions List(InstructionEntry), names Texts) Boolean
+	sample.IsUsing(invoker.instructions, List(Text) + "At")
+	sample.IsUsing(invoker.instructions, List(Text) + "Other") is false
+	for instructions
+		base = value.kind % InstructionType.IncludesSourceLine
+		if (base is in invokeKinds or base is InstructionType.FieldLoad) and (
+			value.texts.Length >= 2 and TypeEntry.ShortName(value.texts(0)) is TypeEntry.ShortName(
+				current.Name
+			) and value.texts(1) is in names
+		)
+			return true
+	false
+HasSpecial(names Texts) Boolean
+	sample.HasSpecial(List(Text) + "Run") and sample.HasSpecial(List(Text) + "Draw") is false
+	for names
+		if value is in specialNames or Tokenizer(value).Names is not List(Text) + value
+			return true
+	false
+HasMatch(file Text, hit Texts, needed Dictionary(Text, Texts)) Boolean slow
+	sample.HasMatch("MissingProbe.strict", List(Text) + "Body", Dictionary(Text, Texts))
+	sample.HasMatch("MissingProbe.strict", List(Text) + "Body", Dictionary(("Body", List(Text) + "Go"))) is false
+	if needed.Length is 0
+		return true
+	mutable terms = List(Mutable(Text))
+	for hit
+		if value is not in needed
+			return true
+		terms = terms + needed(value)
+	terms.Length > 0 and EditedUsers.None.ContainsAny(file, terms)

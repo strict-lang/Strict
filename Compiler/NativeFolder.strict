@@ -53,6 +53,8 @@ TestFolder(path Text, root Text, sources Texts, withTests = true, memory = Emiss
 	if gated.Length > 0
 		return Answer(answer, Types = gated)
 	if Process.Variable("STRICT_SERVER") is "0"
+		if answer.Types.Length > 0 and TypeEntry.ShortName(answer.Types.First.Name) is ResolveCheck.TypeName(path)
+			return answer
 		return Answer(Answer.Empty, Types = Execute(selection, isSavingHomes = isSavingHomes).Load(
 			path, root, withTests, sources, isChecked
 		))
@@ -66,6 +68,7 @@ TestFolder(path Text, root Text, sources Texts, withTests = true, memory = Emiss
 		seedSignatures = seedSignatures,
 		sourceStamps = answer.stamps,
 		trial = answer.trial,
+		constantLines = answer.digests,
 		isPrechecked = isChecked,
 		isSavingHomes = isSavingHomes
 	)

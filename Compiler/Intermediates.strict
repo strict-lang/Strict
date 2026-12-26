@@ -24,7 +24,7 @@ constant androidExtension = ".android.so"
 constant oldSuffix = ".old"
 constant exeExtension = ".exe"
 constant htmlExtension = ".html"
-constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& "
+constant windowsLocally = "/c set STRICT_SERVER=0&& set STRICT_FRESH=&& set STRICT_EMISSION_CHECK=1&& "
 Remove(base Text)
 	Intermediates.Remove("obj/output/missing") is not Error
 	File("obj/output/Released.x86-64-v3-1.mlir").Write("module {\n}") is not Error
@@ -144,7 +144,7 @@ Locally(target Text, command Text) Text
 	guard = command.StartsWith(check) then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
 		return windowsLocally + (guard is "" then "" else "set " + guard + "&& ") + quoted
-	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= "
+	flags = strictServer0 + (guard is "" then "" else guard + " ") + "STRICT_FRESH= STRICT_EMISSION_CHECK=1 "
 	"-c \"" + flags + quoted.Replace("\"", "'") + "\""
 Free(executable Text) Text
 	Intermediates.Free("obj/output/Missing/A.exe") is "obj/output/Missing/A.old.exe"

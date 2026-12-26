@@ -6,6 +6,33 @@ constant changed = "./obj/output/NamesChanged/Changed.strict"
 constant reading = Directory.Create("./obj/output/NamesChanged") is not Error and File(changed).Write("has number") is not Error
 constant before = reading then KnownMentions.Read(List(Text) + changed) else KnownMentions
 constant isRewritten = before.Stamps.Length is 1 and File(changed).Write("has text and number") is not Error
+constant scanHead = (SourceScans.Version to Text) + "\t" + FrontendStamp.Current
+constant scansFile = "/obj/Source.scans"
+constant missingFile = "./Missing.strict"
+constant numberType = "Number"
+constant helperName = "Helper"
+constant probeDir = "./obj/output/KnownReuseProbe"
+constant probeFile = probeDir + "/Item.strict"
+constant probeReady = Directory.Create(probeDir + "/obj") is not Error and File(probeFile).Write("Run Number\n\t1") is not Error
+constant probeRow = scanHead + "\n" + probeFile + "\t" + (SourceDisk(".").Stamp(probeFile) to Text) + "\t\tNumber\t\t0"
+constant probeScan = probeReady and SourceScans(probeDir).WriteScan(probeDir + scansFile, probeRow) is not ""
+constant probeDisk = probeScan and SourceDisk(".").Write(probeFile, List(Text) + probeFile).Length is 1
+constant crateDir = "./obj/output/KnownReuseCrate"
+constant crateMainDir = "./obj/output/KnownReuseMain"
+constant crateLead = crateDir + "/Leading.strict"
+constant crateTrail = crateDir + "/Trailing.strict"
+constant crateMain = crateMainDir + "/Main.strict"
+constant showBody = "has name Text\nShow Text\n\tname"
+constant crateReady = Directory.Create(crateDir) is not Error and Directory.Create(crateMainDir + "/obj") is not Error
+constant crateWrite = crateReady and File(crateLead).Write(showBody) is not Error and File(crateTrail).Write(showBody) is not Error
+constant crateFiles = crateWrite and File(crateMain).Write("Run Text\n\tLeading(\"z\").Show") is not Error
+constant scanRow = scanHead + "\n" + crateMain + "\t" + (SourceDisk(".").Stamp(crateMain) to Text) + "\t\t" + Text.Combine(SourceFiles(".").Mention(crateMain), ",") + "\t\t0"
+constant crateScan = crateFiles and SourceScans(crateMainDir).WriteScan(crateMainDir + scansFile, scanRow) is not ""
+constant crateDisk = crateScan and SourceDisk(".").Write(crateMain, (crateMain, crateLead)).Length is 2
+constant staleDir = "./obj/output/KnownReuseStale"
+constant staleMain = staleDir + "/Main.strict"
+constant staleReady = Directory.Create(staleDir + "/obj") is not Error and File(staleMain).Write("Run Text\n\tLeading(\"a\").Show") is not Error
+constant staleDisk = staleReady and crateWrite and SourceDisk(".").Write(staleMain, (crateLead, staleMain), Dictionary((crateLead, SourceDisk(".").Stamp(crateLead)), (staleMain, 1))).Length is 2
 Read(files Texts) KnownMentions slow
 	KnownMentions.Read(sampled).mentions("./Math/Vector2.strict") is SourceFiles.Plain.Mention("./Math/Vector2.strict")
 	KnownMentions.Read(sampled).Stamps("./Any.strict") is SourceDisk(".").Stamp("./Any.strict")
@@ -40,3 +67,107 @@ Mention(files Texts) List(Texts)
 	KnownMentions(Dictionary(("a", sampled))).Mention(List(Text) + "a").First is sampled
 	for files
 		mentions(value)
+Reuse(root Text, normalized Text, known = Dictionary(Text, Number)) Texts slow
+	KnownMentions.Reuse(".", "").Length is 0
+	probeDisk and File(probeFile).Write(
+		"Run Number\n\t2"
+	) is not Error and KnownMentions.Reuse(".", probeFile) is (probeFile)
+	crateDisk and File(crateMain).Write(
+		"Run Text\n\tLeading(\"xx\").Show"
+	) is not Error and KnownMentions.Reuse(".", crateMain) is (crateMain, crateLead)
+	SourceScans(crateMainDir).WriteScan(
+		crateMainDir + scansFile,
+		scanHead + "\n" + crateMain + "\t" + (SourceDisk(".").Stamp(crateMain) to Text) + "\t\tLeading,Text\t\t0"
+	) is not "" and File(crateMain).Write(
+		"Run Text\n\tLeading(\"z\").Show\nHelp Text\n\t\"ok\""
+	) is not Error and KnownMentions.Reuse(".", crateMain) is (crateMain, crateLead)
+	File(crateMain).Write("Run Text\n\tTrailing(\"tt\").Show") is not Error and KnownMentions.Reuse(
+		".", crateMain
+	).Length is 0
+	staleDisk and File(staleMain).Write("Run Text\n\tTrailing(\"b\").Show") is not Error and SourceScans(
+		staleDir
+	).WriteScan(
+		staleDir + scansFile,
+		scanHead + "\n" + staleMain + "\t" + (SourceDisk(".").Stamp(staleMain) to Text) + "\t\t" + Text.Combine(
+			SourceFiles(".").Mention(staleMain), ","
+		) + "\t\t0"
+	) is not "" and KnownMentions.Reuse(".", staleMain).Length is 0
+	if normalized is ""
+		return List(Text)
+	disk = SourceDisk(root)
+	content = WholeFile(disk.CachePath(normalized)).SealedText
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	if disk.IsHeaderCurrent(meta) is false
+		return List(Text)
+	lines = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	if lines.Length is not meta(3) + meta(4)
+		return List(Text)
+	files = lines.Slice(0, meta(3))
+	dirs = lines.Slice(meta(3), meta(4))
+	start = normalized.EndsWith("/.strict") then Directory.Files(
+		Path(normalized).PathOnly.text, "*.strict"
+	) else List(Text) + normalized
+	if InferenceOrder.Without(start, files).Length > 0 or disk.IsDirsCurrent(
+		dirs, meta.Slice(6 + meta(3), meta(4))
+	) is false
+		return List(Text)
+	current = disk.FileStamps(files, known)
+	IsReusable(root, files, ChangedIndices(meta.Slice(6, meta(3)), current), meta.Slice(6, meta(3))) is false then List(
+		Text
+	) else SaveReuse(disk, normalized, files, current)
+SaveReuse(disk SourceDisk, normalized Text, files Texts, current Numbers) Texts slow
+	KnownMentions.SaveReuse(SourceDisk("."), "", List(Text), List(Number)).Length is 0
+	mutable stamped = Dictionary(Text, Number)
+	for files
+		stamped(value) = current(index)
+	disk.Write(normalized, files, stamped)
+IsReusable(root Text, files Texts, edited Numbers, oldStamps Numbers) Boolean slow
+	KnownMentions.IsReusable(".", List(Text), List(Number), List(Number)) is false
+	if edited.Length is 0 or edited.Length > 16
+		return false
+	known = Mentions.MarkNames(ResolveCheck.TypeNames(files) + Mentions.Reserved)
+	for edited
+		if IsSameScan(root, files(value), oldStamps(value), known) is false
+			return false
+	true
+ChangedIndices(oldStamps Numbers, current Numbers) Numbers
+	KnownMentions.ChangedIndices((1, 2), (1, 9)) is (1)
+	for oldStamps
+		if value is not current(index)
+			index
+IsSameScan(root Text, file Text, expectedStamp Number, known Dictionary(Text, Boolean)) Boolean slow
+	KnownMentions.IsSameScan(".", missingFile, 0, Dictionary(Text, Boolean)) is false
+	place = FileCompiler.Normalize(file)
+	dir = Path(place).PathOnly.text
+	baseDir = dir is "" then "." else dir
+	row = SourceScans(baseDir).Existing(baseDir + scansFile)
+	if place is not in row
+		return false
+	parts = row(place).Split("\t")
+	if parts.Length < 4 or parts(1) is not expectedStamp to Text or parts(2) is "?" or parts(3) is "?"
+		return false
+	if parts(2) is not Text.Combine(SourceFiles(root).Packages(file), ",")
+		return false
+	HasSameMentions(parts(3), SourceFiles(root).Mention(file), known, file)
+HasSameMentions(oldRaw Text, ments Texts, known Dictionary(Text, Boolean), file Text) Boolean slow
+	KnownMentions.HasSameMentions(numberType, List(Text) + numberType, Dictionary((numberType, true)), missingFile)
+	KnownMentions.HasSameMentions("Foo", List(Text) + numberType, Dictionary((numberType, true)), missingFile) is false
+	oldMents = oldRaw is "" then List(Text) else oldRaw.Split(",")
+	if InferenceOrder.Without(oldMents, ments).Length > 0
+		return false
+	IsOwnNames(UnseenNames(InferenceOrder.Without(ments, oldMents), known), file)
+IsOwnNames(unseen Texts, file Text) Boolean slow
+	KnownMentions.IsOwnNames(List(Text), missingFile)
+	KnownMentions.IsOwnNames(List(Text) + "Trailing", missingFile) is false
+	if unseen.Length is 0
+		return true
+	if File(file).Exists is false
+		return false
+	shape = TypeShape(Fusion.Read(file))
+	InferenceOrder.Without(unseen, shape.MethodScope.names + shape.ConstantScope.names).Length is 0
+UnseenNames(names Texts, known Dictionary(Text, Boolean)) Texts
+	KnownMentions.UnseenNames((numberType, helperName), Dictionary((numberType, true))) is (helperName)
+	for names
+		if value is not in known
+			value

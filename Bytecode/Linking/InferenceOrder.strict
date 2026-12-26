@@ -110,9 +110,7 @@ BuildEntry(host FileCompiler, source Text, files Texts) TypeEntry
 	constant seededHost = FileCompiler(Inferred = InferenceDisk.Logged)
 	Sample.BuildEntry(seededHost, "./Logger.strict", FileCompiler.Logging).Name is "Logger"
 	main = MethodGroups.BuildMain(host, source, root, host.Inferred, files)
-	canCache = host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
-	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown
-	FrontProfile.CachedEntry(TestCodegen(main, host.isQuiet, host.selection), cached)
+	FrontProfile.CachedEntry(TestCodegen(main, host.isQuiet, host.selection), host.Recall(main.fullName))
 PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInference) Texts
 	InferenceOrder.PreparedLines(LinkCompile.Sample, "Strict/List(Number)", List(Text), ValueCodegen.NoTypes).Length is 0
 	InferenceOrder.PreparedLines(LinkCompile.Sample, "Strict/Logger", List(Text) + "Log", ValueCodegen.Logging).Length > 0

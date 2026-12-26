@@ -1,6 +1,7 @@
 has files Texts
 has edited Texts
 has root = "."
+has needed = Dictionary(Text, Texts)
 constant MostTested = 8
 constant Body = "./Examples/Worlds/Arena/Body.strict"
 constant Ghost = "./Examples/Worlds/Arena/Ghost.strict"
@@ -21,10 +22,11 @@ Of(gate Answer, stamps Dictionary(Text, Number), recorded Texts, place Text) Edi
 	None.Of(Changed, Dictionary((Body, 2)), List(Text), ".").edited.Length is 0
 	None.Of(Changed, Dictionary((Ghost, 2)), List(Text), ".").edited is (Body)
 	None.Of(Changed, Dictionary(Text, Number), List(Text) + Body, ".").edited is (Body)
+	None.Of(Answer(Answer.Empty, files = List(Text) + Body), Dictionary((Body, 2)), List(Text), ".").edited is (Body)
 	mutable found = List(Text)
 	for gate.files
 		isLost = stamps.Length > 0 and value is not in stamps
-		if isLost or value is in recorded or value is in stamps and gate.stamps(value) is not stamps(value)
+		if isLost or value is in recorded or value is in stamps and AnswerKey.Stamp(gate.stamps, value) is not stamps(value)
 			found = found + value
 	EditedUsers(gate.files, found, place)
 All Texts slow
@@ -33,7 +35,9 @@ All Texts slow
 	names = ResolveCheck.TypeNames(edited)
 	sources = SourceFiles(root)
 	for names.Length is 0 then List(Text) else files - edited
-		if (sources.Mention(value) - names).Length < sources.Mention(value).Length and IsOwn(value)
+		mentions = sources.Mention(value)
+		hit = mentions - (mentions - names)
+		if hit.Length > 0 and IsOwn(value) and EditedMethods.Empty.HasMatch(value, hit, needed)
 			value
 Failed Texts slow
 	Sample.Failed.Length is 0
@@ -71,16 +75,34 @@ Hint(count Number) Text
 Safe(oldTypes List(TypeEntry), newTypes List(TypeEntry), recorded Texts) EditedUsers slow
 	Sample.Safe(List(TypeEntry), List(TypeEntry) + oldBody, List(Text)).edited is (Body)
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newBody, List(Text)).edited is (Body)
+	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newBody, List(Text)).All.Length is 0
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newUnused, List(Text)).edited.Length is 0
 	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + addedUsed, List(Text)).edited is (Body)
-	if edited.Length is 0 or oldTypes.Length is 0 or newTypes.Length is 0 or HasNonStrict(recorded)
+	prior = AnswerKey.SeedTypes(oldTypes, edited)
+	if edited.Length is 0 or prior.Length is 0 or newTypes.Length is 0 or HasNonStrict(recorded)
 		return value
 	ambiguity = LinkSignature.Ambiguous(ResolveCheck.TypeNames(files))
 	mutable kept = List(Text)
 	for edited
-		if ResolveCheck.TypeName(value) is in ambiguity or IsAffecting(value, oldTypes, newTypes)
+		if ResolveCheck.TypeName(value) is in ambiguity or IsAffecting(value, prior, newTypes)
 			kept = kept + value
-	EditedUsers(files, kept, root)
+	filters = Filters(kept, ambiguity, prior, newTypes)
+	EditedUsers(files, kept, root, filters.Length > 0 then filters else needed)
+Filters(kept Texts, ambiguity Texts, old List(TypeEntry), next List(TypeEntry)) Dictionary(Text, Texts) slow
+	None.Filters(List(Text), List(Text), List(TypeEntry), List(TypeEntry)).Length is 0
+	mutable filters = Dictionary(Text, Texts)
+	for kept
+		short = ResolveCheck.TypeName(value)
+		if short is not in ambiguity
+			needs = EditedMethods.Empty.ForType(Matching(short, old), Matching(short, next), value)
+			if needs.Length > 0 and needs is not List(Text) + EditedMethods.NoneMark
+				filters(short) = needs
+	filters
+RoundEntries(rounds List(LinkRound)) List(TypeEntry)
+	None.RoundEntries(List(LinkRound)).Length is 0
+	for rounds
+		if value.entries.Length > 0
+			value.entries.First
 HasNonStrict(paths Texts) Boolean
 	None.HasNonStrict(List(Text) + "A.strict") is false and None.HasNonStrict(List(Text) + "A.c")
 	for paths
@@ -135,8 +157,8 @@ IsEntryAffecting(prior TypeEntry, current TypeEntry, file Text) Boolean slow
 	None.IsEntryAffecting(defFirst, defChanged, Body)
 	if prior.Name is not current.Name or prior.members is not current.members
 		return true
-	oldMethods = NonTests(prior.methods)
-	newMethods = NonTests(current.methods)
+	oldMethods = EditedMethods.Empty.NonTests(prior.methods)
+	newMethods = EditedMethods.Empty.NonTests(current.methods)
 	if oldMethods is newMethods
 		return false
 	for oldMethods
@@ -144,13 +166,6 @@ IsEntryAffecting(prior TypeEntry, current TypeEntry, file Text) Boolean slow
 			return true
 	added = AddedMethods(oldMethods, newMethods)
 	added.Length > 0 and (HasSpecial(added) or MentionsAny(added, file))
-NonTests(methods List(MethodEntry)) List(MethodEntry)
-	None.NonTests(
-		List(MethodEntry) + MethodEntry(TestCodegen.Runner, List(MemberEntry), "None", List(InstructionEntry))
-	).Length is 0
-	for methods
-		if value.Name.StartsWith(TestCodegen.Runner) is false
-			value
 AddedMethods(oldMethods List(MethodEntry), newMethods List(MethodEntry)) Texts
 	None.AddedMethods(List(MethodEntry), List(MethodEntry) + MethodEntry.HelloRun) is ("Run")
 	for newMethods
