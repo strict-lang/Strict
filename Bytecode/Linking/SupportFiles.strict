@@ -77,7 +77,7 @@ IsPlaced(releaseFolder Text, file Text) Boolean
 	name = Path(BuildOutput.Deliver(base)).FileName.text
 	isLinked = file.EndsWith(shellEnding) or file is in (name + htmlEnding, name + ".js", name + ".wasm")
 	Path(releaseFolder).FileName.text is not "Web" or isLinked is false
-Place(releaseFolder Text) slow
+Place(releaseFolder Text) Texts slow
 	Directory.Create(probeDir + "/Out") is not Error
 	File(probeDir + "/Page.shell.html").Write("v1") is not Error
 	File(probeDir + "/Page.strict").Write(("Run Number", "\t0")) is not Error
@@ -87,13 +87,14 @@ Place(releaseFolder Text) slow
 	SupportFiles(probeDir + "/Page", List(Text) + (probeDir + "/Page.strict")).Place(probeDir + "/Out") is not Error
 	File(probeDir + "/Out/Page.shell.html").ReadText is "v2"
 	for Map
-		target = releaseFolder + "/" + value.Key
-		sourceFile = File(value.Value)
-		targetFile = File(target)
-		isChanged = targetFile.Exists is false or targetFile.ReadBytes is not sourceFile.ReadBytes
-		if IsPlaced(releaseFolder, value.Key) and sourceFile.Exists and isChanged
-			Directory.Create(Path(target).PathOnly.text)
-			targetFile.Write(sourceFile.ReadBytes)
+		target = File(releaseFolder + "/" + value.Key)
+		isPlaced = IsPlaced(releaseFolder, value.Key) and File(value.Value).Exists
+		bytes = isPlaced then File(value.Value).ReadBytes else List(Byte)
+		if isPlaced and (target.Exists is false or target.ReadBytes is not bytes)
+			Directory.Create(Path(releaseFolder + "/" + value.Key).PathOnly.text)
+			target.Write(bytes)
+		if isPlaced
+			value.Key + "\t" + Crc(bytes).Value
 DirectEntries(stem Text, parent Text) Dictionary(Text, Text) slow
 	SupportFiles("obj/output/NoDirect").DirectEntries("obj/output/NoDirect", "obj/output").Length is 0
 	mutable found = Dictionary(Text, Text)

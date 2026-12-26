@@ -1,0 +1,19 @@
+Same(map Dictionary(Generic, Generic)) Dictionary(Generic, Generic)
+	Same(Dictionary(("a", 1), ("b", 2)))("b") is 2
+	map
+Take(items List(Generic)) List(Generic)
+	Take(("a", "b")) is ("a")
+	items.Slice(0, 1)
+Keep(item Generic) Generic
+	Keep("a") is "a"
+	item
+Pass(items Generics) Generics
+	Pass((1, 2)) is (1, 2)
+	items
+Measure(word Text, count Number) Numbers
+	GenericResults.Measure("abc", 5) is (3, 3, 3, 3, 6, 11)
+	texts = (word, "c")
+	map = Same(Dictionary(("k", word), ("j", "w")))
+	sum = Pass((count, 6)).Sum
+	taken = Take(texts)
+	(Keep(word).Length, taken(0).Length, Pass(texts)(0).Length, map("k").Length, Keep(count) + 1, sum)

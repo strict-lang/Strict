@@ -9,6 +9,7 @@ constant panelOutFile = "/Panel.shell.html"
 constant jsFile = "/ui/app.js"
 constant configFile = "/config.json"
 constant ignoredFile = "/ignored.json"
+constant savedFile = "/saved.json"
 constant shellPrefix = "<html><script src=\"ui/app.js\"></script>"
 constant htmlOpen = "<html>"
 constant htmlClose = "</html>"
@@ -32,7 +33,7 @@ Run Number
 		return Error(problem)
 	if cleaned is false
 		return Error("FolderNotDeleted: " + folder)
-	logger.Log("CheckReleaseFiles passed: windows build copies and updates changed support files")
+	logger.Log("CheckReleaseFiles passed: windows build copies, updates and removes support files")
 	0
 Verify(folder Text) Text slow
 	SeedFiles(folder, initialVersions)
@@ -47,7 +48,20 @@ Verify(folder Text) Text slow
 	if second.exitCode is not 0
 		return "SecondWindowsBuildFailed: " + second.Output + second.error
 	secondProblem = CheckMatches(folder, updatedVersions)
-	secondProblem is "" then "" else "UpdatedCopyMismatch: " + secondProblem
+	secondProblem is "" then VerifyDeleted(folder) else "UpdatedCopyMismatch: " + secondProblem
+VerifyDeleted(folder Text) Text slow
+	File(folder + configFile).Delete
+	File(ReleaseOf(folder) + savedFile).Write(savedFile)
+	third = Process.RunTool(CheckTests.Tool, buildPrefix + folder + windowsSuffix, buildSeconds)
+	if third.exitCode is not 0
+		return "ThirdWindowsBuildFailed: " + third.Output + third.error
+	if File(ReleaseOf(folder) + configFile).Exists
+		return "DeletedFileKeptInRelease: " + configFile
+	File(ReleaseOf(folder) + savedFile).Exists then "" else "FileOfTheProgramDeleted: " + savedFile
+ReleaseOf(folder Text) Text
+	CheckReleaseFiles.ReleaseOf("App").StartsWith("App/Release/")
+	place = "/Release/" + Platform.NameOf(Platform.Current)
+	folder + place + (Platform.Current is Platform.MacOS then "/WebApp.app/Contents/Resources" else "")
 SeedFiles(folder Text, versions Texts) slow
 	Directory.Create(folder + "/Sub")
 	Directory.Create(folder + "/ui")
@@ -60,8 +74,7 @@ SeedFiles(folder Text, versions Texts) slow
 	File(folder + jsFile).Write(jsPrefix + versions(2) + jsSuffix)
 	File(folder + configFile).Write(versions(3))
 CheckMatches(folder Text, versions Texts) Text slow
-	place = "/Release/" + Platform.NameOf(Platform.Current)
-	release = folder + place + (Platform.Current is Platform.MacOS then "/WebApp.app/Contents/Resources" else "")
+	release = ReleaseOf(folder)
 	if File(release + ignoredFile).Exists
 		return "TestFixtureCopiedToRelease"
 	gotShell = File(release + shellFile).ReadText

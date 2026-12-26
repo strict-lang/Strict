@@ -165,6 +165,8 @@ CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
 	if ConstantCalls(inference).IsConstructor(node, scope, current) and current.TypeOf(node.text) is not ""
 		return node.text
 	position = types.Index(current.owner)
+	if position >= 0 and current.Count(node.text) is 1 and TypeName.Generic is in current.TypeOf(node.text)
+		return Infer(node, types.names(position), Arguments(node, inference, scope, current))
 	if position < 0 or current.Count(node.text) < 2
 		return CheckIndex(node, current)
 	current.TypeAt(node.text, Chosen(types.names(position), node.text, Arguments(node, inference, scope, current)))
@@ -216,7 +218,7 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 		return instanceType
 	position = types.Index(instanceType)
 	declared = position < 0 then "" else types.methods(position).TypeOf(node.text)
-	if declared is not in (TypeName.Generic, generics)
+	if TypeName.Generic is not in declared
 		return types.MemberType(instanceType, node.text)
 	parameters = types.ParameterNames(types.parameters(position).TypeOf(node.text + typesText))
 	specialized = Specialize(declared, parameters, arguments)
@@ -228,6 +230,12 @@ Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, TypeName.Generic), (TypeName.Number, "Texts")) is "Texts"
 	Picking.Specialize(TypeName.Generic, List(Text) + TypeName.Generic, List(Text)) is TypeName.Generic
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, TypeName.Generic), List(Text)) is TypeName.Generic
+	Picking.Specialize("List(Generic)", (TypeName.Number, "List(Generic)"), (TypeName.Number, "Texts")) is "Texts"
+	constant paired = "Dictionary(Generic, Generic)"
+	Picking.Specialize(paired, List(Text) + paired, List(Text) + "Dictionary(Text, Number)") is "Dictionary(Text, Number)"
+	Picking.Specialize(paired, List(Text) + TypeName.Generic, List(Text) + "Text") is paired
+	if type is not in (TypeName.Generic, generics)
+		return declared.Index(type) is in Range(0, arguments.Length) then arguments(declared.Index(type)) else type
 	at = declared.Index(generics) >= 0 then declared.Index(generics) else declared.Index(TypeName.Generic)
 	if at < 0 or at >= arguments.Length
 		return type

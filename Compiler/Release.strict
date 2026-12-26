@@ -105,7 +105,7 @@ Refresh(release Text, content Text, stem Text, endings Texts)
 				logger.Log("Release could not replace " + release + "/" + Label(built) + ", is it still running?")
 				return Error("ReleaseNotReplaced")
 	Sidecar(release)
-	SupportFiles(base).Place(MacOSBundle.SupportFolder(release))
+	PlacedFiles(base, MacOSBundle.SupportFolder(release)).Place
 	Mirror(content)
 IsPlaced(source Text, target Text) Boolean
 	File("obj/output/Script").Write("#!/bin/sh\n") is not Error

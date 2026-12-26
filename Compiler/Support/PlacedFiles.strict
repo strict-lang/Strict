@@ -1,0 +1,49 @@
+has base Text
+has folder Text
+constant sample = "obj/output/PlacedFiles"
+constant sampleRelease = sample + "/Release/Windows"
+constant Sample = PlacedFiles(sample + "/obj/App", sampleRelease)
+constant deepFile = "/Assets/Deep/a.txt"
+constant ownFile = "/b.txt"
+constant listed = "Assets/Deep/a.txt\nb.txt"
+constant filled = "a"
+constant saved = "saved by the program"
+Record Text
+	PlacedFiles("Games/obj/Fun", "Games/Release/Windows").Record is "Games/obj/Fun.Windows.placed"
+	base + "." + Path(folder).FileName.text + ".placed"
+Place slow
+	Sample.Prepare is not Error and File(sampleRelease + deepFile).ReadText is filled
+	File(sample + deepFile).Delete is not Error and Sample.Place is not Error
+	Directory.Exists(sampleRelease + "/Assets") is false and File(sampleRelease + ownFile).ReadText is filled
+	File(sampleRelease + ownFile).Write(saved) is not Error and File(sample + ownFile).Delete is not Error
+	Sample.Place is not Error and File(sampleRelease + ownFile).ReadText is saved
+	before = File(Record).Exists then File(Record).ReadLines else List(Text)
+	placed = SupportFiles(base).Place(folder)
+	if placed is not before
+		File(Record).Write(placed)
+	Remove(before, placed)
+Prepare slow
+	Sample.Prepare is not Error and File(Sample.Record).ReadLines.Length is 2
+	Directory.Delete(sample)
+	for (sample + "/obj", sample + "/Assets/Deep", sampleRelease)
+		Directory.Create(value)
+	File(sample + "/App.files").Write(listed)
+	File(sample + deepFile).Write(filled)
+	File(sample + ownFile).Write(filled)
+	Place
+Remove(before Texts, placed Texts) slow
+	Sample.Remove(List(Text) + "missing.txt\t1", List(Text)) is not Error
+	listing = "\n" + Text.Combine(placed, "\n")
+	for before
+		parts = value.Split("\t")
+		target = File(folder + "/" + parts.First)
+		isGone = listing.IndexOf("\n" + parts.First + "\t") < 0 and target.Exists
+		if isGone and Crc(target.ReadBytes).Value to Text is parts.Last
+			target.Delete
+			RemoveEmpty(Path(folder + "/" + parts.First).PathOnly.text)
+RemoveEmpty(path Text) slow
+	Sample.RemoveEmpty(sampleRelease) is not Error and Directory.Exists(sampleRelease)
+	if path is folder or Directory.Files(path).Length + Directory.Directories(path).Length > 0
+		return
+	Directory.Delete(path)
+	RemoveEmpty(Path(path).PathOnly.text)

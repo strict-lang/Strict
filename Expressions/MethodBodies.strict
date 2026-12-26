@@ -147,13 +147,13 @@ Item(arguments Text) Text
 Pair(type Text) Texts
 	MethodBodies.Pair("List(Text, Number)") is ("Text", "Number")
 	MethodBodies.Pair("List(List(Text, Number))").Length is 0
-	MethodBodies.Pair("Texts, Number").Length is 0
+	MethodBodies.Pair("Texts, Number").Length is 0 and MethodBodies.Pair("List(Number, Text)s").Length is 0
 	MethodBodies.Pair("List(Text)").Length is 0
 	MethodBodies.Pair("List(Text, List(Number))") is ("Text", "List(Number)")
 	MethodBodies.Pair("List(List(Number or Text), Number)") is ("List(Number or Text)", "Number")
 	MethodBodies.Pair("List(List(Number, Text), List(Text, Number))") is ("List(Number, Text)", "List(Text, Number)")
 	comma = type.IndexOf(", ")
-	first = type.StartsWith(list) and comma > 0 then type.Substring(5, comma - 5) else ""
+	first = type.StartsWith(list) and type.EndsWith(")") and comma > 0 then type.Substring(5, comma - 5) else ""
 	if first is ""
 		return List(Text)
 	isClosed = first.Count("(") is first.Count(")")

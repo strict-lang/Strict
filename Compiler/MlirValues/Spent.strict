@@ -72,7 +72,23 @@ IsSpentLocal(register Number, writer Number) Boolean
 	isFirst = StepEntry(function, writer).Reader(register) is position
 	isLooped = WholeFunction(function).IsInsideLoop(position)
 	isOwned = Ownership(function).IsOwned(name) and Dying(function, position).IsSwept(name) is false
-	isFirst and isLooped is false and isOwned and IsLastLoad(name)
+	isFirst and isLooped is false and isOwned and IsLastLoad(name) and IsHeld(name) is false
+IsHeld(name Text) Boolean
+	Named.IsHeld("moved") is false
+	constant reread = Ownership.OuterMade + loadNamed + namedSizing + InstructionEntry.Return(4)
+	constant sizedAgain = MethodEntry("Run", List(MemberEntry), "None", reread)
+	Spent(EmitFunction(Named.function, method = sizedAgain), 5).IsHeld("moved")
+	Spent(EmitFunction(Named.function, method = sizedAgain), 5).IsSpent(4) is false
+	constant earlier = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "moved")
+	constant steps = Ownership.OuterMade + earlier + loadNamed + namedSizing + InstructionEntry.Return(6)
+	Spent(EmitFunction(Named.function, method = MethodEntry(sizedAgain, instructions = steps)), 6).IsSpent(4) is false
+	kinds = KindFacts(function)
+	for function.method.instructions
+		isLoad = index < position and value.kind is InstructionType.LoadVariableToRegister
+		isNamed = isLoad then value.texts(0) is name else false
+		if isNamed and kinds.Writer(position, value.payload(0)) is index and IsUnread(value.payload(0)) is false
+			return true
+	false
 IsLastLoad(name Text) Boolean
 	Named.IsLastLoad("moved")
 	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsLastLoad("moved") is false

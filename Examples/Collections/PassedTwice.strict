@@ -1,0 +1,19 @@
+constant longest = 20
+Sum(times Number) Number
+	PassedTwice.Sum(2) is 12
+	for times
+		Measure(("name" + index, "other" + index, "third" + index))
+Measure(words Texts) Number
+	PassedTwice.Measure(("name", "other", "third")) is 6
+	mutable kept = List(Text)
+	for words
+		if value.Length < longest
+			kept = kept + value
+	Join(kept, Double(kept))
+Double(names Texts) Texts
+	PassedTwice.Double(("a", "b")) is ("aa", "bb")
+	for names
+		value + value
+Join(names Texts, longer Texts) Number
+	PassedTwice.Join(("a", "b"), List(Text) + "c") is 3
+	names.Length + longer.Length

@@ -4,6 +4,8 @@ constant Version = "strict 4"
 constant Closing = "\n" + BinarySources.CompilerStamp + "\n\n"
 constant Greeting = "ready\n"
 constant Ending = "\n\n"
+constant Parting = Character(3) to Text
+constant Breaking = Character(4) to Text
 constant Stopping = "stop"
 constant Exiting = "strict exit "
 constant Stamp = "/obj/strict.server"
@@ -22,8 +24,10 @@ constant Unrequested = ""
 constant OwnExecutable = Process.Current.executable
 constant ownBuilt = ServerFamily.Identify(OwnExecutable)
 Request(folder Text, arguments Texts, variables = "", claim = "") Text
-	Resident.Request("C:/a", ("test", "a.strict"), "1", "7") is "strict 4\nC:/a\ntest\ta.strict\n1\n7" + Closing
-	Version + "\n" + folder + "\n" + Text.Combine(arguments, "\t") + "\n" + variables + "\n" + claim + Closing
+	constant written = "strict 4\nC:/a\ntest" + Resident.Parting + "a.strict\n1\n7" + Closing
+	Resident.Request("C:/a", ("test", "a.strict"), "1", "7") is written
+	told = Text.Combine(arguments, Parting).Replace("\n", Breaking)
+	Version + "\n" + folder + "\n" + told + "\n" + variables + "\n" + claim + Closing
 Variables Text
 	Resident.Variables.Split("\t").Length is Settings.Length + 1
 	"STRICT_SLOT" is in Resident.Settings and "ANDROID_NDK_ROOT" is in Resident.Settings
@@ -43,10 +47,11 @@ IsCurrent(request Text, expected = "") Boolean
 	isSame and lines(3) is (expected is "" then Variables else expected)
 Arguments(request Text) Texts
 	Resident.Arguments(Resident.Request("C:/a", ("test", "a.strict"))) is ("test", "a.strict")
+	Resident.Arguments(Resident.Request("C:/a", ("run", "a\tb", "", "c\nd"))) is ("run", "a\tb", "", "c\nd")
 	Resident.Arguments("strict 1\nC:/a\ntest\n\n") is List(Text)
 	Resident.Arguments(Version + "\nC:/a") is List(Text)
 	lines = request.Split("\n")
-	lines.Length < 3 or lines(0) is not Version then List(Text) else lines(2).Split("\t")
+	lines.Length < 3 or lines(0) is not Version then List(Text) else lines(2).Replace(Breaking, "\n").Split(Parting)
 Folder(request Text) Text
 	Resident.Folder(Resident.Request("C:/a", List(Text) + "test")) is "C:/a"
 	Resident.Folder("broken") is ""
@@ -76,15 +81,15 @@ Send(socket Number, text Text) slow
 	Socket.Send(socket, ByteEncoder(List(Number)).UnicodeBytes(text))
 Receive(socket Number, ending Text) Text slow
 	Sample.Receive(0, "\n") is ""
-	mutable gathered = ""
+	mutable gathered = List(Number)
 	mutable isOpen = true
-	for as long as isOpen and gathered.EndsWith(ending) is false
+	for as long as isOpen and ByteEncoder(gathered).Spell(0, gathered.Length).EndsWith(ending) is false
 		available = Socket.Pending(socket)
 		isOpen = (available is Error) is false
 		chunk = isOpen then Socket.Receive(socket, available > 0 then available else 1) else List(Number)
 		isOpen = isOpen and chunk is Error is false
-		gathered = isOpen then gathered + ByteEncoder(chunk).Spell(0, chunk.Length) else gathered
-	gathered
+		gathered = isOpen then gathered + chunk else gathered
+	ByteEncoder(gathered).Spell(0, gathered.Length)
 Opened Number slow
 	server = Socket.Local(0)
 	if server is Error
