@@ -16,8 +16,10 @@ DeclaredType(nameIndex Number) Text
 	HeaderTokens(Tokenizer("has numbers = List(Number)").Tokens).DeclaredType(1) is "Numbers"
 	HeaderTokens(Keyword.Has, "ops", "Bytecode", "/", "InstructionList").DeclaredType(1) is "InstructionList"
 	HeaderTokens(Keyword.Has, "kata", "Ben", "/", "Asking", "/", "Kata").DeclaredType(1) is "Kata"
+	HeaderTokens(Tokenizer("has List(Size)").Tokens).DeclaredType(1) is "Sizes"
+	HeaderTokens(Tokenizer("has " + paired).Tokens).DeclaredType(1) is paired
 	next = nameIndex + 1
-	if next < tokens.Length and tokens(next) is "/"
+	if next < tokens.Length and tokens(next) is in ("/", "(")
 		return TypeName(nameIndex)
 	if next + 1 < tokens.Length and tokens(next) is "="
 		return ValueType(next + 1)
