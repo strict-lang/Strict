@@ -1,8 +1,14 @@
 has logger
 constant serverVar = "STRICT_SERVER"
 constant freshVar = "STRICT_FRESH"
+constant threadsVar = "STRICT_THREADS"
+constant every = "" + ServerFamily.Threads
+constant passed = "CheckSameProgram passed: one native test program from three stored states, one program with 2, 4 and all threads, tested with "
 constant toolSeconds = CommandLimit.Scale(120)
-constant tests = "./obj/Tests.test" + (Process.OperatingSystem is "Windows" then ".exe" else "")
+constant extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+constant tests = "./obj/Tests.test" + extension
+constant greeting = "Greeting"
+constant strictExtension = ".strict"
 constant filled = "Filled"
 constant stored = "Stored"
 constant fresh = "Fresh"
@@ -28,6 +34,7 @@ constant plum = (
 )
 constant filler = "has count Number\nBasketed Number\n\tFiller(1).Basketed is 2\n\tcount + Basket.Full.First.weight"
 constant fillerName = "Filler"
+constant greeter = ("has logger", "Run", "\tlogger.Log(\"Hello\" + Basket.Full.First.weight)")
 constant fillerCount = 12
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run Number
@@ -36,7 +43,7 @@ Run Number
 	problem = Check
 	if problem is not ""
 		return Error(problem + ", strict run Compiler/Checks/Incremental/CheckSameProgram.strict repeats it with " + tool)
-	logger.Log("CheckSameProgram passed: one native test program from three stored states, tested with " + tool)
+	logger.Log(passed + tool)
 	0
 Check Text slow
 	home = Directory.Current
@@ -54,29 +61,39 @@ Write(folder Text) slow
 	Directory.Create(folder)
 	ignore(Process.RunTool("git", "init -q \"" + folder + "\""))
 	File(folder + "/Basket.strict").Write(basket)
+	File(folder + "/" + greeting + strictExtension).Write(greeter)
 	File(folder + "/Pear.strict").Write(pear)
 	File(folder + "/Plum.strict").Write(plum)
 	for Range(0, fillerCount)
-		File(folder + "/" + fillerName + value + ".strict").Write(filler.Replace(fillerName, fillerName + value))
+		File(folder + "/" + fillerName + value + strictExtension).Write(filler.Replace(fillerName, fillerName + value))
 Compare Text slow
 	checked = Process.RunTool(tool, "check .", toolSeconds)
 	if checked.exitCode is not 0
 		return "CheckFailed: " + checked.Output + checked.error
-	problem = Build(filled, "" + Renew.Sorted.First) + Build(stored, "") + Build(fresh, "1")
-	problem is "" then Differ(filled) + Differ(stored) else problem
+	problem = Build(filled, "" + Renew.Sorted.First) + Build(stored, "") + Build(fresh, "1") + Text.Combine(Threaded, "")
+	problem is "" then Text.Combine(Differences, "") else problem
+Threaded Texts slow
+	for ("2", "4", every)
+		Build(value, "1", value)
+Differences Texts slow
+	(Differ(filled), Differ(stored), Differ("2", every), Differ("4", every))
 Renew Numbers slow
 	for Directory.Files("./obj", "*.strictbinary")
 		ignore(File(value).Write(File(value).ReadBytes))
 		File(value).Modified
-Build(state Text, since Text) Text slow
-	File(tests).Delete
+Build(state Text, since Text, threads = "") Text slow
+	program = threads is "" then tests else greeting + extension
+	File(program).Delete
 	Process.ChangeVariable(freshVar, since)
-	result = Process.RunTool(tool, "test . native", toolSeconds)
+	Process.ChangeVariable(threadsVar, threads)
+	command = threads is "" then "test . native" else "build " + greeting + strictExtension
+	result = Process.RunTool(tool, command, toolSeconds)
 	Process.ChangeVariable(freshVar, "")
+	Process.ChangeVariable(threadsVar, "")
 	if result.exitCode is not 0
-		return state + " state: the native tests fail: " + result.Output + result.error
-	ignore(PartCache.IsCopied(tests, state))
+		return state + " state: the build or its native tests fail: " + result.Output + result.error
+	ignore(PartCache.IsCopied(program, state))
 	""
-Differ(state Text) Text slow
-	isSame = File(state).ReadBytes is File(fresh).ReadBytes
-	isSame then "" else "OtherProgram: the same sources give another program in the state " + state + " "
+Differ(state Text, other = fresh) Text slow
+	isSame = File(state).ReadBytes is File(other).ReadBytes
+	isSame then "" else "OtherProgram: the same sources differ in the state " + state + " from " + other + " "

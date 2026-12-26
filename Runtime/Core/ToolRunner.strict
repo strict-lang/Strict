@@ -5,7 +5,7 @@ constant CommandBytes = 2e9
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant jobBytes = 1e9
-constant leastParts = 96
+constant Parts = 96
 constant PartBytes = 2.5e8
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant crashed = ProcessResult(1, "ok\nError: LinkFailed\ntool.cpp: error: no\nv\nw\nx\ny", "")
@@ -104,9 +104,6 @@ Wave(available Number, count Number, bytes = jobBytes, cores Number = ServerFami
 	ToolRunner.Wave(4.5e9, 12, PartBytes, 12) is 12 and ToolRunner.Wave(4.5e9, 12, jobBytes, 12) is 4
 	limit = count.Minimum(cores.Maximum(1))
 	available <= 0 then limit else (available / bytes).Floor.Clamp(1, limit)
-Parts(cores Number = ServerFamily.Threads) Number
-	ToolRunner.Parts(12) is 96 and ToolRunner.Parts(128) is 128
-	cores.Maximum(leastParts)
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)
