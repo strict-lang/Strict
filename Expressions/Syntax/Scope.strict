@@ -69,6 +69,16 @@ Indexed Scope
 	for names
 		named(value) = index
 	Scope(names, types, named, names.Length, owner)
+Unfilled Number
+	Scope(("a", "b"), ("Generics", "List(Generic)")).Unfilled is 2
+	Scope(("a", "b"), ("List(Tree(Generic))", "Dictionary(Text, Generic)")).Unfilled is 2
+	Scope(("a", "b"), (TypeName.Generic, "Box(Text)")).Unfilled is 0
+	mutable count = 0
+	for types
+		words = value.Replace(")", "(").Replace(", ", "(").Split("(")
+		if value is not TypeName.Generic and (TypeName.Generic is in words or value is "Generics")
+			count = count + 1
+	count
 Owned(typeName Text) Scope
 	Scope("a", "A").Owned("T").Indexed.With("b", "B").owner is "T"
 	Scope(names, types, positions, indexed, typeName)

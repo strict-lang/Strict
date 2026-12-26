@@ -270,7 +270,7 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
 	isBare = isGeneric and name.IndexOf(".") < 0
 	if IsListed(types) or "" is in types or isBare
-		return isBare and IsListed(types) is false then Composition(inference.types).Surplus(name, given, types) else ""
+		return isBare then Composition(inference.types).Surplus(name, given, types) else ""
 	if given < fewest
 		return "ArgumentMissing: " + name + got + given + ofText + fewest
 	given <= types.Length then "" else "TooManyArguments: " + name + got + given + ofText + types.Length
