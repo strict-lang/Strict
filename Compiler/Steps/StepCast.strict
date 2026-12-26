@@ -1,0 +1,67 @@
+has step LlvmStep
+constant same = ("bitcast", "index_cast", "ptrtoint", "inttoptr")
+constant whole = ("trunci", "extui", "zext", "extsi", "extf", "truncf")
+constant counted = ("sitofp", "uitofp", "fptosi", "fptoui")
+constant widening = ("uitofp", "extui", "zext")
+constant half = "f16"
+constant narrow = "f32"
+constant into = " to "
+Read(line Text) StepCast
+	StepCast.Read("arith.extf %b : f32 to f64").step.operation is "arith.extf"
+	StepCast(LlvmStep.Parse(LlvmStep.NoNames, "    %t = " + line))
+Steps Texts
+	StepCast.Read("arith.bitcast %a : f32 to i32").Steps is ("mov %t %a")
+	StepCast.Read("arith.extsi %a : i1 to i64").Steps is ("subi %t $0 %a")
+	StepCast.Read("arith.extf %a : f16 to f32").Steps is ("half %t.0 %a", "truncf %t %t.0")
+	StepCast.Read("arith.uitofp %a : i32 to f64").Steps is ("wide32 %t.0 %a", "uitofp %t %t.0")
+	StepCast.Read("math.sin %a : f64").Steps is Error("UnknownInstruction: math.sin %a : f64")
+	if Name is "extsi" and From.mlir is "i1"
+		return List(Text) + ("subi " + step.result + " $0 " + Given)
+	last = Kinds.Length - 1
+	for Kinds
+		result = step.result + (index is last then " " else "." + index + " ")
+		value + " " + result + (index is 0 then Given else step.result + "." + (index - 1))
+Kinds Texts
+	StepCast.Read("llvm.ptrtoint %a : !llvm.ptr to i64").Kinds is ("mov")
+	StepCast.Read("arith.trunci %a : i64 to i8").Kinds is ("low8")
+	StepCast.Read("arith.extsi %a : i8 to i64").Kinds is ("mov")
+	StepCast.Read("arith.fptosi %a : f32 to i32").Kinds is ("extf", "fptosi", "low32")
+	StepCast.Read("arith.sitofp %a : i64 to f32").Kinds is ("single")
+	if Name is not in same and Name is not in whole and Name is not in counted
+		return List(Text) + step.Unknown
+	if Name is "sitofp" and From.mlir is "i64" and To.mlir is narrow
+		return List(Text) + "single"
+	middle = Name is in counted then List(Text) + Name else List(Text)
+	kinds = Name is in same then List(Text) else Before + middle + After
+	kinds.Length is 0 then ("mov") else kinds
+Before Texts
+	StepCast.Read("arith.extf %a : f16 to f64").Before is ("half")
+	StepCast.Read("arith.extui %a : i8 to i64").Before is ("wide8")
+	StepCast.Read("arith.extui %a : i1 to i64").Before.Length is 0
+	if From.mlir is in (half, narrow)
+		return List(Text) + (From.mlir is half then "half" else "extf")
+	From.IsSmall and Name is in widening then List(Text) + ("wide" + From.Width) else List(Text)
+After Texts
+	StepCast.Read("arith.truncf %a : f64 to f32").After is ("truncf")
+	StepCast.Read("arith.trunci %a : i64 to i1").After is ("low1")
+	StepCast.Read("arith.truncf %a : f64 to f16").After is Error
+	if To.mlir is half
+		return List(Text) + step.Unknown
+	if To.mlir is narrow
+		return List(Text) + "truncf"
+	To.IsSmall or To.mlir is "i1" then List(Text) + ("low" + To.Width) else List(Text)
+Name Text
+	StepCast.Read("arith.extf %a : f32 to f64").Name is "extf"
+	StepCast.Read("llvm.trunc %a : i64 to i8").Name is "trunci"
+	name = step.operation.Substring(step.operation.IndexOf(".") + 1)
+	name is "trunc" then "trunci" else name
+Given Text
+	StepCast.Read("arith.extf %a : f32 to f64").Given is "%a"
+	step.Operand(step.rest.Substring(0, step.rest.IndexOf(LlvmStep.OfType)))
+From StepType
+	StepCast.Read("arith.extf %a : f32 to f64").From.mlir is "f32"
+	start = step.rest.IndexOf(LlvmStep.OfType) + LlvmStep.OfType.Length
+	StepType(step.rest.Substring(start, step.rest.IndexOf(into) - start))
+To StepType
+	StepCast.Read("arith.extf %a : f32 to f64").To.mlir is "f64"
+	StepType(step.rest.Substring(step.rest.LastIndexOf(" ") + 1))

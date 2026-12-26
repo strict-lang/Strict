@@ -1,0 +1,21 @@
+has name Text
+has lines Texts
+constant power = ("  func.func @Power(%n: f64) -> f64 {", "    %one = arith.constant 1.0 : f64", "    %c = arith.cmpf ole, %n, %one : f64", "    cf.cond_br %c, ^end(%one : f64), ^more")
+constant again = ("  ^more:", "    %m = arith.subf %n, %one : f64", "    %r = func.call @Power(%m) : (f64) -> f64", "    %p = arith.mulf %r, %n : f64", "    cf.br ^end(%p : f64)", "  ^end(%x: f64):", "    return %x : f64", "  }")
+constant filled = ("  func.func @Fill(%n: f64) -> f64 {", "    %one = arith.constant 1 : i64", "    %zero = arith.constant 0 : i64", "    %e = arith.constant 8 : i64", "    %a = llvm.alloca %e x f64 : (i64) -> !llvm.ptr", "    cf.br ^loop(%zero : i64)")
+constant loop = ("  ^loop(%i: i64):", "    %f = arith.sitofp %i : i64 to f64", "    %v = arith.mulf %f, %n : f64", "    %q = llvm.getelementptr %a[%i] : (!llvm.ptr, i64) -> !llvm.ptr, f64", "    llvm.store %v, %q : f64, !llvm.ptr")
+constant last = ("    %j = arith.addi %i, %one : i64", "    %more = arith.cmpi slt, %j, %e : i64", "    cf.cond_br %more, ^loop(%j : i64), ^end", "  ^end:", "    %w = llvm.getelementptr %a[6] : (!llvm.ptr) -> !llvm.ptr, f64", "    %r = llvm.load %w : !llvm.ptr -> f64", "    return %r : f64", "  }")
+constant whole = ("  func.func @Calculate(%p: f64) -> f64 {", "    %most = arith.constant 2147483647 : i32", "    %three = arith.constant 3 : i32", "    %n = arith.fptosi %p : f64 to i32")
+constant ended = ("    %r = arith.sitofp %t : i32 to f64", "    return %r : f64", "  }")
+Enter(inputs Numbers) Number
+	StepRun("Power", power + again).Enter(5) is 120
+	StepRun("Fill", filled + loop + last).Enter(2.5) is 15
+	StepRun("Unknown", ("  func.func @Unknown() {", "    vector.print %a : f64", "  }")).Enter(5) is Error
+	problem = StepCode.Store(name, StepMethod(lines).Written)
+	problem is "" then StepCode.Enter(name, inputs) else Error(problem)
+Calculate(text Text, input Number) Number
+	StepRun.Calculate("arith.addi %n, %most : i32", 2) is -2147483647
+	StepRun.Calculate("arith.divui %n, %three : i32", -1) is 1431655765
+	StepRun.Calculate("arith.shrsi %n, %three : i32", -80) is -10
+	StepRun.Calculate("arith.maxui %n, %three : i32", -1) is -1
+	StepRun("Calculate", whole + ("    %t = " + text) + ended).Enter(input)

@@ -1,0 +1,64 @@
+has lines Texts
+constant head = ("  func.func @Go(%p0: f64) -> f64 {", "    %one = arith.constant 1.0 : f64", "    %c = arith.cmpf oeq, %p0, %one : f64")
+constant middle = ("    cf.cond_br %c, ^done(%one : f64), ^more", "  ^more:", "    %r = func.call @Go(%p0) : (f64) -> f64")
+constant tail = ("    // note", "    cf.br ^done(%r : f64)", "  ^done(%x: f64):", "    return %x : f64", "  }")
+constant Sample = StepMethod(head + middle + tail)
+constant blockStart = "  ^"
+constant note = "    //"
+constant flowing = ("return", "llvm.return")
+constant intrinsic = "llvm.intr."
+constant memory = "llvm."
+constant calculated = ("add", "sub", "mul", "udiv", "urem", "and", "or", "shl", "lshr", "icmp", "select", "ptrtoint", "inttoptr", "zext", "trunc", "bitcast")
+Written Text
+	Sample.Written.Split("\n").Slice(0, 3) is ("if_oeq 0 #1.0 >1 >3", "mov 1 #1.0", "jump >5")
+	Sample.Written.Split("\n").Slice(3, 3) is ("call_d_d 2 @Go 0", "mov 1 2", "return 1")
+	StepCells(StepFusion(StepUses(StepUses.Split(Steps))).Steps, Inputs).Written
+Inputs Texts
+	Sample.Inputs is ("%p0")
+	header = lines.First
+	open = header.IndexOf("(")
+	List(header.Substring(open + 1, CommaList(header).Closing(open) - open - 1))
+List(text Text) Texts
+	Sample.List("%a: f64, %f: (f64) -> f64") is ("%a", "%f")
+	Sample.List("").Length is 0
+	for CommaList(text).Items
+		value.Substring(0, value.IndexOf(":"))
+Blocks Dictionary(Text, Texts)
+	Sample.Blocks is Dictionary(("done", ("%x")))
+	mutable blocks = Dictionary(Text, Texts)
+	for lines
+		if value.StartsWith(blockStart) and value.EndsWith("):")
+			target = value.Substring(2)
+			open = target.IndexOf("(")
+			blocks(LlvmFlow.Block(target)) = List(target.Substring(open + 1, target.Length - open - 3))
+	blocks
+Steps Texts
+	Sample.Steps.Slice(0, 3) is ("oeq %c %p0 #1.0", "if %c >done.2.0 >more", "^done.2.0")
+	Sample.Steps.Slice(3, 4) is ("mov %x #1.0", "jump >done", "^more", "call_d_d %r @Go %p0")
+	Sample.Steps.Slice(7, 4) is ("mov %x %r", "jump >done", "^done", "return %x")
+	names = StepNames(lines).All
+	blocks = Blocks
+	known = LlvmFunction(lines)
+	mutable steps = List(Mutable(Text))
+	for lines.Slice(1, lines.Length - 2)
+		if value.StartsWith(blockStart)
+			steps.Add("^" + LlvmFlow.Block(value.Substring(2, value.Length - 3)))
+		else if value is not "" and value.StartsWith(note) is false and known.IsNaming(value) is false
+			for Translate(StepFlow(LlvmStep.Parse(names, value), blocks, index))
+				steps.Add(value)
+	steps
+Read(text Text) Texts
+	Read("return") is ("return $0")
+	Translate(StepFlow(LlvmStep.Parse(Dictionary(("%one", "$1")), "    " + text), Dictionary(Text, Texts), 0))
+Translate(flow StepFlow) Texts
+	Read("llvm.store %one, %p : i64, !llvm.ptr") is ("store %p $0 $1")
+	Read("%t = llvm.zext %p : i8 to i64") is ("wide8 %t %p")
+	Read("func.call @f() : () -> ()") is ("call_v_ %none @f")
+	name = flow.step.operation
+	if name.StartsWith("func.call") or name is "llvm.call"
+		return StepCall(flow.step).Steps
+	if name.StartsWith("cf.") or name is in flowing
+		return flow.Steps
+	if name.StartsWith(memory) is false or name.StartsWith(intrinsic) or name.Substring(memory.Length) is in calculated
+		return StepMath(flow.step).Steps
+	StepMemory(flow.step).Steps

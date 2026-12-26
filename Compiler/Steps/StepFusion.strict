@@ -1,0 +1,75 @@
+has uses StepUses
+constant tests = ("oeq", "une", "olt", "ole", "ogt", "oge", "one", "uno", "ord", "eq", "ne", "slt", "sle", "sgt", "sge", "ult", "ule", "ugt", "uge")
+constant area = "cell"
+constant start = "$0"
+constant copying = "mov"
+constant Sample = StepFusion(StepUses.Sample)
+constant field = StepFusion(StepUses(StepUses.Split(("addi %q %p $24", "load %v %q $0", "store %q $0 %v", "cell %n 1", "call_v_i %none @f %n"))))
+Defined Dictionary(Text, Texts)
+	Sample.Defined("%c") is ("oeq", "%c", "%a", "#1.0") and Sample.Defined("%s") is (area, "%s", "1")
+	"%v" is not in Sample.Defined and "%q" is in field.Defined
+	mutable defined = Dictionary(Text, Texts)
+	for uses.steps
+		if value.First is in tests or value.First is area or value.First is "addi" and value.Last.StartsWith("$")
+			defined(value(1)) = value
+	defined
+IsRead(step Texts) Boolean
+	Sample.IsRead(("load8", "%v", "%s", "$0")) and Sample.IsRead(("mov", "%v", "%s")) is false
+	step.First.StartsWith("load")
+IsStored(step Texts) Boolean
+	Sample.IsStored(("store", "%s", "$0", "%v")) and Sample.IsStored(("mov", "%v", "%s")) is false
+	step.First.StartsWith("store")
+Share(defined Dictionary(Text, Texts)) Dictionary(Text, Boolean)
+	Sample.Share(Sample.Defined).Length is 0
+	field.Share(field.Defined) is Dictionary(("%n", true))
+	mutable shared = Dictionary(Text, Boolean)
+	for uses.steps
+		place = IsRead(value) then 2 else 1
+		isDirect = value.First is area or (IsRead(value) or IsStored(value)) and value(place + 1) is start
+		for value
+			if value is in defined and defined(value).First is area and (isDirect is false or index is not place)
+				shared(value) = true
+	shared
+Steps List(Texts)
+	Sample.Steps is StepUses.Split(("mov %s %a", "if_oeq %a #1.0 >b >b", "^b", "mov %v %s", "return %v"))
+	field.Steps.Slice(0, 2) is StepUses.Split(("load %v %p $24", "store %p $24 %v"))
+	defined = Defined
+	shared = Share(defined)
+	mutable fused = List(Mutable(Texts))
+	for uses.steps
+		step = Fuse(value, defined, shared)
+		isNext = value.First is "jump" and index + 1 < uses.steps.Length and uses.steps(index + 1) is Label(value(1))
+		isSame = step.First is copying and step(1) is step(2)
+		if isNext is false and isSame is false and IsPlain(value, shared) is false
+			fused.Add(step)
+	StepUses(fused).Needed
+IsPlain(step Texts, shared Dictionary(Text, Boolean)) Boolean
+	Sample.IsPlain((area, "%s", "1"), Dictionary(("%n", true)))
+	Sample.IsPlain((area, "%n", "1"), Dictionary(("%n", true))) is false
+	Sample.IsPlain((area, "%s", "2"), Dictionary(("%n", true))) is false
+	step.First is area and step.Last is "1" and step(1) is not in shared
+Label(jump Text) Texts
+	Sample.Label(">b") is (List(Text) + "^b")
+	List(Text) + ("^" + jump.Substring(1))
+Fuse(step Texts, defined Dictionary(Text, Texts), shared Dictionary(Text, Boolean)) Texts
+	Sample.Fuse(("mov", "%a", "%b"), Sample.Defined, Sample.Share(Sample.Defined)) is ("mov", "%a", "%b")
+	Sample.Fuse(("load", "%a", "%s", "$0"), Sample.Defined, Sample.Share(Sample.Defined)) is ("mov", "%a", "%s")
+	Sample.Fuse(("load", "%a", "%z", "$0"), Sample.Defined, Sample.Share(Sample.Defined)).First is "load"
+	if step.First is "if"
+		return step(1) is in defined and defined(step(1)).First is in tests then Branch(step, defined(step(1))) else step
+	place = IsRead(step) then 2 else 1
+	isPlace = (IsRead(step) or IsStored(step)) and step(place) is in defined
+	if isPlace is false or step(place + 1) is not start
+		return step
+	step(place) is in shared then step else Direct(step, defined(step(place)))
+Branch(step Texts, test Texts) Texts
+	Sample.Branch(("if", "%c", ">b", ">d"), ("olt", "%c", "%x", "%y")) is ("if_olt", "%x", "%y", ">b", ">d")
+	List(Text) + ("if_" + test.First) + test.Slice(2, 2) + step.Slice(2, 2)
+Direct(step Texts, place Texts) Texts
+	Sample.Direct(("store8", "%q", "$0", "%v"), ("addi", "%q", "%p", "$8")) is ("store8", "%p", "$8", "%v")
+	Sample.Direct(("load", "%v", "%q", "$0"), ("addi", "%q", "%p", "$8")) is ("load", "%v", "%p", "$8")
+	Sample.Direct(("store", "%s", "$0", "%v"), (area, "%s", "1")) is (copying, "%s", "%v")
+	Sample.Direct(("store", "%s", "$0", "%v"), (area, "%s", "2")).First is "store"
+	if place.First is not area
+		return IsRead(step) then step.Slice(0, 2) + place.Slice(2, 2) else step.Slice(0, 1) + place.Slice(2, 2) + step.Last
+	place.Last is "1" then (copying, step(1), IsRead(step) then step(2) else step.Last) else step

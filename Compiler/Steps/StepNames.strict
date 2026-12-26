@@ -1,0 +1,40 @@
+has lines Texts
+constant Sample = StepNames(("    %one = arith.constant 1 : i64", "    %c = llvm.mlir.addressof @cG : !llvm.ptr"))
+constant castAgain = "    %d = builtin.unrealized_conversion_cast %c : (f64) -> f64 to !llvm.ptr"
+constant None = "$0"
+constant wrapped = "llvm.mlir.constant"
+constant unknown = "UnknownConstant: "
+All Dictionary(Text, Text)
+	Sample.All is Dictionary(("%one", "$1"), ("%c", "@cG"))
+	StepNames(Sample.lines + castAgain).All("%d") is "@cG"
+	StepNames(List(Text) + "    return").All.Length is 0
+	known = LlvmFunction(lines)
+	mutable names = Dictionary(Text, Text)
+	for lines
+		if known.IsNaming(value)
+			step = LlvmStep.Parse(LlvmStep.NoNames, value)
+			operand = Name(step)
+			names(step.result) = operand is in names then names(operand) else operand
+	names
+Name(step LlvmStep) Text
+	StepNames.Read("%z = llvm.mlir.zero : !llvm.ptr") is None and StepNames.Read("%z = llvm.mlir.undef : i64") is None
+	StepNames.Read("%z = llvm.mlir.constant(3 : i32) : i32") is "$3"
+	StepNames.Read("%z = func.constant @f : (f64) -> f64") is "@f"
+	if step.operation is "arith.constant"
+		return Constant(step.rest)
+	if step.operation is wrapped
+		return Constant(step.rest.Substring(1, step.rest.IndexOf(")") - 1))
+	step.rest.StartsWith(":") then None else step.rest.Substring(0, step.rest.IndexOf(LlvmStep.OfType))
+Read(line Text) Text
+	StepNames.Read("%z = arith.constant 2.5 : f64") is "#2.5"
+	Sample.Name(LlvmStep.Parse(LlvmStep.NoNames, "    " + line))
+Constant(text Text) Text
+	Sample.Constant("0x7FF8000000000000 : f64") is "#0x7FF8000000000000" and Sample.Constant("0.5 : f32") is "~0.5"
+	Sample.Constant("-3 : i64") is "$-3" and Sample.Constant("true") is "$1" and Sample.Constant("false") is None
+	Sample.Constant("dense<1.0> : vector<2xf64>") is Error("UnknownConstant: dense<1.0> : vector<2xf64>")
+	at = text.LastIndexOf(LlvmStep.OfType)
+	if at < 0
+		return text is "true" then "$1" else text is "false" then None else Error(unknown + text)
+	type = text.Substring(at + LlvmStep.OfType.Length)
+	mark = type is "f64" then "#" else type is "f32" then "~" else type.StartsWith("i") then "$" else ""
+	mark is "" then Error(unknown + text) else mark + text.Substring(0, at)

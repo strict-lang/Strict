@@ -1,0 +1,48 @@
+has steps List(Texts)
+constant lines = ("cell %s 1", "store %s $0 %a", "oeq %c %a #1.0", "if %c >b >b", "^b", "load %v %s $0", "return %v")
+constant Sample = StepUses(StepUses.Split(lines))
+constant silent = ("return", "release", "if", "jump", "fence")
+constant acting = ("call_", "claim", "count", "acquire")
+Split(texts Texts) List(Texts)
+	StepUses.Split(("return %a", "jump >b")) is (("return", "%a"), ("jump", ">b"))
+	for texts
+		value.Split(" ")
+IsWriting(step Texts) Boolean
+	Sample.IsWriting(Sample.steps(0)) and Sample.IsWriting(Sample.steps(2)) and Sample.IsWriting(Sample.steps(5))
+	Sample.IsWriting(Sample.steps(1)) is false and Sample.IsWriting(Sample.steps(3)) is false
+	Sample.IsWriting(Sample.steps(4)) is false
+	name = step.First
+	if name.StartsWith("^") or name.StartsWith("if_")
+		return false
+	name.StartsWith("store") is false and name is not in silent
+IsActing(step Texts) Boolean
+	Sample.IsActing(("call_d_", "%a", "@f")) and Sample.IsActing(Sample.steps(1))
+	Sample.IsActing(Sample.steps(5)) is false
+	if IsWriting(step) is false
+		return true
+	for acting
+		if step.First.StartsWith(value)
+			return true
+	false
+Counted Dictionary(Text, Number)
+	Sample.Counted("%s") is 2 and Sample.Counted("%a") is 2 and Sample.Counted("%v") is 1
+	mutable counts = Dictionary(Text, Number)
+	for steps
+		start = IsWriting(value) then 2 else 1
+		for value
+			if index >= start
+				counts(value) = (value is in counts then counts(value) else 0) + 1
+	counts
+Needed List(Texts)
+	Sample.Needed.Length is lines.Length
+	StepUses(StepUses.Split(("mov %a $1", "addi %b %a $1", "call_d_ %d @f", "return $0"))).Needed.Length is 2
+	mutable counts = Counted
+	mutable kept = List(Mutable(Texts))
+	for steps.Length
+		step = steps(steps.Length - 1 - value)
+		if IsActing(step) or step(1) is in counts and counts(step(1)) > 0
+			kept.Add(step)
+		else
+			for step.Slice(2, step.Length - 2)
+				counts(value) = counts(value) - 1
+	kept.Reverse

@@ -1,0 +1,82 @@
+has step LlvmStep
+has blocks Dictionary(Text, Texts)
+has place Number
+constant samples = Dictionary(("a", ("%x", "%y")), ("b", List(Text)))
+constant next = "next."
+Read(text Text) StepFlow
+	StepFlow.Read("cf.br ^b").step.operation is "cf.br"
+	StepFlow(LlvmStep.Parse(Dictionary(("%one", "$1")), "    " + text), samples, 7)
+Steps Texts
+	StepFlow.Read("return").Steps is ("return $0") and StepFlow.Read("return %v : f64").Steps is ("return %v")
+	StepFlow.Read("cf.br ^b").Steps is ("jump >b")
+	StepFlow.Read("cf.cond_br %c, ^b, ^d").Steps is ("if %c >b >d")
+	StepFlow.Read("cf.cond_br %c, ^b, ^a(%one, %v : i64, f64)").Steps.First is "if %c >b >a.7.1"
+	StepFlow.Read("cf.assert %c").Steps is Error
+	if step.operation is "cf.br"
+		return Move(step.rest) + Jump(step.rest)
+	if step.operation is "cf.cond_br"
+		return Forked
+	if step.operation is "cf.switch"
+		return Switched
+	if step.operation is not in ("return", "llvm.return")
+		return List(Text) + step.Unknown
+	step.rest is "" then ("return $0") else Returned
+Returned Texts
+	StepFlow.Read("return %v : f64").Returned is ("return %v")
+	StepFlow.Read("return %a, %b : f64, i1").Returned is Error
+	List(Text) + (step.Values.Length is 1 then "return " + step.Values.First else step.Unknown)
+Jump(target Text) Text
+	StepFlow.Read("return").Jump("^a(%v, %w : f64, f64)") is "jump >a"
+	"jump >" + LlvmFlow.Block(target)
+Move(target Text) Texts
+	StepFlow.Read("return").Move("^a(%one, %v : i64, f64)") is ("mov %x $1", "mov %y %v")
+	StepFlow.Read("return").Move("^a(%y, %x : f64, f64)") is ("mov %x.n %y", "mov %y.n %x", "mov %x %x.n", "mov %y %y.n")
+	StepFlow.Read("return").Move("^b").Length is 0
+	open = target.IndexOf("(")
+	if open < 0
+		return List(Text)
+	inputs = step.Operands(target.Substring(open + 1, target.IndexOf(LlvmStep.OfType) - open - 1))
+	names = blocks(LlvmFlow.Block(target))
+	if IsCrossing(inputs, names)
+		return Copy(names, ".n", inputs, "") + Copy(names, "", names, ".n")
+	Copy(names, "", inputs, "")
+IsCrossing(inputs Texts, names Texts) Boolean
+	StepFlow.Read("return").IsCrossing(("%y", "%x"), ("%x", "%y"))
+	StepFlow.Read("return").IsCrossing(("%x", "%v"), ("%x", "%y")) is false
+	StepFlow.Read("return").IsCrossing(("%y", "%v"), ("%x", "%y")) is false
+	for inputs
+		known = names.Index(value)
+		if known >= 0 and known < index
+			return true
+	false
+Copy(names Texts, ending Text, inputs Texts, inputEnding Text) Texts
+	StepFlow.Read("return").Copy(("%x", "%y"), "", ("%x", "%v"), "") is ("mov %x %x", "mov %y %v")
+	for names
+		"mov " + value + ending + " " + inputs(index) + inputEnding
+Way(target Text, side Number) Text
+	StepFlow.Read("return").Way("^a(%v, %w : f64, f64)", 1) is ">a.7.1" and StepFlow.Read("return").Way("^b", 1) is ">b"
+	">" + LlvmFlow.Block(target) + (target.IndexOf("(") < 0 then "" else "." + place + "." + side)
+Arrive(targets Texts) Texts
+	StepFlow.Read("return").Arrive(("^b", "^a(%one, %v : i64, f64)")) is ("^a.7.1", "mov %x $1", "mov %y %v", "jump >a")
+	mutable steps = List(Mutable(Text))
+	for targets
+		if value.IndexOf("(") > 0
+			steps = steps + ("^" + Way(value, index).Substring(1)) + Move(value) + Jump(value)
+	steps
+Forked Texts
+	StepFlow.Read("cf.cond_br %c, ^a(%one, %v : i64, f64), ^b").Forked.Slice(0, 2) is ("if %c >a.7.0 >b", "^a.7.0")
+	parts = CommaList(step.rest).Items
+	start = "if " + step.Operand(parts.First) + " "
+	List(Text) + (start + Way(parts(1), 0) + " " + Way(parts(2), 1)) + Arrive(parts.Slice(1, 2))
+Switched Texts
+	StepFlow.Read("cf.switch %k : i64, [default: ^b, 5: ^d]").Switched.First is "if_eq %k $5 >d >next.7.1"
+	StepFlow.Read("cf.switch %k : i64, [default: ^b, 5: ^d]").Switched.Slice(1, 2) is ("^next.7.1", "jump >b")
+	start = "if_eq " + step.Operand(step.rest.Substring(0, step.rest.IndexOf(LlvmStep.OfType))) + " $"
+	targets = LlvmFlow(step).Targets
+	mutable steps = List(Mutable(Text))
+	for LlvmFlow(step).Cases
+		if index > 0
+			other = next + place + "." + index
+			steps.Add(start + value.Substring(0, value.IndexOf(":")) + " " + Way(targets(index), index) + " >" + other)
+			steps.Add("^" + other)
+	steps + ("jump " + Way(targets.First, 0)) + Arrive(targets)

@@ -1,0 +1,90 @@
+has step LlvmStep
+constant loading = " : !llvm.ptr -> "
+constant storing = ", !llvm.ptr"
+constant changing = " : !llvm.ptr, "
+constant addressed = ") -> !llvm.ptr, "
+constant load = "load"
+constant store = "store"
+constant area = "alloca"
+constant claim = "cmpxchg"
+constant atomic = " atomic "
+Read(line Text) StepMemory
+	StepMemory.Read("load %p : !llvm.ptr -> f64").step.operation is "llvm.load"
+	StepMemory(LlvmStep.Parse(Dictionary(("%one", "$1"), ("%two", "$2")), "    %t = llvm." + line))
+Steps Texts
+	StepMemory.Read("getelementptr %p[2] : (!llvm.ptr) -> !llvm.ptr, f64").Steps is ("addi %t %p $16")
+	StepMemory.Read("fence acquire").Steps is ("fence")
+	StepMemory.Read("unreachable").Steps is Error
+	name = step.operation.Substring(step.operation.IndexOf(".") + 1)
+	if name is in (load, store)
+		return List(Text) + (name is load then Loaded else Stored)
+	if name is in ("getelementptr", area)
+		return List(Text) + (name is area then Allocated else Addressed)
+	if name is in (claim, "extractvalue")
+		return List(Text) + (name is claim then Claimed else Extracted)
+	List(Text) + (name is "fence" then name else name is "atomicrmw" then Counted else step.Unknown)
+Loaded Text
+	StepMemory.Read("load %p : !llvm.ptr -> f64").Loaded is "load %t %p $0"
+	StepMemory.Read("load %p {alias_scopes = [#x]} : !llvm.ptr -> i1").Loaded is "load1 %t %p $0"
+	StepMemory.Read("load %p atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64").Loaded is "acquire %t %p"
+	at = step.rest.LastIndexOf(loading)
+	access = LlvmAccess(step.rest.Substring(0, at), LlvmType(step.rest.Substring(at + loading.Length)))
+	place = step.Operand(access.Pointers)
+	if step.rest.IndexOf(atomic) > 0
+		return StepType(access.type.mlir).Bytes is 8 then "acquire " + step.result + " " + place else step.Unknown
+	load + StepType(access.type.mlir).Width + " " + step.result + " " + place + " $0"
+Stored Text
+	StepMemory.Read("store %one, %p : i64, !llvm.ptr").Stored is "store %p $0 $1"
+	StepMemory.Read("store %a, %p : i1, !llvm.ptr").Stored is "store8 %p $0 %a"
+	StepMemory.Read("store %a, %p atomic release {alignment = 8 : i64} : i64, !llvm.ptr").Stored is "release %p %a"
+	at = step.rest.LastIndexOf(LlvmStep.OfType)
+	type = StepType(step.rest.Substring(at + 3, step.rest.Length - at - 3 - storing.Length))
+	operands = step.Operands(LlvmAccess(step.rest.Substring(0, at), LlvmType(type.mlir)).Pointers)
+	if step.rest.IndexOf(atomic) > 0
+		return type.Bytes is 8 then "release " + operands.Last + " " + operands.First else step.Unknown
+	store + (type.Width is "1" then "8" else type.Width) + " " + operands.Last + " $0 " + operands.First
+Addressed Text
+	StepMemory.Read("getelementptr %p[%i] : (!llvm.ptr, i64) -> !llvm.ptr, f32").Addressed is "offset %t %p %i $4"
+	StepMemory.Read("getelementptr %p[%two] : (!llvm.ptr, i64) -> !llvm.ptr, f32").Addressed is "offset %t %p $2 $4"
+	StepMemory.Read("getelementptr %p[0, 3] : (!llvm.ptr) -> !llvm.ptr, !llvm.array<4 x i8>").Addressed is "addi %t %p $3"
+	open = step.rest.IndexOf("[")
+	type = step.rest.Substring(step.rest.LastIndexOf(addressed) + addressed.Length)
+	place = step.rest.Substring(open + 1, step.rest.IndexOf("]") - open - 1)
+	isInside = place.StartsWith("0, ")
+	size = StepType(isInside then LlvmType(type).Element.mlir else type).Bytes
+	moved = isInside then place.Substring(3) else place
+	start = " " + step.result + " " + step.Operand(step.rest.Substring(0, open)) + " "
+	isFixed = moved.StartsWith("%") is false
+	isFixed then "addi" + start + "$" + (moved to Number) * size else "offset" + start + step.Operand(moved) + " $" + size
+Allocated Text
+	StepMemory.Read("alloca %one x f64 : (i64) -> !llvm.ptr").Allocated is "cell %t 1"
+	StepMemory.Read("alloca %two x !llvm.array<9 x i64> : (i64) -> !llvm.ptr").Allocated is "cell %t 18"
+	StepMemory.Read("alloca %n x i1 {alignment = 64 : i64} : (i64) -> !llvm.ptr").Allocated is Error
+	at = step.rest.IndexOf(" x ")
+	type = step.rest.Substring(at + 3, step.rest.LastIndexOf(LlvmStep.OfType) - at - 3)
+	count = step.Operand(step.rest.Substring(0, at))
+	if count.StartsWith("$") is false or type.IndexOf(" {") >= 0
+		return step.Unknown
+	"cell " + step.result + " " + ((count.Substring(1) to Number) * StepType(type).Bytes / StepType.CellBytes).Ceiling
+Claimed Text
+	StepMemory.Read("cmpxchg %p, %a, %one acq_rel acquire : !llvm.ptr, i64").Claimed is "claim %t %p %a $1"
+	StepMemory.Read("cmpxchg %p, %a, %b acq_rel acquire : !llvm.ptr, i8").Claimed is Error
+	at = step.rest.LastIndexOf(changing)
+	if StepType(step.rest.Substring(at + changing.Length)).Bytes is not StepType.CellBytes
+		return step.Unknown
+	operands = CommaList(step.rest.Substring(0, at)).Items
+	last = operands.Last.Substring(0, operands.Last.IndexOf(" "))
+	"claim " + step.result + " " + Text.Combine(step.Operands(operands.First + ", " + operands(1) + ", " + last), " ")
+Extracted Text
+	StepMemory.Read("extractvalue %c[1] : !llvm.struct<(i64, i1)>").Extracted is "mov %t %c"
+	StepMemory.Read("extractvalue %c[0] : !llvm.struct<(i64, i1)>").Extracted is Error
+	open = step.rest.IndexOf("[1] : !llvm.struct<(i64, i1)>")
+	open < 0 then step.Unknown else "mov " + step.result + " " + step.rest.Substring(0, open)
+Counted Text
+	StepMemory.Read("atomicrmw add %p, %one acq_rel : !llvm.ptr, i64").Counted is "count %t %p $1"
+	StepMemory.Read("atomicrmw _or %p, %a release : !llvm.ptr, i16").Counted is Error
+	at = step.rest.LastIndexOf(changing)
+	if step.rest.StartsWith("add %") is false or step.rest.EndsWith(", i64") is false
+		return step.Unknown
+	listed = step.rest.Substring(4, at - 4)
+	"count " + step.result + " " + Text.Combine(step.Operands(listed.Substring(0, listed.LastIndexOf(" "))), " ")

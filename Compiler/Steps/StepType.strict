@@ -1,0 +1,33 @@
+has mlir Text
+constant narrow = ("i1", "i8", "i16", "f16", "i32", "f32")
+constant widths = ("1", "8", "16", "16", "32", "32")
+constant sizes = (1, 1, 2, 2, 4, 4)
+constant whole = ("i64", "f64", "index", "!llvm.ptr")
+constant unknown = "UnknownType: "
+constant CellBytes = 8
+Width Text
+	StepType("f64").Width is "" and StepType("i1").Width is "1" and StepType("f32").Width is "32"
+	StepType("vector<2xf64>").Width is Error("UnknownType: vector<2xf64>")
+	known = narrow.Index(mlir)
+	known >= 0 then widths(known) else mlir is in whole then "" else Unknown
+Bytes Number
+	StepType("f64").Bytes is 8 and StepType("f16").Bytes is 2 and StepType("i1").Bytes is 1
+	StepType("!llvm.array<9 x i64>").Bytes is 72
+	known = narrow.Index(mlir)
+	if known >= 0
+		return sizes(known)
+	if mlir is in whole
+		return CellBytes
+	if mlir.StartsWith(LlvmType.ArrayType) is false
+		return Error(unknown + mlir)
+	Items * StepType(LlvmType(mlir).Element.mlir).Bytes
+Items Number
+	StepType("!llvm.array<3 x f32>").Items is 3
+	mlir.Substring(LlvmType.ArrayType.Length, LlvmType(mlir).Split - LlvmType.ArrayType.Length) to Number
+Unknown Text
+	StepType("i128").Unknown is Error("UnknownType: i128")
+	Error(unknown + mlir)
+IsSmall Boolean
+	StepType("i8").IsSmall and StepType("i1").IsSmall is false
+	StepType("i64").IsSmall is false and StepType("f32").IsSmall is false
+	mlir is in ("i8", "i16", "i32")

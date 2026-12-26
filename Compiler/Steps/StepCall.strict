@@ -1,0 +1,39 @@
+has step LlvmStep
+constant typed = ") : ("
+constant forms = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "i"), ("i1", "i"))
+constant results = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "w"), ("i1", "b"), ("void", "v"))
+constant plainAddress = "@strict_ptr"
+Read(line Text) StepCall
+	StepCall.Read("func.call @f() : () -> f64").step.rest is "@f() : () -> f64"
+	StepCall(LlvmStep.Parse(Dictionary(("%one", "$1")), "    %t = " + line))
+Steps Texts
+	StepCall.Read("func.call @f(%one, %a) : (i64, f64) -> f64").Steps is ("call_d_id %t @f $1 %a")
+	StepCall.Read("func.call_indirect %h(%a) : (f64) -> i1").Steps is ("call_b_d %t %h %a")
+	StepCall.Read("llvm.call %h(%a) : !llvm.ptr, (f64) -> i32").Steps is ("call_w_d %t %h %a")
+	StepCall.Read("func.call @strict_ptr(%a) : (f64) -> !llvm.ptr").Steps is ("ptr %t %a")
+	StepCall.Read("func.call @f(%a) : (f32) -> f64").Steps is Error
+	rest = step.rest.Replace(") : !llvm.ptr, (", typed)
+	open = rest.IndexOf("(")
+	closed = rest.IndexOf(typed)
+	if closed < 0
+		return List(Text) + step.Unknown
+	name = rest.Substring(0, open)
+	inputs = step.Operands(rest.Substring(open + 1, closed - open - 1))
+	kind = name is plainAddress then "ptr" else "call_" + Form(LlvmSignature(rest.Substring(closed + typed.Length - 1)))
+	callee = name is plainAddress then "" else " " + (name.StartsWith("@") then name else step.Operand(name))
+	List(Text) + Text.Combine(List(Text) + (kind + " " + Kept + callee) + inputs, " ")
+Form(signature LlvmSignature) Text
+	StepCall.Read("func.call @f() : () -> f64").Form(LlvmSignature("(f64, !llvm.ptr) -> ()")) is "v_di"
+	StepCall.Read("func.call @f() : () -> f64").Form(LlvmSignature("() -> (f64, f64)")) is Error
+	if signature.Returned is not in results
+		return step.Unknown
+	mutable form = results(signature.Returned) + "_"
+	for signature.Parameters
+		if value is not in forms
+			return step.Unknown
+		form = form + forms(value)
+	form
+Kept Text
+	StepCall.Read("func.call @f() : () -> f64").Kept is "%t"
+	StepCall(LlvmStep.Parse(LlvmStep.NoNames, "    func.call @f() : () -> ()")).Kept is "%none"
+	step.result is "" then "%none" else step.result

@@ -1,0 +1,99 @@
+has steps List(Texts)
+has inputs Texts
+constant opening = ("if_olt %a #1.0 >b >c", "^b", "addf %x %a %a", "mulf %y %x %a", "return %y")
+constant closing = ("^c", "cell %n 2", "negf %z %a", "call_v_id %none @f %n %z", "return %a")
+constant Sample = StepCells(StepUses.Split(opening + closing), "%a")
+constant spread = -1
+Homes Dictionary(Text, Number)
+	Sample.Homes("%a") is spread and Sample.Homes("%x") is 1 and Sample.Homes("%n") is 2
+	mutable homes = Dictionary(Text, Number)
+	mutable block = 0
+	for inputs
+		homes(value) = spread
+	for steps
+		block = value.First.StartsWith("^") then block + 1 else block
+		for value
+			if value.StartsWith("%")
+				homes(value) = value is in homes and homes(value) is not block then spread else block
+	homes
+Share(homes Dictionary(Text, Number)) Dictionary(Text, Number)
+	Sample.Share(Sample.Homes) is Dictionary(("%a", 0))
+	mutable places = Dictionary(Text, Number)
+	for inputs
+		places(value) = index
+	for homes
+		if value.Value is spread and value.Key is not in places
+			places(value.Key) = places.Length
+	places
+Finish(shared Dictionary(Text, Number)) Dictionary(Text, Number)
+	Sample.Finish(Sample.Share(Sample.Homes))("%x") is 3 and Sample.Finish(Sample.Share(Sample.Homes))("%y") is 4
+	"%a" is not in Sample.Finish(Sample.Share(Sample.Homes))
+	mutable ends = Dictionary(Text, Number)
+	for steps
+		place = index
+		for value
+			if value.StartsWith("%") and value is not in shared
+				ends(value) = place
+	ends
+Release(place Number, ends Dictionary(Text, Number), places Dictionary(Text, Number)) Numbers
+	Sample.Release(3, Dictionary(("%x", 3), ("%y", 4)), Dictionary(("%x", 1), ("%y", 2))) is (1)
+	Sample.Release(2, Dictionary(("%x", 2)), Dictionary(("%x", 7))) is (7)
+	step = steps(place)
+	for step
+		if value is in ends and ends(value) is place and step.Index(value) is index
+			places(value)
+Miss(step Texts, places Dictionary(Text, Number)) Texts
+	Sample.Miss(("addf", "%x", "%y", "%y", "$1"), Dictionary(("%x", 1))) is ("%y")
+	mutable missed = List(Mutable(Text))
+	for step
+		if value.StartsWith("%") and value is not in places and value is not in missed
+			missed.Add(value)
+	missed
+Places(shared Dictionary(Text, Number)) Dictionary(Text, Number)
+	Sample.Places(Sample.Share(Sample.Homes))("%x") is 1 and Sample.Places(Sample.Share(Sample.Homes))("%y") is 2
+	Sample.Places(Sample.Share(Sample.Homes))("%z") is 1 and Sample.Places(Sample.Share(Sample.Homes))("%none") is 3
+	ends = Finish(shared)
+	mutable places = shared
+	mutable free = List(Mutable(Number))
+	mutable top = shared.Length
+	for steps
+		for Miss(value, places)
+			places(value) = free.Length > 0 then free.Last else top
+			top = top.Maximum(places(value) + 1)
+			free = free.Length > 0 then free.Slice(0, free.Length - 1) else free
+		free = free + Release(index, ends, places)
+	places
+Labels Dictionary(Text, Number)
+	Sample.Labels is Dictionary((">b", 1), (">c", 4))
+	mutable labels = Dictionary(Text, Number)
+	for steps
+		if value.First.StartsWith("^")
+			labels(">" + value.First.Substring(1)) = index - labels.Length
+	labels
+Written Text
+	Sample.Written.Split("\n").Slice(0, 4) is ("if_olt 0 #1.0 >1 >4", "addf 1 0 0", "mulf 2 1 0", "return 2")
+	Sample.Written.Split("\n").Slice(4, 4) is ("cell 2 4 2", "negf 1 0", "call_v_id 3 @f 2 1", "return 0")
+	places = Places(Share(Homes))
+	labels = Labels
+	mutable area = Top(places)
+	mutable written = List(Mutable(Text))
+	for steps
+		if value.First is "cell"
+			written.Add("cell " + places(value(1)) + " " + area + " " + value.Last)
+			area = area + (value.Last to Number)
+		else if value.First.StartsWith("^") is false
+			written.Add(Write(value, places, labels))
+	Text.Combine(written, "\n")
+Top(places Dictionary(Text, Number)) Number
+	Sample.Top(Dictionary(("%a", 3), ("%b", 1))) is 4
+	mutable top = 0
+	for places
+		top = value.Value + 1 > top then value.Value + 1 else top
+	top
+Write(step Texts, places Dictionary(Text, Number), labels Dictionary(Text, Number)) Text
+	Sample.Write(("if", "%a", ">b", ">c"), Dictionary(("%a", 0)), Sample.Labels) is "if 0 >1 >4"
+	mutable written = step.First
+	for step.Slice(1, step.Length - 1)
+		place = value.StartsWith("%") then places(value) to Text else value
+		written = written + " " + (value.StartsWith(">") then ">" + labels(value) else place)
+	written

@@ -1,0 +1,101 @@
+has step LlvmStep
+constant plain = ("addf", "subf", "mulf", "divf", "maximumf", "minimumf", "copysign", "addi", "subi", "muli", "divsi", "remsi", "divui", "remui", "andi", "ori", "xori", "shli", "shrui", "shrsi", "maxsi", "minsi", "maxui", "minui", "negf")
+constant single = ("absf", "trunc", "floor", "ceil", "sqrt", "select")
+constant wrapping = ("addi", "subi", "muli", "shli", "divsi")
+constant unsigned = ("shrui", "divui", "remui")
+constant comparing = ("cmpf", "cmpi")
+constant narrow = "f32"
+constant low = "low"
+constant widened = "extf"
+constant renamed = Dictionary(
+	("llvm.add", "addi"),
+	("llvm.sub", "subi"),
+	("llvm.mul", "muli"),
+	("llvm.udiv", "divui"),
+	("llvm.urem", "remui"),
+	("llvm.and", "andi"),
+	("llvm.or", "ori"),
+	("llvm.shl", "shli"),
+	("llvm.lshr", "shrui"),
+	("llvm.icmp", "cmpi"),
+	("llvm.trunc", "trunci"),
+	("llvm.intr.fabs", "absf")
+)
+constant opposites = Dictionary(("ult", "oge"), ("ule", "ogt"), ("ugt", "ole"), ("uge", "olt"), ("ueq", "one"))
+constant fast = " fastmath<"
+Read(line Text) StepMath
+	StepMath.Read("arith.negf %b : f64").step.operation is "arith.negf"
+	StepMath(LlvmStep.Parse(LlvmStep.NoNames, "    %t = " + line))
+Steps Texts
+	StepMath.Read("arith.addf %a, %b fastmath<nnan,nsz> : f64").Steps is ("addf %t %a %b")
+	StepMath.Read("llvm.intr.fabs(%a) : (f64) -> f64").Steps is ("absf %t %a")
+	StepMath.Read("arith.cmpi slt, %a, %b : i64").Steps is ("slt %t %a %b")
+	StepMath.Read("arith.extf %a : f32 to f64").Steps is ("extf %t %a")
+	StepMath.Read("arith.addf %a, %b : vector<8xf64>").Steps is Error("UnknownType: vector<8xf64>")
+	if Kind is in comparing
+		return Compared
+	if Kind is not in plain and Kind is not in single
+		return StepCast(step).Steps
+	Type is narrow and Kind is not "select" then Through(widened, "truncf") else Calculated
+Calculated Texts
+	StepMath.Read("arith.addi %a, %b : i32").Calculated is ("addi %t.w %a %b", "low32 %t %t.w")
+	StepMath.Read("arith.shrui %a, %b : i8").Calculated.Last is "low8 %t %t.w"
+	StepMath.Read("arith.andi %a, %b : i1").Calculated is ("andi %t %a %b")
+	width = StepType(Type).Width
+	if StepType(Type).IsSmall and Kind is in unsigned
+		return Through("wide" + width, low + width)
+	if StepType(Type).IsSmall and Kind is in wrapping
+		return List(Text) + Whole(Kind, Operands) + Finish(low + width)
+	List(Text) + (StepType(Type).Bytes > StepType.CellBytes then step.Unknown else Write(Kind, Operands))
+Kind Text
+	StepMath.Read("arith.select %c, %a, %b : f64").Kind is "select"
+	StepMath.Read("llvm.intr.floor(%a) : (f64) -> f64").Kind is "floor"
+	StepMath.Read("llvm.icmp \"ne\" %a, %b : !llvm.ptr").Kind is "cmpi"
+	if step.operation is in renamed
+		return renamed(step.operation)
+	step.operation.Substring(step.operation.LastIndexOf(".") + 1)
+Type Text
+	StepMath.Read("llvm.select %c, %a, %b : i1, !llvm.ptr").Type is "!llvm.ptr"
+	StepMath.Read("llvm.intr.floor(%a) : (f32) -> f32").Type is narrow
+	step.rest.Substring(step.rest.LastIndexOf(" ") + 1)
+Operands Texts
+	StepMath.Read("arith.addf %a, %b fastmath<nnan> : f64").Operands is ("%a", "%b")
+	StepMath.Read("llvm.icmp \"ne\" %a, %b : !llvm.ptr").Operands is ("%a", "%b")
+	StepMath.Read("llvm.intr.copysign(%a, %b) : (f64, f64) -> f64").Operands is ("%a", "%b")
+	isCalled = step.rest.StartsWith("(")
+	start = Kind is in comparing then step.rest.IndexOf(" ") + 1 else isCalled then 1 else 0
+	marked = step.rest.IndexOf(fast)
+	end = marked < 0 then step.rest.IndexOf(isCalled then ") : " else LlvmStep.OfType) else marked
+	step.Operands(step.rest.Substring(start, end - start))
+Write(kind Text, operands Texts) Text
+	StepMath.Read("arith.negf %b : f64").Write("addf", ("%a", "#1.0")) is "addf %t %a #1.0"
+	kind + " " + step.result + " " + Text.Combine(operands, " ")
+Whole(kind Text, operands Texts) Text
+	StepMath.Read("arith.negf %b : f64").Whole("addi", ("%a", "$1")) is "addi %t.w %a $1"
+	kind + " " + step.result + ".w " + Text.Combine(operands, " ")
+Finish(kind Text) Text
+	StepMath.Read("arith.negf %b : f64").Finish("low8") is "low8 %t %t.w"
+	kind + " " + step.result + " " + step.result + ".w"
+Through(before Text, after Text) Texts
+	StepMath.Read("arith.shrui %a, %b : i8").Through("wide8", "low8").First is "wide8 %t.0 %a"
+	StepMath.Read("arith.mulf %a, %b : f32").Through("extf", "truncf").Last is "truncf %t %t.w"
+	StepMath.Read("arith.mulf %a, %b : f32").Through("extf", "truncf")(2) is "mulf %t.w %t.0 %t.1"
+	Change(before) + Whole(Kind, Parts) + Finish(after)
+Change(before Text) Texts
+	StepMath.Read("arith.addf %a, %b : f32").Change("extf") is ("extf %t.0 %a", "extf %t.1 %b")
+	for Operands
+		before + " " + step.result + "." + index + " " + value
+Parts Texts
+	StepMath.Read("arith.addf %a, %b : f32").Parts is ("%t.0", "%t.1")
+	for Operands.Length
+		step.result + "." + index
+Compared Texts
+	StepMath.Read("arith.cmpf ule, %a, %b : f64").Compared is ("ogt %t.w %a %b", "xori %t %t.w $1")
+	StepMath.Read("llvm.icmp \"ne\" %a, %b : !llvm.ptr").Compared is ("ne %t %a %b")
+	StepMath.Read("arith.cmpf oeq, %a, %b : f32").Compared is ("extf %t.0 %a", "extf %t.1 %b", "oeq %t %t.0 %t.1")
+	relation = step.rest.Substring(0, step.rest.IndexOf(" ")).Replace("\"", "").Replace(",", "")
+	if Type is narrow
+		return Change(widened) + Write(relation, Parts)
+	if Kind is "cmpi" or relation is not in opposites
+		return List(Text) + Write(relation, Operands)
+	List(Text) + Whole(opposites(relation), Operands) + (Finish("xori") + " $1")
