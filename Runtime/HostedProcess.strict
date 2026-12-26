@@ -60,6 +60,7 @@ constant runToolBatch = "RunToolBatch"
 constant start = "Start"
 constant loggerText = "Logger"
 constant undoing = "STRICT_UNDOING"
+constant hiding = "NoDefaultCurrentDirectoryInExePath"
 constant kept = "STRICT_PROBE_KEPT"
 constant separating = "\n\t"
 Seconds Number
@@ -117,6 +118,8 @@ Evaluate(code Text, options ToolOptions) Text
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	HostedProcess(Stopping).Spawned.kind is "Strict/Error"
+	Process.ChangeVariable(hiding, "1") is not Error and Process("Compiler/../strict").Launch("version") > 0
+	Process.ChangeVariable(hiding, "") is not Error
 	if call.MethodName is stop
 		stopped = Process.Stop(call.Arguments.First.number)
 		return stopped is Error then VmValue.OfError(stopped.Name.text) else VmValue.OfNumber(stopped)

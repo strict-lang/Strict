@@ -89,6 +89,7 @@ Run Number
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	File(Tool).Write(File(Process.Find(CheckTests.Tool).executable).ReadBytes)
+	Process.ChangeVariable(ToolRunner.OnePiece, "1")
 	result = CheckHeadersAndTraits(folder)
 	ignore(Process.RunTool(Tool, stop, shortSeconds))
 	File(Tool).Delete
@@ -121,7 +122,7 @@ CheckCleanup(folder Text, helper Text) slow
 	call = "Intermediates(Logger).Remove(\"" + locked + "\")"
 	File(src).Write(("has build Compiler/NativeBuild", runNumber, "\t" + call, number0))
 	cmd = quoteQuoteText + Tool + "\\\" \\\"" + src + quoteQuoteText
-	ran = Process.RunTool(helper, "lock \"" + locked + ".ll\" \"" + cmd + "\"", shortSeconds)
+	ran = Process.RunTool(helper, "lock \"" + locked + ".ll\" \"" + cmd + "\"", ToolSeconds)
 	if "Could not remove build intermediate: " + locked + ".ll" is not in ran.Output
 		return Error("CleanupLockMessageMissing: " + ran.Output)
 	built = Build(folder, "CleanupCheck", "")

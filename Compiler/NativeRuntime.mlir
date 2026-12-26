@@ -14419,6 +14419,97 @@
     %result = arith.andi %startsWithDot, %isDotted : i1
     return %result : i1
   }
+  // Directory.ReadModified of a path ending with /** gives a number for the names, times and lengths of all files below
+  // the folder: also a file with an older time or another length changes it, the newest time does not
+  func.func private @strict_marks_wanted(%path: f64) -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %star = arith.constant 42 : i8
+    %no = arith.constant false
+    %size = func.call @strict_text_size(%path) : (f64) -> i64
+    %isEmpty = arith.cmpi eq, %size, %none : i64
+    cf.cond_br %isEmpty, ^done(%no : i1), ^last
+  ^last:
+    %data = func.call @strict_text_data(%path) : (f64) -> !llvm.ptr
+    %at = arith.subi %size, %one : i64
+    %slot = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %character = llvm.load %slot : !llvm.ptr -> i8
+    %isStar = arith.cmpi eq, %character, %star : i8
+    cf.br ^done(%isStar : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
+  func.func private @strict_marks_folder(%path: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %three = arith.constant 3.0 : f64
+    %size = func.call @strict_text_long(%path) : (f64) -> f64
+    %length = arith.subf %size, %three : f64
+    %folder = func.call @strict_text_substring(%path, %zero, %length) : (f64, f64, f64) -> f64
+    return %folder : f64
+  }
+  func.func private @strict_marks_number(%marks: i64) -> f64 {
+    %shift = arith.constant 11 : i64
+    %short = arith.shrui %marks, %shift : i64
+    %result = arith.uitofp %short : i64 to f64
+    return %result : f64
+  }
+  func.func private @strict_mark_entry(%name: f64, %time: i64, %length: i64) -> i64 {
+    %nameHash = func.call @strict_hash_text(%name) : (f64) -> i64
+    %timeHash = func.call @strict_hash_mixed(%time) : (i64) -> i64
+    %named = arith.addi %nameHash, %timeHash : i64
+    %namedHash = func.call @strict_hash_mixed(%named) : (i64) -> i64
+    %sized = arith.addi %namedHash, %length : i64
+    %result = func.call @strict_hash_mixed(%sized) : (i64) -> i64
+    return %result : i64
+  }
+  // the marks of a folder by the listed files and a call for each, Windows takes them from the listing instead; nothing
+  // behind a link, one to a folder above never ended
+  func.func private @strict_marks_tree(%path: f64) -> i64 {
+    %zero = arith.constant 0.0 : f64
+    %isFile = arith.constant false
+    %isFolder = arith.constant true
+    %none = arith.constant 0 : i64
+    %files = func.call @strict_directory_files(%zero, %path, %zero) : (f64, f64, f64) -> f64
+    %filed = func.call @strict_marks_in(%files, %none, %isFile) : (f64, i64, i1) -> i64
+    %folders = func.call @strict_directory_directories(%zero, %path) : (f64, f64) -> f64
+    %marks = func.call @strict_marks_in(%folders, %filed, %isFolder) : (f64, i64, i1) -> i64
+    return %marks : i64
+  }
+  func.func private @strict_marks_in(%paths: f64, %start: i64, %isFolder: i1) -> i64 {
+    %length = func.call @strict_list_length(%paths) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %first = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^check(%first, %start : i64, i64)
+  ^check(%index: i64, %marks: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^item, ^done
+  ^item:
+    %items = func.call @strict_list_items(%paths) : (f64) -> !llvm.ptr
+    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %path = llvm.load %slot : !llvm.ptr -> f64
+    cf.cond_br %isFolder, ^folder, ^file
+  ^folder:
+    %folderName = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %isLink = func.call @strict_entry_linked(%folderName) : (!llvm.ptr) -> i1
+    cf.cond_br %isLink, ^file, ^inside
+  ^inside:
+    %nested = func.call @strict_marks_tree(%path) : (f64) -> i64
+    cf.br ^marked(%nested : i64)
+  ^file:
+    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    %time = arith.bitcast %modified : f64 to i64
+    %size = func.call @strict_file_length(%path) : (f64) -> f64
+    %bytes = arith.fptosi %size : f64 to i64
+    %entry = func.call @strict_mark_entry(%path, %time, %bytes) : (f64, i64, i64) -> i64
+    cf.br ^marked(%entry : i64)
+  ^marked(%mark: i64):
+    %sum = arith.addi %marks, %mark : i64
+    %following = arith.addi %index, %one : i64
+    cf.br ^check(%following, %sum : i64, i64)
+  ^done:
+    return %marks : i64
+  }
   // newest modification time of a folder, its subfolders without those behind a link and files (Windows lists the times with the names instead)
   func.func private @strict_directory_newest_tree(%path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64

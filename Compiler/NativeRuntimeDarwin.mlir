@@ -375,6 +375,14 @@
     return %unknown : i64
   }
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
+    %isMarked = func.call @strict_marks_wanted(%path) : (f64) -> i1
+    cf.cond_br %isMarked, ^marks, ^newest
+  ^marks:
+    %folder = func.call @strict_marks_folder(%path) : (f64) -> f64
+    %marks = func.call @strict_marks_tree(%folder) : (f64) -> i64
+    %number = func.call @strict_marks_number(%marks) : (i64) -> f64
+    return %number : f64
+  ^newest:
     %newest = func.call @strict_directory_newest_tree(%path) : (f64) -> f64
     return %newest : f64
   }

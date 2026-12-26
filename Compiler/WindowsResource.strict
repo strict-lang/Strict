@@ -47,7 +47,11 @@ Script Text
 	Manifest is in plain.Script and "VALUE \"ProductName\", \"Sum\"" is in plain.Script
 	icon = Release(base).Icon
 	full = icon.IndexOf(":") > 0 then icon else Directory.Current.Replace("\\", "/") + "/" + icon
-	(File(icon).Exists then "GLFW_ICON ICON \"" + full + "\"\n" else "") + Manifest + "\n" + Details
+	(File(icon).Exists then "GLFW_ICON ICON \"" + full + "\"\n" else "") + Manifest + "\n" + Details + "\n// " + Mark(icon)
+Mark(icon Text) Text
+	File(Detailed.base + rcExtension).Write("abc") is not Error and plain.Mark(Detailed.base + rcExtension) is "96354"
+	plain.Mark("Missing.ico") is ""
+	File(icon).Exists then HashCode(File(icon).ReadBytes).number to Text else ""
 Details Text
 	Directory.Create("obj/output/Detailed/Content") is not Error
 	File("obj/output/Detailed/Content/Version.txt").Write("v2.31\n") is not Error

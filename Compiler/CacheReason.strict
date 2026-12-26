@@ -1,7 +1,6 @@
 has cache NativeCache
 constant textExtensions = (".strict", ".c", ".h", ".m", ".flags", ".html", ".origin")
 constant changedPrefix = "changed "
-constant slashStarStar = "/**"
 constant contentEnding = "/Content/**"
 constant sampleFolder = "obj/output/ReasonSamples"
 constant samplePath = sampleFolder + "/ReasonSample.strict"
@@ -245,17 +244,16 @@ IsLinkedFolderChangeDetected Boolean
 	ignore(File(extraLinked).Write("Extra Number\n\t2"))
 	AreFilesCurrent(files, changedPrefix + samplePath, false) and AreFoldersCurrent(stamps) is false
 TreeStamp(path Text, rest Texts) Text
-	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math")
+	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math/**")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text) + "windows") is "" + Directory.ReadModified(
-		"./Examples/Content"
+		"./Examples/Content/**"
 	)
+	BuildOutput.HasSwapped and CacheReason.TreeStamp(BuildOutput.Swapping + "/**", List(Text)) is not "0"
 	isPacked = "web" is in rest or "android" is in rest or "ios" is in rest or (
 		"windows" is in rest or "linux" is in rest
 	)
-	if path.EndsWith(contentEnding) and isPacked is false
-		return ""
-	"" + Directory.ReadModified(path.Replace(slashStarStar, ""))
+	path.EndsWith(contentEnding) and isPacked is false then "" else "" + Directory.ReadModified(path)
 FileTextStamp(path Text) Text
 	CacheReason.FileTextStamp("obj/output/Missing.c") is "0"
 	CacheReason.FileTextStamp("./Any.strict") is LinkStamp.Digest(File("./Any.strict").ReadText)

@@ -731,9 +731,89 @@
   ^done(%result: f64):
     return %result : f64
   }
+  // the marks of all files below a folder (strict_marks_wanted): one listing per folder, no call per file;
+  // nothing behind a link
+  func.func private @strict_directory_marks(%path: f64) -> i64 {
+    %size = arith.constant 1088 : i64
+    %notLinked = arith.constant false
+    %linkFlag = arith.constant 1024 : i32
+    %namesOther = arith.constant 536870912 : i32
+    %invalidHandle = arith.constant -1 : i64
+    %directoryFlag = arith.constant 16 : i32
+    %none = arith.constant 0 : i32
+    %zero = arith.constant 0 : i64
+    %anyTextLengths = llvm.mlir.addressof @strict_any_file : !llvm.ptr
+    %anyText = llvm.getelementptr %anyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %any = func.call @strict_bits(%anyText) : (!llvm.ptr) -> f64
+    %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
+    %search = func.call @strict_path_join(%path, %any) : (f64, f64) -> f64
+    %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
+    %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %handle = func.call @strict_find_first(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
+    cf.cond_br %failed, ^done(%zero : i64), ^entry(%zero : i64)
+  ^entry(%marks: i64):
+    %fileName = llvm.getelementptr %data[44] : (!llvm.ptr) -> !llvm.ptr, i8
+    %isDotName = func.call @strict_is_dot_name(%fileName) : (!llvm.ptr) -> i1
+    cf.cond_br %isDotName, ^next(%marks : i64), ^named
+  ^named:
+    %attributes = llvm.load %data : !llvm.ptr -> i32
+    %masked = arith.andi %attributes, %directoryFlag : i32
+    %isDirectory = arith.cmpi ne, %masked, %none : i32
+    %linkPart = arith.andi %attributes, %linkFlag : i32
+    %isTagged = arith.cmpi ne, %linkPart, %none : i32
+    %tagSlot = llvm.getelementptr %data[36] : (!llvm.ptr) -> !llvm.ptr, i8
+    %tag = llvm.load %tagSlot {alignment = 4 : i64} : !llvm.ptr -> i32
+    %otherPart = arith.andi %tag, %namesOther : i32
+    %isOther = arith.cmpi ne, %otherPart, %none : i32
+    %isLink = arith.andi %isTagged, %isOther : i1
+    %isOwn = arith.cmpi eq, %isLink, %notLinked : i1
+    %isInside = arith.andi %isDirectory, %isOwn : i1
+    %nameBits = func.call @strict_text_from(%fileName) : (!llvm.ptr) -> f64
+    %copied = func.call @strict_text_concat(%nameBits, %empty) : (f64, f64) -> f64
+    %full = func.call @strict_path_join(%path, %copied) : (f64, f64) -> f64
+    cf.cond_br %isInside, ^nested, ^file
+  ^nested:
+    %inner = func.call @strict_directory_marks(%full) : (f64) -> i64
+    cf.br ^marked(%inner : i64)
+  ^file:
+    %timeSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    %time = llvm.load %timeSlot {alignment = 4 : i64} : !llvm.ptr -> i64
+    %lengthSlot = llvm.getelementptr %data[28] : (!llvm.ptr) -> !llvm.ptr, i8
+    %length = llvm.load %lengthSlot {alignment = 4 : i64} : !llvm.ptr -> i64
+    %entry = func.call @strict_mark_entry(%full, %time, %length) : (f64, i64, i64) -> i64
+    cf.br ^marked(%entry : i64)
+  ^marked(%mark: i64):
+    %sum = arith.addi %marks, %mark : i64
+    cf.br ^next(%sum : i64)
+  ^next(%current: i64):
+    %more = func.call @strict_find_next(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %hasMore = arith.cmpi ne, %more, %none : i32
+    cf.cond_br %hasMore, ^entry(%current : i64), ^close(%current : i64)
+  ^close(%all: i64):
+    %closed = llvm.call @FindClose(%handle) : (!llvm.ptr) -> i32
+    cf.br ^done(%all : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
+  func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
+    %isMarked = func.call @strict_marks_wanted(%path) : (f64) -> i1
+    cf.cond_br %isMarked, ^marks, ^newest
+  ^marks:
+    %folder = func.call @strict_marks_folder(%path) : (f64) -> f64
+    %marks = func.call @strict_directory_marks(%folder) : (f64) -> i64
+    %number = func.call @strict_marks_number(%marks) : (i64) -> f64
+    return %number : f64
+  ^newest:
+    %newest = func.call @strict_directory_newest_tree_listed(%self, %path) : (f64, f64) -> f64
+    return %newest : f64
+  }
   // newest write time of the folder, its subfolders and files: one listing per folder, no call per file; nothing behind
   // a link, one to a folder above never ended
-  func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
+  func.func private @strict_directory_newest_tree_listed(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %size = arith.constant 1088 : i64
     %invalidHandle = arith.constant -1 : i64
@@ -792,7 +872,7 @@
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
     %copied = func.call @strict_text_concat(%nameBits, %empty) : (f64, f64) -> f64
     %full = func.call @strict_path_join(%path, %copied) : (f64, f64) -> f64
-    %inner = func.call @strict_directory_readmodified(%self, %full) : (f64, f64) -> f64
+    %inner = func.call @strict_directory_newest_tree_listed(%self, %full) : (f64, f64) -> f64
     %deeper = arith.maximumf %before, %inner : f64
     cf.br ^next(%deeper : f64)
   ^next(%current: f64):
@@ -1773,6 +1853,27 @@
     %result = func.call @strict_time_text(%time) : (!llvm.ptr) -> f64
     return %result : f64
   }
+  // the full path of a program given with a folder: CreateProcessA looks for obj/A.exe beside the running program and in the
+  // current folder, but not in the current one when NoDefaultCurrentDirectoryInExePath is set. A bare name stays as it is
+  func.func private @strict_program_located(%path: f64) -> f64 {
+    %joined = func.call @strict_program_joined(%path) : (f64) -> f64
+    %name = func.call @strict_text_ptr(%joined) : (f64) -> !llvm.ptr
+    %separatorsLengths = llvm.mlir.addressof @strict_separators : !llvm.ptr
+    %separators = llvm.getelementptr %separatorsLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %separator = llvm.call @strpbrk(%name, %separators) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isBare = llvm.icmp "eq" %separator, %null : !llvm.ptr
+    cf.cond_br %isBare, ^done(%joined : f64), ^search
+  ^search:
+    %full = func.call @strict_tool_path(%joined) : (f64) -> f64
+    %size = func.call @strict_text_size(%full) : (f64) -> i64
+    %none = arith.constant 0 : i64
+    %isMissing = arith.cmpi eq, %size, %none : i64
+    %chosen = arith.select %isMissing, %joined, %full : f64
+    cf.br ^done(%chosen : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   llvm.mlir.global internal constant @strict_own_folder(".\00") : !llvm.array<2 x i8>
   // a name with a folder starts at the current folder like on Linux, only a plain name is looked for in PATH
   func.func private @strict_tool_path(%name: f64) -> f64 {
@@ -2312,7 +2413,7 @@
     %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
     return %refusedArguments : f64
   ^callable:
-    %located = func.call @strict_program_joined(%path) : (f64) -> f64
+    %located = func.call @strict_program_located(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
@@ -2407,7 +2508,7 @@
     %refusedArguments = func.call @strict_arguments_error(%path) : (f64) -> f64
     return %refusedArguments : f64
   ^callable:
-    %located = func.call @strict_program_joined(%path) : (f64) -> f64
+    %located = func.call @strict_program_located(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
@@ -2596,7 +2697,7 @@
     %refusedArguments = func.call @strict_arguments_result(%path) : (f64) -> f64
     return %refusedArguments : f64
   ^callable:
-    %located = func.call @strict_program_joined(%path) : (f64) -> f64
+    %located = func.call @strict_program_located(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%quote, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpace) : (f64, f64) -> f64
     %command = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64

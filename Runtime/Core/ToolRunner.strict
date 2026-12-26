@@ -18,6 +18,7 @@ constant placedLine = ":line "
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
 constant toolText = "Tool "
+constant spelled = Character(228) + ".mlir"
 constant Narrow = ToolRunner("mlir-opt")
 constant Foreign = "obj/" + Character(252)
 constant orphanPing = "/c cmd /c ping -n 9 127.0.0.79"
@@ -39,10 +40,23 @@ ExecuteAll(arguments Texts, phase = "", bytes = jobBytes) List(ProcessResult) sl
 	Echo.ExecuteAll((Echoed + "a", Echoed + "b")).Last.Output is "b\n"
 	tool = toolText + Path(name).FileName.text + " (" + arguments.Length + " jobs)"
 	started = Process.Elapsed
-	results = Waves(arguments, bytes)
+	given = Hand(arguments)
+	results = Waves(given, bytes)
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
-		Retry(Clean(value), arguments(index))
+		Retry(Clean(value), given(index))
+Hand(arguments Texts) Texts slow
+	ToolRunner("mlir-opt").Hand(("a", "b")) is ("a", "b") and Echo.Hand(List(Text) + spelled) is (spelled)
+	IsWindows is (ToolRunner("C:/bin/mlir-opt").Hand(List(Text) + spelled).First is not spelled)
+	if IsWindows is false or name.IndexOf("mlir-") < 0
+		return arguments
+	for arguments
+		value.Bytes.Length is value.Length then value else Respond(value)
+Respond(argument Text) Text slow
+	File(Echo.Respond(spelled).Substring(1)).ReadText is spelled
+	file = "obj/Arguments" + HashCode(argument).number + ".rsp"
+	written = File(file).Write(argument)
+	written is Error then argument else "@" + file
 Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0, free = 0, seconds = Process.ToolSeconds) List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").Waves(("", "")).Length is 2
 	logger.Capture(true) is ""

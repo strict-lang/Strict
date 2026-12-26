@@ -2,6 +2,11 @@ constant commandBase = "/Compiler/obj/Strict"
 constant internal = ("Compiler", "Bytecode", "Runtime", "Expressions", "Validators")
 constant Stocking = "obj/output/Stocking"
 constant objFolder = "/obj"
+constant Swapping = "obj/output/Swapping"
+constant older = Swapping + "/older.txt"
+constant chosen = Swapping + "/chosen.txt"
+constant placed = Swapping + "/placed.txt"
+constant below = "/**"
 constant GateExtension = ".gate"
 constant GateSuffix = Process.Variable("STRICT_GATE") is "1" then GateExtension else ""
 constant testExtension = ".test"
@@ -100,6 +105,21 @@ Renew(source Text, copy Text) slow
 	isOlder = File(copy).Exists is false or File(source).Modified > File(copy).Modified
 	if isOlder or File(source).Length is not File(copy).Length
 		File(copy).Write(File(source).ReadBytes)
+HasSwapped Boolean slow
+	BuildOutput.HasSwapped
+	Directory.Create(Swapping)
+	File(older).Write("first")
+	File(chosen).Write("later")
+	BuildOutput.Match(chosen, placed)
+	before = Directory.ReadModified(Swapping + below)
+	File(older).Rename(chosen)
+	Directory.ReadModified(Swapping + below) is not before
+Match(source Text, copy Text) slow
+	BuildOutput.HasSwapped and File(placed).ReadText is "later" and BuildOutput.Match(chosen, placed) is not Error
+	File(placed).ReadText is "first"
+	bytes = File(source).ReadBytes
+	if File(copy).Length is not bytes.Length or File(copy).ReadBytes is not bytes
+		File(copy).Write(bytes)
 IsKept(release Text, sidecar Text, program Text, ending Text) Boolean slow
 	BuildOutput.IsKept("obj/output/Unshipped", "A/obj/B.runtime.ptx", "B", ".runtime.ptx") is false
 	shared = File(release + sharedFolder + ending)

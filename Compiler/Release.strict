@@ -7,6 +7,7 @@ constant releaseContent = "/Release/Content"
 constant releaseText = "/Release"
 constant icoExtension = ".ico"
 constant htmlExtension = ".html"
+constant bare = "obj/output/Iconless/Release/Web"
 constant isBundled = Platform.Current is Platform.MacOS
 constant packaged = "obj/output/Release/" + Platform.NameOf(Platform.Current) + "/"
 constant consoleShell = "obj/output/Console.shell.html"
@@ -126,12 +127,16 @@ Sidecar(release Text)
 	Release("obj/output/Sided").Sidecar("obj/output/Release/Web") is not Error
 	Release("obj/output/Sided").Sidecar("obj/output/Release/Sided") is not Error
 	File("obj/output/Release/Sided/ptx/Sided.ptx").Exists
+	File(bare + faviconIco).Write("old") is not Error
+	Release("obj/output/Iconless/App").Sidecar(bare) is not Error and File(bare + faviconIco).Exists is false
 	File("obj/output/A").Write("#!/bin/sh\n") is not Error
 	Release("obj/output/obj/A").Package(isReleased = true) is not Error
 	File(shellFolder + "/A.shell.html").Exists
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + strictIco and IsPlaced(Icon, release + faviconIco) is false
 		logger.Log("Release could not place " + release + faviconIco)
+	if isWeb and Directory.Files(Parent, "*" + icoExtension).Length is 0
+		File(release + faviconIco).Delete
 	for Sidecars
 		if isWeb is false
 			PtxLibraries.Of(base).Place(base, value, release)
@@ -175,8 +180,7 @@ Copy(source Text, target Text)
 	if Directory.Exists(source)
 		Creat(target)
 		for Directory.Files(source)
-			copy = target + "/" + Label(value)
-			BuildOutput.Renew(value, copy)
+			BuildOutput.Match(value, target + "/" + Label(value))
 		for Directory.Directories(source)
 			Copy(value, target + "/" + Label(value))
 Creat(path Text)
