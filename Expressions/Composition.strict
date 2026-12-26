@@ -36,6 +36,7 @@ constant bucket = Composition(
 		KnownTypes.NoMembers
 	)
 )
+constant paired = "List(Number, Text)"
 constant mixed = "List(Number or Text)"
 constant Inner = ", collect the inner list in a method of its own"
 constant Advice = " each time, add lists to a mutable list instead"
@@ -118,6 +119,21 @@ Widen(type Text) Text
 	Composition.Widen("List(Numbers, Texts)") is "List(Numbers, Texts)"
 	pair = MethodBodies.Pair(type)
 	pair.Length is 0 then type else ListFits.Opening + MixedList(MixedList(pair).Parts.Unique).Element + ")"
+IsUnpaired(type Text, wanted Text) Boolean
+	real.IsUnpaired(TypeName.Text, paired) and real.IsUnpaired("Numbers", paired)
+	real.IsUnpaired(TypeName.Number, paired) and real.IsUnpaired(TypeName.Text, "Numbers")
+	real.IsUnpaired("List(Text, Number)", paired) and real.IsUnpaired("Generic", paired) is false
+	(real.IsUnpaired(paired, paired) or real.IsUnpaired(paired + "s", paired)) is false
+	(real.IsUnpaired(TypeName.Number, "Numbers") or real.IsUnpaired(TypeName.Text, texts)) is false
+	real.IsUnpaired(TypeName.Text, "List(Generic, Generic)") is false
+	fits = ListFits(types)
+	kinds = fits.Unwrap(wanted)
+	given = fits.Unwrap(type)
+	isPair = kinds.Length is 2 and TypeName.Generic is not in kinds
+	if type is in ListFits.Plain
+		return isPair or type is TypeName.Text and fits.IsUnequal(type, wanted)
+	isKnown = isPair and given.Length > 0 and (given - ListFits.Plain).Length is 0
+	isKnown and (fits.IsOther(given.First, kinds.First) or fits.IsOther(given.Last, kinds.Last))
 IsHolding(type Text) Boolean
 	coupled.IsHolding("Couple") and coupled.IsHolding(TypeName.Text) is false
 	bucket.IsHolding("Bucket")

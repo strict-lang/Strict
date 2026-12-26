@@ -168,8 +168,8 @@ Other(type Text, declared Text) Text
 	arguments = ArgumentTypes(inference)
 	isBase = arguments.IsBaseMismatch(type, declared) and (isSame is false or declared is types.ElementType(type))
 	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
-	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
-	isOther = isBase or isUnlisted or isUnwrapped or IsFlagged(type, declared)
+	isBare = isSingular and declared is not in types.MembersOf(type).types
+	isOther = isBase or isUnlisted or isBare or IsFlagged(type, declared) or Composition(types).IsUnpaired(type, declared)
 	isWrong = type is not in (TypeName.Error, "ErrorWithValue") and isOther
 	isWrong then returnTypeMismatchA + type + isReturnedFor + declared + Composition(types).Write(type, declared) else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
@@ -191,6 +191,8 @@ Declare(lines Texts, line Number) Text
 	naming.Issue(ScopedStatement(Joined.statement, Dropped, 1), Named, Lines) is ""
 	naming.Issue(Returned, Named, ("Names Unknowns", "\tvalue")) is "" and naming.Issue(Bodied, Named, Lines) is ""
 	naming.Issue(Counted, Named, ("Count Number", "\tvalue")) is ""
+	naming.Issue(Joined, Named, ("Counts Numbers", "\tvalue")) is "ReturnTypeMismatch: a Text is returned for Numbers"
+	naming.Reassign(renaming, Scope("name", "List(Number, Text)"), Named).EndsWith("Text), got a Number")
 	naming.Declare(("has Text", "Half = 5"), 1) is TypeName.None
 	lines(line).StartsWith("\t") then Header(lines, line).ReturnType else TypeName.None
 Header(lines Texts, line Number) HeaderTokens

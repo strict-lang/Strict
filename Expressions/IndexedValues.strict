@@ -40,7 +40,7 @@ constant wanted = " for a "
 constant built = ("Text Number", "Text Character", "Text Path", "Number Character", "Number Byte", "Boolean Number", "Character Number")
 constant listsOnly = ", only a list is converted to a list"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
-constant taking = ("Add", "Insert", "Count", "Index")
+constant taking = ("+", "-", "Add", "Insert", "Count", "Index")
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
 	Typed.Issue(Parse(1), Named, NumberMethods) is "IndexedValueMustHaveElements: other.Floor(1) indexes a Number"
@@ -129,17 +129,30 @@ Nest(node Node, scope Scope, current Scope) Text
 	Typed.Nest(Read("rows + row"), Rows, Named) is "" and Typed.Nest(Read("row + size"), Rows, Named) is ""
 	Typed.Nest(Read("row is in rows"), Rows, Named) is "" and Typed.Nest(Read("rows is size"), Rows, Named) is ""
 	isAsked = node.text is in (Keyword.IsIn, Keyword.IsNotIn)
-	if node.children.Length < 2 or isAsked is false and node.text is not "+" and node.text is not in taking
+	if node.children.Length < 2 or isAsked is false and node.text is not in taking
 		return ""
-	fits = ListFits(inference.types)
-	type = inference.TypeOf(node.children(isAsked then 1 else 0), scope, current)
-	listed = fits.IsList(type) then fits.ReplaceGeneric(type, List(Text) + TypeName.Generic) else List(Text)
-	isMapped = type.StartsWith(ListFits.Mapping) and node.text is "Add"
-	held = isMapped then Instantiation(inference.types).Arguments(type) else listed
-	element = held.Length > 0 then held.Last else ""
+	element = Element(inference.TypeOf(node.children(isAsked then 1 else 0), scope, current), node.text)
 	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
-	isAlone = fits.IsList(element) and (single is in ListFits.Plain or fits.IsNested(element, single))
+	fits = ListFits(inference.types)
+	isOther = fits.IsNested(element, single) or Composition(inference.types).IsUnpaired(single, element)
+	isAlone = fits.IsList(element) and (single is in ListFits.Plain or isOther)
 	isAlone then argumentTypeMismatch + node + got + single + wanted + element else ""
+Element(type Text, method Text) Text
+	Typed.Element("Dictionary(Text, Numbers)", "Add") is "Numbers"
+	Typed.Element("Dictionary(Text, Numbers)", "Count") is ""
+	Typed.Element("List(Text, Number)s", "+") is "List(Text, Number)" and Typed.Element(TypeName.Number, "+") is ""
+	Typed.Nest(Read("pairs + name"), Named, Named).EndsWith("got a Text for a List(Text, Number)")
+	Typed.Nest(Read("pairs.Add((5, 6))"), Named, Named).EndsWith("got a Numbers for a List(Text, Number)")
+	Typed.Nest(Read("pairs.Index(name)"), Named, Named).EndsWith("got a Text for a List(Text, Number)")
+	Typed.Nest(Read("rows - size"), Rows, Named).EndsWith("got a Number for a Numbers")
+	(Typed.Nest(Read("pairs + pair"), Named, Named) + Typed.Nest(Read("pairs + pairs"), Named, Named)) is ""
+	(Typed.Nest(Read("pairs - pair"), Named, Named) + Typed.Nest(Read("pair + other"), Named, Named)) is ""
+	fits = ListFits(inference.types)
+	if type.StartsWith(ListFits.Mapping)
+		return method is "Add" then Instantiation(inference.types).Arguments(type).Last else ""
+	if fits.IsList(type) is false
+		return ""
+	type.EndsWith(")s") then fits.Unwrap(type).First else fits.ReplaceGeneric(type, List(Text) + TypeName.Generic).Last
 Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
 	Typed.Index(Parse(12), TypeName.Number, Named, NumberMethods) is ""
