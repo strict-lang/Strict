@@ -147,6 +147,9 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if File(path).Exists is false
 		logger.Log(given + " not found")
 		return Answer(last, code = 2)
+	if FileCompiler.IsMarked(File(path).ReadBytes)
+		logger.Log(ResolveCheck.Locate(path, 1, FileCompiler.Marked))
+		return Answer(last, code = 1)
 	Scripted(File(path).ReadText).RanWith(arguments, TypeSource.Root, last, path)
 RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	known = last.known
