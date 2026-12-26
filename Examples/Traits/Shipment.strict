@@ -1,0 +1,16 @@
+has grams Number
+Found Numbers
+	Shipment(3).Found is (1, 2, 2)
+	parcels = List(Weighed) + Parcel(5) + Parcel(grams) + Parcel(3)
+	(parcels.Index(Parcel(grams)), parcels.Count(Parcel(3)), parcels.Unique.Length)
+Shown Text
+	Shipment(3).Shown is "((3), (4))"
+	(List(Weighed) + Parcel(grams) + Parcel(4)) to Text
+Priced Number
+	Shipment(3).Priced is 9
+	Shipment(4).Priced is Error("KeyNotFound")
+	Dictionary(Weighed, Number).Add(Parcel(3), 9)(Parcel(grams))
+First Text
+	Shipment(3).First is "a parcel of (3)"
+	parcels = List(Weighed) + Parcel(grams) + Parcel(4)
+	"a parcel of " + (parcels(0) to Text)

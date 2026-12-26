@@ -18,6 +18,7 @@ constant Partial = TraitLinks(
 constant checks = Scope(("IsChecked", "IsReady"), ("Boolean", "Boolean"))
 constant Complete = TraitLinks(TypeInference(KnownTypes(Checking, methods = (checks, checks)), Unset), "Strict/A")
 constant mocks = List(TypeEntry) + mockEntry
+constant signed = "Strict/A/Checker.IsChecked"
 constant converted = "to"
 constant compares = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.Add, InstructionType.Print)
 constant checkerEntry = TypeEntry("Strict/A/Checker", List(MemberEntry), List(MethodEntry))
@@ -43,24 +44,29 @@ constant Limited = TraitLinks(
 )
 constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockCheck", mockEntry.members, List(MethodEntry)))
 Implementers(targets Texts, entries List(TypeEntry)) Texts
-	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is ("Strict/A/MockCheck.IsChecked")
+	Linking.Implementers(List(Text) + signed, mocks) is ("Strict/A/MockCheck.IsChecked")
 	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
 	constant both = ("Strict/A/MockCheck.IsChecked", "Strict/A/MockCheck.IsReady")
-	Complete.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is both
-	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is both
+	Complete.Implementers(List(Text) + signed, mocks) is both
+	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is (
+		both + signed
+	)
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks).Length is 0
-	Limited.Implementers(List(Text), mocks + limitedEntry) is ("Strict/A/Checker.IsChecked")
-	linked = Gather(targets + Compare(targets, entries), entries) + Signs(entries)
+	Limited.Implementers(List(Text), mocks + limitedEntry) is (signed)
+	stated = targets + Compare(targets, entries)
+	linked = Gather(stated, entries) + Signs(entries, stated)
 	linked + TraitFamily(value, entries).Collect(Traits(targets))
-Signs(entries List(TypeEntry)) Texts
-	Limited.Signs(List(TypeEntry) + limitedEntry) is ("Strict/A/Checker.IsChecked")
-	Limited.Signs(mocks + checkerEntry).Length is 0
+Signs(entries List(TypeEntry), stated Texts) Texts
+	Limited.Signs(List(TypeEntry) + limitedEntry, List(Text)) is (signed)
+	Limited.Signs(mocks + checkerEntry, List(Text)).Length is 0
+	Linking.Signs(mocks + checkerEntry, List(Text) + "Strict/A/Checker.to") is (signed)
 	for entries
-		sign = value.members.Length > 0 and value.Changing.Length is 0 then Sign(value) else ""
+		isStated = value.members.Length > 0 or Place(value.Name) + "." + converted is in stated
+		sign = isStated and value.Changing.Length is 0 then Sign(value) else ""
 		if sign is not ""
 			sign
 Sign(entry TypeEntry) Text
-	Limited.Sign(limitedEntry) is "Strict/A/Checker.IsChecked" and Limited.Sign(mockEntry) is ""
+	Limited.Sign(limitedEntry) is signed and Limited.Sign(mockEntry) is ""
 	Linking.Sign(TypeEntry(limitedEntry, Name = "Strict/Number")) is ""
 	name = Place(entry.Name)
 	if TypeSource.IsBase(name) or IsMarked(name) is false
@@ -80,7 +86,7 @@ IsMarked(type Text) Boolean
 	inference.types.ParameterScope(TypeEntry.ShortName(type)).TypeOf(traitKey) is trueText
 Compare(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Compare(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is ("Strict/A/Checker.to")
-	Linking.Compare(List(Text) + "Strict/A/Checker.IsChecked", mocks + checkerEntry).Length is 0
+	Linking.Compare(List(Text) + signed, mocks + checkerEntry).Length is 0
 	Linking.Compare(List(Text), mocks + checkerEntry).Length is 0
 	Linking.Compare(List(Text), comparing + checkerEntry) is ("Strict/A/Checker.to")
 	uncalled = Find(entries, Traits(targets))
@@ -139,7 +145,7 @@ Link(holder Text, trait Text, method Text) Texts
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 2
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsChecked") is ("Strict/A/MockCheck.IsChecked")
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 0
-	Linking.Link("Strict/A/Checker", "Strict/A/MockCheck", "IsChecked") is ("Strict/A/Checker.IsChecked")
+	Linking.Link("Strict/A/Checker", "Strict/A/MockCheck", "IsChecked") is (signed)
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "to").Length is 2
 	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
 	if method is not converted and defined.TypeOf(method) is ""
@@ -148,7 +154,7 @@ Link(holder Text, trait Text, method Text) Texts
 		if defined.TypeOf(value) is not ""
 			holder + "." + value
 Traits(targets Texts) Texts
-	Linking.Traits(List(Text) + "Strict/A/Checker.IsChecked") is ("Strict/A/Checker")
+	Linking.Traits(List(Text) + signed) is ("Strict/A/Checker")
 	Linking.Traits(List(Text) + "Strict/A/MockCheck.IsChecked").Length is 0
 	mutable seen = Dictionary(Text, Boolean)
 	mutable owners = List(Mutable(Text))
