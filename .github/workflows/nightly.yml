@@ -47,3 +47,7 @@ jobs:
             echo "  done in $((SECONDS - started)) s"
           done
           exit $failed
+      - name: Requests over https to a server of the internet
+        if: ${{ !cancelled() && matrix.name == 'base' }}
+        run: |
+          ./strict run Compiler/Checks/Outside/CheckHttps.strict

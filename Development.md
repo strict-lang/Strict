@@ -319,8 +319,9 @@ from another origin is `HttpFailed (redirect to another host)` unless
 `isElsewhere` is true. Current ones drop
 `Authorization` on the way to another origin and take no `Cookie` line from a
 script. `Http.strict` tests the url checks and the response format offline,
-`HttpChecks.strict` the signatures and (Slow) a request to api.binance.com and a
-redirect between two local ports.
+`HttpChecks.strict` the signatures and (Slow) redirects between two local ports.
+`strict run Compiler/Checks/Outside/CheckHttps.strict` asks a server of the internet over
+https, the nightly job starts it, no test of a push needs one.
 
 TCP/IP sockets: a client connects to a host, a server listens on a port and
 accepts, both send and receive bytes.

@@ -4,7 +4,7 @@ constant User = BinaryLinks(BinaryFile("./Examples/Linking.strict"))
 constant Homed = TypeEntry("Homed", TypeEntry.HelloLogger.members, TypeEntry.HelloLogger.methods)
 constant Needed = TypeEntry(Homed, Name = "Strict/Bytecode/Homed")
 constant Empty = BinarySources(List(Text)).Header
-constant Written = Home.Save(Home.Pack(Empty, List(TypeEntry) + Homed, List(Text))) is not Error
+constant Written = Directory.Create("Examples/obj") is not Error and Home.Save(Home.Pack(Empty, List(TypeEntry) + Homed, List(Text))) is not Error
 constant Linking = "../../Bytecode/obj/Homed\tStrict/Bytecode/Homed\tRun"
 constant Extension = "." + BinarySources.CompilerStamp + ".strictbinary" + BuildOutput.GateSuffix
 constant Separator = ";"

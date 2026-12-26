@@ -207,6 +207,7 @@ plan-lfm.md
 /Examples/AuditCheck118555
 /Compiler/output
 strict.new
+strict.old
 *.o.d
 *.dll.d
 *.so.d

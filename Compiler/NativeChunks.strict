@@ -35,7 +35,7 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 		for BuildProfile.Slices(paths, count, limit, folders.Length > 1)
 			chunks.Add(value)
 	chunks
-Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text), isLast = false) List(List(TypeEntry))
+Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text), isLast = false) List(List(TypeEntry)) native
 	NativeChunks("*").Compile(List(Texts), ".", "obj/output/Compiled").Length is 0
 	NativeChunks("*").Compile(Bodies, ".", "obj/output/Compiled").Last.First.Name is "Strict/Examples/Worlds/Starfall/Body"
 	prepared = Prepare(chunks, root, base, files)

@@ -28,11 +28,6 @@ PlainDigest(path Text) Text slow
 	digest = FileDigest.Sha256(path)
 	Process.ChangeVariable(plainSha, "")
 	digest
-Online Number slow
-	Http.Fetch(asking, "https://api.binance.com/api/v3/time").status is 200
-	Http.Fetch(asking, "https://api.binance.com/api/v3/time").body.StartsWith("{\"serverTime\":")
-	Await(Http.Start(asking, "https://api.binance.com/api/v3/time")).body.StartsWith("{\"serverTime\":")
-	0
 Redirects Number slow
 	HttpChecks.Forward(true).Sorted is ("accept", "authorization", "cookie", "made-up", "range", "x-api-key")
 	HttpChecks.Forward(false).Sorted is ("accept", "range")

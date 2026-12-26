@@ -1,0 +1,15 @@
+constant page = "https://github.com/robots.txt"
+constant asking = "GET"
+constant success = 200
+Run Number
+	fetched = Http.Fetch(asking, page)
+	if fetched is Error
+		return fetched
+	received = HttpChecks.Await(Http.Start(asking, page))
+	if received is Error
+		return received
+	isWhole = fetched.body.Length > 0 and received.body is fetched.body
+	if fetched.status is not success or isWhole is false
+		return Error("HttpsAnswerWrong: " + fetched.status + " with " + fetched.body.Length + " letters")
+	logger.Log("CheckHttps passed: a request over https gives the same page at once and in the background")
+	0

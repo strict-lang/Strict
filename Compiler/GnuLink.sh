@@ -191,7 +191,7 @@ if grep -n '^!llvm.linker.options\|^!llvm.dependent-libraries' "$work/NativeComp
 	exit 1
 fi
 echo "Linking the seed through the wrapper, with the GNU flags Bootstrap.cmd passes"
-"$work/link-wrapper" "$work/NativeCompiler.ll" Compiler/Bootstrap/*.ll Networking/native/Socket.c -I Compiler -lws2_32 -o "$work/NativeCompiler.exe" -O1 -march=native -Wno-override-module -L"$gcc_lib" --target=x86_64-w64-windows-gnu --sysroot="$sysroot" -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc
+"$work/link-wrapper" "$work/NativeCompiler.ll" Compiler/Bootstrap/*.ll Networking/native/Socket.c Compiler/Shipped/native/Included.c -I Compiler -lws2_32 -o "$work/NativeCompiler.exe" -O1 -march=native -Wno-override-module -L"$gcc_lib" --target=x86_64-w64-windows-gnu --sysroot="$sysroot" -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc
 if [ -f "$work/NativeCompiler.ll.nolink.ll" ]; then
 	echo "wrapper rewrote a seed that should already have been clean" >&2
 	exit 1
