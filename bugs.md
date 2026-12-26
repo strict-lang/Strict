@@ -1,7 +1,6 @@
 # Open faults
 
 - `strict test ./Video/H3Decoding.strict unit full` of StrictComfy crashed once on 2026-12-25 in TensorFile_Write of a NeuralNetworks.v<time>.dll written in the same second: the page with the entry held zeros in memory, the file on disk is whole. The 15 parallel builds before it are one build now (NativeLibrary.IsClaimed), no repeat in 15 runs.
-- Compiler/Checks/CheckBuild.strict (FileNotFound NestedGpu.mlir, a build in parts leaves no whole .mlir) is red and in no gate. CheckSockets was red once on 2026-12-25 and green in every run since.
 - Two crashes of DeltaEngine checks in strict_text_equal at +7ea0 (`strict check Games/StarfallDefense`, a20b7f9f) read a block that a sweep had freed while a reference lived. The fault repaired in bdd9b9f1 fits (4 of 12 cold checks red before, 0 of 11 after), it is not proven to be the one: with a newer strict.exe keep the dump.
 - CheckIncremental, seed 17, stage 6 of 0bd9af6b: the first cold build lost ./obj/Main-6 before clang. A second native build in the same folder gives exactly this message, a server of the run could still do that until d7122548 and 96a0d384. Seeds 18 and 19 and a later 17 passed.
 - `strict test Compiler/WebBuild.strict shown` with STRICT_SERVER=0 crashed once on 084bc6c4 (3221225477, an access violation of strict itself). Only the exit code is left (one of 105 files of a survey on 2026-12-18), no address and no dump, so nothing is ruled out; the dictionary fault repaired in bdd9b9f1 was in that strict.exe. Fifty later runs passed on c99414d4. Keep a dump on recurrence.

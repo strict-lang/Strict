@@ -1,6 +1,7 @@
 constant fixedPort = 34567
 constant Threads = 16
 constant ToolSeconds = 30
+constant buildSeconds = 120
 constant cIncludes = ("#include <stdio.h>", "#include <stdlib.h>", "#include <string.h>")
 constant cWinHead = ("#ifdef _WIN32", "#include <windows.h>", "#include <process.h>", "#define DLL_OPEN(p) LoadLibraryA(p)", "#define DLL_SYM(d,n) (void*)GetProcAddress((HMODULE)(d), (n))")
 constant cPosix = ("#else", "#include <dlfcn.h>", "#include <pthread.h>", "#define DLL_OPEN(p) dlopen(p, RTLD_NOW)", "#define DLL_SYM(d,n) dlsym((d), (n))", "#endif")
@@ -47,6 +48,9 @@ Ask(folder Text) Text slow
 	code = code + "\" grown \" + (Process.MemoryUsed - early > 8000000))"
 	CheckMemory.RunBuilt(folder + "/Sessions", code, "STRICT_GPU=0", "failed 20000 grown false")
 RanConcurrent List(ProcessResult) slow
+	tested = Process.RunTool(CheckTests.Tool, "test Networking/SocketChecks.strict native", buildSeconds)
+	if tested.exitCode is not 0
+		return List(ProcessResult) + tested
 	extension = Process.OperatingSystem is windows then exeExtension else ""
 	Process.RunTools("Networking/obj/SocketChecks.test" + extension, EmptyArguments, ToolSeconds)
 EmptyArguments Texts

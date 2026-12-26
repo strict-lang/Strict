@@ -54,6 +54,7 @@ constant new = "new"
 constant replaceCheckStrict = "/ReplaceCheck.strict"
 Run(arguments Texts) Number
 	folder = "Examples/AuditCheck" + 1000000.Random.Floor
+	Process.ChangeVariable(ToolRunner.OnePiece, "1")
 	result = RanSelect(folder, arguments)
 	Directory.Delete(folder)
 	result is Error then result else 0
