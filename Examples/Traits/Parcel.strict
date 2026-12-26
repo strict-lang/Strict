@@ -1,0 +1,9 @@
+has Weighed
+has grams Number
+Weigh Number
+	Parcel(3).Weigh is 3
+	grams
+Pick(other Weighed) Weighed
+	Parcel(3).Pick(Parcel(5)).Weigh is 5
+	Parcel(6).Pick(Parcel(5)).Weigh is 6
+	grams >= other.Weigh then value else other

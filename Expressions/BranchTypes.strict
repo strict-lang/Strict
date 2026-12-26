@@ -84,6 +84,9 @@ Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Compared, Counted, Counted) is "" and Sizing.Issue(Fallback, Counted, Counted) is ""
 	Picking.Issue(Picked, Scope("isReal", "Boolean"), KnownTypes.NoMembers) is ""
 	Ranging.Issue(Parser(Tokenizer("1 is 1 then ranged else numbers").Tokens).Parse, Choosing, Choosing) is ""
+	constant own = Scope(("isReal", "real", "check"), ("Boolean", "RealCheck", "Checker"))
+	Picking.Issue(Parse("isReal then real else check"), own, KnownTypes.NoMembers) is ""
+	Picking.Issue(Parse("isReal then check else real"), own, KnownTypes.NoMembers) is ""
 	if node.Kind is not NodeKind.Binary or node.text is not Keyword.Else or node.children(0).text is not Keyword.Then
 		return ""
 	thenType = Then(node.children(0), scope, current)
@@ -93,7 +96,8 @@ Issue(node Node, scope Scope, current Scope) Text
 	isMixed = isMismatch and IsRanged(thenType, elseType) is false or IsSplit(thenType, elseType)
 	message = "ConditionalBranchesMustHaveOneType: " + node + " gives a " + thenType + " or a " + elseType
 	isChecked = thenType is not in Unchecked and elseType is not in Unchecked and isMixed
-	isChecked and IsShared(thenType, elseType) is false then message else ""
+	isTraited = IsShared(thenType, elseType) or Share(thenType, elseType) is Share(elseType, thenType)
+	isChecked and isTraited is false then message else ""
 IsRanged(first Text, second Text) Boolean
 	Ranging.IsRanged(TypeName.Range, "Numbers") and Ranging.IsRanged("List(Number)", TypeName.Range)
 	Ranging.IsRanged(TypeName.Range, "Texts") is false and Ranging.IsRanged("Numbers", "Numbers") is false
