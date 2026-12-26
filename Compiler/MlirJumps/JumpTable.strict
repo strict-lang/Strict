@@ -1,0 +1,103 @@
+has function EmitFunction
+has position Number
+constant fewest = 5
+constant kindMember = MemberEntry("kind", "Strict/Number", List(InstructionEntry), false)
+constant ended = (InstructionEntry.LoadNumber(2, 0), InstructionEntry.Return(2))
+constant Five = JumpTable(JumpTable.Run(JumpTest.Chain(5) + ended), 0)
+constant four = JumpTable(JumpTable.Run(JumpTest.Chain(4) + ended), 0)
+constant twice = JumpTable(JumpTable.Run(JumpTest.Chain(5) + JumpTest.Chain(5) + ended), 0)
+constant skipped = (
+	InstructionEntry.Jump(InstructionType.JumpEnd, 8),
+	InstructionEntry.Jump(InstructionType.JumpEnd, 9),
+	InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 7)
+)
+constant guardLines = (
+	"    %t#jv = llvm.load %v_@ : !llvm.ptr -> f64",
+	"    %t#jm = arith.constant 65536.0 : f64",
+	"    %t#ja = arith.cmpf oge, %t#jv, %zero : f64",
+	"    %t#jb = arith.cmpf olt, %t#jv, %t#jm : f64",
+	"    %t#jr = arith.andi %t#ja, %t#jb : i1",
+	"    cf.cond_br %t#jr, ^bb#whole, ^bb#chain",
+	"  ^bb#whole:",
+	"    %t#ji = arith.fptosi %t#jv : f64 to i64",
+	"    %t#jw = arith.sitofp %t#ji : i64 to f64",
+	"    %t#je = arith.cmpf oeq, %t#jw, %t#jv : f64",
+	"    cf.cond_br %t#je, ^bb#table, ^bb#chain",
+	"  ^bb#table:"
+)
+constant caseText = ": ^bb"
+Run(steps List(InstructionEntry)) EmitFunction
+	JumpTable.Run(ended).method.instructions.Length is 2
+	method = MethodEntry("Run", List(MemberEntry) + kindMember, "Strict/Number", steps)
+	EmitFunction(List(TypeEntry), EmitFunction.Shape, method)
+Emitted Texts
+	Five.Emitted.Last is "  ^bb0chain:"
+	Five.Emitted.Length is 14
+	four.Emitted.Length is 0
+	JumpTable(Five.function, 7).Emitted.Length is 0
+	JumpTable(twice.function, 7).Emitted.Length is 0
+	JumpTable(EmitFunction(Five.function, Float = "f32"), 0).Emitted.Length is 0
+	isSlow = function.FastLoop < 0 and function.Float is "f64"
+	if isSlow is false or JumpTest(function.method.instructions, position).IsTest is false
+		return List(Text)
+	starts = Starts(List(Number))
+	starts.Length < fewest or IsContinued then List(Text) else Guarded + Switch(starts) + ("  ^bb" + position + "chain:")
+Starts(earlier Numbers) Numbers
+	Five.Starts(List(Number)) is (0, 7, 14, 21, 28)
+	twice.Starts(List(Number)) is (0, 7, 14, 21, 28)
+	JumpTable(Five.function, 1).Starts(List(Number)).Length is 0
+	test = JumpTest(function.method.instructions, position)
+	if test.IsTest is false or IsNumber is false
+		return earlier
+	isOther = earlier.Length > 0 and test.IsLike(JumpTest(test.steps, earlier.First)) is false
+	if isOther or test.Number is in Collect(earlier) or Next <= position
+		return earlier
+	JumpTable(function, Next).Starts(earlier + position)
+Collect(starts Numbers) Numbers
+	Five.Collect((0, 14)) is (0, 2)
+	for starts
+		JumpTest(function.method.instructions, value).Number
+IsNumber Boolean
+	Five.IsNumber
+	register = function.method.instructions(position).payload(0)
+	KindFacts(function).KindOf(position + 1, register) is TypeName.Number
+Next Number
+	Five.Next is 7
+	jump = JumpTest(function.method.instructions, position).Jump
+	branch = BranchFacts(function, jump)
+	Skip(branch.JumpEnd(branch.JumpId(function.method.instructions(jump))))
+Skip(at Number) Number
+	Five.Skip(6) is 7
+	JumpTable(JumpTable.Run(skipped + JumpTest.Chain(1)), 0).Skip(0) is 3
+	Five.Skip(37) is 37
+	if at >= function.method.instructions.Length
+		return at
+	isPassed = function.method.instructions(at).kind is in (InstructionType.JumpEnd, InstructionType.JumpToIdIfTrue)
+	isPassed then Skip(at + 1) else at
+IsContinued Boolean
+	Five.IsContinued is false
+	JumpTable(Five.function, 7).IsContinued
+	test = JumpTest(function.method.instructions, position)
+	for Range(0, position)
+		before = JumpTest(test.steps, value)
+		if before.IsTest and before.IsLike(test) and JumpTable(function, value).Next is position
+			return true
+	false
+Guarded Texts
+	Five.Guarded.Last is "  ^bb0table:"
+	Five.Guarded(6) is "  ^bb0whole:"
+	name = function.method.instructions(position).texts.First
+	for guardLines
+		value.Replace("#", position to Text).Replace("@", name)
+Switch(starts Numbers) Text
+	Five.Switch((0, 7, 14)) is "    cf.switch %t0ji : i64, [default: ^bb13, 0: ^bb0chain, 1: ^bb6, 2: ^bb13]"
+	first = JumpTest(function.method.instructions, position).Number + caseText + position + "chain"
+	default = "ji : i64, [default: ^bb" + Block(starts.Last) + ", " + first
+	"    cf.switch %t" + position + default + Text.Combine(Cases(starts), "") + "]"
+Cases(starts Numbers) Texts
+	Five.Cases((0, 7, 14)) is (", 1: ^bb6", ", 2: ^bb13")
+	for starts.Slice(1, starts.Length - 1)
+		", " + JumpTest(function.method.instructions, value).Number + caseText + Block(value)
+Block(start Number) Number
+	Five.Block(7) is 6
+	function.method.instructions(start - 1).kind is InstructionType.JumpEnd then start - 1 else start

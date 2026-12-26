@@ -23,6 +23,7 @@ constant exactSummed = Statements(
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
 	Text.Combine(unsetting.Emitted).IndexOf("@strict_member_unset()") > 0
+	Statements(JumpTable.Five.function, 0).Emitted.Length is JumpTable.Five.Emitted.Length + 2
 	entry = function.method.instructions(position)
 	kind = entry.kind
 	if kind is InstructionType.LoadConstantToRegister
@@ -30,7 +31,7 @@ Emitted Texts
 	if kind is InstructionType.StoreConstantToVariable
 		return LiteralPool(function, position).Literal(PayloadDecoder(entry).Value(0), "%v_" + entry.texts.Last, "")
 	if kind is InstructionType.LoadVariableToRegister
-		return Load(entry)
+		return JumpTable(function, position).Emitted + Load(entry)
 	if kind is InstructionType.StoreRegisterToVariable
 		flat = FlatDictionary(function, position).Store(entry)
 		return flat.Length > 0 then flat else OwnedSlot(function, position).Store(entry)

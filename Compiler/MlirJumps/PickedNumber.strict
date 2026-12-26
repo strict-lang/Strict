@@ -1,0 +1,18 @@
+has kind Number
+constant Unknown = 9
+constant Far = 300
+constant Odd = (0.5, -1, 65536, 1000000000000000000000, 1 / 0, -1 / 0, 0 / 0)
+Picked Number
+	PickedNumber(0).Picked is 5
+	PickedNumber(-1 * 0).Picked is 5
+	PickedNumber(1).Picked is 7
+	PickedNumber(Far).Picked is 1
+	PickedNumber(3).Picked is 6
+	PickedNumber(4).Picked is 2
+	PickedNumber(2).Picked is Unknown
+	PickedNumber.Unpicked is (Unknown, Unknown, Unknown, Unknown, Unknown, Unknown, Unknown)
+	kind is 0 then 5 else kind is 1 then 7 else kind is Far then 1 else kind is 3 then 6 else kind is 4 then 2 else Unknown
+Unpicked Numbers
+	PickedNumber.Unpicked.Length is 7
+	for Odd
+		PickedNumber(value).Picked

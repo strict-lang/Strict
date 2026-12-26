@@ -1,0 +1,83 @@
+has steps List(InstructionEntry)
+has start Number
+constant widest = 65536
+constant loaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "kind")
+constant compared = InstructionEntry.Binary(InstructionType.Equal, (0, 1))
+constant jumped = InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 9)
+constant plain = JumpTest((loaded, InstructionEntry.LoadNumber(1, 7), compared, jumped), 0)
+constant guarded = JumpTest(
+	(
+		loaded,
+		InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0),
+		InstructionEntry.LoadNumber(1, 300),
+		compared,
+		jumped
+	),
+	0
+)
+constant lined = JumpTest(
+	(
+		InstructionEntry(loaded, line = 4),
+		InstructionEntry.LoadNumber(1, 7),
+		InstructionEntry(compared, line = 4),
+		jumped
+	),
+	0
+)
+constant kept = JumpTest(
+	(loaded, InstructionEntry.LoadNumber(1, 7), InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2)), jumped),
+	0
+)
+constant wide = JumpTest((loaded, InstructionEntry.LoadNumber(1, widest), compared, jumped), 0)
+constant other = JumpTest(
+	(
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "other"),
+		InstructionEntry.LoadNumber(1, 7),
+		compared,
+		jumped
+	),
+	0
+)
+constant named = JumpTest((loaded, InstructionEntry.LoadText(1, "a"), compared, jumped), 0)
+Chain(count Number) List(InstructionEntry)
+	JumpTest.Chain(2).Length is 14
+	JumpTest(JumpTest.Chain(2), 7).Number is 1
+	mutable chain = List(InstructionEntry)
+	for count
+		chain = chain + JumpTest.Branch(index)
+	chain
+Branch(number Number) List(InstructionEntry)
+	JumpTest(JumpTest.Branch(4), 0).Number is 4
+	returned = (InstructionEntry.LoadNumber(2, number * 2), InstructionEntry.Return(2))
+	jumping = (compared, InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, number))
+	branch = (loaded, InstructionEntry.LoadNumber(1, number)) + jumping + returned
+	branch + InstructionEntry.Jump(InstructionType.JumpEnd, number)
+IsTest Boolean
+	plain.IsTest and guarded.IsTest and lined.IsTest
+	wide.IsTest is false and named.IsTest is false
+	JumpTest(plain.steps, 1).IsTest is false
+	kept.IsTest is false
+	JumpTest((loaded, InstructionEntry.LoadNumber(1, 7), compared), 0).IsTest is false
+	if steps(start).kind is not InstructionType.LoadVariableToRegister or Jump >= steps.Length or Number < 0
+		return false
+	registers = (steps(start).payload(0), steps(Jump - 2).payload(0))
+	isEqual = steps(Jump - 1).kind is InstructionType.Equal and steps(Jump - 1).payload is List(Number) + 2 + registers
+	isEqual and steps(Jump).kind is InstructionType.JumpToIdIfFalse
+Jump Number
+	plain.Jump is 3 and guarded.Jump is 4
+	compare = start + 3
+	start + 1 < steps.Length and steps(start + 1).kind is InstructionType.CheckError then compare + 1 else compare
+Number Number
+	plain.Number is 7 and guarded.Number is 300
+	wide.Number is Number.NotFound and named.Number is Number.NotFound
+	entry = steps(Jump - 2)
+	if entry.kind is not InstructionType.LoadConstantToRegister or entry.payload(1) is not in (1, 3)
+		return Number.NotFound
+	number = PayloadDecoder(entry).Value(1).number
+	number >= 0 and number < widest and number is number.Floor then number else Number.NotFound
+IsLike(test JumpTest) Boolean
+	plain.IsLike(guarded) and plain.IsLike(lined)
+	plain.IsLike(other) is false
+	first = steps(start)
+	same = test.steps(test.start)
+	first.texts is same.texts and first.payload is same.payload
