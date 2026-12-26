@@ -82,6 +82,13 @@ SkipBrackets(start Number) Number
 		if depth < 1
 			return value + 1
 	header.tokens.Length
+Beside(start Number) Text
+	HeaderWords.Of("List(Text) or Number").Beside(0) is " or Number"
+	HeaderWords.Of("List(Text) Number").Beside(0) is ""
+	HeaderWords.Of("Go(rows List(Number) or List(Text)) Number").Beside(3) is " or Texts"
+	after = SkipBrackets(start + 1)
+	isMixed = after + 1 < header.tokens.Length and header.tokens(after) is Keyword.Or
+	isMixed then " or " + header.TypeName(after + 1) else ""
 Values Texts
 	HeaderWords.Of("has count = 5 6 with value > 0").Values is ("5 6", "value > 0")
 	HeaderWords.Of("Go(a = f(1, 2), b Number with value > 0, c) Number").Values is ("f ( 1 , 2 )", "value > 0")

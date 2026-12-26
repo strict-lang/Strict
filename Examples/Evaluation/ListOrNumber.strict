@@ -1,0 +1,15 @@
+has count Number
+Picked List(Text) or Number
+	ListOrNumber(1).Picked is 1
+	ListOrNumber(2).Picked is ("a", "b")
+	if count > 1
+		return ("a", "b")
+	count
+Size(item List(Text) or Number) Number
+	ListOrNumber(1).Size(5) is 5
+	ListOrNumber(1).Size(("a", "b", "c")) is 3
+	item is Number then item else item.Length
+Total Number
+	ListOrNumber(1).Total is 1
+	ListOrNumber(2).Total is 2
+	Size(Picked)
