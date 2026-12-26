@@ -50,7 +50,15 @@ Qualify(loaded List(TypeEntry)) List(TypeEntry)
 	for loaded
 		short = value.Name.StartsWith(strictPrefix) then value.Name.Substring(strictPrefix.Length) else value.Name
 		if short is in raisedNames
-			TypeEntry(strictPrefix + short, value.members, List(MethodEntry))
+			TypeEntry(Place(short, value.members), value.members, List(MethodEntry))
+Place(short Text, members List(MemberEntry)) Text
+	builders.Place("Error", raising.members) is "Strict/Error"
+	MissingNatives((raising, Builder), "Runtime/Foreign.strict", ".").Place("Error", raising.members) is "Error"
+	MissingNatives((raising, Builder), "Runtime/Foreign.strict", ".").Place("Error", List(MemberEntry)) is "Strict/Error"
+	for types
+		if value.Name is short and value.members is members
+			return short
+	strictPrefix + short
 Stubbed List(TypeEntry) slow
 	builders.Stubbed.First.methods.First.instructions.Length > 0
 	builders.Stubbed.First.Name is Builder.Name
