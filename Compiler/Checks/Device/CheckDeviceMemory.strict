@@ -31,6 +31,43 @@ constant clearF = "\tlogger.Log(\"same \" + same + \" grew \" + (grew / 1048576)
 constant sliceA = "has logger\nTable(count Number) Numbers\n\tDeviceSlice(Logger).Table(2) is (1, 1.125)\n\tfor count\n\t\tindex / 8 + 1\nEnds(table Numbers) Text\n\tDeviceSlice(Logger).Ends((1, 2, 3, 4)) is \"1 3 4\""
 constant sliceB = "\tlet head = table.Slice(0, table.Length / 2)\n\tlet tail = table.Slice(table.Length / 2, table.Length / 2)\n\t(head.First to Text) + \" \" + tail.First + \" \" + table.Length"
 constant sliceC = "Run\n\tlogger.Log(\"sliced \" + Ends(Table(20000)))"
+constant rowsHeld = "RowsHeld"
+constant heldLeast = 60
+constant heldMost = 20
+constant heldText = ", a result its native still writes stays when it is dropped"
+constant holder = ("Fill(count Number) List(Numbers)", "Release Number")
+constant holding = (
+	"#include \"strict.h\"",
+	"STRICT_EXPORT double Holder_Fill(double self, double count)",
+	"{",
+	"\tunsigned char* data = 0;",
+	"\tuint64_t stride = 0;",
+	"\tdouble rows = strict_rows((uint64_t)count, 16384, 8, &data, &stride);",
+	"\tfor (uint64_t row = 0; data && row < (uint64_t)count; row++)",
+	"\t\tmemset(data + row * stride, 1, 16384);",
+	"\tstrict_held(rows);",
+	"\treturn rows;",
+	"}",
+	"STRICT_EXPORT double Holder_Release(double self) { strict_held(0); return 1; }"
+)
+constant heldRows = (
+	"has logger",
+	"Begun(count Number) Number",
+	"\tRowsHeld(Logger).Begun(1) is 1",
+	"\tHolder.Fill(count).Length",
+	"Grown(before Number) Number",
+	"\tRowsHeld(Logger).Grown(Process.MemoryUsed) < 100",
+	"\tProcess.Collect",
+	"\t((Process.MemoryUsed - before) / 1048576).Round",
+	"Run",
+	"\tProcess.Collect",
+	"\tlet before = Process.MemoryUsed",
+	"\tlet begun = Begun(4096)",
+	"\tlet kept = Grown(before)",
+	"\tlet released = Holder.Release",
+	"\tlet held = \"begun \" + begun + \" kept \" + kept + \" MB, released \"",
+	"\tlogger.Log(held + released + \" kept \" + Grown(before) + \" MB\")"
+)
 Run Number
 	folder = "obj/output/DeviceMemory" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -42,15 +79,39 @@ Run Number
 	logger.Log(result)
 	0
 Check(folder Text) Text slow
+	read = Read(folder)
+	if read is Error
+		return read
+	held = Hold(folder)
+	if held is Error
+		return held
+	device = Device(folder)
+	device is Error then device else read + held + device
+Read(folder Text) Text slow
 	code = rowsA + "\n" + rowsB + "\n" + rowsC + "\n" + rowsD
 	rows = CheckGpuResidency.BuiltAndRan(folder, "RowsLeak", code, CheckGpuResidency.Unset, false)
-	if rows is Error
-		return rows
-	grown = Grown(rows)
-	if grown is Error
-		return grown
-	device = Device(folder)
-	device is Error then device else grown + device
+	rows is Error then rows else Grown(rows)
+Hold(folder Text) Text slow
+	Directory.Create(folder + "/native")
+	File(folder + "/Holder.strict").Write(holder)
+	File(folder + "/native/Holder.c").Write(holding)
+	File(folder + "/" + rowsHeld + ".strict").Write(heldRows)
+	built = CheckGpuMemory.RunEveryLoop("build " + folder + "/" + rowsHeld + ".strict", "STRICT_SERVER=0")
+	if built.exitCode is not 0
+		return Error("BuildFailed " + rowsHeld + ": " + built.Output + built.error)
+	held = CheckGpuResidency.Launch(folder, rowsHeld, CheckGpuResidency.Unset)
+	held.exitCode is 0 then Keep(held.Output) else Error("RunFailed " + rowsHeld + ": " + held.Output + held.error)
+Keep(output Text) Text
+	CheckDeviceMemory.Keep("begun 4096 kept 64 MB, released 1 kept 0 MB") is heldText
+	CheckDeviceMemory.Keep("begun 4096 kept 0 MB, released 1 kept 0 MB") is Error
+	CheckDeviceMemory.Keep("begun 4096 kept 64 MB, released 1 kept 64 MB") is Error
+	CheckDeviceMemory.Keep("begun 0") is Error
+	amounts = output.Split(keptText)
+	begun = amounts(1).Split(megabytes).First to Number
+	released = amounts.Last.Split(megabytes).First to Number
+	if begun is Error or released is Error or begun < heldLeast or released > heldMost
+		return Error("ResultBeingWrittenNotHeld: " + output)
+	heldText
 Grown(output Text) Text
 	CheckDeviceMemory.Grown("rows 61440 grew 3 MB") is "A tensor of 6 MB read 60 times grew 3 MB after the first 30"
 	CheckDeviceMemory.Grown("rows 61440 grew 189 MB") is Error

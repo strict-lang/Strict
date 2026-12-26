@@ -26,9 +26,9 @@ Churn(folder Text) Text slow
 Spill(folder Text) Text slow
 	source = CheckMemory.FilledSrc + keptSource + keptLog
 	CheckMemory.RunBuilt(folder + "/GpuKept", source, spillEnvironment, "kept 24 first 5 last 28")
-RunEveryLoop(arguments Text) ProcessResult slow
+RunEveryLoop(arguments Text, setting = "STRICT_GPU=all") ProcessResult slow
 	CheckGpuMemory.RunEveryLoop("version").exitCode is 0
 	win = Process.OperatingSystem is "Windows"
 	strict = "\"" + Process.Find(CheckTests.Tool).executable + "\" " + arguments
-	shell = win then "/c set STRICT_GPU=all&& " + strict else "-c 'STRICT_GPU=all " + strict + "'"
+	shell = win then "/c set " + setting + "&& " + strict else "-c '" + setting + " " + strict + "'"
 	Process.RunTool(win then "cmd" else "sh", shell, CheckMemory.ToolSeconds)

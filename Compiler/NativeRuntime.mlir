@@ -2836,6 +2836,26 @@
     llvm.store %listBits, %pendingSlot : i64, !llvm.ptr
     return %list : f64
   }
+  // the value a native goes on writing into after it returned it (strict.h strict_held): the item of a pinned list, so
+  // neither its count nor a collection frees it when the program drops it, the next value takes its place, 0 is none
+  llvm.mlir.global internal @strict_held_list(0.0 : f64) : f64
+  func.func @strict_held(%value: f64) {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %slot = llvm.mlir.addressof @strict_held_list : !llvm.ptr
+    %made = llvm.load %slot : !llvm.ptr -> f64
+    %isMissing = arith.cmpf oeq, %made, %zero : f64
+    cf.cond_br %isMissing, ^make, ^hold(%made : f64)
+  ^make:
+    %fresh = func.call @strict_list_new(%one, %one) : (f64, f64) -> f64
+    func.call @strict_pin(%fresh) : (f64) -> ()
+    llvm.store %fresh, %slot : f64, !llvm.ptr
+    cf.br ^hold(%fresh : f64)
+  ^hold(%list: f64):
+    %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    func.call @strict_rc_put(%items, %value) : (!llvm.ptr, f64) -> ()
+    return
+  }
   // room for count rows of elements numbers with bits (plus STRICT_KEPT_TOKENS, strict.h strict_rows) laid out like the
   // block of strict_packed_rows: a native writes the numbers of each row at data + row * stride and returns the list,
   // which strict_foreign_rows takes as it is instead of copying the rows

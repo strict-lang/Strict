@@ -281,6 +281,9 @@ static inline double strict_rows(uint64_t count, uint64_t elements, double bits,
 	*stride = size;
 	return strict_numbers_result((strict_numbers*)rows);
 }
+/* Keeps a result whose numbers threads of the native still write after it returned, also when the program drops it,
+   until strict_held gets the next one or 0 for none. Call it on the thread of the program. */
+static inline void strict_held(double value) { (void)value; }
 /* Room for count numbers with bits as a Numbers result like strict_rows, the caller writes them to data. */
 static inline double strict_packed_numbers(uint64_t count, double bits, unsigned char** data)
 {
@@ -297,5 +300,6 @@ static inline double strict_packed_numbers(uint64_t count, double bits, unsigned
 #else
 double strict_rows(uint64_t count, uint64_t elements, double bits, unsigned char** data, uint64_t* stride);
 double strict_packed_numbers(uint64_t count, double bits, unsigned char** data);
+void strict_held(double value);
 #endif
 #endif
