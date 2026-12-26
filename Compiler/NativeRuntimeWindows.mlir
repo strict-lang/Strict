@@ -2483,6 +2483,13 @@
   ^done:
     return %no : i1
   }
+  // the variables of this process, NAME=value each, a zero pointer ends them
+  llvm.func @__p__environ() -> !llvm.ptr
+  func.func private @strict_environment_entries() -> !llvm.ptr {
+    %place = llvm.call @__p__environ() : () -> !llvm.ptr
+    %entries = llvm.load %place : !llvm.ptr -> !llvm.ptr
+    return %entries : !llvm.ptr
+  }
   // children started afterwards inherit it, an empty value removes the variable (_putenv_s also updates getenv)
   func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
     %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr

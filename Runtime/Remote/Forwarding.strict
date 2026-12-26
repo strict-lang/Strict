@@ -80,7 +80,8 @@ ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
 		ServerStart(server).Drop
 		return Unserved
 	claim = Claim(server, socket)
-	request = Resident.Request(Directory.Current, arguments, Resident.Variables, claim)
+	plain = Resident.Request(Directory.Current, arguments, Resident.Variables, claim)
+	request = arguments.First is run then CallerSettings(plain).Send else plain
 	isGreeted = claim is not noClaim and IsGreeted(socket)
 	code = isGreeted then Request(socket, request) else Unserved
 	Socket.Close(socket)

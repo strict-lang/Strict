@@ -21049,9 +21049,58 @@
     return %result : f64
   }
   llvm.mlir.global internal constant @strict_variable_unset("\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00") : !llvm.array<17 x i8>
-  // the value of the environment variable name, "" when it is not set
+  // all variables of the environment as lines NAME=value
+  func.func private @strict_environment_lines() -> f64 {
+    %entries = func.call @strict_environment_entries() : () -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %newLine = arith.constant 10 : i8
+    cf.br ^measure(%none, %none : i64, i64)
+  ^measure(%at: i64, %size: i64):
+    %slot = llvm.getelementptr %entries[%at] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.ptr
+    %entry = llvm.load %slot : !llvm.ptr -> !llvm.ptr
+    %isEntry = llvm.icmp "ne" %entry, %null : !llvm.ptr
+    cf.cond_br %isEntry, ^add, ^room
+  ^add:
+    %length = llvm.call @strlen(%entry) : (!llvm.ptr) -> i64
+    %line = arith.addi %length, %one : i64
+    %grown = arith.addi %size, %line : i64
+    %following = arith.addi %at, %one : i64
+    cf.br ^measure(%following, %grown : i64, i64)
+  ^room:
+    %data = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
+    cf.br ^copy(%none, %none : i64, i64)
+  ^copy(%from: i64, %filled: i64):
+    %isLeft = arith.cmpi slt, %from, %at : i64
+    cf.cond_br %isLeft, ^write, ^made
+  ^write:
+    %source = llvm.getelementptr %entries[%from] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.ptr
+    %setting = llvm.load %source : !llvm.ptr -> !llvm.ptr
+    %bytes = llvm.call @strlen(%setting) : (!llvm.ptr) -> i64
+    %target = llvm.getelementptr %data[%filled] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %copied = llvm.call @memcpy(%target, %setting, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %end = llvm.getelementptr %target[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %newLine, %end : i8, !llvm.ptr
+    %ended = arith.addi %filled, %bytes : i64
+    %after = arith.addi %ended, %one : i64
+    %next = arith.addi %from, %one : i64
+    cf.br ^copy(%next, %after : i64, i64)
+  ^made:
+    %result = func.call @strict_text_made(%data, %size) : (!llvm.ptr, i64) -> f64
+    return %result : f64
+  }
+  // the value of the environment variable name, "" when it is not set, all variables when the name is empty
   func.func private @strict_process_variable(%self: f64, %name: f64) -> f64 {
     %key = func.call @strict_name_whole(%name) : (f64) -> !llvm.ptr
+    %size = func.call @strict_text_size(%name) : (f64) -> i64
+    %none = arith.constant 0 : i64
+    %isAll = arith.cmpi eq, %size, %none : i64
+    cf.cond_br %isAll, ^all, ^one
+  ^all:
+    %lines = func.call @strict_environment_lines() : () -> f64
+    return %lines : f64
+  ^one:
     %result = func.call @strict_environment(%key) : (!llvm.ptr) -> f64
     return %result : f64
   }

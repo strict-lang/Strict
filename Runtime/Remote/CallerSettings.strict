@@ -1,0 +1,47 @@
+has request Text
+constant line = 6
+constant ownPrefix = "STRICT_"
+constant asked = CallerSettings(Resident.Request("C:/a", ("run", "a.strict"), "1", "7")).Send("A=1\nStrictCallerProbe=b=c\n")
+constant separating = Character(3) to Text
+Send(environment = Process.Variable("")) Text
+	CallerSettings(asked).Settings is ("A=1", "StrictCallerProbe=b=c")
+	Resident.Arguments(asked) is ("run", "a.strict") and asked.EndsWith(Resident.Ending)
+	written = environment.Replace("\n", separating).Replace("\t", " ")
+	request.Substring(0, request.Length - Resident.Ending.Length) + "\n" + written + Resident.Ending
+Settings Texts
+	CallerSettings(Resident.Request("C:/a", List(Text) + "test")).Settings.Length is 0
+	lines = request.Split("\n")
+	for (lines.Length > line then lines(line) else "").Split(separating)
+		if value.IndexOf("=") > 0
+			value
+Name(setting Text) Text
+	CallerSettings.Name("Path=C:/a=b") is "PATH" and CallerSettings.Name("none") is ""
+	setting.Substring(0, setting.IndexOf("=").Maximum(0)).Upper
+Apply slow
+	CallerSettings(Resident.Request("C:/a", List(Text) + "test")).Apply is not Error
+	Process.Variable("PATH").Length > 0
+	HostedProcess.Change("StrictCallerProbe", "a") is not Error
+	CallerSettings(asked).Set(CallerSettings(asked).Settings) is not Error
+	Process.Variable("StrictCallerProbe") is "b=c" and HostedProcess.Undo is not Error
+	Process.Variable("StrictCallerProbe") is ""
+	settings = Settings
+	if settings.Length is 0
+		return
+	names = Names(settings)
+	Set(settings)
+	for Process.Variable("").Split("\n")
+		name = CallerSettings.Name(value)
+		if name is not "" and name.StartsWith(ownPrefix) is false and name is not in names
+			HostedProcess.Change(name, "")
+Names(settings Texts) Texts
+	CallerSettings.Names(("Path=a", "b=c")) is ("PATH", "B")
+	for settings
+		CallerSettings.Name(value)
+Set(settings Texts) slow
+	CallerSettings(asked).Set(List(Text) + "STRICT_NEVER=1") is not Error and Process.Variable("STRICT_NEVER") is ""
+	for settings
+		at = value.IndexOf("=")
+		name = value.Substring(0, at)
+		given = value.Substring(at + 1)
+		if name.Upper.StartsWith(ownPrefix) is false and Process.Variable(name) is not given
+			HostedProcess.Change(name, given)

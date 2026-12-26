@@ -104,6 +104,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Socket.Output(socket)
 	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	isCode = Scripted.IsRun(arguments)
+	CallerSettings(request).Apply
 	key = AnswerCache.Key(folder, arguments)
 	isSame = last.folder is "" or last.folder is key or last.folder is folder
 	kept = isCode is false and arguments.Length > 0 and arguments(0) is in (build, test) then RequestRoot(

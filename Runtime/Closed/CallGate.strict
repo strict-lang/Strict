@@ -1,6 +1,6 @@
 has types List(TypeEntry)
 constant doubling = CallGate(List(TypeEntry) + Machine.Doubler)
-constant Verdicts = ("Test passed: ", "Test failed: ", "Test too slow: ", "  got: ")
+constant Verdicts = ("Test passed: ", "Test failed: ", "Test too slow: ", "Test error: ", "  got: ")
 constant passing = List(Text) + "Test passed: a"
 constant Later = (InstructionType.FieldLoad, InstructionType.ConstructValueType, InstructionType.CopyList, InstructionType.CheckError)
 Search Texts
@@ -27,6 +27,7 @@ IsCounting(kind Number) Boolean
 	kind < InstructionType.Print or kind is in Later
 IsVerdict(line Text) Boolean
 	CallGate.IsVerdict("Test failed: a") and CallGate.IsVerdict("a") is false
+	CallGate.IsVerdict("Test error: a")
 	for Verdicts
 		if line.StartsWith(value)
 			return true

@@ -63,10 +63,10 @@ Judge(ran ProcessResult) Number slow
 	Sample.Judge(ProcessResult(10, "refused: NotAllowed: File.Write", "")) is Refused
 	Sample.Judge(ProcessResult(0, "", "")) is Faulty and Sample.Judge(ProcessResult(13, "", "")) is Refused
 	Sample.Judge(ProcessResult(1, "", "Error: OutOfMemory, the program")) is Exhausted
+	Sample.Judge(ProcessResult(11, "Test failed: a\n  got: b\nrefused: c", "")) is Failed
 	if ran.exitCode is unable
 		logger.Log(Unconfined)
-	isTold = ("\n" + ran.Output).IndexOf("\n" + StrangerRun.Refusal) >= 0
-	isTold or ran.exitCode is StrangerRun.Refused then Refused else Known(ran)
+	ran.Output.StartsWith(StrangerRun.Refusal) or ran.exitCode is StrangerRun.Refused then Refused else Known(ran)
 Known(ran ProcessResult) Number
 	Sample.Known(ProcessResult(1, Loud, "")) is Exhausted and Sample.Known(ProcessResult(11, Loud, "")) is Failed
 	Sample.Known(ProcessResult(124, "", "")) is Exhausted and Sample.Known(ProcessResult(1, Late + "3 s", "")) is Exhausted

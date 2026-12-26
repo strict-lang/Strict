@@ -29,6 +29,7 @@ IsFolder(name Text) Boolean slow
 IsKnown(variable Text) Boolean slow
 	ForeignNames.IsKnown("PATH")
 	ForeignNames.IsKnown("PATH" + Hidden) is false
+	ForeignNames.IsKnown(Hidden) is false
 	Process.Variable(variable) is not ""
 Run(tool Text) Number slow
 	ForeignNames.Run(ForeignArguments.Strict + Hidden) is not 0
