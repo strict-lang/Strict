@@ -166,6 +166,6 @@ InstallLines Texts
 	Missing.InstallLines.First is "git clone --depth 1 https://github.com/emscripten-core/emsdk.git C:/s/Tools/emsdk"
 	Missing.InstallLines(1) is "C:/s/Tools/emsdk/emsdk install latest"
 	Missing.InstallLines.Last is "C:/s/Tools/emsdk/emsdk activate latest"
-	folder = tools.root + "/Tools/emsdk"
+	folder = InstalledLibrary.Share(tools.root) + "/Tools/emsdk"
 	cloned = "git clone --depth 1 https://github.com/emscripten-core/emsdk.git " + folder
 	(cloned, folder + "/emsdk install latest", folder + "/emsdk activate latest")

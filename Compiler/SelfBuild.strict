@@ -11,12 +11,15 @@ constant check = "check"
 constant test = "test"
 constant held = " is older than the pulled Strict sources, not rebuilt while obj/Strict.hold exists"
 constant edited = " is older than the Strict sources, strict build full updates it"
+constant unmatched = " has a library of another build in obj/Library, the open Strict folder is used"
 constant strictFiles = "*.strict"
 constant objFolder = "/obj"
 constant build = "build"
 Rebuilt(arguments Texts) Number slow
 	SelfBuild("obj/output/Missing", "Missing.exe").Rebuilt(List(Text) + test) is Current
 	SelfBuild(".", "strict.exe").Rebuilt(List(Text) + "stop") is Current
+	if IsTold(arguments) and InstalledLibrary.Own.IsStale and SelfTarget(SelfBuild(root, executable)).IsRoot is false
+		logger.Log(Shown + unmatched)
 	if IsSkipped(arguments)
 		return Current
 	isPulled = HoldCheck(root).IsPulled(Checked)

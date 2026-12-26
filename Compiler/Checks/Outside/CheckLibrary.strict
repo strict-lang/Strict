@@ -1,0 +1,71 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant variables = ("STRICT_SERVER", "STRICT_LIBRARY")
+constant kept = "7"
+constant strictFolder = "/Strict"
+constant marked = "/Math/Marked.strict"
+constant which = "run App/Which.strict"
+constant openText = "open"
+constant copyText = "copy"
+constant asking = "has logger\nRun\n\tlogger.Log(Marked(1).Only)"
+constant failing = "has logger\nRun\n\tlogger.Log(\"\" + Marked(1).Count(2))"
+constant counting = "Count(most Number) Number\n\tMarked(1).Count(1) is 1\n\tif most > 1\n\t\treturn Error(\"Stopped\")\n\tmost"
+Run Number
+	home = Directory.Current
+	folder = Directory.Temporary + "/LibraryChecks_" + Process.Id
+	Switch("0", "")
+	prepared = Prepare(CleanFolder(folder))
+	problem = prepared is "" then Compare(CleanFolder(folder)) else prepared
+	Directory.Change(home)
+	Switch("", "")
+	if problem is not ""
+		return Error("LibraryCheck:" + problem)
+	Directory.Delete(folder)
+	logger.Log("CheckLibrary passed: other folders use the library of the installed strict, this folder the open one")
+	0
+Switch(server Text, library Text)
+	Process.ChangeVariable(variables.First, server)
+	Process.ChangeVariable(variables.Last, library)
+Prepare(strict CleanFolder) Text slow
+	copy = CleanFolder(strict.Root + InstalledLibrary.Folder + "/" + kept)
+	exported = strict.Export + copy.Export
+	Mark(strict.Root, openText)
+	Mark(copy.Root, copyText)
+	made = exported + strict.Finish(tool) + copy.Finish(tool)
+	InstalledLibrary(strict.Executable).Note(kept)
+	File(copy.Root + TestedState.CommitFile).Write(TestedState.Head(copy.Root))
+	CodegenStamp(copy.Root).Promote(strict.Executable)
+	Directory.Create(strict.folder + "/Own/.git")
+	Directory.Create(strict.folder + "/Own/App")
+	File(strict.folder + "/Own/App/Which.strict").Write(asking)
+	File(strict.folder + "/Own/App/Failing.strict").Write(failing)
+	made
+Mark(root Text, name Text) slow
+	quoted = "\"" + name + "\"\n"
+	File(root + marked).Write("has number\nOnly Text\n\tMarked(1).Only is " + quoted + "\t" + quoted + counting)
+Compare(strict CleanFolder) Text slow
+	Directory.Change(strict.folder + "/Own")
+	used = CheckPaths.Expect(strict.Executable, which, 0, copyText)
+	named = CheckPaths.Expect(strict.Executable, "run App/Failing.strict", 1, strictFolder + marked)
+	Switch("0", openText)
+	switched = CheckPaths.Expect(strict.Executable, which, 0, openText)
+	Switch("0", "")
+	used + named + switched + Protect(strict) + Inside(strict) + Stale(strict)
+Protect(strict CleanFolder) Text slow
+	command = "build App/Which.strict " + Platform.NameOf(Platform.Current).Lower
+	allowed = CheckPaths.Expect(strict.Executable, command, 0, "Total: ")
+	source = File(strict.Root + InstalledLibrary.Folder + "/" + kept + strictFolder + marked)
+	before = source.ReadText
+	source.Write(before + "\n")
+	refused = CheckPaths.Expect(strict.Executable, command, 1, "is not as in the tested commit")
+	source.Write(before)
+	allowed + refused
+Inside(strict CleanFolder) Text slow
+	File(strict.Root + "/Examples/Which.strict").Write(asking)
+	Directory.Change(strict.Root + "/Examples")
+	CheckPaths.Expect(strict.Executable, "run Which.strict", 0, openText)
+Stale(strict CleanFolder) Text slow
+	Directory.Change(strict.folder + "/Own")
+	File(InstalledLibrary(strict.Executable).Mark).Write("1")
+	told = CheckPaths.Expect(strict.Executable, "check App/Which.strict", 0, "has a library of another build")
+	told + CheckPaths.Expect(strict.Executable, which, 0, openText)

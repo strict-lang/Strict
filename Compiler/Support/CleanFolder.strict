@@ -1,7 +1,7 @@
 has folder Text
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant git = "git"
-constant tar = "tar"
+constant tar = IsWindows then "C:/Windows/System32/tar.exe" else "tar"
 constant gitFolder = "/.git"
 constant listed = "ls-files -c -o --exclude-standard"
 constant marking = "update-ref refs/remotes/origin/master HEAD"

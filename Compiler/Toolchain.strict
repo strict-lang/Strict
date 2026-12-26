@@ -64,9 +64,9 @@ Folders Texts
 	Toolchain(OnWindows, isWeb = true).Folders.First is "C:/s/Tools/emsdk/upstream/bin/"
 	Toolchain(OnWindows, isWeb = true).Folders.Length is 4
 	release = platform is Platform.MacOS then MacOSTools.Release else linuxRelease
-	unix = List(Text) + (root + toolsText + release + binText)
+	unix = List(Text) + (InstalledLibrary.Share(root) + toolsText + release + binText)
 	folders = platform is Platform.Windows then windowsFolders else unix
-	emsdk = root + "/Tools/emsdk/upstream/"
+	emsdk = InstalledLibrary.Share(root) + "/Tools/emsdk/upstream/"
 	isWeb then List(Text) + (emsdk + "bin/") + folders + (emsdk + "emscripten/") else folders
 Extension Text
 	OnWindows.Extension is ".exe"
@@ -106,7 +106,9 @@ InstallLines(missing Texts) Texts
 	others = missing - emcc
 	isGnu = platform is Platform.Windows and isWeb is false and WindowsLink.IsGnu
 	needed = isGnu then others - clang + clang else others
-	host = needed.Length is 0 then List(Text) else List(Text) + ToolScript(root, platform).Line(needed)
+	host = needed.Length is 0 then List(Text) else List(Text) + ToolScript(
+		InstalledLibrary.Share(root), platform
+	).Line(needed)
 	host + (emcc is in missing then WebBuild(value).InstallLines else List(Text))
 Launch(script Text) Text
 	OnWindows.Launch("C:/s/Tools/Install.cmd") is "/c start \"Strict tools\" cmd /k \"C:\\s\\Tools\\Install.cmd\""
@@ -119,8 +121,8 @@ Installing(missing Texts) Text
 	if missing.Length is 0
 		return ""
 	isWindows = platform is Platform.Windows
-	script = root + toolsText + (isWindows then "Install.cmd" else "install.sh")
-	ignore(ToolScript(root, platform).Write)
+	script = InstalledLibrary.Share(root) + toolsText + (isWindows then "Install.cmd" else "install.sh")
+	ignore(ToolScript(InstalledLibrary.Share(root), platform).Write)
 	File(script).Write(Text.Combine(InstallLines(missing), "\n"))
 	started = Process.RunTool(isWindows then "cmd" else "sh", Launch(script))
 	where = isWindows then " in a new window" else " in the background (" + root + "/Tools/install.log)"

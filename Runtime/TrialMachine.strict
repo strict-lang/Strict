@@ -77,7 +77,7 @@ Stage(trial TypeEntry, folder Text) Machine slow
 	entries = machine.prototypes.entries
 	fresh = (List(VmValue) + Natives(types).Fresh(trial)) + entries.Slice(1, entries.Length - 1)
 	mutable sources = machine.sources
-	sources(trial.Name) = TypeSource(trial).Locate(folder)
+	sources(trial.Name) = InstalledLibrary.Show(TypeSource(trial).Locate(folder))
 	mutable places = machine.places
 	places(trial.Name) = 0
 	Machine(machine, types = types, prototypes = ConstantCache(fresh), folder = folder, sources = sources, places = places)

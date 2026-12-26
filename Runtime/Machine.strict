@@ -73,7 +73,7 @@ Prepared Machine
 	mutable placed = Dictionary(Text, Number)
 	for types
 		created.Add(Natives(types).Fresh(value))
-		located(value.Name) = TypeSource(value).Locate(folder)
+		located(value.Name) = InstalledLibrary.Show(TypeSource(value).Locate(folder))
 		placed(value.Name) = index
 	prepared = Machine(types, ConstantCache(created), folder, isTracing, located, isSampling = isSampling)
 	Constants(Machine(prepared, places = placed)).Computed

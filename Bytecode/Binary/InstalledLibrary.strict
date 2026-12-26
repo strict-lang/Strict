@@ -1,0 +1,58 @@
+has executable Text
+constant Folder = "/obj/Library"
+constant markName = "/installed.txt"
+constant named = "/Strict"
+constant switchName = "STRICT_LIBRARY"
+constant home = "C:/s/Strict"
+constant copied = home + Folder + "/5" + named
+constant tried = "obj/output/Libraried"
+constant sample = InstalledLibrary(tried + "/strict.exe")
+constant isMade = Directory.Create(tried + Folder) is not Error and File(sample.executable).Write("x") is not Error
+constant Own = InstalledLibrary(Process.Current.executable)
+constant IsKeeping = Process.Variable(switchName) is "keep"
+constant place = Process.Variable(switchName) is "open" then "" else Own.Noted
+Home Text
+	sample.Home is tried
+	Path(executable).PathOnly.text
+Mark Text
+	sample.Mark is "obj/output/Libraried/obj/Library/installed.txt"
+	Home + Folder + markName
+Noted Text slow
+	InstalledLibrary("obj/output/Missing/strict.exe").Noted is ""
+	isMade and sample.Note("7") is not Error and sample.Noted is Folder + "/7" + named
+	File(sample.Mark).Write(("1", "7")) is not Error and sample.Noted is ""
+	lines = File(Mark).Exists then File(Mark).ReadLines else List(Text)
+	lines.Length is 2 and lines.First is Stamp then Folder + "/" + lines.Last + named else ""
+Stamp Text slow
+	InstalledLibrary("obj/output/Missing/strict.exe").Stamp is "0"
+	File(executable).Exists then File(executable).Modified to Text else "0"
+Note(name Text) slow
+	isMade and sample.Note("8") is not Error and File(sample.Mark).ReadLines is (sample.Stamp, "8")
+	Directory.Create(Home + Folder)
+	File(Mark).Write((Stamp, name))
+IsStale Boolean slow
+	isMade and sample.Note("9") is not Error and sample.IsStale is false
+	File(sample.Mark).Write("1") is not Error and sample.IsStale
+	InstalledLibrary("obj/output/Missing/strict.exe").IsStale is false
+	Process.Variable(switchName) is not "open" and File(Mark).Exists and Noted is ""
+IsUsed(current Text) Boolean
+	Own.IsUsed(Own.Home) is false
+	place is not "" and IsInside(current, RealPath.Home) is false
+From(base Text) Text
+	InstalledLibrary.From(".") is "."
+	InstalledLibrary.From(Directory.Current) is Directory.Current
+	place is "" or IsInside(Directory.Current, base) then base else base + place
+IsInside(current Text, base Text) Boolean
+	InstalledLibrary.IsInside("C:\\s\\Strict\\Math", home) and InstalledLibrary.IsInside(home, home)
+	InstalledLibrary.IsInside(home + "Comfy", home) is false
+	(current.Replace("\\", "/") + "/").StartsWith(base + "/")
+Share(root Text) Text
+	InstalledLibrary.Share(copied) is home and InstalledLibrary.Share(home) is home and InstalledLibrary.Share(".") is "."
+	at = root.IndexOf(Folder + "/")
+	at < 0 then root else root.Substring(0, at)
+Show(path Text) Text
+	InstalledLibrary.Show(copied + "/Math/Size.strict") is home + "/Math/Size.strict"
+	InstalledLibrary.Show("Math/Size.strict") is "Math/Size.strict"
+	at = path.IndexOf(Folder + "/")
+	inner = path.IndexOf(named + "/", at + Folder.Length)
+	at < 0 or inner < 0 then path else path.Substring(0, at) + path.Substring(inner + named.Length)
