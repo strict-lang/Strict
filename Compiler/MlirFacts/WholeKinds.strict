@@ -1,12 +1,119 @@
 has function EmitFunction
-constant Natives = ("Strict/Text.Length", "Strict/Boolean.not")
 constant Slots = 4
+constant maximumDepth = 8
+constant strictText = "Strict/Text"
+constant strictNumber = "Strict/Number"
+constant length = "Length"
+constant sizeName = "Size"
+constant lettersName = "letters"
+constant otherName = "other"
+constant characterListType = "Strict/List(Character)"
+constant lineName = "line"
+constant lineLoaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, lineName)
+constant charsField = InstructionEntry(InstructionType.FieldLoad, ("characters", TypeName.Text), (1, 0, -1, -2))
+constant linedType = TypeEntry("Strict/Lined", List(MemberEntry) + MemberEntry(lineName, strictText, List(InstructionEntry), false), List(MethodEntry))
+constant TraitLength = InstructionEntry.Invoke(1, ("Strict/Length", length, strictNumber), List(Number), 0)
+constant CharactersLength = InstructionEntry.Invoke(2, (characterListType, length, strictNumber), List(Number), 1)
+constant ownLength = InstructionEntry.Invoke(1, ("Strict/Length", length, strictNumber), List(Number), -1)
+constant fileLength = InstructionEntry.Invoke(1, ("Strict/File", length, strictNumber), List(Number), 0)
+constant countedLength = InstructionEntry.Invoke(1, (strictText, length, strictNumber, "at"), List(Number) + 0, 0)
+constant TraitMeasured = EmitFunction(
+	List(TypeEntry) + linedType,
+	linedType,
+	MethodEntry(sizeName, List(MemberEntry), strictNumber, (lineLoaded, TraitLength, InstructionEntry.Return(1)))
+)
+constant CharactersMeasured = EmitFunction(
+	List(TypeEntry) + linedType,
+	linedType,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry),
+		strictNumber,
+		(lineLoaded, charsField, CharactersLength, InstructionEntry.Return(2))
+	)
+)
+constant Parameterized = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry) + MemberEntry(otherName, strictText, List(InstructionEntry), false),
+		strictNumber,
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, otherName),
+			charsField,
+			CharactersLength,
+			InstructionEntry.Return(2)
+		)
+	)
+)
+constant CharacterListed = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry) + MemberEntry(lettersName, characterListType, List(InstructionEntry), false),
+		strictNumber,
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, lettersName),
+			TraitLength,
+			InstructionEntry.Return(1)
+		)
+	)
+)
+constant NumberListed = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false),
+		strictNumber,
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
+			TraitLength,
+			InstructionEntry.Return(1)
+		)
+	)
+)
+constant aliased = EmitFunction(
+	List(TypeEntry) + linedType,
+	linedType,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry),
+		strictNumber,
+		(
+			lineLoaded,
+			charsField,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, lettersName),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, lettersName),
+			TraitLength,
+			InstructionEntry.Return(1)
+		)
+	)
+)
+constant valuedCompare = EmitFunction(
+	List(TypeEntry) + linedType,
+	linedType,
+	MethodEntry(
+		sizeName,
+		List(MemberEntry),
+		strictNumber,
+		(
+			InstructionEntry.LoadNumber(0, 1),
+			InstructionEntry.LoadNumber(1, 2),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, lineName),
+			InstructionEntry(InstructionType.Equal, List(Text), (3, 0, 1, 2)),
+			InstructionEntry.Return(2)
+		)
+	)
+)
 Member Text
-	WholeKinds(WholeText.Sample.function).Member is "line"
+	WholeKinds(WholeText.Sample.function).Member is lineName
 	WholeKinds(WholeTypes.Halving.function).Member is ""
 	stored = Traits(function.types).Order(function.type)
-	isText = Layout(function).Represent(TypeEntry.ShortName(function.type.Name)) is "Text"
-	(isText and stored.Length is 1 then stored.First.typeName is "Strict/Text" else false) then stored.First.Name else ""
+	isText = Layout(function).Represent(TypeEntry.ShortName(function.type.Name)) is TypeName.Text
+	(isText and stored.Length is 1 then stored.First.typeName is strictText else false) then stored.First.Name else ""
 Self Text
 	WholeKinds(WholeText.Sample.function).Self is "t"
 	WholeKinds(WholeText.Plain.function).Self is ""
@@ -16,36 +123,85 @@ Self Text
 		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is member
 			return "t"
 	""
-IsText(name Text) Boolean
-	WholeKinds(WholeText.Sample.function).IsText("line")
-	WholeKinds(WholeText.Sample.function).IsText("letters")
+IsText(name Text, depth = 0) Boolean
+	WholeKinds(WholeText.Sample.function).IsText(lineName)
+	WholeKinds(WholeText.Sample.function).IsText(lettersName)
+	WholeKinds(Parameterized).IsText(otherName)
+	WholeKinds(CharacterListed).IsText(lettersName) is false
 	WholeKinds(WholeText.Sample.function).IsText("at") is false
 	WholeKinds(WholeTypes.Halving.function).IsText("") is false
-	if name is not "" and name is Member
+	if name is not "" and depth <= maximumDepth and (name is Member or IsTextParameter(name))
 		return true
+	mutable found = false
 	for function.method.instructions
-		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
-			writer = KindFacts(function).Writer(index, value.payload(0))
-			if writer >= 0 then Kind(function.method.instructions(writer)) is "t" else false
-				return true
+		if depth <= maximumDepth and value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+			if IsTextRegister(value.payload(0), index, depth + 1) is false
+				return false
+			found = true
+	name is not "" and found
+IsTextParameter(name Text) Boolean
+	WholeKinds(Parameterized).IsTextParameter(otherName)
+	WholeKinds(CharacterListed).IsTextParameter(lettersName) is false
+	WholeKinds(WholeText.Sample.function).IsTextParameter("at") is false
+	for function.method.parameters
+		if value.Name is name and value.typeName is strictText
+			return true
 	false
-Kind(entry InstructionEntry) Text
+IsTextRegister(register Number, at Number, depth = 0) Boolean
+	WholeKinds(WholeText.Sample.function).IsTextRegister(0, 1)
+	WholeKinds(WholeText.Sample.function).IsTextRegister(1, 2)
+	WholeKinds(Parameterized).IsTextRegister(1, 2)
+	WholeKinds(WholeChild.Brightening.function).IsTextRegister(1, 4) is false
+	WholeKinds(WholeText.Sample.function).IsTextRegister(-1, 1) is false
+	writer = register < 0 or depth > maximumDepth then Number.NotFound else KindFacts(function).Writer(at, register)
+	if writer < 0
+		return false
+	for Range(writer + 1, at)
+		if function.method.instructions(value).kind is InstructionType.JumpEnd
+			return false
+	source = function.method.instructions(writer)
+	if source.kind is InstructionType.LoadVariableToRegister
+		return IsText(source.texts(0), depth + 1)
+	Kind(source) is "t" and IsTextRegister(source.payload(1), writer, depth + 1)
+Kind(entry InstructionEntry, at = -1) Text
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Aliased(1)) is "t"
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Numbered(0)) is "i"
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Measured) is "i"
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Inverted) is "i"
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Picked(0)) is ""
+	WholeKinds(TraitMeasured).Kind(TraitLength, 1) is "i" and WholeKinds(Parameterized).Kind(CharactersLength, 2) is "i"
+	WholeKinds(CharactersMeasured).Kind(CharactersLength, 2) is "i"
+	WholeKinds(WholeChild.Brightening.function).Kind(WholeChild.Lengths(4), 4) is ""
+	WholeKinds(CharacterListed).Kind(TraitLength, 1) is "" and WholeKinds(NumberListed).Kind(TraitLength, 1) is ""
+	WholeKinds(TraitMeasured).Kind(ownLength, 1) is "" and WholeKinds(TraitMeasured).Kind(fileLength, 1) is ""
 	field = entry.kind is InstructionType.FieldLoad then entry.texts(0) + " " + entry.texts(1) else ""
 	if entry.kind is not InstructionType.Invoke
 		return field is "characters Text" then "t" else field is "number Character" then "i" else ""
-	PayloadDecoder(entry).Text(1) + "." + PayloadDecoder(entry).Text(2) is in Natives then "i" else ""
+	decoder = PayloadDecoder(entry)
+	if decoder.Text(1) + "." + decoder.Text(2) is "Strict/Boolean.not" and decoder.ArgumentCount is 0
+		return "i"
+	IsTextLength(decoder, at) then "i" else ""
+IsTextLength(decoder PayloadDecoder, at Number) Boolean
+	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(TraitLength), 1)
+	WholeKinds(aliased).IsTextLength(PayloadDecoder(TraitLength), 4)
+	WholeKinds(WholeChild.Brightening.function).IsTextLength(PayloadDecoder(WholeChild.Lengths(4)), 4) is false
+	WholeKinds(CharacterListed).IsTextLength(PayloadDecoder(TraitLength), 1) is false
+	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(ownLength), 1) is false
+	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(countedLength), 1) is false
+	if decoder.Text(2) is not length or decoder.ArgumentCount is not 0
+		return false
+	if at < 0 or at >= function.method.instructions.Length
+		return decoder.Text(1) is strictText
+	isOwner = TypeEntry.ShortName(decoder.Text(1)) is in (TypeName.Text, length, "List(Character)", "List")
+	isOwner and IsTextRegister(decoder.Instance, at)
 IsNumber(at Number) Boolean
 	WholeKinds(WholeText.Sample.function).IsNumber(1)
 	WholeKinds(WholeText.Compared.function).IsNumber(2) is false
+	WholeKinds(valuedCompare).IsNumber(3)
 	entry = function.method.instructions(at)
 	if entry.kind is not in WholeFunction.Arithmetic + WholeFunction.Comparisons
 		return true
-	(KindFacts(function).IsText(at, entry.payload(0)) or KindFacts(function).IsText(at, entry.payload(1))) is false
+	(KindFacts(function).IsText(at, entry.payload(1)) or KindFacts(function).IsText(at, entry.payload(2))) is false
 Extra(entry InstructionEntry, callee EmitFunction) Number
 	WholeKinds(WholeText.Sample.function).Extra(WholeText.Owning, WholeText.Sized.function) is 1
 	WholeKinds(WholeText.Sample.function).Extra(WholeText.Passing, WholeText.Plain.function) is 0
@@ -70,6 +226,9 @@ Source(register Number, at Number) Text
 	isLoaded and loaded.texts(0) is in function.method.ParameterNames then loaded.texts(0) else ""
 IsFlat Boolean
 	WholeKinds(WholeFlat.Sized.function).IsFlat
+	WholeKinds(WholeText.Sample.function).IsFlat is false
+	if "t" is in WholeFunction(function).Kinds
+		return false
 	for function.method.instructions
 		if value.kind is InstructionType.Invoke and IsFlatCall(value, index) is false
 			return false
@@ -77,7 +236,7 @@ IsFlat Boolean
 IsFlatCall(entry InstructionEntry, at Number) Boolean
 	WholeKinds(WholeFlat.Sized.function).IsFlatCall(WholeFlat.Fitting, 5)
 	helper = Helpers(function, at).NativeHelper(entry, PayloadDecoder(entry))
-	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
+	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", length) or helper is not ""
 	if WholeFunction(function).IsBuilt(entry) or isNative
 		return true
 	callee = WholeFunction(function).Callee(entry)

@@ -98,8 +98,10 @@ Access(statements WholeStatements, entry InstructionEntry) Texts
 	statements.Variable(entry.texts(0)) is "t" then Read(statements, entry) else statements.Read(entry)
 Native(statements WholeStatements, entry InstructionEntry) Texts
 	Sized.Native(Reading, Measured) is Sized.Call(Reading, Measured)
+	WholeText(WholeKinds.TraitMeasured).Native(Reading.At(1), WholeKinds.TraitLength).Length is 4
 	Sample.Native(Reading, WholeTypes.Halves(3)) is WholeNative(Reading).Emit(WholeTypes.Halves(3))
-	WholeKinds(function).Kind(entry) is "" then WholeNative(statements).Emit(entry) else Call(statements, entry)
+	isWhole = WholeKinds(function).Kind(entry, statements.position) is not ""
+	isWhole then Call(statements, entry) else WholeNative(statements).Emit(entry)
 Own(statements WholeStatements, kinds Number, reads Number) Texts
 	Sample.Own(Reading, 1, 1).Length is 0
 	Sample.Own(Reading, 0, 1).Length is 0

@@ -111,7 +111,7 @@ Natural(at Number, registers Text, variables Text, naturals Text) Text
 		return variables(function.VariableNames.Index(entry.texts(0))) to Text
 	if kind > InstructionType.StoreSeparator and kind < InstructionType.Power
 		return Calculate(entry, at, registers, naturals)
-	kind is in (InstructionType.Invoke, InstructionType.FieldLoad) then Call(entry) else "i"
+	kind is in (InstructionType.Invoke, InstructionType.FieldLoad) then Call(entry, at) else "i"
 Calculate(entry InstructionEntry, at Number, registers Text, naturals Text) Text
 	Halving.Calculate(Halves(2), 2, "iiii", "ii") is "i"
 	Byting.Calculate(Halves(2), 2, "iiii", "ii") is "i"
@@ -137,11 +137,12 @@ Operands(entry InstructionEntry, at Number, registers Text, naturals Text) Text
 	Shadowed.Operands(KernelSamples.Calls(2), 2, Shadowed.Part(0), Shadowed.Part(2)) is "i"
 	left = Reaching(entry.payload(1), at, registers, naturals)
 	(left + Reaching(entry.payload(2), at, registers, naturals)).IndexOf("f") < 0 then "i" else "f"
-Call(entry InstructionEntry) Text
+Call(entry InstructionEntry, at = -1) Text
 	WholeTypes(WholeInstance.Sized.function).Call(WholeInstance.Sizing.instructions(1)) is "d"
 	Halving.Call(Halves(3)) is "i"
-	if WholeKinds(function).Kind(entry) is not ""
-		return WholeKinds(function).Kind(entry)
+	WholeTypes(WholeKinds.TraitMeasured).Call(WholeKinds.TraitLength, 1) is "i"
+	if WholeKinds(function).Kind(entry, at) is not ""
+		return WholeKinds(function).Kind(entry, at)
 	if entry.kind is InstructionType.FieldLoad
 		memberKind = WholeInstance(function).MemberKind(entry.texts(1), entry.texts(0))
 		return memberKind is "" then "-" else memberKind
