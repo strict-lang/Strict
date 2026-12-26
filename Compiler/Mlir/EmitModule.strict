@@ -18,8 +18,8 @@ constant Halving = EmitModule(List(TypeEntry) + KernelSamples.Halves + EmitFunct
 constant Scaled = EmitModule(List(TypeEntry) + WgslShader.Scaling, "Scaled")
 constant Shaded = EmitModule(Scaled.types, "Scaled", platform = Platform.Web)
 constant Started = EmitModule(List(TypeEntry) + TypeEntry(Counters.types.First, methods = (MethodEntry.CountingLoop, ProgramEntry.Start)), "Run")
-constant Floor = MethodEntry("Floor", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
-constant Floored = EmitModule(
+constant Halved = MethodEntry("Halved", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
+constant Wrapped = EmitModule(
 	(
 		TypeEntry(
 			"Strict/Caller",
@@ -28,11 +28,11 @@ constant Floored = EmitModule(
 				"Run",
 				List(MemberEntry),
 				"None",
-				InstructionEntry.Invoke(0, ("Strict/Degrees", "Floor", "Strict/Number"), List(Number), -1)
+				InstructionEntry.Invoke(0, ("Strict/Degrees", "Halved", "Strict/Number"), List(Number), -1)
 			)
 		),
 		Layout.Degrees,
-		TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry) + Floor)
+		TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry) + Halved)
 	),
 	"Run"
 )
@@ -162,7 +162,7 @@ Functions List(EmitFunction) slow
 	Counters.Functions.Length is 1
 	Pair.Functions.Length is 2
 	Pair.Text.IndexOf("@Other_Run_0(%self1)") > 0
-	Floored.Functions.Last.Symbol is "Number_Floor_0"
+	Wrapped.Functions.Last.Symbol is "Number_Halved_0"
 	Started.Functions.Last.Symbol is "Counter_$Start_0"
 	Linked.functions
 Linked CallCycles slow
