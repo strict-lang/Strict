@@ -24409,15 +24409,16 @@
     %one = arith.constant 1.0 : f64
     %start = arith.constant 0 : i64
     %step = arith.constant 1 : i64
-    // only text lists can shortcut pointer identity without checking for NaN elements
+    // one immutable list is equal to itself without comparing its items, only numbers are looked through for a NaN:
+    // the compiler asks for each step of a method whether its list of steps is still the same one (KindTable)
     %leftBits = arith.bitcast %left : f64 to i64
     %rightBits = arith.bitcast %right : f64 to i64
     %isSame = arith.cmpi eq, %leftBits, %rightBits : i64
-    %textFn = func.constant @strict_text_equal : (f64, f64) -> f64
+    %numberFn = func.constant @strict_equal_number : (f64, f64) -> f64
     %givenFn = builtin.unrealized_conversion_cast %element : (f64, f64) -> f64 to !llvm.ptr
-    %knownTextFn = builtin.unrealized_conversion_cast %textFn : (f64, f64) -> f64 to !llvm.ptr
-    %isTextList = llvm.icmp "eq" %givenFn, %knownTextFn : !llvm.ptr
-    %canShortcut = arith.andi %isSame, %isTextList : i1
+    %knownFn = builtin.unrealized_conversion_cast %numberFn : (f64, f64) -> f64 to !llvm.ptr
+    %isOther = llvm.icmp "ne" %givenFn, %knownFn : !llvm.ptr
+    %canShortcut = arith.andi %isSame, %isOther : i1
     cf.cond_br %canShortcut, ^equal, ^measure
   ^measure:
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64

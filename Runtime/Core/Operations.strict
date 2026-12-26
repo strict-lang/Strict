@@ -88,7 +88,7 @@ IsSame(left VmValue, right VmValue) Boolean
 		if left.kind is TypeName.Text
 			return left.text is right.text
 		if left is right
-			return true
+			return ValueSearch.IsDefined(left.items)
 	compared = Comparable(left)
 	other = Comparable(right)
 	isError = compared.kind is strictError and other.kind is strictError
@@ -102,7 +102,7 @@ IsAlike(left VmValue, right VmValue) Boolean
 	IsAlike(VmValue(Unset, items = OneTwo.items + Letter), Unset)
 	IsAlike(Unset, VmValue("Strict/Cat", 0, "", Wrapped.items + OneTwo.items)) is false
 	if left is right
-		return true
+		return ValueSearch.IsDefined(left.items)
 	isShaped = left.number is right.number and left.text is right.text and left.items.Length is right.items.Length
 	if isShaped is false or TypeEntry.ShortName(left.kind) is not TypeEntry.ShortName(right.kind)
 		return false

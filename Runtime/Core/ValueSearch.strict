@@ -83,4 +83,12 @@ Matches(left VmValue, right VmValue) Boolean
 	ValueSearch.Matches(VmValue("A", 0, "", List(VmValue)), VmValue.None) is false
 	ValueSearch.Matches(VmValue.OfList(VmValue.OfNumber(1)), VmValue.EmptyList) is false
 	isScalar = left.text is right.text and left.number is right.number
-	isScalar then (left.kind is right.kind then left.items is right.items else false) else false
+	(isScalar and left.kind is right.kind then left.items is right.items else false) and ValueSearch.IsDefined(left.items)
+IsDefined(elements List(VmValue)) Boolean
+	ValueSearch.IsDefined(List(VmValue) + VmValue.OfNumber(1))
+	ValueSearch.IsDefined((VmValue.OfNumber(1), Operations.Undefined)) is false
+	ValueSearch.IsDefined((VmValue.OfNumber(1), VmValue.OfList(Operations.Undefined, VmValue.None))) is false
+	for elements
+		if (value.number <= 0 or value.number > 0) is false or ValueSearch.IsDefined(value.items) is false
+			return false
+	true

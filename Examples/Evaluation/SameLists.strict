@@ -1,0 +1,21 @@
+constant entries = 20000
+constant budget = 0.25
+IsFast Boolean native
+	SameLists.IsFast
+	rows = SameLists.MakeRows(entries)
+	started = Process.Elapsed
+	CountSame((rows, rows), entries) is entries and Process.Elapsed - started < budget
+MakeRows(count Number) List(Numbers)
+	SameLists.MakeRows(2) is ((0, 1), (1, 1))
+	for count
+		(value, 1)
+CountSame(tables List(List(Numbers)), rounds Number) Number
+	SameLists.CountSame((MakeRows(2), MakeRows(1)), 2) is 1
+	mutable same = 0
+	for rounds
+		same = same + (tables(index % 2) is tables(0) then 1 else 0)
+	same
+IsUndefinedKept Boolean
+	SameLists.IsUndefinedKept
+	numbers = (1, ("0" to Number) / 0)
+	(numbers is numbers) is false
