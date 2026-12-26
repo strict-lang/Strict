@@ -4,6 +4,33 @@ constant Present = CandidateBatch(TestRequest(("Math/Vector2.strict", ".", "cand
 constant Head = "has a Number\nB Number\n\tS(5).B is 25"
 constant Changing = "mutable a Number\nB Number\n\tS(5).B is 25"
 constant Tried = Execute(seedTypes = List(TypeEntry) + TypeEntry.HelloLogger)
+constant tinyDir = "obj/output/CandidateBatchTiny"
+constant tinyPath = "./" + tinyDir + "/Tiny.strict"
+constant tinyBody = "\tinput"
+constant strictNumber = "Strict/Number"
+constant tinyHead = "Go(input Number) Number\n\tTiny.Go(1) is 1"
+constant tinyFiles = ("./Number.strict", "./Boolean.strict", "./Text.strict", "./Any.strict", tinyPath)
+constant tinyReady = Directory.Create(tinyDir) is not Error and File(tinyPath).Write(tinyHead + "\n	input") is not Error
+constant tinyInf = InferenceCache(
+	tinyReady then InferenceCache.None.Of(tinyFiles, tinyPath) else InferenceCache.None,
+	isVerified = true
+)
+constant tinyFull = FileCompiler.FullNames(List(Text) + tinyPath, ".")(0)
+constant tinyGen = TypeCodegen(
+	tinyFull, (tinyHead + "\n	input").Lines, tinyInf.Result.joined, ("Number", "Tiny"), false
+)
+constant tinyRawGo = tinyGen.Methods(List(Text)).First
+constant tinyLinkedGo = MethodEntry(
+	tinyRawGo,
+	parameters = List(MemberEntry) + MemberEntry(tinyRawGo.parameters.First, typeName = strictNumber),
+	declaredType = strictNumber
+)
+constant tinyTests = (List(MethodEntry) + tinyLinkedGo) + TestCodegen(tinyGen).Tests
+constant tinyTypes = List(TypeEntry) + TypeEntry(tinyFull, List(MemberEntry), tinyTests)
+constant tinyExec = Execute(
+	seedTypes = tinyTypes, trial = TrialMachine.Prepared(tinyTypes, tinyPath), inferred = tinyInf
+)
+constant tinyBatch = CandidateBatch(TestRequest((tinyPath, ".", "candidates:none")))
 Source(head Text, tail Text) Text
 	Absent.Source(Head, "\ta\nconstant C = 1") is "has a Number\nconstant C = 1\nB Number\n\tS(5).B is 25\n\ta"
 	lines = head.Lines
@@ -21,6 +48,10 @@ Count(tails Text, execute Execute) Answer slow
 Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text), names Texts = List(Text), last = "") Answer slow
 	Absent.Test(("\t1", "\t2"), 2, Execute, Head).code is 0
 	Absent.Test(List(Text) + "1", 1, Execute, Head, List(Text) + "./Any.strict").files is ("./Any.strict")
+	tinyReady and logger.Capture(true) is "" and tinyBatch.Test(
+		(tinyBody, "\tinput + 1", tinyBody, "\tinput.Foo"), 1, tinyExec, tinyHead, tinyFiles, ("Number", "Tiny"), tinyBody
+	).code is 2
+	File(tinyPath).InMemory("") is not Error and logger.Capture(false).Split("All tests passed").Length is 2
 	if at >= tails.Length
 		return Answer(0, execute.known, files = files, inferred = InferenceCache(execute.inferred, isVerified = false))
 	path = FileCompiler.Normalize(request.rest(0))
@@ -30,8 +61,9 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	isRepeated = reused.Length > 0 and IsRepeated(execute, last, tails(at), head)
 	warm = WarmCandidate(execute, path, request.rest(1), files, names)
 	if isRepeated and warm.CanRun
+		result = warm.Run(head, tails(at), Judge(head, tails(at)))
 		rest = Test(tails, at + 1, execute, head, files, names, last)
-		return Answer(rest, code = rest.code + warm.Run(head, tails(at), Judge(head, tails(at))).code.Minimum(1))
+		return Answer(rest, code = rest.code + result.code.Minimum(1))
 	tried = Execute(execute, judged = isRepeated then Judge(head, tails(at)) else 0)
 	answer = tried.Serve(request.rest(0), request.rest(1), false, reused)
 	isBuilt = answer.files.Length > 0

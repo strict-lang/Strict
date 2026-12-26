@@ -7,6 +7,11 @@ constant Adding = FileCompiler.Compile("Examples/PureAdder.strict", ".", true)
 constant Counting = FileCompiler.Compile("Examples/Collections/ReverseList.strict", ".", true)
 constant Added = TrialMachine.Prepared(Adding, "./Examples/PureAdder.strict")
 constant Counted = TrialMachine.Prepared(Counting, "./Examples/Collections/ReverseList.strict")
+constant SampleMethod = Counting.First.methods(1)
+constant Unqualified = MethodEntry(
+	SampleMethod,
+	parameters = List(MemberEntry) + MemberEntry(SampleMethod.parameters.First, typeName = "List(Number)")
+)
 Prepared(types List(TypeEntry), path Text) TrialMachine slow
 	Counted.rewritten.Length is Counting.Length and Counted.machine.types.First.Name is Counting.First.Name
 	TrialMachine.Prepared(List(TypeEntry), "").rewritten.Length is 0
@@ -82,18 +87,53 @@ Stage(trial TypeEntry, folder Text) Machine slow
 	places(trial.Name) = 0
 	Machine(machine, types = types, prototypes = ConstantCache(fresh), folder = folder, sources = sources, places = places)
 WithMethod(method MethodEntry) Machine slow
-	Counted.WithMethod(Counting.First.methods.First).types.First.Name is Counting.First.Name
-	trial = rewritten.First
-	inlined = MethodEntry(method, instructions = Inliner(rewritten).Expand(trial, method.instructions, 3))
-	tailed = TailCalls(rewritten).Loop(trial, inlined)
-	resolved = Resolver(rewritten).Methods(TypeEntry(trial, methods = List(MethodEntry) + tailed)).First
-	seeded = TypeEntry(trial, methods = List(MethodEntry) + resolved)
+	Counted.WithMethod(SampleMethod).types.First.Name is Counting.First.Name
+	Counted.WithMethod(Unqualified).types.First.Name is Counting.First.Name
+	next = NextTypes(method)
+	inlined = MethodEntry(method, instructions = Inliner(next).Expand(next.First, method.instructions, 3))
+	tailed = TailCalls(next).Loop(next.First, inlined)
+	resolved = Resolver(next).Methods(TypeEntry(next.First, methods = List(MethodEntry) + tailed)).First
+	seeded = TypeEntry(next.First, methods = List(MethodEntry) + resolved)
 	loads = ConstantLoads(List(TypeEntry) + seeded, machine.prototypes.entries.Length)
 	updated = Replace(machine.types.First.methods, loads.Rewritten.First.methods.First)
 	first = TypeEntry(machine.types.First, methods = updated)
 	types = (List(TypeEntry) + first) + machine.types.Slice(1, machine.types.Length - 1)
 	Machine(machine, types = types, prototypes = ConstantCache(machine.prototypes.entries + loads.Decoded))
+NextTypes(method MethodEntry) List(TypeEntry)
+	Counted.NextTypes(SampleMethod).Length is Counting.Length
+	trial = TypeEntry(rewritten.First, methods = Replace(rewritten.First.methods, method))
+	(List(TypeEntry) + trial) + rewritten.Slice(1, rewritten.Length - 1)
 Replace(methods List(MethodEntry), replacement MethodEntry) List(MethodEntry)
-	Counted.Replace(Counting.First.methods, Counting.First.methods.First) is Counting.First.methods
+	Counted.Replace(Counting.First.methods, SampleMethod) is Counting.First.methods
+	Counted.Replace(Counting.First.methods, Unqualified)(1).parameters is SampleMethod.parameters
 	for methods
-		value.Name is replacement.Name and value.parameters is replacement.parameters then replacement else value
+		IsMatch(value, replacement) then MethodEntry(
+			replacement, parameters = value.parameters, declaredType = value.declaredType
+		) else value
+IsMatch(first MethodEntry, second MethodEntry) Boolean
+	Counted.IsMatch(SampleMethod, Unqualified)
+	first.Name is second.Name and (
+		first.parameters is second.parameters or HasSameParameters(first.parameters, second.parameters)
+	)
+HasSameParameters(first List(MemberEntry), second List(MemberEntry)) Boolean
+	Counted.HasSameParameters(SampleMethod.parameters, Unqualified.parameters)
+	if first.Length is not second.Length
+		return false
+	for first
+		other = second(index)
+		if value.Name is not other.Name or ShortType(value.typeName) is not ShortType(other.typeName)
+			return false
+	true
+ShortType(name Text) Text
+	Counted.ShortType("Strict/Examples/Item(Strict/Number)") is "Item(Number)"
+	Counted.ShortType("Strict/Number") is "Number"
+	open = name.IndexOf("(")
+	if open < 0 or name.EndsWith(")") is false
+		return TypeEntry.ShortName(name)
+	TypeEntry.ShortName(name.Substring(0, open)) + "(" + ShortArgs(name, open) + ")"
+ShortArgs(name Text, open Number) Text
+	Counted.ShortArgs("Strict/List(Strict/Number)", 11) is "Number"
+	mutable parts = List(Mutable(Text))
+	for name.Substring(open + 1, name.Length - open - 2).Split(", ")
+		parts.Add(ShortType(value))
+	Text.Combine(parts, ", ")
