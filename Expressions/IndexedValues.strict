@@ -39,6 +39,7 @@ constant got = " got a "
 constant wanted = " for a "
 constant built = ("Text Number", "Text Character", "Text Path", "Number Character", "Number Byte", "Boolean Number", "Character Number")
 constant listsOnly = ", only a list is converted to a list"
+constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
 constant taking = ("+", "-", "Add", "Insert", "Count", "Index")
 Issue(node Node, scope Scope, current Scope) Text
@@ -109,7 +110,7 @@ Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	(Typed.Mix(Parse(21), "", Named, NumberMethods) + Typed.Mix(Parse(23), "", Named, NumberMethods)) is ""
 	Typed.Issue(Parse(26), Named, NumberMethods).EndsWith(": pairs(0)(0) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Scope("pair", "List(Numbers, Texts)"), NumberMethods) is ""
-	Typed.Mix(Parse(22), "", Named, NumberMethods).EndsWith("to Text reads a List(Number, Text), use .Key and .Value")
+	Typed.Mix(Parse(22), "", Named, NumberMethods).EndsWith("to Text reads a List(Number or Text)" + naming)
 	Typed.Mix(Node(NodeKind.Identifier, "to"), "Numbers", Named, NumberMethods) is ""
 	isEnd = node.text is in ("First", "Last") and node.children.Length > 0
 	listed = node.text is "to" and node.children.Length > 0 then node.children(0) else Node(NodeKind.Missing, "")
@@ -118,7 +119,8 @@ Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	type = isWide then read.Replace(MixedList.OrText, ", ") else read
 	held = type.StartsWith("List(") then ListFits(inference.types).Unwrap(type) else List(Text)
 	isMixed = held.Length > 1 and (held - ListFits.Plain).Length < held.Length
-	isMixed then "ListMustHaveOneType: " + node + " reads a " + type + ", use .Key and .Value" else ""
+	advice = isWide then naming else ", use .Key and .Value"
+	isMixed then "ListMustHaveOneType: " + node + " reads a " + read + advice else ""
 Nest(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Read("rows.Insert(1, size)"), Rows, Named).EndsWith(": rows.Insert(1, size) got a Number for a Numbers")
 	Typed.Nest(Read("rows + size"), Rows, Named) is "ArgumentTypeMismatch: rows + size got a Number for a Numbers"
