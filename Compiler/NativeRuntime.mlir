@@ -19971,7 +19971,13 @@
     cf.cond_br %hasCached, ^foundCached(%cachedHit : i64), ^probeFlat
   ^foundCached(%hitPos: i64):
     %cValBase = arith.muli %hitPos, %two : i64
-    %cValAt = arith.addi %cValBase, %two : i64
+    %cKeyAt = arith.addi %cValBase, %one : i64
+    %cKeySlot = llvm.getelementptr %flatPtr[%cKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %cStoredKey = llvm.load %cKeySlot : !llvm.ptr -> f64
+    %cKeyMatched = func.call @strict_dictionary_keys_match(%cStoredKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
+    cf.cond_br %cKeyMatched, ^returnCached(%cValBase : i64), ^probeFlat
+  ^returnCached(%okValBase: i64):
+    %cValAt = arith.addi %okValBase, %two : i64
     %cValSlot = llvm.getelementptr %flatPtr[%cValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %cVal = llvm.load %cValSlot : !llvm.ptr -> f64
     return %hitPos, %cVal, %view, %holder, %flatPtr, %null, %length, %count : i64, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, f64, i64

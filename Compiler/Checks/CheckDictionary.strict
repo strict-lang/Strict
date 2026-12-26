@@ -2,6 +2,11 @@ has Known = Dictionary(Number, Number)
 constant Found = 42
 constant Missing = -1
 constant sharers = 2000
+constant bucketCount = 32
+constant firstFresh = 64
+constant midFresh = 79
+constant lastFresh = 94
+constant keyPrefix = "k"
 LookupAllocatedText Number
 	CheckDictionary.LookupAllocatedText is Found
 	first = "ab" + "cd"
@@ -11,9 +16,13 @@ LookupAllocatedText Number
 IsSeparateCollidingKeys Boolean
 	CheckDictionary.IsSeparateCollidingKeys
 	mutable dict = Dictionary(Text, Number)
-	for 32
-		dict = dict.Add("k" + index, index + 1)
-	dict("k0") is 1 and dict("k15") is 16 and dict("k31") is 32 and "k99" is not in dict
+	for bucketCount
+		dict = dict.Add(keyPrefix + index, index + 1)
+	for sharers
+		fresh = keyPrefix + (index % bucketCount)
+		if fresh is in dict
+			dict(fresh) = dict(fresh) + 1
+	dict("k0") is firstFresh and dict("k15") is midFresh and dict("k31") is lastFresh and "k99" is not in dict
 IsZeroAndUndefinedKeysKept Boolean
 	CheckDictionary.IsZeroAndUndefinedKeysKept
 	dict = Dictionary(Number, Number).Add(0, Found)
