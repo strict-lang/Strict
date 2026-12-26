@@ -129,9 +129,8 @@ Element(iterated Text) Text
 	constants = inference.Enumerate(iterated)
 	if constants.Length > 0
 		return MemberConstants(inference).Element(iterated, constants)
-	constant prefix = "Dictionary("
-	if iterated.StartsWith(prefix)
-		return Item(iterated.Substring(prefix.Length, iterated.Length - prefix.Length - 1))
+	if iterated.StartsWith(ListFits.Mapping)
+		return Item(iterated.Substring(ListFits.Mapping.Length, iterated.Length - ListFits.Mapping.Length - 1))
 	inference.types.ElementType(iterated)
 Item(arguments Text) Text
 	MethodBodies.Item("Number") is "Number"
@@ -140,11 +139,14 @@ Item(arguments Text) Text
 	MethodBodies.Item("Text, Texts") is "List(Text, Texts)"
 	MethodBodies.Item("List(Text, Number), List(Text, Number)") is "List(Text, Number)s"
 	MethodBodies.Item("Couple(Text, Number)") is "Couple(Text, Number)"
+	constant rows = "Dictionary(Text, Number)"
+	MethodBodies.Item(rows + ", " + rows) is "List(" + rows + ")"
 	if arguments.IndexOf(", ") < 0 or HeaderEntries.Adding.SplitTypes(arguments).Length is 1
 		return arguments
 	first = arguments.Substring(0, ((arguments.Length - 2) / 2).Floor)
 	single = first + ", " + first is arguments then first else arguments
-	single is arguments or first.IndexOf(" or ") > 0 then list + single + ")" else first + "s"
+	isWhole = single is arguments or first.IndexOf(" or ") > 0 or first.StartsWith(ListFits.Mapping)
+	isWhole then list + single + ")" else first + "s"
 Pair(type Text) Texts
 	MethodBodies.Pair("List(Text, Number)") is ("Text", "Number")
 	MethodBodies.Pair("List(List(Text, Number))").Length is 0

@@ -85,11 +85,12 @@ TypeName(start Number) Text
 	inner = TypeName(start + 2)
 	if tokens(start + 1) is "/" or tokens(start) is TypeName.Mutable
 		return inner
-	isMixed = inner.IndexOf(orText) > 0
+	isMixed = inner.IndexOf(orText) > 0 or inner.StartsWith(TypeName.Dictionary + "(")
 	isPlural = tokens(start) is TypeName.List and inner.Lower is not inner and isMixed is false and Further(start) is ""
 	grouped = isMixed then tokens(start) + "(" + inner + Further(start) + ")" else Arguments(start, inner)
 	(isPlural then inner + "s" else grouped) + HeaderWords(value).Beside(start)
 Arguments(start Number, inner Text) Text
+	HeaderTokens(Tokenizer("List(" + paired + ")").Tokens).TypeName(0) is "List(" + paired + ")"
 	HeaderTokens("Map", "(", "Text", ",", TypeName.Number, ")").Arguments(0, "Text") is "Map(Text, Number)"
 	HeaderTokens("Dictionary", "(", "Text", ")").Arguments(0, "Text") is "Dictionary(Text)"
 	HeaderTokens(Tokenizer("Dictionary(Text, Number) Text").Tokens).Arguments(0, "Text") is "Dictionary(Text, Number)"
