@@ -144,12 +144,13 @@ IsTypeName(node Node, scope Scope) Boolean
 	Instantiation(KnownTypes.Options).IsTypeName(Node(NodeKind.Identifier, "Settings"), KnownTypes.NoMembers)
 	Pairing.IsTypeName(Node(NodeKind.Call, "Couple"), KnownTypes.NoMembers) is false
 	Pairing.IsTypeName(Parser(Tokenizer("Missing(Text)").Tokens).Parse, KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(Parser(Tokenizer("Couple(Text or Couple)").Tokens).Parse, KnownTypes.NoMembers)
 	isFree = scope.TypeOf(node.text) is ""
 	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
-	isKnown = isFree and (types.IsKnown(node.text) or types.IsKnown(single))
+	isKnown = isFree and (node.text is Keyword.Or or types.IsKnown(node.text) or types.IsKnown(single))
 	if node.Kind is NodeKind.Identifier or isKnown is false
 		return isKnown
-	if node.Kind is not NodeKind.Call or node.children.Length is 0
+	if node.Kind is not in (NodeKind.Call, NodeKind.Binary) or node.children.Length is 0
 		return false
 	for node.children
 		if IsTypeName(value, scope) is false

@@ -31,6 +31,15 @@ Place(last Number) Number
 	MixedRows.Place(2) is 5
 	MixedRows.Place(3) is 6
 	places(("a", 1, last))
+Fill(last Number) Numbers
+	MixedRows.Fill(2) is (12, 7)
+	mutable table = Dictionary(List(Number or Text), Number)
+	mutable parts = Dictionary(Number or Text, Number)
+	table(("a", 1, last)) = 5
+	table(("a", 1, 3)) = 6
+	table(("a", 1, last)) = 7
+	parts(last) = 1
+	(table.Length + parts.Length * 10, table(("a", 1, 2)))
 Extend(name Text) Texts
 	MixedRows.Extend("n") is ("(a, 1, n, 7)", "(1, n)")
 	row = ("a", 1, name)
