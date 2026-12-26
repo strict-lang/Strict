@@ -137,7 +137,8 @@ Launch(reduce ParallelReduce, operands Text) Texts
 	computed = reduce.IsActive then ordered else KernelLaunch(function, position).EmitLaunch(operands)
 	launched = uncertain then probed else computed
 	serial = SerialCall(function, position)
-	serial.IsDirect then serial.Wrap(launched, Symbol, Released, Context("d")) else launched
+	serialContext = ByteSpans(function, position).Creat(Temp("sk")) + Context("d")
+	serial.IsDirect then serial.Wrap(launched, Symbol, Released, serialContext) else launched
 Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	MemoryEmission.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")

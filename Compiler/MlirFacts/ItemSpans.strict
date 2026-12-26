@@ -2,17 +2,32 @@ has function EmitFunction
 has position Number
 constant strictBytes = "Strict/Bytes"
 constant byteKinds = ("Bytes", "List(Byte)", strictBytes, "Strict/List(Byte)")
+constant strictSingles = "Strict/NeuralNetworks/Float32s"
+constant singleKinds = (
+	"Float32s",
+	"List(Float32)",
+	"Strict/Float32s",
+	"Strict/List(Float32)",
+	strictSingles,
+	"Strict/List(Strict/NeuralNetworks/Float32)",
+	"List(Strict/NeuralNetworks/Float32)"
+)
 constant otherBytesType = TypeEntry("Other/Bytes", List(MemberEntry), List(MethodEntry))
+constant otherSinglesType = TypeEntry("Other/Float32s", List(MemberEntry), List(MethodEntry))
 Iterated Number
 	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Iterated is 9
 	ItemSpans.Looping(List(TypeEntry), strictBytes).Iterated is 9
 	ItemSpans.Looping(List(TypeEntry) + otherBytesType, "Other/Bytes").Iterated is 0
+	ItemSpans.Looping(List(TypeEntry), strictSingles).Iterated is NumberFormats.Float32Format
+	ItemSpans.Looping(List(TypeEntry) + otherSinglesType, "Other/Float32s").Iterated is 0
 	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Iterated is NumberFormats.LanesFormat
 	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Iterated is 0
 	entry = function.method.instructions(position)
 	kind = entry.payload(1) is 1 then "" else KindFacts(function).KindOf(position, entry.payload(0))
 	if kind is in byteKinds and function.TypeOf(kind).Name is in byteKinds + ""
 		return 9
+	if function.Packing is "" and kind is in singleKinds and function.TypeOf(kind).Name is in singleKinds + ""
+		return NumberFormats.Float32Format
 	KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind)) then NumberFormats.LanesFormat else 0
 Looping(types List(TypeEntry), loadedKind Text) ItemSpans
 	ItemSpans.Looping(List(TypeEntry), strictBytes).position is 1
@@ -21,8 +36,11 @@ Looping(types List(TypeEntry), loadedKind Text) ItemSpans
 	ItemSpans(EmitFunction(types, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", steps)), 1)
 Item Text
 	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Item is "byte"
+	ItemSpans.Looping(List(TypeEntry), strictSingles).Item is "single"
 	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Item is "lane"
-	Iterated is NumberFormats.LanesFormat then "lane" else "byte"
+	if Iterated is NumberFormats.LanesFormat
+		return "lane"
+	Iterated is NumberFormats.Float32Format then "single" else "byte"
 Itemizer Text
 	ItemSpans(ByteSpans.Collecting.function, ByteSpans.Collecting.position).Itemizer is "@strict_list_data"
 	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Itemizer is "@strict_list_items"

@@ -3,6 +3,7 @@ has position Number
 constant Shape = "(!llvm.ptr, i64, i64) -> f64"
 constant Filtered = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered)
 constant Doubling = SerialCall(StepFacts.Doubling, 2)
+constant SingleRows = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, PlaceSpans.Singles.method)
 constant Wrapped = Doubling.Wrap(
 	List(Text) + "    %t2pr = func.call @strict_parallel(x)",
 	"S",
@@ -13,14 +14,16 @@ constant cfBr = "    cf.br "
 constant ran = "ran("
 IsDirect Boolean
 	Doubling.IsDirect
+	SerialCall(SingleRows, 2).IsDirect
 	SerialCall(LoopSamples.Returned, 0).IsDirect is false
 	SerialCall(EmitFunction.Counter, 0).IsDirect is false
 	SerialCall(Filtered, 2).IsDirect is false
 	SerialCall(ByteLanes.Collecting, 2).IsDirect is false
 	choice = KernelChoice(function, position)
 	isPlain = choice.ReductionName is "" and choice.HasReturn is false and choice.IsFiltering is false
-	isUnpacked = choice.IsCollected is false and WholeKernel(function, position).IsKernel is false
-	isPlain and isUnpacked and choice.IsParallel
+	isSingle = Layout(function).Pack(position) is NumberFormats.Float32Format
+	isAllowed = (choice.IsCollected is false or isSingle) and WholeKernel(function, position).IsKernel is false
+	isPlain and isAllowed and choice.IsParallel
 Slot Texts
 	Doubling.Slot.First is "    %direct2 = llvm.alloca %one x !llvm.array<6 x f64> : (i64) -> !llvm.ptr"
 	SerialCall(LoopSamples.Returned, 0).Slot.Length is 0

@@ -34,6 +34,36 @@ constant Bytes = ParameterSlots(
 		)
 	)
 )
+constant singleTypes = (
+	"Strict/List(Float32)",
+	"Strict/Float32s",
+	"Strict/List(Strict/NeuralNetworks/Float32)",
+	"Strict/NeuralNetworks/Float32s"
+)
+constant Singles = ParameterSlots(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry) + MemberEntry("floats", "Strict/NeuralNetworks/Float32s", List(InstructionEntry), false),
+			"None",
+			List(InstructionEntry)
+		)
+	)
+)
+constant ForeignSingles = ParameterSlots(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry) + MemberEntry("floats", "Other/Float32s", List(InstructionEntry), false),
+			"None",
+			List(InstructionEntry)
+		)
+	)
+)
 constant Lanes = ParameterSlots(ByteLanes.Collecting)
 constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
 constant Membered = ParameterSlots(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry("Picked", List(MemberEntry), "Strict/List(Number)", GpuNumberSamples.Picking)))
@@ -85,35 +115,51 @@ IsLanes(name Text) Boolean
 		if value.Name is name and KindShapes(function).IsPacked(KindFacts(function).ElementKind(short))
 			return true
 	false
+IsSingles(name Text) Boolean
+	Singles.IsSingles("floats")
+	ForeignSingles.IsSingles("floats") is false
+	Reading.IsSingles("numbers") is false
+	for function.method.parameters + Layout(function).Indexed
+		if value.Name is name and value.typeName is in singleTypes
+			return true
+	false
 Start(name Text, parameter Text) Texts
 	Reading.Start("numbers", "%p1").First is "    %h_numbers = func.call @strict_list_hoisted(%p1) : (f64) -> !llvm.ptr"
 	Reading.Start("numbers", "%p1").Last is "    %k_numbers = func.call @strict_list_version() : () -> i64"
 	Bytes.Start("pixels", "%p1").Last is "    %b_pixels = func.call @strict_list_host_bytes(%p1) : (f64) -> !llvm.ptr"
+	Singles.Start("floats", "%p1").Last is "    %s_floats = func.call @strict_list_host_singles(%p1) : (f64) -> !llvm.ptr"
 	Lanes.Start("colors", "%p1").Last is "    %l_colors = func.call @strict_list_host_lanes(%p1) : (f64) -> !llvm.ptr"
 	items = "    %h_" + name + " = func.call @strict_list_hoisted(" + parameter + f64LlvmPtr
 	length = "    %n_" + name + " = func.call @strict_list_length(" + parameter + ") : (f64) -> f64"
 	started = (items, length, "    %k_" + name + " = func.call @strict_list_version() : () -> i64")
-	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + f64LlvmPtr
+	if Layout(function).IsBytes(name)
+		return started + ("    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + f64LlvmPtr)
+	if IsSingles(name)
+		return started + ("    %s_" + name + " = func.call @strict_list_host_singles(" + parameter + f64LlvmPtr)
 	lanes = "    %l_" + name + " = func.call @strict_list_host_lanes(" + parameter + f64LlvmPtr
-	Layout(function).IsBytes(name) then started + bytes else (IsLanes(name) then started + lanes else started)
+	IsLanes(name) then started + lanes else started
 Read(name Text, temp Text) Text
 	Reading.Read("a", "%").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
 	Bytes.Read("pixels", "%").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
+	Singles.Read("floats", "%").IndexOf("@strict_hoisted_single_read(%s_floats, %h_floats") > 0
 	Lanes.Read("colors", "%").IndexOf("@strict_hoisted_lane_read(%l_colors, %h_colors") > 0
 	operands = "(%h_" + name + ", %n_" + name + ", " + temp + "i, " + temp + "nb, %k_" + name + ", " + temp + "l)"
-	if Layout(function).IsBytes(name)
-		call = IrText.Indent + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
-		return call + operands.Substring(1) + byteReadTypes
-	if IsLanes(name)
-		laneCall = IrText.Indent + temp + "x = func.call @strict_hoisted_lane_read(%l_" + name + ", "
-		return laneCall + operands.Substring(1) + byteReadTypes
+	reader = PackedReader(name)
+	if reader is not ""
+		return IrText.Indent + temp + "x = func.call " + reader + name + ", " + operands.Substring(1) + byteReadTypes
 	"    " + temp + "x = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
+PackedReader(name Text) Text
+	Bytes.PackedReader("pixels") is "@strict_hoisted_byte_read(%b_"
+	Singles.PackedReader("floats") is "@strict_hoisted_single_read(%s_"
+	Reading.PackedReader("numbers") is ""
+	if Layout(function).IsBytes(name)
+		return "@strict_hoisted_byte_read(%b_"
+	IsSingles(name) then "@strict_hoisted_single_read(%s_" else IsLanes(name) then "@strict_hoisted_lane_read(%l_" else ""
 Fetch(name Text, temp Text) Texts
 	Reading.Fetch("a", "%").Length is 1
 	deferring.Fetch("a", "%").Length is 3
-	if function.IsDeferred and Layout(function).IsBytes(name) is false and IsLanes(name) is false
-		return Defer(name, temp + "i", temp + "x")
-	List(Text) + Read(name, temp)
+	isPacked = Layout(function).IsBytes(name) or IsSingles(name) or IsLanes(name)
+	function.IsDeferred and isPacked is false then Defer(name, temp + "i", temp + "x") else List(Text) + Read(name, temp)
 Defer(name Text, position Text, result Text) Texts
 	Reading.Defer("a", "%i", "%x")(0) is "    %xa = func.call @strict_deferred_at(%n_a, %i, %failed)" + deferredTypes
 	Reading.Defer("a", "%i", "%x").Last is "    %x = llvm.load %xp" + ReadScope + " : !llvm.ptr -> f64"

@@ -2,18 +2,39 @@ constant Float32Format = 32
 constant BFloat16Format = 17
 constant LanesFormat = 33
 constant PackedNames = ("Float32s", "BFloat16s", "Float8s", "Bytes")
-constant packedTypes = ("Strict/Float32s", "Strict/NeuralNetworks/BFloat16s", "Strict/Float8s", "Strict/Bytes")
+constant packedTypes = (
+	"Strict/Float32s",
+	"Strict/NeuralNetworks/Float32s",
+	"Strict/NeuralNetworks/BFloat16s",
+	"Strict/Float8s",
+	"Strict/NeuralNetworks/Float8s",
+	"Strict/Bytes"
+)
+constant strictElements = (
+	"Strict/Float32",
+	"Strict/NeuralNetworks/Float32",
+	"Strict/NeuralNetworks/BFloat16",
+	"Strict/Float8",
+	"Strict/NeuralNetworks/Float8",
+	"Strict/Byte"
+)
 constant Formats = (Float32Format, BFloat16Format, 7, 9)
 constant Digits = "0123456789ABCDEF"
 constant HexBase = 16
 constant plainNumbers = ("Number", "Boolean", "Byte")
 constant list = "List("
+constant strictList = "Strict/List("
 constant orText = " or "
 Format(kind Text) Number
-	NumberFormats.Format("List(Float32)") is 32
-	NumberFormats.Format("Bytes") is 9
-	NumberFormats.Format("List(Number)") is 0
-	plural = kind.StartsWith(list) then kind.Substring(5, kind.Length - 6) + "s" else kind
+	NumberFormats.Format("List(Float32)") is 32 and NumberFormats.Format("Strict/NeuralNetworks/Float32s") is 32
+	NumberFormats.Format("Strict/List(Strict/NeuralNetworks/Float32)") is 32
+	NumberFormats.Format("Other/Float32s") is 0 and NumberFormats.Format("List(Other/Float32)") is 0
+	NumberFormats.Format("Bytes") is 9 and NumberFormats.Format("List(Number)") is 0
+	unwrapped = kind.StartsWith(strictList) then kind.Substring(7) else kind
+	isList = unwrapped.StartsWith(list) and unwrapped.EndsWith(")")
+	inner = isList then unwrapped.Substring(5, unwrapped.Length - 6) else ""
+	shortInner = inner is in strictElements then TypeEntry.ShortName(inner) else inner
+	plural = isList then shortInner + "s" else (kind is in packedTypes then TypeEntry.ShortName(kind) else kind)
 	plural is in PackedNames then Formats(PackedNames.Index(plural)) else 0
 Choose(left Text, right Text) Text
 	NumberFormats.Choose("Number", "Text") is "Number or Text"
@@ -52,9 +73,10 @@ IsReference(kind Text) Boolean
 IsPackedList(typeName Text) Boolean
 	NumberFormats.IsPackedList("Strict/Bytes") and NumberFormats.IsPackedList("Strict/List(Byte)")
 	NumberFormats.IsPackedList("Strict/NeuralNetworks/BFloat16s") and NumberFormats.IsPackedList("Strict/Float32s")
+	NumberFormats.IsPackedList("Strict/NeuralNetworks/Float32s") and NumberFormats.IsPackedList("Other/Float32s") is false
 	NumberFormats.IsPackedList("Other/Bytes") is false and NumberFormats.IsPackedList("Strict/Inner/Bytes") is false
 	NumberFormats.IsPackedList("Strict/Dictionary(Text, Number)") is false
-	typeName.StartsWith("Strict/List(") or typeName is in packedTypes
+	typeName.StartsWith(strictList) or typeName is in packedTypes
 Hex(number Number) Text
 	NumberFormats.Hex(-2) is "0xC000000000000000"
 	bytes = ByteEncoder.Empty.Double(number).bytes

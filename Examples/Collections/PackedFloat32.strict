@@ -1,0 +1,27 @@
+constant mixedTail = (1.5, 300)
+constant expectedMixed = (1.25, 2.5, 1.5, 300)
+Pack(values Numbers) List(Float32)
+	PackedFloat32.Pack((1.25, -2.5)) is List(Float32) + Float32(1.25) + Float32(-2.5)
+	PackedFloat32.Pack((1.25, 0)) is not PackedFloat32.Pack((1.25, 1))
+	for values
+		Float32(value)
+Join(head Number, tail List(Float32)) List(Float32)
+	PackedFloat32.Join(1.25, PackedFloat32.Pack((2.5, 3.75))) is PackedFloat32.Pack((1.25, 0, 2.5, 3.75))
+	List(Float32) + PackedFloat32.Pack((1.25, 2.5)) is PackedFloat32.Pack((1.25, 2.5))
+	PackedFloat32.Pack((1.25, 2.5)) + List(Float32) is PackedFloat32.Pack((1.25, 2.5))
+	PackedFloat32.Pack((1.25, 0, 2.5, 3.75)).Slice(1, 2) is PackedFloat32.Pack((0, 2.5))
+	PackedFloat32.Pack((1.25, 2.5)) + mixedTail is expectedMixed
+	List(Float32) + Float32(head) + Float32(-1 * 0) + tail
+IndexedSum(singles List(Float32)) Number
+	PackedFloat32.IndexedSum(PackedFloat32.Pack((1.25, 2.5, 3.75))) is 7.5
+	mutable total = 0
+	for singles.Length
+		total = total + singles(index)
+	total
+IteratedSum(singles List(Float32)) Number
+	PackedFloat32.IteratedSum(PackedFloat32.Pack((1.25, -5, 2.5))) is 3.75
+	mutable total = 0
+	for singles
+		if value > 0
+			total = total + value
+	total

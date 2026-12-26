@@ -15118,6 +15118,47 @@
     %item = func.call @strict_hoisted_item(%items, %index, %version, %list) : (!llvm.ptr, f64, i64, f64) -> f64
     return %item : f64
   }
+  // the 32-bit floats of a list in format 32 (Float32s) for reads in place, null otherwise
+  func.func private @strict_list_singles(%list: f64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %packed = func.call @strict_list_packed(%list) : (f64) -> i64
+    %singleFormat = arith.constant 32 : i64
+    %isSingles = arith.cmpi eq, %packed, %singleFormat : i64
+    cf.cond_br %isSingles, ^singles, ^other
+  ^singles:
+    %data = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
+    return %data : !llvm.ptr
+  ^other:
+    %null = llvm.mlir.zero : !llvm.ptr
+    return %null : !llvm.ptr
+  }
+  func.func private @strict_list_single_items(%list: f64) -> !llvm.ptr {
+    %singles = func.call @strict_list_singles(%list) : (f64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isPlain = llvm.icmp "eq" %singles, %null : !llvm.ptr
+    cf.cond_br %isPlain, ^plain, ^singles
+  ^plain:
+    %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    return %items : !llvm.ptr
+  ^singles:
+    return %null : !llvm.ptr
+  }
+  func.func private @strict_hoisted_single_item(%singles: !llvm.ptr, %items: !llvm.ptr, %index: f64, %version: i64, %list: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %now = func.call @strict_list_version() : () -> i64
+    %same = arith.cmpi eq, %now, %version : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasSingles = llvm.icmp "ne" %singles, %null : !llvm.ptr
+    %unchanged = arith.andi %same, %hasSingles : i1
+    cf.cond_br %unchanged, ^single, ^other
+  ^single:
+    %at = arith.fptosi %index : f64 to i64
+    %slot = llvm.getelementptr %singles[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %value = llvm.load %slot : !llvm.ptr -> f32
+    %number = arith.extf %value : f32 to f64
+    return %number : f64
+  ^other:
+    %item = func.call @strict_hoisted_item(%items, %index, %version, %list) : (!llvm.ptr, f64, i64, f64) -> f64
+    return %item : f64
+  }
   // an element of a list iterated with strict_list_byte_items: a byte where it is, other lists like strict_hoisted_item
   func.func private @strict_hoisted_byte_item(%bytes: !llvm.ptr, %items: !llvm.ptr, %index: f64, %version: i64, %list: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %now = func.call @strict_list_version() : () -> i64
@@ -15555,6 +15596,44 @@
     %slot = llvm.getelementptr %bytes[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %byte = llvm.load %slot : !llvm.ptr -> i8
     %number = arith.uitofp %byte : i8 to f64
+    return %number : f64
+  }
+  // strict_list_singles of floats on the host, null when only on the GPU so parameter hoisting never downloads early
+  func.func private @strict_list_host_singles(%list: f64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %holder = func.call @strict_list_holder(%list) : (f64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %unset = llvm.icmp "eq" %holder, %null : !llvm.ptr
+    cf.cond_br %unset, ^device, ^check
+  ^check:
+    %dataSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %dataBits = llvm.load %dataSlot : !llvm.ptr -> f64
+    %zero = arith.constant 0.0 : f64
+    %onHost = arith.cmpf one, %dataBits, %zero : f64
+    cf.cond_br %onHost, ^host, ^device
+  ^host:
+    %singles = func.call @strict_list_singles(%list) : (f64) -> !llvm.ptr
+    return %singles : !llvm.ptr
+  ^device:
+    return %null : !llvm.ptr
+  }
+  func.func private @strict_hoisted_single_read(%singles: !llvm.ptr, %items: !llvm.ptr, %length: f64, %index: f64, %name: f64, %version: i64, %list: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isPlain = llvm.icmp "eq" %singles, %null : !llvm.ptr
+    cf.cond_br %isPlain, ^plain, ^checked
+  ^plain:
+    %plainValue = func.call @strict_hoisted_read(%items, %length, %index, %name, %version, %list) : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64
+    return %plainValue : f64
+  ^checked:
+    %zero = arith.constant 0.0 : f64
+    %below = arith.cmpf olt, %index, %zero : f64
+    %above = arith.cmpf uge, %index, %length : f64
+    %outside = arith.ori %below, %above : i1
+    cf.cond_br %outside, ^plain, ^single
+  ^single:
+    %at = arith.fptosi %index : f64 to i64
+    %slot = llvm.getelementptr %singles[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %value = llvm.load %slot : !llvm.ptr -> f32
+    %number = arith.extf %value : f32 to f64
     return %number : f64
   }
   // the index of a read in a loop that runs again with all checks when one failed (MlirDeferred): outside the list it
@@ -18060,7 +18139,42 @@
     %anyIs9 = arith.ori %leftIs9, %rightIs9 : i1
     %bothCompat = arith.andi %leftCompat, %rightCompat : i1
     %keepBytes = arith.andi %bothCompat, %anyIs9 : i1
-    cf.cond_br %keepBytes, ^concatBytes, ^plainConcat
+    cf.cond_br %keepBytes, ^concatBytes, ^checkSingles32
+  ^checkSingles32:
+    %singleFormat = arith.constant 32 : i64
+    %c2 = arith.constant 2 : i64
+    %leftIs32 = arith.cmpi eq, %leftPacked, %singleFormat : i64
+    %rightIs32 = arith.cmpi eq, %rightPacked, %singleFormat : i64
+    %leftCompat32 = arith.ori %leftIs32, %leftEmpty : i1
+    %rightCompat32 = arith.ori %rightIs32, %rightEmpty : i1
+    %anyIs32 = arith.ori %leftIs32, %rightIs32 : i1
+    %bothCompat32 = arith.andi %leftCompat32, %rightCompat32 : i1
+    %keepSingles = arith.andi %bothCompat32, %anyIs32 : i1
+    cf.cond_br %keepSingles, ^concatSingles32, ^plainConcat
+  ^concatSingles32:
+    %leftCount32 = arith.fptosi %leftLength : f64 to i64
+    %rightCount32 = arith.fptosi %rightLength : f64 to i64
+    %totalCount32 = arith.addi %leftCount32, %rightCount32 : i64
+    %dst32 = func.call @strict_packed_new(%totalCount32, %singleFormat) : (i64, i64) -> f64
+    %dst32Data = func.call @strict_list_data(%dst32) : (f64) -> !llvm.ptr
+    %hasLeft32 = arith.cmpi sgt, %leftCount32, %c0 : i64
+    cf.cond_br %hasLeft32, ^copyLeft32, ^afterLeft32
+  ^copyLeft32:
+    %left32Data = func.call @strict_list_data(%left) : (f64) -> !llvm.ptr
+    %left32Bytes = arith.shli %leftCount32, %c2 : i64
+    %copiedLeft32 = llvm.call @memcpy(%dst32Data, %left32Data, %left32Bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    cf.br ^afterLeft32
+  ^afterLeft32:
+    %hasRight32 = arith.cmpi sgt, %rightCount32, %c0 : i64
+    cf.cond_br %hasRight32, ^copyRight32, ^doneSingles32
+  ^copyRight32:
+    %right32Data = func.call @strict_list_data(%right) : (f64) -> !llvm.ptr
+    %dst32Right = llvm.getelementptr %dst32Data[%leftCount32] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %right32Bytes = arith.shli %rightCount32, %c2 : i64
+    %copiedRight32 = llvm.call @memcpy(%dst32Right, %right32Data, %right32Bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    cf.br ^doneSingles32
+  ^doneSingles32:
+    return %dst32 : f64
   ^concatBytes:
     %leftCount = arith.fptosi %leftLength : f64 to i64
     %rightCount = arith.fptosi %rightLength : f64 to i64
@@ -18187,6 +18301,42 @@
     %copyUsed = llvm.getelementptr %copyHolder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %total, %copyUsed : f64, !llvm.ptr
     return %copy : f64
+  }
+  func.func private @strict_list_add_single(%list: f64, %element: f64) -> f64 {
+    %c0 = arith.constant 0 : i64
+    %c1 = arith.constant 1 : i64
+    %c2 = arith.constant 2 : i64
+    %singleFormat = arith.constant 32 : i64
+    %true = arith.constant true
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %packed = func.call @strict_list_packed(%list) : (f64) -> i64
+    %isEmpty = arith.cmpi eq, %count, %c0 : i64
+    %is32 = arith.cmpi eq, %packed, %singleFormat : i64
+    %compat = arith.ori %isEmpty, %is32 : i1
+    %isFail = func.call @strict_is_failure(%element) : (f64) -> i1
+    %notFail = arith.xori %isFail, %true : i1
+    %keep32 = arith.andi %compat, %notFail : i1
+    cf.cond_br %keep32, ^pack32, ^plain
+  ^plain:
+    %fallback = func.call @strict_list_add(%list, %element) : (f64, f64) -> f64
+    return %fallback : f64
+  ^pack32:
+    %newCount = arith.addi %count, %c1 : i64
+    %dst = func.call @strict_packed_new(%newCount, %singleFormat) : (i64, i64) -> f64
+    %dstData = func.call @strict_list_data(%dst) : (f64) -> !llvm.ptr
+    %hasOld = arith.cmpi sgt, %count, %c0 : i64
+    cf.cond_br %hasOld, ^copyOld, ^storeNew
+  ^copyOld:
+    %srcData = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
+    %oldBytes = arith.shli %count, %c2 : i64
+    %copied = llvm.call @memcpy(%dstData, %srcData, %oldBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    cf.br ^storeNew
+  ^storeNew:
+    %slot = llvm.getelementptr %dstData[%count] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %narrow = arith.truncf %element : f64 to f32
+    llvm.store %narrow, %slot : f32, !llvm.ptr
+    return %dst : f64
   }
   func.func private @strict_list_prepend(%element: f64, %list: f64) -> f64 {
     %nothing = arith.constant 0.0 : f64
@@ -24244,7 +24394,38 @@
     %leftIs9 = arith.cmpi eq, %leftPacked, %byteFormat : i64
     %rightIs9 = arith.cmpi eq, %rightPacked, %byteFormat : i64
     %both9 = arith.andi %leftIs9, %rightIs9 : i1
-    cf.cond_br %both9, ^bytes9, ^generic
+    cf.cond_br %both9, ^bytes9, ^check32
+  ^check32:
+    %singleFormat = arith.constant 32 : i64
+    %step32 = arith.constant 1 : i64
+    %leftIs32 = arith.cmpi eq, %leftPacked, %singleFormat : i64
+    %rightIs32 = arith.cmpi eq, %rightPacked, %singleFormat : i64
+    %both32 = arith.andi %leftIs32, %rightIs32 : i1
+    cf.cond_br %both32, ^singles32, ^generic
+  ^singles32:
+    %leftLen32 = func.call @strict_list_length(%left) : (f64) -> f64
+    %rightLen32 = func.call @strict_list_length(%right) : (f64) -> f64
+    %sameLen32 = arith.cmpf oeq, %leftLen32, %rightLen32 : f64
+    cf.cond_br %sameLen32, ^prep32, ^diff9
+  ^prep32:
+    %count32 = arith.fptosi %leftLen32 : f64 to i64
+    %has32 = arith.cmpi sgt, %count32, %zero : i64
+    cf.cond_br %has32, ^data32, ^eq9
+  ^data32:
+    %leftData32 = func.call @strict_list_data(%left) : (f64) -> !llvm.ptr
+    %rightData32 = func.call @strict_list_data(%right) : (f64) -> !llvm.ptr
+    cf.br ^loop32(%zero : i64)
+  ^loop32(%idx32: i64):
+    %more32 = arith.cmpi slt, %idx32, %count32 : i64
+    cf.cond_br %more32, ^cmp32, ^eq9
+  ^cmp32:
+    %lSlot32 = llvm.getelementptr %leftData32[%idx32] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %rSlot32 = llvm.getelementptr %rightData32[%idx32] : (!llvm.ptr, i64) -> !llvm.ptr, f32
+    %lVal32 = llvm.load %lSlot32 : !llvm.ptr -> f32
+    %rVal32 = llvm.load %rSlot32 : !llvm.ptr -> f32
+    %sameItem32 = arith.cmpf oeq, %lVal32, %rVal32 : f32
+    %next32 = arith.addi %idx32, %step32 : i64
+    cf.cond_br %sameItem32, ^loop32(%next32 : i64), ^diff9
   ^bytes9:
     %leftLen = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLen = func.call @strict_list_length(%right) : (f64) -> f64

@@ -108,7 +108,8 @@ Lists Texts
 		entry = function.method.instructions(value)
 		if entry.kind is InstructionType.IndexCall
 			fixed = parameters.Fix(entry.texts(0))
-			if fixed is not "" and Layout(parameters.function).IsBytes(fixed) is false and fixed is not in names
+			isPacked = Layout(parameters.function).IsBytes(fixed) or parameters.IsSingles(fixed) or parameters.IsLanes(fixed)
+			if fixed is not "" and isPacked is false and fixed is not in names
 				names.Add(fixed)
 	names
 Temp(suffix Text) Text
