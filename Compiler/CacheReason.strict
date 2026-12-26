@@ -64,14 +64,12 @@ IsPrepared(content Text) Boolean
 		content
 	) is not Error and File(sampleExe).Write("exe") is not Error and File(sampleMd).Write(
 		"doc"
-	) is not Error and sampleCache.Save(
-		sampleCache.Snapshot(sampleCache.Inputs((samplePath, sampleDep)).Unique)
-	) is not Error
+	) is not Error and sampleCache.Save(sampleCache.Snapshot((samplePath, sampleDep, sampleNative))) is not Error
 IsWebPrepared Boolean
 	Directory.Create(sampleFolder + "/Content") is not Error and File(sampleContentFile).Write(
 		"png1"
 	) is not Error and File(sampleWebCache.Output).Write("html") is not Error and sampleWebCache.Save(
-		sampleWebCache.Snapshot(sampleWebCache.Inputs(List(Text) + samplePath).Unique)
+		sampleWebCache.Snapshot((samplePath, sampleContentFile))
 	) is not Error
 Mismatch(lines Texts) Text native
 	CacheReason.IsPrepared(sampleContent) and File(samplePath).Write(
