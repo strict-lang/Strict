@@ -80,7 +80,8 @@ Matches(lines Texts) Boolean
 	NativeCache(build, ("A.strict", "C:/s")).Matches(("C:/s/strict.exe", "1")) is false
 	for Range(0, lines.Length / 2)
 		position = value * 2
-		if Value(lines(position)) is not lines(position + 1)
+		path = lines(position)
+		if LinkStamp.IsSame(rest, path, lines(position + 1), Value(path)) is false
 			return false
 	true
 Save(inputs Texts)

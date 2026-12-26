@@ -34,7 +34,7 @@ HasSigChange(path Text, storedSigs Numbers, index Number) Boolean slow
 	Sample.HasSigChange("./Any.strict", List(Number) + SigHash("./Any.strict"), 0) is false
 	Sample.HasSigChange("./List.strict", List(Number) + SigHash("./List.strict"), 0)
 	isKnown = index < storedSigs.Length and storedSigs(index) is not 0 and SigHash(path) is storedSigs(index)
-	isKnown then ChangedTypes.IsDeriving(path) else true
+	isKnown then ChangedTypes.IsDeriving(path, files) else true
 ChangedNames(stored Numbers, current Numbers) Dictionary(Text, Boolean)
 	Sample.ChangedNames((1, 2), (1, 9)) is Dictionary(("Supply", true))
 	mutable changed = Dictionary(Text, Boolean)

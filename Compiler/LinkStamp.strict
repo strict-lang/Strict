@@ -204,3 +204,15 @@ CleanSeed(stage = unset, current = unset)
 			File(value).Delete
 		if Directory.Exists(base + stageseed + ltoExtension)
 			Directory.Delete(base + stageseed + ltoExtension)
+IsSame(rest Texts, path Text, stored Text, current Text) Boolean
+	LinkStamp.IsSame(("A.strict", "."), "A.c", "10:abc", "11:abc") is false
+	LinkStamp.IsSame(("A.strict", "."), "A.strict", "10:abc", "10:abc")
+	LinkStamp.IsSame(("A.strict", ".", "windows"), "A.strict", "10:abc", "11:abc") is false
+	if current is stored
+		return true
+	if NativeCompiler.IsPlain(rest) is false or path.EndsWith(".strict") is false
+		return false
+	sAt = stored.IndexOf(":")
+	cAt = current.IndexOf(":")
+	sameDigest = sAt > 0 and cAt > 0 and stored.Length > sAt + 1 and stored.Substring(sAt) is current.Substring(cAt)
+	sameDigest and (FileCompiler.Problems(List(Text) + path) - "").Length is 0

@@ -110,14 +110,25 @@ MemberLines(path Text) Texts slow
 	for ConstantLines(lines).Unindented
 		if shape.IsMethodHeader(value) is false
 			value
-IsDeriving(path Text) Boolean slow
+IsDeriving(path Text, candidates = List(Text)) Boolean slow
 	isPaired and ChangedTypes.IsDeriving(Making) and ChangedTypes.IsDeriving(Paired)
 	isChained and ChangedTypes.IsDeriving(First) is false and ChangedTypes.IsDeriving(bodied) is false
 	returned = FindReturned(TypeShape(Fusion.Read(path)))
-	for SourceFiles(TypeSource.Root).Of(path)
-		if ResolveCheck.TypeName(value) is in returned and TypeShape(Fusion.Read(value)).UsesGenerics
+	if returned.Length is 0
+		return false
+	for candidates.Length > 0 and path is in candidates then candidates else SourceFiles(TypeSource.Root).Of(path)
+		if ResolveCheck.TypeName(value) is in returned and IsGenericType(value)
 			return true
 	false
+IsGenericType(path Text) Boolean slow
+	isPaired and ChangedTypes.IsGenericType(Paired)
+	isChained and ChangedTypes.IsGenericType(First) is false
+	constant kind = "generics"
+	kept = Memo.Texts(path, kind)
+	if kept.Length > 0
+		return kept.First is "1"
+	isGen = TypeShape(Fusion.Read(path)).UsesGenerics
+	Memo.Keep(path, kind, List(Text) + (isGen then "1" else "0")).First is "1"
 FindReturned(shape TypeShape) Texts
 	ChangedTypes.FindReturned(TypeShape(making + pairing)) is ("ChangePair", "ChangePair")
 	for shape.lines

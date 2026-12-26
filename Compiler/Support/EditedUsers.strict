@@ -8,6 +8,13 @@ constant Catalog = "./Examples/Worlds/Catalog.strict"
 constant Sample = EditedUsers((Body, Ghost, Catalog), List(Text) + Body)
 constant None = EditedUsers(List(Text), List(Text))
 constant red = "obj/output/EditedUser.strict"
+constant strictExtension = ".strict"
+constant strictBody = "Strict/Body"
+constant strictNumber = "Strict/Number"
+constant oldBody = TypeEntry(strictBody, List(MemberEntry), MethodEntry("Go", List(MemberEntry), strictNumber, List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1)))
+constant newBody = TypeEntry(strictBody, List(MemberEntry), MethodEntry("Go", List(MemberEntry), strictNumber, List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2)))
+constant newUnused = TypeEntry(strictBody, List(MemberEntry), oldBody.methods + MethodEntry("AddedProbe", List(MemberEntry), strictNumber, List(InstructionEntry)))
+constant addedUsed = TypeEntry(strictBody, List(MemberEntry), (oldBody.methods.First, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant Changed = Answer(Answer.Empty, stamps = Dictionary((Body, 2)), files = List(Text) + Body)
 Of(gate Answer, stamps Dictionary(Text, Number), recorded Texts, place Text) EditedUsers
 	None.Of(Changed, Dictionary((Body, 1)), List(Text), ".").edited is (Body)
@@ -61,3 +68,111 @@ Hint(count Number) Text
 	Sample.Hint(3) is "3 further users of Body were not tested, strict check tests them"
 	names = Text.Combine(ResolveCheck.TypeNames(edited), ", ")
 	count is 0 then "" else count + " further users of " + names + " were not tested, strict check tests them"
+Safe(oldTypes List(TypeEntry), newTypes List(TypeEntry), recorded Texts) EditedUsers slow
+	Sample.Safe(List(TypeEntry), List(TypeEntry) + oldBody, List(Text)).edited is (Body)
+	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newBody, List(Text)).edited is (Body)
+	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + newUnused, List(Text)).edited.Length is 0
+	Sample.Safe(List(TypeEntry) + oldBody, List(TypeEntry) + addedUsed, List(Text)).edited is (Body)
+	if edited.Length is 0 or oldTypes.Length is 0 or newTypes.Length is 0 or HasNonStrict(recorded)
+		return value
+	ambiguity = LinkSignature.Ambiguous(ResolveCheck.TypeNames(files))
+	mutable kept = List(Text)
+	for edited
+		if ResolveCheck.TypeName(value) is in ambiguity or IsAffecting(value, oldTypes, newTypes)
+			kept = kept + value
+	EditedUsers(files, kept, root)
+HasNonStrict(paths Texts) Boolean
+	None.HasNonStrict(List(Text) + "A.strict") is false and None.HasNonStrict(List(Text) + "A.c")
+	for paths
+		if value.EndsWith(strictExtension) is false
+			return true
+	false
+IsAffecting(file Text, oldTypes List(TypeEntry), newTypes List(TypeEntry)) Boolean slow
+	None.IsAffecting("A.c", List(TypeEntry), List(TypeEntry))
+	if file.EndsWith(strictExtension) is false or Directory.Exists(Path(file).PathOnly.text + "/native")
+		return true
+	short = ResolveCheck.TypeName(file)
+	prior = Matching(short, oldTypes)
+	current = Matching(short, newTypes)
+	if prior.Length is 0 or prior.Length is not current.Length
+		return true
+	for prior
+		if IsEntryAffecting(value, current(index), file)
+			return true
+	false
+Matching(short Text, types List(TypeEntry)) List(TypeEntry)
+	None.Matching("HelloLogger", List(TypeEntry) + TypeEntry.HelloLogger).Length is 1
+	for types
+		name = TypeEntry.ShortName(value.Name)
+		if name is short or name.StartsWith(short + "(")
+			value
+IsEntryAffecting(prior TypeEntry, current TypeEntry, file Text) Boolean slow
+	constant constChanged = TypeEntry(
+		strictBody,
+		List(MemberEntry) + MemberEntry("X", strictNumber, List(InstructionEntry), true),
+		oldBody.methods
+	)
+	constant sigChanged = TypeEntry(
+		strictBody,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "Strict/Text", List(InstructionEntry))
+	)
+	constant defA = MemberEntry("x", strictNumber, List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false)
+	constant defB = MemberEntry("x", strictNumber, List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2), false)
+	constant defFirst = TypeEntry(
+		strictBody,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry("Go", List(MemberEntry) + defA, strictNumber, List(InstructionEntry))
+	)
+	constant defChanged = TypeEntry(
+		strictBody,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry("Go", List(MemberEntry) + defB, strictNumber, List(InstructionEntry))
+	)
+	None.IsEntryAffecting(oldBody, oldBody, Body) is false
+	None.IsEntryAffecting(oldBody, constChanged, Body)
+	None.IsEntryAffecting(oldBody, sigChanged, Body)
+	None.IsEntryAffecting(defFirst, defChanged, Body)
+	if prior.Name is not current.Name or prior.members is not current.members
+		return true
+	oldMethods = NonTests(prior.methods)
+	newMethods = NonTests(current.methods)
+	if oldMethods is newMethods
+		return false
+	for oldMethods
+		if value is not in newMethods
+			return true
+	added = AddedMethods(oldMethods, newMethods)
+	added.Length > 0 and (HasSpecial(added) or MentionsAny(added, file))
+NonTests(methods List(MethodEntry)) List(MethodEntry)
+	None.NonTests(
+		List(MethodEntry) + MethodEntry(TestCodegen.Runner, List(MemberEntry), "None", List(InstructionEntry))
+	).Length is 0
+	for methods
+		if value.Name.StartsWith(TestCodegen.Runner) is false
+			value
+AddedMethods(oldMethods List(MethodEntry), newMethods List(MethodEntry)) Texts
+	None.AddedMethods(List(MethodEntry), List(MethodEntry) + MethodEntry.HelloRun) is ("Run")
+	for newMethods
+		if value is not in oldMethods
+			value.Name
+HasSpecial(names Texts) Boolean
+	None.HasSpecial(List(Text) + "AddedProbe") is false
+	None.HasSpecial(List(Text) + "Run") and None.HasSpecial(List(Text) + "+")
+	for names
+		if value is in ("Run", "from", "to") or Tokenizer(value).Names is not List(Text) + value
+			return true
+	false
+MentionsAny(names Texts, editedFile Text) Boolean slow
+	None.MentionsAny(List(Text) + "NonexistentNameProbe99", Body) is false
+	for files - editedFile
+		if ContainsAny(value, names)
+			return true
+	false
+ContainsAny(path Text, names Texts) Boolean slow
+	None.ContainsAny("MissingFileProbe.strict", List(Text) + "Any") is false
+	content = Text.Combine(Fusion.Read(path), "\n")
+	for names
+		if content.IndexOf(value) >= 0
+			return true
+	false

@@ -52,8 +52,7 @@ HeaderMeta(bytes Numbers) Numbers
 SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeEntry), excluded Texts) slow
 	started = Process.Elapsed
 	files = sourced.sources
-	signed = LinkSignature(files).Sign(sourced.stamps, excluded)
-	stored = cache.StoredCount(cache.CachePath(files, true), files, signed)
+	stored = cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps)
 	selected = LinkSignature(files).Select(known, cache.Base(files), excluded, true)
 	needProj = stored < known.Length and stored < selected.Length
 	needShared = selected.Length > 0 and ShouldWrite(files.Length, selected.Length)
@@ -65,7 +64,7 @@ SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeE
 		sigs = LinkSignature(files).Sigs(sourced.stamps)
 		Directory.Create(root + "/obj")
 		ignore(needProj and WholeFile(cache.CachePath(files, true)).Seal(
-			cache.Header(keys, signed, lengths, sigs) + payload
+			cache.Header(keys, sourced.stamps, lengths, sigs) + payload
 		) is Error)
 		ignore(needShared and WholeFile(Path).Seal(cache.Header(keys, sourced.stamps, lengths, sigs) + payload) is Error)
 	Phases.Report("Frontend / link cache save", started)

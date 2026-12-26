@@ -130,7 +130,10 @@ Digest(path Text) Text
 		return kept.First
 	if path.EndsWith(".exe") or File(path).Exists is false or File(path).Length > lengthWrap
 		return ""
-	Memo.Keep(path, digestText, List(Text) + Digest128(File(path).ReadText).Hex).First
+	mutable text = File(path).ReadText
+	for as long as path.EndsWith(strictExtension) and (text.EndsWith("\n") or text.EndsWith("\r"))
+		text = text.Substring(0, text.Length - 1)
+	Memo.Keep(path, digestText, List(Text) + Digest128(text).Hex).First
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false

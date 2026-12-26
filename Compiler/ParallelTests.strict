@@ -35,11 +35,13 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
 	recorded = oldStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(gate.files) else List(Text)
 	foundRounds = DepRounds(ChangedFiles(gate, oldStamps, root, recorded), gate, root)
-	needsTest = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0 or users.Of(
+	foundUsers = NativeCompiler.Configure(NativeCompiler.Options(rest)).isFull then users.Of(
 		gate, oldStamps, recorded, root
-	).edited.Length > 0
-	builtExe = needsTest then FindExecutable(rest, root) else ""
-	staged = needsTest then Intermediates.Target(builtExe, true, "") else ""
+	) else users.Of(gate, oldStamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
+	builtExe = child.donePath is not "" or foundTargets.Length > 0 or foundRounds.Length > 0 or (
+		foundUsers.edited.Length > 0
+	) then FindExecutable(rest, root) else ""
+	staged = builtExe is "" then "" else Intermediates.Target(builtExe, true, "")
 	ParallelTests(
 		logger,
 		path,
@@ -49,7 +51,7 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 		staged,
 		foundTargets,
 		foundRounds,
-		users.Of(gate, oldStamps, recorded, root),
+		foundUsers,
 		NativeCompiler.IsPlain(rest)
 	)
 FindExecutable(rest Texts, root Text) Text

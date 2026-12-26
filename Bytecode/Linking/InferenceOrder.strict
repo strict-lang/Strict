@@ -67,9 +67,10 @@ AreUnique(files Texts, inference TypeInference) Boolean
 	ResolveCheck.TypeNames(files).Unique.Length is files.Length
 IsSeeded(cache LinkCache, sourced BinarySources, types List(TypeEntry)) Boolean slow
 	LinkCache.IsSaved
-	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(LinkCache.Many, LinkCache.ManySigned), seeding)
+	constant stampedMany = BinarySources(LinkCache.Many).Stamped
+	InferenceOrder.IsSeeded(LinkCache.Sample, stampedMany, seeding)
 	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(FileCompiler.Logging, (1, 2, 3)), seeding) is false
-	constant edited = BinarySources(LinkCache.Many, LinkCache.ManySigned.Slice(0, LinkCache.ManySigned.Length - 1) + 1)
+	constant edited = BinarySources(LinkCache.Many, stampedMany.stamps.Slice(0, stampedMany.stamps.Length - 1) + 1)
 	InferenceOrder.IsSeeded(LinkCache.Sample, edited, seeding + Counted + Linker.Go)
 	InferenceOrder.IsSeeded(LinkCache.Sample, edited, seeding + LinkCache.Writer("Strict/TextWriter:")) is false
 	files = sourced.sources
