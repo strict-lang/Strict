@@ -13,6 +13,8 @@ constant telling = "has marked\nTwice Text\n\tTold(Marked(1)).Twice.Length > 0\n
 constant copyText = "copy"
 constant asking = "has logger\nRun\n\tlogger.Log(Marked(1).Only)"
 constant failing = "has logger\nRun\n\tlogger.Log(\"\" + Marked(1).Count(2))"
+constant signing = "has logger\nRun\n\tlogger.Log(Hmac.Sha256(\"key\", \"text\"))"
+constant total = "Total: "
 constant counting = "Count(most Number) Number\n\tMarked(1).Count(1) is 1\n\tif most > 1\n\t\treturn Error(\"Stopped\")\n\tmost"
 Run Number
 	home = Directory.Current
@@ -67,19 +69,25 @@ Compare(strict CleanFolder) Text slow
 	Switch("0", openText)
 	switched = CheckPaths.Expect(strict.Executable, which, 0, openText)
 	Switch("0", "")
-	used + named + switched + Folders(strict) + Protect(strict) + Inside(strict) + Stale(strict)
+	used + named + switched + Folders(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
 Folders(strict CleanFolder) Text slow
 	unknown = CheckPaths.Expect(strict.Executable, "run Late/UsesEarly.strict", 1, lone)
 	unknown + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
 Protect(strict CleanFolder) Text slow
 	command = "build App/Which.strict " + Platform.NameOf(Platform.Current).Lower
-	allowed = CheckPaths.Expect(strict.Executable, command, 0, "Total: ")
+	allowed = CheckPaths.Expect(strict.Executable, command, 0, total)
 	source = File(strict.Root + InstalledLibrary.Folder + "/" + kept + strictFolder + marked)
 	before = source.ReadText
 	source.Write(before + "\n")
 	refused = CheckPaths.Expect(strict.Executable, command, 1, "is not as in the tested commit")
 	source.Write(before)
 	allowed + refused
+Sign(strict CleanFolder) Text slow
+	constant program = "App/Signed.strict"
+	File(program).Write(signing)
+	tested = CheckPaths.Expect(strict.Executable, "test " + program + " native", 0, "")
+	released = "build " + program + " " + Platform.NameOf(Platform.Current).Lower
+	tested + CheckPaths.Expect(strict.Executable, released, 0, total)
 Inside(strict CleanFolder) Text slow
 	File(strict.Root + "/Examples/Which.strict").Write(asking)
 	Directory.Change(strict.Root + "/Examples")
