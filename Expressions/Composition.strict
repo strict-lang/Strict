@@ -77,9 +77,12 @@ IsMixed(type Text, first Text, isRow Boolean) Boolean
 	Partial.IsMixed("Held", TypeName.Number, false) is false and Partial.IsMixed("Held", "Kept", true) is false
 	Partial.IsMixed("Lone", TypeName.Number, true) is false and Partial.IsMixed("Held", "Held", true) is false
 	Partial.IsMixed(TypeName.Text, TypeName.Number, false)
+	real.IsMixed(TypeName.Text, TypeName.Character, true)
+	real.IsMixed(TypeName.Character, TypeName.Text, true) is false
 	Partial.IsMixed(TypeName.Number, "Named", true) and Partial.IsMixed(TypeName.Text, "Named", true) is false
 	fits = ListFits(types)
-	isAlike = fits.IsOther(type, first, true) is false and fits.Elements(type).Length < 2
+	isSpelled = type is TypeName.Text and first is TypeName.Character
+	isAlike = isSpelled is false and fits.IsOther(type, first, true) is false and fits.Elements(type).Length < 2
 	isAlike is false or isRow and (IsApart(Unwrap(type), Unwrap(first)) or IsApart(Unwrap(first), Unwrap(type)))
 IsApart(kind Text, other Text) Boolean
 	Partial.IsApart(TypeName.Number, "Held") and Partial.IsApart(TypeName.Number, TypeName.Text)

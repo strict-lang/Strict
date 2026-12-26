@@ -1,0 +1,6 @@
+constant Letter = Character(65)
+Show(word Text) Text
+	LettersAndWords.Show("hello") is "(A, hello, A) 1"
+	LettersAndWords.Show("a") is "(A, a, A) 1"
+	row = (Letter, word, Letter)
+	(row to Text) + " " + row.Count(word)
