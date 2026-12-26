@@ -36,6 +36,7 @@ constant holding = ConstantCache(List(VmValue) + VmValue(ConstantCache.Libraries
 constant builtText = "Built "
 constant missingText = "TraitHasNoImplementation"
 constant callText = "Call"
+constant elsewhere = TypeSource.Absolute("obj/output/ForeignElsewhere")
 constant textSlot = "TextSlot"
 Called VmValue
 	Foreign(Invocation.AddCall, List(TypeEntry)).Called.items.First.text is "Unsupported native call T.Add"
@@ -155,9 +156,15 @@ Elements(numbers Numbers) VmValue
 	VmValue.OfList(items)
 Folder(type TypeEntry) Text
 	Adding.Folder(Adder) is "Examples/NativeAdd/native"
+	Foreign(Adding, folder = TypeSource.Absolute(".")).Folder(Adder) is "Examples/NativeAdd/native"
+	Directory.Create(elsewhere + "/Examples/NativeAdd/native") is not Error
+	Foreign(Adding, folder = elsewhere).Folder(Adder) is elsewhere + "/Examples/NativeAdd/native"
 	Foreign(Invocation.AddCall, List(TypeEntry), "Examples/NativeAdd").Folder(Shorter) is "Examples/NativeAdd/native"
 	parent = Path(type.Name.IndexOf("/") < 0 then folder + "/" + type.Source else type.Source).PathOnly.text
 	native = parent is "" then "native" else parent + "/native"
+	isElsewhere = TypeSource.Absolute(folder) is folder and folder is not TypeSource.Absolute(".")
+	if isElsewhere and Directory.Exists(folder + "/" + native)
+		return folder + "/" + native
 	Directory.Exists(native) or TypeSource.Root is "." then native else TypeSource.Root + "/" + native
 Numbers(values List(VmValue)) Numbers
 	Adding.Numbers((VmValue.OfNumber(1), VmValue.OfNumber(2))) is (1, 2)

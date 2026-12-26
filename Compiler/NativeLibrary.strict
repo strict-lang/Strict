@@ -66,8 +66,18 @@ Build(platform Number, root Text) Text
 	)
 Build(folder Text) Text
 	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.v")
-	built = NativeLibrary(NativeSources(List(Text) + folder)).Build(Platform.Current, TypeSource.Root)
-	built.StartsWith(builtText) then builtText + Version(built.Substring(builtText.Length)) else built
+	constant entered = TypeSource.Absolute("obj/output/EnteredProject")
+	Directory.Create(entered + "/.git") is not Error and Directory.Create(entered + "/Lib/native") is not Error
+	File(entered + "/Lib/native/Twice.c").Write("int Twice(int value) { return value * 2; }") is not Error
+	Adding.Build(entered + "/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
+	project = folder.StartsWith(TypeSource.Root + "/") then "" else TypeSource.Project(folder)
+	home = Directory.Current
+	Directory.Change(project is "" then home else project)
+	inside = project is "" then folder else TypeSource.Inside(project, folder).Substring(2)
+	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, TypeSource.Root)
+	library = built.StartsWith(builtText) then Version(built.Substring(builtText.Length)) else ""
+	Directory.Change(home)
+	library is "" then built else builtText + (project is "" then "" else project + "/") + library
 Version(library Text) Text slow
 	Adding.Version("obj/output/Missing.dll") is "obj/output/Missing.dll"
 	File(versioned).Write("old") is not Error and File(Adding.Version(versioned)).ReadText is "old"

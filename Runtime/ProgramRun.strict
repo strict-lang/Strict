@@ -50,9 +50,10 @@ ExitCode(typeName Text, arguments List(VmValue)) Number
 From(home Text, typeName Text, arguments List(VmValue)) Number slow
 	ProgramRun(Machine.Hello).From("", "HelloLogger", List(VmValue)) is 0
 	ProgramRun(returningNumber.Prepared).From(Directory.Current, "Strict/Returned", List(VmValue)) is 7
+	placed = ProgramRun(Machine(machine, folder = TypeSource.Absolute(".")))
 	if home is not ""
 		Directory.Change(home)
-	ExitCode(typeName, arguments)
+	placed.ExitCode(typeName, arguments)
 Code(result VmValue, returnType Text) Number
 	ProgramRun.Code(VmValue.OfError("Fail"), "Strict/Number") is 1
 	ProgramRun.Code(VmValue.OfNumber(2.7), "Strict/Number") is 2
