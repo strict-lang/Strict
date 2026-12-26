@@ -399,7 +399,7 @@ IsMismatch(argument Text, parameter Text) Boolean
 IsBaseMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsBaseMismatch(TypeName.Text, "Count") and Sizing.IsBaseMismatch(TypeName.Number, "Size") is false
 	Sizing.IsBaseMismatch(TypeName.Text, TypeName.Number) and Sizing.IsBaseMismatch(TypeName.Number, TypeName.Text)
-	Sizing.IsBaseMismatch(TypeName.Boolean, TypeName.Number) and Sizing.IsBaseMismatch("Numbers", TypeName.Number)
+	Sizing.IsBaseMismatch("List(Number, Text)", TypeName.Text) and Sizing.IsBaseMismatch("Numbers", TypeName.Number)
 	Logged.IsBaseMismatch(TypeName.Number, "Logger") and Sizing.IsBaseMismatch("Dictionary(Text, Number)", "Area")
 	ArgumentTypes(TypeInference(Composition.Partial.types, Shapes)).IsBaseMismatch("Numbers", "Held")
 	ArgumentTypes(TypeInference(Composition.Partial.types, Shapes)).IsBaseMismatch("Numbers", "Lone") is false
@@ -410,9 +410,9 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	types = inference.types
 	fits = ListFits(types)
 	isComposite = Composition(types).IsComposite(parameter) and Instantiation.IsBaseName(parameter) is false
-	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or types.IsPlural(argument))
-	isChar = argument is "Character" and parameter is in (TypeName.Boolean, TypeName.Number)
 	isListed = fits.IsList(argument) or argument.StartsWith(dictionary)
+	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or isListed)
+	isChar = argument is "Character" and parameter is in (TypeName.Boolean, TypeName.Number)
 	isUnnumbered = argument is TypeName.Number and TypeName.Number is not in types.MembersOf(parameter).types
 	isPart = Composition(types).IsPart(argument, parameter) or isListed and fits.IsHeld(argument, parameter) is false
 	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text or isUnnumbered or isPart
@@ -434,7 +434,7 @@ IsScalar(type Text) Boolean
 	Sizing.IsScalar("Count") is false
 	Erring.IsMismatch("Error", TypeName.Number) is false
 	Sizing.IsWrongElement("Count", "Areas") is false
-	Sizing.IsMismatch("Xyz", "Area") is false
+	Sizing.IsMismatch("Xyz", "Area") is false and Sizing.IsBaseMismatch(TypeName.Boolean, TypeName.Number)
 	Sizing.IsBaseMismatch("Count", "Area") is false
 	Sizing.IsBaseMismatch(TypeName.Text, "Area")
 	Odd.CountIssue(Made, "Pair", List(Text) + TypeName.Number, 0) is ""
