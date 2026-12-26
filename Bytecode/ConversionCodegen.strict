@@ -287,7 +287,8 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	isSpelled = collection.StartsWith("List(") and collection.IndexOf(",") < 0
 	element = isSpelled then collection.Substring(5, collection.Length - 6) else types.ElementType(collection)
 	fits = ListFits(types)
-	isListed = fits.IsList(element) or element.StartsWith(dictionary) or types.IsPlural(types.ValueOf(element))
+	isValueListed = types.IsPlural(types.ValueOf(element))
+	isListed = isValueListed or element.StartsWith(dictionary) or fits.IsList(Composition(types).Unwrap(element))
 	type = values.TypeOf(operand, block)
 	if element is TypeName.Text and types.IsPlural(type) and types.ElementType(type) is TypeName.Character
 		return false

@@ -65,8 +65,10 @@ Unwrap(typeName Text, depth = 0) Text
 	Composition(KnownTypes.Nested).Unwrap("G") is "Length" and Composition(KnownTypes.Cycled).Unwrap("B") is "B"
 	Partial.Unwrap("Lone") is "Numbers" and Partial.Unwrap("Held") is "Held" and Partial.Unwrap("Missing") is "Missing"
 	real.Unwrap(TypeName.Text) is TypeName.Text and real.Unwrap("Numbers") is "Numbers"
+	constant cased = KnownTypes("Case", Scope("item", TypeName.Generic), KnownTypes.NoMembers, KnownTypes.NoMembers)
+	Composition(cased).Unwrap("Case(Case(Numbers))") is "Numbers"
 	isBase = types.IsPlural(typeName) or Instantiation.IsBaseName(typeName)
-	members = isBase then List(Text) else types.MembersOf(typeName).types
+	members = isBase then List(Text) else Instantiation(types).Members(typeName, types.MembersOf(typeName)).types
 	members.Length is 1 and depth < 8 then Unwrap(members.First, depth + 1) else typeName
 IsRecord(kind Text) Boolean
 	Partial.IsRecord("Held") and Partial.IsRecord("Lone") is false and real.IsRecord(TypeName.Text) is false

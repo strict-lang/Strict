@@ -126,7 +126,8 @@ ConstructedType(node Node) Text
 	Sampled.ConstructedType(Keyed) is "List(Dictionary(Number, Count))"
 	isCall = node.Kind is NodeKind.Call
 	if isCall is false or node.text is not in (TypeName.Mutable, TypeName.List)
-		return isCall and node.text is TypeName.Dictionary or node.text is Keyword.Or then node to Text else node.text
+		isWritten = isCall and node.text is TypeName.Dictionary or node.text is Keyword.Or
+		return isWritten then node to Text else IndexedValues(value).Spell(node)
 	first = ConstructedType(node.children(0))
 	if node.text is TypeName.Mutable
 		return first

@@ -1,0 +1,13 @@
+has item Number
+Added Numbers
+	HeldLists(3).Added is (3, 1, 2)
+	held = Boxed((item, 2))
+	both = (held, Boxed((1, 2)))
+	((both + held).Length, (both - held).Length, (both + held).Unique.Length)
+Left Numbers
+	HeldLists(3).Left is (3, 0, 1)
+	held = Boxed(Dictionary(Text, Number).Add("a", item).Add("b", 2))
+	mutable kept = List(Boxed(Dictionary(Text, Number))) + held + held
+	added = kept.Add(held).Length
+	kept.Remove(held)
+	(added, kept.Length, (held, held).Unique.Length)

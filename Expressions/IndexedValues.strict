@@ -1,4 +1,15 @@
 has inference TypeInference
+constant Cased = IndexedValues(
+	TypeInference(
+		KnownTypes(
+			("Case", TypeName.Number),
+			(Scope("item", TypeName.Generic), KnownTypes.NoMembers),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		KnownTypes.NoMemberPair
+	)
+)
 constant NumberMethods = Scope(("Floor", "digits", "Rounded"), ("Number", "Numbers", "Number"))
 constant Typed = IndexedValues(
 	TypeInference(
@@ -79,6 +90,14 @@ Construct(node Node, scope Scope, current Scope) Text
 	if isSpelled or element.Kind is NodeKind.Type or Instantiation(inference.types).IsTypeName(element, scope)
 		return ""
 	"ListNeedsElementType: " + node + " got a value, write " + Node(NodeKind.List, "", node.children)
+Spell(node Node) Text
+	Cased.Spell(Read("Case(Number)")) is "Case(Number)" and Cased.Spell(Read("Case(5)")) is "Case"
+	Cased.Spell(Read("Missing(5)")) is "Missing" and Cased.Spell(Read("Number")) is TypeName.Number
+	Cased.inference.ConstructedType(Read("List(Case(Number))")) is "List(Case(Number))"
+	instances = Instantiation(inference.types)
+	isSpelled = node.Kind is NodeKind.Call and instances.IsTypeName(node, KnownTypes.NoMembers)
+	named = isSpelled then instances.Name(node, inference, KnownTypes.NoMembers, KnownTypes.NoMembers) else ""
+	named is "" then node.text else named
 Spread(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Read("name to Numbers"), Rows, Named) is Typed.Spread(Read("name to Numbers"), Rows, Named)
 	Typed.Spread(Read("name to Numbers"), Rows, Named).EndsWith("got a Text for a Numbers" + listsOnly)
