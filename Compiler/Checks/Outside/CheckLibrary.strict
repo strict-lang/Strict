@@ -15,6 +15,7 @@ constant asking = "has logger\nRun\n\tlogger.Log(Marked(1).Only)"
 constant failing = "has logger\nRun\n\tlogger.Log(\"\" + Marked(1).Count(2))"
 constant signing = "has logger\nRun\n\tlogger.Log(Hmac.Sha256(\"key\", \"text\"))"
 constant total = "Total: "
+constant beside = "/Own"
 constant counting = "Count(most Number) Number\n\tMarked(1).Count(1) is 1\n\tif most > 1\n\t\treturn Error(\"Stopped\")\n\tmost"
 Run Number
 	home = Directory.Current
@@ -44,7 +45,7 @@ Prepare(strict CleanFolder) Text slow
 	Beside(strict)
 	made
 Beside(strict CleanFolder) slow
-	own = strict.folder + "/Own"
+	own = strict.folder + beside
 	Directory.Create(own + repository)
 	Directory.Create(own + "/App")
 	Directory.Create(own + "/Late")
@@ -63,13 +64,15 @@ Mark(root Text, name Text) slow
 	quoted = "\"" + name + "\"\n"
 	File(root + marked).Write("has number\nOnly Text\n\tMarked(1).Only is " + quoted + "\t" + quoted + counting)
 Compare(strict CleanFolder) Text slow
-	Directory.Change(strict.folder + "/Own")
+	Directory.Change(strict.folder + beside)
 	used = CheckPaths.Expect(strict.Executable, which, 0, copyText)
 	named = CheckPaths.Expect(strict.Executable, "run App/Failing.strict", 1, strictFolder + marked)
 	Switch("0", openText)
 	switched = CheckPaths.Expect(strict.Executable, which, 0, openText)
 	Switch("0", "")
-	used + named + switched + Folders(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
+	nested = NestedMain(strict.folder + "/Nested", strict.Executable).Problem
+	Directory.Change(strict.folder + beside)
+	used + named + switched + nested + Folders(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
 Folders(strict CleanFolder) Text slow
 	unknown = CheckPaths.Expect(strict.Executable, "run Late/UsesEarly.strict", 1, lone)
 	unknown + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
@@ -93,7 +96,7 @@ Inside(strict CleanFolder) Text slow
 	Directory.Change(strict.Root + "/Examples")
 	CheckPaths.Expect(strict.Executable, "run Which.strict", 0, openText)
 Stale(strict CleanFolder) Text slow
-	Directory.Change(strict.folder + "/Own")
+	Directory.Change(strict.folder + beside)
 	File(InstalledLibrary(strict.Executable).Mark).Write("1")
 	told = CheckPaths.Expect(strict.Executable, "check App/Which.strict", 0, "has a library of another build")
 	told + CheckPaths.Expect(strict.Executable, which, 0, openText)

@@ -155,7 +155,9 @@ Ambiguous(names Texts, path Text) Texts
 IsOwn(name Text, path Text) Boolean
 	Plain.IsOwn("Machine", "./Runtime/Answer.strict") and Plain.IsOwn("Scene", "./Runtime/Answer.strict") is false
 	TypeChoice(("Run", "\tNames.Check")).IsOwn("Name", "./Validators/Check.strict")
-	folder = Path(path.Replace("\\", "/")).PathOnly.text + "/"
+	Plain.IsOwn("Number", "Main.strict") and Plain.IsOwn("Scene", "Main.strict") is false
+	inside = Path(path.Replace("\\", "/")).PathOnly.text
+	folder = (inside is "" then "." else inside) + "/"
 	isPluralOwn = name is not in Mentions(lines).Types and File(folder + name + "s.strict").Exists
 	File(folder + name + strictExtension).Exists or isPluralOwn
 Issue(name Text) Text

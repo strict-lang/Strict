@@ -42,7 +42,7 @@ BuildNested(project FarProject) Text slow
 	built
 TryNames(folder Text) Text slow
 	named = TwinNames(folder + "/Twins", tool).Problem + OwnHelpers(folder + "/Helped", tool).Problem
-	named + FreshClone(folder + "/Cloned", tool).Problem
+	named + FreshClone(folder + "/Cloned", tool).Problem + NestedMain(folder + "/Nested", tool).Problem
 Release(project FarProject) Text slow
 	Directory.Create(project.folder + "/Validators")
 	File(project.folder + ruleFile).Write(rule)

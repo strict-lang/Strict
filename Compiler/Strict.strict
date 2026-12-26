@@ -143,7 +143,7 @@ Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	answer is Error then Answer(last, code = ending) else Answer(answer, code = code)
 GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if Scripted.IsCode(arguments)
-		return Scripted(arguments(2)).RanWith(arguments, TypeSource.Root, last)
+		return Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last)
 	given = arguments(1)
 	path = RealPath.Follow(File(given).Exists then RealPath.Spell(given.Replace("\\", "/")) else TypeSource.Case(given))
 	if File(path).Exists is false
@@ -152,7 +152,9 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if FileCompiler.IsMarked(File(path).ReadBytes)
 		logger.Log(ResolveCheck.Locate(path, 1, FileCompiler.Marked))
 		return Answer(last, code = 1)
-	Scripted(File(path).ReadText).RanWith(arguments, TypeSource.Root, last, path)
+	home = Directory.Current
+	source = Command.Project(List(Text) + path).First
+	Scripted(File(source).ReadText, home).RanWith(arguments, TypeSource.Root, last, source)
 RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	known = last.known
 	folder = Directory.Current

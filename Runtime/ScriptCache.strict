@@ -1,7 +1,6 @@
 has root = ""
 has folder = ""
 has files Texts
-has generics Texts
 has inference TypeInference = ResolveCheck.Counting
 has known = Dictionary(Text, TypeEntry)
 has rawTypes List(TypeEntry)
@@ -13,6 +12,7 @@ has machine Machine = Machine.Hello.Prepared
 has code = 0
 has stamps Numbers
 has scope = ""
+has home = ""
 constant Empty = ScriptCache
 constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")
@@ -37,7 +37,7 @@ constant Copying = TypeEntry("Own", List(MemberEntry), List(MethodEntry) + Metho
 constant Numbers = List(Text) + "./Number.strict"
 constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(
-	ScriptCache(".", ".", Numbers, List(Text), ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers)),
+	ScriptCache(".", ".", Numbers, ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers)),
 	rawTypes = List(TypeEntry) + TypeEntry.HelloLogger,
 	resolvedTypes = scratchRun,
 	targets = List(Text) + "Strict/B.Go",
@@ -99,7 +99,7 @@ WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	for loaded.signatures
 		nextKnown(value) = loaded.entries(index)
 	raw = loaded.entries.Length > 0 then List(TypeEntry) + TypeEntry.HelloLogger + loaded.entries else List(TypeEntry)
-	next = ScriptCache(currentRoot, currentFolder, baseFiles, GenericsOf(nextInference.types), nextInference, nextKnown)
+	next = ScriptCache(currentRoot, currentFolder, baseFiles, nextInference, nextKnown)
 	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, stamps = stamped)
 BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
@@ -135,7 +135,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 		logger.Log(ResolveCheck.Locate(skip is "" then Scripted.Path else skip, line, "TypeNotFound: " + hint))
 		return ScriptCache(value, code = 1)
 	found = discovered - scratch
-	ScriptCache(WithBase(BaseOnly(found, skip), currentRoot, currentFolder), scope = place.Scope(found))
+	ScriptCache(WithBase(BaseOnly(found, skip), currentRoot, currentFolder), scope = place.Scope(found), home = home)
 MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")
 	Sample.MergedInference(("Run", "\t1"), "Probing").types.IsKnown("Probing")
@@ -144,7 +144,7 @@ MergedInference(lines Texts, name = "Scratch") TypeInference
 	mutable positions = types.positions
 	positions(name) = types.names.Length
 	members = types.members + shape.MemberScope.Indexed.Owned(name)
-	params = types.parameters + ShapeTyping(inference).ResolveCall(shape, generics)
+	params = types.parameters + ShapeTyping(inference).ResolveCall(shape, GenericsOf(inference.types))
 	untyped = types.methods + shape.MethodScope.Indexed.Owned(name)
 	constants = inference.constants + shape.ConstantScope
 	named = TypeInference(KnownTypes(types.names + name, members, untyped, params, positions), constants)
@@ -197,16 +197,16 @@ ExitCode(entry TypeEntry, arguments List(VmValue)) Number
 	resolved = TypeEntry(rewritten.Name, rewritten.members, methods)
 	nextTypes = (List(TypeEntry) + resolved) + base
 	if machine.prototypes.entries.Length is 0
-		return ProgramRun(Machine(nextTypes, ConstantCache(List(VmValue)), folder).Prepared).ExitCode(entry.Name, arguments)
+		return ProgramRun(Machine(nextTypes, ConstantCache(List(VmValue)), folder).Prepared).From(home, entry.Name, arguments)
 	machine.prototypes.Store(0, Natives(nextTypes).Fresh(resolved))
 	prepared = Machine(nextTypes, machine.prototypes, folder, false, machine.sources)
 	machine.prototypes.Store(0, Constants(prepared).Fill(0))
-	ProgramRun(prepared).ExitCode(entry.Name, arguments)
+	ProgramRun(prepared).From(home, entry.Name, arguments)
 Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) ScriptCache
 	if IsHit(entry)
 		return ScriptCache(value, code = ExitCode(entry, arguments))
 	built = Linked(entry, main, source)
-	exitCode = ProgramRun(built.machine).ExitCode(entry.Name, arguments)
+	exitCode = ProgramRun(built.machine).From(home, entry.Name, arguments)
 	built.code > 0 then built else ScriptCache(built, code = exitCode)
 IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false

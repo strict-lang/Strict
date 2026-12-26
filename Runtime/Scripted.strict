@@ -1,4 +1,5 @@
 has code Text
+has home = ""
 constant Path = "./Scratch.strict"
 constant Loop = Scripted("for Range(17, 32)\n  logger.Log(value)")
 constant Doubling = Scripted("has number\nlet twice = Twice(number)\nlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2")
@@ -154,10 +155,10 @@ Fill(raw Texts) Texts
 	for raw
 		if value.Trim is not ""
 			value
-Members(root Text, lines = List(Text)) Texts slow
+Members(root Text, lines Texts, beside Text) Texts slow
 	for Want(lines)
 		fileName = value.Capitalize + RunnerText.StrictExtension
-		if File(root + "/" + fileName).Exists or File(fileName).Exists
+		if File(root + "/" + fileName).Exists or File(fileName).Exists or File(beside + "/" + fileName).Exists
 			value
 Pass(arguments Texts, lines Texts) List(VmValue)
 	Counting.Pass((runText, "a.strict", "x"), Counting.Lines).Length is 0
@@ -170,8 +171,9 @@ RanWith(arguments Texts, root Text, cache Answer, path = "") Answer native
 	constant seeded = Answer(Answer.Empty, script = ScriptCache(ScriptCache.Sample, folder = Directory.Current))
 	Scripted("has a = 0\nhas b = 0\nRun Number\n\tScratch(1, 2).a").RanWith(List(Text), ".", seeded).Types.Length is 0
 	raw = Lines
-	lines = Arrange(raw, Members(root, raw))
+	lines = Arrange(raw, Members(root, raw, ScriptPlace.Of(path is "" then "" else FileCompiler.Normalize(path)).folder))
 	if lines.Length is 0
 		return Answer(cache, code = 1)
-	next = cache.script.RanLines(lines, Pass(arguments, lines), root, logger, path)
+	known = cache.script.home is home then cache.script else ScriptCache(ScriptCache.Empty, home = home)
+	next = known.RanLines(lines, Pass(arguments, lines), root, logger, path)
 	Answer(cache, code = next.code, script = next.code is 0 then next else ScriptCache(next, code = 0))

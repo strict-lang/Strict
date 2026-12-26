@@ -1,0 +1,46 @@
+has folder Text
+has tool Text
+constant server = "STRICT_SERVER"
+constant inner = "Tower"
+constant deep = "/Games/" + inner
+constant name = "HighKeep.strict"
+constant running = "run "
+constant total = "total 9 in "
+constant keep = (
+	"has logger",
+	"has level = 1",
+	"constant Start = HighKeep(level = 4)",
+	"Total Number",
+	"	Start.Total is 9",
+	"	level + Stone(5).Weight + Guard(0).Watched",
+	"Run",
+	"	logger.Log(\"total \" + Start.Total + \" in \" + Path(Directory.Current).FileName.text)"
+)
+constant guard = ("has number", "Watched Number", "	HighKeep.Start.level - 4")
+constant stone = ("has size Number", "Weight Number", "	Stone(5).Weight is 5", "	size")
+Problem Text slow
+	Directory.Create(folder + "/.git")
+	Directory.Create(folder + deep)
+	Directory.Create(folder + "/Parts")
+	File(folder + deep + "/" + name).Write(keep)
+	File(folder + deep + "/Guard.strict").Write(guard)
+	File(folder + "/Parts/Stone.strict").Write(stone)
+	served = Process.Variable(server)
+	Process.ChangeVariable(server, "0")
+	checked = Everywhere("check ", "Validation issues: 0") + Everywhere("test ", "All tests passed")
+	alone = checked + Everywhere(running, total)
+	Process.ChangeVariable(server, "")
+	shared = Everywhere(running, total)
+	ignore(Process.RunTool(tool, "stop"))
+	Process.ChangeVariable(server, served)
+	alone + shared
+Everywhere(command Text, answer Text) Text slow
+	isRun = command is running
+	Directory.Change(folder + deep)
+	near = CheckPaths.Expect(tool, command + name, 0, answer + (isRun then inner else ""))
+	full = CheckPaths.Expect(tool, command + TypeSource.Absolute(name), 0, answer + (isRun then inner else ""))
+	Directory.Change(folder)
+	last = answer + (isRun then Path(folder).FileName.text else "")
+	near + full + CheckPaths.Expect(tool, command + deep.Substring(1) + "/" + name, 0, last) + CheckPaths.Expect(
+		tool, command + TypeSource.Absolute("." + deep + "/" + name), 0, last
+	)
