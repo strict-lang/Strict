@@ -11,7 +11,7 @@ constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test
 constant exE = ",test_unpacked,test_newborn"
 constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared,test_set,test_read"
 constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
-constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y"
+constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y Apart"
 constant modes = ownedModes + " early inherited quiet volatile dictionary newborn zapped zapped zapped zapped"
 constant returnParts = (
 	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
@@ -48,7 +48,9 @@ constant driverParts = (
 	"K32GetProcessMemoryInfo(GetCurrentProcess(),&c,sizeof(c));return c.WorkingSetSize;}",
 	"static atomic_int cmp,own,fc,sc,pub,pre;static int rec,lit;static HANDLE c_st,rdy,pub_e,ret_e,beg_e;",
 	"static DWORD cal;static char*sl[4],*ql[2];static int gone;static _Thread_local int held;",
-	"void test_walking(void){if(gone&&!held){held=1;Sleep(60+20*atomic_fetch_add(&own,1));",
+	"static void waited(HANDLE);static HANDLE read_e,wait_e;static int apart;static _Thread_local int role;",
+	"void test_walking(void){if(role==1&&!held){held=1;SetEvent(read_e);waited(wait_e);}",
+	"if(role==2)SetEvent(wait_e);if(gone&&!held){held=1;Sleep(60+20*atomic_fetch_add(&own,1));",
 	"for(int i=0;i<999;i++)memset(malloc(8496),1,8496);}}",
 	"f64 test_compute(void){atomic_fetch_add(&cmp,1);Sleep(20);",
 	"if(rec&&atomic_load(&cmp)==1)return test_cached();return 7;}",
@@ -57,9 +59,10 @@ constant driverParts = (
 	"static int is_err(f64 r){union{f64 v;uint64_t b;}c={r};return(c.b>>48)==32762;",
 	"}static void both(void){atomic_fetch_add(&own,1);while(atomic_load(&own)<2)Sleep(1);}",
 	"f64 test_first_compute(void){atomic_fetch_add(&fc,1);both();return test_second();",
-	"}f64 test_second_compute(void){atomic_fetch_add(&sc,1);both();return test_first();}",
-	"static DWORD WINAPI cf(void*u){return is_err(test_first());",
-	"}static DWORD WINAPI cs(void*u){return is_err(test_second());}",
+	"}f64 test_second_compute(void){atomic_fetch_add(&sc,1);both();",
+	"if(apart){waited(read_e);return 5;}return test_first();}",
+	"static DWORD WINAPI cf(void*u){role=apart;return is_err(test_first());",
+	"}static DWORD WINAPI cs(void*u){role=apart*2;return is_err(test_second())||apart&&is_err(test_first());}",
 	"static f64 batches(void*x,i64 f,i64 t){for(i64 i=f;i<t&&i<2;i++)test_tools(i==0?sl:ql,i==0?4:2);",
 	"return 0;}",
 	"static void waited(HANDLE e){if(WaitForSingleObject(e,5000)!=WAIT_OBJECT_0)",
@@ -133,6 +136,10 @@ constant driverParts = (
 	"if(WaitForMultipleObjects(16,h,1,5000)!=0)return 2;",
 	"for(int i=0;i<16;i++){DWORD e;GetExitCodeThread(h[i],&e);if(e)return 3;CloseHandle(h[i]);",
 	"}CloseHandle(c_st);return atomic_load(&cmp)!=1;}",
+	"if(c>1&&v[1][0]=='A'){test_scan_invalidation(&c);read_e=CreateEventA(0,1,0,0);",
+	"wait_e=CreateEventA(0,1,0,0);apart=1;HANDLE t[2]={CreateThread(0,0,cf,0,0,0),CreateThread(0,0,cs,0,0,0)};",
+	"if(WaitForMultipleObjects(2,t,1,5000)!=0)return 2;DWORD e[2];GetExitCodeThread(t[0],&e[0]);",
+	"GetExitCodeThread(t[1],&e[1]);return e[0]||e[1]||atomic_load(&fc)!=1||atomic_load(&sc)!=1;}",
 	"if(c>1&&v[1][0]=='p'){_putenv_s(\"STRICT_THREADS\",\"1\");return test_published(&c)!=1;",
 	"}if(c>1&&v[1][0]=='x'){test_scan_invalidation(&c);"
 )

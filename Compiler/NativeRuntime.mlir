@@ -4158,7 +4158,8 @@
     return %result : i64
   }
   // waits until the constant state at %set is ready, true when the threads owning it and the constants they wait
-  // for lead back to this thread (%wait, its owner token): none of them can ever finish
+  // for lead back to this thread (%wait, its owner token) twice in a row: none of them can ever finish, one walk is no
+  // proof, a thread may finish its constant after it was read as the owner and then wait for one of this thread
   func.func private @strict_constant_blocked(%set: !llvm.ptr, %wait: !llvm.ptr) -> i1 {
     %setAddress = llvm.ptrtoint %set : !llvm.ptr to i64
     %self = llvm.ptrtoint %wait : !llvm.ptr to i64
@@ -4181,25 +4182,31 @@
   ^entered:
     %waitSlot = llvm.getelementptr %pair[1] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %setAddress, %waitSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    cf.br ^spin
-  ^spin:
+    cf.br ^spin(%none : i64)
+  ^spin(%lastCircle: i64):
     func.call @strict_gc_poll() : () -> ()
     llvm.call @strict_pause() : () -> ()
     %state = llvm.load %set atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %isReady = arith.cmpi eq, %state, %ready : i64
-    cf.cond_br %isReady, ^done(%false : i1), ^walk(%state, %none : i64, i64)
-  ^walk(%owner: i64, %steps: i64):
+    cf.cond_br %isReady, ^done(%false : i1), ^walk(%state, %none, %one : i64, i64, i64)
+  ^walk(%owner: i64, %steps: i64, %trail: i64):
     %isSelf = arith.cmpi eq, %owner, %self : i64
-    cf.cond_br %isSelf, ^done(%true : i1), ^follow
+    cf.cond_br %isSelf, ^circled, ^follow
+  ^circled:
+    %isProven = arith.cmpi eq, %trail, %lastCircle : i64
+    cf.cond_br %isProven, ^done(%true : i1), ^spin(%trail : i64)
   ^follow:
     %isFree = arith.cmpi ule, %owner, %ready : i64
     %isLong = arith.cmpi uge, %steps, %longest : i64
     %stops = arith.ori %isFree, %isLong : i1
-    cf.cond_br %stops, ^spin, ^owned
+    cf.cond_br %stops, ^spin(%none : i64), ^owned
   ^owned:
     %nextOwner = func.call @strict_constant_next(%owner) : (i64) -> i64
     %nextSteps = arith.addi %steps, %one : i64
-    cf.br ^walk(%nextOwner, %nextSteps : i64, i64)
+    %spread = arith.constant 1000003 : i64
+    %spreadTrail = arith.muli %trail, %spread : i64
+    %nextTrail = arith.addi %spreadTrail, %owner : i64
+    cf.br ^walk(%nextOwner, %nextSteps, %nextTrail : i64, i64, i64)
   ^done(%cycle: i1):
     llvm.store %none, %waitSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     llvm.store %none, %pair atomic release {alignment = 8 : i64} : i64, !llvm.ptr
