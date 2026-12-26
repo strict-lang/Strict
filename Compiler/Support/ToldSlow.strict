@@ -1,0 +1,15 @@
+constant line = "Slow test, only told: "
+constant tell = "tell"
+constant slowTwice = TestCodegen.SlowStep * 2
+Judge(code Number, given Text = Process.Variable("STRICT_SLOW_TESTS")) Number
+	ToldSlow.Judge(slowTwice, tell) is 0 and ToldSlow.Judge(slowTwice + 1, tell) is 1
+	ToldSlow.Judge(slowTwice, "") is slowTwice and ToldSlow.Judge(slowTwice, "yes") is slowTwice
+	ToldSlow.Judge(3, tell) is 3 and ToldSlow.Judge(-slowTwice, tell) is -slowTwice
+	given is tell and code > 0 then code % TestCodegen.SlowStep else code
+Add(code Number, output Text) Number
+	ToldSlow.Add(0, "Test passed: a\n" + line + "b took 300 ms\n" + line + "c took 400 ms") is slowTwice
+	ToldSlow.Add(1, line + "b took 300 ms") is 1 and ToldSlow.Add(0, "Test passed: " + line) is 0
+	mutable late = 0
+	for output.Lines
+		late = late + (value.StartsWith(line) then TestCodegen.SlowStep else 0)
+	code is 0 then late else code

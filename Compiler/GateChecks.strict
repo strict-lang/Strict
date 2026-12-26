@@ -16,6 +16,7 @@ constant Programs = (
 	"Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates",
 	"Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBrokenRun", "Compiler/Checks/Device/CheckDeviceMemory",
 	"Compiler/Checks/Outside/CheckPulled", "Compiler/Checks/Outside/CheckLateTests",
+	"Compiler/Checks/Outside/CheckToldTests",
 	"Compiler/Checks/Outside/CheckOnePiece", "Compiler/Checks/Outside/CheckLinuxSpeed",
 	"Compiler/Checks/Outside/CheckLibrary", "Compiler/Checks/CheckProfile",
 	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckSameProgram",
@@ -95,7 +96,7 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 39 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 40 run): a b"
 	for results
 		program = Programs(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, commandSeconds).exitCode is not 0
@@ -111,7 +112,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 39 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	Missing.Commands.Length is 40 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
 	for Programs
 		Command(value)
 Cores(executed Number, processors Text) Number
@@ -125,7 +126,7 @@ Command(program Text) Text
 	windows = "/c set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& " + started
 	Intermediates.IsWindows then windows else "-c 'STRICT_CHECKED=\"" + target + "\" STRICT_SERVER= " + started + "'"
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 39 run): a b"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 40 run): a b"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow

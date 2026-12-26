@@ -135,10 +135,11 @@ Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		CachePrune.Doubt(Command.Shorten(answer to Text))
 	isDoubted = Process.Variable(CachePrune.Doubted) is not ""
 	Directory.Change(home)
-	ending = CachePrune(".").Rerun(arguments, answer is Error then 1 else answer.code, Scripted.IsRun(arguments))
+	code = answer is Error then 1 else (Scripted.IsRun(arguments) then answer.code else ToldSlow.Judge(answer.code))
+	ending = CachePrune(".").Rerun(arguments, code, Scripted.IsRun(arguments))
 	if isDoubted
 		return Answer(ending, Dictionary(Text, TypeEntry))
-	answer is Error then Answer(last, code = ending) else answer
+	answer is Error then Answer(last, code = ending) else Answer(answer, code = code)
 GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if Scripted.IsCode(arguments)
 		return Scripted(arguments(2)).RanWith(arguments, TypeSource.Root, last)

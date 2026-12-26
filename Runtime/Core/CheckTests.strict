@@ -34,6 +34,7 @@ constant cmdText = "cmd"
 constant sixfoldStrictUnit = "/Sixfold.strict unit"
 constant fixtureComputed = "fixture computed"
 Run Number
+	Process.ChangeVariable("STRICT_SLOW_TESTS", "")
 	folder = "obj/TestPolicy" + 1000000.Random.Floor
 	for Directory.Directories("obj")
 		if Path(value).FileName.text.StartsWith("TestPolicy")

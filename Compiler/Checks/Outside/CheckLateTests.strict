@@ -20,6 +20,7 @@ constant waiting = (
 constant issue = ":line 4: "
 Run Number slow
 	given = (Process.Variable(server), Process.Variable(slot))
+	Process.ChangeVariable("STRICT_SLOW_TESTS", "")
 	Process.ChangeVariable(server, "0")
 	Judge
 	Process.ChangeVariable(server, "")

@@ -231,7 +231,7 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	if isCounting
 		File(executable).Delete
 		File(base + mlirExtension).Delete
-	result.exitCode
+	ToldSlow.Add(result.exitCode, result.Output)
 Link(base Text, tools Toolchain, reused = "") Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)

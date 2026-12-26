@@ -47,7 +47,8 @@ TestCode Number slow
 	codeText = ReadCode(isDone)
 	testCode = codeText is "" then 1 else codeText to Number
 	output = File(logPath).Exists then File(logPath).ReadText.Trim else ""
-	isLate = isAllowing and ToolRunner.IsTooSlowOnly(ProcessResult(testCode, output, ""))
+	isAllowed = isAllowing and ToolRunner.IsTooSlowOnly(ProcessResult(testCode, output, ""))
+	isLate = isAllowed or ToldSlow.Add(testCode, output) >= TestCodegen.SlowStep
 	if testCode is not 0 and output is not "" and isLate is false
 		logger.Log(output)
 	ignore(File(donePath).Delete)

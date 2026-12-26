@@ -120,6 +120,7 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 
 - Aim for under 10 ms per unit. The limit is 200 ms of test-thread CPU time including leading setup. A wait beyond two seconds also exceeds the limit. Web uses wall time, it has no thread timing.
 - A plain `strict build` of a program goes on when a test is right and only slow, its line names test, time and limit. `strict check`, `strict test`, release builds and the install keep the limit.
+- `STRICT_SLOW_TESTS=tell` is for installations on slow or busy computers. With it `strict check`, `strict test` and every `strict build` only tell a right test that is over the limit (`Slow test, only told: ...`), it does not count for the exit code. Wrong results, crashes, broken rules and tests without an end (over 30 s, 10 s in a method on the VM) still fail. A slow test is not kept as passed, the next run without the setting judges it again. Never set it in our own checks (CheckToldTests).
 - A slow unit prints Test too slow and counts toward the failure exit code. The VM checks calls and steps. A native or blocked process may be stopped by the watchdog. Later tests are unjudged. Check the summary and exit code.
 - Shared constants, native library setup and first GPU startup are excluded from the triggering test. Recursive constant access reports RecursiveConstant.
 - Mark integration and IO methods slow. InputOutputMustBeSlow checks transitive IO with exemptions for Run and internal packages. A unit using a small slow fixture must still meet its own budget.

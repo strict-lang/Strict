@@ -1,0 +1,57 @@
+has logger
+constant Folder = "obj/output/ToldTests"
+constant Late = Folder + "/Late/Nap.strict"
+constant Wrong = Folder + "/Wrong/Doze.strict"
+constant Endless = Folder + "/Endless/Spin.strict"
+constant checks = "check "
+constant tests = "test "
+constant native = " native"
+constant setting = "STRICT_SLOW_TESTS"
+constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
+constant told = "Slow test, only told: Nap.Busy("
+constant tell = "tell"
+constant tooSlow = "Test too slow: "
+constant endless = tooSlow + "Spin.Busy("
+constant failed = "Test failed: Doze.Busy(0.5) is 4"
+constant judged = "With STRICT_SLOW_TESTS=tell a right slow test is only told, a wrong and an endless one still fail, nothing is kept for later or for other runs"
+Run Number slow
+	given = (Process.Variable(server), Process.Variable(setting), Process.Variable(slot))
+	Process.ChangeVariable(server, "0")
+	Prepare
+	JudgeRight
+	JudgeOthers
+	JudgeServed
+	Process.ChangeVariable(server, given(0))
+	Process.ChangeVariable(setting, given(1))
+	Process.ChangeVariable(slot, given(2))
+	logger.Log(judged)
+	0
+Prepare slow
+	Directory.Delete(Folder)
+	File(Late).Write(CheckLateTests.Lines("Nap", "0.5) is 3"))
+	File(Wrong).Write(CheckLateTests.Lines("Doze", "0.5) is 4"))
+	File(Endless).Write(CheckLateTests.Lines("Spin", "1000000) is 3"))
+JudgeRight slow
+	platform = " " + Process.OperatingSystem.Lower
+	for (checks + Path(Late).PathOnly.text, tests + Late, tests + Late + native, "build " + Late + platform)
+		Judge(value, tell, true, told)
+		Judge(value, "", false, tooSlow)
+JudgeOthers slow
+	for (checks + Path(Wrong).PathOnly.text, tests + Wrong + native)
+		Judge(value, tell, false, failed)
+		Judge(value, "", false, tooSlow + "Doze.Busy(")
+	Judge(checks + Path(Endless).PathOnly.text, tell, false, "MethodMustNotRunOverTenSecondsOnTheVm")
+	Judge(tests + Endless + native, tell, false, endless)
+	Judge(tests + Endless + native, "", false, endless)
+JudgeServed slow
+	Process.ChangeVariable(server, "")
+	Process.ChangeVariable(slot, "told_" + Process.Id)
+	for (tell, tell, "", tell)
+		Judge(tests + Late, value, value is tell, value is tell then told else tooSlow)
+	for ("", tell)
+		Process.ChangeVariable(setting, value)
+		ignore(Process.RunTool(CheckTests.Tool, "stop"))
+Judge(command Text, given Text, isGood Boolean, wanted Text) slow
+	Process.ChangeVariable(setting, given)
+	CheckLateTests.Expect(command, isGood, wanted)

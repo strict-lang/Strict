@@ -1144,7 +1144,52 @@
   // (TestBudget.Threads("allow", seconds), 0 is the usual limit) and counts the tests that were over the usual one
   llvm.mlir.global internal thread_local @strict_test_allowed(0.0 : f64) : f64
   llvm.mlir.global internal thread_local @strict_test_lates(0 : i64) : i64
-  llvm.mlir.global internal constant @strict_test_late_name("\20\00\00\00\00\00\00\00\20\00\00\00\00\00\00\00Slow test, the build goes on: %s\00") : !llvm.array<49 x i8>
+  llvm.mlir.global internal constant @strict_test_late_name("\1E\00\00\00\00\00\00\00\1E\00\00\00\00\00\00\00Slow test, the build goes on: \00") : !llvm.array<47 x i8>
+  llvm.mlir.global internal constant @strict_test_told_name("\16\00\00\00\00\00\00\00\16\00\00\00\00\00\00\00Slow test, only told: \00") : !llvm.array<39 x i8>
+  llvm.mlir.global internal constant @strict_test_late_line("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00%s%s%s\00") : !llvm.array<23 x i8>
+  // STRICT_SLOW_TESTS=tell (an installation on a slow computer): a right test over the limit is told, not failed, one that
+  // does not end is still stopped (30 s here, 10 s in a method on the VM). 0 is not read yet, 1 off, 2 on
+  llvm.mlir.global internal @strict_test_tells(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_test_tell_switch("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00STRICT_SLOW_TESTS\00") : !llvm.array<34 x i8>
+  llvm.mlir.global internal constant @strict_test_tell_value("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00tell\00") : !llvm.array<21 x i8>
+  func.func private @strict_test_told() -> i1 {
+    %unread = arith.constant 0 : i64
+    %off = arith.constant 1 : i64
+    %on = arith.constant 2 : i64
+    %false = arith.constant false
+    %confinedSlot = llvm.mlir.addressof @strict_log_confined : !llvm.ptr
+    %confined = llvm.load %confinedSlot : !llvm.ptr -> i64
+    %isConfined = arith.cmpi ne, %confined, %unread : i64
+    cf.cond_br %isConfined, ^done(%false : i1), ^stored
+  ^stored:
+    %tellsSlot = llvm.mlir.addressof @strict_test_tells : !llvm.ptr
+    %stored = llvm.load %tellsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isRead = arith.cmpi ne, %stored, %unread : i64
+    cf.cond_br %isRead, ^judge(%stored : i64), ^read
+  ^read:
+    %nameLengths = llvm.mlir.addressof @strict_test_tell_switch : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %setting = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isUnset = llvm.icmp "eq" %setting, %unset : !llvm.ptr
+    cf.cond_br %isUnset, ^keep(%off : i64), ^compare
+  ^compare:
+    %valueLengths = llvm.mlir.addressof @strict_test_tell_value : !llvm.ptr
+    %value = llvm.getelementptr %valueLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %order = llvm.call @strcmp(%setting, %value) : (!llvm.ptr, !llvm.ptr) -> i32
+    %same = arith.constant 0 : i32
+    %isTell = arith.cmpi eq, %order, %same : i32
+    %found = arith.select %isTell, %on, %off : i64
+    cf.br ^keep(%found : i64)
+  ^keep(%kept: i64):
+    llvm.store %kept, %tellsSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^judge(%kept : i64)
+  ^judge(%state: i64):
+    %tells = arith.cmpi eq, %state, %on : i64
+    cf.br ^done(%tells : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   llvm.mlir.global internal constant @strict_test_late_time("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00 took %d ms, the limit is 200 ms\0A\00") : !llvm.array<50 x i8>
   llvm.mlir.global internal constant @strict_test_late_text("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%s\00") : !llvm.array<19 x i8>
   func.func private @strict_test_allow(%seconds: f64) -> f64 {
@@ -1162,7 +1207,11 @@
     %allowedSlot = llvm.mlir.addressof @strict_test_allowed : !llvm.ptr
     %allowed = llvm.load %allowedSlot : !llvm.ptr -> f64
     %limit = arith.maximumf %usual, %allowed : f64
-    return %limit : f64
+    %longest = arith.constant 30.0 : f64
+    %longer = arith.maximumf %limit, %longest : f64
+    %tells = func.call @strict_test_told() : () -> i1
+    %judged = arith.select %tells, %longer, %limit : f64
+    return %judged : f64
   }
   // the line goes where the tests of the file write, a test may capture the output of its thread
   func.func private @strict_test_late(%place: i64, %seconds: f64) {
@@ -1180,8 +1229,11 @@
     %timeLengths = llvm.mlir.addressof @strict_test_late_time : !llvm.ptr
     %timeFormat = llvm.getelementptr %timeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %written = llvm.call @strict_print_integer(%took, %room, %timeFormat, %rounded) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
-    %nameLengths = llvm.mlir.addressof @strict_test_late_name : !llvm.ptr
-    %nameFormat = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %goingLengths = llvm.mlir.addressof @strict_test_late_name : !llvm.ptr
+    %toldLengths = llvm.mlir.addressof @strict_test_told_name : !llvm.ptr
+    %tells = func.call @strict_test_told() : () -> i1
+    %nameLengths = llvm.select %tells, %toldLengths, %goingLengths : i1, !llvm.ptr
+    %nameLabel = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %textLengths = llvm.mlir.addressof @strict_test_late_text : !llvm.ptr
     %textFormat = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %name = llvm.inttoptr %place : i64 to !llvm.ptr
@@ -1190,12 +1242,14 @@
     %served = arith.cmpi ne, %output, %zero : i64
     cf.cond_br %served, ^answer, ^print
   ^answer:
-    func.call @strict_log_handle(%output, %nameFormat, %name) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    func.call @strict_log_handle(%output, %textFormat, %nameLabel) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    func.call @strict_log_handle(%output, %textFormat, %name) : (i64, !llvm.ptr, !llvm.ptr) -> ()
     func.call @strict_log_handle(%output, %textFormat, %took) : (i64, !llvm.ptr, !llvm.ptr) -> ()
     cf.br ^done
   ^print:
-    %named = llvm.call @printf(%nameFormat, %name) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
-    %timed = llvm.call @printf(%textFormat, %took) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    %lineLengths = llvm.mlir.addressof @strict_test_late_line : !llvm.ptr
+    %lineFormat = llvm.getelementptr %lineLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printed = llvm.call @printf(%lineFormat, %nameLabel, %name, %took) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
     func.call @strict_flush() : () -> ()
     cf.br ^done
   ^done:
@@ -1420,7 +1474,7 @@
     return
   }
   func.func private @strict_testbudget_start(%self: f64, %place: f64, %isSlow: f64) -> f64 {
-    %limit = arith.constant 0.2 : f64
+    %limit = func.call @strict_test_limit() : () -> f64
     %started = func.call @strict_test_begin(%self, %place, %isSlow, %limit) : (f64, f64, f64, f64) -> f64
     return %started : f64
   }

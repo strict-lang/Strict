@@ -2,6 +2,7 @@ mutable cached EmissionMemory = EmissionMemory.Empty
 mutable answer = Answer.Empty
 mutable delivered = ""
 mutable tested = 0
+mutable late = 0
 has isHoldSwap = false
 constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
@@ -44,7 +45,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 		result = profile.Compile(cache, emission, reason)
 		cached = profile.cached
 		answer = profile.answer
-	code = result is Error(invalidTestRequest) then 2 else result is Error then 1 else result
+	code = result is Error(invalidTestRequest) then 2 else result is Error then 1 else ToldSlow.Judge(result)
 	reported = Report(code, started, result is Error then result to Text else "")
 	lock.IsFreed then reported else 1
 Report(code Number, started Number, problem Text) Number
@@ -84,7 +85,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
-	verified = runningTests.FinishChanged(builder.tested, gate, Configure(Options(rest)).isFull)
+	verified = runningTests.FinishChanged(ToldSlow.Judge(builder.tested), gate, Configure(Options(rest)).isFull)
 	answer = verified.code is not 0 then Answer(verified, code = 0) else Answer(
 		builder.answer,
 		known = isClean then builder.answer.known else gate.known,
@@ -97,6 +98,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
 		pending = gate.pending
 	)
+	late = SlowTests.Slow(gate.code + verified.code + builder.tested.Maximum(0))
 	code = verified.code % TestCodegen.SlowStep
 	cached = code is 0 then builder.cached else cached
 	delivered = code is 0 then builder.delivered.Replace(runningTests.target, runningTests.exe) else delivered
