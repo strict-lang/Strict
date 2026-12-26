@@ -44,8 +44,9 @@ Prefix(parsed List(MatchStep)) Text
 IsMatch(text Text) Boolean
 	Decimal.IsMatch("x = 3.5;") and Decimal.IsMatch("x = y") is false
 	Regex("^b").IsMatch("ab") is false and Regex("b$").IsMatch("ab")
-	Regex("(").IsMatch("a") is Error
-	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
+	Regex("(").IsMatch("a") is Error and Regex("^a{3,1}$").IsMatch("aaa") is Error
+	Regex("^a{1,-5}$").IsMatch("aaaaa") is Error and Regex("^a{1,2,3}$").IsMatch("aa") is Error
+	Regex("^a{-2}$").IsMatch("") is Error and Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
 	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false and Regex("^$").IsMatch("")
 	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
 	Regex("a+b").IsMatch(manyA) is false and Regex("\\w+x").IsMatch(manyA) is false

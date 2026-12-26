@@ -55,15 +55,30 @@ ApplyCount(atom Part) Part
 	PatternParser("a{2,}").ApplyCount(Part.Letter).steps.Length is 5
 	PatternParser("a{2").ApplyCount(Part.Letter) is InvalidPattern
 	PatternParser("a{1,3}?").ApplyCount(Part.Letter).next is 7
+	PatternParser("a{3,1}").ApplyCount(Part.Letter) is InvalidPattern
+	PatternParser("a{1,-5}").ApplyCount(Part.Letter) is InvalidPattern
+	PatternParser("a{1,2,3}").ApplyCount(Part.Letter) is InvalidPattern
+	PatternParser("a{-2}").ApplyCount(Part.Letter) is InvalidPattern
 	close = pattern.IndexOf("}", atom.next)
-	if close < 0
+	bounds = close < 0 then List(Text) + "" else pattern.Substring(atom.next + 1, close - atom.next - 1).Split(",")
+	least = bounds.Length is in (1, 2) then Bound(bounds(0)) else Bound("")
+	isOpen = bounds.Length is 2 and bounds(1) is ""
+	most = isOpen then least else Bound(bounds.Last)
+	if most < least
 		return InvalidPattern
-	bounds = pattern.Substring(atom.next + 1, close - atom.next - 1).Split(",")
-	least = bounds(0) to Number
-	most = bounds.Length is 1 then least else bounds(1) is "" then -1 else bounds(1) to Number
 	isLazy = At(close + 1) is "?"
-	extra = most < 0 then atom.Star(isLazy) else Part(atom.Optional(isLazy), 0, 0).Repeat(most - least)
+	extra = isOpen then atom.Star(isLazy) else Part(atom.Optional(isLazy), 0, 0).Repeat(most - least)
 	Part(atom.Repeat(least) + extra, close + (isLazy then 2 else 1), atom.groups)
+Bound(digits Text) Number
+	PatternParser("").Bound("12") is 12 and PatternParser("").Bound("0") is 0
+	PatternParser("").Bound("-2") is InvalidPattern and PatternParser("").Bound("") is InvalidPattern
+	PatternParser("").Bound("1.5") is InvalidPattern and PatternParser("").Bound("+1") is InvalidPattern
+	if digits.Length is 0
+		return InvalidPattern
+	for digits
+		if Escape("d").Accepts(value.number) is false
+			return InvalidPattern
+	digits to Number
 Atom(start Number, groups Number) Part
 	PatternParser("*").Atom(0, 0) is InvalidPattern
 	PatternParser("\\d").Atom(0, 0).next is 2
