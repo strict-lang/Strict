@@ -1,7 +1,6 @@
 # Open faults
 
 - `strict test ./Video/H3Decoding.strict unit full` of StrictComfy ended with 3221225477 once on 2026-12-25 (a stage of the evening's tree, during Neighbors.ps1), calling TensorFile_Write in a NeuralNetworks.v<time>.dll written in the same second: the page with the entry of the function held zeros in memory, the file on disk is whole. Parallel tests had just built that library 15 times one after another, that is repaired (one build now, NativeLibrary.IsClaimed); why a page of a renamed copy read as zeros is open. Ruled out: a short write (writing, closing and renaming all check), two programs with one temporary name, unloading (a library is never freed). No repeat in 15 runs.
-- A default built without any value (`crate = Crate`, has size Size) leaves a member that is itself a type with several members unset on the interpreter (`crate.size.Width` ends with MemberNeedsInstance), natively it reads as zeros and a default of its own (Alpha = 255) is lost. `Crate(name = "a")` builds the member on both.
 - Rows of three or more values of different types (`("a", 9, "x")`) are typed by the first two: natively `(("a", 9, "x"), ("b", 2, "z")) to Text` leaves the third out, a first pair of one type (`(1, 9, "x")`) crashes, the interpreter is right.
 - Rows with a list in them (`("b", (2, 1))`) can not be compared with `<`, Minimum or Maximum natively, the build says so.
 - A list whose rows have different types (`((1, "a"), ("b", 2))`) is typed by its first or last row. Its text is refused natively, the interpreter writes it.

@@ -31,3 +31,6 @@ Span(first Number, end Number) Text
 Largest Text
 	NestedTexts.Largest is "(ab, 2)"
 	(("ab", 2), ("a", 10), ("B", 3)).Maximum to Text
+Defaulted Text
+	NestedTexts.Defaulted is "(0, 0, 0, 255)"
+	Color to Text

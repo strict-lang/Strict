@@ -49,6 +49,7 @@ constant OuterNum = CodeBlock.Empty.Declare("outer", "Number")
 constant TwoSpots = KnownTypes(("Strict/Arena/Spot", "Strict/Harbor/Spot"), CallTarget.NoScopes, CallTarget.NoScopes, CallTarget.NoScopes)
 constant Packaged = ValueCodegen(TypeInference(TwoSpots, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Plain)
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
+constant typeText = Node(NodeKind.Binary, "to", (Node(NodeKind.Identifier, "B"), Node(NodeKind.Identifier, TypeName.Text)))
 constant typedB = Node(NodeKind.MethodCall, "B", List(Node) + Node(NodeKind.Type, "B"))
 Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
@@ -120,6 +121,9 @@ Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	ownB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	ownB.Call(typedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
+	Plain.Call(typeText, CodeBlock.Empty).instructions.First.texts(1) is "from"
+	if node.Kind is NodeKind.Binary
+		return Hold(node, block)
 	isBuilt = node.text is in ConstantCalls.Built and target.Header(node.text).tokens.Length is 0
 	if node.Kind is NodeKind.Call and (isBuilt or node.text is TypeName.Mutable)
 		return Construct(node, block)
