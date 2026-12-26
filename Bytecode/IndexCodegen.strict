@@ -108,6 +108,17 @@ Key(statement Node, block CodeBlock) Node
 		return statement
 	set = Node(NodeKind.MethodCall, "set", (named, target.children.Last, statement.children(1)))
 	Node(NodeKind.Reassignment, statement.text, (named, set), statement.line)
+Guard(statement Node, block CodeBlock) CodeBlock
+	constant broken = ErrorScope(Plain.values).Fallible("named", Named)
+	Plain.Guard(keyedWrite, broken).instructions.Last.kind is InstructionType.CheckError
+	Plain.Guard(keyedWrite, Named) is Named and Plain.Guard(One, broken) is broken
+	Plain.Guard(BodyParser("Run", "\ta(named) = 1").Block(1, 1).children(0), broken).instructions.Length > 0
+	Plain.Guard(BodyParser("Run", "\tx.a(named) = 1").Block(1, 1).children(0), broken).instructions.Length > 0
+	target = statement.Kind is NodeKind.Reassignment then statement.children(0) else One
+	if target.Kind is not in (NodeKind.Call, NodeKind.MethodCall) or target.children.Length is 0
+		return block
+	scope = ErrorScope(values)
+	scope.Guard(target.children.Last.text, scope.Guard(target.text, block))
 WithValue(node Node, block CodeBlock) CodeBlock
 	Plain.WithValue(Node(NodeKind.Call, "failed", One), Failed).instructions.Last.payload.Length is 11
 	Plain.EmitIndex(Node(NodeKind.Index, "failed", (Hi, One)), Failed).instructions.Last.kind is InstructionType.IndexCall

@@ -16187,6 +16187,11 @@
     return %data : !llvm.ptr
   }
   func.func private @strict_list_copy(%list: f64, %extra: f64) -> f64 {
+    %isFailure = func.call @strict_is_failure(%list) : (f64) -> i1
+    cf.cond_br %isFailure, ^failed, ^listed
+  ^failed:
+    return %list : f64
+  ^listed:
     %isRooted = func.call @strict_rc_rooted(%list) : (f64) -> i1
     %copy = func.call @strict_list_clone(%list, %extra, %isRooted) : (f64, f64, i1) -> f64
     return %copy : f64

@@ -154,7 +154,7 @@ Statement(node Node, previous CodeBlock, hasElse Boolean) CodeBlock
 	Plain.Body(elseValued, InRun).instructions.Last.kind is not InstructionType.Subtract
 	block = ListCodegen(values).Disown(node, ListJoins(values).Mark(node, previous), false)
 	if node.Kind is in (NodeKind.Declaration, NodeKind.Reassignment)
-		return Assignment(IndexCodegen(values).Key(node, block), block)
+		return Assignment(IndexCodegen(values).Key(node, block), IndexCodegen(values).Guard(node, block))
 	if node.Kind is in (NodeKind.If, NodeKind.ElseIf, NodeKind.Else, NodeKind.ElseValue)
 		return node.Kind is NodeKind.If then Conditional(node, block, hasElse, "") else Else(node, block, hasElse)
 	if node.Kind is NodeKind.For
