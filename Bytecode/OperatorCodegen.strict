@@ -154,6 +154,7 @@ IsMismatched(node Node, block CodeBlock) Boolean
 	Plain.Decide(Node("", Keyword.Is, (NoNode, mismatched.children(1))), CodeBlock.Empty.Declare("x", "Dictionary")) is ""
 	Plain.IsMismatched(mismatched, CodeBlock.Empty)
 	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty) is false
+	Plain.IsMismatched(nestedIs, CodeBlock.Empty.Declare("x", "List(A, B)").Declare("y", "List(A or B)")) is false
 	Plain.Decide(listedIsOne, CodeBlock.Empty.Declare("x", "Numbers")) is "false"
 	Plain.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Any")) is false
 	Paired.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Duo"))
@@ -167,7 +168,9 @@ IsMismatched(node Node, block CodeBlock) Boolean
 	isInstance = left.IndexOf("(") > 0 and right.IndexOf("(") > 0
 	types = values.inference.types
 	isMethodGeneric = "Generic" is in types.ParametersOf(left, "from types", -1)
-	isOther = isInstance and isMethodGeneric is false and types.BaseName(left) is types.BaseName(right)
+	base = types.BaseName(left)
+	isAlike = isMethodGeneric or base is TypeName.List and (left + right).IndexOf(" or ") > 0
+	isOther = isInstance and isAlike is false and base is types.BaseName(right)
 	joins = TextJoins(values.inference)
 	apart = joins.Differ(node, left, right) + joins.Several(node, (left, right), block.scope)
 	isOther or values.IsMethodCall(node.children(1), block) is false and apart is not ""

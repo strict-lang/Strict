@@ -1,0 +1,15 @@
+IsOpen(isReal Boolean, name Text) Boolean
+	Choice.IsOpen(true, "ab") and Choice.IsOpen(true, "b") is false
+	Choice.IsOpen(false, "b") and Choice.IsOpen(false, "abcde") is false
+	(isReal then RealVault("a") else MemoryVault).IsBound(name)
+CountOpen(prefix Text) Number
+	Choice.CountOpen("a") is 2
+	Choice.CountOpen("b") is 1
+	for (MemoryVault, RealVault(prefix), RealVault("b"))
+		if value.IsBound("ab")
+			1
+Open(prefix Text) Text
+	Choice.Open("a") is "truetrue"
+	Choice.Open("b") is "truefalse"
+	pair = (MemoryVault, RealVault(prefix))
+	"" + pair.First.IsBound("ab") + pair.Last.IsBound("ab")

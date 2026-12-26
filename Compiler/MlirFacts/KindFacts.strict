@@ -80,12 +80,12 @@ Calculate(writer Number, entry InstructionEntry) Text
 		return TypeName.Number
 	left = Layout(function).Represent(KindOf(writer, entry.payload(1)))
 	if left.StartsWith(list) or entry.kind is InstructionType.Add and left is TypeName.Text
-		return left
+		return Composition.Widen(left)
 	entry.kind is InstructionType.Add then AddedRight(writer, entry) else TypeName.Number
 AddedRight(writer Number, entry InstructionEntry) Text
 	Graded.AddedRight(4, InstructionEntry.Binary(InstructionType.Add, (1, 0, 3))) is TypeName.Text
 	right = Layout(function).Represent(KindOf(writer, entry.payload(2)))
-	right.StartsWith(list) or right is TypeName.Text then right else TypeName.Number
+	right.StartsWith(list) or right is TypeName.Text then Composition.Widen(right) else TypeName.Number
 IsText(position Number, register Number) Boolean
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (0, 4, 9))) is TypeName.Text
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (4, 4, 9))) is TypeName.Number

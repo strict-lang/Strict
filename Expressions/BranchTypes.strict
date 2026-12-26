@@ -92,12 +92,47 @@ IsRanged(first Text, second Text) Boolean
 	isFirst or second is TypeName.Range and fits.Elements(first) is numbers
 IsShared(first Text, second Text) Boolean
 	Picking.IsShared("RealCheck", "MockCheck") and Picking.IsShared("RealCheck", "Checker") is false
+	Share(first, second) is not in (first, second)
+Share(first Text, second Text) Text
+	Picking.Share("RealCheck", "MockCheck") is "Checker" and Picking.Share("RealCheck", "RealCheck") is "RealCheck"
+	Picking.Share("RealCheck", "Checker") is "Checker" and Picking.Share("Checker", "MockCheck") is "Checker"
+	coupled.Share("Number", "Text") is "Number" and coupled.Share("Couple(Text)", "Couple(Number)") is "Couple(Text)"
 	types = inference.types
-	for types.MembersOf(first).types
-		isTrait = types.ParameterScope(value).TypeOf(" trait") is "true" and value is in types.MembersOf(second).types
+	if types.BaseName(first) is types.BaseName(second)
+		return first
+	for types.MembersOf(first).types + first
+		isHeld = value is second or value is in types.MembersOf(second).types
+		isTrait = isHeld and types.ParameterScope(value).TypeOf(" trait") is "true"
 		if isTrait and IsCovering(first, value) and IsCovering(second, value)
-			return true
-	false
+			return value
+	first
+Common(node Node, first Text, scope Scope, current Scope) Text
+	Picking.Common(Picked, "RealCheck", Counted, Counted) is "Checker"
+	Picking.Common(Picked, "MockCheck", Counted, Counted) is "MockCheck"
+	coupled.Common(Paired, TypeName.Number, Counted, Counted) is TypeName.Number
+	mutable common = first
+	for Range(1, node.children.Length)
+		common = Share(common, inference.TypeOf(node.children(value), scope, current))
+	common
+Couple(node Node, scope Scope, current Scope) Text
+	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"
+	Picking.Couple(Parse("(RealCheck, RealCheck)"), Counted, Counted) is "RealChecks"
+	coupled.Couple(Parse("(\"a\", 1)"), Counted, Counted) is "List(Text, Number)"
+	first = inference.TypeOf(node.children(0), scope, current)
+	second = inference.TypeOf(node.children(1), scope, current)
+	common = Share(first, second)
+	isApart = common is first and Share(second, first) is second
+	isApart then MethodBodies.Item(first + ", " + second) else Instantiation(inference.types).Plural(common)
+IsSwapped(type Text, target Text) Boolean
+	Picking.IsSwapped("RealCheck", "MockCheck") and Picking.IsSwapped("RealCheck", "Checker") is false
+	Picking.IsSwapped("RealCheck", "RealCheck") is false and coupled.IsSwapped("Number", "Couple") is false
+	(coupled.IsSwapped("Couple(Text)", "Couple") or coupled.IsSwapped("Unknown", "Couple")) is false
+	types = inference.types
+	if types.IsPlural(type) and types.IsPlural(target)
+		return IsSwapped(types.ElementType(type), types.ElementType(target))
+	isRecords = Group(type) is recorded and Group(target) is recorded
+	isTraded = isRecords and IsUntold(type, target) or Share(target, type) is not target
+	isTraded and inference.Converter(type, target) is ""
 IsCovering(type Text, trait Text) Boolean
 	Picking.IsCovering("MockCheck", "Checker")
 	Limiting.IsCovering("MockCheck", "Checker")

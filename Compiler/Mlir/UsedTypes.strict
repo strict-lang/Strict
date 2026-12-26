@@ -96,7 +96,10 @@ MemberTokens List(Texts)
 		MemberTokensOf(value)
 MemberTokensOf(type TypeEntry) Texts
 	Probe.MemberTokensOf(Inner).Length is 0
+	UsedTypes(Traits.Both, List(EmitFunction) + Traits.Asking).MemberTokensOf(Traits.Checker).Last is "RealCheck"
 	mutable tokens = List(Mutable(Text))
 	for type.members
 		tokens = tokens + Tokens(value.typeName)
+	for functions.Length > 0 then Traits(types, functions.First.typeIndex).Candidates(type) else List(TypeEntry)
+		tokens = tokens + Tokens(value.Name)
 	tokens

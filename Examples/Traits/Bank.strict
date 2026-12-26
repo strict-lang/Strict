@@ -1,0 +1,26 @@
+has vaults List(Vault)
+CountBound(name Text) Number
+	Bank.Opened("a").CountBound("ab") is 2
+	for vaults
+		if value.IsBound(name)
+			1
+Opened(prefix Text) Bank
+	Bank.Opened("a").vaults.Length is 3
+	Bank((RealVault(prefix), MemoryVault, RealVault("b")))
+HasVault(prefix Text) Boolean
+	Bank.Opened("a").HasVault("a") and Bank.Opened("a").HasVault("b") and Bank.Opened("b").HasVault("a") is false
+	RealVault(prefix) is in vaults and MemoryVault is in vaults
+Position(prefix Text) Number
+	Bank.Opened("a").Position("b") is 2 and Bank.Opened("b").Position("b") is 0
+	Bank.Opened("a").Position("c") is -1
+	vaults.Index(RealVault(prefix))
+IsSame(prefix Text) Boolean
+	Bank.Opened("a").IsSame("a") and Bank.Opened("a").IsSame("b") is false
+	vaults is Bank.Opened(prefix).vaults and Bank(vaults) is Bank.Opened(prefix)
+Remember(prefix Text) Number
+	Bank.Opened("a").Remember("b") is 5
+	Bank.Opened("a").Remember("a") is 3
+	mutable known = Dictionary(Vault, Number)
+	known(vaults(0)) = 3
+	known(vaults(2)) = 5
+	known(RealVault(prefix))

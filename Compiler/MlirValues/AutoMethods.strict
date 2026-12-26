@@ -83,7 +83,7 @@ Member(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
 	Sample.Member(Holder, Nested, 1, 0).Last.IndexOf("@strict_list_add_set(%l0, %x1, %t0m1v)") > 0
 	laned.Member(Lanes, Lanes.members.First, 0, 0).Last.IndexOf("add(%l0, %w0o0)") > 0
 	kind = TypeEntry.ShortName(member.typeName)
-	if IsSkipped(kind)
+	if IsSkipped(kind) or Traits(function.types).IsSlot(owner, member)
 		return List(Text)
 	conversion = Conversion(kind)
 	loaded = MemoryEmission(function, 0).Temp("m" + slot + "v")
@@ -173,7 +173,7 @@ ElementConversion(kind Text) Text
 	AutoMethods(PairSlots.Sample.function).ElementConversion("List(Pairing)") is "strict_list_text_two"
 	Sample.ElementConversion("List(Boolean)") is "strict_list_text_boolean"
 	Sample.ElementConversion("List(Number or Text)") is "strict_list_text_mixed"
-	Sample.ElementConversion("List(Boolean or Text)") is Skip
+	Sample.ElementConversion("List(Boolean or Text)") is "strict_nested_text_List$oBoolean$eText$c"
 	Sample.ElementConversion("List(List(Boolean))") is "strict_nested_text_List$oList$oBoolean$c$c"
 	Sample.ElementConversion("List(Number, Text)") is "strict_nested_text_List$oNumber$pText$c"
 	Sample.ElementConversion("List(Number, Logger)") is Skip
@@ -209,4 +209,11 @@ Conversion(kind Text) Text
 	represented.StartsWith("List(") then ElementConversion(represented) else Structure(represented)
 Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
-	Equality(function, 0).IsKnown(kind) then strictAutomatic + function.Escape(kind) else Skip
+	AutoMethods(Traits.Asking).Structure("Checker") is Skip
+	equality = Equality(function, 0)
+	if equality.IsKnown(kind)
+		return strictAutomatic + function.Escape(kind)
+	for Traits(function.types, function.typeIndex).Candidates(function.TypeOf(kind, true))
+		if equality.IsKnown(TypeEntry.ShortName(value.Name)) is false
+			return Skip
+	equality.IsTrait(kind) then NestedText + equality.Encode(kind) else Skip

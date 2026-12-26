@@ -12,7 +12,7 @@ constant letterHash = ("    %written = func.call @strict_character_text(%a) : (f
 Reference(kind Text) Text
 	Sample.Reference("Number or Text") is "Text" and Sample.Reference("List(Number) or Number") is "List(Number)"
 	alternatives = kind.Split(KindChecks.OrText)
-	alternatives.First is in KindChecks.Numeric then alternatives.Last else alternatives.First
+	KindChecks(equality.function, 0).IsNumeric(alternatives.First) then alternatives.Last else alternatives.First
 IsSpelled(kind Text) Boolean
 	Sample.IsSpelled(spelled) and Sample.IsSpelled("Text or Character") and Sample.IsSpelled("Number or Text") is false
 	alternatives = kind.Split(KindChecks.OrText)

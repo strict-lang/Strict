@@ -1,5 +1,6 @@
 has equality Equality
 constant shapes = NestedEquality(Equality(Equality.Same, 2))
+constant traited = NestedEquality(TraitEquality.Stored.equality)
 constant Marker = "func.constant @" + Equality.Nested
 constant hash = "hash_"
 constant texts = "text_"
@@ -85,8 +86,11 @@ Decode(name Text) Text
 Hash(name Text, kind Text) Text
 	shapes.Hash("hash_List$oShape$c", "List(Shape)").IndexOf("func.constant @strict_hash_Shape : (f64) -> i64") > 0
 	shapes.Hash("hash_List$oText$pNumber$c", "List(Text, Number)").IndexOf("strict_hash_number(%length)") > 0
+	traited.Hash("hash_Checker", "Checker").IndexOf("@strict_hash_Stored(%a)") > 0
 	function = equality.function
 	header = start + Equality.Nested + name + "(%a: f64) -> i64 {"
+	if equality.IsTrait(kind)
+		return Text.Combine(List(Text) + header + TraitEquality(equality, kind).Hash + hashed.Last, "\n")
 	if equality.IsChoice(kind)
 		return Choice(header, kind, true)
 	if Layout(function).Pair(kind).Length > 0
@@ -97,12 +101,15 @@ Hash(name Text, kind Text) Text
 Body(name Text) Text
 	shapes.Body("hash_List$oShape$c") is shapes.Hash("hash_List$oShape$c", "List(Shape)")
 	shapes.Body("List$oShape$c").IndexOf("%same = func.call @strict_list_equal(%a, %b, %samee)") > 0
+	traited.Body("Checker").IndexOf("@strict_equal_Stored(%a, %b)") > 0
 	kind = Decode(name)
 	if name.StartsWith(hash)
 		return Hash(name, Decode(name.Substring(hash.Length)))
 	if name.StartsWith(texts)
 		return Show(name, Decode(name.Substring(texts.Length)))
 	header = start + Equality.Nested + name + "(%a: f64, %b: f64) -> f64 {"
+	if equality.IsTrait(kind)
+		return Text.Combine(List(Text) + header + TraitEquality(equality, kind).Equal + hashed.Last, "\n")
 	if equality.IsChoice(kind)
 		return Choice(header, kind, false)
 	Text.Combine(List(Text) + header + equality.Call(kind, result, "%a", "%b") + same + hashed.Last, "\n")
@@ -110,8 +117,11 @@ Show(name Text, kind Text) Text
 	shapes.Show("text_List$oList$oBoolean$c$c", "List(List(Boolean))").IndexOf("@strict_list_text_boolean : (f64)") > 0
 	shapes.Body("text_Number$eShape").IndexOf("@strict_automatic_Shape(%a)") > 0
 	shapes.Body("text_List$oNumber$pText$c").IndexOf("%same = func.call @strict_pair_text(%a, %samek, %samev)") > 0
+	traited.Show("text_Checker", "Checker").IndexOf("@strict_automatic_Stored(%a)") > 0
 	function = equality.function
 	header = start + Equality.Nested + name + "(%a: f64) -> f64 {"
+	if equality.IsTrait(kind)
+		return Text.Combine(List(Text) + header + TraitEquality(equality, kind).Show + hashed.Last, "\n")
 	if equality.IsChoice(kind)
 		return Text.Combine(List(Text) + header + ChoiceEquality(equality).Show(kind) + hashed.Last, "\n")
 	if MethodBodies.Pair(kind).Length > 0

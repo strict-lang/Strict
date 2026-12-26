@@ -1,0 +1,10 @@
+Find(count Number) Numbers
+	CoupleRow.Find(5) is (2, 1, 2, 2)
+	same = Couple("a", count)
+	row = (same, Couple("b", 2), Couple("a", count))
+	(row.Unique.Length, row.Remove(same).Length, row.Count(same), row.Index(Couple("a", 5)) + 2)
+Collect(key Text) Numbers
+	CoupleRow.Collect("a") is (1, 2, 1)
+	table = Dictionary(Text, Number).Add(key, 1)
+	row = (table, Dictionary(Text, Number).Add("z", 2), Dictionary(Text, Number))
+	(row.Index(Dictionary(Text, Number).Add("z", 2)), row.Remove(table).Length, row.Count(table))

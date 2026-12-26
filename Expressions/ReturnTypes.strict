@@ -113,7 +113,8 @@ Reassign(node Node, scope, current Scope) Text
 	target = inference.TypeOf(node.children(0), scope, current)
 	type = inference.TypeOf(node.children(1), scope, current)
 	isSingle = inference.types.IsPlural(target) and inference.types.ElementType(target) is type
-	isWrong = node.children(0).text is not "value" and (isSingle or Other(type, target) is not "")
+	isOther = Other(type, target) is not "" or BranchTypes(inference).IsSwapped(type, target)
+	isWrong = node.children(0).text is not "value" and (isSingle or isOther)
 	isWrong then "ReassignmentTypeMismatch: " + node.children(0) + " is a " + target + ", got a " + type else ""
 Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Mismatch(Joined.statement, Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"

@@ -75,7 +75,7 @@ Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Compare(Greater)(4) is "    llvm.store %t2f, %flag : i1, !llvm.ptr"
 	Equality(Same, 2).Order(Greater, textNumber).First.IndexOf("@strict_mixed_less(%t2r, %t2l)") > 0
 	memory = MemoryEmission(function, position)
-	isNumeric = kind.IndexOf(TypeName.Number) >= 0 or kind.IndexOf(TypeName.Boolean) >= 0
+	isNumeric = kind.IndexOf(TypeName.Number) >= 0 or kind.IndexOf(TypeName.Boolean) >= 0 or IsChoice(kind)
 	less = isNumeric then "strict_mixed_less" else strictTextLess
 	if entry.kind is InstructionType.LessThan
 		return List(Text) + memory.Call(Temp("q"), less, (Temp("l"), Temp("r")))
@@ -146,7 +146,7 @@ Helper(kind Text) Text
 	named = NameKind(kind)
 	if named is not ""
 		return named
-	if IsChoice(kind)
+	if IsChoice(kind) or IsTrait(kind)
 		return Nested + Encode(kind)
 	if kind.IndexOf(", ") > 0 and kind.IndexOf("(") < 0
 		return Helper(kind.Replace(", ", KindChecks.OrText))
@@ -154,6 +154,13 @@ Helper(kind Text) Text
 		suffix = KindFacts(function).ElementSuffix(kind)
 		return suffix is "" then Nested + Encode(kind) else "strict_list_equal_" + suffix
 	IsKnown(kind) then "strict_equal_" + function.Escape(kind) else "strict_equal_number"
+IsTrait(kind Text) Boolean
+	Equality(Traits.Asking, 0).IsTrait("Checker") and Equality(Traits.Asking, 0).IsTrait("MockCheck") is false
+	Equality(Traits.Asking, 0).Helper("Checker") is "strict_nested_Checker"
+	traits = Traits(function.types, function.typeIndex)
+	trait = function.TypeOf(kind, true)
+	candidates = traits.Candidates(trait)
+	candidates.Length > 0 then traits.IsImplementing(candidates.First, trait) else false
 Encode(kind Text) Text
 	Equality(Same, 2).Encode("List(Text, Left/Shape)") is "List$oText$pLeft$sShape$c"
 	kind.Replace("(", "$o").Replace(")", "$c").Replace(", ", "$p").Replace("/", "$s").Replace(KindChecks.OrText, "$e")
@@ -230,8 +237,9 @@ Member(owner TypeEntry, member MemberEntry, slot Number) Texts
 	first = embedded.Read(owner, member, "%pa", "a" + slot)
 	second = embedded.Read(owner, member, "%pb", "b" + slot)
 	left = memory.Temp("a" + slot + "v")
-	right = memory.Temp("b" + slot + "v")
-	compared = Call(Layout(function).Represent(TypeEntry.ShortName(member.typeName)), "%e" + slot, left, right)
+	kind = Layout(function).Represent(TypeEntry.ShortName(member.typeName))
+	isSlot = Traits(function.types).IsSlot(owner, member)
+	compared = Call(isSlot then TypeName.Number else kind, "%e" + slot, left, memory.Temp("b" + slot + "v"))
 	check = "    %s" + slot + " = arith.cmpf one, %e" + slot + zeroF64
 	next = "    cf.cond_br %s" + slot + ", ^m" + (slot + 1) + ", ^different"
 	List(Text) + (mText + slot + ":") + first + second + compared + check + next

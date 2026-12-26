@@ -1,0 +1,13 @@
+Show(given Number or Text = 7) Text
+	WideDefaults.Show is "N:7"
+	WideDefaults.Show(3) is "N:3"
+	WideDefaults.Show("hi") is "T:hi"
+	given is Number then "N:" + given else "T:" + given
+Count(items List(Number or Text) = (1, "a", 2)) Number
+	WideDefaults.Count is 3
+	WideDefaults.Count((9, "z", 8, 7)) is 4
+	items.Length
+Pack(tag Text = "def", items List(Number) = (1, 5), last = "end") Text
+	WideDefaults.Pack is "def(1, 5)end"
+	WideDefaults.Pack("ok", (2, 3)) is "ok(2, 3)end"
+	tag + (items to Text) + last

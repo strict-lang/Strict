@@ -218,6 +218,9 @@ Mix(node Node, left Text, right Text) Text
 	operating.Issue(Read("sizes + 2"), Keyed, None) is ""
 	operating.Issue(Read("nested + 2"), Keyed, None) is ""
 	operating.Unequal(uneven) is uneven and operating.Unequal(even).Length is 0
+	Split.Mix(Read("letters + money"), "Letters", "Money").EndsWith("letters + money adds a Money to a list of Letter")
+	Split.Mix(Read("letters + money"), "Letters", "Moneys") is not ""
+	Split.Mix(Read("letters + letter"), "Letters", "Letter") is ""
 	fits = ListFits(inference.types)
 	elements = fits.Unwrap(left)
 	isPlain = fits.IsList(left) and elements.Length is 1
@@ -226,7 +229,10 @@ Mix(node Node, left Text, right Text) Text
 		return argumentTypeMismatch + node + " puts a " + left + " together with a " + right + ", their elements differ"
 	isJoined = node.text is "+" and isPlain
 	isTexted = isJoined and elements.First is TypeName.Text and right is TypeName.Number
-	isMixed = isJoined and isTexted is false and fits.IsOther(right, elements.First)
+	added = fits.IsList(right) and fits.Unwrap(right).Length is 1 then fits.Unwrap(right).First else right
+	isForeign = isJoined and Composition(inference.types).IsForeign(added, elements.First)
+	isKept = isForeign and inference.Converter(added, elements.First) is ""
+	isMixed = isKept or isJoined and isTexted is false and fits.IsOther(right, elements.First)
 	isMixed then argumentTypeMismatch + node + " adds a " + right + " to a list of " + elements.First else ""
 Read(line Text) Node
 	Read("2 + 1").text is "+"

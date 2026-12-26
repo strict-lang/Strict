@@ -79,6 +79,7 @@ constant Keys = TypeInference(
 constant inPairs = Scope(("value", "outer"), ("Pair", "Holder"))
 constant methodCall = "MethodCall"
 constant unknown = "Unknown"
+constant mixed = "List(Number or Text)"
 constant textual = (TypeName.Character, TypeName.Text)
 constant logical = (Keyword.And, Keyword.Or, Keyword.Xor)
 ConstantOf(typeName Text, name Text) Text
@@ -250,7 +251,7 @@ OperatorType(node Node, scope Scope, current Scope) Text
 	if node.Kind is NodeKind.Binary
 		return BinaryType(node, scope, current)
 	if node.Kind is NodeKind.List and node.children.Length is 2
-		return MethodBodies.Item(TypeOf(node.children(0), scope, current) + ", " + TypeOf(node.children(1), scope, current))
+		return BranchTypes(value).Couple(node, scope, current)
 	if node.Kind is NodeKind.List
 		return Collect(node, scope, current)
 	node.Kind is NodeKind.Negate then TypeOf(node.children(0), scope, current) else unknown
@@ -270,7 +271,8 @@ Collect(node Node, scope Scope, current Scope) Text
 		if type is not in kinds and isMixed
 			kinds.Add(type)
 	held = node.children.Length is 2 then Text.Combine(kinds, ", ") else MixedList(kinds).Element
-	kinds.Length is 1 then Instantiation(types).Plural(first) else ListFits.Opening + held + ")"
+	common = kinds.Length is 1 then BranchTypes(value).Common(node, first, scope, current) else first
+	kinds.Length is 1 then Instantiation(types).Plural(common) else ListFits.Opening + held + ")"
 BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(ToText, NoShape, NoShape) is TypeName.Text
 	NoInference.BinaryType(Parser(Tokenizer("3 + (4)").Tokens).Parse, NoShape, NoShape) is "Numbers"
@@ -288,6 +290,7 @@ ArithmeticType(node Node, scope Scope, current Scope) Text
 	NoInference.ArithmeticType(Parser(Tokenizer("2 * 3").Tokens).Parse, NoShape, NoShape) is TypeName.Number
 	NoInference.ArithmeticType(Parser(Tokenizer("2 + \"a\"").Tokens).Parse, NoShape, NoShape) is TypeName.Text
 	NoInference.ArithmeticType(Parser(Tokenizer("entry + entries").Tokens).Parse, Entries, NoShape) is "List(Entry)"
+	NoInference.ArithmeticType(Parser(Tokenizer("(1, \"a\") + 2").Tokens).Parse, NoShape, NoShape) is mixed
 	left = TypeOf(node.children(0), scope, current)
 	mutable arguments = List(Mutable(Text))
 	for Range(1, node.children.Length)
@@ -295,9 +298,9 @@ ArithmeticType(node Node, scope Scope, current Scope) Text
 	isJoined = node.text is "+" and ListFits(types).IsJoined(left, arguments(0))
 	ordinal = Overloads(types).Chosen(left, node.text, arguments)
 	declared = types.MethodsOf(left).TypeAt(node.text, ordinal)
-	overloaded = declared is in (TypeName.List, types.BaseName(left)) then left else declared
+	overloaded = declared is in (TypeName.List, types.BaseName(left)) then Composition.Widen(left) else declared
 	operatorType = ordinal < 0 then types.MemberType(left, node.text) else overloaded
-	isJoined then arguments(0) else (operatorType is unknown then left else operatorType)
+	isJoined then arguments(0) else (operatorType is unknown then Composition.Widen(left) else operatorType)
 ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.TypeOf(Node(NodeKind.Binary, "then", (NoNode, Node(NodeKind.Number, "1"))), NoShape, NoShape) is "Number"
 	NoInference.TypeOf(Node(NodeKind.Binary, "else", (Node(NodeKind.Number, "1"), NoNode)), NoShape, NoShape) is "Number"
@@ -315,7 +318,8 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 		return TypeOf(node.children(1), scope, current)
 	first = types.IsPlural(thenType) then types.ElementType(thenType) else thenType
 	elseType = first is in (TypeName.Range, TypeName.Character) then TypeOf(node.children(1), scope, current) else ""
-	types.IsPlural(elseType) or elseType is TypeName.Text then elseType else thenType
+	common = BranchTypes(value).Common(node, thenType, scope, current)
+	types.IsPlural(elseType) or elseType is TypeName.Text then elseType else common
 Converter(source Text, type Text) Text
 	Colors.Converter(TypeName.Text, TypeName.Text) is "" and Colors.Converter(TypeName.Number, TypeName.Text) is ""
 	Colors.Converter(TypeName.Text, TypeName.Number) is "" and Colors.Converter("Hash", "Color") is ""

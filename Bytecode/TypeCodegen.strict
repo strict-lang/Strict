@@ -254,29 +254,27 @@ Default(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen.P
 	Hello.Default(HeaderTokens(Tokenizer("Run(frames = 0 with value >= 0)").Tokens), 2).Length is 1
 	Hello.Default(HeaderTokens(Tokenizer("Run(name Text = \"a\")").Tokens), 2).Length is 1
 	Hello.Default(HeaderTokens(Tokenizer("Run(names = (\"a\", \"b\"), count = 1)").Tokens), 2).Length is 1
-	equals = header.tokens(position + 1) is "=" then position + 1 else position + 2
-	if equals >= header.tokens.Length or header.tokens(equals) is not "="
-		return List(InstructionEntry)
-	mutable end = -1
-	mutable depth = 0
-	for Range(equals + 1, header.tokens.Length)
-		token = header.tokens(value)
-		if end is -1 and depth is 0 and token is in (",", ")", Keyword.With)
-			end = value
-		depth = token is "(" then depth + 1 else token is ")" then depth - 1 else depth
-	Initial(Parser(header.tokens).ParseRange(equals + 1, end), given)
+	Hello.Default(HeaderTokens(Tokenizer("Run(given Number or Text = 7)").Tokens), 2).First.payload is (1, 7, 0)
+	Hello.Default(HeaderTokens(Tokenizer("Run(items List(Number) = (1, 2), name Text)").Tokens), 2).Length is 1
+	Hello.Default(HeaderTokens(Tokenizer("Run(items List(Number), count = 1)").Tokens), 2).Length is 0
+	defaulted = HeaderEntries(header).Default(position)
+	defaulted.Length is 0 then List(InstructionEntry) else Initial(Parser(defaulted).Parse, given)
 Concrete(type Text) Text
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "Numbers"
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"
 	TypeCodegen("Strict/Dictionary(Text, Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Textss"
 	TypeCodegen("Strict/List(Number, Text)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "List(Number, Text)"
 	TypeCodegen("Strict/List(A or B)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "List(A or B)"
+	TypeCodegen("Strict/List(C(A, B))", List(Text), NoTypes, List(Text)).Concrete("Generic") is "C(A, B)"
+	TypeCodegen("Strict/List(C(A, B))", List(Text), NoTypes, List(Text)).Concrete("Generics") is "List(C(A, B))"
 	Hello.Concrete("Generic") is "Generic"
 	Hello.Concrete("Iterator(Generic)") is "Iterator"
 	open = fullName.IndexOf("(")
-	element = MethodBodies.Item(fullName.Substring(open + 1, fullName.Length - open - 2))
-	isPaired = fullName.StartsWith("Strict/List(") and fullName.IndexOf(",") > 0
-	elements = isPaired then element else element.IndexOf(" or ") < 0 then element + "s" else "List(" + element + ")"
+	arguments = fullName.Substring(open + 1, fullName.Length - open - 2)
+	element = MethodBodies.Item(arguments)
+	isPaired = fullName.StartsWith("Strict/List(") and element is not arguments
+	isWrapped = element.IndexOf(" or ") > 0 or element is arguments and element.IndexOf(", ") > 0
+	elements = isPaired then element else isWrapped then "List(" + element + ")" else element + "s"
 	other = type is in ("Generics", "List") then elements else Instantiation(inference.types).Own(fullName, type)
 	open is -1 then type.Replace("(Generic)", "") else (type is "Generic" then element else other)
 Local(type Text) Text

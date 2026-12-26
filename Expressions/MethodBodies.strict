@@ -137,7 +137,8 @@ Item(arguments Text) Text
 	MethodBodies.Item("Text, Number") is "List(Text, Number)"
 	MethodBodies.Item("Text, Texts") is "List(Text, Texts)"
 	MethodBodies.Item("List(Text, Number), List(Text, Number)") is "List(Text, Number)s"
-	if arguments.IndexOf(", ") < 0
+	MethodBodies.Item("Couple(Text, Number)") is "Couple(Text, Number)"
+	if arguments.IndexOf(", ") < 0 or HeaderEntries.Adding.SplitTypes(arguments).Length is 1
 		return arguments
 	first = arguments.Substring(0, ((arguments.Length - 2) / 2).Floor)
 	single = first + ", " + first is arguments then first else arguments

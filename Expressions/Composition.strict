@@ -26,6 +26,7 @@ constant Holding = KnownTypes(
 	(KnownTypes.NoMembers, Scope(("Means", "Means types"), ("map", "Text")))
 )
 constant texts = "Texts"
+constant mixed = "List(Number or Text)"
 constant Inner = ", collect the inner list in a method of its own"
 constant Advice = " each time, add lists to a mutable list instead"
 Compose(typeName Text) Scope
@@ -73,6 +74,12 @@ IsApart(kind Text, other Text) Boolean
 	Partial.IsApart(TypeName.Number, "Held") and Partial.IsApart(TypeName.Number, TypeName.Text)
 	Partial.IsApart("Held", TypeName.Number) is false and Partial.IsApart(TypeName.Text, TypeName.Text) is false
 	kind is in MixedList.Plain and (IsRecord(other) or ListFits(types).IsOther(other, kind))
+IsForeign(type Text, wanted Text) Boolean
+	Partial.IsForeign("Held", "Kept") and Partial.IsForeign(TypeName.Number, "Held")
+	(Partial.IsForeign("Held", "Held") or Partial.IsForeign("Unknown", "Held")) is false
+	Partial.IsForeign(TypeName.Number, "Lone") is false and Partial.IsForeign("Held", TypeName.Text) is false
+	isOther = types.BaseName(type) is not types.BaseName(wanted) and wanted is not in types.MembersOf(type).types
+	isOther and IsRecord(wanted) and (type is in MixedList.Plain or IsRecord(type))
 Kinds(lines Texts) Dictionary(Text, Text)
 	Partial.Kinds(List(Text) + "Go(a Lone or Text) Held or Number") is Dictionary(("Lone", "Numbers"), ("Held", "Held"))
 	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0
@@ -85,6 +92,12 @@ Kinds(lines Texts) Dictionary(Text, Text)
 			if kind is not "" and (kind is not value or types.MembersOf(value).types.Length > 1)
 				kinds(value) = kind
 	kinds
+Widen(type Text) Text
+	Composition.Widen("List(Number, Text)") is mixed and Composition.Widen(mixed) is mixed
+	Composition.Widen("List(Number, Number or Text)") is mixed and Composition.Widen(texts) is texts
+	Composition.Widen("List(Numbers, Texts)") is "List(Numbers, Texts)"
+	pair = MethodBodies.Pair(type)
+	pair.Length is 0 then type else ListFits.Opening + MixedList(MixedList(pair).Parts.Unique).Element + ")"
 IsPart(argument Text, parameter Text) Boolean
 	Partial.IsPart("Numbers", "Held") and Partial.IsPart(TypeName.Number, "Held")
 	Partial.IsPart(TypeName.Boolean, "Kept")

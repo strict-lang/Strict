@@ -7,6 +7,7 @@ constant cased = Plain.Case(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One
 constant aCase = Node(NodeKind.Binary, Keyword.Then, (Node(NodeKind.Identifier, "A"), One))
 constant Picked = BodyParser("Pick Number", "\tif 2 is", "\t\t1 then 10", "\t\t2 then 20").Block(1, 1).children(0)
 constant trueText = "true"
+constant coded = Node(NodeKind.Member, "Code", ValueCodegen.NoNode)
 Select(node Node, block CodeBlock) CodeBlock
 	Plain.Select(Picked, CodeBlock.Empty).instructions.Length is 14
 	Plain.Case(Typed, aCase, CodeBlock.Empty.Declare("x", "B")).instructions.Length is 0
@@ -39,3 +40,25 @@ TypeCase(selector Node, line Node, block CodeBlock) Text
 	Plain.TypeCase(Typed, Node(NodeKind.ElseValue, "", aCase.children), CodeBlock.Empty.Declare("x", "B")) is ""
 	comparison = Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
 	line.Kind is NodeKind.ElseValue then "" else OperatorCodegen(values).Decide(comparison, block)
+IsUntested(node Node, block CodeBlock) Boolean
+	Plain.IsUntested(coded, KindTests.Mixed) and Plain.IsUntested(coded, ValueCodegen.XNum) is false
+	Plain.IsUntested(coded, CodeBlock.Empty.Declare("x", "A or B or Text")) is false
+	if node.text is not "Code" or node.Kind is not NodeKind.Member
+		return false
+	names = KindTests(values).Alternatives(values.TypeOf(node.children.First, block))
+	names.Length is 2 and KindTests(values).IsRuntime(Compare(node.children.First, names.First), block)
+Compare(receiver Node, kind Text) Node
+	Plain.Compare(ValueCodegen.NoNode, "B") is Parser("x", "is", "B").Parse
+	Node(NodeKind.Binary, Keyword.Is, (receiver, Node(NodeKind.Identifier, kind)))
+Test(node Node, block CodeBlock) CodeBlock
+	Plain.Test(coded, KindTests.Mixed).instructions.First.texts is ("x")
+	Plain.Test(coded, KindTests.Mixed).scope.TypeOf("x") is "B or Text"
+	receiver = node.children.First
+	isNamed = receiver.Kind is NodeKind.Identifier
+	name = "coded" + block.nextId
+	given = isNamed then receiver else Node(NodeKind.Identifier, name)
+	compared = Compare(given, KindTests(values).Alternatives(values.TypeOf(receiver, block)).First)
+	own = Node(node.Kind, node.text, given, node.line)
+	kept = isNamed then block else ErrorCodegen(values).Keep(receiver, name, block)
+	tested = Node(NodeKind.Binary, Keyword.Then, (compared, own))
+	values.Expression(Node(NodeKind.Binary, Keyword.Else, (tested, own)), kept)

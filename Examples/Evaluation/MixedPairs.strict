@@ -1,0 +1,29 @@
+Turn(count Number) Text
+	MixedPairs.Turn(5) is "(a, 5)"
+	(count, "a").Reverse to Text
+Grow(count Number) Text
+	MixedPairs.Grow(5) is "(5, a, 7)(5, a, c)(5, a, 5, d)"
+	pair = (count, "a")
+	((pair + 7) to Text) + ((pair + "c") to Text) + ((pair + (count, "d")) to Text)
+Shrink(count Number) Text
+	MixedPairs.Shrink(5) is "(a)(5)(a)(5)"
+	pair = (count, "a")
+	left = pair.Slice(1, 1)
+	kept = pair.Remove("a")
+	((pair - count) to Text) + ((pair - "a") to Text) + (left to Text) + (kept to Text)
+Order(count Number) Texts
+	MixedPairs.Order(5) is ("(5, a)", "(z, 5, a)", "(5, a)")
+	pair = ("a", count)
+	(pair.Sorted to Text, (count, "a").Insert(0, "z") to Text, (count, "a").Unique to Text)
+Fill(count Number) Text
+	MixedPairs.Fill(3) is "(3, a, 0, 1, 2, 7)"
+	mutable row = (count, "a")
+	for count
+		row = row + index
+	row.Add(7)
+	row to Text
+IsSame(count Number) Boolean
+	MixedPairs.IsSame(2)
+	MixedPairs.IsSame(3) is false
+	row = (1, "a", count)
+	row.Slice(0, 2) is (1, "a") and (1, "a") + count is (1, "a", 2) and row.Remove(count) is (1, "a")

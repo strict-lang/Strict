@@ -32,10 +32,11 @@ Hash(key Text) Text
 	NativeCalls(Texts, 1).Hash("Text") is "strict_hash_text"
 	NativeCalls(Equality.Same, 0).Hash("Shape") is "strict_hash_Shape"
 	NativeCalls(Equality.Same, 0).Hash("List(Shape)") is Hashed + "List$oShape$c"
+	NativeCalls(Traits.Asking, 0).Hash("Checker") is Hashed + "Checker"
 	if key is TypeName.Text
 		return "strict_hash_text"
 	equality = Equality(function, position)
-	if key.StartsWith("List(") or equality.IsChoice(key)
+	if key.StartsWith("List(") or equality.IsChoice(key) or equality.IsTrait(key)
 		return Hashed + equality.Encode(key)
 	equality.IsKnown(key) then "strict_hash_" + function.Escape(key) else "strict_hash_number"
 Key(kind Text) Text

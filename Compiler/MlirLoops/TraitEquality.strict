@@ -1,0 +1,93 @@
+has equality Equality
+has trait Text
+constant Stored = TraitEquality(Equality(EmitFunction(Traits.Stored, Traits.Checker, Traits.Checking), 0), "Checker")
+constant left = "%a"
+constant right = "%b"
+constant loadKind = " = llvm.load "
+constant plain = "plain"
+constant ofI1 = " : i1"
+constant pointer = "%pa"
+constant arithConstant = " = arith.constant "
+constant address = "    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr"
+constant ofF64 = " : f64"
+constant kindLoaded = " : !llvm.ptr -> f64"
+constant differing = "    cf.br ^different"
+constant paired = ("    cf.cond_br %apart, ^different, ^loaded", "  ^loaded:")
+constant alike = ("    %alike = arith.cmpf oeq, %akind, %bkind : f64", "    cf.cond_br %alike, ^cases, ^different", "  ^cases:")
+constant equalEnd = ("  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64")
+constant unset = ("    cf.br ^none", "  ^none:")
+constant unsetHash = ("    %hash = func.call @strict_hash_number(%a) : (f64) -> i64", "    return %hash : i64")
+constant emptyText = ("    %emptyText = llvm.mlir.addressof @strict_empty_text : !llvm.ptr", "    %empty = func.call @strict_text_constant(%emptyText) : (!llvm.ptr) -> f64", "    return %empty : f64")
+Equal Texts
+	Stored.Equal.Last is "    return %zero : f64"
+	Text.Combine(Stored.Equal).IndexOf("%apart = arith.ori %aplain1, %bplain1 : i1") > 0
+	Text.Combine(Stored.Equal).IndexOf("%r1 = func.call @strict_equal_Stored(%a, %b) : (f64, f64) -> f64") > 0
+	checked = Plain(left) + Plain(right)
+	apart = "    %apart = arith.ori " + Last(left) + ", " + Last(right) + ofI1
+	loaded = Load(left, pointer) + Load(right, "%pb") + alike
+	cases = Cases("strict_equal_", "(%a, %b) : (f64, f64) -> f64")
+	((((Equality.Prologue + "  ^m0:") + checked + apart) + paired + loaded) + cases + differing) + equalEnd
+Hash Texts
+	Stored.Hash.Last is "    return %hash : i64"
+	Text.Combine(Stored.Hash).IndexOf("%r1 = func.call @strict_hash_Stored(%a) : (f64) -> i64") > 0
+	Single(Cases("strict_hash_", "(%a) : (f64) -> i64")) + unsetHash
+Show Texts
+	Stored.Show.Last is "    return %empty : f64"
+	Text.Combine(Stored.Show).IndexOf("%r1 = func.call @strict_automatic_Stored(%a) : (f64) -> f64") > 0
+	Single(Cases("strict_automatic_", "(%a) : (f64) -> f64")) + emptyText
+Single(cases Texts) Texts
+	Stored.Single(List(Text)).Last is "  ^none:"
+	Stored.Single(List(Text))(5) is "    cf.cond_br %aplain1, ^none, ^load"
+	branched = ("    cf.cond_br " + Last(left) + ", ^none, ^load", "  ^load:")
+	(((List(Text) + ForeignCall.Zero) + Plain(left) + branched + address) + Load(left, pointer)) + cases + unset
+Load(word Text, source Text) Texts
+	Stored.Load(left, pointer) is ("    %akind = llvm.load %pa : !llvm.ptr -> f64")
+	List(Text) + (IrText.Indent + word + "kind" + loadKind + source + kindLoaded)
+Plain(word Text) Texts
+	Stored.Plain(left).First is "    %aplain0 = arith.cmpf oeq, %a, %zero : f64"
+	Stored.Plain(left)(1) is "    %aid0 = arith.constant " + Traits.MockId + ofF64
+	Stored.Plain(left).Last is "    %aplain1 = arith.ori %aplain0, %ais0 : i1"
+	mutable lines = List(Text) + (IrText.Indent + word + plain + "0 = arith.cmpf oeq, " + word + ", %zero : f64")
+	for Implementers(false)
+		lines = lines + Compare(word, value, index)
+	lines
+Compare(word Text, implementer TypeEntry, position Number) Texts
+	Stored.Compare(left, Traits.Mock, 0)(1) is "    %ais0 = arith.cmpf oeq, %a, %aid0 : f64"
+	known = word + "id" + position
+	compared = word + "is" + position
+	joined = word + plain + position + ", " + compared
+	id = IrText.Indent + known + arithConstant + Identify(implementer) + ofF64
+	same = IrText.Indent + compared + " = arith.cmpf oeq, " + word + ", " + known + ofF64
+	(id, same, IrText.Indent + word + plain + (position + 1) + " = arith.ori " + joined + ofI1)
+Last(word Text) Text
+	Stored.Last(left) is "%aplain1"
+	word + plain + Implementers(false).Length
+Identify(implementer TypeEntry) Text
+	Stored.Identify(Traits.Mock) is Traits.MockId
+	Traits(equality.function.types).Id(implementer.Name) + ".0"
+Implementers(isStruct Boolean) List(TypeEntry)
+	Stored.Implementers(false).First is Traits.Mock
+	Stored.Implementers(true).First.Name is "Strict/A/Stored"
+	function = equality.function
+	for Traits(function.types, function.typeIndex).Candidates(function.TypeOf(trait, true))
+		if Layout(function).IsStruct(value.Name) is isStruct
+			value
+Cases(helper Text, called Text) Texts
+	Stored.Cases("strict_equal_", "() -> f64").Length is 7
+	Stored.Cases("strict_equal_", "() -> f64")(3) is "  ^call1:"
+	Stored.Cases("strict_equal_", "() -> f64")(5) is "    return %r1 : f64"
+	mutable lines = List(Mutable(Text))
+	for Implementers(true)
+		lines = lines + Case(value, index + 1, helper, called)
+	lines
+Case(implementer TypeEntry, position Number, helper Text, called Text) Texts
+	Stored.Case(Traits.Mock, 2, "f_", "(%a) : (f64) -> i64")(1) is "    %is2 = arith.cmpf oeq, %akind, %k2 : f64"
+	Stored.Case(Traits.Mock, 2, "f_", "(%a) : (f64) -> i64")(4) is "    %r2 = func.call @f_MockCheck(%a) : (f64) -> i64"
+	function = equality.function
+	symbol = function.Escape(Helpers(function, 0).KindName(implementer.Name))
+	id = "    %k" + position + arithConstant + Identify(implementer) + ofF64
+	compared = "    %is" + position + " = arith.cmpf oeq, %akind, %k" + position + ofF64
+	branched = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
+	call = "    %r" + position + " = func.call @" + helper + symbol + called
+	returned = "    return %r" + position + " : " + called.Split(" ").Last
+	(id, compared, branched, "  ^call" + position + ":", call, returned, "  ^next" + position + ":")

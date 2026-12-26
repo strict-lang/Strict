@@ -99,8 +99,9 @@ IsRuntime(node Node, block CodeBlock) Boolean
 	type is "Generic" or node.children.Last.text is in Alternatives(type)
 Alternatives(type Text) Texts
 	Plain.Alternatives("B or Text") is ("B", "Text") and Plain.Alternatives("B").Length is 0
+	Plain.Alternatives("List(B or Text)").Length is 0
 	names = type.Split(orText)
-	names.Length > 1 then names else List(Text)
+	names.Length > 1 and ")" is not in names.Last.Replace("()", "") then names else List(Text)
 Narrow(condition Node, block CodeBlock, isHolding Boolean) CodeBlock
 	Plain.Narrow(isB, Mixed, true).scope.TypeOf("x") is "B" and Plain.Narrow(isB, Mixed, false).scope.TypeOf("x") is "Text"
 	Plain.Narrow(Read("x is not B"), Mixed, true).scope.TypeOf("x") is "Text"

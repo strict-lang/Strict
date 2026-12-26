@@ -140,6 +140,8 @@ Call(node Node, block CodeBlock) CodeBlock
 Hold(node Node, block CodeBlock) CodeBlock
 	Boxing.Hold(boxWidth, Boxes).instructions.Last.texts is ("Width", "Size")
 	Plain.Hold(GreeterText, CodeBlock.Empty) is Plain.InstanceCall(GreeterText, CodeBlock.Empty)
+	if SelectorCodegen(value).IsUntested(node, block)
+		return SelectorCodegen(value).Test(node, block)
 	isComposed = node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 	holder = isComposed then target.Holding(TypeOf(node.children(0), block), node.text) else ""
 	held = Node(NodeKind.Member, holder, List(Node) + node.children(0), node.line)
@@ -274,10 +276,12 @@ Owner(node Node, block CodeBlock) Text
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "A or B")) is "Any"
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "A or List(B)")) is "Any"
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "List(A or B)")) is "List(A or B)"
+	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "List(A, B)")) is "List(A, B)"
 	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 		receiver = TypeOf(node.children(0), block)
 		outside = receiver.EndsWith(")") then receiver.Split("(").First else receiver
-		return outside.IndexOf(" or ") > 0 then "Any" else receiver
+		owner = node.text is in ("Key", "Value") then receiver else Composition.Widen(receiver)
+		return outside.IndexOf(" or ") > 0 then "Any" else owner
 	isOwnMethod = methods.TypeOf(node.text) is not ""
 	instance = TypeOf(node, block)
 	if inference.types.IsKnown(node.text) and not isOwnMethod

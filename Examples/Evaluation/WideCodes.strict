@@ -1,0 +1,7 @@
+Show(items List(Number or Text)) Text
+	WideCodes.Show((1, "a", 2)) is "(1, \"a\", 2)"
+	items.Code
+Pick(items List(Number or Text), at Number) Text
+	WideCodes.Pick((1, "a", 2), 1) is "\"a\""
+	WideCodes.Pick((1, "a", 2), 2) is "2"
+	items(at).Code
