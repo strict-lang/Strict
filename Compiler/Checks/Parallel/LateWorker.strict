@@ -1,0 +1,7 @@
+constant stopped = "func.func @test_stopped(%s: ~p) -> i64 {\n~cgc_init(%s) : (~p) -> ()\n%w = ~cgc_stop() : () -> i1"
+constant started = "%r = arith.extui %w : i1 to i64\nreturn %r : i64\n}\nfunc.func @test_started() {\n~cgc_start() : () -> ()"
+constant joined = "return\n}\nfunc.func @test_joined(%s: ~p) {\n%h = llvm.ptrtoint %s : ~p to i64\n%o = ~a1 : i64"
+constant resumed = "~cgc_register(%h, %o) : (i64, i64) -> ()\n%e = ~cgc_own_entry() : () -> ~p\n~cgc_resume(%e) : (~p) -> ()\nreturn\n}"
+Mlir Text
+	LateWorker.Mlir.Split("func.func").Length is 4
+	Text.Combine((stopped, started, joined, resumed), "\n") + "\n"

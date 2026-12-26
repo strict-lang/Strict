@@ -6309,29 +6309,39 @@
     return %full : i1
   }
   // true when all other registered threads are parked and wait until strict_gc_start; false when another thread
-  // collected meanwhile (this one was parked) or this one holds the collector lock while other threads run
+  // collected meanwhile (this one was parked) or this one holds the collector lock while other threads run. A thread that is
+  // still alone claims as well: a pool worker that registers during its collection has to stay parked. Unclaimed the worker ran
+  // in the middle of it, and the end of it took the claim of the worker away, then both waited for each other forever
   func.func private @strict_gc_stop() -> i1 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %yes = arith.constant true
     %no = arith.constant false
-    %count = func.call @strict_gc_thread_total() : () -> i64
-    %alone = arith.cmpi ule, %count, %one : i64
     // a thread that is not parked after 1024 pauses lost its processor: the collector gives up its own for it
     %patience = arith.constant 1024 : i64
-    cf.cond_br %alone, ^stopped, ^shared
-  ^shared:
     %depthSlot = llvm.mlir.addressof @strict_gc_depth : !llvm.ptr
     %depth = llvm.load %depthSlot : !llvm.ptr -> i64
     %held = arith.cmpi ne, %depth, %zero : i64
-    cf.cond_br %held, ^refused, ^claim
+    %before = func.call @strict_gc_thread_total() : () -> i64
+    %isShared = arith.cmpi ugt, %before, %one : i64
+    %isBusy = arith.andi %held, %isShared : i1
+    cf.cond_br %isBusy, ^refused, ^claim
   ^claim:
     %stoppingSlot = llvm.mlir.addressof @strict_gc_stopping : !llvm.ptr
     %pair = llvm.cmpxchg %stoppingSlot, %zero, %one seq_cst seq_cst : !llvm.ptr, i64
     %won = llvm.extractvalue %pair[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %won, ^wait(%zero : i64), ^lost
+    cf.cond_br %won, ^claimed, ^lost
   ^lost:
     func.call @strict_gc_park() : () -> ()
+    cf.br ^refused
+  ^claimed:
+    // a worker registered after this count waits until strict_gc_start, one that came before the claim may run already
+    %count = func.call @strict_gc_thread_total() : () -> i64
+    %joined = arith.cmpi ugt, %count, %one : i64
+    %isLate = arith.andi %held, %joined : i1
+    cf.cond_br %isLate, ^release, ^wait(%zero : i64)
+  ^release:
+    func.call @strict_gc_start() : () -> ()
     cf.br ^refused
   ^wait(%index: i64):
     %more = arith.cmpi ult, %index, %count : i64

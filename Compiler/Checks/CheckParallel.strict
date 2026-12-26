@@ -8,11 +8,11 @@ constant publishLine = "    llvm.store %count, %countSlot atomic monotonic {alig
 constant exA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant exB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant exC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published,test_kept"
-constant exE = ",test_unpacked,test_newborn"
+constant exE = ",test_unpacked,test_newborn,test_stopped,test_started,test_joined"
 constant exD = ",test_returning,test_returned_value,test_claim,test_handle,test_output,test_shared,test_set,test_read"
 constant releaseLine = "    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr\n"
 constant ownedModes = "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan h y Apart"
-constant modes = ownedModes + " early inherited quiet volatile dictionary newborn zapped zapped zapped zapped"
+constant modes = ownedModes + " early inherited quiet volatile dictionary newborn Claimed zapped zapped zapped zapped"
 constant returnParts = (
 	"func.func @test_returning(%c: !llvm.ptr, %i: i64, %v: f64) -> f64 {",
 	"%r = func.call @strict_parallel_return(%c, %i, %v) : (!llvm.ptr, i64, f64) -> f64\nreturn %r : f64\n}",
@@ -102,6 +102,8 @@ constant driverParts = (
 	"size_t n=strlen(s);char*b=malloc(17+n);*(i64*)b=n;*(i64*)(b+8)=n;memcpy(b+16,s,n+1);",
 	"union{f64 v;uint64_t u;}c;c.u=(uint64_t)(b+16);return c.v;}static f64 reader(void*x,i64 f,i64 t){",
 	"for(i64 i=f;i<t;i++)for(int k=0;k<200;k++)if(test_read(*(f64*)x)==0)atomic_fetch_add(&missed,1);return 0;}",
+	"extern i64 test_stopped(void*);extern void test_started(void),test_joined(void*);",
+	"static DWORD WINAPI join(void*u){test_joined(&u);return 0;}",
 	"int main(int c,char**v){if(c>1&&v[1][0]=='q'){_putenv_s(\"STRICT_THREADS\",\"3\");",
 	"pub_e=CreateEventA(0,1,1,0);beg_e=CreateEventA(0,1,0,0);c_st=CreateEventA(0,1,0,0);",
 	"cal=GetCurrentThreadId();HANDLE h=0;test_parallel(opened,&h,3);i64 r=test_shared();SetEvent(c_st);",
@@ -117,6 +119,9 @@ constant driverParts = (
 	"if(c>1&&v[1][0]=='v'){pub_e=CreateEventA(0,1,1,0);char p[32],q[32];for(int r=0;r<3000;r++){",
 	"sprintf(p,\"ov%d\",r);sprintf(q,\"text %d\",r);f64 at=txt(p);test_set(at,txt(q));test_parallel(reader,&at,64);}",
 	"printf(\"%d missed\",atomic_load(&missed));return missed!=0;}",
+	"if(c>1&&v[1][0]=='C'){i64 r=test_stopped(&c);HANDLE t=CreateThread(0,0,join,0,0,0);",
+	"int early=WaitForSingleObject(t,300)==0;test_started();int late=WaitForSingleObject(t,5000)!=0;",
+	"printf(\"%lld stopped, %d early, %d late\",r,early,late);return !r||early||late;}",
 	"if(c>1&&v[1][0]=='y'){i64 r=test_kept(&c);printf(\"%lld\",r);return r!=0;}",
 	"if(c>1&&v[1][0]=='d'){i64 r=test_unpacked(&c);printf(\"%lld lost\",r);return r!=0;}",
 	"if(c>1&&v[1][0]=='n'){_putenv_s(\"STRICT_RC_CHECK\",\"1\");i64 r=test_newborn(&c);printf(\"%lld kept\",r);",
