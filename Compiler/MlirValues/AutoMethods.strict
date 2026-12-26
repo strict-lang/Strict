@@ -2,10 +2,10 @@ has function EmitFunction
 constant unsetPrologue = ("    %zero = arith.constant 0.0 : f64", "    %unset = arith.cmpf oeq, %value, %zero : f64", "    cf.cond_br %unset, ^unset, ^set", "  ^unset:")
 constant emptyReturned = ("    %emptyText = llvm.mlir.addressof @strict_empty_text : !llvm.ptr", "    %empty = func.call @strict_text_constant(%emptyText) : (!llvm.ptr) -> f64", "    return %empty : f64", "  ^set:")
 constant Prologue = unsetPrologue + emptyReturned + ("    %p = func.call @strict_ptr(%value) : (f64) -> !llvm.ptr", "    %l0 = func.call @strict_list_empty() : () -> f64")
-constant openParenthesis = ("    %openText = llvm.mlir.addressof @strict_open_paren_text : !llvm.ptr", "    %open = func.call @strict_text_constant(%openText) : (!llvm.ptr) -> f64")
-constant closeParenthesis = ("    %closeText = llvm.mlir.addressof @strict_close_paren_text : !llvm.ptr", "    %close = func.call @strict_text_constant(%closeText) : (!llvm.ptr) -> f64")
+constant OpenParenthesis = ("    %openText = llvm.mlir.addressof @strict_open_paren_text : !llvm.ptr", "    %open = func.call @strict_text_constant(%openText) : (!llvm.ptr) -> f64")
+constant CloseParenthesis = ("    %closeText = llvm.mlir.addressof @strict_close_paren_text : !llvm.ptr", "    %close = func.call @strict_text_constant(%closeText) : (!llvm.ptr) -> f64")
 constant Concatenated = ("    %opened = func.call @strict_text_concat(%open, %joined) : (f64, f64) -> f64", "    %result = func.call @strict_text_concat(%opened, %close) : (f64, f64) -> f64", "    return %result : f64", "  }")
-constant parentheses = openParenthesis + closeParenthesis + Concatenated
+constant parentheses = OpenParenthesis + CloseParenthesis + Concatenated
 constant Sample = AutoMethods(Equality.Same)
 constant Priced = MemberEntry("prices", "Strict/Dictionary(Text, Shape)", List(InstructionEntry), false)
 constant Nested = MemberEntry("inner", "Strict/Shape", List(InstructionEntry), false)
@@ -209,11 +209,12 @@ Conversion(kind Text) Text
 	represented.StartsWith("List(") then ElementConversion(represented) else Structure(represented)
 Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
-	AutoMethods(Traits.Asking).Structure("Checker") is Skip
+	AutoMethods(Traits.Asking).Structure("Checker") is NestedText + "Checker"
+	AutoMethods(Traits.Asking).Structure("Logger") is Skip
 	equality = Equality(function, 0)
 	if equality.IsKnown(kind)
 		return strictAutomatic + function.Escape(kind)
 	for Traits(function.types, function.typeIndex).Candidates(function.TypeOf(kind, true))
-		if equality.IsKnown(TypeEntry.ShortName(value.Name)) is false
+		if Layout(function).IsStruct(value.Name) and equality.IsKnown(TypeEntry.ShortName(value.Name)) is false
 			return Skip
 	equality.IsTrait(kind) then NestedText + equality.Encode(kind) else Skip

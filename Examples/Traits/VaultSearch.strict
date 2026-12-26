@@ -1,0 +1,18 @@
+has prefix Text
+constant stored = 7
+Located Numbers
+	VaultSearch("a").Located is (0, 2)
+	VaultSearch("b").Located is (1, 2)
+	known = List(Vault) + RealVault("a") + RealVault("b") + RealVault(prefix)
+	(known.Index(RealVault(prefix)), known.Count(RealVault(prefix)))
+Kept Number
+	VaultSearch("a").Kept is stored
+	VaultSearch("b").Kept is Error("KeyNotFound")
+	Dictionary(Vault, Number).Add(RealVault("a"), stored)(RealVault(prefix))
+IsSame(vault Vault) Boolean
+	VaultSearch("a").IsSame(RealVault("a"))
+	VaultSearch("a").IsSame(RealVault("b")) is false and VaultSearch("a").IsSame(MemoryVault) is false
+	RealVault(prefix) is vault
+Shown Text
+	VaultSearch("a").Shown is "((a), (b))"
+	(List(Vault) + RealVault(prefix) + RealVault("b")) to Text

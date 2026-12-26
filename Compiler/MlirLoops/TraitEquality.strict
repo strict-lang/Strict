@@ -17,7 +17,8 @@ constant alike = ("    %alike = arith.cmpf oeq, %akind, %bkind : f64", "    cf.c
 constant equalEnd = ("  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64")
 constant unset = ("    cf.br ^none", "  ^none:")
 constant unsetHash = ("    %hash = func.call @strict_hash_number(%a) : (f64) -> i64", "    return %hash : i64")
-constant emptyText = ("    %emptyText = llvm.mlir.addressof @strict_empty_text : !llvm.ptr", "    %empty = func.call @strict_text_constant(%emptyText) : (!llvm.ptr) -> f64", "    return %empty : f64")
+constant enclosed = ("    %memberless = func.call @strict_text_concat(%open, %close) : (f64, f64) -> f64", "    return %memberless : f64")
+constant memberlessText = (AutoMethods.OpenParenthesis + AutoMethods.CloseParenthesis) + enclosed
 Equal Texts
 	Stored.Equal.Last is "    return %zero : f64"
 	Text.Combine(Stored.Equal).IndexOf("%apart = arith.ori %aplain1, %bplain1 : i1") > 0
@@ -32,9 +33,9 @@ Hash Texts
 	Text.Combine(Stored.Hash).IndexOf("%r1 = func.call @strict_hash_Stored(%a) : (f64) -> i64") > 0
 	Single(Cases("strict_hash_", "(%a) : (f64) -> i64")) + unsetHash
 Show Texts
-	Stored.Show.Last is "    return %empty : f64"
+	Stored.Show.Last is "    return %memberless : f64"
 	Text.Combine(Stored.Show).IndexOf("%r1 = func.call @strict_automatic_Stored(%a) : (f64) -> f64") > 0
-	Single(Cases("strict_automatic_", "(%a) : (f64) -> f64")) + emptyText
+	Single(Cases("strict_automatic_", "(%a) : (f64) -> f64")) + memberlessText
 Single(cases Texts) Texts
 	Stored.Single(List(Text)).Last is "  ^none:"
 	Stored.Single(List(Text))(5) is "    cf.cond_br %aplain1, ^none, ^load"

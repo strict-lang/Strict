@@ -18,6 +18,20 @@ constant Partial = TraitLinks(
 constant checks = Scope(("IsChecked", "IsReady"), ("Boolean", "Boolean"))
 constant Complete = TraitLinks(TypeInference(KnownTypes(Checking, methods = (checks, checks)), Unset), "Strict/A")
 constant mocks = List(TypeEntry) + mockEntry
+constant converted = "to"
+constant compares = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.Add, InstructionType.Print)
+constant checkerEntry = TypeEntry("Strict/A/Checker", List(MemberEntry), List(MethodEntry))
+constant compared = MemberEntry("first", "Strict/A/Checker", List(InstructionEntry), false)
+constant comparing = List(TypeEntry) + TypeEntry(
+	"Strict/A/Main",
+	List(MemberEntry),
+	MethodEntry(
+		"IsSame",
+		(compared, MemberEntry(compared, Name = "second")),
+		"Strict/Boolean",
+		List(InstructionEntry) + InstructionEntry.Binary(InstructionType.Equal, (0, 1))
+	)
+)
 constant Linking = TraitLinks(TypeInference(Checking, Unset), "Strict/A")
 constant Limited = TraitLinks(
 	TypeInference(
@@ -32,6 +46,56 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
 	constant both = ("Strict/A/MockCheck.IsChecked", "Strict/A/MockCheck.IsReady")
 	Complete.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is both
+	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is both
+	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks).Length is 0
+	Gather(targets + Compare(targets, entries), entries)
+Compare(targets Texts, entries List(TypeEntry)) Texts
+	Linking.Compare(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is ("Strict/A/Checker.to")
+	Linking.Compare(List(Text) + "Strict/A/Checker.IsChecked", mocks + checkerEntry).Length is 0
+	Linking.Compare(List(Text), mocks + checkerEntry).Length is 0
+	Linking.Compare(List(Text), comparing + checkerEntry) is ("Strict/A/Checker.to")
+	uncalled = Find(entries, Traits(targets))
+	if uncalled.Length is 0
+		return List(Text)
+	mutable mentions = List(Mutable(Text)) + targets
+	for entry, method in entries, entry.methods
+		mentions = mentions + Name(method)
+	words = Words(mentions)
+	for uncalled
+		if TypeEntry.ShortName(value) is in words
+			value + "." + converted
+Find(entries List(TypeEntry), called Texts) Texts
+	Linking.Find(mocks + checkerEntry, List(Text)) is ("Strict/A/Checker")
+	Linking.Find(mocks + checkerEntry, List(Text) + "Strict/A/Checker").Length is 0
+	for entries
+		name = Place(value.Name)
+		isTrait = inference.types.ParameterScope(TypeEntry.ShortName(name)).TypeOf(traitKey) is trueText
+		if isTrait and name is not in called and TypeSource.IsBase(name) is false
+			name
+Place(name Text) Text
+	Linking.Place("Checker") is "Strict/A/Checker" and Linking.Place("Strict/Checker") is "Strict/Checker"
+	name.IndexOf("/") < 0 then folder + "/" + name else name
+Name(method MethodEntry) Texts
+	Linking.Name(comparing.First.methods.First) is ("Strict/Boolean", "Strict/A/Checker", "Strict/A/Checker")
+	Linking.Name(MethodEntry.GoRun).Length is 0
+	for method.instructions
+		if value.kind is in compares or value.kind is InstructionType.Invoke and value.texts(1) is converted
+			return method.SignatureTypes + Labels(method)
+	List(Text)
+Labels(method MethodEntry) Texts
+	Linking.Labels(MethodEntry.GoRun) .First is "Strict/B"
+	for entry, text in method.instructions, entry.texts
+		text
+Words(mentions Texts) Dictionary(Text, Boolean)
+	"Checker" is in Linking.Words(List(Text) + "Strict/List(A/Checker or Text).Count")
+	"Checker" is not in Linking.Words(List(Text) + "Strict/A/Checkers")
+	mutable words = Dictionary(Text, Boolean)
+	joined = Text.Combine(mentions, "/").Replace(", ", "/").Replace(" or ", "/")
+	for joined.Replace("(", "/").Replace(")", "/").Split("/")
+		words(value) = true
+	words
+Gather(targets Texts, entries List(TypeEntry)) Texts
+	Complete.Gather(List(Text) + "Strict/A/Checker.to", mocks).Length is 2
 	traits = Traits(targets)
 	holders = traits.Length > 0 then Holders(entries, traits) else Dictionary(Text, Texts)
 	if holders.Length is 0
@@ -47,8 +111,9 @@ Link(holder Text, trait Text, method Text) Texts
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 2
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsChecked") is ("Strict/A/MockCheck.IsChecked")
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 0
+	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "to").Length is 2
 	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
-	if defined.TypeOf(method) is ""
+	if method is not converted and defined.TypeOf(method) is ""
 		return List(Text)
 	for inference.types.MethodsOf(TypeEntry.ShortName(trait)).names
 		if defined.TypeOf(value) is not ""
@@ -72,7 +137,7 @@ Holders(entries List(TypeEntry), traits = List(Text)) Dictionary(Text, Texts)
 	Local("Strict/A/Checker") is ("Strict/A/MockCheck") and Partial.Holders(mocks).Length is 0
 	mutable holders = Dictionary(Text, Texts)
 	for entries
-		holder = value.Name.IndexOf("/") < 0 then folder + "/" + value.Name else value.Name
+		holder = Place(value.Name)
 		for value.members
 			if IsWanted(holder, value.typeName, traits)
 				holders(value.typeName) = (value.typeName is in holders then holders(value.typeName) else List(Text)) + holder
