@@ -112,14 +112,15 @@ IsGenericLine(position Number) Boolean
 		return mentions and (words.Length < 4 or words(2) is not in ("Generic", "generic") or line.IndexOf("(") is not -1)
 	hasBody = position + 1 < lines.Length and lines(position + 1).StartsWith("\t")
 	mentions and line.StartsWith(constantText) is false and hasBody is false
-CallScope(generics Texts) Scope
+CallScope(generics Texts, given Scope = KnownTypes.NoMembers) Scope
 	TypeShape("has iterator", "has Start Number").CallScope(List(Text) + "Iterator").TypeOf("from") is "Start"
 	TypeShape("from(number)", "\tvalue").CallScope(List(Text)).TypeOf("from") is "number"
 	TypeShape("has Name", "has Value Generic", "has Size = 0").CallScope(List(Text)).TypeOf("from") is "Name,Value,Size"
 	TypeShape("has width Number with value > 0").CallScope(List(Text)).TypeOf(Constrained) is "true"
 	TypeShape("has light Number = 0").CallScope(List(Text)).TypeOf("light default") is "0"
+	TypeShape("A(y = O.Limit)", "\ty").CallScope(List(Text), Scope("O.Limit", "Number")).TypeOf("A types") is "Number"
 	members = MemberScope
-	Defaults(lines).Of(MethodScope, members, ConstructorNames(members, generics))
+	Defaults(lines).Of(MethodScope.WithAll(given.names, given.types), members, ConstructorNames(members, generics))
 ConstructorNames(members Scope, generics Texts) Texts
 	TypeShape(List(Text)).ConstructorNames(Scope(("a", "b"), (TypeName.Generic, "Generics")), List(Text)) is ("a")
 	mutable names = List(Mutable(Text))

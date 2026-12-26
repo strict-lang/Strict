@@ -135,21 +135,29 @@ Settle(memo Scope, owner Text, name Text, visited Texts = List(Text)) Scope
 Follow(shapes List(TypeShape), parameters Scope, found Scope) Scope
 	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Level"), NoScope).types is ("Number")
 	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Missing"), NoScope).names.Length is 0
+	summing.Follow(Inferring.Summed, Scope("a default", "Origin . Level > 0"), NoScope).types is ("Boolean")
 	mutable all = found
 	for parameters.names
 		if value.EndsWith(" default") and parameters.types(index).IndexOf(".") > 0
 			tokens = Tokenizer(parameters.types(index)).Tokens
-			isMember = tokens.Length > 2 and tokens(1) is "." and inference.types.IsKnown(tokens(0))
+			isMember = shapes.Length > 0 and tokens.Length is 3 and tokens(1) is "." and inference.types.IsKnown(tokens(0))
 			all = isMember then Compute(shapes, tokens(0), tokens(2), all) else Call(tokens, all)
 	all
+ResolveCall(shape TypeShape, generics Texts) Scope
+	Chained.ResolveCall(TypeShape("Go(given = Box(3).Inner) Text", "\t\"a\""), List(Text)).TypeOf("Go types") is "Item"
+	Chained.ResolveCall(Plain, List(Text)) is Plain.CallScope(List(Text))
+	called = shape.CallScope(generics)
+	found = Follow(List(TypeShape), called, NoScope)
+	found.names.Length is 0 then called else shape.CallScope(generics, found)
 Call(tokens Texts, found Scope) Scope
+	Counting.Call(Tokenizer("Count.Twice(3)").Tokens, NoScope) is Scope("Count.Twice(", "Count")
 	Chained.Call(Tokenizer("Box(3).Inner").Tokens, NoScope).types is ("Item")
 	Chained.Call(Tokenizer("Box(3).Missing").Tokens, NoScope) is NoScope
 	Chained.Call(Tokenizer("0.5").Tokens, NoScope) is NoScope
 	Chained.Call(Tokenizer("(1, 2)").Tokens, NoScope) is NoScope
 	if "." is not in tokens
 		return found
-	key = Text.Combine(tokens, "")
+	key = HeaderEntries.Adding.Key(tokens)
 	type = found.TypeOf(key) is "" then Infer(Parser(tokens).Parse, "", NoScope) else ""
 	type is "" or type.IndexOf(unknown) >= 0 then found else found.With(key, type)
 Compute(shapes List(TypeShape), owner Text, name Text, found Scope) Scope
