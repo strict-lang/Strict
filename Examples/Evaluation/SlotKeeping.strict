@@ -1,0 +1,34 @@
+constant library = Library("missing.dll")
+constant perSlot = 40
+constant expected = 16155
+constant noiseLength = 5000
+Make(count Number) Numbers
+	SlotKeeping.Make(2) is (1, 4)
+	for count
+		value * 3 + 1
+Append(count Number) Numbers
+	SlotKeeping.Sum(SlotKeeping.Append(5)) is expected
+	mutable slots = List(Number) + library.NumbersSlot(SlotKeeping.Make(perSlot))
+	for count
+		slots = slots + library.NumbersSlot(SlotKeeping.Make(perSlot + 1 + value))
+	slots
+Collect(count Number) Numbers
+	SlotKeeping.Sum(SlotKeeping.Collect(6)) is expected
+	for count
+		library.NumbersSlot(SlotKeeping.Make(perSlot + value))
+Sum(slots Numbers) Number
+	SlotKeeping.Sum(List(Number)) is 0
+	mutable total = 0
+	for slots
+		total = total + library.NumbersResult(value).Sum
+	total
+Differ(rounds Number) Number
+	SlotKeeping.Differ(40) is 0
+	right = expected * 2 + noiseLength
+	mutable different = 0
+	for rounds
+		slots = (SlotKeeping.Append(5), SlotKeeping.Collect(6))
+		noise = "a".Repeat(noiseLength)
+		if SlotKeeping.Sum(slots(0)) + SlotKeeping.Sum(slots(1)) + noise.Length is not right
+			different = different + 1
+	different

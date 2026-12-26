@@ -30,6 +30,7 @@ constant letterRead = (InstructionEntry.LoadNumber(1, 1), InstructionEntry(Instr
 constant Lettered = ItemLists(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Letter", List(MemberEntry), "Strict/Text", lettersStored + letterRead)), 3)
 constant literalLoad = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 2, 1, 1, 1, 2))
 constant Literals = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + literalLoad))
+constant slotted = MethodEntry(StepFacts.Collecting.method, instructions = StepFacts.Collected + ListOperators.SlotCall)
 constant arithConstant = " = arith.constant "
 constant llvmPtr = " : !llvm.ptr"
 constant cfCondBr = "    cf.cond_br "
@@ -156,10 +157,12 @@ IsPlaced(entry InstructionEntry) Boolean
 Pusher(adder Text, name Text) Text
 	ItemLists(StepFacts.Collecting, 2).Pusher(push, "forResult") is pushNumber
 	ItemLists(StepFacts.Collecting, 2).Pusher(owned, "forResult") is "strict_list_add_owned_number"
+	ItemLists(EmitFunction(StepFacts.Collecting, method = slotted), 2).Pusher(push, "forResult") is push
 	ItemLists(Listed, 3).Pusher(push, "forResult") is push
 	ItemLists(Listed, 3).Pusher(push, "listResult0") is "strict_list_put"
 	ItemLists(StepFacts.Collecting, 2).Pusher("strict_list_add", "forResult") is "strict_list_add"
-	isNumbers = Layout(function).Represent(KindFacts(function).VariableKind(position, name)) is "List(Number)"
+	isListed = Layout(function).Represent(KindFacts(function).VariableKind(position, name)) is "List(Number)"
+	isNumbers = isListed and ListOperators(function, position).HasSlots is false
 	if adder is owned
 		return isNumbers then owned + "_number" else owned
 	if adder is not push

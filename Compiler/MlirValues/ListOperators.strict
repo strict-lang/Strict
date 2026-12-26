@@ -32,6 +32,8 @@ constant Moduled = EmitFunction(
 	MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", numbersSubtracted.Slice(0, 2) + Remainder)
 )
 constant Mixed = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Arithmetic))
+constant SlotCall = InstructionEntry.Invoke(9, ("Strict/Library", "TextSlot", "Strict/Number", "text"), List(Number), -1)
+constant Slotted = EmitFunction(Appended.Filling.function, method = MethodEntry(Appended.Lists, instructions = Appended.Lists.instructions + SlotCall))
 constant number = "number"
 constant text = "text"
 constant numberSuffix = "_number"
@@ -82,12 +84,20 @@ IsNumbers(register Number) Boolean
 Adder Text
 	ListOperators(Appended.Filling.function, 4).Adder is strictListAddSeeded + numberSuffix
 	ListOperators(Appended.Growing.function, 4).Adder is owned
+	ListOperators(Slotted, 4).Adder is strictListAddSeeded
 	ListOperators(LoopSamples.Listed, 4).Adder is "strict_list_add"
 	appended = Appended(function, position)
 	if appended.IsOwned is false
 		return "strict_list_add"
 	base = appended.Seed is "" then owned else strictListAddSeeded
-	IsNumbers(function.method.instructions(position).payload(1)) then base + numberSuffix else base
+	IsNumbers(function.method.instructions(position).payload(1)) and HasSlots is false then base + numberSuffix else base
+HasSlots Boolean
+	ListOperators(Mixed, 2).HasSlots is false
+	ListOperators(Slotted, 4).HasSlots
+	for function.method.instructions
+		if value.kind is InstructionType.Invoke and value.texts(0) is "Strict/Library"
+			return true
+	false
 Operands(entry InstructionEntry) Texts
 	ListOperators(Appended.Filling.function, 4).Operands(Appended.Added(0)).Length is 3
 	ListOperators(LoopSamples.Listed, 4).Operands(Steps(4)).Length is 2
