@@ -1,2 +1,3 @@
 Store(name Text, steps Text) Text
 Enter(name Text, inputs Numbers) Number
+Connect Number

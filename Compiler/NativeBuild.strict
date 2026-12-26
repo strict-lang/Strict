@@ -287,7 +287,7 @@ Mlir(program Text, files RuntimeFiles, platform Number, architecture = "") Text 
 	mutable system = files.Assemble(platform, architecture)
 	if platform is Platform.Windows and WindowsLink.IsGnu
 		system = WindowsLink.WithoutLinkerOptions(system)
-	body = program.Substring(0, program.Length - 1)
+	body = StepTable(runtime + "\n" + system).Complete(program.Substring(0, program.Length - 1))
 	if platform is Platform.Web
 		return WebBuild.Patch(body + runtime) + "\n" + system + closeBrace
 	Text.Combine((body, runtime, "\n", system, closeBrace), "")

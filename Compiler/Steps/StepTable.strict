@@ -1,0 +1,69 @@
+has runtime Text
+constant functions = "  func.func private @strict_a(%p: f64, %f: (f64) -> f64) -> i64 {\n    return %one : i64\n  }\n"
+constant others = "  func.func @strict_b() attributes {x} {\n  }\n  func.func private @strict_c() -> f64\n  llvm.mlir.global internal @strict_d(0 : i64) : i64\n"
+constant Sample = StepTable(functions + others)
+constant declared = "  func.func private @StepCode_Connect(f64) -> f64\n"
+constant function = "  func.func "
+constant ending = " {"
+constant named = "@strict_"
+constant kept = "\n  llvm.mlir.global internal constant @strict_step_names(\""
+constant opened = "\n  func.func private @StepCode_Know(!llvm.ptr, !llvm.ptr, i64) -> ()\n  func.func @StepCode_Connect(%self: f64) -> f64 {\n"
+constant started = "    %one = arith.constant 1 : i64\n    %names = llvm.mlir.addressof @strict_step_names : !llvm.ptr\n    %table = llvm.alloca %one x !llvm.array<"
+constant know = "    func.call @StepCode_Know(%names, %table, %count) : (!llvm.ptr, !llvm.ptr, i64) -> ()\n"
+constant closed = "    %known = arith.sitofp %count : i64 to f64\n    return %known : f64\n  }\n"
+constant address = "    %a"
+constant typed = " : "
+Complete(program Text) Text
+	Sample.Complete("module {\n" + declared).StartsWith("module {\n" + kept)
+	Sample.Complete("module {\n}") is "module {\n}"
+	program.IndexOf(declared) < 0 then program else program.Replace(declared, "") + Text
+Text Text
+	Sample.Text.IndexOf("(\"strict_a\\00strict_b\\00strict_d\\00\") : !llvm.array<27 x i8>") > 0
+	Sample.Text.IndexOf("    %f0 = func.constant @strict_a : (f64, (f64) -> f64) -> i64\n") > 0
+	Sample.Text.IndexOf("    %a2 = llvm.mlir.addressof @strict_d : !llvm.ptr\n") > 0
+	Sample.Text.EndsWith(know + closed)
+	lines = Entries
+	names = outer.Text.Combine(Names(lines), "\\00") + "\\00\") : !llvm.array<"
+	size = outer.Text.Combine(Names(lines), " ").Length + 1
+	count = "    %count = arith.constant " + lines.Length + " : i64\n"
+	table = started + lines.Length + " x !llvm.ptr> : (i64) -> !llvm.ptr\n"
+	kept + names + size + " x i8>" + opened + table + outer.Text.Combine(Stores(lines), "") + count + know + closed
+Entries Texts
+	Sample.Entries.Length is 3
+	for runtime.Split("\n")
+		isFunction = value.StartsWith(function) and value.EndsWith(ending)
+		if (isFunction or value.StartsWith(LlvmGlobal.Prefix)) and value.IndexOf(named) > 0
+			value
+Names(lines Texts) Texts
+	Sample.Names(Sample.Entries) is ("strict_a", "strict_b", "strict_d")
+	for lines
+		start = value.IndexOf("@") + 1
+		value.Substring(start, value.IndexOf("(", start) - start)
+Stores(lines Texts) Texts
+	Sample.Stores(Sample.Entries).First.EndsWith("    llvm.store %a0, %p0 : !llvm.ptr, !llvm.ptr\n")
+	names = Names(lines)
+	for lines
+		place = "    %p" + index + " = llvm.getelementptr %table[" + index + "] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr\n"
+		loaded = value.StartsWith(function) then Point(names(index), value, index) else Global(names(index), index)
+		loaded + place + "    llvm.store %a" + index + ", %p" + index + " : !llvm.ptr, !llvm.ptr\n"
+Global(name Text, place Number) Text
+	Sample.Global("strict_d", 2) is "    %a2 = llvm.mlir.addressof @strict_d : !llvm.ptr\n"
+	address + place + " = llvm.mlir.addressof @" + name + " : !llvm.ptr\n"
+Point(name Text, line Text, place Number) Text
+	Sample.Point("strict_b", Sample.Entries(1), 1).StartsWith("    %f1 = func.constant @strict_b : () -> ()\n")
+	type = Sign(line)
+	pointed = "    %f" + place + " = func.constant @" + name + typed + type + "\n"
+	pointed + address + place + " = builtin.unrealized_conversion_cast %f" + place + typed + type + " to !llvm.ptr\n"
+Sign(line Text) Text
+	Sample.Sign("  func.func @strict_b(%a: i64) attributes {x} {") is "(i64) -> ()"
+	Sample.Sign("  func.func @strict_b(%a: i64, %b: f64) -> (f64, i1) {") is "(i64, f64) -> (f64, i1)"
+	open = line.IndexOf("(")
+	end = CommaList(line).Closing(open)
+	inputs = CommaList(line.Substring(open + 1, end - open - 1)).Items
+	marked = line.IndexOf(" attributes {")
+	result = line.Substring(end + 1, (marked < 0 then line.Length - ending.Length else marked) - end - 1)
+	"(" + outer.Text.Combine(Types(inputs), ", ") + ")" + (result is "" then " -> ()" else result)
+Types(inputs Texts) Texts
+	Sample.Types(("%a: f64", "%f: (f64) -> f64")) is ("f64", "(f64) -> f64")
+	for inputs
+		value.Substring(value.IndexOf(": ") + 2)

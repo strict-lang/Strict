@@ -439,3 +439,10 @@ STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
 		values[index].d = numbers[index];
 	return found && found->code ? enter(found, values, count) : 0.0 / 0.0;
 }
+/* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
+   the steps (StepTable, StepCode_Connect) */
+STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int64_t count)
+{
+	for (int64_t index = 0; index < count; index++, names += strlen(names) + 1)
+		find_method(names, strlen(names))->address = addresses[index];
+}
