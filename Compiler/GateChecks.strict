@@ -1,6 +1,6 @@
 has target Text
 has previous = ""
-constant commandSeconds = CommandLimit.Scale(1800)
+constant commandSeconds = CommandLimit.Allow(1800)
 constant slowSeconds = CommandLimit.Scale(900)
 constant gigabyte = 1073741824
 constant spareBytes = 20 * gigabyte
@@ -29,7 +29,9 @@ constant windowsRun = "/c set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&& \"no.
 constant otherRun = "-c 'STRICT_CHECKED=\"no.exe\" STRICT_SERVER= \"no.exe\" \"A/B.strict\"'"
 constant Passing = List(Text) + (Intermediates.IsWindows then "/c exit 0" else "-c 'exit 0'")
 constant Failing = List(Text) + (Intermediates.IsWindows then "/c exit 1" else "-c 'exit 1'")
+constant hang = List(Text) + (Intermediates.IsWindows then "/c ping -n 9 127.0.0.79" else "-c 'sleep 9'")
 constant passed = ProcessResult(0, "", "")
+constant ended = ProcessResult(Process.TimedOutExitCode, "late", "")
 constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
 constant failsStrict = " fails strict "
 constant exitPrefix = " (exit "
@@ -73,10 +75,11 @@ Guard(problem Text) Text slow
 	if problem is "" and library.Noted is not ""
 		CodegenStamp(library.Home + library.Noted).Promote(target)
 	problem
-Beside(commands Texts, labels Texts) List(ProcessResult) slow
+Beside(commands Texts, labels Texts, seconds Number = commandSeconds) List(ProcessResult) slow
 	Missing.Beside(Passing, List(Text) + "a").First.exitCode is 0
+	Missing.Beside(hang, List(Text) + "Hang", 0.4).First.exitCode is Process.TimedOutExitCode
 	before = logger.Capture(true)
-	ran = ToolRunner(Intermediates.Shell).Waves(commands, ToolRunner.CommandBytes, labels, Width(commands.Length))
+	ran = Alone.Waves(commands, ToolRunner.CommandBytes, labels, Width(commands.Length), 0, seconds)
 	for (before + "\n" + Slowest(logger.Capture(false).Lines, slowSeconds)).Trim.Lines
 		logger.Log(value)
 	ran
@@ -96,20 +99,28 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))) is "CheckPaths (2 of 40 run): a b"
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of 40 run): ")
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).IndexOf("no.exe") > 0
 	for results
 		program = Programs(index)
-		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, commandSeconds).exitCode is not 0
-			return Report(index, value.Output + value.error)
+		last = Repeat(value, Command(program), program)
+		if last.exitCode is not 0
+			return Report(index, last.Output + last.error)
 	""
+Repeat(result ProcessResult, command Text, label Text) ProcessResult slow
+	Missing.Repeat(passed, Failing.First, "a") is passed
+	Missing.Repeat(ended, Failing.First, "a").exitCode is 1
+	result.exitCode is 0 then result else Alone.Again(command, label, result, commandSeconds)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0
 	Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
+	Missing.CheckFailure(List(Text) + "check X", Failing, List(ProcessResult) + ended).IndexOf("(exit 1)") > 0
 	for results
-		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, commandSeconds).exitCode is not 0
-			failed = target + failsStrict + active(index) + exitPrefix + value.exitCode + exitSuffix
-			return failed + previous + staysText + Intermediates.Told(value.Output + value.error)
+		last = Repeat(value, commands(index), active(index))
+		if last.exitCode is not 0
+			failed = target + failsStrict + active(index) + exitPrefix + last.exitCode + exitSuffix
+			return failed + previous + staysText + Intermediates.Told(last.Output + last.error)
 	""
 Commands Texts
 	Missing.Commands.Length is 40 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
@@ -137,8 +148,6 @@ JudgeAll(checks Texts, results List(ProcessResult)) Text slow
 	constant bothFail = (failedCheck.First, ProcessResult(1, "stage2 bad", ""))
 	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("stage2 bad") > 0
 	Missing.JudgeAll(List(Text) + "check X", bothFail).IndexOf("fails strict check X") > 0
-	constant hang = List(Text) + "/c ping -n 9 127.0.0.79"
-	Intermediates.IsWindows is false or Alone.Waves(hang, 1e9, List(Text) + "Hang", 1, 0, 0.4).First.exitCode is 124
 	checked = CheckFailure(checks, Intermediates.Commands(target, checks), results.Slice(0, checks.Length))
 	later = results.Slice(checks.Length, results.Length - checks.Length)
 	stage2 = Stage2Refusal(Fixpoint(previous, target), later)

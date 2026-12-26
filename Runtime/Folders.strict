@@ -128,7 +128,7 @@ RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 	Folders.RunFolders(List(Text)) is 0
 	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0
-	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = limit))
+	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(CommandLimit.Allow, limit = limit))
 		rerun = ToolRunner(Process.Current.executable).RetrySlow(arguments(index), value, limit > 1)
 		if (rerun.Output + rerun.error).Replace("\r", "").Trim is not ""
 			logger.Log((rerun.Output + rerun.error).Replace("\r", "").Trim)

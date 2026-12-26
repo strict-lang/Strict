@@ -137,6 +137,6 @@ IsTooSlowOnly(result ProcessResult) Boolean
 RetrySlow(argument Text, result ProcessResult, isParallel Boolean) ProcessResult slow
 	Echo.RetrySlow("", slow, false) is slow
 	ToolRunner("noSuchStrictTool").RetrySlow("", slow, true).exitCode is not 0
-	isParallel and IsTooSlowOnly(result) then Again(argument, argument, result) else result
+	isParallel and IsTooSlowOnly(result) then Again(argument, argument, result, CommandLimit.Allow) else result
 to Text
 	name

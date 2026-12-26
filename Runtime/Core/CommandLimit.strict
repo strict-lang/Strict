@@ -25,6 +25,10 @@ Scale(seconds Number, cores = 0) Number
 	CommandLimit.Scale(600, 8) is 2400 and CommandLimit.Scale(100, 12) is 267
 	CommandLimit.Scale(0, 4) is 0 and CommandLimit.Scale(100, 1) is 3200 and CommandLimit.Scale(100) >= 100
 	(seconds * (measuredCores / (cores > 0 then cores else Process.Executed.First)).Maximum(1)).Ceiling
+Allow(seconds = checkSeconds, setting = Process.Variable("STRICT_DEADLINE")) Number
+	CommandLimit.Allow(100, "") is CommandLimit.Scale(100) and CommandLimit.Allow(100, "7200") is 7200
+	CommandLimit.Allow(100, "0") is daySeconds
+	setting is "" then Scale(seconds) else Tool(setting)
 Tool(setting = Process.Variable("STRICT_DEADLINE")) Number
 	CommandLimit.Tool("") is longSeconds and CommandLimit.Tool("7200") is 7200
 	CommandLimit.Tool("0") is daySeconds

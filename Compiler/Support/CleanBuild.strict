@@ -5,7 +5,7 @@ constant Sample = CleanBuild("a.exe", "a.mlir")
 constant keeping = CleanBuild("obj/output/KeptLibrary/strict.exe", "a.mlir")
 constant library = InstalledLibrary(keeping.target)
 constant folders = (place + "/First", place + "/Second")
-constant limit = CommandLimit.Scale(1800)
+constant limit = CommandLimit.Allow(1800)
 constant windowsClear = "set STRICT_SERVER=0&& set STRICT_STAGE=&& set STRICT_FULL_GATE=&& set STRICT_FRESH=&& "
 constant unixClear = "STRICT_SERVER=0 STRICT_STAGE= STRICT_FULL_GATE= STRICT_FRESH= "
 constant differing = "CleanBuildsDiffer: "

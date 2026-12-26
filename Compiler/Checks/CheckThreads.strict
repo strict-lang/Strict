@@ -44,7 +44,7 @@ constant Sharing = (
 	"\tfor count",
 	"\t\tvalue * 1.5",
 	"Ended Number",
-	"\toptions = ToolOptions(20, free = GpuMemory.HostAvailable - 1500000000)",
+	"\toptions = ToolOptions(20, free = GpuMemory.HostTotal)",
 	"\tProcess.RunToolBatch(Process.Current.executable, (\"0.01\", \"4\"), options).Last.exitCode"
 )
 constant waveThreads = 18
