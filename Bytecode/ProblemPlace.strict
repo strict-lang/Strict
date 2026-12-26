@@ -5,12 +5,16 @@ constant near = List(Text) + "../Near/Gadget.strict"
 constant Sample = ProblemPlace("ResultMustBeUsed: 1 + 2 in A.strict:line 2, use", "A.strict", near)
 constant Unstored = ProblemPlace("NameNotStored: gone in A.strict:line 0", "A.strict", near)
 constant Nearby = ProblemPlace("NameNotStored: gone in Gadget.strict:line 7", "A.strict", near)
+constant Placed = ProblemPlace("./Gadget.strict:line 4: EmptyLineIsNotAllowed: remove it in A", "A.strict", near)
 constant inText = " in "
 constant lineTag = ":line "
 Issue(lines Texts) Text
 	Sample.Issue(List(Text)) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
 	Unstored.Issue(("has a", "Run", "	gone")) is "A.strict:line 3: NameNotStored: gone"
 	Nearby.Issue(List(Text)) is near.First + ":line 7: NameNotStored: gone"
+	Placed.Issue(List(Text)) is Placed.problem
+	if problem.IndexOf(": ") > problem.IndexOf(lineTag)
+		return problem
 	told = problem.Substring(0, problem.IndexOf(inText))
 	after = problem.Substring(problem.IndexOf(lineTag) + lineTag.Length)
 	comma = after.IndexOf(",")
