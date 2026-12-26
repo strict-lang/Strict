@@ -146,7 +146,8 @@ ParseAssignmentOrExpression Node
 	if assignment is -1
 		return Syntax.Parse
 	assigned = Syntax.ParseRange(assignment + 1, tokens.Length)
-	if tokens.Index("=") < assignment
+	first = tokens.Index("=")
+	if first < assignment and StatementParser(tokens.Slice(2, first - 1)).AssignmentIndex >= 0
 		return Node(NodeKind.Computed, tokens(0), (Signature(assignment), assigned))
 	left = Syntax.ParseRange(0, assignment)
 	if left.Kind is NodeKind.Identifier and assignment + 1 < tokens.Length and tokens(assignment + 1) is Keyword.For
@@ -156,6 +157,7 @@ ParseAssignmentOrExpression Node
 	Node(NodeKind.Reassignment, "", (left, assigned))
 Signature(assignment Number) Node
 	StatementParser(Tokenizer("f(a, b = (1, 2)) = a").Tokens).Signature(12) to Text is "f(a, b = (1, 2))"
+	StatementParser(Tokenizer("a(T(t, b = 2).b) = 9").Tokens).ParseStatement.Kind is NodeKind.Reassignment
 	Node(NodeKind.Call, tokens(0), Syntax.Parts(2, assignment - 1))
 AssignmentIndex Number
 	StatementParser("a", "=", "1").AssignmentIndex is 1
