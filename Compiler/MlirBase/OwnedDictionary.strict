@@ -1,0 +1,358 @@
+has function EmitFunction
+constant seenName = "seen"
+constant keptName = "kept"
+constant itemName = "item"
+constant runName = "Run"
+constant outerName = "Strict/Outer"
+constant helperName = "Strict/Helper"
+constant textName = "Strict/Text"
+constant dictionaryPrefix = "Dictionary("
+constant textMap = "Strict/Dictionary(Text, Strict/Outer)"
+constant textToTextMap = "Strict/Dictionary(Text, Strict/Text)"
+constant outerType = Ownership.Outer
+constant shapeMember = outerType.members.First
+constant sizeMember = outerType.members.Last
+constant itemParam = List(MemberEntry) + MemberEntry(itemName, outerName, List(InstructionEntry), false)
+constant helperHost = TypeEntry(
+	helperName,
+	List(MemberEntry),
+	(
+		MethodEntry(
+			"Rebuild",
+			itemParam,
+			outerName,
+			(
+				InstructionEntry.LoadNumber(0, 1),
+				InstructionEntry.LoadNumber(1, 2),
+				Ownership.Making,
+				InstructionEntry.Return(2)
+			)
+		),
+		MethodEntry(
+			"Same",
+			itemParam,
+			outerName,
+			(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, itemName), InstructionEntry.Return(0))
+		),
+		MethodEntry(
+			"SameText",
+			List(MemberEntry) + MemberEntry(itemName, textName, List(InstructionEntry), false),
+			textName,
+			(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, itemName), InstructionEntry.Return(0))
+		)
+	)
+)
+constant startMap = (
+	InstructionEntry(InstructionType.LoadConstantToRegister, textMap, (0, 6, -1, 0)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, seenName)
+)
+constant loadSeen1 = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, seenName)
+constant loadKey2 = InstructionEntry.LoadText(2, "k")
+constant getOuter3 = InstructionEntry.Invoke(3, (textMap, "get", outerName, "key"), List(Number) + 2, 1)
+constant reloadSeen4 = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, seenName)
+constant setCall7 = InstructionEntry.Invoke(7, (textMap, "set", textMap, "key", "val"), (2, 6), 4)
+constant storeSeen7 = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, seenName)
+constant freshCall6 = InstructionEntry.Invoke(6, (helperName, "Rebuild", outerName, itemName), List(Number) + 3, -1)
+constant storeKept3 = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, keptName)
+constant loadKept5 = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, keptName)
+constant ConsumedFresh = EmitFunction(
+	(EmitFunction.Shape, outerType, helperHost),
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (loadSeen1, loadKey2, getOuter3, freshCall6, reloadSeen4, setCall7, storeSeen7)
+	)
+)
+constant ConsumedLocal = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (
+			loadSeen1,
+			loadKey2,
+			getOuter3,
+			storeKept3,
+			loadKept5,
+			InstructionEntry(InstructionType.FieldLoad, sizeMember.Name, (6, 5, -1)),
+			reloadSeen4,
+			setCall7,
+			storeSeen7
+		)
+	)
+)
+constant RefusedStoredLive = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(runName, List(MemberEntry), "None", ConsumedLocal.method.instructions + loadKept5)
+)
+constant RefusedIdentity = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (
+			loadSeen1,
+			loadKey2,
+			getOuter3,
+			InstructionEntry.Invoke(6, (helperName, "Same", outerName, itemName), List(Number) + 3, -1),
+			reloadSeen4,
+			setCall7,
+			storeSeen7
+		)
+	)
+)
+constant RefusedStored = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (loadSeen1, loadKey2, getOuter3, storeKept3, reloadSeen4)
+	)
+)
+constant RefusedLiveAfter = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (loadSeen1, loadKey2, getOuter3, freshCall6, reloadSeen4, setCall7, storeSeen7, InstructionEntry.Return(3))
+	)
+)
+constant RefusedReturned = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		outerName,
+		startMap + (loadSeen1, loadKey2, getOuter3, InstructionEntry.Return(3))
+	)
+)
+constant RefusedHeapField = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (
+			loadSeen1,
+			loadKey2,
+			getOuter3,
+			InstructionEntry(InstructionType.FieldLoad, shapeMember.Name, (6, 3, -1)),
+			reloadSeen4
+		)
+	)
+)
+constant AllowedScalarField = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		startMap + (
+			loadSeen1,
+			loadKey2,
+			getOuter3,
+			InstructionEntry(InstructionType.FieldLoad, sizeMember.Name, (6, 3, -1)),
+			reloadSeen4
+		)
+	)
+)
+constant RefusedTextIdentity = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		(
+			InstructionEntry(InstructionType.LoadConstantToRegister, textToTextMap, (0, 6, -1, 0)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, seenName),
+			loadSeen1,
+			loadKey2,
+			InstructionEntry.Invoke(3, (textToTextMap, "get", textName, "key"), List(Number) + 2, 1),
+			InstructionEntry.Invoke(6, (helperName, "SameText", textName, itemName), List(Number) + 3, -1),
+			reloadSeen4
+		)
+	)
+)
+constant scalarFields = ("Number", "Boolean")
+constant scalarOutcomes = ("Number", "Boolean", "None")
+constant comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
+IsConsumed(at Number, reloadAt Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsConsumed(2, 6)
+	OwnedDictionary(ConsumedLocal).IsConsumed(2, 8)
+	OwnedDictionary(AllowedScalarField).IsConsumed(2, 6)
+	OwnedDictionary(RefusedIdentity).IsConsumed(2, 6) is false
+	OwnedDictionary(RefusedTextIdentity).IsConsumed(2, 6) is false
+	OwnedDictionary(RefusedStored).IsConsumed(2, 5) is false
+	OwnedDictionary(RefusedStoredLive).IsConsumed(2, 8) is false
+	OwnedDictionary(RefusedLiveAfter).IsConsumed(2, 6) is false
+	OwnedDictionary(RefusedHeapField).IsConsumed(2, 6) is false
+	OwnedDictionary(Ownership.Growing).IsConsumed(2, 6) is false
+	steps = function.method.instructions
+	register = steps(at).payload(0)
+	if IsDeadAround(at, reloadAt, register) is false
+		return false
+	reuse = LoadReuse(steps)
+	mutable sawGet = false
+	for Range(at + 1, reloadAt)
+		step = steps(value)
+		if step.kind is not InstructionType.CheckError and register is in reuse.Reads(step)
+			if IsSafeMapRead(value, register, reloadAt) is false
+				return false
+			sawGet = sawGet or IsDictionaryGet(step, register)
+	sawGet
+IsSafeGet(getAt Number, register Number, name Text) Boolean
+	OwnedDictionary(ConsumedFresh).IsSafeGet(4, 1, seenName)
+	OwnedDictionary(ConsumedLocal).IsSafeGet(4, 1, seenName)
+	OwnedDictionary(RefusedIdentity).IsSafeGet(4, 1, seenName) is false
+	OwnedDictionary(RefusedReturned).IsSafeGet(4, 1, seenName) is false
+	step = function.method.instructions(getAt)
+	if IsDictionaryGet(step, register) is false or step.payload(0) is register
+		return false
+	IsBorrowConsumed(getAt, step.payload(0), NextLimit(getAt, name), true)
+NextLimit(afterAt Number, name Text) Number
+	OwnedDictionary(ConsumedFresh).NextLimit(4, seenName) is 6
+	OwnedDictionary(RefusedReturned).NextLimit(4, seenName) is 6
+	steps = function.method.instructions
+	for Range(afterAt + 1, steps.Length)
+		step = steps(value)
+		if step.kind is in KindFacts.NameSteps and step.texts(0) is name or Ownership(function).Grown(value) is name
+			return value
+	steps.Length
+IsSpread(ownerName Text, kind Text) Boolean
+	OwnedDictionary.IsSpread(textMap, "Strict/List(Text, Number)")
+	OwnedDictionary.IsSpread(textMap, textMap) is false
+	OwnedDictionary.IsSpread(outerName, textMap) is false
+	if TypeEntry.ShortName(ownerName).StartsWith(dictionaryPrefix) is false
+		return false
+	TypeEntry.ShortName(kind).StartsWith(dictionaryPrefix) is false
+IsSafeMapRead(stepAt Number, register Number, reloadAt Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsSafeMapRead(4, 1, 6)
+	OwnedDictionary(RefusedIdentity).IsSafeMapRead(4, 1, 6) is false
+	steps = function.method.instructions
+	step = steps(stepAt)
+	if Ownership(function).IsValueRead(step, register, LoadReuse(steps)) is false
+		return true
+	if IsDictionaryGet(step, register) is false or step.payload(0) is register
+		return false
+	IsBorrowConsumed(stepAt, step.payload(0), reloadAt, true)
+IsDictionaryGet(entry InstructionEntry, register Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsDictionaryGet(getOuter3, 1)
+	OwnedDictionary(ConsumedFresh).IsDictionaryGet(setCall7, 4) is false
+	if entry.kind is not InstructionType.Invoke or entry.texts(1) is not "get"
+		return false
+	decoder = PayloadDecoder(entry)
+	if decoder.Instance is not register or register is in decoder.Arguments
+		return false
+	TypeEntry.ShortName(entry.texts(0)).StartsWith(dictionaryPrefix)
+IsBorrowConsumed(getAt Number, valReg Number, reloadAt Number, allowStore Boolean) Boolean
+	OwnedDictionary(ConsumedFresh).IsBorrowConsumed(4, 3, 6, true)
+	OwnedDictionary(RefusedStored).IsBorrowConsumed(4, 3, 5, true) is false
+	OwnedDictionary(RefusedLiveAfter).IsBorrowConsumed(4, 3, 6, true) is false
+	if IsDeadAround(getAt, reloadAt, valReg) is false
+		return false
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	mutable consumed = false
+	for Range(getAt + 1, reloadAt)
+		step = steps(value)
+		if step.kind is not InstructionType.CheckError and valReg is in reuse.Reads(step)
+			if IsSafeBorrowUse(value, valReg, reloadAt, allowStore) is false
+				return false
+			consumed = true
+	consumed
+IsSafeBorrowUse(useAt Number, valReg Number, reloadAt Number, allowStore Boolean) Boolean
+	OwnedDictionary(ConsumedFresh).IsSafeBorrowUse(5, 3, 6, true)
+	OwnedDictionary(RefusedIdentity).IsSafeBorrowUse(5, 3, 6, true) is false
+	OwnedDictionary(RefusedHeapField).IsSafeBorrowUse(5, 3, 6, true) is false
+	OwnedDictionary(AllowedScalarField).IsSafeBorrowUse(5, 3, 6, true)
+	entry = function.method.instructions(useAt)
+	if entry.kind is in comparisons
+		return true
+	if entry.kind is InstructionType.FieldLoad
+		return entry.payload(1) is valReg and IsScalarAt(useAt + 1, entry.payload(0))
+	if allowStore and entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is valReg
+		return IsLocalConsumed(useAt, entry.texts(0), reloadAt)
+	if entry.kind is not InstructionType.Invoke
+		return false
+	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
+	returned is in scalarOutcomes or returned is not TypeName.Text and FreshSlots(function).IsCall(useAt, 0)
+IsScalarAt(at Number, register Number) Boolean
+	OwnedDictionary(AllowedScalarField).IsScalarAt(6, 6)
+	OwnedDictionary(RefusedHeapField).IsScalarAt(6, 6) is false
+	Layout(function).Represent(TypeEntry.ShortName(KindFacts(function).KindOf(at, register))) is in scalarFields
+IsLocalConsumed(storeAt Number, local Text, reloadAt Number) Boolean
+	OwnedDictionary(ConsumedLocal).IsLocalConsumed(5, keptName, 8)
+	OwnedDictionary(RefusedStored).IsLocalConsumed(5, keptName, 5) is false
+	OwnedDictionary(RefusedStoredLive).IsLocalConsumed(5, keptName, 8) is false
+	if IsLocalDeadAround(storeAt, reloadAt, local) is false
+		return false
+	mutable consumed = false
+	for Range(storeAt + 1, reloadAt)
+		step = function.method.instructions(value)
+		if step.kind is in KindFacts.NameSteps and step.texts(0) is local
+			if IsSafeLocalStep(value, step, reloadAt) is false
+				return false
+			consumed = true
+	consumed
+IsSafeLocalStep(stepAt Number, step InstructionEntry, reloadAt Number) Boolean
+	OwnedDictionary(ConsumedLocal).IsSafeLocalStep(6, loadKept5, 8)
+	if step.kind is InstructionType.IndexCall
+		return IsScalarAt(stepAt + 1, step.payload(0))
+	step.kind is InstructionType.LoadVariableToRegister and IsBorrowConsumed(stepAt, step.payload(0), reloadAt, false)
+IsLocalDeadAround(storeAt Number, reloadAt Number, local Text) Boolean
+	OwnedDictionary(ConsumedLocal).IsLocalDeadAround(5, 8, keptName)
+	OwnedDictionary(RefusedStoredLive).IsLocalDeadAround(5, 8, keptName) is false
+	if local is in function.Parameters or local is in Traits(function.types).StoredNames(function.type)
+		return false
+	if IsLocalUnread(reloadAt, function.method.instructions.Length, local) is false
+		return false
+	if WholeFunction(function).IsInsideLoop(storeAt) is false
+		return true
+	IsLocalUnread(function.method.LoopBeginOf(storeAt), storeAt, local)
+IsLocalUnread(startAt Number, endAt Number, local Text) Boolean
+	OwnedDictionary(ConsumedLocal).IsLocalUnread(8, ConsumedLocal.method.instructions.Length, keptName)
+	OwnedDictionary(RefusedStoredLive).IsLocalUnread(8, RefusedStoredLive.method.instructions.Length, keptName) is false
+	steps = function.method.instructions
+	for Range(startAt, endAt)
+		step = steps(value)
+		if step.kind is in KindFacts.NameSteps and step.texts(0) is local
+			return false
+	true
+IsDeadAround(bornAt Number, reloadAt Number, register Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsDeadAround(4, 6, 3)
+	OwnedDictionary(RefusedLiveAfter).IsDeadAround(4, 6, 3) is false
+	IsUnreadInRange(reloadAt, function.method.instructions.Length, register) and IsUnreadBeforeInLoop(bornAt, register)
+IsUnreadBeforeInLoop(bornAt Number, register Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsUnreadBeforeInLoop(4, 3)
+	if WholeFunction(function).IsInsideLoop(bornAt) is false
+		return true
+	IsUnreadInRange(function.method.LoopBeginOf(bornAt), bornAt, register)
+IsUnreadInRange(startAt Number, endAt Number, register Number) Boolean
+	OwnedDictionary(ConsumedFresh).IsUnreadInRange(6, ConsumedFresh.method.instructions.Length, 3)
+	OwnedDictionary(RefusedLiveAfter).IsUnreadInRange(6, RefusedLiveAfter.method.instructions.Length, 3) is false
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	mutable isKilled = false
+	for Range(startAt, endAt)
+		step = steps(value)
+		isJoin = step.kind is in (InstructionType.JumpEnd, InstructionType.LoopBegin, InstructionType.LoopEnd)
+		isKilled = isJoin then false else isKilled
+		if isKilled is false and register is in reuse.Reads(step)
+			return false
+		isKilled = isKilled or reuse.Write(step) is register
+	true

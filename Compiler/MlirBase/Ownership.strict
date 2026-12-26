@@ -145,13 +145,16 @@ IsReread(at Number, name Text) Boolean
 	Ownership(heapReread).IsReread(2, "seen")
 	Ownership(clobberedReread).IsReread(2, "seen") is false
 	Ownership(branchedReread).IsReread(2, "seen")
+	Ownership(OwnedDictionary.ConsumedFresh).IsReread(2, "seen") is false
+	Ownership(OwnedDictionary.RefusedIdentity).IsReread(2, "seen")
 	register = function.method.instructions(at).payload(0)
 	reuse = LoadReuse(function.method.instructions)
 	mutable isPassed = false
 	for Range(at + 1, function.method.instructions.Length)
 		entry = function.method.instructions(value)
 		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
-			return isPassed and entry.kind is InstructionType.LoadVariableToRegister
+			isReload = entry.kind is InstructionType.LoadVariableToRegister
+			return isPassed and isReload and OwnedDictionary(function).IsConsumed(at, value) is false
 		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and IsValueRead(entry, register, reuse)
 		if isPassed is false and reuse.Write(entry) is register and HasBranch(at, value) is false
 			return false
@@ -193,11 +196,14 @@ IsEscaped(at Number, register Number, name Text) Boolean
 	Ownership(Copying).IsEscaped(4, 0, "moved") is false
 	Ownership(OwnedSlot.Owner.function).IsEscaped(2, 0, "moved") is false
 	Ownership(RebuiltFunction).IsLeaked(2, 0) is false
+	Ownership(OwnedDictionary.ConsumedFresh).IsEscaped(4, 1, "seen") is false
+	Ownership(OwnedDictionary.RefusedReturned).IsEscaped(4, 1, "seen")
 	entry = function.method.instructions(at)
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 	isLooped = entry.kind is InstructionType.LoopBegin and entry.payload(0) is register
 	isAlias = isStored then entry.texts(0) is name or entry.texts(0).StartsWith("inline") else false
-	isStored and isAlias is false or isLooped or IsLeaked(at, register)
+	isLeaked = IsLeaked(at, register) and OwnedDictionary(function).IsSafeGet(at, register, name) is false
+	isStored and isAlias is false or isLooped or isLeaked
 IsLeaked(at Number, register Number) Boolean
 	Ownership(OwnedSlot.Owner.function).IsLeaked(4, 1) is false
 	entry = function.method.instructions(at)
@@ -228,6 +234,11 @@ Grower(at Number, helper Text) Text
 	Ownership(Shared).Grower(6, "strict_dictionary_add") is "strict_dictionary_add"
 	Ownership(numberReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add_owned"
 	Ownership(heapReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add"
+	Ownership(OwnedDictionary.ConsumedFresh).Grower(7, "strict_dictionary_set") is "strict_dictionary_set_owned"
+	Ownership(OwnedDictionary.ConsumedLocal).Grower(9, "strict_dictionary_set") is "strict_dictionary_set_owned"
+	Ownership(OwnedDictionary.RefusedIdentity).Grower(7, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedDictionary.RefusedStoredLive).Grower(9, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedDictionary.RefusedReturned).IsOwned("seen") is false
 	grown = Grown(at)
 	grown is not "" and IsOwned(grown) then helper + "_owned" else helper
 Load(at Number, register Number) Text

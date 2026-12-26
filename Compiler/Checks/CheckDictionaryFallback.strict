@@ -1,4 +1,8 @@
 constant expectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
+constant removedOrderText = "((alpha, 1), (verylongstationname17, 9))"
+constant firstKey = "alpha"
+constant middleKey = "middle_key_13"
+constant stationKey = "verylongstationname17"
 constant grownCount = 36
 constant copyCount = 64
 constant firstHeldKey = "held_0"
@@ -44,3 +48,28 @@ IsCopiedNumberSetReleased Boolean
 		last = copy(firstHeldKey)
 		copy = Dictionary(Text, Number)
 	last is copyCount - 1 and source(firstHeldKey) is 0 and source.Length is 4
+IsFlatOrderAndRemoveKept Boolean
+	CheckDictionaryFallback.IsFlatOrderAndRemoveKept
+	mutable dict = Dictionary((firstKey, 1), (middleKey, 2), (stationKey, 3))
+	dict.Remove(middleKey)
+	dict(stationKey) = dict(stationKey) + 6
+	snapshot = dict
+	readded = snapshot.Remove(firstKey).Add(firstKey, 7)
+	keptOrder = snapshot.Remove(middleKey) is snapshot and dict to Text is removedOrderText
+	keptOrder and readded.Length is 2 and readded is Dictionary((stationKey, 9), (firstKey, 7))
+IsConsumedVsReturnedKept Boolean
+	CheckDictionaryFallback.IsConsumedVsReturnedKept
+	mutable stats = Dictionary(Text, Numbers)
+	for 6
+		key = index % 2 is 0 then firstKey else stationKey
+		stats(key) = key is in stats then BumpedPair(stats(key), index) else (index, 1)
+	stats(firstKey) is (6, 3) and ReturnedEntry(stationKey) is (9, 3)
+BumpedPair(existing Numbers, delta Number) Numbers
+	CheckDictionaryFallback.BumpedPair((1, 2), 3) is (4, 3)
+	(existing(0) + delta, existing(1) + 1)
+ReturnedEntry(target Text) Numbers
+	CheckDictionaryFallback.ReturnedEntry(firstKey) is (1, 2)
+	mutable stats = Dictionary((firstKey, (1, 2)), (stationKey, (4, 2)))
+	old = stats(stationKey)
+	stats(stationKey) = (old(0) + 5, old(1) + 1)
+	stats(target)

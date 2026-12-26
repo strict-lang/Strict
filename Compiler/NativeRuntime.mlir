@@ -18384,24 +18384,78 @@
     %zero = arith.constant 0.0 : f64
     %start = arith.constant 0 : i64
     %one = arith.constant 1 : i64
+    %four = arith.constant 4 : i64
+    %eight = arith.constant 8 : i64
+    %shift8 = arith.constant 8 : i64
+    %shift16 = arith.constant 16 : i64
+    %shift32 = arith.constant 32 : i64
+    %shift33 = arith.constant 33 : i64
+    %primeA = arith.constant -7046029254386353131 : i64
+    %primeB = arith.constant -49064778989728563 : i64
+    %primeC = arith.constant -4265267296055464877 : i64
     %unset = arith.cmpf oeq, %key, %zero : f64
     cf.cond_br %unset, ^done(%start : i64), ^text
   ^text:
     %pointer = func.call @strict_text_data(%key) : (f64) -> !llvm.ptr
     %size = func.call @strict_text_size(%key) : (f64) -> i64
-    cf.br ^loop(%start, %start : i64, i64)
-  ^loop(%at: i64, %hash: i64):
-    %more = arith.cmpi ult, %at, %size : i64
-    cf.cond_br %more, ^next, ^done(%hash : i64)
-  ^next:
-    %slot = llvm.getelementptr %pointer[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %byte = llvm.load %slot : !llvm.ptr -> i8
-    %code = arith.extui %byte : i8 to i64
-    %thirtyOne = arith.constant 31 : i64
-    %scaled = arith.muli %hash, %thirtyOne : i64
-    %added = arith.addi %scaled, %code : i64
-    %following = arith.addi %at, %one : i64
-    cf.br ^loop(%following, %added : i64, i64)
+    %isEmpty = arith.cmpi eq, %size, %start : i64
+    cf.cond_br %isEmpty, ^done(%start : i64), ^nonempty
+  ^nonempty:
+    %hasEight = arith.cmpi uge, %size, %eight : i64
+    cf.cond_br %hasEight, ^wide(%start, %size : i64, i64), ^short
+  ^short:
+    %hasFour = arith.cmpi uge, %size, %four : i64
+    cf.cond_br %hasFour, ^fourToSeven, ^oneToThree
+  ^oneToThree:
+    %b0 = llvm.load %pointer : !llvm.ptr -> i8
+    %midIdx = arith.shrui %size, %one : i64
+    %midSlot = llvm.getelementptr %pointer[%midIdx] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %b1 = llvm.load %midSlot : !llvm.ptr -> i8
+    %lastIdx = arith.subi %size, %one : i64
+    %lastSlot = llvm.getelementptr %pointer[%lastIdx] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %b2 = llvm.load %lastSlot : !llvm.ptr -> i8
+    %w0 = arith.extui %b0 : i8 to i64
+    %w1 = arith.extui %b1 : i8 to i64
+    %w2 = arith.extui %b2 : i8 to i64
+    %w1s = arith.shli %w1, %shift8 : i64
+    %w2s = arith.shli %w2, %shift16 : i64
+    %w01 = arith.ori %w0, %w1s : i64
+    %w012 = arith.ori %w01, %w2s : i64
+    %lenSeed1 = arith.muli %size, %primeA : i64
+    %shortVal = arith.xori %w012, %lenSeed1 : i64
+    cf.br ^done(%shortVal : i64)
+  ^fourToSeven:
+    %lo32 = llvm.load %pointer {alignment = 1 : i64} : !llvm.ptr -> i32
+    %hi32Off = arith.subi %size, %four : i64
+    %hi32Slot = llvm.getelementptr %pointer[%hi32Off] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %hi32 = llvm.load %hi32Slot {alignment = 1 : i64} : !llvm.ptr -> i32
+    %lo64 = arith.extui %lo32 : i32 to i64
+    %hi64 = arith.extui %hi32 : i32 to i64
+    %hi64s = arith.shli %hi64, %shift32 : i64
+    %pair32 = arith.ori %lo64, %hi64s : i64
+    %lenSeed4 = arith.muli %size, %primeA : i64
+    %medVal = arith.xori %pair32, %lenSeed4 : i64
+    cf.br ^done(%medVal : i64)
+  ^wide(%at: i64, %acc: i64):
+    %nextAt = arith.addi %at, %eight : i64
+    %hasMore = arith.cmpi ult, %nextAt, %size : i64
+    cf.cond_br %hasMore, ^wideStep, ^wideTail(%acc : i64)
+  ^wideStep:
+    %chunkSlot = llvm.getelementptr %pointer[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %chunk = llvm.load %chunkSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    %xored = arith.xori %acc, %chunk : i64
+    %prod = arith.muli %xored, %primeB : i64
+    %prodHi = arith.shrui %prod, %shift33 : i64
+    %nextAcc = arith.xori %prod, %prodHi : i64
+    cf.br ^wide(%nextAt, %nextAcc : i64, i64)
+  ^wideTail(%tailAcc: i64):
+    %tailOff = arith.subi %size, %eight : i64
+    %tailSlot = llvm.getelementptr %pointer[%tailOff] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %tailWord = llvm.load %tailSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    %tailXor = arith.xori %tailAcc, %tailWord : i64
+    %tailProd = arith.muli %tailXor, %primeC : i64
+    %wideVal = arith.xori %tailProd, %size : i64
+    cf.br ^done(%wideVal : i64)
   ^done(%value: i64):
     %result = func.call @strict_hash_mixed(%value) : (i64) -> i64
     return %result : i64
@@ -18754,13 +18808,21 @@
   }
   func.func private @strict_dictionary_hashed(%key: f64, %hash: (f64) -> i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %number = func.constant @strict_hash_number : (f64) -> i64
+    %textFn = func.constant @strict_hash_text : (f64) -> i64
     %given = builtin.unrealized_conversion_cast %hash : (f64) -> i64 to !llvm.ptr
     %known = builtin.unrealized_conversion_cast %number : (f64) -> i64 to !llvm.ptr
+    %knownText = builtin.unrealized_conversion_cast %textFn : (f64) -> i64 to !llvm.ptr
     %numeric = llvm.icmp "eq" %given, %known : !llvm.ptr
-    cf.cond_br %numeric, ^direct, ^indirect
+    cf.cond_br %numeric, ^direct, ^checkText
   ^direct:
     %mixed = func.call @strict_hash_number(%key) : (f64) -> i64
     return %mixed : i64
+  ^checkText:
+    %isText = llvm.icmp "eq" %given, %knownText : !llvm.ptr
+    cf.cond_br %isText, ^directText, ^indirect
+  ^directText:
+    %textMixed = func.call @strict_hash_text(%key) : (f64) -> i64
+    return %textMixed : i64
   ^indirect:
     %called = func.call_indirect %hash(%key) : (f64) -> i64
     return %called : i64
@@ -18780,7 +18842,17 @@
     cf.cond_br %zeroSignDiff, ^missed, ^checkNumber
   ^checkNumber:
     %numeric = func.call @strict_dictionary_numeric(%equal) : ((f64, f64) -> f64) -> i1
-    cf.cond_br %numeric, ^missed, ^callEqual
+    cf.cond_br %numeric, ^missed, ^checkTextEqual
+  ^checkTextEqual:
+    %textEq = func.constant @strict_text_equal : (f64, f64) -> f64
+    %givenEq = builtin.unrealized_conversion_cast %equal : (f64, f64) -> f64 to !llvm.ptr
+    %knownTextEq = builtin.unrealized_conversion_cast %textEq : (f64, f64) -> f64 to !llvm.ptr
+    %isTextEq = llvm.icmp "eq" %givenEq, %knownTextEq : !llvm.ptr
+    cf.cond_br %isTextEq, ^directTextEqual, ^callEqual
+  ^directTextEqual:
+    %sameText = func.call @strict_text_equal(%candidate, %key) : (f64, f64) -> f64
+    %okText = arith.cmpf one, %sameText, %zero : f64
+    return %okText : i1
   ^callEqual:
     %same = func.call_indirect %equal(%candidate, %key) : (f64, f64) -> f64
     %ok = arith.cmpf one, %same, %zero : f64
@@ -19684,20 +19756,172 @@
     %written = func.call @strict_list_write(%pairs, %at, %pair) : (f64, f64, f64) -> f64
     return %written : f64
   }
-  func.func private @strict_dictionary_remove(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
-    %none = arith.constant -1 : i64
+  func.func private @strict_dictionary_alloc_flat(%length: f64) -> (f64, !llvm.ptr, !llvm.ptr) {
     %zero = arith.constant 0.0 : f64
-    %bits = func.constant @strict_equal_number : (f64, f64) -> f64
-    %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
-    %found = arith.cmpi ne, %position, %none : i64
-    cf.cond_br %found, ^remove, ^unchanged
+    %one = arith.constant 1.0 : f64
+    %two = arith.constant 2.0 : f64
+    %eight = arith.constant 8.0 : f64
+    %marker = arith.constant -128.0 : f64
+    %cap = func.call @strict_dictionary_flat_room(%length) : (f64) -> f64
+    %slotsf = arith.mulf %cap, %two : f64
+    %totalf = arith.addf %slotsf, %one : f64
+    %flatBytesf = arith.mulf %totalf, %eight : f64
+    %flatBytes = arith.fptosi %flatBytesf : f64 to i64
+    %headerBytes = arith.constant 56 : i64
+    %flatEnd = arith.addi %headerBytes, %flatBytes : i64
+    %hasTable = arith.cmpf ogt, %cap, %eight : f64
+    %room = arith.fptosi %cap : f64 to i64
+    %iOne = arith.constant 1 : i64
+    %iTwo = arith.constant 2 : i64
+    %iEight = arith.constant 8 : i64
+    %noBytes = arith.constant 0 : i64
+    %roomAndOne = arith.addi %room, %iOne : i64
+    %tableSlots = arith.muli %roomAndOne, %iTwo : i64
+    %tableWords = arith.addi %tableSlots, %iTwo : i64
+    %tableSize = arith.muli %tableWords, %iEight : i64
+    %tableBytes = arith.select %hasTable, %tableSize, %noBytes : i64
+    %totalBytes = arith.addi %flatEnd, %tableBytes : i64
+    %copyView = func.call @strict_alloc(%totalBytes) : (i64) -> !llvm.ptr
+    %copyHolder = llvm.getelementptr %copyView[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %copyFlat = llvm.getelementptr %copyView[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %cap, %copyFlat : f64, !llvm.ptr
+    %copyFlatBits = func.call @strict_bits(%copyFlat) : (!llvm.ptr) -> f64
+    %copyHolderBits = func.call @strict_bits(%copyHolder) : (!llvm.ptr) -> f64
+    llvm.store %length, %copyView : f64, !llvm.ptr
+    %copyViewHolder = llvm.getelementptr %copyView[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %copyHolderBits, %copyViewHolder : f64, !llvm.ptr
+    llvm.store %zero, %copyHolder : f64, !llvm.ptr
+    %copyUsed = llvm.getelementptr %copyHolder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %length, %copyUsed : f64, !llvm.ptr
+    %copyCap = llvm.getelementptr %copyHolder[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %marker, %copyCap : f64, !llvm.ptr
+    %copyFlatField = llvm.getelementptr %copyHolder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %copyFlatBits, %copyFlatField : f64, !llvm.ptr
+    %copyTableField = llvm.getelementptr %copyHolder[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    cf.cond_br %hasTable, ^withTable, ^withoutTable
+  ^withoutTable:
+    llvm.store %zero, %copyTableField : f64, !llvm.ptr
+    cf.br ^ready
+  ^withTable:
+    %copyTable = llvm.getelementptr %copyView[%flatEnd] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %storedSlots = arith.subi %noBytes, %tableSlots : i64
+    llvm.store %storedSlots, %copyTable : i64, !llvm.ptr
+    %copyTableBits = func.call @strict_bits(%copyTable) : (!llvm.ptr) -> f64
+    llvm.store %copyTableBits, %copyTableField : f64, !llvm.ptr
+    cf.br ^ready
+  ^ready:
+    %result = func.call @strict_bits(%copyView) : (!llvm.ptr) -> f64
+    return %result, %copyView, %copyFlat : f64, !llvm.ptr, !llvm.ptr
+  }
+  func.func private @strict_dictionary_from_list(%pairs: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %iZero = arith.constant 0 : i64
+    %iOne = arith.constant 1 : i64
+    %iTwo = arith.constant 2 : i64
+    %unset = arith.cmpf oeq, %pairs, %zero : f64
+    cf.cond_br %unset, ^unchanged, ^present
+  ^present:
+    %view = func.call @strict_ptr(%pairs) : (f64) -> !llvm.ptr
+    %length = llvm.load %view : !llvm.ptr -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %isEmpty = arith.cmpi sle, %count, %iZero : i64
+    cf.cond_br %isEmpty, ^unchanged, ^nonempty
+  ^nonempty:
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %isFlat = func.call @strict_dictionary_is_flat(%holder) : (!llvm.ptr) -> i1
+    cf.cond_br %isFlat, ^unchanged, ^checkSingle
+  ^checkSingle:
+    %isSingle = arith.cmpi eq, %count, %iOne : i64
+    cf.cond_br %isSingle, ^single, ^many
+  ^single:
+    %p0 = func.call @strict_list_at(%pairs, %iZero) : (f64, i64) -> f64
+    %k0 = func.call @strict_list_at(%p0, %iZero) : (f64, i64) -> f64
+    %v0 = func.call @strict_list_at(%p0, %iOne) : (f64, i64) -> f64
+    %firstDict = func.call @strict_dictionary_flat_first(%k0, %v0) : (f64, f64) -> f64
+    return %firstDict : f64
+  ^many:
+    %made:3 = func.call @strict_dictionary_alloc_flat(%length) : (f64) -> (f64, !llvm.ptr, !llvm.ptr)
+    cf.br ^fill(%iZero : i64)
+  ^fill(%at: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^put, ^filled
+  ^put:
+    %pair = func.call @strict_list_at(%pairs, %at) : (f64, i64) -> f64
+    %k = func.call @strict_list_at(%pair, %iZero) : (f64, i64) -> f64
+    %v = func.call @strict_list_at(%pair, %iOne) : (f64, i64) -> f64
+    %base = arith.muli %at, %iTwo : i64
+    %keyAt = arith.addi %base, %iOne : i64
+    %valAt = arith.addi %keyAt, %iOne : i64
+    %keySlot = llvm.getelementptr %made#2[%keyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %valSlot = llvm.getelementptr %made#2[%valAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_dictionary_flat_store(%keySlot, %k, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_dictionary_flat_store(%valSlot, %v, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    %next = arith.addi %at, %iOne : i64
+    cf.br ^fill(%next : i64)
+  ^filled:
+    return %made#0 : f64
+  ^unchanged:
+    return %pairs : f64
+  }
+  func.func private @strict_dictionary_remove(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
+    %iZero = arith.constant 0 : i64
+    %iOne = arith.constant 1 : i64
+    %iTwo = arith.constant 2 : i64
+    %zero = arith.constant 0.0 : f64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %found:8 = func.call @strict_dictionary_lookup(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> (i64, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, f64, i64)
+    %hit = arith.cmpi sge, %found#0, %iZero : i64
+    cf.cond_br %hit, ^remove, ^unchanged
   ^remove:
+    %isFlat = llvm.icmp "ne" %found#3, %null : !llvm.ptr
+    cf.cond_br %isFlat, ^removeFlat, ^removeList
+  ^removeList:
+    %bits = func.constant @strict_equal_number : (f64, f64) -> f64
     %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
-    %slot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %slot = llvm.getelementptr %items[%found#0] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %slot : !llvm.ptr -> f64
     %copy = func.call @strict_list_copy(%dictionary, %zero) : (f64, f64) -> f64
     %result = func.call @strict_list_remove(%copy, %pair, %bits) : (f64, f64, (f64, f64) -> f64) -> f64
     return %result : f64
+  ^removeFlat:
+    %isLast = arith.cmpi sle, %found#7, %iOne : i64
+    cf.cond_br %isLast, ^emptyFlat, ^shrinkFlat
+  ^emptyFlat:
+    %emptyDict = func.call @strict_list_empty() : () -> f64
+    return %emptyDict : f64
+  ^shrinkFlat:
+    %nextCount = arith.subi %found#7, %iOne : i64
+    %nextLength = arith.sitofp %nextCount : i64 to f64
+    %made:3 = func.call @strict_dictionary_alloc_flat(%nextLength) : (f64) -> (f64, !llvm.ptr, !llvm.ptr)
+    cf.br ^copyLoop(%iZero, %iZero : i64, i64)
+  ^copyLoop(%srcAt: i64, %dstAt: i64):
+    %more = arith.cmpi slt, %srcAt, %found#7 : i64
+    cf.cond_br %more, ^checkSkip, ^doneFlat
+  ^checkSkip:
+    %isRemoved = arith.cmpi eq, %srcAt, %found#0 : i64
+    %nextSrc = arith.addi %srcAt, %iOne : i64
+    cf.cond_br %isRemoved, ^copyLoop(%nextSrc, %dstAt : i64, i64), ^copyEntry(%nextSrc : i64)
+  ^copyEntry(%afterSrc: i64):
+    %srcBase = arith.muli %srcAt, %iTwo : i64
+    %srcKeyAt = arith.addi %srcBase, %iOne : i64
+    %srcValAt = arith.addi %srcKeyAt, %iOne : i64
+    %srcKeySlot = llvm.getelementptr %found#4[%srcKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %srcValSlot = llvm.getelementptr %found#4[%srcValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %entryKey = llvm.load %srcKeySlot : !llvm.ptr -> f64
+    %entryVal = llvm.load %srcValSlot : !llvm.ptr -> f64
+    %dstBase = arith.muli %dstAt, %iTwo : i64
+    %dstKeyAt = arith.addi %dstBase, %iOne : i64
+    %dstValAt = arith.addi %dstKeyAt, %iOne : i64
+    %dstKeySlot = llvm.getelementptr %made#2[%dstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dstValSlot = llvm.getelementptr %made#2[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_dictionary_flat_store(%dstKeySlot, %entryKey, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_dictionary_flat_store(%dstValSlot, %entryVal, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    %nextDst = arith.addi %dstAt, %iOne : i64
+    cf.br ^copyLoop(%afterSrc, %nextDst : i64, i64)
+  ^doneFlat:
+    return %made#0 : f64
   ^unchanged:
     return %dictionary : f64
   }
@@ -23742,8 +23966,38 @@
   ^different:
     return %zero : f64
   }
+  func.func private @strict_pair_at(%list: f64, %at: i64) -> (f64, f64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %iZero = arith.constant 0 : i64
+    %iOne = arith.constant 1 : i64
+    %iTwo = arith.constant 2 : i64
+    %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %isFlat = func.call @strict_dictionary_is_flat(%holder) : (!llvm.ptr) -> i1
+    cf.cond_br %isFlat, ^flat, ^listed
+  ^flat:
+    %flatSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %flatBits = llvm.load %flatSlot : !llvm.ptr -> f64
+    %flatPtr = func.call @strict_ptr(%flatBits) : (f64) -> !llvm.ptr
+    %base = arith.muli %at, %iTwo : i64
+    %keyAt = arith.addi %base, %iOne : i64
+    %valAt = arith.addi %keyAt, %iOne : i64
+    %keySlot = llvm.getelementptr %flatPtr[%keyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %valSlot = llvm.getelementptr %flatPtr[%valAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %flatKey = llvm.load %keySlot : !llvm.ptr -> f64
+    %flatVal = llvm.load %valSlot : !llvm.ptr -> f64
+    return %flatKey, %flatVal : f64, f64
+  ^listed:
+    %pair = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
+    %listKey = func.call @strict_list_at(%pair, %iZero) : (f64, i64) -> f64
+    %listVal = func.call @strict_list_at(%pair, %iOne) : (f64, i64) -> f64
+    return %listKey, %listVal : f64, f64
+  }
   func.func private @strict_pairs_equal(%left: f64, %right: f64, %keyEqual: (f64, f64) -> f64, %valueEqual: (f64, f64) -> f64) -> f64 {
     %one = arith.constant 1.0 : f64
+    %iZero = arith.constant 0 : i64
+    %iOne = arith.constant 1 : i64
     %leftBits = arith.bitcast %left : f64 to i64
     %rightBits = arith.bitcast %right : f64 to i64
     %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
@@ -23753,17 +24007,22 @@
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
     %sameLength = arith.cmpf oeq, %leftLength, %rightLength : f64
-    cf.cond_br %sameLength, ^check(%zero : f64), ^different
-  ^check(%index: f64):
-    %more = arith.cmpf olt, %index, %leftLength : f64
+    %count = arith.fptosi %leftLength : f64 to i64
+    cf.cond_br %sameLength, ^check(%iZero : i64), ^different
+  ^check(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
     cf.cond_br %more, ^compare, ^equal
   ^compare:
-    %leftPair = func.call @strict_list_get(%left, %index) : (f64, f64) -> f64
-    %rightPair = func.call @strict_list_get(%right, %index) : (f64, f64) -> f64
-    %equalPairs = func.call @strict_pair_equal(%leftPair, %rightPair, %keyEqual, %valueEqual) : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64
-    %same = arith.cmpf one, %equalPairs, %zero : f64
-    %next = arith.addf %index, %one : f64
-    cf.cond_br %same, ^check(%next : f64), ^different
+    %leftKV:2 = func.call @strict_pair_at(%left, %index) : (f64, i64) -> (f64, f64)
+    %rightKV:2 = func.call @strict_pair_at(%right, %index) : (f64, i64) -> (f64, f64)
+    %equalKeys = func.call_indirect %keyEqual(%leftKV#0, %rightKV#0) : (f64, f64) -> f64
+    %sameKey = arith.cmpf one, %equalKeys, %zero : f64
+    cf.cond_br %sameKey, ^compareVal, ^different
+  ^compareVal:
+    %equalVals = func.call_indirect %valueEqual(%leftKV#1, %rightKV#1) : (f64, f64) -> f64
+    %sameVal = arith.cmpf one, %equalVals, %zero : f64
+    %next = arith.addi %index, %iOne : i64
+    cf.cond_br %sameVal, ^check(%next : i64), ^different
   ^equal:
     return %one : f64
   ^different:
@@ -23883,19 +24142,28 @@
     return %report : f64
   ^convert:
     %zero = arith.constant 0.0 : f64
-    %one = arith.constant 1.0 : f64
+    %two = arith.constant 2.0 : f64
+    %iZero = arith.constant 0 : i64
+    %iOne = arith.constant 1 : i64
     %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
     %empty = func.call @strict_list_new(%length, %zero) : (f64, f64) -> f64
-    cf.br ^loop(%zero, %empty : f64, f64)
-  ^loop(%index: f64, %built: f64):
-    %more = arith.cmpf olt, %index, %length : f64
+    cf.br ^loop(%iZero, %empty : i64, f64)
+  ^loop(%index: i64, %built: f64):
+    %more = arith.cmpi slt, %index, %count : i64
     cf.cond_br %more, ^body, ^done
   ^body:
-    %pair = func.call @strict_list_get(%list, %index) : (f64, f64) -> f64
-    %text = func.call @strict_pair_text(%pair, %keyText, %valueText) : (f64, (f64) -> f64, (f64) -> f64) -> f64
+    %kv:2 = func.call @strict_pair_at(%list, %index) : (f64, i64) -> (f64, f64)
+    %keyConverted = func.call_indirect %keyText(%kv#0) : (f64) -> f64
+    %valueConverted = func.call_indirect %valueText(%kv#1) : (f64) -> f64
+    %pairEmpty = func.call @strict_list_new(%two, %zero) : (f64, f64) -> f64
+    %first = func.call @strict_list_add(%pairEmpty, %keyConverted) : (f64, f64) -> f64
+    %pairTexts = func.call @strict_list_add(%first, %valueConverted) : (f64, f64) -> f64
+    %isPairText = arith.constant true
+    %text = func.call @strict_list_text(%pairTexts, %isPairText) : (f64, i1) -> f64
     %added = func.call @strict_list_add(%built, %text) : (f64, f64) -> f64
-    %next = arith.addf %index, %one : f64
-    cf.br ^loop(%next, %added : f64, f64)
+    %next = arith.addi %index, %iOne : i64
+    cf.br ^loop(%next, %added : i64, f64)
   ^done:
     %isText = arith.constant true
     %result = func.call @strict_list_text(%built, %isText) : (f64, i1) -> f64

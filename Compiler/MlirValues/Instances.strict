@@ -54,6 +54,7 @@ constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 constant selfText = "%self"
 constant f64F64 = ") : (f64) -> f64"
 constant instance = "%instance"
+constant dictHelper = "@strict_dictionary_from_list("
 constant tiled = TypeCodegen("Strict/Tiled", ("has number", "has uv = (0, 0, 1, 1)"), ValueCodegen.NoTypes, List(Text)).Entry
 constant tiling = InstructionEntry.Invoke(1, ("Strict/Tiled", "from", "Strict/Tiled", "number"), 0, -1)
 constant tiler = Instances(EmitFunction(List(TypeEntry) + tiled, tiled, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), tiling))), 1)
@@ -104,14 +105,17 @@ Spread(argument Number, owner TypeEntry, target Number) Texts
 	constant plain = TypeEntry(Spelled, Name = "Strict/Text")
 	Text.Combine(Instances(Reversed, 2).Spread(1, plain, 2)).IndexOf("@strict_characters_text(%t2o)") > 0
 	Instances(Spellings, 2).Spread(1, plain, 2).Length is 2
-	copied = function.Copy("%r" + argument, "%r" + target, Temp("o"))
+	constant dictOwner = TypeEntry(Spelled, Name = "Strict/Dictionary(Text, Number)")
+	Text.Combine(Instances(Shapes, 1).Spread(0, dictOwner, 1)).IndexOf("@strict_dictionary_from_list(%t1o)") > 0
+	Instances(Ownership.Growing, 3).Spread(1, dictOwner, 2).Length is 2
 	stored = Traits(function.types).Order(owner)
 	kind = KindFacts(function).KindOf(position, argument)
 	isSpelled = Helpers.IsTexted(kind, owner.Name)
 	isListed = stored.Length is 1 and owner.Name is not "Strict/Text" and Helpers.IsTexted(stored.First.typeName, kind)
-	if isSpelled is false and isListed is false
-		return copied
-	helper = isSpelled then "@strict_characters_text(" else "@strict_text_list("
+	isDict = OwnedDictionary.IsSpread(owner.Name, kind)
+	if isSpelled is false and isListed is false and isDict is false
+		return function.Copy("%r" + argument, "%r" + target, Temp("o"))
+	helper = isDict then dictHelper else (isSpelled then "@strict_characters_text(" else "@strict_text_list(")
 	converted = IrText.Indent + Temp("x") + " = func.call " + helper + Temp("o") + f64F64
 	(function.Load(Temp("o"), "%r" + argument), converted, function.Store(Temp("x"), "%r" + target))
 MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
