@@ -1121,12 +1121,20 @@
   llvm.mlir.global internal constant @strict_test_rest_format("\3C\00\00\00\00\00\00\00\3C\00\00\00\00\00\00\00Tests not judged: %lld in this file, files not tested: %lld\0A\00") : !llvm.array<77 x i8>
   // where the log output of this thread went when the tests of the file started
   llvm.mlir.global internal thread_local @strict_test_output(0 : i64) : i64
+  // and how many captures were running then, strict <program> captures all its tests
+  llvm.mlir.global internal thread_local @strict_test_captures(0 : i64) : i64
   // 1 while it goes elsewhere: a test captures it or sends it to a socket
   func.func private @strict_testbudget_isredirected(%self: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     %started = llvm.load %slot : !llvm.ptr -> i64
     %output = func.call @strict_output_handle() : () -> i64
-    %isElsewhere = arith.cmpi ne, %output, %started : i64
+    %isMoved = arith.cmpi ne, %output, %started : i64
+    %capturesSlot = llvm.mlir.addressof @strict_test_captures : !llvm.ptr
+    %captures = llvm.load %capturesSlot : !llvm.ptr -> i64
+    %depthSlot = llvm.mlir.addressof @strict_captured_depth : !llvm.ptr
+    %depth = llvm.load %depthSlot : !llvm.ptr -> i64
+    %isDeeper = arith.cmpi sgt, %depth, %captures : i64
+    %isElsewhere = arith.ori %isMoved, %isDeeper : i1
     %one = arith.constant 1.0 : f64
     %none = arith.constant 0.0 : f64
     %redirected = arith.select %isElsewhere, %one, %none : f64
@@ -1209,6 +1217,10 @@
     %output = func.call @strict_output_handle() : () -> i64
     %outputSlot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     llvm.store %output, %outputSlot : i64, !llvm.ptr
+    %depthSlot = llvm.mlir.addressof @strict_captured_depth : !llvm.ptr
+    %depth = llvm.load %depthSlot : !llvm.ptr -> i64
+    %capturesSlot = llvm.mlir.addressof @strict_test_captures : !llvm.ptr
+    llvm.store %depth, %capturesSlot : i64, !llvm.ptr
     return %none : f64
   ^files:
     llvm.store %filesCount, %filesSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr

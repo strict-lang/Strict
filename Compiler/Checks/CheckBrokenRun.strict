@@ -7,7 +7,15 @@ constant Judging = ("has logger", "Run", "\tlogger.Log(\"RAN\")", "\tlogger.Log(
 constant UndeclaredFile = "/Undeclared.strict"
 constant Undeclared = ("has logger", "Run", "\tlogger.Log(missingName)")
 constant UndeclaredExpected = "Undeclared.strict:line 3: NameNotFound: missingName"
-constant Holder = ("has count Number", "has flag Boolean")
+constant Holder = (
+	"has count Number",
+	"has flag Boolean",
+	"Say(text Text) Text",
+	"\tHolder.Say(\"hi\") is \"hi\"",
+	"\tbegun = logger.Capture(true)",
+	"\tlogger.Log(text)",
+	"\tbegun + logger.Capture(false).Trim"
+)
 constant CapturedName = "Captured"
 constant Captured = ("has logger", "Run", "\titem = Holder", "\tlogger.Log((item.count to Text) + \",\" + (item.flag to Text) + \"\\n\\nlast\")")
 constant CapturedExpected = "0,false\n\nlast"
@@ -111,7 +119,7 @@ constant RestartedExpected = "TestStartsItself: "
 Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
-	refused = Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
+	refused = CheckStarted(folder) + Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
 	same = CheckSame(folder, CapturedName, CapturedExpected)
 	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
 	passed = CheckSame(folder, PassingName, PassingExpected)
@@ -151,6 +159,9 @@ Problem(path Text, exitCode Number, printed Text) Text
 	CheckBrokenRun.Problem("a", 1, "RAN and a:line 3: Error").StartsWith("BrokenProgramRan")
 	isRefused = exitCode is 1 and "RAN" is not in printed and ":line 3: " is in printed
 	isRefused then "" else "BrokenProgramRan: strict run " + path + " exited with " + exitCode + " and printed " + printed
+CheckStarted(folder Text) Text slow
+	ran = Process.RunTool(CheckTests.Tool, "\"" + folder + "/" + CapturedName + sourceEnding + "\"", seconds)
+	HasEnded(CapturedName, ran.exitCode, ran.Output, CapturedExpected) then "" else "StartFailed: " + ran.Output
 CheckUndeclared(folder Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, "check \"" + folder + UndeclaredFile + "\"", seconds)
 	ran.exitCode is not 0 and UndeclaredExpected is in ran.Output then "" else "UndeclaredAccepted: " + ran.Output
