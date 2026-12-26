@@ -78,6 +78,7 @@ Torins Defense on the VM, average ms a frame at 1280 x 720 (FrameBench of DeltaE
 |---|---|---|---|---|
 | 943291b0a | 756.4 | 247.1 | 383.9 | 329.4 |
 | A call of a native library no longer reads and hashes its C sources each time, once for each run is enough | 471.9 | 101.1 | 220.2 | 183.2 |
+| Native sorting and merge passes on the VM (`Sorted`, `Order`, `SortedBy`, `MergedRuns`, `IsLeftNext`) | 369.8 | 67.1 | 157.0 | 94.3 |
 
 ### 2026-12-22
 

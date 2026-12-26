@@ -48,6 +48,7 @@ Target(call Invocation) Numbers
 	Textual.Call(Invocation.Parsing) is (Resolver.Native, 0, 0)
 	Characters.Call(Invocation.Coding) is (0, 0, 1)
 	Doubling.Target(HostedMath.Flooring) is (Resolver.Computing, 0, 0)
+	Doubling.Target(HostedMath.SortingNumbers) is (Resolver.Computing, 0, 0)
 	if Hosted(call).IsHosted and IsSourceRun(call) is false
 		return (Resolver.Hosting, 0, 0)
 	isText = call.TypeName is "Strict/Text" and call.MethodName is in Natives.TextMethods
@@ -58,7 +59,10 @@ Refuse(call Invocation, deadline Number) Text
 	Doubling.Refuse(Resolver.Twice, -1) is "" and Doubling.Refuse(HostedProcess.Lowering, 0) is ""
 	Doubling.Refuse(HostedProcess.Lowering, -1) is "NotAllowed: Process.Lower"
 	Doubling.Refuse(HostedProcess.Lowering, 1) is "ChangeInMutationRun" and Doubling.Refuse(Hosted.Reading, 1) is ""
+	Doubling.Refuse(HostedMath.SortingNumbers, 0.000001) is "Timeout"
 	if deadline >= 0
+		if deadline > 0 and HostedMath(call).IsOrderedList and Process.Elapsed > deadline
+			return "Timeout"
 		return deadline > 0 and Hosted(call).IsChanging then "ChangeInMutationRun" else ""
 	found = Find(call)
 	if found is not ""
@@ -66,8 +70,10 @@ Refuse(call Invocation, deadline Number) Text
 	found
 Find(call Invocation) Text
 	Doubling.Find(Resolver.Twice) is "" and Doubling.Find(Hosted.SystemCall) is "NotAllowed: Process.OperatingSystem"
+	Doubling.Find(HostedMath.SortingNumbers) is ""
 	entry = call.IsResolved then call.entry else Resolver(types).Target(call.entry)
-	entry.payload(call.Resolution) >= 0 then "" else Allowed(call.TypeName).Refuse(call.MethodName)
+	isAllowed = entry.payload(call.Resolution) >= 0 or HostedMath(call).IsOrderedList
+	isAllowed then "" else Allowed(call.TypeName).Refuse(call.MethodName)
 Direct(call Invocation, at Number) InstructionEntry
 	Doubling.Direct(Invocation(Accessor.DirectCall, List(VmValue), VmValue.None), 7) is Accessor.DirectCall
 	Accessor.DirectCall.payload is (0, -1, -2, 0, -3, 0, 0, 0, 0, 0, 0, 6, Resolver.Direct)

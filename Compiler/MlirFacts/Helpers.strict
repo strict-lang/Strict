@@ -114,14 +114,17 @@ CollectionHelper(kind Text, name Text, count Number) Text
 Sorting(kind Text, name Text, count Number) Text
 	Listing.CollectionHelper("List(Number)", "Sorted", 0) is "strict_list_sorted"
 	Listing.CollectionHelper("List(Text)", "Sorted", 0) is "strict_list_sorted_texts"
+	Listing.CollectionHelper("List(Number)", "Order", 0) is "strict_list_order"
+	Listing.CollectionHelper("List(Text)", "Order", 0) is "strict_list_order_texts"
 	Listing.CollectionHelper("List(Byte)", "Slice", 2) is "strict_list_slice"
 	Listing.Sorting("List(Text)", "Sorted", 1) is ""
 	Listing.Sorting("List(Number)", "Reverse", 0) is ""
 	if name is "Slice" and count is 2
 		return "strict_list_slice"
-	if name is not "Sorted" or count is not 0
+	if name is not in ("Sorted", "Order") or count is not 0
 		return ""
-	kind is "List(Number)" then "strict_list_sorted" else (kind is "List(Text)" then "strict_list_sorted_texts" else "")
+	stem = strictList + name.Lower
+	kind is "List(Number)" then stem else (kind is "List(Text)" then stem + "_texts" else "")
 DictionaryHelper(name Text) Text
 	Helpers(Texts, 1).Helper("Strict/Text", "Upper", 0) is "strict_text_upper"
 	Helpers(Texts, 1).Helper("Strict/List(Text)", "in", 1) is "strict_list_has"

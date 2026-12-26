@@ -15,6 +15,16 @@ constant Largest = Invocation(InstructionEntry.Invoke(1, (StrictNumbers, maximum
 constant Smallest = Invocation(Largest, entry = InstructionEntry(Largest.entry, texts = (StrictNumbers, "Minimum", "Strict/Number")))
 constant clampingOnce = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", clamp, "Strict/Number", "maximum"), 0, 0), Larger.Arguments, VmValue.OfNumber(3))
 constant StrictNumbers = "Strict/List(Number)"
+constant StrictTexts = "Strict/List(Text)"
+constant sortedName = "Sorted"
+constant sortedByName = "SortedBy"
+constant orderName = "Order"
+constant mergedName = "MergedRuns"
+constant isLeftName = "IsLeftNext"
+constant SortingNumbers = Invocation(Largest, entry = InstructionEntry(Largest.entry, texts = (StrictNumbers, sortedName, StrictNumbers)))
+constant SortingTexts = Invocation(InstructionEntry.Invoke(1, (StrictTexts, sortedName, StrictTexts), List(Number), 0), List(VmValue), VmValue.OfList(ListOrder.SampleTexts.items))
+constant SortingByNumbers = Invocation(InstructionEntry.Invoke(1, (StrictTexts, sortedByName, StrictTexts, "numbers"), 0, 0), List(VmValue) + Largest.Instance, SortingTexts.Instance)
+constant SortingShapes = Invocation(InstructionEntry.Invoke(1, ("Strict/List(Shape)", sortedName, "Strict/List(Shape)"), List(Number), 0), List(VmValue), VmValue.EmptyList)
 constant maximum = "Maximum"
 constant Extremes = (maximum, "Minimum")
 constant time = "Time"
@@ -32,11 +42,29 @@ Measured VmValue
 IsNumeric Boolean
 	HostedMath(Flooring).IsNumeric and HostedMath(Largest).IsNumeric
 	HostedMath(Clamping).IsNumeric and HostedMath(clampingOnce).IsNumeric is false
-	HostedMath(Sine).IsNumeric is false
+	HostedMath(Sine).IsNumeric is false and HostedMath(SortingNumbers).IsNumeric
+	if IsOrderedList
+		return true
 	if call.TypeName is StrictNumbers
 		return call.MethodName is in Extremes
 	isPartial = call.MethodName is clamp and call.Count is 1
 	call.TypeName is "Strict/Number" and call.MethodName is in NumberMethods and isPartial is false
+IsOrderedList Boolean
+	HostedMath(SortingNumbers).IsOrderedList and HostedMath(SortingTexts).IsOrderedList
+	HostedMath(SortingByNumbers).IsOrderedList and HostedMath(SortingShapes).IsOrderedList is false
+	if call.MethodName is sortedByName
+		return call.TypeName.StartsWith("Strict/List(") and call.Count is 1 and call.ParameterName(0) is "numbers"
+	if call.TypeName is not in (StrictNumbers, StrictTexts)
+		return false
+	expected = OrderedArguments(call.MethodName)
+	expected >= 0 and call.Count is expected
+OrderedArguments(name Text) Number
+	HostedMath.OrderedArguments(sortedName) is 0 and HostedMath.OrderedArguments(orderName) is 0
+	HostedMath.OrderedArguments(mergedName) is 2 and HostedMath.OrderedArguments(isLeftName) is 5
+	HostedMath.OrderedArguments("Reverse") is Number.NotFound
+	if name is in (sortedName, orderName)
+		return 0
+	name is mergedName then 2 else (name is isLeftName then 5 else Number.NotFound)
 Computed VmValue
 	HostedMath(Flooring).Computed.number is -3
 	HostedMath(Larger).Computed.number is 7
@@ -46,6 +74,9 @@ Computed VmValue
 	HostedMath(Rounding).Computed.number is -2
 	HostedMath(Clamping).Computed.number is 3
 	HostedMath(Largest).Computed.number is 3 and HostedMath(Smallest).Computed.number is 1
+	HostedMath(SortingNumbers).Computed.items.First.number is 1
+	if IsOrderedList
+		return OrderedList
 	number = call.Instance.Amount
 	name = call.MethodName
 	if call.Arguments.Length is 0
@@ -56,6 +87,26 @@ Computed VmValue
 	if name is round
 		return VmValue.OfNumber(number.Round(other))
 	VmValue.OfNumber(name is maximum then number.Maximum(other) else number.Minimum(other))
+OrderedList VmValue
+	HostedMath(SortingNumbers).OrderedList.items.First.number is 1
+	HostedMath(SortingTexts).OrderedList.items.First.text is "a"
+	HostedMath(SortingByNumbers).OrderedList.items.First.text is "b"
+	isText = call.TypeName is StrictTexts
+	items = call.Instance.items
+	orderer = ListOrder(items, isText)
+	merged = MergedOrder(items, isText, call.Depth)
+	name = call.MethodName
+	result = name is sortedName then orderer.Sorted else (
+		name is orderName then orderer.Order else (
+			name is sortedByName then orderer.SortedBy(call.Arguments.First.items, call.TypeName) else (
+				name is mergedName then merged.MergedRuns(
+					call.Arguments(0).items, call.Arguments(1).Amount, call.TypeName
+				) else merged.IsLeftNext(call.Arguments, call.TypeName)
+			)
+		)
+	)
+	expired = TestBudget.Expired
+	expired is "" then result else VmValue.OfError(expired)
 Extreme VmValue
 	HostedMath(Largest).Extreme.number is 3 and HostedMath(Smallest).Extreme.number is 1
 	HostedMath(Invocation(Largest, Instance = VmValue.EmptyList)).Extreme.kind is in VmValue.ErrorKinds

@@ -1,0 +1,67 @@
+has items List(VmValue)
+has isText = false
+constant SampleNumbers = ListOrder((VmValue.OfNumber(3), VmValue.OfNumber(1), VmValue.OfNumber(2)))
+constant SampleTexts = ListOrder((VmValue.OfText("b"), VmValue.OfText("c"), VmValue.OfText("a")), true)
+constant EqualNumbers = ListOrder((VmValue.OfNumber(1), VmValue.OfNumber(0), VmValue.OfNumber(1)))
+constant FourKeys = (VmValue.OfNumber(0), VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(3))
+constant StrictNumbers = "Strict/List(Number)"
+constant StrictTexts = "Strict/List(Text)"
+constant StrictError = "Strict/Error"
+constant strictStacktrace = "Strict/Stacktrace"
+constant ListStrict = "List.strict"
+constant OutOfRange = "IndexOutOfRange"
+constant sortedByLine = 202
+constant pickedLine = 210
+Sorted VmValue
+	SampleNumbers.Sorted is VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(3)))
+	SampleTexts.Sorted is VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b"), VmValue.OfText("c")))
+	ListOrder(List(VmValue)).Sorted is VmValue.EmptyList
+	items.Length <= 1 then VmValue.OfList(items) else Pick(Indices)
+Order VmValue
+	SampleNumbers.Order is VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(0)))
+	EqualNumbers.Order is VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(0), VmValue.OfNumber(2)))
+	SampleTexts.Order is VmValue.OfList((VmValue.OfNumber(2), VmValue.OfNumber(0), VmValue.OfNumber(1)))
+	PackNumbers(Indices)
+SortedBy(keys List(VmValue), typeName Text) VmValue
+	SampleTexts.SortedBy((VmValue.OfNumber(2), VmValue.OfNumber(3), VmValue.OfNumber(1)), StrictTexts).items(0).text is "a"
+	SampleTexts.SortedBy((VmValue.OfNumber(2), VmValue.OfNumber(1)), StrictTexts).Length is 2
+	SampleTexts.SortedBy(FourKeys, StrictTexts).kind is StrictError
+	if keys.Length > items.Length
+		shownOrder = TraceEntry.Shifting.Show(ListOrder(keys).Order)
+		pickedTrace = FrameTrace(typeName, "Picked(order " + shownOrder + ")", pickedLine)
+		sortedTrace = FrameTrace(
+			typeName, "SortedBy(numbers " + TraceEntry.Shifting.Show(VmValue.OfList(keys)) + ")", sortedByLine
+		)
+		return TracedError(OutOfRange, (pickedTrace, sortedTrace))
+	keys.Length is 0 then VmValue.EmptyList else Pick(ListOrder(keys).Indices)
+Indices Numbers
+	SampleNumbers.Indices is (1, 2, 0) and SampleTexts.Indices is (2, 0, 1)
+	ListOrder(List(VmValue)).Indices.Length is 0
+	isText then Texts.Order else Numbers.Order
+Numbers Numbers
+	SampleNumbers.Numbers is (3, 1, 2)
+	for items
+		value.Amount
+Texts Texts
+	SampleTexts.Texts is ("b", "c", "a")
+	for items
+		value.text
+Pick(order Numbers) VmValue
+	SampleTexts.Pick((2, 0)) is VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))
+	mutable result = List(Mutable(VmValue))
+	for order
+		result.Add(items(value))
+	VmValue.OfList(result)
+PackNumbers(numbers Numbers) VmValue
+	ListOrder.PackNumbers((1, 0)).items.First.number is 1
+	mutable result = List(Mutable(VmValue))
+	for numbers
+		result.Add(VmValue.OfNumber(value))
+	VmValue.OfList(result)
+FrameTrace(typeName Text, methodCall Text, line Number) VmValue
+	ListOrder.FrameTrace(StrictTexts, "Order", 1).items.First.text is "List(Text).Order"
+	shown = TypeEntry.ShortName(typeName) + "." + methodCall
+	VmValue(strictStacktrace, 0, "", (VmValue.OfText(shown), VmValue.OfText(ListStrict), VmValue.OfNumber(line)))
+TracedError(name Text, traces List(VmValue)) VmValue
+	ListOrder.TracedError(OutOfRange, List(VmValue)).kind is StrictError
+	VmValue(StrictError, 0, "", (VmValue.OfText(name), VmValue.OfList(traces)))

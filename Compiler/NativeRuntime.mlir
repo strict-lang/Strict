@@ -17652,6 +17652,244 @@
   ^done:
     return %sorted : f64
   }
+  func.func private @strict_merge_order_numbers(%keys: !llvm.ptr, %src: !llvm.ptr, %dst: !llvm.ptr, %count: i64, %width: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %span = arith.muli %width, %two : i64
+    cf.br ^pair(%zero : i64)
+  ^pair(%start: i64):
+    %hasPair = arith.cmpi slt, %start, %count : i64
+    cf.cond_br %hasPair, ^setup, ^done
+  ^setup:
+    %rawMid = arith.addi %start, %width : i64
+    %mid = arith.minsi %rawMid, %count : i64
+    %rawEnd = arith.addi %start, %span : i64
+    %end = arith.minsi %rawEnd, %count : i64
+    cf.br ^merge(%start, %mid, %start : i64, i64, i64)
+  ^merge(%left: i64, %right: i64, %outAt: i64):
+    %moreOut = arith.cmpi slt, %outAt, %end : i64
+    cf.cond_br %moreOut, ^step, ^nextPair
+  ^step:
+    %rightDone = arith.cmpi sge, %right, %end : i64
+    cf.cond_br %rightDone, ^takeLeft, ^checkLeft
+  ^checkLeft:
+    %leftDone = arith.cmpi sge, %left, %mid : i64
+    cf.cond_br %leftDone, ^takeRight, ^compare
+  ^compare:
+    %lIdxSlot = llvm.getelementptr %src[%left] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %rIdxSlot = llvm.getelementptr %src[%right] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %lIdx = llvm.load %lIdxSlot : !llvm.ptr -> i64
+    %rIdx = llvm.load %rIdxSlot : !llvm.ptr -> i64
+    %lKeySlot = llvm.getelementptr %keys[%lIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %rKeySlot = llvm.getelementptr %keys[%rIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %lKey = llvm.load %lKeySlot : !llvm.ptr -> f64
+    %rKey = llvm.load %rKeySlot : !llvm.ptr -> f64
+    %rightLess = arith.cmpf olt, %rKey, %lKey : f64
+    cf.cond_br %rightLess, ^storeRight(%rIdx : i64), ^storeLeft(%lIdx : i64)
+  ^takeLeft:
+    %tlSlot = llvm.getelementptr %src[%left] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %tlIdx = llvm.load %tlSlot : !llvm.ptr -> i64
+    cf.br ^storeLeft(%tlIdx : i64)
+  ^storeLeft(%chosenL: i64):
+    %outSlotL = llvm.getelementptr %dst[%outAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %chosenL, %outSlotL : i64, !llvm.ptr
+    %nextLeft = arith.addi %left, %one : i64
+    %nextOutL = arith.addi %outAt, %one : i64
+    cf.br ^merge(%nextLeft, %right, %nextOutL : i64, i64, i64)
+  ^takeRight:
+    %trSlot = llvm.getelementptr %src[%right] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %trIdx = llvm.load %trSlot : !llvm.ptr -> i64
+    cf.br ^storeRight(%trIdx : i64)
+  ^storeRight(%chosenR: i64):
+    %outSlotR = llvm.getelementptr %dst[%outAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %chosenR, %outSlotR : i64, !llvm.ptr
+    %nextRight = arith.addi %right, %one : i64
+    %nextOutR = arith.addi %outAt, %one : i64
+    cf.br ^merge(%left, %nextRight, %nextOutR : i64, i64, i64)
+  ^nextPair:
+    %followingStart = arith.addi %start, %span : i64
+    cf.br ^pair(%followingStart : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_merge_order_texts(%keys: !llvm.ptr, %src: !llvm.ptr, %dst: !llvm.ptr, %count: i64, %width: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %span = arith.muli %width, %two : i64
+    cf.br ^pair(%zero : i64)
+  ^pair(%start: i64):
+    %hasPair = arith.cmpi slt, %start, %count : i64
+    cf.cond_br %hasPair, ^setup, ^done
+  ^setup:
+    %rawMid = arith.addi %start, %width : i64
+    %mid = arith.minsi %rawMid, %count : i64
+    %rawEnd = arith.addi %start, %span : i64
+    %end = arith.minsi %rawEnd, %count : i64
+    cf.br ^merge(%start, %mid, %start : i64, i64, i64)
+  ^merge(%left: i64, %right: i64, %outAt: i64):
+    %moreOut = arith.cmpi slt, %outAt, %end : i64
+    cf.cond_br %moreOut, ^step, ^nextPair
+  ^step:
+    %rightDone = arith.cmpi sge, %right, %end : i64
+    cf.cond_br %rightDone, ^takeLeft, ^checkLeft
+  ^checkLeft:
+    %leftDone = arith.cmpi sge, %left, %mid : i64
+    cf.cond_br %leftDone, ^takeRight, ^compare
+  ^compare:
+    %lIdxSlot = llvm.getelementptr %src[%left] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %rIdxSlot = llvm.getelementptr %src[%right] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %lIdx = llvm.load %lIdxSlot : !llvm.ptr -> i64
+    %rIdx = llvm.load %rIdxSlot : !llvm.ptr -> i64
+    %lKeySlot = llvm.getelementptr %keys[%lIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %rKeySlot = llvm.getelementptr %keys[%rIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %lKey = llvm.load %lKeySlot : !llvm.ptr -> f64
+    %rKey = llvm.load %rKeySlot : !llvm.ptr -> f64
+    %rightLess = func.call @strict_text_before(%rKey, %lKey) : (f64, f64) -> i1
+    cf.cond_br %rightLess, ^storeRight(%rIdx : i64), ^storeLeft(%lIdx : i64)
+  ^takeLeft:
+    %tlSlot = llvm.getelementptr %src[%left] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %tlIdx = llvm.load %tlSlot : !llvm.ptr -> i64
+    cf.br ^storeLeft(%tlIdx : i64)
+  ^storeLeft(%chosenL: i64):
+    %outSlotL = llvm.getelementptr %dst[%outAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %chosenL, %outSlotL : i64, !llvm.ptr
+    %nextLeft = arith.addi %left, %one : i64
+    %nextOutL = arith.addi %outAt, %one : i64
+    cf.br ^merge(%nextLeft, %right, %nextOutL : i64, i64, i64)
+  ^takeRight:
+    %trSlot = llvm.getelementptr %src[%right] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %trIdx = llvm.load %trSlot : !llvm.ptr -> i64
+    cf.br ^storeRight(%trIdx : i64)
+  ^storeRight(%chosenR: i64):
+    %outSlotR = llvm.getelementptr %dst[%outAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %chosenR, %outSlotR : i64, !llvm.ptr
+    %nextRight = arith.addi %right, %one : i64
+    %nextOutR = arith.addi %outAt, %one : i64
+    cf.br ^merge(%left, %nextRight, %nextOutR : i64, i64, i64)
+  ^nextPair:
+    %followingStart = arith.addi %start, %span : i64
+    cf.br ^pair(%followingStart : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_list_order_mode(%list: f64, %isText: i1) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %sixteen = arith.constant 16 : i64
+    %stackLimit = arith.constant 512 : i64
+    %budgetStep = arith.constant 4096 : i64
+    %firstBudget = arith.constant 4095 : i64
+    %fZero = arith.constant 0.0 : f64
+    %fOne = arith.constant 1.0 : f64
+    %nullPtr = llvm.mlir.zero : !llvm.ptr
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %isEmpty = arith.cmpi sle, %count, %zero : i64
+    cf.cond_br %isEmpty, ^empty, ^checkSingle
+  ^empty:
+    %emptyList = func.call @strict_list_empty() : () -> f64
+    return %emptyList : f64
+  ^checkSingle:
+    %isSingle = arith.cmpi eq, %count, %one : i64
+    cf.cond_br %isSingle, ^single, ^prepare
+  ^single:
+    %singleList = func.call @strict_list_new(%fOne, %fOne) : (f64, f64) -> f64
+    %singleItems = func.call @strict_list_items(%singleList) : (f64) -> !llvm.ptr
+    llvm.store %fZero, %singleItems : f64, !llvm.ptr
+    return %singleList : f64
+  ^prepare:
+    %keys = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    %stackA = llvm.alloca %stackLimit x i64 : (i64) -> !llvm.ptr
+    %stackB = llvm.alloca %stackLimit x i64 : (i64) -> !llvm.ptr
+    %onHeap = arith.cmpi sgt, %count, %stackLimit : i64
+    cf.cond_br %onHeap, ^allocHeap, ^buffers(%stackA, %stackB, %nullPtr : !llvm.ptr, !llvm.ptr, !llvm.ptr)
+  ^allocHeap:
+    %heapBytes = arith.muli %count, %sixteen : i64
+    %heapA = func.call @strict_malloc(%heapBytes) : (i64) -> !llvm.ptr
+    %heapB = llvm.getelementptr %heapA[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    cf.br ^buffers(%heapA, %heapB, %heapA : !llvm.ptr, !llvm.ptr, !llvm.ptr)
+  ^buffers(%bufA: !llvm.ptr, %bufB: !llvm.ptr, %ownedHeap: !llvm.ptr):
+    cf.br ^init(%zero : i64)
+  ^init(%idx: i64):
+    %moreInit = arith.cmpi slt, %idx, %count : i64
+    cf.cond_br %moreInit, ^storeInit, ^passes(%one, %bufA, %bufB, %zero, %firstBudget : i64, !llvm.ptr, !llvm.ptr, i64, i64)
+  ^storeInit:
+    %initSlot = llvm.getelementptr %bufA[%idx] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %idx, %initSlot : i64, !llvm.ptr
+    %nextIdx = arith.addi %idx, %one : i64
+    cf.br ^init(%nextIdx : i64)
+  ^passes(%width: i64, %curSrc: !llvm.ptr, %curDst: !llvm.ptr, %worked: i64, %nextBudget: i64):
+    %morePasses = arith.cmpi slt, %width, %count : i64
+    cf.cond_br %morePasses, ^checkBudget, ^emit(%curSrc : !llvm.ptr)
+  ^checkBudget:
+    %due = arith.cmpi sge, %worked, %nextBudget : i64
+    cf.cond_br %due, ^pollBudget, ^runPass(%nextBudget : i64)
+  ^pollBudget:
+    %stepFloat = arith.sitofp %nextBudget : i64 to f64
+    %busy = func.call @strict_testbudget_busy(%fZero, %fOne, %stepFloat) : (f64, f64, f64) -> f64
+    %expired = func.call @strict_testbudget_expired(%fZero) : (f64) -> f64
+    %expiredLen = func.call @strict_text_size(%expired) : (f64) -> i64
+    %isExpired = arith.cmpi sgt, %expiredLen, %zero : i64
+    %bumpedBudget = arith.addi %nextBudget, %budgetStep : i64
+    cf.cond_br %isExpired, ^aborted, ^runPass(%bumpedBudget : i64)
+  ^aborted:
+    %hasHeapAbort = llvm.icmp "ne" %ownedHeap, %nullPtr : !llvm.ptr
+    cf.cond_br %hasHeapAbort, ^freeAbort, ^returnAbort
+  ^freeAbort:
+    llvm.call @free(%ownedHeap) : (!llvm.ptr) -> ()
+    cf.br ^returnAbort
+  ^returnAbort:
+    %abortEmpty = func.call @strict_list_empty() : () -> f64
+    return %abortEmpty : f64
+  ^runPass(%updatedBudget: i64):
+    cf.cond_br %isText, ^textPass, ^numPass
+  ^textPass:
+    func.call @strict_merge_order_texts(%keys, %curSrc, %curDst, %count, %width) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64) -> ()
+    cf.br ^afterPass(%updatedBudget : i64)
+  ^numPass:
+    func.call @strict_merge_order_numbers(%keys, %curSrc, %curDst, %count, %width) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64) -> ()
+    cf.br ^afterPass(%updatedBudget : i64)
+  ^afterPass(%keptBudget: i64):
+    %nextWidth = arith.muli %width, %two : i64
+    %nextWorked = arith.addi %worked, %count : i64
+    cf.br ^passes(%nextWidth, %curDst, %curSrc, %nextWorked, %keptBudget : i64, !llvm.ptr, !llvm.ptr, i64, i64)
+  ^emit(%finalSrc: !llvm.ptr):
+    %outList = func.call @strict_list_new(%length, %length) : (f64, f64) -> f64
+    %outItems = func.call @strict_list_items(%outList) : (f64) -> !llvm.ptr
+    cf.br ^writeOut(%zero : i64)
+  ^writeOut(%outIdx: i64):
+    %moreWrite = arith.cmpi slt, %outIdx, %count : i64
+    cf.cond_br %moreWrite, ^writeOne, ^finish
+  ^writeOne:
+    %srcPosSlot = llvm.getelementptr %finalSrc[%outIdx] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %srcPos = llvm.load %srcPosSlot : !llvm.ptr -> i64
+    %srcPosF = arith.sitofp %srcPos : i64 to f64
+    %dstOutSlot = llvm.getelementptr %outItems[%outIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %srcPosF, %dstOutSlot : f64, !llvm.ptr
+    %nextOutIdx = arith.addi %outIdx, %one : i64
+    cf.br ^writeOut(%nextOutIdx : i64)
+  ^finish:
+    %hasHeap = llvm.icmp "ne" %ownedHeap, %nullPtr : !llvm.ptr
+    cf.cond_br %hasHeap, ^freeHeap, ^ret
+  ^freeHeap:
+    llvm.call @free(%ownedHeap) : (!llvm.ptr) -> ()
+    cf.br ^ret
+  ^ret:
+    return %outList : f64
+  }
+  func.func private @strict_list_order(%list: f64) -> f64 {
+    %isText = arith.constant false
+    %result = func.call @strict_list_order_mode(%list, %isText) : (f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_list_order_texts(%list: f64) -> f64 {
+    %isText = arith.constant true
+    %result = func.call @strict_list_order_mode(%list, %isText) : (f64, i1) -> f64
+    return %result : f64
+  }
   func.func private @strict_list_slice(%list: f64, %start: f64, %count: f64) -> f64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
