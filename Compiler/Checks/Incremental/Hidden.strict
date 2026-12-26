@@ -1,5 +1,6 @@
 constant leafFile = "Logic/Leaf.strict"
 constant middleFile = "Middle.strict"
+constant oddFile = "Odd.strict"
 constant power = "\nPower(count Number) Number\n\tcount + level"
 constant leaf = "has level Number" + power
 constant extra = "\nExtra(count Number) Number\n\tcount * 2 + level"
@@ -16,7 +17,9 @@ constant Added = (
 	("!Extra", leafFile, leaf),
 	("8", middleFile, middle),
 	("!Spare(2) is 5", leafFile, leaf + "\nSpare(count Number) Number\n\tLogic/Leaf(1).Spare(2) is 5\n\tcount * 2"),
-	("8", leafFile, leaf)
+	("8", leafFile, leaf),
+	("9", oddFile, "Value Number\n\t1", middleFile, middle + " + Odd.Value"),
+	("8", oddFile, "-", leafFile, leaf + extra, middleFile, middle)
 )
 constant Constants = (
 	("29", leafFile, grown, middleFile, using, "Main.strict", main),

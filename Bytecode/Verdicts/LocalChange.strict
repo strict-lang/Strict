@@ -85,8 +85,9 @@ HasMention(others Texts, names Texts) Boolean slow
 	isWritten and Adding.HasMention(List(Text) + user, List(Text) + "Fresh")
 	Adding.HasMention(List(Text) + other, List(Text) + "Fresh") is false
 	Adding.HasMention(List(Text) + other, List(Text) + "Other")
+	Adding.HasMention(List(Text) + (folder + "/Deleted.strict"), List(Text) + "Fresh")
 	for others
-		if IsNamed(ResolveCheck.TypeName(value) + "\n" + File(value).ReadText, names)
+		if File(value).Exists is false or IsNamed(ResolveCheck.TypeName(value) + "\n" + File(value).ReadText, names)
 			return true
 	false
 IsNamed(text Text, names Texts) Boolean
