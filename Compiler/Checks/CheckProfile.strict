@@ -7,7 +7,7 @@ constant stagesC = ("mlir-opt", "mlir-translate", "Linking", "Packaging", " buil
 constant fastProfileProbe = "Fast profile probe:"
 constant build = "build "
 constant windows = "Windows"
-constant threads = "STRICT_THREADS=8"
+constant joined = ToolRunner.OnePiece + "=1"
 Run Number
 	folder = "obj/output/ProfileCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -60,7 +60,7 @@ CheckStages(buildOut Text)
 RunTool(tool Text, args Text, detailed Text) Text slow
 	win = Process.OperatingSystem is windows
 	apart = win then "&& set " else " "
-	env = "STRICT_BUILD_PROFILE=" + detailed + apart + "STRICT_PHASES=" + apart + threads + (win then "&& " else " ")
+	env = "STRICT_BUILD_PROFILE=" + detailed + apart + "STRICT_PHASES=" + apart + joined + (win then "&& " else " ")
 	cmd = (win then "set " + env else env) + "\"" + tool + "\"" + (args is "" then "" else " " + args)
 	res = Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
 	res.exitCode is not 0 then Error("RunFailed: " + res.Output + res.error) else res.Output

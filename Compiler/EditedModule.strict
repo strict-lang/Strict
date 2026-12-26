@@ -29,7 +29,8 @@ IsHosted(build NativeBuild) Boolean
 	EditedModule(kept, "./Compiler/obj/Strict").IsHosted(NativeBuild(false)) is false
 	isShipped = build.isWeb or build.isAndroid or build.isIOS or build.isReleased or build.isFull or build.isCrossing
 	isParted = Platform.Current is Platform.Windows and RuntimeFiles.IsSelf(base) is false
-	isShipped is false and isParted and base.EndsWith(".test") is false and Process.Variable(setting) is not "0"
+	isAsked = Process.Variable(setting) is not "0" and Process.Variable(ToolRunner.OnePiece) is not "1"
+	isShipped is false and isParted and base.EndsWith(".test") is false and isAsked
 Fit(build NativeBuild, text Text) ModuleMemory
 	Sample.Fit(NativeBuild(false), "module {\n}").isFitted is Sample.IsHosted(NativeBuild(false))
 	Sample.Fit(released, "module {\n}") is kept

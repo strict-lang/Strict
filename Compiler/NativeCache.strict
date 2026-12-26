@@ -43,7 +43,8 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	Adding.Key("0", "", "msvc", "") is not Adding.Key("0", "", "msvc", "/opt/sdk")
 	Adding.Key.IndexOf(Directory.Current) < 0
 	prefix = CacheVersion.Current + "\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + mode
-	prefix + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
+	joined = Process.Variable(ToolRunner.OnePiece) is "1" then "\tone piece" else ""
+	prefix + joined + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
 	NativeCache(build, ("Examples/Sum.strict", ".", webText, editText)).Output is "./Examples/Release/Trial/Web/Sum.html"

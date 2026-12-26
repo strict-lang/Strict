@@ -13,7 +13,7 @@ constant WakeSeconds = 5
 constant Servers = 8
 constant GreetingSeconds = 1
 constant baseSettings = ("STRICT_SLOT", "STRICT_THREADS", "STRICT_GPU", "STRICT_BUILD_PROFILE", "STRICT_EMISSION_CHECK", "STRICT_GC_LOG", "STRICT_RC", "STRICT_RC_CHECK", "STRICT_RC_DEAD", "STRICT_HEAP", "STRICT_YOUNG", "STRICT_STAGE", "STRICT_SYMBOLS", "STRICT_LINK", "STRICT_LINK_CHECK", "STRICT_LANES_CHECK", "STRICT_LINUX_SYSROOT", "ANDROID_NDK_ROOT")
-constant Settings = baseSettings + "STRICT_ALL_TESTS"
+constant Settings = baseSettings + ("STRICT_ALL_TESTS", "STRICT_SLOW_TESTS", ToolRunner.OnePiece)
 constant Older = Resident.Request("C:/a", List(Text) + "test", Resident.Variables).Replace(Closing, "\n5" + Ending)
 constant Sample = Resident("obj/output")
 constant Unaccepted = Error("NoConnection")
@@ -27,6 +27,7 @@ Request(folder Text, arguments Texts, variables = "", claim = "") Text
 Variables Text
 	Resident.Variables.Split("\t").Length is Settings.Length + 1
 	"STRICT_SLOT" is in Resident.Settings and "ANDROID_NDK_ROOT" is in Resident.Settings
+	"STRICT_SLOW_TESTS" is in Resident.Settings and "STRICT_ONE_PIECE" is in Resident.Settings
 	Resident.Variables.EndsWith(ServerFamily.Lowered) is Process.IsLowered
 	mutable values = List(Mutable(Text))
 	for Settings

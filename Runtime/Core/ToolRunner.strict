@@ -6,6 +6,7 @@ constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant jobBytes = 1e9
 constant Parts = 96
+constant OnePiece = "STRICT_ONE_PIECE"
 constant PartBytes = 2.5e8
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant crashed = ProcessResult(1, "ok\nError: LinkFailed\ntool.cpp: error: no\nv\nw\nx\ny", "")

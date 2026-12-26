@@ -3,7 +3,6 @@ constant seconds = CommandLimit.Scale(120)
 constant folderBase = "obj/output/OnePieceCheck"
 constant name = "/OnePiece"
 constant source = name + ".strict"
-constant threads = "STRICT_THREADS"
 constant lowered = (Process.OperatingSystem is "MacOS" then ".x64" else "") + ".mlir"
 constant passed = "CheckOnePiece passed: least, most and both in one loop build in one piece and give the results of the VM"
 constant code = (
@@ -59,10 +58,9 @@ Compare(folder Text) Text slow
 	ran = Process.RunTool(folder + name + (Intermediates.IsWindows then ".exe" else ""), "", seconds)
 	Differing(expected.Output, ran.Output + ran.error)
 Build(folder Text) ProcessResult slow
-	before = Process.Variable(threads)
-	Process.ChangeVariable(threads, "2")
+	Process.ChangeVariable(ToolRunner.OnePiece, "1")
 	built = Process.RunTool(CheckTests.Tool, "build " + folder + source, seconds)
-	Process.ChangeVariable(threads, before)
+	Process.ChangeVariable(ToolRunner.OnePiece, "")
 	built
 Differing(expected Text, got Text) Text
 	CheckOnePiece.Differing("least 6\n", "least 6\r\n") is ""

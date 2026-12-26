@@ -146,7 +146,8 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
 	isSplit = tools.platform is Platform.Windows or LinuxBuild(tools).IsSplit or MacOSBuild(tools).IsSplit
-	lowered = tools.Lower(base, "", isSplit then Toolchain.Parts else 1)
+	isParted = isSplit and Process.Variable(ToolRunner.OnePiece) is not "1"
+	lowered = tools.Lower(base, "", isParted then Toolchain.Parts else 1)
 	Phases.Report("Host lowering and translation", started)
 	lowered
 ChunkCount(paths Texts, limit Number, isSubfolder Boolean) Number
