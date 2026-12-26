@@ -37,6 +37,7 @@ Finish(files Texts, turned FolderQuarter, ran Answer, root Text) Answer slow
 	turned.Finish.Report("Tests")
 	Answer(ran, code = code)
 Rerun(files Texts, pending Texts, root Text) Number slow
+	Execute.Test("Examples/Sum.strict", ".") is 0
 	logger.Capture(true) is ""
 	Sample.Rerun(List(Text) + "Examples/Sum.strict", List(Text), ".") is 0
 	logger.Capture(false).IndexOf("No unit tests in Examples/Sum.strict") >= 0
