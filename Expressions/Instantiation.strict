@@ -8,6 +8,8 @@ constant Couples = KnownTypes(
 constant Implicit = Instantiation(KnownTypes(("Couple", "Text"), (Couples.members(0), KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("from", "from types"), ("", "Type")), KnownTypes.NoMembers)))
 constant Pairing = Instantiation(Couples)
 constant mocks = KnownTypes(("Mock", "Checker"), (Scope(("checker", "platform", "label"), ("Checker", "Text", "Text")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "platform,label"), Scope(" trait", "true")))
+constant Traited = Instantiation(KnownTypes(("Ranked", "Checker"), (Scope(("checker", "Val"), ("Checker", "Generic")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "Val"), Scope(" trait", "true"))))
+constant making = "from"
 constant Boxed = KnownTypes(
 	("Box", "Meter", "Number", "Any"),
 	(
@@ -81,7 +83,7 @@ ConstructorTypes(node Node) Texts
 	explicit = types.ParametersOf(node.text, "from types", node.children.Length)
 	if explicit.Length is node.children.Length
 		return explicit
-	named = types.ParametersOf(node.text, "from", node.children.Length)
+	named = types.ParametersOf(node.text, making, node.children.Length)
 	members = types.MembersOf(node.text)
 	for members.names
 		if named.Length is 0 or value is in named or members.types(index) is in (TypeName.Generic, generics)
@@ -102,12 +104,18 @@ Argument(instanceType Text, name Text) Text
 Position(instanceType Text, name Text) Number
 	Pairing.Position("Couple(Text, Number)", "second") is 1
 	Pairing.Position("Couple(Text, Number)", "missing") is -1
+	Traited.Position("Ranked(Text)", "checker") is -1 and Traited.Position("Ranked(Text)", "Val") is 0
+	Traited.Members("Ranked(Text)", Traited.types.members(0)).types is ("Checker", "Text")
 	members = types.MembersOf(instanceType)
+	made = types.ParameterNames(types.ParameterScope(instanceType).TypeOf(making))
+	isWhole = made.Length is 0 or (made - members.names).Length > 0
 	mutable position = -1
 	for members.names
-		position = IsGeneric(members.types(index)) then position + 1 else position
+		type = members.types(index)
+		isOpen = type is in (TypeName.Generic, generics) or IsGeneric(type) and (isWhole or value is in made)
+		position = isOpen then position + 1 else position
 		if value is name
-			return IsGeneric(members.types(index)) then position else Number.NotFound
+			return isOpen then position else Number.NotFound
 	Number.NotFound
 Arguments(instanceType Text) Texts
 	Pairing.Arguments("Couple(Text, Number)") is ("Text", "Number")
@@ -136,7 +144,8 @@ Members(typeName Text, members Scope) Scope
 	mutable concrete = List(Mutable(Text))
 	for members.names
 		type = members.types(index)
-		argument = IsGeneric(type) then Argument(typeName, value) else type
+		isOwn = Position(typeName, value) < 0 and type is not in (TypeName.Generic, generics)
+		argument = IsGeneric(type) and isOwn is false then Argument(typeName, value) else type
 		concrete.Add(type is generics then Plural(argument) else argument)
 	Scope(members.names, concrete)
 PairType(typeName Text, member Text) Text
