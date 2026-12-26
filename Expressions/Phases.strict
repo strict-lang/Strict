@@ -5,6 +5,8 @@ constant joined = "2"
 constant clock = "STRICT_CLOCK"
 constant unset = "0 0"
 constant Part = "STRICT_PART"
+constant Asked = "STRICT_STEPS"
+constant profiled = "  [build] "
 constant listing = ("Building", "01.2s: Checked", "a", "10.0s: Linked", "Total: 11.2s, A.exe built")
 constant total = "Total: "
 constant Timed = "s: "
@@ -45,7 +47,7 @@ Report(phase Text, started Number)
 	Phases.Report("a", Process.Elapsed) is not Error
 	elapsed = Process.Elapsed - started
 	if Process.Variable(shown) is not "0" and IsDetailed
-		logger.Log("  [build] " + phase + ": " + elapsed.Round(4) + " s")
+		logger.Log(profiled + phase + ": " + elapsed.Round(4) + " s")
 Step(phase Text, least = 5)
 	Phases.Collect(12, "a", "").Trim is "03.8s: a"
 	now = Passed
@@ -54,6 +56,25 @@ Step(phase Text, least = 5)
 		return
 	Process.ChangeVariable(clock, Begun.Split(" ").First + " " + now)
 	logger.Log(Line(phase, (now - before) / 10))
+Ask(phase Text, started Number)
+	Process.ChangeVariable(Asked, "") is not Error and Phases.Ask("a", Process.Elapsed) is not Error
+	Report(phase, started)
+	if Process.Variable(Asked) is "1"
+		Step(phase, 0)
+Adopt(output Text)
+	Phases.Join(false) is not Error and Process.ChangeVariable(clock, "0 5") is not Error
+	logger.Capture(true) is "" and Phases.Adopt("02.0s: a\nb\n01.5s: c") is not Error and (
+		logger.Capture(false).Trim.Lines is ("02.0s: a", "01.5s: c")
+	)
+	Phases.Begun is "0 40"
+	if Process.Variable(shown) is hidden
+		return
+	for output.Lines
+		took = IsDetailed then List(Number) else Times(List(Text) + value, Timed, "")
+		if took.Length > 0
+			Process.ChangeVariable(clock, Begun.Split(" ").First + " " + (Told + took.First * 10).Round)
+		if took.Length > 0 or IsDetailed and value.StartsWith(profiled)
+			logger.Log(value)
 End(result Text)
 	Phases.Problem(Phases.Collect(48, "a", "A")) is "the times add up to 0.2, not to 5"
 	setting = Process.Variable(shown)

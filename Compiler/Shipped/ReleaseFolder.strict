@@ -87,7 +87,7 @@ HasBatchProblem(root Text, shown Text, paths Texts) Boolean slow
 	listPath = Checked + "/obj/ReleaseTargets_" + Process.Id + ".txt"
 	Directory.Create(Checked + "/obj")
 	File(listPath).Write(paths)
-	checked = Process.RunTool(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode)
+	checked = RunAsked(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode)
 	File(listPath).Delete
 	HasFailed(shown, checked)
 HasProblem(shown Text, paths Texts) Boolean slow
@@ -96,10 +96,18 @@ HasProblem(shown Text, paths Texts) Boolean slow
 		return false
 	HasFailed(
 		shown,
-		Process.RunTool(ToolRunner.Shell, FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\""))
+		RunAsked(ToolRunner.Shell, FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\""))
 	)
+RunAsked(tool Text, arguments Text) ProcessResult slow
+	ReleaseFolder(Logger, user).RunAsked("missingTool", "a").exitCode is 127
+	Process.Variable(Phases.Asked) is ""
+	Process.ChangeVariable(Phases.Asked, "1")
+	result = Process.RunTool(tool, arguments)
+	Process.ChangeVariable(Phases.Asked, "")
+	result
 HasFailed(shown Text, checked ProcessResult) Boolean
 	ReleaseFolder(Logger, user).HasFailed("nothing", ProcessResult) is false
+	Phases.Adopt(checked.Output)
 	Phases.Step(checkedPrefix + shown + checkedSuffix, 0)
 	if checked.exitCode is 0
 		return false

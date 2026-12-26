@@ -39,11 +39,11 @@ Run(folder Text, root Text) Number native
 	mutable issues = partsIssues + cycles + ProjectRules(root).Check(folder) + excused + Log(
 		folder, FolderRules(folder).ReadmeIssues
 	)
-	Phases.Report("Check dependency cycles and project rules", before)
+	Phases.Ask("Looked for package cycles and ran the rules of the project", before)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
 	issues = issues + Folders.TestFolder(folder, root)
-	Phases.Report("Check tests", tested)
+	Phases.Ask("Ran the tests of " + folder, tested)
 	if partsIssues is 0 and issues > 0
 		RuleQuarter(folder, parts).Forget(isSingle then (single.Length > 0 then single else parts) else parts)
 	issues

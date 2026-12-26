@@ -6,6 +6,7 @@ constant wholeVar = "STRICT_WHOLE_CHECK"
 constant chunkLimit = 8
 constant validators = "./Validators"
 constant objFolder = "/obj"
+constant filesText = " files"
 constant textEnding = ".txt"
 constant greenDir = "obj/output/GroupGreen"
 constant greenDep = greenDir + "/Dep.strict"
@@ -60,9 +61,13 @@ Run(targets Texts) Number slow
 	if files.Length is 0
 		logger.Log("Validation issues: 0")
 		return 0
+	started = Process.Elapsed
 	issues = ValidateAll(files) + ProjectIssues(files)
+	Phases.Ask("Ran the rules of " + files.Length + filesText, started)
 	untested = Execute.Stale(files)
+	before = Process.Elapsed
 	total = issues + (untested.Length > 0 then Folders.Verify(untested, root) else 0)
+	Phases.Ask("Ran the tests of " + untested.Length + filesText, before)
 	if total > 0
 		RuleQuarter(root, files).Forget(files)
 	total
