@@ -1,4 +1,5 @@
 constant OneTwo = VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(2))
+constant TwoOne = VmValue.OfList(VmValue.OfNumber(2), VmValue.OfNumber(1))
 constant dimensionError = VmValue.OfError("listsHaveDifferentDimensions")
 constant Hashed = VmValue("Strict/HashCode(Type)", 0, "", List(VmValue) + VmValue.OfNumber(5))
 constant Letter = VmValue("Strict/Character", 0, "", List(VmValue) + VmValue.OfNumber(97))
@@ -50,8 +51,15 @@ IsOrdered(isLess Boolean, left VmValue, right VmValue) Boolean
 	IsOrdered(false, VmValue.OfNumber(1), VmValue.OfNumber(2)) is false
 	IsOrdered(true, VmValue.EmptyList, VmValue.OfNumber(1)) is false
 	IsOrdered(true, OneTwo, VmValue.OfNumber(1)) is false and IsOrdered(true, VmValue.None, VmValue.OfNumber(1)) is false
+	IsOrdered(true, OneTwo, TwoOne) and IsOrdered(true, OneTwo, OneTwo) is false
+	IsOrdered(false, OneTwo, VmValue.OfList(List(VmValue) + OneTwo.items.First))
 	if left.kind is TypeName.Text
 		return isLess then left.text < right.text else right.text < left.text
+	if left.kind is TypeName.List and right.kind is TypeName.List
+		for left.items.Length.Minimum(right.items.Length)
+			if IsSame(left.items(index), right.items(index)) is false
+				return IsOrdered(isLess, left.items(index), right.items(index))
+		return isLess then left.Length < right.Length else left.Length > right.Length
 	isLess then left.Amount < right.Amount else left.Amount > right.Amount
 KindName(kind Text) Text
 	KindName("Strict/List(Number)") is TypeName.List and KindName(TypeName.Number) is TypeName.Number

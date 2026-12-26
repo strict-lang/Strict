@@ -28,3 +28,6 @@ Black Text
 Span(first Number, end Number) Text
 	NestedTexts.Span(1, 2) is "(1, 2)"
 	Range(first, end) to Text
+Largest Text
+	NestedTexts.Largest is "(ab, 2)"
+	(("ab", 2), ("a", 10), ("B", 3)).Maximum to Text

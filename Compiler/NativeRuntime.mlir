@@ -21881,7 +21881,7 @@
     %text = func.call @strict_list_text_mapped(%list, %converter) : (f64, (f64) -> f64) -> f64
     return %text : f64
   }
-  func.func private @strict_mixed_text(%value: f64) -> f64 {
+  func.func private @strict_mixed_is_text(%value: f64) -> i1 {
     %bits = arith.bitcast %value : f64 to i64
     %nothing = arith.constant 0 : i64
     %shift = arith.constant 48 : i64
@@ -21895,6 +21895,24 @@
     %isTo = arith.cmpi ule, %top, %lastTag : i64
     %isTagged = arith.andi %isFrom, %isTo : i1
     %isText = arith.ori %isPointer, %isTagged : i1
+    return %isText : i1
+  }
+  // a value of a row in the order of its kind: two texts by their letters, anything else as numbers
+  func.func private @strict_mixed_less(%left: f64, %right: f64) -> f64 {
+    %isLeftText = func.call @strict_mixed_is_text(%left) : (f64) -> i1
+    %isRightText = func.call @strict_mixed_is_text(%right) : (f64) -> i1
+    %isText = arith.andi %isLeftText, %isRightText : i1
+    cf.cond_br %isText, ^texts, ^numbers
+  ^texts:
+    %textLess = func.call @strict_text_less(%left, %right) : (f64, f64) -> f64
+    return %textLess : f64
+  ^numbers:
+    %isLess = arith.cmpf olt, %left, %right : f64
+    %numberLess = func.call @strict_boolean(%isLess) : (i1) -> f64
+    return %numberLess : f64
+  }
+  func.func private @strict_mixed_text(%value: f64) -> f64 {
+    %isText = func.call @strict_mixed_is_text(%value) : (f64) -> i1
     cf.cond_br %isText, ^given, ^number
   ^given:
     return %value : f64

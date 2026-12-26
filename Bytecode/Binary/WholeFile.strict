@@ -5,6 +5,7 @@ constant Reading = ("File(\"READER.ready\").Write(\"1\")", "File(\"READER.count\
 constant Counting = ("File(\"READER.count\").Rename(\"READER.torn\")", "Torn Number", "\tsmall = File(\"README.md\").ReadText.Length")
 constant comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PATH\").ReadText.Length")
 constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
+constant readerSeconds = 60
 constant tornExtension = ".torn"
 constant strictExtension = ".strict"
 constant held = "obj/output/Whole/held"
@@ -114,7 +115,10 @@ Torn Number native
 	Write(small)
 	if IsLaunched is false
 		return Error("ReaderNotLaunched")
+	started = Process.Elapsed
 	for as long as File(Reader + tornExtension).Exists is false
+		if Process.Elapsed - started > readerSeconds
+			return Error("ReaderSilent")
 		if File(Reader + ".ready").Exists
 			Write(2.Random < 1 then small else small + small)
 	File(Reader + tornExtension).ReadText to Number

@@ -67,11 +67,13 @@ Plural(kind Text) Text
 	Wrapping.Plural("List(Byte)") is "List(Number)"
 	Wrapping.Plural("Degrees") is "Degrees"
 	Wrapping.Plural("Numberss") is "List(Numbers)" and Wrapping.Plural("Number or Texts") is "Number or Texts"
+	Wrapping.Plural("Text, Numbers") is "Text, Numbers"
+	Wrapping.Plural("List(Text, Shape)s") is "List(List(Text, Shape))"
 	Layout(KernelSamples.Lanes).Plural("List(Rgb)") is "List(Rgb)"
 	if kind.StartsWith(list) and kind.EndsWith(")")
 		return IsNumeric(kind.Substring(5, kind.Length - 6)) then "List(Number)" else kind
 	type = function.TypeOf(kind)
-	isNamed = kind.EndsWith("s") and kind.IndexOf(" or ") < 0
+	isNamed = kind.EndsWith("s") and kind.IndexOf(" or ") < 0 and kind.Split("(").First.IndexOf(", ") < 0
 	isUnknown = type.members.Length is 0 and type.methods.Length is 0 and isNamed
 	isUnknown then Plural(list + kind.Substring(0, kind.Length - 1) + ")") else kind
 IsNumeric(kind Text) Boolean

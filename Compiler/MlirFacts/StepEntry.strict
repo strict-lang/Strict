@@ -5,6 +5,7 @@ constant ErrorKinds = ("Error", "ErrorWithValue")
 constant Packed = ("Pair", "Flat")
 constant errorText = "Error|"
 constant orText = " or "
+constant rowText = ", "
 constant forResult = "forResult"
 constant list = "List("
 IsConversion Boolean
@@ -92,9 +93,11 @@ Handles(entry InstructionEntry) Boolean
 	if kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
 		return true
 	kind = ComparedKind(entry, false)
+	if entry.kind is not in KindShapes.Comparisons
+		return kind.StartsWith(list) is false and kind.IndexOf(TypeName.Text) >= 0 and kind.IndexOf(rowText) > 0
 	isValue = kind is in Packed + TypeName.Error or kind.StartsWith(list) or Layout(function).IsStruct(kind)
 	isChoice = kind.IndexOf(orText) > 0
-	(isValue or isChoice or kind.StartsWith(errorText)) and entry.kind is in KindShapes.Comparisons
+	isValue or isChoice or kind.StartsWith(errorText)
 ComparedKind(entry InstructionEntry, isText Boolean) Text
 	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), true) is TypeName.Text
 	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), false) is "Shape"

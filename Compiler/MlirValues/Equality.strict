@@ -34,6 +34,7 @@ constant list = "List("
 constant pairText = "Pair"
 constant zeroF64 = ", %zero : f64"
 constant mText = "  ^m"
+constant textNumber = "Text, Number"
 constant strictTextLess = "strict_text_less"
 constant errorText = "Error|"
 constant Nested = "strict_nested_"
@@ -47,8 +48,7 @@ Compare(entry InstructionEntry) Texts
 	kinds = KindFacts(function)
 	isText = kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
 	kind = StepEntry(function, position).ComparedKind(entry, isText)
-	choices = kind.Replace(errorText, "").Split(KindChecks.OrText)
-	if IsChoice(kind) and KindChecks(function, position).IsMixed(choices) is false
+	if IsRefused(entry, kind)
 		return List(Text) + function.Unsupport("comparison of a " + kind)
 	loads = Operand(entry.payload(1), "l", kind) + Operand(entry.payload(2), "r", kind)
 	predicate = entry.kind is InstructionType.NotEqual then "oeq" else "one"
@@ -56,6 +56,13 @@ Compare(entry InstructionEntry) Texts
 	constant stored = "    llvm.store " + Temp("f") + ", %flag : i1, !llvm.ptr"
 	lines = loads + Order(entry, kind) + flag + stored
 	entry.payload(0) is not 3 then lines else lines + ExactMath(function, position).EmitNumber(Temp("f"), entry)
+IsRefused(entry InstructionEntry, kind Text) Boolean
+	Equality(Same, 2).IsRefused(RationalMath.Less, "Text, List(Number)")
+	Equality(Same, 2).IsRefused(RationalMath.Less, textNumber) is false
+	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Text, List(Number)") is false
+	choices = kind.Replace(errorText, "").Replace(", ", KindChecks.OrText).Split(KindChecks.OrText)
+	isRow = entry.kind is not in KindShapes.Comparisons and kind.StartsWith(list) is false and choices.Length > 1
+	(isRow or IsChoice(kind)) and KindChecks(function, position).IsMixed(choices) is false
 Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Order(Greater, TypeName.Text).First.IndexOf("@strict_text_less(%t2r, %t2l)") > 0
 	Equality(Same, 2).Order(Same.method.instructions(2), "Shape").Length is 1
@@ -63,11 +70,14 @@ Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Compare(Greater)(2) is "    %t2q = func.call @strict_text_less(%t2r, %t2l) : (f64, f64) -> f64"
 	Equality(Same, 2).Compare(Greater)(3) is "    %t2f = arith.cmpf one, %t2q, %zero : f64"
 	Equality(Same, 2).Compare(Greater)(4) is "    llvm.store %t2f, %flag : i1, !llvm.ptr"
+	Equality(Same, 2).Order(Greater, textNumber).First.IndexOf("@strict_mixed_less(%t2r, %t2l)") > 0
 	memory = MemoryEmission(function, position)
+	isNumeric = kind.IndexOf(TypeName.Number) >= 0 or kind.IndexOf(TypeName.Boolean) >= 0
+	less = isNumeric then "strict_mixed_less" else strictTextLess
 	if entry.kind is InstructionType.LessThan
-		return List(Text) + memory.Call(Temp("q"), strictTextLess, (Temp("l"), Temp("r")))
+		return List(Text) + memory.Call(Temp("q"), less, (Temp("l"), Temp("r")))
 	if entry.kind is InstructionType.GreaterThan
-		return List(Text) + memory.Call(Temp("q"), strictTextLess, (Temp("r"), Temp("l")))
+		return List(Text) + memory.Call(Temp("q"), less, (Temp("r"), Temp("l")))
 	Call(kind, Temp("q"), Temp("l"), Temp("r"))
 Operand(register Number, suffix Text, compared Text) Texts
 	Equality(Same, 2).Operand(1, "l", "Shape") is ("    %t2l = llvm.load %r1 : !llvm.ptr -> f64")
