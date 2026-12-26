@@ -21,6 +21,7 @@ constant mocks = List(TypeEntry) + mockEntry
 constant converted = "to"
 constant compares = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.Add, InstructionType.Print)
 constant checkerEntry = TypeEntry("Strict/A/Checker", List(MemberEntry), List(MethodEntry))
+constant limitedEntry = TypeEntry(checkerEntry, members = List(MemberEntry) + MemberEntry("Limit", "Strict/Number", List(InstructionEntry), true))
 constant compared = MemberEntry("first", "Strict/A/Checker", List(InstructionEntry), false)
 constant comparing = List(TypeEntry) + TypeEntry(
 	"Strict/A/Main",
@@ -48,7 +49,34 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Complete.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is both
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is both
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks).Length is 0
-	Gather(targets + Compare(targets, entries), entries)
+	Limited.Implementers(List(Text), mocks + limitedEntry) is ("Strict/A/Checker.IsChecked")
+	Gather(targets + Compare(targets, entries), entries) + Signs(entries)
+Signs(entries List(TypeEntry)) Texts
+	Limited.Signs(List(TypeEntry) + limitedEntry) is ("Strict/A/Checker.IsChecked")
+	Limited.Signs(mocks + checkerEntry).Length is 0
+	for entries
+		sign = value.members.Length > 0 and value.Changing.Length is 0 then Sign(value) else ""
+		if sign is not ""
+			sign
+Sign(entry TypeEntry) Text
+	Limited.Sign(limitedEntry) is "Strict/A/Checker.IsChecked" and Limited.Sign(mockEntry) is ""
+	Linking.Sign(TypeEntry(limitedEntry, Name = "Strict/Number")) is ""
+	name = Place(entry.Name)
+	if TypeSource.IsBase(name) or IsMarked(name) is false
+		return ""
+	for inference.types.MethodsOf(TypeEntry.ShortName(name)).names
+		if IsConstant(entry, value) is false
+			return name + "." + value
+	""
+IsConstant(entry TypeEntry, name Text) Boolean
+	Linking.IsConstant(limitedEntry, "Limit") and Linking.IsConstant(limitedEntry, "IsChecked") is false
+	for entry.members
+		if value.Name is name
+			return true
+	false
+IsMarked(type Text) Boolean
+	Linking.IsMarked("Strict/A/Checker") and Linking.IsMarked("Strict/A/MockCheck") is false
+	inference.types.ParameterScope(TypeEntry.ShortName(type)).TypeOf(traitKey) is trueText
 Compare(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Compare(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is ("Strict/A/Checker.to")
 	Linking.Compare(List(Text) + "Strict/A/Checker.IsChecked", mocks + checkerEntry).Length is 0
@@ -69,8 +97,7 @@ Find(entries List(TypeEntry), called Texts) Texts
 	Linking.Find(mocks + checkerEntry, List(Text) + "Strict/A/Checker").Length is 0
 	for entries
 		name = Place(value.Name)
-		isTrait = inference.types.ParameterScope(TypeEntry.ShortName(name)).TypeOf(traitKey) is trueText
-		if isTrait and name is not in called and TypeSource.IsBase(name) is false
+		if IsMarked(name) and name is not in called and TypeSource.IsBase(name) is false
 			name
 Place(name Text) Text
 	Linking.Place("Checker") is "Strict/A/Checker" and Linking.Place("Strict/Checker") is "Strict/Checker"
@@ -128,7 +155,7 @@ Traits(targets Texts) Texts
 		owner = dot > 0 then value.Substring(0, dot) else ""
 		if owner is not "" and owner is not in seen
 			seen(owner) = true
-			if inference.types.ParameterScope(TypeEntry.ShortName(owner)).TypeOf(traitKey) is trueText
+			if IsMarked(owner)
 				owners.Add(owner)
 	owners
 Holders(entries List(TypeEntry), traits = List(Text)) Dictionary(Text, Texts)
@@ -153,6 +180,4 @@ IsImplementing(holder Text, trait Text) Boolean
 	Linking.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
 	Partial.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker") is false
 	Limited.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
-	if inference.types.ParameterScope(TypeEntry.ShortName(trait)).TypeOf(traitKey) is not trueText
-		return false
-	BranchTypes(inference).IsCovering(TypeEntry.ShortName(holder), TypeEntry.ShortName(trait))
+	IsMarked(trait) and BranchTypes(inference).IsCovering(TypeEntry.ShortName(holder), TypeEntry.ShortName(trait))
