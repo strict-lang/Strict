@@ -53,6 +53,9 @@ constant listsOnly = ", only a list is converted to a list"
 constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
 constant taking = ("+", "-", "Add", "Insert", "Count", "Index")
+constant sorting = ("Sorted", "Order", "Minimum", "Maximum", "IndexOfMinimum", "IndexOfMaximum")
+constant sorted = ", sort by numbers or texts: list.SortedBy(keys), keys has the "
+constant Lettering = IndexedValues(TextJoins.Split.inference)
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
 	Typed.Issue(Parse(1), Named, NumberMethods) is "IndexedValueMustHaveElements: other.Floor(1) indexes a Number"
@@ -65,12 +68,33 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
-	made = Construct(node, scope, current) + Spread(node, scope, current)
+	made = Construct(node, scope, current) + Spread(node, scope, current) + Rank(node, scope, current)
 	mixed = Mix(node, type, scope, current) + Nest(node, scope, current) + made
 	if mixed is not ""
 		return mixed
 	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
+Rank(node Node, scope Scope, current Scope) Text
+	constant letters = Scope("a", "Letters")
+	Lettering.Rank(Read("a.Sorted"), letters, Named).EndsWith("keys has the number of each")
+	Lettering.Issue(Read("a.Maximum"), letters, Named).StartsWith("OperatorNeedsOneMember: a.Maximum compares")
+	constant mixed = Scope("a", "List(Number or Letter)")
+	Lettering.Rank(Read("a.Order"), mixed, Named).StartsWith("OperatorNeedsOneMember: a.Order")
+	Lettering.Rank(Read("a.Sorted"), Scope("a", "Counts"), Named) is ""
+	Lettering.Rank(Read("a.Sorted"), Scope("a", "Moneys"), Named) is ""
+	Lettering.Rank(Read("a.Length"), letters, Named) is "" and Lettering.Rank(Read("a"), letters, Named) is ""
+	if node.text is not in sorting or node.Kind is not in (NodeKind.Member, NodeKind.MethodCall)
+		return ""
+	types = inference.types
+	kinds = ListFits(types).Elements(inference.TypeOf(node.children.First, scope, current))
+	for Text.Combine(kinds, MixedList.OrText).Split(MixedList.OrText)
+		methods = types.MethodsOf(value)
+		isOrdered = (methods.TypeOf("<") + methods.TypeOf(node.text.EndsWith("Maximum") then ">" else "<")) is not ""
+		members = types.MembersOf(value).names
+		if members.Length > 1 and isOrdered is false
+			compared = " compares " + value + "s of " + Text.Combine(members, ", ")
+			return "OperatorNeedsOneMember: " + node + compared + sorted + members.First + " of each"
+	""
 Construct(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Read("List(size)"), Rows, Named) is "ListNeedsElementType: List(size) got a value, write (size)"
 	Typed.Construct(Read("List(size, 5)"), Rows, Named).EndsWith("write (size, 5)")
