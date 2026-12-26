@@ -5,7 +5,8 @@ constant Patterns = (
 	"Project_*.links",
 	"Links_*.links",
 	"Shared_*.links",
-	"ScriptBase_*.strictbinary"
+	"ScriptBase_*.strictbinary",
+	"server*.log"
 )
 constant objFolder = "/obj"
 constant Forgotten = "/obj/strict.fresh"
@@ -13,6 +14,8 @@ constant Marker = Path(Process.Current.executable).PathOnly.text + Forgotten
 constant Swept = "obj/output/Swept"
 constant Old = Swept + "/obj/Inference_1_1.inference"
 constant OldScript = Swept + "/obj/ScriptBase_1_1.strictbinary"
+constant OldLog = Swept + "/obj/server1.log"
+constant stageStart = "stage"
 constant stores = ("*.links", "*.link", "*.inference", "Source.scans", ".sources")
 constant linkedFile = Swept + "/PruneLinked.strict"
 constant startFile = Swept + "/PruneStart.strict"
@@ -39,8 +42,9 @@ Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + objFolder) is not Error
 	File(Old).Write("x") is not Error
 	CachePrune(Swept).Sweep(Time.Now) is not Error and File(Old).Exists
-	File(OldScript).Write("x") is not Error and CachePrune(Swept).Sweep(Time.Now + maximumAge + 60) is not Error
-	File(Old).Exists is false and File(OldScript).Exists is false
+	File(OldLog).Write("x") is not Error and File(OldScript).Write("x") is not Error
+	CachePrune(Swept).Sweep(Time.Now + maximumAge + 60) is not Error
+	File(Old).Exists is false and File(OldScript).Exists is false and File(OldLog).Exists is false
 	for pattern, path in Patterns, Directory.Files(root + objFolder, pattern)
 		if now - File(path).Modified > maximumAge
 			File(path).Delete
@@ -53,8 +57,10 @@ VersionTag(name Text) Text
 	CachePrune.VersionTag("Main.strictbinary") is legacyTag
 	CachePrune.VersionTag("Tests.test-0.strictbinary") is ""
 	CachePrune.VersionTag("ScriptBase_1_1.strictbinary") is ""
+	CachePrune.VersionTag("Strict.stage7.x1-2.o") is legacyTag and CachePrune.VersionTag("strict.stage7.exe") is ""
 	parts = name.Split(".")
-	if parts.Length is 2 and parts(1) is versioned.First and name.StartsWith(scriptPrefix) is false
+	isStage = parts.Length > 2 and parts(1).StartsWith(stageStart) and parts.Last is not "exe"
+	if isStage or parts.Length is 2 and parts(1) is versioned.First and name.StartsWith(scriptPrefix) is false
 		return legacyTag
 	isGate = parts.Length is 4 and parts(2) is versioned.First and parts(3) is "gate"
 	if isGate is false and (parts.Length is not 3 or parts(2) is not in versioned)
