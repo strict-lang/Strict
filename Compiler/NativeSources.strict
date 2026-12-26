@@ -16,6 +16,9 @@ constant gpuWanted = "@strict_gpu_wants(1 : i64)"
 constant cFiles = "*.c"
 constant flagsExtension = ".flags"
 constant nativeMode = "native"
+constant failing = "clang failed"
+constant linuxLinker = " -fuse-ld=lld -Wl,--gc-sections,--as-needed"
+constant linuxFailed = "Linux build failed: "
 constant placeholderObj = "a.o"
 Files Texts
 	Adding.Files is List(Text) + "Examples/NativeAdd/native/Adder.c"
@@ -67,7 +70,7 @@ Objects(platform Number, root Text, cpu = "native", target = "") Text
 		return ""
 	mutable arguments = ""
 	for prebuilt.Length > 0 then prebuilt else Build(platform, root, cpu, target)
-		if value.StartsWith("clang failed")
+		if value.StartsWith(failing)
 			return value
 		arguments = arguments + quote + value + "\""
 	arguments + Options(Words(Flags(platform, root)), true)
@@ -84,7 +87,7 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 	) is (placeholderObj)
 	if prebuilt.Length > 0
 		return prebuilt
-	sysrootFlag = LinuxBuild.CompileSysroot(platform, sysroot)
+	sysrootFlag = target.IndexOf("--sysroot=") >= 0 then "" else LinuxBuild.CompileSysroot(platform, sysroot)
 	cpuFlag = target is not "" then target else (cpu is "native" then "" else " -march=" + cpu)
 	mutable objects = List(Text)
 	for folders
@@ -177,20 +180,22 @@ LinuxLink(base Text, program Text, root Text, sysroot = Process.Variable("STRICT
 	Adding.LinuxLink(missingOut, "missing", ".").StartsWith("Linux build failed")
 	Adding.LinuxLink(missingOut, "missing", ".", sampleSdk).StartsWith("Linux build failed")
 	if File(base + linuxO).Exists is false
-		return "Linux build failed: missing " + base + linuxO
+		return linuxFailed + "missing " + base + linuxO
+	stored = LinuxFiles(root, sysroot)
+	files = stored.Place
+	compiling = LinuxBuild.Compiling + LinuxBuild.CompileSysroot(Platform.Linux, files)
+	if files is ""
+		return LinuxFiles.Failed + LinuxFiles.Install
+	objects = Objects(Platform.Linux, root, LinuxBuild.Cpu, compiling)
+	if objects.StartsWith(failing)
+		return linuxFailed + stored.Explain(objects)
 	tools = Toolchain(Platform.Windows, root)
-	mode = WantsDynamicLinux(base, sysroot) then "-e gcc -no-pie" else "-e gcc -static"
-	gcc = mode + LinuxBuild.SysrootFlags(Platform.Linux, sysroot, true) + " "
-	linkage = gcc + tools.Quote(LinuxBuild.WslPath(base + linuxO))
-	libraries = " -Wl,--gc-sections -lm -lpthread" + Wsl(Flags(Platform.Linux, root), tools)
-	output = " -o " + tools.Quote(LinuxBuild.WslPath(program)) + libraries
-	include = tools.Quote(LinuxBuild.WslPath(root + "/Compiler"))
-	mutable sources = folders.Length is 0 then "" else " -O3 -march=x86-64-v3 -I" + include
-	for Files
-		sources = sources + " " + tools.Quote(LinuxBuild.WslPath(value))
+	mode = WantsDynamicLinux(base, sysroot) then " -no-pie" else " -static"
 	Release(base).Creat(Path(program).PathOnly.text)
-	linked = ToolRunner("wsl").Execute(linkage + sources + output, "Linking for Linux in WSL")
-	linked.HasFailed then "Linux build failed (needs WSL with gcc): " + linked.error else "Built " + program + " for Linux"
+	inputs = tools.Quote(base + linuxO) + LinuxBuild.Target + mode + objects
+	flags = linuxLinker + LinuxBuild.SysrootFlags(Platform.Linux, files) + " -lm -lpthread -ldl -o " + tools.Quote(program)
+	linked = ToolRunner(tools.Locate("clang")).Execute(inputs + flags, "Linked for Linux")
+	linked.HasFailed then linuxFailed + stored.Explain(linked.error) else "Built " + program + " for Linux"
 WantsDynamicLinux(base Text, sysroot Text) Boolean
 	Adding.WantsDynamicLinux(missingOut, "")
 	NativeSources(List(Text)).WantsDynamicLinux(missingOut, "") is false
@@ -202,13 +207,3 @@ WantsDynamicLinux(base Text, sysroot Text) Boolean
 	if folders.Length > 0 or sysroot is not ""
 		return true
 	File(base + linuxMlir).Exists and gpuWanted is in File(base + linuxMlir).ReadText
-Wsl(flags Text, tools Toolchain) Text
-	Adding.Wsl(" -DX -IC:/s/a C:/s/b.c -lm", Toolchain.OnWindows) is " -DX -I\"/mnt/c/s/a\" \"/mnt/c/s/b.c\" -lm"
-	mutable converted = ""
-	for Words(flags)
-		isInclude = value.StartsWith("-I")
-		path = isInclude then value.Substring(2) else value
-		wsl = (isInclude then "-I" else "") + tools.Quote(LinuxBuild.WslPath(path))
-		if value is not ""
-			converted = converted + " " + (isInclude or IsSource(value) then wsl else value)
-	converted

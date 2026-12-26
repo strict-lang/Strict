@@ -1,6 +1,8 @@
 has tools Toolchain
 constant Missing = LinuxBuild(Toolchain.OnWindows)
 constant Target = " --target=x86_64-unknown-linux-gnu"
+constant Cpu = "x86-64-v3"
+constant Compiling = " -march=" + Cpu + Target
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
 constant ltoPrefix = "-r -m elf_x86_64 --lto-O3 --thinlto-jobs=" + ServerFamily.Threads + " -mllvm -mcpu="
 constant thinLink = " -flto=thin -fuse-ld=lld -Wl,--thinlto-jobs=" + ServerFamily.Threads + " -Wl,-mllvm=-mcpu="
@@ -25,7 +27,13 @@ Build(base Text) Text
 	NativeSources(tools.natives).LinuxLink(base, BuildOutput.ReleasePath(base, "Linux"), tools.root)
 Crossing Toolchain
 	Missing.Crossing.IsThin and Missing.Crossing.Bitcode("p").StartsWith("-c -flto=thin -x ir")
-	Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target, isReleased = true)
+	Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, Cpu, Target, isReleased = true)
+FindTools(platform Number, root Text) Toolchain
+	LinuxBuild.FindTools(Platform.Web, ".").isWeb and LinuxBuild.FindTools(Platform.Web, ".").platform is Platform.Current
+	LinuxBuild.FindTools(Platform.Linux, ".").platform is Platform.Current
+	LinuxBuild.FindTools(Platform.MacOS, ".").platform is Platform.MacOS
+	isCrossing = platform is Platform.Web or platform is Platform.Linux
+	Toolchain(isCrossing then Platform.Current else platform, root, isWeb = platform is Platform.Web)
 Relocatable(base Text) Text
 	Missing.Relocatable("a").EndsWith(" -o \"a.o\"")
 	Missing.Relocatable("a").StartsWith(ltoPrefix + "native" + Sections)
@@ -50,31 +58,21 @@ Link(base Text) Text
 	policy = " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
 	importing = linked.EndsWith("/Strict") then limitedImports else ""
 	tools.PartObjects(base) + thinLink + tools.cpu + cache + policy + importing
-WslPath(path Text) Text
-	LinuxBuild.WslPath("C:/code/A") is "/mnt/c/code/A"
-	LinuxBuild.WslPath("D:\\B\\c") is "/mnt/d/B/c"
-	LinuxBuild.WslPath("./Examples/Sum") is "./Examples/Sum"
-	LinuxBuild.WslPath("") is ""
-	slashed = path.Replace("\\", "/")
-	slashed.IndexOf(":") is 1 then "/mnt/" + slashed(0).Lower + slashed.Substring(2) else slashed
-Sysroot(sysroot Text, isWsl = false) Text
-	LinuxBuild.Sysroot("") is ""
-	LinuxBuild.Sysroot("C:/sdk/", true) is "/mnt/c/sdk"
-	if sysroot is ""
-		return ""
-	slashed = isWsl then WslPath(sysroot) else sysroot.Replace("\\", "/")
+Sysroot(sysroot Text) Text
+	LinuxBuild.Sysroot("") is "" and LinuxBuild.Sysroot("C:\\sdk\\") is "C:/sdk"
+	slashed = sysroot.Replace("\\", "/")
 	slashed.EndsWith("/") and slashed.Length > 1 then slashed.Substring(0, slashed.Length - 1) else slashed
-CompileSysroot(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT"), isWsl = false) Text
+CompileSysroot(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
 	LinuxBuild.CompileSysroot(Platform.Windows, "/opt/sdk") is ""
 	LinuxBuild.CompileSysroot(Platform.Linux, "") is ""
 	LinuxBuild.CompileSysroot(Platform.Linux, "/opt/sdk") is " --sysroot=\"/opt/sdk\""
-	clean = platform is Platform.Linux then Sysroot(sysroot, isWsl) else ""
+	clean = platform is Platform.Linux then Sysroot(sysroot) else ""
 	clean is "" then "" else sysrootOption + clean + "\""
-SysrootFlags(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT"), isWsl = false) Text
+SysrootFlags(platform Number, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
 	LinuxBuild.SysrootFlags(Platform.Windows, "/opt/sdk") is ""
 	LinuxBuild.SysrootFlags(Platform.Linux, "") is ""
-	LinuxBuild.SysrootFlags(Platform.Linux, "C:/sdk/", true).StartsWith(" --sysroot=\"/mnt/c/sdk\" -B")
-	clean = platform is Platform.Linux then Sysroot(sysroot, isWsl) else ""
+	LinuxBuild.SysrootFlags(Platform.Linux, "C:/sdk/").StartsWith(" --sysroot=\"C:/sdk\" -B")
+	clean = platform is Platform.Linux then Sysroot(sysroot) else ""
 	if clean is ""
 		return ""
 	libraries = clean + "/usr/lib/x86_64-linux-gnu"

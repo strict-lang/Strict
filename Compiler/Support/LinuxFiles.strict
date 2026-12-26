@@ -1,0 +1,97 @@
+has root Text
+has given Text
+constant Folder = "/Tools/LinuxSysroot"
+constant Failed = "Linux build failed: it needs the C library of a Debian or Ubuntu in WSL once"
+constant Install = " (wsl --install, in it sudo apt install gcc)"
+constant loader = "/lib64/ld-linux-x86-64.so.2"
+constant library = "/usr/lib/x86_64-linux-gnu/libc.so"
+constant sample = LinuxFiles("obj/output/LinuxFiles", "")
+constant steam = LinuxFiles("obj/output/LinuxFiles", "~/.steamrt3/sdk")
+constant untouched = LinuxFiles("obj/output/NoLinuxFiles", "")
+constant tested = sample.root + Folder
+constant script = ".sh"
+constant archive = ".tar"
+constant between = "\" \""
+constant suffixes = 1000000000
+constant missingLibrary = "unable to find library"
+constant missingHeader = "file not found"
+constant resolving = (
+	"case $1 in \"~\"*) from=$HOME${1#?};; *) from=$1;; esac",
+	"cd \"$from/\" && from=$(pwd -P) && [ \"$from\" != / ] || from=",
+	"to=$(mktemp -d); own=usr/lib/x86_64-linux-gnu; gcc=usr/lib/gcc/x86_64-linux-gnu",
+	"find_all() {",
+	"  find usr/include -type $1",
+	"  find $own/ lib/x86_64-linux-gnu/ -maxdepth 1 -type $1 | grep -E \"$kept\" | grep -vE \"$large\"",
+	"}",
+	"copy() {",
+	"  at=$1; turns=0",
+	"  while [ -L \"$from/$at\" ] && [ $turns -lt 20 ]; do",
+	"    turns=$((turns + 1)); link=$(readlink \"$from/$at\")",
+	"    case $link in \"$from\"/*) at=${link#\"$from\"/};; /*) at=${link#/};; *) at=${at%/*}/$link;; esac",
+	"  done",
+	"  [ -f \"$from/$at\" ] && mkdir -p \"$to/${1%/*}\" && cp \"$from/$at\" \"$to/$1\"",
+	"}"
+)
+constant choosing = (
+	"kept='/[^/]*crt[^/]*[.]o$|[.]so$|/libc_nonshared[.]a$|/lib(c|m|mvec|pthread|dl|rt|util|resolv|gcc_s)[.-]'",
+	"large='stdc[+][+]|llvm|LLVM|clang|san[.]so|gallium|libicu|vulkan|VkLayer|z3|OSMesa|/libCg'"
+)
+constant packing = (
+	"find_all f | tar -cf - -T - | tar -xf - -C \"$to\"",
+	"{ find_all l; echo lib64/ld-linux-x86-64.so.2; } | while read -r file; do copy \"$file\"; done",
+	"[ -d $gcc ] || cd /",
+	"tar -cf - $gcc/*/crt*.o $gcc/*/libgcc.a $gcc/*/libgcc_eh.a | tar -xf - -C \"$to\"",
+	"[ -f \"$to/$own/libgcc_s.so\" ] || cp \"$to/lib/x86_64-linux-gnu/libgcc_s.so.1\" \"$to/$own/libgcc_s.so\"",
+	"tar -cf \"$2\" -C \"$to\" . ; rm -rf \"$to\""
+)
+Place Text slow
+	Directory.Create(tested + "/lib64") is not Error and File(tested + loader).Write("own") is not Error
+	Directory.Create(tested + "/usr/lib/x86_64-linux-gnu") is not Error
+	File(tested + library).Write("own") is not Error and sample.Place is tested
+	LinuxFiles(sample, given = "C:/sdk").Place is "C:/sdk"
+	isOutside = given is not "" and IsInside is false
+	place = isOutside then given.Replace("\\", "/") else Stored
+	isOutside or IsWhole(place) then place else Fetch("wsl")
+IsInside Boolean
+	steam.IsInside and LinuxFiles(sample, given = "/opt/sdk").IsInside
+	LinuxFiles(sample, given = "C:/sdk").IsInside is false and sample.IsInside is false
+	given.StartsWith("/") or given.StartsWith("~")
+Stored Text
+	sample.Stored is tested and steam.Stored is not tested and steam.Stored.StartsWith(tested + "_")
+	root + Folder + (given is "" then "" else "_" + HashCode(given).Absolute)
+IsWhole(folder Text) Boolean slow
+	sample.IsWhole(untouched.root) is false
+	File(folder + loader).Exists and File(folder + library).Exists
+Fetch(shell Text) Text slow
+	untouched.Fetch("noSuchStrictTool") is ""
+	Directory.Exists(untouched.root + "/Tools") and Directory.Directories(untouched.root + "/Tools").Length is 0
+	making = TypeSource.Absolute(Stored) + "." + suffixes.Random.Floor
+	packed = making + archive
+	Directory.Create(making)
+	File(making + script).Write(Text.Combine(resolving + choosing + packing, "\n"))
+	source = given is "" then "/" else given
+	command = "-e sh \"" + WslPath(making + script) + between + source + between + WslPath(packed) + "\""
+	ignore(ToolRunner(shell).Execute(command, "Fetched the C library of Linux from WSL, once"))
+	Unpack(making)
+Unpack(making Text) Text slow
+	untouched.Unpack(TypeSource.Absolute(untouched.Stored) + ".1") is ""
+	unpacker = Process.Variable("SystemRoot") + "/System32/tar.exe"
+	ignore(Process.RunTool(unpacker, "-xf \"" + making + archive + "\" -C \"" + making + "\""))
+	isMoved = IsWhole(making) and File(making).Rename(Stored) is not Error
+	for (archive, script)
+		ignore(File(making + value).Delete)
+	if isMoved is false
+		ignore(Directory.Delete(making))
+	IsWhole(Stored) then Stored else ""
+Explain(error Text) Text
+	sample.Explain("undefined symbol: Fly") is "undefined symbol: Fly"
+	sample.Explain("ld.lld: error: unable to find library -lX11").EndsWith(", the next build fetches it again")
+	sample.Explain("fatal error: 'X11/Xlib.h' file not found").IndexOf("Install its package in WSL") > 0
+	isMissing = missingLibrary is in error or missingHeader is in error
+	advice = "\nInstall its package in WSL and delete " + Stored + ", the next build fetches it again"
+	isMissing then error + advice else error
+WslPath(path Text) Text
+	LinuxFiles.WslPath("C:/code/A") is "/mnt/c/code/A" and LinuxFiles.WslPath("D:\\B\\c") is "/mnt/d/B/c"
+	LinuxFiles.WslPath("./Examples/Sum") is "./Examples/Sum" and LinuxFiles.WslPath("") is ""
+	slashed = path.Replace("\\", "/")
+	slashed.IndexOf(":") is 1 then "/mnt/" + slashed(0).Lower + slashed.Substring(2) else slashed

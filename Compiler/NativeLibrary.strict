@@ -155,7 +155,7 @@ CacheKey(file Text, platform Number, root Text, options Text) Text slow
 	isWeb = platform is Platform.Web
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
 	compiledFlags = isWeb then WebBuild.Compiled else Tune(options) + host
-	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
+	tools = LinuxBuild.FindTools(platform, root)
 	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(isWeb then emccText else clangText))
 	options + host + "\n" + sources.Fingerprint(inputs) + "\t" + compiledFlags + "\t" + clangVersion
 Tune(options Text) Text
@@ -183,7 +183,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Tune(options) + (
 		platform is not Platform.Windows then "" else WindowsLink.Target
 	)) + options
-	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
+	tools = LinuxBuild.FindTools(platform, root)
 	cmds = LibraryParts.DepCommands(files, suffix, flags)
 	for ToolRunner(tools.Locate(isWeb then emccText else clangText)).ExecuteAll(cmds)
 		file = files(index)
