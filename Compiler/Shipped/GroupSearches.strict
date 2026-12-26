@@ -1,0 +1,21 @@
+has files Texts
+has sources SourceFiles
+constant repeats = 3
+constant Sample = GroupSearches(List(Text) + "./Math/Size.strict", SourceFiles("."))
+Count Number slow
+	Sample.Count < 5
+	mutable known = Spent(true)
+	mutable once = Spent(false)
+	for repeats
+		known = known.Minimum(Spent(true))
+		once = once.Minimum(Spent(false))
+	(known / once).Round
+Spent(isKnown Boolean) Number slow
+	Sample.Spent(false) > 0 and Sample.Spent(true) > 0
+	started = Process.Elapsed
+	normalized = Folders.Normalize(files)
+	if isKnown
+		ignore(GroupCheck(".").Known(normalized, sources))
+	else
+		ignore(sources.Of(normalized.First, normalized))
+	Process.Elapsed - started

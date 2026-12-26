@@ -15,10 +15,8 @@ IsWhole Boolean
 	Process.Variable(wholeVar) is "1"
 Known(files Texts, sources SourceFiles) Dictionary(Text, Number) slow
 	GroupCheck(".").Known(List(Text), SourceFiles(".")).Length is 0
-	mutable all = List(Mutable(Text))
-	for first, second in files, sources.Of(first, files)
-		all.Add(second)
-	BinarySources(MethodGroups.UniqueTexts(all)).Stamped.Indexed
+	GroupSearches(Directory.Files("./Math", "*.strict"), SourceFiles(".")).Count < 5
+	files.Length is 0 then cached else BinarySources(sources.Of(files.First, files)).Stamped.Indexed
 IsGreen(path Text) Boolean slow
 	GroupCheck(".").IsGreen("./Missing.strict") is false
 	Directory.Create(greenDir) is not Error and File(greenDep).Write("Go Number\n\t1") is not Error
