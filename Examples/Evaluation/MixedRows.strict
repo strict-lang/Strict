@@ -32,6 +32,14 @@ Replace(name Text, count Number) Texts
 	counts(-2) = count
 	counts(-1) = counts(-3) + 4
 	(row to Text, counts to Text)
+Sort(name Text, count Number) Texts
+	MixedRows.Sort("b", 2) is ("(0, 1, 2, , 0, a, b)", "0", "b")
+	MixedRows.Sort("b", -2) is ("(-2, 0, 1, , 0, a, b)", "-2", "b")
+	row = (count, name, 0, "a", 1, "0", "")
+	(row.Sorted to Text, row.Minimum to Text, row.Maximum to Text)
+IsBefore(name Text, count Number) Boolean
+	MixedRows.IsBefore("a", 1) and MixedRows.IsBefore("a", -1)
+	(count, name) < (name, count) and (name, count) > (count, name)
 IsKnown(last Number) Boolean
 	MixedRows.IsKnown(3)
 	MixedRows.IsKnown(5) is false
@@ -62,6 +70,10 @@ Join(name Text) Text
 	for ("a", 1, name)
 		text = text + value + "-"
 	text
+IsLess(first List(Number or Text), second List(Number or Text)) Boolean
+	MixedRows.IsLess((1, "a", 2), (1, "b", 2)) and MixedRows.IsLess((1, "b", 2), (1, "a", 2)) is false
+	MixedRows.IsLess((1, "a"), ("a", 1)) and MixedRows.IsLess(("a", 1), (1, "a")) is false
+	first < second
 Write(input List(Number or Text)) Text
 	MixedRows.Write((1, 9, "x")) is "(1, 9, x)"
 	input to Text

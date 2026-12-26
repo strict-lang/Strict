@@ -249,9 +249,12 @@ Load(at Number, register Number) Text
 	writer = KindFacts(function).Writer(at, register)
 	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(at)
 	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
-Argument(entry InstructionEntry, member MemberEntry, slot Number) Number
-	Ownership(OwnedSlot.Rebuilt.function).Argument(OwnedSlot.Rebuilding(7), Instances.Outer.members.Last, 0) is 1
-	Ownership(OwnedSlot.Rebuilt.function).Argument(Structs.ProbeMade, Structs.Probe.members.Last, 1) is -1
-	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
-	chosen = names.Index(member.Name) < 0 then slot else names.Index(member.Name)
-	chosen < PayloadDecoder(entry).ArgumentCount then chosen else Number.NotFound
+Argument(entry InstructionEntry, member MemberEntry, slot Number, owner TypeEntry) Number
+	Ownership(OwnedSlot.Rebuilt.function).Argument(OwnedSlot.Rebuilding(7), Outer.members.Last, 0, Outer) is 1
+	Ownership(OwnedSlot.Rebuilt.function).Argument(Structs.ProbeMade, Structs.Probe.members.Last, 1, Structs.Probe) is -1
+	Ownership(OwnedSlot.Rebuilt.function).Argument(OwnedSlot.Rebuilding(7), Traits.Held.First, 0, Outer) is -1
+	call = Invocation(entry, List(VmValue), VmValue.None)
+	named = call.ParameterNames.Index(member.Name)
+	chosen = named < 0 then slot else named
+	isTaken = named < 0 and call.IsTaken(slot, owner)
+	chosen < PayloadDecoder(entry).ArgumentCount and isTaken is false then chosen else Number.NotFound

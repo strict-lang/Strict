@@ -31,6 +31,21 @@ constant kinded = ConversionCodegen(
 constant limited = ConversionCodegen(ValueCodegen(BranchTypes.Limiting.inference, KnownTypes.NoMembers, CallTarget.Plain))
 constant any = "Any"
 constant Opened = ConversionCodegen(ValueCodegen(TypeInference(KnownTypes(any, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant valued = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Step",
+				List(Scope) + Scope(List(Text) + Implicit.Value, List(Text) + "Text"),
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant Stepped = ConversionCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -140,11 +155,12 @@ Bracket(node Node, block CodeBlock) Node
 	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).text is "+"
 	Plain.Bracket(ValueCodegen.One, CodeBlock.Empty) is ValueCodegen.One
 	Mapped.Bracket(Node(NodeKind.Call, "Dictionary", ValueCodegen.Ones), CodeBlock.Empty).Kind is NodeKind.Call
+	valued.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).Kind is NodeKind.Call
 	type = values.TypeOf(node, block)
 	members = values.inference.types.MembersOf(type)
 	if members.names.Length is not 1 or type.StartsWith(dictionary)
 		return node
-	if members.names(0).Lower is members.types(0).Lower
+	if members.names(0) is Implicit.Value or members.names(0).Lower is members.types(0).Lower
 		return node
 	closed = Node("Binary", "+", (Node("Member", members.names(0), List(Node) + node), Node(TypeName.Text, "\")\"")))
 	Node(NodeKind.Binary, "+", (Node(NodeKind.Text, "\"(\""), closed))

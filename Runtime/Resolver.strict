@@ -91,7 +91,7 @@ JumpEnds(method MethodEntry) Dictionary(Text, Number)
 				ends(key) = index
 	ends
 Construct(entry InstructionEntry) InstructionEntry
-	Pairs.Construct(Built).payload is (4, 4, -1, 0)
+	Pairs.Construct(Built).payload is (Rounding.Unset, 4, -1, 0)
 	Pairs.Construct(Built).kind is InstructionType.ConstructValueType and Pairs.Construct(Built).Target is 9
 	Pairs.Construct(Doubling.Target(Twice.entry)).kind is InstructionType.Invoke
 	Pairs.Construct(Sample.instructions(0)).kind is 0

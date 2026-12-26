@@ -102,6 +102,16 @@ Ordinal(owner Text, method Text, arguments Texts, isExact Boolean) Number
 			if isFull and Fits(types.ParameterNames(scope.types(index)), arguments, owner, isExact)
 				return ordinal
 	Number.NotFound
+Copy(type Text) Texts
+	Overloads(BranchTypes.Traited).Copy("Guard") is ("limit")
+	Overloads(BranchTypes.Traited).Copy("Desk") is ("Checker")
+	members = types.MembersOf(type)
+	taken = types.ParametersOf(type, Implicit.From, Number.NotFound)
+	isImplementing = taken.Length < members.names.Length
+	for members.names
+		isTrait = types.ParameterScope(members.types(index)).TypeOf(" trait") is "true"
+		if (isImplementing and isTrait and value is not in taken) is false
+			value
 Require(owner Text, method Text, ordinal Number) Texts
 	Defaulted.Require("D", Implicit.From, 1) is ("a") and Defaulted.Require("D", Implicit.From, 0) is ("text")
 	Labeling.Require("Labeler", "Labels", 0).Length is 0

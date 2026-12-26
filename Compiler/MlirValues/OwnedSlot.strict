@@ -98,7 +98,7 @@ Rewritten(entry InstructionEntry, owner TypeEntry, name Text) Texts
 	arguments = PayloadDecoder(entry).Arguments
 	mutable lines = List(Text)
 	for Traits(function.types).Order(owner)
-		chosen = Ownership(function).Argument(entry, value, index)
+		chosen = Ownership(function).Argument(entry, value, index, owner)
 		register = chosen >= 0 then arguments(chosen) else Number.NotFound
 		if chosen < 0 or IsKept(register, value.Name, name) is false
 			lines = lines + (chosen < 0 then Default(owner, value) else Put(owner, value, register))

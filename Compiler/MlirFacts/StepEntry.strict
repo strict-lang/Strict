@@ -8,6 +8,20 @@ constant orText = " or "
 constant rowText = ", "
 constant forResult = "forResult"
 constant list = "List("
+constant mixed = MemberEntry("mixed", "Number or Text", List(InstructionEntry), false)
+constant mixing = StepEntry(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry) + mixed,
+			"None",
+			List(InstructionEntry) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "mixed")
+		)
+	),
+	1
+)
 IsConversion Boolean
 	StepEntry(TextOps.Joined, 7).IsConversion
 	StepEntry(TextOps.Joined, 6).IsConversion is false
@@ -82,6 +96,8 @@ Constant(register Number, after Number) Number
 	number = PayloadDecoder(loaded).Value(1).number
 	number >= 1 and number is number.Floor then number else 0
 Handles(entry InstructionEntry) Boolean
+	mixing.Handles(InstructionEntry.Binary(InstructionType.LessThan, (0, 0)))
+	mixing.Handles(InstructionEntry.Binary(InstructionType.Add, (0, 0))) is false
 	StepEntry(Equality.Same, 2).Handles(Equality.Same.method.instructions(2))
 	StepEntry(Equality.Same, 2).Handles(InstructionEntry.Binary(InstructionType.Equal, (0, 0, 0))) is false
 	StepEntry(KindFacts.Graded.function, 4).Handles(InstructionEntry.Binary(InstructionType.LessThan, (1, 2)))
@@ -94,7 +110,9 @@ Handles(entry InstructionEntry) Boolean
 		return true
 	kind = ComparedKind(entry, false)
 	if entry.kind is not in KindShapes.Comparisons
-		return kind.StartsWith(list) is false and kind.IndexOf(TypeName.Text) >= 0 and kind.IndexOf(rowText) > 0
+		isOrdering = entry.kind is in (InstructionType.LessThan, InstructionType.GreaterThan)
+		isMixed = kind.IndexOf(rowText) > 0 or isOrdering and kind.IndexOf(orText) > 0
+		return kind.StartsWith(list) is false and kind.IndexOf(TypeName.Text) >= 0 and isMixed
 	isValue = kind is in Packed + TypeName.Error or kind.StartsWith(list) or Layout(function).IsStruct(kind)
 	isChoice = kind.IndexOf(orText) > 0
 	isValue or isChoice or kind.StartsWith(errorText)

@@ -146,7 +146,9 @@ Hold(node Node, block CodeBlock) CodeBlock
 	children = List(Node) + held + node.children.Slice(1, node.children.Length - 1)
 	call = holder is "" then node else Node(node.Kind, node.text, children, node.line)
 	texted = Node(NodeKind.Call, TypeName.Text, List(Node) + call, node.line)
-	IsListed(node, block) then Expression(texted, block) else InstanceCall(call, block)
+	if IsListed(node, block)
+		return Expression(texted, block)
+	holder is "" then InstanceCall(node, block) else Hold(call, block)
 Construct(node Node, block CodeBlock) CodeBlock
 	Plain.Construct(Node(NodeKind.Call, "Dictionary", (One, One)), CodeBlock.Empty) is Plain.Leaf(Ones, CodeBlock.Empty)
 	Plain.Construct(Node(NodeKind.Call, TypeName.List, One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
@@ -172,9 +174,10 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 	Plain.InstanceCall(Parser("outer", ".", "index").Parse, CodeBlock.Empty).instructions(0).texts is ("outer.index")
 	if node.Kind is NodeKind.Member and node.text is "index" and node.children(0).text is "outer"
 		return block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "outer.index"))
-	isRanged = node.Kind is NodeKind.Binary and TypeOf(node.children(0), block) is "Range"
-	if isRanged and inference.types.IsPlural(TypeOf(node, block))
-		return Expression(ConversionCodegen(value).Elements(node.children(0), TypeOf(node, block), block), block)
+	isSpread = node.Kind is NodeKind.Binary and node.text is "to" and ListFits(inference.types).IsList(TypeOf(node, block))
+	spread = isSpread then KindTests(value).Spread(node.children(0), TypeOf(node, block), block) else node
+	if spread.Kind is NodeKind.Converted
+		return Expression(spread, block)
 	instance = Expression(node.children(0), block)
 	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)

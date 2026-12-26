@@ -6,8 +6,11 @@ constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names 
 constant Typed = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=", "is")
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
-constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers", "List(Numbers)", "Any"))
+constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any", "mixed"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers", "List(Numbers)", "Any", "List(Number or Text)"))
 constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "kinds is sizes", "nested is sizes.Slice(0, 1)", "2 is in any")
+constant uneven = ("names + mixed", "sizes - (1, name)", "names < (2, name)", "sizes * mixed")
+constant even = ("mixed + sizes", "mixed + mixed", "names + sizes", "nested + (1, name)", "mixed - (1, name)", "sizes + (1, 2)")
+constant orText = " or "
 constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant Holding = TextJoins(ResolveCheck.Inference(("Any.strict", "List.strict", "Number.strict", "Examples/Collections/CountedWords.strict")))
@@ -214,9 +217,14 @@ Mix(node Node, left Text, right Text) Text
 	operating.Issue(Read("names + 2"), Keyed, None) is ""
 	operating.Issue(Read("sizes + 2"), Keyed, None) is ""
 	operating.Issue(Read("nested + 2"), Keyed, None) is ""
+	operating.Unequal(uneven) is uneven and operating.Unequal(even).Length is 0
 	fits = ListFits(inference.types)
 	elements = fits.Unwrap(left)
-	isJoined = node.text is "+" and fits.IsList(left) and elements.Length is 1
+	isPlain = fits.IsList(left) and elements.Length is 1
+	kinds = isPlain and fits.IsList(right) then Text.Combine(fits.Unwrap(right), orText).Split(orText).Unique.Length else 0
+	if kinds > 1 and elements.First is in ListFits.Plain
+		return argumentTypeMismatch + node + " puts a " + left + " together with a " + right + ", their elements differ"
+	isJoined = node.text is "+" and isPlain
 	isTexted = isJoined and elements.First is TypeName.Text and right is TypeName.Number
 	isMixed = isJoined and isTexted is false and fits.IsOther(right, elements.First)
 	isMixed then argumentTypeMismatch + node + " adds a " + right + " to a list of " + elements.First else ""

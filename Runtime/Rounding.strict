@@ -124,7 +124,7 @@ Members(type TypeEntry, call Invocation, natives Natives, prototype VmValue) Lis
 	arguments = call.Arguments
 	mutable values = prototype.items.Length is type.members.Length then prototype.items else natives.Fresh(type).items
 	for type.members
-		chosen = value.IsConstant then arguments.Length else Positional(call, value.Name, index)
+		chosen = value.IsConstant then arguments.Length else Positional(call, value.Name, index, type)
 		if chosen < arguments.Length
 			values(index) = RoundedValue(value, arguments(chosen), natives)
 	values
@@ -135,13 +135,14 @@ Layout(type TypeEntry, call Invocation, natives Natives) Numbers
 	given = call.entry.payload.Slice(call.Flag - call.Count, call.Count)
 	missing = call.entry.payload(call.Flag) is 1 then Kept else Unset
 	for type.members
-		chosen = value.IsConstant then given.Length else Positional(call, value.Name, index)
+		chosen = value.IsConstant then given.Length else Positional(call, value.Name, index, type)
 		isPlain = chosen < given.Length and Bits(value, natives) is in (0, Number.DoubleBits)
 		if chosen < given.Length
 			isPlain then given(chosen) else Unset - 1 - given(chosen)
 		else
 			value.IsConstant then Unset else missing
-Positional(call Invocation, name Text, position Number) Number
+Positional(call Invocation, name Text, position Number, type = Empty) Number
+	Single.Positional(Invocation.Held, "trait", 0, TypeEntry(Empty, members = List(MemberEntry) + Invocation.Counted)) is 1
 	Single.Positional(Invocation(RecordCopy.FusedCall, List(VmValue), VmValue.None), "second", 0) is 1
 	Single.Positional(Swapped, "width", 1) is 1
 	Single.Positional(Swapped, "width", 0) is 1
@@ -150,5 +151,5 @@ Positional(call Invocation, name Text, position Number) Number
 	if name is iterating or call.ParameterName(position) is name
 		return name is iterating then call.Count else position
 	found = call.ParameterNames.Index(name)
-	isCopy = call.entry.payload(call.Flag) is 1
-	found >= 0 then found else isCopy then call.Count else position
+	isSkipped = call.entry.payload(call.Flag) is 1 or found < 0 and call.IsTaken(position, type)
+	found >= 0 then found else isSkipped then call.Count else position

@@ -131,12 +131,13 @@ FromNames(type Text, argumentTypes Texts = List(Text)) Texts
 	Ranges.FromNames("Range", List(Text) + "Number") is ("Start", "ExclusiveEnd")
 	Worded.FromNames("Worded", List(Text) + "Texts") is ("words")
 	Worded.FromNames("Worded", ("Number", "Number")) is ("counts")
+	CallTarget(BranchTypes.Traited, Greeter, "Strict/C", List(Text)).FromNames("Guard", List(Text) + "Guard") is ("limit")
 	if types.IsKnown(types.BaseName(type)) is false
 		return type is TypeName then OwnFromNames(argumentTypes) else List(Text)
 	if argumentTypes.Length is 0
 		return types.ParametersOf(type, Implicit.From, -1)
 	isCopy = types.BaseName(argumentTypes.First) is types.BaseName(type)
-	isCopy then types.MembersOf(type).names else Declare(type, Implicit.From, argumentTypes, "")
+	isCopy then Overloads(types).Copy(type) else Declare(type, Implicit.From, argumentTypes, "")
 OwnFromNames(argumentTypes Texts) Texts
 	Worded.OwnFromNames(List(Text) + "Texts") is ("words") and Plain.OwnFromNames(List(Text)) is ("text")
 	declared = Chosen(Implicit.From, argumentTypes).ParameterNames
@@ -246,6 +247,7 @@ Holder(type Text, name Text) Text
 	Boxed.Holder("Box", "Width") is "Size" and selfish.Holder("Box", "Width") is ""
 	Reading.Holder("Disk", "ReadBytes") is ""
 	treed.Holder("Tree", "First") is "children"
+	CallTarget(KnownTypes.Layered, Greeter, "Strict/C", List(Text)).Holder("A", "Weight") is "h"
 	known = types.MembersOf(type)
 	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
 	members = known.names is not own.names then own else known
@@ -254,7 +256,9 @@ Holder(type Text, name Text) Text
 		provides = types.MethodsOf(members.types(index)).TypeOf(name) is not "" or fields.TypeOf(name) is not ""
 		if provides and fields.names.Length > 0 and IsMember(type, value)
 			return value
-	""
+	constant deepest = 3
+	deep = types.IsKnown(name) then "" else types.Holder(type, name, deepest)
+	types.MembersOf(members.TypeOf(deep)).names.Length > 0 and IsMember(type, deep) then deep else ""
 FullName(type Text) Text
 	Plain.FullName("Logger") is "Strict/Logger"
 	Plain.FullName("Numbers") is "Strict/List(Number)"

@@ -10,6 +10,7 @@ constant Undefined = VmValue.OfNumber(0 / 0)
 constant lazy = ("$Constant", "$Computing")
 constant Unset = VmValue("Strict/Cat", 0, "", OneTwo.items + VmValue(lazy.First, 0, "0", List(VmValue)))
 constant strictError = "Strict/Error"
+constant numeric = (TypeName.Number, TypeName.Boolean)
 constant valueKinds = (TypeName.List, TypeName.Text, TypeName.Number, TypeName.Boolean, TypeName.None)
 Result(kind Number, left VmValue, right VmValue) VmValue
 	Result(InstructionType.Add, VmValue.OfNumber(3), VmValue.OfNumber(4)).number is 7
@@ -54,16 +55,22 @@ IsOrdered(isLess Boolean, left VmValue, right VmValue) Boolean
 	IsOrdered(true, OneTwo, TwoOne) and IsOrdered(true, OneTwo, OneTwo) is false
 	IsOrdered(false, OneTwo, VmValue.OfList(List(VmValue) + OneTwo.items.First))
 	if left.kind is TypeName.Text
-		return isLess then left.text < right.text else right.text < left.text
+		isFirst = isLess then left.text < right.text else right.text < left.text
+		return right.kind is in numeric then isLess is false else isFirst
 	if left.kind is TypeName.List and right.kind is TypeName.List
 		for left.items.Length.Minimum(right.items.Length)
 			if IsSame(left.items(index), right.items(index)) is false
 				return IsOrdered(isLess, left.items(index), right.items(index))
 		return isLess then left.Length < right.Length else left.Length > right.Length
-	isLess then left.Amount < right.Amount else left.Amount > right.Amount
+	isSmaller = isLess then left.Amount < right.Amount else left.Amount > right.Amount
+	right.kind is TypeName.Text and left.kind is in numeric then isLess else isSmaller
 KindName(kind Text) Text
 	KindName("Strict/List(Number)") is TypeName.List and KindName(TypeName.Number) is TypeName.Number
 	KindName("Strict/Examples/Pair") is "Pair"
+	IsOrdered(true, VmValue.OfNumber(1), VmValue.OfText("a"))
+	IsOrdered(false, VmValue.OfNumber(1), VmValue.OfText("a")) is false
+	IsOrdered(false, VmValue.OfText("a"), VmValue.OfNumber(-1))
+	IsOrdered(true, VmValue.OfText(""), VmValue.OfNumber(1)) is false
 	IsComparison(InstructionType.OfType, Letter, VmValue.OfText(TypeName.Text)) is false
 	IsComparison(InstructionType.OfType, VmValue.OfText("a"), VmValue.OfText(TypeName.Text))
 	kind.Split("(").First.Split("/").Last

@@ -35,6 +35,7 @@ constant mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Ch
 constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first Generic", "has items Generics", "has other Couple(first, Generic)")
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
 constant letText = "let"
+constant unsupported = "UnsupportedDefault: "
 constant loopNameMustNot = "LoopNameMustNotBeDeclared: "
 constant hiding = "VariableHidesMemberUseDifferentName: "
 constant hidden = ("constant empty = 1", "Run", "\tempty = 2", "\tempty")
@@ -157,14 +158,17 @@ CheckDefaults(path Text, lines Texts) Texts
 	Counting.CheckSupport("A.strict", List(Text) + "has b Text = Text(other)").Length is 1
 	Counting.CheckDefaults("A.strict", Defaulted).Length is 0
 	shape = TypeShape(lines)
+	owned = shape.MemberScope.names + shape.MethodScope.names - shape.ConstantScope.names
 	for lines
 		tokens = Tokenizer(value).Tokens
 		isMember = shape.IsMemberLine(value) and value.StartsWith(constantText) is false and tokens.Index("=") > 0
-		checked = isMember then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
+		checked = isMember then Issue(tokens, owned) + Defaults(lines).CheckTyped(tokens) else ""
 		issue = shape.IsMethodHeader(value) then HeaderIssue(HeaderTokens(tokens)) else checked
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
-Issue(tokens Texts) Text
+Issue(tokens Texts, owned = List(Text)) Text
+	Counting.CheckDefaults("A", ("has a = 1", "has b = a + 1")).First.IndexOf("Default: b reads a, ") > 0
+	Counting.CheckDefaults("A", ("has b = Twice", "Twice Number", "	2")).Length is 1
 	Counting.Issue(Tokenizer(Sized(0)).Tokens).EndsWith("pass it to the constructor")
 	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
 	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
@@ -176,8 +180,11 @@ Issue(tokens Texts) Text
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
 	end = tokens.Index(Keyword.With) > 0 then tokens.Index(Keyword.With) else tokens.Length
 	node = Parser(tokens).ParseRange(tokens.Index("=") + 1, end)
+	read = owned - (owned - BareCalls.Reads(node))
+	if read.Length > 0 and inference.types.IsKnown(read.First) is false
+		return unsupported + tokens(1) + " reads " + read.First + hint
 	if node.Kind is not NodeKind.Member and IsConstant(node) is false
-		return "UnsupportedDefault: " + tokens(1) + hint + ", pass it to the constructor"
+		return unsupported + tokens(1) + hint + ", pass it to the constructor"
 	declared = tokens.Index("=") is 3 then tokens(2) else ""
 	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)

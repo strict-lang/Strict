@@ -15,6 +15,7 @@ constant Uppered = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Upper"
 constant Emptied = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "to", "Strict/Character"), List(Number), 0), List(VmValue), VmValue.OfText(""))
 constant Coding = Invocation(InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character", "text"), 0, -1), List(VmValue) + VmValue.OfNumber(65), VmValue.None)
 constant Held = Invocation(InstructionEntry.HolderFrom, List(VmValue) + VmValue.OfNumber(5), VmValue.None)
+constant Counted = MemberEntry("counter", "Strict/Number", List(InstructionEntry), false)
 constant Failing = TypeEntry("Strict/Failing", List(MemberEntry), List(MethodEntry) + MethodEntry("Fail", List(MemberEntry), "Strict/Number", (InstructionEntry(InstructionType.IndexCall, "list", (0, 0, 6)), InstructionEntry.Return(0))))
 TypeName Text
 	AddCall.TypeName is "T"
@@ -33,6 +34,14 @@ ParameterName(position Number) Text
 	AddCall.ParameterName(0) is "x"
 	AddCall.ParameterName(1) is ""
 	position < entry.payload(3) then entry.texts(-1 - entry.payload(4 + position)) else ""
+IsTaken(position Number, type TypeEntry) Boolean
+	AddCall.IsTaken(0, TypeEntry.HelloLogger) is false
+	Held.IsTaken(0, TypeEntry(TypeEntry.HelloLogger, members = List(MemberEntry) + Counted))
+	name = ParameterName(position)
+	for type.members
+		if value.Name is name
+			return true
+	false
 Count Number
 	AddCall.Count is 1
 	AddCall.Arguments.First.number is 3 and Parsing.Instance.text is "5"

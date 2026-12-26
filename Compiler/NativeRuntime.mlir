@@ -22109,7 +22109,7 @@
     %isText = arith.ori %isPointer, %isTagged : i1
     return %isText : i1
   }
-  // a value of a row in the order of its kind: two texts by their letters, anything else as numbers
+  // a value of a row in the order of its kind: two texts by their letters, two numbers by size, a number before a text
   func.func private @strict_mixed_less(%left: f64, %right: f64) -> f64 {
     %isLeftText = func.call @strict_mixed_is_text(%left) : (f64) -> i1
     %isRightText = func.call @strict_mixed_is_text(%right) : (f64) -> i1
@@ -22119,6 +22119,12 @@
     %textLess = func.call @strict_text_less(%left, %right) : (f64, f64) -> f64
     return %textLess : f64
   ^numbers:
+    %isMixed = arith.ori %isLeftText, %isRightText : i1
+    cf.cond_br %isMixed, ^kinds, ^sizes
+  ^kinds:
+    %kindLess = func.call @strict_boolean(%isRightText) : (i1) -> f64
+    return %kindLess : f64
+  ^sizes:
     %isLess = arith.cmpf olt, %left, %right : f64
     %numberLess = func.call @strict_boolean(%isLess) : (i1) -> f64
     return %numberLess : f64

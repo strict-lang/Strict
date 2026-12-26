@@ -128,7 +128,7 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 3
 	arguments = PayloadDecoder(entry).Arguments
 	isKind = Traits(function.types).IsSlot(owner, member)
-	chosen = isKind then -1 else Ownership(function).Argument(entry, member, slot)
+	chosen = isKind then -1 else Ownership(function).Argument(entry, member, slot, owner)
 	offset = Embedded(function).Offset(owner, member.Name)
 	target = MemoryEmission(function, position).Slot(Temp("op"), offset, "s" + slot)
 	if chosen >= 0

@@ -32,6 +32,12 @@ constant Paired = Parser(Tokenizer("1 is 1 then Couple(\"a\", 2) else Couple(1, 
 constant Held = Scope("Checker", "Checker")
 constant Checks = Scope("IsChecked", "Boolean")
 constant checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
+constant Traited = KnownTypes(
+	("Checker", "Guard", "Desk"),
+	(KnownTypes.NoMembers, Scope(("checker", "limit"), ("Checker", "Text")), Held),
+	(Checks, Checks, KnownTypes.NoMembers),
+	(Scope(" trait", "true"), Scope("from", "limit"), Scope("from", "checker"))
+)
 constant Picking = BranchTypes(TypeInference(checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Limiting = BranchTypes(
 	TypeInference(

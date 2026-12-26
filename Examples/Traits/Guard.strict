@@ -1,0 +1,9 @@
+has Checker
+has limit Text
+has age Number
+IsChecked(text Text) Boolean
+	Guard("ok", 3).IsChecked("ok") and Guard("ok", 3).IsChecked("no") is false
+	Guard(Guard("ok", 3), age = 4).age is 4 and Guard(Guard("ok", 3), age = 4).limit is "ok"
+	Guard("ok", 3) is Guard("ok", 3) and Guard("ok", 3) is not Guard("ok", 4)
+	Guard("ok", 3) to Text is "(ok, 3)"
+	text is limit
