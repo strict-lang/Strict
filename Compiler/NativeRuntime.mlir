@@ -25679,6 +25679,14 @@
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
     %two = arith.constant 2.0 : f64
+    %length = func.call @strict_list_length(%pair) : (f64) -> f64
+    %isEmpty = arith.cmpf oeq, %length, %zero : f64
+    cf.cond_br %isEmpty, ^blank, ^both
+  ^blank:
+    %isBlankText = arith.constant true
+    %blank = func.call @strict_list_text(%pair, %isBlankText) : (f64, i1) -> f64
+    return %blank : f64
+  ^both:
     %key = func.call @strict_list_get(%pair, %zero) : (f64, f64) -> f64
     %value = func.call @strict_list_get(%pair, %one) : (f64, f64) -> f64
     %keyConverted = func.call_indirect %keyText(%key) : (f64) -> f64

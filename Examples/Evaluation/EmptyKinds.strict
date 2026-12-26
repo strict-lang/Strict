@@ -1,0 +1,5 @@
+has item Number
+Told Text
+	EmptyKinds(1).Told is "||||1"
+	rows = (List(Wrapped) to Text) + "|" + (Dictionary(Text, Wrapped) to Text)
+	rows + "|" + (List(Text, Number) to Text) + "|" + (Dictionary(Text, Range) to Text) + "|" + item
