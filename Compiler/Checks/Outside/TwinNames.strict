@@ -1,0 +1,41 @@
+has folder Text
+has tool Text
+constant script = "Trials/Main.strict"
+constant judge = ("has Base Number", "Go Number", "\tAll.First.Score", "All Oracles", "\t(Oracle(Base), Oracle(1))")
+constant warned = ("has Num Number", "Double Number", "\tTasksTotal(3).Double is 6", "\tNum * 2")
+constant Sample = TwinNames("./obj/output/TwinNames", "")
+constant total = "21"
+constant trials = "/Trials"
+constant oracles = "/Tasks/Oracles"
+constant checking = "check Tasks"
+constant running = "run "
+constant warning = "TasksTotal.strict:line 1: " + TypePrefixes.Rule
+Write slow
+	Sample.Write is not Error and File(Sample.folder + "/" + script).Exists
+	for List(Text) + "/.git" + trials + oracles
+		Directory.Create(folder + value)
+	Score(trials, 2)
+	Score(oracles, 5)
+	File(folder + oracles + "/Judge.strict").Write(judge)
+	File(folder + "/Tasks/TasksTotal.strict").Write(warned)
+	File(folder + "/" + script).Write(("has logger", "Run", "\tlogger.Log((Oracle(3).Score + Judge(3).Go) to Text)"))
+Score(place Text, factor Number) slow
+	Directory.Create(Sample.folder + "/Tasks") is not Error and Sample.Score("/Tasks", 4) is not Error
+	File(Sample.folder + "/Tasks/Oracle.strict").ReadLines.Last is "\tVal * 4"
+	test = "\tOracle(3).Score is " + 3 * factor
+	File(folder + place + "/Oracle.strict").Write(("has Val Number", "Score Number", test, "\tVal * " + factor))
+Shorten(path Text) Text slow
+	Sample.Shorten("./Missing") is "./Missing"
+	if Process.OperatingSystem is not "Windows" or Directory.Exists(path) is false
+		return path
+	short = Process.RunTool("cmd", "/c for %I in (\"" + path + "\") do @echo %~sI").Output.Trim
+	short is "" then path else short
+Problem Text slow
+	Write
+	Directory.Change(folder)
+	ran = Ask(running + script, total) + Ask("test Tasks/Oracles unit", "All tests passed") + Ask(script, total)
+	short = running + "\"" + Shorten(folder) + "/" + script + "\""
+	spelled = Ask(short, total) + Ask(short.Replace("/", "\\"), total)
+	ran + spelled + Ask(checking, warning) + Ask(checking + "/TasksTotal.strict", warning)
+Ask(command Text, part Text) Text slow
+	CheckPaths.Expect(tool, command, 0, part)

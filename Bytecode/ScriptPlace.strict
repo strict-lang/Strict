@@ -8,6 +8,10 @@ constant math = List(Text) + "./Math/Size.strict"
 constant besides = List(Text) + "./Tries/Main.strict"
 constant loggers = List(Text) + "./Logger.strict"
 constant tried = "./Tries|Size.strict|Main.strict"
+constant worlds = "./Examples/Worlds/"
+constant Arena = ScriptPlace(worlds + "Arena", List(Text) + "Body.strict")
+constant bodies = (worlds + "Arena/Body.strict", worlds + "Starfall/Body.strict", worlds + "Arena/Ghost.strict")
+constant starfallUser = worlds + "Starfall/Flight.strict"
 Of(path Text, lines = List(Text)) ScriptPlace slow
 	"Regex.strict" is in ScriptPlace.Of("./Regex/Scratch.strict").names
 	ScriptPlace.Of("").folder is "." and ScriptPlace.Of("").names.Length is 0
@@ -28,6 +32,20 @@ Scope(files Texts) Text
 	Elsewhere.Scope(math + besides) is ""
 	used = TypeChoice.Names(files)
 	isQualified or (names - used).Length < names.Length then Mark else ""
+IsHiding(path Text, files Texts, main Text) Boolean slow
+	Arena.IsHiding(bodies.First, bodies, bodies.Last) is false
+	Arena.IsHiding(bodies(1), bodies.Slice(0, 2), bodies.Last)
+	Arena.IsHiding(bodies(1), bodies + starfallUser, bodies.Last) is false
+	if Path(path).PathOnly.text is folder or Path(path).FileName.text is not in names
+		return false
+	short = Path(path).FileName.RemoveExtension.text
+	folders = FolderTypes(files)
+	same = TypeChoice(List(Text)).FindSameName(files, ResolveCheck.TypeNames(files), short)
+	for files - same - main
+		lines = folders.LinesOf(value)
+		if TypeChoice(lines).UsedLine(short) > 0 and folders.Choice(lines).Chosen(same, value) is List(Text) + path
+			return false
+	true
 Mark Text
 	Own.Mark is tried and Naming.Mark is "|"
 	isQualified then "|" else folder + "|" + Text.Combine(names, "|")

@@ -106,12 +106,13 @@ BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
 	skipFolder = skip is "" then "" else Path(skip).PathOnly.text
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
+	place = ScriptPlace(skipFolder, beside)
 	own = Path(skip).FileName.RemoveExtension.text
 	mutable isUsed = false
 	for discovered
 		isUsed = isUsed or value is not skip and own is in SourceFiles(".").Mention(value)
 	for discovered
-		isShadowed = Path(value).PathOnly.text is not skipFolder and Path(value).FileName.text is in beside
+		isShadowed = place.IsHiding(value, discovered, skip)
 		if value is not Scripted.Path and (value is not skip or isUsed) and isShadowed is false
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native

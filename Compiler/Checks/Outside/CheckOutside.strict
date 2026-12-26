@@ -24,7 +24,7 @@ Run Number
 	Process.ChangeVariable(serverVariable, "0")
 	problem = File(tool).Exists then project.Try(FarProject.Own) + project.Ask(
 		"build App/Maths.strict web", 0, "Maths.html built"
-	) + Release(project) else "ToolNotFound: " + tool
+	) + Release(project) + TwinNames(project.folder + "/Twins", tool).Problem else "ToolNotFound: " + tool
 	Process.ChangeVariable(serverVariable, served)
 	Directory.Change(home)
 	if problem is not ""

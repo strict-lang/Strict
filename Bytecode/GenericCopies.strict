@@ -9,6 +9,7 @@ constant filling = InstructionEntry(InstructionType.LoadConstantToRegister, "Str
 constant Rows = TypeEntry("Strict/List(Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry("First", List(MemberEntry), own, List(InstructionEntry)))
 constant FarRows = TypeEntry("Strict/List(B/Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry("Last", List(MemberEntry), far, List(InstructionEntry)))
 constant Sample = GenericCopies((Rows, FarRows), Dictionary((own, "Choice"), (far, "Two_B_Choice"))).Prepare
+constant Plain = GenericCopies(List(TypeEntry) + TypeEntry(Rows, Name = "List(Choice)"), Sample.renames).Prepare
 constant Filled = TypeEntry("Strict/A/User", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", (holding, filling)))
 constant strict = "Strict/"
 Prepare GenericCopies
@@ -90,9 +91,10 @@ Flat(type Text) Text
 Sources(wanted Text) List(TypeEntry)
 	Sample.Sources("Strict/List(Two_B_Choice)") is Sample.types
 	Sample.Sources("Strict/Iterator(Two_B_Choice)").Length is 0
+	Plain.Sources("Strict/List(Two_B_Choice)") is Plain.types
 	flat = Flat(wanted)
 	for types
-		if value.Name.IndexOf("(") > 0 and Flat(value.Name) is flat
+		if value.Name.IndexOf("(") > 0 and Flat(Unwrap(value.Name)) is flat
 			value
 Copy(wanted Text, sources List(TypeEntry)) TypeEntry
 	Sample.Copy("Strict/List(Two_B_Choice)", Sample.types).methods.Length is 2
