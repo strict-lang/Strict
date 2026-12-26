@@ -142,7 +142,7 @@ addToLibrary({
 		strictWebGpu.flags.add(flag);
 		return flag;
 	},
-	$strictWebGpuFlush__deps: ['$strictWebGpu', '$strictWebGpuMobile'],
+	$strictWebGpuFlush__deps: ['$strictWebGpu', '$strictWebGpuCreated', '$strictWebGpuMobile'],
 	$strictWebGpuFlush: () => {
 		const encoder = strictWebGpu.encoder, staging = strictWebGpu.staging, device = strictWebGpu.device;
 		if (!encoder)

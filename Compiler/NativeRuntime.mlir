@@ -4137,7 +4137,7 @@
     %more = arith.cmpi slt, %index, %range#2 : i64
     cf.cond_br %more, ^scan, ^done
   ^scan:
-    %marked = func.call @strict_gc_mark_range(%range#0, %range#1) : (i64, i64) -> i64
+    %marked = func.call @strict_gc_mark_slots(%range#0, %range#1) : (i64, i64) -> i64
     %next = arith.addi %index, %one : i64
     cf.br ^table(%next : i64)
   ^done:
@@ -8762,8 +8762,9 @@
     %value = func.call @strict_gc_word(%at, %eight) : (i64, i64) -> i64
     %next = arith.addi %at, %eight : i64
     // a span is one 8 byte value, tag 32765 in bits 48-63. A 4 byte word (wasm) holds the tag in its own top 16
-    // bits, so the 48 bit test below never sees it and a full collection frees the window. The high half is at
-    // 4 mod 8; the low half is the word before it. Seeing the window keeps the text, MossWeb's seed is such a span
+    // bits, so the 48 bit test below never sees it and a full collection frees the window. The low half is the word
+    // before it, at any multiple of 4: Asyncify saves locals of 4 and 8 bytes one behind the other without gaps, so the
+    // second of two spans was lost. Seeing the window keeps the text, MossWeb's seed is such a span
     %spanFour = arith.constant 4 : i64
     %spanShift = arith.constant 16 : i64
     %spanMask = arith.constant 65535 : i64
@@ -8773,13 +8774,10 @@
     %narrowTag = arith.shrui %value, %spanShift : i64
     %narrowSpan = arith.andi %narrowTag, %spanMask : i64
     %isSpanHalf = arith.cmpi eq, %narrowSpan, %spanHalfTag : i64
-    %slot = arith.andi %at, %spanFour : i64
-    %isHighSlot = arith.cmpi eq, %slot, %spanFour : i64
     %lowAt = arith.subi %at, %spanFour : i64
     %hasLow = arith.cmpi uge, %lowAt, %aligned : i64
     %isWasmSpan = arith.andi %isNarrowWord, %isSpanHalf : i1
-    %isAlignedSpan = arith.andi %isWasmSpan, %isHighSlot : i1
-    %isKeptSpan = arith.andi %isAlignedSpan, %hasLow : i1
+    %isKeptSpan = arith.andi %isWasmSpan, %hasLow : i1
     cf.cond_br %isKeptSpan, ^spanHalf, ^classify
   ^spanHalf:
     %lowHalf = llvm.call @strict_word(%lowAt) : (i64) -> i64

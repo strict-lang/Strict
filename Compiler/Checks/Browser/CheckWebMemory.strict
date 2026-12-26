@@ -96,6 +96,29 @@ constant source = (
 	"\tfor many",
 	"\t\tShard((seed + index * scale) / seven, (seed + index) / thirteen, \"\", List(Shard))"
 )
+constant pieces = (
+	"has logger",
+	"constant size = 200000",
+	"constant cut = 5000",
+	"constant letters = \"abcdefgh\"",
+	"Run",
+	"\tlogger.Log(\"one\" + Hold(3, size) + \" two\" + Hold(5, size + 1))",
+	"Hold(seed Number, length Number) Text",
+	"\tWebTwiceApp.Hold(0, cut * 3) is \" a5000true b5001true\"",
+	"\tleft = Spell(seed).Repeat(length).Substring(cut, cut)",
+	"\tright = Spell(seed + 1).Repeat(length).Substring(cut, cut + 1)",
+	"\tCollected + Show(left, seed) + Show(right, seed + 1)",
+	"Collected Text",
+	"\tWebTwiceApp.Collected is \"\"",
+	"\tProcess.Collect",
+	"\t\"\"",
+	"Spell(place Number) Text",
+	"\tWebTwiceApp.Spell(1) is \"b\"",
+	"\tletters(place) to Text",
+	"Show(piece Text, place Number) Text",
+	"\tWebTwiceApp.Show(\"bb\", 1) is \" b2true\"",
+	"\t\" \" + piece(0) + piece.Length + (piece is Spell(place).Repeat(piece.Length))"
+)
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
 	if nodes is Error or nodes.Length is 0
@@ -105,7 +128,8 @@ Run Number
 	Directory.Create(folder)
 	File(folder + "/Shard.strict").Write(shard)
 	node = nodes.First + "/node"
-	differing = CheckWebLoops.Compare(folder, node, source)
+	lost = CheckWebLoops.Compare(folder, node, pieces)
+	differing = lost is "" then CheckWebLoops.Compare(folder, node, source) else lost
 	found = differing is "" then Grow(folder, node) else differing
 	Directory.Delete(folder)
 	if found is not ""

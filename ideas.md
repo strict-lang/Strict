@@ -19,6 +19,7 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - One global per distinct text literal, so `kind is "Number"` compares pointers (memcmp is 2.6 % of a VM step). First step: name them by content hash like the `@dp` defaults.
 - A child process ends with its parent on macOS too. First step: a kqueue NOTE_EXIT watcher on the parent, checked by `Runtime/CheckTests.strict` on a Mac.
 - Precise roots on the web: Asyncify keeps dead locals, so old values can stay in memory. First step: reference locals in a shadow stack frame.
+- A short piece cut out of a long text keeps the whole text in memory (`strict_text_part`). First step: when a full collection finds only small pieces of a large text, copy them and free it.
 - Method names in stack traces on macOS (same calls, untested) and on the web (no frames yet).
 - Profile lines and stage times drawn live in the app, only with `STRICT_BUILD_PROFILE` or a new `STRICT_RUNTIME_PROFILE`.
 - An .ogg (Vorbis) encoder beside `ImageCodec`, DeltaEngine's synthesizer calls ffmpeg today.
