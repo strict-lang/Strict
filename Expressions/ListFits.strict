@@ -62,6 +62,8 @@ Elements(type Text) Texts
 	Scaling.Elements("Bytes") is ("Byte")
 	Scaling.Elements("List(Bytes, Numbers)") is ("Bytes", "Numbers")
 	Scaling.Elements("Byte").Length is 0
+	Scaling.Elements("List(Number, Text)s") is ("List(Number, Text)")
+	Scaling.Elements("List(List(Number, Text)s)") is ("List(Number, Text)s")
 	if type.StartsWith(Opening)
 		return Instantiation(types).Arguments(type)
 	types.IsPlural(type) then List(Text) + types.ElementType(type) else List(Text)

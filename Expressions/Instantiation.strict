@@ -46,6 +46,7 @@ constant collections = (TypeName.List, TypeName.Dictionary, "Iterator")
 constant unknown = "Unknown"
 constant list = "List("
 constant dictionary = "Dictionary("
+constant severalEnd = ")s"
 Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Node(NodeKind.Call, "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
@@ -112,9 +113,17 @@ Arguments(instanceType Text) Texts
 	Pairing.Arguments("Couple(Text, Number)") is ("Text", "Number")
 	Pairing.Arguments("Couple(List(Text, Number), Number)") is ("List(Text, Number)", "Number")
 	Pairing.Arguments("Couple").Length is 0
+	Pairing.Arguments("List(Text, Number)s") is ("List(Text, Number)")
+	Pairing.Arguments("List(List(Text, Number)s)") is ("List(Text, Number)s")
+	Pairing.Arguments("Dictionary(Text, List(Text, Number)s)") is ("Text", "List(Text, Number)s")
 	Instantiation(Boxed).Name(Boxing, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Box(Text, Number)"
-	if instanceType.IndexOf("(") < 0
+	open = instanceType.IndexOf("(") + 1
+	if open is 0
 		return List(Text)
+	if instanceType.EndsWith(severalEnd)
+		return List(Text) + instanceType.Substring(0, instanceType.Length - 1)
+	if instanceType.IndexOf(severalEnd) > 0
+		return HeaderEntries.Adding.SplitTypes(instanceType.Substring(open, instanceType.Length - open - 1))
 	for Parser(Tokenizer(instanceType).Tokens).Parse.children
 		value to Text
 Members(typeName Text, members Scope) Scope

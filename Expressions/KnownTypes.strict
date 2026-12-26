@@ -182,6 +182,7 @@ ElementType(typeName Text) Text
 	Sample.ElementType("List(Number or Text)") is "Number or Text"
 	Sample.ElementType("List(Text, Number)") is unknown
 	Sample.ElementType("Dictionary(Text, Number)s") is "Dictionary(Text, Number)"
+	Sample.ElementType("List(List(Text, Number)s)") is "List(Text, Number)s"
 	if typeName is in (TypeName.Number, "Range", TypeName.Text, TypeName.List)
 		return typeName is TypeName.Text then "Character" else typeName is TypeName.List then several else TypeName.Number
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false

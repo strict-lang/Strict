@@ -1,0 +1,13 @@
+Measure(count Number) Numbers
+	PairRows.Measure(1) is (3, 2, 2, 2)
+	first = ((count, "a"), (3, "b"))
+	rows = (first, ((count, "a"), (3, "b")), ((count, "a"), (3, "c")))
+	(rows.Length, rows.Unique.Length, rows.Count(first), rows.Unique(0).Length)
+Show(count Number) Text
+	PairRows.Show(1) is "(((1, a), (3, b)), ((1, a), (3, c)))"
+	first = ((count, "a"), (3, "b"))
+	(first, first, ((count, "a"), (3, "c"))).Unique to Text
+IsFound(count Number) Boolean
+	PairRows.IsFound(1)
+	first = ((count, "a"), (3, "b"))
+	first is in (((count, "b"), (3, "b")), ((count, "a"), (3, "b")))
