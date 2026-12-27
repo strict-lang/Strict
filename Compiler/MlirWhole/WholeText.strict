@@ -142,4 +142,4 @@ Guard(entry InstructionEntry, kinds Number, at Number) Texts
 	if WholeKinds(function).Extra(entry, WholeFunction(function).Callee(entry)) is 0
 		return List(Text)
 	loaded = "%t" + at + "wl" + (kinds - 1)
-	(List(Text) + function.Load(loaded, "%instance")) + WholeDescribed(at, kinds - 1).Lines(loaded)
+	(List(Text) + function.Load(loaded, "%instance")) + WholeDescribed(at, kinds - 1).Lines(loaded)
