@@ -3,6 +3,7 @@ has isSplitting = false
 has typeMap = Dictionary(Text, Number)
 has affected = Dictionary(Text, Boolean)
 has previous = Dictionary(Text, TypeEntry)
+has whole = Dictionary(Text, Boolean)
 constant MadeError = InstructionEntry.Invoke(0, ("Strict/Error", "from", "Strict/Error"), List(Number), -1)
 constant AnyError = InstructionEntry.LoadAnyError(0)
 constant readTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)
@@ -44,14 +45,14 @@ constant boxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, 
 constant indexedNames = Inliner(TypePlace.SameNamed.types, typeMap = TypePlace.SameNamed.Keys)
 constant mutableText = "Mutable("
 Inlined List(TypeEntry)
-	Calling.Name is "Run" and Caller.Name is "Strict/Caller"
+	Calling.Name is "Run" and Caller.Name is "Strict/Caller" and First.declaredType is "Strict/Number"
 	Calling.parameters is (MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false))
 	Calling.declaredType is "Strict/Number" and Calling.instructions(0).texts is ("numbers")
 	Calling.instructions(1).texts is ("Strict/List(Number)", "X", "Strict/Number")
-	Calling.instructions(2).payload is (1) and First.instructions(2).payload is (1)
-	First.declaredType is "Strict/Number" and Listed.members is (Elements)
+	Calling.instructions(2).payload is (1) and First.instructions(2).payload is (1) and Listed.members is (Elements)
 	Listed.Name is "Strict/List(Number)" and First.instructions.Length is 4
 	Again.Name is "Again" and Again.declaredType is "None"
+	Inliner(Sample, whole = Dictionary(("Strict/Caller.Run", true))).Inlined.First.methods.First is Calling
 	Sample.Inlined.First.methods.First.instructions.Length is 6
 	indexed = typeMap.Length is 0 then TypePlace(types).Keys else typeMap
 	isSplitting then ExpandedTypes(ExpandedTypes(types, indexed), indexed) else ExpandedTypes(types, indexed)
@@ -67,7 +68,7 @@ ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeE
 		updated(index) = isCached then previous(current.Name) else TypeEntry(
 			current.Name,
 			current.members,
-			Inliner(updated, isSplitting, resolved).Methods(current)
+			Inliner(updated, isSplitting, resolved, whole = whole).Methods(current)
 		)
 	updated
 Methods(type TypeEntry) List(MethodEntry)
@@ -83,7 +84,8 @@ Methods(type TypeEntry) List(MethodEntry)
 	Inliner((Caller, Owner)).Inlinable(Caller, CallingY, InstructionEntry.Return(1)).Name is "Y"
 	for type.methods
 		isTest = isSplitting is false and value.Name.StartsWith(TestCodegen.Runner)
-		body = isTest then value.instructions else Expand(type, value.instructions, 3)
+		isWhole = isTest or type.Name + "." + value.Name is in whole
+		body = isWhole then value.instructions else Expand(type, value.instructions, 3)
 		MethodEntry(value.Name, value.parameters, value.declaredType, body, value.Slots)
 Expand(owner TypeEntry, instructions List(InstructionEntry), depth Number) List(InstructionEntry)
 	Sample.Expand(Caller, Calling.instructions, 0) is Calling.instructions

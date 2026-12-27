@@ -3,6 +3,9 @@ constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
 constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
 constant switch = "STRICT_RUN"
 constant emitted = ".emitted"
+constant Following = "follow"
+constant quotedJoin = "\" \""
+constant lookSeconds = 0.1
 constant calling = "obj/output/StepInputs/native/Changing.c"
 IsStepped(setting = Process.Variable(switch)) Boolean
 	Running.IsStepped(Scripted.Linking) and Running.IsStepped("") is false
@@ -28,7 +31,8 @@ Inputs(source Text) Text native
 	constant called = Stepping.Inputs(changing)
 	File(calling).Write("int Changing(int value) { return 1; }") is not Error
 	Stepping.Inputs(changing) is not called
-	if arguments(0) is not Scripted.Linking
+	StepRequest(List(Text) + Following).Inputs(changing) is Stepping.Inputs(changing)
+	if arguments(0) is not in (Scripted.Linking, Following)
 		return ""
 	files = SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))
 	StepCode.Digest(Directory.Current + "\n" + Text.Combine(Stamps(files + NativeInputs(files).Inputs), "\n"))
@@ -64,14 +68,17 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	program = module.Text
 	problem = NativeBuild.Failure(program)
 	place = StepImage.Place(source)
-	saved = problem is "" then StepImage.Save(place, program, StepImage.Note(libraries, inputs)) else Error(problem)
+	notes = StepImage.Note(libraries, inputs) + StepImage.Shapes(module.types)
+	saved = problem is "" then StepImage.Save(place, program, notes) else Error(problem)
 	if saved is Error
 		logger.Log(saved.Name)
 	Answer(ran, code = saved is Error then 1 else 0, emission = module.memory.Kept(module.Cached))
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
 	cached = StepImage.Place(source) + emitted
-	memory = known.Prepared(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
+	stored = known.Prepared(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
+	kept = LongMethods(types, TypePlace(types).Keys).Names
+	memory = EmissionMemory(stored, inlined = InlinedMemory(stored.inlined, Kept = kept))
 	folder = NativeFolder(gated = types)
 	compiled = folder.Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory)
 	EmitModule(
@@ -83,4 +90,31 @@ Finish(code Number, setting = Process.Variable(switch)) Number native
 	if IsStepped(setting) is false or code is not 0
 		return code
 	image = File(StepImage.Place(arguments(1))).ReadText
+	ignore(IsWatched)
 	image is Error then Error(image.Name) else StepImage(image).Start(arguments.Slice(1, arguments.Length - 1))
+IsWatched Boolean native
+	StepCode.IsRunning(Process.Id) and StepCode.IsRunning(0) is false
+	StepCode.IsFollowing(StepImage.Place(arguments(1)), "\"" + Watching.Replace("|", quotedJoin) + "\"")
+Watching Text
+	Running.Watching.EndsWith("|follow|Examples/Sum.strict|" + Process.Id)
+	Text.Combine((Process.Current.executable, Following, arguments(1), Process.Id to Text), "|")
+Follow native
+	StepRequest((Following, "Examples/Sum.strict", "0")).Follow is not Error
+	home = Directory.Current
+	source = Command.Project(List(Text) + Find(arguments(1))).First
+	mutable last = ""
+	for as long as StepCode.IsRunning(arguments(2) to Number)
+		WholeFile("").Begin
+		now = Inputs(source)
+		if now is not last
+			Report(source, now)
+		last = now
+		Process.Wait(lookSeconds)
+	Directory.Change(home)
+Report(source Text, inputs Text) native
+	Stepping.Report("obj/output/Missing.strict", "") is Error
+	if StepImage(File(StepImage.Place(source)).ReadText).IsFrom(inputs)
+		return
+	ran = Process.RunTool(Process.Current.executable, Scripted.Linking + " \"" + source + "\"")
+	if (ran.Output + ran.error).Trim is not ""
+		logger.Log((ran.Output + ran.error).Trim)

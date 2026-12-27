@@ -96,7 +96,7 @@ Inline(types List(TypeEntry), prior = InlinedMemory.Empty) List(TypeEntry)
 		inlined = prior
 		return prior.Pick(types)
 	affected = prior.Affect(types, changed)
-	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined).Inlined
+	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined, prior.Kept).Inlined
 	Phases.Report(
 		"Frontend / inlining (" + (
 			affected.Length > 0 then affected.Length else types.Length
@@ -119,7 +119,9 @@ Inline(types List(TypeEntry), prior = InlinedMemory.Empty) List(TypeEntry)
 		) + ofLabel + types.Length + typesLabel,
 		before
 	)
-	inlined = InlinedMemory(InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split), key)
+	inlined = InlinedMemory(
+		InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split), key, Kept = prior.Kept
+	)
 	split
 Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable("STRICT_STAGE"))
 	Directory.Create(stagePkg + "/obj") is not Error

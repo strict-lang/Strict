@@ -13,6 +13,14 @@
 #include <windows.h>
 #elif !defined(__wasm__)
 #include <dlfcn.h>
+#include <errno.h>
+#include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+extern char** environ;
 #endif
 #if !defined(STEP_LOOP) && defined(__clang__) && __has_attribute(musttail) && (defined(__x86_64__) || defined(__aarch64__))
 #define STEP_TAIL 1
@@ -38,7 +46,7 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 /* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
 typedef struct body { cell* code; const cell* pool; int64_t cells; } body;
-typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; } method;
+typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
@@ -735,6 +743,9 @@ static int is_linked(const char* library)
 #else
 	void* found = dlopen(library, RTLD_NOW);
 #endif
+	for (int index = 0; index < opened; index++)
+		if (libraries[index] == found)
+			return 1;
 	if (found && opened < LIBRARIES)
 		libraries[opened++] = found;
 	return found != 0;
@@ -844,9 +855,12 @@ static const char* take(char* part)
 	char* rest = name ? strchr(name + 1, ' ') : 0;
 	if (!strncmp(part, "library ", 8))
 		return is_linked(part + 8) ? 0 : part + 8;
+	if (rest && !strncmp(part, "shape ", 6))
+		find_method(part, (size_t)(rest - part))->held = rest + 1;
 	if (!rest || (strncmp(part, "value ", 6) && strncmp(part, "method ", 7)))
 		return 0;
 	method* found = find_method(name + 1, (size_t)(rest - name - 1));
+	found->held = rest + 1;
 	if (*part == 'v')
 		found->address = placed(rest + 1);
 	else
@@ -857,31 +871,360 @@ static const char* take(char* part)
 	}
 	return 0;
 }
-/* Takes all parts of an image, an empty line is between two of them, and says what is missing. The text stays in memory */
+/* The next part of a text, an empty line is between two of them, at is moved behind it */
+static char* next_part(char** at, const char* end)
+{
+	char* part = *at;
+	for (char* line = part; line && (line = memchr(line, '\n', (size_t)(end - line))); )
+		if (*++line == '\n')
+		{
+			line[-1] = 0;
+			*at = line + 1;
+			return part;
+		}
+	*at = 0;
+	return part;
+}
+static char* kept_text(double image, size_t* size)
+{
+	*size = (size_t)strict_text_size(image);
+	char* text = malloc(*size + 1);
+	if (text)
+	{
+		memcpy(text, strict_text(image), *size);
+		text[*size] = 0;
+	}
+	return text;
+}
+/* Takes all parts of an image and says what is missing. The text stays in memory */
+static struct { char* text; size_t size; } loaded;
 STRICT_EXPORT double StepCode_Load(double self, double image)
 {
 	static _Thread_local char problem[300];
-	size_t size = (size_t)strict_text_size(image);
-	char* text = malloc(size + 1);
+	size_t size;
+	char *text = kept_text(image, &size), *at = text;
 	const char* missing = 0;
 	if (!text)
 		return strict_text_result("NotEnoughMemory");
-	memcpy(text, strict_text(image), size);
-	text[size] = 0;
 	begin();
-	for (char *part = text, *at = text; part; )
+	while (at)
 	{
-		char* line = memchr(at, '\n', (size_t)(text + size - at));
-		at = line ? line + 1 : 0;
-		if (at && *at != '\n')
-			continue;
-		if (at)
-			*line = 0;
-		const char* lost = take(part);
+		const char* lost = take(next_part(&at, text + size));
 		missing = missing ? missing : lost;
-		part = at = at ? at + 1 : 0;
 	}
+	loaded.text = text;
+	loaded.size = size;
 	end();
 	snprintf(problem, sizeof problem, missing ? "MissingLibrary: %s" : "%s", missing ? missing : "");
 	return strict_text_result(problem);
+}
+
+/* A later image for a program that runs: only what differs is taken. A part is a method, a value or the members of a type */
+enum { SAME, REACHES, CHANGED };
+typedef struct { method* named; char *text, state; int64_t first, end; } part;
+typedef struct { part* parts; int64_t count, *used, uses; const char* reshaped; } later;
+static int is_method(const part* one) { return *one->text == 'm'; }
+static const char* content(const part* one) { return strchr(strchr(one->text, ' ') + 1, ' ') + 1; }
+static int is_other(const part* one)
+{
+	const char *new = content(one), *old = one->named->held;
+	size_t size = is_method(one) ? strcspn(new, "\n") : strlen(new);
+	return !old || strncmp(old, new, size) || !(is_method(one) ? is_end(old[size]) : !old[size]);
+}
+static part* part_of(later* image, const method* named)
+{
+	return named && named->part > 0 && named->part <= image->count && image->parts[named->part - 1].named == named ?
+		image->parts + named->part - 1 : 0;
+}
+static part* named_part(later* image, const char* start, const char* name, const char* ending)
+{
+	char full[512];
+	int size = snprintf(full, sizeof full, "%s%s%s", start, name, ending);
+	return size < (int)sizeof full ? part_of(image, find_method(full, (size_t)size)) : 0;
+}
+/* The parts each method names, a name comes after @ */
+static void find_uses(later* image)
+{
+	for (int64_t index = 0; index < image->count; index++)
+	{
+		part* one = image->parts + index;
+		one->first = image->uses;
+		for (const char* at = is_method(one) ? one->text : 0; at && (at = strchr(at, '@')); )
+		{
+			size_t size = strcspn(++at, " \n");
+			const part* other = part_of(image, find_method(at, size));
+			if (other)
+				image->used[image->uses++] = other - image->parts;
+		}
+		one->end = image->uses;
+	}
+}
+/* A method is changed when its steps or a value it names are, and reaches a change when it calls such a method */
+static void find_changes(later* image)
+{
+	for (int isAgain = 1; isAgain; )
+	{
+		isAgain = 0;
+		for (int64_t index = 0; index < image->count; index++)
+		{
+			part* one = image->parts + index;
+			char state = one->state;
+			for (int64_t use = one->first; use < one->end && state != CHANGED; use++)
+			{
+				const part* other = image->parts + image->used[use];
+				if (other->state != SAME)
+					state = !is_method(other) && other->state == CHANGED ? CHANGED : REACHES;
+			}
+			isAgain |= state != one->state;
+			one->state = state;
+		}
+	}
+}
+/* What a changed method kept for itself (a list written out, a kernel) begins empty, one that runs keeps the old one */
+static void renew_kept(later* image, const part* one)
+{
+	for (int64_t use = one->first; use < one->end; use++)
+	{
+		part* other = image->parts + image->used[use];
+		if (!is_method(other) && (*other->named->name == 'l' || *other->named->name == 'f'))
+			other->state = CHANGED;
+	}
+}
+/* A constant that was made and reaches a change is made again when it is read next */
+static int is_made_again(later* image, const part* one)
+{
+	const char* name = one->named->name;
+	size_t size = strlen(name);
+	char constant[400];
+	if (!is_method(one) || one->state == SAME || size < 7 || size > 399 || strcmp(name + size - 6, "Cached"))
+		return 0;
+	snprintf(constant, sizeof constant, "%.*s", (int)size - 6, name);
+	const part *state = named_part(image, "s", constant, ""), *value = named_part(image, "k", constant, "");
+	int64_t made = 2;
+	return state && value && state->state == SAME && __atomic_compare_exchange_n((int64_t*)state->named->address, &made, 0, 0,
+		__ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+}
+static int read_parts(later* image, char* text, size_t size)
+{
+	int64_t lines = 1, names = 1;
+	for (const char* at = text; (at = memchr(at, '\n', (size_t)(text + size - at))); at++)
+		lines += at[1] == '\n';
+	for (const char* at = text; (at = memchr(at, '@', (size_t)(text + size - at))); at++)
+		names++;
+	image->parts = calloc((size_t)lines, sizeof(part));
+	image->used = malloc((size_t)names * sizeof(int64_t));
+	if (!image->parts || !image->used)
+		return 0;
+	for (char* at = text; at; )
+	{
+		char *one = next_part(&at, text + size), *name = strchr(one, ' '), *rest = name ? strchr(name + 1, ' ') : 0;
+		int isShape = !strncmp(one, "shape ", 6);
+		if (!rest || (!isShape && strncmp(one, "value ", 6) && strncmp(one, "method ", 7)))
+			continue;
+		method* named = isShape ? find_method(one, (size_t)(rest - one)) : find_method(name + 1, (size_t)(rest - name - 1));
+		image->parts[image->count] = (part){ named, one };
+		int isOther = is_other(image->parts + image->count);
+		if (isShape && isOther && named->held)
+			image->reshaped = one + 6;
+		image->parts[image->count].state = isOther && !isShape ? CHANGED : SAME;
+		named->part = ++image->count;
+	}
+	return 1;
+}
+/* Everything points into the later image now, a method it no longer has keeps its steps for a call that still comes */
+static void keep_later(const later* image, char* text, size_t size)
+{
+	for (int64_t index = 0; index < image->count; index++)
+	{
+		const part* one = image->parts + index;
+		one->named->held = content(one);
+		if (one->named->text)
+			one->named->text = strchr(one->text, '\n') ? strchr(one->text, '\n') + 1 : 0;
+	}
+	for (int slot = 0; slot < SLOTS; slot++)
+	{
+		method* one = methods[slot];
+		if (!one || !one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
+			continue;
+		one->held = 0;
+		one->text = one->text ? strdup(one->text) : 0;
+	}
+	free(loaded.text);
+	loaded.text = text;
+	loaded.size = size;
+}
+/* Takes what differs in a later image while the program runs, a method that runs ends as it began. Says how much it was,
+   nothing is taken when a type has other members: values the program holds were made with the ones before */
+static const char* renew(char* text, size_t size)
+{
+	static char told[200];
+	later made = { 0 };
+	int methods = 0, constants = 0;
+	begin();
+	int isRead = text && read_parts(&made, text, size);
+	if (!isRead || made.reshaped)
+	{
+		snprintf(told, sizeof told, isRead ? "%.*s has other members, start the program again to use them" : "NotEnoughMemory",
+			isRead ? (int)strcspn(made.reshaped, " ") : 0, isRead ? made.reshaped : "");
+		end();
+		free(made.parts);
+		free(made.used);
+		free(text);
+		return told;
+	}
+	find_uses(&made);
+	find_changes(&made);
+	for (int64_t index = 0; index < made.count; index++)
+		if (made.parts[index].state == CHANGED && is_method(made.parts + index))
+			renew_kept(&made, made.parts + index);
+	for (int isValue = 1; isValue >= 0; isValue--)
+		for (int64_t index = 0; index < made.count; index++)
+		{
+			part* one = made.parts + index;
+			if (one->state != CHANGED || is_method(one) == isValue)
+				continue;
+			methods += is_method(one) && strncmp(one->named->name, "strict_", 7);
+			take(one->text);
+		}
+	for (int64_t index = 0; index < made.count; index++)
+		constants += is_made_again(&made, made.parts + index);
+	keep_later(&made, text, size);
+	snprintf(told, sizeof told, "%d methods and %d constants changed", methods, constants);
+	end();
+	free(made.parts);
+	free(made.used);
+	return methods + constants ? told : "";
+}
+STRICT_EXPORT double StepCode_Renew(double self, double image)
+{
+	size_t size;
+	char* text = kept_text(image, &size);
+	return strict_text_result(renew(text, size));
+}
+
+/* While the program runs a thread looks at the file of its image and takes what a later one has, the command that writes
+   the file after a change starts a second after the program, a short one ends before */
+#if !defined(__wasm__)
+static struct { char *image, *command; int64_t seen; } followed;
+#if defined(_WIN32)
+#define THREAD(name) static DWORD WINAPI name(LPVOID given)
+static void pause_for(int milliseconds) { Sleep((DWORD)milliseconds); }
+static int64_t stamp_of(const char* path)
+{
+	WIN32_FILE_ATTRIBUTE_DATA found;
+	if (!GetFileAttributesExA(path, GetFileExInfoStandard, &found) || !found.nFileSizeLow)
+		return 0;
+	return ((int64_t)found.ftLastWriteTime.dwHighDateTime << 32 | found.ftLastWriteTime.dwLowDateTime) * 31 + found.nFileSizeLow;
+}
+static void start(char* command)
+{
+	STARTUPINFOA how = { .cb = sizeof how };
+	PROCESS_INFORMATION made;
+	if (!CreateProcessA(0, command, 0, 0, 1, 0, 0, 0, &how, &made))
+		return;
+	CloseHandle(made.hThread);
+	CloseHandle(made.hProcess);
+}
+static int is_running(int64_t id)
+{
+	HANDLE found = OpenProcess(SYNCHRONIZE, 0, (DWORD)id);
+	int isWaiting = found && WaitForSingleObject(found, 0) == WAIT_TIMEOUT;
+	if (found)
+		CloseHandle(found);
+	return isWaiting;
+}
+#else
+#define THREAD(name) static void* name(void* given)
+static void pause_for(int milliseconds)
+{
+	struct timespec time = { milliseconds / 1000, milliseconds % 1000 * 1000000L };
+	nanosleep(&time, 0);
+}
+static int64_t stamp_of(const char* path)
+{
+	struct stat found;
+	if (stat(path, &found) || !found.st_size)
+		return 0;
+#if defined(__APPLE__)
+	return ((int64_t)found.st_mtimespec.tv_sec * 1000000000 + found.st_mtimespec.tv_nsec) * 31 + found.st_size;
+#else
+	return ((int64_t)found.st_mtim.tv_sec * 1000000000 + found.st_mtim.tv_nsec) * 31 + found.st_size;
+#endif
+}
+static void start(char* command)
+{
+	char* const words[] = { "sh", "-c", command, 0 };
+	pid_t made;
+	posix_spawn(&made, "/bin/sh", 0, 0, words, environ);
+}
+static int is_running(int64_t id) { return !kill((pid_t)id, 0) || errno == EPERM; }
+#endif
+static char* whole_file(const char* path, size_t* size)
+{
+	FILE* file = fopen(path, "rb");
+	char* text = 0;
+	if (!file)
+		return 0;
+	fseek(file, 0, SEEK_END);
+	*size = (size_t)ftell(file);
+	rewind(file);
+	text = malloc(*size + 1);
+	if (text)
+		text[fread(text, 1, *size, file)] = 0;
+	fclose(file);
+	return text;
+}
+THREAD(follow)
+{
+	pause_for(1000);
+	start(followed.command);
+	for (;;)
+	{
+		pause_for(20);
+		int64_t now = stamp_of(followed.image);
+		if (!now || now == followed.seen)
+			continue;
+		pause_for(10);
+		if (stamp_of(followed.image) != now)
+			continue;
+		size_t size = 0;
+		char* text = whole_file(followed.image, &size);
+		const char* told = text ? renew(text, size) : "";
+		followed.seen = now;
+		if (*told)
+			printf("%s\n", told);
+		fflush(stdout);
+	}
+	return 0;
+}
+#endif
+STRICT_EXPORT double StepCode_IsFollowing(double self, double image, double command)
+{
+#if defined(__wasm__)
+	return 0;
+#else
+	size_t size;
+	followed.image = kept_text(image, &size);
+	followed.command = kept_text(command, &size);
+	if (!followed.image || !followed.command)
+		return 0;
+	followed.seen = stamp_of(followed.image);
+#if defined(_WIN32)
+	HANDLE made = CreateThread(0, 0, follow, 0, 0, 0);
+	if (made)
+		CloseHandle(made);
+	return made != 0;
+#else
+	pthread_t made;
+	return !pthread_create(&made, 0, follow, 0) && !pthread_detach(made);
+#endif
+#endif
+}
+STRICT_EXPORT double StepCode_IsRunning(double self, double process)
+{
+#if defined(__wasm__)
+	return 0;
+#else
+	return is_running((int64_t)process);
+#endif
 }

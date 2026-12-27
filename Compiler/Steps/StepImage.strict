@@ -9,9 +9,18 @@ constant entry = "main"
 constant noted = StepProgram.Version + "\n\nsources 12"
 constant ending = "." + Scripted.Linking
 constant saved = "obj/output/StepSaved.steps"
+constant slots = "shape StepBox 1\n\nvalue sStepKept_0 $0\n\nvalue kStepKept_0 #0.0\n\nvalue lStepSeen_0_1 $0\n\nvalue cStep $5\n\n"
+constant making = "acquire 1 @sStepKept_0\nif_eq 1 $2 >5 >2\ncall_d_ 2 @StepKept_0\nstore @kStepKept_0 $0 2\n"
+constant keeping = "method StepKept_0Cached 2\n" + making + "release @sStepKept_0 $2\nload 3 @kStepKept_0 $0\nreturn 3\n\n"
+constant using = "method StepTop_0 3\ncall_d_ 1 @StepKept_0Cached\nreturn 1\n\nmethod StepValue_0 4\nload 1 @cStep $0\n"
+constant counting = "method StepSeen_0 5\ncount 1 @lStepSeen_0_1 $1\nsitofp 2 1\nreturn 2\n\n"
+constant Whole = slots + keeping + counting + using + "sitofp 2 1\nreturn 2\n\nmethod StepKept_0 1\nreturn #7"
+constant noInputs = List(Number)
 Place(source Text) Text
 	StepImage.Place("./Examples/Sum.strict") is "./Examples/obj/Sum.steps"
-	Path(source).PathOnly.text + "/obj/" + Path(source).RemoveExtension.FileName.text + ending
+	StepImage.Place("Sum.strict") is "./obj/Sum.steps"
+	folder = Path(source).PathOnly.text
+	(folder is "" then "." else folder) + "/obj/" + Path(source).RemoveExtension.FileName.text + ending
 Save(path Text, program Text, notes = List(Text)) Text native
 	Directory.Create("obj/output") is not Error
 	StepImage.Save(saved, StepProgram.Module) is saved and File(saved).ReadText is Sample.text
@@ -38,6 +47,18 @@ Note(libraries Texts, inputs Text) Texts
 	for libraries
 		notes = notes + (linked + TypeSource.Absolute(value))
 	notes
+Shapes(types List(TypeEntry)) Texts
+	StepImage.Shapes(List(TypeEntry) + TypeEntry.HelloLogger).First.StartsWith("shape HelloLogger ")
+	StepImage.Shapes(List(TypeEntry) + TypeEntry("A(B, C)", List(MemberEntry))).First.StartsWith("shape A(B,C) ")
+	for types
+		"shape " + value.Name.Replace(" ", "") + " " + Digest128.Hash(Laid(value.members))
+Laid(members List(MemberEntry)) Text
+	StepImage.Laid(List(MemberEntry) + MemberEntry.SevenMember + MemberEntry.LoggerMember) is "logger Strict/Logger 0 0,"
+	mutable parts = List(Mutable(Text))
+	for members
+		if value.IsConstant is false
+			parts.Add(value.Name + " " + value.typeName + " " + value.Bits + " " + value.Count + ",")
+	Text.Combine(parts, "")
 Start(arguments Texts) Number native
 	Sample.Start(("Sample", "one")) is 5
 	StepImage(StepProgram.Read(Text.Combine(arguing, "\n")).Packed).Start(("Sample", "one", "two")) is 3
@@ -58,3 +79,14 @@ Load Text native
 	StepImage("method A 1\nreturn #-1.25\n\nmethod B 2\nreturn #2e3").Load is ""
 	StepCode.Enter("A", List(Number)) is -1.25 and StepCode.Enter("B", List(Number)) is 2000
 	StepCode.Load(text)
+Renew Text native
+	StepCode.Connect > 0 and StepImage(Whole).Load is "" and StepCode.Enter("StepTop_0", noInputs) is 7
+	StepCode.Enter("StepSeen_0", noInputs) is 0 and StepCode.Enter("StepSeen_0", noInputs) is 1
+	StepImage(Whole).Renew is "" and StepCode.Enter("StepSeen_0", noInputs) is 2
+	StepImage(Whole.Replace("StepKept_0 1\nreturn #7", "StepKept_0 9\nreturn #9")).Renew.StartsWith("1 methods and 1 ")
+	StepCode.Enter("StepTop_0", noInputs) is 9 and StepCode.Enter("StepValue_0", noInputs) is 5
+	StepImage(Whole.Replace("cStep $5", "cStep $6").Replace("StepSeen_0 5", "StepSeen_0 6")).Renew.StartsWith("3")
+	StepCode.Enter("StepValue_0", noInputs) is 6 and StepCode.Enter("StepSeen_0", noInputs) is 0
+	StepCode.Enter("StepTop_0", noInputs) is 7
+	StepImage(Whole.Replace("shape StepBox 1", "shape StepBox 2")).Renew.StartsWith("StepBox has other members")
+	StepCode.Renew(text)

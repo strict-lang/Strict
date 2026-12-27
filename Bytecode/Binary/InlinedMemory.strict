@@ -4,6 +4,7 @@ has Split = Dictionary(Text, TypeEntry)
 has SkipsKey = ""
 has Linked List(TypeEntry)
 has Signatures Texts
+has Kept = Dictionary(Text, Boolean)
 constant Empty = InlinedMemory(Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry))
 constant samplePair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant nextPair = (

@@ -27,7 +27,7 @@ Run(arguments Texts) Number
 	asked = stepping.Ask
 	command = asked.Length > 0 then asked(0) else ""
 	CommandLimit(Scripted.Pack(asked)).Begin(command)
-	if command is in (coordinatorText, serve, "linked", status)
+	if command is in (coordinatorText, serve, "linked", status, StepRequest.Following)
 		Host(command, arguments, resident)
 		return 0
 	rebuilt = command is closed then StrangerTest(arguments).Code else SelfBuild(
@@ -52,13 +52,15 @@ Host(command Text, arguments Texts, resident Resident) slow
 		mutable coordinator = Coordinator
 		return coordinator.Serve
 	if command is serve
-		ServerFamily("").LimitPool
 		return Serve(arguments.Length > 1 then Resident(resident.root, arguments(1)) else resident)
 	if command is status
 		return Coordinator.Report
+	if command is StepRequest.Following
+		return StepRequest(arguments).Follow
 	rest = arguments.Slice(1, arguments.Length - 1)
 	NativeChunks(rest(2)).Save(rest(0), rest(1), rest.Slice(3, rest.Length - 3))
 Serve(resident Resident) slow
+	ServerFamily("").LimitPool
 	Directory.Change(RealPath.Home)
 	server = resident.Opened
 	if server is Error

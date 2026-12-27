@@ -1,0 +1,65 @@
+has types List(TypeEntry)
+has places = Dictionary(Text, Number)
+constant one = InstructionEntry.LoopBegin(0, -1)
+constant ended = InstructionEntry.Jump(InstructionType.LoopEnd, 2)
+constant going = InstructionEntry.Invoke(1, ("Strict/Game", "Go", "None"), List(Number), -1)
+constant Go = MethodEntry("Go", List(MemberEntry), "None", (one, InstructionEntry.Invoke(1, ("Strict/Game", "Draw", "None"), List(Number), -1), ended))
+constant Draw = MethodEntry("Draw", List(MemberEntry), "None", (one, ended))
+constant Game = TypeEntry("Strict/Game", List(MemberEntry), (Go, Draw))
+constant Starting = TypeEntry("Strict/Start", List(MemberEntry), List(MethodEntry) + MethodEntry(Go, Name = "Run", instructions = going))
+constant Sample = LongMethods((Starting, Game))
+Names Dictionary(Text, Boolean)
+	Sample.Names is Dictionary(("Strict/Game.Go", true))
+	LongMethods(List(TypeEntry)).Names.Length is 0
+	mutable names = Dictionary(Text, Boolean)
+	for types.Length is 0 then List(MethodEntry) else types.First.methods
+		if value.Name is "Run"
+			names = Walk(types.First, value, names)
+	SelectLooped(names)
+SelectLooped(names Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	Sample.SelectLooped(Dictionary(("a", true), ("b", false))).Length is 1
+	mutable looped = Dictionary(Text, Boolean)
+	for names
+		if value.Value
+			looped(value.Key) = true
+	looped
+Walk(type TypeEntry, method MethodEntry, seen Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	Sample.Walk(Starting, Starting.methods.First, Dictionary(Text, Boolean)).Length is 2
+	Sample.Walk(Game, Inliner.NoMethod, Dictionary(Text, Boolean)).Length is 0
+	key = type.Name + "." + method.Name
+	if method.Name is "" or key is in seen
+		return seen
+	calls = Outside(method.instructions)
+	inliner = Inliner(types, typeMap = places)
+	mutable found = seen
+	found(key) = HasLoop(method.instructions)
+	for calls
+		next = inliner.TypeOf(value.texts(0))
+		if IsConstant(next, value.texts(1)) is false
+			found = Walk(next, inliner.Declare(next, value), found)
+	found
+IsConstant(type TypeEntry, name Text) Boolean
+	Sample.IsConstant(Game, "Go") is false
+	constant size = MemberEntry("Size", "Strict/Number", List(InstructionEntry), true)
+	Sample.IsConstant(TypeEntry(Game, members = List(MemberEntry) + size), "Size")
+	for type.members
+		if value.IsConstant and value.Name is name
+			return true
+	false
+HasLoop(instructions List(InstructionEntry)) Boolean
+	Sample.HasLoop(Go.instructions) and Sample.HasLoop(List(InstructionEntry) + going) is false
+	for instructions
+		if value.kind is InstructionType.LoopBegin
+			return true
+	false
+Outside(instructions List(InstructionEntry)) List(InstructionEntry)
+	Sample.Outside(Go.instructions).Length is 0 and Sample.Outside(List(InstructionEntry) + going) is (going)
+	Sample.Outside(Go.instructions + going) is (going)
+	mutable depth = 0
+	mutable calls = List(Mutable(InstructionEntry))
+	for instructions
+		isEnd = value.kind is InstructionType.LoopEnd
+		depth = depth + (value.kind is InstructionType.LoopBegin then 1 else isEnd then -1 else 0)
+		if depth is 0 and value.kind is InstructionType.Invoke
+			calls.Add(value)
+	calls
