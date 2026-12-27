@@ -1,0 +1,50 @@
+has numbers
+constant unknown = 0 / 0
+constant endless = 1 / 0
+constant outside = "SliceOutOfRange"
+Cut(text, at Number, count Number) Text
+	Cut("abcab", 1, 2) is "bc"
+	Cut("abcab", unknown, 2) is "SubstringOutOfRange"
+	Cut("abcab", 1, unknown) is "SubstringOutOfRange"
+	piece = text.Substring(at, count)
+	piece is Error then piece.Name else piece
+Find(text, start Number) Number
+	Find("abcab", 1) is 3
+	Find("abcab", unknown) is -1
+	Find("\u00e9bcab", unknown) is -1
+	text.IndexOf("a", start)
+Slice(at Number, count Number) Text
+	WildPlaces((5, 6, 7)).Slice(1, 2) is "(6, 7)"
+	WildPlaces((5, 6, 7)).Slice(unknown, 2) is outside
+	WildPlaces((5, 6, 7)).Slice(1, unknown) is outside
+	part = numbers.Slice(at, count)
+	part is Error then part.Name else part to Text
+Swap(at Number) Text
+	WildPlaces((5, 6, 7)).Swap(0) is "(7, 6)"
+	WildPlaces((5, 6, 7)).Swap(unknown) is "IndexOutOfRange"
+	left = numbers.SwapRemoved(at)
+	left is Error then left.Name else left to Text
+Reach(times Number) Number
+	Reach(endless) is 15
+	Reach(1e300) is 15
+	Reach(2) is 0
+	Reach(-endless) is 0
+	for times
+		if index is 3
+			return index * 5
+	0
+Climb(end Number) Number
+	Climb(endless) is 25
+	Climb(1e19) is 25
+	Climb(4) is 0
+	for Range(2, end)
+		if value is 5
+			return value * 5
+	0
+Descend(end Number) Number
+	Descend(-1e300) is -10
+	Descend(-1) is 0
+	for Range(0, end)
+		if value is -2
+			return value * 5
+	0

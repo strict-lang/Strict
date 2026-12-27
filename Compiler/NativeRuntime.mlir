@@ -18696,8 +18696,8 @@
     %destination = llvm.load %destinationSlot : !llvm.ptr -> f64
     llvm.store %zero, %destinationSlot : f64, !llvm.ptr
     %length = func.call @strict_list_length(%list) : (f64) -> f64
-    %below = arith.cmpf olt, %position, %zero : f64
-    %above = arith.cmpf oge, %position, %length : f64
+    %below = arith.cmpf ult, %position, %zero : f64
+    %above = arith.cmpf uge, %position, %length : f64
     %outside = arith.ori %below, %above : i1
     cf.cond_br %outside, ^error, ^inside
   ^error:
@@ -22042,7 +22042,9 @@
     %spanFrom = llvm.getelementptr %spanData[%spanOffset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %spanCount = arith.subi %spanSize, %spanOffset : i64
     %spanShort = arith.cmpi slt, %spanCount, %noBytes : i64
-    cf.cond_br %spanShort, ^missing, ^spanSearch
+    %spanUnknown = arith.cmpf uno, %start, %start : f64
+    %spanOutside = arith.ori %spanShort, %spanUnknown : i1
+    cf.cond_br %spanOutside, ^missing, ^spanSearch
   ^spanSearch:
     %needle = func.call @strict_text_data(%search) : (f64) -> !llvm.ptr
     %needleSize = func.call @strict_text_size(%search) : (f64) -> i64
@@ -22062,7 +22064,7 @@
     cf.cond_br %fromStart, ^search, ^measure
   ^measure:
     %textLength = func.call @strict_text_long(%text) : (f64) -> f64
-    %short = arith.cmpf ogt, %start, %textLength : f64
+    %short = arith.cmpf ugt, %start, %textLength : f64
     cf.cond_br %short, ^missing, ^search
   ^search:
     %from = llvm.getelementptr %a[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
@@ -22171,9 +22173,9 @@
     %fromEnd = arith.addf %textLength, %start : f64
     %first = arith.select %negativeStart, %fromEnd, %start : f64
     %last = arith.addf %first, %length : f64
-    %beforeText = arith.cmpf olt, %first, %zero : f64
-    %negativeCount = arith.cmpf olt, %length, %zero : f64
-    %pastEnd = arith.cmpf ogt, %last, %textLength : f64
+    %beforeText = arith.cmpf ult, %first, %zero : f64
+    %negativeCount = arith.cmpf ult, %length, %zero : f64
+    %pastEnd = arith.cmpf ugt, %last, %textLength : f64
     %outsideStart = arith.ori %beforeText, %negativeCount : i1
     %outside = arith.ori %outsideStart, %pastEnd : i1
     cf.cond_br %outside, ^outOfRange, ^inside
@@ -22237,9 +22239,9 @@
     %fromEnd = arith.addf %textLength, %start : f64
     %first = arith.select %negativeStart, %fromEnd, %start : f64
     %last = arith.addf %first, %length : f64
-    %beforeText = arith.cmpf olt, %first, %zero : f64
-    %negativeCount = arith.cmpf olt, %length, %zero : f64
-    %pastEnd = arith.cmpf ogt, %last, %textLength : f64
+    %beforeText = arith.cmpf ult, %first, %zero : f64
+    %negativeCount = arith.cmpf ult, %length, %zero : f64
+    %pastEnd = arith.cmpf ugt, %last, %textLength : f64
     %outsideStart = arith.ori %beforeText, %negativeCount : i1
     %outside = arith.ori %outsideStart, %pastEnd : i1
     cf.cond_br %outside, ^outOfRange, ^inside
@@ -22281,7 +22283,9 @@
     %startIndex = arith.fptosi %start : f64 to i64
     %fromIndex = arith.maxsi %startIndex, %none : i64
     %fromOffset = func.call @strict_text_offset(%text, %fromIndex) : (f64, i64) -> i64
-    %from = arith.sitofp %fromOffset : i64 to f64
+    %fromByte = arith.sitofp %fromOffset : i64 to f64
+    %isUnknown = arith.cmpf uno, %start, %start : f64
+    %from = arith.select %isUnknown, %start, %fromByte : f64
     %at = func.call @strict_text_find(%text, %search, %from) : (f64, f64, f64) -> f64
     %index = func.call @strict_text_indexed(%text, %at) : (f64, f64) -> f64
     return %index : f64

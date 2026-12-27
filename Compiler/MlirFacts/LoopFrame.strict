@@ -6,8 +6,9 @@ constant outerVariable = "%v_outer"
 constant vOuterIndex = "%v_outer.index"
 constant outerIndex = "outer.index"
 constant loop = ", ^loop"
+constant below = "olt"
 RangeBounds(entry InstructionEntry) Texts
-	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 14
+	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 26
 	prefix = Temps(position).Temp("")
 	start = Cut(prefix + "b", entry.payload(0))
 	end = Cut(prefix + "e", entry.payload(2))
@@ -21,8 +22,16 @@ RangeBounds(entry InstructionEntry) Texts
 Cut(name Text, register Number) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).Cut("%t0b", 2).Last is "    %t0b = arith.sitofp %t0bcut : i64 to f64"
 	start = IrText.Indent + name
-	cut = start + "cut = arith.fptosi " + name + "raw : f64 to i64"
-	(function.Load(name + "raw", "%r" + register), cut, start + " = arith.sitofp " + name + "cut : i64 to f64")
+	raw = name + "raw"
+	near = Within(name + "hi", raw, "ogt") + Within(name + "lo", name + "hi", below)
+	cut = start + "cut = arith.fptosi " + name + "lo : f64 to i64"
+	whole = start + " = arith.sitofp " + name + "cut : i64 to f64"
+	(List(Text) + function.Load(raw, "%r" + register)) + near + (cut, whole)
+Within(name Text, given Text, side Text) Texts
+	LoopFrame(EmitLoops.Counting.function, 0).Within("%a", "%b", "ogt")(1) is "    %ao = arith.cmpf ogt, %b, %al : f64"
+	known = IrText.Indent + name + "l = arith.constant " + (side is below then "-" else "") + "9223372036854774784.0 : f64"
+	past = IrText.Indent + name + "o = arith.cmpf " + side + ", " + given + ", " + name + "l : f64"
+	(known, past, IrText.Indent + name + " = arith.select " + name + "o, " + name + "l, " + given + IrText.OfF64)
 WholeCount(prefix Text) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").Last is "    %t0n = arith.sitofp %t0nt : i64 to f64"
 	constant whole = IrText.Indent + prefix + "nt = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : i64"

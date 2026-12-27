@@ -37,11 +37,11 @@ constant Spelling = EmitLoops(EmitFunction(List(TypeEntry) + TypeEntry.Character
 constant indexVariable = "%v_index"
 constant valueVariable = "%v_value"
 Temp(suffix Text) Text
-	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 14
+	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 26
 	Counting.Temp("k") is "%t0k"
 	"%t" + position + suffix
 Begin Texts
-	Counting.Begin.Length is 19
+	Counting.Begin.Length is 22
 	"  ^loop2exit:" is in BodyWiring.Begin(EmitLoops(SerialFill.Texting.function, 2))
 	BodyWiring.Begin(Doubling).IndexOf("@strict_gpu_run(") < BodyWiring.Begin(Doubling).IndexOf("^floop2fast:")
 	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(LoopGroups.Norming.function, 2).Begin
@@ -98,16 +98,17 @@ Element Text
 		return IrText.Indent + Temp("g") + call + operands + types
 	IrText.Indent + Temp("g") + " = func.call @strict_hoisted_item(" + operands + " : (!llvm.ptr, f64, i64, f64) -> f64"
 CountBounds(entry InstructionEntry) Texts
-	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1)).Length is 6
-	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1))(4) is "    %t0n = arith.maximumf %t0ns, %t0b : f64"
+	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1)).Length is 9
+	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1))(7) is "    %t0n = arith.maximumf %t0ns, %t0b : f64"
 	constant start = IrText.Indent + Temp("b") + " = arith.constant 0.0 : f64"
-	constant whole = IrText.Indent + Temp("i") + " = arith.fptosi " + Temp("v") + " : f64 to i64"
+	constant whole = IrText.Indent + Temp("i") + " = arith.fptosi " + Temp("vm") + " : f64 to i64"
 	constant signed = IrText.Indent + Temp("ns") + " = arith.sitofp " + Temp("i") + " : i64 to f64"
 	constant count = IrText.Indent + Temp("n") + " = arith.maximumf " + Temp("ns") + ", " + Temp("b") + " : f64"
 	constant step = IrText.Indent + Temp("s") + " = arith.constant 1.0 : f64"
 	loaded = function.Load(Temp("v"), "%r" + entry.payload(0))
 	if StepEntry(function, position).Collection is ""
-		return (start, loaded, whole, signed, count, step)
+		near = LoopFrame(function, position).Within(Temp("vm"), Temp("v"), "ogt")
+		return (start, loaded) + near + (whole, signed, count, step)
 	collection = StepEntry(function, position).Collection
 	constant counter = collection is TypeName.Text then "strict_text_length" else "strict_list_length"
 	(start, loaded, MemoryEmission(function, position).Call(Temp("n"), counter, List(Text) + Temp("v")), step)

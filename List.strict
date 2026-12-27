@@ -170,7 +170,7 @@ Slice(start Number, count Number) List
 	first = start.Truncated
 	taken = count.Truncated
 	offset = first < 0 then Length + first else first
-	if taken is not 0 and (offset < 0 or taken < 0 or offset + taken > Length)
+	if taken is not 0 and (offset >= 0 and taken >= 0 and offset + taken <= Length) is false
 		return SliceOutOfRange
 	for Range(offset, offset + taken)
 		elements(value)

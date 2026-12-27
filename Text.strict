@@ -135,7 +135,7 @@ Substring(start Number, length = End) Text
 	"abcd".Substring(0, -2) is SubstringOutOfRange
 	offset = start < 0 then Length + start else start
 	count = length is End then Length - offset else length
-	if offset < 0 or count < 0 or offset + count > Length
+	if (offset >= 0 and count >= 0 and offset + count <= Length) is false
 		return SubstringOutOfRange
 	for Range(offset, offset + count)
 		characters(index)
