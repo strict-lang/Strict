@@ -3,6 +3,9 @@
    less are kept sign extended, a Boolean is 0 or 1. Operands: 5 is a cell, #1.5 a number, #0x7FF8000000000000 its bits,
    ~1.5 a number of 32 bits, $-3 an integer, @name a function or a value of the program, &d_iii@name the address compiled code calls a
    function at (its result and inputs as for calls), >12 the line a jump goes to. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -189,14 +192,19 @@ static double __attribute__((noinline)) enter(const method* callee, const cell* 
 	cell* frame = (cell*)__builtin_alloca((size_t)(made->cells + 2) * sizeof(cell)) + 1;
 	for (int64_t index = 0; index < count; index++)
 		frame[index] = values[index];
+	/* told_places finds the methods a thread is in by these marks, none stays behind when a method ends */
+	volatile cell* mark = frame + made->cells;
+	mark->i = (int64_t)callee ^ (int64_t)mark;
 #ifdef STEP_TAIL
-	return ((handler)made->code->p)(made->code, frame, made->pool);
+	double result = ((handler)made->code->p)(made->code, frame, made->pool);
 #else
 	step at = made->code;
 	while (at)
 		at = ((handler)at->p)(at, frame, made->pool);
-	return frame[-1].d;
+	double result = frame[-1].d;
 #endif
+	mark->i = 0;
+	return result;
 }
 HANDLER(own)
 {
@@ -823,6 +831,60 @@ STRICT_EXPORT double StepCode_Launch(double self, double name)
 	memset(&started, 0, sizeof started);
 	return found && (found->body || found->text) ? enter(found, values, 2) : 0.0 / 0.0;
 }
+/* The end of the stack of this thread, 0 when it is not known or the thread is on another one now */
+static const cell* stack_end(const cell* now)
+{
+#if defined(_WIN32)
+	ULONG_PTR low, high;
+	GetCurrentThreadStackLimits(&low, &high);
+#elif defined(__APPLE__)
+	uintptr_t high = (uintptr_t)pthread_get_stackaddr_np(pthread_self()), low = high - pthread_get_stacksize_np(pthread_self());
+#elif defined(__linux__)
+	pthread_attr_t kept;
+	void* start = 0;
+	size_t size = 0;
+	if (pthread_getattr_np(pthread_self(), &kept))
+		return 0;
+	pthread_attr_getstack(&kept, &start, &size);
+	pthread_attr_destroy(&kept);
+	uintptr_t low = (uintptr_t)start, high = low + size;
+#else
+	uintptr_t low = 0, high = 0;
+#endif
+	return (uintptr_t)now >= low && (uintptr_t)now < high ? (const cell*)high : 0;
+}
+/* The methods of the program this thread is in when it ends with a fault, as strict_places_print names those of a
+   compiled one: strict_places_fill of the program writes the address and the place of each method */
+#define DEEPEST 64
+static void told_places(void)
+{
+	cell here = { 0 };
+	const cell* end = stack_end(&here);
+	const method* filling = find_method("strict_places_fill", 18);
+	const cell* table = (const cell*)find_method("strict_places", 13)->address;
+	if (!end || !table || (!filling->body && !filling->text))
+		return;
+	cell count = { enter(filling, &here, 0) };
+	const method** owners = calloc((size_t)count.i + 1, sizeof(method*));
+	for (int slot = 0; slot < SLOTS && owners; slot++)
+		for (int64_t index = 0; index < count.i && methods[slot] && methods[slot]->entry; index++)
+			if (table[2 * index].p == methods[slot]->entry)
+				owners[index] = methods[slot];
+	int told = 0;
+	for (const cell* at = &here; at < end && told < DEEPEST && owners; at++)
+	{
+		const method* marked = (const method*)(at->i ^ (int64_t)at);
+		for (int64_t index = 0; index < count.i && marked; index++)
+			if (owners[index] == marked)
+			{
+				const char* place = table[2 * index + 1].p;
+				printf("\tat %s in %s\n", place, place + strlen(place) + 1);
+				told++;
+				break;
+			}
+	}
+	free(owners);
+}
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
    the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */
 static int exchanged;
@@ -836,6 +898,10 @@ static double is_interpreted(double self)
 	(void)self;
 	return 1;
 }
+/* What a program calls besides the runtime: a Dictionary with a Byte as key empties its places at once */
+static const struct { const char* name; void* place; } called[] = {
+	{ "memcpy", (void*)memcpy }, { "memset", (void*)memset }, { "memcmp", (void*)memcmp }, { "malloc", (void*)malloc },
+	{ "strict_process_edits", (void*)edits_done } };
 STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int64_t count)
 {
 	for (int64_t index = 0; index < count; index++, names += strlen(names) + 1)
@@ -846,10 +912,12 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 	/* Process.IsInterpreted: a program in steps was started by strict run, only the code of the runtime is compiled */
 	names = "strict_process_isinterpreted";
 	find_method(names, strlen(names))->address = (void*)is_interpreted;
-	names = "memcpy";
-	find_method(names, strlen(names))->address = (void*)memcpy;
-	names = "strict_process_edits";
-	find_method(names, strlen(names))->address = (void*)edits_done;
+	for (size_t index = 0; index < sizeof called / sizeof *called; index++)
+		find_method(called[index].name, strlen(called[index].name))->address = called[index].place;
+	names = "strict_places_teller";
+	void (*teller)(void (*)(void)) = (void (*)(void (*)(void)))find_method(names, strlen(names))->address;
+	if (teller)
+		teller(told_places);
 }
 static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
 /* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */

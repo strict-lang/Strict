@@ -4535,7 +4535,23 @@
   // the Strict methods on the stack when memory runs out: the generated strict_places_fill writes the address and the
   // where text (Type.Method, file) of every method into strict_places only then, strict_stack_starts gives the frames
   llvm.mlir.global internal constant @strict_place_format("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00\09at %s in %s\0A\00") : !llvm.array<30 x i8>
+  // a program in the steps of strict run tells its methods itself (StepCode.c), 0 in a compiled one
+  llvm.mlir.global internal @strict_places_told(0 : i64) : i64
+  func.func private @strict_places_teller(%teller: !llvm.ptr) {
+    %slot = llvm.mlir.addressof @strict_places_told : !llvm.ptr
+    llvm.store %teller, %slot : !llvm.ptr, !llvm.ptr
+    return
+  }
   func.func private @strict_places_print() {
+    %tellerSlot = llvm.mlir.addressof @strict_places_told : !llvm.ptr
+    %teller = llvm.load %tellerSlot : !llvm.ptr -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isTold = llvm.icmp "ne" %teller, %null : !llvm.ptr
+    cf.cond_br %isTold, ^teller, ^compiled
+  ^teller:
+    llvm.call %teller() : !llvm.ptr, () -> ()
+    return
+  ^compiled:
     %limit = arith.constant 64 : i64
     %frames = llvm.alloca %limit x i64 : (i64) -> !llvm.ptr
     %found = func.call @strict_stack_starts(%frames, %limit) : (!llvm.ptr, i64) -> i64
