@@ -72,9 +72,10 @@ Build(folder Text) Text
 	Adding.Build(entered + "/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
 	project = folder.StartsWith(TypeSource.Root + "/") then "" else TypeSource.Project(folder)
 	home = Directory.Current
+	root = project is "" then TypeSource.Root else TypeSource.Absolute(TypeSource.Root)
 	Directory.Change(project is "" then home else project)
 	inside = project is "" then folder else TypeSource.Inside(project, folder).Substring(2)
-	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, TypeSource.Root)
+	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, root)
 	library = built.StartsWith(BuiltText) then Version(built.Substring(BuiltText.Length)) else ""
 	Directory.Change(home)
 	library is "" then built else BuiltText + (project is "" then "" else project + "/") + library
