@@ -268,7 +268,12 @@ Fallback(owner Text, key Text) Text
 	Parts.IsComputed("Part", "buffer") is false
 	shined.Fallback("Part", "Shine mask") is "Curve.Flat"
 	Parts.Fallback("Part", "light") is "0"
-	values.inference.types.ParameterScope(owner).TypeOf(key + " default")
+	types = values.inference.types
+	text = types.ParameterScope(owner).TypeOf(key + " default")
+	type = ParameterType(owner, key)
+	if text is "" or Steps(List(Text)).IsConstrained(type, types) is false
+		return text
+	Parse(text).Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Negate) then type + "(" + text + ")" else text
 Qualify(owner Text, fallback Text) Node
 	Lit.Qualify("Part", "Light(1)") to Text is "Light(1)"
 	shined.Qualify("Part", "Curve.Flat").Kind is NodeKind.Member

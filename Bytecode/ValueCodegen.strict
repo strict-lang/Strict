@@ -190,7 +190,8 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 	spread = isSpread then KindTests(value).Spread(node.children(0), TypeOf(node, block), block) else node
 	if spread.Kind is NodeKind.Converted
 		return Expression(spread, block)
-	if isTurned and StepRounding(value).IsCut(TypeOf(node.children(0), block), node.children(1).text)
+	source = isTurned then TypeOf(node.children(0), block) else ""
+	if isTurned and Steps(List(Text)).IsNarrowed(source, node.children(1).text, inference.types)
 		return StepRounding(value).Narrow(node, block)
 	instance = Expression(node.children(0), block, true)
 	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false

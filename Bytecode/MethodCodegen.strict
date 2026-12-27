@@ -80,10 +80,13 @@ Loop(body Node, block CodeBlock, returnType Text) CodeBlock
 	loops = LoopCodegen(value)
 	member = values.inference.types.ValueOf(returnType)
 	loop = BranchValues(returnType).LastLoop(body)
-	isLooped = loop.Kind is NodeKind.For and loops.Aggregation(body, returnType) is in ("", "add")
-	isListed = isLooped and ListFits(values.inference.types).IsList(member)
+	added = loop.Kind is NodeKind.For then loops.Aggregation(body, returnType) else TypeName.None
+	isListed = added is in ("", "add") and ListFits(values.inference.types).IsList(member)
+	types = values.inference.types
+	isTotal = added is in ("sum", "product") and types.BaseName(values.target.TypeName) is not TypeName.List
+	isLimited = isTotal and Steps(List(Text)).IsConstrained(returnType, types)
 	valued = isListed then values.TypeOf(loop.children.Last.children.Last, loops.Declare(loop, block)) else returnType
-	if valued is returnType
+	if valued is returnType and isLimited is false
 		return loops.Aggregate(body, block, returnType)
 	values.Expression(Node(NodeKind.Call, returnType, forResults), loops.Aggregate(body, block, member))
 Production(body Node, block CodeBlock) Node

@@ -33,6 +33,7 @@ constant Sample = ValueFits(
 		Scope(Enumerated, Marked)
 	)
 )
+constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
 constant open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
 constant mixes = "List(Numbers)"
 constant plain = ("Boolean", "Number", "Text")
@@ -41,6 +42,7 @@ constant mapOf = "Dictionary("
 constant spelled = ("Text", "Character", "Characters")
 constant Trait = " trait"
 constant Enumerated = " enumerated"
+constant Limited = " constrained"
 constant Marked = "true"
 constant fromTypes = "from types"
 IsWrong(given Text, wanted Text) Boolean
@@ -93,6 +95,8 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	(Sample.IsListFitting("Range", mixes, 2) or Sample.IsListFitting("List(Number or Text)", mixes, 2)) is false
 	items = Items(given)
 	kinds = Items(wanted)
+	if given.StartsWith(mapOf) and wanted.StartsWith(mapOf) and IsNarrowing(items.First, kinds.First)
+		return false
 	if items.Length is 0 or kinds.First is given
 		return kinds.Length is 1 and kinds.First is in open + given or IsHeld(given, wanted, depth)
 	item = TypeParts(items.First).Split(TypeParts.OrText).First
@@ -102,6 +106,15 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 		if isRow and IsList(kind) or Fits(items(value.Minimum(items.Length - 1)), kind, depth - 1) is false
 			return false
 	true
+IsNarrowing(given Text, wanted Text) Boolean
+	Limiting.IsNarrowing("List(Text, Number)", "List(Text, Meter)")
+	Limiting.IsNarrowing("List(Text, Meter)", "List(Text, Meter)") is false
+	Sample.IsNarrowing("List(Text, Number)", "List(Text, Meter)") is false
+	kinds = TypeParts(given).Arguments
+	for TypeParts(wanted).Arguments
+		if index < kinds.Length and kinds(index) is not in open + value and Of(value, parameters).TypeOf(Limited) is not ""
+			return true
+	false
 IsHeld(given Text, wanted Text, depth Number) Boolean
 	Sample.IsHeld("Plain", "Text", 1) and Sample.IsHeld("Plain", "Texts", 1) is false
 	Sample.IsHeld("Wrap(Text)", "Text", 1) and Sample.IsHeld("Wrap(Text)", "Number", 1) is false
@@ -160,13 +173,12 @@ IsKnown(type Text) Boolean
 	IsList(type) or IsBase(type) or Index(TypeParts(type).Base) >= 0
 IsList(type Text) Boolean
 	Sample.IsList("Numbers") and Sample.IsList("Dictionary(Text, Number)") and Sample.IsList("Wrap(Text)") is false
-	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or IsPlural(type)
+	Sample.IsList("Number") is false and Sample.IsList("s") is false
+	isPlural = type.Length > 1 and type.EndsWith("s") and Index(type) < 0
+	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or isPlural
 IsBase(type Text) Boolean
 	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false
 	type is in plain + TypeName.Character
-IsPlural(type Text) Boolean
-	Sample.IsPlural("Numbers") and Sample.IsPlural("Number") is false and Sample.IsPlural("s") is false
-	type.Length > 1 and type.EndsWith("s") and Index(type) < 0
 Items(type Text) Texts
 	Sample.Items("Numbers") is ("Number") and Sample.Items("Number").Length is 0
 	Sample.Items("List") is (TypeName.Generic) and Sample.Items("Range") is (TypeName.Number)

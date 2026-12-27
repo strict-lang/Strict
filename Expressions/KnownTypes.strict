@@ -5,6 +5,12 @@ has parameters Scopes
 has positions = Dictionary(Text, Number)
 constant NoMembers = Scope(List(Text), List(Text))
 constant NoMemberPair = (NoMembers, NoMembers)
+constant Limiting = KnownTypes(
+	("Percent", TypeName.Number, TypeName.List),
+	(Scope("number", TypeName.Number), NoMembers, Scope("elements", "Generics")),
+	(Scope("Triple", "Percent"), Scope("Floor", TypeName.Number), Scope("Sum", TypeName.Generic)),
+	(Scope(TypeShape.Constrained, "true"), NoMembers, NoMembers)
+)
 constant Checks = Scope(List(Text) + "IsChecked", List(Text) + "Boolean")
 constant Traits = KnownTypes(("Checker", "Plain", "Mock"), (NoMembers, NoMembers, Scope(List(Text) + "checker", List(Text) + "Checker")), (Checks, Checks, NoMembers), (NoMembers, NoMembers, NoMembers))
 constant CountMembers = Scope(("number", "unused"), ("Number", "Unused"))
@@ -210,17 +216,22 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	Sample.ResolvedType("Count(Number)", "Twice", 1) is "Count(Number)"
 	mapping.ResolvedType("Dictionary(Text, Number)", "Sorted", 1) is "List(List(Text, Number))"
 	mapping.ResolvedType("Dictionary(Text, Number)", "+", 1) is "Dictionary(Text, Number)"
+	Limiting.ResolvedType("Percent", "Floor", 3) is TypeName.Number
+	Limiting.ResolvedType("Percent", "Triple", 3) is "Percent"
+	Limiting.ResolvedType("Percents", "Sum", 3) is TypeName.Number
 	type = DeclaredType(instanceType, name, depth)
 	if type is ""
 		return unknown
 	resolved = Instantiation(value).Resolve(instanceType, name, type)
+	steps = Steps(List(Text))
 	if resolved is not ""
-		return resolved
+		return name is in ("Sum", "Average") then steps.Loosen(resolved, value) else resolved
 	if type is TypeName.List and BaseName(instanceType) is TypeName.Dictionary and name is not in ("+", "-")
 		return Instantiation(value).PairType(instanceType, TypeName.List)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
 	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is TypeName.Any
-	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type
+	isTaken = isInherited and type is ValueOf(instanceType) and steps.IsConstrained(instanceType, value) is false
+	isOwn or isTaken then instanceType else type
 ValueOf(typeName Text) Text
 	Sample.ValueOf(TypeName.Text) is ""
 	Sourced.ResolvedType("A", "from", 1) is TypeName.Number and Sourced.ResolvedType("A", "Copy", 1) is "A"

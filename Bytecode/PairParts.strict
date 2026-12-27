@@ -90,7 +90,7 @@ IsOther(given Text, wanted Text) Boolean
 	isSpelled = given is in (TypeName.Character, TypeName.Text) and wanted is in (TypeName.Character, TypeName.Text)
 	isCode = wanted is TypeName.Character and TypeName.Number is in (given, types.ValueOf(given))
 	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
-	isSpelled or isCode or isHeld or StepRounding(values).IsCut(given, wanted)
+	isSpelled or isCode or isHeld or Steps(List(Text)).IsNarrowed(given, wanted, types)
 HasPairs(node Node) Boolean
 	Plain.HasPairs(Mixed) and Plain.HasPairs(Mapped)
 	Plain.HasPairs(Mixed.children(0)) is false and Plain.HasPairs(ValueCodegen.One) is false

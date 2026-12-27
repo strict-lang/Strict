@@ -7,6 +7,13 @@ constant stepText = "Step"
 constant stepTextText = " step"
 constant Narrow = " values"
 constant Byting = KnownTypes("Byte", Scope("number", "Number"), KnownTypes.NoMembers, Scope(Narrow, "256"))
+constant Limiting = KnownTypes(
+	"Percent",
+	Scope("number", "Number"),
+	KnownTypes.NoMembers,
+	Scope(TypeShape.Constrained, "true")
+)
+constant orText = " or "
 constant bitsText = "Bits is "
 constant byteLine = "has number with value >= 0 and value.Bits is 8"
 Of(nameIndex Number) Text
@@ -60,7 +67,55 @@ AddNarrow(scope Scope, lines Texts) Scope
 Widen(type Text, types KnownTypes) Text
 	Steps(List(Text)).Widen("Byte", Byting) is TypeName.Number
 	Steps(List(Text)).Widen(TypeName.Text, Byting) is TypeName.Text
-	types.ParameterScope(type).TypeOf(Narrow) is "" then type else TypeName.Number
+	Steps(List(Text)).Widen("Percent", Limiting) is TypeName.Number
+	types.ParameterScope(type).TypeOf(Narrow) is "" then Loosen(type, types) else TypeName.Number
+Loosen(type Text, types KnownTypes) Text
+	Steps(List(Text)).Loosen("Percent", Limiting) is TypeName.Number
+	Steps(List(Text)).Loosen("Percents", Limiting) is "Numbers" and Steps(List(Text)).Loosen("Bytes", Byting) is "Bytes"
+	Steps(List(Text)).Loosen("Byte", Byting) is "Byte"
+	if types.IsPlural(type) is false
+		return IsConstrained(type, types) then types.ValueOf(type) else type
+	element = types.ElementType(type)
+	loosened = Loosen(element, types)
+	loosened is element then type else Instantiation(types).Plural(loosened)
+Limit(source Text, type Text, types KnownTypes) Text
+	Steps(List(Text)).Limit(TypeName.Number, "Percent", Limiting) is "Percent"
+	Steps(List(Text)).Limit(TypeName.Number, "Percent or Text", Limiting) is "Percent"
+	Steps(List(Text)).Limit("Numbers", "Percents", Limiting) is "Percents"
+	Steps(List(Text)).Limit("Percents", "Percents", Limiting) is "" and Steps(List(Text)).Limit("", "", Limiting) is ""
+	Steps(List(Text)).Limit("Percent", "Text or Percent", Limiting) is ""
+	if source is type
+		return ""
+	kinds = type.IndexOf(orText) > 0 then type.Split(orText) else List(Text) + type
+	for source is in kinds then List(Text) else kinds
+		if IsLimited(source, value, types)
+			return value
+	""
+IsNarrowed(source Text, type Text, types KnownTypes) Boolean
+	Steps(List(Text)).IsNarrowed(TypeName.Number, "Byte", Byting)
+	Steps(List(Text)).IsNarrowed("Byte", "Byte", Byting) is false
+	Steps(List(Text)).IsNarrowed(TypeName.Text, "Byte", Byting) is false
+	isNarrow = source is not type and types.ParameterScope(type).TypeOf(Narrow) is not ""
+	isNarrow and TypeName.Number is in (source, types.ValueOf(source))
+IsLimited(source Text, type Text, types KnownTypes) Boolean
+	Steps(List(Text)).IsLimited(TypeName.Number, "Percent", Limiting)
+	Steps(List(Text)).IsLimited("Percent", "Percent", Limiting) is false
+	Steps(List(Text)).IsLimited(TypeName.Text, "Percent", Limiting) is false
+	Steps(List(Text)).IsLimited(TypeName.Number, "Byte", Byting) is false
+	Steps(List(Text)).IsLimited("Numbers", "Percents", Limiting)
+	Steps(List(Text)).IsLimited("Numbers", "Percent", Limiting) is false
+	if source is type
+		return false
+	if types.IsPlural(type) and types.IsPlural(source)
+		return IsLimited(types.ElementType(source), types.ElementType(type), types)
+	held = types.ValueOf(type)
+	limited = IsConstrained(type, types) then type else held
+	isTaken = types.ValueOf(limited) is in (source, types.ValueOf(source))
+	isTaken and source is not limited and IsConstrained(limited, types)
+IsConstrained(type Text, types KnownTypes) Boolean
+	Steps(List(Text)).IsConstrained("Percent", Limiting) and Steps(List(Text)).IsConstrained("Byte", Byting) is false
+	scope = types.ParameterScope(type)
+	types.ValueOf(type) is not "" and scope.TypeOf(TypeShape.Constrained) is not "" and scope.TypeOf(Narrow) is ""
 CheckNumbering(path Text, lines Texts) Texts
 	Steps(List(Text)).CheckNumbering("A", Rounded).Length is 0
 	Steps(List(Text)).CheckNumbering("A", List(Text) + "has a Numbers with Step 1") is (notNumber)

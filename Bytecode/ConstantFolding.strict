@@ -293,6 +293,7 @@ Unwrap(node Node) Node
 	folded = Construct(Fold(node))
 	members = inference.types.MembersOf(folded.text).types
 	isWrapper = folded.Kind is NodeKind.Call and members.Length is 1 and Instantiation.IsBaseName(folded.text) is false
-	if isWrapper is false or inference.types.MethodsOf(folded.text).TypeOf("from") is not ""
+	isLimited = Steps(List(Text)).IsConstrained(folded.text, inference.types)
+	if isWrapper is false or isLimited or inference.types.MethodsOf(folded.text).TypeOf("from") is not ""
 		return folded
 	folded.children.Length is 1 then Fold(folded.children(0)) else Node(NodeKind.List, "", folded.children)

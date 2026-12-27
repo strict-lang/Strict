@@ -322,7 +322,10 @@ ArithmeticType(node Node, scope Scope, current Scope) Text
 	operatorType = ordinal < 0 then types.MemberType(left, node.text) else overloaded
 	known = operatorType is unknown then Composition.Widen(left) else operatorType
 	isInherited = known is left and node.text is not in types.MethodsOf(left).names
-	isJoined then arguments(0) else (isInherited then Steps(List(Text)).Widen(left, types) else known)
+	steps = Steps(List(Text))
+	if known is left and node.text is in ("*", "/") and types.IsPlural(left)
+		return steps.Loosen(left, types)
+	isJoined then arguments(0) else (isInherited then steps.Widen(left, types) else known)
 ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.TypeOf(Node(NodeKind.Binary, "then", (NoNode, Node(NodeKind.Number, "1"))), NoShape, NoShape) is "Number"
 	NoInference.TypeOf(Node(NodeKind.Binary, "else", (Node(NodeKind.Number, "1"), NoNode)), NoShape, NoShape) is "Number"

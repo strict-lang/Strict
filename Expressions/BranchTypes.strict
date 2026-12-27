@@ -131,7 +131,8 @@ Common(node Node, first Text, scope Scope, current Scope) Text
 	coupled.Common(Paired, TypeName.Number, Counted, Counted) is TypeName.Number
 	mutable common = first
 	for Range(1, node.children.Length)
-		common = Share(common, inference.TypeOf(node.children(value), scope, current))
+		type = inference.TypeOf(node.children(value), scope, current)
+		common = Steps(List(Text)).Loosen(common, inference.types) is type then type else Share(common, type)
 	common
 Couple(node Node, scope Scope, current Scope) Text
 	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"
@@ -144,8 +145,11 @@ Couple(node Node, scope Scope, current Scope) Text
 	second = inference.TypeOf(node.children(1), scope, current)
 	row = Composition.Widen(first)
 	isRow = first is not second and row is in (first, second) and row is Composition.Widen(second)
-	common = isRow then row else Share(first, second)
-	isApart = isRow is false and common is first and Share(second, first) is second
+	steps = Steps(List(Text))
+	isLoosened = steps.Loosen(first, inference.types) is second
+	common = isRow then row else isLoosened then second else Share(first, second)
+	isPlain = isRow or first is not second and steps.Loosen(second, inference.types) is first
+	isApart = isPlain is false and common is first and Share(second, first) is second
 	isApart then MethodBodies.Item(first + ", " + second) else Instantiation(inference.types).Plural(common)
 IsSwapped(type Text, target Text) Boolean
 	Picking.IsSwapped("RealCheck", "MockCheck") and Picking.IsSwapped("RealCheck", "Checker") is false

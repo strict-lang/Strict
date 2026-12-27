@@ -23,6 +23,10 @@ constant stepped = "Stepped"
 constant stepText = " step"
 constant ResultPrefix = "stepResult"
 constant ToByte = Node(NodeKind.Binary, "to", (Price, Node(NodeKind.Identifier, "Byte")))
+constant percent = "Percent"
+constant Limiting = StepRounding(
+	ValueCodegen(TypeInference(Steps.Limiting, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain)
+)
 constant Byting = StepRounding(
 	ValueCodegen(
 		TypeInference(
@@ -139,7 +143,11 @@ Cut(node Node, type Text, block CodeBlock) Node
 	Byting.Cut(Price, "Byte", Empty.Declare("price", "Number")) to Text is "price to Byte"
 	Byting.Cut(One, "Byte", Empty) is One and Byting.Cut(Price, "Byte", Empty.Declare("price", "Byte")) is Price
 	Byting.Cut(Hi, "Byte", Empty) is Hi and Plain.Cut(Price, "Number", Empty) is Price
-	if IsCut(values.TypeOf(node, block), type) is false
+	Limiting.Cut(Price, percent, Empty.Declare("price", "Number")) to Text is "Percent(price)"
+	limited = Limit(node, type, block)
+	if limited is not "" and values.inference.types.IsPlural(type) is false
+		return Node(NodeKind.Call, limited, List(Node) + node, node.line)
+	if Steps(List(Text)).IsNarrowed(values.TypeOf(node, block), type, values.inference.types) is false
 		return node
 	limit = values.inference.types.ParameterScope(type).TypeOf(Steps.Narrow)
 	if node.Kind is NodeKind.Number and node.text to Number is in Range(0, limit to Number)
@@ -155,11 +163,13 @@ Narrow(node Node, block CodeBlock) CodeBlock
 	isHeld = types.ValueOf(type) is TypeName.Number
 	number = isHeld then Node(NodeKind.Member, types.MembersOf(type).names.First, List(Node) + source) else source
 	values.Expression(Node(NodeKind.Binary, Keyword.And, (number, lowest), node.line), block)
-IsCut(source Text, type Text) Boolean
-	Byting.IsCut("Number", "Byte") and Byting.IsCut("Byte", "Byte") is false and Byting.IsCut("Text", "Byte") is false
-	types = values.inference.types
-	isNarrow = source is not type and types.ParameterScope(type).TypeOf(Steps.Narrow) is not ""
-	isNarrow and TypeName.Number is in (source, types.ValueOf(source))
+Limit(node Node, type Text, block CodeBlock) Text
+	Limiting.Limit(One, percent, Empty) is percent and Limiting.Limit(Hi, percent, Empty) is ""
+	Limiting.Limit(Price, percent, Empty.Declare("price", percent)) is ""
+	Limiting.Limit(Node(NodeKind.Binary, "+", (Price, Price)), percent, Empty.Declare("price", percent)) is percent
+	Byting.Limit(One, "Byte", Empty) is ""
+	isMaking = type is values.target.TypeName and block.scope.TypeOf(CodeBlock.ErrorMarker) is Implicit.From
+	isMaking then "" else Steps(List(Text)).Limit(values.TypeOf(node, block), type, values.inference.types)
 Compare(node Node, block CodeBlock) Node
 	Plain.Compare(Node(NodeKind.Binary, ">", (Price, Price)), CodeBlock.Empty).children(0) is Price
 	Stepping.Compare(Node(NodeKind.Binary, ">", (Price, One)), Empty).children(1) is Plain.Wrap(One, "0.01")

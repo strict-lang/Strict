@@ -1,0 +1,70 @@
+has Limits FrameLimits
+Take(number) FrameLimit
+	LimitedPlaces(FrameLimit(3)).Take(4) is FrameLimit(4)
+	LimitedPlaces(FrameLimit(3)).Take(-4) is Error
+	number
+Halved FrameLimit
+	LimitedPlaces(FrameLimit(4)).Halved is FrameLimit(2)
+	LimitedPlaces(FrameLimit(3)).Halved is Error
+	Limits.First / 2
+Rest(limit FrameLimit) FrameLimit
+	LimitedPlaces(FrameLimit(4)).Rest(1) is FrameLimit(3)
+	LimitedPlaces(FrameLimit(4)).Rest(1.5) is Error
+	LimitedPlaces(FrameLimit(4)).Rest(5) is Error
+	Limits.First - limit
+Change(number) Number
+	LimitedPlaces(FrameLimit(4)).Change(5) is 5
+	LimitedPlaces(FrameLimit(4)).Change(-5) is Error
+	mutable limit = Limits.First
+	limit = number
+	limit.number
+Chosen(number) FrameLimit
+	LimitedPlaces(FrameLimit(4)).Chosen(2) is FrameLimit(2)
+	LimitedPlaces(FrameLimit(4)).Chosen(-9) is Error
+	LimitedPlaces(FrameLimit(4)).Chosen(9) is FrameLimit(4)
+	number > 5 then Limits.First else number
+Handed(numbers) LimitedPlaces
+	LimitedPlaces(FrameLimit(4)).Handed((1, 2)).Limits.Length is 2
+	LimitedPlaces(FrameLimit(4)).Handed((1, -2)) is Error
+	LimitedPlaces(numbers)
+Grown(number) FrameLimits
+	LimitedPlaces(FrameLimit(4)).Grown(5).Length is 2
+	LimitedPlaces(FrameLimit(4)).Grown(-5) is Error
+	Limits + number
+Replace(number) FrameLimits
+	LimitedPlaces(FrameLimit(4)).Replace(5) is (FrameLimit(5))
+	LimitedPlaces(FrameLimit(4)).Replace(0.5) is Error
+	mutable limits = Limits
+	limits(0) = number
+	limits
+Pair(number) List(FrameLimits)
+	LimitedPlaces(FrameLimit(4)).Pair(5).Length is 2
+	LimitedPlaces(FrameLimit(4)).Pair(-5) is Error
+	(Limits, (FrameLimit(1), number))
+Keep(number) Dictionary(Text, FrameLimit)
+	LimitedPlaces(FrameLimit(4)).Keep(5)("most") is FrameLimit(5)
+	LimitedPlaces(FrameLimit(4)).Keep(-5) is Error
+	mutable kept = Dictionary(Text, FrameLimit)
+	kept("most") = number
+	kept
+Scale(factor Number) FrameLimits
+	LimitedPlaces(FrameLimit(4)).Scale(2) is (FrameLimit(8))
+	LimitedPlaces(FrameLimit(4)).Scale(-1) is Error
+	Limits * factor
+Total(numbers) FrameLimit
+	LimitedPlaces(FrameLimit(4)).Total((3, -1)) is FrameLimit(2)
+	LimitedPlaces(FrameLimit(4)).Total((1, -3)) is Error
+	for numbers
+		value
+Wait(limit FrameLimit = -1) Number
+	LimitedPlaces(FrameLimit(4)).Wait(2) is 6
+	LimitedPlaces(FrameLimit(4)).Wait is Error
+	limit + Limits.First
+Title(text) Name
+	LimitedPlaces(FrameLimit(4)).Title("ab") is "ab"
+	LimitedPlaces(FrameLimit(4)).Title("a b") is Error
+	text
+Either(number) FrameLimit or Text
+	LimitedPlaces(FrameLimit(4)).Either(7) is FrameLimit(7)
+	LimitedPlaces(FrameLimit(4)).Either(-7) is Error
+	number
