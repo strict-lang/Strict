@@ -1,0 +1,12 @@
+has key Text
+constant ofText = " of "
+Write Text
+	CopiedKeys("a").Write is "7 of 4, copy 9 of 4"
+	CopiedKeys("d").Write is "7 of 3, copy 9 of 3"
+	mutable counts = Dictionary(("b", 1), ("c", 2), ("d", 3))
+	for 2
+		counts(key) = value
+	mutable copy = counts
+	copy(key) = 9
+	counts(key) = 7
+	counts(key) + ofText + counts.Length + ", copy " + copy(key) + ofText + copy.Length

@@ -19960,13 +19960,16 @@
     %view = func.call @strict_ptr(%dictionary) : (f64) -> !llvm.ptr
     %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
-    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
-    %isFlat = func.call @strict_dictionary_is_flat(%holder) : (!llvm.ptr) -> i1
-    cf.cond_br %isFlat, ^flatReady, ^restoreItems
+    %given = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %isFlat = func.call @strict_dictionary_is_flat(%given) : (!llvm.ptr) -> i1
+    cf.cond_br %isFlat, ^flatReady(%given : !llvm.ptr), ^restoreItems
   ^restoreItems:
+    // restoring an older version gives the view a holder of its own, the one read before only links the versions
     %restored = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
-    cf.br ^flatReady
-  ^flatReady:
+    %ownBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %own = func.call @strict_ptr(%ownBits) : (f64) -> !llvm.ptr
+    cf.br ^flatReady(%own : !llvm.ptr)
+  ^flatReady(%holder: !llvm.ptr):
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %usedCount = llvm.load %usedSlot : !llvm.ptr -> f64
     %used = arith.fptosi %usedCount : f64 to i64
