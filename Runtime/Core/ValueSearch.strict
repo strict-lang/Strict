@@ -1,6 +1,7 @@
 has items List(VmValue)
 constant Pairs = (VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.Numbered)
 constant Filled = VmValue(Operations.Unset, items = Operations.OneTwo.items + Operations.Letter)
+constant Marked = VmValue(TypeName.Text, 1, "7", List(VmValue))
 constant indexedLength = 32
 constant sharedLevels = 40
 constant Table = ValueSearch(ValueSearch.CountPairs(40))
@@ -37,7 +38,7 @@ Key(key VmValue) Number
 	Table.Key(VmValue.OfNumber(39)) is 39 and Table.Key(VmValue.OfNumber(40)) is -1
 	Table.Key(VmValue.OfNumber(-1 * 0)) is 0 and Table.Key(VmValue.OfText("7")) is -1
 	Mixed.Key(VmValue.OfText("7")) is 40 and Mixed.Key(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(2))) is 41
-	Mixed.Key(Filled) is 42 and Mixed.Key(Operations.Letter) is -1
+	Mixed.Key(Filled) is 42 and Mixed.Key(Operations.Letter) is -1 and Mixed.Key(Marked) is 40
 	if items.Length < indexedLength
 		return Scan(key)
 	mutable at = KeyCandidate(key, -1)
@@ -47,9 +48,11 @@ Key(key VmValue) Number
 KeyCandidate(key VmValue, after Number) Number
 	Table.KeyCandidate(VmValue.OfNumber(30), -1) is 30 and Table.KeyCandidate(VmValue.OfNumber(30), 30) is -1
 	Mixed.KeyCandidate(VmValue.OfText("7"), -1) is 40
+	isText = key.kind is TypeName.Text
 	for items
 		first = value.items.Length is 2 then value.items.First else VmValue.None
-		if index > after and value.items.Length is 2 and first.number is key.number and first.text is key.text
+		isNear = first.number is key.number or isText
+		if index > after and value.items.Length is 2 and isNear and first.text is key.text
 			return index
 	Number.NotFound
 IsWanted(pair List(VmValue), key VmValue) Boolean
@@ -79,11 +82,12 @@ Matches(left VmValue, right VmValue) Boolean
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("a"))
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("b")) is false
 	ValueSearch.Matches(VmValue.OfNumber(0), VmValue.OfNumber(-1 * 0))
+	ValueSearch.Matches(Marked, VmValue.OfText("7")) and ValueSearch.Matches(VmValue.OfText("7"), Marked)
 	ValueSearch.Matches(Operations.Undefined, Operations.Undefined) is false
 	ValueSearch.Matches(VmValue.OfNumber(1), VmValue(VmValue.OfNumber(1), number = 2)) is false
 	ValueSearch.Matches(VmValue("A", 0, "", List(VmValue)), VmValue.None) is false
 	ValueSearch.Matches(VmValue.OfList(VmValue.OfNumber(1)), VmValue.EmptyList) is false
-	isScalar = left.text is right.text and left.number is right.number
+	isScalar = left.text is right.text and (left.number is right.number or left.kind is TypeName.Text)
 	(isScalar and left.kind is right.kind then left.items is right.items else false) and ValueSearch.IsDefined(left)
 IsDefined(owner VmValue) Boolean
 	ValueSearch.IsDefined(VmValue.OfNumber(1))

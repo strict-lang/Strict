@@ -52,6 +52,12 @@ Gather(text) List(Character or Text)
 		found.Add(value)
 	found.Add(text)
 	found
+Place(text, letter Character or Text) Number
+	EitherLetter.Place(letters, letters(1)) is 1 and EitherLetter.Place(letters, "c") is 2
+	mutable places = Dictionary(Character or Text, Number)
+	for text
+		places(value) = index
+	places(letter)
 Label(position Number) Text
 	EitherLetter.Label(1) is "CT2"
 	mixed = (letters(position), "b")
