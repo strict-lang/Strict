@@ -3,6 +3,7 @@ has types Texts
 has positions = Dictionary(Text, Number)
 has indexed = 0
 has owner = ""
+constant Skipping = "unfilled "
 With(name Text, type Text) Scope
 	Scope(("a", "b"), ("A", "B")).With("c", "C").TypeOf("c") is "C"
 	Scope(names + name, types + type, positions, indexed, owner)
@@ -79,6 +80,15 @@ Unfilled Number
 		if value is not TypeName.Generic and (TypeName.Generic is in words or value is "Generics")
 			count = count + 1
 	count
+SkippedAt(at Number) Texts
+	Scope("checker", "Checker").SkippedAt(0) is ("Checker") and Scope("inner", "Checker").SkippedAt(0).Length is 0
+	Scope(("checker", "inner"), ("Checker", "Checker")).SkippedAt(0) is ("unfilled checker")
+	Scope("checker", "Strict/A/Checker").SkippedAt(0) is ("Strict/A/Checker")
+	type = types(at)
+	name = names(at)
+	if ("/" + type.Lower).EndsWith("/" + name.Lower) is false
+		return List(Text)
+	List(Text) + (types.Count(type) > 1 then Skipping + name else type)
 Owned(typeName Text) Scope
 	Scope("a", "A").Owned("T").Indexed.With("b", "B").owner is "T"
 	Scope(names, types, positions, indexed, typeName)

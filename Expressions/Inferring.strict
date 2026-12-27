@@ -143,14 +143,16 @@ Skips(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Texts
 	implementing.Skips(TypeShape("has checker Checker", "Run", "\t1"), mocks).Length is 0
 	Reversed.Skips(mocking(1), ("Mock", "Checker")) is ("Checker")
 	implementing.Skips(TypeShape("has mock Mock", "Check(value Text) Boolean", "\ttrue"), mocks).Length is 0
+	implementing.Skips(TypeShape("has inner Checker", "Check(value Text) Boolean", "\ttrue"), mocks).Length is 0
 	mutable skipped = templates
-	for shape.MemberScope.types
+	members = shape.MemberScope
+	for members.types
 		indexed = value is in positions then positions(value) else -1
 		position = positions.Length > 0 then indexed else names.Index(value)
 		if position >= 0 and shapes(position).IsContract
 			needed = shapes(position).MethodScope.names - shapes(position).ConstantScope.names
 			if (needed - shape.MethodScope.names).Length is 0
-				skipped = skipped + value
+				skipped = skipped + members.SkippedAt(index)
 	skipped
 Refine(inference TypeInference) TypeInference
 	None.Refine(ResolveCheck.Counting).types.methods.Length is 0

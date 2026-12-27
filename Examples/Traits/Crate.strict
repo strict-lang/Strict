@@ -1,0 +1,9 @@
+has Weighed
+has Inner Weighed
+Weigh Number
+	Crate(Parcel(3)).Weigh is 6
+	Crate(Parcel(5)).Inner.Weigh is 5
+	Inner.Weigh * 2
+Pick(other Weighed) Weighed
+	Crate(Parcel(3)).Pick(Parcel(5)).Weigh is 5
+	other

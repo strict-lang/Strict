@@ -123,9 +123,12 @@ CallScope(generics Texts, given Scope = KnownTypes.NoMembers) Scope
 	Defaults(lines).Of(MethodScope.WithAll(given.names, given.types), members, ConstructorNames(members, generics))
 ConstructorNames(members Scope, generics Texts) Texts
 	TypeShape(List(Text)).ConstructorNames(Scope(("a", "b"), (TypeName.Generic, "Generics")), List(Text)) is ("a")
+	constant decorating = Scope(("shape", "inner"), ("Shape", "Shape"))
+	TypeShape(List(Text)).ConstructorNames(decorating, List(Text) + "unfilled shape") is ("inner")
 	mutable names = List(Mutable(Text))
 	for members.types
-		if value is not in generics and (value is TypeName.Generic or value.IndexOf(TypeName.Generic) is -1)
+		isSkipped = value is in generics or Scope.Skipping + members.names(index) is in generics
+		if isSkipped is false and (value is TypeName.Generic or value.IndexOf(TypeName.Generic) is -1)
 			names.Add(members.names(index))
 	names
 MethodScope Scope
