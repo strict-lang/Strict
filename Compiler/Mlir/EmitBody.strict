@@ -3,6 +3,7 @@ constant Counted = EmitBody(EmitFunction.Counter)
 constant wired = EmitBody(SerialFill.Texting.function)
 constant instance = "%instance"
 constant returned = "    return %"
+constant landing = "  ^bb6:"
 constant leaving = ("    return %t1tr : f64", "  ^bb1:")
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
@@ -77,7 +78,20 @@ BodyLines(hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	for at, line in instructions.Length, HandBack(at, StepLines(at, hidden, counter, hasHanded), tail)
 		lines.Add(line)
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
-	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)
+	reached = Reach(lines, tail)
+	isReturning then reached else reached + counter.End + PlaceSpans(function).EmitReturn(-2)
+Reach(lines Texts, tail Number) Texts
+	Counted.Reach(("    cf.br ^bb6", landing, "    return %a : f64"), 7).Length is 3
+	Counted.Reach(("    return %b : f64", landing, "    return %a : f64"), 7) is ("    return %b : f64")
+	Counted.Reach(("    return %b : f64", landing), Number.NotFound).Length is 2
+	target = "^bb" + (tail - 1)
+	begin = lines.Index("  " + target + ":")
+	if begin < 0
+		return lines
+	for lines
+		if value.IndexOf(target) > 0 and index is not begin
+			return lines
+	lines.Slice(0, begin)
 HandBack(position Number, emitted Texts, tail Number) Texts
 	Counted.HandBack(0, leaving, Number.NotFound) is leaving
 	Counted.HandBack(0, leaving, 7) is ("    llvm.store %t1tr, %v_$failure : f64, !llvm.ptr", "    cf.br ^bb6", "  ^bb1:")

@@ -5,6 +5,22 @@ constant Turned = Parser(Tokenizer("((\"b\", 3), (pixels(1), 4))").Tokens).Parse
 constant Alike = Parser(Tokenizer("((pixels(1), 4), (pixels(2), 3))").Tokens).Parse
 constant Mapped = Parser(Tokenizer("Dictionary((\"b\", pixels(1)), (\"c\", \"d\")) to Text").Tokens).Parse
 constant Lettered = ConversionCodegen.Lettered
+constant Couple = Node(NodeKind.Call, "Couple", ValueCodegen.Ones.children)
+constant Paired = PairParts(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Couple",
+				List(Scope) + Scope(("name", "size"), ("Text", "Number")),
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 Align(node Node, block CodeBlock) Node
 	Plain.Align(Mixed, Lettered) to Text is "((pixels(1) to Text, 4), (\"b\", 3))"
 	Plain.Align(Turned, Lettered) to Text is "((\"b\", 3), (pixels(1) to Text, 4))"
@@ -17,6 +33,33 @@ Align(node Node, block CodeBlock) Node
 		children.Add(Align(value, block))
 	aligned = Node(node.Kind, node.text, children, node.line)
 	IsPaired(node) then Spell(aligned, block) else aligned
+Place(node Node, type Text, block CodeBlock) Node
+	Plain.Place(ValueCodegen.One, TypeName.Character, Lettered) to Text is "Character(1)"
+	Plain.Place(ValueCodegen.One, TypeName.Text, Lettered) is ValueCodegen.One
+	Paired.Place(Couple, TypeName.Text, Lettered) to Text is "Couple(1, 1) to Text"
+	Paired.Place(Couple, TypeName.Number, Lettered) is Couple
+	source = values.TypeOf(node, block)
+	if type is TypeName.Text and IsRecord(source)
+		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)), node.line)
+	isCode = type is TypeName.Character and TypeName.Number is in (source, values.inference.types.ValueOf(source))
+	isCode and source is not type then Node(NodeKind.Call, type, List(Node) + node, node.line) else node
+IsRecord(type Text) Boolean
+	Paired.IsRecord("Couple") and Paired.IsRecord(TypeName.Number) is false and Paired.IsRecord("Couples") is false
+	types = values.inference.types
+	isOpen = type is in ErrorCodegen.ErrorTypes or types.IsPlural(type) or Instantiation.IsBaseName(type)
+	isOpen is false and types.MembersOf(type).names.Length > 1
+IsOther(given Text, wanted Text) Boolean
+	Paired.IsOther("Couple", TypeName.Text) and Paired.IsOther("Couple", TypeName.Number)
+	Paired.IsOther(TypeName.Character, TypeName.Text) and Paired.IsOther(TypeName.Number, TypeName.Character)
+	Paired.IsOther(TypeName.Text, TypeName.Text) is false and Paired.IsOther("Error", TypeName.Text) is false
+	Paired.IsOther(TypeName.Number, TypeName.Text) is false
+	if given is wanted or given is in ErrorCodegen.ErrorTypes
+		return false
+	types = values.inference.types
+	isSpelled = given is in (TypeName.Character, TypeName.Text) and wanted is in (TypeName.Character, TypeName.Text)
+	isCode = wanted is TypeName.Character and TypeName.Number is in (given, types.ValueOf(given))
+	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
+	isSpelled or isCode or isHeld or StepRounding(values).IsCut(given, wanted)
 HasPairs(node Node) Boolean
 	Plain.HasPairs(Mixed) and Plain.HasPairs(Mapped)
 	Plain.HasPairs(Mixed.children(0)) is false and Plain.HasPairs(ValueCodegen.One) is false

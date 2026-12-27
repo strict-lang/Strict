@@ -135,7 +135,8 @@ Convert(node Node, type Text, block CodeBlock) Node
 	Opened.Convert(ValueCodegen.Ones, any, CodeBlock.Empty) is ValueCodegen.Ones
 	Plain.Convert(Letter, spelled, Lettered).children(1).text is TypeName.Character
 	Plain.Convert(Pixels, spelled, Lettered) is Pixels
-	marked = type.IndexOf(orText) > 0 then KindTests(values).Mark(node, type, block) else node
+	isEither = type.IndexOf(orText) > 0
+	marked = isEither then KindTests(values).Mark(node, type, block) else PairParts(values).Place(node, type, block)
 	if marked is not node
 		return marked
 	if values.inference.types.IsPlural(type)
@@ -251,7 +252,7 @@ Want(node Node, type Text, block CodeBlock) Node
 	isListed = types.IsPlural(type) and types.IsPlural(source)
 	wanted = isListed then types.ElementType(type) else type
 	given = isListed then types.ElementType(source) else source
-	isOther = wanted is TypeName.Text and given is TypeName.Character or StepRounding(values).IsCut(given, wanted)
+	isOther = PairParts(values).IsOther(given, wanted)
 	isOther and BranchValues.Returning.IsValue(node) then Convert(node, type, block) else node
 ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Lettered).children(0).text is "to"

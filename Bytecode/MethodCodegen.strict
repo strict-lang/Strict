@@ -269,7 +269,9 @@ Log(argument Node, block CodeBlock) CodeBlock
 	if argument.Kind is NodeKind.Text
 		return argument.Unquoted is "" then block else block.Add(InstructionEntry.Print(argument.Unquoted))
 	hasPrefix = argument.Kind is NodeKind.Binary and argument.text is "+" and argument.children(0).Kind is NodeKind.Text
-	printed = ConversionCodegen(values).Convert(hasPrefix then argument.children(1) else argument, TypeName.Text, block)
+	written = hasPrefix then argument.children(1) else argument
+	isRecord = PairParts(values).IsRecord(values.TypeOf(written, block))
+	printed = isRecord then written else ConversionCodegen(values).Convert(written, TypeName.Text, block)
 	generated = values.Expression(printed, block)
 	prefix = hasPrefix then argument.children(0).Unquoted else ""
 	generated.Add(InstructionEntry.PrintValue(prefix, generated.Result, values.TypeOf(printed, generated) is "Text"))

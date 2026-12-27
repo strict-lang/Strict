@@ -117,9 +117,10 @@ Fit(call Node, owner Text, block CodeBlock) Node
 	Byting.Fit(byteAdd, "Bytes", CodeBlock.Empty) is byteAdd
 	if owner.StartsWith(dictionary) is false or call.children.Length is not 3 or call.text is not in ("Add", setting)
 		return call
-	type = Instantiation(values.inference.types).Arguments(owner).Last
-	held = StepRounding(values).Cut(call.children(2), type, block)
-	Node(call.Kind, call.text, (call.children(0), call.children(1), held), call.line)
+	kinds = Instantiation(values.inference.types).Arguments(owner)
+	conversion = ConversionCodegen(values)
+	key = conversion.Want(call.children(1), kinds.First, block)
+	Node(call.Kind, call.text, (call.children(0), key, conversion.Want(call.children(2), kinds.Last, block)), call.line)
 Guard(statement Node, block CodeBlock) CodeBlock
 	constant broken = ErrorScope(Plain.values).Fallible("named", Named)
 	Plain.Guard(keyedWrite, broken).instructions.Last.kind is InstructionType.CheckError
