@@ -1,0 +1,18 @@
+has Tallied
+has start Number
+Count(other Number) Number
+	Tally(2).Count(5) is 7
+	(List(Tallied) + Tally(2)).First.Count(5) is 7
+	start + other
+Index(other Number) Number
+	Tally(2).Index(5) is 3
+	(List(Tallied) + Tally(2)).First.Index(5) is 3
+	other - start
+Length Number
+	Tally(2).Length is 4
+	(List(Tallied) + Tally(2)).First.Length is 4
+	start * 2
+Code Text
+	Tally(2).Code is "tally 2"
+	(List(Tallied) + Tally(2)).First.Code is "tally 2"
+	"tally " + start

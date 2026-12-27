@@ -38,6 +38,7 @@ constant defaultAdd = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "
 constant Checking = MethodEntry(Failing, instructions = Failing.instructions.Slice(0, 2) + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0) + Failing.instructions.Last)
 constant jsonOnly = Routes(List(TypeEntry) + TypeEntry("Json", List(MemberEntry), List(MethodEntry)))
 constant strictError = "Strict/Error"
+constant indexText = "Index"
 Target(call Invocation) Numbers
 	Doubling.Target(trimming) is (Resolver.Native, 0, 0)
 	Doubling.Target(Invocation.Parsing) is (Resolver.Native, 0, 0)
@@ -101,7 +102,7 @@ IsSearch(call Invocation) Boolean
 	Routes(List(TypeEntry) + Lists).IsSearch(Searching) is false
 	Doubling.IsSearch(Appending) is false and Doubling.IsSearch(containing) is false
 	isList = call.TypeName is in ("Strict/List(Text)", "Strict/List(Number)")
-	isList and call.MethodName is in ("in", "Index") then IsSourceRun(call) is false else false
+	isList and call.MethodName is in ("in", indexText) then IsSourceRun(call) is false else false
 IsSourceRun(call Invocation) Boolean
 	jsonOnly.IsSourceRun(HostedJson.Getting)
 	Doubling.IsSourceRun(Hosted.SystemCall) is false
@@ -177,11 +178,22 @@ Native(call Invocation, machine Machine, route = -1) VmValue
 Build(built Number, call Invocation, isMember Boolean, prototypes ConstantCache) VmValue
 	Doubling.Build(0, Invocation.AddCall, false, ConstantCache(List(VmValue))).kind is "Number"
 	Rounding.Single.Build(types(built), call, Natives(types), isMember, prototypes.OrNone(built))
+IsAnswered(call Invocation, result VmValue) Boolean
+	Doubling.IsAnswered(Resolver.Twice, VmValue.OfNumber(1))
+	Doubling.IsAnswered(Resolver.Twice, untraited) is false
+	Doubling.IsAnswered(HostedJson.Counted, VmValue.OfNumber(1))
+	constant trait = TypeEntry(TraitMethods.Checker, Name = HostedJson.Counted.TypeName)
+	Routes(List(TypeEntry) + trait).IsAnswered(Invocation(HostedJson.Counted, Instance = Doubled), Doubled) is false
+	if result.kind is strictError
+		return result.items.First.text.StartsWith("TraitHasNo") is false
+	if call.Instance.kind.StartsWith("Strict/") and call.MethodName is in ("Code", "Count", indexText, "Length")
+		return TraitMethods(types).IsTrait(Natives(types).TypeOf(call.TypeName)) is false
+	true
 Implementer(call Invocation, result VmValue) Numbers
 	Doubling.Implementer(Resolver.Twice, VmValue.OfNumber(1)).Length is 0
 	Doubling.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), untraited) is (0, 0)
 	sameNamed.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), untraited) is (1, 0)
-	if result.kind is not strictError then true else result.items.First.text.StartsWith("TraitHasNo") is false
+	if IsAnswered(call, result)
 		return List(Number)
 	place = TypePlace(types).Of(call.Instance.kind)
 	if place < 0

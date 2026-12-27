@@ -1,0 +1,4 @@
+Count(other Number) Number
+Index(other Number) Number
+Length Number
+Code Text
