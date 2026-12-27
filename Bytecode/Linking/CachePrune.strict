@@ -9,6 +9,7 @@ constant Patterns = (
 	"server*.log"
 )
 constant objFolder = "/obj"
+constant unknown = "TypeNotFound: B"
 constant Forgotten = "/obj/strict.fresh"
 constant Marker = Path(Process.Current.executable).PathOnly.text + Forgotten
 constant Swept = "obj/output/Swept"
@@ -118,6 +119,11 @@ Forget(paths Texts) slow
 	File(foreign).Exists and File(Marker).Exists
 	Directory.Create(Path(Marker).PathOnly.text)
 	File(Marker).Write(Time.Now to Text)
+	Clear(paths)
+Clear(paths Texts) slow
+	isLinked and File(Swept + "/obj/Source.scans").Write("x") is not Error and File(stored).Write("x") is not Error
+	CachePrune(Swept).Clear(List(Text) + startFile) is not Error and File(stored).Exists is false
+	File(Swept + "/obj/Source.scans").Exists is false
 	for folder, pattern, path in ResolveCheck.Tree(root), stores, Directory.Files(folder + objFolder, pattern)
 		if StoredFile(path).IsOwn
 			File(path).Delete
@@ -194,13 +200,23 @@ Rerun(arguments Texts, code Number, isScript = false) Number slow
 	if reason is "" or code is 0
 		ignore(reason is "" then 0 else Logger.Log(reason))
 		return code
-	Forget(Start(arguments))
 	if isScript
+		Forget(Start(arguments))
 		Logger.Log(reason + "\nStored scans and links are thrown away in case they were outdated, run it again")
 		return code
-	result = Run(arguments, "" + File(Marker).Modified)
-	Logger.Log((result.Output.IndexOf(reason) < 0 then Outdated + ": " + reason + "\n" else "") + result.Output.Trim)
-	result.exitCode
+	since = "" + Time.Now
+	Clear(Start(arguments))
+	Settle(Run(arguments, since), reason)
+Settle(fresh ProcessResult, reason Text) Number slow
+	File(Marker).Write("kept") is not Error and CachePrune.Settle(ProcessResult(1, "line 1: " + unknown, ""), unknown) is 1
+	File(Marker).ReadText is "kept"
+	CachePrune.Settle(ProcessResult(0, "2", ""), unknown) is 0 and File(Marker).ReadText is not "kept"
+	isOutdated = fresh.Output.IndexOf(reason) < 0
+	if isOutdated
+		Directory.Create(Path(Marker).PathOnly.text)
+		File(Marker).Write(Time.Now to Text)
+	Logger.Log((isOutdated then Outdated + ": " + reason + "\n" else "") + fresh.Output.Trim)
+	fresh.exitCode
 Start(arguments Texts) Texts slow
 	CachePrune.Start(("test", startFile)) is (startFile)
 	CachePrune.Start(versionOnly).Length is 0

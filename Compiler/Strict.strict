@@ -147,10 +147,15 @@ Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	isDoubted = Process.Variable(CachePrune.Doubted) is not ""
 	Directory.Change(home)
 	code = answer is Error then 1 else (Scripted.IsRun(arguments) then answer.code else ToldSlow.Judge(answer.code))
+	kept = Marked
 	ending = CachePrune(".").Rerun(arguments, code, Scripted.IsRun(arguments))
-	if isDoubted
+	if isDoubted and (ending is 0 or Marked is not kept)
 		return Answer(ending, Dictionary(Text, TypeEntry))
-	answer is Error then Answer(last, code = ending) else Answer(answer, code = code)
+	answer is Error then Answer(last, code = ending) else Answer(answer, code = ending)
+Marked Text slow
+	File(CachePrune.Marker).Write("kept") is not Error and Strict.Marked is "kept"
+	marker = File(CachePrune.Marker)
+	marker.Exists then marker.ReadText else ""
 GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if Scripted.IsCode(arguments)
 		return Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last)
