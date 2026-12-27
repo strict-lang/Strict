@@ -2,6 +2,7 @@ has logger
 has target Text
 has strict = ""
 has isTrial = false
+has isPlain = false
 constant AtOnce = 8
 constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
@@ -26,7 +27,8 @@ Unproven(root Text, later = List(Text)) Texts slow
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
 	shared is not in ReleaseFolder(Logger, user).Unproven(".", List(Text) + shared)
 	started = Process.Elapsed
-	found = Execute.Stale(UsedOwn(root) - later, true)
+	stale = Execute.Stale(UsedOwn(root) - later, true)
+	found = isPlain then OwnChanges(stale, root, Checked).Of(stale) else stale
 	Phases.Report("Frontend / used files (" + found.Length + " without a passed test)", started)
 	found
 Judge(gate Answer, root Text, isAllowing Boolean, later Texts) Number slow

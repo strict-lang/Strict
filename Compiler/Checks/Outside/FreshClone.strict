@@ -10,6 +10,13 @@ constant committing = "-c user.name=a -c user.email=a@b commit -q -m cloned"
 constant Untested = "3 committed files were not tested, strict check tests them"
 constant failing = "Test failed: Halved(4).Half is 3"
 constant building = "build " + main
+constant Table = "/Table.csv"
+constant Changes = (
+	("Noted", "Notes.md", "0", Untested),
+	("Edited", main, "0", "2 committed files were not tested, strict check tests them"),
+	("Tabled", "App" + Table, "0", "strict check tests them, the files of App were tested because Table.csv changed"),
+	("Valued", "Lib" + Table, "1", failing)
+)
 Write slow
 	Sample.Write is not Error and File(Sample.folder + origin + "/" + main).Exists
 	for List(Text) + "/App" + "/Lib"
@@ -35,8 +42,15 @@ Problem Text slow
 	again = Process.RunTool(tool, building).Output
 	repeated = again.IndexOf("not tested") >= 0 then " a second build told it again: " + again else ""
 	released = Clone("Released") + Ask(building + " " + Platform.NameOf(Platform.Current).Lower, 1, failing)
-	first + repeated + released + Clone("Full") + Ask(building + " full", 1, failing) + Clone("Checked") + Ask(
+	first + repeated + Change + released + Clone("Full") + Ask(building + " full", 1, failing) + Clone("Checked") + Ask(
 		"check Lib", 1, failing
 	)
+Change Text slow
+	mutable problem = ""
+	for Changes
+		cloned = Clone(value.First)
+		File(value(1)).Write(value(1) is main then program + "\tlogger.Log(1)" else List(Text) + "a,b")
+		problem = problem + cloned + Ask(building, value(2) to Number, value.Last)
+	problem
 Ask(command Text, code Number, part Text) Text slow
 	FarProject(folder, tool).Ask(command, code, part)

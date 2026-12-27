@@ -141,7 +141,7 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 	changed = ParallelTests(logger, rest(0)).ChangedFiles(
 		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
 	)
-	judged = ReleaseFolder(logger, rest(0)).Judge(ran, rest(1), IsPlain(rest), changed)
+	judged = ReleaseFolder(logger, rest(0), isPlain = IsPlain(rest)).Judge(ran, rest(1), IsPlain(rest), changed)
 	judged is 0 then ran else Answer(ran, code = judged)
 IsPlain(rest Texts) Boolean
 	NativeCompiler.IsPlain((unbuilt, ".")) and NativeCompiler.IsPlain((unbuilt, ".", fast))

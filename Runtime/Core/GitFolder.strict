@@ -16,9 +16,13 @@ constant cleanReady = GitFolder(cleanDir).IsCleanRepoReady
 Uncommitted Texts slow
 	Edited and "Asking/Edited.strict" is in GitFolder(gitDir).Uncommitted
 	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
-	for status.exitCode is 0 then status.Output.Lines else List(Text)
-		if value.Length > 3
-			value.Substring(3).Split(" -> ").Last
+	GitFolder.Names(status.exitCode is 0 then status.Output.Lines else List(Text))
+Names(lines Texts) Texts
+	GitFolder.Names((" M A.strict", "?? \"a b.md\"", "")) is ("A.strict", "a b.md")
+	GitFolder.Names(List(Text) + "R  Old.strict -> New.strict") is ("Old.strict", "New.strict")
+	for line, name in lines, (line.Length > 3 then line.Substring(3) else "").Split(" -> ")
+		if name is not ""
+			name.Replace("\"", "")
 DirtySources Texts slow
 	Edited and gitDir + "/Asking/Edited.strict" is in GitFolder(gitDir).DirtySources
 	prefix = folder is "." or folder is "" then "" else folder + "/"
@@ -33,8 +37,14 @@ Tracked Texts slow
 HasChanges Boolean slow
 	Edited and GitFolder(gitDir).HasChanges
 	GitFolder("obj/output/Missing").HasChanges
+	cleanReady and File(cleanDir + "/Notes.md").Write("own") is not Error and GitFolder(cleanDir).HasChanges is false
 	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
-	status.exitCode is not 0 or status.Output.Trim is not ""
+	if status.exitCode is not 0
+		return true
+	for GitFolder.Names(status.Output.Lines)
+		if value.EndsWith(".md") is false
+			return true
+	false
 IsClean(path Text) Boolean slow
 	GitFolder.IsClean("obj/output/Missing") is false
 	Edited and GitFolder.IsClean(gitDir + "/Asking/Edited.strict") is false

@@ -49,6 +49,8 @@ IsTrusted(path Text) Boolean slow
 	HoldCheck("obj/output/Missing").IsTrusted("obj/output/Missing/Strict.strict") is false
 	isTrusted and HoldCheck(trusted.folder).IsTrusted(trusted.file)
 	File(trusted.folder + "/Notes.md").Write("own") is not Error
+	HoldCheck(trusted.folder).IsTrusted(trusted.file)
+	File(trusted.folder + "/Notes.csv").Write("own") is not Error
 	HoldCheck(trusted.folder).IsTrusted(trusted.file) is false
 	HoldCheck(trusted.folder).IsTrusted(trusted.folder + "/Strict.strict")
 	GitFolder.IsClean(path) or Path(path).FileName.text is "Strict.strict" and IsAsPushed

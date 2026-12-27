@@ -1,0 +1,97 @@
+has files Texts
+has root = "."
+has target = "."
+has changed = List(Text)
+has tracked = List(Text)
+constant half = "Lib/Half.strict"
+constant halfFile = "./" + half
+constant menu = "./Games/A/Menu.strict"
+constant Sample = OwnChanges((halfFile, "./App/Main.strict", menu), tracked = (half, "App/Main.strict", "Games/A/Menu.strict"))
+constant readme = OwnChanges(Sample, changed = List(Text) + "README.md")
+constant coded = OwnChanges(Sample, changed = List(Text) + "Lib/native/Half.c")
+constant ruled = OwnChanges(Sample, changed = List(Text) + "Games/A/Released/Rules.csv")
+constant pictured = OwnChanges(Sample, changed = ("Lib/Missing/A.png", "Lib/B.png"))
+constant writer = "TextWriter.strict"
+constant logged = OwnChanges(FileCompiler.Logging, changed = List(Text) + writer, tracked = ("Logger.strict", writer, "Text.strict"))
+constant native = "/native/"
+constant source = ".strict"
+Of(stale Texts) Texts slow
+	OwnChanges(List(Text)).Of(List(Text)).Length is 0
+	current = stale.Length is 0 then value else Current
+	current.tracked.Length is 0 then stale else OwnChanges(current, files = stale).Due
+Current OwnChanges slow
+	OwnChanges(List(Text)).Current.files.Length is 0
+	if Directory.Exists(".git") is false
+		return value
+	folder = GitFolder(".")
+	OwnChanges(value, changed = folder.Uncommitted, tracked = folder.Tracked)
+Due Texts
+	Sample.Due.Length is 0 and readme.Due.Length is 0
+	OwnChanges(Sample, tracked = List(Text) + half).Due is ("./App/Main.strict", menu)
+	OwnChanges(Sample, changed = List(Text) + half).Due is (halfFile)
+	coded.Due is (halfFile) and ruled.Due is (menu)
+	logged.Due is FileCompiler.Logging.Slice(0, 2)
+	edited = Sources
+	users = EditedUsers((files + edited).Unique, edited, root).All
+	folders = Projects
+	for files
+		isCommitted = value.Replace("./", "") is in tracked and VerdictLog.Of(value).IsFailed is false
+		if isCommitted is false or value is in edited or value is in users or IsInside(value, folders)
+			value
+Sources Texts
+	readme.Sources.Length is 0 and coded.Sources is (halfFile)
+	OwnChanges(Sample, changed = ("Gone.strict", "a.csv")).Sources is ("./Gone.strict")
+	mutable sources = List(Mutable(Text))
+	for changed
+		if value.EndsWith(source)
+			sources.Add(FileCompiler.Normalize(value))
+	for file, change in files, changed
+		if ("/" + change).IndexOf(Path(file).PathOnly.text.Substring(1) + native) is 0 and file is not in sources
+			sources.Add(file)
+	sources
+IsData(path Text) Boolean
+	Sample.IsData("Games/A/Rules.csv") and Sample.IsData("README.md") is false and Sample.IsData(half) is false
+	Sample.IsData("Lib/native/Half.c") is false and Sample.IsData("native/Half.c") is false
+	path.EndsWith(".md") is false and path.EndsWith(source) is false and ("/" + path).IndexOf(native) < 0
+Projects Texts
+	ruled.Projects is ("./Games/A") and pictured.Projects is ("./Lib") and readme.Projects.Length is 0
+	mutable projects = List(Mutable(Text))
+	for changed
+		project = IsData(value) then Project(FileCompiler.Normalize(value)) else ""
+		if project is not "" and project is not in projects
+			projects.Add(project)
+	projects
+Project(place Text) Text
+	Sample.Project("./Games/A/Released/Rules.csv") is "./Games/A" and Sample.Project("./Table.csv") is "."
+	Sample.Project("./Lib/Missing/A.png") is "./Lib"
+	mutable folder = SourcePool.Empty.Home(place)
+	for as long as folder is not "." and HasSources(folder) is false
+		folder = Path(folder).PathOnly.text
+	folder
+HasSources(folder Text) Boolean
+	Sample.HasSources("./Lib") and Sample.HasSources("./Lib/Missing") is false
+	for files
+		if value.StartsWith(folder + "/")
+			return true
+	Directory.Exists(folder) and Directory.Files(folder, "*" + source).Length > 0
+IsInside(file Text, folders Texts) Boolean
+	Sample.IsInside(menu, List(Text) + "./Games/A") and Sample.IsInside(menu, List(Text) + "./Lib") is false
+	Sample.IsInside(menu, List(Text) + ".")
+	OwnChanges(Sample, target = "App").IsInside(menu, List(Text) + ".") is false
+	for folders
+		isDirect = target is "." or Path(file).PathOnly.text is "."
+		if value is "." then isDirect else file.StartsWith(value + "/")
+			return true
+	false
+Told Text
+	Sample.Told is "" and ruled.Told is ", the files of Games/A were tested because Rules.csv changed"
+	pictured.Told is ", the files of Lib were tested because A.png and 1 more changed"
+	mutable data = List(Mutable(Text))
+	for changed
+		if IsData(value)
+			data.Add(Path(value).FileName.text)
+	if data.Length is 0
+		return ""
+	more = data.Length is 1 then "" else " and " + (data.Length - 1) + " more"
+	names = Text.Combine(Projects, ", ").Replace("./", "")
+	", the files of " + names + " were tested because " + data.First + more + " changed"
