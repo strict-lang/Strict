@@ -1,0 +1,8 @@
+has youngest Ancestor
+Names Text
+	Lineage(Ancestor("Ann", Ancestor("Bob"))).Names is "Ann Bob"
+	youngest.name + " " + youngest.parent.name
+IsSame(other Ancestor) Boolean
+	Lineage(Ancestor("Ann", Ancestor("Bob"))).IsSame(Ancestor("Ann", Ancestor("Bob")))
+	Lineage(Ancestor("Ann", Ancestor("Bob"))).IsSame(Ancestor("Ann", Ancestor("Cid"))) is false
+	youngest is other
