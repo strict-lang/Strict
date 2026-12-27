@@ -25,11 +25,13 @@ Refuse(node Node, left Text, right Text) Text
 	Sample.Refuse(LoneOperand.Read("a is b"), "Meter", "Boolean").EndsWith(": a is b compares a Meter with a Boolean")
 	Sample.Refuse(LoneOperand.Read("a is Boolean"), "Meter", "Boolean") is ""
 	Sample.Refuse(LoneOperand.Read("a is b"), "Meter", "Number") is ""
+	Sample.Refuse(LoneOperand.Read("a is b"), "Plains", "Texts").EndsWith(": a is b compares a Plains with a Texts")
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Boolean") is "MethodNotFound: Boolean.in"
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Numbers", "Range").EndsWith("looks for a Numbers in a Range")
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Range") is ""
 	if node.text is not in looking
-		isCompared = node.children.Last.text is not right and IsApart(left, right)
+		isDiffering = IsApart(left, right) or RecordFits(valued).IsMixed(left, right)
+		isCompared = node.children.Last.text is not right and isDiffering
 		return isCompared then mismatch + node + " compares a " + left + " with a " + right else ""
 	held = Hold(right)
 	if held is TypeName.None

@@ -1,0 +1,24 @@
+has valued ValueFits
+constant Sample = RecordFits(ValueFits.Sample)
+IsMixed(left Text, right Text) Boolean
+	Sample.IsMixed("Plains", "Texts") and Sample.IsMixed("Texts", "Plains") and Sample.IsMixed("Plains", "Numbers")
+	Sample.IsMixed("List(Plain, Text)", "Texts") and Sample.IsMixed("List(Text, Plain)", "Texts")
+	Sample.IsMixed("List(Plains)", "List(Texts)")
+	(Sample.IsMixed("Plains", "Plains") or Sample.IsMixed("Meters", "Numbers")) is false
+	(Sample.IsMixed("Plain", "Texts") or Sample.IsMixed("Texts", "Text") or Sample.IsMixed("Numbers", "Texts")) is false
+	items = valued.Items(left)
+	others = valued.Items(right)
+	if items.Length is 0 or others.Length is 0
+		return false
+	for Range(0, items.Length.Maximum(others.Length))
+		item = items(value.Minimum(items.Length - 1))
+		other = others(value.Minimum(others.Length - 1))
+		if IsMixed(item, other) or IsRecord(item) and IsPlain(other) or IsRecord(other) and IsPlain(item)
+			return true
+	false
+IsRecord(type Text) Boolean
+	Sample.IsRecord("Plain") and Sample.IsRecord("Meter") is false and Sample.IsRecord("Text") is false
+	valued.IsBase(type) is false and valued.IsList(type) is false and valued.Of(type, valued.members).types.Length > 1
+IsPlain(type Text) Boolean
+	Sample.IsPlain("Text") and Sample.IsPlain("Numbers") and Sample.IsPlain("Plain") is false
+	valued.IsBase(type) or valued.IsList(type)
