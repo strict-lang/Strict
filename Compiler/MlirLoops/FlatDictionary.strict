@@ -32,6 +32,23 @@ constant ByteHistogram = EmitFunction(
 		)
 	)
 )
+constant SharingBytes = EmitFunction(
+	ByteHistogram,
+	method = MethodEntry(
+		ByteHistogram.method,
+		instructions = startBytes + (
+			loadSeen,
+			InstructionEntry.LoadNumber(2, 0),
+			hasCall,
+			InstructionEntry.LoadNumber(3, 1),
+			setCall,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, seenName),
+			loadSeen,
+			lenCall,
+			InstructionEntry.Return(4)
+		)
+	)
+)
 constant ReturningBytes = EmitFunction(
 	ByteHistogram,
 	method = MethodEntry(ByteHistogram.method, instructions = startBytes + (loadSeen, InstructionEntry.Return(1)))
@@ -253,18 +270,24 @@ IsSafeLoad(at Number, name Text) Boolean
 	FlatDictionary(IteratingBytes).IsSafeLoad(3, seenName) is false
 	FlatDictionary(AliasedBytes).IsSafeLoad(3, seenName) is false
 	FlatDictionary(PassingBytes).IsSafeLoad(3, seenName) is false
+	FlatDictionary(SharingBytes).IsSafeLoad(3, seenName) and FlatDictionary(SharingBytes).IsEligible(seenName)
+	IsSafeUse(at, function.method.instructions(at).payload(0), name)
+IsSafeUse(after Number, reg Number, name Text) Boolean
+	FlatDictionary(SharingBytes).IsSafeUse(5, 1, seenName)
+	FlatDictionary(ByteHistogram).IsSafeUse(3, 1, seenName)
+	FlatDictionary(ByteHistogram).IsSafeUse(6, 1, seenName) is false
+	FlatDictionary(PassingBytes).IsSafeUse(3, 1, seenName) is false
 	steps = function.method.instructions
-	reg = steps(at).payload(0)
 	reuse = LoadReuse(steps)
-	for Range(at + 1, steps.Length)
+	for Range(after + 1, steps.Length)
 		step = steps(value)
 		isWriteName = step.kind is in Layout.Writers and step.texts.Length > 0 and step.texts.Last is name
 		if step.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd) or isWriteName
 			return false
 		if step.kind is not InstructionType.CheckError and reg is in reuse.Reads(step)
-			return IsSafeCall(value, reg, name) and IsDeadAfter(value, reg)
+			return IsSafeCall(value, reg, name) and (IsDeadAfter(value, reg) or IsSafeUse(value, reg, name))
 		if reuse.Write(step) is reg
-			return true
+			return steps(after).kind is InstructionType.LoadVariableToRegister
 	false
 IsSafeCall(at Number, reg Number, name Text) Boolean
 	FlatDictionary(ByteHistogram).IsSafeCall(6, 1, seenName)
