@@ -156,4 +156,4 @@ End Texts
 	restore = (function.Store("%t" + begin + "x", indexVariable), function.Store("%t" + begin + "y", valueVariable))
 	frame = LoopFrame(function, position)
 	stepped = frame.Step((load, one, next, store), begin) + SerialFill(function, begin).Fill
-	stepped + ("  ^loop" + begin + "exit:") + restore + frame.Restore(begin) + GpuKernel(function, begin).Joined
+	stepped + ("  ^loop" + begin + "exit:") + restore + GpuKernel(function, begin).Joined + frame.Restore(begin)

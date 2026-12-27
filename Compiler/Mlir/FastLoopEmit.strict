@@ -127,8 +127,7 @@ Started Texts
 		lines = lines + Widths.Point(Temp("h_" + value), Temp("l_" + value), value, "strict_list_start")
 	saved = (function.Load(Temp("x"), indexVariable), function.Load(Temp("y"), valueVariable))
 	results = ByteSpans(function, position).Start(Temp("r"), Temp("ri"))
-	isCollecting = StepEntry(function, position).IsCollecting
-	lines + saved + LoopFrame(function, position).Outered + (isCollecting then results else List(Text))
+	lines + saved + (StepEntry(function, position).IsCollecting then results else List(Text))
 Counted Texts
 	Doubling.Counted.Last is "  ^loop2body:"
 	Doubling.Counted(0) is "    %t2ni = arith.fptosi %t2n : f64 to i64"
@@ -180,13 +179,12 @@ Exited Texts
 	Doubling.Exited(2) is "    llvm.store %t2x, %v_index : f64, !llvm.ptr"
 	Doubling.Exited(3) is "    llvm.store %t2y, %v_value : f64, !llvm.ptr"
 	FastLoopEmit(ByteSpans.Flattening.function, 2).Exited(1) is ByteSpans.Flattening.Unbuffer("%t2r").First
-	frame = LoopFrame(function, function.method.LoopEndOf(position))
 	helper = ItemSpans(function, position).Filler
 	filled = MemoryEmission(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), indexVariable), function.Store(Temp("y"), valueVariable))
 	isFilled = StepEntry(function, position).IsCollecting and KernelShape(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else ByteSpans(function, position).Unbuffer(Temp("r"))
-	List(Text) + (loopText + position + "exit:") + collected + restored + frame.Restore(position)
+	List(Text) + (loopText + position + "exit:") + collected + restored
 Emit(at Number) Texts
 	Doubling.Emit(4).First is "    %t4p = llvm.getelementptr %t2h_numbers[%t2ki] : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 	Doubling.Emit(7).Last is "    llvm.store %t7e, %t7p : f64, !llvm.ptr"

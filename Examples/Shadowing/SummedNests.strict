@@ -1,0 +1,39 @@
+has rows List(Numbers)
+constant garden = SummedNests(((1, 2), (3, 4, 5)))
+constant plants = (1, 2)
+Outside Number
+	garden.Outside is 32
+	mutable total = 0
+	for plants
+		for y, x in 2, plants
+			total = total + outer
+		total = total * 2
+	total
+Along Number
+	garden.Along is 40
+	mutable total = 0
+	for plants
+		for y, x in rows, y
+			total = total + outer
+		total = total * 2
+	total
+Places Number
+	garden.Places is 16
+	mutable total = 0
+	for (5, 6, 7)
+		for y, x in 2, plants
+			total = total + (outer.index + y)
+		total = total - index
+	total + 1
+Twice Number
+	garden.Twice is 42
+	for z, y, x in rows, z, z
+		x
+Counted Number
+	garden.Counted is 30
+	for z, y, x in rows, 2, z
+		x
+Lengths Number
+	garden.Lengths is 26
+	for z, y, x in rows, 2, z
+		z.Length
