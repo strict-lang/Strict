@@ -260,7 +260,7 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 	grouped = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
 	call = IndexCodegen(value).Fit(grouped, owner, block)
 	types = ConversionCodegen(value).ArgumentTypes(filled, owner, block)
-	parameters = Specialization(value).Parameters(filled, owner, types)
+	parameters = Specialization(value).Place(filled, owner, types)
 	hasStep = returnType is not TypeName.None and StepRounding(value).HasStepped(call, owner, ArgumentStart(node))
 	mutable result = hasStep then block.WithNextId else block
 	mutable arguments = List(Mutable(Number))

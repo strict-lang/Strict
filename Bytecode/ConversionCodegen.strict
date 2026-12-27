@@ -278,7 +278,8 @@ Operand(node Node, block CodeBlock) Node
 	listType = values.TypeOf(node.children(0), block)
 	operand = node.children(1)
 	if IsElement(listType, operand, block)
-		return node.Kind is NodeKind.MethodCall then operand else Node(NodeKind.List, "", List(Node) + operand)
+		element = Want(operand, types.ElementType(listType), block)
+		return node.Kind is NodeKind.MethodCall then element else Node(NodeKind.List, "", List(Node) + element)
 	if types.IsPlural(listType) is false
 		return node.text is "+" then Textual(node, block) else operand
 	isList = operand.Kind is NodeKind.List or types.IsPlural(values.TypeOf(operand, block))

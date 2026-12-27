@@ -31,6 +31,10 @@ Grown(number) FrameLimits
 	LimitedPlaces(FrameLimit(4)).Grown(5).Length is 2
 	LimitedPlaces(FrameLimit(4)).Grown(-5) is Error
 	Limits + number
+Place(number) FrameLimits
+	LimitedPlaces(FrameLimit(4)).Place(5) is (FrameLimit(5), FrameLimit(4))
+	LimitedPlaces(FrameLimit(4)).Place(-5) is Error
+	Limits.Insert(0, number)
 Replace(number) FrameLimits
 	LimitedPlaces(FrameLimit(4)).Replace(5) is (FrameLimit(5))
 	LimitedPlaces(FrameLimit(4)).Replace(0.5) is Error

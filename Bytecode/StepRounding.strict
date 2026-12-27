@@ -146,7 +146,8 @@ Cut(node Node, type Text, block CodeBlock) Node
 	Limiting.Cut(Price, percent, Empty.Declare("price", "Number")) to Text is "Percent(price)"
 	limited = Limit(node, type, block)
 	if limited is not "" and values.inference.types.IsPlural(type) is false
-		return Node(NodeKind.Call, limited, List(Node) + node, node.line)
+		step = Steps(List(Text)).StepOf(limited, values.inference.types)
+		return Node(NodeKind.Call, limited, List(Node) + (step is "" then node else Wrap(node, step)), node.line)
 	if Steps(List(Text)).IsNarrowed(values.TypeOf(node, block), type, values.inference.types) is false
 		return node
 	limit = values.inference.types.ParameterScope(type).TypeOf(Steps.Narrow)

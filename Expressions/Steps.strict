@@ -13,6 +13,12 @@ constant Limiting = KnownTypes(
 	KnownTypes.NoMembers,
 	Scope(TypeShape.Constrained, "true")
 )
+constant stepping = KnownTypes(
+	"Price",
+	Scope("number", "Number"),
+	KnownTypes.NoMembers,
+	Scope("number step", "0.01")
+)
 constant orText = " or "
 constant bitsText = "Bits is "
 constant byteLine = "has number with value >= 0 and value.Bits is 8"
@@ -114,8 +120,17 @@ IsLimited(source Text, type Text, types KnownTypes) Boolean
 	isTaken and source is not limited and IsConstrained(limited, types)
 IsConstrained(type Text, types KnownTypes) Boolean
 	Steps(List(Text)).IsConstrained("Percent", Limiting) and Steps(List(Text)).IsConstrained("Byte", Byting) is false
+	Steps(List(Text)).IsConstrained("Price", stepping)
+	Steps(List(Text)).IsConstrained(TypeName.Number, stepping) is false
 	scope = types.ParameterScope(type)
-	types.ValueOf(type) is not "" and scope.TypeOf(TypeShape.Constrained) is not "" and scope.TypeOf(Narrow) is ""
+	if types.ValueOf(type) is "" or scope.TypeOf(Narrow) is not ""
+		return false
+	scope.TypeOf(TypeShape.Constrained) is not "" or StepOf(type, types) is not ""
+StepOf(type Text, types KnownTypes) Text
+	Steps(List(Text)).StepOf("Price", stepping) is "0.01" and Steps(List(Text)).StepOf("Percent", Limiting) is ""
+	Steps(List(Text)).StepOf(TypeName.Text, stepping) is ""
+	names = types.MembersOf(type).names
+	names.Length is 1 then types.ParameterScope(type).TypeOf(names.First + stepTextText) else ""
 CheckNumbering(path Text, lines Texts) Texts
 	Steps(List(Text)).CheckNumbering("A", Rounded).Length is 0
 	Steps(List(Text)).CheckNumbering("A", List(Text) + "has a Numbers with Step 1") is (notNumber)

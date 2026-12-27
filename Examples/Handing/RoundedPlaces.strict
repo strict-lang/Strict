@@ -1,0 +1,21 @@
+has halves List(RoundedHalf)
+Take(number) RoundedHalf
+	RoundedPlaces(RoundedHalf(1)).Take(0.7) is RoundedHalf(0.5)
+	number
+Change(number) Number
+	RoundedPlaces(RoundedHalf(1)).Change(0.7) is 0.5
+	mutable half = halves.First
+	half = number
+	half.number
+Grow(number) List(RoundedHalf)
+	RoundedPlaces(RoundedHalf(1)).Grow(0.7) is (RoundedHalf(1), RoundedHalf(0.5))
+	halves + number
+Hand(number) Number
+	RoundedPlaces(RoundedHalf(1)).Hand(0.7) is 0.5
+	Measure(number)
+Measure(half RoundedHalf) Number
+	RoundedPlaces(RoundedHalf(1)).Measure(RoundedHalf(2)) is 2
+	half.number
+Scale(factor Number) List(RoundedHalf)
+	RoundedPlaces(RoundedHalf(1)).Scale(0.7) is (RoundedHalf(0.5))
+	halves * factor

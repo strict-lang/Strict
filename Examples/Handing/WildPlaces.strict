@@ -48,6 +48,11 @@ Descend(end Number) Number
 		if value is -2
 			return value * 5
 	0
+Find(position Number) Number
+	WildPlaces(1, 2, 3, 4, 5).Find(-1) is 5
+	WildPlaces(1, 2, 3, 4, 5).Find(-1.5) is 4
+	WildPlaces(1, 2, 3, 4, 5).Find(1.5) is 2
+	numbers(position)
 Collect(start Number, end Number) Number
 	Collect(2, 5) is 9
 	Collect(unknown, 3) is 0

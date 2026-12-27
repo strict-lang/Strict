@@ -39,6 +39,16 @@ constant bagTypes = KnownTypes(
 	(Scope(Implicit.From, "Bag"), KnownTypes.NoMembers),
 	(Scope((Implicit.From, "from types"), ("text", "Text")), KnownTypes.NoMembers)
 )
+constant growTypes = KnownTypes(
+	(TypeName.List, TypeName.Number),
+	(Scope("elements", listed), KnownTypes.NoMembers),
+	(Scope(("Grow", "Seek"), (TypeName.List, TypeName.Number)), KnownTypes.NoMembers),
+	(
+		Scope(("Grow", "Grow types", "Seek", "Seek types"), ("element", "Generic", "element", "Generic")),
+		KnownTypes.NoMembers
+	)
+)
+constant growing = Specialization(TypeCodegen("Strict/C", ("has a Number", "Run", "\ta"), TypeInference(growTypes, KnownTypes.NoMemberPair), List(Text)).Generator)
 constant bagging = Specialization(TypeCodegen("Strict/C", ("has a Number", "Run", "\ta"), TypeInference(bagTypes, KnownTypes.NoMemberPair), List(Text)).Generator)
 Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping)(1) is Halving
@@ -68,6 +78,14 @@ Parameters(node Node, owner Text, argumentTypes Texts) Texts
 	if argumentTypes.Length is 1 and node.text is owner and argumentTypes is values.target.types.MembersOf(owner).types
 		return argumentTypes
 	values.target.ParameterTypes(ConstantCalls.IsTypeConstructor(node) then fromName else node.text, owner, argumentTypes)
+Place(node Node, owner Text, argumentTypes Texts) Texts
+	Plain.Place(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
+	growing.Place(Node(NodeKind.MethodCall, "Grow", Passing), "Numbers", List(Text) + "Unknown") is ("Number")
+	growing.Place(Node(NodeKind.MethodCall, "Seek", Passing), "Numbers", List(Text) + "Unknown") is ("Generic")
+	types = values.inference.types
+	parameters = Parameters(node, owner, argumentTypes)
+	isKept = types.IsPlural(owner) and types.ResolvedType(owner, node.text, 1) is owner
+	isKept then ListFits(types).ReplaceGeneric(owner, parameters) else parameters
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"

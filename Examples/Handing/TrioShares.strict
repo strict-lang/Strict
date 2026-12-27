@@ -1,0 +1,11 @@
+has Shares List(Trio)
+Grow(numbers) List(Trio)
+	TrioShares(Trio(1, 2, 3)).Grow((4, 5, 6)).Length is 2
+	TrioShares(Trio(1, 2, 3)).Grow((4, 5)) is Error
+	mutable shares = Shares
+	shares.Add(numbers)
+	shares
+Join(numbers) List(Trio)
+	TrioShares(Trio(1, 2, 3)).Join((4, 5, 6)).Last is Trio(4, 5, 6)
+	TrioShares(Trio(1, 2, 3)).Join((4, 5)) is Error
+	Shares + numbers
