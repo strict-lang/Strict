@@ -1,0 +1,31 @@
+has bytes Bytes
+constant many = 20000
+Turn Bytes
+	TurnedBytes((Byte(5), Byte(6), Byte(7))).Turn is (Byte(7), Byte(6), Byte(5))
+	bytes.Reverse
+Swap(count Number) Bytes
+	TurnedBytes(List(Byte)).Swap(many).First is Byte(31)
+	TurnedBytes(List(Byte)).Swap(many).Last is Byte(0)
+	TurnedBytes(Fill(count)).Turn
+Fill(count Number) Bytes
+	TurnedBytes(List(Byte)).Fill(3).Last is Byte(2)
+	for count
+		(value % 256) to Byte
+Flip(count Number) Float32s
+	TurnedBytes(List(Byte)).Flip(3) is (Float32(2), Float32(1), Float32(0))
+	TurnedBytes(List(Byte)).Flip(300).First is 299
+	Measure(count).Reverse
+Measure(count Number) Float32s
+	TurnedBytes(List(Byte)).Measure(3).Last is 2
+	for count
+		Float32(value)
+Skip Bytes
+	TurnedBytes((Byte(5), Byte(6), Byte(7))).Skip is (Byte(6), Byte(7))
+	TurnedBytes(TurnedBytes(List(Byte)).Fill(many)).Skip.First is Byte(1)
+	TurnedBytes(TurnedBytes(List(Byte)).Fill(many)).Skip.Last is Byte(31)
+	for Range(1, bytes.Length)
+		bytes(value)
+Mirror Bytes
+	TurnedBytes((Byte(5), Byte(6), Byte(7))).Mirror is (Byte(7), Byte(6), Byte(5))
+	for Range(0, bytes.Length).Reverse
+		bytes(value)

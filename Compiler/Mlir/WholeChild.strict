@@ -17,6 +17,9 @@ constant Reading = WholeChild(
 	),
 	3
 )
+constant rangeLoop = (InstructionEntry.LoopBegin(1, 1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "value"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
+constant ranging = WholeChild(EmitFunction(Reading.function, method = MethodEntry(Reading.function.method, instructions = pixelsLength + rangeLoop + pixelChecked + ResultWrite)), 3)
+constant upward = "%wup"
 constant Types = WholeTypes(Brightening.function)
 constant Pointer = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Items = "    %witems = func.call @strict_list_bytes(%wil) : (f64) -> !llvm.ptr"
@@ -100,15 +103,31 @@ Guarded Texts
 		input = WholeFunction(function).IsByteList(value) then Bytes(value, index) else Number(value, index)
 		lines = lines + context + input
 	count = Inputs.Length + (StepEntry(function, position).Collection is "" then 0 else 1)
-	joined = guard.Join(WholeCall(function, position).Conditions(count))
-	lines + Collections + joined + ("    cf.cond_br " + guard.Temp("whok") + ", ^wholestart, ^generic")
+	bounds = Bounds
+	ranged = bounds.Length is 0 then List(Text) else List(Text) + upward
+	checks = count + (bounds.Length is 0 then 0 else 2)
+	joined = guard.Join(WholeCall(function, position).Conditions(checks) + ranged)
+	lines + Collections + bounds + joined + ("    cf.cond_br " + guard.Temp("whok") + ", ^wholestart, ^generic")
+Bounds Texts
+	Reading.Bounds.Length is 0
+	ranging.Bounds.First is "    %wl1a = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, f64"
+	ranging.Bounds.Last is "    %wup = arith.cmpi sge, %wi2, %wi1 : i64"
+	entry = function.method.instructions(position)
+	if entry.payload(1) is not 1
+		return List(Text)
+	first = Inputs.Length
+	start = Load(wlText + first, "%r" + entry.payload(0)) + Convert(first)
+	end = Load(wlText + (first + 1), "%r" + entry.payload(2)) + Convert(first + 1)
+	start + end + (IrText.Indent + upward + " = arith.cmpi sge, %wi" + (first + 1) + ", %wi" + first + " : i64")
 Number(name Text, number Number) Texts
 	Brightening.Number("radius", 1).Last is "    llvm.store %wi1, %v_radius : i64, !llvm.ptr"
 	Text.Combine(Brightening.Number("radius", 1)).Length is 554
+	Convert(number) + ("    llvm.store %wi" + number + vText + name + " : i64, !llvm.ptr")
+Convert(number Number) Texts
+	Brightening.Convert(1).Last is "    %wi1 = arith.fptosi %wl1 : f64 to i64"
 	guard = WholeGuard(function, position)
 	converted = WholeValues(position).Convert(wlText + number, "f", "i", "%wi" + number)
-	checked = guard.Check(wlText + number, guard.Temp("wh" + number), guard.Temp("whlimit"))
-	checked + converted + ("    llvm.store %wi" + number + vText + name + " : i64, !llvm.ptr")
+	guard.Check(wlText + number, guard.Temp("wh" + number), guard.Temp("whlimit")) + converted
 Bytes(name Text, number Number) Texts
 	Brightening.Bytes("pixels", 0).Last is "    llvm.store %wn0i, %v_pixels_length : i64, !llvm.ptr"
 	Text.Combine(Brightening.Bytes("pixels", 0)).Length is 458
@@ -152,10 +171,14 @@ Loop(registers Text, variables Text, naturals Text) Texts
 Current(variables Text) Texts
 	Brightening.Current(Types.Part(1)).Last is "    llvm.store %wv, %v_value : i64, !llvm.ptr"
 	Text.Combine(Brightening.Current(Types.Part(1))).Length is 257
+	ranging.Current(WholeTypes(ranging.function).Part(1))(1) is "    %wkv = arith.addi %wi1, %wk : i64"
 	Text.Combine(Reading.Current(WholeTypes(Reading.function).Part(1))).Length is 92
 	values = WholeValues(position)
 	index = values.Store(wkText, "i", "%v_index", variables(function.VariableNames.Index(Implicit.Index)))
 	type = variables(function.VariableNames.Index(Implicit.Value)) to Text
+	if function.method.instructions(position).payload(1) is 1
+		moved = "    %wkv = arith.addi %wi" + Inputs.Length + ", %wk : i64"
+		return index + moved + values.Store("%wkv", "i", valueVariable, type)
 	if StepEntry(function, position).Collection is ""
 		return index + values.Store(wkText, "i", valueVariable, type)
 	index + Element + values.Store("%wv", "i", valueVariable, type)

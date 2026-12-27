@@ -113,9 +113,12 @@ ParameterKind(parameter MemberEntry) Text
 OwnKind(name Text) Text
 	Fits.OwnKind("width") is "i"
 	Sized.OwnKind("width") is "-"
+	WholeInstance(ParameterSlots.ByteMembered.function).OwnKind("numbers") is "p"
+	WholeInstance(ParameterSlots.Membered.function).OwnKind("numbers") is "-"
 	WholeInstance(EmitFunction(Types + mixedGrid, mixedGrid, Fitting)).OwnKind("raw") is "-"
 	isOwn = UsesSelf and name is in Members(function.method.parameters.Length)
-	isOwn then MemberKind(function.type.Name, name) else (WholeKinds(function).IsText(name) then "t" else "-")
+	kind = WholeKinds(function).IsText(name) then "t" else (Layout(function).IsBytes(name) then "p" else "-")
+	isOwn then MemberKind(function.type.Name, name) else kind
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
 	coupled.IsReadable(WholeNative.Widths)
