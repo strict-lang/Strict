@@ -1,5 +1,8 @@
 has methods Dictionary(Text, Texts)
 has places Dictionary(Text, Text)
+has libraries = List(Text)
+constant NoKernels = Dictionary(("strict_gpu_ptx", "\"\\00\""))
+constant missingLibrary = "obj/output/MissingSteps.dll"
 constant named = ("module {", "  llvm.mlir.global internal constant @cA_1(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Hello\\00\") : !llvm.array<22 x i8>", "  llvm.mlir.global internal @kA_1(1.5 : f64) : f64", "  llvm.mlir.global internal @dA_1(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>")
 constant counting = ("  func.func private @A_Count_1(%p0: f64) -> f64 {", "    %c = llvm.mlir.addressof @cA_1 : !llvm.ptr", "    %t = func.call @strict_text_constant(%c) : (!llvm.ptr) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
 constant main = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()", "    %one = arith.constant 1.0 : f64")
@@ -11,11 +14,11 @@ constant returned = "    return "
 constant function = "  func.func "
 constant starting = ("@strict_gc_init(", "@strict_rc_counted(", "@strict_rc_finished(", "llvm.addressofreturnaddress.p0")
 Read(lines Texts) StepProgram
-	StepProgram.Read(List(Text) + "module {").methods.Length is 0
+	StepProgram.Read(("module {", "}", "// device kernels") + named).places is NoKernels
 	mutable found = Dictionary(Text, Texts)
-	mutable placed = Dictionary(Text, Text)
+	mutable placed = NoKernels
 	mutable start = 0
-	for lines
+	for lines.Slice(0, lines.Index("}"))
 		if value.StartsWith(LlvmGlobal.Prefix)
 			placed(StepTable.Name(value)) = Content(value)
 		start = value.StartsWith(function) and value.EndsWith("{") then index else start
@@ -74,9 +77,18 @@ Place(names Texts) Text native
 	Sample.Place("missing") is ""
 	mutable problem = ""
 	for names
-		if value is in places and StepCode.Has(value) is false
-			problem = problem + StepCode.Place(value, places(value))
+		if value is not in methods and StepCode.Has(value) is false
+			problem = problem + Find(value)
 	problem
+Find(name Text) Text native
+	Sample.Find("missing") is ""
+	StepProgram(Sample.methods, Sample.places, missingLibrary).Find("missing") is ""
+	if name is in places
+		return StepCode.Place(name, places(name))
+	for libraries
+		if StepCode.IsLinked(name, value)
+			return ""
+	""
 Load Number native
 	StepCode.Connect > 0 and Sample.Load is 5
 	mutable pending = List(Mutable(Text)) + entry

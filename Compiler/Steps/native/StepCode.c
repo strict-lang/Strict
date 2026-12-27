@@ -7,6 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "strict.h"
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif !defined(__wasm__)
+#include <dlfcn.h>
+#endif
 #if !defined(STEP_LOOP) && defined(__clang__) && __has_attribute(musttail) && (defined(__x86_64__) || defined(__aarch64__))
 #define STEP_TAIL 1
 #endif
@@ -24,19 +30,20 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define HANDLER(name) static step do_##name(step at, cell* frame, const cell* pool)
 #endif
 #define PLACE(index) (((const uint16_t*)(at + 1))[index])
-#define IN(index) (*((PLACE(index) & 0x8000 ? pool : frame) + (PLACE(index) & 0x7FFF)))
-#define OUT frame[PLACE(0)]
+#define READ(index) (*((PLACE(index) & 0x8000 ? pool : frame) + (PLACE(index) & 0x7FFF)))
+#define RESULT frame[PLACE(0)]
 #define WORDS(places) (1 + ((places) + 3) / 4)
 #define NEXT(places) GO(at + WORDS(places))
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 typedef struct method { const char* name; cell* code; const cell* pool; int64_t cells; void* address; void* (*local)(void); void* entry; } method;
 
-#define ONE(name, field, value) HANDLER(name) { cell a = IN(1); OUT.field = (value); NEXT(2); }
-#define TWO(name, field, value) HANDLER(name) { cell a = IN(1), b = IN(2); OUT.field = (value); NEXT(3); }
+#define NOT_INLINE __attribute__((noinline))
+#define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
+#define TWO(name, field, value) HANDLER(name) { cell a = READ(1), b = READ(2); RESULT.field = (value); NEXT(3); }
 #define TEST(name, value) TWO(name, i, value) \
-	HANDLER(if_##name) { cell a = IN(0), b = IN(1); if (value) JUMP(2, 0); JUMP(2, 1); }
-#define LOAD(name, field, type) HANDLER(name) { OUT.field = *(const type*)((const char*)IN(1).p + IN(2).i); NEXT(3); }
-#define STORE(name, field, type) HANDLER(name) { *(type*)((char*)IN(0).p + IN(1).i) = (type)IN(2).field; NEXT(3); }
+	HANDLER(if_##name) { cell a = READ(0), b = READ(1); if (value) JUMP(2, 0); JUMP(2, 1); }
+#define LOAD(name, field, type) HANDLER(name) { RESULT.field = *(const type*)((const char*)READ(1).p + READ(2).i); NEXT(3); }
+#define STORE(name, field, type) HANDLER(name) { *(type*)((char*)READ(0).p + READ(1).i) = (type)READ(2).field; NEXT(3); }
 
 static inline double most(double a, double b) { return a != a ? a : b != b ? b : a > b ? a : a == b ? (signbit(a) ? b : a) : b; }
 static inline double least(double a, double b) { return a != a ? a : b != b ? b : a < b ? a : a == b ? (signbit(a) ? a : b) : b; }
@@ -61,13 +68,13 @@ ONE(floor, d, floor(a.d))
 ONE(ceil, d, ceil(a.d))
 ONE(sqrt, d, sqrt(a.d))
 ONE(sitofp, d, (double)a.i)
-HANDLER(single) { cell a = IN(1); a.f = (float)a.i; OUT.i = a.w; NEXT(2); }
+HANDLER(single) { cell a = READ(1); a.f = (float)a.i; RESULT.i = a.w; NEXT(2); }
 ONE(uitofp, d, (double)(uint64_t)a.i)
 ONE(fptosi, i, (int64_t)a.d)
 ONE(fptoui, i, (int64_t)(uint64_t)a.d)
 ONE(extf, d, (double)a.f)
 ONE(half, d, half(a.i))
-HANDLER(truncf) { cell a = IN(1); a.f = (float)a.d; OUT.i = a.w; NEXT(2); }
+HANDLER(truncf) { cell a = READ(1); a.f = (float)a.d; RESULT.i = a.w; NEXT(2); }
 ONE(low1, i, a.i & 1)
 ONE(low8, i, (int8_t)a.i)
 ONE(low16, i, (int16_t)a.i)
@@ -128,24 +135,24 @@ STORE(store8, i, int8_t)
 STORE(store16, i, int16_t)
 STORE(store32, i, int32_t)
 /* The address of an area of cells, their number is only for the size of the frame */
-HANDLER(cell) { OUT.p = frame + PLACE(1); NEXT(3); }
-HANDLER(offset) { OUT.p = (char*)IN(1).p + IN(2).i * IN(3).i; NEXT(4); }
-HANDLER(select) { OUT.i = IN(1).i ? IN(2).i : IN(3).i; NEXT(4); }
-HANDLER(acquire) { OUT.i = __atomic_load_n((const int64_t*)IN(1).p, __ATOMIC_ACQUIRE); NEXT(2); }
-HANDLER(release) { __atomic_store_n((int64_t*)IN(0).p, IN(1).i, __ATOMIC_RELEASE); NEXT(2); }
+HANDLER(cell) { RESULT.p = frame + PLACE(1); NEXT(3); }
+HANDLER(offset) { RESULT.p = (char*)READ(1).p + READ(2).i * READ(3).i; NEXT(4); }
+HANDLER(select) { RESULT.i = READ(1).i ? READ(2).i : READ(3).i; NEXT(4); }
+HANDLER(acquire) { RESULT.i = __atomic_load_n((const int64_t*)READ(1).p, __ATOMIC_ACQUIRE); NEXT(2); }
+HANDLER(release) { __atomic_store_n((int64_t*)READ(0).p, READ(1).i, __ATOMIC_RELEASE); NEXT(2); }
 HANDLER(claim)
 {
-	int64_t expected = IN(2).i;
-	OUT.i = __atomic_compare_exchange_n((int64_t*)IN(1).p, &expected, IN(3).i, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+	int64_t expected = READ(2).i;
+	RESULT.i = __atomic_compare_exchange_n((int64_t*)READ(1).p, &expected, READ(3).i, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 	NEXT(4);
 }
-HANDLER(count) { OUT.i = __atomic_fetch_add((int64_t*)IN(1).p, IN(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
+HANDLER(count) { RESULT.i = __atomic_fetch_add((int64_t*)READ(1).p, READ(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
 HANDLER(fence) { __atomic_thread_fence(__ATOMIC_SEQ_CST); NEXT(0); }
 /* The place of a value each thread has for itself */
-HANDLER(local) { OUT.p = ((const method*)IN(1).p)->local(); NEXT(2); }
+HANDLER(local) { RESULT.p = ((const method*)READ(1).p)->local(); NEXT(2); }
 HANDLER(jump) { JUMP(0, 0); }
-HANDLER(if) { if (IN(0).i) JUMP(1, 0); JUMP(1, 1); }
-HANDLER(return) { RETURN(IN(0).d); }
+HANDLER(if) { if (READ(0).i) JUMP(1, 0); JUMP(1, 1); }
+HANDLER(return) { RETURN(READ(0).d); }
 
 /* A call of another method in steps, the number of its inputs comes after the method: its cells are on the stack of
    the thread, where the collector finds the values. */
@@ -168,8 +175,8 @@ HANDLER(own)
 	cell values[64];
 	int64_t count = PLACE(2);
 	for (int64_t index = 0; index < count; index++)
-		values[index] = IN(3 + index);
-	OUT.d = enter((const method*)IN(1).p, values, count);
+		values[index] = READ(3 + index);
+	RESULT.d = enter((const method*)READ(1).p, values, count);
 	NEXT(3 + count);
 }
 
@@ -180,19 +187,19 @@ HANDLER(own)
 #define TYPE_b _Bool
 #define TYPE_w int32_t
 #define TYPE_v void
-#define KEEP_d OUT.d =
-#define KEEP_i OUT.i =
-#define KEEP_b OUT.i =
-#define KEEP_w OUT.i =
+#define KEEP_d RESULT.d =
+#define KEEP_i RESULT.i =
+#define KEEP_b RESULT.i =
+#define KEEP_w RESULT.i =
 #define KEEP_v
 #define CALL(result, form, places, types, values) HANDLER(call_##result##_##form) \
-	{ KEEP_##result ((TYPE_##result (*)types)IN(1).p)values; NEXT(places); }
+	{ KEEP_##result ((TYPE_##result (*)types)READ(1).p)values; NEXT(places); }
 #define EACH(form, places, types, values) CALL(d, form, places, types, values) CALL(i, form, places, types, values) \
 	CALL(b, form, places, types, values) CALL(w, form, places, types, values) CALL(v, form, places, types, values)
-#define FORM1(a) EACH(a, 3, (TYPE_##a), (IN(2).a))
-#define FORM2(a, b) EACH(a##b, 4, (TYPE_##a, TYPE_##b), (IN(2).a, IN(3).b))
-#define FORM3(a, b, c) EACH(a##b##c, 5, (TYPE_##a, TYPE_##b, TYPE_##c), (IN(2).a, IN(3).b, IN(4).c))
-#define FORM4(a, b, c, e) EACH(a##b##c##e, 6, (TYPE_##a, TYPE_##b, TYPE_##c, TYPE_##e), (IN(2).a, IN(3).b, IN(4).c, IN(5).e))
+#define FORM1(a) EACH(a, 3, (TYPE_##a), (READ(2).a))
+#define FORM2(a, b) EACH(a##b, 4, (TYPE_##a, TYPE_##b), (READ(2).a, READ(3).b))
+#define FORM3(a, b, c) EACH(a##b##c, 5, (TYPE_##a, TYPE_##b, TYPE_##c), (READ(2).a, READ(3).b, READ(4).c))
+#define FORM4(a, b, c, e) EACH(a##b##c##e, 6, (TYPE_##a, TYPE_##b, TYPE_##c, TYPE_##e), (READ(2).a, READ(3).b, READ(4).c, READ(5).e))
 #define BOTH2(a) FORM2(a, d) FORM2(a, i)
 #define BOTH3(a, b) FORM3(a, b, d) FORM3(a, b, i)
 #define BOTH4(a, b, c) FORM4(a, b, c, d) FORM4(a, b, c, i)
@@ -201,16 +208,71 @@ FORM1(d) FORM1(i)
 BOTH2(d) BOTH2(i)
 BOTH3(d, d) BOTH3(d, i) BOTH3(i, d) BOTH3(i, i)
 BOTH4(d, d, d) BOTH4(d, d, i) BOTH4(d, i, d) BOTH4(d, i, i) BOTH4(i, d, d) BOTH4(i, d, i) BOTH4(i, i, d) BOTH4(i, i, i)
-#define T(a) TYPE_##a
-CALL(d, ddddd, 7, (T(d), T(d), T(d), T(d), T(d)), (IN(2).d, IN(3).d, IN(4).d, IN(5).d, IN(6).d))
-CALL(v, ddddd, 7, (T(d), T(d), T(d), T(d), T(d)), (IN(2).d, IN(3).d, IN(4).d, IN(5).d, IN(6).d))
-CALL(v, iiiii, 7, (T(i), T(i), T(i), T(i), T(i)), (IN(2).i, IN(3).i, IN(4).i, IN(5).i, IN(6).i))
-CALL(w, iiiii, 7, (T(i), T(i), T(i), T(i), T(i)), (IN(2).i, IN(3).i, IN(4).i, IN(5).i, IN(6).i))
-CALL(d, iidid, 7, (T(i), T(i), T(d), T(i), T(d)), (IN(2).i, IN(3).i, IN(4).d, IN(5).i, IN(6).d))
-CALL(d, idddid, 8, (T(i), T(d), T(d), T(d), T(i), T(d)), (IN(2).i, IN(3).d, IN(4).d, IN(5).d, IN(6).i, IN(7).d))
-CALL(d, iiiddi, 8, (T(i), T(i), T(i), T(d), T(d), T(i)), (IN(2).i, IN(3).i, IN(4).i, IN(5).d, IN(6).d, IN(7).i))
-CALL(d, diidddd, 9, (T(d), T(i), T(i), T(d), T(d), T(d), T(d)), (IN(2).d, IN(3).i, IN(4).i, IN(5).d, IN(6).d, IN(7).d, IN(8).d))
-CALL(d, iidddid, 9, (T(i), T(i), T(d), T(d), T(d), T(i), T(d)), (IN(2).i, IN(3).i, IN(4).d, IN(5).d, IN(6).d, IN(7).i, IN(8).d))
+/* Every longer call: the kind of its result, the number of its inputs and which of them are numbers come after the
+   function. Registers are filled as the machine expects it, all other inputs are 8 bytes each on the stack */
+#define LONGEST 24
+typedef int64_t word;
+#if defined(_WIN32)
+#define FOUR(result, a, b, c, e) ((result (*)(TYPE_##a, TYPE_##b, TYPE_##c, TYPE_##e, word, word, word, word, word, word, \
+	word, word, word, word, word, word, word, word, word, word, word, word, word, word))function)(v[0].a, v[1].b, v[2].c, v[3].e, w[4], w[5], \
+	w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14], w[15], w[16], w[17], w[18], w[19], w[20], w[21], w[22], w[23])
+#define EITHER(result, a, b, c) (numbers & 8 ? FOUR(result, a, b, c, d) : FOUR(result, a, b, c, i))
+#define THIRD(result, a, b) (numbers & 4 ? EITHER(result, a, b, d) : EITHER(result, a, b, i))
+#define SECOND(result, a) (numbers & 2 ? THIRD(result, a, d) : THIRD(result, a, i))
+#define LONG(result) (numbers & 1 ? SECOND(result, d) : SECOND(result, i))
+#else
+#if defined(__aarch64__)
+#define INTEGERS 8
+#define INTEGER_VALUES n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]
+#define INTEGER_TYPES word, word, word, word, word, word, word, word
+#else
+#define INTEGERS 6
+#define INTEGER_VALUES n[0], n[1], n[2], n[3], n[4], n[5]
+#define INTEGER_TYPES word, word, word, word, word, word
+#endif
+#define LONG(result) ((result (*)(INTEGER_TYPES, double, double, double, double, double, double, double, double, word, word, \
+	word, word, word, word, word, word, word, word, word, word, word, word, word, word, word, word))function)( \
+	INTEGER_VALUES, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], \
+	w[9], w[10], w[11], w[12], w[13], w[14], w[15], w[16], w[17])
+#endif
+static NOT_INLINE cell call_long(const void* function, char result, int64_t numbers, int64_t count, const cell* v)
+{
+	word w[LONGEST] = { 0 };
+	cell kept = { 0 };
+#if defined(_WIN32)
+	for (int64_t index = 0; index < count; index++)
+		w[index] = v[index].i;
+#else
+	word n[8] = { 0 };
+	double f[8] = { 0 };
+	int integers = 0, doubles = 0, rest = 0;
+	for (int64_t index = 0; index < count; index++)
+		if (numbers >> index & 1 && doubles < 8)
+			f[doubles++] = v[index].d;
+		else if (!(numbers >> index & 1) && integers < INTEGERS)
+			n[integers++] = v[index].i;
+		else
+			w[rest++] = v[index].i;
+#endif
+	if (result == 'd')
+		kept.d = LONG(double);
+	else
+		kept.i = LONG(word);
+	if (result == 'b')
+		kept.i &= 1;
+	if (result == 'w')
+		kept.i = (int32_t)kept.i;
+	return kept;
+}
+HANDLER(long)
+{
+	cell values[LONGEST] = { 0 };
+	int64_t count = PLACE(3);
+	for (int64_t index = 0; index < count; index++)
+		values[index] = READ(6 + index);
+	RESULT = call_long(READ(1).p, (char)PLACE(2), PLACE(4) | (int64_t)PLACE(5) << 16, count, values);
+	NEXT(6 + count);
+}
 
 typedef struct { const char* name; handler run; int places; int jumps; } known;
 #define STEP(name, places) { #name, do_##name, places, 0 },
@@ -233,9 +295,9 @@ static const known steps[] = {
 	STEP(offset, 4) STEP(select, 4) STEP(acquire, 2) STEP(release, 2) STEP(claim, 4) STEP(count, 3) STEP(return, 1)
 	STEP(fence, 0) STEP(local, 2) { "jump", do_jump, 0, 1 }, { "if", do_if, 1, 2 }, LIST1(, 2) LIST1(d, 3) LIST1(i, 3) LIST2(d) LIST2(i)
 	LIST3(dd) LIST3(di) LIST3(id) LIST3(ii) LIST4(ddd) LIST4(ddi) LIST4(did) LIST4(dii) LIST4(idd) LIST4(idi) LIST4(iid)
-	LIST4(iii) STEP(call_d_ddddd, 7) STEP(call_v_ddddd, 7) STEP(call_v_iiiii, 7) STEP(call_w_iiiii, 7)
-	STEP(call_d_iidid, 7) STEP(call_d_idddid, 8) STEP(call_d_iiiddi, 8) STEP(call_d_diidddd, 9) STEP(call_d_iidddid, 9)
+	LIST4(iii)
 };
+static const known longer = { "long", do_long, -1, 0 };
 static const known owning = { "own", do_own, -1, 0 };
 #define KNOWN ((int)(sizeof steps / sizeof *steps))
 
@@ -296,7 +358,6 @@ static int is_end(char letter) { return letter == ' ' || letter == '\n' || !lett
 /* Compiled code calls a method in steps at an address of its own: nothing is made while running, these small functions
    are part of the program and each is given to one method */
 #define ENTRIES 2048
-#define NOT_INLINE __attribute__((noinline))
 enum { ENTRY_d_iii, ENTRY_d_d, ENTRY_d_dd, ENTRY_i_d, ENTRY_b_dd, ENTRY_FORMS };
 static const method* entered[ENTRY_FORMS][ENTRIES];
 static int given[ENTRY_FORMS];
@@ -499,6 +560,17 @@ static int assemble(assembly* made, const char* text)
 			places[2] = (uint16_t)(count++ - 2);
 			one = &owning;
 		}
+		else if (!one && !strncmp(at, "call_", 5) && count > 2 && count <= LONGEST + 2)
+		{
+			memmove(places + 6, places + 2, (size_t)(count - 2) * sizeof *places);
+			places[2] = (uint16_t)at[5];
+			places[3] = (uint16_t)(count - 2);
+			places[4] = places[5] = 0;
+			for (int index = 0; index < count - 2; index++)
+				places[4 + index / 16] |= (uint16_t)((at[7 + index] == 'd') << index % 16);
+			count += 4;
+			one = &longer;
+		}
 		if (!one)
 			return refuse(made, "UnknownStep: ", at);
 		if (jumps != one->jumps || (one->places >= 0 && count != one->places))
@@ -556,6 +628,23 @@ STRICT_EXPORT double StepCode_Has(double self, double name)
 {
 	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
 	return found && (found->address || found->local || found->code) ? 1 : 0;
+}
+/* Looks a function up in a compiled library, C code beside a type is built into one */
+STRICT_EXPORT double StepCode_IsLinked(double self, double name, double library)
+{
+	const char* wanted = strict_text(name);
+#if defined(_WIN32)
+	HMODULE opened = LoadLibraryA(strict_text(library));
+	void* found = opened ? (void*)GetProcAddress(opened, wanted) : 0;
+#elif defined(__wasm__)
+	void* found = 0;
+#else
+	void* opened = dlopen(strict_text(library), RTLD_NOW);
+	void* found = opened ? dlsym(opened, wanted) : 0;
+#endif
+	if (found)
+		find_method(wanted, strlen(wanted))->address = found;
+	return found ? 1 : 0;
 }
 /* Runs a stored method with numbers as its inputs */
 STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
