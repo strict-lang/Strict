@@ -2,6 +2,7 @@ constant LargeMachineBytes = 32000000000
 constant largeMachineFloor = 20000000000
 constant largeLimit = 12
 constant smallLimit = 4
+constant shortShare = 4
 MemoryFloor(total Number) Number
 	ResidentBudget.MemoryFloor(137438953472) is largeMachineFloor
 	ResidentBudget.MemoryFloor(17179869184) is 4294967296
@@ -21,6 +22,9 @@ Trim(cache AnswerCache, available = GpuMemory.HostAvailable, total = GpuMemory.H
 	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.Length is 1
 	ResidentBudget.Trim(two, 19000000000, 137438953472).entries.First is Answer.Empty
 	ResidentBudget.Trim(two, 25000000000, 137438953472).entries.Length is 2
+	constant one = AnswerCache(List(Answer) + Answer.Character)
+	ResidentBudget.Trim(one, 19000000000, 137438953472).entries.Length is 1
+	ResidentBudget.Trim(one, 4000000000, 137438953472).entries.Length is 0
 	constant five = AnswerCache((Answer.Character, Answer.Empty, Answer.Character, Answer.Empty, Answer.Character))
 	ResidentBudget.Trim(five, 8000000000, 17179869184).entries.Length is 4
 	ResidentBudget.Trim(
@@ -29,10 +33,8 @@ Trim(cache AnswerCache, available = GpuMemory.HostAvailable, total = GpuMemory.H
 		17179869184
 	).entries.Last is Answer.Character
 	if IsLowMemory(available, total)
-		return cache.entries.Length > 1 then AnswerCache(
-			cache.entries.Slice(1, cache.entries.Length - 1),
-			cache.IsDone
-		) else AnswerCache(List(Answer), cache.IsDone)
+		gone = (cache.entries.Length - (available * shortShare < MemoryFloor(total) then 0 else 1)).Clamp(0, 1)
+		return AnswerCache(cache.entries.Slice(gone, cache.entries.Length - gone), cache.IsDone)
 	limit = MaxEntries(total)
 	cache.entries.Length > limit then AnswerCache(
 		cache.entries.Slice(cache.entries.Length - limit, limit),
