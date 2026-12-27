@@ -2,6 +2,8 @@ constant Eithers = Scope("either", "Number or Text")
 constant ofType = " is a "
 constant Marked = Scope(" trait", "true")
 constant Untested = "TraitTypeCannotBeTested: shape is Square, a Shape never knows its type, give Shape a method each type answers"
+constant opening = "List("
+constant spelled = ", a Character is no Text there"
 constant OneType = "OperatorNeedsOneType: either is a Number or Text, ask either is Number first"
 Operands(node Node) Nodes
 	LoneOperand.Operands(Read("-either")).Length is 1 and LoneOperand.Operands(Read("true or either")).Length is 2
@@ -31,6 +33,32 @@ Deny(node Node, types Texts, marks Scope) Text
 	isType = isAsked and node.children.Last.text is types.Last and types.Last is not in (types.First, TypeName.Error)
 	advice = " never knows its type, give " + types.First + " a method each type answers"
 	isType then "TraitTypeCannotBeTested: " + node + ", a " + types.First + advice else ""
+Blend(node Node, types Texts) Text
+	constant pair = "List(Character, Text)"
+	LoneOperand.Blend(Read("a is b"), (pair, "Texts")).EndsWith("a is b compares a " + pair + " with a Texts" + spelled)
+	LoneOperand.Blend(Read("a is b"), ("List(Text, Number)", "List(Character, Number)")) is not ""
+	LoneOperand.Blend(Read("a is in b"), ("Characters", "List(Texts)")) is not ""
+	LoneOperand.Blend(Read("a is b"), ("Characters", "Texts")) + LoneOperand.Blend(Read("a is b"), (pair, pair)) is ""
+	LoneOperand.Blend(Read("a is in b"), (TypeName.Character, "Texts")) is ""
+	LoneOperand.Blend(Read("a + b"), (pair, "Texts")) is ""
+	isLooking = node.text is in (Keyword.IsIn, Keyword.IsNotIn)
+	left = Spell(isLooking then opening + types.First + ")" else types.First)
+	right = Spell(types.Last)
+	even = Even(left)
+	isPlain = (left + right).IndexOf(", ") < 0 and even is in (TypeName.Text, "List(Text)")
+	isCompared = isLooking or node.text is in (Keyword.Is, Keyword.IsNot)
+	isBlended = isCompared and isPlain is false and left is not right and even is Even(right)
+	compared = " compares a " + types.First + " with a " + types.Last
+	isBlended then "ArgumentTypeMismatch: " + node + compared + spelled else ""
+Spell(type Text) Text
+	LoneOperand.Spell("Characterss") is "List(List(Character))" and LoneOperand.Spell("List(Texts)") is "List(List(Text))"
+	mutable written = type
+	for (TypeName.Character, TypeName.Text)
+		written = written.Replace(value + "ss", opening + value + "s)").Replace(value + "s", opening + value + ")")
+	written
+Even(type Text) Text
+	LoneOperand.Even("List(Character, Text)") is "List(Text)" and LoneOperand.Even("List(Number)") is "List(Number)"
+	type.Replace(TypeName.Character, TypeName.Text).Replace("Text, Text", TypeName.Text)
 Flip(node Node, type Text) Text
 	LoneOperand.Flip(Read("-((2).Floor)"), "Numbers") is "NegationNeedsNumber: remove the brackets around (2).Floor"
 	LoneOperand.Flip(Read("-spot"), "Vector2") is "NegationNeedsNumber: spot is a Vector2, write spot * -1"
