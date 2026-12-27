@@ -25,7 +25,7 @@ Links List(Numbers)
 	mutable start = 0
 	for forward.uses.steps
 		start = forward.origins(index) < 0 then index else start
-		for forward.Hidden(forward.uses.steps, forward.origins(index), index)
+		for forward.Rewritten(forward.uses.steps, forward.origins(index), index)
 			written(value) = Number.NotFound
 		linked.Add(Link(value, written, start))
 		written(forward.Result(value)) = index

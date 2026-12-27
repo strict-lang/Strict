@@ -16,14 +16,14 @@ Steps List(Texts)
 	mutable start = 0
 	for uses.steps
 		start = origins(index) < 0 then index else start
-		for Hidden(made, origins(index), index)
+		for Rewritten(made, origins(index), index)
 			written(value) = made.Length
 		made.Add(Fuse(Forward(value, made, written, start), made, written, start))
 		written(Result(made.Last)) = index
 	made
-Hidden(made List(Texts), origin Number, end Number) Texts
-	Copied.Hidden(StepUses.Split(("mov %a %b", "negf %c %a", "store %c $0 %a")), 0, 3) is ("%c", "")
-	Copied.Hidden(List(Texts), -1, 5).Length is 0
+Rewritten(made List(Texts), origin Number, end Number) Texts
+	Copied.Rewritten(StepUses.Split(("mov %a %b", "negf %c %a", "store %c $0 %a")), 0, 3) is ("%c", "")
+	Copied.Rewritten(List(Texts), -1, 5).Length is 0
 	if origin < 0 or origin + 1 >= end
 		return List(Text)
 	for made.Slice(origin + 1, end - origin - 1)
