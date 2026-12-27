@@ -65,6 +65,13 @@ jobs:
             ./strict test "$folder" unit > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
           done
           exit $failed
+      - name: Examples in the VM of strict run
+        if: matrix.name == 'base'
+        env:
+          STRICT_SLOW_TESTS: tell
+        run: |
+          ./strict test Examples steps > steps.log 2>&1 || { grep -v "^Test passed" steps.log; exit 1; }
+          ./strict run Compiler/Checks/Outside/CheckSteps.strict
       - name: All tests of each file on the Strict VM and natively, one process per file on all cores
         if: env.FILES != ''
         env:
