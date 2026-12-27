@@ -12,6 +12,9 @@ constant memoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken"
 constant budgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays", "TestBudget.Confine", "TestBudget.Hold")
 constant Methods = fileMethods + TextMethods + directoryMethods + processMethods + toolMethods + mathMethods + libraryMethods + runtimeMethods + budgetMethods + gpuMethods + memoMethods
 constant Types = ("File", "Directory", "Process", "Number", "Degrees", "Ratio", "Library", "TestBudget", "Time", "Socket", "Phases", "ConstantCache", "GpuMemory", "Memo", "Sampler", "FrameSlots", "Logger", "Strict", "System")
+Key Text
+	HostedMethods.Key is not "" and HostedMethods.Key is HostedMethods.Key
+	HashCode(Text.Combine(Methods, " ")).number to Text
 IsHosted(type Text, method Text) Boolean
 	HostedMethods.IsHosted("File", "ReadLines") and HostedMethods.IsHosted("File", "Missing") is false
 	HostedMethods.IsHosted("Linker", "ReadLines") is false

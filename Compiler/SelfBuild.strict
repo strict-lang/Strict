@@ -4,6 +4,8 @@ constant Current = Error("Current")
 constant CheckedFile = "/obj/Strict.checked"
 constant buildLock = "/obj/Strict.selfbuild.lock"
 constant Unchanged = "obj/output/Unchanged"
+constant Halves = "obj/output/Halves"
+constant Halved = SelfBuild(Halves, "strict.exe")
 constant daemonCommands = ("coordinator", "serve", "linked", "status", "stop")
 constant infoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "macos", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
@@ -12,6 +14,8 @@ constant test = "test"
 constant held = " is older than the pulled Strict sources, not rebuilt while obj/Strict.hold exists"
 constant edited = " is older than the Strict sources, strict build full updates it"
 constant unmatched = " has a library of another build in obj/Library, the open Strict folder is used"
+constant older = " is older than the pulled Strict sources, rebuilding it first, that takes a minute or two"
+constant half = " was built by a strict that did not know all of its runtime, building it once more, that takes a minute or two"
 constant strictFiles = "*.strict"
 constant objFolder = "/obj"
 constant build = "build"
@@ -22,7 +26,7 @@ Rebuilt(arguments Texts) Number slow
 		logger.Log(Shown + unmatched)
 	if IsSkipped(arguments)
 		return Current
-	isPulled = HoldCheck(root).IsPulled(Checked)
+	isPulled = IsHalf or HoldCheck(root).IsPulled(Checked)
 	if isPulled and HoldCheck(root).IsHeld is false
 		return IsBuilt(arguments) then Process(TargetExecutable).Start(Quote(arguments)) else Current
 	if IsTold(arguments) and (isPulled or NewestSource > Checked)
@@ -46,7 +50,7 @@ IsBuilt(arguments Texts) Boolean slow
 	home = Directory.Current
 	Directory.Change(root)
 	isSame = HoldCheck(root).IsPulled(Checked) is false or IsUnchanged(".")
-	current = isSame or NativeCache(build, (Command.Entry, ".")).IsCurrent
+	current = IsHalf is false and (isSame or NativeCache(build, (Command.Entry, ".")).IsCurrent)
 	built = current then File(TargetExecutable).Modified > exeBefore else IsCoreRebuilt
 	Mark
 	Directory.Change(home)
@@ -62,11 +66,19 @@ IsUnchanged(inputs Text) Boolean slow
 	stamp = CodegenStamp(inputs)
 	recorded is not "" and recorded is stamp.Sum(stamp.Inputs, 0)
 IsCoreRebuilt Boolean slow
-	logger.Log(Shown + " is older than the pulled Strict sources, rebuilding it first, that takes a minute or two")
+	logger.Log(Shown + (IsHalf then half else older))
 	Process.ChangeVariable(Phases.Part, "1")
 	code = Process(TargetExecutable).Start("build " + Command.Entry + " .")
 	Process.ChangeVariable(Phases.Part, "")
+	if IsHalf
+		FrontendStamp(TargetExecutable).Record(root + CodegenStamp.Hosted, HostedMethods.Key)
 	IsRebuilt(code)
+IsHalf Boolean slow
+	Directory.Create(Halves + objFolder) is not Error and File(Halved.TargetExecutable).Write("x") is not Error
+	FrontendStamp(Halved.TargetExecutable).Record(Halves + CodegenStamp.Hosted, "1") is not Error and Halved.IsHalf
+	FrontendStamp(Halved.TargetExecutable).Record(Halves + CodegenStamp.Hosted, HostedMethods.Key) is not Error
+	Halved.IsHalf is false
+	BinarySources.Recall(root + CodegenStamp.Hosted, TargetExecutable) is not HostedMethods.Key
 IsRebuilt(code Number) Boolean
 	SelfBuild("a", "strict.exe").IsRebuilt(0)
 	SelfBuild("a", "strict.exe").IsRebuilt(3) is false

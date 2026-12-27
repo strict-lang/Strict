@@ -41,7 +41,8 @@ IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
 	active = Intermediates.Stage(stage is "\t" then Process.Variable(strictStage) else stage)
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
-	isInstalled and IsSelfBuild(arguments) and IsForced(arguments) is false and build.IsUnchanged(".")
+	isPlain = IsSelfBuild(arguments) and IsForced(arguments) is false
+	isInstalled and isPlain and build.IsHalf is false and build.IsUnchanged(".")
 IsForced(arguments Texts, since = Process.Variable(WholeFile.Since)) Boolean
 	Here.IsForced(("build", full), "")
 	Here.IsForced(plain, "1")
