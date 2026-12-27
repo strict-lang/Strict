@@ -55,12 +55,21 @@ RunFile(path Text, rulesOnly Boolean) Number slow
 	GroupCheck(".").RunFile("obj/output/Batch/Empty.txt", true) is 0
 	paths = File(path).ReadLines - ""
 	rulesOnly then ValidateBatch(paths) else Run(paths)
+Refusal(targets Texts) Text slow
+	GroupCheck(".").Refusal(("Math", "--quick")) is "--quick is no option of strict check"
+	GroupCheck(".").Refusal(("Math", "Missing")) is "Missing not found"
+	GroupCheck(".").Refusal(("Compiler/Shipped", "Any.strict")) is ""
+	for targets
+		if Directory.Exists(value) is false and File(value).Exists is false
+			return value + (value.StartsWith("--") then " is no option of strict check" else " not found")
+	""
 Run(targets Texts) Number slow
 	GroupCheck(".").Run(List(Text)) is 0
-	files = Stale(targets)
+	refusal = Refusal(targets)
+	files = refusal is "" then Stale(targets) else List(Text)
 	if files.Length is 0
-		logger.Log("Validation issues: 0")
-		return 0
+		logger.Log(refusal is "" then "Validation issues: 0" else refusal)
+		return refusal is "" then 0 else 2
 	started = Process.Elapsed
 	issues = ValidateAll(files) + ProjectIssues(files)
 	Phases.Ask("Ran the rules of " + files.Length + filesText, started)
