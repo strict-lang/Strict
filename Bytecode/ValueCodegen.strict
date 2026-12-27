@@ -2,6 +2,8 @@ has inference TypeInference
 has methods Scope
 has target CallTarget
 has isOptimizing = true
+constant mapping = "Dictionary("
+constant orText = " or "
 constant NoNode = Node(NodeKind.Identifier, "x")
 constant NewGreeter = Node(NodeKind.Call, "Greeter")
 constant Boxing = ValueCodegen(TypeInference(CallTarget.Sizes, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Boxed)
@@ -165,7 +167,10 @@ Construct(node Node, block CodeBlock) CodeBlock
 	if node.text is TypeName.Mutable
 		return ErrorCodegen(value).Handle(node.children(0), block)
 	isEmpty = node.text is TypeName.List or node.children.Length is 0 or Elements.IsKeyType(node.children(0), block)
-	isEmpty then Elements.Empty(TypeOf(node, block), block) else Elements.Of(Node(NodeKind.List, "", node.children), block)
+	type = TypeOf(node, block)
+	isMixed = type.StartsWith(mapping) and type.IndexOf(orText) > 0
+	rowed = isMixed then "List(List(" + type.Substring(mapping.Length) + ")" else ""
+	isEmpty then Elements.Empty(type, block) else Elements.Of(Node(NodeKind.List, rowed, node.children), block)
 IsListed(node Node, block CodeBlock) Boolean
 	Texted.IsListed(Node(NodeKind.Member, "Reverse", NoNode), CodeBlock.Empty.Declare("x", TypeName.Text))
 	Texted.IsListed(Node(NodeKind.Member, "Upper", NoNode), CodeBlock.Empty.Declare("x", TypeName.Text)) is false
@@ -290,7 +295,7 @@ Owner(node Node, block CodeBlock) Text
 		outside = receiver.EndsWith(")") then receiver.Split("(").First else receiver
 		owner = node.text is in ("Key", "Value") then receiver else Composition.Widen(receiver)
 		built = receiver.Split("/").Last is node.text then TypeOf(node, block) else ""
-		return outside.IndexOf(" or ") > 0 then "Any" else built.StartsWith(receiver + "(") then built else owner
+		return outside.IndexOf(orText) > 0 then "Any" else built.StartsWith(receiver + "(") then built else owner
 	isOwnMethod = methods.TypeOf(node.text) is not ""
 	instance = TypeOf(node, block)
 	if inference.types.IsKnown(node.text) and not isOwnMethod

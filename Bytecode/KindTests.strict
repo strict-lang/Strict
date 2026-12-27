@@ -116,7 +116,8 @@ Narrow(condition Node, block CodeBlock, isHolding Boolean) CodeBlock
 	Plain.Narrow(Read("x is B or x is y"), Mixed, false).scope.TypeOf("x") is "Text"
 	if isHolding is false and condition.Kind is NodeKind.Binary and condition.text is Keyword.Or
 		return Narrow(condition.children(1), Narrow(condition.children(0), block, false), false)
-	if IsRuntime(condition, block) is false or condition.children(0).Kind is not NodeKind.Identifier
+	isNamed = IsRuntime(condition, block) and condition.children(0).Kind is NodeKind.Identifier
+	if isNamed is false or values.IsMethodCall(condition.children(0), block)
 		return block
 	type = values.TypeOf(condition.children(0), block)
 	names = Alternatives(type)

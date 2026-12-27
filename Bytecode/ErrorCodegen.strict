@@ -152,7 +152,8 @@ Narrow(condition Node, block CodeBlock) CodeBlock
 	if IsErrorComparison(condition, block) is false
 		return KindTests(values).Narrow(condition, block, true)
 	target = condition.children(0)
-	condition.text is Keyword.Is and target.Kind is NodeKind.Identifier then block.Declare(target.text, "Error") else block
+	isNamed = target.Kind is NodeKind.Identifier and values.IsMethodCall(target, block) is false
+	condition.text is Keyword.Is and isNamed then block.Declare(target.text, "Error") else block
 AnyError(node Node, block CodeBlock) Node
 	Plain.AnyError(IsError, CodeBlock.Empty) to Text is "a is Error(\"\")"
 	Plain.AnyError(IsOne, CodeBlock.Empty) to Text is "a is 1"

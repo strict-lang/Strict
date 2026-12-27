@@ -32,7 +32,22 @@ constant Tagged = KnownTypes(
 	KnownTypes.NoMemberPair,
 	(Scope(("from", "from types"), ("Label,Size", "Text,Number")), Scope(" trait", "true"))
 )
+constant Placing = HiddenType(
+	TypeInference(
+		KnownTypes("Tag", Scope(("title", "size"), ("Text", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		List(Scope) + KnownTypes.NoMembers
+	)
+)
+constant titled = Parser(Tokenizer("tag(0)").Tokens).Parse
+constant numbering = Parser(Tokenizer("tag(1)").Tokens).Parse
+constant unknown = "Unknown"
 constant checker = "Checker"
+constant Called = KnownTypes.NoMembers.Owned("Count")
+constant mapping = "Dictionary("
+constant column = "column"
+constant numbered = "Dictionary(Number, Number or Text)"
+constant Mixed = Parser(Tokenizer("Dictionary((3, 1), (\"3\", 4))").Tokens).Parse
+constant Counted = FileCheck.Counted
 constant Checking = HiddenType(TypeInference(BranchTypes.Traited, Nothing))
 constant wrapping = HiddenType(
 	TypeInference(
@@ -125,13 +140,18 @@ IsMethod(name Text, scope Scope, current Scope) Boolean
 	Counting.Ambiguous(Parser(Tokenizer("f(Count)").Tokens).Parse, Valued, Owning) is ""
 	isOwn = current.TypeOf(name) is not "" and inference.ConstantOf(scope.TypeOf(Implicit.SelfType), name) is ""
 	isOwn and inference.types.IsKnown(name)
+IsCalled(name Text, scope Scope, current Scope) Boolean
+	Counting.IsCalled("Twice", KnownTypes.NoMembers, Called) and Counting.IsCalled("Other", Valued, Called) is false
+	Counting.IsCalled("Twice", KnownTypes.NoMembers.With("Twice", "Number"), Called) is false
+	isMember = inference.types.MembersOf(current.owner).TypeOf(name) is not ""
+	isMember is false and scope.TypeOf(name) is "" and inference.types.MethodsOf(current.owner).TypeOf(name) is not ""
 IsUntraited(type Text, trait Text) Boolean
 	Checking.IsUntraited(TypeName.Number, checker) and Checking.IsUntraited("Numbers", checker)
 	Checking.IsUntraited("Dictionary(Text, Number)", checker) and Checking.IsUntraited("Character", checker)
 	(Checking.IsUntraited("Desk", checker) or Checking.IsUntraited(TypeName.None, checker)) is false
 	(Checking.IsUntraited(TypeName.Number, "Guard") or Checking.IsUntraited(TypeName.Text, TypeName.Text)) is false
 	types = inference.types
-	isBase = Instantiation.IsBaseName(type) or type.StartsWith("Dictionary(") or types.IsPlural(type)
+	isBase = Instantiation.IsBaseName(type) or type.StartsWith(mapping) or types.IsPlural(type)
 	if types.ParameterScope(trait).TypeOf(" trait") is not "true" or isBase is false or type is TypeName.None
 		return false
 	for types.MethodsOf(trait).names
@@ -160,6 +180,64 @@ Operand(type Text, operator Text, other Text) Text
 	isKept = operator is in inference.types.ParameterScope(type).names or Values.Items(other) is (type)
 	isWrapped = filled.Length is 1 and inference.types.MembersOf(type).types is (TypeName.Generic)
 	isWrapped and isKept is false then Operand(filled.First, operator, other) else type
+Map(node Node, scope Scope, current Scope) Text
+	Counting.Map(Mixed, Counted, Counted) is "Dictionary(Number or Text, Number)"
+	Counting.Map(Parser(Tokenizer("Dictionary((1, 2), (3, \"a\"))").Tokens).Parse, Counted, Counted) is numbered
+	constant plain = Parser(Tokenizer("Dictionary((1, 2), (3, 4))").Tokens).Parse
+	Counting.Map(plain, Counted, Counted) is "Dictionary(Number, Number)"
+	constant typed = Parser(Tokenizer("Dictionary(Number, Number or Text)").Tokens).Parse
+	Counting.Map(typed, Counted, Counted) is numbered
+	columns = Columns(node)
+	pair = node.children(0).Kind is NodeKind.List then node.children(0).children else node.children
+	key = columns.Length is 0 then Hold(pair(0), scope, current) else Hold(columns.First, scope, current)
+	held = columns.Length is 0 then Hold(pair.Last, scope, current) else Hold(columns.Last, scope, current)
+	mapping + key + ", " + held + ")"
+Hold(node Node, scope Scope, current Scope) Text
+	Counting.Hold(Columns(Mixed).First, Counted, Counted) is "Number or Text"
+	Counting.Hold(Columns(Mixed).Last, Counted, Counted) is "Number"
+	Counting.Hold(Parser(Tokenizer("Number or Text").Tokens).Parse, Counted, Counted) is "Number or Text"
+	Counting.Hold(Parser(Tokenizer("(1, \"a\")").Tokens).Parse, Counted, Counted) is "List(Number, Text)"
+	if node.text is Keyword.Or
+		return inference.ConstructedType(node)
+	if node.text is not column
+		return inference.TypeOf(node, scope, current)
+	held = ListFits(inference.types).Elements(inference.Collect(node, scope, current))
+	held.Length is 1 then held.First else inference.TypeOf(node.children(0), scope, current)
+Place(node Node, type Text) Text
+	Placing.Place(titled, "Tag") is TypeName.Text and Placing.Place(numbering, "Tag") is TypeName.Number
+	Placing.Place(numbering, unknown) is unknown and Placing.Place(titled, "Texts") is TypeName.Text
+	Placing.Place(Parser(Tokenizer("outer.index").Tokens).Parse, unknown) is TypeName.Number
+	Placing.Place(outerCount, unknown) is unknown and Placing.Place(Node(NodeKind.Call, "tag"), "Tag") is unknown
+	if node.Kind is NodeKind.Member and node.children.Length > 0
+		return node.text is "index" and node.children(0).text is Implicit.Outer then TypeName.Number else unknown
+	element = inference.types.ElementType(type)
+	hasPlace = element is unknown and type is not unknown and node.children.Length > 0
+	name = hasPlace then IndexedValues(inference).Slot(node, type) else ""
+	name is "" then element else inference.types.MembersOf(type).TypeOf(name)
+Columns(node Node) List(Node)
+	HiddenType.Columns(Mixed).Length is 2 and HiddenType.Columns(Mixed.children(0)).Length is 0
+	HiddenType.Columns(Parser(Tokenizer("Dictionary((1, 2))").Tokens).Parse).Length is 0
+	HiddenType.Columns(Parser(Tokenizer("Dictionary(Number, Text)").Tokens).Parse).Length is 0
+	isKeyed = node.Kind is NodeKind.Call and node.text is TypeName.Dictionary and node.children.Length > 1
+	mutable keys = List(Mutable(Node))
+	mutable held = List(Mutable(Node))
+	for isKeyed then node.children else List(Node)
+		if value.Kind is not NodeKind.List or value.children.Length is not 2
+			return List(Node)
+		keys.Add(value.children(0))
+		held.Add(value.children(1))
+	if keys.Length is 0
+		return List(Node)
+	(Node(NodeKind.List, column, keys + keys.First), Node(NodeKind.List, column, held + held.First))
+Refuse(node Node, scope Scope, current Scope) Text
+	Counting.Refuse(Mixed, Counted, Counted) is "" and Counting.Refuse(Created, Counted, Counted) is ""
+	constant untold = Parser(Tokenizer("Dictionary((true, 1), (2, 3))").Tokens).Parse
+	Counting.Refuse(untold, Counted, Counted).StartsWith("ListMustHaveOneType")
+	for Columns(node)
+		issue = BranchTypes(inference).Refuse(value, scope, current)
+		if issue is not ""
+			return issue
+	""
 Values ValueFits
 	HiddenType(TypeInference(HiddenType.Tagged, List(Scope))).Values.names is HiddenType.Tagged.names
 	ValueFits(inference.types.names, inference.types.members, inference.types.parameters, inference.types.positions)

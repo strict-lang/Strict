@@ -1,0 +1,9 @@
+has text
+Part Number
+	AskedAgain("7").Part is 7
+	AskedAgain("a").Part is Error("InvalidNumber: a")
+	text to Number
+Told Text
+	AskedAgain("7").Told is "part 7"
+	AskedAgain("a").Told is Error("InvalidNumber: a")
+	Part is Error then Part else "part " + Part

@@ -112,7 +112,7 @@ TypeOf(node Node, scope Scope, own Scope) Text
 	if node.Kind is NodeKind.Call
 		return Call(node, scope, own)
 	if node.Kind is NodeKind.Index
-		return types.ElementType(TypeOf(node.children(0), scope, own))
+		return HiddenType(value).Place(node, TypeOf(node.children(0), scope, own))
 	node.Kind is in ("Member", methodCall) then MemberCallType(node, scope, own) else OperatorType(node, scope, own)
 ConstructedType(node Node) Text
 	TypeInference(KnownTypes.Nested, NoShapes).CallType("f", Scope(Implicit.Value, "G"), NoShape) is "F"
@@ -164,6 +164,7 @@ Call(node Node, scope Scope, current Scope) Text
 	NoInference.Call(Node(NodeKind.Call, "Mutable", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Number"
 	NoInference.Call(Pairs, NoShape, NoShape) is "Dictionary(Number, Text)"
 	NoInference.Call(Typed, NoShape, NoShape) is "Dictionary(Text, Number)"
+	NoInference.Call(HiddenType.Mixed, NoShape, NoShape) is "Dictionary(Number or Text, Number)"
 	constant keyed = Parser(Tokenizer("Dictionary(List(Number, Text), Number)").Tokens).Parse
 	NoInference.Call(keyed, NoShape, NoShape) is "Dictionary(List(Number, Text), Number)"
 	NoInference.Call(
@@ -176,17 +177,15 @@ Call(node Node, scope Scope, current Scope) Text
 	isBuilt = isOwn is false or ConstantCalls(value).IsConstructor(node, scope, current)
 	instances = Instantiation(types)
 	if isBuilt and node.text is TypeName.Dictionary and node.children.Length > 0
-		pair = node.children(0).Kind is NodeKind.List then node.children(0).children else node.children
-		key = pair(0).text is Keyword.Or then ConstructedType(pair(0)) else TypeOf(pair(0), scope, current)
-		mapped = pair.Last.text is Keyword.Or then ConstructedType(pair.Last) else TypeOf(pair.Last, scope, current)
-		return "Dictionary(" + key + ", " + mapped + ")"
+		return HiddenType(value).Map(node, scope, current)
 	if isBuilt and node.text is TypeName.List
 		return node.children.Length is 2 then ConstructedType(node) else instances.Plural(ConstructedType(node.children(0)))
 	if node.text is TypeName.Mutable and node.children.Length is 1
 		return TypeOf(node.children(0), scope, current)
 	instantiated = instances.Name(node, value, scope, current)
 	overloaded = instantiated is "" then Overloads(types).CheckReturn(node, value, scope, current) else instantiated
-	overloaded is "" then CallType(node.text, scope, current) else overloaded
+	called = overloaded is "" then CallType(node.text, scope, current) else overloaded
+	called is unknown then HiddenType(value).Place(node, IdentifierType(node.text, scope, current)) else called
 CallType(name Text, scope Scope, current Scope) Text
 	NoInference.CallType("Vector2", NoShape, NoShape) is "Vector2"
 	NoInference.CallType("x", NoShape, Scope(("x", "y"), ("Texts", "Y"))) is TypeName.Text
@@ -239,7 +238,8 @@ MemberCallType(node Node, scope Scope, current Scope) Text
 	arguments = isGeneric then Overloads(types).Arguments(node, value, scope, current) else List(Text)
 	type = Overloads(types).Infer(node, instanceType, arguments)
 	isMember = node.text is Implicit.Value or Indexing(types).IsIndexed(instanceType, node.text, node.children.Length - 1)
-	node.Kind is NodeKind.MethodCall and isMember then types.ElementType(type) else type
+	isElement = node.Kind is NodeKind.MethodCall and isMember
+	isElement or type is unknown then HiddenType(value).Place(node, type) else type
 ImplicitValueType(name Text, scope Scope) Text
 	NoInference.TypeOf(Parser(Tokenizer("(1, 2) + 3").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("f", Scope(("value", "outer"), ("G", "G"))) is "F"

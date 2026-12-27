@@ -42,15 +42,17 @@ Narrow(condition Node, scope Scope, methods Scope, isHolding = true) Scope
 	if condition.text is (isHolding then Keyword.And else Keyword.Or)
 		first = Narrow(condition.children(0), scope, methods, isHolding)
 		return Narrow(condition.children(1), first, methods, isHolding)
-	if condition.text is not in (Keyword.Is, Keyword.IsNot) or condition.children(0).Kind is not NodeKind.Identifier
+	tested = condition.children(0)
+	isNamed = condition.text is in (Keyword.Is, Keyword.IsNot) and tested.Kind is NodeKind.Identifier
+	if isNamed is false or HiddenType(inference).IsCalled(tested.text, scope, methods)
 		return scope
 	isSame = condition.text is Keyword.Is is isHolding
 	narrowed = Remaining(condition, scope, methods, isSame)
 	isError = isHolding and isSame and inference.TypeOf(condition.children(1), scope, methods) is TypeName.Error
 	if isHolding and condition.children(1).Kind is NodeKind.Missing
-		return scope.With(cased, condition.children(0).text)
+		return scope.With(cased, tested.text)
 	kind = isError then TypeName.Error else narrowed
-	kind is "" then scope else scope.With(condition.children(0).text, kind)
+	kind is "" then scope else scope.With(tested.text, kind)
 Remaining(condition Node, scope Scope, methods Scope, isSame Boolean) Text
 	plain.Narrow(IsNumber, mixedA, mixedA, false).TypeOf("a") is "Text"
 	plain.Narrow(joining, mixedA, mixedA).TypeOf("a") is TypeName.Error
