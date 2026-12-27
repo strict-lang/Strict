@@ -18,6 +18,8 @@ constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then Bin
 constant CompilerStamp = Identify(Process.Current.executable)
 constant strictExtension = ".strict"
 constant nativeAdder = "./Examples/NativeAdd/native/Adder.c"
+constant held = "obj/output/UnreadText"
+constant missing = ""
 constant digestText = "digest128"
 constant stampProject = "stamp1"
 constant stampBase = "stamp0"
@@ -130,12 +132,16 @@ Digest(path Text) Text
 	if kept.Length > 0
 		return kept.First
 	if path.EndsWith(".exe") or File(path).Exists is false or File(path).Length > lengthWrap
-		return ""
+		return missing
 	mutable text = File(path).ReadText
+	if text is Error
+		return missing
 	for as long as path.EndsWith(strictExtension) and (text.EndsWith("\n") or text.EndsWith("\r"))
 		text = text.Substring(0, text.Length - 1)
 	Memo.Keep(path, digestText, List(Text) + Digest128(text).Hex).First
 IsListed(source Text) Boolean slow
+	Process.OperatingSystem is not "Windows" or File(held).IsLocked and BinarySources.Digest(held) is ""
+	File(held).Exists is false or File(held).Delete is not Error
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false
 	BinarySources(List(Text) + TypeSource.Absolute("Any.strict")).IsListed("./Any.strict")
