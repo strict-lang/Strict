@@ -51,7 +51,7 @@ constant Packaged = ValueCodegen(TypeInference(TwoSpots, CallTarget.NoScopes), M
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
 constant typeText = Node(NodeKind.Binary, "to", (Node(NodeKind.Identifier, "B"), Node(NodeKind.Identifier, TypeName.Text)))
 constant typedB = Node(NodeKind.MethodCall, "B", List(Node) + Node(NodeKind.Type, "B"))
-Expression(node Node, block CodeBlock) CodeBlock
+Expression(node Node, block CodeBlock, isHanded = false) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("x", "A").Declare("value", "A").Declare("outer", "A")).Result is 0
 	Plain.Leaf(Parser("Numbers").Parse, CodeBlock.Empty.Declare("Numbers", "A")).instructions(0).texts is ("Numbers")
@@ -61,7 +61,10 @@ Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Expression(Node(NodeKind.Binary, ">=", (One, NoNode)), XNum).instructions.Length is 5
 	Plain.Expression(Node(NodeKind.Binary, Keyword.And, (NoNode, NoNode)), XBool).instructions.Length is 9
 	Plain.Expression(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
-	ErrorCodegen(value).Guard(node, block)
+	Plain.Expression(ErrorScope.Remaining, ErrorScope.Scalar, true).instructions.Last.kind is InstructionType.CheckError
+	isRemainder = isHanded and ErrorScope(value).IsRemainder(node)
+	errors = ErrorCodegen(value)
+	errors.Guard(node, block, isRemainder and ErrorScope(value).IsRemainder(errors.Fold(node, block)))
 Variable(node Node, block CodeBlock) CodeBlock
 	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "Number")).instructions(0).texts is ("a")
 	Plain.Variable(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
@@ -184,7 +187,7 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 		return Expression(spread, block)
 	if isTurned and StepRounding(value).IsCut(TypeOf(node.children(0), block), node.children(1).text)
 		return StepRounding(value).Narrow(node, block)
-	instance = Expression(node.children(0), block)
+	instance = Expression(node.children(0), block, true)
 	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)
 	method = node.Kind is NodeKind.Not then Keyword.Not else "to"

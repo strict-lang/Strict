@@ -106,13 +106,16 @@ IsRemainder(node Node) Boolean
 	Plain.IsRemainder(FileCheck.Parse("7 % 0")) and Plain.IsRemainder(FileCheck.Parse("7 % 2")) is false
 	Plain.IsRemainder(FileCheck.Parse("7 + a")) is false and Plain.IsRemainder(Node(NodeKind.Text, "%")) is false
 	Plain.IsRemainder(Called) is false and Plain.IsRemainder(FileCheck.Parse("7 % a is 2")) is false
+	Counting.IsRemainder(FileCheck.Parse("a % Count.Limit")) is false
 	if node.Kind is NodeKind.Negate
 		return IsRemainder(node.children(0))
 	if node.Kind is not NodeKind.Binary or node.text is not in Arithmetic
 		return false
-	divisor = node.children(1)
-	isUnsure = node.text is "%" and (divisor.Kind is not NodeKind.Number or divisor.text to Number is 0)
-	isUnsure or IsRemainder(node.children(0)) or IsRemainder(divisor)
+	if node.text is "%"
+		divisor = ConstantFolding(values.target.TypeName, values.inference).Fold(node.children(1))
+		if divisor.Kind is not NodeKind.Number or divisor.text to Number is 0
+			return true
+	IsRemainder(node.children(0)) or IsRemainder(node.children(1))
 Used(node Node, block CodeBlock) Node
 	Plain.Used(Parser(Tokenizer("1 is 2").Tokens).Parse, CodeBlock.Empty) is Error
 	Plain.Used(Parser(Tokenizer("1 + 2").Tokens).Parse, CodeBlock.Empty) is Error

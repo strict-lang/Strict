@@ -1,0 +1,19 @@
+has number
+constant limit = 2
+Lower Number
+	HandedRemainders(4).Lower is 2
+	HandedRemainders(0).Lower is Error("ModuloByZero")
+	(7 % number).Minimum(limit)
+Halve Number
+	HandedRemainders(4).Halve is 1.5
+	HandedRemainders(0).Halve is Error("ModuloByZero")
+	Choose(7 % number)
+Choose(rest Number) Number
+	HandedRemainders(4).Choose(8) is 8
+	HandedRemainders(4).Choose(3) is 1.5
+	rest > number then rest else rest / limit
+Lowest Numbers
+	HandedRemainders(3).Lowest is (0, 1, 2, 0)
+	HandedRemainders(0).Lowest is Error("ModuloByZero")
+	for 4
+		(index % number).Minimum(limit)

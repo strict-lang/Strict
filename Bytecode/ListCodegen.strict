@@ -239,7 +239,7 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	isSpelled = type is TypeName.Text and element is TypeName.Character
 	wraps = types.IsPlural(parameter) and fits and isSpelled is false
 	converted = ConversionCodegen(values).Convert(node, parameter, block)
-	values.Expression(wraps then Node(NodeKind.List, "", node) else converted, block)
+	values.Expression(wraps then Node(NodeKind.List, "", node) else converted, block, true)
 Group(node Node, first Number, parameters Number) Node
 	Plain.Group(Node(NodeKind.Call, "B", (ValueCodegen.One, ValueCodegen.One)), 0, 1).children.Length is 1
 	Plain.Group(ValueCodegen.Edits(0), 1, 1).children(1).Kind is NodeKind.Number
