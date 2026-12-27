@@ -1,0 +1,18 @@
+has kept HandedNote
+Compare Numbers
+	ComparedNotes(HandedNote("a", 1)).Compare is (5, 4, 5)
+	ComparedNotes(HandedNote("a", 2)).Compare is (4, 5, 3)
+	other = HandedNote("a", 1)
+	(Choose(kept, other, 2), Exclude(kept, other, 2), Gather(kept, other, 3))
+Choose(note HandedNote, other HandedNote, amount Number) Number
+	ComparedNotes(HandedNote("a", 1)).Choose(HandedNote("a", 1), HandedNote("b", 1), 2) is 4
+	ComparedNotes(HandedNote("a", 1)).Choose(HandedNote("a", 1), HandedNote("a", 1), 2) is 5
+	note is other then 5 else amount * 2
+Exclude(note HandedNote, other HandedNote, amount Number) Number
+	ComparedNotes(HandedNote("a", 1)).Exclude(HandedNote("a", 1), HandedNote("a", 1), 2) is 4
+	ComparedNotes(HandedNote("a", 1)).Exclude(HandedNote("a", 1), HandedNote("a", 3), 2) is 5
+	note is not other then 5 else amount * 2
+Gather(note HandedNote, other HandedNote, amount Number) Number
+	ComparedNotes(HandedNote("a", 1)).Gather(HandedNote("a", 1), HandedNote("a", 1), 3) is 5
+	ComparedNotes(HandedNote("a", 1)).Gather(HandedNote("a", 1), HandedNote("b", 1), 3) is 3
+	note is other and amount > 1 then 5 else amount

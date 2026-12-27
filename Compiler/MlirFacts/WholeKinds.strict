@@ -201,7 +201,13 @@ IsNumber(at Number) Boolean
 	entry = function.method.instructions(at)
 	if entry.kind is not in WholeFunction.Arithmetic + WholeFunction.Comparisons
 		return true
-	(KindFacts(function).IsText(at, entry.payload(1)) or KindFacts(function).IsText(at, entry.payload(2))) is false
+	(IsReference(at, entry.payload(1)) or IsReference(at, entry.payload(2))) is false
+IsReference(at Number, register Number) Boolean
+	WholeKinds(WholeText.Compared.function).IsReference(2, 0)
+	WholeKinds(WholeInstance.Sized.function).IsReference(4, 2)
+	WholeKinds(WholeInstance.Sized.function).IsReference(5, 3) is false
+	kind = Layout(function).Represent(KindFacts(function).KindOf(at, register))
+	kind is TypeName.Text or WholeInstance(function).IsInstance(kind)
 Extra(entry InstructionEntry, callee EmitFunction) Number
 	WholeKinds(WholeText.Sample.function).Extra(WholeText.Owning, WholeText.Sized.function) is 1
 	WholeKinds(WholeText.Sample.function).Extra(WholeText.Passing, WholeText.Plain.function) is 0
