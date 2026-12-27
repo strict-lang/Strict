@@ -82,6 +82,22 @@ constant Nesting = Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "x"), N
 constant pairs = Node(NodeKind.List, "", (Nesting.children.Last, Nesting.children.Last))
 constant Pixelated = CodeBlock.Empty.Declare("pixels", "ColorValues")
 constant Letter = Node(NodeKind.Index, "", (Pixels, ValueCodegen.One))
+constant spelledBytes = Node(NodeKind.MethodCall, "Bytes", Pixels)
+constant spelling = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				("Byte", "Text"),
+				(Scope("number", "Number"), KnownTypes.NoMembers),
+				(KnownTypes.NoMembers, Scope(List(Text) + "Bytes", List(Text) + "Numbers")),
+				(Scope(List(Text) + Steps.Narrow, List(Text) + "256"), KnownTypes.NoMembers)
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.ReturnMarker, "Text")
 constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.One))
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
@@ -234,10 +250,14 @@ Elements(node Node, type Text, block CodeBlock) Node
 	Colored.Elements(Node(NodeKind.List, "", newColorValue), "Colors", CodeBlock.Empty).children(0).text is "Color"
 	Colored.Elements(Pixels, "Colors", Pixelated).children(1).text is "Color" and Ranging.Kind is NodeKind.Converted
 	Colored.Elements(Pixels, "ColorValues", Pixelated).Kind is NodeKind.Identifier
+	spelling.Elements(spelledBytes, "Bytes", Lettered) is spelledBytes
 	Colored.Hold(Pixels, "Color", Pixelated) is Pixels
 	types = values.inference.types
 	if node.Kind is NodeKind.List
 		return Node(NodeKind.List, "", ConvertedElements(node, types.ElementType(type), block))
+	if node.text is "Bytes" and node.HasValue and types.ElementType(type) is "Byte"
+		if values.TypeOf(node.children(0), block) is TypeName.Text
+			return node
 	source = values.TypeOf(node, block)
 	scoped = block.Declare(Implicit.Value, types.ElementType(source))
 	constant element = Node(NodeKind.Identifier, Implicit.Value)
