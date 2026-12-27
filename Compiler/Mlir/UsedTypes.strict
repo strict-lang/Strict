@@ -36,8 +36,10 @@ Mentioned Texts
 	texts
 FunctionCalls List(Texts)
 	UsedTypes(Holding.types, List(EmitFunction) + Making).FunctionCalls.First.Last is "Strict/Spare"
+	constant twice = MethodEntry(Making.method, instructions = Making.method.instructions + Making.method.instructions)
+	UsedTypes(Holding.types, List(EmitFunction) + EmitFunction(Making, method = twice)).FunctionCalls.First.Length is 1
 	for functions
-		CallsOf(value)
+		CallsOf(value).Unique
 CallsOf(function EmitFunction) Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Making).CallsOf(Making) is ("Strict/Spare")
 	constant twice = MethodEntry(Making.method, instructions = Making.method.instructions + Making.method.instructions)

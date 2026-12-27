@@ -16,8 +16,17 @@ constant isPaired = IsWritten and File(Paired).Write(pairing) is not Error and F
 constant Chained = ChangedTypes.Of((bodied, third, Second, First))
 constant widthChange = Dictionary(("ChangeFirst", true))
 constant calling = TypeEntry("Strict/../Other/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/../Other/Called", "Run", "None"), List(Number), -1)))
-constant called = TypeEntry("Strict/../Other/Called", List(MemberEntry) + MemberEntry("items", "Strict/List(ChangeBodied)", List(InstructionEntry), false), List(MethodEntry))
-constant Calls = Dictionary(("Strict/../Other/Caller:Go", calling), ("Strict/../Other/Called:Run", called))
+constant Calls = Dictionary(
+	("Strict/../Other/Caller:Go", calling),
+	(
+		"Strict/../Other/Called:Run",
+		TypeEntry(
+			"Strict/../Other/Called",
+			List(MemberEntry) + MemberEntry("items", "Strict/List(ChangeBodied)", List(InstructionEntry), false),
+			List(MethodEntry)
+		)
+	)
+)
 Of(paths Texts) ChangedTypes slow
 	isChained and "ChangeSecond" is in Chained.named(1)
 	mutable mentioned = List(Mutable(Texts))
@@ -137,18 +146,7 @@ FindReturned(shape TypeShape) Texts
 Uses(entries Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
 	Chained.Uses(Calls)("Caller") is in (List(Text) + "Called", ("Called", TypeName.None))
 	"ChangeBodied" is in Chained.Uses(Calls)("Called")
-	mutable uses = Dictionary(Text, Texts)
-	for entries
-		short = TypeEntry.ShortName(value.Value.Name)
-		uses(short) = (short is in uses then uses(short) else List(Text)) + Used(value.Value)
-	uses
-Used(entry TypeEntry) Texts
-	Chained.Used(called) is ("List", "ChangeBodied")
-	mutable parts = Dictionary(Text, Boolean)
-	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
-		parts(TypeEntry.ShortName(part.Trim).Split(".").First) = true
-	for parts
-		value.Key
+	TypeUses(entries).Named
 Reach(stale Dictionary(Text, Boolean), uses Dictionary(Text, Texts)) Dictionary(Text, Boolean)
 	Chained.Reach(Dictionary(("ChangeBodied", true)), Chained.Uses(Calls)).Length is 3
 	Chained.Reach(widthChange, Chained.Uses(Calls)).Length is 1

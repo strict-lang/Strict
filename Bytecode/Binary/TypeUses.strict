@@ -1,0 +1,25 @@
+has entries Dictionary(Text, TypeEntry)
+constant Calling = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/Called", "Run", "None"), List(Number), -1)))
+constant Called = TypeEntry("Strict/Called", List(MemberEntry) + MemberEntry("items", "Strict/List(Part)", List(InstructionEntry), false), List(MethodEntry))
+constant Both = TypeUses(Dictionary(("Caller:Go", Calling), ("Called:Run", Called)))
+Named Dictionary(Text, Texts)
+	Both.Named("Called") is ("List", "Part") and "Called" is in Both.Named("Caller")
+	constant again = Dictionary(("A:Run", Called), ("B:Go", Calling), ("C:Run", Called))
+	TypeUses(again).Named("Called") is ("List", "Part", "List", "Part")
+	used = Each
+	mutable named = Dictionary(Text, Texts)
+	for entries
+		short = TypeEntry.ShortName(value.Value.Name)
+		named(short) = (short is in named then named(short) else List(Text)) + used(index)
+	named
+Each List(Texts)
+	Both.Each.Length is 2 and Both.Each.Last is ("List", "Part")
+	for entries
+		Used(value.Value)
+Used(entry TypeEntry) Texts
+	Both.Used(Called) is ("List", "Part") and "Called" is in Both.Used(Calling)
+	mutable parts = Dictionary(Text, Boolean)
+	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
+		parts(TypeEntry.ShortName(part.Trim).Split(".").First) = true
+	for parts
+		value.Key
