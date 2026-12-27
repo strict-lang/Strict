@@ -151,7 +151,7 @@ Native(entry InstructionEntry) Texts
 	if entry.texts(1) is "from"
 		return Make(entry)
 	target = "%r" + entry.payload(0)
-	exact = RationalMath(ExactMath(function, at)).Floor(Source(entry), target)
+	exact = RationalMath(ExactMath(function, at)).Floor(Source(entry), target) + ExactMath(function, at).Round(target)
 	(Load(entry) + TypeOps(function.Float).Floor(Temp(""), Temp("i")) + function.Store(Temp(""), target)) + exact
 Lower(entry InstructionEntry) Texts
 	Lowering.Native(Lowering.function.method.instructions(2))(1) is "    %d2s = arith.constant 256.0 : f64"

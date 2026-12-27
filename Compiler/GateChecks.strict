@@ -10,7 +10,7 @@ constant Programs = (
 	"Compiler/Checks/CheckDeadline", "Runtime/Core/CheckCache", "Runtime/Core/CheckTests",
 	"Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel", "Compiler/Checks/Browser/CheckWebLoops",
 	"Compiler/Checks/Browser/CheckWebNumbers", "Compiler/Checks/Browser/CheckWebMemory",
-	"Compiler/Checks/Device/CheckKernelFiles",
+	"Compiler/Checks/Device/CheckKernelFiles", "Compiler/Checks/Device/CheckFarPositions",
 	"Compiler/Checks/Leaks/CheckPassed", "Compiler/Checks/Leaks/CheckFaults", "Compiler/Checks/Outside/CheckOutside",
 	"Compiler/Checks/Closed/CheckConfined", "Compiler/Checks/Closed/CheckHeld",
 	"Compiler/Checks/Closed/CheckClosed", "Runtime/Core/CheckHomes",
@@ -101,7 +101,7 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of 41 run): ")
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of 42 run): ")
 	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).IndexOf("no.exe") > 0
 	for results
 		program = Programs(index)
@@ -125,7 +125,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(last.Output + last.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 41 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	Missing.Commands.Length is 42 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
 	for Programs
 		Command(value)
 Cores(executed Number, processors Text) Number
@@ -140,7 +140,7 @@ Command(program Text) Text
 	other = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"" + target + "\" STRICT_SERVER= "
 	Intermediates.IsWindows then windows else other + started + "'"
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 41 run): a b"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 42 run): a b"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow

@@ -1,0 +1,41 @@
+has logger
+constant program = "FarPositions"
+constant everyLoop = List(Text) + "STRICT_GPU=all"
+constant processor = List(Text) + "STRICT_GPU=cpu"
+constant counting = (
+	"has logger",
+	"constant width = 128",
+	"Ring(count Number) Float32s",
+	"\tFarPositions(Logger).Ring(2) is (0, 1)",
+	"\tfor count",
+	"\t\tindex % width",
+	"Rest(count Number) Float32s",
+	"\tFarPositions(Logger).Rest(2) is (0, 1)",
+	"\tfor count",
+	"\t\tindex - (index / width).Floor * width",
+	"Run",
+	"\tconstant count = 17000001",
+	"\trings = Ring(count)",
+	"\trests = Rest(count)",
+	"\tlogger.Log(\"far \" + rings.Last + \" \" + rests.Last + \" \" + rings.Sum + \" \" + rests.Sum)"
+)
+Run Number
+	folder = "obj/output/FarPositions" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	result = Check(folder)
+	Directory.Delete(folder)
+	if result is Error
+		return result
+	logger.Log(result)
+	0
+Check(folder Text) Text slow
+	far = CheckGpuResidency.BuiltAndRan(folder, program, Text.Combine(counting, "\n"), everyLoop)
+	if far is Error
+		return far
+	if "STRICT_GPU=all but" is in far
+		return "No GPU ran the small program: positions above 16777216 were not checked"
+	wanted = CheckGpuResidency.Launch(folder, program, processor)
+	if "far 64 64" is not in wanted.Output or wanted.Output.Trim is not in far
+		return Error("FarPositionsDiffer: " + far + " on the card, " + wanted.Output + wanted.error)
+	"Positions above 16777216 have the same remainder on the card and the processor"

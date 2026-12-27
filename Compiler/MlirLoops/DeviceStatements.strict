@@ -123,7 +123,9 @@ Calculate(entry InstructionEntry) Texts
 	flags = IsContracted(entry) then " fastmath<contract>" else ""
 	calculated = TypeOps(function.Float).Operate(Temp(""), entry.kind, Temp("a") + ", " + Temp("b") + flags)
 	stored = FeedLoops(function, at).Store(Temp(""), "%r" + entry.payload(3))
-	((left, right, calculated) + stored) + RationalMath(ExactMath(function, at)).Operate(entry)
+	isWhole = entry.kind is in (InstructionType.Modulo, InstructionType.Subtract)
+	rounded = isWhole then ExactMath(function, at).Round("%r" + entry.payload(3)) else List(Text)
+	((left, right, calculated) + stored) + RationalMath(ExactMath(function, at)).Operate(entry) + rounded
 IsContracted(entry InstructionEntry) Boolean
 	DeviceStatements(Summed, 9).IsContracted(Lookup) is false
 	DeviceStatements(DeviceRows.Nesting, 4).IsContracted(Summed.method.instructions(9)) is false

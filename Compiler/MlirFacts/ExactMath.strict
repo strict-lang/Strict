@@ -5,6 +5,7 @@ constant Double = ExactMath(EmitFunction.Counter, 2)
 constant Doubled = ExactMath(StepFacts.Doubling, 0)
 constant equaling = InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))
 constant inexact = "%inexact"
+constant ofSingle = " : f32"
 Parts Texts
 	Single.Parts is ("_e", "_q")
 	Double.Parts.Length is 0
@@ -25,7 +26,7 @@ Exact(number Text, type Text, name Text) Texts
 		return Bits(name).Convert(number)
 	whole = " = llvm.call_intrinsic \"llvm.fptosi.sat.i32.f32\"(" + number + ") : (f32) -> i32"
 	back = IrText.Indent + name + "w = arith.sitofp " + name + "i : i32 to f32"
-	same = IrText.Indent + name + "s = arith.cmpf oeq, " + name + "w, " + number + " : f32"
+	same = IrText.Indent + name + "s = arith.cmpf oeq, " + name + "w, " + number + ofSingle
 	widened = IrText.Indent + name + "_e = arith.extsi " + name + "i : i32 to i64"
 	(IrText.Indent + name + "i" + whole, back, same, widened, "    " + name + "_q = arith.extui " + name + "s : i1 to i64")
 Convert(number Text, type Text, slot Text) Texts
@@ -54,6 +55,18 @@ Copy(source Text, target Text) Texts
 	Single.Copy("%v_a", "%r1").Last is "    llvm.store %x2c_q, %r1_q : i64, !llvm.ptr"
 	Double.Copy("%v_a", "%r1").Length is 0
 	LoadExact(Temp("c"), source) + Set(Temp("c_e"), Temp("c_q"), target)
+Round(target Text) Texts
+	Single.Round("%r2").First is "    %x2h_e = llvm.load %r2_e : !llvm.ptr -> i64"
+	Single.Round("%r2").Last is "    llvm.store %x2hh, %r2 : f32, !llvm.ptr"
+	Double.Round("%r2").Length is 0
+	if Parts.Length is 0
+		return List(Text)
+	typed = TypeOps(function.Float)
+	whole = IrText.Indent + Temp("hw") + " = arith.cmpi eq, " + Temp("h_q") + ", %one : i64"
+	number = IrText.Indent + Temp("hn") + " = arith.sitofp " + Temp("h_e") + " : i64 to f32"
+	either = Temp("hw") + ", " + Temp("hn") + ", " + Temp("hf")
+	chosen = (whole, number, IrText.Indent + Temp("hh") + " = arith.select " + either + ofSingle)
+	LoadExact(Temp("h"), target) + typed.Load(Temp("hf"), target) + chosen + typed.Store(Temp("hh"), target)
 Names(name Text) Texts
 	Single.Names("%a") is ("%a", "%a_e", "%a_q")
 	Double.Names("%a") is ("%a")
