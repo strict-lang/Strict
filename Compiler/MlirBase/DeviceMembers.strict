@@ -1,6 +1,6 @@
 has function EmitFunction
 constant OwnTruncated = EmitFunction(
-	GpuCheck.Floored.types,
+	List(TypeEntry),
 	TypeEntry("Number", List(MemberEntry), List(MethodEntry)),
 	MethodEntry(
 		"Truncated",
