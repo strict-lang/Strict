@@ -7,6 +7,7 @@ constant Width = InstructionEntry(InstructionType.FieldLoad, "width", (5, 6, -1)
 constant Characters = InstructionEntry(InstructionType.FieldLoad, "characters", (5, 0, -1))
 constant Coded = InstructionEntry(InstructionType.FieldLoad, "number", (2, 1, -1))
 constant LetterText = (InstructionEntry.LoadText(0, "b"), InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character", "text"), 0, -1))
+constant Traced = InstructionEntry(InstructionType.FieldLoad, ("Stacktraces", "Error"), (2, 1, -1))
 constant Lettered = KindFacts(EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "None", LetterText + Coded)))
 constant Indexed = InstructionEntry(InstructionType.IndexCall, "letters", (7, 4, -1))
 constant Looped = (InstructionEntry.LoopBegin(4, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "value"), InstructionEntry(InstructionType.LoopEnd, List(Text), 1))
@@ -184,9 +185,10 @@ FieldKind(writer Number, entry InstructionEntry) Text
 	Graded.FieldKind(1, Characters) is TypeName.Text
 	Lettered.FieldKind(2, Coded) is TypeName.Number
 	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (5, 6, -1))) is TypeName.Text
-	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Stacktraces", "Error"), (5, 6, -1))) is not "Text"
+	Graded.FieldKind(7, Traced) is "List(Stacktrace)"
 	kind = NumberFormats.ChooseOwner(KindOf(writer, entry.payload(1)), entry)
-	wrapped = entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
+	named = entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
+	wrapped = entry.texts is Traced.texts then "List(Stacktrace)" else named
 	if entry.texts(0) is Implicit.Value or wrapped is not ""
 		return entry.texts(0) is Implicit.Value then kind else wrapped
 	member = MembersKind(function.TypeOf(kind).members, entry.texts(0))
