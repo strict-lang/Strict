@@ -13,6 +13,8 @@ Read paired comparisons separately from single runs. Differences below 5% are no
 | steps through the whole build | 193 ms | 402 ms | 152 ms |
 | steps on the short way of strict run, a kept image starts at once | 22 ms | 50 ms | 54 ms |
 
+A change in a program that runs (`STRICT_RUN=steps`, from the save to the first line with the change, 260 changes): median 0.20 to 0.25 s for a method, a constant and a new method. One in eight took 0.6 to 3.3 s: replacing four small files alone stalls up to 1.1 s on this disk.
+
 ## Inference and record copies
 
 ### 2026-12-23

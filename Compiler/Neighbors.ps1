@@ -1,9 +1,23 @@
 # Tries a strict candidate on the repositories beside Strict before an install on AiServer. Started by hand, never by strict itself.
 # It only reports: it changes, restores and installs nothing.
-# powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe [DeltaEngine Ben ...]
-param([Parameter(Mandatory)][string]$Candidate, [Parameter(ValueFromRemainingArguments)][string[]]$Repositories)
+# powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe [-Commit 607ee6634] [DeltaEngine Ben ...]
+# An exe in obj reads the types of this folder as they are now. With -Commit it runs beside a copy of that commit in
+# obj/Library/next, so open edits and later commits of others do not count.
+param([Parameter(Mandatory, Position = 0)][string]$Candidate, [string]$Commit, [Parameter(ValueFromRemainingArguments)][string[]]$Repositories)
 $strict = Split-Path $PSScriptRoot
 $exe = (Resolve-Path $Candidate).Path
+if ($Commit) {
+	$next = Join-Path $strict 'obj/Library/next'
+	if (Test-Path "$next/Strict/strict.exe") { & "$next/Strict/strict.exe" stop | Out-Null }
+	if (Test-Path $next) { Remove-Item -Recurse -Force $next -ErrorAction Stop }
+	New-Item -ItemType Directory -Force "$next/Strict" | Out-Null
+	git -C $strict archive --format=tar -o "$next/files.tar" $Commit
+	if ($LASTEXITCODE -ne 0) { exit 1 }
+	& "$env:SystemRoot/System32/tar.exe" -xf "$next/files.tar" -C "$next/Strict"
+	if ($LASTEXITCODE -ne 0) { exit 1 }
+	Copy-Item $exe "$next/Strict/strict.exe" -ErrorAction Stop
+	$exe = "$next/Strict/strict.exe"
+}
 if (-not $Repositories) { $Repositories = 'DeltaEngine', 'Ben', 'Solver', 'StrictComfy', 'BenServer', 'DeltaEngineServer' }
 $logs = Join-Path $strict 'obj/output/Neighbors'
 New-Item -ItemType Directory -Force $logs | Out-Null

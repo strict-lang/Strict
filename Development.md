@@ -207,7 +207,7 @@ Keep obj/Strict.hold with a live PID and process start time. An invalid or stale
 2. Build Compiler/Strict.strict with STRICT_STAGE=8. Set STRICT_STAGE=9 and build it with obj/strict.stage8.exe. Set STRICT_STAGE=8 and repeat with obj/strict.stage9.exe.
 3. Compare Compiler/obj/Strict.stage8.mlir and Strict.stage9.mlir. Test changed packages natively with stage 9. Never set STRICT_GATE for native tests here.
 4. Run each Compiler/GateChecks.Programs entry with stage 9 and STRICT_CHECKED pointing at it.
-5. On AiServer try the candidate on the repositories beside Strict: `powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe [names]`. It runs `check .` in each with all tests, side by side below normal priority, and reports exit codes, times and changed files. It restores and installs nothing.
+5. On AiServer try the candidate on the repositories beside Strict: `powershell -File Compiler/Neighbors.ps1 obj/strict.stage9.exe -Commit <hash> [names]`. With `-Commit` it uses the types of that commit, else the ones of this folder with all open edits. It runs `check .` in each with all tests, side by side below normal priority, and reports exit codes, times and changed files. It restores and installs nothing.
 6. Clear the gate, stage, checked executable and deadline settings. Ask the coordinator for install approval. Require a clean tree and all tests and checks green before `strict build full`.
 7. Report commit, first eight SHA-256 digits and time or refusal. Renew the hold after install.
 
