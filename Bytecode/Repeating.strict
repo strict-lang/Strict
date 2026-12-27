@@ -50,9 +50,12 @@ End(loop Node, looped CodeBlock, start CodeBlock) CodeBlock
 	Plain.End(Counting, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.payload is (0)
 	Plain.End(Counting, Returned, Returned).instructions.Last.payload is (0)
 	Plain.End(Counting, Returned, Returned).instructions.Length is 2
+	Plain.End(Countdown, Returned, Returned).instructions.Last.payload is (0, -1)
+	Plain.End(Countdown, Returned, Returned).instructions.Length is 2
 	isRepeated = loop.text is forAsLongAs
 	outside = CodeBlock(looped.instructions, looped.register, looped.nextId, start.scope)
-	checked = isRepeated then OperatorCodegen(values).Compare(loop.children(0), outside) else looped
+	isLeft = looped.instructions.Length > 0 and looped.instructions.Last.kind is InstructionType.Return
+	checked = isRepeated and isLeft is false then OperatorCodegen(values).Compare(loop.children(0), outside) else looped
 	offset = ByteEncoder.Empty.SevenBit(checked.instructions.Length - start.instructions.Length).bytes
 	end = InstructionEntry(InstructionType.LoopEnd, List(Text), isRepeated then offset + -1 else offset)
 	CodeBlock(checked.instructions + end, checked.register, checked.nextId, start.scope)
