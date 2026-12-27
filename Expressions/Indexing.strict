@@ -62,3 +62,8 @@ IsDirect(element Text, name Text) Boolean
 IsReached(element Text, name Text) Boolean
 	Sample.IsReached("Count", "Twice") and Sample.IsReached("Count", "Missing") is false
 	types.MemberType(element, name) is not "Unknown"
+HasNoParameters(type Text, method Text) Boolean
+	Sample.HasNoParameters("Count", "Increment") and Sample.HasNoParameters("Count", "Twice") is false
+	Sample.HasNoParameters("Count", "number")
+	parameters = types.ParameterScope(type)
+	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""

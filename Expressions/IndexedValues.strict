@@ -42,6 +42,7 @@ constant Sided = IndexedValues(
 	)
 )
 constant unknown = "Unknown"
+constant scalars = (TypeName.Number, "Boolean", TypeName.Character, "Byte")
 constant sideScope = Scope("other", "Side")
 constant indexes = " indexes "
 constant indexMustBeNumber = "IndexMustBeNumber: "
@@ -71,7 +72,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	mixed = Mix(node, type, scope, current) + Nest(node, scope, current) + made
 	if mixed is not ""
 		return mixed
-	isScalar = type is in (TypeName.Number, "Boolean") or Slots(type).Length > 0 and Slot(node, type) is ""
+	isScalar = type is in scalars or Slots(type).Length > 0 and Slot(node, type) is ""
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
 Rank(node Node, scope Scope, current Scope) Text
 	constant letters = Scope("a", "Letters")
@@ -276,9 +277,12 @@ IndexedType(node Node, scope Scope, current Scope) Text
 	if isCall and scope.TypeOf(node.text) is not ""
 		return scope.TypeOf(node.text)
 	if isCall
-		return HasNoParameters(scope.TypeOf("self type"), node.text) then current.TypeOf(node.text) else ""
+		isBare = Indexing(inference.types).HasNoParameters(scope.TypeOf("self type"), node.text)
+		return isBare then current.TypeOf(node.text) else ""
 	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
-	HasNoParameters(owner, node.text) then inference.types.MethodsOf(owner).TypeOf(node.text) else ""
+	IsReading(owner, node.text) then inference.TypeOf(
+		Node(NodeKind.Member, node.text, node.children(0)), scope, current
+	) else ""
 IsIndexing(call Node, type Text, scope Scope, current Scope) Boolean
 	Typed.IsIndexing(Parse(0), "Numbers", Named, NumberMethods)
 	Typed.IsIndexing(Parse(0), TypeName.Text, Named, NumberMethods)
@@ -291,13 +295,17 @@ IsIndexing(call Node, type Text, scope Scope, current Scope) Boolean
 	isListed = type is TypeName.Text or ListFits(inference.types).IsList(type)
 	isNumbered = isListed and inference.TypeOf(call.children(0), scope, current) is TypeName.Number
 	isNumbered or type.StartsWith(ListFits.Mapping)
-HasNoParameters(type Text, method Text) Boolean
-	Typed.HasNoParameters(TypeName.Number, "Floor")
-	Typed.HasNoParameters(TypeName.Number, "Rounded") is false
-	Typed.HasNoParameters(TypeName.Number, "count")
-	Typed.HasNoParameters(TypeName.Number, "Shift") is false
-	parameters = inference.types.ParameterScope(type)
-	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
+IsReading(owner Text, name Text) Boolean
+	Typed.IsReading("Side", "wide") is false and Sided.IsReading("Side", "wide")
+	Typed.IsReading(TypeName.Number, "Floor") and Typed.IsReading(TypeName.Number, "Rounded") is false
+	Typed.IsReading(TypeName.Number, "Shift") is false
+	types = inference.types
+	isOwn = types.MethodsOf(owner).TypeOf(name) is not ""
+	if isOwn is false and types.MembersOf(owner).TypeOf(name) is not "" and inference.ConstantOf(owner, name) is ""
+		return true
+	isListed = isOwn is false and (owner is TypeName.Text or ListFits(types).IsList(owner))
+	declaring = isListed then TypeName.List else owner
+	types.MethodsOf(declaring).TypeOf(name) is not "" and Indexing(types).HasNoParameters(declaring, name)
 Read(line Text) Node
 	Read("rows + row") to Text is "rows + row"
 	Parser(Tokenizer(line).Tokens).Parse
