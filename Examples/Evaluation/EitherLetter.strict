@@ -58,6 +58,12 @@ Place(text, letter Character or Text) Number
 	for text
 		places(value) = index
 	places(letter)
+CountSame(text) Number
+	EitherLetter.CountSame("a") is 2 and EitherLetter.CountSame("ab") is 1
+	mutable found = List(Mutable(Character or Text))
+	found.Add(text)
+	found.Add(text(0))
+	found.Count(text)
 Label(position Number) Text
 	EitherLetter.Label(1) is "CT2"
 	mixed = (letters(position), "b")

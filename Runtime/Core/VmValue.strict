@@ -47,10 +47,14 @@ OfError(name Text) VmValue
 CountMatches(arguments List(VmValue)) Number
 	OfList(OfNumber(1), OfNumber(2), OfNumber(1)).CountMatches(List(VmValue) + OfNumber(1)) is 2
 	OfList(OfNumber(1)).CountMatches(List(VmValue)) is 1
+	OfList(OfText("7"), ValueSearch.Marked).CountMatches(List(VmValue) + OfText("7")) is 2
 	if arguments.Length is 0
 		return Length
+	wanted = arguments.First
+	isText = wanted.kind is TypeName.Text
 	for items
-		if value is arguments.First
+		isNear = (value.number is wanted.number or isText) and value.text is wanted.text
+		if isNear and Operations.IsSame(value, wanted)
 			1
 Member(index Number) VmValue
 	OfText("ab").Member(0).text is "ab"
