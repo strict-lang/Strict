@@ -1,0 +1,65 @@
+has folder Text
+constant Entry = "Compiler/Strict.strict"
+constant strictExtension = ".strict"
+constant sources = "*" + strictExtension
+constant cloned = "obj/output/ClonedStrict"
+constant run = "run"
+constant lone = "obj/output/LoneFile"
+constant asked = (run, "Examples/Sum.strict", "5")
+constant missing = (run, "Missing")
+constant alone = "obj/output/OneProgram"
+constant only = alone + "/Only.strict"
+constant isMade = Directory.Create(alone) is not Error and File(only).Write("Run Number\n\t1") is not Error
+Name(given Texts) Texts slow
+	MainFile("").Name(asked) is asked and MainFile("").Name((run, "Examples/Sum", "5")) is asked
+	MainFile("").Name((run, "-c", "1")) is (run, "-c", "1") and MainFile("").Name(("test", ".")) is ("test", ".")
+	MainFile("").Name(List(Text) + run) is (run, Entry) and MainFile("").Name((run, ".", "5")) is (run, Entry, "5")
+	isMade and MainFile("").Name((run, alone)) is (run, only) and MainFile("").Name(missing) is missing
+	MainFile("").Name(List(Text)).Length is 0 and MainFile("").Name((run, "Examples")) is (run, "Examples")
+	target = given.Length > 1 then given(1) else "."
+	if given.Length is 0 or target is "-c" or target.EndsWith(strictExtension) and File(target).Exists
+		return given
+	if given(0) is not run
+		return given
+	main = Directory.Exists(target) then MainFile(target).Choose else TypeSource.Case(target)
+	(run, main is "" then target else main) + given.Slice(given.Length.Minimum(2), (given.Length - 2).Maximum(0))
+Choose Text slow
+	MainFile("Examples").Choose is "" and isMade and MainFile(alone).Choose is only
+	main = Find
+	programs = main is "" then Programs else List(Text)
+	programs.Length is 1 then programs.First else IsProgram(main) then main else ""
+IsProgram(file Text) Boolean slow
+	isMade and MainFile("").IsProgram(only) and MainFile("").IsProgram("Number.strict") is false
+	MainFile("").IsProgram("") is false
+	file is not "" and "Run" is in TypeShape(File(file).ReadLines).MethodScope.names
+Refuse Text slow
+	MainFile("Examples").Refuse.StartsWith("SeveralPrograms: run one of Examples/")
+	Directory.Create(lone) is not Error
+	File(lone + "/Lone.strict").Write("has number") is not Error and MainFile(lone).Choose is ""
+	MainFile("Math").Refuse.StartsWith("NothingToRun: no file in ")
+	programs = Programs
+	if programs.Length is 0
+		return "NothingToRun: no file in " + TypeSource.Absolute(folder) + " has Run"
+	"SeveralPrograms: run one of " + Text.Combine(programs) + " with strict run <file>"
+Find Text slow
+	MainFile(".").Find is Entry
+	MainFile("Missing").Find is ""
+	Directory.Create(cloned + "/Compiler") is not Error
+	File(cloned + "/Any.strict").Write("has number") is not Error
+	File(cloned + "/Text.strict").Write("has number") is not Error
+	File(cloned + "/" + Entry).Write("Run\n\t1") is not Error
+	MainFile(cloned).Find is cloned + "/" + Entry
+	isCurrent = folder is "" or folder is "."
+	target = (isCurrent then Directory.Current else folder).Replace("\\", "/")
+	clean = target.EndsWith("/") and target.Length > 1 then target.Substring(0, target.Length - 1) else target
+	prefix = isCurrent then "" else clean + "/"
+	if File(prefix + Entry).Exists
+		return prefix + Entry
+	named = TypeSource.Case(prefix + Path(clean).FileName.text)
+	files = Directory.Files(isCurrent then "." else clean, sources)
+	named.EndsWith(strictExtension) and File(named).Exists then named else (files.Length is 1 then files.First else "")
+Programs Texts slow
+	MainFile("Examples").Programs.Length > 5 and MainFile("Math").Programs.Length is 0
+	for Directory.Files(folder, sources)
+		if IsProgram(value)
+			value

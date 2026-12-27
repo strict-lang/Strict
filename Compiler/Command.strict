@@ -19,7 +19,7 @@ constant fullHelp = ("strict test <folder> full  remove its obj/ folders, then r
 constant sourceHelp = ("strict check <folder>      validate the .strict files: type rules, unused members, limits", "strict format <file>       print the file in its canonical form, each method body as the parser reads it", "strict format -            print the source read from standard input in its canonical form")
 constant maintenanceHelp = ("strict update <folder>     refresh the packages copied into the folder (.origin) from their clone or GitHub", "strict version             show the version number and when this strict executable was built")
 constant suggestHelp = List(Text) + "strict suggest <file> <method>  print bodies passing its tests; add - to read unsaved source"
-constant Entry = "Compiler/Strict.strict"
+constant Entry = MainFile.Entry
 constant Help = runHelp + codeHelp + buildHelp + platformHelp + editHelp + appHelp + buildModeHelp + testHelp + testInputHelp + linesHelp + valuesHelp + fullHelp + sourceHelp + maintenanceHelp + suggestHelp
 constant firstTraceLines = 3
 constant lastTraceLines = 3
@@ -95,23 +95,6 @@ Root(arguments Texts) Texts slow
 	if File(root + anyStrict).Exists is false
 		return Error("RootNotFound: no Any.strict in " + root + ", run the strict.exe beside Strict's base types")
 	(List(Text) + arguments(0) + root) + (isRooted then Rest(Rest(arguments)) else Rest(arguments))
-FindMainFile(folder Text) Text slow
-	Command.FindMainFile(".") is Entry
-	Command.FindMainFile("Missing") is ""
-	Directory.Create("obj/output/ClonedStrict/Compiler") is not Error
-	File("obj/output/ClonedStrict/Any.strict").Write("has number") is not Error
-	File("obj/output/ClonedStrict/Text.strict").Write("has number") is not Error
-	File("obj/output/ClonedStrict/" + Entry).Write("Run\n\t1") is not Error
-	Command.FindMainFile("obj/output/ClonedStrict") is "obj/output/ClonedStrict/" + Entry
-	isCurrent = folder is "" or folder is "."
-	target = (isCurrent then Directory.Current else folder).Replace("\\", "/")
-	clean = target.EndsWith("/") and target.Length > 1 then target.Substring(0, target.Length - 1) else target
-	prefix = isCurrent then "" else clean + "/"
-	if File(prefix + Entry).Exists
-		return prefix + Entry
-	named = TypeSource.Case(prefix + Path(clean).FileName.text)
-	files = Directory.Files(isCurrent then "." else clean, "*.strict")
-	named.EndsWith(strictExtension) and File(named).Exists then named else (files.Length is 1 then files.First else "")
 InsertMainFile(arguments Texts) Texts slow
 	Command.InsertMainFile((build, "web")) is (build, Entry, "web")
 	Command.InsertMainFile(List(Text) + build) is (build, Entry)
@@ -123,7 +106,7 @@ InsertMainFile(arguments Texts) Texts slow
 	Directory.Change("Examples/LinkChain") is not Error
 	Command.InsertMainFile(List(Text)) is List(Text)
 	Directory.Change("../..") is not Error
-	arguments.Length > 0 and arguments(0) is in (build, test) then Resolve(arguments, FindMainFile(".")) else arguments
+	arguments.Length > 0 and arguments(0) is in (build, test) then Resolve(arguments, MainFile(".").Find) else arguments
 Resolve(arguments Texts, main Text) Texts slow
 	Command.Resolve((build, "."), Entry) is (build, Entry)
 	Command.Resolve((test, "."), Entry) is (test, ".")
@@ -138,7 +121,7 @@ Resolve(arguments Texts, main Text) Texts slow
 	if given.Lower is in (strict, "strict.strict") and main is Entry
 		return List(Text) + arguments(0) + Entry + arguments.Slice(2, arguments.Length - 2)
 	if arguments(0) is build and (given is "." or Directory.Exists(given))
-		folder = FindMainFile(given)
+		folder = MainFile(given).Find
 		return folder is "" then arguments else List(Text) + build + folder + arguments.Slice(2, arguments.Length - 2)
 	isSource = given is not "" and IsSource(given)
 	target = arguments(0) is test and main is "" then "." else main

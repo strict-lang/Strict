@@ -1,0 +1,67 @@
+has logger
+constant seconds = CommandLimit.Scale(90)
+constant server = "STRICT_SERVER"
+constant mode = "STRICT_RUN"
+constant variables = (server, mode)
+constant parted = "|"
+constant small = "Games/Small"
+constant smallFile = small + "/Small.strict"
+constant within = " in "
+constant bare = "small 7 6 0" + within
+constant given = "small 7 6 2" + within
+constant several = "SeveralPrograms: run one of ./One.strict, ./Other.strict with strict run <file>"
+constant shared = "has points = 7\nPoints Number\n\tShared.Points is 7\n\tpoints"
+constant part = "has number\nDoubled Number\n\tPart(2).Doubled is 4\n\tnumber * 2"
+constant line = "\tlogger.Log(Title + \" \" + shared.Points + \" \" + Part(3).Doubled + \" \" + arguments.Length + \" in \" + Directory.Current)"
+constant main = "has logger\nhas shared\nconstant Title = \"small\"\nRun(arguments Texts)\n" + line
+constant plain = "has logger\nRun\n\tlogger.Log(\"alone\")"
+constant beside = (small + "|run", small + "|run .", small + "|run Small", small + "|run Small.strict", small + "|Small.strict")
+constant outside = (".|run Games/Small", ".|run Games/Small/", ".|run " + smallFile, ".|" + smallFile, "Shared|run ../Games/Small")
+constant judged = "strict run finds the program of a folder like strict build, with and without its name"
+Run Number slow
+	kept = Values
+	JudgeModes(Directory.Temporary + "/RunForms_" + Process.Id)
+	for variables
+		Process.ChangeVariable(value, kept(index))
+	logger.Log(judged)
+	0
+JudgeModes(place Text) slow
+	home = Directory.Current
+	Directory.Create(place + "/.git")
+	folder = RealPath.Of(place).Replace("\\", "/")
+	Prepare(folder)
+	for ("0|", "0|steps", "|")
+		Process.ChangeVariable(server, value.Split(parted).First)
+		Process.ChangeVariable(mode, value.Split(parted).Last)
+		JudgeAll(folder)
+	Directory.Change(home)
+	Directory.Delete(folder)
+Values Texts
+	CheckRunForms.Values.Length is variables.Length
+	for variables
+		Process.Variable(value)
+Prepare(folder Text) slow
+	Directory.Change(folder)
+	File(smallFile).Write(main)
+	File(small + "/Parts/Part.strict").Write(part)
+	File("Shared/Shared.strict").Write(shared)
+	File("Games/Two/One.strict").Write(plain)
+	File("Games/Two/Other.strict").Write(plain)
+JudgeAll(folder Text) slow
+	for beside + outside
+		Expect(folder, value, true, bare)
+	named = Process.OperatingSystem is "Windows" then folder(0).Lower + folder.Substring(1).Replace("/", "\\") else folder
+	Expect(folder, "Shared|run " + named + "/" + small, true, bare)
+	Expect(folder, small + "|run . one two", true, given)
+	Expect(folder, small + "|build", true, "")
+	Expect(folder, "Games/Two|run", false, several)
+	Expect(folder, "Shared/Empty|run", false, "NothingToRun: no file")
+Expect(folder Text, form Text, isGood Boolean, wanted Text) slow
+	place = TypeSource.Absolute(folder + "/" + form.Split(parted).First)
+	Directory.Create(place)
+	Directory.Change(place)
+	ran = Process.RunTool(CheckTests.Tool, form.Split(parted).Last, seconds)
+	output = (ran.Output + ran.error).Replace("\r", "").Replace("\\", "/")
+	isStarted = wanted.EndsWith(within) is false or output.Trim.EndsWith(wanted + TypeSource.Absolute("."))
+	if (ran.exitCode is 0) is not isGood or output.IndexOf(wanted) < 0 or isStarted is false
+		return Error("RunFormJudgedWrong: " + form + ": exit " + ran.exitCode + ", wanted " + wanted + "\n" + output)

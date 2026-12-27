@@ -24,7 +24,7 @@ constant closed = "closed"
 Run(arguments Texts) Number
 	WholeFile("").Begin
 	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
-	stepping = StepRequest(arguments)
+	stepping = StepRequest(MainFile(".").Name(arguments))
 	asked = stepping.Ask
 	command = asked.Length > 0 then asked(0) else ""
 	later = LaterTests(logger, resident.root, asked).Prepared
@@ -158,7 +158,7 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	stepping = StepRequest(arguments)
 	path = stepping.Find(given)
 	if File(path).Exists is false
-		logger.Log(given + " not found")
+		logger.Log(Directory.Exists(given) then MainFile(given).Refuse else given + " not found")
 		return Answer(last, code = 2)
 	if FileCompiler.IsMarked(File(path).ReadBytes)
 		logger.Log(ResolveCheck.Locate(path, 1, FileCompiler.Marked))
@@ -188,7 +188,7 @@ Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
 	if command is format
 		logger.Log(Command.Format(Command.Typed is in rest then Command.Typed else rest(0)))
 	if command is update
-		Update(Repositories("."), rest(0))
+		logger.Log("Updated " + Repositories(".").Update(rest(0)) + " packages in " + rest(0))
 	isBaseline = command is check and rest.Length > 2 and rest(2) is "baseline"
 	if isBaseline
 		RuleBaseline(rest(0)).Write
@@ -212,8 +212,6 @@ Check(checker ValidateCheck, rest Texts) Number slow
 	if targets.Length > 1
 		return GroupCheck(rest(1)).Run(targets)
 	LoopHints(targets.First).Report(checker.Run(targets.First, rest(1)))
-Update(updater Repositories, folder Text) slow
-	logger.Log("Updated " + updater.Update(folder) + " packages in " + folder)
 Examine(rest Texts, last Answer) Answer slow
 	"nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Nightly(rest Texts) Number slow
