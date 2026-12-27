@@ -1,6 +1,7 @@
 has steps List(Texts)
 constant lines = ("cell %s 1", "store %s $0 %a", "oeq %c %a #1.0", "if %c >b >b", "^b", "load %v %s $0", "return %v")
 constant Sample = StepUses(StepUses.Split(lines))
+constant Flagged = StepUses(StepUses.Split(("mov %f %a", "addf %b %a %a", "mov %f %b", "if %f >g >g")))
 constant silent = ("return", "release", "if", "jump", "fence")
 constant acting = ("call_", "claim", "count", "join", "acquire")
 Split(texts Texts) List(Texts)
@@ -33,16 +34,67 @@ Counted Dictionary(Text, Number)
 			if index >= start
 				counts(value) = (value is in counts then counts(value) else 0) + 1
 	counts
+IsEnding(step Texts) Boolean
+	Sample.IsEnding(Sample.steps(3)) and Sample.IsEnding(Sample.steps(4)) and Sample.IsEnding(Sample.steps(6))
+	Sample.IsEnding(("jump", ">b")) and Sample.IsEnding(("if_oeq", "%a", "%a", ">b", ">b"))
+	Sample.IsEnding(Sample.steps(1)) is false and Sample.IsEnding(Sample.steps(2)) is false
+	name = step.First
+	name.StartsWith("^") or name.StartsWith("if") or name is "jump" or name is "return"
+Crossing Dictionary(Text, Boolean)
+	"%s" is in Sample.Crossing and "%a" is in Sample.Crossing and "%c" is not in Sample.Crossing
+	"%v" is not in Sample.Crossing
+	mutable written = Dictionary(Text, Boolean)
+	mutable crossing = Dictionary(Text, Boolean)
+	for steps
+		for Fresh(value, written)
+			crossing(value) = true
+		if IsEnding(value)
+			written = Dictionary(Text, Boolean)
+		else if IsWriting(value)
+			written(value(1)) = true
+	crossing
+Fresh(step Texts, written Dictionary(Text, Boolean)) Texts
+	Flagged.Fresh(("addf", "%b", "%f", "%a"), Dictionary(("%f", true))) is ("%a")
+	Flagged.Fresh(("store", "%b", "$0", "%f"), Dictionary(("%f", true))) is ("%b", "$0")
+	start = IsWriting(step) then 2 else 1
+	for step
+		if index >= start and value is not in written
+			value
+IsUnread(name Text, later Dictionary(Text, Boolean), crossing Dictionary(Text, Boolean)) Boolean
+	Sample.IsUnread("%f", Dictionary(("%f", true)), Sample.Crossing)
+	Sample.IsUnread("%f", Dictionary(("%f", false)), Sample.Crossing) is false
+	Sample.IsUnread("%c", Dictionary(Text, Boolean), Sample.Crossing)
+	Sample.IsUnread("%s", Dictionary(Text, Boolean), Sample.Crossing) is false
+	name is in later then later(name) else name is not in crossing
+Unread List(Boolean)
+	Flagged.Unread is (false, false, false, true)
+	StepUses(StepUses.Split(("addf %f %a %a", "addf %f %f %a", "return %f"))).Unread is (false, false, false)
+	crossing = Crossing
+	mutable later = Dictionary(Text, Boolean)
+	mutable unread = List(Mutable(Boolean))
+	for steps.Reverse
+		if IsEnding(value)
+			later = Dictionary(Text, Boolean)
+		unread.Add(IsWriting(value) and IsUnread(value(1), later, crossing))
+		for value
+			if index > 0
+				later(value) = index is 1 and IsWriting(outer)
+	unread
 Needed List(Texts)
 	Sample.Needed.Length is lines.Length
 	StepUses(StepUses.Split(("mov %a $1", "addi %b %a $1", "call_d_ %d @f", "return $0"))).Needed.Length is 2
+	Flagged.Needed.Length is 3
+	StepUses(StepUses.Split(("mov %f %a", "addf %b %f %a", "mov %f %b", "if %f >g >g"))).Needed.Length is 4
+	StepUses(StepUses.Split(("mov %f %a", "^g", "mov %f %a", "if %f >g >g"))).Needed.Length is 3
+	StepUses(StepUses.Split(("mov %f %a", "^g", "if %f >g >h", "^h", "mov %f %a", "return %f"))).Needed.Length is 6
+	StepUses(StepUses.Split(("addf %f %a %a", "addf %f %f %a", "return %f"))).Needed.Length is 3
 	mutable counts = Counted
+	unread = Unread
 	mutable kept = List(Mutable(Texts))
-	for steps.Length
-		step = steps(steps.Length - 1 - value)
-		if IsActing(step) or step(1) is in counts and counts(step(1)) > 0
-			kept.Add(step)
+	for steps.Reverse
+		if IsActing(value) or value(1) is in counts and counts(value(1)) > 0 and unread(index) is false
+			kept.Add(value)
 		else
-			for step.Slice(2, step.Length - 2)
+			for value.Slice(2, value.Length - 2)
 				counts(value) = counts(value) - 1
 	kept.Reverse

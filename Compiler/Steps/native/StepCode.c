@@ -48,13 +48,14 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define NEXT(places) GO(at + WORDS(places))
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 /* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
-typedef struct body { cell* code; const cell* pool; int64_t cells; } body;
+typedef struct body { cell* code; const cell* pool; int64_t cells; const cell* start; int64_t low, high; } body;
 typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
 #define TWO(name, field, value) HANDLER(name) { cell a = READ(1), b = READ(2); RESULT.field = (value); NEXT(3); }
 #define TEST(name, value) TWO(name, i, value) \
+	HANDLER(name##_number) { cell a = READ(1), b = READ(2); int64_t is = (value); RESULT.i = is; frame[PLACE(8)].d = (double)is; GO(at + 4); } \
 	HANDLER(if_##name) { cell a = READ(0), b = READ(1); if (value) JUMP(2, 0); JUMP(2, 1); }
 #define LOAD(name, field, type) HANDLER(name) { RESULT.field = *(const type*)((const char*)READ(1).p + READ(2).i); NEXT(3); }
 #define STORE(name, field, type) HANDLER(name) { *(type*)((char*)READ(0).p + READ(1).i) = (type)READ(2).field; NEXT(3); }
@@ -146,6 +147,13 @@ TEST(ule, (uint64_t)a.i <= (uint64_t)b.i)
 TEST(ugt, (uint64_t)a.i > (uint64_t)b.i)
 TEST(uge, (uint64_t)a.i >= (uint64_t)b.i)
 LOAD(load, i, int64_t)
+/* a reference and the read of a member through it in one step, both cells are written as the two steps write them */
+HANDLER(ptr_load)
+{
+	RESULT.i = READ(1).i & 0xFFFFFFFFFFFF;
+	frame[PLACE(8)].i = *(const int64_t*)((const char*)RESULT.p + READ(10).i);
+	GO(at + 4);
+}
 LOAD(load1, i, uint8_t)
 LOAD(load8, i, int8_t)
 LOAD(load16, i, int16_t)
@@ -200,10 +208,17 @@ static double __attribute__((noinline)) enter(const method* callee, const cell* 
 	/* told_places finds the methods a thread is in by these marks, none stays behind when a method ends */
 	volatile cell* mark = frame + cells;
 	mark->i = (int64_t)callee ^ (int64_t)mark;
+	/* the cells a method empties first are emptied at once here, when none of them is an input */
+	step first = made->code;
+	if (made->low >= count)
+	{
+		memset(frame + made->low, 0, (size_t)(made->high - made->low) * sizeof(cell));
+		first = made->start;
+	}
 #ifdef STEP_TAIL
-	double result = ((handler)made->code->p)(made->code, frame, made->pool);
+	double result = ((handler)first->p)(first, frame, made->pool);
 #else
-	step at = made->code;
+	step at = first;
 	while (at)
 		at = ((handler)at->p)(at, frame, made->pool);
 	double result = frame[-1].d;
@@ -315,6 +330,34 @@ HANDLER(long)
 	NEXT(6 + count);
 }
 
+/* What compiled code has inside of it without a call is a step of its own here: the function is still the second
+   operand. A failure is an Error or a value that carries one, a call that only names the place of a failure is left
+   out for every other value, and a failure asked for a jump goes there at once */
+#ifdef STEP_TAIL
+#define AS(name) do { __attribute__((musttail)) return do_##name(at, frame, pool); } while (0)
+#else
+#define AS(name) return do_##name(at, frame, pool)
+#endif
+static inline int is_failure(cell value) { return (uint64_t)value.i >> 48 == 32762 || (uint64_t)value.i >> 48 == 32763; }
+HANDLER(failure) { RESULT.i = is_failure(READ(2)); NEXT(3); }
+HANDLER(failure_if)
+{
+	int isFailure = is_failure(READ(2));
+	RESULT.i = isFailure;
+	at += WORDS(3);
+	JUMP(1, !isFailure);
+}
+HANDLER(bits) { RESULT.i = READ(2).i; NEXT(3); }
+HANDLER(rounded) { cell a = READ(2); RESULT.d = a.d != a.d ? a.d : (double)(float)a.d; NEXT(3); }
+HANDLER(traced)
+{
+	cell value = READ(6);
+	if (__builtin_expect(is_failure(value), 0))
+		AS(long);
+	RESULT = value;
+	NEXT(6 + PLACE(3));
+}
+
 typedef struct { const char* name; handler run; int places; int jumps; } known;
 #define STEP(name, places) { #name, do_##name, places, 0 },
 #define BRANCH(name) STEP(name, 3) { "if_" #name, do_if_##name, 2, 2 },
@@ -340,6 +383,12 @@ static const known steps[] = {
 };
 static const known longer = { "long", do_long, -1, 0 };
 static const known owning = { "own", do_own, -1, 0 };
+static const struct { const char* function; const char* form; known step; } quick[] = {
+	{ "strict_is_failure", "call_b_d", { "failure", do_failure, 3, 0 } },
+	{ "strict_bits", "call_d_i", { "bits", do_bits, 3, 0 } },
+	{ "strict_single", "call_d_d", { "rounded", do_rounded, 3, 0 } },
+	{ "strict_traced", "call_d_diidddd", { "traced", do_traced, -1, 0 } },
+	{ "strict_traced_checked", "call_d_diidddd", { "traced", do_traced, -1, 0 } } };
 #define KNOWN ((int)(sizeof steps / sizeof *steps))
 
 /* Names are found by their hash, methods stay for the whole run: a running call can still be in an older one */
@@ -511,7 +560,8 @@ static void* entry_of(method* named, const char* form, size_t size)
 }
 
 typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t used, cells, first; int pooled;
-	const method* owned[80]; int named, isLocal, isTelling; const char* refused; char problem[160]; } assembly;
+	const method* owned[80]; int named, isLocal, isTelling; const char* refused; char problem[160];
+	int64_t lead, low, high; } assembly;
 static int refuse(assembly* made, const char* reason, const char* at)
 {
 	size_t length = strlen(reason);
@@ -623,9 +673,37 @@ static int64_t free_cell(const char* text)
 			most = whole_number(at + 1) + 1;
 	return most;
 }
+/* the step of its own for a call of a function compiled code has inside of it, else the step as it is */
+static const known* quicker(const assembly* made, const known* one, const char* at, size_t size, uint16_t function)
+{
+	const void* called = function & 0x8000 ? made->pool[function & 0x7FFF].p : 0;
+	for (size_t index = 0; called && index < sizeof quick / sizeof *quick; index++)
+		if (strlen(quick[index].form) == size && !strncmp(quick[index].form, at, size)
+			&& find_method(quick[index].function, strlen(quick[index].function))->address == called)
+			return &quick[index].step;
+	return one;
+}
+/* Two steps that follow each other are run by the first one when the second reads its result: a failure and the jump by
+   it, a comparison and its number, a reference and the read through it. The second step stays for the steps that go to
+   it from elsewhere */
+#define NUMBERED(name) { do_##name, do_uitofp, do_##name##_number, 1 },
+static const struct { handler first, second, joined; int place; } joins[] = {
+	{ do_failure, do_if, do_failure_if, 0 }, { do_ptr, do_load, do_ptr_load, 1 },
+	NUMBERED(oeq) NUMBERED(une) NUMBERED(olt) NUMBERED(ole) NUMBERED(ogt) NUMBERED(oge) NUMBERED(one) NUMBERED(uno)
+	NUMBERED(ord) NUMBERED(eq) NUMBERED(ne) NUMBERED(slt) NUMBERED(sle) NUMBERED(sgt) NUMBERED(sge) NUMBERED(ult)
+	NUMBERED(ule) NUMBERED(ugt) NUMBERED(uge) };
+static void join(assembly* made, int64_t line, const known* one, const uint16_t* places)
+{
+	cell* last = line ? made->code + made->starts[line - 1] : 0;
+	for (size_t index = 0; last && index < sizeof joins / sizeof *joins; index++)
+		if ((handler)one->run == joins[index].second && (handler)last->p == joins[index].first
+			&& last + 2 == made->code + made->used && ((const uint16_t*)(last + 1))[0] == places[joins[index].place])
+			last->p = (void*)joins[index].joined;
+}
 static int assemble(assembly* made, const char* text)
 {
 	int64_t line = 0;
+	int isLeading = 1;
 	made->first = free_cell(text);
 	for (const char* at = text; *at; line++)
 	{
@@ -680,13 +758,24 @@ static int assemble(assembly* made, const char* text)
 		}
 		if (!one)
 			return refuse(made, "UnknownStep: ", at);
+		if (!strncmp(at, "call_", 5) && count > 1 && one != &owning)
+			one = quicker(made, one, at, (size_t)(strchr(at, ' ') - at), places[1]);
 		if (jumps != one->jumps || (one->places >= 0 && count != one->places))
 			return refuse(made, "WrongOperands: ", at);
+		join(made, line, one, places);
 		cell* start = made->code + made->used;
 		start->p = (void*)one->run;
 		memcpy(start + 1, places, (size_t)count * sizeof *places);
 		made->jumping[line] = jumps ? made->used * 4 + jumps : 0;
 		made->used += WORDS(count);
+		/* the steps a method begins with that empty a cell, enter() does them all at once */
+		isLeading = isLeading && one->run == do_mov && !(places[0] & 0x8000) && places[1] & 0x8000 && !made->pool[places[1] & 0x7FFF].i;
+		if (isLeading)
+		{
+			made->low = made->lead && made->low < places[0] ? made->low : places[0];
+			made->high = made->lead && made->high > places[0] ? made->high : places[0] + 1;
+			made->lead = made->used;
+		}
 		if (jumps)
 			memcpy(made->code + made->used++, targets, sizeof targets);
 		at = *end ? end + 1 : end;
@@ -741,7 +830,7 @@ static int make(method* stored, const char* source, char* problem)
 	cell* code = (cell*)(whole + 1);
 	memcpy(code, made.code, (size_t)made.used * sizeof(cell));
 	memcpy(code + made.used, made.pool, (size_t)made.pooled * sizeof(cell));
-	*whole = (body){ code, code + made.used, made.cells };
+	*whole = (body){ code, code + made.used, made.cells, code + made.lead, made.low, made.high };
 	__atomic_store_n(&stored->body, whole, __ATOMIC_RELEASE);
 	return 1;
 }
