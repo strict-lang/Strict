@@ -44,6 +44,7 @@ constant Summed = KnownTypes(
 	(Scope(("from", "from types"), ("generic", "Generic")), KnownTypes.NoMembers)
 )
 constant generics = "Generics"
+constant renewed = ChangedParameters(List(Text))
 constant collections = (TypeName.List, TypeName.Dictionary, "Iterator")
 constant unknown = "Unknown"
 constant list = "List("
@@ -85,9 +86,11 @@ ConstructorTypes(node Node) Texts
 		return explicit
 	named = types.ParametersOf(node.text, making, node.children.Length)
 	members = types.MembersOf(node.text)
+	marks = types.ParameterScope(node.text)
 	for members.names
-		if named.Length is 0 or value is in named or members.types(index) is in (TypeName.Generic, generics)
-			members.types(index)
+		type = members.types(index)
+		if named.Length is 0 or value is in named or type is in (TypeName.Generic, generics)
+			IsGeneric(type) and renewed.IsRenewed(marks, value, type) then TypeName.Any else type
 Argument(instanceType Text, name Text) Text
 	Pairing.Argument("Couple(Text, Number)", "second") is "Number"
 	Pairing.Argument("Couple(Text, Number)", "first") is "Text"
@@ -109,12 +112,14 @@ Position(instanceType Text, name Text) Number
 	Traited.Position("Ranked(Text)", "checker") is -1 and Traited.Position("Ranked(Text)", "Val") is 0
 	Traited.Members("Ranked(Text)", Traited.types.members(0)).types is ("Checker", "Text")
 	members = types.MembersOf(instanceType)
-	made = types.ParameterNames(types.ParameterScope(instanceType).TypeOf(making))
+	marks = types.ParameterScope(instanceType)
+	made = types.ParameterNames(marks.TypeOf(making))
 	isWhole = made.Length is 0 or (made - members.names).Length > 0
 	mutable position = -1
 	for members.names
 		type = members.types(index)
-		isOpen = type is in (TypeName.Generic, generics) or IsGeneric(type) and (isWhole or value is in made)
+		isGiven = type is in (TypeName.Generic, generics) or IsGeneric(type) and (isWhole or value is in made)
+		isOpen = isGiven and renewed.IsRenewed(marks, value, type) is false
 		position = isOpen then position + 1 else position
 		if value is name
 			return isOpen then position else Number.NotFound

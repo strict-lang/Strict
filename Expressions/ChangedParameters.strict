@@ -22,6 +22,16 @@ Add(scope Scope) Scope
 		uses = header.ParameterNames.Length is 0 and names.Length is 0 then List(TokenUses) else Uses(value)
 		added = AddNamed(AddTouches(added, header, uses), header.tokens(0) + Suffix, Alter(uses, names))
 	added
+IsRenewed(marks Scope, member Text, type Text) Boolean
+	Reading.IsRenewed(Altered, "count", "Counter") and Reading.IsRenewed(Altered, "ticker", "Ticker") is false
+	Reading.IsRenewed(Altered, "count", TypeName.Generic) is false
+	Reading.IsRenewed(KnownTypes.NoMembers, "count", "Counter") is false
+	if type is in (TypeName.Generic, "Generics")
+		return false
+	for marks.names
+		if value.EndsWith(Suffix) and (" " + marks.types(index) + " ").IndexOf(" " + member + ":= ") >= 0
+			return true
+	false
 AddNamed(scope Scope, name Text, entries Texts) Scope
 	painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
 	painting.AddNamed(KnownTypes.NoMembers, "a", ("b", "c")).TypeOf("a") is "b c"
