@@ -213,6 +213,9 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	FileCompiler.Unfound(("Run", "	Scene.Start"), TypeChoice.Scenes, "Main.strict").IndexOf("AmbiguousType: Scene") > 0
 	FileCompiler.Unfound(("Run", "	LogoApp/Scene.Start"), TypeChoice.Scenes, "Main.strict") is ""
 	FileCompiler.Unfound(("Run", "	UnfoundBody.Start"), noTexts, "Main.strict").IndexOf("TypeNotFound: UnfoundBody") > 0
+	hiding = FindHiding(files - main)
+	if hiding is not ""
+		return hiding
 	missing = Mentions(lines).Missing(files)
 	if missing.Length > 0
 		hint = missing.First + Discovery(missing).Hint(Repositories(".").InPlace(Repositories(".").Clones, missing.First))
@@ -220,6 +223,16 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	for TypeChoice(lines).Ambiguous(ResolveCheck.TypeNames(files), main)
 		if value.IndexOf("AmbiguousType") > 0
 			return value
+	""
+FindHiding(files Texts) Text slow
+	FileCompiler.FindHiding(List(Text) + "./Learning/Text.strict").StartsWith("./Learning/Text.strict:line 1: TypeNames")
+	FileCompiler.FindHiding(("./Text.strict", "./Learning/Scene.strict")) is ""
+	root = RealPath.Key(TypeSource.Absolute(TypeSource.Root))
+	for files
+		name = Path(value).FileName.RemoveExtension.text
+		if name is in TypeChoice.Reserved and RealPath.Key(Path(TypeSource.Absolute(value)).PathOnly.text) is not root
+			issue = TypeChoice.BaseHidden + ": " + name + " is the name of a base type, rename it"
+			return ResolveCheck.Locate(value, 1, issue)
 	""
 LineOf(lines Texts, name Text) Number
 	FileCompiler.LineOf(("has logger", "has numbr"), "Numbr") is 2
