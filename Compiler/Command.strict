@@ -61,6 +61,7 @@ Message(command Text, rest Texts) Text slow
 	Command.Message("help", List(Text)).StartsWith("strict <file or Type> [arguments]  run")
 	Command.Message(test, ("a.strict", ".")) is "a.strict not found"
 	Command.Message(test, ("Compiler", ".")) is "" and Command.Message("check", ("Compiler", ".")) is ""
+	Command.Message("check", ("Missing", ".")) is "Missing not found" and Command.Message("check", (Entry, ".")) is ""
 	Command.Message(format, (Typed, ".")) is "" and Command.Message(test, (Typed, ".")) is "- not found"
 	Command.Message("suggest", (Entry, ".")).StartsWith("strict <file or Type> [arguments]  run")
 	constant DateAndMinuteLength = 16
@@ -68,9 +69,8 @@ Message(command Text, rest Texts) Text slow
 		return Version + " " + Process.Current.Built.Substring(0, DateAndMinuteLength)
 	if command is in Informing or rest.Length < (command is "suggest" then 3 else 2)
 		return Text.Combine(Help, "\n")
-	isFolder = command is test and Directory.Exists(rest(0))
-	isGiven = command is in Reading or isFolder or command is format and rest(0) is Typed
-	isGiven or File(rest(0)).Exists then "" else rest(0) + " not found"
+	isFolder = (command is test or command is in Reading) and Directory.Exists(rest(0))
+	isFolder or command is format and rest(0) is Typed or File(rest(0)).Exists then "" else rest(0) + " not found"
 AdviseBootstrap(base Text) Text
 	Command.AdviseBootstrap("./Examples/obj/Sum") is ""
 	Command.AdviseBootstrap("./Compiler/obj/Strict").StartsWith("\nThis strict is too old to build itself, run ")
