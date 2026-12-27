@@ -8,7 +8,7 @@ constant outerIndex = "outer.index"
 constant loop = ", ^loop"
 constant below = "olt"
 RangeBounds(entry InstructionEntry) Texts
-	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 26
+	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 29
 	prefix = Temps(position).Temp("")
 	start = Cut(prefix + "b", entry.payload(0))
 	end = Cut(prefix + "e", entry.payload(2))
@@ -34,8 +34,12 @@ Within(name Text, given Text, side Text) Texts
 	(known, past, IrText.Indent + name + " = arith.select " + name + "o, " + name + "l, " + given + IrText.OfF64)
 WholeCount(prefix Text) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").Last is "    %t0n = arith.sitofp %t0nt : i64 to f64"
-	constant whole = IrText.Indent + prefix + "nt = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : i64"
-	(whole, IrText.Indent + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
+	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").First.EndsWith("cmpf uno, %t0braw, %t0eraw : f64")
+	constant unordered = IrText.Indent + prefix + "na = arith.cmpf uno, " + prefix + "braw, " + prefix + "eraw : f64"
+	constant none = IrText.Indent + prefix + "nz = arith.constant 0 : i64"
+	constant far = IrText.Indent + prefix + "nf = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : i64"
+	constant trip = IrText.Indent + prefix + "nt = arith.select " + prefix + "na, " + prefix + "nz, " + prefix + "nf : i64"
+	(unordered, none, far, trip, IrText.Indent + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
 Outered Texts
 	LoopFrame(EmitLoops.Counting.function, EmitLoops.Counting.position).Outered.Length is 0
 	temps = Temps(position)

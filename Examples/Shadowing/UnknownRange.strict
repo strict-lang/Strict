@@ -1,0 +1,19 @@
+has bounds Numbers
+constant unknown = UnknownRange(0, 3)
+Names Texts
+	unknown.Names.Length is 0
+	UnknownRange(1, 3).Names is ("a3", "a3")
+	for Range(bounds(0) / bounds(0), 3)
+		"a" + bounds(1)
+Down Numbers
+	unknown.Down.Length is 0
+	UnknownRange(1, 3).Down is (6, 4)
+	for Range(3, bounds(0) / bounds(0))
+		value * 2
+Turns Number
+	unknown.Turns is 0
+	UnknownRange(1, 3).Turns is 2
+	mutable turns = 0
+	for first, second in Range(1, 3), Range(0, bounds(0) / bounds(0))
+		turns = turns + 1
+	turns
