@@ -133,12 +133,27 @@ Fixed(decimals Number) Text
 	2.Fixed(1) is "2.0"
 	-2.25.Fixed(1) is "-2.2"
 	5.4.Fixed(0) is "5"
-	mutable text = Round(decimals) to Text
+	-0.00001.Fixed(6) is "-0.000010" and 0.1.Fixed(20) is "0.10000000000000000000"
+	1e17.Fixed(2) is "100000000000000000.00" and -0.0000025.Fixed(3) is "0.000"
+	mutable text = Round(decimals).WithoutExponent
 	if decimals > 0 and text.IndexOf(".") < 0
 		text = text + "."
 	for decimals - (text.Length - text.IndexOf(".") - 1)
 		text = text + "0"
 	text
+WithoutExponent Text
+	(2.5.WithoutExponent + " " + -2.WithoutExponent) is "2.5 -2" and (1 / 0).WithoutExponent is "Infinity"
+	0.00001.WithoutExponent is "0.00001" and -0.00000125.WithoutExponent is "-0.00000125"
+	1e17.WithoutExponent is "100000000000000000" and -1.25e21.WithoutExponent is "-1250000000000000000000"
+	12345678901234567000.WithoutExponent is "12345678901234567000"
+	text = value to Text
+	split = text.IndexOf("e")
+	if split < 0
+		return text
+	exponent = text.Substring(split + 1) to Number
+	digits = text.Substring(0, split).Replace("-", "").Replace(".", "")
+	zeros = "0".Repeat(exponent < 0 then -exponent - 1 else exponent + 1 - digits.Length)
+	(value < 0 then "-" else "") + (exponent < 0 then "0." + zeros + digits else digits + zeros)
 Lerp(other, percentage Number) Number
 	1.Lerp(3, 0) is 1
 	0.Lerp(1, 0.2) is 0.2
