@@ -166,11 +166,11 @@ Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred Infer
 	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)
 CanWarm(execute Execute, path Text, isVerified = false) Boolean
-	AnswerCache.CanWarm(Execute, "./Any.strict") is false
+	AnswerCache.CanWarm(Execute, "./Missing.strict") is false
 	AnswerCache.CanWarm(Execute(staleChar, known = Answer.Known, seedTypes = Single), charFile) is false
 	NamedFiles.IsRerunWritten and AnswerCache.CanWarm(Execute, NamedFiles.Rerunning.source)
 	AnswerCache.CanWarm(Execute(isMutating = true), NamedFiles.Rerunning.source) is false
-	if execute.isMutating or execute.IsEdited(path)
+	if execute.isMutating or execute.IsEdited(path) or execute.reached.Names.Length > 0
 		return false
 	if execute.seedTypes.Length is 0
 		return execute.selection is "" and NamedFiles.None.IsPassed(path, true)

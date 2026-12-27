@@ -29,14 +29,16 @@ Request(folder Text, arguments Texts, variables = "", claim = "") Text
 	told = Text.Combine(arguments, Parting).Replace("\n", Breaking)
 	Version + "\n" + folder + "\n" + told + "\n" + variables + "\n" + claim + Closing
 Variables Text
-	Resident.Variables.Split("\t").Length is Settings.Length + 1
+	Resident.Variables.Split("\t").Length is Settings.Length + 2
 	"STRICT_SLOT" is in Resident.Settings and "ANDROID_NDK_ROOT" is in Resident.Settings
 	"STRICT_SLOW_TESTS" is in Resident.Settings and "STRICT_ONE_PIECE" is in Resident.Settings
 	Resident.Variables.EndsWith(ServerFamily.Lowered) is Process.IsLowered
 	mutable values = List(Mutable(Text))
 	for Settings
 		values.Add(Process.Variable(value))
-	Text.Combine(values + ServerFamily.Owner(Process.Current.executable, Process.IsLowered), "\t")
+	isLater = Process.Variable("STRICT_LATER") is "1"
+	owner = ServerFamily.Owner(Process.Current.executable, Process.IsLowered)
+	Text.Combine(values + (isLater then "" else "first") + owner, "\t")
 IsCurrent(request Text, expected = "") Boolean
 	Resident.IsCurrent(Resident.Request("C:/a", List(Text) + "test", Resident.Variables))
 	Resident.IsCurrent(Resident.Request("C:/a", List(Text) + "test", "other")) is false

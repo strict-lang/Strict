@@ -1,0 +1,166 @@
+has logger
+has root = ""
+has waiting List(OpenTest)
+has running List(TestChild)
+has repeated Texts
+has begun = Time.Now
+constant lost = "Missing.strict"
+constant pollSeconds = 0.02
+constant storeSeconds = 3
+constant takeSeconds = 10
+constant keptSeconds = 600
+constant lateSeconds = CommandLimit.Scale(330)
+constant memory = "STRICT_MEMORY"
+constant slot = "STRICT_SLOT"
+constant slowTests = "STRICT_SLOW_TESTS"
+constant lockName = "/obj/strict.tester"
+constant stopping = ".stop"
+constant probe = TestLanes(Logger, "obj/output/TestLanes")
+constant first = TestChild(Logger, "A.strict", isKept = true)
+constant shown = "obj/output/TestLanes/Shown"
+constant isShown = Directory.Create("obj/output/TestLanes/obj") is not Error and File(shown + ".log").Write("Test failed: a at A.strict:line 2") is not Error
+constant ended = TestChild(Logger, "A.strict", shown + ".done", shown + ".log", isKept = true, launched = 5)
+Lock(folder Text) Text
+	probe.Lock("C:/a") is not probe.Lock("C:/b") and probe.Lock("C:/a").StartsWith(probe.root + lockName)
+	root + lockName + HashCode(RealPath.Key(folder)).number.Absolute
+IsRunning(folder Text) Boolean slow
+	probe.IsRunning("C:/a") is false and File(probe.Lock("C:/a")).Exists is false
+	lock = File(Lock(folder))
+	if lock.Exists is false
+		return false
+	isFree = lock.IsLocked
+	if isFree
+		lock.Delete
+	isFree is false
+Halt(lock Text, seconds = takeSeconds) slow
+	probe.Halt(probe.Lock("C:/b")) is not Error and TestLanes(probe, begun = 5).IsStopped(probe.Lock("C:/b"))
+	TestLanes(probe, begun = Time.Now + 9).IsStopped(probe.Lock("C:/b")) is false
+	Directory.Create(root + "/obj")
+	File(lock + stopping).Write("")
+	if seconds is 0
+		return
+	deadline = Process.Elapsed + seconds
+	for as long as File(lock).Exists and File(lock).IsLocked is false and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+	ignore(File(lock).Delete)
+IsStopped(lock Text) Boolean slow
+	probe.IsStopped(probe.Lock("C:/never")) is false
+	mark = File(lock + stopping)
+	mark.Exists and mark.Modified > begun
+HaltAll slow
+	probe.HaltAll is not Error
+	for Directory.Files(root + "/obj", "strict.tester*" + stopping)
+		lock = value.Substring(0, value.Length - stopping.Length)
+		if File(lock).Exists is false and Time.Now - File(value).Modified > keptSeconds
+			File(value).Delete
+		else
+			Halt(lock)
+HasRun(folder Text) Boolean slow
+	probe.Halt(probe.Lock("C:/d")) is not Error and TestLanes(probe, begun = 5).HasRun("C:/d") is false
+	probe.IsRunning("C:/d") is false
+	lock = Lock(folder)
+	if IsStopped(lock) or IsTaken(lock) is false
+		return false
+	share = (CommandLimit.Gigabytes / TestChild.Lanes).Floor
+	Process.ChangeVariable(memory, share > 0 then share to Text else Process.Variable(memory))
+	Work(lock)
+	ignore(File(lock).Delete)
+	IsStopped(lock) is false
+IsTaken(lock Text) Boolean slow
+	isShown and probe.IsTaken(probe.Lock("C:/c")) and File(probe.Lock("C:/c")).Delete is not Error
+	deadline = Process.Elapsed + takeSeconds
+	mutable isTaken = File(lock).IsLocked
+	for as long as isTaken is false and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+		isTaken = File(lock).IsLocked
+	isTaken
+Work(lock Text) slow
+	isShown and File(shown + stopping).Write("") is not Error and TestLanes(probe, begun = 5).Work(shown) is not Error
+	given = Process.Variable(slowTests)
+	Process.ChangeVariable(slowTests, ToldSlow.Tell)
+	mutable lanes = TestLanes(value, waiting = OpenTest.Newest(OpenTest.Current(OpenTest.Waiting)))
+	for as long as lanes.waiting.Length + lanes.running.Length > 0 and IsStopped(lock) is false
+		lanes = lanes.Started.Settled
+	for lanes.running
+		End(value)
+	Process.ChangeVariable(slowTests, given)
+Started TestLanes slow
+	probe.Started.running.Length is 0
+	ready = Next
+	mutable joined = running
+	for ready
+		joined = joined + Start(value)
+	TestLanes(value, waiting = waiting - ready, running = joined)
+Settled TestLanes slow
+	probe.Settled.waiting.Length is 0
+	done = Done
+	if done.Length is 0
+		Process.Wait(pollSeconds)
+		return value
+	mutable again = List(Text)
+	for done
+		again = again + (IsUnsure(value) then List(Text) + value.path else List(Text))
+	TestLanes(value, waiting = waiting + Reopen(again), running = running - done, repeated = repeated + again)
+Reopen(paths Texts) OpenTests slow
+	probe.Reopen(List(Text)).Length is 0
+	for paths
+		OpenTest.Of(value)
+Next OpenTests
+	constant two = TestLanes(probe, waiting = (OpenTest("A.strict"), OpenTest("B.strict")))
+	two.Next.Length is 2 and TestLanes(two, running = List(TestChild) + first).Next.Length is 1
+	mutable busy = List(Mutable(Number))
+	for running
+		busy.Add(TestChild.Lane(value.path))
+	for waiting
+		lane = TestChild.Lane(value.path)
+		if lane is not in busy
+			busy.Add(lane)
+			value
+Start(test OpenTest) TestChild slow
+	probe.Start(OpenTest(lost)).donePath is ""
+	option = test.reached is "" then "" else " \"" + TestRequest.Reached + test.Place + "\""
+	TestChild(logger, test.path, isKept = true, option = option).Start
+Done List(TestChild) slow
+	probe.Done.Length is 0 and isShown and File(ended.donePath).Write("1") is not Error
+	TestLanes(probe, running = List(TestChild) + ended).Done.Length is 1
+	for running
+		if value.donePath is "" or File(value.donePath).Exists or Time.Now - value.launched > lateSeconds
+			value
+IsUnsure(child TestChild) Boolean slow
+	isShown and File(ended.donePath).Write("1") is not Error and probe.IsUnsure(ended) is false
+	test = OpenTest.Of(child.path)
+	told = File(child.logPath).Exists then File(child.logPath).ReadText else ""
+	isPassed = child.donePath is not "" and child.HasPassed
+	if test.path is "" or test.time > child.launched
+		return false
+	isStored = isPassed and (ToldSlow.IsTold(told) or IsStored(child))
+	isRepeated = child.path is in repeated and told.IndexOf(Forwarding.Stopped) < 0
+	if (isPassed then isStored else OpenTest.IsPlaced(told)) is false and isRepeated is false
+		return true
+	Settle(test, isPassed, told)
+	false
+IsStored(child TestChild) Boolean slow
+	probe.IsStored(TestChild(Logger, lost)) is false
+	child.WaitStored(Process.Elapsed + storeSeconds)
+	Execute.Stale(List(Text) + child.path, true).Length is 0
+Settle(test OpenTest, isPassed Boolean, told Text) slow
+	probe.Settle(OpenTest(lost), true, "") is not Error
+	probe.Settle(OpenTest(lost), false, "x") is not Error and OpenTest.Of(lost).kind is OpenTest.Red
+	probe.Settle(OpenTest(lost), true, ToldSlow.Line + "b") is not Error and OpenTest.Of(lost).kind is OpenTest.Slow
+	OpenTest(lost).Drop is not Error
+	if isPassed and ToldSlow.IsTold(told) is false
+		test.Drop
+	else
+		test.Judged(told, isPassed).Save
+End(child TestChild) slow
+	probe.End(TestChild(first, path = lost)) is not Error
+	given = Process.Variable(slot)
+	Process.ChangeVariable(slot, child.Slot(child.path, given))
+	server = ServerFamily(Resident.Variables).Server(root, 0)
+	Process.ChangeVariable(slot, given)
+	lines = File(server.Stamped).Exists then File(server.Stamped).ReadLines else List(Text)
+	isBusy = File(server.Freed).Exists is false
+	ignore(ServerStop(root).Unserve(server))
+	if isBusy and lines.Length > 1
+		ignore(Process.Stop(lines(1) to Number))
+	child.End

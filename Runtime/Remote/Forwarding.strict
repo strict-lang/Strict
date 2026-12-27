@@ -1,5 +1,6 @@
 has root Text
 has coordinator = ""
+constant Stopped = "strict stop ended this request"
 constant Dead = "obj/output/Dead"
 constant Nowhere = "obj/output/MissingCoordinator"
 constant Sample = Forwarding("obj/output", Nowhere)
@@ -97,7 +98,7 @@ Interrupt(server Resident, port Number) Number
 	if mark.Exists is false or mark.ReadText is not (port to Text)
 		return Unserved
 	mark.Delete
-	logger.Log("strict stop ended this request")
+	logger.Log(Stopped)
 	Ended
 Stop slow
 	Missing.Stop is not Error

@@ -1,0 +1,135 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
+constant variables = (server, slot, "CI", "STRICT_FULL_GATE", LaterTests.Switch)
+constant build = "build Main.strict"
+constant last = LastTests.Asking
+constant runs = 5
+constant check = "check ."
+constant stop = "stop"
+constant start = "Main.strict"
+constant main = "has logger\nRun\n\tlogger.Log(Score.Points + Naps.Rest)"
+constant scoreFile = "Engine/Score.strict"
+constant napFile = "Engine/Naps.strict"
+constant wrong = "Test failed: Score.Points is 9 in Points at Engine/Score.strict:line 2"
+constant refused = "Points Number\n\t\"8\""
+constant naps = 10
+constant lookSeconds = 0.05
+constant runSeconds = CommandLimit.Scale(20)
+constant loop = "\n\tfor as long as Process.Elapsed - started < limit\n\t\tignore(started)\n\t0"
+constant judged = "A plain build is ready before its tests, a red one is shown right after and in the next commands until it is green"
+Run Number slow
+	kept = Values
+	for variables
+		Process.ChangeVariable(value, "")
+	for ("", "0")
+		Process.ChangeVariable(server, value)
+		Process.ChangeVariable(slot, "later" + index + Process.Id)
+		JudgeAll(Directory.Temporary + "/LaterTests_" + index + "_" + Process.Id)
+	for variables
+		Process.ChangeVariable(value, kept(index))
+	logger.Log(judged)
+	0
+Values Texts
+	CheckLaterTests.Values.Length is variables.Length
+	for variables
+		Process.Variable(value)
+JudgeAll(folder Text) slow
+	home = Directory.Current
+	Prepare(folder)
+	JudgeRed(folder)
+	JudgeRun
+	JudgeEdited
+	JudgeAgain
+	JudgeStopped
+	JudgeRefused
+	Directory.Change(home)
+	Directory.Delete(folder)
+Prepare(folder Text) slow
+	Directory.Create(folder + "/.git")
+	Directory.Change(folder)
+	File(start).Write(main)
+	File(scoreFile).Write(CheckLaterTests.Score(8, 8))
+	File(napFile).Write(CheckLaterTests.Nap(0))
+JudgeRed(folder Text) slow
+	Expect(build, true, "Tests go on in the background: 3 files, strict test --last shows them")
+	Expect(last, true, LastTests.Passed)
+	Expect(build, true, "Up to date")
+	File(scoreFile).Write(CheckLaterTests.Score(9, 8))
+	Expect(build, true, "Total: ")
+	Expect(last, false, wrong)
+	Expect(build, true, LaterTests.Heading + "\n" + wrong)
+	Expect(check, false, LaterTests.Heading + "\n" + wrong)
+	ran = Process.RunTool(CheckTests.Tool, start, seconds)
+	if ran.Output.Trim is not "8" or ran.error.IndexOf(wrong) < 0
+		return Error("RedTestNotOnErrorOutput: in " + folder + "\n" + ran.Output + "\n" + ran.error)
+JudgeRun slow
+	File(scoreFile).Write(CheckLaterTests.Score(9, 7))
+	for runs
+		Expect(start, true, "7")
+		if HasGoneOn(runSeconds)
+			return
+	Error("TestsEndedWithTheProgram: in " + Directory.Current)
+HasGoneOn(limit Number) Boolean slow
+	CheckLaterTests.HasGoneOn(0) is not Error
+	deadline = Process.Elapsed + limit
+	for as long as OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length > 0 and Process.Elapsed < deadline
+		Process.Wait(lookSeconds)
+	OpenTest.Select(OpenTest.All, OpenTest.Red).Length is 1
+JudgeEdited slow
+	File(napFile).Write(CheckLaterTests.Nap(naps))
+	Expect(build, true, "")
+	File(scoreFile).Write(CheckLaterTests.Score(7, 7))
+	Expect(build, true, "")
+	Expect(build, true, "")
+	Expect(last, true, LastTests.Passed)
+	JudgeSlow
+JudgeSlow slow
+	File(napFile).Write(CheckLaterTests.Nap(1).Replace("0.15", "0.35"))
+	Expect(build, true, "")
+	Expect(last, true, CheckLateTests.LimitText)
+	File(napFile).Write(CheckLaterTests.Nap(1).Replace("0.15) is 0", "0.35) is 1"))
+	Expect(build, true, "")
+	Expect(last, false, "Test failed: Naps.Busy(0.35) is 1")
+JudgeAgain slow
+	File(napFile).Write(CheckLaterTests.Nap(naps + 1))
+	File(scoreFile).Write(CheckLaterTests.Score(9, 7))
+	Expect(build, true, "")
+	File(napFile).Write(CheckLaterTests.Nap(1))
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	File(scoreFile).Write(CheckLaterTests.Score(9, 9))
+	Expect(build, true, LaterTests.Heading)
+	Expect(last, true, LastTests.Passed)
+JudgeStopped slow
+	File(napFile).Write(CheckLaterTests.Nap(naps))
+	File(scoreFile).Write(CheckLaterTests.Score(9, 6))
+	Expect(build, true, "Tests go on in the background")
+	Expect(stop, true, "")
+	lock = TestLanes(logger, Path(CheckTests.Tool).PathOnly.text).Lock(Directory.Current)
+	if File(lock).Exists or Directory.Files("obj", "*.test.*").Length > 0
+		return Error("BackgroundTestsNotStopped: " + lock + " in " + Directory.Current)
+	Expect(last, false, wrong)
+JudgeRefused slow
+	Expect("build Main.strict " + Process.OperatingSystem.Lower, false, "Test failed: Score.Points is 9")
+	File(scoreFile).Write(refused)
+	Expect(build, false, "ReturnTypeMismatch")
+	File(scoreFile).Write(CheckLaterTests.Score(9, 5))
+	Process.ChangeVariable("CI", "true")
+	Expect(build, false, "Test failed: Score.Points is 9")
+	Process.ChangeVariable("CI", "")
+	Expect(stop, true, "")
+Score(wanted Number, given Number) Text
+	CheckLaterTests.Score(9, 8) is "Points Number\n\tScore.Points is 9\n\t8"
+	"Points Number\n\tScore.Points is " + wanted + "\n\t" + given
+Nap(count Number) Text
+	CheckLaterTests.Nap(1).Split("\n").Length is 10
+	calls = "\n\tNaps.Busy(0.15) is 0".Repeat(count)
+	busy = "Busy(limit Number) Number\n\tNaps.Busy(0) is 0" + calls + "\n\tstarted = Process.Elapsed"
+	"Rest Number\n\tNaps.Rest is 0\n\t0\n" + busy + loop
+Expect(command Text, isGood Boolean, wanted Text) slow
+	result = command is last then KeptTests.Last(CheckTests.Tool) else Process.RunTool(CheckTests.Tool, command, seconds)
+	told = (result.Output + result.error).Replace("\r", "")
+	if (result.exitCode is 0) is not isGood or told.IndexOf(wanted) < 0
+		return Error("LaterTestsJudgedWrong: " + command + ": exit " + result.exitCode + ", wanted " + wanted + "\n" + told)

@@ -78,7 +78,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if gate.code % TestCodegen.SlowStep is not 0
 		return gate.code % TestCodegen.SlowStep
 	runningTests = ParallelTests(
-		ParallelTests(logger, rest(0)).Prepare(
+		isClean then ParallelTests(logger, rest(0)) else ParallelTests(logger, rest(0)).Prepare(
 			gate, rest, before.Types, PendingStore.Empty.FillStamps(before.stamps, gate, answer)
 		),
 		isServed = answer.pending.IsServed
@@ -100,9 +100,11 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		digests = isClean then builder.answer.digests else gate.digests,
 		constants = runningTests.target is not "" then verified.constants else gate.constants,
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
-		pending = answer.pending.IsServed and verified.code is 0 then gate.pending.Later(
-			runningTests.depRounds
-		) else gate.pending
+		pending = LaterTests.IsLater(rest) and OpenTest.Of(rest(0)).path is not "" then PendingStore.Empty else (
+			answer.pending.IsServed and verified.code is 0 then gate.pending.Later(
+				runningTests.depRounds
+			) else gate.pending
+		)
 	)
 	late = SlowTests.Slow(gate.code + verified.code + builder.tested.Maximum(0))
 	code = verified.code % TestCodegen.SlowStep
@@ -116,7 +118,11 @@ IsTested(rest Texts) Boolean
 RunGate(rest Texts, sources Texts, before Answer) Answer
 	serverMode = Process.Variable("STRICT_SERVER")
 	isSingleFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
-	plain = Execute(isAllowing = IsPlain(rest), isSavingHomes = Configure(Options(rest)).isFull)
+	plain = Execute(
+		isAllowing = IsPlain(rest),
+		isSavingHomes = Configure(Options(rest)).isFull,
+		isDeferringTests = LaterTests.IsLater(rest)
+	)
 	hosted = Execute(
 		plain,
 		known = answer.known,
@@ -141,7 +147,9 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 	changed = ParallelTests(logger, rest(0)).ChangedFiles(
 		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
 	)
-	judged = ReleaseFolder(logger, rest(0), isPlain = IsPlain(rest)).Judge(ran, rest(1), IsPlain(rest), changed)
+	judged = LaterTests.IsLater(rest) then 0 else ReleaseFolder(logger, rest(0), isPlain = IsPlain(rest)).Judge(
+		ran, rest(1), IsPlain(rest), changed
+	)
 	judged is 0 then ran else Answer(ran, code = judged)
 IsPlain(rest Texts) Boolean
 	NativeCompiler.IsPlain((unbuilt, ".")) and NativeCompiler.IsPlain((unbuilt, ".", fast))

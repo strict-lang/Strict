@@ -9,10 +9,12 @@ Find Texts slow
 	File(passed).Write("Go Number\n\tPassed.Go is 1\n\t1") is not Error
 	File(fresh).Write("Go Number\n\t2") is not Error
 	Execute.Test(passed, ".") is 0 and Sample.Find is (fresh)
+	OpenTest(fresh, OpenTest.Waiting).Save is not Error and Sample.Find.Length is 0
+	OpenTest(fresh).Drop is not Error
 	owner = EditedUsers(List(Text), List(Text), root)
 	for files
 		isInside = value.StartsWith("../") is false and owner.IsOwn(value)
-		if isInside and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
+		if isInside and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false and OpenTest.Of(value).path is ""
 			value
 Hint(count Number) Text
 	Sample.Hint(0) is "" and Sample.Hint(1) is "1 committed file was not tested, strict check tests it"

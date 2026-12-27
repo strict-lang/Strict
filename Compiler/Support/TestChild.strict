@@ -4,13 +4,18 @@ has donePath = ""
 has logPath = ""
 has isAllowing = false
 has isAlone = false
+has isKept = false
 has launched = 0
+has option = ""
+has id = 0
 constant waitSeconds = 60
 constant pollSeconds = 0.02
+constant removeSeconds = 2
 constant Late = -1
 constant nested = "_test"
-constant ownServers = 4
+constant Lanes = 2
 constant strict = "strict"
+constant windows = "Windows"
 constant slotName = "STRICT_SLOT"
 constant serverName = "STRICT_SERVER"
 constant slowLine = "Test too slow: a is 1 in Run at A.strict:line 2 (200 ms)"
@@ -19,15 +24,33 @@ Start TestChild slow
 	TestChild(Logger, "obj/output/Missing.strict").Start.donePath is ""
 	if File(path).Exists is false
 		return value
-	if IsNested(Process.Variable(slotName))
+	if isKept is false and IsNested(Process.Variable(slotName))
 		return value
 	files = Files(path)
 	ignore(Directory.Create("obj"))
 	ignore(File(files(0)).Delete)
 	ignore(File(files(1)).Write(""))
-	isKept = isAlone and IsServed(Process.Variable(serverName), GpuMemory.HostTotal)
-	started = TestChild(value, donePath = files(0), logPath = files(1), launched = isKept then Time.Now else 0)
-	Launch(path, files(0), files(1)) is Error then value else started
+	begun = Time.Now
+	started = Launch(path, files(0), files(1))
+	started is Error then value else TestChild(
+		value, donePath = files(0), logPath = files(1), launched = begun, id = started
+	)
+End slow
+	File(probe.logPath).Write("ran") is not Error and probe.End is not Error and File(probe.logPath).Exists is false
+	isWindows = Process.OperatingSystem is windows
+	ending = isWindows then "/T /F /PID " + id else "-c 'kill -9 -" + id + "'"
+	if id > 0
+		ignore(Process.RunTool(isWindows then "taskkill" else "sh", ending))
+	Remove(donePath)
+	Remove(logPath)
+Remove(place Text) slow
+	File(probe.logPath).Write("ran") is not Error and probe.Remove(probe.logPath) is not Error
+	File(probe.logPath).Exists is false and probe.Remove("obj/output/Gone.log") is not Error
+	deadline = Process.Elapsed + removeSeconds
+	ignore(File(place).Delete)
+	for as long as File(place).Exists and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+		ignore(File(place).Delete)
 IsNested(slot Text) Boolean
 	TestChild.IsNested("0" + nested) and TestChild.IsNested("7" + nested + nested)
 	TestChild.IsNested("") is false and TestChild.IsNested("7") is false
@@ -43,25 +66,28 @@ Launch(source Text, done Text, log Text) Number slow
 	TestChild(Logger).Launch("obj/output/Missing.strict", "obj/output/M.done", "obj/output/M.log") is not Error
 	testSlot = Slot(source, Process.Variable(slotName))
 	server = serverName + "=" + (IsServed(Process.Variable(serverName), GpuMemory.HostTotal) then "1" else "0")
-	redirect = "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\""
+	redirect = "\" unit" + option + " > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\""
 	command = "\"" + Tool(Process.Current.executable) + "\" test \"" + source + redirect
-	if Process.OperatingSystem is "Windows"
+	if Process.OperatingSystem is windows
 		settings = "/c set " + server + "&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
 		return Process("cmd").Launch(settings + "&& (" + command + ")")
 	Process("sh").Launch("-c '" + server + " STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
 Slot(source Text, slot Text) Text
 	TestChild(Logger).Slot("A.strict", "") is "0" + nested and TestChild(Logger).Slot("A.strict", "7") is "7" + nested
-	constant own = TestChild(Logger, isAlone = true)
-	own.Slot("A.strict", "7") is own.Slot("A.strict", "7") and own.Slot("A.strict", "7") is not own.Slot("B.strict", "7")
-	TestChild.IsNested(own.Slot("A.strict", "")) and own.Slot("A.strict", "") is not own.Slot("A.strict", "7")
+	TestChild(Logger, isKept = true).Slot("A.strict", "") is "0." + TestChild.Lane("A.strict") + nested
 	base = slot is "" then "0" else slot
-	(isAlone then base + "." + HashCode(source).Absolute % ownServers else base) + nested
+	(isKept then base + "." + Lane(source) else base) + nested
+Lane(source Text) Number
+	TestChild.Lane("A.strict") is TestChild.Lane("A.strict") and TestChild.Lane("A.strict") < Lanes
+	TestChild.Lane("A.strict") is not TestChild.Lane("B.strict")
+	HashCode(source).number.Absolute % Lanes
 IsServed(setting Text, memory Number) Boolean
 	TestChild(Logger).IsServed("0", 0)
-	TestChild(Logger, isAlone = true).IsServed("", ResidentBudget.LargeMachineBytes)
-	TestChild(Logger, isAlone = true).IsServed("0", ResidentBudget.LargeMachineBytes) is false
-	TestChild(Logger, isAlone = true).IsServed("", ResidentBudget.LargeMachineBytes - 1) is false
-	isAlone is false or setting is not "0" and memory >= ResidentBudget.LargeMachineBytes
+	TestChild(Logger, isAlone = true).IsServed("", ResidentBudget.LargeMachineBytes) is false
+	TestChild(Logger, isKept = true).IsServed("", ResidentBudget.LargeMachineBytes)
+	TestChild(Logger, isKept = true).IsServed("0", ResidentBudget.LargeMachineBytes) is false
+	TestChild(Logger, isKept = true).IsServed("", ResidentBudget.LargeMachineBytes - 1) is false
+	isKept then setting is not "0" and memory >= ResidentBudget.LargeMachineBytes else isAlone is false
 WaitStored(deadline Number) slow
 	constant begun = Process.Elapsed
 	TestChild(probe, launched = 1).WaitStored(begun + pollSeconds) is not Error and Process.Elapsed >= begun + pollSeconds

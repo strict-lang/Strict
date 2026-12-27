@@ -30,7 +30,8 @@ strict test Examples/Sum.strict Run       explicitly run the tests of one method
 strict test Examples/Sum.strict unit      run only unit tests, no mutation testing (a folder on the VM too)
 strict test Math mutations                mutate every method of every file of Math (a folder run only takes a sample)
 strict test Math full                     use nothing stored: remove what strict stored in the obj/ folders of Math and for the types it uses (other files and folders there stay, one line names them), then retest everything with Slow tests and all mutants
-strict build Examples/Sum.strict          pass cached or current unit tests, then build Examples/Sum.exe
+strict build Examples/Sum.strict          build Examples/Sum.exe at once, the tests of the changed files go on in the background
+strict test --last                        wait for these tests and show the red ones, exit code 1 with a red test
 strict build Examples/Values/OwnLength.strict  a type without Run: build obj/OwnLength.test.exe and run it, the exit code is its failed tests
 strict build Examples/Sum.strict windows  also the executable in Release/Windows (Release/<Platform> on other systems)
 strict build Examples/Sum.strict linux    also the Linux executable in Release/Linux (Windows links it itself, WSL with gcc is only needed once: its library files are kept in Tools/LinuxSysroot, delete that folder after installing another -dev package there; STRICT_LINUX_SYSROOT names other files)
@@ -119,6 +120,7 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 ## Unit and functional tests
 
 - Aim for under 10 ms per unit. The limit is 200 ms of test-thread CPU time including leading setup. A wait beyond two seconds also exceeds the limit. Web uses wall time, it has no thread timing.
+- A plain `strict build` or `strict run` of a program only stops for a wrong type or a program that does not translate. Its tests go on in the background below normal priority, a red one is shown by every strict command in that folder until the file is green (`strict run` writes it to the error output). A script that needs the result runs `strict test --last` after the build. Builds for a platform, `full`, CI and `STRICT_LATER=0` test first.
 - A plain `strict build` of a program goes on when a test is right and only slow, its line names test, time and limit. `strict check`, `strict test`, release builds and the install keep the limit.
 - `STRICT_SLOW_TESTS=tell` is for installations on slow or busy computers. With it `strict check`, `strict test` and every `strict build` only tell a right test that is over the limit (`Slow test, only told: ...`), it does not count for the exit code. Wrong results, crashes, broken rules and tests without an end (over 30 s, 10 s in a method on the VM) still fail. A slow test is not kept as passed, the next run without the setting judges it again. Never set it in our own checks (CheckToldTests).
 - A slow unit prints Test too slow and counts toward the failure exit code. The VM checks calls and steps. A native or blocked process may be stopped by the watchdog. Later tests are unjudged. Check the summary and exit code.

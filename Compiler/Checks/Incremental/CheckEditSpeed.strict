@@ -40,7 +40,9 @@ Run Number
 	StopAll(saved, home, folder)
 	problem is "" then 0 else Error(problem + " with " + tool)
 Check(folder Text) Text slow
+	Process.ChangeVariable(LaterTests.Switch, "0")
 	counters = CounterProblem(folder + "/cnt")
+	Process.ChangeVariable(LaterTests.Switch, "")
 	if counters is not ""
 		return counters
 	mutable candTimes = List(Mutable(Number))
@@ -138,7 +140,11 @@ RunEdits(folder Text, exe Text, slot Text) Number slow
 	elapsed
 BuildMain(exe Text, folder Text) ProcessResult slow
 	Process.ChangeVariable(serverVar, "")
-	Process.RunTool(exe, "build \"" + folder + mainFile + "\"")
+	home = Directory.Current
+	Directory.Change(folder)
+	built = Process.RunTool(exe, "build" + mainFile.Replace("/", " "))
+	Directory.Change(home)
+	built
 Prepare(folder Text) slow
 	ignore(Directory.Delete(folder))
 	ignore(Directory.Create(folder))

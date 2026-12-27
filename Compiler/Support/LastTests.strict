@@ -1,0 +1,61 @@
+has logger
+has root = ""
+constant pollSeconds = 0.05
+constant lookSeconds = 1
+constant Asking = "test --last"
+constant Untested = "Not tested yet: "
+constant Passed = "All tests of the last build passed"
+constant probe = LastTests(Logger, "obj/output/TestLanes")
+constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
+constant untested = OpenTest("Examples/Open.strict", OpenTest.Waiting)
+IsGreen Boolean slow
+	OpenTest.All.Length > 0 or probe.IsGreen
+	mutable told = Tell(List(Text))
+	for as long as OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length > 0 and IsGoing
+		told = told + Tell(told)
+	ignore(Tell(told))
+	HasPassed(OpenTest.Current(OpenTest.Waiting) + OpenTest.Current(OpenTest.Red) + OpenTest.Current(OpenTest.Slow))
+IsGoing Boolean slow
+	OpenTest.All.Length > 0 or probe.IsGoing
+	lanes = TestLanes(logger, root)
+	deadline = Process.Elapsed + lookSeconds
+	mutable isRunning = lanes.IsRunning(Directory.Current)
+	for as long as isRunning and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+		isRunning = lanes.IsRunning(Directory.Current)
+	before = OpenTest.Select(OpenTest.All, OpenTest.Waiting)
+	isRunning or lanes.HasRun(Directory.Current) and OpenTest.Select(
+		OpenTest.All, OpenTest.Waiting
+	) is not before or lanes.IsRunning(Directory.Current)
+HasPassed(tests OpenTests) Boolean slow
+	probe.HasPassed(List(OpenTest)) and probe.HasPassed(List(OpenTest) + failing) is false
+	probe.HasPassed(List(OpenTest) + untested) is false
+	for OpenTest.Select(tests, OpenTest.Slow)
+		logger.Log(value.output)
+	open = OpenTest.Select(tests, OpenTest.Waiting)
+	for open
+		logger.Log(Untested + value.path)
+	isPassed = open.Length is 0 and OpenTest.Select(tests, OpenTest.Red).Length is 0
+	if isPassed
+		logger.Log(Passed)
+	isPassed
+Tell(told Texts) Texts slow
+	probe.Tell(List(Text)).Length is OpenTest.Select(OpenTest.All, OpenTest.Red).Length
+	for OpenTest.Select(OpenTest.All, OpenTest.Red)
+		if value.Written is not in told
+			logger.Log(value.output)
+			value.Written
+Follow(lock Text) slow
+	probe.Follow("obj/output/NoLock") is not Error
+	mutable told = Tell(List(Text))
+	for as long as IsHeld(lock)
+		told = told + Tell(told)
+	ignore(File(lock).Delete)
+IsHeld(lock Text) Boolean slow
+	probe.IsHeld("obj/output/NoLock") is false
+	deadline = Process.Elapsed + lookSeconds
+	mutable isHeld = File(lock).Exists and File(lock).IsLocked is false
+	for as long as isHeld and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+		isHeld = File(lock).Exists and File(lock).IsLocked is false
+	isHeld

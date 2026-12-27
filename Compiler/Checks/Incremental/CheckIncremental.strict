@@ -9,7 +9,7 @@ constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant failed = "build failed "
 constant sameTime = RandomEdits.SameTime
 constant powershell = "powershell"
-constant variables = (serverVar, slotVar, freshVar, symbolsVar, emissionCheckVar)
+constant variables = (serverVar, slotVar, freshVar, symbolsVar, emissionCheckVar, LaterTests.Switch)
 constant probe = CheckIncremental(Logger)
 constant panelFile = "Ui/Panel.strict"
 constant scoreFile = "Logic/Score.strict"
@@ -169,11 +169,13 @@ Check(seed Number, count Number, only Text) Text slow
 		Process.Variable(slotVar),
 		Process.Variable(freshVar),
 		Process.Variable(symbolsVar),
-		Process.Variable(emissionCheckVar)
+		Process.Variable(emissionCheckVar),
+		Process.Variable(LaterTests.Switch)
 	)
 	slot = Stopped.Slot(only)
 	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed + "_" + Process.Id
 	Process.ChangeVariable(slotVar, slot)
+	Process.ChangeVariable(LaterTests.Switch, "")
 	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count), only)
 	StopServers
 	for saved
@@ -298,8 +300,10 @@ Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	exe = isBuild then folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, exeExt) else ""
 	before = isBuild then File(exe).Modified else 0
 	given = Process.Variable(Stopped.ToolVariable)
-	outcome = Outcome(folder, Process.RunTool(cutoff is "" and given is not "" then given else tool, command), exe)
-	isReplaced = outcome.StartsWith(failed) and File(exe).Modified is not before
+	used = cutoff is "" and given is not "" then given else tool
+	built = Process.RunTool(used, command)
+	outcome = Outcome(folder, isBuild then KeptTests.Judge(used, built) else built, exe)
+	isReplaced = built.exitCode is not 0 and isBuild and File(exe).Modified is not before
 	isReplaced then "replaced " + exe + " after " + outcome else outcome
 Outcome(folder Text, built ProcessResult, exe Text) Text slow
 	written = "server [" + Process.Variable(serverVar) + "] " + exited + built.exitCode + "\n" + built.Output + built.error

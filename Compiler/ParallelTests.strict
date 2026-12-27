@@ -29,12 +29,19 @@ constant foreignText = "C:/base/Text.strict"
 constant foreign = Answer(0, Dictionary(Text, TypeEntry), ".", Dictionary((foreignText, 2)), List(Text) + foreignText)
 Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests
 	ParallelTests(Logger).Prepare(Answer.Empty, List(Text), List(TypeEntry), Dictionary(Text, Number)).target is ""
-	if gate.Types.Length is 0 or gate.pending.NeedsTests is false and Path(path).FileName.text is "Strict.strict"
+	isLater = LaterTests.IsLater(rest)
+	isOwn = gate.pending.NeedsTests is false and Path(path).FileName.text is "Strict.strict"
+	if isLater is false and (gate.Types.Length is 0 or isOwn)
 		return value
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
 	recorded = oldStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(
 		gate.files
 	) else List(Text)
+	if isLater
+		DueTests(logger, path, root, gate, recorded).Add(
+			ChangedFiles(gate, oldStamps, root, recorded), oldTypes, oldStamps
+		)
+		return value
 	child = gate.pending.NeedsTests and NativeCompiler.Configure(
 		NativeCompiler.Options(rest)
 	).isFull and TestChild(logger).IsApart(gate.Types.First, GpuMemory.HostTotal) then TestChild(

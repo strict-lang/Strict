@@ -1,0 +1,20 @@
+has place = ""
+constant nameLine = 3
+constant sample = "obj/output/ReachedTests.txt"
+constant given = "./A.strict\nopen\n5\nHelloLogger\tStrict/Missing\n"
+Names Texts slow
+	ReachedTests("").Names.Length is 0 and ReachedTests("obj/output/NoReachedTests.txt").Names.Length is 0
+	File(sample).Write(given) is not Error and ReachedTests(sample).Names is ("HelloLogger", "Strict/Missing")
+	File(sample).Write("./A.strict\nopen\n5\n\n") is not Error and ReachedTests(sample).Names.Length is 0
+	if place is "" or File(place).Exists is false
+		return List(Text)
+	lines = File(place).ReadText.Split("\n")
+	(lines.Length > nameLine then lines(nameLine) else "").Split("\t") - ""
+Of(types List(TypeEntry)) List(TypeEntry) slow
+	ReachedTests("").Of(List(TypeEntry) + TypeEntry.HelloLogger).Length is 0
+	File(sample).Write(given) is not Error and ReachedTests(sample).Of((TestReach.SampleA, TestReach.SampleB)).Length is 1
+	ReachedTests(sample).Of((TestReach.SampleA, TestReach.SampleB, TypeEntry.HelloLogger)).Length is 2
+	names = Names
+	for names.Length is 0 then List(TypeEntry) else types
+		if index is 0 or value.Name is in names
+			value

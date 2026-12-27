@@ -22,6 +22,7 @@ has editedFiles = List(Text)
 has isAllowing = false
 has isSavingHomes = true
 has isSeedFailed = false
+has reached = ReachedTests("")
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant allow = "allow"
 constant adderFiles = SourceFiles(".").Of(Adder.source)
@@ -185,7 +186,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	)
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
-	if File(path).Exists is false or Stale(path).Length is 0 and AnswerKey.IsStamped(sourceStamps, sources)
+	if File(path).Exists is false or Stale(path).Length + reached.Names.Length is 0 and AnswerKey.IsStamped(
+		sourceStamps, sources
+	)
 		return Answer(
 			File(path).Exists then Failures(path, List(Text), root, isQuiet).code else 1,
 			known,
@@ -194,12 +197,12 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources)
-	files = Source(path, root, sources)
+	files = Execute(value, sourceStamps = Dictionary(Text, Number)).Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps, false)
 	indexed = checked.Indexed
 	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	seeded = Execute(
-		PendingStore.Empty.ServeHost(value, path, BodyReuse.Select(files, sourceStamps, indexed), isSameSet),
+		PendingStore.Empty.ServeHost(value, path, checked, isSameSet),
 		known = isSameSet and known.Length > 0 then (
 			AnswerCache.IsSameStamps(sourceStamps, indexed) then known else LinkCache(root).Filter(
 				known, files, AnswerKey.Stamps(sourceStamps, files), checked.stamps
@@ -261,13 +264,15 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		clean = broken.Recover(linked is Error then linked.Name else "", files, types, known, isTested and isQuiet is false)
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
-	shouldTest = isTested and (isSeedFailed or TestReach(seedTypes, linked.entries).IsNeeded(selection))
+	shouldTest = isTested and (
+		isSeedFailed or reached.Names.Length > 0 or TestReach(seedTypes, linked.entries).IsNeeded(selection)
+	)
 	deferredTests = shouldTest and isDeferringTests and IsEdited(path) is false and selection is ""
 	tested = shouldTest and deferredTests is false then TestTypes(
-		linked.entries, path, isQuiet
+		linked.entries, path, isQuiet, reached.Of(linked.entries)
 	) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false and (
-		isDeferring and tested.code is 0 and IsEdited(path) is false and selection is ""
+		isDeferring and tested.code is 0 and IsEdited(path) is false and selection is "" or deferredTests
 	) is false
 		Record(path, isTested and deferredTests is false then SlowTests.Unit(path) else "", linked, checkedTimes)
 	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(

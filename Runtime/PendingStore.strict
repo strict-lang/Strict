@@ -105,13 +105,16 @@ SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Exe
 		execute.known.Length * 2 >= sourced.sources.Length or sourced.sources.Length < InferenceDisk.MinimumFiles
 	)
 	Execute(execute, known = cachedKnown, sourceStamps = sourced.Indexed, vault = lazyVault)
-ServeHost(execute Execute, path Text, changed Texts, isSameSet Boolean) Execute
-	PendingStore.Empty.ServeHost(Execute, "Missing.strict", List(Text), true) is Execute
+ServeHost(execute Execute, path Text, sourced BinarySources, isSameSet = false) Execute
+	PendingStore.Empty.ServeHost(Execute, "Missing.strict", noSources, true) is Execute
 	constant seeded = Execute(seedTypes = LinkRound.Greeting.entries, seedSignatures = List(Text) + "Strict/Missing:")
-	PendingStore.Empty.ServeHost(seeded, "Missing.strict", List(Text) + "A.strict", false).seedTypes.Length is 0
-	isValid = isSameSet or BodyReuse.HasConstantChange(changed, execute.constantLines) is false and AnswerKey.IsSeeded(
+	PendingStore.Empty.ServeHost(seeded, "Missing.strict", noSources).seedTypes.Length is 0
+	isKept = isSameSet or AnswerKey.IsKept(execute.sourceStamps, sourced.Indexed) and AnswerKey.IsSeeded(
 		execute.seedTypes, execute.seedSignatures, path, execute.sourceStamps
 	)
+	isValid = isSameSet or isKept and BodyReuse.HasConstantChange(
+		BodyReuse.Select(sourced.sources, execute.sourceStamps, sourced.Indexed), execute.constantLines
+	) is false
 	isValid then execute else Execute(execute, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 FindPrior(path Text, last Answer) Answer slow
 	Empty.FindPrior("Missing.strict", Answer.Edited) is Answer.Edited

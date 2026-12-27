@@ -1,4 +1,6 @@
 constant weight = 900
+constant usageCode = 2
+constant mostStops = 50
 constant baseFile = "Base.strict"
 constant oneFile = "BigOne.strict"
 constant twoFile = "BigTwo.strict"
@@ -25,3 +27,19 @@ Big(name Text, wanted Text) Text
 	checked = "has number\nChecked Number\n\tNAME(1).Checked is " + wanted + "\n\tBase(1).Limit(10)\n"
 	filled = "Fill Number\n\tNAME(1).Fill > 0\n\tmutable total = 0" + step.Repeat(weight) + "\n\ttotal"
 	(checked + filled).Replace("NAME", "Big" + name)
+Judge(tool Text, built ProcessResult) ProcessResult slow
+	constant refused = ProcessResult(1, "", "red")
+	KeptTests.Judge("missingTool", refused) is refused
+	KeptTests.Judge("missingTool", ProcessResult(0, "", "")).exitCode is Process.NotFoundExitCode
+	if built.exitCode is not 0
+		return built
+	tested = Last(tool)
+	tested.exitCode is in (0, usageCode) then built else tested
+Last(tool Text) ProcessResult slow
+	KeptTests.Last("missingTool").exitCode is Process.NotFoundExitCode
+	mutable tested = Process.RunTool(tool, LastTests.Asking)
+	for mostStops
+		if tested.Output.IndexOf(LastTests.Untested) < 0
+			return tested
+		tested = Process.RunTool(tool, LastTests.Asking)
+	tested

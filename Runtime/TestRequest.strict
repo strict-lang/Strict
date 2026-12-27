@@ -5,6 +5,7 @@ constant Flags = ("native", "lines", "values", "trace", "profile", "sampled", "-
 constant native = "native"
 constant candidates = "candidates:"
 constant files = "files:"
+constant Reached = "reached:"
 constant rounds = "rounds:"
 constant unit = "unit"
 constant failFast = "fail-fast"
@@ -61,15 +62,16 @@ Listed Text
 	Shown.Listed is ""
 	Strip(files)
 Strip(prefix Text) Text
-	Shown.Strip(rounds) is ""
+	Shown.Strip(rounds) is "" and TestRequest(("a.strict", ".", unit, "reached:b.txt")).Strip(Reached) is "b.txt"
 	for Options
 		if value.StartsWith(prefix)
 			return value.Substring(prefix.Length)
 	""
 IsFlag(option Text) Boolean
 	Shown.IsFlag("shown") and Shown.IsFlag("rounds:1/4") and Shown.IsFlag("candidates:b.txt")
-	Shown.IsFlag("files:a.txt") and Shown.IsFlag("Area") is false
-	option is in Flags or option.StartsWith(rounds) or option.StartsWith(candidates) or option.StartsWith(files)
+	Shown.IsFlag("files:a.txt") and Shown.IsFlag("reached:a.txt") and Shown.IsFlag("Area") is false
+	isPart = option.StartsWith(rounds) or option.StartsWith(Reached)
+	option is in Flags or isPart or option.StartsWith(candidates) or option.StartsWith(files)
 IsFull Boolean
 	TestRequest(("Math", ".", "full")).IsFull
 	TestRequest(("Math", ".", mutations)).IsFull and TestRequest(("Math", ".", unit, mutations)).IsFull is false
@@ -115,7 +117,7 @@ IsInternal Boolean
 Executing(known Dictionary(Text, TypeEntry), kept InferenceCache, seeds = List(TypeEntry), signs = List(Text)) Execute
 	Shown.Executing(Dictionary(Text, TypeEntry), InferenceCache.None).selection is "*"
 	base = Execute(Selection, IsRecursive, IsMutating, Part, IsFull, known, inferred = kept, listed = Listed)
-	Execute(base, seedTypes = seeds, seedSignatures = signs)
+	Execute(base, seedTypes = seeds, seedSignatures = signs, reached = ReachedTests(Strip(Reached)))
 Resume(last Answer) Execute
 	Shown.Resume(
 		Answer(0, Dictionary(Text, TypeEntry), digests = Dictionary(("const|a.strict", "x")))

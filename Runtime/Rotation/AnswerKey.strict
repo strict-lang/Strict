@@ -64,6 +64,13 @@ ShortCount(stamps Dictionary(Text, Number), shortName Text) Number
 		if ResolveCheck.TypeName(value.Key) is shortName
 			count = count + 1
 	count
+IsKept(stored Dictionary(Text, Number), current Dictionary(Text, Number)) Boolean
+	AnswerKey.IsKept(Dictionary(("./A.strict", 5)), Dictionary(("./A.strict", 6), ("./B.strict", 1)))
+	AnswerKey.IsKept(Dictionary(("./A.strict", 5), ("./B.strict", 1)), Dictionary(("./A.strict", 5))) is false
+	for stored
+		if value.Key is not in current
+			return false
+	true
 IsGone(stored Dictionary(Text, Number), changed Texts) Boolean
 	AnswerKey.IsGone(Dictionary(("./Missing.strict", 5)), List(Text) + "Missing")
 	AnswerKey.IsGone(Dictionary(("./Any.strict", 5)), List(Text) + "Any") is false

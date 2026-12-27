@@ -1,0 +1,149 @@
+has logger
+has root = ""
+has arguments Texts
+has folder = ""
+constant Switch = "STRICT_LATER"
+constant On = "1"
+constant Last = "--last"
+constant Open = "--open"
+constant Told = "--told"
+constant build = "build"
+constant test = "test"
+constant check = "check"
+constant stop = "stop"
+constant Kept = (test, check, "run", stop)
+constant Hosted = ("serve", "coordinator", "linked", "status", "closed", "follow")
+constant Heading = "Tests of the last build failed:"
+constant strictMain = "Compiler/Strict.strict"
+constant windows = "Windows"
+constant quote = " \""
+constant cmd = "cmd"
+constant hello = "Examples/HelloLogger.strict"
+constant probe = LaterTests(Logger, "obj/output/TestLanes", (build, hello))
+constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
+IsLater(rest Texts, setting = LaterTests.Given) Boolean
+	LaterTests.IsLater((hello, "."), On) and LaterTests.IsLater((hello, ".", "fast"), On)
+	LaterTests.IsLater((hello, "."), "") is false and LaterTests.IsLater((hello, ".", windows.Lower), On) is false
+	LaterTests.IsLater((hello, ".", "full"), On) is false and LaterTests.IsLater((strictMain, "."), On) is false
+	LaterTests.IsLater(("Number.strict", "."), On) is false and LaterTests.IsLater(("Examples", "."), On) is false
+	options = rest.Slice(2, (rest.Length - 2).Maximum(0)) - "fast"
+	if setting is not On or options.Length > 0 or BuildOutput.GateSuffix is not ""
+		return false
+	isFile = File(rest(0)).Exists and Directory.Exists(rest(0)) is false
+	isFile and Path(rest(0)).FileName.text is not "Strict.strict" and (
+		"Run" is in TypeShape(File(rest(0)).ReadLines).MethodScope.names
+	)
+Given Text
+	LaterTests.Given is ""
+	Process.IsTesting then "" else Process.Variable(Switch)
+IsWanted(held = Process.Variable("STRICT_HELD"), setting = Process.Variable(Switch)) Boolean
+	LaterTests.IsWanted("", "") and LaterTests.IsWanted("64 GB", "") is false and LaterTests.IsWanted("", "0") is false
+	held is "" and setting is not "0" and Process.Variable("CI") is "" and Process.Variable("STRICT_FULL_GATE") is not On
+Word Text
+	probe.Word is build and LaterTests(Logger, "", List(Text)).Word is ""
+	arguments.Length > 0 then arguments(0) else ""
+IsOwn Boolean
+	LaterTests(Logger, "", (test, Last)).IsOwn and LaterTests(Logger, "", (test, hello)).IsOwn is false
+	Word is test and arguments.Length > 1 and arguments(1) is in (Last, Open, Told)
+Prepared LaterTests slow
+	probe.Prepared.folder is "" or probe.Prepared.folder is Directory.Current
+	isOff = Process.Variable(Switch) is "0"
+	isOuter = Process.Variable("STRICT_HELD") is "" and isOff is false
+	isBuilding = Word is not in Kept
+	if Word is not in Hosted and isOff is false
+		Process.ChangeVariable(Switch, isBuilding is false or IsWanted then On else "0")
+	LaterTests(value, folder = isOuter and IsOwn is false and Word is in (build, test, check) then Project else "")
+Project Text slow
+	probe.Project is Directory.Current
+	home = Directory.Current
+	source = TypeSource.Case(arguments.Length > 1 then arguments(1) else "")
+	named = source.EndsWith(".strict") or Directory.Exists(source) then TypeSource.Project(source) else ""
+	Directory.Change(named is "" then home else named)
+	found = Directory.Current
+	Directory.Change(home)
+	found
+Begin(passed Texts) Texts slow
+	probe.Begin(List(Text) + build) is (build)
+	if Word is stop
+		TestLanes(logger, root).HaltAll
+	if folder is ""
+		return passed
+	home = Directory.Current
+	Directory.Change(folder)
+	if Word is build
+		TestLanes(logger, root).Halt(TestLanes(logger, root).Lock(folder), 0)
+	Tell
+	Directory.Change(home)
+	passed
+Tell slow
+	probe.Tell is not Error
+	told = Failures(OpenTest.Current(OpenTest.Red))
+	if told is not ""
+		logger.Log(told)
+Failures(tests OpenTests) Text
+	LaterTests.Failures(List(OpenTest) + failing) is Heading + "\nTest failed: a at A.strict:line 2"
+	LaterTests.Failures(List(OpenTest)) is ""
+	mutable told = List(Mutable(Text)) + Heading
+	for OpenTest.Select(tests, OpenTest.Red)
+		told.Add(value.output)
+	told.Length is 1 then "" else Text.Combine(told, "\n")
+Finish(code Number) Number slow
+	probe.Finish(0) is 0 and probe.Finish(2) is 2
+	if folder is "" or Word is not build or code is not 0 or Given is not On
+		return code
+	home = Directory.Current
+	Directory.Change(folder)
+	count = OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length
+	if count > 0 and Start is not Error
+		files = count is 1 then "1 file" else count + " files"
+		logger.Log("Tests go on in the background: " + files + ", strict test " + Last + " shows them")
+	Directory.Change(home)
+	code
+Start Number slow
+	probe.Start is not Error
+	if root is probe.root
+		return 0
+	isWindows = Process.OperatingSystem is windows
+	executable = Process.Current.executable
+	quiet = " " + test + " " + Open + " " + Time.Now + (isWindows then " >nul 2>&1" else " >/dev/null 2>&1")
+	command = "/c \"\"" + executable + "\"" + quiet + "\""
+	other = "-c \"nohup '" + executable + "'" + quiet + " &\""
+	isWindows then CommandLimit(arguments).Detach(Process.Find(cmd), command) else Process.RunTool("sh", other).exitCode
+HasAnswered Boolean slow
+	LaterTests(Logger, "obj/output/TestLanes", (test, "Other")).HasAnswered
+	if arguments(1) is Open
+		asked = arguments.Length > 2 then arguments(2) to Number else Time.Now
+		return TestLanes(logger, root, begun = asked).HasRun(Directory.Current)
+	if arguments(1) is Told
+		LastTests(logger, root).Follow(arguments.Length > 2 then arguments(2) else "")
+	arguments(1) is not Last or LastTests(logger, root).IsGreen
+Prebuilt Number slow
+	LaterTests(Logger, "", (build, "Missing.strict")).Prebuilt is not 0
+	ignore(CommandLimit.Lifted)
+	built = Process.RunTool(
+		TestChild.Tool(Process.Current.executable), Word + quote + arguments(1) + "\"", CommandLimit(arguments).Seconds
+	)
+	ignore(CommandLimit.Held)
+	told = built.exitCode is 0 then RepairLine(built.Output) else (built.Output + built.error).Trim
+	if told is not ""
+		logger.Log(told)
+	built.exitCode
+RepairLine(output Text) Text
+	LaterTests.RepairLine("Building A\n" + CachePrune.Outdated + ": x\nTotal") is CachePrune.Outdated + ": x"
+	LaterTests.RepairLine("Building A\nTotal") is ""
+	for output.Split("\n")
+		if value.StartsWith(CachePrune.Outdated)
+			return value.Trim
+	""
+ShowErrors slow
+	probe.ShowErrors is not Error
+	if Given is not On or OpenTest.All.Length is 0
+		return
+	lock = TypeSource.Absolute(OpenTest.Folder + "/shown." + Process.Id)
+	if File(lock).IsLocked is false
+		return
+	isWindows = Process.OperatingSystem is windows
+	told = TestChild.Tool(Process.Current.executable) + "\" " + test + " " + Told + quote + lock + "\" 1>&2"
+	ignore(Process.Find(isWindows then cmd else "sh").Start(
+		isWindows then "/c start \"\" /b \"" + told else "-c \"" + ("\"" + told + " &").Replace("\"", "'") + "\""
+	))
