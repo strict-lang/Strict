@@ -53,6 +53,20 @@ Stay Number slow
 	Socket.Close(first)
 	Socket.Close(other)
 	moved is Error then moved else response.status
+IsLate(limit Number) Boolean slow
+	HttpChecks.IsLate(1)
+	server = Socket.Local(0)
+	request = Http.Start(asking, local + Socket.Port(server) + begin, "", "", limit)
+	ignore(Socket.Waiting(server, 5))
+	client = Socket.Accept(server)
+	Socket.Send(client, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n".Bytes)
+	for 6
+		Process.Wait(limit / 4)
+		ignore(Socket.Send(client, "a".Bytes))
+	response = Await(request)
+	Socket.Close(client)
+	Socket.Close(server)
+	response is Error
 Move(port Number) Text
 	HttpChecks.Move(5) is "302 Found\r\nLocation: http://127.0.0.1:5/next"
 	"302 Found\r\nLocation: " + local + port + "/next"

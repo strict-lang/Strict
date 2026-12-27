@@ -385,7 +385,10 @@ typedef struct
 	HINTERNET connection, request;
 	wchar_t *address, *verb, *lines, *host, *path;
 	INTERNET_PORT port;
-	DWORD secure;
+	DWORD secure, failure, count;
+	HANDLE done, closed;
+	double ending;
+	char chunk[65536];
 } windows_request;
 
 static wchar_t* wide(const char* text)
@@ -422,10 +425,11 @@ static wchar_t* header_lines(const char* lines)
 /* Windows Server 2012 has no automatic proxy access type and its WinHTTP defaults to TLS 1.0, servers need 1.2 */
 static HINTERNET created(void)
 {
-	HINTERNET session = WinHttpOpen(L"Strict", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, NULL, NULL, 0);
+	HINTERNET session = WinHttpOpen(L"Strict", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, NULL, NULL,
+		WINHTTP_FLAG_ASYNC);
 	if (!session)
 		session = WinHttpOpen(L"Strict", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-			WINHTTP_NO_PROXY_BYPASS, 0);
+			WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
 	DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
 	if (session && !WinHttpSetOption(session, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof(protocols)))
 	{
@@ -504,9 +508,76 @@ static char* windows_next(const windows_request* request)
 	return next;
 }
 
+static double now(void)
+{
+	return (double)GetTickCount64() / 1000;
+}
+
+static void CALLBACK windows_told(HINTERNET handle, DWORD_PTR context, DWORD status, LPVOID info, DWORD length)
+{
+	windows_request* request = (windows_request*)context;
+	(void)handle;
+	if (!request)
+		return;
+	if (status == WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING)
+	{
+		SetEvent(request->closed);
+		return;
+	}
+	request->failure = status == WINHTTP_CALLBACK_STATUS_REQUEST_ERROR ? ((WINHTTP_ASYNC_RESULT*)info)->dwError : 0;
+	request->count = length;
+	SetEvent(request->done);
+}
+
+/* waits for the end of a step that was started. WinHTTP counts its own limits anew for each step and each byte that
+   arrives, so a slow server would never be late: here one end counts for all steps, 0 is without a limit */
+static int windows_waited(windows_request* request, BOOL isStarted)
+{
+	if (!isStarted)
+		return 0;
+	double rest = request->ending - now();
+	DWORD milliseconds = request->ending == 0 ? INFINITE : rest <= 0 ? 0 : (DWORD)(rest * 1000) + 1;
+	DWORD error = WaitForSingleObject(request->done, milliseconds) == WAIT_OBJECT_0 ? request->failure
+		: ERROR_WINHTTP_TIMEOUT;
+	SetLastError(error);
+	return error == 0;
+}
+
+/* calls windows_told at the end of each step, a request without closed never told anything */
+static int windows_listening(windows_request* request)
+{
+	DWORD_PTR context = (DWORD_PTR)request;
+	DWORD steps = WINHTTP_CALLBACK_FLAG_ALL_COMPLETIONS | WINHTTP_CALLBACK_FLAG_HANDLES;
+	HANDLE closed = CreateEventW(NULL, TRUE, FALSE, NULL);
+	request->done = CreateEventW(NULL, FALSE, FALSE, NULL);
+	request->closed = closed;
+	if (request->done && closed && WinHttpSetOption(request->request, WINHTTP_OPTION_CONTEXT_VALUE, &context,
+		sizeof(context)) && WinHttpSetStatusCallback(request->request, windows_told, steps, 0) !=
+		WINHTTP_INVALID_STATUS_CALLBACK)
+		return 1;
+	request->closed = NULL;
+	if (closed)
+		CloseHandle(closed);
+	return 0;
+}
+
+/* a step that still runs uses the texts and the chunk of the request, they stay until WinHTTP tells its end */
+static void windows_closed(windows_request* request)
+{
+	if (request->request && WinHttpCloseHandle(request->request) && request->closed)
+		WaitForSingleObject(request->closed, INFINITE);
+	if (request->connection)
+		WinHttpCloseHandle(request->connection);
+	if (request->done)
+		CloseHandle(request->done);
+	if (request->closed)
+		CloseHandle(request->closed);
+}
+
 static double windows_sent(windows_request* request, const char* body, size_t bodySize, DWORD milliseconds,
 	DWORD* status, collected* headers, collected* content)
 {
+	request->ending = milliseconds ? now() + milliseconds / 1000.0 : 0;
 	HINTERNET session = opened();
 	if (!session)
 		return windows_failure("WinHttpOpen");
@@ -517,6 +588,8 @@ static double windows_sent(windows_request* request, const char* body, size_t bo
 		WINHTTP_DEFAULT_ACCEPT_TYPES, request->secure);
 	if (!request->request)
 		return windows_failure("WinHttpOpenRequest");
+	if (!windows_listening(request))
+		return windows_failure("WinHttpSetStatusCallback");
 	DWORD cookies = WINHTTP_DISABLE_COOKIES;
 	if (!WinHttpSetTimeouts(request->request, milliseconds, milliseconds, milliseconds, milliseconds) ||
 		!WinHttpSetOption(request->request, WINHTTP_OPTION_DISABLE_FEATURE, &cookies, sizeof(cookies)))
@@ -525,24 +598,25 @@ static double windows_sent(windows_request* request, const char* body, size_t bo
 	if (!WinHttpSetOption(request->request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)))
 		return windows_failure("WinHttpSetOption");
 	DWORD size = (DWORD)bodySize;
-	if (!WinHttpSendRequest(request->request, request->lines[0] ? request->lines : WINHTTP_NO_ADDITIONAL_HEADERS,
-		(DWORD)-1L, size ? (void*)body : WINHTTP_NO_REQUEST_DATA, size, size, 0))
+	if (!windows_waited(request, WinHttpSendRequest(request->request, request->lines[0] ? request->lines
+		: WINHTTP_NO_ADDITIONAL_HEADERS, (DWORD)-1L, size ? (void*)body : WINHTTP_NO_REQUEST_DATA, size, size,
+		(DWORD_PTR)request)))
 		return windows_failure("WinHttpSendRequest");
 	DWORD statusSize = sizeof(*status);
-	if (!WinHttpReceiveResponse(request->request, NULL) || !WinHttpQueryHeaders(request->request,
-		WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, status, &statusSize, NULL))
+	if (!windows_waited(request, WinHttpReceiveResponse(request->request, NULL)) ||
+		!WinHttpQueryHeaders(request->request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, status,
+		&statusSize, NULL))
 		return windows_failure("WinHttpReceiveResponse");
 	if (!windows_headers(request->request, headers))
 		return headers->exceeded ? strict_fail("HttpResponseTooLarge") : windows_failure("WinHttpQueryHeaders");
-	char chunk[65536];
 	for (;;)
 	{
-		DWORD received = 0;
-		if (!WinHttpReadData(request->request, chunk, sizeof(chunk), &received))
+		if (!windows_waited(request, WinHttpReadData(request->request, request->chunk, sizeof(request->chunk),
+			NULL)))
 			return windows_failure("WinHttpReadData");
-		if (received == 0)
+		if (request->count == 0)
 			return 0;
-		if (!appended(content, chunk, received))
+		if (!appended(content, request->chunk, request->count))
 			return content->exceeded ? strict_fail("HttpResponseTooLarge") : strict_fail("NotEnoughMemory");
 	}
 }
@@ -585,21 +659,13 @@ static double exchanged(const char* method, const char* address, const char* bod
 	*status = (long)code;
 	if (strict_bits(result) == 0)
 		*next = windows_next(&request);
-	if (request.request)
-		WinHttpCloseHandle(request.request);
-	if (request.connection)
-		WinHttpCloseHandle(request.connection);
+	windows_closed(&request);
 	free(request.address);
 	free(request.verb);
 	free(request.lines);
 	free(request.host);
 	free(request.path);
 	return result;
-}
-
-static double now(void)
-{
-	return (double)GetTickCount64() / 1000;
 }
 
 static double late(void)
