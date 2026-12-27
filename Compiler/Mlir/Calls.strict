@@ -15,6 +15,21 @@ constant Counters = Calls(CallLoads.Counting, 2)
 constant Unvalidated = Validated.Changed.function
 constant Validating = Unvalidated.method.instructions(2)
 constant shapesLoads = CallLoads(Shapes, 2)
+constant Spelling = Calls(
+	EmitFunction(
+		KindFacts.Lettered.function,
+		method = MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.LoadNumber(0, 5),
+				InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character", "number"), 0, -1)
+			)
+		)
+	),
+	1
+)
 constant indent = IrText.Indent
 Emitted Texts
 	Calls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
@@ -42,8 +57,23 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 	target = "%r" + entry.payload(0)
 	isForeign = EmitFunction(function.types, type, custom, typeIndex = function.typeIndex).IsForeign
 	if custom.instructions.Length is 0 and isForeign is false or IsMemberValue(entry, type, custom)
-		return Share(PairSlots(function, position).Construct(entry, decoder.Text(1), instances), target)
+		made = PairSlots(function, position).Construct(entry, decoder.Text(1), instances)
+		return Share(made + Spell(entry, target), target)
 	instances.Fresh(type, target, "f") + Compile(entry, decoder, type, count)
+Spell(entry InstructionEntry, target Text) Texts
+	Text.Combine(Spelling.Emitted).IndexOf("@strict_character_code(%t1sn)") > 0
+	Calls(Shapes, 1).Spell(NewShape, "%r1").Length is 0
+	if TypeEntry.ShortName(entry.texts(0)) is not TypeName.Character or function.Float is not "f64"
+		return List(Text)
+	if KindFacts(function).KindOf(position, PayloadDecoder(entry).Arguments.First) is not TypeName.Number
+		return List(Text)
+	temps = Temps(position)
+	number = temps.Temp("sn")
+	code = temps.Temp("sc")
+	known = temps.Temp("sk")
+	called = indent + code + " = func.call @strict_character_code(" + number + ") : (f64) -> i64"
+	turned = indent + known + " = arith.uitofp " + code + " : i64 to f64"
+	(function.Load(number, target), called, turned, function.Store(known, target))
 Share(constructed Texts, target Text) Texts
 	CallLoads(Shapes, 1).Loads(NewShape, AreaShape)(0) is "    %t1m = llvm.load %r1 : !llvm.ptr -> f64"
 	Calls(Shapes, 1).Share(List(Text), "%r1").Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"

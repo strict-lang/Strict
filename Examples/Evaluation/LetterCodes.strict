@@ -1,0 +1,16 @@
+has number
+constant unknown = 65533
+constant tooLarge = 2000000
+constant euro = 8364
+Spell Character
+	LetterCodes(65).Spell is "A"
+	LetterCodes(euro).Spell.number is euro
+	LetterCodes(-1).Spell.number is unknown
+	LetterCodes(65.5).Spell.number is 65
+	LetterCodes(tooLarge).Spell.number is unknown
+	Character(number)
+IsBefore(letter Character) Boolean
+	LetterCodes(65).IsBefore("B")
+	LetterCodes(-1).IsBefore("B") is false
+	LetterCodes(65.5).IsBefore("A") is false
+	Spell < letter
