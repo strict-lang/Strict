@@ -1486,7 +1486,7 @@
     %answer = arith.uitofp %testing : i1 to f64
     return %answer : f64
   }
-  // Process.IsInterpreted: the VM answers true (Runtime/Hosted.strict), a compiled program is never interpreted
+  // Process.IsInterpreted: strict run answers true (Runtime/Hosted.strict, StepCode.c), a compiled program is never interpreted
   func.func private @strict_process_isinterpreted(%self: f64) -> f64 {
     %no = arith.constant 0.0 : f64
     return %no : f64

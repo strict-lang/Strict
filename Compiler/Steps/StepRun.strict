@@ -7,6 +7,12 @@ constant loop = ("  ^loop(%i: i64):", "    %f = arith.sitofp %i : i64 to f64", "
 constant last = ("    %j = arith.addi %i, %one : i64", "    %more = arith.cmpi slt, %j, %e : i64", "    cf.cond_br %more, ^loop(%j : i64), ^end", "  ^end:", "    %w = llvm.getelementptr %a[6] : (!llvm.ptr) -> !llvm.ptr, f64", "    %r = llvm.load %w : !llvm.ptr -> f64", "    return %r : f64", "  }")
 constant whole = ("  func.func @Calculate(%p: f64) -> f64 {", "    %most = arith.constant 2147483647 : i32", "    %three = arith.constant 3 : i32", "    %n = arith.fptosi %p : f64 to i32")
 constant ended = ("    %r = arith.sitofp %t : i32 to f64", "    return %r : f64", "  }")
+constant interpreted = (
+	"  func.func @Interpreted(%n: f64) -> f64 {",
+	"    %r = func.call @strict_process_isinterpreted(%n) : (f64) -> f64",
+	"    return %r : f64",
+	"  }"
+)
 constant digits = ("  func.func @Digits(%n: f64) -> f64 {", "    %t = func.call @strict_number_text(%n) : (f64) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
 Enter(inputs Numbers) Number
 	StepRun("Power", power + again).Enter(5) is 120
@@ -15,6 +21,7 @@ Enter(inputs Numbers) Number
 	problem = StepCode.Store(name, StepMethod(lines).Written)
 	problem is "" then StepCode.Enter(name, inputs) else Error(problem)
 Connect(inputs Numbers) Number native
+	StepRun("Interpreted", interpreted).Connect(0) is 1
 	StepRun("Digits", digits).Connect(12345) is 5
 	StepCode.Connect > 0 then Enter(inputs) else Error("NoRuntime")
 Calculate(text Text, input Number) Number
