@@ -35,6 +35,7 @@ constant elementNext = Parser(Tokenizer("tickers(0).Next").Tokens).Parse
 constant newNext = Parser(Tokenizer("Ticker(0).Next").Tokens).Parse
 constant elementIncrement = ScopedStatement(Parser(Tokenizer("counts(0).Increment").Tokens).Parse, Counts, 0)
 constant ignoredIncrement = ScopedStatement(Node(NodeKind.Ignore, "ignore", elementIncrement.statement), Counts, 0)
+constant changeable = "AssignmentNeedsMutableVariable: "
 constant declareMutable = ", declare it mutable"
 constant noEffect = " has no effect, use a mutable variable or assign the result"
 Issue(scoped ScopedStatement, current Scope) Text
@@ -93,7 +94,10 @@ Assign(scoped ScopedStatement, current Scope) Text
 	scope = scoped.scope
 	isMutable = scope.TypeOf(name) is "" or scope.TypeOf(name + ScopeMarker.Mutable) is not ""
 	isLoopValue = name is in (Implicit.Value, Implicit.Index, Implicit.Outer)
-	isMutable or isLoopValue then "" else "AssignmentNeedsMutableVariable: " + Declare(name, scope)
+	if target.Kind is NodeKind.Member and target.children.Length > 0 and isLoopValue is false
+		owner = inference.TypeOf(target.children(0), scope, current)
+		return changeable + target + " is a member of " + name + Lost + "assign it in a method of " + owner
+	isMutable or isLoopValue then "" else changeable + Declare(name, scope)
 Declare(name Text, scope Scope) Text
 	Counting.Declare("a", Counted) is "parameter a can not be assigned, copy it into a mutable variable"
 	Counting.Declare("a", Lets) is "let a can not be assigned, declare it mutable"
@@ -107,6 +111,9 @@ Root(target Node) Text
 	Counting.Root(Node(NodeKind.Member, "number", Stored.children(0))) is "a"
 	Counting.Root(Node(NodeKind.Member, "number")) is "number"
 	Counting.Assign(ScopedStatement(Reassigned, Owned, 0), Owned) is ""
+	constant numbered = Node(NodeKind.Member, "number", Node(NodeKind.Identifier, "a"))
+	constant memberAssigned = Node(NodeKind.Reassignment, "", (numbered, Node.One))
+	Counting.Assign(ScopedStatement(memberAssigned, Counted, 0), Counted).EndsWith("assign it in a method of Count")
 	isNested = target.Kind is in (NodeKind.Member, NodeKind.Index) and target.children.Length > 0
 	isNested then Root(target.children(0)) else target.text
 Mutate(scoped ScopedStatement, current Scope) Text
