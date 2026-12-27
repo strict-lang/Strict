@@ -235,7 +235,7 @@ Carried(last Answer) Answer
 	Answer(0, Known, script = ScriptCache.Sample).Carried(Character).script.IsFresh(".", ".")
 	Warm.Carried(Character).emission.files.Table("k") is "v"
 	Answer(0, Known).Carried(Warm).emission.files.Table("k") is "v"
-	kept = script.files.Length > 0 then script else last.script
+	kept = script.kept.files.Length > 0 then script else last.script
 	inference = inferred.Result.folder is "" and inferred.decoded.Length is 0 then last.inferred else inferred
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
 	isSame = folder is last.folder or last.folder.StartsWith(folder + "|")

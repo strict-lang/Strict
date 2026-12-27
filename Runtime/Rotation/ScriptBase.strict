@@ -1,0 +1,45 @@
+has files Texts
+has stamps Numbers
+has signs Numbers
+constant Empty = ScriptBase(List(Text), List(Number), List(Number))
+constant used = ("./Any.strict", "./Examples/HelloLogger.strict")
+constant Before = ScriptBase(used, (5, 6), (1, 2))
+constant greeting = LinkRound(Linker.Hello, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger:")
+constant asked = Dictionary(("a", TypeEntry.HelloLogger))
+Of(sources Texts) ScriptBase slow
+	ScriptBase.Of(used).files is used and ScriptBase.Of(used).stamps is KeptInference.Empty.Stamps(used)
+	ScriptBase.Of(used).signs.First is LinkSignature.SigHash(used.First)
+	current = KeptInference.Empty.Stamps(sources)
+	ScriptBase(sources, current, LinkSignature(sources).Sigs(current))
+IsCurrent Boolean slow
+	Empty.IsCurrent is false and Before.IsCurrent is false and ScriptBase.Of(used).IsCurrent
+	files.Length > 0 and KeptInference.Empty.Stamps(files) is stamps
+Align(values Numbers, sources Texts) Numbers
+	Before.Align((5, 6), ("./Number.strict", "./Any.strict")) is (0, 5)
+	AnswerKey.Stamps(BinarySources(files, values).Indexed, sources)
+Carry(last LinkRound, next ScriptBase) LinkRound slow
+	Before.Carry(greeting, Before) is greeting and Before.Carry(greeting, Empty) is greeting
+	Before.Carry(greeting, ScriptBase(used, (5, 7), (1, 2))).entries.Length is 0
+	Before.Carry(LinkRound(greeting, signatures = List(Text)), Before).entries.Length is 0
+	if last.signatures.Length is 0 or last.signatures.Length is not last.entries.Length
+		return LinkRound(last.linker, List(TypeEntry), List(Text))
+	known = LinkCache(".").Filter(
+		Index(last), next.files, Align(stamps, next.files), next.stamps, Align(signs, next.files)
+	)
+	left = SelectKnown(last.signatures, known)
+	LinkRound(last.linker, CollectEntries(left, known), left)
+Index(round LinkRound) Dictionary(Text, TypeEntry)
+	ScriptBase.Index(LinkRound(greeting, signatures = List(Text) + "a")) is asked
+	mutable known = Dictionary(Text, TypeEntry)
+	for round.signatures
+		known(value) = round.entries(index)
+	known
+SelectKnown(signatures Texts, known Dictionary(Text, TypeEntry)) Texts
+	ScriptBase.SelectKnown(("b", "a"), asked) is ("a")
+	for signatures
+		if value is in known
+			value
+CollectEntries(signatures Texts, known Dictionary(Text, TypeEntry)) List(TypeEntry)
+	ScriptBase.CollectEntries(List(Text) + "a", asked).First is TypeEntry.HelloLogger
+	for signatures
+		known(value)

@@ -1,6 +1,6 @@
 has root = ""
 has folder = ""
-has files Texts
+has kept = ScriptBase.Empty
 has inference TypeInference = ResolveCheck.Counting
 has known = Dictionary(Text, TypeEntry)
 has rawTypes List(TypeEntry)
@@ -10,7 +10,6 @@ has targets Texts
 has typeNames Texts
 has machine = unmade
 has code = 0
-has stamps Numbers
 has scope = ""
 has home = ""
 constant Empty = ScriptCache
@@ -23,6 +22,7 @@ constant twoBodies = ("Run", "\tif Arena/Body.Start.Scaled + Starfall/Body.Idle.
 constant ownParts = ("Run", "\tparts = (\"a\", \"b\")", "\tif parts(1) is not \"b\"", "\t\treturn Fail(parts(1))", "Fail(part Text) Error", "\tError(part)")
 constant valued = ("has number", "Best Number", "\tnumber + 1", "Run Number", "\tAsking.Asked")
 constant asking = ("has number", "Asked Number", "\tValued(7).Best")
+constant askingMore = ("has number", "Asked Number", "\tValued(17).Best")
 constant valuedFile = "./obj/ScriptTypes/Valued.strict"
 constant askingFile = "./obj/ScriptTypes/Asking.strict"
 constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Error(\"Matched\")")
@@ -38,7 +38,7 @@ constant Copying = TypeEntry("Own", List(MemberEntry), List(MethodEntry) + Metho
 constant Numbers = List(Text) + "./Number.strict"
 constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(
-	ScriptCache(".", ".", Numbers, ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers)),
+	ScriptCache(".", ".", ScriptBase.Of(Numbers), ResolveCheck.Counting),
 	rawTypes = List(TypeEntry) + TypeEntry.HelloLogger,
 	machine = Machine(scratchRun),
 	targets = List(Text) + "Strict/B.Go",
@@ -49,9 +49,9 @@ constant strict = "Strict/"
 IsFresh(currentRoot Text, currentFolder Text) Boolean
 	Empty.IsFresh(".", ".") is false
 	Sample.IsFresh(".", ".")
-	ScriptCache(Sample, stamps = List(Number) + 1).IsFresh(".", ".") is false
-	isSame = files.Length > 0 and root is currentRoot and folder is currentFolder
-	isSame and InferenceOrder.AreUnique(files, inference) and KeptInference.Empty.Stamps(files) is stamps
+	ScriptCache(Sample, kept = ScriptBase(Sample.kept, stamps = List(Number) + 1)).IsFresh(".", ".") is false
+	isSame = root is currentRoot and folder is currentFolder
+	isSame and InferenceOrder.AreUnique(kept.files, inference) and kept.IsCurrent
 IsBuiltIn(target Text) Boolean
 	Sample.IsBuiltIn("Strict/Scratch.Helper")
 	Sample.IsBuiltIn("Strict/Number.to")
@@ -94,15 +94,15 @@ GenericsOf(knownTypes KnownTypes) Texts
 		if TypeName.Generic is in knownTypes.members(index).types or TypeName.Generic is in knownTypes.methods(index).types
 			value
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
-	stamped = KeptInference.Empty.Stamps(baseFiles)
-	nextInference = InferenceDisk(currentRoot).Load(baseFiles, BinarySources(baseFiles, stamped).Indexed)
-	loaded = ScriptDisk(currentRoot).Read(baseFiles, stamped)
+	next = ScriptBase.Of(baseFiles)
+	nextInference = InferenceDisk(currentRoot).Load(baseFiles, BinarySources(baseFiles, next.stamps).Indexed)
+	read = ScriptDisk(currentRoot).Read(baseFiles, next.stamps)
+	loaded = read.entries.Length > 0 then read else kept.Carry(LinkRound(read.linker, BaseRaw, signatures), next)
 	mutable nextKnown = Dictionary(Text, TypeEntry)
 	for loaded.signatures
 		nextKnown(value) = loaded.entries(index)
 	raw = loaded.entries.Length > 0 then List(TypeEntry) + TypeEntry.HelloLogger + loaded.entries else List(TypeEntry)
-	next = ScriptCache(currentRoot, currentFolder, baseFiles, nextInference, nextKnown)
-	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, stamps = stamped)
+	ScriptCache(currentRoot, currentFolder, next, nextInference, nextKnown, raw, signatures = loaded.signatures)
 BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
@@ -126,7 +126,8 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	Empty.RanLines(owning, List(VmValue), ".", Logger, "./obj/ScriptTypes/Owners.strict").code is 7
 	currentFolder = Directory.Current
 	place = ScriptPlace.Of(skip, lines)
-	if IsFresh(currentRoot, currentFolder) and place.IsFit(scope, files) and Mentions(lines).Missing(files).Length is 0
+	isFit = place.IsFit(scope, kept.files) and Mentions(lines).Missing(kept.files).Length is 0
+	if isFit and IsFresh(currentRoot, currentFolder)
 		return code is 0 then value else ScriptCache(value, code = 0)
 	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
 	File(scratch).InMemory(Text.Combine(lines, "\n"))
@@ -171,11 +172,11 @@ MethodTargets(entries List(TypeEntry)) Texts
 			result.Add(entryName + "." + value.Name)
 	result
 Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache
-	fast = Linker(root, main, known, BinarySources(files), isFast = true)
+	fast = Linker(root, main, known, BinarySources(kept.files), isFast = true)
 	round = fast.Link((List(TypeEntry) + entry) + BaseRaw, signatures)
 	if round is Error
-		told = PluralName(source).Issue(files)
-		logger.Log(told is "" then ProblemPlace(round.Name, source, files).Issue(List(Text)) else told)
+		told = PluralName(source).Issue(kept.files)
+		logger.Log(told is "" then ProblemPlace(round.Name, source, kept.files).Issue(List(Text)) else told)
 		return ScriptCache(value, code = 1)
 	if FileCompiler.Check(round.linker, round.entries, source, inference).Length is 0
 		return ScriptCache(value, code = 1)
@@ -189,9 +190,9 @@ Cached(round LinkRound, entry TypeEntry, nextMachine Machine, nextKnown Dictiona
 	nextTargets = (MethodTargets(round.entries) + invoked + round.Targets).Unique
 	nextNames = (typeNames + EntryNames(round.entries) + entry.UsedTypes).Unique
 	entries = round.entries
-	if entries.Length > 1 and entries.Length > rawTypes.Length and files.Length > 0
+	if entries.Length > 1 and entries.Length > rawTypes.Length and kept.files.Length > 0
 		base = entries.Slice(1, entries.Length - 1)
-		ScriptDisk(root).Write(files, KeptInference.Empty.Stamps(files), base, round.signatures)
+		ScriptDisk(root).Write(kept.files, KeptInference.Empty.Stamps(kept.files), base, round.signatures)
 	updated = ScriptCache(value, known = nextKnown, rawTypes = round.entries, code = 0)
 	ScriptCache(
 		ScriptCache(updated, signatures = round.signatures),
@@ -236,7 +237,7 @@ IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripte
 		return false
 	typed = location.Replace(Path(location).FileName.text, merged.types.names.Last + ".strict")
 	issues = ResolveCheck.Issues(typed, lines, merged)
-	told = issues.Length > 0 then PluralName(location).Issue(files) else ""
+	told = issues.Length > 0 then PluralName(location).Issue(kept.files) else ""
 	if told is not ""
 		logger.Log(told)
 	for issues
@@ -250,7 +251,9 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	Empty.RanLines(twoBodies, List(VmValue), ".", Logger).code is 0
 	Empty.RanLines(ownParts, List(VmValue), ".", Logger, "./obj/ScriptTypes/parts.strict").code is 0
 	File(valuedFile).Write(valued) is not Error and File(askingFile).Write(asking) is not Error
-	Empty.RanLines(valued, List(VmValue), ".", Logger, valuedFile).code is 8
+	constant asked = Empty.RanLines(valued, List(VmValue), ".", Logger, valuedFile)
+	asked.code is 8 and File(askingFile).Write(askingMore) is not Error and (
+		asked.RanLines(valued, List(VmValue), ".", Logger, valuedFile).code is 18)
 	File("obj/ScriptTypes/Own/Regex.strict").Write(ownRegex) is not Error
 	constant based = Empty.RanLines(askingBase, List(VmValue), ".", Logger)
 	based.RanLines(askingOwn, List(VmValue), ".", Logger, "./obj/ScriptTypes/Own/Asking.strict").code is 0
@@ -263,7 +266,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	merged = base.MergedInference(lines, name)
 	if base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	names = FileCompiler.FullNames(base.files, currentRoot) + (strict + name)
+	names = FileCompiler.FullNames(base.kept.files, currentRoot) + (strict + name)
 	picked = MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
 	main = TypeCodegen(strict + name, lines, merged, names, isLinking, picked)
 	base.Ran(main.Entry, main, texts, source)
