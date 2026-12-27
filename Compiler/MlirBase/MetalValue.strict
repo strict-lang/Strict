@@ -1,19 +1,15 @@
 has text Text
-constant Names = ("i1", "i8", "i16", "i32", "i64", "half", "float", "double", "ptr", "void")
-constant Types = ("bool", "char", "short", "int", "long", "half", "float", "ulong", "ulong", "void")
-constant Unsigned = ("bool", "uchar", "ushort", "uint", "ulong", "half", "float", "ulong", "ulong", "void")
-constant Sizes = (1, 1, 2, 4, 8, 2, 4, 8, 8, 0)
-constant highMantissaRange = 1048576
-constant droppedLowBits = 536870912
-constant SignBit = 2147483648
-constant doubleExponents = 2048
-constant singleMantissaRange = 8388608
-constant doubleInfinity = 2047
-constant singleInfinity = 255
-constant biasDifference = 896
+constant Names = ("i1", "i8", "i16", "i32", "i64", "half", float, double, "ptr", "void", "bfloat")
+constant Types = ("bool", "char", "short", "int", "long", "half", float, "ulong", "ulong", "void", "ushort")
+constant Unsigned = ("bool", "uchar", "ushort", "uint", "ulong", "half", float, "ulong", "ulong", "void", "ushort")
+constant Sizes = (1, 1, 2, 4, 8, 2, 4, 8, 8, 0, 2)
+constant Specials = ("+inf", "-inf", "+qnan", "-qnan")
+constant singleSpecials = ("0x7F800000", "0xFF800000", "0x7FC00000", "0xFFC00000")
+constant doubleSpecials = ("0x7FF0000000000000", "0xFFF0000000000000", "0x7FF8000000000000", "0xFFF8000000000000")
 constant falseText = "false"
 constant trueText = "true"
 constant float = "float"
+constant double = "double"
 Type Text
 	MetalValue("i32").Type is "int"
 	MetalValue("double").Type is "ulong"
@@ -25,7 +21,9 @@ UnsignedType Text
 	text is in Names then Unsigned(Names.Index(text)) else ""
 Bytes Number
 	MetalValue("half").Bytes is 2
-	MetalValue("[4 x i8]").Bytes is 0
+	MetalValue("[4]").Bytes is 4 and MetalValue("[2 x [2]]").Bytes is 0
+	if text.StartsWith("[") and text.IndexOf(" ") < 0
+		return text.Substring(1, text.Length - 2) to Number
 	text is in Names then Sizes(Names.Index(text)) else 0
 Operand(type Text) Text
 	MetalValue("%13").Operand("i64") is "v13"
@@ -36,38 +34,30 @@ Operand(type Text) Text
 		return "v" + text.Substring(1).Replace(".", "_").Replace("-", "_")
 	if text is in (trueText, falseText, "poison", "undef", "null", "zeroinitializer")
 		return text is in (trueText, falseText) then text else "0"
-	text.StartsWith("0x") then FormatHex(type) else Literal(type)
+	text is in Specials then FormatSpecial(type) else text.StartsWith("f0x") then FormatBits(type) else Literal(type)
 Literal(type Text) Text
 	MetalValue("-3").Literal("i64") is "((long)-3)"
 	MetalValue("2.500000e-01").Literal(float) is "2.500000e-01f"
-	MetalValue("1.500000e+00").Literal("double") is "@1.500000e+00"
-	if text is "" or "0123456789-".IndexOf(text(0)) < 0 or type is "double" or MetalValue(type).Type is ""
+	MetalValue("-1.500000e+00").Literal(double) is "0xBFF8000000000000ul"
+	MetalValue("1.500000e+00").Literal("bfloat") is "@1.500000e+00"
+	if text is "" or "0123456789-".IndexOf(text(0)) < 0 or type is "bfloat" or MetalValue(type).Type is ""
 		return "@" + text
+	if type is double
+		return NumberFormats.Hex(text to Number) + "ul"
 	type is float then text + "f" else "((" + MetalValue(type).Type + ")" + text + ")"
-FormatHex(type Text) Text
-	MetalValue("0xH3C00").FormatHex("half") is "as_type<half>((ushort)0x3C00)"
-	MetalValue("0x3FF0000000000000").FormatHex("double") is "0x3FF0000000000000ul"
-	if text.StartsWith("0xH")
-		return "as_type<half>((ushort)0x" + text.Substring(3) + ")"
-	type is float then "as_type<float>(" + FloatBits + "u)" else text + "ul"
-FloatBits Text
-	MetalValue("0x3FF0000000000000").FloatBits is "0x3F800000"
-	MetalValue("0xC160000000000000").FloatBits is "0xCB000000"
-	MetalValue("0x37A16C2000000000").FloatBits is "0x000116C2"
-	high = Hexadecimal(text.Substring(2, 8))
-	low = Hexadecimal(text.Substring(10, 8))
-	mantissa = (high % highMantissaRange) * 8 + (low / droppedLowBits).Floor
-	sign = high >= SignBit then SignBit else 0
-	double = (high / highMantissaRange).Floor % doubleExponents
-	if double > 0 and double <= biasDifference
-		scaled = (singleMantissaRange + mantissa) / 2 ^ (biasDifference + 1 - double)
-		return "0x" + NumberFormats.HexDigits(sign + scaled, 8)
-	"0x" + NumberFormats.HexDigits(sign + Exponent(double) * singleMantissaRange + mantissa, 8)
-Exponent(double Number) Number
-	MetalValue("").Exponent(1023) is 127
-	MetalValue("").Exponent(2047) is 255
-	double is 0 then 0 else double is doubleInfinity then singleInfinity else double - biasDifference
-Hexadecimal(digits Text) Number
-	MetalValue("").Hexadecimal("3FF00000") is 1072693248
-	for digits
-		NumberFormats.Digits.IndexOf(value to Text) * NumberFormats.HexBase ^ (digits.Length - 1 - index)
+FormatBits(type Text) Text
+	MetalValue("f0x3C01").FormatBits("half") is "as_type<half>((ushort)0x3C01)"
+	MetalValue("f0x3FF0000000000000").FormatBits(double) is "0x3FF0000000000000ul"
+	MetalValue("f0x402DF854").FormatBits(float) is "as_type<float>(0x402DF854u)"
+	bits = text.Substring(1)
+	if type is double
+		return bits + "ul"
+	type is float then "as_type<float>(" + bits + "u)" else "as_type<" + MetalValue(type).Type + ">((ushort)" + bits + ")"
+FormatSpecial(type Text) Text
+	MetalValue("-inf").FormatSpecial(float) is "as_type<float>(0xFF800000u)"
+	MetalValue("+qnan").FormatSpecial(double) is "0x7FF8000000000000ul"
+	MetalValue("+inf").FormatSpecial("half") is "@+inf"
+	if type is not in (float, double)
+		return "@" + text
+	bits = (type is float then singleSpecials else doubleSpecials)(Specials.Index(text))
+	MetalValue("f0" + bits.Substring(1)).FormatBits(type)

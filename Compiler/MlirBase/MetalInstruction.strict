@@ -1,7 +1,7 @@
 has line Text
 has isKernel Boolean
 constant instructionFlags = ("nuw", "nsw", "exact", "disjoint", "samesign", "nneg", "inbounds", "tail", "musttail", "notail", "fast", "reassoc", "nnan", "ninf", "nsz", "arcp", "contract", "afn")
-constant attributeFlags = ("noundef", "readonly", "readnone", "writeonly", "nonnull", "zeroext", "signext", "volatile", "noalias")
+constant attributeFlags = ("noundef", "readonly", "readnone", "writeonly", "nonnull", "zeroext", "signext", "volatile", "noalias", "nofree")
 constant Flags = instructionFlags + attributeFlags
 constant Wrapped = ("range(", "captures(", "dereferenceable(", "nofpclass(", "align(")
 constant Symbols = ("add", "sub", "mul", Keyword.And, Keyword.Or, Keyword.Xor, "shl", "sdiv", "srem", "ashr", "fadd", "fsub", "fmul", "fdiv", "udiv", "urem", "lshr")
@@ -18,8 +18,12 @@ constant float = "float"
 constant getelementptr = "getelementptr"
 constant double = "double"
 constant ord = "ord"
+constant one = "one"
+constant andText = " && "
+constant bfloat = "bfloat"
 constant uno = "uno"
 constant ptr = "ptr"
+constant WideAbove = "!(!strict_ordered(v5, v6)) && strict_rank(v5) > strict_rank(v6)"
 constant load = "load"
 constant starGreaterOpen = "*>("
 constant reinterpretCastDevice = "*reinterpret_cast<device "
@@ -28,12 +32,13 @@ constant fcmp = "fcmp"
 constant icmp = "icmp"
 Cleaned Text
 	Loading.Cleaned is "%22 = load float, ptr %21"
+	MetalInstruction("%5 = getelementptr [4 x i8], ptr %1, i64 %3", true).Cleaned.IndexOf("getelementptr [4], ptr %1") > 0
 	MetalInstruction("%8 = call noundef range(i32 0, 1024) i32 @f()", true).Cleaned is "%8 = call noundef  i32 @f()"
 	MetalInstruction("%5 = fadd float %3, %4, !fpmath !0", true).Cleaned is "%5 = fadd float %3, %4"
 	aligned = line.IndexOf(", align ")
 	marked = line.IndexOf(", !")
 	cut = aligned >= 0 then aligned else marked
-	mutable kept = cut >= 0 then line.Substring(0, cut) else line
+	mutable kept = (cut >= 0 then line.Substring(0, cut) else line).Replace(" x i8], ", "], ")
 	for Wrapped
 		kept = Unwrap(kept, value)
 	kept
@@ -112,9 +117,14 @@ Expression Text
 		return operation is icmp then Compared else Ordering
 	if operation is select
 		return Operand(1, "i1") + " ? " + Operand(3, Arguments.Slice(2, 1).First) + " : " + Operand(5, Arguments(4))
-	if operation is "fneg"
-		return Arguments.First is float then "-" + Operand(1, float) else ""
-	operation is in (getelementptr, load) then Memory else ""
+	operation is in (getelementptr, load) then Memory else Single(operation)
+Single(operation Text) Text
+	Adding.Single("fneg") is "" and Adding.Single("add") is ""
+	if Arguments.First is not float
+		return ""
+	if operation is "frem"
+		return "strict_remainder(" + Operand(1, float) + ", " + Operand(2, float) + ")"
+	operation is "fneg" then "-" + Operand(1, float) else ""
 Operand(at Number, type Text) Text
 	Adding.Operand(1, "i32") is "v11"
 	MetalInstruction("%8 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()", true).Statement is "v8 = (int)strict_lane.x;"
@@ -130,11 +140,13 @@ Binary(symbol Number) Text
 	Adding.Binary(0) is "(int)(v11 + v8)"
 	MetalInstruction("%5 = udiv i32 %3, %4", true).Binary(14) is "(int)((uint)v3 / (uint)v4)"
 	MetalInstruction("%5 = fadd double %3, %4", true).Binary(10) is ""
+	MetalInstruction("%5 = fadd bfloat %3, %4", true).Binary(10) is ""
+	MetalInstruction("%5 = frem float %3, 2.000000e+00", true).Expression is "strict_remainder(v3, 2.000000e+00f)"
 	MetalInstruction("%5 = add i128 %3, %4", true).Binary(0) is ""
 	constant firstUnsigned = 14
 	llvm = Arguments.First
 	type = MetalValue(llvm)
-	if llvm is double or type.Type is ""
+	if llvm is in (double, bfloat) or type.Type is ""
 		return ""
 	prefix = symbol >= firstUnsigned then "(" + type.UnsignedType + ")" else ""
 	"(" + type.Type + ")(" + (prefix + Operand(1, llvm) + " " + Operators(symbol) + " " + prefix + Operand(2, llvm)) + ")"
@@ -144,7 +156,10 @@ Compared Text
 	MetalInstruction("%9 = fcmp ogt float %5, %6", true).Expression is "v5 > v6"
 	MetalInstruction("%9 = fcmp ule float %5, %6", true).Ordering is "!(v5 > v6)"
 	MetalInstruction("%9 = fcmp uno float %5, %6", true).Ordering is "isnan(v5) || isnan(v6)"
-	MetalInstruction("%9 = fcmp oeq double %5, %6", true).Ordering is ""
+	MetalInstruction("%9 = fcmp one float %5, %6", true).Ordering is "!(isnan(v5) || isnan(v6)) && v5 != v6"
+	MetalInstruction("%9 = fcmp ogt double %5, %6", true).Ordering is WideAbove
+	MetalInstruction("%9 = fcmp ule double %5, %6", true).Ordering is "!(" + WideAbove + ")"
+	MetalInstruction("%9 = fcmp oeq bfloat %5, %6", true).Ordering is ""
 	MetalInstruction("%9 = fcmp true float %5, %6", true).Ordering is ""
 	arguments = Arguments
 	predicate = Integers.Index(arguments(0))
@@ -152,25 +167,37 @@ Compared Text
 	cast + Operand(2, arguments(1)) + " " + Comparisons(predicate) + " " + cast + Operand(3, arguments(1))
 Ordering Text
 	MetalInstruction("%9 = fcmp ord float %5, %6", true).Ordering is "!(isnan(v5) || isnan(v6))"
-	arguments = Arguments
-	predicate = arguments(0)
-	left = Operand(2, arguments(1))
-	right = Operand(3, arguments(1))
-	nan = "isnan(" + left + ") || isnan(" + right + ")"
-	if arguments(1) is double or predicate is not in Ordered + unordered + ord + uno
+	predicate = Arguments(0)
+	type = Arguments(1)
+	if type is bfloat or predicate is not in Ordered + unordered + ord + uno + one
 		return ""
+	nan = Unknown(Operand(2, type), Operand(3, type))
+	known = "!(" + nan + ")"
 	if predicate is in (ord, uno)
-		return predicate is ord then "!(" + nan + ")" else nan
+		return predicate is ord then known else nan
+	if predicate is one
+		return known + andText + Compare("!=")
 	symbol = Floating(predicate is in Ordered then Ordered.Index(predicate) else unordered.Index(predicate))
-	predicate is in Ordered then left + " " + symbol + " " + right else "!(" + left + " " + symbol + " " + right + ")"
+	compared = (type is double then known + andText else "") + Compare(symbol)
+	predicate is in Ordered then compared else "!(" + compared + ")"
+Unknown(left Text, right Text) Text
+	MetalInstruction("%9 = fcmp uno double %5, %6", true).Unknown("a", "b") is "!strict_ordered(a, b)"
+	single = "isnan(" + left + ") || isnan(" + right + ")"
+	Arguments(1) is double then "!strict_ordered(" + left + ", " + right + ")" else single
+Compare(symbol Text) Text
+	MetalInstruction("%9 = fcmp oeq double %5, %6", true).Compare("==") is "strict_rank(v5) == strict_rank(v6)"
+	start = Arguments(1) is double then "strict_rank(" else ""
+	end = start is "" then "" else ")"
+	start + Operand(2, Arguments(1)) + end + " " + symbol + " " + start + Operand(3, Arguments(1)) + end
 Memory Text
 	MetalInstruction("%17 = getelementptr half, ptr %3, i64 %13", true).Memory is "(ulong)((long)v3 + (long)v13 * 2)"
+	MetalInstruction("%17 = getelementptr [4 x i8], ptr %3, i64 %13", true).Memory is "(ulong)((long)v3 + (long)v13 * 4)"
 	arguments = Arguments
 	type = MetalValue(arguments(0))
-	if type.Type is "" or arguments(1) is not ptr
+	if arguments(1) is not ptr
 		return ""
 	if Operation is load
-		return reinterpretCastDevice + type.Type + starGreaterOpen + Operand(2, ptr) + ")"
+		return type.Type is "" then "" else reinterpretCastDevice + type.Type + starGreaterOpen + Operand(2, ptr) + ")"
 	if arguments.Length is not 5 or type.Bytes is 0
 		return ""
 	offset = " + (long)" + Operand(4, arguments(3)) + " * " + type.Bytes

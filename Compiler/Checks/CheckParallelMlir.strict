@@ -31,7 +31,7 @@ constant mlirParts = (
 	"\n%pb = ~mad@strict_pool_busy : ~p\n~s%o, %pb : i64, ~p\n%ck = ~mad@strict_gpu_ch",
 	"eck : ~p\n%un = ~a-1 : i64",
 	"\n~s%un, %ck : i64, ~p\n%p = llvm.mlir.zero : ~p\n%n = ~a0 : i64\n%z = ~a0.0 : f64",
-	"\n%r = ~cgpu_run(%p, %p, %p, %n, %z, %n, %p, %n, %n, %n, %n, %n, %n, %n, %n) : (~p, ~p, ~p, i64, f64",
+	"\n%r = ~cgpu_run(%p, %ck, %p, %n, %z, %n, %p, %n, %n, %n, %n, %n, %n, %n, %n) : (~p, ~p, ~p, i64, f64",
 	", i64, ~p, i64, i64, i64, i64, i64, i64, i64, i64) -> f64",
 	"\n%af = ~l%ck : ~p -> i64\n~s%n, %in : i64, ~p",
 	"\n~s%n, %pb : i64, ~p\nreturn %af : i64\n}\nfunc.func @test_scan_invalidati",
