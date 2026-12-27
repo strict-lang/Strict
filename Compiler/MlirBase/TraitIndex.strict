@@ -1,5 +1,7 @@
 has types List(TypeEntry)
 constant Indexing = TraitIndex(Traits.Both)
+constant choosing = " or "
+constant Chosen = TraitIndex((KernelSamples.Sizing, TypeEntry("Strict/Main", MemberEntry("held", "Sizing or Text", List(InstructionEntry), false), List(MethodEntry))))
 constant None = Dictionary(Text, Number)
 constant Checking = Indexing.Index(Dictionary(Text, Number))
 constant Checker = Traits.Key + Traits.Checker.Name
@@ -17,13 +19,45 @@ Flatten(table Dictionary(Text, Number)) Dictionary(Text, Number)
 	TraitIndex(List(TypeEntry) + FlatSlots.Tripling).Flatten(None)(KindShapes.Key + FlatSlots.Tripling.Name) is 1
 	TraitIndex(List(TypeEntry) + FlatSlots.Summing).Flatten(None)(KindShapes.Key + FlatSlots.Summing.Name) is 0
 	Indexing.Flatten(Dictionary(("a", 2))).Length is 1
+	Chosen.Flatten(None)(KindShapes.Key + KernelSamples.Sizing.Name) is 2
+	choices = Choices
 	mutable flattened = table
 	for types
 		shapes = KindShapes(EmitFunction(types, value, MethodEntry.CountingLoop))
 		member = shapes.Flat(value)
-		if member.Name is not ""
+		if TypeEntry.ShortName(value.Name) is in choices and (member.Name is "" or member.Count is 2)
+			flattened(KindShapes.Key + value.Name) = 2
+		else if member.Name is not ""
 			flattened(KindShapes.Key + value.Name) = shapes.IsOnlyRead(value, member.Name) then 1 else 0
 	flattened
+Choices Texts
+	Chosen.Choices is ("Sizing", "Text") and Indexing.Choices.Length is 0
+	mutable names = List(Mutable(Text))
+	for types
+		for value.members
+			names = names + Names(value.typeName)
+		for value.methods
+			names = names + MethodNames(value)
+	names
+MethodNames(method MethodEntry) Texts
+	Chosen.MethodNames(MethodEntry.Indexing).Length is 0
+	Chosen.MethodNames(MethodEntry(MethodEntry.Indexing, declaredType = "A or B")) is ("A", "B")
+	mutable names = Names(method.declaredType)
+	for method.parameters
+		names = names + Names(value.typeName)
+	for method.instructions
+		if value.kind is InstructionType.Invoke
+			names = names + Names(value.texts.First) + Names(value.texts(2))
+	names
+Names(kind Text) Texts
+	TraitIndex.Names("List(Strict/Spot or Text)") is ("List", "Spot", "Text")
+	TraitIndex.Names("Spot or Error").Length is 0
+	mixed = kind.IndexOf(choosing) > 0 then kind.Replace(" or Error", "") else ""
+	if mixed.IndexOf(choosing) < 0
+		return List(Text)
+	for mixed.Replace("(", ",").Replace(")", ",").Replace(choosing, ",").Replace(" ", "").Split(",")
+		if value is not ""
+			TypeEntry.ShortName(value)
 With(trait TypeEntry, table Dictionary(Text, Number), positions Dictionary(Text, Number)) Dictionary(Text, Number)
 	Indexing.With(Traits.Checker, Dictionary(Text, Number), Indexing.Positions)(Checker + "|0") is 1
 	candidates = Traits(types).Candidates(trait)

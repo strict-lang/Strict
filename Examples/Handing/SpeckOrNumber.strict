@@ -1,0 +1,15 @@
+has number
+Give Speck or Number
+	SpeckOrNumber(1).Give is Speck(5, 6)
+	SpeckOrNumber(0).Give is 7
+	if number is 0
+		return 7
+	Speck(5, 6)
+Told Text
+	SpeckOrNumber(1).Told is "speck (5, 6)"
+	SpeckOrNumber(0).Told is "number 7"
+	found = Give
+	found is Number then "number " + found else "speck " + found
+Listed Text
+	SpeckOrNumber(3).Listed is "((1, 2), 3)"
+	(Speck(1, 2), number) to Text

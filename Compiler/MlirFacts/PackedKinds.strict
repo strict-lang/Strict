@@ -6,6 +6,7 @@ constant strictList = "Strict/List("
 constant count = "Count"
 constant length = "Length"
 constant code = "Code"
+constant Choosing = EmitFunction(EmitFunction.Counter, typeIndex = Dictionary((KindShapes.Key + EmitFunction.Counter.type.Name, 2)))
 Kind(written Text) Text
 	PackedKinds(PackValues.Listing.function, 0).Kind("Pairing") is listNumber
 	PackedKinds(PackValues.Listing.function, 0).Kind("Number") is "Number"
@@ -52,6 +53,11 @@ Convert(written Text, declared Text) Text
 	if IsPacked(written)
 		return Layout(function).Represent(target).StartsWith("List(") then listNumber else ""
 	written is in (listNumber, numbers) and IsPacked(target) then target else ""
+IsChoice(type TypeEntry) Boolean
+	PackedKinds(EmitFunction.Counter, 0).IsChoice(EmitFunction.Counter.type) is false
+	PackedKinds(Choosing, 0).IsChoice(Choosing.type)
+	key = KindShapes.Key + type.Name
+	key is in function.typeIndex then function.typeIndex(key) is 2 else false
 IsPair(kind Text) Boolean
 	PackedKinds(PackValues.Listing.function, 0).IsPair("Pairing")
 	PackedKinds(PackValues.Listing.function, 0).IsPair(listNumber) is false

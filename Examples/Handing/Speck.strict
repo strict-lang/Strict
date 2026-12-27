@@ -1,0 +1,5 @@
+has across Number with value.Bits is 32
+has down Number with value.Bits is 32
+Swapped Speck
+	Speck(1, 2).Swapped is Speck(2, 1)
+	Speck(down, across)
