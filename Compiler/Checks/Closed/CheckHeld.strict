@@ -3,7 +3,9 @@ constant seconds = 240
 constant isWindows = Process.OperatingSystem is "Windows"
 constant alone = " STRICT_SERVER=0"
 constant served = " STRICT_SERVER= STRICT_SLOT=held"
-constant taking = ("	mutable text = \"a\"", "	for Range(0, 24)", "		text = text + text", "	mutable texts = List(Mutable(Text))", "	for Range(0, 100000)", "		texts.Add(text + index)", "	texts.Length")
+constant doubled = ("	mutable text = \"a\"", "	for Range(0, 24)", "		text = text + text", "	mutable texts = List(Mutable(Text))")
+constant adding = "		texts.Add(text + index)"
+constant taking = doubled + ("	for Range(0, 100000)", adding, "	texts.Length")
 constant program = ("has logger", "Run Number")
 constant greedy = ("Take Number native", "	Greedy.Take is 1") + taking
 constant shell = isWindows then "	Process.RunTool(\"cmd\", \"/c \\\"\" + " else "	Process.RunTool(\"sh\", \"-c '\\\"\" + "
@@ -11,14 +13,20 @@ constant ended = isWindows then " + \"\\\"\").Output" else " + \"\\\"'\").Output
 constant nested = ("Again Text native", "	Nested.Again is \"\"", shell + "Process.Current.executable" + ended)
 constant freed = ("	logger.Log(\"held by \" + Process.Variable(\"STRICT_HELD\") + \".\")", "	0")
 constant crowd = ("	Process.ChangeVariable(\"STRICT_HELD\", \"3 GB or 4 processes for strict run\")", "	held = TestBudget.Hold(3221225472, 4)", "	ran = Process.RunTools(\"cmd\", Texts, 20)", "	logger.Log(\"started \" + ran.Length + \" with \" + held)", "	0", "Texts Texts", "	for Range(0, 8)", "		\"/c ping -n 3 127.0.0.1\"")
+constant quiet = isWindows then "Process(\"cmd\"), \"/c exit\"" else "Process(\"sh\"), \"-c true\""
+constant starting = "	started = CommandLimit(List(Text) + \"coordinator\").Detach("
+constant limiting = "	Process.ChangeVariable(\"STRICT_MEMORY\", \"1\")"
+constant telling = "	logger.Log(\"took \" + texts.Length + \" held by \" + Process.Variable(\"STRICT_HELD\") + \".\")"
+constant beyond = (limiting, starting + quiet + ")") + doubled + ("	for Range(0, 80)", adding, telling, "	started is Error then 1 else 0")
 constant endless = "Endless"
 constant throughServer = "Served"
 constant greedyName = "Greedy"
 constant nestedName = "Nested"
 constant finished = "Finished"
 constant crowded = "Crowded"
+constant detached = "Detached"
 constant testing = "test "
-constant Names = (endless, throughServer, greedyName, nestedName, finished, crowded)
+constant Names = (endless, throughServer, greedyName, nestedName, finished, crowded, detached)
 constant reached = "Error: LimitReached, more than 3 GB or "
 constant hint = ", set STRICT_MEMORY to more GB (0 turns it off)"
 constant refused = "Error: NestedTests, "
@@ -38,7 +46,10 @@ Lines(name Text) Texts
 	CheckHeld.Lines(throughServer) is CheckHeld.Lines(endless) and CheckHeld.Lines(finished).Last is "	0"
 	if name is in (greedyName, nestedName)
 		return name is nestedName then nested else greedy
-	program + (name is finished then freed else (name is crowded then crowd else taking))
+	program + (name is finished then freed else (name is crowded then crowd else Fill(name)))
+Fill(name Text) Texts
+	CheckHeld.Fill(detached).Last is "	started is Error then 1 else 0" and CheckHeld.Fill(endless) is taking
+	name is detached then beyond else taking
 Commands(folder Text) Texts slow
 	CheckHeld.Commands("a").Length is Names.Length
 	for Names
@@ -58,7 +69,8 @@ IsRight(name Text, result ProcessResult) Boolean
 	CheckHeld.IsRight(finished, ProcessResult(0, "held by .")) and CheckHeld.IsRight(nestedName, ProcessResult(1, refused))
 	CheckHeld.IsRight(finished, ProcessResult(0, "held by 3 GB.")) is false
 	CheckHeld.IsRight(greedyName, ProcessResult(0, reached + hint)) is false
-	if name is finished
+	CheckHeld.IsRight(detached, ProcessResult(0, "took 80 held by 1 GB.")) is false
+	if name is in (finished, detached)
 		return result.exitCode is 0 and "held by ." is in result.Output
 	if name is crowded
 		return isWindows is false or result.exitCode is not 0 and reached is in result.Output
