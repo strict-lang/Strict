@@ -29,7 +29,7 @@ Save(path Text, program Text, notes = List(Text), signs = Dictionary(Text, Text)
 	Directory.Create(Path(path).PathOnly.text)
 	file = File(path)
 	previous = file.Exists then file.ReadText else ""
-	written = file.Write(StepProgram(StepProgram.Read(program), notes = notes, signs = signs).Renew(previous))
+	written = WholeFile(path).Write(StepProgram(StepProgram.Read(program), notes = notes, signs = signs).Renew(previous))
 	written is Error then Error(written.Name) else path
 IsFrom(inputs Text) Boolean
 	Sample.IsFrom("") is false and Sample.IsFrom("12") is false
@@ -59,7 +59,10 @@ Start(arguments Texts) Number native
 	mutable count = 0
 	for arguments
 		count = StepCode.Give(value)
-	count is arguments.Length then StepCode.Launch(entry) else Number.NotFound
+	Judge(count is arguments.Length then StepCode.Launch(entry) else Number.NotFound, arguments.First)
+Judge(code Number, program Text) Number
+	Sample.Judge(3, "Sample") is 3 and Sample.Judge(0 / 0, "Sample") is Error("ProgramMissing: Sample has no steps")
+	code.Absolute >= 0 then code else Error("ProgramMissing: " + program + " has no steps")
 Load Text native
 	StepCode.Connect > 0 and Sample.Load is "" and StepImage(StepProgram.Version).Load is ""
 	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll"

@@ -1,0 +1,31 @@
+has logger
+constant seconds = CommandLimit.Scale(90)
+constant mode = "STRICT_RUN"
+constant rolled = "has red Number\nhas green Number\nfrom(random PseudoRandom)\n\tred = random.Get(0, 1)\n\tgreen = random.Get(0, 1)"
+constant summing = "has logger\nhas count = 20000\nRun\n\tlogger.Log(Sum)\nSum Number slow\n\tRolling.Sum > 0\n\tmutable sum = 0\n\tfor All\n\t\tsum = sum + (value.green * 1000).Floor\n\tsum\n"
+constant all = "All List(Rolled) slow\n\tRolling(count = 2).All.Length is 2\n\tfor count\n\t\tCreate(index + 1)\n"
+constant making = "Create(seed Number) Rolled slow\n\tRolling.Create(1).red > 0\n\tmutable random = PseudoRandom(seed)\n\tRolled(random)"
+constant judged = "The new VM gives the same results as the old one"
+Run Number slow
+	home = Directory.Current
+	kept = Process.Variable(mode)
+	folder = Directory.Temporary + "/Steps_" + Process.Id
+	Directory.Create(folder + "/.git")
+	Directory.Change(folder)
+	File("Rolled.strict").Write(rolled)
+	File("Rolling.strict").Write(summing + all + making)
+	Expect("Rolling")
+	Process.ChangeVariable(mode, kept)
+	Directory.Change(home)
+	Directory.Delete(folder)
+	logger.Log(judged)
+	0
+Expect(program Text) slow
+	old = Output(program, "")
+	new = Output(program, "steps")
+	if old.Length < 2 or old is not new
+		return Error("NewVmDiffers: " + program + " gives " + new + " instead of " + old)
+Output(program Text, chosen Text) Text slow
+	Process.ChangeVariable(mode, chosen)
+	ran = Process.RunTool(CheckTests.Tool, "run " + program + ".strict", seconds)
+	ran.exitCode + " " + ran.Output + ran.error

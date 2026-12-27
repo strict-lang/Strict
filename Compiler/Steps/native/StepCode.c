@@ -46,7 +46,7 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 /* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
 typedef struct body { cell* code; const cell* pool; int64_t cells; } body;
-typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part; } method;
+typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
@@ -164,7 +164,16 @@ HANDLER(join) { RESULT.i = __atomic_fetch_or((int64_t*)READ(1).p, READ(2).i, __A
 HANDLER(count) { RESULT.i = __atomic_fetch_add((int64_t*)READ(1).p, READ(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
 HANDLER(fence) { __atomic_thread_fence(__ATOMIC_SEQ_CST); NEXT(0); }
 /* The place of a value each thread has for itself */
-HANDLER(local) { RESULT.p = ((const method*)READ(1).p)->local(); NEXT(2); }
+/* the values of the program every thread has for itself, all of them begin empty */
+#define OWN_VALUES 256
+static _Thread_local cell own_values[OWN_VALUES];
+static int owned_values;
+HANDLER(local)
+{
+	const method* named = (const method*)READ(1).p;
+	RESULT.p = named->own ? own_values + named->own - 1 : named->local();
+	NEXT(2);
+}
 HANDLER(jump) { JUMP(0, 0); }
 HANDLER(if) { if (READ(0).i) JUMP(1, 0); JUMP(1, 1); }
 HANDLER(return) { RETURN(READ(0).d); }
@@ -536,10 +545,10 @@ static int operand(assembly* made, const char* text, const char* end)
 	else if (*text == '@')
 	{
 		method* named = find_method(text + 1, (size_t)(end - text - 1));
-		if (named && !named->address && !named->local && !named->body && !named->text)
+		if (named && !named->address && !named->local && !named->own && !named->body && !named->text)
 			find_linked(named);
 		value.p = named && named->address ? named->address : (void*)named;
-		if (named && named->local)
+		if (named && (named->local || named->own))
 			made->isLocal = 1;
 		else if (named && !named->address && made->named < 80)
 			made->owned[made->named++] = named;
@@ -879,7 +888,13 @@ static const char* take(char* part)
 		return 0;
 	method* found = find_method(name + 1, (size_t)(rest - name - 1));
 	found->held = rest + 1;
-	if (*part == 'v')
+	if (*part == 'v' && rest[1] == '~')
+	{
+		if (!found->own && owned_values == OWN_VALUES)
+			return "more than 256 values of a thread";
+		found->own = found->own ? found->own : ++owned_values;
+	}
+	else if (*part == 'v')
 		found->address = placed(rest + 1);
 	else
 	{

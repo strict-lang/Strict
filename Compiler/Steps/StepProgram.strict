@@ -17,6 +17,7 @@ constant returned = "    return "
 constant function = "  func.func "
 constant starting = ("@strict_gc_init(", "@strict_rc_counted(", "@strict_rc_finished(", "llvm.addressofreturnaddress.p0")
 constant Stored = "method "
+constant Own = "~"
 constant Parting = "\n\n"
 constant Version = "steps " + BinarySources.CompilerStamp
 Read(program Text) StepProgram
@@ -55,11 +56,14 @@ Content(line Text) Text
 	Content("  llvm.mlir.global internal @k(-1.5 : f64) : f64") is "#-1.5"
 	Content("  llvm.mlir.global internal @s(3 : i64) : i64") is "$3"
 	Content("  llvm.mlir.global internal @d(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>") is "128"
+	Content("  llvm.mlir.global internal thread_local @strict_changed_0(0.0 : f64) : f64") is "~"
 	open = line.IndexOf("(") + 1
 	at = line.LastIndexOf(LlvmStep.OfType)
 	given = line.Substring(open, at - open - 1)
 	if given.StartsWith("\"")
 		return given
+	if line.IndexOf(StepTable.Local) > 0
+		return Own
 	if given.StartsWith("dense<0>")
 		return StepType(line.Substring(at + LlvmStep.OfType.Length)).Bytes to Text
 	StepNames(List(Text)).Constant(given)

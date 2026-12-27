@@ -15,7 +15,7 @@ constant asker = "    %p = llvm.mlir.addressof @"
 constant asked = "() -> !llvm.ptr"
 constant pointed = " : !llvm.ptr\n"
 constant shared = "strict_step_"
-constant local = " thread_local "
+constant Local = " thread_local "
 constant address = "    %a"
 constant typed = " : "
 Complete(program Text) Text
@@ -43,7 +43,7 @@ Entries Texts
 Names(lines Texts) Texts
 	Sample.Names(Sample.Entries) is ("strict_a", "~strict_e", "strict_b", "strict_d")
 	for lines
-		(value.IndexOf(local) > 0 then "~" else "") + Name(value)
+		(value.IndexOf(Local) > 0 then "~" else "") + Name(value)
 Name(line Text) Text
 	Sample.Name("  func.func @strict_b() {") is "strict_b"
 	start = line.IndexOf("@") + 1
@@ -51,7 +51,7 @@ Name(line Text) Text
 Askers(lines Texts) Texts
 	Sample.Askers(Sample.Entries).First.StartsWith("  func.func private @strict_step_strict_e() -> !llvm.ptr {\n    %p = ")
 	for lines
-		if value.IndexOf(local) > 0
+		if value.IndexOf(Local) > 0
 			start = "  func.func private @" + shared + Name(value) + asked + " {\n" + asker
 			start + Name(value) + pointed + "    return %p" + pointed + "  }\n"
 Stores(lines Texts) Texts
@@ -64,7 +64,7 @@ Load(line Text, place Number) Text
 	Sample.Load(Sample.Entries(3), 3) is Sample.Global("strict_d", 3)
 	if line.StartsWith(function)
 		return Point(Name(line), Sign(line), place)
-	isLocal = line.IndexOf(local) > 0
+	isLocal = line.IndexOf(Local) > 0
 	isLocal then Point(shared + Name(line), asked, place) else Global(Name(line), place)
 Global(name Text, place Number) Text
 	Sample.Global("strict_d", 2) is "    %a2 = llvm.mlir.addressof @strict_d : !llvm.ptr\n"
