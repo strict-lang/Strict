@@ -1343,6 +1343,7 @@
     %old = llvm.load %flags : !llvm.ptr -> i16
     %new = arith.ori %old, %flag : i16
     llvm.store %new, %flags : i16, !llvm.ptr
+    func.call @strict_rc_frames_pinned(%new) : (i16) -> ()
     cf.br ^done
   ^done:
     return
@@ -1435,11 +1436,13 @@
     %cleared = arith.andi %old, %clearHolds : i16
     %rootedNow = arith.ori %cleared, %rootedFlag : i16
     llvm.store %rootedNow, %flags : i16, !llvm.ptr
+    func.call @strict_rc_frames_pinned(%rootedNow) : (i16) -> ()
     func.call @strict_rc_release(%located#1, %located#2) : (i64, i64) -> ()
     return %slots : f64
   ^markOnly:
     %new = arith.ori %old, %rootedFlag : i16
     llvm.store %new, %flags : i16, !llvm.ptr
+    func.call @strict_rc_frames_pinned(%new) : (i16) -> ()
     return %slots : f64
   ^clone:
     %rooted = arith.constant true
@@ -10324,6 +10327,22 @@
     return
   }
   llvm.mlir.global internal @strict_rc_stack_from(0 : i64) : i64
+  // 1 once the slots of a VM frame were pinned: only then a reclaim reads the pinned values too. The flag of a pinned
+  // block keeps it already (strict_rc_fate), a program has thousands of them
+  llvm.mlir.global internal @strict_rc_pinned_frames(0 : i64) : i64
+  func.func private @strict_rc_frames_pinned(%flags: i16) {
+    %pinnedFrame = arith.constant 288 : i16
+    %both = arith.andi %flags, %pinnedFrame : i16
+    %isPinnedFrame = arith.cmpi eq, %both, %pinnedFrame : i16
+    cf.cond_br %isPinnedFrame, ^keep, ^done
+  ^keep:
+    %one = arith.constant 1 : i64
+    %framesSlot = llvm.mlir.addressof @strict_rc_pinned_frames : !llvm.ptr
+    llvm.store %one, %framesSlot : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_rc_roots(%seen: i1) {
     %spilled:2 = func.call @strict_registers_spilled() : () -> (i64, i64)
     %zero = arith.constant 0 : i64
@@ -10346,7 +10365,14 @@
     %pinnedCount = llvm.load %pinnedCountSlot : !llvm.ptr -> i64
     %pinnedBytes = arith.muli %pinnedCount, %eight : i64
     %pinnedEnd = arith.addi %pinnedStart, %pinnedBytes : i64
+    %framesSlot = llvm.mlir.addressof @strict_rc_pinned_frames : !llvm.ptr
+    %frames = llvm.load %framesSlot : !llvm.ptr -> i64
+    %hasFrames = arith.cmpi ne, %frames, %zero : i64
+    cf.cond_br %hasFrames, ^pinned, ^others
+  ^pinned:
     func.call @strict_rc_seen_range(%pinnedStart, %pinnedEnd, %seen) : (i64, i64, i1) -> ()
+    cf.br ^others
+  ^others:
     func.call @strict_reuse_seen(%seen) : (i1) -> ()
     func.call @strict_rc_seen_range(%spilled#0, %spilled#1, %seen) : (i64, i64, i1) -> ()
     %reclaiming = arith.constant true
@@ -12325,6 +12351,8 @@
     %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %pinnedFlag = arith.constant 32 : i16
     %previous = llvm.atomicrmw _or %flags, %pinnedFlag monotonic : !llvm.ptr, i16
+    %pinnedNow = arith.ori %previous, %pinnedFlag : i16
+    func.call @strict_rc_frames_pinned(%pinnedNow) : (i16) -> ()
     %word = arith.bitcast %value : f64 to i64
     func.call @strict_gc_publish(%word) : (i64) -> ()
     %publishing = arith.constant true
@@ -17709,7 +17737,8 @@
     %viewFlagByte = llvm.load %viewFlags : !llvm.ptr -> i16
     %seenFlag = arith.constant 1 : i16
     %noByte = arith.constant 0 : i16
-    %viewSeen = arith.andi %viewFlagByte, %seenFlag : i16
+    %seenOrPinned = arith.constant 33 : i16
+    %viewSeen = arith.andi %viewFlagByte, %seenOrPinned : i16
     %isViewSeen = arith.cmpi ne, %viewSeen, %noByte : i16
     %unsetting = arith.cmpi eq, %seen, %reclaiming : i1
     %reclaimLive = arith.select %seen, %isViewSeen, %reclaiming : i1

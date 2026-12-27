@@ -119,11 +119,10 @@ BaseOnly(discovered Texts, skip = "") Texts
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
 	place = ScriptPlace(skipFolder, beside)
 	own = Path(skip).FileName.RemoveExtension.text
-	inner = own is "" then "" else own.Substring(1, (own.Length - 2).Maximum(0))
+	sources = SourceFiles(".")
 	mutable isUsed = false
 	for discovered
-		isNamed = value is not skip and File(value).Exists and inner is in File(value).ReadText
-		isUsed = isUsed or isNamed and own is in SourceFiles(".").Mention(value)
+		isUsed = isUsed or value is not skip and own is in sources.Mention(value)
 	for discovered
 		isShadowed = place.IsHiding(value, discovered, skip)
 		if value is not Scripted.Path and (value is not skip or isUsed) and isShadowed is false

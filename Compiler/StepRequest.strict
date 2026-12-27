@@ -72,8 +72,7 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
 	program = module.Text
 	problem = NativeBuild.Failure(program)
-	typeIndex = module.TypeIndex
-	shapes = StepShapes(module.types, typeIndex)
+	shapes = StepShapes(module.types, module.Indexed)
 	notes = StepImage.Note(libraries, inputs) + shapes.Written
 	saved = problem is "" then StepImage.Save(StepImage.Place(source), program, notes, shapes.Signs) else Error(problem)
 	if saved is Error
@@ -88,9 +87,13 @@ Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty) EmitMod
 	kept = LongMethods(types, TypePlace(types).Keys).Names
 	memory = EmissionMemory(stored, inlined = InlinedMemory(stored.inlined, Kept = kept))
 	folder = NativeFolder(gated = types)
-	compiled = folder.Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory)
+	mutable compiled = folder.Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory)
+	typeIndex = compiled.TypeIndex
 	EmitModule(
-		compiled, Cached = cached, memory = EmissionMemory(memory.Recalled(cached), inlined = compiled.memory.inlined)
+		compiled,
+		Cached = cached,
+		Indexed = typeIndex,
+		memory = EmissionMemory(memory.Recalled(cached), inlined = compiled.memory.inlined)
 	)
 Finish(code Number, setting = Process.Variable(switch)) Number native
 	Running.Finish(3, "") is 3 and Running.Finish(1, Scripted.Linking) is 1

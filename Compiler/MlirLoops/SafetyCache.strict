@@ -72,22 +72,34 @@ DirtyMap(dirty Numbers) Dictionary(Number, Boolean)
 	dirtySet
 Save(pures Dictionary(Text, Number), given = List(Text), calls = Dictionary(Text, Number)) EmissionMemory
 	sample.Save(Dictionary((Purity.Key + "Rows_Doubled_1", 3))).Flag(pureKind, pureKind + "|Rows_Doubled_1") is 3
-	mutable added = Dictionary(Text, Number)
+	sample.Save(Dictionary(Text, Number)).methods.Length is 3
+	SafetyCache(sample, memory = sample.Save(Dictionary(Text, Number))).Save(Dictionary(Text, Number)).methods.Length is 3
+	names = Text.Combine(CallCycles.Symbols(functions), "\n")
+	isKept = memory.methods.Length is functions.Length and memory.Call(namesKey) is names
 	mutable digests = Dictionary(
-		(ShapeKey, memory.notes.shape),
-		(callsKey, calls.Length > 0 then "1" else ""),
-		(namesKey, Text.Combine(CallCycles.Symbols(functions), "\n"))
+		(ShapeKey, memory.notes.shape), (callsKey, calls.Length > 0 then "1" else ""), (namesKey, names)
 	)
-	shapes = TypeShapes
-	mutable nextMethods = Dictionary(Text, MethodEntry)
+	mutable nextMethods = isKept then memory.methods else Dictionary(Text, MethodEntry)
+	for TypeShapes
+		digests(typeShapePrefix + value.Key) = value.Value
 	for functions
-		digests(hashPrefix + value.Symbol) = given.Length is functions.Length then given(index) else Digests(index)
-		nextMethods(value.Symbol) = value.method
-		digests(typeShapePrefix + value.type.Name) = shapes(value.type.Name)
-		if Purity.Key + value.Symbol is in pures
-			added(pureKind + "|" + value.Symbol) = pures(Purity.Key + value.Symbol)
-	updated = memory.RememberAll(digests, nextMethods).SetFlags("direct", added)
+		digest = given.Length is functions.Length then given(index) else Digests(index)
+		if isKept is false or memory.Call(hashPrefix + value.Symbol) is not digest
+			digests(hashPrefix + value.Symbol) = digest
+			nextMethods(value.Symbol) = value.method
+	updated = memory.RememberAll(digests, nextMethods).SetFlags("direct", PureFlags(pures))
 	calls.Length is 0 then updated else SaveCallFlags(updated, calls)
+PureFlags(pures Dictionary(Text, Number)) Dictionary(Text, Number)
+	constant doubled = Dictionary((Purity.Key + "Rows_Doubled_1", 3))
+	sample.PureFlags(doubled)(pureKind + "|Rows_Doubled_1") is 3
+	SafetyCache(sample, memory = sample.Save(doubled)).PureFlags(doubled).Length is 0
+	mutable added = Dictionary(Text, Number)
+	for functions
+		symbol = value.Symbol
+		pure = Purity.Key + symbol is in pures then pures(Purity.Key + symbol) else Number.NotFound
+		if pure is not Number.NotFound and memory.Flag(pureKind, pureKind + "|" + symbol) is not pure
+			added(pureKind + "|" + symbol) = pure
+	added
 HasCalls Boolean
 	sample.HasCalls is false
 	SafetyCache(

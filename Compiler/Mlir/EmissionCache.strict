@@ -150,9 +150,9 @@ Keys(texts List(EmitFunction)) Texts slow
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
 	reached = CallCycles(functions, 1, edges).Edges
 	fk = FunctionKeys(functions, reached, Digests, module.memory)
-	hashes = functions.Length > 0 then TypeKeys(functions.First.types, functions.First.typeIndex).Hashes else Dictionary(
-		Text, Number
-	)
+	hashes = module.hashes.Length > 0 or functions.Length is 0 then module.hashes else TypeKeys(
+		functions.First.types, functions.First.typeIndex
+	).Hashes
 	typeKey = fk.TypeStamp(hashes)
 	mentions = fk.Mentions(hashes, typeKey)
 	found = fk.KeysFor(fk.CombineWeights(mentions))
