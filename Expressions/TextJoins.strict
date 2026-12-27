@@ -13,6 +13,7 @@ constant even = ("mixed + sizes", "mixed + mixed", "names + sizes", "mixed - (1,
 constant orText = " or "
 constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
+constant pathing = TextJoins(ResolveCheck.Inference(("Path.strict", "Number.strict", "Text.strict", "List.strict")))
 constant Holding = TextJoins(ResolveCheck.Inference(("Any.strict", "List.strict", "Number.strict", "Examples/Collections/CountedWords.strict")))
 constant Checking = ArgumentTypes(operating.inference)
 constant None = KnownTypes.NoMembers
@@ -175,19 +176,22 @@ Operator(node Node, left Text, right Text) Text
 	operating.Issue(Parse(9), None, None) is ""
 	operating.Issue(Read("sizes ^ 2"), Keyed, None) is "MethodNotFound: Numbers.^"
 	operating.Issue(Read("name % 2"), Keyed, None) is "MethodNotFound: Text.%"
+	pathing.Operator(Read("path + names"), "Path", "Texts").EndsWith("Path.+ got a Texts for a Path")
 	operating.Issue(Read("2 ^ 3 % 2"), Keyed, None) is ""
 	valued = HiddenType(inference).Values
 	lacking = LoneOperand.Lack(node, left is TypeName.Text or valued.IsList(left) then left else "")
 	if lacking is not ""
 		return lacking
 	isNumbered = left is TypeName.Number and right is TypeName.Text
-	isJoined = node.text is "+" and (left is TypeName.Text or isNumbered or OperandFits(valued).IsAdded(left, right))
+	fits = OperandFits(valued)
+	isAdded = fits.IsAdded(left, right) and fits.IsOwner(left, node.text) is false
+	isJoined = node.text is "+" and (left is TypeName.Text or isNumbered or isAdded)
 	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is
 	isTyped = inference.types.IsKnown(left) or valued.IsList(left)
 	if isJoined or isOpen or isTyped is false or valued.IsKnown(right) is false
 		return ""
 	refused = Refuse(node, left, right)
-	changed = refused is "" then OperandFits(valued).Change(node, left, right) else refused
+	changed = refused is "" then fits.Change(node, left, right) else refused
 	changed is "" and valued.IsList(left) is false then Compare(node, left, right) else changed
 Refuse(node Node, left Text, right Text) Text
 	operating.Refuse(Parser(Tokenizer("c * 2").Tokens).Parse, TypeName.Character, TypeName.Number) is Arithmetic
