@@ -3,6 +3,7 @@ has root = ""
 has arguments Texts
 has folder = ""
 constant Switch = "STRICT_LATER"
+constant Decided = "STRICT_TESTS_LATER"
 constant On = "1"
 constant Last = "--last"
 constant Open = "--open"
@@ -35,7 +36,7 @@ IsLater(rest Texts, setting = LaterTests.Given) Boolean
 	)
 Given Text
 	LaterTests.Given is ""
-	Process.IsTesting then "" else Process.Variable(Switch)
+	Process.IsTesting then "" else Process.Variable(Decided)
 IsWanted(held = Process.Variable("STRICT_HELD"), setting = Process.Variable(Switch)) Boolean
 	LaterTests.IsWanted("", "") and LaterTests.IsWanted("64 GB", "") is false and LaterTests.IsWanted("", "0") is false
 	held is "" and setting is not "0" and Process.Variable("CI") is "" and Process.Variable("STRICT_FULL_GATE") is not On
@@ -50,8 +51,8 @@ Prepared LaterTests slow
 	isOff = Process.Variable(Switch) is "0"
 	isOuter = Process.Variable("STRICT_HELD") is "" and isOff is false
 	isBuilding = Word is not in Kept
-	if Word is not in Hosted and isOff is false
-		Process.ChangeVariable(Switch, isBuilding is false or IsWanted then On else "0")
+	if Word is not in Hosted
+		Process.ChangeVariable(Decided, isOff is false and (isBuilding is false or IsWanted) then On else "0")
 	LaterTests(value, folder = isOuter and IsOwn is false and Word is in (build, test, check) then Project else "")
 Project Text slow
 	probe.Project is Directory.Current

@@ -36,7 +36,7 @@ Variables Text
 	mutable values = List(Mutable(Text))
 	for Settings
 		values.Add(Process.Variable(value))
-	isLater = Process.Variable("STRICT_LATER") is "1"
+	isLater = Process.Variable("STRICT_TESTS_LATER") is "1"
 	owner = ServerFamily.Owner(Process.Current.executable, Process.IsLowered)
 	Text.Combine(values + (isLater then "" else "first") + owner, "\t")
 IsCurrent(request Text, expected = "") Boolean

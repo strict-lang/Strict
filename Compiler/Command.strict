@@ -174,6 +174,7 @@ Launch(rest Texts, folder Text) Number native
 	logger.Capture(true) is ""
 	Process.ChangeVariable(WholeFile.Since, "1") is not Error
 	Command.Launch(("Examples/Sum.strict", ".", "1", "2"), ".") is 0 and Process.Variable(WholeFile.Since) is ""
+	Process.Variable(LaterTests.Decided) is ""
 	logger.Capture(false).IndexOf("Sum.exe") < 0
 	if NativeBuild.IsProgram(rest(0)) is false
 		return Native(test, (rest(0), rest(1), "native"))
@@ -188,6 +189,7 @@ Launch(rest Texts, folder Text) Number native
 	LaterTests(Logger, "", (build, rest(0))).ShowErrors
 	Directory.Change(folder)
 	Process.ChangeVariable(WholeFile.Since, "")
+	Process.ChangeVariable(LaterTests.Decided, "")
 	ignore(CommandLimit.Lifted)
 	Process(target).Start(Join(rest.Slice(2, rest.Length - 2)).Trim)
 Prepare(rest Texts) Number slow
