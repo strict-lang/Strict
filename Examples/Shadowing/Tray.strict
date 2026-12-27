@@ -1,0 +1,8 @@
+has size Number
+constant Base = Tray(2)
+Complex(count Number) Complex
+	Base.Complex(3).real is 6
+	Complex(count * size, 1)
+Weight(count Number, start = Complex.Zero) Number
+	Base.Weight(1) is 3
+	count + start.real + size

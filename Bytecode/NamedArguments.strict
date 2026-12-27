@@ -46,6 +46,20 @@ constant kitCopy = Node(NodeKind.Call, "Kit/Part", (Node(NodeKind.Identifier, "p
 constant dictionary = "Dictionary("
 constant hidingTypes = KnownTypes(("Part", "Plain"), (KnownTypes.NoMembers, Scope(List(Text) + "Part", List(Text) + "Part")), Types.methods, Types.parameters)
 constant Hiding = NamedArguments(ValueCodegen(TypeInference(hidingTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(hidingTypes, CallTarget.Greeter, "Strict/Plain", List(Text))))
+constant Crossing = NamedArguments(
+	ValueCodegen(
+		shined.values,
+		inference = TypeInference(
+			KnownTypes(
+				curveTypes.names,
+				curveTypes.members,
+				(Scope("Curve", TypeName.Number), KnownTypes.NoMembers),
+				(Constructing.WithAll(("Curve", "Curve required"), ("light", "1")), KnownTypes.NoMembers)
+			),
+			CallTarget.NoScopes
+		)
+	)
+)
 Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	kits.Arrange(kitCopy, CodeBlock.Empty.Declare("part", "Part")).children.Length is 2
@@ -218,6 +232,7 @@ Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 		1,
 		"Part"
 	) to Text is "Variable(Part.Light)"
+	Crossing.Bound(Parts.Parse("Curve.Flat"), Light, Five, 1, "Part").children(0).Kind is NodeKind.Type
 	at = node.Kind is NodeKind.Identifier then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
@@ -225,12 +240,14 @@ Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 	isOtherOwner = owner is not "" and TypeEntry.ShortName(owner) is not TypeEntry.ShortName(values.target.TypeName)
 	if node.Kind is NodeKind.Identifier and isOtherOwner and values.inference.ConstantOf(owner, node.text) is not ""
 		return Parse(TypeEntry.ShortName(owner) + "." + node.text)
-	isOwn = start > 0 and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
+	isNamed = node.Kind is NodeKind.Identifier and values.inference.types.IsKnown(node.text)
+	isType = isNamed and BareCalls(values.inference).Fewest(owner, node.text) > 0
+	isOwn = start > 0 and isType is false and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
 	if isOwn and node.Kind is NodeKind.Identifier
 		return Node(NodeKind.Member, node.text, List(Node) + given.First, node.line)
 	if isOwn and node.Kind is NodeKind.Call
 		return Node(NodeKind.MethodCall, node.text, List(Node) + given.First + children, node.line)
-	Node(node.Kind, node.text, children, node.line)
+	Node(isType then NodeKind.Type else node.Kind, node.text, children, node.line)
 Rebound(node Node, names Texts, given Nodes, start Number, owner = "") Nodes
 	Parts.Rebound(Parts.Parse("Part(light)"), Light, Five, 0).First.text is "5"
 	for node.children
