@@ -1,9 +1,9 @@
-has Name
+has Name Text
 has Type
 has InitialValue = ""
 has IsMutable = false
 has IsConstant = false
 to Text
 	Variable("count", "Number" to Type) to Text is "count Strict.Number"
-	Type("Number", "Strict").Members.First to Text is "Name Strict.Name"
+	Type("Number", "Strict").Members.First to Text is "Name Strict.Text"
 	Name + " " + Type

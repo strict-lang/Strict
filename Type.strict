@@ -1,4 +1,4 @@
-has Name
+has Name Text
 has Package Text
 to Text
 	(5 to Type) to Text is "Strict.Number"

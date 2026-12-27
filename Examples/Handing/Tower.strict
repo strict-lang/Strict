@@ -1,5 +1,5 @@
 mutable Held Mill
-has name
+has name Text
 Guard Text
 	Tower(Mill(3, 0), "x").Guard is "x3"
 	name + Held.Turn

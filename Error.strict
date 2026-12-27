@@ -1,4 +1,4 @@
-has Name
+has Name Text
 has Stacktraces
 to Text
 	(Error("Missing") to Text).StartsWith("Error: Missing\n\tat Error.")

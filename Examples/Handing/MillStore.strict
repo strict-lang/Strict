@@ -1,5 +1,5 @@
 mutable Stored List(Mill)
-has name
+has name Text
 Raise Text
 	MillStore((Mill(1, 4), Mill(2, 5)), "x").Raise is "x5 5"
 	mutable item = Stored(0)
