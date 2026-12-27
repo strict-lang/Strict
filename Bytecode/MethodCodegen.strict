@@ -245,12 +245,15 @@ Conditional(node Node, block CodeBlock, hasElse Boolean, aggregation Text) CodeB
 	Plain.Conditional(SelectorCodegen.Picked, CodeBlock.Empty, false, "").instructions.Length is 14
 	if MethodBodies(values.target.TypeName, values.target.shape, values.inference).IsSelector(node)
 		return SelectorCodegen(values).Select(node, block)
-	condition = OperatorCodegen(values).Condition(node.children(0), block)
+	operators = OperatorCodegen(values)
+	condition = operators.Condition(node.children(0), block)
+	isSkipped = operators.Decide(node.children(0), block) is "false"
 	wanted = aggregation is "" then TypeName.None else ""
-	narrowed = Value(node.children.Last, ErrorCodegen(values).Narrow(node.children(0), condition), wanted)
+	inside = ErrorCodegen(values).Narrow(node.children(0), condition)
+	narrowed = isSkipped then condition else Value(node.children.Last, inside, wanted)
 	after = KindTests(values).FindScope(node.children(0), condition, narrowed)
 	branch = CodeBlock(narrowed.instructions, narrowed.register, narrowed.nextId, after)
-	body = aggregation is "" then branch else LoopCodegen(MethodCodegen(values)).Collect(branch, aggregation)
+	body = isSkipped or aggregation is "" then branch else LoopCodegen(MethodCodegen(values)).Collect(branch, aggregation)
 	skipsElse = hasElse and body.instructions.Last.kind is not InstructionType.Return
 	(skipsElse then body.Flagged else body).Add(InstructionEntry.Jump(InstructionType.JumpEnd, condition.nextId - 1))
 Else(node Node, block CodeBlock, hasElse Boolean) CodeBlock

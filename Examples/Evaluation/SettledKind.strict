@@ -1,0 +1,10 @@
+has Kind Number or Text
+Describe Text
+	SettledKind(3).Describe is "number 4"
+	SettledKind("ab").Describe is "ab"
+	content = Kind
+	if content is Number
+		if content is Text
+			return "text " + content.Length
+		return "number " + (content is Text then content.Length else content + 1)
+	content

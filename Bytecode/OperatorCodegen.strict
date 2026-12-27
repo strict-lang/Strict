@@ -26,6 +26,7 @@ constant inOnes = Node(NodeKind.Binary, Keyword.IsIn, (One, ValueCodegen.Ones))
 constant notInOnes = Node(NodeKind.Binary, Keyword.IsNotIn, inOnes.children)
 constant Choose = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (NoNode, One)), One))
 constant narrowing = Parser(Tokenizer("x is Error then x.Name else \"\"").Tokens).Parse
+constant untrue = Parser(Tokenizer("x is B then x.Length else 5").Tokens).Parse
 constant mismatched = Parser(Tokenizer("Dictionary(A, B) is Dictionary(B, A)").Tokens).Parse
 constant listedIsOne = Node(NodeKind.Binary, Keyword.Is, (NoNode, One))
 constant nestedIs = Parser(Tokenizer("x is y").Tokens).Parse
@@ -134,7 +135,12 @@ Decide(node Node, block CodeBlock) Text
 	Plain.Decide(mismatched, CodeBlock.Empty) is "false"
 	Plain.Decide(Node(NodeKind.Binary, Keyword.IsNot, (One, Node(NodeKind.Identifier, "B"))), CodeBlock.Empty) is "true"
 	Plain.Decide(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty) is ""
+	Plain.Decide(Parser(Tokenizer("1 is B and x").Tokens).Parse, CodeBlock.Empty) is "false"
+	Plain.Decide(Parser(Tokenizer("1 is B or x").Tokens).Parse, CodeBlock.Empty) is ""
 	Hiding.Decide(Node(NodeKind.Binary, Keyword.Is, (One, Node(NodeKind.Identifier, "B"))), CodeBlock.Empty) is ""
+	if node.Kind is NodeKind.Binary and node.text is in (Keyword.And, Keyword.Or)
+		settled = (node.text is Keyword.Or) to Text
+		return Decide(node.children(0), block) is settled then settled else ""
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return ""
 	wanted = node.children.Last
@@ -208,10 +214,15 @@ Choice(node Node, block CodeBlock) CodeBlock
 	Plain.Choice(Choose, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 14
 	Plain.Choice(Choose, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions(12).payload is (1)
 	Plain.Choice(narrowing, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions(5).texts.First is "Strict/Error"
+	Plain.Choice(untrue, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Length is 1
 	decision = node.children(0)
+	type = values.TypeOf(node, block)
+	decided = Decide(decision.children(0), block)
+	if decided is not ""
+		taken = decided is "true" then decision.children(1) else node.children(1)
+		return ConversionCodegen(values).ChoiceBranch(taken, type, block)
 	checked = Condition(decision.children(0), block)
 	name = "conditional" + (checked.nextId - 1)
-	type = values.TypeOf(node, block)
 	narrowed = ErrorCodegen(values).Narrow(decision.children(0), checked)
 	chosen = ConversionCodegen(values).ChoiceBranch(decision.children(1), type, narrowed).Chosen(name, checked.nextId - 1)
 	kinds = KindTests(values)
