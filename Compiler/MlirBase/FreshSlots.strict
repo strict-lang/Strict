@@ -1,11 +1,65 @@
 has function EmitFunction
 constant Scalars = ("Number", "Boolean", "None", "Text")
+constant changedBack = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, ChangedInstance.Name)
+constant listed = MemberEntry("other", "Strict/List(Number)", List(InstructionEntry), false)
+constant Taking = MethodEntry("Take", List(MemberEntry) + listed, "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "other"), changedBack, InstructionEntry.Return(0)))
+constant Keeper = TypeEntry("Strict/Keeper", List(MemberEntry) + MemberEntry(listed, Name = "held"), (
+	Taking,
+	MethodEntry(
+		Taking,
+		Name = "Keep",
+		instructions = (
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "held"),
+			changedBack,
+			InstructionEntry.Return(0)
+		)
+	)
+))
+constant asking = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "keeper"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "names"))
+constant changedKept = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "keeper")
+constant Taken = FreshSlots(
+	EmitFunction(
+		(Keeper, EmitFunction.Shape),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			asking + InstructionEntry.Invoke(2, ("Strict/Keeper", "Take", "None", "other"), List(Number) + 1, 0) + changedKept
+		)
+	)
+)
+constant kept = FreshSlots(
+	EmitFunction(
+		Taken.function,
+		method = MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			asking + InstructionEntry.Invoke(2, ("Strict/Keeper", "Keep", "None", "other"), List(Number) + 1, 0) + changedKept
+		)
+	)
+)
+constant Shown = EmitFunction(
+	Taken.function,
+	method = MethodEntry(
+		"Run",
+		List(MemberEntry) + MemberEntry("keeper", "Strict/Keeper", List(InstructionEntry), false),
+		"None",
+		(
+			asking.First,
+			InstructionEntry(InstructionType.FieldLoad, "held", (1, 0, -1)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "names")
+		)
+	)
+)
+constant building = "from"
 constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
 IsCall(at Number, depth Number) Boolean
 	BodyWiring.FreshChecked.IsCall(3, 0) is false and FreshSlots(Carried.Dispatching).IsCall(5, 0) is false
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
-	if entry.texts(1) is "from"
+	if entry.texts(1) is building
 		isBuilt = arguments.Length > 0 and Ownership(function).IsFresh(function, at, arguments.First, depth)
 		return Layout(function).IsStruct(entry.texts(0)) or isBuilt
 	if Helpers(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in Helpers.Destining
@@ -46,3 +100,64 @@ IsLocal(name Text, at Number, depth Number, isOwn Boolean) Boolean
 		return false
 	isSelf = name is Implicit.Value and WholeFunction(function).IsInsideLoop(at) is false
 	isSelf and Implicit.Value is in Carry(function).Typed then isOwn else Ownership(function).IsOwned(name, depth + 1)
+IsChanged(at Number, register Number, name Text, depth Number) Boolean
+	kept.IsChanged(2, 3, "keeper", 0)
+	kept.IsChanged(2, 3, "names", 0) is false and kept.IsChanged(2, 2, "keeper", 0) is false
+	Taken.IsChanged(2, 3, "keeper", 0) is false
+	isResult = at < 0 or KindFacts(function).IsChanged(at, register) is false
+	isResult then false else Ownership(function).Load(at, Given(at, register, depth)) is name
+IsSpreading(at Number, depth Number) Boolean
+	Taken.IsSpreading(2, 0) and kept.IsSpreading(2, 0) is false and Taken.IsSpreading(0, 0) is false
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke or ChangeMap(function, at).CanChange(entry.texts(0)) is false
+		return false
+	for callee, name in CalleeGraph(function.types).Bodies(function, at), ChangeMap(callee, 0).Names(callee.method)
+		if depth >= 4 or FreshSlots(callee).IsHandedBack(name, depth + 1) is false
+			return true
+	false
+Callee FreshSlots
+	kept.Callee.function.method.Name is "Keep" and Taken.Callee.function.method.Name is "Take"
+	FreshSlots(CalleeGraph(function.types).Bodies(function, 2).First)
+IsHandedBack(name Text, depth Number) Boolean
+	kept.Callee.IsHandedBack(ChangedInstance.Name, 0) and Taken.Callee.IsHandedBack(ChangedInstance.Name, 0) is false
+	own = Own(name)
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is in own + name
+			if IsOwnValue(index, value.payload(0), own, depth) is false
+				return false
+	true
+Own(name Text) Texts
+	Taken.Callee.Own(ChangedInstance.Name) is ("held", "value")
+	Taken.Callee.Own("changed_0") is ("other")
+	if name is not ChangedInstance.Name
+		return List(Text) + function.method.parameters(ChangeMap(function, 0).Offset(name) - 2).Name
+	isStruct = Layout(function).IsStruct(function.type.Name)
+	(isStruct then List(Text) else Traits(function.types).StoredNames(function.type)) + Implicit.Value
+IsOwnValue(at Number, register Number, own Texts, depth Number) Boolean
+	kept.Callee.IsOwnValue(1, 0, List(Text) + "held", 0)
+	Taken.Callee.IsOwnValue(1, 0, List(Text) + "held", 0) is false
+	kind = Layout(function).Represent(KindFacts(function).KindOf(at, register))
+	if kind is in Scalars or Ownership(function).IsFresh(function, at, register, 3)
+		return true
+	writer = KindFacts(function).Writer(at, register)
+	if writer < 0
+		return false
+	if function.method.instructions(writer).kind is InstructionType.LoadVariableToRegister
+		return function.method.instructions(writer).texts(0) is in own
+	given = Given(writer, register, depth)
+	given >= 0 and IsOwnValue(writer, given, own, depth)
+Given(at Number, register Number, depth Number) Number
+	kept.Given(2, 3, 0) is 0 and Taken.Given(2, 3, 0) is Number.NotFound
+	FreshSlots(Ownership.Growing).Given(6, 4, 0) is 1
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke
+		return entry.kind is InstructionType.Add then entry.payload(1) else Number.NotFound
+	call = PayloadDecoder(entry)
+	offset = register - entry.payload(0)
+	if offset > 0 and IsSpreading(at, depth)
+		return Number.NotFound
+	if offset > 0
+		return offset is 1 then call.Instance else call.Arguments(offset - 2)
+	helper = Helpers(function, at).Helper(entry.texts(0), entry.texts(1), call.ArgumentCount)
+	isBuilt = entry.texts(1) is building and call.ArgumentCount > 0
+	isBuilt then call.Arguments.First else (helper is in Ownership.Growers then call.Instance else Number.NotFound)

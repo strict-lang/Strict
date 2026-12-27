@@ -1,0 +1,22 @@
+mutable Held Dictionary(Text, Text)
+constant key = "a"
+constant changed = "changed"
+Set(item Text)
+	Held(key) = item
+Take(other Dictionary(Text, Text))
+	Held = other
+Given Text
+	HandedKeys(Dictionary(Text, Text)).Given is "first 0"
+	mutable box = HandedKeys(Dictionary(Text, Text))
+	mutable names = Dictionary(Text, Text)
+	names(key) = "first " + Held.Length
+	box.Take(names)
+	box.Set(changed)
+	names(key)
+Read Text
+	HandedKeys(Dictionary(Text, Text)).Read is "second 0"
+	mutable box = HandedKeys(Dictionary(Text, Text))
+	box.Set("second " + Held.Length)
+	constant names = box.Held
+	box.Set(changed)
+	names(key)

@@ -186,7 +186,9 @@ IsKept(entry InstructionEntry, at Number) Boolean
 	if made.kind is InstructionType.LoadVariableToRegister
 		return IsList(entry.texts(0)) and Instances(function, 0).IsSeed(made.texts(0))
 	if made.kind is InstructionType.Invoke and IsList(entry.texts(0))
-		return FreshSlots(function).IsCall(writer, 0)
+		isResult = made.payload(0) is entry.payload(0)
+		slots = FreshSlots(function)
+		return isResult then slots.IsCall(writer, 0) else slots.IsChanged(writer, entry.payload(0), entry.texts(0), 0)
 	made.kind is in (InstructionType.LoadConstantToRegister, InstructionType.Add) or IsHarmless(made, writer)
 IsRead(at Number, register Number) Boolean
 	Growing.IsRead(2, 1)

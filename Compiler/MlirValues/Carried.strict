@@ -98,6 +98,8 @@ IsSafeUse(at Number, register Number, name Text, depth Number) Boolean
 	leaking.IsSafeUse(5, 3, "kept", 0) is false
 	escaping.IsSafeUse(5, 3, "kept", 0) is false and Looping.IsSafeUse(5, 3, "kept", 0) is false
 	entry = function.method.instructions(at)
+	if Ownership(function).IsMember(at, register)
+		return IsKeptRead(at, name, depth + 1)
 	if entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 		return IsBack(entry.texts(0), name, depth)
 	if entry.kind is InstructionType.LoopBegin and entry.payload(0) is register or depth > 6
@@ -142,7 +144,7 @@ IsKeepingCall(at Number, allowed Texts, depth Number) Boolean
 	Carrying.IsKeepingCall(2, Kept, 0) is false
 	Carried(Dispatching).IsKeepingCall(5, Kept, 0) and straying.IsKeepingCall(5, Kept, 0) is false
 	callees = CalleeGraph(function.types).Bodies(function, at)
-	if callees.Length is 0 or depth > 6
+	if callees.Length is 0 or depth > 6 or FreshSlots(function).IsSpreading(at, 0)
 		return false
 	for callees
 		callee = Carried(value, false)
