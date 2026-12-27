@@ -18,6 +18,22 @@ Of(sources Texts) ScriptBase slow
 IsCurrent Boolean slow
 	Empty.IsCurrent is false and Before.IsCurrent is false and ScriptBase.Of(used).IsCurrent
 	files.Length > 0 and KeptInference.Empty.Stamps(files) is stamps
+Infer(next ScriptBase, before TypeInference, root Text) TypeInference slow
+	constant paired = ScriptBase(KeptInference.Pair, KeptInference.Empty.Stamps(KeptInference.Pair), List(Number))
+	paired.Infer(paired, InferenceDisk.Logged, ".") is InferenceDisk.Logged
+	constant signed = ScriptBase(paired, signs = (1, 2))
+	signed.Infer(ScriptBase(signed, stamps = (3, 4)), InferenceDisk.Logged, ".") is InferenceDisk.Logged
+	Empty.Infer(paired, InferenceDisk.Logged, ".") is ResolveCheck.Inference(KeptInference.Pair)
+	started = Process.Elapsed
+	isKept = files.Length > 0 and files is next.files
+	if isKept and signs.Length > 0 and signs is next.signs
+		return before
+	past = isKept then InferenceCache.None.Keep(files, stamps, before) else InferenceCache.None
+	found = past.Update(next.files, next.stamps)
+	stamped = BinarySources(next.files, next.stamps).Indexed
+	loaded = found.types.names.Length > 0 then found else InferenceDisk(root).Load(next.files, stamped)
+	Phases.Report("Frontend / inference renewed", started)
+	loaded
 Locate(problem Text, source Text, lines = List(Text)) Text
 	Before.Locate("NameNotStored: x in A.strict:line 3", "./A.strict") is "./A.strict:line 3: NameNotStored: x"
 	told = PluralName(source).Issue(files)

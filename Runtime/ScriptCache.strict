@@ -98,7 +98,7 @@ GenericsOf(knownTypes KnownTypes) Texts
 			value
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	next = ScriptBase.Of(baseFiles)
-	nextInference = InferenceDisk(currentRoot).Load(baseFiles, BinarySources(baseFiles, next.stamps).Indexed)
+	nextInference = kept.Infer(next, inference, currentRoot)
 	isOwn = signatures.Length > 0 and kept.files is baseFiles
 	read = isOwn then ScriptDisk.Missing else ScriptDisk(currentRoot).Read(next)
 	loaded = read.entries.Length > 0 then read else kept.Carry(LinkRound(read.linker, BaseRaw, signatures), next)
