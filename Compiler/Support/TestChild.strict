@@ -74,15 +74,19 @@ TestCode Number slow
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
 	isLate then Late else testCode
-Await slow
+HasPassed Boolean slow
 	File(probe.donePath).Write("0") is not Error and File(probe.logPath).Write("ran") is not Error
-	probe.Await is not Error and File(probe.donePath).Exists is false and File(probe.logPath).Exists is false
-	probe.Await is not Error
+	probe.HasPassed and File(probe.donePath).Exists is false and File(probe.logPath).Exists is false
+	probe.HasPassed is false
+	File(probe.donePath).Write("1") is not Error and File(probe.logPath).Write("red") is not Error
+	probe.HasPassed is false
 	started = Process.Elapsed
 	for as long as File(logPath).Exists and File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
 		Process.Wait(pollSeconds)
+	isPassed = File(logPath).Exists and File(donePath).Exists and ReadCode(true) is "0"
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
+	isPassed
 ReadCode(isDone Boolean) Text slow
 	TestChild(Logger).ReadCode(false) is "1"
 	File("obj/output/TestChild.done").Write("0") is not Error and probe.ReadCode(true) is "0"

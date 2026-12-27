@@ -20,8 +20,18 @@ IsFree(executable Text, slot Text) Boolean
 Rest(files Texts) Texts slow
 	UserTests.Rest(List(Text) + "Number.strict") is ("Number.strict")
 	running = Of(files)
-	running.Wait
-	running.children.Length is 0 then files else Execute.Stale(files, true)
+	running.children.Length is 0 then files else running.Open
+Left(users EditedUsers, found Texts, path Text) Texts slow
+	UserTests.None.Left(EditedUsers.None, List(Text), "Missing.strict").Length is 0
+	children.Length is 0 then Due(users, found, path) else Open
+Open Texts slow
+	UserTests.None.Open.Length is 0
+	(Wait + Execute.Stale(Paths, true)).Unique
+Paths Texts
+	UserTests.None.Paths.Length is 0
+	UserTests(List(TestChild) + TestChild(Logger, "A.strict")).Paths is ("A.strict")
+	for children
+		value.path
 IsWorth(weights Numbers) Boolean
 	UserTests.IsWorth((2400, 2300, 900)) and UserTests.IsWorth((2400, 200, 80)) is false
 	UserTests.IsWorth(List(Number)) is false and UserTests.IsWorth(List(Number) + 9000) is false
@@ -32,9 +42,12 @@ Launch(files Texts) List(TestChild) slow
 	UserTests.Launch(List(Text)).Length is 0
 	for files
 		TestChild(Logger, value, isAlone = true).Start
-Wait slow
-	UserTests.None.Wait is not Error
+Wait Texts slow
+	UserTests.None.Wait.Length is 0
+	mutable red = List(Mutable(Text))
 	for children
-		value.Await
+		if value.HasPassed is false
+			red.Add(value.path)
 	if children.Length > 0
 		Phases.Step("Tested files that use the change side by side: " + children.Length)
+	red
