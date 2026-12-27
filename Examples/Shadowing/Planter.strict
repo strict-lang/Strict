@@ -1,0 +1,16 @@
+has rows Numbers
+constant two = Planter((1, 2))
+Planted Texts
+	two.Planted is ("2", "2")
+	for Seeds(rows.Length)
+		value
+Seeds(count Number) Texts
+	two.Seeds(3) is ("3", "3")
+	(count to Text, count to Text)
+IsCompared Boolean
+	two.IsCompared
+	other = two
+	mutable count = 0
+	for other.Seeds(5)
+		count = count + (value is in Florist.All then 10 else 1)
+	count is 2
