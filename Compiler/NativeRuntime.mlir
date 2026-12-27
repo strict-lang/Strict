@@ -2005,7 +2005,7 @@
     llvm.store %none, %untilSlot atomic release {alignment = 8 : i64} : f64, !llvm.ptr
     return %none : f64
   ^arm:
-    %text = func.call @strict_named(%message) : (f64) -> !llvm.ptr
+    %text = func.call @strict_text_ptr(%message) : (f64) -> !llvm.ptr
     %length = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
     %one = arith.constant 1 : i64
     %bytes = arith.addi %length, %one : i64

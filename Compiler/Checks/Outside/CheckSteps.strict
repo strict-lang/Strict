@@ -11,7 +11,8 @@ constant ending = "has logger\nRun\n\tlogger.Log(Asked(1e300, 0, 2))\n" + fallin
 constant falling = "Asked(at Number, place Number, left Number) Number slow\n\tFalling.Asked(1, 0, 0) is 0\n\tleft > 0 then Asked(at, place, left - 1) else 7.Bytes(at)(place)\n"
 constant moving = "has logger\nRun\n\tDirectory.Create(\"deeper\")\n\tDirectory.Change(\"deeper\")\n\tProcess.Wait(3)\n\tlogger.Log(\"moved\")\n"
 constant chosen = "steps"
-constant told = "at Falling.Run in Falling.strict"
+constant deadline = "STRICT_DEADLINE"
+constant leaving = "Moving"
 constant judged = "The new VM gives the same results as the old one"
 Run Number slow
 	home = Directory.Current
@@ -32,16 +33,20 @@ Judge slow
 	File("Falling.strict").Write(ending)
 	File("Moving.strict").Write(moving)
 	Expect("Rolling")
-	Expect("Moving")
-	Trace(Output("Falling", chosen))
+	Expect(leaving)
+	Trace(Output("Falling", chosen), "at Falling.Run in Falling.strict")
+	given = Process.Variable(deadline)
+	Process.ChangeVariable(deadline, "2")
+	Trace(Output(leaving, chosen), "Error: strict run Moving.strict ran past its limit of 2 s")
+	Process.ChangeVariable(deadline, given)
 Expect(program Text) slow
 	old = Output(program, "")
 	new = Output(program, chosen)
 	if old.Length < 2 or old is not new
 		return Error("NewVmDiffers: " + program + " gives " + new + " instead of " + old)
-Trace(shown Text) slow
-	if shown.IndexOf(told) < 0
-		return Error("CrashNamesNoMethod: " + shown)
+Trace(shown Text, wanted Text) slow
+	if shown.IndexOf(wanted) < 0
+		return Error("EndNotTold: " + wanted + " is missing in " + shown)
 Output(program Text, given Text) Text slow
 	Process.ChangeVariable(mode, given)
 	ran = Process.RunTool(CheckTests.Tool, "run " + program + ".strict", seconds)
