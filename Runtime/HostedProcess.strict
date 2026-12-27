@@ -132,13 +132,13 @@ Spawned VmValue
 	Process.ChangeVariable(hiding, "") is not Error
 	if call.MethodName is stop
 		stopped = Process.Stop(call.Arguments.First.number)
-		return stopped is Error then VmValue.OfError(stopped.Name.text) else VmValue.OfNumber(stopped)
+		return stopped is Error then VmValue.OfError(stopped.Name to Text) else VmValue.OfNumber(stopped)
 	process = Process(call.Instance.Member(0).text)
 	arguments = call.Arguments.First.text
 	if call.MethodName is start
 		return VmValue.OfNumber(process.Start(arguments))
 	launched = process.Launch(arguments)
-	launched is Error then VmValue.OfError(launched.Name.text) else VmValue.OfNumber(launched)
+	launched is Error then VmValue.OfError(launched.Name to Text) else VmValue.OfNumber(launched)
 Direct VmValue
 	HostedProcess(Sampling).Direct.kind is not "None" and HostedProcess(Sampling).Direct.IsTrue is false
 	HostedProcess(rooting).Direct is Frame.Listed(7)

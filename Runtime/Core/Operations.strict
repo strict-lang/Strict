@@ -165,7 +165,7 @@ Mix(kind Number, left VmValue, right VmValue) VmValue
 Compute(kind Number, left Number, right Number) VmValue
 	Compute(InstructionType.Divide, 6, 4).number is 1.5
 	number = Numeric(kind, left, right)
-	number is Error then VmValue.OfError(number.Name.text) else VmValue.OfNumber(number)
+	number is Error then VmValue.OfError(number.Name to Text) else VmValue.OfNumber(number)
 Numeric(kind Number, left Number, right Number) Number
 	Numeric(InstructionType.Modulo, 7, 4) is 3
 	Calculate(InstructionType.Modulo, dimensionError, VmValue.OfNumber(1)) is dimensionError

@@ -184,7 +184,7 @@ Hosted VmValue
 	if name is not in (callText, textSlot, "NumbersSlot")
 		return Copy(library, name, call.Arguments.First.number)
 	result = Raw(library, name)
-	result is Error then VmValue.OfError(result.Name.text) else VmValue.OfNumber(result)
+	result is Error then VmValue.OfError(result.Name to Text) else VmValue.OfNumber(result)
 Raw(library Library, name Text) Number
 	Calling.Raw(Library("missing.dll"), callText) is Error
 	argument = call.Arguments.First

@@ -83,7 +83,7 @@ Contained VmValue
 	Hosted(HostedJson.Unnumbered).Contained.kind is "Strict/Error"
 	Hosted(SystemCall).Contained.text is Hosted(SystemCall).Result.text
 	result = Result
-	result is Error then VmValue.OfError(result.Name.text) else result
+	result is Error then VmValue.OfError(result.Name to Text) else result
 Read(name Text) Text
 	Hosted(SystemCall).Read(current) is Directory.Current
 	name is input then Process.Input else name is inputLine then Process.InputLine else Directory.Current
