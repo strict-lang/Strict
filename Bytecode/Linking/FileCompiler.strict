@@ -201,7 +201,7 @@ Unparsable(lines Texts) Number
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	FileCompiler.IsResolved("./Logger.strict", InferenceDisk.Logged, Logging + "./Learning/Text.strict") is false
-	hiding = FindHiding(files - source)
+	hiding = FindHiding(files - source, source)
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
 	if hiding is not ""
 		unresolved = List(Text) + hiding
@@ -217,7 +217,7 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	FileCompiler.Unfound(("Run", "	Scene.Start"), TypeChoice.Scenes, "Main.strict").IndexOf("AmbiguousType: Scene") > 0
 	FileCompiler.Unfound(("Run", "	LogoApp/Scene.Start"), TypeChoice.Scenes, "Main.strict") is ""
 	FileCompiler.Unfound(("Run", "	UnfoundBody.Start"), noTexts, "Main.strict").IndexOf("TypeNotFound: UnfoundBody") > 0
-	hiding = FindHiding(files - main)
+	hiding = FindHiding(files - main, main)
 	if hiding is not ""
 		return hiding
 	missing = Mentions(lines).Missing(files)
@@ -228,14 +228,19 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 		if value.IndexOf("AmbiguousType") > 0
 			return value
 	""
-FindHiding(files Texts) Text slow
+FindHiding(files Texts, main = "") Text slow
 	FileCompiler.FindHiding(List(Text) + "./Learning/Text.strict").StartsWith("./Learning/Text.strict:line 1: TypeNames")
 	FileCompiler.FindHiding(("./Text.strict", "./Learning/Scene.strict")) is ""
+	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "./Main.strict") is ""
+	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "../Other/Main.strict") is not ""
 	root = RealPath.Key(TypeSource.Absolute(TypeSource.Root))
+	beside = Beside.Of(files)
+	project = beside.Project(main)
 	for files
 		name = Path(value).FileName.RemoveExtension.text
 		folder = Path(TypeSource.Absolute(value)).PathOnly.text
-		if name is in TypeChoice.Reserved and RealPath.Key(folder) is not root and InstalledLibrary.HasTypes(folder) is false
+		isHiding = name is in TypeChoice.Reserved and beside.Project(value) is project
+		if isHiding and RealPath.Key(folder) is not root and InstalledLibrary.HasTypes(folder) is false
 			issue = TypeChoice.BaseHidden + ": " + name + " is the name of a base type, rename it"
 			return ResolveCheck.Locate(value, 1, issue)
 	""
