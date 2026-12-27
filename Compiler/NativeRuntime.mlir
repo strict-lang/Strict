@@ -13764,6 +13764,23 @@
   ^plain:
     return %value : f64
   }
+  // an error that no call has given a line yet, 0 for every other value: the text and the traces of it get the line then
+  func.func private @strict_error_untold(%value: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %failed = func.call @strict_is_failure(%value) : (f64) -> i1
+    cf.cond_br %failed, ^look, ^done(%zero : f64)
+  ^look:
+    %error = func.call @strict_failed_error(%value) : (f64) -> f64
+    %block = func.call @strict_ptr(%error) : (f64) -> !llvm.ptr
+    %tracesSlot = llvm.getelementptr %block[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %traces = llvm.load %tracesSlot : !llvm.ptr -> f64
+    %count = func.call @strict_list_length(%traces) : (f64) -> f64
+    %isUntold = arith.cmpf oeq, %count, %zero : f64
+    %untold = arith.select %isUntold, %value, %zero : f64
+    cf.br ^done(%untold : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   func.func private @strict_trace(%value: f64, %where: !llvm.ptr, %line: i64) -> f64 {
     %failed = func.call @strict_is_failure(%value) : (f64) -> i1
     cf.cond_br %failed, ^trace, ^done(%value : f64)

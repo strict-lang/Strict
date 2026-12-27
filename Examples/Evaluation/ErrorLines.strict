@@ -1,0 +1,24 @@
+has text
+constant noFile = "obj/output/NoSuchFile.txt"
+constant none = "none"
+constant words = ErrorLines("x")
+Convert Text
+	ErrorLines("5").Convert is none
+	words.Convert is "line 8"
+	found = text to Number
+	found is Error then "line " + found.Stacktraces(0).Line else none
+Read(path Text) Text slow
+	words.Read(noFile).IndexOf("at ErrorLines.Read(path ") > 0
+	words.Read(noFile).EndsWith("line 13")
+	content = File(path).ReadText
+	content is Error then content to Text else none
+Cut(word Text) Text
+	words.Cut("abcd") is none
+	words.Cut("a").EndsWith("line 18")
+	piece = word.Substring(1, 2)
+	piece is Error then piece to Text else none
+Total(numbered Texts) Text
+	words.Total(("1", "2")) is none
+	words.Total(("1", "x")).EndsWith("line 23")
+	parsed = numbered to Numbers
+	parsed is Error then parsed to Text else none
