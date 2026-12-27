@@ -18,6 +18,8 @@ constant Nested = BinaryFile("./obj/output/NamedNested.strict")
 constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant Helped = ClashCheck.Of(BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
 constant strictExtension = ".strict"
+constant page = "Page"
+constant Gaming = ClashCheck(BinaryFile("./Games/A/Menu.strict"), List(Text) + "./Engine/Page.strict", Mentions.MarkNames(List(Text) + page), 0, "", List(Text))
 Of(file BinaryFile, sources Texts) ClashCheck
 	Helped.built is 0 and Helped.used.Length is 0
 	marked = Mentions.MarkNames(SourceFiles(".").Mention(file.source))
@@ -29,6 +31,10 @@ With(file BinaryFile, other Text) ClashCheck
 	ClashCheck.Of(file, (other, file.source))
 IsClashing(candidate Text, short Text) Boolean slow
 	Helped.IsClashing("./App/Helper.strict", "Helper")
+	Gaming.IsClashing("./Other/Page.strict", page) and Gaming.IsClashing("./Games/A/Ui/Page.strict", page)
+	Gaming.IsClashing("./Games/B/Page.strict", page) is false
+	if FileScope.IsHidden(cache.source, candidate)
+		return false
 	if IsShadowing(candidate, short)
 		return true
 	isFound = Mentions.IsKnown(short, used) and IsQualified(candidate, short) is false
