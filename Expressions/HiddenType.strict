@@ -129,6 +129,9 @@ IsUntraited(type Text, trait Text) Boolean
 		if types.DeclaredType(type, value, 3) is ""
 			return true
 	false
+Values ValueFits
+	HiddenType(TypeInference(HiddenType.Tagged, List(Scope))).Values.names is HiddenType.Tagged.names
+	ValueFits(inference.types.names, inference.types.members, inference.types.parameters, inference.types.positions)
 Hint(origin Text, name Text) Text
 	HiddenType.Hint("local Size", "Size") is ", local Size hides the type Size, use outer.Size"
 	HiddenType.Hint("jobs.Outcome", "Outcome") is ", jobs.Outcome hides the type Outcome, use outer.Outcome"

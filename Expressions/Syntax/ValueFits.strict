@@ -38,7 +38,7 @@ constant plain = ("Boolean", "Number", "Text")
 constant listOf = "List("
 constant mapOf = "Dictionary("
 constant spelled = ("Text", "Character", "Characters")
-constant trait = " trait"
+constant Trait = " trait"
 constant Enumerated = " enumerated"
 constant Marked = "true"
 constant fromTypes = "from types"
@@ -87,13 +87,17 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	Sample.IsListFitting("Text", "Unknowns", 2) and Sample.IsListFitting("Text", "Generics", 2)
 	Sample.IsListFitting("Range", "Numbers", 2) and Sample.IsListFitting("Range", "Texts", 2) is false
 	Sample.IsListFitting("Bag", "Numbers", 2) and Sample.IsListFitting("Text", "Characters", 2)
+	Sample.IsListFitting("Text", "List(Text, Number)", 2) is false
+	Sample.IsListFitting("Texts", "List(Text, Number)", 2) is false
+	Sample.IsListFitting("Range", "List(Numbers)", 2) is false and Sample.IsListFitting("Numbers", "List(Numbers)", 2)
 	items = Items(given)
 	kinds = Items(wanted)
 	if items.Length is 0 or kinds.First is given
-		return kinds.First is in open + given or IsHeld(given, wanted, depth)
-	isPaired = items.Length > 1 and kinds.Length > 1
-	for items
-		if Fits(value, kinds((isPaired then index else 0).Minimum(kinds.Length - 1)), depth - 1) is false
+		return kinds.Length is 1 and kinds.First is in open + given or IsHeld(given, wanted, depth)
+	isRow = items.First is not in open and IsKnown(items.First) and IsList(items.First) is false
+	for Range(0, items.Length.Maximum(kinds.Length))
+		kind = kinds(value.Minimum(kinds.Length - 1))
+		if isRow and IsList(kind) or Fits(items(value.Minimum(items.Length - 1)), kind, depth - 1) is false
 			return false
 	true
 IsHeld(given Text, wanted Text, depth Number) Boolean
@@ -116,7 +120,7 @@ IsTaken(given Text, wanted Text, depth Number) Boolean
 	Sample.IsTaken("Meter", "Shape", 2) and Sample.IsTaken("Number", "Missing", 2) is false
 	Sample.IsTaken("Numbers", "Number", 2) is false
 	kinds = Of(wanted, members).types
-	if Of(wanted, parameters).TypeOf(trait) is Marked
+	if Of(wanted, parameters).TypeOf(Trait) is Marked
 		return IsList(given) or given is in plain + TypeName.Character
 	if wanted is in plain or given + wanted is "TextCharacter"
 		return wanted is not in (TypeName.Number, TypeName.Boolean) and given is in spelled

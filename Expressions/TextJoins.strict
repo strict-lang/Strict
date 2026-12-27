@@ -8,8 +8,8 @@ constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
 constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any", "mixed"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers", "List(Numbers)", "Any", "List(Number or Text)"))
 constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "kinds is sizes", "nested is sizes.Slice(0, 1)", "2 is in any")
-constant uneven = ("names + mixed", "sizes - (1, name)", "names < (2, name)", "sizes * mixed")
-constant even = ("mixed + sizes", "mixed + mixed", "names + sizes", "nested + (1, name)", "mixed - (1, name)", "sizes + (1, 2)")
+constant uneven = ("names + mixed", "sizes - (1, name)", "names < (2, name)", "sizes * mixed", "nested + (1, name)")
+constant even = ("mixed + sizes", "mixed + mixed", "names + sizes", "mixed - (1, name)", "sizes + (1, 2)")
 constant orText = " or "
 constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
@@ -84,7 +84,9 @@ Issue(node Node, scope Scope, current Scope) Text
 	if isTyped is false and isCompared is false
 		return ""
 	right = inference.TypeOf(node.children(1), scope, current)
-	unequal = isCompared then Differ(node, left, right) else Choose(node, (left, right))
+	differing = isCompared then Differ(node, left, right) else Choose(node, (left, right))
+	isOpen = differing is not "" or isCompared is false
+	unequal = isOpen then differing else OperandFits(HiddenType(inference).Values).Refuse(node, left, right)
 	if unequal is not "" or isTyped is false
 		return unequal
 	negated = Negate(node, left)
@@ -170,13 +172,16 @@ Operator(node Node, left Text, right Text) Text
 	lacking = LoneOperand.Lack(node, isListed then left else "")
 	if lacking is not ""
 		return lacking
-	joining = right is TypeName.Text or inference.types.IsPlural(right)
-	isJoined = node.text is "+" and (left is TypeName.Text or left is TypeName.Number and joining)
+	valued = HiddenType(inference).Values
+	isNumbered = left is TypeName.Number and right is TypeName.Text
+	isJoined = node.text is "+" and (left is TypeName.Text or isNumbered or OperandFits(valued).IsAdded(left, right))
 	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is
-	if isJoined or isOpen or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
+	isTyped = inference.types.IsKnown(left) or valued.IsList(left)
+	if isJoined or isOpen or isTyped is false or valued.IsKnown(right) is false
 		return ""
 	refused = Refuse(node, left, right)
-	refused is "" then Compare(node, left, right) else refused
+	changed = refused is "" then OperandFits(valued).Change(node, left, right) else refused
+	changed is "" and valued.IsList(left) is false then Compare(node, left, right) else changed
 Refuse(node Node, left Text, right Text) Text
 	operating.Refuse(Parser(Tokenizer("c * 2").Tokens).Parse, TypeName.Character, TypeName.Number) is Arithmetic
 	operating.Refuse(Parser(Tokenizer("1 + c").Tokens).Parse, TypeName.Number, TypeName.Character) is Coded
@@ -199,7 +204,8 @@ Bracket(node Node, left Text, right Text) Text
 	operating.Issue(Read("2 - (name)"), Keyed, None).StartsWith("ArgumentTypeMismatch: name in brackets")
 	operating.Issue(Read("sizes * (4)"), Keyed, None) is ""
 	operating.Issue(Read("2 * (3 + 4)"), Keyed, None) is "" and operating.Issue(Read("2 + (3)"), Keyed, None) is ""
-	operating.Issue(Read("2 * (3, 4)"), Keyed, None) is ""
+	operating.Bracket(Read("2 * (3, 4)"), TypeName.Number, "Numbers") is ""
+	operating.Issue(Read("2 * (3, 4)"), Keyed, None) is "ArgumentTypeMismatch: Number.* got a Numbers for a Number"
 	owner = ArgumentTypes(inference).Owner(left, node.text)
 	declared = inference.types.ParameterScope(owner).TypeOf(node.text + " types")
 	list = node.children(1)
@@ -217,7 +223,7 @@ Mix(node Node, left Text, right Text) Text
 	operating.Issue(Read("names + true"), Keyed, None).EndsWith("adds a Boolean to a list of Text")
 	operating.Issue(Read("names + 2"), Keyed, None) is ""
 	operating.Issue(Read("sizes + 2"), Keyed, None) is ""
-	operating.Issue(Read("nested + 2"), Keyed, None) is ""
+	operating.Mix(Read("nested + 2"), "List(Numbers)", TypeName.Number) is ""
 	operating.Unequal(uneven) is uneven and operating.Unequal(even).Length is 0
 	Split.Mix(Read("letters + money"), "Letters", "Money").EndsWith("letters + money adds a Money to a list of Letter")
 	Split.Mix(Read("letters + money"), "Letters", "Moneys") is not ""
@@ -237,7 +243,7 @@ Mix(node Node, left Text, right Text) Text
 	isMixed then argumentTypeMismatch + node + " adds a " + right + " to a list of " + elements.First else ""
 Read(line Text) Node
 	Read("2 + 1").text is "+"
-	Parser(Tokenizer(line).Tokens).Parse
+	LoneOperand.Read(line)
 Compare(node Node, left Text, right Text) Text
 	operating.Compare(Parse(9), TypeName.Number, TypeName.Text).StartsWith("ArgumentTypeMismatch: Number.-")
 	operating.Compare(Parse(9), TypeName.Number, TypeName.Number) is ""
@@ -256,7 +262,10 @@ Compare(node Node, left Text, right Text) Text
 		return Overloads(inference.types).Unfit(node, left, node.text, List(Text) + right)
 	declared = checker.Declare(left, node.text).First
 	parameter = declared is "Other" then left else declared
-	if parameter is "" or checker.IsMismatch(right, parameter) is false
+	valued = HiddenType(inference).Values
+	isGeneric = inference.types.IsKnown(right) is false and valued.IsList(right) is false
+	isWrong = isGeneric then valued.IsWrong(right, parameter) else checker.IsMismatch(right, parameter)
+	if parameter is "" or isWrong is false
 		return ""
 	argumentTypeMismatch + left + "." + node.text + " got a " + right + " for a " + parameter
 Several(node Node, types Texts, scope Scope) Text
@@ -265,14 +274,17 @@ Several(node Node, types Texts, scope Scope) Text
 	Split.Issue(Use(3), Lettered, None) is "" and Split.Issue(Use(4), Lettered, None) is ""
 	Split.Issue(Use(5), Lettered, None) is "" and Split.Issue(Use(6), Lettered, None) is ""
 	Split.Issue(Use(7), Lettered, None) is Refused and Split.Issue(Use(8), Lettered, None) is ""
-	Split.Issue(Use(9), Lettered, None) is "" and Split.Issue(Use(10), Lettered, None) is ""
+	Split.Issue(Use(9), Lettered, None) is Refused and Split.Issue(Use(10), Lettered, None) is ""
 	Split.Issue(Use(11), Lettered, None) is "" and Split.Issue(Use(12), Lettered, None) is ""
 	Split.Issue(Node(NodeKind.MethodCall, "+", Use(0).children), Lettered, None) is ""
 	Split.Issue(Node(NodeKind.Binary, "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
 	instances = Instantiation(inference.types)
 	for types
-		isSame = types(0) is types(1) and index is 0 and node.text is not Keyword.Is
-		isSingle = types(1 - index) is TypeName.Number or isSame
+		other = types(1 - index)
+		isSame = types(0) is other and index is 0 and node.text is not Keyword.Is
+		isApart = index is 0 and node.text is "+" and OperandFits(HiddenType(inference).Values).IsLoose(value, other)
+		isCompared = other is TypeName.Text and node.text is in ("<", ">", "<=", ">=")
+		isSingle = other is TypeName.Number or isSame or isApart or isCompared
 		operand = node.children(index)
 		if isSingle and IsBorrowed(value, node.text, index) and instances.IsTypeName(operand, scope) is false
 			return "OperatorNeedsOneMember: " + operand + isText + value + Members(value) + Advice

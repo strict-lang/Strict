@@ -259,15 +259,18 @@ Alone(node Node, scope Scope, current Scope) Text
 	Sizing.Alone(LoneOperand.Read("either + 1"), LoneOperand.Eithers, Counted) is ""
 	Sizing.Alone(LoneOperand.Read("-names"), Scope("names", "Texts"), Counted).EndsWith("write names * -1")
 	Sizing.Alone(LoneOperand.Read("-size"), Scope("size", "Size"), Counted) is ""
+	Sizing.Alone(LoneOperand.Read("true and names"), Scope("names", "Texts"), Counted).EndsWith("a Texts for a Boolean")
 	composition = Composition(inference.types)
+	mutable types = List(Mutable(Text))
 	for LoneOperand.Operands(node)
 		type = inference.TypeOf(value, scope, current)
+		types.Add(type)
 		kind = composition.Unwrap(type)
 		isWhole = kind is in Whole or ListFits(inference.types).IsList(kind) or composition.IsRecord(kind)
 		asking = LoneOperand.Ask(value, type) + (isWhole then LoneOperand.Flip(node, type) else "")
 		if asking is not ""
 			return asking
-	""
+	OperandFits(HiddenType(inference).Values).Combine(node, types)
 Parse(line Text) Node
 	Parse("if flag").Kind is NodeKind.If
 	StatementParser(Tokenizer(line).Tokens).ParseStatement

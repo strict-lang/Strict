@@ -1,0 +1,179 @@
+has valued ValueFits
+constant Sample = OperandFits(ValueFits.Sample)
+constant enumerable = "any"
+constant missing = "MethodNotFound: "
+constant mismatch = "ArgumentTypeMismatch: "
+constant numbers = "Numbers"
+constant Counting = ("Sum", "Average", "Median", "Normalized")
+constant needed = ("+", "/", "/", "/")
+constant sorting = ("Sorted", "Order", "Minimum", "Maximum", "IndexOfMinimum", "IndexOfMaximum")
+constant sorted = ", sort by numbers or texts: list.SortedBy(keys), keys has the "
+constant Asking = Counting + sorting
+constant scaling = ("*", "/")
+constant ordering = ("<", ">", "<=", ">=")
+constant looking = (Keyword.IsIn, Keyword.IsNotIn)
+Refuse(node Node, left Text, right Text) Text
+	Sample.Refuse(LoneOperand.Read("a is b"), "Meter", "Boolean").EndsWith(": a is b compares a Meter with a Boolean")
+	Sample.Refuse(LoneOperand.Read("a is Boolean"), "Meter", "Boolean") is ""
+	Sample.Refuse(LoneOperand.Read("a is b"), "Meter", "Number") is ""
+	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Boolean") is "MethodNotFound: Boolean.in"
+	Sample.Refuse(LoneOperand.Read("a is in b"), "Numbers", "Range").EndsWith("looks for a Numbers in a Range")
+	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Range") is ""
+	if node.text is not in looking
+		isCompared = node.children.Last.text is not right and IsApart(left, right)
+		return isCompared then mismatch + node + " compares a " + left + " with a " + right else ""
+	held = Hold(right)
+	if held is TypeName.None
+		return missing + right + ".in"
+	isForeign = held is TypeName.Text then valued.IsWrong(held, left) else IsUnlike(left, held)
+	isForeign then mismatch + node + " looks for a " + left + " in a " + right else ""
+Combine(node Node, types Texts) Text
+	Sample.Combine(LoneOperand.Read("a and b"), ("Boolean", "Boolean")) is ""
+	Sample.Combine(LoneOperand.Read("a or b"), ("Number", "Meter")) is ""
+	Sample.Combine(LoneOperand.Read("a and b"), ("Text", "Text")) is "MethodNotFound: Text.and"
+	Sample.Combine(LoneOperand.Read("a xor b"), ("Boolean", "Number")).EndsWith("Boolean.xor got a Number for a Boolean")
+	Sample.Combine(LoneOperand.Read("not a"), "Text") is ""
+	Sample.Combine(LoneOperand.Read("Number or Text"), ("Number", "Text")) is ""
+	if types.Length < 2 or node.children.Last.text is types.Last
+		return ""
+	if IsLogical(types.First) is false
+		return missing + types.First + "." + node.text
+	wanted = valued.IsWrong(types.First, TypeName.Boolean) then TypeName.Number else TypeName.Boolean
+	isFitting = IsLogical(types.Last) and valued.IsWrong(types.Last, wanted) is false
+	isFitting then "" else Explain(node, types.First, types.Last, wanted)
+Change(node Node, left Text, right Text) Text
+	Sample.Change(LoneOperand.Read("a * b"), "Texts", "Number") is "MethodNotFound: Texts.*"
+	Sample.Change(LoneOperand.Read("a * b"), "Numbers", "Number") is ""
+	Sample.Change(LoneOperand.Read("a / b"), "Numbers", "Text").EndsWith("Numbers./ got a Text for a Numbers")
+	Sample.Change(LoneOperand.Read("a + b"), "Texts", "Numbers") is ""
+	Sample.Change(LoneOperand.Read("a + b"), "Texts", "Plain") is not ""
+	Sample.Change(LoneOperand.Read("a + b"), "Texts", "Meter") is not ""
+	Sample.Change(LoneOperand.Read("a + b"), "Numbers", "Meter") is ""
+	Sample.Change(LoneOperand.Read("a < b"), "Numbers", "Number") is not ""
+	Sample.Change(LoneOperand.Read("a < b"), "List(Number, Text)", "List(Text, Number)") is ""
+	items = valued.Items(left)
+	isScaled = node.text is in scaling
+	if items.Length is not 1 or isScaled and IsOwner(items.First, node.text)
+		return items.Length is 0 then Power(node, left) else ""
+	if isScaled and IsNumeric(items.First) is false
+		return missing + left + "." + node.text
+	wanted = isScaled then numbers else left
+	isSingle = isScaled is false and valued.IsList(right) is false
+	isElement = isScaled is false and node.text is not in ordering and IsElement(right, left, node.text)
+	isApart = valued.IsWrong(right, wanted) or node.text is in ordering and valued.IsWrong(left, right)
+	isElement or isSingle is false and isApart is false then "" else Explain(node, left, right, wanted)
+IsElement(type Text, list Text, operator Text) Boolean
+	Sample.IsElement("Number", "Texts", "+") and Sample.IsElement("Number", "Texts", "-") is false
+	Sample.IsElement("Texts", "Numbers", "+") and Sample.IsElement("Texts", "Numbers", "-") is false
+	Sample.IsElement("List(Number, Text)", "List(List(Number or Text))", "+")
+	Sample.IsElement("List(Number, Text)", "List(Numbers)", "+") is false
+	Sample.IsElement("Character", "Texts", "+") and Sample.IsElement("Character", "Numbers", "+") is false
+	added = valued.IsList(type) then valued.Items(type) else List(Text)
+	isWritten = type is TypeName.Number and list is "Texts" or added.Length is 1 and IsBase(added.First)
+	isPlain = operator is "+" and isWritten and IsBase(valued.Items(list).First)
+	isRow = valued.IsList(type) and valued.IsWrong(type, valued.Items(list).First) is false
+	isSpelled = type is TypeName.Character and valued.IsWrong(TypeName.Text, valued.Items(list).First) is false
+	isPlain or isRow or isSpelled or type is not TypeName.Character and IsAdded(type, list)
+IsBase(type Text) Boolean
+	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false
+	type is in (TypeName.Number, TypeName.Text, TypeName.Boolean, TypeName.Character)
+Explain(node Node, left Text, right Text, wanted Text) Text
+	Sample.Explain(LoneOperand.Read("a - b"), "Number", "Text", "Number").EndsWith(": Number.- got a Text for a Number")
+	mismatch + left + "." + node.text + " got a " + right + " for a " + wanted
+IsAdded(left Text, right Text) Boolean
+	Sample.IsAdded("Number", "Numbers")
+	Sample.IsAdded("Plain", "Plains")
+	Sample.IsAdded("Plain", "Shapes")
+	(Sample.IsAdded("Range", "List(Numbers)") or Sample.IsAdded("Bag", "List(Numbers)")) is false
+	(Sample.IsAdded("Numbers", "List(Numbers)") or Sample.IsAdded("Numbers", "Numbers")) is false
+	(Sample.IsAdded("Number", "Texts") or Sample.IsAdded("Plain", "Numbers") or Sample.IsAdded("Text", "Text")) is false
+	items = valued.Items(right)
+	isNested = valued.IsList(left) or items.Length > 0 and valued.IsList(items.First)
+	if items.Length is not 1 or isNested or valued.IsList(right) is false or valued.IsWrong(left, items.First)
+		return false
+	isTrait = valued.Of(items.First, valued.parameters).TypeOf(ValueFits.Trait) is ValueFits.Marked
+	isTrait or valued.IsWrong(items.First, left) is false or valued.Of(items.First, valued.members).types.Length is 0
+IsLoose(type Text, other Text) Boolean
+	Sample.IsLoose("Plain", "Meter") and Sample.IsLoose("Plain", "Plains") is false
+	(Sample.IsLoose("Plain", "Text") or Sample.IsLoose("Plain", "Any")) is false
+	isOpen = valued.IsKnown(other) is false or other is in (TypeName.Text, TypeName.Error)
+	(isOpen or IsAdded(type, other)) is false
+IsLogical(type Text) Boolean
+	Sample.IsLogical("Boolean") and Sample.IsLogical("Meter") and Sample.IsLogical("Texts") is false
+	Sample.IsLogical("Plain") is false
+	Sample.IsLogical("Character") is false
+	type is not TypeName.Character and valued.IsWrong(type, TypeName.Boolean) is false or IsNumeric(type)
+IsNumeric(type Text) Boolean
+	Sample.IsNumeric("Number") and Sample.IsNumeric("Meter") and Sample.IsNumeric("Missing") and Sample.IsNumeric("Tone")
+	(Sample.IsNumeric("Plain") or Sample.IsNumeric("Character") or Sample.IsNumeric("Boolean")) is false
+	isEnum = valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated) is ValueFits.Marked
+	isTaken = isEnum or valued.IsWrong(TypeName.Number, type) is false
+	type is not TypeName.Character and isTaken and valued.IsWrong(type, TypeName.Number) is false
+Reduce(node Node, type Text) Text
+	Sample.Reduce(LoneOperand.Read("items.Average"), "Plain").StartsWith("MethodNotFound: Plain./, items.Average needs it")
+	Sample.Reduce(LoneOperand.Read("items.Sum"), "Numbers").StartsWith("MethodNotFound: Numbers.+")
+	Sample.Reduce(LoneOperand.Read("items.Sum"), "Text") is ""
+	Sample.Reduce(LoneOperand.Read("items.Sum"), "Boolean") is ""
+	Sample.Reduce(LoneOperand.Read("items.Median"), "Meter") is ""
+	Sample.Reduce(LoneOperand.Read("items.Length"), "Plain") is ""
+	at = Counting.Index(node.text)
+	if at < 0 or IsNumeric(type) or at is 0 and IsBase(type) or at < 2 and IsOwner(type, needed(at))
+		return ""
+	missing + type + "." + needed(at) + ", " + node + " needs it, only a list of numbers has a " + node.text
+Sort(node Node, type Text, methods Scope) Text
+	constant ordered = Scope("<", "Boolean")
+	Sample.Sort(LoneOperand.Read("items.Order"), "Plain", ordered) is ""
+	Sample.Sort(LoneOperand.Read("items.Order"), "Plain", ValueFits.None).StartsWith("OperatorNeedsOneMember: items.Order")
+	Sample.Sort(LoneOperand.Read("items.Order"), "Shape", ValueFits.None).IndexOf("compares Shapes without a <") > 0
+	Sample.Sort(LoneOperand.Read("items.Order"), "Meter", ValueFits.None) is ""
+	members = valued.Of(type, valued.members).names
+	isOrdered = (methods.TypeOf("<") + methods.TypeOf(node.text.EndsWith("Maximum") then ">" else "<")) is not ""
+	isSortable = isOrdered or members.Length is 1 or valued.IsList(type) or IsBase(type) or IsNumeric(type)
+	if isSortable or node.text is not in sorting
+		return ""
+	held = members.Length > 1 then "s of " + Text.Combine(members, ", ") else "s without a <"
+	key = members.Length > 1 then members.First else "number"
+	"OperatorNeedsOneMember: " + node + " compares " + type + held + sorted + key + " of each"
+IsOwner(type Text, operator Text) Boolean
+	(Sample.IsOwner("Number", "*") or Sample.IsOwner("Meter", "*") or Sample.IsOwner("Numbers", "*")) is false
+	if valued.IsList(type) or IsBase(type)
+		return false
+	kinds = valued.Of(type, valued.members).types
+	isHeld = kinds.Length is 1 and kinds.First is not type and IsOwner(kinds.First, operator)
+	isHeld or operator is in valued.Of(type, valued.parameters).names
+Power(node Node, type Text) Text
+	Sample.Power(LoneOperand.Read("a ^ b"), "Bag") is "MethodNotFound: Bag.^"
+	Sample.Power(LoneOperand.Read("a ^ b"), "Meter") is ""
+	Sample.Power(LoneOperand.Read("a - b"), "Bag") is ""
+	isOpen = node.text is not in ("%", "^") or IsOwner(type, node.text) or IsNumeric(type)
+	isOpen then "" else missing + type + "." + node.text
+IsUnlike(left Text, right Text) Boolean
+	Sample.IsUnlike("Meter", "Boolean") and Sample.IsUnlike("Numbers", "Character")
+	(Sample.IsUnlike("Meter", "Number") or Sample.IsUnlike("Number", "Meter")) is false
+	(Sample.IsUnlike("Bag", "Numbers") or Sample.IsUnlike("Numbers", "Bag")) is false
+	Sample.IsUnlike("Numbers", "Number") and Sample.IsUnlike("Number", "Numbers") is false
+	isSingle = valued.IsList(left) and valued.IsList(right) is false
+	valued.IsWrong(left, right) and (isSingle or valued.IsWrong(right, left))
+IsApart(left Text, right Text) Boolean
+	Sample.IsApart("Number", "Numbers") and Sample.IsApart("Meter", "Numbers") and Sample.IsApart("Numbers", "Character")
+	(Sample.IsApart("Text", "Texts") or Sample.IsApart("Texts", "Text") or Sample.IsApart("Rows", "Numbers")) is false
+	isSpelled = left + right is in ("TextTexts", "TextsText")
+	isSwapped = valued.IsList(right) and valued.IsList(left) is false
+	isListed = valued.IsList(left) and valued.IsList(right)
+	(isSpelled or isListed) is false and (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
+Hold(type Text) Text
+	Sample.Hold("Numbers") is "Number" and Sample.Hold("Range") is "Number" and Sample.Hold("Text") is "Text"
+	Sample.Hold("Bag") is "Number" and Sample.Hold("Boolean") is "None" and Sample.Hold("Square") is "None"
+	Sample.Hold("Dictionary(Text, Number)") is "Text" and Sample.Hold("Missing") is enumerable
+	Sample.Hold("Number") is "None" and Sample.Hold("Tone") is enumerable
+	items = valued.Items(type)
+	if type.StartsWith("Dictionary(")
+		return TypeParts(type).Arguments.First
+	if items.Length > 0 or type is TypeName.Text
+		return items.Length is 1 then items.First else (type is TypeName.Text then type else enumerable)
+	if type is in (TypeName.Boolean, TypeName.Number)
+		return TypeName.None
+	kinds = valued.Of(type, valued.members).types
+	own = valued.Of(type, valued.parameters)
+	isOpen = valued.IsKnown(type) is false or "in" is in own.names or own.TypeOf(ValueFits.Enumerated) is not ""
+	isOpen then enumerable else (kinds.Length is 1 then Hold(kinds.First) else TypeName.None)
