@@ -50,27 +50,11 @@ Start(arguments Texts) Number native
 		count = StepCode.Give(value)
 	count is arguments.Length then StepCode.Launch(entry) else Number.NotFound
 Load Text native
-	StepCode.Connect > 0 and Sample.Load is ""
+	StepCode.Connect > 0 and Sample.Load is "" and StepImage(StepProgram.Version).Load is ""
 	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll"
-	mutable problem = ""
-	for text.Split(StepProgram.Parting)
-		problem = problem + Keep(value)
-	problem
-Keep(part Text) Text native
-	StepImage.Keep("value kStepImage $5") is "" and StepCode.IsCompiled("kStepImage")
-	StepImage.Keep(StepProgram.Version) is ""
-	StepImage.Keep("method StepImage 12\nreturn #7") is "" and StepCode.Enter("StepImage", List(Number)) is 7
-	StepImage.Keep("method StepImage 13\nreturn #8") is "" and StepCode.Enter("StepImage", List(Number)) is 8
-	first = part.StartsWith(StepProgram.Stored) then part.Substring(0, part.IndexOf("\n")) else part.Split(" ")(0)
-	name = part.Split(" ")(1)
-	if part.StartsWith(given)
-		return StepCode.Place(name, After(part, given + name))
-	if part.StartsWith(StepProgram.Stored)
-		return StepCode.Keep(name, After(part, first)) > 0 then "" else "NotEnoughMemory"
-	part.StartsWith(linked) then Link(part.Substring(linked.Length)) else ""
-Link(library Text) Text native
-	StepImage.Link("obj/output/Missing Steps.dll") is "MissingLibrary: obj/output/Missing Steps.dll"
-	StepCode.IsLinked(library) then "" else "MissingLibrary: " + library
-After(part Text, head Text) Text
-	StepImage.After("method A\nmov 1 $2", "method A") is "mov 1 $2"
-	part.Substring(head.Length + 1, part.Length - head.Length - 1)
+	StepImage("value kStepImage $5").Load is "" and StepCode.IsCompiled("kStepImage")
+	StepImage("method StepImage 12\nreturn #7").Load is "" and StepCode.Enter("StepImage", List(Number)) is 7
+	StepImage("method StepImage 13\nreturn #0.8").Load is "" and StepCode.Enter("StepImage", List(Number)) is 0.8
+	StepImage("method A 1\nreturn #-1.25\n\nmethod B 2\nreturn #2e3").Load is ""
+	StepCode.Enter("A", List(Number)) is -1.25 and StepCode.Enter("B", List(Number)) is 2000
+	StepCode.Load(text)

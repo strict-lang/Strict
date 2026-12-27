@@ -21,6 +21,7 @@ constant staleFile = Answer(Answer.Character.Stamped(0), Types = Single).Keep(".
 constant staleDep = Answer(Answer.Character.Stamped(0), Types = Answer.Pair).Keep(".")
 constant keptTypes = Answer(keptA, Types = Single)
 constant keptSame = Answer(keptA, folder = "PkgA|./S.strict|*|shown")
+constant stepped = Answer(First, folder = ".|./A.strict|steps")
 constant broken = "$Broken"
 constant shown = "shown"
 constant testCommand = "test"
@@ -82,13 +83,14 @@ Key(folder Text, arguments Texts) Text
 	AnswerCache.Key(".", (testCommand, "A.strict", "Area")) is ".|./A.strict|Area"
 	AnswerCache.Key(".", (testCommand, "A.strict", "fail-fast")) is ".|./A.strict|" + TestCodegen.Fast
 	AnswerCache.Key("PkgA", (testCommand, "S.strict", shown)) is not "PkgB|./S.strict|*|shown"
-	if arguments.Length < 2 or arguments(0) is not in (testCommand, buildCommand, "run", "check")
+	if arguments.Length < 2 or arguments(0) is not in (testCommand, buildCommand, "run", "check", Scripted.Linking)
 		return folder
 	if arguments(0) is testCommand
 		return TestRequest(List(Text)).Key(folder, arguments)
 	AnswerKey(folder, arguments(0), arguments(1)).Value
 Last(folder Text, arguments Texts) Answer
 	AnswerCache.Last(".", List(Text) + buildCommand).folder is ""
+	AnswerCache.Keep(stepped.folder, stepped).Last(".", (Scripted.Linking, "A.strict")).folder is ".|./A.strict|steps"
 	AnswerCache.Keep(".|./A.strict|", keptA).Last(".", (testCommand, "B.strict", ".", "unit")).folder is ".|./A.strict|"
 	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", (testCommand, "A.strict", shown)).Types.Length is 0
 	AnswerCache.Keep(builtA.folder, builtA).Last(".", (buildCommand, "Games/B/B.strict")).folder is ""

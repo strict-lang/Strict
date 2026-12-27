@@ -130,7 +130,8 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 		return code is 0 then value else ScriptCache(value, code = 0)
 	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
 	File(scratch).InMemory(Text.Combine(lines, "\n"))
-	found = InferenceDisk(currentRoot).ChosenFiles(scratch, SourceFiles(currentRoot).Of(scratch)) - scratch
+	start = skip is not "" and File(skip).Exists then skip else scratch
+	found = InferenceDisk(currentRoot).ChosenFiles(start, SourceFiles(currentRoot).Of(start)) - scratch
 	issue = FileCompiler.Unfound(lines, found, skip is "" then Scripted.Path else skip)
 	File(scratch).InMemory("")
 	if issue is not ""

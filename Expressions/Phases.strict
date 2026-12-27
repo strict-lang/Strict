@@ -29,8 +29,9 @@ Choose(command Text)
 Setting(command Text, isProfiled Boolean) Text
 	Phases.Setting("build", false) is "1" and Phases.Setting("check", false) is "1"
 	Phases.Setting("run", true) is hidden
+	Phases.Setting("steps", true) is "1" and Phases.Setting("steps", false) is hidden
 	Phases.Setting("test", true) is "1" and Phases.Setting("test", false) is hidden
-	command is in ("build", "check") or command is "test" and isProfiled then "1" else hidden
+	command is in ("build", "check") or command is in ("test", "steps") and isProfiled then "1" else hidden
 Join(isJoined Boolean)
 	Process.ChangeVariable(shown, isJoined then joined else "1")
 Told Number

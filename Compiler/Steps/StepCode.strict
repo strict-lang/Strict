@@ -1,8 +1,6 @@
 Store(name Text, steps Text) Text
-Keep(name Text, steps Text) Number
-Place(name Text, content Text) Text
+Load(image Text) Text
 IsCompiled(name Text) Boolean
-IsLinked(library Text) Boolean
 Digest(text Text) Text
 Enter(name Text, inputs Numbers) Number
 Give(argument Text) Number

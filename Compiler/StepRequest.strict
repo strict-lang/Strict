@@ -54,10 +54,12 @@ IsKept(setting = Process.Variable(switch)) Boolean native
 Make(ran Answer, source Text, inputs Text) Answer native
 	constant linked = Scripted("Run Number\n\t7").RanWith((Scripted.Linking, "Seven.strict"), ".", Answer.Empty)
 	Stepping.Make(linked, "obj/output/Seven.strict", "").code is 0 and File("obj/output/obj/Seven.steps").Exists
+	Stepping.Make(linked, "obj/output/Seven.strict", "").emission.notes.calls.Length > 0
+	File("obj/output/obj/Seven.steps.emitted.notes").Exists
 	Stepping.Make(Answer(linked, code = 3), "", "").code is 3
 	if arguments(0) is not Scripted.Linking or ran.code is not 0
 		return ran
-	mutable module = Module(ran.script.rawTypes, source)
+	mutable module = Module(ran.script.rawTypes, source, ran.emission)
 	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
 	program = module.Text
 	problem = NativeBuild.Failure(program)
@@ -65,16 +67,15 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	saved = problem is "" then StepImage.Save(place, program, StepImage.Note(libraries, inputs)) else Error(problem)
 	if saved is Error
 		logger.Log(saved.Name)
-	Answer(ran, code = saved is Error then 1 else 0)
-Module(types List(TypeEntry), source Text) EmitModule native
+	Answer(ran, code = saved is Error then 1 else 0, emission = module.memory.Kept(module.Cached))
+Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
 	cached = StepImage.Place(source) + emitted
-	stamp = CodegenStamp(TypeSource.Root).Current(Process.Current.executable)
-	memory = EmissionMemory.Empty.Prepared(stamp).Recalled(cached)
+	memory = known.Prepared(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
+	folder = NativeFolder(gated = types)
+	compiled = folder.Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory)
 	EmitModule(
-		NativeFolder(gated = types).Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory),
-		Cached = cached,
-		memory = memory
+		compiled, Cached = cached, memory = EmissionMemory(memory.Recalled(cached), inlined = compiled.memory.inlined)
 	)
 Finish(code Number, setting = Process.Variable(switch)) Number native
 	Running.Finish(3, "") is 3 and Running.Finish(1, Scripted.Linking) is 1

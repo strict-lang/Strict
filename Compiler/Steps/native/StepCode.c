@@ -478,11 +478,37 @@ static int pooled(assembly* made, cell value)
 	made->pool[made->pooled] = value;
 	return made->pooled++ | 0x8000;
 }
+static int64_t whole_number(const char* text)
+{
+	int isNegative = *text == '-';
+	uint64_t number = 0;
+	for (text += isNegative; *text >= '0' && *text <= '9'; text++)
+		number = number * 10 + (uint64_t)(*text - '0');
+	return (int64_t)(isNegative ? 0 - number : number);
+}
+/* Up to 15 digits with or without a point: both parts are exact, so their quotient is the right number */
+static double decimal(const char* text, const char* end)
+{
+	static const double tens[] = { 1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15 };
+	const char* digits = text + (*text == '-');
+	const char* at = digits;
+	const char* point = 0;
+	int64_t number = 0;
+	for (; at < end && at - digits < 16 && ((*at >= '0' && *at <= '9') || (*at == '.' && !point)); at++)
+		if (*at == '.')
+			point = at;
+		else
+			number = number * 10 + (*at - '0');
+	if (at < end || at - digits - (point != 0) > 15)
+		return strtod(text, 0);
+	double value = point ? (double)number / tens[end - point - 1] : (double)number;
+	return digits > text ? -value : value;
+}
 static int operand(assembly* made, const char* text, const char* end)
 {
 	cell value;
 	if (*text == '$')
-		value.i = text[1] == '0' && text[2] == 'x' ? (int64_t)strtoull(text + 1, 0, 16) : strtoll(text + 1, 0, 10);
+		value.i = text[1] == '0' && text[2] == 'x' ? (int64_t)strtoull(text + 1, 0, 16) : whole_number(text + 1);
 	else if (*text == '~')
 	{
 		value.f = strtof(text + 1, 0);
@@ -491,7 +517,7 @@ static int operand(assembly* made, const char* text, const char* end)
 	else if (*text == '#' && text[1] == '0' && text[2] == 'x')
 		value.i = (int64_t)strtoull(text + 1, 0, 16);
 	else if (*text == '#')
-		value.d = strtod(text + 1, 0);
+		value.d = decimal(text + 1, end);
 	else if (*text == '&')
 	{
 		const char* name = strchr(text, '@') + 1;
@@ -511,7 +537,7 @@ static int operand(assembly* made, const char* text, const char* end)
 			made->owned[made->named++] = named;
 	}
 	else
-		return atoi(text);
+		return (int)whole_number(text);
 	return pooled(made, value);
 }
 /* A call of a method that has steps goes to them, a compiled function is called with the form of its inputs */
@@ -540,8 +566,8 @@ static int64_t free_cell(const char* text)
 {
 	int64_t most = 0;
 	for (const char* at = text; *at; at++)
-		if (*at == ' ' && at[1] >= '0' && at[1] <= '9' && atoi(at + 1) >= most)
-			most = atoi(at + 1) + 1;
+		if (*at == ' ' && at[1] >= '0' && at[1] <= '9' && whole_number(at + 1) >= most)
+			most = whole_number(at + 1) + 1;
 	return most;
 }
 static int assemble(assembly* made, const char* text)
@@ -565,7 +591,7 @@ static int assemble(assembly* made, const char* text)
 			while (!is_end(*end))
 				end++;
 			if (*from == '>' && jumps < 2)
-				targets[jumps++] = atoi(from + 1);
+				targets[jumps++] = (int32_t)whole_number(from + 1);
 			else if (count < 80)
 			{
 				made->isLocal = 0;
@@ -629,28 +655,41 @@ static int assemble(assembly* made, const char* text)
 static int making;
 static void begin(void) { while (__atomic_exchange_n(&making, 1, __ATOMIC_ACQUIRE)) while (__atomic_load_n(&making, __ATOMIC_RELAXED)) ; }
 static void end(void) { __atomic_store_n(&making, 0, __ATOMIC_RELEASE); }
+/* A place all methods are made in, one after the other, it grows with the longest one */
+static cell* making_place(size_t cells)
+{
+	static cell* place;
+	static size_t held;
+	if (cells > held)
+	{
+		free(place);
+		held = cells * 2;
+		place = (cell*)malloc(held * sizeof(cell));
+	}
+	return place;
+}
 /* Makes the words of a method from its text, false with the problem when that is not possible */
 static int make(method* stored, const char* source, char* problem)
 {
 	size_t size = strlen(source), lines = 2;
 	for (size_t index = 0; index < size; index++)
 		lines += source[index] == '\n';
-	assembly made = { (cell*)calloc(2 * size + 2 * lines, sizeof(cell)), (cell*)calloc(size + 1, sizeof(cell)),
-		(int64_t*)calloc(lines, sizeof(int64_t)), (int64_t*)calloc(lines, sizeof(int64_t)) };
-	int isGood = assemble(&made, source) && made.pooled < 0x8000;
-	free(made.starts);
-	free(made.jumping);
-	if (isGood)
+	cell* place = making_place(3 * size + 4 * lines + 1);
+	assembly made = { place, place + 2 * size + 2 * lines };
+	made.starts = (int64_t*)(made.pool + size + 1);
+	made.jumping = made.starts + lines;
+	if (!assemble(&made, source) || made.pooled >= 0x8000)
 	{
-		body* whole = (body*)malloc(sizeof(body));
-		*whole = (body){ made.code, made.pool, made.cells };
-		__atomic_store_n(&stored->body, whole, __ATOMIC_RELEASE);
-		return 1;
+		memcpy(problem, made.problem, sizeof made.problem);
+		return 0;
 	}
-	free(made.code);
-	free(made.pool);
-	memcpy(problem, made.problem, sizeof made.problem);
-	return 0;
+	body* whole = (body*)malloc(sizeof(body) + (size_t)(made.used + made.pooled) * sizeof(cell));
+	cell* code = (cell*)(whole + 1);
+	memcpy(code, made.code, (size_t)made.used * sizeof(cell));
+	memcpy(code + made.used, made.pool, (size_t)made.pooled * sizeof(cell));
+	*whole = (body){ code, code + made.used, made.cells };
+	__atomic_store_n(&stored->body, whole, __ATOMIC_RELEASE);
+	return 1;
 }
 /* Stores the steps of a method, one a line, and says what is wrong with them, nothing when they are complete */
 STRICT_EXPORT double StepCode_Store(double self, double name, double text)
@@ -661,23 +700,6 @@ STRICT_EXPORT double StepCode_Store(double self, double name, double text)
 	end();
 	return strict_text_result(isGood ? "" : problem);
 }
-/* Keeps the steps of a method as text until it is called: a program calls few of its methods when it starts */
-STRICT_EXPORT double StepCode_Keep(double self, double name, double text)
-{
-	size_t size = (size_t)strict_text_size(text);
-	char* kept = malloc(size + 1);
-	if (!kept)
-		return strict_fail("NotEnoughMemory");
-	memcpy(kept, strict_text(text), size);
-	kept[size] = 0;
-	begin();
-	method* later = find_method(strict_text(name), strlen(strict_text(name)));
-	free(later->text);
-	later->text = kept;
-	__atomic_store_n(&later->body, 0, __ATOMIC_RELEASE);
-	end();
-	return 1;
-}
 /* The first call of a method: steps the compiler wrote and nobody can read are a fault of strict, the program ends */
 static const body* prepare(method* named)
 {
@@ -686,7 +708,6 @@ static const body* prepare(method* named)
 	int isGood = named->body || (named->text && make(named, named->text, problem));
 	if (isGood)
 	{
-		free(named->text);
 		named->text = 0;
 	}
 	const body* made = named->body;
@@ -705,18 +726,18 @@ STRICT_EXPORT double StepCode_IsCompiled(double self, double name)
 	return found && (found->address || found->local) ? 1 : 0;
 }
 /* Opens a compiled library, C code beside a type is built into one: its functions are looked up when a step names them */
-STRICT_EXPORT double StepCode_IsLinked(double self, double library)
+static int is_linked(const char* library)
 {
 #if defined(_WIN32)
-	void* found = (void*)LoadLibraryA(strict_text(library));
+	void* found = (void*)LoadLibraryA(library);
 #elif defined(__wasm__)
 	void* found = 0;
 #else
-	void* found = dlopen(strict_text(library), RTLD_NOW);
+	void* found = dlopen(library, RTLD_NOW);
 #endif
 	if (found && opened < LIBRARIES)
 		libraries[opened++] = found;
-	return found ? 1 : 0;
+	return found != 0;
 }
 static uint64_t mixed(uint64_t left, uint64_t right)
 {
@@ -794,9 +815,8 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 }
 static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
 /* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */
-STRICT_EXPORT double StepCode_Place(double self, double name, double content)
+static void* placed(const char* text)
 {
-	const char* text = strict_text(content);
 	size_t size = strlen(text), used = 0;
 	cell none[1];
 	assembly made = { 0, none };
@@ -815,6 +835,53 @@ STRICT_EXPORT double StepCode_Place(double self, double name, double content)
 		operand(&made, text, text + size);
 		*(cell*)place = none[0];
 	}
-	find_method(strict_text(name), strlen(strict_text(name)))->address = place;
-	return strict_text_result("");
+	return place;
+}
+/* Takes a part of an image: a value and a library at once, a method as text until its first call, a start calls few of them */
+static const char* take(char* part)
+{
+	char* name = strchr(part, ' ');
+	char* rest = name ? strchr(name + 1, ' ') : 0;
+	if (!strncmp(part, "library ", 8))
+		return is_linked(part + 8) ? 0 : part + 8;
+	if (!rest || (strncmp(part, "value ", 6) && strncmp(part, "method ", 7)))
+		return 0;
+	method* found = find_method(name + 1, (size_t)(rest - name - 1));
+	if (*part == 'v')
+		found->address = placed(rest + 1);
+	else
+	{
+		char* first = strchr(rest, '\n');
+		found->text = first ? first + 1 : 0;
+		__atomic_store_n(&found->body, 0, __ATOMIC_RELEASE);
+	}
+	return 0;
+}
+/* Takes all parts of an image, an empty line is between two of them, and says what is missing. The text stays in memory */
+STRICT_EXPORT double StepCode_Load(double self, double image)
+{
+	static _Thread_local char problem[300];
+	size_t size = (size_t)strict_text_size(image);
+	char* text = malloc(size + 1);
+	const char* missing = 0;
+	if (!text)
+		return strict_text_result("NotEnoughMemory");
+	memcpy(text, strict_text(image), size);
+	text[size] = 0;
+	begin();
+	for (char *part = text, *at = text; part; )
+	{
+		char* line = memchr(at, '\n', (size_t)(text + size - at));
+		at = line ? line + 1 : 0;
+		if (at && *at != '\n')
+			continue;
+		if (at)
+			*line = 0;
+		const char* lost = take(part);
+		missing = missing ? missing : lost;
+		part = at = at ? at + 1 : 0;
+	}
+	end();
+	snprintf(problem, sizeof problem, missing ? "MissingLibrary: %s" : "%s", missing ? missing : "");
+	return strict_text_result(problem);
 }
