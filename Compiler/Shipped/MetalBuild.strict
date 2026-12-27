@@ -3,6 +3,12 @@ has files RuntimeFiles
 constant Optimized = "--target=nvptx64-nvidia-cuda -O2 -S -emit-llvm -Wno-override-module "
 constant gpuOptLl = ".gpu.opt.ll"
 constant quote = "\""
+constant ending = "\\00"
+constant withheld = "\\01"
+constant kernelNames = "  llvm.mlir.global internal constant @k"
+constant Named = kernelNames + "R(\"R\\00Rs\\00\") : !llvm.array<5 x i8>"
+constant NamedOnly = kernelNames + "R(\"\\00Rs\\00\\00\") : !llvm.array<5 x i8>"
+constant tableStart = "@strict_gpu_names(\""
 constant Sample = MetalBuild("clang", RuntimeFiles.Shipped)
 Source(base Text) Text
 	Sample.Source("obj/output/missing").StartsWith("clang failed")
@@ -17,4 +23,34 @@ Inline(host Text, source Text) Text
 	constants = ConstantPool(TextOps.Joined, 0)
 	global = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"" + constants.Escape(source, false) + "\\00\\00\")"
 	length = constants.EscapedLength(source, false) + 2
-	host.Substring(0, host.Length - 1) + global + " : !llvm.array<" + length + " x i8>\n}"
+	known = Text.Combine(Withhold(host, source), "\n")
+	known.Substring(0, known.Length - 1) + global + " : !llvm.array<" + length + " x i8>\n}"
+Withhold(host Text, source Text) Texts
+	Sample.Withhold(Named, "// parameters Rs 7\n") is (NamedOnly)
+	Sample.Withhold("module {\n}", "").Length is 2
+	for host.Lines
+		value.StartsWith(kernelNames) then Rename(value, source) else value
+Rename(line Text, source Text) Text
+	Sample.Rename(Named, "") is Named.Replace("R\\00Rs\\00", "\\01\\00\\00\\00\\00")
+	start = line.IndexOf("\"") + 1
+	inside = line.Substring(start, line.IndexOf("\"", start) - start)
+	names = Text.Combine(Keep(inside.Split(ending), source), ending)
+	kept = names + Padding(inside.Length - names.Length)
+	named = kept.Replace(ending, "") is "" then withheld + kept.Substring(ending.Length) else kept
+	line.Substring(0, start) + named + line.Substring(start + inside.Length)
+Keep(names Texts, source Text) Texts
+	Sample.Keep(("R", "Rs"), "// parameters Rs 7") is ("", "Rs")
+	for names
+		("// parameters " + value + " ") is in source then value else ""
+Padding(count Number) Text
+	Sample.Padding(2) is "\\00\\00" and Sample.Padding(0) is ""
+	for count
+		ending
+FindUnanswered(runtime Text) Texts native
+	Sample.FindUnanswered("@strict_gpu_names(\"cuA\\00cuB\\00\") llvm.func @strict_metal_cuA(").First is "cuB"
+	MetalBuild("clang", RuntimeFiles.Edited).FindUnanswered(RuntimeFiles.Edited.Read("NativeRuntime.mlir")).Length is 0
+	functions = runtime + files.Read("NativeRuntimeDarwin.mlir")
+	start = runtime.IndexOf(tableStart) + tableStart.Length
+	for runtime.Substring(start, runtime.IndexOf("\\00\")", start) - start).Split("\\00")
+		if functions.IndexOf("@strict_metal_" + value + "(") < 0
+			value

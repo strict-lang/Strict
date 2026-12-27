@@ -1157,7 +1157,7 @@ static void start(char* command)
 	pid_t made;
 	posix_spawn(&made, "/bin/sh", 0, 0, words, environ);
 }
-static int is_running(int64_t id) { return !kill((pid_t)id, 0) || errno == EPERM; }
+static int is_running(int64_t id) { return id > 0 && (!kill((pid_t)id, 0) || errno == EPERM); }
 #endif
 static char* whole_file(const char* path, size_t* size)
 {

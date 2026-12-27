@@ -30089,6 +30089,7 @@
     %bytes = arith.constant 536870912 : i64
     return %bytes : i64
   }
+  llvm.mlir.global internal @strict_gpu_yields(0 : i64) : i64
   llvm.mlir.global internal constant @strict_gpu_short_text("\4B\00\00\00\00\00\00\00\4B\00\00\00\00\00\00\00Error: GpuMemoryFull: needed %lld MB, free %lld MB on GPU (512 MB reserve)\0A\00") : !llvm.array<92 x i8>
   func.func private @strict_gpu_allocated(%bytes: i64, %mayTake: i1) -> i64 {
     %zero = arith.constant 0 : i64
@@ -30129,6 +30130,12 @@
     %isFull = arith.cmpi ult, %freeAfter, %needed : i64
     cf.cond_br %isFull, ^outOfVram, ^allocate
   ^outOfVram:
+    // the GPU of a Mac shares the memory of the CPU, the loop runs there instead of ending the program
+    %yieldsSlot = llvm.mlir.addressof @strict_gpu_yields : !llvm.ptr
+    %yields = llvm.load %yieldsSlot : !llvm.ptr -> i64
+    %isYielding = arith.cmpi ne, %yields, %zero : i64
+    cf.cond_br %isYielding, ^done(%zero : i64), ^full
+  ^full:
     %megabyte = arith.constant 1048576 : i64
     %neededMb = arith.divui %needed, %megabyte : i64
     %freeMb = arith.divui %freeAfter, %megabyte : i64
@@ -30731,6 +30738,14 @@
   }
   func.func private @strict_gpu_dispatched(%ptx: !llvm.ptr, %name: !llvm.ptr, %slot: !llvm.ptr, %count: i64, %source: f64, %kind: i64, %values: !llvm.ptr, %valueCount: i64, %mask: i64, %rows: i64, %dots: i64, %lanes: i64, %group: i64, %packedFormat: i64, %guards: i64) -> f64 {
     %zero = arith.constant 0.0 : f64
+    // a loop without a translated kernel has the name \01 (MetalBuild.Rename), the CPU runs it
+    %nameStart = llvm.load %name : !llvm.ptr -> i8
+    %withheldStart = arith.constant 1 : i8
+    %isWithheld = arith.cmpi eq, %nameStart, %withheldStart : i8
+    cf.cond_br %isWithheld, ^withheld, ^translated
+  ^withheld:
+    return %zero : f64
+  ^translated:
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^worker, ^host
   ^worker:
@@ -31247,6 +31262,12 @@
   llvm.mlir.global internal constant @strict_gpu_full_text("\AA\00\00\00\00\00\00\00\AA\00\00\00\00\00\00\00Error: GpuMemoryFull: the GPU loop %s needs %lld MB, the GPU memory has no room left for it. To make this fit into your GPU VRAM, please reduce resolution and/or length.\0A\00") : !llvm.array<187 x i8>
   // a loop that belongs on the GPU and finds no room for its result ends the program instead of running on the CPU
   func.func private @strict_gpu_full(%name: !llvm.ptr, %bytes: i64) {
+    %none = arith.constant 0 : i64
+    %yieldsSlot = llvm.mlir.addressof @strict_gpu_yields : !llvm.ptr
+    %yields = llvm.load %yieldsSlot : !llvm.ptr -> i64
+    %isYielding = arith.cmpi ne, %yields, %none : i64
+    cf.cond_br %isYielding, ^done, ^stop
+  ^stop:
     %megabyte = arith.constant 1048576 : i64
     %megabytes = arith.divui %bytes, %megabyte : i64
     %formatLengths = llvm.mlir.addressof @strict_gpu_full_text : !llvm.ptr
@@ -31254,6 +31275,8 @@
     %printed = llvm.call @printf(%format, %name, %megabytes) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %code = arith.constant 1 : i32
     llvm.call @exit(%code) : (i32) -> ()
+    cf.br ^done
+  ^done:
     return
   }
   llvm.mlir.global internal constant @strict_gpu_failed_text("\30\00\00\00\00\00\00\00\30\00\00\00\00\00\00\00Error: a loop on the GPU read outside of a list\0A\00") : !llvm.array<65 x i8>
