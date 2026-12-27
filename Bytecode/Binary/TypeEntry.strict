@@ -166,7 +166,7 @@ UsedTypes Texts
 		if value.IsConstant is false
 			types.Add(value.typeName)
 	for methods
-		types = types + value.SignatureTypes + value.InvokedTypes
+		types = types + value.SignatureTypes + InvokedTypes(value.instructions).Types
 	for types
 		if value.StartsWith("Strict/")
 			value

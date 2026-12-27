@@ -146,9 +146,14 @@ IsLost(type Text, declared Text, isOther Boolean) Boolean
 	IsWide(declared) then IsHeld(type, declared) is false else isOther
 IsWide(type Text) Boolean
 	plain.IsWide("Number or Text") and plain.IsWide("List(Number or Text)") and plain.IsWide("Number") is false
+	traited.IsWide("Desk") and traited.IsWide("Desks") and traited.IsWide("Desk(Guard)") is false
 	traited.IsWide("Checker") and traited.IsWide("Checkers") and traited.IsWide("Guard") is false
 	isList = inference.types.IsPlural(type) or type.StartsWith("List(")
 	element = isList then inference.types.ElementType(type) else type
+	members = inference.types.MembersOf(element)
+	for element.IndexOf("(") > 0 or "Generic" is in members.types then List(Text) else members.names
+		if Instantiation(inference.types).Position(element, value) >= 0
+			return true
 	Alternatives(element).Length > 1 or inference.types.ParameterScope(element).TypeOf(trait) is "true"
 IsHeld(type Text, declared Text) Boolean
 	plain.IsHeld("Text", "Number or Text") and plain.IsHeld("Number or Text", "Number or Text or Boolean")

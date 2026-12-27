@@ -1,0 +1,8 @@
+has Weighed
+has Layers Number
+Weigh Number
+	Bale(4).Weigh is 8
+	Layers * 2
+Pick(other Weighed) Weighed
+	Bale(4).Pick(Bale(5)).Weigh is 10
+	other.Weigh > Weigh then other else value

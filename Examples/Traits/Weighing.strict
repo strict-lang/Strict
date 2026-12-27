@@ -1,0 +1,13 @@
+has label Text
+Listed Text
+	Weighing("a").Listed is "((a, (3)), (a, (4)))"
+	(Slip(label, Parcel(3)), Slip(label, Bale(4))) to Text
+Changed Text
+	Weighing("a").Changed is "a3 a8"
+	mutable slip Slip = Slip(label, Parcel(3))
+	first = Told(slip)
+	slip = Slip(label, Bale(4))
+	first + " " + Told(slip)
+Told(slip) Text
+	Weighing("a").Told(Slip("b", Bale(4))) is "b8"
+	slip.Label + slip.Goods.Weigh
