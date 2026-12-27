@@ -119,12 +119,18 @@ Guarded Texts
 	for LoadReuse(function.method.instructions).InvokeReads(entry)
 		loaded = Temp("wl" + index)
 		checked = Check(index, kinds(index))
-		lines = lines + function.Load(loaded, "%r" + entry.payload(value)) + checked
+		lines = lines + function.Load(loaded, "%r" + entry.payload(value)) + Cells(index, kinds(index)) + checked
 	span = WholeSpan(WholeFunction(function).Callee(entry), position)
 	lines + span.Lines + guard.Join(Conditions(kinds.Length) + span.Checks)
+Cells(number Number, kind Text) Texts
+	Calling.Cells(0, "i").Length is 0
+	Calling.Cells(1, "p") is ("    %t1pair1 = llvm.getelementptr %wfailed[3] : (!llvm.ptr) -> !llvm.ptr, i64")
+	if kind is not in ("p", "d")
+		return List(Text)
+	List(Text) + WholeDescribed(position, number).Place(WholeFields.Pair + number, 1)
 Check(number Number, kind Text) Texts
 	Calling.Check(0, "i").First is "    %t1wh0t = llvm.intr.trunc(%t1wl0) : (f64) -> f64"
-	Calling.Check(0, "p").First is "    %t1wa0 = func.call @strict_list_bytes(%t1wl0) : (f64) -> !llvm.ptr"
+	Calling.Check(0, "p").First is "    %t1wa0q = func.call @strict_list_bytes(%t1wl0) : (f64) -> !llvm.ptr"
 	if kind is "t"
 		return WholeDescribed(position, number).Lines(Temp("wl" + number))
 	if kind is "o"
@@ -169,7 +175,8 @@ Usable(prefix Text, kind Text) Texts
 		return (packed, lanes, indent + prefix + "o = arith.cmpi eq, " + prefix + "k, " + prefix + "l : i64")
 	address = indent + prefix + "i = llvm.ptrtoint " + prefix + "p : !llvm.ptr to i64"
 	present = (address, indent + prefix + "o = arith.cmpi ne, " + prefix + "i, " + Temp("whz") + IrText.OfI64)
-	WholeFields(function).Convert(prefix + "v", kind, prefix + "p") + present
+	bytes = indent + prefix + "p = func.call @strict_list_bytes(" + prefix + "v) : (f64) -> !llvm.ptr"
+	List(Text) + bytes + present
 EmitCouple(prefix Text) Texts
 	Calling.EmitCouple("%a").First is "    %axv = func.call @strict_two_x(%av) : (f64) -> f64"
 	Calling.EmitCouple("%a")(1) is "    %axt = llvm.intr.trunc(%axv) : (f64) -> f64"
@@ -191,15 +198,14 @@ Conditions(count Number) Texts
 		Temp("wh" + index + "o")
 Present(number Number, kind Text) Texts
 	Calling.Present(0, "p").Last is "    %t1wh0o = arith.cmpi ne, %t1wh0i, %t1whz : i64"
-	Calling.Present(0, "d").First is "    %t1wa0 = func.call @strict_list_lanes(%t1wl0) : (f64) -> !llvm.ptr"
+	Calling.Present(0, "d").First is "    %t1wa0q = func.call @strict_list_lanes(%t1wl0) : (f64) -> !llvm.ptr"
 	Text.Combine(Calls(Calling.function, 1).Emitted).IndexOf("^bb1wholecall") > 0
 	Calling.Usable("%a", "d")(1) is "    %al = arith.constant 33 : i64"
 	Calling.Usable("%a", "p")(1) is "    %ai = llvm.ptrtoint %ap : !llvm.ptr to i64"
 	Calling.Usable("%a", "p").First is "    %ap = func.call @strict_list_bytes(%av) : (f64) -> !llvm.ptr"
 	pointer = Temp("wa" + number)
-	listed = kind is "d" then "strict_list_lanes" else "strict_list_bytes"
-	bytes = indent + pointer + " = func.call @" + listed + "(" + Temp("wl" + number) + ") : (f64) -> !llvm.ptr"
-	List(Text) + bytes + WholeGuard(function, position).Present(pointer, number)
+	described = WholeValues(position).Describe(pointer, Temp("wl" + number), kind, Temp(WholeFields.Pair + number))
+	described + WholeGuard(function, position).Present(pointer + "q", number)
 Direct Texts
 	halvedCall is in Calling.Direct
 	Calling.Direct.Last is "    llvm.store %t1wf, %r1 : f64, !llvm.ptr"

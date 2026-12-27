@@ -1,0 +1,45 @@
+has items Bytes
+constant many = 20000
+constant wrap = 251
+constant long = ReachedBytes(ReachedBytes.Fill(many))
+constant fault = Error("IndexOutOfRange")
+Fill(count Number) Bytes
+	ReachedBytes.Fill(3) is (0, 1, 2)
+	for count
+		value % wrap
+Move(by Number) Bytes
+	long.Move(0) is long.items
+	long.Move(1) is fault
+	long.Move(-3).Slice(0, 4) is (168, 169, 170, 0)
+	long.Move(-1 - many) is fault
+	ReachedBytes((7, 8, 9)).Move(-1) is (9, 7, 8)
+	for items.Length
+		items(value + by)
+Cut(first Number, last Number) Bytes
+	long.Cut(3, many).Length is many - 3
+	long.Cut(3, many).Last is long.items.Last
+	long.Cut(3, many + 1) is fault
+	long.Cut(-1, many).Slice(0, 3) is (170, 0, 1)
+	long.Cut(5, 5).Length is 0
+	long.Cut(many, many).Length is 0
+	for Range(first, last)
+		items(value)
+Pair(by Number) Bytes
+	long.Pair(0).First is 0
+	long.Pair(1) is fault
+	long.Pair(-1).Slice(0, 3) is (170, 0, 1)
+	ReachedBytes(ReachedBytes.Fill(0)).Pair(5).Length is 0
+	for items.Length
+		Add(items, value + by) % wrap
+Add(bytes Bytes, at Number) Number
+	ReachedBytes.Add((7, 8), 1) is 15
+	ReachedBytes.Add((7, 8), 2) is fault
+	bytes(at) + bytes(0) + bytes(at) - bytes(at)
+Grow(count Number, by Number) Bytes
+	ReachedBytes((7, 8)).Grow(3, 0) is (7, 8, 7, 8, 7)
+	ReachedBytes((7, 8)).Grow(3, 1) is (7, 8, 8, 8, 8)
+	ReachedBytes((7, 8)).Grow(3, 2) is fault
+	mutable grown = items
+	for count
+		grown.Add(grown(value + by))
+	grown

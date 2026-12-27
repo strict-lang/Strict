@@ -12,7 +12,6 @@ constant Remaining = WholeStatements(remainingTypes.function, 2, remainingTypes.
 constant FloatRemaining = WholeStatements(remainingTypes.function, 2, "fff", remainingTypes.Part(1), "fff")
 constant Copies = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2))
-constant Bytes = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Lanes = WholeStatements(WholeFunction.Painted, 0, "ii", "iidiii", "i")
 constant Reading = InstructionEntry(InstructionType.IndexCall, "colors", (1, 0, -1))
 constant narrowing = WholeStatements(WholeNarrow.Summing, 6, "iiiiii", "ii", "iiiiiii")
@@ -112,19 +111,6 @@ Arguments(entry InstructionEntry, kinds Texts) Texts
 	for reads
 		lines = lines + Load("a" + index, entry.payload(value), kinds(index))
 	lines + WholeText(function).Own(At(position), kinds.Length, reads.Length)
-Read(entry InstructionEntry) Texts
-	Row.At(15).Emitted(2) is "    %t15s = llvm.getelementptr %t15p[%t15i] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
-	Row.At(15).Emitted(5) is "    llvm.store %t15c, %r13 : i64, !llvm.ptr"
-	Row.At(15).Read(KernelSamples.Rows(15))(2).EndsWith("[%t15i]" + Bytes)
-	Lanes.Read(Reading)(4) is "    %t0c = arith.extui %t0b : i32 to i64"
-	kind = Variable(entry.texts(0))
-	pointer = WholeValues(position).Load(Temp("p"), IrText.ValuePrefix + entry.texts(0), kind, kind)
-	element = kind is "d" then "i32" else "i8"
-	indexed = Temp("p") + "[" + Temp("i") + "]"
-	slot = IrText.Indent + Temp("s") + " = llvm.getelementptr " + indexed + Bytes.Replace("i8", element)
-	read = IrText.Indent + Temp("b") + " = llvm.load " + Temp("s") + " : !llvm.ptr -> " + element
-	widened = IrText.Indent + Temp("c") + arithExtui + Temp("b") + colon + element + " to i64"
-	pointer + Load("i", entry.payload(1), "i") + slot + read + widened + Store("c", "i", entry.payload(0))
 EmitReturn(entry InstructionEntry) Texts
 	Halving.At(4).Emitted(1) is "    return %t4 : i64"
 	Halving.At(4).EmitReturn(WholeTypes.Halves(4)).Last is "    return %t4 : i64"
@@ -160,7 +146,7 @@ Register(register Number) Text
 	Halving.Register(2) is "i"
 	registers(register) to Text
 Variable(name Text) Text
-	Lanes.Read(Reading)(2).EndsWith("[%t0i]" + Bytes.Replace("i8", "i32"))
+	"    %t0c = arith.extui %t0b : i32 to i64" is in WholeText(Lanes.function).Read(Lanes, Reading)
 	Row.Variable("pixels") is "p"
 	variables(function.VariableNames.Index(name)) to Text
 At(at Number) WholeStatements
@@ -169,7 +155,7 @@ At(at Number) WholeStatements
 	Row.At(12).Emitted(0) is "    %t12c = arith.constant 0x4010000000000000 : f64"
 	Row.At(15).Emitted(0) is "    %t15p = llvm.load %v_pixels : !llvm.ptr -> !llvm.ptr"
 	Row.At(15).Emitted(1) is "    %t15i = llvm.load %r12 : !llvm.ptr -> i64"
-	Row.At(15).Emitted(3) is "    %t15b = llvm.load %t15s : !llvm.ptr -> i8"
+	"    %t15b = llvm.load %t15s : !llvm.ptr -> i8" is in Row.At(15).Emitted
 	Row.At(18).Emitted(0) is "    %t18 = llvm.load %r14 : !llvm.ptr -> i64"
 	Row.At(18).Emitted(1) is "    llvm.store %t18, %v_sum : i64, !llvm.ptr"
 	Halving.At(0).Emitted(1) is "    llvm.store %t0, %r0 : i64, !llvm.ptr"

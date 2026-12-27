@@ -47,7 +47,8 @@ Input(read Number) Texts
 	name = call.Temp("wl" + read)
 	loaded = WholeChild(function, position).Load(name, "%v_" + Kernel.Source(Kernel.Reads(read)))
 	converted = WholeValues(Kernel.Call).Convert(name, "f", "i", call.Temp("wa" + read))
-	loaded + call.Check(read, kind) + (kind is in ("p", "d", "o", "t") then List(Text) else List(Text) + converted)
+	cells = WholeFields(function).Cells(call.Temp(WholeFields.Pair + read), kind)
+	loaded + cells + call.Check(read, kind) + (kind is in ("p", "d", "o", "t") then List(Text) else List(Text) + converted)
 Looped Texts
 	Blurring.Looped(Blurring.Looped.Length - 11) is "    llvm.store %wb, %wp : i32, !llvm.ptr"
 	isRowed = Rowed >= 0

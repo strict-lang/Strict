@@ -9,12 +9,33 @@ constant llvmPtrText = ", !llvm.ptr"
 constant llvmStoreT = "    llvm.store %t"
 constant llvmPtrTextText = "!llvm.ptr"
 constant tText = "    %t"
+constant cellPlace = " : (!llvm.ptr) -> !llvm.ptr, i64"
+constant Cells = "!llvm.array<2 x i64>"
 MapType(type Text) Text
 	Sample.MapType("f") is IrText.F64
 	Sample.MapType("p") is llvmPtrTextText
 	Sample.MapType("d") is llvmPtrTextText
 	Sample.MapType("-") is IrText.I64
 	type is "f" then IrText.F64 else (type is in ("p", "d", "o", "t") then llvmPtrTextText else IrText.I64)
+Describe(name Text, list Text, kind Text, cells Text) Texts
+	Sample.Describe("%a", "%l", "p", "%c").First is "    %aq = func.call @strict_list_bytes(%l) : (f64) -> !llvm.ptr"
+	Sample.Describe("%a", "%l", "d", "%c").First is "    %aq = func.call @strict_list_lanes(%l) : (f64) -> !llvm.ptr"
+	Sample.Describe("%a", "%l", "d", "%c")(2) is "    %aw = arith.fptosi %an : f64 to i64"
+	start = IrText.Indent + name
+	helper = kind is "d" then "strict_list_lanes(" else "strict_list_bytes("
+	pointer = start + "q = func.call @" + helper + list + ") : (f64) -> !llvm.ptr"
+	length = start + "n = func.call @strict_list_length(" + list + ") : (f64) -> f64"
+	(pointer, length, Convert(name + "n", "f", "i", name + "w")) + Pair(name, name + "q", name + "w", cells)
+Pair(name Text, pointer Text, length Text, cells Text) Texts
+	Sample.Pair("%a", "%q", "%w", "%c").First is "    %a = llvm.getelementptr %c[0] : (!llvm.ptr) -> !llvm.ptr, i64"
+	Sample.Pair("%a", "%q", "%w", "%c")(2) is "    %aa = llvm.ptrtoint %q : !llvm.ptr to i64"
+	Sample.Pair("%a", "%q", "%w", "%c")(3) is "    llvm.store %aa, %a : i64, !llvm.ptr"
+	Sample.Pair("%a", "%q", "%w", "%c").Last is "    llvm.store %w, %as : i64, !llvm.ptr"
+	start = IrText.Indent + name
+	placed = " = llvm.getelementptr " + cells
+	places = (start + placed + "[0]" + cellPlace, start + "s" + placed + "[1]" + cellPlace)
+	address = start + "a = llvm.ptrtoint " + pointer + " : !llvm.ptr to i64"
+	places + address + Store(name + "a", "i", name, "i") + Store(length, "i", name + "s", "i")
 Convert(source Text, given Text, wanted Text, result Text) Text
 	Sample.Convert("%a", "i", "f", "%b") is "    %b = arith.sitofp %a : i64 to f64"
 	Sample.Convert("%a", "f", "i", "%b") is "    %b = arith.fptosi %a : f64 to i64"

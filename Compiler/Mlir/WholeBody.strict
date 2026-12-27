@@ -60,7 +60,13 @@ Allocate(registers Text, variables Text) Texts
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin
 			lines.Add(Slot("%loop" + index, IrText.I64))
-	("    %one = arith.constant 1 : i64", Slot("%flag", "i1")) + lines
+	("    %one = arith.constant 1 : i64", Slot("%flag", "i1")) + lines + Pairs(registers)
+Pairs(registers Text) Texts
+	Halving.Pairs("id") is ("    %r1d = llvm.alloca %one x !llvm.array<2 x i64> : (i64) -> !llvm.ptr")
+	Halving.Pairs("if").Length is 0
+	for registers.Length
+		if registers(value) to Text is in ("p", "d")
+			Slot("%r" + value + "d", WholeValues.Cells)
 RegisterSlots(position Number, kind Text) Texts
 	Halving.RegisterSlots(0, IrText.I64).Length is 3
 	(Slot("%r" + position, kind), Slot("%r" + position + "p", "!llvm.ptr"), Slot("%r" + position + "i", IrText.I64))

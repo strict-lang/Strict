@@ -1,5 +1,5 @@
 has function EmitFunction
-constant Slots = 4
+constant Slots = 8
 constant maximumDepth = 8
 constant strictText = "Strict/Text"
 constant strictNumber = "Strict/Number"
@@ -223,7 +223,7 @@ Fits Boolean
 	WholeKinds(WholeText.Wide.function).Fits is false
 	WholeKinds(WholeTypes.Halving.function).Fits
 	kinds = WholeFunction(function).Kinds
-	"t" is not in kinds or kinds.Length <= Slots
+	kinds.Length <= Slots or ("t" is in kinds or "p" is in kinds or "d" is in kinds) is false
 Source(register Number, at Number) Text
 	WholeKinds(WholeFlat.Sized.function).Source(2, 5) is "grid"
 	writer = KindFacts(function).Writer(at, register)

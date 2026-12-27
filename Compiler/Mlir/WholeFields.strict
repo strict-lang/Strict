@@ -1,6 +1,9 @@
 has function EmitFunction
 constant Fits = WholeFields(WholeInstance.Fits.function)
 constant Sized = WholeFields(WholeInstance.Sized.function)
+constant Pair = "pair"
+constant alloca = " = llvm.alloca %one x "
+constant pointed = " : (i64) -> !llvm.ptr"
 Prologue Texts
 	Fits.Prologue.Last is "    llvm.store %selfwidthi, %v_width : i64, !llvm.ptr"
 	Sized.Prologue.Last is "    llvm.store %gridwidthi, %v_grid_width : i64, !llvm.ptr"
@@ -11,6 +14,8 @@ Prologue Texts
 	lines + WholeText(function).Prologue
 Fields(input Number) Texts
 	Fits.Fields(1).First is "    %selfwidth = llvm.getelementptr %p1[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Sized.Fields(0)(1) is "    %gridcellspair = llvm.alloca %one x !llvm.array<2 x i64> : (i64) -> !llvm.ptr"
+	"    %gridcellsd = llvm.getelementptr %gridcellspair[0] : (!llvm.ptr) -> !llvm.ptr, i64" is in Sized.Fields(0)
 	Sized.Fields(0).First is "    %v_grid_cells = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr"
 	isSelf = input >= function.method.parameters.Length
 	owner = isSelf then function.type.Name else function.method.parameters(input).typeName
@@ -19,8 +24,9 @@ Fields(input Number) Texts
 	for WholeInstance(function).Members(input)
 		kind = WholeInstance(function).MemberKind(owner, value)
 		name = isSelf then value else prefix + "_" + value
-		read = Field("%p" + input, SlotOf(owner, value), "%" + prefix + value, kind)
-		lines = lines + Slot(name, kind, isSelf) + read + Store("%" + prefix + value + kind, kind, name)
+		target = "%" + prefix + value
+		read = Read("%p" + input, SlotOf(owner, value), target) + Convert(target + "v", kind, target + kind, target + Pair)
+		lines = lines + Slot(name, kind, isSelf) + Cells(target + Pair, kind) + read + Store(target + kind, kind, name)
 	lines
 SlotOf(owner Text, member Text) Number
 	Sized.SlotOf("Strict/Grid", "cells") is 1
@@ -29,11 +35,14 @@ SlotOf(owner Text, member Text) Number
 Slot(name Text, kind Text, isSelf Boolean) Texts
 	Fits.Slot("width", "i", true).Length is 0
 	Sized.Slot("grid_cells", "d", false).First.StartsWith("    %v_grid_cells = llvm.alloca %one x !llvm.ptr")
-	slot = "    %v_" + name + " = llvm.alloca %one x " + WholeValues(0).MapType(kind) + " : (i64) -> !llvm.ptr"
+	slot = "    %v_" + name + alloca + WholeValues(0).MapType(kind) + pointed
 	isSelf then List(Text) else List(Text) + slot
-Field(instance Text, slot Number, target Text, kind Text) Texts
-	Fits.Field("%p1", 0, "%a", "i").Last is "    %ai = arith.fptosi %av : f64 to i64"
-	Read(instance, slot, target) + Convert(target + "v", kind, target + kind)
+Cells(name Text, kind Text) Texts
+	Sized.Cells("%a", "i").Length is 0
+	Sized.Cells("%a", "d") is ("    %a = llvm.alloca %one x !llvm.array<2 x i64> : (i64) -> !llvm.ptr")
+	if kind is not in ("p", "d")
+		return List(Text)
+	List(Text) + (IrText.Indent + name + alloca + WholeValues.Cells + pointed)
 Read(instance Text, slot Number, target Text) Texts
 	Fits.Read("%p1", 0, "%a").Last is "    %av = llvm.load %a : !llvm.ptr -> f64"
 	address = "    " + target + " = llvm.getelementptr " + instance + "[" + slot + "] : (!llvm.ptr) -> !llvm.ptr, f64"
@@ -41,12 +50,11 @@ Read(instance Text, slot Number, target Text) Texts
 Store(source Text, kind Text, name Text) Text
 	Fits.Store("%a", "i", "width") is "    llvm.store %a, %v_width : i64, !llvm.ptr"
 	"    llvm.store " + source + ", %v_" + name + " : " + WholeValues(0).MapType(kind) + ", !llvm.ptr"
-Convert(source Text, kind Text, target Text) Texts
+Convert(source Text, kind Text, target Text, cells = "%cells") Texts
 	Sized.Convert("%v", "i", "%w") is ("    %w = arith.fptosi %v : f64 to i64")
-	Sized.Convert("%v", "d", "%w") is ("    %w = func.call @strict_list_lanes(%v) : (f64) -> !llvm.ptr")
+	Sized.Convert("%v", "d", "%w", "%c") is WholeValues(0).Describe("%w", "%v", "d", "%c")
 	Sized.Convert("%v", "c", "%w") is ("    %w = arith.bitcast %v : f64 to i64")
-	if kind is in ("i", "c")
-		operation = kind is "i" then " = arith.fptosi " else " = arith.bitcast "
-		return List(Text) + (IrText.Indent + target + operation + source + " : f64 to i64")
-	helper = kind is "d" then "strict_list_lanes" else "strict_list_bytes"
-	List(Text) + (IrText.Indent + target + " = func.call @" + helper + "(" + source + ") : (f64) -> !llvm.ptr")
+	if kind is not in ("i", "c")
+		return WholeValues(0).Describe(target, source, kind, cells)
+	operation = kind is "i" then " = arith.fptosi " else " = arith.bitcast "
+	List(Text) + (IrText.Indent + target + operation + source + " : f64 to i64")

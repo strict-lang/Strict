@@ -35,7 +35,12 @@ constant Compared = WholeText(
 		)
 	)
 )
-constant Wide = WholeText(EmitFunction(Types, Lined, MethodEntry("Wide", At + At + At + At, "Strict/Number", Coding.instructions)))
+constant Wide = WholeText(EmitFunction(Types, Lined, MethodEntry("Wide", At + At + At + At + At + At + At + At, "Strict/Number", Coding.instructions)))
+constant pastBranch = ("    cf.cond_br %t4e, ^t4past, ^t4in(%t4i : i64)", "  ^t4past:", "    %t4o = arith.constant 1 : i64")
+constant pastJoined = ("    %t4z = arith.constant 0 : i64", "    llvm.store %t4o, %failed : i64, !llvm.ptr", "    cf.br ^t4in(%t4z : i64)")
+constant Past = pastBranch + pastJoined + "  ^t4in(%t4k: i64):"
+constant oneConstant = "arith.constant 1 : i64"
+constant closed = " : i64)"
 constant sampleKinds = WholeKinds(Sample.function)
 constant llvmGetelementptr = "llvm.getelementptr "
 constant llvmLoad = "llvm.load "
@@ -44,23 +49,32 @@ Read(statements WholeStatements, entry InstructionEntry) Texts
 	Sample.Read(Reading, Picked(0)).First is "    %t4p = llvm.load %v_letters : !llvm.ptr -> !llvm.ptr"
 	Sample.Read(Reading, Picked(0))(6) is "    %t4e = arith.cmpi uge, %t4i, %t4m : i64"
 	Sample.Read(Reading, Picked(0)).Last is "    llvm.store %t4c, %r3 : i64, !llvm.ptr"
+	WholeStatements.Row.At(15).Emitted(6) is "    %t15e = arith.cmpi uge, %t15i, %t15m : i64"
+	WholeStatements.Row.At(15).Emitted.Last is "    llvm.store %t15c, %r13 : i64, !llvm.ptr"
 	bounds = Sizes(statements) + statements.Operation("e", "arith.cmpi uge,", "i", "m")
 	pointer = WholeValues(statements.position).Load(statements.Temp("p"), IrText.ValuePrefix + entry.texts(0), "t", "t")
-	read = pointer + statements.Load("i", entry.payload(1), "i") + bounds + Byte(statements)
-	read + WholeDivision(statements, entry).Flagged + statements.Store("c", "i", entry.payload(0))
-Byte(statements WholeStatements) Texts
-	Sample.Byte(Reading).First is "    %t4z = arith.constant 0 : i64"
-	Sample.Byte(Reading)(1) is "    %t4k = arith.select %t4e, %t4z, %t4i : i64"
-	Sample.Byte(Reading)(2) is "    %t4s = llvm.getelementptr %t4d[%t4k] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
-	Sample.Byte(Reading)(3) is "    %t4b = llvm.load %t4s : !llvm.ptr -> i8"
-	Sample.Byte(Reading).Last is "    %t4c = arith.extui %t4b : i8 to i64"
+	started = pointer + statements.Load("i", entry.payload(1), "i") + bounds + Skip(statements)
+	element = statements.Variable(entry.texts(0)) is "d" then "i32" else "i8"
+	started + Element(statements, element) + statements.Store("c", "i", entry.payload(0))
+Skip(statements WholeStatements) Texts
+	Sample.Skip(Reading) is Past
 	values = WholeValues(statements.position)
-	picked = statements.Temp("e") + ", " + statements.Temp("z") + ", " + statements.Temp("i")
-	safe = (values.Line("z", "arith.constant 0 : i64"), values.Line("k", "arith.select " + picked + " : i64"))
+	label = "^t" + statements.position
+	joined = label + "in("
+	branch = "    cf.cond_br " + statements.Temp("e") + ", " + label + "past, " + joined + statements.Temp("i") + closed
+	constants = (values.Line("o", oneConstant), values.Line("z", "arith.constant 0 : i64"))
+	failed = "    llvm.store " + statements.Temp("o") + ", %failed : i64, !llvm.ptr"
+	resumed = "    cf.br " + joined + statements.Temp("z") + closed
+	(branch, "  " + label + "past:") + constants + (failed, resumed, "  " + joined + statements.Temp("k") + ": i64):")
+Element(statements WholeStatements, element Text) Texts
+	Sample.Element(Reading, "i8").First is "    %t4s = llvm.getelementptr %t4d[%t4k] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+	Sample.Element(Reading, "i32")(1) is "    %t4b = llvm.load %t4s : !llvm.ptr -> i32"
+	Sample.Element(Reading, "i8").Last is "    %t4c = arith.extui %t4b : i8 to i64"
+	values = WholeValues(statements.position)
 	place = statements.Temp("d") + "[" + statements.Temp("k") + "]"
-	slot = values.Line("s", llvmGetelementptr + place + " : (!llvm.ptr, i64) -> !llvm.ptr, i8")
-	byte = values.Line("b", llvmLoad + statements.Temp("s") + " : !llvm.ptr -> i8")
-	safe + slot + byte + values.Line("c", "arith.extui " + statements.Temp("b") + " : i8 to i64")
+	slot = values.Line("s", llvmGetelementptr + place + " : (!llvm.ptr, i64) -> !llvm.ptr, " + element)
+	loaded = values.Line("b", llvmLoad + statements.Temp("s") + " : !llvm.ptr -> " + element)
+	(slot, loaded, values.Line("c", "arith.extui " + statements.Temp("b") + " : " + element + " to i64"))
 Sizes(statements WholeStatements) Texts
 	sampleKinds.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
 	Sample.Sizes(Reading).First is "    %t4q = llvm.getelementptr %t4p[1] : (!llvm.ptr) -> !llvm.ptr, i64"
@@ -79,7 +93,7 @@ Call(statements WholeStatements, entry InstructionEntry) Texts
 	sized = statements.Load("p", instance, "t") + Sizes(statements).Slice(0, 2)
 	if PayloadDecoder(entry).Text(2) is "Length"
 		return sized + statements.Store("m", "i", entry.payload(0))
-	one = WholeValues(statements.position).Line("o", "arith.constant 1 : i64")
+	one = WholeValues(statements.position).Line("o", oneConstant)
 	inverted = statements.Operation("c", "arith.xori", "a", "o")
 	statements.Load("a", instance, "i") + one + inverted + statements.Store("c", "i", entry.payload(0))
 Copy(statements WholeStatements, entry InstructionEntry) Texts
@@ -93,9 +107,7 @@ Access(statements WholeStatements, entry InstructionEntry) Texts
 	Sample.Access(Reading, Numbered(0)) is Sample.Copy(Reading, Numbered(0))
 	if WholeKinds(function).Kind(entry) is not ""
 		return Copy(statements, entry)
-	if entry.kind is InstructionType.FieldLoad
-		return WholeNative(statements).Read(entry)
-	statements.Variable(entry.texts(0)) is "t" then Read(statements, entry) else statements.Read(entry)
+	entry.kind is InstructionType.FieldLoad then WholeNative(statements).Read(entry) else Read(statements, entry)
 Native(statements WholeStatements, entry InstructionEntry) Texts
 	Sized.Native(Reading, Measured) is Sized.Call(Reading, Measured)
 	WholeText(WholeKinds.TraitMeasured).Native(Reading.At(1), WholeKinds.TraitLength).Length is 4

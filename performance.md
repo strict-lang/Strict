@@ -1,5 +1,6 @@
 # Open performance work
 
+- Check the positions of a whole-number loop once before it starts and run it without checks. Each read now checks its own position (Compiler/Mlir/WholeText.Skip). ImageProcessing/BenchBlur on the CPU: 606 to 880 ms on 1 thread, 65 to 92 on 16, 35 to 48 on 32, 19 to 20 on all. A copy of 40 MB of Bytes with an offset: 6 to 23 ms on 1 thread. Goal: within 3% of the old times.
 - Repeat the Starfall span comparison for 3207f6bd below 10% load. Use the local obj/trial/abfix.ps1 with BalanceA and BalanceNoA if available. Require a gain beyond control noise.
 - Check priority inversion. Time a normal Starfall build during a below-normal DeltaEngine check before and after the change. A low-priority thread must never hold up a build.
 - Profile one cold SoulCraft child with Compiler/NsysProfile.ps1. Measure Defaults.Of, Inferring.RawParameters, ShapeTyping.InferTypes, Inferring.Plain and CrossChanges.RefreshAll. Compare first-file CPU and wall time.
