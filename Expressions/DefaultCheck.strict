@@ -159,11 +159,15 @@ CheckDefaults(path Text, lines Texts) Texts
 	Counting.CheckSupport("A.strict", List(Text) + "has b Text = Text(other)").Length is 1
 	Counting.CheckDefaults("A.strict", Defaulted).Length is 0
 	shape = TypeShape(lines)
-	owned = shape.MemberScope.names + shape.MethodScope.names - shape.ConstantScope.names
+	methods = shape.MethodScope
+	owned = shape.MemberScope.names + methods.names - shape.ConstantScope.names
+	defaults = Defaults(lines)
+	constants = MemberConstants(inference)
 	for lines
 		tokens = Tokenizer(value).Tokens
 		isMember = shape.IsMemberLine(value) and value.StartsWith(constantText) is false and tokens.Index("=") > 0
-		checked = isMember then Issue(tokens, owned) + Defaults(lines).CheckTyped(tokens) else ""
+		typed = isMember then defaults.CheckTyped(tokens) + constants.Refuse(tokens, methods) else ""
+		checked = isMember then Issue(tokens, owned) + typed else ""
 		issue = shape.IsMethodHeader(value) then HeaderIssue(HeaderTokens(tokens)) else checked
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)

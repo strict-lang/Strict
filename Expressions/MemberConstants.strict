@@ -23,11 +23,30 @@ constant Limited = MemberConstants(
 		(KnownTypes.NoMembers, Scope("Limit", "3"))
 	)
 )
+constant Counted = MemberConstants(FileCheck.Counting.inference)
+constant equals = " = "
+constant starting = Scope("Start", "Count")
+constant mistold = "MemberTypeNeeded: size = Start.number is a Number, write has size Number = Start.number"
 constant Files = ("Sound.strict", "Sounds.strict", "Mixed.strict", "Levels.strict")
 constant Sounds = TypeShape("constant A = Sound(\"a\")", "constant B = Sound(\"b\")")
 constant Mixed = TypeShape("constant A = Sound(\"a\")", "constant B = 2")
 constant Shapes = (TypeShape("has name Text"), Sounds, Mixed, TypeShape("constant Low = 1", "constant High = 2"))
 constant Sounding = MemberConstants(Inferring(Files, Shapes, List(Text)).Raw)
+Refuse(tokens Texts, constants Scope) Text
+	Counted.Refuse(Tokenizer("has size = Start.number").Tokens, starting) is mistold
+	Counted.Refuse(Tokenizer("has size = Start.Twice").Tokens, starting) is ""
+	Counted.Refuse(Tokenizer("has size = Other.number").Tokens, starting) is ""
+	Counted.Refuse(Tokenizer("has size Number = Start.number").Tokens, starting) is ""
+	given = tokens.Length > 5 and tokens(2) is "=" and tokens(4) is "." then constants.TypeOf(tokens(3)) else ""
+	if given is ""
+		return ""
+	end = tokens.Index(Keyword.With) > 0 then tokens.Index(Keyword.With) else tokens.Length
+	read = Parser(tokens).ParseRange(3, end)
+	type = inference.TypeOf(read, constants, KnownTypes.NoMembers)
+	if type is in (given, "Unknown")
+		return ""
+	written = tokens(0) + " " + tokens(1) + " " + type + equals + read
+	"MemberTypeNeeded: " + tokens(1) + equals + read + " is a " + type + ", write " + written
 IsHidden(instance Text, name Text) Boolean
 	Sample.IsHidden("User", "Wave")
 	Sample.IsHidden("User", "Size") is false
