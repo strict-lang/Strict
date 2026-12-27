@@ -19,6 +19,8 @@ constant strictMain = "Compiler/Strict.strict"
 constant windows = "Windows"
 constant quote = " \""
 constant cmd = "cmd"
+constant keptSeconds = 600
+constant marked = "obj/output/TestLanes/obj/strict.tester5.7.stop"
 constant hello = "Examples/HelloLogger.strict"
 constant probe = LaterTests(Logger, "obj/output/TestLanes", (build, hello))
 constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
@@ -66,7 +68,7 @@ Project Text slow
 Begin(passed Texts) Texts slow
 	probe.Begin(List(Text) + build) is (build)
 	if Word is stop
-		TestLanes(logger, root).HaltAll
+		HaltAll(Process.Variable("STRICT_SLOT"))
 	if folder is ""
 		return passed
 	home = Directory.Current
@@ -76,6 +78,18 @@ Begin(passed Texts) Texts slow
 	Tell
 	Directory.Change(home)
 	passed
+HaltAll(own Text) slow
+	probe.HaltAll("") is not Error and File(marked).Write("on") is not Error and probe.HaltAll("") is not Error
+	probe.HaltAll("8") is not Error and File(marked).ReadText is "on"
+	probe.HaltAll("7") is not Error and File(marked).ReadText is "" and File(marked).Delete is not Error
+	for Directory.Files(root + "/obj", "strict.tester*" + TestLanes.Stopping)
+		lock = value.Substring(0, value.Length - TestLanes.Stopping.Length)
+		last = lock.Substring(lock.LastIndexOf(".") + 1)
+		isOwn = own is "" then last.StartsWith("tester") else last is own
+		if isOwn and File(lock).Exists is false and Time.Now - File(value).Modified > keptSeconds
+			File(value).Delete
+		else if isOwn
+			TestLanes(logger, root).Halt(lock)
 Tell slow
 	probe.Tell is not Error
 	told = Failures(OpenTest.Current(OpenTest.Red))
