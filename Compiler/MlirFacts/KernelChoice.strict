@@ -6,6 +6,9 @@ constant valueKinds = ("Number", "Strict/Number", "Boolean", "Strict/Boolean")
 constant SumBody = LoopSamples.Summing.method.instructions
 constant clobbered = MethodEntry(LoopSamples.Summing.method, instructions = SumBody.Slice(0, 5) + InstructionEntry.LoadNumber(3, 5) + SumBody.Slice(5, SumBody.Length - 5))
 constant forResult = "forResult"
+constant innerLoop = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, forResult), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
+constant nested = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Return(0)) + innerLoop + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
+constant nestWritten = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/List(Number)", nested))
 constant sharedInit = (
 	InstructionEntry.LoadNumber(0, 0),
 	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "shared")
@@ -52,6 +55,17 @@ constant DualSumming = EmitFunction(
 		dualInit + LoopSamples.NumbersLoop + LoopSamples.ElementRead + LoopSamples.SumAdded + dualStep + dualEnd
 	)
 )
+IsFilledInside Boolean
+	KernelChoice(nestWritten, 0).IsFilledInside and KernelChoice(nestWritten, 0).HasReturn
+	KernelChoice(nestWritten, 0).IsParallel is false
+	KernelChoice(GpuKernel.Doubling.function, 2).IsFilledInside is false
+	if StepEntry(function, position).IsCollecting
+		return false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.InvokeWriteToList and entry.texts.Last is forResult
+			return true
+	false
 IsFiltering Boolean
 	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFiltering
 	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFiltering
@@ -84,7 +98,7 @@ IsParallel Boolean
 	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
 	end = isBegin then function.method.LoopEndOf(position) else 0
 	isWhile = isBegin and end < function.method.instructions.Length and -1 is in function.method.instructions(end).payload
-	isSpecial = function.IsCounted or Layout(function).IsInitializer or isWhile
+	isSpecial = function.IsCounted or Layout(function).IsInitializer or isWhile or IsFilledInside
 	reduction = ReductionName
 	isLoop = isBegin and isSpecial is false
 	if isLoop is false or StepEntry(function, position).IsCollecting is false and reduction is "" and HasReturn is false
