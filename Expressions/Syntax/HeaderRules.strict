@@ -8,7 +8,13 @@ constant comparing = HeaderRules(("has Size Number", "is(other) Boolean", "\tSiz
 Locate(path Text) Texts
 	pairing.Locate("A.strict") is List(Text) + ("A.strict:line 3: " + Rule + "With can not tell which of the 2" + Advice)
 	comparing.Locate("A.strict") is List(Text) + ("A.strict:line 2: " + Fixed)
-	FindOpen(path) + FindOwn(path)
+	FindOpen(path) + FindOwn(path) + FindUnnamed(path)
+FindUnnamed(path Text) Texts
+	HeaderRules(("has a", "has ")).FindUnnamed("A") is List(Text) + "A:line 2: ParsingFailed: has needs a name behind it"
+	pairing.FindUnnamed("A.strict").Length is 0 and HeaderRules(List(Text) + "\thas ").FindUnnamed("A").Length is 0
+	for lines
+		if value.EndsWith(" ") and value.TrimEnd is in (Keyword.Has, Keyword.Mutable, Keyword.Constant)
+			Spell(path, index) + "ParsingFailed: " + value + "needs a name behind it"
 FindOpen(path Text) Texts
 	wrapping.FindOpen("A.strict").Length is 0
 	HeaderRules(pairing.lines + "Other Generic").FindOpen("A.strict").Length is 2

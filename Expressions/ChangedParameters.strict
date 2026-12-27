@@ -111,7 +111,7 @@ Mutables Texts
 	Reading.Mutables is ("count", "queue", "ticker")
 	for lines
 		if value.StartsWith("mutable ")
-			Tokenizer(value).Tokens(1)
+			Tokenizer(value).Declared
 Body(at Number) Texts
 	painting.Body(0) is ("\tticker.Next + count.Floor") and painting.Body(5).Length is 2
 	painting.Body(8) is ("\tticker = other.ticker")

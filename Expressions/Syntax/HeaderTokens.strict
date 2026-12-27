@@ -25,7 +25,7 @@ DeclaredType(nameIndex Number) Text
 		return ValueType(next + 1)
 	next < tokens.Length and tokens(next) is not in ("with", ",", ")") then TypeName(next) else ImplicitType(nameIndex)
 ImplicitType(nameIndex Number) Text
-	HeaderTokens(Keyword.Constant, "add", "=", "1").ImplicitType(1) is "Add"
+	HeaderTokens(Keyword.Constant, "add").ImplicitType(2) is "Number" and HeaderTokens("a", "add").ImplicitType(1) is "Add"
 	HeaderTokens(Keyword.Constant, "Add").ImplicitType(1) is TypeName.Number
 	HeaderTokens(Keyword.Has, "texts").ImplicitType(1) is "Texts"
 	HeaderTokens(Tokenizer("has pair Couple(Text, Number) with x > 1").Tokens).DeclaredType(1) is "Couple(Text, Number)"
@@ -35,7 +35,8 @@ ImplicitType(nameIndex Number) Text
 	HeaderTokens(Tokenizer("has sizes = Dictionary((1, 1), (2, 2))").Tokens).DeclaredType(1) is "Dictionary"
 	HeaderTokens(Tokenizer("has size = Size(1, 2)").Tokens).DeclaredType(1) is "Size"
 	HeaderTokens(Tokenizer("has width Number with value > (0)").Tokens).DeclaredType(1) is TypeName.Number
-	tokens(0) is Keyword.Constant and nameIndex + 1 is tokens.Length then TypeName.Number else tokens(nameIndex).Capitalize
+	isBare = nameIndex >= tokens.Length or tokens(0) is Keyword.Constant and nameIndex + 1 is tokens.Length
+	isBare then TypeName.Number else tokens(nameIndex).Capitalize
 ValueType(start Number) Text
 	HeaderTokens(Keyword.Constant, "a", "=", "(", "1", ",", "2", ")").ValueType(3) is "Numbers"
 	HeaderTokens(Keyword.Constant, "a", "=", "-", "1").ValueType(3) is TypeName.Number
@@ -68,7 +69,8 @@ MemberName Text
 	HeaderTokens(Keyword.Has, "Math", "/", "Size").MemberName is "Size"
 	HeaderTokens(Keyword.Has, "Ben", "/", "Asking", "/", "Kata").MemberName is "Kata"
 	HeaderTokens(Keyword.Has, "count", TypeName.Number).MemberName is "count"
-	tokens.Length > 3 and tokens(2) is "/" then TypeName(1) else tokens(1)
+	HeaderTokens(List(Text) + Keyword.Has).MemberName is ""
+	tokens.Length < 2 then "" else tokens.Length > 3 and tokens(2) is "/" then TypeName(1) else tokens(1)
 TypeName(start Number) Text
 	HeaderTokens(TypeName.Mutable, "(", TypeName.List, ")").TypeName(0) is TypeName.List
 	HeaderTokens(TypeName.List, "(", TypeName.Mutable, "(", "Text", ")", ")").TypeName(0) is "Texts"

@@ -20,7 +20,7 @@ Members Texts
 	Changes(("Sum Number", "\tif true", "\t\tfor 3", "\t\t\t1", "\t\tif true", "\t\t\tvalue")).IsLooped(5) is false
 	for lines
 		if value.StartsWith("mutable ") or isReading and value.StartsWith("has ")
-			Tokenizer(value).Tokens(1)
+			Tokenizer(value).Declared
 Methods Texts
 	Ticking.Methods is ("Next", "Twice")
 	Changes(Summing).Methods is ("Effort") and Changes(Summing, false, Known).Methods.Length is 0

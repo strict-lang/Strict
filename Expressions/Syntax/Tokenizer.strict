@@ -89,6 +89,15 @@ IsExponentSign(start Number, position Number) Boolean
 	isNumber = IsDigitCode(line.characters(start).number) and position + 1 < line.Length
 	isExponent = line.characters(position - 1).number is in (lowercaseE, uppercaseE)
 	isNumber and isExponent and IsDigitCode(line.characters(position + 1).number)
+Declared Text
+	Tokenizer("has count Number").Declared is "count" and Tokenizer("mutable ").Declared is ""
+	tokens = Tokens
+	tokens.Length > 1 then tokens(1) else ""
+IsValue Boolean
+	Tokenizer("1.5").IsValue and Tokenizer("1e5").IsValue and Tokenizer("total").IsValue and Tokenizer("\"to\"").IsValue
+	(Tokenizer("7x").IsValue or Tokenizer("1.2.3").IsValue or Tokenizer("0x1F").IsValue) is false
+	(Tokenizer("to").IsValue or Tokenizer("is").IsValue) is false
+	IsDigit(line(0)) then line to Number is not Error else line is not in ("to", "is")
 IsWordCharacter(character Text) Boolean
 	IsWordCharacter("a")
 	IsWordCharacter("7")

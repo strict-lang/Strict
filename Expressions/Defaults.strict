@@ -209,10 +209,11 @@ Head(line Text, names Texts) Text
 	Keyed.Head("Text(at Number) Text", List(Text) + "Text") is ""
 	Keyed.Head("Twice = data * 2", List(Text) + "Twice") is "Twice = data * 2" and Keyed.Head(")", List(Text)) is ""
 	Keyed.Head("constant A = 1", List(Text)) is "" and Keyed.Head("", List(Text)) is ""
+	Keyed.Head("has", List(Text)) is ""
 	if line.Trim is ""
 		return ""
 	tokens = Tokenizer(line).Tokens
-	isMember = tokens.First is in (Keyword.Has, Keyword.Mutable)
+	isMember = tokens.Length > 1 and tokens.First is in (Keyword.Has, Keyword.Mutable)
 	name = isMember then tokens(1) else tokens.First
 	isUpper = name(0).Lower is not name(0)
 	if isMember

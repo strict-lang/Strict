@@ -29,10 +29,11 @@ constant indexed = ") ("
 InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	Counting.InferTypes(TypeShape("constant a = 1"), KnownTypes.NoMembers, "Count").names.Length is 0
 	Counting.InferTypes(Twice, KnownTypes.NoMembers, "Count").TypeOf("Twice") is "Number"
+	Counting.InferTypes(TypeShape(List(Text) + constantText), KnownTypes.NoMembers, "Count").names.Length is 0
 	mutable result = scope
 	mutable memo = settled
 	for shape.lines
-		memo = value.StartsWith(constantText) then Settle(memo, typeName, Tokenizer(value).Tokens(1)) else memo
+		memo = value.StartsWith(constantText) then Settle(memo, typeName, Tokenizer(value).Declared) else memo
 		result = ShapeTyping(inference, memo).TypedLine(shape, result, index, typeName)
 	result
 TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
@@ -40,7 +41,7 @@ TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	Counting.TypedLine(TypeShape("constant L = \"\"\"", "\ta\"\"\""), KnownTypes.NoMembers, 0, "C").TypeOf("L") is ""
 	line = ConstantLines(shape.lines).Join(position)
 	if line.StartsWith(constantText)
-		name = Tokenizer(line).Tokens(1)
+		name = Tokenizer(line).Declared
 		definition = line.IndexOf("=") > 0 then inference.ConstantOf(typeName, name) else ""
 		tokens = Tokenizer(definition is "" then line else Aliasing + definition).Tokens
 		return Refine(scope, name, 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + name)))
