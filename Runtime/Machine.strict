@@ -212,6 +212,8 @@ Field(entry InstructionEntry, instance VmValue) VmValue
 	Hello.Field(InstructionEntry(InstructionType.FieldLoad, "c", (1, 0, -1)), VmValue.OfError("a")).kind is strictError
 	constant naming = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (1, 0, -1))
 	Hello.Field(naming, VmValue.OfError("a")) is VmValue.OfText("a")
+	constant tracing = InstructionEntry(naming, texts = ("Stacktraces", "Error"))
+	Hello.Field(tracing, VmValue.Failed).items.First.kind is "Strict/Stacktrace"
 	Machine(List(TypeEntry) + TypeEntry.CharacterEntry).Field(Coded, VmValue.OfText("a")).number is 97
 	Pairing.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (1, 0, 0, 1)), Resolver.Two).number is 2
 	if entry.payload.Length > 3 then entry.payload(2) >= 0 else false
@@ -221,7 +223,10 @@ Field(entry InstructionEntry, instance VmValue) VmValue
 	for owner.members
 		if value.Name is entry.texts(0)
 			return MemberValue(owner, instance, index)
-	instance.kind is strictError and entry.texts(0) is "Name" then instance.items.First else instance
+	if instance.kind is not strictError
+		return instance
+	place = ("Name", "Stacktraces").Index(entry.texts(0))
+	place < 0 then instance else instance.items(place)
 Log(message Text)
 	Hello.Log("") is not Error
 	Machine(Hello, isQuiet = true).Log("a") is not Error
