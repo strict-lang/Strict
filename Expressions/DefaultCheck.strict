@@ -1,6 +1,8 @@
 has inference TypeInference
 constant traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
 constant Counting = DefaultCheck(TypeInference(KnownTypes.Sample, (Scope(("Limit", "Started"), ("3", "Count(1, 2)")), KnownTypes.NoMembers)))
+constant lighting = DefaultCheck(MemberConstants.Lighting.inference)
+constant started = Tokenizer("has size Count = Count.Started").Tokens
 constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore")
 constant loopVariables = ("value", "index", "outer")
 constant Moving = List(Text) + "M(from Number) Number"
@@ -175,8 +177,8 @@ Issue(tokens Texts, owned = List(Text)) Text
 	Counting.CheckDefaults("A", ("has a = 1", "has b = a + 1")).First.IndexOf("Default: b reads a, ") > 0
 	Counting.CheckDefaults("A", ("has b = Twice", "Twice Number", "	2")).Length is 1
 	Counting.Issue(Tokenizer(Sized(0)).Tokens).EndsWith("pass it to the constructor")
-	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
-	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
+	Counting.Issue(Tokenizer("has a Count = Count.Limit").Tokens) + Counting.Issue(started) is ""
+	lighting.Issue(Tokenizer("has level Byte = 300").Tokens) is MemberConstants.TooLarge
 	Counting.Issue(Tokenizer("has a Number = 5 with value > 0").Tokens) is ""
 	traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is mistyped
 	Keeping.Issue(Tokenizer("has pair Couple(Number, Number) = Valued").Tokens) is ""
@@ -194,17 +196,23 @@ Issue(tokens Texts, owned = List(Text)) Text
 	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
 		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
-	Missing(node)
+	misfit = MemberConstants(inference).Misfit(tokens(1), declared, node)
+	misfit is "" then Missing(node) else misfit
 HeaderIssue(header HeaderTokens) Text
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, x = Count.Missing)").Tokens)) is absent
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(x = Count(1, 2).Missing)").Tokens)) is absent
+	lighting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, level Byte = 300)").Tokens)) is MemberConstants.TooLarge
+	lighting.HeaderIssue(HeaderTokens(Tokenizer("Go(level Byte = 255)").Tokens)) is ""
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = Count.Limit, x = Count(1, 2).Twice)").Tokens)) is ""
 	entries = HeaderEntries(header)
 	for "=" is in header.tokens then header.ParametersEnd else 0
 		given = header.IsParameterStart(index) then entries.Default(index) else List(Text)
 		missing = given.Length > 0 then Missing(Parser(given).Parse) else ""
-		if missing is not ""
-			return missing
+		type = header.ParameterType(index)
+		written = given.Length > 0 then Parser(given).Parse else Node(NodeKind.Text, "")
+		misfit = MemberConstants(inference).Misfit(header.tokens(index), type, written)
+		if missing + misfit is not ""
+			return missing + misfit
 	""
 Missing(node Node) Text
 	Counting.Missing(Parser(Tokenizer("Count.Missing").Tokens).Parse) is absent

@@ -24,6 +24,11 @@ constant Limited = MemberConstants(
 	)
 )
 constant Counted = MemberConstants(FileCheck.Counting.inference)
+constant Lighting = MemberConstants(
+	TypeInference(Steps.Byting, List(Scope) + Scope(("Max", "Above"), ("255", "256")))
+)
+constant byteText = "Byte"
+constant TooLarge = "DefaultDoesNotFit: level Byte = 300, a Byte holds the whole numbers 0 to 255"
 constant equals = " = "
 constant starting = Scope("Start", "Count")
 constant mistold = "MemberTypeNeeded: size = Start.number is a Number, write has size Number = Start.number"
@@ -47,6 +52,30 @@ Refuse(tokens Texts, constants Scope) Text
 		return ""
 	written = tokens(0) + " " + tokens(1) + " " + type + equals + read
 	"MemberTypeNeeded: " + tokens(1) + equals + read + " is a " + type + ", write " + written
+Misfit(name Text, type Text, given Node) Text
+	Lighting.Misfit("level", byteText, Node(NodeKind.Number, "300")) is TooLarge
+	Lighting.Misfit("level", byteText, Node(NodeKind.Number, "255")) is ""
+	Lighting.Misfit("level", byteText, Parser(Tokenizer("-1").Tokens).Parse) is TooLarge.Replace("300", "-1")
+	Lighting.Misfit("level", byteText, Node(NodeKind.Number, "12.5")) is TooLarge.Replace("300", "12.5")
+	Lighting.Misfit("level", byteText, Parser(Tokenizer("Byte.Max").Tokens).Parse) is ""
+	Lighting.Misfit("level", byteText, Parser(Tokenizer("Byte.Above").Tokens).Parse).EndsWith("0 to 255")
+	Lighting.Misfit("level", TypeName.Number, Node(NodeKind.Number, "300")) is ""
+	values = inference.types.ParameterScope(type).TypeOf(Steps.Narrow)
+	written = Resolve(given)
+	signless = written.Kind is NodeKind.Negate then written.children(0) else written
+	if values is "" or signless.Kind is not NodeKind.Number
+		return ""
+	number = written to Text to Number
+	if number >= 0 and number < values to Number and number.Floor is number
+		return ""
+	limit = ", a " + type + " holds the whole numbers 0 to " + (values to Number - 1)
+	"DefaultDoesNotFit: " + name + " " + type + equals + given + limit
+Resolve(given Node) Node
+	Lighting.Resolve(Node(NodeKind.Number, "300")).text is "300"
+	Lighting.Resolve(Parser(Tokenizer("Byte.Above").Tokens).Parse).text is "256"
+	Lighting.Resolve(Parser(Tokenizer("Byte.Missing").Tokens).Parse).Kind is NodeKind.Member
+	constantValue = given.Kind is NodeKind.Member then inference.ConstantOf(given.children(0).text, given.text) else ""
+	constantValue is "" then given else Parser(Tokenizer(constantValue).Tokens).Parse
 IsHidden(instance Text, name Text) Boolean
 	Sample.IsHidden("User", "Wave")
 	Sample.IsHidden("User", "Size") is false
