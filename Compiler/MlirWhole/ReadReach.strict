@@ -1,0 +1,36 @@
+has function EmitFunction
+constant Row = ReadReach(KernelSamples.Row)
+constant whether = ") -> i1"
+constant float = ": f64"
+constant Picked = ReadReach(WholeKernel.Kernel.Callee)
+Lines Texts
+	Row.Lines.Last is "  }"
+	Row.Lines(1) is "    %p1 = arith.constant 0 : i64"
+	ReadReach(WholeTypes.Halving.function).Lines.Length is 0
+	proof = ReadProof(ReadSources(function, -1))
+	if proof.IsProven is false
+		return List(Text)
+	parts = WholeTypes(function).Settled.Split("|")
+	(List(Text) + Header) + Unset + WholeBody(function).Slots(parts(0), parts(1)) + ReadBounds(proof).Body + "  }"
+Symbol Text
+	Row.Symbol is "Shape_Row_3_whole_reach"
+	WholeFunction(function).Symbol + "_reach"
+Header Text
+	Picked.Header.EndsWith(ReadSources.Failing + ", %p0: !llvm.ptr, %plo1: f64, %phi1: f64) -> i1" + WholeBody.Inlined)
+	mutable typed = List(Mutable(Text)) + ReadSources.Failing
+	for WholeFunction(function).Kinds
+		own = "%p" + index + ": " + WholeValues(0).MapType(value)
+		typed = typed + (value is "i" then ("%plo" + index + float, "%phi" + index + float) else List(Text) + own)
+	"  func.func private @" + Symbol + "(" + Text.Combine(typed, ", ") + whether + WholeBody.Inlined
+Unset Texts
+	Row.Unset.Length is 2
+	Picked.Unset is ("    %p1 = arith.constant 0 : i64")
+	for WholeFunction(function).Kinds
+		if value is "i"
+			"    %p" + index + " = arith.constant 0 : i64"
+Call(names Texts) Text
+	Picked.Call(("%failed", "%a", "%b", "%c")).EndsWith("(%failed, %a, %b, %c) : (!llvm.ptr, !llvm.ptr, f64, f64) -> i1")
+	mutable types = List(Mutable(Text)) + "!llvm.ptr"
+	for WholeFunction(function).Kinds
+		types = types + (value is "i" then (IrText.F64, IrText.F64) else List(Text) + WholeValues(0).MapType(value))
+	"func.call @" + Symbol + "(" + Text.Combine(names, ", ") + ") : (" + Text.Combine(types, ", ") + whether

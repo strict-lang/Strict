@@ -1,0 +1,105 @@
+has function EmitFunction
+has position Number
+constant Row = ReadSources(KernelSamples.Row, -1)
+constant PixelsLength = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.Invoke(1, ("Strict/List", "Length", "Strict/Number"), List(Number), 0))
+constant indexLoop = (InstructionEntry.LoopBegin(1, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
+constant PixelChecked = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
+constant ResultWrite = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
+constant Pixels = List(MemberEntry) + MemberEntry("pixels", "Strict/List(Byte)", List(InstructionEntry), false)
+constant RowTypes = List(TypeEntry) + EmitFunction.Shape + Layout.Byting + StepFacts.Rows
+constant Copied = ReadSources(EmitFunction(RowTypes, StepFacts.Rows, MethodEntry("Copied", Pixels, "Strict/Bytes", PixelsLength + indexLoop + PixelChecked + ResultWrite)), 3)
+constant Picking = ReadSources(WholeKernel.Kernel.Callee, -1)
+constant Halved = ReadSources(WholeTypes.Halving.function, -1)
+constant Freely = "_free"
+constant Failing = "%failed: !llvm.ptr {llvm.noalias}"
+constant stores = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
+constant Limiting = ("Floor", "Minimum", "Maximum", "Clamp")
+Free(isFree Boolean) Text
+	Row.Free(true) is "_free" and Row.Free(false) is ""
+	Halved.Free(true) is ""
+	isFree and HasReads then Freely else ""
+Positions Numbers
+	Row.Positions.Length is KernelSamples.Rows.Length
+	Copied.Positions is (4, 5, 6, 7)
+	last = position < 0 then function.method.instructions.Length else function.method.LoopEndOf(position)
+	for Range(position + 1, last)
+		value
+HasReads Boolean
+	Row.HasReads and Copied.HasReads
+	Halved.HasReads is false
+	for Positions
+		isRead = function.method.instructions(value).kind is InstructionType.IndexCall
+		if isRead or IsCalling(value) and Called(value).HasReads
+			return true
+	false
+IsCalling(at Number) Boolean
+	Row.IsCalling(0) is false
+	Halved.IsCalling(3) is false
+	entry = function.method.instructions(at)
+	isBuilt = entry.kind is not InstructionType.Invoke or WholeFunction(function).IsBuilt(entry)
+	if isBuilt or IsLimiting(entry) or WholeKinds(function).Kind(entry, at) is not ""
+		return false
+	WholeTypes(function).Length(at) is ""
+IsLimiting(entry InstructionEntry) Boolean
+	Halved.IsLimiting(WholeTypes.Halves(3))
+	Row.IsLimiting(KernelSamples.Rows(0)) is false
+	if entry.kind is not InstructionType.Invoke
+		return false
+	PayloadDecoder(entry).Text(1) is "Strict/Number" and PayloadDecoder(entry).Text(2) is in Limiting
+Called(at Number) ReadSources
+	ReadSources(WholeCall.Calling.function, -1).Called(1).function.method.Name is "Halved"
+	ReadSources(WholeFunction(function).Callee(function.method.instructions(at)), -1)
+Source(register Number, at Number) Number
+	Row.Source(11, 14) is 13
+	Row.Source(5, 17) is 7
+	Row.Source(20, 3) is -1
+	writer = LoadReuse(function.method.instructions).Writer(register, at, position)
+	for Range(writer + 1, at)
+		kind = function.method.instructions(value).kind
+		isLooped = kind is InstructionType.LoopBegin and IsWritten(register, at, function.method.LoopEndOf(value))
+		if kind is in (InstructionType.JumpEnd, InstructionType.LoopEnd) or isLooped
+			return Number.NotFound
+	writer
+IsWritten(register Number, start Number, end Number) Boolean
+	Row.IsWritten(5, 6, 9)
+	Row.IsWritten(5, 9, 12) is false
+	for Range(start, end)
+		if LoadReuse(function.method.instructions).Write(function.method.instructions(value)) is register
+			return true
+	false
+IsShort Boolean
+	Halved.IsShort
+	Row.IsShort is false
+	for Positions
+		isLong = function.method.instructions(value).kind is in (InstructionType.LoopBegin, InstructionType.IndexCall)
+		if isLong or IsCalling(value) and Called(value).IsShort is false
+			return false
+	true
+Stores(name Text) Numbers
+	Row.Stores("sum") is (0, 18)
+	Row.Stores("middle").Length is 0
+	Copied.Stores("forResult").Length is 0
+	mutable found = List(Mutable(Number))
+	mutable isInside = false
+	for function.method.instructions
+		if value.kind is in stores and value.texts.Last is name
+			found.Add(index)
+			isInside = isInside or index is in Positions
+	isInside is false then List(Number) else Parameter(name) < 0 then found else found + Number.NotFound
+Parameter(name Text) Number
+	Row.Parameter("radius") is 2
+	Row.Parameter("sum") is -1
+	function.method.ParameterNames.Index(name)
+Loop(at Number) Number
+	Row.Loop(10) is 6
+	Row.Loop(20) is -1
+	Copied.Loop(5) is 3
+	for at
+		earlier = at - 1 - index
+		isBegin = function.method.instructions(earlier).kind is InstructionType.LoopBegin
+		if isBegin and function.method.LoopEndOf(earlier) >= at
+			return earlier
+	Number.NotFound
+Type(at Number) Text
+	Row.Type(11) is "i"
+	WholeTypes(function).Settled.Split("|")(2)(at) to Text

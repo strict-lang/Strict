@@ -8,7 +8,10 @@ Emit(function EmitFunction) Text
 	emitted = ProgramEntry.Optimize(function.method, EmitBody(KindLearning(wired).Indexed).Text)
 	if WholeFunction(function).IsWhole is false
 		return emitted
-	whole = WholeBody(EmitFunction(function, body = BodyEmitter(true)), functions).Lines
+	wholly = EmitFunction(function, body = BodyEmitter(true))
+	reach = ReadReach(wholly).Lines
+	free = reach.Length is 0 then reach else reach + WholeBody(wholly, functions, isFree = true).Lines
+	whole = WholeBody(wholly, functions).Lines + free
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
 LayoutKey(used List(TypeEntry), hashes Dictionary(Text, Number)) Text
 	constant shapes = List(TypeEntry) + EmitFunction.Shape

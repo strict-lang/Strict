@@ -1,8 +1,9 @@
 has function EmitFunction
 has callers List(EmitFunction)
 has row = -1
+has isFree = false
 constant Inlined = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"alwaysinline\"]} {"
-constant rowHeader = "_row1(%failed: !llvm.ptr, %p0: !llvm.ptr, %p1: i64, %rx: i64, %ry: i64, %rw: i64)"
+constant rowHeader = "_row1(%failed: !llvm.ptr {llvm.noalias}, %p0: !llvm.ptr, %p1: i64, %rx: i64, %ry: i64, %rw: i64)"
 constant Row = WholeBody(KernelSamples.Row)
 constant Halving = WholeBody(WholeTypes.Halving.function)
 constant Picked = WholeBody(WholeKernel.Measure.Callee)
@@ -19,7 +20,7 @@ Lines Texts
 	mutable lines = Whole
 	for function.method.parameters
 		if row < 0 and WholeRows(function, index).IsRowed
-			lines = lines + WholeBody(function, callers, index).Whole
+			lines = lines + WholeBody(function, callers, index, isFree).Whole
 	lines
 Whole Texts
 	Halving.Whole.Last is "  }"
@@ -31,20 +32,21 @@ Body(registers Text, variables Text, naturals Text, isFlat Boolean) Texts
 		line
 StepAt(position Number, state Texts, isFlat Boolean) Texts
 	Halving.StepAt(0, ("iiii", "--i-", "iiiii"), false).First is "    %t0 = llvm.load %v_number : !llvm.ptr -> i64"
-	statements = WholeStatements(function, position, state(0), state(1), state(2), isFlat)
+	statements = WholeStatements(function, position, state(0), state(1), state(2), isFlat, isFree)
 	function.Label(position) + (row < 0 then statements.Emitted else WholeRows(function, row).Emit(statements))
 Header Text
-	Halving.Header.StartsWith("  func.func private @Shape_Halved_1_whole(%failed: !llvm.ptr, %p0: i64) -> i64")
+	Halving.Header.EndsWith("_Halved_1_whole(" + ReadSources.Failing + ", %p0: i64) -> i64" + Inlined)
 	EmitModule.Halving.Text.IndexOf("@Halves_Halved_1_whole(") > 0
 	values = WholeValues(0)
-	mutable typed = List(Mutable(Text)) + "%failed: !llvm.ptr"
+	mutable typed = List(Mutable(Text)) + ReadSources.Failing
 	for WholeFunction(function).Kinds
 		typed.Add("%p" + index + ": " + values.MapType(value))
 	for row < 0 then List(Text) else WholeRows.Extras
 		typed.Add(value + ": i64")
 	returned = ") -> " + values.MapType(WholeTypes(function).Returned)
 	symbol = row < 0 then WholeFunction(function).Symbol else WholeRows(function, row).Symbol
-	"  func.func private @" + symbol + "(" + Text.Combine(typed, ", ") + returned + Inlined
+	suffix = isFree then ReadSources.Freely else ""
+	"  func.func private @" + symbol + suffix + "(" + Text.Combine(typed, ", ") + returned + Inlined
 Slots(registers Text, variables Text) Texts
 	Halving.Slots("iifi", "--i-").Last is "    llvm.store %p0, %v_number : i64, !llvm.ptr"
 	Constants.Slots("iifi", "--i-").Last is "    llvm.store %c0i, %v_number : i64, !llvm.ptr"

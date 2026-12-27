@@ -79,7 +79,7 @@ Call(statements WholeStatements, entry InstructionEntry, passed Number) Texts
 	for Extras
 		lines = lines + values.Line("a" + (kinds.Length + index), "arith.ori " + value + ", " + value + IrText.OfI64)
 	returned = WholeTypes(callee).Returned
-	symbol = WholeRows(callee, passed).Symbol
+	symbol = WholeRows(callee, passed).Symbol + ReadSources(callee, -1).Free(statements.isFree)
 	call = values.Line("c", values.Call(symbol, statements.Temp("a"), kinds + ("i", "i", "i"), returned))
 	lines + call + statements.Store("c", returned, entry.payload(0))
 Symbol Text

@@ -1,0 +1,126 @@
+has sources ReadSources
+constant Row = ReadProof(ReadSources.Row)
+constant Copied = ReadProof(ReadSources.Copied)
+constant Picking = ReadProof(ReadSources.Picking)
+constant Halved = ReadProof(ReadSources.Halved)
+constant Counters = (Implicit.Index, Implicit.Value)
+constant Stored = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
+constant Summing = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)
+constant Dividing = (InstructionType.Divide, InstructionType.Modulo)
+IsProven Boolean
+	Row.IsProven and Copied.IsProven and Picking.IsProven
+	Halved.IsProven is false
+	for sources.Positions
+		if IsReadable(value) is false
+			return false
+	sources.HasReads
+IsReadable(at Number) Boolean
+	Row.IsReadable(15)
+	Row.IsReadable(0)
+	entry = Entry(at)
+	if entry.kind is InstructionType.IndexCall
+		return IsFixed(entry.texts(0), at) and IsKnown(entry.payload(1), at)
+	if sources.IsCalling(at) is false or sources.Called(at).HasReads is false
+		return true
+	kinds = WholeFunction(sources.Called(at).function).Kinds
+	for Reads(entry)
+		if (kinds(index) is "i" then IsKnown(value, at) else IsGiven(value, at)) is false
+			return false
+	ReadProof(sources.Called(at)).IsProven
+Entry(at Number) InstructionEntry
+	Row.Entry(0) is KernelSamples.Rows(0)
+	sources.function.method.instructions(at)
+Reads(entry InstructionEntry) Numbers
+	Halved.Reads(WholeTypes.Halves(3)) is (2)
+	for LoadReuse(sources.function.method.instructions).InvokeReads(entry)
+		entry.payload(value)
+IsGiven(register Number, at Number) Boolean
+	Row.IsGiven(10, 13)
+	Row.IsGiven(11, 14) is false
+	source = sources.Source(register, at)
+	source >= 0 and IsPoint(source)
+IsKnown(register Number, at Number) Boolean
+	Row.IsKnown(11, 14)
+	Row.IsKnown(13, 17) is false
+	source = sources.Source(register, at)
+	if source < 0
+		return false
+	(sources.Type(source) is in ("i", "-") or Entry(source).kind is InstructionType.Divide) and IsRanged(source)
+IsPoint(at Number) Boolean
+	Row.IsPoint(2)
+	Row.IsPoint(1) is false
+	Picking.IsPoint(1) and Picking.IsPoint(2)
+	entry = Entry(at)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return IsFixed(entry.texts(0), at)
+	if entry.kind is InstructionType.FieldLoad
+		return IsGiven(entry.payload(1), at)
+	if entry.kind is in Stored
+		isOnce = sources.Stores(entry.texts.Last).Length is 1
+		return isOnce and (entry.kind is InstructionType.StoreConstantToVariable or IsGiven(entry.payload(0), at))
+	entry.kind is InstructionType.LoadConstantToRegister or IsComputed(entry, at)
+IsComputed(entry InstructionEntry, at Number) Boolean
+	Halved.IsComputed(WholeTypes.Halves(3), 3) is false
+	Row.IsComputed(KernelSamples.Rows(0), 0) is false
+	if entry.kind is not InstructionType.Invoke or sources.IsLimiting(entry)
+		return false
+	for Reads(entry)
+		if IsGiven(value, at) is false
+			return false
+	sources.IsCalling(at) is false or sources.Called(at).IsShort
+IsFixed(name Text, at Number) Boolean
+	Row.IsFixed("pixels", 15) and Copied.IsFixed("pixels", 5)
+	Row.IsFixed("middle", 9) is false
+	Row.IsFixed(Implicit.Value, 10) is false
+	Row.IsFixed("sum", 8) is false
+	if name is in Counters + Implicit.Outer
+		return false
+	found = sources.Stores(name)
+	parameter = sources.Parameter(name)
+	if found.Length is 0
+		isRow = parameter >= 0 and WholeFunction(sources.function).Kinds(parameter.Maximum(0)) is "i"
+		return sources.position >= 0 or isRow is false
+	found.Length is 1 and found.First < at and IsPoint(found.First)
+IsRanged(at Number) Boolean
+	Row.IsRanged(1) and Row.IsRanged(9) and Row.IsRanged(14)
+	Row.IsRanged(17) is false
+	Halved.IsRanged(3)
+	entry = Entry(at)
+	if IsPoint(at)
+		return true
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return IsSpanned(entry.texts(0), at)
+	if entry.kind is in Summing + Dividing
+		isWhole = sources.Type(at) is "i" or entry.kind is InstructionType.Divide
+		return isWhole and IsKnown(entry.payload(1), at) and IsKnown(entry.payload(2), at)
+	sources.IsLimiting(entry) and IsTaken(entry, at)
+IsTaken(entry InstructionEntry, at Number) Boolean
+	Halved.IsTaken(WholeTypes.Halves(3), 3)
+	for Reads(entry)
+		if IsKnown(value, at) is false
+			return false
+	true
+IsSpanned(name Text, at Number) Boolean
+	Row.IsSpanned(Implicit.Value, 9)
+	Row.IsSpanned(Implicit.Outer, 9) is false
+	Row.IsSpanned("radius", 10)
+	Row.IsSpanned("sum", 7) is false
+	loop = sources.Loop(at)
+	if name is Implicit.Outer
+		return loop >= 0 and IsCounted(sources.Loop(loop), Implicit.Value)
+	if name is in Counters
+		return IsCounted(loop, name)
+	found = sources.Stores(name)
+	if found.Length is not 1
+		return found.Length is 0 and sources.position < 0 and sources.Parameter(name) >= 0
+	found.First < at and IsKnown(Entry(found.First).payload(0), found.First)
+IsCounted(loop Number, name Text) Boolean
+	Row.IsCounted(6, Implicit.Value)
+	Row.IsCounted(-1, Implicit.Value) is false
+	Copied.IsCounted(3, Implicit.Index)
+	if loop < 0 or loop < sources.position
+		return false
+	if loop is sources.position
+		return name is Implicit.Index or StepEntry(sources.function, loop).Collection is ""
+	isStarted = IsKnown(Entry(loop).payload(0), loop)
+	Entry(loop).payload(1) is 1 then isStarted and IsKnown(Entry(loop).payload(2), loop) else isStarted

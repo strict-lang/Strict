@@ -1,0 +1,86 @@
+has symbol Text
+has parameters Texts
+constant Sample = WholeSplit("Loop_whole", ("%wout: !llvm.ptr", "%wi0: i64"))
+constant Placed = ("%wat", "%wend")
+constant splitting = "_split"
+constant reaching = "_reach"
+constant running = "_run"
+constant ending = "  }"
+constant given = ("%from", "%to")
+constant Between = ("%from: i64", "%to: i64")
+constant Started = (
+	"    %one = arith.constant 1 : i64",
+	"    %wleast = arith.constant 64 : i64",
+	"    %wplace = llvm.alloca %one x i64 : (i64) -> !llvm.ptr",
+	"    %wsize = llvm.alloca %one x i64 : (i64) -> !llvm.ptr",
+	"    %wall = arith.subi %to, %from : i64",
+	"    llvm.store %from, %wplace : i64, !llvm.ptr",
+	"    llvm.store %wall, %wsize : i64, !llvm.ptr",
+	"    cf.br ^wnext"
+)
+constant Chosen = (
+	"  ^wnext:",
+	"    %wat = llvm.load %wplace : !llvm.ptr -> i64",
+	"    %wmore = arith.cmpi slt, %wat, %to : i64",
+	"    cf.cond_br %wmore, ^wtry, ^wended",
+	"  ^wtry:",
+	"    %wtried = llvm.load %wsize : !llvm.ptr -> i64",
+	"    %wleft = arith.subi %to, %wat : i64",
+	"    %wpart = arith.minsi %wtried, %wleft : i64",
+	"    %wend = arith.addi %wat, %wpart : i64"
+)
+constant Halved = (
+	"  ^wrefused:",
+	"    %wsmall = arith.cmpi sle, %wpart, %wleast : i64",
+	"    cf.cond_br %wsmall, ^wchecked, ^whalf",
+	"  ^whalf:",
+	"    %whalved = arith.shrsi %wpart, %one : i64",
+	"    llvm.store %whalved, %wsize : i64, !llvm.ptr",
+	"    cf.br ^wtry"
+)
+constant Doubled = ("    %wdouble = arith.addi %wpart, %wpart : i64", "    llvm.store %wdouble, %wsize : i64, !llvm.ptr")
+constant Ended = ("  ^wended:", "    return")
+constant Moved = ("    llvm.store %wend, %wplace : i64, !llvm.ptr", "    cf.br ^wnext")
+Lines Texts
+	Sample.Lines.First is Sample.Header(splitting)
+	Sample.Lines.Last is "  }"
+	Sample.Lines.Count("  ^wchecked:") is 1
+	tried = ("    %wsafe = " + Call(reaching, Placed) + "i1", "    cf.cond_br %wsafe, ^wfree, ^wrefused", "  ^wfree:")
+	free = (List(Text) + (IrText.Indent + Runs(ReadSources.Freely))) + Doubled + Moved + Halved
+	checked = ("  ^wchecked:", IrText.Indent + Runs(running), "    llvm.store %wleast, %wsize : i64, !llvm.ptr") + Moved
+	(List(Text) + Header(splitting)) + Started + Chosen + tried + free + checked + Ended + ending
+Header(suffix Text) Text
+	Sample.Header(running).StartsWith("  func.func private @Loop_whole_run(" + ReadSources.Failing + ", %wout: ")
+	Sample.Header(splitting).EndsWith(", %wout: !llvm.ptr, %wi0: i64, %from: i64, %to: i64)" + WholeBody.Inlined)
+	typed = (List(Text) + ReadSources.Failing) + parameters + Between
+	"  func.func private @" + symbol + suffix + "(" + Text.Combine(typed, ", ") + ")" + WholeBody.Inlined
+Runs(suffix Text) Text
+	Sample.Runs(running).EndsWith("_run(%failed, %wout, %wi0, %wat, %wend) : (!llvm.ptr, !llvm.ptr, i64, i64, i64) -> ()")
+	Call(suffix, Placed) + "()"
+Call(suffix Text, ends Texts) Text
+	Sample.Call(splitting, given).StartsWith("func.call @Loop_whole_split(%failed, %wout, %wi0, %from, %to) : ")
+	mutable names = List(Mutable(Text)) + "%failed"
+	mutable types = List(Mutable(Text)) + "!llvm.ptr"
+	for parameters
+		names.Add(value.Split(": ").First)
+		types.Add(value.Split(": ").Last)
+	called = "func.call @" + symbol + suffix + "(" + Text.Combine(names + ends, ", ")
+	called + ") : (" + Text.Combine(types + (IrText.I64, IrText.I64), ", ") + ") -> "
+Reach(lines Texts) Texts
+	Sample.Reach(List(Text) + "    return %x : i1").First.EndsWith("%to: i64) -> i1" + WholeBody.Inlined)
+	Sample.Reach(List(Text)).Last is ending
+	(List(Text) + Header(reaching).Replace(" attributes", " -> i1 attributes")) + lines + ending
+Free(entered Texts, loop Texts) Texts
+	Sample.Free(List(Text), List(Text)).First is Sample.Header("_free")
+	Enclose(Header(ReadSources.Freely), entered, loop)
+Run(entered Texts, loop Texts) Texts
+	Sample.Run(List(Text) + "a", List(Text) + "b").First is Sample.Header(running)
+	Enclose(Header(running), entered, loop)
+Enclose(header Text, entered Texts, loop Texts) Texts
+	Sample.Enclose("h", List(Text) + "a", List(Text) + "b")(2) is "    cf.br ^wholestart"
+	Sample.Enclose("h", List(Text), List(Text)).Last is ending
+	(List(Text) + header) + entered + "    cf.br ^wholestart" + loop + ("  ^wexit:", "    return", ending)
+Entered Texts
+	Sample.Entered.First is "  ^wholestart:"
+	Sample.Entered.Last is "    cf.br ^wexit"
+	("  ^wholestart:", IrText.Indent + Call(splitting, given) + "()", "    cf.br ^wexit")

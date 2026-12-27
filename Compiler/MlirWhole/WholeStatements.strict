@@ -4,6 +4,7 @@ has registers Text
 has variables Text
 has naturals Text
 has isFlat = false
+has isFree = false
 constant Row = WholeStatements(KernelSamples.Row, 0, WholeTypes.Row.Part(0), WholeTypes.Row.Part(1), WholeTypes.Row.Part(2))
 constant Halving = WholeStatements(WholeTypes.Halving.function, 0, WholeTypes.Halving.Part(0), WholeTypes.Halving.Part(1), WholeTypes.Halving.Part(2))
 constant Mixed = WholeStatements(WholeTypes.Reused.function, 3, WholeTypes.Reused.Part(0), WholeTypes.Reused.Part(1), WholeTypes.Reused.Part(2))
@@ -102,7 +103,8 @@ Call(entry InstructionEntry) Texts
 	kinds = WholeFunction(callee).Kinds
 	returned = WholeTypes(callee).Returned
 	values = WholeValues(position)
-	call = values.Line("c", values.Call(WholeFunction(callee).Symbol, Temp("a"), kinds, returned))
+	symbol = WholeFunction(callee).Symbol + ReadSources(callee, -1).Free(isFree)
+	call = values.Line("c", values.Call(symbol, Temp("a"), kinds, returned))
 	Arguments(entry, kinds) + call + Store("c", returned, entry.payload(0))
 Arguments(entry InstructionEntry, kinds Texts) Texts
 	Halving.At(3).Arguments(WholeTypes.Halves(3), "i") is ("    %t3a0 = llvm.load %r2 : !llvm.ptr -> i64")
@@ -160,7 +162,7 @@ At(at Number) WholeStatements
 	Row.At(18).Emitted(1) is "    llvm.store %t18, %v_sum : i64, !llvm.ptr"
 	Halving.At(0).Emitted(1) is "    llvm.store %t0, %r0 : i64, !llvm.ptr"
 	Row.At(5).position is 5
-	WholeStatements(function, at, registers, variables, naturals, isFlat)
+	WholeStatements(function, at, registers, variables, naturals, isFlat, isFree)
 Operation(suffix Text, operation Text, left Text, right Text) Text
 	constant Floating = WholeStatements(KernelSamples.Row, 6, "fff", "", "fffffff")
 	Floating.Compare(Less)(2) is "    %t6c = arith.cmpf olt, %t6a, %t6b : f64"

@@ -171,7 +171,7 @@ Kind(entry InstructionEntry, at = -1) Text
 	WholeKinds(WholeText.Sample.function).Kind(WholeText.Picked(0)) is ""
 	WholeKinds(TraitMeasured).Kind(TraitLength, 1) is "i" and WholeKinds(Parameterized).Kind(CharactersLength, 2) is "i"
 	WholeKinds(CharactersMeasured).Kind(CharactersLength, 2) is "i"
-	WholeKinds(WholeChild.Brightening.function).Kind(WholeChild.Lengths(4), 4) is ""
+	WholeKinds(WholeChild.Brightening.function).Kind(ByteWrite.Lengths(4), 4) is ""
 	WholeKinds(CharacterListed).Kind(TraitLength, 1) is "" and WholeKinds(NumberListed).Kind(TraitLength, 1) is ""
 	WholeKinds(TraitMeasured).Kind(ownLength, 1) is "" and WholeKinds(TraitMeasured).Kind(fileLength, 1) is ""
 	field = entry.kind is InstructionType.FieldLoad then entry.texts(0) + " " + entry.texts(1) else ""
@@ -184,7 +184,7 @@ Kind(entry InstructionEntry, at = -1) Text
 IsTextLength(decoder PayloadDecoder, at Number) Boolean
 	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(TraitLength), 1)
 	WholeKinds(aliased).IsTextLength(PayloadDecoder(TraitLength), 4)
-	WholeKinds(WholeChild.Brightening.function).IsTextLength(PayloadDecoder(WholeChild.Lengths(4)), 4) is false
+	WholeKinds(WholeChild.Brightening.function).IsTextLength(PayloadDecoder(ByteWrite.Lengths(4)), 4) is false
 	WholeKinds(CharacterListed).IsTextLength(PayloadDecoder(TraitLength), 1) is false
 	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(ownLength), 1) is false
 	WholeKinds(TraitMeasured).IsTextLength(PayloadDecoder(countedLength), 1) is false

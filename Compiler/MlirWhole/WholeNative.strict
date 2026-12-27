@@ -49,7 +49,7 @@ constant packs = redLoaded + redClamped + greenLoaded + greenClamped + blueLoade
 constant greenShift = "    %t4a = llvm.load %r3 : !llvm.ptr -> i64|    %t4s = arith.constant 8 : i64|    %t4y = arith.constant 255 : i64|"
 constant greenMasked = "    %t4v = arith.shrui %t4a, %t4s : i64|    %t4m = arith.andi %t4v, %t4y : i64|    llvm.store %t4m, %r4 : i64, !llvm.ptr"
 constant greened = greenShift + greenMasked
-constant lengthening = WholeNative(WholeStatements(WholeChild.Brightening.function, 4, WholeChild.Types.Part(0), WholeChild.Types.Part(1), WholeChild.Types.Part(2)))
+constant lengthening = WholeNative(WholeStatements(ByteWrite.Sample.function, 4, ByteWrite.Types.Part(0), ByteWrite.Types.Part(1), ByteWrite.Types.Part(2)))
 constant Flooring = InstructionEntry.Invoke(0, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0)
 constant arithConstant = "arith.constant "
 constant arithConstant255I64 = "arith.constant 255 : i64"
@@ -67,9 +67,9 @@ Emit(entry InstructionEntry) Texts
 		return Build(entry)
 	decoder.Text(1) is "Strict/Number" and decoder.Text(2) is "Floor" then EmitFloor(entry) else List(Text)
 EmitLength(entry InstructionEntry) Texts
-	lengthening.EmitLength(WholeChild.Lengths(4))(0) is "    %t4c = llvm.load %v_pixels_length : !llvm.ptr -> i64"
-	lengthening.EmitLength(WholeChild.Lengths(4))(1) is "    llvm.store %t4c, %r2 : i64, !llvm.ptr"
-	lengthening.Emit(WholeChild.Lengths(4)) is lengthening.EmitLength(WholeChild.Lengths(4))
+	lengthening.EmitLength(ByteWrite.Lengths(4))(0) is "    %t4c = llvm.load %v_pixels_length : !llvm.ptr -> i64"
+	lengthening.EmitLength(ByteWrite.Lengths(4))(1) is "    llvm.store %t4c, %r2 : i64, !llvm.ptr"
+	lengthening.Emit(ByteWrite.Lengths(4)) is lengthening.EmitLength(ByteWrite.Lengths(4))
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Text", "Floor", "Strict/Number"), List(Number), 0)).Length is 0
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Number", "Round", "Strict/Number"), List(Number), 0)).Length is 0
 	Floor.EmitLength(WholeTypes.Halves(3)).Length is 0

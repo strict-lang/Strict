@@ -1,0 +1,157 @@
+has proof ReadProof
+constant Row = ReadBounds(ReadProof.Row)
+constant Copied = ReadBounds(ReadProof.Copied)
+constant Picking = ReadBounds(ReadProof.Picking)
+constant halved = ReadBounds(ReadProof.Halved)
+constant relays = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"),
+	InstructionEntry.LoadNumber(1, 3),
+	InstructionEntry.Invoke(2, ("Strict/Board", "Picked", "Strict/Rgb", "board", "pixel"), (0, 1), -1),
+	InstructionEntry.Return(2)
+)
+constant relayed = ReadBounds(ReadProof(ReadSources(EmitFunction(WholeKernel.Kernel.function, method = MethodEntry("Relayed", WholeKernel.Blurred.parameters, "Strict/Rgb", relays)), -1)))
+constant relayedCall = "    %t2k = func.call @Board_Picked_2_whole_reach(%failed, %t2a0, %t1lo, %t1lo) : (!llvm.ptr, !llvm.ptr, f64, f64) -> i1"
+constant Begun = (
+	"    %rz = arith.constant 0.0 : f64",
+	"    %ro = arith.constant 1.0 : f64",
+	"    %rl = arith.constant 4503599627370496.0 : f64",
+	"    %rn = arith.constant -4503599627370496.0 : f64"
+)
+constant zero = "%rz"
+constant lessOne = ", %ro : f64"
+constant both = "arith.andi "
+constant asBoolean = " : i1"
+constant always = "    %rk = arith.constant true"
+Body Texts
+	Row.Body.First is Begun.First
+	Row.Body.Last is "    return %t15r : i1"
+	Copied.Body.Last is "    return %t5r : i1"
+	mutable lines = Begun + always
+	mutable joined = "%rk"
+	for proof.sources.Positions
+		emitted = At(value)
+		lines = lines + emitted
+		if emitted.Length > 0 and emitted.Last.StartsWith(IrText.Indent + Math(value).Temp("k") + " = ")
+			lines = lines + Math(value).Line("r", both + joined + ", " + Math(value).Temp("k") + asBoolean)
+			joined = Math(value).Temp("r")
+	lines + ("    return " + joined + asBoolean)
+Math(at Number) SpanMath
+	Row.Math(3).Temp("k") is "%t3k"
+	SpanMath(at)
+At(at Number) Texts
+	Row.At(0).Length is 0
+	Row.At(3).Last is "    %t3k = arith.andi %t3kl, %t3kh : i1"
+	Row.At(6) is Row.Count(6)
+	Row.At(15) is Row.Read(15)
+	entry = proof.Entry(at)
+	if entry.kind is InstructionType.LoopBegin
+		return proof.IsCounted(at, Implicit.Value) then Count(at) else List(Text)
+	if entry.kind is InstructionType.IndexCall
+		return Read(at)
+	if proof.IsPoint(at)
+		return Fix(at)
+	if proof.sources.IsCalling(at) and proof.sources.Called(at).HasReads
+		return Call(at)
+	proof.IsRanged(at) then Calculate(entry, at) else List(Text)
+Calculate(entry InstructionEntry, at Number) Texts
+	Row.Calculate(KernelSamples.Rows(1), 1).Length is 0
+	Row.Calculate(KernelSamples.Rows(11), 11).First is "    %t11lo = arith.subf %t6lo, %phi2 : f64"
+	halved.Calculate(WholeTypes.Halves(3), 3).First is "    %t3lo = llvm.intr.floor(%t2lo) : (f64) -> f64"
+	if entry.kind is InstructionType.Invoke
+		return Bound(entry, at)
+	if entry.kind is in ReadProof.Summing
+		return Math(at).Combine(entry.kind, Ends(entry.payload(1), at), Ends(entry.payload(2), at))
+	if entry.kind is InstructionType.Modulo
+		return Math(at).Wrap(Ends(entry.payload(1), at), Ends(entry.payload(2), at))
+	if entry.kind is not InstructionType.Divide
+		return List(Text)
+	Math(at).Divide(Ends(entry.payload(1), at), Ends(entry.payload(2), at), proof.sources.Type(at) is "i")
+Bound(entry InstructionEntry, at Number) Texts
+	halved.Bound(WholeTypes.Halves(3), 3).Length is 2
+	registers = proof.Reads(entry)
+	own = Ends(registers.Last, at)
+	if registers.Length is 1
+		return Math(at).Floor(own.First, own.Last)
+	other = Ends(registers.First, at)
+	name = PayloadDecoder(entry).Text(2)
+	registers.Length is 2 then Math(at).Limit(name, own, other) else Math(at).Clamp(own, other, Ends(registers(1), at))
+Ends(register Number, at Number) Texts
+	Row.Ends(9, 13) is ("%t11lo", "%t11hi")
+	Spell(proof.sources.Source(register, at))
+Spell(at Number) Texts
+	Row.Spell(2) is ("%t2lo", "%t2lo")
+	Row.Spell(8) is ("%plo1", "%phi1")
+	Row.Spell(9) is ("%t6lo", "%t6hi")
+	entry = proof.Entry(at)
+	if proof.IsPoint(at)
+		return (Math(at).Temp("lo"), Math(at).Temp("lo"))
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return (Math(at).Temp("lo"), Math(at).Temp("hi"))
+	name = entry.texts(0)
+	loop = proof.sources.Loop(at)
+	if name is in ReadProof.Counters + Implicit.Outer
+		return Turn(name is Implicit.Outer then proof.sources.Loop(loop) else loop, name is Implicit.Index)
+	found = proof.sources.Stores(name)
+	own = "" + proof.sources.Parameter(name)
+	found.Length is 0 then ("%plo" + own, "%phi" + own) else Ends(proof.Entry(found.First).payload(0), found.First)
+Turn(loop Number, isIndex Boolean) Texts
+	Copied.Turn(3, true) is ("%t3lo", "%t3hi")
+	Row.Turn(6, false) is ("%t6lo", "%t6hi")
+	isMoved = loop is proof.sources.position and proof.Entry(loop).payload(1) is 1 and isIndex is false
+	isMoved then ("%rflo", "%rfhi") else (Math(loop).Temp("lo"), Math(loop).Temp("hi"))
+Fix(at Number) Texts
+	Row.Fix(2).Last is "    %t2lo = arith.sitofp %t2lol : i64 to f64"
+	Picking.Fix(1).Last.EndsWith(", !llvm.ptr")
+	statements = Statements(at)
+	register = LoadReuse(proof.sources.function.method.instructions).Write(proof.Entry(at))
+	if register < 0 or proof.sources.Type(at) is not "i"
+		return statements.Emitted
+	statements.Emitted + WholeValues(at).Load(Math(at).Temp("lo"), "%r" + register, statements.Register(register), "f")
+Count(at Number) Texts
+	Row.Count(6).First is "    %t6lo = llvm.intr.minnum(%rz, %rz) : (f64, f64) -> f64"
+	Row.Count(6).Last is "    %t6hi = llvm.intr.maxnum(%rz, %t6u) : (f64, f64) -> f64"
+	entry = proof.Entry(at)
+	first = Ends(entry.payload(0), at)
+	if entry.payload(1) is not 1
+		return List(Text) + Math(at).Reach(SpanMath.Smallest, "lo", (zero, zero)) + Last(zero, first.Last, at)
+	last = Ends(entry.payload(2), at)
+	next = Math(at).Line("n", "arith.addf " + last.First + lessOne)
+	(next, Math(at).Reach(SpanMath.Smallest, "lo", (first.First, Math(at).Temp("n")))) + Last(first.Last, last.Last, at)
+Last(start Text, end Text, at Number) Texts
+	Row.Last("%a", "%b", 6).First is "    %t6u = arith.subf %b, %ro : f64"
+	ended = Math(at).Line("u", "arith.subf " + end + lessOne)
+	(ended, Math(at).Reach(SpanMath.Largest, "hi", (start, Math(at).Temp("u"))))
+Read(at Number) Texts
+	Row.Read(15).First is "    %t15p = llvm.load %v_pixels : !llvm.ptr -> !llvm.ptr"
+	Row.Read(15)(3) is "    %t15s = arith.sitofp %t15m : i64 to f64"
+	Row.Read(15)(4) is "    %t15u = arith.cmpf oge, %t14lo, %rz : f64"
+	Row.Read(15)(5) is "    %t15v = arith.cmpf olt, %t14hi, %t15s : f64"
+	entry = proof.Entry(at)
+	ends = Ends(entry.payload(1), at)
+	list = WholeValues(at).Load(Math(at).Temp("p"), IrText.ValuePrefix + entry.texts(0), "t", "t")
+	sizes = WholeText(proof.sources.function).Sizes(Statements(at)).Slice(0, 2)
+	counted = Math(at).Line("s", "arith.sitofp " + Math(at).Temp("m") + " : i64 to f64")
+	above = Math(at).Line("u", "arith.cmpf oge, " + ends.First + ", %rz : f64")
+	below = Math(at).Line("v", "arith.cmpf olt, " + ends.Last + ", " + Math(at).Temp("s") + IrText.OfF64)
+	inside = Math(at).Line("k", both + Math(at).Temp("u") + ", " + Math(at).Temp("v") + asBoolean)
+	list + sizes + (counted, above, below, inside)
+Statements(at Number) WholeStatements
+	Row.Statements(2).position is 2
+	parts = WholeTypes(proof.sources.function).Settled.Split("|")
+	WholeStatements(proof.sources.function, at, parts(0), parts(1), parts(2))
+Call(at Number) Texts
+	relayed.Call(2).Last is relayedCall
+	relayed.proof.Reads(relays(2)).Length is 2
+	callee = proof.sources.Called(at).function
+	kinds = WholeFunction(callee).Kinds
+	registers = proof.Reads(proof.Entry(at))
+	mutable lines = List(Mutable(Text))
+	mutable names = List(Mutable(Text)) + "%failed"
+	for registers
+		loaded = Math(at).Temp("a" + index)
+		isRow = kinds(index) is "i"
+		lines = isRow then lines else lines + Statements(at).Load("a" + index, value, kinds(index))
+		names = names + (isRow then Ends(value, at) else List(Text) + loaded)
+	own = WholeText(proof.sources.function).Own(Statements(at), kinds.Length, registers.Length)
+	filled = own.Length is 0 then names else names + Math(at).Temp("a" + registers.Length)
+	lines + own + Math(at).Line("k", ReadReach(callee).Call(filled))

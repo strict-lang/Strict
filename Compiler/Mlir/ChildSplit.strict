@@ -1,0 +1,77 @@
+has function EmitFunction
+has position Number
+constant Reading = ChildSplit(WholeChild.Reading.function, 3)
+constant Brightening = ChildSplit(WholeChild.Brightening.function, 2)
+constant ranging = ChildSplit(WholeChild.Ranging.function, 3)
+constant pointed = ": !llvm.ptr"
+constant whole = ": i64"
+constant given = "%wi"
+constant listed = "%wp"
+constant wideToFloat = " : i64 to f64"
+constant storing = "    llvm.store "
+constant intoVariable = ", %v_"
+constant lengthEnding = "_length"
+IsSplit Boolean
+	Reading.IsSplit
+	Brightening.IsSplit is false
+	Proof.IsProven
+Proof ReadProof
+	Reading.Proof.sources.position is 3
+	ReadProof(ReadSources(function, position))
+Child WholeChild
+	Reading.Child.position is 3
+	WholeChild(function, position)
+Split WholeSplit
+	Reading.Split.symbol is "Rows_Copied_1_loop3_whole"
+	WholeSplit(Child.Symbol, Parameters)
+Parameters Texts
+	Reading.Parameters is ("%wout: !llvm.ptr", "%wp0: !llvm.ptr")
+	Brightening.Parameters.Last is "%witems: !llvm.ptr"
+	mutable names = List(Mutable(Text)) + "%wout: !llvm.ptr"
+	for Child.Inputs
+		names.Add(WholeFunction(function).IsByteList(value) then listed + index + pointed else given + index + whole)
+	if IsRanging
+		return names + (given + Child.Inputs.Length + whole)
+	StepEntry(function, position).Collection is "" then names else names + ("%witems" + pointed)
+IsRanging Boolean
+	Reading.IsRanging is false
+	function.method.instructions(position).payload(1) is 1
+Lines Texts
+	Reading.Lines.Last is "  }"
+	Text.Combine(Reading.Lines, "\n").Split("alwaysinline").Length is 5
+	entered = Child.Allocated + Entered
+	free = Split.Free(entered, WholeChild(Child, isFree = true).Looped)
+	Split.Lines + Split.Run(entered, Child.Looped) + free + Split.Reach(entered + Ends + ReadBounds(Proof).Body)
+Entered Texts
+	Reading.Entered.First is "    llvm.store %wp0, %v_pixels : !llvm.ptr, !llvm.ptr"
+	Reading.Entered.Last is "    llvm.store %wp0n, %v_pixels_length : i64, !llvm.ptr"
+	Brightening.Entered.Length is 5
+	mutable lines = List(Mutable(Text))
+	for Child.Inputs
+		isList = WholeFunction(function).IsByteList(value)
+		lines = lines + (isList then Bytes(value, index) else Store(given + index, value))
+	lines
+Store(source Text, name Text) Texts
+	Reading.Store("%wi1", "radius") is ("    llvm.store %wi1, %v_radius : i64, !llvm.ptr")
+	List(Text) + (storing + source + intoVariable + name + " : i64, !llvm.ptr")
+Bytes(name Text, number Number) Texts
+	Reading.Bytes("pixels", 0)(3) is "    %wp0n = llvm.load %wp0s : !llvm.ptr -> i64"
+	pointer = listed + number
+	slot = WholeBody(function).Slot("%v_" + name + lengthEnding, IrText.I64)
+	size = IrText.Indent + pointer + "s = llvm.getelementptr " + pointer + "[1] : (!llvm.ptr) -> !llvm.ptr, i64"
+	length = IrText.Indent + pointer + "n = llvm.load " + pointer + "s : !llvm.ptr -> i64"
+	stored = storing + pointer + intoVariable + name + " : !llvm.ptr, !llvm.ptr"
+	(stored, slot, size, length) + Store(pointer + "n", name + lengthEnding)
+Ends Texts
+	Reading.Ends.Last is "    %t3hi = arith.sitofp %wlast : i64 to f64"
+	ranging.Ends.Last is "    %rfhi = arith.addf %rfs, %t3hi : f64"
+	math = SpanMath(position)
+	placed = (LaneSplit.Ends(1), Place("lo", "%from"), Place("hi", "%wlast"))
+	if IsRanging is false
+		return placed
+	start = "    %rfs = arith.sitofp " + given + Child.Inputs.Length + wideToFloat
+	low = "    %rflo = arith.addf %rfs, " + math.Temp("lo") + IrText.OfF64
+	placed + (start, low, "    %rfhi = arith.addf %rfs, " + math.Temp("hi") + IrText.OfF64)
+Place(suffix Text, name Text) Text
+	Reading.Place("lo", "%from") is "    %t3lo = arith.sitofp %from : i64 to f64"
+	SpanMath(position).Line(suffix, "arith.sitofp " + name + wideToFloat)

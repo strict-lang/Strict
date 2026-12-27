@@ -1,0 +1,28 @@
+has function EmitFunction
+constant pixelsLoop = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.LoopBegin(0, -1))
+constant pixelLength = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "pixels"), InstructionEntry.Invoke(2, ("Strict/List", "Length", "Strict/Number"), List(Number), 1))
+constant Lengths = pixelsLoop + pixelLength + InstructionEntry.Invoke(3, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 2, -1) + ReadSources.ResultWrite
+constant Brightened = MethodEntry("Brightened", ReadSources.Pixels, "Strict/Bytes", Lengths)
+constant Sample = ByteWrite(EmitFunction(ReadSources.RowTypes, StepFacts.Rows, Brightened))
+constant Types = WholeTypes(Sample.function)
+constant Pointer = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+constant indented = "    %t"
+Emit(at Number, registers Text, naturals Text) Texts
+	Sample.Emit(6, Types.Part(0), Types.Part(2)).Last is "    llvm.store %t6b, %t6p : i8, !llvm.ptr"
+	register = function.method.instructions(at).payload(0)
+	type = WholeTypes(function).Reaching(register, at, registers, naturals)
+	loaded = WholeValues(at).Load("%t" + at + "v", "%r" + register, registers(register), type)
+	slot = indented + at + "p = llvm.getelementptr %wout[%wk]" + Pointer
+	stored = "    llvm.store %t" + at + "b, %t" + at + "p : i8, !llvm.ptr"
+	if type is "f"
+		return loaded + (indented + at + "b = func.call @strict_byte_packed(%t" + at + "v) : (f64) -> i8", slot, stored)
+	loaded + Clamp(at) + (slot, stored)
+Clamp(at Number) Texts
+	Sample.Clamp(6).Last is "    %t6b = arith.trunci %t6c : i64 to i8"
+	Text.Combine(Sample.Clamp(6)).Length is 194
+	Text.Combine(Sample.Emit(6, Types.Part(0), Types.Part(2))).Length is 360
+	values = WholeValues(at)
+	low = values.Line("l", "arith.maxsi %t" + at + "v, %t" + at + "z : i64")
+	high = values.Line("c", "arith.minsi %t" + at + "l, %t" + at + "h : i64")
+	limits = (values.Line("z", "arith.constant 0 : i64"), values.Line("h", "arith.constant 255 : i64"))
+	limits + low + high + values.Line("b", "arith.trunci %t" + at + "c : i64 to i8")

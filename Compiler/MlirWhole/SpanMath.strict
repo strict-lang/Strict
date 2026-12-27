@@ -1,0 +1,93 @@
+has position Number
+constant Sample = SpanMath(5)
+constant low = ("%a", "%b")
+constant high = ("%c", "%d")
+constant Smallest = "llvm.intr.minnum("
+constant Largest = "llvm.intr.maxnum("
+constant oneFloat = ") : (f64) -> f64"
+constant floored = "llvm.intr.floor("
+constant chosen = "arith.select "
+constant zeroed = ", %rz : f64"
+constant lowest = "lof"
+constant highest = "hif"
+constant greater = "arith.cmpf ogt, "
+constant subtracted = "arith.subf "
+constant bothFloats = ") : (f64, f64) -> f64"
+Line(suffix Text, operation Text) Text
+	Sample.Line("lo", "arith.constant 0.0 : f64") is "    %t5lo = arith.constant 0.0 : f64"
+	"    " + Temp(suffix) + " = " + operation
+Temp(suffix Text) Text
+	Sample.Temp("k") is "%t5k"
+	"%t" + position + suffix
+Combine(kind Number, left Texts, right Texts) Texts
+	Sample.Combine(InstructionType.Add, low, high)(1) is "    %t5hi = arith.addf %b, %d : f64"
+	Sample.Combine(InstructionType.Subtract, low, high).First is "    %t5lo = arith.subf %a, %d : f64"
+	Sample.Combine(InstructionType.Multiply, low, high)(4) is "    %t5lom = llvm.intr.minnum(%t5w0, %t5w1" + bothFloats
+	if kind is InstructionType.Multiply
+		return Corners("arith.mulf ", left, right) + Limited
+	isSum = kind is InstructionType.Add
+	operation = isSum then "arith.addf " else subtracted
+	first = left.First + ", " + (isSum then right.First else right.Last) + IrText.OfF64
+	last = left.Last + ", " + (isSum then right.Last else right.First) + IrText.OfF64
+	(Line("lo", operation + first), Line("hi", operation + last)) + Limited
+Corners(operation Text, left Texts, right Texts) Texts
+	Sample.Corners("arith.mulf ", low, high).Length is 10
+	Sample.Corners("arith.mulf ", low, high).First is "    %t5w0 = arith.mulf %a, %c : f64"
+	Sample.Corners("arith.mulf ", low, high)(3) is "    %t5w3 = arith.mulf %b, %d : f64"
+	mutable lines = List(Mutable(Text))
+	for first, second in left, right
+		lines.Add(Line("w" + lines.Length, operation + first + ", " + second + IrText.OfF64))
+	lines + Spread(Smallest, "lo") + Spread(Largest, "hi")
+Spread(operation Text, suffix Text) Texts
+	Sample.Spread(Largest, "hi").Last is "    %t5hi = llvm.intr.maxnum(%t5him, %t5hin" + bothFloats
+	pairs = (Pair(operation, "w0", "w1"), Pair(operation, "w2", "w3"), Pair(operation, suffix + "m", suffix + "n"))
+	(Line(suffix + "m", pairs(0)), Line(suffix + "n", pairs(1)), Line(suffix, pairs(2)))
+Pair(operation Text, first Text, second Text) Text
+	Sample.Pair(Smallest, "a", "b") is "llvm.intr.minnum(%t5a, %t5b" + bothFloats
+	operation + Temp(first) + ", " + Temp(second) + bothFloats
+Limited Texts
+	Sample.Limited.Last is "    %t5k = arith.andi %t5kl, %t5kh : i1"
+	above = Line("kl", greater + Temp("lo") + ", %rn : f64")
+	below = Line("kh", "arith.cmpf olt, " + Temp("hi") + ", %rl : f64")
+	(above, below, Line("k", "arith.andi " + Temp("kl") + ", " + Temp("kh") + " : i1"))
+Divide(left Texts, right Texts, isWhole Boolean) Texts
+	Sample.Divide(low, high, false).Last is "    %t5k = arith.cmpf ogt, %c, %rz : f64"
+	Sample.Divide(low, high, true)(11) is "    %t5hi = llvm.intr.floor(%t5hif) : (f64) -> f64"
+	corners = Corners("arith.divf ", left, right)
+	spread = Spread(Smallest, lowest) + Spread(Largest, highest) + Floor(Temp(lowest), Temp(highest))
+	(isWhole then corners.Slice(0, 4) + spread else corners) + Positive(right.First)
+Floor(first Text, last Text) Texts
+	Sample.Floor("%a", "%b").First is "    %t5lo = llvm.intr.floor(%a) : (f64) -> f64"
+	(Line("lo", floored + first + oneFloat), Line("hi", floored + last + oneFloat))
+Positive(divisor Text) Texts
+	Sample.Positive("%c") is ("    %t5k = arith.cmpf ogt, %c, %rz : f64")
+	List(Text) + Line("k", greater + divisor + zeroed)
+Wrap(left Texts, right Texts) Texts
+	Sample.Wrap(low, high).First is "    %t5g = arith.cmpf oge, %a, %rz : f64"
+	Sample.Wrap(low, high)(1) is "    %t5e = arith.subf %d, %ro : f64"
+	Sample.Wrap(low, high)(4) is "    %t5hi = arith.select %t5g, %t5f, %t5e : f64"
+	Sample.Wrap(low, high)(5) is "    %t5lo = arith.select %t5g, %rz, %t5j : f64"
+	compared = Line("g", "arith.cmpf oge, " + left.First + zeroed)
+	largestRest = Line("e", subtracted + right.Last + ", %ro : f64")
+	reached = Line("f", Smallest + left.Last + ", " + Temp("e") + bothFloats)
+	negative = Line("j", subtracted + "%ro, " + right.Last + IrText.OfF64)
+	last = Line("hi", chosen + Temp("g") + ", " + Temp("f") + ", " + Temp("e") + IrText.OfF64)
+	first = Line("lo", chosen + Temp("g") + ", %rz, " + Temp("j") + IrText.OfF64)
+	(compared, largestRest, reached, negative, last, first) + Positive(right.First)
+Limit(name Text, own Texts, other Texts) Texts
+	Sample.Limit("Minimum", low, high).First is "    %t5lo = llvm.intr.minnum(%a, %c" + bothFloats
+	Sample.Limit("Maximum", low, high).Last is "    %t5hi = llvm.intr.maxnum(%b, %d" + bothFloats
+	operation = name is "Minimum" then Smallest else Largest
+	first = Line("lo", operation + own.First + ", " + other.First + bothFloats)
+	(first, Line("hi", operation + own.Last + ", " + other.Last + bothFloats))
+Clamp(own Texts, minimum Texts, maximum Texts) Texts
+	Sample.Clamp(low, high, high).First is "    %t5x = llvm.intr.maxnum(%a, %c" + bothFloats
+	Sample.Clamp(low, high, high)(1) is "    %t5lo = llvm.intr.minnum(%t5x, %c" + bothFloats
+	Sample.Clamp(low, high, high).Last is "    %t5hi = llvm.intr.maxnum(%t5y, %d" + bothFloats
+	raised = Line("x", Largest + own.First + ", " + minimum.First + bothFloats)
+	lowered = Line("y", Smallest + own.Last + ", " + maximum.Last + bothFloats)
+	first = Line("lo", Smallest + Temp("x") + ", " + maximum.First + bothFloats)
+	(raised, first, lowered, Line("hi", Largest + Temp("y") + ", " + minimum.Last + bothFloats))
+Reach(operation Text, suffix Text, names Texts) Text
+	Sample.Reach(Smallest, "lo", low) is "    %t5lo = llvm.intr.minnum(%a, %b" + bothFloats
+	Line(suffix, operation + names.First + ", " + names.Last + bothFloats)

@@ -1,0 +1,56 @@
+has function EmitFunction
+has position Number
+constant Blurring = LaneSplit(WholeLanes.Blurring.function, 5)
+constant Sized = LaneSplit(WholeLanes.Sized.function, 5)
+constant Ends = (
+	"    %one = arith.constant 1 : i64",
+	"    %wlast = arith.subi %to, %one : i64",
+	"    %wlow = arith.sitofp %from : i64 to f64",
+	"    %whigh = arith.sitofp %wlast : i64 to f64"
+)
+IsSplit Boolean
+	Blurring.IsSplit
+	ReadProof(ReadSources(Kernel.Callee, -1)).IsProven
+Kernel WholeKernel
+	Blurring.Kernel.Call is 8
+	WholeKernel(function, position)
+Split WholeSplit
+	Blurring.Split.symbol is "Board_Blurred_1_loop5_whole"
+	WholeSplit(WholeChild(function, position).Symbol, Parameters)
+Parameters Texts
+	Blurring.Parameters is ("%wout: !llvm.ptr", "%t8wa0: !llvm.ptr")
+	Sized.Parameters.Last is "%ww: i64"
+	kinds = WholeFunction(Kernel.Callee).Kinds
+	mutable names = List(Mutable(Text)) + "%wout: !llvm.ptr"
+	for Kernel.Reads
+		if Kernel.Source(value) is not Implicit.Index
+			names.Add(Argument(index) + ": " + WholeValues(0).MapType(kinds(index)))
+	WholeLanes(function, position).Rowed < 0 then names else names + "%ww: i64"
+Argument(read Number) Text
+	Blurring.Argument(1) is "%t8wa1"
+	WholeLanes(function, position).Arguments + read
+Lines Texts
+	Blurring.Lines.Last is "  }"
+	Text.Combine(Sized.Lines, "\n").Split("alwaysinline").Length is 5
+	lanes = WholeLanes(function, position)
+	body = WholeBody(function)
+	counter = ("    %one = arith.constant 1 : i64", body.Slot("%wloop", IrText.I64), WholeLanes.Zero)
+	placed = (body.Slot("%wx", IrText.I64), body.Slot("%wy", IrText.I64))
+	entered = lanes.Rowed < 0 then counter else counter + placed
+	free = Split.Free(entered, WholeLanes(lanes, isFree = true).Looped)
+	Split.Lines + Split.Run(entered, lanes.Looped) + free + Split.Reach(Reach)
+Reach Texts
+	Blurring.Reach.First is "    %one = arith.constant 1 : i64"
+	Blurring.Reach(4).IndexOf("@Board_Picked_2_whole_reach(%failed, %t8wa0, %wlow, %whigh)") > 0
+	Blurring.Reach.Last is "    return %wsafe : i1"
+	mutable lines = List(Mutable(Text)) + Ends
+	mutable names = List(Mutable(Text)) + "%failed"
+	kinds = WholeFunction(Kernel.Callee).Kinds
+	for Kernel.Reads
+		given = Argument(index)
+		isIndex = Kernel.Source(value) is Implicit.Index
+		isRow = kinds(index) is "i"
+		lines = isRow and isIndex is false then lines + WholeValues(0).Convert(given, "i", "f", given + "f") else lines
+		own = isRow then (given + "f", given + "f") else List(Text) + given
+		names = names + (isIndex then ("%wlow", "%whigh") else own)
+	lines + ("    %wsafe = " + ReadReach(Kernel.Callee).Call(names), "    return %wsafe : i1")
