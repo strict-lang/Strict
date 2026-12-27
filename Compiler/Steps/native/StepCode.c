@@ -875,6 +875,24 @@ static void* placed(const char* text)
 	}
 	return place;
 }
+static void set_runtime(const char* name, int place, const void* value)
+{
+	const method* found = find_method(name, strlen(name));
+	if (found->address)
+		((const void**)found->address)[place] = value;
+}
+/* The runtime is part of strict and has no kernels: it takes the ones of the program and reads them again after a change,
+   a loop that runs keeps the kernel it began with */
+static void take_kernels(const void* named)
+{
+	set_runtime("strict_gpu_program", 0, named);
+	set_runtime("strict_gpu_handles", 1, 0);
+	set_runtime("strict_gpu_code", 0, 0);
+	set_runtime("strict_gpu_binary", 0, 0);
+	set_runtime("strict_gpu_runtime", 0, 0);
+	set_runtime("strict_gpu_runtime_code", 0, 0);
+	set_runtime("strict_gpu_runtime_binary", 0, 0);
+}
 /* Takes a part of an image: a value and a library at once, a method as text until its first call, a start calls few of them */
 static const char* take(char* part)
 {
@@ -882,6 +900,8 @@ static const char* take(char* part)
 	char* rest = name ? strchr(name + 1, ' ') : 0;
 	if (!strncmp(part, "library ", 8))
 		return is_linked(part + 8) ? 0 : part + 8;
+	if (!strncmp(part, "kernels ", 8))
+		set_runtime("strict_gpu_executable_path", 0, part + 8);
 	if (rest && !strncmp(part, "shape ", 6))
 		find_method(part, (size_t)(rest - part))->held = rest + 1;
 	if (!rest || (strncmp(part, "value ", 6) && strncmp(part, "method ", 7)))
@@ -895,7 +915,11 @@ static const char* take(char* part)
 		found->own = found->own ? found->own : ++owned_values;
 	}
 	else if (*part == 'v')
+	{
 		found->address = placed(rest + 1);
+		if (!strcmp(found->name, "strict_gpu_ptx"))
+			take_kernels(found->address);
+	}
 	else
 	{
 		char* first = strchr(rest, '\n');

@@ -23,6 +23,9 @@ Place(source Text) Text
 	StepImage.Place("Sum.strict") is "./obj/Sum.steps"
 	folder = Path(source).PathOnly.text
 	(folder is "" then "." else folder) + "/obj/" + Path(source).RemoveExtension.FileName.text + ending
+Kernels(place Text) Text
+	StepImage.Kernels("./Examples/obj/Sum.steps") is "./Examples/obj/Sum.kernels"
+	Path(place).RemoveExtension.text + ".kernels"
 Save(path Text, program Text, notes = List(Text), signs = Dictionary(Text, Text)) Text native
 	Directory.Create("obj/output") is not Error
 	StepImage.Save(saved, StepProgram.Module) is saved and File(saved).ReadText is Sample.text
@@ -41,11 +44,14 @@ IsFrom(inputs Text) Boolean
 		if value.StartsWith(linked) and File(value.Substring(linked.Length)).Exists is false
 			return false
 	inputs is not "" and notes.Length > 1 and notes.First is StepProgram.Version and notes(1) is Sources + inputs
-Note(libraries Texts, inputs Text) Texts
+Note(libraries Texts, inputs Text, place = "") Texts
 	StepImage.Note("C:/a.dll", "12") is ("sources 12", "library C:/a.dll")
 	StepImage.Note("a.dll", "").First is "library " + TypeSource.Absolute("a.dll")
 	StepImage.Note(List(Text), "").Length is 0
+	StepImage.Note(List(Text), "", "obj/A.steps") is ("kernels " + TypeSource.Absolute("obj/A.steps"))
 	mutable notes = inputs is "" then List(Text) else List(Text) + (Sources + inputs)
+	if place is not ""
+		notes = notes + ("kernels " + TypeSource.Absolute(place))
 	for libraries
 		notes = notes + (linked + TypeSource.Absolute(value))
 	notes

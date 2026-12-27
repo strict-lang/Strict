@@ -6,6 +6,7 @@ constant emitted = ".emitted"
 constant Following = "follow"
 constant quotedJoin = "\" \""
 constant lookSeconds = 0.1
+constant looping = "has limit = 20 with value.Bits is 32\nRun Number\n\tAll(1000000).Length\nAll(count Number) Float32s\n\tfor count\n\t\tHalf(index / count)\nHalf(a Number) Number\n\tmutable x = a\n\tfor limit\n\t\tx = x * 0.5\n\tx"
 constant calling = "obj/output/StepInputs/native/Changing.c"
 IsStepped(setting = Process.Variable(switch)) Boolean
 	Running.IsStepped(Scripted.Linking) and Running.IsStepped("") is false
@@ -66,15 +67,18 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	Stepping.Make(linked, "obj/output/Seven.strict", "").emission.notes.calls.Length > 0
 	File("obj/output/obj/Seven.steps.emitted.notes").Exists
 	Stepping.Make(Answer(linked, code = 3), "", "").code is 3
+	constant drawn = Scripted(looping).RanWith((Scripted.Linking, "Looping.strict"), ".", Answer.Empty)
+	Stepping.Make(drawn, "obj/output/Looping.strict", "").code is 0 and (
+		File("obj/output/obj/Looping.steps").ReadText.IndexOf("strict_gpu_ptx \"\\00\"") < 0)
 	if arguments(0) is not Scripted.Linking or ran.code is not 0
 		return ran
 	mutable module = Module(ran.script.rawTypes, source, ran.emission)
 	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
-	program = module.Text
-	problem = NativeBuild.Failure(program)
+	place = StepImage.Place(source)
+	program = NativeBuild.Device(module.Text, StepImage.Kernels(place), TypeSource.Root)
 	shapes = StepShapes(module.types, module.Indexed)
-	notes = StepImage.Note(libraries, inputs) + shapes.Written
-	saved = problem is "" then StepImage.Save(StepImage.Place(source), program, notes, shapes.Signs) else Error(problem)
+	notes = StepImage.Note(libraries, inputs, place) + shapes.Written
+	saved = program is "" then Error("NotTranslated: " + source) else StepImage.Save(place, program, notes, shapes.Signs)
 	if saved is Error
 		logger.Log(saved.Name)
 	memory = module.memory

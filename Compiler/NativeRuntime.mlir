@@ -28746,6 +28746,18 @@
   // only names it ("hash:Name\0hash\0"), the first launch reads both into "newer\0older\0", programs without GPU skip it;
   // the runtime kernels (Name.runtime.ptx, Name.runtime.older.ptx, DeviceBuild.Shared) go the same way into the runtime code;
   // the cubins a program build ships (Name.fatbin, Name.runtime.fatbin, DeviceBuild.Fatbin) are read with them
+  // strict run has no kernels of its own, StepCode.c sets this to the ones of the program it runs (its strict_gpu_ptx)
+  llvm.mlir.global internal @strict_gpu_program(0 : i64) : i64
+  func.func private @strict_gpu_named() -> !llvm.ptr {
+    %own = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr
+    %slot = llvm.mlir.addressof @strict_gpu_program : !llvm.ptr
+    %program = llvm.load %slot : !llvm.ptr -> i64
+    %none = arith.constant 0 : i64
+    %isOwn = arith.cmpi eq, %program, %none : i64
+    %given = llvm.inttoptr %program : i64 to !llvm.ptr
+    %named = arith.select %isOwn, %own, %given : !llvm.ptr
+    return %named : !llvm.ptr
+  }
   llvm.mlir.global internal @strict_gpu_code(0 : i64) : i64
   llvm.mlir.global internal @strict_gpu_runtime_code(0 : i64) : i64
   llvm.mlir.global internal @strict_gpu_binary(0 : i64) : i64
@@ -29340,7 +29352,7 @@
     cf.cond_br %isOff, ^off, ^warm
   ^warm:
     // a program needing the GPU opens it while it loads its weights instead of in its first GPU loop (~149 ms)
-    %ptx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr
+    %ptx = func.call @strict_gpu_named() : () -> !llvm.ptr
     func.call @strict_gpu_warm(%ptx) : (!llvm.ptr) -> ()
     cf.br ^done
   ^off:
@@ -37991,7 +38003,7 @@
     %ten = arith.constant 10 : i64
     %eleven = arith.constant 11 : i64
     %threads = arith.constant 256 : i64
-    %ptx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr
+    %ptx = func.call @strict_gpu_named() : () -> !llvm.ptr
     %nameLengths = llvm.mlir.addressof @strict_gpu_tuned_name : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %slot = llvm.mlir.addressof @strict_gpu_tuned_slot : !llvm.ptr
