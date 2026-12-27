@@ -79,10 +79,12 @@ IsElement(type Text, list Text, operator Text) Boolean
 	Sample.IsElement("List(Number, Text)", "List(List(Number or Text))", "+")
 	Sample.IsElement("List(Number, Text)", "List(Numbers)", "+") is false
 	Sample.IsElement("Character", "Texts", "+") and Sample.IsElement("Character", "Numbers", "+") is false
+	Sample.IsElement("List(Number or Text)", "List(Numbers)", "-") is false
 	added = valued.IsList(type) then valued.Items(type) else List(Text)
 	isWritten = type is TypeName.Number and list is "Texts" or added.Length is 1 and valued.IsBase(added.First)
 	isPlain = operator is "+" and isWritten and valued.IsBase(valued.Items(list).First)
-	isRow = valued.IsList(type) and valued.IsWrong(type, valued.Items(list).First) is false
+	isMixed = type.IndexOf(TypeParts.OrText) > 0 and list.IndexOf(TypeParts.OrText) < 0
+	isRow = isMixed is false and valued.IsList(type) and valued.IsWrong(type, valued.Items(list).First) is false
 	isSpelled = type is TypeName.Character and valued.IsWrong(TypeName.Text, valued.Items(list).First) is false
 	isPlain or isRow or isSpelled or type is not TypeName.Character and IsAdded(type, list)
 IsTruth(type Text) Boolean
@@ -118,7 +120,11 @@ IsLogical(type Text) Boolean
 	type is not TypeName.Character and valued.IsWrong(type, TypeName.Boolean) is false or IsNumeric(type)
 IsNumeric(type Text) Boolean
 	Sample.IsNumeric("Number") and Sample.IsNumeric("Meter") and Sample.IsNumeric("Missing") and Sample.IsNumeric("Tone")
+	Sample.IsNumeric("Number or Text") is false and Sample.IsNumeric("Meter or Number")
 	(Sample.IsNumeric("Plain") or Sample.IsNumeric("Character") or Sample.IsNumeric("Boolean")) is false
+	kinds = TypeParts(type).Split(TypeParts.OrText)
+	if kinds.Length > 1
+		return IsNumeric(kinds.First) and IsNumeric(kinds.Last)
 	isEnum = valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated) is ValueFits.Marked
 	isTaken = isEnum or valued.IsWrong(TypeName.Number, type) is false
 	type is not TypeName.Character and isTaken and valued.IsWrong(type, TypeName.Number) is false

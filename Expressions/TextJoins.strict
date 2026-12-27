@@ -89,9 +89,16 @@ Issue(node Node, scope Scope, current Scope) Text
 	unequal = isOpen then differing else OperandFits(HiddenType(inference).Values).Refuse(node, left, right)
 	if unequal is not "" or isTyped is false
 		return unequal
+	hidden = HiddenType(inference)
+	Judge(node, (hidden.Operand(left, node.text, right), hidden.Operand(right, node.text, left)), scope)
+Judge(node Node, types Texts, scope Scope) Text
+	operating.Judge(Read("name * 2"), (TypeName.Text, TypeName.Number), None) is "MethodNotFound: Text.*"
+	operating.Judge(Read("name + true"), (TypeName.Text, "Boolean"), None) is ""
+	left = types.First
+	right = types.Last
 	negated = Negate(node, left)
 	joined = negated is "" then Join(node, left, right) + Mix(node, left, right) + Bracket(node, left, right) else negated
-	several = joined is "" then Several(node, (left, right), scope) else joined
+	several = joined is "" then Several(node, types, scope) else joined
 	several is "" then Operator(node, left, right) else several
 Choose(node Node, types Texts) Text
 	operating.Issue(Read("either * 2"), Eithers, None) is OneType
@@ -110,9 +117,9 @@ Choose(node Node, types Texts) Text
 			return asking
 	""
 Differ(node Node, left Text, right Text) Text
-	Split.Differ(Use(13), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
-	Split.Differ(Use(13), "Numbers", "Letter") is not "" and Split.Differ(Use(13), "Letter", "Text") is not ""
-	Split.Differ(Use(13), "Count", "Text") is "" and Split.Differ(Use(13), "Error", "Text") is ""
+	Split.Differ(Read(Uses(13)), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
+	"" is not in (Split.Differ(Read(Uses(13)), "Numbers", "Letter"), Split.Differ(Read(Uses(13)), "Letter", "Text"))
+	Split.Differ(Read(Uses(13)), "Count", "Text") is "" and Split.Differ(Read(Uses(13)), "Error", "Text") is ""
 	constant first = Parser(Tokenizer(Unlike.First).Tokens).Parse
 	operating.Issue(first, Keyed, None).EndsWith(": name is 3 compares a Text with a Number")
 	operating.Issue(Parser(Tokenizer(Unlike(3)).Tokens).Parse, Keyed, None).EndsWith("a Number with a Text")
@@ -159,7 +166,7 @@ Join(node Node, left Text, right Text) Text
 	Sizing.Issue(Listed, Named, Named) is Joined
 	Sizing.Issue(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
 	Sizing.Issue(Parse(6), Named, Named) is ""
-	if node.text is not "+" or left is not TypeName.Text or ListFits(inference.types).IsList(right) is false
+	if node.text is not "+" or left is not TypeName.Text or HiddenType(inference).Values.IsList(right) is false
 		return ""
 	list = node.children.Last
 	"ListToTextMustBeExplicit: " + node + " converts the list " + list + " implicitly, write " + list + " to Text"
@@ -168,11 +175,10 @@ Operator(node Node, left Text, right Text) Text
 	operating.Issue(Read("sizes ^ 2"), Keyed, None) is "MethodNotFound: Numbers.^"
 	operating.Issue(Read("name % 2"), Keyed, None) is "MethodNotFound: Text.%"
 	operating.Issue(Read("2 ^ 3 % 2"), Keyed, None) is ""
-	isListed = left is TypeName.Text or ListFits(inference.types).IsList(left)
-	lacking = LoneOperand.Lack(node, isListed then left else "")
+	valued = HiddenType(inference).Values
+	lacking = LoneOperand.Lack(node, left is TypeName.Text or valued.IsList(left) then left else "")
 	if lacking is not ""
 		return lacking
-	valued = HiddenType(inference).Values
 	isNumbered = left is TypeName.Number and right is TypeName.Text
 	isJoined = node.text is "+" and (left is TypeName.Text or isNumbered or OperandFits(valued).IsAdded(left, right))
 	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is
@@ -269,15 +275,15 @@ Compare(node Node, left Text, right Text) Text
 		return ""
 	argumentTypeMismatch + left + "." + node.text + " got a " + right + " for a " + parameter
 Several(node Node, types Texts, scope Scope) Text
-	Split.Issue(Use(0), Lettered, None) is Refused
-	Split.Issue(Use(1), Lettered, None) is Refused and Split.Issue(Use(2), Lettered, None) is Refused
-	Split.Issue(Use(3), Lettered, None) is "" and Split.Issue(Use(4), Lettered, None) is ""
-	Split.Issue(Use(5), Lettered, None) is "" and Split.Issue(Use(6), Lettered, None) is ""
-	Split.Issue(Use(7), Lettered, None) is Refused and Split.Issue(Use(8), Lettered, None) is ""
-	Split.Issue(Use(9), Lettered, None) is Refused and Split.Issue(Use(10), Lettered, None) is ""
-	Split.Issue(Use(11), Lettered, None) is "" and Split.Issue(Use(12), Lettered, None) is ""
-	Split.Issue(Node(NodeKind.MethodCall, "+", Use(0).children), Lettered, None) is ""
-	Split.Issue(Node(NodeKind.Binary, "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
+	Split.Issue(Read(Uses(0)), Lettered, None) is Refused
+	Split.Issue(Read(Uses(1)), Lettered, None) is Refused and Split.Issue(Read(Uses(2)), Lettered, None) is Refused
+	Split.Issue(Read(Uses(3)), Lettered, None) is "" and Split.Issue(Read(Uses(4)), Lettered, None) is ""
+	Split.Issue(Read(Uses(5)), Lettered, None) is "" and Split.Issue(Read(Uses(6)), Lettered, None) is ""
+	Split.Issue(Read(Uses(7)), Lettered, None) is Refused and Split.Issue(Read(Uses(8)), Lettered, None) is ""
+	Split.Issue(Read(Uses(9)), Lettered, None) is Refused and Split.Issue(Read(Uses(10)), Lettered, None) is ""
+	Split.Issue(Read(Uses(11)), Lettered, None) is "" and Split.Issue(Read(Uses(12)), Lettered, None) is ""
+	Split.Issue(Node(NodeKind.MethodCall, "+", Read(Uses(0)).children), Lettered, None) is ""
+	Split.Issue(Node(NodeKind.Binary, "+", Read(Uses(0)).children.Slice(0, 1)), Lettered, None) is ""
 	instances = Instantiation(inference.types)
 	for types
 		other = types(1 - index)
@@ -305,9 +311,6 @@ IsBorrowed(type Text, operator Text, position Number) Boolean
 	derived = operator is in (">", "<=", ">=") and inference.types.MethodsOf(type).TypeOf("<") is not ""
 	isOtherOwner = ArgumentTypes(inference).Owner(type, operator) is not type
 	position > 0 or operator is Keyword.Is or derived is false and isOtherOwner
-Use(at Number) Node
-	Use(0) to Text is "letter + 1"
-	Parser(Tokenizer(Uses(at)).Tokens).Parse
 Parse(at Number) Node
 	Parse(4) to Text is "name + name"
 	Parser(Tokenizer(Joins(at)).Tokens).Parse

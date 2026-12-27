@@ -34,6 +34,12 @@ constant Tagged = KnownTypes(
 )
 constant checker = "Checker"
 constant Checking = HiddenType(TypeInference(BranchTypes.Traited, Nothing))
+constant wrapping = HiddenType(
+	TypeInference(
+		KnownTypes("Case", Scope("item", TypeName.Generic), KnownTypes.NoMembers, Scope("*", TypeName.Number)),
+		List(Scope)
+	)
+)
 constant useOuter = ", use outer."
 constant texted = ("Text Number", "Text Character", "Text Path")
 constant built = texted + ("Number Character", "Number Byte", "Boolean Number", "Character Number")
@@ -145,6 +151,15 @@ IsTurned(source Text, target Text) Boolean
 	isHeld = target is base and base is not TypeName.Boolean
 	isMade = isHeld or target is in everyone + source or base + " " + target is in built
 	isOpen or isMade or types.MethodsOf(source).Has("to", target)
+Operand(type Text, operator Text, other Text) Text
+	wrapping.Operand("Case(Case(Text))", "/", "Numbers") is TypeName.Text
+	wrapping.Operand("Case(Text)", "*", TypeName.Text) is "Case(Text)"
+	wrapping.Operand("Case(Text)", "+", "List(Case(Text))") is "Case(Text)"
+	wrapping.Operand("Numbers", "/", TypeName.Number) is "Numbers"
+	filled = TypeParts(type).Arguments
+	isKept = operator is in inference.types.ParameterScope(type).names or Values.Items(other) is (type)
+	isWrapped = filled.Length is 1 and inference.types.MembersOf(type).types is (TypeName.Generic)
+	isWrapped and isKept is false then Operand(filled.First, operator, other) else type
 Values ValueFits
 	HiddenType(TypeInference(HiddenType.Tagged, List(Scope))).Values.names is HiddenType.Tagged.names
 	ValueFits(inference.types.names, inference.types.members, inference.types.parameters, inference.types.positions)

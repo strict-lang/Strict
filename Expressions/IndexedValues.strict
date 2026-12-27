@@ -100,8 +100,11 @@ Construct(node Node, scope Scope, current Scope) Text
 	Typed.Construct(Read("List(outer.Number)"), Rows, Named) is ""
 	Typed.Construct(Read("List(Mutable(Number))"), Rows, Named) is ""
 	Typed.Construct(Read("List(Number or Text)"), Rows, Named) is ""
-	isList = node.Kind is NodeKind.Call and node.text is TypeName.List and node.children.Length > 0
-	if isList is false or current.TypeOf(TypeName.List) is not ""
+	Typed.Construct(Read("Numbers(size)"), Rows, Named).EndsWith("Numbers(size) got a value, write (size)")
+	isList = node.text is TypeName.List or inference.types.IsPlural(node.text)
+	isMade = isList and node.Kind is NodeKind.Call and node.children.Length > 0
+	named = scope.TypeOf(node.text) + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text)
+	if isMade is false or named is not ""
 		return ""
 	element = node.children.First
 	isNamed = element.Kind is in (NodeKind.Member, NodeKind.Identifier) and inference.types.IsKnown(element.text)
