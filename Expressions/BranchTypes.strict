@@ -57,6 +57,7 @@ constant Keeping = BranchTypes(
 	)
 )
 constant Picked = Parser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
+constant Whole = ("Text", "Character", "Range")
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
 constant Typed = BranchTypes(
 	TypeInference(
@@ -256,8 +257,14 @@ Alone(node Node, scope Scope, current Scope) Text
 	Sizing.Alone(LoneOperand.Read("true and either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
 	Sizing.Alone(LoneOperand.Read("either to Number"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
 	Sizing.Alone(LoneOperand.Read("either + 1"), LoneOperand.Eithers, Counted) is ""
+	Sizing.Alone(LoneOperand.Read("-names"), Scope("names", "Texts"), Counted).EndsWith("write names * -1")
+	Sizing.Alone(LoneOperand.Read("-size"), Scope("size", "Size"), Counted) is ""
+	composition = Composition(inference.types)
 	for LoneOperand.Operands(node)
-		asking = LoneOperand.Ask(value, inference.TypeOf(value, scope, current))
+		type = inference.TypeOf(value, scope, current)
+		kind = composition.Unwrap(type)
+		isWhole = kind is in Whole or ListFits(inference.types).IsList(kind) or composition.IsRecord(kind)
+		asking = LoneOperand.Ask(value, type) + (isWhole then LoneOperand.Flip(node, type) else "")
 		if asking is not ""
 			return asking
 	""

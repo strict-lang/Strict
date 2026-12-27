@@ -1,4 +1,5 @@
 constant Eithers = Scope("either", "Number or Text")
+constant ofType = " is a "
 constant Marked = Scope(" trait", "true")
 constant Untested = "TraitTypeCannotBeTested: shape is Square, a Shape never knows its type, give Shape a method each type answers"
 constant OneType = "OperatorNeedsOneType: either is a Number or Text, ask either is Number first"
@@ -18,7 +19,7 @@ Ask(operand Node, type Text) Text
 	names = type.Split(" or ")
 	isAsked = names.Length > 1 and TypeName.Error is not in names
 	asked = operand.Kind is NodeKind.Identifier then "ask " + operand else "give it a name and ask that name"
-	advice = " is a " + type + ", " + asked + " is " + names.First + " first"
+	advice = ofType + type + ", " + asked + " is " + names.First + " first"
 	isAsked then "OperatorNeedsOneType: " + operand + advice else ""
 Deny(node Node, types Texts, marks Scope) Text
 	LoneOperand.Deny(Read("shape is Square"), ("Shape", "Square"), Marked) is Untested
@@ -30,6 +31,16 @@ Deny(node Node, types Texts, marks Scope) Text
 	isType = isAsked and node.children.Last.text is types.Last and types.Last is not in (types.First, TypeName.Error)
 	advice = " never knows its type, give " + types.First + " a method each type answers"
 	isType then "TraitTypeCannotBeTested: " + node + ", a " + types.First + advice else ""
+Flip(node Node, type Text) Text
+	LoneOperand.Flip(Read("-((2).Floor)"), "Numbers") is "NegationNeedsNumber: remove the brackets around (2).Floor"
+	LoneOperand.Flip(Read("-spot"), "Vector2") is "NegationNeedsNumber: spot is a Vector2, write spot * -1"
+	LoneOperand.Flip(Read("not spot"), "Vector2") is ""
+	if node.Kind is not NodeKind.Negate
+		return ""
+	operand = node.children.First
+	if operand.Kind is NodeKind.List and operand.children.Length is 1
+		return "NegationNeedsNumber: remove the brackets around " + operand.children.First
+	"NegationNeedsNumber: " + operand + ofType + type + ", write " + operand + " * -1"
 Lack(node Node, listed Text) Text
 	LoneOperand.Lack(Read("sizes ^ 2"), "Numbers") is "MethodNotFound: Numbers.^"
 	LoneOperand.Lack(Read("(-2) ^ 2"), "Numbers").EndsWith(".^, (-2) is a list with one element, name the number")
