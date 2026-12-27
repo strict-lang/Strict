@@ -22,10 +22,13 @@ constant Limited = IndexCodegen(
 )
 constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
+constant Byting = IndexCodegen(StepRounding.Byting.values)
+constant byteAdd = Parser(Tokenizer("named.Add(\"a\", 300)").Tokens).Parse
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
 constant sided = IndexCodegen(ValueCodegen(IndexedValues.Sided.inference, MethodCodegen.NoScope, CallTarget.Plain))
 constant sizeText = "Size"
 constant get = "get"
+constant setting = "set"
 constant dictionary = "Dictionary("
 IsIndexing(node Node, block CodeBlock) Boolean
 	Plain.IsIndexing(Node(NodeKind.Call, "text", One), CodeBlock.Empty)
@@ -106,8 +109,17 @@ Key(statement Node, block CodeBlock) Node
 	named = Node(NodeKind.Identifier, target.text)
 	if target.Kind is not NodeKind.Call or values.TypeOf(named, block).StartsWith(dictionary) is false
 		return statement
-	set = Node(NodeKind.MethodCall, "set", (named, target.children.Last, statement.children(1)))
+	set = Node(NodeKind.MethodCall, setting, (named, target.children.Last, statement.children(1)))
 	Node(NodeKind.Reassignment, statement.text, (named, set), statement.line)
+Fit(call Node, owner Text, block CodeBlock) Node
+	Byting.Fit(byteAdd, "Dictionary(Text, Byte)", CodeBlock.Empty) to Text is "named.Add(\"a\", 300 to Byte)"
+	Byting.Fit(byteAdd, "Dictionary(Text, Number)", CodeBlock.Empty) is byteAdd
+	Byting.Fit(byteAdd, "Bytes", CodeBlock.Empty) is byteAdd
+	if owner.StartsWith(dictionary) is false or call.children.Length is not 3 or call.text is not in ("Add", setting)
+		return call
+	type = Instantiation(values.inference.types).Arguments(owner).Last
+	held = StepRounding(values).Cut(call.children(2), type, block)
+	Node(call.Kind, call.text, (call.children(0), call.children(1), held), call.line)
 Guard(statement Node, block CodeBlock) CodeBlock
 	constant broken = ErrorScope(Plain.values).Fallible("named", Named)
 	Plain.Guard(keyedWrite, broken).instructions.Last.kind is InstructionType.CheckError

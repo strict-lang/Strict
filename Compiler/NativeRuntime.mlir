@@ -14493,6 +14493,21 @@
     %result = arith.sitofp %bits : i64 to f64
     return %result : f64
   }
+  // self and other for an other of 2^n - 1, the same values as strict_number_and, in vector steps: NaN gives 0
+  func.func private @strict_number_low(%self: f64, %other: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %size = arith.addf %other, %one : f64
+    %part = arith.divf %one, %size : f64
+    %whole = llvm.intr.trunc(%self) : (f64) -> f64
+    %turns = arith.mulf %whole, %part : f64
+    %full = llvm.intr.floor(%turns) : (f64) -> f64
+    %skipped = arith.mulf %full, %size : f64
+    %low = arith.subf %whole, %skipped : f64
+    %isAbove = arith.cmpf ogt, %low, %zero : f64
+    %result = arith.select %isAbove, %low, %zero : f64
+    return %result : f64
+  }
   func.func private @strict_number_or(%self: f64, %other: f64) -> f64 {
     %left = func.call @strict_number_bits(%self) : (f64) -> i64
     %right = func.call @strict_number_bits(%other) : (f64) -> i64
@@ -24068,11 +24083,8 @@
     return %standard : i64
   }
   func.func private @strict_byte_packed(%number: f64) -> i8 attributes {llvm.passthrough = ["alwaysinline"]} {
-    %zero = arith.constant 0.0 : f64
-    %largest = arith.constant 255.0 : f64
-    %low = arith.maximumf %number, %zero : f64
-    %clamped = arith.minimumf %low, %largest : f64
-    %byte = arith.fptoui %clamped : f64 to i8
+    %whole = arith.fptosi %number : f64 to i32
+    %byte = arith.trunci %whole : i32 to i8
     return %byte : i8
   }
   func.func private @strict_two_half(%pair: f64, %shift: i64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {

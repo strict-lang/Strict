@@ -177,13 +177,10 @@
     %number = arith.uitofp %byte : i8 to f32
     return %number : f32
   }
-  // the byte of value (format 9): its whole part like a C cast, below 0 is 0, above 255 is 255
+  // the byte of value (format 9): its whole part like a C cast, the lower 8 bits
   func.func private @strict_device_byte(%value: f32) -> i8 attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
-    %zero = arith.constant 0.0 : f32
-    %largest = arith.constant 255.0 : f32
-    %low = arith.maximumf %value, %zero : f32
-    %clamped = arith.minimumf %low, %largest : f32
-    %byte = arith.fptoui %clamped : f32 to i8
+    %whole = arith.fptosi %value : f32 to i32
+    %byte = arith.trunci %whole : i32 to i8
     return %byte : i8
   }
   // a number of a list in format 17 (bfloat16: the high half of a float)
@@ -248,6 +245,39 @@
     %byte = func.call @strict_device_float8(%number) : (f32) -> i8
     %rounded = func.call @strict_device_float8_number(%byte) : (i8) -> f32
     return %rounded : f32
+  }
+  // the lower bits of the whole part of a number, size is 2^n, like strict_number_low of the host runtime
+  func.func private @strict_device_low(%number: f64, %size: f64) -> f64 attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %part = arith.divf %one, %size : f64
+    %below = llvm.intr.floor(%number) : (f64) -> f64
+    %above = llvm.intr.ceil(%number) : (f64) -> f64
+    %isBelow = arith.cmpf olt, %number, %zero : f64
+    %whole = arith.select %isBelow, %above, %below : f64
+    %turns = arith.mulf %whole, %part : f64
+    %full = llvm.intr.floor(%turns) : (f64) -> f64
+    %skipped = arith.mulf %full, %size : f64
+    %low = arith.subf %whole, %skipped : f64
+    %isAbove = arith.cmpf ogt, %low, %zero : f64
+    %result = arith.select %isAbove, %low, %zero : f64
+    return %result : f64
+  }
+  func.func private @strict_device_lows(%number: f32, %size: f32) -> f32 attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0.0 : f32
+    %one = arith.constant 1.0 : f32
+    %part = arith.divf %one, %size : f32
+    %below = llvm.intr.floor(%number) : (f32) -> f32
+    %above = llvm.intr.ceil(%number) : (f32) -> f32
+    %isBelow = arith.cmpf olt, %number, %zero : f32
+    %whole = arith.select %isBelow, %above, %below : f32
+    %turns = arith.mulf %whole, %part : f32
+    %full = llvm.intr.floor(%turns) : (f32) -> f32
+    %skipped = arith.mulf %full, %size : f32
+    %low = arith.subf %whole, %skipped : f32
+    %isAbove = arith.cmpf ogt, %low, %zero : f32
+    %result = arith.select %isAbove, %low, %zero : f32
+    return %result : f32
   }
   // mirrors strict_packed_data of the host runtime: the bytes of the numbers, after them come the scales
   func.func private @strict_device_data(%count: i64, %bits: i64) -> i64 attributes {llvm.linkage = #llvm.linkage<internal>} {

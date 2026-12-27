@@ -22,6 +22,17 @@ constant NewGreeter = ValueCodegen.NewGreeter
 constant stepped = "Stepped"
 constant stepText = " step"
 constant ResultPrefix = "stepResult"
+constant ToByte = Node(NodeKind.Binary, "to", (Price, Node(NodeKind.Identifier, "Byte")))
+constant Byting = StepRounding(
+	ValueCodegen(
+		TypeInference(
+			Steps.Byting,
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 Round(node Node, block CodeBlock) Node
 	Plain.Round(Price, CodeBlock.Empty) is Price
 	Plain.Round(Plain.Wrap(Price, "0.01"), CodeBlock.Empty) to Text is "price.Stepped(0.01)"
@@ -123,6 +134,27 @@ Wrap(node Node, step Text) Node
 	quoted = "\"" + parts.Last + "\""
 	rounding = parts.Length > 1 then List(Node) + Node(NodeKind.Text, quoted) else List(Node)
 	Node(NodeKind.MethodCall, stepped, List(Node) + node + Node(NodeKind.Number, parts(0)) + rounding, node.line)
+Cut(node Node, type Text, block CodeBlock) Node
+	Byting.Cut(Node(NodeKind.Number, "300"), "Byte", Empty) to Text is "300 to Byte"
+	Byting.Cut(Price, "Byte", Empty.Declare("price", "Number")) to Text is "price to Byte"
+	Byting.Cut(One, "Byte", Empty) is One and Byting.Cut(Price, "Byte", Empty.Declare("price", "Byte")) is Price
+	Byting.Cut(Hi, "Byte", Empty) is Hi and Plain.Cut(Price, "Number", Empty) is Price
+	if IsCut(values.TypeOf(node, block), type) is false
+		return node
+	limit = values.inference.types.ParameterScope(type).TypeOf(Steps.Narrow)
+	if node.Kind is NodeKind.Number and node.text to Number is in Range(0, limit to Number)
+		return node
+	Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)), node.line)
+Narrow(node Node, block CodeBlock) CodeBlock
+	Byting.Narrow(ToByte, Empty.Declare("price", "Number")).instructions.Last.texts(1) is Keyword.And
+	limit = values.inference.types.ParameterScope(node.children(1).text).TypeOf(Steps.Narrow) to Number
+	lowest = Node(NodeKind.Number, (limit - 1) to Text)
+	values.Expression(Node(NodeKind.Binary, Keyword.And, (node.children(0), lowest), node.line), block)
+IsCut(source Text, type Text) Boolean
+	Byting.IsCut("Number", "Byte") and Byting.IsCut("Byte", "Byte") is false and Byting.IsCut("Text", "Byte") is false
+	types = values.inference.types
+	isNarrow = source is not type and types.ParameterScope(type).TypeOf(Steps.Narrow) is not ""
+	isNarrow and TypeName.Number is in (source, types.ValueOf(source))
 Compare(node Node, block CodeBlock) Node
 	Plain.Compare(Node(NodeKind.Binary, ">", (Price, Price)), CodeBlock.Empty).children(0) is Price
 	Stepping.Compare(Node(NodeKind.Binary, ">", (Price, One)), Empty).children(1) is Plain.Wrap(One, "0.01")

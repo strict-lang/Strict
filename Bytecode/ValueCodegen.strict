@@ -177,10 +177,13 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 	Plain.InstanceCall(Parser("outer", ".", "index").Parse, CodeBlock.Empty).instructions(0).texts is ("outer.index")
 	if node.Kind is NodeKind.Member and node.text is "index" and node.children(0).text is "outer"
 		return block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "outer.index"))
-	isSpread = node.Kind is NodeKind.Binary and node.text is "to" and ListFits(inference.types).IsList(TypeOf(node, block))
+	isTurned = node.Kind is NodeKind.Binary and node.text is "to"
+	isSpread = isTurned and ListFits(inference.types).IsList(TypeOf(node, block))
 	spread = isSpread then KindTests(value).Spread(node.children(0), TypeOf(node, block), block) else node
 	if spread.Kind is NodeKind.Converted
 		return Expression(spread, block)
+	if isTurned and StepRounding(value).IsCut(TypeOf(node.children(0), block), node.children(1).text)
+		return StepRounding(value).Narrow(node, block)
 	instance = Expression(node.children(0), block)
 	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)
@@ -245,7 +248,8 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 	owner = Owner(node, block)
 	filled = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
 	signature = Specialization(value).Sign(filled, owner, returnType, block)
-	call = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
+	grouped = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
+	call = IndexCodegen(value).Fit(grouped, owner, block)
 	types = ConversionCodegen(value).ArgumentTypes(filled, owner, block)
 	parameters = Specialization(value).Parameters(filled, owner, types)
 	hasStep = returnType is not TypeName.None and StepRounding(value).HasStepped(call, owner, ArgumentStart(node))

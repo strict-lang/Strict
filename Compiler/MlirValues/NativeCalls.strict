@@ -19,6 +19,7 @@ constant Texts = Helpers.Texts
 constant Search = Helpers.Search
 constant LengthCall = Helpers.LengthCall
 constant zero = "%zero"
+constant anded = "strict_number_and"
 constant mapped = "strict_dictionary_"
 constant Hashed = Equality.Nested + "hash_"
 EmitKeys(kind Text) Texts
@@ -83,11 +84,17 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	owner = Helpers(function, position).Owner(entry, type)
 	kinds = Kinds(helper, owner, count)
 	completed = Complete(helper, count, List(Text) + temps.Temp("m") + NameArguments(entry, kinds))
-	plain = MemoryEmission(function, position).Pass(temps.Temp("r"), helper, completed, Compare(entry, Element(owner)))
+	plain = MemoryEmission(function, position).Pass(
+		temps.Temp("r"), ChooseHelper(helper), completed, Compare(entry, Element(owner))
+	)
 	call = helper.StartsWith(mapped) then Keying(helper, completed, owner) else plain
 	loaded = CallLoads(function, position).Loads(entry, type) + Textual(entry, kinds)
 	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
+ChooseHelper(helper Text) Text
+	NativeCalls(DeviceNatives.Lowering, 2).ChooseHelper(anded) is "strict_number_low"
+	NativeCalls(Texts, 2).ChooseHelper(anded) is anded
+	helper is anded and DeviceNatives.LowSize(function, position) > 0 then "strict_number_low" else helper
 Compare(entry InstructionEntry, element Text) Text
 	NativeCalls(Texts, 2).Compare(Search, "Number") is "Number"
 	NativeCalls(Texts, 2).Compare(Search, "List(Text)") is "Number or List(Text)"

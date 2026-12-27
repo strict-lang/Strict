@@ -25,6 +25,7 @@ constant textLengths = TypeInference(
 )
 constant inCharacters = Scope(("value", "outer"), ("Character", "Text"))
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoShapes, NoShapes, NoShapes), NoShapes)
+constant Byting = TypeInference(Steps.Byting, List(Scope) + NoShape)
 constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
 constant Sampled = TypeInference(KnownTypes.Sample, Limits)
 constant Keyed = Parser(Tokenizer("List(Dictionary(Number, Count))").Tokens).Parse
@@ -268,7 +269,7 @@ OperatorType(node Node, scope Scope, current Scope) Text
 		return BranchTypes(value).Couple(node, scope, current)
 	if node.Kind is NodeKind.List
 		return Collect(node, scope, current)
-	node.Kind is NodeKind.Negate then TypeOf(node.children(0), scope, current) else unknown
+	node.Kind is NodeKind.Negate then Steps(List(Text)).Widen(TypeOf(node.children(0), scope, current), types) else unknown
 Collect(node Node, scope Scope, current Scope) Text
 	NoInference.Collect(Parser(Tokenizer("(1, 2, 3)").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	NoInference.Collect(Parser(Tokenizer("(1, 2, \"a\")").Tokens).Parse, NoShape, NoShape) is "List(Number or Text)"
@@ -308,6 +309,8 @@ ArithmeticType(node Node, scope Scope, current Scope) Text
 	NoInference.ArithmeticType(Parser(Tokenizer("2 + \"a\"").Tokens).Parse, NoShape, NoShape) is TypeName.Text
 	NoInference.ArithmeticType(Parser(Tokenizer("entry + entries").Tokens).Parse, Entries, NoShape) is "List(Entry)"
 	NoInference.ArithmeticType(Parser(Tokenizer("(1, \"a\") + 2").Tokens).Parse, NoShape, NoShape) is mixed
+	Byting.ArithmeticType(Parser(Tokenizer("b * b").Tokens).Parse, Scope("b", "Byte"), NoShape) is TypeName.Number
+	Byting.OperatorType(Parser(Tokenizer("-b").Tokens).Parse, Scope("b", "Byte"), NoShape) is TypeName.Number
 	left = TypeOf(node.children(0), scope, current)
 	mutable arguments = List(Mutable(Text))
 	for Range(1, node.children.Length)
@@ -317,7 +320,9 @@ ArithmeticType(node Node, scope Scope, current Scope) Text
 	declared = types.MethodsOf(left).TypeAt(node.text, ordinal)
 	overloaded = declared is in (TypeName.List, types.BaseName(left)) then Composition.Widen(left) else declared
 	operatorType = ordinal < 0 then types.MemberType(left, node.text) else overloaded
-	isJoined then arguments(0) else (operatorType is unknown then Composition.Widen(left) else operatorType)
+	known = operatorType is unknown then Composition.Widen(left) else operatorType
+	isInherited = known is left and node.text is not in types.MethodsOf(left).names
+	isJoined then arguments(0) else (isInherited then Steps(List(Text)).Widen(left, types) else known)
 ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.TypeOf(Node(NodeKind.Binary, "then", (NoNode, Node(NodeKind.Number, "1"))), NoShape, NoShape) is "Number"
 	NoInference.TypeOf(Node(NodeKind.Binary, "else", (Node(NodeKind.Number, "1"), NoNode)), NoShape, NoShape) is "Number"

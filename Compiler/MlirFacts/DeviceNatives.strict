@@ -1,5 +1,24 @@
 constant Values = ("Number", "Boolean")
 constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
+constant Lowering = EmitFunction(List(TypeEntry) + GpuNumberSamples.Numbered, GpuNumberSamples.Numbered, GpuNumberSamples.Lowered)
+constant Largest = 2 ^ 30
+LowSize(function EmitFunction, at Number) Number
+	DeviceNatives.LowSize(Lowering, 2) is 256
+	DeviceNatives.LowSize(Lowering, 1) is 0
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke or entry.payload.Length is 0
+		return 0
+	arguments = PayloadDecoder(entry).Arguments
+	isAnd = entry.texts(0) is "Strict/Number" and entry.texts(1) is Keyword.And and arguments.Length is 1
+	isAnd then PowerSize(function, KindFacts(function).Writer(at, arguments.First)) else 0
+PowerSize(function EmitFunction, writer Number) Number
+	DeviceNatives.PowerSize(Lowering, 1) is 256
+	DeviceNatives.PowerSize(Lowering, 0) is 0 and DeviceNatives.PowerSize(Lowering, Number.NotFound) is 0
+	loaded = writer < 0 then InstructionEntry.Return(0) else function.method.instructions(writer)
+	if loaded.kind is not InstructionType.LoadConstantToRegister or loaded.texts.Length > 0
+		return 0
+	size = PayloadDecoder(loaded).Value(1).number + 1
+	size > 1 and Largest % size is 0 then size else 0
 IsRounding(entry InstructionEntry) Boolean
 	DeviceNatives.IsRounding(DeviceCalls.Rounding)
 	DeviceNatives.IsRounding(StepFacts.DegreesMaking) is false

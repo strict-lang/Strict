@@ -4,6 +4,8 @@ has callee EmitFunction
 constant Twice = DeviceCalls(StepFacts.Doubling, 4, StepFacts.Twicing)
 constant Twicing = Twice.function.method.instructions(4)
 constant Flooring = DeviceCalls(GpuCheck.Floored, 1, GpuCheck.Floored)
+constant Lowering = DeviceCalls(DeviceNatives.Lowering, 2, DeviceNatives.Lowering)
+constant lowCalled = "    %d2 = func.call @strict_device_low(%d2i, %d2s) : (f64, f64) -> f64"
 constant Rounding = InstructionEntry.Invoke(1, ("Strict/Float8", "from", "Strict/Float8", "number"), List(Number) + 0, -1)
 constant turnsMade = MethodEntry(
 	"from",
@@ -131,6 +133,8 @@ Native(entry InstructionEntry) Texts
 	Flooring.Native(GpuCheck.Flooring)(1).IndexOf("llvm.intr.floor") > 0
 	Flooring.Native(StepFacts.DegreesMaking).Last is "    llvm.store %d1, %r1 : f64, !llvm.ptr"
 	Text.Combine(Flooring.Native(Rounding)).IndexOf("@strict_device_float8_rounded(%d1)") > 0
+	if DeviceNatives.LowSize(function, at) > 0
+		return Lower(entry)
 	if entry.texts(1) is not in DeviceNatives.Natives
 		return TokenLaunch(function, function.method.LoopBeginOf(at)).Read(at)
 	if entry.texts(1) is in Approximations
@@ -140,6 +144,15 @@ Native(entry InstructionEntry) Texts
 	target = "%r" + entry.payload(0)
 	exact = RationalMath(ExactMath(function, at)).Floor("%r" + Register(entry), target)
 	(Load(entry) + TypeOps(function.Float).Floor(Temp(""), Temp("i")) + function.Store(Temp(""), target)) + exact
+Lower(entry InstructionEntry) Texts
+	Lowering.Native(Lowering.function.method.instructions(2))(1) is "    %d2s = arith.constant 256.0 : f64"
+	Lowering.Lower(Lowering.function.method.instructions(2))(2) is lowCalled
+	typed = TypeOps(function.Float)
+	size = typed.Constant(Temp("s"), DeviceNatives.LowSize(function, at) + ".0")
+	types = ") : (" + typed.type + ", " + typed.type + closeMinusGreater + typed.type
+	operands = "(" + Temp("i") + ", " + Temp("s") + types
+	call = IrText.Indent + Temp("") + " = func.call @strict_device_low" + typed.Suffix + operands
+	(Instance(entry, Temp("i")) + size + call) + FeedLoops(function, at).Store(Temp(""), "%r" + entry.payload(0))
 Make(entry InstructionEntry) Texts
 	Flooring.Make(StepFacts.DegreesMaking).Length is 2
 	Flooring.Make(Rounding)(1) is "    %d1r = func.call @strict_device_float8_rounded(%d1) : (f64) -> f64"

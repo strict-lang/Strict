@@ -5,6 +5,10 @@ constant notNumber = "A:line 1: StepMustBeOnNumber: Numbers, only a Number is ro
 constant Mixed = Steps(Tokenizer("B(a Number with Step 0.5, b List(Number) with Step 0.5)").Tokens)
 constant stepText = "Step"
 constant stepTextText = " step"
+constant Narrow = " values"
+constant Byting = KnownTypes("Byte", Scope("number", "Number"), KnownTypes.NoMembers, Scope(Narrow, "256"))
+constant bitsText = "Bits is "
+constant byteLine = "has number with value >= 0 and value.Bits is 8"
 Of(nameIndex Number) Text
 	Steps(Tokenizer("has price Number with Step 0.01").Tokens).Of(1) is "0.01" and secondStep.Of(2) is ""
 	Steps(Tokenizer("has lot Number with Step 0.001 Floor").Tokens).Of(1) is "0.001 Floor"
@@ -40,7 +44,23 @@ Members(lines Texts) Scope
 			if step is not ""
 				names.Add(HeaderTokens(Tokenizer(value).Tokens).MemberName + stepTextText)
 				types.Add(step)
-	Scope(names, types)
+	AddNarrow(Scope(names, types), lines)
+AddNarrow(scope Scope, lines Texts) Scope
+	Steps(List(Text)).Members(List(Text) + byteLine).TypeOf(Narrow) is "256"
+	Steps(List(Text)).Members((byteLine, "constant Bright = 200")).TypeOf(Narrow) is "256"
+	Steps(List(Text)).Members((byteLine, "has count Number")).TypeOf(Narrow) is ""
+	Steps(List(Text)).Members(List(Text) + "has numbers with value.Bits is 8").TypeOf(Narrow) is ""
+	Steps(List(Text)).Members(List(Text) + "has number with value.Bits is 32").TypeOf(Narrow) is ""
+	mutable bits = 0
+	for lines
+		if value.IndexOf(bitsText) > 0 and TypeShape(lines).IsMemberLine(value)
+			bits = Constraint.Bits(value)
+	members = bits is in Range(1, Number.SingleBits) then TypeShape(lines).MemberScope.types else List(Text)
+	members is (TypeName.Number) then scope.With(Narrow, (2 ^ bits) to Text) else scope
+Widen(type Text, types KnownTypes) Text
+	Steps(List(Text)).Widen("Byte", Byting) is TypeName.Number
+	Steps(List(Text)).Widen(TypeName.Text, Byting) is TypeName.Text
+	types.ParameterScope(type).TypeOf(Narrow) is "" then type else TypeName.Number
 CheckNumbering(path Text, lines Texts) Texts
 	Steps(List(Text)).CheckNumbering("A", Rounded).Length is 0
 	Steps(List(Text)).CheckNumbering("A", List(Text) + "has a Numbers with Step 1") is (notNumber)

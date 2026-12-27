@@ -137,11 +137,16 @@ IsNative(entry InstructionEntry) Boolean
 	name = entry.texts(1)
 	isRounding = DeviceNatives.IsRounding(entry)
 	isMade = name is Implicit.From and isRounding is false and DeviceMembers(function).IsNativeCall(at)
-	name is in (floor, length) or name is in DeviceCalls.Approximations or isRounding or isMade
+	isCalled = name is in (floor, length) or name is in DeviceCalls.Approximations or isRounding or isMade
+	isCalled or DeviceNatives.LowSize(function, at) > 0
 Native(entry InstructionEntry, instance Text) Text
 	WgslStatement(Doubled, 4).Native(GpuCheck.Flooring, "r0") is "r1 = n_floor(r0);"
 	WgslStatement(Doubled, 4).Native(DeviceCalls.Logarithmic, "r0") is "r1 = n_Logarithm(r0);"
 	WgslStatement(Doubled, 4).Native(DeviceCalls.Sining, "r0") is "r1 = n_Sin(r0);"
+	WgslStatement(DeviceNatives.Lowering, 2).Lines is ("r2 = n_low(r0, 256.0);")
+	size = DeviceNatives.LowSize(function, at)
+	if size > 0
+		return "r" + entry.payload(0) + equals + "n_low(" + instance + ", " + size + ".0);"
 	register = PayloadDecoder(entry).Instance
 	slots = KernelChoice(function, at).RecordSlots(KindFacts(function).KindOf(at, register))
 	counted = slots > 0 then nIntI32 + instance + "l.y / " + slots + "u))" else nIntI32 + instance + "l.y))"

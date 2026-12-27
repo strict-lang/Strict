@@ -59,12 +59,14 @@ Passable(at Number) List(EmitFunction)
 	isOwn or isPlain then callees else List(EmitFunction)
 IsNativeCall(at Number) Boolean
 	DeviceMembers(GpuCheck.Floored).IsNativeCall(1)
+	DeviceMembers(DeviceNatives.Lowering).IsNativeCall(2)
 	entry = function.method.instructions(at)
 	isFrom = entry.texts(1) is "from"
 	isNumbered = Layout(function).Represent(TypeEntry.ShortName(entry.texts(0))) is in DeviceNatives.Values
 	isRounding = DeviceNatives.IsRounding(entry)
 	isOwn = isFrom and isRounding is false and CalleeGraph(function.types).Call(function, at).Length > 0
-	entry.texts(1) is in DeviceNatives.Natives and (isFrom is false or isNumbered and isOwn is false)
+	isNative = entry.texts(1) is in DeviceNatives.Natives and (isFrom is false or isNumbered and isOwn is false)
+	isNative or DeviceNatives.LowSize(function, at) > 0
 Calling(first Number, limit Number, known Texts) Texts
 	Heading.Calling(3, 7, List(Text)) is ("heads", "weights")
 	Heading.Calling(3, 7, ("heads", "weights")).Length is 0
