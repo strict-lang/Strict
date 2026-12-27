@@ -67,30 +67,30 @@ Fits(given Text, wanted Text, depth Number) Boolean
 	Sample.Fits("Mutable(Number)", "Number", 1) and Sample.Fits("Number", "Missing", 1)
 	(Sample.Fits("Wrap(Text)", "Wrap(Number)", 3) or Sample.Fits("Holding", "Shape", 3)) is false
 	Sample.Fits("List(Wrap(Text))", "List(Wrap(Number))", 3) is false
-	Sample.Fits("Number or Text", "Text", 2) and Sample.Fits("Number or Text", "Boolean", 2) is false
+	(Sample.Fits("Number or Text", "Text", 2) or Sample.Fits("Number or Text", "Boolean", 2)) is false
 	if depth is 0 or given is wanted or given is in Open or TypeParts(wanted).Base is in Open
 		return true
 	first = TypeParts(TypeParts(given).Bare).Split(TypeParts.OrText)
 	second = TypeParts(TypeParts(wanted).Bare).Split(TypeParts.OrText)
 	if first.Length + second.Length > 2 or first.First is not given or second.First is not wanted
-		return IsOneFitting(first, second, depth)
+		return AreFitting(first, second, depth)
 	if IsList(wanted)
 		return IsKnown(given) is false or IsListFitting(given, wanted, depth)
 	isOpen = IsKnown(given) is false or IsKnown(wanted) is false
 	if IsHollow(wanted) or TypeParts(given).Base is TypeParts(wanted).Base
 		return isOpen or RecordFits(value).IsAlike(given, wanted, depth - 1)
 	isOpen or IsHeld(given, wanted, depth) or IsTaken(given, wanted, depth)
-IsOneFitting(given Texts, wanted Texts, depth Number) Boolean
-	Sample.IsOneFitting(("Boolean", "Text"), ("Number", "Boolean"), 2)
-	Sample.IsOneFitting(("Text", "Texts"), ("Number", "Boolean"), 2) is false
-	Sample.IsOneFitting("Plain", ("Number", "Text"), 2) is false
-	Sample.IsOneFitting("Meter", ("Number", "Text"), 2)
-	for first, second in given, wanted
-		isMixed = wanted.Length > 1 and first is not second and second is in plain
-		isHidden = isMixed and (first is TypeName.Character or Of(first, members).types.Length > 1)
-		if isHidden is false and Fits(first, second, depth - 1)
-			return true
-	false
+AreFitting(given Texts, wanted Texts, depth Number) Boolean
+	Sample.AreFitting(("Boolean", "Text"), ("Number", "Boolean"), 2) is false
+	Sample.AreFitting(("Text", "Texts"), ("Number", "Boolean"), 2) is false
+	Sample.AreFitting("Plain", ("Number", "Text"), 2) is false
+	Sample.AreFitting("Meter", ("Number", "Text"), 2)
+	Sample.AreFitting(("Number", "Text"), "Text", 2) is false
+	records = RecordFits(value)
+	for given
+		if records.IsEither(value, wanted, depth - 1) is false
+			return false
+	true
 IsListFitting(given Text, wanted Text, depth Number) Boolean
 	Sample.IsListFitting("Text", "Texts", 2) and Sample.IsListFitting("Text", "Numbers", 2) is false
 	Sample.IsListFitting("List(Text, Number)", "List(Text, Number)", 2) and Sample.IsListFitting("Numbers", mixes, 2)
@@ -103,8 +103,8 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	(Sample.IsListFitting("Text", keyed, 2) or Sample.IsListFitting("Texts", keyed, 2)) is false
 	(Sample.IsListFitting("List(Numbers, Number)", mixes, 2) or Sample.IsListFitting("Range", mixes, 2)) is false
 	items = Items(given)
-	kinds = Items(wanted)
 	records = RecordFits(value)
+	kinds = records.Spread(items, Items(wanted))
 	isMapped = given.StartsWith(mapOf) and wanted.StartsWith(mapOf)
 	if isMapped and (IsNarrowing(items.First, kinds.First) or records.IsMixed(items.First, kinds.First))
 		return false

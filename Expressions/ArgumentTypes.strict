@@ -328,8 +328,7 @@ Declare(instance Text, method Text) Texts
 		inference.types.MembersOf(instance).TypeOf(value)
 Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Sizing.Match(List(Text) + TypeName.Number, List(Text) + TypeName.Text, "Letter", "Grow") is 0
-	Sizing.Match(List(Text) + TypeName.Number, List(Text) + TypeName.Text, "Letter", Implicit.From) is -1
-	Sizing.Match(List(Text) + TypeName.Text, List(Text) + TypeName.Text, "Letter", Implicit.From) is -1
+	Sizing.Match("Number", "Text", "Letter", Implicit.From) + Sizing.Match("Text", "Text", "Letter", Implicit.From) is -2
 	Sizing.Match(List(Text) + TypeName.Text, List(Text) + "Size", "Count", Implicit.From) is 0
 	Sizing.Match((TypeName.Text, TypeName.Number), (TypeName.Number, TypeName.Text), "Letter", Implicit.From) is 0
 	Sizing.Issue(Parser(Tokenizer("Size(count)").Tokens).Parse, Counted, Counted) is ""
@@ -337,13 +336,17 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Couples.IsMismatch(TypeName.Text, "Texts") is false and Couples.IsBaseMismatch(TypeName.Text, "Texts") is false
 	Sizing.IsMismatch("Count", "Character") is false
 	Listing.Match(List(Text) + "Character", List(Text) + TypeName.Number, "List(Mutable(Number))", "Add") is 0
+	Sizing.Match(("Count", "Text"), ("Number or Text", "Text"), "Count", Implicit.From) is -1
 	members = inference.types.MembersOf(instance).types
 	named = inference.types.ParametersOf(instance, method, arguments.Length)
 	isWhole = arguments.Length is members.Length or (named - inference.types.MembersOf(instance).names).Length > 0
 	isMade = method is Implicit.From and (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
 	isKept = method is Implicit.From or ListFits(inference.types).IsList(instance) or instance.StartsWith(dictionary)
 	valued = ValueFits(inference.types.names, inference.types.members, inference.types.parameters)
-	given = isKept then arguments else valued.Spell(arguments, types)
+	isEither = types.Length > 0 and types.First.IndexOf(TypeParts.OrText) > 0
+	isCopy = isEither and method is Implicit.From and inference.types.BaseName(arguments.First) is instance
+	copied = isCopy then List(Text) + types.First + arguments.Slice(1, arguments.Length - 1) else arguments
+	given = isKept then copied else valued.Spell(arguments, types)
 	isMade and isWhole then Number.NotFound else Mismatch(given, types)
 Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""

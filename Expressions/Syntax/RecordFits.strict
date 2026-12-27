@@ -32,6 +32,24 @@ IsAlike(given Text, wanted Text, depth Number) Boolean
 		if value is not kind and value is not in ValueFits.Open and kind is not in ValueFits.Open and isOther
 			return false
 	true
+IsEither(given Text, wanted Texts, depth Number) Boolean
+	Sample.IsEither("Text", ("Number", "Text"), 1) and Sample.IsEither("Meter", ("Number", "Text"), 1)
+	(Sample.IsEither("Character", ("Number", "Text"), 1) or Sample.IsEither("Plain", ("Number", "Text"), 1)) is false
+	Sample.IsEither("Text", ("Number", "Texts"), 1) is false and Sample.IsEither("Text", "Texts", 1)
+	isOpen = wanted.Length > 1 and given is not in wanted
+	isHidden = given is TypeName.Character or IsRecord(given)
+	for wanted
+		isApart = isHidden and valued.IsBase(value) or valued.IsList(value) is not valued.IsList(given)
+		if (isOpen and isApart) is false and valued.Fits(given, value, depth)
+			return true
+	false
+Spread(items Texts, kinds Texts) Texts
+	Sample.Spread("Number or Text", ("Number", "Text")) is ("Number or Text")
+	Sample.Spread(("Number", "Text"), ("Number", "Text")) is ("Number", "Text")
+	Sample.valued.IsListFitting("List(Number or Text)", "List(Number, Text)", 3)
+	Sample.valued.IsListFitting("List(Number or Text)", "Texts", 3) is false
+	isEither = items.Length is 1 and items.First.IndexOf(TypeParts.OrText) > 0
+	isEither and kinds.Length > 1 then List(Text) + Text.Combine(kinds, TypeParts.OrText) else kinds
 IsTraited(given Text, wanted Text, depth Number) Boolean
 	Sample.IsTraited("Square", "Shape", 2) and Sample.IsTraited("Holding", "Shape", 2) is false
 	Sample.IsTraited("Number", "Shape", 2) is false
