@@ -1,0 +1,30 @@
+has least Number
+constant shorter = ShorterWords(1)
+constant tooMuch = 1000
+Cut(word Text) Texts
+	shorter.Cut("abcd") is ("bcd", "cd", "d", "")
+	shorter.Cut("").Length is 0
+	mutable left = word
+	for as long as left.Length >= least
+		left = left.Substring(1)
+		left
+Halve(start Number) Numbers
+	shorter.Halve(20) is (20, 10, 5)
+	shorter.Halve(300).Length is 3 and shorter.Halve(300).First is 300
+	shorter.Halve(tooMuch) is (0, 0)
+	mutable left = start
+	for as long as left > least
+		if left >= tooMuch
+			return (0, 0)
+		half = left / 2
+		shown = left
+		left = half.Floor
+		if shown % 5 is 0
+			shown
+Climb(top Number) Numbers
+	shorter.Climb(3) is (0, 1, 0, 2, 1, 0)
+	for top
+		mutable step = value + 1
+		for as long as step >= least
+			step = step - 1
+			step

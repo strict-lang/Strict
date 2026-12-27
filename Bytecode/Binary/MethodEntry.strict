@@ -27,6 +27,7 @@ constant Collected = MethodEntry(
 		InstructionEntry.Jump(InstructionType.LoopEnd, 1)
 	)
 )
+constant endless = Collected.instructions.Slice(0, 3) + InstructionEntry(InstructionType.LoopEnd, List(Text), (1, -1))
 constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), loopEntry, loopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant HelloRun = MethodEntry("Run", List(MemberEntry), "None", (PrintHi, InstructionEntry.Return(0)))
 returnType Text
@@ -183,12 +184,13 @@ LoopEndOf(position Number) Number
 	instructions.Length
 IsWritingResult(position Number) Boolean
 	Collected.IsWritingResult(1)
+	MethodEntry(GoRun, instructions = endless).IsWritingResult(1) is false
 	CountingLoop.IsWritingResult(0) is false
 	mutable at = position + 1
 	end = LoopEndOf(position)
 	for as long as at < end
 		entry = instructions(at)
 		if entry.kind is InstructionType.InvokeWriteToList and entry.texts.Last is "forResult"
-			return true
+			return -1 is not in instructions(end).payload
 		at = entry.kind is InstructionType.LoopBegin then LoopEndOf(at) + 1 else at + 1
 	false
