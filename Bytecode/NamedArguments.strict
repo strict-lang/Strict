@@ -232,17 +232,20 @@ Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 		1,
 		"Part"
 	) to Text is "Variable(Part.Light)"
+	NamedArguments(ownDefaults.values).Bound(Parts.Parse("Light"), Light, Five, 1, "Part") to Text is "Light"
 	Crossing.Bound(Parts.Parse("Curve.Flat"), Light, Five, 1, "Part").children(0).Kind is NodeKind.Type
 	at = node.Kind is NodeKind.Identifier then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
 	children = Rebound(node, names, given, start, owner)
 	isOtherOwner = owner is not "" and TypeEntry.ShortName(owner) is not TypeEntry.ShortName(values.target.TypeName)
-	if node.Kind is NodeKind.Identifier and isOtherOwner and values.inference.ConstantOf(owner, node.text) is not ""
+	isConstant = node.Kind is NodeKind.Identifier and values.inference.ConstantOf(owner, node.text) is not ""
+	if isConstant and isOtherOwner
 		return Parse(TypeEntry.ShortName(owner) + "." + node.text)
 	isNamed = node.Kind is NodeKind.Identifier and values.inference.types.IsKnown(node.text)
 	isType = isNamed and BareCalls(values.inference).Fewest(owner, node.text) > 0
-	isOwn = start > 0 and isType is false and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
+	isHeld = start > 0 and (isType or isConstant) is false
+	isOwn = isHeld and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
 	if isOwn and node.Kind is NodeKind.Identifier
 		return Node(NodeKind.Member, node.text, List(Node) + given.First, node.line)
 	if isOwn and node.Kind is NodeKind.Call

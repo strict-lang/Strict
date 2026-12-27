@@ -1,0 +1,10 @@
+has root Text
+constant mark = "x"
+constant start = MarkedPath("a")
+Mark(folder Text, ending = mark.Upper) Text
+	start.Mark("b") is "abX"
+	MarkedPath("c").Mark("d", "e") is "cde"
+	root + folder + ending
+Twice Text
+	start.Twice is "abXacX"
+	Mark("b") + Mark("c")
