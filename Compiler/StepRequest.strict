@@ -45,6 +45,7 @@ IsKept(setting = Process.Variable(switch)) Boolean native
 	isKept
 Make(ran Answer, source Text, inputs Text) Answer native
 	constant linked = Scripted("Run Number\n\t7").RanWith((Scripted.Linking, "Seven.strict"), ".", Answer.Empty)
+	File("obj/output/obj/Seven.steps.emitted").Delete is not Error
 	Stepping.Make(linked, "obj/output/Seven.strict", "").code is 0 and File("obj/output/obj/Seven.steps").Exists
 	Stepping.Make(linked, "obj/output/Seven.strict", "").emission.notes.calls.Length > 0
 	File("obj/output/obj/Seven.steps.emitted").Exists is false

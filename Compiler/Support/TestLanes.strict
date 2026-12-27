@@ -8,13 +8,12 @@ constant lost = "Missing.strict"
 constant pollSeconds = 0.02
 constant storeSeconds = 3
 constant takeSeconds = 10
-constant keptSeconds = 600
 constant lateSeconds = CommandLimit.Scale(330)
 constant memory = "STRICT_MEMORY"
 constant slot = "STRICT_SLOT"
 constant slowTests = "STRICT_SLOW_TESTS"
 constant lockName = "/obj/strict.tester"
-constant stopping = ".stop"
+constant Stopping = ".stop"
 constant probe = TestLanes(Logger, "obj/output/TestLanes")
 constant first = TestChild(Logger, "A.strict", isKept = true)
 constant shown = "obj/output/TestLanes/Shown"
@@ -22,7 +21,8 @@ constant isShown = Directory.Create("obj/output/TestLanes/obj") is not Error and
 constant ended = TestChild(Logger, "A.strict", shown + ".done", shown + ".log", isKept = true, launched = 5)
 Lock(folder Text) Text
 	probe.Lock("C:/a") is not probe.Lock("C:/b") and probe.Lock("C:/a").StartsWith(probe.root + lockName)
-	root + lockName + HashCode(RealPath.Key(folder)).number.Absolute
+	own = Process.Variable(slot)
+	root + lockName + HashCode(RealPath.Key(folder)).number.Absolute + (own is "" then "" else "." + own)
 IsRunning(folder Text) Boolean slow
 	probe.IsRunning("C:/a") is false and File(probe.Lock("C:/a")).Exists is false
 	lock = File(Lock(folder))
@@ -36,7 +36,7 @@ Halt(lock Text, seconds = takeSeconds) slow
 	probe.Halt(probe.Lock("C:/b")) is not Error and TestLanes(probe, begun = 5).IsStopped(probe.Lock("C:/b"))
 	TestLanes(probe, begun = Time.Now + 9).IsStopped(probe.Lock("C:/b")) is false
 	Directory.Create(root + "/obj")
-	File(lock + stopping).Write("")
+	File(lock + Stopping).Write("")
 	if seconds is 0
 		return
 	deadline = Process.Elapsed + seconds
@@ -45,16 +45,8 @@ Halt(lock Text, seconds = takeSeconds) slow
 	ignore(File(lock).Delete)
 IsStopped(lock Text) Boolean slow
 	probe.IsStopped(probe.Lock("C:/never")) is false
-	mark = File(lock + stopping)
+	mark = File(lock + Stopping)
 	mark.Exists and mark.Modified > begun
-HaltAll slow
-	probe.HaltAll is not Error
-	for Directory.Files(root + "/obj", "strict.tester*" + stopping)
-		lock = value.Substring(0, value.Length - stopping.Length)
-		if File(lock).Exists is false and Time.Now - File(value).Modified > keptSeconds
-			File(value).Delete
-		else
-			Halt(lock)
 HasRun(folder Text) Boolean slow
 	probe.Halt(probe.Lock("C:/d")) is not Error and TestLanes(probe, begun = 5).HasRun("C:/d") is false
 	probe.IsRunning("C:/d") is false
@@ -75,7 +67,7 @@ IsTaken(lock Text) Boolean slow
 		isTaken = File(lock).IsLocked
 	isTaken
 Work(lock Text) slow
-	isShown and File(shown + stopping).Write("") is not Error and TestLanes(probe, begun = 5).Work(shown) is not Error
+	isShown and File(shown + Stopping).Write("") is not Error and TestLanes(probe, begun = 5).Work(shown) is not Error
 	given = Process.Variable(slowTests)
 	Process.ChangeVariable(slowTests, ToldSlow.Tell)
 	mutable lanes = TestLanes(value, waiting = OpenTest.Newest(OpenTest.Current(OpenTest.Waiting)))
