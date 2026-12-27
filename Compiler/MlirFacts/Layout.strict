@@ -29,6 +29,8 @@ constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.Sto
 constant mutatedBytes = MethodEntry("Run", List(MemberEntry) + StepFacts.ByteNumbers, "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "numbers")))
 constant foreignBytes = MethodEntry("Run", List(MemberEntry) + MemberEntry("numbers", "Other/Bytes", List(InstructionEntry), false), "None", List(InstructionEntry))
 constant list = "List("
+constant Key = " struct "
+constant Marked = EmitFunction(Wrapping.function, typeIndex = Dictionary((Key + "Strict/Shape", 0), ("Shape", 0)))
 IsAliased(entry InstructionEntry, position Number) Boolean
 	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "value", (2, 1, -1)), 2)
 	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "width", (2, 0, -1)), 2)
@@ -44,10 +46,13 @@ IsStruct(typeName Text) Boolean
 	Wrapping.IsStruct("Strict/Degrees") is false
 	Wrapping.IsStruct("List(Number)") is false
 	Wrapping.IsStruct("Scaled") is false
-	isStruct = function.TypeOf(typeName, true).IsStruct
+	Layout(Marked).IsStruct("Shape") is false
+	type = function.TypeOf(typeName, true)
+	if Key + type.Name is in function.typeIndex
+		return function.typeIndex(Key + type.Name) > 0
 	shapes = KindShapes(function)
 	isPacked = shapes.IsCoupled(typeName) or shapes.IsSingle(typeName) or shapes.IsPacked(typeName)
-	isStruct and isPacked is false
+	type.IsStruct and isPacked is false
 Represent(kind Text) Text
 	Wrapping.Represent("Angle") is TypeName.Number and Wrapping.Represent("Shape") is "Shape"
 	Wrapping.Represent("Texts") is "List(Text)" and Wrapping.Represent("Boolean") is "Boolean"
@@ -186,7 +191,9 @@ IsNumbers(typeName Text) Boolean
 	Layout(Embedded.Boxer).IsNumbers("Strict/Boxed")
 	Layout(Embedded.Boxer).IsNumbers("Number") is false
 	Layout(Embedded.Boxer).IsNumbers("Strict/Missing") is false
-	IsNested(typeName, 0)
+	Layout(EmitFunction(Marked, typeIndex = Dictionary((Key + "Strict/Shape", 3), ("Shape", 0)))).IsNumbers("Shape")
+	key = Key + function.TypeOf(typeName, true).Name
+	key is in function.typeIndex then function.typeIndex(key) is 3 else IsNested(typeName, 0)
 IsNested(typeName Text, depth Number) Boolean
 	Layout(Embedded.Boxer).IsNested("Strict/Outer", 0)
 	Layout(Embedded.Boxer).IsNested("Strict/Outer", 9) is false

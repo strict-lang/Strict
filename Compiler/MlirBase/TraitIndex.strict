@@ -15,6 +15,19 @@ Index(table Dictionary(Text, Number)) Dictionary(Text, Number)
 		if traits.IsTrait(value)
 			indexed = With(value, indexed, positions)
 	indexed
+Shape(table Dictionary(Text, Number)) Dictionary(Text, Number)
+	TraitIndex(Embedded.Boxer.types).Shape(None)(Layout.Key + "Strict/Outer") is 3
+	TraitIndex(List(TypeEntry) + EmitFunction.Shape + Layout.Degrees).Shape(None)(Layout.Key + Layout.Degrees.Name) is 0
+	TraitIndex(Traits.Stored).Shape(None)(Layout.Key + "Strict/A/Stored") is 1
+	mutable shaped = table
+	for Shapes(table)
+		shaped(Layout.Key + types(index).Name) = value
+	shaped
+Shapes(table Dictionary(Text, Number)) Numbers
+	TraitIndex(Traits.Stored + Layout.Degrees).Shapes(None) is (1, 0, 1, 0)
+	for types
+		layout = Layout(EmitFunction(types, value, MethodEntry.CountingLoop, typeIndex = table))
+		layout.IsNumbers(value.Name) then 3 else (layout.IsStruct(value.Name) then 1 else 0)
 Flatten(table Dictionary(Text, Number)) Dictionary(Text, Number)
 	TraitIndex(List(TypeEntry) + FlatSlots.Tripling).Flatten(None)(KindShapes.Key + FlatSlots.Tripling.Name) is 1
 	TraitIndex(List(TypeEntry) + FlatSlots.Summing).Flatten(None)(KindShapes.Key + FlatSlots.Summing.Name) is 0

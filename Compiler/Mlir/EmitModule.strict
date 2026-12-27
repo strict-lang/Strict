@@ -203,7 +203,8 @@ TypeIndex Dictionary(Text, Number) slow
 		short = Path(value.Name).FileName.text
 		if short is not in indexed
 			indexed(short) = index
-	ChangeMap.Index(types, TraitIndex(types).Index(indexed))
+	traits = TraitIndex(types)
+	ChangeMap.Index(types, traits.Shape(traits.Index(indexed)))
 Mains List(TypeEntry)
 	Pair.Mains.Last.Name is "Strict/Other"
 	for Range(0, entries)

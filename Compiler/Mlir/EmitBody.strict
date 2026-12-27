@@ -75,11 +75,15 @@ BodyLines(hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	mutable lines = List(Mutable(Text))
 	instructions = function.method.instructions
 	tail = ChangeMap(function, 0).CanChange(function.type.Name) then FailureTail(instructions).Begin else Number.NotFound
-	for at, line in instructions.Length, HandBack(at, StepLines(at, hidden, counter, hasHanded), tail)
+	for step, line in Steps(hidden, counter, hasHanded, tail), step
 		lines.Add(line)
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	reached = Reach(lines, tail)
 	isReturning then reached else reached + counter.End + PlaceSpans(function).EmitReturn(-2)
+Steps(hidden Numbers, counter EmitLines, hasHanded Boolean, tail Number) List(Texts)
+	Counted.Steps(List(Number) + 0, EmitLines(EmitFunction.Counter), true, Number.NotFound)(1) is Counted.Emit(1)
+	for function.method.instructions
+		HandBack(index, StepLines(index, hidden, counter, hasHanded), tail)
 Reach(lines Texts, tail Number) Texts
 	Counted.Reach(("    cf.br ^bb6", landing, "    return %a : f64"), 7).Length is 3
 	Counted.Reach(("    return %b : f64", landing, "    return %a : f64"), 7) is ("    return %b : f64")
