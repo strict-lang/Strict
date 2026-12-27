@@ -65,7 +65,8 @@ IsWhole(inference TypeInference, names Texts) Boolean
 			return false
 	true
 Warm(root Text, sources SourceFiles) native
-	Directory.Create(warmRoot + "/obj") is not Error and File(SharedInference(warmRoot).Path).Write("") is not Error
+	Directory.Delete(warmRoot) is not Error and Directory.Create(warmRoot + "/obj") is not Error
+	File(SharedInference(warmRoot).Path).Write("") is not Error
 	FileScope(warmed).Warm(warmRoot, SourceFiles(".")) is not Error
 	SharedInference(warmRoot).ShouldWrite(warmed.Length) is false
 	if (FileCompiler.Problems(files) - "").Length is 0

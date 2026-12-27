@@ -16,7 +16,7 @@ IsGreen Boolean slow
 	ignore(Tell(told))
 	HasPassed(OpenTest.Current(OpenTest.Waiting) + OpenTest.Current(OpenTest.Red) + OpenTest.Current(OpenTest.Slow))
 IsGoing Boolean slow
-	OpenTest.All.Length > 0 or probe.IsGoing
+	OpenTest.All.Length > 0 or probe.IsGoing is false
 	lanes = TestLanes(logger, root)
 	deadline = Process.Elapsed + lookSeconds
 	mutable isRunning = lanes.IsRunning(Directory.Current)
