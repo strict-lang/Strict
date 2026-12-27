@@ -1,0 +1,13 @@
+has Weighed
+has wood Number
+has nails Number
+has paint Number
+has straps Number
+has foil Number
+has label Number
+Weigh Number
+	Pallet(1, 2, 3, 4, 5, 6).Weigh is 21
+	wood + nails + paint + straps + foil + label
+Pick(other Weighed) Weighed
+	Pallet(1, 2, 3, 4, 5, 6).Pick(Parcel(5)).Weigh is 5
+	other

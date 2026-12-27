@@ -8,14 +8,14 @@ constant movedInstructions = Reloaded + InstructionEntry.Named(InstructionType.S
 constant Moving = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", movedInstructions))
 constant Copying = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Reloaded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept")))
 constant Returning = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Reloaded + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1) + InstructionEntry.Return(1)))
-constant outerFrom = ("Strict/Outer", "from", "Strict/Outer", "shape", "size")
-constant Making = InstructionEntry.Invoke(2, outerFrom, (0, 1), -1)
+constant OuterFrom = ("Strict/Outer", "from", "Strict/Outer", "shape", "size")
+constant Making = InstructionEntry.Invoke(2, OuterFrom, (0, 1), -1)
 constant OuterMade = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), Making, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "moved"))
 constant outerRemade = (
 	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "moved"),
 	InstructionEntry(InstructionType.FieldLoad, "shape", (4, 3, -1)),
 	InstructionEntry.LoadNumber(5, 7),
-	InstructionEntry.Invoke(6, outerFrom, (4, 5), -1)
+	InstructionEntry.Invoke(6, OuterFrom, (4, 5), -1)
 )
 constant remadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
 constant Rebuilding = OuterMade + outerRemade + remadeReturned

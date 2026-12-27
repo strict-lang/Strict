@@ -52,13 +52,17 @@ Given(node Node, type Text, names Texts, members Texts) Texts
 	painting.Given(Parser(Tokenizer("Holder(value, name = 1)").Tokens).Parse, "Holder", built, built) is ("name:=")
 	painting.Given(Parser(Tokenizer("Holder(inner, name)").Tokens).Parse, "Holder", built, built).Length is 0
 	painting.Given(Parser(Tokenizer("Holder(other)").Tokens).Parse, "Holder", built, List(Text)).Length is 0
+	painting.Given(Parser(Tokenizer("Holder(inner = value)").Tokens).Parse, "Holder", built, built) is ("inner:=")
+	painting.Given(Parser(Tokenizer("Holder(value, 1)").Tokens).Parse, "Holder", built, built) is ("inner:=", "name:=")
+	isCopy = node.children.Length < 2 or node.children(1).Kind is NodeKind.Reassignment
 	mutable given = List(Mutable(Text))
 	for node.children
 		given = given + Given(value, type, names, members)
 		isNamed = value.Kind is NodeKind.Reassignment
 		name = isNamed then value.children(0).text else index < names.Length then names(index) else ""
 		kept = (isNamed then value.children(1) else value) to Text
-		if node.Kind is NodeKind.Call and node.text is type and name is in members and kept is not in (name, Implicit.Value)
+		isKept = kept is name or kept is Implicit.Value and isCopy and isNamed is false
+		if node.Kind is NodeKind.Call and node.text is type and name is in members and isKept is false
 			given.Add(name + ":=")
 	given
 Traits(members Scope, shapes List(TypeShape), names Texts, positions Dictionary(Text, Number)) Texts

@@ -1,0 +1,14 @@
+has Weighed
+has inner Weighed
+has extra Number
+Weigh Number
+	Padding(Parcel(3), 1).Weigh is 4
+	Padding(Crate(Parcel(3)), 2).Weigh is 8
+	inner.Weigh + extra
+Pick(other Weighed) Weighed
+	Padding(Parcel(3), 1).Pick(Parcel(5)).Weigh is 5
+	other
+Thicker(by Number) Padding
+	Padding(Parcel(3), 1).Thicker(10).Weigh is 14
+	Padding(Parcel(3), 1).Thicker(10).extra is 10
+	Padding(inner = value, extra = by)

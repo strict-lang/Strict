@@ -1,0 +1,23 @@
+has grams Number
+constant heavy = 15
+Doubled Number
+	Packing(4).Doubled is 24
+	mutable goods Weighed = Parcel(grams)
+	goods = Padding(goods, 10)
+	goods = Padding(goods, 10)
+	goods.Weigh
+Stacked Number
+	Packing(3).Stacked is 320045
+	mutable goods Weighed = Parcel(grams)
+	second = Parcel(grams + 1)
+	third = Parcel(grams + 2)
+	goods = Pallet(grams, 2, 3, 4, 5, heavy)
+	goods.Weigh * 10000 + second.Weigh * 10 + third.Weigh
+Listed Text
+	Packing(4).Listed is "25 24"
+	mutable goods List(Weighed) = (Parcel(grams), Parcel(1))
+	goods(0) = Padding(goods(0), 10)
+	goods(0) = Padding(goods(0), 10)
+	goods(1) = goods(0)
+	goods(0) = Padding(goods(1), 1)
+	goods(0).Weigh + " " + goods(1).Weigh

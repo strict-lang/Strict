@@ -49,6 +49,17 @@ constant Rewriting = OwnedSlot(
 constant Owner = OwnedSlot(Ownership.Moving, 2)
 constant Fresh = List(Text) + "fresh"
 constant Rebuilt = OwnedSlot(Ownership.RebuiltFunction, 7)
+constant Shaping = OwnedSlot(
+	EmitFunction(
+		Rebuilt.function,
+		method = MethodEntry("Run", List(MemberEntry), "None", (
+			InstructionEntry.LoadNumber(0, 1),
+			InstructionEntry.LoadNumber(1, 2),
+			InstructionEntry.Invoke(2, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
+		) + Rebuilding.Slice(3, 7))
+	),
+	7
+)
 constant angled = OwnedSlot(Embedded.Angler.function, 2)
 Store(entry InstructionEntry) Texts
 	Owner.Store(Ownership.Built(2)).Index("    func.call @strict_rc_dead(%t2o, %t2) : (f64, f64) -> ()") is 6
@@ -89,7 +100,33 @@ Target(entry InstructionEntry, owner TypeEntry) Text
 	exact = entry.texts(0) is owner.Name
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
 	isBuilt = (exact or local) and ConstantPool(function, position).IsConstant is false
-	(isStored and isBuilt then Ownership(function).IsOwned(next.texts(0)) else false) then next.texts(0) else ""
+	isOwned = isStored and isBuilt then Ownership(function).IsOwned(next.texts(0)) else false
+	(isOwned then IsRewritable(entry, next.texts(0)) else false) then next.texts(0) else ""
+IsRewritable(entry InstructionEntry, name Text) Boolean
+	Rebuilt.IsRewritable(Rebuilding(7), "moved")
+	Rebuilt.IsRewritable(InstructionEntry.Invoke(6, Ownership.OuterFrom, (3, 5), -1), "moved") is false
+	Shaping.IsRewritable(Rebuilding(7), "moved") is false
+	kinds = KindFacts(function)
+	for PayloadDecoder(entry).Arguments
+		if IsHolding(position, value, name, 0)
+			return false
+	made = kinds.KindOf(position + 1, entry.payload(0))
+	for function.method.instructions
+		if value.kind is Inliner.Store and value.texts(0) is name
+			if kinds.KindOf(index, value.payload(0)) is not made
+				return false
+	true
+IsHolding(at Number, register Number, name Text, depth Number) Boolean
+	Rebuilt.IsHolding(7, 3, "moved", 0) and Rebuilt.IsHolding(7, 4, "moved", 0) is false
+	Holding.IsHolding(5, 1, "listResult0", 0) and Holding.IsHolding(5, 1, "listResult0", 4) is false
+	loaded = Ownership(function).Load(at, register)
+	if loaded is name or loaded is "" or depth > 3
+		return loaded is name
+	for function.method.instructions
+		if value.kind is Inliner.Store and value.texts(0) is loaded
+			if IsHolding(index, value.payload(0), name, depth + 1)
+				return true
+	false
 Rewritten(entry InstructionEntry, owner TypeEntry, name Text) Texts
 	Text.Combine(Rebuilt.Put(Instances.Outer, Instances.Outer.members.First, 4)).Length is 323
 	Rebuilt.IsKept(4, "size", "moved") is false and Rebuilt.IsKept(4, "shape", "kept") is false
