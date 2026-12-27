@@ -35,3 +35,4 @@
 - `strict test . native` over all folders stores the types of all 1416 files once for each order, 430 files of 3.2 MB on 2026-12-26. Store only the types that differ by order.
 - `Dictionary.Remove` copies all pairs (`strict_dictionary_remove`), removing many keys one by one takes quadratic time.
 - Cutting a Number to a Byte takes longer than the calculation in a plain build: `value * 0.5` into Bytes over 4 million values on one thread went from 5.7 to 10.6 ms with 095c8056c, release builds are the same within the noise. Look at `strict_number_low` without a vector loop, cutting should be about one instruction.
+- Appending in a native loop takes 10% longer since 5e22f5e11 (255 to 290 ms, 2026-12-27) with the same machine code and the same collections. Any one runtime object file replaced by the older one gives the slow time too, so only the place of the code in the exe differs. Try aligning the hot runtime functions to 64 bytes and keeping them side by side.
