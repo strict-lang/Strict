@@ -234,7 +234,8 @@ FindHiding(files Texts) Text slow
 	root = RealPath.Key(TypeSource.Absolute(TypeSource.Root))
 	for files
 		name = Path(value).FileName.RemoveExtension.text
-		if name is in TypeChoice.Reserved and RealPath.Key(Path(TypeSource.Absolute(value)).PathOnly.text) is not root
+		folder = Path(TypeSource.Absolute(value)).PathOnly.text
+		if name is in TypeChoice.Reserved and RealPath.Key(folder) is not root and InstalledLibrary.HasTypes(folder) is false
 			issue = TypeChoice.BaseHidden + ": " + name + " is the name of a base type, rename it"
 			return ResolveCheck.Locate(value, 1, issue)
 	""
