@@ -15,7 +15,7 @@ Written Texts
 	Sample.Written.Last.EndsWith(" Box") and Sample.Written.First.EndsWith("Box") is false
 	names = Names
 	for types
-		"shape " + names(index) + " " + Digest128.Hash(Laid(value.members)) + Uses(value, index, names)
+		"shape " + names(index) + " " + Digest128.Hash(Layout(value)) + Uses(value, index, names)
 Names Texts
 	Sample.Names is ("Box", "Shelf", "Asked")
 	for types
@@ -53,6 +53,10 @@ Implementing(name Text) Numbers
 	key = Traits.Key + name
 	for Range(0, key is in typeIndex then typeIndex(key) else 0)
 		typeIndex(key + "|" + value)
+Layout(type TypeEntry) Text
+	Sample.Layout(Box) is "size Strict/Number 0 0,"
+	Sample.Layout(TypeEntry("Strict/List(Box)", List(MemberEntry) + boxed, List(MethodEntry))) is TypeName.List
+	type.Base(type.Name) is TypeName.List then TypeName.List else Laid(type.members)
 Laid(members List(MemberEntry)) Text
 	Sample.Laid(List(MemberEntry) + MemberEntry.SevenMember + MemberEntry.LoggerMember) is "logger Strict/Logger 0 0,"
 	mutable parts = List(Mutable(Text))
