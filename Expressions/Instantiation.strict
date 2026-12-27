@@ -45,6 +45,15 @@ constant Summed = KnownTypes(
 )
 constant generics = "Generics"
 constant renewed = ChangedParameters(List(Text))
+constant Renewing = Instantiation(
+	KnownTypes(
+		("Desk", "Any", "Checker"),
+		(Scope(("first", "checker"), ("Checker", "Checker")), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(Scope("new alters", "first:="), Scope(" trait", "true"), Scope(" trait", "true"))
+	)
+)
+constant desk = Parser(Tokenizer("Desk(5, 6)").Tokens).Parse
 constant collections = (TypeName.List, TypeName.Dictionary, "Iterator")
 constant unknown = "Unknown"
 constant list = "List("
@@ -81,6 +90,7 @@ ConstructorTypes(node Node) Texts
 	Typing.ConstructorTypes(Mixed) is ("Text", "Generic") and Renamed.ConstructorTypes(Mixed) is ("Generic", "Generic")
 	Instantiation(Boxed).ConstructorTypes(Boxing) is (TypeName.Generic, "Number", TypeName.Generic)
 	Instantiation(mocks).ConstructorTypes(mocked) is ("Text", "Text")
+	Renewing.ConstructorTypes(desk) is (TypeName.None, "Checker") and Renewing.IsGeneric(TypeName.None) is false
 	explicit = types.ParametersOf(node.text, "from types", node.children.Length)
 	if explicit.Length is node.children.Length
 		return explicit
@@ -90,7 +100,7 @@ ConstructorTypes(node Node) Texts
 	for members.names
 		type = members.types(index)
 		if named.Length is 0 or value is in named or type is in (TypeName.Generic, generics)
-			IsGeneric(type) and renewed.IsRenewed(marks, value, type) then TypeName.Any else type
+			IsGeneric(type) and renewed.IsRenewed(marks, value, type) then TypeName.None else type
 Argument(instanceType Text, name Text) Text
 	Pairing.Argument("Couple(Text, Number)", "second") is "Number"
 	Pairing.Argument("Couple(Text, Number)", "first") is "Text"
