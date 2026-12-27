@@ -123,7 +123,8 @@ Follow native
 	StepRequest((Following, "Examples/Sum.strict", "0")).Follow is not Error
 	home = Directory.Current
 	Watch(Command.Project(List(Text) + Find(arguments(1))).First)
-	Directory.Change(home)
+	if Directory.Exists(home)
+		Directory.Change(home)
 Watch(source Text) native
 	StepRequest((Following, "Examples/Sum.strict", "0")).Watch("Examples/Sum.strict") is not Error
 	mutable files = Collect(source)

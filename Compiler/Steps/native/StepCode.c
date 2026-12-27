@@ -1334,11 +1334,11 @@ static int64_t stamp_of(const char* path)
 		return 0;
 	return ((int64_t)found.ftLastWriteTime.dwHighDateTime << 32 | found.ftLastWriteTime.dwLowDateTime) * 31 + found.nFileSizeLow;
 }
-static void start(char* command)
+static void start(char* command, const char* folder)
 {
 	STARTUPINFOA how = { .cb = sizeof how };
 	PROCESS_INFORMATION made;
-	if (!CreateProcessA(0, command, 0, 0, 1, 0, 0, 0, &how, &made))
+	if (!CreateProcessA(0, command, 0, 0, 1, 0, 0, folder, &how, &made))
 		return;
 	CloseHandle(made.hThread);
 	CloseHandle(made.hProcess);
@@ -1369,11 +1369,15 @@ static int64_t stamp_of(const char* path)
 	return ((int64_t)found.st_mtim.tv_sec * 1000000000 + found.st_mtim.tv_nsec) * 31 + found.st_size;
 #endif
 }
-static void start(char* command)
+static void start(char* command, const char* folder)
 {
 	char* const words[] = { "sh", "-c", command, 0 };
+	posix_spawn_file_actions_t moved;
 	pid_t made;
-	posix_spawn(&made, "/bin/sh", 0, 0, words, environ);
+	posix_spawn_file_actions_init(&moved);
+	posix_spawn_file_actions_addchdir_np(&moved, folder);
+	posix_spawn(&made, "/bin/sh", &moved, 0, words, environ);
+	posix_spawn_file_actions_destroy(&moved);
 }
 /* 0 would be the own process group and always answer */
 static int is_running(int64_t id) { return id > 0 && (!kill((pid_t)id, 0) || errno == EPERM); }
@@ -1393,10 +1397,15 @@ static char* whole_file(const char* path, size_t* size)
 	fclose(file);
 	return text;
 }
+/* The follower starts in the folder of the source, above obj with the image: the program may leave its own and delete it */
 THREAD(follow)
 {
 	pause_for(1000);
-	start(followed.command);
+	char* folder = strdup(followed.image);
+	for (int above = 0; above < 2 && strrchr(folder, '/'); above++)
+		*strrchr(folder, '/') = 0;
+	start(followed.command, folder);
+	free(folder);
 	for (;;)
 	{
 		pause_for(20);
