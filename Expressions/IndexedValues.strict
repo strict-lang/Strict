@@ -48,7 +48,6 @@ constant indexMustBeNumber = "IndexMustBeNumber: "
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant got = " got a "
 constant wanted = " for a "
-constant built = ("Text Number", "Text Character", "Text Path", "Number Character", "Number Byte", "Boolean Number", "Character Number")
 constant listsOnly = ", only a list is converted to a list"
 constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
@@ -123,25 +122,38 @@ Spread(node Node, scope Scope, current Scope) Text
 	Typed.Spread(Read("name to Numbers"), Rows, Named).EndsWith("got a Text for a Numbers" + listsOnly)
 	Typed.Spread(Read("name to Texts"), Scope("name", TypeName.Character), Named).EndsWith(listsOnly)
 	Typed.Spread(Read("size to Texts"), Rows, Named).IndexOf("got a Number for a Texts") > 0
-	Typed.Spread(Read("words to Numbers"), Rows, Named) is "" and Typed.Spread(Read("size to Text"), Rows, Named) is ""
+	Typed.Spread(Read("words to Numbers"), Rows, Named) is "MethodNotFound: List(Texts).to Numbers"
+	Typed.Spread(Read("row to Texts"), Rows, Named) is "" and Typed.Spread(Read("size to Text"), Rows, Named) is ""
 	Typed.Spread(Read("(size, 5) to Texts"), Rows, Named) is "" and Typed.Spread(Read("rows + row"), Rows, Named) is ""
 	if node.Kind is not NodeKind.Binary or node.text is not "to"
 		return ""
 	target = node.children.Last.text
 	source = inference.TypeOf(node.children.First, scope, current)
-	if ListFits(inference.types).IsList(target) is false
-		return IsConverted(source, target) then "" else "MethodNotFound: " + source + ".to " + target
-	isSingle = source is in ListFits.Plain or source is TypeName.Character
-	isSingle then argumentTypeMismatch + node + got + source + wanted + target + listsOnly else ""
+	if source is in ListFits.Plain + TypeName.Character and ListFits(inference.types).IsList(target)
+		return argumentTypeMismatch + node + got + source + wanted + target + listsOnly
+	IsConverted(source, target) then "" else "MethodNotFound: " + source + ".to " + target
 IsConverted(source Text, target Text) Boolean
 	Typed.IsConverted(TypeName.Text, TypeName.Number) and Typed.IsConverted(TypeName.Text, "Boolean") is false
-	Typed.IsConverted("Numbers", "Boolean") and Typed.IsConverted("Boolean", "HashCode")
+	Typed.IsConverted("Texts", "Numbers") and Typed.IsConverted(TypeName.Range, "Numbers")
+	Typed.IsConverted("Numbers", "Boolean") is false and Typed.IsConverted("Numbers", TypeName.Number) is false
+	Typed.IsConverted("Numbers", "Booleans") is false and Typed.IsConverted("List(Numbers)", "Numbers") is false
+	Typed.IsConverted("List(Text, Number)", "Numbers") is false and Typed.IsConverted("Boolean", "HashCode")
 	Typed.Issue(Read("name to Boolean"), Rows, Named) is "MethodNotFound: Text.to Boolean"
 	Typed.Spread(Read("size to Side"), Rows, Named) is "MethodNotFound: Number.to Side"
-	base = inference.types.ValueOf(source) is in ListFits.Plain then inference.types.ValueOf(source) else source
-	isPlain = base is in ListFits.Plain or base is TypeName.Character
-	isAny = target is in (base, source, TypeName.Text, "HashCode", "Type") or base + " " + target is in built
-	isPlain is false or isAny or inference.types.MethodsOf(source).Has("to", target)
+	types = inference.types
+	fits = ListFits(types)
+	if HiddenType(inference).IsTurned(source, target)
+		return true
+	kinds = fits.Elements(target)
+	items = source is TypeName.Range then List(Text) + TypeName.Number else fits.Elements(source)
+	if items.Length is 0 or kinds.Length is 0 or items.Length > 1
+		held = types.MembersOf(source).types
+		isHeld = items.Length is 0 and held.Length is 1 and types.IsKnown(source)
+		return isHeld and held.First is not in ListFits.Plain and IsConverted(held.First, target)
+	lent = types.ValueOf(kinds.First)
+	if lent is in (TypeName.Number, items.First) and kinds.First is not TypeName.Character
+		return IsConverted(items.First, lent) or IsConverted(items.First, kinds.First)
+	IsConverted(items.First, kinds.First)
 Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(17), Named, NumberMethods).EndsWith(": pair(1) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Named, NumberMethods).StartsWith("ListMustHaveOneType: pair.First reads a ")

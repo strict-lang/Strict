@@ -35,6 +35,9 @@ constant Tagged = KnownTypes(
 constant checker = "Checker"
 constant Checking = HiddenType(TypeInference(BranchTypes.Traited, Nothing))
 constant useOuter = ", use outer."
+constant texted = ("Text Number", "Text Character", "Text Path")
+constant built = texted + ("Number Character", "Number Byte", "Boolean Number", "Character Number")
+constant everyone = (TypeName.Text, "HashCode", "Type")
 Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning) is ""
 	Counting.Issue(Created, Valued, FileCheck.Counted) is ""
@@ -129,6 +132,19 @@ IsUntraited(type Text, trait Text) Boolean
 		if types.DeclaredType(type, value, 3) is ""
 			return true
 	false
+IsTurned(source Text, target Text) Boolean
+	Holding.IsTurned("G", TypeName.Text) and Holding.IsTurned("Unknown", "G") and Holding.IsTurned("Any", "G")
+	(Holding.IsTurned("G", TypeName.Number) or Holding.IsTurned("Numbers", "G")) is false
+	Holding.IsTurned(TypeName.Boolean, TypeName.Number) and Holding.IsTurned("G", "G")
+	Holding.IsTurned(TypeName.Number, TypeName.Boolean) is false and Holding.IsTurned("Text", "Boolean") is false
+	types = inference.types
+	held = types.ValueOf(source)
+	base = held is in ListFits.Plain then held else source
+	isRead = base is in ListFits.Plain + TypeName.Character or types.IsKnown(types.BaseName(source))
+	isOpen = isRead is false and ListFits(types).IsList(source) is false or source is in BranchTypes.Unchecked + "Any"
+	isHeld = target is base and base is not TypeName.Boolean
+	isMade = isHeld or target is in everyone + source or base + " " + target is in built
+	isOpen or isMade or types.MethodsOf(source).Has("to", target)
 Values ValueFits
 	HiddenType(TypeInference(HiddenType.Tagged, List(Scope))).Values.names is HiddenType.Tagged.names
 	ValueFits(inference.types.names, inference.types.members, inference.types.parameters, inference.types.positions)

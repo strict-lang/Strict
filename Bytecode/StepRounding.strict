@@ -149,7 +149,12 @@ Narrow(node Node, block CodeBlock) CodeBlock
 	Byting.Narrow(ToByte, Empty.Declare("price", "Number")).instructions.Last.texts(1) is Keyword.And
 	limit = values.inference.types.ParameterScope(node.children(1).text).TypeOf(Steps.Narrow) to Number
 	lowest = Node(NodeKind.Number, (limit - 1) to Text)
-	values.Expression(Node(NodeKind.Binary, Keyword.And, (node.children(0), lowest), node.line), block)
+	source = node.children(0)
+	types = values.inference.types
+	type = values.TypeOf(source, block)
+	isHeld = types.ValueOf(type) is TypeName.Number
+	number = isHeld then Node(NodeKind.Member, types.MembersOf(type).names.First, List(Node) + source) else source
+	values.Expression(Node(NodeKind.Binary, Keyword.And, (number, lowest), node.line), block)
 IsCut(source Text, type Text) Boolean
 	Byting.IsCut("Number", "Byte") and Byting.IsCut("Byte", "Byte") is false and Byting.IsCut("Text", "Byte") is false
 	types = values.inference.types

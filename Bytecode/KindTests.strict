@@ -50,16 +50,11 @@ Spread(node Node, type Text, block CodeBlock) Node
 	source = values.TypeOf(node, block)
 	if type is TypeName.List
 		return node
-	if source is TypeName.Range
-		return ConversionCodegen(values).Elements(node, type, block)
-	target = types.ElementType(type)
+	if ListFits(types).IsList(source) is false and ListFits(types).IsList(types.ValueOf(source))
+		return Spread(Node(NodeKind.Member, types.MembersOf(source).names.First, List(Node) + node), type, block)
 	kinds = Text.Combine(ListFits(types).Elements(source), orText).Split(orText).Unique
-	isWrapped = types.ValueOf(kinds.First) is in plain and types.MethodsOf(kinds.First).Has("to", target) is false
-	if kinds.Length is 1 and (kinds.First is in ("", target) or kinds.First is in plain or isWrapped)
-		return node
-	isMixed = target is TypeName.Number and TypeName.Text is in kinds
-	read = Read(Implicit.Value)
-	Node(NodeKind.Converted, type, (node, Turn(isMixed then Turn(read, TypeName.Text) else read, target)))
+	isRange = source is TypeName.Range
+	PairParts(values).Spread(node, type, isRange then List(Text) + source else kinds, block)
 Mark(node Node, type Text, block CodeBlock) Node
 	Plain.Mark(Read("x"), spelled, Marked) to Text is "x to Character"
 	Plain.Mark(Read("x"), "Text", Marked) is Read("x")

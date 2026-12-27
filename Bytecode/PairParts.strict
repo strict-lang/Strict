@@ -5,15 +5,16 @@ constant Turned = Parser(Tokenizer("((\"b\", 3), (pixels(1), 4))").Tokens).Parse
 constant Alike = Parser(Tokenizer("((pixels(1), 4), (pixels(2), 3))").Tokens).Parse
 constant Mapped = Parser(Tokenizer("Dictionary((\"b\", pixels(1)), (\"c\", \"d\")) to Text").Tokens).Parse
 constant Lettered = ConversionCodegen.Lettered
+constant lending = (TypeName.Number, TypeName.Text)
 constant Couple = Node(NodeKind.Call, "Couple", ValueCodegen.Ones.children)
 constant Paired = PairParts(
 	ValueCodegen(
 		TypeInference(
 			KnownTypes(
-				List(Text) + "Couple",
-				List(Scope) + Scope(("name", "size"), ("Text", "Number")),
-				List(Scope) + KnownTypes.NoMembers,
-				List(Scope) + KnownTypes.NoMembers
+				("Couple", "Meter", "Label"),
+				(Scope(("name", "size"), ("Text", "Number")), Scope("number", "Number"), Scope("text", "Text")),
+				(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+				(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 			),
 			CallTarget.NoScopes
 		),
@@ -43,6 +44,36 @@ Place(node Node, type Text, block CodeBlock) Node
 		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)), node.line)
 	isCode = type is TypeName.Character and TypeName.Number is in (source, values.inference.types.ValueOf(source))
 	isCode and source is not type then Node(NodeKind.Call, type, List(Node) + node, node.line) else node
+Spread(node Node, type Text, kinds Texts, block CodeBlock) Node
+	Paired.Spread(Couple, "Numbers", "Text", Lettered) is Couple
+	Paired.Spread(Couple, "Numbers", "Label", Lettered).children.Last to Text is "value to Number"
+	Paired.Spread(Couple, "Meters", TypeName.Boolean, Lettered).children.Last to Text is "value to Number"
+	Paired.Spread(Couple, "Characters", TypeName.Number, Lettered).children.Last to Text is "value to Character"
+	Paired.Spread(Couple, "Texts", TypeName.Range, Lettered).children.Last to Text is "value to Text"
+	target = values.inference.types.ElementType(type)
+	goal = Goal(kinds.First, target)
+	if kinds.First is TypeName.Range and goal is TypeName.Number
+		return ConversionCodegen(values).Elements(node, type, block)
+	if kinds.Length is 1 and (kinds.First is in ("", target) or IsRead(kinds.First, goal))
+		return node
+	tests = KindTests(values)
+	read = Node(NodeKind.Identifier, Implicit.Value)
+	isMixed = goal is TypeName.Number and TypeName.Text is in kinds
+	Node(NodeKind.Converted, type, (node, tests.Turn(isMixed then tests.Turn(read, TypeName.Text) else read, goal)))
+Goal(item Text, target Text) Text
+	Paired.Goal("Number", "Meter") is TypeName.Number and Paired.Goal("Text", "Label") is TypeName.Text
+	Paired.Goal("Number", TypeName.Character) is TypeName.Character and Paired.Goal("Number", "Couple") is "Couple"
+	types = values.inference.types
+	isOwn = target is TypeName.Character or types.MethodsOf(item).Has("to", target)
+	isOwn is false and types.ValueOf(target) is in lending then types.ValueOf(target) else target
+IsRead(item Text, goal Text) Boolean
+	Paired.IsRead("Text", "Number") and Paired.IsRead("Meter", "Text") and Paired.IsRead("Label", "Text")
+	(Paired.IsRead("Label", "Number") or Paired.IsRead("Number", "Character") or Paired.IsRead("Couple", "Text")) is false
+	types = values.inference.types
+	held = types.ValueOf(item)
+	isWrapped = held is TypeName.Number or held is TypeName.Text and goal is TypeName.Text
+	isPlain = item is in lending or isWrapped and types.MethodsOf(item).Has("to", goal) is false
+	goal is not TypeName.Character and isPlain
 IsRecord(type Text) Boolean
 	Paired.IsRecord("Couple") and Paired.IsRecord(TypeName.Number) is false and Paired.IsRecord("Couples") is false
 	types = values.inference.types
