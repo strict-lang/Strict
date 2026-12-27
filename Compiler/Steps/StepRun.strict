@@ -14,6 +14,10 @@ constant interpreted = (
 	"  }"
 )
 constant digits = ("  func.func @Digits(%n: f64) -> f64 {", "    %t = func.call @strict_number_text(%n) : (f64) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
+constant failing = ("  func.func @Failing(%n: f64) -> f64 {", "    %e = func.call @strict_member_unset() : () -> f64", "    %f = func.call @strict_is_failure(%e) : (f64) -> i1", "    cf.cond_br %f, ^failed, ^wrong", "  ^failed:", "    %g = func.call @strict_is_failure(%n) : (f64) -> i1")
+constant passing = ("    cf.cond_br %g, ^wrong, ^plain", "  ^plain:", "    return %n : f64", "  ^wrong:", "    %none = arith.constant -1.0 : f64", "    return %none : f64", "  }")
+constant placing = ("  func.func @Traced(%n: f64) -> f64 {", "    %zero = arith.constant 0 : i64", "    %w = llvm.inttoptr %zero : i64 to !llvm.ptr", "    %t = func.call @strict_traced(%n, %w, %zero, %n, %n, %n, %n) : (f64, !llvm.ptr, i64, f64, f64, f64, f64) -> f64")
+constant rounding = ("    %b = func.call @strict_bits(%w) : (!llvm.ptr) -> f64", "    %s = func.call @strict_single(%t) : (f64) -> f64", "    %d = arith.subf %s, %n : f64", "    %r = arith.addf %d, %b : f64", "    return %r : f64", "  }")
 Enter(inputs Numbers) Number
 	StepRun("Power", power + again).Enter(5) is 120
 	StepRun("Fill", filled + loop + last).Enter(2.5) is 15
@@ -27,9 +31,19 @@ Address(count Number) Number
 		steps = steps + "\nload 1 &d_d@Single" + index + " $0\nload 1 &d_dd@Pair" + index + " $0"
 	problem = StepCode.Store(name, steps)
 	problem is "" then StepCode.Enter(name, List(Number)) else Error(problem)
+Step(steps Text, inputs Numbers) Number
+	StepRun("Emptied", List(Text)).Step("mov 1 #0.0\nmov 2 #0.0\naddf 3 0 1\nreturn 3", 5) is 5
+	StepRun("Input", List(Text)).Step("mov 0 #0.0\nreturn 0", 5) is 0
+	StepRun("Second", List(Text)).Step("mov 2 #0.0\nmov 1 #0.0\naddf 3 1 0\nreturn 3", (5, 7)) is 5
+	StepRun("Again", List(Text)).Step("mov 1 #0.0\naddf 1 1 #1.0\nif_olt 1 0 >1 >3\nreturn 1", 3) is 3
+	problem = StepCode.Store(name, steps)
+	problem is "" then StepCode.Enter(name, inputs) else Error(problem)
 Connect(inputs Numbers) Number native
 	StepRun("Interpreted", interpreted).Connect(0) is 1
 	StepRun("Digits", digits).Connect(12345) is 5
+	StepRun("Failing", failing + passing).Connect(5) is 5
+	StepRun("Traced", placing + rounding).Connect(0.5) is 0
+	StepRun("Traced", placing + rounding).Connect(0.1) > 0.000000001
 	StepCode.Connect > 0 then Enter(inputs) else Error("NoRuntime")
 Calculate(text Text, input Number) Number
 	StepRun.Calculate("arith.addi %n, %most : i32", 2) is -2147483647
