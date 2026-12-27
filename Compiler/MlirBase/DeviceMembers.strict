@@ -1,4 +1,17 @@
 has function EmitFunction
+constant OwnTruncated = EmitFunction(
+	GpuCheck.Floored.types,
+	TypeEntry("Number", List(MemberEntry), List(MethodEntry)),
+	MethodEntry(
+		"Truncated",
+		List(MemberEntry),
+		"Strict/Number",
+		(
+			InstructionEntry.Invoke(1, ("Strict/Number", "Floor", "Strict/Number"), List(Number), -1),
+			InstructionEntry.Return(1)
+		)
+	)
+)
 constant Head = EmitFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Head)
 constant Heading = DeviceMembers(GpuChoiceSamples.Headings)
 constant WholeHead = DeviceMembers(EmitFunction(Head, Whole = List(Text) + "heads"))
@@ -57,6 +70,12 @@ Passable(at Number) List(EmitFunction)
 	isOwn = PayloadDecoder(function.method.instructions(at)).Instance < 0
 	isPlain = callees.Length is not 1 or DeviceMembers(callees.First).Names.Length is 0
 	isOwn or isPlain then callees else List(EmitFunction)
+IsOwnNumber(entry InstructionEntry) Boolean
+	DeviceMembers(OwnTruncated).IsOwnNumber(OwnTruncated.method.instructions(0))
+	DeviceMembers(GpuCheck.Floored).IsOwnNumber(GpuCheck.Flooring) is false
+	DeviceMembers(Head).IsOwnNumber(OwnTruncated.method.instructions(0)) is false
+	owners = (TypeEntry.ShortName(function.type.Name), TypeEntry.ShortName(entry.texts(0)))
+	PayloadDecoder(entry).Instance < 0 and owners is (TypeName.Number, TypeName.Number)
 IsNativeCall(at Number) Boolean
 	DeviceMembers(GpuCheck.Floored).IsNativeCall(1)
 	DeviceMembers(DeviceNatives.Lowering).IsNativeCall(2)

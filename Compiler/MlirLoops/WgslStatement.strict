@@ -26,6 +26,7 @@ constant Comparisons = ("n_equal(", "n_unequal(", "n_less(", "n_more(")
 constant equals = " = "
 constant nIntI32 = "n_int(i32("
 constant floor = "Floor"
+constant ownValue = "v_value"
 constant length = "Length"
 constant letS = "let s"
 constant xText = ".x, "
@@ -116,14 +117,16 @@ Call(entry InstructionEntry) Texts
 	WgslStatement(Doubled, 4).Call(Doubled.method.instructions(4)) is ("r2 = s_Rows_Twice_1(n_int(0), r1);")
 	WgslStatement(GpuCheck.Floored, 1).Call(GpuCheck.Flooring) is ("r1 = n_floor(r0);")
 	WgslStatement(Made, 1).Call(StepFacts.DegreesMaking) is ("r1 = r0;")
+	WgslStatement(DeviceMembers.OwnTruncated, 0).Lines is ("r1 = n_floor(v_value);")
 	register = PayloadDecoder(entry).Instance
+	isOwn = DeviceMembers(function).IsOwnNumber(entry)
 	if IsNative(entry)
-		return List(Text) + Native(entry, "r" + register)
+		return List(Text) + Native(entry, isOwn then ownValue else "r" + register)
 	callees = CalleeGraph(function.types).Call(function, at)
 	if callees.Length is not 1 or entry.texts(1) is in DeviceNatives.Natives
 		return List(Text) + ("unsupported: " + entry.texts(1))
 	called = WgslFunction(callees.First)
-	instance = register < 0 then "n_int(0)" else "r" + register
+	instance = isOwn then ownValue else (register < 0 then "n_int(0)" else "r" + register)
 	List(Text) + ("r" + entry.payload(0) + equals + called.Name + "(" + instance + called.Arguments(entry) + ");")
 IsNative(entry InstructionEntry) Boolean
 	WgslStatement(Made, 1).IsNative(StepFacts.DegreesMaking)

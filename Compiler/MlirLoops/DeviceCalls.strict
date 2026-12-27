@@ -32,6 +32,8 @@ constant Turned = DeviceCalls(
 	1,
 	GpuCheck.Floored
 )
+constant Truncating = DeviceCalls(DeviceMembers.OwnTruncated, 0, GpuCheck.Floored)
+constant truncated = Truncating.function.method.instructions(0)
 constant Heads = DeviceCalls(GpuCheck.Heading.function, 4, DeviceMembers.Head)
 constant Decimals = MemberEntry("decimals", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 3, 0)), false)
 constant Spaced = MemberEntry("spaces", "Strict/Text", List(InstructionEntry), false)
@@ -104,11 +106,18 @@ MemberLoads Texts
 	DeviceMembers(callee).Loads(Temp("m"), function.Float)
 Instance(entry InstructionEntry, name Text) Texts
 	Twice.Instance(Twicing, "%h") is ("    %h = arith.constant 0.0 : f64")
-	register = Register(entry)
+	Truncating.Instance(truncated, "%h") is ("    %h = llvm.load %v_value : !llvm.ptr -> f64")
+	source = Source(entry)
 	exact = ExactMath(function, at)
-	if register < 0
+	if source is ""
 		return (List(Text) + TypeOps(function.Float).Constant(name, "0.0")) + exact.Whole(name, "0")
-	(List(Text) + function.Load(name, "%r" + register)) + exact.LoadExact(name, "%r" + register)
+	(List(Text) + function.Load(name, source)) + exact.LoadExact(name, source)
+Source(entry InstructionEntry) Text
+	Twice.Source(Twicing) is "" and Flooring.Source(GpuCheck.Flooring) is "%r0"
+	Truncating.Source(truncated) is "%v_value" and Truncating.Source(Turning) is ""
+	register = Register(entry)
+	own = DeviceMembers(function).IsOwnNumber(entry) then "%v_value" else ""
+	register < 0 then own else "%r" + register
 Fill(entry InstructionEntry) Texts
 	Twice.Fill(Twicing).Length is 0
 	Filling.Fill(Twicing) is ("    %d4p1 = arith.constant 3.0 : f64")
@@ -142,7 +151,7 @@ Native(entry InstructionEntry) Texts
 	if entry.texts(1) is "from"
 		return Make(entry)
 	target = "%r" + entry.payload(0)
-	exact = RationalMath(ExactMath(function, at)).Floor("%r" + Register(entry), target)
+	exact = RationalMath(ExactMath(function, at)).Floor(Source(entry), target)
 	(Load(entry) + TypeOps(function.Float).Floor(Temp(""), Temp("i")) + function.Store(Temp(""), target)) + exact
 Lower(entry InstructionEntry) Texts
 	Lowering.Native(Lowering.function.method.instructions(2))(1) is "    %d2s = arith.constant 256.0 : f64"

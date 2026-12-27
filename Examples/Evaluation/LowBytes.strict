@@ -27,3 +27,7 @@ Read(text) Byte
 	LowBytes((1, 2)).Read("300") is 44
 	LowBytes((1, 2)).Read("none") is Error
 	text to Number
+Whole Numbers
+	LowBytes((2.7, -2.7, 0.5)).Whole is (2, -2, 0)
+	for numbers
+		value.Truncated.Truncated
