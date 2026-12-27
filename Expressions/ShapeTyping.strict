@@ -152,8 +152,16 @@ Follow(shapes List(TypeShape), parameters Scope, found Scope) Scope
 ResolveCall(shape TypeShape, generics Texts) Scope
 	Chained.ResolveCall(TypeShape("Go(given = Box(3).Inner) Text", "\t\"a\""), List(Text)).TypeOf("Go types") is "Item"
 	Chained.ResolveCall(Plain, List(Text)) is Plain.CallScope(List(Text))
+	constant named = TypeShape("constant most = Box(3).Inner", "Go(given = most) Text", "\t\"a\"")
+	Chained.ResolveCall(named, List(Text)).TypeOf("Go types") is "Item"
 	called = shape.CallScope(generics)
-	found = Follow(List(TypeShape), called, NoScope)
+	mutable found = Follow(List(TypeShape), called, NoScope)
+	for shape.lines
+		if value.StartsWith("constant ") and value.IndexOf(".") > 0
+			tokens = Tokenizer(value).Tokens
+			typed = Call(tokens.Slice(3, tokens.Length - 3), NoScope)
+			if typed.names.Length > 0
+				found = found.With(tokens(1), typed.types(0))
 	found.names.Length is 0 then called else shape.CallScope(generics, found)
 Call(tokens Texts, found Scope) Scope
 	Counting.Call(Tokenizer("Count.Twice(3)").Tokens, NoScope) is Scope("Count.Twice(", "Count")

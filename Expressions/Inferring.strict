@@ -129,15 +129,15 @@ Extend(shape TypeShape, methods Scope, names Texts, positions = Dictionary(Text,
 	deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
 	deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope
 	deadlined.Extend(Asking, Asking.MethodScope, Timed).TypeOf("Clock.Now(") is "Number"
+	deadlined.Extend(TypeShape("constant most = Clock.Now(1)"), KnownTypes.NoMembers, Timed).TypeOf("most") is "Number"
 	mutable scope = methods
 	for shape.lines
-		if value.IndexOf(" = ") > 0 and shape.IsMethodHeader(value)
-			tokens = Tokenizer(value).Tokens
-			for tokens
-				if value is "=" and index + 3 < tokens.Length and tokens(index + 2) is "."
-					call = index + 4 < tokens.Length and tokens(index + 4) is "(" then "(" else ""
-					given = tokens(index + 1) + "." + tokens(index + 3) + call
-					scope = scope.With(given, Resolve(shape, given, names, positions))
+		isConstant = value.StartsWith("constant ")
+		if value.IndexOf(" = ") > 0 and value.IndexOf(".") > 0 and (isConstant or shape.IsMethodHeader(value))
+			entries = HeaderEntries.Adding.Spelled(value)
+			for entries.Calls
+				found = Resolve(shape, value, names, positions)
+				scope = scope.With(isConstant and found is not "" then entries.header.tokens(1) else value, found)
 	scope.WithAll(known.names, known.types)
 Skips(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Texts
 	implementing.Skips(mocking(1), mocks) is ("Checker")

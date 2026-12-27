@@ -52,6 +52,24 @@ Key(tokens Texts) Text
 	isNamed = isCall and Parser(tokens).Leaf(tokens(0)).Kind is NodeKind.Identifier
 	isWhole = isNamed and Monotone.InX.Matching(tokens, 3) is tokens.Length - 1
 	isWhole then tokens(0) + "." + tokens(2) + "(" else Text.Combine(tokens, "")
+Spelled(line Text) HeaderEntries
+	Adding.Spelled("Go(a)").header.tokens is ("Go", "(", "a", ")")
+	HeaderEntries(HeaderTokens(Tokenizer(line).Tokens))
+Calls Texts
+	Adding.Spelled("A(x = O.Get(1), y = O.Limit)").Calls is ("O.Get(", "O.Limit") and Adding.Calls.Length is 0
+	Adding.Spelled("constant a = O.Get(1) * 2").Calls is "O.Get("
+	Adding.Spelled("constant a = O.Limit").Calls is "O.Limit"
+	Adding.Spelled("constant a = O.Get(1).Length").Calls.Length is 0
+	Adding.Spelled("constant a = O.Get(").Calls.Length is 0
+	for header.tokens
+		if value is "=" and index + 3 < header.tokens.Length and header.tokens(index + 2) is "."
+			isCall = index + 4 < header.tokens.Length and header.tokens(index + 4) is "("
+			end = isCall then Monotone.InX.Matching(header.tokens, index + 4) + 1 else index + 4
+			if header.tokens.First is not "constant" or IsCarried(end)
+				header.tokens(index + 1) + "." + header.tokens(index + 3) + (isCall then "(" else "")
+IsCarried(end Number) Boolean
+	Adding.IsCarried(6) and Adding.IsCarried(1) is false and Adding.IsCarried(0) is false
+	end > 0 and (end >= header.tokens.Length or header.tokens(end) is in ("+", "-", "*", "/"))
 ResolvedTypes(parameters Scope) Texts
 	Pair.ResolvedTypes(Scope(("A", "A types"), ("x,y", "Combat/A,Text"))) is ("Combat/A", "Text")
 	Pair.ResolvedTypes(KnownTypes.NoMembers) is ("Number", "Text")
