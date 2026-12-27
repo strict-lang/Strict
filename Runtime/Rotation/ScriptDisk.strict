@@ -1,0 +1,54 @@
+has root Text
+constant Version = 2
+constant Sample = ScriptDisk(".")
+constant Missing = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
+constant oldFile = "./obj/OldScriptBase.strictbinary"
+constant oldBytes = BinaryFile.Probe.Pack(EntryNames(List(Text)).Integers + Version + (BinarySources.CompilerStamp + 1) + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
+constant helloPair = (List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
+constant emptyHeader = EntryDecoder.Of(ByteEncoder.Empty.SevenBits(EntryNames(List(Text)).Integers + Version + BinarySources.CompilerStamp + 0).bytes)
+constant logging = ScriptBase(FileCompiler.Logging, (1, 2, 3), (4, 5, 6))
+constant changed = ScriptBase(FileCompiler.Logging, (1, 2, 4), (4, 5, 6))
+constant other = ScriptBase(("./Logger.strict", "./TextWriter.strict"), (1, 2), (4, 5))
+constant linksText = "links"
+CachePath(files Texts) Text
+	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/ScriptBase_3_")
+	root + "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number + ".strictbinary"
+Read(next ScriptBase) LinkRound slow
+	Sample.Read(ScriptBase(List(Text) + "./Missing.strict", List(Number) + 1, List(Number) + 1)).entries.Length is 0
+	Unpack(WholeFile(CachePath(next.files)).SealedBytes, next)
+Unpack(bytes Bytes, next ScriptBase) LinkRound
+	Sample.Unpack(oldBytes, logging).entries.Length is 0
+	entries = BinaryFile.Probe.Unpack(bytes)
+	if entries.Length < 3 or entries.First.Name is not "sources" or entries.Last.Name is not linksText
+		return Missing
+	header = EntryDecoder.Of(entries.First.content)
+	start = header.stream(0) + 4
+	count = next.files.Length
+	stamps = header.stream.Slice(start, count)
+	signs = header.stream.Slice(start + count, count)
+	IsOwn(header, next.files) then ScriptBase(next.files, stamps, signs).Carry(Decode(entries), next) else Missing
+IsOwn(header EntryDecoder, files Texts) Boolean
+	Sample.IsOwn(emptyHeader, List(Text)) and Sample.IsOwn(emptyHeader, FileCompiler.Logging) is false
+	start = 1 + header.stream(0)
+	if header.stream.Length is not start + 3 + files.Length * 2 or header.names is not files
+		return false
+	header.stream.Slice(start, 3) is (Version, BinarySources.CompilerStamp, files.Length)
+Decode(entries List(ZipEntry)) LinkRound
+	Sample.Decode(List(ZipEntry)).entries.Length is 0
+	mutable types = List(Mutable(TypeEntry))
+	for entries
+		if value.Name.EndsWith(".bytecode")
+			types.Add(EntryDecoder.Of(value.content).Type)
+	last = entries.Length > 0 and entries.Last.Name is linksText then entries.Last.content else List(Byte)
+	links = last.Length > 0 then ByteEncoder(last).Spell(0, last.Length).Split("\n") else List(Text)
+	types.Length is links.Length then LinkRound(Linker.Hello, types, links) else Missing
+Write(base ScriptBase, types List(TypeEntry), signatures Texts) slow
+	Sample.Write(logging, helloPair.First, helloPair.Last) is not Error
+	Sample.Read(logging).entries is helloPair.First and Sample.Read(other).entries.Length is 0
+	Sample.Read(changed).entries.Length < 2
+	File(oldFile).Write(oldBytes) is not Error
+	Sample.Unpack(File(oldFile).ReadBytes, logging).entries.Length is 0
+	Directory.Create(root + "/obj")
+	count = base.files.Length
+	header = EntryNames(base.files).Integers + Version + BinarySources.CompilerStamp + count + base.stamps + base.signs
+	WholeFile(CachePath(base.files)).Seal(BinaryFile.Probe.Pack(header, types, signatures))

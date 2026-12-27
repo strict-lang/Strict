@@ -1,10 +1,14 @@
 has files Texts
 has stamps Numbers
 has signs Numbers
+has stale = List(Text)
 constant Empty = ScriptBase(List(Text), List(Number), List(Number))
 constant used = ("./Any.strict", "./Examples/HelloLogger.strict")
 constant Before = ScriptBase(used, (5, 6), (1, 2))
 constant greeting = LinkRound(Linker.Hello, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger:")
+constant renewing = ScriptBase(Before, stale = List(Text) + "Strict/Examples/HelloLogger:Run")
+constant Started = LinkRound(Linker.Hello, List(TypeEntry) + Linker.Go, List(Text))
+constant madeNames = (Implicit.From, DefaultInstance.Starter)
 constant asked = Dictionary(("a", TypeEntry.HelloLogger))
 Of(sources Texts) ScriptBase slow
 	ScriptBase.Of(used).files is used and ScriptBase.Of(used).stamps is KeptInference.Empty.Stamps(used)
@@ -14,6 +18,10 @@ Of(sources Texts) ScriptBase slow
 IsCurrent Boolean slow
 	Empty.IsCurrent is false and Before.IsCurrent is false and ScriptBase.Of(used).IsCurrent
 	files.Length > 0 and KeptInference.Empty.Stamps(files) is stamps
+Locate(problem Text, source Text, lines = List(Text)) Text
+	Before.Locate("NameNotStored: x in A.strict:line 3", "./A.strict") is "./A.strict:line 3: NameNotStored: x"
+	told = PluralName(source).Issue(files)
+	told is "" then ProblemPlace(problem, source, files).Issue(lines) else told
 Align(values Numbers, sources Texts) Numbers
 	Before.Align((5, 6), ("./Number.strict", "./Any.strict")) is (0, 5)
 	AnswerKey.Stamps(BinarySources(files, values).Indexed, sources)
@@ -28,6 +36,29 @@ Carry(last LinkRound, next ScriptBase) LinkRound slow
 	)
 	left = SelectKnown(last.signatures, known)
 	LinkRound(last.linker, CollectEntries(left, known), left)
+Renew(last LinkRound) LinkRound slow
+	Before.Renew(Started) is Started
+	renewing.Renew(Started).signatures is renewing.stale and renewing.Renew(Started).entries.Length is 2
+	renewing.Renew(Started).linker.Known("Strict/Examples/HelloLogger:Run").methods.First.Name is "Run"
+	ScriptBase(Before, stale = List(Text) + "Strict/Examples/HelloLogger:Gone").Renew(Started) is Started
+	wanted = Remaining(last.linker)
+	fresh = LinkFresh(last, LinkFresh.Unplaced)
+	compiled = wanted.Length is 0 then LinkFresh.Nothing else fresh.Precompile(wanted, LinkFresh.Unplaced)
+	if compiled is Error or compiled.Length is 0
+		return last
+	mutable known = last.linker.Known
+	for wanted
+		known(value) = fresh.Entry(value, LinkFresh.Unplaced, compiled)
+	LinkRound(Linker(last.linker, Known = known), last.entries + CollectEntries(wanted, known), last.signatures + wanted)
+Remaining(linker Linker) Texts slow
+	renewing.Remaining(Linker.Hello) is renewing.stale and Before.Remaining(Linker.Hello).Length is 0
+	ScriptBase(Before, stale = ("Strict/Examples/HelloLogger:Gone", "Strict/Gone:Run")).Remaining(Linker.Hello).Length is 0
+	ScriptBase(Before, stale = List(Text) + "Strict/Examples/HelloLogger:Run;from").Remaining(Linker.Hello).Length is 1
+	for stale
+		path = linker.SourcePath(Signature(value).Type)
+		shape = TypeShape(File(path).Exists then Fusion.Read(path) else List(Text))
+		if (Signature(value).Names - shape.MethodScope.names - shape.ConstantScope.names - madeNames).Length is 0
+			value
 Index(round LinkRound) Dictionary(Text, TypeEntry)
 	ScriptBase.Index(LinkRound(greeting, signatures = List(Text) + "a")) is asked
 	mutable known = Dictionary(Text, TypeEntry)

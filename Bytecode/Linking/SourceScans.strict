@@ -7,7 +7,8 @@ constant packagesKind = "packages"
 constant headsKind = "heads"
 constant mentionsKind = "mentions"
 constant SignatureKind = "signature"
-constant describedFile = "./Number.strict"
+constant describedFile = "./obj/output/ScansDescribed.strict"
+constant isDescribed = File(describedFile).Write("Go Number\n\t1") is not Error
 constant objPrefix = "./obj/"
 constant objFolder = "/obj/"
 constant Nothing = "-"
@@ -25,6 +26,7 @@ constant scanWritten = scanDirsReady and File(scanFileSample).Write("Run Number\
 constant scanOldStamp = scanWritten then SourceDisk(".").Stamp(scanFileSample) else 0
 constant scanOldSibling = scanWritten then SourceDisk(".").Stamp(scanSiblingFile) else 0
 constant scanEdited = scanOldStamp > 0 and scanOldSibling > 0 and File(scanFileSample).Write("Run Number\n\t2") is not Error and File(scanSiblingFile).Write("Run Number\n\t9") is not Error
+constant scanFresh = scanDirsReady and File(scanRefuseDir + "/Fresh.strict").Write("has size Math/Size\nRun Number\n\tsize.Width") is not Error
 constant scanCorruptReady = scanDirsReady and WholeFile(scanRefuseDir + scanFile).Seal("bad\ntruncated\t1") is not Error
 constant scanMergeDir = "./obj/output/SourceScansMerge"
 constant scanMergeKept = "./README.md"
@@ -83,7 +85,7 @@ Apply(line Text)
 	KeepKind(file, headsKind, parts(4), true)
 	KeepKind(file, SignatureKind, parts(5), false)
 Describe(file Text, stamp Number) Texts
-	SourceScans.Describe(describedFile, 7).First is LinkSignature.SigHash(describedFile) to Text
+	isDescribed and SourceScans.Describe(describedFile, 7).First is LinkSignature.SigHash(describedFile) to Text
 	SourceScans.Describe(describedFile, 7).Last is BinarySources.Digest(describedFile)
 	Memo.Has(TypeSource.Absolute(describedFile), SignatureKind) is false
 	(LinkSignature.SigHash(file) to Text, stamp to Text, BinarySources.Digest(TypeSource.Absolute(file)))
@@ -179,17 +181,24 @@ WriteScan(path Text, text Text) Text slow
 Row(file Text) Text
 	SourceScans.Row("./Missing.strict") is ""
 	SourceScans.Row("./Any.strict").EndsWith("\t" + LinkSignature.SigHash("./Any.strict"))
+	scanFresh and SourceScans.Row(scanRefuseDir + "/Fresh.strict").IndexOf(missingScan) is -1
 	stamp = SourceDisk(".").Stamp(file)
 	if stamp is 0
 		return ""
 	pkgs = FormatKind(file, packagesKind, false)
 	ments = FormatKind(file, mentionsKind, false)
 	hds = FormatKind(file, headsKind, true)
-	Text.Combine((file, stamp to Text, pkgs, ments, hds, LinkSignature.SigHash(file) to Text), "\t")
+	SourceDisk(".").Stamp(file) is not stamp then "" else Text.Combine(
+		(file, stamp to Text, pkgs, ments, hds, LinkSignature.SigHash(file) to Text), "\t"
+	)
 FormatKind(file Text, kind Text, withHead Boolean) Text
 	SourceScans.FormatKind("./Missing.strict", packagesKind, false) is missingScan
-	stored = Memo.Texts(file, kind)
-	if stored.Length is 0
+	kept = Memo.Texts(file, kind)
+	if kept.Length is 0 and File(file).Exists is false
 		return missingScan
+	lines = kept.Length > 0 then List(Text) else Fusion.Read(file)
+	read = kind is packagesKind then PackagedNames(lines).Folders else Mentions(lines).Types
+	found = withHead then emptyScan + Mentions(lines).Heads else read
+	stored = kept.Length > 0 then kept else found
 	items = withHead then stored.Slice(1, stored.Length - 1) else stored
 	items.Length is 1 and items.First is Nothing then "" else Text.Combine(items, comma)

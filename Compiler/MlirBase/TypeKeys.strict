@@ -21,28 +21,38 @@ Hashes Dictionary(Text, Number)
 Weighed Dictionary(Text, Number)
 	Holding.Weighed("Spare") is Holding.Weight(spare, 2)
 	Zoomed.Weighed(ConstantMark + "Zoom") is not Nearer.Weighed(ConstantMark + "Zoom")
+	own = Weights
 	mutable weights = Dictionary(Text, Number)
 	for types
 		name = TypeEntry.Base(value.Name)
-		weights(name) = ((name is in weights then weights(name) else 0) + Weight(value, index)) % Closures.Limit
+		weights(name) = ((name is in weights then weights(name) else 0) + own(index)) % Closures.Limit
 	for type, member in types, type.members
 		if member.IsConstant
 			name = ConstantMark + member.Name
 			weight = CalleeGraph.HashInstructions(member.initial) + Closures.Wide(member.typeName)
 			weights(name) = ((name is in weights then weights(name) else 0) + weight) % Closures.Limit
 	weights
+Weights Numbers
+	Holding.Weights is (Holding.Weight(holder, 0), Holding.Weight(inner, 1), Holding.Weight(spare, 2))
+	for types
+		Weight(value, index)
 Edged Dictionary(Text, Text)
 	Holding.Edged("Holder") is ",Strict,Inner"
 	Zoomed.Edged(ConstantMark + "Zoom") is ",Strict,Number"
+	own = TypeEdges
 	mutable edges = Dictionary(Text, Text)
 	for types
 		name = TypeEntry.Base(value.Name)
-		edges(name) = (name is in edges then edges(name) else "") + Edges(value)
+		edges(name) = (name is in edges then edges(name) else "") + own(index)
 	for type, member in types, type.members
 		if member.IsConstant
 			name = ConstantMark + member.Name
 			edges(name) = (name is in edges then edges(name) else "") + Mentions(member)
 	edges
+TypeEdges Texts
+	Holding.TypeEdges is (",Strict,Inner", "", "")
+	for types
+		Edges(value)
 Weight(type TypeEntry, position Number) Number
 	Both.Weight(Traits.Mock, 1) is Closures.Wide(Both.Describe(Traits.Mock, 1))
 	Both.Weight(TypeEntry.Numbers, 0) is 0

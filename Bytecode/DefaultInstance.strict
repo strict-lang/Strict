@@ -186,3 +186,18 @@ TypedReceiver(node Node) Node
 	mark = isNamesake then List(Node) + Node(NodeKind.Identifier, "method") else List(Node)
 	children(0) = Node(NodeKind.Type, children(0).text, mark, children(0).line)
 	Node(node.Kind, node.text, children, node.line)
+Starts(types TypeCodegen, names Texts) List(MethodEntry)
+	DefaultInstance(TypeCodegen.Limit.Generator).Starts(TypeCodegen.Limit, List(Text)).Length is 0
+	constant defaulted = DefaultInstance(TypeCodegen.Defaulted.Generator)
+	defaulted.Starts(TypeCodegen.Defaulted, "Count").Length is 0
+	defaulted.Starts(TypeCodegen.Defaulted, Starter).Length is 1
+	constant started = defaulted.Starts(TypeCodegen.Defaulted, List(Text)).First.instructions
+	started(2).texts is ("Strict/Bag", Implicit.From, "Bag", "items")
+	started.Last.kind is InstructionType.Return
+	type = values.target.TypeName
+	if (names.Length is 0 or Starter is in names) is false or HasComputed(type) is false
+		return List(MethodEntry)
+	scope = types.MethodScope(HeaderTokens(Starter), values.target)
+	made = Node(NodeKind.MethodCall, type, Node(NodeKind.Type, type))
+	code = Construct(made, CodeBlock(List(InstructionEntry), 0, 0, scope))
+	List(MethodEntry) + MethodEntry(Starter, List(MemberEntry), types.fullName, code.Ended(type).instructions)

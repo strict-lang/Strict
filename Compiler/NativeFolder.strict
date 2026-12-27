@@ -80,16 +80,17 @@ TestFolder(path Text, root Text, sources Texts, withTests = true, memory = Emiss
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0
-	mutable folders = List(Mutable(Text))
+	mutable seen = Dictionary(Text, Boolean)
 	paths = Paths(path)
 	for types
 		if IsNative(value, types)
 			source = TypeSource(value)
 			for paths
 				folder = source.NativeFolder(value, root)
-				if Directory.Exists(folder) and folder is not in folders
-					folders.Add(folder)
-	folders
+				seen(folder) = folder is in seen then seen(folder) else Directory.Exists(folder)
+	for seen
+		if value.Value
+			value.Key
 IsNative(type TypeEntry, types List(TypeEntry)) Boolean
 	NativeFolder.IsNative(Foreign.Adder, List(TypeEntry) + Foreign.Adder)
 	NativeFolder.IsNative(Foreign.Shorter, List(TypeEntry) + Foreign.Shorter) is false

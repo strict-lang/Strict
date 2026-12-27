@@ -29,6 +29,9 @@ constant crateFiles = crateWrite and File(crateMain).Write("Run Text\n\tLeading(
 constant scanRow = scanHead + "\n" + crateMain + "\t" + (SourceDisk(".").Stamp(crateMain) to Text) + "\t\t" + Text.Combine(SourceFiles(".").Mention(crateMain), ",") + "\t\t0"
 constant crateScan = crateFiles and SourceScans(crateMainDir).WriteScan(crateMainDir + scansFile, scanRow) is not ""
 constant crateDisk = crateScan and SourceDisk(".").Write(crateMain, (crateMain, crateLead)).Length is 2
+constant packedFile = probeDir + "/Packed.strict"
+constant packedReady = probeReady and File(packedFile).Write("has size Math/Size\nRun Number\n\tsize.Width") is not Error
+constant packedSaved = packedReady and SourceScans(probeDir).Save(List(Text) + packedFile).Length is 1
 constant staleDir = "./obj/output/KnownReuseStale"
 constant staleMain = staleDir + "/Main.strict"
 constant staleReady = Directory.Create(staleDir + "/obj") is not Error and File(staleMain).Write("Run Text\n\tLeading(\"a\").Show") is not Error
@@ -138,6 +141,9 @@ ChangedIndices(oldStamps Numbers, current Numbers) Numbers
 			index
 IsSameScan(root Text, file Text, expectedStamp Number, known Dictionary(Text, Boolean)) Boolean slow
 	KnownMentions.IsSameScan(".", missingFile, 0, Dictionary(Text, Boolean)) is false
+	packedSaved and KnownMentions.IsSameScan(
+		".", packedFile, SourceDisk(".").Stamp(packedFile), Dictionary(Text, Boolean)
+	)
 	place = FileCompiler.Normalize(file)
 	dir = Path(place).PathOnly.text
 	baseDir = dir is "" then "." else dir
@@ -147,7 +153,7 @@ IsSameScan(root Text, file Text, expectedStamp Number, known Dictionary(Text, Bo
 	parts = row(place).Split("\t")
 	if parts.Length < 4 or parts(1) is not expectedStamp to Text or parts(2) is "?" or parts(3) is "?"
 		return false
-	if parts(2) is not Text.Combine(SourceFiles(root).Packages(file), ",")
+	if parts(2) is not Text.Combine(SourceScans.Prefix(file), ",")
 		return false
 	HasSameMentions(parts(3), SourceFiles(root).Mention(file), known, file)
 HasSameMentions(oldRaw Text, ments Texts, known Dictionary(Text, Boolean), file Text) Boolean slow

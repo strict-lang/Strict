@@ -19,9 +19,8 @@ constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant mismatchPrefix = "EmissionCacheMismatch: "
 constant damaged = Separator + EmissionFile.Mark(Sent.Keys(Counting.functions).First, "bad") + "\nbad" + Separator
 Hold(texts List(EmitFunction)) EmissionCache slow
-	Carry(Emit(texts))
-Carry(lines Texts) EmissionCache
-	Counting.Carry(List(Text) + "module {").Kept.First is "module {"
+	Counting.Hold(Counting.functions).Kept is Counting.Fresh(Counting.functions)
+	lines = Emit(texts)
 	EmissionCache(module, functions, recursive, lines, edges)
 Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
@@ -69,9 +68,23 @@ Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), start
 Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(Text, Text)).First.IndexOf("@Counter_Run_0(") > 0
-	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
+	Counting.Match(
+		Counting.functions + Counting.functions, ("a", "b"), Dictionary(("a", "x"))
+	) is ("x", Counting.Fresh(Counting.functions).First)
+	mutable missing = List(Mutable(EmitFunction))
+	mutable places = Dictionary(Text, Number)
 	for texts
-		keys(index) is in stored then stored(keys(index)) else emitter.Emit(value)
+		if keys(index) is not in stored
+			places(keys(index)) = missing.Length
+			missing.Add(value)
+	written = missing.Length > 0 then Each(missing) else List(Text)
+	for keys
+		value is in stored then stored(value) else written(places(value))
+Each(missing List(EmitFunction)) Texts
+	Counting.Each(Counting.functions).Length is ForkCount.Deep
+	Counting.Each(Counting.functions).First is Counting.Fresh(Counting.functions).First
+	for Range(0, missing.Length.Maximum(ForkCount.Deep))
+		value < missing.Length then Fresh(missing(value)).First else ""
 Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, no emission cache"
 	Counting.Report(0, 2, false, 5) is "Emitting all 2 functions, 0 of 5 cached matched"

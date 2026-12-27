@@ -61,10 +61,18 @@ Want(done List(TypeEntry)) Texts
 	mutable names = List(Mutable(Text))
 	for done
 		names.Add(value.Name)
-		for value.RawNames
-			if value.IndexOf("(") > 0 and Used(value).Length > 0
-				wanted.Add(Unwrap(value))
+	for Wants(done)
+		wanted = wanted + value
 	wanted.Unique - names
+Wants(done List(TypeEntry)) List(Texts)
+	Sample.Wants((Filled, Rows)).Length is 2 and Sample.Wants((Filled, Rows)).First is Sample.FindWanted(Filled)
+	for done
+		FindWanted(value)
+FindWanted(type TypeEntry) Texts
+	Sample.FindWanted(Filled).Unique is (Rows.Name, "Strict/List(Two_B_Choice)")
+	for type.RawNames
+		if value.IndexOf("(") > 0 and Used(value).Length > 0
+			Unwrap(value)
 Used(type Text) Texts
 	Sample.Used(Rows.Name) is ("Choice")
 	Sample.Used("Strict/Dictionary(Text, Strict/../Two/B/Two_B_Choice)") is ("Two_B_Choice")

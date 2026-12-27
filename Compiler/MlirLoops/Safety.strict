@@ -83,8 +83,9 @@ Purities(table Dictionary(Text, Number), depth Number, dirty = List(Number)) Boo
 		Purity(plain, 0).IsPureMethod(plain, depth)
 CallsWith(cache SafetyCache, dirty Numbers) Dictionary(Text, Number)
 	Rowed.CallsWith(SafetyCache(Rows, Rowed.edges, EmissionMemory.Empty), (0, 1, 2))("Rows_Doubled_1") is 1
-	raws = (cache.Raw(0, dirty), cache.Raw(1, dirty), cache.Raw(2, dirty), cache.Raw(3, dirty))
-	memory = cache.WithRaw(dirty, raws)
+	known = cache.Known(dirty)
+	raws = (cache.Raw(0, known), cache.Raw(1, known), cache.Raw(2, known), cache.Raw(3, known))
+	memory = cache.WithRaw(known, raws)
 	flags = Spread(raws(0))
 	heavy = Spread(raws(2))
 	pooled = Pooling(functions, edges, raws(1)).Kinds

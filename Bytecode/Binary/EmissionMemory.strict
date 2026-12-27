@@ -74,8 +74,10 @@ Recalled(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("t").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Remember("j", "B").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Recalled("").Call("k") is ""
-	saved = emitted is "" then "" else NotesParts(emitted + notesExtension).Load
-	if emitted is "" or notes.calls.Length > 0 or saved is ""
+	if emitted is "" or notes.calls.Length > 0
+		return value
+	saved = NotesParts(emitted + notesExtension).Load
+	if saved is ""
 		return value
 	loaded = notes.Loaded(saved)
 	loaded.compiler is notes.compiler then EmissionMemory(files, device, loaded, methods, inlined, module) else value

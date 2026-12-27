@@ -7,11 +7,9 @@ constant typeShapePrefix = "|ts|"
 constant pureKind = "sp"
 constant callsKey = "|sc"
 constant namesKey = "|sn"
-constant callMainKind = "sc0"
-constant callPooledKind = "sc1"
-constant callDeviceKind = "sc2"
-constant callGivenKind = "sce"
-constant rawKindPrefix = "rk"
+constant callKind = "scf|"
+constant rawKind = "rkf|"
+constant fourth = 4
 constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty.Arm("s"))
 Digests Texts
 	sample.Digests.Length is 3
@@ -36,7 +34,7 @@ DirtyIndices(given = List(Text)) Numbers
 	for functions
 		isHash = value.Symbol is in last and memory.Call(hashPrefix + value.Symbol) is digests(index)
 		flags.Add(isHash and memory.Call(typeShapePrefix + value.type.Name) is shapes(value.type.Name) then 0 else 1)
-	for Spread(flags)
+	for Safety(functions, edges, memory).Spread(flags)
 		if value is 1
 			index
 TypeShapes Dictionary(Text, Text)
@@ -50,19 +48,6 @@ All Numbers
 	sample.All is (0, 1, 2)
 	for functions
 		index
-Spread(flags Numbers) Numbers
-	sample.Spread((0, 1, 0)) is (1, 1, 0)
-	mutable current = flags
-	for functions.Length
-		next = Step(current)
-		if next is current
-			return current
-		current = next
-	current
-Step(flags Numbers) Numbers
-	sample.Step((0, 1, 0)) is (1, 1, 0)
-	for edges
-		flags(index) is 0 and HasDirty(value, flags) then 1 else flags(index)
 HasDirty(callees Numbers, flags Numbers) Boolean
 	sample.HasDirty(List(Number) + 2, (0, 0, 1))
 	sample.HasDirty(List(Number) + 1, (0, 0, 1)) is false
@@ -117,38 +102,52 @@ LoadCalls Dictionary(Text, Number)
 	mutable calls = Dictionary(Text, Number)
 	for functions
 		symbol = value.Symbol
-		calls(symbol) = memory.Flag(callMainKind, callMainKind + "|" + symbol)
-		calls(Purity.Pooled + symbol) = memory.Flag(callPooledKind, callPooledKind + "|" + symbol)
-		calls(Cost.Reaching + symbol) = memory.Flag(callDeviceKind, callDeviceKind + "|" + symbol)
-		if memory.Flag(callGivenKind, callGivenKind + "|" + symbol) is 1
+		packed = memory.Flag(callKind, callKind + symbol)
+		calls(symbol) = Part(packed, 0)
+		calls(Purity.Pooled + symbol) = Part(packed, 1)
+		calls(Cost.Reaching + symbol) = Part(packed, 2)
+		if Part(packed, 3) is 1
 			calls(Failures.Given + symbol) = 1
 	calls
+Part(packed Number, place Number) Number
+	sample.Part(1 + 2 * fourth + fourth * fourth, 1) is 2 and sample.Part(1 + 2 * fourth, 0) is 1
+	sample.Part(1 + 2 * fourth + fourth * fourth, 2) is 1 and sample.Part(Number.NotFound, 2) is Number.NotFound
+	packed < 0 then packed else (packed / fourth ^ place).Floor % fourth
 SaveCallFlags(updated EmissionMemory, calls Dictionary(Text, Number)) EmissionMemory
-	sample.SaveCallFlags(EmissionMemory.Empty, Dictionary(Text, Number)).notes.direct.Length is 9
-	main = SetCallKind(updated, calls, callMainKind, "")
-	pooled = SetCallKind(main, calls, callPooledKind, Purity.Pooled)
-	SetCallKind(SetCallKind(pooled, calls, callDeviceKind, Cost.Reaching), calls, callGivenKind, Failures.Given)
-SetCallKind(updated EmissionMemory, calls Dictionary(Text, Number), kind Text, prefix Text) EmissionMemory
-	sample.SetCallKind(EmissionMemory.Empty, Dictionary(Text, Number), callMainKind, "").notes.direct.Length is 3
+	sample.SaveCallFlags(EmissionMemory.Empty, Dictionary(Text, Number)).notes.direct.Length is 3
+	constant doubled = "Rows_Doubled_1"
+	constant marks = Dictionary((doubled, 1), (Purity.Pooled + doubled, 2), (Failures.Given + doubled, 1))
+	constant loaded = SafetyCache(sample, memory = sample.SaveCallFlags(EmissionMemory.Empty, marks)).LoadCalls
+	loaded.Length is 10 and loaded(doubled) is 1 and loaded(Purity.Pooled + doubled) is 2
+	loaded(Failures.Given + doubled) is 1 and loaded(Cost.Reaching + doubled) is 0
 	mutable flags = Dictionary(Text, Number)
 	for functions
-		key = prefix + value.Symbol
-		if key is in calls
-			flags(kind + "|" + value.Symbol) = calls(key)
-		else if kind is not callGivenKind
-			flags(kind + "|" + value.Symbol) = 0
-	updated.SetFlags(kind, flags)
-Raw(kind Number, dirty Numbers) Numbers
-	SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty).Raw(0, (0, 1, 2)) is (0, 0, 1)
+		packed = Pack(value.Symbol, calls)
+		if updated.Flag(callKind, callKind + value.Symbol) is not packed
+			flags(callKind + value.Symbol) = packed
+	updated.SetFlags(callKind, flags)
+Pack(symbol Text, calls Dictionary(Text, Number)) Number
+	sample.Pack("A", Dictionary(("A", 2), (Purity.Pooled + "A", 1), (Failures.Given + "A", 1))) is 2 + fourth + fourth ^ 3
+	mutable packed = 0
+	for (Failures.Given, Cost.Reaching, Purity.Pooled, "")
+		packed = packed * fourth + (value + symbol is in calls then calls(value + symbol) else 0)
+	packed
+Known(dirty Numbers) Numbers
+	sample.Known(List(Number)) is (Number.NotFound, Number.NotFound, Number.NotFound)
+	constant raws = ((0, 0, 2), (0, 1, 1), (1, 0, 0), (0, 0, 1))
+	constant kept = sample.WithRaw((-1, -1, -1), raws).Remember(callsKey, "1")
+	SafetyCache(sample, memory = kept).Known(List(Number) + 1) is (fourth ^ 2, Number.NotFound, 2 + fourth + fourth ^ 3)
 	dirtySet = DirtyMap(dirty)
-	safety = Safety(functions, edges, memory)
-	flagKind = rawKindPrefix + kind + "|"
 	hasStored = memory.Call(callsKey) is "1"
 	for functions
-		cached = hasStored and index is not in dirtySet then memory.Flag(
-			flagKind, flagKind + value.Symbol
-		) else Number.NotFound
-		cached is not Number.NotFound then cached else RawBit(safety, value, kind)
+		hasStored and index is not in dirtySet then memory.Flag(rawKind, rawKind + value.Symbol) else Number.NotFound
+Raw(kind Number, known Numbers) Numbers
+	constant unknown = (Number.NotFound, Number.NotFound, Number.NotFound)
+	SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty).Raw(0, unknown) is (0, 0, 1)
+	sample.Raw(1, (fourth, 0, 1)) is (1, 0, 0)
+	safety = Safety(functions, edges, memory)
+	for functions
+		known(index) < 0 then RawBit(safety, value, kind) else Part(known(index), kind)
 RawBit(safety Safety, function EmitFunction, kind Number) Number
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty).RawBit(Safety.Rowed, Safety.Rows.Last, 0) is 1
 	if kind is 0
@@ -158,21 +157,13 @@ RawBit(safety Safety, function EmitFunction, kind Number) Number
 	kind is 2 then (safety.WasHeavy(function, false) then 1 else 0) else (
 		safety.WasHeavy(function, true) then 1 else 0
 	)
-WithRaw(dirty Numbers, raws List(Numbers)) EmissionMemory
+WithRaw(known Numbers, raws List(Numbers)) EmissionMemory
 	sample.WithRaw(List(Number), List(Numbers)).notes.direct.Length is 0
-	if raws.Length < 4
+	if raws.Length < fourth
 		return memory
-	mutable out = memory
-	dirtySet = DirtyMap(dirty)
-	for Range(0, 4)
-		out = WithRawKind(out, raws(value), value, dirtySet)
-	out
-WithRawKind(out EmissionMemory, row Numbers, kind Number, dirtySet Dictionary(Number, Boolean)) EmissionMemory
-	sample.WithRawKind(EmissionMemory.Empty, (0, 0, 1), 0, Dictionary(Number, Boolean)).notes.direct.Length is 3
-	prefix = rawKindPrefix + kind + "|"
-	hasStored = memory.Call(callsKey) is "1"
 	mutable flags = Dictionary(Text, Number)
 	for functions
-		if hasStored is false or index is in dirtySet or memory.Flag(prefix, prefix + value.Symbol) is Number.NotFound
-			flags(prefix + value.Symbol) = row(index)
-	flags.Length > 0 then out.SetFlags(prefix, flags) else out
+		if known(index) < 0
+			upper = raws(2)(index) + raws(3)(index) * fourth
+			flags(rawKind + value.Symbol) = raws(0)(index) + raws(1)(index) * fourth + upper * fourth * fourth
+	memory.SetFlags(rawKind, flags)

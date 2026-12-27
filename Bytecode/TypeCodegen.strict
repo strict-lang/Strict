@@ -151,7 +151,7 @@ Methods(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(Metho
 	Limit.Methods(List(Text)).First.instructions.Length is 2
 	Limit.Methods(List(Text)).First.Name is "Run" and Texted.Methods("to Text").Length is 1
 	Defaulted.Methods(List(Text)).Last.Name is DefaultInstance.Starter and Defaulted.Methods("Count").Length is 1
-	mutable methods = List(Mutable(MethodEntry))
+	mutable starts = List(Mutable(Number))
 	generator = given.target.fullName is "" then Generator else given
 	shape = generator.target.shape
 	for lines
@@ -159,25 +159,14 @@ Methods(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(Metho
 			tokens = Tokenizer(value).Tokens
 			converted = tokens.First is "to" then "to " + HeaderTokens(tokens).ReturnType else tokens.First
 			if names.Length is 0 or tokens.First is in names or converted is in names
-				methods.Add(Method(index, generator))
+				starts.Add(index)
 	constants = ConstantMethods(inference, isOptimizing).Methods(value, names)
-	methods + constants + Specialization(generator).Methods(value, names) + Starts(names, generator)
-Starts(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(MethodEntry)
-	Limit.Starts(List(Text)).Length is 0
-	Defaulted.Starts("Count").Length is 0 and Defaulted.Starts(DefaultInstance.Starter).Length is 1
-	Defaulted.Starts(List(Text)).First.instructions(2).texts is ("Strict/Bag", Implicit.From, "Bag", "items")
-	Defaulted.Starts(List(Text)).First.instructions.Last.kind is InstructionType.Return
-	if (names.Length is 0 or DefaultInstance.Starter is in names) is false
-		return List(MethodEntry)
-	generator = given.target.fullName is "" then Generator else given
-	type = generator.target.TypeName
-	defaults = DefaultInstance(generator)
-	if defaults.HasComputed(type) is false
-		return List(MethodEntry)
-	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
-	made = Node(NodeKind.MethodCall, type, Node(NodeKind.Type, type))
-	code = defaults.Construct(made, CodeBlock(List(InstructionEntry), 0, 0, scope))
-	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
+	begun = DefaultInstance(generator).Starts(value, names)
+	Bodies(starts, generator) + constants + Specialization(generator).Methods(value, names) + begun
+Bodies(starts Numbers, generator ValueCodegen) List(MethodEntry) slow
+	Hello.Bodies(List(Number) + 1, Hello.Generator).First is Hello.Method(1)
+	for starts
+		Method(value, generator)
 Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")
 	Iterating.Method(1).instructions(0).texts.First is "Strict/List(Number)"

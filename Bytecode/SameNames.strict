@@ -79,14 +79,19 @@ Renamed List(TypeEntry)
 	Sample.Renamed is Sample.types
 	SameNames(Sample.types, "", Sample.Renames(Sample.Clashes)).Renamed.Length is 6
 	SameNames(Sample.types + Lettered, "", Sample.Renames(Sample.Clashes)).Renamed.Length is 7
+	mentions = Mentions
 	mutable renamed = List(Mutable(TypeEntry))
 	for types
-		mentioned = Mention(value)
+		mentioned = mentions(index)
 		if mentioned.Length is 0
 			renamed.Add(value)
 		else if IsArgumentFree(value.Name, mentioned)
 			renamed.Add(KindTexts(Spellings(value, mentioned)).Entry(value))
 	GenericCopies(types, renames).Prepare.Add(renamed)
+Mentions List(Texts)
+	SameNames(Sample.types.Slice(0, 2), "", Sample.Renames(Sample.Clashes)).Mentions is (("Choice"), ("Choice"))
+	for types
+		Mention(value)
 IsArgumentFree(typeName Text, mentioned Texts) Boolean
 	Sample.IsArgumentFree("Strict/A/Keeper", List(Text) + "Choice")
 	Sample.IsArgumentFree("Strict/List(Text)", List(Text) + "Choice")
