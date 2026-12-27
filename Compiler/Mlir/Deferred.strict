@@ -11,6 +11,19 @@ constant Checking = "    %failedNow = llvm.load %failed : !llvm.ptr -> i1"
 constant nestedCheck = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
 constant nestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
 constant Nesting = Deferred(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Run", List(MemberEntry), "None", nestedCheck + nestedEnds)), 0)
+constant Climbing = Deferred(
+	EmitFunction(
+		List(TypeEntry) + StepFacts.Rows,
+		StepFacts.Rows,
+		MethodEntry("Run", List(MemberEntry), "Strict/Number", (
+			InstructionEntry.LoopBegin(0, -1),
+			InstructionEntry.Invoke(1, ("Strict/Rows", "Run", "Strict/Number"), List(Number), -1),
+			InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1),
+			InstructionEntry.Jump(InstructionType.LoopEnd, 3)
+		))
+	),
+	0
+)
 constant numbersLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
 constant loopingEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
 constant Looping = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", numbersLoops + loopingEnds))
@@ -23,10 +36,12 @@ IsDeferring Boolean
 	Reading.IsDeferring
 	Doubling.IsDeferring is false
 	Nesting.IsDeferring is false
+	Climbing.IsDeferring is false and Deferred(EmitFunction(Climbing.function, body = BodyEmitter(false)), 0).IsDeferring
 	mutable isChecked = false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		kind = function.method.instructions(value).kind
-		isLeaving = kind is in (InstructionType.LoopBegin, InstructionType.Return)
+		isAgain = kind is InstructionType.Invoke and function.body.IsRecursive
+		isLeaving = isAgain or kind is in (InstructionType.LoopBegin, InstructionType.Return)
 		if isLeaving or kind is InstructionType.CheckError and IsKept(value) is false
 			return false
 		isChecked = isChecked or kind is InstructionType.CheckError
