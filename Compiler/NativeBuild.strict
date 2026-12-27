@@ -12,6 +12,7 @@ has isFull = false
 has gated List(TypeEntry)
 has isHoldSwap = false
 has isStepped = false
+has isLate = false
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
 mutable answer = Answer.Empty
@@ -92,7 +93,11 @@ Emit(base Text, root Text) Text
 	ready = isSkipped then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
 	saveAt = Process.Elapsed
-	cached = EmissionMemory(module.memory.Kept(module.Cached), module = isStepped then module.memory.module else fitted)
+	cached = EmissionMemory(
+		isLate then module.memory else module.memory.Kept(module.Cached),
+		module = isStepped then module.memory.module else fitted,
+		Unsaved = isLate then TypeSource.Absolute(module.Cached) else ""
+	)
 	Phases.Report("Emission / notes save", saveAt)
 	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
 	isShipped then ShortPaths(ready, TypeSource.Root).Ship(Discovery.Here.above) else ready

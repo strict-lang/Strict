@@ -4,6 +4,7 @@ has notes = EmissionNotes.Empty
 has methods = Dictionary(Text, MethodEntry)
 has inlined = InlinedMemory.Empty
 has module = ModuleMemory.Empty
+has Unsaved = ""
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
 constant notesExtension = ".notes"

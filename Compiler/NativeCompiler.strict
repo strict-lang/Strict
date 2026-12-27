@@ -4,6 +4,7 @@ mutable delivered = ""
 mutable tested = 0
 mutable late = 0
 has isHoldSwap = false
+has isLate = false
 constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
@@ -90,7 +91,8 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false
+		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false,
+		isLate = answer.pending.IsServed
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
 	verified = runningTests.FinishChanged(ToldSlow.Judge(builder.tested), gate, Configure(Options(rest)).isFull)
@@ -188,7 +190,9 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	if problem is not ""
 		logger.Log(problem)
 		return Error("UnsupportedBuildOptions")
-	mutable build = NativeBuild(Configure(options, rest(0)), gated = gated, answer = answer, isHoldSwap = isHoldSwap)
+	mutable build = NativeBuild(
+		Configure(options, rest(0)), gated = gated, answer = answer, isHoldSwap = isHoldSwap, isLate = isLate
+	)
 	outcome = build.Compile(rest(0), rest(1), sources = sources, emission = emission, isClean = isClean)
 	cached = build.cached
 	answer = build.answer

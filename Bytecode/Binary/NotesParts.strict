@@ -12,6 +12,14 @@ constant updatedText = "s\n\nc\tAlpha\t9\nc\tBeta\t2"
 constant partFile = probe.path + PartsSuffix + "/" + NotesParts.Bucket("c\tBeta\t2") + notesExt
 constant brokenPart = broken.path + PartsSuffix + "/" + NotesParts.Bucket("c\tBeta\t2") + notesExt
 constant EmptyStamp = NotesParts.Stamp("")
+constant late = EmissionMemory(EmissionMemory.Empty.Prepared("s").Remember("k", "A"), Unsaved = "obj/output/Keyed/Late.emitted")
+Settle(memory EmissionMemory) EmissionMemory slow
+	Directory.Create("obj/output/Keyed") is not Error and File("obj/output/Keyed/Late.emitted.notes").Delete is not Error
+	NotesParts.Settle(late).Unsaved is "" and File("obj/output/Keyed/Late.emitted.notes").Exists
+	NotesParts.Settle(EmissionMemory(late, Unsaved = "obj/output/NoFolder/Late.emitted")).HasCall("k")
+	Directory.Exists("obj/output/NoFolder") is false
+	hasFolder = memory.Unsaved is not "" and Directory.Exists(Path(memory.Unsaved).PathOnly.text)
+	EmissionMemory(hasFolder then memory.Kept(memory.Unsaved) else memory, Unsaved = "")
 Parse(text Text) EmissionNotes
 	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").Call("k") is "A\nB"
 	NotesParts.Parse("s\n\nc\tk\tA\tB\nb\ts\t3\nh\tx\t1\nd\ty\t0").HashOf("s") is 3
@@ -105,8 +113,19 @@ IsSaved(bucket Number, text Text, isSame Boolean) Boolean slow
 	probe.IsSaved(Count, "", false) is false
 	part = path + PartsSuffix + "/" + bucket + notesExt
 	text is "" or isSame and File(part).Exists then false else WholeFile(part).Seal(text) is not Error
+LoadPart(bucket Number, stamp Text) Text slow
+	probe.Save(changedText, 10) is changedText
+	probe.LoadPart(Bucket("c\tBeta\t2"), Stamp("c\tBeta\t2")) is "c\tBeta\t2"
+	probe.LoadPart(Bucket("c\tBeta\t2"), Stamp("c\tBeta\t3")) is "" and File(probe.path).Exists is false
+	text = WholeFile(path + PartsSuffix + "/" + bucket + notesExt).SealedText
+	if text is not "" and Stamp(text) is stamp
+		return text
+	File(path).Delete
+	""
 Load Text slow
 	broken.Save(changedText, 10) is changedText and File(brokenPart).Delete is not Error and broken.Load is ""
+	broken.Save(changedText, 10) is changedText and WholeFile(brokenPart).Seal("c\tBeta\t3") is not Error
+	broken.Load is "" and File(broken.path).Exists is false
 	text = WholeFile(path).SealedText
 	lines = text.Split("\n")
 	if lines.Length < Count + 4 or lines(2) is not PartsMark
@@ -114,7 +133,7 @@ Load Text slow
 	mutable parts = List(Mutable(Text))
 	for Range(0, Count)
 		if lines(4 + value) is not EmptyStamp
-			part = WholeFile(path + PartsSuffix + "/" + value + notesExt).SealedText
+			part = LoadPart(value, lines(4 + value))
 			if part is ""
 				return ""
 			parts.Add(part)

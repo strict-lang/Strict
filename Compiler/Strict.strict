@@ -102,7 +102,12 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 	resident.End(socket, isAnswered then stamped.code else (arguments is (Resident.Stopping) then 0 else Resident.Refused))
 	cache.Keep(
 		cache.Key(resident.Folder(request), arguments),
-		Answer(stamped, folder = cache.Key(resident.Folder(request), arguments), pending = stamped.pending.Save),
+		Answer(
+			stamped,
+			folder = cache.Key(resident.Folder(request), arguments),
+			pending = stamped.pending.Save,
+			emission = NotesParts.Settle(stamped.emission)
+		),
 		arguments is (Resident.Stopping) or isAnswered is false
 	)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
