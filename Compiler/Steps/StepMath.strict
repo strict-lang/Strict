@@ -1,5 +1,5 @@
 has step LlvmStep
-constant plain = ("addf", "subf", "mulf", "divf", "maximumf", "minimumf", "copysign", "addi", "subi", "muli", "divsi", "remsi", "floordivsi", "pow", "remf", "divui", "remui", "andi", "ori", "xori", "shli", "shrui", "shrsi", "maxsi", "minsi", "maxui", "minui", "negf")
+constant plain = ("addf", "subf", "mulf", "divf", "maximumf", "minimumf", "maxnum", "minnum", "copysign", "addi", "subi", "muli", "divsi", "remsi", "floordivsi", "pow", "remf", "divui", "remui", "andi", "ori", "xori", "shli", "shrui", "shrsi", "maxsi", "minsi", "maxui", "minui", "negf")
 constant single = ("absf", "trunc", "floor", "ceil", "sqrt", "select")
 constant wrapping = ("addi", "subi", "muli", "shli", "divsi", "floordivsi")
 constant unsigned = ("shrui", "divui", "remui")
@@ -20,7 +20,9 @@ constant renamed = Dictionary(
 	("llvm.lshr", "shrui"),
 	("llvm.icmp", "cmpi"),
 	("llvm.trunc", "trunci"),
-	("llvm.intr.fabs", "absf")
+	("llvm.intr.fabs", "absf"),
+	("llvm.intr.maxnum", "maxnum"),
+	("llvm.intr.minnum", "minnum")
 )
 constant opposites = Dictionary(("ult", "oge"), ("ule", "ogt"), ("ugt", "ole"), ("uge", "olt"), ("ueq", "one"))
 constant fast = " fastmath<"
@@ -30,6 +32,7 @@ Read(line Text) StepMath
 Steps Texts
 	StepMath.Read("arith.addf %a, %b fastmath<nnan,nsz> : f64").Steps is ("addf %t %a %b")
 	StepMath.Read("llvm.intr.fabs(%a) : (f64) -> f64").Steps is ("absf %t %a")
+	StepMath.Read("llvm.intr.minnum(%a, %b) : (f64, f64) -> f64").Steps is ("minnum %t %a %b")
 	StepMath.Read("arith.cmpi slt, %a, %b : i64").Steps is ("slt %t %a %b")
 	StepMath.Read("arith.extf %a : f32 to f64").Steps is ("extf %t %a")
 	StepMath.Read("arith.addf %a, %b : vector<8xf64>").Steps is Error("UnknownType: vector<8xf64>")

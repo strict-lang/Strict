@@ -8,21 +8,26 @@ constant store = "store"
 constant area = "alloca"
 constant claim = "cmpxchg"
 constant atomic = " atomic "
+constant celled = "cell "
+constant aligned = " {alignment = "
+constant ended = ("store $0 $0 $0", "return $0")
 Read(line Text) StepMemory
 	StepMemory.Read("load %p : !llvm.ptr -> f64").step.operation is "llvm.load"
 	StepMemory(LlvmStep.Parse(Dictionary(("%one", "$1"), ("%two", "$2")), "    %t = llvm." + line))
 Steps Texts
 	StepMemory.Read("getelementptr %p[2] : (!llvm.ptr) -> !llvm.ptr, f64").Steps is ("addi %t %p $16")
 	StepMemory.Read("fence acquire").Steps is ("fence")
-	StepMemory.Read("unreachable").Steps is Error
+	StepMemory.Read("unreachable").Steps is ended and StepMemory.Read("vaarg").Steps is Error
 	name = step.operation.Substring(step.operation.IndexOf(".") + 1)
+	if name is "unreachable"
+		return ended
 	if name is in (load, store)
 		return List(Text) + (name is load then Loaded else Stored)
-	if name is in ("getelementptr", area)
-		return List(Text) + (name is area then Allocated else Addressed)
+	if name is area
+		return Allocated
 	if name is in (claim, "extractvalue")
 		return List(Text) + (name is claim then Claimed else Extracted)
-	List(Text) + (name is "fence" then name else name is "atomicrmw" then Counted else step.Unknown)
+	List(Text) + (name is "fence" then name else name is "atomicrmw" then Counted else Placed)
 Loaded Text
 	StepMemory.Read("load %p : !llvm.ptr -> f64").Loaded is "load %t %p $0"
 	StepMemory.Read("load %p {alias_scopes = [#x]} : !llvm.ptr -> i1").Loaded is "load1 %t %p $0"
@@ -43,6 +48,9 @@ Stored Text
 	if step.rest.IndexOf(atomic) > 0
 		return type.Bytes is 8 then "release " + operands.Last + " " + operands.First else step.Unknown
 	store + (type.Width is "1" then "8" else type.Width) + " " + operands.Last + " $0 " + operands.First
+Placed Text
+	StepMemory.Read("getelementptr %p[2] : (!llvm.ptr) -> !llvm.ptr, f64").Placed is "addi %t %p $16"
+	step.operation.EndsWith("getelementptr") then Addressed else step.Unknown
 Addressed Text
 	StepMemory.Read("getelementptr %p[%i] : (!llvm.ptr, i64) -> !llvm.ptr, f32").Addressed is "offset %t %p %i $4"
 	StepMemory.Read("getelementptr %p[%two] : (!llvm.ptr, i64) -> !llvm.ptr, f32").Addressed is "offset %t %p $2 $4"
@@ -56,16 +64,26 @@ Addressed Text
 	start = " " + step.result + " " + step.Operand(step.rest.Substring(0, open)) + " "
 	isFixed = moved.StartsWith("%") is false
 	isFixed then "addi" + start + "$" + (moved to Number) * size else "offset" + start + step.Operand(moved) + " $" + size
-Allocated Text
-	StepMemory.Read("alloca %one x f64 : (i64) -> !llvm.ptr").Allocated is "cell %t 1"
-	StepMemory.Read("alloca %two x !llvm.array<9 x i64> : (i64) -> !llvm.ptr").Allocated is "cell %t 18"
+Allocated Texts
+	StepMemory.Read("alloca %one x f64 : (i64) -> !llvm.ptr").Allocated is ("cell %t 1")
+	StepMemory.Read("alloca %two x !llvm.array<9 x i64> : (i64) -> !llvm.ptr").Allocated is ("cell %t 18")
 	StepMemory.Read("alloca %n x i1 {alignment = 64 : i64} : (i64) -> !llvm.ptr").Allocated is Error
+	StepMemory.Read("alloca %two x i1 {alignment = 64 : i64} : (i64) -> !llvm.ptr").Allocated is (
+		"cell %t.c 9", "addi %t.a %t.c $63", "andi %t %t.a $-64")
 	at = step.rest.IndexOf(" x ")
-	type = step.rest.Substring(at + 3, step.rest.LastIndexOf(LlvmStep.OfType) - at - 3)
+	parts = step.rest.Substring(at + 3, step.rest.LastIndexOf(LlvmStep.OfType) - at - 3).Split(aligned)
 	count = step.Operand(step.rest.Substring(0, at))
-	if count.StartsWith("$") is false or type.IndexOf(" {") >= 0
-		return step.Unknown
-	"cell " + step.result + " " + ((count.Substring(1) to Number) * StepType(type).Bytes / StepType.CellBytes).Ceiling
+	if count.StartsWith("$") is false
+		return List(Text) + step.Unknown
+	cells = ((count.Substring(1) to Number) * StepType(parts.First).Bytes / StepType.CellBytes).Ceiling
+	plain = celled + step.result + " " + cells
+	parts.Length is 1 then List(Text) + plain else Align(cells, parts.Last.Split(" ").First to Number)
+Align(cells Number, bytes Number) Texts
+	StepMemory.Read("fence").Align(1, 16) is ("cell %t.c 3", "addi %t.a %t.c $15", "andi %t %t.a $-16")
+	name = step.result
+	space = celled + name + ".c " + (cells + bytes / StepType.CellBytes)
+	aside = "addi " + name + ".a " + name + ".c $" + (bytes - 1)
+	(space, aside, "andi " + name + " " + name + ".a $-" + bytes)
 Claimed Text
 	StepMemory.Read("cmpxchg %p, %a, %one acq_rel acquire : !llvm.ptr, i64").Claimed is "claim %t %p %a $1"
 	StepMemory.Read("cmpxchg %p, %a, %b acq_rel acquire : !llvm.ptr, i8").Claimed is Error

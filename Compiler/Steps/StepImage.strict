@@ -78,6 +78,7 @@ Load Text native
 	StepCode.Enter("StepImage", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)) is 0.8
 	StepImage("method A 1\nreturn #-1.25\n\nmethod B 2\nreturn #2e3").Load is ""
 	StepCode.Enter("A", List(Number)) is -1.25 and StepCode.Enter("B", List(Number)) is 2000
+	StepImage("method StepImage 14\nminnum 0 #3 #2\nreturn 0").Load is "" and StepCode.Enter("StepImage", noInputs) is 2
 	StepImage(Sample.Crowd(70000)).Load is "" and StepCode.Enter("StepCrowd", noInputs) is 7
 	StepCode.Load(text)
 Crowd(count Number) Text
