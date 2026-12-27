@@ -97,18 +97,8 @@ Parens(owner TypeEntry, slot Number) Numbers
 	laned.Parens(Lanes, 0) is (1, 0) and laned.Parens(Lanes, 1) is (0, 1)
 	laned.Parens(Lanes, 2) is (0, 0)
 	names = Traits(function.types, function.typeIndex).StoredNames(owner)
-	path = names(slot).Split("_")
-	before = slot > 0 then names(slot - 1).Split("_") else List(Text)
-	after = slot + 1 < names.Length then names(slot + 1).Split("_") else List(Text)
-	(path.Length - 1 - Agree(before, path), path.Length - 1 - Agree(path, after))
-Agree(first Texts, second Texts) Number
-	AutoMethods.Agree(("a", "b", "X"), ("a", "b", "Y")) is 2
-	AutoMethods.Agree(("a", "X"), List(Text) + "count") is 0 and AutoMethods.Agree(("a", "X"), ("b", "X")) is 0
-	groups = (first.Length - 1, second.Length - 1).Minimum.Maximum(0)
-	for Range(0, groups)
-		if first(value) is not second(value)
-			return value
-	groups
+	texts = TextConversions(function, slot)
+	(texts.CountGroups(names, slot - 1), texts.CountGroups(names, slot + 1))
 Wrap(text Text, slot Number, parens Numbers) Texts
 	Sample.Wrap("%x0", 0, (0, 0)).Length is 0
 	Sample.Wrap("%x0", 0, (1, 0)).Last.IndexOf("%w0o0 = func.call @strict_text_concat(%w0p, %x0)") > 0

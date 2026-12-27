@@ -1,0 +1,6 @@
+has Title Text
+has Yard
+has Size Number
+Grow Estate
+	Estate("a", Yard(Mill(2, 5)), 3).Grow to Text is "(a, (2, 5), 6)"
+	Estate(Title, Yard, Size + Size)

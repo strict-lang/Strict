@@ -4,6 +4,7 @@ constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", (Instruct
 constant Shown = TypeEntry("Strict/Shown", List(MemberEntry), List(MethodEntry) + Texting)
 constant narrowing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shown"), InstructionEntry.Invoke(1, ("Strict/Error", "to", "Strict/Text"), List(Number), 0))
 constant Narrowed = EmitFunction(List(TypeEntry) + Shown, Shown, MethodEntry("Run", List(MemberEntry) + MemberEntry("shown", "Strict/Shown", List(InstructionEntry), false), "None", narrowing))
+constant garden = ("Title", "Bench_Stone_Grain", "Bench_Stone_Flour")
 constant lanes = "lanes"
 constant pair = "pair"
 constant text = "_text"
@@ -30,6 +31,34 @@ Printable(kind Text) Text
 	if own.instructions.Length is 0 and KindShapes(function).IsPacked(kind)
 		return lanes + KindShapes(function).LaneNames(kind).Length
 	own.instructions.Length > 0 then kind else Layout(function).Represent(kind)
+CountGroups(names Texts, beside Number) Number
+	TextConversions(TextOps.Joined, 1).CountGroups(garden, 0) is 1
+	TextConversions(TextOps.Joined, 1).CountGroups(garden, 2) is 0
+	TextConversions(TextOps.Joined, 2).CountGroups(garden, 3) is 1
+	TextConversions(TextOps.Joined, 0).CountGroups(garden, -1) is 0
+	path = names(position).Split("_")
+	other = beside is in Range(0, names.Length) then names(beside).Split("_") else List(Text)
+	for Range(Agree(path, other), path.Length - 1)
+		IsWide(names, Text.Combine(path.Slice(0, value + 1), "_") + "_") then 1 else 0
+IsWide(names Texts, group Text) Boolean
+	TextConversions(TextOps.Joined, 0).IsWide(garden, "Bench_Stone_")
+	TextConversions(TextOps.Joined, 0).IsWide(garden, "Bench_") is false
+	mutable first = ""
+	for names
+		part = value.StartsWith(group) then value.Substring(group.Length).Split("_").First else first
+		if first is not "" and part is not first
+			return true
+		first = part
+	false
+Agree(first Texts, second Texts) Number
+	TextConversions(TextOps.Joined, 0).Agree(("a", "b", "X"), ("a", "b", "Y")) is 2
+	TextConversions(TextOps.Joined, 0).Agree(("a", "X"), List(Text) + "count") is 0
+	TextConversions(TextOps.Joined, 0).Agree(("a", "X"), ("b", "X")) is 0
+	groups = (first.Length - 1, second.Length - 1).Minimum.Maximum(0)
+	for Range(0, groups)
+		if first(value) is not second(value)
+			return value
+	groups
 Helper(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Helper("Boolean") is "strict_boolean_text"
 	TextConversions(TextOps.Joined, 0).Helper(TypeName.Error) is "strict_error_report"
