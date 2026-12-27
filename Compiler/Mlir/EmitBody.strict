@@ -110,7 +110,7 @@ StepLines(position Number, hidden Numbers, counter EmitLines, hasHanded = true) 
 	isHidden = hidden.Length > 0 and position is in hidden
 	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position, hasHanded)
 Emit(position Number, hasHanded = true) Texts
-	Counted.Emit(0).Length is 19
+	Counted.Emit(0).Length is 22
 	EmitBody(FilterEmit.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"
 	EmitBody(FilterEmit.Filtering.function).Emit(7)(3) is "    llvm.store %t7n, %v_forResult : f64, !llvm.ptr"
 	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in EmitBody(SerialFill.Texting.function).Emit(4)
