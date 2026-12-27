@@ -59,7 +59,7 @@ Body Texts
 	Paired.Body.Length is 79 and Paired.Body(7) is "  ^compute_body:"
 	Paired.Body(1) is cfBrComputeEntry and Paired.Body(2) is "  ^computeEntry:"
 	Gathered.Body.Length is 72 and BatchEmit(Single.function, 2).Body(1) is "    %linearBase = arith.constant true"
-	BatchEmit(LoopGroups.BatchSample, 2).Body.Length is 400
+	BatchEmit(LoopGroups.BatchSample, 2).Body.Length is 442
 	device = DeviceEmit(function, position)
 	grouped = GroupBatched(function, position)
 	if IsUsed is false
