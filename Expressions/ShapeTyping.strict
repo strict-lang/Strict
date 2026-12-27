@@ -104,12 +104,15 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 	Swapped.ChainType(Tokenizer("constant a = Couple(\"a\", 2)").Tokens, "U", NoScope) is "Couple(Text, Number)"
 	Chained.ChainType(Tokenizer("constant Box = Box.Sample").Tokens, "Box", NoScope, List(Text) + "Box.Box") is "Item"
 	pathed.ChainType(Tokenizer("constant a = B/Item(1)").Tokens, "User", NoScope) is "B/Item"
+	Counting.ChainType(Tokenizer("constant a = (Count(1), Count(2))(0)").Tokens, "Count", NoScope) is "Count"
+	Counting.ChainType(Tokenizer("constant a = not Count(1)").Tokens, "Count", NoScope) is TypeName.Boolean
 	if tokens.Length < 4 or tokens(2) is not "="
 		return ""
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
 	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
 	own = node.Kind is in (call, "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
-	node.Kind is in ("MethodCall", "Member", "Binary", "List", call) then Infer(node, typeName, known, visited) else own
+	isInferred = node.Kind is in ("MethodCall", "Member", "Binary", "List", "Index", "Not", "Negate", call)
+	isInferred then Infer(node, typeName, known, visited) else own
 Recall(definition Text, owner Text, visited Texts) Text
 	Boxed.Recall("Box(3).Inner", "Box", Seen) is "Item"
 	planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""

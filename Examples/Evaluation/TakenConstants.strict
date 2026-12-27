@@ -1,0 +1,20 @@
+has suffix Text
+constant words = TakenConstants("!")
+constant given = ("one word", "two")
+constant taken = words.List(given)(0)
+constant nested = words.Pair(given)(1)(1)
+constant refused = not words.IsMany(given)
+constant literal = ("first", "second")(1)
+List(files Texts) Texts
+	words.List(given) is ("one word!", "two!")
+	for files
+		value + suffix
+Pair(files Texts) List(Texts)
+	words.Pair(given).Last is ("one word!", "two!")
+	(files, List(files))
+IsMany(files Texts) Boolean
+	words.IsMany(given)
+	files.Length > 1
+Shown Text
+	words.Shown is "one word!, two!, false, second."
+	taken + ", " + nested + ", " + refused + ", " + literal + "."
