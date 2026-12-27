@@ -1,6 +1,7 @@
 mutable items Numbers
 Make Pot
 	Pot.Make.items.Length is 2
+	"holds " + Pot.Make is "holds ((1, 2))"
 	Pot(List(Number) + 1 + 2)
 GrowFill(amount Number) Number
 	Pot((1, 2)).GrowFill(5) is 8

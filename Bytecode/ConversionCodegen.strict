@@ -170,7 +170,10 @@ Bracket(node Node, block CodeBlock) Node
 		return node
 	if members.names(0) is Implicit.Value or members.names(0).Lower is members.types(0).Lower
 		return node
-	closed = Node("Binary", "+", (Node("Member", members.names(0), List(Node) + node), Node(TypeName.Text, "\")\"")))
+	member = Node(NodeKind.Member, members.names(0), List(Node) + node)
+	isMany = values.inference.types.IsPlural(members.types(0)) or members.types(0).StartsWith(dictionary)
+	shown = isMany then Node(NodeKind.Binary, "to", (member, Node(NodeKind.Identifier, TypeName.Text))) else member
+	closed = Node(NodeKind.Binary, "+", (shown, Node(NodeKind.Text, "\")\"")))
 	Node(NodeKind.Binary, "+", (Node(NodeKind.Text, "\"(\""), closed))
 Change(node Node, converter Text, type Text, block CodeBlock) Node
 	Plain.Change(ValueCodegen.One, "to", TypeName.Text, CodeBlock.Empty).text is "to"
