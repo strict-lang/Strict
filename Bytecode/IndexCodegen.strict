@@ -23,6 +23,7 @@ constant Limited = IndexCodegen(
 constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Byting = IndexCodegen(StepRounding.Byting.values)
+constant shorter = Node(NodeKind.MethodCall, "<", (ValueCodegen.Hi, ConversionCodegen.Letter))
 constant byteAdd = Parser(Tokenizer("named.Add(\"a\", 300)").Tokens).Parse
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
 constant sided = IndexCodegen(ValueCodegen(IndexedValues.Sided.inference, MethodCodegen.NoScope, CallTarget.Plain))
@@ -115,6 +116,10 @@ Fit(call Node, owner Text, block CodeBlock) Node
 	Byting.Fit(byteAdd, "Dictionary(Text, Byte)", CodeBlock.Empty) to Text is "named.Add(\"a\", 300 to Byte)"
 	Byting.Fit(byteAdd, "Dictionary(Text, Number)", CodeBlock.Empty) is byteAdd
 	Byting.Fit(byteAdd, "Bytes", CodeBlock.Empty) is byteAdd
+	Plain.Fit(shorter, TypeName.Text, ConversionCodegen.Lettered).children(1).text is "to"
+	if call.text is "<" and owner is TypeName.Text
+		operand = ConversionCodegen(values).Want(call.children(1), owner, block)
+		return Node(call.Kind, call.text, (call.children(0), operand), call.line)
 	if owner.StartsWith(dictionary) is false or call.children.Length is not 3 or call.text is not in ("Add", setting)
 		return call
 	kinds = Instantiation(values.inference.types).Arguments(owner)
