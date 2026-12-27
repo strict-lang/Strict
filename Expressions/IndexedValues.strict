@@ -51,7 +51,7 @@ constant wanted = " for a "
 constant listsOnly = ", only a list is converted to a list"
 constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
-constant taking = ("+", "-", "Add", "Insert", "Count", "Index")
+constant taking = ("+", "-", "Add", "Insert", "Count", "Index", "set")
 constant Lettering = IndexedValues(TextJoins.Split.inference)
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
@@ -202,11 +202,12 @@ Element(type Text, method Text) Text
 	Typed.Nest(Read("pairs.Add((5, 6))"), Named, Named).EndsWith("got a Numbers for a List(Text, Number)")
 	Typed.Nest(Read("pairs.Index(name)"), Named, Named).EndsWith("got a Text for a List(Text, Number)")
 	Typed.Nest(Read("rows - size"), Rows, Named).EndsWith("got a Number for a Numbers")
+	Typed.Nest(Read("groups.set(name, size)"), Rows, Named).EndsWith("got a Number for a Numbers")
 	(Typed.Nest(Read("pairs + pair"), Named, Named) + Typed.Nest(Read("pairs + pairs"), Named, Named)) is ""
 	(Typed.Nest(Read("pairs - pair"), Named, Named) + Typed.Nest(Read("pair + other"), Named, Named)) is ""
 	fits = ListFits(inference.types)
 	if type.StartsWith(ListFits.Mapping)
-		return method is "Add" then Instantiation(inference.types).Arguments(type).Last else ""
+		return method is in ("Add", "set") then Instantiation(inference.types).Arguments(type).Last else ""
 	if fits.IsList(type) is false
 		return ""
 	type.EndsWith(")s") then fits.Unwrap(type).First else fits.ReplaceGeneric(type, List(Text) + TypeName.Generic).Last
