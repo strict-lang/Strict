@@ -118,7 +118,7 @@ Assign(node Node, block CodeBlock) Node
 	Colored.Operand(Node(NodeKind.Binary, "-", (Pixels, Pixels)), Pixelated) is Pixels
 	Plain.Assign(Node(NodeKind.Declaration, "a", PairParts.Mixed), Lettered).children(0).children(0).text is "to"
 	last = node.children.Last
-	isTyped = node.Kind is NodeKind.Declaration and last.Kind is NodeKind.Type
+	isTyped = node.Kind is NodeKind.Declaration and node.children.Length is 2 and last.Kind is NodeKind.Type
 	right = PairParts(values).Align(isTyped then node.children(0) else last, block)
 	if node.Kind is NodeKind.Declaration
 		return isTyped then Convert(right, last.text, block) else right

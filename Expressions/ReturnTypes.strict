@@ -61,7 +61,7 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
 	naming.Issue(ScopedStatement(Node(NodeKind.Else, Keyword.Else), Named, 1), Named, Counting) is ""
 	node = scoped.statement
-	if node.Kind is NodeKind.Declaration and node.children.Last.Kind is NodeKind.Type
+	if node.Kind is NodeKind.Declaration and node.children.Length is 2 and node.children.Last.Kind is NodeKind.Type
 		return ErrorNarrowing(inference).Widen(node, scoped.scope, current)
 	if node.Kind is in (NodeKind.Reassignment, NodeKind.Return)
 		return node.Kind is NodeKind.Return then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
@@ -72,6 +72,8 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 Leave(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Leave(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
 	naming.Leave(Bare, Named, Nested) is ""
+	constant chosen = Node(NodeKind.Declaration, "single", Node(NodeKind.Type, "Kit/Box"))
+	naming.Issue(ScopedStatement(chosen, Named, 1), Named, Counting) is ""
 	coupling.Leave(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	node = scoped.statement
 	split = Split(scoped, current, lines)
