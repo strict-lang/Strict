@@ -246,8 +246,11 @@ Default(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen.P
 	Hello.Default(HeaderTokens(Tokenizer("Run(given Number or Text = 7)").Tokens), 2).First.payload is (1, 7, 0)
 	Hello.Default(HeaderTokens(Tokenizer("Run(items List(Number) = (1, 2), name Text)").Tokens), 2).Length is 1
 	Hello.Default(HeaderTokens(Tokenizer("Run(items List(Number), count = 1)").Tokens), 2).Length is 0
+	constant counting = TypeCodegen("Strict/Count", List(Text), ConstantFolding.Counts, List(Text), false)
+	counting.Default(HeaderTokens(Tokenizer("Run(x = Limit)").Tokens), 2).First.payload is (1, 3, 0)
 	defaulted = HeaderEntries(header).Default(position)
-	defaulted.Length is 0 then List(InstructionEntry) else Initial(Parser(defaulted).Parse, given)
+	optimizing = TypeCodegen(value, isOptimizing = true)
+	defaulted.Length is 0 then List(InstructionEntry) else optimizing.Initial(Parser(defaulted).Parse, given)
 Concrete(type Text) Text
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "Numbers"
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"
