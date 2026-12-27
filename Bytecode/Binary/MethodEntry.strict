@@ -128,12 +128,16 @@ InvokedTypes Texts
 	constant listed = InstructionEntry.Invoke(0, ("Strict/List(Tag)", "to", "Strict/Text"), List(Number), -1)
 	constant converting = MethodEntry(HelloRun, instructions = List(InstructionEntry) + listed)
 	converting.InvokedTypes is ("Strict/List(Tag)", "Strict/Text")
+	constant traced = InstructionEntry(InstructionType.FieldLoad, ("Stacktraces", "Error"), (2, 1, -1))
+	MethodEntry(HelloRun, instructions = List(InstructionEntry) + traced).InvokedTypes is ("Strict/Stacktrace")
 	mutable types = List(Mutable(Text))
 	for instructions
 		if value.kind is InstructionType.Invoke
 			if value.texts(1) is "to" and value.texts.First.EndsWith(")")
 				types.Add(value.texts.First)
 			types.Add(value.texts(2))
+		if value.kind is InstructionType.FieldLoad and value.texts.First is "Stacktraces"
+			types.Add("Strict/Stacktrace")
 	types
 Invoked Texts
 	GoRun.Invoked is ("Strict/B.Go")
