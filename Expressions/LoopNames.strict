@@ -59,11 +59,14 @@ Iterators(node Node) Texts
 	isNamed then node.text.Substring(4, node.text.Length - 7).Split(", ") else List(Text)
 Names(node Node) Texts
 	LoopNames.Names(Node(NodeKind.Declaration, "let width", List(Node) + Node(NodeKind.Number, "1"))) is ("width")
+	LoopNames.Names(BodyParser(("Run", "\tfor 3", "\t\tat.Increment")).Block(1, 1).children.First.children.Last) is ("at")
 	changed = node.Kind is in ("Reassignment", "MethodCall") then List(Text) + Root(node.children(0)) else List(Text)
 	mutable names = node.Kind is NodeKind.Declaration then changed + node.text.Split(" ").Last else changed
 	isCalled = node.Kind is NodeKind.Call and IsLower(node.text) is false
 	for node.children
-		names = names + (isCalled and value.Kind is NodeKind.Identifier then List(Text) + value.text else Names(value))
+		isStep = node.Kind is NodeKind.Body and value.Kind is NodeKind.Member
+		isChanged = isStep or isCalled and value.Kind is NodeKind.Identifier
+		names = names + (isChanged then List(Text) + Root(value) else Names(value))
 	names
 Root(node Node) Text
 	LoopNames.Root(Node(NodeKind.Member, "Length", List(Node) + Node(NodeKind.Identifier, "list"))) is "list"
