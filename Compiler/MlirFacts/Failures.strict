@@ -34,6 +34,24 @@ constant Refused = EmitFunction(
 		)
 	)
 )
+constant Dividing = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Rest",
+		List(MemberEntry),
+		"Strict/Number",
+		(
+			InstructionEntry.LoadNumber(0, 12),
+			InstructionEntry.LoadNumber(1, 5),
+			InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"),
+			InstructionEntry.LoadNumber(3, 7),
+			InstructionEntry.Binary(InstructionType.Modulo, (3, 1, 4)),
+			InstructionEntry.Return(4)
+		)
+	)
+)
 constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
 constant Passed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", KindFacts.LetterText + Shown))
@@ -94,12 +112,22 @@ IsFailing(callee EmitFunction, at Number, depth Number) Boolean
 	if entry.kind is InstructionType.IndexCall
 		return Failures(callee, at + 1).IsSafeRead is false
 	if entry.kind is not InstructionType.Invoke or IsNativeText(callee, at)
-		return Failures(callee, at).IsUnsettable(entry)
+		return Failures(callee, at).IsUnsettable(entry) or Failures(callee, at).IsOpenRemainder(entry)
 	nested =CalleeGraph(callee.types).Call(callee, at)
 	if nested.Length is 0
 		return IsNativeFailing(callee, at)
 	isGiven = Given + nested.First.Symbol is in function.safeCalls
 	depth >= 3 or isGiven or IsCalleeInfallible(nested.First, depth + 1) is false
+IsOpenRemainder(entry InstructionEntry) Boolean
+	Failures(Dividing, 2).IsOpenRemainder(Dividing.method.instructions(2)) is false
+	Failures(Dividing, 5).IsOpenRemainder(Dividing.method.instructions(5))
+	Failures(Dividing, 2).IsCalleeInfallible(Dividing, 0) is false
+	Failures(Dividing, 6).IsOpenRemainder(Dividing.method.instructions.Last) is false
+	isRemainder = entry.kind is InstructionType.Modulo
+	writer = isRemainder then KindFacts(function).Writer(position, entry.payload(2)) else Number.NotFound
+	loaded = function.method.instructions(writer.Maximum(0))
+	isConstant = writer >= 0 and loaded.kind is InstructionType.LoadConstantToRegister
+	isRemainder and (isConstant then PayloadDecoder(loaded).Value(1).number else 0) is 0
 IsUnsettable(entry InstructionEntry) Boolean
 	Failures(Unsettable, 0).IsUnsettable(Chaining.First)
 	Failures(Unsettable, 0).IsUnsettable(Chaining.Last) is false

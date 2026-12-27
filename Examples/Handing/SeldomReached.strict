@@ -1,0 +1,26 @@
+has numbers
+constant dozen = 12
+Element(position Number) Number
+	SeldomReached((1, 2)).Element(9) is 4
+	SeldomReached((1, 5)).Element(1) is 6
+	SeldomReached((1, 5)).Element(9) is Error("IndexOutOfRange")
+	for numbers
+		if value is 5
+			return position + numbers(position)
+	4
+Sum(number, fraction Number) Number
+	SeldomReached((6, 4)).Sum(3, 3) is 0
+	SeldomReached((0, 4)).Sum(3, 3) is 16
+	mutable total = 0
+	for row, column, depth in numbers, numbers, 2
+		if number + fraction >= 7 * row
+			total = total + (column + depth) * 2 - depth * 2
+	total
+Rest(number) Number
+	SeldomReached((1, 2)).Rest(0) is Error("ModuloByZero")
+	SeldomReached((1, 2)).Rest(5) is 0
+	dozen % number % numbers.Length
+Told(number) Text
+	SeldomReached((1, 2)).Told(5) is "0,"
+	SeldomReached((1, 2)).Told(0) is Error("ModuloByZero")
+	"" + Rest(number) + ","

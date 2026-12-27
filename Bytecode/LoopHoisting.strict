@@ -44,12 +44,20 @@ Invariant(loop Node, block CodeBlock) Nodes
 	Scaled(1).children.Last.Lines("") is ("index * invariant2x0", "index + values(0) * steps")
 	hoisting.Invariant(Rows.children(0), Bag).Last.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
 	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix("mutable ")))
-	body = Hoist(Substitute(loop.children.Last, found, loop.line), block)
+	start = found.Length is 0 then 0 else Start(Node(NodeKind.Body, "", List(Node) + loop).Lines(""), loop.line)
+	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), block)
 	nested = Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
 	mutable declared = List(Mutable(Node))
 	for found
-		declared.Add(Node(NodeKind.Declaration, letText + Invariable(loop.line, index), List(Node) + value))
+		declared.Add(Node(NodeKind.Declaration, letText + Invariable(loop.line, start + index), List(Node) + value))
 	declared + nested
+Start(lines Texts, line Number, position = 0) Number
+	hoisting.Start(Scaling.Lines(""), 2) is 0 and hoisting.Start(List(Text) + "steps + invariant2x0", 2) is 1
+	name = Invariable(line, position)
+	for lines
+		if value.IndexOf(name) >= 0
+			return Start(lines, line, position + 1)
+	position
 Find(node Node, names LoopNames) Nodes
 	hoisting.Find(StatementParser(Tokenizer("1000 - steps").Tokens).ParseStatement, LoopNames.Steps).Length is 1
 	hoisting.Find(StatementParser(Tokenizer("-steps").Tokens).ParseStatement, LoopNames.Steps).Length is 0
@@ -66,24 +74,28 @@ Find(node Node, names LoopNames) Nodes
 IsSafe(node Node) Boolean
 	hoisting.IsSafe(Node(NodeKind.Call, "values")) is false
 	hoisting.IsSafe(Node(NodeKind.Identifier, Implicit.Outer)) is false
+	hoisting.IsSafe(StatementParser(Tokenizer("7 % steps").Tokens).ParseStatement) is false
+	hoisting.IsSafe(StatementParser(Tokenizer("steps % 7").Tokens).ParseStatement)
 	if node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean, NodeKind.Identifier)
 		return node.text is not Implicit.Outer
 	if node.Kind is NodeKind.Member
 		return (node.text is "Length" or LoopNames.IsLower(node.text)) and IsSafe(node.children(0))
-	if node.Kind is not in (NodeKind.Binary, NodeKind.Negate)
+	last = node.children.Length is 2 then node.children(1) else Node.One
+	isFailing = node.text is "%" and (last.Kind is not NodeKind.Number or last.text is "0")
+	if node.Kind is not in (NodeKind.Binary, NodeKind.Negate) or isFailing
 		return false
 	for node.children
 		if IsSafe(value) is false
 			return false
 	true
-Substitute(node Node, found Nodes, line Number) Node
+Substitute(node Node, found Nodes, line Number, start = 0) Node
 	hoisting.Substitute(MethodCodegen.One, List(Node) + MethodCodegen.One, 2) to Text is "invariant2x0"
 	at = found.Index(node)
 	if at >= 0
-		return Node(NodeKind.Identifier, Invariable(line, at))
+		return Node(NodeKind.Identifier, Invariable(line, start + at))
 	mutable children = List(Mutable(Node))
 	for node.children
-		children.Add(Substitute(value, found, line))
+		children.Add(Substitute(value, found, line, start))
 	Node(node.Kind, node.text, children, node.line)
 Invariable(line Number, position Number) Text
 	hoisting.Find(StatementParser(Tokenizer("2 * 3").Tokens).ParseStatement, LoopNames.Steps).Length is 0
