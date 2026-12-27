@@ -816,6 +816,11 @@ STRICT_EXPORT double StepCode_Launch(double self, double name)
 }
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
    the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */
+static double is_interpreted(double self)
+{
+	(void)self;
+	return 1;
+}
 STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int64_t count)
 {
 	for (int64_t index = 0; index < count; index++, names += strlen(names) + 1)
@@ -823,6 +828,9 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 			find_method(names + 1, strlen(names + 1))->local = (void* (*)(void))addresses[index];
 		else
 			find_method(names, strlen(names))->address = addresses[index];
+	/* Process.IsInterpreted: a program in steps was started by strict run, only the code of the runtime is compiled */
+	names = "strict_process_isinterpreted";
+	find_method(names, strlen(names))->address = (void*)is_interpreted;
 }
 static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
 /* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */
@@ -1157,7 +1165,8 @@ static void start(char* command)
 	pid_t made;
 	posix_spawn(&made, "/bin/sh", 0, 0, words, environ);
 }
-static int is_running(int64_t id) { return !kill((pid_t)id, 0) || errno == EPERM; }
+/* 0 would be the own process group and always answer */
+static int is_running(int64_t id) { return id > 0 && (!kill((pid_t)id, 0) || errno == EPERM); }
 #endif
 static char* whole_file(const char* path, size_t* size)
 {

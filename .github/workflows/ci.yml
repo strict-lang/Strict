@@ -71,7 +71,7 @@ jobs:
           STRICT_THREADS: 2
         run: |
           for folder in $FILES; do ls "$folder"/*.strict; done | awk -v part="${PART%/*}" -v parts="${PART#*/}" '(NR - 1) % parts == part' > files.txt
-          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=unit; [ "$mode" = native ] && option=native; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { grep -v "^Test passed" "$1.$mode.log"; exit 1; }; done' _ {} < files.txt
+          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=unit; [ "$mode" = native ] && option=native; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { code=$?; grep -v "^Test passed" "$1.$mode.log"; echo "::error::$1 $mode ended with exit code $code"; exit 1; }; done' _ {} < files.txt
       - name: Unit and Slow tests built natively, one test executable per folder
         if: env.NATIVE != ''
         run: |
