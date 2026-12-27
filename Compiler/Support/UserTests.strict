@@ -1,6 +1,7 @@
 has children List(TestChild)
 constant None = UserTests(List(TestChild))
 constant enough = 3000
+constant storeSeconds = 3
 constant unlinkedWeight = 8
 constant unlinked = "obj/output/UserWeights/Plain.strict"
 Due(users EditedUsers, found Texts, path Text) Texts slow
@@ -28,7 +29,12 @@ Left(users EditedUsers, found Texts, path Text) Texts slow
 	children.Length is 0 then Due(users, found, path) else Open
 Open Texts slow
 	UserTests.None.Open.Length is 0
-	(Wait + Execute.Stale(Paths, true)).Unique
+	red = Wait
+	deadline = Process.Elapsed + storeSeconds
+	for children
+		if value.path is not in red
+			value.WaitStored(deadline)
+	(red + Execute.Stale(Paths, true)).Unique
 Paths Texts
 	UserTests.None.Paths.Length is 0
 	UserTests(List(TestChild) + TestChild(Logger, "A.strict")).Paths is ("A.strict")

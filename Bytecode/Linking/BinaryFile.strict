@@ -18,9 +18,10 @@ Save(bytes Bytes)
 Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
 	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is linksText
+	encoded = EntryNames.EncodeAll(types)
 	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
 	for types
-		entries.Add(ZipEntry(value.Name + bytecodeExtension, value.Bytes))
+		entries.Add(ZipEntry(value.Name + bytecodeExtension, encoded(index)))
 	if links.Length > 0
 		entries.Add(ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes(Text.Combine(links, "\n"))))
 	ZipWriter(entries, false).AsBytes

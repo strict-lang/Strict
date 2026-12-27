@@ -35,6 +35,12 @@ EncodeTypes(kept Dictionary(Text, TypeEntry)) List(Numbers)
 	EntryNames.EncodeTypes(Dictionary(("a", TypeEntry.HelloLogger))).First is TypeEntry.HelloLogger.Bytes
 	for kept.keysAndValues
 		value.Value.Bytes
+EncodeAll(types List(TypeEntry)) List(Numbers)
+	EntryNames.EncodeAll((TypeEntry.HelloLogger, TypeEntry.Scaling)).First is TypeEntry.HelloLogger.Bytes
+	EntryNames.EncodeAll((TypeEntry.HelloLogger, TypeEntry.Scaling)).Last is TypeEntry.Scaling.Bytes
+	EntryNames.EncodeAll(List(TypeEntry)).Length is 0
+	for types
+		value.Bytes
 Lengths(blocks List(Numbers)) Numbers
 	EntryNames.Lengths(((1, 2), (3, 4, 5))) is (2, 3)
 	for blocks

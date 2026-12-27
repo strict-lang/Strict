@@ -1,0 +1,27 @@
+constant weight = 900
+constant baseFile = "Base.strict"
+constant oneFile = "BigOne.strict"
+constant twoFile = "BigTwo.strict"
+constant step = "\n\ttotal = total + Base(1).Limit(1)"
+constant red = "!Checked is "
+constant Users = (
+	(
+		"20", "Main.strict", "has logger\nRun\n\tlogger.Log(BigOne(1).Checked + BigTwo(1).Checked)",
+		baseFile, KeptTests.Base("0"), oneFile, KeptTests.Big("One", "10"), twoFile, KeptTests.Big("Two", "10")
+	),
+	("20", baseFile, KeptTests.Base("0 + 0")),
+	(red + "10", baseFile, KeptTests.Base("1")),
+	(red + "10", oneFile, KeptTests.Big("One", "11")),
+	("22", twoFile, KeptTests.Big("Two", "11")),
+	(red + "11", baseFile, RandomEdits.SameTime + KeptTests.Base("2")),
+	("22", baseFile, KeptTests.Base("1"))
+)
+Base(added Text) Text
+	KeptTests.Base("7").EndsWith("\tcount + 7")
+	"has number\nLimit(count Number) Number\n\tBase(1).Limit(0) >= 0\n\tcount + " + added
+Big(name Text, wanted Text) Text
+	KeptTests.Big("One", "5").Split("\n").Length > weight
+	KeptTests.Big("One", "5").IndexOf("BigOne(1).Checked is 5") > 0
+	checked = "has number\nChecked Number\n\tNAME(1).Checked is " + wanted + "\n\tBase(1).Limit(10)\n"
+	filled = "Fill Number\n\tNAME(1).Fill > 0\n\tmutable total = 0" + step.Repeat(weight) + "\n\ttotal"
+	(checked + filled).Replace("NAME", "Big" + name)
