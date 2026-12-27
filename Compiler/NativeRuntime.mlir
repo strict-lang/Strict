@@ -18110,14 +18110,39 @@
   ^done:
     return
   }
-  // List(Number).Sorted: a copy whose numbers the platform's qsort orders in place
+  // moves each NaN behind the numbers and returns how many numbers there are: < is false for a NaN on either side
+  func.func private @strict_numbers_first(%items: !llvm.ptr, %count: i64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^look(%zero, %count : i64, i64)
+  ^look(%at: i64, %end: i64):
+    %more = arith.cmpi slt, %at, %end : i64
+    cf.cond_br %more, ^compare, ^done
+  ^compare:
+    %slot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %item = llvm.load %slot : !llvm.ptr -> f64
+    %isNumber = arith.cmpf ord, %item, %item : f64
+    %next = arith.addi %at, %one : i64
+    cf.cond_br %isNumber, ^look(%next, %end : i64, i64), ^swap
+  ^swap:
+    %last = arith.subi %end, %one : i64
+    %lastSlot = llvm.getelementptr %items[%last] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %other = llvm.load %lastSlot : !llvm.ptr -> f64
+    llvm.store %other, %slot : f64, !llvm.ptr
+    llvm.store %item, %lastSlot : f64, !llvm.ptr
+    cf.br ^look(%at, %last : i64, i64)
+  ^done:
+    return %end : i64
+  }
+  // List(Number).Sorted: a copy with its numbers in order, then each NaN
   func.func private @strict_list_sorted(%list: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %sorted = func.call @strict_list_copy(%list, %zero) : (f64, f64) -> f64
     %length = func.call @strict_list_length(%sorted) : (f64) -> f64
     %count = arith.fptosi %length : f64 to i64
     %items = func.call @strict_list_items(%sorted) : (f64) -> !llvm.ptr
-    func.call @strict_sort_numbers(%items, %count) : (!llvm.ptr, i64) -> ()
+    %numbers = func.call @strict_numbers_first(%items, %count) : (!llvm.ptr, i64) -> i64
+    func.call @strict_sort_numbers(%items, %numbers) : (!llvm.ptr, i64) -> ()
     return %sorted : f64
   }
   func.func private @strict_text_before(%left: f64, %right: f64) -> i1 {
@@ -18289,7 +18314,9 @@
     %rKeySlot = llvm.getelementptr %keys[%rIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %lKey = llvm.load %lKeySlot : !llvm.ptr -> f64
     %rKey = llvm.load %rKeySlot : !llvm.ptr -> f64
-    %rightLess = arith.cmpf olt, %rKey, %lKey : f64
+    %isAbove = arith.cmpf ugt, %lKey, %rKey : f64
+    %isNumber = arith.cmpf ord, %rKey, %rKey : f64
+    %rightLess = arith.andi %isAbove, %isNumber : i1
     cf.cond_br %rightLess, ^storeRight(%rIdx : i64), ^storeLeft(%lIdx : i64)
   ^takeLeft:
     %tlSlot = llvm.getelementptr %src[%left] : (!llvm.ptr, i64) -> !llvm.ptr, i64

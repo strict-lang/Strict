@@ -1,4 +1,16 @@
 constant step = 7919
+constant high = 25
+WithUndefined(number Number) Numbers
+	SortedNumbers.WithUndefined(-1).Sorted to Text is "(1, 2, 3, 25, NaN, NaN)"
+	SortedNumbers.WithUndefined(-1).Order is (3, 5, 1, 0, 2, 4)
+	SortedNumbers.WithUndefined(9).Sorted is (1, 2, 3, 3, 3, 25)
+	root = number.SquareRoot
+	(high, 3, root, 1, root, 2)
+IsUndefinedLast(count Number) Boolean
+	SortedNumbers.IsUndefinedLast(9)
+	SortedNumbers.IsUndefinedLast(1187)
+	sorted = (WithUndefined(-1) + Shuffle(count)).Sorted
+	sorted.Slice(0, count + 4) is (Shuffle(count) + (high, 3, 1, 2)).Sorted and sorted(count + 4) is not sorted(count + 5)
 Shuffle(count Number) Numbers
 	SortedNumbers.Shuffle(2)(1) is 0
 	SortedNumbers.Shuffle(2)(0) > 0 and SortedNumbers.Shuffle(2)(0) < 1
