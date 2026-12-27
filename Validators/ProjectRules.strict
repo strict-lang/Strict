@@ -6,6 +6,8 @@ constant strictExtension = ".strict"
 constant objFolder = "/obj"
 constant atList = "@"
 constant anyFile = "./Any.strict"
+constant commandLimit = 30000
+constant many = 700
 Check(folder Text) Number slow
 	ProjectRules(".").Check(Fixture) is 0
 	File(anyFile).Exists or Directory.Exists(validators) is false then 0 else Issues(validators, TreeFiles(folder), folder)
@@ -103,14 +105,18 @@ IsNative(rule Text) Boolean slow
 RunNative(rule Text, files Texts) Number native
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text) + (Fixture + "Crate.strict")) is 1
+	constant listed = (Fixture + "Validators/GetPrefix.strict\n").Repeat(many).Lines - ""
+	listed.Length is many and ProjectRules(".").RunNative(listed.First, listed) is 0
+	half = (files.Length / 2).Ceiling
 	mutable joined = "\"" + rule + "\""
 	for files
 		joined = joined + " \"" + value + "\""
+	if joined.Length > commandLimit
+		return RunNative(rule, files.Slice(0, half)) + RunNative(rule, files.Slice(half, files.Length - half))
 	result = Process.RunTool(CachePrune.Runner(Process.Current.executable), joined)
-	if result.Output.Trim is not ""
-		logger.Log(result.Output.Trim)
-	if result.error.Trim is not ""
-		logger.Log(result.error.Trim)
+	logged = (result.Output + result.error).Trim
+	if logged is not ""
+		logger.Log(logged)
 	result.exitCode
 Arguments(files Texts) List(VmValue)
 	ProjectRules(".").Arguments(List(Text) + "A.strict").First.text is "A.strict"
