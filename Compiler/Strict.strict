@@ -23,8 +23,10 @@ constant closed = "closed"
 Run(arguments Texts) Number
 	WholeFile("").Begin
 	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
-	command = arguments.Length > 0 then arguments(0) else ""
-	CommandLimit(Scripted.Pack(arguments)).Begin(command)
+	stepping = StepRequest(arguments)
+	asked = stepping.Ask
+	command = asked.Length > 0 then asked(0) else ""
+	CommandLimit(Scripted.Pack(asked)).Begin(command)
 	if command is in (coordinatorText, serve, "linked", status)
 		Host(command, arguments, resident)
 		return 0
@@ -38,12 +40,13 @@ Run(arguments Texts) Number
 	if target.IsUpToDate(arguments)
 		logger.Log(Process.Current.executable + " is up to date, no source changed since it was built")
 		return 0
-	passed = CommandLimit(Scripted.Pack(arguments)).Armed
-	unserved = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
+	passed = CommandLimit(Scripted.Pack(asked)).Armed
+	isLocal = target.IsSelfBuild(arguments)
+	unserved = stepping.IsKept then 0 else isLocal then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
 	code = unserved is Forwarding.Ended then 1 else unserved is Error then CommandLimit(passed).Finish(
 		Log(passed).code
 	) else unserved
-	target.Seed(arguments, code)
+	stepping.Finish(target.Seed(arguments, code))
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is coordinatorText
 		mutable coordinator = Coordinator
@@ -147,7 +150,8 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if Scripted.IsCode(arguments)
 		return Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last)
 	given = arguments(1)
-	path = RealPath.Follow(File(given).Exists then RealPath.Spell(given.Replace("\\", "/")) else TypeSource.Case(given))
+	stepping = StepRequest(arguments)
+	path = stepping.Find(given)
 	if File(path).Exists is false
 		logger.Log(given + " not found")
 		return Answer(last, code = 2)
@@ -156,7 +160,9 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 		return Answer(last, code = 1)
 	home = Directory.Current
 	source = Command.Project(List(Text) + path).First
-	Scripted(File(source).ReadText, home).RanWith(arguments, TypeSource.Root, last, source)
+	inputs = stepping.Inputs(source)
+	ran = Scripted(File(source).ReadText, home).RanWith(arguments, TypeSource.Root, last, source)
+	stepping.Make(ran, source, inputs)
 RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	known = last.known
 	folder = Directory.Current

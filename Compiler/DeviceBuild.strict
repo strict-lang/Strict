@@ -17,6 +17,7 @@ constant hsacoExtension = ".hsaco"
 constant hostExtension = ".host"
 constant ptxExtension = ".ptx"
 constant gpuKernelsFailed = "GPU kernels failed: "
+constant clang = "clang"
 constant runtimeExtension = ".runtime"
 constant sm75 = "sm_75"
 constant quantizeMark = Platform.Current is Platform.MacOS then "Kernels translated " else " .entry strict_device_quantize("
@@ -26,11 +27,14 @@ Ptx(base Text, isTiling = false, kept = "") Texts
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Ptx("obj/output/missing").First.StartsWith("mlir-opt failed")
 	lowered = tools.Lower(base + ".gpu", kept)
 	if tools.platform is Platform.MacOS
-		return List(Text) + (lowered is "" then MetalBuild(tools).Source(base) else lowered)
+		return List(Text) + (lowered is "" then Metal.Source(base) else lowered)
 	if lowered is not ""
 		return List(Text) + lowered
 	compiled = Compile(base, isTiling then ("sm_80", sm75) else List(Text) + sm75)
 	compiled.Last.StartsWith("//") then compiled else List(Text) + compiled.Last
+Metal MetalBuild
+	Local.Metal.files.root is "."
+	MetalBuild(tools.Locate(clang), RuntimeFiles(tools.root, tools.isSelf))
 Compile(base Text, targets Texts) Texts
 	Missing.Compile("obj/output/missing", List(Text) + sm75).First.StartsWith("clang failed")
 	Missing.Compile("obj/output/missing", ("sm_80", sm75)).Length is 2
@@ -39,7 +43,7 @@ Compile(base Text, targets Texts) Texts
 		output = tools.Quote(base + "." + value + ptxExtension)
 		arguments.Add(Nvptx + value + " " + tools.Quote(base + ".gpu.ll") + oText + output)
 	phase = "GPU PTX " + Path(base).FileName.text + " (" + Text.Combine(targets, ", ") + ")"
-	for ToolRunner(tools.Locate("clang")).ExecuteAll(arguments, phase)
+	for ToolRunner(tools.Locate(clang)).ExecuteAll(arguments, phase)
 		output = base + "." + targets(index) + ptxExtension
 		value.HasFailed then "clang failed: " + value.error else Text.Combine(File(output).ReadLines, "\n")
 Combine(device Text, runtimes Texts, target = "Nvidia") Text
@@ -154,7 +158,7 @@ Emb(host Text, ptx Texts, base Text) Text
 	if ptx.First.StartsWith("//") is false
 		return gpuKernelsFailed + ptx.First
 	if tools.platform is Platform.MacOS
-		return MetalBuild(tools).Inline(host, ptx.First)
+		return Metal.Inline(host, ptx.First)
 	written = PtxCache(base).IsWritten(ptx, ptxExtension) or PtxCache(base).HasWritten(ptx, ptxExtension)
 	failure = written then CubinBuild(tools, isShipped).Fatbin(base) else "could not write " + base + ptxExtension
 	failure is "" then Reference(host, base, ptx.First) else gpuKernelsFailed + failure

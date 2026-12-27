@@ -4,16 +4,17 @@ has files Texts
 has inference TypeInference = ResolveCheck.Counting
 has known = Dictionary(Text, TypeEntry)
 has rawTypes List(TypeEntry)
-has resolvedTypes List(TypeEntry)
+has isLinking = false
 has signatures Texts
 has targets Texts
 has typeNames Texts
-has machine Machine = Machine.Hello.Prepared
+has machine = unmade
 has code = 0
 has stamps Numbers
 has scope = ""
 has home = ""
 constant Empty = ScriptCache
+constant unmade = Machine(List(TypeEntry))
 constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")
 constant judging = ("Run Text", "\tMisjudged(1).Wrong")
@@ -39,7 +40,7 @@ constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(
 	ScriptCache(".", ".", Numbers, ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers)),
 	rawTypes = List(TypeEntry) + TypeEntry.HelloLogger,
-	resolvedTypes = scratchRun,
+	machine = Machine(scratchRun),
 	targets = List(Text) + "Strict/B.Go",
 	typeNames = ("Strict/Logger", "Strict/Number")
 )
@@ -66,7 +67,8 @@ IsHit(entry TypeEntry) Boolean
 	Sample.IsHit(TypeEntry("Strict/Scratch", List(MemberEntry), MethodEntry.GoRun))
 	Helping.IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
 	Helping.IsHit(Copying) is false
-	if resolvedTypes.Length is 0
+	ScriptCache(Helping, isLinking = true, machine = unmade).IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
+	if (isLinking then rawTypes else machine.types).Length is 0
 		return false
 	own = strict + TypeEntry.ShortName(entry.Name) + "."
 	for Linker.Sample.Targets(List(TypeEntry) + entry)
@@ -83,8 +85,8 @@ BaseRaw List(TypeEntry)
 	rawTypes.Length > 1 then rawTypes.Slice(1, rawTypes.Length - 1) else List(TypeEntry)
 BaseResolved List(TypeEntry)
 	Sample.BaseResolved.Length is 0
-	ScriptCache(Sample, resolvedTypes = scratchRun + scratchRun).BaseResolved.Length is 1
-	resolvedTypes.Length > 1 then resolvedTypes.Slice(1, resolvedTypes.Length - 1) else List(TypeEntry)
+	ScriptCache(Sample, machine = Machine(scratchRun + scratchRun)).BaseResolved.Length is 1
+	machine.types.Length > 1 then machine.types.Slice(1, machine.types.Length - 1) else List(TypeEntry)
 GenericsOf(knownTypes KnownTypes) Texts
 	Sample.GenericsOf(KnownTypes.Sample).Length is 0
 	Sample.GenericsOf(KnownTypes("G", Scope("x", TypeName.Generic), KnownTypes.NoMembers, KnownTypes.NoMembers)) is ("G")
@@ -108,9 +110,11 @@ BaseOnly(discovered Texts, skip = "") Texts
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
 	place = ScriptPlace(skipFolder, beside)
 	own = Path(skip).FileName.RemoveExtension.text
+	inner = own is "" then "" else own.Substring(1, (own.Length - 2).Maximum(0))
 	mutable isUsed = false
 	for discovered
-		isUsed = isUsed or value is not skip and own is in SourceFiles(".").Mention(value)
+		isNamed = value is not skip and File(value).Exists and inner is in File(value).ReadText
+		isUsed = isUsed or isNamed and own is in SourceFiles(".").Mention(value)
 	for discovered
 		isShadowed = place.IsHiding(value, discovered, skip)
 		if value is not Scripted.Path and (value is not skip or isUsed) and isShadowed is false
@@ -132,7 +136,12 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	if issue is not ""
 		logger.Log(issue)
 		return ScriptCache(value, code = 1)
-	ScriptCache(WithBase(BaseOnly(found, skip), currentRoot, currentFolder), scope = place.Scope(found), home = home)
+	ScriptCache(
+		WithBase(BaseOnly(found, skip), currentRoot, currentFolder),
+		scope = place.Scope(found),
+		home = home,
+		isLinking = isLinking
+	)
 MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")
 	Sample.MergedInference(("Run", "\t1"), "Probing").types.IsKnown("Probing")
@@ -169,7 +178,7 @@ Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache
 		return ScriptCache(value, code = 1)
 	if FileCompiler.Check(round.linker, round.entries, source, inference).Length is 0
 		return ScriptCache(value, code = 1)
-	nextMachine = outer.Execute.Start(round.entries, Scripted.Path, false, true)
+	nextMachine = isLinking then unmade else outer.Execute.Start(round.entries, Scripted.Path, false, true)
 	mutable nextKnown = known
 	for round.signatures
 		nextKnown(value) = round.entries(index + 1)
@@ -183,8 +192,12 @@ Cached(round LinkRound, entry TypeEntry, nextMachine Machine, nextKnown Dictiona
 		base = entries.Slice(1, entries.Length - 1)
 		ScriptDisk(root).Write(files, KeptInference.Empty.Stamps(files), base, round.signatures)
 	updated = ScriptCache(value, known = nextKnown, rawTypes = round.entries, code = 0)
-	wired = ScriptCache(updated, resolvedTypes = nextMachine.types, signatures = round.signatures)
-	ScriptCache(wired, targets = nextTargets, typeNames = nextNames, machine = nextMachine)
+	ScriptCache(
+		ScriptCache(updated, signatures = round.signatures),
+		targets = nextTargets,
+		typeNames = nextNames,
+		machine = nextMachine
+	)
 ExitCode(entry TypeEntry, arguments List(VmValue)) Number
 	Sample.ExitCode(TypeEntry("Strict/Scratch", List(MemberEntry), returnOne), List(VmValue)) is 0
 	unique = SameNames((List(TypeEntry) + entry) + BaseRaw).Unique.First
@@ -201,10 +214,13 @@ ExitCode(entry TypeEntry, arguments List(VmValue)) Number
 	ProgramRun(prepared).From(home, entry.Name, arguments)
 Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) ScriptCache
 	if IsHit(entry)
-		return ScriptCache(value, code = ExitCode(entry, arguments))
+		return isLinking then ScriptCache(value, rawTypes = (List(TypeEntry) + entry) + BaseRaw) else ScriptCache(
+			value, code = ExitCode(entry, arguments)
+		)
 	built = Linked(entry, main, source)
-	exitCode = ProgramRun(built.machine).From(home, entry.Name, arguments)
-	built.code > 0 then built else ScriptCache(built, code = exitCode)
+	if built.code > 0 or isLinking
+		return built
+	ScriptCache(built, code = ProgramRun(built.machine).From(home, entry.Name, arguments))
 IsValidated(lines Texts, merged TypeInference, logger Logger, location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false
 	Sample.IsValidated(Emptied, Sample.MergedInference(Emptied), Logger, "obj/ScriptTypesVal/Scratch.strict") is false
@@ -248,5 +264,5 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 		return ScriptCache(base, code = 1)
 	names = FileCompiler.FullNames(base.files, currentRoot) + (strict + name)
 	picked = MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
-	main = TypeCodegen(strict + name, lines, merged, names, false, picked)
+	main = TypeCodegen(strict + name, lines, merged, names, isLinking, picked)
 	base.Ran(main.Entry, main, texts, source)

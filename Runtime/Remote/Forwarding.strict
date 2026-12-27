@@ -162,7 +162,7 @@ IsForwarded(arguments Texts) Boolean
 	isListed = isFolder or last is "validate" or last.StartsWith("files:") or last.StartsWith("rule:")
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput or isListed
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
-	isServed = command is in (test, check, "build", run) and isLocal is false and isOptedOut is false
+	isServed = command is in (test, check, "build", run, "steps") and isLocal is false and isOptedOut is false
 	command is Resident.Stopping or isServed and ServerFamily.IsDirectBuild(arguments) is false
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable

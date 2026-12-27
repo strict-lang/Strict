@@ -12,10 +12,12 @@ constant Given = ("value", "index", "outer", "arguments", "logger")
 constant declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
 constant NewLine = Character(1) to Text
 constant CodePlace = 2
+constant Rows = Scripted("Run Number\n\tRowsOf(2, 3)\nRowsOf(row Number, steps Number) Number\n\tmutable sum = 0\n\tfor steps\n\t\tsum = sum + row * steps + index\n\tsum")
 constant Tab = Character(2) to Text
 constant member = "member"
 constant hasText = "has "
 constant runText = "run"
+constant Linking = "steps"
 constant runTextText = "Run"
 constant method = "method"
 constant runTextTextText = "Run("
@@ -28,8 +30,10 @@ IsRun(arguments Texts) Boolean
 	Scripted.IsRun((runText, "-c", "1 + 1"))
 	Scripted.IsRun((runText, "a.strict"))
 	Scripted.IsRun((runText, "-c")) is false
-	Scripted.IsRun(("test", "a.strict")) is false
-	IsCode(arguments) or (arguments.Length > 1 then arguments(0) is runText and arguments(1) is not "-c" else false)
+	Scripted.IsRun(("test", "a.strict")) is false and Scripted.IsRun((Linking, "a.strict"))
+	if arguments.Length < 2
+		return false
+	IsCode(arguments) or arguments(0) is Linking or arguments(0) is runText and arguments(1) is not "-c"
 Pack(arguments Texts) Texts
 	Scripted.Pack((runText, "-c", "a\n\tb")) is (runText, "-c", "a" + NewLine + Tab + "b")
 	Scripted.Pack(("-c", "a\n\tb")) is (runText, "-c", "a" + NewLine + Tab + "b")
@@ -167,6 +171,11 @@ Pass(arguments Texts, lines Texts) List(VmValue)
 	for Range(start, RunHeader(lines).StartsWith(runTextTextText) then arguments.Length else start)
 		VmValue.OfText(arguments(value))
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer native
+	constant joined = Scripted("Run Number\n\t7").RanWith((Linking, "a.strict"), ".", Answer.Empty)
+	joined.code is 0 and joined.script.machine.types.Length is 0
+	joined.script.rawTypes.First.Name is "Scratch"
+	constant hoisted = Rows.RanWith((Linking, "a.strict"), ".", Answer.Empty).script.rawTypes.First
+	hoisted is not Rows.RanWith((runText, "a.strict"), ".", Answer.Empty).script.rawTypes.First
 	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).notes.Length is 2
 	constant seeded = Answer(Answer.Empty, script = ScriptCache(ScriptCache.Sample, folder = Directory.Current))
 	Scripted("has a = 0\nhas b = 0\nRun Number\n\tScratch(1, 2).a").RanWith(List(Text), ".", seeded).Types.Length is 0
@@ -175,5 +184,6 @@ RanWith(arguments Texts, root Text, cache Answer, path = "") Answer native
 	if lines.Length is 0
 		return Answer(cache, code = 1)
 	known = cache.script.home is home then cache.script else ScriptCache(ScriptCache.Empty, home = home)
-	next = known.RanLines(lines, Pass(arguments, lines), root, logger, path)
+	isLinking = arguments.Length > 0 then arguments(0) is Linking else false
+	next = ScriptCache(known, isLinking = isLinking).RanLines(lines, Pass(arguments, lines), root, logger, path)
 	Answer(cache, code = next.code, script = next.code is 0 then next else ScriptCache(next, code = 0))

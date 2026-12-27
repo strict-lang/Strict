@@ -1,0 +1,79 @@
+has arguments Texts
+constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
+constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
+constant switch = "STRICT_RUN"
+constant emitted = ".emitted"
+IsStepped(setting = Process.Variable(switch)) Boolean
+	Running.IsStepped(Scripted.Linking) and Running.IsStepped("") is false
+	StepRequest(("run", "-c", "1")).IsStepped(Scripted.Linking) is false
+	StepRequest(("build", "Examples/Sum.strict")).IsStepped(Scripted.Linking) is false
+	isFile = arguments.Length > 1 then arguments(0) is "run" and arguments(1).EndsWith(".strict") else false
+	setting is Scripted.Linking and isFile
+Ask(setting = Process.Variable(switch)) Texts
+	Running.Ask("") is Running.arguments
+	Running.Ask(Scripted.Linking) is ("steps", "Examples/Sum.strict")
+	IsStepped(setting) then (Scripted.Linking, arguments(1)) else arguments
+Find(given Text) Text
+	Running.Find("examples/Sum.strict").EndsWith("Examples/Sum.strict")
+	RealPath.Follow(File(given).Exists then RealPath.Spell(given.Replace("\\", "/")) else TypeSource.Case(given))
+Inputs(source Text) Text native
+	Running.Inputs("Examples/Sum.strict") is "" and Stepping.Inputs("Examples/Sum.strict").Length is 32
+	constant changing = "obj/output/StepChanging.strict"
+	File(changing).Write("Run Number\n\t1") is not Error
+	constant first = Stepping.Inputs(changing)
+	Stepping.Inputs(changing) is first
+	File(changing).Write("Run Number\n\t12") is not Error and Stepping.Inputs(changing) is not first
+	if arguments(0) is not Scripted.Linking
+		return ""
+	StepCode.Digest(Text.Combine(Stamps(SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))), "\n"))
+Stamps(files Texts) Texts
+	Running.Stamps("Missing.strict") is ("Missing.strict 0")
+	for files
+		value + " " + BinarySources.Stamp(value)
+IsKept(setting = Process.Variable(switch)) Boolean native
+	constant kept = "obj/output/StepKept.strict"
+	File(kept).Write("Run Number\n\t7") is not Error
+	constant linked = Scripted("Run Number\n\t7").RanWith((Scripted.Linking, kept), ".", Answer.Empty)
+	Stepping.Make(linked, kept, Stepping.Inputs(kept)).code is 0
+	StepRequest(("run", kept)).IsKept(Scripted.Linking) and StepRequest(("run", kept)).IsKept("") is false
+	File(kept).Write("Run Number\n\t77") is not Error and StepRequest(("run", kept)).IsKept(Scripted.Linking) is false
+	if IsStepped(setting) is false
+		return false
+	home = Directory.Current
+	source = Command.Project(List(Text) + Find(arguments(1))).First
+	image = StepImage.Place(source)
+	isKept = WholeFile(image).IsFresh then StepImage(File(image).ReadText).IsFrom(Stepping.Inputs(source)) else false
+	Directory.Change(home)
+	isKept
+Make(ran Answer, source Text, inputs Text) Answer native
+	constant linked = Scripted("Run Number\n\t7").RanWith((Scripted.Linking, "Seven.strict"), ".", Answer.Empty)
+	Stepping.Make(linked, "obj/output/Seven.strict", "").code is 0 and File("obj/output/obj/Seven.steps").Exists
+	Stepping.Make(Answer(linked, code = 3), "", "").code is 3
+	if arguments(0) is not Scripted.Linking or ran.code is not 0
+		return ran
+	mutable module = Module(ran.script.rawTypes, source)
+	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
+	program = module.Text
+	problem = NativeBuild.Failure(program)
+	place = StepImage.Place(source)
+	saved = problem is "" then StepImage.Save(place, program, StepImage.Note(libraries, inputs)) else Error(problem)
+	if saved is Error
+		logger.Log(saved.Name)
+	Answer(ran, code = saved is Error then 1 else 0)
+Module(types List(TypeEntry), source Text) EmitModule native
+	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
+	cached = StepImage.Place(source) + emitted
+	stamp = CodegenStamp(TypeSource.Root).Current(Process.Current.executable)
+	memory = EmissionMemory.Empty.Prepared(stamp).Recalled(cached)
+	EmitModule(
+		NativeFolder(gated = types).Module(source, TypeSource.Root, false, true, Platform.Current, List(Text), memory),
+		Cached = cached,
+		memory = memory
+	)
+Finish(code Number, setting = Process.Variable(switch)) Number native
+	Running.Finish(3, "") is 3 and Running.Finish(1, Scripted.Linking) is 1
+	StepRequest(("run", "obj/output/Missing.strict")).Finish(0, Scripted.Linking) is Error
+	if IsStepped(setting) is false or code is not 0
+		return code
+	image = File(StepImage.Place(arguments(1))).ReadText
+	image is Error then Error(image.Name) else StepImage(image).Start(arguments.Slice(1, arguments.Length - 1))

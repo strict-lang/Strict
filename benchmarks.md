@@ -3,6 +3,16 @@
 Compare like workloads on the same machine, compiler, cache state and test mode. Historical thread counts describe the measurements. Leave scheduling to the runtime.
 Read paired comparisons separately from single runs. Differences below 5% are normally noise. See [open work](performance.md).
 
+## Start of a small program in the new VM
+
+`STRICT_RUN=steps strict run X.strict` against `strict run X.strict`, median of 10 to 12 runs, STRICT_SERVER=0, AiServer with other work on it, 2026-12-27.
+
+| Step | nothing changed | changed text | changed text, served |
+| --- | --- | --- | --- |
+| strict run today | 44 ms | 40 ms | 36 ms |
+| steps through the whole build | 193 ms | 402 ms | 152 ms |
+| steps on the short way of strict run, a kept image starts at once | 22 ms | 50 ms | 54 ms |
+
 ## Inference and record copies
 
 ### 2026-12-23

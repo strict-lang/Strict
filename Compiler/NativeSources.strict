@@ -207,3 +207,7 @@ WantsDynamicLinux(base Text, sysroot Text) Boolean
 	if folders.Length > 0 or sysroot is not ""
 		return true
 	File(base + linuxMlir).Exists and gpuWanted is in File(base + linuxMlir).ReadText
+Libraries Texts slow
+	Adding.Libraries.First.StartsWith("Examples/NativeAdd/native/NativeAdd.v")
+	for folders
+		NativeLibrary.Build(value).Replace(NativeLibrary.BuiltText, "")

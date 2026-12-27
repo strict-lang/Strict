@@ -1,0 +1,69 @@
+has text
+constant Sample = StepImage(StepProgram.Sample.Packed)
+constant arguing = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %zero = arith.constant 0 : i32", "    %code = arith.addi %argc, %zero : i32", "    return %code : i32", "  }", "}")
+constant missing = "library obj/output/MissingSteps.dll"
+constant given = "value "
+constant linked = "library "
+constant Sources = "sources "
+constant entry = "main"
+constant ending = "." + Scripted.Linking
+constant saved = "obj/output/StepSaved.steps"
+Place(source Text) Text
+	StepImage.Place("./Examples/Sum.strict") is "./Examples/obj/Sum.steps"
+	Path(source).PathOnly.text + "/obj/" + Path(source).RemoveExtension.FileName.text + ending
+Save(path Text, program Text, notes = List(Text)) Text native
+	Directory.Create("obj/output") is not Error
+	StepImage.Save(saved, StepProgram.Module) is saved and File(saved).ReadText is Sample.text
+	Directory.Create(Path(path).PathOnly.text)
+	file = File(path)
+	previous = file.Exists then file.ReadText else ""
+	written = file.Write(StepProgram(StepProgram.Read(program), notes = notes).Renew(previous))
+	written is Error then Error(written.Name) else path
+IsFrom(inputs Text) Boolean
+	Sample.IsFrom("") is false and Sample.IsFrom("12") is false
+	StepImage(StepProgram.Version + "\n\nsources 12\n\nvalue").IsFrom("12")
+	head = StepProgram.Version + StepProgram.Parting + Sources
+	inputs is not "" and text.StartsWith(head + inputs + StepProgram.Parting)
+Note(libraries Texts, inputs Text) Texts
+	StepImage.Note(("a.dll", "b.dll"), "12") is ("library a.dll", "library b.dll")
+	StepImage.Note(List(Text), "12") is ("sources 12") and StepImage.Note(List(Text), "").Length is 0
+	if libraries.Length is 0 and inputs is not ""
+		return List(Text) + (Sources + inputs)
+	for libraries
+		linked + value
+Start(arguments Texts) Number native
+	Sample.Start(("Sample", "one")) is 5
+	StepImage(StepProgram.Read(Text.Combine(arguing, "\n")).Packed).Start(("Sample", "one", "two")) is 3
+	StepImage(missing).Start("Sample") is Error("MissingLibrary: obj/output/MissingSteps.dll")
+	problem = StepCode.Connect > 0 then Load else "NoRuntime"
+	if problem is not ""
+		return Error(problem)
+	mutable count = 0
+	for arguments
+		count = StepCode.Give(value)
+	count is arguments.Length then StepCode.Launch(entry) else Number.NotFound
+Load Text native
+	StepCode.Connect > 0 and Sample.Load is ""
+	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll"
+	mutable problem = ""
+	for text.Split(StepProgram.Parting)
+		problem = problem + Keep(value)
+	problem
+Keep(part Text) Text native
+	StepImage.Keep("value kStepImage $5") is "" and StepCode.IsCompiled("kStepImage")
+	StepImage.Keep(StepProgram.Version) is ""
+	StepImage.Keep("method StepImage 12\nreturn #7") is "" and StepCode.Enter("StepImage", List(Number)) is 7
+	StepImage.Keep("method StepImage 13\nreturn #8") is "" and StepCode.Enter("StepImage", List(Number)) is 8
+	first = part.StartsWith(StepProgram.Stored) then part.Substring(0, part.IndexOf("\n")) else part.Split(" ")(0)
+	name = part.Split(" ")(1)
+	if part.StartsWith(given)
+		return StepCode.Place(name, After(part, given + name))
+	if part.StartsWith(StepProgram.Stored)
+		return StepCode.Keep(name, After(part, first)) > 0 then "" else "NotEnoughMemory"
+	part.StartsWith(linked) then Link(part.Substring(linked.Length)) else ""
+Link(library Text) Text native
+	StepImage.Link("obj/output/Missing Steps.dll") is "MissingLibrary: obj/output/Missing Steps.dll"
+	StepCode.IsLinked(library) then "" else "MissingLibrary: " + library
+After(part Text, head Text) Text
+	StepImage.After("method A\nmov 1 $2", "method A") is "mov 1 $2"
+	part.Substring(head.Length + 1, part.Length - head.Length - 1)

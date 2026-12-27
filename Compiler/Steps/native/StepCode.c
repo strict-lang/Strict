@@ -4,6 +4,7 @@
    ~1.5 a number of 32 bits, $-3 an integer, @name a function or a value of the program, &d_iii@name the address compiled code calls a
    function at (its result and inputs as for calls), >12 the line a jump goes to. */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "strict.h"
@@ -35,7 +36,9 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define WORDS(places) (1 + ((places) + 3) / 4)
 #define NEXT(places) GO(at + WORDS(places))
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
-typedef struct method { const char* name; cell* code; const cell* pool; int64_t cells; void* address; void* (*local)(void); void* entry; } method;
+/* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
+typedef struct body { cell* code; const cell* pool; int64_t cells; } body;
+typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
@@ -156,17 +159,21 @@ HANDLER(return) { RETURN(READ(0).d); }
 
 /* A call of another method in steps, the number of its inputs comes after the method: its cells are on the stack of
    the thread, where the collector finds the values. */
+static const body* prepare(method* named);
 static double __attribute__((noinline)) enter(const method* callee, const cell* values, int64_t count)
 {
-	cell* frame = (cell*)__builtin_alloca((size_t)(callee->cells + 2) * sizeof(cell)) + 1;
+	const body* made = __atomic_load_n(&callee->body, __ATOMIC_ACQUIRE);
+	if (__builtin_expect(!made, 0))
+		made = prepare((method*)callee);
+	cell* frame = (cell*)__builtin_alloca((size_t)(made->cells + 2) * sizeof(cell)) + 1;
 	for (int64_t index = 0; index < count; index++)
 		frame[index] = values[index];
 #ifdef STEP_TAIL
-	return ((handler)callee->code->p)(callee->code, frame, callee->pool);
+	return ((handler)made->code->p)(made->code, frame, made->pool);
 #else
-	step at = callee->code;
+	step at = made->code;
 	while (at)
-		at = ((handler)at->p)(at, frame, callee->pool);
+		at = ((handler)at->p)(at, frame, made->pool);
 	return frame[-1].d;
 #endif
 }
@@ -353,6 +360,21 @@ static method* find_method(const char* name, size_t size)
 	}
 	return 0;
 }
+#define LIBRARIES 64
+static void* libraries[LIBRARIES];
+static int opened;
+/* a function neither the runtime nor the program has comes from a library of the program */
+static void find_linked(method* named)
+{
+#if !defined(__wasm__)
+	for (int index = 0; index < opened && !named->address; index++)
+#if defined(_WIN32)
+		named->address = (void*)GetProcAddress((HMODULE)libraries[index], named->name);
+#else
+		named->address = dlsym(libraries[index], named->name);
+#endif
+#endif
+}
 static int is_end(char letter) { return letter == ' ' || letter == '\n' || !letter; }
 
 /* Compiled code calls a method in steps at an address of its own: nothing is made while running, these small functions
@@ -476,6 +498,8 @@ static int operand(assembly* made, const char* text, const char* end)
 	else if (*text == '@')
 	{
 		method* named = find_method(text + 1, (size_t)(end - text - 1));
+		if (named && !named->address && !named->local && !named->body && !named->text)
+			find_linked(named);
 		value.p = named && named->address ? named->address : (void*)named;
 		if (named && named->local)
 			made->isLocal = 1;
@@ -597,11 +621,13 @@ static int assemble(assembly* made, const char* text)
 	}
 	return 1;
 }
-/* Stores the steps of a method, one a line, and says what is wrong with them, nothing when they are complete */
-STRICT_EXPORT double StepCode_Store(double self, double name, double text)
+/* Names, entries and steps are made by one thread at a time */
+static int making;
+static void begin(void) { while (__atomic_exchange_n(&making, 1, __ATOMIC_ACQUIRE)) while (__atomic_load_n(&making, __ATOMIC_RELAXED)) ; }
+static void end(void) { __atomic_store_n(&making, 0, __ATOMIC_RELEASE); }
+/* Makes the words of a method from its text, false with the problem when that is not possible */
+static int make(method* stored, const char* source, char* problem)
 {
-	static _Thread_local char problem[160];
-	const char* source = strict_text(text);
 	size_t size = strlen(source), lines = 2;
 	for (size_t index = 0; index < size; index++)
 		lines += source[index] == '\n';
@@ -612,39 +638,104 @@ STRICT_EXPORT double StepCode_Store(double self, double name, double text)
 	free(made.jumping);
 	if (isGood)
 	{
-		method* stored = find_method(strict_text(name), strlen(strict_text(name)));
-		stored->pool = made.pool;
-		stored->cells = made.cells;
-		stored->code = made.code;
-		return strict_text_result("");
+		body* whole = (body*)malloc(sizeof(body));
+		*whole = (body){ made.code, made.pool, made.cells };
+		__atomic_store_n(&stored->body, whole, __ATOMIC_RELEASE);
+		return 1;
 	}
 	free(made.code);
 	free(made.pool);
-	memcpy(problem, made.problem, sizeof problem);
-	return strict_text_result(problem);
+	memcpy(problem, made.problem, sizeof made.problem);
+	return 0;
 }
-/* Whether a function or value of this name is known */
-STRICT_EXPORT double StepCode_Has(double self, double name)
+/* Stores the steps of a method, one a line, and says what is wrong with them, nothing when they are complete */
+STRICT_EXPORT double StepCode_Store(double self, double name, double text)
+{
+	static _Thread_local char problem[160];
+	begin();
+	int isGood = make(find_method(strict_text(name), strlen(strict_text(name))), strict_text(text), problem);
+	end();
+	return strict_text_result(isGood ? "" : problem);
+}
+/* Keeps the steps of a method as text until it is called: a program calls few of its methods when it starts */
+STRICT_EXPORT double StepCode_Keep(double self, double name, double text)
+{
+	size_t size = (size_t)strict_text_size(text);
+	char* kept = malloc(size + 1);
+	if (!kept)
+		return strict_fail("NotEnoughMemory");
+	memcpy(kept, strict_text(text), size);
+	kept[size] = 0;
+	begin();
+	method* later = find_method(strict_text(name), strlen(strict_text(name)));
+	free(later->text);
+	later->text = kept;
+	__atomic_store_n(&later->body, 0, __ATOMIC_RELEASE);
+	end();
+	return 1;
+}
+/* The first call of a method: steps the compiler wrote and nobody can read are a fault of strict, the program ends */
+static const body* prepare(method* named)
+{
+	char problem[160] = "NoSteps";
+	begin();
+	int isGood = named->body || (named->text && make(named, named->text, problem));
+	if (isGood)
+	{
+		free(named->text);
+		named->text = 0;
+	}
+	const body* made = named->body;
+	end();
+	if (isGood)
+		return made;
+	printf("Error: %s in %s\n", problem, named->name);
+	fflush(stdout);
+	exit(1);
+	return 0;
+}
+/* Whether a compiled function or a placed value has this name */
+STRICT_EXPORT double StepCode_IsCompiled(double self, double name)
 {
 	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
-	return found && (found->address || found->local || found->code) ? 1 : 0;
+	return found && (found->address || found->local) ? 1 : 0;
 }
-/* Looks a function up in a compiled library, C code beside a type is built into one */
-STRICT_EXPORT double StepCode_IsLinked(double self, double name, double library)
+/* Opens a compiled library, C code beside a type is built into one: its functions are looked up when a step names them */
+STRICT_EXPORT double StepCode_IsLinked(double self, double library)
 {
-	const char* wanted = strict_text(name);
 #if defined(_WIN32)
-	HMODULE opened = LoadLibraryA(strict_text(library));
-	void* found = opened ? (void*)GetProcAddress(opened, wanted) : 0;
+	void* found = (void*)LoadLibraryA(strict_text(library));
 #elif defined(__wasm__)
 	void* found = 0;
 #else
-	void* opened = dlopen(strict_text(library), RTLD_NOW);
-	void* found = opened ? dlsym(opened, wanted) : 0;
+	void* found = dlopen(strict_text(library), RTLD_NOW);
 #endif
-	if (found)
-		find_method(wanted, strlen(wanted))->address = found;
+	if (found && opened < LIBRARIES)
+		libraries[opened++] = found;
 	return found ? 1 : 0;
+}
+static uint64_t mixed(uint64_t left, uint64_t right)
+{
+	unsigned __int128 product = (unsigned __int128)left * right;
+	return (uint64_t)product ^ (uint64_t)(product >> 64);
+}
+/* 128 bits for a text, equal ones mean that the steps written for it before are right for it now */
+STRICT_EXPORT double StepCode_Digest(double self, double text)
+{
+	static _Thread_local char digest[33];
+	const char* at = strict_text(text);
+	size_t size = (size_t)strict_text_size(text);
+	uint64_t first = 0x9E3779B97F4A7C15 ^ size, second = 0xC2B2AE3D27D4EB4F + size;
+	for (size_t used = 0; used < size; used += 16)
+	{
+		uint64_t words[2] = { 0, 0 };
+		memcpy(words, at + used, size - used < 16 ? size - used : 16);
+		first = mixed(first ^ words[0], words[1] ^ 0xA0761D6478BD642F);
+		second = mixed(second + words[1], words[0] ^ 0xE7037ED1A0B428DB) + first;
+	}
+	snprintf(digest, sizeof digest, "%016llx%016llx", (unsigned long long)mixed(first, 0x8EBC6AF09C88C6E3 ^ second),
+		(unsigned long long)mixed(second, 0x589965CC75374CC3 ^ size));
+	return strict_text_result(digest);
 }
 /* Runs a stored method with numbers as its inputs */
 STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
@@ -655,7 +746,37 @@ STRICT_EXPORT double StepCode_Enter(double self, double name, double inputs)
 	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
 	for (int64_t index = 0; index < count && index < 64 && numbers; index++)
 		values[index].d = numbers[index];
-	return found && found->code ? enter(found, values, count) : 0.0 / 0.0;
+	return found && (found->body || found->text) ? enter(found, values, count) : 0.0 / 0.0;
+}
+/* A compiler that writes no table of the runtime (StepTable) leaves this one, nothing runs in steps then */
+STRICT_EXPORT __attribute__((weak)) double StepCode_Connect(double self)
+{
+	return 0;
+}
+/* The arguments a program is started with, the first is its name as in main of a compiled program */
+static struct { char** texts; int count; } started;
+STRICT_EXPORT double StepCode_Give(double self, double text)
+{
+	size_t size = (size_t)strict_text_size(text);
+	char* kept = malloc(size + 1);
+	char** texts = realloc(started.texts, (size_t)(started.count + 2) * sizeof(char*));
+	if (texts)
+		started.texts = texts;
+	if (!kept || !texts)
+		return strict_fail("NotEnoughMemory");
+	memcpy(kept, strict_text(text), size);
+	kept[size] = 0;
+	texts[started.count++] = kept;
+	texts[started.count] = 0;
+	return started.count;
+}
+/* Runs a stored main with the arguments given before */
+STRICT_EXPORT double StepCode_Launch(double self, double name)
+{
+	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
+	cell values[2] = { { .i = started.count }, { .p = started.texts } };
+	memset(&started, 0, sizeof started);
+	return found && (found->body || found->text) ? enter(found, values, 2) : 0.0 / 0.0;
 }
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
    the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */

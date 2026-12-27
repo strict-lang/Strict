@@ -1,30 +1,54 @@
-has methods Dictionary(Text, Texts)
+has methods Dictionary(Text, Text)
 has places Dictionary(Text, Text)
-has libraries = List(Text)
+has notes = List(Text)
 constant NoKernels = Dictionary(("strict_gpu_ptx", "\"\\00\""))
-constant missingLibrary = "obj/output/MissingSteps.dll"
 constant named = ("module {", "  llvm.mlir.global internal constant @cA_1(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Hello\\00\") : !llvm.array<22 x i8>", "  llvm.mlir.global internal @kA_1(1.5 : f64) : f64", "  llvm.mlir.global internal @dA_1(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>")
 constant counting = ("  func.func private @A_Count_1(%p0: f64) -> f64 {", "    %c = llvm.mlir.addressof @cA_1 : !llvm.ptr", "    %t = func.call @strict_text_constant(%c) : (!llvm.ptr) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
 constant main = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()", "    %one = arith.constant 1.0 : f64")
 constant ended = ("    %result = func.call @A_Count_1(%one) : (f64) -> f64", "    %code = arith.fptosi %result : f64 to i32", "    func.call @strict_rc_finished() : () -> ()", "    return %code : i32", "  }", "}")
-constant Sample = StepProgram.Read(named + counting + main + ended)
+constant Lines = named + counting + main + ended
+constant Module = Text.Combine(Lines, "\n")
+constant Sample = StepProgram.Read(Module)
 constant closed = "  }"
+constant ending = "\n" + closed + "\n"
 constant entry = "main"
 constant returned = "    return "
 constant function = "  func.func "
 constant starting = ("@strict_gc_init(", "@strict_rc_counted(", "@strict_rc_finished(", "llvm.addressofreturnaddress.p0")
-Read(lines Texts) StepProgram
-	StepProgram.Read(("module {", "}", "// device kernels") + named).places is NoKernels
-	mutable found = Dictionary(Text, Texts)
-	mutable placed = NoKernels
-	mutable start = 0
-	for lines.Slice(0, lines.Index("}"))
+constant Stored = "method "
+constant Parting = "\n\n"
+constant Version = "steps " + BinarySources.CompilerStamp
+Read(program Text) StepProgram
+	StepProgram.Read("module {\n}\n// device kernels\n" + named(1)).places is NoKernels
+	StepProgram.Read(Module).methods.Length is 2 and StepProgram.Read(Module).places.Length is 4
+	parts = (program.Substring(0, program.IndexOf("\n}")) + "\n").Split(ending)
+	StepProgram(Methods(parts), Places(parts))
+Cut(part Text) Number
+	Sample.Cut(counting(0) + "\nreturn") is 0 and Sample.Cut("a\n" + counting(0) + "\nreturn") is 2
+	Sample.Cut("a\n  func.func private @b() -> f64\n") is 34 and Sample.Cut("") is 0
+	start = part.LastIndexOf("\n" + function) + 1
+	end = part.IndexOf("\n", start)
+	header = end < 0 then "" else part.Substring(start, end - start)
+	header.StartsWith(function) and header.EndsWith("{") then start else part.Length
+Methods(parts Texts) Dictionary(Text, Text)
+	Sample.Methods(("a", counting(0) + "\nreturn"))("A_Count_1") is counting(0) + "\nreturn"
+	mutable found = Dictionary(Text, Text)
+	for parts
+		written = value.Substring(Cut(value))
+		if written is not ""
+			found(StepTable.Name(written)) = written
+	found
+Places(parts Texts) Dictionary(Text, Text)
+	Sample.Places((named(1), named(2) + "\n" + main(0) + "\nreturn")).Length is 3
+	mutable found = NoKernels
+	for Text.Combine(Heads(parts), "\n").Split("\n")
 		if value.StartsWith(LlvmGlobal.Prefix)
-			placed(StepTable.Name(value)) = Content(value)
-		start = value.StartsWith(function) and value.EndsWith("{") then index else start
-		if value is closed
-			found(StepTable.Name(lines(start))) = lines.Slice(start, index - start + 1)
-	StepProgram(found, placed)
+			found(StepTable.Name(value)) = Content(value)
+	found
+Heads(parts Texts) Texts
+	Sample.Heads("a\n" + main(0) + "\nreturn") is ("a\n")
+	for parts
+		value.Substring(0, Cut(value))
 Content(line Text) Text
 	Content("  llvm.mlir.global internal constant @c(\"a (b)\\00\") : !llvm.array<6 x i8>") is "\"a (b)\\00\""
 	Content("  llvm.mlir.global internal @k(-1.5 : f64) : f64") is "#-1.5"
@@ -47,60 +71,54 @@ IsStarting(line Text) Boolean
 Begin Texts
 	Sample.Begin.First is "  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {"
 	Sample.Begin.Slice(4, 3) is ("    %left = arith.sitofp %code : i32 to f64", "    return %left : f64", closed)
-	lines = methods(entry)
-	last = lines(lines.Length - 2)
+	lines = methods(entry).Split("\n")
+	last = lines.Last
 	code = last.Substring(returned.Length, last.IndexOf(LlvmStep.OfType) - returned.Length)
-	kept = Stay(lines.Slice(0, lines.Length - 2)) + ("    %left = arith.sitofp " + code + " : i32 to f64")
+	kept = Stay(lines.Slice(0, lines.Length - 1)) + ("    %left = arith.sitofp " + code + " : i32 to f64")
 	kept + "    return %left : f64" + closed
 Stay(lines Texts) Texts
 	Sample.Stay(main) is (main.First, main.Last)
 	for lines
 		if IsStarting(value) is false
 			value
-Mention(written Text) Texts
-	Sample.Mention("call_d_i 1 @a.b 2\nmov 1 &d_d@c\nreturn 1") is ("a.b", "c")
-	for written.Split("@")
-		if index > 0
-			value.Split("\n").First.Split(" ").First
-Keep(name Text) Texts native
-	Sample.Keep("A_Count_1") is ("strict_text_constant", "cA_1", "strict_text_length")
-	Sample.Keep("missing") is Error("MissingFunction: missing")
-	if name is not in methods
-		return Missing(name)
-	written = StepMethod(name is entry then Begin else methods(name)).Written
-	problem = Place(Mention(written)) + StepCode.Store(name, written)
-	problem is "" then Mention(written) else Error(problem + " in " + name)
-Missing(name Text) Texts native
-	Sample.Missing("missing") is Error("MissingFunction: missing")
-	StepCode.Has(name) then List(Text) else Error("MissingFunction: " + name)
-Place(names Texts) Text native
-	Sample.Place("missing") is ""
-	mutable problem = ""
+Kept Texts native
+	Sample.Kept is ("A_Count_1", "main")
+	StepCode.Connect > 0 and StepProgram(Dictionary(("strict_alloc", "")), NoKernels).Kept.Length is 0
+	for methods
+		if StepCode.IsCompiled(value.Key) is false
+			value.Key
+Translate(name Text) Text
+	Sample.Translate("A_Count_1").IndexOf("@strict_text_constant") > 0
+	StepMethod(name is entry then Begin else methods(name).Split("\n") + closed).Written
+Packed Text native
+	Sample.Packed.StartsWith(Version + "\n\nvalue strict_gpu_ptx \"\\00\"\n\nvalue cA_1 \"")
+	Renew("")
+Renew(previous Text) Text native
+	Sample.Renew(Sample.Packed) is Sample.Packed
+	StepProgram(Sample, notes = List(Text) + "sources 12").Packed.StartsWith(Version + "\n\nsources 12\n\nvalue ")
+	Sample.Renew(Sample.Packed.Replace("return 2", "return 7")).IndexOf("return 7") > 0
+	Sample.Renew(Sample.Packed.Replace("return 2", "return 7").Replace("steps ", "steps 1")) is Sample.Packed
+	ignore(StepCode.Connect)
+	Version + Parting + Text.Combine(notes + Values + Write(Keys(Kept), Past(previous)), Parting)
+Values Texts
+	Sample.Values.First is "value strict_gpu_ptx \"\\00\""
+	for places
+		"value " + value.Key + " " + value.Value
+Keys(names Texts) Texts native
+	Sample.Keys("main").First.StartsWith("main ") and Sample.Keys("main").First.Length is 37
+	Sample.Keys(("main", "A_Count_1")).First is Sample.Keys("main").First
 	for names
-		if value is not in methods and StepCode.Has(value) is false
-			problem = problem + Find(value)
-	problem
-Find(name Text) Text native
-	Sample.Find("missing") is ""
-	StepProgram(Sample.methods, Sample.places, missingLibrary).Find("missing") is ""
-	if name is in places
-		return StepCode.Place(name, places(name))
-	for libraries
-		if StepCode.IsLinked(name, value)
-			return ""
-	""
-Load Number native
-	StepCode.Connect > 0 and Sample.Load is 5
-	mutable pending = List(Mutable(Text)) + entry
-	mutable seen = Dictionary((entry, true))
-	mutable position = 0
-	for as long as position < pending.Length
-		for Keep(pending(position))
-			if value is not in seen
-				seen(value) = true
-				pending.Add(value)
-		position = position + 1
-	pending.Length
-Start Number native
-	Sample.Start is 5
-	StepCode.Connect > 0 and Load > 0 then StepCode.Enter(entry, List(Number)) else Number.NotFound
+		value + " " + StepCode.Digest(methods(value))
+Past(previous Text) Dictionary(Text, Text)
+	Sample.Past(Version + "\n\nvalue a 1\n\nmethod A 12\nreturn 1")("A 12") is "method A 12\nreturn 1"
+	Sample.Past("steps of another strict\n\nmethod A 12\nreturn 1").Length is 0
+	mutable found = Dictionary(Text, Text)
+	for previous.StartsWith(Version + Parting) then previous.Split(Parting) else List(Text)
+		if value.StartsWith(Stored)
+			found(value.Substring(Stored.Length, value.IndexOf("\n") - Stored.Length)) = value
+	found
+Write(keys Texts, past Dictionary(Text, Text)) Texts
+	Sample.Write("A_Count_1 12", Dictionary(("A_Count_1 12", "method A_Count_1 12\nreturn 1"))).First.EndsWith("return 1")
+	Sample.Write("A_Count_1 12", Dictionary(("A_Count_1 13", ""))).First.StartsWith("method A_Count_1 12\ncall_d_i 1 ")
+	for keys
+		value is in past then past(value) else Stored + value + "\n" + Translate(value.Split(" ").First)

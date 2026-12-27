@@ -12,7 +12,7 @@ constant webObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
 constant clangText = "clang"
 constant oText = " -o \""
-constant builtText = "Built "
+constant BuiltText = "Built "
 constant builtNativecache = ".built.nativecache"
 constant lockExtension = ".lock"
 constant optionsExtension = ".nativecache"
@@ -54,10 +54,10 @@ Build(platform Number, root Text) Text
 		return previous is outdated then Build(platform, root) else previous
 	output = base + "." + RandomSuffixRange.Random.Floor + Platform.LibraryExtension(platform)
 	built = Finish(parts.Link(output), output, library)
-	if built is builtText + library and File(LibraryParts.DepPath(output)).Exists
+	if built is BuiltText + library and File(LibraryParts.DepPath(output)).Exists
 		ignore(File(LibraryParts.DepPath(library)).Delete)
 		ignore(File(LibraryParts.DepPath(output)).Rename(LibraryParts.DepPath(library)))
-	stored = built is builtText + library then LibraryParts.Parse(LibraryParts.DepPath(library)) else inputs
+	stored = built is BuiltText + library then LibraryParts.Parse(LibraryParts.DepPath(library)) else inputs
 	Record(
 		library,
 		built,
@@ -75,9 +75,9 @@ Build(folder Text) Text
 	Directory.Change(project is "" then home else project)
 	inside = project is "" then folder else TypeSource.Inside(project, folder).Substring(2)
 	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, TypeSource.Root)
-	library = built.StartsWith(builtText) then Version(built.Substring(builtText.Length)) else ""
+	library = built.StartsWith(BuiltText) then Version(built.Substring(BuiltText.Length)) else ""
 	Directory.Change(home)
-	library is "" then built else builtText + (project is "" then "" else project + "/") + library
+	library is "" then built else BuiltText + (project is "" then "" else project + "/") + library
 Version(library Text) Text slow
 	Adding.Version("obj/output/Missing.dll") is "obj/output/Missing.dll"
 	File(versioned).Write("old") is not Error and File(Adding.Version(versioned)).ReadText is "old"
@@ -127,14 +127,14 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	compiled = Compile(missing, platform, root, options)
 	for previous
 		built = value is "" then compiled(missing.Index(files(index))) else value
-		built.StartsWith(builtText) then built.Substring(6) else built
+		built.StartsWith(BuiltText) then built.Substring(6) else built
 WaitObject(file Text, platform Number, root Text, options Text) Text slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
-	Adding.WaitObject(NativeSources.Adding.Files.First, Platform.Current, ".", "") is builtText + AdderObject
+	Adding.WaitObject(NativeSources.Adding.Files.First, Platform.Current, ".", "") is BuiltText + AdderObject
 	Directory.Create(probeDir + "/sub") is not Error and File(probeH).Write(probeVal1) is not Error
 	File(probeNested).Write(nestedDef) is not Error and File(probeC).Write(probeCode) is not Error
 	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
-	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "").StartsWith(builtText)
+	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "").StartsWith(BuiltText)
 	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", " -DVAL=2") is ""
 	File(probeLock).Delete is not Error and File(probeH).Write("#define VAL 2") is not Error
 	NativeLibrary(probeSource).WaitObject(probeC, Platform.Current, ".", "") is ""
@@ -200,7 +200,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 		target = Object(file, platform)
 		depTemp = LibraryParts.DepPath(Path(file).RemoveExtension.text + suffix)
 		built = Finish(value, Path(file).RemoveExtension.text + suffix, target)
-		inputs = LibraryParts.CollectDeps(depTemp, target, file, built is builtText + target)
+		inputs = LibraryParts.CollectDeps(depTemp, target, file, built is BuiltText + target)
 		Record(target, built, inputs, CacheKey(file, platform, root, options))
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
@@ -213,7 +213,7 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	File("obj/output/W.dll").Write("d") is not Error and File("obj/output/W.dll.nativecache").Write("k") is not Error
 	Process.Wait(0.02) is not Error and File("obj/output/W.h").Write("h") is not Error
-	Adding.Wait("obj/output/W.dll", List(Text) + "obj/output/W.h", "k") is builtText + "obj/output/W.dll"
+	Adding.Wait("obj/output/W.dll", List(Text) + "obj/output/W.h", "k") is BuiltText + "obj/output/W.dll"
 	File(probeLock).Delete is not Error and probeSource.Build(Platform.Current, ".", nativeCpu).Length is 1
 	File(probeCache).Write(probeLib.CacheKey(probeC, Platform.Current, ".", "") + "v0") is not Error
 	probeLib.WaitObject(probeC, Platform.Current, ".", "") is "" and File(probeLock).Delete is not Error
@@ -223,7 +223,7 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	began = Time.Now
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		if Text.Combine(Fusion.Read(target + optionsExtension), "\n") is options and WholeFile(target).IsFresh
-			return builtText + target
+			return BuiltText + target
 		failure = Failure(target, inputs, began)
 		if failure is not ""
 			return failure
@@ -252,7 +252,7 @@ Failure(target Text, inputs Texts, since Number) Text slow
 Finish(result ProcessResult, output Text, target Text) Text
 	Adding.Finish(ProcessResult(1, "", "no"), "obj/output/Cut.1.o", cut) is Failing
 	failure = "clang failed for " + target + ": " + result.error
-	result.HasFailed then failure else builtText + sources.Place(output, target)
+	result.HasFailed then failure else BuiltText + sources.Place(output, target)
 Record(target Text, built Text, inputs Texts, options Text) Text slow
 	File(cut + lockExtension).IsLocked and Adding.Record(cut, Failing, List(Text) + cutHeader, "") is Failing
 	File(cut + lockExtension).Exists is false and File(cut + builtNativecache).ReadText is Failing
@@ -260,14 +260,14 @@ Record(target Text, built Text, inputs Texts, options Text) Text slow
 	Adding.Record(cut, Failing, List(Text) + cutHeader, "") is Failing and File(cut + builtNativecache).Exists is false
 	File(cut + optionsExtension).Write("") is not Error and File(cut + lockExtension).IsLocked
 	File(cutHeader).Write("later") is not Error
-	Adding.Record(cut, builtText + cut, List(Text) + cutHeader, "") is builtText + cut
+	Adding.Record(cut, BuiltText + cut, List(Text) + cutHeader, "") is BuiltText + cut
 	File(cut + optionsExtension).Exists is false and File(cut + builtNativecache).Exists is false
 	isKept = IsSettled(target + lockExtension, inputs)
 	for (builtNativecache, optionsExtension)
 		ignore(File(target + value).Delete)
 	if isKept
 		File(target + builtNativecache).Write(built)
-	if isKept and built is builtText + target
+	if isKept and built is BuiltText + target
 		File(target + optionsExtension).Write(options)
 	if isKept is false
 		ignore(File(LibraryParts.DepPath(target)).Delete)

@@ -1,17 +1,19 @@
-has tools Toolchain
+has clang Text
+has files RuntimeFiles
 constant Optimized = "--target=nvptx64-nvidia-cuda -O2 -S -emit-llvm -Wno-override-module "
 constant gpuOptLl = ".gpu.opt.ll"
+constant quote = "\""
+constant Sample = MetalBuild("clang", RuntimeFiles.Shipped)
 Source(base Text) Text
-	MetalBuild(Toolchain.OnWindows).Source("obj/output/missing").StartsWith("clang failed")
-	output = " -o " + tools.Quote(base + gpuOptLl)
-	arguments = Optimized + tools.Quote(base + ".gpu.ll") + output
-	optimized = ToolRunner(tools.Locate("clang")).Execute(arguments)
+	Sample.Source("obj/output/missing").StartsWith("clang failed")
+	given = quote + base + ".gpu.ll" + quote
+	optimized = ToolRunner(clang).Execute(Optimized + given + " -o " + quote + base + gpuOptLl + quote)
 	if optimized.HasFailed
 		return "clang failed: " + optimized.error
-	prelude = RuntimeFiles(tools.root, tools.isSelf).Read("MetalPrelude.metal").Lines
+	prelude = files.Read("MetalPrelude.metal").Lines
 	Text.Combine(MetalShader(File(base + gpuOptLl).ReadLines).Source(prelude), "\n")
 Inline(host Text, source Text) Text
-	MetalBuild(Toolchain.OnWindows).Inline("module {\n}", "/").EndsWith("_ptx(\"/\\00\\00\") : !llvm.array<3 x i8>\n}")
+	Sample.Inline("module {\n}", "/").EndsWith("_ptx(\"/\\00\\00\") : !llvm.array<3 x i8>\n}")
 	constants = ConstantPool(TextOps.Joined, 0)
 	global = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"" + constants.Escape(source, false) + "\\00\\00\")"
 	length = constants.EscapedLength(source, false) + 2
