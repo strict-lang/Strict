@@ -4,7 +4,7 @@ constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
 constant switch = "STRICT_RUN"
 constant emitted = ".emitted"
 constant Following = "follow"
-constant quotedJoin = "\" \""
+constant quotes = "\" \""
 constant lookSeconds = 0.1
 constant looping = "has limit = 20 with value.Bits is 32\nRun Number\n\tAll(1000000).Length\nAll(count Number) Float32s\n\tfor count\n\t\tHalf(index / count)\nHalf(a Number) Number\n\tmutable x = a\n\tfor limit\n\t\tx = x * 0.5\n\tx"
 constant calling = "obj/output/StepInputs/native/Changing.c"
@@ -105,14 +105,15 @@ Finish(code Number, setting = Process.Variable(switch)) Number native
 	if IsStepped(setting) is false or code is not 0
 		return code
 	image = File(StepImage.Place(arguments(1))).ReadText
+	ignore(CommandLimit(arguments).Armed)
 	ignore(IsWatched)
 	image is Error then Error(image.Name) else StepImage(image).Start(arguments.Slice(1, arguments.Length - 1))
 IsWatched Boolean native
 	StepCode.IsRunning(Process.Id) and StepCode.IsRunning(0) is false
-	StepCode.IsFollowing(StepImage.Place(arguments(1)), "\"" + Watching.Replace("|", quotedJoin) + "\"")
+	StepCode.IsFollowing(StepImage.Place(TypeSource.Absolute(arguments(1))), "\"" + Watching.Replace("|", quotes) + "\"")
 Watching Text
-	Running.Watching.EndsWith("|follow|Examples/Sum.strict|" + Process.Id)
-	Text.Combine((Process.Current.executable, Following, arguments(1), Process.Id to Text), "|")
+	Running.Watching.EndsWith("|follow|" + TypeSource.Absolute("Examples/Sum.strict") + "|" + Process.Id)
+	Text.Combine((Process.Current.executable, Following, TypeSource.Absolute(arguments(1)), Process.Id to Text), "|")
 Host native
 	StepRequest((StepTests.Starting, "obj/output/NoTested.steps")).Host is Error
 	if arguments(0) is StepTests.Starting
@@ -135,9 +136,12 @@ Watch(source Text) native
 			files = Collect(source)
 		last = now
 		Process.Wait(lookSeconds)
+IsCurrent(source Text, inputs Text) Boolean native
+	Stepping.IsCurrent("obj/output/Missing.strict", "") is false
+	image = File(StepImage.Place(source)).ReadText
+	image is Error then false else StepImage(image).IsFrom(inputs)
 Report(source Text, inputs Text) native
-	Stepping.Report("obj/output/Missing.strict", "") is Error
-	if StepImage(File(StepImage.Place(source)).ReadText).IsFrom(inputs)
+	if IsCurrent(source, inputs)
 		return
 	ran = Process.RunTool(Process.Current.executable, Scripted.Linking + " \"" + source + "\"")
 	if (ran.Output + ran.error).Trim is not ""

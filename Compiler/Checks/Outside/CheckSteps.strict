@@ -8,6 +8,7 @@ constant summing = "Sum Number slow\n\tRolling.Sum > 0\n\tmutable sum = 0\n\tfor
 constant all = "All List(Rolled) slow\n\tRolling(count = 2).All.Length is 2\n\tfor count\n\t\tCreate(index + 1)\n"
 constant making = "Create(seed Number) Rolled slow\n\tRolling.Create(1).red > 0\n\tmutable random = PseudoRandom(seed)\n\tRolled(random)"
 constant ending = "has logger\nRun\n\tlogger.Log(Asked(1e300))\nAsked(at Number) Number slow\n\tFalling.Asked(1) is 0\n\t7.Bytes(at)(0)\n"
+constant moving = "has logger\nRun\n\tDirectory.Create(\"deeper\")\n\tDirectory.Change(\"deeper\")\n\tProcess.Wait(3)\n\tlogger.Log(\"moved\")\n"
 constant chosen = "steps"
 constant told = "at Falling.Run in Falling.strict"
 constant judged = "The new VM gives the same results as the old one"
@@ -27,7 +28,9 @@ Judge slow
 	File("Rolled.strict").Write(rolled)
 	File("Rolling.strict").Write(starting + keyed + summing + all + making)
 	File("Falling.strict").Write(ending)
+	File("Moving.strict").Write(moving)
 	Expect("Rolling")
+	Expect("Moving")
 	Trace(Output("Falling", chosen))
 Expect(program Text) slow
 	old = Output(program, "")
