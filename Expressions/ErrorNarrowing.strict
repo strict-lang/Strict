@@ -114,13 +114,14 @@ Alternative(type Text, written Text) Text
 			return value
 	""
 Chosen(type Text, declared Text) Text
-	plain.Chosen("Text", "Number or Text") is "Text" and plain.Chosen("Boolean", "Number or Text") is "Number"
+	plain.Chosen("Text", "Number or Text") is "Text" and plain.Chosen("Boolean", "Number or Text") is "Number or Text"
 	plain.Chosen("Number or Text", "Number") is "Number or Text" and plain.Chosen("Text", "Number") is "Number"
 	plain.Chosen("Numbers", "Number or List(Number)") is "List(Number)"
-	if Alternatives(type).Length > 1
-		return type
+	arguments = ArgumentTypes(inference)
+	if Alternatives(type).Length > 1 or arguments.IsBaseMismatch(type, declared)
+		return Alternatives(type).Length > 1 then type else declared
 	for Alternatives(declared)
-		if ArgumentTypes(inference).IsBaseMismatch(type, value) is false
+		if arguments.IsBaseMismatch(type, value) is false
 			return value
 	Alternatives(declared).First
 Alternatives(type Text) Texts
@@ -159,6 +160,8 @@ IsHeld(type Text, declared Text) Boolean
 IsAccepted(type Text, declared Text) Boolean
 	plain.IsAccepted("Text", "Number or Text") and plain.IsAccepted("Boolean", "Number or Text") is false
 	arguments = ArgumentTypes(inference)
+	if arguments.IsBaseMismatch(type, declared)
+		return false
 	for Alternatives(declared)
 		if arguments.Mismatch(List(Text) + type, List(Text) + value) is Number.NotFound
 			return true

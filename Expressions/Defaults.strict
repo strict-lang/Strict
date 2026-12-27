@@ -10,6 +10,7 @@ constant Sampled = Defaults(("has x Number", "Add(a Number) Number", "\ta"))
 constant Fresh = Defaults(List(Text)).Constructors(KnownTypes.NoMembers, ("a", "b"), Paired).names.Length
 constant Adding = Defaults(("A(x Number) N", "\tx"))
 constant Named = Scope("A", "N")
+constant None = KnownTypes.NoMembers
 constant Computed = ("constant Level = Compute", "constant Steps = Level", "constant Other = Box", "constant Loop = Loop", "Compute Number", "\t3")
 constant Widths = Defaults(List(Text) + "has width Number with value > 0")
 constant Empty = Defaults(List(Text))
@@ -79,10 +80,15 @@ Of(methods Scope, members Scope, names Texts, knownNames Texts = List(Text)) Sco
 	" constrained" is not in Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").names
 	Widths.Of(KnownTypes.NoMembers, KnownTypes.NoMembers, List(Text)).TypeOf(" constrained") is "true"
 	Adding.Parameters(Named, true).TypeOf(" trait") is "true" and Adding.Parameters(Named, false).TypeOf(" trait") is ""
+	Defaults(("constant Red", "constant Blue")).Of(None, None, List(Text)).TypeOf(ValueFits.Enumerated) is ValueFits.Marked
+	Defaults(("constant Red", "has number")).Of(None, Named, "A").TypeOf(ValueFits.Enumerated) is ""
+	Empty.Of(None, None, List(Text)).TypeOf(ValueFits.Enumerated) is ""
 	Defaults(("A(x Number) N", "\tA(1) is 1", "\tx")).Parameters(Named, false).TypeOf("A types") is "Number"
 	parameters = Add(Parameters(methods, TypeShape(lines).IsContract, knownNames), knownNames)
 	kind = Constraint.Kind(lines)
-	Constructors(kind is "" then parameters else parameters.With(TypeShape.Constrained, kind), names, members)
+	limited = kind is "" then parameters else parameters.With(TypeShape.Constrained, kind)
+	isEnumerated = members.names.Length is 0 and lines.Length > 0 and lines.First.StartsWith(constantText)
+	Constructors(isEnumerated then limited.With(ValueFits.Enumerated, ValueFits.Marked) else limited, names, members)
 ConstantType(name Text) Text
 	Defaults(("has a = B", "constant B = 3")).ConstantType("B") is "Number"
 	Defaults(List(Text)).ConstantType("B") is ""

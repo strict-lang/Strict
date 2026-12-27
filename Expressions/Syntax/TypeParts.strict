@@ -1,0 +1,30 @@
+has type Text
+constant Pairs = TypeParts("List(Text, List(Text, Number)s)")
+constant Either = TypeParts("Number or List(Text or Number)")
+constant mutableOf = "Mutable("
+constant OrText = " or "
+Arguments Texts
+	Pairs.Arguments is ("Text", "List(Text, Number)s") and TypeParts("Text").Arguments.Length is 0
+	start = type.IndexOf("(") + 1
+	if start is 0
+		return List(Text)
+	for TypeParts(type.Substring(start, type.Length - start - 1)).Split(",")
+		TypeParts(value).Bare
+Split(mark Text) Texts
+	Either.Split(OrText) is ("Number", "List(Text or Number)")
+	mutable parts = List(Mutable(Text))
+	mutable depth = 0
+	for type.Split(mark)
+		if depth is 0
+			parts.Add(value.Trim)
+		else
+			parts(parts.Length - 1) = parts.Last + mark + value
+		depth = depth + value.Count("(") - value.Count(")")
+	parts
+Bare Text
+	TypeParts("Mutable(List(Number))").Bare is "List(Number)" and TypeParts("Number").Bare is "Number"
+	start = mutableOf.Length
+	type.StartsWith(mutableOf) then TypeParts(type.Substring(start, type.Length - start - 1)).Bare else type
+Base Text
+	TypeParts("Wrap(Text)").Base is "Wrap" and TypeParts("Text").Base is "Text"
+	type.Split("(").First

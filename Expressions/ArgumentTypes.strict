@@ -338,7 +338,10 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	named = inference.types.ParametersOf(instance, method, arguments.Length)
 	isWhole = arguments.Length is members.Length or (named - inference.types.MembersOf(instance).names).Length > 0
 	isMade = method is Implicit.From and (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
-	isMade and isWhole then Number.NotFound else Mismatch(arguments, types)
+	isKept = method is Implicit.From or ListFits(inference.types).IsList(instance) or instance.StartsWith(dictionary)
+	valued = ValueFits(inference.types.names, inference.types.members, inference.types.parameters)
+	given = isKept then arguments else valued.Spell(arguments, types)
+	isMade and isWhole then Number.NotFound else Mismatch(given, types)
 Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""
 	Sizing.IsBaseMismatch(TypeName.Number, "Count") is false
@@ -349,7 +352,7 @@ Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Arguments(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ("Area")
 	constant tagging = ArgumentTypes(TypeInference(HiddenType.Tagged, Shapes))
 	tagging.Match((TypeName.Number, TypeName.Text), (TypeName.Text, TypeName.Number), "Tag", Implicit.From) is 0
-	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", TypeName.Number) is false
+	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", TypeName.Number)
 	Odd.IsBaseMismatch(TypeName.Text, "Character") is false and Odd.IsBaseMismatch(TypeName.Text, "Word") is false
 	for Range(call.Kind is NodeKind.MethodCall then 1 else 0, call.children.Length)
 		inference.TypeOf(call.children(value), scope, current)
@@ -418,17 +421,16 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	ArgumentTypes(TypeInference(DefaultInstance.Bags, Shapes)).IsBaseMismatch("Texts", "Bag") is false
 	Listing.IsBaseMismatch("Texts", "Dictionary(Text, Number)") and Listing.IsBaseMismatch("List(Number, Text)", "Numbers")
 	(Listing.IsBaseMismatch("Character", TypeName.Text) or Sizing.IsBaseMismatch(TypeName.Text, TypeName.Text)) is false
-	if HiddenType(inference).IsUntraited(argument, parameter)
-		return true
 	types = inference.types
+	valued = ValueFits(types.names, types.members, types.parameters, types.positions)
+	if HiddenType(inference).IsUntraited(argument, parameter) or valued.IsWrong(argument, parameter)
+		return true
 	fits = ListFits(types)
 	isComposite = Composition(types).IsComposite(parameter) and Instantiation.IsBaseName(parameter) is false
 	isListed = fits.IsList(argument) or argument.StartsWith(dictionary)
 	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or isListed)
 	isChar = argument is "Character" and parameter is in (TypeName.Boolean, TypeName.Number)
-	isUnnumbered = argument is TypeName.Number and TypeName.Number is not in types.MembersOf(parameter).types
-	isPart = Composition(types).IsPart(argument, parameter) or isListed and fits.IsHeld(argument, parameter) is false
-	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text or isUnnumbered or isPart
+	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text
 	isUnfit = fits.IsUnmapped(argument, parameter) or fits.IsMixing(argument, parameter)
 	isScalar or isChar or isUnfit or fits.IsLone(argument, parameter) or isComposite and isUnheld
 IsListed(types Texts) Boolean
@@ -449,7 +451,7 @@ IsScalar(type Text) Boolean
 	Erring.IsMismatch("Error", TypeName.Number) is false
 	Sizing.IsWrongElement("Count", "Areas") is false
 	Sizing.IsMismatch("Xyz", "Area") is false and Sizing.IsBaseMismatch(TypeName.Boolean, TypeName.Number)
-	Sizing.IsBaseMismatch("Count", "Area") is false
+	Sizing.IsBaseMismatch("Count", "Area")
 	Sizing.IsBaseMismatch(TypeName.Text, "Area")
 	Odd.CountIssue(Made, "Pair", List(Text) + TypeName.Number, 0) is ""
 	Sizing.Issue(Node(NodeKind.MethodCall, "Area", Copies(0).children), Counted, Counted).StartsWith("Copy") is false

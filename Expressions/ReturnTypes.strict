@@ -164,7 +164,7 @@ IsHandled(condition Text, returned Text) Boolean
 Other(type Text, declared Text) Text
 	naming.Other("Text", TypeName.Number) is "ReturnTypeMismatch: a Text is returned for Number"
 	(naming.Other("Boolean", "Numbers") + naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
-	naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and naming.Other("Booleans", "Texts") is ""
+	naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and naming.Other("Booleans", "Texts") is not ""
 	(naming.Other("Number", "Number") + naming.Other("Text", "None") + naming.Other("Count", "Count")) is ""
 	(naming.Other("Texts", "Texts") + naming.Other("Unknown", TypeName.Number) + naming.Other("Characters", "Text")) is ""
 	naming.Other("Numbers", "Number").EndsWith("Numbers is returned for Number") and naming.Other("Count", "Number") is ""
@@ -175,12 +175,11 @@ Other(type Text, declared Text) Text
 	types = inference.types
 	isRecord = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isUnlisted = types.IsPlural(declared) and (isRecord or type is "Boolean") and ListFits(types).IsList(type) is false
-	isSame = types.IsPlural(type) and types.ElementType(type) is types.ElementType(declared)
-	arguments = ArgumentTypes(inference)
-	isBase = arguments.IsBaseMismatch(type, declared) and (isSame is false or declared is types.ElementType(type))
-	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
-	isBare = isSingular and declared is not in types.MembersOf(type).types
-	isOther = isBase or isUnlisted or isBare or IsFlagged(type, declared) or Composition(types).IsUnpaired(type, declared)
+	isListed = types.IsPlural(type) and declared.StartsWith(ListFits.Mapping) is false
+	isSame = isListed and types.ElementType(type) is types.ElementType(declared)
+	isLost = isSame is false or declared is types.ElementType(type)
+	isBase = isLost and ArgumentTypes(inference).IsBaseMismatch(type, declared)
+	isOther = isBase or isUnlisted or IsFlagged(type, declared) or Composition(types).IsUnpaired(type, declared)
 	isWrong = type is not in (TypeName.Error, "ErrorWithValue") and isOther
 	isWrong then returnTypeMismatchA + type + isReturnedFor + declared + Composition(types).Write(type, declared) else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text

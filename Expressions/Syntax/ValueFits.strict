@@ -1,0 +1,177 @@
+has names Texts
+has members Scopes
+has parameters Scopes
+has positions = Dictionary(Text, Number)
+constant Depth = 5
+constant None = Scope(List(Text), List(Text))
+constant Sample = ValueFits(
+	("Number", "Text", "Character", "Meter", "Plain", "Shape", "Square", "Bag", "Wrap", "Boolean", "Tone"),
+	(
+		Scope("iterator", "Iterator"),
+		Scope("characters", "Characters"),
+		Scope("number", "Number"),
+		Scope("number", "Number"),
+		Scope(("Name", "Size"), ("Text", "Number")),
+		None,
+		Scope(("shape", "Side"), ("Shape", "Number")),
+		Scope("numbers", "Numbers"),
+		Scope("Item", "Generic"),
+		None,
+		None
+	),
+	(
+		None,
+		None,
+		Scope(("from", "from types"), ("text", "Text")),
+		None,
+		None,
+		None,
+		None,
+		None,
+		None,
+		None,
+		Scope(Enumerated, Marked)
+	)
+)
+constant open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
+constant plain = ("Boolean", "Number", "Text")
+constant listOf = "List("
+constant mapOf = "Dictionary("
+constant spelled = ("Text", "Character", "Characters")
+constant trait = " trait"
+constant Enumerated = " enumerated"
+constant Marked = "true"
+constant fromTypes = "from types"
+IsWrong(given Text, wanted Text) Boolean
+	Sample.IsWrong("Texts", "Numbers") and Sample.IsWrong("Numbers", "Texts") and Sample.IsWrong("Texts", "List(Numbers)")
+	Sample.IsWrong("Numbers", "Dictionary(Text, Number)") and Sample.IsWrong("Numbers", "Number or Text")
+	Sample.IsWrong("Boolean", "Number or Text") and Sample.IsWrong("Number", "Number or Text") is false
+	Sample.IsWrong("Character", "Plain") and Sample.IsWrong("Meter", "Plain") and Sample.IsWrong("Character", "Numbers")
+	Sample.IsWrong("Numbers", "Character") and Sample.IsWrong("Number", "Character") is false
+	Sample.IsWrong("Character", "Meter") and Sample.IsWrong("Number", "Meter") is false
+	Sample.IsWrong("Shape", "Numbers") and Sample.IsWrong("Shape", "Number") and Sample.IsWrong("Shape", "Square")
+	Sample.IsWrong("Wrap(Text)", "Number") and Sample.IsWrong("Wrap(Number)", "Number") is false
+	Sample.IsWrong("Plain", "Number") is false and Sample.IsWrong("Square", "Shape") is false
+	Sample.IsWrong("Tones", "Numbers") is false and Sample.IsWrong("Tone", "Meter") and Sample.IsWrong("Shapes", "Numbers")
+	Fits(given, wanted, Depth) is false
+Fits(given Text, wanted Text, depth Number) Boolean
+	Sample.Fits("Text", "Text", 1) and Sample.Fits("Texts", "Numbers", 0) and Sample.Fits("Unknown", "Number", 1)
+	Sample.Fits("Mutable(Number)", "Number", 1) and Sample.Fits("Number", "Missing", 1)
+	Sample.Fits("Number or Text", "Text", 2) and Sample.Fits("Number or Text", "Boolean", 2) is false
+	if depth is 0 or given is wanted or given is in open or TypeParts(wanted).Base is in open
+		return true
+	first = TypeParts(TypeParts(given).Bare).Split(TypeParts.OrText)
+	second = TypeParts(TypeParts(wanted).Bare).Split(TypeParts.OrText)
+	if first.Length + second.Length > 2 or first.First is not given or second.First is not wanted
+		return IsOneFitting(first, second, depth)
+	if IsList(wanted)
+		return IsKnown(given) is false or IsListFitting(given, wanted, depth)
+	isOpen = IsKnown(given) is false or IsKnown(wanted) is false or TypeParts(given).Base is TypeParts(wanted).Base
+	isOpen or IsHeld(given, wanted, depth) or IsTaken(given, wanted, depth)
+IsOneFitting(given Texts, wanted Texts, depth Number) Boolean
+	Sample.IsOneFitting(("Boolean", "Text"), ("Number", "Boolean"), 2)
+	Sample.IsOneFitting(("Text", "Texts"), ("Number", "Boolean"), 2) is false
+	Sample.IsOneFitting("Plain", ("Number", "Text"), 2) is false
+	Sample.IsOneFitting("Meter", ("Number", "Text"), 2)
+	for first, second in given, wanted
+		isMixed = wanted.Length > 1 and first is not second and second is in plain
+		isHidden = isMixed and (first is TypeName.Character or Of(first, members).types.Length > 1)
+		if isHidden is false and Fits(first, second, depth - 1)
+			return true
+	false
+IsListFitting(given Text, wanted Text, depth Number) Boolean
+	Sample.IsListFitting("Text", "Texts", 2) and Sample.IsListFitting("Text", "Numbers", 2) is false
+	Sample.IsListFitting("List(Text, Number)", "List(Text, Number)", 2)
+	Sample.IsListFitting("List(Number, Text)", "List(Text, Number)", 2) is false
+	Sample.IsListFitting("Dictionary(Text, Number)", "Dictionary(Text, Text)", 3) is false
+	Sample.IsListFitting("Text", "Unknowns", 2) and Sample.IsListFitting("Text", "Generics", 2)
+	Sample.IsListFitting("Range", "Numbers", 2) and Sample.IsListFitting("Range", "Texts", 2) is false
+	Sample.IsListFitting("Bag", "Numbers", 2) and Sample.IsListFitting("Text", "Characters", 2)
+	items = Items(given)
+	kinds = Items(wanted)
+	if items.Length is 0 or kinds.First is given
+		return kinds.First is in open + given or IsHeld(given, wanted, depth)
+	isPaired = items.Length > 1 and kinds.Length > 1
+	for items
+		if Fits(value, kinds((isPaired then index else 0).Minimum(kinds.Length - 1)), depth - 1) is false
+			return false
+	true
+IsHeld(given Text, wanted Text, depth Number) Boolean
+	Sample.IsHeld("Plain", "Text", 1) and Sample.IsHeld("Plain", "Texts", 1) is false
+	Sample.IsHeld("Wrap(Text)", "Text", 1) and Sample.IsHeld("Wrap(Text)", "Number", 1) is false
+	Sample.IsHeld("Tone", "Number", 1) and Sample.IsHeld("Tone", "Boolean", 1) is false
+	isEnumerated = Of(given, parameters).TypeOf(Enumerated) is Marked and wanted is in (TypeName.Number, TypeName.Text)
+	if depth is 0 or isEnumerated
+		return isEnumerated
+	filled = TypeParts(given).Arguments
+	for Of(given, members).types
+		isFilled = value is TypeName.Generic and filled.Length > 0
+		kind = isFilled then filled(index.Minimum(filled.Length - 1)) else TypeParts(value).Bare
+		if kind is wanted or kind is TypeName.Generic or IsSame(kind, wanted) or IsHeld(kind, wanted, depth - 1)
+			return true
+	false
+IsTaken(given Text, wanted Text, depth Number) Boolean
+	Sample.IsTaken("Number", "Meter", 2) and Sample.IsTaken("Character", "Meter", 2) is false
+	Sample.IsTaken("Text", "Character", 2) and Sample.IsTaken("Texts", "Character", 2) is false
+	Sample.IsTaken("Meter", "Shape", 2) and Sample.IsTaken("Number", "Missing", 2) is false
+	Sample.IsTaken("Numbers", "Number", 2) is false
+	kinds = Of(wanted, members).types
+	if Of(wanted, parameters).TypeOf(trait) is Marked
+		return IsList(given) or given is in plain + TypeName.Character
+	if wanted is in plain or given + wanted is "TextCharacter"
+		return wanted is not in (TypeName.Number, TypeName.Boolean) and given is in spelled
+	isAlike = given is not TypeName.Character and kinds is Of(given, members).types
+	if kinds.Length is 0 or kinds.Length is 1 and (kinds.First is given or isAlike)
+		return kinds.Length > 0 or IsKnown(wanted) or given is not in plain
+	if IsMade(given, wanted) or kinds.Length > 1 or depth is 0
+		return IsMade(given, wanted)
+	isListed = IsList(kinds.First)
+	isListed then IsList(given) and Fits(given, kinds.First, depth - 1) else IsTaken(given, kinds.First, depth - 1)
+IsMade(given Text, wanted Text) Boolean
+	Sample.IsMade("Text", "Character") and Sample.IsMade("Number", "Character") is false
+	scope = Of(wanted, parameters)
+	for scope.names
+		if value is fromTypes and scope.types(index) is given
+			return true
+	false
+IsSame(kind Text, wanted Text) Boolean
+	Sample.IsSame("Numbers", "List(Number)") and Sample.IsSame("Numbers", "Texts") is false
+	Sample.IsSame("Number", "Text") is false
+	IsList(kind) and IsList(wanted) and (Items(kind) is Items(wanted) or TypeName.Generic is in Items(kind))
+IsKnown(type Text) Boolean
+	Sample.IsKnown(TypeName.Character) and Sample.IsKnown("Meter")
+	Sample.IsKnown("Text") and Sample.IsKnown("Meters") and Sample.IsKnown("Missing") is false
+	IsList(type) or type is in plain + TypeName.Character or Index(TypeParts(type).Base) >= 0
+IsList(type Text) Boolean
+	Sample.IsList("Numbers") and Sample.IsList("Dictionary(Text, Number)") and Sample.IsList("Wrap(Text)") is false
+	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or IsPlural(type)
+IsPlural(type Text) Boolean
+	Sample.IsPlural("Numbers") and Sample.IsPlural("Number") is false and Sample.IsPlural("s") is false
+	type.Length > 1 and type.EndsWith("s") and Index(type) < 0
+Items(type Text) Texts
+	Sample.Items("Numbers") is ("Number") and Sample.Items("Number").Length is 0
+	Sample.Items("List") is (TypeName.Generic) and Sample.Items("Range") is (TypeName.Number)
+	Sample.Items("List(Text, Number)s") is ("List(Text, Number)")
+	Sample.Items("List(Text, Mutable(Number))") is ("Text", "Number")
+	Sample.Items("Dictionary(Text, Number)") is ("List(Text, Number)")
+	if type.EndsWith("s") and IsList(type)
+		return List(Text) + type.Substring(0, type.Length - 1)
+	if type.StartsWith(mapOf)
+		return List(Text) + (listOf + type.Substring(mapOf.Length))
+	if type is TypeName.Range
+		return List(Text) + TypeName.Number
+	listed = type.StartsWith(listOf) then TypeParts(type).Arguments else List(Text)
+	type is TypeName.List then listed + TypeName.Generic else listed
+Of(type Text, scopes Scopes) Scope
+	Sample.Of("Meter", Sample.members).types is ("Number") and Sample.Of("Missing", Sample.members).types.Length is 0
+	at = Index(TypeParts(type).Base)
+	at < 0 or at >= scopes.Length then None else scopes(at)
+Index(name Text) Number
+	Sample.Index("Text") is 1 and Sample.Index("Missing") is -1
+	positions.Length is 0 then names.Index(name) else name is in positions then positions(name) else Number.NotFound
+Spell(arguments Texts, types Texts) Texts
+	Sample.Spell(("Numbers", "Numbers"), ("Texts", "Number")) is ("Texts", "Numbers")
+	Sample.Spell("Number", "Texts") is ("Number") and Sample.Spell("Range", "Texts") is ("Range")
+	for arguments
+		isSpelled = index < types.Length and IsList(value) and Items(types(index)) is (TypeName.Text)
+		isSpelled then types(index) else value
