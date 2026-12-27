@@ -122,6 +122,7 @@ Compare(node Node, block CodeBlock) Node
 	Plain.StepOf(Node(NodeKind.MethodCall, "Greet", (One, One)), Empty) is ""
 	Stepping.StepOf(Node(NodeKind.Binary, "-", (One, Price)), Empty) is "0.01"
 	Stepping.StepOf(Node(NodeKind.Binary, "*", (Price, Price)), Empty) is ""
+	Stepping.StepOf(Node(NodeKind.Binary, "+", (Hi, Plain.Wrap(One, "0.01"))), Empty) is ""
 	step = Finest(StepOf(node.children(0), block), StepOf(node.children(1), block))
 	if step is ""
 		return node
@@ -133,7 +134,8 @@ StepOf(node Node, block CodeBlock) Text
 	if isStepped then values.TypeOf(node.children(0), block) is "Number" else false
 		return node.children(1).text
 	if node.Kind is NodeKind.Binary and node.text is in ("+", "-")
-		return Finest(StepOf(node.children(0), block), StepOf(node.children(1), block))
+		step = Finest(StepOf(node.children(0), block), StepOf(node.children(1), block))
+		return values.TypeOf(node, block) is TypeName.Text then "" else step
 	owner = node.Kind is NodeKind.Member then values.TypeOf(node.children(0), block) else values.target.TypeName
 	method = node.Kind is NodeKind.Identifier then block.scope.TypeOf(CodeBlock.ErrorMarker) + " " else ""
 	scope = values.inference.types.ParameterScope(owner)
