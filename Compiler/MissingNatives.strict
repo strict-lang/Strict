@@ -8,7 +8,7 @@ constant Holder = MemberEntry("libraryBuilder", "Strict/Runtime/LibraryBuilder",
 constant Built = MethodEntry(Building, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 constant Library = TypeEntry("Strict/Compiler/NativeLibrary", List(MemberEntry) + Holder, List(MethodEntry) + Built)
 constant builders = MissingNatives(List(TypeEntry) + Builder, "Runtime/Foreign.strict", ".")
-constant raisedNames = ("Error", "Name", "Stacktrace", "List(Stacktrace)")
+constant raisedNames = ("Error", "Stacktrace", "List(Stacktrace)")
 constant strictPrefix = "Strict/"
 constant errorSource = "/Error.strict"
 constant raising = TypeEntry("Error", List(MemberEntry) + Holder, List(MethodEntry) + Built)
@@ -34,7 +34,7 @@ constant halved = MissingNatives(
 )
 Complete List(TypeEntry) native
 	MissingNatives(List(TypeEntry) + Foreign.Adder, "Runtime/Foreign.strict", ".").Complete is (Foreign.Adder)
-	builders.Complete.Length is 5 and builders.Complete(1).Name is "Strict/Error"
+	builders.Complete.Length is 4 and builders.Complete(1).Name is "Strict/Error"
 	for types
 		if IsUnsourced(value)
 			raised = Execute.Load(FileCompiler.Normalize(TypeSource.Root + errorSource), root, false)
@@ -45,7 +45,7 @@ Qualify(loaded List(TypeEntry)) List(TypeEntry)
 	builders.Qualify(List(TypeEntry) + raising).First.methods.Length is 0
 	builders.Qualify((Builder, raising)).Length is 1
 	builders.Qualify(
-		List(TypeEntry) + TypeEntry("Strict/Name", List(MemberEntry), List(MethodEntry))
+		List(TypeEntry) + TypeEntry("Strict/Stacktrace", List(MemberEntry), List(MethodEntry))
 	).Length is 1
 	for loaded
 		short = value.Name.StartsWith(strictPrefix) then value.Name.Substring(strictPrefix.Length) else value.Name
