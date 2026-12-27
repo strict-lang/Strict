@@ -13,7 +13,7 @@ constant Byting = ParallelEmit(
 			"Byted",
 			StepFacts.Doubled.parameters,
 			"Strict/Bytes",
-			(List(InstructionEntry) + PlaceSpans.Bytings.method.instructions(0)) + StepFacts.Doubled.instructions.Slice(1, 5)
+			(List(InstructionEntry) + PlaceSpans.Bytings.method.instructions(0)) + StepFacts.Doubled.instructions.Slice(1, 6)
 		)
 	),
 	2

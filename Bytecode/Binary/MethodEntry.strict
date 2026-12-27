@@ -186,11 +186,14 @@ IsWritingResult(position Number) Boolean
 	Collected.IsWritingResult(1)
 	MethodEntry(GoRun, instructions = endless).IsWritingResult(1) is false
 	CountingLoop.IsWritingResult(0) is false
-	mutable at = position + 1
-	end = LoopEndOf(position)
-	for as long as at < end
-		entry = instructions(at)
+	constant inner = List(InstructionEntry) + loopEntry + Collected.instructions.Slice(2, 2)
+	constant around = Collected.instructions.Slice(0, 3) + inner + Collected.instructions(3)
+	MethodEntry(GoRun, instructions = around).IsWritingResult(1) is false
+	mutable isWriting = false
+	for Range(position + 1, LoopEndOf(position))
+		entry = instructions(value)
 		if entry.kind is InstructionType.InvokeWriteToList and entry.texts.Last is "forResult"
-			return -1 is not in instructions(end).payload
-		at = entry.kind is InstructionType.LoopBegin then LoopEndOf(at) + 1 else at + 1
-	false
+			if LoopBeginOf(value) is not position
+				return false
+			isWriting = true
+	isWriting and -1 is not in instructions(LoopEndOf(position)).payload

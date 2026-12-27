@@ -1,0 +1,38 @@
+has marks Texts
+Later Numbers
+	EchoedTurns("a", "b", "c").Later is (0, 1, 1, 2)
+	for marks
+		if index > 0
+			index
+		else
+			for 2
+				value
+Earlier Texts
+	EchoedTurns("a", "b", "c").Earlier is ("a", "b0", "b1", "c0", "c1")
+	for marks
+		if index > 0
+			for 2
+				outer + value
+		else
+			value
+Between Numbers
+	EchoedTurns("a", "b", "c").Between is (0, 1, 1, 0, 1, 10, 11)
+	for marks
+		if value is "a"
+			for 2
+				value
+		else if value is "b"
+			index
+		else
+			for y, x in 2, 2
+				y * 10 + x
+Falling Numbers
+	EchoedTurns("a", "b", "c").Falling is (5, 0, 1, 0)
+	for marks
+		if index is 0
+			5
+		else
+			mutable left = index
+			for as long as left > 0
+				left = left - 1
+				left
