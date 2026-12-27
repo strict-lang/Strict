@@ -135,8 +135,11 @@ InitialOf(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen
 	gen = given.target.fullName is "" then Generator else given
 	end = header.tokens.Index(Keyword.With) is -1 then header.tokens.Length else header.tokens.Index(Keyword.With)
 	raw = Parser(header.tokens).ParseRange(equals + 1, end)
-	Initial(ConstantCalls(inference).Unshadow(raw, Unscoped.With("self type", gen.target.TypeName), gen.methods), gen)
-Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator) List(InstructionEntry)
+	node = ConstantCalls(inference).Unshadow(raw, Unscoped.With("self type", gen.target.TypeName), gen.methods)
+	Initial(node, gen, Steps(header.tokens).Of(1))
+Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator, step = "") List(InstructionEntry)
+	constant half = Hello.Initial(Node(NodeKind.Number, "0.5"))
+	Hello.Initial(Node(NodeKind.Number, "0.7"), TypeCodegen.PlainGenerator, "0.5") is half
 	Hello.Initial(Node(NodeKind.Text, "\"a\"")).First.payload is (4, -1, 0)
 	Hello.Initial(Node(NodeKind.Call, "Range")).Length is 0
 	Vectors.Initial(Parser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
@@ -145,7 +148,9 @@ Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator) List(Instruc
 	literal = ConstantFolding(chosen.target.TypeName, inference, isOptimizing).Unwrap(node)
 	if literal.IsLiteral is false
 		return List(InstructionEntry)
-	load = chosen.Expression(literal, CodeBlock.Empty).instructions(0)
+	isStepped = literal.Kind is NodeKind.Number and step is not ""
+	rounded = isStepped then Node(literal.Kind, Steps(List(Text)).RoundWritten(literal.text, step)) else literal
+	load = chosen.Expression(rounded, CodeBlock.Empty).instructions(0)
 	List(InstructionEntry) + InstructionEntry.Set(load.texts, MethodCodegen.LoadedValue(load))
 Methods(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(MethodEntry)
 	Limit.Methods(List(Text)).First.instructions.Length is 2
@@ -250,7 +255,8 @@ Default(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen.P
 	counting.Default(HeaderTokens(Tokenizer("Run(x = Limit)").Tokens), 2).First.payload is (1, 3, 0)
 	defaulted = HeaderEntries(header).Default(position)
 	optimizing = TypeCodegen(value, isOptimizing = true)
-	defaulted.Length is 0 then List(InstructionEntry) else optimizing.Initial(Parser(defaulted).Parse, given)
+	step = Steps(header.tokens).Of(position)
+	defaulted.Length is 0 then List(InstructionEntry) else optimizing.Initial(Parser(defaulted).Parse, given, step)
 Concrete(type Text) Text
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "Numbers"
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"

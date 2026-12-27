@@ -276,7 +276,10 @@ Fallback(owner Text, key Text) Text
 	type = ParameterType(owner, key)
 	if text is "" or Steps(List(Text)).IsConstrained(type, types) is false
 		return text
-	Parse(text).Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Negate) then type + "(" + text + ")" else text
+	node = Parse(text)
+	holder = node.Kind is NodeKind.Member then node.children(0).text else owner
+	isHeld = types.MethodsOf(holder).TypeOf(node.text) is types.ValueOf(type)
+	isHeld or node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Negate) then type + "(" + text + ")" else text
 Qualify(owner Text, fallback Text) Node
 	Lit.Qualify("Part", "Light(1)") to Text is "Light(1)"
 	shined.Qualify("Part", "Curve.Flat").Kind is NodeKind.Member

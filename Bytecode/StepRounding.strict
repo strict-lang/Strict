@@ -88,8 +88,11 @@ Read(node Node, block CodeBlock) Node
 	step is "" then call else Wrap(call, step)
 Arguments(call Node, block CodeBlock) Node
 	Plain.Arguments(Node(NodeKind.Call, "Greet"), CodeBlock.Empty).children.Length is 0
+	constant typed = Node(NodeKind.MethodCall, "Greeter", (Node(NodeKind.Type, "Greeter"), Hi, One))
+	Stepping.Arguments(typed, Empty).children(2) is Plain.Wrap(One, "0.01")
 	owner = values.Owner(call, block)
-	isCreating = call.Kind is NodeKind.Call and values.inference.types.IsKnown(call.text)
+	hasType = call.children.Length > 0 and call.children(0).Kind is NodeKind.Type
+	isCreating = (call.Kind is NodeKind.Call or hasType) and values.inference.types.IsKnown(call.text)
 	names = isCreating then values.inference.types.MembersOf(owner).names else Parameters(owner, call.text)
 	start = values.ArgumentStart(call)
 	mutable children = List(Mutable(Node))

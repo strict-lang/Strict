@@ -255,7 +255,8 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 		Node(NodeKind.Call, "Greet", StepRounding.Plain.Wrap(One, "0.01")), CodeBlock.Empty, -1, TypeName.Text
 	).instructions.Last.kind is InstructionType.LoadVariableToRegister
 	owner = Owner(node, block)
-	filled = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
+	defaulted = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
+	filled = StepRounding(value).Arguments(defaulted, block)
 	signature = Specialization(value).Sign(filled, owner, returnType, block)
 	grouped = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
 	call = IndexCodegen(value).Fit(grouped, owner, block)

@@ -131,6 +131,14 @@ StepOf(type Text, types KnownTypes) Text
 	Steps(List(Text)).StepOf(TypeName.Text, stepping) is ""
 	names = types.MembersOf(type).names
 	names.Length is 1 then types.ParameterScope(type).TypeOf(names.First + stepTextText) else ""
+RoundWritten(number Text, step Text) Text
+	Steps(List(Text)).RoundWritten("0.7", "0.5") is "0.5" and Steps(List(Text)).RoundWritten("0.7", "") is "0.7"
+	Steps(List(Text)).RoundWritten("0.8", "0.5 Floor") is "0.5" and Steps(List(Text)).RoundWritten("3", "0.01") is "3"
+	if step is ""
+		return number
+	parts = step.Split(" ")
+	rounding = parts.Length > 1 then parts.Last else "Even"
+	(number to Number).Stepped(parts.First to Number, rounding) to Text
 CheckNumbering(path Text, lines Texts) Texts
 	Steps(List(Text)).CheckNumbering("A", Rounded).Length is 0
 	Steps(List(Text)).CheckNumbering("A", List(Text) + "has a Numbers with Step 1") is (notNumber)
@@ -145,8 +153,11 @@ Unrounded Text
 	Steps(Tokenizer("has a Numbers with value > 0").Tokens).Unrounded is ""
 	Steps(Tokenizer("has a Text = \"b with Step 1\"").Tokens).Unrounded is ""
 	Steps((Keyword.With, stepText)).Unrounded is ""
+	Steps(Tokenizer("has a = 1.2 with Step 0.5").Tokens).Unrounded is ""
 	for tokens
 		if value is stepText and index > 1
-			if tokens(index - 1) is Keyword.With and tokens(index - 2) is not in ("Number", "number")
-				return tokens(index - 2)
+			stepped = tokens(index - 2)
+			isNumber = stepped is in ("Number", "number") or Tokenizer.IsDigit(stepped(0))
+			if tokens(index - 1) is Keyword.With and isNumber is false
+				return stepped
 	""
