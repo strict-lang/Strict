@@ -200,8 +200,12 @@ Unparsable(lines Texts) Number
 	Number.NotFound
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
+	FileCompiler.IsResolved("./Logger.strict", InferenceDisk.Logged, Logging + "./Learning/Text.strict") is false
+	hiding = FindHiding(files - source)
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
-	if unresolved.Length > 0
+	if hiding is not ""
+		unresolved = List(Text) + hiding
+	else if unresolved.Length > 0
 		unresolved = List(Text) + PluralName(source).Issue(files) - "" + unresolved
 	checker = DefaultCheck(inference)
 	for judged > 0 then List(Text) else files
