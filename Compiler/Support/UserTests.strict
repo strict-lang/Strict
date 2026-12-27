@@ -1,17 +1,19 @@
 has children List(TestChild)
 constant None = UserTests(List(TestChild))
 constant enough = 3000
+constant unlinkedWeight = 8
+constant unlinked = "obj/output/UserWeights/Plain.strict"
 Due(users EditedUsers, found Texts, path Text) Texts slow
 	UserTests.Due(EditedUsers.None, List(Text), "Missing.strict").Length is 0
 	near = users.Near(found)
 	Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
 Start(users EditedUsers, path Text) UserTests slow
 	UserTests.Start(EditedUsers.None, "Missing.strict") is None
-	users.edited.Length is 0 then value else Of(Due(users, users.All, path))
-Of(files Texts) UserTests slow
-	UserTests.Of(List(Text)) is None
+	users.edited.Length is 0 then value else Of(Due(users, users.All, path), true)
+Of(files Texts, isBeside = false) UserTests slow
+	UserTests.Of(List(Text)) is None and UserTests.Of(List(Text), true) is None
 	isFree = IsFree(Process.Current.executable, Process.Variable("STRICT_SLOT"))
-	UserTests(isFree and IsWorth(Folders.Weigh(files)) then Launch(files) else List(TestChild))
+	UserTests(isFree and IsWorth(Weights(files), isBeside) then Launch(files) else List(TestChild))
 IsFree(executable Text, slot Text) Boolean
 	UserTests.IsFree("C:\\Strict\\strict.exe", "") and UserTests.IsFree("./strict", "7")
 	UserTests.IsFree("./obj/UserTests.test.exe", "") is false
@@ -32,22 +34,37 @@ Paths Texts
 	UserTests(List(TestChild) + TestChild(Logger, "A.strict")).Paths is ("A.strict")
 	for children
 		value.path
-IsWorth(weights Numbers) Boolean
+Weights(files Texts) Numbers slow
+	Directory.Create("obj/output/UserWeights/obj") is not Error
+	constant stored = File(BinaryFile(unlinked).Path)
+	File(unlinked).Write("Go Number\n\t1") is not Error
+	UserTests.Weights(List(Text) + unlinked).First is 2 * unlinkedWeight
+	stored.Write("a".Repeat(5000)) is not Error and UserTests.Weights(List(Text) + unlinked).First is 12
+	stored.Delete is not Error
+	for Folders.Weigh(files)
+		isLinked = File(BinaryFile(FileCompiler.Normalize(files(index))).Path).Exists
+		isLinked then value else value * unlinkedWeight
+IsWorth(weights Numbers, isBeside = false) Boolean
 	UserTests.IsWorth((2400, 2300, 900)) and UserTests.IsWorth((2400, 200, 80)) is false
 	UserTests.IsWorth(List(Number)) is false and UserTests.IsWorth(List(Number) + 9000) is false
-	if weights.Length < 2 or weights.Sum - weights.Maximum < enough
+	UserTests.IsWorth((1900, 1800), true) and UserTests.IsWorth(List(Number) + 1900, true)
+	UserTests.IsWorth((300, 200), true) is false and UserTests.IsWorth(List(Number), true) is false
+	if weights.Length is 0
 		return false
-	ToolRunner.Wave(GpuMemory.HostAvailable, weights.Length) is weights.Length
+	saved = isBeside then weights.Sum * 2 else weights.Sum - weights.Maximum
+	saved >= enough and ToolRunner.Wave(GpuMemory.HostAvailable, weights.Length) is weights.Length
 Launch(files Texts) List(TestChild) slow
 	UserTests.Launch(List(Text)).Length is 0
 	for files
 		TestChild(Logger, value, isAlone = true).Start
 Wait Texts slow
 	UserTests.None.Wait.Length is 0
+	started = Process.Elapsed
 	mutable red = List(Mutable(Text))
 	for children
 		if value.HasPassed is false
 			red.Add(value.path)
 	if children.Length > 0
+		Phases.Report("Frontend / users tested beside (" + children.Length + ", " + red.Length + " not passed)", started)
 		Phases.Step("Tested files that use the change side by side: " + children.Length)
 	red
