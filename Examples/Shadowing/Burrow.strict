@@ -1,0 +1,10 @@
+has Den
+has Stores Numbers
+Read(by Number) Burrow
+	Read(0).Depth is 3 and Read(0).Stores is (0, 0)
+	Read(6).Depth is 7
+	Burrow(First(by), (by, by))
+First(by Number) Den
+	First(0) is Den.Shallow
+	First(2).Depth is 3
+	by is 0 then Den.Shallow else Den.Dig(by)

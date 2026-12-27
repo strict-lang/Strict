@@ -1,0 +1,5 @@
+has seed Number
+Hidden Number
+	Mole(6).Hidden is 7
+	Mole(0).Hidden is 3
+	Burrow.Read(seed).Depth

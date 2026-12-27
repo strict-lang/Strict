@@ -1,0 +1,8 @@
+has Paw
+has Depth Number
+has IsOpen = false
+constant Shallow = Den(Paw(1, 2), 3)
+Dig(by Number) Den
+	Dig(4).Depth is 5
+	Dig(4).IsOpen is false
+	Den(Paw(by, by * 2), by + 1)

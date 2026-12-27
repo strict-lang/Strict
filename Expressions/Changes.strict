@@ -37,7 +37,8 @@ Methods Texts
 Shorts Texts
 	Changes(Holding).Shorts is ("Effect", "Halves") and Changes(Holding, false, Effect).Shorts is ("Effect")
 	Changes(Ticking.lines).Shorts.Length is 0
-	ShortCalls(lines, TypeShape(lines).MemberScope, others, Members).Names
+	Changes(Holding, true, knownNames = ("Halves", "Counter")).Shorts is ("Effect")
+	ShortCalls(lines, TypeShape(lines).MemberScope, others, Members).Names - knownNames
 Touch(shorts Texts) Texts
 	Changes(("has count Number", "Next Number", "\tcount"), true).Touch(List(Text)) is ("Next")
 	Changes(filed + ("Blank Number", "\tImage(Size(1), files = 2)"), true).Touch(List(Text)).Length is 0
