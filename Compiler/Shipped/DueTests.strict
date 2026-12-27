@@ -25,20 +25,20 @@ Add(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) sl
 	Phases.Report("Frontend / tests for later", started)
 Files(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) Texts slow
 	isPassed and probe.Files(List(Text), List(TypeEntry), Dictionary((laterMain, 2))).Length is 0
+	tests = OpenTest.All
 	users = EditedUsers.None.Of(gate, stamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
 	all = users.All
 	first = changed + UserTests.Due(users, all, path) + FileCompiler.Normalize(path)
-	stale = Execute.Stale((first + all + Red(gate.files)).Unique, true)
-	(stale + FilterOwn(ReleaseFolder(logger, path).Unproven(root, stale))).Unique
-FilterOwn(rest Texts) Texts slow
-	probe.FilterOwn(List(Text)).Length is 0
-	OwnChanges(rest, root, ReleaseFolder(logger, path).Checked).Of(rest)
-Red(files Texts) Texts slow
-	probe.Red(List(Text) + laterMain).Length is 0
-	isPassed and OpenTest(laterMain, OpenTest.Red).Save is not Error and probe.Red(List(Text) + laterMain) is (laterMain)
-	OpenTest(laterMain).Drop is not Error
+	stale = Execute.Stale((first + all + Red(gate.files, tests)).Unique, true)
+	(stale + ReleaseFolder(logger, path, isPlain = true).Unproven(root, stale + Open(tests), gate.files)).Unique
+Open(tests OpenTests) Texts
+	probe.Open((OpenTest("A.strict", OpenTest.Waiting), OpenTest("B.strict", OpenTest.Red))) is ("./A.strict")
+	Keys(OpenTest.Paths(OpenTest.Select(tests, OpenTest.Waiting)))
+Red(files Texts, tests OpenTests) Texts
+	probe.Red(List(Text) + "A.strict", List(OpenTest) + OpenTest("A.strict", OpenTest.Waiting)).Length is 0
+	probe.Red(List(Text) + "A.strict", List(OpenTest) + OpenTest("A.strict", OpenTest.Red)) is ("A.strict")
 	keys = Keys(files)
-	for OpenTest.Select(OpenTest.All, OpenTest.Red)
+	for OpenTest.Select(tests, OpenTest.Red)
 		if FileCompiler.Normalize(value.path) is in keys
 			value.path
 Keys(files Texts) Texts

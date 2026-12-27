@@ -7,6 +7,8 @@ constant None = InferenceCache(List(KeptInference))
 constant Logged = None.Of(KeptInference.Pair, "Logger.strict")
 constant Written = Logged.Of(KeptInference.Writer + "Text.strict", "Text.strict")
 constant keptSample = None.Keep(KeptInference.Pair, (1, 2), InferenceDisk.Logged)
+constant strayed = None.Of(KeptInference.Strays, KeptInference.Strays.Last)
+constant olden = InferenceCache(List(KeptInference) + KeptInference(strayed.Result, stamps = (1, 2)))
 constant reversedLogging = FileCompiler.Logging.Reverse
 constant reversedInferred = ResolveCheck.Inference(reversedLogging)
 Of(files Texts, path Text) InferenceCache
@@ -15,9 +17,12 @@ Of(files Texts, path Text) InferenceCache
 	None.Of(KeptInference.Pair, "TextWriter.strict").entries.Length is 1
 	InferenceCache(Logged, isVerified = true).Of(KeptInference.Pair, "Logger.strict").isVerified
 	None.Of(KeptInference.Strays, KeptInference.Strays.Last).Result.joined is ResolveCheck.Inference(KeptInference.Strays)
+	olden.Of(KeptInference.Strays, KeptInference.Strays.Last).Result.stamps is (1, 2)
+	olden.Of(KeptInference.Strays, KeptInference.Strays.Last).Result.joined is strayed.Result.joined
 	fitting = Fitting(files, path)
-	isWhole = IsRepeating(files) and path is in files and fitting.IsReusable(files, path, isVerified) is false
-	joined = isWhole then fitting.Mentioned(files, files.Index(path)) else fitting.Of(files, path, isVerified)
+	isSame = fitting.IsReusable(files, path, isVerified) or EditedInference(fitting).IsSame(files, path)
+	isWhole = isSame is false and path is in files and IsRepeating(files)
+	joined = isWhole then fitting.Mentioned(files, files.Index(path)) else fitting.Of(files, path, isVerified or isSame)
 	if joined.folder is ""
 		return InferenceCache(entries, joined, isVerified, decoded)
 	others = Others(files, path)

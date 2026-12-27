@@ -1,0 +1,27 @@
+has kept KeptInference
+constant Aged = KeptInference(KeptInference.Writing, stamps = List(Number) + 1)
+constant shapes = KeptInference.Writing.base.shapes
+constant renamed = Inferring(Aged.base, shapes = (TypeShape("Log(message Number)", "	1"), shapes.Last))
+constant untyped = TypeInference(KnownTypes(Aged.refined.types, methods = KnownTypes.NoMemberPair), Aged.refined.constants)
+IsSame(files Texts, path Text) Boolean slow
+	EditedInference(KeptInference.Writing).IsSame(KeptInference.Pair, "TextWriter.strict")
+	EditedInference(Aged).IsSame(KeptInference.Pair, "TextWriter.strict")
+	EditedInference(KeptInference(Aged, base = renamed)).IsSame(KeptInference.Pair, "TextWriter.strict") is false
+	EditedInference(KeptInference(Aged, refined = untyped)).IsSame(KeptInference.Pair, "TextWriter.strict") is false
+	EditedInference(KeptInference(Aged, stamps = (1, 2))).IsSame(KeptInference.Pair, "TextWriter.strict") is false
+	EditedInference(Aged).IsSame(KeptInference.Pair, "Logger.strict") is false
+	if kept.IsReusable(files, path, true) is false or kept.stamps.Length is not files.Length - 1
+		return false
+	changed = InferenceCache.None.FindChanged(kept.stamps, kept.Stamps(kept.Rest(files, path)))
+	at = files.Index(path)
+	for changed
+		if index >= InferenceDisk.MaxLeaves or IsBodyOnly(files, value < at then value else value + 1) is false
+			return false
+	true
+IsBodyOnly(files Texts, at Number) Boolean slow
+	EditedInference(Aged).IsBodyOnly(KeptInference.Pair, 0)
+	EditedInference(KeptInference(Aged, base = renamed)).IsBodyOnly(KeptInference.Pair, 0) is false
+	shape = Callees.ShapeIn(files(at), files, kept.base.shapes)
+	if kept.Signature(shape.lines) is not kept.Signature(kept.base.shapes(at).lines)
+		return false
+	kept.Replaced(files, at).joined.types.methods(at) is kept.refined.types.methods(at)

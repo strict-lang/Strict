@@ -20,15 +20,16 @@ Checked Text
 	ReleaseFolder(Logger, "Compiler").Checked is "Compiler"
 	folder = Directory.Exists(target) then target else Path(target).PathOnly.text
 	folder is "" then "." else folder
-Unproven(root Text, later = List(Text)) Texts slow
+Unproven(root Text, later = List(Text), known = List(Text)) Texts slow
 	Directory.Create("obj/output/Releasing") is not Error
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
 	shared is not in ReleaseFolder(Logger, user).Unproven(".", List(Text) + shared)
+	ReleaseFolder(Logger, user).Unproven(".", List(Text), List(Text) + shared) is (shared)
 	started = Process.Elapsed
-	stale = Execute.Stale(UsedOwn(root) - later, true)
-	found = isPlain then OwnChanges(stale, root, Checked).Of(stale) else stale
+	used = (known.Length > 0 then Own(known, root) else UsedOwn(root)) - later
+	found = Execute.Stale(isPlain then OwnChanges(used, root, Checked).Of(used) else used, true)
 	Phases.Report("Frontend / used files (" + found.Length + " without a passed test)", started)
 	found
 Judge(gate Answer, root Text, isAllowing Boolean, later Texts) Number slow
