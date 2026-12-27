@@ -36,7 +36,7 @@ JudgeModes(place Text) slow
 	Directory.Create(place + "/.git")
 	folder = RealPath.Of(place).Replace("\\", "/")
 	Prepare(folder)
-	for ("0|", "0|steps", "|")
+	for ("0|vm", "0|", "|")
 		Process.ChangeVariable(server, value.Split(parted).First)
 		Process.ChangeVariable(mode, value.Split(parted).Last)
 		JudgeAll(folder)

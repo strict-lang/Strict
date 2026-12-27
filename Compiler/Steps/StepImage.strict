@@ -5,6 +5,7 @@ constant missing = "library obj/output/MissingSteps.dll"
 constant given = "value "
 constant linked = "library "
 constant Sources = "sources "
+constant unknown = "refused "
 constant entry = "main"
 constant noted = StepProgram.Version + "\n\nsources 12"
 constant ending = "." + Scripted.Linking
@@ -39,11 +40,39 @@ IsFrom(inputs Text) Boolean
 	StepImage(noted + "\n\nvalue a 1").IsFrom("12") and StepImage(noted + "\n\nvalue a 1").IsFrom("13") is false
 	StepImage(noted + "\n\nlibrary Any.strict\n\nvalue a 1").IsFrom("12")
 	StepImage(noted + "\n\nlibrary Missing.dll\n\nvalue a 1").IsFrom("12") is false
-	notes = text.Substring(0, text.IndexOf(StepProgram.Parting + given).Maximum(0)).Split(StepProgram.Parting)
+	notes = Notes
 	for notes
 		if value.StartsWith(linked) and File(value.Substring(linked.Length)).Exists is false
 			return false
 	inputs is not "" and notes.Length > 1 and notes.First is StepProgram.Version and notes(1) is Sources + inputs
+Notes Texts
+	Sample.Notes is StepProgram.Version and StepImage(noted).Notes is (StepProgram.Version, "sources 12")
+	at = text.IndexOf(StepProgram.Parting + given)
+	(at < 0 then text else text.Substring(0, at)).Split(StepProgram.Parting)
+IsOld Boolean
+	Sample.IsOld and StepImage(noted + "\nMissing.strict 0\n\nvalue a 1").IsOld is false
+	StepImage(noted + "\nMissing.strict 1\n\nvalue a 1").IsOld
+	notes = Notes
+	if notes.Length < 2 or notes.First is not StepProgram.Version or notes(1).StartsWith(Sources) is false
+		return true
+	for notes(1).Split("\n")
+		if index > 0 and value is not Stamp(value.Substring(0, value.LastIndexOf(" ")))
+			return true
+	false
+Stamp(file Text) Text
+	StepImage.Stamp("Missing.strict") is "Missing.strict 0"
+	file + " " + BinarySources.Stamp(file)
+Refused Text
+	Sample.Refused is "" and StepImage(noted + "\n\nrefused unsupported: a").Refused is "unsupported: a"
+	at = text.IndexOf(StepProgram.Parting + unknown)
+	at < 0 then "" else text.Substring(at + StepProgram.Parting.Length + unknown.Length)
+Refuse(path Text, notes Texts, reason Text) Text native
+	StepImage.Refuse(saved, "sources 12", "unsupported: a") is saved and (
+		StepImage(File(saved).ReadText).Refused is "unsupported: a")
+	Directory.Create(Path(path).PathOnly.text)
+	parts = List(Text) + StepProgram.Version + notes + (unknown + reason)
+	ignore(WholeFile(path).Write(Text.Combine(parts, StepProgram.Parting)))
+	path
 Note(libraries Texts, inputs Text, place = "") Texts
 	StepImage.Note("C:/a.dll", "12") is ("sources 12", "library C:/a.dll")
 	StepImage.Note("a.dll", "").First is "library " + TypeSource.Absolute("a.dll")

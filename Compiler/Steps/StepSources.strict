@@ -1,0 +1,29 @@
+has source Text
+constant Sum = StepSources("Examples/Sum.strict")
+constant changing = "obj/output/StepInputs/Changing.strict"
+constant calling = "obj/output/StepInputs/native/Changing.c"
+Files Texts slow
+	Sum.Files.Last is "./Examples/Sum.strict"
+	files = SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))
+	files + NativeInputs(files).Inputs
+Join(files Texts) Text
+	Sum.Join("Missing.strict") is Directory.Current + "\nMissing.strict 0"
+	Text.Combine(List(Text) + Directory.Current + Stamps(files), "\n")
+Stamps(files Texts) Texts
+	Sum.Stamps("Missing.strict") is ("Missing.strict 0")
+	for files
+		StepImage.Stamp(value)
+Inputs Text native
+	Sum.Inputs.Lines.Length > 1
+	Directory.Create("obj/output/StepInputs/native") is not Error and File(changing).Write("Run Number\n\t1") is not Error
+	constant first = StepSources(changing).Inputs
+	StepSources(changing).Inputs is first
+	File(changing).Write("Run Number\n\t12") is not Error and StepSources(changing).Inputs is not first
+	File(calling).Write("int Changing(int value) { return value; }") is not Error
+	constant called = StepSources(changing).Inputs
+	File(calling).Write("int Changing(int value) { return 1; }") is not Error
+	StepSources(changing).Inputs is not called
+	Join(Files)
+IsSame(image StepImage) Boolean native
+	Sum.IsSame(StepImage("steps")) is false
+	image.IsOld then false else image.IsFrom(Inputs)

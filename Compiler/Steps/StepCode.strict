@@ -2,6 +2,7 @@ Store(name Text, steps Text) Text
 Load(image Text) Text
 Renew(image Text) Text
 IsFollowing(image Text, command Text) Boolean
+IsTold(line Text) Boolean
 IsRunning(id Number) Boolean
 IsCompiled(name Text) Boolean
 Digest(text Text) Text

@@ -1295,6 +1295,13 @@ static const char* renew(char* text, size_t size)
 	static char told[400];
 	later made = { 0 };
 	int methods = 0, constants = 0;
+	const char* refused = text ? strstr(text, "\n\nrefused ") : 0;
+	if (refused)
+	{
+		snprintf(told, sizeof told, "%.300s, the program goes on as it was", refused + 10);
+		free(text);
+		return told;
+	}
 	begin();
 	int isRead = text && read_parts(&made, text, size);
 	if (!isRead)
@@ -1471,6 +1478,15 @@ STRICT_EXPORT double StepCode_IsFollowing(double self, double image, double comm
 	return !pthread_create(&made, 0, follow, 0) && !pthread_detach(made);
 #endif
 #endif
+}
+/* A line beside what the program prints, a script that reads the results does not see it */
+STRICT_EXPORT double StepCode_IsTold(double self, double line)
+{
+	size_t size;
+	char* text = kept_text(line, &size);
+	int isWritten = text && fprintf(stderr, "%s\n", text) > 0;
+	free(text);
+	return isWritten;
 }
 STRICT_EXPORT double StepCode_IsRunning(double self, double process)
 {
