@@ -35,6 +35,11 @@ constant mistold = "MemberTypeNeeded: size = Start.number is a Number, write has
 constant Files = ("Sound.strict", "Sounds.strict", "Mixed.strict", "Levels.strict")
 constant Sounds = TypeShape("constant A = Sound(\"a\")", "constant B = Sound(\"b\")")
 constant Mixed = TypeShape("constant A = Sound(\"a\")", "constant B = 2")
+constant Sizing = MemberConstants(ArgumentTypes.Sizing.inference)
+constant mismatch = "ArgumentTypeMismatch: "
+constant misgiven = FileCheck.Parse("Count(size = \"a\")")
+constant typed = ArgumentTypes.Counted
+constant unspread = mismatch + "Count.Spread.size got a Text for a Size"
 constant Shapes = (TypeShape("has name Text"), Sounds, Mixed, TypeShape("constant Low = 1", "constant High = 2"))
 constant Sounding = MemberConstants(Inferring(Files, Shapes, List(Text)).Raw)
 Refuse(tokens Texts, constants Scope) Text
@@ -100,3 +105,38 @@ Mixing(typeName Text) Text
 	Sounding.Mixing("Sounds") is "" and Sounding.Mixing("Sound") is ""
 	constants = inference.Enumerate(typeName)
 	constants.Length > 0 and Element(typeName, constants) is "" then ", its constants have different types" else ""
+Name(call Node, owner Text, scope Scope, current Scope) Text
+	Sizing.Name(NamedParameters.Misnamed, "Count.Spread", typed, typed).EndsWith("Count.Spread has no parameter sise")
+	Sizing.Name(misgiven, "Count", typed, typed).StartsWith(mismatch)
+	parts = owner.Split(".")
+	method = parts.Length is 1 then Implicit.From else parts.Last
+	count = call.children.Length - (call.Kind is NodeKind.MethodCall then 1 else 0)
+	holder = parts.Length is 1 then owner else ArgumentTypes(inference).Owner(parts.First, method)
+	misnamed = NamedParameters.Issue(call, parts.First, inference.types.ParametersOf(holder, method, count))
+	misnamed is "" then Misplace(call, owner, scope, current) else misnamed
+Misplace(call Node, owner Text, scope Scope, current Scope) Text
+	Sizing.Misplace(misgiven, "Count", typed, typed) is mismatch + "Count.size got a Text for a Size"
+	Sizing.Misplace(FileCheck.Parse("Count(size = size)"), "Count", typed, typed) is ""
+	Sizing.Misplace(FileCheck.Parse("count.Spread(area, size = \"a\")"), "Count.Spread", typed, typed) is unspread
+	Sizing.Misplace(FileCheck.Parse("count.Spread(area, size = size)"), "Count.Spread", typed, typed) is ""
+	for call.children
+		if value.Kind is NodeKind.Reassignment
+			wanted = Require(owner, value.children(0).text)
+			given = inference.TypeOf(value.children(1), scope, current)
+			if wanted is not "" and ArgumentTypes(inference).Mismatch(List(Text) + given, List(Text) + wanted) is 0
+				return mismatch + owner + "." + value.children(0) + " got a " + given + " for a " + wanted
+	""
+Require(owner Text, name Text) Text
+	Sizing.Require("Count", "size") is "Size" and Sizing.Require("Count", "missing") is ""
+	Sizing.Require("Count.Spread", "size") is "Size" and Sizing.Require("Count.Missing", "size") is ""
+	types = inference.types
+	parts = owner.Split(".")
+	member = parts.Length is 1 then types.MembersOf(owner).TypeOf(name) else ""
+	if member is not ""
+		return member
+	method = parts.Length is 1 then Implicit.From else parts.Last
+	checker = ArgumentTypes(inference)
+	parameters = types.ParameterScope(checker.Owner(parts.First, method))
+	at = types.ParameterNames(parameters.TypeOf(method)).Index(name)
+	declared = checker.Declare(parts.First, method)
+	at < 0 or at >= declared.Length or parameters.Count(method) > 1 then "" else declared(at)

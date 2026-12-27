@@ -184,9 +184,8 @@ Issue(call Node, scope Scope, current Scope) Text
 	instance = isTyped then call.children(0).text else target
 	method = isCall then call.text else Implicit.From
 	compared = Compare(call, instance, method, Arguments(call, scope, current))
-	count = call.children.Length - (call.Kind is NodeKind.MethodCall then 1 else 0)
-	params = inference.types.ParametersOf(isCall then Owner(instance, call.text) else instance, method, count)
-	named = NamedParameters.Issue(call, instance, params)
+	owner = isCall then instance + "." + method else instance
+	named = MemberConstants(inference).Name(call, owner, scope, current)
 	named is not "" then named else compared is "" and isConstructor then Copy(call, scope, current) else compared
 OwnCall(call Node, scope Scope, current Scope) Text
 	Sizing.OwnCall(ownGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
@@ -205,7 +204,9 @@ OwnCall(call Node, scope Scope, current Scope) Text
 	holder = isHeld then inference.types.Holder(self, call.text, 3) else ""
 	if holder is not ""
 		return Compare(call, inference.types.MembersOf(self).TypeOf(holder), call.text, Arguments(call, scope, current))
-	isOwn then Compare(call, self, call.text, Arguments(call, scope, current)) else ""
+	compared = isOwn then Compare(call, self, call.text, Arguments(call, scope, current)) else ""
+	isNamed = isOwn and compared is ""
+	isNamed then MemberConstants(inference).Misplace(call, self + "." + call.text, scope, current) else compared
 Copy(call Node, scope Scope, current Scope) Text
 	Sizing.Copy(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).EndsWith("use area itself")
 	Sizing.Copy(Copies(0), Counted, Counted) is Mixed
