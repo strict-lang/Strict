@@ -1498,6 +1498,7 @@
     %testingSlot = llvm.mlir.addressof @strict_testing : !llvm.ptr
     %one = arith.constant 1 : i64
     llvm.store %one, %testingSlot : i64, !llvm.ptr
+    func.call @strict_tests_nested() : () -> ()
     return
   }
   func.func private @strict_testbudget_start(%self: f64, %place: f64, %isSlow: f64) -> f64 {
@@ -2033,6 +2034,130 @@
     %confinedSlot = llvm.mlir.addressof @strict_log_confined : !llvm.ptr
     llvm.store %confined, %confinedSlot : i64, !llvm.ptr
     %result = arith.uitofp %isConfined : i1 to f64
+    return %result : f64
+  }
+  // strict holds itself and everything it starts below one limit (TestBudget.Hold, STRICT_HELD tells it to all children):
+  // what fails at it, memory or one more process, ends with one line that names the limit and the command
+  llvm.mlir.global internal constant @strict_held_name("STRICT_HELD\00") : !llvm.array<12 x i8>
+  llvm.mlir.global internal constant @strict_nested_name("STRICT_TESTING\00") : !llvm.array<15 x i8>
+  llvm.mlir.global internal constant @strict_held_format("\22\00\00\00\00\00\00\00\22\00\00\00\00\00\00\00Error: LimitReached, more than %s\0A\00") : !llvm.array<51 x i8>
+  llvm.mlir.global internal constant @strict_nested_message("\6D\00\00\00\00\00\00\00\6D\00\00\00\00\00\00\00Error: NestedTests, this test program was started inside of 3 others, its tests start themselves without end\0A\00") : !llvm.array<126 x i8>
+  // the number text begins with, 0 for none
+  func.func private @strict_digits(%text: !llvm.ptr) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %ten = arith.constant 10 : i64
+    %digit = arith.constant 48 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isMissing = llvm.icmp "eq" %text, %null : !llvm.ptr
+    cf.cond_br %isMissing, ^done(%zero : i64), ^read(%zero, %zero : i64, i64)
+  ^read(%at: i64, %number: i64):
+    %slot = llvm.getelementptr %text[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %byte = llvm.load %slot : !llvm.ptr -> i8
+    %wide = arith.extui %byte : i8 to i64
+    %value = arith.subi %wide, %digit : i64
+    %isDigit = arith.cmpi ult, %value, %ten : i64
+    %next = arith.addi %at, %one : i64
+    %tens = arith.muli %number, %ten : i64
+    %more = arith.addi %tens, %value : i64
+    cf.cond_br %isDigit, ^read(%next, %more : i64, i64), ^done(%number : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
+  // whether the limit is why the system refused bytes: it still has them, and the process did not give up more itself
+  // (strict_confined has its own limit). Then the line is told, to the caller of a served request too
+  func.func private @strict_held_told(%bytes: i64) -> i1 {
+    %false = arith.constant false
+    %true = arith.constant true
+    %none = arith.constant 0 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %confinedSlot = llvm.mlir.addressof @strict_log_confined : !llvm.ptr
+    %confined = llvm.load %confinedSlot : !llvm.ptr -> i64
+    %isOpen = arith.cmpi eq, %confined, %none : i64
+    %name = llvm.mlir.addressof @strict_held_name : !llvm.ptr
+    %held = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %isHeld = llvm.icmp "ne" %held, %null : !llvm.ptr
+    %isAsked = arith.andi %isOpen, %isHeld : i1
+    cf.cond_br %isAsked, ^compare, ^other
+  ^compare:
+    %isShort = func.call @strict_memory_short(%bytes) : (i64) -> i1
+    cf.cond_br %isShort, ^other, ^tell
+  ^other:
+    return %false : i1
+  ^tell:
+    %formatLengths = llvm.mlir.addressof @strict_held_format : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %outputSlot = llvm.mlir.addressof @strict_command_output : !llvm.ptr
+    %output = llvm.load %outputSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isSocket = arith.cmpi sgt, %output, %none : i64
+    cf.cond_br %isSocket, ^socket, ^console
+  ^socket:
+    func.call @strict_log_handle(%output, %format, %held) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^told
+  ^console:
+    %printed = llvm.call @printf(%format, %held) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    cf.br ^told
+  ^told:
+    return %true : i1
+  }
+  // the system refused bytes or, with 0, one more process: the end of the program when that is the limit
+  func.func private @strict_held_refused(%bytes: i64) {
+    %isTold = func.call @strict_held_told(%bytes) : (i64) -> i1
+    cf.cond_br %isTold, ^stop, ^done
+  ^stop:
+    func.call @strict_places_print() : () -> ()
+    %all = llvm.mlir.zero : !llvm.ptr
+    %flushed = llvm.call @fflush(%all) : (!llvm.ptr) -> i32
+    func.call @strict_test_quit() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // a compiled test program counts the test programs it runs inside of (STRICT_TESTING, its children inherit it) and
+  // refuses to be the fourth: tests that start their own test program would start copies without end. Its heap keeps to
+  // the limit of the strict that started it, where the system does not do that for all of them together
+  func.func private @strict_tests_nested() {
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %most = arith.constant 3 : i64
+    %digit = arith.constant 48 : i64
+    %name = llvm.mlir.addressof @strict_nested_name : !llvm.ptr
+    %given = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %depth = func.call @strict_digits(%given) : (!llvm.ptr) -> i64
+    %isDeep = arith.cmpi sge, %depth, %most : i64
+    cf.cond_br %isDeep, ^refuse, ^count
+  ^refuse:
+    %messageLengths = llvm.mlir.addressof @strict_nested_message : !llvm.ptr
+    %message = llvm.getelementptr %messageLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printed = llvm.call @printf(%message) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32
+    %failure = arith.constant 1 : i32
+    llvm.call @exit(%failure) : (i32) -> ()
+    cf.br ^count
+  ^count:
+    %next = arith.addi %depth, %one : i64
+    %wide = arith.addi %next, %digit : i64
+    %byte = arith.trunci %wide : i64 to i8
+    %text = llvm.alloca %two x i8 : (i64) -> !llvm.ptr
+    %end = arith.constant 0 : i8
+    %endSlot = llvm.getelementptr %text[1] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %byte, %text : i8, !llvm.ptr
+    llvm.store %end, %endSlot : i8, !llvm.ptr
+    func.call @strict_environment_set(%name, %text) : (!llvm.ptr, !llvm.ptr) -> ()
+    %heldName = llvm.mlir.addressof @strict_held_name : !llvm.ptr
+    %held = llvm.call @getenv(%heldName) : (!llvm.ptr) -> !llvm.ptr
+    %gigabytes = func.call @strict_digits(%held) : (!llvm.ptr) -> i64
+    %shift = arith.constant 30 : i64
+    %bytes = arith.shli %gigabytes, %shift : i64
+    func.call @strict_heap_held(%bytes) : (i64) -> ()
+    return
+  }
+  // TestBudget.Hold: bytes of memory and processes for this process and all it starts from now on, 0 bytes lifts the
+  // limit again, below 0 only asks whether the memory came up to it since; 1 when the system can do that
+  func.func private @strict_testbudget_hold(%self: f64, %bytes: f64, %processes: f64) -> f64 {
+    %size = arith.fptosi %bytes : f64 to i64
+    %count = arith.fptosi %processes : f64 to i32
+    %isHeld = func.call @strict_hold(%size, %count) : (i64, i32) -> i1
+    %result = arith.uitofp %isHeld : i1 to f64
     return %result : f64
   }
   // called by the watcher thread: past the limit the message goes to the command output (the console or the socket
@@ -4454,6 +4579,7 @@
   ^fail:
     %whatLengths = llvm.mlir.addressof @strict_gc_commit_name : !llvm.ptr
     %what = llvm.getelementptr %whatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    func.call @strict_held_refused(%size) : (i64) -> ()
     func.call @strict_gc_fail_bytes(%what, %size) : (!llvm.ptr, i64) -> ()
     cf.br ^done
   ^done:
@@ -4480,6 +4606,7 @@
   ^fail:
     %whatLengths = llvm.mlir.addressof @strict_gc_malloc_name : !llvm.ptr
     %what = llvm.getelementptr %whatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    func.call @strict_held_refused(%bytes) : (i64) -> ()
     func.call @strict_gc_fail_bytes(%what, %bytes) : (!llvm.ptr, i64) -> ()
     cf.br ^done
   ^done:
@@ -7863,6 +7990,11 @@
     func.call @strict_gpu_unspill_copies() : () -> ()
     cf.br ^runs(%full : i1)
   ^fail:
+    cf.cond_br %exceeds, ^failed, ^refused
+  ^refused:
+    func.call @strict_held_refused(%bytes) : (i64) -> ()
+    cf.br ^failed
+  ^failed:
     %failedInJob = func.call @strict_rc_busy() : () -> i1
     %collectedName = llvm.mlir.addressof @strict_gc_pages_name : !llvm.ptr
     %jobName = llvm.mlir.addressof @strict_gc_job_pages_name : !llvm.ptr

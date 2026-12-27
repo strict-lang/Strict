@@ -1,0 +1,66 @@
+has logger
+constant seconds = 240
+constant isWindows = Process.OperatingSystem is "Windows"
+constant alone = " STRICT_SERVER=0"
+constant served = " STRICT_SERVER= STRICT_SLOT=held"
+constant taking = ("	mutable text = \"a\"", "	for Range(0, 24)", "		text = text + text", "	mutable texts = List(Mutable(Text))", "	for Range(0, 100000)", "		texts.Add(text + index)", "	texts.Length")
+constant program = ("has logger", "Run Number")
+constant greedy = ("Take Number native", "	Greedy.Take is 1") + taking
+constant shell = isWindows then "	Process.RunTool(\"cmd\", \"/c \\\"\" + " else "	Process.RunTool(\"sh\", \"-c '\\\"\" + "
+constant ended = isWindows then " + \"\\\"\").Output" else " + \"\\\"'\").Output"
+constant nested = ("Again Text native", "	Nested.Again is \"\"", shell + "Process.Current.executable" + ended)
+constant freed = ("	logger.Log(\"held by \" + Process.Variable(\"STRICT_HELD\") + \".\")", "	0")
+constant crowd = ("	Process.ChangeVariable(\"STRICT_HELD\", \"3 GB or 4 processes for strict run\")", "	held = TestBudget.Hold(3221225472, 4)", "	ran = Process.RunTools(\"cmd\", Texts, 20)", "	logger.Log(\"started \" + ran.Length + \" with \" + held)", "	0", "Texts Texts", "	for Range(0, 8)", "		\"/c ping -n 3 127.0.0.1\"")
+constant endless = "Endless"
+constant throughServer = "Served"
+constant greedyName = "Greedy"
+constant nestedName = "Nested"
+constant finished = "Finished"
+constant crowded = "Crowded"
+constant testing = "test "
+constant Names = (endless, throughServer, greedyName, nestedName, finished, crowded)
+constant reached = "Error: LimitReached, more than 3 GB or "
+constant hint = ", set STRICT_MEMORY to more GB (0 turns it off)"
+constant refused = "Error: NestedTests, "
+Run Number
+	folder = "obj/output/HeldCheck" + 1000000.Random.Floor
+	Directory.Create(folder)
+	for Names
+		File(folder + "/" + value + RunnerText.StrictExtension).Write(Lines(value))
+	found = Text.Combine(Differ(Process.RunTools(isWindows then "cmd" else "sh", Commands(folder), seconds)), ", ")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log("CheckHeld: strict and all it starts end at one limit, tests that start themselves are refused")
+	0
+Lines(name Text) Texts
+	CheckHeld.Lines(greedyName) is greedy and CheckHeld.Lines(nestedName) is nested
+	CheckHeld.Lines(throughServer) is CheckHeld.Lines(endless) and CheckHeld.Lines(finished).Last is "	0"
+	if name is in (greedyName, nestedName)
+		return name is nestedName then nested else greedy
+	program + (name is finished then freed else (name is crowded then crowd else taking))
+Commands(folder Text) Texts slow
+	CheckHeld.Commands("a").Length is Names.Length
+	for Names
+		Command(folder + "/" + value + RunnerText.StrictExtension, value)
+Command(file Text, name Text) Text slow
+	setting = "STRICT_MEMORY=3" + (name is throughServer then served else alone)
+	kind = name is in (greedyName, nestedName) then testing else (name is in (endless, throughServer) then "run " else "")
+	line = "\"" + CheckTests.Tool + "\" " + kind + file + (kind is testing then " native" else "")
+	isWindows then "/c set " + setting.Replace(" ", "&& set ") + "&& " + line else "-c '" + setting + " " + line + "'"
+Differ(results List(ProcessResult)) Texts
+	CheckHeld.Differ(List(ProcessResult) + ProcessResult(1, reached + "strict run a" + hint)).Length is 0
+	CheckHeld.Differ(List(ProcessResult) + ProcessResult(1, "Error: OutOfMemory")).Length is 1
+	for results
+		if IsRight(Names(index), value) is false
+			Names(index) + " " + value.exitCode + ": " + value.Output + value.error
+IsRight(name Text, result ProcessResult) Boolean
+	CheckHeld.IsRight(finished, ProcessResult(0, "held by .")) and CheckHeld.IsRight(nestedName, ProcessResult(1, refused))
+	CheckHeld.IsRight(finished, ProcessResult(0, "held by 3 GB.")) is false
+	CheckHeld.IsRight(greedyName, ProcessResult(0, reached + hint)) is false
+	if name is finished
+		return result.exitCode is 0 and "held by ." is in result.Output
+	if name is crowded
+		return isWindows is false or result.exitCode is not 0 and reached is in result.Output
+	told = result.exitCode is 0 then "" else result.Output
+	name is nestedName then refused is in told else reached is in told and hint is in told

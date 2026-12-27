@@ -2266,6 +2266,104 @@
     %unable = arith.constant false
     return %unable : i1
   }
+  // everything strict and its children use counts in one job: its memory, and its processes for a program that starts
+  // itself again. No child can leave it, only while the limit is lifted (a server or a finished program is started then)
+  llvm.func @QueryInformationJobObject(!llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+  llvm.mlir.global internal @strict_held_job(0 : i64) : i64
+  llvm.mlir.global internal @strict_held_peak(0 : i64) : i64
+  func.func private @strict_heap_held(%bytes: i64) {
+    return
+  }
+  func.func private @strict_environment_set(%name: !llvm.ptr, %text: !llvm.ptr) {
+    %changed = llvm.call @_putenv_s(%name, %text) : (!llvm.ptr, !llvm.ptr) -> i32
+    return
+  }
+  func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %false = arith.constant false
+    %none = arith.constant 0 : i32
+    %zero = arith.constant 0 : i64
+    %size = arith.constant 144 : i64
+    %size32 = arith.constant 144 : i32
+    %extendedLimits = arith.constant 9 : i32
+    %limits = llvm.alloca %size x i8 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%limits, %none, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %jobSlot = llvm.mlir.addressof @strict_held_job : !llvm.ptr
+    %kept = llvm.load %jobSlot : !llvm.ptr -> !llvm.ptr
+    %isMade = llvm.icmp "ne" %kept, %null : !llvm.ptr
+    %isWanted = arith.cmpi sgt, %bytes, %zero : i64
+    %isAsking = arith.cmpi slt, %bytes, %zero : i64
+    cf.cond_br %isMade, ^known, ^first
+  ^first:
+    cf.cond_br %isWanted, ^create, ^unable
+  ^unable:
+    return %false : i1
+  ^create:
+    %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    cf.br ^set(%created : !llvm.ptr)
+  ^known:
+    %read = llvm.call @QueryInformationJobObject(%kept, %extendedLimits, %limits, %size32, %null) : (!llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %peakSlot = llvm.getelementptr %limits[136] : (!llvm.ptr) -> !llvm.ptr, i8
+    %peak = llvm.load %peakSlot : !llvm.ptr -> i64
+    %beforeSlot = llvm.mlir.addressof @strict_held_peak : !llvm.ptr
+    %before = llvm.load %beforeSlot : !llvm.ptr -> i64
+    llvm.store %peak, %beforeSlot : i64, !llvm.ptr
+    cf.cond_br %isAsking, ^compare, ^set(%kept : !llvm.ptr)
+  ^compare:
+    %limitSlot = llvm.getelementptr %limits[120] : (!llvm.ptr) -> !llvm.ptr, i8
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %sixteenth = arith.constant 4 : i64
+    %room = arith.shrui %limit, %sixteenth : i64
+    %near = arith.subi %limit, %room : i64
+    %isNear = arith.cmpi ugt, %peak, %near : i64
+    %isGrown = arith.cmpi ugt, %peak, %before : i64
+    %isLimited = arith.cmpi ne, %limit, %zero : i64
+    %isNearIt = arith.andi %isNear, %isLimited : i1
+    %isReached = arith.andi %isNearIt, %isGrown : i1
+    return %isReached : i1
+  ^set(%job: !llvm.ptr):
+    %memoryAndActive = arith.constant 520 : i32
+    %breakaway = arith.constant 2048 : i32
+    %flags = arith.select %isWanted, %memoryAndActive, %breakaway : i32
+    %flagsSlot = llvm.getelementptr %limits[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %flags, %flagsSlot : i32, !llvm.ptr
+    %activeSlot = llvm.getelementptr %limits[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %processes, %activeSlot : i32, !llvm.ptr
+    %memorySlot = llvm.getelementptr %limits[120] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %bytes, %memorySlot : i64, !llvm.ptr
+    %set = llvm.call @SetInformationJobObject(%job, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %isSet = arith.cmpi ne, %set, %none : i32
+    cf.cond_br %isMade, ^done(%isSet : i1), ^enter
+  ^enter:
+    %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
+    %assigned = llvm.call @AssignProcessToJobObject(%job, %process) : (!llvm.ptr, !llvm.ptr) -> i32
+    %isAssigned = arith.cmpi ne, %assigned, %none : i32
+    cf.cond_br %isAssigned, ^keep, ^drop
+  ^keep:
+    llvm.store %job, %jobSlot : !llvm.ptr, !llvm.ptr
+    cf.br ^done(%isSet : i1)
+  ^drop:
+    %closed = llvm.call @CloseHandle(%job) : (!llvm.ptr) -> i32
+    cf.br ^done(%false : i1)
+  ^done(%isHeld: i1):
+    return %isHeld : i1
+  }
+  // a process the system did not start because its job is full (ERROR_NOT_ENOUGH_QUOTA)
+  func.func private @strict_start_checked(%started: i32) {
+    %none = arith.constant 0 : i32
+    %full = arith.constant 1816 : i32
+    %error = llvm.call @GetLastError() : () -> i32
+    %isFailed = arith.cmpi eq, %started, %none : i32
+    %isFull = arith.cmpi eq, %error, %full : i32
+    %isRefused = arith.andi %isFailed, %isFull : i1
+    cf.cond_br %isRefused, ^refused, ^done
+  ^refused:
+    %noBytes = arith.constant 0 : i64
+    func.call @strict_held_refused(%noBytes) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_job_made(%flags: i32) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
     %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
@@ -2391,6 +2489,7 @@
     %inherit = arith.extui %hasHandles : i1 to i32
     %extended = arith.constant 524288 : i32
     %started = llvm.call @CreateProcessA(%null, %command, %null, %null, %inherit, %extended, %null, %folder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    func.call @strict_start_checked(%started) : (i32) -> ()
     llvm.call @DeleteProcThreadAttributeList(%attributes) : (!llvm.ptr) -> ()
     return %started : i32
   }
@@ -2536,6 +2635,7 @@
     cf.cond_br %awayFailed, ^inJob, ^running
   ^inJob:
     %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %noInherit, %hidden, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    func.call @strict_start_checked(%started) : (i32) -> ()
     %failed = arith.cmpi eq, %started, %noInherit : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:

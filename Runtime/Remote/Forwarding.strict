@@ -171,7 +171,10 @@ Start(server Resident, arguments Texts) Number
 	home = TypeSource.Absolute(root)
 	command = "/c \"cd /d \"" + home.Replace("/", "\\") + "\" && \"" + executable + "\"" + served + "\""
 	nohup = "-c \"cd '" + home + "' && nohup '" + executable + "'" + served + " &\""
-	if isWindows then Process.Find("cmd").Launch(command) is Error else Process.RunTool("sh", nohup).exitCode is not 0
+	if isWindows then CommandLimit(arguments).Detach(
+		Process.Find("cmd"),
+		command
+	) is Error else Process.RunTool("sh", nohup).exitCode is not 0
 		logger.Log("strict server " + server.slot + " did not start: " + executable + served)
 		return Unserved
 	ServerStart(server).IsReady(startSeconds) then ForwardAnswer(server, Port(server), arguments) else Unserved

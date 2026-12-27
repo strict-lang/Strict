@@ -24,6 +24,7 @@ constant wait = "wait"
 constant status = "status"
 constant windows = "Windows"
 constant done = "done"
+constant itself = "coordinator"
 Place Text
 	Coordinator("obj/output/coord").Place is "obj/output/coord"
 	Coordinator.Place.EndsWith("/coordinator")
@@ -170,7 +171,10 @@ Linked Number
 	existing = Connected
 	if existing is not noSocket
 		return existing
-	for Range(0, Process(Launcher(Process.Current.executable)).Launch("coordinator") is Error then 0 else BeatSeconds)
+	for Range(0, CommandLimit(List(Text) + itself).Detach(
+		Process(Launcher(Process.Current.executable)),
+		itself
+	) is Error then 0 else BeatSeconds)
 		if File(Place).Exists
 			return Connected
 		Process.Wait(1)

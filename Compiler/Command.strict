@@ -184,6 +184,7 @@ Launch(rest Texts, folder Text) Number native
 	target = TypeSource.Absolute(fresh is "" then tools.Executable(base) else fresh)
 	Directory.Change(folder)
 	Process.ChangeVariable(WholeFile.Since, "")
+	ignore(CommandLimit.Lifted)
 	Process(target).Start(Join(rest.Slice(2, rest.Length - 2)).Trim)
 Prepare(rest Texts) Number slow
 	before = logger.Capture(true)

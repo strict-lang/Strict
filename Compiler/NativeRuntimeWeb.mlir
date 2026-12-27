@@ -621,6 +621,18 @@
     %unable = arith.constant false
     return %unable : i1
   }
+  func.func private @strict_heap_held(%bytes: i64) {
+    return
+  }
+  func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
+    %unable = arith.constant false
+    return %unable : i1
+  }
+  func.func private @strict_environment_set(%name: !llvm.ptr, %text: !llvm.ptr) {
+    %always = arith.constant 1 : i32
+    %changed = llvm.call @setenv(%name, %text, %always) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    return
+  }
   func.func private @strict_awake_clock() -> f64 {
     %seconds = func.call @strict_clock() : () -> f64
     return %seconds : f64

@@ -63,6 +63,29 @@
   // the system gives pages of the reserved heap without a question, only a confined process (strict_confined) has a
   // limit: the memory it uses with the new pages, 0 for none
   llvm.mlir.global internal @strict_memory_limit(0 : i64) : i64
+  // no limit of the system counts a process with all it starts, so each keeps its own heap below it
+  func.func private @strict_heap_held(%bytes: i64) {
+    %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
+    llvm.store %bytes, %limitSlot : i64, !llvm.ptr
+    return
+  }
+  func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
+    %none = arith.constant 0 : i64
+    %isAsking = arith.cmpi slt, %bytes, %none : i64
+    cf.cond_br %isAsking, ^unable, ^keep
+  ^unable:
+    %false = arith.constant false
+    return %false : i1
+  ^keep:
+    func.call @strict_heap_held(%bytes) : (i64) -> ()
+    %true = arith.constant true
+    return %true : i1
+  }
+  func.func private @strict_environment_set(%name: !llvm.ptr, %text: !llvm.ptr) {
+    %always = arith.constant 1 : i32
+    %changed = llvm.call @setenv(%name, %text, %always) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    return
+  }
   func.func private @strict_committed(%at: !llvm.ptr, %size: i64) -> i1 {
     %limitSlot = llvm.mlir.addressof @strict_memory_limit : !llvm.ptr
     %limit = llvm.load %limitSlot : !llvm.ptr -> i64

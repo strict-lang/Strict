@@ -4,6 +4,15 @@ constant checkSeconds = 600
 constant longSeconds = 1800
 constant daySeconds = 86400
 constant measuredCores = 32
+constant memoryShare = 3
+constant leastGigabytes = 8
+constant gigabyteBytes = 1073741824
+constant processesPerCore = 8
+constant leastProcesses = 64
+constant heldText = "STRICT_HELD"
+constant namedArguments = 2
+constant Reached = "The memory came up to the limit of "
+constant memoryHint = ", set STRICT_MEMORY to more GB (0 turns it off)"
 constant Hint = " s, set STRICT_DEADLINE to more seconds (0 turns it off)"
 constant Unit = CommandLimit(("test", "Math/Size.strict", ".", "unit"))
 constant test = "test"
@@ -34,6 +43,44 @@ Tool(setting = Process.Variable("STRICT_DEADLINE")) Number
 	CommandLimit.Tool("0") is daySeconds
 	limit = setting is "" then longSeconds else setting to Number
 	limit > 0 then limit else daySeconds
+Gigabytes(setting = Process.Variable("STRICT_MEMORY"), total = GpuMemory.HostTotal) Number
+	CommandLimit.Gigabytes("", gigabyteBytes * 128) is 42 and CommandLimit.Gigabytes("", gigabyteBytes * 16) is 8
+	CommandLimit.Gigabytes("12", 0) is 12 and CommandLimit.Gigabytes("0") is 0
+	setting is "" then (total / memoryShare / gigabyteBytes).Floor.Maximum(leastGigabytes) else setting to Number
+Processes(cores Number) Number
+	CommandLimit.Processes(4) is 64 and CommandLimit.Processes(128) is 1024
+	(cores * processesPerCore).Maximum(leastProcesses)
+Holding Text
+	Unit.Holding.StartsWith(CommandLimit.Gigabytes + " GB or ")
+	Unit.Holding.EndsWith(" processes for strict test Math/Size.strict, set STRICT_MEMORY to more GB (0 turns it off)")
+	told = Text.Combine(arguments.Slice(0, arguments.Length.Minimum(namedArguments)), " ")
+	Gigabytes + " GB or " + Processes(Process.Executed.First) + " processes for strict " + told + memoryHint
+Begin(command Text) slow
+	Unit.Begin(test) is not Error
+	Phases.Choose(command)
+	ignore(Held)
+Held Number native
+	Unit.Held is (Process.OperatingSystem is "Web" then 0 else 1) and Process.Variable(heldText) is Unit.Holding
+	CommandLimit.Lifted is Unit.Held and CommandLimit.Lifted >= 0 and Process.Variable(heldText) is ""
+	limit = Gigabytes
+	Process.ChangeVariable(heldText, limit > 0 then Holding else "")
+	TestBudget.Hold(limit * gigabyteBytes, Processes(Process.Executed.First))
+Lifted Number native
+	Unit.Held is CommandLimit.Lifted
+	Process.ChangeVariable(heldText, "")
+	TestBudget.Hold(0, 0)
+Detach(program Process, command Text) Number native
+	Unit.Detach(Process("Missing/none.exe"), "") is Error
+	ignore(Lifted)
+	launched = program.Launch(command)
+	ignore(Held)
+	launched
+Finish(code Number) Number slow
+	Unit.Finish(0) is 0 and Unit.Finish(1) is 1
+	if code > 0 and TestBudget.Hold(-1, 0) > 0
+		logger.Log(Reached + Holding)
+	TestBudget.Limit(0, "")
+	code
 Armed Texts slow
 	setting = Process.Variable("STRICT_DEADLINE")
 	limit = setting is "" then Scale(Seconds) else setting to Number

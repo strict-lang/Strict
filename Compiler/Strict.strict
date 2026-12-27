@@ -24,7 +24,7 @@ Run(arguments Texts) Number
 	WholeFile("").Begin
 	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
 	command = arguments.Length > 0 then arguments(0) else ""
-	Phases.Choose(command)
+	CommandLimit(Scripted.Pack(arguments)).Begin(command)
 	if command is in (coordinatorText, serve, "linked", status)
 		Host(command, arguments, resident)
 		return 0
@@ -40,7 +40,9 @@ Run(arguments Texts) Number
 		return 0
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
 	unserved = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
-	code = unserved is Forwarding.Ended then 1 else unserved is Error then Log(passed).code else unserved
+	code = unserved is Forwarding.Ended then 1 else unserved is Error then CommandLimit(passed).Finish(
+		Log(passed).code
+	) else unserved
 	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is coordinatorText
@@ -111,7 +113,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 		arguments
 	).Keep(last, folder, isSame) else last
 	answer = Log(CommandLimit(arguments).Armed, Answer(kept, pending = PendingStore.Served))
-	TestBudget.Limit(0, "")
+	ignore(CommandLimit(arguments).Finish(answer.code))
 	File(Scripted.Path).InMemory("")
 	Socket.Output(0)
 	carried = isCode or isSame is false then answer else Answer(answer, folder = folder).Carried(kept)
