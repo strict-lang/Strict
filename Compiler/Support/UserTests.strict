@@ -1,0 +1,40 @@
+has children List(TestChild)
+constant None = UserTests(List(TestChild))
+constant enough = 3000
+Due(users EditedUsers, found Texts, path Text) Texts slow
+	UserTests.Due(EditedUsers.None, List(Text), "Missing.strict").Length is 0
+	near = users.Near(found)
+	Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
+Start(users EditedUsers, path Text) UserTests slow
+	UserTests.Start(EditedUsers.None, "Missing.strict") is None
+	users.edited.Length is 0 then value else Of(Due(users, users.All, path))
+Of(files Texts) UserTests slow
+	UserTests.Of(List(Text)) is None
+	isFree = IsFree(Process.Current.executable, Process.Variable("STRICT_SLOT"))
+	UserTests(isFree and IsWorth(Folders.Weigh(files)) then Launch(files) else List(TestChild))
+IsFree(executable Text, slot Text) Boolean
+	UserTests.IsFree("C:\\Strict\\strict.exe", "") and UserTests.IsFree("./strict", "7")
+	UserTests.IsFree("./obj/UserTests.test.exe", "") is false
+	UserTests.IsFree("strict.exe", "0_test") is false
+	TestChild.IsCompiler(executable) and TestChild.IsNested(slot) is false
+Rest(files Texts) Texts slow
+	UserTests.Rest(List(Text) + "Number.strict") is ("Number.strict")
+	running = Of(files)
+	running.Wait
+	running.children.Length is 0 then files else Execute.Stale(files, true)
+IsWorth(weights Numbers) Boolean
+	UserTests.IsWorth((2400, 2300, 900)) and UserTests.IsWorth((2400, 200, 80)) is false
+	UserTests.IsWorth(List(Number)) is false and UserTests.IsWorth(List(Number) + 9000) is false
+	if weights.Length < 2 or weights.Sum - weights.Maximum < enough
+		return false
+	ToolRunner.Wave(GpuMemory.HostAvailable, weights.Length) is weights.Length
+Launch(files Texts) List(TestChild) slow
+	UserTests.Launch(List(Text)).Length is 0
+	for files
+		TestChild(Logger, value, isAlone = true).Start
+Wait slow
+	UserTests.None.Wait is not Error
+	for children
+		value.Await
+	if children.Length > 0
+		Phases.Step("Tested files that use the change side by side: " + children.Length)

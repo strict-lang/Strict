@@ -54,8 +54,9 @@ Spread(files Texts, root Text, later = List(Text)) Texts slow
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go is 2\n\tReleaseShared.Go") is not Error
 	FileCompiler.Normalize(user) is in ReleaseFolder(Logger, user).Spread(List(Text) + shared, ".", List(Text) + user)
-	isMany = files.Length > AtOnce or files.Length > 0 and later.Length > 0
-	isMany and GroupCheck(root).Try(files) is 0 then List(Text) else (isMany then Unproven(root) else files)
+	left = files.Length > AtOnce then files else UserTests.Rest(files)
+	isMany = left.Length > AtOnce or left.Length > 0 and later.Length > 0
+	isMany and GroupCheck(root).Try(left) is 0 then List(Text) else (isMany then Unproven(root) else left)
 Own(used Texts, root Text) Texts
 	ReleaseFolder(Logger, user).Own((shared, "./Examples/NativeAdd/native/Adder.c"), ".") is (shared)
 	ReleaseFolder(Logger, user).Own(List(Text) + shared, "./Examples").Length is 1

@@ -9,6 +9,7 @@ has depRounds List(LinkRound)
 has users = EditedUsers.None
 has isAllowing = false
 has isServed = false
+has userTests = UserTests.None
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
@@ -65,7 +66,8 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 		foundTargets,
 		foundRounds,
 		foundUsers,
-		NativeCompiler.IsPlain(rest)
+		NativeCompiler.IsPlain(rest),
+		userTests = UserTests.Start(foundUsers, path)
 	)
 FindExecutable(rest Texts, root Text) Text
 	ParallelTests(Logger, helloFile).FindExecutable(List(Text) + helloFile, ".").IndexOf("Examples/HelloLogger") >= 0
@@ -97,6 +99,7 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	File("obj/output/ParallelTests.done").Write("1") is not Error and probe.FinishChanged(0, Answer.Empty).code is 1
 	base = Execute(known = gate.known, cached = gate.constants, trial = gate.trial, isAllowing = isAllowing)
 	if builtCode is not 0
+		userTests.Wait
 		ignore(ChildCode(base, gate))
 		return Answer(Discard + builtCode, gate.known)
 	first = targets.Length > 0 then base.TestTypes(gate.Types, path, true, targets) else Answer(
@@ -149,12 +152,12 @@ TestUsers(passed Answer, gate Answer) Answer native
 	edited.TestUsers(Answer.Empty, Answer(Answer.Empty, files = SourceFiles(".").Of(userFile))).code is 0
 	Execute.Stale(List(Text) + userFile, true).Length is 0
 	started = Process.Elapsed
+	userTests.Wait
 	found = users.All
-	near = users.Near(found)
-	hint = users.Hint(found.Length - near.Length)
+	hint = users.Hint(found.Length - users.Near(found).Length)
 	if hint is not ""
 		logger.Log(hint)
-	stale = Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
+	stale = UserTests.Due(users, found, path)
 	if stale.Length is 0
 		Phases.Report("Frontend / users of the edit (" + found.Length + ", none to test)", started)
 		return passed
@@ -241,6 +244,7 @@ DepRounds(files Texts, gate Answer, root = ".") List(LinkRound)
 	RoundOrder(root).Collect(files, gate, compiler)
 FailVerdicts
 	ParallelTests(Logger).FailVerdicts is not Error
+	userTests.Wait
 	folder = Path(path).PathOnly.text
 	for targets
 		located = TypeSource(value).Locate(folder)

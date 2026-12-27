@@ -3,20 +3,30 @@ has path = ""
 has donePath = ""
 has logPath = ""
 has isAllowing = false
+has isAlone = false
 constant waitSeconds = 60
 constant pollSeconds = 0.02
 constant Late = -1
+constant nested = "_test"
+constant strict = "strict"
+constant slotName = "STRICT_SLOT"
 constant slowLine = "Test too slow: a is 1 in Run at A.strict:line 2 (200 ms)"
 constant probe = TestChild(Logger, "obj/output/TestChild.strict", "obj/output/TestChild.done", "obj/output/TestChild.log")
 Start TestChild slow
 	TestChild(Logger, "obj/output/Missing.strict").Start.donePath is ""
 	if File(path).Exists is false
 		return value
+	if IsNested(Process.Variable(slotName))
+		return value
 	files = Files(path)
 	ignore(Directory.Create("obj"))
 	ignore(File(files(0)).Delete)
-	ignore(File(files(1)).Delete)
+	ignore(File(files(1)).Write(""))
 	Launch(path, files(0), files(1)) is Error then value else TestChild(logger, path, files(0), files(1))
+IsNested(slot Text) Boolean
+	TestChild.IsNested("0" + nested) and TestChild.IsNested("7" + nested + nested)
+	TestChild.IsNested("") is false and TestChild.IsNested("7") is false
+	slot.EndsWith(nested)
 Files(source Text) Texts
 	TestChild.Files("a/Game.strict")(0).StartsWith("obj/Game." + Process.Id + ".")
 	TestChild.Files("Game.strict")(1).EndsWith(".test.log")
@@ -26,14 +36,24 @@ Files(source Text) Texts
 	(stem + "done", stem + "log")
 Launch(source Text, done Text, log Text) Number slow
 	TestChild(Logger).Launch("obj/output/Missing.strict", "obj/output/M.done", "obj/output/M.log") is not Error
-	slot = Process.Variable("STRICT_SLOT")
-	testSlot = (slot is "" then "0" else slot) + "_test"
+	slot = Process.Variable(slotName)
+	testSlot = (slot is "" then "0" else slot) + nested
+	server = "STRICT_SERVER=" + (isAlone then "0" else "1")
 	redirect = "\" unit > \"" + log + "\" 2>&1 && echo 0 > \"" + done + "\" || echo 1 > \"" + done + "\""
-	command = "\"" + Process.Current.executable + "\" test \"" + source + redirect
+	command = "\"" + Tool(Process.Current.executable) + "\" test \"" + source + redirect
 	if Process.OperatingSystem is "Windows"
-		settings = "/c set STRICT_SERVER=1&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
+		settings = "/c set " + server + "&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
 		return Process("cmd").Launch(settings + "&& (" + command + ")")
-	Process("sh").Launch("-c 'STRICT_SERVER=1 STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
+	Process("sh").Launch("-c '" + server + " STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
+Tool(current Text) Text
+	TestChild.Tool("C:\\Strict\\strict.stage2.exe") is "C:\\Strict\\strict.stage2.exe"
+	TestChild.Tool("./obj/ReleaseFolder.test.exe") is Process.Find(strict).executable
+	TestChild.IsCompiler(TestChild.Tool("./obj/TestChild.test.exe"))
+	IsCompiler(current) then current else Process.Find(strict).executable
+IsCompiler(executable Text) Boolean
+	TestChild.IsCompiler("C:\\Strict\\strict.exe") and TestChild.IsCompiler("./strict")
+	TestChild.IsCompiler("./strict/obj/Tests.test.exe") is false
+	Path(executable.Replace("\\", "/")).FileName.text.StartsWith(strict)
 TestCode Number slow
 	File("obj/output/TestChild.done").Write("1") is not Error and probe.TestCode is 1
 	File("obj/output/TestChild.done").Write("1") is not Error and File(probe.logPath).Write(slowLine) is not Error
@@ -54,6 +74,15 @@ TestCode Number slow
 	ignore(File(donePath).Delete)
 	ignore(File(logPath).Delete)
 	isLate then Late else testCode
+Await slow
+	File(probe.donePath).Write("0") is not Error and File(probe.logPath).Write("ran") is not Error
+	probe.Await is not Error and File(probe.donePath).Exists is false and File(probe.logPath).Exists is false
+	probe.Await is not Error
+	started = Process.Elapsed
+	for as long as File(logPath).Exists and File(donePath).Exists is false and Process.Elapsed - started < waitSeconds
+		Process.Wait(pollSeconds)
+	ignore(File(donePath).Delete)
+	ignore(File(logPath).Delete)
 ReadCode(isDone Boolean) Text slow
 	TestChild(Logger).ReadCode(false) is "1"
 	File("obj/output/TestChild.done").Write("0") is not Error and probe.ReadCode(true) is "0"
