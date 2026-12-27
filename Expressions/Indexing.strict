@@ -41,6 +41,17 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	isList = returned is not "" and types.ElementType(returned) is not returned
 	isGot = types.ParametersOf(returned, "get", 1).Length is 1
 	(isList or isGot) and arguments is 1 and types.ParametersOf(typeName, name, 1).Length is 0
+Hold(call Node, scope Scope) Text
+	Reading.Hold(FileCheck.Parse("Lines(1)"), Scope(Implicit.SelfType, "Page")) is TypeName.Text
+	Reading.Hold(FileCheck.Parse("Words(1)"), Scope(Implicit.SelfType, "Page")) is ""
+	Reading.Hold(FileCheck.Parse("Lines(1)"), Scope(Implicit.SelfType, "Reader")) is ""
+	Reading.Hold(FileCheck.Parse("Lines(1)"), Scope((Implicit.SelfType, "Lines"), ("Page", "Numbers"))) is ""
+	self = scope.TypeOf(Implicit.SelfType)
+	isNamed = call.Kind is not NodeKind.Call or types.IsKnown(call.text) or scope.TypeOf(call.text) is not ""
+	if isNamed or types.Holder(self, call.text, InheritedDepth) is ""
+		return ""
+	isIndexed = IsIndexed(self, call.text, call.children.Length)
+	isIndexed then types.ElementType(types.DeclaredType(self, call.text, InheritedDepth)) else ""
 IsDirect(element Text, name Text) Boolean
 	Sample.IsDirect("Count", "Twice") and Sample.IsDirect("Count", "Missing") is false
 	Sample.IsDirect("List(Text, Number)", "Key") and Sample.IsDirect("Text", "Key") is false

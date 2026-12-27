@@ -21,6 +21,10 @@ Drop(by Number) Number
 Nest(by Number) Number
 	Sample.Nest(3) is 16
 	Total(Total(by) + 1)
+Part(at Number) Number
+	Sample.Part(1) is 8
+	Sample.Part(5) is Error("IndexOutOfRange")
+	Parts(at) + Count
 Seek(by Number) Number
 	Sample.Seek(2) is 8
 	Sample.Seek(9) is Error("TooHeavy 9")

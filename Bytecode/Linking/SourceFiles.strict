@@ -100,7 +100,7 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value, Packages(value, true))
 		next = Add(next, after.Choose(matches, value, base))
 	visited = Add(reached, frontier)
-	Traverse(grown, next - visited, visited, searched + missing, wide, isSingle, after)
+	Traverse(grown, after.Own(next - visited, frontier), visited, searched + missing, wide, isSingle, after)
 Name(files Texts) Texts
 	isFar and Plain.Name(List(Text) + farFiles.First) is ("./Compression")
 	mutable folders = List(Mutable(Text))
