@@ -29,7 +29,8 @@ constant length = "Length"
 constant newest = "Newest"
 constant Spelling = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "Spell", "Strict/Text", "path"), 0, -1), Current, VmValue.None)
 constant strictDirectory = "Strict/Directory"
-constant filesRead = "FilesRead"
+constant edits = "Edits"
+constant processId = "Id"
 constant memoryUsed = "MemoryUsed"
 constant file = "File"
 constant directory = "Directory"
@@ -37,7 +38,6 @@ constant tokenizer = "Tokenizer"
 constant json = "Json"
 constant input = "Input"
 constant inputLine = "InputLine"
-constant elapsed = "Elapsed"
 constant current = "Current"
 IsChanging Boolean
 	Hosted(deleting).IsChanging
@@ -95,14 +95,15 @@ Processed VmValue
 	name = call.MethodName
 	if name.StartsWith("Is")
 		return VmValue.OfBoolean(HostedBudget(call).IsTrue)
-	if name is in (elapsed, filesRead, "Executed", memoryUsed, "Id")
-		return name is elapsed then VmValue.OfNumber(Process.Elapsed) else Report(name)
 	if name is in ("OperatingSystem", "Built", "Variable", "Locale")
 		return VmValue.OfText(HostedProcess(call).Texted)
-	first = name is current then Process.Current.executable else call.Arguments.First.text
 	if name is in ("Find", current)
+		first = name is current then Process.Current.executable else call.Arguments.First.text
 		return VmValue("Strict/Process", 0, "", List(VmValue) + VmValue.OfText(Process.Find(first).executable))
-	HostedProcess(call).WrapResult(Process.RunTool(first, call.Arguments(1).text, HostedProcess(call).Seconds))
+	if name.StartsWith("Run") is false
+		return Report(name)
+	asked = HostedProcess(call)
+	asked.WrapResult(Process.RunTool(call.Arguments.First.text, call.Arguments(1).text, asked.Seconds))
 Stored VmValue
 	Hosted(Existing).Stored.IsTrue
 	Directory.Delete("obj/output/Nested") is not Error
@@ -177,11 +178,13 @@ Entries VmValue slow
 Report(name Text) VmValue
 	Hosted(SystemCall).Report("Executed").items(5).number > 0
 	Hosted(SystemCall).Report(memoryUsed).number > 1000000
-	Hosted(SystemCall).Report("Id").number > 0
-	if name is filesRead
+	Hosted(SystemCall).Report(processId).number > 0 and Hosted(SystemCall).Report(edits).number is 0
+	if name is "FilesRead"
 		return TextEdits.Values(Process.FilesRead)
-	if name is in (memoryUsed, "Id")
-		return VmValue.OfNumber(name is "Id" then Process.Id else Process.MemoryUsed)
+	if name is in (memoryUsed, edits)
+		return VmValue.OfNumber(name is edits then Process.Edits else Process.MemoryUsed)
+	if name is in (processId, "Elapsed")
+		return VmValue.OfNumber(name is processId then Process.Id else Process.Elapsed)
 	mutable values = List(Mutable(VmValue))
 	for Process.Executed
 		values.Add(VmValue.OfNumber(value))

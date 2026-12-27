@@ -1491,6 +1491,11 @@
     %no = arith.constant 0.0 : f64
     return %no : f64
   }
+  // Process.Edits: how often its code was exchanged while the program runs, only the new VM does that (StepCode.c)
+  func.func private @strict_process_edits(%self: f64) -> f64 {
+    %never = arith.constant 0.0 : f64
+    return %never : f64
+  }
   func.func private @strict_gc_poison_on() {
     %poisonByte = arith.constant 171 : i32
     %poisonSlot = llvm.mlir.addressof @strict_gc_poison : !llvm.ptr

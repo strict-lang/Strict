@@ -1,0 +1,69 @@
+has types List(TypeEntry)
+has typeIndex = Dictionary(Text, Number)
+constant asking = InstructionEntry.Invoke(0, ("Strict/Box", "Go", "None"), List(Number), -1)
+constant boxed = MemberEntry("boxes", "Strict/List(Box)", List(InstructionEntry), false)
+constant sized = MemberEntry("size", "Strict/Number", List(InstructionEntry), false)
+constant Box = TypeEntry("Strict/Box", List(MemberEntry) + sized, List(MethodEntry) + MethodEntry("Go", List(MemberEntry) + sized, "None", List(InstructionEntry) + InstructionEntry.Return(0)))
+constant Shelf = TypeEntry("Strict/Shelf", List(MemberEntry) + boxed, List(MethodEntry))
+constant Asked = TypeEntry("Strict/Asked", List(MemberEntry), List(MethodEntry) + MethodEntry("Ask", List(MemberEntry), "None", List(InstructionEntry) + asking))
+constant Sample = StepShapes((Box, Shelf, Asked), Dictionary(("Box", 0), ("Strict/Box", 0), ("Shelf", 1), ("Asked", 2)))
+constant nameless = "_x_0"
+constant probing = MethodEntry("x", List(MemberEntry), TypeName.None, List(InstructionEntry))
+constant joined = ("(", ")", " or ", " ")
+Written Texts
+	Sample.Written.First.StartsWith("shape Box ") and Sample.Written(1).EndsWith(" Box")
+	Sample.Written.Last.EndsWith(" Box") and Sample.Written.First.EndsWith("Box") is false
+	names = Names
+	for types
+		"shape " + names(index) + " " + Digest128.Hash(Laid(value.members)) + Uses(value, index, names)
+Names Texts
+	Sample.Names is ("Box", "Shelf", "Asked")
+	for types
+		symbol = EmitFunction(types, value, probing, typeIndex = typeIndex).Symbol
+		symbol.Substring(0, symbol.Length - nameless.Length)
+Uses(type TypeEntry, own Number, names Texts) Text
+	Sample.Uses(Shelf, 1, ("Box", "Shelf", "Asked")) is " Box" and Sample.Uses(Box, 0, "Box") is ""
+	mutable used = List(Mutable(Text))
+	for Places(type)
+		if value is not own
+			used.Add(" " + names(value))
+	Text.Combine(used, "")
+Places(type TypeEntry) Numbers
+	Sample.Places(Shelf) is (0) and Sample.Places(Asked) is (0)
+	StepShapes(Traits.Both, TraitIndex.Checking).Places(Traits.Checker) is (1, 2)
+	mutable places = Implementing(type.Name)
+	for name, part in (type.UsedTypes + Owners(type.Invoked)).Unique, Parts(name) + name
+		if part is in typeIndex
+			places.Add(typeIndex(part))
+	places.Unique
+Owners(targets Texts) Texts
+	Sample.Owners(("Strict/A.Go", "Strict/B.to Text")) is ("Strict/A", "Strict/B")
+	for targets
+		value.Substring(0, value.LastIndexOf("."))
+Parts(name Text) Texts
+	Sample.Parts("Strict/Dictionary(Text, List(Box))") is ("Strict/Dictionary", "Text", "List", "Box")
+	mutable plain = name
+	for joined
+		plain = plain.Replace(value, ",")
+	for plain.Split(",")
+		if value is not ""
+			value
+Implementing(name Text) Numbers
+	Sample.Implementing("Strict/Box").Length is 0
+	key = Traits.Key + name
+	for Range(0, key is in typeIndex then typeIndex(key) else 0)
+		typeIndex(key + "|" + value)
+Laid(members List(MemberEntry)) Text
+	Sample.Laid(List(MemberEntry) + MemberEntry.SevenMember + MemberEntry.LoggerMember) is "logger Strict/Logger 0 0,"
+	mutable parts = List(Mutable(Text))
+	for members
+		if value.IsConstant is false
+			parts.Add(value.Name + " " + value.typeName + " " + value.Bits + " " + value.Count + ",")
+	Text.Combine(parts, "")
+Signs Dictionary(Text, Text)
+	Sample.Signs.Length is 2 and Sample.Signs("Box_Go_1") is not Sample.Signs("Asked_Ask_0")
+	mutable signs = Dictionary(Text, Text)
+	for type, method in types, type.methods
+		function = EmitFunction(types, type, method, typeIndex = typeIndex)
+		signs(function.Symbol) = "." + HashCode(Laid(method.parameters) + method.returnType).number
+	signs

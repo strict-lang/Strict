@@ -1,6 +1,7 @@
 has methods Dictionary(Text, Text)
 has places Dictionary(Text, Text)
 has notes = List(Text)
+has signs = Dictionary(Text, Text)
 constant NoKernels = Dictionary(("strict_gpu_ptx", "\"\\00\""))
 constant named = ("module {", "  llvm.mlir.global internal constant @cA_1(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Hello\\00\") : !llvm.array<22 x i8>", "  llvm.mlir.global internal @kA_1(1.5 : f64) : f64", "  llvm.mlir.global internal @dA_1(dense<0> : tensor<16xi64>) : !llvm.array<16 x i64>")
 constant counting = ("  func.func private @A_Count_1(%p0: f64) -> f64 {", "    %c = llvm.mlir.addressof @cA_1 : !llvm.ptr", "    %t = func.call @strict_text_constant(%c) : (!llvm.ptr) -> f64", "    %l = func.call @strict_text_length(%t) : (f64) -> f64", "    return %l : f64", "  }")
@@ -107,8 +108,9 @@ Values Texts
 Keys(names Texts) Texts native
 	Sample.Keys("main").First.StartsWith("main ") and Sample.Keys("main").First.Length is 37
 	Sample.Keys(("main", "A_Count_1")).First is Sample.Keys("main").First
+	StepProgram(Sample, signs = Dictionary(("main", ".5"))).Keys("main").First is Sample.Keys("main").First + ".5"
 	for names
-		value + " " + StepCode.Digest(methods(value))
+		value + " " + StepCode.Digest(methods(value)) + (value is in signs then signs(value) else "")
 Past(previous Text) Dictionary(Text, Text)
 	Sample.Past(Version + "\n\nvalue a 1\n\nmethod A 12\nreturn 1")("A 12") is "method A 12\nreturn 1"
 	Sample.Past("steps of another strict\n\nmethod A 12\nreturn 1").Length is 0

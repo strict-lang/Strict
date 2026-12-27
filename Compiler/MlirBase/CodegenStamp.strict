@@ -190,12 +190,15 @@ Keep(proven Text, executable Text) slow
 	Directory.Create(Kept.root + "/obj") is not Error and File(keptExe).Write("new") is not Error
 	File(Kept.root + objStrictCodegen).Write("11\n" + File(keptExe).Modified) is not Error
 	File(Kept.root + objStrictSources).Write("22\n" + File(keptExe).Modified) is not Error
-	Kept.Keep(keptProven, keptExe) is not Error and File(keptProven + stampsExtension).ReadText is "11\n22"
+	File(Kept.root + Hosted).Write("44\n" + File(keptExe).Modified) is not Error
+	Kept.Keep(keptProven, keptExe) is not Error and File(keptProven + stampsExtension).ReadText is "11\n22\n44"
 	Kept.Keep(keptProven + "2", Kept.root + "/missing.exe") is not Error
 	File(keptProven + "2.stamps").ReadText is ""
 	codegen = BinarySources.Recall(root + objStrictCodegen, executable)
 	sources = BinarySources.Recall(root + objStrictSources, executable)
-	File(proven + stampsExtension).Write(codegen is "" or sources is "" then "" else codegen + "\n" + sources)
+	hosted = BinarySources.Recall(root + Hosted, executable)
+	isKnown = codegen is not "" and sources is not "" and hosted is not ""
+	File(proven + stampsExtension).Write(isKnown then codegen + "\n" + sources + "\n" + hosted else "")
 Adopt(proven Text, executable Text) Text slow
 	File(Kept.root + objStrictCodegen).Write("33\n" + File(keptExe).Modified) is not Error
 	Kept.Adopt(keptProven + "2", keptExe) is not Error
@@ -203,14 +206,16 @@ Adopt(proven Text, executable Text) Text slow
 	Kept.Adopt(keptProven, keptExe) is not Error
 	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "11"
 	BinarySources.Recall(Kept.root + objStrictSources, keptExe) is "22"
+	BinarySources.Recall(Kept.root + Hosted, keptExe) is "44"
 	Kept.Adopt(keptProven, Kept.root + "/missing.exe") is not Error
 	BinarySources.Recall(Kept.root + objStrictCodegen, keptExe) is "11"
 	kept = File(proven + stampsExtension)
 	stamps = kept.Exists then kept.ReadLines else List(Text)
-	if stamps.Length is not 2
+	if stamps.Length is not 3
 		return ""
 	FrontendStamp(executable).Record(root + objStrictCodegen, stamps(0))
 	FrontendStamp(executable).Record(root + objStrictSources, stamps(1))
+	FrontendStamp(executable).Record(root + Hosted, stamps(2))
 	", the caches of its strict stay valid"
 PromoteTarget(executable Text, target Text) slow
 	Output.PromoteTarget("obj/output/app.exe", "obj/output/app.new.exe") is not Error

@@ -816,6 +816,12 @@ STRICT_EXPORT double StepCode_Launch(double self, double name)
 }
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
    the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */
+static int exchanged;
+static double edits_done(double self)
+{
+	(void)self;
+	return exchanged;
+}
 static double is_interpreted(double self)
 {
 	(void)self;
@@ -831,6 +837,10 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 	/* Process.IsInterpreted: a program in steps was started by strict run, only the code of the runtime is compiled */
 	names = "strict_process_isinterpreted";
 	find_method(names, strlen(names))->address = (void*)is_interpreted;
+	names = "memcpy";
+	find_method(names, strlen(names))->address = (void*)memcpy;
+	names = "strict_process_edits";
+	find_method(names, strlen(names))->address = (void*)edits_done;
 }
 static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
 /* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */
@@ -927,17 +937,19 @@ STRICT_EXPORT double StepCode_Load(double self, double image)
 	return strict_text_result(problem);
 }
 
-/* A later image for a program that runs: only what differs is taken. A part is a method, a value or the members of a type */
-enum { SAME, REACHES, CHANGED };
+/* A later image for a program that runs: only what differs is taken. A part is a method, a value or the members of a type
+   with the types it uses. KEPT is what stays as it was, it relies on a type whose members differ */
+enum { SAME, REACHES, CHANGED, KEPT };
 typedef struct { method* named; char *text, state; int64_t first, end; } part;
 typedef struct { part* parts; int64_t count, *used, uses; const char* reshaped; } later;
 static int is_method(const part* one) { return *one->text == 'm'; }
+static int is_shape(const part* one) { return *one->text == 's'; }
 static const char* content(const part* one) { return strchr(strchr(one->text, ' ') + 1, ' ') + 1; }
 static int is_other(const part* one)
 {
 	const char *new = content(one), *old = one->named->held;
-	size_t size = is_method(one) ? strcspn(new, "\n") : strlen(new);
-	return !old || strncmp(old, new, size) || !(is_method(one) ? is_end(old[size]) : !old[size]);
+	size_t size = is_method(one) ? strcspn(new, "\n") : is_shape(one) ? strcspn(new, " ") : strlen(new);
+	return !old || strncmp(old, new, size) || !(*one->text == 'v' ? !old[size] : is_end(old[size]));
 }
 static part* part_of(later* image, const method* named)
 {
@@ -967,6 +979,76 @@ static void find_uses(later* image)
 		one->end = image->uses;
 	}
 }
+static const part* shape_of(later* image, const char* name, size_t size)
+{
+	char full[512];
+	int length = snprintf(full, sizeof full, "shape %.*s", (int)size, name);
+	return length < (int)sizeof full ? part_of(image, find_method(full, (size_t)length)) : 0;
+}
+/* A type relies on the members of all types it uses and they use, its methods may hold code of theirs */
+static void keep_types(later* image)
+{
+	for (int isAgain = 1; isAgain; )
+	{
+		isAgain = 0;
+		for (int64_t index = 0; index < image->count; index++)
+		{
+			part* one = image->parts + index;
+			if (!is_shape(one) || one->state == KEPT)
+				continue;
+			for (const char* at = strchr(content(one), ' '); at && one->state != KEPT; at = strchr(at, ' '))
+			{
+				size_t size = strcspn(++at, " ");
+				const part* used = shape_of(image, at, size);
+				if (used && used->state == KEPT)
+					one->state = KEPT;
+			}
+			isAgain |= one->state == KEPT;
+		}
+	}
+}
+/* The types a method is given and gives, after the point behind the digest of its steps: what stays calls it as before */
+static int is_called_other(const part* one)
+{
+	if (!is_method(one) || !one->named->held)
+		return 0;
+	const char *new = content(one), *old = one->named->held;
+	size_t size = strcspn(new, "\n"), known = strcspn(old, "\n"), at = strcspn(new, ".\n"), before = strcspn(old, ".\n");
+	return size - at != known - before || strncmp(new + at, old + before, size - at);
+}
+/* Whether a method or value belongs to a type that is kept, one of the compiler does when it names such a type */
+static int is_of_kept(later* image, const part* one)
+{
+	const char* name = one->named->name + !is_method(one);
+	for (size_t size = strlen(name); size > 0; size--)
+	{
+		const part* owner = name[size] == '_' ? shape_of(image, name, size) : 0;
+		if (owner)
+			return owner->state == KEPT;
+	}
+	for (int64_t index = 0; index < image->count; index++)
+		if (is_shape(image->parts + index) && image->parts[index].state == KEPT && strstr(name, image->parts[index].named->name + 6))
+			return 1;
+	return 0;
+}
+static void keep_reshaped(later* image)
+{
+	keep_types(image);
+	for (int64_t index = 0; index < image->count; index++)
+		if (image->parts[index].state == CHANGED && (is_called_other(image->parts + index) || is_of_kept(image, image->parts + index)))
+			image->parts[index].state = KEPT;
+	for (int isAgain = 1; isAgain; )
+	{
+		isAgain = 0;
+		for (int64_t index = 0; index < image->count; index++)
+		{
+			part* one = image->parts + index;
+			for (int64_t use = one->first; use < one->end && one->state == CHANGED; use++)
+				if (image->parts[image->used[use]].state == KEPT)
+					one->state = isAgain = KEPT;
+		}
+	}
+}
 /* A method is changed when its steps or a value it names are, and reaches a change when it calls such a method */
 static void find_changes(later* image)
 {
@@ -977,10 +1059,10 @@ static void find_changes(later* image)
 		{
 			part* one = image->parts + index;
 			char state = one->state;
-			for (int64_t use = one->first; use < one->end && state != CHANGED; use++)
+			for (int64_t use = one->first; use < one->end && state < CHANGED; use++)
 			{
 				const part* other = image->parts + image->used[use];
-				if (other->state != SAME)
+				if (other->state != SAME && other->state != KEPT)
 					state = !is_method(other) && other->state == CHANGED ? CHANGED : REACHES;
 			}
 			isAgain |= state != one->state;
@@ -1004,7 +1086,7 @@ static int is_made_again(later* image, const part* one)
 	const char* name = one->named->name;
 	size_t size = strlen(name);
 	char constant[400];
-	if (!is_method(one) || one->state == SAME || size < 7 || size > 399 || strcmp(name + size - 6, "Cached"))
+	if (!is_method(one) || one->state == SAME || one->state == KEPT || size < 7 || size > 399 || strcmp(name + size - 6, "Cached"))
 		return 0;
 	snprintf(constant, sizeof constant, "%.*s", (int)size - 6, name);
 	const part *state = named_part(image, "s", constant, ""), *value = named_part(image, "k", constant, "");
@@ -1034,10 +1116,19 @@ static int read_parts(later* image, char* text, size_t size)
 		int isOther = is_other(image->parts + image->count);
 		if (isShape && isOther && named->held)
 			image->reshaped = one + 6;
-		image->parts[image->count].state = isOther && !isShape ? CHANGED : SAME;
+		image->parts[image->count].state = isOther && !isShape ? CHANGED : isOther && named->held ? KEPT : SAME;
 		named->part = ++image->count;
 	}
 	return 1;
+}
+/* What stays as it was has its steps for itself, they were part of the image before */
+static void keep_own(method* one)
+{
+	if (!one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
+		return;
+	char* own = strdup(one->held);
+	one->text = one->text ? own + (one->text - one->held) : 0;
+	one->held = own;
 }
 /* Everything points into the later image now, a method it no longer has keeps its steps for a call that still comes */
 static void keep_later(const later* image, char* text, size_t size)
@@ -1045,6 +1136,11 @@ static void keep_later(const later* image, char* text, size_t size)
 	for (int64_t index = 0; index < image->count; index++)
 	{
 		const part* one = image->parts + index;
+		if (one->state == KEPT && (!is_shape(one) || is_other(one)))
+		{
+			keep_own(one->named);
+			continue;
+		}
 		one->named->held = content(one);
 		if (one->named->text)
 			one->named->text = strchr(one->text, '\n') ? strchr(one->text, '\n') + 1 : 0;
@@ -1061,26 +1157,26 @@ static void keep_later(const later* image, char* text, size_t size)
 	loaded.text = text;
 	loaded.size = size;
 }
-/* Takes what differs in a later image while the program runs, a method that runs ends as it began. Says how much it was,
-   nothing is taken when a type has other members: values the program holds were made with the ones before */
+/* Takes what differs in a later image while the program runs, a method that runs ends as it began. Says how much it was.
+   Nothing that relies on a type with other members is taken: values the program holds were made with the ones before */
 static const char* renew(char* text, size_t size)
 {
-	static char told[200];
+	static char told[400];
 	later made = { 0 };
 	int methods = 0, constants = 0;
 	begin();
 	int isRead = text && read_parts(&made, text, size);
-	if (!isRead || made.reshaped)
+	if (!isRead)
 	{
-		snprintf(told, sizeof told, isRead ? "%.*s has other members, start the program again to use them" : "NotEnoughMemory",
-			isRead ? (int)strcspn(made.reshaped, " ") : 0, isRead ? made.reshaped : "");
 		end();
 		free(made.parts);
 		free(made.used);
 		free(text);
-		return told;
+		return "NotEnoughMemory";
 	}
 	find_uses(&made);
+	if (made.reshaped)
+		keep_reshaped(&made);
 	find_changes(&made);
 	for (int64_t index = 0; index < made.count; index++)
 		if (made.parts[index].state == CHANGED && is_method(made.parts + index))
@@ -1096,12 +1192,19 @@ static const char* renew(char* text, size_t size)
 		}
 	for (int64_t index = 0; index < made.count; index++)
 		constants += is_made_again(&made, made.parts + index);
+	int isTaken = methods + constants > 0, used = 0;
+	if (isTaken || !made.reshaped)
+		used = snprintf(told, sizeof told, "%d methods and %d constants changed%s", methods, constants, made.reshaped ? ", " : "");
+	if (made.reshaped)
+		snprintf(told + used, sizeof told - (size_t)used, "%.*s has other members, start the program again to use them",
+			(int)strcspn(made.reshaped, " "), made.reshaped);
+	isTaken |= made.reshaped != 0;
+	exchanged += methods + constants > 0;
 	keep_later(&made, text, size);
-	snprintf(told, sizeof told, "%d methods and %d constants changed", methods, constants);
 	end();
 	free(made.parts);
 	free(made.used);
-	return methods + constants ? told : "";
+	return isTaken ? told : "";
 }
 STRICT_EXPORT double StepCode_Renew(double self, double image)
 {

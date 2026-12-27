@@ -6,15 +6,20 @@ constant next = "next."
 Read(text Text) StepFlow
 	StepFlow.Read("cf.br ^b").step.operation is "cf.br"
 	StepFlow(LlvmStep.Parse(Dictionary(("%one", "$1")), "    " + text), samples, 7)
+Plain Text
+	StepFlow.Read("llvm.br ^b {loop_annotation = #llvm.a<b>}").Plain is "^b" and StepFlow.Read("cf.br ^b").Plain is "^b"
+	step.rest.Split(" {loop_annotation").First
 Steps Texts
 	StepFlow.Read("return").Steps is ("return $0") and StepFlow.Read("return %v : f64").Steps is ("return %v")
 	StepFlow.Read("cf.br ^b").Steps is ("jump >b")
 	StepFlow.Read("cf.cond_br %c, ^b, ^d").Steps is ("if %c >b >d")
 	StepFlow.Read("cf.cond_br %c, ^b, ^a(%one, %v : i64, f64)").Steps.First is "if %c >b >a.7.1"
 	StepFlow.Read("cf.assert %c").Steps is Error
-	if step.operation is "cf.br"
-		return Move(step.rest) + Jump(step.rest)
-	if step.operation is "cf.cond_br"
+	StepFlow.Read("llvm.br ^b {loop_annotation = #llvm.a<b>}").Steps is ("jump >b")
+	StepFlow.Read("llvm.cond_br %c, ^b, ^d {loop_annotation = #llvm.a<b>}").Steps is ("if %c >b >d")
+	if step.operation.EndsWith(".br")
+		return Move(Plain) + Jump(Plain)
+	if step.operation.EndsWith(".cond_br")
 		return Forked
 	if step.operation is "cf.switch"
 		return Switched
@@ -65,7 +70,7 @@ Arrive(targets Texts) Texts
 	steps
 Forked Texts
 	StepFlow.Read("cf.cond_br %c, ^a(%one, %v : i64, f64), ^b").Forked.Slice(0, 2) is ("if %c >a.7.0 >b", "^a.7.0")
-	parts = CommaList(step.rest).Items
+	parts = CommaList(Plain).Items
 	start = "if " + step.Operand(parts.First) + " "
 	List(Text) + (start + Way(parts(1), 0) + " " + Way(parts(2), 1)) + Arrive(parts.Slice(1, 2))
 Switched Texts

@@ -33,10 +33,14 @@ Inputs(source Text) Text native
 	File(calling).Write("int Changing(int value) { return 1; }") is not Error
 	Stepping.Inputs(changing) is not called
 	StepRequest(List(Text) + Following).Inputs(changing) is Stepping.Inputs(changing)
-	if arguments(0) is not in (Scripted.Linking, Following)
-		return ""
+	arguments(0) is not in (Scripted.Linking, Following) then "" else Digest(Collect(source))
+Collect(source Text) Texts slow
+	Running.Collect("Examples/Sum.strict").Last is "./Examples/Sum.strict"
 	files = SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))
-	StepCode.Digest(Directory.Current + "\n" + Text.Combine(Stamps(files + NativeInputs(files).Inputs), "\n"))
+	files + NativeInputs(files).Inputs
+Digest(files Texts) Text native
+	Running.Digest("Missing.strict").Length is 32
+	StepCode.Digest(Directory.Current + "\n" + Text.Combine(Stamps(files), "\n"))
 Stamps(files Texts) Texts
 	Running.Stamps("Missing.strict") is ("Missing.strict 0")
 	for files
@@ -68,12 +72,15 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
 	program = module.Text
 	problem = NativeBuild.Failure(program)
-	place = StepImage.Place(source)
-	notes = StepImage.Note(libraries, inputs) + StepImage.Shapes(module.types)
-	saved = problem is "" then StepImage.Save(place, program, notes) else Error(problem)
+	typeIndex = module.TypeIndex
+	shapes = StepShapes(module.types, typeIndex)
+	notes = StepImage.Note(libraries, inputs) + shapes.Written
+	saved = problem is "" then StepImage.Save(StepImage.Place(source), program, notes, shapes.Signs) else Error(problem)
 	if saved is Error
 		logger.Log(saved.Name)
-	Answer(ran, code = saved is Error then 1 else 0, emission = module.memory.Kept(module.Cached))
+	memory = module.memory
+	isCarried = ran.emission.notes.calls.Length > 0 and File(module.Cached + ".notes").Exists
+	Answer(ran, code = saved is Error then 1 else 0, emission = isCarried then memory else memory.Kept(module.Cached))
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
 	cached = StepImage.Place(source) + emitted
@@ -102,16 +109,20 @@ Watching Text
 Follow native
 	StepRequest((Following, "Examples/Sum.strict", "0")).Follow is not Error
 	home = Directory.Current
-	source = Command.Project(List(Text) + Find(arguments(1))).First
+	Watch(Command.Project(List(Text) + Find(arguments(1))).First)
+	Directory.Change(home)
+Watch(source Text) native
+	StepRequest((Following, "Examples/Sum.strict", "0")).Watch("Examples/Sum.strict") is not Error
+	mutable files = Collect(source)
 	mutable last = ""
 	for as long as StepCode.IsRunning(arguments(2) to Number)
 		WholeFile("").Begin
-		now = Inputs(source)
+		now = Digest(files)
 		if now is not last
 			Report(source, now)
+			files = Collect(source)
 		last = now
 		Process.Wait(lookSeconds)
-	Directory.Change(home)
 Report(source Text, inputs Text) native
 	Stepping.Report("obj/output/Missing.strict", "") is Error
 	if StepImage(File(StepImage.Place(source)).ReadText).IsFrom(inputs)

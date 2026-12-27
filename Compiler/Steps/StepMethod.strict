@@ -5,8 +5,10 @@ constant tail = ("    // note", "    cf.br ^done(%r : f64)", "  ^done(%x: f64):"
 constant Sample = StepMethod(head + middle + tail)
 constant blockStart = "  ^"
 constant note = "    //"
-constant flowing = ("return", "llvm.return")
+constant flowing = ("return", "llvm.return", "llvm.br", "llvm.cond_br")
 constant intrinsic = "llvm.intr."
+constant plainly = " <{isVolatile = false}>"
+constant copying = "\"llvm.intr.memcpy\""
 constant memory = "llvm."
 constant calculated = ("add", "sub", "mul", "udiv", "urem", "and", "or", "shl", "lshr", "icmp", "select", "ptrtoint", "inttoptr", "zext", "trunc", "bitcast")
 Written Text
@@ -54,7 +56,10 @@ Translate(flow StepFlow) Texts
 	Read("llvm.store %one, %p : i64, !llvm.ptr") is ("store %p $0 $1")
 	Read("%t = llvm.zext %p : i8 to i64") is ("wide8 %t %p")
 	Read("func.call @f() : () -> ()") is ("call_v_ %none @f")
+	Read(copying + "(%a, %b, %n)" + plainly + " : (i64, i64, i64) -> ()") is ("call_v_iii %none @memcpy %a %b %n")
 	name = flow.step.operation
+	if name is copying
+		return StepCall(LlvmStep(flow.step, rest = "@memcpy" + flow.step.rest.Replace(plainly, ""))).Steps
 	if name.StartsWith("func.call") or name is "llvm.call"
 		return StepCall(flow.step).Steps
 	if name.StartsWith("cf.") or name is in flowing

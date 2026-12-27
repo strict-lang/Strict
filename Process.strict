@@ -56,6 +56,9 @@ IsTesting Boolean
 	false
 IsInterpreted Boolean
 	false
+Edits Number
+	Process.Edits is 0
+	0
 Collect
 Elapsed Number
 	Process.Elapsed > 0
