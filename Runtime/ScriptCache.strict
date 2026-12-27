@@ -34,6 +34,7 @@ constant askingOwn = ("Run", "\tif Regex(3).Twice is not 6", "\t\treturn Error(\
 constant Umlauts = ("Run Text", "\t\"" + Character(228) + "\"")
 constant looking = ("has number", "constant Opening = Kept(7)", "Read(game Playing) Number", "\tgame.kept.amount")
 constant playing = ("has count Number", "has kept = Looking.Opening", "Run Number", "\tLooking(1).Read(Playing(5, Looking.Opening))")
+constant showing = ("Run Number", "\tShown(5)", "Shown(any) Number", "\t(any to Text).Length + 6")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant owning = ("has words Texts", "has numbers", "constant Pair = Owners((\"a\", \"b\"), (6, 2))", "Run Number", "\tPair.Summed(1)", "Summed(more Number) Number", "\tnumbers(0) + more")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
@@ -67,15 +68,15 @@ IsBuiltIn(target Text) Boolean
 	method = target.Substring(dot + 1, target.Length - dot - 1)
 	simple = method is in ("from", "in", "Index", "to", "to Text", "to Type") and type is in typeNames
 	type is "Strict/Scratch" and method.IndexOf("(") < 0 or simple or Linker.Sample.IsNative(type, method)
-IsHit(entry TypeEntry) Boolean
+IsHit(entry TypeEntry, owner = "Strict/Own") Boolean
 	Empty.IsHit(TypeEntry.HelloLogger) is false
-	Sample.IsHit(TypeEntry("Strict/Scratch", List(MemberEntry), MethodEntry.GoRun))
+	Sample.IsHit(TypeEntry("Strict/Scratch", List(MemberEntry), MethodEntry.GoRun), "Strict/Scratch")
 	Helping.IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
 	Helping.IsHit(Copying) is false
 	ScriptCache(Helping, isLinking = true, machine = unmade).IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
 	if (isLinking then rawTypes else machine.types).Length is 0
 		return false
-	own = strict + entry.Name.Replace(strict, "") + "."
+	own = owner + "."
 	for Linker.Sample.Targets(List(TypeEntry) + entry)
 		isKnown = value.StartsWith(own) then value.IndexOf("(", own.Length) < 0 else value is in targets
 		if isKnown is false and IsBuiltIn(value) is false
@@ -231,7 +232,10 @@ Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) Scr
 	File("obj/ScriptTypes/Mine/Looking.strict").Write(looking) is not Error
 	File("obj/ScriptTypes/Mine/Playing.strict").Write(playing) is not Error
 	Empty.RanLines(playing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Playing.strict").code is 7
-	if IsHit(entry)
+	constant shown = Empty.RanLines(showing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Showing.strict")
+	shown.code is 7 and (
+		shown.RanLines(showing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Showing.strict").code is 7)
+	if IsHit(entry, main.fullName)
 		return isLinking then ScriptCache(value, rawTypes = (List(TypeEntry) + entry) + BaseRaw) else ScriptCache(
 			value, code = ExitCode(entry, arguments)
 		)
