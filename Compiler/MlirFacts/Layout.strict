@@ -193,7 +193,7 @@ IsNested(typeName Text, depth Number) Boolean
 		return false
 	stored = Traits(function.types).Order(function.TypeOf(typeName, true))
 	for stored
-		isNumber = Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "Pair")
+		isNumber = Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "pair")
 		if isNumber is false and IsNested(value.typeName, depth + 1) is false
 			return false
 	stored.Length > 0

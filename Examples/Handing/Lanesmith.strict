@@ -1,0 +1,7 @@
+has across Number
+has down Number
+Turned Lanesmith
+	Lanesmith(1, 2).Turned is Lanesmith(2, 1)
+	(Lanesmith(1, 2), Lanesmith(3, 4))(1).Turned.across is 4
+	(Lanesmith(1, 2), Lanesmith(3, 4)) to Text is "((1, 2), (3, 4))"
+	Lanesmith(down, across)

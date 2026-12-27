@@ -4,8 +4,8 @@ constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", (Instruct
 constant Shown = TypeEntry("Strict/Shown", List(MemberEntry), List(MethodEntry) + Texting)
 constant narrowing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shown"), InstructionEntry.Invoke(1, ("Strict/Error", "to", "Strict/Text"), List(Number), 0))
 constant Narrowed = EmitFunction(List(TypeEntry) + Shown, Shown, MethodEntry("Run", List(MemberEntry) + MemberEntry("shown", "Strict/Shown", List(InstructionEntry), false), "None", narrowing))
-constant lanes = "Lanes"
-constant pair = "Pair"
+constant lanes = "lanes"
+constant pair = "pair"
 constant text = "_text"
 constant strict = "strict_"
 IsSum Boolean
@@ -22,10 +22,10 @@ KindAt(instance Number) Text
 	isNarrowed then TypeName.Error else KindFacts(function).KindOf(position, instance)
 Printable(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Printable("Number") is "Number"
-	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "Lanes3"
+	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "lanes3"
 	TextConversions(TextOps.Joined, 0).Helper(pair) is "strict_two_text"
-	TextConversions(TextOps.Joined, 0).Helper("Flat") is "strict_flat_text"
-	TextConversions(TextOps.Joined, 0).Helper("Lanes3") is "strict_lanes3_text"
+	TextConversions(TextOps.Joined, 0).Helper("flat") is "strict_flat_text"
+	TextConversions(TextOps.Joined, 0).Helper("lanes3") is "strict_lanes3_text"
 	own = function.TypeOf(kind).Callee("to", 0, TypeName.Text, List(Text))
 	if own.instructions.Length is 0 and KindShapes(function).IsPacked(kind)
 		return lanes + KindShapes(function).LaneNames(kind).Length
@@ -40,7 +40,7 @@ Helper(kind Text) Text
 		return strict + kind.Lower + text
 	if kind is TypeName.Error
 		return "strict_error_report"
-	if kind is in (pair, "Flat") or kind.StartsWith(lanes)
+	if kind is in (pair, "flat") or kind.StartsWith(lanes)
 		return kind is pair then "strict_two_text" else strict + kind.Lower + text
 	facts = KindFacts(function)
 	isPlain = kind.StartsWith("List(") and KindShapes(function).IsPacked(facts.ElementKind(kind)) is false

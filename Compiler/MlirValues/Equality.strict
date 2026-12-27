@@ -55,7 +55,7 @@ constant checkedLeft = ("  ^m0:", "    %t0a0 = llvm.getelementptr %pa[0] : (!llv
 constant checkedRight = ("    %t0b0 = llvm.getelementptr %pb[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0b0v = llvm.load %t0b0 : !llvm.ptr -> f64")
 constant Checked = checkedLeft + checkedRight + ("    %e0 = func.call @strict_equal_number(%t0a0v, %t0b0v) : (f64, f64) -> f64", "    %s0 = arith.cmpf one, %e0, %zero : f64", "    cf.cond_br %s0, ^m1, ^different")
 constant list = "List("
-constant pairText = "Pair"
+constant pairText = "pair"
 constant zeroF64 = ", %zero : f64"
 constant mText = "  ^m"
 constant textNumber = "Text, Number"
@@ -111,7 +111,7 @@ Operand(register Number, suffix Text, compared Text) Texts
 	Equality(Same, 2).Operand(1, "l", "Shape") is ("    %t2l = llvm.load %r1 : !llvm.ptr -> f64")
 	Equality(Same, 2).Operand(1, "l", pairText).Last.IndexOf("@strict_two_from_list(%t2lc)") > 0
 	Equality(Same, 2).Operand(1, "l", pairText)(0) is "    %t2lc = llvm.load %r1 : !llvm.ptr -> f64"
-	Equality(Same, 2).Operand(1, "l", "Flat")(1).IndexOf("@strict_flat_from_list(%t2lc)") > 0
+	Equality(Same, 2).Operand(1, "l", "flat")(1).IndexOf("@strict_flat_from_list(%t2lc)") > 0
 	kind = Layout(function).Represent(KindFacts(function).KindOf(position, register))
 	loaded = function.Load(Temp(suffix + "c"), "%r" + register)
 	converter = compared is pairText then "strict_two_from_list" else "strict_flat_from_list"
@@ -195,14 +195,14 @@ IsChoice(kind Text) Boolean
 	Equality(Same, 2).IsChoice("Couple(Text, List(Number or Text))") is false
 	kind.StartsWith(list) is false and KindChecks(function, position).IsEither(kind)
 NameKind(kind Text) Text
-	Equality(Same, 2).NameKind("Flat") is "strict_flat_equal"
+	Equality(Same, 2).NameKind("flat") is "strict_flat_equal"
 	Equality(Same, 2).NameKind("Shape") is ""
 	Equality(Same, 2).NameKind(pairText) is "strict_two_equal"
 	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(1).StartsWith("    qv =")
 	Equality(Same, 2).Helper("List(Shape)") is "strict_nested_List$oShape$c"
 	StepEntry(Same, 2).Handles(Greater) is false
 	StepEntry(Failing, 2).ComparedKind(KindFacts.Graded.function.method.instructions(4), true) is "Error|Text"
-	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(RationalMath.Less, false) is "Flat"
+	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(RationalMath.Less, false) is "flat"
 	if kind is in StepEntry.Packed
 		return kind is pairText then "strict_two_equal" else "strict_flat_equal"
 	kind is in textKinds then (kind is TypeName.Error then "strict_error_equal" else "strict_text_equal") else ""
@@ -219,8 +219,8 @@ IsKnown(kind Text) Boolean
 			return Traits(function.types).Order(value).Length > 0
 	false
 Functions Texts
-	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(flipped, false) is "Flat"
-	Equality(FlatSlots.Sample.function, 1).Operand(0, "l", "Flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
+	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(flipped, false) is "flat"
+	Equality(FlatSlots.Sample.function, 1).Operand(0, "l", "flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
 	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	Equality(Same, 2).Compare(WholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
 	Equality(Same, 2).Compare(FilterEmit.Kept.instructions(5))(3).IndexOf(" oeq,") > 0

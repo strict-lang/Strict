@@ -70,7 +70,7 @@ Wide(typeName Text, prefix Text, depth Number) Texts
 	for Traits(function.types).Order(function.TypeOf(typeName, true))
 		kind = Layout(function).Represent(TypeEntry.ShortName(value.typeName))
 		isWide = kind is TypeName.Number and IsMarked(value) is false
-		nested = kind is TypeName.Number or kind is "Pair" or depth > 8 or value.Bits > 0
+		nested = kind is TypeName.Number or kind is "pair" or depth > 8 or value.Bits > 0
 		names = names + (isWide then List(Text) + (prefix + value.Name) else List(Text))
 		names = nested then names else names + Wide(value.typeName, prefix + value.Name + ".", depth + 1)
 	names

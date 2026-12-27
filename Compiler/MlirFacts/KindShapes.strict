@@ -92,10 +92,10 @@ IsAccessor(step InstructionEntry, register Number) Boolean
 	isText = step.texts(1) is "Code" or step.texts(1) is "to" and step.texts(2).EndsWith("Text")
 	instance is register and (step.texts(1) is in Accessors or isText)
 FlatKind(kind Text) Text
-	KindShapes(FlatSlots.Sample.function).FlatKind("Tripling") is "Flat"
+	KindShapes(FlatSlots.Sample.function).FlatKind("Tripling") is "flat"
 	KindShapes(FlatSlots.Sample.function).FlatKind("Summing") is ""
-	KindShapes(PairSlots.Sample.function).FlatKind("Pairing") is "Pair"
-	IsPaired(kind) then "Pair" else (Count(kind) > 0 then "Flat" else "")
+	KindShapes(PairSlots.Sample.function).FlatKind("Pairing") is "pair"
+	IsPaired(kind) then "pair" else (Count(kind) > 0 then "flat" else "")
 IsConsumed(steps List(InstructionEntry), at Number, register Number) Boolean
 	KindShapes(FlatSlots.Sample.function).IsConsumed(FlatSlots.Zed.instructions, 0, 0)
 	KindShapes(FlatSlots.Sample.function).IsConsumed(FlatSlots.Halving.methods.Last.instructions, 0, 0)

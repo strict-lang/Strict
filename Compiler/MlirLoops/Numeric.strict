@@ -21,7 +21,7 @@ IsFlat(typeName Text, depth Number) Boolean
 	Rows.IsFlat("Strict/Texts", 0) is false and Rows.IsFlat("Strict/Other", 0) is false
 	Numeric(StepFacts.Checker).IsFlat("Strict/Shape", 0) and Numeric(StepFacts.Checker).IsFlat("Strict/Shape", 4) is false
 	kind = Layout(function).Represent(TypeEntry.ShortName(typeName))
-	if kind is in Layout.Plain + "Flat" + "Pair"
+	if kind is in Layout.Plain + "flat" + "pair"
 		return kind is not "Text" and kind is not "Character"
 	if kind.StartsWith("List(")
 		return IsFlat(kind.Substring(5, kind.Length - 6), depth + 1)

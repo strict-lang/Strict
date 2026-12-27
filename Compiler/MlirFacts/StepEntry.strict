@@ -2,7 +2,7 @@ has function EmitFunction
 has position Number
 constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
 constant ErrorKinds = ("Error", "ErrorWithValue")
-constant Packed = ("Pair", "Flat")
+constant Packed = ("pair", "flat")
 constant errorText = "Error|"
 constant orText = " or "
 constant rowText = ", "

@@ -163,10 +163,10 @@ Default(kind Text, initial VmValue, slot Text, suffix Text) Texts
 	BodyWiring.Tripled.Length is 10
 	FlatSlots(PairSlots.Sample.function, 0).Default("Pairing", PairSlots.Twice, "%s", "d0").Length is 4
 	BodyWiring.Flats(Sample).Default("Summing", PairSlots.Twice, "%s", "d0").Length is 7
-	if KindShapes(function).FlatKind(kind) is "Pair"
+	if KindShapes(function).FlatKind(kind) is "pair"
 		return PairSlots(function, position).Default(initial, slot, suffix)
 	built = LiteralPool(function, position).Literal(initial, slot, suffix)
-	if KindShapes(function).FlatKind(kind) is not "Flat"
+	if KindShapes(function).FlatKind(kind) is not "flat"
 		return built
 	temp = "%t" + position + suffix
 	converted = IrText.Indent + temp + "f = func.call @strict_flat_from_list(" + temp + "fl) : (f64) -> f64"

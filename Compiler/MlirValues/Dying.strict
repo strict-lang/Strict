@@ -58,7 +58,7 @@ IsSwept(name Text, kind = "") Boolean
 	Dropping.IsSwept("moved") is false
 	Dropping.IsSwept("", "Tripling") is false
 	known = kind is "" then KindFacts(function).VariableKind(function.method.instructions.Length, name) else kind
-	KindShapes(function).FlatKind(known) is "Flat"
+	KindShapes(function).FlatKind(known) is "flat"
 IsReleased(name Text, seed Text) Boolean
 	Dropping.IsReleased("moved", "")
 	Dying(sweeping, 9).IsReleased("moved", "") is false

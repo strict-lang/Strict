@@ -111,7 +111,7 @@ IsHeap(kind Text) Boolean
 	Ownership(OwnedSlot.Owner.function).IsHeap("List(Number)")
 	Ownership(OwnedSlot.Owner.function).IsHeap("Number") is false
 	represented = Layout(function).Represent(kind)
-	isHeap = represented.StartsWith("List(") or represented is "Flat" or Layout(function).IsStruct(kind)
+	isHeap = represented.StartsWith("List(") or represented is "flat" or Layout(function).IsStruct(kind)
 	isHeap and KindShapes(function).IsPaired(kind) is false
 IsContained(name Text, depth = 0, seed = "") Boolean
 	Ownership(OwnedSlot.Owner.function).IsContained("moved")

@@ -241,4 +241,4 @@ ElementSuffix(kind Text) Text
 	Graded.ElementSuffix("List(Shape)") is ""
 	KindFacts(FlatSlots.Sample.function).ElementSuffix("List(Tripling)") is "flat"
 	element = Layout(function).Represent(ElementKind(kind))
-	element is in (TypeName.Text, TypeName.Number, "Flat") then element.Lower else ""
+	element is in (TypeName.Text, TypeName.Number, "flat") then element.Lower else ""

@@ -25,7 +25,7 @@ IsReference Boolean
 	Built.IsReference
 	Area.IsReference is false
 	HandedArguments(PairSlots.Rewrapped.function, 0).IsReference is false
-	Layout(function).Represent(KindFacts(function).WrittenKind(position)) is not in ("Number", "Boolean", "Pair")
+	Layout(function).Represent(KindFacts(function).WrittenKind(position)) is not in ("Number", "Boolean", "pair")
 Wrap(emitted Texts) Texts
 	Built.Wrap(List(Text)).Last is "    llvm.store volatile %t1hand, %handed1 : f64, !llvm.ptr"
 	Area.Wrap(List(Text)).First is "    %t2hand1 = llvm.load volatile %handed1 : !llvm.ptr -> f64"
