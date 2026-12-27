@@ -1,0 +1,48 @@
+has numbers
+constant wrong = Error("InvalidNumber: a")
+Lower(text) Number
+	LeftLoops((4, 5)).Lower("3") is 2
+	LeftLoops((4, 6)).Lower("a") is 0
+	LeftLoops((4, 5)).Lower("a") is wrong
+	for numbers
+		if value is 5
+			return (text to Number) - 1
+	0
+Find(position Number, text) Number
+	LeftLoops((1, 2)).Find(0, "3") is 3
+	LeftLoops((1, 2)).Find(2, "3") is Error("IndexOutOfRange")
+	for numbers
+		if value is numbers(position)
+			return text to Number
+	0
+Either(text) Number
+	LeftLoops((4, 9)).Either("5") is 4
+	LeftLoops((9, 4)).Either("a") is 1
+	LeftLoops((4, 9)).Either("a") is wrong
+	for numbers
+		if value > 8
+			return 1
+		else
+			return (text to Number) - 1
+	numbers.Length
+Count(limit Number) Number
+	LeftLoops((1, 2)).Count(5) is 2
+	LeftLoops((1, 2)).Count(1) is 3
+	mutable at = 0
+	for 3
+		at.Increment
+		if at is not limit
+			return at + 1
+	at
+Wait(text) Number
+	LeftLoops((4, 9)).Wait("5") is 4
+	LeftLoops((4, 9)).Wait("a") is wrong
+	LeftLoops(Numbers).Wait("5") is 0
+	mutable at = 0
+	for as long as at < numbers.Length
+		at.Increment
+		if at > numbers.Length
+			return at + 1
+		else
+			return (text to Number) - 1
+	at

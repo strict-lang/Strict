@@ -26,7 +26,8 @@ IsDeferring Boolean
 	mutable isChecked = false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		kind = function.method.instructions(value).kind
-		if kind is InstructionType.LoopBegin or kind is InstructionType.CheckError and IsKept(value) is false
+		isLeaving = kind is in (InstructionType.LoopBegin, InstructionType.Return)
+		if isLeaving or kind is InstructionType.CheckError and IsKept(value) is false
 			return false
 		isChecked = isChecked or kind is InstructionType.CheckError
 	isChecked
