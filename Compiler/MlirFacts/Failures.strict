@@ -113,10 +113,22 @@ IsUnsettable(entry InstructionEntry) Boolean
 	owner = isField then function.TypeOf(KindFacts(function).KindOf(position, entry.payload(1))) else function.type
 	for owner.members
 		if value.Name is entry.texts(0)
-			isInstance = Layout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).Unconstant.Length > 0
+			isInstance = Layout(function).IsStruct(value.typeName) and IsFillable(function.TypeOf(value.typeName))
 			isInline = Layout(function).IsNumbers(owner.Name) and Layout(function).IsNumbers(value.typeName)
 			isSet = value.initial.Length > 0 or isInstance is false or isInline
 			return isSet is false and IsCreating(entry.payload(0)) is false
+	false
+IsFillable(type TypeEntry) Boolean
+	Failures(Unsettable, 0).IsFillable(Chained) and Failures(Unsettable, 0).IsFillable(Traits.Checker) is false
+	constant Recorder = TypeEntry(Chained, members = List(MemberEntry) + Traits.Held.First)
+	Failures(EmitFunction(Unsettable, types = (Traits.Checker, Recorder)), 0).IsFillable(Recorder) is false
+	Failures(EmitFunction(Unsettable, types = (Traits.Checker, Traits.Mock)), 0).IsFillable(Recorder)
+	traits = Traits(function.types)
+	for type.Unconstant
+		held = function.TypeOf(value.typeName)
+		isValue = held.members.Length > 0 or TypeEntry.ShortName(held.Name) is in (TypeName.Any, TypeName.Boolean)
+		if isValue or traits.Candidates(held).Length > 0
+			return true
 	false
 IsCreating(register Number) Boolean
 	Failures(Passed, 0).IsCreating(0)

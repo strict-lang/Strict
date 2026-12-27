@@ -1,0 +1,7 @@
+has number
+has logger
+Heard Text
+	Listening(5).Heard is "heard 5"
+	before = logger.Capture(true)
+	logger.Log("heard " + number)
+	before + logger.Capture(false).Trim
