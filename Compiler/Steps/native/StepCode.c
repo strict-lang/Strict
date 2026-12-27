@@ -55,6 +55,7 @@ typedef struct method { const char* name; const body* body; void* address; void*
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
 #define TWO(name, field, value) HANDLER(name) { cell a = READ(1), b = READ(2); RESULT.field = (value); NEXT(3); }
 #define TEST(name, value) TWO(name, i, value) \
+	HANDLER(name##_number) { cell a = READ(1), b = READ(2); int64_t is = (value); RESULT.i = is; frame[PLACE(8)].d = (double)is; GO(at + 4); } \
 	HANDLER(if_##name) { cell a = READ(0), b = READ(1); if (value) JUMP(2, 0); JUMP(2, 1); }
 #define LOAD(name, field, type) HANDLER(name) { RESULT.field = *(const type*)((const char*)READ(1).p + READ(2).i); NEXT(3); }
 #define STORE(name, field, type) HANDLER(name) { *(type*)((char*)READ(0).p + READ(1).i) = (type)READ(2).field; NEXT(3); }
@@ -146,6 +147,13 @@ TEST(ule, (uint64_t)a.i <= (uint64_t)b.i)
 TEST(ugt, (uint64_t)a.i > (uint64_t)b.i)
 TEST(uge, (uint64_t)a.i >= (uint64_t)b.i)
 LOAD(load, i, int64_t)
+/* a reference and the read of a member through it in one step, both cells are written as the two steps write them */
+HANDLER(ptr_load)
+{
+	RESULT.i = READ(1).i & 0xFFFFFFFFFFFF;
+	frame[PLACE(8)].i = *(const int64_t*)((const char*)RESULT.p + READ(10).i);
+	GO(at + 4);
+}
 LOAD(load1, i, uint8_t)
 LOAD(load8, i, int8_t)
 LOAD(load16, i, int16_t)
@@ -675,13 +683,22 @@ static const known* quicker(const assembly* made, const known* one, const char* 
 			return &quick[index].step;
 	return one;
 }
-/* a failure the next step jumps by is one step with it, the jump stays for the steps that go to it from elsewhere */
-static void join_failure(assembly* made, int64_t line, const known* one, const uint16_t* places)
+/* Two steps that follow each other are run by the first one when the second reads its result: a failure and the jump by
+   it, a comparison and its number, a reference and the read through it. The second step stays for the steps that go to
+   it from elsewhere */
+#define NUMBERED(name) { do_##name, do_uitofp, do_##name##_number, 1 },
+static const struct { handler first, second, joined; int place; } joins[] = {
+	{ do_failure, do_if, do_failure_if, 0 }, { do_ptr, do_load, do_ptr_load, 1 },
+	NUMBERED(oeq) NUMBERED(une) NUMBERED(olt) NUMBERED(ole) NUMBERED(ogt) NUMBERED(oge) NUMBERED(one) NUMBERED(uno)
+	NUMBERED(ord) NUMBERED(eq) NUMBERED(ne) NUMBERED(slt) NUMBERED(sle) NUMBERED(sgt) NUMBERED(sge) NUMBERED(ult)
+	NUMBERED(ule) NUMBERED(ugt) NUMBERED(uge) };
+static void join(assembly* made, int64_t line, const known* one, const uint16_t* places)
 {
 	cell* last = line ? made->code + made->starts[line - 1] : 0;
-	if (last && one->run == do_if && last + WORDS(3) == made->code + made->used && (handler)last->p == do_failure
-		&& ((const uint16_t*)(last + 1))[0] == places[0])
-		last->p = (void*)do_failure_if;
+	for (size_t index = 0; last && index < sizeof joins / sizeof *joins; index++)
+		if ((handler)one->run == joins[index].second && (handler)last->p == joins[index].first
+			&& last + 2 == made->code + made->used && ((const uint16_t*)(last + 1))[0] == places[joins[index].place])
+			last->p = (void*)joins[index].joined;
 }
 static int assemble(assembly* made, const char* text)
 {
@@ -745,7 +762,7 @@ static int assemble(assembly* made, const char* text)
 			one = quicker(made, one, at, (size_t)(strchr(at, ' ') - at), places[1]);
 		if (jumps != one->jumps || (one->places >= 0 && count != one->places))
 			return refuse(made, "WrongOperands: ", at);
-		join_failure(made, line, one, places);
+		join(made, line, one, places);
 		cell* start = made->code + made->used;
 		start->p = (void*)one->run;
 		memcpy(start + 1, places, (size_t)count * sizeof *places);
