@@ -218,7 +218,9 @@ WriteElement(item Node, name Text, endId Number, block CodeBlock) CodeBlock
 	Plain.WriteElement(
 		ValueCodegen.One, "listResult0", 1, CodeBlock.Empty
 	).instructions(-2).kind is not InstructionType.CheckError
-	written = values.Expression(item, block)
+	Plain.WriteElement(Remaining, "listResult0", 1, Scalar).instructions(-2) is InstructionEntry(
+		InstructionType.CheckError, List(Text), List(Number) + 2)
+	written = values.Expression(item, block, true)
 	canFail = ErrorCodegen(values).CanFail(item, block)
 	jump = ByteEncoder.Empty.SevenBit(endId).bytes
 	next = canFail then written.Add(

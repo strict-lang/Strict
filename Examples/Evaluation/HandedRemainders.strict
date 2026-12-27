@@ -12,6 +12,10 @@ Choose(rest Number) Number
 	HandedRemainders(4).Choose(8) is 8
 	HandedRemainders(4).Choose(3) is 1.5
 	rest > number then rest else rest / limit
+Count Number
+	HandedRemainders(4).Count is 2
+	HandedRemainders(0).Count is Error("ModuloByZero")
+	(number, (limit, 7 % number).Sum).Length
 Lowest Numbers
 	HandedRemainders(3).Lowest is (0, 1, 2, 0)
 	HandedRemainders(0).Lowest is Error("ModuloByZero")
