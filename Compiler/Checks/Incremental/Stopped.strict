@@ -45,8 +45,8 @@ constant GrownTrait = (
 		), "\n")
 	),
 	List(Text) + "12",
-	("!Gauge(4).Value is 8", "Metric.strict", "Value Number\nWeight Number\nExtra Number"),
-	List(Text) + "#2"
+	("!Gauge got a Number for a Metric", "Metric.strict", "Value Number\nWeight Number\nExtra Number"),
+	List(Text) + "#5"
 )
 Wide(changed Numbers) Text
 	Stopped.Wide(5).EndsWith("\nAll Number\n\tG1 + G2 + G3 + G4 + G5 + G6 + G7 + G8")
