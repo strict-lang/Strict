@@ -48,3 +48,9 @@ Descend(end Number) Number
 		if value is -2
 			return value * 5
 	0
+Collect(start Number, end Number) Number
+	Collect(2, 5) is 9
+	Collect(unknown, 3) is 0
+	Collect(5, unknown) is 0
+	for Range(start, end)
+		value

@@ -50,7 +50,9 @@ Read(loop VmValue, counter VmValue, isIndex Boolean) VmValue
 IsEmpty(iterable VmValue, ending VmValue) Boolean
 	IsEmpty(VmValue.OfNumber(0), VmValue.None)
 	IsEmpty(VmValue.OfText("a"), VmValue.None) is false
-	Start(iterable, ending) is End(iterable, ending)
+	IsEmpty(VmValue.OfNumber(0 / 0), VmValue.OfNumber(3)) and IsEmpty(VmValue.OfNumber(5), VmValue.OfNumber(0 / 0))
+	bounds = iterable.number + ending.number
+	(bounds >= 0 or bounds < 0) is false or Start(iterable, ending) is End(iterable, ending)
 Start(iterable VmValue, ending VmValue) Number
 	Start(VmValue.OfNumber(5), VmValue.OfNumber(2)) is 5
 	Start(VmValue.OfNumber(-1.5), VmValue.OfNumber(2)) is -1
