@@ -155,6 +155,16 @@ Read(register Number, type Text, isLaned Boolean, line Number) List(InstructionE
 		lane = StructLanes.Label(InstructionType.LoadVariableToRegister, base + index, name, line)
 		lines = isLaned then lines + lane else lines + LaneCalls(types, base + index).Field(register, type, value, line)
 	lines
+Keep(stored InstructionEntry, type Text) List(InstructionEntry)
+	Sample.Keep(LaneFlow.Kept, "Pair").Length is 4
+	Sample.Keep(LaneFlow.Kept, "Pair").First.texts is ("real", "Pair")
+	Sample.Keep(LaneFlow.Kept, "Pair").Last.texts is ("pair_imaginary")
+	Sample.Keep(LaneFlow.Kept, "Pair").Last.payload is (10, -1)
+	mutable lines = Read(stored.payload(0), type, false, stored.line)
+	for StructLanes(types).Members(Inliner(types).TypeOf(type))
+		name = StructLanes.Lane(stored.texts(0), value)
+		lines = lines + StructLanes.Label(InstructionType.StoreRegisterToVariable, base + index, name, stored.line)
+	lines
 Field(register Number, type Text, name Text, line Number) List(InstructionEntry)
 	Sample.Field(4, "Pair", "imaginary", 0).First.texts is ("imaginary", "Pair")
 	owner = Inliner(types).TypeOf(type)

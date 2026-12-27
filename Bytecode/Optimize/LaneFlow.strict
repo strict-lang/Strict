@@ -12,6 +12,8 @@ constant naming = (InstructionType.StoreConstantToVariable, InstructionType.Inde
 constant Checked = Copying + InstructionEntry(InstructionType.CheckError, List(Text) + "copy", (0, 5))
 constant Pairs = MemberEntry("pairs", "Strict/List(Pair)", List(InstructionEntry), false)
 constant Picking = InstructionEntry(InstructionType.IndexCall, "pairs", (2, 1, -1))
+constant Proving = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2)
+constant unchecked = "?"
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + Pairs, List(MethodEntry))
 constant Mixed = Copying + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "copy")
 constant Chained = Copying + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "copy"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "again"))
@@ -101,33 +103,39 @@ Track(entry InstructionEntry, laned Texts, variables Texts) Texts
 	Sample.Track(StructLanes.Constructed, Others, List(Text)) is ("3 Pair", "2 Pair")
 	Sample.Track(Reloaded, List(Text), "pair Pair") is ("5 Pair")
 	Sample.Track(InstructionEntry.LoadNumber(3, 1), "3 Pair", List(Text)).Length is 0
+	LaneFlow(Sample.types, "pairs Pair").Track(Picking, List(Text), List(Text)) is ("?2 Pair")
+	Sample.Track(Proving, List(Text) + "?2 Pair", List(Text)) is ("2 Pair")
 	Sample.Track(Changing, ("7 Pair", "2 Pair", "9 Pair"), List(Text)) is ("2 Pair", "9 Pair")
-	written = LoadReuse(List(InstructionEntry)).Write(entry)
+	isChecked = entry.kind is InstructionType.CheckError
+	type = Produce(entry, isChecked then laned else variables)
+	written = isChecked then (type is "" then -1 else entry.payload(0)) else LoadReuse(List(InstructionEntry)).Write(entry)
 	if written < 0
 		return laned
 	isCall = entry.kind is InstructionType.Invoke then entry.texts(1) is not Implicit.From else false
 	kept = isCall then Unchange(laned, entry) else Without(laned, written)
-	type = Produce(entry, variables)
-	type is "" then kept else kept + (written + " " + type)
+	open = entry.kind is InstructionType.IndexCall then TypeEntry.ShortName(FindType(lists, entry.texts(0))) else ""
+	type + open is "" then kept else kept + ((open is "" then "" else unchecked) + written + " " + type + open)
 Unchange(laned Texts, call InstructionEntry) Texts
 	Sample.Unchange(("6 Pair", "7 Pair", "8 Pair", "9 Pair", "5 Pair"), Changing) is ("9 Pair", "5 Pair")
+	Sample.Unchange(("?6 Pair", "?7 Pair", "?9 Pair"), Changing) is ("?9 Pair")
 	written = call.payload(0)
 	last = written + LoadReuse(List(InstructionEntry)).InvokeReads(call).Length + 1
 	for laned
-		register = value.Split(" ").First to Number
+		register = value.Split(" ").First.Replace(unchecked, "") to Number
 		if register < written or register > last
 			value
 Produce(entry InstructionEntry, variables Texts) Text
 	Sample.Produce(StructLanes.Constructed, List(Text)) is "Pair"
 	Sample.Produce(Reloaded, "pair Pair") is "Pair"
 	Sample.Produce(StructLanes.Calling(4), List(Text)) is ""
-	LaneFlow(Sample.types, "pairs Pair").Produce(Picking, List(Text)) is "Pair"
+	LaneFlow(Sample.types, "pairs Pair").Produce(Picking, List(Text)) is ""
+	Sample.Produce(Proving, List(Text) + "?2 Pair") is "Pair" and Sample.Produce(Proving, List(Text) + "2 Pair") is ""
 	LaneFlow(LaneCalls.Sample.types).Produce(LaneCalls.Offsets, List(Text)) is "Pair"
 	LaneFlow(Sample.types, skips = LaneSkips.Drawn).Produce(LaneCalls.Offsets, List(Text)) is "Pair"
 	if IsBuilt(entry)
 		return TypeEntry.ShortName(entry.texts(0))
-	if entry.kind is InstructionType.IndexCall
-		return TypeEntry.ShortName(FindType(lists, entry.texts(0)))
+	if entry.kind is InstructionType.CheckError
+		return FindType(variables, unchecked + entry.payload(0))
 	if entry.kind is InstructionType.FieldLoad
 		return Field(entry)
 	entry.kind is InstructionType.LoadVariableToRegister then FindType(variables, entry.texts(0)) else ""
@@ -172,9 +180,9 @@ FindType(entries Texts, name Text) Text
 	""
 Without(laned Texts, register Number) Texts
 	Sample.Without(("2 Pair", "3 Pair"), 2) is ("3 Pair")
-	Sample.Without(("2 Pair", "23 Pair"), 2) is ("23 Pair")
+	Sample.Without(("2 Pair", "23 Pair"), 2) is ("23 Pair") and Sample.Without(("?2 Pair", "?3 Pair"), 2) is ("?3 Pair")
 	for laned
-		if value.StartsWith(register + " ") is false
+		if value.StartsWith(register + " ") is false and value.StartsWith(unchecked + register + " ") is false
 			value
 Lists(type TypeEntry, method MethodEntry) Texts
 	Sample.Lists(Holder, StructLanes.Squared) is ("pairs Strict/Pair")

@@ -121,14 +121,19 @@ Replace(entry InstructionEntry, flow LaneFlow, laned Texts, variables Texts) Lis
 	Sample.Replace(Calling(3), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Length is 0
 	Sample.Replace(Calling(4), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Last is Calling(4)
 	Sample.Replace(Calling(6), LaneFlow.Sample, "3 Pair", List(Text)).First.texts is ("lanes3_real")
+	Sample.Replace(LaneFlow.Kept, LaneFlow.Sample, List(Text), "pair Pair").First.texts is ("real", "Pair")
+	Sample.Replace(LaneFlow.Kept, LaneFlow.Sample, "2 Pair", "pair Pair").First.texts is ("lanes2_real")
 	if entry.kind is InstructionType.FieldLoad and flow.FindType(laned, entry.payload(1) to Text) is not ""
 		return Forward(entry)
-	produced = flow.Produce(entry, List(Text))
+	produced = flow.Produce(entry, laned)
 	if produced is not ""
 		isCall = entry.kind is InstructionType.Invoke
 		return isCall then Build(entry, laned) else LaneCalls(types, base).Spread(entry, produced)
 	isMoved = entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 	variable = isMoved then flow.FindType(variables, entry.texts(0)) else ""
+	isStored = variable is not "" and entry.kind is InstructionType.StoreRegisterToVariable
+	if isStored and flow.FindType(laned, entry.payload(0) to Text) is ""
+		return LaneCalls(types, base).Keep(entry, variable)
 	variable is "" then Other(entry, flow, laned) else Copy(entry, variable)
 Other(entry InstructionEntry, flow LaneFlow, laned Texts) List(InstructionEntry)
 	Sample.Other(Calling(6), LaneFlow.Sample, "3 Pair").First.texts is ("lanes3_real")

@@ -1,0 +1,8 @@
+mutable Stored List(Mill)
+has name
+Raise Text
+	MillStore((Mill(1, 4), Mill(2, 5)), "x").Raise is "x5 5"
+	mutable item = Stored(0)
+	turned = item.Turn
+	Stored(0) = item
+	name + turned + " " + Stored(0).Flour

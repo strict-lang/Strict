@@ -1,0 +1,15 @@
+mutable Held Mill
+has name
+Guard Text
+	Tower(Mill(3, 0), "x").Guard is "x3"
+	name + Held.Turn
+Watch Number
+	Tower(Mill(3, 0), "x").Watch is 6
+	mutable tower = Tower(Held, name)
+	tower.Guard.Length + tower.Held.Flour + 1
+Swap Number
+	Tower(Mill(3, 0), "x").Swap is 9
+	mutable item = Held
+	turned = item.Turn
+	Held = item
+	turned + item.Turn - Held.Flour + Held.Grain

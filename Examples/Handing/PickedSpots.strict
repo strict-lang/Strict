@@ -1,0 +1,19 @@
+has spots
+Read(at Number) Text
+	PickedSpots((Spot(1, 2), Spot(3, 4))).Read(1) is "(3, 4)"
+	PickedSpots((Spot(1, 2), Spot(3, 4))).Read(5) is "IndexOutOfRange"
+	PickedSpots((Spot(1, 2), Spot(3, 4))).Read(-3) is "IndexOutOfRange"
+	found = spots(at)
+	found is Error then found.Name else found to Text
+Sum(count Number) Number
+	PickedSpots((Spot(1, 2), Spot(3, 4))).Sum(2) is 2
+	PickedSpots((Spot(1, 2), Spot(3, 4))).Sum(3) is Error("IndexOutOfRange")
+	mutable total = 0
+	for count
+		spot = spots(value)
+		total = total + spot.across * spot.across - spot.across * spot.down + spot.down
+	total
+Largest Numbers
+	PickedSpots((Spot(1, 2), Spot(4, 3))).Largest is (2, 4)
+	for across, down in spots
+		down.Maximum(across)
