@@ -7,3 +7,7 @@ Unwrap Generic
 	Wrapped("ab", 7).Unwrap.Length is 2
 	Wrapped((1, 2), 7).Unwrap.Sum is 3
 	Content
+Listed Text
+	Wrapped(3, 7).Listed is "(3)"
+	Wrapped("ab", 7).Listed is "(ab)"
+	(List(Generic) + Content) to Text

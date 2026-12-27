@@ -302,6 +302,7 @@ Fill(owner Text, type Text) Text
 	Pairing.Fill("Strict/List(Number)", "List(Generic)") is "List(Number)"
 	Pairing.Fill("Strict/Dictionary(Text, Number)", "List(Generic)") is "List(Generic)"
 	Pairing.Fill("Strict/List(Number)", "Number") is "Number"
+	Pairing.Fill("Strict/Couple(Text)", generics) is "Texts" and Pairing.Fill("Strict/Couple", generics) is generics
 	constant mapping = "Dictionary(Generic, Boolean)"
 	Pairing.Fill("Strict/List(Dictionary(Text, Number))", mapping) is "Dictionary(Dictionary(Text, Number), Boolean)"
 	Pairing.Fill("Strict/List(Text, Number)s", mapping) is "Dictionary(List(Text, Number), Boolean)"
@@ -310,6 +311,8 @@ Fill(owner Text, type Text) Text
 	if arguments.Length is not 1
 		return type
 	argument = arguments.First
+	if type is generics
+		return Plural(argument)
 	first = type.Replace("(Generic)", "(" + argument + ")").Replace("(Generic, ", "(" + argument + ", ")
 	first.Replace(", Generic)", ", " + argument + ")").Replace(", Generic,", ", " + argument + ",")
 IsBaseName(short Text) Boolean
