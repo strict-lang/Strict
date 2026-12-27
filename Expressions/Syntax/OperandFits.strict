@@ -1,5 +1,13 @@
 has valued ValueFits
 constant Sample = OperandFits(ValueFits.Sample)
+constant onlyNumber = "number"
+constant spotted = OperandFits(
+	ValueFits(
+		("Spot", "Meter"),
+		(Scope(("X", "Y"), ("Number", "Meter")), Scope(onlyNumber, "Number")),
+		(ValueFits.None, ValueFits.None)
+	)
+)
 constant enumerable = "any"
 constant missing = "MethodNotFound: "
 constant mismatch = "ArgumentTypeMismatch: "
@@ -109,6 +117,16 @@ IsNumeric(type Text) Boolean
 	isEnum = valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated) is ValueFits.Marked
 	isTaken = isEnum or valued.IsWrong(TypeName.Number, type) is false
 	type is not TypeName.Character and isTaken and valued.IsWrong(type, TypeName.Number) is false
+IsAveraged(type Text) Boolean
+	spotted.IsAveraged("Spot") and spotted.IsAveraged("Meter") is false
+	(Sample.IsAveraged("Plain") or Sample.IsAveraged("Number") or Sample.IsAveraged(TypeName.Range)) is false
+	spotted.Reduce(LoneOperand.Read("items.Average"), "Spot") is ""
+	spotted.Reduce(LoneOperand.Read("items.Sum"), "Spot").StartsWith("MethodNotFound: Spot.+")
+	kinds = valued.Of(type, valued.members).types
+	for kinds
+		if value is not TypeName.Number and valued.Of(value, valued.members).TypeOf(onlyNumber) is not TypeName.Number
+			return false
+	kinds.Length > 1 and type is not TypeName.Range
 Reduce(node Node, type Text) Text
 	Sample.Reduce(LoneOperand.Read("items.Average"), "Plain").StartsWith("MethodNotFound: Plain./, items.Average needs it")
 	Sample.Reduce(LoneOperand.Read("items.Sum"), "Numbers").StartsWith("MethodNotFound: Numbers.+")
@@ -117,7 +135,8 @@ Reduce(node Node, type Text) Text
 	Sample.Reduce(LoneOperand.Read("items.Median"), "Meter") is ""
 	Sample.Reduce(LoneOperand.Read("items.Length"), "Plain") is ""
 	at = Counting.Index(node.text)
-	if at < 0 or IsNumeric(type) or at is 0 and IsBase(type) or at < 2 and IsOwner(type, needed(at))
+	isWhole = at is 0 and IsBase(type) or at is 1 and IsAveraged(type)
+	if at < 0 or IsNumeric(type) or isWhole or at < 2 and IsOwner(type, needed(at))
 		return ""
 	missing + type + "." + needed(at) + ", " + node + " needs it, only a list of numbers has a " + node.text
 Sort(node Node, type Text, methods Scope) Text
