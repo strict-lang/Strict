@@ -97,6 +97,9 @@ TWO(subi, i, (int64_t)((uint64_t)a.i - (uint64_t)b.i))
 TWO(muli, i, (int64_t)((uint64_t)a.i * (uint64_t)b.i))
 TWO(divsi, i, a.i / b.i)
 TWO(remsi, i, a.i % b.i)
+TWO(floordivsi, i, a.i / b.i - (a.i % b.i && (a.i ^ b.i) < 0))
+TWO(pow, d, pow(a.d, b.d))
+TWO(remf, d, fmod(a.d, b.d))
 TWO(divui, i, (int64_t)((uint64_t)a.i / (uint64_t)b.i))
 TWO(remui, i, (int64_t)((uint64_t)a.i % (uint64_t)b.i))
 TWO(andi, i, a.i & b.i)
@@ -149,6 +152,7 @@ HANDLER(claim)
 	RESULT.i = __atomic_compare_exchange_n((int64_t*)READ(1).p, &expected, READ(3).i, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 	NEXT(4);
 }
+HANDLER(join) { RESULT.i = __atomic_fetch_or((int64_t*)READ(1).p, READ(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
 HANDLER(count) { RESULT.i = __atomic_fetch_add((int64_t*)READ(1).p, READ(2).i, __ATOMIC_ACQ_REL); NEXT(3); }
 HANDLER(fence) { __atomic_thread_fence(__ATOMIC_SEQ_CST); NEXT(0); }
 /* The place of a value each thread has for itself */
@@ -294,12 +298,12 @@ static const known steps[] = {
 	STEP(sitofp, 2) STEP(uitofp, 2) STEP(single, 2) STEP(fptosi, 2) STEP(fptoui, 2) STEP(extf, 2) STEP(truncf, 2) STEP(half, 2) STEP(low1, 2) STEP(low8, 2)
 	STEP(low16, 2) STEP(low32, 2) STEP(wide8, 2) STEP(wide16, 2) STEP(wide32, 2) STEP(addf, 3) STEP(subf, 3)
 	STEP(mulf, 3) STEP(divf, 3) STEP(maximumf, 3) STEP(minimumf, 3) STEP(copysign, 3) STEP(addi, 3) STEP(subi, 3)
-	STEP(muli, 3) STEP(divsi, 3) STEP(remsi, 3) STEP(divui, 3) STEP(remui, 3) STEP(andi, 3) STEP(ori, 3) STEP(xori, 3)
+	STEP(muli, 3) STEP(divsi, 3) STEP(remsi, 3) STEP(floordivsi, 3) STEP(pow, 3) STEP(remf, 3) STEP(divui, 3) STEP(remui, 3) STEP(andi, 3) STEP(ori, 3) STEP(xori, 3)
 	STEP(shli, 3) STEP(shrui, 3) STEP(shrsi, 3) STEP(maxsi, 3) STEP(minsi, 3) STEP(maxui, 3) STEP(minui, 3) BRANCH(oeq) BRANCH(une) BRANCH(olt)
 	BRANCH(ole) BRANCH(ogt) BRANCH(oge) BRANCH(one) BRANCH(uno) BRANCH(ord) BRANCH(eq) BRANCH(ne) BRANCH(slt) BRANCH(sle)
 	BRANCH(sgt) BRANCH(sge) BRANCH(ult) BRANCH(ule) BRANCH(ugt) BRANCH(uge) STEP(load, 3) STEP(load1, 3) STEP(load8, 3)
 	STEP(load16, 3) STEP(load32, 3) STEP(store, 3) STEP(store8, 3) STEP(store16, 3) STEP(store32, 3) STEP(cell, 3)
-	STEP(offset, 4) STEP(select, 4) STEP(acquire, 2) STEP(release, 2) STEP(claim, 4) STEP(count, 3) STEP(return, 1)
+	STEP(offset, 4) STEP(select, 4) STEP(acquire, 2) STEP(release, 2) STEP(claim, 4) STEP(count, 3) STEP(join, 3) STEP(return, 1)
 	STEP(fence, 0) STEP(local, 2) { "jump", do_jump, 0, 1 }, { "if", do_if, 1, 2 }, LIST1(, 2) LIST1(d, 3) LIST1(i, 3) LIST2(d) LIST2(i)
 	LIST3(dd) LIST3(di) LIST3(id) LIST3(ii) LIST4(ddd) LIST4(ddi) LIST4(did) LIST4(dii) LIST4(idd) LIST4(idi) LIST4(iid)
 	LIST4(iii)

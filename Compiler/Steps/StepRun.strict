@@ -22,4 +22,6 @@ Calculate(text Text, input Number) Number
 	StepRun.Calculate("arith.divui %n, %three : i32", -1) is 1431655765
 	StepRun.Calculate("arith.shrsi %n, %three : i32", -80) is -10
 	StepRun.Calculate("arith.maxui %n, %three : i32", -1) is -1
+	StepRun.Calculate("arith.floordivsi %n, %three : i32", -7) is -3
+	StepRun.Calculate("arith.floordivsi %n, %three : i32", 7) is 2
 	StepRun("Calculate", whole + ("    %t = " + text) + ended).Enter(input)

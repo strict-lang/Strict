@@ -3,6 +3,7 @@ constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
 constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
 constant switch = "STRICT_RUN"
 constant emitted = ".emitted"
+constant calling = "obj/output/StepInputs/native/Changing.c"
 IsStepped(setting = Process.Variable(switch)) Boolean
 	Running.IsStepped(Scripted.Linking) and Running.IsStepped("") is false
 	StepRequest(("run", "-c", "1")).IsStepped(Scripted.Linking) is false
@@ -18,14 +19,19 @@ Find(given Text) Text
 	RealPath.Follow(File(given).Exists then RealPath.Spell(given.Replace("\\", "/")) else TypeSource.Case(given))
 Inputs(source Text) Text native
 	Running.Inputs("Examples/Sum.strict") is "" and Stepping.Inputs("Examples/Sum.strict").Length is 32
-	constant changing = "obj/output/StepChanging.strict"
-	File(changing).Write("Run Number\n\t1") is not Error
+	constant changing = "obj/output/StepInputs/Changing.strict"
+	Directory.Create("obj/output/StepInputs/native") is not Error and File(changing).Write("Run Number\n\t1") is not Error
 	constant first = Stepping.Inputs(changing)
 	Stepping.Inputs(changing) is first
 	File(changing).Write("Run Number\n\t12") is not Error and Stepping.Inputs(changing) is not first
+	File(calling).Write("int Changing(int value) { return value; }") is not Error
+	constant called = Stepping.Inputs(changing)
+	File(calling).Write("int Changing(int value) { return 1; }") is not Error
+	Stepping.Inputs(changing) is not called
 	if arguments(0) is not Scripted.Linking
 		return ""
-	StepCode.Digest(Text.Combine(Stamps(SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))), "\n"))
+	files = SourceFiles(TypeSource.Root).Of(FileCompiler.Normalize(source))
+	StepCode.Digest(Directory.Current + "\n" + Text.Combine(Stamps(files + NativeInputs(files).Inputs), "\n"))
 Stamps(files Texts) Texts
 	Running.Stamps("Missing.strict") is ("Missing.strict 0")
 	for files

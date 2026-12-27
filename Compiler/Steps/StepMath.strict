@@ -1,9 +1,10 @@
 has step LlvmStep
-constant plain = ("addf", "subf", "mulf", "divf", "maximumf", "minimumf", "copysign", "addi", "subi", "muli", "divsi", "remsi", "divui", "remui", "andi", "ori", "xori", "shli", "shrui", "shrsi", "maxsi", "minsi", "maxui", "minui", "negf")
+constant plain = ("addf", "subf", "mulf", "divf", "maximumf", "minimumf", "copysign", "addi", "subi", "muli", "divsi", "remsi", "floordivsi", "pow", "remf", "divui", "remui", "andi", "ori", "xori", "shli", "shrui", "shrsi", "maxsi", "minsi", "maxui", "minui", "negf")
 constant single = ("absf", "trunc", "floor", "ceil", "sqrt", "select")
-constant wrapping = ("addi", "subi", "muli", "shli", "divsi")
+constant wrapping = ("addi", "subi", "muli", "shli", "divsi", "floordivsi")
 constant unsigned = ("shrui", "divui", "remui")
 constant comparing = ("cmpf", "cmpi")
+constant doubling = ("wide32 [t].0 [a]", "wide32 [t].1 [b]", "muli [t].w [t].0 [t].1", "low32 [t]#0 [t].w", "shrui [t].w [t].w $32", "low32 [t]#1 [t].w")
 constant narrow = "f32"
 constant low = "low"
 constant widened = "extf"
@@ -34,9 +35,19 @@ Steps Texts
 	StepMath.Read("arith.addf %a, %b : vector<8xf64>").Steps is Error("UnknownType: vector<8xf64>")
 	if Kind is in comparing
 		return Compared
+	if Kind is "mului_extended"
+		return Extended
 	if Kind is not in plain and Kind is not in single
 		return StepCast(step).Steps
 	Type is narrow and Kind is not "select" then Through(widened, "truncf") else Calculated
+Extended Texts
+	constant doubled = StepMath(LlvmStep.Parse(LlvmStep.NoNames, "    %t:2 = arith.mului_extended %a, %b : i32")).Extended
+	doubled.Slice(1, 2) is ("wide32 %t.1 %b", "muli %t.w %t.0 %t.1") and doubled.Last is "low32 %t#1 %t.w"
+	StepMath.Read("arith.mului_extended %a, %b : i64").Extended is Error
+	if Type is not "i32"
+		return List(Text) + step.Unknown
+	for doubling
+		value.Replace("[t]", step.result.Replace(":2", "")).Replace("[a]", Operands.First).Replace("[b]", Operands.Last)
 Calculated Texts
 	StepMath.Read("arith.addi %a, %b : i32").Calculated is ("addi %t.w %a %b", "low32 %t %t.w")
 	StepMath.Read("arith.shrui %a, %b : i8").Calculated.Last is "low8 %t %t.w"

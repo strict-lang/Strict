@@ -82,9 +82,11 @@ Extracted Text
 	open < 0 then step.Unknown else "mov " + step.result + " " + step.rest.Substring(0, open)
 Counted Text
 	StepMemory.Read("atomicrmw add %p, %one acq_rel : !llvm.ptr, i64").Counted is "count %t %p $1"
+	StepMemory.Read("atomicrmw _or %p, %a monotonic : !llvm.ptr, i64").Counted is "join %t %p %a"
 	StepMemory.Read("atomicrmw _or %p, %a release : !llvm.ptr, i16").Counted is Error
 	at = step.rest.LastIndexOf(changing)
-	if step.rest.StartsWith("add %") is false or step.rest.EndsWith(", i64") is false
+	name = step.rest.StartsWith("add %") then "count " else step.rest.StartsWith("_or %") then "join " else ""
+	if name is "" or step.rest.EndsWith(", i64") is false
 		return step.Unknown
 	listed = step.rest.Substring(4, at - 4)
-	"count " + step.result + " " + Text.Combine(step.Operands(listed.Substring(0, listed.LastIndexOf(" "))), " ")
+	name + step.result + " " + Text.Combine(step.Operands(listed.Substring(0, listed.LastIndexOf(" "))), " ")

@@ -2,7 +2,7 @@ has steps List(Texts)
 constant lines = ("cell %s 1", "store %s $0 %a", "oeq %c %a #1.0", "if %c >b >b", "^b", "load %v %s $0", "return %v")
 constant Sample = StepUses(StepUses.Split(lines))
 constant silent = ("return", "release", "if", "jump", "fence")
-constant acting = ("call_", "claim", "count", "acquire")
+constant acting = ("call_", "claim", "count", "join", "acquire")
 Split(texts Texts) List(Texts)
 	StepUses.Split(("return %a", "jump >b")) is (("return", "%a"), ("jump", ">b"))
 	for texts

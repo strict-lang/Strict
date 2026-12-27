@@ -1,9 +1,10 @@
 has type Text
-constant forms = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "i"), ("i1", "i"))
-constant results = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "w"), ("i1", "b"), ("void", "v"))
+constant forms = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "i"), ("i16", "i"), ("i8", "i"), ("i1", "i"))
+constant results = Dictionary(("double", "d"), ("ptr", "i"), ("i64", "i"), ("i32", "w"), ("i16", "i"), ("i8", "i"), ("i1", "b"), ("void", "v"))
 Name Text
 	StepForm("(f64, !llvm.ptr) -> ()").Name is "v_di" and StepForm("(i1) -> i1").Name is "b_i"
 	StepForm("() -> (f64, f64)").Name is Error("UnknownForm: () -> (f64, f64)")
+	StepForm("(i8) -> i16").Name is "i_i"
 	StepForm("(f32) -> f64").Name is Error("UnknownForm: (f32) -> f64")
 	signature = LlvmSignature(type)
 	if signature.Returned is not in results

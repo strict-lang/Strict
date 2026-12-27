@@ -6,6 +6,7 @@ constant given = "value "
 constant linked = "library "
 constant Sources = "sources "
 constant entry = "main"
+constant noted = StepProgram.Version + "\n\nsources 12"
 constant ending = "." + Scripted.Linking
 constant saved = "obj/output/StepSaved.steps"
 Place(source Text) Text
@@ -21,16 +22,22 @@ Save(path Text, program Text, notes = List(Text)) Text native
 	written is Error then Error(written.Name) else path
 IsFrom(inputs Text) Boolean
 	Sample.IsFrom("") is false and Sample.IsFrom("12") is false
-	StepImage(StepProgram.Version + "\n\nsources 12\n\nvalue").IsFrom("12")
-	head = StepProgram.Version + StepProgram.Parting + Sources
-	inputs is not "" and text.StartsWith(head + inputs + StepProgram.Parting)
+	StepImage(noted + "\n\nvalue a 1").IsFrom("12") and StepImage(noted + "\n\nvalue a 1").IsFrom("13") is false
+	StepImage(noted + "\n\nlibrary Any.strict\n\nvalue a 1").IsFrom("12")
+	StepImage(noted + "\n\nlibrary Missing.dll\n\nvalue a 1").IsFrom("12") is false
+	notes = text.Substring(0, text.IndexOf(StepProgram.Parting + given).Maximum(0)).Split(StepProgram.Parting)
+	for notes
+		if value.StartsWith(linked) and File(value.Substring(linked.Length)).Exists is false
+			return false
+	inputs is not "" and notes.Length > 1 and notes.First is StepProgram.Version and notes(1) is Sources + inputs
 Note(libraries Texts, inputs Text) Texts
-	StepImage.Note(("a.dll", "b.dll"), "12") is ("library a.dll", "library b.dll")
-	StepImage.Note(List(Text), "12") is ("sources 12") and StepImage.Note(List(Text), "").Length is 0
-	if libraries.Length is 0 and inputs is not ""
-		return List(Text) + (Sources + inputs)
+	StepImage.Note("C:/a.dll", "12") is ("sources 12", "library C:/a.dll")
+	StepImage.Note("a.dll", "").First is "library " + TypeSource.Absolute("a.dll")
+	StepImage.Note(List(Text), "").Length is 0
+	mutable notes = inputs is "" then List(Text) else List(Text) + (Sources + inputs)
 	for libraries
-		linked + value
+		notes = notes + (linked + TypeSource.Absolute(value))
+	notes
 Start(arguments Texts) Number native
 	Sample.Start(("Sample", "one")) is 5
 	StepImage(StepProgram.Read(Text.Combine(arguing, "\n")).Packed).Start(("Sample", "one", "two")) is 3

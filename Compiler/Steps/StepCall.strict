@@ -10,6 +10,7 @@ Steps Texts
 	StepCall.Read("llvm.call %h(%a) : !llvm.ptr, (f64) -> i32").Steps is ("call_w_d %t %h %a")
 	StepCall.Read("func.call @strict_ptr(%a) : (f64) -> !llvm.ptr").Steps is ("ptr %t %a")
 	StepCall.Read("func.call @f(%a) : (f32) -> f64").Steps is Error
+	StepCall.Read("func.call @f(%a) : (f64) -> i8").Steps is ("call_i_d %t @f %a", "low8 %t %t")
 	rest = step.rest.Replace(") : !llvm.ptr, (", typed)
 	open = rest.IndexOf("(")
 	closed = rest.IndexOf(typed)
@@ -19,7 +20,13 @@ Steps Texts
 	inputs = step.Operands(rest.Substring(open + 1, closed - open - 1))
 	kind = name is plainAddress then "ptr" else "call_" + StepForm(rest.Substring(closed + typed.Length - 1)).Name
 	callee = name is plainAddress then "" else " " + (name.StartsWith("@") then name else step.Operand(name))
-	List(Text) + Text.Combine(List(Text) + (kind + " " + Kept + callee) + inputs, " ")
+	called = List(Text) + Text.Combine(List(Text) + (kind + " " + Kept + callee) + inputs, " ")
+	Narrowing is "" then called else called + (Narrowing + " " + Kept + " " + Kept)
+Narrowing Text
+	StepCall.Read("func.call @f() : () -> i8").Narrowing is "low8"
+	StepCall.Read("func.call @f() : () -> i16").Narrowing is "low16"
+	StepCall.Read("func.call @f() : () -> i1").Narrowing is ""
+	step.rest.EndsWith("-> i8") then "low8" else step.rest.EndsWith("-> i16") then "low16" else ""
 Kept Text
 	StepCall.Read("func.call @f() : () -> f64").Kept is "%t"
 	StepCall(LlvmStep.Parse(LlvmStep.NoNames, "    func.call @f() : () -> ()")).Kept is "%none"
