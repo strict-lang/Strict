@@ -1,2 +1,5 @@
 has wide Number
 has deep Number
+Surface Number
+	RackPlate(2, 3).Surface is 6
+	wide * deep

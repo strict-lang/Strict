@@ -66,7 +66,11 @@ Missing(files Texts) Texts slow
 	typo.Missing(Directory.Files(".", "*.strict")) is ("Numbr")
 	Mentions(("Run", "\tVectr2(1, 2)")).Missing(Directory.Files(".", "*.strict")) is ("Vectr2")
 	Mentions(("has Size", "Run", "\tWidth + Area + Depth")).Missing(Directory.Files("Math", "*.strict")) is ("Depth")
-	Unknown(Names(files) + Compose(files))
+	Mentions(("Run(names Texts) Texts", "\tfor names", "\t\tUpper")).Missing(("Text.strict", "Number.strict")).Length is 0
+	Mentions(("Run(names Texts) Texts", "\tUpper", "\tnames")).Missing(("Text.strict", "Number.strict")) is ("Upper")
+	for Unknown(Names(files) + Compose(files))
+		if LoopWords(lines).IsMethod(value, files) is false
+			value
 Compose(files Texts) Texts slow
 	Mentions(("has Size", "has logger")).Compose(("Math/Size.strict", "Logger.strict")).First is "Width"
 	members = TypeShape(lines).MemberScope.types

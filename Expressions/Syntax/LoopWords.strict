@@ -1,0 +1,31 @@
+has lines Texts
+constant Upping = LoopWords(("Run Texts", "\tUpper", "Go Texts", "\tfor names", "\t\tif index > 0", "\t\t\tUpper", "\t\tTrim"))
+constant deepest = 100
+constant declared = ("has characters", "Upper Text", "\tUpper is \"A\"", "StartsWith(other Text) Boolean")
+IsMethod(name Text, files Texts) Boolean slow
+	Upping.IsMethod("Upper", ("Number.strict", "Text.strict")) and Upping.IsMethod("Upper", List(Text)) is false
+	Upping.IsMethod("Go", List(Text) + "Text.strict") is false
+	if IsInside(name) is false
+		return false
+	for files
+		LoopWords(File(value).ReadLines).IsDeclared(name)
+IsInside(name Text) Boolean
+	Upping.IsInside("Upper") and Upping.IsInside("Trim") and Upping.IsInside("Texts") is false
+	LoopWords(("Run", "\tfor 3", "\t\tindex", "\tUpper")).IsInside("Upper") is false
+	LoopWords(("Run", "\tnames = for 3", "\t\tUpper")).IsInside("Upper")
+	mutable depth = deepest
+	for lines
+		words = Tokenizer(value).Tokens
+		indent = Nesting.Indent(value)
+		if indent > depth and name is in words
+			return true
+		if indent <= depth
+			depth = Keyword.For is in words then indent else deepest
+	false
+IsDeclared(name Text) Boolean
+	LoopWords(declared).IsDeclared("Upper") and LoopWords(declared).IsDeclared("StartsWith")
+	LoopWords(declared).IsDeclared("characters") is false and LoopWords(declared).IsDeclared("Up") is false
+	for lines
+		if value is name or value.StartsWith(name + " ") or value.StartsWith(name + "(")
+			return true
+	false

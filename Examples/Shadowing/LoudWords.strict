@@ -1,0 +1,19 @@
+has words Texts
+constant heights = (1.5, 0.25)
+Loud Texts
+	LoudWords("ab", "c").Loud is ("AB", "C")
+	for words
+		Upper
+Starting Texts
+	LoudWords("ab", "ca", "ax").Starting is ("ab", "ax")
+	for words
+		if StartsWith("a")
+			value
+Cut Numbers
+	LoudWords("ab", "c").Cut is (1, 0)
+	for heights
+		Floor
+Areas Numbers
+	LoudWords("ab", "c").Areas is (6, 20)
+	for (RackPlate(2, 3), RackPlate(4, 5))
+		Surface
