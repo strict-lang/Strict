@@ -33,6 +33,13 @@ constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Num
 constant Marked = DefaultInstance.TypedReceiver(DefaultInstance.Stepping)
 constant namesakes = Specialization(DefaultInstance.NamesakeValues)
 constant fromName = Implicit.From
+constant bagTypes = KnownTypes(
+	("Bag", "Text"),
+	(Scope("Items", "Texts"), KnownTypes.NoMembers),
+	(Scope(Implicit.From, "Bag"), KnownTypes.NoMembers),
+	(Scope((Implicit.From, "from types"), ("text", "Text")), KnownTypes.NoMembers)
+)
+constant bagging = Specialization(TypeCodegen("Strict/C", ("has a Number", "Run", "\ta"), TypeInference(bagTypes, KnownTypes.NoMemberPair), List(Text)).Generator)
 Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping)(1) is Halving
 	Plain.Sign(Passing, "Using", "Number", CodeBlock.Empty.Declare("w", "Wrapped"))(1) is "Through"
@@ -54,8 +61,12 @@ RawSignature(node Node, owner Text, returnType Text, argumentTypes Texts) Texts
 Parameters(node Node, owner Text, argumentTypes Texts) Texts
 	namesakes.Parameters(Marked, "Bag", List(Text) + "Number") is ("Number")
 	Plain.Parameters(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
+	bagging.Parameters(Node(NodeKind.Call, "Bag", Passing), "Bag", List(Text) + "Texts") is ("Texts")
+	bagging.Parameters(Node(NodeKind.Call, "Bag", Passing), "Bag", List(Text) + "Unknown") is ("Text")
 	if DefaultInstance.IsMarked(node)
 		return values.target.Declare(owner, node.text, argumentTypes, " types")
+	if argumentTypes.Length is 1 and node.text is owner and argumentTypes is values.target.types.MembersOf(owner).types
+		return argumentTypes
 	values.target.ParameterTypes(ConstantCalls.IsTypeConstructor(node) then fromName else node.text, owner, argumentTypes)
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving

@@ -104,8 +104,10 @@ ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
 	short = TypeEntry.ShortName(owner)
 	isMaking = node.Kind is NodeKind.Call and (node.text is short or short.StartsWith(node.text + "("))
 	isOverloaded = values.target.IsOverloaded(isMaking then Implicit.From else node.text, owner)
+	held = values.inference.types.MembersOf(short).types
+	isListed = isMaking and node.children.Length is 1 and held.Length is 1 and values.inference.types.IsPlural(held.First)
 	for Range(values.ArgumentStart(node), node.children.Length)
-		isOverloaded then values.TypeOf(node.children(value), block) else "Unknown"
+		isOverloaded or isListed then values.TypeOf(node.children(value), block) else "Unknown"
 Assign(node Node, block CodeBlock) Node
 	Plain.Assign(Node(NodeKind.Declaration, "let a", ValueCodegen.One), CodeBlock.Empty).Kind is NodeKind.Number
 	Colored.Assign(repainted.children(1), CodeBlock.Empty.Declare("c", "Color")).text is "Color"
