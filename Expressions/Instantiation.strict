@@ -274,14 +274,17 @@ Resolve(instanceType Text, name Text, type Text) Text
 	Pairing.Resolve("Couple", "Copies", TypeName.List) is TypeName.List
 	Pairing.Resolve("List(Text)", "Copies", TypeName.List) is ""
 	Instantiation(Boxed).Resolve("Meter", "Copies", TypeName.List) is ""
+	Pairing.Resolve("Couple(Text)", "Copies", "List(Generic)") is "List(Text)"
 	if type is TypeName.Generic
 		return Argument(instanceType, name)
 	base = types.BaseName(instanceType)
 	if type.IndexOf("(") > 0 and types.BaseName(type) is base
 		return Substitute(instanceType, type)
-	isOpen = base is not in collections and TypeName.Generic is in types.MembersOf(base).types
-	if isOpen is false or type is not in (TypeName.List, generics)
+	if base is in collections or TypeName.Generic is not in types.MembersOf(base).types
 		return ""
+	filled = Fill(instanceType, type)
+	if type is not in (TypeName.List, generics)
+		return filled is type then "" else filled
 	arguments = Arguments(instanceType)
 	arguments.Length is 1 then Plural(arguments(0)) else type
 Fill(owner Text, type Text) Text
