@@ -122,7 +122,7 @@ Value(body Node, block CodeBlock, wanted Text) CodeBlock
 	for reached.children
 		isLast = index is reached.children.Length - 1
 		entered = KindTests(values).Enter(reached, index, result)
-		dropped = errors.Drop(value, entered)
+		dropped = errors.Drop(DefaultInstance(values).Long(value, entered), entered)
 		used = isLast and wanted is not TypeName.None then dropped else errors.Used(dropped, entered)
 		rewritten = ConversionCodegen(values).Want(used, isLast then wanted else "", entered)
 		statement = Statement(rewritten, entered.At(block.register), HasElse(body, index))

@@ -1,0 +1,72 @@
+has lines Texts
+has members Scope
+has marks Scope
+has names Texts
+constant Plain = ("Number", "Text", "Boolean", "Character", "Byte", "None", "Error")
+constant Hidden = " short"
+constant suffix = " changes"
+constant Unknown = Scope(List(Text), List(Text))
+constant sample = ("mutable Hopper", "Work(by Number) Number", "\tWhirl(by) + Count", "\tHopper.Spin", "Free Number", "\tWork(1)")
+constant sampled = ShortCalls(sample, Scope("Hopper", "Hopper"), Unknown, List(Text) + "Hopper")
+constant marked = ShortCalls(sampled, marks = marking)
+constant belted = ShortCalls(("mutable Belt", "Work Number", "\tRoll"), Scope("Belt", "Belt"), marking, List(Text) + "Belt")
+constant marking = Scope(("Hopper.", "Hopper.Whirl", "Kit/Belt.", "Kit/Belt.Roll"), ("known", "changes", "known", "changes"))
+Names Texts
+	sampled.Names is ("Whirl", "Count")
+	marked.Names is ("Whirl")
+	ShortCalls(sample, Scope("Hopper", "Number"), Unknown, List(Text) + "Hopper").Names.Length is 0
+	ShortCalls(sampled, marks = Scope(Hidden, "known")).Names.Length is 0
+	belted.Names is ("Roll")
+	if Reached.Length is 0 or marks.TypeOf(Hidden) is not ""
+		return List(Text)
+	own = Declared
+	mutable found = List(Mutable(Text))
+	for lines
+		if value.StartsWith("\t")
+			found = found + Pick(Tokenizer(value.TrimStart).Tokens, own)
+	found.Unique
+Reached Texts
+	constant kinds = Scope(("a", "b", "c", "d", "e"), ("Number", "Texts", "List(Hopper)", "Hopper", "Belt"))
+	ShortCalls(sample, kinds, Unknown, ("a", "b", "c", "d")).Reached is ("Hopper")
+	for members.types
+		isPlain = value is in Plain or value.IndexOf("(") >= 0 or value.Substring(0, value.Length - 1) is in Plain
+		if isPlain is false and members.names(index) is in names
+			value
+Declared Texts
+	sampled.Declared is ("Hopper", "Work", "Free")
+	for lines
+		if value.Length > 0 and value.StartsWith("\t") is false
+			tokens = Tokenizer(value).Tokens
+			tokens.First.Lower is tokens.First and tokens.Length > 1 then tokens(1) else tokens.First
+Pick(tokens Texts, own Texts) Texts
+	sampled.Pick(("a", ".", "Whirl", "+", "Spin"), List(Text)) is ("Spin")
+	sampled.Pick(("Work", "+", "Error"), List(Text) + "Work").Length is 0
+	for tokens
+		isCall = value.Lower is not value and value(0).Lower is not value(0) and value is not in own + Plain
+		if isCall and (index is 0 or tokens(index - 1) is not ".") and IsMarked(value)
+			value
+Unmark(scope Scope) Texts
+	ShortCalls.Unmark(Scope(("Go", "Go changes", "Go reads"), ("", "changes", "reads"))) is ("Go")
+	for scope.names
+		if value.EndsWith(suffix)
+			value.Substring(0, value.Length - suffix.Length)
+IsMarked(name Text) Boolean
+	sampled.IsMarked("Any")
+	marked.IsMarked("Whirl")
+	marked.IsMarked("Spin") is false
+	belted.IsMarked("Roll")
+	if marks.names.Length is 0
+		return true
+	for Reached
+		if marks.TypeOf(value + "." + name) is not "" or IsElsewhere(value, name)
+			return true
+	false
+IsElsewhere(type Text, name Text) Boolean
+	marked.IsElsewhere("Belt", "Roll")
+	marked.IsElsewhere("Hopper", "Roll") is false
+	if marks.TypeOf(type + ".") is not ""
+		return false
+	for marks.names
+		if value.EndsWith("/" + type + "." + name)
+			return true
+	false

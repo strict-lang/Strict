@@ -1,0 +1,17 @@
+mutable Garden
+constant sample = Backyard(Garden.Sample)
+Change(by Number) Numbers
+	sample.Change(3) is (9, 4)
+	result = Garden.Work(by)
+	(result, Garden.Wheel)
+Pass(by Number) Numbers
+	sample.Pass(3) is (9, 13, 8)
+	(Work(by), Work(by + 1), Garden.Wheel)
+Outside(times Number) Numbers
+	sample.Outside(3) is (23, 7)
+	mutable garden = Garden.Sample
+	result = garden.Loop(times)
+	(result, garden.Wheel)
+Keep Number
+	sample.Keep is 9
+	Idle(1) - Twice + Count - 1

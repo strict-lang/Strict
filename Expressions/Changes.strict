@@ -6,6 +6,9 @@ constant Summing = ("mutable wide Counter", "Effort Number", "	wide.Effort")
 constant Known = Scope(List(Text) + "Counter.", List(Text) + "known")
 constant Ticking = Changes(("mutable count Number", "has step Number = 1", "Next Number", "\tcount = count + step", "\tcount", "Twice Number", "\tNext + Next", "Size Number", "\tstep", "Half(number Number) Number", "\tnumber / 2"))
 constant Reading = Changes(Ticking.lines, true)
+constant Direct = Scope(ShortCalls.Hidden, "known")
+constant Holding = ("mutable Counter", "Effort Number", "\tEffect(2)", "Half Number", "\tEffort / 2", "Free Number", "\tHalves")
+constant Effect = Scope(("Counter.", "Counter.Effect"), ("known", "changes"))
 constant filed = ("has Size", "has files Texts")
 constant changes = "changes"
 constant equals = " = "
@@ -26,29 +29,36 @@ Methods Texts
 	Changes(Summing).Methods is ("Effort") and Changes(Summing, false, Known).Methods.Length is 0
 	Changes(Summing, false, Known.With("Counter.Effort", changes)).Methods is ("Effort")
 	Reading.Methods is ("Next", "Twice", "Size")
+	Changes(Holding).Methods is ("Effort", "Half", "Free") and Changes(Holding, false, Direct).Methods.Length is 0
+	Changes(Holding, false, Effect).Methods is ("Effort", "Half")
 	Changes(("has count Number", "Next Number", "\tcount"), true).Methods.Length is 0
 	Changes(("has count Number = 1", "Sum(items Numbers) Number", "\tfor items", "\t\tvalue"), true).Methods.Length is 0
-	isReading and IsDefaulted is false then List(Text) else Touched
-Touched Texts
-	Changes(("has count Number", "Next Number", "\tcount"), true).Touched is ("Next")
-	Reading.Touched is Reading.Methods
-	Changes(filed + ("Blank Number", "\tImage(Size(1), files = 2)"), true).Touched.Length is 0
-	Changes(filed + ("Get(at Number) Text", "\tfiles(at)", "First Text", "\tGet(0)"), true).Touched is ("Get", "First")
-	Changes(filed + ("Wide Number", "\tSize.Width"), true).Touched is ("Wide")
-	Changes(filed + ("Look Text", "\tfiles(0)", "Free Number", "\tList(Look)"), true).Touched is ("Look")
-	Changes(filed + ("to Number", "\tfiles.Length", "Read Number", "\tFile(1) to Number"), true).Touched is ("to")
+	isReading and IsDefaulted is false then List(Text) else Touch(isReading then List(Text) else Shorts)
+Shorts Texts
+	Changes(Holding).Shorts is ("Effect", "Halves") and Changes(Holding, false, Effect).Shorts is ("Effect")
+	Changes(Ticking.lines).Shorts.Length is 0
+	ShortCalls(lines, TypeShape(lines).MemberScope, others, Members).Names
+Touch(shorts Texts) Texts
+	Changes(("has count Number", "Next Number", "\tcount"), true).Touch(List(Text)) is ("Next")
+	Changes(filed + ("Blank Number", "\tImage(Size(1), files = 2)"), true).Touch(List(Text)).Length is 0
+	Changes(filed + ("Get(at Number) Text", "\tfiles(at)", "First Text", "\tGet(0)"), true).Uses is ("Get", "First")
+	Changes(filed + ("Wide Number", "\tSize.Width"), true).Touch(List(Text)) is ("Wide")
+	Changes(filed + ("Look Text", "\tfiles(0)", "Free Number", "\tList(Look)"), true).Touch(List(Text)) is ("Look")
+	constant read = ("to Number", "\tfiles.Length", "Read Number", "\tFile(1) to Number")
+	Changes(filed + read, true).Touch(List(Text)) is ("to")
 	members = Members
 	mutable changing = List(Text)
-	mutable found = members.Length is 0 then List(Text) else Find(members, changing)
+	mutable found = members.Length is 0 then List(Text) else Find(members, shorts)
 	for as long as found.Length > changing.Length
 		changing = found
-		found = Find(List(Text), changing)
+		found = Find(List(Text), changing + shorts)
 	changing
 Uses Texts
 	Changes(("has count Number", "Next Number", "\tcount"), true).Uses is ("Next")
 	Changes(("has count Number", "Twice = count * 2", "Free = 2"), true).Uses is ("Twice")
-	Reading.Uses.Length is 0 and Ticking.Uses.Length is 0
-	isReading and IsDefaulted is false then Touched else List(Text)
+	Reading.Uses is Reading.Methods and Ticking.Uses.Length is 0
+	Changes(Holding, true).Uses is ("Effort", "Half", "Free")
+	isReading then Touch(Shorts) else List(Text)
 IsDefaulted Boolean
 	Reading.IsDefaulted
 	Changes(List(Text) + "has count Number").IsDefaulted is false

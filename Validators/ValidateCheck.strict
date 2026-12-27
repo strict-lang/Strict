@@ -15,6 +15,7 @@ constant refuseStamp = refuseDir + "/Sub/obj/Reached.strict.validated"
 constant Shaped = GeometryTypes.Sample.lines + OrTypes.Coded.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("Web/WebA.strict", faulty, List(Text), false) to Text
+constant short = ("mutable Hopper", "Work Number", "\tWhirl")
 constant strictExtension = ".strict"
 constant missing = "\nMissing.strict|0\nNext"
 constant magicFile = "obj/output/Outdated/Any.strict"
@@ -164,7 +165,8 @@ Check(folder Text, root Text, mutations Texts) Number native
 	inference = InferenceDisk(root).Load(reached)
 	marks = InputOutputs(inference).Pair(reached)
 	users = ProductUsers(folder).Of
-	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached)) + reached + users
+	changed = mutations + Mutations(reached, inference.types)
+	known = marks + SureMethods(inference).Collect(reached) + (changed) + reached + users
 	found = Issues(picked, known, inference, SureMethods.IsBaseFolder(folder, root))
 	Report(problems - "") + Counts(picked, found, reached, inference).Sum
 Parse(files Texts, problems Texts) Texts
@@ -233,20 +235,23 @@ Log(path Text, found List(ValidationIssue)) Number
 	for unique
 		logger.Log(ResolveCheck.Locate(path, value.Line, value to Text))
 	unique.Length
-Mutations(files Texts) Texts slow
+Mutations(files Texts, types = KnownTypes.Sample) Texts slow
 	mutable mutations = List(Mutable(Text))
 	for files
-		mutations = mutations + FileMutations(TypeShape(File(value).ReadLines), ResolveCheck.TypeName(value))
+		name = ResolveCheck.TypeName(value)
+		mutations = mutations + FileMutations(TypeShape(File(value).ReadLines), name, types.ParameterScope(name))
 	mutations
-FileMutations(shape TypeShape, typeName Text = "") Texts
+FileMutations(shape TypeShape, typeName Text = "", marks = KnownTypes.NoMembers) Texts
 	FileMutations(TypeShape("Add(element Number) Mutable(List)", "\telement")) is ("Add")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1")) is ("Next")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1"), "Ticker") is ("Next", "Ticker")
 	FileMutations(TypeShape("Add(element Number) Mutable(List)", "\telement"), "Ticker") is ("Add")
+	FileMutations(TypeShape(short), "Garden").Length is 0
+	FileMutations(TypeShape(short), "Garden", Scope("Work changes", "changes")) is ("Work", "Garden")
 	FileMutations(TypeShape("has Mutable(List)", "Run", "\tAdd(element) Mutable(List)")).Length is 0
 	mutable mutations = List(Mutable(Text))
 	for shape.lines
 		if shape.IsMethodHeader(value) and HeaderTokens(Tokenizer(value).Tokens).ReturnsMutable
 			mutations.Add(Tokenizer(value).Tokens.First)
-	changing = Changes(shape.lines).Methods
+	changing = (Changes(shape.lines, false, Changes.Direct).Methods + ShortCalls.Unmark(marks)).Unique
 	mutations + changing + (changing.Length is 0 or typeName is "" then List(Text) else List(Text) + typeName)

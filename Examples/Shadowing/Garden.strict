@@ -1,0 +1,30 @@
+mutable Count Number
+mutable Hopper
+constant Sample = Garden(5, Hopper(1, (2, 3)))
+Work(by Number) Number
+	Sample.Work(3) is 9
+	Whirl(by) + Count
+Idle(by Number) Number
+	Sample.Idle(3) is 14
+	Total(by) + Count
+Loop(times Number) Number
+	Sample.Loop(3) is 23
+	mutable sum = 0
+	for times
+		sum = sum + Turn + Whirl(value)
+	sum
+Drop(by Number) Number
+	Sample.Drop(3) is 5
+	Turn
+	Whirl(by)
+	Wheel
+Nest(by Number) Number
+	Sample.Nest(3) is 16
+	Total(Total(by) + 1)
+Seek(by Number) Number
+	Sample.Seek(2) is 8
+	Sample.Seek(9) is Error("TooHeavy 9")
+	Find(by) + Count
+Twice Number
+	Sample.Twice is 7
+	Hopper.Twice + Count

@@ -130,7 +130,8 @@ Leading(body Node, block CodeBlock) CodeBlock
 	errors = ErrorScope(methods.values)
 	for body.children.Length - 1
 		entered = KindTests(methods.values).Enter(body, index, result)
-		used = errors.Used(errors.Drop(body.children(index), entered), entered)
+		long = DefaultInstance(methods.values).Long(body.children(index), entered)
+		used = errors.Used(errors.Drop(long, entered), entered)
 		statement = methods.Statement(used, entered.At(block.register), methods.HasElse(body, index))
 		ended = methods.Line(statement, result.instructions.Length, body.children(index).line)
 		result = errors.Forget(body.children(index), errors.Leave(ended, entered, result))
@@ -299,7 +300,7 @@ AggregatedLoop(body Node, block CodeBlock, aggregation Text) CodeBlock
 	if last.Kind is NodeKind.For
 		return Loop(last, Leading(body, block), aggregation)
 	if BranchValues(aggregation).Reduction(last) is not ""
-		return Collect(methods.values.Expression(last.children(1), Leading(body, block)), aggregation)
+		return Collect(DefaultInstance(methods.values).Reduce(last.children(1), Leading(body, block)), aggregation)
 	if last.Kind is not in (NodeKind.If, NodeKind.ElseIf, NodeKind.Else)
 		return Collect(methods.Value(body, block, block.scope.TypeOf(CodeBlock.ElementMarker)), aggregation)
 	methods.Body(BranchValues(aggregation).Rewritten(body), block)

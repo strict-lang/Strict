@@ -1,0 +1,20 @@
+mutable Wheel Number
+mutable Parts Numbers
+constant heavy = 9
+Whirl(by Number) Number
+	Hopper(1, (2, 3)).Whirl(3) is 4
+	Wheel = Wheel + by
+	Wheel
+Turn Number
+	Hopper(1, (2, 3)).Turn is 2
+	Whirl(1)
+Twice Number
+	Hopper(4, (2, 3)).Twice is 8
+	Wheel * 2
+Total(by Number) Number
+	Hopper(1, (2, 3)).Total(3) is 9
+	Wheel + by + Parts.Sum
+Find(by Number) Number
+	Hopper(1, (2, 3)).Find(2) is 3
+	Hopper(1, (2, 3)).Find(9) is Error("TooHeavy 9")
+	by is heavy then Error("TooHeavy " + by) else Wheel + by

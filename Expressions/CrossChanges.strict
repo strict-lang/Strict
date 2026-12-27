@@ -3,6 +3,10 @@ has shapes List(TypeShape)
 constant Calling = TypeShape(("mutable b B", "Go Number", "\tb.Go"))
 constant Reading = TypeShape(("mutable n Number", "Go Number", "\tn"))
 constant Counting = TypeShape(("mutable n Number", "Go Number", "\tn = n + 1", "\tn"))
+constant Shortly = CrossChanges(("A", "B"), (TypeShape(("mutable B", "Do Number", "\tGo", "Look Number", "\tFar(1)")), Counting))
+constant Shorts = Scope(("Do changes", "Look changes"), ("changes", "changes"))
+constant Composing = Scope((Implicit.SelfType, "Ticker", "Ticker mutable"), ("Holder", "Ticker", Keyword.Mutable))
+constant Composed = MutatingCheck(TypeInference(KnownTypes(MutatingCheck.Holders, members = (MutatingCheck.Tickers.members(0), Scope("Ticker", "Ticker"))), TypeInference.Limits))
 constant Counted = CrossChanges(("A", "B"), (Calling, Counting))
 constant Sample = CrossChanges(("A", "B"), (Calling, Reading))
 constant Marked = (Scope(List(Text) + "Go changes", List(Text) + "changes"), KnownTypes.NoMembers)
@@ -19,6 +23,7 @@ constant knownWriting = Inferring.Writing.Raw.types
 Settle(parameters List(Scope)) List(Scope)
 	Sample.Settle(Marked).First.TypeOf("Go changes") is ""
 	Counted.Settle((Marked.First, Marked.First)).First.TypeOf("Go changes") is "changes"
+	Shortly.Settle((Shorts, Marked.First)).First.names is ("Do changes")
 	Chained.Settle((Marked.First, Marked.First, Marked.First)).First.TypeOf("Go changes") is ""
 	mutable settled = parameters
 	mutable marks = Marks(settled)

@@ -27,6 +27,7 @@ constant loopAssigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifie
 constant Lets = Counted.With("a let", "let")
 constant Holders = KnownTypes(("Ticker", "Holder"), (Tickers.members(0), Holding), (Tickers.methods(0), KnownTypes.NoMembers), (NextChanges, KnownTypes.NoMembers))
 constant Held = MutatingCheck(TypeInference(Holders, TypeInference.Limits))
+constant holding = Scope((Implicit.SelfType, "ticker mutable"), ("Holder", Keyword.Mutable))
 constant Holder = Scope(("holder", "holder mutable", "tickers", "tickers mutable"), ("Holder", Keyword.Mutable, "Tickers", Keyword.Mutable))
 constant holderNext = Parser(Tokenizer("holder.ticker.Next").Tokens).Parse
 constant Counts = Scope(("counts", "counts mutable", " dropped"), ("Counts", Keyword.Mutable, "dropped"))
@@ -63,9 +64,24 @@ Redeclare(scoped ScopedStatement, current Scope) Text
 	scope = scoped.scope
 	isMember = name is in inference.types.MembersOf(scope.TypeOf(Implicit.SelfType)).names
 	local = scope.TypeOf(name + " let") + scope.TypeOf(name + " mutable") + scope.TypeOf(name + " constant")
-	if scope.TypeOf(name) is "" or isMember or local is "" and name is in (Implicit.Value, Implicit.Index, Implicit.Outer)
-		return ""
+	isFree = scope.TypeOf(name) is ""
+	if isFree or isMember or local is "" and name is in (Implicit.Value, Implicit.Index, Implicit.Outer)
+		return isFree and scoped.statement.text.StartsWith("let ") then Hide(name, scope) else ""
 	local is "" then "VariableHidesParameterUseDifferentName: " + name else "NameAlreadyDeclared: " + name
+Hide(name Text, scope Scope) Text
+	constant assigned = ScopedStatement(Node(NodeKind.Declaration, "let count", Node.One), CrossChanges.Composing, 0)
+	CrossChanges.Composed.Issue(assigned, Counted).StartsWith(changeable + "Ticker.count is a member of Ticker" + Lost)
+	CrossChanges.Composed.Hide("count", Scope(Implicit.SelfType, "Holder")) is ""
+	CrossChanges.Composed.Hide("Next", CrossChanges.Composing) is "" and Held.Hide("count", holding) is ""
+	types = inference.types
+	self = scope.TypeOf(Implicit.SelfType)
+	holder = types.Holder(self, name, 1)
+	isComposed = holder is not "" and types.MembersOf(self).TypeOf(holder) is holder
+	isMember = isComposed and types.MembersOf(holder).TypeOf(name) is not ""
+	if isMember is false or scope.TypeOf(holder + ScopeMarker.Mutable) is ""
+		return ""
+	written = Node(NodeKind.Member, name, Node(NodeKind.Identifier, holder))
+	Assign(ScopedStatement(Node(NodeKind.Reassignment, "", (written, Node.One)), scope, 0), scope)
 Assign(scoped ScopedStatement, current Scope) Text
 	Counting.Assign(ScopedStatement(Reassigned, Lets, 0), Counted).StartsWith("AssignmentNeedsMutableVariable: let a ")
 	Counting.Assign(ScopedStatement(Stored, Counted.With("a constant", "constant"), 0), Counted).EndsWith("mutable")
@@ -136,7 +152,9 @@ Changing(node Node, scope Scope, current Scope) Text
 	Held.Changing(holderNext, Holder, Holder).EndsWith("member of holder" + Lost + "call it in a method of Holder")
 	if IsChangingCall(node, scope, current)
 		target = node.children(0)
-		return "ChangingCallNeedsMutableVariable: " + node + Effect(target, scope, " changes " + target + declareMutable)
+		isOwn = Reach(target, node.text, scope, current) is inference.TypeOf(target, scope, current)
+		receiver = isOwn then target else Node(NodeKind.Member, node.text, target)
+		return "ChangingCallNeedsMutableVariable: " + node + Effect(receiver, scope, " changes " + target + declareMutable)
 	for node.children
 		found = Changing(value, scope, current)
 		if found is not ""
@@ -150,22 +168,33 @@ IsChangingCall(node Node, scope Scope, current Scope) Boolean
 	if isMember is false or node.children.Length is 0 or IsTemporary(node.children(0), scope)
 		return false
 	target = node.children(0)
-	if target.Kind is NodeKind.Identifier and scope.TypeOf(target.text + ScopeMarker.Mutable) is not ""
+	owner = Reach(target, node.text, scope, current)
+	isOwn = owner is inference.TypeOf(target, scope, current)
+	if isOwn and target.Kind is NodeKind.Identifier and scope.TypeOf(target.text + ScopeMarker.Mutable) is not ""
 		return false
-	inference.types.ParameterScope(inference.TypeOf(target, scope, current)).TypeOf(node.text + " changes") is not ""
+	inference.types.ParameterScope(owner).TypeOf(node.text + " changes") is not ""
+Reach(receiver Node, method Text, scope Scope, current Scope) Text
+	Held.Reach(FileCheck.Parse("holder"), "Next", Holder, Holder) is "Ticker"
+	Held.Changing(FileCheck.Parse("holder.Next"), Holder, Holder).IndexOf(" changes a member of holder" + Lost) > 0
+	ArgumentTypes(inference).Owner(inference.TypeOf(receiver, scope, current), method)
 CheckUse(scoped ScopedStatement, current Scope) Text
 	Counting.CheckUse(ScopedStatement(Added, Counted, 0), Counted).StartsWith("UnusedValueMustBeRemoved: a + a is")
 	Counting.CheckUse(ScopedStatement(Added, Counted.With(ScopeMarker.Dropped, ""), 0), Counted) is ""
 	Counting.CheckUse(ScopedStatement(Twice, Counted, 0), Counted) is ""
 	Counting.CheckUse(ScopedStatement(Node(NodeKind.Identifier, "Twice"), Counted, 0), KnownTypes.CountMethods) is ""
+	Held.CheckUse(ScopedStatement(FileCheck.Parse("Next"), holding.With(" dropped", "dropped"), 0), holding) is ""
 	Counting.CheckUse(ScopedStatement(Node(NodeKind.Binary, Keyword.Then, Added.children), Counted, 0), Counted) is ""
 	statement = scoped.statement
-	isVariable = statement.Kind is NodeKind.Identifier and current.TypeOf(statement.text) is ""
+	isVariable = statement.Kind is NodeKind.Identifier and IsCalled(statement.text, scoped.scope, current) is false
 	isValue = statement.Kind is in Values and statement.text is not Keyword.Then
 	if scoped.scope.TypeOf(ScopeMarker.Dropped) is "" or (isValue or isVariable) is false
 		return ""
 	type = inference.TypeOf(statement, scoped.scope, current)
 	type is in Unchecked then "" else "UnusedValueMustBeRemoved: " + statement + " is a " + type + ", assign or return it"
+IsCalled(name Text, scope Scope, current Scope) Boolean
+	Held.IsCalled("Next", holding, KnownTypes.NoMembers) and Held.IsCalled("count", holding, KnownTypes.NoMembers) is false
+	owner = ArgumentTypes(inference).Owner(scope.TypeOf(Implicit.SelfType), name)
+	current.TypeOf(name) is not "" or inference.types.MethodsOf(owner).TypeOf(name) is not ""
 Effect(receiver Node, scope Scope, plain Text) Text
 	Counting.Mutate(elementIncrement, Counted).EndsWith("counts" + Lost + "assign the changed element to counts(0)")
 	Held.Changing(elementNext, Holder, Holder).StartsWith("ChangingCallNeedsMutableVariable: tickers(0).Next changes an")
