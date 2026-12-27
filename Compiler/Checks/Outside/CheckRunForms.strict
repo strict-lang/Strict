@@ -2,6 +2,7 @@ has logger
 constant seconds = CommandLimit.Scale(90)
 constant server = "STRICT_SERVER"
 constant mode = "STRICT_RUN"
+constant checked = "STRICT_CHECKED"
 constant variables = (server, mode)
 constant parted = "|"
 constant small = "Games/Small"
@@ -19,12 +20,17 @@ constant beside = (small + "|run", small + "|run .", small + "|run Small", small
 constant outside = (".|run Games/Small", ".|run Games/Small/", ".|run " + smallFile, ".|" + smallFile, "Shared|run ../Games/Small")
 constant judged = "strict run finds the program of a folder like strict build, with and without its name"
 Run Number slow
+	Settle
 	kept = Values
 	JudgeModes(Directory.Temporary + "/RunForms_" + Process.Id)
 	for variables
 		Process.ChangeVariable(value, kept(index))
 	logger.Log(judged)
 	0
+Settle slow
+	CheckRunForms.Settle is not Error
+	if Process.Variable(checked) is not ""
+		Process.ChangeVariable(checked, TypeSource.Absolute(Process.Variable(checked)))
 JudgeModes(place Text) slow
 	home = Directory.Current
 	Directory.Create(place + "/.git")

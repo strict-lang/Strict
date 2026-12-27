@@ -20,6 +20,7 @@ constant runSeconds = CommandLimit.Scale(20)
 constant loop = "\n\tfor as long as Process.Elapsed - started < limit\n\t\tignore(started)\n\t0"
 constant judged = "A plain build is ready before its tests, a red one is shown right after and in the next commands until it is green"
 Run Number slow
+	CheckRunForms.Settle
 	kept = Values
 	for variables
 		Process.ChangeVariable(value, "")
