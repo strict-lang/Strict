@@ -16,6 +16,30 @@ IsMixed(left Text, right Text) Boolean
 		if IsMixed(item, other) or IsRecord(item) and IsPlain(other) or IsRecord(other) and IsPlain(item)
 			return true
 	false
+IsAlike(given Text, wanted Text, depth Number) Boolean
+	Sample.IsAlike("Wrap(Text)", "Wrap(Text)", 2) and Sample.IsAlike("Wrap(Text)", "Wrap(Number)", 2) is false
+	Sample.IsAlike("Wrap", "Wrap(Number)", 2) and Sample.IsAlike("Wrap(Unknown)", "Wrap(Number)", 2)
+	(Sample.IsAlike("Wrap(Numbers)", "Wrap(Number)", 2) or Sample.IsAlike("Wrap(Text)", "Wrap(Texts)", 2)) is false
+	(Sample.IsAlike("Wrap(Plain)", "Wrap(Text)", 2) or Sample.IsAlike("Wrap(Text)", "Wrap(Character)", 2)) is false
+	Sample.IsAlike("Wrap(Meter)", "Wrap(Number)", 2) and Sample.IsAlike("Wrap(Number)", "Wrap(Meter)", 2)
+	if TypeParts(given).Base is not TypeParts(wanted).Base
+		return IsTraited(given, wanted, depth)
+	kinds = TypeParts(wanted).Arguments
+	for TypeParts(given).Arguments
+		kind = index < kinds.Length then kinds(index) else value
+		isApart = valued.IsList(value) is not valued.IsList(kind) or IsRecord(value) is not IsRecord(kind)
+		isOther = isApart or valued.IsBase(value) and valued.IsBase(kind) or valued.Fits(value, kind, depth) is false
+		if value is not kind and value is not in ValueFits.Open and kind is not in ValueFits.Open and isOther
+			return false
+	true
+IsTraited(given Text, wanted Text, depth Number) Boolean
+	Sample.IsTraited("Square", "Shape", 2) and Sample.IsTraited("Holding", "Shape", 2) is false
+	Sample.IsTraited("Number", "Shape", 2) is false
+	for valued.Of(given, valued.members).types
+		isTrait = depth > 0 and valued.Of(value, valued.parameters).TypeOf(ValueFits.Trait) is ValueFits.Marked
+		if value is wanted or isTrait and IsTraited(value, wanted, depth - 1)
+			return true
+	false
 IsRecord(type Text) Boolean
 	Sample.IsRecord("Plain") and Sample.IsRecord("Meter") is false and Sample.IsRecord("Text") is false
 	valued.IsBase(type) is false and valued.IsList(type) is false and valued.Of(type, valued.members).types.Length > 1

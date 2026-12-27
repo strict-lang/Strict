@@ -22,7 +22,8 @@ Issue(node Node, left Text, right Text) Text
 	Sample.Issue(LoneOperand.Read("a < b"), "Text", "Number") is ""
 	Sample.Issue(LoneOperand.Read("a > b"), "Number", "Text") is ""
 	wanted = node.text is in Derived then Require(left, node.text) else ""
-	isWrong = wanted is not "" and valued.IsWrong(right, wanted)
+	isRecord = right is not wanted and RecordFits(valued).IsRecord(right)
+	isWrong = wanted is not "" and (isRecord or valued.IsWrong(right, wanted))
 	isWrong then OperandFits(valued).Explain(node, left, right, wanted) else ""
 Require(type Text, operator Text) Text
 	Sample.Require("Text", ">") is "Text" and Sample.Require("Label", ">") is "Text"

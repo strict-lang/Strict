@@ -5,7 +5,7 @@ has positions = Dictionary(Text, Number)
 constant Depth = 5
 constant None = Scope(List(Text), List(Text))
 constant Sample = ValueFits(
-	("Number", "Text", "Character", "Meter", "Plain", "Shape", "Square", "Bag", "Wrap", "Boolean", "Tone"),
+	("Number", "Text", "Character", "Meter", "Plain", "Shape", "Square", "Bag", "Wrap", "Boolean", "Tone", "Holding"),
 	(
 		Scope("iterator", "Iterator"),
 		Scope("characters", "Characters"),
@@ -17,7 +17,8 @@ constant Sample = ValueFits(
 		Scope("numbers", "Numbers"),
 		Scope("Item", "Generic"),
 		None,
-		None
+		None,
+		Scope(("Square", "word"), ("Square", "Text"))
 	),
 	(
 		None,
@@ -30,7 +31,8 @@ constant Sample = ValueFits(
 		None,
 		None,
 		None,
-		Scope(Enumerated, "Number")
+		Scope(Enumerated, "Number"),
+		None
 	)
 )
 constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
@@ -63,6 +65,8 @@ IsWrong(given Text, wanted Text) Boolean
 Fits(given Text, wanted Text, depth Number) Boolean
 	Sample.Fits("Text", "Text", 1) and Sample.Fits("Texts", "Numbers", 0) and Sample.Fits("Unknown", "Number", 1)
 	Sample.Fits("Mutable(Number)", "Number", 1) and Sample.Fits("Number", "Missing", 1)
+	(Sample.Fits("Wrap(Text)", "Wrap(Number)", 3) or Sample.Fits("Holding", "Shape", 3)) is false
+	Sample.Fits("List(Wrap(Text))", "List(Wrap(Number))", 3) is false
 	Sample.Fits("Number or Text", "Text", 2) and Sample.Fits("Number or Text", "Boolean", 2) is false
 	if depth is 0 or given is wanted or given is in Open or TypeParts(wanted).Base is in Open
 		return true
@@ -72,7 +76,9 @@ Fits(given Text, wanted Text, depth Number) Boolean
 		return IsOneFitting(first, second, depth)
 	if IsList(wanted)
 		return IsKnown(given) is false or IsListFitting(given, wanted, depth)
-	isOpen = IsKnown(given) is false or IsKnown(wanted) is false or TypeParts(given).Base is TypeParts(wanted).Base
+	isOpen = IsKnown(given) is false or IsKnown(wanted) is false
+	if IsHollow(wanted) or TypeParts(given).Base is TypeParts(wanted).Base
+		return isOpen or RecordFits(value).IsAlike(given, wanted, depth - 1)
 	isOpen or IsHeld(given, wanted, depth) or IsTaken(given, wanted, depth)
 IsOneFitting(given Texts, wanted Texts, depth Number) Boolean
 	Sample.IsOneFitting(("Boolean", "Text"), ("Number", "Boolean"), 2)
