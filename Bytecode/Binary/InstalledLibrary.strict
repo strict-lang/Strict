@@ -38,6 +38,13 @@ IsStale Boolean slow
 IsUsed(current Text) Boolean
 	Own.IsUsed(Own.Home) is false
 	place is not "" and IsInside(current, RealPath.Home) is false
+HasTypes(folder Text) Boolean slow
+	InstalledLibrary.HasTypes(".") and InstalledLibrary.HasTypes(Directory.Current)
+	InstalledLibrary.HasTypes("./Math") is false
+	for TypeSource.BaseNames
+		if File(folder + "/" + value + ".strict").Exists is false
+			return false
+	true
 From(base Text) Text
 	InstalledLibrary.From(".") is "."
 	InstalledLibrary.From(Directory.Current) is Directory.Current
