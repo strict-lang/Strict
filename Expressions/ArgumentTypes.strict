@@ -273,7 +273,8 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 		if value.Kind is not NodeKind.Reassignment and (index > 0 or call.Kind is not NodeKind.MethodCall)
 			given = given + 1
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
-	isBare = isGeneric and name.IndexOf(".") < 0
+	valued = ValueFits(inference.types.names, inference.types.members, inference.types.parameters)
+	isBare = (isGeneric or valued.IsHollow(name)) and name.IndexOf(".") < 0
 	if IsListed(types) or "" is in types or isBare
 		return isBare then Composition(inference.types).Surplus(name, given, types) else ""
 	if given < fewest
@@ -330,7 +331,7 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Sizing.Match(List(Text) + TypeName.Text, List(Text) + "Size", "Count", Implicit.From) is 0
 	Sizing.Match((TypeName.Text, TypeName.Number), (TypeName.Number, TypeName.Text), "Letter", Implicit.From) is 0
 	Sizing.Issue(Parser(Tokenizer("Size(count)").Tokens).Parse, Counted, Counted) is ""
-	Odd.IsMismatch("Word", "Empty") is false and Odd.IsBaseMismatch(TypeName.Text, "Empty") is false
+	Odd.IsMismatch("Word", "Empty") and Odd.IsBaseMismatch(TypeName.Text, "Empty")
 	Couples.IsMismatch(TypeName.Text, "Texts") is false and Couples.IsBaseMismatch(TypeName.Text, "Texts") is false
 	Sizing.IsMismatch("Count", "Character") is false
 	Listing.Match(List(Text) + "Character", List(Text) + TypeName.Number, "List(Mutable(Number))", "Add") is 0

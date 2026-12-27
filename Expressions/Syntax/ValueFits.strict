@@ -117,20 +117,30 @@ IsHeld(given Text, wanted Text, depth Number) Boolean
 IsTaken(given Text, wanted Text, depth Number) Boolean
 	Sample.IsTaken("Number", "Meter", 2) and Sample.IsTaken("Character", "Meter", 2) is false
 	Sample.IsTaken("Text", "Character", 2) and Sample.IsTaken("Texts", "Character", 2) is false
-	Sample.IsTaken("Meter", "Shape", 2) and Sample.IsTaken("Number", "Missing", 2) is false
-	Sample.IsTaken("Numbers", "Number", 2) is false
+	Sample.IsTaken("Meter", "Shape", 2) is false and Sample.IsTaken("Number", "Missing", 2) is false
+	Sample.IsTaken("Numbers", "Number", 2) is false and Sample.IsTaken("Number", "Tone", 2)
 	kinds = Of(wanted, members).types
-	if Of(wanted, parameters).TypeOf(Trait) is Marked
-		return IsList(given) or given is in plain + TypeName.Character
 	if wanted is in plain or given + wanted is "TextCharacter"
 		return wanted is not in (TypeName.Number, TypeName.Boolean) and given is in spelled
 	isAlike = given is not TypeName.Character and kinds is Of(given, members).types
-	if kinds.Length is 0 or kinds.Length is 1 and (kinds.First is given or isAlike)
-		return kinds.Length > 0 or IsKnown(wanted) or given is not in plain
+	if kinds.Length is 0
+		return IsNamed(given, wanted)
+	if kinds.Length is 1 and (kinds.First is given or isAlike)
+		return true
 	if IsMade(given, wanted) or kinds.Length > 1 or depth is 0
 		return IsMade(given, wanted)
 	isListed = IsList(kinds.First)
 	isListed then IsList(given) and Fits(given, kinds.First, depth - 1) else IsTaken(given, kinds.First, depth - 1)
+IsNamed(given Text, wanted Text) Boolean
+	Sample.IsNamed("Number", "Tone") and Sample.IsNamed("Meter", "Tone") is false
+	Sample.IsNamed("Number", "Shape") is false and Sample.IsNamed("Meter", "Missing")
+	isEnumerated = IsHollow(wanted) is false and given is in (TypeName.Number, TypeName.Text)
+	Index(wanted) >= 0 then isEnumerated else IsKnown(wanted) or given is not in plain
+IsHollow(type Text) Boolean
+	Sample.IsHollow("Shape") and Sample.IsHollow("Tone") is false and Sample.IsHollow("Meter") is false
+	Sample.IsHollow("Number") is false and Sample.IsHollow("Missing") is false
+	isEnumerated = Of(type, parameters).TypeOf(Enumerated) is Marked
+	Index(type) >= 0 and type is not in plain and isEnumerated is false and Of(type, members).types.Length is 0
 IsMade(given Text, wanted Text) Boolean
 	Sample.IsMade("Text", "Character") and Sample.IsMade("Number", "Character") is false
 	scope = Of(wanted, parameters)

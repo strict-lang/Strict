@@ -83,7 +83,7 @@ Explain(node Node, left Text, right Text, wanted Text) Text
 IsAdded(left Text, right Text) Boolean
 	Sample.IsAdded("Number", "Numbers")
 	Sample.IsAdded("Plain", "Plains")
-	Sample.IsAdded("Plain", "Shapes")
+	Sample.IsAdded("Square", "Shapes") and Sample.IsAdded("Plain", "Shapes") is false
 	(Sample.IsAdded("Range", "List(Numbers)") or Sample.IsAdded("Bag", "List(Numbers)")) is false
 	(Sample.IsAdded("Numbers", "List(Numbers)") or Sample.IsAdded("Numbers", "Numbers")) is false
 	(Sample.IsAdded("Number", "Texts") or Sample.IsAdded("Plain", "Numbers") or Sample.IsAdded("Text", "Text")) is false
