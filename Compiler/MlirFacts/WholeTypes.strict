@@ -1,4 +1,6 @@
 has function EmitFunction
+has names Texts
+has calls Texts
 constant numberHalved = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)))
 constant floorReturned = (InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Return(3))
 constant Halves = numberHalved + floorReturned
@@ -51,13 +53,18 @@ Settled Text
 	Divided.Settled is "iifi|-if|iiiifii"
 	Halving.Settled.StartsWith("iiii-|")
 	constant maximumSteps = 64
+	prepared = WholeTypes(function, function.VariableNames, CallKinds)
 	mutable combined = Initial
 	for maximumSteps
-		next = Step(combined)
+		next = prepared.Step(combined)
 		if next is combined
 			return combined
 		combined = next
 	combined
+CallKinds Texts
+	Halving.CallKinds is ("", "", "", "i", "") and Shadowed.CallKinds.First is ""
+	for function.method.instructions
+		value.kind is in (InstructionType.Invoke, InstructionType.FieldLoad) then Call(value, index) else ""
 Initial Text
 	WholeTypes(Reused.function).Reaching(2, 3, Reused.Part(0), Reused.Part(2)) is "i"
 	Halving.Initial.StartsWith("-----|")
@@ -82,7 +89,7 @@ Step(combined Text) Text
 		naturals = naturals + natural
 		registers = WholeValues(index).Write(registers, LoadReuse(function.method.instructions).Write(value), natural)
 		stored = Store(index, registers, naturals)
-		variables = WholeValues(index).Mark(variables, LocateName(value, stored), stored)
+		variables = WholeValues(index).Mark(variables, LocateName(stored is "" then "" else value.texts.Last), stored)
 	registers + "|" + variables + "|" + naturals
 Store(at Number, registers Text, naturals Text) Text
 	Divided.Store(5, Divided.Part(0), Divided.Part(2)) is "f"
@@ -95,10 +102,11 @@ Store(at Number, registers Text, naturals Text) Text
 	if entry.kind is InstructionType.StoreConstantToVariable
 		return WholeValues(at).IsWhole(PayloadDecoder(entry).Value(0)) then "i" else "f"
 	""
-LocateName(entry InstructionEntry, stored Text) Number
-	Row.LocateName(Row.function.method.instructions(17), "") is -1
-	Divided.LocateName(Divided.function.method.instructions(5), "f") is 2
-	stored is "" then Number.NotFound else function.VariableNames.Index(entry.texts.Last)
+LocateName(name Text) Number
+	Row.LocateName("") is Number.NotFound and Divided.LocateName("half") is 2
+	WholeTypes(Divided.function, ("one", "half")).LocateName("half") is 1
+	known = names.Length is 0 then function.VariableNames else names
+	name is "" then Number.NotFound else known.Index(name)
 Natural(at Number, registers Text, variables Text, naturals Text) Text
 	Halving.Natural(2, "iiii", "i", "ii") is "i"
 	Shadowed.Natural(4, Shadowed.Part(0), Shadowed.Part(1), Shadowed.Part(2)) is "f"
@@ -108,10 +116,12 @@ Natural(at Number, registers Text, variables Text, naturals Text) Text
 	if kind is InstructionType.LoadConstantToRegister
 		return WholeValues(at).IsWhole(PayloadDecoder(entry).Value(1)) then "i" else "f"
 	if kind is InstructionType.LoadVariableToRegister
-		return variables(function.VariableNames.Index(entry.texts(0))) to Text
+		return variables(LocateName(entry.texts(0))) to Text
 	if kind > InstructionType.StoreSeparator and kind < InstructionType.Power
 		return Calculate(entry, at, registers, naturals)
-	kind is in (InstructionType.Invoke, InstructionType.FieldLoad) then Call(entry, at) else "i"
+	if kind is not in (InstructionType.Invoke, InstructionType.FieldLoad)
+		return "i"
+	calls.Length is 0 then Call(entry, at) else calls(at)
 Calculate(entry InstructionEntry, at Number, registers Text, naturals Text) Text
 	Halving.Calculate(Halves(2), 2, "iiii", "ii") is "i"
 	Byting.Calculate(Halves(2), 2, "iiii", "ii") is "i"
