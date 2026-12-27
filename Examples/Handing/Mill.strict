@@ -1,0 +1,10 @@
+mutable Grain Number
+mutable Flour Number
+Turn Number
+	Mill(3, 0).Turn is 3
+	Flour = Flour + Grain
+	Flour
+Twice Number
+	Mill(3, 0).Twice is 6
+	Turn
+	Turn

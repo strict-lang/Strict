@@ -134,13 +134,16 @@ IsChanging(node Node, block CodeBlock) Boolean
 	Counting.IsChanging(Increment, Mutated) and Plain.IsChanging(Growing, Mutated)
 	Plain.IsChanging(ValueCodegen.One, CodeBlock.Empty) is false
 	ownTicked.IsChanging(ownNext, Ticker) and ownTicked.IsChanging(ownSize, Ticker) is false
+	ownTicked.IsChanging(Node(NodeKind.Identifier, "Next"), CodeBlock.Empty)
 	Plain.Used(Node(NodeKind.Call, "Error", ValueCodegen.Hi), CodeBlock.Empty).Kind is NodeKind.Call
 	if IsMutating(node, block) or IsGrowing(node, block)
 		return true
-	if node.Kind is not in (NodeKind.MethodCall, NodeKind.Member, NodeKind.Call)
+	isBare = node.Kind is NodeKind.Identifier and block.scope.TypeOf(node.text) is ""
+	isOwn = isBare or node.Kind is NodeKind.Call
+	if isOwn is false and node.Kind is not in (NodeKind.MethodCall, NodeKind.Member)
 		return false
 	own = TypeEntry.ShortName(values.target.TypeName)
-	type = node.Kind is NodeKind.Call then own else values.TypeOf(node.children(0), block)
+	type = isOwn then own else values.TypeOf(node.children(0), block)
 	values.inference.types.ParameterScope(type).TypeOf(node.text + " changes") is not ""
 IsGrowing(node Node, block CodeBlock) Boolean
 	Plain.IsGrowing(Growing, Mutated)
