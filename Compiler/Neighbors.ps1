@@ -37,6 +37,7 @@ $running = foreach ($name in $Repositories) {
 	$null = $process.Handle
 	[pscustomobject]@{ Name = $name; Folder = $folder; Before = $before; Process = $process }
 }
+if (-not $running) { "No repository found beside $strict"; exit 1 }
 $failed = 0
 foreach ($one in $running) {
 	$one.Process.WaitForExit()
