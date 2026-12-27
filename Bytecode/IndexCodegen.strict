@@ -24,12 +24,18 @@ constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).child
 constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Byting = IndexCodegen(StepRounding.Byting.values)
 constant shorter = Node(NodeKind.MethodCall, "<", (ValueCodegen.Hi, ConversionCodegen.Letter))
+constant boxed = IndexCodegen(ValueCodegen.Boxing)
+constant widthAt = Node(NodeKind.Call, "Width", One)
+constant lettered = Node(NodeKind.MethodCall, get, shorter.children)
+constant counted = Node(NodeKind.MethodCall, "Count", shorter.children)
 constant byteAdd = Parser(Tokenizer("named.Add(\"a\", 300)").Tokens).Parse
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
 constant sided = IndexCodegen(ValueCodegen(IndexedValues.Sided.inference, MethodCodegen.NoScope, CallTarget.Plain))
 constant sizeText = "Size"
 constant get = "get"
 constant setting = "set"
+constant searching = ("in", "Index", "Count")
+constant keyed = (get, "in", "Remove", "Add", setting)
 constant dictionary = "Dictionary("
 IsIndexing(node Node, block CodeBlock) Boolean
 	Plain.IsIndexing(Node(NodeKind.Call, "text", One), CodeBlock.Empty)
@@ -80,14 +86,31 @@ IsIndexedCall(node Node, block CodeBlock) Boolean
 	isMethod = values.target.Header(node.text).tokens.Length > 0
 	isOwnList = isMethod and Indexing(values.inference.types).IsIndexed(values.target.TypeName, node.text, 1)
 	isNamed = block.scope.TypeOf(node.text) is not "" or isOwnMember or isConstant or isOwnList
-	isIndexed = node.children.Length is 1 and isNamed or node.children.Length is 2 and isOwnMember
+	isHeld = FindHolder(node, block) is not ""
+	isIndexed = node.children.Length is 1 and (isNamed or isHeld) or node.children.Length is 2 and isOwnMember
 	isIndexed and (isConstant or isOwnList or values.inference.types.IsKnown(node.text) is false)
+FindHolder(call Node, block CodeBlock) Text
+	boxed.FindHolder(widthAt, CodeBlock.Empty) is "Size"
+	boxed.FindHolder(widthAt, CodeBlock.Empty.Declare("Width", "Numbers")) is ""
+	boxed.FindHolder(Node(NodeKind.Call, "Area", One), CodeBlock.Empty) is ""
+	Plain.FindHolder(widthAt, CodeBlock.Empty) is ""
+	isOwn = values.target.Header(call.text).tokens.Length > 0 or values.methods.TypeOf(call.text) is not ""
+	isFree = call.Kind is NodeKind.Call and isOwn is false
+	holder = isFree then values.target.ImplicitOwner(call.text, block.scope) else ""
+	if holder is "" or block.scope.TypeOf(call.text) is not ""
+		return ""
+	type = values.TypeOf(Node(NodeKind.Identifier, holder), block)
+	values.inference.types.MembersOf(type).TypeOf(call.text) is "" then "" else holder
 EmitIndex(node Node, block CodeBlock) CodeBlock
 	Plain.EmitIndex(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is InstructionType.IndexCall
 	Plain.EmitIndex(Node(NodeKind.Call, "failed", One), Failed).instructions.Last.kind is InstructionType.Invoke
 	Plain.EmitIndex(Node(NodeKind.Call, "named", One), Named).instructions.Last.kind is InstructionType.Invoke
 	constant side = CodeBlock.Empty.Declare("other", "Side")
 	sided.EmitIndex(Node(NodeKind.Call, "other", One), side).instructions.Last.kind is not InstructionType.IndexCall
+	holder = FindHolder(node, block)
+	if holder is not ""
+		reached = List(Node) + Node(NodeKind.Identifier, holder) + node.children
+		return EmitIndex(Node(NodeKind.MethodCall, node.text, reached), block)
 	isCall = node.Kind is NodeKind.Call
 	named = Source(node)
 	type = values.TypeOf(named, block)
@@ -116,16 +139,24 @@ Fit(call Node, owner Text, block CodeBlock) Node
 	Byting.Fit(byteAdd, "Dictionary(Text, Byte)", CodeBlock.Empty) to Text is "named.Add(\"a\", 300 to Byte)"
 	Byting.Fit(byteAdd, "Dictionary(Text, Number)", CodeBlock.Empty) is byteAdd
 	Byting.Fit(byteAdd, "Bytes", CodeBlock.Empty) is byteAdd
+	Plain.Fit(lettered, "Dictionary(Text, Number)", ConversionCodegen.Lettered).children(1).text is "to"
+	Plain.Fit(counted, "Texts", ConversionCodegen.Lettered) is counted
 	Plain.Fit(shorter, TypeName.Text, ConversionCodegen.Lettered).children(1).text is "to"
 	if call.text is "<" and owner is TypeName.Text
 		operand = ConversionCodegen(values).Want(call.children(1), owner, block)
 		return Node(call.Kind, call.text, (call.children(0), operand), call.line)
-	if owner.StartsWith(dictionary) is false or call.children.Length is not 3 or call.text is not in ("Add", setting)
+	types = values.inference.types
+	isListed = types.IsPlural(owner) and call.text is in searching
+	isKeyed = owner.StartsWith(dictionary) and call.text is in keyed
+	isSpelled = isListed and values.TypeOf(call.children.Last, block) is in (TypeName.Text, TypeName.Character)
+	if call.children.Length < 2 or isSpelled or isListed is false and isKeyed is false
 		return call
-	kinds = Instantiation(values.inference.types).Arguments(owner)
+	kinds = isKeyed then Instantiation(types).Arguments(owner) else List(Text) + types.ElementType(owner)
 	conversion = ConversionCodegen(values)
 	key = conversion.Want(call.children(1), kinds.First, block)
-	Node(call.Kind, call.text, (call.children(0), key, conversion.Want(call.children(2), kinds.Last, block)), call.line)
+	isAdding = call.children.Length is 3
+	added = isAdding then List(Node) + conversion.Want(call.children(2), kinds.Last, block) else List(Node)
+	Node(call.Kind, call.text, (call.children(0), key) + added, call.line)
 Guard(statement Node, block CodeBlock) CodeBlock
 	constant broken = ErrorScope(Plain.values).Fallible("named", Named)
 	Plain.Guard(keyedWrite, broken).instructions.Last.kind is InstructionType.CheckError

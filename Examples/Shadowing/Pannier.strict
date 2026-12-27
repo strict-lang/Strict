@@ -1,0 +1,7 @@
+has Weight Number
+has Yields Numbers
+has Tickets Texts
+has Tariffs Dictionary(Text, Number)
+Total Number
+	Pannier(2, (3, 4), ("a", "b"), Dictionary(("a", 1))).Total is 9
+	Yields.Sum + Weight

@@ -1,0 +1,27 @@
+has count Number
+has Pannier
+constant sample = Orchard(5, Pannier(1, (4, 6), ("plum", "fig"), Dictionary(("plum", 3), ("fig", 8))))
+Second Number
+	sample.Second is 11
+	Yields(1) + count
+Name Text
+	sample.Name is "fig!"
+	Tickets(1) + "!"
+Price Number
+	sample.Price is 8
+	Tariffs(Tickets(1))
+Raised Numbers
+	sample.Raised is (4, 7)
+	for count - 3
+		Yields(index) + index
+Largest Numbers
+	sample.Largest is (6, 9)
+	for (Pannier, Pannier(3, (8, 9), ("a", "b"), Tariffs))
+		Yields(1)
+Doubled Numbers
+	sample.Doubled is (8, 16)
+	for (Pannier, Pannier(3, (8, 9), ("a", "b"), Tariffs))
+		Weight(Yields(0))
+Weight(by Number) Number
+	sample.Weight(3) is 6
+	by * 2

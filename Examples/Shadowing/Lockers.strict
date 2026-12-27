@@ -1,0 +1,21 @@
+has word Text
+has count Number
+Find Number
+	Lockers("abc", 7).Find is 5
+	Dictionary(("(abc, 7)", 5), ("b", 2))(Lockers(word, count))
+Read Number
+	Lockers("abc", 7).Read is 7
+	lettered = Dictionary(Character, Number).Add(word(0), count)
+	lettered(word.Slice(0, 1))
+IsHeld Boolean
+	Lockers("a", 1).IsHeld
+	word is in Dictionary(Character, Number).Add(word(0), count)
+Place Number
+	Lockers("b", 7).Place is 1
+	(5, 7, 9).Index(Lockers(word, count))
+Repeat Number
+	Lockers("b", 7).Repeat is 2
+	(7, 5, 7).Count(Lockers(word, count))
+Spread Number
+	Lockers("a", 5).Spread is 9
+	Dictionary(Text, Numbers).Add(word, Range(2, count))(word).Sum
