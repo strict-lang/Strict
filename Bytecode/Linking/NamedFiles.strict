@@ -19,6 +19,9 @@ constant IsRerunWritten = Rerunning.Save(rerunPacked) is not Error and File(Reru
 constant otherStrict = BinaryFile("./obj/output/RerunOther.strict")
 constant otherPacked = otherStrict.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 constant IsOtherWritten = otherStrict.Save(otherPacked) is not Error and File(Rerun(otherStrict.source)).Write("") is not Error
+constant lostLink = BinaryFile("./obj/output/LostLink.strict")
+constant lostPacked = lostLink.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + BinaryLinks.Tested, List(Text) + "Missing\tStrict/Missing\t")
+constant IsLostWritten = lostLink.Save(lostPacked) is not Error
 constant Placed = BinaryFile("./obj/output/Placed.strict")
 constant strictFiles = "*.strict"
 constant anyFile = List(Text) + "Any.strict"
@@ -158,8 +161,13 @@ IsPassed(path Text, isRerun = false, isKept = false) Boolean
 	IsRerunWritten and Clashing.IsPassed(Rerunning.source) is false and Clashing.IsPassed(Rerunning.source, true)
 	IsOtherWritten and Clashing.IsPassed(otherStrict.source, true) is false
 	IsOtherWritten and NamedFiles.None.IsPassed(otherStrict.source, true, true)
+	IsLostWritten and Clashing.IsPassed(lostLink.source) is false and Clashing.IsPassed(lostLink.source, true)
 	if isRerun is false and IsRerun(path)
 		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = cache.Unpack(WholeFile(cache.Path).SealedBytes)
+	bytes = WholeFile(cache.Path).SealedBytes
+	head = isRerun then cache.Head(bytes) else List(ZipEntry)
+	if isRerun and cache.IsCurrent(head, stamps)
+		return IsListed(cache, head) and BinaryLinks(cache).IsTested(head)
+	entries = cache.Unpack(bytes)
 	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
