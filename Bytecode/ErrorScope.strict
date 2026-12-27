@@ -107,9 +107,12 @@ IsRemainder(node Node) Boolean
 	Plain.IsRemainder(FileCheck.Parse("7 + a")) is false and Plain.IsRemainder(Node(NodeKind.Text, "%")) is false
 	Plain.IsRemainder(Called) is false and Plain.IsRemainder(FileCheck.Parse("7 % a is 2")) is false
 	Counting.IsRemainder(FileCheck.Parse("a % Count.Limit")) is false
-	if node.Kind is NodeKind.Negate
-		return IsRemainder(node.children(0))
-	if node.Kind is not NodeKind.Binary or node.text is not in Arithmetic
+	Plain.IsRemainder(FileCheck.Parse("a > 1 then 7 % a else 3"))
+	Plain.IsRemainder(FileCheck.Parse("a > 1 then 3 else 7 % a"))
+	Plain.IsRemainder(FileCheck.Parse("7 % a > 1 then 3 else 4")) is false
+	if node.Kind is NodeKind.Negate or node.Kind is NodeKind.Binary and node.text is Keyword.Then
+		return IsRemainder(node.children.Last)
+	if node.Kind is not NodeKind.Binary or node.text is not in Arithmetic + Keyword.Else
 		return false
 	if node.text is "%"
 		divisor = ConstantFolding(values.target.TypeName, values.inference).Fold(node.children(1))

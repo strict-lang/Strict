@@ -1,0 +1,16 @@
+has number
+constant least = 3
+Raise(isOpen Boolean) Number
+	ChosenRemainders(4).Raise(true) is 4
+	ChosenRemainders(0).Raise(false) is 4
+	ChosenRemainders(0).Raise(true) is Error("ModuloByZero")
+	(isOpen then 7 % number else least) + 1
+IsLarge(isOpen Boolean) Boolean
+	ChosenRemainders(4).IsLarge(true)
+	ChosenRemainders(0).IsLarge(true) is Error("ModuloByZero")
+	(isOpen then 7 % number else least) > 1
+Describe(isOpen Boolean) Text
+	ChosenRemainders(4).Describe(false) is "rest 3"
+	ChosenRemainders(0).Describe(true) is "rest 3"
+	ChosenRemainders(0).Describe(false) is Error("ModuloByZero")
+	"rest " + (isOpen then least else 7 % number)

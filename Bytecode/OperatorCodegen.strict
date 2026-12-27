@@ -86,7 +86,8 @@ Negative(operand Node, block CodeBlock) CodeBlock
 	Plain.Negative(One, CodeBlock.Empty).instructions.Last.kind is InstructionType.Subtract
 	constant mixed = CodeBlock.Empty.Declare("x", "List(Any)")
 	Plain.Operation(Node(NodeKind.Binary, "+", (NoNode, One)), mixed).instructions.Last.texts.Length is 1
-	generated = values.Expression(operand, block)
+	Plain.Negative(ErrorScope.Remaining, ErrorScope.Scalar).instructions(-3).kind is InstructionType.CheckError
+	generated = values.Expression(operand, block, true)
 	zero = generated.Load(InstructionEntry.LoadNumber(generated.register, 0))
 	zero.Load(InstructionEntry.Binary(InstructionType.Subtract, (zero.Result, generated.Result, zero.register)))
 IsCustom(node Node, block CodeBlock) Boolean
