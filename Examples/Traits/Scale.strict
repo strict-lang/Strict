@@ -1,0 +1,11 @@
+mutable Loaded Weighed
+has label Text
+Load(other Weighed) Number
+	Scale(Parcel(3), "a").Load(Crate(Parcel(5))) is 10
+	Scale(Crate(Parcel(5)), "a").Load(Parcel(3)) is 3
+	Loaded = other
+	Loaded.Weigh
+With(other Weighed) Scale
+	Scale(Parcel(3), "a").With(Crate(Parcel(4))).Loaded.Weigh is 8
+	Scale(Crate(Parcel(4)), "a").With(Parcel(3)).Loaded.Weigh is 3
+	Scale(other, label)

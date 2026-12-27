@@ -10,6 +10,9 @@ constant painting = ChangedParameters(Paint + Keep)
 constant Painted = painting.Add(KnownTypes.NoMembers)
 constant Reading = ChangedParameters(Owned + Read)
 constant Altered = Reading.Add(KnownTypes.NoMembers)
+constant building = Scope("from", "inner,name")
+constant shaped = Scope(("inner", "dot"), ("Shape", "Dot"))
+constant shaping = (TypeShape("Area Number"), TypeShape("has a Number"))
 Add(scope Scope) Scope
 	Painted.TypeOf("Paint touches 0") is "!Next" and Painted.TypeOf("Paint touches 1") is "Floor"
 	Painted.TypeOf("Pass touches 0") is "Paint@1" and Painted.TypeOf("Copy touches 0") is ""
@@ -32,6 +35,43 @@ IsRenewed(marks Scope, member Text, type Text) Boolean
 		if value.EndsWith(Suffix) and (" " + marks.types(index) + " ").IndexOf(" " + member + ":= ") >= 0
 			return true
 	false
+Renew(scope Scope, type Text, members Texts) Scope
+	constant copying = ChangedParameters(("With(other Shape) Holder", "\tDot is Holder(Dot)", "\tHolder(other, name)"))
+	copying.Renew(building, "Strict/Holder", List(Text) + "inner").TypeOf("new alters") is "inner:="
+	copying.Renew(building, "Strict/Holder", List(Text)) is building
+	copying.Renew(building, "Other", building.names) is building
+	Reading.Renew(building, "Holder", building.names) is building
+	mutable renewed = List(Mutable(Text))
+	for members.Length is 0 then List(Number) else Headers
+		body = BodyParser(List(Text) + lines(value) + Body(value)).Method(1)
+		renewed = renewed + Given(body, type.Split("/").Last, scope.TypeOf(Implicit.From).Split(","), members)
+	AddNamed(scope, "new" + Suffix, renewed.Unique)
+Given(node Node, type Text, names Texts, members Texts) Texts
+	constant built = ("inner", "name")
+	painting.Given(Parser(Tokenizer("Holder(other, name)").Tokens).Parse, "Holder", built, built) is ("inner:=")
+	painting.Given(Parser(Tokenizer("Holder(value, name = 1)").Tokens).Parse, "Holder", built, built) is ("name:=")
+	painting.Given(Parser(Tokenizer("Holder(inner, name)").Tokens).Parse, "Holder", built, built).Length is 0
+	painting.Given(Parser(Tokenizer("Holder(other)").Tokens).Parse, "Holder", built, List(Text)).Length is 0
+	mutable given = List(Mutable(Text))
+	for node.children
+		given = given + Given(value, type, names, members)
+		isNamed = value.Kind is NodeKind.Reassignment
+		name = isNamed then value.children(0).text else index < names.Length then names(index) else ""
+		kept = (isNamed then value.children(1) else value) to Text
+		if node.Kind is NodeKind.Call and node.text is type and name is in members and kept is not in (name, Implicit.Value)
+			given.Add(name + ":=")
+	given
+Traits(members Scope, shapes List(TypeShape), names Texts, positions Dictionary(Text, Number)) Texts
+	painting.Traits(shaped, shaping, ("Shape", "Dot"), Dictionary(Text, Number)) is ("inner")
+	painting.Traits(shaped, shaping, List(Text), Dictionary(("Shape", 0))) is ("inner")
+	painting.Traits(shaped, shaping, List(Text), Dictionary(Text, Number)).Length is 0
+	mutable traits = List(Mutable(Text))
+	for members.types
+		indexed = value is in positions then positions(value) else Number.NotFound
+		position = positions.Length > 0 then indexed else names.Index(value)
+		if position >= 0 and shapes(position).IsContract
+			traits.Add(members.names(index))
+	traits
 AddNamed(scope Scope, name Text, entries Texts) Scope
 	painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
 	painting.AddNamed(KnownTypes.NoMembers, "a", ("b", "c")).TypeOf("a") is "b c"

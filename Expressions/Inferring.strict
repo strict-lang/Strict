@@ -122,7 +122,9 @@ Parameters(shape TypeShape, methods Scope, members Scope, names Texts, positions
 	implementing.Parameters(mocking(1), mocking(1).MethodScope, mocking(1).MemberScope, mocks).TypeOf("from") is "platform"
 	deadlined.Parameters(Waiting, Waiting.MethodScope, Waiting.MemberScope, Timed).TypeOf("Wait types") is "Number"
 	constructors = shape.ConstructorNames(members, Skips(shape, names, positions))
-	Defaults(shape.lines).Of(Extend(shape, methods, names, positions), members, constructors, names)
+	given = Defaults(shape.lines).Of(Extend(shape, methods, names, positions), members, constructors, names)
+	changed = ChangedParameters(shape.lines)
+	changed.Renew(given, members.owner, changed.Traits(members, shapes, names, positions))
 Extend(shape TypeShape, methods Scope, names Texts, positions = Dictionary(Text, Number)) Scope
 	deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
 	deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope
