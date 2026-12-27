@@ -1,0 +1,41 @@
+has lines Texts
+constant Rule = "GenericNeedsOneMember: "
+constant Advice = " Generic members, name the type, read the member or write the result without brackets"
+constant Fixed = "EqualityCannotBeReplaced: is always compares all members, write a method with its own name like IsSame"
+constant pairing = HeaderRules(("has first Generic", "mutable second Generic", "With(other Generic) Duo", "\tDuo(first, other)", "Swapped Duo", "\tDuo(second, first)"))
+constant wrapping = HeaderRules(("has item Generic", "constant Two = (", "\t1,", "\t2", ")", "Get Generic", "\titem"))
+constant comparing = HeaderRules(("has Size Number", "is(other) Boolean", "\tSize is other.Size"))
+Locate(path Text) Texts
+	pairing.Locate("A.strict") is List(Text) + ("A.strict:line 3: " + Rule + "With can not tell which of the 2" + Advice)
+	comparing.Locate("A.strict") is List(Text) + ("A.strict:line 2: " + Fixed)
+	FindOpen(path) + FindOwn(path)
+FindOpen(path Text) Texts
+	wrapping.FindOpen("A.strict").Length is 0
+	HeaderRules(pairing.lines + "Other Generic").FindOpen("A.strict").Length is 2
+	if OpenMembers < 2
+		return List(Text)
+	for lines
+		tokens = Tokenizer(value.StartsWith("\t") then "" else value).Tokens
+		isHeader = tokens.Length > 0 and tokens(0) is not in (Keyword.Has, Keyword.Mutable, Keyword.Constant)
+		if isHeader and TypeName.Generic is in tokens
+			Spell(path, index) + Rule + tokens(0) + " can not tell which of the " + OpenMembers + Advice
+FindOwn(path Text) Texts
+	comparing.FindOwn("Any.strict").Length is 0 and comparing.FindOwn("./Text.strict").Length is 0
+	comparing.FindOwn("Kit/MyText.strict").Length is 1 and pairing.FindOwn("A.strict").Length is 0
+	for ("Any", "Boolean", "List", "Number", "Text")
+		if ("/" + path).EndsWith("/" + value + ".strict")
+			return List(Text)
+	for lines
+		if value.StartsWith("is(") or value.StartsWith("is not(")
+			Spell(path, index) + Fixed
+Spell(path Text, position Number) Text
+	pairing.Spell("A.strict", 2) is "A.strict:line 3: "
+	path + ":line " + (position + 1) + ": "
+OpenMembers Number
+	pairing.OpenMembers is 2 and wrapping.OpenMembers is 1
+	HeaderRules(("has first Generic", "has items List(Generic)", "has rest = 1")).OpenMembers is 1
+	mutable count = 0
+	for lines
+		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
+		count = count + (isMember and value.EndsWith(" Generic") then 1 else 0)
+	count

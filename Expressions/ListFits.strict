@@ -32,6 +32,12 @@ constant Getting = Overloads(
 		Scope(("Get", "Get types", "Get", "Get types"), ("", "", "count", "Number"))
 	)
 )
+constant wrapped = KnownTypes(
+	("Wrap", "Text"),
+	(Scope("item", TypeName.Generic), KnownTypes.NoMembers),
+	KnownTypes.NoMemberPair,
+	KnownTypes.NoMemberPair
+)
 constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-element list, index a let of it"
 constant Opening = "List("
 constant Mapping = "Dictionary("
@@ -210,8 +216,12 @@ ReplaceGeneric(instance Text, found Texts) Texts
 	Scaling.ReplaceGeneric("Dictionary(Text, List(Numbers))", List(Text) + TypeName.Generic) is ("Text")
 	Scaling.ReplaceGeneric("Dictionary(Generic, Unknown)", pair) is pair
 	Scaling.ReplaceGeneric("List(Text, Number)", pair) is pair
-	if instance.StartsWith(Mapping)
-		return Map(Instantiation(types).Arguments(instance), found)
+	ListFits(wrapped).ReplaceGeneric("Wrap(Text)", pair) is ("Text", "Text")
+	ListFits(wrapped).ReplaceGeneric("Wrap", pair) is pair
+	elements = Instantiation(types).Arguments(instance)
+	isOwn = IsList(instance) is false and elements.Length is 1 and TypeName.Generic is in types.MembersOf(instance).types
+	if instance.StartsWith(Mapping) or isOwn
+		return Map(elements, found)
 	if TypeName.Generic is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
 		return found
 	raw = instance.StartsWith(Opening) then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
