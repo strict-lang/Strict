@@ -52,7 +52,9 @@ Sources Texts
 IsData(path Text) Boolean
 	Sample.IsData("Games/A/Rules.csv") and Sample.IsData("README.md") is false and Sample.IsData(half) is false
 	Sample.IsData("Lib/native/Half.c") is false and Sample.IsData("native/Half.c") is false
-	path.EndsWith(".md") is false and path.EndsWith(source) is false and ("/" + path).IndexOf(native) < 0
+	Sample.IsData("App/Main") is false and Sample.IsData("App/Other")
+	isCode = path.EndsWith(source) or path + source is in tracked
+	isCode is false and path.EndsWith(".md") is false and ("/" + path).IndexOf(native) < 0
 Projects Texts
 	ruled.Projects is ("./Games/A") and pictured.Projects is ("./Lib") and readme.Projects.Length is 0
 	mutable projects = List(Mutable(Text))

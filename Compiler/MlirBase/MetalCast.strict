@@ -9,6 +9,8 @@ constant fpext = "fpext"
 constant float = "float"
 constant uitofp = "uitofp"
 constant fptoui = "fptoui"
+constant sitofp = "sitofp"
+constant bfloat = "bfloat"
 Expression Text
 	MetalCast(("i32", "%1", "to", "i64"), zext).Expression is "(long)(uint)v1"
 	MetalCast(("i32", "%1"), "freeze").Expression is "v1"
@@ -19,7 +21,7 @@ Expression Text
 		return ""
 	if operation is in (zext, sext, "trunc")
 		return Integer
-	if operation is in (fpext, fptrunc, "sitofp", uitofp, "fptosi", fptoui)
+	if operation is in (fpext, fptrunc, sitofp, uitofp, "fptosi", fptoui)
 		return Floating
 	operation is "bitcast" then "as_type<" + Target.Type + ">(" + Value + ")" else "(" + Target.Type + ")" + Value
 Value Text
@@ -43,13 +45,26 @@ Integer Text
 Floating Text
 	MetalCast((double, "%1", "to", float), fptrunc).Floating is "strict_float(v1)"
 	MetalCast((float, "%1", "to", double), fpext).Floating is "strict_double(v1)"
-	MetalCast(("i32", "%1", "to", double), "sitofp").Floating is ""
+	MetalCast(("i32", "%1", "to", double), sitofp).Floating is "strict_whole(v1)"
+	MetalCast(("i64", "%1", "to", double), sitofp).Floating is ""
+	MetalCast((bfloat, "%1", "to", float), fpext).Floating is "strict_wide(v1)"
+	MetalCast((float, "%1", "to", bfloat), fptrunc).Floating is "strict_brain(v1)"
+	MetalCast((bfloat, "%1", "to", double), fpext).Floating is ""
+	if bfloat is in (arguments(0), arguments(3))
+		return Brain
+	if operation is sitofp and arguments(0) is "i32" and arguments(3) is double
+		return "strict_whole(" + Value + ")"
 	isDouble = arguments(0) is double or arguments(3) is double
 	if operation is fptrunc and arguments(0) is double
 		return arguments(3) is float then "strict_float(" + Value + ")" else ""
 	if operation is fpext and arguments(3) is double
 		return arguments(0) is float then "strict_double(" + Value + ")" else ""
 	isDouble then "" else "(" + Target.Type + ")" + Unsigned + Value
+Brain Text
+	MetalCast((bfloat, "%1", "to", "i32"), "fptosi").Brain is ""
+	if operation is fpext and arguments(3) is float
+		return "strict_wide(" + Value + ")"
+	operation is fptrunc and arguments(0) is float then "strict_brain(" + Value + ")" else ""
 Unsigned Text
 	MetalCast(("i32", "%1", "to", float), uitofp).Unsigned is "(uint)"
 	if operation is uitofp

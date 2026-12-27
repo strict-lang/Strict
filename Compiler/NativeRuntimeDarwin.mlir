@@ -1902,6 +1902,7 @@
   llvm.mlir.global internal constant @strict_metal_s_release("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00release\00") : !llvm.array<24 x i8>
   llvm.mlir.global internal constant @strict_metal_s_waitUntilCompleted("\12\00\00\00\00\00\00\00\12\00\00\00\00\00\00\00waitUntilCompleted\00") : !llvm.array<35 x i8>
   llvm.mlir.global internal constant @strict_metal_s_status("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00status\00") : !llvm.array<23 x i8>
+  llvm.mlir.global internal constant @strict_metal_s_GPUEndTime("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00GPUEndTime\00") : !llvm.array<27 x i8>
   llvm.mlir.global internal constant @strict_metal_s_localizedDescription("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00localizedDescription\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal constant @strict_metal_s_UTF8String("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00UTF8String\00") : !llvm.array<27 x i8>
   llvm.mlir.global internal constant @strict_metal_n_library("\30\00\00\00\00\00\00\00\30\00\00\00\00\00\00\00/System/Library/Frameworks/Metal.framework/Metal\00") : !llvm.array<65 x i8>
@@ -2149,6 +2150,9 @@
     llvm.call @strict_metal_put(%nine, %base) : (i64, i64) -> ()
     llvm.call @strict_metal_put(%ten, %size) : (i64, i64) -> ()
     llvm.store %device, %context : !llvm.ptr, !llvm.ptr
+    %yieldsSlot = llvm.mlir.addressof @strict_gpu_yields : !llvm.ptr
+    %yielding = llvm.mlir.constant(1 : i64) : i64
+    llvm.store %yielding, %yieldsSlot : i64, !llvm.ptr
     llvm.return %success : i32
   ^failed:
     llvm.return %noDevice : i32
@@ -2507,22 +2511,30 @@
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
   }
+  // the buffer belongs to this program alone, the 1.5 GB the callers leave to other programs come on top
   llvm.func @strict_metal_cuMemGetInfo_v2(%free: !llvm.ptr, %total: !llvm.ptr) -> i32 {
     %ten = llvm.mlir.constant(10 : i64) : i64
     %eleven = llvm.mlir.constant(11 : i64) : i64
     %size = llvm.call @strict_metal_get(%ten) : (i64) -> i64
     %top = llvm.call @strict_metal_get(%eleven) : (i64) -> i64
     %left = llvm.sub %size, %top : i64
-    llvm.store %left, %free : i64, !llvm.ptr
-    llvm.store %size, %total : i64, !llvm.ptr
+    %others = llvm.mlir.constant(1610612736 : i64) : i64
+    %reported = llvm.add %left, %others : i64
+    llvm.store %reported, %free : i64, !llvm.ptr
+    %whole = llvm.add %size, %others : i64
+    llvm.store %whole, %total : i64, !llvm.ptr
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
   }
   llvm.func @strict_metal_cuStreamQuery(%stream: !llvm.ptr) -> i32 {
-    %success = llvm.mlir.constant(0 : i32) : i32
-    %notReady = llvm.mlir.constant(600 : i32) : i32
     %lastIndex = llvm.mlir.constant(13 : i64) : i64
     %last = llvm.call @strict_metal_pointer(%lastIndex) : (i64) -> !llvm.ptr
+    %result = llvm.call @strict_metal_finished(%last) : (!llvm.ptr) -> i32
+    llvm.return %result : i32
+  }
+  llvm.func @strict_metal_finished(%last: !llvm.ptr) -> i32 {
+    %success = llvm.mlir.constant(0 : i32) : i32
+    %notReady = llvm.mlir.constant(600 : i32) : i32
     %null = llvm.mlir.zero : !llvm.ptr
     %none = llvm.icmp "eq" %last, %null : !llvm.ptr
     cf.cond_br %none, ^done(%success : i32), ^status
@@ -2543,15 +2555,15 @@
     llvm.return %result : i32
   }
   llvm.func @strict_metal_cuEventCreate(%event: !llvm.ptr, %flags: i32) -> i32 {
-    %eight = llvm.mlir.constant(8 : i64) : i64
-    %record = llvm.call @malloc(%eight) : (i64) -> !llvm.ptr
+    %sixteen = llvm.mlir.constant(16 : i64) : i64
+    %record = llvm.call @malloc(%sixteen) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     llvm.store %null, %record : !llvm.ptr, !llvm.ptr
     llvm.store %record, %event : !llvm.ptr, !llvm.ptr
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
   }
-  // an event is the last command buffer when it was recorded
+  // an event is the last command buffer when it was recorded and the seconds then, for an event without one
   llvm.func @strict_metal_cuEventRecord(%event: !llvm.ptr, %stream: !llvm.ptr) -> i32 {
     %lastIndex = llvm.mlir.constant(13 : i64) : i64
     %null = llvm.mlir.zero : !llvm.ptr
@@ -2566,6 +2578,9 @@
     cf.br ^store(%kept : !llvm.ptr)
   ^store(%recorded: !llvm.ptr):
     llvm.store %recorded, %event : !llvm.ptr, !llvm.ptr
+    %now = llvm.call @strict_metal_now() : () -> f64
+    %nowSlot = llvm.getelementptr %event[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %now, %nowSlot : f64, !llvm.ptr
     %hadOld = llvm.icmp "ne" %old, %null : !llvm.ptr
     cf.cond_br %hadOld, ^release, ^done
   ^release:
@@ -2590,6 +2605,56 @@
   ^done:
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
+  }
+  llvm.func @strict_metal_cuEventQuery(%event: !llvm.ptr) -> i32 {
+    %recorded = llvm.load %event : !llvm.ptr -> !llvm.ptr
+    %result = llvm.call @strict_metal_finished(%recorded) : (!llvm.ptr) -> i32
+    llvm.return %result : i32
+  }
+  llvm.func @strict_metal_cuEventElapsedTime(%milliseconds: !llvm.ptr, %start: !llvm.ptr, %end: !llvm.ptr) -> i32 {
+    %thousand = llvm.mlir.constant(1.0e3 : f64) : f64
+    %from = llvm.call @strict_metal_moment(%start) : (!llvm.ptr) -> f64
+    %to = llvm.call @strict_metal_moment(%end) : (!llvm.ptr) -> f64
+    %seconds = llvm.fsub %to, %from : f64
+    %wide = llvm.fmul %seconds, %thousand : f64
+    %elapsed = llvm.fptrunc %wide : f64 to f32
+    llvm.store %elapsed, %milliseconds : f32, !llvm.ptr
+    %result = llvm.call @strict_metal_succeeded() : () -> i32
+    llvm.return %result : i32
+  }
+  // the seconds since the start of the computer (CLOCK_UPTIME_RAW), the clock GPUEndTime counts in
+  llvm.func @strict_metal_now() -> f64 {
+    %clock = llvm.mlir.constant(8 : i32) : i32
+    %two = llvm.mlir.constant(2 : i64) : i64
+    %billion = llvm.mlir.constant(1.0e9 : f64) : f64
+    %time = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %read = llvm.call @clock_gettime(%clock, %time) : (i32, !llvm.ptr) -> i32
+    %whole = llvm.load %time : !llvm.ptr -> i64
+    %fractionSlot = llvm.getelementptr %time[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %fraction = llvm.load %fractionSlot : !llvm.ptr -> i64
+    %wholeSeconds = llvm.sitofp %whole : i64 to f64
+    %nanoseconds = llvm.sitofp %fraction : i64 to f64
+    %rest = llvm.fdiv %nanoseconds, %billion : f64
+    %now = llvm.fadd %wholeSeconds, %rest : f64
+    llvm.return %now : f64
+  }
+  llvm.func @strict_metal_moment(%event: !llvm.ptr) -> f64 {
+    %recorded = llvm.load %event : !llvm.ptr -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = llvm.icmp "eq" %recorded, %null : !llvm.ptr
+    cf.cond_br %none, ^noted, ^ended
+  ^noted:
+    %nowSlot = llvm.getelementptr %event[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %now = llvm.load %nowSlot : !llvm.ptr -> f64
+    llvm.return %now : f64
+  ^ended:
+    %zero = llvm.mlir.constant(0 : i64) : i64
+    %send = llvm.call @strict_metal_pointer(%zero) : (i64) -> !llvm.ptr
+    %endNameLengths = llvm.mlir.addressof @strict_metal_s_GPUEndTime : !llvm.ptr
+    %endName = llvm.getelementptr %endNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %selector = llvm.call @strict_metal_selector(%endName) : (!llvm.ptr) -> !llvm.ptr
+    %end = llvm.call %send(%recorded, %selector) : !llvm.ptr, (!llvm.ptr, !llvm.ptr) -> f64
+    llvm.return %end : f64
   }
   llvm.func @strict_metal_cuMemcpyDtoHAsync_v2(%host: !llvm.ptr, %device: i64, %bytes: i64, %stream: !llvm.ptr) -> i32 {
     %result = llvm.call @strict_metal_cuMemcpyDtoH_v2(%host, %device, %bytes) : (!llvm.ptr, i64, i64) -> i32
@@ -2627,7 +2692,7 @@
   func.func private @strict_metal_index(%name: !llvm.ptr) -> i64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %count = arith.constant 34 : i64
+    %count = arith.constant 36 : i64
     %none = arith.constant 0 : i32
     %names = llvm.mlir.addressof @strict_gpu_names : !llvm.ptr
     cf.br ^check(%zero, %names : i64, !llvm.ptr)
@@ -2680,7 +2745,9 @@
       30: ^c30,
       31: ^c31,
       32: ^c32,
-      33: ^c33
+      33: ^c33,
+      34: ^c34,
+      35: ^c35
     ]
   ^none:
     %null = llvm.mlir.zero : !llvm.ptr
@@ -2787,6 +2854,12 @@
   ^c33:
     %f33 = llvm.mlir.addressof @strict_metal_cuStreamWaitEvent : !llvm.ptr
     llvm.return %f33 : !llvm.ptr
+  ^c34:
+    %f34 = llvm.mlir.addressof @strict_metal_cuEventQuery : !llvm.ptr
+    llvm.return %f34 : !llvm.ptr
+  ^c35:
+    %f35 = llvm.mlir.addressof @strict_metal_cuEventElapsedTime : !llvm.ptr
+    llvm.return %f35 : !llvm.ptr
   }
 
   llvm.func @nanosleep(!llvm.ptr, !llvm.ptr) -> i32
