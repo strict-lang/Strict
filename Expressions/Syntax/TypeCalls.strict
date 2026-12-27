@@ -1,13 +1,29 @@
 has lines Texts
 constant Spotted = TypeCalls(("Spot Text", "\t\"b\"", "Made Number", "\tSpot(1, 2).x + other.Pick(3)", "Pick Text", "\touter.Key.F + Plain()", "Plain"))
+constant looping = TypeCalls(("Go Text", "\tfor 2", "\t\tif index > 0", "\t\t\tfor 3", "\t\t\t\touter.Key", "\t\touter.Lock.Key"))
+constant outerDot = "outer."
 Names(bare Texts) Texts
 	Spotted.Names(("Spot", "Pick", "Plain", "Made")) is ("Spot", "Key")
+	looping.Names(List(Text)) is ("Lock")
 	called = Open(bare)
 	mutable found = List(Text)
 	for lines
-		if called.Length > 0 or value.IndexOf("outer.") >= 0
-			found = found + Find(Tokenizer(value.Trim).Tokens, called)
+		isOuter = value.IndexOf(outerDot) >= 0
+		if called.Length > 0 or isOuter
+			line = isOuter and IsNested(index) then value.Replace(outerDot, "value.") else value
+			found = found + Find(Tokenizer(line.Trim).Tokens, called)
 	found
+IsNested(at Number) Boolean
+	looping.IsNested(4) and looping.IsNested(3) is false and looping.IsNested(5) is false
+	mutable depth = lines(at).Length - lines(at).TrimStart.Length
+	mutable loops = 0
+	for Range(0, at)
+		line = lines(at - 1 - value)
+		indent = line.Length - line.TrimStart.Length
+		if indent < depth
+			depth = indent
+			loops = loops + ((line.Trim + " ").StartsWith("for ") then 1 else 0)
+	loops > 1
 Open(bare Texts) Texts
 	Spotted.Open(("Spot", "Pick", "Plain", "Made")) is ("Spot", "Pick", "Plain")
 	text = Text.Combine(lines)
