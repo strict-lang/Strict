@@ -10,6 +10,8 @@ constant Chained = CrossChanges(("A", "B", "C"), (Calling, TypeShape(("mutable c
 constant Linked = CrossChanges(("C", "B", "A"), (TypeShape("constant Wide = B.Width"), TypeShape("constant Width = (", "\tA.Width, 1)"), Reading))
 constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
+constant mutating = " mutable"
+constant Grown = Scope(("Increment", "Increment mutable"), ("Mutable(Number)", "Mutable"))
 constant WritingFolder = FolderTypes(Inferring.Writers, Inferring.Writing.shapes)
 constant EmptyScope = Scope(List(Text), List(Text))
 constant Writing = CrossChanges(Inferring.Writing.Raw.types.names, Inferring.Writing.shapes)
@@ -38,9 +40,10 @@ Keys(type Text, scope Scope) Texts
 Changing(type Text, scope Scope) Texts
 	Sample.Changing("A", Marked.First) is ("A.Go")
 	Sample.Changing("A", Mixed) is ("A.Go")
+	Sample.Changing("Number", Grown) is ("Number.Increment")
 	for scope.names
-		if value.EndsWith(Suffix)
-			type + "." + value.Substring(0, value.Length - Suffix.Length)
+		if value.EndsWith(Suffix) or value.EndsWith(mutating)
+			type + "." + value.Substring(0, value.LastIndexOf(" "))
 Kinds(keys Texts) Texts
 	Sample.Kinds(("A.", "A.Go")) is ("known", "changes")
 	for keys

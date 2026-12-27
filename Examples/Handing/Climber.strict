@@ -1,0 +1,17 @@
+has start Number
+Up Numbers
+	Climber(1).Up is (2, 2)
+	mutable climbing = Climbing(start)
+	reached = climbing.Up
+	(reached, climbing.Height)
+Down Numbers
+	Climber(5).Down is (2, 2)
+	Climber(-1).Down is (-1, -1)
+	mutable climbing = Climbing(start)
+	reached = climbing.Down
+	(reached, climbing.Height)
+Twice Numbers
+	Climber(1).Twice is (5, 3)
+	mutable climbing = Climbing(start)
+	reached = climbing.Twice
+	(reached, climbing.Height)

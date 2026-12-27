@@ -1,0 +1,14 @@
+mutable Height Number
+Up Number
+	Climbing(1).Up is 2
+	Height.Increment
+	Height
+Down Number
+	Climbing(5).Down is 2
+	Climbing(-1).Down is -1
+	if Height > 0
+		Height.Decrement(3)
+	Height
+Twice Number
+	Climbing(1).Twice is 5
+	Up + Up
