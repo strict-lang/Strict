@@ -1,21 +1,34 @@
 has lines Texts
 constant Sigmas = LoopBodies(("constant Kilo = 1000", "Sigmas(steps Number) Numbers", "\tfor 2", "\t\tfor steps + 1", "\t\t\tindex is steps then 0 else index / Kilo"))
 constant Spans = LoopBodies(("Run(steps Number) Number", "\t1", "\t2", "\t3", "\t4", "\t5", "\t6", "\t7", "\t8", "\tfor 3", "\t\tindex * (1000 / steps)", "Short(steps Number) Number", "\tfor 3", "\t\tindex * (1000 / steps)"))
+constant Elements = LoopBodies(("has high Number", "Sum(plates List(Plate), rest Number) Number", "\tfor plates", "\t\tlet edge = value.edge * 2", "\t\tfor 2", "\t\t\twide * 2 + rest * edge + index"))
 constant Grid = ("Run(rows Number, columns Number) Number", "\tfor rows", "\t\tlet row = value", "\t\tfor columns")
 Issues List(ValidationIssue)
 	Sigmas.Issues.First.Line is 5 and Sigmas.Issues.Length is 1
 	LoopBodies(Grid + "\t\t\trow * columns + value").Issues.First.target.StartsWith("row * columns")
 	LoopBodies(("Run", "\tfor row, column in rows, columns", "\t\trow * columns + column")).Issues.Length is 0
 	Spans.Issues.Length is 1 and Spans.Issues.First.Line is 14
+	Elements.Issues.Length is 1 and Elements.Issues.First.target.StartsWith("rest * edge")
 	constants = Constants
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
 		if TypeShape(lines).IsMethodHeader(value)
 			count = FileCheck.LastLine(lines, index) - index
 			isLooping = Text.Combine(lines.Slice(index + 1, count), "\n").IndexOf("\tfor") >= 0
-			for isLooping then Loops(BodyParser(lines).Block(index + 1, 1), false, constants, count < 9) else List(LoopBody)
+			known = constants + (isLooping then Declare(lines.Slice(index, count + 1)) else List(Text))
+			body = isLooping then BodyParser(lines).Block(index + 1, 1) else Node(NodeKind.Body, "")
+			for Loops(body, false, known, count < 9)
 				issues = issues + value.Issues
 	issues
+Declare(method Texts) Texts
+	Elements.Declare(Elements.lines.Slice(1, 5)) is ("high", "plates", "rest", "edge")
+	Elements.Declare(("Go(a Number)", "\tb = a", "\tfor y, x in 2, b")).Slice(1, 4) is ("a", "b", "y", "x")
+	mutable names = TypeShape(lines).MemberScope.names
+	for method
+		names = names + Names(lines).DeclaredNames(value)
+	for names
+		if LoopNames.IsLower(value)
+			value
 Loops(node Node, isNested Boolean, constants Texts, isShort Boolean) List(LoopBody)
 	Loops(BodyParser(("Run", "\tfor 3", "\t\tfor 2", "\t\t\tvalue")).Block(1, 1), false, List(Text), true).Last.isNested
 	Loops(BodyParser(("Run", "\tfor y, x in 3, 2", "\t\ty + x")).Block(1, 1), false, List(Text), true).First.isNested

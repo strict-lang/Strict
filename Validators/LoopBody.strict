@@ -22,7 +22,7 @@ Issues List(ValidationIssue)
 	LoopBody(edged.loop, List(Text), false).Issues.Length is 0
 	LoopBody(hoisting.loop, List(Text), true, false).Issues.Length is 0
 	Clean.loop.children.Last.children.Length is 3
-	Find(loop.children.Last, loop.line, LoopNames.Of(loop, constants, List(Text)))
+	Find(loop.children.Last, loop.line, LoopNames.Of(loop, constants, List(Text), constants))
 Find(node Node, line Number, names LoopNames) List(ValidationIssue)
 	hoisting.Find(Node(NodeKind.Identifier, "steps"), 1, LoopNames.Steps).Length is 0
 	hoisting.Find(hoisting.loop, 1, LoopNames.Steps).Length is 0

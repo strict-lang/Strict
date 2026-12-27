@@ -3,13 +3,25 @@ has constants Texts
 constant forText = "for "
 constant Grid = BodyParser(("Run", "\tfor y, x in 3, 2", "\t\tlet z = Grow(y) + x")).Block(1, 1).children.First
 constant Steps = LoopNames(("value", "index", "row"), List(Text) + "Kilo")
-Of(loop Node, known Texts, mutables Texts) LoopNames
+constant borrowed = BodyParser(("Run", "\tfor plates", "\t\tlet edge = 2", "\t\twide * edge + size.Length * high(1)")).Block(1, 1).children.First
+Of(loop Node, known Texts, mutables Texts, outside = List(Text)) LoopNames
 	LoopNames.Names(Node(NodeKind.Reassignment, "=", List(Node) + Node(NodeKind.Identifier, "count"))) is ("count")
 	LoopNames.Names(StatementParser(Tokenizer("Grow(1)").Tokens).ParseStatement) is List(Text)
 	LoopNames.Names(StatementParser(Tokenizer("grow(y)").Tokens).ParseStatement) is List(Text)
 	LoopNames.Names(StatementParser(Tokenizer("list.Length").Tokens).ParseStatement) is List(Text)
 	LoopNames.Of(Grid, List(Text), List(Text) + "count").varying is ("value", "index", "y", "x", "count", "z", "y")
-	LoopNames(("value", "index") + Iterators(loop) + mutables + Names(loop.children.Last), known)
+	"high" is in LoopNames.Of(borrowed, List(Text), List(Text), List(Text) + "size").varying
+	changing = ("value", "index") + Iterators(loop) + mutables + Names(loop.children.Last)
+	LoopNames(outside.Length is 0 then changing else changing + Foreign(loop.children.Last, outside), known)
+Foreign(node Node, outside Texts) Texts
+	LoopNames.Foreign(borrowed.children.Last, ("size", "edge")) is ("wide", "high")
+	LoopNames.Foreign(borrowed.children.Last, ("size", "edge", "wide", "high")).Length is 0
+	isNamed = node.Kind is in (NodeKind.Identifier, NodeKind.Call)
+	isForeign = isNamed and IsLower(node.text) and node.text is not in outside
+	mutable names = isForeign then List(Text) + node.text else List(Text)
+	for node.children
+		names = names + Foreign(value, outside)
+	names
 IsInvariant(node Node) Boolean
 	Steps.IsInvariant(StatementParser(Tokenizer("1000 / steps").Tokens).ParseStatement)
 	Steps.IsInvariant(StatementParser(Tokenizer("row * Kilo").Tokens).ParseStatement) is false

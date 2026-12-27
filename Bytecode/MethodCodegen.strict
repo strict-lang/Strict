@@ -96,7 +96,7 @@ Production(body Node, block CodeBlock) Node
 	Plain.Log(
 		Node(NodeKind.Binary, "+", (One, NoNode)),
 		InRun.Declare("x", TypeName.Number)).instructions.Length is 4
-	Plain.Production(LoopHoisting.Scaling, CodeBlock.Empty).children(0).Kind is NodeKind.Declaration
+	Plain.Production(LoopHoisting.Scaling, LoopHoisting.Stepping).children(0).Kind is NodeKind.Declaration
 	FileCompiler.Unoptimized.methods.Production(LoopHoisting.Scaling, CodeBlock.Empty).children(0).Kind is NodeKind.For
 	Plain.Generate(
 		BodyParser("Run Number", "\tx + 2").Block(1, 1),
@@ -106,7 +106,9 @@ Production(body Node, block CodeBlock) Node
 	joined = ListJoins(values).Join(TestLines(values).Without(body, block))
 	inlined = ConstantFolding(values.target.TypeName, values.inference).Inline(joined)
 	rounded = StepRounding(values).Round(inlined, block)
-	IndexCodegen(values).Unnest(values.isOptimizing then LoopHoisting(values).Hoist(rounded, block) else rounded)
+	hoisting = LoopHoisting(values)
+	entered = hoisting.Enter(block, hoisting.Declare(rounded))
+	IndexCodegen(values).Unnest(values.isOptimizing then hoisting.Hoist(rounded, entered) else rounded)
 Body(body Node, block CodeBlock) CodeBlock
 	Plain.Body(BodyParser("Run", "\tRun", "\t2").Block(1, 1), CodeBlock.Empty).register is 1
 	Plain.Body(BodyParser("Run", "\tRun", "\t2").Block(1, 1), CodeBlock.Empty).instructions.Last.line is 3

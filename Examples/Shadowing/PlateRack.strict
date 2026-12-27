@@ -1,0 +1,21 @@
+has high Number
+constant rack = PlateRack(100)
+constant plates = (RackPlate(1, 2), RackPlate(3, 4))
+Sum Number
+	rack.Sum is 110
+	mutable total = high
+	for plates
+		total = total + wide * 1 + deep
+	total
+Cover Number
+	rack.Cover is 14
+	for plates
+		wide * deep
+Spell(ending Text) Text
+	rack.Spell("!") is "12!34!"
+	for plates
+		"" + wide + deep + ending
+Grow(rate Number) Numbers
+	rack.Grow(2) is (101, 107)
+	for plates
+		wide * rate + deep * index + high - wide

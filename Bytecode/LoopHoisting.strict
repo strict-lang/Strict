@@ -7,7 +7,9 @@ constant Twice = BodyParser("Run", "\tfor 3", "\t\tbag.values(index)", "\tfor 2"
 constant shadowing = BodyParser("Run", "\tfor 3", "\t\tlet bag = bags", "\t\tbag.values(0) + bags.values(1)").Block(1, 1)
 constant Scaling = BodyParser("Run", "\tfor 3", "\t\tindex * (1000 / steps)", "\t\tindex + values(0) * steps").Block(1, 1)
 constant Rows = BodyParser("Run", "\tfor 3", "\t\tlet row = index", "\t\tfor 2", "\t\t\trow * steps + index").Block(1, 1)
-constant Scaled = hoisting.Invariant(Scaling.children(0), CodeBlock.Empty)
+constant Stepping = Bag.Declare("steps", "Number")
+constant Scaled = hoisting.Invariant(Scaling.children(0), Stepping)
+constant rowed = hoisting.Invariant(Rows.children(0), Stepping.Declare("row", "Number")).Last
 constant Repeated = Node(NodeKind.Body, "Run", List(Node) + Looping.children(0) + Looping.children(0), 1)
 constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Block(1, 1)
 constant Read = hoisting.Reads(Looping, Bag)
@@ -77,15 +79,24 @@ Invariant(loop Node, block CodeBlock) Nodes
 	Scaled.Length is 2
 	Scaled(0) to Text is "let invariant2x0 = 1000 / steps"
 	Scaled(1).children.Last.Lines("") is ("index * invariant2x0", "index + values(0) * steps")
-	hoisting.Invariant(Rows.children(0), Bag).Last.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
-	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix(mutablePrefix)))
+	rowed.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
+	outside = block.scope.names + values.target.shape.MemberScope.names
+	names = LoopNames.Of(loop, Prefix("constant "), Prefix(mutablePrefix), outside)
+	found = Find(loop.children.Last, names)
 	start = found.Length is 0 then 0 else Start(Node(NodeKind.Body, "", List(Node) + loop).Lines(""), loop.line)
-	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), block)
-	nested = Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
 	mutable declared = List(Mutable(Node))
 	for found
 		declared.Add(Node(NodeKind.Declaration, letText + Invariable(loop.line, start + index), List(Node) + value))
-	declared + nested
+	inside = Enter(block, Declare(Node(NodeKind.Body, "", declared)))
+	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), inside)
+	declared + Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
+Enter(block CodeBlock, names Texts) CodeBlock
+	hoisting.Enter(Bag, ("a", "b")).scope.names.Last is "b" and hoisting.Enter(Bag, List(Text)) is Bag
+	hoisting.Invariant(Scaling.children(0), CodeBlock.Empty).Length is 1
+	mutable known = block
+	for names
+		known = known.Declare(value, "")
+	known
 Start(lines Texts, line Number, position = 0) Number
 	hoisting.Start(Scaling.Lines(""), 2) is 0 and hoisting.Start(List(Text) + "steps + invariant2x0", 2) is 1
 	name = Invariable(line, position)
@@ -200,7 +211,7 @@ Name(member Node) Text
 	member.children(0).text + member.text(0).Upper + rest
 Declare(node Node) Texts
 	hoisting.Declare(shadowing.children(0)) is ("bag")
-	mutable names = List(Mutable(Text))
+	mutable names = node.Kind is NodeKind.For then LoopNames.Iterators(node) else List(Text)
 	if node.Kind is NodeKind.Declaration
 		names.Add(node.text.Split(" ").Last)
 	for node.children
