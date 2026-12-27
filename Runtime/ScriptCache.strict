@@ -32,6 +32,8 @@ constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Er
 constant ownRegex = ("has number", "Twice Number", "\tRegex(2).Twice is 4", "\tnumber * 2")
 constant askingOwn = ("Run", "\tif Regex(3).Twice is not 6", "\t\treturn Error(\"WrongRegex\")")
 constant Umlauts = ("Run Text", "\t\"" + Character(228) + "\"")
+constant looking = ("has number", "constant Opening = Kept(7)", "Read(game Playing) Number", "\tgame.kept.amount")
+constant playing = ("has count Number", "has kept = Looking.Opening", "Run Number", "\tLooking(1).Read(Playing(5, Looking.Opening))")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant owning = ("has words Texts", "has numbers", "constant Pair = Owners((\"a\", \"b\"), (6, 2))", "Run Number", "\tPair.Summed(1)", "Summed(more Number) Number", "\tnumbers(0) + more")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
@@ -73,7 +75,7 @@ IsHit(entry TypeEntry) Boolean
 	ScriptCache(Helping, isLinking = true, machine = unmade).IsHit(TypeEntry("Own", List(MemberEntry), MethodEntry.GoRun))
 	if (isLinking then rawTypes else machine.types).Length is 0
 		return false
-	own = strict + TypeEntry.ShortName(entry.Name) + "."
+	own = strict + entry.Name.Replace(strict, "") + "."
 	for Linker.Sample.Targets(List(TypeEntry) + entry)
 		isKnown = value.StartsWith(own) then value.IndexOf("(", own.Length) < 0 else value is in targets
 		if isKnown is false and IsBuiltIn(value) is false
@@ -155,7 +157,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")
 	Sample.MergedInference(("Run", "\t1"), "Probing").types.IsKnown("Probing")
-	shape = TypeShape(lines)
+	shape = ScriptShape(inference).Type(lines)
 	types = inference.types
 	mutable positions = types.positions
 	positions(name) = types.names.Length
@@ -225,6 +227,10 @@ ExitCode(entry TypeEntry, arguments List(VmValue)) Number
 Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) ScriptCache
 	File("obj/ScriptTypesRun/Chain.strict").Write(chain) is not Error
 	Empty.RanLines(chaining, List(VmValue), ".", Logger, "./obj/ScriptTypesRun/Scratch.strict").code is 1
+	File("obj/ScriptTypes/Mine/Kept.strict").Write("has amount Number") is not Error
+	File("obj/ScriptTypes/Mine/Looking.strict").Write(looking) is not Error
+	File("obj/ScriptTypes/Mine/Playing.strict").Write(playing) is not Error
+	Empty.RanLines(playing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Playing.strict").code is 7
 	if IsHit(entry)
 		return isLinking then ScriptCache(value, rawTypes = (List(TypeEntry) + entry) + BaseRaw) else ScriptCache(
 			value, code = ExitCode(entry, arguments)
@@ -271,14 +277,13 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else source)
 	if base.code > 0
 		return ScriptCache(value, code = 1)
-	title = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
-	name = title(0).Upper is title(0) then title else "Script_" + title
-	merged = base.MergedInference(lines, name)
+	name = ScriptBase.Name(source, currentRoot)
+	merged = base.MergedInference(lines, TypeEntry.ShortName(name))
 	if base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	names = FileCompiler.FullNames(base.kept.files, currentRoot) + (strict + name)
+	names = (FileCompiler.FullNames(base.kept.files, currentRoot) + name).Unique
 	main = TypeCodegen(
-		strict + name, lines, merged, names, isLinking,
+		name, lines, merged, names, isLinking,
 		MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
 	)
 	entry = main.Entry

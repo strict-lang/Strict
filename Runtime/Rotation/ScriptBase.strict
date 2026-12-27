@@ -90,3 +90,9 @@ CollectEntries(signatures Texts, known Dictionary(Text, TypeEntry)) List(TypeEnt
 	ScriptBase.CollectEntries(List(Text) + "a", asked).First is TypeEntry.HelloLogger
 	for signatures
 		known(value)
+Name(source Text, root Text) Text
+	ScriptBase.Name("./Scratch.strict", ".") is "Strict/Scratch"
+	ScriptBase.Name("./Games/Own/Own.strict", ".") is "Strict/Games/Own/Own"
+	ScriptBase.Name("./Games/own.strict", ".") is "Strict/Script_own"
+	title = Path(source).FileName.RemoveExtension.text
+	title(0).Upper is title(0) then FileCompiler.FullName(source, root) else "Strict/Script_" + title

@@ -1,0 +1,21 @@
+has inference TypeInference
+constant Taking = ScriptShape(Inferring.Adding.Plain)
+constant sized = ("has size = Origin.Level", "has count = 5", "Run", "\tsize")
+Type(lines Texts) TypeShape
+	Taking.Type(sized).MemberScope.types is ("Number", "Number")
+	Taking.Type(sized).lines.Length is sized.Length
+	shape = TypeShape(lines)
+	end = shape.MembersEnd
+	TypeShape(TypeMembers(shape, end) + lines.Slice(end, lines.Length - end))
+TypeMembers(shape TypeShape, end Number) Texts
+	Taking.TypeMembers(TypeShape(sized), 2) is ("has size Number = Origin.Level", "has count = 5")
+	for shape.lines.Slice(0, end)
+		tokens = Tokenizer(value).Tokens
+		type = tokens.Length > 3 then Find(shape, tokens(1)) else ""
+		type is "" then value else value.Replace(tokens(1) + " =", tokens(1) + " " + type + " =")
+Find(shape TypeShape, member Text) Text
+	Taking.Find(TypeShape(sized), "size") is "Number" and Taking.Find(TypeShape(sized), "count") is ""
+	given = Inferring.Adding.DefaultOf(shape, member)
+	if given.IndexOf(".") < 0
+		return ""
+	Text.Combine(ShapeTyping(inference).Call(Tokenizer(given).Tokens, ShapeTyping.NoScope).types, "")
