@@ -340,8 +340,8 @@ static const known owning = { "own", do_own, -1, 0 };
 #define KNOWN ((int)(sizeof steps / sizeof *steps))
 
 /* Names are found by their hash, methods stay for the whole run: a running call can still be in an older one */
-#define SLOTS 65536
-static method* methods[SLOTS];
+typedef struct { uint32_t slots, used; method* methods[]; } catalog;
+static catalog* methods;
 static uint32_t hashed(const char* name, size_t size)
 {
 	uint32_t hash = 2166136261u;
@@ -372,24 +372,43 @@ static const known* find_step(const char* name, size_t size)
 	}
 	return 0;
 }
+/* the index has room for twice the names of the program, one that is too small stays for the threads that read it */
+static catalog* wider(const catalog* old)
+{
+	uint32_t slots = old ? old->slots * 2 : 65536;
+	catalog* made = (catalog*)calloc(1, sizeof(catalog) + slots * sizeof(method*));
+	made->slots = slots;
+	for (uint32_t from = 0; old && from < old->slots; from++)
+		if (old->methods[from])
+		{
+			uint32_t slot = hashed(old->methods[from]->name, strlen(old->methods[from]->name)) & (slots - 1);
+			while (made->methods[slot])
+				slot = (slot + 1) & (slots - 1);
+			made->methods[slot] = old->methods[from];
+			made->used++;
+		}
+	return made;
+}
 /* the method or value of a name, made empty when it is not known yet: a method can call one that is stored later */
 static method* find_method(const char* name, size_t size)
 {
-	uint32_t slot = hashed(name, size) & (SLOTS - 1);
-	for (int tries = 0; tries < SLOTS; tries++, slot = (slot + 1) & (SLOTS - 1))
+	catalog* all = __atomic_load_n(&methods, __ATOMIC_ACQUIRE);
+	if (!all || all->used >= all->slots / 2)
 	{
-		if (!methods[slot])
-		{
-			char* copy = (char*)calloc(size + 1, 1);
-			methods[slot] = (method*)calloc(1, sizeof(method));
-			memcpy(copy, name, size);
-			methods[slot]->name = copy;
-			return methods[slot];
-		}
-		if (!strncmp(methods[slot]->name, name, size) && !methods[slot]->name[size])
-			return methods[slot];
+		all = wider(all);
+		__atomic_store_n(&methods, all, __ATOMIC_RELEASE);
 	}
-	return 0;
+	uint32_t slot = hashed(name, size) & (all->slots - 1);
+	for (; all->methods[slot]; slot = (slot + 1) & (all->slots - 1))
+		if (!strncmp(all->methods[slot]->name, name, size) && !all->methods[slot]->name[size])
+			return all->methods[slot];
+	method* made = (method*)calloc(1, sizeof(method));
+	char* copy = (char*)calloc(size + 1, 1);
+	memcpy(copy, name, size);
+	made->name = copy;
+	all->used++;
+	all->methods[slot] = made;
+	return made;
 }
 #define LIBRARIES 64
 static void* libraries[LIBRARIES];
@@ -1254,9 +1273,9 @@ static void keep_later(const later* image, char* text, size_t size)
 		if (one->named->text)
 			one->named->text = strchr(one->text, '\n') ? strchr(one->text, '\n') + 1 : 0;
 	}
-	for (int slot = 0; slot < SLOTS; slot++)
+	for (uint32_t slot = 0; slot < methods->slots; slot++)
 	{
-		method* one = methods[slot];
+		method* one = methods->methods[slot];
 		if (!one || !one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
 			continue;
 		one->held = 0;

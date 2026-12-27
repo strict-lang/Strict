@@ -78,7 +78,14 @@ Load Text native
 	StepCode.Enter("StepImage", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)) is 0.8
 	StepImage("method A 1\nreturn #-1.25\n\nmethod B 2\nreturn #2e3").Load is ""
 	StepCode.Enter("A", List(Number)) is -1.25 and StepCode.Enter("B", List(Number)) is 2000
+	StepImage(Sample.Crowd(70000)).Load is "" and StepCode.Enter("StepCrowd", noInputs) is 7
 	StepCode.Load(text)
+Crowd(count Number) Text
+	Sample.Crowd(1) is "value kStepCrowd0 $5\n\nmethod StepCrowd 1\nreturn #7"
+	mutable names = List(Text)
+	for count
+		names.Add("value kStepCrowd" + value + " $5")
+	Text.Combine(names, "\n\n") + "\n\nmethod StepCrowd 1\nreturn #7"
 Renew Text native
 	StepCode.Connect > 0 and StepImage(Whole).Load is "" and StepCode.Enter("StepTop_0", noInputs) is 7
 	StepCode.Enter("StepSeen_0", noInputs) is 0 and StepCode.Enter("StepSeen_0", noInputs) is 1
