@@ -1,5 +1,11 @@
 has seed Number
 constant SameTime = "@sametime "
+constant Settling = ", 'Utc'); Start-Sleep -Milliseconds 3200\""
+constant settledUse = "Value Text\n\tUse.Value is \"BB\"\n\tWords.Name"
+constant Settled = (
+	("?0", "Words.strict", "Name Text\n\t\"BB\"", "Use.strict", settledUse, "Use.strict", SameTime + settledUse),
+	("?1", "Words.strict", SameTime + "Name Text\n\t\"Aa\"")
+)
 constant Files = (
 	"Logic/Score.strict", "Ui/Panel.strict", "Score.strict", "Carton.strict", "Picker.strict",
 	"native/Bridge.c", "Twin.strict", "Main.ico", "=STRICT_SYMBOLS"

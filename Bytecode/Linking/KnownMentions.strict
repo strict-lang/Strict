@@ -11,9 +11,6 @@ constant scansFile = "/obj/Source.scans"
 constant missingFile = "./Missing.strict"
 constant numberType = "Number"
 constant helperName = "Helper"
-constant stampsExtension = ".stamps"
-constant appliedKind = "appliedStamps"
-constant settledSeconds = 2
 constant probeDir = "./obj/output/KnownReuseProbe"
 constant probeFile = probeDir + "/Item.strict"
 constant probeReady = Directory.Create(probeDir + "/obj") is not Error and File(probeFile).Write("Run Number\n\t1") is not Error
@@ -124,7 +121,6 @@ SaveReuse(disk SourceDisk, normalized Text, files Texts, current Numbers) Texts 
 	mutable stamped = Dictionary(Text, Number)
 	for files
 		stamped(value) = current(index)
-	ignore(SaveStamps(disk.root, normalized, files))
 	disk.Write(normalized, files, stamped)
 IsReusable(root Text, files Texts, edited Numbers, oldStamps Numbers) Boolean slow
 	KnownMentions.IsReusable(".", List(Text), List(Number), List(Number)) is false
@@ -175,50 +171,3 @@ UnseenNames(names Texts, known Dictionary(Text, Boolean)) Texts
 	for names
 		if value is not in known
 			value
-Cache(root Text, normalized Text, known = Dictionary(Text, Number)) Texts slow
-	KnownMentions.Cache(".", "", Dictionary(Text, Number)).Length is 0
-	stampsPath = SourceDisk(root).CachePath(normalized) + stampsExtension
-	isNeeded = known.Length is 0 and normalized is not "" and Memo.Has(stampsPath, appliedKind) is false
-	if isNeeded and File(stampsPath).Exists
-		limit = File(stampsPath).Modified
-		lines = WholeFile(stampsPath).SealedText.Split("\n")
-		if lines.Length > 1 and lines.First is root + "\t" + FrontendStamp.Current
-			for lines.Slice(1, lines.Length - 1)
-				ApplyStamp(value, limit)
-		ignore(Memo.Keep(stampsPath, appliedKind, List(Text) + "1"))
-	SourceDisk(root).Read(normalized, known)
-ApplyStamp(line Text, limit Number)
-	KnownMentions.ApplyStamp("bad", 0) is not Error
-	parts = line.Split("\t")
-	if parts.Length is not 7
-		return
-	file = File(parts(0))
-	modified = file.Modified
-	if modified > 0 and modified + settledSeconds < limit and (modified * 1000).Floor to Text is parts(1) and (
-		file.Length to Text is parts(2)
-	)
-		ignore(Memo.Keep(parts(0), "stamp1", List(Text) + parts(4)))
-		if parts(3) is "0"
-			ignore(Memo.Keep(parts(0), "stamp0", List(Text) + parts(4)))
-		ignore(Memo.Keep(parts(0), "digest128", List(Text) + parts(5)))
-		ignore(Memo.Keep(parts(0), SourceScans.SignatureKind, List(Text) + parts(6)))
-SaveStamps(root Text, normalized Text, files Texts) Texts slow
-	KnownMentions.SaveStamps(".", "", List(Text)).Length is 0
-	if files.Length is 0 or normalized is "" or SourceDisk(root).IsHeld(normalized)
-		return files
-	basePrefix = TypeSource.Root is "." then "" else RealPath.Key(TypeSource.Root) + "/"
-	mutable rows = List(Mutable(Text)) + (root + "\t" + FrontendStamp.Current)
-	for files
-		modified = File(value).Modified
-		if modified > 0
-			rows.Add(Text.Combine((
-				value,
-				(modified * 1000).Floor to Text,
-				File(value).Length to Text,
-				basePrefix is not "" and RealPath.Key(value.Replace("\\", "/")).StartsWith(basePrefix) then "0" else "1",
-				BinarySources.Stamp(value) to Text,
-				BinarySources.Digest(value),
-				LinkSignature.SigHash(value) to Text
-			), "\t"))
-	ignore(WholeFile(SourceDisk(root).CachePath(normalized) + stampsExtension).Seal(Text.Combine(rows, "\n")))
-	files

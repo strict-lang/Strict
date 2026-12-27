@@ -139,7 +139,7 @@ constant Scenarios = (
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
 	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait,
 	Alternated.ServedFirst, Alternated.DirectFirst, Alternated.Returned, Alternated.Reseeded,
-	Hidden.Added, Hidden.Constants
+	Hidden.Added, Hidden.Constants, RandomEdits.Settled
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -150,7 +150,7 @@ constant names = (
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
 	"ConstChain", "ConstDefault", "ConstInline", "ConstLoop", "Parted", "Interrupted",
 	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
-	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants"
+	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "Settled"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -179,8 +179,10 @@ Check(seed Number, count Number, only Text) Text slow
 	for saved
 		Process.ChangeVariable(variables(index), value)
 	Directory.Change(home)
+	if problem is not ""
+		return problem + "\nprojects and what strict wrote (*.log) are kept in " + root
 	ignore(Directory.Delete(root))
-	problem
+	""
 StopServers slow
 	slot = Process.Variable(slotVar)
 	base = slot is "" or slot.EndsWith(Stopped.TestSuffix) then (slot is "" then "97" else Stopped.Turn(slot)) else slot
@@ -251,7 +253,7 @@ KeepTime(path Text, content Text) slow
 	item = "-NoProfile -Command \"(Get-Item '" + path + "').LastWriteTimeUtc"
 	ticks = Process.RunTool(powershell, item + ".Ticks\"").Output.Trim
 	File(path).Write(content)
-	ignore(Process.RunTool(powershell, item + " = [DateTime]::new(" + ticks + ", 'Utc')\""))
+	ignore(Process.RunTool(powershell, item + " = [DateTime]::new(" + ticks + RandomEdits.Settling))
 Step(work Text, expected Text, fresh Text, cutoff Text) Text slow
 	Copy(work, fresh)
 	command = Command(expected)
@@ -300,6 +302,8 @@ Build(folder Text, server Text, cutoff Text, command Text) Text slow
 	isReplaced = outcome.StartsWith(failed) and File(exe).Modified is not before
 	isReplaced then "replaced " + exe + " after " + outcome else outcome
 Outcome(folder Text, built ProcessResult, exe Text) Text slow
+	written = "server [" + Process.Variable(serverVar) + "] " + exited + built.exitCode + "\n" + built.Output + built.error
+	File(folder + ".log").Append(written + "\n")
 	if exe is ""
 		return exited + built.exitCode
 	if built.exitCode is not 0
