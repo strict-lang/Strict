@@ -44,9 +44,9 @@ constant Ticked = ErrorScope(
 )
 constant Ticker = CodeBlock.Empty.Declare("a", "Ticker").Declare("a" + MutableMarker, Keyword.Mutable)
 constant ownTicked = ErrorScope(ValueCodegen(Ticked.values, target = CallTarget(Ticked.values.inference.types, CallTarget.Greeter, "Strict/Ticker", List(Text))))
-constant nexted = Node(NodeKind.Member, "Next", Increment.children)
+constant Nexted = Node(NodeKind.Member, "Next", Increment.children)
 constant Sized = Node(NodeKind.Member, "Size", Increment.children)
-constant ownNext = Node(NodeKind.Call, "Next")
+constant OwnNext = Node(NodeKind.Call, "Next")
 constant ownSize = Node(NodeKind.Call, "Size")
 constant listMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, Keyword.Mutable)
 constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, Keyword.Mutable).Declare("Counts" + MutableMarker, Keyword.Mutable)
@@ -133,10 +133,10 @@ Used(node Node, block CodeBlock) Node
 	file = TypeEntry(values.target.fullName, List(MemberEntry), List(MethodEntry)).Source
 	Error("ResultMustBeUsed: " + (node to Text) + " in " + file + ":line " + node.line + Unused)
 IsChanging(node Node, block CodeBlock) Boolean
-	Ticked.IsChanging(nexted, Ticker) and Ticked.IsChanging(Sized, Ticker) is false
+	Ticked.IsChanging(Nexted, Ticker) and Ticked.IsChanging(Sized, Ticker) is false
 	Counting.IsChanging(Increment, Mutated) and Plain.IsChanging(Growing, Mutated)
 	Plain.IsChanging(ValueCodegen.One, CodeBlock.Empty) is false
-	ownTicked.IsChanging(ownNext, Ticker) and ownTicked.IsChanging(ownSize, Ticker) is false
+	ownTicked.IsChanging(OwnNext, Ticker) and ownTicked.IsChanging(ownSize, Ticker) is false
 	ownTicked.IsChanging(Node(NodeKind.Identifier, "Next"), CodeBlock.Empty)
 	Plain.Used(Node(NodeKind.Call, "Error", ValueCodegen.Hi), CodeBlock.Empty).Kind is NodeKind.Call
 	if IsMutating(node, block) or IsGrowing(node, block)

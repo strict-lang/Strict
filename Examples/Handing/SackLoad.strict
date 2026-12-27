@@ -1,0 +1,6 @@
+mutable Sacks Texts
+has Wheel Number
+Turn Number
+	SackLoad(("a", "b"), 1).Turn is 1
+	Sacks = ("turned", "b")
+	Wheel

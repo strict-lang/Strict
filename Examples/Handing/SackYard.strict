@@ -1,0 +1,29 @@
+mutable Load SackLoad
+mutable found = ""
+Fill Text
+	SackYard(SackLoad(("old", "p"), 1)).Fill is "new"
+	for 2
+		Load = SackLoad(("new", "r"), 2)
+		found = Load.Sacks(0)
+	found
+Call Text
+	SackYard(SackLoad(("old", "p"), 1)).Call is "sent"
+	for 2
+		Send
+		found = Load.Sacks(0)
+	found
+Send Number
+	SackYard(SackLoad(("old", "p"), 1)).Send is 3
+	Load = SackLoad(("sent", "r"), 3)
+	Load.Wheel
+Spin Text
+	SackYard(SackLoad(("old", "p"), 1)).Spin is "turned1"
+	for 2
+		turned = Load.Turn
+		found = Load.Sacks(0) + turned
+	found
+Join Text
+	SackYard(SackLoad(("old", "p"), 1)).Join is "oldp"
+	for 2
+		found = found + Load.Sacks(index)
+	found

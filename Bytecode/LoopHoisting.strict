@@ -13,6 +13,13 @@ constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Bl
 constant Read = hoisting.Reads(Looping, Bag)
 constant Valued = CodeBlock.Empty.Declare("value", "Bag").Declare("index", "Bag")
 constant letText = "let "
+constant mutablePrefix = "mutable "
+constant changing = BodyParser("Run", "\tmutable Bags = 1", "\tfor 3", "\t\tBags = Bag(1)", "\t\tBags.values(0)").Method(1)
+constant reading = BodyParser("Run", "\tfor 3", "\t\tBags.values(0)").Block(1, 1)
+constant mutated = LoopHoisting(ValueCodegen(hoisting.values, target = CallTarget(bagged, TypeShape("mutable Bags Bag"), "Strict/C", List(Text))))
+constant writing = BodyParser("Run", "\tfor 3", "\t\tbags.values(0) = 1").Block(1, 1)
+constant adding = BodyParser("Run", "\tfor 3", "\t\tbags.values.Add(1)").Block(1, 1)
+constant turning = LoopHoisting(ValueCodegen(ErrorScope.Ticked.values, target = CallTarget(ErrorScope.Ticked.values.inference.types, TypeShape("mutable bags Bag"), "Strict/Ticker", List(Text))))
 Hoist(body Node, block CodeBlock) Node
 	hoisting.Hoist(Looping, Bag).children(0) to Text is "let bagValues = bag.values"
 	hoisting.Hoist(Looping, Bag).children(1).children.Last.children(0) to Text is "bagValues(index) * bagValues(0)"
@@ -27,23 +34,51 @@ Hoist(body Node, block CodeBlock) Node
 	Node(NodeKind.Body, body.text, statements, body.line)
 Lift(loop Node, block CodeBlock) Nodes
 	hoisting.Lift(Looping.children(0), Bag).Length is 2
-	declared = Declare(loop)
-	mutable reads = List(Mutable(Node))
-	for Reads(loop, block)
-		if value.children(0).text is not in declared and value is not in reads
-			reads.Add(value)
+	reads = FindFixed(loop, block)
 	if reads.Length is 0
 		return Invariant(loop, block)
 	mutable lifted = List(Mutable(Node))
 	for reads
 		lifted.Add(Node(NodeKind.Declaration, letText + Name(value), List(Node) + value))
 	lifted + Invariant(Replace(loop, reads), block)
+FindFixed(loop Node, block CodeBlock) Nodes
+	hoisting.FindFixed(Looping.children(0), Bag).Length is 1
+	hoisting.FindFixed(shadowing.children(0), Bag).Length is 1
+	mutated.FindFixed(changing.children(1), Bag).Length is 0
+	mutated.FindFixed(reading.children(0), Bag).Length is 1
+	declared = Declare(loop)
+	mutables = Prefix(mutablePrefix)
+	mutable reads = List(Mutable(Node))
+	for Reads(loop, block)
+		root = value.children(0).text
+		isKept = root is in declared or root is in mutables and IsChanged(loop, root, block)
+		if isKept is false and value is not in reads
+			reads.Add(value)
+	reads
+IsChanged(node Node, name Text, block CodeBlock) Boolean
+	hoisting.IsChanged(changing, "Bags", Bag)
+	hoisting.IsChanged(changing, "bag", Bag) is false
+	hoisting.IsChanged(writing, "bags", Bag) and hoisting.IsChanged(adding, "bags", Bag)
+	hoisting.IsChanged(Looping, "bag", Bag) is false
+	turning.IsChanged(ErrorScope.OwnNext, "bags", ErrorScope.Ticker)
+	turning.IsChanged(ErrorScope.Nexted, "a", ErrorScope.Ticker)
+	turning.IsChanged(ErrorScope.Nexted, "bags", ErrorScope.Ticker) is false
+	if node.Kind is NodeKind.Reassignment and LoopNames.Root(node.children(0)) is name
+		return true
+	isOwn = node.Kind is in (NodeKind.Call, NodeKind.Identifier)
+	isEdit = node.Kind is NodeKind.MethodCall and node.text is in ("Add", "Remove")
+	if (isOwn or LoopNames.Root(node) is name) and (isEdit or ErrorScope(values).IsChanging(node, block))
+		return true
+	for node.children
+		if IsChanged(value, name, block)
+			return true
+	false
 Invariant(loop Node, block CodeBlock) Nodes
 	Scaled.Length is 2
 	Scaled(0) to Text is "let invariant2x0 = 1000 / steps"
 	Scaled(1).children.Last.Lines("") is ("index * invariant2x0", "index + values(0) * steps")
 	hoisting.Invariant(Rows.children(0), Bag).Last.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
-	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix("mutable ")))
+	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix(mutablePrefix)))
 	start = found.Length is 0 then 0 else Start(Node(NodeKind.Body, "", List(Node) + loop).Lines(""), loop.line)
 	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), block)
 	nested = Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
