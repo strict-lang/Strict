@@ -1,0 +1,42 @@
+has counts Numbers
+constant named = NamedCounts((1, 2, 3))
+Spell(last Text) Text
+	named.Spell("many") is "onetwomany"
+	for counts
+		if value is
+			1 then "one"
+			2 then "two"
+			else last
+Weigh(rest Number) Number
+	named.Weigh(7) is 18
+	for counts
+		if value is
+			1 then 5
+			2 then 6
+			else rest
+List Numbers
+	named.List is (5, 6, 7)
+	for counts
+		if value is
+			1 then 5
+			2 then 6
+			else 7
+Find(limit Number) Texts
+	named.Find(5) is ("a", "b", "c")
+	NamedCounts((1, 4)).Find(5) is Error
+	for counts
+		if value < limit
+			if value is
+				1 then "a"
+				2 then "b"
+				3 then "c"
+		else
+			"big"
+HasEven(count Number) Boolean
+	named.HasEven(0)
+	NamedCounts((1, 3)).HasEven(0) is false
+	for counts
+		if value + count is
+			2 then true
+			4 then true
+			else false

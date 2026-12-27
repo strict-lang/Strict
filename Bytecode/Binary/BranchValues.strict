@@ -18,6 +18,11 @@ constant add = "Add"
 constant addText = "add"
 constant sum = "sum"
 constant any = "any"
+constant unfound = Node(NodeKind.ElseValue, "", Unmatched)
+constant collecting = (sum, product, list, addText, any)
+constant cases = Selector.children.Last.children
+constant tested = Selector.children(0)
+constant choosing = BodyParser("Named Texts", "\tfor 3", "\t\tif index is", "\t\t\t1 then \"a\"", "\t\t\t2 then \"b\"", "\t\t\telse \"c\"").Block(1, 1).children(0).children.Last
 Rewritten(body Node) Node
 	BranchValues("Text").Rewritten(selecting).children(0).children.Last.children.Last.Kind is NodeKind.ElseValue
 	Returning.Rewritten(Mixed).children is Mixed.children and Returning.Rewritten(Mixed).Kind is NodeKind.Body
@@ -25,11 +30,32 @@ Rewritten(body Node) Node
 	BranchValues(TypeName.None).Rewritten(Chained).children(0).children.Last.children(0).Kind is NodeKind.Number
 	if mode is TypeName.None
 		return body
-	start = ChainStart(body)
+	spread = mode is in collecting then Spread(body) else body
+	start = ChainStart(spread)
 	mutable statements = List(Mutable(Node))
-	for body.children
+	for spread.children
 		statements.Add(index >= start then Branch(Default(value)) else value)
 	Node(NodeKind.Body, body.text, statements)
+Spread(body Node) Node
+	BranchValues(list).Spread(Mixed) is Mixed
+	BranchValues(list).Spread(choosing).Lines("").First is "if index is 1"
+	BranchValues(list).Rewritten(choosing).children.Last.children.Last.children.Last.text is add
+	if body.children.Length is 0 or MethodBodies.IsSelector(body.children.Last) is false
+		return body
+	selector = Default(body.children.Last)
+	chain = Chain(selector.children(0), selector.children.Last.children)
+	Node(NodeKind.Body, body.text, body.children.Slice(0, body.children.Length - 1) + chain, body.line)
+Chain(asked Node, answers Nodes) Nodes
+	Returning.Chain(tested, cases + cases + unfound).Last.Kind is NodeKind.Else
+	Returning.Chain(tested, cases + cases)(1).Kind is NodeKind.ElseIf
+	Returning.Chain(tested, List(Node) + unfound).First.children.Last.children.First.Kind is NodeKind.Return
+	for answers
+		given = value.children.Last
+		result = given is Unmatched then Node(NodeKind.Return, "", given, value.line) else given
+		body = Node(NodeKind.Body, "", result, value.line)
+		condition = Node(NodeKind.Binary, asked.text, (asked.children(0), value.children(0)), value.line)
+		branch = Node(index is 0 then NodeKind.If else NodeKind.ElseIf, "", (condition, body), value.line)
+		value.Kind is NodeKind.ElseValue then Node(NodeKind.Else, "", body, value.line) else branch
 Default(node Node) Node
 	BranchValues("Boolean").Default(Selector).children.Last.children.Last.children(0) is Unmatched
 	BranchValues("Texts").Default(Selector).children.Last.children.Last.Kind is NodeKind.ElseValue
@@ -38,10 +64,9 @@ Default(node Node) Node
 	BranchValues("Text").Default(Selector).children.Last.children(0) is Selector.children.Last.children(0)
 	if mode is in ("", TypeName.None) or MethodBodies.IsSelector(node) is false
 		return node
-	cases = node.children.Last
-	unmatched = Node(NodeKind.ElseValue, "", Unmatched)
-	all = cases.children.Last.Kind is NodeKind.ElseValue then cases.children else cases.children + unmatched
-	Node(node.Kind, node.text, (node.children(0), Node(cases.Kind, cases.text, all, cases.line)), node.line)
+	body = node.children.Last
+	all = body.children.Last.Kind is NodeKind.ElseValue then body.children else body.children + unfound
+	Node(node.Kind, node.text, (node.children(0), Node(body.Kind, body.text, all, body.line)), node.line)
 ChainStart(body Node) Number
 	Returning.ChainStart(Chained) is 0
 	Returning.ChainStart(Mixed) is 2
@@ -95,7 +120,7 @@ Loop(line Node) Node
 	Returning.Wrap(Value).children(0) is Value
 	BranchValues(list).Loop(Looping).children.Last.children.Last.text is add
 	Returning.Loop(Looping).children.Last.children.Last.Kind is NodeKind.Identifier
-	if mode is not in (sum, product, list, addText, any)
+	if mode is not in collecting
 		return line
 	heads = line.children.Slice(0, line.children.Length - 1)
 	Node(NodeKind.For, line.text, heads + LastWrap(line.children.Last), line.line)
