@@ -125,11 +125,12 @@ Remove(folder Text) Number
 		Directory.Delete(folder)
 	removed
 RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
-	Folders.RunFolders(List(Text)) is 0
+	Folders.RunFolders(List(Text)) is 0 and Folders.RunFolders(List(Text) + "version") is 0
 	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0
-	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(CommandLimit.Allow, limit = limit))
-		rerun = ToolRunner(Process.Current.executable).RetrySlow(arguments(index), value, limit > 1)
+	runner = CachePrune.Runner(Process.Current.executable)
+	for Process.RunToolBatch(runner, arguments, ToolOptions(CommandLimit.Allow, limit = limit))
+		rerun = ToolRunner(runner).RetrySlow(arguments(index), value, limit > 1)
 		if (rerun.Output + rerun.error).Replace("\r", "").Trim is not ""
 			logger.Log((rerun.Output + rerun.error).Replace("\r", "").Trim)
 		if rerun.exitCode is not 0
