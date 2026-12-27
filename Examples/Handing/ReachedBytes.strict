@@ -35,6 +35,18 @@ Add(bytes Bytes, at Number) Number
 	ReachedBytes.Add((7, 8), 1) is 15
 	ReachedBytes.Add((7, 8), 2) is fault
 	bytes(at) + bytes(0) + bytes(at) - bytes(at)
+Sum(by Number) Number
+	ReachedBytes((5, 6, 7, 8)).Sum(1) is 21
+	ReachedBytes((5, 6, 7, 8)).Sum(-1) is 19
+	ReachedBytes((5, 6, 7, 8)).Sum(-3) is 21
+	ReachedBytes((5, 6, 7, 8)).Sum(-5) is fault
+	ReachedBytes((5, 6, 7, 8)).Sum(2) is fault
+	for 3
+		items(value + by)
+Sum(first Number, last Number, by Number) Bytes
+	long.Sum(3, 7, -4) is (171, 3, 6, 9)
+	for Range(first, last)
+		long.Sum(value + by) % wrap
 Grow(count Number, by Number) Bytes
 	ReachedBytes((7, 8)).Grow(3, 0) is (7, 8, 7, 8, 7)
 	ReachedBytes((7, 8)).Grow(3, 1) is (7, 8, 8, 8, 8)

@@ -8,7 +8,8 @@ constant Started = loopCompared + bodyStarted
 constant rowOffsets = ("    %t8s = arith.addi %t6wh0, %t6whz : i64", "    %t10s = arith.addi %t6wh1, %t6whz : i64", "    %t11s = arith.subi %t6gs, %t10s : i64")
 constant indexScaled = ("    %t12s = arith.constant 4 : i64", "    %t13s = arith.muli %t11s, %t12s : i64", "    %t14s = arith.addi %t8s, %t13s : i64")
 constant Computed = rowOffsets + indexScaled
-constant Checking = ("    %t15whl = arith.fptosi %n_pixels : f64 to i64", "    %t15whi = arith.cmpi ult, %t14s, %t15whl : i64", "    cf.cond_br %t15whi, ^bb15whole, ^bb15wholefailed", "  ^bb15wholefailed:")
+constant Checking = ("    %t15whl = arith.fptosi %n_pixels : f64 to i64", "    %t15whi = arith.cmpi ult, %t14s, %t15whl : i64", "    cf.cond_br %t15whi, ^bb15whole(%t14s : i64), ^bb15wholebehind")
+constant Behind = ("  ^bb15wholebehind:", "    %t15whr = arith.addi %t14s, %t15whl : i64", "    %t15whj = arith.cmpi ult, %t15whr, %t15whl : i64", "    cf.cond_br %t15whj, ^bb15whole(%t15whr : i64), ^bb15wholefailed", "  ^bb15wholefailed:")
 constant failedIndex = ("    %t15whf = arith.sitofp %t14s : i64 to f64", "    llvm.store %t15whf, %r12 : f64, !llvm.ptr", "    %fw15l = llvm.load %v_pixels : !llvm.ptr -> f64", "    %fw15i = llvm.load %r12 : !llvm.ptr -> f64")
 constant shapeBits = ("    %fw15n = llvm.mlir.addressof @sShape_Row_3_15 : !llvm.ptr", "    %fw15nb = func.call @strict_bits(%fw15n) : (!llvm.ptr) -> f64")
 constant hoistedRead = ("    %fw15x = func.call @strict_hoisted_byte_read(%b_pixels, %h_pixels, %n_pixels, %fw15i, %fw15nb, %k_pixels, %fw15l) : (!llvm.ptr, !llvm.ptr, f64, f64, f64, i64, f64) -> f64")
@@ -17,7 +18,7 @@ constant traceTarget = ("  ^fwbb16e:", "    %fw16tw = llvm.mlir.addressof @wShap
 constant Valued = "    %fw16tr = func.call @strict_traced_checked(%fw16v, %fw16tw, %fw16twl, %p1, %p2, %p3, %zero)"
 constant traced = (Valued + " : (f64, !llvm.ptr, i64, f64, f64, f64, f64) -> f64", "    return %fw16tr : f64", "  ^fwbb17:", "    llvm.unreachable")
 constant Failing = failedIndex + shapeBits + hoistedRead + failureChecked + traceTarget + traced
-constant Reading = ("  ^bb15whole:", "    %t15whp = llvm.getelementptr %b_pixels[%t14s] : (!llvm.ptr, i64) -> !llvm.ptr, i8", "    %t15whb = llvm.load %t15whp : !llvm.ptr -> i8", "    %t15s = arith.extui %t15whb : i8 to i64")
+constant Reading = ("  ^bb15whole(%t15whq: i64):", "    %t15whp = llvm.getelementptr %b_pixels[%t15whq] : (!llvm.ptr, i64) -> !llvm.ptr, i8", "    %t15whb = llvm.load %t15whp : !llvm.ptr -> i8", "    %t15s = arith.extui %t15whb : i8 to i64")
 constant Stepped = ("    %t17s = arith.addi %t6u0, %t15s : i64", "    %t6whnext = arith.addi %t6ki, %t6whone : i64", "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)")
 constant tText = "    %t"
 constant f64ToI64 = " : f64 to i64"
@@ -113,12 +114,21 @@ Read(at Number) Texts
 	name = entry.texts(0)
 	read = tText + at + "wh"
 	inside = read + "i = arith.cmpi ult, " + offset + ", %t" + at + "whl : i64"
-	branch = "    cf.cond_br %t" + at + "whi, ^bb" + at + "whole, ^bb" + at + "wholefailed"
-	slot = read + "p = llvm.getelementptr %b_" + name + "[" + offset + "] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+	branch = cfCondBr + "%t" + at + "whi, ^bb" + at + whole + "(" + offset + " : i64), ^bb" + at + "wholebehind"
+	slot = read + "p = llvm.getelementptr %b_" + name + "[%t" + at + "whq] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 	widened = tText + at + "s = arith.extui %t" + at + "whb : i8 to i64"
 	byte = (read + "b = llvm.load %t" + at + "whp : !llvm.ptr -> i8", widened)
-	checked = (read + "l = arith.fptosi %n_" + name + f64ToI64, inside, branch, bbText + at + "wholefailed:")
-	checked + Fail(at, offset) + (bbText + at + "whole:", slot) + byte
+	checked = (read + "l = arith.fptosi %n_" + name + f64ToI64, inside, branch)
+	checked + Return(at, offset) + Fail(at, offset) + (bbText + at + whole + "(%t" + at + "whq: i64):", slot) + byte
+Return(at Number, offset Text) Texts
+	Row.Return(15, "%t14s") is Behind
+	name = "%t" + at + "wh"
+	label = "^bb" + at + whole
+	length = ", " + name + "l : i64"
+	moved = IrText.Indent + name + "r" + arithAddi + offset + length
+	inside = IrText.Indent + name + "j = arith.cmpi ult, " + name + "r" + length
+	branch = cfCondBr + name + "j, " + label + "(" + name + "r : i64), " + label + "failed"
+	("  " + label + "behind:", moved, inside, branch, "  " + label + "failed:")
 Fail(at Number, offset Text) Texts
 	BodyWiring.WholeLoop(Row).Fail(15, "%t14s").Last is "    llvm.unreachable"
 	converted = tText + at + "whf = arith.sitofp " + offset + i64ToF64
@@ -127,7 +137,7 @@ Fail(at Number, offset Text) Texts
 	generic = GpuKernel(function, position).Rename(nested, "w")
 	(converted, stored) + generic + ("  ^fwbb" + (at + 2) + ":", "    llvm.unreachable")
 Exited Texts
-	BodyWiring.WholeLoop(Row).Looped is Computed + Checking + Failing + Reading + Stepped
+	BodyWiring.WholeLoop(Row).Looped is Computed + Checking + Behind + Failing + Reading + Stepped
 	Row.Exited(0) is "  ^loop6wholeexit:"
 	Row.Exited.Last is "    cf.br ^loop6exit"
 	Row.Exited(2) is "    llvm.store %t6whw0, %v_sum : f64, !llvm.ptr"
