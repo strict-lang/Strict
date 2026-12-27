@@ -12,9 +12,9 @@ constant copying = "\"llvm.intr.memcpy\""
 constant memory = "llvm."
 constant calculated = ("add", "sub", "mul", "udiv", "urem", "and", "or", "shl", "lshr", "icmp", "select", "ptrtoint", "inttoptr", "zext", "trunc", "bitcast")
 Written Text
-	Sample.Written.Split("\n").Slice(0, 3) is ("if_oeq 0 #1.0 >1 >3", "mov 1 #1.0", "jump >5")
-	Sample.Written.Split("\n").Slice(3, 3) is ("call_d_d 2 @Go 0", "mov 1 2", "return 1")
-	StepCells(StepFusion(StepUses(StepUses.Split(Steps))).Steps, Inputs).Written
+	Sample.Written.Split("\n").Slice(0, 3) is ("if_oeq 0 #1.0 >1 >3", "mov 1 #1.0", "jump >4")
+	Sample.Written.Split("\n").Slice(3, 2) is ("call_d_d 1 @Go 0", "return 1")
+	StepCells(StepCopies(StepUses(StepFusion(StepUses(StepUses.Split(Steps))).Steps)).Steps, Inputs).Written
 Inputs Texts
 	Sample.Inputs is ("%p0")
 	header = lines.First

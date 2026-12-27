@@ -1,0 +1,78 @@
+has uses StepUses
+has origins Numbers
+constant Copying = "mov"
+constant Named = "%"
+constant address = "@"
+constant whole = "fptosi"
+constant unknown = ("unknown", "")
+constant Copied = StepForward(StepUses(StepUses.Split(("mov %u %s", "mulf %v %u %u", "mov %s #2.0", "addf %w %s %u"))), (0, 1, 2, 3))
+constant Tested = StepForward(StepUses(StepUses.Split(("oeq %c %a #2.0", "uitofp %n %c", "oeq %d %n #0x3FF0000000000000", "if %d >b >e", "^b", "mov %u %a", "return %a", "^e", "return %u"))), (0, 1, 2, 3, 3, 5, 6, 3, 8))
+Steps List(Texts)
+	Copied.Steps is StepUses.Split(("mov %u %s", "mulf %v %s %s", "mov %s #2.0", "addf %w #2.0 %u"))
+	Tested.Steps.Slice(2, 2) is StepUses.Split(("mov %d %c", "if_oeq %a #2.0 >b >e"))
+	Tested.Steps.Last is ("return", "%u")
+	mutable written = Dictionary(Text, Number)
+	mutable made = List(Mutable(Texts))
+	mutable start = 0
+	for uses.steps
+		start = origins(index) < 0 then index else start
+		for Hidden(made, origins(index), index)
+			written(value) = made.Length
+		made.Add(Fuse(Forward(value, made, written, start), made, written, start))
+		written(Result(made.Last)) = index
+	made
+Hidden(made List(Texts), origin Number, end Number) Texts
+	Copied.Hidden(StepUses.Split(("mov %a %b", "negf %c %a", "store %c $0 %a")), 0, 3) is ("%c", "")
+	Copied.Hidden(List(Texts), -1, 5).Length is 0
+	if origin < 0 or origin + 1 >= end
+		return List(Text)
+	for made.Slice(origin + 1, end - origin - 1)
+		Result(value)
+Result(step Texts) Text
+	Copied.Result(("mov", "%a", "%b")) is "%a" and Copied.Result(("return", "%a")) is ""
+	uses.IsWriting(step) then step(1) else ""
+Forward(step Texts, made List(Texts), written Dictionary(Text, Number), start Number) Texts
+	Copied.Forward(("negf", "%c", "%b"), StepUses.Split("mov %b %a"), Dictionary(("%b", 0)), 0) is ("negf", "%c", "%a")
+	Copied.Forward(("return", "%b"), StepUses.Split("mov %b %a"), Dictionary(("%b", 0)), 0) is ("return", "%a")
+	Copied.Forward(("negf", "%b", "%c"), StepUses.Split("mov %b %a"), Dictionary(("%b", 0)), 0) is ("negf", "%b", "%c")
+	first = uses.IsWriting(step) then 2 else 1
+	for step
+		index >= first and value.StartsWith(Named) then Source(Define(value, made, written, start), value) else value
+Source(definition Texts, name Text) Text
+	Copied.Source(("mov", "%b", "%a"), "%b") is "%a" and Copied.Source(("mov", "%b", "@f"), "%b") is "%b"
+	Copied.Source(("negf", "%b", "%a"), "%b") is "%b"
+	definition.First is Copying and definition.Last.StartsWith(address) is false then definition.Last else name
+Define(name Text, made List(Texts), written Dictionary(Text, Number), start Number) Texts
+	Copied.Define("%b", StepUses.Split("mov %b %a"), Dictionary(("%b", 0)), 0) is ("mov", "%b", "%a")
+	Copied.Define("%b", StepUses.Split("mov %b %a"), Dictionary(("%b", 0)), 1) is unknown
+	Copied.Define("%b", StepUses.Split(("mov %b %a", "negf %a %c")), Dictionary(("%b", 0), ("%a", 1)), 0) is unknown
+	Copied.Define("%b", StepUses.Split("negf %b %b"), Dictionary(("%b", 0)), 0) is unknown
+	at = name is in written then written(name) else Number.NotFound
+	if at < start or at >= made.Length
+		return unknown
+	for made(at)
+		if index > 1 and value is in written and written(value) >= at
+			return unknown
+	made(at)
+Fuse(step Texts, made List(Texts), written Dictionary(Text, Number), start Number) Texts
+	Copied.Fuse(("fptosi", "%b", "#0x405F400000000000"), List(Texts), Dictionary(Text, Number), 0) is ("mov", "%b", "$125")
+	name = step.First
+	if name is whole and StepConstant(step.Last).Whole is not ""
+		return (Copying, step(1), StepConstant(step.Last).Whole)
+	if name is "if"
+		return Branch(step, Define(step(1), made, written, start))
+	if name is "eq" and step.Last is "$1" and IsBoolean(Define(step(2), made, written, start))
+		return (Copying, step(1), step(2))
+	if name is not "oeq" or step.Last is not StepConstant.One
+		return step
+	number = Define(step(2), made, written, start)
+	isSame = number.First is "uitofp" and IsBoolean(Define(number.Last, made, written, start))
+	isSame then (Copying, step(1), number.Last) else step
+Branch(step Texts, test Texts) Texts
+	Copied.Branch(("if", "%c", ">b", ">d"), ("oeq", "%c", "%a", "%b")) is ("if_oeq", "%a", "%b", ">b", ">d")
+	Copied.Branch(("if", "%c", ">b", ">d"), unknown) is ("if", "%c", ">b", ">d")
+	test.First is in StepFusion.Tests then StepFusion(uses).Branch(step, test) else step
+IsBoolean(definition Texts) Boolean
+	Copied.IsBoolean(("olt", "%a", "%b", "%c")) and Copied.IsBoolean(("call_b_d", "%a", "@f", "%b"))
+	Copied.IsBoolean(("load8", "%a", "%b", "$0")) is false and Copied.IsBoolean(unknown) is false
+	definition.First is in StepFusion.Tests or definition.First.StartsWith("call_b_")

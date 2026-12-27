@@ -1,0 +1,29 @@
+has uses StepUses
+constant opening = ("addf %t %a #1.0", "mov %s %t", "mov %u %s", "mulf %v %u %u", "mov %s #2.0", "addf %w %s %u", "store %a $0 %w")
+constant closing = ("^b", "addf %x %s %v", "return %x")
+constant Sample = StepCopies(StepUses(StepUses.Split(opening + closing)))
+Steps List(Texts)
+	Sample.Steps.Slice(0, 3) is StepUses.Split(("addf %s %a #1.0", "mov %u %s", "mulf %v %s %s"))
+	Sample.Steps.Slice(3, 3) is StepUses.Split(("addf %w #2.0 %u", "store %a $0 %w", "^b"))
+	Sample.Steps.Slice(6, 2) is StepUses.Split(("addf %x #2.0 %v", "return %x"))
+	joined = StepUses(Joined)
+	origins = StepChains(joined).Origins
+	StepReads(StepForward(StepUses(StepForward(joined, origins).Steps), origins)).Needed
+Joined List(Texts)
+	Sample.Joined.Slice(0, 2) is StepUses.Split(("addf %s %a #1.0", "mov %u %s")) and Sample.Joined.Length is 9
+	counts = uses.Counted
+	mutable joined = List(Mutable(Texts))
+	for uses.steps
+		if index > 0 and IsResult(value, uses.steps(index - 1), counts)
+			joined(joined.Length - 1) = joined.Last.Slice(0, 1) + value(1) + joined.Last.Slice(2, joined.Last.Length - 2)
+		else
+			joined.Add(value)
+	joined
+IsResult(step Texts, last Texts, counts Dictionary(Text, Number)) Boolean
+	Sample.IsResult(("mov", "%s", "%t"), ("addf", "%t", "%a", "%a"), Dictionary(("%t", 1)))
+	Sample.IsResult(("mov", "%s", "%t"), ("addf", "%t", "%a", "%a"), Dictionary(("%t", 2))) is false
+	Sample.IsResult(("mov", "%s", "%t"), ("cell", "%t", "2"), Dictionary(("%t", 1))) is false
+	Sample.IsResult(("mov", "%s", "%t"), ("store", "%t", "$0", "%a"), Dictionary(("%t", 1))) is false
+	if step.First is not StepForward.Copying or uses.IsWriting(last) is false or last.First is StepFusion.Area
+		return false
+	step(2) is last(1) and counts(step(2)) is 1

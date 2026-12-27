@@ -189,11 +189,13 @@ static double __attribute__((noinline)) enter(const method* callee, const cell* 
 	const body* made = __atomic_load_n(&callee->body, __ATOMIC_ACQUIRE);
 	if (__builtin_expect(!made, 0))
 		made = prepare((method*)callee);
-	cell* frame = (cell*)__builtin_alloca((size_t)(made->cells + 2) * sizeof(cell)) + 1;
+	/* a method that reads none of its inputs names no cells for them, they are still written */
+	int64_t cells = made->cells > count ? made->cells : count;
+	cell* frame = (cell*)__builtin_alloca((size_t)(cells + 2) * sizeof(cell)) + 1;
 	for (int64_t index = 0; index < count; index++)
 		frame[index] = values[index];
 	/* told_places finds the methods a thread is in by these marks, none stays behind when a method ends */
-	volatile cell* mark = frame + made->cells;
+	volatile cell* mark = frame + cells;
 	mark->i = (int64_t)callee ^ (int64_t)mark;
 #ifdef STEP_TAIL
 	double result = ((handler)made->code->p)(made->code, frame, made->pool);

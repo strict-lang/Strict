@@ -74,7 +74,8 @@ Load Text native
 	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll"
 	StepImage("value kStepImage $5").Load is "" and StepCode.IsCompiled("kStepImage")
 	StepImage("method StepImage 12\nreturn #7").Load is "" and StepCode.Enter("StepImage", List(Number)) is 7
-	StepImage("method StepImage 13\nreturn #0.8").Load is "" and StepCode.Enter("StepImage", List(Number)) is 0.8
+	StepImage("method StepImage 13\nreturn #0.8").Load is ""
+	StepCode.Enter("StepImage", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)) is 0.8
 	StepImage("method A 1\nreturn #-1.25\n\nmethod B 2\nreturn #2e3").Load is ""
 	StepCode.Enter("A", List(Number)) is -1.25 and StepCode.Enter("B", List(Number)) is 2000
 	StepCode.Load(text)

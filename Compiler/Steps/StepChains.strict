@@ -1,0 +1,43 @@
+has uses StepUses
+constant BlockStart = "^"
+constant target = ">"
+constant ended = ("return", "jump")
+constant opening = ("oeq %c %a #1.0", "if %c >b >d", "^b", "mov %a #2.0", "return %a", "^d", "negf %e %a", "^f", "jump >g")
+constant Sample = StepChains(StepUses(StepUses.Split(opening + "^h" + "jump >g" + "^g" + "return %e")))
+Origins Numbers
+	Sample.Origins is (0, 1, 1, 3, 4, 1, 6, 7, 8, -1, 10, -1, 12)
+	counts = uses.Counted
+	jumps = Jumps
+	mutable start = 0
+	for uses.steps
+		origin = Origin(index, counts, jumps)
+		isKept = origin >= start
+		start = isKept then start else index
+		isKept then origin else Number.NotFound
+Jumps Dictionary(Text, Number)
+	Sample.Jumps(">b") is 1 and Sample.Jumps(">g") is 10
+	mutable jumps = Dictionary(Text, Number)
+	for uses.steps
+		place = index
+		for value
+			if value.StartsWith(target)
+				jumps(value) = place
+	jumps
+Origin(place Number, counts Dictionary(Text, Number), jumps Dictionary(Text, Number)) Number
+	Sample.Origin(2, Sample.uses.Counted, Sample.Jumps) is 1
+	Sample.Origin(5, Sample.uses.Counted, Sample.Jumps) is 1
+	Sample.Origin(7, Sample.uses.Counted, Sample.Jumps) is 7
+	Sample.Origin(9, Sample.uses.Counted, Sample.Jumps) is -1
+	Sample.Origin(11, Sample.uses.Counted, Sample.Jumps) is -1
+	name = uses.steps(place).First
+	label = target + name.Substring(1)
+	if name.StartsWith(BlockStart) is false
+		return place
+	isEntered = place is 0 or IsEnd(uses.steps(place - 1)) is false
+	if label is not in counts
+		return isEntered then place else Number.NotFound
+	isEntered or counts(label) > 1 or jumps(label) > place then Number.NotFound else jumps(label)
+IsEnd(step Texts) Boolean
+	Sample.IsEnd(("return", "%a")) and Sample.IsEnd(("if_olt", "%a", "%b", ">c", ">d"))
+	Sample.IsEnd(("negf", "%a", "%b")) is false
+	step.First is in ended or step.First.StartsWith("if")
