@@ -1,0 +1,52 @@
+has logger
+constant program = "SmallCard"
+constant tight = "STRICT_GPU_MEMORY=2300"
+constant sums = "sums 48 of 64000000, wide "
+constant refused = "wide Error: Gpu"
+constant noDevice = "No GPU ran the small program: a card that is almost full was not checked"
+constant checked = "A loop uses the last megabytes of a small card, one that needs more than the card is an Error and the program goes on"
+constant adding = (
+	"has logger",
+	"Filled(count Number, offset Number) Numbers",
+	"\tSmallCard(Logger).Filled(2, 1) is (1, 2)",
+	"\tfor count",
+	"\t\tindex + offset",
+	"Added(left Numbers, right Numbers) Numbers",
+	"\tSmallCard(Logger).Added((1, 2), (3, 4)) is (4, 6)",
+	"\tfor left",
+	"\t\tvalue + right(index)",
+	"Wide(count Number) Text",
+	"\tSmallCard(Logger).Wide(2) is \"2\"",
+	"\tmade = Filled(count, 0)",
+	"\tmade is Error then (made to Text).Lines.First else (made.Last + 1) to Text",
+	"Run",
+	"\tright = Filled(64000000, 2)",
+	"\tmutable kept = Added(Filled(64000000, 1), right)",
+	"\tfor 5",
+	"\t\tkept = Added(kept, right)",
+	"\tlogger.Log(\"sums \" + kept(5) + \" of \" + kept.Length + \", wide \" + Wide(400000000))",
+	"\tlogger.Log(\"then \" + Added(right, right)(1) + \", open \" + (GpuMemory.Stamped >= 0))"
+)
+Run Number
+	folder = "obj/output/SmallCard" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	result = Check(folder)
+	Directory.Delete(folder)
+	if result is Error
+		return result
+	logger.Log(result)
+	0
+Check(folder Text) Text slow
+	code = Text.Combine(adding, "\n")
+	ran = CheckGpuResidency.BuiltAndRan(folder, program, code, ("STRICT_GPU=all", "STRICT_GPU_WAIT=2", tight))
+	ran is Error then ran else Judge(ran)
+Judge(output Text) Text
+	CheckSmallCard.Judge("sums 48 of 64000000, wide Error: GpuBusy: 1 MB\nthen 6, open true") is checked
+	CheckSmallCard.Judge("sums 48 of 64000000, wide 400000000\nthen 6, open false") is noDevice
+	CheckSmallCard.Judge("sums 48 of 64000000, wide 400000000\nthen 6, open true") is Error
+	CheckSmallCard.Judge("Error: GpuMemoryFull") is Error
+	if "open false" is in output
+		return noDevice
+	hasGoneOn = sums is in output and refused is in output and "then 6" is in output
+	hasGoneOn then checked else Error("SmallCardEndedTheProgram: " + output)
