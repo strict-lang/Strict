@@ -18,7 +18,8 @@ Ask(setting = Process.Variable(switch)) Texts
 	Running.Ask(Scripted.Linking) is ("steps", "Examples/Sum.strict")
 	IsStepped(setting) then (Scripted.Linking, arguments(1)) else arguments
 Find(given Text) Text
-	Running.Find("examples/Sum.strict").EndsWith("Examples/Sum.strict")
+	Running.Find("Examples/Sum.strict").EndsWith("Examples/Sum.strict")
+	RealPath.IsOther or Running.Find("examples/Sum.strict").EndsWith("Examples/Sum.strict")
 	RealPath.Follow(File(given).Exists then RealPath.Spell(given.Replace("\\", "/")) else TypeSource.Case(given))
 Inputs(source Text) Text native
 	Running.Inputs("Examples/Sum.strict") is "" and Stepping.Inputs("Examples/Sum.strict").Length is 32

@@ -157,7 +157,7 @@ Unpack(outputs Texts) List(List(ZipEntry))
 	NativeChunks.Unpack(List(Text) + Unsaved).First.Length is 0
 	for outputs
 		BinaryFile(value).Unpack(WholeFile(value).SealedBytes)
-Pack(chunks List(Texts), unpacked List(List(ZipEntry)), byName Dictionary(Text, TypeEntry), limit = InlineLimit) List(Bytes)
+Pack(chunks List(Texts), unpacked List(List(ZipEntry)), byName Dictionary(Text, TypeEntry), limit = InlineLimit) List(Bytes) native
 	File(plainFile + ChunkStamps.StampExtension).Write("") is not Error
 	NativeChunks("*").Save(plainFile, ".", NativeFolder.Hellos) is not Error
 	constant plain = NativeChunks.Unpack(List(Text) + plainFile)
@@ -173,7 +173,7 @@ Pack(chunks List(Texts), unpacked List(List(ZipEntry)), byName Dictionary(Text, 
 		isPlain = byName.Length > 0 and value.Length > count + limit
 		types = isPlain then Decode(value, count, byName) else List(TypeEntry)
 		types.Length < count then List(Byte) else FolderBuild.PackChunk("", types, count, byName)
-Mains(prepared List(Texts), chunks List(Texts)) Dictionary(Text, TypeEntry)
+Mains(prepared List(Texts), chunks List(Texts)) Dictionary(Text, TypeEntry) native
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Mains(((Saving, Saving), (helloPath, "")), greeted)(helloPath).Name is helloName
 	NativeChunks.Mains((List(Text) + Saving, List(Text) + helloPath), hellos).Length is 0
@@ -187,7 +187,7 @@ Mains(prepared List(Texts), chunks List(Texts)) Dictionary(Text, TypeEntry)
 			if value is in changed and value is not in own
 				mains(value) = Lead(output, index)
 	mains
-Lead(output Text, position Number) TypeEntry
+Lead(output Text, position Number) TypeEntry native
 	NativeChunks.Lead(Unsaved, 0).Name is ""
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Lead(Saving, 1).Name is helloName and NativeChunks.Lead(Saving, 99).Name is ""
