@@ -1,0 +1,9 @@
+has amount Number
+from(text)
+	Cents("2.5").amount is 250
+	Cents(7).amount is 7
+	Cents(text to Number * 100)
+Twice Cents
+	Cents("1.5").Twice.amount is 300
+	Cents(4).Twice.amount is 8
+	Cents(amount * 2)

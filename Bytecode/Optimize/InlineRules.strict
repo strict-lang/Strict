@@ -16,6 +16,8 @@ constant Eight = Inliner.Summing.Slice(0, 3) + Inliner.Summing.Slice(0, 3) + Inl
 constant Mixing = MethodEntry(Inliner.Plain, instructions = Eight)
 constant Long = MethodEntry(Inliner.Plain, instructions = Eight.Slice(0, 3) + Eight)
 constant Adding = MethodEntry("", List(MemberEntry), "", (InstructionEntry.Binary(InstructionType.Add, (0, 0, 0)), InstructionEntry.Return(0)))
+constant Making = MethodEntry(Adding, Name = Implicit.From)
+constant Single = TypeEntry("Strict/Examples/Money", Inliner.Elements, List(MethodEntry))
 constant recursing = MethodEntry(Adding, instructions = Inliner.Again.instructions + Adding.instructions)
 constant Valued = MethodEntry(Adding, instructions = List(InstructionEntry) + Placeholder.instructions.First + Adding.instructions)
 constant Reloaded = MethodEntry(Adding, instructions = List(InstructionEntry) + Adding.instructions.First + Placeholder.instructions)
@@ -43,7 +45,8 @@ Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	if IsSmall is false or IsReplaceable(type) is false
 		return false
 	isOwn = IsOwn(call)
-	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
+	isKept = callee.Name is Implicit.From and type.Changing.Length is 1
+	own = isOwn and isKept is false and type.Name is owner.Name and IsContained(MemberNames(owner))
 	member = isOwn or StructLanes(types, typeMap = typeMap).Members(type).Length > 0 then "" else Wrap(type)
 	wrapped = member is not "" and HasOwnCall is false and IsContained((member, Implicit.Value))
 	pure = IsPure and callee.Name is not "" and callee.Name is not Implicit.From and IsContained(List(Text))
@@ -58,6 +61,7 @@ IsOwn(call InstructionEntry) Boolean
 	Listing.Fits(Linker.Go, Linker.Go, StructLanes.Constructed) is false
 	Listing.Fits(Inliner.Caller, Inliner.Listed, StructLanes.Constructed) is false
 	InlineRules(recursing).Fits(Cached, Linker.Reading, Inliner.Scaled) is false
+	InlineRules(Making).Fits(Single, Single, StructLanes.Constructed) is false
 	call.payload(6 + call.payload(3) + call.payload(5 + call.payload(3))) is not 1
 IsBound(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.IsBound(Inliner.Listed, Inliner.Listed, Inliner.CallingY)
