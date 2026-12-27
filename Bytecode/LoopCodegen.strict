@@ -143,9 +143,11 @@ AnyTrue(body Node) Node
 	MethodCodegen.Plain.Generate(MethodCodegen.LoopBody, MethodCodegen.NoScope, TypeName.Number).instructions.Length is 7
 	Plain.AnyTrue(DoubledBody).Kind is NodeKind.Body
 	Plain.AnyTrue(DoubledBody).children.Last is Node(NodeKind.Boolean, "false")
+	Plain.AnyTrue(BranchLoops).children(0).children.Last.children(0).children.Last.children(0).Kind is NodeKind.If
 	mutable statements = List(Mutable(Node))
+	start = body.children.Last.Kind is NodeKind.For then body.children.Length - 1 else BranchValues(any).ChainStart(body)
 	for body.children
-		statements.Add(index is body.children.Length - 1 then BranchValues(any).Branch(value) else value)
+		statements.Add(index >= start then BranchValues(any).Branch(value) else value)
 	Node(NodeKind.Body, body.text, statements + Node(NodeKind.Boolean, "false"))
 Start(block CodeBlock, returnType Text, aggregation Text) CodeBlock
 	Plain.Start(CodeBlock.Empty, TypeName.Number, sum).instructions.Length is 2

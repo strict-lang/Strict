@@ -12,6 +12,7 @@ constant Selector = selecting.children(0)
 constant Unmatched = Parser(Tokenizer("Error(\"NoCaseMatched\")").Tokens).Parse
 constant list = "list"
 constant product = "product"
+constant earlier = BodyParser("Picked Numbers", "\tif 1 > 2", "\t\tfor 3", "\t\t\tindex", "\telse", "\t\tlist").Block(1, 1)
 constant elseText = "Else"
 constant elseIf = "ElseIf"
 constant add = "Add"
@@ -130,10 +131,17 @@ LastLoop(body Node) Node
 	Returning.LastLoop(LoopCodegen.BranchLoops).Kind is NodeKind.For
 	Returning.LastLoop(LoopCodegen.DoubledBody).Kind is NodeKind.For
 	Returning.LastLoop(MethodCodegen.IfBody).Kind is NodeKind.Number
+	Returning.LastLoop(earlier).Kind is NodeKind.For
 	if body.children.Length is 0
 		return body
 	last = body.children.Last
-	last.Kind is in ("If", elseIf, elseText) and last.HasBody then LastLoop(last.children.Last) else last
+	if last.Kind is not in ("If", elseIf, elseText) or last.HasBody is false
+		return last
+	for body.children.Slice(ChainStart(body), body.children.Length - ChainStart(body))
+		loop = LastLoop(value.children.Last)
+		if loop.Kind is NodeKind.For
+			return loop
+	LastLoop(last.children.Last)
 Reduction(line Node) Text
 	Returning.Reduction(Node(NodeKind.Binary, "+", (Value, Value))) is ""
 	Returning.Reduction(Node(NodeKind.Identifier, "value")) is ""

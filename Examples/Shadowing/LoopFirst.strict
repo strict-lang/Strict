@@ -1,0 +1,39 @@
+has marks Numbers
+Doubled Numbers
+	LoopFirst(1, 2, 3).Doubled is (2, 4, 6)
+	LoopFirst(1, 2).Doubled is (1, 2)
+	if marks.Length > 2
+		for marks
+			value * 2
+	else
+		marks
+Total Number
+	LoopFirst(1, 2, 3).Total is 6
+	LoopFirst(1, 2).Total is 7
+	LoopFirst(1).Total is 1
+	if marks.Length > 2
+		for marks
+			value
+	else if marks.Length > 1
+		7
+	else
+		marks.First
+Joined Text
+	LoopFirst(1, 2, 3).Joined is "123"
+	LoopFirst(1, 2).Joined is "few"
+	if marks.Length > 2
+		for marks
+			value to Text
+	else
+		"few"
+HasBig Boolean
+	LoopFirst(1, 2, 3).HasBig
+	LoopFirst(1, 2, 2).HasBig is false
+	LoopFirst(1, 5).HasBig
+	LoopFirst(1, 4).HasBig is false
+	if marks.Length > 2
+		for marks
+			value > 2
+	else
+		for marks
+			value > 4
