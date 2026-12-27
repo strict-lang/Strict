@@ -101,7 +101,7 @@ IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(OwnedSlot.Owner.function).IsOwned("listResult0") is false
 	Ownership(runnerFn).IsOwned(ErrorCodegen.Tested) is false
 	isItem = name.IndexOf("(") > 0 or function.method.Name is TestCodegen.Runner and name is ErrorCodegen.Tested
-	isTemporary = isItem or name is in Temporaries or name.StartsWith(listResult) or name.StartsWith("conditional")
+	isTemporary = isItem or name is in Temporaries or name.StartsWith(listResult) or name.IndexOf("conditional") >= 0
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
 	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)
 IsReference(name Text) Boolean

@@ -1,0 +1,19 @@
+has limit Number
+Give(number) Spot
+	FailedSpot(0).Give(1) is Spot(5, 6)
+	FailedSpot(0).Give(0) is Error("Mine: 0")
+	number is limit then Error("Mine: " + number) else Spot(5, 6)
+Below(start Number) Number
+	FailedSpot(0).Below(4) is 18
+	FailedSpot(0).Below(2) is Error("Mine: 0")
+	mutable total = 0
+	for 3
+		total = total + Give(start - index).down
+	total
+Collect(start Number) Text
+	FailedSpot(0).Collect(2) is "(5, 6)(5, 6)"
+	FailedSpot(0).Collect(1) is Error("Mine: 0")
+	mutable text = ""
+	for 2
+		text = text + Give(start - index)
+	text

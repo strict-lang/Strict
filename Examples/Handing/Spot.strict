@@ -1,0 +1,5 @@
+has across Number
+has down Number
+Turned Spot
+	Spot(1, 2).Turned is Spot(2, -1)
+	Spot(down, -across)
