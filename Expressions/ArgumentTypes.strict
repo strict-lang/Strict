@@ -335,8 +335,10 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Sizing.IsMismatch("Count", "Character") is false
 	Listing.Match(List(Text) + "Character", List(Text) + TypeName.Number, "List(Mutable(Number))", "Add") is 0
 	members = inference.types.MembersOf(instance).types
+	named = inference.types.ParametersOf(instance, method, arguments.Length)
+	isWhole = arguments.Length is members.Length or (named - inference.types.MembersOf(instance).names).Length > 0
 	isMade = method is Implicit.From and (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
-	isMade then Number.NotFound else Mismatch(arguments, types)
+	isMade and isWhole then Number.NotFound else Mismatch(arguments, types)
 Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""
 	Sizing.IsBaseMismatch(TypeName.Number, "Count") is false
@@ -345,6 +347,8 @@ Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.IsMismatch("Size", "Size") is false
 	Sizing.IsMismatch("Count", "Xyz") is false
 	Sizing.Arguments(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ("Area")
+	constant tagging = ArgumentTypes(TypeInference(HiddenType.Tagged, Shapes))
+	tagging.Match((TypeName.Number, TypeName.Text), (TypeName.Text, TypeName.Number), "Tag", Implicit.From) is 0
 	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", TypeName.Number) is false
 	Odd.IsBaseMismatch(TypeName.Text, "Character") is false and Odd.IsBaseMismatch(TypeName.Text, "Word") is false
 	for Range(call.Kind is NodeKind.MethodCall then 1 else 0, call.children.Length)

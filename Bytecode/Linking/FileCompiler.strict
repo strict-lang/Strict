@@ -223,6 +223,12 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	""
 LineOf(lines Texts, name Text) Number
 	FileCompiler.LineOf(("has logger", "has numbr"), "Numbr") is 2
+	FileCompiler.LineOf(("has Items Numbers", "Put(item)", "\tItems.Add(item)"), "Item") is 2
+	named = name(0).Lower + name.Substring(1)
+	for lines
+		words = Tokenizer(value).Tokens
+		if name is in words or named is in words
+			return index + 1
 	for lines
 		if value.Lower.IndexOf(name.Lower) >= 0
 			return index + 1

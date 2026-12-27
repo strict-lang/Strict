@@ -26,6 +26,12 @@ constant lengthed = Parser(Tokenizer("g.Length").Tokens).Parse
 constant Held = Scope(List(Text) + "g", List(Text) + "G")
 constant Rowed = KnownTypes(("G", "Count"), (KnownTypes.NoMembers, Scope("row", "Number")), (Scope("Count", "Texts"), KnownTypes.NoMembers), KnownTypes.NoMemberPair)
 constant Rows = HiddenType(TypeInference(Rowed, KnownTypes.NoMemberPair))
+constant Tagged = KnownTypes(
+	("Tag", "Shape"),
+	(Scope(("shape", "Label", "Size"), ("Shape", "Text", "Number")), KnownTypes.NoMembers),
+	KnownTypes.NoMemberPair,
+	(Scope(("from", "from types"), ("Label,Size", "Text,Number")), Scope(" trait", "true"))
+)
 constant useOuter = ", use outer."
 Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning) is ""
