@@ -149,8 +149,10 @@ SkipHints(lines Texts) Texts
 Reasons(lines Texts) Texts
 	ReleaseFolder(Logger, user).Reasons(("Test passed: a in A at A.strict:line 2", "  got: 2")) is ("  got: 2")
 	ReleaseFolder(Logger, user).Reasons(("a", "FileNotFound: b")) is ("FileNotFound: b")
+	ReleaseFolder(Logger, user).Reasons((ToolRunner.Calm + "A", "b")) is (ToolRunner.Calm + "A")
 	mutable reasons = List(Mutable(Text))
 	for lines
-		if value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0 or value.StartsWith("  got:")
+		isPlaced = value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0
+		if isPlaced or value.StartsWith("  got:") or value.StartsWith(ToolRunner.Calm)
 			reasons.Add(value)
 	reasons.Length > 0 then reasons else lines.Slice((lines.Length - 1).Maximum(0), lines.Length.Minimum(1))

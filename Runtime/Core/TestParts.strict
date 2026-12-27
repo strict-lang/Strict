@@ -6,11 +6,17 @@ constant Named = TestParts("whoami")
 constant TimedOut = "timed out"
 constant failing = ProcessResult(2, "a", "x")
 constant passing = ProcessResult(0, "b", "")
+constant late = ProcessResult(1, "Test too slow: a", "")
 constant stopped = ProcessResult(Process.TimedOutExitCode, "c", TimedOut)
 Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	count = Count(types, cores)
-	count is 1 then Alone("") else Join(Parts(count, Pieces(count, types)))
+	count is 1 then Repeat(Alone("")) else Join(Parts(count, Pieces(count, types)))
+Repeat(first ProcessResult) ProcessResult slow
+	Echo.Repeat(failing) is failing and Echo.Repeat(passing) is passing
+	Named.Repeat(late).HasSucceeded and TestParts("noSuchStrictTool").Repeat(late).HasFailed
+	isTold = Process.Variable(ToolRunner.SlowSetting) is ToolRunner.Told
+	isTold is false and ToolRunner.IsTooSlowOnly(first) then Alone("") else first
 Count(types Number, cores Number) Number
 	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 8 and Echo.Count(400, 6) is 4 and Echo.Count(400, 1) is 1
 	Echo.Count(3, 96) is 3 and Echo.Count(1, 96) is 1

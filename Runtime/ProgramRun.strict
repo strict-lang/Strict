@@ -103,6 +103,29 @@ Tests(targets List(TypeEntry), isQuiet Boolean, quietUntil Number) Numbers
 	for targets
 		ignore(TestBudget.Rest(SlowTests.Count(value)))
 		Machine(machine, isQuiet = isQuiet, quietUntil = quietUntil).RunTests(value.Name)
+IsSlowOnly(counts Numbers, setting = Process.Variable(ToolRunner.SlowSetting)) Boolean
+	ProgramRun.IsSlowOnly((0, TestCodegen.SlowStep * 2), "") and ProgramRun.IsSlowOnly((0, 0), "") is false
+	ProgramRun.IsSlowOnly((TestCodegen.SlowStep, 1), "") is false
+	ProgramRun.IsSlowOnly((0, TestCodegen.SlowStep), ToolRunner.Told) is false
+	total = SumFailures(counts)
+	mutable late = 0
+	for counts
+		late = late + SlowTests.Slow(value)
+	setting is not ToolRunner.Told and late > 0 and late is total
+Repeat(targets List(TypeEntry), counts Numbers) Numbers slow
+	ProgramRun(Machine.Hello).Repeat(List(TypeEntry) + TypeEntry.HelloLogger, List(Number) + TestCodegen.SlowStep) is (0)
+	ProgramRun(Machine.Hello).Repeat(List(TypeEntry) + TypeEntry.HelloLogger, 0) is (0)
+	for targets
+		counts(index) is 0 or IsInTime(value.Name) then 0 else counts(index)
+IsInTime(typeName Text) Boolean slow
+	ProgramRun(Machine.Hello).IsInTime("HelloLogger")
+	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).IsInTime("HelloLogger") is false
+	ignore(logger.Capture(true))
+	failed = machine.RunTests(typeName)
+	ignore(logger.Capture(false))
+	if failed is 0
+		logger.Log(ToolRunner.Calm + typeName)
+	failed is 0
 SumFailures(counts Numbers) Number
 	ProgramRun.SumFailures((0, 2, TestCodegen.SlowStep + 1)) is 4
 	mutable total = 0

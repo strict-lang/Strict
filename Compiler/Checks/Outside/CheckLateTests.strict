@@ -2,6 +2,8 @@ has logger
 constant Late = "obj/output/LateTests/Nap.strict"
 constant Wrong = "obj/output/WrongTests/Doze.strict"
 constant Quick = "obj/output/QuickTests/Wake.strict"
+constant Once = "obj/output/OnceTests/Rush.strict"
+constant mark = "obj/output/OnceTests/Rushed"
 constant buildSeconds = CommandLimit.Scale(60)
 constant server = "STRICT_SERVER"
 constant slot = "STRICT_SLOT"
@@ -9,9 +11,21 @@ constant slowTests = "STRICT_SLOW_TESTS"
 constant variables = (server, slot, LaterTests.Switch, slowTests)
 constant builds = "build "
 constant checks = "check "
+constant tests = "test "
+constant unitOnce = tests + Once + " unit"
+constant napName = "Nap"
 constant LimitText = " ms, the limit is 200 ms"
 constant tooSlow = "Test too slow: Nap.Busy("
 constant judged = "A slow test with the right result does not stop a plain build, a wrong one and a release do"
+constant calm = "All tests passed in "
+constant hurried = (
+	"\tisLate = File(\"" + mark + "\").Exists is false",
+	"\tFile(\"" + mark + "\").Write(\"x\")",
+	"\tstarted = Process.Elapsed",
+	"\tfor as long as isLate and Process.Elapsed - started < seconds",
+	"\t\tignore(started)",
+	"\t3"
+)
 constant busy = "Busy(seconds Number) Number"
 constant waiting = (
 	"\tstarted = Process.Elapsed",
@@ -37,10 +51,10 @@ Values Texts
 	for variables
 		Process.Variable(value)
 Prepare slow
-	for (Late, Wrong, Quick)
+	for (Late, Wrong, Quick, Once)
 		Directory.Delete(Path(value).PathOnly.text)
-	File(Late).Write(Lines("Nap", "0.5) is 3"))
-	File(Wrong).Write(Lines("Doze", "0.5) is 4"))
+	File(Late).Write(Lines(napName, "1.5) is 3"))
+	File(Wrong).Write(Lines("Doze", "1.5) is 4"))
 	File(Quick).Write(Lines("Wake", "0.01) is 3"))
 Judge slow
 	Prepare
@@ -48,11 +62,19 @@ Judge slow
 	Expect(builds + Late, true, LimitText)
 	Expect(builds + Late + " " + Process.OperatingSystem.Lower, false, tooSlow)
 	Expect(checks + Path(Late).PathOnly.text, false, tooSlow)
-	Expect("test " + Late, false, tooSlow)
+	Expect(tests + Late, false, tooSlow)
 	Expect(builds + Quick + " " + Process.OperatingSystem.Lower, true, "QuickTests with all its tests and rules")
-	Expect(builds + Wrong, false, "Test failed: Doze.Busy(0.5) is 4")
+	Expect(builds + Wrong, false, "Test failed: Doze.Busy(1.5) is 4")
+	JudgeOnce(unitOnce, ToolRunner.Calm)
+	JudgeOnce(tests + Once + " native", calm)
+	JudgeOnce(builds + Once + " " + Process.OperatingSystem.Lower, ToolRunner.Calm, false)
+JudgeOnce(command Text, wanted Text, isGood = true) slow
+	Directory.Delete(Path(Once).PathOnly.text)
+	File(Once).Write(("Run Number", "\tRush.Busy(1.5) is 3", "\tRush.Busy(0) is 3", "\t0", busy) + hurried)
+	Expect(command, isGood, wanted)
 Serve slow
-	File(Late).Write(Lines("Nap", "0.6) is 3"))
+	JudgeOnce(unitOnce, ToolRunner.Calm)
+	File(Late).Write(Lines(napName, "1.6) is 3"))
 	Expect(builds + Late, true, LimitText)
 	Expect(checks + Late, false, tooSlow)
 	ignore(Process.RunTool(CheckTests.Tool, "stop", buildSeconds))

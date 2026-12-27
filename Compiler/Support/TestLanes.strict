@@ -133,7 +133,7 @@ IsUnsure(child TestChild) Boolean slow
 	isPassed = child.donePath is not "" and child.HasPassed
 	if test.path is "" or test.time > child.launched
 		return false
-	isStored = isPassed and (ToldSlow.IsTold(told) or IsStored(child))
+	isStored = isPassed and ToldSlow.IsTold(told) is false and IsStored(child)
 	isRepeated = child.path is in repeated and told.IndexOf(Forwarding.Stopped) < 0
 	if (isPassed then isStored else OpenTest.IsPlaced(told)) is false and isRepeated is false
 		return true

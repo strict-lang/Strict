@@ -13,7 +13,7 @@ constant told = "Slow test, only told: Nap.Busy("
 constant tell = "tell"
 constant tooSlow = "Test too slow: "
 constant endless = tooSlow + "Spin.Busy("
-constant failed = "Test failed: Doze.Busy(0.5) is 4"
+constant failed = "Test failed: Doze.Busy(1.5) is 4"
 constant judged = "With STRICT_SLOW_TESTS=tell a right slow test is only told, a wrong and an endless one still fail, nothing is kept for later or for other runs"
 Run Number slow
 	given = (Process.Variable(server), Process.Variable(setting), Process.Variable(slot))
@@ -29,8 +29,8 @@ Run Number slow
 	0
 Prepare slow
 	Directory.Delete(Folder)
-	File(Late).Write(CheckLateTests.Lines("Nap", "0.5) is 3"))
-	File(Wrong).Write(CheckLateTests.Lines("Doze", "0.5) is 4"))
+	File(Late).Write(CheckLateTests.Lines("Nap", "1.5) is 3"))
+	File(Wrong).Write(CheckLateTests.Lines("Doze", "1.5) is 4"))
 	File(Endless).Write(CheckLateTests.Lines("Spin", "1000000) is 3"))
 JudgeRight slow
 	platform = " " + Process.OperatingSystem.Lower
