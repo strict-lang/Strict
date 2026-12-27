@@ -65,7 +65,7 @@ Rest(end Texts, sharded GateShards) Text slow
 		)
 	)
 	count = rest.Length + end.Length
-	logger.Log("Checking the new strict with " + count + " programs, tests and folders side by side, 10 to 20 minutes")
+	logger.Log(Told(count, Width(commands.Length)))
 	ran = Beside(commands, labels)
 	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
 	refused = JudgeAll(rest, sharded.Merge(ran))
@@ -74,6 +74,11 @@ Rest(end Texts, sharded GateShards) Text slow
 	ignore(CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target))
 	Phases.Step("Built it twice more from nothing in new folders, both files have to be the same")
 	Guard(installed)
+Told(count Number, atOnce Number) Text
+	Missing.Told(49, 16) is "Checking the new strict with 49 programs, tests and folders, 16 at a time, 10 to 20 minutes"
+	Missing.Told(49, 3).EndsWith("3 at a time because little memory is free, this takes far longer")
+	time = atOnce < widest / 2 then " because little memory is free, this takes far longer" else ", 10 to 20 minutes"
+	"Checking the new strict with " + count + " programs, tests and folders, " + atOnce + " at a time" + time
 Guard(problem Text) Text slow
 	Missing.Guard("bad") is "bad" and Missing.Guard("") is ""
 	library = InstalledLibrary(target)
@@ -104,7 +109,7 @@ Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal)
 	(spare <= 0 then 1 else ToolRunner.Wave(spare, count, jobMemory)).Minimum(widest)
 JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
-	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of 43 run): ")
+	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of " + Programs.Length)
 	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).IndexOf("no.exe") > 0
 	for results
 		program = Programs(index)
@@ -128,7 +133,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 			return failed + previous + staysText + Intermediates.Told(last.Output + last.error)
 	""
 Commands Texts
-	Missing.Commands.Length is 43 and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
+	Missing.Commands.Length is Programs.Length and Text.Combine(Missing.Commands, " ").IndexOf("..") is -1
 	for Programs
 		Command(value)
 Cores(executed Number, processors Text) Number
@@ -143,7 +148,7 @@ Command(program Text) Text
 	other = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"" + target + "\" STRICT_SERVER= "
 	Intermediates.IsWindows then windows else other + started + "'"
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of 43 run): a b"
+	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of " + Programs.Length + " run): a b"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
