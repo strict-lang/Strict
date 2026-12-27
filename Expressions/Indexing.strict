@@ -22,6 +22,9 @@ constant Reading = Indexing(
 )
 constant Measuring = Indexing(KnownTypes.Measured)
 constant Sample = Indexing(KnownTypes.Sample)
+constant Varied = Scope(("others", "names", "other"), ("Numbers", "Texts", "Number"))
+constant paired = "List(Texts, Tag)"
+constant Ends = ("First", "Last")
 IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	Indexing(KnownTypes.Sample).IsIndexed("Count", "number", 1)
 	Triggers.IsIndexed("Trigger", "Position", 1)
@@ -67,3 +70,20 @@ HasNoParameters(type Text, method Text) Boolean
 	Sample.HasNoParameters("Count", "number")
 	parameters = types.ParameterScope(type)
 	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
+Pick(node Node, type Text) Text
+	Sample.Pick(Parser(Tokenizer("a(1)").Tokens).Parse, paired) is "Tag"
+	Sample.Pick(Parser(Tokenizer("a(b)").Tokens).Parse, paired) is ""
+	Sample.Pick(Parser(Tokenizer("a(2)").Tokens).Parse, paired) is ""
+	Sample.Pick(Parser(Tokenizer("a.First").Tokens).Parse, paired) is "Texts"
+	Sample.Pick(Parser(Tokenizer("a.Last").Tokens).Parse, paired) is "Tag"
+	Sample.Pick(Parser(Tokenizer("a.Last").Tokens).Parse, "List(Text, Tag)") is ""
+	held = type.StartsWith(ListFits.Opening) then ListFits(types).Unwrap(type) else List(Text)
+	if held.Length < 2 or (held - ListFits.Plain).Length < held.Length or node.children.Length is 0
+		return ""
+	if node.children.Length is 1 and node.text is in Ends
+		return node.text is Ends.First then held.First else held.Last
+	place = node.children.Last
+	for held
+		if place.Kind is NodeKind.Number and place.text is index to Text
+			return value
+	""

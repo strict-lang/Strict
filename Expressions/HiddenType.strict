@@ -196,13 +196,17 @@ Hold(node Node, scope Scope, current Scope) Text
 	Counting.Hold(Columns(Mixed).First, Counted, Counted) is "Number or Text"
 	Counting.Hold(Columns(Mixed).Last, Counted, Counted) is "Number"
 	Counting.Hold(Parser(Tokenizer("Number or Text").Tokens).Parse, Counted, Counted) is "Number or Text"
+	constant listed = Parser(Tokenizer("Dictionary((1, (1, 2)), (2, 4))").Tokens).Parse
+	Counting.Hold(Columns(listed).Last, Counted, Counted) is "Number or Numbers"
 	Counting.Hold(Parser(Tokenizer("(1, \"a\")").Tokens).Parse, Counted, Counted) is "List(Number, Text)"
 	if node.text is Keyword.Or
 		return inference.ConstructedType(node)
 	if node.text is not column
 		return inference.TypeOf(node, scope, current)
 	held = ListFits(inference.types).Elements(inference.Collect(node, scope, current))
-	held.Length is 1 then held.First else inference.TypeOf(node.children(0), scope, current)
+	if held.Length is 0
+		return inference.TypeOf(node.children(0), scope, current)
+	Text.Combine(held.Unique, TypeParts.OrText)
 Place(node Node, type Text) Text
 	Placing.Place(titled, "Tag") is TypeName.Text and Placing.Place(numbering, "Tag") is TypeName.Number
 	Placing.Place(numbering, unknown) is unknown and Placing.Place(titled, "Texts") is TypeName.Text
@@ -210,10 +214,21 @@ Place(node Node, type Text) Text
 	Placing.Place(outerCount, unknown) is unknown and Placing.Place(Node(NodeKind.Call, "tag"), "Tag") is unknown
 	if node.Kind is NodeKind.Member and node.children.Length > 0
 		return node.text is "index" and node.children(0).text is Implicit.Outer then TypeName.Number else unknown
-	element = inference.types.ElementType(type)
+	picked = Indexing(inference.types).Pick(node, type)
+	element = picked is "" then inference.types.ElementType(type) else picked
 	hasPlace = element is unknown and type is not unknown and node.children.Length > 0
 	name = hasPlace then IndexedValues(inference).Slot(node, type) else ""
 	name is "" then element else inference.types.MembersOf(type).TypeOf(name)
+IsLoose(node Node, indexed Text, scope Scope, current Scope) Boolean
+	Counting.IsLoose(Parser(Tokenizer("(others, names)(other)").Tokens).Parse, "", Indexing.Varied, Called)
+	Counting.IsLoose(Parser(Tokenizer("(others, names)(1)").Tokens).Parse, "", Indexing.Varied, Called) is false
+	Counting.IsLoose(Parser(Tokenizer("(1, \"a\")(1)").Tokens).Parse, "", Indexing.Varied, Called) is false
+	Counting.IsLoose(Parser(Tokenizer("(others, others)(other)").Tokens).Parse, "", Indexing.Varied, Called) is false
+	isWritten = node.Kind is NodeKind.Index and node.children(0).Kind is NodeKind.List
+	type = isWritten then inference.TypeOf(node.children(0), scope, current) else indexed
+	held = type.StartsWith(ListFits.Opening) then ListFits(inference.types).Unwrap(type) else List(Text)
+	isPlain = (held - ListFits.Plain).Length < held.Length
+	held.Unique.Length > 1 and isPlain is false and Indexing(inference.types).Pick(node, type) is ""
 Columns(node Node) List(Node)
 	HiddenType.Columns(Mixed).Length is 2 and HiddenType.Columns(Mixed.children(0)).Length is 0
 	HiddenType.Columns(Parser(Tokenizer("Dictionary((1, 2))").Tokens).Parse).Length is 0

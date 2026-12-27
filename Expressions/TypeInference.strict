@@ -239,7 +239,9 @@ MemberCallType(node Node, scope Scope, current Scope) Text
 	type = Overloads(types).Infer(node, instanceType, arguments)
 	isMember = node.text is Implicit.Value or Indexing(types).IsIndexed(instanceType, node.text, node.children.Length - 1)
 	isElement = node.Kind is NodeKind.MethodCall and isMember
-	isElement or type is unknown then HiddenType(value).Place(node, type) else type
+	picked = node.children.Length is 1 then Indexing(types).Pick(node, instanceType) else ""
+	placed = isElement or type is unknown then HiddenType(value).Place(node, type) else type
+	picked is "" then placed else picked
 ImplicitValueType(name Text, scope Scope) Text
 	NoInference.TypeOf(Parser(Tokenizer("(1, 2) + 3").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("f", Scope(("value", "outer"), ("G", "G"))) is "F"
