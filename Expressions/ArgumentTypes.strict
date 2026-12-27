@@ -418,6 +418,8 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	ArgumentTypes(TypeInference(DefaultInstance.Bags, Shapes)).IsBaseMismatch("Texts", "Bag") is false
 	Listing.IsBaseMismatch("Texts", "Dictionary(Text, Number)") and Listing.IsBaseMismatch("List(Number, Text)", "Numbers")
 	(Listing.IsBaseMismatch("Character", TypeName.Text) or Sizing.IsBaseMismatch(TypeName.Text, TypeName.Text)) is false
+	if HiddenType(inference).IsUntraited(argument, parameter)
+		return true
 	types = inference.types
 	fits = ListFits(types)
 	isComposite = Composition(types).IsComposite(parameter) and Instantiation.IsBaseName(parameter) is false
@@ -433,6 +435,7 @@ IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + TypeName.Generic)
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
 	Sizing.IsBaseMismatch("List(Size)", "Area")
+	ArgumentTypes(TypeInference(BranchTypes.Traited, Shapes)).IsBaseMismatch(TypeName.Text, "Checker")
 	Sizing.Copy(Copies(1), Counted, Counted) is "" and Sizing.Copy(Copies(2), Counted, Counted) is ""
 	Sizing.Copy(Copies(3), Counted, Counted) is ""
 	Sizing.Copy(Copies(5), Counted, Counted) is "" and Sizing.Copy(Copies(6), Counted, Counted) is ""

@@ -32,6 +32,8 @@ constant Tagged = KnownTypes(
 	KnownTypes.NoMemberPair,
 	(Scope(("from", "from types"), ("Label,Size", "Text,Number")), Scope(" trait", "true"))
 )
+constant checker = "Checker"
+constant Checking = HiddenType(TypeInference(BranchTypes.Traited, Nothing))
 constant useOuter = ", use outer."
 Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning) is ""
@@ -114,6 +116,19 @@ IsMethod(name Text, scope Scope, current Scope) Boolean
 	Counting.Ambiguous(Parser(Tokenizer("f(Count)").Tokens).Parse, Valued, Owning) is ""
 	isOwn = current.TypeOf(name) is not "" and inference.ConstantOf(scope.TypeOf(Implicit.SelfType), name) is ""
 	isOwn and inference.types.IsKnown(name)
+IsUntraited(type Text, trait Text) Boolean
+	Checking.IsUntraited(TypeName.Number, checker) and Checking.IsUntraited("Numbers", checker)
+	Checking.IsUntraited("Dictionary(Text, Number)", checker) and Checking.IsUntraited("Character", checker)
+	(Checking.IsUntraited("Desk", checker) or Checking.IsUntraited(TypeName.None, checker)) is false
+	(Checking.IsUntraited(TypeName.Number, "Guard") or Checking.IsUntraited(TypeName.Text, TypeName.Text)) is false
+	types = inference.types
+	isBase = Instantiation.IsBaseName(type) or type.StartsWith("Dictionary(") or types.IsPlural(type)
+	if types.ParameterScope(trait).TypeOf(" trait") is not "true" or isBase is false or type is TypeName.None
+		return false
+	for types.MethodsOf(trait).names
+		if types.DeclaredType(type, value, 3) is ""
+			return true
+	false
 Hint(origin Text, name Text) Text
 	HiddenType.Hint("local Size", "Size") is ", local Size hides the type Size, use outer.Size"
 	HiddenType.Hint("jobs.Outcome", "Outcome") is ", jobs.Outcome hides the type Outcome, use outer.Outcome"
