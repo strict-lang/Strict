@@ -126,15 +126,12 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 		return code is 0 then value else ScriptCache(value, code = 0)
 	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
 	File(scratch).InMemory(Text.Combine(lines, "\n"))
-	discovered = InferenceDisk(currentRoot).ChosenFiles(scratch, SourceFiles(currentRoot).Of(scratch))
-	missing = Mentions(lines).Missing(discovered)
+	found = InferenceDisk(currentRoot).ChosenFiles(scratch, SourceFiles(currentRoot).Of(scratch)) - scratch
+	issue = FileCompiler.Unfound(lines, found, skip is "" then Scripted.Path else skip)
 	File(scratch).InMemory("")
-	if missing.Length > 0
-		hint = missing.First + Discovery(missing).Hint(Repositories(".").InPlace(Repositories(".").Clones, missing.First))
-		line = FileCompiler.LineOf(lines, missing.First)
-		logger.Log(ResolveCheck.Locate(skip is "" then Scripted.Path else skip, line, "TypeNotFound: " + hint))
+	if issue is not ""
+		logger.Log(issue)
 		return ScriptCache(value, code = 1)
-	found = discovered - scratch
 	ScriptCache(WithBase(BaseOnly(found, skip), currentRoot, currentFolder), scope = place.Scope(found), home = home)
 MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")

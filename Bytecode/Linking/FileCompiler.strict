@@ -209,6 +209,18 @@ IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boole
 			unresolved = unresolved + checker.Members(value, Fusion.Read(value))
 	CachePrune.Judge(unresolved)
 	unresolved.Length is 0
+Unfound(lines Texts, files Texts, main Text) Text slow
+	FileCompiler.Unfound(("Run", "	Scene.Start"), TypeChoice.Scenes, "Main.strict").IndexOf("AmbiguousType: Scene") > 0
+	FileCompiler.Unfound(("Run", "	LogoApp/Scene.Start"), TypeChoice.Scenes, "Main.strict") is ""
+	FileCompiler.Unfound(("Run", "	UnfoundBody.Start"), noTexts, "Main.strict").IndexOf("TypeNotFound: UnfoundBody") > 0
+	missing = Mentions(lines).Missing(files)
+	if missing.Length > 0
+		hint = missing.First + Discovery(missing).Hint(Repositories(".").InPlace(Repositories(".").Clones, missing.First))
+		return ResolveCheck.Locate(main, LineOf(lines, missing.First), typeNotFound + hint)
+	for TypeChoice(lines).Ambiguous(ResolveCheck.TypeNames(files), main)
+		if value.IndexOf("AmbiguousType") > 0
+			return value
+	""
 LineOf(lines Texts, name Text) Number
 	FileCompiler.LineOf(("has logger", "has numbr"), "Numbr") is 2
 	for lines
