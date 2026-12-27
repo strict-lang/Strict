@@ -1,6 +1,6 @@
 has row Number
 Sown Texts
-	Sower(1).Sown is ("rose1", "tulip1")
+	Sower(1).Sown is (Seeds.Rose + "1", "tulip1")
 	for Seeds
 		value to Text + row
 Seeds Texts

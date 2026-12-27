@@ -120,8 +120,8 @@ LoopScope(statement Node, scope Scope) Scope
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
 	if statement.Kind is not NodeKind.For
 		return scope
-	isNaming = statement.HasValue and statement.children(0).children.Length is 0
-	isEnumerated = isNaming and inference.Enumerate(statement.children(0).text).Length > 0
+	all = statement.HasValue then inference.Enumerate(statement.children(0).text) else List(Text)
+	isEnumerated = all.Length > 0 and EnumLoop(shape.lines).Constants(statement, all, Methods).Length > 0
 	given = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
 	iterated = isEnumerated then statement.children(0).text else given
 	kept = Rebinding(scope).Forget(statement)

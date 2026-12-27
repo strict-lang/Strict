@@ -156,7 +156,7 @@ A single iterator is always `value`, two or more are named in one `for` instead 
 		if bitmap.IsInside(pixel, x, y)
 			bitmap.Colors(pixel + x + y * bitmap.Size.Width)
 ```
-`for 10` counts from 0 to 9, `for Range(2, 5)` gives 2, 3 and 4 (a bound, count or index with a fraction is cut to its whole number, `for Range(0.5, 3.5)` gives 0, 1 and 2), iterating an enum (a type of only constants) gives its constants, `for Tone` also beside an own method Tone (`for Tone(2)` and `for other.Tone` call the method). A value of an enum, the parameter `tone Tone` or `value` in `for Tone`, has the type of the enum and none of the operators and methods of Text or Number: write `value to Text + "!"` or `Number(level) + 1`. The constant itself is used directly, `Tone.Dark + "!"`. `for as long as condition` repeats while the condition holds:
+`for 10` counts from 0 to 9, `for Range(2, 5)` gives 2, 3 and 4 (a bound, count or index with a fraction is cut to its whole number, `for Range(0.5, 3.5)` gives 0, 1 and 2), iterating an enum (a type of only constants) gives its constants. Beside an own method Tone, `for Tone` gives the constants only when the file names one of them (`Tone.Dark`), else it calls the method, as `for Tone(2)` and `for other.Tone` do. A value of an enum, the parameter `tone Tone` or `value` in `for Tone`, has the type of the enum and none of the operators and methods of Text or Number: write `value to Text + "!"` or `Number(level) + 1`. The constant itself is used directly, `Tone.Dark + "!"`. `for as long as condition` repeats while the condition holds:
 ```
 GCD Number
 	GcdCalculator(48, 18).GCD is 6

@@ -1,6 +1,6 @@
 has fruits Texts
 Filled Texts
-	Basket(("apple", "pear")).Filled is ("rose", "tulip") and Florist.All.Length is 2
+	Basket(("apple", "pear")).Filled is ("apple1", "pear1") and Florist.All.Length is 2
 	for Seeds
 		value
 Seeds Texts

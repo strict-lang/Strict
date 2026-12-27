@@ -1,0 +1,21 @@
+has lines Texts
+constant Looping = Node(NodeKind.For, "", (Node(NodeKind.Identifier, "Tone"), Node(NodeKind.Body, "")))
+constant calling = Node(NodeKind.For, "", (Node(NodeKind.Call, "Tone", Looping.children), Node(NodeKind.Body, "")))
+constant owned = Scope(List(Text) + "Tone", List(Text) + "Texts")
+constant Tones = ("Dark", "Light")
+constant naming = EnumLoop(("Tone Texts", "\tTone.Light to Text"))
+Constants(loop Node, named Texts, methods Scope) Texts
+	naming.Constants(Looping, Tones, Scope(List(Text), List(Text))) is Tones
+	naming.Constants(Looping, Tones, owned) is Tones
+	naming.Constants(calling, Tones, owned).Length is 0
+	EnumLoop(List(Text) + "Tone Texts").Constants(Looping, Tones, owned).Length is 0
+	name = loop.children(0).text
+	isBare = loop.children(0).children.Length is 0
+	isBare and (methods.TypeOf(name) is "" or IsNamed(name, named)) then named else List(Text)
+IsNamed(type Text, named Texts) Boolean
+	naming.IsNamed("Tone", Tones) and naming.IsNamed("Tone", List(Text) + "Dark") is false
+	text = Text.Combine(lines, "\n")
+	for named
+		if text.IndexOf(type + "." + value) >= 0
+			return true
+	false

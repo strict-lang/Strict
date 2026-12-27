@@ -39,10 +39,10 @@ Enumerate(loop Node) Node
 	shading.Enumerate(shadeLoop).Kind is NodeKind.For and shading.values.inference.types.members.Length is 1
 	shading.Enumerate(calling).children(0).Kind is NodeKind.Call
 	constant owning = Repeating(ValueCodegen(shading.values, methods = Scope("Shade", "Texts")))
-	owning.Enumerate(shadeLoop).children(0).children.Length is 2
+	owning.Enumerate(shadeLoop) is shadeLoop
 	shading.Enumerate(Node(NodeKind.For, "", (Node(NodeKind.Body, "Shade"), Node(NodeKind.Body, "")))).HasValue is false
-	isNaming = loop.HasValue and loop.children(0).children.Length is 0
-	named = isNaming then values.inference.Enumerate(loop.children(0).text) else List(Text)
+	all = loop.HasValue then values.inference.Enumerate(loop.children(0).text) else List(Text)
+	named = all.Length is 0 then all else EnumLoop(values.target.shape.lines).Constants(loop, all, values.methods)
 	if named.Length is 0
 		return loop
 	type = loop.children(0).text
