@@ -113,11 +113,17 @@ LoopScope(statement Node, scope Scope) Scope
 		Node(NodeKind.For, "for"),
 		NoScope.With("index", "Number")
 	).TypeOf(OuterIndex) is "Number"
+	constant naming = Node(NodeKind.For, "", (Node(NodeKind.Identifier, "Sounds"), Node(NodeKind.Body, "")))
+	constant sounding = MethodBodies("Sounds", Sample, MemberConstants.Sounding.inference)
+	sounding.LoopScope(naming, NoScope).TypeOf("value") is "Sound"
 	if statement.Kind is in (NodeKind.If, NodeKind.ElseIf)
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
 	if statement.Kind is not NodeKind.For
 		return scope
-	iterated = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
+	isNaming = statement.HasValue and statement.children(0).children.Length is 0
+	isEnumerated = isNaming and inference.Enumerate(statement.children(0).text).Length > 0
+	given = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
+	iterated = isEnumerated then statement.children(0).text else given
 	kept = Rebinding(scope).Forget(statement)
 	marked = scope.TypeOf(Implicit.Index) is "" then kept else kept.With(OuterIndex, TypeName.Number)
 	marked.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, Element(iterated)).With("index", "Number")

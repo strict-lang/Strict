@@ -38,19 +38,16 @@ Enumerate(loop Node) Node
 	Plain.Enumerate(Counting) is Counting
 	shading.Enumerate(shadeLoop).Kind is NodeKind.For and shading.values.inference.types.members.Length is 1
 	shading.Enumerate(calling).children(0).Kind is NodeKind.Call
+	constant owning = Repeating(ValueCodegen(shading.values, methods = Scope("Shade", "Texts")))
+	owning.Enumerate(shadeLoop).children(0).children.Length is 2
 	shading.Enumerate(Node(NodeKind.For, "", (Node(NodeKind.Body, "Shade"), Node(NodeKind.Body, "")))).HasValue is false
-	named = IsNaming(loop) then values.inference.Enumerate(loop.children(0).text) else List(Text)
+	isNaming = loop.HasValue and loop.children(0).children.Length is 0
+	named = isNaming then values.inference.Enumerate(loop.children(0).text) else List(Text)
 	if named.Length is 0
 		return loop
 	type = loop.children(0).text
 	listed = Parser(Tokenizer("(" + type + "." + Text.Combine(named, ", " + type + ".") + ")").Tokens).Parse
 	Node(NodeKind.For, loop.text, (listed, loop.children.Last), loop.line)
-IsNaming(loop Node) Boolean
-	shading.IsNaming(shadeLoop) and shading.IsNaming(calling) is false
-	Repeating(ValueCodegen(shading.values, methods = Scope("Shade", "Texts"))).IsNaming(shadeLoop) is false
-	if loop.HasValue is false or loop.children(0).children.Length > 0
-		return false
-	values.methods.TypeOf(loop.children(0).text) is ""
 End(loop Node, looped CodeBlock, start CodeBlock) CodeBlock
 	Plain.End(
 		Countdown, CodeBlock.Empty,

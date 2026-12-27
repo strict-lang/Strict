@@ -1,0 +1,8 @@
+has row Number
+Sown Texts
+	Sower(1).Sown is ("rose1", "tulip1")
+	for Seeds
+		value to Text + row
+Seeds Texts
+	Sower(2).Seeds is ("rose2", "tulip2", "x")
+	Sown + "x"
