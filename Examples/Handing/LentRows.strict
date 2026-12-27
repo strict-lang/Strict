@@ -1,0 +1,14 @@
+has rows Numbers
+has word Text
+constant lent = LentRows((1, 2), "p")
+Give(other LentRows) Numbers
+	lent.Give(LentRows((4, 5), "q")) is (4, 5)
+	lent.Give(lent).Sum is 3
+	other
+Late(at Number) Numbers
+	lent.Late(1) is (1, 2)
+	lent.Late(4) is (4, 1, 2)
+	if at < 3
+		return value
+	given = List(Number) + at + Give(value)
+	given.Length > 3 then given.Slice(0, 3) else given
