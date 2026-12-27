@@ -20,6 +20,13 @@ Enter(inputs Numbers) Number
 	StepRun("Unknown", ("  func.func @Unknown() {", "    vector.print %a : f64", "  }")).Enter(5) is Error
 	problem = StepCode.Store(name, StepMethod(lines).Written)
 	problem is "" then StepCode.Enter(name, inputs) else Error(problem)
+Address(count Number) Number
+	StepRun("Addressed", List(Text)).Address(3000) is 7
+	mutable steps = "return #7"
+	for count
+		steps = steps + "\nload 1 &d_d@Single" + index + " $0\nload 1 &d_dd@Pair" + index + " $0"
+	problem = StepCode.Store(name, steps)
+	problem is "" then StepCode.Enter(name, List(Number)) else Error(problem)
 Connect(inputs Numbers) Number native
 	StepRun("Interpreted", interpreted).Connect(0) is 1
 	StepRun("Digits", digits).Connect(12345) is 5

@@ -407,8 +407,9 @@ static void find_linked(method* named)
 static int is_end(char letter) { return letter == ' ' || letter == '\n' || !letter; }
 
 /* Compiled code calls a method in steps at an address of its own: nothing is made while running, these small functions
-   are part of the program and each is given to one method */
-#define ENTRIES 2048
+   are part of the program and each is given to one method. Each type has some of its own for its lists and its copies:
+   a game of 300 types names 1050 methods with one value and 750 with two */
+#define ENTRIES 4096
 enum { ENTRY_d_iii, ENTRY_d_d, ENTRY_d_dd, ENTRY_i_d, ENTRY_b_dd, ENTRY_FORMS };
 static const method* entered[ENTRY_FORMS][ENTRIES];
 static int given[ENTRY_FORMS];
@@ -444,6 +445,8 @@ static NOT_INLINE _Bool run_b_dd(double a, double b, int index)
 	SIXTEEN(use, digits##B) SIXTEEN(use, digits##C) SIXTEEN(use, digits##D) SIXTEEN(use, digits##E) SIXTEEN(use, digits##F)
 #define MOST(use) BLOCK(use, 0x0) BLOCK(use, 0x1) BLOCK(use, 0x2) BLOCK(use, 0x3) BLOCK(use, 0x4) BLOCK(use, 0x5) \
 	BLOCK(use, 0x6) BLOCK(use, 0x7)
+#define ALL(use) MOST(use) BLOCK(use, 0x8) BLOCK(use, 0x9) BLOCK(use, 0xA) BLOCK(use, 0xB) BLOCK(use, 0xC) \
+	BLOCK(use, 0xD) BLOCK(use, 0xE) BLOCK(use, 0xF)
 #define SOME(use) BLOCK(use, 0x0)
 #define LOOP(index) static double entry_d_iii_##index(int64_t a, int64_t b, int64_t c) { return run_d_iii(a, b, c, index); }
 #define SINGLE(index) static double entry_d_d_##index(double a) { return run_d_d(a, index); }
@@ -451,8 +454,8 @@ static NOT_INLINE _Bool run_b_dd(double a, double b, int index)
 #define HASH(index) static int64_t entry_i_d_##index(double a) { return run_i_d(a, index); }
 #define SAME(index) static _Bool entry_b_dd_##index(double a, double b) { return run_b_dd(a, b, index); }
 MOST(LOOP)
-SOME(SINGLE)
-SOME(PAIR)
+ALL(SINGLE)
+ALL(PAIR)
 SOME(HASH)
 SOME(SAME)
 #define LOOP_PLACE(index) (void*)entry_d_iii_##index,
@@ -461,12 +464,12 @@ SOME(SAME)
 #define HASH_PLACE(index) (void*)entry_i_d_##index,
 #define SAME_PLACE(index) (void*)entry_b_dd_##index,
 static void* const loop_entries[] = { MOST(LOOP_PLACE) };
-static void* const single_entries[] = { SOME(SINGLE_PLACE) };
-static void* const pair_entries[] = { SOME(PAIR_PLACE) };
+static void* const single_entries[] = { ALL(SINGLE_PLACE) };
+static void* const pair_entries[] = { ALL(PAIR_PLACE) };
 static void* const hash_entries[] = { SOME(HASH_PLACE) };
 static void* const same_entries[] = { SOME(SAME_PLACE) };
 static const struct { const char* form; void* const* places; int count; } entries[ENTRY_FORMS] = {
-	{ "d_iii", loop_entries, 2048 }, { "d_d", single_entries, 256 }, { "d_dd", pair_entries, 256 },
+	{ "d_iii", loop_entries, 2048 }, { "d_d", single_entries, 4096 }, { "d_dd", pair_entries, 4096 },
 	{ "i_d", hash_entries, 256 }, { "b_dd", same_entries, 256 }
 };
 /* the address of a method, none when the form is unknown or all its entries are given */
