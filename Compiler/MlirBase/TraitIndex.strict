@@ -45,12 +45,19 @@ Flatten(table Dictionary(Text, Number)) Dictionary(Text, Number)
 	flattened
 Choices Texts
 	Chosen.Choices is ("Sizing", "Text") and Indexing.Choices.Length is 0
-	mutable names = List(Mutable(Text))
+	for chosen, name in TypeChoices, chosen
+		name
+TypeChoices List(Texts)
+	Chosen.TypeChoices is (List(Text), ("Sizing", "Text"))
 	for types
-		for value.members
-			names = names + Names(value.typeName)
-		for value.methods
-			names = names + MethodNames(value)
+		Choose(value)
+Choose(type TypeEntry) Texts
+	Chosen.Choose(KernelSamples.Sizing).Length is 0 and Chosen.Choose(Chosen.types.Last) is ("Sizing", "Text")
+	mutable names = List(Mutable(Text))
+	for type.members
+		names = names + Names(value.typeName)
+	for type.methods
+		names = names + MethodNames(value)
 	names
 MethodNames(method MethodEntry) Texts
 	Chosen.MethodNames(MethodEntry.Indexing).Length is 0

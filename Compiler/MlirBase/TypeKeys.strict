@@ -44,11 +44,20 @@ Edged Dictionary(Text, Text)
 	for types
 		name = TypeEntry.Base(value.Name)
 		edges(name) = (name is in edges then edges(name) else "") + own(index)
-	for type, member in types, type.members
-		if member.IsConstant
-			name = ConstantMark + member.Name
-			edges(name) = (name is in edges then edges(name) else "") + Mentions(member)
+	for rows, row in ConstantEdges, rows
+		end = row.IndexOf(",")
+		name = row.Substring(0, end)
+		edges(name) = (name is in edges then edges(name) else "") + row.Substring(end)
 	edges
+ConstantEdges List(Texts)
+	Zoomed.ConstantEdges.First is ("=Zoom,Strict,Number") and Holding.ConstantEdges.First.Length is 0
+	for types
+		ConstantRows(value)
+ConstantRows(type TypeEntry) Texts
+	Zoomed.ConstantRows(Zoomed.types.First) is ("=Zoom,Strict,Number")
+	for type.members
+		if value.IsConstant
+			ConstantMark + value.Name + Mentions(value)
 TypeEdges Texts
 	Holding.TypeEdges is (",Strict,Inner", "", "")
 	for types
