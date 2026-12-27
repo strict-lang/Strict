@@ -1,0 +1,76 @@
+has prior = InlinedMemory.Empty
+mutable Result = InlinedMemory.Empty
+constant Pairs = (StructLanes.Caller, StructLanes.Pair)
+constant doubling = MethodEntry(StructLanes.Squared, instructions = StructLanes.Squared.instructions + StructLanes.Squared.instructions)
+constant editedPairs = (StructLanes.Caller, TypeEntry(StructLanes.Pair, methods = List(MethodEntry) + doubling))
+constant inlinedPairs = Inliner(Pairs, true).Inlined
+constant remembered = InlinedMemory(
+	InlinedMemory.MapOf(Pairs),
+	InlinedMemory.MapOf(inlinedPairs),
+	InlinedMemory.MapOf(StructLanes(inlinedPairs).Split),
+	InliningPass.LaneKey(inlinedPairs)
+)
+constant whole = InliningPass(InlinedMemory(remembered, Kept = Dictionary(("Strict/Caller.Run", true))))
+constant emissionCheck = "STRICT_EMISSION_CHECK"
+constant noNames = Dictionary(Text, Boolean)
+constant differing = "InliningOfAnEditDiffers: "
+Inline(types List(TypeEntry)) List(TypeEntry)
+	InliningPass.Inline(Pairs) is StructLanes(inlinedPairs).Split
+	InliningPass(remembered).Inline(Pairs) is InliningPass.Inline(Pairs)
+	InliningPass(remembered).Inline(editedPairs) is InliningPass.Inline(editedPairs)
+	InliningPass(remembered).Inline(editedPairs) is not InliningPass.Inline(Pairs)
+	whole.Inline(Pairs) is InliningPass(InlinedMemory(InlinedMemory.Empty, Kept = whole.prior.Kept)).Inline(Pairs)
+	started = Process.Elapsed
+	changed = prior.Change(types)
+	if changed.Length + Flipped.Length is 0 and prior.Split.Length > 0 and types.Length is prior.raw.Length
+		Tell("inlining (0", types.Length, started)
+		Tell("struct lanes (0", types.Length, started)
+		Result = prior
+		return prior.Pick(types)
+	touched = MethodCallers(prior.raw).Of(types, changed, Flipped)
+	Expand(types, Affect(types, changed, touched), touched, started)
+Affect(types List(TypeEntry), changed Dictionary(Text, Boolean), touched Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	InliningPass(remembered).Affect(Pairs, noNames, Dictionary(("Strict/Pair.Squared", true))).Length is 1
+	whole.Affect(Pairs, Dictionary(("Strict/Pair", true)), noNames).Length is 0
+	if touched.Length > 0
+		return MethodCallers.Owners(touched)
+	Flipped.Length > 0 then noNames else prior.Affect(types, changed)
+Expand(types List(TypeEntry), affected Dictionary(Text, Boolean), touched Dictionary(Text, Boolean), started Number) List(TypeEntry)
+	InliningPass.Expand(Pairs, noNames, noNames, 0) is InliningPass.Inline(Pairs)
+	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined, prior.Kept, touched).Inlined
+	Tell("inlining (" + Count(affected, types), types.Length, started)
+	before = Process.Elapsed
+	key = touched.Length > 0 then prior.SkipsKey else LaneKey(expanded)
+	isSame = key is prior.SkipsKey and prior.Split.Length > 0
+	lanes = StructLanes(expanded, 0, TypePlace(expanded).Keys, isSame then affected else noNames, prior.Split)
+	split = StructLanes(lanes, touched = isSame then touched else noNames).Split
+	Tell("struct lanes (" + Count(isSame then affected else noNames, types), types.Length, before)
+	maps = (InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split))
+	Result = InlinedMemory(maps(0), maps(1), maps(2), key, Kept = prior.Kept, Used = prior.Kept)
+	Process.Variable(emissionCheck) is "1" and prior.raw.Length > 0 then Prove(types, split) else split
+Count(names Dictionary(Text, Boolean), types List(TypeEntry)) Number
+	InliningPass.Count(noNames, Pairs) is 2 and InliningPass.Count(whole.prior.Kept, Pairs) is 1
+	names.Length > 0 then names.Length else types.Length
+LaneKey(expanded List(TypeEntry)) Text
+	InliningPass.LaneKey(Pairs) is "Pair,|,Pair.from,|,Pair,|"
+	skips = LaneSkips(expanded)
+	Text.Combine(skips.lanes + "|" + skips.relevant + "|" + skips.structs + "|" + skips.fields, ",")
+Prove(types List(TypeEntry), split List(TypeEntry)) List(TypeEntry)
+	InliningPass.Prove(Pairs, StructLanes(inlinedPairs).Split) is InliningPass.Inline(Pairs)
+	InliningPass.Prove(Pairs, Pairs) is Error(differing + "Strict/Caller")
+	for InliningPass(InlinedMemory(InlinedMemory.Empty, Kept = prior.Kept)).Inline(types)
+		if value is not split(index)
+			return Error(differing + value.Name)
+	split
+Flipped Texts
+	whole.Flipped is ("Strict/Caller.Run") and InliningPass(remembered).Flipped.Length is 0
+	InliningPass(InlinedMemory(whole.prior, Used = whole.prior.Kept)).Flipped.Length is 0
+	Missing(prior.Kept, prior.Used) + Missing(prior.Used, prior.Kept)
+Missing(names Dictionary(Text, Boolean), others Dictionary(Text, Boolean)) Texts
+	InliningPass.Missing(whole.prior.Kept, noNames) is ("Strict/Caller.Run")
+	InliningPass.Missing(whole.prior.Kept, whole.prior.Kept).Length is 0
+	for names
+		if value.Key is not in others
+			value.Key
+Tell(step Text, total Number, started Number)
+	Phases.Report("Frontend / " + step + " of " + total + " types)", started)

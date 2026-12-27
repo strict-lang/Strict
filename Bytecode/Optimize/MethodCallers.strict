@@ -1,0 +1,112 @@
+has raw Dictionary(Text, TypeEntry)
+constant Types = (Inliner.Caller, Inliner.Listed, StructLanes.Pair)
+constant Sample = MethodCallers(InlinedMemory.MapOf(Types))
+constant ListChange = Dictionary(("Strict/List(Number)", true))
+constant summed = MethodEntry(Inliner.First, instructions = Inliner.Summing)
+constant ListedAgain = TypeEntry("Strict/List(Number)", Inliner.Listed.members, List(MethodEntry) + summed)
+constant renamedList = TypeEntry("Strict/List(Number)", Inliner.Listed.members, List(MethodEntry) + MethodEntry(Inliner.First, Name = "Z"))
+constant noChange = Dictionary(Text, Boolean)
+constant Untouched = Dictionary(("Strict/Other.Run", true))
+constant again = TypeEntry("Strict/Again", List(MemberEntry), List(MethodEntry) + Inliner.Again)
+Of(types List(TypeEntry), changed Dictionary(Text, Boolean), flipped = List(Text)) Dictionary(Text, Boolean)
+	Sample.Of(Types, Dictionary(Text, Boolean)).Length is 0
+	Sample.Of((Inliner.Caller, renamedList), ListChange).Length is 0
+	"Strict/Caller.Run" is in Sample.Of((Inliner.Caller, ListedAgain, StructLanes.Pair), ListChange)
+	"Strict/Pair.Squared" is not in Sample.Of((Inliner.Caller, ListedAgain, StructLanes.Pair), ListChange)
+	"Strict/Again.Again" is in Sample.Of((again, Inliner.Caller), noChange, List(Text) + "Strict/Caller.Run")
+	"Strict/Again.Again" is in Sample.Of((again, Inliner.Caller, ListedAgain), ListChange)
+	mutable found = List(Mutable(Text)) + flipped
+	for types
+		if value.Name is in changed
+			if IsBodyOnly(value) is false
+				return Dictionary(Text, Boolean)
+			found = found + Differing(value)
+	Close(types, Add(Dictionary(Text, Boolean), found))
+Close(types List(TypeEntry), touched Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	Sample.Close(Types, Dictionary(Text, Boolean)).Length is 0
+	calls = touched.Length > 0 then Calls(types) else List(Texts)
+	mutable result = touched
+	mutable added = Callers(calls, touched)
+	for as long as added.Length > 0
+		result = Add(result, added)
+		added = Callers(calls, result)
+	result
+Calls(types List(TypeEntry)) List(Texts)
+	Sample.Calls(Types).First is ("Strict/Caller.Run", "List(Number).X", "")
+	for types
+		TypeCalls(value)
+TypeCalls(type TypeEntry) Texts
+	Sample.TypeCalls(Inliner.Caller) is ("Strict/Caller.Run", "List(Number).X", "")
+	mutable result = List(Mutable(Text))
+	for type.methods
+		result.Add(type.Name + "." + value.Name)
+		for value.instructions
+			if value.kind is InstructionType.Invoke and value.texts.Length > 1
+				result.Add(TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1))
+		result.Add("")
+	result
+Callers(calls List(Texts), touched Dictionary(Text, Boolean)) Texts
+	Sample.Callers(Sample.Calls(Types), Dictionary(("List(Number).X", true))) is ("Strict/Caller.Run")
+	Sample.Callers(Sample.Calls(Types), Dictionary(("Pair.X", true))).Length is 0
+	mutable result = List(Mutable(Text))
+	for Search(calls, touched)
+		if value.Length > 0
+			result = result + value
+	result
+Search(calls List(Texts), touched Dictionary(Text, Boolean)) List(Texts)
+	Sample.Search(Sample.Calls(Types), Dictionary(("List(Number).X", true))).First is ("Strict/Caller.Run")
+	for calls
+		TypeCallers(value, touched)
+TypeCallers(calls Texts, touched Dictionary(Text, Boolean)) Texts
+	Sample.TypeCallers(("A.Go", "B.Go", "B.Go", "", "A.Run", "C.Go", ""), Dictionary(("B.Go", true))) is ("A.Go")
+	Sample.TypeCallers(("A.Go", "B.Go", ""), Dictionary(("B.Go", true), ("A.Go", true))).Length is 0
+	mutable result = List(Mutable(Text))
+	mutable name = ""
+	for calls
+		if name is "" or value is ""
+			name = value
+		else if value is in touched and name is not in touched
+			result.Add(name)
+			name = value
+	result
+Add(touched Dictionary(Text, Boolean), keys Texts) Dictionary(Text, Boolean)
+	"A.Go" is in Sample.Add(Dictionary(Text, Boolean), List(Text) + "Strict/A.Go")
+	Sample.Add(Untouched, List(Text) + "Strict/A.Go").Length is 4
+	mutable result = touched
+	for keys
+		dot = value.LastIndexOf(".")
+		name = value.Substring(dot + 1)
+		result(value) = true
+		result(TypeEntry.ShortName(value.Substring(0, dot)) + "." + name) = true
+		result(name) = true
+	result
+Owners(touched Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	Sample.Owners(Dictionary(("Strict/A.Go", true), ("Go", true))) is Dictionary(("Strict/A", true))
+	mutable result = Dictionary(Text, Boolean)
+	for touched
+		if value.Key.LastIndexOf(".") > 0
+			result(value.Key.Substring(0, value.Key.LastIndexOf("."))) = true
+	result
+Differing(type TypeEntry) Texts
+	Sample.Differing(ListedAgain) is ("Strict/List(Number).X") and Sample.Differing(Inliner.Listed).Length is 0
+	last = raw(type.Name)
+	for type.methods
+		if value is not last.methods(index)
+			type.Name + "." + value.Name
+IsBodyOnly(type TypeEntry) Boolean
+	Sample.IsBodyOnly(ListedAgain) and Sample.IsBodyOnly(again) is false
+	Sample.IsBodyOnly(renamedList) is false
+	Sample.IsBodyOnly(TypeEntry(Inliner.Listed, methods = List(MethodEntry))) is false
+	if type.Name is not in raw
+		return false
+	last = raw(type.Name)
+	if type.members is not last.members or type.methods.Length is not last.methods.Length
+		return false
+	for type.methods
+		if IsSameHead(value, last.methods(index)) is false
+			return false
+	true
+IsSameHead(first MethodEntry, second MethodEntry) Boolean
+	MethodCallers.IsSameHead(Inliner.First, ListedAgain.methods.First)
+	MethodCallers.IsSameHead(Inliner.First, Inliner.Calling) is false
+	first.Name is second.Name and first.declaredType is second.declaredType and first.parameters is second.parameters

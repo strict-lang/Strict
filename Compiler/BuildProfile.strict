@@ -13,8 +13,6 @@ constant inputsLabel = "Dependency inventory ("
 constant inputsSuffix = " inputs)"
 constant snapshotLabel = "Dependency snapshot"
 constant reusedPrefix = "1 of "
-constant typesLabel = " types)"
-constant ofLabel = " of "
 Reason(cache NativeCache, phase = "Compiler build cache") Text
 	started = Process.Elapsed
 	isDisabled = cache.IsEnabled is false or Intermediates.Stage(Process.Variable("STRICT_STAGE")) is not ""
@@ -88,41 +86,10 @@ Inline(types List(TypeEntry), prior = InlinedMemory.Empty) List(TypeEntry)
 			Text.Combine(LaneSkips(Inliner((StructLanes.Caller, StructLanes.Pair), true).Inlined).lanes, ",")
 		)
 	)
-	started = Process.Elapsed
-	changed = prior.Change(types)
-	if changed.Length is 0 and prior.Split.Length > 0 and types.Length is prior.raw.Length
-		Phases.Report("Frontend / inlining (0" + ofLabel + types.Length + typesLabel, started)
-		Phases.Report("Frontend / struct lanes (0" + ofLabel + types.Length + typesLabel, started)
-		inlined = prior
-		return prior.Pick(types)
-	affected = prior.Affect(types, changed)
-	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined, prior.Kept).Inlined
-	Phases.Report(
-		"Frontend / inlining (" + (
-			affected.Length > 0 then affected.Length else types.Length
-		) + ofLabel + types.Length + typesLabel,
-		started
-	)
-	before = Process.Elapsed
-	skips = LaneSkips(LaneSkips(expanded), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
-	key = Text.Combine(skips.lanes + "|" + skips.relevant + "|" + skips.structs + "|" + skips.fields, ",")
-	laneAffected = key is prior.SkipsKey and prior.Split.Length > 0 then affected else Dictionary(Text, Boolean)
-	split = StructLanes(
-		expanded,
-		typeMap = TypePlace(expanded).Keys,
-		affected = laneAffected,
-		previous = prior.Split
-	).Split
-	Phases.Report(
-		"Frontend / struct lanes (" + (
-			laneAffected.Length > 0 then laneAffected.Length else types.Length
-		) + ofLabel + types.Length + typesLabel,
-		before
-	)
-	inlined = InlinedMemory(
-		InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split), key, Kept = prior.Kept
-	)
-	split
+	mutable pass = InliningPass(prior)
+	result = pass.Inline(types)
+	inlined = pass.Result
+	result
 Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable("STRICT_STAGE"))
 	Directory.Create(stagePkg + "/obj") is not Error
 	File(stagePkg + "/strict" + pkgTools.Extension).Write("x") is not Error
