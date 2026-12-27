@@ -265,7 +265,7 @@ Elements(node Node, type Text, block CodeBlock) Node
 	converted.text is "value" and source is not "Range" then node else Node(NodeKind.Converted, type, (node, converted))
 Want(node Node, type Text, block CodeBlock) Node
 	Plain.Want(Letter, TypeName.Text, Lettered).children(1).text is TypeName.Text
-	Plain.Want(Letter, "", Lettered) is Letter
+	Plain.Want(Letter, "", Lettered) is Letter and Plain.Want(Ranged, "Numbers", Lettered) is Ranging
 	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "((1, 1))"
 	Plain.Want(ValueCodegen.One, TypeName.Text, Lettered) is ValueCodegen.One
 	Plain.Want(Letter, spelled, Lettered).children(1).text is TypeName.Character
@@ -278,7 +278,8 @@ Want(node Node, type Text, block CodeBlock) Node
 	isListed = types.IsPlural(type) and types.IsPlural(source)
 	wanted = isListed then types.ElementType(type) else type
 	given = isListed then types.ElementType(source) else source
-	isOther = PairParts(values).IsOther(given, wanted) or isLimited
+	isRanged = source is TypeName.Range and types.IsPlural(type)
+	isOther = PairParts(values).IsOther(given, wanted) or isLimited or isRanged
 	isOther and BranchValues.Returning.IsValue(node) then Convert(node, type, block) else node
 ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Lettered).children(0).text is "to"

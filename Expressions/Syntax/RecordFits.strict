@@ -22,3 +22,8 @@ IsRecord(type Text) Boolean
 IsPlain(type Text) Boolean
 	Sample.IsPlain("Text") and Sample.IsPlain("Numbers") and Sample.IsPlain("Plain") is false
 	valued.IsBase(type) or valued.IsList(type)
+IsSingle(item Text) Boolean
+	Sample.IsSingle("Number") and Sample.IsSingle("Number or Text") and Sample.IsSingle("Plain")
+	(Sample.IsSingle("Numbers") or Sample.IsSingle("Unknown") or Sample.IsSingle("Missing")) is false
+	first = TypeParts(item).Split(TypeParts.OrText).First
+	first is not in ValueFits.Open and valued.IsKnown(first) and valued.IsList(first) is false

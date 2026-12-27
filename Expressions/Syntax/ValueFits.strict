@@ -34,7 +34,10 @@ constant Sample = ValueFits(
 	)
 )
 constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
-constant open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
+constant Open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
+constant either = "List(Number or Text)"
+constant mapped = "Dictionary(Text, Text)"
+constant keyed = "List(Text, Number)"
 constant mixes = "List(Numbers)"
 constant plain = ("Boolean", "Number", "Text")
 constant listOf = "List("
@@ -61,7 +64,7 @@ Fits(given Text, wanted Text, depth Number) Boolean
 	Sample.Fits("Text", "Text", 1) and Sample.Fits("Texts", "Numbers", 0) and Sample.Fits("Unknown", "Number", 1)
 	Sample.Fits("Mutable(Number)", "Number", 1) and Sample.Fits("Number", "Missing", 1)
 	Sample.Fits("Number or Text", "Text", 2) and Sample.Fits("Number or Text", "Boolean", 2) is false
-	if depth is 0 or given is wanted or given is in open or TypeParts(wanted).Base is in open
+	if depth is 0 or given is wanted or given is in Open or TypeParts(wanted).Base is in Open
 		return true
 	first = TypeParts(TypeParts(given).Bare).Split(TypeParts.OrText)
 	second = TypeParts(TypeParts(wanted).Bare).Split(TypeParts.OrText)
@@ -86,24 +89,25 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	Sample.IsListFitting("Text", "Texts", 2) and Sample.IsListFitting("Text", "Numbers", 2) is false
 	Sample.IsListFitting("List(Text, Number)", "List(Text, Number)", 2) and Sample.IsListFitting("Numbers", mixes, 2)
 	Sample.IsListFitting("List(Number, Text)", "List(Text, Number)", 2) is false
-	Sample.IsListFitting("Dictionary(Text, Number)", "Dictionary(Text, Text)", 3) is false
-	Sample.IsListFitting("Text", "Unknowns", 2) and Sample.IsListFitting("Text", "Generics", 2)
-	Sample.IsListFitting("Range", "Numbers", 2) and Sample.IsListFitting("Range", "Texts", 2) is false
+	(Sample.IsListFitting("Dictionary(Text, Number)", mapped, 3) or Sample.IsListFitting(either, mixes, 2)) is false
+	Sample.IsListFitting("Dictionary(Plain, Text)", mapped, 3) is false
+	Sample.IsListFitting("Text", "Unknowns", 2) and Sample.IsListFitting("Range", "Numbers", 2)
+	Sample.IsListFitting("Text", "Generics", 2) and Sample.IsListFitting("Range", "Texts", 2) is false
 	Sample.IsListFitting("Bag", "Numbers", 2) and Sample.IsListFitting("Text", "Characters", 2)
-	Sample.IsListFitting("Text", "List(Text, Number)", 2) is false
-	Sample.IsListFitting("Texts", "List(Text, Number)", 2) is false
-	(Sample.IsListFitting("Range", mixes, 2) or Sample.IsListFitting("List(Number or Text)", mixes, 2)) is false
+	(Sample.IsListFitting("Text", keyed, 2) or Sample.IsListFitting("Texts", keyed, 2)) is false
+	(Sample.IsListFitting("List(Numbers, Number)", mixes, 2) or Sample.IsListFitting("Range", mixes, 2)) is false
 	items = Items(given)
 	kinds = Items(wanted)
-	if given.StartsWith(mapOf) and wanted.StartsWith(mapOf) and IsNarrowing(items.First, kinds.First)
+	records = RecordFits(value)
+	isMapped = given.StartsWith(mapOf) and wanted.StartsWith(mapOf)
+	if isMapped and (IsNarrowing(items.First, kinds.First) or records.IsMixed(items.First, kinds.First))
 		return false
 	if items.Length is 0 or kinds.First is given
-		return kinds.Length is 1 and kinds.First is in open + given or IsHeld(given, wanted, depth)
-	item = TypeParts(items.First).Split(TypeParts.OrText).First
-	isRow = item is not in open and IsKnown(item) and IsList(item) is false
+		return kinds.Length is 1 and kinds.First is in Open + given or IsHeld(given, wanted, depth)
 	for Range(0, items.Length.Maximum(kinds.Length))
 		kind = kinds(value.Minimum(kinds.Length - 1))
-		if isRow and IsList(kind) or Fits(items(value.Minimum(items.Length - 1)), kind, depth - 1) is false
+		item = items(value.Minimum(items.Length - 1))
+		if records.IsSingle(item) and IsList(kind) or Fits(item, kind, depth - 1) is false
 			return false
 	true
 IsNarrowing(given Text, wanted Text) Boolean
@@ -112,7 +116,7 @@ IsNarrowing(given Text, wanted Text) Boolean
 	Sample.IsNarrowing("List(Text, Number)", "List(Text, Meter)") is false
 	kinds = TypeParts(given).Arguments
 	for TypeParts(wanted).Arguments
-		if index < kinds.Length and kinds(index) is not in open + value and Of(value, parameters).TypeOf(Limited) is not ""
+		if index < kinds.Length and kinds(index) is not in Open + value and Of(value, parameters).TypeOf(Limited) is not ""
 			return true
 	false
 IsHeld(given Text, wanted Text, depth Number) Boolean
