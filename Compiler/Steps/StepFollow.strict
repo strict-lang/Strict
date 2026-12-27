@@ -1,0 +1,35 @@
+has source Text
+has program = 0
+constant Command = "follow"
+constant Sum = StepFollow("Examples/Sum.strict", Process.Id)
+constant quotes = "\" \""
+constant lookSeconds = 0.1
+IsWatched Boolean native
+	StepCode.IsRunning(Process.Id) and StepCode.IsRunning(0) is false
+	StepCode.IsFollowing(StepImage.Place(TypeSource.Absolute(source)), "\"" + Watching.Replace("|", quotes) + "\"")
+Watching Text
+	Sum.Watching.EndsWith("|follow|" + TypeSource.Absolute("Examples/Sum.strict") + "|" + Process.Id)
+	Text.Combine((Process.Current.executable, Command, TypeSource.Absolute(source), program to Text), "|")
+Watch native
+	StepFollow("Examples/Sum.strict").Watch is not Error
+	sources = StepSources(source)
+	mutable files = sources.Files
+	mutable last = ""
+	for as long as StepCode.IsRunning(program)
+		WholeFile("").Begin
+		now = sources.Join(files)
+		if now is not last
+			Report(now)
+			files = sources.Files
+		last = now
+		Process.Wait(lookSeconds)
+IsCurrent(inputs Text) Boolean native
+	StepFollow("obj/output/Missing.strict").IsCurrent("") is false
+	image = File(StepImage.Place(source)).ReadText
+	image is Error then false else StepImage(image).IsFrom(inputs)
+Report(inputs Text) native
+	if IsCurrent(inputs)
+		return
+	ran = Process.RunTool(Process.Current.executable, Scripted.Linking + " \"" + source + "\"")
+	if (ran.Output + ran.error).Trim is not ""
+		logger.Log((ran.Output + ran.error).Trim)

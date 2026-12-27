@@ -1,0 +1,5 @@
+has runners = List(TestRunner)
+constant Older = TestWay
+Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) Numbers slow
+	Older.Count(List(TypeEntry), List(TypeEntry), "Any.strict", true).Length is 0
+	runners.Length is 0 then List(Number) else runners.First.Count(types, targets, path, isQuiet)

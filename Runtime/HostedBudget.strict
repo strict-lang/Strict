@@ -1,5 +1,4 @@
 has call Invocation
-constant Overran = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place"), (0, 1), -1), List(VmValue), VmValue.None))
 constant Threaded = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Threads", "Strict/Number", "setting", "processors"), (0, 1), -1), List(VmValue), VmValue.None))
 constant repaying = HostedBudget(Invocation(InstructionEntry.Invoke(3, ("Strict/Runtime/Core/TestBudget", "Repays", "Strict/Number", "hits", "costs", "computing"), (0, 1, 2), -1), List(VmValue), VmValue.None))
 constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Busy", "Strict/Number", "depth", "step"), (0, 1), -1), List(VmValue), VmValue.None))
@@ -26,7 +25,6 @@ Result VmValue
 		return VmValue.None
 	Measure(arguments)
 Measure(arguments List(VmValue)) VmValue
-	Overran.Measure((VmValue.OfNumber(5), VmValue.OfText("A"))).text is ""
 	Rest.Measure(List(VmValue) + VmValue.OfNumber(-1)).number is 0
 	Finished.Measure(List(VmValue) + VmValue.OfNumber(0)).kind is "Number"
 	Threaded.Measure((VmValue.OfText("128"), VmValue.OfNumber(128))).number is 128
@@ -35,8 +33,6 @@ Measure(arguments List(VmValue)) VmValue
 	TestBudget.Threads("share", 4) is 4 and TestBudget.Threads("share", 8) is 8 and TestBudget.Threads("share", 1) is 2
 	TestBudget.Threads("share", 16) is 12 and TestBudget.Threads("share", 128) is 96
 	TestBudget.Threads("cpulist:0-7,16-23", 32) is 16 and TestBudget.Threads("cpulist:0-31", 32) is 0
-	if call.MethodName is "Overran"
-		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
 	if call.MethodName is "IsRedirected"
 		return VmValue.OfBoolean(TestBudget.IsRedirected)
 	VmValue.OfNumber(call.MethodName is in (rest, finish) then Count(arguments(0).number) else Decide(arguments))

@@ -5,7 +5,6 @@ has kept List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
 constant Fast = "*fast"
-constant Overran = ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place")
 constant Even = TestCodegen(TypeCodegen("Strict/Even", ("IsEven(number Number) Boolean", "\tIsEven(2) is true", "\tnumber % 2 is 0"), TypeCodegen.NoTypes, List(Text)))
 constant Inner = TypeCodegen(Even.types, fullName = "Strict/Compiler/Even")
 constant Inward = TestCodegen(Inner, false, Unmarked)
@@ -21,6 +20,7 @@ constant declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
 constant evenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
 constant evenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
 constant Runner = "$Tests"
+constant slowTold = InstructionEntry.PrintValue("Test slow: x, from 500 ms on mark the method native, it took ms ", 2, false)
 constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3"), TypeCodegen.NoTypes, List(Text)))
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))
 constant tookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "$elapsed"), List(Number) + 0, -1)
@@ -200,12 +200,15 @@ Pass(compared CodeBlock, place Text, failure Number) CodeBlock slow
 	Budget(shown, place).Add(InstructionEntry.Jump(InstructionType.JumpEnd, passed.nextId - 1))
 Budget(block CodeBlock, place Text) CodeBlock
 	Even.Budget(Counter, "x") is Counter
+	Even.Budget(Budgeted, "x").instructions(5) is slowTold
 	if IsBudgeted(block) is false
 		return block
-	elapsed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, elapsedText))
-	named = elapsed.Load(InstructionEntry.LoadText(elapsed.register, place))
-	message = named.Load(InstructionEntry.Invoke(named.register, Overran, (elapsed.Result, named.Result), -1))
-	message.Add(InstructionEntry.PrintValue("", message.Result, true))
+	judged = TestReports.Judge(block, true, TestReports.Recommended)
+	late = judged.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, judged.nextId)).WithNextId
+	elapsed = late.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, late.register, elapsedText))
+	message = "Test slow: " + place + ", from " + TestReports.Recommended + " ms on mark the method native, it took ms "
+	shown = elapsed.Add(InstructionEntry.PrintValue(message, elapsed.Result, false))
+	shown.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
 TimeTest(block CodeBlock, message Text) CodeBlock slow
 	Even.TimeTest(Counter, "x").instructions.Last.texts is ("x (")
 	Even.TimeTest(Counter, "x").instructions(0).texts is (elapsedText)

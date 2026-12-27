@@ -24,12 +24,12 @@ constant closed = "closed"
 Run(arguments Texts) Number
 	WholeFile("").Begin
 	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
-	stepping = StepRequest(MainFile(".").Name(arguments))
+	stepping = StepRequest(Scripted.Pack(MainFile(".").Name(arguments)))
 	asked = stepping.Ask
 	command = asked.Length > 0 then asked(0) else ""
 	later = LaterTests(logger, resident.root, asked).Prepared
 	CommandLimit(Scripted.Pack(asked)).Begin(command)
-	if command is in (coordinatorText, serve, "linked", status, StepRequest.Following, StepTests.Starting)
+	if command is in (coordinatorText, serve, "linked", status, StepFollow.Command, StepTests.Starting)
 		Host(command, arguments, resident)
 		return 0
 	rebuilt = command is closed then StrangerTest(arguments).Code else later.IsOwn then (
@@ -59,7 +59,7 @@ Host(command Text, arguments Texts, resident Resident) slow
 		return Serve(arguments.Length > 1 then Resident(resident.root, arguments(1)) else resident)
 	if command is status
 		return Coordinator.Report
-	if command is in (StepRequest.Following, StepTests.Starting)
+	if command is in (StepFollow.Command, StepTests.Starting)
 		return StepRequest(arguments).Host
 	rest = arguments.Slice(1, arguments.Length - 1)
 	NativeChunks(rest(2)).Save(rest(0), rest(1), rest.Slice(3, rest.Length - 3))
@@ -164,10 +164,10 @@ Marked Text slow
 	marker = File(CachePrune.Marker)
 	marker.Exists then marker.ReadText else ""
 GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
-	if Scripted.IsCode(arguments)
-		return Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last)
-	given = arguments(1)
 	stepping = StepRequest(arguments)
+	if Scripted.IsCode(arguments)
+		return stepping.Code(last)
+	given = arguments(1)
 	path = stepping.Find(given)
 	if File(path).Exists is false
 		logger.Log(Directory.Exists(given) then MainFile(given).Refuse else given + " not found")
@@ -247,7 +247,7 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in (values, "trace", profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
-	execute = request.Resume(last)
+	execute = Execute(request.Resume(last), way = StepRequest(rest).Way(request.Candidates))
 	if request.Option is in ("lines", native, Scripted.Linking)
 		return NativeAnswer(test, rest, last)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)

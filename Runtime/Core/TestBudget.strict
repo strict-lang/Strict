@@ -7,7 +7,6 @@ Entered Number
 Left(entered Number)
 Expired Text
 	""
-Overran(elapsed Number, place Text) Text
 IsRedirected Boolean
 	false
 Skip(tests Text) Number

@@ -22,10 +22,10 @@ constant runTextText = "Run"
 constant method = "method"
 constant runTextTextText = "Run("
 IsCode(arguments Texts) Boolean
-	Scripted.IsCode((runText, "-c", "1 + 1"))
+	Scripted.IsCode((runText, "-c", "1 + 1")) and Scripted.IsCode((Linking, "-c", "1 + 1"))
 	Scripted.IsCode((runText, "-c")) is false
 	Scripted.IsCode(("test", "-c", "a")) is false
-	arguments.Length > 2 then arguments(0) is runText and arguments(1) is "-c" else false
+	arguments.Length > 2 then arguments(0) is in (runText, Linking) and arguments(1) is "-c" else false
 IsRun(arguments Texts) Boolean
 	Scripted.IsRun((runText, "-c", "1 + 1"))
 	Scripted.IsRun((runText, "a.strict"))

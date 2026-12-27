@@ -1,7 +1,7 @@
 has typeName Text
 constant Refused = "NotAllowed: "
 constant EveryType = ("from", "to", "is", "in", "Length", "Code")
-constant Budget = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Overran")
+constant Budget = ("TestBudget.Start", "TestBudget.Finish")
 constant Numeric = ("Number.Absolute", "Number.Sign", "Number.Floor", "Number.Ceiling", "Number.Round", "Number.Truncated", "Number.Minimum", "Number.Maximum", "Number.Clamp", "Number.Logarithm", "Number.Atan")
 constant Logical = ("Boolean.not", "Boolean.and", "Boolean.or", "Boolean.xor", "Number.not", "Number.and", "Number.or", "Number.xor")
 constant Searches = ("Text.StartsWith", "Text.EndsWith", "Text.IndexOf", "Text.LastIndexOf", "Text.Count")

@@ -1,0 +1,21 @@
+has code Text
+constant prefix = "Coded"
+constant Sample = StepScript("1 + 1")
+constant most = 100
+constant keptSeconds = 3600
+Source Text native
+	Sample.Source is Sample.Source and Sample.Source is not StepScript("1 + 2").Source
+	StepScript("a" + Scripted.NewLine + "b").Source is StepScript("a\nb").Source
+	place = RealPath.Key(TypeSource.Absolute(Directory.Current)) + "\n"
+	Folder + "/" + prefix + StepCode.Digest(place + Text.Combine(Scripted(code).Lines, "\n")) + ".strict"
+Folder Text
+	Sample.Folder is "./obj"
+	TypeSource.Root + "/obj"
+Tidy native
+	Sample.Tidy is not Error
+	files = Directory.Files(Path(StepImage.Place(Source)).PathOnly.text, prefix + "*")
+	oldest = Time.Now - keptSeconds
+	if files.Length > most
+		for files
+			if File(value).Modified < oldest
+				File(value).Delete

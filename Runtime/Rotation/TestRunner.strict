@@ -1,0 +1,1 @@
+Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) Numbers slow

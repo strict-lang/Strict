@@ -23,6 +23,7 @@ has isAllowing = false
 has isSavingHomes = true
 has isSeedFailed = false
 has reached = ReachedTests("")
+has way = TestWay
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant allow = "allow"
 constant adderFiles = SourceFiles(".").Of(Adder.source)
@@ -361,9 +362,10 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
 		TypeEntry
 	) + unique.First
+	counted = quietUntil > 0 then List(Number) else way.Count(unique, tested, path, isQuiet)
 	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
-	once = ProgramRun(machine).Tests(tested, isQuiet or quietUntil > 0, quietUntil)
-	counts = ProgramRun.IsSlowOnly(once) then ProgramRun(
+	once = counted.Length > 0 then counted else ProgramRun(machine).Tests(tested, isQuiet or quietUntil > 0, quietUntil)
+	counts = counted.Length is 0 and ProgramRun.IsSlowOnly(once) then ProgramRun(
 		Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
 	).Repeat(tested, once) else once
 	failed = ProgramRun.SumFailures(counts) + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep

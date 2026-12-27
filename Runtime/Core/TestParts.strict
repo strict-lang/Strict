@@ -12,6 +12,9 @@ Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	count = Count(types, cores)
 	count is 1 then Repeat(Alone("")) else Join(Parts(count, Pieces(count, types)))
+Each(types Number, cores Number = ServerFamily.Threads) List(ProcessResult) slow
+	Named.Each(1, 1).Length is 1 and Named.Each(3, 4).Length is 3
+	types is 1 then List(ProcessResult) + Repeat(Alone("")) else Parts(Count(types, cores), types)
 Repeat(first ProcessResult) ProcessResult slow
 	Echo.Repeat(failing) is failing and Echo.Repeat(passing) is passing
 	Named.Repeat(late).HasSucceeded and TestParts("noSuchStrictTool").Repeat(late).HasFailed

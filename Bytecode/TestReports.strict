@@ -1,6 +1,7 @@
 has types TypeCodegen
 has isQuiet = false
 constant slowLimit = 1000
+constant Recommended = 500
 constant stoppedSetup = 3
 constant inTime = InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1))
 constant Showing = " shown"
@@ -118,12 +119,13 @@ Kind(scope) Number
 	setup = scope.TypeOf(" setup")
 	other = scope.TypeOf(" slow test") is not "" then 1 else (setup is "" then 0 else 2)
 	setup is "stopped" then stoppedSetup else other
-Judge(finished CodeBlock, isBudgeted Boolean) CodeBlock
+Judge(finished CodeBlock, isBudgeted Boolean, most = slowLimit) CodeBlock
 	TestReports.Judge(TestCodegen.Counter, false).instructions(1) is InstructionEntry.LoadNumber(1, -1)
 	TestReports.Judge(TestCodegen.Counter, true).instructions(1) is InstructionEntry.LoadNumber(1, slowLimit)
+	TestReports.Judge(TestCodegen.Counter, true, 2).instructions(1) is InstructionEntry.LoadNumber(1, 2)
 	TestReports.Judge(TestCodegen.Counter, false).instructions.Last is inTime
 	elapsed = finished.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, finished.register, elapsedText))
-	limit = elapsed.Load(InstructionEntry.LoadNumber(elapsed.register, isBudgeted then slowLimit else -1))
+	limit = elapsed.Load(InstructionEntry.LoadNumber(elapsed.register, isBudgeted then most else -1))
 	isInTime = isBudgeted then (limit.Result, elapsed.Result) else (elapsed.Result, limit.Result)
 	limit.Add(InstructionEntry.Binary(InstructionType.GreaterThan, isInTime))
 Count(block CodeBlock, step Number) CodeBlock
