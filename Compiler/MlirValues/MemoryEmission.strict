@@ -8,24 +8,6 @@ constant Pair = TypeEntry("Strict/Pair", (MemberEntry("first", "Strict/Number", 
 constant Box = TypeEntry("Strict/Box", List(MemberEntry) + MemberEntry("values", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
 constant Boxing = MemoryEmission(EmitFunction(List(TypeEntry) + Box, Box, MethodEntry("Run", List(MemberEntry) + MemberEntry("box", "Strict/Box", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
 constant Pairing = MemoryEmission(EmitFunction(List(TypeEntry) + Pair, Pair, MethodEntry("Run", List(MemberEntry) + MemberEntry("pair", "Strict/Pair", List(InstructionEntry), false), "None", List(InstructionEntry))), 0)
-constant found = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "found")
-constant Telling = MemoryEmission(
-	EmitFunction(
-		List(TypeEntry) + Box,
-		Box,
-		MethodEntry(
-			"Run",
-			List(MemberEntry),
-			"None",
-			(
-				InstructionEntry(found, line = 4),
-				InstructionEntry(found, kind = InstructionType.LoadVariableToRegister, payload = List(Number) + 1)
-			)
-		)
-	),
-	2
-)
-constant tracing = "strict_trace"
 constant llvmPtrF64 = ") : (!llvm.ptr) -> f64"
 constant funcCall = " = func.call @"
 constant f64 = ") -> f64"
@@ -51,7 +33,7 @@ EmitBox(pointer Text, suffix Text, typeName Text) Texts
 	short = TypeEntry.ShortName(typeName)
 	if short is "Error"
 		tagged = IrText.Indent + Temp(suffix + "fe") + " = func.call @strict_error_bits(" + pointer + llvmPtrF64
-		return List(Text) + tagged + Trace(Temp(suffix + "fe"), Temp(suffix + "f"), tracing)
+		return List(Text) + tagged + Trace(Temp(suffix + "fe"), Temp(suffix + "f"), "strict_trace")
 	helper = short is "ErrorWithValue" then "strict_error_value_bits" else "strict_bits"
 	List(Text) + (IrText.Indent + Temp(suffix + "f") + funcCall + helper + "(" + pointer + llvmPtrF64)
 Allocate(slots Number, suffix Text) Texts
@@ -94,21 +76,6 @@ Trace(operand Text, result Text, helper Text) Texts
 	operands = operand + ", " + Temp("tw") + ", " + Temp(twl) + valued.Operands
 	call = IrText.Indent + result + funcCall + valued.Helper(helper) + "(" + operands + ")"
 	(address, Line(line), call + " : (f64, !llvm.ptr, i64" + valued.Types + f64)
-Tell(operand Text, register Number) Texts
-	Telling.Tell("%e", 1).First is "    %t2ut = func.call @strict_error_untold(%e) : (f64) -> f64"
-	Telling.Tell("%e", 1)(2) is Telling.Line(4)
-	Telling.Tell("%e", 1).Last.StartsWith("    %t2utr = func.call @strict_trace(%t2ut, ")
-	Telling.Tell("%e", 2).Length is 0
-	kinds = KindFacts(function)
-	writer = kinds.Writer(position, register)
-	loaded = function.method.instructions(writer.Maximum(0))
-	isNamed = writer >= 0 and loaded.kind is InstructionType.LoadVariableToRegister
-	stored = isNamed then kinds.Store(writer, loaded.texts.First) else Number.NotFound
-	if stored < 0
-		return List(Text)
-	traced = Trace(Temp("ut"), Temp("utr"), tracing)
-	line = Line(function.method.instructions(stored).line)
-	(Call(Temp("ut"), "strict_error_untold", List(Text) + operand), traced.First, line, traced.Last)
 Line(line Number) Text
 	Sample.Line(0) is "    %t3twl = arith.constant 200000000 : i64"
 	Sample.Line(9) is "    %t3twl = arith.constant 100000009 : i64"

@@ -64,9 +64,13 @@ constant widthRange = (widthLoop(0), InstructionEntry.LoopBegin(0, 7), widthLoop
 constant startLoaded = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", widthRange)), 1)
 constant FirstNumbering = EmitFunction(List(TypeEntry), EmitFunction.Shape, FlatSlots.FirstNumber)
 constant givenRows = Checks(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary((Failures.Given + "Rows_Doubled_1", 1))), 2)
+constant looked = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "found"), InstructionEntry.LoadAnyError(1))
+constant found = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "found")
+constant Told = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Invoke(1, ("Strict/Text", "to", "Strict/Number"), List(Number), 0), found) + looked)), 1)
 constant doublingFailures = Failures(Doubling.function, Doubling.position)
 constant knowingFailures = Failures(Knowing.function, Knowing.position)
 constant cfCondBr = "    cf.cond_br "
+constant tracing = "strict_trace"
 constant traceChecked = "strict_trace_checked"
 constant cfBrBb = "    cf.br ^bb"
 constant bbText = "^bb"
@@ -167,6 +171,30 @@ Unset(loaded Text) Texts
 	traced = MemoryEmission(function, position).Trace(temp + "e", temp + "tr", traceChecked)
 	left = Left(InstructionEntry.Return(0), temp + "tr")
 	(compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
+Tell(entry InstructionEntry) Texts
+	Told.Tell(found).First is "    %t1uv = llvm.load %r1 : !llvm.ptr -> f64"
+	Told.Tell(found)(1) is "    %t1ut = func.call @strict_error_untold(%t1uv) : (f64) -> f64"
+	Told.Tell(found).Last.StartsWith("    %t1utr = func.call @strict_trace(%t1ut, ")
+	Told.Tell(InstructionEntry(found, texts = List(Text) + "other")).Length is 0
+	isPlain = function.FastLoop < 0 and function.IsDeferred is false
+	writer = isPlain then KindFacts(function).Writer(position, entry.payload(0)) else Number.NotFound
+	if writer < 0 or IsLooked(entry.texts(0)) is false or CalleeGraph(function.types).Call(function, writer).Length > 0
+		return List(Text)
+	temp = "%t" + position + "ut"
+	stored = "%t" + position + "uv"
+	untold = IrText.Indent + temp + " = func.call @strict_error_untold(" + stored + ") : (f64) -> f64"
+	traced = MemoryEmission(function, position).Trace(temp, temp + "r", tracing)
+	(function.Load(stored, "%r" + entry.payload(0)), untold) + traced
+IsLooked(name Text) Boolean
+	Told.IsLooked("found") and Told.IsLooked("other") is false and Returning.IsLooked("found") is false
+	steps = function.method.instructions
+	for steps
+		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is name and index + 1 < steps.Length
+			next = steps(index + 1)
+			isAsked = next.kind is InstructionType.LoadConstantToRegister and next.payload(1) is 7
+			if isAsked or next.texts.Length > 1 and next.texts(1) is "from"
+				return true
+	false
 Left(entry InstructionEntry, traced Text) Texts
 	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
 	Returning.Left(Returning.function.method.instructions(1), "%t1tr") is ("    return %t1tr : f64")
@@ -184,7 +212,7 @@ EmitReturn(target EmitFunction, register Number) Texts
 	if Failures(function, position).IsCalleeInfallible(target, 0)
 		return List(Text) + function.Store(result, "%r" + register)
 	traced = "%t" + position + "tr"
-	MemoryEmission(function, position).Trace(result, traced, "strict_trace") + function.Store(traced, "%r" + register)
+	MemoryEmission(function, position).Trace(result, traced, tracing) + function.Store(traced, "%r" + register)
 Defer(entry InstructionEntry) Texts
 	Failures(Doubling.function, Doubling.position).IsFailing(Knowing.function, 3, 0) is false
 	deferring.Defer(deferring.function.method.instructions(5)).Last is "    cf.br ^bb6"

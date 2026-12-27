@@ -242,9 +242,8 @@ ErrorName(entry InstructionEntry) Texts
 	slot = IrText.Indent + Temp("s") + " = llvm.getelementptr " + Temp("np") + "[1] : (!llvm.ptr) -> !llvm.ptr, f64"
 	pointer = MemoryEmission(function, position).Pointer(Temp("n"), "n")
 	traces = isName then List(Text) else pointer + slot + function.Load(Temp("v"), Temp("s"))
-	told = isName then List(Text) else MemoryEmission(function, position).Tell(Temp("e"), entry.payload(1))
 	stored = function.Store(Temp(isName then "n" else "v"), "%r" + entry.payload(0))
-	List(Text) + function.Load(Temp("e"), "%r" + entry.payload(1)) + told + called + traces + stored
+	List(Text) + function.Load(Temp("e"), "%r" + entry.payload(1)) + called + traces + stored
 Aliased Texts
 	Instances(Layout.Wrapping.function, 0).Aliased.Length is 2
 	Instances(Layout.Wrapping.function, 0).Aliased.First is "    %talias0 = llvm.load %instance : !llvm.ptr -> f64"

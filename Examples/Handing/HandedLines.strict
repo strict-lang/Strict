@@ -1,0 +1,22 @@
+has text
+constant none = "none"
+constant words = HandedLines("x")
+Show(error) Number
+	Show(Error("Broken")) is 5
+	error.Stacktraces(0).Line
+Hand Number
+	HandedLines("5").Hand is 0
+	words.Hand is 10
+	found = text to Number
+	found is Error then Show(found) else 0
+Gather Text
+	HandedLines("5").Gather is none
+	words.Gather is "(15, 15)"
+	found = text to Number
+	found is Error then (Show(found), Show(found)) to Text else none
+Pick(isText Boolean) Number
+	HandedLines("5").Pick(true) is 0
+	words.Pick(false) is 0
+	words.Pick(true) is 21
+	found = isText then text to Number else 0
+	found is Error then Show(found) else 0

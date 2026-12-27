@@ -116,9 +116,7 @@ TextBits(register Number, suffix Text) Texts
 	helper = TextConversions(function, position).Helper(kind)
 	if helper is ""
 		return Describe(loaded, suffix, kind)
-	memory = MemoryEmission(function, position)
-	told = kind is TypeName.Error then memory.Tell(Temp(suffix), register) else List(Text)
-	List(Text) + loaded + told + memory.Converting(Temp(suffix + "x"), helper, Temp(suffix))
+	List(Text) + loaded + MemoryEmission(function, position).Converting(Temp(suffix + "x"), helper, Temp(suffix))
 Describe(loaded Text, suffix Text, kind Text) Texts
 	TextOps(Joined, 1).Describe("", "d", "Shape").Index(shapeConverter) is 1
 	TextOps(Joined, 1).Describe("", "d", "Logger").First.StartsWith("unsupported")
