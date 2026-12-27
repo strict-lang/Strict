@@ -10,7 +10,7 @@ constant Stopping = "stop"
 constant Exiting = "strict exit "
 constant Stamp = "/obj/strict.server"
 constant Free = "/obj/strict.free"
-constant IdleSeconds = 900
+constant IdleSeconds = 10800
 constant WakeSeconds = 5
 constant Servers = 8
 constant GreetingSeconds = 1
@@ -103,13 +103,13 @@ Accept(server Number, built Number, limit = IdleSeconds) Number slow
 	Sample.Accept(Socket.Local(0), ownBuilt, 0) is Unaccepted
 	Sample.Accept(Socket.Local(0), ownBuilt, WakeSeconds) is Unaccepted
 	mutable idle = 0
-	mutable isBuilt = ServerFamily.Identify(OwnExecutable) is built
-	for as long as idle < limit and isBuilt and Socket.Port(server) to Text is in Fusion.Read(Stamped)
+	mutable isWanted = limit > 0 and ServerFamily.Identify(OwnExecutable) is built
+	for as long as isWanted and Socket.Port(server) to Text is in Fusion.Read(Stamped)
 		waited = Socket.Waiting(server, WakeSeconds)
 		if waited is not 0
 			return waited is Error then Unaccepted else Take(server, built)
 		idle = idle + WakeSeconds
-		isBuilt = ServerFamily.Identify(OwnExecutable) is built
+		isWanted = ServerFamily.IsExpired(idle, limit) is false and ServerFamily.Identify(OwnExecutable) is built
 	Unaccepted
 Take(server Number, built Number) Number slow
 	socket = Socket.Accept(server)

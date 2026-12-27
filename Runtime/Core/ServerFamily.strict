@@ -4,6 +4,8 @@ constant test = "test"
 constant strictServeThreads = "STRICT_SERVE_THREADS"
 constant minServeThreads = 4
 constant maxServeThreads = 16
+constant crowdedSeconds = 900
+constant neededShare = 10
 constant Lowered = " below normal"
 constant processorsText = "NUMBER_OF_PROCESSORS"
 Name Text
@@ -75,6 +77,13 @@ ServeThreads(setting Text) Number
 	ServerFamily.ServeThreads("") is minServeThreads
 	cores = setting to Number
 	cores is Error then minServeThreads else (cores / minServeThreads).Floor.Clamp(minServeThreads, maxServeThreads)
+IsExpired(idle Number, limit Number) Boolean slow
+	ServerFamily.IsExpired(Resident.IdleSeconds, Resident.IdleSeconds) and ServerFamily.IsExpired(0, 0)
+	ServerFamily.IsExpired(0, 1) is false
+	idle >= limit or idle >= crowdedSeconds and IsCrowded(GpuMemory.HostAvailable, GpuMemory.HostTotal)
+IsCrowded(available Number, total Number) Boolean
+	ServerFamily.IsCrowded(9, 100) and ServerFamily.IsCrowded(10, 100) is false and ServerFamily.IsCrowded(0, 0) is false
+	available * neededShare < total
 Threads Number
 	ServerFamily.Threads >= 1
 	executed = Process.Executed(0)

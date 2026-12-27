@@ -104,6 +104,11 @@ Stop slow
 	File(other.Stamped).Write("59994") is not Error and Forwarding(other.root, Nowhere).Stop is not Error
 	File(other.Stamped).Exists is false
 	ServerStop(root, coordinator).Stop
+Unserve(server Resident) slow
+	File(other.Stamped).Write("59990") is not Error and Sample.Unserve(other) is not Error
+	File(other.Stamped).Exists is false
+	stopping = ServerStop(root, coordinator)
+	stopping.EndLasting(List(Text) + stopping.Unserve(server), Process.Elapsed + Resident.WakeSeconds)
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false and Sample.IsForwarded(("build", "full")) is false
 	Sample.IsForwarded(("build", aStrict)) or Process.Variable("STRICT_SERVER") is "0"

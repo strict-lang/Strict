@@ -8,6 +8,7 @@ constant idle = Resident(unserving, "8")
 constant other = Resident(unserving, "e1")
 constant Marked = ".stopped"
 constant lastLook = 0.05
+constant shownName = 15
 constant windows = "Windows"
 constant isCreated = Directory.Create(unserving + "/obj") is not Error
 Stop slow
@@ -56,10 +57,12 @@ EndLasting(stamps Texts, deadline Number) slow
 	for stamps - ""
 		id = value.Split("\n").Last to Number
 		port = value.Split("\n").First to Number
-		if PortWatch(port).IsLasting((deadline - Process.Elapsed).Maximum(lastLook)) and IsStrict(id)
+		if PortWatch(port).IsLasting((deadline - Process.Elapsed).Maximum(lastLook)) and IsServer(id)
 			ignore(Process.Stop(id))
-IsStrict(id Number) Boolean slow
-	ServerStop.IsStrict(99999999) is false
+IsServer(id Number) Boolean slow
+	ServerStop.IsServer(99999999) is false
 	isWindows = Process.OperatingSystem is windows
 	query = isWindows then "/NH /FO CSV /FI \"PID eq " + id + "\"" else "-o comm= -p " + id
-	Process.RunTool(isWindows then "tasklist" else "ps", query).Output.Lower.IndexOf("strict") >= 0
+	listed = Process.RunTool(isWindows then "tasklist" else "ps", query).Output.Lower
+	own = Path(Process.Current.executable.Replace("\\", "/")).FileName.text.Lower
+	listed.IndexOf("strict") >= 0 or listed.IndexOf(own.Substring(0, own.Length.Minimum(shownName))) >= 0
