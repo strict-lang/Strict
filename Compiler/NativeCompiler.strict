@@ -67,7 +67,12 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 		logger.Log(request.Message)
 		return Error(invalidTestRequest)
 	selection = request.Selection is "" then "" else TestCodegen.Everything + request.Selection.Replace("*", "")
-	mutable build = NativeBuild(false, selection = selection, isRecursive = "--no-recursive" is not in request.Options)
+	mutable build = NativeBuild(
+		false,
+		selection = selection,
+		isRecursive = "--no-recursive" is not in request.Options,
+		isStepped = request.Option is Scripted.Linking
+	)
 	build.TestPath(rest(0), rest(1), request.Option is "lines", sources, emission)
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)

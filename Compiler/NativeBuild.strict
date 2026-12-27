@@ -11,6 +11,7 @@ has isEdited = false
 has isFull = false
 has gated List(TypeEntry)
 has isHoldSwap = false
+has isStepped = false
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
 mutable answer = Answer.Empty
@@ -87,11 +88,11 @@ Emit(base Text, root Text) Text
 	Phases.Report("MLIR emission", started)
 	before = Process.Elapsed
 	fitted = EditedModule(module.memory.module, base).Fit(value, text)
-	isSkipped = fitted.isFitted and Process.Variable("STRICT_EMISSION_CHECK") is not "1"
+	isSkipped = fitted.isFitted and isStepped is false and Process.Variable("STRICT_EMISSION_CHECK") is not "1"
 	ready = isSkipped then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
 	saveAt = Process.Elapsed
-	cached = EmissionMemory(module.memory.Kept(module.Cached), module = fitted)
+	cached = EmissionMemory(module.memory.Kept(module.Cached), module = isStepped then module.memory.module else fitted)
 	Phases.Report("Emission / notes save", saveAt)
 	isShipped = isReleased or isAndroid or isIOS or isWeb and isEdited is false
 	isShipped then ShortPaths(ready, TypeSource.Root).Ship(Discovery.Here.above) else ready
@@ -146,8 +147,13 @@ Build(base Text, program Text, tools Toolchain, isCounting = false) slow
 	Directory.Exists("obj/output/Unbuilt/Release") is false
 	elsewhere and Skipped.IsLogged(uncrossed) or NativeBuild.Build(Crossed, Broken, Windowed) is Error("CrossBuildFailed")
 	File("obj/output/Crossed/Strict.exe").Exists is false
-	if isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
-		return CrossBuild(base, program, tools, isCounting)
+	NativeBuild(Unbuilt, isStepped = true).Build("obj/output/Stepped", StepProgram.Module, Windowed) is not Error
+	File("obj/output/Stepped.steps").Exists and File("obj/output/Stepped.exe").Exists is false
+	isCrossed = isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
+	if isStepped or isCrossed
+		return isStepped then StepTests(base).Save(program, NativeSources(tools.natives).Libraries) else CrossBuild(
+			base, program, tools, isCounting
+		)
 	files = RuntimeFiles(tools.root, RuntimeFiles.IsSelf(base))
 	isUniversal = MacOSBuild.IsUniversal(base, tools, isAndroid or isIOS or isFast or isCounting)
 	mlir = program is EditedModule.Skipped then "" else BuildProfile.Runtime(value, program, files)
@@ -226,7 +232,8 @@ Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)
-	result = TestParts(executable, CommandLimit.Tool).Execute(isCounting then 1 else module.entries)
+	parts = isStepped then StepTests(base).Parts else TestParts(executable, CommandLimit.Tool)
+	result = parts.Execute(isCounting then 1 else module.entries)
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false
 		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Judge(result.error, CommandLimit.Tool, path))

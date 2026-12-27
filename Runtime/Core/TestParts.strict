@@ -1,5 +1,6 @@
 has executable Text
 has limit = 1800
+has lead = ""
 constant Echo = TestParts(ToolRunner.Echo.name)
 constant Named = TestParts("whoami")
 constant TimedOut = "timed out"
@@ -18,9 +19,9 @@ Pieces(count Number, types Number) Number
 	Echo.Pieces(2, 400) is 10 and Echo.Pieces(8, 20) is 20
 	(count * 5).Minimum(types)
 Arguments(count Number) Texts
-	Echo.Arguments(2) is ("0 2", "1 2")
+	Echo.Arguments(2) is ("0 2", "1 2") and TestParts(Echo, lead = "a ").Arguments(2) is ("a 0 2", "a 1 2")
 	for count
-		value + " " + count
+		lead + value + " " + count
 Parts(count Number, pieces Number) List(ProcessResult) slow
 	Named.Parts(2, 3).Length is 3
 	arguments = Arguments(pieces)
@@ -31,7 +32,7 @@ IsRepeated(result ProcessResult) Boolean
 	result.HasFailed and IsStopped(result) is false
 Alone(arguments Text) ProcessResult slow
 	TestParts("noSuchStrictTool").Alone("").HasFailed
-	ToolRunner(executable).Clean(Process.RunTool(executable, arguments, limit))
+	ToolRunner(executable).Clean(Process.RunTool(executable, arguments is "" then lead.Trim else arguments, limit))
 Join(results List(ProcessResult)) ProcessResult
 	Echo.Join((failing, passing, failing)) is ProcessResult(4, "a\nb\na", "x\nx")
 	Echo.Join((failing, stopped, passing)) is ProcessResult(Process.TimedOutExitCode, "a\nc\nb", TimedOut)

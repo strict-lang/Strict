@@ -16,6 +16,7 @@ constant windowsText = "windows"
 IsEnabled Boolean
 	NativeCache(test, ("Math", ".", "native")).IsEnabled
 	NativeCache(test, ("Math/Vector2.strict", ".", "native")).IsEnabled
+	NativeCache(test, ("Math", ".", Scripted.Linking)).IsEnabled
 	NativeCache(test, ("Math/Vector2.strict", ".", "Length")).IsEnabled is false
 	NativeCache(build, ("Examples/Sum.strict", ".", "fast")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit")).IsEnabled
@@ -24,15 +25,17 @@ IsEnabled Boolean
 	isSource = Directory.Exists(rest(0)) or File(rest(0)).Exists and File(rest(0)).Modified is not 0
 	if isSource is false or command is test and TestRequest(rest).Selection is not in ("", "*")
 		return false
-	cleaned = NativeCompiler.Options(rest) - "native" - "unit" - fastText - editText - windowsText
+	cleaned = NativeCompiler.Options(rest) - "native" - Scripted.Linking - "unit" - fastText - editText - windowsText
 	(cleaned - "linux" - "macos" - webText).Length is 0
 CacheFile Text
 	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
+	NativeCache(test, ("Math", ".", Scripted.Linking)).CacheFile is "./Math/obj/Tests.test.steps.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).CacheFile is "./Examples/obj/Sum.windows.nativecache"
 	constant WebEdit = NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit"))
 	WebEdit.CacheFile is "./Examples/obj/Sum.edit.web.nativecache"
-	options = command is build then NativeCompiler.Options(rest).Sorted else List(Text)
+	given = NativeCompiler.Options(rest).Sorted
+	options = command is build or Scripted.Linking is in given then given else List(Text)
 	suffix = options.Length is 0 then "" else "." + Text.Combine(options, ".")
 	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + suffix + ".nativecache"
 Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS"), mode = WindowsLink.Mode, sysroot = Process.Variable("STRICT_LINUX_SYSROOT")) Text
@@ -46,6 +49,7 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	joined = Process.Variable(ToolRunner.OnePiece) is "1" then "\tone piece" else ""
 	prefix + joined + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
+	NativeCache(test, ("Math", ".", Scripted.Linking)).Output is "./Math/obj/Tests.test.steps"
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
 	NativeCache(build, ("Examples/Sum.strict", ".", webText, editText)).Output is "./Examples/Release/Trial/Web/Sum.html"
 	Platform.Current is not Platform.Windows or NativeCache(
@@ -54,6 +58,8 @@ Output Text
 	program = command is build and NativeBuild.IsProgram(rest(0))
 	base = NativeBuild.Output(rest(0), program)
 	options = NativeCompiler.Options(rest)
+	if Scripted.Linking is in options
+		return StepTests(base).Place
 	if webText is in options
 		return Toolchain(Platform.Current, rest(1), isWeb = true, isEdited = editText is in options).Executable(base)
 	Toolchain(Platform.Current, rest(1), isReleased = windowsText is in options).Executable(base)

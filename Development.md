@@ -49,6 +49,7 @@ strict check Examples                     validate a folder (type rules, unused 
 strict format Examples/Sum.strict         print the file in its canonical form
 strict format -                           the same for the source read from standard input
 strict test Examples/Sum.strict native    build and run the tests natively
+strict test Examples/Sum.strict steps     run the tests in the new VM, nothing is compiled or linked
 strict test . native --no-recursive       build and run only the root types' tests
 strict test Examples/Sum.strict shown     run every test, including Slow, and print each one, without mutation
 strict test A.strict candidates:B.txt     test candidate bodies: A.strict holds the members and tests, B.txt the

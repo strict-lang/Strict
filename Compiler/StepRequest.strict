@@ -109,6 +109,11 @@ IsWatched Boolean native
 Watching Text
 	Running.Watching.EndsWith("|follow|Examples/Sum.strict|" + Process.Id)
 	Text.Combine((Process.Current.executable, Following, arguments(1), Process.Id to Text), "|")
+Host native
+	StepRequest((StepTests.Starting, "obj/output/NoTested.steps")).Host is Error
+	if arguments(0) is StepTests.Starting
+		return StepTests(arguments(1)).Launch(arguments)
+	Follow
 Follow native
 	StepRequest((Following, "Examples/Sum.strict", "0")).Follow is not Error
 	home = Directory.Current
