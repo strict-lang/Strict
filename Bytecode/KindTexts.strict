@@ -72,11 +72,12 @@ Respell(entry InstructionEntry, places Numbers) Texts
 		index is in places then Spell(value) else value
 Places(entry InstructionEntry, isTested Boolean) Numbers
 	Sample.Places(InstructionEntry.LoadNumber(0, 1), false).Length is 0
+	Sample.Places(InstructionEntry(InstructionType.OfType, ("Choice", "Text"), List(Number)), false) is (0, 1)
 	kind = entry.kind
 	if kind is InstructionType.Invoke
 		return (0, 2)
 	if kind is InstructionType.OfType
-		return List(Number) + Range(0, entry.texts.Length)
+		return Range(0, entry.texts.Length) to Numbers
 	code = kind is InstructionType.LoadConstantToRegister then entry.payload(1) else 0
 	isList = code is listCode or kind is InstructionType.StoreConstantToVariable and entry.payload(0) is listCode
 	if isList or code is textCode and isTested
