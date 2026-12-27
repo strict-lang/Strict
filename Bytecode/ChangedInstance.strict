@@ -18,7 +18,6 @@ constant Ticked = ChangedInstance(
 	),
 	"Next"
 )
-constant marked = ChangedInstance(ValueCodegen(Ticked.values, target = CallTarget(Ticked.values.inference.types, TypeShape("has Belt"), "Strict/Ticker", List(Text))), "Next")
 constant shaped = ChangedInstance(
 	ValueCodegen(
 		TypeInference(
@@ -133,7 +132,7 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 		ownSize,
 		inSize.Declare("count", TypeName.Number).Declare("step", TypeName.Number)
 	).instructions.Length is 1
-	changing = Changing
+	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.MethodMarker) is in changing and values.target.Header(method).tokens.Length > 0
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
 	current = isOwn then values.Expression(Instance, block).Stored(this) else block
@@ -152,7 +151,7 @@ Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
 Unpack(invoked CodeBlock) CodeBlock
 	ChangedInstance(Ticking.Generator, "Next").Unpack(CodeBlock.Empty.At(1)).instructions.Last.texts is (this)
 	ChangedInstance(Ticking.Generator, "Size").Unpack(CodeBlock.Empty.At(1)).instructions.Length is 0
-	if method is not in Changing
+	if method is not in Changes(values.target.shape.lines).Methods
 		return invoked
 	changed = invoked.register
 	owner = values.target.TypeName
@@ -161,11 +160,6 @@ Unpack(invoked CodeBlock) CodeBlock
 		read = InstructionEntry(InstructionType.FieldLoad, (value, owner), (changed + 1, changed, -1, -2))
 		unpacked = unpacked.Add(read).Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed + 1, value))
 	unpacked.Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed, this))
-Changing Texts
-	nexting.Changing is ("Next")
-	marked.Changing is ("Next")
-	marks = values.inference.types.ParameterScope(values.target.TypeName)
-	(Changes(values.target.shape.lines, false, Changes.Direct).Methods + ShortCalls.Unmark(marks)).Unique
 Build(code CodeBlock) CodeBlock
 	ChangedInstance(Ticking.Generator, "Next").Build(
 		CodeBlock.Empty.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.Last.texts is (Name)
@@ -173,7 +167,7 @@ Build(code CodeBlock) CodeBlock
 	ChangedInstance(Ticking.Generator, "Next").Build(
 		Returning.Declare("count", TypeName.Number).Declare("step", TypeName.Number)).instructions.First.payload(0) is 6
 	start = CodeBlock(List(InstructionEntry), Free(code), code.nextId, code.scope)
-	isChanging = method is not "from" and method is in Changing
+	isChanging = method is not "from" and method is in Changes(values.target.shape.lines).Methods
 	instanced = isChanging then values.Expression(Instance, start).Stored(Name) else start
 	ChangedArguments(values, method).StoreAll(instanced)
 Free(code CodeBlock) Number

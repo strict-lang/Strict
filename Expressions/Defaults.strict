@@ -184,7 +184,7 @@ Needing Texts
 	plain = Production
 	if plain.Length is 0
 		return plain
-	TypeShape(plain).IsMemberLine(plain.First) then Changes(plain, true).Touch(List(Text)) else List(Text)
+	TypeShape(plain).IsMemberLine(plain.First) then Changes(plain, true).Touched else List(Text)
 Production Texts
 	Keyed.Production is ("has data", "Key", "	data + at", "Deep", "	found = Key(1)", "	found", "Free", "	Body.Idle * size")
 	names = Headers

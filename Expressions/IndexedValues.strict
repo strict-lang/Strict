@@ -52,8 +52,6 @@ constant listsOnly = ", only a list is converted to a list"
 constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
 constant taking = ("+", "-", "Add", "Insert", "Count", "Index", "set")
-constant paged = IndexedValues(TypeInference(Indexing.Reading.types, KnownTypes.NoMemberPair))
-constant heldLines = paged.Construct(Read("Lines(1)"), Scope(Implicit.SelfType, "Page"), KnownTypes.NoMembers)
 constant Lettering = IndexedValues(TextJoins.Split.inference)
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
@@ -97,15 +95,14 @@ Construct(node Node, scope Scope, current Scope) Text
 	Typed.Construct(Read("List(size, 5)"), Rows, Named).EndsWith("write (size, 5)")
 	Typed.Construct(Read("List(\"a\")"), Rows, Named).EndsWith("write (\"a\")")
 	Typed.Construct(Read("List(size)"), Rows, Scope("List", "Text")) is ""
-	Typed.Construct(Read("List(Number)"), Rows, Named) is "" and heldLines is ""
+	Typed.Construct(Read("List(Number)"), Rows, Named) is ""
 	Typed.Construct(Read("List(Number)"), Scope("Number", "Text"), Named) is ""
 	Typed.Construct(Read("List(outer.Number)"), Rows, Named) is ""
 	Typed.Construct(Read("List(Mutable(Number))"), Rows, Named) is ""
 	Typed.Construct(Read("List(Number or Text)"), Rows, Named) is ""
 	Typed.Construct(Read("Numbers(size)"), Rows, Named).EndsWith("Numbers(size) got a value, write (size)")
 	isList = node.text is TypeName.List or inference.types.IsPlural(node.text)
-	isHeld = Indexing(inference.types).IsIndexed(scope.TypeOf(Implicit.SelfType), node.text, node.children.Length)
-	isMade = isList and node.Kind is NodeKind.Call and node.children.Length > 0 and isHeld is false
+	isMade = isList and node.Kind is NodeKind.Call and node.children.Length > 0
 	named = scope.TypeOf(node.text) + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text)
 	if isMade is false or named is not ""
 		return ""

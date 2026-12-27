@@ -62,12 +62,6 @@ constant Listed = DefaultInstance(
 		CallTarget.Plain
 	)
 )
-constant Boxing = DefaultInstance(ValueCodegen(ValueCodegen.Boxing, target = CallTarget.Boxed))
-constant owning = DefaultInstance(ValueCodegen(ValueCodegen.Boxing, target = CallTarget(CallTarget.Sizes, TypeShape("has Size", "Area(by Number) Number", "\tby"), "Strict/Box", List(Text))))
-constant inBoxes = CodeBlock.Empty.Declare("outer", "Number").Declare(Implicit.Value, "Size")
-constant area = Node(NodeKind.Member, "Area", Node(NodeKind.Identifier, "Size"))
-constant wide = Node(NodeKind.Identifier, "Width")
-constant assigning = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "Area"), Node(NodeKind.Identifier, "Area")))
 constant Several = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Bags"))
 constant Starter = "$Start"
 constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.HelloRun, Name = Starter))
@@ -77,8 +71,6 @@ Call(node Node, block CodeBlock) CodeBlock
 	Shadowed.Call(plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
 	DefaultInstance(NamesakeValues).Call(Stepping, CodeBlock.Empty).instructions.Last.texts(1) is "Bag"
 	Held.values.Call(plainly, CodeBlock.Empty.Declare("Plain", "Plain")).instructions.First.kind is InstructionType.Invoke
-	if Holder(node, block) is not ""
-		return values.Call(Lengthen(node, block), block)
 	calls = ConstantCalls(values.inference)
 	if calls.IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
 		return Construct(node, block)
@@ -90,53 +82,6 @@ Call(node Node, block CodeBlock) CodeBlock
 		typed = TypedReceiver(arranged)
 		return ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
 	values.Replacing(arranged, block)
-Long(node Node, block CodeBlock) Node
-	Boxing.Long(FileCheck.Parse("Area + Area(2)"), CodeBlock.Empty) to Text is "Size.Area + Size.Area(2)"
-	Boxing.Long(FileCheck.Parse("Area(Area)"), CodeBlock.Empty.Declare("Area", "Number")) to Text is "Area(Area)"
-	Boxing.Long(area, CodeBlock.Empty) is area and Boxing.Long(wide, CodeBlock.Empty) is wide
-	IsShort(node, block) then Lengthen(node, block) else node
-Reduce(node Node, block CodeBlock) CodeBlock
-	Boxing.Reduce(wide, CodeBlock.Empty) is Boxing.values.Expression(wide, CodeBlock.Empty)
-	values.Expression(Long(node, block), block)
-IsShort(node Node, block CodeBlock) Boolean
-	Boxing.IsShort(FileCheck.Parse("1 + Area"), CodeBlock.Empty)
-	Boxing.IsShort(wide, CodeBlock.Empty) is false
-	if Holder(node, block) is not ""
-		return true
-	for node.children
-		if value.Kind is not NodeKind.Body and IsShort(value, block)
-			return true
-	false
-Lengthen(node Node, block CodeBlock) Node
-	Boxing.Lengthen(FileCheck.Parse("Area"), CodeBlock.Empty) is area
-	Boxing.Lengthen(assigning, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
-	Boxing.Lengthen(assigning, CodeBlock.Empty).children(1) is area
-	mutable children = List(Mutable(Node))
-	for node.children
-		isWritten = index is 0 and node.Kind is NodeKind.Reassignment
-		children.Add(isWritten or value.Kind is NodeKind.Body then value else Lengthen(value, block))
-	holder = Holder(node, block)
-	if holder is ""
-		return Node(node, children = children)
-	kind = node.Kind is NodeKind.Call then NodeKind.MethodCall else NodeKind.Member
-	Node(kind, node.text, List(Node) + Node(NodeKind.Identifier, holder, List(Node), node.line) + children, node.line)
-Holder(node Node, block CodeBlock) Text
-	Boxing.Holder(FileCheck.Parse("Area(2)"), CodeBlock.Empty) is "Size"
-	Boxing.Holder(FileCheck.Parse("Size(2)"), CodeBlock.Empty) is "" and Boxing.Holder(wide, CodeBlock.Empty) is ""
-	Boxing.Holder(FileCheck.Parse("Area"), CodeBlock.Empty.Declare("Area", "Number")) is ""
-	Boxing.Holder(FileCheck.Parse("Area(2)"), inBoxes) is Implicit.Value
-	owning.Holder(FileCheck.Parse("Area(2)"), inBoxes) is ""
-	if node.Kind is not in (NodeKind.Call, NodeKind.Identifier) or node.text.Lower is node.text
-		return ""
-	types = values.inference.types
-	isOwned = node.Kind is NodeKind.Call and values.target.Header(node.text).tokens.Length > 0
-	isOwn = isOwned or values.inference.ConstantOf(values.target.TypeName, node.text) is not ""
-	if isOwn or block.scope.TypeOf(node.text) is not "" or types.IsKnown(node.text)
-		return ""
-	holder = values.target.ImplicitOwner(node.text, block.scope)
-	isLooped = holder is Implicit.Value
-	type = isLooped then block.scope.TypeOf(holder) else types.MembersOf(values.target.TypeName).TypeOf(holder)
-	node.Kind is NodeKind.Call or types.MethodsOf(type).TypeOf(node.text) is not "" then holder else ""
 IsMarked(node Node) Boolean
 	ConstantCalls.IsTypeConstructor(DefaultInstance.TypedReceiver(naming)) is false
 	ConstantCalls.IsTypeConstructor(Counting) is false
