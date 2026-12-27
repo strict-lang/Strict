@@ -5,6 +5,7 @@ has memory = EmissionMemory.Empty
 constant fkTypeKey = "|fkt"
 constant fkDigestPrefix = "|fd|"
 constant fkWeightKind = "fw"
+constant fkWholePrefix = "|fk|"
 constant heldName = "Holder"
 constant holding = TypeEntry(UsedTypes.Holder, methods = List(MethodEntry) + MethodEntry.CountingLoop)
 constant calling = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Holder", "Run", "None"), List(Number), -1))
@@ -30,20 +31,25 @@ Keys Texts
 	KeysFor(Weights)
 KeysFor(weights Numbers) Texts
 	Reached.KeysFor((1, 2, 4)).Length is 3
-	closed = Closures(Valid, weights).Hashes
+	closed = Closures(Closures.Inside(edges), weights).Hashes
 	called = Callers(weights)
 	for functions
-		shown = WholeFunction(value).IsWhole then called(index) to Text else ""
-		(closed(index) to Text) + "|" + digests(index) + "|" + shown
-Valid List(Numbers)
-	FunctionKeys(Listed, List(Numbers) + (0, -1, 2), Reached.digests).Valid.First is (0, 2)
-	for edges
-		Known(value)
-Known(callees Numbers) Numbers
-	Reached.Known((0, -1, 2)) is (0, 2)
-	for callees
-		if value >= 0
-			value
+		start = (closed(index) to Text) + "|" + digests(index) + "|"
+		start + (IsWhole(value, start) then called(index) to Text else "")
+IsWhole(function EmitFunction, start Text) Boolean
+	constant told = FunctionKeys(Reached, memory = Reached.Remember(EmissionMemory.Empty, ("1|a|", "1|b|2", "1|c|")))
+	told.IsWhole(Listed(1), "1|b|") and told.IsWhole(Listed.First, "1|a|") is false
+	told.IsWhole(WholeFunction.Nesting, "1|b|") and WholeFunction.Nesting.Symbol is not Listed(1).Symbol
+	told.IsWhole(Listed(1), "2|b|") is WholeFunction(Listed(1)).IsWhole
+	last = memory.Call(fkWholePrefix + function.Symbol)
+	last.StartsWith(start) then last.Length > start.Length else WholeFunction(function).IsWhole
+Remember(prior EmissionMemory, keys Texts) EmissionMemory
+	Reached.Remember(EmissionMemory.Empty, ("1|a|", "1|b|2", "1|c|")).Call(fkWholePrefix + "Counter_Run_0") is "1|c|"
+	mutable added = Dictionary(Text, Text)
+	for functions
+		if prior.Call(fkWholePrefix + value.Symbol) is not keys(index)
+			added(fkWholePrefix + value.Symbol) = keys(index)
+	added.Length is 0 then prior else prior.RememberAll(added)
 Callers(weights Numbers) Numbers
 	Reached.Callers((1, 2, 4)) is (2, 0, 0)
 	mutable sums = List(Mutable(Number))

@@ -142,8 +142,9 @@ Keys(texts List(EmitFunction)) Texts slow
 	)
 	typeKey = fk.TypeStamp(hashes)
 	mentions = fk.Mentions(hashes, typeKey)
-	module = EmitModule(module, memory = fk.StoreMemory(module.memory, typeKey, mentions))
-	KeyList(texts, fk.KeysFor(fk.CombineWeights(mentions)), shared, Mentions.MarkNames(recursive))
+	found = fk.KeysFor(fk.CombineWeights(mentions))
+	module = EmitModule(module, memory = fk.Remember(fk.StoreMemory(module.memory, typeKey, mentions), found))
+	KeyList(texts, found, shared, Mentions.MarkNames(recursive))
 Digests Texts
 	Counting.Digests is List(Text) + Counting.MethodHash(Counting.functions.First, "")
 	isHashed = module.memory.notes.shape is not ""

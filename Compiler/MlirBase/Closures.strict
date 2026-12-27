@@ -40,6 +40,15 @@ Weigh(calls Dictionary(Text, Text), hashes Dictionary(Text, Number)) Numbers
 	Closures.Weigh(Called, Weighed) is (5, 7) and Closures.Weigh(Called, Dictionary(Text, Number)) is (1, 1)
 	for calls.keysAndValues
 		value.Key is in hashes then hashes(value.Key) else 1
+Inside(rows List(Numbers)) List(Numbers)
+	Closures.Inside(List(Numbers) + (0, -1, 2)).First is (0, 2)
+	for rows
+		Known(value)
+Known(callees Numbers) Numbers
+	Closures.Known((0, -1, 2)) is (0, 2)
+	for callees
+		if value >= 0
+			value
 Hashes Numbers
 	Chained.Hashes.Last is 4 and Chained.Hashes.First is not 7
 	Closures(List(Numbers), List(Number)).Hashes.Length is 0
