@@ -215,10 +215,13 @@ SubfolderWith(parent Text, type Text) Text
 	SourceFiles(".").SubfolderWith(".", "Vector2") is "./Math"
 	SourceFiles(".").SubfolderWith(".", "Vector2s") is "./Math"
 	SourceFiles(".").SubfolderWith(".", "vector2") is ""
+	File("./obj/StraySample.strict").Write("Run Number\n\t1") is not Error
+	SourceFiles(".").SubfolderWith(".", "StraySample") is ""
 	if type is type.Lower
 		return ""
 	for Directory.Directories(parent)
-		folder = parent + "/" + Path(value.Replace("\\", "/")).FileName.text
-		if File(folder + "/" + type + strictExtension).Exists
+		name = Path(value.Replace("\\", "/")).FileName.text
+		folder = parent + "/" + name
+		if File(folder + "/" + type + strictExtension).Exists and ResolveCheck.IsCode(name, folder)
 			return folder
 	type.EndsWith("s") then SubfolderWith(parent, type.Substring(0, type.Length - 1)) else ""

@@ -153,6 +153,10 @@ Judge(issues Texts) slow
 	CachePrune.Judge(List(Text) + (packagedFile + ":line 1: NameNotFound: Math/Size")) is not Error
 	CachePrune.Judge(List(Text) + (startFile + ":line 1: PackageNotFound: Math/Sizes")) is not Error
 	Process.Variable(Doubted) is ""
+	CachePrune.Judge(List(Text) + (startFile + ":line 1: NameNotFound: Error")) is not Error
+	Process.Variable(Doubted).EndsWith(IsCold then "" else "Error") and Process.ChangeVariable(Doubted, "") is not Error
+	if IsCold is false and IsUnlisted(issues)
+		return Doubt(Text.Combine(issues, "\n"))
 	issue = issues.Length > 0 then issues.First else ""
 	source = issue.IndexOf(PackagedNames.Rule) < 0 then "" else issue.Substring(0, issue.IndexOf(lineMark))
 	listed = source is "" then List(Text) else TypeFolders.FilesOf(SourceFiles(TypeSource.Root).Packages(source))
@@ -160,6 +164,15 @@ Judge(issues Texts) slow
 		return Doubt(issue)
 	for issues
 		Logger.Log(Unlist(value))
+IsUnlisted(issues Texts) Boolean slow
+	CachePrune.IsUnlisted((startFile + ":line 1: ArgumentMissing: A", startFile + ":line 2: NameNotFound: Error"))
+	CachePrune.IsUnlisted(List(Text) + (startFile + ":line 1: NameNotFound: error")) is false
+	CachePrune.IsUnlisted(List(Text) + (startFile + ":line 1: MethodNotFound: Error.Missing")) is false
+	for issues
+		name = value.Split("NameNotFound: ").Last
+		if name is not value and name is in ResolveCheck.TypeNames(Directory.Files(TypeSource.Root, "*.strict"))
+			return true
+	false
 Unlist(issue Text) Text slow
 	isLinked and File(unfound).Write("x") is not Error and File(Swept + "/obj/.sources").Write("x") is not Error
 	CachePrune.Unlist(startFile + ":line 1: AmbiguousType: A") is not Error and File(unfound).Exists
@@ -186,7 +199,7 @@ Rerun(arguments Texts, code Number, isScript = false) Number slow
 		Logger.Log(reason + "\nStored scans and links are thrown away in case they were outdated, run it again")
 		return code
 	result = Run(arguments, "" + File(Marker).Modified)
-	Logger.Log((result.Output.IndexOf(reason) < 0 then Outdated + "\n" else "") + result.Output.Trim)
+	Logger.Log((result.Output.IndexOf(reason) < 0 then Outdated + ": " + reason + "\n" else "") + result.Output.Trim)
 	result.exitCode
 Start(arguments Texts) Texts slow
 	CachePrune.Start(("test", startFile)) is (startFile)
