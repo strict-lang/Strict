@@ -24,20 +24,23 @@ constant number0 = " = 0"
 constant unstamped = "./obj/output/Unstamped.strict"
 constant unstampedFiles = InferenceDisk.TenFiles.Slice(0, 9) + unstamped
 constant unstampedLines = "Use(flag Boolean) Boolean\n\tBroken(flag)\nBroken(flag Boolean) Boolean\n\tflag and unknownName"
+constant notes = List(Text) + "./Bytecode/Binary/EmissionNotes.strict"
 constant unstamping = BrokenMethods(FileCompiler(true, "", true, 1), unstamped, stamped = BinarySources(unstampedFiles).Stamped.Indexed)
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound native
 	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
 	File(unstamped).Write(unstampedLines) is not Error
 	logger.Capture(true) is ""
 	unstamping.Recover("", unstampedFiles).entries.Length is 0
-	logger.Capture(false).IndexOf("NameNotFound: Broken") > 0
+	logger.Capture(false).IndexOf("NameNotFound: Broken") > 0 and logger.Capture(true) is ""
+	unstamping.Recover("NameNotStored: Dictionary in A.strict:line 0", notes, isTested = false).entries.Length is 0
+	logger.Capture(false).IndexOf(notes.First + ":line 3: NameNotStored: Dictionary") >= 0
 	source = FileCompiler.Normalize(path)
 	raw = Fusion.Read(source)
 	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
 		return FileCompiler.Unlinked
 	if isTested is false
 		if problem is not ""
-			logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
+			logger.Log(BrokenMethods(compiler, source, root, chosen = files).CodegenIssue(raw, 0, problem))
 		return FileCompiler.Unlinked
 	allFiles = files.Length > 0 then files else SourceFiles(root).Of(source)
 	selected = InferenceDisk(root).ChosenFiles(source, allFiles)
