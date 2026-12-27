@@ -1,0 +1,16 @@
+has wanted Number
+constant steps = 200
+constant prime = 40961
+First Number
+	EndlessSearch(EndlessSearch.Mix(300)).First is 300
+	EndlessSearch(EndlessSearch.Mix(0)).First is 0
+	for 1 / 0
+		if EndlessSearch.Mix(index) is wanted
+			return index
+	Number.NotFound
+Mix(given Number) Number
+	EndlessSearch.Mix(1) - EndlessSearch.Mix(0) > prime / 2
+	mutable sum = given
+	for Range(0, steps)
+		sum = (sum * 7 + index) % prime
+	given * prime + sum

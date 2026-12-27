@@ -5398,7 +5398,42 @@
     %worth = arith.ori %forced, %unforcedWorth : i1
     return %worth : i1
   }
+  // more than 2^32 elements, an endless count (1 / 0) is one of them, run in waves that double: every thread can be in a
+  // piece that never ends while nobody has begun the first one with the result. A sum in order is only cut to 2^62
   func.func private @strict_parallel_forked(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64, %ordered: i1) -> f64 {
+    %size = arith.subi %count, %from : i64
+    %usual = arith.constant 4294967296 : i64
+    %isHuge = arith.cmpi sgt, %size, %usual : i64
+    cf.cond_br %isHuge, ^huge, ^whole(%count : i64)
+  ^whole(%last: i64):
+    %result = func.call @strict_parallel_shared(%body, %context, %from, %last, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    return %result : f64
+  ^huge:
+    %longest = arith.constant 4611686018427387904 : i64
+    %cut = arith.minsi %size, %longest : i64
+    %end = arith.addi %from, %cut : i64
+    %first = arith.constant 65536 : i64
+    cf.cond_br %ordered, ^whole(%end : i64), ^wave(%from, %first : i64, i64)
+  ^wave(%at: i64, %wanted: i64):
+    %left = arith.subi %end, %at : i64
+    %taken = arith.minsi %wanted, %left : i64
+    %next = arith.addi %at, %taken : i64
+    %unordered = arith.constant false
+    %found = func.call @strict_parallel_shared(%body, %context, %at, %next, %unordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    %bits = arith.bitcast %found : f64 to i64
+    %earlySlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
+    %early = llvm.load %earlySlot : !llvm.ptr -> i64
+    %any = arith.ori %bits, %early : i64
+    %none = arith.constant 0 : i64
+    %isFound = arith.cmpi ne, %any, %none : i64
+    %isLast = arith.cmpi sge, %next, %end : i64
+    %isOver = arith.ori %isFound, %isLast : i1
+    %doubled = arith.addi %wanted, %wanted : i64
+    cf.cond_br %isOver, ^done, ^wave(%next, %doubled : i64, i64)
+  ^done:
+    return %found : f64
+  }
+  func.func private @strict_parallel_shared(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64, %ordered: i1) -> f64 {
     %function = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
