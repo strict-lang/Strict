@@ -22,14 +22,14 @@ IsInstance(typeName Text) Boolean
 	short = TypeEntry.ShortName(typeName)
 	if Layout(function).IsStruct(short) is false
 		return false
-	for Traits(function.types).Order(function.TypeOf(short))
+	for Traits(function.types, function.typeIndex).Order(function.TypeOf(short))
 		if Kind(value.typeName) is not ""
 			return true
 	false
 MemberKind(typeName Text, member Text) Text
 	Sized.MemberKind("Grid", "width") is "i"
 	Sized.MemberKind("Grid", "cells") is "d"
-	for Traits(function.types).Order(function.TypeOf(typeName, true))
+	for Traits(function.types, function.typeIndex).Order(function.TypeOf(typeName, true))
 		if value.Name is member
 			return Kind(value.typeName)
 	""
@@ -68,7 +68,7 @@ Used(at Number, name Text, isSelf Boolean) Texts
 	entry = function.method.instructions(at)
 	isLoad = entry.kind is InstructionType.LoadVariableToRegister
 	isOwn = isSelf and isLoad and entry.texts(0) is not in function.method.ParameterNames
-	if isOwn and entry.texts(0) is in Traits(function.types).StoredNames(function.type)
+	if isOwn and entry.texts(0) is in Traits(function.types, function.typeIndex).StoredNames(function.type)
 		return List(Text) + entry.texts(0)
 	if entry.kind is InstructionType.FieldLoad and IsFrom(entry.payload(1), at, name)
 		return List(Text) + entry.texts(0)

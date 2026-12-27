@@ -331,7 +331,7 @@ IsSafeLocalStep(stepAt Number, step InstructionEntry, reloadAt Number) Boolean
 IsLocalDeadAround(storeAt Number, reloadAt Number, local Text) Boolean
 	OwnedDictionary(ConsumedLocal).IsLocalDeadAround(5, 8, keptName)
 	OwnedDictionary(RefusedStoredLive).IsLocalDeadAround(5, 8, keptName) is false
-	if local is in function.Parameters or local is in Traits(function.types).StoredNames(function.type)
+	if local is in function.Parameters or local is in Traits(function.types, function.typeIndex).StoredNames(function.type)
 		return false
 	if IsLocalUnread(reloadAt, function.method.instructions.Length, local) is false
 		return false

@@ -44,7 +44,7 @@ Slot(at Number, register Number) Number
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
 	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
-	for Traits(function.types).Order(function.TypeOf(entry.texts(0), true))
+	for Traits(function.types, function.typeIndex).Order(function.TypeOf(entry.texts(0), true))
 		chosen = names.Index(value.Name) < 0 then index else names.Index(value.Name)
 		if chosen < arguments.Length then arguments(chosen) is register else false
 			return index
@@ -57,7 +57,7 @@ Target(at Number, slot Number) Text
 	name = OwnedSlot(function, at).Target(entry, owner)
 	if name is "" or Alone(function).IsAlone(name) is false
 		return ""
-	IsKept(Traits(function.types).Order(owner)(slot).Name) then name else ""
+	IsKept(Traits(function.types, function.typeIndex).Order(owner)(slot).Name) then name else ""
 IsKept(member Text) Boolean
 	Moved.IsKept("position")
 	MemberSlot(Moved.function, 7).IsKept("position") is false

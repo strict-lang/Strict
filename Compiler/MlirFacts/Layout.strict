@@ -97,7 +97,8 @@ Owner(type TypeEntry, name Text) TypeEntry
 IsInitializer Boolean
 	Wrapping.IsInitializer is false
 	Packing.IsInitializer
-	IsStruct(function.type.Name) and function.method.IsInitializer(Traits(function.types).Order(function.type))
+	traits = Traits(function.types, function.typeIndex)
+	IsStruct(function.type.Name) and function.method.IsInitializer(traits.Order(function.type))
 IsByte(typeName Text) Boolean
 	Wrapping.IsByte("Byte")
 	Wrapping.IsByte(TypeName.Number) is false
@@ -191,7 +192,7 @@ IsNested(typeName Text, depth Number) Boolean
 	Layout(Embedded.Boxer).IsNested("Strict/Outer", 9) is false
 	if depth > 8 or IsStruct(typeName) is false
 		return false
-	stored = Traits(function.types).Order(function.TypeOf(typeName, true))
+	stored = Traits(function.types, function.typeIndex).Order(function.TypeOf(typeName, true))
 	for stored
 		isNumber = Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "pair")
 		if isNumber is false and IsNested(value.typeName, depth + 1) is false

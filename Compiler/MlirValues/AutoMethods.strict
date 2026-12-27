@@ -70,7 +70,7 @@ Function(type TypeEntry) Texts
 	name = function.Escape(Helpers(function, 0).KindName(type.Name))
 	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + valueF64F64) + Prologue
 	mutable count = 0
-	for Traits(function.types).Order(type)
+	for Traits(function.types, function.typeIndex).Order(type)
 		member = Member(type, value, index, count)
 		if member.Length > 0
 			lines = lines + member
@@ -83,7 +83,7 @@ Member(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
 	Sample.Member(Holder, Nested, 1, 0).Last.IndexOf("@strict_list_add_set(%l0, %x1, %t0m1v)") > 0
 	laned.Member(Lanes, Lanes.members.First, 0, 0).Last.IndexOf("add(%l0, %w0o0)") > 0
 	kind = TypeEntry.ShortName(member.typeName)
-	if IsSkipped(kind) or Traits(function.types).IsSlot(owner, member)
+	if IsSkipped(kind) or Traits(function.types, function.typeIndex).IsSlot(owner, member)
 		return List(Text)
 	conversion = Conversion(kind)
 	loaded = MemoryEmission(function, 0).Temp("m" + slot + "v")
@@ -96,7 +96,7 @@ Member(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
 Parens(owner TypeEntry, slot Number) Numbers
 	laned.Parens(Lanes, 0) is (1, 0) and laned.Parens(Lanes, 1) is (0, 1)
 	laned.Parens(Lanes, 2) is (0, 0)
-	names = Traits(function.types).StoredNames(owner)
+	names = Traits(function.types, function.typeIndex).StoredNames(owner)
 	path = names(slot).Split("_")
 	before = slot > 0 then names(slot - 1).Split("_") else List(Text)
 	after = slot + 1 < names.Length then names(slot + 1).Split("_") else List(Text)

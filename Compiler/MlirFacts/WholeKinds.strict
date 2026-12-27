@@ -111,7 +111,7 @@ constant valuedCompare = EmitFunction(
 Member Text
 	WholeKinds(WholeText.Sample.function).Member is lineName
 	WholeKinds(WholeTypes.Halving.function).Member is ""
-	stored = Traits(function.types).Order(function.type)
+	stored = Traits(function.types, function.typeIndex).Order(function.type)
 	isText = Layout(function).Represent(TypeEntry.ShortName(function.type.Name)) is TypeName.Text
 	(isText and stored.Length is 1 then stored.First.typeName is strictText else false) then stored.First.Name else ""
 Self Text

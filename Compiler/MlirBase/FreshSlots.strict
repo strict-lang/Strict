@@ -132,7 +132,7 @@ Own(name Text) Texts
 	if name is not ChangedInstance.Name
 		return List(Text) + function.method.parameters(ChangeMap(function, 0).Offset(name) - 2).Name
 	isStruct = Layout(function).IsStruct(function.type.Name)
-	(isStruct then List(Text) else Traits(function.types).StoredNames(function.type)) + Implicit.Value
+	(isStruct then List(Text) else Traits(function.types, function.typeIndex).StoredNames(function.type)) + Implicit.Value
 IsOwnValue(at Number, register Number, own Texts, depth Number) Boolean
 	kept.Callee.IsOwnValue(1, 0, List(Text) + "held", 0)
 	Taken.Callee.IsOwnValue(1, 0, List(Text) + "held", 0) is false

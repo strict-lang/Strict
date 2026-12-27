@@ -112,12 +112,14 @@ IsSlot(owner TypeEntry, member MemberEntry) Boolean
 	Traits((TypeEntry(Checker, Name = "Game/Checker"), Mock)).IsSlot(
 		Mock,
 		MemberEntry("checker", "Game/Checker", List(InstructionEntry), false))
+	Traits((Checker, Mock), Dictionary((Checker.Name, 1))).IsSlot(Mock, Mock.members.First) is false
 	if TypeSource.IsBase(member.typeName)
 		return false
 	short = TypeEntry.ShortName(member.typeName)
 	if member.Name.Length is not short.Length then true else member.Name.Lower is not short.Lower
 		return false
-	IsImplementing(owner, Natives(types).TypeOf(member.typeName))
+	name = member.typeName
+	IsImplementing(owner, name is in known then types(known(name)) else Natives(types).TypeOf(name))
 Id(typeName Text) Number
 	Traits(Both).Id(Mock.Name) is Traits((Real, Checker, Mock)).Id(Mock.Name)
 	Traits(Both).Id(Mock.Name) is not Traits(Both).Id(Real.Name)

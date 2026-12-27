@@ -53,7 +53,7 @@ IsExported(method MethodEntry) Boolean
 	for method.parameters
 		isSupported = isSupported and Kind(value.typeName) is not ""
 	function = EmitFunction(types, types.First, method)
-	isPlain = Traits(function.types).Order(types.First).Length is 0
+	isPlain = Traits(function.types, function.typeIndex).Order(types.First).Length is 0
 	isPublic and isSupported and function.IsForeign is false and (isPlain or IsRecord(types.First.Name))
 IsRecord(typeName Text) Boolean
 	Trades.IsRecord("Strict/Trade")
@@ -68,7 +68,7 @@ Record(pointer Text, typeName Text, suffix Text) Texts
 	Trades.Record("%a0", "Strict/Trade", "a0").Last is "    %t0a0f = func.call @strict_bits(%t0a0p) : (!llvm.ptr) -> f64"
 	function = EmitFunction(types, EmitFunction(types, types.First, Total).TypeOf(typeName), Total)
 	memory = MemoryEmission(function, 0)
-	stored = Traits(function.types).Order(function.type)
+	stored = Traits(function.types, function.typeIndex).Order(function.type)
 	if Layout(function).IsStruct(typeName) is false
 		return memory.Load(pointer, 0, suffix) + Copy(Temp(suffix + "f"), Temp(suffix + "v"))
 	mutable lines = memory.Allocate(stored.Length, suffix)
@@ -84,7 +84,7 @@ Fields(typeName Text) Texts slow
 	if Layout(function).IsStruct(typeName) is false
 		return List(Text) + llvmStoreValueResult
 	mutable lines = memory.Pointer("%value", "r")
-	for Traits(function.types).Order(function.type)
+	for Traits(function.types, function.typeIndex).Order(function.type)
 		field = memory.Load(Temp("rp"), index, "r" + index)
 		slot = memory.Slot("%result", index, "o" + index)
 		lines = lines + field + slot + function.Store(Temp("r" + index + "v"), Temp("o" + index))

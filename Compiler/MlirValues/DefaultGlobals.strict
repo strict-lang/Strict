@@ -16,7 +16,7 @@ GlobalsOf(chosen List(TypeEntry), methods List(MethodEntry)) Texts
 	mutable lines = List(Mutable(Text))
 	for chosen
 		type = value
-		for Traits(function.types).Order(type)
+		for Traits(function.types, function.typeIndex).Order(type)
 			lines = lines + Declare(type, value)
 	lines + ParameterGlobals(methods) + ElementGlobals(methods)
 Declare(owner TypeEntry, member MemberEntry) Texts

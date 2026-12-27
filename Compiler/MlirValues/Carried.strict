@@ -78,7 +78,8 @@ IsPlain(name Text) Boolean
 	isRunnerTested = function.method.Name is TestCodegen.Runner and name is ErrorCodegen.Tested
 	isTemp = isRunnerTested or name is in Ownership.Temporaries or name.StartsWith("listResult")
 	isTemporary = isTemp or name.StartsWith(conditional)
-	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
+	traits = Traits(function.types, function.typeIndex)
+	isOuter = name is in function.Parameters or name is in traits.StoredNames(function.type)
 	(isTemporary or isOuter) is false
 IsKeptRead(at Number, name Text, depth Number) Boolean
 	Carrying.IsKeptRead(4, "kept", 0) and leaking.IsKeptRead(4, "kept", 0) is false

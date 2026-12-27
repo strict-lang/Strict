@@ -85,7 +85,8 @@ IsOutside(target Text) Boolean
 	Kept.IsOutside("rows(value)") and Kept.IsOutside("row.values")
 	Kept.IsOutside("other") is false
 	isPlace = target.IndexOf("(") > 0 or target.IndexOf(".") > 0
-	isPlace or target is in function.Parameters or target is in Traits(function.types).StoredNames(function.type)
+	traits = Traits(function.types, function.typeIndex)
+	isPlace or target is in function.Parameters or target is in traits.StoredNames(function.type)
 IsSafeLoad(at Number, register Number) Boolean
 	Kept.IsSafeLoad(1, 1) is false
 	Kept.IsSafeLoad(0, 0)

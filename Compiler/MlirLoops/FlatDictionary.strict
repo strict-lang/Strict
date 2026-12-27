@@ -216,7 +216,8 @@ IsByteDictionary(name Text) Boolean
 	FlatDictionary(Ownership.Growing).IsByteDictionary(seenName) is false
 	isTemp = name.IndexOf("(") >= 0 or name is in Ownership.Temporaries or name.StartsWith("listResult")
 	isSpecial = isTemp or name.StartsWith("conditional") or name is ErrorCodegen.Tested
-	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
+	traits = Traits(function.types, function.typeIndex)
+	isOuter = name is in function.Parameters or name is in traits.StoredNames(function.type)
 	kind = TypeEntry.ShortName(KindFacts(function).VariableKind(function.method.instructions.Length, name))
 	pair = kind.StartsWith("Dictionary(") then Layout(function).Pair(kind) else List(Text)
 	isLocal = isSpecial is false and isOuter is false and pair.Length is 2

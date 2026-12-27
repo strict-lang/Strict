@@ -57,7 +57,7 @@ IsUnchanged(made InstructionEntry, at Number) Boolean
 	true
 Check(owner TypeEntry) Texts
 	Kept.Check(validator) is ("width")
-	names = Traits(function.types).StoredNames(owner)
+	names = Traits(function.types, function.typeIndex).StoredNames(owner)
 	for owner.methods
 		if value.Name is validated
 			return Read(value, names)
@@ -75,7 +75,7 @@ IsKept(made InstructionEntry, at Number, name Text) Boolean
 	Kept.IsKept(Keeping.instructions(1), 1, "width")
 	Changed.IsKept(StepFacts.Checker.method.instructions(1), 1, "width") is false
 	named = Invocation(made, List(VmValue), VmValue.None).ParameterNames.Index(name)
-	index = named < 0 then Traits(function.types).StoredNames(function.type).Index(name) else named
+	index = named < 0 then Traits(function.types, function.typeIndex).StoredNames(function.type).Index(name) else named
 	if index < 0 or index >= PayloadDecoder(made).ArgumentCount
 		return false
 	source = KindFacts(function).Writer(at, PayloadDecoder(made).Arguments(index))
