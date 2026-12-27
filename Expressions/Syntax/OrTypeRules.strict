@@ -4,6 +4,10 @@ constant Rule = "OrTypeMustMixValueAndReference"
 constant numeric = ("Number", "Boolean", "Character", "Byte")
 constant Needless = ", leave out Error, any result is one"
 constant Untold = ", a built program can not tell them apart"
+constant Before = ("(", ",", "or")
+constant Behind = (")", ",", "or")
+constant references = (")", "Text", "List", "Dictionary")
+constant joined = " or "
 constant sampleFile = "A.strict"
 constant known = OrTypeRules(
 	List(Text) + "Turn(count = 1, item Radius or Number = 2) Text",
@@ -19,7 +23,7 @@ Locate(path Text) Texts
 	mutable issues = List(Mutable(Text))
 	for lines
 		lineNumber = index + 1
-		for Problems(value)
+		for (Problems(value) + Refuse(value)).Unique
 			issues.Add(path + ":line " + lineNumber + ": " + Rule + ": " + value)
 	issues
 Problems(line Text) Texts
@@ -29,14 +33,36 @@ Problems(line Text) Texts
 	mixed.Problems("Go(a = 1, b Number or Boolean = 2) Number or Text").Length is 1
 	mixed.Problems("Go(a = (1, 2 or 3), b Number with value > 1 or value < 0) Number").Length is 0
 	mixed.Problems("\tmutable a Number or Boolean = 1").Length is 1 and mixed.Problems("\tmutable a = b or c").Length is 0
-	isPlain = line.StartsWith("\t") and line.Trim.StartsWith("mutable ") is false
-	tokens = Declare(Tokenizer(isPlain then "" else line.Trim).Tokens)
+	tokens = Declare(Tokenizer(IsPlain(line) then "" else line.Trim).Tokens)
 	for tokens
 		problem = value is "or" and index > 0 and index + 1 < tokens.Length then Problem(
 			tokens(index - 1), tokens(index + 1)
 		) else ""
 		if problem is not ""
 			problem
+Refuse(line Text) Texts
+	known.Refuse("\tparts = List(Radius or Number)") is List(Text) + ("Radius or Number" + Untold)
+	known.Refuse("\tDictionary(Text, Name or Parcel)") is List(Text) + ("Name or Parcel" + Untold)
+	known.Refuse("\tparts = List(Radius or Parcel)").Length is 0 and known.Refuse("\t(Radius or Number)").Length is 0
+	known.Refuse("\tList(HasTabs or HasSpaces)").Length is 0 and known.Refuse("\tList(a is Radius or Number)").Length is 0
+	tokens = IsMade(line) then Tokenizer(line.Trim).Tokens else List(Text)
+	for tokens
+		isBeside = value is "or" and index > 1 and index + 2 < tokens.Length
+		isOpen = isBeside and tokens(index - 2) is in Before and tokens(index + 2) is in Behind
+		isKnown = isOpen and IsNamed(tokens(index - 1)) and IsNamed(tokens(index + 1))
+		problem = isKnown then Problem(tokens(index - 1), tokens(index + 1)) else ""
+		if problem is not ""
+			problem
+IsMade(line Text) Boolean
+	mixed.IsMade("a = List(Name or Text)") and mixed.IsMade("a = Dictionary(Text, Name or Text)")
+	mixed.IsMade("a = List(Text)") is false and mixed.IsMade("a = b or c") is false
+	line.IndexOf(joined) > 0 and (line.IndexOf("List(") >= 0 or line.IndexOf("Dictionary(") >= 0)
+IsPlain(line Text) Boolean
+	mixed.IsPlain("\tGo(1)") and mixed.IsPlain("Go(1)") is false and mixed.IsPlain("\tmutable a = 1") is false
+	line.StartsWith("\t") and line.Trim.StartsWith("mutable ") is false
+IsNamed(name Text) Boolean
+	known.IsNamed("Radius") and known.IsNamed("Text") and known.IsNamed("Number") and known.IsNamed("Tabs") is false
+	name is in numeric or name is in references or name is in kinds
 Declare(tokens Texts) Texts
 	mixed.Declare(("Go", "(", "a", "=", "1", ",", "b", ")", "Text")) is ("Go", "(", "a", ",", "b", ")", "Text")
 	mixed.Declare(("has", "a", "Text", "with", "value", "or", "b")) is ("has", "a", "Text")
@@ -55,7 +81,7 @@ Problem(first Text, second Text) Text
 	mixed.Problem("Number", "Text") is "" and mixed.Problem(")", "Number") is "" and mixed.Problem("Shape", "Kind") is ""
 	mixed.Problem(")", "Text") is "a list or Text" + Untold
 	mixed.Problem("Number", "Error") is "Number or Error" + Needless
-	named = (first is ")" then "a list" else first) + " or " + second
+	named = (first is ")" then "a list" else first) + joined + second
 	if "Error" is in (first, second)
 		return named + Needless
 	IsValue(first) and IsValue(second) or IsReference(first) and IsReference(second) then named + Untold else ""
@@ -65,4 +91,4 @@ IsValue(name Text) Boolean
 IsReference(name Text) Boolean
 	mixed.IsReference("Texts") and mixed.IsReference("List") and mixed.IsReference("Number") is false
 	known.IsReference("Parcel") and known.IsReference("Radius") is false
-	name is in kinds then IsValue(name) is false else name is in (")", "Text", "List", "Dictionary") or name.EndsWith("s")
+	name is in kinds then IsValue(name) is false else name is in references or name.EndsWith("s")

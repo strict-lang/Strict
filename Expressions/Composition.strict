@@ -113,9 +113,10 @@ Surplus(name Text, given Number, parameters Texts) Text
 Kinds(lines Texts) Dictionary(Text, Text)
 	Partial.Kinds(List(Text) + "Go(a Lone or Text) Held or Number") is Dictionary(("Lone", "Numbers"), ("Held", "Held"))
 	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0
+	Partial.Kinds(List(Text) + "\tList(Held or Text)").Length is 1
 	mutable kinds = Dictionary(Text, Text)
 	for lines
-		isPlain = value.StartsWith("\t") and value.Trim.StartsWith("mutable ") is false
+		isPlain = OrTypeRules.IsPlain(value) and OrTypeRules.IsMade(value) is false
 		tokens = isPlain or value.IndexOf(" or ") < 0 then List(Text) else Tokenizer(value).Tokens
 		for tokens
 			isBeside = index > 0 and tokens(index - 1) is "or" or index + 1 < tokens.Length and tokens(index + 1) is "or"
