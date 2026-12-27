@@ -155,10 +155,13 @@ IsSame(kind Text, wanted Text) Boolean
 IsKnown(type Text) Boolean
 	Sample.IsKnown(TypeName.Character) and Sample.IsKnown("Meter")
 	Sample.IsKnown("Text") and Sample.IsKnown("Meters") and Sample.IsKnown("Missing") is false
-	IsList(type) or type is in plain + TypeName.Character or Index(TypeParts(type).Base) >= 0
+	IsList(type) or IsBase(type) or Index(TypeParts(type).Base) >= 0
 IsList(type Text) Boolean
 	Sample.IsList("Numbers") and Sample.IsList("Dictionary(Text, Number)") and Sample.IsList("Wrap(Text)") is false
 	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or IsPlural(type)
+IsBase(type Text) Boolean
+	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false
+	type is in plain + TypeName.Character
 IsPlural(type Text) Boolean
 	Sample.IsPlural("Numbers") and Sample.IsPlural("Number") is false and Sample.IsPlural("s") is false
 	type.Length > 1 and type.EndsWith("s") and Index(type) < 0

@@ -11,6 +11,7 @@ constant spotted = OperandFits(
 constant enumerable = "any"
 constant missing = "MethodNotFound: "
 constant mismatch = "ArgumentTypeMismatch: "
+constant unlogical = "ConditionMustBeBoolean: "
 constant numbers = "Numbers"
 constant Counting = ("Sum", "Average", "Median", "Normalized")
 constant needed = ("+", "/", "/", "/")
@@ -40,10 +41,12 @@ Combine(node Node, types Texts) Text
 	Sample.Combine(LoneOperand.Read("a or b"), ("Number", "Meter")) is ""
 	Sample.Combine(LoneOperand.Read("a and b"), ("Text", "Text")) is "MethodNotFound: Text.and"
 	Sample.Combine(LoneOperand.Read("a xor b"), ("Boolean", "Number")).EndsWith("Boolean.xor got a Number for a Boolean")
-	Sample.Combine(LoneOperand.Read("not a"), "Text") is ""
+	Sample.Combine(LoneOperand.Read("not a"), "Text") is "ConditionMustBeBoolean: a is a Text"
+	Sample.Combine(LoneOperand.Read("not a"), "Boolean") is "" and Sample.Combine(LoneOperand.Read("-a"), "Number") is ""
 	Sample.Combine(LoneOperand.Read("Number or Text"), ("Number", "Text")) is ""
 	if types.Length < 2 or node.children.Last.text is types.Last
-		return ""
+		isTurned = types.Length is 0 or node.Kind is not NodeKind.Not or IsTruth(types.First)
+		return isTurned then "" else unlogical + node.children.First + " is a " + types.First
 	if IsLogical(types.First) is false
 		return missing + types.First + "." + node.text
 	wanted = valued.IsWrong(types.First, TypeName.Boolean) then TypeName.Number else TypeName.Boolean
@@ -77,14 +80,16 @@ IsElement(type Text, list Text, operator Text) Boolean
 	Sample.IsElement("List(Number, Text)", "List(Numbers)", "+") is false
 	Sample.IsElement("Character", "Texts", "+") and Sample.IsElement("Character", "Numbers", "+") is false
 	added = valued.IsList(type) then valued.Items(type) else List(Text)
-	isWritten = type is TypeName.Number and list is "Texts" or added.Length is 1 and IsBase(added.First)
-	isPlain = operator is "+" and isWritten and IsBase(valued.Items(list).First)
+	isWritten = type is TypeName.Number and list is "Texts" or added.Length is 1 and valued.IsBase(added.First)
+	isPlain = operator is "+" and isWritten and valued.IsBase(valued.Items(list).First)
 	isRow = valued.IsList(type) and valued.IsWrong(type, valued.Items(list).First) is false
 	isSpelled = type is TypeName.Character and valued.IsWrong(TypeName.Text, valued.Items(list).First) is false
 	isPlain or isRow or isSpelled or type is not TypeName.Character and IsAdded(type, list)
-IsBase(type Text) Boolean
-	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false
-	type is in (TypeName.Number, TypeName.Text, TypeName.Boolean, TypeName.Character)
+IsTruth(type Text) Boolean
+	Sample.IsTruth("Boolean") and Sample.IsTruth("Missing") and Sample.IsTruth("Error")
+	(Sample.IsTruth("Number") or Sample.IsTruth("Text") or Sample.IsTruth("Numbers") or Sample.IsTruth("Plain")) is false
+	isMade = valued.IsWrong(TypeName.Boolean, type) is false and valued.IsWrong(type, TypeName.Boolean) is false
+	isMade or IsOwner(type, Keyword.Not)
 Explain(node Node, left Text, right Text, wanted Text) Text
 	Sample.Explain(LoneOperand.Read("a - b"), "Number", "Text", "Number").EndsWith(": Number.- got a Text for a Number")
 	mismatch + left + "." + node.text + " got a " + right + " for a " + wanted
@@ -135,7 +140,7 @@ Reduce(node Node, type Text) Text
 	Sample.Reduce(LoneOperand.Read("items.Median"), "Meter") is ""
 	Sample.Reduce(LoneOperand.Read("items.Length"), "Plain") is ""
 	at = Counting.Index(node.text)
-	isWhole = at is 0 and IsBase(type) or at is 1 and IsAveraged(type)
+	isWhole = at is 0 and valued.IsBase(type) or at is 1 and IsAveraged(type)
 	if at < 0 or IsNumeric(type) or isWhole or at < 2 and IsOwner(type, needed(at))
 		return ""
 	missing + type + "." + needed(at) + ", " + node + " needs it, only a list of numbers has a " + node.text
@@ -147,7 +152,7 @@ Sort(node Node, type Text, methods Scope) Text
 	Sample.Sort(LoneOperand.Read("items.Order"), "Meter", ValueFits.None) is ""
 	members = valued.Of(type, valued.members).names
 	isOrdered = (methods.TypeOf("<") + methods.TypeOf(node.text.EndsWith("Maximum") then ">" else "<")) is not ""
-	isSortable = isOrdered or members.Length is 1 or valued.IsList(type) or IsBase(type) or IsNumeric(type)
+	isSortable = isOrdered or members.Length is 1 or valued.IsList(type) or valued.IsBase(type) or IsNumeric(type)
 	if isSortable or node.text is not in sorting
 		return ""
 	held = members.Length > 1 then "s of " + Text.Combine(members, ", ") else "s without a <"
@@ -155,7 +160,7 @@ Sort(node Node, type Text, methods Scope) Text
 	"OperatorNeedsOneMember: " + node + " compares " + type + held + sorted + key + " of each"
 IsOwner(type Text, operator Text) Boolean
 	(Sample.IsOwner("Number", "*") or Sample.IsOwner("Meter", "*") or Sample.IsOwner("Numbers", "*")) is false
-	if valued.IsList(type) or IsBase(type)
+	if valued.IsList(type) or valued.IsBase(type)
 		return false
 	kinds = valued.Of(type, valued.members).types
 	isHeld = kinds.Length is 1 and kinds.First is not type and IsOwner(kinds.First, operator)
