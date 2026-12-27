@@ -65,7 +65,7 @@ Change(node Node, left Text, right Text) Text
 	items = valued.Items(left)
 	isScaled = node.text is in scaling
 	if items.Length is not 1 or isScaled and IsOwner(items.First, node.text)
-		return items.Length is 0 then Power(node, left) else ""
+		return items.Length is 0 then Power(node, left) + OrderFits(valued).Issue(node, left, right) else ""
 	if isScaled and IsNumeric(items.First) is false
 		return missing + left + "." + node.text
 	wanted = isScaled then numbers else left
@@ -125,7 +125,7 @@ IsNumeric(type Text) Boolean
 	kinds = TypeParts(type).Split(TypeParts.OrText)
 	if kinds.Length > 1
 		return IsNumeric(kinds.First) and IsNumeric(kinds.Last)
-	isEnum = valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated) is ValueFits.Marked
+	isEnum = valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated).StartsWith(TypeName.Number)
 	isTaken = isEnum or valued.IsWrong(TypeName.Number, type) is false
 	type is not TypeName.Character and isTaken and valued.IsWrong(type, TypeName.Number) is false
 IsAveraged(type Text) Boolean

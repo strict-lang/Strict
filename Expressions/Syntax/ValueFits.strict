@@ -30,7 +30,7 @@ constant Sample = ValueFits(
 		None,
 		None,
 		None,
-		Scope(Enumerated, Marked)
+		Scope(Enumerated, "Number")
 	)
 )
 constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
@@ -119,7 +119,8 @@ IsHeld(given Text, wanted Text, depth Number) Boolean
 	Sample.IsHeld("Plain", "Text", 1) and Sample.IsHeld("Plain", "Texts", 1) is false
 	Sample.IsHeld("Wrap(Text)", "Text", 1) and Sample.IsHeld("Wrap(Text)", "Number", 1) is false
 	Sample.IsHeld("Tone", "Number", 1) and Sample.IsHeld("Tone", "Boolean", 1) is false
-	isEnumerated = Of(given, parameters).TypeOf(Enumerated) is Marked and wanted is in (TypeName.Number, TypeName.Text)
+	Sample.IsHeld("Tone", "Text", 1) is false
+	isEnumerated = wanted is in Of(given, parameters).TypeOf(Enumerated).Split(TypeParts.OrText)
 	if depth is 0 or isEnumerated
 		return isEnumerated
 	filled = TypeParts(given).Arguments
@@ -148,13 +149,14 @@ IsTaken(given Text, wanted Text, depth Number) Boolean
 	isListed then IsList(given) and Fits(given, kinds.First, depth - 1) else IsTaken(given, kinds.First, depth - 1)
 IsNamed(given Text, wanted Text) Boolean
 	Sample.IsNamed("Number", "Tone") and Sample.IsNamed("Meter", "Tone") is false
+	Sample.IsNamed("Text", "Tone") is false
 	Sample.IsNamed("Number", "Shape") is false and Sample.IsNamed("Meter", "Missing")
-	isEnumerated = IsHollow(wanted) is false and given is in (TypeName.Number, TypeName.Text)
+	isEnumerated = given is in Of(wanted, parameters).TypeOf(Enumerated).Split(TypeParts.OrText)
 	Index(wanted) >= 0 then isEnumerated else IsKnown(wanted) or given is not in plain
 IsHollow(type Text) Boolean
 	Sample.IsHollow("Shape") and Sample.IsHollow("Tone") is false and Sample.IsHollow("Meter") is false
 	Sample.IsHollow("Number") is false and Sample.IsHollow("Missing") is false
-	isEnumerated = Of(type, parameters).TypeOf(Enumerated) is Marked
+	isEnumerated = Of(type, parameters).TypeOf(Enumerated) is not ""
 	Index(type) >= 0 and type is not in plain and isEnumerated is false and Of(type, members).types.Length is 0
 IsMade(given Text, wanted Text) Boolean
 	Sample.IsMade("Text", "Character") and Sample.IsMade("Number", "Character") is false

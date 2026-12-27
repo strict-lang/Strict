@@ -1,0 +1,27 @@
+has lines Texts
+constant opening = "constant "
+constant assigning = " = "
+constant quote = "\""
+constant digits = "-0123456789"
+constant Either = TypeName.Number + TypeParts.OrText + TypeName.Text
+Kind Text
+	EnumKind(("constant Red", "constant Blue")).Kind is TypeName.Number
+	EnumKind(("constant Glad = 4", "constant Sad = -7.5")).Kind is TypeName.Number
+	EnumKind(("constant Glad = \"g\"", "constant Sad = \"sad\"", "Shown Text", "\t\"a\"")).Kind is TypeName.Text
+	EnumKind(("constant Glad = \"g\"", "constant Sad = 7")).Kind is Either
+	EnumKind(("constant Glad = 4", "constant Sad = Glad + 1")).Kind is Either
+	mutable kinds = List(Mutable(Text))
+	for lines
+		if value.StartsWith(opening)
+			kinds.Add(Of(value))
+	kinds.Unique.Length is 1 then kinds.First else Either
+Of(line Text) Text
+	EnumKind(List(Text)).Of("constant Red") is TypeName.Number
+	EnumKind(List(Text)).Of("constant Red = \"r\"") is TypeName.Text
+	EnumKind(List(Text)).Of("constant Red = \"r\".Length") is Either
+	EnumKind(List(Text)).Of("constant Red = (") is Either and EnumKind(List(Text)).Of("constant Red = 2 + 3") is Either
+	at = line.IndexOf(assigning)
+	written = at < 0 then "0" else line.Substring(at + assigning.Length)
+	isText = written.StartsWith(quote) and written.EndsWith(quote)
+	isNumber = written.First is in digits and written.IndexOf(" ") < 0
+	isText then TypeName.Text else (isNumber then TypeName.Number else Either)

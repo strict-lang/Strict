@@ -1,0 +1,38 @@
+has valued ValueFits
+constant Derived = (">", "<=", ">=")
+constant smaller = "<"
+constant Sample = OrderFits(
+	ValueFits(
+		("Number", "Text", "Label", "Pair", "Boolean"),
+		(ValueFits.None, Scope("characters", "Characters"), Scope("word", "Text"), Scope("size", "Number"), ValueFits.None),
+		(
+			Scope(("<", "< types", ">"), ("other", "Other", "other")),
+			Scope(("<", "< types"), ("other", "Other")),
+			ValueFits.None,
+			Scope(("<", "< types"), ("other", "Pair")),
+			ValueFits.None
+		)
+	)
+)
+Issue(node Node, left Text, right Text) Text
+	Sample.Issue(LoneOperand.Read("a > b"), "Text", "Number") is "ArgumentTypeMismatch: Text.> got a Number for a Text"
+	Sample.Issue(LoneOperand.Read("a <= b"), "Label", "Numbers").EndsWith("Label.<= got a Numbers for a Text")
+	Sample.Issue(LoneOperand.Read("a >= b"), "Pair", "Boolean").EndsWith("Pair.>= got a Boolean for a Pair")
+	Sample.Issue(LoneOperand.Read("a >= b"), "Text", "Text") is ""
+	Sample.Issue(LoneOperand.Read("a < b"), "Text", "Number") is ""
+	Sample.Issue(LoneOperand.Read("a > b"), "Number", "Text") is ""
+	wanted = node.text is in Derived then Require(left, node.text) else ""
+	isWrong = wanted is not "" and valued.IsWrong(right, wanted)
+	isWrong then OperandFits(valued).Explain(node, left, right, wanted) else ""
+Require(type Text, operator Text) Text
+	Sample.Require("Text", ">") is "Text" and Sample.Require("Label", ">") is "Text"
+	Sample.Require("Number", ">") is "" and Sample.Require("Boolean", ">") is ""
+	own = valued.Of(type, valued.parameters)
+	if operator is in own.names
+		return ""
+	if smaller is in own.names
+		declared = own.TypeOf(smaller + " types")
+		return declared is in ("", "Other") then type else declared
+	kinds = valued.Of(type, valued.members).types
+	isHeld = kinds.Length is 1 and kinds.First is not type and valued.IsList(kinds.First) is false
+	isHeld then Require(kinds.First, operator) else ""
