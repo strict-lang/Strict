@@ -123,8 +123,9 @@ Differ(node Node, left Text, right Text) Text
 	held = isWhole then List(Text) + right else elements.Unique
 	literal = node.children(1).Kind is NodeKind.List then node.children(1).children.Length else 1
 	isOther = held.Length is 1 and fits.IsOther(left, held.First)
-	isWrong = (isEqual then IsUnequal(left, right, literal) else isOther) and node.children(1).text is not held.First
-	isWrong then argumentTypeMismatch + node + " compares a " + left + " with a " + held.First else ""
+	if (isEqual then IsUnequal(left, right, literal) else isOther) and node.children(1).text is not held.First
+		return argumentTypeMismatch + node + " compares a " + left + " with a " + held.First
+	LoneOperand.Deny(node, (left, right), inference.types.ParameterScope(left))
 IsUnequal(left Text, right Text, count Number) Boolean
 	Split.IsUnequal("Letter", "Numbers", 1) and Split.IsUnequal("Text", "Letter", 1)
 	(Split.IsUnequal("Letter", "Number", 1) or Split.IsUnequal("Letter", "Letter", 1)) is false

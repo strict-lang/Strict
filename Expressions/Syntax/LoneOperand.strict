@@ -1,4 +1,6 @@
 constant Eithers = Scope("either", "Number or Text")
+constant Marked = Scope(" trait", "true")
+constant Untested = "TraitTypeCannotBeTested: shape is Square, a Shape never knows its type, give Shape a method each type answers"
 constant OneType = "OperatorNeedsOneType: either is a Number or Text, ask either is Number first"
 Operands(node Node) Nodes
 	LoneOperand.Operands(Read("-either")).Length is 1 and LoneOperand.Operands(Read("true or either")).Length is 2
@@ -18,6 +20,16 @@ Ask(operand Node, type Text) Text
 	asked = operand.Kind is NodeKind.Identifier then "ask " + operand else "give it a name and ask that name"
 	advice = " is a " + type + ", " + asked + " is " + names.First + " first"
 	isAsked then "OperatorNeedsOneType: " + operand + advice else ""
+Deny(node Node, types Texts, marks Scope) Text
+	LoneOperand.Deny(Read("shape is Square"), ("Shape", "Square"), Marked) is Untested
+	LoneOperand.Deny(Read("shape is Square"), ("Shape", "Square"), Eithers) is ""
+	LoneOperand.Deny(Read("shape is other"), ("Shape", "Square"), Marked) is ""
+	LoneOperand.Deny(Read("shape is Error"), ("Shape", TypeName.Error), Marked) is ""
+	LoneOperand.Deny(Read("shape is in Square"), ("Shape", "Square"), Marked) is ""
+	isAsked = node.text is in (Keyword.Is, Keyword.IsNot) and marks.TypeOf(" trait") is not ""
+	isType = isAsked and node.children.Last.text is types.Last and types.Last is not in (types.First, TypeName.Error)
+	advice = " never knows its type, give " + types.First + " a method each type answers"
+	isType then "TraitTypeCannotBeTested: " + node + ", a " + types.First + advice else ""
 Lack(node Node, listed Text) Text
 	LoneOperand.Lack(Read("sizes ^ 2"), "Numbers") is "MethodNotFound: Numbers.^"
 	LoneOperand.Lack(Read("(-2) ^ 2"), "Numbers").EndsWith(".^, (-2) is a list with one element, name the number")
