@@ -150,10 +150,10 @@ Log(objects Text, isWindows Boolean, slot Text) Text
 	Sample.Log("Compiler", true, "").EndsWith(" 2>>\"Compiler/server.errors.log\"")
 	Sample.Log("Compiler", false, "2") is " >>'Compiler/server2.log' 2>>'Compiler/server2.errors.log'"
 	hasObjects = Directory.Create(objects) is not Error
-	output = Output.Replace(serverText, serverText + slot)
-	errors = Errors.Replace(serverText, serverText + slot)
-	Keep(objects, output)
-	Keep(objects, errors)
+	Keep(objects, Output.Replace(serverText, serverText + slot))
+	Keep(objects, Errors.Replace(serverText, serverText + slot))
+	output = FindFree(objects, Output.Replace(serverText, serverText + slot))
+	errors = FindFree(objects, Errors.Replace(serverText, serverText + slot))
 	if hasObjects is false
 		return isWindows then "" else " >/dev/null 2>&1"
 	mark = isWindows then "\"" else "'"
@@ -169,6 +169,12 @@ Keep(objects Text, log Text)
 	previous = objects + log.Replace("/server", Previous)
 	File(previous).Delete
 	ignore(current.Rename(previous))
+FindFree(objects Text, log Text) Text
+	Missing.FindFree("obj/output/Missing", Output) is Output and Missing.FindFree("obj/output", Output) is Output
+	for (log, log + ".2", log + ".3")
+		if File(objects + value).Append("") is not Error
+			return value
+	log
 Claim(server Resident, socket Number) Text
 	Sample.Claim(Server, 0) is ""
 	port = Socket.Port(socket)

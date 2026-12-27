@@ -1,0 +1,7 @@
+has id Number
+HasLeft Boolean slow
+	JobWatch(99999999).HasLeft and JobWatch(Process.Id).HasLeft is false
+	isWindows = Process.OperatingSystem is "Windows"
+	query = isWindows then "/NH /FO CSV /FI \"PID eq " + id + "\"" else "-o pid= -p " + id
+	listed = Process.RunTool(isWindows then "tasklist" else "ps", query).Output
+	(id to Text) is not in listed

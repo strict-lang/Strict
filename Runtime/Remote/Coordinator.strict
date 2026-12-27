@@ -7,6 +7,8 @@ mutable busyJob = ""
 mutable busyLabel = ""
 mutable isEnding = false
 mutable busyVram = 0
+mutable busyId = 0
+mutable lookedAt = -100
 constant Waiting = ("need", "job", "label", "4", "8", "2", "4", "0", "wait")
 constant lockNeed = 2147483648
 constant lockHeld = 1073741824
@@ -26,6 +28,9 @@ constant status = "status"
 constant windows = "Windows"
 constant done = "done"
 constant itself = "coordinator"
+constant needed = "need"
+constant startAgain = 60
+constant trying = ".started"
 Place Text
 	Coordinator("obj/output/coord").Place is "obj/output/coord"
 	Coordinator.Place.EndsWith("/coordinator")
@@ -70,11 +75,17 @@ HasReplied(socket Number) Boolean
 Chosen(words Texts) Text
 	Sample.Chosen(status) is "busy\t\t"
 	Coordinator(busyLabel = "H3Image").Chosen(status) is "busy\t\t"
+	Coordinator(busyJob = "video", busyLabel = "H3Image", busyId = 99999999).Chosen(status) is "busy\t\t"
+	Coordinator(busyJob = "video", busyLabel = "H3Image", busyId = Process.Id).Chosen(status) is "busy\tvideo\tH3Image"
+	isDue = busyId > 0 and Process.Elapsed - lookedAt >= BeatSeconds
+	lookedAt = isDue then Process.Elapsed else lookedAt
+	if isDue and JobWatch(busyId).HasLeft
+		ignore(Finish(done))
 	if words.Length > 0 and words(0) is holding
 		return Hold(words)
 	if words.Length > 0 and (words(0) is done or JobCancel.Matches(words, busyJob))
 		return Finish(words(0))
-	if words.Length > 0 and words(0) is "need"
+	if words.Length > 0 and words(0) is needed
 		return Admit(ResourceNeed.Parsed(words), Seen)
 	busy = "busy\t" + busyJob + "\t" + (busyJob is "" then "" else busyLabel)
 	words.Length > 0 and words(0) is status then busy else PeerRun.AnswerWords(words, Seen)
@@ -84,6 +95,7 @@ Finish(word Text) Text
 	busyJob = ""
 	busyLabel = ""
 	busyVram = 0
+	busyId = 0
 	seenAt = Process.Elapsed
 	wantsFree then free else "ok"
 Launcher(current Text) Text
@@ -109,6 +121,7 @@ Admit(need ResourceNeed, seen MachineView) Text
 		busyJob = need.job
 		busyLabel = need.label
 		busyVram = need.Vram
+		busyId = need.id
 		wantsFree = false
 		return "go\t" + need.job + "\t" + need.threads
 	wantsFree = verdict is free or verdict is refused and Process.Elapsed - seenAt < staleSeconds
@@ -132,10 +145,11 @@ Seen MachineView slow
 Send(line Text, isStarting = true) Text
 	Coordinator("obj/output/MissingCoordinator").Send(status) is ""
 	Coordinator("obj/output/MissingCoordinator").Send("exit\tH3Video", false) is ""
-	socket = root is "" and isStarting then Linked else Connected
+	isAsking = line.StartsWith(needed)
+	socket = root is "" and isStarting then Link(isAsking then BeatSeconds else 0) else Connected
 	if socket is noSocket
 		return noReply
-	if Resident("").Send(socket, line + "\n") is Error
+	if Resident("").Send(socket, line + (isAsking then "\t" + Process.Id else "") + "\n") is Error
 		Socket.Close(socket)
 		return noReply
 	reply = Resident("").Receive(socket, "\n")
@@ -167,19 +181,26 @@ Connected Number
 		File(Place).Delete
 		return noSocket
 	socket
-Linked Number
+Link(seconds Number) Number
 	Coordinator("obj/output/MissingCoordinator").Connected is 0
 	existing = Connected
 	if existing is not noSocket
 		return existing
-	for Range(0, CommandLimit(List(Text) + itself).Detach(
-		Process(Launcher(Process.Current.executable)),
-		itself
-	) is Error then 0 else BeatSeconds)
+	for Range(0, IsStarted(seconds) then seconds else 0)
 		if File(Place).Exists
 			return Connected
 		Process.Wait(1)
 	noSocket
+IsStarted(seconds Number) Boolean
+	File("obj/output/TriedCoordinator.started").Write("tried") is not Error
+	Coordinator("obj/output/TriedCoordinator").IsStarted(0) is false
+	tried = File(Place + trying)
+	if seconds is 0 and tried.Exists and Time.Now - tried.Modified < startAgain
+		return false
+	Directory.Create(Path(Place).PathOnly.text)
+	ignore(tried.Write("tried"))
+	program = Process(Launcher(Process.Current.executable))
+	CommandLimit(List(Text) + itself).Detach(program, itself) is not Error
 Report
 	Coordinator("obj/output/MissingCoordinator").Report is not Error
 	reply = Send(status)
