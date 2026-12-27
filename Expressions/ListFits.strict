@@ -138,9 +138,13 @@ IsApart(left Texts, right Texts, count Number) Boolean
 IsUnlike(argument Text, parameter Text) Boolean
 	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Number)")
 	Scaling.IsUnlike("Dictionary(Text, Text)", "Dictionary(Text, Text)") is false
+	ListFits(Steps.Limiting).IsUnlike("Dictionary(Text, Number)", "Dictionary(Text, Percent)")
+	ListFits(Steps.Limiting).IsUnlike("Dictionary(Text, Percent)", "Dictionary(Text, Percent)") is false
 	wanted = Instantiation(types).Arguments(parameter)
+	steps = Steps(List(Text))
 	for Instantiation(types).Arguments(argument)
-		if index < wanted.Length and (IsOther(value, wanted(index)) or IsMixing(value, wanted(index)))
+		isCut = index < wanted.Length and steps.IsLimited(value, wanted(index), types)
+		if isCut or index < wanted.Length and (IsOther(value, wanted(index)) or IsMixing(value, wanted(index)))
 			return true
 	false
 Unwrap(type Text) Texts
