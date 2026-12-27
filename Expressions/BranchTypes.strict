@@ -24,7 +24,6 @@ constant erred = BranchTypes(
 )
 constant Failed = Scope(("count", "failed"), ("Count", "Error"))
 constant Fallback = Parser(Tokenizer("count else area").Tokens).Parse
-constant Statement = Node(NodeKind.Else, Keyword.Else)
 constant Compared = Node(NodeKind.Binary, Keyword.Is, Mixed.children)
 constant Message = "ConditionalBranchesMustHaveOneType: count is count then count else area gives a Count or a Area"
 constant coupled = BranchTypes(Instantiation.Inferring)
@@ -45,6 +44,8 @@ constant Limiting = BranchTypes(
 		(Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
+constant Narrowing = BranchTypes(TypeInference.Byting)
+constant Small = Scope("small", "Byte")
 constant Keeping = BranchTypes(
 	TypeInference(
 		KnownTypes(
@@ -81,7 +82,8 @@ constant Choosing = Scope(("ranged", "numbers"), ("Range", "Numbers"))
 Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Mixed, Counted, Counted) is Message
 	Sizing.Issue(Same, Counted, Counted) is "" and Sizing.Issue(Failing, Counted, Counted) is ""
-	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is "" and Sizing.Issue(Statement, Counted, Counted) is ""
+	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is ""
+	Sizing.Issue(Node(NodeKind.Else, Keyword.Else), Counted, Counted) is ""
 	Sizing.Issue(Compared, Counted, Counted) is "" and Sizing.Issue(Fallback, Counted, Counted) is ""
 	Picking.Issue(Picked, Scope("isReal", "Boolean"), KnownTypes.NoMembers) is ""
 	Ranging.Issue(Parser(Tokenizer("1 is 1 then ranged else numbers").Tokens).Parse, Choosing, Choosing) is ""
@@ -129,15 +131,21 @@ Common(node Node, first Text, scope Scope, current Scope) Text
 	Picking.Common(Picked, "RealCheck", Counted, Counted) is "Checker"
 	Picking.Common(Picked, "MockCheck", Counted, Counted) is "MockCheck"
 	coupled.Common(Paired, TypeName.Number, Counted, Counted) is TypeName.Number
+	Narrowing.Common(Parse("true then small else 300"), "Byte", Small, Small) is TypeName.Number
+	Narrowing.Common(Parse("true then small else small"), "Byte", Small, Small) is "Byte"
 	mutable common = first
 	for Range(1, node.children.Length)
 		type = inference.TypeOf(node.children(value), scope, current)
-		common = Steps(List(Text)).Loosen(common, inference.types) is type then type else Share(common, type)
+		wide = Steps(List(Text)).Widen(type, inference.types)
+		isWide = common is not type and Steps(List(Text)).Widen(common, inference.types) is wide
+		common = isWide then wide else Share(common, type)
 	common
 Couple(node Node, scope Scope, current Scope) Text
 	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"
 	Picking.Couple(Parse("(RealCheck, RealCheck)"), Counted, Counted) is "RealChecks"
 	coupled.Couple(Parse("(\"a\", 1)"), Counted, Counted) is "List(Text, Number)"
+	Narrowing.Couple(Parse("(small, 300)"), Small, Small) is "Numbers"
+	Narrowing.Couple(Parse("(300, small)"), Small, Small) is "Numbers"
 	constant unlike = coupled.Couple(Parse("((1, \"a\", 2), (3, \"c\"))"), Counted, Counted)
 	unlike is coupled.Couple(Parse("((1, \"a\", 2), (3, \"c\", 4))"), Counted, Counted)
 	coupled.Couple(Parse("((1, \"a\"), (\"b\", 2))"), Counted, Counted) is "List(List(Number, Text), List(Text, Number))"
@@ -146,9 +154,9 @@ Couple(node Node, scope Scope, current Scope) Text
 	row = Composition.Widen(first)
 	isRow = first is not second and row is in (first, second) and row is Composition.Widen(second)
 	steps = Steps(List(Text))
-	isLoosened = steps.Loosen(first, inference.types) is second
+	isLoosened = steps.Widen(first, inference.types) is second
 	common = isRow then row else isLoosened then second else Share(first, second)
-	isPlain = isRow or first is not second and steps.Loosen(second, inference.types) is first
+	isPlain = isRow or first is not second and steps.Widen(second, inference.types) is first
 	isApart = isPlain is false and common is first and Share(second, first) is second
 	isApart then MethodBodies.Item(first + ", " + second) else Instantiation(inference.types).Plural(common)
 IsSwapped(type Text, target Text) Boolean

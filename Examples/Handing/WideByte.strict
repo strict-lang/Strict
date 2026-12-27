@@ -1,0 +1,4 @@
+has number with value >= 0 and value.Bits is 16
+Half Number
+	WideByte(300).Half is 150
+	number / 2

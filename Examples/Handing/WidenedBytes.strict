@@ -1,0 +1,20 @@
+has small Byte
+has amount Number
+Choose(isSmall Boolean) Number
+	WidenedBytes(Byte(5), 300).Choose(false) is 300
+	WidenedBytes(Byte(5), 300).Choose(true) is 5
+	isSmall then small else amount
+Raise(isSmall Boolean) Number
+	WidenedBytes(Byte(5), 300).Raise(false) is 301
+	(isSmall then small else amount) + 1
+Total Number
+	WidenedBytes(Byte(5), 300).Total is 605
+	row = (small, amount, amount)
+	row(0) + row(1) + row(2)
+Last Number
+	WidenedBytes(Byte(5), 300).Last is 300
+	row = (small, small, WideByte(amount))
+	row(2)
+Keep(isSmall Boolean) Byte
+	WidenedBytes(Byte(5), 300).Keep(false) is Byte(7)
+	isSmall then small else 7
