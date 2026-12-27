@@ -1,0 +1,127 @@
+has valued ValueFits
+has methods Scopes
+constant Rule = "TraitMethodMismatch: "
+constant typesText = " types"
+constant constantText = "constant "
+constant told = "TraitMethodMismatch: Square.Grow stands for Shape.Grow and needs (Number) Number"
+constant Sample = ContractFits(
+	ValueFits(
+		("Number", "Text", "Shape", "Square", "Round", "Meter", "Plain", "Range"),
+		(
+			ValueFits.None,
+			ValueFits.None,
+			ValueFits.None,
+			Scope(("shape", "side"), ("Shape", "Number")),
+			Scope(("shape", "size"), ("Shape", "Number")),
+			Scope("number", "Number"),
+			Scope(("Name", "Size"), ("Text", "Number")),
+			Scope(("Start", "End"), ("Number", "Number"))
+		),
+		(
+			ValueFits.None,
+			ValueFits.None,
+			Scope((ValueFits.Trait, "Grow", "Grow types", "Grow required"), (ValueFits.Marked, "by", "Number", "1")),
+			Scope(("Grow", "Grow types", "Grow required"), ("by", "Text", "1")),
+			Scope(("Grow", "Grow types", "Grow required"), ("by,times", "Meter,Number", "1")),
+			ValueFits.None,
+			ValueFits.None,
+			ValueFits.None
+		)
+	),
+	(
+		ValueFits.None,
+		ValueFits.None,
+		Scope("Grow", "Number"),
+		Scope("Grow", "Number"),
+		Scope(("Grow", "Twice"), ("Meter", "Number")),
+		ValueFits.None,
+		ValueFits.None,
+		ValueFits.None
+	)
+)
+Issues(path Text, lines Texts) Texts
+	Sample.Issues("Square.strict", ("has shape", "Grow(by Text) Number", "	0")) is ("Square.strict:line 2: " + told)
+	Sample.Issues("Round.strict", ("has shape", "Grow(by Meter, times = 1) Meter")).Length is 0
+	type = Path(path).FileName.RemoveExtension.text
+	mutable issues = List(Mutable(Text))
+	for lines
+		isBody = value is "" or value.StartsWith("	")
+		tokens = isBody then List(Text) else Tokenizer(value).Tokens
+		name = value.StartsWith(constantText) and tokens.Length > 1 then tokens(1) else tokens.First
+		issue = isBody then "" else Issue(type, name)
+		if issue is not ""
+			issues.Add(path + ":line " + (index + 1) + ": " + issue)
+	issues
+Issue(type Text, method Text) Text
+	Sample.Issue("Square", "Grow") is told and Sample.Issue("Round", "Grow") is ""
+	Sample.Issue("Round", "Twice") is "" and Sample.Issue("Shape", "Grow") is ""
+	for valued.Of(type, valued.members).types
+		count = IsCovering(type, value) then valued.Of(value, methods).Count(method) else 0
+		unmet = Unmet(type, value, method, count)
+		if unmet is not ""
+			return unmet
+	""
+Unmet(type Text, trait Text, method Text, count Number) Text
+	Sample.Unmet("Square", "Shape", "Grow", 1) is told and Sample.Unmet("Square", "Shape", "Grow", 0) is ""
+	for Range(0, count)
+		wanted = Signature(trait, method, value)
+		if IsMet(type, method, wanted) is false
+			return Rule + type + "." + method + " stands for " + trait + "." + method + " and needs " + Tell(wanted)
+	""
+Tell(signature Texts) Text
+	Sample.Tell(("Number", "Text", "Range")) is "(Text, Range) Number" and Sample.Tell(("Number", "")) is "() Number"
+	"(" + Text.Combine(signature.Slice(1, signature.Length - 1), ", ") + ") " + signature.First
+IsCovering(type Text, trait Text) Boolean
+	Sample.IsCovering("Square", "Shape") and Sample.IsCovering("Plain", "Shape") is false
+	Sample.IsCovering("Square", "Square") is false
+	parameters = valued.Of(trait, valued.parameters)
+	own = valued.Of(type, methods).names
+	for valued.Of(trait, methods).names
+		if value is not in own and value is in parameters.names
+			return false
+	parameters.TypeOf(ValueFits.Trait) is ValueFits.Marked
+Signature(type Text, method Text, ordinal Number) Texts
+	Sample.Signature("Round", "Grow", 0) is ("Meter", "Meter", "Number")
+	Sample.Signature("Round", "Twice", 0) is ("Number")
+	taken = valued.Of(type, valued.parameters).TypeAt(method + typesText, ordinal)
+	given = taken is "" then List(Text) else TypeParts("(" + taken + ")").Arguments
+	List(Text) + valued.Of(type, methods).TypeAt(method, ordinal) + given
+IsMet(type Text, method Text, wanted Texts) Boolean
+	Sample.IsMet("Round", "Grow", ("Number", "Number")) and Sample.IsMet("Round", "Grow", ("Text", "Number")) is false
+	Sample.IsMet("Round", "Grow", ("Number", "Text")) is false and Sample.IsMet("Round", "Grow", "Number") is false
+	Sample.IsMet("Round", "Grow", ("Number", "Number", "Number", "Number")) is false
+	needed = valued.Of(type, valued.parameters)
+	for Range(0, valued.Of(type, methods).Count(method))
+		given = Signature(type, method, value)
+		required = needed.TypeAt(method + " required", value)
+		isEnough = required is "" or required to Number < wanted.Length
+		if isEnough and given.Length >= wanted.Length and IsStandingFor(given, wanted)
+			return true
+	false
+IsStandingFor(given Texts, wanted Texts) Boolean
+	Sample.IsStandingFor(("Number", "Number"), ("Number", "Number"))
+	Sample.IsStandingFor("None", "Number") is false and Sample.IsStandingFor("Number", "None")
+	for wanted
+		isApart = index is 0 then IsApart(given.First, value) else IsApart(value, given(index))
+		if isApart or index is 0 and given.First is TypeName.None and value is not TypeName.None
+			return false
+	true
+IsApart(given Text, wanted Text) Boolean
+	Sample.IsApart("Text", "Number") and Sample.IsApart("Plain", "Number") and Sample.IsApart("Text", "Texts")
+	Sample.IsApart("Range", "Numbers") and Sample.IsApart("Number or Text", "Text")
+	Sample.IsApart("Shape", "Square") and Sample.IsApart("Square", "Shape") is false
+	(Sample.IsApart("Meter", "Number") or Sample.IsApart("Meters", "Numbers") or Sample.IsApart("Text", "Any")) is false
+	(Sample.IsApart("Number", "Meter") or Sample.IsApart("Text", "Number or Text")) is false
+	records = RecordFits(valued)
+	first = Core(given, ValueFits.Depth)
+	second = Core(wanted, ValueFits.Depth)
+	if given is wanted or first is in ValueFits.Open or second is in ValueFits.Open
+		return false
+	isOther = valued.IsList(first) is not valued.IsList(second) or records.IsRecord(first) and records.IsPlain(second)
+	(first + second).IndexOf(TypeParts.OrText) < 0 and isOther or valued.IsWrong(first, second)
+Core(type Text, depth Number) Text
+	Sample.Core("Meter", 2) is "Number" and Sample.Core("Plain", 2) is "Plain" and Sample.Core("Meter", 0) is "Meter"
+	Sample.Core("Mutable(Meter)", 2) is "Number" and Sample.Core("Numbers", 2) is "Numbers"
+	bare = TypeParts(type).Bare
+	held = valued.IsBase(bare) or valued.IsList(bare) then List(Text) else valued.Of(bare, valued.members).types
+	held.Length is 1 and depth > 0 then Core(held.First, depth - 1) else bare
