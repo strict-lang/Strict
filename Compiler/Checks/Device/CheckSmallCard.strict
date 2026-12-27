@@ -4,6 +4,9 @@ constant tight = "STRICT_GPU_MEMORY=2300"
 constant sums = "sums 48 of 64000000, wide "
 constant refused = "wide Error: Gpu"
 constant noDevice = "No GPU ran the small program: a card that is almost full was not checked"
+constant narrow = "STRICT_GPU_MEMORY=3000"
+constant joining = "JoinedLists"
+constant joined = "joined 9 10, 4 7"
 constant checked = "A loop uses the last megabytes of a small card, one that needs more than the card is an Error and the program goes on"
 constant adding = (
 	"has logger",
@@ -27,6 +30,21 @@ constant adding = (
 	"\tlogger.Log(\"sums \" + kept(5) + \" of \" + kept.Length + \", wide \" + Wide(400000000))",
 	"\tlogger.Log(\"then \" + Added(right, right)(1) + \", open \" + (GpuMemory.Stamped >= 0))"
 )
+constant moving = (
+	"has logger",
+	"Filled(count Number, offset Number) Numbers",
+	"\tJoinedLists(Logger).Filled(2, 1) is (1, 2)",
+	"\tfor count",
+	"\t\tindex + offset",
+	"Run",
+	"\tfirst = Filled(64000000, 1)",
+	"\tsecond = Filled(64000000, 2)",
+	"\tthird = Filled(64000000, 3)",
+	"\tfourth = Filled(64000000, 4)",
+	"\tboth = second + third",
+	"\tlogger.Log(\"joined \" + both(7) + \" \" + both(64000007) + \", \" + first(3) + \" \" + fourth(3))",
+	"\tlogger.Log(\"open \" + (GpuMemory.Stamped >= 0))"
+)
 Run Number
 	folder = "obj/output/SmallCard" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -38,9 +56,21 @@ Run Number
 	logger.Log(result)
 	0
 Check(folder Text) Text slow
-	code = Text.Combine(adding, "\n")
-	ran = CheckGpuResidency.BuiltAndRan(folder, program, code, ("STRICT_GPU=all", "STRICT_GPU_WAIT=2", tight))
-	ran is Error then ran else Judge(ran)
+	ran = Start(folder, program, adding, tight)
+	if ran is Error
+		return ran
+	judged = Judge(ran)
+	judged is checked then Join(folder) else judged
+Start(folder Text, name Text, lines Texts, memory Text) Text slow
+	code = Text.Combine(lines, "\n")
+	CheckGpuResidency.BuiltAndRan(folder, name, code, ("STRICT_GPU=all", "STRICT_GPU_WAIT=2", memory))
+Join(folder Text) Text slow
+	ran = Start(folder, joining, moving, narrow)
+	ran is Error then ran else JudgeJoined(ran)
+JudgeJoined(output Text) Text
+	CheckSmallCard.JudgeJoined("joined 9 10, 4 7\nopen true") is checked
+	CheckSmallCard.JudgeJoined("joined 0 0, 4 7\nopen true") is Error
+	joined is in output then checked else Error("ListMovedWhileItWasJoined: " + output)
 Judge(output Text) Text
 	CheckSmallCard.Judge("sums 48 of 64000000, wide Error: GpuBusy: 1 MB\nthen 6, open true") is checked
 	CheckSmallCard.Judge("sums 48 of 64000000, wide 400000000\nthen 6, open false") is noDevice

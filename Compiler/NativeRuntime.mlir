@@ -18681,7 +18681,7 @@
   ^packedGpu:
     func.call @strict_gpu_rotated(%srcDevice) : (i64) -> ()
     %sliceClass = func.call @strict_gpu_class(%copyDataBytes) : (i64) -> i64
-    %sliceDevice = func.call @strict_gpu_obtain(%sliceClass) : (i64) -> i64
+    %sliceDevice = func.call @strict_gpu_obtain_beside(%sliceClass, %srcDevice, %srcDevice) : (i64, i64, i64) -> i64
     %hasSliceDevice = arith.cmpi ne, %sliceDevice, %zero : i64
     cf.cond_br %hasSliceDevice, ^packedGpuCopy, ^packedHost
   ^packedGpuCopy:
@@ -19043,7 +19043,7 @@
     %isLeftCopied = arith.cmpf une, %leftCopy, %zero : f64
     cf.cond_br %isLeftCopied, ^done(%leftCopy : f64), ^host
   ^lift:
-    %lifted = func.call @strict_gpu_moved(%right) : (f64) -> f64
+    %lifted = func.call @strict_gpu_moved(%right, %leftHome) : (f64, i64) -> f64
     %isLifted = arith.cmpf une, %lifted, %zero : f64
     cf.cond_br %isLifted, ^liftedJoin, ^host
   ^liftedJoin:
@@ -19066,7 +19066,7 @@
     %leftResides = arith.cmpi ne, %leftDevice, %none : i64
     cf.cond_br %leftResides, ^joined(%left : f64), ^move
   ^move:
-    %moved = func.call @strict_gpu_moved(%left) : (f64) -> f64
+    %moved = func.call @strict_gpu_moved(%left, %rightDevice) : (f64, i64) -> f64
     %isMoved = arith.cmpf une, %moved, %zero : f64
     cf.cond_br %isMoved, ^joined(%moved : f64), ^host
   ^joined(%resident: f64):
@@ -29957,7 +29957,7 @@
     %firstOwn = arith.constant 16 : i64
     %webClass = arith.constant 255 : i64
     %zero = arith.constant 0.0 : f64
-    %waiting = arith.constant false
+    %waiting = arith.constant true
     func.call @strict_gpu_replay() : () -> ()
     func.call @strict_gpu_synchronize() : () -> ()
     cf.br ^entry(%none, %none : i64, i64)
@@ -31556,6 +31556,30 @@
     llvm.store %ended, %wait : f64, !llvm.ptr
     llvm.store %until, %untilSlot : f64, !llvm.ptr
     return
+  }
+  // a block for numbers copied from the blocks at first and second: they stay on the card when room is made for it,
+  // their lists moved to host memory between reading the address and the copy (MossImage on a card of 1500 MB)
+  func.func private @strict_gpu_obtain_beside(%class: i64, %first: i64, %second: i64) -> i64 {
+    %two = arith.constant 2 : i64
+    %three = arith.constant 3 : i64
+    %slots = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    llvm.store %first, %slots : i64, !llvm.ptr
+    %secondSlot = llvm.getelementptr %slots[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %second, %secondSlot : i64, !llvm.ptr
+    %frame = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
+    %active = llvm.mlir.addressof @strict_gpu_active : !llvm.ptr
+    %previous = llvm.load %active : !llvm.ptr -> i64
+    llvm.store %previous, %frame : i64, !llvm.ptr
+    %slotsField = llvm.getelementptr %frame[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %slotsBits = llvm.ptrtoint %slots : !llvm.ptr to i64
+    llvm.store %slotsBits, %slotsField : i64, !llvm.ptr
+    %countField = llvm.getelementptr %frame[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %two, %countField : i64, !llvm.ptr
+    %frameBits = llvm.ptrtoint %frame : !llvm.ptr to i64
+    llvm.store %frameBits, %active : i64, !llvm.ptr
+    %device = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    llvm.store %previous, %active : i64, !llvm.ptr
+    return %device : i64
   }
   func.func private @strict_gpu_obtain(%class: i64) -> i64 {
     %none = arith.constant 0 : i64
@@ -34301,7 +34325,7 @@
   // a host list of doubles appended with a list on the GPU moves there as 32 bit floats (like every result there), so the
   // append and the next loops stay on the GPU instead of downloading the new part and uploading everything again, a host
   // list of packed 32 bit floats (loaded from a file) goes up as it is
-  func.func private @strict_gpu_moved(%list: f64) -> f64 {
+  func.func private @strict_gpu_moved(%list: f64, %beside: i64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -34319,7 +34343,7 @@
     %bytes = arith.muli %length, %four : i64
     %doubled = arith.shli %bytes, %one : i64
     %class = func.call @strict_gpu_class(%doubled) : (i64) -> i64
-    %block = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %block = func.call @strict_gpu_obtain_beside(%class, %beside, %beside) : (i64, i64, i64) -> i64
     %hasBlock = arith.cmpi ne, %block, %none : i64
     cf.cond_br %hasBlock, ^obtained, ^failed
   ^obtained:
@@ -34374,7 +34398,7 @@
     %device = func.call @strict_gpu_device(%list) : (f64) -> i64
     func.call @strict_gpu_rotated(%device) : (i64) -> ()
     %class = func.call @strict_gpu_class(%bytes) : (i64) -> i64
-    %fresh = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %fresh = func.call @strict_gpu_obtain_beside(%class, %device, %device) : (i64, i64, i64) -> i64
     %hasFresh = arith.cmpi ne, %fresh, %none : i64
     cf.cond_br %hasFresh, ^copy, ^failed
   ^copy:
@@ -34459,7 +34483,7 @@
   ^copy:
     %doubled = arith.shli %bytes, %one : i64
     %newClass = func.call @strict_gpu_class(%doubled) : (i64) -> i64
-    %fresh = func.call @strict_gpu_obtain(%newClass) : (i64) -> i64
+    %fresh = func.call @strict_gpu_obtain_beside(%newClass, %leftDevice, %rightDevice) : (i64, i64, i64) -> i64
     %hasFresh = arith.cmpi ne, %fresh, %none : i64
     cf.cond_br %hasFresh, ^first, ^failed
   ^first:
@@ -37264,7 +37288,7 @@
     func.call @strict_gpu_rotated(%device) : (i64) -> ()
     %bytes = func.call @strict_packed_bytes(%count, %format) : (i64, i64) -> i64
     %class = func.call @strict_gpu_class(%bytes) : (i64) -> i64
-    %block = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %block = func.call @strict_gpu_obtain_beside(%class, %device, %device) : (i64, i64, i64) -> i64
     %obtained = arith.cmpi ne, %block, %none : i64
     cf.cond_br %obtained, ^wait, ^run
   ^wait:
@@ -37356,7 +37380,7 @@
     func.call @strict_gpu_rotated(%device) : (i64) -> ()
     %bytes = func.call @strict_packed_bytes(%count, %format) : (i64, i64) -> i64
     %class = func.call @strict_gpu_class(%bytes) : (i64) -> i64
-    %block = func.call @strict_gpu_obtain(%class) : (i64) -> i64
+    %block = func.call @strict_gpu_obtain_beside(%class, %device, %device) : (i64, i64, i64) -> i64
     %obtained = arith.cmpi ne, %block, %none : i64
     cf.cond_br %obtained, ^wait, ^run
   ^wait:
