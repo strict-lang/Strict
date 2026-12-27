@@ -1,0 +1,21 @@
+has count Number
+Whole Number
+	PlankSaw(1).Whole is 6
+	PlankSaw(2).Whole + PlankSaw(4).Whole is 12
+	CutThird(count).Down
+Fine Number
+	PlankSaw(1).Fine is 0.33
+	CutThird(count).Size
+Broken Number
+	PlankSaw(2).Broken is 6
+	PlankSaw(0).Broken is Error
+	CutRest(count).Down
+Lost Number
+	PlankSaw(4).Lost is 9
+	CutRest(count).Size + CutRest(count + 1).Down
+CutThird(number) PlankCut
+	CutThird(6).Size is 2
+	PlankCut(number / 3, 6)
+CutRest(number) PlankCut
+	CutRest(5).Size is 2
+	PlankCut(7 % number, 6)

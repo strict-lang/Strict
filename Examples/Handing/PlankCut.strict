@@ -1,0 +1,5 @@
+has Size Number with Step 0.01
+has Down Number
+Area Number
+	PlankCut(1 / 3, 6).Area is 1.98
+	Size * Down

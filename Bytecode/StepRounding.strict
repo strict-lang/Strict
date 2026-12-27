@@ -235,7 +235,9 @@ StepArgument(node Node, endId Number, block CodeBlock) CodeBlock
 	Stepping.StepArgument(
 		Plain.Wrap(One, "0.01"), 1, CodeBlock.Empty
 	).instructions.Last.texts is List(Text) + (ResultPrefix + 1)
-	inner = values.Expression(ConversionCodegen(values).Convert(node.children(0), TypeName.Number, block), block)
+	constant remaining = Plain.Wrap(ErrorScope.Remaining, "0.01")
+	Stepping.StepArgument(remaining, 1, ErrorScope.Scalar).instructions(3).kind is InstructionType.CheckError
+	inner = values.Expression(ConversionCodegen(values).Convert(node.children(0), TypeName.Number, block), block, true)
 	inputName = "stepInput" + inner.nextId
 	declared = inner.Stored(inputName).WithNextId.Declare(inputName, TypeName.Number)
 	rest = node.children.Slice(1, node.children.Length - 1)
