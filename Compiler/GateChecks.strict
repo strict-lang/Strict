@@ -76,7 +76,7 @@ Rest(end Texts, sharded GateShards) Text slow
 	Guard(installed)
 Told(count Number, atOnce Number) Text
 	Missing.Told(49, 16) is "Checking the new strict with 49 programs, tests and folders, 16 at a time, 10 to 20 minutes"
-	Missing.Told(49, 3).EndsWith("3 at a time because little memory is free, this takes far longer")
+	Missing.Told(49, 1).EndsWith("1 at a time because little memory is free, this takes far longer")
 	time = atOnce < widest / 2 then " because little memory is free, this takes far longer" else ", 10 to 20 minutes"
 	"Checking the new strict with " + count + " programs, tests and folders, " + atOnce + " at a time" + time
 Guard(problem Text) Text slow
