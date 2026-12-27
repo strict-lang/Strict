@@ -26,7 +26,7 @@ Rebuilt(arguments Texts) Number slow
 		logger.Log(Shown + unmatched)
 	if IsSkipped(arguments)
 		return Current
-	isPulled = IsHalf or HoldCheck(root).IsPulled(Checked)
+	isPulled = HoldCheck(root).IsPulled(Checked) or IsHalf and HoldCheck(root).IsAsPushed
 	if isPulled and HoldCheck(root).IsHeld is false
 		return IsBuilt(arguments) then Process(TargetExecutable).Start(Quote(arguments)) else Current
 	if IsTold(arguments) and (isPulled or NewestSource > Checked)
