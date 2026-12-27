@@ -82,6 +82,27 @@ Native execution alone was 6 to 24 times faster. This excludes 1.3 to 3.9 s of c
 
 ## VM dispatch, scripts and game workloads
 
+### 2026-12-27
+
+Torins Defense, level 14 wave 10 with 12 towers of tier 2, ms a frame at 1280 x 720 without a visible window (obj/vm_scene/SceneBench of DeltaEngine e102c248, 120 frames after 20, `STRICT_SERVER=0`, AiServer in use by others, single runs). Rules / drawing data / draw calls in brackets, then the average of the frames with a rule step and the slowest frame. The scene of this table drew about 400 ground sprites a frame which the game keeps on the graphics card, so the new VM and the build are slower here than in the game.
+
+| Units | Older VM | New VM cd4703f48 | Built (plain build) |
+|---|---|---|---|
+| 0 | 151 (3 / 146 / 3), 157, 222 | 4.6 (0.5 / 3.3 / 0.9), 5.6, 9.1 | 2.3 (0.1 / 1.3 / 0.9), 2.6, 3.8 |
+| 20 to 44 | 238 (23 / 209 / 6), 317, 445 | 9.7 (1.4 / 6.9 / 1.4), 12.7, 18.9 | 4.2 (0.7 / 2.3 / 1.2), 5.4, 7.5 |
+| 80 to 110 | 348 (53 / 289 / 6), 486, 723 | 15.6 (2.8 / 11.0 / 1.9), 21.8, 28.3 | 7.6 (1.2 / 4.0 / 2.4), 9.4, 20 |
+| 150 to 156 | 459 (85 / 355 / 19), 752, 1020 | 17.6 (3.3 / 12.3 / 2.0), 25.6, 39.8 | 6.7 (1.2 / 3.8 / 1.7), 9.0, 32 |
+| Menu, median | 206 | 7.9 | 3.5 |
+
+Main thread of the new VM at 80 to 129 units (samples of the method marks, obj/torins/marks.py): 62 % steps of about 90 kinds (load 9, mov 8, uitofp 5, addf 4), 38 % runtime functions; by package of the innermost method: game 56 %, engine 26 %, Strict base types 8 %, RealTimeStrategy 7 %. The 22 pool threads use as many processor cycles waiting as the main thread uses working.
+
+The same scene with the sample art and no graphics card (`nocard:` of SceneBench, rules and drawing data only), median ms a frame, alternating runs of 200 to 300 frames on the busy machine:
+
+| Step | Before | After |
+|---|---|---|
+| 68937babd: checks of compiled code as steps of their own, emptied cells at once, no write that is written again before it is read | 7.12, 6.81 | 6.48, 6.26 |
+| 01af1b59c: a comparison with its number and a reference with its read as one step | faster in 8 of 10 pairs, median ratio 0.92 | |
+
 ### 2026-12-26
 
 Torins Defense on the VM, average ms a frame at 1280 x 720 (FrameBench of DeltaEngine, `strict run`, AiServer, one run each, the same game state). The release build needs 4.3, 1.1, 1.8 and 3.3 ms.
