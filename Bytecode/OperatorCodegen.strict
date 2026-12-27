@@ -52,6 +52,7 @@ constant errorFirst = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsError, E
 constant errorB = Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, "b"), ErrorCodegen.IsError.children(1)))
 constant errorBoth = Node(NodeKind.Binary, Keyword.Or, (errorB, ErrorCodegen.IsError))
 constant errorOther = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, errorB))
+constant several = (TypeName.List, TypeName.Dictionary)
 constant comparisonOffsets = (0, 1, 2, 3, 1, 3, 2)
 Operation(node Node, block CodeBlock) CodeBlock
 	Plain.Operation(Node(NodeKind.Binary, "<=", (One, One)), CodeBlock.Empty).Result is 4
@@ -180,11 +181,11 @@ Matches(type Text, wanted Text) Boolean
 	Plain.Matches("Boolean", "Iterator") is false
 	Plain.Matches("List(Boolean)", "Iterator")
 	Plain.Matches("A(Number)", "A(Number)")
-	Plain.Matches("Numbers", "Iterator")
+	Plain.Matches("Numbers", "Iterator") and Plain.Matches("Dictionary(Text, Number)", "Iterator")
 	Plain.Matches("A(Number)", "A")
 	Plain.Matches(TypeName.Number, "B") is false
 	types = values.inference.types
-	isIterable = type is in ("Number", "Range", "Text") or types.IsPlural(type) or types.BaseName(type) is "List"
+	isIterable = type is in ("Number", "Range", "Text") or types.IsPlural(type) or types.BaseName(type) is in several
 	type is wanted or types.BaseName(type) is wanted or wanted is "Iterator" and isIterable
 Composite(node Node, block CodeBlock) CodeBlock
 	Plain.Composite(

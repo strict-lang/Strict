@@ -1,0 +1,5 @@
+has Amount Number with Step 0.01
+has Count Number
+More Price
+	Price(5, 6).More is Price(5.001, 7)
+	Price(Amount, Count + 1)

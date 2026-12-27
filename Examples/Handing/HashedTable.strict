@@ -1,0 +1,8 @@
+has table Dictionary(Text, Number)
+Hashed Number
+	HashedTable(Dictionary(("a", 1), ("b", 2))).Hashed is 96288
+	HashedTable(Dictionary(Text, Number)).Hashed is 0
+	HashCode(table).number
+Price(count Number) Number
+	HashedTable(Dictionary(("a", 5), ("b", 2))).Price(6) is 161
+	HashCode(outer.Price(table("a"), count)).number

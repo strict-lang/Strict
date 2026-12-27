@@ -76,6 +76,9 @@ Validations Nodes
 IsWanted(name Text, names Texts) Boolean
 	Point.IsWanted("Members", Names)
 	Point.IsWanted("Members", List(Text)) is false
+	constant stepLine = "has price Number with Step 1"
+	Automatic((stepLine, "has a Number"), "P", Instantiation.Pairing).IsWanted(toHashCode, Names)
+	Automatic((stepLine, "Of(a Number) Text"), "P", Instantiation.Pairing).IsWanted(code, Names) is false
 	Automatic(List(Text) + "has text", "Name", Instantiation.Pairing).IsWanted(toHashCode, Names)
 	Automatic(("has red Number with value >= 0", "has alpha = 1"), "T", Instantiation.Pairing).IsWanted("Validated", Names)
 	Coding.IsWanted(code, Names) and Coding.IsWanted("Codes", List(Text) + "Codes") is false
@@ -85,7 +88,8 @@ IsWanted(name Text, names Texts) Boolean
 		if value is name or value.StartsWith(name + " ") or value.StartsWith(name + "(")
 			return false
 	shape = TypeShape(lines)
-	shape.IsTrait is false or shape.ParameterScope.names.Length is 0
+	steps = Steps(List(Text)).Members(lines).names
+	shape.IsTrait is false or shape.ParameterScope.names.Length is steps.Length
 Described Text
 	Point.Described.StartsWith("\tList(Variable) + Variable(\"X\", \"Number\" to Type, X to Text) + ")
 	Point.Described.EndsWith(" + Variable(\"Y\", \"Number\" to Type, Y to Text, true)")
