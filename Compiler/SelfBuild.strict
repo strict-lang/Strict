@@ -66,7 +66,7 @@ IsUnchanged(inputs Text) Boolean slow
 	stamp = CodegenStamp(inputs)
 	recorded is not "" and recorded is stamp.Sum(stamp.Inputs, 0)
 IsCoreRebuilt Boolean slow
-	logger.Log(Shown + (IsHalf then half else older))
+	logger.Log(Shown + (HoldCheck(root).IsPulled(Checked) then older else half))
 	Process.ChangeVariable(Phases.Part, "1")
 	code = Process(TargetExecutable).Start("build " + Command.Entry + " .")
 	Process.ChangeVariable(Phases.Part, "")
