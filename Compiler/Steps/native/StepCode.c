@@ -487,7 +487,7 @@ static void* entry_of(method* named, const char* form, size_t size)
 }
 
 typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t used, cells, first; int pooled;
-	const method* owned[80]; int named, isLocal; const char* refused; char problem[160]; } assembly;
+	const method* owned[80]; int named, isLocal, isTelling; const char* refused; char problem[160]; } assembly;
 static int refuse(assembly* made, const char* reason, const char* at)
 {
 	size_t length = strlen(reason);
@@ -549,7 +549,8 @@ static int operand(assembly* made, const char* text, const char* end)
 	else if (*text == '&')
 	{
 		const char* name = strchr(text, '@') + 1;
-		value.p = entry_of(find_method(name, (size_t)(end - name)), text + 1, (size_t)(name - text - 2));
+		method* named = find_method(name, (size_t)(end - name));
+		value.p = made->isTelling ? (void*)named : entry_of(named, text + 1, (size_t)(name - text - 2));
 		if (!value.p)
 			made->refused = text;
 	}
@@ -706,6 +707,7 @@ static int make(method* stored, const char* source, char* problem)
 	assembly made = { place, place + 2 * size + 2 * lines };
 	made.starts = (int64_t*)(made.pool + size + 1);
 	made.jumping = made.starts + lines;
+	made.isTelling = stored == find_method("strict_places_fill", 18);
 	if (!assemble(&made, source) || made.pooled >= 0x8000)
 	{
 		memcpy(problem, made.problem, sizeof made.problem);
@@ -857,28 +859,24 @@ static const cell* stack_end(const cell* now)
 	return (uintptr_t)now >= low && (uintptr_t)now < high ? (const cell*)high : 0;
 }
 /* The methods of the program this thread is in when it ends with a fault, as strict_places_print names those of a
-   compiled one: strict_places_fill of the program writes the address and the place of each method */
+   compiled one: strict_places_fill of the program writes the place of each method, here beside the method itself */
 #define DEEPEST 64
 static void told_places(void)
 {
 	cell here = { 0 };
 	const cell* end = stack_end(&here);
-	const method* filling = find_method("strict_places_fill", 18);
+	char problem[160];
+	method* filling = find_method("strict_places_fill", 18);
 	const cell* table = (const cell*)find_method("strict_places", 13)->address;
-	if (!end || !table || (!filling->body && !filling->text))
+	if (!end || !table || (!filling->body && (!filling->text || !make(filling, filling->text, problem))))
 		return;
 	cell count = { enter(filling, &here, 0) };
-	const method** owners = calloc((size_t)count.i + 1, sizeof(method*));
-	for (int slot = 0; slot < SLOTS && owners; slot++)
-		for (int64_t index = 0; index < count.i && methods[slot] && methods[slot]->entry; index++)
-			if (table[2 * index].p == methods[slot]->entry)
-				owners[index] = methods[slot];
 	int told = 0;
-	for (const cell* at = &here; at < end && told < DEEPEST && owners; at++)
+	for (const cell* at = &here; at < end && told < DEEPEST; at++)
 	{
 		const method* marked = (const method*)(at->i ^ (int64_t)at);
 		for (int64_t index = 0; index < count.i && marked; index++)
-			if (owners[index] == marked)
+			if (table[2 * index].p == marked)
 			{
 				const char* place = table[2 * index + 1].p;
 				printf("\tat %s in %s\n", place, place + strlen(place) + 1);
@@ -886,7 +884,6 @@ static void told_places(void)
 				break;
 			}
 	}
-	free(owners);
 }
 /* The compiled functions and values of the runtime a step can name, the compiler writes them into every program that uses
    the steps (StepTable, StepCode_Connect). A name after ~ has a value for each thread, its address is asked for */
