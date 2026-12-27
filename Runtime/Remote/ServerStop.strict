@@ -1,0 +1,65 @@
+has root Text
+has coordinator = ""
+constant unserving = "obj/output/Stopping"
+constant Sample = ServerStop(unserving, Forwarding.Nowhere)
+constant Missing = ServerStop("obj/output/Missing", Forwarding.Nowhere)
+constant busy = Resident(unserving, "7")
+constant idle = Resident(unserving, "8")
+constant other = Resident(unserving, "e1")
+constant Marked = ".stopped"
+constant lastLook = 0.05
+constant windows = "Windows"
+constant isCreated = Directory.Create(unserving + "/obj") is not Error
+Stop slow
+	Missing.Stop is not Error and Missing.End is 0
+	isCreated and File(other.Stamped).Write("59994") is not Error and Sample.Stop is not Error
+	File(other.Stamped).Exists is false
+	job = Path(Process.Current.executable.Replace("\\", "/")).FileName.RemoveExtension.text
+	if Coordinator(coordinator).Send("exit\t" + job, false) is "busy"
+		logger.Log("The coordinator keeps running for a job of another program")
+	ignore(End)
+End Number slow
+	isCreated and File(other.Stamped).Write("59997\n0") is not Error and File(busy.Stamped).Write("59993\n0") is not Error
+	Sample.End is 2 and File(busy.Stamped).Exists is false and File(other.Stamped + Marked).Exists
+	Sample.End is 0
+	stamped = FindServers
+	EndLasting(TakeAll(stamped), Process.Elapsed + Resident.WakeSeconds)
+	stamped.Length
+FindServers List(Resident) slow
+	isCreated and File(other.Stamped).Write("59992\n0") is not Error and Sample.FindServers is (other)
+	Missing.FindServers.Length is 0
+	for Directory.Files(root + "/obj", "strict.server*")
+		if value.EndsWith(Marked) is false
+			Resident(root, value.Substring(value.LastIndexOf(Resident.Stamp) + Resident.Stamp.Length))
+TakeAll(servers List(Resident)) Texts slow
+	Sample.TakeAll(List(Resident)).Length is 0
+	for servers
+		Unserve(value)
+Unserve(server Resident) Text slow
+	isCreated and File(busy.Stamped).Write("59996\n5") is not Error and Sample.Unserve(busy) is ""
+	File(busy.Stamped).Exists is false and Sample.Unserve(busy) is ""
+	File(idle.Stamped).Write("59995\n5") is not Error and File(idle.Freed).Write("59995") is not Error
+	Sample.Unserve(idle) is "59995\n5" and File(idle.Freed).Exists is false and File(idle.Stamped).Exists is false
+	File(idle.Stamped + Marked).Exists is false and File(busy.Stamped + Marked).Exists
+	if File(server.Stamped).Exists is false
+		return ""
+	lines = File(server.Stamped).ReadLines
+	claimed = server.Freed + ".stop"
+	isIdle = File(server.Freed).Rename(claimed) is not Error and File(claimed).Exists
+	if isIdle is false
+		File(server.Stamped + Marked).Write(lines.First)
+	ServerStart(server).Drop
+	ignore(File(claimed).Delete)
+	isIdle and lines.Length > 1 then lines(0) + "\n" + lines(1) else ""
+EndLasting(stamps Texts, deadline Number) slow
+	Sample.EndLasting(("", "0\n0", "59991\n99999999"), 0) is not Error
+	for stamps - ""
+		id = value.Split("\n").Last to Number
+		port = value.Split("\n").First to Number
+		if PortWatch(port).IsLasting((deadline - Process.Elapsed).Maximum(lastLook)) and IsStrict(id)
+			ignore(Process.Stop(id))
+IsStrict(id Number) Boolean slow
+	ServerStop.IsStrict(99999999) is false
+	isWindows = Process.OperatingSystem is windows
+	query = isWindows then "/NH /FO CSV /FI \"PID eq " + id + "\"" else "-o comm= -p " + id
+	Process.RunTool(isWindows then "tasklist" else "ps", query).Output.Lower.IndexOf("strict") >= 0

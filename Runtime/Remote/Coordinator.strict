@@ -12,6 +12,7 @@ constant lockNeed = 2147483648
 constant lockHeld = 1073741824
 constant staleSeconds = 16
 constant BeatSeconds = 5
+constant idleSeconds = 28800
 constant noSocket = 0
 constant noReply = ""
 constant Sample = Coordinator
@@ -47,7 +48,7 @@ Serve
 	if server is Error
 		return server
 	mutable idle = Process.Elapsed
-	for as long as isEnding is false and Process.Elapsed - idle < Resident.IdleSeconds
+	for as long as isEnding is false and Process.Elapsed - idle < idleSeconds
 		socket = Take(server)
 		if socket > 0
 			idle = HasReplied(socket) then Process.Elapsed else idle

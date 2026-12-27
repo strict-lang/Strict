@@ -5,13 +5,9 @@ constant Nowhere = "obj/output/MissingCoordinator"
 constant Sample = Forwarding("obj/output", Nowhere)
 constant Server = Resident("obj/output")
 constant Missing = Forwarding("obj/output/Missing", Nowhere)
-constant unserving = "obj/output/Unserving"
-constant busy = Resident(unserving, "7")
-constant idle = Resident(unserving, "8")
-constant other = Resident(unserving, "e1")
+constant other = Resident("obj/output/Unserving", "e1")
 constant Dropped = -3
 constant noPort = 0
-constant stopMark = ".stopped"
 constant startSeconds = 3
 constant noInput = (" <NUL", " </dev/null")
 constant noClaim = ""
@@ -95,53 +91,19 @@ Request(socket Number, request Text) Number
 Interrupt(server Resident, port Number) Number
 	File(other.Stamped).Delete is not Error and Missing.Interrupt(other, 59991) is Unserved
 	File(other.Stamped).Write("59991\n0") is not Error and Missing.Interrupt(other, 59991) is Unserved
-	Sample.Unserve(other) is not Error and Missing.Interrupt(other, 59990) is Unserved
+	ServerStop("obj/output").Unserve(other) is not Error and Missing.Interrupt(other, 59990) is Unserved
 	Missing.Interrupt(other, 59991) is Ended and Missing.Interrupt(other, 59991) is Unserved
-	mark = File(server.Stamped + stopMark)
+	mark = File(server.Stamped + ServerStop.Marked)
 	if mark.Exists is false or mark.ReadText is not (port to Text)
 		return Unserved
 	mark.Delete
 	logger.Log("strict stop ended this request")
 	Ended
 Stop slow
-	Missing.Stop is not Error and Missing.Killed is 0
-	File(other.Stamped).Write("59994") is not Error and Forwarding(unserving, Nowhere).Stop is not Error
-	File(other.Stamped).Exists
-	job = Path(Process.Current.executable.Replace("\\", "/")).FileName.RemoveExtension.text
-	if Coordinator(coordinator).Send("exit\t" + job, false) is "busy"
-		logger.Log("The coordinator keeps running for a job of another program")
-	ignore(Killed)
-Killed Number slow
-	File(Resident(unserving, ServerFamily(Resident.Variables).Name).Stamped).Write("59997\n0") is not Error
-	Forwarding(unserving, Nowhere).Killed is 1
-	File(Resident(unserving, ServerFamily(Resident.Variables).Tester.Name).Stamped).Write("59993\n0") is not Error
-	Forwarding(unserving, Nowhere).Killed is 1
-	File(Resident(unserving, ServerFamily(Resident.Variables).All(2).Name).Stamped).Write("59992\n0") is not Error
-	Forwarding(unserving, Nowhere).Killed is 1
-	mutable killed = 0
-	for family, slot in ServerFamily(Resident.Variables).All, Range(0, Resident.Servers)
-		server = family.Server(root, slot)
-		if File(server.Stamped).Exists
-			killed = killed + 1
-		Unserve(server)
-	killed
-Unserve(server Resident) slow
-	Directory.Create(unserving + "/obj") is not Error and File(busy.Stamped).Write("59996\n0") is not Error
-	Sample.Unserve(busy) is not Error and File(busy.Stamped).Exists is false
-	File(idle.Stamped).Write("59995\n0") is not Error and File(idle.Freed).Write("59995") is not Error
-	Sample.Unserve(idle) is not Error and File(idle.Freed).Exists is false and File(idle.Stamped).Exists is false
-	if File(server.Stamped).Exists is false
-		return
-	port = Port(server)
-	lines = File(server.Stamped).ReadLines
-	claimed = server.Freed + ".stop"
-	isIdle = File(server.Freed).Rename(claimed) is not Error and File(claimed).Exists
-	File(server.Stamped + stopMark).Write(port to Text)
-	ServerStart(server).Drop
-	ignore(File(claimed).Delete)
-	id = isIdle and port > 0 and lines.Length > 1 then lines(1) to Number else 0
-	if id > 0 and PortWatch(port).IsLasting(Resident.WakeSeconds)
-		ignore(Process.Stop(id))
+	Missing.Stop is not Error
+	File(other.Stamped).Write("59994") is not Error and Forwarding(other.root, Nowhere).Stop is not Error
+	File(other.Stamped).Exists is false
+	ServerStop(root, coordinator).Stop
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false and Sample.IsForwarded(("build", "full")) is false
 	Sample.IsForwarded(("build", aStrict)) or Process.Variable("STRICT_SERVER") is "0"
