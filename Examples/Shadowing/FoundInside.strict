@@ -1,0 +1,29 @@
+has items Numbers
+constant found = FoundInside((3, 5, 9))
+IsPair(difference Number) Boolean
+	found.IsPair(4)
+	found.IsPair(3) is false
+	for y, x in items, items
+		y + difference is x
+HasRest(rest Number) Boolean
+	found.HasRest(4)
+	found.HasRest(0) and found.HasRest(9) is false
+	for items
+		if value > 5
+			for 9
+				outer - value is rest + 1
+Double(limit Number) Numbers
+	found.Double(9) is (3, 3, 5, 5, 9, 9)
+	found.Double(5) is (7, 8)
+	for items
+		if value > limit
+			return (7, 8)
+		for 2
+			outer
+Spell(limit Number) Texts
+	found.Spell(10) is ("a3", "a3", "a5", "a5", "a9", "a9")
+	found.Spell(9) is ("b")
+	for y, x in items, 2
+		if y + x > limit
+			return List(Text) + "b"
+		"a" + y

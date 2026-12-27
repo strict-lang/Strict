@@ -17,6 +17,7 @@ constant elseIf = "ElseIf"
 constant add = "Add"
 constant addText = "add"
 constant sum = "sum"
+constant any = "any"
 Rewritten(body Node) Node
 	BranchValues("Text").Rewritten(selecting).children(0).children.Last.children.Last.Kind is NodeKind.ElseValue
 	Returning.Rewritten(Mixed).children is Mixed.children and Returning.Rewritten(Mixed).Kind is NodeKind.Body
@@ -77,23 +78,24 @@ Wrap(line Node) Node
 	Returning.Wrap(Value).Kind is NodeKind.Return
 	BranchValues(list).Wrap(Value).text is add
 	BranchValues(product).Wrap(Value).children.Last.text is "*"
-	BranchValues("any").Wrap(Value).Kind is NodeKind.If
+	BranchValues(any).Wrap(Value).Kind is NodeKind.If
 	BranchValues(addText).Wrap(Value).Kind is NodeKind.Reassignment
 	Returning.Wrap(Node(NodeKind.Number, "1", List(Node), 6)).line is 6
 	if IsValue(line) is false
 		return line.Kind is NodeKind.For then Loop(line) else line
-	if mode is "any"
+	if mode is any
 		return Node(NodeKind.If, "", (line, returnTrue), line.line)
 	mode is in (sum, product, list, addText) then Accumulate(line) else Node(NodeKind.Return, "", line, line.line)
 Loop(line Node) Node
 	BranchValues(list).Loop(Looping).Kind is NodeKind.For
 	BranchValues(list).Wrap(Looping) is BranchValues(list).Loop(Looping)
 	BranchValues(list).Wrap(returnTrue.children(0)) is returnTrue.children(0)
-	BranchValues("any").Wrap(Value) is Node(NodeKind.If, "", (Value, returnTrue))
+	BranchValues(any).Wrap(Value) is Node(NodeKind.If, "", (Value, returnTrue))
+	BranchValues(any).Loop(Looping).children.Last.children.Last.Kind is NodeKind.If
 	Returning.Wrap(Value).children(0) is Value
 	BranchValues(list).Loop(Looping).children.Last.children.Last.text is add
 	Returning.Loop(Looping).children.Last.children.Last.Kind is NodeKind.Identifier
-	if mode is not in (sum, product, list, addText)
+	if mode is not in (sum, product, list, addText, any)
 		return line
 	heads = line.children.Slice(0, line.children.Length - 1)
 	Node(NodeKind.For, line.text, heads + LastWrap(line.children.Last), line.line)
