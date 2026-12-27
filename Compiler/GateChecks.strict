@@ -11,6 +11,7 @@ constant Programs = (
 	"Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel", "Compiler/Checks/Browser/CheckWebLoops",
 	"Compiler/Checks/Browser/CheckWebNumbers", "Compiler/Checks/Browser/CheckWebMemory",
 	"Compiler/Checks/Device/CheckKernelFiles", "Compiler/Checks/Device/CheckFarPositions",
+	"Compiler/Checks/Device/CheckSmallCard",
 	"Compiler/Checks/Leaks/CheckPassed", "Compiler/Checks/Leaks/CheckFaults", "Compiler/Checks/Outside/CheckOutside",
 	"Compiler/Checks/Closed/CheckConfined", "Compiler/Checks/Closed/CheckHeld",
 	"Compiler/Checks/Closed/CheckClosed", "Runtime/Core/CheckHomes",
