@@ -11,6 +11,8 @@ constant processesPerCore = 8
 constant leastProcesses = 64
 constant heldText = "STRICT_HELD"
 constant namedArguments = 2
+constant processesWord = 3
+constant missing = "Missing/none.exe"
 constant Reached = "The memory came up to the limit of "
 constant memoryHint = ", set STRICT_MEMORY to more GB (0 turns it off)"
 constant Hint = " s, set STRICT_DEADLINE to more seconds (0 turns it off)"
@@ -70,11 +72,22 @@ Lifted Number native
 	Process.ChangeVariable(heldText, "")
 	TestBudget.Hold(0, 0)
 Detach(program Process, command Text) Number native
-	Unit.Detach(Process("Missing/none.exe"), "") is Error
-	ignore(Lifted)
+	Unit.Held >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(heldText) is Unit.Holding
+	Unit.Lifted >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(heldText) is ""
+	holding = Process.Variable(heldText)
+	if holding is ""
+		return program.Launch(command)
+	isOwn = Lifted > 0
 	launched = program.Launch(command)
-	ignore(Held)
+	Restore(holding, isOwn)
 	launched
+Restore(holding Text, isOwn Boolean) native
+	CommandLimit.Restore("3 GB or 9 processes", false) is not Error and Process.Variable(heldText) is "3 GB or 9 processes"
+	CommandLimit.Lifted >= 0 and Process.Variable(heldText) is ""
+	Process.ChangeVariable(heldText, holding)
+	sizes = holding.Split(" ")
+	if isOwn
+		ignore(TestBudget.Hold((sizes(0) to Number) * gigabyteBytes, sizes(processesWord) to Number))
 Finish(code Number) Number slow
 	Unit.Finish(0) is 0 and Unit.Finish(1) is 1
 	if code > 0 and TestBudget.Hold(-1, 0) > 0
