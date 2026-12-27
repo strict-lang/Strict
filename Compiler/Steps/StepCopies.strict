@@ -2,13 +2,15 @@ has uses StepUses
 constant opening = ("addf %t %a #1.0", "mov %s %t", "mov %u %s", "mulf %v %u %u", "mov %s #2.0", "addf %w %s %u", "store %a $0 %w")
 constant closing = ("^b", "addf %x %s %v", "return %x")
 constant Sample = StepCopies(StepUses(StepUses.Split(opening + closing)))
+constant rewritten = ("mov %s %a", "addf %t %s %a", "mov %s %t", "jump >g", "^h", "mov %s %a", "^g", "return %s")
 Steps List(Texts)
 	Sample.Steps.Slice(0, 3) is StepUses.Split(("addf %s %a #1.0", "mov %u %s", "mulf %v %s %s"))
 	Sample.Steps.Slice(3, 3) is StepUses.Split(("addf %w #2.0 %u", "store %a $0 %w", "^b"))
 	Sample.Steps.Slice(6, 2) is StepUses.Split(("addf %x #2.0 %v", "return %x"))
+	StepCopies(StepUses(StepUses.Split(rewritten))).Steps.First is ("addf", "%s", "%a", "%a")
 	joined = StepUses(Joined)
 	origins = StepChains(joined).Origins
-	StepReads(StepForward(StepUses(StepForward(joined, origins).Steps), origins)).Needed
+	StepUses(StepReads(StepForward(StepUses(StepForward(joined, origins).Steps), origins)).Needed).Needed
 Joined List(Texts)
 	Sample.Joined.Slice(0, 2) is StepUses.Split(("addf %s %a #1.0", "mov %u %s")) and Sample.Joined.Length is 9
 	counts = uses.Counted

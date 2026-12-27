@@ -103,6 +103,15 @@ The same scene with the sample art and no graphics card (`nocard:` of SceneBench
 | 68937babd: checks of compiled code as steps of their own, emptied cells at once, no write that is written again before it is read | 7.12, 6.81 | 6.48, 6.26 |
 | 01af1b59c: a comparison with its number and a reference with its read as one step | faster in 8 of 10 pairs, median ratio 0.92 | |
 
+The real scene again with the ground kept on the graphics card as in the game and the game of the evening (DeltaEngine 8143297c, rules and drawing made cheaper there), with the card, 120 to 240 frames, several alternating runs on the busy machine: fastest median and the usual range, then the frames with a rule step and the third slowest frame. The 21859 values of the last frame are the same in the build and in the new VM.
+
+| Units, 12 towers | New VM cd4703f48 | With 68937babd, 01af1b59c and the dead copies | Built (plain build) |
+|---|---|---|---|
+| 80 to 129 | 8.0 (8.3 to 12.5), 12.9 to 19, 17 to 27 | 5.9 (6.4 to 9.2), 9.8 to 14, 11 to 19 | 4.5 (4.9 to 5.4), 6.2 to 7.8, 7.5 to 10.7 |
+| 150 to 156 | 8.3 (8.4 to 8.8), 14.5 to 19, 18 to 23 | 7.2 (7.7 to 9.0), 12.3 to 15, 15 to 19 | 3.9, 6.1, 6.7 |
+| 150 to 156, one thread | 17.8, 26.6, 39 | 12.7, 18.1, 25 | not run |
+| Menu, first six frames | 156, 43, 20, 40, 17, 7 | 653, 5, 5, 21, 5, 4 | 25, 289, 3, 12, 2, 2 |
+
 ### 2026-12-26
 
 Torins Defense on the VM, average ms a frame at 1280 x 720 (FrameBench of DeltaEngine, `strict run`, AiServer, one run each, the same game state). The release build needs 4.3, 1.1, 1.8 and 3.3 ms.
