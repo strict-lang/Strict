@@ -223,6 +223,7 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(24), Named, NumberMethods) is "ArgumentTypeMismatch: counts(other) got a Number for a Text"
 	Typed.Issue(Parse(25), Named, NumberMethods) is ""
 	Typed.Index(Parse(27), "Numbers", Named, NumberMethods).EndsWith("pairs(0)(name) indexes Numbers with a Text")
+	Typed.Index(Parse(12), "Numbers", Scope("name", "Range"), NumberMethods).EndsWith("with a Range")
 	first = node.Kind is in (NodeKind.MethodCall, NodeKind.Index) then 1 else 0
 	count = node.children.Length - first
 	if type.StartsWith(ListFits.Mapping) and count is 1
@@ -232,7 +233,7 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	if count > 1
 		return indexMustBeNumber + node + indexes + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
-	isIndex = argument is in (TypeName.Number, "Byte", "Range", unknown, "")
+	isIndex = argument is in (TypeName.Number, "Byte", unknown, "")
 	isIndex then "" else indexMustBeNumber + node + indexes + type + " with a " + argument
 Key(node Node, type Text, argument Text) Text
 	Typed.Key(Parse(24), "Dictionary(Number, Text)", TypeName.Number) is ""
