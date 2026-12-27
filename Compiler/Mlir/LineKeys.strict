@@ -1,0 +1,21 @@
+has functions List(EmitFunction)
+has keys Texts
+constant Lined = List(EmitFunction) + EmitFunction(Calls.Shapes, method = Globals.Lined)
+constant indexing = InstructionEntry(InstructionEntry(InstructionType.IndexCall, List(Text) + "values", 0), line = 7)
+constant Indexed = EmitFunction(Calls.Shapes, method = MethodEntry(Globals.Lined, instructions = List(InstructionEntry) + indexing))
+constant lower = MethodEntry(Globals.Lined, instructions = List(InstructionEntry) + InstructionEntry(Globals.Lined.instructions.First, line = 6))
+Stamps Texts
+	LineKeys(Lined, "k").Stamps is ("k|5") and LineKeys(Lined, ("k", "l")).Stamps.Length is 0
+	LineKeys(List(EmitFunction) + EmitFunction(Calls.Shapes, method = lower), "k").Stamps is ("k|6")
+	LineKeys(List(EmitFunction) + Indexed, "k").Stamps is ("k|7,7") and LineKeys(Lined, "").Stamps.Length is 0
+	if keys.Length is not functions.Length or keys.First is ""
+		return List(Text)
+	for functions
+		keys(index) + "|" + value.FirstLine + CalledLines(value)
+CalledLines(function EmitFunction) Text
+	LineKeys(Lined, "k").CalledLines(Indexed) is ",7" and LineKeys(Lined, "k").CalledLines(Calls.Shapes) is ""
+	mutable lines = ""
+	for function.method.instructions
+		if value.kind is InstructionType.IndexCall
+			lines = lines + "," + value.line
+	lines

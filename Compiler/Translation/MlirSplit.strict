@@ -24,6 +24,7 @@ constant funcFunc = "  func.func "
 constant llvmFunc = "  llvm.func "
 constant attributes = " attributes {"
 constant colon = " : "
+constant located = ".strict\\00"
 Starts Numbers
 	Sample.Starts is (3, 7)
 	MlirSplit("  llvm.func @a() {").Starts is (0)
@@ -75,8 +76,13 @@ Shared Texts
 Place(shared Texts) Numbers
 	Placing is (Nowhere, Sample.Owner(Sample.lines(2)))
 	Linking.Place(Linking.lines) is (0)
+	constant told = "internal constant @wXor_Run_0(\"Xor.Run\\00Xor.strict\\0012\\00\") : x"
+	Linking.Place(List(Text) + (Visible + told)).First is ToolRunner.Parts - 1
 	for shared
-		value.StartsWith(Visible) then Owner(value) else value.StartsWith(LinkerOptions) then 0 else Nowhere
+		if value.StartsWith(Visible)
+			value.IndexOf(located) >= 0 then ToolRunner.Parts - 1 else Owner(value)
+		else
+			value.StartsWith(LinkerOptions) then 0 else Nowhere
 Data(part Number, shared Texts, placed Numbers) Texts
 	Sample.Data(Placing.Last, Common, Placing) is ("  llvm.mlir.global constant @t(\"a\\00\") : !llvm.array<2 x i8>")
 	Linking.Data(0, Linking.lines, 0) is Linking.lines

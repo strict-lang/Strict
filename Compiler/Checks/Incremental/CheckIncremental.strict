@@ -139,7 +139,7 @@ constant Scenarios = (
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
 	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait,
 	Alternated.ServedFirst, Alternated.DirectFirst, Alternated.Returned, Alternated.Reseeded,
-	Hidden.Added, Hidden.Constants, RandomEdits.Settled, KeptTests.Users
+	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -150,7 +150,8 @@ constant names = (
 	"ConstCond", "ConstBody", "ConstRange", "ConstRefused", "BodyNewCall", "BodySigChange",
 	"ConstChain", "ConstDefault", "ConstInline", "ConstLoop", "Parted", "Interrupted",
 	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
-	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "Settled", "Users"
+	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "HiddenMoved",
+	"Settled", "Users"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -278,9 +279,13 @@ Fits(outcome Text, expected Text) Boolean
 	probe.Fits(failed + "1: NameNotFound: UnknownVar", "!UnknownVar")
 	probe.Fits("exit 0: 8\n", "!UnknownVar") is false and probe.Fits("no Main.exe", "8") is false
 	probe.Fits(exited + "1", "?1") and probe.Fits(exited + "0", "#0") and probe.Fits(exited + "0", "?1") is false
+	probe.Fits("exit 1: at A:line 2", "*line 3") is false
+	probe.Fits("exit 1: at A:line 2", "*line 2")
 	probe.Fits("no Main.exe", "*") and probe.Fits(succeeded + "3\n", "+") and probe.Fits(failed + "1: x", "+") is false
-	if expected is "*" or expected is "+"
-		return expected is "*" or outcome.StartsWith(succeeded)
+	if expected is "+"
+		return outcome.StartsWith(succeeded)
+	if expected.StartsWith("*")
+		return outcome.IndexOf(expected.Substring(1)) >= 0
 	if expected.StartsWith("!")
 		return outcome.StartsWith(failed) and outcome.IndexOf(expected.Substring(1)) >= 0
 	command = Command(expected)

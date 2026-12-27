@@ -105,9 +105,10 @@ static bool Translate(const std::string& mlirPath, std::string& text, std::strin
 	return true;
 }
 
-// The -O3 object of the LLVM IR text for cpu (native is this machine with its features) and target, like clang -c -x ir.
+// The object of the LLVM IR text for cpu (native is this machine with its features) and target, like clang -c -x ir does
+// with -O3 or, if it is plain, with -O0.
 static bool Compile(const std::string& irPath, const std::string& text, const std::string& cpu, const char* tripleName,
-	std::string& problem)
+	bool isPlain, std::string& problem)
 {
 	static std::once_flag initialized;
 	std::call_once(initialized, []
@@ -143,7 +144,7 @@ static bool Compile(const std::string& irPath, const std::string& text, const st
 	options.EmitAddrsig = true;
 	std::unique_ptr<llvm::TargetMachine> machine(target->createTargetMachine(triple,
 		cpu == "native" ? llvm::sys::getHostCPUName() : llvm::StringRef(cpu), features.getString(), options, std::nullopt,
-		std::nullopt, llvm::CodeGenOptLevel::Aggressive));
+		std::nullopt, isPlain ? llvm::CodeGenOptLevel::None : llvm::CodeGenOptLevel::Aggressive));
 	module->setTargetTriple(triple);
 	module->setDataLayout(machine->createDataLayout());
 	llvm::PipelineTuningOptions tuning;
@@ -163,7 +164,10 @@ static bool Compile(const std::string& irPath, const std::string& text, const st
 	builder.registerFunctionAnalyses(functions);
 	builder.registerLoopAnalyses(loops);
 	builder.crossRegisterProxies(loops, functions, graphs, modules);
-	builder.buildPerModuleDefaultPipeline(llvm::OptimizationLevel::O3).run(*module, modules);
+	if (isPlain)
+		builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0).run(*module, modules);
+	else
+		builder.buildPerModuleDefaultPipeline(llvm::OptimizationLevel::O3).run(*module, modules);
 	std::error_code unopened;
 	llvm::raw_fd_ostream object(irPath + ".o", unopened, llvm::sys::fs::OF_None);
 	if (unopened)
@@ -186,8 +190,8 @@ static bool Compile(const std::string& irPath, const std::string& text, const st
 extern "C"
 {
 	// Lowers part index of base (base-index.mlir): writes its LLVM IR to base-index and its object to base-index.o,
-	// "" or what failed. The texts are only read during the call.
-	__declspec(dllexport) double strict_lower_target(double base, double index, double cpu, double target)
+	// "" or what failed. A plain part is not optimized. The texts are only read during the call.
+	__declspec(dllexport) double strict_lower_level(double base, double index, double cpu, double target, double isPlain)
 	{
 		static thread_local std::string problem;
 		problem.clear();
@@ -206,11 +210,17 @@ extern "C"
 				written << text;
 				written.close();
 				std::string failed;
-				if (!Compile(part, text, Text(cpu), Text(target), failed))
+				if (!Compile(part, text, Text(cpu), Text(target), isPlain != 0, failed))
 					problem = "compiling " + part + " failed: " + failed;
 			}
 		}
 		return Result(problem.c_str());
+	}
+
+	// The call of compilers built before strict_lower_level, they optimized every part.
+	__declspec(dllexport) double strict_lower_target(double base, double index, double cpu, double target)
+	{
+		return strict_lower_level(base, index, cpu, target, 0);
 	}
 
 	// The call of compilers built before strict_lower_target, they only lowered for MSVC.

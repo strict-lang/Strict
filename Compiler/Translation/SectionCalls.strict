@@ -1,0 +1,76 @@
+has names Texts
+has nextNames Texts
+has outlines Texts
+has nextOutlines Texts
+constant loopText = "_loop"
+constant ownMark = "#"
+constant zeroCode = Character("0").number
+constant nineCode = Character("9").number
+constant Moved = SectionCalls(
+	("A_Go_0", "A_Go_0_loop5"),
+	("A_Go_0", "A_Go_0_loop7"),
+	("!A_Go_0_loop5( \n!strict_old( ", "!strict_kept( "),
+	("!A_Go_0_loop7( \n!strict_kept( ", "?printf( \nt ")
+)
+IsPaired Boolean
+	Moved.IsPaired and SectionCalls("A_Go_0", "B_Go_0").IsPaired is false
+	SectionCalls(("A_loop1", "A_loop2"), ("A_loop2", "A_loop2")).IsPaired is false
+	SectionCalls(("A_loop1", "A_loop2"), ("A_loop2", "A_loop3")).IsPaired
+	names.Length is nextNames.Length and nextNames.Unique.Length is names.Length and Bases(names) is Bases(nextNames)
+Names(functions List(Texts)) Texts
+	SectionCalls.Names(List(Texts) + MlirSplit.CallingFunction) is ("A")
+	for functions
+		MlirSplit(value).Name(value.First)
+Bases(given Texts) Texts
+	Moved.Bases(Moved.names) is ("A_Go_0", "A_Go_0_loop")
+	for given
+		Base(value)
+Base(name Text) Text
+	SectionCalls.Base("A_Go_0_loop12_whole") is "A_Go_0_loop_whole" and SectionCalls.Base("A_Go_0") is "A_Go_0"
+	SectionCalls.Base("A_loop1_loop22") is "A_loop_loop"
+	pieces = name.Split(loopText)
+	mutable base = pieces.First
+	for pieces
+		if index > 0
+			base = base + loopText + Unnumber(value)
+	base
+Unnumber(text Text) Text
+	SectionCalls.Unnumber("12_whole") is "_whole" and SectionCalls.Unnumber("7") is ""
+	for text
+		if value.number < zeroCode or value.number > nineCode
+			return text.Substring(index)
+	""
+Added Texts
+	Moved.Added is ("?printf(", "t")
+	Marks(nextOutlines, nextNames) - Marks(outlines, names)
+Removed Texts
+	Moved.Removed is ("!strict_old(")
+	Marks(outlines, names) - Marks(nextOutlines, nextNames)
+Marks(given Texts, own Texts) Texts
+	Moved.Marks(Moved.outlines, Moved.names) is ("#1", "!strict_old(", "!strict_kept(")
+	mutable places = Dictionary(Text, Number)
+	for own
+		places(value) = index
+	mutable marks = Dictionary(Text, Boolean)
+	for outline, mark in given, outline.Replace("\n", " ").Split(" ")
+		marks(NameOf(mark) is in places then ownMark + places(NameOf(mark)) else mark) = true
+	for marks
+		if value.Key is not ""
+			value.Key
+NameOf(mark Text) Text
+	SectionCalls.NameOf("!strict_kept(") is "strict_kept" and SectionCalls.NameOf("t") is "t"
+	mark.Replace("!", "").Replace("?", "").Replace("(", "")
+Shift(numbers Numbers, first Number, grown Number) Numbers
+	SectionCalls.Shift((3, 7, 9), 1, 2) is (3, 9, 11)
+	SectionCalls.Shift((3, 7), 2, 2) is (3, 7)
+	for numbers
+		index >= first then value + grown else value
+Put(items Texts, at Number, text Text) Texts
+	SectionCalls.Put(("a", "b"), 1, "k") is ("a", "k")
+	SectionCalls.Put(("a", "b"), 2, "k") is ("a", "b")
+	for items
+		index is at then text else value
+Rename(items Texts, renames Dictionary(Text, Text)) Texts
+	SectionCalls.Rename(("a", "b"), Dictionary(("a", "c"))) is ("c", "b")
+	for items
+		value is in renames then renames(value) else value

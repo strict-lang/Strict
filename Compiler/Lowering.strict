@@ -80,10 +80,15 @@ Lower(base Text, changed Numbers) Text slow
 	shim = Library(Shim)
 	triple = shim.TextSlot(WindowsLink.IsGnu then "x86_64-w64-windows-gnu" else "x86_64-pc-windows-msvc")
 	for changed
-		lowered = shim.Call("strict_lower_target", (shim.TextSlot(base), value, shim.TextSlot(tools.cpu), triple))
+		texts = (shim.TextSlot(base), value, shim.TextSlot(tools.cpu), triple, Level(value))
+		lowered = shim.Call("strict_lower_level", texts)
 		if shim.TextResult(lowered) is not ""
 			return shim.TextResult(lowered)
 	""
+Level(part Number) Number
+	Host.Level(0) is 0
+	Host.Level(ToolRunner.Parts - 1) is 1
+	part is ToolRunner.Parts - 1 then 1 else 0
 RunTool(tool Text, arguments Texts) Text slow
 	Host.RunTool("noSuchStrictTool", List(Text) + "").StartsWith("noSuchStrictTool failed")
 	Host.RunTool("noSuchStrictTool", List(Text)) is ""

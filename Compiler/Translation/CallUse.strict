@@ -1,0 +1,74 @@
+has split MlirSplit
+has starts Numbers
+has ends Numbers
+has declMap Dictionary(Text, Number)
+has sharedMap Dictionary(Text, Number)
+has small Number
+constant runtime = "strict_"
+constant Sample = CallUse(
+	MlirSplit(
+		("module {", "  func.func @Ab_Go_0() {", "    call @strict_kept()", "  }") +
+			("  func.func private @strict_kept() {", "    call @strict_own()", "  }")
+	),
+	(1, 4),
+	(3, 6),
+	Dictionary(("Ab_Go_0", 0), ("strict_kept", 1), ("strict_own", 1)),
+	Dictionary(("t", 0)),
+	3
+)
+constant loop = "Ab_Go_0_loop1"
+constant moved = "Ab_Go_0_loop2"
+constant own = List(Text) + "B_Go_0"
+constant none = List(Text)
+Refuse(calls SectionCalls) Text
+	Sample.Refuse(SectionCalls(own, own, "", "!strict_kept( t !Ab_Go_0(")) is ""
+	Sample.Refuse(SectionCalls(own, own, "!strict_kept(", "")) is "" and SectionCalls(own, own, "t", "").Removed is ("t")
+	Sample.Refuse(SectionCalls(own, own, "!strict_own(", "")) is "OutlineChanged"
+	Sample.Refuse(SectionCalls(own, own, "", "!strict_new(")) is "OutlineChanged"
+	Sample.Refuse(SectionCalls(own, "Ab_Go_0", "", "")) is "HeaderChanged"
+	Sample.Refuse(SectionCalls(loop, moved, "", "")) is ""
+	CallUse(Sample, declMap = Dictionary((moved, 0))).Refuse(SectionCalls(loop, moved, "", "")) is "HeaderChanged"
+	if calls.IsPaired is false or HasKnown(calls.nextNames - calls.names)
+		return "HeaderChanged"
+	isFixed = HasFixed(calls.Added, none, calls.names) or HasFixed(calls.Removed, calls.names, calls.names)
+	isFixed then "OutlineChanged" else ""
+HasKnown(names Texts) Boolean
+	Sample.HasKnown(("B", "strict_own")) and Sample.HasKnown(own) is false
+	for names
+		if value is in declMap
+			return true
+	false
+HasFixed(marks Texts, without Texts, callers Texts) Boolean
+	Sample.HasFixed(("t", "!strict_kept("), none, own) is false and Sample.HasFixed(("t", "!C_Go_0("), none, own)
+	for marks
+		if IsFree(SectionCalls.NameOf(value), without, callers.First) is false
+			return true
+	false
+IsFree(name Text, without Texts, caller Text) Boolean
+	Sample.IsFree("t", none, "strict_kept") and Sample.IsFree("strict_own", none, "strict_kept") is false
+	Sample.IsFree("strict_own", none, "B_Go_0") and Sample.IsFree("strict_own", own, "B_Go_0") is false
+	Sample.IsFree("Ab_Go_0", none, "B_Go_0") and Sample.IsFree("Ab_Go_0", none, "Ab_Run_0") is false
+	CallUse(Sample, small = 2).IsFree("Ab_Go_0", none, "Ab_Run_0") and Sample.IsFree("C", none, "B_Go_0") is false
+	if name is in sharedMap
+		return true
+	if name is not in declMap or caller.StartsWith(runtime)
+		return false
+	if name.StartsWith(runtime)
+		return without.Length is 0 or IsUsed("@" + name + "(", without)
+	at = declMap(name)
+	following = at + 1 < starts.Length then starts(at + 1) else split.lines.Length
+	split.FindType(name) is not split.FindType(caller) or following - starts(at) > small
+IsUsed(mark Text, without Texts) Boolean
+	Sample.IsUsed("@strict_kept(", none) and Sample.IsUsed("@strict_kept(", List(Text) + "Ab_Go_0") is false
+	Sample.IsUsed("@strict_own(", none) is false
+	for starts
+		name = split.Name(split.lines(value))
+		if name.StartsWith(runtime) is false and name is not in without and HasLine(value + 1, ends(index), mark)
+			return true
+	false
+HasLine(first Number, last Number, mark Text) Boolean
+	Sample.HasLine(1, 3, "@strict_kept(") and Sample.HasLine(1, 2, "@strict_kept(") is false
+	for Range(first, last)
+		if split.lines(value).IndexOf(mark) >= 0
+			return true
+	false

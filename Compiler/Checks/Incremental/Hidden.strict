@@ -30,3 +30,21 @@ constant Constants = (
 	("29", middleFile, using),
 	("29", leafFile, grown)
 )
+constant picked = "\nPicked(at Number) Number\n\tmutable sum = 0\n\tfor points\n\t\tsum = sum + points(at + index)\n\tsum"
+constant counted = "has points Numbers\nTotal Number\n\tmutable sum = 0\n\tfor points\n\t\tsum = sum + value * index\n\tsum" + picked
+constant scoreFile = "Score.strict"
+constant total = "Total Number"
+constant summed = "index\n\tsum"
+constant firstLine = "\n\tfirst = points.Length"
+constant moreLines = "\n\tsecond = first * 2\n\tthird = second + 1"
+constant pickMain = "has logger\nRun\n\tseen = Process.Id > 0 then (1, 2) else (1, 2, 3)\n\tlogger.Log(Score(seen).Total + Score(seen).Picked(1))"
+constant Moved = (
+	("*Score.strict:line 10", scoreFile, counted, "Main.strict", pickMain),
+	("*Score.strict:line 11", scoreFile, counted.Replace(total, total + firstLine).Replace(summed, summed + " + first")),
+	(
+		"*Score.strict:line 13",
+		scoreFile,
+		counted.Replace(total, total + firstLine + moreLines).Replace(summed, summed + " + third")
+	),
+	("*Score.strict:line 10", scoreFile, counted)
+)
