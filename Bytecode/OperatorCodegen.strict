@@ -109,11 +109,12 @@ HasOperator(type Text, operator Text) Boolean
 	Texts.HasOperator(TypeName.Text, "+") is false
 	Plain.HasOperator(TypeName.Number, "<") is false
 	Lists.HasOperator("List(Number)", "<")
-	Lists.HasOperator("List(Number)", "+") is false
+	Lists.HasOperator("List(Number)", "+") is false and Lists.HasOperator("Dictionary(Text, Number)", "<")
 	Lists.HasOperator("List(Number)", ">=") and Texts.HasOperator(TypeName.Text, ">") is false
 	isOrdered = operator is in ("<", ">", "<=", ">=")
 	isBase = type is in (TypeName.Number, "Boolean") or type is TypeName.Text and isOrdered is false
-	isListed = type.StartsWith("List(") or values.inference.types.IsPlural(type)
+	isCollected = type.StartsWith("List(") or type.StartsWith("Dictionary(")
+	isListed = isCollected or values.inference.types.IsPlural(type)
 	if isListed then isOrdered is false else isBase
 		return false
 	methods = values.inference.types.MethodsOf(isListed then TypeName.List else type)
