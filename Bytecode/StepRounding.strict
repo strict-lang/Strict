@@ -31,10 +31,20 @@ Round(node Node, block CodeBlock) Node
 		isKept = index is 0 and (node.Kind is NodeKind.Reassignment or node.text is stepped)
 		children.Add(isKept then value else Round(value, block))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
+	if node.Kind is NodeKind.Reassignment
+		return Store(rebuilt)
 	if node.Kind is in (NodeKind.Call, NodeKind.MethodCall, NodeKind.Identifier, NodeKind.Member)
 		return Read(rebuilt, block)
 	isComparison = node.Kind is NodeKind.Binary and node.text is in ("<", ">", "<=", ">=", Keyword.Is, Keyword.IsNot)
 	isComparison then Compare(rebuilt, block) else rebuilt
+Store(node Node) Node
+	Stepping.Store(Node(NodeKind.Reassignment, "", (Price, One))).children(1) is Plain.Wrap(One, "0.01")
+	Stepping.Round(Node(NodeKind.Reassignment, "", (Price, One)), inGreet).children is (Price, Plain.Wrap(One, "0.01"))
+	Stepping.Store(Named) is Named
+	target = node.children(0)
+	step = values.inference.types.ParameterScope(values.target.TypeName).TypeOf(target.text + stepText)
+	isMember = target.Kind is NodeKind.Identifier and step is not ""
+	isMember then Node(node, children = (target, Wrap(node.children(1), step))) else node
 HasStep Boolean
 	Plain.HasStep is false and Stepping.HasStep
 	for values.inference.types.parameters

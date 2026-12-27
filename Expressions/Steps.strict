@@ -51,11 +51,12 @@ CheckNumbering(path Text, lines Texts) Texts
 Unrounded Text
 	Mixed.Unrounded is ")"
 	Steps(Tokenizer("has a Numbers Step 1").Tokens).Unrounded is ""
+	Steps(Tokenizer("has number with Step 0.01").Tokens).Unrounded is ""
 	Steps(Tokenizer("has a Numbers with value > 0").Tokens).Unrounded is ""
 	Steps(Tokenizer("has a Text = \"b with Step 1\"").Tokens).Unrounded is ""
 	Steps((Keyword.With, stepText)).Unrounded is ""
 	for tokens
 		if value is stepText and index > 1
-			if tokens(index - 1) is Keyword.With and tokens(index - 2) is not "Number"
+			if tokens(index - 1) is Keyword.With and tokens(index - 2) is not in ("Number", "number")
 				return tokens(index - 2)
 	""
