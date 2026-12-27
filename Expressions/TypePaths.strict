@@ -16,6 +16,18 @@ constant Sample = TypePaths(
 		(Scope("Zero", "Item(0)"), Scope("Zero", "Item(0)"), KnownTypes.NoMembers)
 	)
 )
+constant Seeded = TypePaths(
+	TypeInference(
+		KnownTypes(
+			("Scene", "Holder", "Seed"),
+			(Scope("holder", "Holder"), Scope("level", "Number"), KnownTypes.NoMembers),
+			(Scope("Go", "Number"), Scope("Seed", "Number"), Scope("Run", "None")),
+			(KnownTypes.NoMembers, Scope("Seed types", "Number"), KnownTypes.NoMembers)
+		),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
+constant seedCall = Parser(Tokenizer("Seed(1)").Tokens).Parse
 constant None = KnownTypes.NoMembers
 constant scaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
 constant scaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse
@@ -29,7 +41,28 @@ Rewrite(node Node, scope Scope, current Scope) Node
 	for node.children
 		children.Add(value.Kind is NodeKind.Body then value else Rewrite(value, scope, current))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
-	rebuilt.Kind is NodeKind.Binary and rebuilt.text is "/" then Slash(rebuilt, scope, current) else rebuilt
+	isSlashed = rebuilt.Kind is NodeKind.Binary and rebuilt.text is "/"
+	isSlashed then Slash(rebuilt, scope, current) else Hold(rebuilt, scope, current)
+Hold(call Node, scope Scope, current Scope) Node
+	Seeded.Hold(seedCall, Scope(Implicit.SelfType, "Scene"), None) to Text is "holder.Seed(1)"
+	Seeded.Hold(seedCall, Scope(Implicit.SelfType, "Scene"), Scope("Seed", "Number")) is seedCall
+	Seeded.Hold(seedCall, Scope(Implicit.SelfType, "Holder"), None) is seedCall
+	Seeded.Hold(Node(NodeKind.Call, "Seed"), Scope(Implicit.SelfType, "Scene"), None).Kind is NodeKind.Call
+	isMade = call.Kind is NodeKind.Call and call.children.Length > 0 and current.TypeOf(call.text) is ""
+	if isMade is false or TakesValue(call.text)
+		return call
+	members = inference.types.MembersOf(scope.TypeOf(Implicit.SelfType))
+	for members.types
+		if inference.types.MethodsOf(value).TypeOf(call.text) is not ""
+			held = List(Node) + Node(NodeKind.Identifier, members.names(index))
+			return Node(NodeKind.MethodCall, call.text, held + call.children, call.line)
+	call
+TakesValue(type Text) Boolean
+	Seeded.TakesValue("Seed") is false and Seeded.TakesValue("Holder")
+	Seeded.TakesValue("Missing") and Sample.TakesValue("Number")
+	types = inference.types
+	isUnfilled = types.IsKnown(type) and types.MembersOf(type).names.Length is 0 and types.MethodsOf(type).names.Length > 0
+	isUnfilled is false or types.ParameterScope(type).TypeOf("from types") is not ""
 Slash(node Node, scope Scope, current Scope) Node
 	Sample.Slash(Parser(Tokenizer("A/Item.Zero").Tokens).Parse, None, None).Kind is NodeKind.Member
 	Sample.Slash(Parser(Tokenizer("Ben/A/Item(1)").Tokens).Parse, None, None).Kind is NodeKind.MethodCall
