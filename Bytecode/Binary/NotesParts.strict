@@ -1,5 +1,5 @@
 has path Text
-constant Count = 16
+constant Count = 64
 constant PartsMark = "parts"
 constant PartsSuffix = ".parts"
 constant notesExt = ".notes"
@@ -44,8 +44,12 @@ ParseNumbers(lines Texts, prefix Text) Dictionary(Text, Number)
 	result
 Bucket(line Text) Number
 	NotesParts.Bucket("c\tAlpha\t1") < Count and NotesParts.Bucket("c\tAlpha\t1") >= 0
+	NotesParts.Bucket("c\t|sh|Alpha\t1|2") is NotesParts.Bucket("b\tAlpha\t7")
+	NotesParts.Bucket("c\t|gl|Alpha|x|\t1") is NotesParts.Bucket("h\tsp|Alpha\t7")
 	tab = line.IndexOf("\t", 2)
-	HashCode(tab > 2 then line.Substring(2, tab - 2) else line).Absolute % Count
+	key = tab > 2 then line.Substring(2, tab - 2) else line
+	parts = key.Split("|")
+	HashCode(parts((key.StartsWith("|") then 2 else 1).Minimum(parts.Length - 1))).Absolute % Count
 Indices(lines Texts) Numbers
 	NotesParts.Indices(("s", "", "c\ta\t1")) is (-1, -1, NotesParts.Bucket("c\ta\t1"))
 	for lines
