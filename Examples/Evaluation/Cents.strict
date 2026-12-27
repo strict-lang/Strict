@@ -7,3 +7,8 @@ Twice Cents
 	Cents("1.5").Twice.amount is 300
 	Cents(4).Twice.amount is 8
 	Cents(amount * 2)
+Total(parts List(Cents)) Cents
+	Cents.Total((Cents(1), Cents(2))).amount is 3
+	(Cents(4), Cents("0.5")).Sum.amount is 54
+	for parts
+		value

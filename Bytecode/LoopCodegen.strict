@@ -17,6 +17,16 @@ constant rowsBody = BodyParser("Rows List(Numbers)", "\tmutable row = (1)", "\tf
 constant leaded = BodyParser("Run", "\tlet x = 1", "\tfor 3", "\t\tindex").Block(1, 1)
 constant bareFor = BodyParser("Upper Text", "\tfor", "\t\tUpper").Block(1, 1).children(0)
 constant Numbered = MethodCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Priced = MethodCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes("Price", Scope("amount", "Number"), KnownTypes.NoMembers, KnownTypes.NoMembers),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant Adding = MethodCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -58,15 +68,16 @@ Aggregation(body Node, returnType Text) Text
 		return Error(bodyMissing)
 	Reduce(BranchValues(returnType).Reduction(loop.children.Last.children.Last), returnType)
 Reduce(reduction Text, returnType Text) Text
-	LoopCodegen(Numbered).Reduce("*", "Count") is product
+	LoopCodegen(Numbered).Reduce("*", "Count") is product and LoopCodegen(Priced).Reduce("", "Price") is sum
 	LoopCodegen(TypeSums.Paired.methods).Reduce("*", "Pair") is ""
 	LoopCodegen(Adding).Reduce("", "Plus") is add and Plain.Reduce("", "Generic") is sum
 	Plain.Aggregate(Three, CodeBlock.Empty.Declare(CodeBlock.ErrorMarker, "from"), "None") is not Error
 	Plain.Aggregate(Three, CodeBlock.Empty.Declare(CodeBlock.ErrorMarker, "Run"), "None") is Error
 	Plain.Aggregate(rowsBody, CodeBlock.Empty, "List(Numbers)").instructions(6).kind is InstructionType.Add
 	hasAdd = OperatorCodegen(methods.values).HasOperator(returnType, "+")
-	member = methods.values.inference.types.MembersOf(returnType).TypeOf("number")
-	if hasAdd is false and member is TypeName.Number or returnType is in (TypeName.Number, TypeName.Text, "Generic")
+	types = methods.values.inference.types
+	isHeld = TypeName.Number is in (types.MembersOf(returnType).TypeOf("number"), types.ValueOf(returnType))
+	if hasAdd is false and isHeld or returnType is in (TypeName.Number, TypeName.Text, "Generic")
 		return reduction is in ("", "+") then sum else (reduction is "*" then product else "")
 	reduction is "" and hasAdd then add else ""
 Aggregate(body Node, block CodeBlock, returnType Text) CodeBlock
