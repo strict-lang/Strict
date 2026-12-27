@@ -1,0 +1,13 @@
+has number
+has name Text
+has logger
+constant sample = RecordLines(5, "a")
+to Text
+	sample to Text is "a5"
+	name + number
+Logged Text
+	sample.Logged is "a5\none: a5\n"
+	ignore(Logger.Capture(true))
+	logger.Log(value)
+	logger.Log("one: " + value)
+	Logger.Capture(false)
