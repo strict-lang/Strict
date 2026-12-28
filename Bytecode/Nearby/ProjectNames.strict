@@ -1,0 +1,42 @@
+has frontier Texts
+has mentioned List(Texts)
+constant placed = "obj/output/ProjectNames/Near"
+constant loader = placed + "/Shed/Loader.strict"
+constant isWritten = File(loader).Write("has number") is not Error and File(placed + "/Yard/Symbol.strict").Write("has number") is not Error
+constant listed = ("./Compression/Symbol.strict", loader)
+constant Sample = ProjectNames(List(Text) + loader, List(Texts) + ("Symbol", "Number", "Loader"))
+All Texts
+	ProjectNames(listed, (("a", "b"), ("b", "c"))).All is ("a", "b", "c")
+	mutable names = List(Mutable(Text))
+	for mentioned
+		names = names + value
+	names.Unique
+Files(known Texts) Texts slow
+	isWritten and Sample.Files(listed) is listed
+	homes = Homes
+	mutable found = known
+	for homes.Unique - ""
+		names = Strays(value, homes, known)
+		if names.Length > 0
+			found = found + (TypeFolders.Local(value).Files(names) - found)
+	found
+Homes Texts slow
+	Sample.Homes is ("") and ProjectNames(List(Text) + "../Near/Shed/Loader.strict", List(Texts)).Homes is ("../Near")
+	beside = Discovery.Here
+	root = TypeSource.Root
+	for frontier
+		root is not "." and value.StartsWith(root + "/") then root else beside.Project(value)
+Strays(project Text, homes Texts, known Texts) Texts slow
+	Sample.Strays(placed, List(Text) + placed, listed) is ("Symbol")
+	Sample.Strays("./Compression", List(Text) + "./Compression", listed) is ("Loader")
+	mutable names = List(Mutable(Text))
+	for homes
+		if value is project
+			names = names + mentioned(index)
+	own = Mentions.Unmatch(names.Unique, Inside(project, known) + Directory.Files(TypeSource.Root, "*.strict"))
+	own - Mentions.Unmatch(own, known)
+Inside(project Text, files Texts) Texts
+	Sample.Inside("./Compression", listed) is (listed.First)
+	for files
+		if value.StartsWith(project + "/")
+			value

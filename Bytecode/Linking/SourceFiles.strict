@@ -83,19 +83,16 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	isFar and "./Compression/Symbol.strict" is in Plain.Traverse(farFiles, List(Text) + farFiles.First, List(Text))
 	if frontier.Length is 0
 		return reached
-	mutable names = List(Mutable(Text))
-	for InferenceOrder.WarmFiles(value, frontier)
-		names = names + value
-	mentioned = MethodGroups.UniqueTexts(names)
+	names = ProjectNames(frontier, InferenceOrder.WarmFiles(value, frontier))
 	listed = Add(known, TypeFolders.FilesOf(Name(frontier)))
 	before = pool.For(listed)
-	missing = before.Unmatch(mentioned, searched)
+	missing = before.Unmatch(names.All, searched)
 	local = missing.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	wide = local.folders.Length > 0 or local.FindUnfound(local.locals, missing).Length is 0 then local else local.Widened
-	grown = missing.Length is 0 then listed else Add(listed, wide.Files(missing, frontier))
+	grown = names.Files(missing.Length is 0 then listed else Add(listed, wide.Files(missing, frontier)))
 	after = before.For(grown)
 	base = after.IsShared then Directory.Files(root is "." then TypeSource.Root else root, strictFiles) else List(Text)
-	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
+	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(names.All + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value), value, Packages(value, true))
 		next = Add(next, after.Choose(matches, value, base))

@@ -233,10 +233,13 @@ UsedTypes(entries List(TypeEntry)) Texts
 	mutable types = List(Mutable(Text))
 	for entries
 		name = value.Name.IndexOf("/") < 0 then main.fullName else value.Name
-		for Elements(MethodGroups.UniqueTexts(value.UsedTypes), name.Substring(0, name.LastIndexOf("/")))
+		package = name.Substring(0, name.LastIndexOf("/"))
+		bound = Signature(value.Name.StartsWith(strict) then value.Name else strict + value.Name).Parts
+		for Elements(MethodGroups.UniqueTexts(value.UsedTypes), package, bound)
 			types.Add(value)
 	types
-Elements(types Texts, package Text) Texts
+Elements(types Texts, package Text, bound = List(Text)) Texts
+	Sample.Elements("Strict/List(Jar)", "Strict", "Jar") is ("Strict/List(Jar)")
 	Sample.Elements(List(Text) + "Strict/Pair(Byte)", "Strict") is ("Strict/Pair(Byte)")
 	Sample.Elements(("Strict/List(Byte)", "Strict/Text"), "Strict") is ("Strict/List(Byte)", "Strict/Byte", "Strict/Text")
 	Sample.UsedTypes(Parameters) is ("Strict/List(MemberEntry)", "Strict/Bytecode/Binary/MemberEntry")
@@ -246,7 +249,7 @@ Elements(types Texts, package Text) Texts
 	mutable result = List(Mutable(Text))
 	for types
 		result.Add(value)
-		for Signature(value).Parts
+		for Signature(value).Parts - bound
 			result.Add(value.IndexOf("/") < 0 then Qualify(value, package) else value)
 	result
 Qualify(element Text, package Text) Text

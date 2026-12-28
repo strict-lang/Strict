@@ -69,7 +69,7 @@ Choose(source Text, repeats Dictionary(Text, Boolean)) Texts
 	shorts = ResolveCheck.TypeNames(files)
 	choice = Choice(LinesOf(source))
 	for files
-		if shorts(index) is in repeats and choice.Packages(shorts(index)).Length is 1
+		if shorts(index) is in repeats and choice.UsedLine(shorts(index)) > 0
 			if Primary(choice, choice.FindSameName(files, shorts, shorts(index)), source, shorts(index)) is value
 				value
 Primary(choice TypeChoice, same Texts, source Text, short Text) Text

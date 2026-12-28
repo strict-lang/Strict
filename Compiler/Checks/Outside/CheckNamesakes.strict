@@ -1,0 +1,39 @@
+has logger
+constant own = "/Own"
+constant script = "Main.strict"
+constant told = "owna near7 barn72"
+constant asking = "Ask Text\n\t"
+constant marking = "Place Text\n\t"
+constant texted = "has label Text\n" + marking
+constant counted = "has inner Number\n" + marking
+Run slow
+	home = Directory.Current
+	tool = TypeSource.Absolute(CheckTests.Tool)
+	folder = Directory.Temporary + "/NamesakeChecks_" + Process.Id
+	Write(folder)
+	Directory.Change(folder + own)
+	ran = CheckPaths.Expect(tool, "run " + script, 0, told)
+	built = CheckPaths.Expect(tool, "build " + script, 0, "")
+	answered = built is "" then CheckPaths.Expect("./Main", "", 0, told) else built
+	Directory.Change(home)
+	Finish(ran + answered, folder)
+Write(folder Text) slow
+	CheckNamesakes.Write("obj/output/Namesakes") is not Error
+	File("obj/output/Namesakes/Near/Yard/Mug.strict").ReadLines.Length is 3
+	Directory.Delete("obj/output/Namesakes") is not Error
+	for ("/Near", own)
+		Directory.Create(folder + value + "/.git")
+	File(folder + "/Near/Shed/MugLender.strict").Write(asking + "Mug(7).Place")
+	File(folder + "/Near/Yard/Mug.strict").Write(counted + "\"near\" + inner")
+	File(folder + own + "/Barn/Mug.strict").Write(texted + "\"own\" + label")
+	File(folder + own + "/Barn/Jar.strict").Write(counted + "\"barn\" + inner")
+	File(folder + own + "/Barn/Carrier.strict").Write(asking + "(Jar(72), Jar(3))(0).Place")
+	File(folder + own + "/Jar.strict").Write(texted + "\"root \" + label")
+	constant shown = "Mug(\"a\").Place + \" \" + MugLender.Ask + \" \" + Carrier.Ask"
+	File(folder + own + "/" + script).Write("has logger\nRun\n\tlogger.Log(" + shown + ")")
+Finish(problem Text, folder Text) slow
+	CheckNamesakes.Finish("bad", "obj/output/NoNamesakes") is Error("NamesakeCheck:bad")
+	Directory.Delete(folder)
+	if problem is not ""
+		return Error("NamesakeCheck:" + problem)
+	logger.Log("CheckNamesakes passed: types with one name in two projects and in two folders stay apart")

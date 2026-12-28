@@ -230,7 +230,8 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	if missing.Length > 0
 		hint = missing.First + Discovery(missing).Hint(Repositories(".").InPlace(Repositories(".").Clones, missing.First))
 		return ResolveCheck.Locate(main, LineOf(lines, missing.First), typeNotFound + hint)
-	for TypeChoice(lines).Ambiguous(ResolveCheck.TypeNames(files), main)
+	choice = TypeChoice(lines)
+	for choice.Ambiguous(ResolveCheck.TypeNames(choice.Chosen(files, main)), main)
 		if value.IndexOf("AmbiguousType") > 0
 			return value
 	""
