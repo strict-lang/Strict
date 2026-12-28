@@ -22,6 +22,8 @@
    IQ4_NL and the ternary Q2_0, PQ2_0 and PTQ1_0 (Prism ML's llama.cpp fork), blocks decode to floats exactly like ggml's
    dequantize_row functions (no fused multiply-add). */
 enum { F32 = 0, F16 = 1, Q5_1 = 7, Q8_0 = 8, Q4_K = 12, Q5_K = 13, Q6_K = 14, IQ4_NL = 20, BF16 = 30, Q2_0 = 42, PQ2_0 = 142, PTQ1_0 = 143 };
+/* The header of a model has several MB, the 4 KB buffer of the C library needs over a thousand reads for it. */
+enum { HeaderBuffer = 1 << 20 };
 typedef struct { char* key; char* value; char* escaped; } Entry;
 typedef struct { char* name; uint32_t type; uint32_t dimensions; uint64_t shape[4]; uint64_t offset; uint32_t shard; uint64_t start; } Tensor;
 typedef struct { FILE* file; int failed; } Reader;
@@ -251,6 +253,8 @@ static const char* Header(const char* path, uint32_t shard)
 	Reader reader = { fopen(path, "rb"), 0 };
 	if (!reader.file)
 		return "GgufFileNotReadable";
+	char* buffer = malloc(HeaderBuffer);
+	setvbuf(reader.file, buffer, _IOFBF, HeaderBuffer);
 	uint32_t magic = (uint32_t)Unsigned(&reader, 4);
 	uint32_t version = (uint32_t)Unsigned(&reader, 4);
 	uint64_t declaredTensors = Unsigned(&reader, 8);
@@ -258,6 +262,7 @@ static const char* Header(const char* path, uint32_t shard)
 	if (reader.failed || magic != 0x46554747 || version < 2 || declaredTensors > 1000000 || declaredEntries > 1000000)
 	{
 		fclose(reader.file);
+		free(buffer);
 		return "NotAGgufFile";
 	}
 	uint64_t alignment = 32, firstTensor = tensorCount;
@@ -289,6 +294,7 @@ static const char* Header(const char* path, uint32_t shard)
 	}
 	uint64_t end = (uint64_t)strict_tell(reader.file);
 	fclose(reader.file);
+	free(buffer);
 	if (reader.failed || alignment == 0)
 		return "GgufHeaderTruncated";
 	for (uint64_t index = firstTensor; index < tensorCount; index++)
