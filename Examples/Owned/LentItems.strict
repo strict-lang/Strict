@@ -1,0 +1,26 @@
+mutable wide List(Number or Text)
+mutable inside List(Number or Text)
+constant first = (4, "a", 5)
+CountWrong(most Number) Number slow
+	LentItems(first, first).CountWrong(400) is 0
+	mutable wrong = 0
+	for Range(1, most)
+		mutable lent = LentItems(first, (7, "c" + value, 6))
+		if lent.Fill(value) is not value * 2 + 3 or lent.wide(value + 3) is not "c" + value
+			wrong = wrong + 1
+	wrong
+Mark(count Number) Text
+	LentItems((5, "fig", 6), (8, "ab", 5)).Mark(2) is "(6, fig, 6, 10, 10) (5, fig, 6, 10, 10)"
+	for count
+		wide.Add(10)
+		inside = wide
+	for count
+		wide(0) = wide(2)
+	(wide to Text) + " " + (inside to Text)
+Fill(count Number) Number
+	LentItems(first, first).Fill(1) is 5
+	for count
+		wide.Add(inside(1))
+		wide.Add(inside(1))
+		inside.Add(5)
+	wide.Length

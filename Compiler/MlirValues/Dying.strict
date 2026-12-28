@@ -2,6 +2,15 @@ has function EmitFunction
 has position Number
 constant seedMoves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "start"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
 constant Seeding = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("start", "Strict/List(Number)", List(InstructionEntry), false), "None", seedMoves + Ownership.Built))
+constant changing = EmitFunction(
+	Seeding,
+	method = MethodEntry(
+		Seeding.method,
+		instructions = Seeding.method.instructions + InstructionEntry.Named(
+			InstructionType.StoreRegisterToVariable, 0, "start"
+		)
+	)
+)
 constant Dropping = Dying(Ownership.RebuiltFunction, 10)
 constant Dropped = InstructionEntry.Return(4)
 constant Numbered = Dying(EmitFunction(Dropping.function, method = MethodEntry(Dropping.function.method, declaredType = "Strict/Number")), 10)
@@ -38,12 +47,19 @@ Seed(name Text) Text
 	Dying(Ownership.Moving, 0).Seed("moved") is ""
 	Dying(Seeding, 0).Seed("other") is ""
 	Dying(Seeding, 0).Seed("start") is ""
+	Dying(changing, 0).Seed("moved") is ""
 	for function.method.instructions
 		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
 			loaded = Ownership(function).Load(index, value.payload(0))
-			if Instances(function, 0).IsSeed(loaded)
+			if Instances(function, 0).IsSeed(loaded) and IsStored(loaded) is false
 				return loaded
 	""
+IsStored(name Text) Boolean
+	Dying(Seeding, 0).IsStored("moved") and Dying(Seeding, 0).IsStored("start") is false
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+			return true
+	false
 EmitGuard(lines Texts, seed Text) Texts
 	Text.Combine(OwnedSlot(Seeding, 4).Store(Seeding.method.instructions(4))).IndexOf("%t4sv = llvm.load %v_start") > 0
 	Dying(Seeding, 4).EmitGuard(OwnedSlot.Fresh, "") is OwnedSlot.Fresh
