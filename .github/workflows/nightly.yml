@@ -24,7 +24,7 @@ jobs:
           - name: compiler lines
             folders: Compiler/Mlir Compiler/MlirBase Compiler/MlirFacts
           - name: compiler values
-            folders: Compiler/MlirLoops Compiler/MlirValues Compiler/MlirWhole Compiler/MlirJumps
+            folders: Compiler/MlirLoops Compiler/MlirValues Compiler/MlirWhole Compiler/MlirJumps Compiler/MlirMatrix
           - name: compiler rest
             folders: Compiler/Steps Compiler/Support Compiler/Shipped Compiler/Translation Compiler/Web Compiler/Checks
           - name: neural
