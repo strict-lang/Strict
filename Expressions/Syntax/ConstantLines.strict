@@ -1,5 +1,6 @@
 has lines Texts
 constant Quotes = "\"\"\""
+constant opened = "constant "
 constant Splice = "+ \"\"\""
 constant Called = ConstantLines(("constant Pairing = Purity(", "\tEmit(", "\t\t\"Paired\",", "\t\t2", "\t),", "\t3", ")", "Run"))
 constant Texted = ConstantLines(("constant Launch = \"\"\"", "\t  %a = 1", "\t  %b = \"\"\" + Running + \"\"\"", "\t^end:\"\"\"", "Run"))
@@ -20,7 +21,7 @@ IsStart(line Text) Boolean
 	Called.IsStart("constant Pairing = Purity(") and Called.IsStart("constant A = \"\"\"")
 	Called.IsStart("\tconstant Pairing = Purity(") and Called.IsStart("\tPlay(")
 	Called.IsStart("constant A = B(1)") is false and Called.IsStart("\tPlay(1)") is false
-	line.EndsWith("(") or line.StartsWith("constant ") and line.EndsWith(Quotes)
+	line.EndsWith("(") or line.StartsWith(opened) and line.EndsWith(Quotes)
 TextEnd(start Number) Number
 	Texted.TextEnd(0) is 3 and ConstantLines(List(Text) + "constant A = \"\"\"").TextEnd(0) is 0
 	for Range(start + 1, lines.Length)
@@ -72,6 +73,16 @@ Piece(content Text, isLast Boolean) Text
 Escape(text Text) Text
 	Texted.Escape("a\\b\"c") is "a\\\\b\\\"c"
 	text.Replace("\\", "\\\\").Replace("\"", "\\\"")
+Reach(name Text) Text
+	ConstantLines(("constant Low = 1", "constant Usual = Level.High")).Reach("Usual") is "Level.High"
+	ConstantLines(("constant Low = 1", "constant Usual = Level.High(1)")).Reach("Usual") is ""
+	ConstantLines(("constant Low = 1", "constant Usual = Level.High")).Reach("Low") is ""
+	opening = opened + name + " = "
+	for lines
+		given = value.StartsWith(opening) then Tokenizer(value.Substring(opening.Length)).Tokens else List(Text)
+		if given.Length is 3 and given(1) is "." and given.First(0).Lower is not given.First(0)
+			return Text.Combine(given, "")
+	""
 Flat Texts
 	Called.Flat.Length is 8 and Called.Flat(3) is Called.Join(0) and Called.Flat(7) is "Run"
 	mutable flat = List(Mutable(Text))

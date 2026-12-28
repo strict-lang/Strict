@@ -153,10 +153,22 @@ Fit(call Node, owner Text, block CodeBlock) Node
 		return call
 	kinds = isKeyed then Instantiation(types).Arguments(owner) else List(Text) + types.ElementType(owner)
 	conversion = ConversionCodegen(values)
-	key = conversion.Want(call.children(1), kinds.First, block)
+	key = conversion.Want(Wrap(call.children(1), kinds.First, block), kinds.First, block)
 	isAdding = call.children.Length is 3
-	added = isAdding then List(Node) + conversion.Want(call.children(2), kinds.Last, block) else List(Node)
+	given = Wrap(call.children.Last, kinds.Last, block)
+	added = isAdding then List(Node) + conversion.Want(given, kinds.Last, block) else List(Node)
 	Node(call.Kind, call.text, (call.children(0), key) + added, call.line)
+Wrap(node Node, type Text, block CodeBlock) Node
+	Plain.Wrap(ValueCodegen.One, "Numbers", CodeBlock.Empty) is ValueCodegen.Ones is false
+	Plain.Wrap(ValueCodegen.One, "Numbers", CodeBlock.Empty).children is (ValueCodegen.One)
+	Plain.Wrap(ValueCodegen.Ones, "Numbers", CodeBlock.Empty) is ValueCodegen.Ones
+	Plain.Wrap(ValueCodegen.One, TypeName.Number, CodeBlock.Empty) is ValueCodegen.One
+	element = values.inference.types.ElementType(type)
+	source = values.TypeOf(node, block)
+	isSingle = source is element or source is in (TypeName.Boolean, TypeName.Character, TypeName.Number, TypeName.Text)
+	if values.inference.types.IsPlural(type) is false or isSingle is false
+		return node
+	Node(NodeKind.List, type, List(Node) + ConversionCodegen(values).Want(node, element, block), node.line)
 Guard(statement Node, block CodeBlock) CodeBlock
 	constant broken = ErrorScope(Plain.values).Fallible("named", Named)
 	Plain.Guard(keyedWrite, broken).instructions.Last.kind is InstructionType.CheckError

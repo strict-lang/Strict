@@ -124,8 +124,11 @@ Issues(sources Texts, inference TypeInference, root = ".", files = List(Text), s
 	inferences = InferenceOrder(root).Each(sources, files, inference, stamps)
 	scope = FileScope(files)
 	games = scope.Games
+	typed = HeaderTypes(Mentions.MarkNames(Mentions.Names(files)))
 	for sources
-		ResolveCheck.Resolve(value, scope.Hide(value, inferences(index), games), 0, files)
+		unknown = files.Length is 0 then "" else typed.Issue(value, Fusion.Read(value))
+		hidden = scope.Hide(value, inferences(index), games)
+		unknown is "" then ResolveCheck.Resolve(value, hidden, 0, files) else List(Text) + unknown
 Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
 	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0

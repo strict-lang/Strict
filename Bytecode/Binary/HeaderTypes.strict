@@ -1,0 +1,23 @@
+has known Dictionary(Text, Boolean)
+constant Sample = HeaderTypes(Mentions.MarkNames(("Number", "Text", "Size")))
+Issue(path Text, lines Texts) Text
+	Sample.Issue("A.strict", ("has count Number", "Area Numbr", "\t1")) is "A.strict:line 2: TypeNotFound: Numbr"
+	Sample.Issue("A.strict", ("has size", "Area(by Numbers) List(Size)", "\tsize")) is ""
+	Sample.Issue("A.strict", ("has count = Limit", "constant Limit = 3", "Limits(by Number) Texts", "\t(\"a\")")) is ""
+	mentions = Mentions(lines)
+	own = mentions.MarkNames(mentions.Constants + mentions.Renamed + TypeShape(lines).MethodScope.names)
+	for mentions.Declare(TypeShape(lines))
+		if (mentions.IsKnown(value, known) or mentions.IsKnown(value, own)) is false and value.IndexOf("/") < 0
+			return ResolveCheck.Locate(path, Find(lines, value), "TypeNotFound: " + value)
+	""
+Find(lines Texts, type Text) Number
+	HeaderTypes.Find(("has count Number", "Area Numbr"), "Numbr") is 2
+	HeaderTypes.Find(("has numbr", "Area Number"), "Numbr") is 1
+	HeaderTypes.Find(("has a List(Numbr)", "Area Number"), "Numbrs") is 1
+	named = type(0).Lower + type.Substring(1)
+	single = type.EndsWith("s") then type.Substring(0, type.Length - 1) else type
+	for lines
+		words = Tokenizer(value).Tokens
+		if type is in words or named is in words or single is in words
+			return index + 1
+	1

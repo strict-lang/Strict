@@ -1,10 +1,14 @@
 has lines Texts
+constant chained = "else if "
 constant Split = Nesting(("Run", "\ta = b then 1", "\t\telse 2"))
 IsOpening(line Text) Boolean
 	Nesting.IsOpening("for 3") and Nesting.IsOpening("else") and Nesting.IsOpening("else if a")
 	Nesting.IsOpening("if a") and Nesting.IsOpening("a = b then 1") is false and Nesting.IsOpening("format") is false
 	isLoop = line is Keyword.For or line.StartsWith("for ")
-	isLoop or line is Keyword.Else or line.StartsWith("if ") or line.StartsWith("else if ")
+	isLoop or line is Keyword.Else or IsAsking(line)
+IsAsking(line Text) Boolean
+	Nesting.IsAsking("if a") and Nesting.IsAsking("else if b") and Nesting.IsAsking("else") is false
+	line.StartsWith("if ") or line.StartsWith(chained)
 IsStray(position Number) Boolean
 	Split.IsStray(2) and Split.IsStray(1) is false and Nesting(("Run", "\tif a", "\t\t1")).IsStray(2) is false
 	Nesting(("constant A = 5", "\t+ 6")).IsStray(1) and Nesting(("Total = 5", "\t+ 6")).IsStray(1)
@@ -12,7 +16,18 @@ IsStray(position Number) Boolean
 	previous = position > 0 then lines(position - 1) else ""
 	difference = Nesting.Indent(lines(position)) - Nesting.Indent(previous)
 	isLeading = previous.StartsWith("\t") then IsOpening(previous.Trim) is false else IsWhole(previous)
-	difference > 1 or difference > 0 and isLeading
+	difference > 1 or difference > 0 and isLeading or IsLoneElse(position)
+IsLoneElse(position Number) Boolean
+	Nesting(("Run", "\telse", "\t\t1")).IsStray(1) and Nesting(("Run", "\ta", "\telse if b", "\t\t1")).IsStray(2)
+	Nesting(("Run", "\tif a", "\t\t1", "\telse", "\t\t2")).IsStray(3) is false
+	Nesting(("Run", "\tfor a", "\t\t1", "\telse", "\t\t2")).IsLoneElse(3)
+	line = lines(position).Trim
+	if line is not Keyword.Else and line.StartsWith(chained) is false
+		return false
+	mutable before = position - 1
+	for as long as before > 0 and Nesting.Indent(lines(before)) > Nesting.Indent(lines(position))
+		before = before - 1
+	IsAsking(lines(before.Maximum(0)).Trim) is false
 IsWhole(line Text) Boolean
 	Nesting.IsWhole("has count = 5") and Nesting.IsWhole("Area = Width * 2") and Nesting.IsWhole("Next(add = 1) = add")
 	(Nesting.IsWhole("Next(add = 1) Number") or Nesting.IsWhole("Run") or Nesting.IsWhole("")) is false

@@ -141,6 +141,8 @@ CheckTyped(tokens Texts) Text
 		return needed + tokens(1) + equals + tokens(3) + ", write its keys and values like has " + tokens(1) + filled
 	if tokens.Length is not 4 or isAssigned is false or ConstantType(tokens(3)) is not ""
 		return ""
+	if ConstantLines(lines).Reach(tokens(3)) is not ""
+		return ""
 	for lines
 		if value.StartsWith(constantText + tokens(3) + " ")
 			return needed + tokens(1) + equals + tokens(3) + ", the type its call returns is not known, write it"

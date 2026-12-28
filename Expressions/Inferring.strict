@@ -95,11 +95,13 @@ DefaultOf(shape TypeShape, member Text) Text
 	deadlined.DefaultOf(Clocked(1), "deadline") is "Clock.Unlimited"
 	deadlined.DefaultOf(TypeShape("has late = Clock.Unlimited + 5"), "late") is "Clock.Unlimited"
 	deadlined.DefaultOf(TypeShape("has late = Clock.Unlimited > 5"), "late") is ""
+	deadlined.DefaultOf(TypeShape("has late = Usual", "constant Usual = Clock.Unlimited"), "late") is "Clock.Unlimited"
 	for shape.lines.Slice(0, shape.MembersEnd)
 		tokens = Tokenizer(value).Tokens
 		isDefault = tokens.Length > 3 and tokens(0) is in ("has", "mutable") and tokens(1) is member and tokens(2) is "="
 		if isDefault and tokens.Length is 4
-			return tokens(3)
+			dotted = ConstantLines(shape.lines).Reach(tokens(3))
+			return dotted is "" then tokens(3) else dotted
 		isNamed = isDefault and tokens.Length >= 6 and tokens(4) is "."
 		if isNamed and (tokens.Length is 6 or tokens(6) is in ("+", "-", "*", "/"))
 			return tokens(3) + "." + tokens(5)

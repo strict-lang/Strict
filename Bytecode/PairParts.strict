@@ -43,13 +43,17 @@ Place(node Node, type Text, block CodeBlock) Node
 	Paired.Place(ConversionCodegen.Letter, "Label", Lettered) to Text is "pixels(1) to Text"
 	Paired.Place(ConversionCodegen.Pixels, spelled, Lettered).Kind is NodeKind.Converted
 	source = values.TypeOf(node, block)
+	types = values.inference.types
+	held = Hold(type)
+	if held is not type and types.IsPlural(held) and types.IsPlural(source) and node.Kind is not NodeKind.List
+		return ConversionCodegen(values).Want(node, held, block)
 	if type is spelled and Hold(source) is TypeName.Text
 		texted = source is TypeName.Text then node else KindTests(values).Turn(node, TypeName.Text)
 		return Node(NodeKind.Converted, type, (texted, Node(NodeKind.Identifier, Implicit.Value)))
-	isSpelled = Hold(type) is TypeName.Text and source is in (TypeName.Character, spelled)
+	isSpelled = held is TypeName.Text and source is in (TypeName.Character, spelled)
 	if type is TypeName.Text and IsTold(source) or isSpelled
 		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, TypeName.Text)), node.line)
-	isCode = type is TypeName.Character and TypeName.Number is in (source, values.inference.types.ValueOf(source))
+	isCode = type is TypeName.Character and TypeName.Number is in (source, types.ValueOf(source))
 	isCode and source is not type then Node(NodeKind.Call, type, List(Node) + node, node.line) else node
 Spread(node Node, type Text, kinds Texts, block CodeBlock) Node
 	Paired.Spread(Couple, "Numbers", "Text", Lettered) is Couple

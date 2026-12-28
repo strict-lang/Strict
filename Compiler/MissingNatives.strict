@@ -68,9 +68,17 @@ Stubbed List(TypeEntry) slow
 IsUnsourced(type TypeEntry) Boolean slow
 	builders.IsUnsourced(Builder) and builders.IsUnsourced(Foreign.Adder) is false
 	MissingNatives((Builder, Library), "Runtime/Foreign.strict", ".").IsUnsourced(Builder) is false
-	if NativeFolder.IsNative(type, types) is false or IsImplemented(type)
+	if NativeFolder.IsNative(type, types) is false and IsHollow(type) is false or IsImplemented(type)
 		return false
 	Directory.Exists(TypeSource(type).NativeFolder(path, root)) is false
+IsHollow(type TypeEntry) Boolean
+	builders.IsHollow(Builder) is false and halved.IsHollow(Traits.Checker) is false
+	if type.Changing.Length < 2 or TypeSource.IsBase(type.Name)
+		return false
+	for type.methods
+		if value.instructions.Length is 0 and ForeignMethod(type, value).IsNative(value) and IsCalled(type, value.Name)
+			return true
+	false
 IsImplemented(trait TypeEntry) Boolean
 	builders.IsImplemented(Builder) is false and halved.IsImplemented(Traits.Checker) is false
 	MissingNatives((Traits.Checker, Traits.Half), "Runtime/Foreign.strict", ".").IsImplemented(Traits.Checker)
