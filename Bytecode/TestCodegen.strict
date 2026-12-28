@@ -202,6 +202,7 @@ Pass(compared CodeBlock, place Text, failure Number) CodeBlock slow
 Budget(block CodeBlock, place Text) CodeBlock
 	Even.Budget(Counter, "x") is Counter
 	Even.Budget(Budgeted, "x").instructions(5) is slowTold
+	Even.Budget(Budgeted, "x").instructions(7) is InstructionEntry.Binary(InstructionType.Equal, (3, 3))
 	if IsBudgeted(block) is false
 		return block
 	judged = TestReports.Judge(block, true, TestReports.Recommended)
@@ -209,7 +210,9 @@ Budget(block CodeBlock, place Text) CodeBlock
 	elapsed = late.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, late.register, elapsedText))
 	message = "Test slow: " + place + ", from " + TestReports.Recommended + " ms on mark the method native, it took ms "
 	shown = elapsed.Add(InstructionEntry.PrintValue(message, elapsed.Result, false))
-	shown.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
+	told = shown.Load(InstructionEntry.LoadBoolean(shown.register, true))
+	passed = told.Add(InstructionEntry.Binary(InstructionType.Equal, (told.Result, told.Result)))
+	passed.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
 TimeTest(block CodeBlock, message Text) CodeBlock slow
 	Even.TimeTest(Counter, "x").instructions.Last.texts is ("x (")
 	Even.TimeTest(Counter, "x").instructions(0).texts is (elapsedText)

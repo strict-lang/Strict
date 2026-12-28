@@ -1196,6 +1196,7 @@
     return %result : i1
   }
   llvm.mlir.global internal constant @strict_test_late_time("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00 took %d ms, the limit is 200 ms\0A\00") : !llvm.array<50 x i8>
+  llvm.mlir.global internal constant @strict_test_slow_time("\22\00\00\00\00\00\00\00\22\00\00\00\00\00\00\00 took %d ms, the limit is 1000 ms\0A\00") : !llvm.array<51 x i8>
   llvm.mlir.global internal constant @strict_test_late_text("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%s\00") : !llvm.array<19 x i8>
   func.func private @strict_test_allow(%seconds: f64) -> f64 {
     %none = arith.constant 0 : i64
@@ -1219,7 +1220,7 @@
     return %judged : f64
   }
   // the line goes where the tests of the file write, a test may capture the output of its thread
-  func.func private @strict_test_late(%place: i64, %seconds: f64) {
+  func.func private @strict_test_late(%place: i64, %seconds: f64, %timeLengths: !llvm.ptr) {
     %one = arith.constant 1 : i64
     %zero = arith.constant 0 : i64
     %latesSlot = llvm.mlir.addressof @strict_test_lates : !llvm.ptr
@@ -1231,7 +1232,6 @@
     %rounded = arith.fptosi %milliseconds : f64 to i32
     %room = arith.constant 64 : i64
     %took = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
-    %timeLengths = llvm.mlir.addressof @strict_test_late_time : !llvm.ptr
     %timeFormat = llvm.getelementptr %timeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %written = llvm.call @strict_print_integer(%took, %room, %timeFormat, %rounded) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
     %goingLengths = llvm.mlir.addressof @strict_test_late_name : !llvm.ptr
@@ -1259,6 +1259,45 @@
     cf.br ^done
   ^done:
     return
+  }
+  // with STRICT_SLOW_TESTS=tell a test of a slow method over 1 s is told once (word 14) and counts as in time, its result
+  // still decides, one that was stopped after 60 s stays too slow
+  func.func private @strict_test_slow_told(%elapsed: f64) -> f64 {
+    %limit = arith.constant 1000.0 : f64
+    %stop = arith.constant 60000.0 : f64
+    %isOver = arith.cmpf ogt, %elapsed, %limit : f64
+    %hasEnded = arith.cmpf olt, %elapsed, %stop : f64
+    %isLate = arith.andi %isOver, %hasEnded : i1
+    cf.cond_br %isLate, ^asked, ^kept
+  ^asked:
+    %tells = func.call @strict_test_told() : () -> i1
+    cf.cond_br %tells, ^search, ^kept
+  ^search:
+    %claim = arith.constant false
+    %slot = func.call @strict_test_mine(%claim) : (i1) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %missing = llvm.icmp "eq" %slot, %null : !llvm.ptr
+    cf.cond_br %missing, ^kept, ^found
+  ^found:
+    %one = arith.constant 1 : i64
+    %zero = arith.constant 0 : i64
+    %toldSlot = llvm.getelementptr %slot[14] : (!llvm.ptr) -> !llvm.ptr, i64
+    %before = llvm.atomicrmw xchg %toldSlot, %one acq_rel : !llvm.ptr, i64
+    %isFirst = arith.cmpi eq, %before, %zero : i64
+    cf.cond_br %isFirst, ^tell, ^counted
+  ^tell:
+    %placeSlot = llvm.getelementptr %slot[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %place = llvm.load %placeSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %thousand = arith.constant 1000.0 : f64
+    %seconds = arith.divf %elapsed, %thousand : f64
+    %time = llvm.mlir.addressof @strict_test_slow_time : !llvm.ptr
+    func.call @strict_test_late(%place, %seconds, %time) : (i64, f64, !llvm.ptr) -> ()
+    cf.br ^counted
+  ^counted:
+    %inTime = arith.constant 999.0 : f64
+    return %inTime : f64
+  ^kept:
+    return %elapsed : f64
   }
   // a negative number is the files left: -1 for none after this one
   func.func private @strict_testbudget_rest(%self: f64, %tests: f64) -> f64 {
@@ -1869,7 +1908,8 @@
     %latePlaceSlot = llvm.getelementptr %deadlineSlot[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %latePlace = llvm.load %latePlaceSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %lateSeconds = arith.select %isWaiting, %wallSpent, %spent : f64
-    func.call @strict_test_late(%latePlace, %lateSeconds) : (i64, f64) -> ()
+    %usualTime = llvm.mlir.addressof @strict_test_late_time : !llvm.ptr
+    func.call @strict_test_late(%latePlace, %lateSeconds, %usualTime) : (i64, f64, !llvm.ptr) -> ()
     cf.br ^done(%shift, %now, %isTooSlow, %wallShown : f64, f64, i1, f64)
   ^done(%moved: f64, %ended: f64, %isOver: i1, %waited: f64):
     %measuredZero = arith.constant 0.0 : f64
@@ -1891,6 +1931,11 @@
     // only a test over its limit is negative, not one whose shared constants took longer than its own clock saw
     %quick = arith.maximumf %elapsed, %measuredZero : f64
     %judged = arith.select %isOver, %below, %quick : f64
+    cf.cond_br %isWallStart, ^slow, ^unit
+  ^slow:
+    %toldTime = func.call @strict_test_slow_told(%judged) : (f64) -> f64
+    return %toldTime : f64
+  ^unit:
     return %judged : f64
   }
   // a shared constant initializes on first use, once per run: its time does not count for the test that first used

@@ -39,9 +39,10 @@ IsLater(rest Texts, setting = LaterTests.Given) Boolean
 Given Text
 	LaterTests.Given is ""
 	Process.IsTesting then "" else Process.Variable(Decided)
-IsWanted(held = Process.Variable("STRICT_HELD"), setting = Process.Variable(Switch)) Boolean
-	LaterTests.IsWanted("", "") and LaterTests.IsWanted("64 GB", "") is false and LaterTests.IsWanted("", "0") is false
-	held is "" and setting is not "0" and Process.Variable("CI") is "" and Process.Variable("STRICT_FULL_GATE") is not On
+IsWanted(held = Process.Variable("STRICT_HELD"), setting = Process.Variable(Switch), hosted = Process.Variable("CI")) Boolean
+	LaterTests.IsWanted("", "", "") and LaterTests.IsWanted("", "", "true") is false
+	LaterTests.IsWanted("64 GB", "", "") is false and LaterTests.IsWanted("", "0", "") is false
+	held is "" and setting is not "0" and hosted is "" and Process.Variable("STRICT_FULL_GATE") is not On
 Word Text
 	probe.Word is build and LaterTests(Logger, "", List(Text)).Word is ""
 	arguments.Length > 0 then arguments(0) else ""

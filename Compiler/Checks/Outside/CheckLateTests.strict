@@ -26,8 +26,8 @@ constant hurried = (
 	"\t\tignore(started)",
 	"\t3"
 )
-constant busy = "Busy(seconds Number) Number"
-constant waiting = (
+constant Busy = "Busy(seconds Number) Number"
+constant Waiting = (
 	"\tstarted = Process.Elapsed",
 	"\tfor as long as Process.Elapsed - started < seconds",
 	"\t\tignore(started)",
@@ -70,7 +70,7 @@ Judge slow
 	JudgeOnce(builds + Once + " " + Process.OperatingSystem.Lower, ToolRunner.Calm, false)
 JudgeOnce(command Text, wanted Text, isGood = true) slow
 	Directory.Delete(Path(Once).PathOnly.text)
-	File(Once).Write(("Run Number", "\tRush.Busy(1.5) is 3", "\tRush.Busy(0) is 3", "\t0", busy) + hurried)
+	File(Once).Write(("Run Number", "\tRush.Busy(1.5) is 3", "\tRush.Busy(0) is 3", "\t0", Busy) + hurried)
 	Expect(command, isGood, wanted)
 Serve slow
 	JudgeOnce(unitOnce, ToolRunner.Calm)
@@ -80,7 +80,7 @@ Serve slow
 	ignore(Process.RunTool(CheckTests.Tool, "stop", buildSeconds))
 Lines(name Text, test Text) Texts
 	CheckLateTests.Lines("A", "1) is 3")(1) is "\tA.Busy(1) is 3"
-	("Run Number", "\t" + name + ".Busy(" + test, "\t0", busy, "\t" + name + ".Busy(0) is 3") + waiting
+	("Run Number", "\t" + name + ".Busy(" + test, "\t0", Busy, "\t" + name + ".Busy(0) is 3") + Waiting
 Expect(command Text, isGood Boolean, wanted Text) slow
 	result = Process.RunTool(CheckTests.Tool, command, buildSeconds)
 	shown = result.Output + result.error

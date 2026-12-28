@@ -46,7 +46,8 @@ IsFolder Boolean
 	placed = path.Replace("\\", "/") + "/"
 	placed.IndexOf("obj/ptx/") >= 0 or placed.IndexOf(".lto/") >= 0
 IsEmpty Boolean slow
-	StoredFile("Missing").IsEmpty and StoredFile("Math").IsEmpty is false and StoredFile(home + "/obj").IsEmpty is false
+	StoredFile("Missing").IsEmpty and StoredFile("Math").IsEmpty is false
+	isReady and StoredFile(home + "/obj").IsEmpty is false
 	Directory.Files(path).Length is 0 and Directory.Directories(path).Length is 0
 Others(folders Texts) Texts slow
 	isReady and StoredFile.Others(List(Text) + home) is ("Replies.json", "Skills")

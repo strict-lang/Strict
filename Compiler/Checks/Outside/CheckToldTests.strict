@@ -2,34 +2,50 @@ has logger
 constant Folder = "obj/output/ToldTests"
 constant Late = Folder + "/Late/Nap.strict"
 constant Wrong = Folder + "/Wrong/Doze.strict"
+constant Brief = Folder + "/Brief/Pause.strict"
+constant Long = Folder + "/Long/Rest.strict"
+constant Lost = Folder + "/Lost/Drift.strict"
 constant Endless = Folder + "/Endless/Spin.strict"
 constant checks = "check "
 constant tests = "test "
 constant native = " native"
+constant nightly = " nightly"
 constant setting = "STRICT_SLOW_TESTS"
 constant server = "STRICT_SERVER"
 constant slot = "STRICT_SLOT"
+constant changed = (server, setting, slot)
 constant told = "Slow test, only told: Nap.Busy("
 constant tell = "tell"
 constant tooSlow = "Test too slow: "
+constant slow = "Test slow: Pause.Busy("
 constant endless = tooSlow + "Spin.Busy("
 constant failed = "Test failed: Doze.Busy(1.5) is 4"
-constant judged = "With STRICT_SLOW_TESTS=tell a right slow test is only told, a wrong and an endless one still fail, nothing is kept for later or for other runs"
+constant judged = "A right test of 700 ms passes with a note, with STRICT_SLOW_TESTS=tell a right slow test is only told, a wrong and an endless one still fail, nothing is kept for later or for other runs"
 Run Number slow
-	given = (Process.Variable(server), Process.Variable(setting), Process.Variable(slot))
+	given = Values
 	Process.ChangeVariable(server, "0")
 	Prepare
 	JudgeRight
+	JudgeSlow
 	JudgeOthers
 	JudgeServed
-	Process.ChangeVariable(server, given(0))
-	Process.ChangeVariable(setting, given(1))
-	Process.ChangeVariable(slot, given(2))
+	for changed
+		Process.ChangeVariable(value, given(index))
 	logger.Log(judged)
 	0
+Values Texts
+	CheckToldTests.Values.Length is changed.Length
+	for changed
+		Process.Variable(value)
+Lines(name Text, test Text) Texts
+	CheckToldTests.Lines("A", "1) is 3").First is "Busy(seconds Number) Number slow"
+	List(Text) + (CheckLateTests.Busy + " slow") + ("\t" + name + ".Busy(" + test) + CheckLateTests.Waiting
 Prepare slow
 	Directory.Delete(Folder)
 	File(Late).Write(CheckLateTests.Lines("Nap", "1.5) is 3"))
+	File(Brief).Write(Lines("Pause", "0.7) is 3"))
+	File(Long).Write(Lines("Rest", "1.3) is 3"))
+	File(Lost).Write(Lines("Drift", "1.3) is 4"))
 	File(Wrong).Write(CheckLateTests.Lines("Doze", "1.5) is 4"))
 	File(Endless).Write(CheckLateTests.Lines("Spin", "1000000) is 3"))
 JudgeRight slow
@@ -37,6 +53,13 @@ JudgeRight slow
 	for (checks + Path(Late).PathOnly.text, tests + Late, tests + Late + native, "build " + Late + platform)
 		Judge(value, tell, true, told)
 		Judge(value, "", false, tooSlow)
+	for ("", tell)
+		Judge(tests + Brief, value, true, slow)
+JudgeSlow slow
+	for ("", nightly)
+		Judge(tests + Long + value, tell, true, "Slow test, only told: Rest.Busy(")
+		Judge(tests + Long + value, "", false, tooSlow + "Rest.Busy(")
+		Judge(tests + Lost + value, tell, false, "Test failed: Drift.Busy(1.3) is 4")
 JudgeOthers slow
 	for (checks + Path(Wrong).PathOnly.text, tests + Wrong + native)
 		Judge(value, tell, false, failed)

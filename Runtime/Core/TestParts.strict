@@ -2,7 +2,7 @@ has executable Text
 has limit = 1800
 has lead = ""
 constant Echo = TestParts(ToolRunner.Echo.name)
-constant Named = TestParts("whoami")
+constant Named = TestParts(Echo, lead = ToolRunner.Echoed + "a")
 constant TimedOut = "timed out"
 constant failing = ProcessResult(2, "a", "x")
 constant passing = ProcessResult(0, "b", "")
@@ -19,11 +19,11 @@ Each(types Number, cores Number = ServerFamily.Threads) List(ProcessResult) slow
 	arguments = types is 1 then List(Text) + lead.Trim else Arguments(types)
 	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = Count(types, cores)))
 		ToolRunner(executable).Clean(value)
-Repeat(first ProcessResult) ProcessResult slow
+Repeat(first ProcessResult, setting = Process.Variable(ToolRunner.SlowSetting)) ProcessResult slow
 	Echo.Repeat(failing) is failing and Echo.Repeat(passing) is passing
-	Named.Repeat(late).HasSucceeded and TestParts("noSuchStrictTool").Repeat(late).HasFailed
-	isTold = Process.Variable(ToolRunner.SlowSetting) is ToolRunner.Told
-	isTold is false and ToolRunner.IsTooSlowOnly(first) then Alone("") else first
+	Named.Repeat(late, "").HasSucceeded and TestParts("noSuchStrictTool").Repeat(late, "").HasFailed
+	Named.Repeat(late, ToolRunner.Told) is late
+	setting is not ToolRunner.Told and ToolRunner.IsTooSlowOnly(first) then Alone("") else first
 Count(types Number, cores Number) Number
 	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 8 and Echo.Count(400, 6) is 4 and Echo.Count(400, 1) is 1
 	Echo.Count(3, 96) is 3 and Echo.Count(1, 96) is 1
