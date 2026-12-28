@@ -139,7 +139,7 @@ constant Scenarios = (
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
 	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait,
 	Alternated.ServedFirst, Alternated.DirectFirst, Alternated.Returned, Alternated.Reseeded,
-	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users, Valued.Everywhere
+	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users, ChangedConstants.Everywhere
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
