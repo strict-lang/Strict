@@ -1,0 +1,19 @@
+mutable label Text
+mutable counts Numbers
+mutable sizes Dictionary(Text, Number)
+Width Number
+	constant read = StoredReads("ab", (1, 2), Dictionary(("a", 1), ("b", 2)))
+	read.Width is 6 and read.Width is 6
+	label.Length + counts.Length + sizes.Length
+Total Number
+	constant read = StoredReads("ab", (3, 4), Dictionary(Text, Number))
+	read.Total is 7 and read.Total is 7
+	counts.Sum
+Grow(count Number) Number
+	StoredReads("ab", (1, 2), Dictionary(Text, Number)).Grow(3) is 3
+	counts.Add(count)
+	counts.Length
+Grown(count Number) Number
+	StoredReads("ab", (1, 2), Dictionary(Text, Number)).Grown(3) is 16
+	mutable grown = StoredReads(label, counts, sizes)
+	grown.Grow(count) + grown.Grow(count) + grown.Total

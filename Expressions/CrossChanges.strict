@@ -14,45 +14,34 @@ constant Chained = CrossChanges(("A", "B", "C"), (Calling, TypeShape(("mutable c
 constant Linked = CrossChanges(("C", "B", "A"), (TypeShape("constant Wide = B.Width"), TypeShape("constant Width = (", "\tA.Width, 1)"), Reading))
 constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
-constant mutating = " mutable"
-constant Grown = Scope(("Increment", "Increment mutable"), ("Mutable(Number)", "Mutable"))
+constant Library = Scope("Number.", "known")
 constant WritingFolder = FolderTypes(Inferring.Writers, Inferring.Writing.shapes)
 constant EmptyScope = Scope(List(Text), List(Text))
 constant Writing = CrossChanges(Inferring.Writing.Raw.types.names, Inferring.Writing.shapes)
 constant knownWriting = Inferring.Writing.Raw.types
-Settle(parameters List(Scope)) List(Scope)
+Settle(parameters List(Scope), known = KnownTypes.NoMembers) List(Scope)
 	Sample.Settle(Marked).First.TypeOf("Go changes") is ""
 	Counted.Settle((Marked.First, Marked.First)).First.TypeOf("Go changes") is "changes"
 	Shortly.Settle((Shorts, Marked.First)).First.names is ("Do changes")
 	Chained.Settle((Marked.First, Marked.First, Marked.First)).First.TypeOf("Go changes") is ""
+	constant floored = TypeShape(("mutable n Number", "Go Number", "\tn.Floor"))
+	CrossChanges("A", floored).Settle(Marked.First).First.TypeOf("Go changes") is "changes"
+	CrossChanges("A", floored).Settle(Marked.First, Library).First.TypeOf("Go changes") is ""
 	mutable settled = parameters
-	mutable marks = Marks(settled)
+	mutable marks = Marks(settled, known)
 	mutable previous = -1
 	for as long as marks.names.Length is not previous
 		previous = marks.names.Length
 		settled = RefreshAll(settled, marks)
-		marks = Marks(settled)
+		marks = Marks(settled, known)
 	settled
-Marks(parameters List(Scope)) Scope
+Marks(parameters List(Scope), known = KnownTypes.NoMembers) Scope
 	Sample.Marks(Marked).TypeOf("A.Go") is "changes" and Sample.Marks(Marked).TypeOf("B.") is "known"
 	mutable keys = List(Mutable(Text))
 	for parameters
-		keys = keys + Keys(names(index), value)
-	Scope(keys, Kinds(keys)).Indexed
-Keys(type Text, scope Scope) Texts
-	Sample.Keys("A", Marked.First) is ("A.", "A.Go")
-	(List(Text) + (type + ".")) + Changing(type, scope)
-Changing(type Text, scope Scope) Texts
-	Sample.Changing("A", Marked.First) is ("A.Go")
-	Sample.Changing("A", Mixed) is ("A.Go")
-	Sample.Changing("Number", Grown) is ("Number.Increment")
-	for scope.names
-		if value.EndsWith(Suffix) or value.EndsWith(mutating)
-			type + "." + value.Substring(0, value.LastIndexOf(" "))
-Kinds(keys Texts) Texts
-	Sample.Kinds(("A.", "A.Go")) is ("known", "changes")
-	for keys
-		value.EndsWith(".") then "known" else "changes"
+		keys = keys + ChangeMarks.Keys(names(index), value)
+	kinds = ChangeMarks.Kinds(keys)
+	known.names.Length is 0 then Scope(keys, kinds).Indexed else known.WithAll(keys, kinds)
 RefreshAll(parameters List(Scope), marks Scope) List(Scope)
 	Sample.RefreshAll(Marked, Sample.Marks(Marked)).Last is KnownTypes.NoMembers
 	for parameters

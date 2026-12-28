@@ -1,0 +1,37 @@
+has marks Scope
+constant Suffix = " changes"
+constant Sample = ChangeMarks(Scope(("List.", "List.Add", "Number.", "Mutable."), ("known", "changes", "known", "known")))
+constant mutating = " mutable"
+constant wrapped = "Mutable("
+constant grown = Scope(("Increment", "Increment mutable"), ("Mutable(Number)", "Mutable"))
+constant mixed = Scope(("Go", "Go changes"), ("number", "changes"))
+IsChanging(type Text, method Text) Boolean
+	Sample.IsChanging("Numbers", "Add") and Sample.IsChanging("Numbers", "Length") is false
+	Sample.IsChanging("Mutable(List(Number))", "Add") and Sample.IsChanging("Number", "Floor") is false
+	Sample.IsChanging("Other", "Length") and Sample.IsChanging("", "Length")
+	kind = Kind(type)
+	marks.TypeOf(kind + ".") is "" or marks.TypeOf(kind + "." + method) is Suffix.Trim
+Kind(type Text) Text
+	Sample.Kind("Numbers") is "List" and Sample.Kind("List(Number)") is "List"
+	Sample.Kind("Mutable(Number)") is "Number" and Sample.Kind("Mutable(List(Number))") is "List"
+	Sample.Kind("Number") is "Number" and Sample.Kind("Others") is "Others" and Sample.Kind("") is ""
+	if type.StartsWith(wrapped)
+		return Kind(type.Substring(wrapped.Length, type.Length - wrapped.Length - 1))
+	opened = type.IndexOf("(")
+	if opened > 0
+		return type.Substring(0, opened)
+	isPlural = type.EndsWith("s") and marks.TypeOf(type + ".") is ""
+	isPlural and marks.TypeOf(type.Substring(0, type.Length - 1) + ".") is not "" then TypeName.List else type
+Keys(type Text, scope Scope) Texts
+	ChangeMarks.Keys("A", mixed) is ("A.", "A.Go")
+	(List(Text) + (type + ".")) + Changing(type, scope)
+Changing(type Text, scope Scope) Texts
+	ChangeMarks.Changing("A", mixed) is ("A.Go")
+	ChangeMarks.Changing("Number", grown) is ("Number.Increment")
+	for scope.names
+		if value.EndsWith(Suffix) or value.EndsWith(mutating)
+			type + "." + value.Substring(0, value.LastIndexOf(" "))
+Kinds(keys Texts) Texts
+	ChangeMarks.Kinds(("A.", "A.Go")) is ("known", "changes")
+	for keys
+		value.EndsWith(".") then "known" else "changes"

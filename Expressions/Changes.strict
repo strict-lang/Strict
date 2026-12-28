@@ -166,8 +166,7 @@ IsNaming(tokens Texts, at Number) Boolean
 IsChangingCall(member Text, method Text) Boolean
 	Changes(Summing).IsChangingCall("wide", "Effort")
 	Changes(Summing, false, Known).IsChangingCall("wide", "Effort") is false
-	type = TypeShape(lines).MemberScope.TypeOf(member)
-	others.TypeOf(type + ".") is "" or others.TypeOf(type + "." + method) is changes
+	ChangeMarks(others).IsChanging(TypeShape(lines).MemberScope.TypeOf(member), method)
 Add(scope Scope) Scope
 	Ticking.Add(KnownTypes.NoMembers).TypeOf("Twice changes") is changes
 	Reading.Add(KnownTypes.NoMembers).TypeOf("Size reads") is "reads"
