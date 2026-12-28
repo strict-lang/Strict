@@ -183,7 +183,7 @@ Issue(tokens Texts, owned = List(Text)) Text
 	traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is mistyped
 	Keeping.Issue(Tokenizer("has pair Couple(Number, Number) = Valued").Tokens) is ""
 	traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
-	traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
+	(traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) + traiting.Issue(Tokenizer("has a = Plain").Tokens)) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
 	end = tokens.Index(Keyword.With) > 0 then tokens.Index(Keyword.With) else tokens.Length
 	node = Parser(tokens).ParseRange(tokens.Index("=") + 1, end)
@@ -196,13 +196,14 @@ Issue(tokens Texts, owned = List(Text)) Text
 	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
 		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
-	misfit = MemberConstants(inference).Misfit(tokens(1), declared, node)
+	told = tokens(2) is "=" then "" else HeaderTokens(tokens).DeclaredType(1)
+	misfit = MemberConstants(inference).Misfit(tokens(1), told, node)
 	misfit is "" then Missing(node) else misfit
 HeaderIssue(header HeaderTokens) Text
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, x = Count.Missing)").Tokens)) is absent
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(x = Count(1, 2).Missing)").Tokens)) is absent
 	lighting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, level Byte = 300)").Tokens)) is MemberConstants.TooLarge
-	lighting.HeaderIssue(HeaderTokens(Tokenizer("Go(level Byte = 255)").Tokens)) is ""
+	lighting.HeaderIssue(HeaderTokens(Tokenizer("Go(level Byte = 255, count = Byte.Max)").Tokens)) is ""
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = Count.Limit, x = Count(1, 2).Twice)").Tokens)) is ""
 	entries = HeaderEntries(header)
 	for "=" is in header.tokens then header.ParametersEnd else 0
@@ -210,7 +211,8 @@ HeaderIssue(header HeaderTokens) Text
 		missing = given.Length > 0 then Missing(Parser(given).Parse) else ""
 		type = header.ParameterType(index)
 		written = given.Length > 0 then Parser(given).Parse else Node(NodeKind.Text, "")
-		misfit = MemberConstants(inference).Misfit(header.tokens(index), type, written)
+		isTold = given.Length > 0 and header.tokens(index + 1) is not "="
+		misfit = MemberConstants(inference).Misfit(header.tokens(index), isTold then type else "", written)
 		if missing + misfit is not ""
 			return missing + misfit
 	""

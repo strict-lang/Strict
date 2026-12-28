@@ -41,6 +41,7 @@ constant wrapped = KnownTypes(
 constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-element list, index a let of it"
 constant Opening = "List("
 constant Mapping = "Dictionary("
+constant either = ") or "
 constant mutating = "Mutable("
 constant bases = (TypeName.Text, TypeName.Range, TypeName.List, TypeName.Any, TypeName.Generic, "Error", "Character")
 constant Plain = (TypeName.Boolean, TypeName.Number, TypeName.Text)
@@ -67,10 +68,11 @@ IsFitting(elements Texts, element Text) Boolean
 Elements(type Text) Texts
 	Scaling.Elements("Bytes") is ("Byte")
 	Scaling.Elements("List(Bytes, Numbers)") is ("Bytes", "Numbers")
-	Scaling.Elements("Byte").Length is 0
+	(Scaling.Elements("Byte") + Scaling.Elements("List(Byte) or Number")).Length is 0
 	Scaling.Elements("List(Number, Text)s") is ("List(Number, Text)")
 	Scaling.Elements("List(List(Number, Text)s)") is ("List(Number, Text)s")
-	if type.StartsWith(Opening)
+	isEither = type.IndexOf(either) > 0 and TypeParts(type).Split(TypeParts.OrText).Length > 1
+	if type.StartsWith(Opening) and isEither is false
 		return Instantiation(types).Arguments(type)
 	types.IsPlural(type) then List(Text) + types.ElementType(type) else List(Text)
 IsMixing(argument Text, parameter Text) Boolean
@@ -202,7 +204,9 @@ IsListless(argument Text, parameter Text, depth = 3) Boolean
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)
-	types.IsPlural(typeName) or typeName.StartsWith(Opening) or typeName is TypeName.List
+	ListFits(KnownTypes.Sample).IsList("List(Count) or Number") is false
+	isEither = typeName.IndexOf(either) > 0 and TypeParts(typeName).Split(TypeParts.OrText).Length > 1
+	types.IsPlural(typeName) or typeName.StartsWith(Opening) and isEither is false or typeName is TypeName.List
 IsUnmapped(argument Text, parameter Text) Boolean
 	constant mapped = "Dictionary(Text, Number)"
 	ListFits(KnownTypes.Sample).IsUnmapped("Counts", mapped) and ListFits(KnownTypes.Sample).IsUnmapped("Count", mapped)

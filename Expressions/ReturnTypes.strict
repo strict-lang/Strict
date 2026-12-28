@@ -99,8 +99,9 @@ Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	spread = Composition(inference.types).Spread(type, declared)
 	isList = declared is TypeName.Number and ListFits(inference.types).IsList(type)
 	elements = ListFits(inference.types).Elements(declared)
-	isApart = elements.Length is 1 and HiddenType(inference).Values.IsWrong(type, elements.First)
-	isWrong = isList or spread is not "" or isApart
+	isApart = elements.Length is 1 and ArgumentTypes(inference).IsBaseMismatch(type, elements.First)
+	isUnfit = elements.Length is 1 and HiddenType(inference).Values.IsWrong(type, elements.First)
+	isWrong = isList or spread is not "" or isApart or isUnfit
 	isWrong then returnTypeMismatchA + type + " is collected for " + declared + spread else ""
 IsFlagged(type Text, declared Text) Boolean
 	naming.IsFlagged("Booleans", "Numbers") and naming.IsFlagged("Booleans", "Texts") is false
@@ -149,6 +150,9 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	constant hint = ", brackets around an operator only group, List(Text) + value is a list of one"
 	declared = Declare(lines, scoped.line)
 	type = inference.TypeOf(node, scoped.scope, current)
+	isWide = TypeParts(type).Split(TypeParts.OrText).Length > 1 and declared is not in ValueFits.Open
+	if node.Kind is not NodeKind.Binary and isWide and ErrorNarrowing(inference).IsLost(type, declared, true)
+		return returnTypeMismatchA + type + isReturnedFor + declared
 	isSingle = inference.types.IsPlural(declared) and inference.types.ElementType(declared) is type
 	chosen = ErrorNarrowing(inference).Chosen(type, declared)
 	other = node.text is Keyword.Else or chosen is type then "" else Other(type, chosen)
@@ -158,13 +162,20 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 Branch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Branch(Judged.statement, Judged, Named, Counting) is ""
 	naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
-	condition = node.children(0).children(0) to Text
+	tested = node.children(0).children(0)
+	condition = tested to Text
 	for (node.children(0).children(1), node.children(1))
-		issue = IsHandled(condition, value to Text) then "" else Mismatch(value, scoped, current, lines)
+		narrowed = ErrorNarrowing(inference).Narrow(tested, scoped.scope, current, index is 0)
+		chosen = ScopedStatement(value, narrowed, scoped.line)
+		issue = IsHandled(condition, value to Text) then "" else Mismatch(value, chosen, current, lines)
 		if issue is not ""
 			return issue
 	""
 IsHandled(condition Text, returned Text) Boolean
+	constant either = ScopedStatement(renaming.children(0), Scope("name", "Number or Text"), 1)
+	naming.Mismatch(either.statement, either, Named, Counting).EndsWith("Number or Text is returned for Number")
+	constant picked = Parser(Tokenizer("name is Number then name else 5").Tokens).Parse
+	naming.Branch(picked, either, Named, Counting) is ""
 	naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)")
 	naming.IsHandled("if a is not Error", "a") and naming.IsHandled("a is not Error", "a")
 	naming.IsHandled("if a is Error", "b") is false and naming.IsHandled("if a is 5", "a") is false

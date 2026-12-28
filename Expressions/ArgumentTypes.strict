@@ -408,17 +408,19 @@ IsMismatch(argument Text, parameter Text) Boolean
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
 	Lettering.IsMismatch(TypeName.Number, "Characters")
+	Sizing.IsMismatch(TypeName.Number, "Error") and Sizing.IsMismatch(TypeName.Any, "Numbers")
+	Lettering.IsMismatch("Character", "Character or Text") is false
 	isAny = parameter is in (TypeName.Generic, TypeName.Any)
 	types = inference.types
 	isUser = (Instantiation.IsBaseName(argument) or isAny) is false and types.IsKnown(argument)
 	members = types.MembersOf(argument)
 	isScalarLost = IsScalar(parameter) and members.names.Length > 0 and argument is not "Error"
-	isComposite = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
-	isTrait = types.IsKnown(parameter) and types.MethodsOf(parameter).names.Length > 0
-	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
+	hasParts = types.MembersOf(parameter).names.Length + types.MethodsOf(parameter).names.Length > 0
+	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else types.IsKnown(parameter) and hasParts
 	isChecked = isUser and isShaped and argument is not parameter
 	held = types.MembersOf(parameter).types
-	if IsBaseMismatch(argument, parameter) or ListFits(types).IsListless(argument, parameter)
+	isSingle = TypeParts(parameter).Split(TypeParts.OrText).Length is 1
+	if IsBaseMismatch(argument, parameter) or isSingle and ListFits(types).IsListless(argument, parameter)
 		return true
 	isChecked and parameter is not in members.types and (held.Length is not 1 or held.First is not argument)
 IsBaseMismatch(argument Text, parameter Text) Boolean
@@ -434,7 +436,9 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	(Listing.IsBaseMismatch("Character", TypeName.Text) or Sizing.IsBaseMismatch(TypeName.Text, TypeName.Text)) is false
 	types = inference.types
 	valued = ValueFits(types.names, types.members, types.parameters, types.positions)
-	if HiddenType(inference).IsUntraited(argument, parameter) or valued.IsWrong(argument, parameter)
+	if RecordFits(valued).IsUntold(argument, parameter) or valued.IsWrong(argument, parameter)
+		return true
+	if HiddenType(inference).IsUntraited(argument, parameter)
 		return true
 	fits = ListFits(types)
 	isComposite = Composition(types).IsComposite(parameter) and Instantiation.IsBaseName(parameter) is false
@@ -443,7 +447,8 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	isChar = argument is "Character" and parameter is in (TypeName.Boolean, TypeName.Number)
 	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text
 	isUnfit = fits.IsUnmapped(argument, parameter) or fits.IsMixing(argument, parameter)
-	isScalar or isChar or isUnfit or fits.IsLone(argument, parameter) or isComposite and isUnheld
+	isSingle = TypeParts(parameter).Split(TypeParts.OrText).Length is 1
+	isSingle and (isScalar or isChar or isUnfit or fits.IsLone(argument, parameter) or isComposite and isUnheld)
 IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + TypeName.Generic)
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false

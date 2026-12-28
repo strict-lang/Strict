@@ -213,10 +213,12 @@ Nest(node Node, scope Scope, current Scope) Text
 	kinds = Composition(inference.types)
 	held = kinds.Unwrap(single)
 	isWrong = fits.IsList(single) and ArgumentTypes(inference).IsWrongElement(single, element)
-	isLone = isWrong or held is in ListFits.Plain + TypeName.Character
+	isLone = isWrong or fits.Elements(element) is (single) or held is in ListFits.Plain + TypeName.Character
 	isUnlike = BranchTypes(inference).IsSwapped(single, element) or kinds.IsUnpaired(single, element)
 	isRow = single is TypeName.Range and (node.text is "Insert" or node.text is not in signs and node.children.Length is 2)
 	if fits.IsList(element) and (isLone or isRow or isUnlike or fits.IsNested(element, single))
+		return argumentTypeMismatch + node + got + single + wanted + element
+	if fits.IsList(element) and RecordFits(HiddenType(inference).Values).IsStrange(single, element)
 		return argumentTypeMismatch + node + got + single + wanted + element
 	if element.IndexOf(MixedList.OrText) > 0 and held is TypeName.Character and single is not held
 		return argumentTypeMismatch + node + got + single + wanted + element
@@ -264,7 +266,8 @@ Key(node Node, type Text, argument Text) Text
 	Typed.Key(Parse(24), "Dictionary(Number, Text)", TypeName.Text).EndsWith("got a Text for a Number")
 	Typed.Key(Parse(24), "Dictionary(Text, Number)", "Numbers").EndsWith("got a Numbers for a Text")
 	key = Instantiation(inference.types).Arguments(type).First
-	isWrong = HiddenType(inference).Values.IsWrong(argument, key)
+	isUnfit = ArgumentTypes(inference).IsBaseMismatch(argument, key)
+	isWrong = isUnfit or HiddenType(inference).Values.IsWrong(argument, key)
 	isWrong then argumentTypeMismatch + node + got + argument + wanted + key else ""
 Slot(node Node, type Text) Text
 	Sided.Slot(Parse(0), "Side") is "wide" and Sided.Slot(Parse(29), "Side") is "high"

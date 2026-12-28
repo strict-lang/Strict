@@ -72,8 +72,11 @@ Misfit(name Text, type Text, given Node) Text
 	Lighting.Misfit("level", byteText, Parser(Tokenizer("Byte.Max").Tokens).Parse) is ""
 	Lighting.Misfit("level", byteText, Parser(Tokenizer("Byte.Above").Tokens).Parse).EndsWith("0 to 255")
 	Lighting.Misfit("level", TypeName.Number, Node(NodeKind.Number, "300")) is ""
-	values = inference.types.ParameterScope(type).TypeOf(Steps.Narrow)
 	written = Resolve(given)
+	mistyped = Mistype(name, type, given)
+	if mistyped is not ""
+		return mistyped
+	values = inference.types.ParameterScope(type).TypeOf(Steps.Narrow)
 	signless = written.Kind is NodeKind.Negate then written.children(0) else written
 	if values is "" or signless.Kind is not NodeKind.Number
 		return ""
@@ -82,6 +85,28 @@ Misfit(name Text, type Text, given Node) Text
 		return ""
 	limit = ", a " + type + " holds the whole numbers 0 to " + (values to Number - 1)
 	"DefaultDoesNotFit: " + name + " " + type + equals + given + limit
+Mistype(name Text, type Text, given Node) Text
+	constant pair = Parser("(", "1", ",", "2", ")").Parse
+	Lighting.Mistype("level", TypeName.Number, pair).StartsWith("DefaultTypeMismatch: level")
+	Lighting.Mistype("levels", "Numbers", Node.One) is "DefaultTypeMismatch: levels Numbers got a Number"
+	Lighting.Mistype("levels", "Numbers", Parser(Tokenizer("List(Number)").Tokens).Parse) is ""
+	Lighting.Mistype("tone", TypeName.Character, Node(NodeKind.Text, "\"ab\"")).EndsWith("Character got a Text")
+	Lighting.Mistype("tone", TypeName.Character, Node(NodeKind.Text, "\"a\"")) is ""
+	Lighting.Mistype("level", byteText, Node.One) + Lighting.Mistype("level", "", Node.One) is ""
+	valued = inference.TypeOf(given, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	fits = ListFits(inference.types)
+	first = (fits.Elements(valued) + valued).First
+	isUnknown = IsWritten(first) is false and inference.types.IsKnown(first) is false
+	isOpen = isUnknown or given.text is TypeName.List or first is in ValueFits.Open
+	isFilled = IsWritten(type) or type.IndexOf("(") < 0 and type is not ""
+	isLone = fits.IsList(type) and fits.IsList(valued) is false
+	isLong = type is TypeName.Character and given.Kind is NodeKind.Text and given.Unquoted.Length is not 1
+	isWrong = isLone or isLong or ArgumentTypes(inference).IsMismatch(valued, type)
+	isFilled and isOpen is false and isWrong then "DefaultTypeMismatch: " + name + " " + type + " got a " + valued else ""
+IsWritten(type Text) Boolean
+	Lighting.IsWritten("Numbers") and Lighting.IsWritten("Dictionary(Text, Number)") and Lighting.IsWritten("Text")
+	Lighting.IsWritten(byteText) is false and Lighting.IsWritten("Couple(Text, Number)") is false
+	Instantiation.IsBaseName(type) or type.StartsWith(ListFits.Mapping) or ListFits(inference.types).IsList(type)
 Resolve(given Node) Node
 	Lighting.Resolve(Node(NodeKind.Number, "300")).text is "300"
 	Lighting.Resolve(Parser(Tokenizer("Byte.Above").Tokens).Parse).text is "256"

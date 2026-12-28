@@ -121,8 +121,7 @@ Differ(node Node, left Text, right Text) Text
 	Split.Differ(Read(Uses(13)), "Letter", "Numbers").EndsWith(": letter is (1, 2) compares a Letter with a Numbers")
 	"" is not in (Split.Differ(Read(Uses(13)), "Numbers", "Letter"), Split.Differ(Read(Uses(13)), "Letter", "Text"))
 	Split.Differ(Read(Uses(13)), "Count", "Text") is "" and Split.Differ(Read(Uses(13)), "Error", "Text") is ""
-	constant first = Parser(Tokenizer(Unlike.First).Tokens).Parse
-	operating.Issue(first, Keyed, None).EndsWith(": name is 3 compares a Text with a Number")
+	operating.Issue(Read(Unlike.First), Keyed, None).EndsWith(": name is 3 compares a Text with a Number")
 	operating.Issue(Parser(Tokenizer(Unlike(3)).Tokens).Parse, Keyed, None).EndsWith("a Number with a Text")
 	operating.Unequal(Alike).Length is 0 and operating.Unequal(Unlike) is Unlike
 	fits = ListFits(inference.types)
@@ -132,7 +131,8 @@ Differ(node Node, left Text, right Text) Text
 	elements = isKeyed then Instantiation(inference.types).Arguments(right).Slice(0, 1) else fits.Unwrap(right)
 	held = isWhole then List(Text) + right else elements.Unique
 	literal = node.children(1).Kind is NodeKind.List then node.children(1).children.Length else 1
-	isOther = held.Length is 1 and fits.IsOther(left, held.First)
+	isUnheld = isKeyed and ArgumentTypes(inference).IsBaseMismatch(left, held.First)
+	isOther = held.Length is 1 and (isUnheld or fits.IsOther(left, held.First))
 	if (isEqual then IsUnequal(left, right, literal) else isOther) and node.children(1).text is not held.First
 		return argumentTypeMismatch + node + " compares a " + left + " with a " + held.First
 	blended = LoneOperand.Blend(node, (left, right))

@@ -252,6 +252,18 @@ Refuse(node Node, scope Scope, current Scope) Text
 		issue = BranchTypes(inference).Refuse(value, scope, current)
 		if issue is not ""
 			return issue
+	Vary(node, scope, current)
+Vary(node Node, scope Scope, current Scope) Text
+	constant varied = Parser(Tokenizer("Dictionary((1, one), (2, two))").Tokens).Parse
+	Counting.Vary(varied, Scope(("one", "two"), ("Texts", "Numbers")), Counted).EndsWith("holds a Texts and a Numbers")
+	Counting.Vary(varied, Scope(("one", "two"), ("Texts", "Texts")), Counted) is ""
+	kinds = Instantiation(inference.types).Arguments(inference.TypeOf(node, scope, current))
+	for Columns(node)
+		wanted = index < kinds.Length then kinds(index) else ""
+		for value.children
+			given = inference.TypeOf(value, scope, current)
+			if wanted is not "" and given is not wanted and ArgumentTypes(inference).IsMismatch(given, wanted)
+				return "ListMustHaveOneType: " + node + " holds a " + wanted + " and a " + given
 	""
 Values ValueFits
 	HiddenType(TypeInference(HiddenType.Tagged, List(Scope))).Values.names is HiddenType.Tagged.names

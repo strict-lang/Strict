@@ -103,9 +103,14 @@ IsApart(kind Text, other Text) Boolean
 IsForeign(type Text, wanted Text) Boolean
 	Partial.IsForeign("Held", "Kept") and Partial.IsForeign(TypeName.Number, "Held")
 	(Partial.IsForeign("Held", "Held") or Partial.IsForeign("Unknown", "Held")) is false
+	Partial.IsForeign("Dictionary(Text, Number)", "Lone") and Partial.IsForeign("Dictionary(Text, Number)", "Lones")
+	Partial.IsForeign("Dictionary(Text, Number)", "List(Text, Number)") is false
 	Partial.IsForeign(TypeName.Number, "Lone") is false and Partial.IsForeign("Held", TypeName.Text) is false
 	isOther = types.BaseName(type) is not types.BaseName(wanted) and wanted is not in types.MembersOf(type).types
-	isOther and IsRecord(wanted) and (type is in MixedList.Plain or IsRecord(type))
+	kinds = ListFits(types).Unwrap(wanted) + wanted
+	isOpen = kinds.Length > 2 or kinds.First is in ListFits.Plain + TypeName.Generic + TypeName.Any and kinds.Length is 1
+	isMapped = type.StartsWith(ListFits.Mapping) and isOpen is false and kinds.First is not TypeName.Generic
+	isOther and (isMapped or IsRecord(wanted) and (type is in MixedList.Plain or IsRecord(type)))
 Surplus(name Text, given Number, parameters Texts) Text
 	coupled.Surplus("Couple", 2, List(Text)) is "" and coupled.Surplus("Couple", 3, ("A", "B", "C")) is ""
 	coupled.Surplus("Couple", 3, List(Text)) is "TooManyArguments: Couple got 3 of 2"

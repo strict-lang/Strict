@@ -68,6 +68,19 @@ IsUneven(left Text, right Text) Boolean
 	if left is in ValueFits.Open or right is in ValueFits.Open
 		return false
 	valued.IsBase(left) and IsRecord(right) or valued.IsBase(right) and IsRecord(left)
+IsStrange(row Text, element Text) Boolean
+	Sample.IsStrange("Plains", "Texts") and Sample.IsStrange("List(Plains)", "List(Texts)")
+	(Sample.IsStrange("List(Plains)", "Plains") or Sample.IsStrange("List(Plain)s", "List(Plain)")) is false
+	element is not in valued.Items(row) and IsMixed(row, element)
+IsUntold(given Text, wanted Text) Boolean
+	Sample.IsUntold("Number", "Error") and Sample.IsUntold("Texts", "Error") and Sample.IsUntold("Plain", "Error")
+	(Sample.IsUntold("Error", "Error") or Sample.IsUntold("Any", "Error") or Sample.IsUntold("Missing", "Error")) is false
+	Sample.IsUntold("Any", "Number") and Sample.IsUntold("Any", "Texts") and Sample.IsUntold("Any", "Plain")
+	(Sample.IsUntold("Any", "Any") or Sample.IsUntold("Any", "Generic") or Sample.IsUntold("Any", "Unknown")) is false
+	if given is TypeName.Any and wanted is not TypeName.Error
+		return wanted is not in ValueFits.Open and (IsPlain(wanted) or valued.IsKnown(wanted))
+	isValue = IsPlain(given) or valued.IsKnown(given) and TypeName.Error is not in valued.Of(given, valued.members).types
+	wanted is TypeName.Error and given is not in ValueFits.Open + TypeName.Error and isValue
 IsPlain(type Text) Boolean
 	Sample.IsPlain("Text") and Sample.IsPlain("Numbers") and Sample.IsPlain("Plain") is false
 	valued.IsBase(type) or valued.IsList(type)

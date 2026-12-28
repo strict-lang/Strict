@@ -1,0 +1,10 @@
+has count Number
+constant three = BesideMethod(3)
+Tell(given Bytes or Boolean) Text
+	three.Tell((Byte(4), Byte(5))) is "2 of 3" and three.Tell(true) is "flag of 3"
+	if given is Bytes
+		return given.Length + " of " + count
+	"flag of " + count
+Mark(given List(Number) or Boolean) Text
+	three.Mark((4, 5)) is "9" and three.Mark(false) is "false 3"
+	given is Numbers then given.Sum to Text else given to Text + " " + count

@@ -112,8 +112,9 @@ Lengthen(node Node, block CodeBlock) Node
 	Boxing.Lengthen(assigning, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
 	Boxing.Lengthen(assigning, CodeBlock.Empty).children(1) is area
 	mutable children = List(Mutable(Node))
+	isAsked = SharedKind(values.inference.types).IsAsked(node, block.scope) or KindTests(values).IsRuntime(node, block)
 	for node.children
-		isWritten = index is 0 and node.Kind is NodeKind.Reassignment
+		isWritten = index is 0 and node.Kind is NodeKind.Reassignment or index is 1 and isAsked
 		children.Add(isWritten or value.Kind is NodeKind.Body then value else Lengthen(value, block))
 	holder = Holder(node, block)
 	if holder is ""

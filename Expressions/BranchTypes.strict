@@ -278,6 +278,7 @@ Alone(node Node, scope Scope, current Scope) Text
 	Sizing.Alone(LoneOperand.Read("true and either"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
 	Sizing.Alone(LoneOperand.Read("either to Number"), LoneOperand.Eithers, Counted) is LoneOperand.OneType
 	Sizing.Alone(LoneOperand.Read("either + 1"), LoneOperand.Eithers, Counted) is ""
+	BranchTypes(ArgumentTypes.Listing.inference).Alone(LoneOperand.Read("Count or List(Counts)"), Counted, Counted) is ""
 	Sizing.Alone(LoneOperand.Read("-names"), Scope("names", "Texts"), Counted).EndsWith("write names * -1")
 	Sizing.Alone(LoneOperand.Read("-size"), Scope("size", "Size"), Counted) is ""
 	Sizing.Alone(LoneOperand.Read("-true"), Counted, Counted).EndsWith("write not true")
@@ -292,7 +293,8 @@ Alone(node Node, scope Scope, current Scope) Text
 		asking = LoneOperand.Ask(value, type) + (isWhole then LoneOperand.Flip(node, type) else "")
 		if asking is not ""
 			return asking
-	OperandFits(HiddenType(inference).Values).Combine(node, types)
+	isKind = node.text is Keyword.Or and Instantiation(inference.types).IsTypeName(node, scope)
+	isKind then "" else OperandFits(HiddenType(inference).Values).Combine(node, types)
 Parse(line Text) Node
 	Parse("if flag").Kind is NodeKind.If
 	StatementParser(Tokenizer(line).Tokens).ParseStatement

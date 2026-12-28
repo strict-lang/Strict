@@ -127,8 +127,9 @@ ConstructedType(node Node) Text
 	Sampled.ConstructedType(Keyed) is "List(Dictionary(Number, Count))"
 	isCall = node.Kind is NodeKind.Call
 	if isCall is false or node.text is not in (TypeName.Mutable, TypeName.List)
-		isWritten = isCall and node.text is TypeName.Dictionary or node.text is Keyword.Or
-		return isWritten then node to Text else IndexedValues(value).Spell(node)
+		if node.text is Keyword.Or
+			return ConstructedType(node.children(0)) + TypeParts.OrText + ConstructedType(node.children(1))
+		return isCall and node.text is TypeName.Dictionary then node to Text else IndexedValues(value).Spell(node)
 	first = ConstructedType(node.children(0))
 	if node.text is TypeName.Mutable
 		return first
@@ -368,6 +369,7 @@ Assign(target Text, assigned Text) Text
 	Colors.Assign(TypeName.Number, TypeName.Text) is TypeName.Text
 	Colors.Assign("Color", "ColorValue") is "Color"
 	Colors.Assign(TypeName.Number, TypeName.Number) is TypeName.Number
+	Sampled.ConstructedType(Parser(Tokenizer("List(List(Count) or Number)").Tokens).Parse) is "List(Counts or Number)"
 	NoInference.CallType("X", NoShape, Scope("X", "Texts")) is "Texts"
 	Converter(assigned, target) is "" then assigned else target
 Enumerate(typeName Text) Texts
