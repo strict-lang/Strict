@@ -1,0 +1,38 @@
+has numbers
+constant rows = GrowingSum((7, 5, 4))
+Work(rounds Number) Number
+	rows.Work(4) is 511
+	mutable total = 1
+	for rounds
+		total = total + (total + 1) * numbers.Length
+	total
+Nest(rounds Number) Number
+	rows.Nest(2) is 16
+	mutable total = 1
+	for rounds
+		total = total + total % 7
+		for 1
+			total = total + 4
+	total
+Deepen(rounds Number) Number
+	rows.Deepen(3) is 38
+	mutable total = 1
+	for rounds
+		total = total + total % 5
+		for 2
+			total = total + 1
+			for 2
+				total = total + 2
+	total
+Share(given Number) Number
+	rows.Share(5) is 10
+	mutable sum = 0
+	for 2
+		sum = sum + given
+	sum
+ShareAll(start Number) Number
+	rows.ShareAll(3) is 27
+	mutable total = start
+	for 2
+		total = total + Share(total)
+	total

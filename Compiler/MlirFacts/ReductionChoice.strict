@@ -55,11 +55,28 @@ constant CoupledFunc = EmitFunction(
 		LoopSamples.NumbersLoop + LoopSamples.ElementRead + LoopSamples.SumAdded + coupledTail
 	)
 )
+constant readTail = (
+	InstructionEntry.Named(Load, 3, "sum"),
+	InstructionEntry.Binary(InstructionType.Multiply, (3, 2, 5)),
+	InstructionEntry.Binary(InstructionType.Add, (3, 5, 4)),
+	InstructionEntry.Named(Store, 4, "sum"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 7)
+)
+constant ReadFunc = EmitFunction(
+	LoopSamples.Summing,
+	method = MethodEntry(
+		"Read",
+		List(MemberEntry) + StepFacts.Items,
+		"Strict/Number",
+		LoopSamples.NumbersLoop + LoopSamples.ElementRead + readTail
+	)
+)
 Op(name Text) Text
 	ReductionChoice(SingleEmit.Summing.function, 2).Op("sum") is add
 	ReductionChoice(CommutedFunc, 1).Op("sum") is add
 	ReductionChoice(MinFunc, 1).Op("lo") is min
 	ReductionChoice(CoupledFunc, 1).Op("sum") is ""
+	ReductionChoice(ReadFunc, 1).Op("sum") is ""
 	ReductionChoice(StepFacts.Doubling, 2).Op("forResult") is ""
 	isBool = KindFacts(function).VariableKind(position, name) is in ("Boolean", "Strict/Boolean")
 	isBool and Loads(name) is 0 then BooleanOp(name) else NumberOp(name)
@@ -122,6 +139,8 @@ StepOp(at Number, loaded Number) Text
 	ReductionChoice(SingleEmit.Summing.function, 2).StepOp(10, 1) is add
 	ReductionChoice(SingleEmit.Summing.function, 2).StepOp(10, 99) is bad
 	ReductionChoice(MinFunc, 1).StepOp(6, 3) is min
+	if loaded >= 0 and Reads(at, loaded) is not 1
+		return bad
 	callAt = at > 1 and function.method.instructions(at - 1).kind is InstructionType.CheckError then at - 2 else at - 1
 	prev = function.method.instructions(callAt)
 	outReg = function.method.instructions(at).payload(0)
@@ -130,6 +149,18 @@ StepOp(at Number, loaded Number) Text
 	isOp = loaded >= 0 and prev.kind is in (InstructionType.Add, InstructionType.Multiply)
 	isOne = isOp and (prev.payload(1) is loaded xor prev.payload(2) is loaded)
 	isOne and prev.payload(3) is outReg then (prev.kind is InstructionType.Add then add else mul) else bad
+Reads(at Number, register Number) Number
+	ReductionChoice(SingleEmit.Summing.function, 2).Reads(10, 1) is 1
+	ReductionChoice(ReadFunc, 1).Reads(7, 3) is 2
+	code = LoadReuse(function.method.instructions)
+	first = code.Writer(register, at, position)
+	mutable reads = 0
+	for Range(first + 1, function.method.LoopEndOf(position))
+		if code.Write(code.instructions(value - 1)) is register and value > first + 1
+			return reads
+		for code.Reads(code.instructions(value))
+			reads = reads + (value is register then 1 else 0)
+	reads
 InvokeOp(prev InstructionEntry, loaded Number, outReg Number) Text
 	ReductionChoice(MinFunc, 1).InvokeOp(minStep, 3, 4) is min
 	ReductionChoice(MinFunc, 1).InvokeOp(minStep, 99, 4) is bad
