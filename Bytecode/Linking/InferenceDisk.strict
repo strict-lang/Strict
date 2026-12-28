@@ -211,3 +211,4 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	formatted = SharedInference(root).Format(files, stamps, inference)
 	WholeFile(path).Seal(formatted)
 	SharedInference(root).Save(files, formatted)
+	CachePrune(root).Daily

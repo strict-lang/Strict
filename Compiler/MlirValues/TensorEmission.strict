@@ -68,7 +68,7 @@ constant products = "Products"
 constant rotated = "Rotated"
 Kind Text
 	Attending.Kind is attention
-	Multiplying.Kind is ""
+	Multiplying.Kind is products
 	TensorEmission(GpuLayerSamples.Layering).Kind is ""
 	softmaxing.Kind is softmax
 	TensorEmission(EmitFunction(List(TypeEntry) + Attended, Attended, Multiplying.function.method)).Kind is ""
@@ -79,14 +79,16 @@ Kind Text
 	isAttention = IsInvoked("Softmax.Shares") and IsInvoked("Softmax.Weight")
 	stored is Attentions and isAttention then attention else Detect(stored)
 Detect(stored Texts) Text
-	Multiplying.Detect(productions) is ""
+	Multiplying.Detect(productions) is products
 	Multiplying.Detect(Convolutions) is ""
 	rotating.Detect(hadamards) is "Hadamard" and rotating.Detect(sylvesters) is "Sylvester"
 	rotating.Detect(Convolutions) is "" and rotating.Detect(productions) is "" and Multiplying.Detect(hadamards) is ""
 	name = function.method.Name
 	if name is rotated or name is "Modulated"
 		return name is rotated then Describe(stored, Rotations, Rotated) else Describe(stored, modulations, Modulated)
-	stored is Convolutions and name is "Summed" then convolution else ""
+	if stored is Convolutions and name is "Summed"
+		return convolution
+	stored is productions and name is "Multiplied" then products else ""
 Describe(stored Texts, members List(Texts), kinds Texts) Text
 	rotating.Describe(ropeRotations, Rotations, Rotated) is "RopeRotated"
 	rotating.Describe(headRotations, Rotations, Rotated) is "HeadRotated"
@@ -120,8 +122,7 @@ IsComputed Boolean
 	false
 Prologue Texts
 	Attending.Prologue.Length is 20
-	"    cf.cond_br %isTensored, ^tensored, ^computed" is in Attending.Prologue
-	Multiplying.Prologue.Length is 0
+	"    cf.cond_br %isTensored, ^tensored, ^computed" is in Multiplying.Prologue
 	TensorEmission(GpuLayerSamples.Layering).Prologue.Length is 0
 	softmaxing.Prologue(3).EndsWith("@strict_gpu_softmax(%tensorPtx, %tensor0, %tensor1) : (!llvm.ptr, f64, f64) -> f64")
 	kind = Kind

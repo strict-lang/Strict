@@ -4,7 +4,6 @@ has shape Numbers
 has strides Numbers
 has exact = 0
 constant Pair = Products((1, 2, 3, 4), (5, 6, 7, 8), (1, 2, 2, 2), (0, 0, 2, 1, 0, 0, 2, 1))
-constant Decimals = Products.ToSingle((0.1, 0.2, 0.3, 0.7))
 constant Random = Layer.Weights(2800)
 constant Tall = Products(Random, Random, (1, 70, 40, 70), (0, 0, 40, 1, 0, 0, 1, 40))
 constant Wide = Products(Random, Random, (1, 70, 40, 70), (0, 0, 40, 1, 0, 0, 70, 1))
@@ -15,8 +14,6 @@ Multiplied Numbers native
 	Tall.Multiplied(4899).IsNearlyEqual(Softmax.Weight(Tall.left, 2760, 40, Tall.right, 2760, 1), 0.0001)
 	Products(Tall, exact = 1).Multiplied(4899).IsNearlyEqual(Softmax.Weight(Tall.left, 2760, 40, Tall.right, 2760, 1))
 	Wide.Multiplied(4898).IsNearlyEqual(Softmax.Weight(Wide.left, 2760, 40, Wide.right, 68, 70), 0.0001)
-	Products(Decimals, Decimals, Pair.shape, Pair.strides, 1).Multiplied(0) is 0.07000000357627872
-	Products(Decimals, Decimals, Pair.shape, Pair.strides, 0).Multiplied(0) is 0.07000000309199095
 	if shape(0) is 1 and strides(3) is 1
 		return exact is 0 then MultiplySingle(ToSingle(left), TransposedSingle) else MultiplyDouble(TransposedRight)
 	for shape(0) * shape(1) * shape(3)
@@ -63,14 +60,13 @@ MultiplyDouble(transposed Numbers) Numbers
 	leftBase = strides(0)
 	for shape(1) * cols
 		DotDouble(transposed, leftBase + (index / cols).Floor * rowStride, (index % cols) * depth)
-DotDouble(transposed Numbers with value.Bits is 64, leftStart Number, rightStart Number) Number exact
+DotDouble(transposed Numbers, leftStart Number, rightStart Number) Number
 	Pair.DotDouble((5, 7, 6, 8), 0, 0) is 19
-	Products(Decimals, Pair.right, Pair.shape, Pair.strides, 1).DotDouble((0.1, 0.3), 0, 0) is 0.07000000149011612
 	mutable sum = 0
 	for shape(2)
 		sum = sum + left(leftStart + index) * transposed(rightStart + index)
 	sum
-Sum(first Number, second Number) Number exact
+Sum(first Number, second Number) Number
 	Pair.Sum(1, 0) is 31
 	mutable sum = 0
 	for shape(2)

@@ -17,23 +17,18 @@ constant byteValues = 256
 Write(bytes Bytes) slow
 	Directory.Create("obj/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
 	File(Sample.path).ReadBytes is "ab".Bytes
-	Directory.Delete("obj/output/Whole/Folded") is not Error
-	WholeFile("obj/output/Whole/Folded/a.bin").Write("ab".Bytes) is not Error
 	temporary = Temporary
-	written = File(temporary).Write(bytes) is not Error
-	Place(temporary, written or StoredFile(path).HasFolded and File(temporary).Write(bytes) is not Error)
+	Place(temporary, File(temporary).Write(bytes) is not Error)
 Write(text Text) slow
 	Sample.Write("cd") is not Error and File(Sample.path).ReadText is "cd"
 	WholeFile("Any.strict/Inside.txt").Write("cd") is Error
 	temporary = Temporary
-	written = File(temporary).Write(text) is not Error
-	Place(temporary, written or StoredFile(path).HasFolded and File(temporary).Write(text) is not Error)
+	Place(temporary, File(temporary).Write(text) is not Error)
 Write(lines Texts) slow
 	Sample.Write(("ef", "gh")) is not Error and File(Sample.path).ReadLines is ("ef", "gh")
 	WholeFile("Any.strict/Inside.txt").Write(List(Text) + "ef") is Error
 	temporary = Temporary
-	written = File(temporary).Write(lines) is not Error
-	Place(temporary, written or StoredFile(path).HasFolded and File(temporary).Write(lines) is not Error)
+	Place(temporary, File(temporary).Write(lines) is not Error)
 Seal(bytes Bytes) slow
 	Sample.Seal("ab".Bytes) is not Error and Sample.SealedBytes is "ab".Bytes
 	File(Sample.path).Write("ac".Bytes + Sample.Mark("ab".Bytes)) is not Error and Sample.SealedBytes.Length is 0

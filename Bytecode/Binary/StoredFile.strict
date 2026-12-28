@@ -45,11 +45,6 @@ IsFolder Boolean
 	StoredFile("obj/Skills").IsFolder is false and StoredFile("ptx/Skills").IsFolder is false
 	placed = path.Replace("\\", "/") + "/"
 	placed.IndexOf("obj/ptx/") >= 0 or placed.IndexOf(".lto/") >= 0
-HasFolded Boolean slow
-	StoredFile(home + "/Folded/a.bin").HasFolded and StoredFile("a.bin").HasFolded is false
-	Directory.Exists(home + "/Folded") and Directory.Delete(home + "/Folded") is not Error
-	folder = Path(path).PathOnly.text
-	folder is not "" and Directory.Create(folder) is not Error
 IsEmpty Boolean slow
 	StoredFile("Missing").IsEmpty and StoredFile("Math").IsEmpty is false
 	isReady and StoredFile(home + "/obj").IsEmpty is false

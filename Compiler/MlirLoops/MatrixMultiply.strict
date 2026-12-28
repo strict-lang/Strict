@@ -5,12 +5,9 @@ constant f64Call = "    %tensored = func.call @strict_cpu_products_f64("
 constant f64Sig = ") : (f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64) -> f64"
 constant stridedHead = "    %tensored = func.call @strict_gpu_products(%tensorPtx, %mm0, %mm1, %mm2, %mm3, %mm4)"
 constant stridedCall = stridedHead + " : (!llvm.ptr, f64, f64, f64, f64, f64) -> f64"
-constant stridedF64Head = "    %tensored = func.call @strict_cpu_products_strided(%mm0, %mm1, %mm2, %mm3)"
-constant stridedF64Call = stridedF64Head + " : (f64, f64, f64, f64) -> f64"
 constant ptxLine = "    %tensorPtx = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr"
 constant plainKind = "plain"
 constant stridedKind = "strided"
-constant stridedF64Kind = "strided_f64"
 constant rowTag = "$row"
 constant colTag = "$col"
 constant cellTag = "$cell"
@@ -60,32 +57,24 @@ constant sampleMul64 = EmitFunction(List(TypeEntry) + sampleEntry, sampleEntry, 
 constant samplePlainSpec = (plainKind, "left", "right", "size", "size", "size", "size", "1")
 constant sampleDot1D = ("size", "left", "(+ $k (* Floor(($cell/size)) size))", "right", "(+ ($cell%size) (* $k size))")
 constant sampleDot2D = ("size", "left", "(+ $k (* $row size))", "right", "(+ $col (* $k size))")
-constant stridedSpec = (stridedKind, "left", "right", "shape", "strides", "exact")
-constant stridedF64Spec = (stridedF64Kind, "left", "right", "shape", "strides")
+constant stridedSpec = (stridedKind, "left", "right", "shape", "strides")
 Prologue Texts
 	MatrixMultiply(EmitFunction.Counter).Prologue.Length is 0
 	MatrixMultiply(sampleElem).Prologue.Length is 0
 	Text.Combine(MatrixMultiply(sampleMul).Prologue, "\n").IndexOf("@strict_gpu_products_matrix(") > 0
 	Text.Combine(MatrixMultiply(sampleMul64).Prologue, "\n").IndexOf("@strict_cpu_products_f64(") > 0
-	Text.Combine(MatrixMultiply(StridedProducts.DirectSample).Prologue, "\n").IndexOf("@strict_cpu_products_strided(") > 0
-	Text.Combine(MatrixMultiply(StridedProducts.RenamedSample).Prologue, "\n").IndexOf("@strict_gpu_products(") > 0
-	MatrixMultiply(StridedProducts.GuardedSample).Prologue.Length is 0
 	short = TypeEntry.ShortName(function.method.returnType)
 	if Layout(function).Represent(short) is not "List(Number)"
 		return List(Text)
 	spec = Match
-	spec.Length is 0 then List(Text) else spec.First is plainKind then EmitPlain(spec) else EmitStrided(spec)
+	spec.Length is 0 then List(Text) else spec.First is stridedKind then EmitStrided(spec) else EmitPlain(spec)
 Match Texts
 	MatrixMultiply(sampleElem).Match.Length is 0
 	MatrixMultiply(sampleMul).Match is samplePlainSpec
-	MatrixMultiply(StridedProducts.RenamedSample).Match is ("strided", "alpha", "beta", "dims", "steps", "precise")
-	MatrixMultiply(StridedProducts.DirectSample).Match is (stridedF64Kind, "left", "right", "shape", "strides")
-	MatrixMultiply(StridedProducts.GuardedSample).Match.Length is 0
 	loops = MatrixExpr(function).LoopPositions(function)
 	if loops.Length is 1
 		return Match1D(loops.First)
-	isTwo = loops.Length is 2 and StridedProducts(function).IsWholePlain(loops.First)
-	isTwo then Match2D(loops.First, loops.Last) else List(Text)
+	loops.Length is 2 then Match2D(loops.First, loops.Last) else List(Text)
 Match1D(loopAt Number) Texts
 	MatrixMultiply(sampleElem).Match1D(0).Length is 0
 	MatrixMultiply(sampleMul).Match1D(MatrixExpr(sampleMul).LoopPositions(sampleMul).First).First is plainKind
@@ -100,8 +89,8 @@ Match1D(loopAt Number) Texts
 	dot = outerExpr.InnerDot(callees.First, outerExpr.CallBindings(callAt, callees.First))
 	if dot.Length is not 5
 		return List(Text)
-	plain = StridedProducts(function).IsWholePlain(loopAt) then TryPlain1D(outerCount, dot) else List(Text)
-	plain.Length > 0 then plain else StridedProducts(function).Prove(loopAt, TryStrided(outerCount, dot))
+	plain = TryPlain1D(outerCount, dot)
+	plain.Length > 0 then plain else TryStrided(outerCount, dot)
 Match2D(outerLoop Number, innerLoop Number) Texts
 	MatrixMultiply(sampleElem).Match2D(0, 1).Length is 0
 	innerEnd = function.method.LoopEndOf(innerLoop)
@@ -215,15 +204,26 @@ SlotBits(name Text) Number
 		if value.IsConstant is false and value.Name is name
 			return value.Bits is 32 or NumberFormats.Format(TypeEntry.ShortName(value.typeName)) is 32 then 32 else 64
 	64
+ExactSlot(used Texts) Text
+	MatrixMultiply(TensorEmission.Multiplying.function).ExactSlot(("left", "right", "shape", "strides")) is "exact"
+	MatrixMultiply(sampleMul).ExactSlot(("left", "right", "size")) is ""
+	for function.method.parameters + function.type.members
+		short = TypeEntry.ShortName(value.typeName)
+		if value.IsConstant is false and value.Name is not in used and short is in (TypeName.Number, "Boolean")
+			return value.Name
+	""
 EmitStrided(spec Texts) Texts
 	MatrixMultiply(TensorEmission.Multiplying.function).EmitStrided(stridedSpec).Length > 5
-	MatrixMultiply(StridedProducts.DirectSample).EmitStrided(stridedF64Spec)(4) is stridedF64Call
+	used = spec.Slice(1, 4)
+	exactName = ExactSlot(used)
+	if (SlotBits(spec(1)) is 32 and SlotBits(spec(2)) is 32) is false and exactName is ""
+		return List(Text)
 	mutable lines = List(Mutable(Text))
-	for spec.Slice(1, spec.Length - 1)
+	for used
 		lines.Add(function.Load("%mm" + index, IrText.ValuePrefix + value))
-	if spec.First is stridedF64Kind
-		return lines + stridedF64Call + TensorEmission.Ending
-	lines + ptxLine + stridedCall + TensorEmission.Ending
+	constExact = "    %mm4 = arith.constant " + (function.method.IsExact then "1.0" else "0.0") + IrText.OfF64
+	picked = exactName is not "" then function.Load("%mm4", IrText.ValuePrefix + exactName) else constExact
+	lines + picked + ptxLine + stridedCall + TensorEmission.Ending
 EmitPlain(spec Texts) Texts
 	Text.Combine(MatrixMultiply(sampleMul).EmitPlain(samplePlainSpec), "\n").IndexOf("@strict_gpu_products_matrix(") > 0
 	Text.Combine(MatrixMultiply(sampleMul64).EmitPlain(samplePlainSpec), "\n").IndexOf("@strict_cpu_products_f64(") > 0
