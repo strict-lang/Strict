@@ -264,7 +264,7 @@ Compare(node Node, left Text, right Text) Text
 	owner = checker.Owner(left, node.text)
 	overloads = inference.types.ParameterScope(owner).Count(node.text)
 	isBare = overloads is 0 and owner is left and inference.types.IsKnown(left)
-	isPlural = owner is not left and inference.types.IsPlural(owner)
+	isPlural = owner is not left and inference.types.IsPlural(owner) and node.text is not "<"
 	if isPlural or isBare and inference.types.MembersOf(left).names.Length is 0
 		return "MethodNotFound: " + left + "." + node.text
 	if overloads is 0

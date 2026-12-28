@@ -303,12 +303,16 @@ Want(node Node, type Text, block CodeBlock) Node
 	isLimited = StepRounding(values).Limit(node, type, block) is not ""
 	if type.IndexOf(orText) > 0
 		return isLimited then Convert(node, type, block) else KindTests(values).Mark(node, type, block)
-	isListed = types.IsPlural(type) and types.IsPlural(source)
-	wanted = isListed then types.ElementType(type) else type
+	place = types.IsPlural(source) then PairParts(values).Hold(type) else type
+	isListed = types.IsPlural(place) and types.IsPlural(source)
+	wanted = isListed then types.ElementType(place) else type
 	given = isListed then types.ElementType(source) else source
 	isRanged = source is TypeName.Range and types.IsPlural(type)
 	isOther = PairParts(values).IsOther(given, wanted) or isLimited or isRanged
-	isOther and BranchValues.Returning.IsValue(node) then Convert(node, type, block) else node
+	if isOther is false or BranchValues.Returning.IsValue(node) is false
+		return node
+	spread = isListed then Convert(node, place, block) else node
+	isListed and StepRounding(values).Limit(spread, type, block) is "" then spread else Convert(spread, type, block)
 ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Lettered).children(0).text is "to"
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Pixelated) is Node(NodeKind.Return, "", Letter)

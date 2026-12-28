@@ -43,11 +43,10 @@ Place(node Node, type Text, block CodeBlock) Node
 	Paired.Place(ConversionCodegen.Letter, "Label", Lettered) to Text is "pixels(1) to Text"
 	Paired.Place(ConversionCodegen.Pixels, spelled, Lettered).Kind is NodeKind.Converted
 	source = values.TypeOf(node, block)
-	if type is spelled and TypeName.Text is in (source, values.inference.types.ValueOf(source))
+	if type is spelled and Hold(source) is TypeName.Text
 		texted = source is TypeName.Text then node else KindTests(values).Turn(node, TypeName.Text)
 		return Node(NodeKind.Converted, type, (texted, Node(NodeKind.Identifier, Implicit.Value)))
-	isHeld = TypeName.Text is in (type, values.inference.types.ValueOf(type))
-	isSpelled = isHeld and source is in (TypeName.Character, spelled)
+	isSpelled = Hold(type) is TypeName.Text and source is in (TypeName.Character, spelled)
 	if type is TypeName.Text and IsTold(source) or isSpelled
 		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, TypeName.Text)), node.line)
 	isCode = type is TypeName.Character and TypeName.Number is in (source, values.inference.types.ValueOf(source))
@@ -105,12 +104,18 @@ IsOther(given Text, wanted Text) Boolean
 		return false
 	types = values.inference.types
 	letters = (TypeName.Character, TypeName.Text)
-	isNamed = given is in (TypeName.Character, spelled) and TypeName.Text is in (wanted, types.ValueOf(wanted))
-	isTexted = wanted is spelled and TypeName.Text is in (given, types.ValueOf(given))
+	isNamed = given is in (TypeName.Character, spelled) and Hold(wanted) is TypeName.Text
+	isTexted = wanted is spelled and Hold(given) is TypeName.Text
 	isSpelled = isNamed or isTexted or given is in letters and wanted is in letters
 	isCode = wanted is TypeName.Character and TypeName.Number is in (given, types.ValueOf(given))
 	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
 	isSpelled or isCode or isHeld or Steps(List(Text)).IsNarrowed(given, wanted, types)
+Hold(type Text) Text
+	Paired.Hold("Label") is TypeName.Text and Paired.Hold("Labels") is "Labels"
+	Paired.Hold("Meter") is "Meter" and Paired.Hold("Couple") is "Couple"
+	types = values.inference.types
+	held = Composition(types).Unwrap(type)
+	held is TypeName.Text or types.IsPlural(held) then held else type
 IsFlat(type Text) Boolean
 	Paired.IsFlat("Numbers") and Paired.IsFlat("Labels")
 	(Paired.IsFlat("Couples") or Paired.IsFlat("List(Numbers)") or Paired.IsFlat(TypeName.Text)) is false

@@ -10,3 +10,7 @@ Lay(bytes) Numbers
 	Wreath("a").Lay((Byte(65), Byte(66))) is (65, 66)
 	Wreath("a").Lay((Byte(1), Byte(2), Byte(3))) is (1, 2, 3)
 	(List(Pigeonhole) + Pigeonhole(1, 2) + bytes)(1).numbers
+Least(pigeonholes) Numbers
+	Wreath("a").Least((Pigeonhole(3, 4), Pigeonhole(1, 9))) is (1, 9)
+	Pigeonhole(1, 9) < Pigeonhole(3, 4) and Pigeonhole(1, 9) > Pigeonhole(1, 8)
+	pigeonholes.Minimum.numbers

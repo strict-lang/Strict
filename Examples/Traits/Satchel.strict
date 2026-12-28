@@ -1,0 +1,13 @@
+has coffer
+Pour(other Satchel) Number
+	Satchel(Coffer(1)).Pour(Satchel(Coffer(2))) is 103
+	(value + other).number
+IsEmptier(other Satchel) Boolean
+	Satchel(Coffer(5)).IsEmptier(Satchel(Coffer(2)))
+	Satchel(Coffer(2)).IsEmptier(Satchel(Coffer(5))) is false
+	value < other
+Line(other Satchel) Numbers
+	Satchel(Coffer(1)).Line(Satchel(Coffer(2))) is (2, 1)
+	Satchel(Coffer(4)).Line(Satchel(Coffer(3))) is (4, 3)
+	for (value, other).Sorted
+		value.coffer.number

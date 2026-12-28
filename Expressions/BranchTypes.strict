@@ -58,7 +58,7 @@ constant Keeping = BranchTypes(
 	)
 )
 constant Picked = Parser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
-constant Whole = ("Text", "Character", "Range")
+constant Whole = ("Text", "Character", "Range", "Boolean")
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
 constant Typed = BranchTypes(
 	TypeInference(
@@ -272,6 +272,7 @@ Alone(node Node, scope Scope, current Scope) Text
 	Sizing.Alone(LoneOperand.Read("either + 1"), LoneOperand.Eithers, Counted) is ""
 	Sizing.Alone(LoneOperand.Read("-names"), Scope("names", "Texts"), Counted).EndsWith("write names * -1")
 	Sizing.Alone(LoneOperand.Read("-size"), Scope("size", "Size"), Counted) is ""
+	Sizing.Alone(LoneOperand.Read("-true"), Counted, Counted).EndsWith("write not true")
 	Sizing.Alone(LoneOperand.Read("true and names"), Scope("names", "Texts"), Counted).EndsWith("a Texts for a Boolean")
 	composition = Composition(inference.types)
 	mutable types = List(Mutable(Text))

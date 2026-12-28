@@ -1,15 +1,26 @@
 has valued ValueFits
 constant Derived = (">", "<=", ">=")
 constant smaller = "<"
+constant Arithmetic = ("-", "*", "/", "%", "^")
 constant Sample = OrderFits(
 	ValueFits(
-		("Number", "Text", "Label", "Pair", "Boolean"),
-		(ValueFits.None, Scope("characters", "Characters"), Scope("word", "Text"), Scope("size", "Number"), ValueFits.None),
+		("Number", "Text", "Label", "Pair", "Boolean", "Flag", "Row"),
+		(
+			ValueFits.None,
+			Scope("characters", "Characters"),
+			Scope("word", "Text"),
+			Scope("size", "Number"),
+			ValueFits.None,
+			Scope("boolean", "Boolean"),
+			Scope("numbers", "Numbers")
+		),
 		(
 			Scope(("<", "< types", ">"), ("other", "Other", "other")),
 			Scope(("<", "< types"), ("other", "Other")),
 			ValueFits.None,
 			Scope(("<", "< types"), ("other", "Pair")),
+			ValueFits.None,
+			ValueFits.None,
 			ValueFits.None
 		)
 	)
@@ -21,10 +32,18 @@ Issue(node Node, left Text, right Text) Text
 	Sample.Issue(LoneOperand.Read("a >= b"), "Text", "Text") is ""
 	Sample.Issue(LoneOperand.Read("a < b"), "Text", "Number") is ""
 	Sample.Issue(LoneOperand.Read("a > b"), "Number", "Text") is ""
+	Sample.Issue(LoneOperand.Read("a * b"), "Flag", "Number") is "MethodNotFound: Flag.*"
+	Sample.Issue(LoneOperand.Read("a > b"), "Row", "Pair").EndsWith("Row.> got a Pair for a Numbers")
+	Sample.Issue(LoneOperand.Read("a > b"), "Row", "Number") is not ""
+	Sample.Issue(LoneOperand.Read("a > b"), "Row", "Row") is ""
+	if IsLacking(left, node.text)
+		return "MethodNotFound: " + left + "." + node.text
 	wanted = node.text is in Derived then Require(left, node.text) else ""
 	isRecord = right is not wanted and RecordFits(valued).IsRecord(right)
-	isWrong = wanted is not "" and (isRecord or valued.IsWrong(right, wanted))
-	isWrong then OperandFits(valued).Explain(node, left, right, wanted) else ""
+	fits = OperandFits(valued)
+	isSingle = valued.IsList(wanted) and fits.IsUnlike(wanted, right)
+	isWrong = wanted is not "" and (isRecord or isSingle or valued.IsWrong(right, wanted))
+	isWrong then fits.Explain(node, left, right, wanted) else ""
 Require(type Text, operator Text) Text
 	Sample.Require("Text", ">") is "Text" and Sample.Require("Label", ">") is "Text"
 	Sample.Require("Number", ">") is "" and Sample.Require("Boolean", ">") is ""
@@ -35,5 +54,27 @@ Require(type Text, operator Text) Text
 		declared = own.TypeOf(smaller + " types")
 		return declared is in ("", "Other") then type else declared
 	kinds = valued.Of(type, valued.members).types
-	isHeld = kinds.Length is 1 and kinds.First is not type and valued.IsList(kinds.First) is false
-	isHeld then Require(kinds.First, operator) else ""
+	if kinds.Length is not 1 or kinds.First is type
+		return ""
+	valued.IsList(kinds.First) then kinds.First else Require(kinds.First, operator)
+Hold(type Text) Text
+	Sample.Hold("Label") is "Text" and Sample.Hold("Row") is "Numbers" and Sample.Hold("Flag") is "Boolean"
+	Sample.Hold("Number") is "Number" and Sample.Hold("Numbers") is "Numbers" and Sample.Hold("Missing") is "Missing"
+	kinds = valued.Of(type, valued.members).types
+	isWhole = valued.IsBase(type) or valued.IsList(type) or type is TypeName.Character
+	isWhole or kinds.Length is not 1 or kinds.First is type then type else Hold(kinds.First)
+IsLettered(left Text, right Text) Boolean
+	Sample.IsLettered("Characters", "Texts") and Sample.IsLettered("Numbers", "List(Character)")
+	(Sample.IsLettered("Characters", "List(Character)") or Sample.IsLettered("Texts", "Numbers")) is false
+	constant letters = List(Text) + TypeName.Character
+	(valued.Items(left) is letters) is not (valued.Items(right) is letters)
+IsLacking(type Text, operator Text) Boolean
+	Sample.IsLacking("Flag", "+") and Sample.IsLacking("Flag", ">") and Sample.IsLacking("Flag", "*")
+	(Sample.IsLacking("Flag", "and") or Sample.IsLacking("Boolean", "+") or Sample.IsLacking("Pair", "<")) is false
+	(Sample.IsLacking("Label", "-") or Sample.IsLacking("Row", ">") or Sample.IsLacking("Number", "-")) is false
+	held = Hold(type)
+	isTruth = held is TypeName.Boolean and operator is in Arithmetic + Derived + "+" + smaller
+	isLetter = held is TypeName.Character and operator is in Arithmetic
+	owner = OperandFits(valued)
+	isOwn = owner.IsOwner(type, operator) or operator is in Derived and owner.IsOwner(type, smaller)
+	held is not type and (isTruth or isLetter) and isOwn is false

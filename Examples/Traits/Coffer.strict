@@ -1,0 +1,8 @@
+has number
++(other Coffer) Coffer
+	Coffer(1) + Coffer(2) is Coffer(103)
+	Coffer(number + other.number + 100)
+<(other Coffer) Boolean
+	Coffer(5) < Coffer(2)
+	Coffer(2) < Coffer(5) is false
+	number > other.number

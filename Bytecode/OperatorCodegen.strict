@@ -121,7 +121,9 @@ HasOperator(type Text, operator Text) Boolean
 	if isListed then isOrdered is false else isBase
 		return false
 	methods = values.inference.types.MethodsOf(isListed then TypeName.List else type)
-	methods.TypeOf(operator) is not "" or isOrdered and type is not TypeName.Text and methods.TypeOf("<") is not ""
+	isOwn = methods.TypeOf(operator) is not "" or isOrdered and type is not TypeName.Text and methods.TypeOf("<") is not ""
+	held = values.inference.types.ValueOf(type)
+	isOwn or held is not in ("", type, TypeName.Text) and HasOperator(held, operator)
 IsComposite(node Node, block CodeBlock) Boolean
 	Plain.IsComposite(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty)
 	Plain.Choice(Choose, CodeBlock.Empty.Declare("x", TypeName.Number)).instructions.Last.texts is ("conditional0")

@@ -18,6 +18,7 @@ constant needed = ("+", "/", "/", "/")
 constant sorting = ("Sorted", "Order", "Minimum", "Maximum", "IndexOfMinimum", "IndexOfMaximum")
 constant sorted = ", sort by numbers or texts: list.SortedBy(keys), keys has the "
 constant Asking = Counting + sorting
+constant textBytes = "TextsBytes"
 constant scaling = ("*", "/")
 constant ordering = ("<", ">", "<=", ">=")
 constant looking = (Keyword.IsIn, Keyword.IsNotIn)
@@ -77,7 +78,8 @@ Change(node Node, left Text, right Text) Text
 	wanted = isScaled then numbers else left
 	isSingle = isScaled is false and valued.IsList(right) is false
 	isElement = isScaled is false and node.text is not in ordering and IsElement(right, left, node.text)
-	isApart = valued.IsWrong(right, wanted) or node.text is in ordering and valued.IsWrong(left, right)
+	isTurned = valued.IsWrong(left, right) or OrderFits(valued).IsLettered(left, right)
+	isApart = valued.IsWrong(right, wanted) or node.text is in ordering and isTurned
 	isElement or isSingle is false and isApart is false then "" else Explain(node, left, right, wanted)
 IsElement(type Text, list Text, operator Text) Boolean
 	Sample.IsElement("Number", "Texts", "+") and Sample.IsElement("Number", "Texts", "-") is false
@@ -193,10 +195,12 @@ IsUnlike(left Text, right Text) Boolean
 IsApart(left Text, right Text) Boolean
 	Sample.IsApart("Number", "Numbers") and Sample.IsApart("Meter", "Numbers") and Sample.IsApart("Numbers", "Character")
 	(Sample.IsApart("Text", "Texts") or Sample.IsApart("Texts", "Text") or Sample.IsApart("Rows", "Numbers")) is false
+	Sample.IsApart("Texts", "Bytes") and Sample.IsApart("Texts", "Characters") is false
 	isSpelled = left + right is in ("TextTexts", "TextsText")
 	isSwapped = valued.IsList(right) and valued.IsList(left) is false
-	isListed = valued.IsList(left) and valued.IsList(right)
-	(isSpelled or isListed) is false and (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
+	if valued.IsList(left) and valued.IsList(right)
+		return left + right is in (textBytes, "BytesTexts")
+	isSpelled is false and (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
 Hold(type Text) Text
 	Sample.Hold("Numbers") is "Number" and Sample.Hold("Range") is "Number" and Sample.Hold("Text") is "Text"
 	Sample.Hold("Bag") is "Number" and Sample.Hold("Boolean") is "None" and Sample.Hold("Square") is "None"
