@@ -124,6 +124,12 @@ Spans(text Text, withGroups = true) List(Numbers)
 	Decimal.Spans("1 22").Length is 2
 	Decimal.Spans("1 22")(1) is (2, 4, -1, -1)
 	Regex("\"(?:[^\"x]|y)*\"").Spans("\" ab \"") is List(Numbers) + (0, 6)
+	Regex("a.*\\n").Spans("a\n", false) is List(Numbers) + (0, 2)
+	Regex("a.*b\\n").Spans("ab\n", false) is List(Numbers) + (0, 3)
+	Regex("\\w+ab!").Spans("aab!", false) is List(Numbers) + (0, 4)
+	Regex("[a-c]+bc!").Spans("abbc!", false) is List(Numbers) + (0, 5)
+	Regex("a*?a\\n").Spans("aa\n", false) is List(Numbers) + (0, 3)
+	Regex("a{1,3}ab").Spans("aaab", false) is List(Numbers) + (0, 4)
 	machine = Machine(text)
 	mutable spans = List(Numbers)
 	mutable found = Next(machine, 0, withGroups)
@@ -137,6 +143,8 @@ Spans(text Text, withGroups = true) List(Numbers)
 	spans
 Machine(text Text) Matcher
 	Regex("a").Machine("b").text is "b"
+	Regex("a.*\\n").IsMatch("a\n") and Regex("(a.*\\n)").IsMatch("a\n")
+	Regex("a.*b\\n").IsMatch("ab\n") and Regex("\\w+ab!").IsMatch("aab!")
 	validFirst = firstStep >= 0 and firstStep < steps.Length and steps(firstStep).Kind is MatchStep.Consume
 	Matcher(steps, text, validFirst then firstStep else Number.NotFound)
 NextSpan(text Text, head Number, start Number) Numbers
