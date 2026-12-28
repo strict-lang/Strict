@@ -26,7 +26,7 @@ IsGiving(result Number) Boolean native
 	Hidden.IsGiving(18)
 	last.code is 1 and output.IndexOf("got: " + result) > 0
 Change(path Text, source Text) WarmChanges slow
-	Start.Change(lent, lentSource).last.code is 0
+	isPlaced and Start.Change(lent, lentSource).last.code is 0
 	File(path).Write(source)
 	started = Time.Now
 	kept = last.Keep(Directory.Current)
