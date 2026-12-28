@@ -1,0 +1,8 @@
+has key Text
+Open(count Number) Tint
+	Latch("abc").Open(2).red is 2
+	Latch("").Open(2) is Error("NoKey")
+	Active is Error then Active else Tint(count, count + 1)
+Active Text
+	Latch("abc").Active is "abc"
+	key is "" then Error("NoKey") else key

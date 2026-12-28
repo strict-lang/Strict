@@ -201,6 +201,7 @@ Then(branch Node, scope Scope, current Scope) Text
 	IsHanded(branch) then TypeName.Error else inference.TypeOf(branch.children(1), narrowed, current)
 IsHanded(branch Node) Boolean
 	Sizing.IsHanded(Handed.children(0))
+	Sizing.inference.TypeOf(Parse("(\"a\" is Error then \"a\") else 2"), Counted, Counted) is TypeName.Number
 	Sizing.IsHanded(Other.children(0)) is false
 	Sizing.IsHanded(Mixed.children(0)) is false
 	Sizing.IsHanded(Kept.children(0)) is false
