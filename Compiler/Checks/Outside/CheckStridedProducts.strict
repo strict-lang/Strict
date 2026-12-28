@@ -1,0 +1,129 @@
+has logger
+constant toolSeconds = CommandLimit.Scale(180)
+constant explainVar = "STRICT_EXPLAIN"
+constant variables = ("STRICT_GPU", "STRICT_SERVER", LaterTests.Switch, explainVar)
+constant stridedKind = "strided_f64"
+constant conditionalKind = "strided"
+constant sampleExplain = "explain V0_Applied_0: matrix strided_f64\n"
+constant ext = ".strict"
+constant twinMethod = "_Twin"
+constant appliedSuffix = "_Applied"
+constant errSep = "): "
+constant expectedOk = "ok 56"
+constant vDecArgs = "(values, others, dec, unit)"
+constant cDecArgs = "(values, others, dec, unit, 0)"
+constant mainHeader = (
+	"has logger",
+	"Run",
+	"\tvalues = Values(60, 3)",
+	"\tothers = Values(60, 41)",
+	"\tsingles = Singles(values)",
+	"\tunit = (0, 0, 5, 1, 0, 0, 2, 1)",
+	"\tturned = (1, 0, 1, 2, 2, 0, 2, 1)",
+	"\tbatched = (0, 10, 5, 1, 0, 10, 2, 1)",
+	"\tdec = (1, 1.5, 5, 2)",
+	"\tmutable bad = Check(\"v_dec\", V0" + vDecArgs + ".Applied, V0" + vDecArgs + ".Twin(1))",
+	"\tbad = bad + Check(\"c_dec\", C0" + cDecArgs + ".Applied, C0" + cDecArgs + ".Twin(1))"
+)
+constant mainFooter = (
+	"\tlogger.Log(bad is \"\" then \"" + expectedOk + "\" else bad)",
+	"Check(label Text, found Numbers, twin Numbers) Text",
+	"\tif found.Length is not twin.Length",
+	"\t\treturn label + \" len \" + found.Length + \"!=\" + twin.Length + \" \"",
+	"\tfor found",
+	"\t\tdiff = (value - twin(index)).Absolute",
+	"\t\tscale = value.Absolute.Maximum(twin(index).Absolute).Maximum(1e-30)",
+	"\t\tif value is not twin(index) and diff / scale > 1e-14",
+	"\t\t\treturn label + \"[\" + index + \"]=\" + value + \"!=\" + twin(index) + \" \"",
+	"\t\"\"",
+	"Singles(numbers Numbers) Float32s",
+	"\tfor numbers",
+	"\t\tFloat32(value)",
+	"Values(count Number, seed Number) Numbers",
+	"\tfor count",
+	"\t\t((index * 7919 + seed) % 10007 - 5003) / 977"
+)
+Run Number slow
+	tool = TypeSource.Absolute(CheckTests.Tool)
+	saved = SavedVariables
+	home = Directory.Current
+	folder = Directory.Temporary + "/StridedProducts_" + Process.Id
+	WriteProject(folder)
+	Directory.Change(folder)
+	ConfigureEnvironment
+	problem = VerifyAll(tool)
+	RestoreEnvironment(saved)
+	Directory.Change(home)
+	Directory.Delete(folder)
+	if problem is ""
+		logger.Log("CheckStridedProducts passed: 56 strided and conditional variants match plain loops")
+		return 0
+	Error("CheckStridedProducts: " + problem)
+SavedVariables Texts
+	CheckStridedProducts.SavedVariables.Length is variables.Length
+	for variables
+		Process.Variable(value)
+ConfigureEnvironment slow
+	Process.ChangeVariable("STRICT_GPU", "0")
+	Process.ChangeVariable("STRICT_SERVER", "0")
+	Process.ChangeVariable(LaterTests.Switch, "0")
+	Process.ChangeVariable(explainVar, "1")
+RestoreEnvironment(saved Texts) slow
+	for variables
+		Process.ChangeVariable(value, saved(index))
+WriteProject(folder Text) slow
+	Directory.Create(folder + "/.git")
+	File(folder + "/Helper" + ext).Write(PlainStridedCases.HelperCode)
+	calls = WritePlain(folder) + WriteConditional(folder)
+	File(folder + "/Main" + ext).Write(Text.Combine((mainHeader + calls) + mainFooter, "\n"))
+WritePlain(folder Text) Texts slow
+	mutable calls = List(Mutable(Text))
+	for PlainStridedCases.VariantCount
+		File(folder + "/V" + index + ext).Write(PlainStridedCases.WithTwin(PlainStridedCases.Source(index)))
+		calls = calls + PlainStridedCases.Calls(index)
+	calls
+WriteConditional(folder Text) Texts slow
+	mutable calls = List(Mutable(Text))
+	for ConditionalStridedCases.VariantCount
+		File(folder + "/C" + index + ext).Write(PlainStridedCases.WithTwin(ConditionalStridedCases.Source(index)))
+		calls = calls + ConditionalStridedCases.Calls(index)
+	calls
+VerifyAll(tool Text) Text slow
+	built = Process.RunTool(tool, "build Main" + ext, toolSeconds)
+	if built.exitCode is not 0
+		return "build failed (" + built.exitCode + errSep + built.Output + built.error
+	nativeOut = Process.RunTool("./Main" + (Process.OperatingSystem is "Windows" then ".exe" else ""), "", toolSeconds)
+	if nativeOut.exitCode is not 0 or nativeOut.Output.Trim is not expectedOk
+		return "native failed (" + nativeOut.exitCode + errSep + nativeOut.Output + nativeOut.error
+	ran = Process.RunTool(tool, "run Main" + ext, toolSeconds)
+	if ran.exitCode is not 0 or ran.Output.Trim.Lines.Last is not expectedOk
+		return "run failed (" + ran.exitCode + errSep + ran.Output + ran.error
+	VerifyEmitted(built.Output)
+VerifyEmitted(explained Text) Text
+	CheckStridedProducts.VerifyEmitted(sampleExplain).StartsWith("RecognitionMismatch:")
+	plainProblem = VerifyPlainEmitted(explained)
+	plainProblem is "" then VerifyConditionalEmitted(explained) else plainProblem
+VerifyPlainEmitted(explained Text) Text
+	CheckStridedProducts.VerifyPlainEmitted(sampleExplain) is "RecognitionMismatch: V1"
+	for PlainStridedCases.VariantCount
+		if HasMatrix(explained, "V" + index + twinMethod, stridedKind)
+			return "TwinRecognised: V" + index
+		if HasMatrix(explained, "V" + index + appliedSuffix, stridedKind) is not (index is in PlainStridedCases.Recognised)
+			return "RecognitionMismatch: V" + index
+	""
+VerifyConditionalEmitted(explained Text) Text
+	CheckStridedProducts.VerifyConditionalEmitted(sampleExplain) is "RecognitionMismatch: C0"
+	for ConditionalStridedCases.VariantCount
+		if HasMatrix(explained, "C" + index + twinMethod, conditionalKind)
+			return "TwinRecognised: C" + index
+		expected = index is in ConditionalStridedCases.Recognised
+		if HasMatrix(explained, "C" + index + appliedSuffix, conditionalKind) is not expected
+			return "RecognitionMismatch: C" + index
+	""
+HasMatrix(explained Text, funcPrefix Text, kind Text) Boolean
+	CheckStridedProducts.HasMatrix(sampleExplain, "V0_Applied", stridedKind)
+	CheckStridedProducts.HasMatrix("explain V0_Applied_0: loop\n", "V0_Applied", stridedKind) is false
+	for explained.Lines
+		if value.IndexOf(" " + funcPrefix) >= 0 and value.EndsWith(": matrix " + kind)
+			return true
+	false

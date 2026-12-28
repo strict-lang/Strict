@@ -1,0 +1,170 @@
+constant VariantCount = 27
+constant batchedName = "batched"
+constant strideNames = ("unit", "turned", batchedName)
+constant inputPairs = (("doubles", "values, others"), ("singles", "singles, singles"), ("mixed", "singles, others"))
+constant gridArgs = "leftBase + (index / cols).Floor * rowStride, (index % cols) * depth)"
+constant dotSingleCall = "\t\tDotSingle(leftSingle, rightSingle, " + gridArgs
+constant dotDoubleCall = "\t\tDotDouble(transposed, " + gridArgs
+constant sumCall = "\t\tSum(first, strides(4) + batch * strides(5) + (index % shape(3)) * strides(7))"
+constant sigSingle = "DotSingle(leftSingle Float32s, rightSingle Float32s, leftStart Number, rightStart Number) Number"
+constant sigDoubleHead = "DotDouble(transposed Numbers with value.Bits is 64, "
+constant sigDouble = sigDoubleHead + "leftStart Number, rightStart Number) Number exact"
+constant sigSum = "Sum(first Number, second Number) Number exact"
+constant plainSumSig = "Sum(first Number, second Number) Number"
+constant plainDoubleSig = "DotDouble(transposed Numbers, leftStart Number, rightStart Number) Number"
+constant oldMulSig = "MultiplySingle(leftSingle Float32s, rightSingle Float32s)"
+constant newMulSig = "MultiplySingle(leftSingle Numbers, rightSingle Numbers)"
+constant oldDotSig = "DotSingle(leftSingle Float32s, rightSingle Float32s,"
+constant newDotSig = "DotSingle(leftSingle Numbers, rightSingle Numbers,"
+constant extraMembers = "\nhas precise = 0\nhas spare = 0\nhas flag = false"
+constant turnLine = "\t\tright(base + (index % depth) * strides(6) + (index / depth).Floor * strides(7))"
+constant singleExpr = "MultiplySingle(ToSingle(left), TransposedSingle)"
+constant doubleExpr = "MultiplyDouble(TransposedRight)"
+constant condArm = "exact is 0 then " + singleExpr + " else " + doubleExpr
+constant baseCode = Text.Combine((
+	"has left Numbers",
+	"has right Numbers",
+	"has shape Numbers",
+	"has strides Numbers",
+	"has exact = 0",
+	"Applied Numbers",
+	"\tif shape(0) is 1 and strides(3) is 1",
+	"\t\treturn " + condArm,
+	"\tfor shape(0) * shape(1) * shape(3)",
+	"\t\tbatch = (index / (shape(1) * shape(3))).Floor",
+	"\t\tfirst = strides(0) + batch * strides(1) + ((index / shape(3)).Floor % shape(1)) * strides(2)",
+	sumCall,
+	"ToSingle(values Numbers) Float32s",
+	"\tfor values",
+	"\t\tFloat32(value)",
+	"TransposedSingle Float32s",
+	"\tcols = shape(3)",
+	"\tdepth = shape(2)",
+	"\tbase = strides(4)",
+	"\tfor cols * depth",
+	"\t\tFloat32(right(base + (index % depth) * strides(6) + (index / depth).Floor * strides(7)))",
+	"TransposedRight Numbers",
+	"\tcols = shape(3)",
+	"\tdepth = shape(2)",
+	"\tbase = strides(4)",
+	"\tfor cols * depth",
+	turnLine,
+	oldMulSig + " Numbers",
+	"\tcols = shape(3)",
+	"\tdepth = shape(2)",
+	"\trowStride = strides(2)",
+	"\tleftBase = strides(0)",
+	"\tfor shape(1) * cols",
+	dotSingleCall,
+	sigSingle,
+	"\tmutable sum = 0",
+	"\tfor shape(2)",
+	"\t\tsum = sum + leftSingle(leftStart + index) * rightSingle(rightStart + index)",
+	"\tsum",
+	"MultiplyDouble(transposed Numbers) Numbers",
+	"\tcols = shape(3)",
+	"\tdepth = shape(2)",
+	"\trowStride = strides(2)",
+	"\tleftBase = strides(0)",
+	"\tfor shape(1) * cols",
+	dotDoubleCall,
+	sigDouble,
+	"\tmutable sum = 0",
+	"\tfor shape(2)",
+	"\t\tsum = sum + left(leftStart + index) * transposed(rightStart + index)",
+	"\tsum",
+	sigSum,
+	"\tmutable sum = 0",
+	"\tfor shape(2)",
+	"\t\tsum = sum + left(first + index * strides(3)) * right(second + index * strides(6))",
+	"\tsum"
+), "\n")
+constant Recognised = (0, 1, 2, 8)
+constant Renames = (
+	("has left ", "has alpha "),
+	("ToSingle(left)", "ToSingle(alpha)"),
+	("left(leftStart", "alpha(leftStart"),
+	("left(first", "alpha(first"),
+	("has right ", "has beta "),
+	("right(base", "beta(base"),
+	("right(second", "beta(second"),
+	("shape", "dims"),
+	("strides", "steps"),
+	("has exact", "has precise"),
+	("exact is", "precise is"),
+	("ToSingle", "AsNarrow"),
+	("TransposedSingle", "FlipNarrow"),
+	("TransposedRight", "FlipWide"),
+	("MultiplySingle", "RunNarrow"),
+	("MultiplyDouble", "RunWide"),
+	("DotSingle", "PairNarrow"),
+	("DotDouble", "PairWide")
+)
+constant Edits = (
+	("", ""),
+	("", ""),
+	("", ""),
+	("shape(0) is 1 and strides(3) is 1", "shape(0) is 1 or strides(3) is 1"),
+	("strides(3) is 1", "strides(3) is 2"),
+	("if shape(0) is 1", "if shape(1) is 1"),
+	("shape(0) is 1 and strides(3) is 1", "shape(0) is 1"),
+	(condArm, "exact is 0 then " + doubleExpr + " else " + singleExpr),
+	(condArm, "exact is not 0 then " + doubleExpr + " else " + singleExpr),
+	("exact is 0", "exact is 1"),
+	("exact is 0", "exact > 0"),
+	(sigSingle, sigSingle + "\n\tif leftStart > 3\n\t\treturn 7"),
+	(sigDouble, sigDouble + "\n\tif leftStart > 3\n\t\treturn 7"),
+	(sigSum, sigSum + "\n\tif first > 3\n\t\treturn 7"),
+	(dotSingleCall, dotSingleCall + " + 1"),
+	(dotDoubleCall, dotDoubleCall + " * 2"),
+	(sumCall, sumCall + " + 1"),
+	("Float32(value)", "Float32(value * 2)"),
+	("ToSingle(left)", "ToSingle(right)"),
+	(turnLine + "\nMultiplySingle", turnLine + " + 1\nMultiplySingle"),
+	("right(base + (index % depth)", "left(base + (index % depth)"),
+	("leftBase = strides(0)", "leftBase = strides(4)")
+)
+Source(variant Number) Text
+	ConditionalStridedCases.Source(0).IndexOf("Applied Numbers") > 0
+	ConditionalStridedCases.Source(1).IndexOf("RunNarrow") > 0
+	ConditionalStridedCases.Source(23).IndexOf("exact\n") < 0
+	if variant is 1 or variant is 2
+		renamed = Renamed
+		return variant is 1 then renamed else renamed.Replace("\nhas precise = 0", extraMembers)
+	if variant < Edits.Length
+		return variant is 0 then baseCode else baseCode.Replace(Edits(variant).First, Edits(variant).Last)
+	MoreSources(variant - Edits.Length)
+Renamed Text
+	ConditionalStridedCases.Renamed.IndexOf("has alpha Numbers") is 0
+	mutable code = baseCode
+	for Renames
+		code = code.Replace(value.First, value.Last)
+	code
+MoreSources Texts
+	ConditionalStridedCases.MoreSources.First.IndexOf("Number exact") < 0
+	ConditionalStridedCases.MoreSources.Last.IndexOf("Applied Float32s") > 0
+	noExact = baseCode.Replace(sigDouble, sigDouble.Replace(" Number exact", " Number")).Replace(sigSum, plainSumSig)
+	oldForm = baseCode.Replace(sigDouble, plainDoubleSig).Replace(sigSum, plainSumSig)
+	retSingle = baseCode.Replace("Applied Numbers", "Applied Float32s").Replace(") Numbers\n\tcols", ") Float32s\n\tcols")
+	(
+		noExact,
+		oldForm,
+		baseCode.Replace(sigSingle, sigSingle + " exact"),
+		baseCode.Replace(oldMulSig, newMulSig).Replace(oldDotSig, newDotSig),
+		retSingle
+	)
+Calls(variant Number) Texts
+	ConditionalStridedCases.Calls(0).Length is 36
+	mutable lines = List(Mutable(Text))
+	for ("0", "1", "0.0000000001", "-2")
+		lines = lines + CallsForExact(variant, value)
+	lines
+CallsForExact(variant Number, exactText Text) Texts
+	ConditionalStridedCases.CallsForExact(0, "0").Length is 9
+	mutable lines = List(Mutable(Text))
+	for inputPair, strideName in inputPairs, strideNames
+		shape = strideName is batchedName then "(2, 2, 5, 2)" else "(1, 2, 5, 2)"
+		args = "(" + inputPair.Last + ", " + shape + ", " + strideName + ", " + exactText + ")"
+		tag = "c" + variant + "_" + exactText + "_" + strideName + "_" + inputPair.First
+		lines.Add("\tbad = bad + Check(\"" + tag + "\", C" + variant + args + ".Applied, C" + variant + args + ".Twin(1))")
+	lines

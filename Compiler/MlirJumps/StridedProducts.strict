@@ -8,6 +8,7 @@ constant atZero = "[0]"
 constant atThree = "[3]"
 constant emptyListCode = 6
 constant booleanTag = 5
+constant specLength = 5
 constant minGuardStart = 10
 constant PureKinds = (
 	InstructionType.LoadConstantToRegister,
@@ -99,12 +100,15 @@ constant renamedCode = (
 )
 constant guardLines = ("\tif bias > 0", "\t\treturn List(Number)")
 constant guardedCode = (renamedCode.Slice(0, 8) + guardLines) + renamedCode.Slice(8, renamedCode.Length - 8)
+constant retSingleCode = (directCode.Slice(0, 5) + "Applied Float32s") + directCode.Slice(6, directCode.Length - 6)
 constant directEntry = TypeCodegen("Strict/DirectSample", directCode, ValueCodegen.NoTypes, List(Text)).Entry
 constant renamedEntry = TypeCodegen("Strict/RenamedSample", renamedCode, ValueCodegen.NoTypes, List(Text)).Entry
 constant guardedEntry = TypeCodegen("Strict/GuardedSample", guardedCode, ValueCodegen.NoTypes, List(Text)).Entry
+constant retSingleEntry = TypeCodegen("Strict/RetSingleSample", retSingleCode, ValueCodegen.NoTypes, List(Text)).Entry
 constant DirectSample = EmitFunction(List(TypeEntry) + directEntry, directEntry, directEntry.methods.First)
 constant RenamedSample = EmitFunction(List(TypeEntry) + renamedEntry, renamedEntry, renamedEntry.methods.First)
 constant GuardedSample = EmitFunction(List(TypeEntry) + guardedEntry, guardedEntry, guardedEntry.methods.First)
+constant RetSingleSample = EmitFunction(List(TypeEntry) + retSingleEntry, retSingleEntry, retSingleEntry.methods.First)
 constant DirectLoop = MatrixExpr(DirectSample).LoopPositions(DirectSample).First
 constant RenamedLoop = MatrixExpr(RenamedSample).LoopPositions(RenamedSample).First
 constant GuardedLoop = MatrixExpr(GuardedSample).LoopPositions(GuardedSample).First
@@ -117,13 +121,15 @@ Prove(loopAt Number, baseSpec Texts) Texts
 	StridedProducts(DirectSample).Prove(DirectLoop, DirectSpec) is (StridedF64, "left", "right", "shape", "strides")
 	StridedProducts(RenamedSample).Prove(RenamedLoop, RenamedSpec) is ExpectedRenamed
 	StridedProducts(GuardedSample).Prove(GuardedLoop, RenamedSpec).Length is 0
+	StridedProducts(RetSingleSample).Prove(DirectLoop, DirectSpec).Length is 0
 	endAt = function.method.LoopEndOf(loopAt)
-	initAt = baseSpec.Length is 5 and IsTailReturn(endAt) then InitBefore(loopAt) else Number.NotFound
+	isList = baseSpec.Length is specLength and StridedDots(function).IsUnpackedList(loopAt, baseSpec)
+	initAt = isList and IsTailReturn(endAt) then InitBefore(loopAt) else Number.NotFound
 	if initAt < 0
 		return List(Text)
 	if IsPureSetup(initAt)
 		return (StridedF64, baseSpec(1), baseSpec(2), baseSpec(3), baseSpec(4))
-	exactSlot = ConditionalExact(initAt, baseSpec)
+	exactSlot = StridedDots(function).IsOuterDotExact(loopAt, baseSpec) then ConditionalExact(initAt, baseSpec) else ""
 	exactSlot is "" then List(Text) else baseSpec + exactSlot
 IsWholePlain(loopAt Number) Boolean
 	StridedProducts(DirectSample).IsWholePlain(DirectLoop)
@@ -158,7 +164,7 @@ IsPureSetup(limit Number) Boolean
 	StridedProducts(RenamedSample).IsPureSetup(minGuardStart) is false
 	for limit
 		entry = function.method.instructions(value)
-		isConst = entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is not ForResult
+		isConst = entry.kind is InstructionType.StoreConstantToVariable and IsLocalStore(entry.texts.Last)
 		isLocal = entry.kind is InstructionType.StoreRegisterToVariable and IsLocalStore(entry.texts(0))
 		if (IsPureStep(value) or isConst or isLocal) is false
 			return false

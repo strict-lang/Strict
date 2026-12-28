@@ -1,0 +1,153 @@
+constant VariantCount = 29
+constant biasIndex = 6
+constant innerIfIndex = 16
+constant mixedIndex = 24
+constant otherIndex = 28
+constant doublesName = "doubles"
+constant singlesName = "singles"
+constant batchedName = "batched"
+constant strideNames = ("unit", "turned", batchedName)
+constant appliedSingle = "Applied Float32s"
+constant appliedDouble = "Applied Numbers"
+constant bothDoubles = "has left Numbers\nhas right Numbers"
+constant bothSingles = "has left Float32s\nhas right Float32s"
+constant totalOpen = "Total("
+constant totalLeftRight = "Total(left, right, "
+constant totalSigHead = "Total(first Number"
+constant rightClose = "strides(6))"
+constant bodyIndent = "\t\t"
+constant returnSum = "\n\tsum"
+constant firstHead = "strides(0) + (index / (shape(1) * shape(3))).Floor * strides(1)"
+constant firstExpr = firstHead + " + ((index / shape(3)).Floor % shape(1)) * strides(2)"
+constant secondHead = "strides(4) + (index / (shape(1) * shape(3))).Floor * strides(5)"
+constant secondExpr = secondHead + " + (index % shape(3)) * strides(7)"
+constant callLine = bodyIndent + totalOpen + firstExpr + ", " + secondExpr + ")"
+constant stepLine = bodyIndent + "sum = sum + left(first + index * strides(3)) * right(second + index * " + rightClose
+constant sideStep = bodyIndent + "sum = sum + leftSide(first + index * strides(3)) * rightSide(second + index * " + rightClose
+constant baseCode = Text.Combine((
+	bothDoubles,
+	"has shape Numbers",
+	"has strides Numbers",
+	"has bias = 0",
+	appliedDouble,
+	"\tfor shape(0) * shape(1) * shape(3)",
+	callLine,
+	totalSigHead + ", second Number) Number",
+	"\tmutable sum = 0",
+	"\tfor shape(2)",
+	stepLine,
+	"\tsum"
+), "\n")
+constant HelperCode = Text.Combine((
+	bothDoubles,
+	"has shape Numbers",
+	"has strides Numbers",
+	totalSigHead + ", second Number) Number",
+	"\tmutable sum = 0",
+	"\tfor shape(2)",
+	stepLine,
+	"\tsum"
+), "\n")
+constant OtherCode = Text.Combine((
+	bothDoubles,
+	"has shape Numbers",
+	"has strides Numbers",
+	"has helper",
+	appliedDouble,
+	"\tfor shape(0) * shape(1) * shape(3)",
+	"\t\thelper." + totalOpen + firstExpr + ", " + secondExpr + ")"
+), "\n")
+constant Recognised = (0, 1, 20, 21, 23, mixedIndex)
+constant SingleOnly = (20, 23, mixedIndex)
+constant Edits = (
+	("", ""),
+	(
+		callLine,
+		Text.Combine((
+			"\t\tbatch = (index / (shape(1) * shape(3))).Floor",
+			"\t\tfirst = strides(0) + batch * strides(1) + ((index / shape(3)).Floor % shape(1)) * strides(2)",
+			"\t\tTotal(first, strides(4) + batch * strides(5) + (index % shape(3)) * strides(7))"
+		), "\n")
+	),
+	("\tmutable sum = 0", "\tif first > 4\n\t\treturn 7\n\tmutable sum = 0"),
+	(returnSum, "\n\tif sum > 0\n\t\treturn 0" + returnSum),
+	(callLine, callLine + " + 1"),
+	(callLine, callLine + " * 2"),
+	("has bias = 0", "has bias = 3"),
+	(callLine, "\t\tif index is 2\n\t\t\t5\n\t\telse\n\t" + callLine),
+	(callLine, "\t\tif index is not 2\n\t" + callLine),
+	("\tmutable sum = 0", "\tmutable sum = 1"),
+	("sum + left(", "sum - left("),
+	("* right(", "/ right("),
+	("* right(", "+ right("),
+	("sum + left(", "sum * 0.5 + left("),
+	("strides(6)", "strides(5)"),
+	("\tfor shape(2)", "\tfor shape(2) - 1"),
+	("left(first", "(index is 1 then 0 else left(first"),
+	(appliedDouble, appliedSingle),
+	(") Number\n\tmutable", ") Float32\n\tmutable"),
+	("\tmutable sum = 0", "\tmutable sum = Float32(0)")
+)
+Source(variant Number) Text
+	PlainStridedCases.Source(0).IndexOf(appliedDouble) > 0
+	PlainStridedCases.Source(17).IndexOf(appliedSingle) > 0
+	PlainStridedCases.Source(otherIndex).IndexOf("helper.Total(") > 0
+	if variant < Edits.Length
+		edited = variant is 0 then baseCode else baseCode.Replace(Edits(variant).First, Edits(variant).Last)
+		if variant is innerIfIndex
+			return edited.Replace(rightClose, rightClose + ")")
+		return variant is biasIndex then edited.Replace(callLine, callLine + " + bias") else edited
+	MoreSources(variant - Edits.Length)
+MoreSources Texts
+	PlainStridedCases.MoreSources.First.IndexOf("Float32s") > 0
+	PlainStridedCases.MoreSources(6).IndexOf("sum.Absolute") > 0
+	(
+		ParamSource(bothSingles, totalLeftRight, "Float32s"),
+		ParamSource(bothDoubles, totalLeftRight, "Numbers"),
+		ParamSource(bothDoubles, "Total(right, left, ", "Numbers"),
+		baseCode.Replace(bothDoubles, bothSingles),
+		baseCode.Replace("has left Numbers", "has left Float32s"),
+		baseCode.Replace("left(first", "(left(first").Replace(rightClose, rightClose + ").Floor"),
+		baseCode.Replace(returnSum, returnSum + ".Absolute"),
+		baseCode.Replace("strides(4) +", "offset +").Replace("\tfor shape(0)", "\toffset = strides(4) + 1\n\tfor shape(0)"),
+		OtherCode
+	)
+ParamSource(members Text, callPrefix Text, kindName Text) Text
+	PlainStridedCases.ParamSource(bothSingles, totalLeftRight, "Float32s").IndexOf("leftSide Float32s") > 0
+	sig = "Total(leftSide " + kindName + ", rightSide " + kindName + ", first Number"
+	head = baseCode.Replace(bothDoubles, members).Replace(totalSigHead, sig)
+	head.Replace(bodyIndent + totalOpen, bodyIndent + callPrefix).Replace(stepLine, sideStep)
+WithTwin(code Text) Text
+	PlainStridedCases.WithTwin(PlainStridedCases.Source(0)).IndexOf("Twin(bypass Number) Numbers") > 0
+	PlainStridedCases.WithTwin(PlainStridedCases.Source(17)).IndexOf("List(Float32)") > 0
+	isSingle = code.IndexOf(appliedSingle) >= 0
+	retKind = isSingle then "Float32s" else "Numbers"
+	empty = isSingle then "List(Float32)" else "List(Number)"
+	head = "Twin(bypass Number) " + retKind + "\n\tif bypass is 0\n\t\treturn " + empty + "\n"
+	code + "\n" + head + Text.Combine(AppliedBody(code.Split("\n")), "\n")
+AppliedBody(lines Texts) Texts
+	PlainStridedCases.AppliedBody(PlainStridedCases.Source(0).Split("\n")).Length is 2
+	PlainStridedCases.AppliedBody(ConditionalStridedCases.Source(0).Split("\n")).Length is 6
+	doubleAt = lines.Index(appliedDouble)
+	start = (doubleAt >= 0 then doubleAt else lines.Index(appliedSingle)) + 1
+	mutable end = start
+	for Range(start, lines.Length)
+		if end is value and lines(value).StartsWith("\t")
+			end = value + 1
+	lines.Slice(start, end - start)
+Calls(variant Number) Texts
+	PlainStridedCases.Calls(0).Length is 6
+	PlainStridedCases.Calls(20).Length is 3
+	inputs = variant is in SingleOnly then List(Text) + singlesName else (doublesName, singlesName)
+	for inputKind, strideName in inputs, strideNames
+		CallLine(variant, inputKind, strideName)
+CallLine(variant Number, inputKind Text, strideName Text) Text
+	PlainStridedCases.CallLine(0, doublesName, "unit").IndexOf("V0(") > 0
+	PlainStridedCases.CallLine(otherIndex, doublesName, "unit").IndexOf("Helper(") > 0
+	chosen = inputKind is doublesName then "values, others" else "singles, singles"
+	pair = variant is mixedIndex then "singles, others" else chosen
+	shape = strideName is batchedName then "(2, 2, 5, 2)" else "(1, 2, 5, 2)"
+	extra = variant is otherIndex then ", Helper(others, values, (1, 1, 5, 1), " + strideName + ")" else ""
+	args = "(" + pair + ", " + shape + ", " + strideName + extra + ")"
+	label = "v" + variant + "_" + strideName + "_" + inputKind
+	"\tbad = bad + Check(\"" + label + "\", V" + variant + args + ".Applied, V" + variant + args + ".Twin(1))"

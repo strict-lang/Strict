@@ -1,28 +1,18 @@
 has function EmitFunction
-constant listNumber = "List(Number)"
 constant indexName = "index"
 constant cellTag = "$cell"
 constant itemTag = "$i"
-constant kTag = "$k"
-constant atZero = "[0]"
-constant atOne = "[1]"
 constant atTwo = "[2]"
 constant atThree = "[3]"
-constant atFour = "[4]"
-constant atSix = "[6]"
-constant atSeven = "[7]"
-constant floorOpen = "Floor(("
-constant singleBits = 32
-constant doubleBits = 64
 constant armSize = 6
 constant armHalf = 3
 constant ternaryGap = 5
 constant ternaryTail = 4
+constant duplicateFound = -2
 constant armKinds = (InstructionType.LoadVariableToRegister, InstructionType.CheckError, InstructionType.Invoke)
 constant singleFn = EmitFunction(List(TypeEntry) + RoundCast.SingleType, RoundCast.SingleType, RoundCast.SingleFrom)
 constant renamedArms = StridedArms(StridedProducts.RenamedSample)
 constant directArms = StridedArms(StridedProducts.DirectSample)
-constant sampleDot = ("sh[2]", "a", "(+ $k (* Floor(($cell/sh[3])) st[2]) st[0])", "b", "(+ $k (* ($cell%sh[3]) sh[2]))")
 SingleArg(position Number, entry InstructionEntry) Number
 	directArms.SingleArg(0, InstructionEntry.Return(0)) is -1
 	StridedArms(singleFn).SingleArg(2, RoundCast.SingleFrom.instructions(2)) is 0
@@ -54,7 +44,7 @@ ZeroComparedSlot(fromAt Number, cmpAt Number) Text
 	StridedArms(StridedProducts.RenamedSample).ZeroComparedSlot(20, 22) is "precise"
 	StridedArms(StridedProducts.RenamedSample).ZeroComparedSlot(0, 4) is ""
 	for Range(fromAt, cmpAt)
-		if StridedProducts(function).IsPureStep(value) is false
+		if function.method.instructions(value).kind is not in StridedProducts.PureKinds
 			return ""
 	cmp = function.method.instructions(cmpAt)
 	if cmp.kind is not in (InstructionType.Equal, InstructionType.NotEqual) or cmp.payload.Length is not armHalf
@@ -88,10 +78,12 @@ IsTernaryJoin(firstAt Number, secondAt Number, loadAt Number, retAt Number) Bool
 	first = steps(firstAt)
 	second = steps(secondAt)
 	loaded = steps(loadAt)
-	storeKind = InstructionType.StoreRegisterToVariable
-	isStore = first.kind is storeKind and second.kind is storeKind
-	isLoad = isStore and loaded.kind is InstructionType.LoadVariableToRegister and first.texts(0) is second.texts(0)
-	isLoad and first.texts(0) is loaded.texts(0) and steps(retAt).payload(0) is loaded.payload(0)
+	isElse = steps.Length > retAt and steps(firstAt + 1).kind is InstructionType.LoadConstantToRegister
+	isFlag = isElse and steps(firstAt + 2).kind is InstructionType.Equal
+	isStore = isFlag and first.kind is InstructionType.StoreRegisterToVariable and first.kind is second.kind
+	isLocal = isStore and StridedProducts(function).IsLocalStore(first.texts(0)) and first.texts(0) is second.texts(0)
+	isLoad = isLocal and loaded.kind is InstructionType.LoadVariableToRegister and first.texts(0) is loaded.texts(0)
+	isLoad and steps(retAt).payload(0) is loaded.payload(0)
 ArmCalls(fromAt Number, toAt Number) Numbers
 	StridedArms(StridedProducts.RenamedSample).ArmCalls(24, 30) is (25, 27, 29)
 	StridedArms(StridedProducts.RenamedSample).ArmCalls(35, 38) is (35, 37)
@@ -147,7 +139,7 @@ SingleWrite(callee EmitFunction, loopAt Number) Number
 	for Range(loopAt + 1, callee.method.LoopEndOf(loopAt))
 		entry = callee.method.instructions(value)
 		if entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is StridedProducts.ForResult
-			found = found < 0 and Purity(callee, loopAt).IsCollected(value) then value else -2
+			found = found < 0 and Purity(callee, loopAt).IsCollected(value) then value else duplicateFound
 		else if StridedProducts(callee).IsCollectorStep(value) is false
 			return Number.NotFound
 	found
@@ -155,9 +147,8 @@ IsToSingle(callee EmitFunction) Boolean
 	renamedArms.IsToSingle(renamedArms.SingleCallee(25))
 	renamedArms.IsToSingle(StridedProducts.RenamedSample) is false
 	loops = MatrixExpr(callee).LoopPositions(callee)
-	isSingleList = NumberFormats.Format(TypeEntry.ShortName(callee.method.returnType)) is singleBits
-	canCheck = isSingleList and callee.method.parameters.Length is 1 and loops.Length is 1
-	writeAt = canCheck then SingleWrite(callee, loops.First) else Number.NotFound
+	hasRet = StridedDots(function).HasListReturn(callee, true, 1)
+	writeAt = hasRet then SingleWrite(callee, loops.First) else Number.NotFound
 	if writeAt < 0
 		return false
 	iterated = MatrixExpr(callee).OfRegister(loops.First, callee.method.instructions(loops.First).payload(0))
@@ -168,70 +159,29 @@ IsTranspose(callee EmitFunction, isSingle Boolean, baseSpec Texts) Boolean
 	renamedArms.IsTranspose(renamedArms.SingleCallee(27), true, StridedProducts.RenamedSpec)
 	renamedArms.IsTranspose(renamedArms.SingleCallee(35), false, StridedProducts.RenamedSpec)
 	renamedArms.IsTranspose(renamedArms.SingleCallee(35), true, StridedProducts.RenamedSpec) is false
-	fmt = NumberFormats.Format(TypeEntry.ShortName(callee.method.returnType))
-	plain = fmt is 0 and Layout(callee).Represent(TypeEntry.ShortName(callee.method.returnType)) is listNumber
 	loops = MatrixExpr(callee).LoopPositions(callee)
-	ok = (isSingle then fmt is singleBits else plain) and callee.method.parameters.Length is 0 and loops.Length is 1
-	writeAt = ok then SingleWrite(callee, loops.First) else Number.NotFound
+	hasRet = StridedDots(function).HasListReturn(callee, isSingle, 0)
+	writeAt = hasRet then SingleWrite(callee, loops.First) else Number.NotFound
 	if writeAt < 0
 		return false
 	steps = callee.method.instructions
 	count = MatrixExpr(callee).OfRegister(loops.First, steps(loops.First).payload(0))
 	written = MatrixExpr(callee, Dictionary((indexName, itemTag))).OfRegister(writeAt, steps(writeAt).payload(0))
-	elem = TransposeElement(baseSpec(2), baseSpec(3), baseSpec(4))
+	elem = StridedDots.TransposeElement(baseSpec(2), baseSpec(3), baseSpec(4))
 	wantCount = MatrixExpr.JoinOp("*", baseSpec(3) + atTwo, baseSpec(3) + atThree)
 	count is wantCount and written is (isSingle then "Single(" + elem + ")" else elem)
-TransposeElement(right Text, shape Text, strides Text) Text
-	StridedArms.TransposeElement("r", "sh", "st") is "r[(+ (* ($i%sh[2]) st[6]) (* Floor(($i/sh[2])) st[7]) st[4])]"
-	rowTerm = MatrixExpr.JoinOp("*", "(" + itemTag + "%" + shape + atTwo + ")", strides + atSix)
-	colTerm = MatrixExpr.JoinOp("*", floorOpen + itemTag + "/" + shape + atTwo + "))", strides + atSeven)
-	right + "[" + MatrixExpr.JoinOp("+", strides + atFour, MatrixExpr.JoinOp("+", rowTerm, colTerm)) + "]"
 IsGridMultiply(callee EmitFunction, isSingle Boolean, leftParam Number, baseSpec Texts) Boolean
 	renamedArms.IsGridMultiply(renamedArms.SingleCallee(29), true, 0, StridedProducts.RenamedSpec)
 	renamedArms.IsGridMultiply(renamedArms.SingleCallee(37), false, 0, StridedProducts.RenamedSpec)
 	renamedArms.IsGridMultiply(renamedArms.SingleCallee(37), true, 0, StridedProducts.RenamedSpec) is false
-	shortRet = TypeEntry.ShortName(callee.method.returnType)
-	okRet = NumberFormats.Format(shortRet) is 0 and Layout(callee).Represent(shortRet) is listNumber
-	loops = MatrixExpr(callee).LoopPositions(callee)
-	if (okRet and callee.method.parameters.Length is (isSingle then 2 else 1) and loops.Length is 1) is false
+	if StridedDots(function).HasListReturn(callee, false, isSingle then 2 else 1) is false
 		return false
-	callAt = GridDotCall(callee, loops.First, baseSpec(3))
+	callAt = StridedDots.GridDotCall(callee, MatrixExpr(callee).LoopPositions(callee).First, baseSpec(3))
 	dots = callAt >= 0 then CalleeGraph(callee.types).Call(callee, callAt) else List(EmitFunction)
-	if dots.Length is not 1
+	if dots.Length is not 1 or StridedDots(function).IsDotPrecision(dots.First, isSingle, baseSpec(1)) is false
 		return false
 	outerExpr = MatrixExpr(callee, Dictionary((indexName, cellTag)))
 	dot = outerExpr.InnerDot(dots.First, outerExpr.CallBindings(callAt, dots.First))
-	leftName = isSingle then callee.method.parameters(leftParam).Name else baseSpec(1)
-	rightName = isSingle then callee.method.parameters(1 - leftParam).Name else callee.method.parameters(0).Name
-	IsGridDotMatch(dot, leftName, rightName, baseSpec) and IsDotPrecision(dots.First, isSingle, baseSpec(1))
-GridDotCall(callee EmitFunction, loopAt Number, shape Text) Number
-	StridedArms.GridDotCall(StridedProducts.DirectSample, 0, "shape") is -1
-	if StridedProducts(callee).IsWholePlain(loopAt) is false
-		return Number.NotFound
-	count = MatrixExpr(callee).OfRegister(loopAt, callee.method.instructions(loopAt).payload(0))
-	if count is not MatrixExpr.JoinOp("*", shape + atOne, shape + atThree)
-		return Number.NotFound
-	MatrixMultiply(callee).FindSingleCall(loopAt, callee.method.LoopEndOf(loopAt))
-IsGridDotMatch(dot Texts, leftName Text, rightName Text, baseSpec Texts) Boolean
-	StridedArms.IsGridDotMatch(sampleDot, "a", "b", (StridedProducts.Strided, "a", "b", "sh", "st"))
-	StridedArms.IsGridDotMatch(List(Text), "a", "b", StridedProducts.DirectSpec) is false
-	if dot.Length is not ternaryGap or dot(0) is not baseSpec(3) + atTwo
-		return false
-	rowTerm = MatrixExpr.JoinOp("*", floorOpen + cellTag + "/" + baseSpec(3) + atThree + "))", baseSpec(4) + atTwo)
-	leftIdx = MatrixExpr.JoinOp("+", baseSpec(4) + atZero, MatrixExpr.JoinOp("+", kTag, rowTerm))
-	colMod = "(" + cellTag + "%" + baseSpec(3) + atThree + ")"
-	rightIdx = MatrixExpr.JoinOp("+", kTag, MatrixExpr.JoinOp("*", colMod, baseSpec(3) + atTwo))
-	isDirect = dot(1) is leftName and dot(2) is leftIdx and dot(3) is rightName and dot(4) is rightIdx
-	isDirect or dot(1) is rightName and dot(2) is rightIdx and dot(3) is leftName and dot(4) is leftIdx
-IsDotPrecision(dotFn EmitFunction, isSingle Boolean, leftSlot Text) Boolean
-	StridedArms(StridedProducts.RenamedSample).IsDotPrecision(StridedProducts.RenamedSample, true, "alpha") is false
-	loops = MatrixExpr(dotFn).LoopPositions(dotFn)
-	if loops.Length is not 1
-		return false
-	if isSingle
-		if dotFn.method.parameters.Length < 2 or NarrowCast(dotFn, loops.First).IsForced
-			return false
-		p0 = MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(0).Name)
-		return p0 is singleBits and MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(1).Name) is singleBits
-	hasParam = dotFn.method.parameters.Length >= 1 and MatrixMultiply(function).SlotBits(leftSlot) is doubleBits
-	hasParam and MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(0).Name) is doubleBits
+	params = callee.method.parameters
+	names = isSingle then (params(leftParam).Name, params(1 - leftParam).Name) else (baseSpec(1), params(0).Name)
+	StridedDots.IsGridDotMatch(dot, names, baseSpec)

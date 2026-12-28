@@ -1,0 +1,82 @@
+has function EmitFunction
+constant listNumber = "List(Number)"
+constant atZero = "[0]"
+constant atOne = "[1]"
+constant atTwo = "[2]"
+constant atThree = "[3]"
+constant atFour = "[4]"
+constant atSix = "[6]"
+constant atSeven = "[7]"
+constant cellTag = "$cell"
+constant itemTag = "$i"
+constant kTag = "$k"
+constant floorOpen = "Floor(("
+constant singleBits = 32
+constant doubleBits = 64
+constant dotParts = 5
+constant renamedDots = StridedDots(StridedProducts.RenamedSample)
+constant directDots = StridedDots(StridedProducts.DirectSample)
+constant sampleDot = ("s[2]", "a", "(+ $k (* Floor(($cell/s[3])) t[2]) t[0])", "b", "(+ $k (* ($cell%s[3]) s[2]))")
+IsUnpackedList(loopAt Number, baseSpec Texts) Boolean
+	directDots.IsUnpackedList(StridedProducts.DirectLoop, StridedProducts.DirectSpec)
+	StridedDots(StridedProducts.RetSingleSample).IsUnpackedList(0, StridedProducts.DirectSpec) is false
+	shortRet = TypeEntry.ShortName(function.method.returnType)
+	if shortRet is not listNumber or NumberFormats.Format(shortRet) is not 0 or Layout(function).Pack(loopAt) is not 0
+		return false
+	for Range(1, baseSpec.Length)
+		if WholeProduct(function).Slot(baseSpec(value)).StartsWith(listNumber) is false
+			return false
+	true
+IsOuterDotExact(loopAt Number, baseSpec Texts) Boolean
+	renamedDots.IsOuterDotExact(StridedProducts.RenamedLoop, StridedProducts.RenamedSpec)
+	directDots.IsOuterDotExact(StridedProducts.DirectLoop, StridedProducts.DirectSpec) is false
+	callAt = MatrixMultiply(function).FindSingleCall(loopAt, function.method.LoopEndOf(loopAt))
+	dots = callAt >= 0 then CalleeGraph(function.types).Call(function, callAt) else List(EmitFunction)
+	isWide = MatrixMultiply(function).SlotBits(baseSpec(1)) is doubleBits
+	isBothWide = isWide and MatrixMultiply(function).SlotBits(baseSpec(2)) is doubleBits
+	dots.Length is 1 and dots.First.method.IsExact and isBothWide
+HasListReturn(callee EmitFunction, isSingle Boolean, paramCount Number) Boolean
+	renamedDots.HasListReturn(StridedArms(StridedProducts.RenamedSample).SingleCallee(25), true, 1)
+	renamedDots.HasListReturn(StridedArms(StridedProducts.RenamedSample).SingleCallee(35), false, 0)
+	renamedDots.HasListReturn(StridedArms(StridedProducts.RenamedSample).SingleCallee(35), true, 0) is false
+	loops = MatrixExpr(callee).LoopPositions(callee)
+	shortRet = TypeEntry.ShortName(callee.method.returnType)
+	wantPack = isSingle then singleBits else 0
+	okKind = (isSingle or shortRet is listNumber) and Layout(callee).Represent(shortRet) is listNumber
+	okHead = loops.Length is 1 and callee.method.parameters.Length is paramCount and okKind
+	okHead and NumberFormats.Format(shortRet) is wantPack and Layout(callee).Pack(loops.First) is wantPack
+TransposeElement(right Text, shape Text, strides Text) Text
+	StridedDots.TransposeElement("r", "sh", "st") is "r[(+ (* ($i%sh[2]) st[6]) (* Floor(($i/sh[2])) st[7]) st[4])]"
+	rowTerm = MatrixExpr.JoinOp("*", "(" + itemTag + "%" + shape + atTwo + ")", strides + atSix)
+	colTerm = MatrixExpr.JoinOp("*", floorOpen + itemTag + "/" + shape + atTwo + "))", strides + atSeven)
+	right + "[" + MatrixExpr.JoinOp("+", strides + atFour, MatrixExpr.JoinOp("+", rowTerm, colTerm)) + "]"
+GridDotCall(callee EmitFunction, loopAt Number, shape Text) Number
+	StridedDots.GridDotCall(StridedProducts.DirectSample, 0, "shape") is -1
+	if StridedProducts(callee).IsWholePlain(loopAt) is false
+		return Number.NotFound
+	count = MatrixExpr(callee).OfRegister(loopAt, callee.method.instructions(loopAt).payload(0))
+	if count is not MatrixExpr.JoinOp("*", shape + atOne, shape + atThree)
+		return Number.NotFound
+	callAt = MatrixMultiply(callee).FindSingleCall(loopAt, callee.method.LoopEndOf(loopAt))
+	callAt >= 0 and PayloadDecoder(callee.method.instructions(callAt)).Instance < 0 then callAt else Number.NotFound
+IsGridDotMatch(dot Texts, names Texts, baseSpec Texts) Boolean
+	StridedDots.IsGridDotMatch(sampleDot, ("a", "b"), (StridedProducts.Strided, "a", "b", "s", "t"))
+	StridedDots.IsGridDotMatch(List(Text), ("a", "b"), StridedProducts.DirectSpec) is false
+	if dot.Length is not dotParts or dot(0) is not baseSpec(3) + atTwo
+		return false
+	rowTerm = MatrixExpr.JoinOp("*", floorOpen + cellTag + "/" + baseSpec(3) + atThree + "))", baseSpec(4) + atTwo)
+	leftIdx = MatrixExpr.JoinOp("+", baseSpec(4) + atZero, MatrixExpr.JoinOp("+", kTag, rowTerm))
+	colMod = "(" + cellTag + "%" + baseSpec(3) + atThree + ")"
+	rightIdx = MatrixExpr.JoinOp("+", kTag, MatrixExpr.JoinOp("*", colMod, baseSpec(3) + atTwo))
+	isDirect = dot(1) is names.First and dot(2) is leftIdx and dot(3) is names.Last and dot(4) is rightIdx
+	isDirect or dot(1) is names.Last and dot(2) is rightIdx and dot(3) is names.First and dot(4) is leftIdx
+IsDotPrecision(dotFn EmitFunction, isSingle Boolean, leftSlot Text) Boolean
+	renamedDots.IsDotPrecision(StridedProducts.RenamedSample, true, "alpha") is false
+	loops = MatrixExpr(dotFn).LoopPositions(dotFn)
+	if loops.Length is not 1 or dotFn.method.IsExact is isSingle or NarrowCast(dotFn, loops.First).IsForced is isSingle
+		return false
+	if isSingle
+		p0 = dotFn.method.parameters.Length >= 2 then MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(0).Name) else 0
+		return p0 is singleBits and MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(1).Name) is singleBits
+	hasParam = dotFn.method.parameters.Length >= 1 and MatrixMultiply(function).SlotBits(leftSlot) is doubleBits
+	hasParam and MatrixMultiply(dotFn).SlotBits(dotFn.method.parameters(0).Name) is doubleBits
