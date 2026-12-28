@@ -1,0 +1,236 @@
+constant exhausted = -2
+constant noMatchBase = -1000
+constant fastBudget = 512
+constant newlineCode = 10
+constant newlineText = "\n"
+constant starExitOffset = 3
+constant twoSteps = 2
+constant unboundedBefore = -2
+constant Sample = PatternParser("svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}").Parsed
+PrefixStep(parsed List(MatchStep), skip = 0) Number
+	FastMatch.PrefixStep(PatternParser("svc-[0-9]").Parsed, 4) is 5
+	FastMatch.PrefixStep(PatternParser("ab+c").Parsed, 2) is 3
+	FastMatch.PrefixStep(PatternParser("(ab)+c").Parsed) is 5
+	FastMatch.PrefixStep(PatternParser("a|b").Parsed) is 1
+	mutable at = skip.Maximum(0).Minimum(parsed.Length)
+	for as long as at < parsed.Length
+		step = parsed(at)
+		if step.Kind is not MatchStep.Save and not step.IsLiteral
+			return at
+		at = at + 1
+	parsed.Length
+IsMatchPrefix(steps List(MatchStep), text Text, prefix Text, anchor = "") Boolean
+	FastMatch.IsMatchPrefix(Sample, "INFO svc-04 route=a ms=845", "svc-", "ms=")
+	FastMatch.IsMatchPrefix(Sample, "INFO svc-04 route=a ms=120", "svc-", "ms=") is false
+	FastMatch.IsMatchPrefix(Sample, "svc-17 svc-04 ms=845", "svc-", "ms=")
+	FastMatch.IsMatchPrefix(PatternParser("ab$").Parsed, "abx ab", "ab")
+	first = text.IndexOf(prefix, 0)
+	if first < 0
+		return false
+	afterStep = PrefixStep(steps, prefix.Length)
+	if IsMatchAt(steps, text, afterStep, first, prefix.Length, anchor)
+		return true
+	second = first + 1 <= text.Length then text.IndexOf(prefix, first + 1) else Number.NotFound
+	second >= 0 and IsMatchPrefixRest(steps, text, prefix, second, afterStep, anchor)
+IsMatchPrefixRest(steps List(MatchStep), text Text, prefix Text, second Number, afterStep = 0, anchor = "") Boolean
+	FastMatch.IsMatchPrefixRest(Sample, "svc-17 svc-04 ms=845", "svc-", 7, 6, "ms=")
+	FastMatch.IsMatchPrefixRest(Sample, "svc-17 svc-18 no-tail", "svc-", 7, 6, "ms=") is false
+	hasTail = anchor is not "" and anchor is not prefix
+	mutable begun = second
+	for as long as begun >= 0
+		if hasTail and text.IndexOf(anchor, begun + prefix.Length) < 0
+			return false
+		if IsMatchAt(steps, text, afterStep, begun, prefix.Length, anchor)
+			return true
+		begun = begun + 1 <= text.Length then text.IndexOf(prefix, begun + 1) else Number.NotFound
+	false
+IsMatchAt(steps List(MatchStep), text Text, afterStep Number, begun Number, prefixLength = 0, anchor = "") Boolean
+	FastMatch.IsMatchAt(Sample, "svc-04 ms=845", 6, 0, 4, "ms=")
+	FastMatch.IsMatchAt(Sample, "svc-22 ms=845", 6, 0, 4, "ms=") is false
+	tried = TryFast(steps, text, afterStep, begun + prefixLength, fastBudget, anchor)
+	tried >= 0 or tried is exhausted and Matcher(steps, text).Find(begun, false, false).Length > 0
+NextPrefix(steps List(MatchStep), text Text, prefix Text, start = 0, anchor = "") Numbers
+	FastMatch.NextPrefix(Sample, "x svc-04 ms=845 y", "svc-", 0, "ms=") is (2, 15)
+	FastMatch.NextPrefix(Sample, "x svc-04 ms=120 y", "svc-", 0, "ms=").Length is 0
+	first = start <= text.Length then text.IndexOf(prefix, start) else Number.NotFound
+	if first < 0
+		return List(Number)
+	afterStep = PrefixStep(steps, prefix.Length)
+	found = ResolvedPrefix(steps, text, afterStep, first, prefix.Length, anchor)
+	if found.Length > 0
+		return found
+	second = first + 1 <= text.Length then text.IndexOf(prefix, first + 1) else Number.NotFound
+	second >= 0 then NextPrefixRest(steps, text, prefix, second, afterStep, anchor) else List(Number)
+NextPrefixRest(steps List(MatchStep), text Text, prefix Text, second Number, afterStep = 0, anchor = "") Numbers
+	FastMatch.NextPrefixRest(Sample, "svc-17 svc-04 ms=845", "svc-", 7, 6, "ms=") is (7, 20)
+	hasTail = anchor is not "" and anchor is not prefix
+	mutable begun = second
+	for as long as begun >= 0
+		if hasTail and text.IndexOf(anchor, begun + prefix.Length) < 0
+			return List(Number)
+		found = ResolvedPrefix(steps, text, afterStep, begun, prefix.Length, anchor)
+		if found.Length > 0
+			return found
+		begun = begun + 1 <= text.Length then text.IndexOf(prefix, begun + 1) else Number.NotFound
+	List(Number)
+ResolvedPrefix(steps List(MatchStep), text Text, afterStep Number, begun Number, prefixLength = 0, anchor = "") Numbers
+	FastMatch.ResolvedPrefix(Sample, "svc-04 ms=845", 6, 0, 4, "ms=") is (0, 13)
+	FastMatch.ResolvedPrefix(Sample, "svc-04 ms=120", 6, 0, 4, "ms=").Length is 0
+	tried = TryFast(steps, text, afterStep, begun + prefixLength, fastBudget, anchor)
+	if tried >= 0
+		return (begun, tried)
+	tried is exhausted then Matcher(steps, text).Find(begun, false, false) else List(Number)
+PlainAt(steps List(MatchStep), text Text, headStep Number, fromAt Number, heads = List(Number), bound = -2, anchor = "") Number
+	FastMatch.PlainAt(PatternParser("(a|b)cd").Parsed, "zzzzzacd", -1, 0, List(Number), 2, "cd") is 4
+	FastMatch.PlainAt(PatternParser("(\\d+) MB").Parsed, "xx\n64 MB", 2, 0, List(Number), -1, " MB") is 3
+	if fromAt > text.Length
+		return text.Length + 1
+	hit = anchor is "" then 0 else text.IndexOf(anchor, fromAt)
+	if hit < 0
+		return text.Length + 1
+	lineFloor = bound is Number.NotFound then Scan.LineStart(text, hit, fromAt) else fromAt
+	floored = bound >= 0 then (hit - bound).Maximum(fromAt) else lineFloor
+	headStep >= 0 or heads.Length > 0 then NextHeadHit(steps, text, headStep, floored, heads) else floored
+NextHeadHit(steps List(MatchStep), text Text, headStep Number, origin Number, heads = List(Number)) Number
+	FastMatch.NextHeadHit(PatternParser("(?:a)+b").Parsed, "zzzzaab", 1, 0) is 4
+	FastMatch.NextHeadHit(PatternParser("[0-9]+").Parsed, "ab42", 1, 0) is 2
+	FastMatch.NextHeadHit(PatternParser("[0-9]+").Parsed, "abcd", 1, 0) is 5
+	if origin >= text.Length or headStep < 0
+		return origin >= text.Length then text.Length + 1 else Scan(steps, text).NextHead(heads, origin)
+	head = steps(headStep)
+	if head.IsLiteral
+		hit = text.IndexOf(Character(head.First) to Text, origin)
+		return hit < 0 then text.Length + 1 else hit
+	mutable pos = origin
+	for as long as pos < text.Length and not head.Accepts(text(pos).number)
+		pos = pos + 1
+	pos < text.Length then pos else text.Length + 1
+IsMatchPlain(steps List(MatchStep), text Text, firstStep = -1, anchor = "") Boolean
+	FastMatch.IsMatchPlain(PatternParser("[A-Z]+").Parsed, "abcXYZ", 1)
+	FastMatch.IsMatchPlain(PatternParser("[A-Z]+").Parsed, "abc", 1) is false
+	FastMatch.IsMatchPlain(PatternParser("(a|b)cd").Parsed, "zzbcd", Number.NotFound, "cd")
+	FastMatch.IsMatchPlain(PatternParser("-?\\d+").Parsed, "x = -42")
+	heads = firstStep >= 0 then List(Number) else Scan(steps, text).Heads
+	bound = anchor is "" then unboundedBefore else MatchStep.PreAnchorBound(steps, MatchStep.AnchorStep(steps, anchor, 0))
+	mutable at = PlainAt(steps, text, firstStep, 0, heads, bound, anchor)
+	mutable budget = fastBudget
+	for as long as at <= text.Length
+		tried = TryFast(steps, text, 0, at, budget, anchor)
+		if tried >= exhausted
+			return tried >= 0 or Matcher(steps, text, firstStep).Find(at, false).Length > 0
+		budget = noMatchBase - tried
+		at = at < text.Length then PlainAt(steps, text, firstStep, at + 1, heads, bound, anchor) else text.Length + 1
+	false
+NextPlain(steps List(MatchStep), text Text, firstStep = -1, start = 0, anchor = "") Numbers
+	FastMatch.NextPlain(PatternParser("(a|b)cd").Parsed, "zzbcd", Number.NotFound, 0, "cd") is (2, 5)
+	FastMatch.NextPlain(PatternParser("(\\d+) MB").Parsed, "xx\n64 MB", 2, 0, " MB") is (3, 8)
+	heads = firstStep >= 0 then List(Number) else Scan(steps, text).Heads
+	bound = anchor is "" then unboundedBefore else MatchStep.PreAnchorBound(steps, MatchStep.AnchorStep(steps, anchor, 0))
+	mutable at = PlainAt(steps, text, firstStep, start, heads, bound, anchor)
+	mutable budget = fastBudget
+	for as long as at <= text.Length
+		tried = TryFast(steps, text, 0, at, budget, anchor)
+		if tried >= exhausted
+			return tried >= 0 then (at, tried) else Matcher(steps, text, firstStep).Find(at, false)
+		budget = noMatchBase - tried
+		at = at < text.Length then PlainAt(steps, text, firstStep, at + 1, heads, bound, anchor) else text.Length + 1
+	List(Number)
+ConsumeRun(steps List(MatchStep), text Text, stepAt Number, at Number) Number
+	FastMatch.ConsumeRun(PatternParser("a+b").Parsed, "xaab", 1, 1) is 1
+	FastMatch.ConsumeRun(PatternParser("a+b").Parsed, "xaab", 1, 0) is Number.NotFound
+	mutable offset = 0
+	for as long as stepAt + offset < steps.Length
+		step = steps(stepAt + offset)
+		if step.Kind is not MatchStep.Consume
+			return offset
+		if at + offset >= text.Length or not step.Accepts(text(at + offset).number)
+			return Number.NotFound
+		offset = offset + 1
+	offset
+TryFast(steps List(MatchStep), text Text, stepAt Number, at Number, budget = 512, anchor = "") Number
+	FastMatch.TryFast(PatternParser("a+b").Parsed, "xaab", 0, 1) is 4
+	FastMatch.TryFast(PatternParser("a+b").Parsed, "xaab", 0, 0) <= noMatchBase
+	FastMatch.TryFast(PatternParser("a+b").Parsed, "xaab", 0, 1, 0) is exhausted
+	if budget <= 0
+		return exhausted
+	run = ConsumeRun(steps, text, stepAt, at)
+	if run < 0
+		return noMatchBase - (budget - 1)
+	step = steps(stepAt + run)
+	step.Kind is MatchStep.Match then at + run else TryBranch(steps, text, step, stepAt + run, at + run, budget, anchor)
+TryBranch(steps List(MatchStep), text Text, step MatchStep, stepAt Number, at = 0, budget = 512, anchor = "") Number
+	FastMatch.TryBranch(PatternParser("a+b").Parsed, "xaab", MatchStep(MatchStep.Save), 0, 1) is 4
+	if step.Kind is MatchStep.Split
+		greedy = TryGreedy(steps, text, step, stepAt, at, budget - 1, anchor)
+		if greedy is not Number.NotFound
+			return greedy
+		first = TryFast(steps, text, stepAt + step.First, at, budget - 1, anchor)
+		return first >= exhausted then first else TryFast(steps, text, stepAt + step.Second, at, noMatchBase - first, anchor)
+	nextBudget = step.Kind is MatchStep.Jump and step.First <= 0 then budget - 1 else budget
+	target = step.Kind is MatchStep.Jump then stepAt + step.First else stepAt + 1
+	step.CanCross(text, at) then TryFast(steps, text, target, at, nextBudget, anchor) else noMatchBase - (budget - 1)
+TryGreedy(steps List(MatchStep), text Text, step MatchStep, stepAt Number, at = 0, rem = 512, anchor = "") Number
+	FastMatch.TryGreedy(Sample, "svc-04 route=a ms=845", Sample(13), 13, 6, fastBudget, "ms=") is 21
+	FastMatch.TryGreedy(Sample, "svc-04 route=a ms=120", Sample(13), 13, 6, fastBudget, "ms=") <= noMatchBase
+	FastMatch.TryGreedy(PatternParser("a+b").Parsed, "aaab", PatternParser("a+b").Parsed(2), 2, 1) is 4
+	FastMatch.TryGreedy(PatternParser("a|b").Parsed, "a", PatternParser("a|b").Parsed(1), 1, 0) is -1
+	if step.First is 1 and step.Second is starExitOffset and stepAt + twoSteps < steps.Length
+		back = steps(stepAt + twoSteps)
+		loopStep = steps(stepAt + 1)
+		if back.Kind is MatchStep.Jump and back.First is exhausted and loopStep.Kind is MatchStep.Consume
+			peek = MatchStep.PeekExit(steps, stepAt + starExitOffset)
+			return rem <= 0 then exhausted else GreedyDispatch(steps, text, loopStep, peek, at, rem, anchor)
+	if step.First is Number.NotFound and step.Second is 1 and stepAt > 0 and steps(stepAt - 1).Kind is MatchStep.Consume
+		peek = MatchStep.PeekExit(steps, stepAt + 1)
+		return rem <= 0 then exhausted else GreedyDispatch(steps, text, steps(stepAt - 1), peek, at, rem, anchor)
+	Number.NotFound
+GreedyDispatch(steps List(MatchStep), text Text, loopStep MatchStep, peek Number, at = 0, rem = 512, anchor = "") Number
+	FastMatch.GreedyDispatch(Sample, "svc-04 route=a ms=845", MatchStep.NotNewLine, 16, 6, 500, "ms=") is 21
+	FastMatch.GreedyDispatch(PatternParser("a+b").Parsed, "aaab", MatchStep.Literal(97), 3, 1, 500) is 4
+	next = steps(peek)
+	if loopStep.isNegated and loopStep.First is newlineCode and loopStep.Second is newlineCode and next.IsLiteral
+		return GreedyLiteral(steps, text, peek, at, exhausted, rem, anchor)
+	end = Scan.LimitStep(loopStep, text, at)
+	if end < 0 or next.Kind is MatchStep.Match
+		return end < 0 then exhausted else end
+	if next.IsLiteral and not loopStep.Accepts(next.First)
+		hit = end < text.Length and text(end).number is next.First
+		return hit then TryFast(steps, text, peek + 1, end + 1, rem - 1, anchor) else noMatchBase - (rem - 1)
+	if next.IsLiteral
+		return GreedyLiteral(steps, text, peek, at, end, rem, anchor)
+	BacktrackTail(steps, text, peek, at, end, rem, anchor)
+GreedyLiteral(steps List(MatchStep), text Text, peek Number, at Number, endCap = -2, rem = 512, anchor = "") Number
+	FastMatch.GreedyLiteral(Sample, "svc-04 route=a ms=845", 16, 6, exhausted, 500, "ms=") is 21
+	FastMatch.GreedyLiteral(PatternParser("a.*b").Parsed, "a1b2b3", 5, 1, exhausted, 500) is 5
+	FastMatch.GreedyLiteral(PatternParser("\\w+x").Parsed, "a".Repeat(600), 3, 1, 600, 500) <= noMatchBase
+	useAnchor = MatchStep.MatchesLiteral(steps, peek, anchor)
+	needle = useAnchor then anchor else Character(steps(peek).First) to Text
+	firstHit = at <= text.Length - needle.Length then text.IndexOf(needle, at) else Number.NotFound
+	if firstHit < 0
+		return noMatchBase - (rem - 1)
+	nl = endCap < 0 then text.IndexOf(newlineText, at) else Number.NotFound
+	end = endCap >= 0 then endCap else (nl < 0 then text.Length else nl)
+	if firstHit > end - needle.Length
+		return noMatchBase - (rem - 1)
+	secondHit = firstHit + 1 <= end - needle.Length then text.IndexOf(needle, firstHit + 1) else Number.NotFound
+	if secondHit < 0 or secondHit > end - needle.Length
+		return TryFast(steps, text, peek + needle.Length, firstHit + needle.Length, rem - 1, anchor)
+	BacktrackTail(steps, text, peek, firstHit, end, rem, anchor)
+BacktrackTail(steps List(MatchStep), text Text, peek Number, floor Number, end = 0, rem0 = 512, anchor = "") Number
+	FastMatch.BacktrackTail(PatternParser("a*[0-9]").Parsed, "aaa7", 4, 0, 3, 500) is 4
+	FastMatch.BacktrackTail(PatternParser("[0-9]+\\B").Parsed, "12345", 3, 1, 5, 500) is 4
+	FastMatch.BacktrackTail(PatternParser("(a+)+b").Parsed, "aaaaaaaaaaaa", 3, 1, 12, 20) is exhausted
+	next = steps(peek)
+	isConsume = next.Kind is MatchStep.Consume
+	nextStep = isConsume then peek + 1 else peek
+	stepWidth = isConsume then 1 else 0
+	mutable pos = isConsume then end.Minimum(text.Length - 1) else end
+	mutable rem = rem0
+	for as long as pos >= floor
+		if not isConsume or next.Accepts(text(pos).number)
+			tried = TryFast(steps, text, nextStep, pos + stepWidth, rem - 1, anchor)
+			if tried >= exhausted
+				return tried
+			rem = noMatchBase - tried
+		pos = pos - 1
+	noMatchBase - rem

@@ -11,9 +11,16 @@ constant Match = 4
 constant Begin = 5
 constant End = 6
 constant Boundary = 7
-constant Letters = MatchStep(Consume, (97, 99))
-constant NotNewLine = MatchStep(Consume, (10, 10), true)
+constant newlineCode = 10
+constant maxPeekSteps = 8
+constant unboundedBefore = -2
+constant Letters = MatchStep.Span(97, 99)
+constant NotNewLine = MatchStep.Span(10, 10, true)
 constant Word = MatchStep(Consume, (48, 57, 65, 90, 95, 95, 97, 122))
+Span(low Number, high Number, negated = false) MatchStep
+	MatchStep.Span(48, 57).Accepts(53) and MatchStep.Span(48, 57).First is 48
+	MatchStep.Span(10, 10, true).Accepts(10) is false
+	MatchStep(Consume, (low, high), negated, low, high)
 Accepts(code Number) Boolean
 	Letters.Accepts(98)
 	Letters.Accepts(100) is false
@@ -25,6 +32,9 @@ Accepts(code Number) Boolean
 	MatchStep(Split).Accepts(97) is false
 	if Kind is not Consume
 		return false
+	if Second > 0
+		inside = code >= First and code <= Second
+		return isNegated then not inside else inside
 	if ranges.Length is 2
 		inside = code >= ranges(0) and code <= ranges(1)
 		return isNegated then not inside else inside
@@ -56,14 +66,17 @@ IsWord(text Text, at Number) Boolean
 Literal(code Number) MatchStep
 	MatchStep.Literal(97).Accepts(97)
 	MatchStep.Literal(97).Accepts(98) is false
-	MatchStep(Consume, (code, code))
+	MatchStep.Literal(97).First is 97 and MatchStep.Literal(97).Second is 97
+	Span(code, code)
 IsLiteral Boolean
 	MatchStep.Literal(97).IsLiteral
 	Letters.IsLiteral is false
 	MatchStep(Save).IsLiteral is false
 	NotNewLine.IsLiteral is false and MatchStep(Save, (97, 97)).IsLiteral is false
 	MatchStep(Consume, (97, 97, 100, 102)).IsLiteral is false
-	Kind is Consume and isNegated is false and ranges.Length is 2 then ranges(0) is ranges(1) else false
+	if Kind is not Consume or isNegated
+		return false
+	Second > 0 then First is Second else ranges.Length is 2 and ranges(0) is ranges(1)
 Anchor(parsed List(MatchStep)) Text
 	MatchStep.Anchor(PatternParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
 	MatchStep.Anchor(PatternParser("a|b").Parsed) is ""
@@ -106,3 +119,84 @@ Skip(parsed List(MatchStep), at Number) Number
 	target = at + step.First.Maximum(step.Second)
 	end = target > at and target - 1 < parsed.Length then parsed(target - 1) else MatchStep(Consume)
 	end.Kind is Jump and end.First > 0 then target - 1 + end.First else target
+AnchorStep(parsed List(MatchStep), anchor Text, skip Number) Number
+	MatchStep.AnchorStep(PatternParser("(a|b)cd").Parsed, "cd", 0) is 7
+	MatchStep.AnchorStep(PatternParser("svc-(0|1).*ms=[89]").Parsed, "ms=", 4) is 14
+	MatchStep.AnchorStep(PatternParser("a|b").Parsed, "", 0) is Number.NotFound
+	mutable skipped = 0
+	mutable position = 0
+	for as long as anchor is not "" and position < parsed.Length
+		if skipped >= skip and parsed(position).IsLiteral and MatchesSpine(parsed, position, anchor)
+			return position
+		skipped = parsed(position).IsLiteral then skipped + 1 else (parsed(position).Kind is Save then skipped else skip)
+		position = Skip(parsed, position)
+	Number.NotFound
+MatchesSpine(parsed List(MatchStep), start Number, anchor Text) Boolean
+	MatchStep.MatchesSpine(PatternParser("a(bc)d").Parsed, 1, "abcd")
+	MatchStep.MatchesSpine(PatternParser("ab*c").Parsed, 1, "ac") is false
+	mutable cursor = start
+	mutable matched = 0
+	for as long as cursor < parsed.Length and matched < anchor.Length
+		step = parsed(cursor)
+		if step.Kind is not Save and (not step.IsLiteral or step.ranges(0) is not anchor(matched).number)
+			return false
+		matched = step.IsLiteral then matched + 1 else matched
+		cursor = Skip(parsed, cursor)
+	matched is anchor.Length
+PreAnchorBound(parsed List(MatchStep), anchorStep Number) Number
+	MatchStep.PreAnchorBound(PatternParser("(a|b)cd").Parsed, 7) is 2
+	MatchStep.PreAnchorBound(PatternParser("(\\d+) MB").Parsed, 5) is Number.NotFound
+	MatchStep.PreAnchorBound(PatternParser("(\\s)+ab").Parsed, 5) is unboundedBefore
+	if anchorStep <= 0 or EntersBefore(parsed, anchorStep)
+		return unboundedBefore
+	mutable bound = 0
+	for Range(0, anchorStep)
+		step = parsed(value)
+		hasBack = step.Kind is Jump and step.First <= 0 or step.Kind is Split and step.First.Minimum(step.Second) <= 0
+		bound = hasBack then Number.NotFound else (bound >= 0 and step.Kind is Consume then bound + 1 else bound)
+	bound >= 0 or not CrossesNewline(parsed, anchorStep) then bound else unboundedBefore
+EntersBefore(parsed List(MatchStep), limit Number) Boolean
+	MatchStep.EntersBefore(PatternParser("(ab)+").Parsed, 3)
+	MatchStep.EntersBefore(PatternParser("(a|b)cd").Parsed, 7) is false
+	mutable pos = limit
+	for as long as pos < parsed.Length
+		step = parsed(pos)
+		if step.Kind is Jump and pos + step.First < limit
+			return true
+		if step.Kind is Split and pos + step.First.Minimum(step.Second) < limit
+			return true
+		pos = pos + 1
+	false
+CrossesNewline(parsed List(MatchStep), limit Number) Boolean
+	MatchStep.CrossesNewline(PatternParser("\\s+ab").Parsed, 3)
+	MatchStep.CrossesNewline(PatternParser("\\d+ab").Parsed, 3) is false
+	mutable pos = 0
+	for as long as pos < limit
+		if parsed(pos).Kind is Consume and parsed(pos).Accepts(newlineCode)
+			return true
+		pos = pos + 1
+	false
+PeekExit(parsed List(MatchStep), startStep Number) Number
+	MatchStep.PeekExit(PatternParser("a*(b)").Parsed, 4) is 5
+	MatchStep.PeekExit(PatternParser("a*b").Parsed, 4) is 4
+	mutable cursor = startStep
+	mutable depth = 0
+	for as long as depth < maxPeekSteps and cursor >= 0 and cursor < parsed.Length
+		step = parsed(cursor)
+		if step.Kind is not Save and (step.Kind is not Jump or step.First <= 0)
+			return cursor
+		cursor = step.Kind is Jump then cursor + step.First else cursor + 1
+		depth = depth + 1
+	cursor >= 0 and cursor < parsed.Length then cursor else startStep
+MatchesLiteral(parsed List(MatchStep), peek Number, literal Text) Boolean
+	MatchStep.MatchesLiteral(PatternParser("a.*ms=9").Parsed, 5, "ms=")
+	MatchStep.MatchesLiteral(PatternParser("a.*m").Parsed, 5, "ms=") is false
+	if literal.Length < 2 or peek + literal.Length > parsed.Length
+		return false
+	mutable pos = 0
+	for as long as pos < literal.Length
+		step = parsed(peek + pos)
+		if not step.IsLiteral or step.ranges(0) is not literal(pos).number
+			return false
+		pos = pos + 1
+	true

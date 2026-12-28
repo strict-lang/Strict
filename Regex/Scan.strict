@@ -8,6 +8,10 @@ constant maxHeads = 8
 constant fastBudget = 512
 constant exhausted = -2
 constant noMatchBase = -1000
+constant newlineCode = 10
+constant newlineText = "\n"
+constant maxSpanScan = 65536
+constant noHeads = List(Number) + Number.NotFound
 Start(origin Number) Number
 	Plus.Start(0) is 1 and Plus.Start(2) is 2 and Plus.Start(3) is Number.NotFound
 	Pair.Start(0) is 7 and Scan(PatternParser("a+b").Parsed, "xxxxxaab").Start(0) is 5
@@ -82,7 +86,7 @@ HeadsFor(scan Boolean, firstStep Number) Numbers
 	Plus.HeadsFor(true, 1) is List(Number) + 1
 	Scan(PetHeads, "zzdog").HeadsFor(true, Number.NotFound).Length is 2
 	Plus.HeadsFor(false, 1) is List(Number) + Number.NotFound
-	not scan then List(Number) + Number.NotFound else (firstStep >= 0 then List(Number) + firstStep else Heads)
+	not scan then noHeads else (firstStep >= 0 then List(Number) + firstStep else Heads)
 CollectHeads(at Number, depth Number, current Numbers) Numbers
 	Plus.CollectHeads(0, 0, List(Number)) is List(Number) + 1
 	if depth > maxHeadDepth or at < 0 or at >= steps.Length
@@ -127,9 +131,11 @@ NextMultiHead(heads Numbers, origin Number) Number
 AcceptsAny(heads Numbers, code Number) Boolean
 	Plus.AcceptsAny(List(Number) + 1, 97)
 	Plus.AcceptsAny(List(Number) + 1, 98) is false
-	for heads
-		if steps(value).Accepts(code)
+	mutable pos = 0
+	for as long as pos < heads.Length
+		if steps(heads(pos)).Accepts(code)
 			return true
+		pos = pos + 1
 	false
 FastFind(origin Number, scan Boolean, heads Numbers) Numbers
 	Plus.FastFind(1, true, List(Number) + 1) is (1, 4)
@@ -139,7 +145,7 @@ FastFind(origin Number, scan Boolean, heads Numbers) Numbers
 	mutable at = origin
 	mutable budget = fastBudget
 	for as long as at <= text.Length
-		tried = TryFast(0, at, budget)
+		tried = FastMatch.TryFast(steps, text, 0, at, budget)
 		if tried >= exhausted
 			return tried >= 0 then (at, tried) else List(Number) + exhausted
 		budget = noMatchBase - tried
@@ -149,25 +155,28 @@ NextScan(heads Numbers, fromAt Number) Number
 	Plus.NextScan(List(Number) + 1, 0) is 1
 	Plus.NextScan(List(Number), 0) is 0
 	heads.Length > 0 and heads(0) >= 0 then NextHead(heads, fromAt) else fromAt
-TryFast(stepAt Number, at Number, budget Number) Number
+TryFast(stepAt Number, at Number, budget Number, anchor = "") Number
 	Plus.TryFast(0, 1, fastBudget) is 4
 	Plus.TryFast(0, 0, fastBudget) <= noMatchBase
 	Plus.TryFast(0, 1, 0) is exhausted
-	if budget <= 0
-		return exhausted
-	step = steps(stepAt)
-	if step.Kind is MatchStep.Match
-		return at
-	if step.Kind is not MatchStep.Consume
-		return TryBranch(step, stepAt, at, budget - 1)
-	if at < text.Length and step.Accepts(text(at).number)
-		return TryFast(stepAt + 1, at + 1, budget - 1)
-	noMatchBase - (budget - 1)
-TryBranch(step MatchStep, stepAt Number, at Number, nextBudget Number) Number
-	Plus.TryBranch(MatchStep(MatchStep.Save), 0, 1, fastBudget) is 4
-	if step.Kind is MatchStep.Split
-		first = TryFast(stepAt + step.First, at, nextBudget)
-		return first >= exhausted then first else TryFast(stepAt + step.Second, at, noMatchBase - first)
-	if step.CanCross(text, at)
-		return TryFast(step.Kind is MatchStep.Jump then stepAt + step.First else stepAt + 1, at, nextBudget)
-	noMatchBase - nextBudget
+	Scan(PatternParser("svc-04.*ms=845").Parsed, "svc-04 " + "x".Repeat(600) + " ms=845").TryFast(0, 0, fastBudget) is 614
+	Scan(PatternParser("\\w+x").Parsed, "a".Repeat(600)).TryFast(0, 0, fastBudget) <= noMatchBase
+	FastMatch.TryFast(steps, text, stepAt, at, budget, anchor)
+LineStart(source Text, hit Number, floor Number) Number
+	Scan.LineStart("abc\ndef", 6, 0) is 4
+	Scan.LineStart("abcdef", 4, 1) is 1
+	mutable pos = hit
+	for as long as pos > floor and source(pos - 1).number is not newlineCode
+		pos = pos - 1
+	pos
+LimitStep(loopStep MatchStep, source Text, at Number) Number
+	Scan.LimitStep(MatchStep.NotNewLine, "abc\ndef", 1) is 3
+	Scan.LimitStep(MatchStep.Span(48, 57), "123x", 0) is 3
+	if loopStep.isNegated and loopStep.First is newlineCode and loopStep.Second is newlineCode
+		nl = source.IndexOf(newlineText, at)
+		return nl < 0 then source.Length else nl
+	cap = (at + maxSpanScan).Minimum(source.Length)
+	mutable pos = at
+	for as long as pos < cap and loopStep.Accepts(source(pos).number)
+		pos = pos + 1
+	pos < source.Length and pos is cap and loopStep.Accepts(source(pos).number) then Number.NotFound else pos
