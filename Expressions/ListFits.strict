@@ -220,15 +220,16 @@ ReplaceGeneric(instance Text, found Texts) Texts
 	Scaling.ReplaceGeneric("Dictionary(Text, List(Numbers))", List(Text) + TypeName.Generic) is ("Text")
 	Scaling.ReplaceGeneric("Dictionary(Generic, Unknown)", pair) is pair
 	Scaling.ReplaceGeneric("List(Text, Number)", pair) is pair
+	Scaling.ReplaceGeneric("List(Dictionary(Text, Number))", TypeName.Generic) is ("Dictionary(Text, Number)")
 	ListFits(wrapped).ReplaceGeneric("Wrap(Text)", pair) is ("Text", "Text")
 	ListFits(wrapped).ReplaceGeneric("Wrap", pair) is pair
 	elements = Instantiation(types).Arguments(instance)
 	isOwn = IsList(instance) is false and elements.Length is 1 and TypeName.Generic is in types.MembersOf(instance).types
 	if instance.StartsWith(Mapping) or isOwn
 		return Map(elements, found)
-	if TypeName.Generic is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
+	if TypeName.Generic is not in found or IsList(instance) is false or elements.Length > 1
 		return found
-	raw = instance.StartsWith(Opening) then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
+	raw = elements.Length is 1 then elements.First else types.ElementType(instance)
 	element = raw.StartsWith(mutating) and raw.EndsWith(")") then raw.Substring(8, raw.Length - 9) else raw
 	Map(List(Text) + element, found)
 Map(elements Texts, found Texts) Texts

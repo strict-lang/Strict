@@ -108,6 +108,7 @@ IsFlagged(type Text, declared Text) Boolean
 	ReturnTypes(TypeInference(Composition.Partial.types, List(Scope))).Other("Held", "Numbers") is ""
 	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", TypeName.Number) is false
 	naming.IsFlagged("Texts", "Numbers")
+	naming.Other("Numbers", TypeName.Range) is "ReturnTypeMismatch: a Numbers is returned for Range"
 	element = inference.types.IsPlural(declared) then inference.types.ElementType(declared) else ""
 	isWrong = ArgumentTypes(inference).IsWrongElement(type, declared)
 	isWrong or type is "Booleans" and element is TypeName.Number
@@ -183,7 +184,7 @@ Other(type Text, declared Text) Text
 	isNamed = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isRecord = isNamed and HiddenType(inference).Values.IsHeld(type, declared, 2) is false
 	isUnlisted = types.IsPlural(declared) and (isRecord or type is "Boolean") and ListFits(types).IsList(type) is false
-	isListed = types.IsPlural(type) and declared.StartsWith(ListFits.Mapping) is false
+	isListed = types.IsPlural(type) and (declared is TypeName.Range or declared.StartsWith(ListFits.Mapping)) is false
 	isSame = isListed and types.ElementType(type) is types.ElementType(declared)
 	isLost = isSame is false or declared is types.ElementType(type)
 	isBase = isLost and ArgumentTypes(inference).IsBaseMismatch(type, declared)

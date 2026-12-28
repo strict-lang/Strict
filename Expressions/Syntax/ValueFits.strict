@@ -36,7 +36,17 @@ constant Sample = ValueFits(
 	)
 )
 constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
-constant labeled = ValueFits(("Text", "Label"), (Scope("characters", "Characters"), Scope("text", "Text")), (None, None))
+constant labeled = ValueFits(
+	("Text", "Label", "Desk", "Character", "Letter"),
+	(
+		Scope("characters", "Characters"),
+		Scope("text", "Text"),
+		Scope(("across", "label"), ("Number", "Text")),
+		Scope("number", "Number"),
+		Scope("character", "Character")
+	),
+	(None, None, None, None, None)
+)
 constant Open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
 constant either = "List(Number or Text)"
 constant mapped = "Dictionary(Text, Text)"
@@ -44,7 +54,7 @@ constant keyed = "List(Text, Number)"
 constant mixes = "List(Numbers)"
 constant plain = ("Boolean", "Number", "Text")
 constant listOf = "List("
-constant mapOf = "Dictionary("
+constant MapOf = "Dictionary("
 constant spelled = ("Text", "Character", "Characters")
 constant Trait = " trait"
 constant Enumerated = " enumerated"
@@ -62,7 +72,7 @@ IsWrong(given Text, wanted Text) Boolean
 	Sample.IsWrong("Wrap(Text)", "Number") and Sample.IsWrong("Wrap(Number)", "Number") is false
 	Sample.IsWrong("Plain", "Number") is false and Sample.IsWrong("Square", "Shape") is false
 	Sample.IsWrong("Tones", "Numbers") is false and Sample.IsWrong("Tone", "Meter") and Sample.IsWrong("Shapes", "Numbers")
-	Fits(given, wanted, Depth) is false
+	wanted is TypeName.Range and given is not wanted and IsList(given) or Fits(given, wanted, Depth) is false
 Fits(given Text, wanted Text, depth Number) Boolean
 	Sample.Fits("Text", "Text", 1) and Sample.Fits("Texts", "Numbers", 0) and Sample.Fits("Unknown", "Number", 1)
 	Sample.Fits("Mutable(Number)", "Number", 1) and Sample.Fits("Number", "Missing", 1)
@@ -111,9 +121,10 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	items = Items(given)
 	records = RecordFits(value)
 	kinds = records.Spread(items, Items(wanted))
-	isMapped = given.StartsWith(mapOf) and wanted.StartsWith(mapOf)
+	isMapped = given.StartsWith(MapOf) and wanted.StartsWith(MapOf)
 	isCoded = TypeName.Character is in items and kinds is (TypeName.Number)
-	if isCoded or isMapped and (IsNarrowing(items.First, kinds.First) or records.IsMixed(items.First, kinds.First))
+	isRefused = isCoded or given is TypeName.Range and kinds.First.IndexOf(TypeParts.OrText) > 0
+	if isRefused or isMapped and (IsNarrowing(items.First, kinds.First) or records.IsMixed(items.First, kinds.First))
 		return false
 	if items.Length is 0 or kinds.First is given
 		return kinds.Length is 1 and kinds.First is in Open + given or IsHeld(given, wanted, depth)
@@ -124,6 +135,8 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 			return false
 	true
 IsNarrowing(given Text, wanted Text) Boolean
+	Sample.IsListFitting("Range", either, 2) is false and Sample.IsWrong("Range", "Range") is false
+	Sample.IsWrong("Numbers", "Range") and Sample.IsWrong("Dictionary(Text, Number)", "Range")
 	Limiting.IsNarrowing("List(Text, Number)", "List(Text, Meter)")
 	Limiting.IsNarrowing("List(Text, Meter)", "List(Text, Meter)") is false
 	Sample.IsNarrowing("List(Text, Number)", "List(Text, Meter)") is false
@@ -137,14 +150,19 @@ IsHeld(given Text, wanted Text, depth Number) Boolean
 	Sample.IsHeld("Wrap(Text)", "Text", 1) and Sample.IsHeld("Wrap(Text)", "Number", 1) is false
 	Sample.IsHeld("Tone", "Number", 1) and Sample.IsHeld("Tone", "Boolean", 1) is false
 	Sample.IsHeld("Tone", "Text", 1) is false
+	(labeled.IsHeld("Desk", "Characters", 3) or labeled.IsHeld("Letter", "Number", 3)) is false
+	labeled.IsHeld("Desk", "Text", 3) and labeled.IsHeld("Label", "Characters", 3)
 	isEnumerated = wanted is in Of(given, parameters).TypeOf(Enumerated).Split(TypeParts.OrText)
 	if depth is 0 or isEnumerated
 		return isEnumerated
 	filled = TypeParts(given).Arguments
+	isRecord = Of(given, members).types.Length > 1
 	for Of(given, members).types
 		isFilled = value is TypeName.Generic and filled.Length > 0
 		kind = isFilled then filled(index.Minimum(filled.Length - 1)) else TypeParts(value).Bare
-		if kind is wanted or kind is TypeName.Generic or IsSame(kind, wanted) or IsHeld(kind, wanted, depth - 1)
+		isClosed = isRecord or kind is TypeName.Character and wanted is TypeName.Number
+		isDirect = kind is wanted or kind is TypeName.Generic or IsSame(kind, wanted)
+		if isDirect or isClosed is false and IsHeld(kind, wanted, depth - 1)
 			return true
 	false
 IsTaken(given Text, wanted Text, depth Number) Boolean
@@ -197,7 +215,7 @@ IsList(type Text) Boolean
 	Sample.IsList("Numbers") and Sample.IsList("Dictionary(Text, Number)") and Sample.IsList("Wrap(Text)") is false
 	(Sample.IsList("Number") or Sample.IsList("s") or Sample.IsList("Number or Texts")) is false
 	isPlural = type.Length > 1 and type.EndsWith("s") and type.IndexOf(TypeParts.OrText) < 0 and Index(type) < 0
-	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or isPlural
+	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(MapOf) or type.EndsWith(")s") or isPlural
 IsBase(type Text) Boolean
 	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false
 	type is in plain + TypeName.Character
@@ -209,8 +227,8 @@ Items(type Text) Texts
 	Sample.Items("Dictionary(Text, Number)") is ("List(Text, Number)")
 	if type.EndsWith("s") and IsList(type)
 		return List(Text) + type.Substring(0, type.Length - 1)
-	if type.StartsWith(mapOf)
-		return List(Text) + (listOf + type.Substring(mapOf.Length))
+	if type.StartsWith(MapOf)
+		return List(Text) + (listOf + type.Substring(MapOf.Length))
 	if type is TypeName.Range
 		return List(Text) + TypeName.Number
 	listed = type.StartsWith(listOf) then TypeParts(type).Arguments else List(Text)
@@ -226,6 +244,8 @@ Spell(arguments Texts, types Texts) Texts
 	Sample.Spell(("Numbers", "Numbers"), ("Texts", "Number")) is ("Texts", "Numbers")
 	Sample.Spell("Number", "Texts") is ("Number") and Sample.Spell("Range", "Texts") is ("Range")
 	Sample.Spell("List(Number, Text)", "Texts") is ("List(Number, Text)")
+	Sample.Spell(mapped, "Texts") is (mapped) and Sample.Spell(either, "Texts") is (either)
 	for arguments
 		isSpelled = index < types.Length and IsList(value) and Items(types(index)) is (TypeName.Text)
-		isSpelled and Items(value).Length < 2 then types(index) else value
+		isMixed = value.StartsWith(MapOf) or value.IndexOf(TypeParts.OrText) > 0
+		isSpelled and isMixed is false and Items(value).Length < 2 then types(index) else value

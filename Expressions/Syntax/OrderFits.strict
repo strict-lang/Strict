@@ -105,9 +105,19 @@ IsUnequal(left Text, right Text) Boolean
 	spelled = (TypeName.Character, TypeName.Text)
 	isBoxed = elements.Sorted is spelled and (valued.Items(kinds.First) + valued.Items(kinds.Last)).Sorted is not spelled
 	isListed = valued.IsList(kinds.First) and valued.IsList(kinds.Last)
+	isPaired = IsMapped(kinds.First, kinds.Last)
 	isOther = "" is not in elements and OperandFits(valued).IsUnlike(elements.First, elements.Last)
 	isNested = IsNested(left) is not IsNested(right) and valued.IsWrong(left, right) and valued.IsWrong(right, left)
-	left + right is in ("CharactersText", "TextCharacters") or isListed and (isWrapped or isOther or isNested or isBoxed)
+	left + right is in ("CharactersText", "TextCharacters") or isListed and (
+		isWrapped or isOther or isNested or isBoxed or isPaired
+	)
+IsMapped(left Text, right Text) Boolean
+	Sample.IsMapped("Dictionary(Text, Number)", "Texts") and Sample.IsMapped("Numbers", "Dictionary(Text, Number)")
+	(Sample.IsMapped("Dictionary(Text, Number)", "List(Numbers)") or Sample.IsMapped("Texts", "Numbers")) is false
+	isMap = left.StartsWith(ValueFits.MapOf)
+	element = Element(isMap then right else left)
+	isOne = element is not in ("", TypeName.Generic) and valued.IsList(element) is false
+	isOne and isMap is not right.StartsWith(ValueFits.MapOf)
 IsCoded(left Text, right Text) Boolean
 	Sample.IsCoded("Letter", "Number") and Sample.IsCoded("Number", "Character")
 	(Sample.IsCoded("Character", "Text") or Sample.IsCoded("Letter", "Row")) is false
