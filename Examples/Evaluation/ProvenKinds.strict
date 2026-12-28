@@ -40,3 +40,10 @@ IsSame(given Number or Numbers) Boolean
 	if given is Numbers
 		return given is (1, 2)
 	false
+IsAlike(given Number or Numbers, other Number or Numbers) Boolean
+	(ProvenKinds.IsAlike((1, 2), 5) or ProvenKinds.IsAlike(5, (1, 2)) or ProvenKinds.IsAlike(5, 6)) is false
+	ProvenKinds.IsAlike((1, 2), (1, 2)) and ProvenKinds.IsAlike(5, 5)
+	given is other
+IsLike(given Texts or Number, other Texts or Number) Boolean
+	(ProvenKinds.IsLike(("a", "b"), 5) or ProvenKinds.IsLike(5, ("a", "b"))) is false
+	given is other

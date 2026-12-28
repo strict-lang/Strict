@@ -8,7 +8,7 @@ Name(text) EitherSlot
 	slot.Name("w") is EitherSlot("w", 1)
 	EitherSlot(value, given = text)
 Tell Text
-	slot.Tell is "6"
+	slot.Tell is "6" and slot.Swap(0) to Text is "(0, 1)" and slot.Name("") to Text is "(, 1)"
 	slot.Name("ab").Tell is "ab2"
 	kept = given
 	kept is Text then kept + kept.Length else (kept + count) to Text

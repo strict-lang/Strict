@@ -88,8 +88,9 @@ IsRefused(entry InstructionEntry, kind Text) Boolean
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Text, List(Number)") is false
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Error|List(Number or Text)") is false
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Error|Text or List(Text)")
+	Equality(Same, 2).IsRefused(Same.method.instructions(2), "List(List(Text, Number)) or Number") is false
 	compared = kind.Replace(errorText, "")
-	choices = compared.Replace(", ", KindChecks.OrText).Split(KindChecks.OrText)
+	choices = (IsChoice(compared) then compared else compared.Replace(", ", KindChecks.OrText)).Split(KindChecks.OrText)
 	isRow = entry.kind is not in KindShapes.Comparisons and compared.StartsWith(list) is false and choices.Length > 1
 	(isRow or IsChoice(compared)) and KindChecks(function, position).IsMixed(choices) is false
 Order(entry InstructionEntry, kind Text) Texts
@@ -129,12 +130,13 @@ Call(kind Text, result Text, left Text, right Text) Texts
 	Equality(Failing, 2).Call("Error|Text", "q", "l", "r")(1).IndexOf("@strict_error_or_equal(l, r, qe)") > 0
 	Equality(Same, 2).Call("List(Text, Shape)", "%q", "%l", "%r").Last.IndexOf("pair_equal(%l, %r, %qk") > 0
 	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(0).StartsWith("    qe = func.constant @strict_text_equal")
+	Equality(Same, 2).Call("List(Text) or Number", "%q", "%l", "%r").Last.IndexOf("nested_List$oText$c$eNumber(") > 0
 	memory = MemoryEmission(function, position)
 	if kind.StartsWith(errorText)
 		values = Text.Combine((left, right, result + "e"), ", ")
 		call = IrText.Indent + result + " = func.call @strict_error_or_equal(" + values + ")"
 		return (memory.Constant(result + "e", Helper(kind.Replace(errorText, "")), comparing), call + listSignature)
-	if kind.StartsWith(list) is false
+	if IsChoice(kind) or kind.StartsWith(list) is false
 		return Name(kind, result) + memory.Call(result, Helper(kind), (left, right))
 	if Layout(function).Pair(kind).Length > 0
 		return Pair(kind, result, left, right)
@@ -192,9 +194,9 @@ Encode(kind Text) Text
 	kind.Replace("(", "$o").Replace(")", "$c").Replace(", ", "$p").Replace("/", "$s").Replace(KindChecks.OrText, "$e")
 IsChoice(kind Text) Boolean
 	Equality(Same, 2).IsChoice("Number or Text") and Equality(Same, 2).IsChoice("Text") is false
-	Equality(Same, 2).IsChoice("List(Number or Text)") is false
+	Equality(Same, 2).IsChoice("List(Number or Text)") is false and Equality(Same, 2).IsChoice("List(Text) or Number")
 	Equality(Same, 2).IsChoice("Couple(Text, List(Number or Text))") is false
-	kind.StartsWith(list) is false and KindChecks(function, position).IsEither(kind)
+	KindChecks(function, position).IsEither(kind)
 NameKind(kind Text) Text
 	Equality(Same, 2).NameKind("flat") is "strict_flat_equal"
 	Equality(Same, 2).NameKind("Shape") is ""

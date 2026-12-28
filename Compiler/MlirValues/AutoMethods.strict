@@ -127,8 +127,10 @@ IsSkipped(kind Text) Boolean
 Add(count Number, text Text, loaded Text, kind Text) Text
 	Sample.Add(0, "%x0", "%v", "Number") is "    %l1 = func.call @strict_list_add(%l0, %x0) : (f64, f64) -> f64"
 	Sample.Add(1, "%x1", "%v", "Shape").IndexOf("@strict_list_add_set(%l1, %x1, %v)") > 0
+	Sample.Add(1, "%x1", "%v", "Number or Text").IndexOf("@strict_list_add(%l1, %x1)") > 0
 	target = "    %l" + (count + 1) + funcCall
-	if Layout(function).Represent(kind) is in ("Number", "Boolean", "Character")
+	checks = KindChecks(function, 0)
+	if checks.IsNumeric(kind) or checks.IsEither(kind) and checks.IsMixed(kind.Split(KindChecks.OrText))
 		return target + "strict_list_add(%l" + count + ", " + text + f64F64F64
 	target + "strict_list_add_set(%l" + count + ", " + text + ", " + loaded + ") : (f64, f64, f64) -> f64"
 Convert(target Text, kind Text, loaded Text) Texts
@@ -201,7 +203,11 @@ Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
 	AutoMethods(Traits.Asking).Structure("Checker") is NestedText + "Checker"
 	AutoMethods(Traits.Asking).Structure("Logger") is Skip
+	constant open = List(TypeEntry) + TypeEntry("Strict/Any", List(MemberEntry), List(MethodEntry))
+	AutoMethods(EmitFunction(Sample.function, types = open)).Structure(TypeName.Any) is Skip
 	equality = Equality(function, 0)
+	if kind is TypeName.Any
+		return Skip
 	if equality.IsKnown(kind)
 		return strictAutomatic + function.Escape(kind)
 	for Traits(function.types, function.typeIndex).Candidates(function.TypeOf(kind, true))
