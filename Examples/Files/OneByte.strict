@@ -1,0 +1,8 @@
+has path Text
+constant written = OneByte("obj/output/OneByte.bin")
+Save(number) Bytes slow
+	File(written.path).Write(0) is not Error and File(written.path).ReadBytes is (0)
+	written.Save(7) is (7) and File(written.path).Length is 1
+	file = File(path)
+	file.Write(number)
+	file.ReadBytes

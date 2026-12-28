@@ -83,6 +83,19 @@ Merge(node Node, block CodeBlock) Node
 		return node
 	isSame = values.TypeOf(left, block) is values.TypeOf(right, block)
 	isSame then Node(NodeKind.List, "", left.children + right.children, node.line) else node
+Tell(node Node, wanted Text, block CodeBlock) Node
+	Plain.Tell(ValueCodegen.One, "Texts", CodeBlock.Empty) is ValueCodegen.One
+	Plain.Tell(ValueCodegen.Ones, "Texts", CodeBlock.Empty).text is "to"
+	constant row = Node(NodeKind.Identifier, "row")
+	constant rows = CodeBlock.Empty.Declare("row", "Numbers")
+	Plain.Tell(row, "Texts", rows) to Text is "row to Texts" and Plain.Tell(row, "Numbers", rows) is row
+	Plain.Tell(row, "Texts", CodeBlock.Empty.Declare("row", "Texts")) is row
+	Plain.Tell(row, "Text", CodeBlock.Empty.Declare("row", "Number")) is row
+	types = values.inference.types
+	source = values.TypeOf(node, block)
+	isTexts = types.IsPlural(wanted) and types.ElementType(wanted) is TypeName.Text and types.IsPlural(source)
+	isTold = isTexts and types.ElementType(source) is in (TypeName.Number, TypeName.Boolean)
+	isTold then Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, wanted)), node.line) else node
 Uses(node Node, name Text) Number
 	Plain.Uses(Reused.children(1), "part") is 1
 	Plain.Uses(Reused.children(1), "other") is 0

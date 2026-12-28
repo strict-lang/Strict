@@ -56,6 +56,12 @@ Hold(call Node, scope Scope) Text
 		return ""
 	isIndexed = IsIndexed(self, call.text, call.children.Length)
 	isIndexed then types.ElementType(types.DeclaredType(self, call.text, InheritedDepth)) else ""
+Narrow(arguments Texts) Texts
+	Sample.Narrow((TypeName.Text, TypeName.Number)) is (TypeName.Text, "Byte")
+	constant telling = Scope(("Tell", "Tell types", "Tell", "Tell types"), ("text", "Text", "bytes", "Bytes"))
+	Overloads(KnownTypes(Overloads.Presets, parameters = telling)).Chosen("Presets", "Tell", "Number") is 1
+	for arguments
+		value is TypeName.Number then "Byte" else value
 IsDirect(element Text, name Text) Boolean
 	Sample.IsDirect("Count", "Twice") and Sample.IsDirect("Count", "Missing") is false
 	Sample.IsDirect("List(Text, Number)", "Key") and Sample.IsDirect("Text", "Key") is false

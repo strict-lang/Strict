@@ -234,12 +234,13 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	element = values.inference.types.ElementType(parameter)
 	type = values.TypeOf(node, block)
 	types = values.inference.types
-	isLiteral = node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
-	fits = element is type or isLiteral and Overloads(types).IsAssignable(type, element, false)
+	isRaw = node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
+	fits = isRaw and Overloads(types).IsAssignable(type, element, false) or type is TypeName.Number and element is "Byte"
 	isSpelled = type is TypeName.Text and element is TypeName.Character
-	wraps = types.IsPlural(parameter) and fits and isSpelled is false
-	converted = ConversionCodegen(values).Convert(node, parameter, block)
-	values.Expression(wraps then Node(NodeKind.List, "", node) else converted, block, true)
+	wraps = types.IsPlural(parameter) and (element is type or fits) and isSpelled is false
+	told = ListJoins(values).Tell(node, wraps then "" else parameter, block)
+	converted = ConversionCodegen(values).Convert(told, wraps then element else parameter, block)
+	values.Expression(wraps then Node(NodeKind.List, "", converted) else converted, block, true)
 Group(node Node, first Number, parameters Number) Node
 	Plain.Group(Node(NodeKind.Call, "B", (ValueCodegen.One, ValueCodegen.One)), 0, 1).children.Length is 1
 	Plain.Group(ValueCodegen.Edits(0), 1, 1).children(1).Kind is NodeKind.Number

@@ -72,7 +72,8 @@ Chosen(owner Text, method Text, argumentTypes Texts) Number
 	exact = Ordinal(owner, method, argumentTypes, true)
 	if exact >= 0
 		return exact
-	widened = Ordinal(owner, method, argumentTypes, false)
+	isCounted = TypeName.Number is in argumentTypes and Ordinal(owner, method, argumentTypes, false) < 0
+	widened = Ordinal(owner, method, isCounted then Indexing(types).Narrow(argumentTypes) else argumentTypes, false)
 	IsIndexing(owner, method, argumentTypes, widened) then Number.NotFound else widened
 IsIndexing(owner Text, method Text, arguments Texts, ordinal Number) Boolean
 	ListFits.Sorts.IsIndexing("Sorter", "Sorted", List(Text) + TypeName.Number, 1)
