@@ -70,11 +70,13 @@ Build(folder Text) Text
 	Directory.Create(entered + "/.git") is not Error and Directory.Create(entered + "/Lib/native") is not Error
 	File(entered + "/Lib/native/Twice.c").Write("int Twice(int value) { return value * 2; }") is not Error
 	Adding.Build(entered + "/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
+	Adding.Build("obj/output/EnteredProject/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
 	project = folder.StartsWith(TypeSource.Root + "/") then "" else TypeSource.Project(folder)
 	home = Directory.Current
 	root = project is "" then TypeSource.Root else TypeSource.Absolute(TypeSource.Root)
+	full = TypeSource.Absolute(folder)
 	Directory.Change(project is "" then home else project)
-	inside = project is "" then folder else TypeSource.Inside(project, folder).Substring(2)
+	inside = project is "" then folder else TypeSource.Inside(project, full).Substring(2)
 	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, root)
 	library = built.StartsWith(BuiltText) then Version(built.Substring(BuiltText.Length)) else ""
 	Directory.Change(home)
