@@ -15443,13 +15443,27 @@
     %result = arith.select %isSmall, %small, %wide : f64
     return %result : f64
   }
-  // written by every thread that moves a list, on cache lines of its own: the values beside it are read at every
-  // allocation (strict_rc_enabled), 100 threads waited for that line a third of their time
-  llvm.mlir.global internal @strict_versions(dense<0> : tensor<16xi64>) {alignment = 128 : i64} : !llvm.array<16 x i64>
+  // how often this thread moved the items of a list, a loop that kept their address asks for the new one after that.
+  // Each thread has its own count: only the thread that runs the loop moves its list, a job of the pool moves only
+  // lists it made itself (strict_list_mine). One count for all lost writes, a loop then read items that had moved
+  llvm.mlir.global internal thread_local @strict_versions(0 : i64) : i64
+  func.func private @strict_versions_slot() -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %name = llvm.mlir.addressof @strict_versions : !llvm.ptr
+    %slot = "llvm.intr.threadlocal.address"(%name) : (!llvm.ptr) -> !llvm.ptr
+    return %slot : !llvm.ptr
+  }
   func.func private @strict_list_version() -> i64 {
-    %slot = llvm.mlir.addressof @strict_versions : !llvm.ptr
+    %slot = func.call @strict_versions_slot() : () -> !llvm.ptr
     %version = llvm.load %slot : !llvm.ptr -> i64
     return %version : i64
+  }
+  func.func private @strict_versions_raise() attributes {llvm.passthrough = ["alwaysinline"]} {
+    %slot = func.call @strict_versions_slot() : () -> !llvm.ptr
+    %version = llvm.load %slot : !llvm.ptr -> i64
+    %one = arith.constant 1 : i64
+    %next = arith.addi %version, %one : i64
+    llvm.store %next, %slot : i64, !llvm.ptr
+    return
   }
   // the items to iterate a list with, none for a list in format 9 (Bytes), strict_hoisted_byte_item reads those
   func.func private @strict_list_byte_items(%list: f64) -> !llvm.ptr {
@@ -15653,11 +15667,7 @@
     %directAt = arith.fptosi %index : f64 to i64
     %directSlot = llvm.getelementptr %directItems[%directAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%directSlot, %element) : (!llvm.ptr, f64) -> ()
-    %directVersions = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %directVersion = llvm.load %directVersions : !llvm.ptr -> i64
-    %directStep = arith.constant 1 : i64
-    %directNext = arith.addi %directVersion, %directStep : i64
-    llvm.store %directNext, %directVersions : i64, !llvm.ptr
+    func.call @strict_versions_raise() : () -> ()
     return %list : f64
   ^check_separate:
     %startBits = llvm.load %holder : !llvm.ptr -> f64
@@ -15736,11 +15746,7 @@
     func.call @strict_gc_written(%nextSlot) : (!llvm.ptr) -> ()
     llvm.store %element, %slot : f64, !llvm.ptr
     func.call @strict_gc_written(%slot) : (!llvm.ptr) -> ()
-    %versionSlot = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %version = llvm.load %versionSlot : !llvm.ptr -> i64
-    %step = arith.constant 1 : i64
-    %nextVersion = arith.addi %version, %step : i64
-    llvm.store %nextVersion, %versionSlot : i64, !llvm.ptr
+    func.call @strict_versions_raise() : () -> ()
     %result = func.call @strict_bits(%block) : (!llvm.ptr) -> f64
     return %result : f64
   ^copy:
@@ -16947,11 +16953,7 @@
     llvm.store %movedBits, %holder : f64, !llvm.ptr
     %view = llvm.getelementptr %holder[-16] : (!llvm.ptr) -> !llvm.ptr, i8
     func.call @strict_gc_written_in(%holder, %view) : (!llvm.ptr, !llvm.ptr) -> ()
-    %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %version = llvm.load %versions : !llvm.ptr -> i64
-    %step = arith.constant 1 : i64
-    %next = arith.addi %version, %step : i64
-    llvm.store %next, %versions : i64, !llvm.ptr
+    func.call @strict_versions_raise() : () -> ()
     return %moved : !llvm.ptr
   }
   // appends element to the items of holder that used of them so far (growing them when full) and returns the count
@@ -17010,11 +17012,7 @@
     llvm.store %larger, %capslot : f64, !llvm.ptr
     cf.cond_br %bump, ^bumpVersion(%readyBytes : i64), ^checkOutgrown(%readyBytes : i64)
   ^bumpVersion(%bumpBytes: i64):
-    %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %version = llvm.load %versions : !llvm.ptr -> i64
-    %versionStep = arith.constant 1 : i64
-    %nextVersion = arith.addi %version, %versionStep : i64
-    llvm.store %nextVersion, %versions : i64, !llvm.ptr
+    func.call @strict_versions_raise() : () -> ()
     cf.br ^checkOutgrown(%bumpBytes : i64)
   ^checkOutgrown(%outBytes: i64):
     cf.cond_br %leaf, ^store, ^releaseOld(%outBytes : i64)
@@ -19294,11 +19292,7 @@
     %viewPtr = llvm.inttoptr %viewAddr : i64 to !llvm.ptr
     func.call @strict_gc_written_in(%holder, %viewPtr) : (!llvm.ptr, !llvm.ptr) -> ()
     llvm.store %larger, %capacityslot : f64, !llvm.ptr
-    %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %version = llvm.load %versions : !llvm.ptr -> i64
-    %versionStep = arith.constant 1 : i64
-    %nextVersion = arith.addi %version, %versionStep : i64
-    llvm.store %nextVersion, %versions : i64, !llvm.ptr
+    func.call @strict_versions_raise() : () -> ()
     cf.br ^place
   ^place:
     %hasRight = arith.cmpf ogt, %rightLength, %zero : f64
