@@ -1,23 +1,30 @@
 has files List(BuiltFile)
 constant trial = TypeSource.Absolute("obj/output/Gone")
 constant parts = trial + "/obj/Old.test.emitted.parts"
-constant foreign = trial + "/obj/Old.test.emitted.parts/Mine.txt"
+constant foreign = parts + "/Mine.txt"
 constant first = parts + "/1.emitted"
 constant next = trial + "/Next.lock"
 constant isMade = Directory.Create(parts) is not Error and File(first).Write("x") is not Error
-constant Sample = GoneFiles(List(BuiltFile) + BuiltFile.From(ListedFile(first, 0, 1), trial))
 constant objFolder = "/obj"
-constant batch = 40
+Sample GoneFiles slow
+	isMade and GoneFiles.Sample.files.First.file.Place is first
+	GoneFiles(List(BuiltFile) + BuiltFile.From(ListedFile(first, File(first).Length, File(first).Modified)))
 Remove(deadline Number) Number slow
-	isMade and Sample.Remove(0) is 0 and File(first).Exists
-	File(foreign).Write("x") is not Error and Sample.Remove(1e9) is 1 and File(first).Exists is false
+	isMade and GoneFiles.Sample.Remove(0) is 0 and File(first).Exists
+	File(foreign).Write("x") is not Error and GoneFiles.Sample.Remove(1e9) is 1 and File(first).Exists is false
 	File(foreign).Exists and File(foreign).Delete is not Error
-	Sample.Remove(1e9) >= 0 and Directory.Exists(parts) is false
+	GoneFiles.Sample.Remove(1e9) is 0 and Directory.Exists(parts) is false
 	removed = Delete(deadline)
-	Clear
+	for files
+		parent = Path(value.file.Place).PathOnly.text
+		isLast = index + 1 is files.Length or Path(files(index + 1).file.Place).PathOnly.text is not parent
+		if isLast and parent.EndsWith(objFolder) is false
+			ignore(OpenedFile.IsFolderRemoved(parent))
 	removed
 Delete(deadline Number) Number slow
-	GoneFiles(List(BuiltFile) + BuiltFile.Sample).Delete(0) is 0
+	Directory.Create(parts) is not Error and File(first).Write("x") is not Error and GoneFiles.Sample.Delete(0) is 0
+	constant old = GoneFiles.Sample
+	File(first).Write("xy") is not Error and old.Delete(1e9) is 0 and File(first).ReadText is "xy"
 	mutable held = ""
 	mutable isFree = true
 	mutable removed = 0
@@ -25,32 +32,15 @@ Delete(deadline Number) Number slow
 		if value.Lock is not held
 			isFree = HasSwitched(held, value.Lock, isFree)
 			held = value.Lock
-		if isFree and Process.Elapsed < deadline and File(value.file.Place).Delete is not Error
+		if isFree and Process.Elapsed < deadline and value.file.IsRemoved
 			removed = removed + 1
 	HasSwitched(held, "", isFree) then removed else 0
 HasSwitched(held Text, wanted Text, isFree Boolean) Boolean slow
-	Sample.HasSwitched("", next, true) and File(next).Exists
-	Sample.HasSwitched(next, "", true) and File(next).Exists is false
+	GoneFiles.Sample.HasSwitched("", next, true) and File(next).Exists
+	GoneFiles.Sample.HasSwitched(next, "", true) and File(next).Exists is false
 	ignore(isFree then IsFreed(held) else false)
 	wanted is "" or File(wanted).IsLocked
 IsFreed(lock Text) Boolean slow
-	Sample.IsFreed("") and File(next).IsLocked and Sample.IsFreed(next)
+	GoneFiles.Sample.IsFreed("") and File(next).IsLocked and GoneFiles.Sample.IsFreed(next)
 	File(next).Exists is false
 	lock is "" or File(lock).Delete is not Error
-Clear slow
-	GoneFiles(List(BuiltFile)).Clear is not Error
-	mutable folders = List(Mutable(Text))
-	for files
-		parent = Path(value.file.Place).PathOnly.text
-		if parent.EndsWith(objFolder) is false and (folders.Length is 0 or folders.Last is not parent)
-			folders.Add(parent)
-	unique = folders.Unique
-	for Range(0, (unique.Length / batch).Ceiling)
-		Fold(unique.Slice(value * batch, batch.Minimum(unique.Length - value * batch)))
-Fold(folders Texts) slow
-	Directory.Create(trial + "/Empty") is not Error and Sample.Fold(List(Text) + (trial + "/Empty")) is not Error
-	Directory.Exists(trial + "/Empty") is false
-	quoted = "\"" + Text.Combine(folders, "\" \"") + "\""
-	isWindows = Process.OperatingSystem is "Windows"
-	command = isWindows then "/c rd " + quoted.Replace("/", "\\") else quoted
-	ignore(Process.RunTool(isWindows then "cmd" else "rmdir", command))

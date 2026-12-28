@@ -1,40 +1,51 @@
 has logger
 has folder Text
 has home Text
-has mode = ""
+has mode = "list"
 constant Command = "sweep"
-constant Switch = "STRICT_SWEEP"
-constant Telling = "list"
-constant Full = "full"
+constant telling = "list"
+constant removing = "remove"
+constant Emptying = "remove-all"
+constant modes = (telling, removing, Emptying)
 constant mark = "/obj/Builds.swept"
 constant objFolder = "/obj"
 constant libraryInner = "/Strict"
 constant windows = "Windows"
-constant trial = TypeSource.Absolute("obj/output/Sweeping")
+constant trial = TypeSource.Absolute(Directory.Temporary) + "/Sweeping"
 constant own = trial + "/Own"
 constant library = own + InstalledLibrary.Folder
 constant longest = 300
 constant cmd = "cmd"
-constant Sample = SweepBuilds(Logger, trial, trial)
+constant Sample = SweepBuilds(Logger, trial, trial, Emptying)
 constant math = trial + "/Math"
 constant parts = math + "/obj/Old.test.emitted.parts"
-constant foreign = math + "/obj/Mine.txt"
-constant isMade = Directory.Create(parts) is not Error and File(parts + "/1.emitted").Write("x") is not Error and File(foreign).Write("x") is not Error
+constant ours = parts + "/1.emitted"
+constant foreign = math + "/obj/Old.test.mlir"
 Of(arguments Texts, root Text) SweepBuilds
-	SweepBuilds.Of(List(Text) + Command, trial) is Sample and SweepBuilds.Of((Command, trial), trial) is Sample
-	SweepBuilds.Of((Command, trial, Full), trial).mode is Full
+	SweepBuilds.Of(List(Text) + Command, trial) is SweepBuilds(Logger, trial, trial)
+	SweepBuilds.Of((Command, trial, Emptying), trial) is Sample
+	SweepBuilds.Of((Command, trial, removing, "x"), trial).mode is "remove x"
 	SweepBuilds(
 		Logger,
 		TypeSource.Absolute(arguments.Length > 1 then arguments(1) else root),
 		root,
-		arguments.Length > 2 then arguments(2) else ""
+		arguments.Length > 2 then Text.Combine(arguments.Slice(2, arguments.Length - 2), " ") else telling
 	)
+IsMade Boolean slow
+	Sample.IsMade
+	Directory.Create(parts)
+	Directory.Create(trial + objFolder)
+	File(ours).Write("x")
+	File(foreign).Write("x")
+	File(math + "/Old.strict").Write("has number")
+	list = File(math + objFolder + "/" + StoredFile.WrittenList)
+	list.Write(BuildList(math + objFolder).DescribeFile(ours)) is not Error
 IsHome Boolean
 	Sample.IsHome and SweepBuilds(Logger, math, trial).IsHome is false
 	RealPath.Key(folder) is RealPath.Key(home)
 IsDue(place Text, now = Time.Now) Boolean slow
-	isMade and Sample.IsDue(trial + "/Missing") is false
-	Directory.Create(trial + objFolder) is not Error and File(trial + mark).Delete is not Error
+	Sample.IsMade and Sample.IsDue(trial + "/Missing") is false
+	Sample.IsMade and File(trial + mark).Delete is not Error
 	Sample.IsDue(trial) is false and File(trial + mark).Exists and Sample.IsDue(trial) is false
 	Sample.IsDue(trial, Time.Now + 4000)
 	marker = File(place + mark)
@@ -43,61 +54,61 @@ IsDue(place Text, now = Time.Now) Boolean slow
 	if Directory.Exists(place + objFolder)
 		marker.Write("")
 	false
-Start slow
-	File(trial + mark).Delete is not Error and Sample.Start is not Error
-	if Process.Variable(Switch) is not "1"
+Start(now = Time.Now) slow
+	Sample.IsMade and File(trial + mark).Write("kept") is not Error
+	Process.ChangeVariable(StoredFile.Switch, "") is not Error and Sample.Start(Time.Now + 7200) is not Error
+	File(trial + mark).ReadText is "kept" and File(ours).Exists
+	if Process.Variable(StoredFile.Switch) is not "1"
 		return
-	isOwnDue = folder is not "" and IsDue(folder)
-	isHomeDue = IsHome is false and Directory.Exists(home + InstalledLibrary.Folder) and IsDue(home)
+	isOwnDue = folder is not "" and IsDue(folder, now)
+	isHomeDue = IsHome is false and Directory.Exists(home + InstalledLibrary.Folder) and IsDue(home, now)
 	if (isOwnDue or isHomeDue) is false
 		return
 	File((isOwnDue then folder else home) + mark).Write("started")
 	executable = Process.Current.executable
-	given = " " + Command + " \"" + (isOwnDue then folder else home) + "\""
+	given = " " + Command + " \"" + (isOwnDue then folder else home) + "\" " + removing
 	if Process.OperatingSystem is windows
 		line = "/c \"\"" + executable + "\"" + given + " >nul 2>&1\""
 		return CommandLimit(List(Text) + Command).Detach(Process.Find(cmd), line)
 	ignore(Process.RunTool("sh", "-c \"nohup '" + executable + "'" + given.Replace("\"", "'") + " >/dev/null 2>&1 &\""))
 Run slow
-	isMade and Sample.Run is not Error and File(foreign).Exists
-	File(trial + mark).ReadText.StartsWith("Removed 0 files")
+	Sample.IsMade and SweepBuilds(Logger, trial, trial, "LIST").Run is Error
+	SweepBuilds(Logger, trial, trial).Run is not Error and File(ours).Exists
+	SweepBuilds(Logger, trial + "/Missing", trial).Run is Error
+	Sample.Run is not Error and File(ours).Exists is false and File(foreign).Exists
+	File(trial + mark).ReadText.StartsWith("Removed 1 files")
+	if mode is not in modes or Directory.Exists(folder) is false
+		return Error("SweepUnknown: " + folder + " " + mode + ", use strict sweep <folder> " + Text.Combine(modes, " or "))
 	lock = File(folder + mark + ".lock")
-	if Directory.Exists(folder + objFolder) is false or mode is not Telling and lock.IsLocked is false
+	if Directory.Exists(folder + objFolder) is false or mode is not telling and lock.IsLocked is false
 		return
 	ignore(Process.Lower(true))
 	told = "Removed " + Sweep(longest) + " files of old builds in " + folder
-	if mode is Telling
+	if mode is telling
 		return
 	File(folder + mark).Write(told)
 	logger.Log(told)
 	lock.Delete
 Sweep(seconds Number) Number slow
-	Sample.Sweep(9) is 0
-	files = Files(Places)
+	Directory.Delete(trial) is not Error and Sample.Sweep(9) is 0
+	files = Files(SweepPlaces(folder).Places)
 	deadline = Process.Elapsed + seconds
-	tags = mode is Full then List(Text) else Tags
+	tags = mode is Emptying then List(Text) else Tags
 	mutable removed = 0
 	for KeepRule.Others
 		removed = removed + Remove(OldBuilds(Only(files, value), Limit(KeepRule.Of(value)), Time.Now, tags), deadline)
 	removed = removed + Fronts(files, false, deadline)
 	IsHome then removed + Libraries(deadline) else removed
 Limit(rule KeepRule) KeepRule
-	Sample.Limit(KeepRule.Of("Project")).bytes is 2e9
-	SweepBuilds(Logger, trial, trial, Full).Limit(KeepRule.Of("Project")).bytes is 0
-	mode is Full then rule.Emptied else rule
-Places Texts slow
-	trial is in Sample.Places
-	found = Process.RunTool("git", "-C \"" + folder + "\" ls-files -- \"obj/*\" \"*/obj/*\"").Output.Replace("\r", "")
-	for (List(Text) + folder + (folder + objFolder) + ResolveCheck.Tree(folder)).Unique
-		inner = value is folder then "" else value.Substring(folder.Length + 1) + "/"
-		if Directory.Exists(value + objFolder) and ("\n" + found).IndexOf("\n" + inner + "obj/") < 0
-			value
+	SweepBuilds(Logger, trial, trial, removing).Limit(KeepRule.Of("Project")).bytes is 2e9
+	Sample.Limit(KeepRule.Of("Project")).bytes is 0
+	mode is Emptying then rule.Emptied else rule
 Files(places Texts) List(BuiltFile) slow
-	isMade and Sample.Files(List(Text) + math).Length is 1
-	for place, listed in places, ListedFile.All(place + objFolder)
-		built = BuiltFile.From(listed, place)
-		if built.kind is not ""
-			built
+	Sample.IsMade and SweepBuilds(Logger, trial, trial).Files(List(Text) + math).Length is 1
+	for places
+		listed = BuildList(value + objFolder)
+		for mode is telling then listed.Files else listed.Take
+			BuiltFile.From(value)
 Only(files List(BuiltFile), kind Text) List(BuiltFile)
 	Sample.Only(List(BuiltFile) + BuiltFile.Sample, BuildName.Product).Length is 1
 	Sample.Only(List(BuiltFile) + BuiltFile.Sample, BuildName.Stage).Length is 0
@@ -119,15 +130,13 @@ Fronts(files List(BuiltFile), isOlder Boolean, deadline Number) Number slow
 	removed
 Libraries(deadline Number) Number slow
 	Sample.Libraries(0) is 0 and Directory.Create(library + "/5/Strict/obj") is not Error
-	File(library + "/5/Strict/obj/Project_3_4_5.links").Write("x") is not Error
 	SweepBuilds(Logger, own, own).Versions is ("5") and SweepBuilds(Logger, own, own).Libraries(1e9) is 0
-	SweepBuilds(Logger, own, own).Files(List(Text) + (library + "/5/Strict")).First.kind is "Project"
 	installed = InstalledLibrary(Installed).Noted
 	mutable removed = 0
 	for Versions
 		place = home + InstalledLibrary.Folder + "/" + value + libraryInner
 		isInstalled = installed.IndexOf("/" + value + "/") >= 0
-		removed = removed + Fronts(Files(List(Text) + place), isInstalled is false, deadline)
+		removed = removed + Fronts(Files(SweepPlaces(home).Chosen(place)), isInstalled is false, deadline)
 	removed
 Versions Texts slow
 	Sample.Versions.Length is 0
@@ -136,10 +145,12 @@ Versions Texts slow
 		if BuildName.IsNumbered(name)
 			name
 Remove(old OldBuilds, deadline Number) Number slow
-	isMade and Sample.Remove(OldBuilds(Sample.Files(List(Text) + math), KeepRule("product"), 0), 0) is 0
+	Sample.IsMade and Sample.Remove(OldBuilds(Sample.Files(List(Text) + math), KeepRule("product"), 0), 0) is 0
 	Sample.Remove(OldBuilds(Sample.Files(List(Text) + math), KeepRule("product"), Time.Now + 60), 1e9) is 1
 	Directory.Exists(parts) is false and File(foreign).Exists
-	if mode is Telling
+	if mode is telling
+		for old.Gone
+			logger.Log(value.file.Place)
 		ignore(old.files.Length > 0 then logger.Log(old.Describe) else 0)
 		return 0
 	GoneFiles(old.Gone).Remove(deadline)

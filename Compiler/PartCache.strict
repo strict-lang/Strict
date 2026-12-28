@@ -48,7 +48,9 @@ IsCurrent(part Text, key Text) Boolean slow
 Seal(part Text) Text slow
 	File("obj/output/Sealed.owned").Write("k") is not Error and PartCache.Seal("obj/output/Sealed") is "k"
 	owned = File(part + ownedExtension).ReadText.Split(WholeFile.ContentMark).First
-	File(part + ownedExtension).Write(owned + WholeFile(part + ".o").Content)
+	isSealed = File(part + ownedExtension).Write(owned + WholeFile(part + ".o").Content) is not Error
+	StoredFile(part + ".o").NoteWritten
+	StoredFile(part + ownedExtension).NoteWritten(isSealed)
 	owned
 IsCopied(source Text, into Text) Boolean slow
 	Directory.Create("obj/output/PartCopy") is not Error
@@ -101,7 +103,10 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	if bytes.Length is 0
 		return false
 	File(part + ownedExtension).Delete
-	File(part + ".o").Write(bytes) is not Error and File(part + ownedExtension).Write(key + content) is not Error
+	isWhole = File(part + ".o").Write(bytes) is not Error and File(part + ownedExtension).Write(key + content) is not Error
+	StoredFile(part + ".o").NoteWritten(isWhole)
+	StoredFile(part + ownedExtension).NoteWritten(isWhole)
+	isWhole
 Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error

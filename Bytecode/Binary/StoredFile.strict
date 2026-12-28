@@ -7,6 +7,10 @@ constant device = ("ptx", "fatbin", "cubin", "hsaco", "key")
 constant home = "obj/output/StoredFile"
 constant objFolder = "/obj"
 constant shown = 10
+constant WrittenList = "Builds.written"
+constant Switch = "STRICT_SWEEP"
+constant listed = home + "/Listed/obj/A.o"
+constant inner = objFolder + "/"
 constant paid = home + "/obj/Replies.json"
 constant isReady = Directory.Create(home + "/obj/Skills") is not Error and File(paid).Write("paid") is not Error and File(home + "/obj/Skills/A.strictbinary").Write("paid") is not Error
 IsOwn Boolean slow
@@ -50,6 +54,42 @@ HasFolded Boolean slow
 	Directory.Exists(home + "/Folded") and Directory.Delete(home + "/Folded") is not Error
 	folder = Path(path).PathOnly.text
 	folder is not "" and Directory.Create(folder) is not Error
+Listed Text
+	StoredFile("Math/obj/A.o").Listed is "A.o" and StoredFile("obj/A.lto.parts/3.o").Listed is "A.lto.parts/3.o"
+	StoredFile("C:\\s\\obj\\output\\obj\\A.o").Listed is "A.o" and StoredFile("Math/A.o").Listed is ""
+	StoredFile("obj/trial/A.o").Listed is "" and StoredFile("obj/A.parts/B/A.o").Listed is ""
+	StoredFile("obj/Builds.known").Listed is "" and StoredFile("obj/../A.o").Listed is ""
+	placed = "/" + path.Replace("\\", "/")
+	at = placed.LastIndexOf(inner)
+	name = at < 0 then "" else placed.Substring(at + inner.Length)
+	parts = name.Split("/")
+	isPlaced = parts.Length is 1 or parts.Length is 2 and parts.First.EndsWith(".parts")
+	isPlaced and name.StartsWith("Builds.") is false then name else ""
+Line(source Text) Text slow
+	Process.ChangeVariable(Switch, "1") is not Error and File(paid).Write("paid") is not Error
+	StoredFile("obj/A.o").Line(paid) is "4\t" + File(paid).Modified + "\tA.o\n" and StoredFile("A.o").Line(paid) is ""
+	Process.ChangeVariable(Switch, "") is not Error and StoredFile("obj/A.o").Line(paid) is ""
+	name = Process.Variable(Switch) is "1" then Listed else ""
+	time = name is "" then 0 else File(source).Modified
+	time is 0 then "" else "" + File(source).Length + "\t" + time + "\t" + name + "\n"
+Note(line Text) slow
+	Directory.Create(home + "/Listed/obj") is not Error and File(home + "/Listed/obj/" + WrittenList).Delete is not Error
+	StoredFile(listed).Note("a\n") is not Error and StoredFile(listed).Note("") is not Error
+	StoredFile(listed).Note("b\n") is not Error
+	File(home + "/Listed/obj/" + WrittenList).ReadText is "a\nb\n"
+	if line is ""
+		return
+	placed = path.Replace("\\", "/")
+	ignore(File(placed.Substring(0, placed.Length - Listed.Length) + WrittenList).Append(line) is Error)
+NoteWritten(isWritten = true) slow
+	Process.ChangeVariable(Switch, "") is not Error and File(home + "/Listed/obj/" + WrittenList).Delete is not Error
+	StoredFile(listed).NoteWritten is not Error and File(home + "/Listed/obj/" + WrittenList).Exists is false
+	Process.ChangeVariable(Switch, "1") is not Error and File(listed).Write("a") is not Error
+	StoredFile(listed).NoteWritten(false) is not Error and File(home + "/Listed/obj/" + WrittenList).Exists is false
+	StoredFile(listed).NoteWritten is not Error and File(home + "/Listed/obj/" + WrittenList).Exists
+	Process.ChangeVariable(Switch, "") is not Error
+	if isWritten
+		Note(Line(path))
 IsEmpty Boolean slow
 	StoredFile("Missing").IsEmpty and StoredFile("Math").IsEmpty is false
 	isReady and StoredFile(home + "/obj").IsEmpty is false

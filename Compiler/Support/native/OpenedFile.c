@@ -1,0 +1,103 @@
+/* Removes a file only when it still is what strict wrote. Size and time are read from the opened file and the same handle
+   removes it, so a file somebody wrote anew in between stays. Links and what lies behind a linked folder stay too. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+#include <string.h>
+#include "strict.h"
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif !defined(__wasm__)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+/* The runtime tells a time in seconds as a double, a text of it is exact to less than a microsecond */
+static int is_same_time(double left, double right)
+{
+	double apart = left - right;
+	return apart < 1e-6 && apart > -1e-6;
+}
+
+#if defined(_WIN32)
+static int is_link(const char* path)
+{
+	DWORD attributes = GetFileAttributesA(path);
+	return attributes == INVALID_FILE_ATTRIBUTES || attributes & FILE_ATTRIBUTE_REPARSE_POINT;
+}
+static HANDLE opened(const char* path, DWORD access)
+{
+	return CreateFileA(path, access | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+		FILE_FLAG_OPEN_REPARSE_POINT, 0);
+}
+static int is_same(HANDLE file, double size, double time)
+{
+	BY_HANDLE_FILE_INFORMATION known;
+	const DWORD others = FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY;
+	if (!GetFileInformationByHandle(file, &known) || known.dwFileAttributes & others)
+		return 0;
+	int64_t ticks = (int64_t)known.ftLastWriteTime.dwHighDateTime << 32 | known.ftLastWriteTime.dwLowDateTime;
+	double bytes = (double)known.nFileSizeHigh * 4294967296.0 + known.nFileSizeLow;
+	return bytes == size && is_same_time((double)(ticks - 116444736000000000ll) / 1e7, time);
+}
+static int removed(const char* path, double size, double time, int isRemoving)
+{
+	HANDLE file = opened(path, isRemoving ? DELETE : 0);
+	if (file == INVALID_HANDLE_VALUE)
+		return 0;
+	FILE_DISPOSITION_INFO gone = { TRUE };
+	int isDone = is_same(file, size, time) &&
+		(!isRemoving || SetFileInformationByHandle(file, FileDispositionInfo, &gone, sizeof(gone)));
+	CloseHandle(file);
+	return isDone;
+}
+static int is_folder_removed(const char* path) { return !is_link(path) && RemoveDirectoryA(path); }
+#elif !defined(__wasm__)
+static int is_link(const char* path)
+{
+	struct stat known;
+	return lstat(path, &known) != 0 || S_ISLNK(known.st_mode);
+}
+static int removed(const char* path, double size, double time, int isRemoving)
+{
+	struct stat known;
+	if (lstat(path, &known) != 0 || !S_ISREG(known.st_mode) || !(known.st_mode & S_IWUSR))
+		return 0;
+#if defined(__APPLE__)
+	double written = (double)known.st_mtimespec.tv_sec + (double)known.st_mtimespec.tv_nsec / 1e9;
+#else
+	double written = (double)known.st_mtim.tv_sec + (double)known.st_mtim.tv_nsec / 1e9;
+#endif
+	return (double)known.st_size == size && is_same_time(written, time) && (!isRemoving || unlink(path) == 0);
+}
+static int is_folder_removed(const char* path) { return !is_link(path) && rmdir(path) == 0; }
+#else
+static int is_link(const char* path) { return 1; }
+static int removed(const char* path, double size, double time, int isRemoving) { return 0; }
+static int is_folder_removed(const char* path) { return 0; }
+#endif
+
+/* The folder of the file has to be a real one, only the last part of a path is opened without following it */
+static int is_behind_link(const char* path)
+{
+	char folder[4096];
+	const char* end = strrchr(path, '/');
+	if (!end || end == path || (size_t)(end - path) >= sizeof(folder))
+		return 1;
+	memcpy(folder, path, end - path);
+	folder[end - path] = 0;
+	return is_link(folder);
+}
+
+STRICT_EXPORT double OpenedFile_IsLink(double self, double path) { return is_link(strict_text(path)); }
+STRICT_EXPORT double OpenedFile_IsSame(double self, double path, double size, double time)
+{
+	return removed(strict_text(path), size, time, 0);
+}
+STRICT_EXPORT double OpenedFile_IsRemoved(double self, double path, double size, double time)
+{
+	const char* name = strict_text(path);
+	return !is_behind_link(name) && removed(name, size, time, 1);
+}
+STRICT_EXPORT double OpenedFile_IsFolderRemoved(double self, double path) { return is_folder_removed(strict_text(path)); }

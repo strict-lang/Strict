@@ -1,0 +1,56 @@
+has place Text
+constant seconds = CommandLimit.Scale(120)
+constant Main = "/obj/Game.mlir"
+constant Others = ("/obj/Game.emitted", "/obj/Game-0.o", "/obj/Game.emitted.parts/3.emitted")
+constant Removing = "remove-all"
+constant Mark = "/obj/Builds.swept"
+constant Program = "/Main.strict"
+constant Inner = "/obj"
+constant quote = "\""
+constant gap = "\" "
+constant between = "\" \""
+constant noTool = "missingStrictTool"
+constant IsWindows = Process.OperatingSystem is "Windows"
+constant All = Others + Main
+Ask(tool Text, command Text) slow
+	PlantedFolder.Ask(noTool, "") is Error
+	asked = Process.RunTool(tool, command, seconds)
+	if asked.exitCode is not 0
+		return Error("ToolFailed: " + tool + " " + command + ": " + asked.Output + asked.error)
+Plant slow
+	Directory.Create(place + "/obj/Game.emitted.parts")
+	File(place + Program).Write("has logger\nRun\n\tlogger.Log(1)")
+	mutable lines = List(Mutable(Text))
+	for All
+		File(place + value).Write("ours")
+		lines.Add(BuildList(place + Inner).DescribeFile(place + value))
+	File(place + Inner + "/" + StoredFile.WrittenList).Write(Text.Combine(lines, "\n"))
+PlantRepository slow
+	Directory.Create(place)
+	AskGit("init -q")
+	Plant
+AskGit(command Text) slow
+	Ask("git", "-C \"" + place + gap + command)
+CountFailed(word Text) Number slow
+	Process.RunTool(CheckTests.Tool, "sweep \"" + place + gap + word, seconds).exitCode
+Expect(label Text, isKept Boolean) slow
+	for All
+		if File(place + value).Exists is not isKept
+			return Error("SweptWrong: " + label + ": " + place + value + (isKept then " is gone" else " is left"))
+Judge(label Text, isKept Boolean) slow
+	if CountFailed(Removing) > 0
+		return Error("SweepFailed: " + label)
+	Expect(label, isKept)
+Link(name Text, target Text) slow
+	placed = place + name
+	windows = "/c mklink /J \"" + (placed + between + target).Replace("/", "\\") + quote
+	Ask(IsWindows then "cmd" else "ln", IsWindows then windows else "-s \"" + target + between + placed + quote)
+Build slow
+	Ask(CheckTests.Tool, "build \"" + place + Program + "\"")
+MakeOld slow
+	File(place + Mark).Write("kept")
+	command = "\"(Get-Item '" + place + Mark + "').LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-2)\""
+	shell = IsWindows then "powershell" else "touch"
+	Ask(shell, IsWindows then "-NoProfile -Command " + command else "-t 202001010000 \"" + place + Mark + "\"")
+ReadMark Text slow
+	File(place + Mark).ReadText

@@ -1,0 +1,61 @@
+has folder Text
+constant trial = "obj/output/BuildList/obj"
+constant Sample = BuildList(trial)
+constant first = trial + "/A.o"
+constant second = trial + "/B.o"
+constant lists = (Known, Taken, written)
+constant Known = "/Builds.known"
+constant Taken = "/Builds.taken"
+constant written = "/" + StoredFile.WrittenList
+constant lock = "/Builds.known.lock"
+constant isMade = Directory.Create(trial) is not Error and File(first).Write("a") is not Error and File(second).Write("b") is not Error
+constant isEmpty = File(trial + Known).Delete is not Error and File(trial + Taken).Delete is not Error
+Line(file ListedFile) Text
+	Sample.Line(ListedFile(first, 1, 5)) is "1\t5\tA.o"
+	"" + file.Size + "\t" + file.Time + "\t" + file.Place.Substring(folder.Length + 1)
+DescribeFile(place Text) Text slow
+	isMade and Sample.DescribeFile(first) is "1\t" + File(first).Modified + "\tA.o"
+	Line(ListedFile(place, File(place).Length, File(place).Modified))
+Files List(ListedFile) slow
+	isMade and isEmpty and File(trial + written).Write(("x", Sample.DescribeFile(first))) is not Error
+	File(trial + written).Append("\n" + Sample.DescribeFile(second)) is not Error
+	Sample.Files.Length is 2 and Sample.Files.First.Place is first
+	File(trial + written).Write((Sample.DescribeFile(first), "2\t5\tA.o")) is not Error and Sample.Files.Length is 0
+	File(trial + Known).Write("2\t5\tA.o") is not Error
+	File(trial + written).Write(Sample.DescribeFile(first)) is not Error
+	Sample.Files.Length is 1 and File(trial + Known).Delete is not Error
+	mutable files = Dictionary(Text, ListedFile)
+	for list, listed in lists, Read(folder + list)
+		files(listed.Place) = listed
+	for files
+		listed = value.Value
+		if OpenedFile.IsSame(listed.Place, listed.Size, listed.Time)
+			listed
+Format(files List(ListedFile)) Text
+	Sample.Format((ListedFile(first, 1, 5), ListedFile(second, 2, 6))) is "1\t5\tA.o\n2\t6\tB.o"
+	mutable lines = List(Mutable(Text))
+	for files
+		lines.Add(Line(value))
+	Text.Combine(lines, "\n")
+Read(path Text) List(ListedFile) slow
+	Sample.Read("obj/output/Missing").Length is 0
+	File(trial + Taken).Write("x\n1\t5\tA.o\n1\t5") is not Error and Sample.Read(trial + Taken).Length is 1
+	File(trial + Taken).Delete is not Error
+	for File(path).Exists then File(path).ReadLines else List(Text)
+		listed = ListedFile.Parse(value, folder)
+		if listed.Place is not ""
+			listed
+Take List(ListedFile) slow
+	isMade and isEmpty and File(trial + written).Write(List(Text) + Sample.DescribeFile(first)) is not Error
+	Sample.Take.Length is 1 and File(trial + written).Exists is false and File(trial + Taken).Exists is false
+	File(trial + Known).ReadText is Sample.DescribeFile(first) and Sample.Take.Length is 1
+	File(trial + Taken).Write(Sample.DescribeFile(second)) is not Error and Sample.Take.Length is 2
+	if File(folder + lock).IsLocked is false
+		return List(ListedFile)
+	if File(folder + Taken).Exists is false and File(folder + written).Exists
+		ignore(File(folder + written).Rename(folder + Taken) is Error)
+	listed = Files
+	if WholeFile(folder + Known).Write(Format(listed)) is not Error
+		File(folder + Taken).Delete
+	File(folder + lock).Delete
+	listed

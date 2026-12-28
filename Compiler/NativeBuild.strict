@@ -257,6 +257,7 @@ Link(base Text, tools Toolchain, reused = "") Text slow
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target, reused)
 	if built.StartsWith(builtText)
+		StoredFile(target).NoteWritten
 		way = File(base + ".ll").Exists then " in one piece" else " in parts"
 		Phases.Step("Compiled and linked" + (tools.isReleased and tools.isWeb is false then way else ""), 0)
 	isReplaced = isKept is false and stage is "" and tools.isWeb is false and built.StartsWith(builtText)

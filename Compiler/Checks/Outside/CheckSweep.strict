@@ -1,13 +1,14 @@
 has logger
 constant seconds = CommandLimit.Scale(120)
 constant server = "STRICT_SERVER"
-constant variables = (server, "STRICT_SLOT", LaterTests.Switch)
+constant variables = (server, "STRICT_SLOT", LaterTests.Switch, StoredFile.Switch)
 constant cut = 0.2
+constant mainFile = "Game.strict"
 constant rounds = 4
 constant leftOver = 4000
 constant mine = "written by somebody"
 constant foreign = ("obj/notes.txt", "obj/Game.before.mlir", "obj/Strict.hold", "obj/trial/Size.test.mlir")
-constant sweep = "sweep . full"
+constant sweep = "sweep . remove-all"
 constant removed = "Removed "
 constant bonus = 30
 constant objFolder = "obj"
@@ -41,9 +42,11 @@ Values Texts
 		Process.Variable(value)
 Prepare(folder Text) slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
-	Directory.Create(folder + "/.git")
+	Process.ChangeVariable(StoredFile.Switch, "1")
+	Directory.Create(folder)
 	Directory.Change(folder)
-	File("Game.strict").Write(game)
+	ignore(Process.RunTool("git", "init -q"))
+	File(mainFile).Write(game)
 	File("Other.strict").Write(other)
 	File("Slow.strict").Write(slow)
 	for foreign
@@ -61,7 +64,7 @@ Judge(start Number) slow
 	for Range(start, start + rounds)
 		File("Engine/Score.strict").Write(CheckSweep.Score(value))
 		Match(CheckSweep.Commands(value))
-		Expect("Game.strict", (value + bonus) to Text)
+		Expect(mainFile, (value + bonus) to Text)
 		Expect(sweep, removed)
 	Expect("stop", "")
 Match(commands List(Texts)) slow
@@ -82,9 +85,14 @@ Compare(command Text, result ProcessResult, wanted Text) slow
 	for foreign
 		if File(value).Exists and File(value).ReadText is not mine
 			return Error("ForeignFileChanged: " + value)
-JudgeStopped slow
+PlantOld slow
+	mutable lines = List(Mutable(Text))
 	for leftOver
 		File(oldFront + index + frontEnd).Write("x")
+		lines.Add(BuildList(objFolder).DescribeFile(oldFront + index + frontEnd))
+	File(objFolder + "/" + StoredFile.WrittenList).Append(Text.Combine(lines, "\n") + "\n")
+JudgeStopped slow
+	PlantOld
 	ignore(Process.RunTool(CheckTests.Tool, sweep, cut))
 	Expect("build Game.strict", "")
 	Expect(sweep, removed)

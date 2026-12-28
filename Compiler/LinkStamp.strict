@@ -77,7 +77,8 @@ Record(mlir Text, isCross = false)
 		source.Delete
 	else
 		isKept = isCross or IsKept(mlir.Length)
-		isKept then source.Write(mlir) else source.Delete
+		written = isKept then source.Write(mlir) else source.Delete
+		StoredFile(base + mlirExtension).NoteWritten(isKept and written is not Error)
 	File(base + cpuExtension).Write(tools.cpu)
 IsDigested(length Number) Boolean
 	Released.IsDigested(keptLimit) and Released.IsDigested(keptLimit - 1) is false

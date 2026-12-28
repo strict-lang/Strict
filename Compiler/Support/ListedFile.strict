@@ -1,59 +1,32 @@
 has Place Text
-has Stamp Number
 has Size Number
+has Time Number
 constant Empty = ListedFile("", 0, 0)
-constant sampleLine = "\t  \t\t   53070 2026/12/28 17:15:14\tC:\\s\\Math\\obj\\Size.test.mlir\r"
-constant starts = (0, 5, 8, 11, 14, 17)
-constant lengths = (4, 2, 2, 2, 2, 2)
-constant trial = TypeSource.Absolute("obj/output/ListedFile/obj")
-constant windows = "Windows"
-constant timeLength = 19
-constant onMac = "-exec stat -f '%z %Sm%t%N' -t '%Y/%m/%d %H:%M:%S' {} +"
-constant others = "-printf '%s %TY/%Tm/%Td %TH:%TM:%TS\\t%p\\n'"
-constant timed = "TZ=UTC "
-Parse(line Text) ListedFile
-	ListedFile.Parse(sampleLine) is ListedFile("C:/s/Math/obj/Size.test.mlir", 20261228171514, 53070)
-	ListedFile.Parse("7 2026/12/28 17:15:14.5\t./a b") is ListedFile("./a b", 20261228171514, 7)
-	ListedFile.Parse("") is Empty and ListedFile.Parse("ERROR 2 (0x2)\tC:\\s") is Empty
-	tab = line.LastIndexOf("\t")
-	words = (tab > 0 then line.Substring(0, tab) else "").Trim.Split(" ")
-	words.Length is 3 and words(1).Length is 10 and words(2).Length >= 8 then ListedFile(
-		line.Substring(tab + 1).Trim.Replace("\\", "/"), Digits(words(1) + " " + words(2)), words(0) to Number
-	) else Empty
-Digits(text Text) Number
-	ListedFile.Digits("2026/12/28 17:15:14") is 20261228171514
-	ListedFile.Digits("2023-11-14T22:13:20Z") is 20231114221320
-	ListedFile.Digits("2023") is 0
-	if text.Length < timeLength
-		return 0
-	mutable digits = ""
-	for starts
-		digits = digits + text.Substring(value, lengths(index))
-	digits to Number
-At(time Number) Number
-	ListedFile.At(1700000000) is 20231114221320
-	Digits(Time(time).Iso8601)
-All(folder Text) List(ListedFile) slow
-	Directory.Create("obj/output/ListedFile/obj/A.parts/Deep") is not Error
-	File("obj/output/ListedFile/obj/A.parts/1.emitted").Write("abc") is not Error
-	File("obj/output/ListedFile/obj/A.parts/Deep/2.emitted").Write("abc") is not Error
-	ListedFile.All(trial).Length is 1
-	ListedFile.All(trial).First.Size is 3
-	ListedFile.All(trial).First.Place.EndsWith("/ListedFile/obj/A.parts/1.emitted")
-	ListedFile.All(trial).First.Stamp <= ListedFile.At(Time.Now + 1)
-	ListedFile.All("C:/Missing/obj").Length is 0
-	for Directory.Exists(folder) then Process.RunTool(Tool, Command(folder)).Output.Split("\n") else List(Text)
-		listed = Parse(value)
-		if listed.Place is not ""
-			listed
-Tool Text
-	ListedFile.Tool.Length > 1
-	Process.OperatingSystem is windows then "robocopy" else "sh"
-Command(folder Text, system = Process.OperatingSystem) Text
-	ListedFile.Command("C:/s/obj", windows).StartsWith("\"C:\\s\\obj\" \"C:\\s\\obj\\Nowhere\" /l /s /lev:2 /xj ")
-	ListedFile.Command("/s/obj", "Linux").StartsWith("-c \"" + timed + "find '/s/obj' -maxdepth 2 -type f -printf ")
-	ListedFile.Command("/s/obj", "MacOS").IndexOf(" -exec stat -f ") > 0
-	if system is windows
-		quoted = "\"" + folder.Replace("/", "\\")
-		return quoted + "\" " + quoted + "\\Nowhere\" /l /s /lev:2 /xj /bytes /ts /fp /nc /ndl /njh /njs /r:0 /w:0"
-	"-c \"" + timed + "find '" + folder + "' -maxdepth 2 -type f " + (system is "MacOS" then onMac else others) + "\""
+constant base = "C:/s/Math/obj"
+constant sampleFile = "obj/output/ListedFile.txt"
+constant tab = "\t"
+Parse(line Text, folder Text) ListedFile
+	ListedFile.Parse("7\t1700000000.5\tA.o", base) is ListedFile("C:/s/Math/obj/A.o", 7, 1700000000.5)
+	ListedFile.Parse("7\t5\tA.emitted.parts/3.emitted\r", base).Place is base + "/A.emitted.parts/3.emitted"
+	ListedFile.Parse("7\t5\t../A.o", base) is Empty and ListedFile.Parse("7\t5\ta/A.o", base) is Empty
+	ListedFile.Parse("", base) is Empty and ListedFile.Parse("7\t5\tA.o\tB.o", base) is Empty
+	ListedFile.Parse("a\t5\tA.o", base) is Empty and ListedFile.Parse("7\t\tA.o", base) is Empty
+	words = line.Trim.Split(tab)
+	if words.Length is not 3 or IsNumber(words(0)) is false or IsNumber(words(1)) is false
+		return Empty
+	name = words(2)
+	isPlaced = name is not "" and StoredFile("obj/" + name).Listed is name
+	isPlaced then ListedFile(folder + "/" + name, words(0) to Number, words(1) to Number) else Empty
+IsNumber(text Text) Boolean
+	ListedFile.IsNumber("1.7984866505791848e9") and ListedFile.IsNumber("12") and ListedFile.IsNumber("") is false
+	ListedFile.IsNumber("a1") is false and ListedFile.IsNumber("-1") is false and ListedFile.IsNumber("1x") is false
+	for text
+		if value to Text is not in "0123456789.e+"
+			return false
+	text is not "" and "e+.".IndexOf(text(0) to Text) < 0
+IsRemoved Boolean slow
+	File(sampleFile).Write("a") is not Error
+	ListedFile(sampleFile, 2, File(sampleFile).Modified).IsRemoved is false
+	ListedFile(sampleFile, 1, File(sampleFile).Modified - 1).IsRemoved is false and File(sampleFile).Exists
+	ListedFile(sampleFile, 1, File(sampleFile).Modified).IsRemoved and File(sampleFile).Exists is false
+	OpenedFile.IsRemoved(Place, Size, Time)

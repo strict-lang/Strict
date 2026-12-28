@@ -1,0 +1,75 @@
+has folder Text
+constant trial = TypeSource.Absolute(Directory.Temporary) + "/SweepPlaces"
+constant objFolder = "/obj"
+constant repository = "/.git"
+constant outside = "outside"
+constant noRepository = 128
+constant code = "has number"
+constant isFolded = Directory.Create(trial + "/Inner/.git") is not Error and Directory.Create(trial + "/Inner/Deep/obj") is not Error
+constant isMade = isFolded and Directory.Create(trial + "/Own/obj") is not Error and File(trial + "/Own/A.strict").Write(code) is not Error and File(trial + "/Inner/Deep/A.strict").Write(code) is not Error
+constant Sample = SweepPlaces(trial)
+constant variables = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+constant unsure = "GitUnsure"
+Places Texts slow
+	isMade and Sample.Places is (trial + "/Own")
+	Chosen((List(Text) + folder + (folder + objFolder) + ResolveCheck.Tree(folder)).Unique)
+Chosen(places Texts) Texts slow
+	isMade and Sample.Chosen((trial + "/Own", trial + "/Inner")) is (trial + "/Own")
+	tracked = Tracked
+	if tracked is Error
+		return List(Text)
+	for places
+		if IsOwn(value) and IsTracked(value, tracked) is false
+			value
+IsOwn(place Text) Boolean slow
+	isMade and Sample.IsOwn(trial + "/Own") and Sample.IsOwn(trial + "/Inner") is false
+	Sample.IsOwn(trial + "/Inner/Deep") is false and Sample.IsOwn(trial + "/Missing") is false
+	Sample.IsOwn(trial) is Directory.Exists(trial + objFolder)
+	if Directory.Exists(place + objFolder) is false or OpenedFile.IsLink(place + objFolder)
+		return false
+	mutable at = place
+	for as long as at.Length > folder.Length
+		if HasRepository(at) or OpenedFile.IsLink(at)
+			return false
+		at = at.Substring(0, at.LastIndexOf("/").Maximum(0))
+	at is folder
+HasRepository(place Text) Boolean slow
+	isMade and Sample.HasRepository(trial + "/Inner") and Sample.HasRepository(trial + "/Own") is false
+	File(place + repository).Exists or Directory.Exists(place + repository)
+Climb Text slow
+	SweepPlaces(TypeSource.Absolute("Math")).Climb is "../" and SweepPlaces(TypeSource.Absolute(".")).Climb is ""
+	Sample.Climb is outside
+	mutable at = folder
+	mutable climbed = ""
+	for as long as at is not ""
+		if HasRepository(at)
+			return climbed
+		at = at.Substring(0, at.LastIndexOf("/").Maximum(0))
+		climbed = climbed + "../"
+	outside
+Tracked Text slow
+	SweepPlaces(TypeSource.Absolute("Math")).Tracked is "\n"
+	isMade and Sample.Tracked is "" and Process.ChangeVariable("GIT_DIR", "x") is not Error
+	Sample.Tracked is Error(unsure) and Process.ChangeVariable("GIT_DIR", "") is not Error
+	for variables
+		if Process.Variable(value) is not ""
+			return Error(unsure)
+	top = AskGit("rev-parse --show-cdup")
+	if top.exitCode is 0 and top.Output.Trim is Climb
+		return Judge(AskGit("-c core.quotePath=false ls-files -- \":(icase)obj/*\" \":(icase)*/obj/*\""))
+	top.exitCode is noRepository and Climb is outside then "" else Error(unsure)
+AskGit(command Text) ProcessResult slow
+	SweepPlaces(TypeSource.Absolute("Math")).AskGit("rev-parse --show-cdup").Output.Trim is "../"
+	isMade and Sample.AskGit("rev-parse --show-cdup").exitCode is noRepository
+	Process.RunTool("git", "-C \"" + folder + "\" " + command)
+Judge(found ProcessResult) Text
+	Sample.Judge(ProcessResult(0, "Obj/A.mlir\r\n", "")) is "\nobj/a.mlir\n"
+	Sample.Judge(ProcessResult(0, "\"a\\tb/obj/A\"\n", "")) is Error(unsure)
+	Sample.Judge(ProcessResult(noRepository, "", "fatal")) is Error(unsure)
+	tracked = "\n" + found.Output.Replace("\r", "").Lower
+	found.exitCode is 0 and tracked.IndexOf("\n\"") < 0 then tracked else Error(unsure)
+IsTracked(place Text, tracked Text) Boolean
+	SweepPlaces("C:/s").IsTracked("C:/s/Math", "\nmath/obj/a.mlir\n")
+	SweepPlaces("C:/s").IsTracked("C:/s", "\nmath/obj/a.mlir\n") is false
+	SweepPlaces("C:/s").IsTracked("C:/s", "\nobj/a.mlir\n")
+	tracked.IndexOf("\n" + (place + "/obj/").Substring(folder.Length + 1).Lower) >= 0

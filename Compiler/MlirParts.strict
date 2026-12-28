@@ -218,7 +218,9 @@ IsTranslated(base Text, part Number, owned Texts, translated Texts) Boolean slow
 	if written is Error
 		File(base + "-" + part + mlirExtension).Write(Part(part, data, owned))
 		return false
-	File(base + "-" + part).Write(written) is not Error
+	isWritten = File(base + "-" + part).Write(written) is not Error
+	StoredFile(base + "-" + part).NoteWritten(isWritten)
+	isWritten
 Functions PartFunctions
 	Sample.Functions.Own(Sample.owners.First).First is "  func.func @A() -> f64 {"
 	PartFunctions(split.lines, split.Headers(starts), starts, ends, owners)

@@ -5,21 +5,20 @@ has seconds = 0
 constant hour = Duration.Hour.seconds
 constant gigabyte = 1e9
 constant fronts = Dictionary(("Project", 2), ("Inference", 0.5), ("ScriptBase", 0.5), ("Links", 0.1), ("Shared", 0.3))
-constant Others = (BuildName.Stage, BuildName.Version, BuildName.Product, BuildName.Candidate, BuildName.Log)
+constant Others = (BuildName.Stage, BuildName.Version, BuildName.Product, BuildName.Candidate)
 constant older = 8
 constant candidates = 20
 Of(sort Text) KeepRule
 	KeepRule.Of("Project") is KeepRule("Project", 2e9, 0, 600)
 	KeepRule.Of(BuildName.Stage) is KeepRule(BuildName.Stage, 0, 4, 7200)
 	KeepRule.Of(BuildName.Version).count is 2 and KeepRule.Of(BuildName.Product).bytes is 4e9
-	KeepRule.Of(BuildName.Candidate).count is candidates
-	KeepRule.Of(BuildName.Log) is KeepRule(BuildName.Log, 0, 0, 259200)
+	KeepRule.Of(BuildName.Candidate) is KeepRule(BuildName.Candidate, 0, 20, 259200)
 	if sort is in fronts
 		return KeepRule(sort, bytes = fronts(sort) * gigabyte, seconds = hour / 6)
 	if sort is BuildName.Product
 		return KeepRule(sort, bytes = 4 * gigabyte, seconds = 2 * hour)
-	if sort is in (BuildName.Candidate, BuildName.Log)
-		return KeepRule(sort, count = sort is BuildName.Log then 0 else candidates, seconds = 3 * Duration.Day.seconds)
+	if sort is BuildName.Candidate
+		return KeepRule(sort, count = candidates, seconds = 3 * Duration.Day.seconds)
 	KeepRule(sort, count = sort is BuildName.Stage then 4 else 2, seconds = 2 * hour)
 Fronts(isOlder = false) List(KeepRule)
 	KeepRule.Fronts.Length is 5 and KeepRule.Fronts.First.bytes is 2e9 and KeepRule.Fronts(true).First.bytes is 2.5e8
@@ -32,5 +31,4 @@ Emptied KeepRule
 Has(position Number, before Number) Boolean
 	KeepRule.Of(BuildName.Stage).Has(3, 1e12) and KeepRule.Of(BuildName.Stage).Has(4, 0) is false
 	KeepRule.Of("Project").Has(99, 1e9) and KeepRule.Of("Project").Has(1, 2e9) is false
-	KeepRule.Of(BuildName.Log).Has(0, 0) is false
 	bytes > 0 then before < bytes else position < count

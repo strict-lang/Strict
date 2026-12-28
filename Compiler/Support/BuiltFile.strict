@@ -1,29 +1,25 @@
 has file ListedFile
 has kind Text
 has group Text
-has IsOwn Boolean
 constant place = "C:/s/Math"
 constant inner = "/obj/"
-constant Sample = BuiltFile.From(ListedFile(place + "/obj/Size.test-3.owned", 20261228171514, 7), place)
-constant Unknown = BuiltFile.From(ListedFile(place + "/obj/Replies.json", 20261228171514, 7), place)
-From(listed ListedFile, folder Text) BuiltFile
-	Sample.kind is BuildName.Product and Sample.group is place + "/obj/Size.test" and Sample.IsOwn
-	Unknown.kind is "" and Unknown.IsOwn is false
-	BuiltFile.From(ListedFile(place + "/obj/A.42.used", 0, 0), place).group is "42"
-	BuiltFile.From(ListedFile(place + "/obj/Project_3_4_5.links", 0, 0), place).kind is "Project"
-	home = folder + inner
-	name = BuildName(listed.Place.StartsWith(home) then listed.Place.Substring(home.Length) else "")
+constant Sample = BuiltFile.From(ListedFile(place + "/obj/Size.test-3.owned", 7, 1700000000))
+From(listed ListedFile) BuiltFile
+	Sample.kind is BuildName.Product and Sample.group is place + "/obj/Size.test"
+	BuiltFile.From(ListedFile(place + "/obj/A.42.used", 0, 0)).group is "42"
+	BuiltFile.From(ListedFile(place + "/obj/Project_3_4_5.links", 0, 0)).kind is "Project"
+	BuiltFile.From(ListedFile(place + "/obj/A.emitted.parts/3.emitted", 0, 0)).group is place + "/obj/A."
+	name = BuildName(StoredFile(listed.Place).Listed)
 	sort = name.Kind
-	if sort is ""
-		return BuiltFile(listed, "", "", false)
+	home = listed.Place.Substring(0, listed.Place.Length - name.name.Length)
 	BuiltFile(
 		listed,
 		sort is BuildName.Front then name.name.Split("_").First else sort,
-		(sort is BuildName.Version then "" else home) + name.Group,
-		sort is not in (BuildName.Product, BuildName.Stage) or name.IsOwn
+		(sort is BuildName.Version then "" else home) + name.Group
 	)
 Lock Text
-	Sample.Lock is place + "/obj/Size.strict.lock" and Unknown.Lock is ""
+	Sample.Lock is place + "/obj/Size.strict.lock"
+	BuiltFile.From(ListedFile(place + "/obj/Links_3_4.links", 0, 0)).Lock is ""
 	at = group.LastIndexOf(inner)
 	isLocked = at > 0 and kind is in (BuildName.Product, BuildName.Stage)
-	isLocked then BuildName(file.Place.Substring(at + inner.Length)).Lock(group.Substring(0, at)) else ""
+	isLocked then BuildName(StoredFile(file.Place).Listed).Lock(group.Substring(0, at)) else ""

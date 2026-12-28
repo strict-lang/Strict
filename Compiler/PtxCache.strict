@@ -193,3 +193,4 @@ Save(ending Text, text Text)
 	File(temporary).Delete
 	if isLeft or File(path).Exists is false
 		return Error(cacheNotWritten)
+	StoredFile(path).NoteWritten
