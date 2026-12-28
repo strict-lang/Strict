@@ -13,6 +13,8 @@ constant storedEntry = TypeCodegen("Strict/SampleExpr", storedCode, ValueCodegen
 constant storedSample = MatrixExpr(EmitFunction(List(TypeEntry) + storedEntry, storedEntry, storedEntry.methods.First))
 constant floorName = "Floor"
 constant accTag = "$acc"
+constant maxDepth = 24
+constant singleFn = EmitFunction(List(TypeEntry) + RoundCast.SingleType, RoundCast.SingleType, RoundCast.SingleFrom)
 JoinOp(op Text, left Text, right Text) Text
 	MatrixExpr.JoinOp("+", "b", "a") is "(+ a b)"
 	MatrixExpr.JoinOp("+", "(+ c a)", "b") is "(+ a b c)"
@@ -44,8 +46,8 @@ SplitTop(body Text) Texts
 	out + body.Substring(start)
 OfRegister(position Number, register Number, depth = 0) Text
 	Sample.OfRegister(0, 99) is "?"
-	Sample.OfRegister(0, 0, 12) is "?"
-	writer = depth > 10 or register < 0 then -1 else KindFacts(function).Writer(position, register)
+	Sample.OfRegister(0, 0, 25) is "?"
+	writer = depth > maxDepth or register < 0 then -1 else KindFacts(function).Writer(position, register)
 	if writer < 0
 		return "?"
 	entry = function.method.instructions(writer)
@@ -97,6 +99,11 @@ Index(position Number, entry InstructionEntry, depth Number) Text
 	base is "?" or idx is "?" then "?" else base + "[" + idx + "]"
 Call(position Number, entry InstructionEntry, depth Number) Text
 	Sample.Call(0, InstructionEntry.Invoke(0, ("Strict/Number", "Abs", "Strict/Number"), List(Number), -1), 0) is "?"
+	MatrixExpr(singleFn).Call(2, RoundCast.SingleFrom.instructions(2), 0) is "Single(unrounded)"
+	single = StridedArms(function).SingleArg(position, entry)
+	if single >= 0
+		rounded = OfRegister(position, single, depth)
+		return rounded is "?" then "?" else "Single(" + rounded + ")"
 	decoder = PayloadDecoder(entry)
 	if decoder.Text(2) is not floorName or decoder.Instance < 0
 		return "?"

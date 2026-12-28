@@ -37198,24 +37198,27 @@
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
     %leftCount = arith.fptosi %leftLength : f64 to i64
     %rightCount = arith.fptosi %rightLength : f64 to i64
-    %batchRows = arith.muli %batches, %rows : i64
-    %count = arith.muli %batchRows, %columns : i64
     %someBatches = arith.cmpi sgt, %batches, %none : i64
     %someRows = arith.cmpi sgt, %rows, %none : i64
     %someCols = arith.cmpi sgt, %columns, %none : i64
-    %someCount = arith.cmpi sgt, %count, %none : i64
     %someInner = arith.cmpi sgt, %inner, %none : i64
+    %posBR = arith.andi %someBatches, %someRows : i1
+    %posBRC = arith.andi %posBR, %someCols : i1
     %maxOut = arith.constant 268435456 : i64
-    %underMax = arith.cmpi sle, %count, %maxOut : i64
+    %batchRows = arith.muli %batches, %rows : i64
+    %brUnderMax = arith.cmpi sle, %batchRows, %maxOut : i64
+    %brOk = arith.andi %posBRC, %brUnderMax : i1
+    %safeBR = arith.select %brOk, %batchRows, %none : i64
+    %count = arith.muli %safeBR, %columns : i64
+    %someCount = arith.cmpi sgt, %count, %none : i64
+    %countUnderMax = arith.cmpi sle, %count, %maxOut : i64
+    %underMax = arith.andi %brOk, %countUnderMax : i1
     %leftFrom = arith.cmpi sge, %leftLast, %none : i64
     %rightFrom = arith.cmpi sge, %rightLast, %none : i64
     %leftInside = arith.cmpi slt, %leftLast, %leftCount : i64
     %rightInside = arith.cmpi slt, %rightLast, %rightCount : i64
-    %posBR = arith.andi %someBatches, %someRows : i1
-    %posBRC = arith.andi %posBR, %someCols : i1
     %sized0 = arith.andi %someCount, %someInner : i1
-    %sized1 = arith.andi %sized0, %posBRC : i1
-    %sized = arith.andi %sized1, %underMax : i1
+    %sized = arith.andi %sized0, %underMax : i1
     %leftFits = arith.andi %leftFrom, %leftInside : i1
     %rightFits = arith.andi %rightFrom, %rightInside : i1
     %bothFit = arith.andi %leftFits, %rightFits : i1
@@ -42155,8 +42158,8 @@
     %useAvx = arith.cmpi ne, %avxInt, %c0 : i64
     %acBytes = arith.constant 6144 : i64
     %bcBytes = arith.constant 131072 : i64
-    %acBuf = llvm.call @malloc(%acBytes) : (i64) -> !llvm.ptr
-    %bcBuf = llvm.call @malloc(%bcBytes) : (i64) -> !llvm.ptr
+    %acBuf = func.call @strict_malloc(%acBytes) : (i64) -> !llvm.ptr
+    %bcBuf = func.call @strict_malloc(%bcBytes) : (i64) -> !llvm.ptr
     %lastPanel = arith.subi %panelTo, %c1 : i64
     %batchFirst = arith.divui %panelFrom, %panelsPerBatch : i64
     %batchLast = arith.divui %lastPanel, %panelsPerBatch : i64
@@ -42591,7 +42594,7 @@
     %bcBytes64 = arith.constant 131072 : i64
     %bcBytes32 = arith.constant 65536 : i64
     %bcBytes = arith.select %roundSingle, %bcBytes32, %bcBytes64 : i64
-    %localBc = llvm.call @malloc(%bcBytes) : (i64) -> !llvm.ptr
+    %localBc = func.call @strict_malloc(%bcBytes) : (i64) -> !llvm.ptr
     cf.br ^afterBc(%localBc : !llvm.ptr)
   ^afterBc(%bcBuf: !llvm.ptr):
     %stripStride = arith.muli %inner, %c8 : i64
@@ -42846,34 +42849,50 @@
     %c8 = arith.constant 8 : i64
     %c23 = arith.constant 23 : i64
     %trueVal = arith.constant true
+    %maxOut = arith.constant 268435456 : i64
+    %maxDim = arith.constant 1073741824 : i64
+    %bPos = arith.cmpi sgt, %batches, %c0 : i64
+    %bMax = arith.cmpi sle, %batches, %maxOut : i64
+    %bOk = arith.andi %bPos, %bMax : i1
+    %rPos = arith.cmpi sgt, %rows, %c0 : i64
+    %rMax = arith.cmpi sle, %rows, %maxOut : i64
+    %rOk = arith.andi %rPos, %rMax : i1
+    %cPos = arith.cmpi sgt, %cols, %c0 : i64
+    %cMax = arith.cmpi sle, %cols, %maxOut : i64
+    %cOk = arith.andi %cPos, %cMax : i1
+    %kPos = arith.cmpi sgt, %inner, %c0 : i64
+    %kMax = arith.cmpi slt, %inner, %maxDim : i64
+    %kOk = arith.andi %kPos, %kMax : i1
+    %brDims = arith.andi %bOk, %rOk : i1
+    %brcDims = arith.andi %brDims, %cOk : i1
+    %allDims = arith.andi %brcDims, %kOk : i1
+    %safeB = arith.select %allDims, %batches, %c0 : i64
+    %safeR = arith.select %allDims, %rows, %c0 : i64
+    %safeC = arith.select %allDims, %cols, %c0 : i64
+    %batchRows = arith.muli %safeB, %safeR : i64
+    %brUnderMax = arith.cmpi sle, %batchRows, %maxOut : i64
+    %safeBR = arith.select %brUnderMax, %batchRows, %c0 : i64
+    %totalOut = arith.muli %safeBR, %safeC : i64
+    %someCount = arith.cmpi sgt, %totalOut, %c0 : i64
+    %underMax = arith.cmpi sle, %totalOut, %maxOut : i64
+    %sized0 = arith.andi %allDims, %brUnderMax : i1
+    %sized1 = arith.andi %sized0, %someCount : i1
+    %sized = arith.andi %sized1, %underMax : i1
+    cf.cond_br %sized, ^checkBounds, ^unable
+  ^checkBounds:
     %leftLast = func.call @strict_gpu_products_last(%leftStart, %leftBatch, %batches, %leftRow, %rows, %leftInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
     %rightLast = func.call @strict_gpu_products_last(%rightStart, %rightBatch, %batches, %rightCol, %cols, %rightInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
     %leftCount = arith.fptosi %leftLength : f64 to i64
     %rightCount = arith.fptosi %rightLength : f64 to i64
-    %batchRows = arith.muli %batches, %rows : i64
-    %totalOut = arith.muli %batchRows, %cols : i64
-    %someBatches = arith.cmpi sgt, %batches, %c0 : i64
-    %someRows = arith.cmpi sgt, %rows, %c0 : i64
-    %someCols = arith.cmpi sgt, %cols, %c0 : i64
-    %someCount = arith.cmpi sgt, %totalOut, %c0 : i64
-    %someInner = arith.cmpi sgt, %inner, %c0 : i64
-    %maxOut = arith.constant 268435456 : i64
-    %underMax = arith.cmpi sle, %totalOut, %maxOut : i64
     %leftFrom = arith.cmpi sge, %leftLast, %c0 : i64
     %rightFrom = arith.cmpi sge, %rightLast, %c0 : i64
     %leftInside = arith.cmpi slt, %leftLast, %leftCount : i64
     %rightInside = arith.cmpi slt, %rightLast, %rightCount : i64
-    %posBR = arith.andi %someBatches, %someRows : i1
-    %posBRC = arith.andi %posBR, %someCols : i1
-    %sized0 = arith.andi %someCount, %someInner : i1
-    %sized1 = arith.andi %sized0, %posBRC : i1
-    %sized = arith.andi %sized1, %underMax : i1
     %leftFits = arith.andi %leftFrom, %leftInside : i1
     %rightFits = arith.andi %rightFrom, %rightInside : i1
-    %bothFit = arith.andi %leftFits, %rightFits : i1
-    %fits = arith.andi %sized, %bothFit : i1
+    %fits = arith.andi %leftFits, %rightFits : i1
     cf.cond_br %fits, ^alloc, ^unable
   ^unable:
     return %zero : f64
@@ -42995,6 +43014,78 @@
     %noRound = arith.constant false
     %res = func.call @strict_cpu_products_f64_mode(%left, %right, %batches, %rows, %inner, %cols, %leftStart, %leftBatch, %leftRow, %leftInner, %rightStart, %rightBatch, %rightInner, %rightCol, %noRound) : (f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i1) -> f64
     return %res : f64
+  }
+  func.func private @strict_cpu_products_strided(%left: f64, %right: f64, %shape: f64, %strides: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %four = arith.constant 4 : i64
+    %twelve = arith.constant 12 : i64
+    %fourNumber = arith.constant 4.0 : f64
+    %eightNumber = arith.constant 8.0 : f64
+    %shapeLength = func.call @strict_list_length(%shape) : (f64) -> f64
+    %stridesLength = func.call @strict_list_length(%strides) : (f64) -> f64
+    %isShape = arith.cmpf oeq, %shapeLength, %fourNumber : f64
+    %isStrides = arith.cmpf oeq, %stridesLength, %eightNumber : f64
+    %shaped = arith.andi %isShape, %isStrides : i1
+    cf.cond_br %shaped, ^read, ^unable
+  ^read:
+    %values = llvm.alloca %twelve x f64 : (i64) -> !llvm.ptr
+    cf.br ^copy(%none : i64)
+  ^copy(%index: i64):
+    %copying = arith.cmpi slt, %index, %twelve : i64
+    cf.cond_br %copying, ^item, ^copied
+  ^item:
+    %isShapeItem = arith.cmpi slt, %index, %four : i64
+    %strideIndex = arith.subi %index, %four : i64
+    %itemIndex = arith.select %isShapeItem, %index, %strideIndex : i64
+    %itemList = arith.select %isShapeItem, %shape, %strides : f64
+    %itemNumber = arith.sitofp %itemIndex : i64 to f64
+    %item = func.call @strict_list_get(%itemList, %itemNumber) : (f64, f64) -> f64
+    %itemTrunc = llvm.intr.trunc(%item) : (f64) -> f64
+    %itemWhole = arith.cmpf oeq, %itemTrunc, %item : f64
+    %itemAbs = llvm.intr.fabs(%item) : (f64) -> f64
+    %itemBound = arith.constant 1073741824.0 : f64
+    %itemSmall = arith.cmpf olt, %itemAbs, %itemBound : f64
+    %itemValid = arith.andi %itemWhole, %itemSmall : i1
+    cf.cond_br %itemValid, ^storeItem, ^unable
+  ^storeItem:
+    %valueSlot = llvm.getelementptr %values[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %item, %valueSlot : f64, !llvm.ptr
+    %nextIndex = arith.addi %index, %one : i64
+    cf.br ^copy(%nextIndex : i64)
+  ^copied:
+    %numbers = llvm.load %values : !llvm.ptr -> vector<12xf64>
+    %ints = arith.fptosi %numbers : vector<12xf64> to vector<12xi64>
+    %c0 = llvm.mlir.constant(0 : i32) : i32
+    %c1 = llvm.mlir.constant(1 : i32) : i32
+    %c2 = llvm.mlir.constant(2 : i32) : i32
+    %c3 = llvm.mlir.constant(3 : i32) : i32
+    %c4 = llvm.mlir.constant(4 : i32) : i32
+    %c5 = llvm.mlir.constant(5 : i32) : i32
+    %c6 = llvm.mlir.constant(6 : i32) : i32
+    %c7 = llvm.mlir.constant(7 : i32) : i32
+    %c8 = llvm.mlir.constant(8 : i32) : i32
+    %c9 = llvm.mlir.constant(9 : i32) : i32
+    %c10 = llvm.mlir.constant(10 : i32) : i32
+    %c11 = llvm.mlir.constant(11 : i32) : i32
+    %batches = llvm.extractelement %ints[%c0 : i32] : vector<12xi64>
+    %rows = llvm.extractelement %ints[%c1 : i32] : vector<12xi64>
+    %inner = llvm.extractelement %ints[%c2 : i32] : vector<12xi64>
+    %columns = llvm.extractelement %ints[%c3 : i32] : vector<12xi64>
+    %leftStart = llvm.extractelement %ints[%c4 : i32] : vector<12xi64>
+    %leftBatch = llvm.extractelement %ints[%c5 : i32] : vector<12xi64>
+    %leftRow = llvm.extractelement %ints[%c6 : i32] : vector<12xi64>
+    %leftInner = llvm.extractelement %ints[%c7 : i32] : vector<12xi64>
+    %rightStart = llvm.extractelement %ints[%c8 : i32] : vector<12xi64>
+    %rightBatch = llvm.extractelement %ints[%c9 : i32] : vector<12xi64>
+    %rightInner = llvm.extractelement %ints[%c10 : i32] : vector<12xi64>
+    %rightColumn = llvm.extractelement %ints[%c11 : i32] : vector<12xi64>
+    %noRound = arith.constant false
+    %res = func.call @strict_cpu_products_f64_mode(%left, %right, %batches, %rows, %inner, %columns, %leftStart, %leftBatch, %leftRow, %leftInner, %rightStart, %rightBatch, %rightInner, %rightColumn, %noRound) : (f64, f64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i1) -> f64
+    return %res : f64
+  ^unable:
+    return %zero : f64
   }
   llvm.mlir.global internal @strict_gemm_gpu_min_cached(-1 : i64) : i64
   llvm.mlir.global internal constant @strict_gemm_gpu_min_env("STRICT_GEMM_GPU_MIN\00") : !llvm.array<20 x i8>
@@ -43121,25 +43212,50 @@
   func.func private @strict_gpu_products_matrix(%ptx: !llvm.ptr, %left: f64, %right: f64, %batches: i64, %rows: i64, %inner: i64, %columns: i64, %leftStart: i64, %leftBatch: i64, %leftRow: i64, %leftInner: i64, %rightStart: i64, %rightBatch: i64, %rightInner: i64, %rightColumn: i64, %exact: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant 0 : i64
+    %maxOut = arith.constant 268435456 : i64
+    %maxDim = arith.constant 1073741824 : i64
+    %bPos = arith.cmpi sgt, %batches, %none : i64
+    %bMax = arith.cmpi sle, %batches, %maxOut : i64
+    %bOk = arith.andi %bPos, %bMax : i1
+    %rPos = arith.cmpi sgt, %rows, %none : i64
+    %rMax = arith.cmpi sle, %rows, %maxOut : i64
+    %rOk = arith.andi %rPos, %rMax : i1
+    %cPos = arith.cmpi sgt, %columns, %none : i64
+    %cMax = arith.cmpi sle, %columns, %maxOut : i64
+    %cOk = arith.andi %cPos, %cMax : i1
+    %kPos = arith.cmpi sgt, %inner, %none : i64
+    %kMax = arith.cmpi slt, %inner, %maxDim : i64
+    %kOk = arith.andi %kPos, %kMax : i1
+    %brDims = arith.andi %bOk, %rOk : i1
+    %brcDims = arith.andi %brDims, %cOk : i1
+    %allDims = arith.andi %brcDims, %kOk : i1
+    %safeB = arith.select %allDims, %batches, %none : i64
+    %safeR = arith.select %allDims, %rows, %none : i64
+    %safeC = arith.select %allDims, %columns, %none : i64
+    %batchRows = arith.muli %safeB, %safeR : i64
+    %brUnderMax = arith.cmpi sle, %batchRows, %maxOut : i64
+    %safeBR = arith.select %brUnderMax, %batchRows, %none : i64
+    %count = arith.muli %safeBR, %safeC : i64
+    %someCount = arith.cmpi sgt, %count, %none : i64
+    %underMax = arith.cmpi sle, %count, %maxOut : i64
+    %sized0 = arith.andi %allDims, %brUnderMax : i1
+    %sized1 = arith.andi %sized0, %someCount : i1
+    %sized = arith.andi %sized1, %underMax : i1
+    cf.cond_br %sized, ^checkBounds, ^unable
+  ^checkBounds:
     %leftLast = func.call @strict_gpu_products_last(%leftStart, %leftBatch, %batches, %leftRow, %rows, %leftInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
     %rightLast = func.call @strict_gpu_products_last(%rightStart, %rightBatch, %batches, %rightColumn, %columns, %rightInner, %inner) : (i64, i64, i64, i64, i64, i64, i64) -> i64
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
     %leftCount = arith.fptosi %leftLength : f64 to i64
     %rightCount = arith.fptosi %rightLength : f64 to i64
-    %batchRows = arith.muli %batches, %rows : i64
-    %count = arith.muli %batchRows, %columns : i64
-    %someCount = arith.cmpi sgt, %count, %none : i64
-    %someInner = arith.cmpi sgt, %inner, %none : i64
     %leftFrom = arith.cmpi sge, %leftLast, %none : i64
     %rightFrom = arith.cmpi sge, %rightLast, %none : i64
     %leftInside = arith.cmpi slt, %leftLast, %leftCount : i64
     %rightInside = arith.cmpi slt, %rightLast, %rightCount : i64
-    %sized = arith.andi %someCount, %someInner : i1
     %leftFits = arith.andi %leftFrom, %leftInside : i1
     %rightFits = arith.andi %rightFrom, %rightInside : i1
-    %bothFit = arith.andi %leftFits, %rightFits : i1
-    %fits = arith.andi %sized, %bothFit : i1
+    %fits = arith.andi %leftFits, %rightFits : i1
     cf.cond_br %fits, ^decide, ^unable
   ^decide:
     %totalMuls = arith.muli %count, %inner : i64
