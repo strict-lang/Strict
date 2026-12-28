@@ -1,5 +1,6 @@
 constant Constant = " constant"
 constant Declared = " declared"
 constant Dropped = " dropped"
+constant General = " general"
 constant Let = " let"
 constant Mutable = " mutable"

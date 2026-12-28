@@ -84,6 +84,7 @@ Compare(entry InstructionEntry) Texts
 	entry.payload(0) is not 3 then lines else lines + ExactMath(function, position).EmitNumber(Temp("f"), entry)
 IsRefused(entry InstructionEntry, kind Text) Boolean
 	Equality(Same, 2).IsRefused(RationalMath.Less, "Text, List(Number)")
+	Equality(Same, 2).IsRefused(Same.method.instructions(2), TypeName.Any)
 	Equality(Same, 2).IsRefused(RationalMath.Less, textNumber) is false
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Text, List(Number)") is false
 	Equality(Same, 2).IsRefused(Same.method.instructions(2), "Error|List(Number or Text)") is false
@@ -92,7 +93,8 @@ IsRefused(entry InstructionEntry, kind Text) Boolean
 	compared = kind.Replace(errorText, "")
 	choices = (IsChoice(compared) then compared else compared.Replace(", ", KindChecks.OrText)).Split(KindChecks.OrText)
 	isRow = entry.kind is not in KindShapes.Comparisons and compared.StartsWith(list) is false and choices.Length > 1
-	(isRow or IsChoice(compared)) and KindChecks(function, position).IsMixed(choices) is false
+	isRefused = (isRow or IsChoice(compared)) and KindChecks(function, position).IsMixed(choices) is false
+	isRefused or compared is TypeName.Any
 Order(entry InstructionEntry, kind Text) Texts
 	Equality(Same, 2).Order(Greater, TypeName.Text).First.IndexOf("@strict_text_less(%t2r, %t2l)") > 0
 	Equality(Same, 2).Order(Same.method.instructions(2), "Shape").Length is 1

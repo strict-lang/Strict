@@ -1,0 +1,18 @@
+has label Text
+constant named = AskedKind("a")
+constant counts = Dictionary(("k", 1), ("m", 2))
+Measure(given Number or Dictionary(Text, Number)) Text
+	named.Measure(counts) is "a holds 2" and named.Measure(5) is "a number 5"
+	if given is Dictionary(Text, Number)
+		return label + " holds " + given.Length
+	label + " number " + given
+IsPair(given Number or Couple(Text)) Boolean
+	named.IsPair(Couple("b", "c")) and named.IsPair(5) is false
+	given is Couple(Text)
+Tell(given Generic) Text
+	named.Tell((4, 5)) is "a numbers" and named.Tell(("b", "c")) is "a texts" and named.Tell(counts) is "a counts"
+	named.Tell((true, false)) is "a other" and named.Tell(5) is "a other"
+	if given is Numbers
+		return label + " numbers"
+	kind = given is Dictionary(Text, Number) then " counts" else " other"
+	label + (given is Texts then " texts" else kind)

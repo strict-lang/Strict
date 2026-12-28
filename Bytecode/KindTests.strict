@@ -87,13 +87,14 @@ Element(type Text) Text
 IsRuntime(node Node, block CodeBlock) Boolean
 	Plain.IsRuntime(isB, Mixed) and Plain.IsRuntime(isB, CodeBlock.Empty.Declare("x", "Generic"))
 	Plain.IsRuntime(isB, CodeBlock.Empty.Declare("x", "B")) is false
+	Plain.IsRuntime(Read("x is B(Text)"), CodeBlock.Empty.Declare("x", "Number or B(Text)"))
 	Plain.IsRuntime(isB, CodeBlock.Empty.Declare("x", "Number or Text")) is false
 	Plain.IsRuntime(Node(NodeKind.Binary, "+", isB.children), Mixed) is false
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
 	type = values.TypeOf(node.children(0), block)
 	tested = FindTested(node, type)
-	if ListFits(values.inference.types).IsList(tested)
+	if ListFits(values.inference.types).IsList(tested) or tested.IndexOf("(") > 0
 		return true
 	(type is "Generic" or tested is not "") and OperatorCodegen(values).IsTypeTest(node.children.Last, block)
 FindTested(node Node, type Text) Text

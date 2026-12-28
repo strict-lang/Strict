@@ -133,13 +133,16 @@ Common(node Node, first Text, scope Scope, current Scope) Text
 	coupled.Common(Paired, TypeName.Number, Counted, Counted) is TypeName.Number
 	Narrowing.Common(Parse("true then small else 300"), "Byte", Small, Small) is TypeName.Number
 	Narrowing.Common(Parse("true then small else small"), "Byte", Small, Small) is "Byte"
+	constant loose = Scope(("small", ScopeMarker.General), ("Byte", "true"))
+	Narrowing.Common(Parse("true then small else \"a\""), "Byte", loose, Small) is TypeName.Any
 	mutable common = first
 	for Range(1, node.children.Length)
 		type = inference.TypeOf(node.children(value), scope, current)
 		wide = Steps(List(Text)).Widen(type, inference.types)
 		isWide = common is not type and Steps(List(Text)).Widen(common, inference.types) is wide
 		common = isWide then wide else Share(common, type)
-	common
+	isSure = common is not first or scope.TypeOf(ScopeMarker.General) is "" or Issue(node, scope, current) is ""
+	isSure then common else TypeName.Any
 Couple(node Node, scope Scope, current Scope) Text
 	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"
 	Picking.Couple(Parse("(RealCheck, RealCheck)"), Counted, Counted) is "RealChecks"

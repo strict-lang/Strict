@@ -1,0 +1,14 @@
+has label Text
+constant named = HeldAnything("a")
+Follow(one Any, two Any) Text
+	named.Follow((4, "b", 5), 5) is "a5true" and named.Follow("b", 7) is "a7true"
+	named.Follow(7, "b") is "abtrue" and named.Follow((4, 5), "b") is "abtrue"
+	mutable kept = one
+	kept = two
+	label + (kept to Text) + (kept is two)
+Repeat(one Any, count Number) Text
+	named.Repeat("b", 2) is "abtrue" and named.Repeat((4, 5), 0) is "a(4, 5)true"
+	mutable kept = one
+	for count
+		kept = one
+	label + (kept to Text) + (kept is one)

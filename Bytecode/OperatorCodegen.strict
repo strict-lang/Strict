@@ -147,10 +147,10 @@ Decide(node Node, block CodeBlock) Text
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return ""
 	wanted = node.children.Last
-	isType = IsTypeTest(wanted, block)
+	isType = IsTypeTest(wanted, block) or SharedKind(values.inference.types).IsAsked(node, block.scope)
 	if isType is false and IsMismatched(node, block) is false or KindTests(values).IsRuntime(node, block)
 		return ""
-	((isType and Matches(values.TypeOf(node.children(0), block), wanted.text)) is (node.text is Keyword.Is)) to Text
+	((isType and Matches(values.TypeOf(node.children(0), block), wanted to Text)) is (node.text is Keyword.Is)) to Text
 IsTypeTest(wanted Node, block CodeBlock) Boolean
 	Plain.Composite(Node(NodeKind.Binary, "and", (NoNode, NoNode)), CodeBlock.Empty.Declare("x", "Boolean")).nextId is 1
 	Plain.Composite(inOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
@@ -195,7 +195,8 @@ Matches(type Text, wanted Text) Boolean
 	Plain.Matches(TypeName.Number, "B") is false
 	types = values.inference.types
 	isIterable = type is in ("Number", "Range", "Text") or types.IsPlural(type) or types.BaseName(type) is in several
-	type is wanted or types.BaseName(type) is wanted or wanted is "Iterator" and isIterable
+	isSame = types.BaseName(type) is wanted or ErrorNarrowing(values.inference).Alternative(type, wanted) is not ""
+	isSame or wanted is "Iterator" and isIterable
 Composite(node Node, block CodeBlock) CodeBlock
 	Plain.Composite(
 		Choose,

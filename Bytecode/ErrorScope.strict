@@ -68,7 +68,10 @@ Prepare(body Node, block CodeBlock) CodeBlock
 		if value.Kind is NodeKind.Reassignment and value.children(0).Kind is NodeKind.Identifier
 			type = values.TypeOf(value.children(0), prepared)
 			prepared = Rescope(prepared, Rebinding(prepared.scope).Keep(value.children(0).text, type))
-	prepared
+	Rescope(
+		prepared,
+		SharedKind(values.inference.types).Mix(body, prepared.scope, values.inference, values.methods)
+	)
 Reassign(node Node) Texts
 	Plain.Reassign(BodyParser("Run", "\tmutable a = 1", "\tfor 2", "\t\ta = Greet").Method(1)) is ("a")
 	constant safe = ("Number", "Text", "Boolean", "Not", "Negate")
@@ -204,7 +207,8 @@ Keep(node Node, block CodeBlock) CodeBlock
 	type = isOpen then values.TypeOf(last, Rescope(block, held.Open(block.scope))) else typed.scope.TypeOf(name)
 	isMutable = node.text.StartsWith("mutable ")
 	scope = held.Keep(name, typed.scope, type, isMutable)
-	Rescope(typed, isMutable then Rebinding(scope).Keep(name, scope.TypeOf(name)) else scope)
+	isWider = isMutable and held.IsLoose(scope.TypeOf(name + ScopeMarker.Declared)) is false
+	Rescope(typed, isWider then Rebinding(scope).Keep(name, scope.TypeOf(name)) else scope)
 Forget(statement Node, block CodeBlock) CodeBlock
 	constant kept = Plain.Keep(widening, CodeBlock.Empty)
 	Plain.Forget(reassigning.children(1), kept.Declare("a", "Number")).scope.TypeOf("a") is "Number or Text"

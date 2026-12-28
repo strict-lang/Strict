@@ -44,6 +44,10 @@ IsRepeated(statement Node) Boolean
 Widen(name Text, assigned = "") Scope
 	Narrowed.Widen("a").TypeOf("a") is "Number or Text" and Narrowed.Widen("b") is Narrowed.scope
 	Narrowed.Widen("a", "Number") is Narrowed.scope and Narrowed.Widen("a", "Text").TypeOf("a") is "Number or Text"
+	constant open = Rebinding(Scope(("a", "a" + ScopeMarker.Declared), ("Number", TypeName.Any)))
+	open.Widen("a", "Text").TypeOf("a") is "Text" and open.Widen("a").TypeOf("a") is TypeName.Any
 	kept = scope.TypeOf(name + ScopeMarker.Declared)
 	current = scope.TypeOf(name)
-	kept is "" or current is in ("", kept, assigned) then scope else scope.With(name, kept)
+	isFollowed = kept is in (TypeName.Any, "List(Any)") and assigned is not in ("", "Unknown")
+	isUnchanged = kept is "" or current is assigned or isFollowed is false and current is in ("", kept)
+	isUnchanged then scope else scope.With(name, isFollowed then assigned else kept)

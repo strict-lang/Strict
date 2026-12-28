@@ -2,17 +2,19 @@ has types KnownTypes
 constant Checking = SharedKind(BranchTypes.Traited)
 constant Loaded = CodeBlock.Empty.Declare("check", "Checker").Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "check"))
 constant Opened = Checking.Mark("Hold(check Checker, limit Number)", "Hold(check Guard, limit Number)")
-constant general = " general"
 constant opening = "List("
 constant shown = "true"
+constant mixed = " mixed"
+constant started = " started"
+constant Mixing = BodyParser("Run", "\tmutable kept = check", "\tkept = limit").Method(1)
 Kind(type Text) Text
-	Checking.Kind("Checker") is "Checker" and Checking.Kind("Desk") + Checking.Kind(TypeName.Any) is ""
+	Checking.Kind("Checker") is "Checker" and Checking.Kind("Desk") is ""
 	Checking.Kind("Checkers") is "List(Checker)" and Checking.Kind("List(Desk)") is ""
 	elements = ListFits(types).Elements(type)
 	if elements.Length is 1
 		kind = Kind(elements.First)
 		return kind is "" then "" else opening + kind + ")"
-	type is TypeName.Any or types.ParameterScope(type).TypeOf(" trait") is "" then "" else type
+	types.ParameterScope(type).TypeOf(" trait") is "" then "" else type
 Keep(name Text, scope Scope, type Text, isMutable Boolean) Scope
 	Checking.Keep("check", Loaded.scope, "Checker", false).TypeOf("check" + ScopeMarker.Declared) is "Checker"
 	Checking.Keep("desk", Loaded.scope, "Desk", true) is Loaded.scope
@@ -21,37 +23,70 @@ Keep(name Text, scope Scope, type Text, isMutable Boolean) Scope
 	Checking.Keep("held", guarded, "Checker", false).TypeOf("held") is "Guard"
 	Checking.Open(Checking.Keep("held", guarded, "Checker", false)).TypeOf("held") is "Checker"
 	kind = Kind(type)
-	if kind is ""
+	own = scope.TypeOf(name)
+	isLoose = IsLoose(kind) and scope.TypeOf(name + mixed) is ""
+	if kind is "" or isLoose and Kind(own) is not ""
 		return scope
-	if isMutable is false and Kind(scope.TypeOf(name)) is ""
-		return scope.With(general, shown).With(name + general, kind)
-	scope.With(ScopeMarker.Declared, shown).With(name, kind).With(name + ScopeMarker.Declared, kind)
+	if Kind(own) is "" and (isLoose or isMutable is false)
+		return scope.With(ScopeMarker.General, shown).With(name + ScopeMarker.General, kind)
+	held = scope.With(ScopeMarker.Declared, shown).With(name + ScopeMarker.Declared, kind)
+	held.With(name, IsLoose(kind) then own else kind)
+IsLoose(kind Text) Boolean
+	Checking.IsLoose(TypeName.Any) and Checking.IsLoose("List(Any)") and Checking.IsLoose("List(Checker)") is false
+	kind.Replace(")", "").Split("(").Last is TypeName.Any
+Mix(body Node, scope Scope, inference TypeInference, methods Scope) Scope
+	constant given = Scope(("check", "limit", ScopeMarker.General), ("Desk", "Number", shown))
+	Checking.Mix(Mixing, given, BranchTypes.Picking.inference, given).TypeOf("kept" + mixed) is shown
+	Checking.Mix(Mixing, given.With("limit", "Desk"), BranchTypes.Picking.inference, given).TypeOf("kept" + mixed) is ""
+	Checking.Mix(Mixing, Loaded.scope, BranchTypes.Picking.inference, given) is Loaded.scope
+	mutable marked = scope
+	for IsOpen(scope) then body.Statements else List(Node)
+		type = value.children.Length > 0 then inference.TypeOf(value.children.Last, scope, methods) else ""
+		name = value.Kind is NodeKind.Reassignment then value.children.First to Text else ""
+		if value.Kind is NodeKind.Declaration
+			marked = marked.With(value.text.Split(" ").Last + started, type)
+		else if name is not "" and marked.TypeOf(name + started) is not in ("", type)
+			marked = marked.With(name + mixed, shown)
+	marked
 Mark(written Text, header Text) Scope
-	Opened.names is (general, "check" + general) and Opened.types.Last is "Checker"
+	Opened.names is (ScopeMarker.General, "check" + ScopeMarker.General) and Opened.types.Last is "Checker"
 	Checking.Mark("Hold(check Checker)", "Hold(check Checker)").names.Length is 0
 	given = HeaderTokens(Tokenizer(header).Tokens).ParameterTypes
 	open = HeaderTokens(Tokenizer(written).Tokens)
 	mutable marked = KnownTypes.NoMembers
 	for open.ParameterNames
 		type = open.ParameterTypes(index)
-		if type is not given(index) and Kind(type) is not ""
-			marked = marked.With(general, shown).With(value + general, Kind(type))
+		kind = type is TypeName.Generic then type else Kind(type)
+		if type is not given(index) and kind is not ""
+			marked = marked.With(ScopeMarker.General, shown).With(value + ScopeMarker.General, kind)
 	marked
+IsAsked(node Node, scope Scope) Boolean
+	constant generic = Scope("given" + ScopeMarker.General, TypeName.Generic)
+	Checking.IsAsked(Parser(Tokenizer("given is Desks").Tokens).Parse, generic)
+	Checking.IsAsked(Parser(Tokenizer("given is Desk(Guard, Desks)").Tokens).Parse, generic)
+	Checking.IsAsked(Parser(Tokenizer("given is Desk(1)").Tokens).Parse, generic) is false
+	Checking.IsAsked(Parser(Tokenizer("given is Desks").Tokens).Parse, Loaded.scope) is false
+	if node.children.Length is 0 or scope.TypeOf(node.children.First to Text + ScopeMarker.General) is not TypeName.Generic
+		return false
+	for Tokenizer(node.children.Last to Text).Tokens
+		if value is not in ("(", ")", ",") and (types.IsKnown(value) or types.IsPlural(value)) is false
+			return false
+	true
 IsOpen(scope Scope) Boolean
 	Checking.IsOpen(Opened) and Checking.IsOpen(Loaded.scope) is false
-	scope.TypeOf(general) is not ""
+	scope.TypeOf(ScopeMarker.General) is not ""
 Open(scope Scope) Scope
 	Checking.Open(Loaded.scope.WithAll(Opened.names, Opened.types)).TypeOf("check") is "Checker"
 	mutable opened = scope
 	for scope.names
-		if value.EndsWith(general) and value is not general
-			opened = opened.With(value.Substring(0, value.Length - general.Length), scope.types(index))
+		if value.EndsWith(ScopeMarker.General) and value is not ScopeMarker.General
+			opened = opened.With(value.Substring(0, value.Length - ScopeMarker.General.Length), scope.types(index))
 	opened
 Read(type Text, block CodeBlock) CodeBlock
 	Checking.Read("Checker", Loaded).instructions.Last.texts is ("check", "Checker")
 	Checking.Read("Desk", Loaded) is Loaded
 	kind = Kind(type)
-	if kind is ""
+	if kind is "" or IsLoose(kind) and IsOpen(block.scope) is false
 		return block
 	last = block.instructions.Last
 	read = InstructionEntry(last, texts = List(Text) + last.texts.First + kind)
