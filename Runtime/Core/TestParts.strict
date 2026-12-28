@@ -14,7 +14,11 @@ Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	count is 1 then Repeat(Alone("")) else Join(Parts(count, Pieces(count, types)))
 Each(types Number, cores Number = ServerFamily.Threads) List(ProcessResult) slow
 	Named.Each(1, 1).Length is 1 and Named.Each(3, 4).Length is 3
-	types is 1 then List(ProcessResult) + Repeat(Alone("")) else Parts(Count(types, cores), types)
+	TestParts(Echo, lead = ToolRunner.Echoed + "a ").Each(1, 1).First.Output.Trim is "a"
+	TestParts(Echo, lead = ToolRunner.Echoed + "a ").Each(2, 1).Last.Output.Trim is "a 1 2"
+	arguments = types is 1 then List(Text) + lead.Trim else Arguments(types)
+	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = Count(types, cores)))
+		ToolRunner(executable).Clean(value)
 Repeat(first ProcessResult) ProcessResult slow
 	Echo.Repeat(failing) is failing and Echo.Repeat(passing) is passing
 	Named.Repeat(late).HasSucceeded and TestParts("noSuchStrictTool").Repeat(late).HasFailed
