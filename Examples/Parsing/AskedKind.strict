@@ -6,6 +6,10 @@ Measure(given Number or Dictionary(Text, Number)) Text
 	if given is Dictionary(Text, Number)
 		return label + " holds " + given.Length
 	label + " number " + given
+Compare(one Dictionary(Text, Number) or Number, two Dictionary(Text, Number) or Number) Text
+	named.Compare(4, 4) is "a alike" and named.Compare(4, 5) is "a apart" and named.Compare(counts, 4) is "a apart"
+	named.Compare(4, counts) is "a apart" and named.Compare(counts, counts) is "a alike"
+	label + (one is two then " alike" else " apart")
 IsPair(given Number or Couple(Text)) Boolean
 	named.IsPair(Couple("b", "c")) and named.IsPair(5) is false
 	given is Couple(Text)

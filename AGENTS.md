@@ -19,6 +19,7 @@ Read these rules in every checkout. Follow the local rules too. The last section
 - Remove your own pictures, trial programs, test folders and copied build files when a task ends, after a look at them. Keep the report and what the next step needs. Never remove files of others, paid answers, saves or models.
 - Exclude obj, artifacts, Release and Tools from recursive searches, builds and tests unless investigating that tree.
 - Stop only processes you started, by ID. Never kill processes by name.
+- Clean up your own files when a task ends: pictures, trial programs, copies of build files, browser profiles. Keep the report and what the next step needs. Never touch paid model answers, ledgers, saves, models, tracked files or files of others.
 
 ## Machine limits
 
