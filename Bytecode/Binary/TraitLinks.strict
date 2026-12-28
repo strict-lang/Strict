@@ -1,7 +1,7 @@
 has inference TypeInference
 has folder Text
-constant Checking = KnownTypes(("Checker", "MockCheck"), (KnownTypes.NoMembers, Scope("checker", "Checker")), (Scope("IsChecked", "Boolean"), Scope("IsChecked", "Boolean")), (Scope(" trait", "true"), KnownTypes.NoMembers))
-constant mockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
+constant Checking = KnownTypes(("Checker", "MockCheck"), (KnownTypes.NoMembers, Scope("Checker", "Checker")), (Scope("IsChecked", "Boolean"), Scope("IsChecked", "Boolean")), (Scope(" trait", "true"), KnownTypes.NoMembers))
+constant mockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("Checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
 constant Unset = (KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant traitKey = " trait"
 constant trueText = "true"

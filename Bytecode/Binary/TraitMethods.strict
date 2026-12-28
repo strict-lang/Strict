@@ -3,7 +3,7 @@ constant checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean"
 constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (checking, MethodEntry(checking, Name = "IsReady")))
 constant Half = TypeEntry(
 	"Strict/A/Half",
-	List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false),
+	List(MemberEntry) + MemberEntry("Checker", "Strict/A/Checker", List(InstructionEntry), false),
 	List(MethodEntry) + MethodEntry(checking, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 )
 constant request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))

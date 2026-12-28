@@ -1,5 +1,24 @@
 constant Moved = Parser(Tokenizer("a.Go(1, y = 2)").Tokens).Parse
 constant Misnamed = Parser(Tokenizer("count.Spread(area, sise = size)").Tokens).Parse
+constant swapped = Parser(Tokenizer("Framed(border = 10, inner = 2)").Tokens).Parse
+Place(call Node, names Texts) Node
+	NamedParameters.Place(swapped, ("inner", "border")) to Text is "Framed(2, 10)"
+	NamedParameters.Place(Moved, ("a", "x", "y")).children.Last.text is "2"
+	NamedParameters.Place(Moved, List(Text)) is Moved
+	names.Length is 0 then call else Node(call.Kind, call.text, List(Node) + Picks(call, names), call.line)
+Picks(call Node, names Texts) Nodes
+	NamedParameters.Picks(swapped, ("inner", "border")).Length is 2
+	for names
+		Pick(call, value, index)
+Pick(call Node, name Text, at Number) Node
+	NamedParameters.Pick(swapped, "inner", 0).text is "2" and NamedParameters.Pick(Moved, "x", 1).text is "1"
+	NamedParameters.Pick(swapped, "size", 0).Kind is NodeKind.Missing
+	NamedParameters.Pick(swapped, "size", 5).Kind is NodeKind.Missing
+	for call.children
+		if value.Kind is NodeKind.Reassignment and value.children(0).text is name
+			return value.children(1)
+	isPlain = at < call.children.Length then call.children(at).Kind is not NodeKind.Reassignment else false
+	isPlain then call.children(at) else Node(NodeKind.Missing, name)
 Issue(call Node, owner Text, parameters Texts) Text
 	NamedParameters.Issue(Moved, "A", ("x", "y")) is ""
 	NamedParameters.Issue(Moved, "A", ("x", "z")) is "ParameterNotFound: A.Go has no parameter y"

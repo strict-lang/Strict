@@ -1,0 +1,18 @@
+has Weighed
+has weighed
+has extra Number
+Weigh Number
+	Shell(Parcel(3), 1).Weigh is 4
+	Shell(weighed = Crate(Parcel(3)), extra = 2).Weigh is 8
+	Shell(extra = 2, weighed = Parcel(1)).Weigh is 3
+	weighed.Weigh + extra
+Pick(other Weighed) Weighed
+	Shell(Parcel(3), 1).Pick(Parcel(5)).Weigh is 5
+	other
+IsHolding(other Weighed) Boolean
+	Shell(Parcel(3), 1).IsHolding(Parcel(3))
+	Shell(Parcel(3), 1).IsHolding(Crate(Parcel(3))) is false
+	weighed is other
+IsLight Boolean
+	Shell(Parcel(3), 1).IsLight and Shell(Bale(3), 1).IsLight is false
+	weighed is Parcel(3)

@@ -6,7 +6,7 @@ constant Layered = TraitFamily(
 		TypeInference(
 			KnownTypes(
 				("Checker", "Super", "Champ"),
-				(KnownTypes.NoMembers, Scope("checker", "Checker"), Scope("super", "Super")),
+				(KnownTypes.NoMembers, Scope("Checker", "Checker"), Scope("super", "Super")),
 				(Scope("IsChecked", "Boolean"), Scope("Bonus", "Number"), Scope(("IsChecked", "Bonus"), ("Boolean", "Number"))),
 				(Scope(" trait", "true"), Scope(" trait", "true"), KnownTypes.NoMembers)
 			),

@@ -75,10 +75,13 @@ Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 		return Name(Copy(node, types.MembersOf(node.text).names), inference, scope, current)
 	isType = current.TypeOf(node.text) is "" and scope.TypeOf(node.text) is ""
 	declared = isType then ConstructorTypes(node) else List(Text)
+	isPlaced = declared.Length > 0 and NodeKind.Reassignment is in node.Kinds
+	names = isPlaced then types.ParametersOf(node.text, making, node.children.Length) else List(Text)
+	given = NamedParameters.Place(node, names).children
 	mutable arguments = List(Mutable(Text))
 	for declared
-		if IsGeneric(value) and index < node.children.Length
-			type = inference.TypeOf(node.children(index), scope, current)
+		if IsGeneric(value) and index < given.Length and given(index).Kind is not NodeKind.Missing
+			type = inference.TypeOf(given(index), scope, current)
 			arguments.Add(Composition(types).IsHolding(node.text) then type else Composition.Widen(type))
 	arguments.Length is 0 then "" else node.text + "(" + Text.Combine(arguments, ", ") + ")"
 ConstructorTypes(node Node) Texts

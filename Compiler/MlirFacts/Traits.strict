@@ -6,7 +6,7 @@ constant Checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean"
 constant readying = MethodEntry(Checking, Name = "IsReady")
 constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (Checking, readying))
 constant Bodies = List(InstructionEntry) + InstructionEntry.Return(0)
-constant Held = List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false)
+constant Held = List(MemberEntry) + MemberEntry("Checker", "Strict/A/Checker", List(InstructionEntry), false)
 constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(readying, instructions = Bodies)))
 constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
 constant OtherHalf = TypeEntry("Strict/A/OtherHalf", Held, List(MethodEntry) + MethodEntry(readying, instructions = Bodies))
@@ -16,7 +16,7 @@ constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
 constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
-constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
+constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("Checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
 constant Ready = MethodEntry(readying, instructions = Bodies)
 constant Asking = EmitFunction(Both, Checker, Checking)
 constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
@@ -107,16 +107,16 @@ IsSlot(owner TypeEntry, member MemberEntry) Boolean
 	Traits((Checker, Mock)).IsSlot(Mock, Mock.members.First)
 	Traits((Checker, Half)).IsSlot(Half, Half.members.First) is false
 	Traits(List(TypeEntry) + Mock).IsSlot(Mock, Mock.members.First) is false
-	Traits((Checker, Mock)).IsSlot(Mock, MemberEntry(Mock.members.First, Name = "Checker"))
+	Traits((Checker, Mock)).IsSlot(Mock, MemberEntry(Mock.members.First, Name = "checker")) is false
 	Traits((TypeEntry(Checker, Name = "Checker"), Mock)).IsSlot(Mock, Mock.members.First)
 	Traits((TypeEntry(Checker, Name = "Game/Checker"), Mock)).IsSlot(
 		Mock,
-		MemberEntry("checker", "Game/Checker", List(InstructionEntry), false))
+		MemberEntry("Checker", "Game/Checker", List(InstructionEntry), false))
 	Traits((Checker, Mock), Dictionary((Checker.Name, 1))).IsSlot(Mock, Mock.members.First) is false
 	if TypeSource.IsBase(member.typeName)
 		return false
 	short = TypeEntry.ShortName(member.typeName)
-	if member.Name.Length is not short.Length then true else member.Name.Lower is not short.Lower
+	if member.Name is not short
 		return false
 	name = member.typeName
 	IsImplementing(owner, name is in known then types(known(name)) else Natives(types).TypeOf(name))
@@ -160,8 +160,8 @@ Raw(function EmitFunction) Text
 	Text.Combine(names, ", ")
 Order(owner TypeEntry) List(MemberEntry)
 	Traits(Instances.Shapes.types).Order(EmitFunction.Shape).Length is 1
-	Traits(Instances.Ordering.types).Order(Instances.Ordered).First.Name is "checker"
-	Traits((Checker, Mock)).Order(Mock).First.Name is "checker"
+	Traits(Instances.Ordering.types).Order(Instances.Ordered).First.Name is "Checker"
+	Traits((Checker, Mock)).Order(Mock).First.Name is "Checker"
 	mutable first = List(Mutable(MemberEntry))
 	mutable rest = List(Mutable(MemberEntry))
 	for owner.members
@@ -173,7 +173,7 @@ Order(owner TypeEntry) List(MemberEntry)
 StoredNames(owner TypeEntry) Texts
 	Traits(Instances.Shapes.types).StoredNames(Layout.Byting) is ("number")
 	Traits(Instances.Shapes.types).StoredNames(EmitFunction.Shape) is ("width")
-	Traits((Checker, Mock)).StoredNames(Mock) is ("checker")
+	Traits((Checker, Mock)).StoredNames(Mock) is ("Checker")
 	for Order(owner)
 		value.Name
 IsTrait(type TypeEntry) Boolean

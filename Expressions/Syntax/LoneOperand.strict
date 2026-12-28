@@ -27,10 +27,12 @@ Deny(node Node, types Texts, marks Scope) Text
 	LoneOperand.Deny(Read("shape is Square"), ("Shape", "Square"), Marked) is Untested
 	LoneOperand.Deny(Read("shape is Square"), ("Shape", "Square"), Eithers) is ""
 	LoneOperand.Deny(Read("shape is other"), ("Shape", "Square"), Marked) is ""
+	LoneOperand.Deny(Read("shape is Square(2)"), ("Shape", "Square"), Marked) is ""
 	LoneOperand.Deny(Read("shape is Error"), ("Shape", TypeName.Error), Marked) is ""
 	LoneOperand.Deny(Read("shape is in Square"), ("Shape", "Square"), Marked) is ""
 	isAsked = node.text is in (Keyword.Is, Keyword.IsNot) and marks.TypeOf(" trait") is not ""
-	isType = isAsked and node.children.Last.text is types.Last and types.Last is not in (types.First, TypeName.Error)
+	isBare = node.children.Last.text is types.Last and node.children.Last.children.Length is 0
+	isType = isAsked and isBare and types.Last is not in (types.First, TypeName.Error)
 	advice = " never knows its type, give " + types.First + " a method each type answers"
 	isType then "TraitTypeCannotBeTested: " + node + ", a " + types.First + advice else ""
 Blend(node Node, types Texts) Text
