@@ -14,6 +14,8 @@ constant tuneFile = folder + "Tune.strict"
 constant useFile = folder + "Use.strict"
 constant enumFile = folder + "Grades.strict"
 constant loopFile = folder + "Loop.strict"
+constant codeFile = "./Examples/NativeAdd/native/Adder.c"
+constant coded = ConstantReach(Dictionary((BodyReuse.ConstantKey + codeFile, "")))
 constant isMade = Directory.Create(folder) is not Error and File(tuneFile).Write("has count\nconstant Step = 4") is not Error
 constant isUsed = isMade and File(useFile).Write("Run Number\n\tTune.Step + 1") is not Error
 constant isWritten = isUsed and File(enumFile).Write("constant Low = 2") is not Error
@@ -23,21 +25,42 @@ Widen(files Texts, sources Texts) Texts slow
 	None.Widen(missing, missing).Length is 0
 	isWritten and edited.Widen(List(Text) + tuneFile, (tuneFile, useFile)) is (tuneFile, useFile)
 	edited.Widen(List(Text) + useFile, (tuneFile, useFile)).Length is 0
-	changed = FindChanged(files)
+	changed = FindChanged(files).Unique
 	if changed.Length is 0
 		return files
-	names = Everything is in changed then changed else Grow(changed)
-	users = Everything is in names then names else Users(sources, names)
+	users = Everything is in changed then changed else Users(sources, Grow(NamedConstants.Of(Declared, changed)))
 	Everything is in users then List(Text) else (files + users).Unique
+Declared Dictionary(Text, Number)
+	Tuned.Declared.Length is 4 and Tuned.Declared("Use.Grown") is 1
+	mutable declared = Dictionary(Text, Number)
+	for path, entry in Paths, Entries(before(BodyReuse.ConstantKey + path))
+		declared(ResolveCheck.TypeName(path) + "." + Name(entry)) = 1
+	declared
+Paths Texts
+	Tuned.Paths is ("Tune.strict", "Use.strict", "Far.strict")
+	for before
+		if value.Key.StartsWith(BodyReuse.ConstantKey)
+			value.Key.Substring(BodyReuse.ConstantKey.Length)
+AddLinked(stamps Dictionary(Text, Number)) Dictionary(Text, Number)
+	Tuned.AddLinked(Dictionary(("Tune.strict", 5)))("Tune.strict") is 5
+	Tuned.AddLinked(Dictionary(("Tune.strict", 5))).Length is 3
+	None.AddLinked(Dictionary(("Tune.strict", 5))).Length is 1
+	mutable linked = stamps
+	for Paths
+		if value is not in linked
+			linked(value) = 0
+	linked
 FindChanged(files Texts) Texts slow
 	None.FindChanged(missing) is List(Text) + Everything
-	isWritten and edited.FindChanged(List(Text) + tuneFile) is List(Text) + "Step"
+	isWritten and edited.FindChanged(List(Text) + tuneFile) is List(Text) + "Tune.Step"
+	coded.FindChanged(List(Text) + codeFile) is List(Text) + Everything
 	mutable names = List(Text)
 	for files
 		key = BodyReuse.ConstantKey + value
-		if key is not in before
+		if key is not in before or value.EndsWith(RunnerText.StrictExtension) is false
 			return List(Text) + Everything
-		names = names + Differences(before(key), BodyReuse.ConstantsOf(value))
+		changed = Differences(before(key), BodyReuse.ConstantsOf(value))
+		names = names + NamedConstants.Qualify(ResolveCheck.TypeName(value), changed)
 	names
 Differences(old Text, new Text) Texts
 	None.Differences("constant A = 1", "constant A = 1").Length is 0
@@ -75,41 +98,37 @@ Shape(entry Text) Text
 		isText = value.StartsWith("\"")
 		parts = parts + (isNumber then "0" else (isText then "\"" else (value is "false" then "true" else value)))
 	Text.Combine(parts, " ")
-Grow(names Texts) Texts
-	Tuned.Grow(List(Text) + "Step") is ("Step", "Grown", "Double")
-	Tuned.Grow(List(Text) + "Label") is List(Text) + "Label"
-	mutable grown = names
-	for before
-		if value.Key.StartsWith(BodyReuse.ConstantKey) and HasAny(value.Value, names)
-			grown = grown + FindBuilt(value.Value, names)
-	grown.Unique.Length is names.Length then names else Grow(grown.Unique)
-FindBuilt(text Text, names Texts) Texts
-	None.FindBuilt("constant A = Step\nconstant B = 2", List(Text) + "Step") is List(Text) + "A"
-	for Entries(text)
-		if IsNamed(value, names)
-			Name(value)
-Users(sources Texts, names Texts) Texts slow
-	isWritten and None.Users((tuneFile, useFile, enumFile), List(Text) + "Step") is (tuneFile, useFile)
+Grow(reached NamedConstants) NamedConstants
+	Tuned.Grow(Tuned.Reach("Tune.Step")).names is ("Tune.Step", "Use.Grown", "Far.Double")
+	Tuned.Grow(Tuned.Reach("Tune.Label")).names is List(Text) + "Tune.Label"
+	mutable grown = reached.names
+	for Paths
+		grown = grown + reached.FindBuilt(ResolveCheck.TypeName(value), before(BodyReuse.ConstantKey + value))
+	unique = grown.Unique
+	unique.Length is reached.names.Length then reached else Grow(NamedConstants.Of(reached.declared, unique))
+Reach(name Text) NamedConstants
+	None.Reach("Tune.Step").declared.Length is 0
+	NamedConstants.Of(Declared, List(Text) + name)
+Users(sources Texts, reached NamedConstants) Texts slow
+	isWritten and None.Users((tuneFile, useFile, enumFile), None.Reach("Tune.Step")) is (tuneFile, useFile)
 	File(loopFile).Write("Run Number\n\tfor Grades\n\t\tvalue") is not Error
-	None.Users((enumFile, loopFile), List(Text) + "Low") is (enumFile, Everything)
-	listed = Enums(sources, names)
+	None.Users((enumFile, loopFile), None.Reach("Grades.Low")) is (enumFile, Everything)
+	None.Users((enumFile, loopFile), None.Reach("Look.Low")) is List(Text) + enumFile
+	listed = Enums(sources, reached)
 	for sources
 		text = Text.Combine(Fusion.Read(value), "\n")
 		if HasAny(text, listed) and IsBare(text, listed)
 			Everything
-		else if IsNamed(text, names)
+		else if reached.IsNamed(ResolveCheck.TypeName(value), text)
 			value
-Enums(sources Texts, names Texts) Texts slow
-	isWritten and None.Enums((tuneFile, enumFile), ("Step", "Low")) is List(Text) + "Grades"
+Enums(sources Texts, reached NamedConstants) Texts slow
+	isWritten and None.Enums((tuneFile, enumFile), None.Reach("Grades.Low")) is List(Text) + "Grades"
+	None.Enums((tuneFile, enumFile), None.Reach("Tune.Step")).Length is 0
 	for sources
-		if IsEnum(BodyReuse.ConstantsOf(value), Fusion.Read(value), names)
+		if reached.IsOwner(ResolveCheck.TypeName(value)) and IsEnum(Fusion.Read(value))
 			ResolveCheck.TypeName(value)
-IsEnum(constants Text, lines Texts, names Texts) Boolean
-	None.IsEnum("constant A = 1", List(Text) + "constant A = 1", List(Text) + "A")
-	None.IsEnum("constant A = 1", ("has count", "constant A = 1"), List(Text) + "A") is false
-	None.IsEnum("constant A = 1", List(Text) + "constant A = 1", List(Text) + "B") is false
-	if HasAny(constants, names) is false
-		return false
+IsEnum(lines Texts) Boolean
+	None.IsEnum(List(Text) + "constant A = 1") and None.IsEnum(("has count", "constant A = 1")) is false
 	for lines
 		if value.StartsWith("has ")
 			return false
@@ -125,15 +144,6 @@ IsBare(text Text, types Texts) Boolean
 				isType = value is in types or value.EndsWith("s") and value.Substring(0, value.Length - 1) is in types
 				if isType and (index + 1 is tokens.Length or tokens(index + 1) is not ".")
 					return true
-	false
-IsNamed(line Text, names Texts) Boolean
-	None.IsNamed("\tTune.Step + 1", List(Text) + "Step")
-	None.IsNamed("\tTune.Steps + 1", List(Text) + "Step") is false
-	if HasAny(line, names) is false
-		return false
-	for Tokenizer(line.Replace("\n", " ").Replace("\t", " ").Trim).Tokens
-		if value is in names
-			return true
 	false
 HasAny(text Text, names Texts) Boolean
 	None.HasAny("a Step", List(Text) + "Step") and None.HasAny("a", List(Text)) is false

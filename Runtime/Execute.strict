@@ -230,7 +230,14 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	isLate = isWarm is false and answer.code is 0 and answer.pending.IsEmpty is false
 	AnswerCache.Save(
 		isLate then Answer(
-			answer, pending = PendingStore(answer.pending, root = root, checked = checked, known = answer.known)
+			answer,
+			pending = PendingStore(
+				answer.pending,
+				root = root,
+				checked = checked,
+				known = answer.known,
+				code = NativeCode(files, seeded.constantLines(BodyReuse.NativeKey))
+			)
 		) else answer,
 		isWarm or isLate then answer.code else FolderServe.Keep(answer, root, path, checked),
 		indexed,

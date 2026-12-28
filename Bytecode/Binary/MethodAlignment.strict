@@ -97,13 +97,28 @@ HasSameDefaults Boolean
 			)
 		)
 	).HasSameDefaults is false
+	MethodAlignment(Stepping(5), Stepping(7)).HasSameDefaults
 	aligned = Reorder(prior.methods, next.methods)
 	if aligned.Length < prior.methods.Length
 		return false
 	for prior.methods
-		if value.parameters is not aligned(index).parameters
+		if HasSameShape(value.parameters, aligned(index).parameters) is false
 			return false
 	true
+HasSameShape(members List(MemberEntry), others List(MemberEntry)) Boolean
+	Sample.HasSameShape((MemberEntry.Preset(7), MemberEntry.SevenMember), (MemberEntry.Preset(8), MemberEntry.EightMember))
+	Sample.HasSameShape(List(MemberEntry) + MemberEntry.Preset(7), List(MemberEntry) + MemberEntry.LoggerMember) is false
+	Sample.HasSameShape(List(MemberEntry) + MemberEntry.Preset(7), List(MemberEntry)) is false
+	if members.Length is not others.Length
+		return false
+	for members
+		if value.WithoutValue is not others(index).WithoutValue
+			return false
+	true
+Stepping(count Number) TypeEntry
+	Sample.Stepping(5) is not Sample.Stepping(7)
+	method = MethodEntry("At", List(MemberEntry) + MemberEntry.Preset(count), NoType, List(InstructionEntry))
+	TypeEntry(SampleName, List(MemberEntry), List(MethodEntry) + method)
 HasSameMutations Boolean
 	Sample.HasSameMutations
 	MethodAlignment(SamplePair.First, SamplePair.Last).HasSameMutations is false

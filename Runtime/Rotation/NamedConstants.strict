@@ -1,0 +1,46 @@
+has declared Dictionary(Text, Number)
+has names Texts
+has shorts Texts
+constant dot = "."
+constant Tuned = NamedConstants.Of(Dictionary(("Tune.Step", 1), ("Look.Step", 1)), List(Text) + "Tune.Step")
+Of(known Dictionary(Text, Number), keys Texts) NamedConstants
+	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.Step").shorts is List(Text) + "Step"
+	NamedConstants(known, keys, NamedConstants.Shorten(keys))
+Shorten(keys Texts) Texts
+	Tuned.Shorten(("Tune.Step", "Use.Grown")) is ("Step", "Grown")
+	for keys
+		value.Split(dot).Last
+Qualify(owner Text, given Texts) Texts
+	Tuned.Qualify("Tune", ("Step", ConstantReach.Everything)) is ("Tune.Step", ConstantReach.Everything)
+	for given
+		value is ConstantReach.Everything then value else owner + dot + value
+FindBuilt(owner Text, text Text) Texts
+	Tuned.FindBuilt("Use", "constant A = Tune.Step\nconstant B = 2") is List(Text) + "Use.A"
+	Tuned.FindBuilt("Use", "constant A = Look.Step\nconstant Step = 2").Length is 0
+	for ConstantReach.Entries(text)
+		if IsNamed(owner, value.Substring(ConstantReach.Name(value).Length))
+			owner + dot + ConstantReach.Name(value)
+IsNamed(owner Text, text Text) Boolean
+	Tuned.IsNamed("Use", "\tTune.Step + 1") and Tuned.IsNamed("Use", "\tStep + 1")
+	Tuned.IsNamed("Use", "\tTune.Steps + 1") is false
+	Tuned.IsNamed("Use", "\tLook.Step + 1") is false and Tuned.IsNamed("Look", "\tStep + 1") is false
+	Tuned.IsNamed("Look", "\tlook.Step") and Tuned.IsNamed("Look", "\tFar(1).Step")
+	Tuned.IsNamed("Use", "\tLook.Step + Tune.Step")
+	if ConstantReach.HasAny(text, shorts) is false
+		return false
+	tokens = Tokenizer(text.Replace("\n", " ").Replace("\t", " ").Trim).Tokens
+	for tokens
+		if value is in shorts and IsReached(owner, tokens, index)
+			return true
+	false
+IsReached(owner Text, tokens Texts, at Number) Boolean
+	Tuned.IsReached("Look", ("Tune", dot, "Step"), 2) and Tuned.IsReached("Look", List(Text) + "Step", 0) is false
+	isDotted = at > 1 and tokens(at - 1) is dot
+	key = (isDotted then tokens(at - 2) else owner) + dot + tokens(at)
+	key is not in declared or key is in names
+IsOwner(type Text) Boolean
+	Tuned.IsOwner("Tune") and Tuned.IsOwner("Look") is false
+	for names
+		if value.StartsWith(type + dot)
+			return true
+	false

@@ -7,6 +7,9 @@ constant Sample = BodyReuse(Linker.Sample, Linker.Go, List(Text))
 constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
 constant constantPrefix = "constant "
 constant ConstantKey = "const|"
+constant NativeKey = "native|"
+constant typesText = " types)"
+constant helloSignature = "Strict/Bytecode/HelloLogger:"
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
@@ -15,8 +18,25 @@ ForMain(source Text) LinkRound slow
 	affected = Affected
 	seeded = FrontProfile.Seed(entries.First, entries, signatures)
 	round = BodyReuse(linker, seeded, signatures, priorMain, affected).Linked
-	compiled = round.entries.Length > 0 then "(" + affected.Length + " of " + entries.Length + " types)" else "refused"
+	compiled = round.entries.Length > 0 then "(" + affected.Length + " of " + entries.Length + typesText else "refused"
 	Phases.Report("Frontend / kept link " + compiled, started)
+	round
+OfMain LinkRound slow
+	Sample.OfMain.entries.Length is 0
+	BodyReuse(Sample, edited = List(Text) + "A.strict").OfMain.entries.Length is 0
+	if edited.Length is 0
+		return Linked
+	if linker.SourcePath(linker.main.fullName) is not in edited
+		return Empty
+	started = Process.Elapsed
+	completed = MethodAlignment(
+		priorMain, linker.Complete(entries, LinkRound(linker, entries, signatures).Targets.Unique).First
+	).Align
+	if Fits(priorMain, completed) is false
+		return Empty
+	given = (List(TypeEntry) + completed) + entries.Slice(1, entries.Length - 1)
+	round = BodyReuse(value, entries = given, priorMain = completed).Linked
+	Phases.Report("Frontend / kept link with main file (" + round.entries.Length + typesText, started)
 	round
 Affected Texts slow
 	Sample.Affected.Length is 0
@@ -32,36 +52,43 @@ Linked LinkRound slow
 	updated.Length is 0 then Empty else LinkRound(prepared, updated, signatures)
 Update(prepared Linker) List(TypeEntry) slow
 	Sample.Update(Linker.Sample).Length is 1
-	refreshed = Refresh(prepared)
+	compiled = Recompile(prepared, Chosen(prepared))
 	mutable result = List(Mutable(TypeEntry)) + MergedMain(entries.First, priorMain)
 	for signatures
 		prior = entries(index + 1)
-		next = NextEntry(refreshed, value, prior)
+		next = NextEntry(prepared, value, prior, compiled)
 		if Fits(prior, next) is false
 			return List(TypeEntry)
 		result.Add(next)
 	result
-NextEntry(refreshed Linker, signature Text, prior TypeEntry) TypeEntry slow
+NextEntry(prepared Linker, signature Text, prior TypeEntry, compiled Dictionary(Text, TypeEntry)) TypeEntry slow
 	constant knowing = BodyReuse(Linker.Knowing, Linker.Go, List(Text))
-	knowing.NextEntry(Linker.Knowing, "Strict/Bytecode/HelloLogger:", Linker.Go).Name is "HelloLogger"
-	path = refreshed.SourcePath(Signature(signature).Type)
-	if edited.Length > 0 and path is not in edited
+	knowing.NextEntry(Linker.Knowing, "Strict/Bytecode/HelloLogger:", Linker.Go, LinkFresh.Nothing).Name is "HelloLogger"
+	if edited.Length > 0 and prepared.SourcePath(Signature(signature).Type) is not in edited
 		return prior
-	compiled = signature is in refreshed.Known then refreshed.Known(signature) else Compile(
-		refreshed, signature, prior.Name
-	)
-	MethodAlignment(prior, compiled).Align
-Refresh(prepared Linker) Linker slow
-	Sample.Refresh(Linker.Sample).Known.Length is 0
-	mutable known = Dictionary(Text, TypeEntry)
-	for prepared.Known
-		if prepared.SourcePath(Signature(value.Key).Type) is not in edited
-			known(value.Key) = value.Value
+	next = signature is in compiled then Pick(
+		prepared, signature, prior.Name, compiled(signature)
+	) else prepared.Known(signature)
+	MethodAlignment(prior, next).Align
+Chosen(prepared Linker) Texts
+	Sample.Chosen(Linker.Sample).Length is 0
+	BodyReuse(Sample, signatures = List(Text) + helloSignature).Chosen(Linker.Sample) is List(Text) + helloSignature
+	BodyReuse(Sample, signatures = List(Text) + helloSignature).Chosen(
+		Linker(Linker.Sample, Known = Dictionary((helloSignature, TypeEntry.HelloLogger)))
+	).Length is 0
+	BodyReuse(Sample, signatures = List(Text) + helloSignature, edited = List(Text) + "A.strict").Chosen(
+		Linker.Sample
+	).Length is 0
 	for signatures
-		path = prepared.SourcePath(Signature(value).Type)
-		if path is in edited and ConstantsOf(path) is not ""
-			known(value) = Compile(Linker(prepared, Known = known), value, entries(index + 1).Name)
-	Linker(prepared, Known = known)
+		isEdited = edited.Length > 0 and prepared.SourcePath(Signature(value).Type) is in edited
+		if isEdited or edited.Length is 0 and value is not in prepared.Known
+			value
+Recompile(prepared Linker, chosen Texts) Dictionary(Text, TypeEntry) slow
+	Sample.Recompile(Linker.Sample, List(Text)).Length is 0
+	Sample.Recompile(Linker.Sample, List(Text) + "Strict/Logger:Log")("Strict/Logger:Log").methods.Length is 1
+	chosen.Length is 0 then LinkFresh.Nothing else LinkFresh(
+		LinkRound(prepared, entries, signatures), LinkFresh.Unplaced
+	).Precompile(chosen, LinkFresh.Unplaced, chosen)
 Select(files Texts, before Dictionary(Text, Number), current Dictionary(Text, Number)) Texts
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 2))) is ("a.strict")
 	BodyReuse.Select(List(Text) + "a.strict", Dictionary(("a.strict", 1)), Dictionary(("a.strict", 1))).Length is 0
@@ -78,11 +105,11 @@ MergedMain(entry TypeEntry, last TypeEntry) TypeEntry
 		if value.Name is not in names
 			methods.Add(value)
 	TypeEntry(entry, methods = methods)
-Compile(prepared Linker, signature Text, name Text) TypeEntry slow
-	constant knowing = BodyReuse(Linker.Knowing, Linker.Go, List(Text))
-	knowing.Compile(Linker.Knowing, "Strict/Bytecode/HelloLogger:Log", "HelloLogger").Name is "HelloLogger"
+Pick(prepared Linker, signature Text, name Text, compiled TypeEntry) TypeEntry slow
+	Sample.Pick(Linker.Sample, helloSignature + "Run", "HelloLogger", TypeEntry.HelloLogger).methods.Length is 1
+	Sample.Pick(Linker.Sample, helloSignature + "Log", "HelloLogger", TypeEntry.HelloLogger).methods.Length is 0
 	parsed = Signature(signature)
-	found = LinkCompile(prepared).Home(parsed.Type, parsed.Names)
+	found = LinkCompile(prepared).LinkedType(parsed.Type, parsed.Names, compiled)
 	found.Name is "" then found else TypeEntry(name, found.members, BinaryLinks.User.Pick(found, parsed.Names))
 FitsMain(entry TypeEntry, last TypeEntry) Boolean
 	Sample.FitsMain(Linker.Go, Linker.Go)
@@ -95,17 +122,11 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or RemoveValues(prior.members) is not RemoveValues(next.members)
+	if prior.Name is not next.Name or MethodAlignment.HasSameShape(prior.members, next.members) is false
 		return false
 	if MethodAlignment(prior, next).Fits is false
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
-RemoveValues(members List(MemberEntry)) List(MemberEntry)
-	BodyReuse.RemoveValues(List(MemberEntry) + MemberEntry.SevenMember) is BodyReuse.RemoveValues(
-		List(MemberEntry) + MemberEntry.EightMember
-	)
-	for members
-		value.Unvalued
 ConstantsOf(path Text) Text
 	BodyReuse.ConstantsOf("Missing.strict") is ""
 	File(path).Exists is false then "" else Text.Combine(ConstantLines(Fusion.Read(path)), "\n")

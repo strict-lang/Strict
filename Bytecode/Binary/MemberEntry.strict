@@ -27,7 +27,14 @@ Unvalued MemberEntry
 	Doubled.Unvalued is MemberEntry("a", "b", InstructionEntry.LoadNumber(1, 7), true).Unvalued
 	Doubled.Unvalued is not MemberEntry("a", "b", InstructionEntry.LoadText(1, "a"), true).Unvalued
 	Doubled.Unvalued is not MemberEntry(Doubled, IsConstant = false).Unvalued
-	IsConstant then MemberEntry(value, initial = Valueless) else value
+	IsConstant then WithoutValue else value
+WithoutValue MemberEntry
+	Preset(7).WithoutValue is Preset(8).WithoutValue and Preset(7).Unvalued is not Preset(8).Unvalued
+	NumbersMember.WithoutValue is NumbersMember
+	MemberEntry(value, initial = Valueless)
+Preset(count Number) MemberEntry
+	Preset(7) is not Preset(8)
+	MemberEntry("a", "b", List(InstructionEntry) + InstructionEntry.LoadNumber(1, count), false)
 Valueless List(InstructionEntry)
 	MemberEntry("a", "b", InstructionEntry.LoadText(2, "a"), true).Valueless.First.payload is (2, 4)
 	constant going = InstructionEntry.Invoke(0, ("Strict/B", "Go", "None"), List(Number), -1)

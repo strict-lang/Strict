@@ -10,6 +10,7 @@ has checked = noSources
 has known = Dictionary(Text, TypeEntry)
 has rounds = List(LinkRound)
 has given = noSources
+has code = NativeCode.None
 constant noSources = BinarySources(List(Text))
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
@@ -68,10 +69,23 @@ Save PendingStore slow
 	home = Directory.Current
 	if folder is not ""
 		Directory.Change(folder)
-	SaveRounds
-	SaveMain
+	if code.IsUnchanged
+		SaveAll
 	Directory.Change(home)
 	Empty
+SaveAll slow
+	awayReady and Away.SaveAll is not Error and File(awayStored).Exists
+	SaveRounds
+	SaveMain
+	if code.IsUnchanged is false
+		Withdraw
+Withdraw slow
+	awayReady and Away.Save is PendingStore.Empty and File(awayStored).Exists
+	Away.Withdraw is not Error and File(awayStored).Exists is false
+	for rounds
+		VerdictLog.Of(value.linker.SourcePath(value.linker.main.fullName)).Note(1)
+	if linked.entries.Length > 0
+		VerdictLog.Of(file.source).Note(1)
 SaveMain slow
 	PendingStore.Empty.SaveMain is not Error
 	if linked.entries.Length > 0 and IsUnchanged
@@ -87,11 +101,16 @@ SaveRounds slow
 Later(found List(LinkRound)) PendingStore
 	PendingStore.Empty.Later(List(LinkRound)) is PendingStore.Empty
 	PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting).rounds.Length is 1
+	PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting).code.text.StartsWith("C")
 	if found.Length is 0
 		return value
 	sourced = found.First.linker.Sourced
 	PendingStore(
-		value, folder = Directory.Current, rounds = found, given = BinarySources(sourced, digests = sourced.ReadDigests)
+		value,
+		folder = Directory.Current,
+		rounds = found,
+		given = BinarySources(sourced, digests = sourced.ReadDigests),
+		code = code.text is "" then NativeCode(sourced.sources).Taken else code
 	)
 SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Execute slow
 	PendingStore.Empty.SeedHost(Execute, "", ".", BinarySources(List(Text))) is Execute
@@ -106,16 +125,25 @@ SeedHost(execute Execute, path Text, folderRoot Text, sourced BinarySources) Exe
 	)
 	Execute(execute, known = cachedKnown, sourceStamps = sourced.Indexed, vault = lazyVault)
 ServeHost(execute Execute, path Text, sourced BinarySources, isSameSet = false) Execute
-	PendingStore.Empty.ServeHost(Execute, "Missing.strict", noSources, true) is Execute
+	constant noted = Execute(constantLines = NativeCode.None.Note(Dictionary(Text, Text)))
+	PendingStore.Empty.ServeHost(Execute, "Missing.strict", noSources, true) is noted
+	constant served = Execute(noted, sourceStamps = Dictionary((startFile, 1)), seedTypes = LinkRound.Greeting.entries)
+	PendingStore.Empty.ServeHost(served, startFile, noSources, true).seedTypes.Length > 0
+	constant coded = Execute(served, constantLines = Dictionary((BodyReuse.NativeKey, "D")))
+	PendingStore.Empty.ServeHost(coded, startFile, noSources, true).seedTypes.Length is 0
 	constant seeded = Execute(seedTypes = LinkRound.Greeting.entries, seedSignatures = List(Text) + "Strict/Missing:")
 	PendingStore.Empty.ServeHost(seeded, "Missing.strict", noSources).seedTypes.Length is 0
 	edited = BodyReuse.Select(sourced.sources, execute.sourceStamps, sourced.Indexed)
-	isKept = isSameSet or AnswerKey.IsKept(execute.sourceStamps, sourced.Indexed) and AnswerKey.IsSeeded(
-		execute.seedTypes, execute.seedSignatures, path, execute.sourceStamps
-	)
+	lines = NativeCode(sourced.sources).Note(execute.constantLines)
+	isSameCode = execute.sourceStamps.Length is 0 or NativeCode.IsSame(execute.constantLines, lines)
+	isKept = isSameCode and (isSameSet or AnswerKey.IsKept(execute.sourceStamps, sourced.Indexed) and AnswerKey.IsSeeded(
+		execute.seedTypes, execute.seedSignatures, path, ConstantReach(execute.constantLines).AddLinked(execute.sourceStamps)
+	))
 	reached = isKept then ConstantReach(execute.constantLines).Widen(edited, sourced.sources) else List(Text)
-	isKept and reached.Length >= edited.Length then Execute(execute, editedFiles = reached) else Execute(
-		execute, seedTypes = List(TypeEntry), seedSignatures = List(Text), editedFiles = edited
+	isKept and reached.Length >= edited.Length then Execute(
+		execute, editedFiles = reached, constantLines = lines
+	) else Execute(
+		execute, seedTypes = List(TypeEntry), seedSignatures = List(Text), editedFiles = edited, constantLines = lines
 	)
 FindPrior(path Text, last Answer) Answer slow
 	Empty.FindPrior("Missing.strict", Answer.Edited) is Answer.Edited
@@ -130,8 +158,11 @@ FillStamps(stored Dictionary(Text, Number), gate Answer, last = Answer.Empty) Di
 		Answer.Empty, stamps = Dictionary((startFile, 2), (addedFile, 3)), files = (startFile, addedFile)
 	)
 	Empty.FillStamps(Dictionary((startFile, 1)), next) is Dictionary((startFile, 1), (addedFile, 3))
+	constant coded = Answer(next, digests = Dictionary((BodyReuse.NativeKey, "./native/C.c 2")))
+	constant older = Answer(next, digests = Dictionary((BodyReuse.NativeKey, "./native/C.c 1")))
+	Empty.FillStamps(Dictionary((startFile, 1)), coded, older).Length is 0
 	if last.stamps.Length > 0 or stored.Length is 0
-		return last.stamps
+		return NativeCode.DropEdited(last.stamps, last.digests, gate.digests)
 	mutable filled = stored
 	for gate.files
 		if value is not in filled

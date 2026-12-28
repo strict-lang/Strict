@@ -13,6 +13,7 @@ constant painting = "Painting"
 constant hasLogger = "has logger"
 constant runLine = "Run slow"
 constant buildCommand = "build "
+constant asking = "Asking/Asking.strict"
 constant notBuilt = " does not build: "
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run(arguments Texts) Number
@@ -79,20 +80,29 @@ Compare(what Text, got Text, expected Text) Text
 	got is expected then "" else " " + what + " " + got + " instead of " + expected
 Swap Text slow
 	given = Process.Variable(slot)
+	later = Process.Variable(LaterTests.Switch)
+	Process.ChangeVariable(LaterTests.Switch, "0")
 	Process.ChangeVariable(server, "")
 	Process.ChangeVariable(slot, "stale" + Process.Id)
-	problem = Load("1", 0) + Load("2", 1) + Load("1", 0)
+	problem = Ask("test Asking/Asked.strict unit") + Ask(buildCommand + asking)
 	ignore(Process.RunTool(tool, "stop", toolSeconds))
 	Process.ChangeVariable(slot, given)
+	Process.ChangeVariable(LaterTests.Switch, later)
 	problem
-Load(answer Text, code Number) Text slow
+Ask(command Text) Text slow
+	Load(command, "1", 0) + Load(command, "2", 1) + Load(command, "1", 0)
+Load(command Text, answer Text, code Number) Text slow
 	Directory.Create("Asking/native")
-	File("Asking/Answer.strict").Write("Points Number")
-	File("Asking/Asked.strict").Write(("has number", "Given Number", "\tAsked(1).Given is 2", "\tnumber + Answer.Points"))
+	if command.StartsWith(buildCommand) is false
+		WriteAsking
 	exported = "STRICT_EXPORT double Answer_Points(double self) { return " + answer + "; }"
 	File("Asking/native/Answer.c").Write(("#include \"strict.h\"", exported))
-	result = Process.RunTool(tool, "test Asking/Asked.strict unit", toolSeconds)
-	Compare("test with C code returning " + answer, result.exitCode to Text, code to Text)
+	result = Process.RunTool(tool, command, toolSeconds)
+	Compare(command + " with C code returning " + answer, result.exitCode to Text, code to Text)
+WriteAsking slow
+	File("Asking/Answer.strict").Write("Points Number")
+	File("Asking/Asked.strict").Write(("has number", "Given Number", "\tAsked(1).Given is 2", "\tnumber + Answer.Points"))
+	File(asking).Write((hasLogger, runLine, "\tlogger.Log(Asked(1).Given)"))
 Retype Text slow
 	constant shown = "\tlogger.Log(((tone, tone), (tone, tone)) to Text)"
 	File(painting + strictExtension).Write((hasLogger, runLine, "\ttone = Tone", shown))

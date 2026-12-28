@@ -1,0 +1,56 @@
+has sources Texts
+has text = ""
+constant None = NativeCode(List(Text))
+constant Adding = NativeCode(List(Text) + "./Examples/NativeAdd/Adder.strict")
+constant folder = "obj/output/NativeCode"
+constant Asking = NativeCode(List(Text) + (folder + "/Asking.strict"))
+constant isMade = Directory.Create(folder + "/native") is not Error and File(folder + "/native/Asking.c").Write("int one;") is not Error
+constant older = Dictionary((BodyReuse.NativeKey, "C\n./A/native/B.c 1"))
+constant newer = Dictionary((BodyReuse.NativeKey, "C\n./A/native/B.c 2"))
+constant before = isMade then Asking.Taken else None
+Current Text
+	None.Current is "C"
+	Adding.Current.StartsWith("C\n./Examples/NativeAdd/native/Adder.c ")
+	Text.Combine(List(Text) + "C" + Marked, "\n")
+Marked Texts slow
+	Adding.Marked.Length is 1 and None.Marked.Length is 0
+	for NativeInputs(sources).Inputs
+		digest = BinarySources.Digest(value)
+		value + " " + (digest is "" then BinarySources.Stamp(value) to Text else digest)
+Taken NativeCode
+	None.Taken.text is None.Current
+	NativeCode(sources, Current)
+IsUnchanged Boolean
+	None.IsUnchanged and NativeCode(List(Text), "D").IsUnchanged is false
+	before.IsUnchanged and File(folder + "/native/Asking.c").Write("int two;") is not Error and before.IsUnchanged is false
+	text is "" or text is Current
+Note(notes Dictionary(Text, Text)) Dictionary(Text, Text)
+	None.Note(Dictionary(("a", "b"))) is Dictionary(("a", "b"), (BodyReuse.NativeKey, "C"))
+	mutable noted = notes
+	noted(BodyReuse.NativeKey) = Current
+	noted
+IsSame(known Dictionary(Text, Text), noted Dictionary(Text, Text)) Boolean
+	constant plain = Dictionary((BodyReuse.NativeKey, "C"))
+	NativeCode.IsSame(plain, plain) and NativeCode.IsSame(Dictionary(Text, Text), plain) is false
+	NativeCode.IsSame(plain, Dictionary((BodyReuse.NativeKey, "D"))) is false
+	BodyReuse.NativeKey is in known and known(BodyReuse.NativeKey) is noted(BodyReuse.NativeKey)
+DropEdited(stamps Dictionary(Text, Number), known Dictionary(Text, Text), noted Dictionary(Text, Text)) Dictionary(Text, Number)
+	constant given = Dictionary(("./A/B.strict", 1), ("./C/D.strict", 2))
+	NativeCode.DropEdited(given, older, newer) is Dictionary(("./C/D.strict", 2))
+	NativeCode.DropEdited(given, newer, newer) is given
+	folders = FindEdited(known, noted)
+	mutable kept = Dictionary(Text, Number)
+	for stamps
+		if Path(value.Key).PathOnly.text is not in folders
+			kept(value.Key) = value.Value
+	kept
+FindEdited(known Dictionary(Text, Text), noted Dictionary(Text, Text)) Texts
+	NativeCode.FindEdited(older, newer) is ("./A", "./A") and NativeCode.FindEdited(newer, newer).Length is 0
+	NativeCode.FindEdited(Dictionary(Text, Text), newer).Length is 0
+	NativeCode.FindEdited(older, Dictionary(Text, Text)).Length is 0
+	if BodyReuse.NativeKey is not in known or BodyReuse.NativeKey is not in noted
+		return List(Text)
+	old = known(BodyReuse.NativeKey).Lines
+	now = noted(BodyReuse.NativeKey).Lines
+	for (old - now) + (now - old)
+		value.Substring(0, value.IndexOf("/native/"))

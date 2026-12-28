@@ -44,8 +44,8 @@ constant useFile = "Use.strict"
 constant main = "has logger\nRun\n\tlogger.Log(Use.Show)"
 constant small = "constant Step = 3\nTwice Number\n\tStep * 2"
 constant smaller = small.Replace("Step = 3", "Step = 5")
-constant Guarded = ("InMember", "InParameter", "InDefaults", "InLimit", "InMain")
-constant Warning = " (no rule of ConstantReach covers this, BodyReuse.Fits and MethodAlignment do: was one of them taken out?)"
+constant Guarded = ("InMember", "InParameter", "InDefaults", "InValues", "InLimit", "InMain", "InStart")
+constant Warning = " (ConstantReach has no rule for this: is a default read from its type, does MethodCallers find who copies it?)"
 constant InMember = (
 	(
 		"203",
@@ -81,6 +81,42 @@ constant InDefaults = (
 	("207 70", tuneFile, small.Replace("Step = 3", "Step = 7")),
 	("203 30", tuneFile, small)
 )
+constant labeled = "constant Label = \"a\"\n" + small
+constant sums = Text.Combine((
+	"constant Kept = Spot(4)",
+	"Show Text\n\tmutable sum = 0\n\tfor Range(0, 4)\n\t\tspot = Spot(index)\n\t\tsum = sum + spot.x + spot.y",
+	"\tsum + \" \" + Boxed(Spot(1)).Total + \" \" + Use.Kept.Sum + \" \" + Tagged(1).Tell"
+), "\n")
+constant InValues = (
+	(
+		"18 106 403 a1",
+		tuneFile, labeled,
+		"Spot.strict", "has x Number\nhas y = Tune.Step\nSum Number\n\tx * 100 + y",
+		"Boxed.strict", "has spot Spot\nhas level = Tune.Step\nTotal Number\n\tspot.Sum + level",
+		"Tagged.strict", "has count Number\nhas label = Tune.Label\nTell Text\n\tlabel + count",
+		useFile, sums,
+		mainFile, main
+	),
+	("26 110 405 a1", tuneFile, labeled.Replace("Step = 3", "Step = 5")),
+	("34 114 407 bc1", tuneFile, labeled.Replace("Step = 3", "Step = 7").Replace("\"a\"", "\"bc\"")),
+	("38 114 407 bc1", useFile, sums.Replace("+ spot.x +", "+ 1 + spot.x +")),
+	("22 106 403 a1", tuneFile, labeled),
+	("18 106 403 a1", useFile, sums)
+)
+constant look = "constant Step = 4\nconstant Own = Step * 2\nTwice Number\n\tStep + Tune.Step"
+constant InTwins = (
+	(
+		"8 7 4 6",
+		tuneFile, small,
+		"Look.strict", look,
+		useFile, "Show Text\n\t\"\" + Look.Own + \" \" + Look.Twice + \" \" + Look.Step + \" \" + Tune.Twice",
+		mainFile, main
+	),
+	("8 9 4 10", tuneFile, smaller),
+	("12 11 6 10", "Look.strict", look.Replace("Step = 4", "Step = 6")),
+	("12 9 6 6", tuneFile, small),
+	("8 7 4 6", "Look.strict", look)
+)
 constant InLimit = (
 	(
 		"4",
@@ -112,6 +148,28 @@ constant InMain = (
 	),
 	("6 4", mainFile, "constant Wide = 3\nconstant own = 4\nhas logger\nRun\n\tlogger.Log(Use.Show + own)"),
 	("10 4", mainFile, "constant Wide = 5\nconstant own = 4\nhas logger\nRun\n\tlogger.Log(Use.Show + own)")
+)
+constant told = Text.Combine((
+	"has logger",
+	"Run",
+	"\tlogger.Log(Use.Show + Tune.Step + \" \" + Main.Grown(1))",
+	"Told(item Any) Text",
+	"\t\"<\" + item + \">\"",
+	"Grown(count Number, step = Tune.Step) Number",
+	"\tcount * 10 + step"
+), "\n")
+constant InStart = (
+	(
+		"<6><a><true> 3 13",
+		tuneFile, small,
+		useFile, "Show Text\n\tMain.Told(Tune.Twice) + Main.Told(\"a\") + Main.Told(Tune.Step > 2) + \" \"",
+		mainFile, told
+	),
+	("<10><a><true> 5 15", tuneFile, smaller),
+	("[10][a][true] 5 15", mainFile, told.Replace("<", "[").Replace(">", "]")),
+	("[6][a][true] 3 13", tuneFile, small),
+	("[6][a][true] 3 23", mainFile, told.Replace("<", "[").Replace(">", "]").Replace("count * 10", "count * 20")),
+	("<6><a><true> 3 13", mainFile, told)
 )
 constant InOther = (
 	(
