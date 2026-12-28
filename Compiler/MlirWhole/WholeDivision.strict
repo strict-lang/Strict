@@ -5,10 +5,12 @@ constant Halving = WholeDivision(WholeStatements.Halving.At(2), WholeTypes.Halve
 constant Floating = WholeDivision(WholeStatements.FloatRemaining, WholeFunction.Remainder(2))
 constant Adding = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
 constant Multiplying = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)))
+constant strictNumber = "Strict/Number"
+constant inlinedSumName = "inline0_sum"
 constant averagedSteps = WholeNarrow.Lanes.Slice(0, 10) + (
 	InstructionEntry.LoadNumber(6, 9),
 	InstructionEntry.Binary(InstructionType.Divide, (5, 6, 7)),
-	InstructionEntry.Invoke(8, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 7),
+	InstructionEntry.Invoke(8, (strictNumber, "Floor", strictNumber), List(Number), 7),
 	InstructionEntry.Return(8)
 )
 constant averagedFunction = EmitFunction(
@@ -165,6 +167,9 @@ IsUnsignedOperand(register Number) Boolean
 	number >= 0 and number <= maxSigned32 and number.Floor is number
 IsBoundedLocal(name Text) Boolean
 	Averaging.IsBoundedLocal("sum")
+	WholeDivision.InlinedLoopSum(63, 8192).IsBoundedLocal(inlinedSumName)
+	WholeDivision.InlinedLoopSum(64, 8192).IsBoundedLocal(inlinedSumName) is false
+	WholeDivision.InlinedLoopSum(63, 8193).IsBoundedLocal(inlinedSumName) is false
 	Averaging.IsBoundedLocal("color") is false and Averaging.IsBoundedLocal("value") is false
 	Remaining.IsBoundedLocal("divisor") is false
 	function = statements.function
@@ -177,6 +182,36 @@ IsBoundedLocal(name Text) Boolean
 		if isStore and value.texts.Last is name
 			stores = stores + 1
 	stores > 0 and stores <= 64 and WholeNarrow(function, statements.position).IsBounded(name)
+InlinedLoopSum(adds Number, trips Number) WholeDivision
+	WholeDivision.InlinedLoopSum(63, 8192).IsUnsigned
+	WholeDivision.InlinedLoopSum(64, 8192).IsUnsigned is false
+	mutable body = (
+		InstructionEntry.LoadNumber(0, trips),
+		InstructionEntry.LoopBegin(0, -1),
+		MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(1, Byte.Max), inlinedSumName),
+		InstructionEntry.LoadNumber(2, Byte.Max)
+	)
+	for adds
+		body = body + (
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, inlinedSumName),
+			InstructionEntry.Binary(InstructionType.Add, (3, 2, 4)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, inlinedSumName)
+		)
+	steps = body + (
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, inlinedSumName),
+		InstructionEntry.LoadNumber(6, 9),
+		InstructionEntry.Binary(InstructionType.Divide, (5, 6, 7)),
+		InstructionEntry.Invoke(8, (strictNumber, "Floor", strictNumber), List(Number), 7),
+		InstructionEntry.Jump(InstructionType.LoopEnd, body.Length + 3),
+		InstructionEntry.Return(8)
+	)
+	inlinedFunction = EmitFunction(WholeNarrow.Summing, method = MethodEntry(WholeNarrow.Summed, instructions = steps))
+	types = WholeTypes(inlinedFunction)
+	divideAt = body.Length + 2
+	WholeDivision(
+		WholeStatements(inlinedFunction, divideAt, types.Part(0), types.Part(1), types.Part(2)),
+		steps(divideAt)
+	)
 HasBackwardJump Boolean
 	Averaging.HasBackwardJump is false
 	loopBack.HasBackwardJump

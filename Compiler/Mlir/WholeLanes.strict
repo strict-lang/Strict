@@ -3,20 +3,10 @@ has position Number
 has isFree = false
 constant Blurring = WholeLanes(WholeKernel.Kernel.function, 5)
 constant Sized = WholeLanes(WholeKernel.Measure.function, 5)
-constant sizeWidth = "Size_Width"
-constant flatMeasuring = WholeKernel.Picking.Slice(0, 3) + (
-	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "board"),
-	InstructionEntry(InstructionType.FieldLoad, (sizeWidth, "Board"), (4, 2, -1, -2))
-) + WholeKernel.Measuring.Slice(6, 4)
-constant flatBoard = TypeEntry(
-	"Strict/Board",
-	(MemberEntry(sizeWidth, "Strict/Number", List(InstructionEntry), false), WholeKernel.Cells),
-	(MethodEntry("Picked", WholeKernel.Picked.parameters, "Strict/Rgb", flatMeasuring), WholeKernel.Blurred)
-)
-constant Flattened = WholeLanes(
-	EmitFunction((Layout.Byting, KernelSamples.Rgb, flatBoard), flatBoard, WholeKernel.Blurred),
-	5
-)
+constant Swapped = WholeLanes(RowDivisor.SwappedKernel.function, 5)
+constant Flattened = WholeLanes(RowDivisor.RenamedKernel.function, 5)
+constant Decoyed = WholeLanes(RowDivisor.DecoyKernel.function, 5)
+constant Changed = WholeLanes(RowDivisor.ChangedKernel.function, 5)
 constant Zero = "    %wzero = arith.constant 0 : i64"
 constant startDivided = ("  ^wholestart:", "    llvm.store %from, %wloop : i64, !llvm.ptr", "    %wy0 = arith.divsi %from, %ww : i64", "    %wx0 = arith.remsi %from, %ww : i64")
 constant loopEntered = ("    llvm.store %wx0, %wx : i64, !llvm.ptr", "    llvm.store %wy0, %wy : i64, !llvm.ptr", "    cf.br ^wloop", "  ^wloop:")
@@ -100,9 +90,14 @@ Kernel WholeKernel
 Rowed Number
 	Blurring.Rowed is -1
 	Sized.Rowed is 1
+	Swapped.Rowed is 1
 	Flattened.Rowed is 1
-	if Width is ""
-		return Number.NotFound
+	Decoyed.Rowed is 1
+	Changed.Rowed is -1
+	Width is "" then Number.NotFound else CandidateRow
+CandidateRow Number
+	Blurring.CandidateRow is -1
+	Sized.CandidateRow is 1
 	for Kernel.Reads
 		if Kernel.Source(value) is Implicit.Index and WholeRows(Kernel.Callee, index).IsRowed
 			return index
@@ -110,24 +105,25 @@ Rowed Number
 Width Text
 	Blurring.Width is ""
 	Sized.Width is "%t8wh0m1xv"
+	Swapped.Width is "%t8wh0m1yv"
 	Flattened.Width is "%t8wh0m1v"
-	for Kernel.Reads
-		member = WholeFunction(Kernel.Callee).Kinds(index) is "o" then WidthMember(index) else ""
-		if member is not ""
-			return WholeCall(function, Kernel.Call).Temp("wh" + index + member)
-	""
-WidthMember(input Number) Text
-	Sized.WidthMember(0) is "m1xv"
-	Flattened.WidthMember(0) is "m1v"
-	Blurring.WidthMember(0) is ""
-	instance = WholeInstance(Kernel.Callee)
-	members = instance.Members(input)
-	sized = members.Index("Size")
-	if sized >= 0
-		return "m" + sized + "xv"
-	owner = WholeKinds(Kernel.Callee).Owner(input)
-	for (sizeWidth, "Width", "width")
-		found = members.Index(value)
-		if found >= 0 and instance.MemberKind(owner, value) is "i"
-			return "m" + found + "v"
-	""
+	Decoyed.Width is "%t8wh0m2v"
+	Changed.Width is ""
+	row = CandidateRow
+	divisor = row < 0 then "" else RowDivisor(Kernel.Callee, row).Divisor
+	divisor is "" then "" else ResolveWidth(divisor.Split(" "))
+ResolveWidth(parts Texts) Text
+	Sized.ResolveWidth(("0", "Size", "x")) is "%t8wh0m1xv"
+	Swapped.ResolveWidth(("0", "Span", "y")) is "%t8wh0m1yv"
+	Flattened.ResolveWidth(("0", "Across")) is "%t8wh0m1v"
+	Blurring.ResolveWidth(("0", "Missing")) is ""
+	topInput = parts(0) to Number
+	if topInput < 0 or topInput >= Kernel.Reads.Length or Kernel.Source(Kernel.Reads(topInput)) is Implicit.Index
+		return ""
+	call = WholeCall(function, Kernel.Call)
+	if parts.Length is 1
+		return WholeFunction(Kernel.Callee).Kinds(topInput) is "i" then call.Temp("wl" + topInput) else ""
+	found = WholeInstance(Kernel.Callee).Members(topInput).Index(parts(1))
+	if WholeFunction(Kernel.Callee).Kinds(topInput) is not "o" or found < 0
+		return ""
+	call.Temp("wh" + topInput + "m" + found + (parts.Length is 3 then parts(2) + "v" else "v"))

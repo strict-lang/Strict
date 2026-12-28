@@ -1,0 +1,364 @@
+has function EmitFunction
+has row Number
+constant unknown = "?"
+constant space = " "
+constant acrossText = "Across"
+constant strictNumber = "Strict/Number"
+constant strictBoard = "Strict/Board"
+constant strictRgb = "Strict/Rgb"
+constant pickedText = "Picked"
+constant boardText = "board"
+constant spanText = "Span"
+constant localName = "localAcross"
+constant swappedMeasuring = WholeKernel.Picking.Slice(0, 3) + (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, boardText),
+	InstructionEntry(InstructionType.FieldLoad, (spanText, "Board"), (3, 2, -1, -2)),
+	InstructionEntry(InstructionType.FieldLoad, (acrossText, "Extent"), (4, 3, -1))
+) + WholeKernel.Measuring.Slice(6, 4)
+constant swappedBoard = TypeEntry(
+	strictBoard,
+	(MemberEntry(spanText, "Strict/Math/Extent", List(InstructionEntry), false), WholeKernel.Cells),
+	(MethodEntry(pickedText, WholeKernel.Picked.parameters, strictRgb, swappedMeasuring), WholeKernel.Blurred)
+)
+constant SwappedKernel = WholeKernel(
+	EmitFunction(
+		(
+			Layout.Byting,
+			KernelSamples.Rgb,
+			TypeEntry(
+				"Strict/Math/Extent",
+				(
+					MemberEntry("Down", strictNumber, List(InstructionEntry), false, 32),
+					MemberEntry(acrossText, strictNumber, List(InstructionEntry), false, 32)
+				),
+				List(MethodEntry)
+			),
+			swappedBoard
+		),
+		swappedBoard,
+		WholeKernel.Blurred
+	),
+	5
+)
+constant renamedMeasuring = WholeKernel.Picking.Slice(0, 3) + (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, boardText),
+	InstructionEntry(InstructionType.FieldLoad, (acrossText, "Board"), (4, 2, -1, -2))
+) + WholeKernel.Measuring.Slice(6, 4)
+constant renamedBoard = TypeEntry(
+	strictBoard,
+	(MemberEntry(acrossText, strictNumber, List(InstructionEntry), false), WholeKernel.Cells),
+	(MethodEntry(pickedText, WholeKernel.Picked.parameters, strictRgb, renamedMeasuring), WholeKernel.Blurred)
+)
+constant RenamedKernel = WholeKernel(
+	EmitFunction((Layout.Byting, KernelSamples.Rgb, renamedBoard), renamedBoard, WholeKernel.Blurred),
+	5
+)
+constant decoyMeasuring = WholeKernel.Picking.Slice(0, 3) + (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, boardText),
+	InstructionEntry(InstructionType.FieldLoad, ("Width", "Board"), (3, 2, -1, -2)),
+	InstructionEntry(InstructionType.FieldLoad, (acrossText, "Board"), (4, 2, -1, -2)),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pixel"),
+	InstructionEntry.Binary(InstructionType.Modulo, (5, 4, 6)),
+	InstructionEntry.Binary(InstructionType.Add, (3, 6, 8)),
+	InstructionEntry.Binary(InstructionType.Subtract, (8, 3, 6)),
+	InstructionEntry(InstructionType.IndexCall, "list0", (7, 6, -1)),
+	InstructionEntry.Return(7)
+)
+constant decoyBoard = TypeEntry(
+	strictBoard,
+	(
+		MemberEntry("Width", strictNumber, List(InstructionEntry), false),
+		MemberEntry(acrossText, strictNumber, List(InstructionEntry), false),
+		WholeKernel.Cells
+	),
+	(MethodEntry(pickedText, WholeKernel.Picked.parameters, strictRgb, decoyMeasuring), WholeKernel.Blurred)
+)
+constant DecoyKernel = WholeKernel(
+	EmitFunction((Layout.Byting, KernelSamples.Rgb, decoyBoard), decoyBoard, WholeKernel.Blurred),
+	5
+)
+constant conflictBoard = TypeEntry(
+	strictBoard,
+	decoyBoard.members,
+	(
+		MethodEntry(
+			pickedText,
+			WholeKernel.Picked.parameters,
+			strictRgb,
+			decoyMeasuring.Slice(0, 8) + (
+				InstructionEntry.Binary(InstructionType.Modulo, (5, 3, 8)),
+				InstructionEntry.Binary(InstructionType.Add, (6, 8, 6)),
+				InstructionEntry(InstructionType.IndexCall, "list0", (7, 6, -1)),
+				InstructionEntry.Return(7)
+			)
+		),
+		WholeKernel.Blurred
+	)
+)
+constant localSteps = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, boardText),
+	InstructionEntry(InstructionType.FieldLoad, (acrossText, "Board"), (1, 0, -1, -2)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, localName),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "pixel"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, localName),
+	InstructionEntry.Binary(InstructionType.Modulo, (2, 3, 4)),
+	InstructionEntry.Return(4)
+)
+constant changedMeasuring = WholeKernel.Picking.Slice(0, 3) + (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, boardText),
+	InstructionEntry(InstructionType.FieldLoad, (acrossText, "Board"), (3, 2, -1, -2)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, localName),
+	InstructionEntry.LoadNumber(8, 1),
+	InstructionEntry.Binary(InstructionType.Add, (3, 8, 9)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 9, localName),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pixel"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, localName),
+	InstructionEntry.Binary(InstructionType.Modulo, (5, 4, 6))
+) + WholeKernel.Measuring.Slice(8, 2)
+constant changedBoard = TypeEntry(
+	strictBoard,
+	renamedBoard.members,
+	(MethodEntry(pickedText, WholeKernel.Picked.parameters, strictRgb, changedMeasuring), WholeKernel.Blurred)
+)
+constant ChangedKernel = WholeKernel(
+	EmitFunction((Layout.Byting, KernelSamples.Rgb, changedBoard), changedBoard, WholeKernel.Blurred),
+	5
+)
+constant ownSteps = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixel"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, acrossText),
+	InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)),
+	InstructionEntry.Return(2)
+)
+constant Measuring = RowDivisor(WholeKernel.Measure.Callee, 1)
+constant Swapped = RowDivisor(SwappedKernel.Callee, 1)
+constant Renamed = RowDivisor(RenamedKernel.Callee, 1)
+constant Decoyed = RowDivisor(DecoyKernel.Callee, 1)
+constant Changed = RowDivisor(ChangedKernel.Callee, 1)
+constant Relayed = RowDivisor(WholeRows.Relay, 1)
+constant Conflicted = RowDivisor(
+	EmitFunction((Layout.Byting, KernelSamples.Rgb, conflictBoard), conflictBoard, conflictBoard.methods.First),
+	1
+)
+constant Unrowed = RowDivisor(WholeKernel.Kernel.Callee, 1)
+constant LocalAliased = RowDivisor(
+	EmitFunction(
+		(Layout.Byting, KernelSamples.Rgb, renamedBoard),
+		renamedBoard,
+		MethodEntry("LocalPicked", WholeKernel.Picked.parameters, strictNumber, localSteps)
+	),
+	1
+)
+constant ScalarRow = RowDivisor(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			"ScalarRow",
+			(
+				MemberEntry("stride", strictNumber, List(InstructionEntry), false),
+				MemberEntry("pixel", strictNumber, List(InstructionEntry), false)
+			),
+			strictNumber,
+			(
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixel"),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "stride"),
+				InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)),
+				InstructionEntry.Return(2)
+			)
+		)
+	),
+	1
+)
+constant OwnRow = RowDivisor(
+	EmitFunction(
+		(Layout.Byting, KernelSamples.Rgb, renamedBoard),
+		renamedBoard,
+		MethodEntry(
+			"OwnRow",
+			List(MemberEntry) + MemberEntry("pixel", strictNumber, List(InstructionEntry), false),
+			strictNumber,
+			ownSteps
+		)
+	),
+	0
+)
+constant OwnChanged = RowDivisor(
+	EmitFunction(
+		(Layout.Byting, KernelSamples.Rgb, renamedBoard),
+		renamedBoard,
+		MethodEntry(
+			"OwnChanged",
+			List(MemberEntry) + MemberEntry("pixel", strictNumber, List(InstructionEntry), false),
+			strictNumber,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, acrossText) + ownSteps
+		)
+	),
+	0
+)
+Divisor(depth = 0) Text
+	Measuring.Divisor is "0 Size x"
+	Swapped.Divisor is "0 Span y"
+	Renamed.Divisor is "0 Across"
+	Decoyed.Divisor is "0 Across"
+	Relayed.Divisor is "0 Size x"
+	Conflicted.Divisor is "" and Unrowed.Divisor is "" and Changed.Divisor is "" and OwnChanged.Divisor is ""
+	LocalAliased.Divisor is "0 Across" and ScalarRow.Divisor is "0" and OwnRow.Divisor is "1 Across"
+	if depth > 3 or row < 0 or WholeFunction(function).Kinds(row) is not "i"
+		return ""
+	mutable chosen = ""
+	for function.method.instructions
+		step = StepDivisor(value, index, depth)
+		if step is unknown or chosen is not "" and step is not "" and step is not chosen
+			return ""
+		chosen = step is "" then chosen else step
+	chosen
+StepDivisor(entry InstructionEntry, at Number, depth Number) Text
+	Measuring.StepDivisor(WholeKernel.Measuring(7), 7, 0) is "0 Size x"
+	Measuring.StepDivisor(WholeKernel.Measuring(0), 0, 0) is ""
+	Conflicted.StepDivisor(conflictBoard.methods.First.instructions(8), 8, 0) is "0 Width"
+	rows = WholeRows(function, row)
+	if entry.kind is in (InstructionType.Modulo, InstructionType.Divide) and rows.IsIndex(entry.payload(1), at)
+		found = TraceRegister(entry.payload(2), at, 6)
+		return found is "" then unknown else found
+	passed = rows.Pass(entry, at)
+	if passed < 0
+		return ""
+	callee = WholeFunction(function).Callee(entry)
+	inner = RowDivisor(callee, passed).Divisor(depth + 1)
+	mapped = inner is "" then "" else MapCall(entry, at, callee, inner)
+	mapped is "" then unknown else mapped
+MapCall(entry InstructionEntry, at Number, callee EmitFunction, inner Text) Text
+	Relayed.MapCall(WholeRows.Relay.method.instructions(2), 2, WholeKernel.Measure.Callee, "0 Size x") is "0 Size x"
+	parts = inner.Split(space)
+	childInput = parts(0) to Number
+	reads = LoadReuse(function.method.instructions).InvokeReads(entry)
+	rest = inner.Substring(parts(0).Length, inner.Length - parts(0).Length)
+	if childInput is reads.Length
+		isOwnSelf = PayloadDecoder(entry).Instance < 0 and callee.type.Name is function.type.Name
+		return isOwnSelf and WholeInstance(function).UsesSelf then function.method.parameters.Length + rest else ""
+	if childInput > reads.Length
+		return ""
+	argRegister = entry.payload(reads(childInput))
+	if parts.Length is 1
+		return TraceRegister(argRegister, at, 6)
+	parentInput = StructInput(argRegister, at, 4)
+	parentInput < 0 then "" else parentInput + rest
+TraceRegister(register Number, at Number, steps Number) Text
+	Measuring.TraceRegister(4, 7, 6) is "0 Size x"
+	Renamed.TraceRegister(4, 6, 6) is "0 Across"
+	Measuring.TraceRegister(4, 7, 0) is ""
+	writer = steps <= 0 then Number.NotFound else BlockWriter(register, at)
+	if writer < 0
+		return ""
+	source = function.method.instructions(writer)
+	if source.kind is InstructionType.LoadVariableToRegister
+		return TraceVariable(source.texts(0), steps - 1)
+	source.kind is InstructionType.FieldLoad then TraceField(source, writer, steps - 1) else ""
+TraceVariable(name Text, steps Number) Text
+	ScalarRow.TraceVariable("stride", 4) is "0"
+	OwnRow.TraceVariable(acrossText, 4) is "1 Across"
+	OwnChanged.TraceVariable(acrossText, 4) is "" and Measuring.TraceVariable("pixel", 4) is ""
+	parameter = function.method.ParameterNames.Index(name)
+	if parameter >= 0
+		if IsWritten(name)
+			return ""
+		return parameter is not row and WholeFunction(function).Kinds(parameter) is "i" then "" + parameter else ""
+	if IsOwnMember(name, "i")
+		return function.method.parameters.Length + space + name
+	isReserved = name is in ("value", "index", "outer") or HasOwnSlot(name)
+	steps <= 0 or isReserved then "" else TraceLocal(name, steps)
+TraceLocal(name Text, steps Number) Text
+	LocalAliased.TraceLocal(localName, 4) is "0 Across"
+	Changed.TraceLocal(localName, 4) is ""
+	Measuring.TraceLocal("missing", 4) is ""
+	if name is in function.method.ParameterNames or HasOwnSlot(name)
+		return ""
+	mutable agreed = ""
+	for function.method.instructions
+		origin = StoreOrigin(value, index, name, steps)
+		if origin is unknown or agreed is not "" and origin is not "" and origin is not agreed
+			return ""
+		agreed = origin is "" then agreed else origin
+	agreed
+StoreOrigin(entry InstructionEntry, at Number, name Text, steps Number) Text
+	LocalAliased.StoreOrigin(localSteps(2), 2, localName, 4) is "0 Across"
+	Changed.StoreOrigin(changedMeasuring(8), 8, localName, 4) is unknown
+	if entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is name
+		return unknown
+	if entry.kind is not InstructionType.StoreRegisterToVariable or entry.texts(0) is not name
+		return ""
+	traced = TraceRegister(entry.payload(0), at, steps)
+	traced is "" then unknown else traced
+TraceField(entry InstructionEntry, at Number, steps Number) Text
+	Measuring.TraceField(WholeKernel.Measuring(5), 5, 5) is "0 Size x"
+	Swapped.TraceField(swappedMeasuring(5), 5, 5) is "0 Span y"
+	Renamed.TraceField(renamedMeasuring(4), 4, 5) is "0 Across"
+	field = entry.texts(0)
+	owner = entry.texts(1)
+	if KindShapes(function).IsCoupled(owner)
+		halves = KindShapes(function).Halves(function.TypeOf(owner, true))
+		half = halves.First.Name is field then "x" else (halves.Last.Name is field then "y" else "")
+		coupled = CoupledInput(entry.payload(1), at, steps)
+		return half is "" or coupled is "" then "" else coupled + space + half
+	if WholeInstance(function).MemberKind(owner, field) is not "i"
+		return ""
+	sourceInput = StructInput(entry.payload(1), at, steps)
+	sourceInput < 0 then "" else sourceInput + space + field
+CoupledInput(register Number, at Number, steps Number) Text
+	Measuring.CoupledInput(3, 5, 5) is "0 Size"
+	writer = steps <= 0 then Number.NotFound else BlockWriter(register, at)
+	if writer < 0
+		return ""
+	source = function.method.instructions(writer)
+	if source.kind is InstructionType.LoadVariableToRegister
+		name = source.texts(0)
+		return IsOwnMember(name, "c") then function.method.parameters.Length + space + name else TraceLocal(name, steps - 1)
+	texts = source.kind is InstructionType.FieldLoad then source.texts else ("", "")
+	if texts(0) is "" or WholeInstance(function).MemberKind(texts(1), texts(0)) is not "c"
+		return ""
+	sourceInput = StructInput(source.payload(1), writer, steps - 1)
+	sourceInput < 0 then "" else sourceInput + space + texts(0)
+StructInput(register Number, at Number, steps Number) Number
+	Measuring.StructInput(2, 4, 4) is 0
+	Measuring.StructInput(5, 6, 4) is -1
+	writer = steps <= 0 then Number.NotFound else BlockWriter(register, at)
+	if writer < 0
+		return Number.NotFound
+	source = function.method.instructions(writer)
+	if source.kind is not InstructionType.LoadVariableToRegister or IsWritten(source.texts(0))
+		return Number.NotFound
+	parameter = function.method.ParameterNames.Index(source.texts(0))
+	parameter >= 0 and WholeFunction(function).Kinds(parameter) is "o" then parameter else Number.NotFound
+BlockWriter(register Number, at Number) Number
+	Measuring.BlockWriter(4, 7) is 5
+	Decoyed.BlockWriter(4, 7) is 5
+	Measuring.BlockWriter(4, 0) is -1
+	reuse = LoadReuse(function.method.instructions)
+	for at
+		earlier = at - 1 - index
+		entry = function.method.instructions(earlier)
+		if entry.kind >= InstructionType.LoopBegin and entry.kind <= InstructionType.JumpToIdIfTrue
+			return Number.NotFound
+		if reuse.Write(entry) is register
+			return earlier
+	Number.NotFound
+HasOwnSlot(name Text) Boolean
+	OwnRow.HasOwnSlot(acrossText)
+	Measuring.HasOwnSlot(acrossText) is false
+	WholeInstance(function).UsesSelf and name is in Traits(function.types, function.typeIndex).StoredNames(function.type)
+IsOwnMember(name Text, wanted Text) Boolean
+	OwnRow.IsOwnMember(acrossText, "i")
+	OwnChanged.IsOwnMember(acrossText, "i") is false and Measuring.IsOwnMember(acrossText, "i") is false
+	if HasOwnSlot(name) is false or IsWritten(name)
+		return false
+	WholeInstance(function).MemberKind(function.type.Name, name) is wanted
+IsWritten(name Text) Boolean
+	OwnChanged.IsWritten(acrossText)
+	Unrowed.IsWritten(acrossText) is false
+	for function.method.instructions
+		if value.kind is InstructionType.StoreConstantToVariable and value.texts.Last is name
+			return true
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+			return true
+	false
