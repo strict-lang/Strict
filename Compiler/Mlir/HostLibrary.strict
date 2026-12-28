@@ -43,6 +43,15 @@ Exported List(MethodEntry)
 	for types.First.methods
 		if IsExported(value)
 			value
+Repeated Text
+	Policy.Repeated is ""
+	HostLibrary(List(TypeEntry) + TypeEntry(Policy.types.First, methods = (Start, Start))).Repeated is Start.Name
+	mutable names = List(Text)
+	for Exported
+		if value.Name is in names
+			return value.Name
+		names = names + value.Name
+	""
 IsExported(method MethodEntry) Boolean
 	Policy.IsExported(Start)
 	Policy.IsExported(MethodEntry.CountingLoop) is false
@@ -130,7 +139,7 @@ Call(method MethodEntry) Text slow
 	joined = outer.Text.Combine(operands, ", ")
 	"    %value = func.call @" + function.Symbol + "(" + joined + ") : (" + signature + ") -> f64"
 Argument(typeName Text, position Number) Texts slow
-	Policy.Argument("Strict/Text", 0).Last.EndsWith("@strict_bits(%a0) : (!llvm.ptr) -> f64")
+	Policy.Argument("Strict/Text", 0).Last.EndsWith("@strict_text_from(%a0) : (!llvm.ptr) -> f64")
 	Policy.Argument("Strict/Numbers", 1).Last is "    %v1 = func.call @strict_library_list(%a1) : (!llvm.ptr) -> f64"
 	argument = "%a" + position
 	if IsRecord(typeName)
@@ -138,7 +147,7 @@ Argument(typeName Text, position Number) Texts slow
 	kind = Kind(typeName)
 	if LibraryLists(HostLibrary(types)).Element(typeName) is not ""
 		return LibraryLists(HostLibrary(types)).Argument(typeName, position)
-	called = "func.call @strict_bits(" + argument + ") : (!llvm.ptr) -> f64"
+	called = "func.call @strict_text_from(" + argument + ") : (!llvm.ptr) -> f64"
 	flag = kind is i32 then "arith.sitofp " + argument + " : i32 to f64" else called
 	converted = kind is IrText.F64 then "arith.addf " + argument + zeroF64 else flag
 	List(Text) + ("    %v" + position + " = " + converted)

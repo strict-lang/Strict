@@ -1,20 +1,28 @@
 constant noExports = ", a library exports the public methods with Number, Text, Boolean or record values and lists of numbers or records"
 constant csExtension = ".cs"
-constant strictExtension = ".strict"
 Build(path Text, root Text)
-	Export(HostLibrary(SameNames(Execute.Load(path, root, false), path).Unique), NativeBuild.Output(path, true), root)
-Export(library HostLibrary, base Text, root Text)
-	if library.Exported.Length is 0
-		logger.Log("No exported methods in " + base + strictExtension + noExports)
-		return Error("NoExportedMethods")
+	Export(HostLibrary(SameNames(Execute.Load(path, root, false), path).Unique), path, root)
+Export(library HostLibrary, path Text, root Text)
+	base = NativeBuild.Output(path, true)
+	refusal = Refusal(library, path)
+	if refusal is not ""
+		logger.Log(refusal)
+		return Error("NothingToExport")
 	program = NativeBuild.Device(library.Text, base, root)
 	File(base + ".mlir").Write(NativeBuild.Mlir(program, RuntimeFiles(root), Platform.Current))
 	error = program is "" then "Failed " + base else Link(base, Toolchain(Platform.Current, root), library)
 	logger.Log(error is "" then "Built " + Target(base, Platform.Current) + " and " + base + csExtension else error)
 	if error is not ""
 		return Error("LibraryNotBuilt")
-	File(base + csExtension).Write(CSharpBinding(library, File(base + strictExtension).ReadLines).Lines)
+	File(base + csExtension).Write(CSharpBinding(library, File(path).ReadLines).Lines)
 	Intermediates.Remove(base)
+Refusal(library HostLibrary, path Text) Text
+	LibraryBuild.Refusal(HostLibrary.Policy, "Policy.strict") is ""
+	LibraryBuild.Refusal(HostLibrary(List(TypeEntry) + ForeignCall.Adder.type), "Adder.strict").StartsWith("No exported")
+	if library.Exported.Length is 0
+		return "No exported methods in " + path + noExports
+	twin = library.Repeated
+	twin is "" then "" else path + " has several public methods named " + twin + ", a library needs a name for each"
 Link(base Text, tools Toolchain, library HostLibrary) Text
 	lowered = tools.Lower(base)
 	if lowered is not ""

@@ -1,0 +1,21 @@
+has logger
+constant Twins = "Add(given Number) Number\n\tgiven + 1\nAdd(first Number, second Number) Number\n\tfirst + second"
+constant bound = "obj/Tally.cs"
+Run slow
+	home = Directory.Current
+	tool = TypeSource.Absolute(CheckTests.Tool)
+	folder = Directory.Temporary + "/ExportChecks_" + Process.Id
+	File(folder + "/Tally.strict").Write("Long(title Text) Number\n\ttitle.Length")
+	File(folder + "/Twins.strict").Write(Twins)
+	Directory.Change(folder)
+	built = CheckPaths.Expect(tool, "build Tally.strict library", 0, bound)
+	refused = CheckPaths.Expect(tool, "build Twins.strict library", 1, "Twins.strict has several public methods named Add")
+	missing = File(bound).ReadText.IndexOf("Long") > 0 then "" else "NoBinding: " + bound
+	Directory.Change(home)
+	Finish(built + refused + missing, folder)
+Finish(problem Text, folder Text) slow
+	CheckExports.Finish("bad", "obj/output/NoExports") is Error("ExportCheck:bad")
+	Directory.Delete(folder)
+	if problem is not ""
+		return Error("ExportCheck:" + problem)
+	logger.Log("CheckExports passed: a library is built with its binding, two methods with one name are refused")
