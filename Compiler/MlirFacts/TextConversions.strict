@@ -19,8 +19,16 @@ KindAt(instance Number) Text
 	Text.Combine(TextOps(Narrowed, 1).Convert(narrowing.Last)).IndexOf("@strict_error_report") > 0
 	TextConversions(TextOps.Joined, 7).KindAt(1) is "Number"
 	entry = function.method.instructions(position)
-	isNarrowed = entry.kind is InstructionType.Invoke and entry.texts.Length > 1 and entry.texts(0) is "Strict/Error"
-	isNarrowed then TypeName.Error else KindFacts(function).KindOf(position, instance)
+	isConverting = entry.kind is InstructionType.Invoke and entry.texts.Length > 2
+	owner = isConverting then TypeEntry.ShortName(entry.texts(0)) else ""
+	isNarrowed = owner is TypeName.Error or isConverting and IsOwn(owner, entry.texts(2))
+	isNarrowed then owner else KindFacts(function).KindOf(position, instance)
+IsOwn(owner Text, target Text) Boolean
+	TextConversions(TextOps.Quoting, 1).IsOwn("Quoted", "Strict/Number")
+	TextConversions(TextOps.Quoting, 1).IsOwn("Quoted", "Strict/Text") is false
+	TextConversions(TextOps.Quoting, 1).IsOwn(TypeName.Number, "Strict/Text") is false
+	own = function.TypeOf(owner).Callee("to", 0, TypeEntry.ShortName(target), List(Text))
+	owner is not TypeName.Text and own.instructions.Length > 0
 Printable(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Printable("Number") is "Number"
 	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "lanes3"

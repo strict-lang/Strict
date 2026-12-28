@@ -32,6 +32,7 @@ constant prologuePlain = (
 	"  ^pointers:"
 )
 constant prologuePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
+constant empty = TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry))
 constant prologueSamePtr = ("    %samePtr = arith.cmpi eq, %aBits, %bBits : i64", "    cf.cond_br %samePtr, ^equal, ^m0")
 constant prologueHead = prologueConstants + prologueBits + prologuePlain + prologuePointers
 constant Prologue = prologueHead + "    cf.br ^m0"
@@ -211,12 +212,15 @@ IsKnown(kind Text) Boolean
 	Equality(Same, 2).IsKnown("Number") is false
 	Equality(Layout.Wrapping.function, 0).IsKnown("Scaled") is false
 	Equality(Same, 2).IsKnown("Range") is false
+	Equality(EmitFunction(Same.types + empty, EmitFunction.Shape, Same.method), 0).IsKnown("Empty")
+	Equality(Traits.Asking, 0).IsKnown("Checker") is false
 	Equality(EmitFunction(Same.types + enumKind, EmitFunction.Shape, Same.method), 0).IsKnown("Kind") is false
 	if Layout(function).IsStruct(kind) is false
 		return false
 	for function.types
 		if TypeEntry.ShortName(value.Name) is kind
-			return Traits(function.types).Order(value).Length > 0
+			traits = Traits(function.types)
+			return value.members.Length is 0 and traits.IsTrait(value) is false or traits.Order(value).Length > 0
 	false
 Functions Texts
 	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(flipped, false) is "flat"

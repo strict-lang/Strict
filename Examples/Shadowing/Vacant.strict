@@ -1,0 +1,11 @@
+Told Text
+	Vacant.Told is "none"
+	"none"
+IsSame(other Vacant) Boolean
+	Vacant.IsSame(Vacant)
+	Vacant is Vacant
+	Vacant is in (Vacant, Vacant)
+	(Vacant, Vacant).Unique.Length is 1
+	Dictionary((Vacant, 5))(Vacant) is 5
+	(1, Vacant) is not (2, Vacant)
+	other is Vacant

@@ -1,0 +1,19 @@
+has seconds Number
+Brief Text
+	Bellhop(6).Brief is "n6"
+	"n" + seconds
+to Text
+	Bellhop(6) to Text is "n6 n6"
+	(Bellhop(6), Bellhop(5))(1) to Text is "n5 n5"
+	"a " + (Bellhop(6), Bellhop(5))(1) is "a n5 n5"
+	Bellhop.Told((Bellhop(6), Bellhop(5))) is "n6 n6n5 n5n6 n6"
+	Brief + " " + Brief
+to Number
+	(Bellhop(6), Bellhop(50))(1) to Number is 103
+	Brief.Length + 100
+Told(bells List(Bellhop)) Text
+	Bellhop.Told(List(Bellhop) + Bellhop(7)) is "n7 n7n7 n7"
+	mutable told = ""
+	for bells
+		told = told + value
+	told + bells(0)

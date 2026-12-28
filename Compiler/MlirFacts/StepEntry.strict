@@ -40,9 +40,9 @@ IsNativeConversion(entry InstructionEntry, target Text) Boolean
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), TypeName.Text)
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Character")
 	StepEntry(TextOps.Quoting, 1).IsNativeConversion(TextOps.Unquoting(1), "Number") is false
-	source = KindFacts(function).KindOf(position, Instance(entry))
-	own = function.TypeOf(source).Callee("to", 0, target, List(Text))
-	isOwn = source is not TypeName.Text and own.instructions.Length > 0
+	conversions = TextConversions(function, position)
+	source = conversions.KindAt(Instance(entry))
+	isOwn = conversions.IsOwn(source, target)
 	isSame = Layout(function).Represent(source) is Layout(function).Represent(target)
 	target is TypeName.Text or isOwn is false and (target is in ("Number", "Character") or isSame)
 Instance(entry InstructionEntry) Number
