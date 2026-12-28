@@ -20,6 +20,17 @@ CheckAll slow
 	CheckShownSet
 	CheckSelections
 	CheckSameFolders
+	CheckRemoved
+CheckRemoved slow
+	CheckTests.CheckPass(Forget, testPassed, "BeforeRemoved")
+	CheckTests.CheckPass(Forget, RunnerText.Stored, "StoredAfterRemoved")
+Forget ProcessResult slow
+	lone = Folder + "/Lone"
+	Directory.Delete(lone)
+	Directory.Create(lone)
+	path = lone + "/Lonely.strict"
+	Write(path, (checkNumber, "	Lonely.Check is 1", "	1"))
+	CheckTests.RunTests(TestCommand(path).Unit, CheckServer.Served)
 CheckShownSource slow
 	Write(Folder + helperStrict, valueOne)
 	Write(Folder + callerStrict, (checkNumber, callerCheckIs1, helperValue))

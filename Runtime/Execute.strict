@@ -120,7 +120,8 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		) else Answer(Cache(value), known)
 		host = value is in stale then Execute(host, known = got.known) else host
 		if (got.code is 0 or value is not in stale) and isQuiet is false and quietUntil is 0
-			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types), false, LeftOutTests.Find(got.Types)))
+			count = SlowTests.CountFirst(got.Types)
+			logger.Log(Summary(0, value, false, 0, 0, count, got.pending.IsReused, LeftOutTests.Find(got.Types)))
 		failed = Answer(got, code = failed.code + got.code)
 	Answer(
 		failed,
@@ -225,7 +226,14 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(
-			0, path, false, 0, 0, SlowTests.CountFirst(answer.Types), false, LeftOutTests.Find(answer.Types)
+			0,
+			path,
+			false,
+			0,
+			0,
+			SlowTests.CountFirst(answer.Types),
+			answer.pending.IsReused,
+			LeftOutTests.Find(answer.Types)
 		))
 	isLate = isWarm is false and answer.code is 0 and answer.pending.IsEmpty is false
 	AnswerCache.Save(
@@ -295,7 +303,10 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	) else PendingStore.Empty
 	Judge(
 		Answer(
-			tested, code = tested.code + survived, files = files, pending = PendingStore(pending, NeedsTests = deferredTests)
+			tested,
+			code = tested.code + survived,
+			files = files,
+			pending = PendingStore(pending, NeedsTests = deferredTests, IsReused = isTested and shouldTest is false)
 		),
 		linked,
 		path,

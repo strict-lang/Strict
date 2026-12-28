@@ -5,6 +5,7 @@ has times Numbers
 has folder = ""
 has IsServed = false
 has NeedsTests = false
+has IsReused = false
 has root = ""
 has checked = noSources
 has known = Dictionary(Text, TypeEntry)
