@@ -33,7 +33,12 @@ Save(path Text, program Text, notes = List(Text), signs = Dictionary(Text, Text)
 	Directory.Create(Path(path).PathOnly.text)
 	file = File(path)
 	previous = file.Exists then file.ReadText else ""
-	written = WholeFile(path).Write(StepProgram(StepProgram.Read(program), notes = notes, signs = signs).Renew(previous))
+	started = Process.Elapsed
+	parted = StepProgram.Read(program)
+	Phases.Report("Steps / program parted", started)
+	before = Process.Elapsed
+	written = WholeFile(path).Write(StepProgram(parted, notes = notes, signs = signs).Renew(previous))
+	Phases.Report("Steps / methods written", before)
 	written is Error then Error(written.Name) else path
 IsFrom(inputs Text) Boolean
 	Sample.IsFrom("") is false and Sample.IsFrom("12") is false

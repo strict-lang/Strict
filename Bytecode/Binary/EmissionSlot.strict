@@ -2,8 +2,12 @@ has path = ""
 has modified = -1
 has bytes = -1
 has Table = Dictionary(Text, Text)
+has Due = List(Text)
+has Place = ""
+has Before = Dictionary(Text, Text)
 constant Empty = EmissionSlot("", -1, -1, Dictionary(Text, Text))
 constant Missing = "Bytecode/Missing.emitted"
+constant Owing = Empty.Owe(List(Text) + "a", List(Text) + "x", Dictionary(Text, Text), Missing)
 constant PartsSuffix = ".parts"
 constant Carried = "|carried"
 constant mostCarried = 30000
@@ -14,10 +18,11 @@ Has(file Text) Boolean
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Has(Missing) is false
 	isParted and Empty.Keep(parted, Dictionary(("a", "b"))).Has(parted)
 	Empty.Keep(Carried, Dictionary(("a", "b"))).Has(Carried)
+	EmissionSlot(Owing, path = Missing).Has(Missing) and Owing.Has(Missing) is false
 	if IsCarried(file)
 		return path is file
 	inParts = bytes is -1 and File(file).Exists is false and Directory.Exists(file + PartsSuffix)
-	path is file and (inParts or modified is File(file).Modified and bytes is File(file).Length)
+	path is file and (inParts or Place is not "" or modified is File(file).Modified and bytes is File(file).Length)
 IsCarried(file Text) Boolean
 	EmissionSlot.IsCarried(Carried) and EmissionSlot.IsCarried(Missing) is false
 	file.StartsWith(Carried)
@@ -33,6 +38,12 @@ Keep(file Text, rows Dictionary(Text, Text)) EmissionSlot
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Table("a") is "b"
 	exists = File(file).Exists
 	EmissionSlot(file, exists then File(file).Modified else -1, exists then File(file).Length else -1, rows)
+Owe(keys Texts, emitted Texts, stored Dictionary(Text, Text), place Text) EmissionSlot
+	Empty.Owe(List(Text) + "a", List(Text) + "x", Dictionary(("b", "y")), Missing).Table.Length is 2
+	Owing.Due is ("a") and Owing.Before.Length is 0 and Owing.Place is Missing
+	Owing.Owe(List(Text) + "a", List(Text) + "x", Owing.Table, Missing).Before.Length is 0
+	before = Place is place then Before else stored
+	EmissionSlot(value, Table = EmissionSlot.Carry(keys, emitted, stored), Due = keys, Place = place, Before = before)
 Clear EmissionSlot
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Clear.Table.Length is 0
 	EmissionSlot("", modified, bytes, Dictionary(Text, Text))

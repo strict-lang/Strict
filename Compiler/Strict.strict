@@ -112,7 +112,7 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 			stamped,
 			folder = cache.Key(resident.Folder(request), arguments),
 			pending = stamped.pending.Save,
-			emission = NotesParts.Settle(stamped.emission)
+			emission = LateEmission(stamped.emission).Settled
 		),
 		arguments is (Resident.Stopping) or isAnswered is false
 	)

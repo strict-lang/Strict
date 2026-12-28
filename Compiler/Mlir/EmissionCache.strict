@@ -47,7 +47,7 @@ Device(all List(EmitFunction)) Text slow
 	mutable parts = List(Mutable(Text))
 	for all
 		parts.Add(keys(index) is in stored then stored(keys(index)) else DeviceParts.Part(value))
-	module.Store(path, EmissionFile(path).Save(keys, parts, stored))
+	module = EmitModule(module, memory = LateEmission(module.memory, path).Save(keys, parts, stored))
 	DeviceParts.Assemble(parts)
 Fresh(texts List(EmitFunction)) Texts
 	Counting.Fresh(EmitModule.Counters.Functions).Length is 1
@@ -101,11 +101,8 @@ Keep(texts List(EmitFunction), keys Texts, emitted Texts, stored Dictionary(Text
 		if keys(index) is in stored and stored(keys(index)) is not emitted(index)
 			mismatch = mismatchPrefix + value.Symbol + value.Variant
 			Logger.Log(mismatch + ", the last build kept other code for it, this one has the right code")
-	file = EmissionFile(module.Cached)
 	known = mismatch is "" then stored else Dictionary(Text, Text)
-	isParted = keys.Length > 64 and EmissionSlot.IsCarried(module.Cached) is false
-	saved = isParted then file.SaveParts(keys, emitted, known) else file.Save(keys, emitted, known)
-	module.Store(module.Cached, saved)
+	module = EmitModule(module, memory = LateEmission(module.memory, module.Cached).Save(keys, emitted, known))
 	mismatch is "" or Process.Variable(emissionCheckName) is not "1" then emitted else Error(mismatch)
 Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(gpuExtension)

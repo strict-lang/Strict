@@ -1,0 +1,56 @@
+has memory EmissionMemory
+has path = ""
+constant place = "obj/output/Keyed/Owed.emitted"
+constant deviceExtension = ".gpu"
+constant isReady = Directory.Create("obj/output/Keyed") is not Error and File(place).Delete is not Error
+constant Owing = LateEmission(EmissionMemory(EmissionMemory.Empty, Unsaved = place), place)
+constant bodies = List(Text) + "x"
+constant drawn = Owing.Save(List(Text) + "a", bodies, Dictionary(Text, Text))
+constant lost = LateEmission(EmissionMemory(EmissionMemory.Empty, Unsaved = "obj/output/NoFolder/Late.emitted"), place)
+Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) EmissionMemory slow
+	isReady and drawn.files.Table("a") is "x" and File(place).Exists is false
+	Directory.Create("obj/output/Keyed") is not Error
+	LateEmission(EmissionMemory.Empty, place).Save(List(Text) + "a", bodies, Dictionary(Text, Text)).files.Due.Length is 0
+	File(place).Exists and LateEmission(Owing.memory, place + deviceExtension).Save(
+		List(Text) + "a", bodies, Dictionary(Text, Text)
+	).device.Place is place + deviceExtension
+	isDevice = path.EndsWith(deviceExtension)
+	slot = isDevice then memory.device else memory.files
+	next = memory.Unsaved is "" or EmissionSlot.IsCarried(path) then slot.Keep(
+		path, Write(path, keys, emitted, stored)
+	) else EmissionSlot(slot, path = path).Owe(
+		keys, emitted, stored, memory.Unsaved + (isDevice then deviceExtension else "")
+	)
+	isDevice then EmissionMemory(memory, device = next) else EmissionMemory(memory, files = next)
+Write(target Text, keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	Owing.Write(place, List(Text) + "a", bodies, Dictionary(Text, Text)).Length is 1 and File(place).Exists
+	Owing.Write(EmissionSlot.Carried, List(Text) + "a", bodies, Dictionary(Text, Text)).Length is 1
+	file = EmissionFile(target)
+	isParted = keys.Length > 64 and (EmissionSlot.IsCarried(target) or target.EndsWith(deviceExtension)) is false
+	isParted then file.SaveParts(keys, emitted, stored) else file.Save(keys, emitted, stored)
+Note(isKnown Boolean) EmissionMemory slow
+	Owing.Note(false).Unsaved is place and Owing.Note(true).Unsaved is ""
+	isReady and File(place + ".notes").Delete is not Error
+	LateEmission(EmissionMemory.Empty.Prepared("s"), place).Note(true).Unsaved is ""
+	File(place + ".notes").Exists is false
+	LateEmission(EmissionMemory.Empty.Prepared("s"), place).Note(false).Unsaved is "" and File(place + ".notes").Exists
+	isWritten = isKnown is false and memory.Unsaved is ""
+	EmissionMemory(isWritten then memory.Kept(path) else memory, Unsaved = isKnown then "" else memory.Unsaved)
+Settled EmissionMemory slow
+	isReady and LateEmission(drawn).Settled.files.Has(place) and File(place).Exists
+	LateEmission(drawn).Settled.files.Due.Length is 0 and LateEmission(drawn).Settled.Unsaved is ""
+	LateEmission(lost.Save(List(Text) + "a", bodies, Dictionary(Text, Text))).Settled.files.Table.Length is 0
+	LateEmission(EmissionMemory.Empty).Settled.Unsaved is ""
+	NotesParts.Settle(EmissionMemory(memory, files = Settle(memory.files), device = Settle(memory.device)))
+Settle(slot EmissionSlot) EmissionSlot slow
+	LateEmission.Settle(EmissionSlot.Empty) is EmissionSlot.Empty
+	if slot.Place is ""
+		return slot
+	if Directory.Exists(Path(slot.Place).PathOnly.text) is false
+		return EmissionSlot.Empty
+	rows = Write(slot.Place, slot.Due, Bodies(slot), slot.Before)
+	rows is Error then EmissionSlot.Empty else EmissionSlot(EmissionSlot.Empty.Keep(slot.Place, rows), path = slot.path)
+Bodies(slot EmissionSlot) Texts
+	LateEmission.Bodies(EmissionSlot.Empty).Length is 0 and LateEmission.Bodies(drawn.files) is bodies
+	for slot.Due
+		slot.Table(value)

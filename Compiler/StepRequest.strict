@@ -70,12 +70,13 @@ Make(ran Answer, source Text, inputs Text) Answer native
 		File("obj/output/obj/Looping.steps").ReadText.IndexOf("strict_gpu_ptx \"\\00\"") < 0)
 	if arguments(0) is not Scripted.Linking or ran.code is not 0
 		return ran
-	mutable module = Module(ran.script.rawTypes, source, ran.emission)
+	late = ran.pending.IsServed then TypeSource.Absolute(StepImage.Place(source) + emitted) else ""
+	mutable module = Module(ran.script.rawTypes, source, EmissionMemory(ran.emission, Unsaved = late))
 	written = module.Text
 	place = StepImage.Place(source)
 	if NativeBuild.Failure(written) is not ""
 		ignore(StepImage.Refuse(place, StepImage.Note(List(Text), inputs), NativeBuild.Failure(written)))
-		return Answer(ran, emission = module.memory)
+		return Answer(ran, emission = EmissionMemory(module.memory, Unsaved = ""))
 	libraries = NativeSources(NativeFolder.Natives(source, TypeSource.Root, module.types)).Libraries
 	program = NativeBuild.Device(written, StepImage.Kernels(place), TypeSource.Root)
 	shapes = StepShapes(module.types, module.Indexed)
@@ -83,9 +84,8 @@ Make(ran Answer, source Text, inputs Text) Answer native
 		place, program, StepImage.Note(libraries, inputs, place) + shapes.Written, shapes.Signs)
 	if saved is Error
 		logger.Log(saved.Name)
-	memory = module.memory
 	isCarried = ran.emission.notes.calls.Length > 0 and File(module.Cached + ".notes").Exists
-	Answer(ran, code = saved is Error then 1 else 0, emission = isCarried then memory else memory.Kept(module.Cached))
+	Answer(ran, code = saved is Error then 1 else 0, emission = LateEmission(module.memory, module.Cached).Note(isCarried))
 Way(setting = Process.Variable(switch)) TestWay
 	StepRequest(("Examples", ".")).Way(older) is TestWay.Older and Trying.Way(newer) is not TestWay.Older
 	StepRequest(("Examples", ".")).Way("").runners.Length is 1 and Trying.Way("").runners.Length is 1
@@ -171,7 +171,11 @@ Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries
 		entries = entries.Maximum(1),
 		Cached = cached,
 		Indexed = typeIndex,
-		memory = EmissionMemory(memory.Recalled(cached), inlined = compiled.memory.inlined)
+		memory = EmissionMemory(
+			memory.Recalled(cached),
+			inlined = compiled.memory.inlined,
+			Unsaved = cached is "" then "" else known.Unsaved
+		)
 	)
 Finish(code Number, setting = Process.Variable(switch)) Number native
 	Running.Finish(3, older) is 3 and Running.Finish(1, "") is 1
