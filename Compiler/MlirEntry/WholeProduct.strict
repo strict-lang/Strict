@@ -1,0 +1,193 @@
+has function EmitFunction
+constant pureKinds = (
+	InstructionType.LoadVariableToRegister,
+	InstructionType.LoadConstantToRegister,
+	InstructionType.IndexCall,
+	InstructionType.CheckError,
+	InstructionType.Add,
+	InstructionType.Multiply,
+	InstructionType.Divide,
+	InstructionType.Modulo,
+	InstructionType.LoopEnd
+)
+constant collected = "forResult"
+constant numbers = "List(Number)"
+constant unknown = "?"
+constant whole = "Number0"
+constant emptyList = 6
+constant taking = (
+	InstructionType.StoreConstantToVariable,
+	InstructionType.Invoke,
+	InstructionType.InvokeWriteToList,
+	InstructionType.Return
+)
+constant code = (
+	"has left Numbers",
+	"has right Numbers",
+	"has size Number",
+	"has other SampleWhole",
+	"Dot(cell Number) Number",
+	"\trow = (cell / size).Floor * size",
+	"\tcolumn = cell % size",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(row + index) * right(index * size + column)",
+	"\tsum",
+	"Product Numbers",
+	"\tfor size * size",
+	"\t\tDot(index)",
+	"Raised Numbers",
+	"\tfor size * size",
+	"\t\tDot(index) + 1",
+	"Skipped Numbers",
+	"\tfor size * size",
+	"\t\tif index is not 2",
+	"\t\t\tDot(index)",
+	"Later Numbers",
+	"\tfor Range(1, size * size)",
+	"\t\tDot(index)",
+	"Started Numbers",
+	"\tif size is 1",
+	"\t\treturn left",
+	"\tfor size * size",
+	"\t\tDot(index)",
+	"Strange Numbers",
+	"\tfor size * size",
+	"\t\tother.Dot(index)",
+	"Capped(cell Number) Number",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(cell + index) * right(index)",
+	"\tif sum > 10",
+	"\t\treturn 10",
+	"\tsum",
+	"Doubled(cell Number) Number",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(cell + index) * right(index)",
+	"\tsum * 2",
+	"Early(cell Number) Number",
+	"\tif cell is 1",
+	"\t\treturn 5",
+	"\tmutable sum = 0",
+	"\tfor size",
+	"\t\tsum = sum + left(cell + index) * right(index)",
+	"\tsum"
+)
+constant sample = TypeCodegen("Strict/SampleWhole", code, ValueCodegen.NoTypes, List(Text)).Entry
+constant product = WholeProduct(EmitFunction(List(TypeEntry) + sample, sample, sample.methods(1)))
+constant dot = product.Beside(0)
+constant loopStart = 3
+constant called = 5
+constant loopEnd = 8
+Beside(index Number) WholeProduct
+	product.Beside(0).function.method.Name is "Dot"
+	WholeProduct(EmitFunction(function.types, function.type, function.type.methods(index)))
+IsProduct(lists Texts, sizes Texts) Boolean
+	product.IsProduct(("left", "right"), ("size", "size"))
+	product.IsProduct(("left", "size"), ("size", "size")) is false
+	product.IsProduct(("left", "right"), ("size", "left")) is false
+	product.Beside(5).IsProduct(("left", "right"), ("size", "size")) is false
+	product.Beside(4).IsProduct(("left", "right"), ("size", "size")) is false
+	for lists
+		if Slot(value).StartsWith(numbers) is false
+			return false
+	for sizes
+		if Slot(value) is not whole
+			return false
+	Steps is taking and IsEmptied and Kind(function.method.returnType, 0) is in (numbers + "0", numbers + "32")
+IsDot(caller EmitFunction) Boolean
+	dot.IsDot(product.function)
+	product.Beside(7).IsDot(product.function) is false
+	product.Beside(9).IsDot(product.function) is false
+	isSingle = Kind(caller.method.returnType, 0) is numbers + "32"
+	isRounded = function.method.IsExact and isSingle and caller.method.IsExact is false
+	isNumber = Kind(function.method.returnType, 0) is whole
+	isRounded is false and isNumber and Steps is List(InstructionType) + InstructionType.Return
+IsCollected(loopAt Number, endAt Number, callAt Number) Boolean
+	product.IsCollected(loopStart, loopEnd, called)
+	product.IsCollected(loopStart, loopEnd, called - 1) is false
+	product.Beside(2).IsCollected(loopStart, loopEnd + 2, called) is false
+	product.Beside(3).IsCollected(loopStart, loopEnd + 7, called + 4) is false
+	others = FindActing(loopAt, endAt - loopAt)
+	if others.Length is not 2 or others.First is not callAt
+		return false
+	written = function.method.instructions(others.Last)
+	isWrite = written.kind is InstructionType.InvokeWriteToList
+	isWrite and KindFacts(function).Writer(others.Last, written.payload(0)) is callAt
+FindActing(start Number, count Number) Numbers
+	product.FindActing(loopStart, loopEnd - loopStart) is (called, called + 2)
+	product.Beside(4).FindActing(loopStart + 1, 1).First is loopStart + 1
+	for count
+		if IsPure(start + index) is false
+			start + index
+PassName(given Text, parameter MemberEntry) Text
+	product.PassName("left", MemberEntry("values", "Strict/List(Number)", List(InstructionEntry), false)) is "left"
+	product.PassName("left", MemberEntry("values", "Strict/Float32s", List(InstructionEntry), false)) is unknown
+	product.PassName("$cell", MemberEntry("cell", TypeName.Number, List(InstructionEntry), false)) is "$cell"
+	product.PassName("$cell", MemberEntry("cell", "Byte", List(InstructionEntry), false)) is unknown
+	own = Slot(given)
+	Kind(parameter.typeName, parameter.Bits) is (own is "" then whole else own) then given else unknown
+Hidden(callAt Number, callee EmitFunction) Texts
+	product.Hidden(called, dot.function).Length is 0
+	product.Beside(6).Hidden(called + 1, dot.function).First is "left"
+	step = function.method.instructions(callAt)
+	if step.kind is not InstructionType.Invoke
+		return List(Text)
+	if callee.type.Name is function.type.Name and PayloadDecoder(step).Instance < 0
+		return List(Text)
+	for callee.type.members
+		value.Name
+Steps List(InstructionType)
+	product.Steps is taking
+	dot.Steps is List(InstructionType) + InstructionType.Return
+	for function.method.instructions
+		if IsPure(index) is false
+			value.kind
+IsPure(at Number) Boolean
+	product.IsPure(loopStart) and product.IsPure(loopStart + 1)
+	product.IsPure(0) is false and product.IsPure(called) is false
+	dot.IsPure(3)
+	step = function.method.instructions(at)
+	if step.kind is InstructionType.LoopBegin
+		return step.payload(1) is 0
+	if step.kind is InstructionType.Invoke
+		return step.texts(0) is "Strict/Number" and step.texts(1) is "Floor"
+	isStore = step.kind is in (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+	step.kind is in pureKinds or isStore and step.texts.Length is 1 and IsLocal(step.texts.First)
+IsLocal(name Text) Boolean
+	dot.IsLocal("row")
+	dot.IsLocal("cell") is false and dot.IsLocal(collected) is false and dot.IsLocal("row(index)") is false
+	name is not collected and Slot(name) is "" and name.IndexOf("(") < 0 and name.IndexOf(".") < 0
+IsEmptied Boolean
+	product.IsEmptied
+	product.Beside(2).IsEmptied
+	dot.IsEmptied is false
+	steps = function.method.instructions
+	start = FindActing(0, steps.Length).First
+	first = steps(start)
+	isList = first.kind is InstructionType.StoreConstantToVariable and first.payload(0) is emptyList
+	last = KindFacts(function).Writer(steps.Length - 1, steps.Last.payload(0))
+	isEmpty = isList and first.payload(2) is 0 and IsBeforeLoops(start)
+	isEmpty and last >= 0 and steps(last).texts is List(Text) + collected
+IsBeforeLoops(position Number) Boolean
+	product.IsBeforeLoops(loopStart)
+	product.IsBeforeLoops(called) is false
+	for function.method.instructions.Slice(0, position)
+		if value.kind is InstructionType.LoopBegin
+			return false
+	true
+Slot(name Text) Text
+	product.Slot("size") is whole
+	product.Slot("left") is "List(Number)0" and product.Slot("row") is ""
+	for function.method.parameters + function.type.members
+		if value.Name is name
+			return value.IsConstant then unknown else Kind(value.typeName, value.Bits)
+	""
+Kind(typeName Text, bits Number) Text
+	product.Kind("Strict/Float32s", 0) is "List(Number)32" and product.Kind("Strict/Numbers", 32) is "List(Number)32"
+	product.Kind("Byte", 0) is "Byte0" and product.Kind("Strict/Number", 64) is whole
+	short = TypeEntry.ShortName(typeName)
+	format = bits is 32 then bits else NumberFormats.Format(short)
+	represented = Layout(function).Represent(short)
+	(represented is numbers then represented else short) + format

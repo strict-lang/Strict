@@ -119,12 +119,15 @@ CallBindings(callAt Number, callee EmitFunction) Dictionary(Text, Text)
 	decoder = PayloadDecoder(function.method.instructions(callAt))
 	mutable mapped = Dictionary(("index", "$k"))
 	for callee.method.parameters
-		mapped(value.Name) = index < decoder.ArgumentCount then OfRegister(callAt, decoder.Arguments(index)) else "?"
+		given = index < decoder.ArgumentCount then OfRegister(callAt, decoder.Arguments(index)) else "?"
+		mapped(value.Name) = WholeProduct(function).PassName(given, value)
+	for WholeProduct(function).Hidden(callAt, callee)
+		mapped(value) = "?"
 	mapped
 InnerDot(callee EmitFunction, mapped Dictionary(Text, Text)) Texts
 	Sample.InnerDot(EmitFunction.Counter, Dictionary(Text, Text)).Length is 0
 	loops = LoopPositions(callee)
-	if loops.Length is not 1
+	if loops.Length is not 1 or WholeProduct(callee).IsDot(function) is false
 		return List(Text)
 	loopAt = loops.First
 	endAt = callee.method.LoopEndOf(loopAt)
