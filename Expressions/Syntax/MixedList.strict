@@ -9,6 +9,17 @@ Element Text
 	MixedList(("Numbers", "List(Number, Text)", "Texts")).Element is "Numbers, List(Number, Text)"
 	hasPlain = (kinds - Plain - "Character").Length < kinds.Length
 	hasPlain then Text.Combine(kinds.Sorted, OrText) else Text.Combine(kinds.Slice(0, kinds.Length.Minimum(2)), ", ")
+Flat Texts
+	MixedList(("Number", "Number or Text", "Text")).Flat is ("Number", "Text")
+	MixedList(("Number or Text", "Number or Text")).Flat is ("Number or Text")
+	MixedList(("Number", "List(Text) or Number")).Flat is ("Number", "List(Text)")
+	mutable flat = List(Mutable(Text))
+	if kinds.Unique.Length is 1
+		return List(Text) + kinds.First
+	for given, part in kinds, TypeParts(given).Split(TypeParts.OrText)
+		if part is not in flat
+			flat.Add(part)
+	flat
 Parts Texts
 	MixedList("Number or Text").Parts is ("Number", "Text")
 	MixedList(("Numbers", "Text")).Parts is ("Numbers", "Text")

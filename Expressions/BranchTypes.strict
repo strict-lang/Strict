@@ -230,9 +230,11 @@ Unwrap(row Node, scope Scope, current Scope) Texts
 	coupled.Unwrap(Parse("(1, \"a\", 2)"), Counted, Counted) is ("Number", "Text")
 	mutable kinds = List(Mutable(Text))
 	for row.children
-		kind = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))
-		if kind is not in kinds
-			kinds.Add(kind)
+		type = inference.TypeOf(value, scope, current)
+		for TypeParts(type).Split(TypeParts.OrText)
+			kind = Composition(inference.types).Unwrap(value)
+			if kind is not in kinds
+				kinds.Add(kind)
 	kinds
 IsUntold(first Text, second Text) Boolean
 	coupled.IsUntold("Boolean", "Number") and coupled.IsUntold("Number", "Text") is false

@@ -1,0 +1,23 @@
+constant given = "x"
+Row(late Number or Text) Text
+	LateKind.Row("x") is "(1, 2, x)3" and LateKind.Row(5) is "(1, 2, 5)3"
+	row = (1, 2, late)
+	row to Text + row.Length
+Texts(late Number or Text) Text
+	LateKind.Texts("x") is "(a, b, x)3" and LateKind.Texts(5) is "(a, b, 5)3"
+	row = ("a", "b", late)
+	row to Text + row.Length
+Keep(late Number or Text) Text
+	LateKind.Keep(given) is "((ka, 7), (mo, x))" and LateKind.Keep(5) is "((ka, 7), (mo, 5))"
+	mutable points = Dictionary(Text, Number or Text)
+	points = Dictionary(("ka", 7), ("mo", late))
+	points to Text
+Find(late Number or Text) Text
+	LateKind.Find("x") is "b" and LateKind.Find(5) is "b"
+	Dictionary((7, "ka"), (late, "b"))(late)
+Tell(problem Error) Texts
+	LateKind.Tell(Error("bad"))(0).StartsWith("Error: bad") and LateKind.Tell(Error("bad"))(1).StartsWith("Error: bad")
+	mutable kept = Dictionary(Text, Text)
+	kept.Add("k", problem)
+	kept("m") = problem
+	(kept("k"), kept("m"))

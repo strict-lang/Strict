@@ -163,8 +163,11 @@ Wrap(node Node, type Text, block CodeBlock) Node
 	Plain.Wrap(ValueCodegen.One, "Numbers", CodeBlock.Empty).children is (ValueCodegen.One)
 	Plain.Wrap(ValueCodegen.Ones, "Numbers", CodeBlock.Empty) is ValueCodegen.Ones
 	Plain.Wrap(ValueCodegen.One, TypeName.Number, CodeBlock.Empty) is ValueCodegen.One
+	Plain.Wrap(Node(NodeKind.Call, TypeName.Error, ValueCodegen.Hi), TypeName.Text, CodeBlock.Empty).text is "to"
 	element = values.inference.types.ElementType(type)
 	source = values.TypeOf(node, block)
+	if type is TypeName.Text and source is TypeName.Error
+		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)), node.line)
 	isSingle = source is element or source is in (TypeName.Boolean, TypeName.Character, TypeName.Number, TypeName.Text)
 	if values.inference.types.IsPlural(type) is false or isSingle is false
 		return node
