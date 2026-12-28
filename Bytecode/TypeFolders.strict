@@ -25,11 +25,8 @@ Local(root Text) TypeFolders slow
 	TypeFolders(IndexFolders(List(Text) + root, Dictionary(Text, Text)), Dictionary(Text, Text), hidden)
 Internals(root Text) Dictionary(Text, Text) slow
 	"ProfileReport" is in None.Internals("../Strict") and "Vector2" is not in None.Internals("../Strict")
-	mutable map = Dictionary(Text, Text)
-	for Folders(root)
-		if IsInternal(root, value)
-			map = IndexFolder(value, map)
-	map
+	found = Folders(root)
+	IndexFiles(found - Open(root, found), Dictionary(Text, Text))
 Widened TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").Widened.folders
 	TypeFolders.Local(".").Widened.folders.Length >= TypeFolders.Local(".").locals.Length
@@ -74,21 +71,21 @@ IndexFolders(parents Texts, known Dictionary(Text, Text)) Dictionary(Text, Text)
 IndexParent(parent Text, known Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	"Vector2" is in None.IndexParent(".", Dictionary(Text, Text))
 	"ProfileReport" is not in None.IndexParent("../Strict", Dictionary(Text, Text))
-	mutable map = known
 	isTracked = parent.StartsWith(parentPrefix) and File(parent + anyStrict).Exists is false
-	for isTracked then Track(parent) else Folders(parent)
-		if IsInternal(parent, value) is false
-			map = IndexFolder(value, map)
-	map
-IsInternal(parent Text, folder Text) Boolean
-	None.IsInternal("../Strict", "../Strict/Runtime/Core") and None.IsInternal(".", "./Runtime") is false
-	None.IsInternal("../Strict", "../Strict/Math") is false
-	parent is not "." and folder.Substring(parent.Length + 1).Split("/").First is in TypeSource.InternalPackages
-IndexFolder(folder Text, known Dictionary(Text, Text)) Dictionary(Text, Text) slow
-	"Vector2" is in None.IndexFolder("./Math", Dictionary(Text, Text))
+	IndexFiles(Open(parent, isTracked then Track(parent) else Folders(parent)), known)
+Open(parent Text, places Texts) Texts
+	None.Open("../Strict", ("../Strict/Runtime/Core", "../Strict/Math")) is ("../Strict/Math")
+	None.Open(".", ("./Runtime", "./Math")) is ("./Runtime", "./Math")
+	for places
+		if parent is "." or value.Substring(parent.Length + 1).Split("/").First is not in TypeSource.InternalPackages
+			value
+IndexFiles(places Texts, known Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	None.IndexFiles(("./Math", "./Shapes2D"), Dictionary(Text, Text))("Vector2") is "./Math"
+	None.IndexFiles(("./Math", "./Math"), Dictionary(Text, Text))("Vector2") is "./Math\n./Math"
+	None.IndexFiles(List(Text) + "./Math", Dictionary(("Vector2", "../Other")))("Vector2") is "../Other"
 	mutable map = known
-	for Directory.Files(folder, strictFiles)
-		name = FileType(value)
+	for folder, file in places, Directory.Files(folder, strictFiles)
+		name = FileType(file)
 		if name is not in map
 			map(name) = folder
 		else if map(name).Split("\n").First.Split("/").First is folder.Split("/").First
