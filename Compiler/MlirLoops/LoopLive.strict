@@ -1,6 +1,7 @@
 has function EmitFunction
 has position Number
 has opens = List(Number)
+constant alive = -2
 constant always = ("value", "index", "outer", "forResult")
 constant storing = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
 constant jumping = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
@@ -46,11 +47,35 @@ Keep(names Texts) Texts
 	Sometimes.Keep(("%r3", "%v_kept", "%v_numbers")) is ("%v_kept")
 	Branched.Keep(("%r2", "%r3", "%v_kept")) is ("%r2")
 	Nested.Keep(("%r3", "%v_kept")) is ("%r3", "%v_kept")
+	live = Live
 	for names
 		variable = value.StartsWith(IrText.ValuePrefix) then value.Substring(3) else ""
+		register = Register(value)
 		isPlain = value.StartsWith("%p") or variable is in always
-		if isPlain or IsCopied(variable) is false and IsLive(variable, Register(value))
+		if isPlain or (register < 0 then IsCopied(variable) is false and IsLive(variable) else live(register) is alive)
 			value
+Live Numbers
+	Always.Live is (alive, 3, alive, 4) and Branched.Live is Always.Live
+	Nested.Live is (alive, 3, alive, alive)
+	LoopLive(Nested, opens = (-1, -1, -1, 2)).Live(1) is -1
+	mutable written = Unwritten
+	for opens
+		entry = function.method.instructions(position + index)
+		for Reading.Reads(entry)
+			written(value) = written(value) is Number.NotFound then alive else written(value)
+		target = Reading.Write(entry)
+		if target >= 0 and written(target) is Number.NotFound
+			written(target) = position + index
+		written = value < 0 then written else Reopen(written, value)
+	written
+Unwritten Numbers
+	Always.Unwritten is (-1, -1, -1, -1)
+	for LoadReuse(function.method.instructions).RegisterCount
+		Number.NotFound
+Reopen(written Numbers, opened Number) Numbers
+	Always.Reopen((2, alive, 5, -1), 3) is (2, alive, -1, -1)
+	for written
+		value > opened then Number.NotFound else value
 Register(name Text) Number
 	Always.Register("%r12") is 12 and Always.Register("%p1") is -1
 	name.StartsWith("%r") then name.Substring(2) to Number else Number.NotFound
@@ -81,23 +106,18 @@ IsWordIn(text Text, word Text, start Number) Boolean
 	isStart = at is 0 or Tokenizer.IsWordCode(text.characters(at - 1).number) is false
 	isEnd = end is text.Length or Tokenizer.IsWordCode(text.characters(end).number) is false
 	isStart and isEnd or IsWordIn(text, word, end)
-IsLive(variable Text, register Number) Boolean
-	Always.IsLive("", 3) is false and Always.IsLive("", 2)
-	Sometimes.IsLive("kept", -1) and Sometimes.IsLive("conditional0", -1) is false
+IsLive(variable Text) Boolean
+	Sometimes.IsLive("kept") and Sometimes.IsLive("conditional0") is false
+	Always.IsLive("kept") is false and Branched.IsLive("kept") is false
 	mutable written = -1
 	for opens
 		entry = function.method.instructions(position + index)
-		if written < 0 and IsRead(entry, variable, register)
+		if written < 0 and IsMentioned(entry.texts - StoreName(entry), variable)
 			return true
-		isWritten = register < 0 then StoreName(entry) is variable else Reading.Write(entry) is register
-		written = written < 0 and isWritten then position + index else written
+		written = written < 0 and StoreName(entry) is variable then position + index else written
 		if value >= 0 and value < written and variable.StartsWith("conditional") is false
 			written = -1
 	false
-IsRead(entry InstructionEntry, variable Text, register Number) Boolean
-	Always.IsRead(storeKept, "kept", -1) is false and Always.IsRead(loadKept, "kept", -1)
-	Always.IsRead(storeKept, "", 3) and Always.IsRead(loadKept, "", 3) is false
-	register < 0 then IsMentioned(entry.texts - StoreName(entry), variable) else register is in Reading.Reads(entry)
 StoreName(entry InstructionEntry) Text
 	Always.StoreName(storeKept) is "kept"
 	Always.StoreName(loadKept) is ""

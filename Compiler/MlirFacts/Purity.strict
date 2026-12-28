@@ -187,15 +187,10 @@ IsPureCall(inspected EmitFunction, at Number, depth Number) Boolean
 	callees = CalleeGraph(inspected.types).Call(inspected, at)
 	if IsAllowed(inspected, at, callees) is false
 		return false
-	callees.Length is 0 then IsIntrinsic(inspected, at) else AreKnown(callees, inspected, depth)
-AreKnown(callees List(EmitFunction), inspected EmitFunction, depth Number) Boolean
-	Doubling.AreKnown(Dispatched, Doubling.function, 0)
-	Purity(Doubling.function, 2, true).AreKnown(List(EmitFunction) + loggedHost, pooledHost, 0)
-	Doubling.AreKnown((List(EmitFunction) + Making) + Timing.function, Doubling.function, 0) is false
 	for callees
 		if IsKnown(value, inspected, depth) is false
 			return false
-	true
+	callees.Length > 0 or IsIntrinsic(inspected, at)
 IsAllowed(inspected EmitFunction, at Number, callees List(EmitFunction)) Boolean
 	Caching.IsAllowed(Caching.function, 0, List(EmitFunction))
 	Timing.IsAllowed(Timing.function, 4, List(EmitFunction)) is false
@@ -205,10 +200,8 @@ IsAllowed(inspected EmitFunction, at Number, callees List(EmitFunction)) Boolean
 	Doubling.IsAllowed(Doubling.function, 4, (List(EmitFunction) + Making) + ForeignCall.Adder) is false
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + Making)
 	decoder = PayloadDecoder(inspected.method.instructions(at))
-	IsExternalSafe(TypeEntry.ShortName(decoder.Text(1)), decoder.Text(2)) and AreLocal(callees)
-AreLocal(callees List(EmitFunction)) Boolean
-	Doubling.AreLocal(Dispatched)
-	Doubling.AreLocal((List(EmitFunction) + Making) + ForeignCall.Adder) is false
+	if IsExternalSafe(TypeEntry.ShortName(decoder.Text(1)), decoder.Text(2)) is false
+		return false
 	for callees
 		if value.IsForeign and (index > 0 or callees.Length is 1 or value.method.Name is not callees(1).method.Name)
 			return false
@@ -251,7 +244,7 @@ IsKnown(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsKnown(Timing.function, EmitFunction(Making, safeCalls = Dictionary(("Rows_Timed_1", 1))), 0)
 	Doubling.IsKnown(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), Doubling.function, 0)
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + ForeignCall.Adder) is false
-	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
+	forking.IsKnown(loggedHost, pooledHost, 0) and Doubling.IsKnown(Dispatched.Last, Doubling.function, 0)
 	forking.IsKnown(loggedHost, safeHost, 0) is false and forking.IsKnown(StepFacts.Twicing, unpooled, 0)
 	forking.IsKnown(Making, Wide, 8) and Purity(Doubling.function, 2, true, "", true).IsKnown(Making, Wide, 8) is false
 	key = (isParallel then Pooled else "") + callee.Symbol
@@ -276,10 +269,34 @@ IsPureMethod(callee EmitFunction, depth Number) Boolean
 	Reading.IsPureMethod(EmitFunction(Writing, method = MethodEntry(Writing.method, Name = "Validated")), 1) is false
 	Doubling.IsExternalSafe("Process", "Elapsed") and Doubling.IsExternalSafe("Library", "Load") is false
 	Doubling.IsExternalSafe("Text", "Length") and Doubling.IsExternalSafe("Text", "Random") is false
+	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
+	if isParallel
+		return IsCalm(List(EmitFunction) + callee, depth)
 	for callee.method.instructions
 		if IsSafe(callee, index, depth) is false
 			return false
 	true
+IsCalm(callers List(EmitFunction), depth Number) Boolean
+	forking.IsCalm(List(EmitFunction) + Making, 8) and forking.IsCalm(List(EmitFunction), 9)
+	forking.IsCalm(List(EmitFunction) + Making, 9) is false
+	forking.IsCalm((List(EmitFunction) + Making) + Timing.function, 1) is false
+	if callers.Length is 0 or depth > 8
+		return callers.Length is 0
+	called = CollectCalled(callers)
+	called is not Error and IsCalm(called, depth + 1)
+CollectCalled(callers List(EmitFunction)) List(EmitFunction)
+	forking.CollectCalled((Doubling.function, Doubling.function)).Length is 1
+	forking.CollectCalled(List(EmitFunction) + Timing.function) is Error
+	mutable found = Dictionary(Text, EmitFunction)
+	for caller, at in callers, caller.method.instructions.Length
+		isCall = caller.method.instructions(at).kind is InstructionType.Invoke
+		callees = isCall then CalleeGraph(caller.types).Call(caller, at) else List(EmitFunction)
+		if (callees.Length > 0 then IsAllowed(caller, at, callees) else IsSafe(caller, at, 1)) is false
+			return Error("NotPure")
+		for callees
+			found(value.Symbol) = value
+	for found
+		value.Value
 IsSteady Boolean
 	Purity(StepFacts.Listing, 1).IsSteady
 	Purity(GpuKernel.Calling.function, 1).IsSteady is false
