@@ -18,7 +18,7 @@ Known(files Texts, sources SourceFiles) Dictionary(Text, Number) slow
 	GroupCheck(".").Known(List(Text), SourceFiles(".")).Length is 0
 	GroupSearches(Directory.Files("./Math", "*.strict"), SourceFiles(".")).Count < 5
 	files.Length is 0 then cached else BinarySources(sources.Of(files.First, files)).Stamped.Indexed
-IsGreen(path Text) Boolean slow
+IsGreen(path Text) Boolean native
 	GroupCheck(".").IsGreen("./Missing.strict") is false
 	Directory.Create(greenDir) is not Error and File(greenDep).Write("Go Number\n\t1") is not Error
 	File(greenUser).Write("Run Number\n\tDep.Go is 1\n\tDep.Go") is not Error

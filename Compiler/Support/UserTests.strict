@@ -46,7 +46,8 @@ Weights(files Texts) Numbers slow
 		isLinked = File(BinaryFile(FileCompiler.Normalize(files(index))).Path).Exists
 		isLinked then value else value * unlinkedWeight
 IsWorth(weights Numbers, isBeside = false, available = GpuMemory.HostAvailable) Boolean
-	UserTests.IsWorth((2400, 2300, 900), false, plenty) and UserTests.IsWorth((2400, 2300, 900), false, 1e9) is false
+	UserTests.IsWorth((2400, 2300, 900), false, plenty) is (ToolRunner.Wave(plenty, 3) is 3)
+	UserTests.IsWorth((3200, 3100), false, plenty) and UserTests.IsWorth((2400, 2300, 900), false, 1e9) is false
 	UserTests.IsWorth((2400, 200, 80)) is false
 	UserTests.IsWorth(List(Number)) is false and UserTests.IsWorth(List(Number) + 9000) is false
 	UserTests.IsWorth((1900, 1800), true, plenty) and UserTests.IsWorth(List(Number) + 1900, true, plenty)
