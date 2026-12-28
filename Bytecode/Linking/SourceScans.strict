@@ -55,6 +55,7 @@ Prefix(file Text) Texts
 	stored.First is Nothing then List(Text) else stored
 LoadAll(files Texts) Texts slow
 	SourceScans.LoadAll(("./Bytecode/Automatic.strict", "./Bytecode/Missing.strict")) is ("./Bytecode")
+	Memo.Has("./Bytecode", loadedKind)
 	for SourceDisk(".").DistinctFolders(files, files.First)
 		ignore(SourceScans(value).Load)
 		value
