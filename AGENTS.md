@@ -13,6 +13,8 @@ Read these rules in every checkout. Follow the local rules too. The last section
 - Push your own green commits after each commit or finished piece. Only Strict waits for an install through the whole gate.
 - Never commit Release, obj, artifacts, logs, binaries (including exe, wasm, ptx, fatbin and model weights), model or kata results and replies, saves, keys or user data.
 - Release or install only when all tests and checks pass. Never drop a test, weaken an assertion or raise a limit to pass.
+- When a task ends, look at and remove the pictures, frames, trial programs, copies and browser profiles you made. Keep the report, its few pictures and what the next step needs.
+- Never remove paid model answers, ledgers, saves, models, anything in git or files of others.
 - Put scratch in obj. Never clear it. Older full tests can delete unrelated work.
 - Exclude obj, artifacts, Release and Tools from recursive searches, builds and tests unless investigating that tree.
 - Stop only processes you started, by ID. Never kill processes by name.
