@@ -30,6 +30,7 @@ constant Collected = MethodEntry(
 constant endless = Collected.instructions.Slice(0, 3) + InstructionEntry(InstructionType.LoopEnd, List(Text), (1, -1))
 constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), loopEntry, loopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant HelloRun = MethodEntry("Run", List(MemberEntry), "None", (PrintHi, InstructionEntry.Return(0)))
+constant sevened = MethodEntry("At", MemberEntry.SevenMember, "None", List(InstructionEntry))
 returnType Text
 	Converting.Name + CountingLoop.Name + Branching.Name is "RunRunRun"
 	Converting.returnType + GoRun.returnType + CountingLoop.returnType + Branching.returnType is "NoneNoneNoneNone"
@@ -41,7 +42,7 @@ IsExact Boolean
 	MethodEntry("Step", List(MemberEntry), "Exact(Number)", List(InstructionEntry)).IsExact
 	declaredType.StartsWith("Exact(")
 IsSlow Boolean
-	MethodEntry("At", MemberEntry.SevenMember, "None", List(InstructionEntry)).Fit("At", 0, "", List(Text)) is 1
+	sevened.Fit("At", 0, "", List(Text)) is 1 and sevened.Fit("At", 0, "", MemberEntry.SevenMember.Name) is 3
 	Indexing.Fit("At", 0, "", List(Text)) is 0
 	Indexing.Fit("At", 2, "", List(Text)) is 0
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "", List(Text)) is 3
@@ -125,9 +126,10 @@ Fit(name Text, count Number, target Text, names Texts) Number
 		return 0
 	if count < 0
 		return 1
-	if parameters.Length is count
-		return ParameterNames is names then 3 else 2
-	count < parameters.Length and parameters(count).initial.Length > 0 then 1 else 0
+	isDefaulted = count < parameters.Length and parameters(count).initial.Length > 0
+	if (parameters.Length is count or isDefaulted) and ParameterNames is names
+		return 3
+	parameters.Length is count then 2 else isDefaulted then 1 else 0
 SignatureTypes Texts
 	Logged.SignatureTypes is ("Strict/Number", "Strict/Logger")
 	mutable types = List(Mutable(Text))

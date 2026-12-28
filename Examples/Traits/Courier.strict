@@ -1,0 +1,28 @@
+has label Text
+Send Text
+	Courier("a").Send is "a: text c, any c, numbers 1"
+	label + ": " + Text.Combine((Tell(Character("c")), Pass(Character("c")), Count(1)), ", ")
+Count(number) Text
+	Courier("a").Count(2) is "numbers 1"
+	Tell(number)
+Tell(numbers) Text
+	Courier("a").Tell((1, 2)) is "numbers 2"
+	"numbers " + numbers.Length
+Tell(text) Text
+	Courier("a").Tell("ab") is "text ab"
+	"text " + text
+Pass(bytes) Text
+	Courier("a").Pass((Byte(1), Byte(2))) is "bytes 2"
+	"bytes " + bytes.Length
+Pass(tone) Text
+	Courier("a").Pass(Tone.Green) is "tone 2"
+	"tone " + tone
+Pass(any) Text
+	Courier("a").Pass("b") is "any b"
+	"any " + any
+Weigh(number, times = 4) Text
+	Courier("a").Weigh(5) is "number 20" and Courier("a").Weigh(5, 2) is "number 10"
+	"number " + number * times
+Weigh(text, count = 2) Text
+	Courier("a").Weigh("ab") is "word ab2" and Courier("a").Weigh("ab", 3) is "word ab3"
+	"word " + text + count

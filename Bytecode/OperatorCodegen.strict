@@ -122,7 +122,7 @@ HasOperator(type Text, operator Text) Boolean
 		return false
 	methods = values.inference.types.MethodsOf(isListed then TypeName.List else type)
 	isOwn = methods.TypeOf(operator) is not "" or isOrdered and type is not TypeName.Text and methods.TypeOf("<") is not ""
-	held = values.inference.types.ValueOf(type)
+	held = Ordering.Hold(values.inference.types, type)
 	isOwn or held is not in ("", type, TypeName.Text) and HasOperator(held, operator)
 IsComposite(node Node, block CodeBlock) Boolean
 	Plain.IsComposite(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty)
@@ -205,7 +205,7 @@ Composite(node Node, block CodeBlock) CodeBlock
 	if node.Kind is NodeKind.Converted
 		return ConversionCodegen(values).Loop(node, block)
 	if IsCustom(node, block)
-		ordered = Ordering(node).Ordered
+		ordered = Ordering(node).Arrange(values, block)
 		return ordered is not node then values.Expression(ordered, block) else ErrorCodegen(values).Handle(
 			Node(NodeKind.MethodCall, node.text, node.children),
 			block

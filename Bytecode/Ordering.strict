@@ -1,5 +1,11 @@
 has node Node
 constant two = Node(NodeKind.Number, "2")
+constant Boxes = KnownTypes(
+	List(Text) + "Box",
+	List(Scope) + Scope("inner", TypeName.Generic),
+	List(Scope) + KnownTypes.NoMembers,
+	List(Scope) + KnownTypes.NoMembers
+)
 constant less = Node(NodeKind.Binary, "<", (two, ValueCodegen.One))
 Ordered Node
 	Ordering(Node(NodeKind.Binary, ">", (ValueCodegen.One, two))).Ordered is less
@@ -10,3 +16,26 @@ Ordered Node
 		return node
 	compared = Node(NodeKind.Binary, "<", node.text is ">=" then node.children else node.children.Reverse, node.line)
 	node.text is ">" then compared else Node(NodeKind.Not, Keyword.Not, List(Node) + compared, node.line)
+Hold(types KnownTypes, type Text) Text
+	Ordering.Hold(Boxes, "Box(Texts)") is "Texts" and Ordering.Hold(Boxes, "Number") is ""
+	members = types.MembersOf(type)
+	isOpen = members.types is (List(Text) + TypeName.Generic)
+	isOpen then Instantiation(types).Members(type, members).types.First else types.ValueOf(type)
+Arrange(values ValueCodegen, block CodeBlock) Node
+	Ordering(less).Arrange(ValueCodegen.Plain, CodeBlock.Empty) is less
+	given = (values.TypeOf(node.children.First, block), values.TypeOf(node.children.Last, block))
+	Ordering(Open(values.inference.types, given)).Ordered
+Open(types KnownTypes, given Texts) Node
+	Ordering(less).Open(Boxes, ("Box(Texts)", "Texts")).children.First is Node(NodeKind.Member, "inner", two)
+	Ordering(less).Open(Boxes, ("Box(Texts)", "Texts")).children.Last is ValueCodegen.One
+	Ordering(less).Open(Boxes, ("Number", "Number")) is less
+	members = types.MembersOf(given.First)
+	isOwn = types.MethodsOf(given.First).TypeOf(node.text) is not "" or types.MethodsOf(given.First).TypeOf("<") is not ""
+	if isOwn or members.types is not (List(Text) + TypeName.Generic)
+		return node
+	name = members.names.First
+	isAlike = types.BaseName(given.Last) is types.BaseName(given.First)
+	Node(node.Kind, node.text, (Read(0, name), isAlike then Read(1, name) else node.children.Last), node.line)
+Read(at Number, name Text) Node
+	Ordering(less).Read(1, "inner").children is (List(Node) + ValueCodegen.One)
+	Node(NodeKind.Member, name, List(Node) + node.children(at), node.line)

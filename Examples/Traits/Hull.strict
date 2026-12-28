@@ -1,0 +1,9 @@
+has inner Generic
+IsBefore(other Hull) Boolean
+	Hull(("a", "b")).IsBefore(Hull(("f", "a"))) and Hull(("f", "a")).IsBefore(Hull(("a", "b"))) is false
+	Hull((2, 9)).IsBefore(Hull((7, 1))) and Hull(3).IsBefore(Hull(2)) is false
+	value < other
+First(other Hull) Hull
+	Hull(("f", "g")).First(Hull(("a", "b"))).inner is ("a", "b")
+	Hull((7, 1)).First(Hull((2, 9))).inner is (2, 9)
+	(value, other).Sorted.First
