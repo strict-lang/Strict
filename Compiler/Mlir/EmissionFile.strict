@@ -78,7 +78,9 @@ BuiltHelpers(used List(TypeEntry), memory EmissionMemory) Text
 			built.Add(part)
 	Text.Combine(built, blankLine)
 HelperPart(item TypeEntry, first EmitFunction) Text
-	Written.HelperPart(EmitModule.Counters.types.First, EmitModule.Counters.Functions.First) is ""
+	constant counting = EmitFunction.CountingRun
+	Written.HelperPart(counting.type, counting).IndexOf("@strict_equal_Counter(") > 0
+	Written.HelperPart(Traits.Checker, Traits.Asking) is ""
 	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + AutoMethods(first).FunctionsOf(List(TypeEntry) + item)
 	part.Length is 0 then "" else Text.Combine(part, blankLine)
 Failed Error slow
