@@ -73,7 +73,7 @@ Problem(functions List(EmitFunction)) Text slow
 Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	Counters.Safe(Counters.Functions, List(Numbers) + List(Number)).Length is 1
 	started = Process.Elapsed
-	safety = Safety(reachable, edges, memory).Applied
+	safety = SafetyReuse(reachable, edges, memory).Applied
 	functions = safety.marked
 	memory = safety.memory
 	ForkCount.Report(functions)

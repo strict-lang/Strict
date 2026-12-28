@@ -1,0 +1,124 @@
+has functions List(EmitFunction)
+has edges List(Numbers)
+has memory EmissionMemory
+constant Limit = 200
+constant Unknown = List(Number) + -1
+constant First = SafetyReuse(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty.Arm("s"))
+constant Second = SafetyReuse(First.functions, First.edges, First.Applied.memory)
+constant swapped = InstructionEntry.Invoke(0, ("Strict/Number", "Random", "Strict/Number"), List(Number), -1)
+constant randomized = Second.Swap(1, StepFacts.Twice.instructions + swapped)
+constant steady = Second.Swap(1, StepFacts.Twice.instructions + InstructionEntry.LoadNumber(5, 3))
+Applied Safety
+	Second.Applied.marked.First.safeCalls is First.Applied.marked.First.safeCalls
+	steady.Applied.marked.First.typeIndex is Safety(steady.functions, steady.edges).Applied.marked.First.typeIndex
+	steady.Applied.marked(1).method is steady.functions(1).method
+	constant fresh = Safety(randomized.functions, randomized.edges).Applied
+	randomized.Applied.marked.First.safeCalls is fresh.marked.First.safeCalls
+	edited = FindEdited
+	IsSame(edited) then Keep(edited) else Full
+Swap(at Number, instructions List(InstructionEntry)) SafetyReuse
+	Second.Swap(0, List(InstructionEntry)).functions.First.method.instructions.Length is 0
+	mutable changed = functions
+	changed(at) = EmitFunction(functions(at), method = MethodEntry(functions(at).method, instructions = instructions))
+	SafetyReuse(value, functions = changed)
+Full Safety
+	First.Full.memory.safety.IsKept
+	base = functions.First.typeIndex
+	safety = Safety(functions, edges, memory).Applied
+	first = safety.marked.First
+	Safety(safety, memory = EmissionMemory(safety.memory, safety = SafetyTables(base, first.safeCalls, first.typeIndex)))
+FindEdited Numbers
+	First.FindEdited is Unknown and Second.FindEdited.Length is 0
+	steady.FindEdited is List(Number) + 1
+	SafetyReuse(Second, functions = Second.functions.Slice(0, 2)).FindEdited is Unknown
+	isKept = memory.safety.IsKept and memory.methods.Length is functions.Length
+	if isKept is false or memory.safety.Base is not functions.First.typeIndex or HasShapes is false
+		return Unknown
+	mutable edited = List(Mutable(Number))
+	for functions
+		symbol = value.Symbol
+		if symbol is not in memory.methods
+			return Unknown
+		if memory.methods(symbol) is not value.method
+			edited.Add(index)
+	edited
+HasShapes Boolean
+	Second.HasShapes and First.HasShapes is false
+	for SafetyCache(functions, edges, memory).TypeShapes
+		if memory.Call(SafetyCache.TypeShapeMark + value.Key) is not value.Value
+			return false
+	true
+IsSame(edited Numbers) Boolean
+	Second.IsSame(List(Number)) and Second.IsSame(Unknown) is false
+	steady.IsSame(List(Number) + 1) and randomized.IsSame(List(Number) + 1) is false
+	if edited is Unknown or edited.Length > Limit
+		return false
+	for edited
+		next = functions(value)
+		if IsAlike(EmitFunction(next, method = memory.methods(next.Symbol)), next) is false
+			return false
+	edited.Length is 0 or IsSpreadAlike(FindReached(edited))
+IsAlike(old EmitFunction, next EmitFunction) Boolean
+	Second.IsAlike(Second.functions.First, Second.functions.First)
+	Second.IsAlike(Second.functions(1), randomized.functions(1)) is false
+	constant failing = ErringMap.Erring.functions.First
+	Second.IsAlike(failing, EmitFunction(failing, method = StepFacts.Twice)) is false
+	graph = CalleeGraph(next.types)
+	erring = ErringMap(functions)
+	isCalling = CallCycles.Symbols(graph.Callees(old)) is CallCycles.Symbols(graph.Callees(next))
+	isChanging = Repeatable(old).IsChanging is Repeatable(next).IsChanging
+	isMaking = erring.IsMaking(old.method) is erring.IsMaking(next.method)
+	isGiving = erring.Give(old) is erring.Give(next) and erring.Give(old, true) is erring.Give(next, true)
+	isCalling and isChanging and isMaking and isGiving
+FindReached(edited Numbers) Numbers
+	Second.FindReached(List(Number) + 1) is (0, 1)
+	Second.FindReached(List(Number)).Length is 0
+	mutable flags = List(Mutable(Number))
+	for functions
+		flags.Add(0)
+	for edited
+		flags(value) = 1
+	for Safety(functions, edges, memory).Spread(flags)
+		if value is 1
+			index
+IsSpreadAlike(reached Numbers) Boolean
+	Second.IsSpreadAlike((0, 1)) and randomized.IsSpreadAlike((0, 1)) is false
+	if reached.Length > Limit
+		return false
+	safety = Safety(functions, edges, memory)
+	for reached
+		if memory.Flag(SafetyCache.RawKind, SafetyCache.RawKind + functions(value).Symbol) is not PackRaw(safety, value)
+			return false
+	sealed = memory.safety.Sealed
+	pures = safety.Deeper(safety.Deeper(safety.Deeper(Strip(sealed, reached), 3, reached), 2, reached), 1, reached)
+	for reached
+		if pures(Purity.Key + functions(value).Symbol) is not sealed(Purity.Key + functions(value).Symbol)
+			return false
+	true
+PackRaw(safety Safety, at Number) Number
+	Second.PackRaw(Safety.Rowed, 2) is Second.memory.Flag(SafetyCache.RawKind, SafetyCache.RawKind + "Rows_Timed_1")
+	cache = SafetyCache(functions, edges, memory)
+	mutable packed = 0
+	for (3, 2, 1, 0)
+		packed = packed * 4 + cache.RawBit(safety, functions(at), value)
+	packed
+Strip(table Dictionary(Text, Number), reached Numbers) Dictionary(Text, Number)
+	constant key = Purity.Key + Safety.Rows.First.Symbol
+	Second.Strip(Dictionary((key, 3), ("a", 1)), List(Number) + 0) is Dictionary(("a", 1))
+	mutable rest = table
+	for reached
+		rest.Remove(Purity.Key + functions(value).Symbol)
+	rest
+Keep(edited Numbers) Safety
+	steady.Keep(List(Number) + 1).memory.methods(steady.functions(1).Symbol) is steady.functions(1).method
+	mutable methods = memory.methods
+	mutable digests = Dictionary(Text, Text)
+	for edited
+		symbol = functions(value).Symbol
+		methods(symbol) = functions(value).method
+		digests(SafetyCache.HashMark + symbol) = CalleeGraph.MethodDigest(functions(value).method)
+	Safety(functions, edges, digests.Length is 0 then memory else memory.RememberAll(digests, methods), Mark)
+Mark List(EmitFunction)
+	Second.Mark.First.safeCalls is Second.memory.safety.Calls
+	for functions
+		EmitFunction(value, safeCalls = memory.safety.Calls, typeIndex = memory.safety.Sealed)

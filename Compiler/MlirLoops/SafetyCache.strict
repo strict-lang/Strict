@@ -2,13 +2,13 @@ has functions List(EmitFunction)
 has edges List(Numbers)
 has memory EmissionMemory
 constant ShapeKey = "|safeShape"
-constant hashPrefix = "|sh|"
-constant typeShapePrefix = "|ts|"
+constant HashMark = "|sh|"
+constant TypeShapeMark = "|ts|"
 constant pureKind = "sp"
 constant callsKey = "|sc"
 constant namesKey = "|sn"
 constant callKind = "scf|"
-constant rawKind = "rkf|"
+constant RawKind = "rkf|"
 constant fourth = 4
 constant sample = SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty.Arm("s"))
 Digests Texts
@@ -16,9 +16,9 @@ Digests Texts
 	for functions
 		symbol = value.Symbol
 		isCached = symbol is in memory.methods and memory.methods(symbol) is value.method and memory.HasCall(
-			hashPrefix + symbol
+			HashMark + symbol
 		)
-		isCached then memory.Call(hashPrefix + symbol) else CalleeGraph.MethodDigest(value.method)
+		isCached then memory.Call(HashMark + symbol) else CalleeGraph.MethodDigest(value.method)
 DirtyIndices(given = List(Text)) Numbers
 	sample.DirtyIndices is (0, 1, 2)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, sample.Save(Dictionary(Text, Number))).DirtyIndices.Length is 0
@@ -32,8 +32,8 @@ DirtyIndices(given = List(Text)) Numbers
 	last = Mentions.MarkNames(memory.Call(namesKey).Split("\n"))
 	mutable flags = List(Mutable(Number))
 	for functions
-		isHash = value.Symbol is in last and memory.Call(hashPrefix + value.Symbol) is digests(index)
-		flags.Add(isHash and memory.Call(typeShapePrefix + value.type.Name) is shapes(value.type.Name) then 0 else 1)
+		isHash = value.Symbol is in last and memory.Call(HashMark + value.Symbol) is digests(index)
+		flags.Add(isHash and memory.Call(TypeShapeMark + value.type.Name) is shapes(value.type.Name) then 0 else 1)
 	for Safety(functions, edges, memory).Spread(flags)
 		if value is 1
 			index
@@ -81,11 +81,11 @@ Save(pures Dictionary(Text, Number), given = List(Text), calls = Dictionary(Text
 	)
 	mutable nextMethods = isKept then memory.methods else Dictionary(Text, MethodEntry)
 	for TypeShapes
-		digests(typeShapePrefix + value.Key) = value.Value
+		digests(TypeShapeMark + value.Key) = value.Value
 	for functions
 		digest = given.Length is functions.Length then given(index) else Digests(index)
-		if isKept is false or memory.Call(hashPrefix + value.Symbol) is not digest
-			digests(hashPrefix + value.Symbol) = digest
+		if isKept is false or memory.Call(HashMark + value.Symbol) is not digest
+			digests(HashMark + value.Symbol) = digest
 			nextMethods(value.Symbol) = value.method
 	updated = memory.RememberAll(digests, nextMethods).SetFlags("direct", PureFlags(pures))
 	calls.Length is 0 then updated else SaveCallFlags(updated, calls)
@@ -152,7 +152,7 @@ Known(dirty Numbers) Numbers
 	dirtySet = DirtyMap(dirty)
 	hasStored = memory.Call(callsKey) is "1"
 	for functions
-		hasStored and index is not in dirtySet then memory.Flag(rawKind, rawKind + value.Symbol) else Number.NotFound
+		hasStored and index is not in dirtySet then memory.Flag(RawKind, RawKind + value.Symbol) else Number.NotFound
 Raw(kind Number, known Numbers) Numbers
 	constant unknown = (Number.NotFound, Number.NotFound, Number.NotFound)
 	SafetyCache(Safety.Rows, Safety.Rowed.edges, EmissionMemory.Empty).Raw(0, unknown) is (0, 0, 1)
@@ -177,5 +177,5 @@ WithRaw(known Numbers, raws List(Numbers)) EmissionMemory
 	for functions
 		if known(index) < 0
 			upper = raws(2)(index) + raws(3)(index) * fourth
-			flags(rawKind + value.Symbol) = raws(0)(index) + raws(1)(index) * fourth + upper * fourth * fourth
-	memory.SetFlags(rawKind, flags)
+			flags(RawKind + value.Symbol) = raws(0)(index) + raws(1)(index) * fourth + upper * fourth * fourth
+	memory.SetFlags(RawKind, flags)

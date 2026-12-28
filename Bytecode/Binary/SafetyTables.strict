@@ -1,0 +1,8 @@
+has Base Dictionary(Text, Number)
+has Calls Dictionary(Text, Number)
+has Sealed Dictionary(Text, Number)
+constant Empty = SafetyTables(Dictionary(Text, Number), Dictionary(Text, Number), Dictionary(Text, Number))
+IsKept Boolean
+	SafetyTables.Empty.IsKept is false
+	SafetyTables(Dictionary(("A", 0)), Dictionary(("A_B_0", 1)), Dictionary(("A", 0))).IsKept
+	Calls.Length > 0
