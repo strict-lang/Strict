@@ -77,6 +77,16 @@ constant branchedReread = EmitFunction(
 		)
 	)
 )
+constant hiddenReread = EmitFunction(
+	branchedReread,
+	method = MethodEntry(
+		branchedReread.method,
+		instructions = branchedReread.method.instructions.Slice(0, 5) + heapCall + InstructionEntry.Jump(
+			InstructionType.JumpEnd,
+			1
+		) + reloadedSeen + InstructionEntry.Return(5)
+	)
+)
 constant listResult = "listResult"
 constant listPrefix = "List("
 constant runnerFn = EmitFunction(
@@ -152,29 +162,21 @@ IsReread(at Number, name Text) Boolean
 	Ownership(heapReread).IsReread(2, "seen")
 	Ownership(clobberedReread).IsReread(2, "seen") is false
 	Ownership(OwnedDictionary.RefusedReturned).IsOwned("seen") is false
-	Ownership(branchedReread).IsReread(2, "seen")
+	Ownership(branchedReread).IsReread(2, "seen") and Ownership(hiddenReread).IsReread(2, "seen") is false
 	Ownership(OwnedDictionary.ConsumedFresh).IsReread(2, "seen") is false
 	Ownership(OwnedDictionary.RefusedIdentity).IsReread(2, "seen")
-	register = function.method.instructions(at).payload(0)
-	reuse = LoadReuse(function.method.instructions)
-	mutable isPassed = false
-	for Range(at + 1, function.method.instructions.Length)
-		entry = function.method.instructions(value)
-		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
-			isReload = entry.kind is InstructionType.LoadVariableToRegister
-			return isPassed and isReload and OwnedDictionary(function).IsConsumed(at, value) is false
-		isPassed = isPassed or FreshSlots(function).IsHolding(value, register, reuse)
-		if isPassed is false and reuse.Write(entry) is register and HasBranch(at, value) is false
-			return false
-	false
-HasBranch(start Number, finish Number) Boolean
-	Ownership(clobberedReread).HasBranch(2, 4) is false
-	Ownership(branchedReread).HasBranch(2, 6) and Ownership(Growing).HasBranch(2, 3) is false
+	reload = FreshSlots(function).Reload(at, name)
+	isPassed = reload > at and FreshSlots(function).IsPassed(at, reload)
+	isPassed and OwnedDictionary(function).IsConsumed(at, reload) is false
+Enclose(start Number, finish Number) Number
+	Ownership(clobberedReread).Enclose(2, 4) is Number.NotFound
+	Ownership(branchedReread).Enclose(2, 4) is 5 and Ownership(Growing).Enclose(2, 3) is Number.NotFound
+	Ownership(branchedReread).Enclose(2, 6) is Number.NotFound
+	mutable covered = Number.NotFound
 	for Range(start + 1, finish + 1)
-		kind = function.method.instructions(value).kind
-		if kind >= InstructionType.LoopBegin and kind <= InstructionType.JumpToIdIfTrue
-			return true
-	false
+		end = BranchFacts(function, value).End
+		covered = end > finish or end < value then end.Maximum(finish) else covered
+	covered
 IsValueRead(entry InstructionEntry, register Number, reuse LoadReuse) Boolean
 	Ownership(OwnedSlot.Holding.function).IsValueRead(OwnedSlot.HeldCall, 1, LoadReuse(OwnedSlot.HeldLoads))
 	Ownership(numberReread).IsValueRead(LengthCall, 1, LoadReuse(numberSteps)) is false

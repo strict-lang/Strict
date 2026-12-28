@@ -89,11 +89,35 @@ IsCall(at Number, depth Number) Boolean
 		if depth >= 4 or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
 			return false
 	callees.Length > 0
+Reload(at Number, name Text) Number
+	FreshSlots(Ownership.Growing).Reload(1, "seen") is 2
+	FreshSlots(Ownership.Growing).Reload(2, "seen") is Number.NotFound
+	FreshSlots(Ownership.Growing).Reload(8, "seen") is Number.NotFound
+	steps = function.method.instructions
+	for Range(at + 1, steps.Length)
+		if steps(value).kind is in KindFacts.NameSteps and steps(value).texts(0) is name
+			return steps(value).kind is InstructionType.LoadVariableToRegister then value else Number.NotFound
+	Number.NotFound
+IsPassed(at Number, end Number) Boolean
+	FreshSlots(Handing).IsPassed(2, 4) and FreshSlots(Telling).IsPassed(2, 4) is false
+	register = function.method.instructions(at).payload(0)
+	reuse = LoadReuse(function.method.instructions)
+	mutable hidden = at
+	for Range(at + 1, end)
+		if value > hidden and IsHolding(value, register, reuse)
+			return true
+		isWritten = reuse.Write(function.method.instructions(value)) is register
+		hidden = isWritten then Ownership(function).Enclose(at, value) else hidden
+		if hidden < 0
+			return false
+	false
 IsHolding(at Number, register Number, reuse LoadReuse) Boolean
 	FreshSlots(Telling).IsHolding(3, 1, LoadReuse(Telling.method.instructions)) is false
 	FreshSlots(Handing).IsHolding(3, 1, LoadReuse(Handing.method.instructions))
+	FreshSlots(Ownership.Growing).IsHolding(3, 1, LoadReuse(growing)) is false
 	entry = function.method.instructions(at)
-	isRead = entry.kind is not InstructionType.FieldLoad and Ownership(function).IsValueRead(entry, register, reuse)
+	isLooking = entry.kind is in (InstructionType.FieldLoad, InstructionType.CheckError)
+	isRead = isLooking is false and Ownership(function).IsValueRead(entry, register, reuse)
 	isRead and IsApart(at, register) is false
 IsApart(at Number, register Number) Boolean
 	FreshSlots(Telling).IsApart(3, 1)
