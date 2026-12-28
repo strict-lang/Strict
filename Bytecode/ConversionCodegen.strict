@@ -101,6 +101,16 @@ constant spelling = ConversionCodegen(
 constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.ReturnMarker, "Text")
 constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.One))
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
+constant bare = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes("Label", Scope("name", "Name"), KnownTypes.NoMembers, KnownTypes.NoMembers),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant chained = ConversionCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -180,6 +190,7 @@ Hold(node Node, type Text, block CodeBlock) Node
 	Colored.Hold(NewColor, "Number", CodeBlock.Empty) is NewColor
 	limited.Hold(Node(NodeKind.Call, "MockCheck"), "Checker", CodeBlock.Empty).Kind is NodeKind.Call
 	chained.Hold(Node(NodeKind.Call, "Chain"), "Chain", CodeBlock.Empty).Kind is NodeKind.Call
+	bare.Hold(Node(NodeKind.Identifier, "Label"), "Name", CodeBlock.Empty).children.First.Kind is NodeKind.Call
 	types = values.inference.types
 	source = values.TypeOf(node, block)
 	index = types.MembersOf(source).types.Index(type)
@@ -189,7 +200,8 @@ Hold(node Node, type Text, block CodeBlock) Node
 	if index < 0 or isConverted or isOpen or types.IsPlural(source)
 		return node
 	isImplemented = types.MethodsOf(type).names.Length > 0 and BranchTypes(values.inference).IsCovering(source, type)
-	isImplemented then node else Node(NodeKind.Member, types.MembersOf(source).names(index), List(Node) + node)
+	made = values.IsTypeName(node, block) then Node(NodeKind.Call, node.text) else node
+	isImplemented then node else Node(NodeKind.Member, types.MembersOf(source).names(index), List(Node) + made)
 Bracket(node Node, block CodeBlock) Node
 	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).text is "+"
 	Plain.Bracket(ValueCodegen.One, CodeBlock.Empty) is ValueCodegen.One
@@ -201,7 +213,8 @@ Bracket(node Node, block CodeBlock) Node
 		return node
 	if members.names(0) is Implicit.Value or members.names(0).Lower is members.types(0).Lower
 		return node
-	member = Node(NodeKind.Member, members.names(0), List(Node) + node)
+	made = values.IsTypeName(node, block) then Node(NodeKind.Call, node.text) else node
+	member = Node(NodeKind.Member, members.names(0), List(Node) + made)
 	isMany = values.inference.types.IsPlural(members.types(0)) or members.types(0).StartsWith(dictionary)
 	shown = isMany then Node(NodeKind.Binary, "to", (member, Node(NodeKind.Identifier, TypeName.Text))) else member
 	closed = Node(NodeKind.Binary, "+", (shown, Node(NodeKind.Text, "\")\"")))

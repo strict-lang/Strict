@@ -1,0 +1,10 @@
+has text
+Framed Text
+	PlainSign("a").Framed is "|a|"
+	"|" + PlainSign(text) + "|"
+Blank Text
+	PlainSign("a").Blank is "||"
+	"|" + (PlainSign to Text) + "|"
+Again Text
+	PlainSign("ab").Again is "ab"
+	Text(text)

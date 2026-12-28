@@ -44,6 +44,17 @@ constant kitTypes = KnownTypes(("Kit/Part", "Number"), Types.members, Types.meth
 constant kits = NamedArguments(ValueCodegen(TypeInference(kitTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(kitTypes, CallTarget.Greeter, "Strict/Ui/Panel", List(Text))))
 constant kitCopy = Node(NodeKind.Call, "Kit/Part", (Node(NodeKind.Identifier, "part"), Masked.children(1)))
 constant dictionary = "Dictionary("
+constant texted = NamedArguments(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes("Label", Scope("name", TypeName.Text), KnownTypes.NoMembers, KnownTypes.NoMembers),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
+constant emptyText = "\"\""
 constant hidingTypes = KnownTypes(("Part", "Plain"), (KnownTypes.NoMembers, Scope(List(Text) + "Part", List(Text) + "Part")), Types.methods, Types.parameters)
 constant Hiding = NamedArguments(ValueCodegen(TypeInference(hidingTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(hidingTypes, CallTarget.Greeter, "Strict/Plain", List(Text))))
 constant Crossing = NamedArguments(
@@ -181,7 +192,7 @@ DefaultNode(type Text, depth Number) Node
 	if depth > 6 or type is "" or type is in ("None", "Generic", TypeName.Number, "Byte", "Character")
 		return Node(NodeKind.Number, "0")
 	if type is in (TypeName.Boolean, "Text", "Name")
-		return type is TypeName.Boolean then Node(NodeKind.Boolean, "false") else Node(NodeKind.Text, "\"\"")
+		return type is TypeName.Boolean then Node(NodeKind.Boolean, "false") else Node(NodeKind.Text, emptyText)
 	elements = ListFits(values.inference.types).Elements(type)
 	if elements.Length is 1
 		return Node(NodeKind.Call, TypeName.List, List(Node) + Node(NodeKind.Identifier, elements(0)))
@@ -271,11 +282,13 @@ Fallback(owner Text, key Text) Text
 	Parts.IsComputed("Part", "buffer") is false
 	shined.Fallback("Part", "Shine mask") is "Curve.Flat"
 	Parts.Fallback("Part", "light") is "0"
+	texted.Fallback("Label", "name") is emptyText and texted.Fallback("Label", "size") is ""
 	types = values.inference.types
 	text = types.ParameterScope(owner).TypeOf(key + " default")
 	type = ParameterType(owner, key)
+	isAlone = text is "" and types.MembersOf(owner).names is (key)
 	if text is "" or Steps(List(Text)).IsConstrained(type, types) is false
-		return text
+		return (isAlone then Composition(types).Unwrap(type) is TypeName.Text else false) then emptyText else text
 	node = Parse(text)
 	holder = node.Kind is NodeKind.Member then node.children(0).text else owner
 	isHeld = types.MethodsOf(holder).TypeOf(node.text) is types.ValueOf(type)

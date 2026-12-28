@@ -109,11 +109,11 @@ constant Listing = ArgumentTypes(
 		Shapes
 	)
 )
-constant reassignment = "Reassignment"
 constant copies = " copies "
 constant got = " got "
 constant ofText = " of "
 constant parsable = "Parsable"
+constant bare = (TypeName.Number, TypeName.Boolean)
 constant dictionary = "Dictionary("
 Check(node Node, scope Scope, current Scope) Text
 	Sizing.Check(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
@@ -131,7 +131,7 @@ Check(node Node, scope Scope, current Scope) Text
 	lone = branches.Alone(node, scope, current) + mixed
 	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current) + lone
 	branched = branches.Issue(node, scope, current) + joined
-	indexed = IndexedValues(inference).Issue(node, scope, current)
+	indexed = IndexedValues(inference).Issue(node, scope, current) + MemberConstants(inference).Pair(node, scope, current)
 	operands = Operands(node) + ConstantAccess(node, scope, current) + branched + indexed
 	operands is "" then Issue(node, scope, current) + OwnCall(node, scope, current) else operands
 ConstantAccess(node Node, scope Scope, current Scope) Text
@@ -167,6 +167,7 @@ Operands(node Node) Text
 			return "LogicalOperandIsAList: " + value + " is a list of one element, remove the parentheses"
 	""
 Issue(call Node, scope Scope, current Scope) Text
+	ArgumentTypes(MemberConstants.Mapping.inference).Issue(FileCheck.Parse("Number(\"5\")"), Counted, Counted) is not ""
 	Sizing.Issue(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Issue(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("Count(\"a\")").Tokens).Parse, Counted, Counted).EndsWith("got a Text for a Size")
@@ -220,7 +221,7 @@ Copy(call Node, scope Scope, current Scope) Text
 	start = call.Kind is NodeKind.MethodCall then 1 else 0
 	first = call.children.Length > start then call.children(start) else call
 	isValue = first is not call and Instantiation(inference.types).IsTypeName(first, scope) is false
-	named = call.Kinds.Count(reassignment)
+	named = call.Kinds.Count(NodeKind.Reassignment)
 	members = inference.types.MembersOf(call.text)
 	isFull = named is 0 and members.names.Length > 1 and call.children.Length - start is members.names.Length
 	isNested = isFull and members.types.First is TypeName.Generic
@@ -230,7 +231,7 @@ Copy(call Node, scope Scope, current Scope) Text
 		matched = members.types.Index(inference.TypeOf(call.children(start + 1), scope, current))
 		slot = (matched >= 0 then matched else 1).Minimum(members.names.Length - 1)
 		guess = members.names(slot) + " = " + call.children(start + 1)
-		change = named > 0 then call.children(call.Kinds.Index(reassignment)) to Text else guess
+		change = named > 0 then call.children(call.Kinds.Index(NodeKind.Reassignment)) to Text else guess
 		return "CopyChangesMustBeNamed: " + call + copies + first + ", name every change like " + change
 	if isCopy is false or call.children.Length - start > 1 or members.names.Length < 2
 		return ""
@@ -246,13 +247,14 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	inheriting.Compare(reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
 	Sizing.Mismatch(("Size", TypeName.Text), ("Sizes", TypeName.Text)) is -1
 	owner = Owner(instance, method)
-	if inference.types.ParameterScope(owner).Count(method) is not 1
+	isBare = method is Implicit.From and instance is in bare
+	if isBare is false and inference.types.ParameterScope(owner).Count(method) is not 1
 		return Overloads(inference.types).Unfit(call, instance, method, arguments)
 	types = Declare(instance, method)
 	at = Match(arguments, types, instance, method)
 	name = method is Implicit.From then instance else instance + "." + method
 	fewest = method is Implicit.From or at >= 0 then 0 else BareCalls(inference).Fewest(owner, method)
-	members = inference.types.MembersOf(instance).types
+	members = isBare then List(Text) else inference.types.MembersOf(instance).types
 	isBuilt = method is "from" and arguments.Length is 1 and members.Length is 1 and Mismatch(arguments, members) < 0
 	if at < 0 or isBuilt
 		return at < 0 then CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types) else ""
@@ -306,6 +308,7 @@ Declare(instance Text, method Text) Texts
 	Sizing.Declare("Count", "Grow") is ("Area")
 	Sizing.Declare("Size", Implicit.From) is (TypeName.Number)
 	Sizing.Declare("Size", "IsNearlyEqual") is ("Size")
+	Sizing.Compare(Spread, TypeName.Boolean, Implicit.From, List(Text) + TypeName.Number).EndsWith("for a Boolean")
 	Couples.Declare("Couple", Implicit.From).Length is 0
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
@@ -317,7 +320,7 @@ Declare(instance Text, method Text) Texts
 		return inference.types.MembersOf(instance).types.Length is 1 then (TypeName.Any) else List(Text)
 	declared = parameters.TypeOf(method + " types")
 	isNone = declared is "" and parameters.TypeOf(method) is ""
-	if method is "IsNearlyEqual" and isNone
+	if isNone and method is "IsNearlyEqual" or method is Implicit.From and instance is in bare
 		return List(Text) + instance
 	isList = isNone and IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3))
 	if declared is not "" or method is not Implicit.From

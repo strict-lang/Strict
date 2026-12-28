@@ -30,12 +30,16 @@ constant Lighting = MemberConstants(
 constant byteText = "Byte"
 constant TooLarge = "DefaultDoesNotFit: level Byte = 300, a Byte holds the whole numbers 0 to 255"
 constant equals = " = "
+constant got = " got a "
+constant bracketed = ", put each pair into its own brackets: Dictionary((key, value))"
+constant unpaired = "DictionaryNeedsPairs: Dictionary(\"p\", 5) got a Text" + bracketed
 constant starting = Scope("Start", "Count")
 constant mistold = "MemberTypeNeeded: size = Start.number is a Number, write has size Number = Start.number"
 constant Files = ("Sound.strict", "Sounds.strict", "Mixed.strict", "Levels.strict")
 constant Sounds = TypeShape("constant A = Sound(\"a\")", "constant B = Sound(\"b\")")
 constant Mixed = TypeShape("constant A = Sound(\"a\")", "constant B = 2")
 constant Sizing = MemberConstants(ArgumentTypes.Sizing.inference)
+constant Mapping = MemberConstants(ResolveCheck.Inference(("Number.strict", "Boolean.strict", "Text.strict", "Dictionary.strict")))
 constant mismatch = "ArgumentTypeMismatch: "
 constant misgiven = FileCheck.Parse("Count(size = \"a\")")
 constant typed = ArgumentTypes.Counted
@@ -105,6 +109,20 @@ Mixing(typeName Text) Text
 	Sounding.Mixing("Sounds") is "" and Sounding.Mixing("Sound") is ""
 	constants = inference.Enumerate(typeName)
 	constants.Length > 0 and Element(typeName, constants) is "" then ", its constants have different types" else ""
+Pair(call Node, scope Scope, current Scope) Text
+	Mapping.Pair(FileCheck.Parse("Dictionary(\"p\", 5)"), typed, typed) is unpaired
+	Mapping.Pair(FileCheck.Parse("Dictionary((\"p\", 5))"), typed, typed) is ""
+	Mapping.Pair(FileCheck.Parse("Dictionary(Text, Number)"), typed, typed) is ""
+	Sizing.Pair(FileCheck.Parse("Dictionary(\"p\", 5)"), typed, Scope(TypeName.Dictionary, "Number")) is ""
+	isNamed = scope.TypeOf(call.text) + current.TypeOf(call.text) is not ""
+	isMade = call.Kind is NodeKind.Call and call.text is TypeName.Dictionary and isNamed is false
+	if isMade is false or Instantiation(inference.types).IsTypeName(call, scope)
+		return ""
+	for call.children
+		type = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))
+		if type is in ShortCalls.Plain
+			return "DictionaryNeedsPairs: " + call + got + type + bracketed
+	""
 Name(call Node, owner Text, scope Scope, current Scope) Text
 	Sizing.Name(NamedParameters.Misnamed, "Count.Spread", typed, typed).EndsWith("Count.Spread has no parameter sise")
 	Sizing.Name(misgiven, "Count", typed, typed).StartsWith(mismatch)
@@ -124,7 +142,7 @@ Misplace(call Node, owner Text, scope Scope, current Scope) Text
 			wanted = Require(owner, value.children(0).text)
 			given = inference.TypeOf(value.children(1), scope, current)
 			if wanted is not "" and ArgumentTypes(inference).Mismatch(List(Text) + given, List(Text) + wanted) is 0
-				return mismatch + owner + "." + value.children(0) + " got a " + given + " for a " + wanted
+				return mismatch + owner + "." + value.children(0) + got + given + " for a " + wanted
 	""
 Require(owner Text, name Text) Text
 	Sizing.Require("Count", "size") is "Size" and Sizing.Require("Count", "missing") is ""
