@@ -6,21 +6,44 @@ constant green = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", " 
 constant Sample = StepVerdict(StepTests("obj/output/StepVerdict"), List(TypeEntry) + three, true)
 constant missing = StepVerdict(StepTests("obj/output/NoVerdict"), List(TypeEntry) + three, true)
 constant unknown = "Error: NoSteps"
+constant reports = ("Test failed: ", "Test error: ", "Test too slow: ", "Test slow: ", "Slow", "  got: ", "\tat ")
 constant isSaved = Sample.tests.Save(Text.Combine(green, "\n"), List(Text)) is Sample.tests.Place
 Counts(memory = EmissionMemory.Empty) FileCounts native
 	isSaved and Sample.Counts.perFile is (0) and missing.Counts.IsEmpty
 	ran = tests.Parts.Each(targets.Length)
 	if IsUnknown(ran)
 		return FileCounts(List(Number), memory)
+	Show(ran)
 	first = Judge(ran)
 	FileCounts(ProgramRun.IsSlowOnly(first) then Calm(first) else first, memory, Tell(ran))
 Joint(memory = EmissionMemory.Empty) FileCounts native
 	isSaved and Sample.Joint.perFile is (0) and missing.Joint.IsEmpty
 	ran = List(ProcessResult) + tests.Parts.Alone("")
 	isGreen = IsUnknown(ran) is false and StepVerdict(value, isQuiet = true).Judge(ran).First is 0 and Tell(ran) is 0
-	if isGreen and isQuiet is false
-		logger.Log(ran.First.Output.Trim)
+	if isGreen
+		Show(ran)
 	FileCounts(isGreen then Passed else List(Number), memory)
+Show(ran List(ProcessResult))
+	Sample.Show(List(ProcessResult)) is not Error
+	for ran
+		shown = isQuiet then Report(value.Output) else value.Output.Trim
+		if shown is not ""
+			logger.Log(shown)
+Report(output Text) Text
+	Sample.Report("Test passed: a\nHi") is ""
+	Sample.Report("Slow test, only told: a took 2000 ms\nTest passed: a") is "Slow test, only told: a took 2000 ms"
+	Sample.Report("Hi\nTest failed: b\n  got: 1\n\tat A.Go\nTest passed: a") is "Test failed: b\n  got: 1\n\tat A.Go"
+	mutable lines = List(Text)
+	for output.Lines
+		if IsReport(value)
+			lines = lines + value
+	Text.Combine(lines, "\n")
+IsReport(line Text) Boolean
+	Sample.IsReport("Test too slow: a") and Sample.IsReport("Test passed: a") is false
+	for reports
+		if line.StartsWith(value)
+			return true
+	false
 Passed Numbers
 	Sample.Passed is (0)
 	for Range(0, targets.Length)
@@ -56,8 +79,6 @@ Tally(result ProcessResult, target TypeEntry) Number
 	Sample.Tally(ProcessResult(2, "Test failed: a\nTest too slow: c", ""), three) is 1 + TestCodegen.SlowStep
 	Sample.Tally(ProcessResult(1, "Test too slow: c", ""), three) is TestCodegen.SlowStep
 	TestTally.CountUnjudged(Sample.Tally(ProcessResult(1, "Test too slow: a (stopped, the rest", ""), three)) is 2
-	if isQuiet is false
-		logger.Log(result.Output.Trim)
 	counts = TestCounts(result.Output, result.exitCode, List(TypeEntry) + target)
 	failed = counts.Count("Test failed: ") + counts.Count("Test error: ")
 	late = counts.Count("Test too slow: ")

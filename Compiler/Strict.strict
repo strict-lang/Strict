@@ -231,8 +231,9 @@ Examine(rest Texts, last Answer) Answer slow
 Nightly(rest Texts) Number slow
 	if File(rest(0)).Exists is false
 		return Folders.Nightly(rest(0), rest(1)) + Command.Native(test, (rest(0), rest(1), native))
-	unit = Execute.Serve(rest(0), rest(1), true).code
-	unit > 0 then unit else Execute("*").Serve(rest(0), rest(1), true).code
+	way = StepRequest(rest).Way("")
+	unit = Execute(way = way).Serve(rest(0), rest(1), true).code
+	unit > 0 then unit else Execute("*", way = way).Serve(rest(0), rest(1), true).code
 Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Testing(("Missing.strict", ".")).code is 1
 	Strict.Testing(("Missing.strict", "."), Answer.Character).Types.Length is 0
