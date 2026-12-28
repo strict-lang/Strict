@@ -5,8 +5,9 @@ Element Text
 	MixedList("Number").Element is "Number"
 	MixedList(("Text", "Number")).Element is "Number or Text"
 	MixedList(("Number", "List(Text)")).Element is "List(Text) or Number"
+	MixedList(("Spot", "Character")).Element is "Character or Spot"
 	MixedList(("Numbers", "List(Number, Text)", "Texts")).Element is "Numbers, List(Number, Text)"
-	hasPlain = (kinds - Plain).Length < kinds.Length
+	hasPlain = (kinds - Plain - "Character").Length < kinds.Length
 	hasPlain then Text.Combine(kinds.Sorted, OrText) else Text.Combine(kinds.Slice(0, kinds.Length.Minimum(2)), ", ")
 Parts Texts
 	MixedList("Number or Text").Parts is ("Number", "Text")

@@ -40,6 +40,7 @@ constant paired = "List(Number, Text)"
 constant mixed = "List(Number or Text)"
 constant Inner = ", collect the inner list in a method of its own"
 constant Advice = " each time, add lists to a mutable list instead"
+constant valued = MixedList.Plain + TypeName.Character
 Compose(typeName Text) Scope
 	Composition(Counted).Compose("Box").TypeOf("Twice") is "Count"
 	Composition(shadowing).Compose("Box").TypeOf("Twice") is "Number"
@@ -82,12 +83,15 @@ IsMixed(type Text, first Text, isRow Boolean) Boolean
 	real.IsMixed(TypeName.Text, TypeName.Character, true)
 	real.IsMixed(TypeName.Character, TypeName.Text, true) is false
 	Partial.IsMixed(TypeName.Number, "Numbers", true) and Partial.IsMixed("Numbers", "Numbers", true) is false
+	Partial.IsMixed("Held", TypeName.Character, true)
+	scaled.IsMixed("Numbers", "Byte", true) and scaled.IsMixed("Byte", "Numbers", true)
 	Partial.IsMixed(TypeName.Number, "Named", true) and Partial.IsMixed(TypeName.Text, "Named", true) is false
 	fits = ListFits(types)
 	isSpelled = Unwrap(type) is TypeName.Text and first is TypeName.Character
 	isAlike = isSpelled is false and fits.IsOther(type, first, true) is false and fits.Elements(type).Length < 2
-	isNested = type is in MixedList.Plain and fits.IsList(first) or first is in MixedList.Plain and fits.IsList(type)
-	isApart = isNested or IsApart(Unwrap(type), Unwrap(first)) or IsApart(Unwrap(first), Unwrap(type))
+	kinds = (Unwrap(type), Unwrap(first))
+	isNested = kinds.First is in valued and fits.IsList(first) or kinds.Last is in valued and fits.IsList(type)
+	isApart = isNested or IsApart(kinds.First, kinds.Last) or IsApart(kinds.Last, kinds.First)
 	isAlike is false or isRow and isApart
 IsApart(kind Text, other Text) Boolean
 	Partial.IsApart(TypeName.Number, "Held") and Partial.IsApart(TypeName.Number, TypeName.Text)
@@ -95,7 +99,7 @@ IsApart(kind Text, other Text) Boolean
 	Partial.IsApart(TypeName.Number, TypeName.Range) and Partial.IsApart(TypeName.Number, TypeName.Error) is false
 	Partial.IsApart(TypeName.Text, TypeName.Range) is false
 	isHeld = IsRecord(other) or ListFits(types).IsOther(other, kind)
-	kind is TypeName.Number and other is TypeName.Range or kind is in MixedList.Plain and isHeld
+	kind is TypeName.Number and other is TypeName.Range or kind is in valued and isHeld
 IsForeign(type Text, wanted Text) Boolean
 	Partial.IsForeign("Held", "Kept") and Partial.IsForeign(TypeName.Number, "Held")
 	(Partial.IsForeign("Held", "Held") or Partial.IsForeign("Unknown", "Held")) is false

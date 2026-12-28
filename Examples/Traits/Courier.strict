@@ -5,6 +5,14 @@ to Texts
 Send Text
 	Courier("a").Send is "a: text c, any c, numbers 1"
 	label + ": " + Text.Combine((Tell(Character("c")), Pass(Character("c")), Count(1)), ", ")
+Sort Texts
+	Courier("a").Sort is ("letter", "courier", "letter")
+	for (Character("c"), Judged("a", 2), Character("d"))
+		value is Character then "letter" else "courier"
+Measure Texts
+	Courier("a").Measure is ("single", "3", "single")
+	for (Character("c"), (1, 2, 3), Character("d"))
+		value is Character then "single" else value.Length to Text
 Count(number) Text
 	Courier("a").Count(2) is "numbers 1"
 	Tell(number)

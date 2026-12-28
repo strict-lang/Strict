@@ -104,9 +104,10 @@ FindTested(node Node, type Text) Text
 	Alternatives(type).Length is 0 then "" else narrowing.Alternative(type, node.children.Last to Text)
 Alternatives(type Text) Texts
 	Plain.Alternatives("B or Text") is ("B", "Text") and Plain.Alternatives("B").Length is 0
-	Plain.Alternatives("List(B or Text)").Length is 0
+	Plain.Alternatives("List(B or Text)").Length is 0 and Plain.Alternatives("B or C(Text)").Length is 2
 	names = type.Split(orText)
-	names.Length > 1 and ")" is not in names.Last.Replace("()", "") then names else List(Text)
+	isWhole = names.Last.Split("(").Length is names.Last.Split(")").Length
+	names.Length > 1 and isWhole then names else List(Text)
 Narrow(condition Node, block CodeBlock, isHolding Boolean) CodeBlock
 	Plain.Narrow(isB, Mixed, true).scope.TypeOf("x") is "B" and Plain.Narrow(isB, Mixed, false).scope.TypeOf("x") is "Text"
 	Plain.Narrow(Read("x is not B"), Mixed, true).scope.TypeOf("x") is "Text"
