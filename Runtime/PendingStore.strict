@@ -109,13 +109,14 @@ ServeHost(execute Execute, path Text, sourced BinarySources, isSameSet = false) 
 	PendingStore.Empty.ServeHost(Execute, "Missing.strict", noSources, true) is Execute
 	constant seeded = Execute(seedTypes = LinkRound.Greeting.entries, seedSignatures = List(Text) + "Strict/Missing:")
 	PendingStore.Empty.ServeHost(seeded, "Missing.strict", noSources).seedTypes.Length is 0
+	edited = BodyReuse.Select(sourced.sources, execute.sourceStamps, sourced.Indexed)
 	isKept = isSameSet or AnswerKey.IsKept(execute.sourceStamps, sourced.Indexed) and AnswerKey.IsSeeded(
 		execute.seedTypes, execute.seedSignatures, path, execute.sourceStamps
 	)
-	isValid = isSameSet or isKept and BodyReuse.HasConstantChange(
-		BodyReuse.Select(sourced.sources, execute.sourceStamps, sourced.Indexed), execute.constantLines
-	) is false
-	isValid then execute else Execute(execute, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	reached = isKept then ConstantReach(execute.constantLines).Widen(edited, sourced.sources) else List(Text)
+	isKept and reached.Length >= edited.Length then Execute(execute, editedFiles = reached) else Execute(
+		execute, seedTypes = List(TypeEntry), seedSignatures = List(Text), editedFiles = edited
+	)
 FindPrior(path Text, last Answer) Answer slow
 	Empty.FindPrior("Missing.strict", Answer.Edited) is Answer.Edited
 	Empty.FindPrior("Missing.strict", Answer.Empty).stamps.Length is 0

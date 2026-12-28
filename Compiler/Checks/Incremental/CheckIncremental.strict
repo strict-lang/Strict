@@ -139,7 +139,9 @@ constant Scenarios = (
 	Stopped.Parted, Stopped.Interrupted, Stopped.Swapped, Linked.Turned, Linked.Packaged,
 	Linked.MemberDefault, Linked.NarrowMember, Linked.AddedMember, Stopped.GrownTrait,
 	Alternated.ServedFirst, Alternated.DirectFirst, Alternated.Returned, Alternated.Reseeded,
-	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users, ChangedConstants.Everywhere
+	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users, ChangedConstants.Everywhere,
+	ChangedConstants.InMember, ChangedConstants.InParameter, ChangedConstants.InDefaults, ChangedConstants.InLimit,
+	ChangedConstants.InLoop, ChangedConstants.InMain, ChangedConstants.InOther
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -151,7 +153,8 @@ constant names = (
 	"ConstChain", "ConstDefault", "ConstInline", "ConstLoop", "Parted", "Interrupted",
 	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
 	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "HiddenMoved",
-	"Settled", "Users", "Everywhere"
+	"Settled", "Users", "Everywhere", "InMember", "InParameter",
+	"InDefaults", "InLimit", "InLoop", "InMain", "InOther"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -215,7 +218,8 @@ RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
 		kept = Stopped.IsSelected(only, index, names(index))
 		problem = kept then RunScenario(root + "/" + names(index), value, cutoff) else ""
 		if problem is not ""
-			problems = problems + "\n" + names(index) + " " + problem
+			told = names(index) is in ChangedConstants.Guarded then ChangedConstants.Warning else ""
+			problems = problems + "\n" + names(index) + " " + problem + told
 	ranRandom = Stopped.IsSelected(only, Scenarios.Length, "Random")
 	randomProblem = ranRandom then RunScenario(root + "/Random", random, cutoff) else ""
 	problems + (randomProblem is "" then "" else "\nRandom " + randomProblem)

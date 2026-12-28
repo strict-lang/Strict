@@ -95,31 +95,30 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or prior.members is not next.members
+	if prior.Name is not next.Name or RemoveValues(prior.members) is not RemoveValues(next.members)
 		return false
 	if MethodAlignment(prior, next).Fits is false
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
-HasConstantChange(paths Texts, prior Dictionary(Text, Text)) Boolean
-	BodyReuse.HasConstantChange(List(Text), Dictionary(Text, Text)) is false
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(Text, Text))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("b.strict", "5")))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", "constant A = 1")))
-	BodyReuse.HasConstantChange(List(Text) + "a.strict", Dictionary(("const|a.strict", ""))) is false
-	for paths
-		key = ConstantKey + value
-		if key is not in prior or ConstantsOf(value) is not prior(key)
-			return true
-	false
+RemoveValues(members List(MemberEntry)) List(MemberEntry)
+	BodyReuse.RemoveValues(List(MemberEntry) + MemberEntry.SevenMember) is BodyReuse.RemoveValues(
+		List(MemberEntry) + MemberEntry.EightMember
+	)
+	for members
+		value.Unvalued
 ConstantsOf(path Text) Text
 	BodyReuse.ConstantsOf("Missing.strict") is ""
-	if File(path).Exists is false
-		return ""
-	mutable lines = List(Mutable(Text))
-	for Fusion.Read(path)
-		if value.StartsWith(constantPrefix)
-			lines.Add(value)
-	Text.Combine(lines, "\n")
+	File(path).Exists is false then "" else Text.Combine(ConstantLines(Fusion.Read(path)), "\n")
+ConstantLines(lines Texts) Texts
+	BodyReuse.ConstantLines(("has a", "constant B = (", "\t1", ")", "Run", "\t1")) is ("constant B = (", "\t1", ")")
+	BodyReuse.ConstantLines(("constant A = 1", "constant B = 2", "Run", "\tA")) is ("constant A = 1", "constant B = 2")
+	mutable kept = List(Mutable(Text))
+	mutable isOpen = false
+	for lines
+		isOpen = value.StartsWith(constantPrefix) or isOpen and (value.StartsWith("\t") or value.StartsWith(")"))
+		if isOpen
+			kept.Add(value)
+	kept
 RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictionary(Text, Text)
 	constant emptyRec = BodyReuse.RecordConstants(List(Text) + "Missing.strict", Dictionary(Text, Text), List(Text))
 	emptyRec("const|Missing.strict") is ""

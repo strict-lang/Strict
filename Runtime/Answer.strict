@@ -83,9 +83,9 @@ Keep(current Text, keepTypes = false) Answer
 	spread = isSameFolder and changed.Length > 0 then Spread(Head(changed)).Unique else List(Text)
 	fresh = isSameFolder then Forget(spread, changed - spread) else Dictionary(Text, TypeEntry)
 	same = isSameFolder and fresh.Length is known.Length and IsReused((changed + spread).Unique)
-	kept = same or keepTypes and isSameFolder and spread.Length is 0 and AnswerKey.IsGone(stamps, changed) is false and (
+	kept = same or keepTypes and isSameFolder and AnswerKey.IsGone(stamps, changed) is false and (
 		signatures.Length > 0 and Types.Length is signatures.Length + 1
-	) then Types else List(TypeEntry)
+	) and (spread.Length is 0 or HeadChanges(notes, changed).AreValues(Paths)) then Types else List(TypeEntry)
 	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
 	base = changed.Length > 0 then DropStamps(changed) else own
 	keptInferred = isSameFolder then base.inferred else InferenceCache.None

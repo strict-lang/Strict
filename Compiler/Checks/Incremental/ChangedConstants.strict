@@ -6,6 +6,8 @@ constant tune = Text.Combine((
 	"Reach(count = Tune.Step) Number\n\tcount",
 	"Steps Number\n\tmutable sum = 0\n\tfor Range(0, Step)\n\t\tsum = sum + 1\n\tsum"
 ), "\n")
+constant held = "has count Number\nhas level = Tune.Step\nTotal Number\n\tcount * 100 + level"
+constant tens = "Tens(count = Tune.Step) Number\n\tcount * 10"
 constant levels = "constant Low = 7\nconstant High = 9"
 constant first = "3 1.5 a 2 6small\n4.5 40 203 4\n103 3 3 7.9."
 constant Everywhere = (
@@ -14,7 +16,7 @@ constant Everywhere = (
 		tuneFile, tune,
 		"Levels.strict", levels,
 		"Place.strict", "has x Number\nhas y Number",
-		"Held.strict", "has count Number\nhas level = Tune.Step\nTotal Number\n\tcount * 100 + level",
+		"Held.strict", held,
 		"Use.strict", Text.Combine((
 			"constant Far = Tune.Step + Tune.Span\nconstant Picks = (10, 20, 30, 40, 50, 60)",
 			"Show Text\n\tsize = Tune.Step > 4 then \"big\" else \"small\"",
@@ -36,4 +38,91 @@ constant Everywhere = (
 	("3 1.5 a 2 9small\n4.5 40 203 4\n103 3 3 7.9.", tuneFile, tune.Replace("Step * 2", "Step * 3")),
 	("3 1.5 a 2 6small\n4.5 40 203 4\n103 3 3 8.9.", tuneFile, tune, "Levels.strict", levels.Replace("7", "8")),
 	(first, "Levels.strict", levels)
+)
+constant mainFile = "Main.strict"
+constant useFile = "Use.strict"
+constant main = "has logger\nRun\n\tlogger.Log(Use.Show)"
+constant small = "constant Step = 3\nTwice Number\n\tStep * 2"
+constant smaller = small.Replace("Step = 3", "Step = 5")
+constant Guarded = ("InMember", "InParameter", "InDefaults", "InLimit", "InMain")
+constant Warning = " (no rule of ConstantReach covers this, BodyReuse.Fits and MethodAlignment do: was one of them taken out?)"
+constant InMember = (
+	(
+		"203",
+		tuneFile, small,
+		"Held.strict", held,
+		useFile, "Show Text\n\t\"\" + Held(2).Total",
+		mainFile, main
+	),
+	("205", tuneFile, smaller),
+	("203", tuneFile, small)
+)
+constant InParameter = (
+	(
+		"30",
+		tuneFile, small,
+		"Reach.strict", tens,
+		useFile, "Show Text\n\t\"\" + Reach.Tens",
+		mainFile, main
+	),
+	("50", tuneFile, smaller),
+	("30", tuneFile, small)
+)
+constant InDefaults = (
+	(
+		"203 30",
+		tuneFile, small,
+		"Held.strict", held,
+		"Reach.strict", tens,
+		useFile, "Show Text\n\t\"\" + Held(2).Total + \" \" + Reach.Tens",
+		mainFile, main
+	),
+	("205 50", tuneFile, smaller),
+	("207 70", tuneFile, small.Replace("Step = 3", "Step = 7")),
+	("203 30", tuneFile, small)
+)
+constant InLimit = (
+	(
+		"4",
+		tuneFile, smaller,
+		"Capped.strict", "has count Number with value < Tune.Step",
+		useFile, "Show Text\n\t\"\" + Capped(4).count",
+		mainFile, main
+	),
+	("*is false for 4", tuneFile, small),
+	("4", tuneFile, smaller)
+)
+constant InLoop = (
+	(
+		"7.9.",
+		"Levels.strict", levels,
+		useFile, "Show Text\n\tmutable all = \"\"\n\tfor Levels\n\t\tall = all + value + \".\"\n\tall",
+		mainFile, main
+	),
+	("8.9.", "Levels.strict", levels.Replace("7", "8")),
+	("8.9.4.", "Levels.strict", levels.Replace("7", "8") + "\nconstant Top = 4"),
+	("9.8.4.", "Levels.strict", "constant High = 9\nconstant Low = 8\nconstant Top = 4"),
+	("9.4.", "Levels.strict", "constant High = 9\nconstant Top = 4")
+)
+constant InMain = (
+	(
+		"6 3",
+		useFile, "Show Text\n\t\"\" + Main.Wide * 2 + \" \"",
+		mainFile, "constant Wide = 3\nconstant own = 3\nhas logger\nRun\n\tlogger.Log(Use.Show + own)"
+	),
+	("6 4", mainFile, "constant Wide = 3\nconstant own = 4\nhas logger\nRun\n\tlogger.Log(Use.Show + own)"),
+	("10 4", mainFile, "constant Wide = 5\nconstant own = 4\nhas logger\nRun\n\tlogger.Log(Use.Show + own)")
+)
+constant InOther = (
+	(
+		"8 7",
+		tuneFile, small,
+		"Far.strict", "constant Grown = Tune.Step * 2\nconstant Called = Tune.Twice + 1\nFirst Number\n\tGrown + 1",
+		"Near.strict", "constant Higher = Far.Grown + 2",
+		useFile, "Show Text\n\t\"\" + Near.Higher + \" \" + Far.Called",
+		mainFile, main
+	),
+	("12 11", tuneFile, smaller),
+	("12 16", tuneFile, smaller.Replace("* 2", "* 3")),
+	("8 7", tuneFile, small)
 )

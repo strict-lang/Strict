@@ -12,6 +12,23 @@ Names(resigned Texts, paths Texts) Texts slow
 	for resigned
 		if Note(value).IsHidden(value, others) is false
 			ResolveCheck.TypeName(value)
+AreValues(paths Texts) Boolean slow
+	HeadChanges(sized, List(Text) + "Size").AreValues(List(Text) + size)
+	HeadChanges(unsized, List(Text) + "Size").AreValues(List(Text) + size) is false
+	for Users(paths)
+		if File(value).Exists is false or IsValue(Note(value).lines, File(value).ReadLines) is false
+			return false
+	true
+IsValue(old Texts, new Texts) Boolean
+	HeadChanges.IsValue(("constant A = 1", "Run Number", "\tA"), ("constant A = 2", "Run Number", "\t3"))
+	HeadChanges.IsValue(("constant A = 1", "Run Number", "\tA"), ("constant A = 2", "Run Text", "\t\"\"")) is false
+	HeadChanges.IsValue(List(Text) + "constant A = 1", List(Text) + "constant A = \"b\"") is false
+	HeadChanges.IsValue(List(Text), List(Text) + "constant A = 1") is false
+	constants = BodyReuse.ConstantLines(old)
+	others = BodyReuse.ConstantLines(new)
+	changed = ConstantReach(Dictionary(Text, Text)).Differences(Text.Combine(constants, "\n"), Text.Combine(others, "\n"))
+	isSameRest = KeptInference.Empty.Signature(old - constants) is KeptInference.Empty.Signature(new - others)
+	old.Length > 0 and isSameRest and ConstantReach.Everything is not in changed
 Note(path Text) SourceNote
 	HeadChanges(unsized, List(Text)).Note(size).sign is "other"
 	HeadChanges(unsized, List(Text)).Note("./Missing.strict") is SourceNote.None

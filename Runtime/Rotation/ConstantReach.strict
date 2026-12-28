@@ -1,0 +1,143 @@
+has before Dictionary(Text, Text)
+constant Everything = "?"
+constant Tuned = ConstantReach(
+	Dictionary(
+		(BodyReuse.ConstantKey + "Tune.strict", "constant Step = 3\nconstant Label = \"a\""),
+		(BodyReuse.ConstantKey + "Use.strict", "constant Grown = Tune.Step * 2"),
+		(BodyReuse.ConstantKey + "Far.strict", "constant Double = Use.Grown + 1")
+	)
+)
+constant None = ConstantReach(Dictionary(Text, Text))
+constant missing = List(Text) + "Missing.strict"
+constant folder = "obj/output/ConstantReach/"
+constant tuneFile = folder + "Tune.strict"
+constant useFile = folder + "Use.strict"
+constant enumFile = folder + "Grades.strict"
+constant loopFile = folder + "Loop.strict"
+constant isMade = Directory.Create(folder) is not Error and File(tuneFile).Write("has count\nconstant Step = 4") is not Error
+constant isUsed = isMade and File(useFile).Write("Run Number\n\tTune.Step + 1") is not Error
+constant isWritten = isUsed and File(enumFile).Write("constant Low = 2") is not Error
+constant edited = ConstantReach(Dictionary((BodyReuse.ConstantKey + tuneFile, "constant Step = 3")))
+Widen(files Texts, sources Texts) Texts slow
+	None.Widen(List(Text), missing).Length is 0
+	None.Widen(missing, missing).Length is 0
+	isWritten and edited.Widen(List(Text) + tuneFile, (tuneFile, useFile)) is (tuneFile, useFile)
+	edited.Widen(List(Text) + useFile, (tuneFile, useFile)).Length is 0
+	changed = FindChanged(files)
+	if changed.Length is 0
+		return files
+	names = Everything is in changed then changed else Grow(changed)
+	users = Everything is in names then names else Users(sources, names)
+	Everything is in users then List(Text) else (files + users).Unique
+FindChanged(files Texts) Texts slow
+	None.FindChanged(missing) is List(Text) + Everything
+	isWritten and edited.FindChanged(List(Text) + tuneFile) is List(Text) + "Step"
+	mutable names = List(Text)
+	for files
+		key = BodyReuse.ConstantKey + value
+		if key is not in before
+			return List(Text) + Everything
+		names = names + Differences(before(key), BodyReuse.ConstantsOf(value))
+	names
+Differences(old Text, new Text) Texts
+	None.Differences("constant A = 1", "constant A = 1").Length is 0
+	None.Differences("constant A = 1\nconstant B = 2", "constant A = 1\nconstant B = 3") is List(Text) + "B"
+	None.Differences("constant A = (\n\t1,\n\t2\n)", "constant A = (\n\t1,\n\t3\n)") is List(Text) + "A"
+	None.Differences("constant A = 1", "constant A = \"b\"") is List(Text) + Everything
+	None.Differences("constant A = 1", "constant A = 1\nconstant B = 1") is List(Text) + Everything
+	None.Differences("constant A = 1\nconstant B = 2", "constant B = 2\nconstant A = 1").First is Everything
+	entries = Entries(old)
+	others = Entries(new)
+	if entries.Length is not others.Length
+		return List(Text) + Everything
+	for entries
+		if value is not others(index)
+			Shape(value) is Shape(others(index)) then Name(value) else Everything
+Entries(text Text) Texts
+	None.Entries("").Length is 0
+	None.Entries("constant A = 1\nconstant B = 2") is ("A = 1", "B = 2")
+	for ("\n" + text).Split("\nconstant ")
+		if value.Trim is not ""
+			value
+Name(entry Text) Text
+	None.Name("Step = 3") is "Step"
+	entry.Split(" ").First
+Shape(entry Text) Text
+	None.Shape("A = 15") is None.Shape("A = 2.5")
+	None.Shape("A = \"b\"") is None.Shape("A = \"cd\"")
+	None.Shape("A = true") is None.Shape("A = false")
+	None.Shape("A = (1, 2)") is not None.Shape("A = (1, 2, 3)")
+	None.Shape("A = 1") is not None.Shape("A = \"1\"")
+	None.Shape("A = B.C") is not None.Shape("A = B.D")
+	mutable parts = List(Text)
+	for Tokenizer(entry.Replace("\n", " ").Replace("\t", " ")).Tokens
+		isNumber = value.First >= "0" and value.First <= "9"
+		isText = value.StartsWith("\"")
+		parts = parts + (isNumber then "0" else (isText then "\"" else (value is "false" then "true" else value)))
+	Text.Combine(parts, " ")
+Grow(names Texts) Texts
+	Tuned.Grow(List(Text) + "Step") is ("Step", "Grown", "Double")
+	Tuned.Grow(List(Text) + "Label") is List(Text) + "Label"
+	mutable grown = names
+	for before
+		if value.Key.StartsWith(BodyReuse.ConstantKey) and HasAny(value.Value, names)
+			grown = grown + FindBuilt(value.Value, names)
+	grown.Unique.Length is names.Length then names else Grow(grown.Unique)
+FindBuilt(text Text, names Texts) Texts
+	None.FindBuilt("constant A = Step\nconstant B = 2", List(Text) + "Step") is List(Text) + "A"
+	for Entries(text)
+		if IsNamed(value, names)
+			Name(value)
+Users(sources Texts, names Texts) Texts slow
+	isWritten and None.Users((tuneFile, useFile, enumFile), List(Text) + "Step") is (tuneFile, useFile)
+	File(loopFile).Write("Run Number\n\tfor Grades\n\t\tvalue") is not Error
+	None.Users((enumFile, loopFile), List(Text) + "Low") is (enumFile, Everything)
+	listed = Enums(sources, names)
+	for sources
+		text = Text.Combine(Fusion.Read(value), "\n")
+		if HasAny(text, listed) and IsBare(text, listed)
+			Everything
+		else if IsNamed(text, names)
+			value
+Enums(sources Texts, names Texts) Texts slow
+	isWritten and None.Enums((tuneFile, enumFile), ("Step", "Low")) is List(Text) + "Grades"
+	for sources
+		if IsEnum(BodyReuse.ConstantsOf(value), Fusion.Read(value), names)
+			ResolveCheck.TypeName(value)
+IsEnum(constants Text, lines Texts, names Texts) Boolean
+	None.IsEnum("constant A = 1", List(Text) + "constant A = 1", List(Text) + "A")
+	None.IsEnum("constant A = 1", ("has count", "constant A = 1"), List(Text) + "A") is false
+	None.IsEnum("constant A = 1", List(Text) + "constant A = 1", List(Text) + "B") is false
+	if HasAny(constants, names) is false
+		return false
+	for lines
+		if value.StartsWith("has ")
+			return false
+	true
+IsBare(text Text, types Texts) Boolean
+	None.IsBare("\tfor Levels", List(Text) + "Levels")
+	None.IsBare("\tLevels.High", List(Text) + "Levels") is false
+	None.IsBare("has all Kinds", List(Text) + "Kind")
+	for text.Split("\n")
+		if HasAny(value, types)
+			tokens = Tokenizer(value.Trim).Tokens
+			for tokens
+				isType = value is in types or value.EndsWith("s") and value.Substring(0, value.Length - 1) is in types
+				if isType and (index + 1 is tokens.Length or tokens(index + 1) is not ".")
+					return true
+	false
+IsNamed(line Text, names Texts) Boolean
+	None.IsNamed("\tTune.Step + 1", List(Text) + "Step")
+	None.IsNamed("\tTune.Steps + 1", List(Text) + "Step") is false
+	if HasAny(line, names) is false
+		return false
+	for Tokenizer(line.Replace("\n", " ").Replace("\t", " ").Trim).Tokens
+		if value is in names
+			return true
+	false
+HasAny(text Text, names Texts) Boolean
+	None.HasAny("a Step", List(Text) + "Step") and None.HasAny("a", List(Text)) is false
+	for names
+		if text.IndexOf(value) >= 0
+			return true
+	false

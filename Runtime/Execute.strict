@@ -222,10 +222,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(
 		joined, files, root, indexed, checked.stamps
 	)
-	answer = Execute(
-		seeded,
-		editedFiles = BodyReuse.Select(files, sourceStamps, indexed)
-	).Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
+	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(
 			0, path, false, 0, 0, SlowTests.CountFirst(answer.Types), false, LeftOutTests.Find(answer.Types)
