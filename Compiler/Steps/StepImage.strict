@@ -59,6 +59,12 @@ IsOld Boolean
 		if index > 0 and value is not Stamp(value.Substring(0, value.LastIndexOf(" ")))
 			return true
 	false
+Files Texts
+	Sample.Files.Length is 0 and StepImage(noted + "\n./a b.strict 0\n./c 5\n\nvalue a 1").Files is ("./a b.strict", "./c")
+	notes = Notes
+	for notes.Length > 1 and notes(1).StartsWith(Sources) then notes(1).Split("\n") else List(Text)
+		if index > 0
+			value.Substring(0, value.LastIndexOf(" "))
 Stamp(file Text) Text
 	StepImage.Stamp("Missing.strict") is "Missing.strict 0"
 	file + " " + BinarySources.Stamp(file)

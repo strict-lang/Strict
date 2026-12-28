@@ -79,7 +79,7 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 /* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
 typedef struct body { cell* code; const cell* pool; int64_t cells; const cell* start; int64_t low, high; } body;
-typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own; } method;
+typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own; struct method* before; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
@@ -1125,6 +1125,12 @@ static const cell* stack_end(const cell* now)
 /* The methods of the program this thread is in when it ends with a fault, as strict_places_print names those of a
    compiled one: strict_places_fill of the program writes the place of each method, here beside the method itself */
 #define DEEPEST 64
+static int is_named(const method* one, const method* marked)
+{
+	while (one && one != marked)
+		one = one->before;
+	return one != 0;
+}
 static void told_places(void)
 {
 	cell here = { 0 };
@@ -1140,7 +1146,7 @@ static void told_places(void)
 	{
 		const method* marked = (const method*)(at->i ^ (int64_t)at);
 		for (int64_t index = 0; index < count.i && marked; index++)
-			if (table[2 * index].p == marked)
+			if (is_named(table[2 * index].p, marked))
 			{
 				const char* place = table[2 * index + 1].p;
 				printf("\tat %s in %s\n", place, place + strlen(place) + 1);
@@ -1313,8 +1319,8 @@ STRICT_EXPORT double StepCode_Load(double self, double image)
 /* A later image for a program that runs: only what differs is taken. A part is a method, a value or the members of a type
    with the types it uses. KEPT is what stays as it was, it relies on a type whose members differ */
 enum { SAME, REACHES, CHANGED, KEPT };
-typedef struct { method* named; char *text, state; int64_t first, end; } part;
-typedef struct { part* parts; int64_t count, *used, uses; const char* reshaped; } later;
+typedef struct { method* named; char *text, state, isApart; int64_t first, end; } part;
+typedef struct { part* parts; int64_t count, *used, uses; const char *reshaped, *apart; } later;
 static int is_method(const part* one) { return *one->text == 'm'; }
 static int is_shape(const part* one) { return *one->text == 's'; }
 static const char* content(const part* one) { return strchr(strchr(one->text, ' ') + 1, ' ') + 1; }
@@ -1380,14 +1386,26 @@ static void keep_types(later* image)
 		}
 	}
 }
-/* The types a method is given and gives, after the point behind the digest of its steps: what stays calls it as before */
+/* The types a method is given and gives, after the point behind the digest of its steps: what stays calls it as before.
+   A mark ! says that it can fail, then every call asks for an Error: one that no longer fails is called as before */
 static int is_called_other(const part* one)
 {
 	if (!is_method(one) || !one->named->held)
 		return 0;
 	const char *new = content(one), *old = one->named->held;
 	size_t size = strcspn(new, "\n"), known = strcspn(old, "\n"), at = strcspn(new, ".\n"), before = strcspn(old, ".\n");
+	known -= known > before && old[known - 1] == '!' && new[size - 1] != '!';
 	return size - at != known - before || strncmp(new + at, old + before, size - at);
+}
+/* The method a loop or a row of the pool is a piece of: it is only called by that one, with what both agreed on */
+static const part* owner_of(later* image, const part* one)
+{
+	const char *name = one->named->name, *at = name + strlen(name);
+	while (at > name && at[-1] >= '0' && at[-1] <= '9')
+		at--;
+	size_t size = (size_t)(at - name);
+	size = size > 5 && !strncmp(at - 5, "_loop", 5) ? size - 5 : size > 4 && !strncmp(at - 4, "_row", 4) ? size - 4 : 0;
+	return size && *at ? part_of(image, find_method(name, size)) : 0;
 }
 /* Whether a method or value belongs to a type that is kept, one of the compiler does when it names such a type */
 static int is_of_kept(later* image, const part* one)
@@ -1443,6 +1461,58 @@ static void find_changes(later* image)
 		}
 	}
 }
+/* What stays as it was has its steps for itself, they were part of the image before */
+static void keep_own(method* one)
+{
+	if (!one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
+		return;
+	char* own = strict_copied(one->held);
+	one->text = one->text ? own + (one->text - one->held) : 0;
+	one->held = own;
+}
+/* A method that is called in another way than before becomes one of its own: what runs still calls the one it was made
+   for, everything else is made again and finds the later one. A constant of another kind has another place too */
+static void find_apart(later* image)
+{
+	char problem[160];
+	for (int64_t index = 0; index < image->count; index++)
+	{
+		part* one = image->parts + index;
+		const part* owner = one->state == CHANGED && is_method(one) && one->named->held ? owner_of(image, one) : 0;
+		if (one->state != CHANGED || !(is_called_other(one) || (owner && is_other(owner))))
+			continue;
+		one->isApart = 1;
+		image->apart = owner ? image->apart : one->named->name;
+		if (!one->named->body && one->named->text)
+			make(one->named, one->named->text, problem);
+	}
+	for (int64_t index = 0; index < image->count; index++)
+	{
+		part* one = image->parts + index;
+		size_t size = one->isApart ? strlen(one->named->name) : 0;
+		int isConstant = size > 6 && !strcmp(one->named->name + size - 6, "Cached");
+		for (int64_t use = one->first; use < one->end; use++)
+		{
+			part* other = image->parts + image->used[use];
+			if (other->isApart && one->state != KEPT)
+				one->state = CHANGED;
+			if (isConstant && !is_method(other) && strchr("sk", *other->named->name))
+				other->state = CHANGED;
+		}
+	}
+}
+static void set_apart(part* one)
+{
+	method *before = one->named, *made = (method*)calloc(1, sizeof(method));
+	uint32_t slot = hashed(before->name, strlen(before->name)) & (methods->slots - 1);
+	while (methods->methods[slot] != before)
+		slot = (slot + 1) & (methods->slots - 1);
+	keep_own(before);
+	made->name = before->name;
+	made->part = before->part;
+	made->before = before;
+	one->named = methods->methods[slot] = made;
+}
 /* What a changed method kept for itself (a list written out, a kernel) begins empty, one that runs keeps the old one */
 static void renew_kept(later* image, const part* one)
 {
@@ -1494,15 +1564,6 @@ static int read_parts(later* image, char* text, size_t size)
 	}
 	return 1;
 }
-/* What stays as it was has its steps for itself, they were part of the image before */
-static void keep_own(method* one)
-{
-	if (!one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
-		return;
-	char* own = strict_copied(one->held);
-	one->text = one->text ? own + (one->text - one->held) : 0;
-	one->held = own;
-}
 /* Everything points into the later image now, a method it no longer has keeps its steps for a call that still comes */
 static void keep_later(const later* image, char* text, size_t size)
 {
@@ -1529,6 +1590,14 @@ static void keep_later(const later* image, char* text, size_t size)
 	free(loaded.text);
 	loaded.text = text;
 	loaded.size = size;
+}
+static void tell_apart(char* told, size_t size, const char* name)
+{
+	char plain[200] = { 0 };
+	strncpy(plain, name, sizeof plain - 1);
+	for (int isName = 0; isName < 2 && strrchr(plain, '_'); isName++)
+		*strrchr(plain, '_') = isName ? '.' : 0;
+	snprintf(told, size, ", %s is called in another way now, a method that runs already keeps the one before", plain);
 }
 /* Takes what differs in a later image while the program runs, a method that runs ends as it began. Says how much it was.
    Nothing that relies on a type with other members is taken: values the program holds were made with the ones before */
@@ -1558,6 +1627,7 @@ static const char* renew(char* text, size_t size)
 	if (made.reshaped)
 		keep_reshaped(&made);
 	find_changes(&made);
+	find_apart(&made);
 	for (int64_t index = 0; index < made.count; index++)
 		if (made.parts[index].state == CHANGED && is_method(made.parts + index))
 			renew_kept(&made, made.parts + index);
@@ -1568,6 +1638,8 @@ static const char* renew(char* text, size_t size)
 			if (one->state != CHANGED || is_method(one) == isValue)
 				continue;
 			methods += is_method(one) && strncmp(one->named->name, "strict_", 7);
+			if (one->isApart)
+				set_apart(one);
 			take(one->text);
 		}
 	for (int64_t index = 0; index < made.count; index++)
@@ -1578,6 +1650,8 @@ static const char* renew(char* text, size_t size)
 	if (made.reshaped)
 		snprintf(told + used, sizeof told - (size_t)used, "%.*s has other members, start the program again to use them",
 			(int)strcspn(made.reshaped, " "), made.reshaped);
+	else if (made.apart)
+		tell_apart(told + used, sizeof told - (size_t)used, made.apart);
 	isTaken |= made.reshaped != 0;
 	exchanged += methods + constants > 0;
 	keep_later(&made, text, size);

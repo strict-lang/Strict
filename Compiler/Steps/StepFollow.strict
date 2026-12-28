@@ -13,20 +13,27 @@ Watching Text
 Watch native
 	StepFollow("Examples/Sum.strict").Watch is not Error
 	sources = StepSources(source)
-	mutable files = sources.Files
+	mutable files = Join(sources.Files, Made.Files)
 	mutable last = ""
 	for as long as StepCode.IsRunning(program)
 		WholeFile("").Begin
 		now = sources.Join(files)
 		if now is not last
 			Report(now)
-			files = sources.Files
+			files = Join(sources.Files, files)
 		last = now
 		Process.Wait(lookSeconds)
+Join(now Texts, before Texts) Texts
+	Sum.Join(("a.strict", "b.strict"), ("c.strict", "a.strict")) is ("a.strict", "b.strict", "c.strict")
+	Sum.Join("a.strict", "a.strict") is "a.strict"
+	(now + before).Unique
 IsCurrent(inputs Text) Boolean native
 	StepFollow("obj/output/Missing.strict").IsCurrent("") is false
-	image = File(StepImage.Place(source)).ReadText
-	image is Error then false else StepImage(image).IsFrom(inputs)
+	Made.IsFrom(inputs)
+Made StepImage native
+	StepFollow("obj/output/Missing.strict").Made.text is ""
+	place = StepImage.Place(source)
+	StepImage(File(place).Exists then File(place).ReadText else "")
 Report(inputs Text) native
 	if IsCurrent(inputs)
 		return

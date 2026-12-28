@@ -1,0 +1,55 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant toolSeconds = CommandLimit.Scale(120)
+constant deskFile = "Desk.strict"
+constant textual = "Told(given Number) Text\n\t\"a\" + given"
+constant numbered = "Told(given Number) Number\n\t1000 + given"
+constant itemed = "constant Items = Desk.Made\nTold(given Number) Text\n\t(Items to Text) + given\n"
+constant called = "Desk.Told(2)"
+constant main = Text.Combine((
+	"has logger\nRun\n\tfor 90\n\t\tif index is 5\n\t\t\tChange\n\t\tlogger.Log(\"\" + GIVEN + \" \" + Shown)",
+	"\t\tif Process.Edits > 0\n\t\t\tProcess.Wait(0.2)\n\t\t\tlogger.Log(\"\" + GIVEN + \" \" + Shown)\n\t\t\treturn",
+	"\t\tProcess.Wait(0.1)\nShown Text\n\t\"\" + Desk.Told(3)",
+	"Change slow\n\tFile(\"Desk.strict\").Delete\n\tProcess.Wait(AWAY)",
+	"\tFile(\"Desk.strict\").Write(File(\"Later.txt\").ReadText)"
+), "\n")
+constant Edits = (
+	("a2 1003", textual, numbered, called),
+	("1002 a3", numbered, textual, called),
+	("b2 b3", textual, textual.Replace("a", "b"), called),
+	("b2 b3", textual, textual.Replace("a", "b"), called),
+	("a2 b", textual, "Told(given Number) Text\n\t(\"a\", \"b\")(given - 2)", called),
+	(
+		"(0, 7) (t0, t1)3",
+		itemed + "Made Numbers\n\tfor 2\n\t\tvalue * 7",
+		itemed + "Made Texts\n\tfor 2\n\t\t\"t\" + value",
+		"(Desk.Items to Text)"
+	)
+)
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	root = Directory.Temporary + "/Edited_" + Process.Id
+	problems = TryAll(root)
+	if problems is not ""
+		return Error(problems + "\nthe projects are kept in " + root + ", tested with " + tool)
+	ignore(Directory.Delete(root) is not Error)
+	logger.Log("CheckEdited passed: " + Edits.Length + " edits of a running program, tested with " + tool)
+	0
+TryAll(root Text) Text slow
+	home = Directory.Current
+	mutable problems = ""
+	for Edits
+		problems = problems + Try(root + "/" + index, value, index % 2)
+	Directory.Change(home)
+	problems
+Try(folder Text, edit Texts, away Number) Text slow
+	Directory.Create(folder)
+	Directory.Change(folder)
+	File("Main.strict").Write(main.Replace("GIVEN", edit(3)).Replace("AWAY", (away * 0.6) to Text))
+	File(deskFile).Write(edit(1))
+	File("Later.txt").Write(edit(2))
+	result = Process.RunTool(tool, "run Main.strict", toolSeconds)
+	last = result.Output.Trim.Lines.Last
+	changed = "\n" + edit(1) + "\nchanged to\n" + edit(2) + "\nends with "
+	last is edit.First then "" else changed + last + " instead of " + edit.First + result.error

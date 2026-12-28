@@ -67,8 +67,20 @@ Laid(members List(MemberEntry)) Text
 	Text.Combine(parts, "")
 Signs Dictionary(Text, Text)
 	Sample.Signs.Length is 2 and Sample.Signs("Box_Go_1") is not Sample.Signs("Asked_Ask_0")
+	functions = Functions
+	marks = Mark(functions)
 	mutable signs = Dictionary(Text, Text)
-	for type, method in types, type.methods
-		function = EmitFunction(types, type, method, typeIndex = typeIndex)
-		signs(function.Symbol) = "." + HashCode(Laid(method.parameters) + method.returnType).number
+	for functions
+		signs(value.Symbol) = marks(index)
 	signs
+Functions List(EmitFunction)
+	Sample.Functions.Length is 2 and Sample.Functions.First.Symbol is "Box_Go_1"
+	for type, method in types, type.methods
+		EmitFunction(types, type, method, typeIndex = typeIndex)
+Mark(functions List(EmitFunction)) Texts
+	Sample.Mark(Sample.Functions).First.EndsWith("!") is false
+	Sample.Mark(Checks.Guarding.function).First.EndsWith("!")
+	for functions
+		method = value.method
+		kinds = HashCode(Laid(method.parameters) + method.returnType).number
+		"." + kinds + (Failures(value, 0).IsCalleeInfallible(value, 0) then "" else "!")

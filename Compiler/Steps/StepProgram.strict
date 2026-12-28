@@ -10,6 +10,7 @@ constant ended = ("    %result = func.call @A_Count_1(%one) : (f64) -> f64", "  
 constant Lines = named + counting + main + ended
 constant Module = Text.Combine(Lines, "\n")
 constant Sample = StepProgram.Read(Module)
+constant cached = "Cached"
 constant closed = "  }"
 constant ending = "\n" + closed + "\n"
 constant entry = "main"
@@ -114,7 +115,14 @@ Keys(names Texts) Texts native
 	Sample.Keys(("main", "A_Count_1")).First is Sample.Keys("main").First
 	StepProgram(Sample, signs = Dictionary(("main", ".5"))).Keys("main").First is Sample.Keys("main").First + ".5"
 	for names
-		value + " " + StepCode.Digest(methods(value)) + (value is in signs then signs(value) else "")
+		value + " " + StepCode.Digest(methods(value)) + Sign(value)
+Sign(name Text) Text
+	constant signed = StepProgram(Sample, signs = Dictionary(("A_Go_1", ".5")))
+	signed.Sign("A_Go_1") is ".5" and signed.Sign("A_Go_1_whole_row12") is ".5" and signed.Sign("A_Go") is ""
+	signed.Sign("A_Go_1Cached") is ".5"
+	if name is in signs or name.IndexOf("_") < 0
+		return name is in signs then signs(name) else ""
+	Sign(name.Substring(0, name.EndsWith(cached) then name.Length - cached.Length else name.LastIndexOf("_")))
 Past(previous Text) Dictionary(Text, Text)
 	Sample.Past(Version + "\n\nvalue a 1\n\nmethod A 12\nreturn 1")("A 12") is "method A 12\nreturn 1"
 	Sample.Past("steps of another strict\n\nmethod A 12\nreturn 1").Length is 0
