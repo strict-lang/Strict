@@ -9,6 +9,8 @@ Expired Text
 	""
 IsRedirected Boolean
 	false
+IsStopped Boolean
+	false
 Skip(tests Text) Number
 	tests.Length * 0
 Rest(tests Number) Number

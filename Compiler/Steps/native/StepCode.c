@@ -11,6 +11,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include "strict.h"
+#if defined(__x86_64__)
+typedef void* kept_place[5];
+#define KEEP(place) __builtin_setjmp(place)
+#define LEAVE(place) __builtin_longjmp(place, 1)
+#elif !defined(__wasm__) && !defined(_WIN32)
+#include <setjmp.h>
+typedef jmp_buf kept_place;
+#define KEEP(place) _setjmp(place)
+#define LEAVE(place) _longjmp(place, 1)
+#else
+typedef int kept_place;
+#define KEEP(place) 0
+#define LEAVE(place) (void)0
+#endif
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -40,6 +54,11 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define GO(next) return (next)
 #define RETURN(result) do { frame[-1].d = (result); return 0; } while (0)
 #define HANDLER(name) static step do_##name(step at, cell* frame, const cell* pool)
+#endif
+#ifdef STEP_TAIL
+#define AS(name) do { __attribute__((musttail)) return do_##name(at, frame, pool); } while (0)
+#else
+#define AS(name) return do_##name(at, frame, pool)
 #endif
 #define PLACE(index) (((const uint16_t*)(at + 1))[index])
 #define READ(index) (*((PLACE(index) & 0x8000 ? pool : frame) + (PLACE(index) & 0x7FFF)))
@@ -195,6 +214,16 @@ HANDLER(return) { RETURN(READ(0).d); }
 /* A call of another method in steps, the number of its inputs comes after the method: its cells are on the stack of
    the thread, where the collector finds the values. */
 static const body* prepare(method* named);
+static inline double run(step at, cell* frame, const cell* pool)
+{
+#ifdef STEP_TAIL
+	return ((handler)at->p)(at, frame, pool);
+#else
+	while (at)
+		at = ((handler)at->p)(at, frame, pool);
+	return frame[-1].d;
+#endif
+}
 static double __attribute__((noinline)) enter(const method* callee, const cell* values, int64_t count)
 {
 	const body* made = __atomic_load_n(&callee->body, __ATOMIC_ACQUIRE);
@@ -215,14 +244,7 @@ static double __attribute__((noinline)) enter(const method* callee, const cell* 
 		memset(frame + made->low, 0, (size_t)(made->high - made->low) * sizeof(cell));
 		first = made->start;
 	}
-#ifdef STEP_TAIL
-	double result = ((handler)first->p)(first, frame, made->pool);
-#else
-	step at = first;
-	while (at)
-		at = ((handler)at->p)(at, frame, made->pool);
-	double result = frame[-1].d;
-#endif
+	double result = run(first, frame, made->pool);
 	mark->i = 0;
 	return result;
 }
@@ -234,6 +256,93 @@ HANDLER(own)
 		values[index] = READ(3 + index);
 	RESULT.d = enter((const method*)READ(1).p, values, count);
 	NEXT(3 + count);
+}
+/* One method runs all tests of a file and asks TestBudget.IsStopped at the start of each test, the answer is false. The
+   watchdog marks a test that computes too long: at its next loop or call the steps of its methods are left and the
+   runner goes on behind that question again, now the answer is true. Only a program with tests looks for the mark. A
+   test stays when compiled code, a shared constant or a capture of the output is between the runner and the mark */
+static int isWatching;
+static const int64_t unmarked;
+typedef struct { kept_place place; const int64_t* mark; cell* frame; const cell* pool; step at; int64_t outside, captures; } watch;
+static _Thread_local watch guard = { .mark = &unmarked };
+static method* find_method(const char* name, size_t size);
+static int64_t own_number(const char* name)
+{
+	const method* found = find_method(name, strlen(name));
+	return found->local ? *(const int64_t*)found->local() : 0;
+}
+static NOT_INLINE void leave(void)
+{
+	if (guard.frame && !guard.outside && !own_number("strict_test_constants") && own_number("strict_captured_depth") == guard.captures)
+		LEAVE(guard.place);
+}
+#define LOOK() do { if (__builtin_expect(__atomic_load_n(guard.mark, __ATOMIC_RELAXED) == 1, 0)) leave(); } while (0)
+HANDLER(look) { LOOK(); NEXT(0); }
+HANDLER(own_look) { LOOK(); AS(own); }
+/* no register has its value after the way back: the place of the thread's guard is asked for again in here */
+static NOT_INLINE double answered(double isStopped)
+{
+	guard.frame[((const uint16_t*)(guard.at + 1))[0]].d = isStopped;
+	double result = run(guard.at + WORDS(3), guard.frame, guard.pool);
+	guard.frame = 0;
+	guard.mark = &unmarked;
+	return result;
+}
+static NOT_INLINE double guarded(cell* frame, const cell* pool)
+{
+	guard.frame = frame;
+	guard.pool = pool;
+	return KEEP(guard.place) ? answered(1) : answered(0);
+}
+static void look_at_mine(void)
+{
+	const int64_t* slot = ((const int64_t* (*)(_Bool))find_method("strict_test_mine", 16)->address)(0);
+	guard.mark = slot ? slot + 5 : &unmarked;
+	guard.captures = own_number("strict_captured_depth");
+}
+HANDLER(ask)
+{
+	RESULT.d = 0;
+	guard.at = at;
+	look_at_mine();
+	if (guard.frame == frame)
+		NEXT(3);
+	RETURN(guarded(frame, pool));
+}
+/* The part of a loop one thread of the pool runs is left with an Error, the loop ends early like with any other Error
+   and the step after it leaves the test */
+static NOT_INLINE double left_loop(void)
+{
+	static const struct { int64_t characters, bytes; char name[16]; } stopped = { 11, 11, "TestStopped" };
+	return ((double (*)(const char*))find_method("strict_error_named", 18)->address)(stopped.name);
+}
+static NOT_INLINE void watch_again(const watch* before) { guard = *before; }
+static NOT_INLINE void watch_loop(cell* frame)
+{
+	guard.frame = frame;
+	guard.outside = 0;
+	look_at_mine();
+}
+static double enter_loop(const method* callee, const cell* values, int64_t count)
+{
+	if (__builtin_expect(!isWatching, 1))
+		return enter(callee, values, count);
+	cell inside = { 0 };
+	watch before = guard;
+	watch_loop(&inside);
+	double result = KEEP(guard.place) ? left_loop() : enter(callee, values, count);
+	watch_again(&before);
+	return result;
+}
+/* a method compiled code calls */
+static double enter_outside(const method* callee, const cell* values, int64_t count)
+{
+	if (__builtin_expect(!isWatching, 1))
+		return enter(callee, values, count);
+	guard.outside++;
+	double result = enter(callee, values, count);
+	guard.outside--;
+	return result;
 }
 
 /* Calls of compiled functions, one handler for each form of inputs (d a number, i an address, integer or Boolean) and
@@ -333,11 +442,6 @@ HANDLER(long)
 /* What compiled code has inside of it without a call is a step of its own here: the function is still the second
    operand. A failure is an Error or a value that carries one, a call that only names the place of a failure is left
    out for every other value, and a failure asked for a jump goes there at once */
-#ifdef STEP_TAIL
-#define AS(name) do { __attribute__((musttail)) return do_##name(at, frame, pool); } while (0)
-#else
-#define AS(name) return do_##name(at, frame, pool)
-#endif
 static inline int is_failure(cell value) { return (uint64_t)value.i >> 48 == 32762 || (uint64_t)value.i >> 48 == 32763; }
 HANDLER(failure) { RESULT.i = is_failure(READ(2)); NEXT(3); }
 HANDLER(failure_if)
@@ -383,8 +487,10 @@ static const known steps[] = {
 };
 static const known longer = { "long", do_long, -1, 0 };
 static const known owning = { "own", do_own, -1, 0 };
+static const known watching = { "own", do_own_look, -1, 0 };
 static const struct { const char* function; const char* form; known step; } quick[] = {
 	{ "strict_is_failure", "call_b_d", { "failure", do_failure, 3, 0 } },
+	{ "strict_testbudget_isstopped", "call_d_d", { "ask", do_ask, 3, 0 } },
 	{ "strict_bits", "call_d_i", { "bits", do_bits, 3, 0 } },
 	{ "strict_single", "call_d_d", { "rounded", do_rounded, 3, 0 } },
 	{ "strict_traced", "call_d_diidddd", { "traced", do_traced, -1, 0 } },
@@ -489,24 +595,24 @@ static int given[ENTRY_FORMS];
 static NOT_INLINE double run_d_iii(int64_t a, int64_t b, int64_t c, int index)
 {
 	cell values[3] = { { .i = a }, { .i = b }, { .i = c } };
-	return enter(entered[ENTRY_d_iii][index], values, 3);
+	return enter_loop(entered[ENTRY_d_iii][index], values, 3);
 }
-static NOT_INLINE double run_d_d(double a, int index) { cell value = { a }; return enter(entered[ENTRY_d_d][index], &value, 1); }
+static NOT_INLINE double run_d_d(double a, int index) { cell value = { a }; return enter_outside(entered[ENTRY_d_d][index], &value, 1); }
 static NOT_INLINE double run_d_dd(double a, double b, int index)
 {
 	cell values[2] = { { a }, { b } };
-	return enter(entered[ENTRY_d_dd][index], values, 2);
+	return enter_outside(entered[ENTRY_d_dd][index], values, 2);
 }
 static NOT_INLINE int64_t run_i_d(double a, int index)
 {
 	cell value = { a };
-	value.d = enter(entered[ENTRY_i_d][index], &value, 1);
+	value.d = enter_outside(entered[ENTRY_i_d][index], &value, 1);
 	return value.i;
 }
 static NOT_INLINE _Bool run_b_dd(double a, double b, int index)
 {
 	cell values[2] = { { a }, { b } };
-	values[0].d = enter(entered[ENTRY_b_dd][index], values, 2);
+	values[0].d = enter_outside(entered[ENTRY_b_dd][index], values, 2);
 	return values[0].i;
 }
 #define SIXTEEN(use, digits) use(digits##0) use(digits##1) use(digits##2) use(digits##3) use(digits##4) use(digits##5) \
@@ -559,7 +665,7 @@ static void* entry_of(method* named, const char* form, size_t size)
 	return named->entry;
 }
 
-typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t used, cells, first; int pooled;
+typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t* heads; int64_t used, cells, first; int pooled;
 	const method* owned[80]; int named, isLocal, isTelling; const char* refused; char problem[160];
 	int64_t lead, low, high; } assembly;
 static int refuse(assembly* made, const char* reason, const char* at)
@@ -680,7 +786,10 @@ static const known* quicker(const assembly* made, const known* one, const char* 
 	for (size_t index = 0; called && index < sizeof quick / sizeof *quick; index++)
 		if (strlen(quick[index].form) == size && !strncmp(quick[index].form, at, size)
 			&& find_method(quick[index].function, strlen(quick[index].function))->address == called)
+		{
+			isWatching |= quick[index].step.run == do_ask;
 			return &quick[index].step;
+		}
 	return one;
 }
 /* Two steps that follow each other are run by the first one when the second reads its result: a failure and the jump by
@@ -700,11 +809,21 @@ static void join(assembly* made, int64_t line, const known* one, const uint16_t*
 			&& last + 2 == made->code + made->used && ((const uint16_t*)(last + 1))[0] == places[joins[index].place])
 			last->p = (void*)joins[index].joined;
 }
+/* the lines a loop goes back to */
+static void find_heads(const assembly* made, const char* text)
+{
+	int64_t line = 0;
+	for (const char* at = text; *at; line += *at++ == '\n')
+		if (*at == '>' && whole_number(at + 1) <= line)
+			made->heads[whole_number(at + 1)] = 1;
+}
 static int assemble(assembly* made, const char* text)
 {
 	int64_t line = 0;
 	int isLeading = 1;
 	made->first = free_cell(text);
+	if (isWatching)
+		find_heads(made, text);
 	for (const char* at = text; *at; line++)
 	{
 		const char* end = at;
@@ -716,6 +835,8 @@ static int assemble(assembly* made, const char* text)
 		int32_t targets[2];
 		made->named = 0;
 		made->starts[line] = made->used;
+		if (made->heads[line])
+			made->code[made->used++].p = (void*)do_look;
 		while (*end == ' ')
 		{
 			const char* from = ++end;
@@ -726,6 +847,8 @@ static int assemble(assembly* made, const char* text)
 			else if (count < 80)
 			{
 				made->isLocal = 0;
+				if (isWatching && !strncmp(from, "&d_iii@", 7))
+					made->heads[line + 1] = 1;
 				places[count] = (uint16_t)operand(made, from, end);
 				if (made->isLocal)
 					places[count] = ask_local(made, places[count], locals++);
@@ -743,7 +866,7 @@ static int assemble(assembly* made, const char* text)
 		{
 			memmove(places + 3, places + 2, (size_t)(count - 2) * sizeof *places);
 			places[2] = (uint16_t)(count++ - 2);
-			one = &owning;
+			one = isWatching ? &watching : &owning;
 		}
 		else if (!one && !strncmp(at, "call_", 5) && count > 2 && count <= LONGEST + 2)
 		{
@@ -758,7 +881,7 @@ static int assemble(assembly* made, const char* text)
 		}
 		if (!one)
 			return refuse(made, "UnknownStep: ", at);
-		if (!strncmp(at, "call_", 5) && count > 1 && one != &owning)
+		if (!strncmp(at, "call_", 5) && count > 1 && one->run != do_own && one->run != do_own_look)
 			one = quicker(made, one, at, (size_t)(strchr(at, ' ') - at), places[1]);
 		if (jumps != one->jumps || (one->places >= 0 && count != one->places))
 			return refuse(made, "WrongOperands: ", at);
@@ -810,18 +933,30 @@ static cell* making_place(size_t cells)
 	}
 	return place;
 }
+static int assembled(assembly* made, const char* text, cell* place, size_t size, size_t lines, int isTelling)
+{
+	*made = (assembly){ place, place + 2 * size + 3 * lines };
+	made->starts = (int64_t*)(made->pool + size + 1);
+	made->jumping = made->starts + lines;
+	made->heads = made->jumping + lines;
+	made->isTelling = isTelling;
+	memset(made->heads, 0, lines * sizeof(int64_t));
+	return assemble(made, text) && made->pooled < 0x8000;
+}
 /* Makes the words of a method from its text, false with the problem when that is not possible */
 static int make(method* stored, const char* source, char* problem)
 {
 	size_t size = strlen(source), lines = 2;
 	for (size_t index = 0; index < size; index++)
 		lines += source[index] == '\n';
-	cell* place = making_place(3 * size + 4 * lines + 1);
-	assembly made = { place, place + 2 * size + 2 * lines };
-	made.starts = (int64_t*)(made.pool + size + 1);
-	made.jumping = made.starts + lines;
-	made.isTelling = stored == find_method("strict_places_fill", 18);
-	if (!assemble(&made, source) || made.pooled >= 0x8000)
+	cell* place = making_place(3 * size + 6 * lines + 1);
+	assembly made;
+	int isTelling = stored == find_method("strict_places_fill", 18), wasWatching = isWatching;
+	int isGood = assembled(&made, source, place, size, lines, isTelling);
+	/* the runner of the tests is the first method that looks */
+	if (isGood && isWatching != wasWatching)
+		isGood = assembled(&made, source, place, size, lines, isTelling);
+	if (!isGood)
 	{
 		memcpy(problem, made.problem, sizeof made.problem);
 		return 0;
@@ -1027,6 +1162,8 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 	find_method(names, strlen(names))->address = (void*)is_interpreted;
 	for (size_t index = 0; index < sizeof called / sizeof *called; index++)
 		find_method(called[index].name, strlen(called[index].name))->address = called[index].place;
+	/* a test in steps is watched like one in the older VM */
+	find_method("strict_testbudget_start", 23)->address = find_method("strict_testbudget_watch", 23)->address;
 	names = "strict_places_teller";
 	void (*teller)(void (*)(void)) = (void (*)(void (*)(void)))find_method(names, strlen(names))->address;
 	if (teller)

@@ -9,6 +9,7 @@ constant holding = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/R
 constant rest = "Rest"
 constant finish = "Finish"
 constant Testing = "testing"
+constant redirected = "IsRedirected"
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
 	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
@@ -33,8 +34,8 @@ Measure(arguments List(VmValue)) VmValue
 	TestBudget.Threads("share", 4) is 4 and TestBudget.Threads("share", 8) is 8 and TestBudget.Threads("share", 1) is 2
 	TestBudget.Threads("share", 16) is 12 and TestBudget.Threads("share", 128) is 96
 	TestBudget.Threads("cpulist:0-7,16-23", 32) is 16 and TestBudget.Threads("cpulist:0-31", 32) is 0
-	if call.MethodName is "IsRedirected"
-		return VmValue.OfBoolean(TestBudget.IsRedirected)
+	if call.MethodName is in (redirected, "IsStopped")
+		return VmValue.OfBoolean(call.MethodName is redirected and TestBudget.IsRedirected)
 	VmValue.OfNumber(call.MethodName is in (rest, finish) then Count(arguments(0).number) else Decide(arguments))
 IsTrue Boolean
 	HostedBudget(HostedProcess.InterpretedCall).IsTrue and HostedBudget(HostedProcess.IsTestingCall).IsTrue

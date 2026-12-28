@@ -111,6 +111,8 @@ Tally(result ProcessResult, target TypeEntry, isQuiet Boolean) Number
 	failed = counts.Count("Test failed: ") + counts.Count("Test error: ")
 	late = counts.Count("Test too slow: ")
 	rest = counts.IsStopped then counts.Started - counts.Count("Test passed: ") - failed - late else 0
+	if rest > 0 and isQuiet is false
+		logger.Log("Tests not judged: " + rest + " in this file, files not tested: 0")
 	TestTally(failed, late, rest).Counted.Maximum(result.HasFailed to Number)
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries = 0) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"

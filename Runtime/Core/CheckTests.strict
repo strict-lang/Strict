@@ -13,6 +13,7 @@ constant doubleCode = ("has number", "Doubled Number", "	Doubling(2).Doubled is 
 constant tripleCode = ("has number", "Tripled Number", "	Tripling(0).Tripled is 0", "	number + Doubling(number).Doubled")
 constant sixCode = ("has number", "Sixfolded Number", "	Sixfold(2).Sixfolded is 12", "	Tripling(number).Tripled * 2")
 constant hangLines = ("Spin Number", "	Hangs.Spin is 1", "	mutable count = 0", "	for as long as Process.Elapsed >= 0", "		count = count + 1", "	count")
+constant steppedLines = ("Loops Number", "	Stepped.Loops is 1", "	mutable count = 0", "	for 100000000000", "		count = count + 1", "	count", "Next Number", "	Stepped.Next is 4", "	4")
 constant stuckLines = ("Wait Number", "	Stuck.Wait is 1", "	Process.Wait(40)", "	1", "Next Number", "	Stuck.Next is 4", "	4")
 constant policyHead = ("has logger", "constant Fixture = Policy.Value + 1", "Run Number", "	logger.Log(\"application\")", "	0", "Value Number slow", "	Policy.Value is 7", "	let started = Process.Elapsed")
 constant policyMid = ("	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	logger.Log(\"manual fixture\")", "	count > 0 then 7 else 0")
@@ -21,6 +22,8 @@ constant waitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Pro
 constant Threads = Process.Executed(0).Clamp(2, 8)
 constant Pooled = ("set STRICT_THREADS=" + Threads + "&& ", "STRICT_THREADS=" + Threads + " ")
 constant noThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
+constant Stepping = (Pooled(0) + "set STRICT_RUN=steps&& ", Pooled(1) + "STRICT_RUN=steps ")
+constant oneSlow = " 1 too slow, 0 not judged in "
 constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
 constant PassedLine = "Test passed: LazyFixture.Check is \"seven\""
 constant zebraStrict = "/Zebra.strict"
@@ -106,6 +109,15 @@ CheckHangs(folder Text) slow
 	batch = RunTests(TestCommand(folder).Unit, Alone)
 	CheckFail(batch, deadlineName + "Hangs.Spin", "HangsBatch")
 	CheckFail(batch, "All tests passed in " + folder + zebraStrict, "JudgedAfterHang")
+	CheckStepped(folder, hangs)
+CheckStepped(folder Text, hangs Text) slow
+	stepped = folder + "/Stepped.strict"
+	File(stepped).Write(steppedLines)
+	CheckFail(RunTests(TestCommand(hangs).Unit, Stepping), oneSlow, "HangsStepped")
+	looped = RunTests(TestCommand(stepped).Unit, Stepping)
+	File(stepped).Delete
+	CheckFail(looped, oneSlow, "LoopStepped")
+	CheckFail(looped, "Test passed: Stepped.Next is 4", "NextStepped")
 CheckPolicy(folder Text) slow
 	File(folder + "/Policy.strict").Write(policyHead + policyMid + policyTail)
 	source = folder + "/Policy.strict"

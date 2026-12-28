@@ -57,7 +57,7 @@ constant Hosting = TypeEntry("Strict/Runtime/Hosted", List(MemberEntry), List(Me
 constant Written = MethodEntry(StepFacts.Timed, instructions = StepFacts.Timed.instructions.Slice(0, 4) + StepFacts.Effects + Writing.method.instructions + StepFacts.Timed.instructions.Slice(5, 2))
 constant Setting = EmitFunction(Doubling.function, method = MethodEntry(Checking, instructions = List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7))))
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
-constant processReads = ("from", "Elapsed", "Edits", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected", "Variable")
+constant processReads = ("from", "Elapsed", "Edits", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected", "IsStopped", "Variable")
 constant Key = "pure|"
 constant Pooled = "pooled|"
 constant pooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Hosted_Result_0", 1)))
