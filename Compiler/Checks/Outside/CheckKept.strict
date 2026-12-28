@@ -14,12 +14,16 @@ Run Number slow
 	JudgeForeign(Prepare("Foreign"))
 	JudgeTracked(Prepare("Tracked"))
 	JudgeUnsure(Prepare("Unsure"))
-	JudgeInner(Prepare("Outer"))
-	JudgeLinked(Prepare("Linking"))
+	JudgeAround
+	JudgeLock(Prepare("Locked"))
+	JudgeProgram(Prepare("Finished"))
 	JudgeSwitch(Prepare("Switched"))
 	Directory.Delete(folder)
 	logger.Log(judged)
 	0
+JudgeAround slow
+	JudgeInner(Prepare("Outer"))
+	JudgeLinked(Prepare("Linking"))
 Prepare(name Text) PlantedFolder slow
 	planted = PlantedFolder(folder + "/" + name)
 	planted.PlantRepository
@@ -75,6 +79,24 @@ JudgeLinked(planted PlantedFolder) slow
 	bare.AskGit("init -q")
 	bare.Link(PlantedFolder.Inner, other.place + PlantedFolder.Inner)
 	bare.Judge("linked obj", true)
+JudgeLock(planted PlantedFolder) slow
+	lock = File(planted.place + "/obj/Game.strict.lock")
+	lock.Write(mine)
+	planted.Judge("lock of a user", true)
+	if lock.Exists is false or lock.ReadText is not mine
+		return Error("LockRemoved: " + planted.place)
+JudgeProgram(planted PlantedFolder) slow
+	inside = PlantedFolder(planted.place + PlantedFolder.Inner)
+	program = File(inside.place + "/Main" + (PlantedFolder.IsWindows then ".exe" else ""))
+	inside.Plant
+	Process.ChangeVariable(StoredFile.Switch, "1")
+	inside.Build
+	Process.ChangeVariable(StoredFile.Switch, "")
+	if program.Exists is false
+		return Error("ProgramNotBuilt: " + inside.place)
+	planted.Judge("finished program", false)
+	if program.Exists is false
+		return Error("ProgramRemoved: " + inside.place)
 JudgeSwitch(planted PlantedFolder) slow
 	for ("STRICT_HELD", LaterTests.Switch, StoredFile.Switch, "STRICT_SERVER")
 		Process.ChangeVariable(value, index is 3 then "0" else "")

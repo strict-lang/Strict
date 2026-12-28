@@ -73,7 +73,8 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 		Cached = target + emittedExtension,
 		memory = EmissionMemory(
 			cached.Recalled(target + emittedExtension),
-			inlined = InlinedMemory(compiled.memory.inlined, Linked = answer.Types, Signatures = answer.signatures)
+			inlined = InlinedMemory(compiled.memory.inlined, Linked = answer.Types, Signatures = answer.signatures),
+			Unsaved = isLate then TypeSource.Absolute(target + emittedExtension) else ""
 		)
 	)
 	if module.types.Length is 0
@@ -257,11 +258,13 @@ Link(base Text, tools Toolchain, reused = "") Text slow
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target, reused)
 	if built.StartsWith(builtText)
-		StoredFile(target).NoteWritten
 		way = File(base + ".ll").Exists then " in one piece" else " in parts"
 		Phases.Step("Compiled and linked" + (tools.isReleased and tools.isWeb is false then way else ""), 0)
 	isReplaced = isKept is false and stage is "" and tools.isWeb is false and built.StartsWith(builtText)
 	problem = isReplaced then FrontendStamp(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
+	StoredFile(isReplaced and problem is "" then executable else target).NoteWritten(
+		built.StartsWith(builtText) and RuntimeFiles.IsSpare(base, module.entryName, stage)
+	)
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else CachePrune.Refused) + executable + ", " + problem + kept
 	problem is "" then built.Replace(target, isReplaced then executable else target) else failed

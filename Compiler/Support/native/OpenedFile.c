@@ -1,14 +1,19 @@
-/* Removes a file only when it still is what strict wrote. Size and time are read from the opened file and the same handle
-   removes it, so a file somebody wrote anew in between stays. Links and what lies behind a linked folder stay too. */
+/* Removes a file only when it still is what strict wrote. On Windows size and time are read from the opened file and the
+   same handle removes it, so a file somebody wrote anew in between stays. Elsewhere only a name can be removed: the file gets
+   a name of our own in its folder, is looked at again there and gets its old name back when it is another one. The limit of
+   this way: who has our own file open and starts to write into it in these microseconds loses that. Links and what lies
+   behind a linked folder stay too. */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#include <stdio.h>
 #include <string.h>
 #include "strict.h"
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #elif !defined(__wasm__)
+#include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -59,7 +64,7 @@ static int is_link(const char* path)
 	struct stat known;
 	return lstat(path, &known) != 0 || S_ISLNK(known.st_mode);
 }
-static int removed(const char* path, double size, double time, int isRemoving)
+static int is_same(const char* path, double size, double time)
 {
 	struct stat known;
 	if (lstat(path, &known) != 0 || !S_ISREG(known.st_mode) || !(known.st_mode & S_IWUSR))
@@ -69,7 +74,27 @@ static int removed(const char* path, double size, double time, int isRemoving)
 #else
 	double written = (double)known.st_mtim.tv_sec + (double)known.st_mtim.tv_nsec / 1e9;
 #endif
-	return (double)known.st_size == size && is_same_time(written, time) && (!isRemoving || unlink(path) == 0);
+	return (double)known.st_size == size && is_same_time(written, time);
+}
+/* link never replaces a file: when a newer one lies there already, its writer has replaced the one we hold */
+static int is_put_back(const char* held, const char* path)
+{
+	if (link(held, path) == 0 || errno == EEXIST)
+		return unlink(held) == 0;
+	return rename(held, path) == 0;
+}
+static int removed(const char* path, double size, double time, int isRemoving)
+{
+	char held[4200];
+	if (!is_same(path, size, time) || !isRemoving)
+		return is_same(path, size, time);
+	int length = snprintf(held, sizeof(held), "%s.gone%ld", path, (long)getpid());
+	if (length < 0 || (size_t)length >= sizeof(held) || access(held, F_OK) == 0 || rename(path, held) != 0)
+		return 0;
+	if (is_same(held, size, time))
+		return unlink(held) == 0;
+	is_put_back(held, path);
+	return 0;
 }
 static int is_folder_removed(const char* path) { return !is_link(path) && rmdir(path) == 0; }
 #else

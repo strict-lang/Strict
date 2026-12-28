@@ -45,6 +45,7 @@ BinaryStamp(path Text) Text
 Record(executable Text, inputs Texts, linked = "") slow
 	Directory.Create(Path(base).PathOnly.text)
 	File(base + linkExtension).Write(Manifest(executable, inputs, linked))
+	StoredFile(base + linkExtension).NoteWritten
 IsCurrent(executable Text, inputs Texts) Boolean slow
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).IsCurrent("missing.exe", List(Text)) is false
 	constant sameSize = "obj/output/SameSize.exe"

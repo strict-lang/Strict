@@ -92,5 +92,6 @@ Renew(sourced = BinarySources(List(Text)))
 		lines = Head(uses) + uses
 		if sourced.IsUnchanged
 			File(Path).Write(lines)
+			StoredFile(Path).NoteWritten
 			if File(FailedPath).Exists
 				File(FailedPath).Delete

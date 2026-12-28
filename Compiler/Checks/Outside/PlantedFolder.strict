@@ -10,6 +10,7 @@ constant quote = "\""
 constant gap = "\" "
 constant between = "\" \""
 constant noTool = "missingStrictTool"
+constant damaged = "1.2.3\t5\tGame.txt"
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant All = Others + Main
 Ask(tool Text, command Text) slow
@@ -24,6 +25,7 @@ Plant slow
 	for All
 		File(place + value).Write("ours")
 		lines.Add(BuildList(place + Inner).DescribeFile(place + value))
+	lines.Add(damaged)
 	File(place + Inner + "/" + StoredFile.WrittenList).Write(Text.Combine(lines, "\n"))
 PlantRepository slow
 	Directory.Create(place)

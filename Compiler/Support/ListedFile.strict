@@ -10,6 +10,7 @@ Parse(line Text, folder Text) ListedFile
 	ListedFile.Parse("7\t5\tA.emitted.parts/3.emitted\r", base).Place is base + "/A.emitted.parts/3.emitted"
 	ListedFile.Parse("7\t5\t../A.o", base) is Empty and ListedFile.Parse("7\t5\ta/A.o", base) is Empty
 	ListedFile.Parse("", base) is Empty and ListedFile.Parse("7\t5\tA.o\tB.o", base) is Empty
+	ListedFile.Parse("7\t1.2.3\tA.o", base) is Empty and ListedFile.Parse("9e9e9\t5\tA.o", base) is Empty
 	ListedFile.Parse("a\t5\tA.o", base) is Empty and ListedFile.Parse("7\t\tA.o", base) is Empty
 	words = line.Trim.Split(tab)
 	if words.Length is not 3 or IsNumber(words(0)) is false or IsNumber(words(1)) is false
@@ -20,10 +21,12 @@ Parse(line Text, folder Text) ListedFile
 IsNumber(text Text) Boolean
 	ListedFile.IsNumber("1.7984866505791848e9") and ListedFile.IsNumber("12") and ListedFile.IsNumber("") is false
 	ListedFile.IsNumber("a1") is false and ListedFile.IsNumber("-1") is false and ListedFile.IsNumber("1x") is false
+	ListedFile.IsNumber("1.2.3") is false and ListedFile.IsNumber("1e") is false and ListedFile.IsNumber("1++") is false
+	ListedFile.IsNumber("9e9e9") is false and ListedFile.IsNumber(".5") is false
 	for text
 		if value to Text is not in "0123456789.e+"
 			return false
-	text is not "" and "e+.".IndexOf(text(0) to Text) < 0
+	text is not "" and "e+.".IndexOf(text(0) to Text) < 0 and text to Number is not Error
 IsRemoved Boolean slow
 	File(sampleFile).Write("a") is not Error
 	ListedFile(sampleFile, 2, File(sampleFile).Modified).IsRemoved is false

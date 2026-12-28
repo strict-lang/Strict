@@ -38,8 +38,10 @@ Delete(deadline Number) Number slow
 HasSwitched(held Text, wanted Text, isFree Boolean) Boolean slow
 	GoneFiles.Sample.HasSwitched("", next, true) and File(next).Exists
 	GoneFiles.Sample.HasSwitched(next, "", true) and File(next).Exists is false
+	File(next).Write("mine") is not Error and GoneFiles.Sample.HasSwitched("", next, true) is false
+	File(next).ReadText is "mine" and File(next).Delete is not Error
 	ignore(isFree then IsFreed(held) else false)
-	wanted is "" or File(wanted).IsLocked
+	wanted is "" or File(wanted).Exists is false and File(wanted).IsLocked
 IsFreed(lock Text) Boolean slow
 	GoneFiles.Sample.IsFreed("") and File(next).IsLocked and GoneFiles.Sample.IsFreed(next)
 	File(next).Exists is false
