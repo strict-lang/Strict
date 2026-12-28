@@ -44,7 +44,8 @@ Refuse(node Node, left Text, right Text) Text
 		return missing + right + ".in"
 	isNested = IsUnlike(left, held) or valued.IsList(held) and IsUnlike(order.Hold(left), held)
 	isForeign = held is TypeName.Text then valued.IsWrong(held, left) or order.IsUnspelled(left) else isNested
-	isForeign or records.IsUneven(left, held) then mismatch + node + " looks for a " + left + " in a " + right else ""
+	isUneven = order.IsCoded(left, held) or records.IsUneven(left, held)
+	isForeign or isUneven then mismatch + node + " looks for a " + left + " in a " + right else ""
 Combine(node Node, types Texts) Text
 	Sample.Combine(LoneOperand.Read("a and b"), ("Boolean", "Boolean")) is ""
 	Sample.Combine(LoneOperand.Read("a or b"), ("Number", "Meter")) is ""
@@ -120,7 +121,7 @@ IsAdded(left Text, right Text) Boolean
 	(Sample.IsAdded("Number", "Texts") or Sample.IsAdded("Plain", "Numbers") or Sample.IsAdded("Text", "Text")) is false
 	items = valued.Items(right)
 	isLettered = right.IndexOf(TypeParts.OrText) > 0 and OrderFits(valued).Hold(left) is TypeName.Character
-	isCode = isLettered or left is TypeName.Number and items is (TypeName.Character)
+	isCode = isLettered or OrderFits(valued).IsCoded(OrderFits(valued).Element(right), left)
 	isNested = isCode or valued.IsList(left) or items.Length > 0 and valued.IsList(items.First)
 	if items.Length is not 1 or isNested or valued.IsList(right) is false or valued.IsWrong(left, items.First)
 		return false
@@ -211,8 +212,7 @@ IsApart(left Text, right Text) Boolean
 	isSwapped = valued.IsList(right) and valued.IsList(left) is false
 	if valued.IsList(left) and valued.IsList(right)
 		return left + right is in (textBytes, "BytesTexts") or OrderFits(valued).IsUnequal(left, right)
-	isCoded = left + right is in ("CharacterNumber", "NumberCharacter")
-	isOther = isCoded or (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
+	isOther = OrderFits(valued).IsCoded(left, right) or (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
 	isSpelled is false and isOther or OrderFits(valued).IsUnequal(left, right)
 Hold(type Text) Text
 	Sample.Hold("Numbers") is "Number" and Sample.Hold("Range") is "Number" and Sample.Hold("Text") is "Text"

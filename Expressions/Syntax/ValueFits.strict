@@ -87,6 +87,7 @@ AreFitting(given Texts, wanted Texts, depth Number) Boolean
 	Sample.AreFitting("Meter", ("Number", "Text"), 2)
 	(Sample.AreFitting(("Number", "Text"), "Text", 2) or Sample.AreFitting(("Number", "Text"), "Character", 2)) is false
 	Sample.AreFitting(("Number", "Text"), "Byte", 2) is false
+	Sample.IsListFitting("List(Character, Number)", "Numbers", 2) is false
 	isNarrow = wanted is (TypeName.Character) or wanted is ("Byte") and TypeName.Text is in given
 	if given.Length > 1 and isNarrow
 		return false
@@ -110,7 +111,7 @@ IsListFitting(given Text, wanted Text, depth Number) Boolean
 	records = RecordFits(value)
 	kinds = records.Spread(items, Items(wanted))
 	isMapped = given.StartsWith(mapOf) and wanted.StartsWith(mapOf)
-	isCoded = items is (TypeName.Character) and kinds is (TypeName.Number)
+	isCoded = TypeName.Character is in items and kinds is (TypeName.Number)
 	if isCoded or isMapped and (IsNarrowing(items.First, kinds.First) or records.IsMixed(items.First, kinds.First))
 		return false
 	if items.Length is 0 or kinds.First is given

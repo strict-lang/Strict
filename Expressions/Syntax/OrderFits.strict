@@ -1,6 +1,7 @@
 has valued ValueFits
 constant Derived = (">", "<=", ">=")
 constant smaller = "<"
+constant byte = "Byte"
 constant Arithmetic = ("-", "*", "/", "%", "^")
 constant Sample = OrderFits(
 	ValueFits(
@@ -96,14 +97,23 @@ IsUnequal(left Text, right Text) Boolean
 	Sample.IsUnequal("List(Label)", "Numbers") and Sample.IsUnequal("Row", "Characters")
 	(Sample.IsUnequal("List(Label)", "Texts") or Sample.IsUnequal("Texts", "Characters")) is false
 	(Sample.IsUnequal("List(Row)", "Numbers") or Sample.IsUnequal("Row", "Bytes")) is false
+	Sample.IsUnequal("List(Letter)", "Texts") and Sample.IsUnequal("Characters", "List(Label)")
 	Sample.IsUnequal("List(Texts)", "Numbers") and Sample.IsUnequal("List(Numbers)", "Numbers") is false
 	kinds = (Hold(left), Hold(right))
 	isWrapped = left + right is not kinds.First + kinds.Last and IsLettered(kinds.First, kinds.Last)
 	elements = (Element(kinds.First), Element(kinds.Last))
+	spelled = (TypeName.Character, TypeName.Text)
+	isBoxed = elements.Sorted is spelled and (valued.Items(kinds.First) + valued.Items(kinds.Last)).Sorted is not spelled
 	isListed = valued.IsList(kinds.First) and valued.IsList(kinds.Last)
 	isOther = "" is not in elements and OperandFits(valued).IsUnlike(elements.First, elements.Last)
 	isNested = IsNested(left) is not IsNested(right) and valued.IsWrong(left, right) and valued.IsWrong(right, left)
-	left + right is in ("CharactersText", "TextCharacters") or isListed and (isWrapped or isOther or isNested)
+	left + right is in ("CharactersText", "TextCharacters") or isListed and (isWrapped or isOther or isNested or isBoxed)
+IsCoded(left Text, right Text) Boolean
+	Sample.IsCoded("Letter", "Number") and Sample.IsCoded("Number", "Character")
+	(Sample.IsCoded("Character", "Text") or Sample.IsCoded("Letter", "Row")) is false
+	Sample.IsCoded("Character", "Error") is false
+	kinds = (Hold(left), Hold(right))
+	TypeName.Character is in kinds and (TypeName.Number is in kinds or byte is in kinds)
 IsNested(list Text) Boolean
 	Sample.IsNested("List(Texts)") and Sample.IsNested("Texts") is false and Sample.IsNested("Text") is false
 	Sample.IsNested("Dictionary(Text, Number)") is false
@@ -124,7 +134,7 @@ IsUnspelled(type Text) Boolean
 	Sample.IsUnspelled("Texts") and Sample.IsUnspelled("Byte") and Sample.IsUnspelled("Row")
 	(Sample.IsUnspelled("Text") or Sample.IsUnspelled("Label") or Sample.IsUnspelled("Character")) is false
 	held = Hold(type)
-	valued.IsList(held) or held is in (TypeName.Number, TypeName.Boolean, "Byte")
+	valued.IsList(held) or held is in (TypeName.Number, TypeName.Boolean, byte)
 IsChosen(node Node, type Text) Boolean
 	Tones.IsChosen(LoneOperand.Read("tone"), "Tone") and Tones.IsChosen(LoneOperand.Read("Tone"), "Tone") is false
 	Tones.IsChosen(LoneOperand.Read("words"), "Texts") is false
@@ -136,8 +146,10 @@ IsMisfit(left Text, right Text, operator Text) Boolean
 	(Sample.IsMisfit("Characters", "Texts", "+") or Sample.IsMisfit("Booleans", "Booleans", "+")) is false
 	Sample.IsMisfit("Numbers", "Characters", "*") and Sample.IsMisfit("Numbers", "Range", "/")
 	(Sample.IsMisfit("Numbers", "Numbers", "*") or Sample.IsMisfit("Numbers", "Range", "+")) is false
+	Sample.IsMisfit("List(Letter)", "Texts", "+") and Sample.IsMisfit("Numbers", "List(Letter)", "+")
 	Sample.IsMisfit("Numbers", "Characters", "+") and Sample.IsMisfit("Numbers", "Characters", "-")
-	kinds = Text.Combine(valued.Items(left) + valued.Items(right))
+	kinds = Element(left) + ", " + Element(right)
 	isUncounted = right is TypeName.Range or kinds.EndsWith(", " + TypeName.Character)
-	isOther = kinds is in ("Character, Boolean", "Boolean, Character", "Number, Character")
+	isBoxed = kinds is "Character, Text" and valued.Items(left).First is not TypeName.Character
+	isOther = isBoxed or kinds is in ("Character, Boolean", "Boolean, Character", "Number, Character")
 	isOther or operator is in ("*", "/") and isUncounted

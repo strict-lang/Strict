@@ -41,6 +41,13 @@ constant Sided = IndexedValues(
 		List(Scope) + Scope("Limit", "3")
 	)
 )
+constant Boxing = IndexedValues(
+	TypeInference(
+		KnownTypes("Letter", Scope("character", TypeName.Character), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		KnownTypes.NoMembers
+	)
+)
+constant Eithers = Scope(("either", "letter"), ("List(Number or Text)", "Letter"))
 constant unknown = "Unknown"
 constant scalars = (TypeName.Number, "Boolean", TypeName.Character, "Byte")
 constant sideScope = Scope("other", "Side")
@@ -127,6 +134,7 @@ Spell(node Node) Text
 	named = isSpelled then instances.Name(node, inference, KnownTypes.NoMembers, KnownTypes.NoMembers) else ""
 	named is "" then node.text else named
 Spread(node Node, scope Scope, current Scope) Text
+	Boxing.Issue(Read("either.Index(letter)"), Eithers, Named).EndsWith("got a Letter for a Number or Text")
 	Typed.Issue(Read("name to Numbers"), Rows, Named) is Typed.Spread(Read("name to Numbers"), Rows, Named)
 	Typed.Spread(Read("name to Numbers"), Rows, Named).EndsWith("got a Text for a Numbers" + listsOnly)
 	Typed.Spread(Read("name to Texts"), Scope("name", TypeName.Character), Named).EndsWith(listsOnly)
@@ -202,13 +210,17 @@ Nest(node Node, scope Scope, current Scope) Text
 	element = Element(inference.TypeOf(node.children(isAsked then 1 else 0), scope, current), node.text)
 	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
 	fits = ListFits(inference.types)
-	isUnlike = BranchTypes(inference).IsSwapped(single, element)
 	kinds = Composition(inference.types)
+	held = kinds.Unwrap(single)
 	isWrong = fits.IsList(single) and ArgumentTypes(inference).IsWrongElement(single, element)
-	isLone = isWrong or kinds.Unwrap(single) is in ListFits.Plain + TypeName.Character
+	isLone = isWrong or held is in ListFits.Plain + TypeName.Character
+	isUnlike = BranchTypes(inference).IsSwapped(single, element) or kinds.IsUnpaired(single, element)
 	isRow = single is TypeName.Range and (node.text is "Insert" or node.text is not in signs and node.children.Length is 2)
-	isOther = isLone or isRow or isUnlike or fits.IsNested(element, single) or kinds.IsUnpaired(single, element)
-	fits.IsList(element) and isOther then argumentTypeMismatch + node + got + single + wanted + element else ""
+	if fits.IsList(element) and (isLone or isRow or isUnlike or fits.IsNested(element, single))
+		return argumentTypeMismatch + node + got + single + wanted + element
+	if element.IndexOf(MixedList.OrText) > 0 and held is TypeName.Character and single is not held
+		return argumentTypeMismatch + node + got + single + wanted + element
+	""
 Element(type Text, method Text) Text
 	Typed.Element("Dictionary(Text, Numbers)", "Add") + Typed.Element("Dictionary(Text, Numbers)", "Count") is "Numbers"
 	Typed.Nest(Read("rows.Remove(c)"), Rows.With("c", TypeName.Range), Named).EndsWith("got a Range for a Numbers")
