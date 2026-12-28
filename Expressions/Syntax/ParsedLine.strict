@@ -1,3 +1,8 @@
+constant reserved = ("to", "in", "let", "(", ")", ",") + (Keyword.And, Keyword.Constant, Keyword.Else, Keyword.For) + (
+	Keyword.Has, Keyword.If, Keyword.Is, Keyword.Mutable) + (Keyword.Not, Keyword.Or, Keyword.Return) + (
+	Keyword.Then, Keyword.With, Keyword.Xor)
+constant digits = "0123456789"
+constant unnamed = (NodeKind.Binary, NodeKind.List, NodeKind.Negate, NodeKind.Not, NodeKind.Number, NodeKind.Text)
 IsBrokenHeader(line Text) Boolean
 	ParsedLine.IsBrokenHeader("has count = 5 6") and ParsedLine.IsBrokenHeader("Go(a = 1 with a > 0 b) Number")
 	ParsedLine.IsBrokenHeader("has count = -1 with value.Bits is 32 and value > -2") is false
@@ -6,8 +11,9 @@ IsBrokenHeader(line Text) Boolean
 	ParsedLine.IsBrokenHeader("constant One = 1") is false
 	ParsedLine.IsBrokenHeader("constant None = Style()") is false and ParsedLine.IsBrokenHeader("has a = List()") is false
 	ParsedLine.IsBrokenHeader("	count = 5 6") is false
-	if line.StartsWith("	")
-		return false
+	ParsedLine.IsBrokenHeader("to") and ParsedLine.IsBrokenHeader(",") and ParsedLine.IsBrokenHeader("Run") is false
+	if line.StartsWith("	") or line is in reserved
+		return line is in reserved
 	for HeaderWords(HeaderTokens(Tokenizer(line).Tokens)).Values
 		if IsParsed(value.Replace("( )", "")) is false
 			return true
@@ -35,7 +41,8 @@ IsComplete(node Node) Boolean
 	ParsedLine.IsComplete(Node(NodeKind.Else, Keyword.Else))
 	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
 	ParsedLine.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
-	if node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children.First.text is not Keyword.Then
+	isUnasked = node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children.First.text is not Keyword.Then
+	if isUnasked or IsMisplaced(node)
 		return false
 	for node.children
 		if value.Kind is NodeKind.Missing and IsOperand(node, index)
@@ -43,6 +50,18 @@ IsComplete(node Node) Boolean
 		if IsComplete(value) is false
 			return false
 	true
+IsMisplaced(node Node) Boolean
+	(ParsedLine.IsParsed("a is 0 then a = 1") or ParsedLine.IsParsed("a = b = 5") or ParsedLine.IsParsed("a =")) is false
+	(ParsedLine.IsParsed("Log(5.)") or ParsedLine.IsParsed("Log(.5)") or ParsedLine.IsParsed("a = (1 = 1, 2)")) is false
+	ParsedLine.IsParsed("a.b(1) = Unit(c, d = 2)") and ParsedLine.IsParsed("a(1).b = c.Copy(d = 5)")
+	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
+		return node.text is "" or Tokenizer.IsWordCharacter(node.text(0)) is false or node.text(0) is in digits
+	for node.children
+		if value.Kind is NodeKind.Reassignment and node.Kind is not in (NodeKind.Call, NodeKind.MethodCall)
+			return true
+	isAssigning = node.Kind is in (NodeKind.Reassignment, NodeKind.Declaration) and node.children.Length > 0
+	isEmpty = isAssigning and node.children.Last.Kind is NodeKind.Missing
+	isEmpty or node.Kind is NodeKind.Reassignment and node.children.First.Kind is in unnamed
 IsOperand(node Node, position Number) Boolean
 	ParsedLine.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
 	ParsedLine.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false

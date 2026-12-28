@@ -8,9 +8,11 @@ IsOpening(line Text) Boolean
 IsStray(position Number) Boolean
 	Split.IsStray(2) and Split.IsStray(1) is false and Nesting(("Run", "\tif a", "\t\t1")).IsStray(2) is false
 	Nesting(("constant A = 5", "\t+ 6")).IsStray(1) and Nesting(("Total = 5", "\t+ 6")).IsStray(1)
+	Nesting(("Go", "\t\t1")).IsStray(1) and Nesting(("Go", "\tif a", "\t\t\t1")).IsStray(2)
 	previous = position > 0 then lines(position - 1) else ""
-	deeper = Nesting.Indent(lines(position)) > Nesting.Indent(previous)
-	deeper and (previous.StartsWith("\t") then IsOpening(previous.Trim) is false else IsWhole(previous))
+	difference = Nesting.Indent(lines(position)) - Nesting.Indent(previous)
+	isLeading = previous.StartsWith("\t") then IsOpening(previous.Trim) is false else IsWhole(previous)
+	difference > 1 or difference > 0 and isLeading
 IsWhole(line Text) Boolean
 	Nesting.IsWhole("has count = 5") and Nesting.IsWhole("Area = Width * 2") and Nesting.IsWhole("Next(add = 1) = add")
 	(Nesting.IsWhole("Next(add = 1) Number") or Nesting.IsWhole("Run") or Nesting.IsWhole("")) is false
