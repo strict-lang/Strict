@@ -5,13 +5,14 @@ constant returned = 2
 constant jumps = (InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
 constant placed = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
 constant stores = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
-constant silent = (InstructionType.Print, InstructionType.LoadConstantToRegister, InstructionType.Invoke)
+constant silent = (InstructionType.Print, InstructionType.LoadConstantToRegister, InstructionType.Invoke, InstructionType.CheckError)
 constant opening = InstructionEntry(InstructionType.StoreConstantToVariable, List(Text) + failed, (1, 0, -1, 0))
 constant closing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, failed), InstructionEntry.Return(0))
 constant Halves = ("Half(number Number) Number", "\tHalf(3) is 1.5", "\tnumber / 2", "Twice(number Number) Number", "\tTwice(3) is 6", "\tnumber * 2")
 constant Tested = TestCodegen(TypeCodegen("Strict/Halves", Halves, TypeCodegen.NoTypes, List(Text))).Entry
 constant Sample = TestPieces(Tested)
 constant store = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "a")
+constant caught = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, ErrorCodegen.Tested)
 constant load = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a")
 constant seventh = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 7)
 constant ninth = InstructionEntry.Jump(InstructionType.JumpEnd, 9)
@@ -68,7 +69,7 @@ IsPlain(steps List(InstructionEntry), cuts Numbers) Boolean
 	IsApart(steps, cuts)
 IsApart(steps List(InstructionEntry), cuts Numbers) Boolean
 	Sample.IsApart((store, load), List(Number) + 2) and Sample.IsApart((store, load), (1, 2)) is false
-	Sample.IsApart((store, store, load), (1, 3))
+	Sample.IsApart((store, store, load), (1, 3)) and Sample.IsApart((caught, checking), (1, 2))
 	mutable places = Dictionary(Text, Number)
 	mutable piece = 0
 	for steps
