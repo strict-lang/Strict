@@ -68,7 +68,7 @@ FindAll(text Text) Texts
 	Decimal.FindAll("1, 22 and 3.5") is ("1", "22", "3.5")
 	Regex("x*").FindAll("ab").Length is 3
 	Regex("a").FindAll("aa") is ("a", "a")
-	Regex("a*").FindAll("baaa") is ("", "aaa")
+	Regex("a*").FindAll("baaa") is ("", "aaa") and Regex("a*").FindAll("baac") is ("", "aa", "")
 	Regex("aba").FindAll("ababa") is ("aba")
 	Regex("").FindAll("ab") is ("", "", "")
 	for Spans(text, false)
@@ -119,8 +119,11 @@ Spans(text Text, withGroups = true) List(Numbers)
 	machine = Machine(text)
 	mutable spans = List(Numbers)
 	mutable found = Next(machine, 0, withGroups)
+	mutable end = Number.NotFound
 	for as long as found.Length > 0
-		spans = spans + found
+		if found(1) > end
+			spans = spans + found
+		end = found(1)
 		after = found(1) > found(0) then found(1) else found(1) + 1
 		found = found(1) < text.Length then Next(machine, after, withGroups) else List(Number)
 	spans

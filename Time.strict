@@ -49,8 +49,10 @@ Clock Numbers
 	((ofDay / hour).Floor, ((ofDay % hour) / minute).Floor, ofDay % minute)
 IsoDate Text
 	Moment.IsoDate is "2023-11-14"
+	Time(-61852118400).IsoDate is "0009-12-26" and Time(-62400000000).IsoDate is "-0008-08-15"
 	date = Date
-	date(0) + "-" + Pad(date(1)) + "-" + Pad(date(2))
+	year = date(0).Absolute
+	(date(0) < 0 then "-" else "") + Pad((year / 100).Floor) + Pad(year % 100) + "-" + Pad(date(1)) + "-" + Pad(date(2))
 IsoTime Text
 	Moment.IsoTime is "22:13:20"
 	clock = Clock
