@@ -1,0 +1,12 @@
+constant whole = "(%argc, %argv)"
+constant skipped = "    %argskip# = arith.constant # : i32\n    %argleft# = arith.subi %argc, %argskip# : i32"
+constant rest = "    %argrest# = llvm.getelementptr %argv[#] : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr"
+Behind(read Texts, index Number) Texts
+	ListArgument.Behind(List(Text) + "a(%argc, %argv)", 0) is ("a(%argc, %argv)")
+	ListArgument.Behind(("a", "b"), 1) is ("a", "b")
+	ListArgument.Behind(List(Text) + "a(%argc, %argv)", 2).Last is "a(%argleft2, %argrest2)"
+	ListArgument.Behind(List(Text) + "a(%argc, %argv)", 2).First is "    %argskip2 = arith.constant 2 : i32"
+	if index is 0 or read.Length is not 1
+		return read
+	moved = read.First.Replace(whole, "(%argleft" + index + ", %argrest" + index + ")")
+	(skipped + "\n" + rest).Replace("#", index to Text).Split("\n") + moved

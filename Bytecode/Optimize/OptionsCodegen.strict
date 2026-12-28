@@ -8,6 +8,9 @@ constant Rendering = OptionsCodegen(Automatic(File("Examples/Rendering.strict").
 constant settingsParsed = Settings.Parsed
 constant parsedText = "Parsed"
 constant usageText = "Usage"
+constant helping = "constant Help = "
+constant many = 1000
+constant Helped = OptionsCodegen(Automatic(("constant Help = List(Text) + \"How many\"", "has count = 5", "has file = \"a\""), "Helped", Instantiation.Pairing), "Examples")
 Lines(names Texts) Texts
 	Settings.Lines(List(Text)).Length is 0
 	Settings.Lines((parsedText, usageText)).Length is 5
@@ -84,13 +87,31 @@ Descriptions(prefix Text) Texts
 	MemberDescriptions(prefix, Members)
 MemberDescriptions(prefix Text, members List(OptionMember)) Texts
 	Settings.MemberDescriptions("", Settings.Members).First is "\"\""
-	help = Text.Combine(automatic.lines, "\n").IndexOf("constant Help =") >= 0 then prefix + "Help" else ""
+	Helped.MemberDescriptions("", Helped.Members) is ("Help(0)", "\"\"")
+	help = Help is "" then "" else prefix + "Help"
+	told = help is "" then 0 else Count(Parser(Tokenizer(Help).Tokens).Parse)
 	mutable plain = 0
 	mutable described = List(Text)
 	for members
-		described = described + value.Describe(help, plain)
+		described = described + value.Describe(plain < told then help else "", plain)
 		plain = plain + (value.IsNested then 0 else 1)
 	described
+Help Text
+	Settings.Help is "" and Helped.Help is "List(Text) + \"How many\""
+	for automatic.lines
+		if value.StartsWith(helping)
+			return value.Substring(helping.Length)
+	""
+Count(help Node) Number
+	Settings.Count(Parser(Tokenizer("(\"a\", \"b\")").Tokens).Parse) is 2
+	Settings.Count(Parser(Tokenizer("List(Text) + \"a\"").Tokens).Parse) is 1
+	Settings.Count(Parser(Tokenizer("Texts").Tokens).Parse) is many
+	if help.Kind is NodeKind.Binary and help.text is "+"
+		return Count(help.children.First) + Count(help.children.Last)
+	if help.Kind is NodeKind.Text
+		return 1
+	isEmpty = help.Kind is NodeKind.Call and help.text is TypeName.List
+	help.Kind is NodeKind.List then help.children.Length else (isEmpty then 0 else many)
 Quote(texts Texts) Texts
 	Settings.Quote(("a", "b")) is ("\"a\"", "\"b\"")
 	for texts

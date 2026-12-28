@@ -43,6 +43,17 @@ constant poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
 constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
 constant Unoptimized = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"optnone\", \"noinline\"]} {"
 constant arg = "%arg"
+constant unread = ProgramEntry(
+	EmitFunction(
+		Framed.entry,
+		method = MethodEntry(
+			"Run",
+			List(MemberEntry) + MemberEntry("text", "Strict/Character", List(InstructionEntry), false),
+			"Strict/Number",
+			List(InstructionEntry)
+		)
+	)
+)
 constant equals = " = "
 constant assigned = " = arith.constant "
 constant argText = "    %arg"
@@ -157,13 +168,17 @@ Arguments Texts
 	Counted.Arguments.Length is 0
 	Framed.Arguments.Last is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
 	foldered.Arguments.Last is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
-	Mixed.Arguments.Length is 4
+	Mixed.Arguments.Length is 7 and Text.Combine(Mixed.Arguments).IndexOf("_numbers(%argleft1, %argrest1)") > 0
+	unread.Arguments.Last.StartsWith("unsupported: Run can not read text Character")
+	issue = RunArguments.Issue(entry.method.parameters)
+	if issue is not ""
+		return List(Text) + issue
 	mutable lines = List(Mutable(Text))
 	for entry.method.parameters
 		kind = TypeEntry.ShortName(value.typeName)
 		isDefaulted = value.initial.Length > 0 and kind is in (TypeName.Number, TypeName.Boolean, TypeName.Text)
-		name = arg + index + (isDefaulted then "given" else "")
-		lines = lines + Argument(kind, index, name) + (isDefaulted then Default(value, index) else List(Text))
+		read = ListArgument.Behind(Argument(kind, index, arg + index + (isDefaulted then "given" else "")), index)
+		lines = lines + read + (isDefaulted then Default(value, index) else List(Text))
 	lines
 Default(parameter MemberEntry, index Number) Texts
 	Framed.Default(Frames, 0).First is "    %arg0slot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"

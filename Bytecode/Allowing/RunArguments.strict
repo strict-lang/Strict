@@ -1,0 +1,13 @@
+constant Lists = ("Numbers", "List(Number)", "Bytes", "List(Byte)", "Texts", "List(Text)")
+constant Plain = (TypeName.Number, TypeName.Text, TypeName.Boolean, "File", "Path")
+constant advice = ", take a Text, Number, Boolean, File or Path, as last parameter also a list of texts or numbers"
+constant counted = MemberEntry("count", "Strict/Number", List(InstructionEntry), false)
+Issue(parameters List(MemberEntry)) Text
+	RunArguments.Issue((counted, MemberEntry.NumbersMember)) is "" and RunArguments.Issue(List(MemberEntry)) is ""
+	RunArguments.Issue((MemberEntry.NumbersMember, counted)).StartsWith("unsupported: Run can not read numbers List(")
+	RunArguments.Issue(List(MemberEntry) + MemberEntry(counted, typeName = "Strict/Size")).IndexOf(" count Size from") > 0
+	for parameters
+		kind = TypeEntry.ShortName(value.typeName)
+		if (kind is in Plain or kind is in Lists and index is parameters.Length - 1) is false
+			return "unsupported: Run can not read " + value.Name + " " + kind + " from the command line" + advice
+	""
