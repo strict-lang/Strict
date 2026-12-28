@@ -1,0 +1,32 @@
+has word Text
+Letters Characters
+	SpelledLetters("ab").Letters to Text is "(a, b)"
+	(SpelledLetters("ab").Letters + SpelledLetters("c").Letters) to Text is "(a, b, c)"
+	word.characters
+FirstLetters(isFirst Boolean) Characters
+	SpelledLetters("ab").FirstLetters(false) to Text is "(b, a)"
+	SpelledLetters("ab").FirstLetters(true) to Text is "(a, b)"
+	isFirst then word.characters else (word(1), word(0))
+Twice Characters
+	SpelledLetters("ab").Twice to Text is "(a, b, a, b, a)"
+	kept = word.characters
+	kept + kept + kept(0)
+Grown Characters
+	SpelledLetters("ab").Grown to Text is "(a, b, a)"
+	mutable all = word.characters
+	all.Add(word(0))
+	all
+Rows List(Characters)
+	SpelledLetters("ab").Rows to Text is "((a, b), (a, b), (a, b))"
+	mutable rows = List(Characters)
+	for 2
+		rows.Add(word.characters)
+	rows + word.characters
+Mapped Dictionary(Text, Characters)
+	SpelledLetters("ab").Mapped to Text is "((ab, (a, b)))"
+	mutable all = Dictionary(Text, Characters)
+	all.Add(word, word.characters)
+	all
+IsSpelled(texts) Boolean
+	SpelledLetters("ab").IsSpelled(("a", "b")) and SpelledLetters("ab").IsSpelled(("b", "a")) is false
+	word.characters is texts

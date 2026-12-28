@@ -8,6 +8,9 @@ constant Split = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))").Block(
 constant Reused = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))", "	part").Block(1, 1)
 constant Looped = BodyParser("Run", "	part = (1, a)", "	for 3", "		F(part + (3, 4))").Block(1, 1)
 constant Joining = Parser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
+constant viewed = " viewed"
+constant Letters = Node(NodeKind.Member, "characters", Node(NodeKind.Identifier, "word"))
+constant Spelled = CodeBlock.Empty.Declare("word", TypeName.Text)
 constant Converting = Parser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
 Edit(node Node, block CodeBlock) CodeBlock
 	Plain.Edit(adding, ListCodegen.Owned).instructions.Last.kind is InstructionType.Add
@@ -95,7 +98,29 @@ Tell(node Node, wanted Text, block CodeBlock) Node
 	source = values.TypeOf(node, block)
 	isTexts = types.IsPlural(wanted) and types.ElementType(wanted) is TypeName.Text and types.IsPlural(source)
 	isTold = isTexts and types.ElementType(source) is in (TypeName.Number, TypeName.Boolean)
-	isTold then Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, wanted)), node.line) else node
+	told = isTold then Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, wanted)), node.line) else node
+	wanted is TypeName.Text then told else Own(told, block)
+Own(node Node, block CodeBlock) Node
+	Plain.Own(Letters, Spelled).Kind is NodeKind.Converted and Plain.Own(Letters, CodeBlock.Empty) is Letters
+	constant kept = Node(NodeKind.Identifier, "kept")
+	Plain.Own(kept, Plain.View("kept", Letters, Spelled)).Kind is NodeKind.Converted
+	Plain.Own(kept, Plain.View("kept", kept, Spelled)) is kept
+	Plain.Own(Node(NodeKind.Binary, Keyword.Then, (kept, Letters)), Spelled).children(1).Kind is NodeKind.Converted
+	if node.Kind is NodeKind.Binary and node.text is in (Keyword.Then, Keyword.Else)
+		return Node(node.Kind, node.text, (Own(node.children(0), block), Own(node.children(1), block)), node.line)
+	constant letter = Node(NodeKind.Identifier, Implicit.Value)
+	IsView(node, block) then Node(NodeKind.Converted, "Characters", (node, letter), node.line) else node
+IsView(node Node, block CodeBlock) Boolean
+	Plain.IsView(Letters, Spelled) and Plain.IsView(Letters.children.First, Spelled) is false
+	if node.Kind is NodeKind.Member and node.text is "characters"
+		return values.TypeOf(node.children(0), block) is TypeName.Text and values.target.TypeName is not TypeName.Text
+	node.Kind is NodeKind.Identifier and block.scope.TypeOf(node.text + viewed) is viewed
+View(name Text, assigned Node, block CodeBlock) CodeBlock
+	Plain.View("kept", Letters, Spelled).scope.TypeOf("kept" + viewed) is viewed
+	Plain.View("kept", ValueCodegen.One, Spelled).scope is Spelled.Declare("kept", TypeName.Number).scope
+	Plain.View("kept", Plain.Own(Letters, Spelled), Spelled).scope.TypeOf("kept") is "Characters"
+	typed = block.Declare(name, values.TypeOf(assigned, block))
+	IsView(assigned, block) then typed.Declare(name + viewed, viewed) else typed
 Uses(node Node, name Text) Number
 	Plain.Uses(Reused.children(1), "part") is 1
 	Plain.Uses(Reused.children(1), "other") is 0

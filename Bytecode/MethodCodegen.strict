@@ -216,7 +216,7 @@ Declare(block CodeBlock, name Text, assigned Node, isMutable Boolean) CodeBlock
 	Plain.Assignment(Node(NodeKind.Declaration, "let a", One), CodeBlock.Empty).scope.TypeOf("a mutable") is ""
 	Plain.Declare(CodeBlock.Empty.Declare("x", numbers), "a", NoNode, false).Owns("a") is false
 	Plain.Declare(CodeBlock.Empty, "a", ErrorCodegen.Greeting, false).scope.TypeOf("a fallible") is "fallible"
-	typed = block.Declare(name, values.TypeOf(assigned, block))
+	typed = ListJoins(values).View(name, assigned, block)
 	shared = typed.Sharing(name, ListCodegen(values).IsNew(assigned) is false)
 	ErrorScope(values).Declare(name, assigned, isMutable, shared)
 StoreConstant(load InstructionEntry, name Text) InstructionEntry

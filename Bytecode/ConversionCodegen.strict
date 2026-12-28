@@ -161,7 +161,8 @@ Assign(node Node, block CodeBlock) Node
 	Plain.Assign(Node(NodeKind.Declaration, "a", PairParts.Mixed), Lettered).children(0).children(0).text is "to"
 	last = node.children.Last
 	isTyped = node.Kind is NodeKind.Declaration and node.children.Length is 2 and last.Kind is NodeKind.Type
-	right = PairParts(values).Align(isTyped then node.children(0) else last, block)
+	given = PairParts(values).Align(isTyped then node.children(0) else last, block)
+	right = node.text.StartsWith("let ") then given else ListJoins(values).Own(given, block)
 	if node.Kind is NodeKind.Declaration
 		return isTyped then Convert(right, last.text, block) else right
 	target = node.children(0)
@@ -304,7 +305,9 @@ Want(node Node, type Text, block CodeBlock) Node
 	source = values.TypeOf(node, block)
 	isLimited = StepRounding(values).Limit(node, type, block) is not ""
 	if type.IndexOf(orText) > 0
-		return isLimited then Convert(node, type, block) else KindTests(values).Mark(node, type, block)
+		return isLimited then Convert(node, type, block) else KindTests(values).Mark(
+			ListJoins(values).Own(node, block), type, block
+		)
 	place = types.IsPlural(source) then PairParts(values).Hold(type) else type
 	isListed = types.IsPlural(place) and types.IsPlural(source)
 	wanted = isListed then types.ElementType(place) else type
@@ -312,7 +315,7 @@ Want(node Node, type Text, block CodeBlock) Node
 	isRanged = source is TypeName.Range and types.IsPlural(type)
 	isOther = PairParts(values).IsOther(given, wanted) or isLimited or isRanged
 	if isOther is false or BranchValues.Returning.IsValue(node) is false
-		return node
+		return ListJoins(values).Own(node, block)
 	spread = isListed then Convert(node, place, block) else node
 	isListed and StepRounding(values).Limit(spread, type, block) is "" then spread else Convert(spread, type, block)
 ConvertReturn(node Node, block CodeBlock) Node
@@ -331,7 +334,7 @@ Operand(node Node, block CodeBlock) Node
 	Plain.Operand(Node(NodeKind.MethodCall, "Add", Nesting.children), nested) is Nesting.children.Last
 	types = values.inference.types
 	listType = values.TypeOf(node.children(0), block)
-	operand = node.children(1)
+	operand = ListJoins(values).Own(node.children(1), block)
 	if IsElement(listType, operand, block)
 		element = Want(operand, types.ElementType(listType), block)
 		return node.Kind is NodeKind.MethodCall then element else Node(NodeKind.List, "", List(Node) + element)

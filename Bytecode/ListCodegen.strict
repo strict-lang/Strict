@@ -111,7 +111,7 @@ Copy(node Node, block CodeBlock) CodeBlock
 	Plain.Copy(ValueCodegen.Edits(0), Shared).instructions(2).kind is InstructionType.Add
 	constant mixed = CodeBlock.Empty.Declare("values", "List(Any)").Sharing("values", true)
 	Plain.Copy(ValueCodegen.Edits(0), mixed).instructions(2).texts.Length is 1
-	list = values.Expression(node.children(0), block)
+	list = values.Expression(ListJoins(values).Own(node.children(0), block), block)
 	operand = ConversionCodegen(values).Operand(node, block)
 	type = values.TypeOf(node.children(0), block)
 	isElement = ConversionCodegen(values).IsElement(type, operand, block)

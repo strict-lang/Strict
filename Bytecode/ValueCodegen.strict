@@ -323,4 +323,5 @@ Elements ListCodegen
 TypeOf(node Node, block CodeBlock) Text
 	Plain.Call(Node(NodeKind.MethodCall, "Add", (Ones, One)), CodeBlock.Empty).instructions.Last.texts(1) is "Add"
 	Plain.TypeOf(Node(NodeKind.Number, "1"), CodeBlock.Empty) is "Number"
-	inference.TypeOf(node, block.scope, methods)
+	Plain.TypeOf(Node(NodeKind.Converted, "Characters", (NoNode, NoNode)), CodeBlock.Empty) is "Characters"
+	node.Kind is NodeKind.Converted then node.text else inference.TypeOf(node, block.scope, methods)

@@ -70,7 +70,7 @@ Operation(node Node, block CodeBlock) CodeBlock
 		return KindTests(values).EmitTest(node, block)
 	if IsComposite(node, block)
 		return Composite(node, block)
-	left = ErrorCodegen(values).Compare(node, node.children(0), block)
+	left = ErrorCodegen(values).Compare(node, ListJoins(values).Own(node.children(0), block), block)
 	right = ErrorCodegen(values).Right(node, left)
 	registers = (left.Result, right.Result, right.register)
 	collection = values.TypeOf(node.children(0), block)
@@ -301,7 +301,7 @@ Compare(node Node, block CodeBlock) CodeBlock
 	isCompared = node.Kind is NodeKind.Binary and node.text is in (Keyword.Is, Keyword.IsNot, "<", ">")
 	isPlain = Decide(node, block) is "" and KindTests(values).IsRuntime(node, block) is false
 	isComparison = isCompared and isPlain and IsCustom(node, block) is false
-	operand = isComparison then node.children(0) else node
+	operand = isComparison then ListJoins(values).Own(node.children(0), block) else node
 	errors = ErrorCodegen(values)
 	left = errors.Compare(node, operand, block)
 	truth = InstructionEntry.LoadBoolean(left.register, true)
