@@ -1,5 +1,6 @@
 has before Dictionary(Text, Text)
 constant Everything = "?"
+constant Unknown = List(Text) + Everything
 constant Tuned = ConstantReach(
 	Dictionary(
 		(BodyReuse.ConstantKey + "Tune.strict", "constant Step = 3\nconstant Label = \"a\""),

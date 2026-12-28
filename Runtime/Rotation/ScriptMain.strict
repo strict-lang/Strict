@@ -1,0 +1,21 @@
+has source Text
+has lines Texts
+has Entry TypeEntry
+has isLinking = false
+constant Empty = ScriptMain("", List(Text), TypeEntry.HelloLogger)
+constant sample = ScriptMain(Empty, source = "./A.strict", lines = ("Run", "\t1"))
+IsOf(file Text, current Texts, isLinked Boolean) Boolean
+	sample.IsOf("./A.strict", ("Run", "\t1"), false) and Empty.IsOf("", List(Text), false) is false
+	sample.IsOf("./A.strict", ("Run", "\t2"), false) is false and sample.IsOf("./B.strict", ("Run", "\t1"), false) is false
+	sample.IsOf("./A.strict", ("Run", "\t1"), true) is false
+	source is not "" and source is file and isLinking is isLinked and lines is current
+Keep(reached Texts) ScriptMain slow
+	constant hello = "./Examples/HelloLogger.strict"
+	constant stored = ScriptMain(sample, source = hello, lines = Fusion.Read(hello))
+	sample.Keep(List(Text)) is sample and stored.Keep(List(Text) + "./B.strict") is stored
+	sample.Keep(List(Text) + "./B.strict") is Empty
+	stored.Keep(List(Text) + hello) is Empty and stored.Keep(List(Text) + ConstantReach.Everything) is Empty
+	if reached.Length is 0
+		return value
+	isReached = source is in reached or ConstantReach.Everything is in reached
+	isReached or Fusion.Read(source) is not lines then Empty else value

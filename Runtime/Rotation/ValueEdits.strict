@@ -1,0 +1,89 @@
+has base ScriptBase
+has next ScriptBase
+constant opening = "\nconstant "
+constant folder = "obj/output/ValueEdits/"
+constant tuneFile = folder + "Tune.strict"
+constant useFile = folder + "Use.strict"
+constant farFile = folder + "Far.strict"
+constant paths = (tuneFile, useFile, farFile)
+constant isMade = Directory.Create(folder) is not Error and File(farFile).Write("Run Number\n\t1") is not Error
+constant isUsed = isMade and File(useFile).Write("Run Number\n\tTune.Step + 1") is not Error
+constant isWritten = isUsed and File(tuneFile).Write("constant Step = 3\nRun Number\n\t1") is not Error
+constant before = isWritten then ScriptBase.Of(paths).Record(ScriptBase.Empty) else ScriptBase.Empty
+constant Unchanged = ValueEdits(before, before)
+Write(text Text, users = "Run Number\n\tTune.Step + 1") ValueEdits slow
+	before.files.Length is 3 and Unchanged.Write("constant Step = 3\nRun Number\n\t1").next.signs is before.signs
+	ignore(File(useFile).Write(users))
+	ignore(File(tuneFile).Write(text))
+	ValueEdits(before, ScriptBase.Of(paths).Record(before))
+Reach(source Text) Texts slow
+	Unchanged.Reach(farFile).Length is 0
+	Unchanged.Write("constant Step = 3\nRun Number\n\t2").Reach(farFile).Length is 0
+	Unchanged.Write("constant Step = 4\nRun Number\n\t2").Reach(farFile) is (tuneFile, useFile)
+	Unchanged.Write("constant Step = 400\nRun Number\n\t1").Reach(farFile) is ConstantReach.Unknown
+	Unchanged.Write("constant Step = 4\nRun Text\n\t\"1\"").Reach(farFile) is ConstantReach.Unknown
+	constant headed = Unchanged.Write("constant Step = 4\nRun(more = Step) Number\n\t1")
+	headed.Reach(farFile) is ConstantReach.Unknown
+	ValueEdits(ScriptBase.Empty, before).Reach(farFile) is ConstantReach.Unknown
+	if base.files is not next.files
+		return ConstantReach.Unknown
+	changed = FindSigned
+	for changed
+		if IsValued(value) is false
+			return ConstantReach.Unknown
+	changed.Length is 0 then changed else Spread(changed, source)
+FindSigned Texts slow
+	Unchanged.FindSigned.Length is 0
+	Unchanged.Write("constant Step = 4\nRun Number\n\t1").FindSigned is List(Text) + tuneFile
+	signing = LinkSignature(base.files)
+	for base.files
+		if base.stamps(index) is not next.stamps(index) and signing.HasSigChange(value, base.signs, index)
+			value
+IsValued(file Text) Boolean slow
+	Unchanged.Write("constant Step = 4\nRun Number\n\t1").IsValued(tuneFile)
+	Unchanged.Write("constant Step = 4\nRun Text\n\t\"1\"").IsValued(tuneFile) is false
+	Unchanged.Write("constant Step = \"a\"\nRun Number\n\t1").IsValued(tuneFile) is false
+	lines = Fusion.Read(file)
+	old = Restore(Text.Combine(lines, "\n"), file).Split("\n")
+	isOnlyValue = HashCode(KeptInference.Empty.Signature(old)).Absolute is base.signs(base.files.Index(file))
+	isSameKind = KeptInference.Empty.Signature(old, true) is KeptInference.Empty.Signature(lines, true)
+	isOnlyValue and isSameKind and ChangedTypes.IsDeriving(file, base.files) is false
+Restore(text Text, file Text) Text
+	constant tuned = Unchanged.Write("constant Step = 4\nRun Number\n\t1")
+	tuned.Restore("has a\nconstant Step = 4\nRun", tuneFile) is "has a\nconstant Step = 3\nRun"
+	Unchanged.Restore("Run", farFile) is "Run"
+	key = BodyReuse.ConstantKey + file
+	entries = ConstantReach.Entries(next.constants(key))
+	mutable restored = "\n" + text + "\n"
+	for ConstantReach.Entries(base.constants(key))
+		if index < entries.Length and value is not entries(index)
+			restored = restored.Replace(opening + entries(index) + "\n", opening + value + "\n")
+	restored.Substring(1, restored.Length - 2)
+Spread(changed Texts, source Text) Texts slow
+	Unchanged.Write("constant Step = 4\nRun Number\n\t1", "Run(more = Tune.Step) Number\n\tmore").Spread(
+		List(Text) + tuneFile, farFile) is ConstantReach.Unknown
+	Unchanged.Write("constant Step = 4\nRun Number\n\t1").Spread(List(Text) + tuneFile, useFile) is (tuneFile, useFile)
+	reach = ConstantReach(base.constants)
+	names = reach.FindChanged(changed)
+	if ConstantReach.Everything is in names
+		return names
+	reached = reach.Grow(NamedConstants.Of(reach.Declared, names))
+	users = (changed + reach.Users(base.files + (List(Text) + source - base.files), reached)).Unique
+	for users
+		if value is not ConstantReach.Everything and IsHeaded(Fusion.Read(value), ResolveCheck.TypeName(value), reached)
+			return ConstantReach.Unknown
+	users
+IsHeaded(lines Texts, owner Text, reached NamedConstants) Boolean
+	constant tuned = NamedConstants.Of(Dictionary(("Tune.Step", 1)), List(Text) + "Tune.Step")
+	Unchanged.IsHeaded(("has a = Tune.Step", "Run"), "Use", tuned) and Unchanged.IsHeaded("Run(a = Step)", "Tune", tuned)
+	Unchanged.IsHeaded(("has Step = 1", "constant B = Tune.Step", "Run", "\tTune.Step"), "Use", tuned) is false
+	for lines - BodyReuse.ConstantLines(lines)
+		if value.StartsWith("\t") is false and reached.IsNamed(owner, Given(value))
+			return true
+	false
+Given(header Text) Text
+	Unchanged.Given("has Step = 2") is "= 2" and Unchanged.Given("Run(Step Number)") is ""
+	Unchanged.Given("Run(a Number with value < Tune.Step, b = 1)") is "with value < Tune.Step, b = 1)"
+	starts = (header.IndexOf(" = "), header.IndexOf(" with "))
+	first = starts.First < 0 or starts.Last >= 0 and starts.Last < starts.First then starts.Last else starts.First
+	first < 0 then "" else header.Substring(first + 1)

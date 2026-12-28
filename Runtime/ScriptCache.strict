@@ -26,6 +26,12 @@ constant asking = ("has number", "Asked Number", "\tValued(7).Best")
 constant askingMore = ("has number", "Asked Number", "\tValued(17).Best")
 constant valuedFile = "./obj/ScriptTypes/Valued.strict"
 constant askingFile = "./obj/ScriptTypes/Asking.strict"
+constant tunedFile = "./obj/ScriptTypes/Tuned.strict"
+constant steppingFile = "./obj/ScriptTypes/Stepping.strict"
+constant tuningFile = "./obj/ScriptTypes/Tuning.strict"
+constant stepping = ("has number", "Next Number", "\tTuned.Step + number")
+constant tuning = ("Run Number", "\tStepping(1).Next + Tuned.Step")
+constant steppingOnly = ("Run Number", "\tStepping(1).Next")
 constant chain = ("has first = \"a\"", "has second = first + \"b\"", "Both Text", "\tsecond")
 constant chaining = ("Run Text", "\tChain.second")
 constant askingBase = ("Run", "\tif Regex(\"a\").IsMatch(\"b\")", "\t\treturn Error(\"Matched\")")
@@ -100,16 +106,23 @@ GenericsOf(knownTypes KnownTypes) Texts
 		if TypeName.Generic is in knownTypes.members(index).types or TypeName.Generic is in knownTypes.methods(index).types
 			value
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
-	next = ScriptBase.Of(baseFiles)
-	nextInference = kept.Infer(next, inference, currentRoot)
+	next = ScriptBase.Of(baseFiles).Record(kept)
+	reached = ValueEdits(kept, next).Reach(kept.program.source)
+	nextInference = kept.Infer(next, inference, currentRoot, reached)
 	isOwn = signatures.Length > 0 and kept.files is baseFiles
 	read = isOwn then ScriptDisk.Missing else ScriptDisk(currentRoot).Read(next)
-	loaded = read.entries.Length > 0 then read else kept.Carry(LinkRound(read.linker, BaseRaw, signatures), next)
+	loaded = read.entries.Length > 0 then read else kept.Carry(
+		LinkRound(read.linker, BaseRaw, signatures), next, reached
+	)
 	mutable nextKnown = Dictionary(Text, TypeEntry)
 	for loaded.signatures
 		nextKnown(value) = loaded.entries(index)
 	raw = loaded.entries.Length > 0 then List(TypeEntry) + TypeEntry.HelloLogger + loaded.entries else List(TypeEntry)
-	renewed = read.entries.Length > 0 then next else ScriptBase(next, stale = signatures - loaded.signatures)
+	renewed = ScriptBase(
+		next,
+		stale = read.entries.Length > 0 then List(Text) else signatures - loaded.signatures,
+		program = kept.program.Keep(reached)
+	)
 	ScriptCache(
 		currentRoot, currentFolder, renewed, nextInference, nextKnown, raw,
 		isCarried = isOwn,
@@ -182,14 +195,27 @@ MethodTargets(entries List(TypeEntry)) Texts
 		for value.methods
 			result.Add(entryName + "." + value.Name)
 	result
-Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache
+Linked(entry TypeEntry, main TypeCodegen, source Text) ScriptCache native
+	File(tunedFile).Write("constant Step = 3") is not Error and File(steppingFile).Write(stepping) is not Error
+	constant tuned = Empty.RanLines(tuning, List(VmValue), ".", Logger, tuningFile)
+	tuned.code is 7 and File(tunedFile).Write("constant Step = 5") is not Error and (
+		tuned.RanLines(tuning, List(VmValue), ".", Logger, tuningFile).code is 11)
+	constant through = Empty.RanLines(steppingOnly, List(VmValue), ".", Logger, tuningFile)
+	through.code is 6 and File(tunedFile).Write("constant Step = 7") is not Error and (
+		through.RanLines(steppingOnly, List(VmValue), ".", Logger, tuningFile).code is 8)
+	File(steppingFile).Write("has number\nconstant added = 4\nNext Number\n\tnumber + added") is not Error
+	constant within = Empty.RanLines(steppingOnly, List(VmValue), ".", Logger, tuningFile)
+	File(steppingFile).Write("has number\nconstant added = 9\nNext Number\n\tnumber + added") is not Error
+	within.code is 5 and within.RanLines(steppingOnly, List(VmValue), ".", Logger, tuningFile).code is 10
+	File(steppingFile).Write("has number\nconstant added = 9\nNext Text\n\tnumber + added") is not Error
+	within.RanLines(steppingOnly, List(VmValue), ".", Logger, tuningFile).code is 1
 	fast = Linker(root, main, known, BinarySources(kept.files), isFast = true)
 	seeded = kept.Renew(LinkRound(fast, (List(TypeEntry) + entry) + BaseRaw, signatures))
 	round = seeded.linker.Link(seeded.entries, seeded.signatures)
 	if round is Error
 		logger.Log(kept.Locate(round.Name, source))
 		return ScriptCache(value, code = 1)
-	if FileCompiler.Check(round.linker, round.entries, source, inference).Length is 0
+	if FileCompiler.Check(Linker(round.linker, Known = known), round.entries, source, inference).Length is 0
 		return ScriptCache(value, code = 1)
 	nextMachine = isLinking then unmade else outer.Execute.Start(round.entries, Scripted.Path, false, true)
 	mutable nextKnown = known
@@ -282,16 +308,19 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	if base.code > 0
 		return ScriptCache(value, code = 1)
 	name = ScriptBase.Name(source, currentRoot)
+	isMain = base.kept.program.IsOf(source, lines, isLinking)
 	merged = base.MergedInference(lines, TypeEntry.ShortName(name))
-	if base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
+	if isMain is false and base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
 	names = (FileCompiler.FullNames(base.kept.files, currentRoot) + name).Unique
-	main = TypeCodegen(
+	codegen = TypeCodegen(
 		name, lines, merged, names, isLinking,
 		MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)
 	)
-	entry = main.Entry
+	entry = isMain then base.kept.program.Entry else codegen.Entry
 	if entry is Error
 		logger.Log(base.kept.Locate(entry.Name, source, lines))
 		return ScriptCache(base, code = 1)
-	base.Ran(entry, main, texts, source)
+	ScriptCache(
+		base, kept = ScriptBase(base.kept, program = ScriptMain(source, lines, entry, isLinking))
+	).Ran(entry, codegen, texts, source)

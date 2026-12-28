@@ -6,6 +6,7 @@ constant Worth = "// worth the GPU"
 constant idle = "module {\n}"
 constant worthy = "module {\n" + Worth + "\n}"
 constant callPrefix = "call "
+constant launching = callPrefix + "@strict_gpu_"
 constant switch = Process.Variable("STRICT_GPU")
 Part(function EmitFunction) Text
 	Doubled.StartsWith(DeviceEmit.DoublingHeader)
@@ -80,9 +81,21 @@ IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
 	DeviceParts.IsNativeCalled("x = func.call " + TensorEmission.MatrixMarker + "y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false
-	if program.IndexOf(callPrefix + TensorEmission.MatrixMarker) >= 0
+	launched = FindLaunched(program)
+	if TensorEmission.MatrixMarker is in launched
 		return true
 	for TensorEmission.Kinds
-		if program.IndexOf(callPrefix + TensorEmission.Attending.Marker(value)) >= 0
+		if TensorEmission.Attending.Marker(value) is in launched
 			return true
 	false
+FindLaunched(program Text) Texts
+	DeviceParts.FindLaunched("func.func private @strict_gpu_log(").Length is 0
+	constant pair = DeviceParts.FindLaunched("func.call @strict_gpu_log(a\nfunc.call @strict_gpu_ptx(b")
+	pair is ("@strict_gpu_log(", "@strict_gpu_ptx(")
+	mutable found = List(Mutable(Text))
+	mutable at = program.IndexOf(launching)
+	for as long as at >= 0
+		start = at + callPrefix.Length
+		found.Add(program.Substring(start, program.IndexOf("(", start) + 1 - start))
+		at = program.IndexOf(launching, start)
+	found

@@ -2,6 +2,8 @@ has files Texts
 has stamps Numbers
 has signs Numbers
 has stale = List(Text)
+has constants = Dictionary(Text, Text)
+has program = ScriptMain.Empty
 constant Empty = ScriptBase(List(Text), List(Number), List(Number))
 constant used = ("./Any.strict", "./Examples/HelloLogger.strict")
 constant Before = ScriptBase(used, (5, 6), (1, 2))
@@ -10,30 +12,55 @@ constant renewing = ScriptBase(Before, stale = List(Text) + "Strict/Examples/Hel
 constant Started = LinkRound(Linker.Hello, List(TypeEntry) + Linker.Go, List(Text))
 constant madeNames = (Implicit.From, DefaultInstance.Starter)
 constant asked = Dictionary(("a", TypeEntry.HelloLogger))
+constant tempoFile = "obj/output/ScriptBase/Tempo.strict"
+constant tempos = List(Text) + "./Number.strict" + tempoFile
 Of(sources Texts) ScriptBase slow
 	ScriptBase.Of(used).files is used and ScriptBase.Of(used).stamps is KeptInference.Empty.Stamps(used)
 	ScriptBase.Of(used).signs.First is LinkSignature.SigHash(used.First)
 	current = KeptInference.Empty.Stamps(sources)
 	ScriptBase(sources, current, LinkSignature(sources).Sigs(current))
+Record(last ScriptBase) ScriptBase slow
+	ScriptBase.Of(used).Record(Empty).constants.Length is 2
+	constant recorded = Dictionary((BodyReuse.ConstantKey + used.First, "a"))
+	Before.Record(ScriptBase(Before, constants = recorded)).constants.Length is 2
+	ScriptBase(value, constants = BodyReuse.RecordConstants(files, last.constants, last.FindEdited(value)))
 IsCurrent Boolean slow
 	Empty.IsCurrent is false and Before.IsCurrent is false and ScriptBase.Of(used).IsCurrent
 	files.Length > 0 and KeptInference.Empty.Stamps(files) is stamps
-Infer(next ScriptBase, before TypeInference, root Text) TypeInference slow
+Infer(next ScriptBase, before TypeInference, root Text, reached = ConstantReach.Unknown) TypeInference slow
 	constant paired = ScriptBase(KeptInference.Pair, KeptInference.Empty.Stamps(KeptInference.Pair), List(Number))
 	paired.Infer(paired, InferenceDisk.Logged, ".") is InferenceDisk.Logged
 	constant signed = ScriptBase(paired, signs = (1, 2))
 	signed.Infer(ScriptBase(signed, stamps = (3, 4)), InferenceDisk.Logged, ".") is InferenceDisk.Logged
+	constant valued = ScriptBase(paired, signs = List(Number) + 7)
+	paired.Infer(valued, InferenceDisk.Logged, ".", List(Text)) is InferenceDisk.Logged
 	Empty.Infer(paired, InferenceDisk.Logged, ".") is ResolveCheck.Inference(KeptInference.Pair)
 	started = Process.Elapsed
 	isKept = files.Length > 0 and files is next.files
-	if isKept and signs.Length > 0 and signs is next.signs
-		return before
+	if isKept and signs.Length > 0 and (signs is next.signs or ConstantReach.Everything is not in reached)
+		return signs is next.signs then before else RenewConstants(before, FindEdited(next))
 	past = isKept then InferenceCache.None.Keep(files, stamps, before) else InferenceCache.None
 	found = past.Update(next.files, next.stamps)
 	stamped = BinarySources(next.files, next.stamps).Indexed
 	loaded = found.types.names.Length > 0 then found else InferenceDisk(root).Load(next.files, stamped)
 	Phases.Report("Frontend / inference renewed", started)
 	loaded
+RenewConstants(before TypeInference, edited Texts) TypeInference slow
+	Before.RenewConstants(InferenceDisk.Logged, List(Text)) is InferenceDisk.Logged
+	File(tempoFile).Write("constant Rate = 3\nRun Number\n\tRate") is not Error
+	constant slowly = ResolveCheck.Inference(tempos)
+	slowly.constants.Last.TypeOf("Rate") is "3"
+	File(tempoFile).Write("constant Rate = 5\nRun Number\n\tRate") is not Error
+	constant turned = ScriptBase(Before, files = tempos.Reverse).RenewConstants(slowly, List(Text) + tempoFile)
+	turned.ConstantOf("Tempo", "Rate") is "5"
+	folders = FolderTypes(files).Repeating
+	names = folders.Names
+	mutable renewed = before.constants
+	for edited
+		at = files.Index(value)
+		scope = TypeShape(Fusion.Read(value)).ConstantScope
+		renewed(before.types.names.Index(names(at))) = folders.RewriteConstants(scope, at, before.types.names)
+	TypeInference(before.types, renewed)
 Locate(problem Text, source Text, lines = List(Text)) Text
 	Before.Locate("NameNotStored: x in A.strict:line 3", "./A.strict") is "./A.strict:line 3: NameNotStored: x"
 	told = PluralName(source).Issue(files)
@@ -41,17 +68,28 @@ Locate(problem Text, source Text, lines = List(Text)) Text
 Align(values Numbers, sources Texts) Numbers
 	Before.Align((5, 6), ("./Number.strict", "./Any.strict")) is (0, 5)
 	AnswerKey.Stamps(BinarySources(files, values).Indexed, sources)
-Carry(last LinkRound, next ScriptBase) LinkRound slow
+Carry(last LinkRound, next ScriptBase, reached = List(Text)) LinkRound slow
 	Before.Carry(greeting, Before) is greeting and Before.Carry(greeting, Empty) is greeting
 	Before.Carry(greeting, ScriptBase(used, (5, 7), (1, 2))).entries.Length is 0
 	Before.Carry(LinkRound(greeting, signatures = List(Text)), Before).entries.Length is 0
+	Before.Carry(greeting, Before, List(Text) + used.First) is greeting
+	Before.Carry(greeting, Before, used).entries.Length is 0
 	if last.signatures.Length is 0 or last.signatures.Length is not last.entries.Length
 		return LinkRound(last.linker, List(TypeEntry), List(Text))
-	known = LinkCache(".").Filter(
+	links = LinkCache(".")
+	isReached = reached.Length > 0 and ConstantReach.Everything is not in reached
+	edited = Mentions.MarkNames(ResolveCheck.TypeNames(FindEdited(next) + reached))
+	known = isReached then links.KeepValid(Index(last), Dictionary(Text, Boolean), edited) else links.Filter(
 		Index(last), next.files, Align(stamps, next.files), next.stamps, Align(signs, next.files)
 	)
 	left = SelectKnown(last.signatures, known)
 	LinkRound(last.linker, CollectEntries(left, known), left)
+FindEdited(next ScriptBase) Texts
+	Before.FindEdited(Before).Length is 0 and Before.FindEdited(Empty).Length is 0
+	Before.FindEdited(ScriptBase(used, (5, 7), (1, 2))) is List(Text) + used.Last
+	for next.files
+		if next.files is files and stamps(index) is not next.stamps(index)
+			value
 Renew(last LinkRound) LinkRound slow
 	Before.Renew(Started) is Started
 	renewing.Renew(Started).signatures is renewing.stale and renewing.Renew(Started).entries.Length is 2
