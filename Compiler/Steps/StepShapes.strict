@@ -23,11 +23,12 @@ Names Texts
 		symbol.Substring(0, symbol.Length - nameless.Length)
 Uses(type TypeEntry, own Number, names Texts) Text
 	Sample.Uses(Shelf, 1, ("Box", "Shelf", "Asked")) is " Box" and Sample.Uses(Box, 0, "Box") is ""
+	StepShapes(Traits.Both, TraitIndex.Checking).Uses(Traits.Checker, 0, ("Checker", "Mock", "Bench")) is " Bench Mock"
 	mutable used = List(Mutable(Text))
 	for Places(type)
 		if value is not own
 			used.Add(" " + names(value))
-	Text.Combine(used, "")
+	Text.Combine(used.Sorted, "")
 Places(type TypeEntry) Numbers
 	Sample.Places(Shelf) is (0) and Sample.Places(Asked) is (0)
 	StepShapes(Traits.Both, TraitIndex.Checking).Places(Traits.Checker) is (1, 2)

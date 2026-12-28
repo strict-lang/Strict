@@ -1,0 +1,33 @@
+has linker Linker
+has entries List(TypeEntry)
+has signatures Texts
+constant chained = ScriptReach(LinkRound.Chained.linker, LinkRound.Chained.entries, LinkRound.Chained.signatures)
+constant calling = ScriptReach(
+	Linker.Sample,
+	(LinkSeed.Called, TypeEntry.HelloLogger, Linker.Go),
+	("Strict/Bytecode/HelloLogger:", "Strict/Logger:")
+)
+IsWhole Boolean slow
+	chained.IsWhole is false and calling.IsWhole
+	ScriptReach(Linker.Sample, List(TypeEntry) + Linker.Go, List(Text)).IsWhole
+	positions = ResolveCheck.Positions(LinkRound(linker, entries, signatures).Types)
+	Follow(positions).Length is positions.Length
+Follow(positions Dictionary(Text, Number)) Dictionary(Text, Boolean)
+	calling.Follow(Dictionary(("Strict/Bytecode/HelloLogger", 0))).Length is 1
+	calling.Follow(Dictionary(Text, Number)).Length is 0
+	used = Uses
+	mutable seen = Dictionary(Text, Boolean)
+	mutable open = List(Mutable(Text)) + used.First
+	mutable place = 0
+	for as long as place < open.Length
+		type = open(place)
+		place = place + 1
+		if type is in positions and type is not in seen
+			seen(type) = true
+			open = open + used(positions(type) + 1)
+	seen
+Uses List(Texts)
+	calling.Uses.First is ("Strict/Bytecode/HelloLogger")
+	seed = LinkSeed(Linker(linker, packages = MethodGroups.Packages(linker.main.typeNames)))
+	for entries
+		seed.Targets(value)

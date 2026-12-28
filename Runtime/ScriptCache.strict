@@ -43,6 +43,7 @@ constant playing = ("has count Number", "has kept = Looking.Opening", "Run Numbe
 constant showing = ("Run Number", "\tShown(5)", "Shown(any) Number", "\t(any to Text).Length + 6")
 constant Emptied = ("Empty Text", "Run", "\t1")
 constant owning = ("has words Texts", "has numbers", "constant Pair = Owners((\"a\", \"b\"), (6, 2))", "Run Number", "\tPair.Summed(1)", "Summed(more Number) Number", "\tnumbers(0) + more")
+constant summing = ("Run Number", "\tmutable sum = 0", "\tfor 10", "\t\tsum = sum + index", "\tsum")
 constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
 constant copyingCall = InstructionEntry.Invoke(1, ("Strict/Own", "Show(Numbers)", "Strict/Text"), 0, -1)
@@ -148,6 +149,9 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	File("obj/ScriptTypesBase/Columns.strict").Write(columned) is not Error
 	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypesBase/Scratch.strict").code is 0
 	Empty.RanLines(owning, List(VmValue), ".", Logger, "./obj/ScriptTypes/Owners.strict").code is 7
+	constant wide = ScriptCache(Empty, isLinking = true).RanLines(summing, List(VmValue), ".", Logger)
+	constant narrow = wide.RanLines(("Run", "\tlogger.Log(1)"), List(VmValue), ".", Logger)
+	wide.rawTypes.Length > narrow.rawTypes.Length and narrow.rawTypes.Length is 1
 	currentFolder = Directory.Current
 	place = ScriptPlace.Of(skip, lines)
 	isFit = place.IsFit(scope, kept.files) and Mentions(lines).Missing(kept.files).Length is 0
@@ -261,11 +265,15 @@ Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue), source Text) Scr
 	constant shown = Empty.RanLines(showing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Showing.strict")
 	shown.code is 7 and (
 		shown.RanLines(showing, List(VmValue), ".", Logger, "./obj/ScriptTypes/Mine/Showing.strict").code is 7)
-	if IsHit(entry, main.fullName)
-		return isLinking then ScriptCache(value, rawTypes = (List(TypeEntry) + entry) + BaseRaw) else ScriptCache(
-			value, code = ExitCode(entry, arguments)
+	isKnown = IsHit(entry, main.fullName)
+	if isKnown and isLinking is false
+		return ScriptCache(value, code = ExitCode(entry, arguments))
+	carried = ScriptCache(value, rawTypes = (List(TypeEntry) + entry) + BaseRaw)
+	built = isKnown then carried else Linked(entry, main, source)
+	if built.code is 0 and isLinking and ScriptReach(Linker(root, main), built.rawTypes, built.signatures).IsWhole is false
+		return ScriptCache(built, rawTypes = List(TypeEntry), signatures = List(Text), isCarried = true).Linked(
+			entry, main, source
 		)
-	built = Linked(entry, main, source)
 	if built.code > 0 or isLinking
 		return built
 	ScriptCache(built, code = ProgramRun(built.machine).From(home, entry.Name, arguments))
