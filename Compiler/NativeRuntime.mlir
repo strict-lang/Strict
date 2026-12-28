@@ -15382,7 +15382,9 @@
     %result = arith.select %isSmall, %small, %wide : f64
     return %result : f64
   }
-  llvm.mlir.global internal @strict_versions(0 : i64) : i64
+  // written by every thread that moves a list, on cache lines of its own: the values beside it are read at every
+  // allocation (strict_rc_enabled), 100 threads waited for that line a third of their time
+  llvm.mlir.global internal @strict_versions(dense<0> : tensor<16xi64>) {alignment = 128 : i64} : !llvm.array<16 x i64>
   func.func private @strict_list_version() -> i64 {
     %slot = llvm.mlir.addressof @strict_versions : !llvm.ptr
     %version = llvm.load %slot : !llvm.ptr -> i64
@@ -21007,11 +21009,8 @@
     cf.cond_br %inPlaceWrite, ^flatInPlace, ^flatCopyWrite
   ^flatInPlace:
     %writeSlot = llvm.getelementptr %found#4[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    // no new version: the items stay where they are, like strict_list_set of an owned list
     func.call @strict_rc_put_in(%writeSlot, %value, %replaceBlock) : (!llvm.ptr, f64, !llvm.ptr) -> ()
-    %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
-    %version = llvm.load %versions : !llvm.ptr -> i64
-    %nextVersion = arith.addi %version, %one : i64
-    llvm.store %nextVersion, %versions : i64, !llvm.ptr
     return %dictionary : f64
   ^flatCopyWrite:
     %noHandover = arith.constant false
