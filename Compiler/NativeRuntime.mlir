@@ -34088,14 +34088,18 @@
     %present = arith.cmpi sgt, %used, %none : i64
     return %present : i1
   }
-  // a list a kernel reads without the CPU: on the GPU already, or packed numbers (decoded there) once lists live there
-  // or when the loop has packedEnough work (at least 1/64 of the GPU minimum, its result stays there in 32 bits)
+  // a list a kernel reads without the CPU: on the GPU already, or packed numbers (decoded there, not host byte lists of
+  // format 9) once lists live there or when the loop has packedEnough work (at least 1/64 of the GPU minimum, its result
+  // stays there in 32 bits)
   func.func private @strict_gpu_readable(%list: f64, %packedEnough: i1) -> i1 {
     %none = arith.constant 0 : i64
+    %nine = arith.constant 9 : i64
     %device = func.call @strict_gpu_device(%list) : (f64) -> i64
     %resides = arith.cmpi ne, %device, %none : i64
     %bits = func.call @strict_list_packed(%list) : (f64) -> i64
-    %packed = arith.cmpi sgt, %bits, %none : i64
+    %hasBits = arith.cmpi sgt, %bits, %none : i64
+    %notBytes = arith.cmpi ne, %bits, %nine : i64
+    %packed = arith.andi %hasBits, %notBytes : i1
     %present = func.call @strict_gpu_present() : () -> i1
     %presentOrEnough = arith.ori %present, %packedEnough : i1
     %uploaded = arith.andi %packed, %presentOrEnough : i1

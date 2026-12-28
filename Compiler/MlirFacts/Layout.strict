@@ -128,8 +128,10 @@ Pack(position Number) Number
 	Wrapping.Pack(0) is 0
 	Layout(ByteLanes.Collecting).Pack(2) is 33
 	kind = KindFacts(function).VariableKind(position, "forResult")
-	isLanes = KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind))
-	isLanes then NumberFormats.LanesFormat else NumberFormats.Format(kind)
+	if KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind))
+		return NumberFormats.LanesFormat
+	format = NumberFormats.Format(kind)
+	format is 0 and function.body.IsByteResult(function, position) then 9 else format
 IsFixed(name Text) Boolean
 	Layout(ParameterSlots.Reading.function).IsFixed("numbers")
 	for function.method.instructions

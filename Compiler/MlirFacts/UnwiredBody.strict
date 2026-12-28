@@ -12,3 +12,6 @@ Fast(function EmitFunction, position Number) Texts
 IsRecursive Boolean
 	UnwiredBody.IsRecursive
 	true
+IsByteResult(function EmitFunction, position Number) Boolean
+	UnwiredBody.IsByteResult(EmitFunction.Counter, 0) is false
+	position < 0 and function.Symbol is ""

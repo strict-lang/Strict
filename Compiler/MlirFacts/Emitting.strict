@@ -2,3 +2,4 @@ Emit(function EmitFunction, position Number) Texts
 Allocate(function EmitFunction) Texts
 IsRecursive Boolean
 Fast(function EmitFunction, position Number) Texts
+IsByteResult(function EmitFunction, position Number) Boolean
