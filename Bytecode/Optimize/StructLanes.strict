@@ -86,8 +86,8 @@ Split List(TypeEntry)
 			previous(value.Name)
 		else
 			members = Members(value).Length > 0 then value.members else calls.Divide(value.members)
-			lanes = StructLanes(types, typeMap = resolved, previous = previous, touched = touched)
-			TypeEntry(value.Name, members, lanes.Methods(value, active))
+			splitter = StructLanes(types, typeMap = resolved, previous = previous, touched = touched)
+			TypeEntry(value.Name, members, splitter.Methods(value, active))
 Methods(type TypeEntry, skips LaneSkips) List(MethodEntry)
 	Sample.Methods(Caller, LaneSkips(Sample.types)).First.instructions(2).texts is ("lanes2_real")
 	StructLanes(Sample, previous = InlinedMemory.MapOf(Sample.types), touched = MethodCallers.Untouched).Methods(
