@@ -1,9 +1,22 @@
 has base Text
 constant Sample = PtxLock("obj/output/Locked/module")
 constant extension = ".lock"
+constant longest = 600
+constant pause = 0.05
+constant patience = 20
 IsTaken Boolean slow
 	Sample.IsTaken and File(Sample.Path).Exists and Sample.IsFreed
 	File(Path).IsLocked
+Gained PtxLock slow
+	Sample.Gained.IsTaken is false and Sample.IsFreed and Sample.IsTaken and Sample.IsFreed
+	PtxLock("obj/output/Unlocked/obj/module").Gained.IsFreed and PtxLock("README.md/module").Gained.IsFreed
+	ignore(Directory.Create(Path(Path).PathOnly.text))
+	started = Process.Elapsed
+	mutable missed = 0
+	for as long as IsTaken is false and missed < patience and Process.Elapsed - started < longest
+		missed = File(Path).Exists then 0 else missed + 1
+		Process.Wait(pause)
+	value
 Release(previous Texts) Texts slow
 	Sample.IsTaken and Sample.Release(List(Text)).Length is 0 and File(Sample.Path).Exists
 	Sample.Release(List(Text) + "// built").Length is 1 and File(Sample.Path).Exists is false

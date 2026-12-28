@@ -6,7 +6,7 @@ Write(lines Texts) slow
 	old = exists then File(path).ReadLines else List(Text)
 	composed = Compose((Keep(old) + lines).Unique)
 	if exists is false or Text.Combine(old, "\n") is not composed
-		File(path).Write(composed)
+		WholeFile(path).Write(composed)
 Keep(old Texts) Texts
 	Sample.Keep(("// a", ".shared a;", "")) is List(Text) + ".shared a;"
 	for old

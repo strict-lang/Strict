@@ -28,6 +28,25 @@ constant waving = (
 	"Run",
 	"\tlogger.Log(\"wave \" + Wave(Rise(9700), 1000000).Last)"
 )
+constant scaling = (
+	"has limit = 20 with value.Bits is 32",
+	"All(count Number) Float32s",
+	"\tfor count",
+	"\t\tHalf(index / count)",
+	"Half(a Number) Number",
+	"\tmutable x = a",
+	"\tfor limit",
+	"\t\tx = x * 0.5",
+	"\tx"
+)
+constant scaled = ("Desk", "Lamp", "Chair")
+constant starting = (
+	"has logger",
+	"Run",
+	"\tlogger.Log(Desk(20).All(1000000).Length)",
+	"\tlogger.Log(Lamp(20).All(1000000).Length)",
+	"\tlogger.Log(Chair(20).All(1000000).Length)"
+)
 constant noDevice = "No GPU ran the small program: where its kernel libraries come from was not checked"
 constant unread = "Kernel libraries come from the folder of their index, this device reads none that could lose a kernel"
 constant checked = "Kernel libraries come from the folder of their index, a kernel missing in them stops the program"
@@ -35,7 +54,8 @@ Run Number
 	folder = "obj/output/KernelFiles" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	result = Check(folder)
+	raced = Race(folder + "/race")
+	result = raced is Error then raced else Check(folder)
 	Directory.Delete(folder)
 	if result is Error
 		return result
@@ -55,6 +75,17 @@ Check(folder Text) Text slow
 	waved = Wave(folder + "/wave")
 	trapped = waved is Error then waved else Trap(folder)
 	trapped is Error then trapped else Stop(folder)
+Race(folder Text) Text slow
+	Directory.Create(folder)
+	for scaled
+		File(folder + "/" + value + ".strict").Write(Text.Combine(scaling, "\n").Replace("0.5", "0." + (index + 5)))
+	main = folder + "/Main.strict"
+	File(main).Write(Text.Combine(starting, "\n"))
+	run = "run \"" + main + "\""
+	for Process.RunTools(CheckTests.Tool, (run, run, run, run, run))
+		if value.exitCode is not 0
+			return Error("SeveralStartsWriteTheSameKernels: " + value.Output + value.error)
+	""
 Wave(folder Text) Text slow
 	ran = Start(folder, Text.Combine(waving, "\n"))
 	if ran is Error

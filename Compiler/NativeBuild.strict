@@ -126,7 +126,9 @@ Device(program Text, base Text, root Text) Text
 	if marker < 0 or isFast or DeviceParts.IsLaunched(program, device) is false
 		return PtxCache(base).Unship(marker < 0 then program else program.Substring(0, marker), false)
 	gpu = DeviceBuild(Toolchain(Platform.Current, root, isSelf = RuntimeFiles.IsSelf(base)))
-	ptx = Target is Platform.Current then gpu.Build(base, device, TensorEmission.Attending.Used(program)) else List(Text)
+	runtimes = TensorEmission.Attending.Used(program)
+	lock = PtxLock(base + "/kernels")
+	ptx = Target is Platform.Current then lock.Gained.Release(gpu.Build(base, device, runtimes)) else List(Text)
 	Check(gpu.Emb(program.Substring(0, marker), ptx, base))
 Check(built Text) Text
 	NativeBuild.Check("module") is "module"
