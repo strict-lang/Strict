@@ -15,42 +15,6 @@ constant Counters = Calls(CallLoads.Counting, 2)
 constant Unvalidated = Validated.Changed.function
 constant Validating = Unvalidated.method.instructions(2)
 constant shapesLoads = CallLoads(Shapes, 2)
-constant singleMade = InstructionEntry.Invoke(
-	1,
-	("Strict/Single", "from", "Strict/Single", "unrounded"),
-	List(Number) + 0,
-	-1
-)
-constant Singling = Calls(
-	EmitFunction(
-		List(TypeEntry) + RoundCast.SingleType,
-		RoundCast.SingleType,
-		MethodEntry(
-			"Run",
-			List(MemberEntry),
-			"None",
-			(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "x"), singleMade)
-		)
-	),
-	1
-)
-constant Rounding = Calls(
-	EmitFunction(
-		List(TypeEntry),
-		EmitFunction.Shape,
-		MethodEntry(
-			"Run",
-			List(MemberEntry),
-			"None",
-			(
-				InstructionEntry.LoadNumber(0, 2.6),
-				InstructionEntry.Invoke(1, ("Strict/Number", "Round", "Strict/Number"), List(Number), 0)
-			)
-		)
-	),
-	1
-)
-constant f64 = "f64"
 constant Spelling = Calls(
 	EmitFunction(
 		KindFacts.Lettered.function,
@@ -86,15 +50,12 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 	Calls(Shapes, 1).Creat(NewShape, PayloadDecoder(NewShape)).Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	Text.Combine(Calls(Hashes, 1).Creat(Hashed, PayloadDecoder(Hashed))).IndexOf("@Hash_from_1(%t1m") > 0
 	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).IndexOf("@Counter_from_foreign(") > 0
-	Text.Combine(Singling.Creat(singleMade, PayloadDecoder(singleMade))).IndexOf("@strict_single(%t1m)") > 0
 	type = function.TypeOf(decoder.Text(1))
 	count = PayloadDecoder(entry).ArgumentCount
 	custom = decoder.Callee(type)
 	instances = Instances(function, position)
 	target = "%r" + entry.payload(0)
 	isForeign = EmitFunction(function.types, type, custom, typeIndex = function.typeIndex).IsForeign
-	if count is 1 and function.Float is f64 and RoundCast(function, position).IsSingleFrom(type, custom)
-		return RoundCast(function, position).Round(entry)
 	if custom.instructions.Length is 0 and isForeign is false or IsMemberValue(entry, type, custom)
 		made = PairSlots(function, position).Construct(entry, decoder.Text(1), instances)
 		return Share(made + Spell(entry, target), target)
@@ -102,7 +63,7 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 Spell(entry InstructionEntry, target Text) Texts
 	Text.Combine(Spelling.Emitted).IndexOf("@strict_character_code(%t1sn)") > 0
 	Calls(Shapes, 1).Spell(NewShape, "%r1").Length is 0
-	if TypeEntry.ShortName(entry.texts(0)) is not TypeName.Character or function.Float is not f64
+	if TypeEntry.ShortName(entry.texts(0)) is not TypeName.Character or function.Float is not "f64"
 		return List(Text)
 	if KindFacts(function).KindOf(position, PayloadDecoder(entry).Arguments.First) is not TypeName.Number
 		return List(Text)
@@ -142,13 +103,10 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	Calls(Shapes, 2).Invoke(Area, PayloadDecoder(Area)).Last is "    llvm.store %t2r, %r2 : f64, !llvm.ptr"
 	Text.Combine(Calls(LoopGroups.Norming.function, 11).Emitted).IndexOf("^t11kept") > 0
 	Calls(Tails.Sample.function, 1).Emitted.Last is "  ^tail1:"
-	Text.Combine(Rounding.Emitted).IndexOf("llvm.intr.floor(") > 0
 	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	if Tails(function, position).IsTail
 		return Tails(function, position).Jump(entry, type)
 	count = PayloadDecoder(entry).ArgumentCount
-	if RoundCast(function, position).IsZeroRound(entry, type.Name)
-		return Destined(function, position).Aim(entry, RoundCast(function, position).ZeroRound(entry))
 	helper = Helpers(function, position).NativeHelper(entry, decoder)
 	if helper is not ""
 		flat = FlatDictionary(function, position).Emit(entry, helper)

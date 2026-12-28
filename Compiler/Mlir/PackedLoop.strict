@@ -7,68 +7,27 @@ constant widthBase = 64
 constant Numbered = " = arith.constant "
 constant Summing = PackedLoop(LoopSamples.Summing, 1)
 constant Doubling = PackedLoop(GpuKernel.Doubling.function, 2)
-constant Soloing = PackedLoop(GpuKernel.FlatReading.function, 2)
 constant secondCases = ("1024: ^ffloop1fast", "2048: ^fgloop1fast", "512: ^fhloop1fast", "384: ^filoop1fast", "256: ^fjloop1fast")
 constant listNumber = "List(Number)"
 constant packedText = "packed"
 constant fast = "fast"
-constant floop = "^floop"
-constant condBr = "    cf.cond_br "
-constant genericText = "generic"
-constant fastAndi = "fast = arith.andi "
-constant fewI1 = "few : i1"
-constant cmpiEq = " = arith.cmpi eq, "
 constant indent = IrText.Indent
 Branch Texts
 	Summing.Branch.Last is "    cf.cond_br %f1fast, ^floop1packed, ^loop1generic"
 	Doubling.Branch.Last is "    cf.cond_br %f2fast, ^floop2packed, ^loop2generic"
-	Text.Combine(Soloing.Branch).IndexOf("@strict_pool_started()") > 0
-	Text.Combine(Summing.Branch).IndexOf("@strict_pool_started()") < 0
-	Text.Combine(PackedLoop(PlaceSpans.Singles, 2).Branch).IndexOf("@strict_pool_started()") < 0
-	kind = Packable.Length > 0 then packedText else fast
+	kind = Packable.Length > 0 then "packed, ^loop" else "fast, ^loop"
 	flag = "%f" + position + "ok" + KernelShape(function, position).Sources.Length
-	fastTarget = floop + position + kind
-	targets = ", " + fastTarget + ", ^loop" + position + genericText
+	targets = ", ^floop" + position + kind + position + "generic"
 	isParallel = KernelChoice(function, position).IsParallel
 	chosen = isParallel then "%f" + position + fast else flag
-	limited = isParallel then (IsSoloFast then Solo(flag, fastTarget) else Limit(flag)) else List(Text)
-	limited + (condBr + chosen + targets)
-IsSoloFast Boolean
-	Soloing.IsSoloFast and Doubling.IsSoloFast
-	Summing.IsSoloFast is false
-	PackedLoop(PlaceSpans.Singles, 2).IsSoloFast is false
-	choice = KernelChoice(function, position)
-	if StepEntry(function, position).IsCollecting is false or choice.ReductionName is not ""
-		return false
-	if Packable.Length > 0 and SingleEmit(function.Isolate(position, Packable.First + " 32"), position).IsSingle
-		return false
-	for Range(position + 1, function.method.LoopEndOf(position))
-		if function.method.instructions(value).kind is InstructionType.Power
-			return false
-	LoopFrame(function, position).IsRanged is false
-Solo(flag Text, fastTarget Text) Texts
-	Soloing.Solo("%f2ok0", "^floop2fast").Last is "    %f2fast = arith.andi %f2alone, %f2plain : i1"
-	tag = "%f" + position
-	at = indent + tag
-	label = floop + position
-	head = Limit(flag).Slice(0, 2) + (at + "short = arith.andi " + flag + ", " + tag + fewI1)
-	check = (condBr + tag + "short, " + fastTarget + ", " + label + "check", "  " + label + "check:")
-	solo = (condBr + flag + ", " + label + "solo, ^loop" + position + genericText, "  " + label + "solo:")
-	pool = (at + "w = func.call @strict_pool_started() : () -> i64", at + "z" + Numbered + "0" + IrText.OfI64)
-	alone = at + "alone" + cmpiEq + tag + "w, " + tag + "z" + IrText.OfI64
-	force = (at + "forced = func.call @strict_parallel_forced() : () -> i1", at + "t" + Numbered + "true")
-	plain = (
-		at + "plain = arith.xori " + tag + "forced, " + tag + "t : i1",
-		at + fastAndi + tag + "alone, " + tag + "plain : i1"
-	)
-	head + check + solo + pool + alone + force + plain
+	(isParallel then Limit(flag) else List(Text)) + ("    cf.cond_br " + chosen + targets)
 Limit(flag Text) Texts
 	Doubling.Limit("%f2ok1")(1) is "    %f2few = arith.cmpf olt, %f2n, %f2pt : f64"
 	Doubling.Limit("%f2ok1").Last is "    %f2fast = arith.andi %f2ok1, %f2few : i1"
 	prefix = "%f" + position
-	threshold = indent + prefix + "pt" + Numbered + Cost(function, position).Threshold + ".0 : f64"
+	threshold = indent + prefix + "pt = arith.constant " + Cost(function, position).Threshold + ".0 : f64"
 	few = indent + prefix + "few = arith.cmpf olt, " + prefix + "n, " + prefix + "pt : f64"
-	(threshold, few, indent + prefix + fastAndi + flag + ", " + prefix + fewI1)
+	(threshold, few, indent + prefix + "fast = arith.andi " + flag + ", " + prefix + "few : i1")
 Packable Texts
 	Summing.Packable is (EmitFunction.Iterated, "numbers")
 	Doubling.Packable is (EmitFunction.Iterated, "numbers")
@@ -97,14 +56,9 @@ Brain(name Text, index Number) Texts
 	flag = prefix + "brain_" + name
 	formats = (prefix + "brainformat" + index, prefix + "halfformat" + index)
 	packed = prefix + packedText + index
-	compared = indent + flag + cmpiEq + packed + ", " + formats(0) + IrText.OfI64
-	chosen = indent + prefix + "q" + index + " = arith.select " + flag + ", " + formats(1) + ", " + packed + IrText.OfI64
-	(
-		indent + formats(0) + Numbered + "17" + IrText.OfI64,
-		compared,
-		indent + formats(1) + Numbered + "16" + IrText.OfI64,
-		chosen
-	)
+	compared = indent + flag + " = arith.cmpi eq, " + packed + ", " + formats(0) + IrText.OfI64
+	chosen = indent + prefix + "q" + index + " = arith.select " + flag + ", " + formats(1) + ", " + packed + " : i64"
+	(indent + formats(0) + Numbered + "17 : i64", compared, indent + formats(1) + Numbered + "16 : i64", chosen)
 Case(source Number) Texts
 	Summing.Case(1) is secondCases
 	scale = widthBase ^ source
@@ -149,13 +103,12 @@ Dispatched Texts
 	names = Packable
 	if names.Length is 0
 		return List(Text)
-	header = ("  " + floop + position + packedText + ":", indent + "%f" + position + "s0" + Numbered + "0" + IrText.OfI64)
-	mutable lines = List(Text) + header
+	mutable lines = List(Text) + ("  ^floop" + position + "packed:", "    %f" + position + "s0 = arith.constant 0 : i64")
 	for names
 		lines = lines + Key(value, index)
 	cases = Text.Combine(Cases(names.Length), ", ")
-	targets = "[default: ^loop" + position + genericText + ", 0: " + floop + position + fast + ", " + cases
-	lines + ("    cf.switch %f" + position + "s" + names.Length + IrText.OfI64 + ", " + targets + "]") + Variants
+	targets = "[default: ^loop" + position + "generic, 0: ^floop" + position + "fast, " + cases
+	lines + ("    cf.switch %f" + position + "s" + names.Length + " : i64, " + targets + "]") + Variants
 Variants Texts
 	Summing.Variants.First is "  ^faloop1fast:"
 	Text.Combine(Summing.Variants).IndexOf("arith.extf %fa1gsn : f16 to f32") > 0
