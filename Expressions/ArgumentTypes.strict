@@ -417,8 +417,10 @@ IsMismatch(argument Text, parameter Text) Boolean
 	isTrait = types.IsKnown(parameter) and types.MethodsOf(parameter).names.Length > 0
 	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
 	isChecked = isUser and isShaped and argument is not parameter
-	isLost = IsBaseMismatch(argument, parameter) or ListFits(types).IsListless(argument, parameter)
-	isLost or isChecked and parameter is not in members.types
+	held = types.MembersOf(parameter).types
+	if IsBaseMismatch(argument, parameter) or ListFits(types).IsListless(argument, parameter)
+		return true
+	isChecked and parameter is not in members.types and (held.Length is not 1 or held.First is not argument)
 IsBaseMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsBaseMismatch(TypeName.Text, "Count") and Sizing.IsBaseMismatch(TypeName.Number, "Size") is false
 	Sizing.IsBaseMismatch(TypeName.Text, TypeName.Number) and Sizing.IsBaseMismatch(TypeName.Number, TypeName.Text)

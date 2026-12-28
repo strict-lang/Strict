@@ -1,0 +1,23 @@
+has members Scope
+has parameters Scope
+constant Sample = EmptyMembers(Scope(("word", "count", "logger"), ("Text", "Number", "Logger")), Scope("count default", "3"))
+constant Shaped = EmptyMembers(Scope(("shape", "is"), ("Shape", "Boolean")), Scope(List(Text), List(Text)))
+constant kinds = ("Text", "Number", "Boolean")
+constant written = ("\"\"", "0", "false")
+Arguments Text
+	Sample.Arguments is "word = \"\"" and Shaped.Arguments is "is = false"
+	mutable named = List(Mutable(Text))
+	for members.names
+		if IsUnset(value) and members.types(index) is in kinds
+			named.Add(value + " = " + written(kinds.Index(members.types(index))))
+	Text.Combine(named)
+IsUnset(member Text) Boolean
+	Sample.IsUnset("word") and Sample.IsUnset("count") is false and Sample.IsUnset("logger") is false
+	member is not "logger" and parameters.TypeOf(member + " default") is ""
+IsWhole Boolean
+	Sample.IsWhole and Shaped.IsWhole is false
+	EmptyMembers(Sample.members, Scope("from", "count")).IsWhole is false
+	for members.names
+		if IsUnset(value) and members.types(index) is not in kinds
+			return false
+	parameters.TypeOf(Implicit.From) is in ("", Text.Combine(members.names, ","))

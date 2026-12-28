@@ -40,7 +40,8 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	holder = types.Holder(typeName, name, InheritedDepth)
 	if holder is not ""
 		return IsIndexed(types.MembersOf(typeName).TypeOf(holder), name, arguments)
-	returned = types.MethodsOf(typeName).TypeOf(name)
+	own = types.MethodsOf(typeName).TypeOf(name)
+	returned = own is "" and name is "Members" then types.Inherit(typeName, name) else own
 	isList = returned is not "" and types.ElementType(returned) is not returned
 	isGot = types.ParametersOf(returned, "get", 1).Length is 1
 	(isList or isGot) and arguments is 1 and types.ParametersOf(typeName, name, 1).Length is 0

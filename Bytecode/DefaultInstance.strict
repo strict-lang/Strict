@@ -187,7 +187,10 @@ Instance(node Node, block CodeBlock) Node
 	if isOther is false or values.IsTypeName(node.children(0), block) is false or IsReading(type, node.text) is false
 		return node
 	mutable children = node.children
-	children(0) = Node(NodeKind.Call, type, List(Node), node.line)
+	types = values.inference.types
+	arguments = EmptyMembers(types.MembersOf(type), types.ParameterScope(type)).Arguments
+	filled = arguments is "" then List(Node) else Parser(Tokenizer(type + "(" + arguments + ")").Tokens).Parse.children
+	children(0) = Node(NodeKind.Call, type, filled, node.line)
 	Node(node.Kind, node.text, children, node.line)
 IsMember(type Text, name Text) Boolean
 	Owned.IsMember("Bag", "items") and Owned.IsMember("Bag", "Count") is false
@@ -215,9 +218,12 @@ Start(type TypeEntry) MethodEntry
 IsReading(type Text, method Text) Boolean
 	bagged.IsReading("Bag", "Count")
 	bagged.IsReading("Plain", "Count") is false
-	hasDefaults = ConstantCalls(values.inference).HasDefaults(type)
-	isRead = values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
-	hasDefaults and (isRead or IsMember(type, method))
+	types = values.inference.types
+	isWhole = EmptyMembers(types.MembersOf(type), types.ParameterScope(type)).IsWhole
+	hasDefaults = isWhole or ConstantCalls(values.inference).HasDefaults(type)
+	isListed = method is "Members" and types.MethodsOf(type).TypeOf(method) is ""
+	isRead = types.ParameterScope(type).TypeOf(method + " reads") is not ""
+	hasDefaults and (isRead or isListed or IsMember(type, method))
 IsDetached(node Node, block CodeBlock) Boolean
 	Held.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
 	Held.IsDetached(plainly, CodeBlock.Empty) is false

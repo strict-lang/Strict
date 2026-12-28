@@ -1,0 +1,25 @@
+has text
+Find(count Number) Number
+	RowTable("a").Find(5) is 1
+	RowTable("a").Find(6) is Error("KeyNotFound")
+	Dictionary(Numbers, Number).Add((1, 2), 7).Add(5, 1)(count)
+Tie(characters) Text
+	RowTable("a").Tie((Character("b"), Character("c"))) is "abc"
+	Join(characters)
+Join(basket) Text
+	RowTable("a").Join(Basket(("d", "e"))) is "ade"
+	text + basket.fruits(0) + basket.fruits(1)
+Open(satchel) Number
+	RowTable("a").Open(Satchel(Coffer(3))) is 3
+	RowTable("a").Open(Coffer(4)) is 4
+	satchel.coffer.number
+Count Number
+	RowTable("a").Count is 5
+	Perch.Twice + text.Length
+Show(position Number) Text
+	RowTable("a").Show(0) is "word="
+	RowTable("a").Show(1) is "Count=2"
+	Perch.Members(position).Name + "=" + Perch.Members(position).InitialValue
+Mix(range) HashCode
+	RowTable("a").Mix(Range(1, 3)) is HashCode((1, 2))
+	range to HashCode

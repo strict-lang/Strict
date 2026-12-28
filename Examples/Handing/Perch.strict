@@ -1,0 +1,10 @@
+has word Text
+has Count = usual
+constant usual = Tone.Green
+Twice Number
+	Perch("a").Twice is 4
+	Perch("a", 5).Twice is 10
+	Count * 2
+Say Text
+	Perch("a").Say is "a2"
+	word + Count

@@ -118,9 +118,12 @@ Hashed Text
 	Point.Hashed is "\tHashCode((HashCode(X).number, HashCode(Y).number))"
 	Automatic(List(Text) + "has a Number", "A", Instantiation.Pairing).Hashed is "\tHashCode(a)"
 	Automatic(("Run", "\t1"), "B", Instantiation.Pairing).Hashed is "\tHashCode(0)"
+	Automatic(("has iterator", "has a Number"), "A", Instantiation.Pairing).Hashed is "\tHashCode(value)"
 	stored = Stored
 	if stored.Length < 2
 		return stored.Length is 0 then "\tHashCode(0)" else "\tHashCode(" + Header(stored.First).MemberName + ")"
+	if MemberType(stored.First) is iteratorText
+		return "\tHashCode(value)"
 	mutable hashes = List(Mutable(Text))
 	for stored
 		hashes.Add("HashCode(" + Header(value).MemberName + ").number")
