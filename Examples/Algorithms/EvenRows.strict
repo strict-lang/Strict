@@ -1,0 +1,9 @@
+has kinds List(Number or Text)
+HasSame(sizes Numbers) Boolean
+	EvenRows((4, 5)).HasSame((4, 5)) and EvenRows(("a", "b")).HasSame((4, 5)) is false
+	EvenRows((4, "a")).HasSame((4, 5)) is false
+	kinds is sizes or sizes is kinds
+IsEqual(other List(Number or Text)) Boolean
+	EvenRows((4, "a")).IsEqual((4, "a")) and EvenRows((4, "a")).IsEqual((4, 5)) is false
+	EvenRows(("a", "b")).IsEqual((4, 5)) is false and EvenRows((4, 5)).IsEqual(("a", "b")) is false
+	kinds is other

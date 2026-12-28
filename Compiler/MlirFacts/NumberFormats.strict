@@ -25,6 +25,7 @@ constant plainNumbers = ("Number", "Boolean", "Byte")
 constant list = "List("
 constant strictList = "Strict/List("
 constant orText = " or "
+constant mixedRow = "List(Number or Text)"
 Format(kind Text) Number
 	NumberFormats.Format("List(Float32)") is 32 and NumberFormats.Format("Strict/NeuralNetworks/Float32s") is 32
 	NumberFormats.Format("Strict/List(Strict/NeuralNetworks/Float32)") is 32
@@ -44,9 +45,23 @@ Choose(left Text, right Text) Text
 	NumberFormats.Choose("Character", "Text") is "Text"
 	if left.IndexOf(orText) > 0
 		return left
+	if AreMixedRows(left, right)
+		return mixedRow
 	isNumberFirst = left is in plainNumbers and IsReference(right)
 	isNumberLast = right is in plainNumbers and IsReference(left)
 	isNumberFirst or isNumberLast then left + orText + right else right
+AreMixedRows(left Text, right Text) Boolean
+	NumberFormats.AreMixedRows("List(Number, Text)", "List(Number)")
+	NumberFormats.AreMixedRows("List(Text)", "List(Number)")
+	NumberFormats.Choose("List(Text)", "List(Boolean)") is mixedRow
+	NumberFormats.AreMixedRows("List(Text, Number)", "List(Text, Number)") is false
+	NumberFormats.AreMixedRows("List(Text)", "List(Character)") is false
+	NumberFormats.AreMixedRows("List(List(Text))", "List(Number)") is false
+	if left is right or left.LastIndexOf(list) is not 0 or right.LastIndexOf(list) is not 0
+		return false
+	kinds = (left + ", " + right).Replace(list, "").Replace(")", "").Split(", ").Unique
+	numbers = kinds - TypeName.Text
+	numbers.Length < kinds.Length and numbers.Length > 0 and (numbers - plainNumbers).Length is 0
 Mix(kinds Texts, isPair Boolean) Text
 	NumberFormats.Mix(("Number", "Text"), true) is "Number, Text"
 	NumberFormats.Mix(("Text", "Number"), false) is "Number or Text"

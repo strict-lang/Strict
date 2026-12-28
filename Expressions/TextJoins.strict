@@ -7,11 +7,11 @@ constant Typed = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=", "is")
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
 constant Keyed = Scope(("name", "names", "kinds", "sizes", "nested", "any", "mixed"), ("Text", "Texts", "Dictionary(Text, Number)", "Numbers", "List(Numbers)", "Any", "List(Number or Text)"))
-constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "kinds is sizes", "nested is sizes.Slice(0, 1)", "2 is in any")
+constant Alike = ("name is \"a\"", "name is in names", "name is not in kinds", "2 is in sizes", "\"a\" is in name", "name is names", "2 is in (sizes, sizes)", "2 is in (name, 2)", "2 is not Text", "names is \"a\"", "names is name", "sizes is (0)", "names is (\"a\")", "sizes is sizes", "sizes is (1, 2)", "nested is (1)", "nested is sizes", "any is 1", "sizes is any", "nested is sizes.Slice(0, 1)", "2 is in any")
 constant uneven = ("names + mixed", "sizes - (1, name)", "names < (2, name)", "sizes * mixed", "nested + (1, name)")
 constant even = ("mixed + sizes", "mixed + mixed", "names + sizes", "mixed - (1, name)", "sizes + (1, 2)")
 constant orText = " or "
-constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)")
+constant Unlike = ("name is 3", "3 is not name", "3 is in names", "3 is not in kinds", "name is in sizes", "3 is in name", "3 is in (name, name)", "sizes is 1", "sizes is not 1", "1 is sizes", "sizes is name", "name is sizes", "names is 2", "sizes is names", "names is (1, 2)", "name is (1, 2)", "nested is 1", "nested is (1, 2)", "nested is (names, names)", "kinds is sizes")
 constant operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant pathing = TextJoins(ResolveCheck.Inference(("Path.strict", "Number.strict", "Text.strict", "List.strict")))
 constant Holding = TextJoins(ResolveCheck.Inference(("Any.strict", "List.strict", "Number.strict", "Examples/Collections/CountedWords.strict")))
@@ -243,12 +243,14 @@ Mix(node Node, left Text, right Text) Text
 	elements = fits.Unwrap(left)
 	isPlain = fits.IsList(left) and elements.Length is 1
 	kinds = isPlain and fits.IsList(right) then Text.Combine(fits.Unwrap(right), orText).Split(orText).Unique.Length else 0
-	if kinds > 1 and elements.First is in ListFits.Plain
+	isWidened = node.text is in (Keyword.Is, Keyword.IsNot) and right.IndexOf(orText) > 0
+	if kinds > 1 and isWidened is false and elements.First is in ListFits.Plain
 		return argumentTypeMismatch + node + " puts a " + left + " together with a " + right + ", their elements differ"
-	isJoined = node.text is "+" and isPlain
+	if node.text is not "+" or isPlain is false
+		return ""
 	added = fits.IsList(right) and fits.Unwrap(right).Length is 1 then fits.Unwrap(right).First else right
-	isBare = isJoined and (elements.First is not TypeName.Text or added is not TypeName.Number)
-	isForeign = isJoined and Composition(inference.types).IsForeign(added, elements.First)
+	isBare = elements.First is not TypeName.Text or added is not TypeName.Number
+	isForeign = Composition(inference.types).IsForeign(added, elements.First)
 	isKept = isForeign and inference.Converter(added, elements.First) is ""
 	isOdd = isKept or isBare and fits.IsOther(node.children(0).Kind is NodeKind.List then right else added, elements.First)
 	isOdd then argumentTypeMismatch + node + " adds a " + right + " to a list of " + elements.First else ""
