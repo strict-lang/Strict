@@ -14,6 +14,17 @@ Counts(memory = EmissionMemory.Empty) FileCounts native
 		return FileCounts(List(Number), memory)
 	first = Judge(ran)
 	FileCounts(ProgramRun.IsSlowOnly(first) then Calm(first) else first, memory, Tell(ran))
+Joint(memory = EmissionMemory.Empty) FileCounts native
+	isSaved and Sample.Joint.perFile is (0) and missing.Joint.IsEmpty
+	ran = List(ProcessResult) + tests.Parts.Alone("")
+	isGreen = IsUnknown(ran) is false and StepVerdict(value, isQuiet = true).Judge(ran).First is 0 and Tell(ran) is 0
+	if isGreen and isQuiet is false
+		logger.Log(ran.First.Output.Trim)
+	FileCounts(isGreen then Passed else List(Number), memory)
+Passed Numbers
+	Sample.Passed is (0)
+	for Range(0, targets.Length)
+		value * 0
 IsUnknown(ran List(ProcessResult)) Boolean
 	Sample.IsUnknown(List(ProcessResult) + ProcessResult(1, "", "Error: NoSteps in strict_later"))
 	Sample.IsUnknown(List(ProcessResult) + ProcessResult(1, "Test passed: a\nError: NoSteps in b", ""))

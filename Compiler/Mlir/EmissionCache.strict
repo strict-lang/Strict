@@ -102,7 +102,8 @@ Keep(texts List(EmitFunction), keys Texts, emitted Texts, stored Dictionary(Text
 			Logger.Log(mismatch + ", the last build kept other code for it, this one has the right code")
 	file = EmissionFile(module.Cached)
 	known = mismatch is "" then stored else Dictionary(Text, Text)
-	saved = keys.Length > 64 then file.SaveParts(keys, emitted, known) else file.Save(keys, emitted, known)
+	isParted = keys.Length > 64 and EmissionSlot.IsCarried(module.Cached) is false
+	saved = isParted then file.SaveParts(keys, emitted, known) else file.Save(keys, emitted, known)
 	module.Store(module.Cached, saved)
 	mismatch is "" or Process.Variable(emissionCheckName) is not "1" then emitted else Error(mismatch)
 Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
@@ -111,6 +112,8 @@ Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
 		return module.memory.device.Table
 	if isGpu is false and module.memory.HasFile(path)
 		return module.memory.files.Table
+	if EmissionSlot.IsCarried(path)
+		return Dictionary(Text, Text)
 	parsed = isGpu is false and keys.Length > 64 then EmissionFile(path).LoadParts(keys) else (
 		WholeFile(path).IsFresh then Parse(File(path).ReadText) else Dictionary(Text, Text)
 	)

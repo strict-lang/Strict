@@ -125,25 +125,13 @@ BestProgram(pending Texts, topFolder Text) Text slow
 	best
 VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) Answer slow
 	Sample.VerifyBatch(List(Text) + "Examples/Sum.strict", ".", true, sumSources).code is 0
-	mutable host = Seed(checked, pending, root)
+	host = Seed(checked, pending, root)
 	joined = Infer(checked.sources, pending)
 	types = FolderServe(host).LoadTypes(checked.sources, pending, joined, root, checked.stamps)
-	mutable failed = 0
-	for pending
-		if pending.Length > 1
-			ignore(TestBudget.Rest(index - pending.Length))
-		got = host.Verify(value, root, checked.sources, types, isQuiet, true, checked.times)
-		host = Execute(host, known = got.known, way = host.way.Carry(got.emission))
-		failed = failed + LogVerified(got, value, isQuiet)
-	saved = LinkCache(root).Save(checked, host.known, pending, failed)
+	ran = SharedRun(host, checked, types, root).Run(pending, isQuiet)
+	saved = LinkCache(root).Save(checked, ran.known, pending, ran.code)
 	nextInferred = IsFit(checked.sources, pending) then joined else joined.Keep(checked.sources, checked.stamps, types)
-	Answer(saved, host.known, files = checked.sources, inferred = nextInferred, stamps = host.sourceStamps)
-LogVerified(got Answer, path Text, isQuiet Boolean) Number
-	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
-	if got.code is 0 and isQuiet is false and execute.quietUntil is 0
-		types = got.Types
-		logger.Log(Execute.Summary(0, path, false, 0, 0, SlowTests.CountFirst(types), false, LeftOutTests.Find(types)))
-	got.code
+	Answer(ran, code = saved, files = checked.sources, inferred = nextInferred, stamps = host.sourceStamps)
 Seed(checked BinarySources, pending Texts, root Text) Execute slow
 	Sample.Seed(BinarySources(List(Text)), List(Text), ".").sourceStamps.Length is 0
 	indexed = checked.Indexed
@@ -164,16 +152,25 @@ RunEach(pending Texts, root Text, isQuiet Boolean) Answer slow
 	Sample.RunEach(("Examples/Sum.strict", "Examples/Greeter.strict"), ".", true).code is 0
 	isFresh = execute.sourceStamps.Length is 0 or AnswerCache.AreFresh(execute.sourceStamps)
 	clean = Execute(execute, known = Dictionary(Text, TypeEntry), inferred = InferenceCache.None)
-	mutable current = isFresh then execute else Execute(clean, sourceStamps = Dictionary(Text, Number))
-	mutable failed = 0
+	start = isFresh then execute else Execute(clean, sourceStamps = Dictionary(Text, Number))
+	shared = SharedRun(start, BinarySources(List(Text)), InferenceCache.None.Result.joined, root)
+	isShared = shared.IsShared(pending)
+	ran = FolderServe(isShared then shared.Deferring else start).Singles(pending, root, isQuiet)
+	left = isShared then shared.Rest(ran, pending, isQuiet) else List(Text)
+	next = Execute(start, known = ran.Last.known, inferred = ran.Last.inferred, sourceStamps = ran.Last.stamps)
+	SharedRun.Sum(isShared then ran + FolderServe(next).Singles(left, root, isQuiet) else ran, ran.Last)
+Singles(pending Texts, root Text, isQuiet Boolean) List(Answer) slow
+	Sample.Singles(List(Text) + "Examples/Sum.strict", ".", true).First.code is 0
+	mutable current = execute
+	mutable answers = List(Mutable(Answer))
 	for pending
 		ignore(TestBudget.Rest(index - pending.Length))
 		discovered = current.Source(List(Text) + value, root, List(Text))
 		checked = BinarySources(discovered).Stamped(current.sourceStamps)
 		ran = FolderServe(current).VerifyBatch(List(Text) + value, root, isQuiet, checked)
 		current = Execute(current, known = ran.known, inferred = ran.inferred, sourceStamps = ran.stamps)
-		failed = failed + ran.code
-	Answer(failed, current.known, inferred = current.inferred, stamps = current.sourceStamps)
+		answers.Add(ran)
+	answers
 Keep(answer Answer, root Text, path Text, checked BinarySources) Number slow
 	FolderServe.Keep(Answer(1, Dictionary(Text, TypeEntry)), ".", "Missing.strict", BinarySources(List(Text))) is 1
 	started = Process.Elapsed

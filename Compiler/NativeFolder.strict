@@ -4,6 +4,7 @@ has gated List(TypeEntry)
 has isChecked = false
 has shared = Dictionary(Text, TypeEntry)
 has isSavingHomes = true
+has mainCount = 1
 mutable answer = Answer.Empty
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
@@ -36,14 +37,15 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	types = SameNames(linked, isCollected then "" else path).Unique
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	mutable profile = BuildProfile
-	inlined = profile.Inline(Order(MissingNatives(types, path, root).Complete, paths.Length), memory.inlined)
+	count = paths.Length.Maximum(mainCount)
+	inlined = profile.Inline(Order(MissingNatives(types, path, root).Complete, count), memory.inlined)
 	Phases.Report("Frontend done", started)
 	Phases.Step("Checked " + (sources.Length > 0 then sources.Length else types.Length) + " files")
 	EmitModule(
 		inlined,
 		isProgram then "Run" else TestCodegen.Runner,
 		counted,
-		paths.Length,
+		count,
 		Platform.IsIOS(platform) then "strict_main" else "main",
 		platform,
 		source = path,

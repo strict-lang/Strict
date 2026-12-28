@@ -5,14 +5,30 @@ has Table = Dictionary(Text, Text)
 constant Empty = EmissionSlot("", -1, -1, Dictionary(Text, Text))
 constant Missing = "Bytecode/Missing.emitted"
 constant PartsSuffix = ".parts"
+constant Carried = "|carried"
+constant mostCarried = 30000
 constant parted = "obj/output/Keyed/Parted.emitted"
 constant isParted = Directory.Create("obj/output/Keyed") is not Error and Directory.Create(parted + PartsSuffix) is not Error
 Has(file Text) Boolean
 	Empty.Has(Missing) is false
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Has(Missing) is false
 	isParted and Empty.Keep(parted, Dictionary(("a", "b"))).Has(parted)
+	Empty.Keep(Carried, Dictionary(("a", "b"))).Has(Carried)
+	if IsCarried(file)
+		return path is file
 	inParts = bytes is -1 and File(file).Exists is false and Directory.Exists(file + PartsSuffix)
 	path is file and (inParts or modified is File(file).Modified and bytes is File(file).Length)
+IsCarried(file Text) Boolean
+	EmissionSlot.IsCarried(Carried) and EmissionSlot.IsCarried(Missing) is false
+	file.StartsWith(Carried)
+Carry(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text)
+	EmissionSlot.Carry(("a", "b"), ("x", "y"), Dictionary(("c", "z"))).Length is 3
+	EmissionSlot.Carry(List(Text) + "a", List(Text) + "x", Dictionary(Text, Text))("a") is "x"
+	mutable carried = stored.Length > mostCarried then Dictionary(Text, Text) else stored
+	for keys
+		if value is not in carried
+			carried(value) = emitted(index)
+	carried
 Keep(file Text, rows Dictionary(Text, Text)) EmissionSlot
 	Empty.Keep(Missing, Dictionary(("a", "b"))).Table("a") is "b"
 	exists = File(file).Exists

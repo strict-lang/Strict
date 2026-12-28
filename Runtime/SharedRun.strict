@@ -1,0 +1,105 @@
+has execute Execute
+has checked BinarySources
+has types TypeInference
+has root = "."
+constant Sample = SharedRun(Execute, BinarySources(List(Text)), InferenceCache.None.Result.joined)
+constant both = ("Examples/Sum.strict", "Examples/Greeter.strict")
+Run(pending Texts, isQuiet Boolean) Answer slow
+	Sample.Run(List(Text), true).code is 0
+	IsShared(pending) then Together(pending, isQuiet) else Each(pending, isQuiet)
+IsShared(pending Texts) Boolean
+	Sample.IsShared(both) is false
+	isPlain = execute.selection is "" and execute.isMutating is false and execute.quietUntil is 0
+	isPlain and pending.Length > 1 and execute.way.runners.Length > 0
+Each(pending Texts, isQuiet Boolean) Answer slow
+	Sample.Each(List(Text), true).known.Length is 0
+	mutable host = execute
+	mutable last = Answer(0, execute.known)
+	mutable failed = 0
+	for pending
+		if pending.Length > 1
+			ignore(TestBudget.Rest(index - pending.Length))
+		last = host.Verify(
+			value, root, checked.sources, types, isQuiet, true, checked.times, execute.isDeferringTests is false
+		)
+		host = Execute(host, known = last.known, way = host.way.Carry(last.emission))
+		failed = failed + LogVerified(last, value, isQuiet)
+	Answer(last, code = failed)
+Deferring Execute
+	Sample.Deferring.isDeferringTests and Sample.Deferring.isDeferring
+	Execute(execute, isDeferring = true, isDeferringTests = true)
+Together(pending Texts, isQuiet Boolean) Answer slow
+	Sample.Together(List(Text), true).code is 0
+	mutable host = Deferring
+	mutable answers = List(Mutable(Answer))
+	for pending
+		got = SharedRun(host, checked, types, root).Each(List(Text) + value, isQuiet)
+		host = Execute(host, known = got.known)
+		answers.Add(got)
+	next = Execute(execute, known = host.known)
+	last = SharedRun(next, checked, types, root).Each(Rest(answers, pending, isQuiet), isQuiet)
+	Sum(answers + last, last)
+Rest(answers List(Answer), pending Texts, isQuiet Boolean) Texts slow
+	Sample.Rest(List(Answer), List(Text), true).Length is 0
+	Sample.Rest(List(Answer) + Answer(2, Dictionary(Text, TypeEntry)), List(Text) + "A.strict", true).Length is 0
+	isGreen = IsGreen(answers, pending, isQuiet)
+	mutable left = List(Mutable(Text))
+	for answers
+		if value.code is 0 and value.pending.NeedsTests and isGreen is false
+			left.Add(pending(index))
+		else if value.code is 0
+			ignore(LogVerified(Settle(value, pending(index)), pending(index), isQuiet))
+	left
+Sum(answers List(Answer), last Answer) Answer
+	SharedRun.Sum((Answer.Empty, Answer(2, Dictionary(Text, TypeEntry))), Answer.Empty).code is Answer.Empty.code + 2
+	mutable failed = 0
+	for answers
+		failed = failed + value.code
+	Answer(failed, last.known, inferred = last.inferred, stamps = last.stamps)
+Settle(answer Answer, path Text) Answer slow
+	Sample.Settle(Answer.Empty, "Missing.strict") is Answer.Empty
+	if answer.pending.linked.entries.Length > 0
+		execute.Record(path, SlowTests.Unit(path), answer.pending.linked, answer.pending.times)
+		VerdictLog.Of(path).Note(0)
+	answer
+IsGreen(answers List(Answer), pending Texts, isQuiet Boolean) Boolean slow
+	Sample.IsGreen(List(Answer), List(Text), true)
+	mutable entries = List(Mutable(TypeEntry))
+	mutable targets = List(Mutable(TypeEntry))
+	for answers
+		if value.pending.NeedsTests and IsTested(value.Types.First)
+			entries = entries + value.Types
+			targets.Add(value.Types.First)
+	if targets.Length is 0
+		return true
+	targets.Length > 1 and HasClash(entries) is false and IsCounted(entries, targets, pending, isQuiet)
+IsTested(type TypeEntry) Boolean
+	SharedRun.IsTested(TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three))
+	SharedRun.IsTested(TypeEntry.Kept) is false
+	for type.methods
+		if value.Name is TestCodegen.Runner
+			return true
+	false
+IsCounted(entries List(TypeEntry), targets List(TypeEntry), pending Texts, isQuiet Boolean) Boolean slow
+	Sample.IsCounted(List(TypeEntry), List(TypeEntry), List(Text) + "Missing.strict", true) is false
+	home = Directory.Current
+	counted = execute.way.Count(entries, targets, pending.First, isQuiet)
+	Directory.Change(home)
+	counted.IsEmpty is false and counted.Told is 0 and ProgramRun.SumFailures(counted.perFile) is 0
+HasClash(entries List(TypeEntry)) Boolean
+	SharedRun.HasClash((TypeEntry("Strict/A/Choice", List(MemberEntry), List(MethodEntry)), TypeEntry.Kept)) is false
+	SharedRun.HasClash(SameNames.Sample.types) and SharedRun.HasClash((TypeEntry.Kept, TypeEntry.Kept)) is false
+	mutable owners = Dictionary(Text, Text)
+	for entries
+		short = value.Name.IndexOf("(") < 0 then TypeEntry.ShortName(value.Name) else value.Name
+		if short is in owners and owners(short) is not value.Name
+			return true
+		owners(short) = value.Name
+	false
+LogVerified(got Answer, path Text, isQuiet Boolean) Number
+	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
+	isTold = isQuiet is false and execute.quietUntil is 0 and execute.isDeferringTests is false
+	if got.code is 0 and isTold
+		found = got.Types
+		logger.Log(Execute.Summary(0, path, false, 0, 0, SlowTests.CountFirst(found), false, LeftOutTests.Find(found)))
+	got.code
