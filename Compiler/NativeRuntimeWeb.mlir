@@ -879,6 +879,11 @@
     %none = arith.constant 0 : i64
     return %none : i64
   }
+  // no control groups here
+  func.func private @strict_group_limit() -> i64 {
+    %none = arith.constant 0 : i64
+    return %none : i64
+  }
   // free RAM for GpuMemory.HostAvailable: a page can not tell, 0 (unknown)
   func.func private @strict_memory_available() -> f64 {
     %zero = arith.constant 0.0 : f64

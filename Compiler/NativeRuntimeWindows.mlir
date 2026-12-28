@@ -3204,6 +3204,11 @@
     return %bytes : i64
   }
   llvm.func @GlobalMemoryStatusEx(!llvm.ptr) -> i32
+  // no control groups here
+  func.func private @strict_group_limit() -> i64 {
+    %none = arith.constant 0 : i64
+    return %none : i64
+  }
   // free RAM for GpuMemory.HostAvailable: the lower of ullAvailPhys (byte 16 of MEMORYSTATUSEX, 64 bytes) and the
   // commit room ullAvailPageFile (byte 32), 0 when unknown; with a small page file the commit limit runs out first
   // (a resident H3Video at 47 of 67.8 GB committed: ffmpeg failed a 1 MB malloc while 27 GB of RAM were free)

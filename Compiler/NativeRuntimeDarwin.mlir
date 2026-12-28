@@ -1645,6 +1645,11 @@
     return %number : f64
   }
   llvm.func @sysconf(i32) -> i64
+  // no control groups here
+  func.func private @strict_group_limit() -> i64 {
+    %none = arith.constant 0 : i64
+    return %none : i64
+  }
   // free RAM for GpuMemory.HostAvailable: macOS has no free page count in sysconf, 0 (unknown)
   func.func private @strict_memory_available() -> f64 {
     %zero = arith.constant 0.0 : f64

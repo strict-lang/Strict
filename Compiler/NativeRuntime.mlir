@@ -32116,10 +32116,15 @@
     %bytes = func.call @strict_memory_available() : () -> f64
     return %bytes : f64
   }
-  // `GpuMemory.HostTotal`: the bytes of RAM of this machine, 0 when unknown
+  // `GpuMemory.HostTotal`: the bytes of RAM of this machine or of a smaller limit of its control group, 0 when unknown
   func.func private @strict_gpu_hosttotal(%self: f64) -> f64 {
     %installed = func.call @strict_host_memory() : () -> i64
-    %bytes = arith.uitofp %installed : i64 to f64
+    %limit = func.call @strict_group_limit() : () -> i64
+    %none = arith.constant 0 : i64
+    %isLimited = arith.cmpi sgt, %limit, %none : i64
+    %smaller = arith.minui %installed, %limit : i64
+    %usable = arith.select %isLimited, %smaller, %installed : i64
+    %bytes = arith.uitofp %usable : i64 to f64
     return %bytes : f64
   }
   // `GpuMemory.Held`: bytes of device memory this program allocated and still holds (pool blocks included), 0 without a GPU

@@ -1572,7 +1572,128 @@
     return %number : f64
   }
   llvm.func @sysconf(i32) -> i64
-  // free RAM for GpuMemory.HostAvailable: the free pages (sysconf _SC_AVPHYS_PAGES, 86) times their size (_SC_PAGESIZE, 30)
+  llvm.func @strrchr(!llvm.ptr, i32) -> !llvm.ptr
+  llvm.mlir.global internal constant @strict_group_self("/proc/self/cgroup\00") : !llvm.array<18 x i8>
+  llvm.mlir.global internal constant @strict_group_line("0::/\00") : !llvm.array<5 x i8>
+  llvm.mlir.global internal constant @strict_group_format("/sys/fs/cgroup%s/%s\00") : !llvm.array<20 x i8>
+  llvm.mlir.global internal constant @strict_group_max("memory.max\00") : !llvm.array<11 x i8>
+  llvm.mlir.global internal constant @strict_group_current("memory.current\00") : !llvm.array<15 x i8>
+  llvm.mlir.global internal constant @strict_group_stat("memory.stat\00") : !llvm.array<12 x i8>
+  llvm.mlir.global internal constant @strict_group_cache("\0Ainactive_file \00") : !llvm.array<16 x i8>
+  // the first 4095 bytes of a small system file as text, false when it can not be opened
+  func.func private @strict_system_file(%path: !llvm.ptr, %buffer: !llvm.ptr) -> i1 {
+    %zero = arith.constant 0 : i64
+    %zero32 = arith.constant 0 : i32
+    %descriptor = llvm.call @open(%path, %zero32) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32) -> i32
+    %opened = arith.cmpi sge, %descriptor, %zero32 : i32
+    cf.cond_br %opened, ^read, ^done
+  ^read:
+    %limit = arith.constant 4095 : i64
+    %count = llvm.call @read(%descriptor, %buffer, %limit) : (i32, !llvm.ptr, i64) -> i64
+    %closed = llvm.call @close(%descriptor) : (i32) -> i32
+    %length = arith.maxsi %count, %zero : i64
+    %end = llvm.getelementptr %buffer[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %terminator = arith.constant 0 : i8
+    llvm.store %terminator, %end : i8, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return %opened : i1
+  }
+  // the number a file of this control group starts with or that follows a word in it, 0 without the file or for "max"
+  func.func private @strict_group_number(%folder: !llvm.ptr, %name: !llvm.ptr, %word: !llvm.ptr) -> i64 {
+    %one = arith.constant 1 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i64
+    %path = llvm.alloca %one x !llvm.array<4096 x i8> : (i64) -> !llvm.ptr
+    %content = llvm.alloca %one x !llvm.array<4096 x i8> : (i64) -> !llvm.ptr
+    %size = arith.constant 4096 : i64
+    %format = llvm.mlir.addressof @strict_group_format : !llvm.ptr
+    %written = llvm.call @snprintf(%path, %size, %format, %folder, %name) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
+    %isRead = func.call @strict_system_file(%path, %content) : (!llvm.ptr, !llvm.ptr) -> i1
+    cf.cond_br %isRead, ^search, ^done(%none : i64)
+  ^search:
+    %isFirst = llvm.icmp "eq" %word, %null : !llvm.ptr
+    cf.cond_br %isFirst, ^number(%content : !llvm.ptr), ^find
+  ^find:
+    %found = llvm.call @strstr(%content, %word) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %isMissing = llvm.icmp "eq" %found, %null : !llvm.ptr
+    %length = llvm.call @strlen(%word) : (!llvm.ptr) -> i64
+    %after = llvm.getelementptr %found[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    cf.cond_br %isMissing, ^done(%none : i64), ^number(%after : !llvm.ptr)
+  ^number(%at: !llvm.ptr):
+    %value = llvm.call @strtod(%at, %null) : (!llvm.ptr, !llvm.ptr) -> f64
+    %whole = arith.fptosi %value : f64 to i64
+    cf.br ^done(%whole : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
+  // the memory limit of the control group of this process (a container or a service with MemoryMax) and of the groups
+  // around it, the smallest counts: all of it or what is left of it, 0 without a limit. Files the kernel keeps in memory
+  // without need (inactive_file) are left too, it gives them back first
+  func.func private @strict_group_memory(%isLeft: i1) -> i64 {
+    %one = arith.constant 1 : i64
+    %none = arith.constant 0 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %terminator = arith.constant 0 : i8
+    %slash = arith.constant 47 : i32
+    %lineEnd = arith.constant 10 : i32
+    %groups = llvm.alloca %one x !llvm.array<4096 x i8> : (i64) -> !llvm.ptr
+    %self = llvm.mlir.addressof @strict_group_self : !llvm.ptr
+    %isRead = func.call @strict_system_file(%self, %groups) : (!llvm.ptr, !llvm.ptr) -> i1
+    cf.cond_br %isRead, ^find, ^done(%none : i64)
+  ^find:
+    %lineStart = llvm.mlir.addressof @strict_group_line : !llvm.ptr
+    %line = llvm.call @strstr(%groups, %lineStart) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %folder = llvm.getelementptr %line[3] : (!llvm.ptr) -> !llvm.ptr, i8
+    %isMissing = llvm.icmp "eq" %line, %null : !llvm.ptr
+    cf.cond_br %isMissing, ^done(%none : i64), ^cut
+  ^cut:
+    %end = llvm.call @strchr(%folder, %lineEnd) : (!llvm.ptr, i32) -> !llvm.ptr
+    %isOpen = llvm.icmp "eq" %end, %null : !llvm.ptr
+    cf.cond_br %isOpen, ^level(%none : i64), ^close
+  ^close:
+    llvm.store %terminator, %end : i8, !llvm.ptr
+    cf.br ^level(%none : i64)
+  ^level(%least: i64):
+    %maxName = llvm.mlir.addressof @strict_group_max : !llvm.ptr
+    %limit = func.call @strict_group_number(%folder, %maxName, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i64
+    %isLimited = arith.cmpi sgt, %limit, %none : i64
+    cf.cond_br %isLimited, ^limited, ^up(%least : i64)
+  ^limited:
+    cf.cond_br %isLeft, ^measure, ^compare(%limit : i64)
+  ^measure:
+    %currentName = llvm.mlir.addressof @strict_group_current : !llvm.ptr
+    %used = func.call @strict_group_number(%folder, %currentName, %null) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i64
+    %statName = llvm.mlir.addressof @strict_group_stat : !llvm.ptr
+    %cacheWord = llvm.mlir.addressof @strict_group_cache : !llvm.ptr
+    %cached = func.call @strict_group_number(%folder, %statName, %cacheWord) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i64
+    %unused = arith.subi %limit, %used : i64
+    %spare = arith.addi %unused, %cached : i64
+    %atMost = arith.minsi %spare, %limit : i64
+    %left = arith.maxsi %atMost, %one : i64
+    cf.br ^compare(%left : i64)
+  ^compare(%own: i64):
+    %isFirst = arith.cmpi eq, %least, %none : i64
+    %lower = arith.minsi %least, %own : i64
+    %next = arith.select %isFirst, %own, %lower : i64
+    cf.br ^up(%next : i64)
+  ^up(%known: i64):
+    %last = llvm.call @strrchr(%folder, %slash) : (!llvm.ptr, i32) -> !llvm.ptr
+    %isTop = llvm.icmp "eq" %last, %null : !llvm.ptr
+    cf.cond_br %isTop, ^done(%known : i64), ^parent
+  ^parent:
+    llvm.store %terminator, %last : i8, !llvm.ptr
+    cf.br ^level(%known : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
+  func.func private @strict_group_limit() -> i64 {
+    %all = arith.constant false
+    %limit = func.call @strict_group_memory(%all) : (i1) -> i64
+    return %limit : i64
+  }
+  // free RAM for GpuMemory.HostAvailable: the free pages (sysconf _SC_AVPHYS_PAGES, 86) times their size (_SC_PAGESIZE, 30),
+  // less when a control group leaves less
   func.func private @strict_memory_available() -> f64 {
     %freePages = arith.constant 86 : i32
     %pageSize = arith.constant 30 : i32
@@ -1582,7 +1703,15 @@
     %known = arith.cmpi sgt, %pages, %none : i64
     %bytes = arith.muli %pages, %size : i64
     %counted = arith.select %known, %bytes, %none : i64
-    %result = arith.sitofp %counted : i64 to f64
+    %isLeft = arith.constant true
+    %left = func.call @strict_group_memory(%isLeft) : (i1) -> i64
+    %isLimited = arith.cmpi sgt, %left, %none : i64
+    %isSmaller = arith.cmpi slt, %left, %counted : i64
+    %isUnknown = arith.cmpi eq, %counted, %none : i64
+    %isLess = arith.ori %isSmaller, %isUnknown : i1
+    %isGroup = arith.andi %isLimited, %isLess : i1
+    %chosen = arith.select %isGroup, %left, %counted : i64
+    %result = arith.sitofp %chosen : i64 to f64
     return %result : f64
   }
   // never asked for a full collection or an end: the free pages leave out the file cache the kernel gives back, it ends a program itself when memory runs out

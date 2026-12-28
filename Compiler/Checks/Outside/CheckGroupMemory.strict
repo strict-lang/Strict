@@ -1,0 +1,40 @@
+has logger
+constant folder = "obj/output/GroupMemory"
+constant copied = "/tmp/StrictGroupMemory"
+constant limit = 2 ^ 31
+constant seconds = CommandLimit.Scale(120)
+constant start = "systemd-run --quiet --scope -p MemoryMax=" + limit + " " + copied
+constant linuxRun = "-u root -e sh -c \"cp ./" + folder + "/Release/Linux/Room " + copied + " && " + copied + " && " + start + "; rm -f " + copied + "\""
+constant needed = "CheckGroupMemory needs Windows with WSL and systemd, nothing checked"
+constant code = (
+	"has logger",
+	"Run",
+	"\tlogger.Log(\"room \" + GpuMemory.HostAvailable + \" \" + GpuMemory.HostTotal)"
+)
+Run Number slow
+	if Process.OperatingSystem is not "Windows"
+		logger.Log(needed)
+		return 0
+	Directory.Delete(folder)
+	File(folder + "/Room.strict").Write(code)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Room.strict linux", seconds)
+	if built.exitCode is not 0
+		return Error("GroupMemoryNotBuilt: " + built.Output + built.error)
+	Compare(Rooms(Process.RunTool("wsl", linuxRun, seconds).Output))
+	0
+Compare(rooms List(Numbers))
+	CheckGroupMemory.Compare(((9e9, 9e10), (1e9, 2147483648))) is not Error
+	CheckGroupMemory.Compare(((9e9, 9e10), (9e9, 9e10))) is Error("GroupLimitNotSeen: 9000000000 of 90000000000 bytes")
+	if rooms.Length is not 2
+		logger.Log(needed)
+		return
+	limited = rooms.Last
+	if limited(1) is not limit or limited(0) <= 0 or limited(0) > limit
+		return Error("GroupLimitNotSeen: " + limited(0) + " of " + limited(1) + " bytes")
+	logger.Log("A Linux program in a group of 2 GB has " + limited(0) + " bytes left, the machine " + rooms(0)(0))
+Rooms(output Text) List(Numbers)
+	CheckGroupMemory.Rooms("room 5 6\nother\nroom 3 4") is ((5, 6), (3, 4))
+	for output.Split("\n")
+		if value.StartsWith("room ")
+			words = value.Trim.Split(" ")
+			(words(1) to Number, words(2) to Number)
