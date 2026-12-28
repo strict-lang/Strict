@@ -158,11 +158,12 @@ Link(holder Text, trait Text, method Text) Texts
 	Partial.Link("Strict/A/MockCheck", "Strict/A/Checker", "IsReady").Length is 0
 	Linking.Link("Strict/A/Checker", "Strict/A/MockCheck", "IsChecked") is (signed)
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "to").Length is 2
+	Linking.Link("Strict/A/MockCheck", "Strict/A/Checker", TraitMethods.Coded)(1) is "Strict/A/MockCheck.Code"
 	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
-	if method is not converted and defined.TypeOf(method) is ""
+	if method is not in (converted, TraitMethods.Coded) and defined.TypeOf(method) is ""
 		return List(Text)
 	for (inference.types.MethodsOf(TypeEntry.ShortName(trait)).names + method).Unique
-		if defined.TypeOf(value) is not ""
+		if defined.TypeOf(value) is not "" or value is TraitMethods.Coded
 			holder + "." + value
 Traits(targets Texts) Texts
 	Linking.Traits(List(Text) + signed) is ("Strict/A/Checker")

@@ -123,7 +123,7 @@ PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInferen
 	folder = Path(path).PathOnly.text
 	fused = compile.linker.calls.Fuse(path, current.types)
 	generator = Automatic(fused, TypeEntry.ShortName(type), Instantiation(current.types))
-	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
+	automatic = generator.Dispatch(methods) + OptionsCodegen(generator, folder).Lines(methods)
 	MemberAverage(type, current.types).Replace(automatic)
 Without(items Texts, excluded Texts) Texts
 	InferenceOrder.Without(("a", "b", "c"), List(Text) + "b") is ("a", "c")

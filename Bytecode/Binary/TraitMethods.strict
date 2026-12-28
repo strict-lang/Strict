@@ -1,4 +1,5 @@
 has types List(TypeEntry)
+constant Coded = "Code"
 constant checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean", List(InstructionEntry))
 constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (checking, MethodEntry(checking, Name = "IsReady")))
 constant Half = TypeEntry(
@@ -23,6 +24,8 @@ constant Champ = TypeEntry(
 	Half.methods
 )
 constant SecondHalf = TypeEntry(Half, Name = "Strict/A/SecondHalf")
+constant CodedChecker = TypeEntry(Checker, methods = Checker.methods + MethodEntry(checking, Name = Coded))
+constant codedHolder = TypeEntry(Half, methods = List(MethodEntry) + MethodEntry(Half.methods.First, Name = Coded))
 HasOwn(methods List(MethodEntry)) Boolean
 	constant tested = MethodEntry(MethodEntry.HelloRun, Name = "$Tests")
 	TraitMethods.HasOwn((tested, MethodEntry.HelloRun)) and TraitMethods.HasOwn(List(MethodEntry)) is false
@@ -60,8 +63,9 @@ IsHolding(candidate TypeEntry, trait TypeEntry) Boolean
 HasAnyBody(candidate TypeEntry, trait TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).HasAnyBody(Half, Checker)
 	TraitMethods(List(TypeEntry)).HasAnyBody(request, Checker) is false
+	TraitMethods(List(TypeEntry)).HasAnyBody(codedHolder, CodedChecker) is false
 	for trait.methods
-		if value.instructions.Length is 0 and HasBody(candidate, value.Name)
+		if value.instructions.Length is 0 and value.Name is not Coded and HasBody(candidate, value.Name)
 			return true
 	false
 Holders(trait TypeEntry) List(TypeEntry)

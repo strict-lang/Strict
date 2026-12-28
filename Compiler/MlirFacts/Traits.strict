@@ -87,10 +87,11 @@ IsImplementing(candidate TypeEntry, trait TypeEntry) Boolean
 	Traits(List(TypeEntry)).IsImplementing(Checker, Checker) is false
 	Traits(List(TypeEntry)).IsImplementing(Half, Checker) is false
 	Traits(List(TypeEntry)).IsImplementing(Holding, Request) is false
+	Traits(List(TypeEntry)).IsImplementing(Mock, TraitMethods.CodedChecker)
 	if IsTrait(trait) is false or IsHolding(candidate, trait) is false
 		return false
 	for trait.methods
-		if value.instructions.Length is 0 and HasBody(candidate, value.Name) is false
+		if value.instructions.Length is 0 and value.Name is not TraitMethods.Coded and HasBody(candidate, value.Name) is false
 			return false
 	true
 HasBody(candidate TypeEntry, name Text) Boolean

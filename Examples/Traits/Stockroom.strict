@@ -1,0 +1,9 @@
+has goods = List(Weighed)
+Told Text
+	Stockroom.Told is "()"
+	Stockroom(List(Weighed) + Parcel(3)).Told is "(3)"
+	Stockroom((Parcel(3), Pallet(1, 2, 3, 4, 5, 6))).Told is "(3, Pallet(1, 2, 3, 4, 5, 6))"
+	goods.Code
+One(weighed) Text
+	Stockroom.One(Pallet(1, 2, 3, 4, 5, 6)) is "Pallet(1, 2, 3, 4, 5, 6)"
+	weighed.Code

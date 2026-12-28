@@ -16,6 +16,7 @@ constant Coding = Automatic(("has a Number", "Codes(b Number) Number", "\tb"), "
 constant iteratorText = "Iterator"
 constant quote = "\t\""
 constant code = "Code"
+constant codeHeader = "Code Text"
 constant toHashCode = "to HashCode"
 constant isNearlyEqual = "IsNearlyEqual"
 Lines(names Texts) Texts
@@ -33,6 +34,12 @@ Lines(names Texts) Texts
 		if index <= asked and IsWanted(value, value is isNearlyEqual then names else Generating)
 			result = result + Generate(value)
 	result
+Dispatch(names Texts) Texts
+	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Names) is ("Area Number", codeHeader)
+	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Wanted).Length is 1
+	Point.Dispatch(Names) is Point.Lines(Names)
+	result = Lines(names)
+	code is in names and TypeShape(lines).IsTrait and codeHeader is not in result then result + codeHeader else result
 Reach(names Texts) Number
 	Point.Reach(List(Text) + code) is 1
 	Point.Reach(List(Text) + "Area") is -1
@@ -44,11 +51,11 @@ Reach(names Texts) Number
 Generate(name Text) Texts
 	Point.Generate(toHashCode).First is toHashCode
 	Sized.Generate("Validated").Last is "\tvalue"
-	Point.Generate(code).First is "Code Text"
+	Point.Generate(code).First is codeHeader
 	if name is "Members"
 		return List(Text) + "Members Variables" + Described
 	if name is in (toHashCode, code)
-		return name is code then List(Text) + "Code Text" + Coded else List(Text) + toHashCode + Hashed
+		return name is code then List(Text) + codeHeader + Coded else List(Text) + toHashCode + Hashed
 	name is isNearlyEqual then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
 Closed Texts
 	Point.Closed.First is "IsNearlyEqual(other Point) Boolean"
@@ -157,7 +164,7 @@ Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, Wanted).methods.Last.Name is "Members"
 	Greeter.instance is "HelloLogger"
 	missing = Missing(entry, targets, main.fullName)
-	missing.Length is 0 then entry else Append(main, entry, Lines(missing), missing)
+	missing.Length is 0 then entry else Append(main, entry, Dispatch(missing), missing)
 Append(main TypeCodegen, entry TypeEntry, all Texts, wanted Texts) TypeEntry
 	Greeter.Append(TypeCodegen.Hello, TypeEntry.HelloLogger, Greeter.lines, Wanted) is TypeEntry.HelloLogger
 	codegen = TypeCodegen(main, lines = all)
