@@ -267,11 +267,16 @@ Operand(node Node, block CodeBlock) CodeBlock
 Contains(node Node, block CodeBlock) CodeBlock
 	Plain.Contains(Node("", Keyword.IsIn, (One, NoNode)), CodeBlock.Empty.Declare("x", "Errors")).nextId is 1
 	Plain.Contains(inOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
-	collection = node.children(1)
-	isErrors = values.inference.types.ElementType(values.TypeOf(collection, block)) is in ErrorCodegen.ErrorTypes
+	collection = Repeating(values).Enumerate(Node(NodeKind.For, "", (node.children(1), Node(NodeKind.Body)))).children(0)
+	type = values.TypeOf(collection, block)
+	isErrors = values.inference.types.ElementType(type) is in ErrorCodegen.ErrorTypes
 	name = "contained" + block.nextId
 	stored = isErrors then ErrorCodegen(values).Keep(node.children(0), name, block) else block
-	call = Node("MethodCall", "in", (collection, isErrors then Node("Identifier", name) else node.children(0)))
+	parts = PairParts(values)
+	isWritten = parts.Hold(type) is TypeName.Text and values.inference.types.MethodsOf(type).TypeOf("in") is ""
+	sought = isWritten then parts.Reach(node.children(0), block) else node.children(0)
+	searched = isWritten then parts.Reach(collection, block) else collection
+	call = Node("MethodCall", "in", (searched, isErrors then Node("Identifier", name) else sought))
 	values.InstanceCall(node.text is Keyword.IsIn then call else Node(NodeKind.Not, "", List(Node) + call), stored)
 Condition(node Node, block CodeBlock) CodeBlock
 	Plain.Compare(Node(NodeKind.Binary, "<", (One, One)), CodeBlock.Empty).instructions(2).kind is InstructionType.LessThan

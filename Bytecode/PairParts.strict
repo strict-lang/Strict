@@ -116,6 +116,15 @@ Hold(type Text) Text
 	types = values.inference.types
 	held = Composition(types).Unwrap(type)
 	held is TypeName.Text or types.IsPlural(held) then held else type
+Reach(node Node, block CodeBlock) Node
+	Paired.Reach(ConversionCodegen.Letter, Lettered) to Text is "pixels(1) to Text"
+	Paired.Reach(Couple, Lettered) is Couple
+	type = values.TypeOf(node, block)
+	if type is TypeName.Character
+		return Place(node, TypeName.Text, block)
+	if type is TypeName.Text or Hold(type) is not TypeName.Text
+		return node
+	Reach(Node(NodeKind.Member, values.inference.types.MembersOf(type).names.First, List(Node) + node), block)
 IsFlat(type Text) Boolean
 	Paired.IsFlat("Numbers") and Paired.IsFlat("Labels")
 	(Paired.IsFlat("Couples") or Paired.IsFlat("List(Numbers)") or Paired.IsFlat(TypeName.Text)) is false

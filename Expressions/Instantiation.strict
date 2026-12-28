@@ -246,10 +246,13 @@ Template(shape TypeShape, position Number, typeName Text) Text
 	Pairing.Template(TypeShape("has first Generic", "Swapped Couple", "	\"Couple\""), 1, "Couple") is ""
 	Pairing.Template(Swapping, 2, "Couple") is "Couple(second, first)"
 	Pairing.Template(Swapping, 2, "Pair") is ""
+	Pairing.Template(TypeShape("has first Generic", "Swapped Couple"), 1, "Couple") is ""
 	Pairing.Template(TypeShape("has first Text", "Swapped Couple", "	Couple(first)"), 1, "Couple") is ""
 	Pairing.Template(TypeShape("has first Generic", "Swapped Couple", "	first"), 1, "Couple") is ""
 	Pairing.Template(TypeShape("has first Generic", "Swapped Couple", "	Couple"), 1, "Couple") is ""
 	if HeaderTokens(Tokenizer(shape.lines(position)).Tokens).ReturnType is not typeName or shape.UsesGenerics is false
+		return ""
+	if position + 1 >= shape.lines.Length or shape.lines(position + 1).StartsWith("\t") is false
 		return ""
 	result = BodyParser(shape.lines).Method(position + 1).children.Last
 	result.Kind is NodeKind.Call and result.text is typeName then result to Text else ""

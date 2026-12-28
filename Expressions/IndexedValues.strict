@@ -112,14 +112,15 @@ Construct(node Node, scope Scope, current Scope) Text
 		return ""
 	element = node.children.First
 	isNamed = element.Kind is in (NodeKind.Member, NodeKind.Identifier) and inference.types.IsKnown(element.text)
-	isSpelled = isNamed or element.text is in (TypeName.Mutable, Keyword.Or)
-	if isSpelled or element.Kind is NodeKind.Type or Instantiation(inference.types).IsTypeName(element, scope)
+	isTyped = isNamed or element.Kind is NodeKind.Type or Instantiation(inference.types).IsTypeName(element, scope)
+	if node.text is TypeName.List and (isTyped or element.text is in (TypeName.Mutable, Keyword.Or))
 		return ""
 	"ListNeedsElementType: " + node + " got a value, write " + Node(NodeKind.List, "", node.children)
 Spell(node Node) Text
 	Cased.Spell(Read("Case(Number)")) is "Case(Number)" and Cased.Spell(Read("Case(5)")) is "Case"
 	Cased.Spell(Read("Missing(5)")) is "Missing" and Cased.Spell(Read("Number")) is TypeName.Number
 	Cased.inference.ConstructedType(Read("List(Case(Number))")) is "List(Case(Number))"
+	Typed.Construct(Read("Numbers(Number)"), Rows, Named).EndsWith("Numbers(Number) got a value, write (Number)")
 	instances = Instantiation(inference.types)
 	isSpelled = node.Kind is NodeKind.Call and instances.IsTypeName(node, KnownTypes.NoMembers)
 	named = isSpelled then instances.Name(node, inference, KnownTypes.NoMembers, KnownTypes.NoMembers) else ""

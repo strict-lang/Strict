@@ -11,3 +11,6 @@ Line(other Satchel) Numbers
 	Satchel(Coffer(4)).Line(Satchel(Coffer(3))) is (4, 3)
 	for (value, other).Sorted
 		value.coffer.number
+IsCode(number) Boolean
+	Satchel(Coffer(1)).IsCode(2) and Satchel(Coffer(1)).IsCode(50) is false
+	number is in Opcode

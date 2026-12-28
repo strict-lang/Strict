@@ -146,7 +146,9 @@ Enumerate(call Node, scope Scope, current Scope) Text
 	if call.Kind is not NodeKind.Call or kind is "" or call.children.Length is not 1
 		return ""
 	given = inference.TypeOf(call.children.First, scope, current)
-	HiddenType(inference).Values.IsWrong(given, kind) then mismatch + call.text + got + given + wanted + kind else ""
+	valued = HiddenType(inference).Values
+	isOpen = given is TypeName.Range or RecordFits(valued).IsRecord(given)
+	isOpen or valued.IsWrong(given, kind) then mismatch + call.text + got + given + wanted + kind else ""
 Name(call Node, owner Text, scope Scope, current Scope) Text
 	Sizing.Name(NamedParameters.Misnamed, "Count.Spread", typed, typed).EndsWith("Count.Spread has no parameter sise")
 	Sizing.Name(misgiven, "Count", typed, typed).StartsWith(mismatch)

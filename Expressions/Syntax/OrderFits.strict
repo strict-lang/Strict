@@ -25,6 +25,7 @@ constant Sample = OrderFits(
 		)
 	)
 )
+constant Tones = OrderFits(ValueFits.Sample)
 Issue(node Node, left Text, right Text) Text
 	Sample.Issue(LoneOperand.Read("a > b"), "Text", "Number") is "ArgumentTypeMismatch: Text.> got a Number for a Text"
 	Sample.Issue(LoneOperand.Read("a <= b"), "Label", "Numbers").EndsWith("Label.<= got a Numbers for a Text")
@@ -38,9 +39,15 @@ Issue(node Node, left Text, right Text) Text
 	Sample.Issue(LoneOperand.Read("a > b"), "Row", "Row") is ""
 	if IsLacking(left, node.text)
 		return "MethodNotFound: " + left + "." + node.text
+	held = Hold(left)
+	fits = OperandFits(valued)
+	if held is not left and valued.IsList(held) and fits.IsOwner(left, node.text) is false
+		if node.text is "+" and Element(held) is not "" and valued.IsList(right) and Element(right) is ""
+			return fits.Explain(node, left, right, held)
+		if node.text is not "+" and IsLettered(held, Hold(right)) or IsMisfit(held, right, node.text)
+			return fits.Explain(node, left, right, held)
 	wanted = node.text is in Derived then Require(left, node.text) else ""
 	isRecord = right is not wanted and RecordFits(valued).IsRecord(right)
-	fits = OperandFits(valued)
 	isSingle = valued.IsList(wanted) and fits.IsUnlike(wanted, right)
 	isWrong = wanted is not "" and (isRecord or isSingle or valued.IsWrong(right, wanted))
 	isWrong then fits.Explain(node, left, right, wanted) else ""
@@ -66,6 +73,7 @@ Hold(type Text) Text
 IsLettered(left Text, right Text) Boolean
 	Sample.IsLettered("Characters", "Texts") and Sample.IsLettered("Numbers", "List(Character)")
 	(Sample.IsLettered("Characters", "List(Character)") or Sample.IsLettered("Texts", "Numbers")) is false
+	Sample.Issue(LoneOperand.Read("a < b"), "Row", "Characters").EndsWith("Row.< got a Characters for a Numbers")
 	constant letters = List(Text) + TypeName.Character
 	(valued.Items(left) is letters) is not (valued.Items(right) is letters)
 IsLacking(type Text, operator Text) Boolean
@@ -78,3 +86,42 @@ IsLacking(type Text, operator Text) Boolean
 	owner = OperandFits(valued)
 	isOwn = owner.IsOwner(type, operator) or operator is in Derived and owner.IsOwner(type, smaller)
 	held is not type and (isTruth or isLetter) and isOwn is false
+IsAlone(type Text, operator Text) Boolean
+	Sample.IsAlone("Row", "+") and Sample.IsAlone("Flag", "+") and Sample.IsAlone("Number", "+") is false
+	valued.IsList(Hold(type)) or IsLacking(type, operator)
+IsUnequal(left Text, right Text) Boolean
+	Sample.IsUnequal("Characters", "Text") and Sample.IsUnequal("Text", "Characters")
+	Sample.IsUnequal("List(Label)", "Numbers") and Sample.IsUnequal("Row", "Characters")
+	(Sample.IsUnequal("List(Label)", "Texts") or Sample.IsUnequal("Texts", "Characters")) is false
+	(Sample.IsUnequal("List(Row)", "Numbers") or Sample.IsUnequal("Row", "Bytes")) is false
+	kinds = (Hold(left), Hold(right))
+	isWrapped = left + right is not kinds.First + kinds.Last and IsLettered(kinds.First, kinds.Last)
+	elements = (Element(kinds.First), Element(kinds.Last))
+	isListed = valued.IsList(kinds.First) and valued.IsList(kinds.Last)
+	isOther = "" is not in elements and OperandFits(valued).IsUnlike(elements.First, elements.Last)
+	left + right is in ("CharactersText", "TextCharacters") or isListed and (isWrapped or isOther)
+Element(list Text) Text
+	Sample.Element("List(Label)") is "Text" and Sample.Element("Numbers") is "Number"
+	Sample.Element("List(Row)") is "" and Sample.Element("List(Text, Number)") is ""
+	items = valued.Items(list)
+	held = items.Length is 1 then Hold(items.First) else ""
+	valued.IsList(held) then "" else held
+IsUnspelled(type Text) Boolean
+	Sample.IsUnspelled("Texts") and Sample.IsUnspelled("Byte") and Sample.IsUnspelled("Row")
+	(Sample.IsUnspelled("Text") or Sample.IsUnspelled("Label") or Sample.IsUnspelled("Character")) is false
+	held = Hold(type)
+	valued.IsList(held) or held is in (TypeName.Number, TypeName.Boolean, "Byte")
+IsChosen(node Node, type Text) Boolean
+	Tones.IsChosen(LoneOperand.Read("tone"), "Tone") and Tones.IsChosen(LoneOperand.Read("Tone"), "Tone") is false
+	Tones.IsChosen(LoneOperand.Read("words"), "Texts") is false
+	valued.Of(type, valued.parameters).TypeOf(ValueFits.Enumerated) is not "" and node.text is not type
+IsMisfit(left Text, right Text, operator Text) Boolean
+	Sample.Issue(LoneOperand.Read("a + b"), "Row", "List(Row)").EndsWith("Row.+ got a List(Row) for a Numbers")
+	OperandFits(Sample.valued).Change(LoneOperand.Read("a / b"), "Numbers", "Range").EndsWith("a Range for a Numbers")
+	Sample.IsMisfit("Characters", "Booleans", "+") and Sample.IsMisfit("Booleans", "Characters", "+")
+	(Sample.IsMisfit("Characters", "Texts", "+") or Sample.IsMisfit("Booleans", "Booleans", "+")) is false
+	Sample.IsMisfit("Numbers", "Characters", "*") and Sample.IsMisfit("Numbers", "Range", "/")
+	(Sample.IsMisfit("Numbers", "Numbers", "*") or Sample.IsMisfit("Numbers", "Range", "+")) is false
+	kinds = Text.Combine(valued.Items(left) + valued.Items(right))
+	isUncounted = right is TypeName.Range or kinds.EndsWith(", " + TypeName.Character)
+	kinds is in ("Character, Boolean", "Boolean, Character") or operator is in ("*", "/") and isUncounted

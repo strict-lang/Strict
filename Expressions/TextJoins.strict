@@ -182,13 +182,13 @@ Operator(node Node, left Text, right Text) Text
 	lacking = LoneOperand.Lack(node, left is TypeName.Text or valued.IsList(left) then left else "")
 	if lacking is not ""
 		return lacking
-	isNumbered = left is TypeName.Number and right is TypeName.Text
 	fits = OperandFits(valued)
-	isAdded = fits.IsAdded(left, right) and fits.IsOwner(left, node.text) is false
-	isJoined = node.text is "+" and (left is TypeName.Text or isNumbered or isAdded)
-	isOpen = left is TypeName.Generic or right is TypeName.Generic or node.text is Keyword.Is
+	isOwn = fits.IsOwner(left, node.text) or OrderFits(valued).IsAlone(left, node.text)
+	isTexted = left is TypeName.Text or left is TypeName.Number and right is TypeName.Text
+	isJoined = node.text is "+" and (isTexted or fits.IsAdded(left, right) and isOwn is false)
 	isTyped = inference.types.IsKnown(left) or valued.IsList(left)
-	if isJoined or isOpen or isTyped is false or valued.IsKnown(right) is false
+	isOpen = isTyped is false or TypeName.Generic is in (left, right) or node.text is Keyword.Is
+	if isJoined or isOpen or valued.IsKnown(right) is false
 		return ""
 	refused = Refuse(node, left, right)
 	changed = refused is "" then fits.Change(node, left, right) else refused

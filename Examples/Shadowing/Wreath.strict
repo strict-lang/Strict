@@ -14,3 +14,13 @@ Least(pigeonholes) Numbers
 	Wreath("a").Least((Pigeonhole(3, 4), Pigeonhole(1, 9))) is (1, 9)
 	Pigeonhole(1, 9) < Pigeonhole(3, 4) and Pigeonhole(1, 9) > Pigeonhole(1, 8)
 	pigeonholes.Minimum.numbers
+HasLetter(letter Character) Boolean
+	Wreath("tg").HasLetter(Character("g"))
+	Wreath("tg").HasLetter(Character("a")) is false
+	letter is in value
+Reach(letter Character) Path
+	Wreath("tg").Reach(Character("a")) is Path("tg/a")
+	Path(nosegay.text) + letter
+IsSown(name Text) Boolean
+	Wreath("a").IsSown("rose") and Wreath("a").IsSown("ro") is false
+	name is in Seeds

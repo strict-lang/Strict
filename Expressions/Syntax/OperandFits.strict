@@ -38,10 +38,12 @@ Refuse(node Node, left Text, right Text) Text
 		isDiffering = isUneven or IsApart(left, right) or records.IsMixed(left, right)
 		isTested = node.children.Last.text is right and node.children.Last.children.Length is 0
 		return isDiffering and isTested is false then mismatch + node + " compares a " + left + " with a " + right else ""
+	order = OrderFits(valued)
 	held = Hold(right)
-	if held is TypeName.None
+	if held is TypeName.None or order.IsChosen(node.children.Last, right)
 		return missing + right + ".in"
-	isForeign = held is TypeName.Text then valued.IsWrong(held, left) else IsUnlike(left, held)
+	isNested = IsUnlike(left, held) or valued.IsList(held) and IsUnlike(order.Hold(left), held)
+	isForeign = held is TypeName.Text then valued.IsWrong(held, left) or order.IsUnspelled(left) else isNested
 	isForeign or records.IsUneven(left, held) then mismatch + node + " looks for a " + left + " in a " + right else ""
 Combine(node Node, types Texts) Text
 	Sample.Combine(LoneOperand.Read("a and b"), ("Boolean", "Boolean")) is ""
@@ -77,9 +79,11 @@ Change(node Node, left Text, right Text) Text
 		return missing + left + "." + node.text
 	wanted = isScaled then numbers else left
 	isSingle = isScaled is false and valued.IsList(right) is false
-	isElement = isScaled is false and node.text is not in ordering and IsElement(right, left, node.text)
+	isMixed = OrderFits(valued).IsMisfit(left, right, node.text)
+	isAdding = isMixed is false and isScaled is false and node.text is not in ordering
+	isElement = isAdding and IsElement(right, left, node.text)
 	isTurned = valued.IsWrong(left, right) or OrderFits(valued).IsLettered(left, right)
-	isApart = valued.IsWrong(right, wanted) or node.text is in ordering and isTurned
+	isApart = isMixed or valued.IsWrong(right, wanted) or node.text is in ordering and isTurned
 	isElement or isSingle is false and isApart is false then "" else Explain(node, left, right, wanted)
 IsElement(type Text, list Text, operator Text) Boolean
 	Sample.IsElement("Number", "Texts", "+") and Sample.IsElement("Number", "Texts", "-") is false
@@ -109,9 +113,11 @@ IsAdded(left Text, right Text) Boolean
 	Sample.IsAdded("Square", "Shapes") and Sample.IsAdded("Plain", "Shapes") is false
 	(Sample.IsAdded("Range", "List(Numbers)") or Sample.IsAdded("Bag", "List(Numbers)")) is false
 	(Sample.IsAdded("Numbers", "List(Numbers)") or Sample.IsAdded("Numbers", "Numbers")) is false
+	(Sample.IsAdded("Number", "Characters") or Sample.IsAdded("Meter", "Texts")) is false
 	(Sample.IsAdded("Number", "Texts") or Sample.IsAdded("Plain", "Numbers") or Sample.IsAdded("Text", "Text")) is false
 	items = valued.Items(right)
-	isNested = valued.IsList(left) or items.Length > 0 and valued.IsList(items.First)
+	isCode = left is TypeName.Number and items is (TypeName.Character)
+	isNested = isCode or valued.IsList(left) or items.Length > 0 and valued.IsList(items.First)
 	if items.Length is not 1 or isNested or valued.IsList(right) is false or valued.IsWrong(left, items.First)
 		return false
 	isTrait = valued.Of(items.First, valued.parameters).TypeOf(ValueFits.Trait) is ValueFits.Marked
@@ -199,13 +205,14 @@ IsApart(left Text, right Text) Boolean
 	isSpelled = left + right is in ("TextTexts", "TextsText")
 	isSwapped = valued.IsList(right) and valued.IsList(left) is false
 	if valued.IsList(left) and valued.IsList(right)
-		return left + right is in (textBytes, "BytesTexts")
-	isSpelled is false and (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
+		return left + right is in (textBytes, "BytesTexts") or OrderFits(valued).IsUnequal(left, right)
+	isOther = isSwapped then IsUnlike(right, left) else IsUnlike(left, right)
+	isSpelled is false and isOther or OrderFits(valued).IsUnequal(left, right)
 Hold(type Text) Text
 	Sample.Hold("Numbers") is "Number" and Sample.Hold("Range") is "Number" and Sample.Hold("Text") is "Text"
 	Sample.Hold("Bag") is "Number" and Sample.Hold("Boolean") is "None" and Sample.Hold("Square") is "None"
 	Sample.Hold("Dictionary(Text, Number)") is "Text" and Sample.Hold("Missing") is enumerable
-	Sample.Hold("Number") is "None" and Sample.Hold("Tone") is enumerable
+	Sample.Hold("Number") is "None" and Sample.Hold("Tone") is "Number"
 	items = valued.Items(type)
 	if type.StartsWith("Dictionary(")
 		return TypeParts(type).Arguments.First
@@ -215,5 +222,7 @@ Hold(type Text) Text
 		return TypeName.None
 	kinds = valued.Of(type, valued.members).types
 	own = valued.Of(type, valued.parameters)
-	isOpen = valued.IsKnown(type) is false or "in" is in own.names or own.TypeOf(ValueFits.Enumerated) is not ""
-	isOpen then enumerable else (kinds.Length is 1 then Hold(kinds.First) else TypeName.None)
+	chosen = own.TypeOf(ValueFits.Enumerated)
+	if valued.IsKnown(type) is false or "in" is in own.names
+		return enumerable
+	chosen is not "" then chosen else (kinds.Length is 1 then Hold(kinds.First) else TypeName.None)
