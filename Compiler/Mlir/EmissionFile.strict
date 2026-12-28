@@ -1,6 +1,5 @@
 has path Text
 constant emissionCheck = "STRICT_EMISSION_CHECK"
-constant blankLine = "\n\n"
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
 constant Pair = EmissionCache.Separator + EmissionFile.Mark("a", "x") + "\nx" + EmissionCache.Separator + EmissionFile.Mark("b", "y") + "\ny" + EmissionCache.Separator
 constant added = EmissionCache.Separator + EmissionFile.Mark("c", "z") + "\nz" + EmissionCache.Separator
@@ -11,7 +10,6 @@ constant emittedExt = ".emitted"
 constant brokenDir = "obj/output/Keyed/Broken.emitted"
 constant sampleKey = "Hud_Scale_0|a"
 constant goodBody = "good"
-constant helperKeyPrefix = "|hl|"
 IsCompared Boolean
 	EmissionFile("obj/Game.release.emitted").IsCompared
 	EmissionFile(EmissionSlot.Carried).IsCompared is false or EmissionFile("obj/Game.emitted").IsCompared
@@ -54,34 +52,6 @@ Mark(key Text, body Text) Text
 	EmissionFile.Mark("a b", "y") is not EmissionFile.Mark("a b", "x")
 	EmissionFile.Mark("a", "Aa") is not EmissionFile.Mark("a", "BB")
 	key + " " + Digest128.Hash(body)
-CacheHelpers(used List(TypeEntry), first EmitFunction, memory EmissionMemory, hashes Dictionary(Text, Number)) EmissionMemory
-	Written.CacheHelpers(
-		List(TypeEntry), EmitModule.Counters.Functions.First, EmissionMemory.Empty, Dictionary(Text, Number)
-	).Call(EmitModule.HelpersKept) is ""
-	mutable next = Dictionary(Text, Text)
-	for used
-		saved = memory.Call(helperKeyPrefix + value.Name)
-		mark = hashes(TypeEntry.Base(value.Name)) + ":"
-		if saved.StartsWith(mark) is false
-			next(helperKeyPrefix + value.Name) = mark + HelperPart(value, first)
-	updated = memory.RememberAll(next)
-	updated.Remember(EmitModule.HelpersKept, BuiltHelpers(used, updated))
-BuiltHelpers(used List(TypeEntry), memory EmissionMemory) Text
-	Written.BuiltHelpers(List(TypeEntry), EmissionMemory.Empty) is ""
-	mutable built = List(Mutable(Text))
-	for used
-		saved = memory.Call(helperKeyPrefix + value.Name)
-		colon = saved.IndexOf(":")
-		part = colon >= 0 then saved.Substring(colon + 1) else ""
-		if part is not ""
-			built.Add(part)
-	Text.Combine(built, blankLine)
-HelperPart(item TypeEntry, first EmitFunction) Text
-	constant counting = EmitFunction.CountingRun
-	Written.HelperPart(counting.type, counting).IndexOf("@strict_equal_Counter(") > 0
-	Written.HelperPart(Traits.Checker, Traits.Asking) is ""
-	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + AutoMethods(first).FunctionsOf(List(TypeEntry) + item)
-	part.Length is 0 then "" else Text.Combine(part, blankLine)
 Failed Error slow
 	File(path).Delete
 	Error("FileNotWritten: " + path)
@@ -153,25 +123,35 @@ IsBrokenPartRejected Boolean slow
 SaveParts(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	Written.SaveParts((sampleKey, "Hud_Draw_0|b"), ("x", "y"), Dictionary(Text, Text)).Length is 2
 	ignore(Directory.Create(path + partsSuffix))
+	mutable updated = stored
+	for CollectChanged(keys, stored)
+		updated = SaveBucket(value, keys, emitted, updated)
+	updated
+CollectChanged(keys Texts, stored Dictionary(Text, Text)) List(Numbers)
+	constant drawn = (sampleKey, "Any_Of_0|a", "Hud_Draw_0|b")
+	Written.CollectChanged(drawn, Dictionary(("Any_Of_0|a", "x"))) is List(Numbers) + (0, 2)
+	Written.CollectChanged(List(Text) + sampleKey, Dictionary((sampleKey, "x"))).Length is 0
+	mutable places = Dictionary(Number, Numbers)
 	mutable dirty = Dictionary(Number, Boolean)
 	for keys
+		bucket = Bucket(value)
+		places(bucket) = (bucket is in places then places(bucket) else List(Number)) + index
 		if value is not in stored
-			dirty(Bucket(value)) = true
-	mutable updated = stored
+			dirty(bucket) = true
 	for dirty
-		updated = SaveBucket(value.Key, keys, emitted, updated)
-	updated
-SaveBucket(bucket Number, keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+		places(value.Key)
+SaveBucket(places Numbers, keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	mutable bKeys = List(Mutable(Text))
 	mutable bEmitted = List(Mutable(Text))
 	mutable bStored = Dictionary(Text, Text)
-	for keys
-		if Bucket(value) is bucket
-			bKeys.Add(value)
-			bEmitted.Add(emitted(index))
-			if value is in stored
-				bStored(value) = stored(value)
-	MergeSaved(stored, EmissionFile(path + partsSuffix + "/" + bucket + emittedExt).Save(bKeys, bEmitted, bStored))
+	for places
+		key = keys(value)
+		bKeys.Add(key)
+		bEmitted.Add(emitted(value))
+		if key is in stored
+			bStored(key) = stored(key)
+	part = EmissionFile(path + partsSuffix + "/" + Bucket(bKeys.First) + emittedExt)
+	MergeSaved(stored, part.Save(bKeys, bEmitted, bStored))
 MergeSaved(stored Dictionary(Text, Text), saved Dictionary(Text, Text)) Dictionary(Text, Text)
 	EmissionFile.MergeSaved(Dictionary(("a", "1")), Dictionary(("b", "2"))).Length is 2
 	EmissionFile.MergeSaved(Dictionary(("a", "1")), Dictionary(Text, Text)).Length is 1

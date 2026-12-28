@@ -20,7 +20,6 @@ constant shapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr"
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
 constant constantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 constant keysText = "|keys"
-constant lineTag = "|gl|"
 constant number00 = "\\00"
 constant xI8 = " x i8>"
 constant openQuote = "(\""
@@ -34,36 +33,15 @@ Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
 	outer.Text.Combine(unlabeled.Lines(unlabeled.functions.First.types, true)).IndexOf("@dLabeled") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
 	stamps = LineKeys(functions, memory.Call(keysText).Split("\n")).Stamps
-	head = Flatten(FunctionLines(FilesFor(stamps), stamps)) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
+	lines = GlobalLines(value, FilesFor(stamps), stamps)
+	written = lines.Written
+	memory = lines.Remember(written)
+	head = Flatten(written) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
 	head + ChangeMap.Declarations(functions) + Places
 Flatten(groups List(Texts)) Texts
 	Counted.Flatten(List(Texts) + ("a", "b") + ("c")) is ("a", "b", "c")
 	for first, second in groups, first
 		second
-IsNoted(function EmitFunction, stamp Text) Boolean
-	constant noted = Dictionary((lineTag + "Counter_Run_0", "k|5\nA"))
-	constant kept = Globals(Counted, memory = EmissionMemory.Empty.RememberAll(noted))
-	kept.IsNoted(Counted.functions.First, "k|5") and kept.IsNoted(Counted.functions.First, "k|6") is false
-	kept.FunctionLinesOf(Counted.functions.First, Dictionary(Text, Text), "k|5") is ("A")
-	stamp is not "" and memory.Call(lineTag + function.Symbol).StartsWith(stamp + "\n")
-FunctionLines(files Dictionary(Text, Text), stamps = List(Text)) List(Texts)
-	Counted.FunctionLines(Counted.Files).Length is 1
-	mutable added = Dictionary(Text, Text)
-	mutable result = List(Mutable(Texts))
-	for functions
-		stamp = stamps.Length > 0 then stamps(index) else ""
-		result.Add(FunctionLinesOf(value, files, stamp))
-		if stamp is not "" and IsNoted(value, stamp) is false
-			added(lineTag + value.Symbol) = stamp + "\n" + Text.Combine(result.Last, "\n")
-	if added.Length > 0
-		memory = memory.RememberAll(added)
-	result
-FunctionLinesOf(function EmitFunction, files Dictionary(Text, Text), stamp Text) Texts
-	constant counter = Counted.functions.First
-	Counted.FunctionLinesOf(counter, Counted.Files, "") is Counted.Function(counter, "Counter.strict")
-	if IsNoted(function, stamp)
-		return memory.Call(lineTag + function.Symbol).Substring(stamp.Length + 1).Split("\n")
-	Text.Combine(Function(function, files(function.type.Name)), "\n").Split("\n")
 Methods List(MethodEntry)
 	Counted.Methods.Length is 1
 	for functions
@@ -112,7 +90,7 @@ FilesFor(stamps Texts) Dictionary(Text, Text) slow
 	folder = source.StartsWith("/") or source.IndexOf(":") > 0 then "" else Path(source).PathOnly.text
 	mutable files = Dictionary(Text, Text)
 	for functions
-		isNeeded = stamps.Length is 0 or IsNoted(value, stamps(index)) is false
+		isNeeded = stamps.Length is 0 or GlobalLines(outer, files, stamps).IsNoted(value, stamps(index)) is false
 		if isNeeded and value.type.Name is not in files
 			files.Add(value.type.Name, InstalledLibrary.Show(TypeSource(value.type).Locate(folder)))
 	files

@@ -1,5 +1,5 @@
 has function EmitFunction
-has callers List(EmitFunction)
+has callers = CallArgs.None
 has row = -1
 has isFree = false
 constant Inlined = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"alwaysinline\"]} {"
@@ -7,8 +7,8 @@ constant rowHeader = "_row1(%failed: !llvm.ptr {llvm.noalias}, %p0: !llvm.ptr, %
 constant Row = WholeBody(KernelSamples.Row)
 constant Halving = WholeBody(WholeTypes.Halving.function)
 constant Picked = WholeBody(WholeKernel.Measure.Callee)
-constant Halfway = WholeBody(KernelSamples.Called, CallArgs.Halfway.functions)
-constant Constants = WholeBody(KernelSamples.Called, CallArgs.Calling.functions)
+constant Halfway = WholeBody(KernelSamples.Called, CallArgs.Halfway)
+constant Constants = WholeBody(KernelSamples.Called, CallArgs.Calling)
 Lines Texts
 	Row.Lines.First.EndsWith(Inlined)
 	Row.Lines.First.IndexOf("llvm.passthrough = [\"alwaysinline\"]") > 0
@@ -86,7 +86,7 @@ Parameter(number Number, type Text) Texts
 	Halving.Parameter(0, IrText.I64) is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
 	Halfway.Parameter(0, IrText.I64) is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
 	slot = ", %v_" + function.method.parameters(number).Name + " : " + type + ", !llvm.ptr"
-	found = CallArgs(callers).Constant(function, number, 0)
+	found = callers.Constant(function, number, 0)
 	if found.Length is 0 or found.First.Floor is not found.First
 		return List(Text) + ("    llvm.store %p" + number + slot)
 	literal = "    %c" + number + " = arith.constant " + NumberFormats.Hex(found.First) + " : f64"

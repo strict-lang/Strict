@@ -135,7 +135,7 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	known = hashes.Length > 0 then hashes else TypeKeys(functions.First.types, functions.First.typeIndex).Hashes
 	key = Emission(functions, List(Text)).LayoutKey(used, known)
 	if memory.Call(helpersKey) is not key or memory.Call(HelpersKept) is "" and used.Length > 0
-		memory = EmissionFile("").CacheHelpers(used, functions.First, memory, known).Remember(helpersKey, key)
+		memory = EmissionHelpers(used, functions.First, memory).Cache(known).Remember(helpersKey, key)
 	saved = memory.Call(HelpersKept)
 	saved is "" then List(Text) else saved.Split(helpersJoin)
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, edges = List(Numbers)) Texts slow

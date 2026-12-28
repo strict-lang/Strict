@@ -1,4 +1,9 @@
 has functions List(EmitFunction)
+has heads = Dictionary(Text, Number)
+has owners Numbers
+has nexts Numbers
+has lengths Numbers
+constant None = CallArgs(List(EmitFunction))
 constant Called = KernelSamples.Called
 constant Caller = KernelSamples.Caller
 constant Calls = KernelSamples.Calls
@@ -31,12 +36,54 @@ Constant(callee EmitFunction, parameter Number, depth Number) Numbers
 	mutable found = List(Number)
 	if depth > 4
 		return found
-	for functions
+	for Callers(callee)
 		matched = Match(value, callee, parameter, depth)
 		if matched.Length > 1 or matched.Length is 1 and found.Length is 1 and found.First is not matched.First
 			return List(Number)
 		found = matched.Length is 1 then matched else found
 	found
+Callers(callee EmitFunction) List(EmitFunction)
+	Calling.Callers(Called) is Calling.functions and Calling.Indexed.Callers(Called) is (Calling.functions.First)
+	Calling.Indexed.Callers(Calling.functions.First).Length is 0
+	if heads.Length is 0
+		return functions
+	key = Key(callee.type.Name, callee.method.Name)
+	mutable call = key is in heads then heads(key) else 0
+	mutable callers = List(Mutable(EmitFunction))
+	for lengths(call)
+		callers.Add(functions(owners(call)))
+		call = nexts(call)
+	callers
+Indexed CallArgs
+	Calling.Indexed.heads.Length is 2 and Instanced.Indexed.owners is (0, 2, 1, 0)
+	Instanced.Indexed.nexts is (0, 0, 0, 1) and Instanced.Indexed.lengths is (0, 1, 1, 2)
+	Calling.Indexed.Constant(Called, 0, 0) is (12)
+	Halfway.Indexed.Constant(Called, 0, 0) is Halfway.Constant(Called, 0, 0)
+	invoked = Invoked
+	mutable found = Dictionary(Text, Number)
+	mutable places = List(Mutable(Number)) + 0
+	mutable after = List(Mutable(Number)) + 0
+	mutable counts = List(Mutable(Number)) + 0
+	for place, key in invoked.Length, invoked(invoked.Length - 1 - place)
+		after.Add(key is in found then found(key) else 0)
+		counts.Add(counts(after.Last) + 1)
+		found(key) = places.Length
+		places.Add(invoked.Length - 1 - place)
+	CallArgs(functions, found, places, after, counts)
+Invoked List(Texts)
+	Calling.Invoked.First is (Key(Called.type.Name, Called.method.Name)) and Calling.Invoked.Last is ("Number.Floor")
+	for functions
+		Name(value.method)
+Name(method MethodEntry) Texts
+	None.Name(Caller) is (None.Key(Called.type.Name, Called.method.Name))
+	mutable keys = List(Mutable(Text))
+	for method.instructions
+		if value.kind is InstructionType.Invoke
+			keys.Add(Key(value.texts(-1 - value.payload(1)), value.texts(-1 - value.payload(2))))
+	MethodGroups.UniqueTexts(keys)
+Key(type Text, method Text) Text
+	None.Key("Strict/A/Half", "Go") is "Half.Go"
+	TypeEntry.ShortName(type) + "." + method
 Match(caller EmitFunction, callee EmitFunction, parameter Number, depth Number) Numbers
 	Calling.Match(Calling.functions.First, Called, 0, 0) is (12)
 	Calling.Match(Called, Called, 0, 0).Length is 0

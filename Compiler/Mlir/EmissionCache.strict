@@ -51,7 +51,7 @@ Device(all List(EmitFunction)) Text slow
 	DeviceParts.Assemble(parts)
 Fresh(texts List(EmitFunction)) Texts
 	Counting.Fresh(EmitModule.Counters.Functions).Length is 1
-	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
+	emitter = Emission(functions, recursive).Prepare(texts.Length)
 	for texts
 		emitter.Emit(value)
 Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
@@ -83,8 +83,9 @@ Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 Each(missing List(EmitFunction)) Texts
 	Counting.Each(Counting.functions).Length is ForkCount.Deep
 	Counting.Each(Counting.functions).First is Counting.Fresh(Counting.functions).First
+	emitter = Emission(functions, recursive).Prepare(missing.Length)
 	for Range(0, missing.Length.Maximum(ForkCount.Deep))
-		value < missing.Length then Fresh(missing(value)).First else ""
+		value < missing.Length then emitter.Emit(missing(value)) else ""
 Report(reused Number, count Number, isChecked Boolean, stored = 0) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, no emission cache"
 	Counting.Report(0, 2, false, 5) is "Emitting all 2 functions, 0 of 5 cached matched"

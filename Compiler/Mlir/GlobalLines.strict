@@ -1,0 +1,35 @@
+has globals
+has files Dictionary(Text, Text)
+has stamps Texts
+constant Counted = GlobalLines(Globals.Counted, Globals.Counted.Files, List(Text))
+constant counter = EmitFunction.CountingRun
+constant changed = List(Texts) + (List(Text) + "B")
+constant kept = GlobalLines(
+	Globals(Globals.Counted, memory = EmissionMemory.Empty.RememberAll(Dictionary((lineTag + "Counter_Run_0", "k|5\nA")))),
+	Dictionary(Text, Text),
+	List(Text) + "k|5"
+)
+constant lineTag = "|gl|"
+Written List(Texts)
+	Counted.Written is List(Texts) + Globals.Counted.Function(counter, "Counter.strict")
+	kept.Written is List(Texts) + (List(Text) + "A")
+	for globals.functions
+		Write(value, stamps.Length > 0 then stamps(index) else "")
+Write(function EmitFunction, stamp Text) Texts
+	Counted.Write(counter, "") is Globals.Counted.Function(counter, "Counter.strict")
+	kept.Write(counter, "k|5") is ("A")
+	if IsNoted(function, stamp)
+		return globals.memory.Call(lineTag + function.Symbol).Substring(stamp.Length + 1).Split("\n")
+	Text.Combine(globals.Function(function, files(function.type.Name)), "\n").Split("\n")
+IsNoted(function EmitFunction, stamp Text) Boolean
+	kept.IsNoted(counter, "k|5") and kept.IsNoted(counter, "k|6") is false
+	stamp is not "" and globals.memory.Call(lineTag + function.Symbol).StartsWith(stamp + "\n")
+Remember(written List(Texts)) EmissionMemory
+	kept.Remember(changed).Call(lineTag + "Counter_Run_0") is "k|5\nA"
+	GlobalLines(kept, stamps = List(Text) + "k|6").Remember(changed).Call(lineTag + "Counter_Run_0") is "k|6\nB"
+	Counted.Remember(changed).HasCall(lineTag + "Counter_Run_0") is false
+	mutable added = Dictionary(Text, Text)
+	for stamps
+		if value is not "" and IsNoted(globals.functions(index), value) is false
+			added(lineTag + globals.functions(index).Symbol) = value + "\n" + Text.Combine(written(index), "\n")
+	added.Length > 0 then globals.memory.RememberAll(added) else globals.memory

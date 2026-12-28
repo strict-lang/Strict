@@ -1,6 +1,15 @@
 has functions List(EmitFunction)
 has recursive Texts
 has recursed = Dictionary(Text, Boolean)
+has callers = CallArgs.None
+Prepare(count Number) Emission
+	constant sample = Emission(CallArgs.Calling.functions, List(Text) + "A")
+	sample.Prepare(1).recursed("A") and sample.Prepare(1).callers.heads.Length is 0
+	sample.Prepare(ForkCount.Deep).callers is CallArgs.Calling.Indexed
+	calls = CallArgs(functions)
+	Emission(
+		value, recursed = Mentions.MarkNames(recursive), callers = count < ForkCount.Deep then calls else calls.Indexed
+	)
 Emit(function EmitFunction) Text
 	Emission(EmitModule.NoFunctions, List(Text)).Emit(KernelSamples.Row).IndexOf("alwaysinline") > 0
 	isRec = recursed.Length > 0 then function.Symbol is in recursed else function.Symbol is in recursive
@@ -10,8 +19,8 @@ Emit(function EmitFunction) Text
 		return emitted
 	wholly = EmitFunction(function, body = BodyEmitter(true))
 	reach = ReadReach(wholly).Lines
-	free = reach.Length is 0 then reach else reach + WholeBody(wholly, functions, isFree = true).Lines
-	whole = WholeBody(wholly, functions).Lines + free
+	free = reach.Length is 0 then reach else reach + WholeBody(wholly, callers, isFree = true).Lines
+	whole = WholeBody(wholly, callers).Lines + free
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
 LayoutKey(used List(TypeEntry), hashes Dictionary(Text, Number)) Text
 	constant shapes = List(TypeEntry) + EmitFunction.Shape
