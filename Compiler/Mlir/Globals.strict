@@ -1,6 +1,7 @@
 has functions List(EmitFunction)
 mutable memory EmissionMemory = EmissionMemory.Empty
 has source = ""
+has hasStack = true
 constant Counted = Globals(List(EmitFunction) + EmitFunction.CountingRun)
 constant unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
 constant Lined = MethodEntry(
@@ -71,9 +72,10 @@ Places Texts
 	Counted.Places.First is Table + "2xi64>) : !llvm.array<2 x i64>" and Foreign.Places.Length is 6
 	Counted.Places(1) is Filling.First and Counted.Places(3).StartsWith("    %f0 = func.constant @")
 	Counted.Places.Last is "  }" and Counted.Places(Counted.Places.Length - 3).EndsWith(" 1 : i64")
+	Globals(Counted.functions, hasStack = false).Places.Length is Foreign.Places.Length
 	mutable active = List(Mutable(EmitFunction))
 	for functions
-		if value.IsForeign is false
+		if hasStack and value.IsForeign is false
 			active.Add(value)
 	count = active.Length
 	size = (count, 1).Maximum * 2

@@ -146,6 +146,7 @@ Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, ed
 Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), usedTypes = List(TypeEntry), hasUsed = false) Text slow
 	Counters.Combine(List(Text), Counters.Functions, Counters.Functions).EndsWith("}")
 	Scaled.Text.IndexOf(WgslShader.Marker) < Shaded.Text.IndexOf(WgslShader.Marker)
+	"%f0 = func.constant @" is in Scaled.Text and "%f0 = func.constant @" is not in Shaded.Text
 	Pair.Text.IndexOf("%result1 = func.call @Other_Run_0") > 0
 	table = countedFiles.Length is 0 then List(Text) else EmitLines.Table(functions, Mains, countedFiles)
 	started = Process.Elapsed
@@ -156,7 +157,7 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), u
 	before = Process.Elapsed
 	wired = Wire(counted)
 	main = ProgramEntry(wired.First, wired.Slice(1, wired.Length - 1), entrySymbol).Main
-	mutable globals = Globals(functions, memory, source)
+	mutable globals = Globals(functions, memory, source, platform is not Platform.Web)
 	host = lines + globals.Lines(usedTypes, hasUsed) + table + main + "}"
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
 	memory = EmissionMemory(globals.memory, module = globals.memory.module.Sectioned(host, device, scripts))
