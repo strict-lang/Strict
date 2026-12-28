@@ -22,7 +22,7 @@ constant Programs = (
 	"Compiler/Checks/Outside/CheckRunForms", "Compiler/Checks/Outside/CheckExports",
 	"Compiler/Checks/Outside/CheckNamesakes", "Compiler/Checks/Outside/CheckSteps",
 	"Compiler/Checks/Outside/CheckOnePiece", "Compiler/Checks/Outside/CheckLinuxSpeed",
-	"Compiler/Checks/Outside/CheckLibrary", "Compiler/Checks/CheckProfile",
+	"Compiler/Checks/Outside/CheckLibrary", "Compiler/Checks/Outside/CheckSweep", "Compiler/Checks/CheckProfile",
 	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckSameProgram",
 	"Compiler/Checks/Incremental/CheckEdited",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",

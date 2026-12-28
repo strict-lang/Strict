@@ -1,0 +1,95 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant server = "STRICT_SERVER"
+constant variables = (server, "STRICT_SLOT", LaterTests.Switch)
+constant cut = 0.2
+constant rounds = 4
+constant leftOver = 4000
+constant mine = "written by somebody"
+constant foreign = ("obj/notes.txt", "obj/Game.before.mlir", "obj/Strict.hold", "obj/trial/Size.test.mlir")
+constant sweep = "sweep . full"
+constant removed = "Removed "
+constant bonus = 30
+constant objFolder = "obj"
+constant oldFront = "obj/Inference_3_"
+constant frontEnd = "_1.inference"
+constant game = "has logger\nRun\n\tlogger.Log(Score.Points + " + bonus + ")"
+constant other = "has logger\nRun\n\tlogger.Log(\"other \" + Score.Points)"
+constant slow = "has logger\nRun\n\tProcess.Wait(1)\n\tlogger.Log(\"slow \" + Score.Points)"
+constant judged = "Strict removes its own build files while builds, tests and a program run, and leaves the files of others"
+Run Number slow
+	kept = Values
+	folder = Directory.Temporary + "/Swept_" + Process.Id
+	home = Directory.Current
+	Prepare(folder)
+	JudgeAll
+	JudgeStopped
+	Directory.Change(home)
+	Directory.Delete(folder)
+	for variables
+		Process.ChangeVariable(value, kept(index))
+	logger.Log(judged)
+	0
+JudgeAll slow
+	for ("", "0")
+		Process.ChangeVariable(server, value)
+		Process.ChangeVariable("STRICT_SLOT", "sweep" + index + Process.Id)
+		Judge(index * rounds)
+Values Texts
+	CheckSweep.Values.Length is variables.Length
+	for variables
+		Process.Variable(value)
+Prepare(folder Text) slow
+	Process.ChangeVariable(LaterTests.Switch, "0")
+	Directory.Create(folder + "/.git")
+	Directory.Change(folder)
+	File("Game.strict").Write(game)
+	File("Other.strict").Write(other)
+	File("Slow.strict").Write(slow)
+	for foreign
+		File(value).Write(mine)
+Score(points Number) Text
+	CheckSweep.Score(5) is "constant points = 5\nPoints Number\n\tScore.Points is points\n\tpoints"
+	"constant points = " + points + "\nPoints Number\n\tScore.Points is points\n\tpoints"
+Commands(points Number) List(Texts)
+	CheckSweep.Commands(5).Length is 6 and CheckSweep.Commands(5).First is ("build Game.strict", "")
+	(
+		("build Game.strict", ""), ("Other.strict", "other " + points), ("test Engine", "passed"),
+		("Slow.strict", "slow " + points), (sweep, ""), (sweep, "")
+	)
+Judge(start Number) slow
+	for Range(start, start + rounds)
+		File("Engine/Score.strict").Write(CheckSweep.Score(value))
+		Match(CheckSweep.Commands(value))
+		Expect("Game.strict", (value + bonus) to Text)
+		Expect(sweep, removed)
+	Expect("stop", "")
+Match(commands List(Texts)) slow
+	mutable asked = List(Mutable(Text))
+	for commands
+		asked.Add(value.First)
+	for Process.RunTools(CheckTests.Tool, asked, seconds)
+		Compare(asked(index), value, commands(index).Last)
+Expect(command Text, wanted Text) slow
+	Compare(command, Process.RunTool(CheckTests.Tool, command, seconds), wanted)
+Compare(command Text, result ProcessResult, wanted Text) slow
+	CheckSweep.Compare("", ProcessResult(0, "a", ""), "a") is not Error
+	CheckSweep.Compare("", ProcessResult(0, "a", ""), "b") is Error
+	CheckSweep.Compare("", ProcessResult(1, "a", ""), "a") is Error
+	told = (result.Output + result.error).Replace("\r", "")
+	if result.exitCode is not 0 or told.IndexOf(wanted) < 0
+		return Error("SweptWrong: " + command + ": exit " + result.exitCode + ", wanted " + wanted + "\n" + told)
+	for foreign
+		if File(value).Exists and File(value).ReadText is not mine
+			return Error("ForeignFileChanged: " + value)
+JudgeStopped slow
+	for leftOver
+		File(oldFront + index + frontEnd).Write("x")
+	ignore(Process.RunTool(CheckTests.Tool, sweep, cut))
+	Expect("build Game.strict", "")
+	Expect(sweep, removed)
+	for foreign
+		if File(value).Exists is false
+			return Error("ForeignFileRemoved: " + value)
+	if Directory.Files(objFolder, "Inference_3_*" + frontEnd).Length > 0
+		return Error("SweepNotFinished: " + Directory.Files(objFolder).Length + " files are left in " + Directory.Current)
