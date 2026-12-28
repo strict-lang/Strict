@@ -33,6 +33,8 @@ constant needs = "needs"
 constant statements = ("\tif ", "\tfor ", "\treturn ", "\tmutable ")
 constant deepIndent = "\t\t"
 constant equals = " = "
+constant needed = "MemberTypeNeeded: "
+constant filled = " Dictionary(Text, Number) = ..."
 constant constantText = "constant "
 Add(scope Scope, knownNames Texts = List(Text)) Scope
 	Defaults(("has a Number", "has b Number = 0", "constant C = 3")).Add(KnownTypes.NoMembers).names is ("b default")
@@ -129,11 +131,19 @@ Given(name Text, unknown Text = "", count = -1) Text
 CheckTyped(tokens Texts) Text
 	Defaults(Sizing).CheckTyped(Tokenizer("has size = Size").Tokens).StartsWith("MemberTypeNeeded: size = Size")
 	Defaults(("constant Max = 5", "has limit = Max")).CheckTyped(Tokenizer("has limit = Max").Tokens) is ""
-	if tokens.Length is not 4 or tokens(2) is not "=" or ConstantType(tokens(3)) is not ""
+	constant mapped = Tokenizer("has a = Dictionary((1, 2))").Tokens
+	Defaults(List(Text)).CheckTyped(mapped).EndsWith("Dictionary(Text, Number) = ...")
+	Defaults(List(Text)).CheckTyped(Tokenizer("has a = Dictionary(Text, Number)").Tokens) is ""
+	isAssigned = tokens.Length > 3 and tokens(2) is "="
+	isFilled = tokens.Length > 5 and isAssigned and tokens(3) is TypeName.Dictionary and tokens(5) is "("
+	isHeld = tokens.Length is 4 and isAssigned and ConstantType(tokens(3)) is TypeName.Dictionary
+	if isFilled or isHeld
+		return needed + tokens(1) + equals + tokens(3) + ", write its keys and values like has " + tokens(1) + filled
+	if tokens.Length is not 4 or isAssigned is false or ConstantType(tokens(3)) is not ""
 		return ""
 	for lines
 		if value.StartsWith(constantText + tokens(3) + " ")
-			return "MemberTypeNeeded: " + tokens(1) + equals + tokens(3) + ", the type its call returns is not known, write it"
+			return needed + tokens(1) + equals + tokens(3) + ", the type its call returns is not known, write it"
 	""
 ConstantScope(end Number) Scope
 	Defaults(("constant A", "constant B = 10", "constant C")).ConstantScope(3).TypeOf("C") is "11"

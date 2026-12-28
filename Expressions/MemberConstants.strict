@@ -32,6 +32,8 @@ constant TooLarge = "DefaultDoesNotFit: level Byte = 300, a Byte holds the whole
 constant equals = " = "
 constant got = " got a "
 constant bracketed = ", put each pair into its own brackets: Dictionary((key, value))"
+constant sizeless = " would be empty, add the elements or collect them with for"
+constant rowed = Scope("rows", "List(Text, Number)s")
 constant unpaired = "DictionaryNeedsPairs: Dictionary(\"p\", 5) got a Text" + bracketed
 constant starting = Scope("Start", "Count")
 constant mistold = "MemberTypeNeeded: size = Start.number is a Number, write has size Number = Start.number"
@@ -111,18 +113,30 @@ Mixing(typeName Text) Text
 	constants.Length > 0 and Element(typeName, constants) is "" then ", its constants have different types" else ""
 Pair(call Node, scope Scope, current Scope) Text
 	Mapping.Pair(FileCheck.Parse("Dictionary(\"p\", 5)"), typed, typed) is unpaired
+	Mapping.Pair(FileCheck.Parse("Dictionary(rows)"), rowed, typed).StartsWith("DictionaryNeedsPairs: Dictionary(rows)")
+	Mapping.Pair(FileCheck.Parse("Dictionary(rows)"), Scope("rows", "Dictionary(Text, Number)"), typed) is ""
 	Mapping.Pair(FileCheck.Parse("Dictionary((\"p\", 5))"), typed, typed) is ""
 	Mapping.Pair(FileCheck.Parse("Dictionary(Text, Number)"), typed, typed) is ""
 	Sizing.Pair(FileCheck.Parse("Dictionary(\"p\", 5)"), typed, Scope(TypeName.Dictionary, "Number")) is ""
 	isNamed = scope.TypeOf(call.text) + current.TypeOf(call.text) is not ""
 	isMade = call.Kind is NodeKind.Call and call.text is TypeName.Dictionary and isNamed is false
 	if isMade is false or Instantiation(inference.types).IsTypeName(call, scope)
-		return ""
+		return isNamed then "" else Size(call, scope)
 	for call.children
 		type = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))
-		if type is in ShortCalls.Plain
+		isRows = value.Kind is not NodeKind.List and type.StartsWith("Dictionary(") is false
+		if type is in ShortCalls.Plain or isRows and inference.types.ElementType(type).IndexOf(", ") > 0
 			return "DictionaryNeedsPairs: " + call + got + type + bracketed
 	""
+Size(call Node, scope Scope) Text
+	Mapping.Size(FileCheck.Parse("List(Number, 5)"), typed) .StartsWith("ListTakesNoSize: List(Number, 5) ")
+	Mapping.Size(FileCheck.Parse("List(Text, Number)"), typed) is ""
+	Mapping.Size(FileCheck.Parse("List(size, 5)"), typed) is ""
+	if call.Kind is not NodeKind.Call or call.text is not TypeName.List or call.children.Length < 2
+		return ""
+	instances = Instantiation(inference.types)
+	isSized = instances.IsTypeName(call.children.First, scope) and instances.IsTypeName(call.children.Last, scope) is false
+	isSized then "ListTakesNoSize: " + call + sizeless else ""
 Name(call Node, owner Text, scope Scope, current Scope) Text
 	Sizing.Name(NamedParameters.Misnamed, "Count.Spread", typed, typed).EndsWith("Count.Spread has no parameter sise")
 	Sizing.Name(misgiven, "Count", typed, typed).StartsWith(mismatch)

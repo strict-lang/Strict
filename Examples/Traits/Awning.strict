@@ -1,0 +1,10 @@
+constant usual = Parcel(4)
+has weighed Weighed = Parcel(3)
+has kept = usual
+Weigh Number
+	Awning(Crate(Parcel(2))).Weigh is 8
+	Awning.Total is 7
+	weighed.Weigh + kept.Weigh
+Total Number
+	Awning.Total is 7
+	Weigh

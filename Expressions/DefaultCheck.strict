@@ -255,4 +255,5 @@ IsWrapper(call Node) Boolean
 	isBase = call.text is in (TypeName.Number, "Text", "Boolean")
 	isNested = call.children.Length is 1 and call.children(0).Kind is NodeKind.Call and IsConstant(call.children(0))
 	isConstant = Node(NodeKind.List, "", call.children).IsLiteral or isNested
-	(isBase or inference.types.MembersOf(call.text).names.Length is 1) and isConstant
+	isSingle = inference.types.MembersOf(call.text).names.Length is 1
+	(isBase or isSingle or inference.types.ParametersOf(call.text, Implicit.From, 1).Length is 1) and isConstant
