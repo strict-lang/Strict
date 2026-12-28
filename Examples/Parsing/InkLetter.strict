@@ -1,0 +1,14 @@
+has character
+Show(given InkLetter) Text
+	InkLetter(Character("a")).Show(100) is "dd"
+	InkLetter(Character("a")).Show(Character("b")) is "bb"
+	"" + given + given.character
+Change(code Number) Text
+	InkLetter(Character("a")).Change(101) is "ee"
+	mutable kept = InkLetter(character)
+	kept = code
+	"" + kept + kept.character
+Convert(code Number) InkLetter
+	InkLetter(Character("a")).Convert(100) to Text is "d"
+	InkLetter(Character("a")).Convert(100) is InkLetter(Character("d"))
+	code

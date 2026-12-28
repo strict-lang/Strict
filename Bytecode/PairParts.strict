@@ -115,7 +115,9 @@ IsOther(given Text, wanted Text) Boolean
 	isNamed = given is in (TypeName.Character, spelled) and Hold(wanted) is TypeName.Text
 	isTexted = wanted is spelled and Hold(given) is TypeName.Text
 	isSpelled = isNamed or isTexted or given is in letters and wanted is in letters
-	isCode = wanted is TypeName.Character and TypeName.Number is in (given, types.ValueOf(given))
+	isCode = TypeName.Number is in (given, types.ValueOf(given)) and Composition(types).Unwrap(
+		wanted
+	) is TypeName.Character
 	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
 	isSpelled or isCode or isHeld or Steps(List(Text)).IsNarrowed(given, wanted, types)
 Hold(type Text) Text

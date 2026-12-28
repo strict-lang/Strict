@@ -231,7 +231,8 @@ Change(node Node, converter Text, type Text, block CodeBlock) Node
 	Plain.Change(ValueCodegen.One, "to", TypeName.Text, CodeBlock.Empty).children(1).Kind is NodeKind.Identifier
 	if converter is "to"
 		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)))
-	if converter is "from"
+	isCoded = type is not TypeName.Character and Composition(values.inference.types).Unwrap(type) is TypeName.Character
+	if converter is "from" or isCoded
 		return Node(NodeKind.Call, type, node)
 	isHeld = values.inference.types.ValueOf(values.TypeOf(node, block)) is type
 	isHeld then node else StepRounding(values).Cut(Hold(node, type, block), type, block)
