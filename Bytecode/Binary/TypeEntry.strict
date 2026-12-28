@@ -65,6 +65,8 @@ Chosen(name Text, count Number, returnType Text, names Texts) Number
 	HelloLogger.Chosen("Run", 0, TypeName.None, List(Text)) is 0
 	HelloLogger.Chosen("Missing", 0, TypeName.None, List(Text)) is -1
 	Converting.Chosen("to", -1, "", List(Text)) is 0
+	Holding(1).Chosen(Implicit.From, 1, "", List(Text) + "number") is -1
+	Holding(1).Chosen(Implicit.From, 1, "", List(Text) + "text") is 0
 	mutable chosen = -1
 	mutable best = 0
 	for methods
@@ -72,7 +74,8 @@ Chosen(name Text, count Number, returnType Text, names Texts) Number
 		if fit > best
 			chosen = index
 			best = fit
-	chosen
+	isMade = best is 2 and name is Implicit.From and methods(chosen).IsMade(members, names)
+	isMade then Number.NotFound else chosen
 Callee(name Text, count Number, returnType Text, names Texts) MethodEntry
 	HelloLogger.Callee("Run", 0, TypeName.None, List(Text)).instructions.Length is 2
 	Converting.Callee("to", 0, TypeName.Text, List(Text)).parameters.Length is 1

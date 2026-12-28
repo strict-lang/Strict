@@ -103,6 +103,18 @@ ParameterNames Texts
 	Logged.ParameterNames is ("logger")
 	for parameters
 		value.Name
+IsMade(members List(MemberEntry), names Texts) Boolean
+	Logged.IsMade(List(MemberEntry) + MemberEntry.NumbersMember, List(Text) + MemberEntry.NumbersMember.Name)
+	Logged.IsMade((MemberEntry.SevenMember, MemberEntry.NumbersMember), List(Text) + MemberEntry.NumbersMember.Name)
+	Logged.IsMade(List(MemberEntry) + MemberEntry.LoggerMember, List(Text) + "logger") is false
+	Logged.IsMade(List(MemberEntry), List(Text)) is false
+	mutable at = 0
+	for members
+		if value.IsConstant is false
+			if at >= names.Length or names(at) is not value.Name
+				return false
+			at = at + 1
+	at > 0 and at is names.Length and ParameterNames is not names
 Fit(name Text, count Number, target Text, names Texts) Number
 	GoRun.Fit("Run", 0, "None", List(Text)) is 3
 	Logged.Fit("Add", 1, "None", List(Text) + "other") is 2
@@ -114,8 +126,7 @@ Fit(name Text, count Number, target Text, names Texts) Number
 	if count < 0
 		return 1
 	if parameters.Length is count
-		isOther = Name is Implicit.From and names.Length is count and count > 0
-		return ParameterNames is names then 3 else (isOther then 0 else 2)
+		return ParameterNames is names then 3 else 2
 	count < parameters.Length and parameters(count).initial.Length > 0 then 1 else 0
 SignatureTypes Texts
 	Logged.SignatureTypes is ("Strict/Number", "Strict/Logger")
