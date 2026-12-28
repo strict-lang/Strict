@@ -2278,6 +2278,27 @@
     %changed = llvm.call @_putenv_s(%name, %text) : (!llvm.ptr, !llvm.ptr) -> i32
     return
   }
+  // whether a limit set outside of strict refused the bytes: the most its own job ever used and they are below its limit
+  func.func private @strict_held_outside(%bytes: i64) -> i1 {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i32
+    %zero = arith.constant 0 : i64
+    %size = arith.constant 144 : i64
+    %size32 = arith.constant 144 : i32
+    %extendedLimits = arith.constant 9 : i32
+    %limits = llvm.alloca %size x i8 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%limits, %none, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %read = llvm.call @QueryInformationJobObject(%null, %extendedLimits, %limits, %size32, %null) : (!llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %limitSlot = llvm.getelementptr %limits[120] : (!llvm.ptr) -> !llvm.ptr, i8
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %peakSlot = llvm.getelementptr %limits[136] : (!llvm.ptr) -> !llvm.ptr, i8
+    %peak = llvm.load %peakSlot : !llvm.ptr -> i64
+    %used = arith.addi %peak, %bytes : i64
+    %isBelow = arith.cmpi ult, %used, %limit : i64
+    %isMemory = arith.cmpi sgt, %bytes, %zero : i64
+    %isOutside = arith.andi %isBelow, %isMemory : i1
+    return %isOutside : i1
+  }
   func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
     %null = llvm.mlir.zero : !llvm.ptr
     %false = arith.constant false

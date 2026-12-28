@@ -1124,6 +1124,11 @@
   // and how many captures were running then, strict <program> captures all its tests
   llvm.mlir.global internal thread_local @strict_test_captures(0 : i64) : i64
   // 1 while it goes elsewhere: a test captures it or sends it to a socket
+  // asked at the start of every test, only a program in steps comes back with yes, when the test computed too long
+  func.func private @strict_testbudget_isstopped(%self: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %no = arith.constant 0.0 : f64
+    return %no : f64
+  }
   func.func private @strict_testbudget_isredirected(%self: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     %started = llvm.load %slot : !llvm.ptr -> i64
@@ -2049,6 +2054,7 @@
   llvm.mlir.global internal constant @strict_held_name("STRICT_HELD\00") : !llvm.array<12 x i8>
   llvm.mlir.global internal constant @strict_nested_name("STRICT_TESTING\00") : !llvm.array<15 x i8>
   llvm.mlir.global internal constant @strict_held_format("\22\00\00\00\00\00\00\00\22\00\00\00\00\00\00\00Error: LimitReached, more than %s\0A\00") : !llvm.array<51 x i8>
+  llvm.mlir.global internal constant @strict_outside_format("\5A\00\00\00\00\00\00\00\5A\00\00\00\00\00\00\00Error: LimitReached, a memory limit set outside of strict is reached before its own of %s\0A\00") : !llvm.array<107 x i8>
   llvm.mlir.global internal constant @strict_nested_message("\6D\00\00\00\00\00\00\00\6D\00\00\00\00\00\00\00Error: NestedTests, this test program was started inside of 3 others, its tests start themselves without end\0A\00") : !llvm.array<126 x i8>
   // the number text begins with, 0 for none
   func.func private @strict_digits(%text: !llvm.ptr) -> i64 {
@@ -2093,7 +2099,10 @@
   ^other:
     return %false : i1
   ^tell:
-    %formatLengths = llvm.mlir.addressof @strict_held_format : !llvm.ptr
+    %ownLengths = llvm.mlir.addressof @strict_held_format : !llvm.ptr
+    %outsideLengths = llvm.mlir.addressof @strict_outside_format : !llvm.ptr
+    %isOutside = func.call @strict_held_outside(%bytes) : (i64) -> i1
+    %formatLengths = arith.select %isOutside, %outsideLengths, %ownLengths : !llvm.ptr
     %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %outputSlot = llvm.mlir.addressof @strict_command_output : !llvm.ptr
     %output = llvm.load %outputSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64

@@ -69,6 +69,11 @@
     llvm.store %bytes, %limitSlot : i64, !llvm.ptr
     return
   }
+  // whether a limit set outside of strict refused the bytes: only a Windows job tells it
+  func.func private @strict_held_outside(%bytes: i64) -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
   func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
     %none = arith.constant 0 : i64
     %isAsking = arith.cmpi slt, %bytes, %none : i64
