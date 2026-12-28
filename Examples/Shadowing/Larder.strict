@@ -1,0 +1,10 @@
+constant stored = Dictionary(("jam", 5), ("oil", Byte(7)))
+Count(name) Number
+	Larder.Count("oil") is 7
+	Larder.Count("jam") is 5
+	stored(name)
+Reach Number
+	Larder.Reach is 3
+	(Range(0, 3), 5, 6)(1) is 5
+	placed = (5, Range(0, 3), 6)(1)
+	placed is Number then placed else placed.Length

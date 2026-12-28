@@ -29,15 +29,19 @@ Refuse(node Node, left Text, right Text) Text
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Boolean") is "MethodNotFound: Boolean.in"
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Numbers", "Range").EndsWith("looks for a Numbers in a Range")
 	Sample.Refuse(LoneOperand.Read("a is in b"), "Number", "Range") is ""
+	Sample.Refuse(LoneOperand.Read("a is in b"), "Text", "Plains").EndsWith("looks for a Text in a Plains")
+	Sample.Refuse(LoneOperand.Read("a is Plain(b)"), "Text", "Plain").EndsWith("compares a Text with a Plain")
+	records = RecordFits(valued)
 	if node.text is not in looking
-		isDiffering = IsApart(left, right) or RecordFits(valued).IsMixed(left, right)
-		isCompared = node.children.Last.text is not right and isDiffering
-		return isCompared then mismatch + node + " compares a " + left + " with a " + right else ""
+		isUneven = records.IsRecord(right) and records.IsUneven(left, right)
+		isDiffering = isUneven or IsApart(left, right) or records.IsMixed(left, right)
+		isTested = node.children.Last.text is right and node.children.Last.children.Length is 0
+		return isDiffering and isTested is false then mismatch + node + " compares a " + left + " with a " + right else ""
 	held = Hold(right)
 	if held is TypeName.None
 		return missing + right + ".in"
 	isForeign = held is TypeName.Text then valued.IsWrong(held, left) else IsUnlike(left, held)
-	isForeign then mismatch + node + " looks for a " + left + " in a " + right else ""
+	isForeign or records.IsUneven(left, held) then mismatch + node + " looks for a " + left + " in a " + right else ""
 Combine(node Node, types Texts) Text
 	Sample.Combine(LoneOperand.Read("a and b"), ("Boolean", "Boolean")) is ""
 	Sample.Combine(LoneOperand.Read("a or b"), ("Number", "Meter")) is ""

@@ -173,7 +173,8 @@ Construct(node Node, block CodeBlock) CodeBlock
 		return ErrorCodegen(value).Handle(ConversionCodegen(value).Hold(node.children(0), node.text, block), block)
 	isEmpty = node.text is TypeName.List or node.children.Length is 0 or Elements.IsKeyType(node.children(0), block)
 	type = TypeOf(node, block)
-	isMixed = type.StartsWith(mapping) and type.IndexOf(orText) > 0
+	isCoupled = node.children.Length is 2 and node.children(0).Kind is NodeKind.List
+	isMixed = type.StartsWith(mapping) and (isCoupled or type.IndexOf(orText) > 0)
 	rowed = isMixed then "List(List(" + type.Substring(mapping.Length) + ")" else ""
 	isEmpty then Elements.Empty(type, block) else Elements.Of(Node(NodeKind.List, rowed, node.children), block)
 IsListed(node Node, block CodeBlock) Boolean

@@ -92,7 +92,10 @@ IsMixed(type Text, first Text, isRow Boolean) Boolean
 IsApart(kind Text, other Text) Boolean
 	Partial.IsApart(TypeName.Number, "Held") and Partial.IsApart(TypeName.Number, TypeName.Text)
 	Partial.IsApart("Held", TypeName.Number) is false and Partial.IsApart(TypeName.Text, TypeName.Text) is false
-	kind is in MixedList.Plain and (IsRecord(other) or ListFits(types).IsOther(other, kind))
+	Partial.IsApart(TypeName.Number, TypeName.Range) and Partial.IsApart(TypeName.Number, TypeName.Error) is false
+	Partial.IsApart(TypeName.Text, TypeName.Range) is false
+	isHeld = IsRecord(other) or ListFits(types).IsOther(other, kind)
+	kind is TypeName.Number and other is TypeName.Range or kind is in MixedList.Plain and isHeld
 IsForeign(type Text, wanted Text) Boolean
 	Partial.IsForeign("Held", "Kept") and Partial.IsForeign(TypeName.Number, "Held")
 	(Partial.IsForeign("Held", "Held") or Partial.IsForeign("Unknown", "Held")) is false

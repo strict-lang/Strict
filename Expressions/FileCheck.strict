@@ -175,12 +175,16 @@ CallIssue(call Node, scope Scope, current Scope, receiver = "") Text
 	Requiring.CallIssue(TwiceCall.statement, Counted, KnownTypes.NoMembers) is "ArgumentMissing: Count.Twice got 0 of 1"
 	Counting.CallIssue(hiddenCall, Counted, Scope(List(Text) + "Count", List(Text) + "Text")).EndsWith("use outer.Count")
 	Limiting.CallIssue(Counting.Parse("count.Limit(1)"), Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Limit"
+	Counting.CallIssue(Counting.Parse("either.Size"), LoneOperand.Eithers, KnownTypes.NoMembers) is LoneOperand.OneType
 	Counting.CallIssue(
 		Counting.Parse("\"a\".IsNearlyEqual(\"b\")"),
 		Counted,
 		KnownTypes.NoMembers
 	) is "MethodNotFound: Text.IsNearlyEqual, compare elements"
 	instance = receiver is "" then ConstantCalls(inference).Receiver(call, scope, current) else receiver
+	asking = LoneOperand.Ask(call.children(0), instance)
+	if asking is not "" and call.text is not in inference.types.MethodsOf(TypeName.Any).names + "Code"
+		return asking
 	hidden = call.children(0).text
 	isHidden = call.children(0).Kind is NodeKind.Identifier and inference.types.IsKnown(hidden) and instance is not hidden
 	hint = isHidden then HiddenType.Hint(inference.Origin(hidden, scope), hidden) else ""

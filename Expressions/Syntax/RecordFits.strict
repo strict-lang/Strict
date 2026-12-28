@@ -61,6 +61,13 @@ IsTraited(given Text, wanted Text, depth Number) Boolean
 IsRecord(type Text) Boolean
 	Sample.IsRecord("Plain") and Sample.IsRecord("Meter") is false and Sample.IsRecord("Text") is false
 	valued.IsBase(type) is false and valued.IsList(type) is false and valued.Of(type, valued.members).types.Length > 1
+IsUneven(left Text, right Text) Boolean
+	Sample.IsUneven("Text", "Plain") and Sample.IsUneven("Plain", "Number")
+	(Sample.IsUneven("Text", "Meter") or Sample.IsUneven("Text", "Shape") or Sample.IsUneven("Text", "Error")) is false
+	(Sample.IsUneven("Plain", "Plain") or Sample.IsUneven("Texts", "Plain") or Sample.IsUneven("Any", "Plain")) is false
+	if left is in ValueFits.Open or right is in ValueFits.Open
+		return false
+	valued.IsBase(left) and IsRecord(right) or valued.IsBase(right) and IsRecord(left)
 IsPlain(type Text) Boolean
 	Sample.IsPlain("Text") and Sample.IsPlain("Numbers") and Sample.IsPlain("Plain") is false
 	valued.IsBase(type) or valued.IsList(type)
