@@ -3,6 +3,18 @@
 Compare like workloads on the same machine, compiler, cache state and test mode. Historical thread counts describe the measurements. Leave scheduling to the runtime.
 Read paired comparisons separately from single runs. Differences below 5% are normally noise. See [open work](performance.md).
 
+## strict test of a changed file in the new VM
+
+From the save to the answer with the server running, median of 5 changes in ms, AiServer with other work on it, 2026-12-28 (obj/trial/r2/ab.py). Kept means that the server keeps the written methods of the last request.
+
+| File | older VM | new VM, nothing kept | new VM, kept |
+|---|---|---|---|
+| Examples/Shadowing/Tint.strict, 3 tests | 116 to 136 | 203 | 146 to 174 |
+| Examples/Collections/Crate.strict | 188 to 197 | 251 | 229 to 237 |
+| Bytecode/PairParts.strict, 46 tests | 944 to 973 | 1446 | 935 to 1001 |
+
+From nothing kept and without the server 1.7 s in the older VM and 3.2 s in the new one for PairParts, 0.24 and 0.28 s for Tint. All files of Compiler and NeuralNetworks one by one, two threads each, 8 side by side: 3582 s older, 4916 s new, no test judged differently where neither was too slow. The new VM tests on the processor like the older one, with kernels for the graphics card 87 files took 696 s instead of 319 s.
+
 ## Start of a small program in the new VM
 
 `STRICT_RUN=steps strict run X.strict` against `strict run X.strict`, median of 10 to 12 runs, STRICT_SERVER=0, AiServer with other work on it, 2026-12-27.

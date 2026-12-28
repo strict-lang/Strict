@@ -1,0 +1,55 @@
+has tests StepTests
+has targets List(TypeEntry)
+has isQuiet = false
+constant three = TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
+constant green = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %code = arith.constant 0 : i32", "    return %code : i32", "  }", "}")
+constant Sample = StepVerdict(StepTests("obj/output/StepVerdict"), List(TypeEntry) + three, true)
+constant missing = StepVerdict(StepTests("obj/output/NoVerdict"), List(TypeEntry) + three, true)
+constant unknown = "Error: NoSteps"
+constant isSaved = Sample.tests.Save(Text.Combine(green, "\n"), List(Text)) is Sample.tests.Place
+Counts(memory = EmissionMemory.Empty) FileCounts native
+	isSaved and Sample.Counts.perFile is (0) and missing.Counts.perFile is (1)
+	ran = tests.Parts.Each(targets.Length)
+	if IsUnknown(ran)
+		return FileCounts(List(Number), memory)
+	first = Judge(ran)
+	FileCounts(ProgramRun.IsSlowOnly(first) then Calm(first) else first, memory, Tell(ran))
+IsUnknown(ran List(ProcessResult)) Boolean
+	Sample.IsUnknown(List(ProcessResult) + ProcessResult(1, "", "Error: NoSteps in strict_later"))
+	Sample.IsUnknown(List(ProcessResult) + ProcessResult(1, "Test passed: a\nError: NoSteps in b", ""))
+	Sample.IsUnknown(List(ProcessResult) + ProcessResult(1, "Test failed: a", "")) is false
+	for ran
+		if value.HasFailed and unknown is in value.Output + value.error
+			return true
+	false
+Tell(ran List(ProcessResult)) Number
+	constant late = ProcessResult(0, "Slow test, only told: a took 300 ms", "")
+	Sample.Tell((late, ProcessResult(0, "Test passed: a", ""), late)) is TestCodegen.SlowStep * 2
+	mutable told = 0
+	for ran
+		told = told + ToldSlow.Add(0, value.Output)
+	told
+Calm(counts Numbers) Numbers native
+	isSaved and Sample.Calm(List(Number) + TestCodegen.SlowStep) is (0)
+	missing.Calm(List(Number) + TestCodegen.SlowStep) is (TestCodegen.SlowStep)
+	for StepVerdict(value, isQuiet = true).Judge(tests.Parts.Each(targets.Length))
+		ignore(value is 0 and counts(index) > 0 and logger.Log(ToolRunner.Calm + targets(index).Name) is not Error)
+		value is 0 then 0 else counts(index)
+Judge(ran List(ProcessResult)) Numbers
+	Sample.Judge(List(ProcessResult) + ProcessResult(5, "", "")) is (1)
+	for ran
+		Tally(value, targets(index))
+Tally(result ProcessResult, target TypeEntry) Number
+	Sample.Tally(ProcessResult(0, "Test passed: a", ""), three) is 0
+	Sample.Tally(ProcessResult(5, "", ""), three) is 1
+	Sample.Tally(ProcessResult(2, "Test failed: a\nTest too slow: c", ""), three) is 1 + TestCodegen.SlowStep
+	TestTally.CountUnjudged(Sample.Tally(ProcessResult(1, "Test too slow: a (stopped, the rest", ""), three)) is 2
+	if isQuiet is false
+		logger.Log(result.Output.Trim)
+	counts = TestCounts(result.Output, result.exitCode, List(TypeEntry) + target)
+	failed = counts.Count("Test failed: ") + counts.Count("Test error: ")
+	late = counts.Count("Test too slow: ")
+	rest = counts.IsStopped then counts.Started - counts.Count("Test passed: ") - failed - late else 0
+	if rest > 0 and isQuiet is false
+		logger.Log("Tests not judged: " + rest + " in this file, files not tested: 0")
+	TestTally(failed, late, rest).Counted.Maximum(result.HasFailed to Number)

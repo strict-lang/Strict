@@ -367,7 +367,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	counts = counted.IsEmpty and ProgramRun.IsSlowOnly(once) then ProgramRun(
 		Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
 	).Repeat(tested, once) else once
-	failed = ProgramRun.SumFailures(counts) + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep
+	failed = ProgramRun.SumFailures(counts) + counted.Told + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep
 	Directory.Change(home)
 	if selection is "" and IsEdited(path) is false
 		VerdictLog.Of(path).Note(failed)

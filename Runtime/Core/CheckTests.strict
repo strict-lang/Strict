@@ -22,6 +22,7 @@ constant waitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Pro
 constant Threads = Process.Executed(0).Clamp(2, 8)
 constant Pooled = ("set STRICT_THREADS=" + Threads + "&& ", "STRICT_THREADS=" + Threads + " ")
 constant noThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
+constant Older = (Pooled(0) + "set STRICT_RUN=vm&& ", Pooled(1) + "STRICT_RUN=vm ")
 constant Stepping = (Pooled(0) + "set STRICT_RUN=steps&& ", Pooled(1) + "STRICT_RUN=steps ")
 constant oneSlow = " 1 too slow, 0 not judged in "
 constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
@@ -71,7 +72,7 @@ CheckBudget(folder Text) slow
 	File(folder + "/SlowWork.strict").Write(pauseLines)
 	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	SlowWork.Pause(3)"))
 	overSource = folder + "/OverBudget.strict"
-	CheckFail(RunTests(TestCommand(overSource).Unit, Pooled), deadlineName, "OverBudgetVm")
+	CheckFail(RunTests(TestCommand(overSource).Unit, Older), deadlineName, "OverBudgetVm")
 	if Directory.Files(folder + "/obj", "OverBudget*.strictbinary").Length > 0
 		return Error("FailedUnitWasCached")
 	CheckPass(RunTests("build " + overSource, Pooled), goesOn, "OverBudgetBuild")
@@ -80,7 +81,7 @@ CheckBudget(folder Text) slow
 CheckSharedBudget(folder Text) slow
 	sharedSource = folder + "/SharedBudget.strict"
 	File(sharedSource).Write(sharedBudgetCode)
-	CheckPass(RunTests(TestCommand(sharedSource).Unit, Pooled), "", "SharedVm")
+	CheckPass(RunTests(TestCommand(sharedSource).Unit, Older), "", "SharedVm")
 	CheckPass(RunTests(TestCommand(sharedSource).UnitNative, Pooled), "", "SharedNative")
 	stuckSource = folder + "/Stuck.strict"
 	File(stuckSource).Write(stuckLines)
@@ -102,7 +103,7 @@ CheckLazy(folder Text) slow
 CheckHangs(folder Text) slow
 	hangs = folder + "/Hangs.strict"
 	File(hangs).Write(hangLines)
-	CheckFail(RunTests(TestCommand(hangs).Unit, Pooled), deadlineName, "HangsVm")
+	CheckFail(RunTests(TestCommand(hangs).Unit, Older), deadlineName, "HangsVm")
 	CheckFail(RunTests(TestCommand(hangs).UnitNative, Pooled), deadlineName, "HangsNative")
 	CheckFail(RunTests("check " + folder, Pooled), deadlineName, "HangsCheck")
 	File(folder + zebraStrict).Write(Rename("Zebra", number004))

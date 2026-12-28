@@ -1,4 +1,5 @@
 has base Text
+constant card = "STRICT_GPU"
 constant Starting = "start"
 constant sample = StepTests("obj/output/StepTested")
 Place Text
@@ -15,4 +16,5 @@ Launch(arguments Texts) Number native
 	sample.Save(StepProgram.Module, List(Text)) is not Error
 	StepTests(sample.Place).Launch((Starting, sample.Place)) is StepImage(File(sample.Place).ReadText).Start(sample.Place)
 	StepTests("obj/output/NoTested.steps").Launch((Starting, "")) is Error
+	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
 	StepImage(File(base).ReadText).Start(arguments.Slice(1, arguments.Length - 1))

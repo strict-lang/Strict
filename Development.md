@@ -24,7 +24,7 @@ MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of
 Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game commands from the game checkout.
 ```
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
-strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test runs in the older VM, STRICT_RUN=steps tries the tests of one file in the new one. Without a name, with . or a folder it takes the program strict build takes there
+strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test of one file runs in the new one as well, mutations, candidates and the files of a folder in the older one. Without a name, with . or a folder it takes the program strict build takes there
 strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
 strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run (folders, mutation, candidates, values, trace and profile still use the older VM)
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
