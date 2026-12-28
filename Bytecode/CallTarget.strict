@@ -306,7 +306,8 @@ PackageType(type Text) Text
 	Plain.PackageType("Helper") is "Strict/Examples/Helper"
 	Plain.PackageType("Number") is ""
 	Plain.PackageType("Helper(Number, Text)") is "Strict/Examples/Helper(Number, Text)"
-	base = types.BaseName(type)
+	Plain.PackageType("Helper or Text") is "Strict/Examples/Helper or Text"
+	base = types.BaseName(type).Split(TypeParts.OrText).First
 	arguments = type.Substring(base.Length, type.Length - base.Length)
 	local = fullName.Substring(0, fullName.LastIndexOf("/") + 1) + base
 	found = MethodHeaders.FindPackage(packages, typeNames, local, base)
