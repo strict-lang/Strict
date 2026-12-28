@@ -1129,6 +1129,11 @@
     %no = arith.constant 0.0 : f64
     return %no : f64
   }
+  // the number of the change this process tests in a mutated program in steps, a compiled program has none
+  func.func private @strict_testbudget_variant(%self: f64) -> f64 {
+    %none = arith.constant -1.0 : f64
+    return %none : f64
+  }
   func.func private @strict_testbudget_isredirected(%self: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     %started = llvm.load %slot : !llvm.ptr -> i64

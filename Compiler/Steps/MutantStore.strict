@@ -1,0 +1,69 @@
+has method MethodEntry
+has position Number
+has number = 0
+constant Writing = InstructionType.StoreRegisterToVariable
+constant called = InstructionEntry.Invoke(2, ("A", "Go", "Strict/Number"), List(Number) + 0, -1)
+constant added = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+constant kept = InstructionEntry.Named(Writing, 3, "kept")
+constant found = InstructionEntry.Named(Writing, 2, "found")
+constant Grown = MutantStore(MethodEntry(Mutation.Twice.method, instructions = (added, found, InstructionEntry.Return(1))), 1, 4)
+constant Reused = MutantStore(MethodEntry(Grown.method, instructions = (added, found, InstructionEntry.Return(2))), 1)
+constant Growing = MutantStore(MethodEntry(Grown.method, instructions = (added, found, found, InstructionEntry.Return(1))), 1)
+constant Changing = MutantStore(MethodEntry(Grown.method, instructions = (added, called, kept, found, InstructionEntry.Return(1))), 2)
+Start Number
+	Grown.Start is 0 and Reused.Start is 1 and Changing.Start is 1
+	MutantStore(Changing, position = 3).Start is 1
+	MutantStore(Grown.method, 0).Start is 0
+	if position is 0 or method.instructions(position).kind is not Writing
+		return position
+	IsGrown then position - 1 else Called
+End Number
+	Grown.End is 1 and Reused.End is 1 and Changing.End is 3 and Growing.End is 2
+	mutable at = Last
+	isCalled = Copy.Length > 0
+	for as long as isCalled and at + 1 < method.instructions.Length and method.instructions(at + 1).kind is Writing
+		at = at + 1
+	at
+Last Number
+	Growing.Last is 2 and Grown.Last is 1 and Changing.Last is 2
+	mutable at = position
+	for as long as at + 1 < method.instructions.Length and IsSame(at + 1)
+		at = at + 1
+	at
+IsSame(at Number) Boolean
+	Growing.IsSame(2) and Growing.IsSame(0) is false and Changing.IsSame(3) is false
+	store = method.instructions(position)
+	entry = method.instructions(at)
+	entry.kind is Writing and entry.texts is store.texts and entry.payload is store.payload
+Copy List(InstructionEntry)
+	Grown.Copy.Length is 0 and Reused.Copy.Length is 0
+	Changing.Copy is (called, found)
+	MutantStore(Changing, position = 3).Copy is (called, kept)
+	first = Start
+	if first is position or IsGrown
+		return List(InstructionEntry)
+	mutable isBeside = true
+	for method.instructions
+		isBeside = isBeside and (index <= first or value.kind is Writing)
+		if index >= first and isBeside and IsSame(index) is false
+			value
+IsGrown Boolean
+	Grown.IsGrown and Growing.IsGrown and Reused.IsGrown is false and Changing.IsGrown is false
+	reuse = LoadReuse(method.instructions)
+	register = method.instructions(position).payload(0)
+	reuse.Write(method.instructions(position - 1)) is register and IsRead(reuse, register) is false
+IsRead(reuse LoadReuse, register Number) Boolean
+	Reused.IsRead(LoadReuse(Reused.method.instructions), 2)
+	Grown.IsRead(LoadReuse(Grown.method.instructions), 2) is false
+	for Range(Last + 1, method.instructions.Length)
+		if register is in reuse.Reads(method.instructions(value))
+			return true
+		if reuse.Write(method.instructions(value)) is register
+			return false
+	false
+Called Number
+	Changing.Called is 1 and Reused.Called is 1
+	mutable at = position - 1
+	for as long as at > 0 and method.instructions(at).kind is Writing
+		at = at - 1
+	method.instructions(at).kind is InstructionType.Invoke then at else position

@@ -3,6 +3,9 @@ constant Older = TestWay
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	Older.Count(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
 	runners.Length is 0 then FileCounts.None else runners.First.Count(types, targets, path, isQuiet)
+Mutate(types List(TypeEntry), path Text, part Text, isWhole Boolean) Texts slow
+	Older.Mutate(List(TypeEntry), "Any.strict", "", true).Length is 0
+	runners.Length is 0 then List(Text) else runners.First.Mutate(types, path, part, isWhole)
 Carry(memory EmissionMemory) TestWay
 	Older.Carry(EmissionMemory.Empty) is Older
 	runners.Length is 0 then value else TestWay(List(TestRunner) + runners.First.Carry(memory))

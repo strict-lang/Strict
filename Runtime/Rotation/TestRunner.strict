@@ -1,2 +1,3 @@
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
+Mutate(types List(TypeEntry), path Text, part Text, isWhole Boolean) Texts slow
 Carry(memory EmissionMemory) TestRunner

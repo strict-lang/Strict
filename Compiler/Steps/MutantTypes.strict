@@ -1,0 +1,107 @@
+has types List(TypeEntry)
+has methods List(MethodEntry)
+has refused = List(Text)
+constant question = ("Strict/Runtime/Core/TestBudget", "Variant", "Strict/Number")
+constant returned = "Strict/Number"
+constant Sample = MutantTypes(List(TypeEntry) + TestPieces.Tested, TestPieces.Tested.methods.Slice(5, 2))
+Spread List(TypeEntry)
+	Sample.Spread.First.methods.Length is Sample.types.First.methods.Length + 2
+	Sample.Spread.First.methods(5).instructions.Length > Sample.types.First.methods(5).instructions.Length
+	starts = Starts
+	mutable changed = types
+	for Instanced(types).Owned
+		changed(value) = TypeEntry(types(value), methods = Change(types(value).methods, starts))
+	changed(0) = Order(changed.First, starts)
+	changed
+Starts Numbers
+	Sample.Starts is (1, 3, 5)
+	mutable next = 1
+	mutable starts = List(Mutable(Number)) + next
+	for methods
+		next = next + Mutation(value).Candidates.Length + 1
+		starts.Add(next)
+	starts
+Change(own List(MethodEntry), starts Numbers) List(MethodEntry)
+	Sample.Change(List(MethodEntry) + MethodEntry.HelloRun, (1, 3)) is (MethodEntry.HelloRun)
+	for own
+		at = Instanced(types).Copy(methods, value)
+		at < 0 then value else Body(value, at, starts(at)).Written
+Body(copy MethodEntry, at Number, start Number) MutantBody
+	Sample.Body(Sample.methods.First, 0, 1).codes is (21) and Sample.Body(Sample.methods.First, 0, 1).numbers is (2)
+	Sample.Body(MethodEntry.HelloRun, 0, 1).codes.Length is 0
+	codes = Mutation(methods(at)).Candidates
+	mutable twins = List(Mutable(Number))
+	mutable numbers = List(Mutable(Number))
+	for codes
+		twin = MutantRound.Sample.Twin(copy, methods(at), value)
+		if twin >= 0
+			twins.Add(twin)
+			numbers.Add(start + 1 + index)
+	MutantBody(copy, twins, numbers, start, copy.Name is in refused)
+Refuse(failure Text) MutantTypes
+	Sample.Refuse("unsupported: Text operator 12 in Halves_Half_0").refused is ("Half")
+	Sample.Refuse("unsupported: a").refused.Length is 0
+	mutable names = refused
+	for methods
+		if failure.IndexOf("_" + value.Name + "_") >= 0 and value.Name is not in names
+			names = names + value.Name
+	MutantTypes(types, methods, names)
+Order(type TypeEntry, starts Numbers) TypeEntry
+	Sample.Order(TypeEntry.HelloLogger, Sample.Starts) is TypeEntry.HelloLogger
+	Sample.Order(TestPieces.Tested, Sample.Starts).methods.First.instructions.Length > 20
+	split = TestPieces(type).Split
+	if split.methods.Length is type.methods.Length
+		return type
+	mutable ordered = split.methods
+	for ordered
+		if value.Name is TestCodegen.Runner
+			ordered(index) = MethodEntry(value, instructions = Runner(type.Name, split.methods, starts))
+	TypeEntry(split, methods = ordered)
+Runner(type Text, all List(MethodEntry), starts Numbers) List(InstructionEntry)
+	Sample.Runner("A", List(MethodEntry), (1, 3, 5)).Length is 2 * 8 + 2
+	mutable steps = List(Mutable(InstructionEntry))
+	mutable parts = List(Mutable(MethodEntry))
+	for all
+		if value.Name.StartsWith(TestCodegen.Part)
+			parts.Add(value)
+	for methods
+		steps = steps + Enter(index, starts) + Calls(type, Own(parts, value.Name), steps.Length) + Close(index)
+	steps + Calls(type, parts, steps.Length) + InstructionEntry.LoadNumber(0, 0) + InstructionEntry.Return(0)
+Own(parts List(MethodEntry), name Text) List(MethodEntry)
+	Sample.Own(TestPieces.Sample.Split.methods, "Half").Length is 1
+	for parts
+		if Section(value) is name
+			value
+Section(part MethodEntry) Text
+	Sample.Section(TestPieces.Sample.Split.methods.Last) is "Twice" and Sample.Section(MethodEntry.HelloRun) is ""
+	for part.instructions
+		if Mutation.Twice.Mark(value) is not ""
+			return Mutation.Twice.Mark(value)
+	""
+Enter(at Number, starts Numbers) List(InstructionEntry)
+	Sample.Enter(0, (1, 3)).Length is 7
+	leave = InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, at)
+	(
+		InstructionEntry.Invoke(0, question, List(Number), -1),
+		InstructionEntry.LoadNumber(1, starts(at) - 1),
+		InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1)),
+		leave,
+		InstructionEntry.LoadNumber(1, starts(at + 1)),
+		InstructionEntry.Binary(InstructionType.LessThan, (0, 1)),
+		leave
+	)
+Close(at Number) List(InstructionEntry)
+	Sample.Close(3) is (InstructionEntry.Jump(InstructionType.JumpEnd, 3))
+	List(InstructionEntry) + InstructionEntry.Jump(InstructionType.JumpEnd, at)
+Calls(type Text, parts List(MethodEntry), first Number) List(InstructionEntry)
+	Sample.Calls("A", TestPieces.Sample.Split.methods.Slice(1, 2), 0).Length is 12
+	mutable steps = List(Mutable(InstructionEntry))
+	for parts
+		target = methods.Length + first + index
+		steps.Add(InstructionEntry.Invoke(2, (type, value.Name, returned), List(Number), -1))
+		steps.Add(InstructionEntry.LoadNumber(3, 0))
+		steps.Add(InstructionEntry.Binary(InstructionType.NotEqual, (2, 3)))
+		steps.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, target))
+		steps.Add(InstructionEntry.Return(2))
+		steps.Add(InstructionEntry.Jump(InstructionType.JumpEnd, target))
+	steps

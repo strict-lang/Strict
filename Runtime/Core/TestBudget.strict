@@ -11,6 +11,8 @@ IsRedirected Boolean
 	false
 IsStopped Boolean
 	false
+Variant Number
+	0
 Skip(tests Text) Number
 	tests.Length * 0
 Rest(tests Number) Number

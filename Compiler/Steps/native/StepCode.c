@@ -325,6 +325,64 @@ HANDLER(ask)
 		NEXT(3);
 	RETURN(guarded(frame, pool));
 }
+/* TestBudget.Variant: all changes of a mutated method are in one body, each process runs one of them. STRICT_MUTANT is
+   its number and the seconds of processor time it may use, a change that never ends is stopped by them on a busy machine
+   as well as on an idle one */
+static double variant = -1;
+static double variant_seconds = 0;
+#ifdef _WIN32
+static DWORD WINAPI watch_variant(void* unused)
+{
+	FILETIME made, ended, kernel, user;
+	(void)unused;
+	for (;; Sleep(20))
+		if (GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user) &&
+			((((unsigned long long)kernel.dwHighDateTime + user.dwHighDateTime) << 32) + kernel.dwLowDateTime +
+			user.dwLowDateTime) * 1e-7 > variant_seconds)
+			TerminateProcess(GetCurrentProcess(), 124);
+}
+#else
+static void* watch_variant(void* unused)
+{
+	struct timespec used, pause = { 0, 20000000 };
+	(void)unused;
+	for (;; nanosleep(&pause, 0))
+		if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &used) == 0 && used.tv_sec + used.tv_nsec * 1e-9 > variant_seconds)
+			_exit(124);
+}
+#endif
+static NOT_INLINE void read_variant(void)
+{
+	char setting[64] = "";
+	char* rest = 0;
+#ifdef _WIN32
+	GetEnvironmentVariableA("STRICT_MUTANT", setting, sizeof setting);
+#else
+	strict_setting("STRICT_MUTANT", setting, sizeof setting);
+#endif
+	variant = strtod(setting, &rest);
+	if (*rest == ':')
+		variant_seconds = strtod(rest + 1, 0);
+	if (variant_seconds > 0)
+	{
+#ifdef _WIN32
+		HANDLE thread = CreateThread(0, 0, watch_variant, 0, 0, 0);
+		if (thread)
+			CloseHandle(thread);
+#else
+		pthread_t thread;
+		if (pthread_create(&thread, 0, watch_variant, 0) == 0)
+			pthread_detach(thread);
+#endif
+	}
+}
+HANDLER(variant)
+{
+	if (__builtin_expect(variant < 0, 0))
+		read_variant();
+	RESULT.d = variant;
+	NEXT(3);
+}
 /* The part of a loop one thread of the pool runs is left with an Error, the loop ends early like with any other Error
    and the step after it leaves the test */
 static NOT_INLINE double left_loop(void)
@@ -507,6 +565,7 @@ static const known watching = { "own", do_own_look, -1, 0 };
 static const struct { const char* function; const char* form; known step; } quick[] = {
 	{ "strict_is_failure", "call_b_d", { "failure", do_failure, 3, 0 } },
 	{ "strict_testbudget_isstopped", "call_d_d", { "ask", do_ask, 3, 0 } },
+	{ "strict_testbudget_variant", "call_d_d", { "variant", do_variant, 3, 0 } },
 	{ "strict_bits", "call_d_i", { "bits", do_bits, 3, 0 } },
 	{ "strict_single", "call_d_d", { "rounded", do_rounded, 3, 0 } },
 	{ "strict_traced", "call_d_diidddd", { "traced", do_traced, -1, 0 } },

@@ -281,7 +281,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	) is false
 		Record(path, isTested and deferredTests is false then SlowTests.Unit(path) else "", linked, checkedTimes)
 	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(
-		Mutants(path, Baseline.Budget(started), part, selection is "*"),
+		Mutants(path, Baseline.Budget(started), part, selection is "*", way.Carry(tested.emission)),
 		linked,
 		files,
 		types

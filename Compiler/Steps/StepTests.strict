@@ -37,4 +37,4 @@ Launch(arguments Texts) Number native
 	if File(base).Exists is false
 		return Error("NoSteps: " + base)
 	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
-	StepImage(File(base).ReadText).Start(arguments.Slice(1, arguments.Length - 1))
+	StepImage(File(base).ReadText).Start(MutantJudge.Enter(arguments.Slice(1, arguments.Length - 1)))

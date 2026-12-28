@@ -105,6 +105,30 @@ Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean
 	counted = targets.Length > 1 then verdict.Joint(module.memory) else verdict.Counts(module.memory)
 	tests.Settle
 	counted
+Mutate(types List(TypeEntry), path Text, part Text, isWhole Boolean) Texts slow
+	constant summing = Execute.Load("Examples/Sum.strict", ".")
+	Running.Mutate(summing, "Examples/Sum.strict", "", true).First.IndexOf(" mutants in ") > 0
+	if types.Length is 0
+		return List(Text)
+	mutants = Mutants(path, 0, part, isWhole)
+	known = Baseline(mutants).Judge(types)
+	Judge(MutantTypes(types, Baseline(mutants).Pick(Baseline(mutants).Open(known))), known, mutants)
+Judge(drawn MutantTypes, known List(KeptMethod), mutants Mutants) Texts slow
+	constant failing = MutantTypes(List(TypeEntry), List(MethodEntry))
+	Running.Judge(failing, List(KeptMethod), Mutants("Examples/Sum.strict")).Length is 0
+	if drawn.types.Length is 0
+		return List(Text)
+	mutable module = Module(drawn.Spread, mutants.path, carried, 1)
+	written = module.Text
+	refusing = drawn.Refuse(NativeBuild.Failure(written))
+	if NativeBuild.Failure(written) is not ""
+		return refusing is drawn then List(Text) else Judge(refusing, known, mutants)
+	tests = StepTests(Path(StepImage.Place(mutants.path)).RemoveExtension.text + ".mutants").Claim
+	program = NativeBuild(isFast = true).Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
+	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(mutants.path, TypeSource.Root, module.types)).Libraries))
+	lines = MutantJudge(mutants, drawn.methods, drawn.Starts, tests).Lines(known)
+	ignore(File(tests.Place).Delete)
+	lines
 Divide(types List(TypeEntry), count Number) List(TypeEntry)
 	Running.Divide(List(TypeEntry) + TestPieces.Tested, 0).First is TestPieces.Tested
 	Running.Divide(List(TypeEntry) + TestPieces.Tested, 1).First is TestPieces.Sample.Split

@@ -1,0 +1,137 @@
+has mutants Mutants
+has methods List(MethodEntry)
+has starts Numbers
+has tests StepTests
+constant Named = "mutant:"
+constant variable = "STRICT_MUTANT"
+constant memory = 2147483648
+constant processes = 100
+constant patience = 3
+constant grace = 2.7
+constant passed = "Test passed: 1 is 1 in Twice at Doubler.strict:line 2 (40 ms)"
+constant Passing = ProcessResult(0, passed + "\n" + passed, "")
+constant failing = ProcessResult(1, "Test failed: 1 is 2 in Twice at Doubler.strict:line 2 (0 ms)", "")
+constant Sample = MutantJudge(Mutants.Sample, List(MethodEntry) + Mutants.Twice, (1, 4), StepTests("obj/output/NoMutants"))
+constant settled = (MutationReport.Killed, MutationReport.TimedOut, MutationReport.Stopped)
+constant Later = MutantJudge(Sample, methods = Sample.methods + Mutants.Twice, starts = (1, 4, 7))
+constant whole = MutantJudge(Sample, mutants = Mutants(Mutants.Sample, isWhole = true))
+Lines(known List(KeptMethod)) Texts slow
+	Sample.Lines(List(KeptMethod) + KeptMethod(Mutants.Twice, 0)).Last.EndsWith("Twice not mutated, its tests fail")
+	first = Run(List(Number) + 0, Process.ToolSeconds).First
+	limit = patience + Took(first.Output, "") / 100
+	reasons = Reasons(first)
+	numbers = Numbers(reasons)
+	verdicts = Verdicts(numbers, limit)
+	reached = Reach(reasons, Doubt(numbers, verdicts), limit)
+	MutationReport(mutants.path, Draw(known, reached), Leave(numbers, verdicts, reached), mutants.isWhole).Lines
+Verdicts(numbers Numbers, limit Number) Texts slow
+	Sample.Verdicts(List(Number) + 2, 9) is (MutationReport.Stopped)
+	ran = Run(numbers, limit)
+	for numbers
+		Verdict(ran(index), value)
+Run(numbers Numbers, limit Number) List(ProcessResult) slow
+	Sample.Run((1, 2), 9).Length is 2 and Sample.Run((1, 2), 9).First.HasFailed
+	lanes = (ServerFamily.Threads / 2).Floor.Clamp(1, 16)
+	Process.RunToolBatch(tests.Parts.executable, Arguments(numbers, limit - grace), ToolOptions(limit, limit = lanes))
+Arguments(numbers Numbers, quota Number) Texts slow
+	Sample.Arguments(List(Number) + 7, 0.5).First.EndsWith("NoMutants.steps\" mutant:7:0.5")
+	lead = tests.Parts.lead
+	for numbers
+		lead + Named + value + ":" + quota
+Enter(arguments Texts) Texts
+	Sample.Enter(("a.steps", "0", "2")) is ("a.steps", "0", "2")
+	if arguments.Length is 0 or arguments.Last.StartsWith(Named) is false
+		return arguments
+	Process.ChangeVariable(variable, arguments.Last.Substring(Named.Length))
+	Process.ChangeVariable(ToolRunner.SlowSetting, ToolRunner.Told)
+	ignore(TestBudget.Hold(memory, processes))
+	arguments.Slice(0, arguments.Length - 1)
+Reasons(first ProcessResult) Texts
+	Sample.Reasons(Passing) is ("") and Sample.Reasons(failing) is ("its tests fail")
+	Sample.Reasons(ProcessResult(0, Passing.Output + "\n" + passed, "")) is ("its tests take over 0.1s")
+	whole.Reasons(ProcessResult(0, Passing.Output + "\n" + passed, "")) is ("")
+	limit = mutants.isWhole then 1 else 0.1
+	most = limit * 1000
+	for methods
+		took = Took(first.Output, value.Name)
+		late = (took < 0 then Took(first.Output, "") else took) > most
+		first.HasFailed then "its tests fail" else (late then "its tests take over " + limit + "s" else "")
+Took(output Text, name Text) Number
+	Sample.Took(Passing.Output, "Twice") is 80 and Sample.Took(Passing.Output, "Half") is Number.NotFound
+	Sample.Took(Passing.Output, "") is 80 and Sample.Took("Hello (3 ms)", "") is Number.NotFound
+	mutable took = Number.NotFound
+	for output.Lines
+		place = value.StartsWith("Test passed: ") then Mutation.Twice.Place(value) else ""
+		if place is not "" and (name is "" or place is name)
+			start = value.LastIndexOf("(") + 1
+			took = took.Maximum(0) + (value.Substring(start, value.LastIndexOf(" ms)") - start) to Number)
+	took
+Reach(reasons Texts, doubted Numbers, limit Number) Texts slow
+	Sample.Reach(List(Text) + "slow", List(Number), 1) is ("slow")
+	Sample.Reach(List(Text) + "", List(Number) + 0, 9) is ("")
+	ran = Run(Probes(doubted), limit)
+	mutable reached = reasons
+	for doubted
+		if ran(index).HasSucceeded
+			reached(value) = Baseline.Unreached
+	reached
+Probes(doubted Numbers) Numbers
+	Later.Probes((0, 1)) is (1, 4) and Later.Probes(List(Number)).Length is 0
+	for doubted
+		starts(value)
+Doubt(numbers Numbers, verdicts Texts) Numbers
+	Sample.Doubt((2, 3), (MutationReport.Unwritten, "a")) is (0)
+	Sample.Doubt((2, 3), (MutationReport.Killed, MutationReport.TimedOut)).Length is 0
+	mutable places = List(Mutable(Number))
+	for numbers
+		place = Place(value)
+		if verdicts(index) is not in settled and place is not in places
+			places.Add(place)
+	places
+Leave(numbers Numbers, verdicts Texts, reached Texts) Texts
+	Sample.Leave((2, 3), ("a", "b"), List(Text) + "") is ("a", "b")
+	Sample.Leave((2, 3), ("a", "b"), List(Text) + Baseline.Unreached).Length is 0
+	for numbers
+		if reached(Place(value)) is ""
+			verdicts(index)
+Place(number Number) Number
+	Sample.Place(2) is 0
+	Later.Place(3) is 0 and Later.Place(4) is 1
+	mutable at = 0
+	for as long as at + 1 < methods.Length and starts(at + 1) <= number
+		at = at + 1
+	at
+Open(reasons Texts) List(MethodEntry)
+	Sample.Open(List(Text) + "") is (Mutants.Twice) and Sample.Open(List(Text) + "slow").Length is 0
+	for methods
+		if reasons(index) is ""
+			value
+Numbers(reasons Texts) Numbers
+	whole.Numbers(List(Text) + "") is (2, 3) and Sample.Numbers(List(Text) + "slow").Length is 0
+	Sample.Numbers(List(Text) + "").Length is 1
+	for round, at in Mutation.Pick(mutants.part, Mutation.Rounds(Open(reasons)), mutants.isWhole), methods.Length
+		number = starts(at) + 1 + round
+		if reasons(at) is "" and number < starts(at + 1)
+			number
+Draw(known List(KeptMethod), reasons Texts) List(KeptMethod)
+	Sample.Draw(List(KeptMethod) + KeptMethod(Mutants.Twice, 0), List(Text) + "").First.budget is 1
+	for known
+		at = methods.Index(value.method)
+		isOpen = at >= 0 and value.reason is "" then reasons(at) is "" else false
+		why = at < 0 then Baseline.Undrawn else reasons(at)
+		value.reason is "" then KeptMethod(value.method, isOpen then 1 else 0, why) else value
+Verdict(ran ProcessResult, number Number) Text
+	Sample.Verdict(failing, 2) is MutationReport.Killed
+	Sample.Verdict(ProcessResult(5, "", ""), 2) is MutationReport.Stopped
+	Sample.Verdict(ProcessResult(Process.TimedOutExitCode, "", "timed out"), 2) is MutationReport.TimedOut
+	Sample.Verdict(Passing, 2) is MutationReport.Unwritten
+	if ran.HasSucceeded
+		return Survivor(number)
+	if ran.exitCode is Process.TimedOutExitCode
+		return MutationReport.TimedOut
+	isKilled = ran.Output.IndexOf("Test failed: ") >= 0 or ran.Output.IndexOf("Test error: ") >= 0
+	isKilled then MutationReport.Killed else MutationReport.Stopped
+Survivor(number Number) Text
+	Sample.Survivor(3) is MutationReport.Unwritten
+	at = Place(number)
+	MutantRound(mutants).Survivor(methods(at), Mutation(methods(at)).Candidates(number - starts(at) - 1))

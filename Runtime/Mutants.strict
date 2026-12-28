@@ -2,6 +2,7 @@ has path Text
 has seconds = 0.2
 has part = ""
 has isWhole = false
+has way = TestWay
 constant Starting = ("Strict/Runtime/Core/TestBudget", "Start")
 constant Budget = InstructionEntry.Invoke(2, Starting + ("Strict/Number", "place", "kind"), (0, 1), -1)
 constant Budgeted = (InstructionEntry.LoadNumber(1, 0), Budget)
@@ -30,7 +31,8 @@ Survivors(types List(TypeEntry), sourced = MutationSources(List(Text))) Texts
 	if isCached is false and seconds is 0
 		return List(Text)
 	stamp = cache.Stamp + sourced.Line
-	lines = isCached then cache.Lines else Lines(SameNames(types, path).Unique)
+	judged = isCached then cache.Lines else way.Mutate(SameNames(types, path).Unique, path, part, isWhole)
+	lines = judged.Length > 0 then judged else Lines(SameNames(types, path).Unique)
 	if isWhole and part is "" and isCached is false and types.Length > 0 and stamp is cache.Stamp + sourced.Line
 		cache.Save(lines, sourced)
 	open = Open(lines)

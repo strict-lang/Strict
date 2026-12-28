@@ -1,0 +1,167 @@
+has method MethodEntry
+has codes Numbers
+has numbers Numbers
+has reaching = 0
+has isRefused = false
+constant wide = 8
+constant built = "listResult"
+constant naming = (
+	InstructionType.StoreConstantToVariable, InstructionType.LoadVariableToRegister, InstructionType.InvokeWriteToList
+)
+constant jumps = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+constant Sample = MutantBody(Mutation.Twice.method, Mutation.Twice.Candidates, (4, 5))
+constant removing = (3, 4)
+constant Removing = MutantBody(MutantStore.Grown.method, List(Number) + (wide + 3), List(Number) + 4)
+constant Compared = MutantBody(Mutation.Compared.method, (0, 1, 10), (1, 2, 3))
+constant Jumped = MutantBody(
+	MethodEntry(
+		Mutation.Compared.method,
+		instructions = (
+			InstructionEntry.Binary(InstructionType.LessThan, (0, 1)),
+			InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0),
+			InstructionEntry.Return(0),
+			InstructionEntry.Jump(InstructionType.JumpEnd, 0),
+			InstructionEntry.Return(1)
+		)
+	),
+	(0, 1),
+	(1, 2)
+)
+Written MethodEntry
+	Sample.Written.instructions.Length > Sample.method.instructions.Length
+	MutantBody(Sample, reaching = 3).Written.instructions.Length is Sample.Written.instructions.Length + 7
+	Jumped.Written.instructions.Length is Jumped.method.instructions.Length + 9
+	mutable steps = reaching is 0 then List(Mutable(InstructionEntry)) else Leave(0, reaching)
+	mutable done = 0
+	removed = Removed
+	for method.instructions
+		if index >= done
+			hits = Hits(index)
+			line = value.line
+			for Open(removed, index) + Step(index, hits) + Close(removed, index)
+				steps.Add(InstructionEntry(value, line = line))
+			done = index + (hits.Length > 0 and IsJumped(index) then 2 else 1)
+	MethodEntry(method, instructions = Rename(steps))
+Rename(steps List(InstructionEntry)) List(InstructionEntry)
+	Sample.Rename(Mutation.Writes).First.texts.First is "mutated1"
+	Sample.Rename(List(InstructionEntry) + InstructionEntry.LoadText(0, "listResult")).First.texts is ("listResult")
+	Sample.Rename(Sample.method.instructions) is Sample.method.instructions
+	for steps
+		isList = value.kind is in naming and value.texts.Last.StartsWith(built)
+		isList then InstructionEntry(value, texts = Rewrite(value.texts)) else value
+Rewrite(names Texts) Texts
+	Sample.Rewrite(("Strict/List(Text)", "listResult7")) is ("Strict/List(Text)", "mutated7")
+	names.Slice(0, names.Length - 1) + names.Last.Replace(built, "mutated")
+Leave(position Number, number Number) List(InstructionEntry)
+	Sample.Leave(0, 9).Length is 7
+	MutantBody(Sample, isRefused = true).Step(1, List(Number) + 0) is Sample.Leave(1, 4) + Sample.method.instructions(1)
+	steps = Ask(number, true) + Jump(InstructionType.JumpToIdIfFalse, position, wide - 2)
+	steps + InstructionEntry.LoadAnyError(Spare) + InstructionEntry.Return(Spare) + (
+		Jump(InstructionType.JumpEnd, position, wide - 2))
+Hits(position Number) Numbers
+	Sample.Hits(1) is (0) and Sample.Hits(2) is (1) and Sample.Hits(0).Length is 0
+	kinds = MutationKinds(method)
+	for codes
+		at = (value / wide).Floor
+		if at is position or kinds.Twin(at) is position
+			index
+IsJumped(position Number) Boolean
+	Jumped.IsJumped(0) and Compared.IsJumped(0) is false and Jumped.IsJumped(1) is false
+	next = position + 1
+	isCompared = method.instructions(position).kind is in MutationKinds.Comparisons
+	isCompared and next < method.instructions.Length and method.instructions(next).kind is in jumps
+Step(position Number, hits Numbers) List(InstructionEntry)
+	Sample.Step(0, List(Number)) is (Sample.method.instructions.First)
+	Sample.Step(2, List(Number) + 1).Last is Sample.method.instructions.Last
+	entry = method.instructions(position)
+	if hits.Length is 0
+		return List(InstructionEntry) + entry
+	if IsJumped(position)
+		return Force(position, hits)
+	kind = codes(hits.First) % wide
+	if kind is 2
+		return Skip(position, hits.First, Mutation(method).Change(entry, 2)) + entry
+	if kind is 5 and isRefused
+		return Leave(position, numbers(hits.First)) + entry
+	kind is in removing then List(InstructionEntry) + entry else Choose(position, hits)
+Removed List(MutantStore)
+	Sample.Removed.Length is 0
+	Removing.Removed is (MutantStore(Removing.method, 1, 4))
+	kinds = MutationKinds(method)
+	mutable stores = List(Mutable(MutantStore))
+	for codes
+		at = (value / wide).Floor
+		if value % wide is in removing
+			stores.Add(MutantStore(method, at, numbers(index)))
+			if kinds.Twin(at) is not at
+				stores.Add(MutantStore(method, kinds.Twin(at), numbers(index)))
+	stores
+Open(removed List(MutantStore), at Number) List(InstructionEntry)
+	Removing.Open(Removing.Removed, 0).Length is 8 and Removing.Open(Removing.Removed, 1).Length is 0
+	mutable steps = List(Mutable(InstructionEntry))
+	for removed
+		if Start is at
+			steps = steps + Ask(number, true) + Jump(InstructionType.JumpToIdIfFalse, position, 0) + Copy
+			steps = steps + Agree(position, 0)
+	steps
+Close(removed List(MutantStore), at Number) List(InstructionEntry)
+	Removing.Close(Removing.Removed, 1) is (Removing.Jump(InstructionType.JumpEnd, 1, wide - 1))
+	Removing.Close(Removing.Removed, 0).Length is 0
+	for removed
+		if End is at
+			Jump(InstructionType.JumpEnd, position, wide - 1)
+Skip(position Number, hit Number, entry InstructionEntry) List(InstructionEntry)
+	Sample.Skip(1, 0, InstructionEntry.Return(0)).Length is 6
+	steps = Ask(numbers(hit), entry is not method.instructions(position))
+	steps + Jump(InstructionType.JumpToIdIfFalse, position, 0) + entry + Jump(InstructionType.JumpEnd, position, 0)
+Force(position Number, hits Numbers) List(InstructionEntry)
+	Jumped.Force(0, List(Number) + 1).Length is 6 and Jumped.Force(0, (0, 1)).Last.kind is InstructionType.JumpEnd
+	jump = method.instructions(position + 1)
+	mutable steps = List(Mutable(InstructionEntry))
+	mutable ends = List(Mutable(InstructionEntry))
+	for hits
+		kind = codes(value) % wide
+		isLeaving = jump.kind is not jumps(kind)
+		steps = steps + Ask(numbers(value), kind is 0) + (isLeaving then jump else Jump(jumps(1 - kind), position, index))
+		if isLeaving is false
+			ends.Add(Jump(InstructionType.JumpEnd, position, index))
+	steps + method.instructions.Slice(position, 2) + ends
+Ask(number Number, isSame Boolean) List(InstructionEntry)
+	Sample.Ask(8, true).Last.kind is InstructionType.Equal and Sample.Ask(8, false).Length is 3
+	constant question = ("Strict/Runtime/Core/TestBudget", "Variant", "Strict/Number")
+	type = isSame then InstructionType.Equal else InstructionType.NotEqual
+	(
+		InstructionEntry.Invoke(Spare, question, List(Number), -1),
+		InstructionEntry.LoadNumber(Spare + 1, number),
+		InstructionEntry.Binary(type, (Spare, Spare + 1))
+	)
+Jump(type Number, position Number, at Number) InstructionEntry
+	Sample.Jump(InstructionType.JumpEnd, 0, 1) is InstructionEntry.Jump(InstructionType.JumpEnd, 1001)
+	constant above = 1000
+	InstructionEntry.Jump(type, above + position * wide + at)
+Spare Number
+	Sample.Spare > 1
+	LoadReuse(method.instructions).RegisterCount
+Choose(position Number, hits Numbers) List(InstructionEntry)
+	Sample.Choose(1, List(Number) + 0).Last.kind is InstructionType.LoadVariableToRegister
+	entry = method.instructions(position)
+	store = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, Target(entry), "conditional" + (-position))
+	truth = InstructionEntry.LoadBoolean(Spare, true)
+	mutable steps = List(Mutable(InstructionEntry))
+	for hits
+		steps = steps + Ask(numbers(value), true) + Jump(InstructionType.JumpToIdIfFalse, position, index) + truth
+		steps = steps + Mutation(method).Change(entry, codes(value) % wide) + store + Agree(position, index)
+	loaded = InstructionEntry(store, kind = InstructionType.LoadVariableToRegister)
+	steps + entry + store + Jump(InstructionType.JumpEnd, position, wide - 1) + loaded
+Agree(position Number, at Number) List(InstructionEntry)
+	Sample.Agree(1, 0).Length is 4
+	(
+		InstructionEntry.LoadBoolean(Spare, true),
+		InstructionEntry.Binary(InstructionType.Equal, (Spare, Spare)),
+		Jump(InstructionType.JumpEnd, position, at),
+		Jump(InstructionType.JumpToIdIfTrue, position, wide - 1)
+	)
+Target(entry InstructionEntry) Number
+	Sample.Target(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))) is 2
+	Sample.Target(InstructionEntry.LoadText(1, "a")) is 1
+	entry.payload(entry.kind is in MutationKinds.Comparisons + Mutation.Arithmetic then 3 else 0)

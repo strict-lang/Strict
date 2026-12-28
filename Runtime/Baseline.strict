@@ -14,7 +14,7 @@ constant current = InstructionEntry.Invoke(0, ("Strict/Directory", "Current", "S
 constant Placed = TypeEntry(Reading.First, methods = List(MethodEntry) + MethodEntry(Reader, instructions = List(InstructionEntry) + current))
 constant Packaged = "its package is not mutated"
 constant Rooted = "base types are not mutated"
-constant undrawn = "not drawn for this sample"
+constant Undrawn = "not drawn for this sample"
 constant Unreached = "its tests pass although it fails"
 constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
 constant Asking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Asked, InstructionEntry.Return(0)))
@@ -68,7 +68,7 @@ Draw(known List(KeptMethod), picked List(MethodEntry), both Runnable) List(KeptM
 	Sampled.Draw(rootedTwice, List(MethodEntry), Runnable.Hosting).First.reason is Rooted
 	for known
 		at = picked.Index(value.method)
-		drawn = at < 0 then KeptMethod(value.method, 0, undrawn) else Check(both, value.method, TestCodegen.Runner + at)
+		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(both, value.method, TestCodegen.Runner + at)
 		value.reason is "" then drawn else value
 Open(known List(KeptMethod)) List(MethodEntry)
 	Sampled.Open((KeptMethod(Mutants.Twice, 0), KeptMethod(Mutants.Lined, 0, "slow"))) is (Mutants.Twice)
