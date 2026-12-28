@@ -117,8 +117,8 @@ HasBody(body Text, lines Texts) Boolean
 IsBaseFolder(folder Text, root Text) Boolean
 	SureMethods.IsBaseFolder(".", ".") and SureMethods.IsBaseFolder("./Number.strict", ".")
 	SureMethods.IsBaseFolder("./Math", ".") is false and SureMethods.IsBaseFolder("./Math/Vector2.strict", ".") is false
-	SureMethods.IsBaseFolder(".\.", ".")
-	folder.Replace("\\", "/").Replace("/.", "") is root or folder.EndsWith(".strict") and IsBase(folder)
+	SureMethods.IsBaseFolder(".\.", ".") and SureMethods.IsBaseFolder("Garden.strict", "../Strict") is false
+	folder.Replace("\\", "/").Replace("/.", "") is root or root is "." and folder.EndsWith(".strict") and IsBase(folder)
 IsBase(path Text) Boolean
 	SureMethods.IsBase("PseudoRandom.strict")
 	SureMethods.IsBase("Strict/PseudoRandom.strict") and SureMethods.IsBase("./PseudoRandom.strict")
