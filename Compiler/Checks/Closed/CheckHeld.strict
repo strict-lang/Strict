@@ -27,8 +27,12 @@ constant crowded = "Crowded"
 constant detached = "Detached"
 constant bounded = "Bounded"
 constant around = ("	held = TestBudget.Hold(2147483648, 100)", "	ran = Process.RunTool(CheckTests.Tool, \"run \" + arguments.Last)", "	logger.Log(ran.Output + ran.error + \" with \" + held)", "	0")
+constant gathered = "Gathered"
+constant gathering = ("	each = \"run \" + arguments.Last", "	for Process.RunTools(CheckTests.Tool, (each, each, each, each), 200)", "		logger.Log(value.Output + value.error)", "	0")
+constant running = (endless, throughServer, gathered)
+constant lent = (bounded, gathered)
 constant testing = "test "
-constant Names = (endless, throughServer, greedyName, nestedName, finished, crowded, detached, bounded)
+constant Names = (endless, throughServer, greedyName, nestedName, finished, crowded, detached, bounded, gathered)
 constant reached = "Error: LimitReached, more than 3 GB or "
 constant outside = "Error: LimitReached, a memory limit set outside of strict is reached before its own of 3 GB"
 constant hint = ", set STRICT_MEMORY to more GB (0 turns it off)"
@@ -49,20 +53,21 @@ Lines(name Text) Texts
 	CheckHeld.Lines(throughServer) is CheckHeld.Lines(endless) and CheckHeld.Lines(finished).Last is "	0"
 	if name is in (greedyName, nestedName)
 		return name is nestedName then nested else greedy
-	head = name is bounded then ("has logger", "Run(arguments Texts) Number") else program
+	head = name is in lent then ("has logger", "Run(arguments Texts) Number") else program
 	head + (name is finished then freed else (name is crowded then crowd else Fill(name)))
 Fill(name Text) Texts
 	CheckHeld.Fill(detached).Last is "	started is Error then 1 else 0" and CheckHeld.Fill(endless) is taking
 	CheckHeld.Fill(bounded) is around
-	name is detached then beyond else (name is bounded then around else taking)
+	CheckHeld.Fill(gathered) is gathering
+	name is detached then beyond else (name is bounded then around else (name is gathered then gathering else taking))
 Commands(folder Text) Texts slow
 	CheckHeld.Commands("a").Length is Names.Length
 	for Names
 		Command(folder + "/" + value + RunnerText.StrictExtension, value)
 Command(file Text, name Text) Text slow
 	setting = "STRICT_MEMORY=3" + (name is throughServer then served else alone)
-	kind = name is in (greedyName, nestedName) then testing else (name is in (endless, throughServer) then "run " else "")
-	added = kind is testing then " native" else (name is bounded then " " + file.Replace(bounded, endless) else "")
+	kind = name is in (greedyName, nestedName) then testing else (name is in running then "run " else "")
+	added = kind is testing then " native" else (name is in lent then " " + file.Replace(name, endless) else "")
 	line = "\"" + CheckTests.Tool + "\" " + kind + file + added
 	isWindows then "/c set " + setting.Replace(" ", "&& set ") + "&& " + line else "-c '" + setting + " " + line + "'"
 Differ(results List(ProcessResult)) Texts
@@ -78,11 +83,13 @@ IsRight(name Text, result ProcessResult) Boolean
 	CheckHeld.IsRight(detached, ProcessResult(0, "took 80 held by 1 GB.")) is false
 	CheckHeld.IsRight(bounded, ProcessResult(0, outside))
 	CheckHeld.IsRight(bounded, ProcessResult(0, reached)) is (isWindows is false)
+	CheckHeld.IsRight(gathered, ProcessResult(0, reached)) and CheckHeld.IsRight(crowded, ProcessResult(1, reached))
+	CheckHeld.IsRight(gathered, ProcessResult(0, reached + reached)) is (isWindows is false)
 	if name is in (finished, detached)
 		return result.exitCode is 0 and "held by ." is in result.Output
-	if name is bounded
-		return isWindows is false or outside is in result.Output
-	if name is crowded
-		return isWindows is false or result.exitCode is not 0 and reached is in result.Output
+	if name is in (bounded, crowded, gathered) and isWindows is false
+		return true
+	if name is in lent
+		return name is bounded then outside is in result.Output else result.Output.Split("LimitReached").Length is 2
 	told = result.exitCode is 0 then "" else result.Output
-	name is nestedName then refused is in told else reached is in told and hint is in told
+	name is nestedName then refused is in told else reached is in told and (name is crowded or hint is in told)

@@ -2095,9 +2095,12 @@
     cf.cond_br %isAsked, ^compare, ^other
   ^compare:
     %isShort = func.call @strict_memory_short(%bytes) : (i64) -> i1
-    cf.cond_br %isShort, ^other, ^tell
+    cf.cond_br %isShort, ^other, ^ask
   ^other:
     return %false : i1
+  ^ask:
+    %isTurn = func.call @strict_held_turn() : () -> i1
+    cf.cond_br %isTurn, ^tell, ^told
   ^tell:
     %ownLengths = llvm.mlir.addressof @strict_held_format : !llvm.ptr
     %outsideLengths = llvm.mlir.addressof @strict_outside_format : !llvm.ptr

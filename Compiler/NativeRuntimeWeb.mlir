@@ -629,6 +629,11 @@
     %no = arith.constant false
     return %no : i1
   }
+  // whether this process tells the limit of its job: each has a limit of its own here
+  func.func private @strict_held_turn() -> i1 {
+    %yes = arith.constant true
+    return %yes : i1
+  }
   func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
     %unable = arith.constant false
     return %unable : i1

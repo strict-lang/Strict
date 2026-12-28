@@ -2299,6 +2299,95 @@
     %isOutside = arith.andi %isBelow, %isMemory : i1
     return %isOutside : i1
   }
+  llvm.func @SetEvent(!llvm.ptr) -> i32
+  llvm.func @OpenEventA(i32, i32, !llvm.ptr) -> !llvm.ptr
+  llvm.mlir.global internal constant @strict_turn_name("STRICT_TURN\00") : !llvm.array<12 x i8>
+  llvm.mlir.global internal constant @strict_turn_format("StrictTurn%u\00") : !llvm.array<13 x i8>
+  llvm.mlir.global internal constant @strict_turn_whole("%s\00") : !llvm.array<3 x i8>
+  llvm.mlir.global internal @strict_turn_text(dense<0> : tensor<32xi8>) : !llvm.array<32 x i8>
+  llvm.mlir.global internal @strict_turn_event(0 : i64) : i64
+  // only one process of a job tells its limit: the first holder makes an event that lets one waiter through and gives its
+  // name to all children (STRICT_TURN), a holder inside of the job takes the same. Each new command can tell it again
+  func.func private @strict_turn_share(%isHeld: i1) {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i32
+    %one = arith.constant 1 : i32
+    %size = arith.constant 32 : i64
+    %synchronize = arith.constant 1048576 : i32
+    %name = llvm.mlir.addressof @strict_turn_name : !llvm.ptr
+    %text = llvm.mlir.addressof @strict_turn_text : !llvm.ptr
+    %eventSlot = llvm.mlir.addressof @strict_turn_event : !llvm.ptr
+    cf.cond_br %isHeld, ^held, ^lifted
+  ^lifted:
+    %empty = llvm.getelementptr %text[31] : (!llvm.ptr) -> !llvm.ptr, i8
+    func.call @strict_environment_set(%name, %empty) : (!llvm.ptr, !llvm.ptr) -> ()
+    return
+  ^held:
+    %first = llvm.load %text : !llvm.ptr -> i8
+    %zero = arith.constant 0 : i8
+    %isNamed = arith.cmpi ne, %first, %zero : i8
+    cf.cond_br %isNamed, ^again, ^look
+  ^look:
+    %given = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %isGiven = llvm.icmp "ne" %given, %null : !llvm.ptr
+    cf.cond_br %isGiven, ^open, ^create
+  ^open:
+    %outer = llvm.call @OpenEventA(%synchronize, %none, %given) : (i32, i32, !llvm.ptr) -> !llvm.ptr
+    %isOpen = llvm.icmp "ne" %outer, %null : !llvm.ptr
+    cf.cond_br %isOpen, ^take, ^create
+  ^take:
+    %closed = llvm.call @CloseHandle(%outer) : (!llvm.ptr) -> i32
+    %whole = llvm.mlir.addressof @strict_turn_whole : !llvm.ptr
+    %copied = llvm.call @snprintf(%text, %size, %whole, %given) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
+    return
+  ^create:
+    %process = llvm.call @GetCurrentProcessId() : () -> i32
+    %format = llvm.mlir.addressof @strict_turn_format : !llvm.ptr
+    %written = llvm.call @snprintf(%text, %size, %format, %process) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %created = llvm.call @CreateEventA(%null, %none, %one, %text) : (!llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    llvm.store %created, %eventSlot : !llvm.ptr, !llvm.ptr
+    cf.br ^name
+  ^again:
+    %event = llvm.load %eventSlot : !llvm.ptr -> !llvm.ptr
+    %isOwn = llvm.icmp "ne" %event, %null : !llvm.ptr
+    cf.cond_br %isOwn, ^ready, ^name
+  ^ready:
+    %signaled = llvm.call @SetEvent(%event) : (!llvm.ptr) -> i32
+    cf.br ^name
+  ^name:
+    func.call @strict_environment_set(%name, %text) : (!llvm.ptr, !llvm.ptr) -> ()
+    return
+  }
+  // whether this process tells the limit of its job: one of the children, and always the process that made the event, what
+  // its children printed ends with it
+  func.func private @strict_held_turn() -> i1 {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i32
+    %synchronize = arith.constant 1048576 : i32
+    %true = arith.constant true
+    %eventSlot = llvm.mlir.addressof @strict_turn_event : !llvm.ptr
+    %event = llvm.load %eventSlot : !llvm.ptr -> !llvm.ptr
+    %isOwn = llvm.icmp "ne" %event, %null : !llvm.ptr
+    cf.cond_br %isOwn, ^own, ^child
+  ^own:
+    %taken = llvm.call @WaitForSingleObject(%event, %none) : (!llvm.ptr, i32) -> i32
+    return %true : i1
+  ^child:
+    %name = llvm.mlir.addressof @strict_turn_name : !llvm.ptr
+    %given = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %isGiven = llvm.icmp "ne" %given, %null : !llvm.ptr
+    cf.cond_br %isGiven, ^open, ^alone
+  ^open:
+    %outer = llvm.call @OpenEventA(%synchronize, %none, %given) : (i32, i32, !llvm.ptr) -> !llvm.ptr
+    %isOpen = llvm.icmp "ne" %outer, %null : !llvm.ptr
+    cf.cond_br %isOpen, ^ask, ^alone
+  ^ask:
+    %answer = llvm.call @WaitForSingleObject(%outer, %none) : (!llvm.ptr, i32) -> i32
+    %isFirst = arith.cmpi eq, %answer, %none : i32
+    return %isFirst : i1
+  ^alone:
+    return %true : i1
+  }
   func.func private @strict_hold(%bytes: i64, %processes: i32) -> i1 {
     %null = llvm.mlir.zero : !llvm.ptr
     %false = arith.constant false
@@ -2354,7 +2443,7 @@
     llvm.store %bytes, %memorySlot : i64, !llvm.ptr
     %set = llvm.call @SetInformationJobObject(%job, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
     %isSet = arith.cmpi ne, %set, %none : i32
-    cf.cond_br %isMade, ^done(%isSet : i1), ^enter
+    cf.cond_br %isMade, ^share, ^enter
   ^enter:
     %process = llvm.call @GetCurrentProcess() : () -> !llvm.ptr
     %assigned = llvm.call @AssignProcessToJobObject(%job, %process) : (!llvm.ptr, !llvm.ptr) -> i32
@@ -2362,6 +2451,9 @@
     cf.cond_br %isAssigned, ^keep, ^drop
   ^keep:
     llvm.store %job, %jobSlot : !llvm.ptr, !llvm.ptr
+    cf.br ^share
+  ^share:
+    func.call @strict_turn_share(%isWanted) : (i1) -> ()
     cf.br ^done(%isSet : i1)
   ^drop:
     %closed = llvm.call @CloseHandle(%job) : (!llvm.ptr) -> i32
