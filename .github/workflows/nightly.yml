@@ -15,11 +15,25 @@ jobs:
           - name: base
             folders: Compression Validators Examples ImageProcessing MachineLearning Math Networking Json Xml Binary
           - name: internal
-            folders: Bytecode Runtime Expressions Compiler
+            folders: Bytecode Expressions
+          - name: runtime
+            folders: Runtime
+          - name: compiler
+            folders: Compiler
+            options: --no-recursive
+          - name: compiler lines
+            folders: Compiler/Mlir Compiler/MlirBase Compiler/MlirFacts
+          - name: compiler values
+            folders: Compiler/MlirLoops Compiler/MlirValues Compiler/MlirWhole Compiler/MlirJumps
+          - name: compiler rest
+            folders: Compiler/Steps Compiler/Support Compiler/Shipped Compiler/Translation Compiler/Web Compiler/Checks
           - name: neural
             folders: NeuralNetworks
     env:
       FOLDERS: ${{ matrix.folders }}
+      OPTIONS: ${{ matrix.options }}
+      STRICT_GPU: cpu
+      STRICT_SLOW_TESTS: tell
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -34,6 +48,7 @@ jobs:
       - name: Bootstrap from the seed
         run: |
           echo "$PWD/Tools/LLVM-23.1.3-Linux-X64/bin" >> "$GITHUB_PATH"
+          echo "$PWD" >> "$GITHUB_PATH"
           sh Compiler/bootstrap.sh
       - name: The current strict (the seed builds it with its older code generation)
         run: |
@@ -43,10 +58,14 @@ jobs:
           failed=0
           for folder in $FOLDERS; do
             echo "$folder"; started=$SECONDS
-            ./strict test "$folder" nightly > "$folder/nightly.log" 2>&1 || { grep -v "^Test passed" "$folder/nightly.log"; echo "::error::nightly tests of $folder failed"; failed=1; }
+            ./strict test "$folder" nightly $OPTIONS > "$folder/nightly.log" 2>&1 || { grep -v "^Test passed" "$folder/nightly.log"; echo "::error::nightly tests of $folder failed"; failed=1; }
             echo "  done in $((SECONDS - started)) s"
           done
           exit $failed
+      - name: What ran last when the time was over
+        if: cancelled()
+        run: |
+          for folder in $FOLDERS; do [ -f "$folder/nightly.log" ] && echo "$folder" && grep -v "^Test passed" "$folder/nightly.log" | tail -40; done
       - name: Requests over https to a server of the internet
         if: ${{ !cancelled() && matrix.name == 'base' }}
         run: |
