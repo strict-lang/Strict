@@ -9,6 +9,7 @@ constant Written = Logged.Of(KeptInference.Writer + "Text.strict", "Text.strict"
 constant keptSample = None.Keep(KeptInference.Pair, (1, 2), InferenceDisk.Logged)
 constant strayed = None.Of(KeptInference.Strays, KeptInference.Strays.Last)
 constant olden = InferenceCache(List(KeptInference) + KeptInference(strayed.Result, stamps = (1, 2)))
+constant scenes = ("./Variable.strict", "./Examples/Worlds/Arena/Body.strict", "./Examples/Worlds/Arena/Scene.strict", "./Examples/Worlds/Catalog.strict", "./Examples/Worlds/Starfall/Scene.strict")
 constant reversedLogging = FileCompiler.Logging.Reverse
 constant reversedInferred = ResolveCheck.Inference(reversedLogging)
 Of(files Texts, path Text) InferenceCache
@@ -126,9 +127,11 @@ FromShared(sourced BinarySources, texts Texts, counts Numbers, stored Numbers) T
 	)
 RunSharedDelta(files Texts, kept TypeInference, pos Numbers, dirty Numbers) TypeInference
 	None.RunSharedDelta(FileCompiler.Logging, InferenceDisk.Logged, (0, 1, 2), List(Number)) is InferenceDisk.Logged
+	constant lone = ResolveCheck.Inference(List(Text) + scenes.First + scenes.Last)
+	None.RunSharedDelta(scenes, lone, (0, -1, -1, -1, 1), (1, 2, 3)) is ResolveCheck.Inference(scenes)
 	shapes = Phases.Shapes(files)
 	folders = FolderTypes(files, shapes).Repeating
-	if ResolveCheck.TypeNames(files).Length is not files.Length
+	if KeptFiles(folders.Names, pos) is not kept.types.names
 		return ResolveCheck.Inference(files)
 	old = Pad(kept, pos, folders.Names, folders.Positions(folders.Names))
 	dirty.Length is 0 then old else Inferring(files, shapes, ResolveCheck.Generics(files, shapes)).Delta(old, dirty)
