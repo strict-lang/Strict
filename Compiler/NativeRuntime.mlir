@@ -1312,6 +1312,14 @@
     cf.cond_br %hasTests, ^tests, ^files
   ^tests:
     llvm.store %restCount, %restSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    %hereSlot = llvm.mlir.addressof @strict_testing_here : !llvm.ptr
+    %here = llvm.load %hereSlot : !llvm.ptr -> i64
+    %outside = arith.constant 0 : i64
+    %isInside = arith.cmpi sgt, %here, %outside : i64
+    cf.cond_br %isInside, ^inside, ^outermost
+  ^inside:
+    return %none : f64
+  ^outermost:
     %output = func.call @strict_output_handle() : () -> i64
     %outputSlot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     llvm.store %output, %outputSlot : i64, !llvm.ptr
@@ -1517,9 +1525,15 @@
   // Process.IsTesting: only a compiled test program calls strict_gc_poison_on, it is testing from its start to its end.
   // The VM is testing while it runs the tests of a type (strict_testbudget_threads with "testing"), a script run later is not
   llvm.mlir.global internal @strict_testing(0 : i64) : i64
+  // the same for this thread: tests that a test runs leave alone where the output of the outer tests went
+  llvm.mlir.global internal thread_local @strict_testing_here(0 : i64) : i64
   func.func private @strict_tests_running(%change: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_testing : !llvm.ptr
     %step = arith.fptosi %change : f64 to i64
+    %hereSlot = llvm.mlir.addressof @strict_testing_here : !llvm.ptr
+    %hereBefore = llvm.load %hereSlot : !llvm.ptr -> i64
+    %here = arith.addi %hereBefore, %step : i64
+    llvm.store %here, %hereSlot : i64, !llvm.ptr
     %before = llvm.atomicrmw add %slot, %step acq_rel : !llvm.ptr, i64
     %after = arith.addi %before, %step : i64
     %count = arith.sitofp %after : i64 to f64
@@ -1550,6 +1564,8 @@
     %testingSlot = llvm.mlir.addressof @strict_testing : !llvm.ptr
     %one = arith.constant 1 : i64
     llvm.store %one, %testingSlot : i64, !llvm.ptr
+    %hereSlot = llvm.mlir.addressof @strict_testing_here : !llvm.ptr
+    llvm.store %one, %hereSlot : i64, !llvm.ptr
     func.call @strict_tests_nested() : () -> ()
     return
   }

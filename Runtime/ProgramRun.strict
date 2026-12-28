@@ -100,6 +100,9 @@ HasRun(type TypeEntry) Boolean
 	false
 Tests(targets List(TypeEntry), isQuiet Boolean, quietUntil Number) Numbers
 	ProgramRun(Machine.Hello).Tests(List(TypeEntry) + TypeEntry.HelloLogger, true, 0) is (0)
+	logger.Capture(true) is "" and (
+		ProgramRun(Machine.Hello).Tests(List(TypeEntry) + TypeEntry.HelloLogger, true, 0) is (0) and TestBudget.IsRedirected
+	) is (logger.Capture(false) is not "Missing")
 	for targets
 		ignore(TestBudget.Rest(SlowTests.Count(value)))
 		Machine(machine, isQuiet = isQuiet, quietUntil = quietUntil).RunTests(value.Name)
