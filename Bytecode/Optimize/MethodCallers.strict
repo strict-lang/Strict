@@ -7,6 +7,8 @@ constant ListedAgain = TypeEntry("Strict/List(Number)", Inliner.Listed.members, 
 constant renamedList = TypeEntry("Strict/List(Number)", Inliner.Listed.members, List(MethodEntry) + MethodEntry(Inliner.First, Name = "Z"))
 constant noChange = Dictionary(Text, Boolean)
 constant Untouched = Dictionary(("Strict/Other.Run", true))
+constant Sevens = List(MemberEntry) + MemberEntry.SevenMember
+constant Loggers = List(MemberEntry) + MemberEntry.LoggerMember
 constant again = TypeEntry("Strict/Again", List(MemberEntry), List(MethodEntry) + Inliner.Again)
 Of(types List(TypeEntry), changed Dictionary(Text, Boolean), flipped = List(Text)) Dictionary(Text, Boolean)
 	Sample.Of(Types, Dictionary(Text, Boolean)).Length is 0
@@ -16,10 +18,10 @@ Of(types List(TypeEntry), changed Dictionary(Text, Boolean), flipped = List(Text
 	"Strict/Again.Again" is in Sample.Of((again, Inliner.Caller), noChange, List(Text) + "Strict/Caller.Run")
 	"Strict/Again.Again" is in Sample.Of((again, Inliner.Caller, ListedAgain), ListChange)
 	mutable found = List(Mutable(Text)) + flipped
+	if IsAllBodyOnly(types, changed) is false
+		return Dictionary(Text, Boolean)
 	for types
 		if value.Name is in changed
-			if IsBodyOnly(value) is false
-				return Dictionary(Text, Boolean)
 			found = found + Differing(value)
 	Close(types, Add(Dictionary(Text, Boolean), found))
 Close(types List(TypeEntry), touched Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
@@ -93,6 +95,13 @@ Differing(type TypeEntry) Texts
 	for type.methods
 		if value is not last.methods(index)
 			type.Name + "." + value.Name
+IsAllBodyOnly(types List(TypeEntry), changed Dictionary(Text, Boolean)) Boolean
+	Sample.IsAllBodyOnly(List(TypeEntry) + ListedAgain, ListChange)
+	Sample.IsAllBodyOnly(List(TypeEntry) + renamedList, ListChange) is false
+	for types
+		if value.Name is in changed and IsBodyOnly(value) is false
+			return false
+	true
 IsBodyOnly(type TypeEntry) Boolean
 	Sample.IsBodyOnly(ListedAgain) and Sample.IsBodyOnly(again) is false
 	Sample.IsBodyOnly(renamedList) is false
@@ -100,10 +109,20 @@ IsBodyOnly(type TypeEntry) Boolean
 	if type.Name is not in raw
 		return false
 	last = raw(type.Name)
-	if type.members is not last.members or type.methods.Length is not last.methods.Length
+	if IsSameShape(type.members, last.members) is false or type.methods.Length is not last.methods.Length
 		return false
 	for type.methods
 		if IsSameHead(value, last.methods(index)) is false
+			return false
+	true
+IsSameShape(members List(MemberEntry), others List(MemberEntry)) Boolean
+	MethodCallers.IsSameShape(Sevens, List(MemberEntry) + MemberEntry.EightMember)
+	MethodCallers.IsSameShape(Sevens, List(MemberEntry)) is false
+	MethodCallers.IsSameShape(Sevens, Loggers) is false
+	if members.Length is not others.Length
+		return false
+	for members
+		if value is not others(index) and value.Unvalued is not others(index).Unvalued
 			return false
 	true
 IsSameHead(first MethodEntry, second MethodEntry) Boolean

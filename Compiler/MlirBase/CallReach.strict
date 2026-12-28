@@ -209,8 +209,14 @@ Scope Text
 Shape(type TypeEntry) Text
 	Counting.Shape(EmitModule.Counters.types.First).StartsWith("Strict/Counter")
 	Counting.Shape(Bodied) is not Counting.Shape(Bodiless)
+	Counting.Shape(TypeEntry(Bodied, members = List(MemberEntry) + MemberEntry.SevenMember)) is Counting.Shape(
+		TypeEntry(Bodied, members = List(MemberEntry) + MemberEntry.EightMember)
+	)
+	mutable members = List(Mutable(MemberEntry))
+	for type.members
+		members.Add(value.Unvalued)
 	mutable headers = List(Mutable(Text))
 	for type.methods
 		bodiless = value.instructions.Length is 0 then " bodiless" else ""
 		headers.Add(value.Name + "(" + CalleeGraph.DescribeMembers(value.parameters) + ")" + value.returnType + bodiless)
-	type.Name + "|" + CalleeGraph.DescribeMembers(type.members) + "|" + Text.Combine(headers, ";")
+	type.Name + "|" + CalleeGraph.DescribeMembers(members) + "|" + Text.Combine(headers, ";")

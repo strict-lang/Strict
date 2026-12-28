@@ -53,7 +53,7 @@ constant Called = (
 	("311", "Box.strict", box, "Pick.strict", pick)
 )
 constant side = "Area Number\n\tradius * radius * "
-constant round = "has shape\nhas radius Number\n" + side
+constant round = "has Shape\nhas radius Number\n" + side
 constant shapes = "has logger\nRun(arguments Texts)\n"
 constant drawn = "\tlogger.Log(Use.Total(Round(arguments.Length + 1)))\n\tlogger.Log(Use.Total(Square(arguments.Length + 1)))"
 constant Traited = (

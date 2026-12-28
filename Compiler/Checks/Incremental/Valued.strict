@@ -1,0 +1,39 @@
+constant tuneFile = "Tune.strict"
+constant tune = Text.Combine((
+	"constant Step = 3\nconstant Span = 1.5\nconstant Label = \"a\"\nconstant Spot = Place(1, 2)",
+	"constant Grown = Step * 2",
+	"Own Number\n\t100 + Step",
+	"Reach(count = Tune.Step) Number\n\tcount",
+	"Steps Number\n\tmutable sum = 0\n\tfor Range(0, Step)\n\t\tsum = sum + 1\n\tsum"
+), "\n")
+constant levels = "constant Low = 7\nconstant High = 9"
+constant first = "3 1.5 a 2 6small\n4.5 40 203 4\n103 3 3 7.9."
+constant Everywhere = (
+	(
+		first,
+		tuneFile, tune,
+		"Levels.strict", levels,
+		"Place.strict", "has x Number\nhas y Number",
+		"Held.strict", "has count Number\nhas level = Tune.Step\nTotal Number\n\tcount * 100 + level",
+		"Use.strict", Text.Combine((
+			"constant Far = Tune.Step + Tune.Span\nconstant Picks = (10, 20, 30, 40, 50, 60)",
+			"Show Text\n\tsize = Tune.Step > 4 then \"big\" else \"small\"",
+			"\t\"\" + Tune.Step + \" \" + Tune.Span + \" \" + Tune.Label + \" \" + Tune.Spot.y + \" \" + Tune.Grown + size",
+			"Tell Text\n\t\"\" + Use.Far + \" \" + Use.Picks(Tune.Step) + \" \" + Held(2).Total + \" \" + Moved(1)",
+			"Moved(count Number) Number\n\tcount * Tune.Spot.x + Tune.Step",
+			"Listed Text\n\tmutable all = \"\"\n\tfor Levels\n\t\tall = all + value + \".\"\n\tall"
+		), "\n"),
+		"Main.strict", Text.Combine((
+			"has logger\nRun\n\tlogger.Log(Use.Show)\n\tlogger.Log(Use.Tell)",
+			"\tlogger.Log(\"\" + Tune.Own + \" \" + Tune.Reach + \" \" + Tune.Steps + \" \" + Use.Listed)"
+		), "\n")
+	),
+	("5 1.5 a 2 10big\n6.5 60 205 6\n105 5 5 7.9.", tuneFile, tune.Replace("Step = 3", "Step = 5")),
+	("3 1.50001 a 2 6small\n4.50001 40 203 4\n103 3 3 7.9.", tuneFile, tune.Replace("1.5", "1.50001")),
+	("3 2 a 2 6small\n5 40 203 4\n103 3 3 7.9.", tuneFile, tune.Replace("1.5", "2")),
+	("3 1.5 bc 2 6small\n4.5 40 203 4\n103 3 3 7.9.", tuneFile, tune.Replace("\"a\"", "\"bc\"")),
+	("3 1.5 a 9 6small\n4.5 40 203 7\n103 3 3 7.9.", tuneFile, tune.Replace("Place(1, 2)", "Place(4, 9)")),
+	("3 1.5 a 2 9small\n4.5 40 203 4\n103 3 3 7.9.", tuneFile, tune.Replace("Step * 2", "Step * 3")),
+	("3 1.5 a 2 6small\n4.5 40 203 4\n103 3 3 8.9.", tuneFile, tune, "Levels.strict", levels.Replace("7", "8")),
+	(first, "Levels.strict", levels)
+)

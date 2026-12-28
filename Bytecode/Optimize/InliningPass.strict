@@ -10,6 +10,15 @@ constant remembered = InlinedMemory(
 	InlinedMemory.MapOf(StructLanes(inlinedPairs).Split),
 	InliningPass.LaneKey(inlinedPairs)
 )
+constant zoomed = (StructLanes.Caller, StructLanes.Pair, TypeEntry("Strict/Spare", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry)))
+constant nearer = (StructLanes.Caller, StructLanes.Pair, TypeEntry("Strict/Spare", List(MemberEntry) + MemberEntry.EightMember, List(MethodEntry)))
+constant spareOnly = Dictionary(("Strict/Spare", true))
+constant zoomedMemory = InlinedMemory(
+	InlinedMemory.MapOf(zoomed),
+	InlinedMemory.MapOf(InliningPass.Inline(zoomed)),
+	InlinedMemory.MapOf(InliningPass.Inline(zoomed)),
+	InliningPass.LaneKey(InliningPass.Inline(zoomed))
+)
 constant whole = InliningPass(InlinedMemory(remembered, Kept = Dictionary(("Strict/Caller.Run", true))))
 constant emissionCheck = "STRICT_EMISSION_CHECK"
 constant noNames = Dictionary(Text, Boolean)
@@ -32,9 +41,16 @@ Inline(types List(TypeEntry)) List(TypeEntry)
 Affect(types List(TypeEntry), changed Dictionary(Text, Boolean), touched Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	InliningPass(remembered).Affect(Pairs, noNames, Dictionary(("Strict/Pair.Squared", true))).Length is 1
 	whole.Affect(Pairs, Dictionary(("Strict/Pair", true)), noNames).Length is 0
+	InliningPass(zoomedMemory).Affect(nearer, spareOnly, noNames) is spareOnly
+	InliningPass(zoomedMemory).Affect(nearer, spareOnly, Dictionary(("Strict/Pair.Squared", true))).Length is 2
+	InliningPass(zoomedMemory).Inline(nearer).Last.members is nearer.Last.members
 	if touched.Length > 0
-		return MethodCallers.Owners(touched)
-	Flipped.Length > 0 then noNames else prior.Affect(types, changed)
+		mutable owners = MethodCallers.Owners(touched)
+		for changed
+			owners(value.Key) = true
+		return owners
+	isKept = changed.Length > 0 and MethodCallers(prior.raw).IsAllBodyOnly(types, changed)
+	Flipped.Length > 0 then noNames else (isKept then changed else prior.Affect(types, changed))
 Expand(types List(TypeEntry), affected Dictionary(Text, Boolean), touched Dictionary(Text, Boolean), started Number) List(TypeEntry)
 	InliningPass.Expand(Pairs, noNames, noNames, 0) is InliningPass.Inline(Pairs)
 	expanded = Inliner(types, true, TypePlace(types).Keys, affected, prior.Inlined, prior.Kept, touched).Inlined
