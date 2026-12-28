@@ -54,23 +54,23 @@ constant helpersJoin = "\n\n"
 Text Text slow
 	Counters.Text.StartsWith("module {")
 	noRun.Text.StartsWith("unsupported:")
+	if Missing is not ""
+		return Missing
 	started = Process.Elapsed
 	reachable = Linked
 	Phases.Report("Emission / reachability (" + reachable.functions.Length + functionsText, started)
 	edges = reachable.Edges
 	functions = Safe(reachable.functions, edges)
-	problem = Problem(functions)
+	problem = NarrowLoop.Problem(functions)
 	if problem is not ""
 		return problem
 	counted = countedFiles.Length is 0 then functions else EmitLines.Instrument(functions, Mains, countedFiles)
 	used = UsedTypes(functions.First.types, functions).Used
 	Combine(Declare(counted, functions, edges, used, true), functions, counted, used, true)
-Problem(functions List(EmitFunction)) Text slow
-	Counters.Problem(Counters.Functions) is ""
-	noRun.Problem(noRun.Functions).StartsWith("unsupported: no Tests method")
-	if functions.First.method.instructions.Length is 0
-		return "unsupported: no " + entryName + " method without parameters in " + types.First.Name
-	NarrowLoop.Problem(functions)
+Missing Text
+	Counters.Missing is "" and noRun.Missing.StartsWith("unsupported: no Tests method")
+	hasEntry = RunMethod(types.First).instructions.Length > 0
+	hasEntry then "" else "unsupported: no " + entryName + " method without parameters in " + types.First.Name
 Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	Counters.Safe(Counters.Functions, List(Numbers) + List(Number)).Length is 1
 	started = Process.Elapsed

@@ -1,5 +1,6 @@
 has TestRunner
 has arguments Texts
+has carried = EmissionMemory.Empty
 constant three = TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
 constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
 constant Coding = StepRequest(("run", "-c", "1 + 1"))
@@ -10,6 +11,7 @@ constant newer = "steps"
 constant Refused = 0.5
 constant emitted = ".emitted"
 constant few = 40
+constant ending = "Examples/Worlds/Auth/Login.strict"
 constant tested = ".unit"
 constant looping = "has limit = 20 with value.Bits is 32\nRun Number\n\tAll(1000000).Length\nAll(count Number) Float32s\n\tfor count\n\t\tHalf(index / count)\nHalf(a Number) Number\n\tmutable x = a\n\tfor limit\n\t\tx = x * 0.5\n\tx"
 IsStepped(setting = Process.Variable(switch)) Boolean
@@ -86,18 +88,21 @@ Make(ran Answer, source Text, inputs Text) Answer native
 Way(candidates Text, setting = Process.Variable(switch)) TestWay
 	Running.Way("", "") is TestWay.Older and Running.Way("a.strict", newer) is TestWay.Older
 	Running.Way("", newer).runners.Length is 1
-	candidates is "" and setting is newer then TestWay(List(TestRunner) + StepRequest(arguments)) else TestWay.Older
-Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) Numbers slow
+	candidates is "" and setting is newer then TestWay(List(TestRunner) + value) else TestWay.Older
+Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	constant loaded = Execute.Load("Examples/Sum.strict", ".")
-	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true) is (0)
-	mutable module = Module(NativeFolder.Merge(targets, types), path, EmissionMemory.Empty, targets.Length)
+	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true).perFile is (0)
+	mutable module = Module(NativeFolder.Merge(targets, types), path, carried, targets.Length)
 	written = module.Text
 	if NativeBuild.Failure(written) is not ""
-		return List(Number)
+		return FileCounts.None
 	tests = StepTests(Path(StepImage.Place(path)).RemoveExtension.text + tested)
 	program = NativeBuild.Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
 	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(path, TypeSource.Root, module.types)).Libraries))
-	for tests.Parts.Each(targets.Length)
+	FileCounts(Judge(tests.Parts.Each(targets.Length), targets, isQuiet), module.memory)
+Judge(ran List(ProcessResult), targets List(TypeEntry), isQuiet Boolean) Numbers
+	Running.Judge(List(ProcessResult) + ProcessResult(5, "", ""), List(TypeEntry) + three, true) is (1)
+	for ran
 		Tally(value, targets(index), isQuiet)
 Tally(result ProcessResult, target TypeEntry, isQuiet Boolean) Number
 	Running.Tally(ProcessResult(0, "Test passed: a", ""), three, true) is 0
@@ -116,10 +121,13 @@ Tally(result ProcessResult, target TypeEntry, isQuiet Boolean) Number
 	TestTally(failed, late, rest).Counted.Maximum(result.HasFailed to Number)
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries = 0) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
+	constant ended = Execute.Load(ending, ".")
+	constant warm = Running.Count(ended, List(TypeEntry) + ended.First, ending, true).Emission
+	Running.Module(ended, ending, warm).Text.StartsWith("unsupported: no Run method")
 	cached = types.Length < few then "" else StepImage.Place(source) + (entries > 0 then tested else "") + emitted
 	stored = known.Prepared(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	kept = LongMethods(types, TypePlace(types).Keys).Names
-	memory = EmissionMemory(stored, inlined = InlinedMemory(stored.inlined, Kept = kept))
+	long = LongMethods(types, TypePlace(types).Keys).Names
+	memory = EmissionMemory(stored, inlined = InlinedMemory(stored.inlined, Kept = long))
 	folder = NativeFolder(gated = types)
 	mutable compiled = folder.Module(source, TypeSource.Root, false, entries is 0, Platform.Current, List(Text), memory)
 	typeIndex = compiled.TypeIndex

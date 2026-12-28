@@ -1,0 +1,6 @@
+has perFile Numbers
+has Emission = EmissionMemory.Empty
+constant None = FileCounts(List(Number))
+IsEmpty Boolean
+	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false
+	perFile.Length is 0

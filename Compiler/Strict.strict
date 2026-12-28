@@ -247,7 +247,7 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in (values, "trace", profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
-	execute = Execute(request.Resume(last), way = StepRequest(rest).Way(request.Candidates))
+	execute = Execute(request.Resume(last), way = StepRequest(rest, last.emission).Way(request.Candidates))
 	if request.Option is in ("lines", native, Scripted.Linking)
 		return NativeAnswer(test, rest, last)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)
