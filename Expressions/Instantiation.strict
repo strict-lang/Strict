@@ -10,6 +10,7 @@ constant Pairing = Instantiation(Couples)
 constant mocks = KnownTypes(("Mock", "Checker"), (Scope(("checker", "platform", "label"), ("Checker", "Text", "Text")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "platform,label"), Scope(" trait", "true")))
 constant Traited = Instantiation(KnownTypes(("Ranked", "Checker"), (Scope(("checker", "Val"), ("Checker", "Generic")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "Val"), Scope(" trait", "true"))))
 constant making = "from"
+constant framing = KnownTypes(("Framed", "Shape"), (Scope(("high", "Shape"), ("Shape", "Shape")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "high"), Scope(" trait", "true")))
 constant Boxed = KnownTypes(
 	("Box", "Meter", "Number", "Any"),
 	(
@@ -233,6 +234,7 @@ Own(fullName Text, type Text) Text
 	Pairing.Own("Strict/Couple(Text, Number)", "Couple") is "Couple(Text, Number)"
 	Pairing.Own("Strict/Dictionary(Text, Number)", TypeName.Dictionary) is TypeName.Dictionary
 	Pairing.Own("Strict/Couple(Text, Number)", "Text") is "Text"
+	Instantiation(framing).Own("Strict/Framed(Framed(Shape))", "Framed(Shape)") is "Framed(Shape)"
 	Pairing.Own("Strict/Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
 	Pairing.Own("Strict/Couple(Couple(Text, Text), Text)", "Couple(Text, Text)") is "Couple(Text, Text)"
 	Pairing.Own("Strict/A/Couple(A/Couple(Text, Text), Text)", "Couple") is "Couple(A/Couple(Text, Text), Text)"
@@ -270,7 +272,8 @@ Substitute(instanceType Text, template Text) Text
 	Pairing.Substitute("List(Text)", "Numbers") is "List()" and Pairing.Own("Strict/List(Text)", "Numbers") is "List()"
 	members = types.MembersOf(instanceType)
 	isTyped = IsTypeName(Parser(Tokenizer(template).Tokens).Parse, KnownTypes.NoMembers) and "(Generic" is not in template
-	if isTyped and (members.names - Arguments(template)).Length is members.names.Length
+	isFree = (members.names - Arguments(template)).Length is members.names.Length
+	if isTyped and (isFree or instanceType.IndexOf("(") > 0 and members.IsStated(Arguments(template)) is false)
 		return template
 	mutable arguments = List(Mutable(Text))
 	for Arguments(template)

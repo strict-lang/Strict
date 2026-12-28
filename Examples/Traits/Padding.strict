@@ -12,3 +12,8 @@ Thicker(by Number) Padding
 	Padding(Parcel(3), 1).Thicker(10).Weigh is 14
 	Padding(Parcel(3), 1).Thicker(10).extra is 10
 	Padding(inner = value, extra = by)
+Wrap(other Weighed) Weighed
+	Padding.Wrap(Pallet(1, 2, 3, 4, 5, 6)) to Text is "(((1, 2, 3, 4, 5, 6), 2), 1)"
+	Padding.Wrap(Pallet(1, 2, 3, 4, 5, 6)).Weigh is 24
+	Padding.Wrap(Parcel(5)) is Padding(inner = Padding(inner = Parcel(5), extra = 2), extra = 1)
+	Padding(inner = Padding(inner = other, extra = 2), extra = 1)
