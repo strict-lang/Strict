@@ -206,9 +206,9 @@ ElementStore(entry InstructionEntry) Texts
 	loads = Target(parts(0)) + indexed + function.Load(Temp("e"), "%r" + entry.payload(0))
 	isVersioned = entry.payload.Length > 2
 	helper = isVersioned then "strict_list_write" else "strict_list_set"
-	call = MemoryEmission(function, position).Call(Temp("s"), helper, (Temp("l"), Temp("i"), Temp("e")))
-	written = loads + call + Failed
-	isVersioned then written + function.Store(Temp("s"), IrText.ValuePrefix + parts(0)) else written
+	memory = MemoryEmission(function, position)
+	written = loads + memory.Call(Temp("s"), helper, (Temp("l"), Temp("i"), Temp("e"))) + Failed
+	isVersioned then written + memory.Exchange(memory.Unwrap(parts(0)), Temp("s")) else written
 Failed Texts
 	ItemLists(Written, 1).Failed.First is "    %t1f = func.call @strict_is_failure(%t1s) : (f64) -> i1"
 	ItemLists(Written, 1).Failed(2) is "  ^bb1w:"
@@ -235,10 +235,7 @@ Copy(entry InstructionEntry) Texts
 	ItemLists(Written, 2).Copy(memberCopy).Last is "    llvm.store %t2oc, %v_numbers : f64, !llvm.ptr"
 	Text.Combine(ItemLists(Written, 2).Copy(memberCopy)).Length is 535
 	Text.Combine(ItemLists(Written, 2).Copy(Written.method.instructions(2))).Length is 173
-	path = MemoryEmission(function, position).Unwrap(entry.texts(0))
-	copy = MemoryEmission(function, position).Call(Temp("c"), "strict_list_copy", (Temp("l"), zero))
-	variable = IrText.ValuePrefix + path
-	if path.IndexOf(".") < 0
-		return (function.Load(Temp("l"), variable), copy, function.Store(Temp("c"), variable))
-	changed = MemoryEmission(function, position).Change(path, Temp("c"), Temp("oc"))
-	Target(path) + copy + changed + function.Store(Temp("oc"), IrText.ValuePrefix + path.Substring(0, path.IndexOf(".")))
+	memory = MemoryEmission(function, position)
+	path = memory.Unwrap(entry.texts(0))
+	copy = memory.Call(Temp("c"), "strict_list_copy", (Temp("l"), zero))
+	Target(path) + copy + memory.Exchange(path, Temp("c"))

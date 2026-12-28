@@ -23,6 +23,22 @@ constant Lent = ValueCodegen(
 	)
 )
 constant lending = Borrowing(Lent, List(Text))
+constant every = "*"
+constant copied = CodeBlock.Empty.Declare("garden", "Garden").Declare(CodeBlock.CopiedMarker, "garden.Rows").Sharing("garden.Rows", false)
+constant gardens = KnownTypes(
+	List(Text) + "Garden",
+	List(Scope) + Scope(List(Text) + "Rows", List(Text) + "Numbers"),
+	List(Scope) + Scope(("Set", "Lend", "Count"), ("None", "Numbers", "Number")),
+	List(Scope) + Scope(("Set", "Set changes"), ("number", "changes"))
+)
+constant holding = Borrowing(
+	ValueCodegen(
+		TypeInference(gardens, List(Scope) + KnownTypes.NoMembers),
+		KnownTypes.NoMembers,
+		CallTarget(gardens, TypeShape("has rest Number"), "Strict/Rest", List(Text))
+	),
+	List(Text)
+)
 constant Owned = CodeBlock.Empty.Sharing("values", false)
 constant Reading = BodyParser("Run", "\tRead(values)").Block(1, 1).children(0)
 IsBorrowed(call Node, position Number, block CodeBlock) Boolean
@@ -51,6 +67,66 @@ Keeps(name Text, count Number, position Number) Boolean
 	checking = ListCodegen(values, borrowing + (name + "/" + position))
 	owned = CodeBlock.Empty.Sharing(parameters(position), false)
 	checking.Disown(BodyParser(lines).Method(start + 1), owned, true).Owns(parameters(position)) is false
+Release(node Node, block CodeBlock, isUsed Boolean) CodeBlock
+	holding.Release(Node(NodeKind.Identifier, "garden"), copied, true).Owns("garden.Rows") is false
+	holding.Release(Node(NodeKind.Identifier, "garden"), copied, false).Owns("garden.Rows")
+	holding.Release(Node(NodeKind.Identifier, "gardens"), copied, true).Owns("garden.Rows")
+	if block.scope.TypeOf(CodeBlock.CopiedMarker) is ""
+		return block
+	path = Reach(node, block, isUsed)
+	path is "" then block else Disown(path, block)
+Disown(path Text, block CodeBlock) CodeBlock
+	holding.Disown(every, copied).Owns("garden.Rows") is false
+	holding.Disown("garden.", copied).Owns("garden.Rows") is false
+	holding.Disown("garden.Rows.", copied).Owns("garden.Rows") and holding.Disown("garden.Row", copied).Owns("garden.Rows")
+	inside = path.EndsWith(".") then path else path + "."
+	mutable result = block
+	for block.scope.names
+		name = value.EndsWith(CodeBlock.SharedMarker) then value.Split(CodeBlock.SharedMarker).First else ""
+		isOwn = name.IndexOf(".") > 0 or values.target.IsMember(values.target.TypeName, name)
+		if path is every then isOwn else name is path or name.StartsWith(inside)
+			result = result.Disowned(name)
+	result
+Reach(node Node, block CodeBlock, isUsed Boolean) Text
+	holding.Reach(FileCheck.Parse("garden.Rows"), copied, true) is "garden.Rows"
+	holding.Reach(FileCheck.Parse("garden.Rows"), copied, false) is ""
+	holding.Reach(FileCheck.Parse("garden.Set(5)"), copied, false) is "garden."
+	holding.Reach(FileCheck.Parse("garden.Lend"), copied, false) is "garden."
+	holding.Reach(FileCheck.Parse("garden.Count"), copied, true) is ""
+	holding.Reach(BodyParser("Run(garden Garden)", "\tgarden = other").Method(1).children(0), copied, false) is "garden"
+	lending.Reach(FileCheck.Parse("Keep(other)"), copied, false) is every
+	if node.Kind is NodeKind.Reassignment
+		return node.children(0) to Text
+	if values.IsMethodCall(node, block)
+		return IsLending(node, block) then Holder(node, block) else ""
+	isPath = node.Kind is in (NodeKind.Identifier, NodeKind.Member)
+	isUsed and isPath then node to Text else ""
+Holder(call Node, block CodeBlock) Text
+	holding.Holder(FileCheck.Parse("garden.Set(5)"), copied) is "garden." and lending.Holder(Reading, copied) is every
+	holding.Holder(FileCheck.Parse("Garden(1).Set(5)"), copied) is ""
+	holding.Holder(FileCheck.Parse("Garden(1)"), copied) is ""
+	if call.Kind is in (NodeKind.Identifier, NodeKind.Call)
+		isOwn = values.target.Header(call.text).tokens.Length > 0
+		return isOwn or DefaultInstance(values).Holder(call, block) is not "" then every else ""
+	call.children(0).Kind is in (NodeKind.Identifier, NodeKind.Member) then call.children(0) to Text + "." else ""
+IsLending(call Node, block CodeBlock) Boolean
+	holding.IsLending(FileCheck.Parse("garden.Lend"), copied)
+	holding.IsLending(FileCheck.Parse("garden.Set(5)"), copied)
+	holding.IsLending(FileCheck.Parse("garden.Count"), copied) is false
+	isShort = DefaultInstance(values).Holder(call, block) is not ""
+	isPlain = values.TypeOf(call, block) is in (TypeName.Number, TypeName.Boolean, TypeName.Text, TypeName.None)
+	if isShort or isPlain is false or ErrorScope(values).IsChanging(call, block)
+		return true
+	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call)
+	owner = isOwn then values.target.TypeName else values.TypeOf(call.children(0), block)
+	ChangedArguments(values, call.text).Positions(TypeEntry.ShortName(owner), call.text).Length > 0
+Copy(member Node, content Node, block CodeBlock) List(Node)
+	constant rows = FileCheck.Parse("garden.Rows")
+	holding.Copy(rows, ValueCodegen.One, copied).First to Text is "garden"
+	holding.Copy(rows, ValueCodegen.One, copied).Last to Text is "Garden(garden, Rows = 1)"
+	holder = member.children(0)
+	changed = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, member.text), content))
+	(holder, Node(NodeKind.Call, TypeEntry.ShortName(values.TypeOf(holder, block)), (holder, changed), member.line))
 IsPassing(parent Node) Boolean
 	lending.IsPassing(ValueCodegen.Edits(0)) and lending.IsPassing(ListCodegen.Appending.children.Last)
 	lending.IsPassing(ValueCodegen.ToText) is false and lending.IsPassing(ValueCodegen.GreeterText) is false

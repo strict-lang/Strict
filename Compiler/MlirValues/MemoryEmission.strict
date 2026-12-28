@@ -96,6 +96,13 @@ Change(path Text, element Text, result Text) Texts
 	slot = IrText.Indent + Temp("ms") + arithConstant + member.First + number0F64
 	count = IrText.Indent + Temp("mc") + arithConstant + member.Last + number0F64
 	(slot, count, Call(result, "strict_instance_with", (Temp("o"), Temp("ms"), element, Temp("mc"))))
+Exchange(path Text, list Text) Texts
+	Pairing.Exchange("numbers", "%s") is ("    llvm.store %s, %v_numbers : f64, !llvm.ptr")
+	Pairing.Exchange("pair.rest", "%s").Last is "    llvm.store %t0oc, %v_pair : f64, !llvm.ptr"
+	dot = path.IndexOf(".")
+	if dot < 0
+		return List(Text) + function.Store(list, IrText.ValuePrefix + path)
+	Change(path, list, Temp("oc")) + function.Store(Temp("oc"), IrText.ValuePrefix + path.Substring(0, dot))
 Unwrap(path Text) Text
 	Pairing.Unwrap("pair.rest") is "pair.rest"
 	Boxing.Unwrap("box.values") is "box"

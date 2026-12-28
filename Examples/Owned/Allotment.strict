@@ -1,0 +1,19 @@
+mutable Rows Numbers
+mutable Names Texts
+mutable Prices Dictionary(Text, Number)
+constant start = (8, 4)
+Lend Numbers
+	Rows
+Reset
+	Rows = start
+Total Number
+	Allotment((2, 3), "a", Dictionary(Text, Number)).Total is 5
+	Rows.Sum
+Begin(count Number) Number
+	Allotment((2, 2), "a", Dictionary(Text, Number)).Begin(3) is 98
+	mutable last = 0
+	for count
+		Rows(0) = Rows(0) + 1
+		last = Rows(0)
+		Reset
+	last * 10 + start(0)

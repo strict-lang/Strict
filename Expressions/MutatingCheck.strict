@@ -110,10 +110,15 @@ Assign(scoped ScopedStatement, current Scope) Text
 	scope = scoped.scope
 	isMutable = scope.TypeOf(name) is "" or scope.TypeOf(name + ScopeMarker.Mutable) is not ""
 	isLoopValue = name is in (Implicit.Value, Implicit.Index, Implicit.Outer)
-	if target.Kind is NodeKind.Member and target.children.Length > 0 and isLoopValue is false
+	if isLoopValue is false and target.children.Length > 0 and (target.Kind is NodeKind.Member or IsDeep(target))
 		owner = inference.TypeOf(target.children(0), scope, current)
 		return changeable + target + " is a member of " + name + Lost + "assign it in a method of " + owner
 	isMutable or isLoopValue then "" else changeable + Declare(name, scope)
+IsDeep(target Node) Boolean
+	constant deepWrite = BodyParser("Run", "\tgarden.Paths.Parts(1) = 5").Block(1, 1).children(0)
+	MutatingCheck.IsDeep(deepWrite.children(0)) and MutatingCheck.IsDeep(Stored.children(0)) is false
+	Counting.Assign(ScopedStatement(deepWrite, Counted, 0), Counted).StartsWith(changeable + "garden.Paths.")
+	target.Kind is NodeKind.MethodCall and target.children(0).Kind is NodeKind.Member
 Declare(name Text, scope Scope) Text
 	Counting.Declare("a", Counted) is "parameter a can not be assigned, copy it into a mutable variable"
 	Counting.Declare("a", Lets) is "let a can not be assigned, declare it mutable"
@@ -130,7 +135,8 @@ Root(target Node) Text
 	constant numbered = Node(NodeKind.Member, "number", Node(NodeKind.Identifier, "a"))
 	constant memberAssigned = Node(NodeKind.Reassignment, "", (numbered, Node.One))
 	Counting.Assign(ScopedStatement(memberAssigned, Counted, 0), Counted).EndsWith("assign it in a method of Count")
-	isNested = target.Kind is in (NodeKind.Member, NodeKind.Index) and target.children.Length > 0
+	Counting.Root(BodyParser("Run", "\ta.Rows(0) = 5").Block(1, 1).children(0).children(0)) is "a"
+	isNested = target.Kind is in (NodeKind.Member, NodeKind.Index, NodeKind.MethodCall) and target.children.Length > 0
 	isNested then Root(target.children(0)) else target.text
 Mutate(scoped ScopedStatement, current Scope) Text
 	Counting.Mutate(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")

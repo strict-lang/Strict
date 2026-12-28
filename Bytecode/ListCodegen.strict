@@ -129,7 +129,7 @@ CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
 	ListCodegen(ValueCodegen.Plain, "Keep/0").CopiedBefore(ReturningLoop, Shared, false).instructions.Length is 0
 	mutable result = block
 	for ElementWritten(loop.children.Last)
-		owned = result.Sharing(value, false)
+		owned = result.Sharing(value, false).Declare(CodeBlock.CopiedMarker, value)
 		isMember = value.IndexOf(".") < 0 and block.scope.TypeOf(value + CodeBlock.SharedMarker) is ""
 		isCopied = isMember is false or loop.children.First to Text is value + ".Length"
 		if isCopied and result.Owns(value) is false and Disown(loop, owned, isUsed).Owns(value)
@@ -181,10 +181,11 @@ IsNew(node Node) Boolean
 	if node.Kind is NodeKind.MethodCall
 		return node.text is in ("Root", "Open") and node.children(0).text is "FrameSlots"
 	node.Kind is NodeKind.List and node.IsLiteral is false or node.Kind is NodeKind.Call and node.text is "List"
-Disown(node Node, block CodeBlock, isUsed Boolean) CodeBlock
+Disown(node Node, given CodeBlock, isUsed Boolean) CodeBlock
 	Plain.Disown(BodyParser("Run", "\tvalues.Add(1)").Block(1, 1), Owned, false).Owns("values")
 	Plain.Disown(BodyParser("Run", "\t1 is not in values").Block(1, 1), Owned, false).Owns("values")
 	Plain.Disown(BodyParser("Run", "\tif 1 > 2", "\t\treturn values").Block(1, 1), Owned, false).Owns("values")
+	block = Borrowing(values, borrowing).Release(node, given, isUsed)
 	if node.Kind is NodeKind.Identifier
 		return isUsed then block.Disowned(node.text) else block
 	if node.Kind is NodeKind.Return and borrowing.Length is 0

@@ -4,6 +4,7 @@ has nextId Number
 has scope Scope
 constant Empty = CodeBlock(List(InstructionEntry), 0, 0, Scope(List(Text), List(Text)))
 constant SharedMarker = " shares"
+constant CopiedMarker = " copied"
 constant ErrorMarker = " error"
 constant MethodMarker = " method"
 constant ReturnMarker = " returns"
@@ -55,12 +56,11 @@ Disowned(name Text) CodeBlock
 Stored(name Text) CodeBlock
 	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 1)).Stored("a").instructions(1).payload is (0, -1)
 	CodeBlock.Empty.Sharing("a", true).Stored("a(0)").instructions(0).payload is (-1, -1, 1)
-	CodeBlock.Empty.Sharing("a", true).Stored("a.b(0)").instructions(0).kind is InstructionType.CopyList
+	CodeBlock.Empty.Sharing("a", true).Stored("a.b(0)").instructions(0).payload is (-1, -1, 1)
+	CodeBlock.Empty.Sharing("a.b", false).Stored("a.b(0)").instructions(0).payload is (-1, -1)
 	bracket = name.IndexOf("(")
 	list = bracket > 0 then name.Substring(0, bracket) else ""
 	isShared = list is not "" and Owns(list) is false
-	if isShared and list.IndexOf(".") > 0
-		return Add(InstructionEntry(InstructionType.CopyList, list, -1)).Sharing(list, false).Stored(name)
 	Add(InstructionEntry(InstructionType.StoreRegisterToVariable, name, isShared then (Result, -1, 1) else (Result, -1)))
 Skipping(name Text, jump Number) CodeBlock
 	CodeBlock.Empty.Load(InstructionEntry.LoadBoolean(0, true)).Skipping("a", InstructionType.JumpToIdIfFalse).nextId is 1

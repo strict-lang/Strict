@@ -1,0 +1,59 @@
+has count Number
+constant rounds = AllotmentCopies(3)
+Fresh Allotment
+	Allotment((2, 2), ("a", "b"), Dictionary(("k", 1), ("l", 2)))
+Keep Text
+	rounds.Keep is "(3, 2) (7, 2)"
+	mutable plot = Fresh
+	plot.Rows(0) = count
+	kept = plot
+	plot.Rows(0) = 7
+	(kept.Rows to Text) + " " + (plot.Rows to Text)
+Give(rows Numbers) Text
+	rounds.Give((5, 6)) is "(5, 6) (9, 6)"
+	mutable plot = Fresh
+	plot.Rows(0) = count
+	plot = Allotment(plot, Rows = rows)
+	plot.Rows(0) = 9
+	(rows to Text) + " " + (plot.Rows to Text)
+Lend Text
+	rounds.Lend is "(3, 2) (5, 2)"
+	mutable plot = Fresh
+	mutable seen = List(Number)
+	for count
+		plot.Rows(0) = plot.Rows(0) + 1
+		if index is 0
+			seen = plot.Lend
+	(seen to Text) + " " + (plot.Rows to Text)
+Sum Text
+	rounds.Sum is "18 (5, 2)"
+	mutable plot = Fresh
+	mutable total = 0
+	for count
+		plot.Rows(0) = plot.Rows(0) + 1
+		total = total + plot.Total
+	total + " " + (plot.Rows to Text)
+Name Text
+	rounds.Name is "(x0, b) (x2, b)"
+	mutable plot = Fresh
+	mutable seen = plot
+	for count
+		plot.Names(0) = "x" + index
+		if index is 0
+			seen = plot
+	(seen.Names to Text) + " " + (plot.Names to Text)
+Price Text
+	rounds.Price is "1 3 2"
+	mutable plot = Fresh
+	kept = plot
+	for count
+		plot.Prices("k") = value + 1
+	kept.Prices("k") + " " + plot.Prices("k") + " " + plot.Prices("l")
+Collect Text
+	rounds.Collect is "((3, 2), (4, 2), (5, 2)) (5, 2)"
+	mutable plot = Fresh
+	mutable all = List(Numbers)
+	for count
+		plot.Rows(0) = plot.Rows(0) + 1
+		all.Add(plot.Rows)
+	(all to Text) + " " + (plot.Rows to Text)

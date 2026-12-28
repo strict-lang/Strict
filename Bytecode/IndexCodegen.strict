@@ -129,12 +129,16 @@ Key(statement Node, block CodeBlock) Node
 	Plain.Key(Node(NodeKind.Reassignment, "", (Node(NodeKind.Call, "failed", One), One)), Failed).children(1) is One
 	Plain.Key(keyedWrite, Named) to Text is "named = named.set(\"a\", 1)"
 	Plain.Key(Computed.children(0), Named) is Computed.children(0)
+	Plain.Key(BodyParser("Run", "\tx.v(1) = 5").Block(1, 1).children(0), Named).children.Last.text is "5"
 	target = statement.Kind is NodeKind.Reassignment then statement.children(0) else One
-	named = Node(NodeKind.Identifier, target.text)
-	if target.Kind is not NodeKind.Call or values.TypeOf(named, block).StartsWith(dictionary) is false
+	isMember = target.Kind is NodeKind.MethodCall and target.children.Length is 2
+	kind = isMember then NodeKind.Member else NodeKind.Identifier
+	named = Node(kind, target.text, isMember then List(Node) + target.children(0) else List(Node))
+	if (values.TypeOf(named, block).StartsWith(dictionary) and (isMember or target.Kind is NodeKind.Call)) is false
 		return statement
 	set = Node(NodeKind.MethodCall, setting, (named, target.children.Last, statement.children(1)))
-	Node(NodeKind.Reassignment, statement.text, (named, set), statement.line)
+	written = isMember then Borrowing(values, List(Text)).Copy(named, set, block) else (named, set)
+	Node(NodeKind.Reassignment, statement.text, written, statement.line)
 Fit(call Node, owner Text, block CodeBlock) Node
 	Byting.Fit(byteAdd, "Dictionary(Text, Byte)", CodeBlock.Empty) to Text is "named.Add(\"a\", 300 to Byte)"
 	Byting.Fit(byteAdd, "Dictionary(Text, Number)", CodeBlock.Empty) is byteAdd
