@@ -18,6 +18,7 @@ constant Lined = TracedFrame(
 	)
 )
 constant reporting = TracedFrame(Frame(Frame.Doubling, MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry)), "Strict/Doubler"))
+constant reported = TracedFrame(Frame(Lined.frame, method = MethodEntry(Lined.frame.method, Name = "$TestsGot0")))
 constant Pairs = TracedFrame(Frame(Machine.Pairing, Frame.Twice.method, "Strict/Pair"))
 constant Printed = InstructionEntry(InstructionType.Print, "a", List(Number), 4)
 constant Same = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "None", (Printed, Printed, InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number), 3), Printed)), "A"))
@@ -114,12 +115,13 @@ Log(position Number, slots List(VmValue))
 	for Logs(position, slots)
 		logger.Log(value)
 Logs(position Number, slots List(VmValue)) Texts
+	reported.Logs(0, Frame.Listed).Length is 0
 	Lined.Logs(4, Frame.Listed).Length is 0 and Lined.Logs(0, Frame.Listed).Length is 2
 	Lined.Logs(2, Started).Length is 2
 	Ending.Logs(0, Frame.Listed).Last is "$Result Strict/Doubler|5|\"a\""
 	Ending.Logs(3, Frame.Listed).Last is "$Result Strict/Doubler|6|\"ab\""
 	Ending.Logs(4, Frame.Listed).Last is "$Result Strict/Doubler|7|true"
-	if frame.method.Name is TestCodegen.Runner
+	if frame.method.Name.StartsWith(TestCodegen.Runner)
 		return List(Text)
 	entry = frame.method.instructions(position)
 	loop = entry.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)

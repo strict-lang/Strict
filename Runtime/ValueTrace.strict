@@ -9,6 +9,7 @@ constant testsEvent = "$Tests "
 Run(path Text, root Text) Number
 	ValueTrace.Run("Missing.strict", ".") is 2
 	if File(path).Exists is false
+		logger.Log("ValuesNeedOneFile: " + path + " is no file, name one .strict file")
 		return 2
 	mode = selection is "" then "unit" else (selection is "*" then "" else selection)
 	result = ToolRunner(Process.Current.executable).Execute("test \"" + path + "\" \"" + root + "\" trace " + mode)
