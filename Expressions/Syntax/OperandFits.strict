@@ -92,9 +92,11 @@ IsElement(type Text, list Text, operator Text) Boolean
 	Sample.IsElement("List(Number, Text)", "List(Numbers)", "+") is false
 	Sample.IsElement("Character", "Texts", "+") and Sample.IsElement("Character", "Numbers", "+") is false
 	Sample.IsElement("List(Number or Text)", "List(Numbers)", "-") is false
+	(Sample.IsElement("Characters", "Numbers", "+") or Sample.IsElement("Number or Text", "Numbers", "+")) is false
 	added = valued.IsList(type) then valued.Items(type) else List(Text)
 	isWritten = type is TypeName.Number and list is "Texts" or added.Length is 1 and valued.IsBase(added.First)
-	isPlain = operator is "+" and isWritten and valued.IsBase(valued.Items(list).First)
+	isCoded = added is (TypeName.Character) and valued.Items(list) is (TypeName.Number)
+	isPlain = operator is "+" and isWritten and isCoded is false and valued.IsBase(valued.Items(list).First)
 	isMixed = type.IndexOf(TypeParts.OrText) > 0 and list.IndexOf(TypeParts.OrText) < 0
 	isRow = isMixed is false and valued.IsList(type) and valued.IsWrong(type, valued.Items(list).First) is false
 	isSpelled = type is TypeName.Character and valued.IsWrong(TypeName.Text, valued.Items(list).First) is false
@@ -114,9 +116,11 @@ IsAdded(left Text, right Text) Boolean
 	(Sample.IsAdded("Range", "List(Numbers)") or Sample.IsAdded("Bag", "List(Numbers)")) is false
 	(Sample.IsAdded("Numbers", "List(Numbers)") or Sample.IsAdded("Numbers", "Numbers")) is false
 	(Sample.IsAdded("Number", "Characters") or Sample.IsAdded("Meter", "Texts")) is false
+	OperandFits(OrderFits.Sample.valued).IsAdded("Letter", "List(Number or Text)") is false
 	(Sample.IsAdded("Number", "Texts") or Sample.IsAdded("Plain", "Numbers") or Sample.IsAdded("Text", "Text")) is false
 	items = valued.Items(right)
-	isCode = left is TypeName.Number and items is (TypeName.Character)
+	isLettered = right.IndexOf(TypeParts.OrText) > 0 and OrderFits(valued).Hold(left) is TypeName.Character
+	isCode = isLettered or left is TypeName.Number and items is (TypeName.Character)
 	isNested = isCode or valued.IsList(left) or items.Length > 0 and valued.IsList(items.First)
 	if items.Length is not 1 or isNested or valued.IsList(right) is false or valued.IsWrong(left, items.First)
 		return false
@@ -202,11 +206,13 @@ IsApart(left Text, right Text) Boolean
 	Sample.IsApart("Number", "Numbers") and Sample.IsApart("Meter", "Numbers") and Sample.IsApart("Numbers", "Character")
 	(Sample.IsApart("Text", "Texts") or Sample.IsApart("Texts", "Text") or Sample.IsApart("Rows", "Numbers")) is false
 	Sample.IsApart("Texts", "Bytes") and Sample.IsApart("Texts", "Characters") is false
+	Sample.IsApart("Character", "Number") and Sample.IsApart("Number", "Character")
 	isSpelled = left + right is in ("TextTexts", "TextsText")
 	isSwapped = valued.IsList(right) and valued.IsList(left) is false
 	if valued.IsList(left) and valued.IsList(right)
 		return left + right is in (textBytes, "BytesTexts") or OrderFits(valued).IsUnequal(left, right)
-	isOther = isSwapped then IsUnlike(right, left) else IsUnlike(left, right)
+	isCoded = left + right is in ("CharacterNumber", "NumberCharacter")
+	isOther = isCoded or (isSwapped then IsUnlike(right, left) else IsUnlike(left, right))
 	isSpelled is false and isOther or OrderFits(valued).IsUnequal(left, right)
 Hold(type Text) Text
 	Sample.Hold("Numbers") is "Number" and Sample.Hold("Range") is "Number" and Sample.Hold("Text") is "Text"

@@ -86,9 +86,13 @@ IsRead(item Text, goal Text) Boolean
 	isPlain = item is in lending or isWrapped and types.MethodsOf(item).Has("to", goal) is false
 	goal is not TypeName.Character and isPlain
 IsTold(type Text) Boolean
-	Paired.IsTold("Couple") and Paired.IsTold(TypeName.Boolean)
+	Paired.IsTold("Couple") and Paired.IsTold(TypeName.Boolean) and Paired.IsTold("Number or Text")
 	(Paired.IsTold("Meter") or Paired.IsTold("Label") or Paired.IsTold(TypeName.Number)) is false
+	Paired.IsTold("Text or Error") is false
+	alternatives = type.Split(TypeParts.OrText)
 	types = values.inference.types
+	if alternatives.Length > 1
+		return TypeName.Error is not in alternatives
 	if Instantiation.IsBaseName(type) or types.IsPlural(type) or types.MembersOf(type).types.Length is 0
 		return type is TypeName.Boolean
 	held = Composition(types).Unwrap(type)

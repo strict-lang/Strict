@@ -188,7 +188,7 @@ Operator(node Node, left Text, right Text) Text
 	isJoined = node.text is "+" and (isTexted or fits.IsAdded(left, right) and isOwn is false)
 	isTyped = inference.types.IsKnown(left) or valued.IsList(left)
 	isOpen = isTyped is false or TypeName.Generic is in (left, right) or node.text is Keyword.Is
-	if isJoined or isOpen or valued.IsKnown(right) is false
+	if isJoined or isOpen or OrderFits(valued).IsSettled(right, left) is false
 		return ""
 	refused = Refuse(node, left, right)
 	changed = refused is "" then fits.Change(node, left, right) else refused

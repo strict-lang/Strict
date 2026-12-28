@@ -52,7 +52,8 @@ constant wanted = " for a "
 constant listsOnly = ", only a list is converted to a list"
 constant naming = ", give the row a name first: row = (1, \"a\", 2)"
 constant Rows = Scope(("rows", "row", "size", "words", "name", "groups"), ("List(Mutable(Numbers))", "Numbers", "Number", "List(Texts)", "Text", "Dictionary(Text, Numbers)"))
-constant taking = ("+", "-", "Add", "Insert", "Count", "Index", "set")
+constant signs = ("+", "-")
+constant taking = ("+", "-", "Add", "Remove", "Insert", "Count", "Index", "set")
 constant paged = IndexedValues(TypeInference(Indexing.Reading.types, KnownTypes.NoMemberPair))
 constant heldLines = paged.Construct(Read("Lines(1)"), Scope(Implicit.SelfType, "Page"), KnownTypes.NoMembers)
 constant Lettering = IndexedValues(TextJoins.Split.inference)
@@ -205,11 +206,12 @@ Nest(node Node, scope Scope, current Scope) Text
 	kinds = Composition(inference.types)
 	isWrong = fits.IsList(single) and ArgumentTypes(inference).IsWrongElement(single, element)
 	isLone = isWrong or kinds.Unwrap(single) is in ListFits.Plain + TypeName.Character
-	isOther = isLone or isUnlike or fits.IsNested(element, single) or kinds.IsUnpaired(single, element)
+	isRow = single is TypeName.Range and (node.text is "Insert" or node.text is not in signs and node.children.Length is 2)
+	isOther = isLone or isRow or isUnlike or fits.IsNested(element, single) or kinds.IsUnpaired(single, element)
 	fits.IsList(element) and isOther then argumentTypeMismatch + node + got + single + wanted + element else ""
 Element(type Text, method Text) Text
-	Typed.Element("Dictionary(Text, Numbers)", "Add") is "Numbers"
-	Typed.Element("Dictionary(Text, Numbers)", "Count") is ""
+	Typed.Element("Dictionary(Text, Numbers)", "Add") + Typed.Element("Dictionary(Text, Numbers)", "Count") is "Numbers"
+	Typed.Nest(Read("rows.Remove(c)"), Rows.With("c", TypeName.Range), Named).EndsWith("got a Range for a Numbers")
 	Typed.Element("List(Text, Number)s", "+") is "List(Text, Number)" and Typed.Element(TypeName.Number, "+") is ""
 	Typed.Nest(Read("pairs + name"), Named, Named).EndsWith("got a Text for a List(Text, Number)")
 	Typed.Nest(Read("pairs.Add((5, 6))"), Named, Named).EndsWith("got a Numbers for a List(Text, Number)")
