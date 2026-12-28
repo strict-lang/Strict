@@ -95,14 +95,25 @@ Way(candidates Text, setting = Process.Variable(switch)) TestWay
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	constant loaded = Execute.Load("Examples/Sum.strict", ".")
 	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true).perFile is (0)
-	mutable module = Module(NativeFolder.Merge(targets, types), path, carried, targets.Length)
+	mutable module = Module(Divide(NativeFolder.Merge(targets, types), targets.Length), path, carried, targets.Length)
 	written = module.Text
 	if NativeBuild.Failure(written) is not ""
 		return FileCounts.None
-	tests = StepTests(Path(StepImage.Place(path)).RemoveExtension.text + tested)
+	tests = StepTests(Path(StepImage.Place(path)).RemoveExtension.text + tested).Claim
 	program = NativeBuild(isFast = true).Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
 	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(path, TypeSource.Root, module.types)).Libraries))
-	StepVerdict(tests, targets, isQuiet).Counts(module.memory)
+	counted = StepVerdict(tests, targets, isQuiet).Counts(module.memory)
+	tests.Settle
+	counted
+Divide(types List(TypeEntry), count Number) List(TypeEntry)
+	Running.Divide(List(TypeEntry) + TestPieces.Tested, 0).First is TestPieces.Tested
+	Running.Divide(List(TypeEntry) + TestPieces.Tested, 1).First is TestPieces.Sample.Split
+	for types
+		index < count then TestPieces(value).Split else value
+Carry(memory EmissionMemory) TestRunner
+	constant kept = Running.Carry(EmissionMemory.Empty.Remember("k", "A"))
+	Running.Carry(EmissionMemory.Empty) is Running and kept is not Running
+	memory.notes.calls.Length is 0 then value else StepRequest(value, carried = memory)
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries = 0) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
 	constant ended = Execute.Load(ending, ".")
@@ -149,11 +160,6 @@ Retreat(reason Text) Number native
 	ignore(StepCode.IsTold("The older VM runs this program, the new one does not know it yet: " + reason))
 	Process.ChangeVariable(switch, older)
 	Refused
-Host native
-	StepRequest((StepTests.Starting, "obj/output/NoTested.steps")).Host is Error
-	if arguments(0) is StepTests.Starting
-		return StepTests(arguments(1)).Launch(arguments)
-	Follow
 Follow native
 	StepRequest((StepFollow.Command, "Examples/Sum.strict", "0")).Follow is not Error
 	home = Directory.Current

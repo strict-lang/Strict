@@ -361,12 +361,14 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	started = Process.Elapsed
 	home = Directory.Current
 	unique = SameNames(types, path).Unique
-	warm = trial.Next(unique, path)
-	machine = Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
 	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
 		TypeEntry
 	) + unique.First
 	counted = quietUntil > 0 then FileCounts.None else way.Count(unique, tested, path, isQuiet)
+	warm = counted.IsEmpty then trial.Next(unique, path) else trial
+	machine = counted.IsEmpty then Constants(
+		warm.MachineFor(unique, path, trial.Covers(unique, path))
+	).SeedMachine(cached) else warm.machine
 	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
 	once = counted.IsEmpty then ProgramRun(machine).Tests(
 		tested, isQuiet or quietUntil > 0, quietUntil
@@ -387,7 +389,11 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 				SlowTests.Total(value), target, false, SlowTests.Slow(value), TestTally.CountUnjudged(value)))
 	Phases.Report("Verify / test execution " + path, started)
 	Answer(
-		failed, known, constants = Constants(machine).Record(cached), trial = warm, emission = counted.Emission
+		failed,
+		known,
+		constants = counted.IsEmpty then Constants(machine).Record(cached) else cached,
+		trial = warm,
+		emission = counted.Emission
 	)
 Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) Number
 	home = Directory.Current

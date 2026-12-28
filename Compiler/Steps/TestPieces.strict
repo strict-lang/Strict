@@ -1,0 +1,114 @@
+has type TypeEntry
+constant failed = "$failed"
+constant counted = "Strict/Number"
+constant returned = 2
+constant jumps = (InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+constant placed = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
+constant stores = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+constant silent = (InstructionType.Print, InstructionType.LoadConstantToRegister, InstructionType.Invoke)
+constant opening = InstructionEntry(InstructionType.StoreConstantToVariable, List(Text) + failed, (1, 0, -1, 0))
+constant closing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, failed), InstructionEntry.Return(0))
+constant Halves = ("Half(number Number) Number", "\tHalf(3) is 1.5", "\tnumber / 2", "Twice(number Number) Number", "\tTwice(3) is 6", "\tnumber * 2")
+constant Tested = TestCodegen(TypeCodegen("Strict/Halves", Halves, TypeCodegen.NoTypes, List(Text))).Entry
+constant Sample = TestPieces(Tested)
+constant store = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "a")
+constant load = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a")
+constant seventh = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 7)
+constant ninth = InstructionEntry.Jump(InstructionType.JumpEnd, 9)
+Split TypeEntry
+	Sample.Split.methods.Length is Tested.methods.Length + 2
+	Sample.Split.methods.First.Name is TestCodegen.Runner and Sample.Split.methods.Last.Name is "$TestsPart1"
+	TestPieces(TypeEntry.HelloLogger).Split is TypeEntry.HelloLogger
+	for type.methods
+		if value.Name is TestCodegen.Runner and IsPlain(value.instructions, Cuts(value.instructions))
+			return TypeEntry(type, methods = Replace(value, Cuts(value.instructions)))
+	type
+Cuts(steps List(InstructionEntry)) Numbers
+	Sample.Cuts(Tested.methods.First.instructions).Length is 2
+	Sample.Cuts(Tested.methods.First.instructions).Last is Tested.methods.First.instructions.Length - returned
+	Sample.Cuts((InstructionEntry.LoopBegin(0, 1), InstructionEntry.Jump(InstructionType.JumpEnd, 1))).Length is 0
+	ends = Ends(steps)
+	mutable open = 0
+	mutable depth = 0
+	mutable cuts = List(Mutable(Number))
+	for steps
+		open = value.kind is in jumps then open.Maximum(ends(BranchFacts.JumpId(value))) else open
+		depth = depth + Deepen(value.kind)
+		if value.kind is InstructionType.JumpEnd and open is index and depth is 0
+			cuts.Add(index + 1)
+	cuts
+Deepen(kind Number) Number
+	Sample.Deepen(InstructionType.LoopBegin) is 1 and Sample.Deepen(InstructionType.LoopEnd) is -1
+	Sample.Deepen(InstructionType.Print) is 0
+	kind is InstructionType.LoopBegin then 1 else kind is InstructionType.LoopEnd then -1 else 0
+Ends(steps List(InstructionEntry)) Dictionary(Number, Number)
+	Sample.Ends((seventh, load)) is Dictionary((7, 0))
+	mutable ends = Dictionary(Number, Number)
+	for steps
+		if value.kind is in jumps
+			ends(BranchFacts.JumpId(value)) = index
+	ends
+IsPlain(steps List(InstructionEntry), cuts Numbers) Boolean
+	Sample.IsPlain(Tested.methods.First.instructions, Sample.Cuts(Tested.methods.First.instructions))
+	Sample.IsPlain(Tested.methods.First.instructions, (5, 9)) is false
+	Sample.IsPlain((store, load) + closing, (1, 2)) is false and Sample.IsPlain((load, load) + closing, (1, 2))
+	if cuts.Length < returned or steps.Length is not cuts.Last + returned
+		return false
+	for steps
+		if value.kind is in placed
+			return false
+	IsApart(steps, cuts)
+IsApart(steps List(InstructionEntry), cuts Numbers) Boolean
+	Sample.IsApart((store, load), List(Number) + 2) and Sample.IsApart((store, load), (1, 2)) is false
+	Sample.IsApart((store, store, load), (1, 3))
+	mutable places = Dictionary(Text, Number)
+	mutable piece = 0
+	for steps
+		piece = piece < cuts.Length and index >= cuts(piece) then piece + 1 else piece
+		if value.kind is in stores
+			places(value.texts.Last) = piece
+		if value.kind is not in silent and IsEarlier(value.texts, places, piece)
+			return false
+	true
+IsEarlier(names Texts, places Dictionary(Text, Number), piece Number) Boolean
+	Sample.IsEarlier(load.texts, Dictionary(("a", 1)), 2)
+	Sample.IsEarlier(load.texts, Dictionary(("a", 2)), 2) is false
+	Sample.IsEarlier(opening.texts, Dictionary((failed, 1)), 2) is false
+	for names
+		if value is not failed and value is in places and places(value) < piece
+			return true
+	false
+Replace(runner MethodEntry, cuts Numbers) List(MethodEntry)
+	Sample.Replace(Tested.methods.First, (5, 9)).Length is Tested.methods.Length + 2
+	mutable methods = List(Mutable(MethodEntry))
+	for type.methods
+		methods.Add(value.Name is runner.Name then MethodEntry(runner, instructions = Call(cuts.Length)) else value)
+	for cuts
+		begin = index is 0 then 0 else cuts(index - 1)
+		started = index is 0 then List(InstructionEntry) else List(InstructionEntry) + opening
+		steps = started + Renumber(runner.instructions.Slice(begin, value - begin)) + closing
+		methods.Add(MethodEntry(runner, Name = TestCodegen.Part + index, instructions = steps))
+	methods
+Call(count Number) List(InstructionEntry)
+	Sample.Call(2).Length is 11 and Sample.Call(2).First is opening and Sample.Call(2).Last is closing.Last
+	Sample.Call(1)(1) is InstructionEntry.Invoke(0, (Tested.Name, "$TestsPart0", counted), List(Number), -1)
+	mutable steps = List(Mutable(InstructionEntry)) + opening
+	for count
+		steps.Add(InstructionEntry.Invoke(0, (type.Name, TestCodegen.Part + value, counted), List(Number), -1))
+		steps.Add(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, failed))
+		steps.Add(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
+		steps.Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, failed))
+	steps + closing
+Renumber(steps List(InstructionEntry)) List(InstructionEntry)
+	Sample.Renumber((ninth, store)) is (InstructionEntry.Jump(InstructionType.JumpEnd, 0), store)
+	marked = Mark(steps)
+	lowest = marked.Length is 0 then 0 else marked.Minimum
+	for steps
+		value.kind is in jumps then InstructionEntry(
+			InstructionEntry.Jump(value.kind, BranchFacts.JumpId(value) - lowest), line = value.line
+		) else value
+Mark(steps List(InstructionEntry)) Numbers
+	Sample.Mark((ninth, seventh, load)) is (9, 7)
+	for steps
+		if value.kind is in jumps
+			BranchFacts.JumpId(value)

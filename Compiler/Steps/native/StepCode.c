@@ -11,11 +11,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include "strict.h"
-#if defined(__x86_64__)
+#if defined(_WIN32)
+/* __builtin_setjmp of clang keeps another frame pointer here than the code behind it reads with. Without a frame the way
+   back is a plain jump, nothing is unwound */
+#include <setjmp.h>
+typedef jmp_buf kept_place;
+#define KEEP(place) (_setjmp(place) ? 1 : (((_JUMP_BUFFER*)(place))->Frame = 0, 0))
+#define LEAVE(place) longjmp(place, 1)
+#elif defined(__x86_64__)
 typedef void* kept_place[5];
 #define KEEP(place) __builtin_setjmp(place)
 #define LEAVE(place) __builtin_longjmp(place, 1)
-#elif !defined(__wasm__) && !defined(_WIN32)
+#elif !defined(__wasm__)
 #include <setjmp.h>
 typedef jmp_buf kept_place;
 #define KEEP(place) _setjmp(place)
@@ -283,16 +290,21 @@ HANDLER(own_look) { LOOK(); AS(own); }
 static NOT_INLINE double answered(double isStopped)
 {
 	guard.frame[((const uint16_t*)(guard.at + 1))[0]].d = isStopped;
-	double result = run(guard.at + WORDS(3), guard.frame, guard.pool);
+	return run(guard.at + WORDS(3), guard.frame, guard.pool);
+}
+static NOT_INLINE void end_guard(void)
+{
 	guard.frame = 0;
 	guard.mark = &unmarked;
-	return result;
 }
+/* the way back needs the stack of this method with the registers of its caller, so the last call must not replace it */
 static NOT_INLINE double guarded(cell* frame, const cell* pool)
 {
 	guard.frame = frame;
 	guard.pool = pool;
-	return KEEP(guard.place) ? answered(1) : answered(0);
+	double result = KEEP(guard.place) ? answered(1) : answered(0);
+	end_guard();
+	return result;
 }
 static void look_at_mine(void)
 {

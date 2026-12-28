@@ -29,10 +29,12 @@ Run(arguments Texts) Number
 	command = asked.Length > 0 then asked(0) else ""
 	later = LaterTests(logger, resident.root, asked).Prepared
 	CommandLimit(Scripted.Pack(asked)).Begin(command)
-	if command is in (coordinatorText, serve, "linked", status, StepFollow.Command, StepTests.Starting)
+	if command is in (coordinatorText, serve, "linked", status, StepFollow.Command)
 		Host(command, arguments, resident)
 		return 0
-	rebuilt = command is closed then StrangerTest(arguments).Code else later.IsOwn then (
+	rebuilt = command is StepTests.Starting then StepTests(arguments(1)).Launch(
+		arguments
+	) else command is closed then StrangerTest(arguments).Code else later.IsOwn then (
 		later.HasAnswered then 0 else 1
 	) else SelfBuild(resident.root, Process.Current.executable).Rebuilt(arguments)
 	if rebuilt is not SelfBuild.Current
@@ -59,8 +61,8 @@ Host(command Text, arguments Texts, resident Resident) slow
 		return Serve(arguments.Length > 1 then Resident(resident.root, arguments(1)) else resident)
 	if command is status
 		return Coordinator.Report
-	if command is in (StepFollow.Command, StepTests.Starting)
-		return StepRequest(arguments).Host
+	if command is StepFollow.Command
+		return StepRequest(arguments).Follow
 	rest = arguments.Slice(1, arguments.Length - 1)
 	NativeChunks(rest(2)).Save(rest(0), rest(1), rest.Slice(3, rest.Length - 3))
 Serve(resident Resident) slow

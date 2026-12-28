@@ -20,6 +20,7 @@ constant declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
 constant evenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 25, 1), 2)
 constant evenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 14, 1), 2)
 constant Runner = "$Tests"
+constant Part = Runner + "Part"
 constant slowTold = InstructionEntry.PrintValue("Test slow: x, from 500 ms on mark the method native, it took ms ", 2, false)
 constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3"), TypeCodegen.NoTypes, List(Text)))
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))

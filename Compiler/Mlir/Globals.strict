@@ -119,8 +119,11 @@ Function(function EmitFunction, file Text) Texts
 	constant lined = EmitFunction(Calls.Shapes, method = Lined)
 	Counted.Function(lined, "Shape.strict").First.EndsWith("Shape.Run\\00Shape.strict\\005\\00" + llvmArray + "25 x i8>")
 	Counted.Function(lined, "Shap" + umlaut + ".strict").First.EndsWith("26 x i8>")
+	constant parted = EmitFunction(Calls.Shapes, method = MethodEntry(Lined, Name = TestCodegen.Part + 2))
+	Counted.Function(parted, "Shape.strict").First.IndexOf("Shape.$Tests\\00Shape.strict") > 0
 	Counted.Function(lined, "Shape in a.strict").First.EndsWith("Shape in a.strict\\005\\00" + llvmArray + "30 x i8>")
-	location = TypeSource(function.type).Location(function.method.Name, file)
+	name = function.method.Name.StartsWith(TestCodegen.Part) then TestCodegen.Runner else function.method.Name
+	location = TypeSource(function.type).Location(name, file)
 	valued = Valued(function)
 	first = function.FirstLine to Text
 	content = location + number00 + first + number00 + valued.Named + "\")"

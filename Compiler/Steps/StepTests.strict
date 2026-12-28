@@ -5,6 +5,19 @@ constant sample = StepTests("obj/output/StepTested")
 Place Text
 	sample.Place is "obj/output/StepTested.steps"
 	base + "." + Scripted.Linking
+Claim(owner = "" + Process.Id) StepTests native
+	constant shared = StepTests("obj/output/StepShared")
+	shared.Claim("7").base is "obj/output/StepShared.7" and shared.Claim.base is not shared.base
+	File(shared.Place).Write("kept") is not Error and File(shared.Claim("7").Place).ReadText is "kept"
+	File(shared.Claim("8").Place).Write("other") is not Error and File(shared.Claim("7").Place).ReadText is "kept"
+	shared.Claim("7").Settle is not Error and File(shared.Place).ReadText is "kept"
+	File(shared.base + ".7.steps").Exists is false
+	own = StepTests(base + "." + owner)
+	ignore(File(Place).Rename(own.Place))
+	own
+Settle native
+	StepTests("obj/output/NoShared.7").Settle is not Error
+	ignore(File(Place).Rename(StepTests(Path(base).RemoveExtension.text).Place))
 Save(program Text, libraries Texts) Text native
 	Directory.Create("obj/output") is not Error
 	sample.Save(StepProgram.Module, List(Text)) is sample.Place and File(sample.Place).Exists

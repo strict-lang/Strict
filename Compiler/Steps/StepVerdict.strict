@@ -43,6 +43,7 @@ Tally(result ProcessResult, target TypeEntry) Number
 	Sample.Tally(ProcessResult(0, "Test passed: a", ""), three) is 0
 	Sample.Tally(ProcessResult(5, "", ""), three) is 1
 	Sample.Tally(ProcessResult(2, "Test failed: a\nTest too slow: c", ""), three) is 1 + TestCodegen.SlowStep
+	Sample.Tally(ProcessResult(1, "Test too slow: c", ""), three) is TestCodegen.SlowStep
 	TestTally.CountUnjudged(Sample.Tally(ProcessResult(1, "Test too slow: a (stopped, the rest", ""), three)) is 2
 	if isQuiet is false
 		logger.Log(result.Output.Trim)
@@ -52,4 +53,5 @@ Tally(result ProcessResult, target TypeEntry) Number
 	rest = counts.IsStopped then counts.Started - counts.Count("Test passed: ") - failed - late else 0
 	if rest > 0 and isQuiet is false
 		logger.Log("Tests not judged: " + rest + " in this file, files not tested: 0")
-	TestTally(failed, late, rest).Counted.Maximum(result.HasFailed to Number)
+	counted = TestTally(failed, late, rest).Counted
+	counted > 0 then counted else result.HasFailed to Number

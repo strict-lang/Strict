@@ -1,0 +1,25 @@
+has name Text
+constant dealing = "has number\nTwice Number\n\tDeal(AMOUNT).Twice is 1\n\tnumber * 2"
+constant amount = "AMOUNT"
+constant together = 6
+constant command = ".cmd"
+constant given = ".txt"
+Judge(seconds Number) slow
+	File(name + ".strict").Write(dealing.Replace(amount, "0"))
+	isWindows = Process.OperatingSystem is "Windows"
+	shell = isWindows then Process.Variable("ComSpec") else "/bin/sh"
+	mutable commands = List(Text)
+	for together
+		commands = commands + ((isWindows then "/c .\\" else "") + Prepare(value))
+	for Process.RunTools(shell, commands, seconds)
+		if value.Output.IndexOf("got: " + index * 2) < 0
+			return Error("TestsMixed: twice " + index + " gives " + value.Output + value.error)
+	red = Process.RunTool(CheckTests.Tool, "test " + name + ".strict steps", seconds)
+	if red.exitCode is not 1 or red.Output.IndexOf("Test failed: ") < 0
+		return Error("RedTestPassed: exit " + red.exitCode + " " + red.Output + red.error)
+Prepare(number Number) Text slow
+	place = name + number
+	File(place + given).Write(dealing.Replace(amount, "" + number))
+	program = "\"" + Process.Find(CheckTests.Tool).executable + "\""
+	File(place + command).Write(program + " test " + name + ".strict - < " + place + given)
+	place + command

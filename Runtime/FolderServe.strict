@@ -133,7 +133,7 @@ VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) An
 		if pending.Length > 1
 			ignore(TestBudget.Rest(index - pending.Length))
 		got = host.Verify(value, root, checked.sources, types, isQuiet, true, checked.times)
-		host = Execute(host, known = got.known)
+		host = Execute(host, known = got.known, way = host.way.Carry(got.emission))
 		failed = failed + LogVerified(got, value, isQuiet)
 	saved = LinkCache(root).Save(checked, host.known, pending, failed)
 	nextInferred = IsFit(checked.sources, pending) then joined else joined.Keep(checked.sources, checked.stamps, types)
