@@ -142,8 +142,10 @@ ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
 	isOverloaded = values.target.IsOverloaded(isMaking then Implicit.From else node.text, owner)
 	held = values.inference.types.MembersOf(short).types
 	isListed = isMaking and node.children.Length is 1 and held.Length is 1 and values.inference.types.IsPlural(held.First)
+	taken = isMaking then values.inference.types.ParameterScope(short).TypeOf("from types") else ""
+	isOwn = taken is not in ("", Text.Combine(held, ",")) and node.children.Length is held.Length
 	for Range(values.ArgumentStart(node), node.children.Length)
-		isOverloaded or isListed then values.TypeOf(node.children(value), block) else "Unknown"
+		isOverloaded or isListed or isOwn then values.TypeOf(node.children(value), block) else "Unknown"
 Assign(node Node, block CodeBlock) Node
 	Plain.Assign(Node(NodeKind.Declaration, "let a", ValueCodegen.One), CodeBlock.Empty).Kind is NodeKind.Number
 	Colored.Assign(repainted.children(1), CodeBlock.Empty.Declare("c", "Color")).text is "Color"

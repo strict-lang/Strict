@@ -114,7 +114,8 @@ Fit(name Text, count Number, target Text, names Texts) Number
 	if count < 0
 		return 1
 	if parameters.Length is count
-		return ParameterNames is names then 3 else 2
+		isOther = Name is Implicit.From and names.Length is count and count > 0
+		return ParameterNames is names then 3 else (isOther then 0 else 2)
 	count < parameters.Length and parameters(count).initial.Length > 0 then 1 else 0
 SignatureTypes Texts
 	Logged.SignatureTypes is ("Strict/Number", "Strict/Logger")

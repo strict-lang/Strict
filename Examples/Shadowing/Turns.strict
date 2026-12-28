@@ -1,0 +1,5 @@
+has amount Number
+from(numbers)
+	Turns((4, 5, 6)) is Turns(3)
+	Turns((4, 5, 6)).amount is 3
+	Turns(numbers.Length)

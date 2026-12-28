@@ -14,6 +14,17 @@ constant Ranges = CallTarget(KnownTypes(List(Text) + "Range", NoScopes, NoScopes
 constant Overloaded = CallTarget(NoTypes, TypeShape("Members Number", "\tMembers(1)", "Members(lines Number) Number", "\tlines"), "Strict/C", List(Text))
 constant Hiding = CallTarget(NoTypes, TypeShape("C(first Number) Number", "	first"), "Strict/C", List(Text))
 constant Worded = CallTarget(NoTypes, TypeShape("has counts Numbers", "from(words Texts)", "	(words.Length)"), "Strict/C/Worded", List(Text))
+constant Tinted = CallTarget(
+	KnownTypes(
+		"Tint",
+		Scope(("red", "green"), ("Number", "Number")),
+		noneScope,
+		Scope(("from", "from types"), ("text,more", "Text,Number"))
+	),
+	TypeShape("has red Number", "has green Number", "from(text, more Number)", "	Tint(text.Length, more)"),
+	"Strict/Tint",
+	List(Text)
+)
 constant BareError = Node(NodeKind.Identifier, "Error")
 constant Plain = CallTarget(NoTypes, Greeter, "Strict/Examples/Greeter", ("Strict/Logger", "Strict/Examples/Helper"))
 constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text))
@@ -161,8 +172,18 @@ IsOverloaded(name Text, type Text) Boolean
 	types.ParameterScope(type).Count(name) > 1
 Declare(type Text, name Text, argumentTypes Texts, suffix Text) Texts
 	Counting.Declare("Count", "Twice", List(Text) + "Number", typesText) is ("Number")
+	Tinted.Declare("Tint", Implicit.From, ("Number", "Number"), "") is ("red", "green")
+	Tinted.Declare("Tint", Implicit.From, ("Text", "Number"), "") is ("text", "more")
+	Tinted.Signature("Tint", "Tint", "Tint", ("Number", "Number")).Last is "green"
 	scope = types.ParameterScope(type)
-	ordinal = Overloads(types).Chosen(type, name, argumentTypes)
+	members = types.MembersOf(type)
+	overloads = Overloads(types)
+	isMade = name is Implicit.From and argumentTypes.Length > 0 and argumentTypes is members.types
+	taken = isMade then types.ParameterNames(scope.TypeOf(name + typesText)) else argumentTypes
+	isTaken = overloads.Fits(taken, argumentTypes, type, true) or overloads.Ordinal(type, name, argumentTypes, true) >= 0
+	if isMade and isTaken is false
+		return suffix is typesText then argumentTypes else members.names
+	ordinal = overloads.Chosen(type, name, argumentTypes)
 	if ordinal >= 0
 		return types.ParameterNames(scope.TypeAt(name + suffix, ordinal))
 	found = types.ParametersOf(type, name + suffix, argumentTypes.Length)

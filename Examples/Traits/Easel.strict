@@ -1,0 +1,11 @@
+has Grams Number
+has Name Text
+from(weighed)
+	Easel(Parcel(3)) is Easel(3, "weighed")
+	Easel(weighed.Weigh, "weighed")
+Pick(either Number or Text) Text
+	Easel(1, "a").Pick(2) is "2 of a" and Easel(1, "a").Pick("b") is "b of a"
+	either + " of " + Name
+Pick(numbers) Text
+	Easel(1, "a").Pick((2, 3)) is "2 numbers"
+	numbers.Length + " numbers"

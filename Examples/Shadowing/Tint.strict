@@ -1,0 +1,9 @@
+has red Number
+has green Number
+from(text, more Number)
+	Tint("abc", 5) is Tint(3, 5)
+	Tint(text.Length, more)
+Greener Tint
+	Tint("abc", 5).Greener is Tint(3, 6)
+	Tint("abc", 5).Greener.red is 3
+	Tint(red, green + 1)

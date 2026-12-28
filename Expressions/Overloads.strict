@@ -110,7 +110,7 @@ Copy(type Text) Texts
 	taken = types.ParametersOf(type, Implicit.From, Number.NotFound)
 	isImplementing = taken.Length < members.names.Length
 	for members.names
-		isTrait = types.ParameterScope(members.types(index)).TypeOf(" trait") is "true"
+		isTrait = types.ParameterScope(members.types(index)).TypeOf(ValueFits.Trait) is ValueFits.Marked
 		if (isImplementing and isTrait and value is not in taken) is false
 			value
 Require(owner Text, method Text, ordinal Number) Texts
@@ -138,19 +138,28 @@ Fits(declared Texts, argumentTypes Texts, owner Text, isExact Boolean) Boolean
 IsAssignable(argument Text, declared Text, isExact Boolean) Boolean
 	Scaling.IsAssignable("List(Byte)", "Bytes", true)
 	Scaling.IsAssignable("List(A, B)", "List(A, B)", true)
+	Scaling.IsAssignable("Text", "Number or Text", true) and Scaling.IsAssignable("Text", "Number or Byte", true) is false
 	Scaling.IsAssignable(TypeName.Number, TypeName.Generic, true) is false
 	Scaling.IsAssignable(TypeName.Number, TypeName.Generic, false)
 	Scaling.IsAssignable("Bytes", "Numbers", false) and Scaling.IsAssignable("Bytes", "Numbers", true) is false
 	isList = argument.StartsWith("List(") and argument.IndexOf(" ") < 0
 	plural = isList then argument.Substring(5, argument.Length - 6) + "s" else argument
+	choices = TypeParts(declared).Split(TypeParts.OrText)
+	for choices.Length > 1 then choices else List(Text)
+		if IsAssignable(argument, value, isExact)
+			return true
 	plural is declared then true else isExact is false and ListFits(types).IsWidened(argument, declared)
 Converts(argument Text, declared Text) Boolean
 	Scaling.Converts("Byte", TypeName.Number)
 	Overloads(TypeInference.Colors.types).Converts("ColorValue", "Color")
-	Scaling.Converts("Text", TypeName.Number) is false
+	Scaling.Converts("Text", TypeName.Number) is false and Scaling.Converts("Text", TypeName.Any)
+	Overloads(BranchTypes.Traited).Converts("Desk", "Checker") and Scaling.Converts("Desk", "Checker") is false
 	Overloads(listToText).Converts("Texts", "Text") is false
 	Overloads(TypeInference.Colors.types).Converts("Color", "ColorValue")
 	presetting.CheckIndex(Node(NodeKind.Member, "Preset", presetRead), Presets.methods(0)) is ""
+	isTrait = types.ParameterScope(declared).TypeOf(ValueFits.Trait) is ValueFits.Marked
+	if declared is TypeName.Any or isTrait and declared is in types.MembersOf(argument).types
+		return true
 	if declared is TypeName.Generic or types.ValueOf(declared) is argument or types.ValueOf(argument) is declared
 		return true
 	converter = TypeInference(types, List(Scope)).Converter(argument, declared)
