@@ -53,6 +53,26 @@ constant Shown = EmitFunction(
 		)
 	)
 )
+constant growing = Ownership.Growing.method.instructions
+constant told = List(InstructionEntry) + InstructionEntry.Invoke(
+	2,
+	("Strict/Teller", "Told", "Strict/List(Number)", "counts"),
+	List(Number) + 1,
+	-1
+) + growing.Slice(2, growing.Length - 2)
+constant textKeyed = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Dictionary(Text, Number)", (0, 6, -1, 0))
+constant Telling = EmitFunction(
+	Ownership.Growing,
+	method = MethodEntry(
+		Ownership.Growing.method,
+		instructions = List(InstructionEntry) + textKeyed + growing.Slice(1, 2) + told
+	)
+)
+constant Handing = EmitFunction(
+	Telling,
+	method = MethodEntry(Telling.method, instructions = growing.Slice(0, 3) + told)
+)
+constant plainLists = ("List(Number)", "List(Boolean)", "List(Text)")
 constant building = "from"
 constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
 IsCall(at Number, depth Number) Boolean
@@ -69,6 +89,24 @@ IsCall(at Number, depth Number) Boolean
 		if depth >= 4 or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
 			return false
 	callees.Length > 0
+IsHolding(at Number, register Number, reuse LoadReuse) Boolean
+	FreshSlots(Telling).IsHolding(3, 1, LoadReuse(Telling.method.instructions)) is false
+	FreshSlots(Handing).IsHolding(3, 1, LoadReuse(Handing.method.instructions))
+	entry = function.method.instructions(at)
+	isRead = entry.kind is not InstructionType.FieldLoad and Ownership(function).IsValueRead(entry, register, reuse)
+	isRead and IsApart(at, register) is false
+IsApart(at Number, register Number) Boolean
+	FreshSlots(Telling).IsApart(3, 1)
+	FreshSlots(Telling).IsApart(8, 1) is false and FreshSlots(Telling).IsApart(2, 1) is false
+	FreshSlots(Handing).IsApart(3, 1) is false and Taken.IsApart(2, 1) is false
+	entry = function.method.instructions(at)
+	kind = KindFacts(function).KindOf(at, register)
+	if entry.kind is not InstructionType.Invoke or kind.StartsWith(Layout.Keyed) is false
+		return false
+	pair = Layout(function).Pair(kind)
+	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
+	isPlain = returned is in Scalars or pair.First is TypeName.Text and returned is in plainLists
+	isPlain and Layout(function).Represent(pair.Last) is in ("Number", "Boolean")
 IsOwn(at Number, depth Number) Boolean
 	BodyWiring.FreshChecked.IsOwn(3, 0)
 	FreshSlots(Ownership.RebuiltFunction).IsCall(2, 0)

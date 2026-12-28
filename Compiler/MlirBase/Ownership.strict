@@ -151,6 +151,7 @@ IsReread(at Number, name Text) Boolean
 	Ownership(numberReread).IsReread(2, "seen") is false
 	Ownership(heapReread).IsReread(2, "seen")
 	Ownership(clobberedReread).IsReread(2, "seen") is false
+	Ownership(OwnedDictionary.RefusedReturned).IsOwned("seen") is false
 	Ownership(branchedReread).IsReread(2, "seen")
 	Ownership(OwnedDictionary.ConsumedFresh).IsReread(2, "seen") is false
 	Ownership(OwnedDictionary.RefusedIdentity).IsReread(2, "seen")
@@ -162,15 +163,16 @@ IsReread(at Number, name Text) Boolean
 		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
 			isReload = entry.kind is InstructionType.LoadVariableToRegister
 			return isPassed and isReload and OwnedDictionary(function).IsConsumed(at, value) is false
-		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and IsValueRead(entry, register, reuse)
+		isPassed = isPassed or FreshSlots(function).IsHolding(value, register, reuse)
 		if isPassed is false and reuse.Write(entry) is register and HasBranch(at, value) is false
 			return false
 	false
 HasBranch(start Number, finish Number) Boolean
 	Ownership(clobberedReread).HasBranch(2, 4) is false
-	Ownership(branchedReread).HasBranch(2, 6)
+	Ownership(branchedReread).HasBranch(2, 6) and Ownership(Growing).HasBranch(2, 3) is false
 	for Range(start + 1, finish + 1)
-		if function.method.instructions(value).kind >= InstructionType.LoopBegin
+		kind = function.method.instructions(value).kind
+		if kind >= InstructionType.LoopBegin and kind <= InstructionType.JumpToIdIfTrue
 			return true
 	false
 IsValueRead(entry InstructionEntry, register Number, reuse LoadReuse) Boolean
@@ -237,7 +239,8 @@ IsLeaked(at Number, register Number, depth = 0) Boolean
 			isTaken = true
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
 	isGrown = PayloadDecoder(entry).Instance is register and Grown(at) is not ""
-	isReturned = returned is not in FreshSlots.Scalars and FreshSlots(function).IsCall(at, depth) is false
+	isHeld = returned is not in FreshSlots.Scalars and FreshSlots(function).IsApart(at, register) is false
+	isReturned = isHeld and FreshSlots(function).IsCall(at, depth) is false
 	isTaken and isGrown is false and (isReturned or FreshSlots(function).IsSpreading(at, depth))
 Grown(at Number) Text
 	Ownership(Growing).Grown(6) is "seen"
@@ -261,7 +264,8 @@ Grower(at Number, helper Text) Text
 	Ownership(OwnedDictionary.ConsumedLocal).Grower(9, "strict_dictionary_set") is "strict_dictionary_set_owned"
 	Ownership(OwnedDictionary.RefusedIdentity).Grower(7, "strict_dictionary_set") is "strict_dictionary_set"
 	Ownership(OwnedDictionary.RefusedStoredLive).Grower(9, "strict_dictionary_set") is "strict_dictionary_set"
-	Ownership(OwnedDictionary.RefusedReturned).IsOwned("seen") is false
+	Ownership(FreshSlots.Telling).Grower(8, "strict_dictionary_add") is "strict_dictionary_add_owned"
+	Ownership(FreshSlots.Handing).Grower(8, "strict_dictionary_add") is "strict_dictionary_add"
 	grown = Grown(at)
 	grown is not "" and IsOwned(grown) then helper + "_owned" else helper
 Load(at Number, register Number) Text
