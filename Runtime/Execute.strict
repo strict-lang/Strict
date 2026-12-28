@@ -377,7 +377,8 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 			target = tested(index).Name is unique.First.Name then path else TypeSource(tested(index)).Locate(
 				Path(path).PathOnly.text
 			)
-			logger.Log(Summary(SlowTests.Total(value), target, false, SlowTests.Slow(value)))
+			logger.Log(Summary(
+				SlowTests.Total(value), target, false, SlowTests.Slow(value), TestTally.CountUnjudged(value)))
 	Phases.Report("Verify / test execution " + path, started)
 	Answer(failed, known, constants = Constants(machine).Record(cached), trial = warm)
 Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) Number

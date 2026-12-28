@@ -1,0 +1,10 @@
+has failed Number
+has late Number
+has unjudged Number
+Counted Number
+	TestTally(2, 3, 0).Counted is TestCodegen.SlowStep * 3 + 2
+	SlowTests.Slow(TestTally(1, 2, 3).Counted) is 2 and SlowTests.Total(TestTally(1, 2, 3).Counted) is 3
+	failed + (late + unjudged * TestCodegen.SlowStep) * TestCodegen.SlowStep
+CountUnjudged(counted Number) Number
+	TestTally.CountUnjudged(TestTally(1, 2, 3).Counted) is 3 and TestTally.CountUnjudged(TestTally(2, 3, 0).Counted) is 0
+	(counted / TestCodegen.SlowStep / TestCodegen.SlowStep).Floor

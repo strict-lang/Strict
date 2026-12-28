@@ -1,10 +1,12 @@
 has TestRunner
 has arguments Texts
+constant three = TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
 constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
 constant Coding = StepRequest(("run", "-c", "1 + 1"))
 constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
 constant switch = "STRICT_RUN"
 constant older = "vm"
+constant newer = "steps"
 constant Refused = 0.5
 constant emitted = ".emitted"
 constant few = 40
@@ -82,9 +84,9 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	isCarried = ran.emission.notes.calls.Length > 0 and File(module.Cached + ".notes").Exists
 	Answer(ran, code = saved is Error then 1 else 0, emission = isCarried then memory else memory.Kept(module.Cached))
 Way(candidates Text, setting = Process.Variable(switch)) TestWay
-	Running.Way("", older) is TestWay.Older and Running.Way("a.strict", "") is TestWay.Older
-	Running.Way("", "").runners.Length is 1
-	candidates is "" and setting is not older then TestWay(List(TestRunner) + StepRequest(arguments)) else TestWay.Older
+	Running.Way("", "") is TestWay.Older and Running.Way("a.strict", newer) is TestWay.Older
+	Running.Way("", newer).runners.Length is 1
+	candidates is "" and setting is newer then TestWay(List(TestRunner) + StepRequest(arguments)) else TestWay.Older
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) Numbers slow
 	constant loaded = Execute.Load("Examples/Sum.strict", ".")
 	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true) is (0)
@@ -96,16 +98,20 @@ Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean
 	program = NativeBuild.Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
 	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(path, TypeSource.Root, module.types)).Libraries))
 	for tests.Parts.Each(targets.Length)
-		Tally(value, isQuiet)
-Tally(result ProcessResult, isQuiet Boolean) Number
-	Running.Tally(ProcessResult(0, "Test passed: a", ""), true) is 0 and Running.Tally(ProcessResult(5, "", ""), true) is 1
-	Running.Tally(ProcessResult(2, "Test failed: a\nTest error: b\nTest too slow: c", ""), true) is (
+		Tally(value, targets(index), isQuiet)
+Tally(result ProcessResult, target TypeEntry, isQuiet Boolean) Number
+	Running.Tally(ProcessResult(0, "Test passed: a", ""), three, true) is 0
+	Running.Tally(ProcessResult(5, "", ""), three, true) is 1
+	Running.Tally(ProcessResult(2, "Test failed: a\nTest error: b\nTest too slow: c", ""), three, true) is (
 		2 + TestCodegen.SlowStep)
+	TestTally.CountUnjudged(Running.Tally(ProcessResult(1, "Test too slow: a (stopped, the rest", ""), three, true)) is 2
 	if isQuiet is false
 		logger.Log(result.Output.Trim)
-	counts = TestCounts(result.Output, result.exitCode, List(TypeEntry))
+	counts = TestCounts(result.Output, result.exitCode, List(TypeEntry) + target)
 	failed = counts.Count("Test failed: ") + counts.Count("Test error: ")
-	(failed + counts.Count("Test too slow: ") * TestCodegen.SlowStep).Maximum(result.HasFailed to Number)
+	late = counts.Count("Test too slow: ")
+	rest = counts.IsStopped then counts.Started - counts.Count("Test passed: ") - failed - late else 0
+	TestTally(failed, late, rest).Counted.Maximum(result.HasFailed to Number)
 Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries = 0) EmitModule native
 	Running.Module(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").entryName is "Run"
 	cached = types.Length < few then "" else StepImage.Place(source) + (entries > 0 then tested else "") + emitted

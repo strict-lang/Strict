@@ -4,8 +4,8 @@ constant Three = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Numb
 constant native = " native"
 Slow(counted Number) Number
 	SlowTests.Slow(TestCodegen.SlowStep * 3 + 2) is 3
-	SlowTests.Slow(2) is 0
-	(counted / TestCodegen.SlowStep).Floor
+	SlowTests.Slow(2) is 0 and SlowTests.Slow(TestCodegen.SlowStep * (TestCodegen.SlowStep * 3 + 2) + 1) is 2
+	(counted / TestCodegen.SlowStep).Floor % TestCodegen.SlowStep
 Total(counted Number) Number
 	SlowTests.Total(TestCodegen.SlowStep * 3 + 2) is 5
 	SlowTests.Total(7) is 7
