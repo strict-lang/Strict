@@ -32,6 +32,15 @@ constant halved = MissingNatives(
 	"Runtime/Foreign.strict",
 	"."
 )
+constant hashing = TypeEntry(
+	Traits.Checker,
+	methods = (Traits.Checking, MethodEntry("to", List(MemberEntry), "Strict/HashCode", List(InstructionEntry)))
+)
+constant telling = InstructionEntry.Invoke(1, (Traits.Checker.Name, "to", "Strict/Text"), List(Number), -1)
+constant teller = TypeEntry(
+	Builder,
+	methods = List(MethodEntry) + MethodEntry(Building, instructions = List(InstructionEntry) + telling)
+)
 Complete List(TypeEntry) native
 	MissingNatives(List(TypeEntry) + Foreign.Adder, "Runtime/Foreign.strict", ".").Complete is (Foreign.Adder)
 	builders.Complete.Length is 4 and builders.Complete(1).Name is "Strict/Error"
@@ -82,9 +91,10 @@ IsHollow(type TypeEntry) Boolean
 IsImplemented(trait TypeEntry) Boolean
 	builders.IsImplemented(Builder) is false and halved.IsImplemented(Traits.Checker) is false
 	MissingNatives((Traits.Checker, Traits.Half), "Runtime/Foreign.strict", ".").IsImplemented(Traits.Checker)
+	MissingNatives((hashing, Traits.Half, teller), "", ".").IsImplemented(hashing)
 	found = Traits(types).Candidates(trait)
 	for trait.methods
-		isOpen = value.instructions.Length is 0 and TraitMethods(types).ForMethod(found, value.Name).Length is 0
+		isOpen = TraitMethods(types).IsNeeded(value) and TraitMethods(types).ForMethod(found, value.Name).Length is 0
 		if isOpen and IsCalled(trait, value.Name)
 			return false
 	found.Length > 0
