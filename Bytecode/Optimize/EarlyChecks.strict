@@ -1,0 +1,52 @@
+has instructions List(InstructionEntry)
+has lists Texts
+constant kept = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "pair")
+constant reloaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pair")
+constant proving = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 5, 7)
+constant proven = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2, 7)
+constant tested = InstructionEntry(InstructionType.CheckError, List(Text) + "tested", (5, 9))
+constant other = InstructionEntry.LoadNumber(3, 1)
+constant pairs = List(Text) + "pairs Strict/Pair"
+constant Read = EarlyChecks((LaneFlow.Picking, kept, other, reloaded, proving), pairs)
+constant calm = Inliner.Renamed + Inliner.Arithmetic + (InstructionType.LoadConstantToRegister, InstructionType.FieldLoad)
+Placed List(InstructionEntry)
+	Read.Placed is (LaneFlow.Picking, proven, kept, other, reloaded)
+	EarlyChecks(Read, lists = List(Text)).Placed is Read.instructions
+	EarlyChecks((LaneFlow.Picking, kept, reloaded, tested), pairs).Placed.Last is tested
+	EarlyChecks((LaneFlow.Picking, kept, kept, reloaded, proving), pairs).Placed.Last is proving
+	EarlyChecks((LaneFlow.Picking, kept, proving, reloaded, proving), pairs).Placed.Last is proving
+	if lists.Length is 0
+		return instructions
+	mutable placed = instructions
+	for instructions
+		check = value.kind is InstructionType.IndexCall then Check(placed, index + 1) else 0
+		if check > 0
+			placed = Move(placed, index + 1, check)
+	placed
+Check(placed List(InstructionEntry), at Number) Number
+	Read.Check(Read.instructions, 1) is 4
+	Read.Check(Read.instructions, 2) is 0
+	Read.Check((LaneFlow.Picking, kept), 1) is 0
+	if at > placed.Length - 3 or IsOpen(placed(at - 1), placed(at)) is false
+		return 0
+	stored = placed(at).texts.First
+	for Range(at + 1, placed.Length - 1)
+		if placed(value).kind is InstructionType.LoadVariableToRegister and placed(value).texts.First is stored
+			return IsPlain(placed(value + 1), placed(value).payload.First) then value + 1 else 0
+		if placed(value).kind is not in calm or placed(value).texts.Length > 0 and placed(value).texts.First is stored
+			return 0
+	0
+IsOpen(read InstructionEntry, store InstructionEntry) Boolean
+	Read.IsOpen(LaneFlow.Picking, kept)
+	Read.IsOpen(LaneFlow.Picking, reloaded) is false
+	EarlyChecks(Read, lists = List(Text) + "others Strict/Pair").IsOpen(LaneFlow.Picking, kept) is false
+	isStored = store.kind is InstructionType.StoreRegisterToVariable and store.payload.First is read.payload.First
+	isStored and LaneFlow(List(TypeEntry)).FindType(lists, read.texts.First) is not ""
+IsPlain(check InstructionEntry, register Number) Boolean
+	Read.IsPlain(proving, 5)
+	Read.IsPlain(proving, 4) is false and Read.IsPlain(tested, 5) is false
+	check.kind is InstructionType.CheckError and check.texts.Length is 0 and check.payload.First is register
+Move(placed List(InstructionEntry), at Number, check Number) List(InstructionEntry)
+	Read.Move(Read.instructions, 1, 4) is (LaneFlow.Picking, proven, kept, other, reloaded)
+	early = InstructionEntry(placed(check), payload = List(Number) + placed(at).payload.First)
+	placed.Slice(0, at) + early + placed.Slice(at, check - at) + placed.Slice(check + 1, placed.Length - check - 1)

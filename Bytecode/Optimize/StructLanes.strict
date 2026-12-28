@@ -114,12 +114,13 @@ Rewritten(type TypeEntry, method MethodEntry, skips LaneSkips) MethodEntry
 	(Sample.Rewritten(Caller, made, LaneSkips.None).instructions to Text).IndexOf("pair_real") > 0
 	fixed = LaneNesting(types, 0, typeMap).CollectFixed(type, method)
 	flow = LaneFlow(types, LaneFlow(types, typeMap = typeMap).Lists(type, method), fixed, skips, typeMap)
+	instructions = EarlyChecks(method.instructions, flow.lists).Placed
 	received = LaneHopes(flow, List(Text)).Receive(type.members + method.parameters)
-	variables = flow.Variables(received + method.instructions, List(Text), 4) + fixed
+	variables = flow.Variables(received + instructions, List(Text), 4) + fixed
 	lanes = StructLanes(types, LoadReuse(method.instructions).RegisterCount, typeMap)
 	mutable laned = List(Text)
 	mutable result = List(InstructionEntry)
-	for method.instructions
+	for instructions
 		plain = skips.IsPlainCall(value) then lanes.Materialize(value, laned) + value else List(InstructionEntry)
 		result = result + (plain.Length > 0 then plain else lanes.Replace(value, flow, laned, variables))
 		laned = flow.Track(value, laned, variables)
