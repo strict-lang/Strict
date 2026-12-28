@@ -36,6 +36,7 @@ constant Sample = ValueFits(
 	)
 )
 constant Limiting = ValueFits(Sample, parameters = List(Scope) + None + None + None + Scope(Limited, Marked))
+constant labeled = ValueFits(("Text", "Label"), (Scope("characters", "Characters"), Scope("text", "Text")), (None, None))
 constant Open = ("", "Unknown", "Any", "Generic", "None", "Error", "ErrorWithValue", "Other", "Iterator", "Mutable", "Type")
 constant either = "List(Number or Text)"
 constant mapped = "Dictionary(Text, Text)"
@@ -151,6 +152,7 @@ IsTaken(given Text, wanted Text, depth Number) Boolean
 	Sample.IsTaken("Text", "Character", 2) and Sample.IsTaken("Texts", "Character", 2) is false
 	Sample.IsTaken("Meter", "Shape", 2) is false and Sample.IsTaken("Number", "Missing", 2) is false
 	Sample.IsTaken("Numbers", "Number", 2) is false and Sample.IsTaken("Number", "Tone", 2)
+	labeled.IsTaken("Characters", "Label", 2) is false and labeled.IsTaken("Text", "Label", 2)
 	kinds = Of(wanted, members).types
 	if wanted is in plain or given + wanted is "TextCharacter"
 		return wanted is not in (TypeName.Number, TypeName.Boolean) and given is in spelled
@@ -162,7 +164,9 @@ IsTaken(given Text, wanted Text, depth Number) Boolean
 	if IsMade(given, wanted) or kinds.Length > 1 or depth is 0
 		return IsMade(given, wanted)
 	isListed = IsList(kinds.First)
-	isListed then IsList(given) and Fits(given, kinds.First, depth - 1) else IsTaken(given, kinds.First, depth - 1)
+	isListed then IsList(given) and Fits(given, kinds.First, depth - 1) else given is not "Characters" and IsTaken(
+		given, kinds.First, depth - 1
+	)
 IsNamed(given Text, wanted Text) Boolean
 	Sample.IsNamed("Number", "Tone") and Sample.IsNamed("Meter", "Tone") is false
 	Sample.IsNamed("Text", "Tone") is false
