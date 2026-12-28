@@ -47,3 +47,15 @@ IsAlike(given Number or Numbers, other Number or Numbers) Boolean
 IsLike(given Texts or Number, other Texts or Number) Boolean
 	(ProvenKinds.IsLike(("a", "b"), 5) or ProvenKinds.IsLike(5, ("a", "b"))) is false
 	given is other
+Spell(rows List(Number or Texts)) Text
+	ProvenKinds.Spell((5, 3, 1)) is "531" and ProvenKinds.Spell((5, ("x", "y"))) is "5x"
+	ProvenKinds.Spell((("x", "y"), 5)) is "x5"
+	mutable all = ""
+	for rows
+		all = all + (value is Number then value to Text else value(0))
+	all
+Hold(length Number) Text
+	ProvenKinds.Hold(6) is "6"
+	mutable lengths = List(HandedRemainders)
+	lengths.Add(length)
+	"" + lengths(0)

@@ -190,8 +190,8 @@ IsKnown(type Text) Boolean
 	IsList(type) or IsBase(type) or Index(TypeParts(type).Base) >= 0
 IsList(type Text) Boolean
 	Sample.IsList("Numbers") and Sample.IsList("Dictionary(Text, Number)") and Sample.IsList("Wrap(Text)") is false
-	Sample.IsList("Number") is false and Sample.IsList("s") is false
-	isPlural = type.Length > 1 and type.EndsWith("s") and Index(type) < 0
+	(Sample.IsList("Number") or Sample.IsList("s") or Sample.IsList("Number or Texts")) is false
+	isPlural = type.Length > 1 and type.EndsWith("s") and type.IndexOf(TypeParts.OrText) < 0 and Index(type) < 0
 	type is TypeName.List or type.StartsWith(listOf) or type.StartsWith(mapOf) or type.EndsWith(")s") or isPlural
 IsBase(type Text) Boolean
 	Sample.IsBase("Number") and Sample.IsBase("Text") and Sample.IsBase("Meter") is false

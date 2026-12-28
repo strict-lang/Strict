@@ -4,6 +4,8 @@ constant conversion = "to"
 constant Traced = InstructionEntry(InstructionType.FieldLoad, ("Stacktraces", "Error"), (2, 1, -1))
 constant Converted = InstructionEntry.Invoke(0, ("Strict/List(Tag)", conversion, "Strict/Text"), List(Number), -1)
 constant Rows = InstructionEntry(InstructionType.StoreConstantToVariable, ("Strict/List(Tag)", "row"), (6, -1, 0))
+constant Listed = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Tag)", (0, 6, -1, 0))
+constant Spelled = InstructionEntry.LoadText(0, "Strict/List(Tag)")
 constant Reading = InstructionEntry(InstructionType.FieldLoad, ("lamp", "Desk"), (2, 1, -1))
 constant Making = InstructionEntry.Invoke(0, ("Strict/A/Desk(Lamp)", "from", "Desk(Lamp)"), List(Number), -1)
 Types Texts
@@ -12,11 +14,12 @@ Types Texts
 	InvokedTypes(List(InstructionEntry) + Converted).Types is ("Strict/List(Tag)", "Strict/Text")
 	InvokedTypes(List(InstructionEntry) + Traced).Types is ("Strict/Stacktrace")
 	InvokedTypes(List(InstructionEntry) + Rows).Types is ("Strict/List(Tag)")
+	InvokedTypes((Listed, Spelled)).Types is ("Strict/List(Tag)")
 	mutable types = List(Mutable(Text))
 	for instructions
 		if value.kind is InstructionType.Invoke
 			types = types + Call(value)
-		else if value.kind is InstructionType.StoreConstantToVariable and IsOwnList(value.texts.First)
+		else if IsMadeList(value)
 			types.Add(value.texts.First)
 		else if value.kind is InstructionType.FieldLoad
 			types = types + Read(value)
@@ -31,6 +34,10 @@ Read(entry InstructionEntry) Texts
 		if value.kind is InstructionType.Invoke and value.texts.First.IndexOf(owner) > 0
 			return List(Text) + value.texts.First.Substring(0, value.texts.First.IndexOf("("))
 	List(Text)
+IsMadeList(entry InstructionEntry) Boolean
+	InvokedTypes.IsMadeList(Rows) and InvokedTypes.IsMadeList(Listed) and InvokedTypes.IsMadeList(Spelled) is false
+	isLoaded = entry.kind is InstructionType.LoadConstantToRegister and entry.texts.Length > 0 and entry.payload(1) is 6
+	(isLoaded or entry.kind is InstructionType.StoreConstantToVariable) and IsOwnList(entry.texts.First)
 Call(entry InstructionEntry) Texts
 	InvokedTypes.Call(Converted) is ("Strict/List(Tag)", "Strict/Text")
 	InvokedTypes.Call(MethodEntry.GoCall) is ("None")
