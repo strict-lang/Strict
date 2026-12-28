@@ -90,7 +90,14 @@ Sign(strict CleanFolder) Text slow
 	File(program).Write(signing)
 	tested = CheckPaths.Expect(strict.Executable, "test " + program + " native", 0, "")
 	released = "build " + program + " " + Platform.NameOf(Platform.Current).Lower
-	tested + CheckPaths.Expect(strict.Executable, released, 0, total)
+	tested + CheckPaths.Expect(strict.Executable, released, 0, total) + Hide(strict)
+Hide(strict CleanFolder) Text slow
+	platform = Platform.NameOf(Platform.Current)
+	built = CheckPaths.Expect(strict.Executable, "build App/Failing.strict " + platform.Lower, 0, total)
+	if Platform.Current is Platform.MacOS
+		return built
+	program = "App/Release/" + platform + "/Failing" + (Platform.Current is Platform.Windows then ".exe" else "")
+	built + CheckPaths.Expect(program, "", 1, " in " + marked.Substring(1) + ":line ")
 Inside(strict CleanFolder) Text slow
 	File(strict.Root + "/Examples/Which.strict").Write(asking)
 	Directory.Change(strict.Root + "/Examples")

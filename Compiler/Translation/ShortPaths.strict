@@ -10,7 +10,9 @@ Ship(above Text) Text
 	Sample.Ship("..") is Sample.Shorten
 	constant outside = placed.Replace("C:/s/A", "../../s/D/A").Replace("22", "27")
 	ShortPaths(outside, "C:/s").Ship("../../s") is short.Replace("A.strict", "D/A.strict").Replace("17", "19")
-	above is ".." then Shorten else ShortPaths(Shorten, above).Shorten
+	ShortPaths(placed, "C:/s" + InstalledLibrary.Folder + "/5/Strict").Ship("..") is short
+	shared = ShortPaths(program, InstalledLibrary.Share(folder)).Shorten
+	above is ".." then shared else ShortPaths(shared, above).Shorten
 Shorten Text
 	Sample.Shorten is short + "  b \"C:/s/c\"\n" + short
 	ShortPaths(twice, "C:/s").Shorten is twice.Replace("C:/s/", "").Replace("13", "3")
