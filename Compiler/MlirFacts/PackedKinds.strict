@@ -74,8 +74,6 @@ PairHelper(entry InstructionEntry, owner Text, name Text) Text
 	PackedKinds(PairSlots.Sample.function, 0).PairHelper(PairSlots.Reading, "Number", "X") is ""
 	if KindShapes(function).IsPaired(owner) is false
 		return FlatHelper(entry, owner, name)
-	if name is "Atan"
-		return "strict_two_atan"
 	isList = entry.texts.First.StartsWith(strictList)
 	if isList and name is in (length, count)
 		return "strict_two_length"

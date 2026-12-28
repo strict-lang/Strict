@@ -1,0 +1,15 @@
+has cells Numbers with Length is 4 and value.Bits is 32
+constant whole = FilledRow((1, 2, 3, 4))
+Fill(isComplete Boolean) FilledRow
+	FilledRow.Fill(true) is FilledRow.whole
+	FilledRow.Fill(false) is Error
+	mutable numbers = List(Mutable(Number))
+	numbers.Add(1)
+	numbers.Add(2)
+	if isComplete
+		numbers.Add(3)
+	numbers.Add(4)
+	FilledRow(numbers)
+Choose(isLast Boolean) FilledRow
+	FilledRow.Choose(true) is FilledRow.whole and FilledRow.Choose(false).cells.Last is 5
+	FilledRow((1, 2, 3, isLast then 4 else 5))

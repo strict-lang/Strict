@@ -58,9 +58,9 @@ IsBuilt(name Text) Boolean
 	for instructions
 		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is name
 			isPacked = index + 1 < instructions.Length and IsPacking(instructions(index + 1), value.payload(0))
-	isPacked and Writes(name) is 2
+	isPacked and Writes(name) is 2 and FlatSlots(function, position).IsStraight(name)
 IsPacking(entry InstructionEntry, register Number) Boolean
-	sampleKinds.PairHelper(Constructing, "Pairing", "Atan") is "strict_two_atan"
+	sampleKinds.PairHelper(Constructing, "Pairing", "Atan") is ""
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Math/Pairing", "Sum", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Number", "from", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(Building.instructions(5), 2)

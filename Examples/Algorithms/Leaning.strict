@@ -1,0 +1,9 @@
+has Lean Number with value.Bits is 32
+has Rest Number with value.Bits is 32
+Atan Number
+	Leaning(1, 2).Atan is 5
+	Leaning(2, 0).Atan is 0
+	mutable steps = 0
+	for Range(0, Rest)
+		steps = steps + Lean * 2 + index
+	steps

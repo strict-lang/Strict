@@ -47,6 +47,26 @@ constant fillingStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Nam
 constant Filling = fillingStart + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.LoadNumber(2, 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "listResult0"))
 constant madeEnding = List(InstructionEntry) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "listResult0") + Construction + InstructionEntry.Return(4)
 constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + Ownership.Empty) + Filling + madeEnding)
+constant opening = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.LoopBegin)
+constant closing = (InstructionType.JumpEnd, InstructionType.LoopEnd)
+constant skipped = InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 7)
+constant reached = InstructionEntry.Jump(InstructionType.JumpEnd, 7)
+constant branched = Filling.Slice(0, 3) + skipped + Filling(3) + reached + Filling.Slice(4, 2) + madeEnding
+constant Branching = FlatSlots(
+	EmitFunction(
+		(Tripling, Summing),
+		Tripling,
+		MethodEntry(Making, instructions = List(InstructionEntry) + Ownership.Empty + branched)
+	),
+	2
+)
+constant leaving = EmitFunction(
+	Branching.function,
+	method = MethodEntry(
+		Making,
+		instructions = List(InstructionEntry) + skipped + Filling.Slice(0, 2) + reached + Filling.Slice(2, 4)
+	)
+)
 constant Made = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Making), 2)
 constant Sample = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Zed), 1)
 constant Listed = TypeEntry(Tripling, members = List(MemberEntry) + MemberEntry(Numbers, typeName = "Strict/Numbers"))
@@ -73,7 +93,7 @@ Pack(name Text) Number
 	sampleShapes.Flat(TypeEntry("Strict/Two", (Numbers, Numbers), List(MethodEntry))) is KindShapes.Unflat
 	sampleKinds.FlatHelper(Reading, "Tripling", "Z") is "strict_flat_z"
 	Made.Pack("listResult0") is 3
-	Sample.Pack("listResult0") is 0
+	Sample.Pack("listResult0") is 0 and Branching.Pack("listResult0") is 0
 	instructions = function.method.instructions
 	mutable writes = 0
 	mutable count = 0
@@ -83,7 +103,23 @@ Pack(name Text) Number
 		isLoaded = value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is name
 		if isLoaded and index + 1 < instructions.Length
 			count = Constructing(instructions(index + 1), value.payload(0))
-	writes is count then count else 0
+	writes is count and IsStraight(name) then count else 0
+IsStraight(name Text) Boolean
+	Made.IsStraight("listResult0") and Branching.IsStraight("listResult0") is false
+	FlatSlots(leaving, 2).IsStraight("listResult0") is false and Branching.IsStraight("other")
+	mutable open = 0
+	mutable lowest = 0
+	for function.method.instructions
+		if value.kind is InstructionType.InvokeWriteToList and value.texts(0) is name and (open is not 0 or lowest < 0)
+			return false
+		isMade = value.kind is InstructionType.StoreConstantToVariable and value.texts.Last is name
+		open = isMade then 0 else open + Deepen(value.kind)
+		lowest = isMade then 0 else lowest.Minimum(open)
+	true
+Deepen(kind Number) Number
+	Made.Deepen(InstructionType.JumpToIdIfTrue) is 1 and Made.Deepen(InstructionType.LoopEnd) is -1
+	Made.Deepen(InstructionType.Return) is 0
+	kind is in opening then 1 else kind is in closing then -1 else 0
 Constructing(entry InstructionEntry, register Number) Number
 	sampleShapes.Flat(TypeEntry("Strict/Kept", (MemberEntry.SevenMember, Numbers), List(MethodEntry))) is Numbers
 	sampleKinds.FlatHelper(Reading, "Tripling", "Length") is "strict_flat_length"

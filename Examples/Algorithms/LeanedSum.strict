@@ -1,0 +1,8 @@
+has count Number
+Total Number
+	LeanedSum(3).Total is 50
+	LeanedSum(0).Total is 0
+	mutable total = 0
+	for Range(1, count + 1)
+		total = total + Leaning(value, value + 1).Atan
+	total
