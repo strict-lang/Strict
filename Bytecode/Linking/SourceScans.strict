@@ -54,14 +54,14 @@ Prefix(file Text) Texts
 	ignore(cached.Length > 0 then cached else Memo.Keep(file, packagesKind, stored))
 	stored.First is Nothing then List(Text) else stored
 LoadAll(files Texts) Texts slow
-	SourceScans.LoadAll(("./Json/Json.strict", "./Json/Missing.strict")) is ("./Json") and Memo.Has("./Json", loadedKind)
+	SourceScans.LoadAll(("./Bytecode/Automatic.strict", "./Bytecode/Missing.strict")) is ("./Bytecode")
 	for SourceDisk(".").DistinctFolders(files, files.First)
 		ignore(SourceScans(value).Load)
 		value
 Load
 	Sample.Load is not Error
 	scanCorruptReady and SourceScans(scanRefuseDir).Load is not Error
-	SourceScans("./Compression").Load is not Error and Memo.Has("./Compression", loadedKind)
+	SourceScans("./Bytecode").Load is not Error and Memo.Has("./Bytecode", loadedKind)
 	place = folder is "" then "." else folder
 	path = place + scanFile
 	if Memo.Has(place, loadedKind)
