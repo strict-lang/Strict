@@ -2,6 +2,7 @@ constant reserved = ("to", "in", "let", "(", ")", ",") + (Keyword.And, Keyword.C
 	Keyword.Has, Keyword.If, Keyword.Is, Keyword.Mutable) + (Keyword.Not, Keyword.Or, Keyword.Return) + (
 	Keyword.Then, Keyword.With, Keyword.Xor)
 constant digits = "0123456789"
+constant operators = ("to", Keyword.Is, Keyword.Not)
 constant unnamed = (NodeKind.Binary, NodeKind.List, NodeKind.Negate, NodeKind.Not, NodeKind.Number, NodeKind.Text)
 IsBrokenHeader(line Text) Boolean
 	ParsedLine.IsBrokenHeader("has count = 5 6") and ParsedLine.IsBrokenHeader("Go(a = 1 with a > 0 b) Number")
@@ -11,13 +12,28 @@ IsBrokenHeader(line Text) Boolean
 	ParsedLine.IsBrokenHeader("constant One = 1") is false
 	ParsedLine.IsBrokenHeader("constant None = Style()") is false and ParsedLine.IsBrokenHeader("has a = List()") is false
 	ParsedLine.IsBrokenHeader("	count = 5 6") is false
+	ParsedLine.IsBrokenHeader("Move(count Number, to Number)") and ParsedLine.IsBrokenHeader("Move(from Number)") is false
 	ParsedLine.IsBrokenHeader("to") and ParsedLine.IsBrokenHeader(",") and ParsedLine.IsBrokenHeader("Run") is false
 	if line.StartsWith("	") or line is in reserved
 		return line is in reserved
+	if OperatorName(line) is not ""
+		return true
 	for HeaderWords(HeaderTokens(Tokenizer(line).Tokens)).Values
 		if IsParsed(value.Replace("( )", "")) is false
 			return true
 	false
+Problem(line Text) Text
+	ParsedLine.Problem("Move(is Number) Number") is Keyword.Taken + "is"
+	ParsedLine.Problem("\tMove(is Number)") is "ParsingFailed: Move(is Number)"
+	taken = line.StartsWith("	") then "" else OperatorName(line)
+	taken is "" then StatementParser.Problem(line.Trim) else Keyword.Taken + taken
+OperatorName(line Text) Text
+	ParsedLine.OperatorName("Move(count Number, to Number) Number") is "to"
+	ParsedLine.OperatorName("Move(number) to Number") is "" and ParsedLine.OperatorName("is(other) Boolean") is ""
+	for HeaderTokens(Tokenizer(line).Tokens).ParameterNames
+		if value is in operators
+			return value
+	""
 IsParsed(line Text) Boolean
 	ParsedLine.IsParsed("let a = b + c") and ParsedLine.IsParsed("a = b + c")
 	ParsedLine.IsParsed("(number + other") is false and ParsedLine.IsParsed("a + b)") is false

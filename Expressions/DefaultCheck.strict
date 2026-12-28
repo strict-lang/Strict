@@ -3,7 +3,7 @@ constant traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
 constant Counting = DefaultCheck(TypeInference(KnownTypes.Sample, (Scope(("Limit", "Started"), ("3", "Count(1, 2)")), KnownTypes.NoMembers)))
 constant lighting = DefaultCheck(MemberConstants.Lighting.inference)
 constant started = Tokenizer("has size Count = Count.Started").Tokens
-constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore")
+constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore", "let")
 constant loopVariables = ("value", "index", "outer")
 constant Moving = List(Text) + "M(from Number) Number"
 constant Countdown = ("Run Number", "\tmutable index = 3", "\tfor as long as index > 0", "\t\tindex", "\tindex")
@@ -133,14 +133,14 @@ IsLoopName(name Text, lines Texts, position Number) Boolean
 Keyword(path Text, lines Texts) Texts
 	Counting.Keyword("A.strict", List(Text) + "Moved(other Number) Number").Length is 0
 	Counting.Keyword("A.strict", List(Text) + "has (from)").Length is 0
-	Counting.Keyword("A.strict", List(Text) + "Moved(ignore Number) Number").Length is 1
+	Counting.Keyword("A.strict", ("Moved(ignore Number) Number", "Moved(let Number) Number")).Length is 2
 	mutable issues = List(Mutable(Text))
 	for lines
 		line = index + 1
 		if TypeShape(lines).IsMethodHeader(value)
 			for HeaderTokens(Tokenizer(value).Tokens).ParameterNames
 				if value is in Keywords
-					issues.Add(ResolveCheck.Locate(path, line, "CannotUseKeywordsAsName: " + value))
+					issues.Add(ResolveCheck.Locate(path, line, Keyword.Taken + value))
 	issues
 LoopParameters(path Text, lines Texts) Texts
 	Counting.LoopParameters("A.strict", Moving).Length is 0

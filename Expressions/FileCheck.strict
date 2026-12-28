@@ -327,7 +327,7 @@ Problem(lines Texts, broken Number) Text
 		return "BlockMustHaveLines: " + line + ", indent the lines it runs below it"
 	if isLone
 		return "ParsingFailed: " + line + ", no if stands above it in the same depth"
-	line is "" then "EmptyLineIsNotAllowed: remove it" else StatementParser.Problem(line)
+	line is "" then "EmptyLineIsNotAllowed: remove it" else ParsedLine.Problem(lines(broken))
 IsBare(lines Texts, position Number) Boolean
 	Counting.IsBare(("Run", "\tif a", "\t1"), 1) and Counting.IsBare(("Run", "\telse if a"), 1)
 	Counting.IsBare(("Run", "\tfor 3"), 1) and Counting.IsBare(("Run", "\tfor"), 1)
