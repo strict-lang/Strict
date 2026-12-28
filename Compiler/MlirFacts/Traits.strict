@@ -17,6 +17,11 @@ constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", memb
 constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
 constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("Checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
+constant Tonnes = MethodEntry("to", List(MemberEntry), "Strict/Number", List(InstructionEntry))
+constant grams = MethodEntry(Tonnes, declaredType = "Strict/HashCode")
+constant scaled = (MethodEntry(grams, instructions = Bodies), MethodEntry(Tonnes, instructions = Bodies))
+constant weight = TypeEntry(Mock, methods = scaled)
+constant Weighing = (TypeEntry("Strict/A/Checker", List(MemberEntry), (grams, Tonnes)), weight, TypeEntry(weight, Name = Real.Name))
 constant Ready = MethodEntry(readying, instructions = Bodies)
 constant Asking = EmitFunction(Both, Checker, Checking)
 constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
@@ -91,7 +96,7 @@ IsImplementing(candidate TypeEntry, trait TypeEntry) Boolean
 	if IsTrait(trait) is false or IsHolding(candidate, trait) is false
 		return false
 	for trait.methods
-		if value.instructions.Length is 0 and value.Name is not TraitMethods.Coded and HasBody(candidate, value.Name) is false
+		if TraitMethods(types).IsNeeded(value) and HasBody(candidate, value.Name) is false
 			return false
 	true
 HasBody(candidate TypeEntry, name Text) Boolean
@@ -149,8 +154,10 @@ Implementers(called EmitFunction) List(EmitFunction)
 		EmitFunction(types, value, Implementation(value, called.method), typeIndex = called.typeIndex)
 Implementation(owner TypeEntry, method MethodEntry) MethodEntry
 	Traits(Both).Implementation(Mock, Checking).instructions.Length is 1
+	Traits(Weighing).Implementation(Weighing.Last, Tonnes) is scaled.Last
 	for owner.methods
-		if value.Name is method.Name and value.parameters.Length is method.parameters.Length
+		isSame = value.Name is method.Name and (value.Name is not "to" or value.returnType is method.returnType)
+		if isSame and value.parameters.Length is method.parameters.Length
 			return value
 	method
 Raw(function EmitFunction) Text

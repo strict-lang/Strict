@@ -185,7 +185,9 @@ IsAnswered(call Invocation, result VmValue) Boolean
 	constant trait = TypeEntry(TraitMethods.Checker, Name = HostedJson.Counted.TypeName)
 	Routes(List(TypeEntry) + trait).IsAnswered(Invocation(HostedJson.Counted, Instance = Doubled), Doubled) is false
 	if result.kind is strictError
-		return result.items.First.text.StartsWith("TraitHasNo") is false
+		reason = result.items.First.text
+		isOpen = call.MethodName is "to" and TraitMethods(types).IsTrait(Natives(types).TypeOf(call.TypeName))
+		return reason.StartsWith("TraitHasNo") is false and isOpen is false
 	if call.Instance.kind.StartsWith("Strict/") and call.MethodName is in ("Code", "Count", indexText, "Length")
 		return TraitMethods(types).IsTrait(Natives(types).TypeOf(call.TypeName)) is false
 	true

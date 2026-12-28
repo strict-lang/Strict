@@ -1,5 +1,7 @@
 has types List(TypeEntry)
 constant Coded = "Code"
+constant Generated = (Coded, "Members", "to HashCode")
+constant hashing = "Strict/HashCode"
 constant checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean", List(InstructionEntry))
 constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (checking, MethodEntry(checking, Name = "IsReady")))
 constant Half = TypeEntry(
@@ -43,6 +45,14 @@ IsTrait(type TypeEntry) Boolean
 		if value.instructions.Length is 0
 			return true
 	false
+IsNeeded(method MethodEntry) Boolean
+	TraitMethods(List(TypeEntry)).IsNeeded(checking)
+	TraitMethods(List(TypeEntry)).IsNeeded(CodedChecker.methods.Last) is false
+	TraitMethods(List(TypeEntry)).IsNeeded(Half.methods.First) is false
+	TraitMethods(List(TypeEntry)).IsNeeded(MethodEntry("to", request.members, "Strict/Number", List(InstructionEntry)))
+	TraitMethods(List(TypeEntry)).IsNeeded(MethodEntry("to", request.members, hashing, List(InstructionEntry))) is false
+	isHash = method.Name is "to" and method.returnType is hashing
+	isHash is false and method.Name is not in Generated and method.instructions.Length is 0
 HasBody(candidate TypeEntry, name Text) Boolean
 	TraitMethods(List(TypeEntry)).HasBody(Half, "IsChecked")
 	TraitMethods(List(TypeEntry)).HasBody(Half, "IsReady") is false
@@ -65,7 +75,7 @@ HasAnyBody(candidate TypeEntry, trait TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).HasAnyBody(request, Checker) is false
 	TraitMethods(List(TypeEntry)).HasAnyBody(codedHolder, CodedChecker) is false
 	for trait.methods
-		if value.instructions.Length is 0 and value.Name is not Coded and HasBody(candidate, value.Name)
+		if IsNeeded(value) and HasBody(candidate, value.Name)
 			return true
 	false
 Holders(trait TypeEntry) List(TypeEntry)

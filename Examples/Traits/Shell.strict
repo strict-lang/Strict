@@ -5,6 +5,8 @@ Weigh Number
 	Shell(Parcel(3), 1).Weigh is 4
 	Shell(weighed = Crate(Parcel(3)), extra = 2).Weigh is 8
 	Shell(extra = 2, weighed = Parcel(1)).Weigh is 3
+	Shell(Bale(2), 1).Members.Length is 2 and Shell(Bale(2), 1).Code is "Shell(2, 1)"
+	(Shell(Bale(2), 1) to HashCode).number is not (Shell(Bale(3), 1) to HashCode).number
 	weighed.Weigh + extra
 Pick(other Weighed) Weighed
 	Shell(Parcel(3), 1).Pick(Parcel(5)).Weigh is 5

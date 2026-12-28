@@ -2,6 +2,8 @@ has function EmitFunction
 has position Number
 constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", (InstructionEntry.LoadText(0, "q"), InstructionEntry.Return(0)))
 constant Shown = TypeEntry("Strict/Shown", List(MemberEntry), List(MethodEntry) + Texting)
+constant Unwritten = MethodEntry(Texting, instructions = List(InstructionEntry))
+constant Unknown = MethodEntry("to", List(MemberEntry), TypeName.None, List(InstructionEntry))
 constant narrowing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shown"), InstructionEntry.Invoke(1, ("Strict/Error", "to", "Strict/Text"), List(Number), 0))
 constant Narrowed = EmitFunction(List(TypeEntry) + Shown, Shown, MethodEntry("Run", List(MemberEntry) + MemberEntry("shown", "Strict/Shown", List(InstructionEntry), false), "None", narrowing))
 constant garden = ("Title", "Bench_Stone_Grain", "Bench_Stone_Flour")
@@ -27,8 +29,13 @@ IsOwn(owner Text, target Text) Boolean
 	TextConversions(TextOps.Quoting, 1).IsOwn("Quoted", "Strict/Number")
 	TextConversions(TextOps.Quoting, 1).IsOwn("Quoted", "Strict/Text") is false
 	TextConversions(TextOps.Quoting, 1).IsOwn(TypeName.Number, "Strict/Text") is false
-	own = function.TypeOf(owner).Callee("to", 0, TypeEntry.ShortName(target), List(Text))
-	owner is not TypeName.Text and own.instructions.Length > 0
+	constant open = EmitFunction(Traits.Weighing, Traits.Weighing.First, Traits.Tonnes)
+	TextConversions(open, 0).IsOwn("Checker", TypeName.Number)
+	TextConversions(open, 0).IsOwn("Checker", "Strict/Text") is false
+	type = function.TypeOf(owner)
+	own = type.Callee("to", 0, TypeEntry.ShortName(target), List(Text))
+	isOpen = own.returnType is not TypeName.None and Traits(function.types, function.typeIndex).IsTrait(type)
+	owner is not TypeName.Text and (own.instructions.Length > 0 or isOpen)
 Printable(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Printable("Number") is "Number"
 	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "lanes3"

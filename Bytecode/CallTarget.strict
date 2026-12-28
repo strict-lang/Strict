@@ -107,28 +107,33 @@ OtherSignature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	Plain.OtherSignature("Length", "Text", "Number", List(Text)) is ("Strict/Text", "Length", "Strict/Number")
 	Plain.OtherSignature("Text", "Texts", "Number", List(Text))(1) is "Text"
 	Plain.OtherSignature("Greeter", "Greeter", "Greeter", List(Text))(3) is "text"
+	constant held = CallTarget(NoTypes, Greeter, "Strict/H(T)", List(Text))
+	held.OtherSignature("to", "Greeter", held.TypeName, List(Text)).Last is "Strict/H"
 	short = TypeEntry.ShortName(type)
 	if name is short or short.StartsWith(name + "(")
 		return (FullName(type), Implicit.From, type) + FromNames(type, argumentTypes)
-	(FullName(type), name, FullName(returnType)) + Declare(type, name, argumentTypes, "")
+	returned = name is "to" and returnType is TypeName then fullName.Split("(").First else FullName(returnType)
+	(FullName(type), name, returned) + Declare(type, name, argumentTypes, "")
 ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	Plain.ParameterTypes("Greeter", "Greeter", List(Text)) is ("Text")
 	Adder.ParameterTypes("Add", "C", List(Text)) is ("Numbers")
 	Colored.ParameterTypes("Color", "Color", ("Number", "Number", "Number")) is ("ColorValue")
 	Plain.ParameterTypes("Length", "Text", List(Text)).Length is 0
 	Counting.ParameterTypes("Twice", "Count", List(Text) + "Number") is ("Number")
+	Tinted.ParameterTypes("Tint", "Tint(Meter)", ("Number", "Number")) is ("Number", "Number")
 	optioned.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
 	ownOptions.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
 	Counting.ParameterTypes("IsNearlyEqual", "Count", List(Text) + "Count") is ("Count")
 	short = TypeEntry.ShortName(type)
-	declared = Declare(type, name is in (type, short) then Implicit.From else name, argumentTypes, typesText)
+	isMade = name is in (type, short, Implicit.From) or short.StartsWith(name + "(")
+	declared = Declare(type, isMade then Implicit.From else name, argumentTypes, typesText)
 	isUndeclared = type is TypeName then Header(name).tokens.Length is 0 else declared.Length is 0
-	if name is not in (type, short, Implicit.From) and isUndeclared and types.Inherit(type, name) is not ""
+	if isMade is false and isUndeclared and types.Inherit(type, name) is not ""
 		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf(parsable).TypeOf(name) is not ""
 		return Declare(isParsable then parsable else "Any", name, argumentTypes, typesText)
 	if type is TypeName and Header(name).tokens.Length > 0
 		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ResolvedTypes(types.ParameterScope(type))
-	if name is not in (type, short, Implicit.From) or declared.Length > 0
+	if isMade is false or declared.Length > 0
 		return declared
 	known = types.MembersOf(type)
 	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
@@ -174,15 +179,17 @@ Declare(type Text, name Text, argumentTypes Texts, suffix Text) Texts
 	Counting.Declare("Count", "Twice", List(Text) + "Number", typesText) is ("Number")
 	Tinted.Declare("Tint", Implicit.From, ("Number", "Number"), "") is ("red", "green")
 	Tinted.Declare("Tint", Implicit.From, ("Text", "Number"), "") is ("text", "more")
+	CallTarget(Plain, types = Indexing.Collecting).Declare("Desk", Implicit.From, List(Text) + "Bytes", "") is ("numbers")
 	Tinted.Signature("Tint", "Tint", "Tint", ("Number", "Number")).Last is "green"
 	scope = types.ParameterScope(type)
 	members = types.MembersOf(type)
 	overloads = Overloads(types)
-	isMade = name is Implicit.From and argumentTypes.Length > 0 and argumentTypes is members.types
+	isListed = Indexing(types).IsCollected(type, argumentTypes)
+	isMade = name is Implicit.From and argumentTypes.Length > 0 and (isListed or argumentTypes is members.types)
 	taken = isMade then types.ParameterNames(scope.TypeOf(name + typesText)) else argumentTypes
 	isTaken = overloads.Fits(taken, argumentTypes, type, true) or overloads.Ordinal(type, name, argumentTypes, true) >= 0
 	if isMade and isTaken is false
-		return suffix is typesText then argumentTypes else members.names
+		return suffix is typesText then members.types else members.names
 	ordinal = overloads.Chosen(type, name, argumentTypes)
 	if ordinal >= 0
 		return types.ParameterNames(scope.TypeAt(name + suffix, ordinal))

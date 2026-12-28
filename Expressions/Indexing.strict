@@ -25,6 +25,14 @@ constant Sample = Indexing(KnownTypes.Sample)
 constant Varied = Scope(("others", "names", "other"), ("Numbers", "Texts", "Number"))
 constant paired = "List(Texts, Tag)"
 constant Ends = ("First", "Last")
+constant Collecting = KnownTypes(
+	"Desk",
+	Scope("numbers", "Numbers"),
+	KnownTypes.NoMembers,
+	Scope(("from", fromTypes), ("given", "Size"))
+)
+constant fromTypes = "from types"
+constant Open = (TypeName.Generic, TypeName.Any, TypeName.List)
 IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	Indexing(KnownTypes.Sample).IsIndexed("Count", "number", 1)
 	Triggers.IsIndexed("Trigger", "Position", 1)
@@ -56,6 +64,23 @@ Hold(call Node, scope Scope) Text
 		return ""
 	isIndexed = IsIndexed(self, call.text, call.children.Length)
 	isIndexed then types.ElementType(types.DeclaredType(self, call.text, InheritedDepth)) else ""
+IsCollected(owner Text, arguments Texts) Boolean
+	Indexing(Collecting).IsCollected("Desk", List(Text) + "List(Size, Number)")
+	(Indexing(Collecting).IsCollected("Desk", List(Text) + "Size") or Sample.IsCollected("Count", "Numbers")) is false
+	constant words = Scope(("from", fromTypes), ("words", "Texts"))
+	Indexing(KnownTypes(Collecting, parameters = words)).IsCollected("Desk", List(Text) + "Numbers") is false
+	members = types.MembersOf(owner).types
+	lists = ListFits(types)
+	if members.Length is not 1 or arguments.Length is not 1
+		return false
+	scope = types.ParameterScope(owner)
+	if (lists.IsList(arguments.First) and lists.IsList(members.First)) is false or scope.TypeOf(fromTypes) is ""
+		return false
+	for scope.names
+		isOpen = scope.types(index) is in Open or scope.types(index).StartsWith("Iterator")
+		if value is fromTypes and (isOpen or lists.IsList(scope.types(index)))
+			return false
+	true
 Narrow(arguments Texts) Texts
 	Sample.Narrow((TypeName.Text, TypeName.Number)) is (TypeName.Text, "Byte")
 	constant telling = Scope(("Tell", "Tell types", "Tell", "Tell types"), ("text", "Text", "bytes", "Bytes"))

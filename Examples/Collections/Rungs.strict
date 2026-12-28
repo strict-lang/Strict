@@ -1,0 +1,22 @@
+has numbers
+from(length WordLength)
+	Rungs((WordLength(9), 5)).numbers is (9, 5)
+	Rungs((WordLength(4), WordLength(5))).numbers is (4, 5)
+	Rungs(WordLength(3)).numbers is (3, 1)
+	Rungs((length.number, 1))
+Tell Text
+	Rungs((5, 6)).Tell is "56"
+	Join(numbers)
+Join(words Texts) Text
+	Rungs((1, 2)).Join((3, 4)) is "34"
+	words(0) + words(1)
+Weigh(text) Number
+	Rungs((1, 2)).Weigh("abc") is 3
+	text.Length
+Weigh(bytes Bytes) Number
+	Rungs((1, 2)).Weigh(7) is 8
+	Rungs((1, 2)).Weigh((7, 5)) is 9
+	bytes.Length + bytes(0)
+Last Number
+	Rungs((5, 6)).Last is 7
+	Weigh(numbers(1))

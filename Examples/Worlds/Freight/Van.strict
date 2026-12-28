@@ -1,0 +1,9 @@
+has Heavy
+has wheels Number
+has spare Number
+Lift Number
+	Van(1, 2).Lift is 5
+	wheels + spare * 2
+to Number
+	Van(1, 2) to Number is 5
+	wheels + spare * 2

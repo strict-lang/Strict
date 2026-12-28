@@ -1,0 +1,14 @@
+has Heavy
+has layers Number
+has extra Number
+Lift Number
+	Cart(1, 2).Lift is 3
+	layers + extra
+to Number
+	Cart(1, 2) to Number is 3
+	Cart(1, 2).Told(Cart(3, 4)) is 7
+	Cart(1, 2).Told(Van(1, 2)) is 5
+	layers + extra
+Told(heavy) Number
+	Cart(1, 2).Told(Van(2, 2)) is 6
+	heavy to Number

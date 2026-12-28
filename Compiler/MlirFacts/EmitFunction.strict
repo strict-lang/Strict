@@ -43,7 +43,13 @@ Symbol Text
 IsForeign Boolean
 	ForeignCall.Adder.IsForeign and ForeignCall.Counting.IsForeign
 	ForeignCall.Adder.IsForeign and Counter.IsForeign is false
-	ForeignMethod(type, method).IsForeign
+	EmitFunction(Traits.Weighing, Traits.Weighing.First, Traits.Tonnes).IsForeign
+	EmitFunction(Traits.Weighing.Slice(0, 2), Traits.Weighing.First, Traits.Tonnes).IsForeign is false
+	EmitFunction(Traits.Weighing, Traits.Weighing.First, TextConversions.Unwritten).IsForeign is false
+	EmitFunction(Traits.Weighing, Traits.Weighing.First, TextConversions.Unknown).IsForeign is false
+	isPlain = method.returnType is in ("Strict/Text", TypeName.None)
+	isOpen = method.Name is "to" and isPlain is false and method.instructions.Length is 0
+	ForeignMethod(type, method).IsForeign or isOpen and Traits(types, typeIndex).Implementers(value).Length > 0
 ForeignName Text
 	ForeignCall.Adder.ForeignName is "Adder_Add"
 	ForeignCall.Adder.ForeignName is "Adder_Add"

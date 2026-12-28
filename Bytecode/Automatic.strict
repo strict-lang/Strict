@@ -18,6 +18,7 @@ constant quote = "\t\""
 constant code = "Code"
 constant codeHeader = "Code Text"
 constant toHashCode = "to HashCode"
+constant headers = ("Members Variables", codeHeader, toHashCode)
 constant isNearlyEqual = "IsNearlyEqual"
 Lines(names Texts) Texts
 	Point.Lines(List(Text)) is Point.lines
@@ -35,11 +36,15 @@ Lines(names Texts) Texts
 			result = result + Generate(value)
 	result
 Dispatch(names Texts) Texts
-	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Names) is ("Area Number", codeHeader)
+	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Names).Slice(1, 3) is headers
 	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Wanted).Length is 1
 	Point.Dispatch(Names) is Point.Lines(Names)
-	result = Lines(names)
-	code is in names and TypeShape(lines).IsTrait and codeHeader is not in result then result + codeHeader else result
+	mutable result = Lines(names)
+	if TypeShape(lines).IsTrait
+		for headers
+			if Generating(index) is in names and value is not in result
+				result = result + value
+	result
 Reach(names Texts) Number
 	Point.Reach(List(Text) + code) is 1
 	Point.Reach(List(Text) + "Area") is -1
@@ -53,7 +58,7 @@ Generate(name Text) Texts
 	Sized.Generate("Validated").Last is "\tvalue"
 	Point.Generate(code).First is codeHeader
 	if name is "Members"
-		return List(Text) + "Members Variables" + Described
+		return List(Text) + headers.First + Described
 	if name is in (toHashCode, code)
 		return name is code then List(Text) + codeHeader + Coded else List(Text) + toHashCode + Hashed
 	name is isNearlyEqual then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
@@ -152,11 +157,13 @@ MemberCode(line Text) Text
 Stored Texts
 	Point.Stored is ("has X Number", "mutable Y Number")
 	Automatic(("has x Number", "has Counter"), "S", Instantiation(Closeness.Nested.types)).Stored is ("has x Number")
+	Automatic(("has counter", "has Inner Counter"), "S", Instantiation(Closeness.Nested.types)).Stored.Length is 2
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMemberLine(value) and value.StartsWith("constant ") is false
 			type = Header(value).DeclaredType(1)
-			isTrait = instantiation.types.ParameterScope(type).TypeOf(" trait") is "true"
+			isImplemented = type is iteratorText or value is "has " + type
+			isTrait = isImplemented and instantiation.types.ParameterScope(type).TypeOf(" trait") is "true"
 			if type is not "Logger" and isTrait is false
 				value
 Header(line Text) HeaderTokens

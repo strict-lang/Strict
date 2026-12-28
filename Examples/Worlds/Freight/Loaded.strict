@@ -1,0 +1,9 @@
+has label Text
+has numbers
+has heavy
+Reach Number
+	Loaded(Character("k"), Range(1, 4), Cart(3, 1)).Reach is 4
+	label.Length + numbers.Length
+Tell(character, range) Text
+	Loaded("a", 5, Cart(3, 1)).Tell(Character("b"), Range(2, 4)) is "(b, (2, 3), (3, 1))"
+	Loaded(character, range, heavy) to Text
