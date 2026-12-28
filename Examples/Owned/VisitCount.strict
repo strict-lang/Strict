@@ -1,0 +1,26 @@
+mutable seen Number
+Visit(count Number) Number
+	VisitCount(3).Visit(2) is 5
+	seen = seen + count
+	seen
+Guide(rounds Number) Numbers
+	VisitCount(0).Guide(3) is (1 + 2 + 3, 3) and VisitCount(5).Guide(2) is (6 + 7, 7)
+	mutable visits = VisitCount(seen)
+	mutable total = 0
+	for rounds
+		total = total + VisitGuide.Lead(visits, 1)
+	(total, visits.seen)
+Place(rounds Number) Numbers
+	VisitCount(0).Place(3) is (2 + 4 + 6, 6)
+	mutable visits = VisitCount(seen)
+	mutable total = 0
+	for rounds
+		total = total + VisitGuide.Lead(count = 2, visits = visits)
+	(total, visits.seen)
+Nest(rounds Number) Numbers
+	VisitCount(0).Nest(2) is (3 + 6, 6)
+	mutable visits = VisitCount(seen)
+	mutable total = 0
+	for rounds
+		total = total + VisitGuide.Repeat(visits, 3)
+	(total, visits.seen)

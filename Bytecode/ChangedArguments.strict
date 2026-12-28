@@ -1,7 +1,7 @@
 has values ValueCodegen
 has method Text
 constant Store = InstructionType.StoreRegisterToVariable
-constant painting = ChangedArguments(
+constant Painting = ChangedArguments(
 	ValueCodegen(
 		TypeInference(
 			KnownTypes(
@@ -28,32 +28,33 @@ constant paintText = Node(NodeKind.Member, "Paint", (Node(NodeKind.Identifier, "
 constant Short = Node(NodeKind.Member, "Paint", (Node(NodeKind.Identifier, "painter"), ValueCodegen.One))
 constant paintCall = Node(NodeKind.Call, "Paint", Node(NodeKind.Identifier, "ticker"))
 constant repaint = Node(NodeKind.Member, "Painter", Paint.children)
+constant Named = FileCheck.Parse("painter.Paint(ticker = ticker, count = 1)")
 Positions(type Text, name Text) Numbers
-	painting.Positions("Painter", "Paint") is (1)
-	painting.Positions("Ticker", "Next").Length is 0
+	Painting.Positions("Painter", "Paint") is (1)
+	Painting.Positions("Ticker", "Next").Length is 0
 	repaint.text is "Painter"
 	repaint.Kind is NodeKind.Member
-	painting.StoredBack(Short, Holding.At(1), Holding.Declare("painter mutable", Keyword.Mutable)).instructions.Length is 0
+	Painting.StoredBack(Short, Holding.At(1), Holding.Declare("painter mutable", Keyword.Mutable)).instructions.Length is 0
 	for values.inference.types.ParameterNames(values.inference.types.ParameterScope(type).TypeOf(name + " types"))
 		if value is not "" and Changes.HasChanges(values.inference.types.ParameterScope(value.Trim))
 			index
 Owner(call Node, block CodeBlock) Text
-	painting.Owner(Paint, Holding) is "Painter"
-	painting.Owner(Constructing, Holding) is "Painter"
-	painting.Owner(paintCall, Holding) is not "Paint"
+	Painting.Owner(Paint, Holding) is "Painter"
+	Painting.Owner(Constructing, Holding) is "Painter"
+	Painting.Owner(paintCall, Holding) is not "Paint"
 	Holding.scope.TypeOf("ticker") is "Ticker"
-	painting.StoredBack(Paint, Holding.At(1), Holding).instructions.Length is 1
-	painting.StoredBack(Paint, Holding.At(1), Immutable).instructions.Length is 0
-	painting.StoredBack(paintText, Holding.At(1), Holding).instructions.Length is 0
-	painting.StoredBack(Constructing, Holding.At(1), Holding).instructions.Length is 0
+	Painting.StoredBack(Paint, Holding.At(1), Holding).instructions.Length is 1
+	Painting.StoredBack(Paint, Holding.At(1), Immutable).instructions.Length is 0
+	Painting.StoredBack(paintText, Holding.At(1), Holding).instructions.Length is 0
+	Painting.StoredBack(Constructing, Holding.At(1), Holding).instructions.Length is 0
 	if values.ArgumentStart(call) > 0
 		return values.TypeOf(call.children(0), block)
 	values.inference.types.IsKnown(call.text) then call.text else values.target.TypeName
 StoreAll(block CodeBlock) CodeBlock
-	painting.StoreAll(CodeBlock.Empty).instructions.Length is 0
+	Painting.StoreAll(CodeBlock.Empty).instructions.Length is 0
 	Immutable.scope.TypeOf("painter") is "Painter"
 	Immutable.scope.TypeOf("ticker") is "Ticker"
-	painting.StoredBack(repaint, Holding.At(1), Holding).instructions.Length is 1
+	Painting.StoredBack(repaint, Holding.At(1), Holding).instructions.Length is 1
 	header = values.target.Header(method)
 	bodies = MethodBodies(TypeEntry.ShortName(values.target.TypeName), values.target.shape, values.inference)
 	mutable stored = block
@@ -61,14 +62,22 @@ StoreAll(block CodeBlock) CodeBlock
 		loaded = stored.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, stored.register, value))
 		stored = loaded.Stored("changed_" + header.ParameterNames.Index(value))
 	stored
+Place(call Node, start Number, block CodeBlock) Node
+	Painting.Place(Paint, 1, Holding) is Paint
+	Painting.Place(Named, 1, Holding) to Text is "painter.Paint(1, ticker)"
+	Painting.StoredBack(Named, Holding.At(1), Holding).instructions.First.payload is (3, -1)
+	isNamed = call.children.Length > start and call.children.Last.Kind is NodeKind.Reassignment
+	isNamed then NamedArguments(values).Default(call, Owner(call, block), start, block.scope) else call
 StoredBack(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
-	painting.StoredBack(Paint, Holding.At(1), Holding).instructions.First.payload is (3, -1)
-	painting.StoredBack(Paint, Holding.At(1), CodeBlock.Empty.Declare("ticker", "Ticker")).instructions.Length is 0
+	Painting.StoredBack(Paint, Holding.At(1), Holding).instructions.First.payload is (3, -1)
+	Painting.StoredBack(Paint, Holding.At(1), CodeBlock.Empty.Declare("ticker", "Ticker")).instructions.Length is 0
 	start = values.ArgumentStart(call)
-	isConstructed = start is 0 and values.inference.types.IsKnown(call.text)
+	isTyped = ConstantCalls(values.inference).IsTypeConstructor(call)
+	isConstructed = isTyped or start is 0 and values.inference.types.IsKnown(call.text)
+	placed = Place(call, start, block)
 	mutable stored = invoked
 	for Positions(TypeEntry.ShortName(Owner(call, block)), isConstructed then "from" else method)
-		argument = start + value < call.children.Length then call.children(start + value) else call
+		argument = start + value < placed.children.Length then placed.children(start + value) else call
 		if argument.Kind is NodeKind.Identifier and block.scope.TypeOf(argument.text + " mutable") is not ""
 			stored = stored.Add(InstructionEntry.Named(Store, invoked.Result + 2 + value, argument.text))
 	stored

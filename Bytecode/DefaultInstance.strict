@@ -88,7 +88,7 @@ Call(node Node, block CodeBlock) CodeBlock
 		return values.InstanceCall(instanced, block)
 	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and values.IsTypeName(node.children(0), block)
 		typed = TypedReceiver(arranged)
-		return ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
+		return ErrorCodegen(values).Validate(node, block, ChangedInstance(values, typed.text).Send(typed, block))
 	values.Replacing(arranged, block)
 Long(node Node, block CodeBlock) Node
 	Boxing.Long(FileCheck.Parse("Area + Area(2)"), CodeBlock.Empty) to Text is "Size.Area + Size.Area(2)"
@@ -159,7 +159,7 @@ Construct(node Node, block CodeBlock) CodeBlock
 	if replaced is not arranged and (source.Kind is not NodeKind.Identifier or values.IsMethodCall(source, block))
 		return Copy(node, arranged, block)
 	typed = Node(NodeKind.MethodCall, node.text, List(Node) + node.children(0) + replaced.children, node.line)
-	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
+	ErrorCodegen(values).Validate(node, block, ChangedInstance(values, typed.text).Send(typed, block))
 Copy(node Node, arranged Node, block CodeBlock) CodeBlock
 	Owned.Copy(Node("MethodCall", "Bag", Node("Type", "Bag")), Node("Call", "Bag", Counting), CodeBlock.Empty).Result > 0
 	Kits.Copy(kitCall, kitBag, kitBlock).scope.Has("replaced0", "Kit/Bag")
@@ -173,7 +173,7 @@ Copy(node Node, arranged Node, block CodeBlock) CodeBlock
 	call = Node(NodeKind.Call, node.children(0).text, List(Node) + Node(NodeKind.Identifier, name) + rest)
 	renamed = ConversionCodegen(values).Replace(call)
 	typed = Node(NodeKind.MethodCall, node.text, List(Node) + node.children(0) + renamed.children, node.line)
-	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, stored.WithNextId, -1, values.TypeOf(typed, stored)))
+	ErrorCodegen(values).Validate(node, block, ChangedInstance(values, typed.text).Send(typed, stored.WithNextId))
 Instance(node Node, block CodeBlock) Node
 	bagged.Instance(Counting, CodeBlock.Empty).children(0).Kind is NodeKind.Call
 	bagged.Instance(plainly, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier

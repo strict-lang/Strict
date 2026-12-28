@@ -69,6 +69,7 @@ constant madeBranch = BodyParser(madeHead + "\ta = b" + "\tif b > 3" + "\t\tretu
 constant madeHead = ("has a Number", "from(b Number)")
 constant madeValue = BodyParser(madeHead + "\tb + 1").Method(2)
 constant madeLast = BodyParser(madeHead + "\ta = b").Method(2)
+constant paintCall = FileCheck.Parse("Painter.Paint(1, ticker)")
 Finish(body Node) Node
 	making.Finish(madeBranch).children.Last.text is "a"
 	making.Finish(BodyParser(madeHead + "\ta = 5").Method(2)).children.Last.text is "a"
@@ -138,6 +139,10 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
 	current = isOwn then values.Expression(Instance, block).Stored(this) else block
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)
+Send(call Node, block CodeBlock) CodeBlock
+	Ticked.Send(Calling, Holding).instructions.First.kind is InstructionType.Invoke
+	ChangedArguments.Painting.values.Call(paintCall, ChangedArguments.Holding).instructions.Last.texts is ("ticker")
+	Back(call, values.Invoke(call, block, -1, values.TypeOf(call, block)), block)
 Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
 	Ticked.Back(Calling, Holding.At(1), Mutables).instructions.Length is 1
 	nexting.Unpack(CodeBlock.Empty.At(1)).instructions.Length is 5

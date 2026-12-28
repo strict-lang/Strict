@@ -245,7 +245,8 @@ Replacing(node Node, block CodeBlock) CodeBlock
 	mutable children = node.children
 	children(0) = Node(NodeKind.Identifier, name)
 	renamed = ConversionCodegen(value).Replace(Node(node.Kind, node.text, children, node.line))
-	ErrorCodegen(value).Validate(node, block, Invoke(renamed, stored.WithNextId, -1, TypeOf(node, block)))
+	invoked = Invoke(renamed, stored.WithNextId, -1, TypeOf(node, block))
+	ErrorCodegen(value).Validate(node, block, ChangedArguments(value, node.text).StoredBack(renamed, invoked, stored))
 IsTypeName(node Node, block CodeBlock) Boolean
 	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty)
 	Plain.IsTypeName(NoNode, CodeBlock.Empty) is false

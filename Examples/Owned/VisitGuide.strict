@@ -1,0 +1,10 @@
+has bonus = 0
+Lead(visits VisitCount, count Number) Number
+	VisitGuide(4).Lead(VisitCount(1), 2) is 7
+	visits.Visit(count) + bonus
+Repeat(visits VisitCount, times Number) Number
+	VisitGuide.Repeat(VisitCount(1), 2) is 3
+	mutable last = 0
+	for times
+		last = VisitGuide.Lead(visits, 1)
+	last
