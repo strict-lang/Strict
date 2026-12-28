@@ -1,0 +1,10 @@
+has size Number
+Tell(left Number, word Text, count = 9) Text
+	Crier(5).Tell(1, "b", count = 3) is "1b3"
+	Crier(5).Tell(1, word = "b") is "1b9"
+	Crier(5).Tell(1, count = 8, word = "b") is "1b8"
+	Crier(5).Tell(count = 7, word = "e", left = 4) is "4e7"
+	left + word + count
+Own Text
+	Crier(5).Own is "1b3 1c9 5e7"
+	Tell(1, "b", count = 3) + " " + Tell(1, word = "c") + " " + Tell(count = 7, word = "e", left = size)

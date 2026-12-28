@@ -1,5 +1,9 @@
 constant Moved = Parser(Tokenizer("a.Go(1, y = 2)").Tokens).Parse
 constant Misnamed = Parser(Tokenizer("count.Spread(area, sise = size)").Tokens).Parse
+constant late = Parser(Tokenizer("Kept(left = 1, 3)").Tokens).Parse
+constant twice = Parser(Tokenizer("A(y = 1, y = 2)").Tokens).Parse
+constant namedTwice = "ArgumentNamedTwice: "
+constant inCall = " in "
 constant swapped = Parser(Tokenizer("Framed(border = 10, inner = 2)").Tokens).Parse
 Place(call Node, names Texts) Node
 	NamedParameters.Place(swapped, ("inner", "border")) to Text is "Framed(2, 10)"
@@ -19,14 +23,46 @@ Pick(call Node, name Text, at Number) Node
 			return value.children(1)
 	isPlain = at < call.children.Length then call.children(at).Kind is not NodeKind.Reassignment else false
 	isPlain then call.children(at) else Node(NodeKind.Missing, name)
+Order(call Node) Text
+	NamedParameters.Order(Moved) is ""
+	NamedParameters.Order(late).StartsWith("PositionalArgumentAfterNamed: Kept(left = 1, 3)")
+	NamedParameters.Order(twice).StartsWith("ArgumentNamedTwice: y in A(y = 1, y = 2)")
+	mutable named = List(Mutable(Text))
+	for call.children
+		if value.Kind is NodeKind.Reassignment
+			name = value.children(0).text
+			if name is in named
+				return namedTwice + name + inCall + call
+			named.Add(name)
+		else if named.Length > 0 and value.Kind is not NodeKind.Missing
+			return "PositionalArgumentAfterNamed: " + call + ", write " + value + " before " + named.First + " or name it too"
+	""
+Count(call Node, names Texts, fewest Number) Number
+	NamedParameters.Count(Moved, ("x", "y"), 2) is 2 and NamedParameters.Count(Moved, ("x", "y"), 1) is 1
+	NamedParameters.Count(swapped, ("inner", "border"), 2) is 2
+	mutable given = 0
+	for call.children
+		at = value.Kind is NodeKind.Reassignment then names.Index(value.children(0).text) else 0
+		isGiven = value.Kind is not NodeKind.Reassignment or at >= 0 and at < fewest
+		if isGiven and (index > 0 or call.Kind is not NodeKind.MethodCall)
+			given = given + 1
+	given
 Issue(call Node, owner Text, parameters Texts) Text
 	NamedParameters.Issue(Moved, "A", ("x", "y")) is ""
 	NamedParameters.Issue(Moved, "A", ("x", "z")) is "ParameterNotFound: A.Go has no parameter y"
 	NamedParameters.Issue(Moved, "A", List(Text)) is ""
+	NamedParameters.Issue(Moved, "A", ("y", "x")) is namedTwice + "y in a.Go(1, y = 2) is already given by its position"
+	NamedParameters.Issue(Parser(Tokenizer("A(copied, x = 2)").Tokens).Parse, "A", ("x", "y")) is ""
 	NamedParameters.Issue(Parser(Tokenizer("A(1, y = 2)").Tokens).Parse, "A", List(Text) + "x") is ""
-	if parameters.Length is 0 or call.Kind is not NodeKind.MethodCall
+	if parameters.Length is 0 or NodeKind.Reassignment is not in call.Kinds
 		return ""
+	isMade = call.text is owner
+	positional = call.Kinds.Index(NodeKind.Reassignment) - (call.Kind is NodeKind.MethodCall then 1 else 0)
 	for call.children
-		if value.Kind is NodeKind.Reassignment and value.children(0).text is not in parameters
-			return "ParameterNotFound: " + owner + "." + call.text + " has no parameter " + value.children(0).text
+		name = value.Kind is NodeKind.Reassignment then value.children(0).text else ""
+		if name is not "" and name is not in parameters and isMade is false
+			return "ParameterNotFound: " + owner + "." + call.text + " has no parameter " + name
+		at = parameters.Index(name)
+		if at >= 0 and at < positional and (isMade and positional is 1) is false
+			return namedTwice + name + inCall + call + " is already given by its position"
 	""

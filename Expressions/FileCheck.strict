@@ -200,9 +200,13 @@ UnknownMembers(call Node) Texts
 	Counting.UnknownMembers(Node(NodeKind.Member, "in")).Length is 0
 	if call.Kind is NodeKind.Binary and call.text is "in"
 		return List(Text) + ("InMustFollowIs: write " + call.children(0) + " is in " + call.children(1))
+	misplaced = call.Kind is in (NodeKind.Call, NodeKind.MethodCall) then NamedParameters.Order(call) else ""
+	if misplaced is not ""
+		return List(Text) + misplaced
 	members = inference.types.MembersOf(call.text).names
+	isType = call.Kind is NodeKind.Call and inference.types.IsKnown(call.text)
 	for call.children
-		if call.Kind is NodeKind.Call and value.Kind is NodeKind.Reassignment and value.children(0).text is not in members
+		if isType and value.Kind is NodeKind.Reassignment and value.children(0).text is not in members
 			"MemberNotFound: " + call.text + "." + value.children(0).text
 IsCall(node Node) Boolean
 	Counting.IsCall(Parser(Tokenizer("count.Twice(1)").Tokens).Parse)

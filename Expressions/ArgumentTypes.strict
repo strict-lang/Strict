@@ -207,7 +207,7 @@ OwnCall(call Node, scope Scope, current Scope) Text
 		return Compare(call, inference.types.MembersOf(self).TypeOf(holder), call.text, Arguments(call, scope, current))
 	compared = isOwn then Compare(call, self, call.text, Arguments(call, scope, current)) else ""
 	isNamed = isOwn and compared is ""
-	isNamed then MemberConstants(inference).Misplace(call, self + "." + call.text, scope, current) else compared
+	isNamed then MemberConstants(inference).Name(call, self + "." + call.text, scope, current) else compared
 Copy(call Node, scope Scope, current Scope) Text
 	Sizing.Copy(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).EndsWith("use area itself")
 	Sizing.Copy(Copies(0), Counted, Counted) is Mixed
@@ -272,10 +272,10 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	Sizing.CountIssue(Grown, "Count.Grow", ("Area", "Size"), 2) is "ArgumentMissing: Count.Grow got 1 of 2"
 	Listing.CountIssue(Spread, "Count.Models", ("Area", "Size"), 0) is "TooManyArguments: Count.Models got 3 of 2"
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text) + "Any", 0) is "TooManyArguments: Couple got 2 of 1"
-	mutable given = 0
-	for call.children
-		if value.Kind is not NodeKind.Reassignment and (index > 0 or call.Kind is not NodeKind.MethodCall)
-			given = given + 1
+	parts = name.Split(".")
+	arguments = call.children.Length - (call.Kind is NodeKind.MethodCall then 1 else 0)
+	parameters = inference.types.ParametersOf(Owner(parts.First, parts.Last), parts.Last, arguments)
+	given = NamedParameters.Count(call, parameters, fewest)
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
 	valued = ValueFits(inference.types.names, inference.types.members, inference.types.parameters)
 	isBare = (isGeneric or valued.IsHollow(name)) and name.IndexOf(".") < 0
