@@ -1,0 +1,29 @@
+has values Numbers
+AfterReset(at Number) Number
+	RenewedSum((1, 2, 3)).AfterReset(1) is 3
+	RenewedSum((1, 2, 3)).AfterReset(5) is 6
+	RenewedSum(Weekly(100001)).AfterReset(90000) is 40002
+	mutable sum = 0
+	for values
+		sum = sum + value
+		if index is at
+			sum = 0
+	sum
+Columns(size Number) Numbers
+	RenewedSum((1, 2, 3, 4)).Columns(2) is (6, 8, 6, 8)
+	RenewedSum(Weekly(1600)).Columns(40).First is 200
+	RenewedSum(Weekly(1600)).Columns(40).Last is 199
+	for size * size
+		Column(index, size)
+Column(cell Number, size Number) Number
+	RenewedSum((1, 2, 3, 4)).Column(3, 2) is 8
+	column = cell % size
+	mutable sum = 0
+	for size
+		sum = sum + values(0)
+		sum = sum + values(index * size + column)
+	sum
+Weekly(count Number) Numbers
+	Weekly(8) is (1, 2, 3, 4, 5, 6, 7, 1)
+	for count
+		index % 7 + 1

@@ -62,6 +62,20 @@ constant readTail = (
 	InstructionEntry.Named(Store, 4, "sum"),
 	InstructionEntry.Jump(InstructionType.LoopEnd, 7)
 )
+constant resetTail = (
+	InstructionEntry.Named(Store, 4, "sum"),
+	MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 8)
+)
+constant ResetFunc = EmitFunction(
+	LoopSamples.Summing,
+	method = MethodEntry(
+		"Reset",
+		List(MemberEntry) + StepFacts.Items,
+		"Strict/Number",
+		LoopSamples.NumbersLoop + LoopSamples.ElementRead + LoopSamples.SumAdded + resetTail
+	)
+)
 constant ReadFunc = EmitFunction(
 	LoopSamples.Summing,
 	method = MethodEntry(
@@ -79,7 +93,16 @@ Op(name Text) Text
 	ReductionChoice(ReadFunc, 1).Op("sum") is ""
 	ReductionChoice(StepFacts.Doubling, 2).Op("forResult") is ""
 	isBool = KindFacts(function).VariableKind(position, name) is in ("Boolean", "Strict/Boolean")
-	isBool and Loads(name) is 0 then BooleanOp(name) else NumberOp(name)
+	isBool and Loads(name) is 0 then BooleanOp(name) else IsReset(name) then "" else NumberOp(name)
+IsReset(name Text) Boolean
+	ReductionChoice(ResetFunc, 1).NumberOp("sum") is add and ReductionChoice(ResetFunc, 1).Op("sum") is ""
+	ReductionChoice(ResetFunc, 1).IsReset("sum")
+	ReductionChoice(CommutedFunc, 1).IsReset("sum") is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is name
+			return true
+	false
 NumberOp(name Text) Text
 	ReductionChoice(SingleEmit.Summing.function, 2).NumberOp("sum") is add
 	ReductionChoice(MinFunc, 1).NumberOp("lo") is min
