@@ -2,6 +2,10 @@ has kept KeptInference
 constant Aged = KeptInference(KeptInference.Writing, stamps = List(Number) + 1)
 constant shapes = KeptInference.Writing.base.shapes
 constant renamed = Inferring(Aged.base, shapes = (TypeShape("Log(message Number)", "	1"), shapes.Last))
+constant resting = KeptInference(
+	KeptInference.Both, stamps = List(Number) + 1 + KeptInference.Both.stamps.Last, mentioned = List(Text) + "Known"
+)
+constant older = KeptInference(resting, base = Inferring(resting.base, shapes = renamed.shapes))
 constant untyped = TypeInference(KnownTypes(Aged.refined.types, methods = KnownTypes.NoMemberPair), Aged.refined.constants)
 IsSame(files Texts, path Text) Boolean slow
 	EditedInference(KeptInference.Writing).IsSame(KeptInference.Pair, "TextWriter.strict")
@@ -18,6 +22,38 @@ IsSame(files Texts, path Text) Boolean slow
 		if index >= InferenceDisk.MaxLeaves or IsBodyOnly(files, value < at then value else value + 1) is false
 			return false
 	true
+FindChanged(files Texts, current Numbers) Numbers slow
+	EditedInference(resting).FindChanged(KeptInference.Pair, KeptInference.Both.stamps) is List(Number) + 0
+	EditedInference(resting).FindChanged(KeptInference.Pair, resting.stamps).Length is 0
+	EditedInference(resting).FindChanged(KeptInference.Writer, List(Number) + 2).Length is 0
+	isFitting = kept.Fits(files) and kept.stamps.Length is current.Length
+	isFitting then InferenceCache.None.FindChanged(kept.stamps, current) else List(Number)
+IsFew(changed Numbers) Boolean
+	EditedInference(resting).IsFew(List(Number) + 0) and EditedInference(resting).IsFew(List(Number)) is false
+	changed.Length > 0 and changed.Length <= InferenceDisk.MaxLeaves
+CollectNames(files Texts, changed Numbers) Texts slow
+	constant logging = KeptInference.Empty.Mention(List(Text) + "Logger.strict")
+	constant found = EditedInference(resting).CollectNames(KeptInference.Pair, List(Number) + 0)
+	found is (List(Text) + "Known" + logging).Unique
+	EditedInference(resting).CollectNames(KeptInference.Writer, List(Number)).First is "TextWriter"
+	if IsFew(changed) is false
+		return kept.Mention(files)
+	mutable names = kept.mentioned
+	for changed
+		names = names + kept.Mention(List(Text) + files(value))
+	names.Unique
+RenewShapes(files Texts, changed Numbers) List(TypeShape) slow
+	EditedInference(resting).RenewShapes(KeptInference.Pair, List(Number) + 0) is resting.base.shapes
+	EditedInference(older).RenewShapes(KeptInference.Pair, List(Number) + 0) is resting.base.shapes
+	if IsFew(changed) is false
+		return Phases.Shapes(files)
+	mutable renewed = kept.base.shapes
+	for changed
+		shape = Callees.ShapeIn(files(value), files, kept.base.shapes)
+		if kept.Signature(shape.lines) is not kept.Signature(renewed(value).lines)
+			return Phases.Shapes(files)
+		renewed(value) = shape
+	renewed
 IsBodyOnly(files Texts, at Number) Boolean slow
 	EditedInference(Aged).IsBodyOnly(KeptInference.Pair, 0)
 	EditedInference(KeptInference(Aged, base = renamed)).IsBodyOnly(KeptInference.Pair, 0) is false

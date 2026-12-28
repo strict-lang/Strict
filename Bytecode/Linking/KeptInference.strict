@@ -36,12 +36,14 @@ Of(files Texts, path Text, isVerified = false) KeptInference
 	if at >= 0 and IsReusable(files, path, isVerified)
 		return Replaced(files, at)
 	rest = Rest(files, path)
-	isKept = IsKept(rest, isVerified)
-	names = isKept then mentioned else Mention(rest)
+	current = isVerified and Fits(rest) then stamps else Stamps(rest)
+	isKept = IsKept(rest, current)
+	edited = EditedInference(value)
+	names = isKept then mentioned else edited.CollectNames(rest, edited.FindChanged(rest, current))
 	name = ResolveCheck.TypeName(path)
 	if at < 0 or name is in names or name + "s" is in names or IsQualifying(files, path)
 		return at < 0 then KeptInference(value, joined = ResolveCheck.Inference(files)) else Mentioned(files, at)
-	(isKept then value else Fresh(rest, names)).Joined(files, at)
+	(isKept then value else Fresh(rest, names, current)).Joined(files, at)
 IsQualifying(files Texts, path Text) Boolean
 	Empty.IsQualifying(worlds, worlds.Last) and Empty.IsQualifying(worlds, worlds.First) is false
 	Empty.IsQualifying(Pair, "Logger.strict") is false
@@ -105,12 +107,12 @@ Replaced(files Texts, at Number) KeptInference
 	constScope = folders.RewriteConstants(shape.ConstantScope, at, raw.types.names)
 	constants = refined.constants.Slice(0, at) + constScope + refined.constants.Slice(at + 1, files.Length - at - 1)
 	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), constants))
-IsKept(rest Texts, isVerified = false) Boolean
-	loggers.IsKept(Writer) and Empty.IsKept(List(Text)) is false
-	loggers.IsKept(List(Text) + "Text.strict") is false
-	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer) is false
-	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer, true)
-	Fits(rest) then isVerified or Stamps(rest) is stamps else false
+IsKept(rest Texts, current Numbers) Boolean
+	loggers.IsKept(Writer, loggers.stamps) and Empty.IsKept(List(Text), List(Number)) is false
+	loggers.IsKept(List(Text) + "Text.strict", loggers.stamps) is false
+	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer, loggers.stamps) is false
+	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer, List(Number) + 1)
+	Fits(rest) and current is stamps
 Fits(rest Texts) Boolean
 	loggers.Fits(Writer) and loggers.Fits(Pair) is false and Empty.Fits(List(Text)) is false
 	folder is Directory.Current and rest is base.files
@@ -129,24 +131,30 @@ Mention(sources Texts) Texts
 	for sources
 		names = names + SourceFiles(".").Mention(value)
 	names
-Fresh(rest Texts, names Texts) KeptInference
+Fresh(rest Texts, names Texts, given = List(Number)) KeptInference
 	Empty.Fresh(Writer, List(Text)).refined is ResolveCheck.Inference(Writer)
-	Empty.Fresh(Writer, List(Text)).IsKept(Writer)
+	Empty.Fresh(Writer, List(Text)).IsKept(Writer, Empty.Stamps(Writer))
 	constant later = KeptInference(Both, stamps = List(Number) + 1 + Both.stamps.Last)
 	later.Fresh(Pair, List(Text)).refined is Both.refined and later.Fresh(Pair, List(Text)).raw is Both.raw
 	constant marked = KnownTypes(Both.refined.types, methods = KnownTypes.NoMemberPair)
 	constant reused = KeptInference(later, refined = TypeInference(marked, Both.refined.constants))
 	reused.Fresh(Pair, List(Text)).refined.types.methods.Last is KnownTypes.NoMemberPair.Last
-	current = Stamps(rest)
-	shapes = Phases.Shapes(rest)
+	current = given.Length is rest.Length then given else Stamps(rest)
+	changed = EditedInference(value).FindChanged(rest, current)
+	shapes = EditedInference(value).RenewShapes(rest, changed)
 	inferring = Inferring(rest, shapes, ResolveCheck.Generics(rest, shapes))
-	changed = Fits(rest) and stamps.Length is current.Length then InferenceCache.None.FindChanged(
-		stamps, current
-	) else List(Number)
 	isPartial = changed.Length > 0 and changed.Length <= InferenceDisk.MaxLeaves
 	inferred = isPartial then inferring.Renew(raw, changed) else inferring.Raw
 	typed = isPartial then inferring.RefineChanged(inferred, refined, changed) else inferring.Refine(inferred)
-	KeptInference(Directory.Current, inferring, current, inferred, typed, names, inferred)
+	KeptInference(
+		Directory.Current,
+		inferring,
+		current,
+		inferred,
+		typed,
+		isPartial then EditedInference(value).CollectNames(rest, changed) else names,
+		inferred
+	)
 Joined(files Texts, at Number) KeptInference
 	loggers.Joined(Swapped, 1).joined.types.names is ("TextWriter", "Logger")
 	shape = Callees.ShapeIn(files(at), base.files, base.shapes)
