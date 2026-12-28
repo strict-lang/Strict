@@ -43,42 +43,44 @@ IsEnding(step Texts) Boolean
 Crossing Dictionary(Text, Boolean)
 	"%s" is in Sample.Crossing and "%a" is in Sample.Crossing and "%c" is not in Sample.Crossing
 	"%v" is not in Sample.Crossing
-	mutable written = Dictionary(Text, Boolean)
+	mutable written = Dictionary(Text, Number)
 	mutable crossing = Dictionary(Text, Boolean)
+	mutable block = 1
 	for steps
-		for Fresh(value, written)
+		for Fresh(value, written, block)
 			crossing(value) = true
-		if IsEnding(value)
-			written = Dictionary(Text, Boolean)
-		else if IsWriting(value)
-			written(value(1)) = true
+		if IsWriting(value)
+			written(value(1)) = block
+		block = IsEnding(value) then block + 1 else block
 	crossing
-Fresh(step Texts, written Dictionary(Text, Boolean)) Texts
-	Flagged.Fresh(("addf", "%b", "%f", "%a"), Dictionary(("%f", true))) is ("%a")
-	Flagged.Fresh(("store", "%b", "$0", "%f"), Dictionary(("%f", true))) is ("%b", "$0")
+Fresh(step Texts, written Dictionary(Text, Number), block Number) Texts
+	Flagged.Fresh(("addf", "%b", "%f", "%a"), Dictionary(("%f", 1)), 1) is ("%a")
+	Flagged.Fresh(("addf", "%b", "%f", "%a"), Dictionary(("%f", 1)), 2) is ("%f", "%a")
+	Flagged.Fresh(("store", "%b", "$0", "%f"), Dictionary(("%f", 1)), 1) is ("%b")
 	start = IsWriting(step) then 2 else 1
 	for step
-		if index >= start and value is not in written
+		if index >= start and value.StartsWith(StepForward.Named) and (value is in written then written(value) else 0) < block
 			value
-IsUnread(name Text, later Dictionary(Text, Boolean), crossing Dictionary(Text, Boolean)) Boolean
-	Sample.IsUnread("%f", Dictionary(("%f", true)), Sample.Crossing)
-	Sample.IsUnread("%f", Dictionary(("%f", false)), Sample.Crossing) is false
-	Sample.IsUnread("%c", Dictionary(Text, Boolean), Sample.Crossing)
-	Sample.IsUnread("%s", Dictionary(Text, Boolean), Sample.Crossing) is false
-	name is in later then later(name) else name is not in crossing
+IsUnread(name Text, later Dictionary(Text, Number), block Number, crossing Dictionary(Text, Boolean)) Boolean
+	Sample.IsUnread("%f", Dictionary(("%f", 3)), 2, Sample.Crossing)
+	Sample.IsUnread("%f", Dictionary(("%f", 2)), 2, Sample.Crossing) is false
+	Sample.IsUnread("%c", Dictionary(("%c", 2)), 4, Sample.Crossing)
+	Sample.IsUnread("%s", Dictionary(Text, Number), 2, Sample.Crossing) is false
+	last = name is in later then later(name) else 0
+	last >= block then last > block else name is not in crossing
 Unread List(Boolean)
 	Flagged.Unread is (false, false, false, true)
 	StepUses(StepUses.Split(("addf %f %a %a", "addf %f %f %a", "return %f"))).Unread is (false, false, false)
 	crossing = Crossing
-	mutable later = Dictionary(Text, Boolean)
+	mutable later = Dictionary(Text, Number)
+	mutable block = 2
 	mutable unread = List(Mutable(Boolean))
 	for steps.Reverse
-		if IsEnding(value)
-			later = Dictionary(Text, Boolean)
-		unread.Add(IsWriting(value) and IsUnread(value(1), later, crossing))
+		block = IsEnding(value) then block + 2 else block
+		unread.Add(IsWriting(value) and IsUnread(value(1), later, block, crossing))
 		for value
-			if index > 0
-				later(value) = index is 1 and IsWriting(outer)
+			if index > 0 and value.StartsWith(StepForward.Named)
+				later(value) = index is 1 and IsWriting(outer) then block + 1 else block
 	unread
 Needed List(Texts)
 	Sample.Needed.Length is lines.Length
