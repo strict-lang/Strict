@@ -18,7 +18,6 @@ constant shapeStored = ("    %s2 = llvm.getelementptr %table[4] : (!llvm.ptr) ->
 constant shapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr", "    %n2 = llvm.getelementptr %s2[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %w2, %n2 : !llvm.ptr, !llvm.ptr")
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
 constant constantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
-constant inText = " in "
 constant keysText = "|keys"
 constant lineTag = "|gl|"
 constant number00 = "\\00"
@@ -120,12 +119,13 @@ Function(function EmitFunction, file Text) Texts
 	constant lined = EmitFunction(Calls.Shapes, method = Lined)
 	Counted.Function(lined, "Shape.strict").First.EndsWith("Shape.Run\\00Shape.strict\\005\\00" + llvmArray + "25 x i8>")
 	Counted.Function(lined, "Shap" + umlaut + ".strict").First.EndsWith("26 x i8>")
+	Counted.Function(lined, "Shape in a.strict").First.EndsWith("Shape in a.strict\\005\\00" + llvmArray + "30 x i8>")
 	location = TypeSource(function.type).Location(function.method.Name, file)
 	valued = Valued(function)
 	first = function.FirstLine to Text
-	content = location.Replace(inText, number00) + number00 + first + number00 + valued.Named + "\")"
+	content = location + number00 + first + number00 + valued.Named + "\")"
 	where = "  llvm.mlir.global internal constant @w" + function.Symbol + openQuote + content
-	located = where + " : !llvm.array<" + (location.Bytes.Length - 1 + first.Length + valued.Size) + xI8
+	located = where + " : !llvm.array<" + (location.Bytes.Length + first.Length + valued.Size) + xI8
 	mutable lines = List(Mutable(Text)) + located
 	mutable hasLoop = false
 	for function.method.instructions
@@ -174,9 +174,9 @@ NameGlobal(function EmitFunction, position Number, file Text) Text
 	name = function.method.Name
 	location = TypeSource(function.type).Location(name, file)
 	line = function.method.instructions(position).line to Text
-	content = name + number00 + location.Replace(inText, number00) + number00 + line + number00
+	content = name + number00 + location + number00 + line + number00
 	global = "  llvm.mlir.global internal constant @s" + function.Symbol + "_" + position
-	global + openQuote + content + llvmArray + (name.Length + location.Bytes.Length + line.Length) + xI8
+	global + openQuote + content + llvmArray + (name.Length + location.Bytes.Length + line.Length + 1) + xI8
 PrintGlobal(function EmitFunction, position Number, entry InstructionEntry) Text
 	Counted.PrintGlobal(Calls.Shapes, 3, Calls.Shapes.method.instructions(3)).StartsWith("  llvm")
 	constants = ConstantPool(function, position)

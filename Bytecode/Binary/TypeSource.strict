@@ -55,8 +55,8 @@ Resolve(owner Text, folder Text) Text slow
 	TypeSource.Resolve("Strict/Math/Size", "./Fonts") is "Math/Size.strict"
 	TypeSource(TypeEntry(owner, List(MemberEntry), List(MethodEntry))).Locate(folder)
 Location(methodName Text, file Text) Text
-	TypeSource(TypeEntry.CharacterEntry).Location("Lower", "Character.strict") is "Character.Lower in Character.strict"
-	TypeEntry.ShortName(entry.Name) + "." + methodName + " in " + file
+	TypeSource(TypeEntry.CharacterEntry).Location("Lower", "Character.strict") is "Character.Lower\\00Character.strict"
+	TypeEntry.ShortName(entry.Name) + "." + methodName + "\\00" + file
 Relative(path Text) Text
 	Sizing.Relative(Directory.Current + "\\Math/Size.strict") is "./Math/Size.strict"
 	Sizing.Relative("q:/elsewhere/A.strict") is "Q:/elsewhere/A.strict"
