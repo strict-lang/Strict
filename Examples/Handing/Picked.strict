@@ -1,0 +1,12 @@
+has logger
+Run
+	logger.Log(Second(3) to Text)
+Second(count Number) Numbers
+	Picked.Second(2) is (2, 3)
+	(Warm(count), Make(count))(1)
+Warm(count Number) Number
+	Picked.Warm(2) is 3
+	(count + 1, Make(count))(0)
+Make(count Number) Numbers
+	Picked.Make(2) is (2, 3)
+	(count, count + 1)

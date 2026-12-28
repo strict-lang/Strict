@@ -70,6 +70,14 @@ HasNoParameters(type Text, method Text) Boolean
 	Sample.HasNoParameters("Count", "number")
 	parameters = types.ParameterScope(type)
 	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
+IsStored(node Node) Boolean
+	Sample.IsStored(Parser(Tokenizer("pairs(0)(1)").Tokens).Parse)
+	Sample.IsStored(Parser(Tokenizer("(1, (2, 3))(size)").Tokens).Parse)
+	Sample.IsStored(Parser(Tokenizer("(1, (2, 3))(1)").Tokens).Parse) is false
+	Sample.IsStored(Parser(Tokenizer("pair(1)").Tokens).Parse) is false
+	if node.Kind is not NodeKind.Index
+		return false
+	node.children.First.Kind is not NodeKind.List or node.children.Last.Kind is not NodeKind.Number
 Pick(node Node, type Text) Text
 	Sample.Pick(Parser(Tokenizer("a(1)").Tokens).Parse, paired) is "Tag"
 	Sample.Pick(Parser(Tokenizer("a(b)").Tokens).Parse, paired) is ""
