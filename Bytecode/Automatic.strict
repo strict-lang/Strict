@@ -19,6 +19,9 @@ constant code = "Code"
 constant codeHeader = "Code Text"
 constant toHashCode = "to HashCode"
 constant headers = ("Members Variables", codeHeader, toHashCode)
+constant path = "(value to Text).Substring(1, (value to Text).Length - 2)"
+constant variable = "\tList(Variable) + Variable(\"path\", \"Text\" to Type, "
+constant filed = (variable + path + ")", "\t\"File(\\\"\" + " + path + " + \"\\\")\"", "\tHashCode(value to Text)")
 constant isNearlyEqual = "IsNearlyEqual"
 Lines(names Texts) Texts
 	Point.Lines(List(Text)) is Point.lines
@@ -39,11 +42,14 @@ Dispatch(names Texts) Texts
 	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Names).Slice(1, 3) is headers
 	Automatic(List(Text) + "Area Number", "Shape", Instantiation.Pairing).Dispatch(Wanted).Length is 1
 	Point.Dispatch(Names) is Point.Lines(Names)
+	Automatic(List(Text) + "Exists Boolean slow", "File", Instantiation.Pairing).Dispatch(Names).Last is filed.Last
 	mutable result = Lines(names)
 	if TypeShape(lines).IsTrait
 		for headers
 			if Generating(index) is in names and value is not in result
 				result = result + value
+				if instance is "File"
+					result = result + filed(index)
 	result
 Reach(names Texts) Number
 	Point.Reach(List(Text) + code) is 1

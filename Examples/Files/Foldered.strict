@@ -1,0 +1,8 @@
+has Directory
+has Path
+has count Number
+constant held = Foldered(Directory, Path("a"), 5)
+Tell Text
+	held.Code is "Foldered(Directory, \"a\", 5)" and held.Tell is "a5" and held is Foldered(Directory, Path("a"), 5)
+	held to HashCode is not Foldered(Directory, Path("b"), 5) to HashCode and held.Members.Length is 3
+	Path to Text + count

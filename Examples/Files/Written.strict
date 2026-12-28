@@ -1,0 +1,16 @@
+has writer TextWriter
+has reader TextReader
+has count Number
+constant place = "obj/ExampleWritten.txt"
+constant kept = Written(File(place), File(place), 5)
+Put(text) Text slow
+	kept.Put("abc") is "abc5" and kept.Put("") is "5"
+	File(place).Delete is not Error
+	writer.Write(text)
+	reader.ReadText + count
+Tell Text
+	kept.Code is "Written(File(\"obj/ExampleWritten.txt\"), File(\"obj/ExampleWritten.txt\"), 5)"
+	kept to Text is "((obj/ExampleWritten.txt), (obj/ExampleWritten.txt), 5)" and kept.Tell is "(obj/ExampleWritten.txt)5"
+	kept is Written(File(place), File(place), 5) and kept is not Written(File(place), File("obj/b.txt"), 5)
+	kept to HashCode is not Written(File(place), File("obj/b.txt"), 5) to HashCode
+	writer to Text + count

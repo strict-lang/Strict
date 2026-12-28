@@ -67,8 +67,12 @@ Hash(symbol Text) Texts
 Function(type TypeEntry) Texts
 	shaped.Length is 24 and shaped.First is "  func.func private @strict_automatic_Shape(%value: f64) -> f64 {"
 	Text.Combine(Sample.Function(stating)).IndexOf("@skip") is -1
+	Sample.Function(TypeEntry("Strict/File", List(MemberEntry), List(MethodEntry)))(7) is "    return %w0c0 : f64"
 	name = function.Escape(Helpers(function, 0).KindName(type.Name))
-	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + valueF64F64) + Prologue
+	header = "  func.func private @strict_automatic_" + name + valueF64F64
+	if type.Name is "Strict/File"
+		return List(Text) + header + Wrap("%value", 0, (1, 1)) + "    return %w0c0 : f64" + closeBrace
+	mutable lines = List(Text) + header + Prologue
 	mutable count = 0
 	for Traits(function.types, function.typeIndex).Order(type)
 		member = Member(type, value, index, count)

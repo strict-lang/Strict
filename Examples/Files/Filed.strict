@@ -4,3 +4,10 @@ Twice Number slow
 	Filed(File("Missing.txt"), 5).Twice is 10
 	Filed(File("Missing.txt"), 5) is Filed(File("Missing.txt"), 5)
 	file.Exists then 0 else count * 2
+Tell Text
+	Filed(File("a.txt"), 5).Code is "Filed(File(\"a.txt\"), 5)" and Filed(File("a.txt"), 5).Tell is "(a.txt) 5"
+	File("b/a.txt").Code is "File(\"b/a.txt\")" and Filed(File("a.txt"), 5) to Text is "((a.txt), 5)"
+	Filed(File("a.txt"), 5).Members.First.InitialValue is "(a.txt)" and File("a.txt").Members.First.InitialValue is "a.txt"
+	Filed(File("a.txt"), 5) to HashCode is not Filed(File("b.txt"), 5) to HashCode
+	Dictionary((Filed(File("a.txt"), 5), 1), (Filed(File("b.txt"), 5), 2))(Filed(File("b.txt"), 5)) is 2
+	file to Text + " " + count

@@ -178,8 +178,12 @@ IsSwapped(type Text, target Text) Boolean
 IsCovering(type Text, trait Text) Boolean
 	Picking.IsCovering("MockCheck", "Checker")
 	Limiting.IsCovering("MockCheck", "Checker")
+	BranchTypes(TypeInference(KnownTypes.Handing, List(Scope))).IsCovering("Mock", "Checker")
 	Picking.IsCovering("Checker", "RealCheck") and Limiting.IsCovering("Missing", "Checker") is false
 	own = inference.types.MethodsOf(type).names
+	isContract = inference.types.ParameterScope(type).TypeOf(ValueFits.Trait) is ValueFits.Marked
+	if isContract and trait is in inference.types.MembersOf(type).types
+		return true
 	for inference.types.MethodsOf(trait).names
 		if value is not in own and inference.ConstantOf(trait, value) is ""
 			return false
