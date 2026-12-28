@@ -1,0 +1,34 @@
+has label Text
+constant named = HeldLoad("a")
+constant wide = Pallet(1, 2, 3, 4, 5, 6)
+constant small = Parcel(9)
+constant wideText = "a(1, 2, 3, 4, 5, 6)"
+constant smallText = "a(9)"
+Choose(first Pallet, second Parcel, isFirst Boolean) Text
+	named.Choose(wide, small, true) is wideText and named.Choose(wide, small, false) is smallText
+	kept = isFirst then first else second
+	label + (kept to Text) + (kept.Weigh is 0 then "empty" else "")
+Change(first Pallet, second Weighed, isFirst Boolean) Text
+	named.Change(wide, small, true) is wideText and named.Change(wide, small, false) is smallText
+	mutable kept = second
+	if isFirst
+		kept = first
+	label + (kept to Text)
+Repeat(first Weighed, second Weighed, count Number) Text
+	named.Repeat(wide, small, 2) is wideText and named.Repeat(wide, small, 0) is smallText
+	named.Repeat(small, wide, 2) is smallText and named.Repeat(small, wide, 0) is wideText
+	mutable kept = second
+	for count
+		kept = first
+	Tell(kept)
+Tell(given Weighed) Text
+	named.Tell(wide) is wideText and named.Tell(true then small else wide) is smallText
+	label + (given to Text)
+Collect(first List(Parcel), second List(Weighed), least Number) Text
+	named.Collect((small, small), (small, wide), 9) is "a((9), (1, 2, 3, 4, 5, 6))"
+	named.Collect((small, small), (small, wide), 8) is "a((9), (9))"
+	mutable kept = second
+	for first
+		if Weigh > least
+			kept = first
+	label + (kept to Text)

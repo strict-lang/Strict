@@ -242,7 +242,8 @@ Specialize(codegen TypeCodegen, start Number, name Text) MethodEntry
 	Plain.Complete(Coding, Plain.Complete(Coding, Unused, Targets), Targets).methods.Length is 1
 	header = Header(codegen.lines(start), name)
 	lines = codegen.lines.Slice(0, start) + header + codegen.lines.Slice(start + 1, codegen.lines.Length - start - 1)
-	method = TypeCodegen(codegen, lines = lines).Method(start)
+	opened = SharedKind(values.inference.types).Mark(codegen.lines(start), header)
+	method = TypeCodegen(codegen, lines = lines, opened = opened).Method(start)
 	MethodEntry(name, method.parameters, method.declaredType, method.instructions)
 Complete(codegen TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	Plain.Complete(Coding, Unused, List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver))").methods.Length is 1

@@ -4,6 +4,7 @@ has inference TypeInference
 has typeNames Texts
 has isOptimizing = true
 has packages = Dictionary(Text, Text)
+has opened = KnownTypes.NoMembers
 constant NoTypes = ValueCodegen.NoTypes
 constant Guarded = ("Run(a = 0 with value > 0) Number", "\ta")
 constant Hello = TypeCodegen("Strict/HelloLogger", ("has logger", "Run", "\tlogger.Log(\"Hi\")"), ValueCodegen.Logging, List(Text))
@@ -206,7 +207,8 @@ MethodScope(header HeaderTokens, target CallTarget) Scope
 	raw = known.names.Length > 0 then known else target.shape.MemberScope
 	declared = Instantiation(inference.types).Members(target.TypeName, raw)
 	members = MethodBodies(target.TypeName, target.shape, inference).HeaderScope(header, declared)
-	members.With(CodeBlock.ErrorMarker, header.tokens(0)).With(CodeBlock.MethodMarker, header.tokens(0))
+	marked = members.WithAll(opened.names, opened.types)
+	marked.With(CodeBlock.ErrorMarker, header.tokens(0)).With(CodeBlock.MethodMarker, header.tokens(0))
 BodyType(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Iterating.BodyType(HeaderTokens(Keyword.For, "Iterator", "(", "Number", ")")) is "Numbers"
 	Hello.BodyType(HeaderTokens("Run", "Number")) is "Number"

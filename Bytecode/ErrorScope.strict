@@ -199,8 +199,12 @@ Keep(node Node, block CodeBlock) CodeBlock
 	last = node.children.Last
 	name = Tokenizer(node.text).Tokens.Last
 	typed = last.Kind is NodeKind.Type then block.Declare(name, last.text) else block
+	held = SharedKind(values.inference.types)
+	isOpen = held.IsOpen(block.scope) and last.Kind is not NodeKind.Type
+	type = isOpen then values.TypeOf(last, Rescope(block, held.Open(block.scope))) else typed.scope.TypeOf(name)
 	isMutable = node.text.StartsWith("mutable ")
-	isMutable then Rescope(typed, Rebinding(typed.scope).Keep(name, typed.scope.TypeOf(name))) else typed
+	scope = held.Keep(name, typed.scope, type, isMutable)
+	Rescope(typed, isMutable then Rebinding(scope).Keep(name, scope.TypeOf(name)) else scope)
 Forget(statement Node, block CodeBlock) CodeBlock
 	constant kept = Plain.Keep(widening, CodeBlock.Empty)
 	Plain.Forget(reassigning.children(1), kept.Declare("a", "Number")).scope.TypeOf("a") is "Number or Text"
