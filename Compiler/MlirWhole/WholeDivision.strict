@@ -5,11 +5,94 @@ constant Halving = WholeDivision(WholeStatements.Halving.At(2), WholeTypes.Halve
 constant Floating = WholeDivision(WholeStatements.FloatRemaining, WholeFunction.Remainder(2))
 constant Adding = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
 constant Multiplying = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)))
+constant averagedSteps = WholeNarrow.Lanes.Slice(0, 10) + (
+	InstructionEntry.LoadNumber(6, 9),
+	InstructionEntry.Binary(InstructionType.Divide, (5, 6, 7)),
+	InstructionEntry.Invoke(8, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 7),
+	InstructionEntry.Return(8)
+)
+constant averagedFunction = EmitFunction(
+	WholeNarrow.Summing,
+	method = MethodEntry(WholeNarrow.Summed, instructions = averagedSteps)
+)
+constant averagedTypes = WholeTypes(averagedFunction)
+constant Averaged = WholeStatements(
+	averagedFunction,
+	11,
+	averagedTypes.Part(0),
+	averagedTypes.Part(1),
+	averagedTypes.Part(2)
+)
+constant Averaging = WholeDivision(Averaged, averagedSteps(11))
+constant Modding = WholeDivision(
+	Averaged,
+	InstructionEntry.Binary(InstructionType.Modulo, (5, 6, 7))
+)
+constant negativeSteps = (
+	InstructionEntry.LoadNumber(0, -7),
+	InstructionEntry.LoadNumber(1, 7),
+	InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)),
+	InstructionEntry.Return(2)
+)
+constant negativeDivided = WholeDivision(
+	WholeStatements(
+		EmitFunction(
+			WholeStatements.Remaining.function,
+			method = MethodEntry(WholeStatements.Remaining.function.method, instructions = negativeSteps)
+		),
+		2,
+		"iii",
+		"i",
+		"iiii"
+	),
+	negativeSteps(2)
+)
+constant hugeSteps = (
+	InstructionEntry.LoadNumber(0, 3000000000),
+	InstructionEntry.LoadNumber(1, 7),
+	InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)),
+	InstructionEntry.Return(2)
+)
+constant hugeDivided = WholeDivision(
+	WholeStatements(
+		EmitFunction(
+			WholeStatements.Remaining.function,
+			method = MethodEntry(WholeStatements.Remaining.function.method, instructions = hugeSteps)
+		),
+		2,
+		"iii",
+		"i",
+		"iiii"
+	),
+	hugeSteps(2)
+)
+constant loopBackSteps = (
+	InstructionEntry.Jump(InstructionType.JumpEnd, 0),
+	InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 0),
+	InstructionEntry.Return(0)
+)
+constant loopBack = WholeDivision(
+	WholeStatements(
+		EmitFunction(
+			WholeStatements.Remaining.function,
+			method = MethodEntry(WholeStatements.Remaining.function.method, instructions = loopBackSteps)
+		),
+		2,
+		"i",
+		"i",
+		"iii"
+	),
+	loopBackSteps(2)
+)
 constant Checked = ("    %t2z = arith.constant 0 : i64", "    %t2o = arith.constant 1 : i64", "    %t2e = arith.cmpi eq, %t2b, %t2z : i64", "    %t2s = arith.select %t2e, %t2o, %t2b : i64")
 constant flagging = ("    %t2f = llvm.load %failed : !llvm.ptr -> i64", "    %t2x = arith.extui %t2e : i1 to i64", "    %t2n = arith.ori %t2f, %t2x : i64", "    llvm.store %t2n, %failed : i64, !llvm.ptr")
 constant arithConstant0I64 = "arith.constant 0 : i64"
 constant arithCmpiEq = "arith.cmpi eq,"
 constant arithOri = "arith.ori"
+constant arithExtui = "arith.extui "
+constant arithTrunci = "arith.trunci "
+constant i64ToI32 = " : i64 to i32"
+constant maxSigned32 = 2147483647
 Lines Texts
 	Halving.Lines.Length is 0
 	Floating.Lines.Length is 0
@@ -39,10 +122,69 @@ Signed Texts
 Flagged Texts
 	Remaining.Flagged is flagging
 	values = WholeValues(statements.position)
-	widened = values.Line("x", "arith.extui " + Temp("e") + " : i1 to i64")
+	widened = values.Line("x", arithExtui + Temp("e") + " : i1 to i64")
 	loaded = values.Line("f", "llvm.load %failed : !llvm.ptr -> i64")
 	stored = "    llvm.store " + Temp("n") + ", %failed : i64, !llvm.ptr"
 	(loaded, widened, statements.Operation("n", arithOri, "f", "x"), stored)
+Divide(isWhole Boolean, divisor Text) Texts
+	Averaging.Divide(true, "%t11b")(2) is "    %t11cn = arith.divui %t11an, %t11bn : i32"
+	Modding.Divide(true, "%t11b")(2) is "    %t11cn = arith.remui %t11an, %t11bn : i32"
+	Halving.Divide(true, "%t2b").Length is 0 and Averaging.Divide(false, "%t11b").Length is 0
+	if isWhole is false or IsUnsigned is false
+		return List(Text)
+	values = WholeValues(statements.position)
+	left = values.Line("an", arithTrunci + Temp("a") + i64ToI32)
+	right = values.Line("bn", arithTrunci + divisor + i64ToI32)
+	kind = entry.kind is InstructionType.Modulo then "arith.remui " else "arith.divui "
+	divided = values.Line("cn", kind + Temp("an") + ", " + Temp("bn") + " : i32")
+	(left, right, divided, values.Line("c", arithExtui + Temp("cn") + " : i32 to i64"))
+IsUnsigned Boolean
+	Averaging.IsUnsigned and Modding.IsUnsigned
+	Halving.IsUnsigned is false and Remaining.IsUnsigned is false
+	Floating.IsUnsigned is false and Adding.IsUnsigned is false
+	negativeDivided.IsUnsigned is false and hugeDivided.IsUnsigned is false
+	isWhole = statements.naturals(statements.position) is "i"
+	isDivided = isWhole and entry.kind is in (InstructionType.Divide, InstructionType.Modulo)
+	isDivided and IsUnsignedOperand(entry.payload(1)) and IsUnsignedOperand(entry.payload(2))
+IsUnsignedOperand(register Number) Boolean
+	Averaging.IsUnsignedOperand(5) and Averaging.IsUnsignedOperand(6)
+	Halving.IsUnsignedOperand(0) is false and Remaining.IsUnsignedOperand(1) is false
+	negativeDivided.IsUnsignedOperand(0) is false and hugeDivided.IsUnsignedOperand(0) is false
+	function = statements.function
+	writer = LoadReuse(function.method.instructions).Writer(register, statements.position, -1)
+	if writer < 0
+		return false
+	source = function.method.instructions(writer)
+	if source.kind is InstructionType.FieldLoad
+		return KindShapes(function).IsPacked(source.texts(1))
+	if source.kind is InstructionType.LoadVariableToRegister
+		return IsBoundedLocal(source.texts(0))
+	if source.kind is not InstructionType.LoadConstantToRegister or source.texts.Length > 0
+		return false
+	number = PayloadDecoder(source).Value(1).number
+	number >= 0 and number <= maxSigned32 and number.Floor is number
+IsBoundedLocal(name Text) Boolean
+	Averaging.IsBoundedLocal("sum")
+	Averaging.IsBoundedLocal("color") is false and Averaging.IsBoundedLocal("value") is false
+	Remaining.IsBoundedLocal("divisor") is false
+	function = statements.function
+	isExcluded = name is in function.method.ParameterNames or name is in ("value", "index", "outer")
+	if isExcluded or WholeInstance(function).OwnKind(name) is not "-" or HasBackwardJump
+		return false
+	mutable stores = 0
+	for function.method.instructions
+		isStore = value.kind is in (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+		if isStore and value.texts.Last is name
+			stores = stores + 1
+	stores > 0 and stores <= 64 and WholeNarrow(function, statements.position).IsBounded(name)
+HasBackwardJump Boolean
+	Averaging.HasBackwardJump is false
+	loopBack.HasBackwardJump
+	jumps = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+	for statements.function.method.instructions
+		if value.kind is in jumps and BranchFacts(statements.function, index).End <= index
+			return true
+	false
 Temp(suffix Text) Text
 	Remaining.Temp("s") is "%t2s"
 	statements.Temp(suffix)

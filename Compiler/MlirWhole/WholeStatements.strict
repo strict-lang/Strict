@@ -53,12 +53,15 @@ Calculate(entry InstructionEntry) Texts
 	Mixed.At(4).Emitted(4) is "    %t4c = arith.divf %t4a, %t4b : f64"
 	Halving.At(2).Calculate(WholeTypes.Halves(2))(2) is "    %t2c = arith.floordivsi %t2a, %t2b : i64"
 	Remaining.Calculate(WholeFunction.Remainder(2))(10) is "    %t2c = arith.remsi %t2a, %t2s : i64"
+	WholeDivision.Averaged.Calculate(WholeDivision.Averaging.entry)(4) is "    %t11cn = arith.divui %t11an, %t11bn : i32"
 	isWhole = naturals(position) is "i"
 	type = isWhole then "i" else "f"
 	loads = Load("a", entry.payload(1), type) + Load("b", entry.payload(2), type)
 	if isWhole and WholeNarrow(function, position).IsNarrow
 		return loads + WholeNarrow(function, position).Emitted + Store("c", type, entry.payload(3))
-	loads + Guard(entry) + Operation(entry.kind, isWhole, Divisor(entry)) + Store("c", type, entry.payload(3))
+	divided = WholeDivision(At(position), entry).Divide(isWhole, Divisor(entry))
+	operated = divided.Length > 0 then divided else List(Text) + Operation(entry.kind, isWhole, Divisor(entry))
+	loads + Guard(entry) + operated + Store("c", type, entry.payload(3))
 Divisor(entry InstructionEntry) Text
 	Remaining.Divisor(WholeFunction.Remainder(2)) is "%t2s"
 	Halving.At(2).Divisor(WholeTypes.Halves(2)) is "%t2b"

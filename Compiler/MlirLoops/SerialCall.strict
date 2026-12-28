@@ -15,6 +15,7 @@ constant ran = "ran("
 IsDirect Boolean
 	Doubling.IsDirect
 	SerialCall(SingleRows, 2).IsDirect
+	SerialCall(WholeKernel.Kernel.function, 5).IsDirect
 	SerialCall(LoopSamples.Returned, 0).IsDirect is false
 	SerialCall(EmitFunction.Counter, 0).IsDirect is false
 	SerialCall(Filtered, 2).IsDirect is false
@@ -22,7 +23,7 @@ IsDirect Boolean
 	choice = KernelChoice(function, position)
 	isPlain = choice.ReductionName is "" and choice.HasReturn is false and choice.IsFiltering is false
 	isSingle = Layout(function).Pack(position) is NumberFormats.Float32Format
-	isAllowed = (choice.IsCollected is false or isSingle) and WholeKernel(function, position).IsKernel is false
+	isAllowed = choice.IsCollected is false or isSingle or WholeKernel(function, position).IsKernel
 	isPlain and isAllowed and choice.IsParallel
 Slot Texts
 	Doubling.Slot.First is "    %direct2 = llvm.alloca %one x !llvm.array<6 x f64> : (i64) -> !llvm.ptr"
