@@ -2,7 +2,6 @@
    the digest of a message signed with a secret, both texts taken as their UTF-8 bytes, and the SHA-256 of a file.
    On x86-64 processors with the SHA extension (checked at runtime; STRICT_SHA_PLAIN=1 forces the portable C rounds),
    64-byte blocks run through the hardware SHA-256 instructions while older and non-x86 targets run the scalar rounds. */
-#define _CRT_SECURE_NO_WARNINGS
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -226,14 +225,13 @@ static void compressed_shani(uint32_t state[8], const unsigned char* data, size_
 
 static int wants_plain_sha(void)
 {
-#ifdef _WIN32
 	char value[8];
+#ifdef _WIN32
 	unsigned long length = GetEnvironmentVariableA("STRICT_SHA_PLAIN", value, sizeof(value));
 	if (length > 0 && length < sizeof(value))
 		return value[0] == '1';
 #endif
-	const char* env = getenv("STRICT_SHA_PLAIN");
-	return env && env[0] == '1';
+	return strict_setting("STRICT_SHA_PLAIN", value, sizeof(value)) && value[0] == '1';
 }
 
 static void compressed_blocks(sha256* hash, const unsigned char* data, size_t blocks)
@@ -365,7 +363,7 @@ STRICT_EXPORT double FileDigest_Sha256(double self, double path)
 	static _Thread_local unsigned char piece[65536];
 	const char* name = strict_text(path);
 	name = name ? name : "";
-	FILE* file = fopen(name, "rb");
+	FILE* file = strict_open(name, "rb");
 	if (!file)
 		return file_failed("FileNotFound: ", name);
 	sha256 hash;

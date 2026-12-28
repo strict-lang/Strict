@@ -34,8 +34,9 @@ static double ProfileNow(void)
 static int ProfileOn(void)
 {
 	static int on = -1;
+	char setting[8];
 	if (on < 0)
-		on = getenv("STRICT_LOAD_LOG") != 0;
+		on = strict_setting("STRICT_LOAD_LOG", setting, sizeof(setting));
 	return on;
 }
 static double profileStart, profileRows, profilePlaced, profileRead;
@@ -70,7 +71,7 @@ int strict_webfile_rows(const char* url, double offset, double rows, double rowB
 double strict_rows_web(uint64_t count, uint64_t elements, double bits, int64_t handle, int64_t nibbles);
 static int IsRemote(const char* path)
 {
-	FILE* file = fopen(path, "rb");
+	FILE* file = strict_open(path, "rb");
 	if (file)
 		fclose(file);
 	return !file;
@@ -83,7 +84,7 @@ static int strict_webfile_read(const char* url, double offset, double bytes, voi
 /* Opens a .safetensors file and reads the length of its JSON header (8 bytes little endian). */
 static FILE* Opened(const char* path, uint64_t* headerLength)
 {
-	FILE* file = fopen(path, "rb");
+	FILE* file = strict_open(path, "rb");
 	unsigned char size[8];
 	if (!file)
 		return 0;
@@ -249,14 +250,26 @@ static int IsNibbled(const char* header, const char* name)
 	return isFound;
 }
 
+/* Reads the two numbers of a list like [12,34] that starts at text, returns whether they are there. */
+static int IsPair(const char* text, unsigned long long* first, unsigned long long* last)
+{
+	char* next = 0;
+	*first = strtoull(text, &next, 10);
+	if (next == text || *next != ',')
+		return 0;
+	text = next + 1;
+	*last = strtoull(text, &next, 10);
+	return next != text && *next == ']';
+}
+
 /* Rewrites the entry of an I8 matrix of nibbles (with room for a few more characters) as I4 with all its columns. */
 static void Nibbled(char* text)
 {
 	unsigned long long height = 0, width = 0, first = 0, last = 0;
 	const char* shape = strstr(text, "\"shape\":[");
 	const char* offsets = strstr(text, "\"data_offsets\":[");
-	if (strstr(text, "\"dtype\":\"I8\"") && shape && offsets && sscanf(shape, "\"shape\":[%llu,%llu]", &height, &width) == 2 &&
-		sscanf(offsets, "\"data_offsets\":[%llu,%llu]", &first, &last) == 2)
+	if (strstr(text, "\"dtype\":\"I8\"") && shape && offsets && IsPair(shape + 9, &height, &width) &&
+		IsPair(offsets + 16, &first, &last))
 		sprintf(text, "\"dtype\":\"I4\",\"shape\":[%llu,%llu],\"data_offsets\":[%llu,%llu]", height, 2 * width, first, last);
 }
 
@@ -1113,8 +1126,9 @@ STRICT_EXPORT double TensorFile_Fours(double self, double path, double entry, do
 	float* columns = factor && hasInputs ? Read(path, &factors, &failure) : 0;
 	float* rows = factor && hasRowFactors ? Read(path, &rowed, &failure) : 0;
 	profileRead += ProfileNow() - started;
-	const char* eight = getenv("STRICT_FOURS_EIGHT");
-	int isCompact = tokenBits > 8 && !hasInputs && !(eight && *eight == '1');
+	char eight[8];
+	int isEight = strict_setting("STRICT_FOURS_EIGHT", eight, sizeof(eight)) && *eight == '1';
+	int isCompact = tokenBits > 8 && !hasInputs && !isEight;
 #ifdef __EMSCRIPTEN__
 	isCompact = 0;
 #endif
@@ -1271,7 +1285,7 @@ STRICT_EXPORT double TensorFile_Write(double self, double path, double header, d
 		size[index] = (unsigned char)((length + (8 - length % 8) % 8) >> (8 * index));
 	enum { chunk = 1 << 20 };
 	float* floats = malloc(chunk * sizeof(float));
-	FILE* file = floats ? fopen(strict_text(path), "wb") : 0;
+	FILE* file = floats ? strict_open(strict_text(path), "wb") : 0;
 	if (!file)
 	{
 		free(floats);

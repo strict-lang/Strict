@@ -12,7 +12,6 @@
    whole chain. The browser follows redirects itself and does not show them: when the answer came from another origin
    nobody asked for, the request fails; current ones drop Authorization on the way and take no Cookie line from a
    script. */
-#define _CRT_SECURE_NO_WARNINGS
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -758,7 +757,7 @@ static size_t header_received(char* data, size_t size, size_t count, void* targe
 static curl_slist* curl_lines(const char* lines)
 {
 	curl_slist* list = NULL;
-	char *copy = strdup(lines), *rest = NULL;
+	char *copy = strict_copied(lines), *rest = NULL;
 	for (char* line = copy ? strtok_r(copy, "\r\n", &rest) : NULL; line; line = strtok_r(NULL, "\r\n", &rest))
 		list = curl.slist_append(list, line);
 	free(copy);
@@ -808,7 +807,7 @@ static double exchanged(const char* method, const char* address, const char* bod
 	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_RESPONSE_CODE, status) != 0)
 		result = strict_fail("HttpFailed (curl_easy_getinfo)");
 	if (strict_bits(result) == 0 && curl.easy_getinfo(handle, CURLINFO_REDIRECT_URL, &named_next) == 0 && named_next)
-		*next = strdup(named_next);
+		*next = strict_copied(named_next);
 	curl.easy_cleanup(handle);
 	curl.slist_free_all(list);
 	return result;
@@ -836,7 +835,7 @@ static double requested(const char* method, const char* url, const char* body, s
 {
 	collected headers = { 0 }, content = { 0 };
 	headers.maximum = content.maximum = (size_t)maximum;
-	char *address = strdup(url), *fewer = NULL;
+	char *address = strict_copied(url), *fewer = NULL;
 	double result = address ? 0 : strict_fail("NotEnoughMemory"), ending = now() + seconds;
 	long status = 0;
 	for (int count = 0; strict_bits(result) == 0; count++)
@@ -980,13 +979,13 @@ STRICT_EXPORT double Http_Start(double self, double method, double url, double b
 	unlocked();
 	if (slot == REQUESTS)
 		return strict_fail("TooManyHttpRequests");
-	requests[slot].method = strdup(text_of(method));
-	requests[slot].url = strdup(text_of(url));
+	requests[slot].method = strict_copied(text_of(method));
+	requests[slot].url = strict_copied(text_of(url));
 	requests[slot].size = (size_t)strict_text_size(body);
 	requests[slot].body = malloc(requests[slot].size + 1);
 	if (requests[slot].body)
 		memcpy(requests[slot].body, text_of(body), requests[slot].size + 1);
-	requests[slot].lines = strdup(text_of(headerLines));
+	requests[slot].lines = strict_copied(text_of(headerLines));
 	requests[slot].seconds = seconds;
 	requests[slot].maximum = maximum;
 	requests[slot].elsewhere = isElsewhere != 0;

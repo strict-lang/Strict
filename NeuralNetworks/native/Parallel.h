@@ -172,8 +172,9 @@ static int Started(void)
    token). */
 static void Dispatched(void (*work)(void*, uint64_t), void* context, uint64_t count)
 {
-	const char* wanted = poolThreads ? 0 : getenv("STRICT_THREADS");
-	uint64_t threads = poolThreads ? 0 : wanted && atoi(wanted) > 0 ? (uint64_t)atoi(wanted) :
+	char wanted[16];
+	uint64_t threads = poolThreads ? 0 : strict_setting("STRICT_THREADS", wanted, sizeof(wanted)) && atoi(wanted) > 0 ?
+		(uint64_t)atoi(wanted) :
 		Processors() / PARALLEL_SHARE;
 	for (poolThreads = poolThreads ? poolThreads : 1; poolThreads < threads && Started(); )
 		poolThreads++;

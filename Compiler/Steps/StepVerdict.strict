@@ -8,7 +8,7 @@ constant missing = StepVerdict(StepTests("obj/output/NoVerdict"), List(TypeEntry
 constant unknown = "Error: NoSteps"
 constant isSaved = Sample.tests.Save(Text.Combine(green, "\n"), List(Text)) is Sample.tests.Place
 Counts(memory = EmissionMemory.Empty) FileCounts native
-	isSaved and Sample.Counts.perFile is (0) and missing.Counts.perFile is (1)
+	isSaved and Sample.Counts.perFile is (0) and missing.Counts.IsEmpty
 	ran = tests.Parts.Each(targets.Length)
 	if IsUnknown(ran)
 		return FileCounts(List(Number), memory)

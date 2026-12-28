@@ -1,6 +1,5 @@
 /* TCP/IP sockets: a client connects to a host, a server listens and accepts, both send and receive bytes.
    The handle of a socket is its number, 0 is no socket. Windows uses winsock2, the other systems BSD sockets. */
-#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

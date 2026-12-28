@@ -16,7 +16,11 @@
    back is a plain jump, nothing is unwound */
 #include <setjmp.h>
 typedef jmp_buf kept_place;
+#if defined(__MINGW32__)
+#define KEEP(place) _setjmp(place, 0)
+#else
 #define KEEP(place) (_setjmp(place) ? 1 : (((_JUMP_BUFFER*)(place))->Frame = 0, 0))
+#endif
 #define LEAVE(place) longjmp(place, 1)
 #elif defined(__x86_64__)
 typedef void* kept_place[5];
@@ -1495,7 +1499,7 @@ static void keep_own(method* one)
 {
 	if (!one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
 		return;
-	char* own = strdup(one->held);
+	char* own = strict_copied(one->held);
 	one->text = one->text ? own + (one->text - one->held) : 0;
 	one->held = own;
 }
@@ -1520,7 +1524,7 @@ static void keep_later(const later* image, char* text, size_t size)
 		if (!one || !one->held || one->held < loaded.text || one->held > loaded.text + loaded.size)
 			continue;
 		one->held = 0;
-		one->text = one->text ? strdup(one->text) : 0;
+		one->text = one->text ? strict_copied(one->text) : 0;
 	}
 	free(loaded.text);
 	loaded.text = text;
@@ -1653,7 +1657,7 @@ static int is_running(int64_t id) { return id > 0 && (!kill((pid_t)id, 0) || err
 #endif
 static char* whole_file(const char* path, size_t* size)
 {
-	FILE* file = fopen(path, "rb");
+	FILE* file = strict_open(path, "rb");
 	char* text = 0;
 	if (!file)
 		return 0;
@@ -1670,7 +1674,7 @@ static char* whole_file(const char* path, size_t* size)
 THREAD(follow)
 {
 	pause_for(1000);
-	char* folder = strdup(followed.image);
+	char* folder = strict_copied(followed.image);
 	for (int above = 0; above < 2 && strrchr(folder, '/'); above++)
 		*strrchr(folder, '/') = 0;
 	start(followed.command, folder);

@@ -221,9 +221,46 @@ static inline double strict_number(double list, uint64_t index)
 }
 /* Returns an Error with this name, the name must live as long as the program. */
 static inline double strict_fail(const char* name) { return strict_value(0x7FFC000000000000ull | (uint64_t)(uintptr_t)name); }
-/* Creates the missing folders of a path a native is about to write, like File writes do. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <share.h>
+#endif
+/* A copy of a text to free later, 0 when there is not enough memory. */
+static inline char* strict_copied(const char* text)
+{
+	size_t size = strlen(text) + 1;
+	char* copy = malloc(size);
+	if (copy)
+		memcpy(copy, text, size);
+	return copy;
+}
+/* Opens a file like fopen, other programs may use it meanwhile. */
+static inline FILE* strict_open(const char* path, const char* mode)
+{
+#ifdef _WIN32
+	return _fsopen(path, mode, _SH_DENYNO);
+#else
+	return fopen(path, mode);
+#endif
+}
+/* Whether a variable of the environment is set, the start of its value in setting. */
+static inline int strict_setting(const char* name, char* setting, size_t size)
+{
+	setting[0] = 0;
+#ifdef _WIN32
+	size_t needed = 0;
+	(void)getenv_s(&needed, setting, size, name);
+	return needed > 0;
+#else
+	const char* value = getenv(name);
+	if (value)
+		snprintf(setting, size, "%s", value);
+	return value != 0;
+#endif
+}
+/* Creates the missing folders of a path a native is about to write, like File writes do. */
 #ifdef _WIN32
 #include <direct.h>
 #define strict_mkdir(folder) _mkdir(folder)
@@ -233,10 +270,9 @@ static inline double strict_fail(const char* name) { return strict_value(0x7FFC0
 #endif
 static inline void strict_folders(const char* path)
 {
-	char* folder = malloc(strlen(path) + 1);
+	char* folder = strict_copied(path);
 	if (!folder)
 		return;
-	strcpy(folder, path);
 	for (size_t index = 1; path[0] && path[index]; index++)
 		if (path[index] == '/' || path[index] == '\\')
 		{

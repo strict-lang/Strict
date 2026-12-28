@@ -250,7 +250,7 @@ static void ThreadReleased(void)
 /* Adds the metadata and tensor infos of one file of a model to the loaded ones, returns the failure name if it can't. */
 static const char* Header(const char* path, uint32_t shard)
 {
-	Reader reader = { fopen(path, "rb"), 0 };
+	Reader reader = { strict_open(path, "rb"), 0 };
 	if (!reader.file)
 		return "GgufFileNotReadable";
 	char* buffer = malloc(HeaderBuffer);
@@ -309,9 +309,8 @@ static char* ShardPath(const char* path, uint32_t shard)
 	const char* marker = strstr(path, "-00001-of-");
 	if (!marker)
 		return 0;
-	char* named = malloc(strlen(path) + 1);
+	char* named = strict_copied(path);
 	char number[8];
-	strcpy(named, path);
 	snprintf(number, sizeof(number), "%05u", shard + 1);
 	memcpy(named + (marker - path) + 1, number, 5);
 	return named;
@@ -341,8 +340,7 @@ static const char* Loaded(const char* path)
 		if (strcmp(entries[index].key, "split.count") == 0)
 			count = (uint32_t)strtoul(entries[index].value, 0, 10);
 	shardPaths = calloc(count + 1, sizeof(char*));
-	shardPaths[0] = malloc(strlen(path) + 1);
-	strcpy(shardPaths[0], path);
+	shardPaths[0] = strict_copied(path);
 	shardCount = 1;
 	for (uint32_t shard = 1; !failure && shard < count; shard++)
 	{
@@ -355,8 +353,7 @@ static const char* Loaded(const char* path)
 		Forget();
 		return failure;
 	}
-	loadedPath = malloc(strlen(path) + 1);
-	strcpy(loadedPath, path);
+	loadedPath = strict_copied(path);
 	models = realloc(models, (modelCount + 1) * sizeof(Model));
 	currentModel = modelCount++;
 	Kept();
