@@ -5,6 +5,9 @@ Twice Number
 	Perch("a").Twice is 4
 	Perch("a", 5).Twice is 10
 	Count * 2
+to Numbers
+	(Perch("a", 5) to Numbers) is (5, 1) and (Perch("a") to Numbers).Length is 2
+	(Count, word.Length)
 Say Text
 	Perch("a").Say is "a2"
 	word + Count

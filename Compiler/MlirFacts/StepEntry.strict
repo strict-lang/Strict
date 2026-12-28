@@ -32,8 +32,7 @@ IsConversion Boolean
 	decoder = PayloadDecoder(entry)
 	target = TypeEntry.ShortName(decoder.ReturnType)
 	isTo = decoder.Text(2) is "to"
-	isPairCode = Helpers(function, position).IsPairCode(entry)
-	isPairCode or isTo and (target.StartsWith(list) or IsNativeConversion(entry, target))
+	Helpers(function, position).IsPairCode(entry) or isTo and IsNativeConversion(entry, target)
 IsNativeConversion(entry InstructionEntry, target Text) Boolean
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Number")
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Shape") is false
@@ -44,7 +43,8 @@ IsNativeConversion(entry InstructionEntry, target Text) Boolean
 	source = conversions.KindAt(Instance(entry))
 	isOwn = conversions.IsOwn(source, target)
 	isSame = Layout(function).Represent(source) is Layout(function).Represent(target)
-	target is TypeName.Text or isOwn is false and (target is in ("Number", "Character") or isSame)
+	isBuilt = target is in ("Number", "Character") or target.StartsWith(list) or isSame
+	target is TypeName.Text or isOwn is false and isBuilt
 Instance(entry InstructionEntry) Number
 	StepEntry(TextOps.Joined, 7).Instance(TextOps.Joined.method.instructions(7)) is 1
 	StepEntry(TextOps.Listing, 1).Instance(TextOps.ToNumbers) is 0

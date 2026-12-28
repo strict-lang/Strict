@@ -1,4 +1,7 @@
 has label Text
+to Texts
+	(Courier("a") to Texts) is ("a", "a", "b") and (Courier("a") to Texts).Length is 3
+	(label, label, "b")
 Send Text
 	Courier("a").Send is "a: text c, any c, numbers 1"
 	label + ": " + Text.Combine((Tell(Character("c")), Pass(Character("c")), Count(1)), ", ")
