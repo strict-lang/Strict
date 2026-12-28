@@ -1,0 +1,105 @@
+has execute Execute
+has path Text
+has root Text
+has files Texts
+has names Texts
+constant place = "./obj/output/ColdGroup.strict"
+constant Cold = CandidateGroup(Execute, place, ".", List(Text), List(Text))
+constant broken = "Go Number\n\t1 +"
+CanRun Boolean
+	Cold.CanRun is false
+	execute.way.runners.Length > 0 and execute.seedTypes.Length > 0 and not execute.isMutating and IsFastSelection
+IsFastSelection Boolean
+	Cold.IsFastSelection
+	execute.selection is "" or execute.selection is "*" or execute.selection is TestCodegen.Fast
+Sources(batch CandidateBatch, head Text, tails Texts, last Text) Texts slow
+	Cold.Sources(CandidateBatch.Absent, "Go Number", ("\t1", "\t2"), "\t1").Length is 0
+	mutable sources = List(Mutable(Text))
+	for CanRun then tails else List(Text)
+		source = batch.Source(head, value)
+		File(path).InMemory(source)
+		if batch.Reuse(files, names).Length is 0 or batch.IsRepeated(execute, last, value, head) is false
+			return sources
+		sources.Add(source)
+	sources
+Show(results List(ProcessResult), at Number) Number
+	logger.Capture(true) is "" and Cold.Show(List(ProcessResult) + ProcessResult(2, "b", ""), 1) is 1
+	logger.Capture(false).StartsWith("Candidate 2\nb\n")
+	mutable failed = 0
+	for results
+		logger.Log("Candidate " + (at + index + 1))
+		logger.Log(value.Output)
+		failed = failed + (value.HasFailed to Number)
+	failed
+Judge(sources Texts, head Text, at Number) Number slow
+	Cold.Judge(List(Text), "Go", 0) is Number.NotFound
+	results = sources.Length is 0 then List(ProcessResult) else Results(sources, head)
+	results.Length is 0 then Number.NotFound else Show(results, at)
+Results(sources Texts, head Text) List(ProcessResult) slow
+	Cold.Results(List(Text) + broken, "Go Number").First.HasFailed
+	warm = Infer(sources)
+	issues = Issues(warm, head)
+	good = Good(warm, issues)
+	ran = good.Length is 0 then List(ProcessResult) else Try(good)
+	ran.Length is good.Length then Join(issues, ran) else List(ProcessResult)
+Join(issues Texts, ran List(ProcessResult)) List(ProcessResult)
+	Cold.Join(("a", ""), List(ProcessResult) + ProcessResult(0, "b", "")) is (
+		ProcessResult(1, "a", ""), ProcessResult(0, "b\nAll tests passed in " + place, "")
+	)
+	mutable at = -1
+	mutable results = List(Mutable(ProcessResult))
+	for issues
+		at = at + (value is "" then 1 else 0)
+		results.Add(value is "" then Sum(ran(at)) else ProcessResult(1, value, ""))
+	results
+Sum(ran ProcessResult) ProcessResult
+	Cold.Sum(ProcessResult(2, "b", "")).Output is "b\n2 tests failed in " + place
+	all = SlowTests.Total(SlowTests.CountFirst(execute.seedTypes))
+	failed = SlowTests.Total(ran.exitCode)
+	summary = Execute.Summary(failed, path, false, SlowTests.Slow(ran.exitCode), 0, all)
+	ProcessResult(ran, Output = ran.Output + "\n" + summary)
+Good(warm List(WarmCandidate), issues Texts) List(WarmCandidate)
+	Cold.Good((WarmCandidate.Cold, WarmCandidate.Broken), ("", "c")).First is WarmCandidate.Cold
+	for warm
+		if issues(index) is ""
+			value
+Infer(sources Texts) List(WarmCandidate) slow
+	Cold.Infer(List(Text) + "Go").First.source is "Go"
+	mutable kept = execute.inferred
+	mutable warm = List(Mutable(WarmCandidate))
+	for sources
+		File(path).InMemory(value)
+		kept = kept.Of(files, path)
+		warm.Add(WarmCandidate(execute, path, root, files, value, kept.Result.joined))
+	warm
+Issues(warm List(WarmCandidate), head Text) Texts slow
+	Cold.Issues(List(WarmCandidate) + WarmCandidate.Broken, "Go Number").First is not ""
+	for warm
+		value.Issue(CandidateBatch.Judge(head, value.source.Lines(head.Lines.Length)))
+Try(warm List(WarmCandidate)) List(ProcessResult) slow
+	Cold.Try(List(WarmCandidate) + WarmCandidate.Cold).Length is 0
+	bodies = Bodies(warm)
+	compiler = warm.Last.Host
+	main = warm.Last.Main
+	entry = FrontProfile.Entry(main, true, false, execute.selection, host = compiler)
+	linker = Linker(root, main, execute.known, BinarySources(files).Stamped(execute.sourceStamps))
+	linked = FrontProfile.Link(
+		LinkCalls.OfHost(linker, compiler, files),
+		TypeEntry(entry, methods = Place(entry.methods, bodies)),
+		execute.seedTypes,
+		execute.seedSignatures
+	)
+	execute.way.Try(linked.entries, path, warm.Length)
+Place(methods List(MethodEntry), bodies List(MethodEntry)) List(MethodEntry)
+	constant named = MethodEntry(MethodEntry.HelloRun, Name = "Candidate1")
+	Cold.Place(List(MethodEntry) + named, List(MethodEntry) + named) is (named, named)
+	mutable placed = List(Mutable(MethodEntry))
+	for methods
+		placed.Add(value)
+		if value is MethodEntry(bodies.Last, Name = value.Name)
+			placed = placed + bodies
+	placed
+Bodies(warm List(WarmCandidate)) List(MethodEntry) slow
+	Cold.Bodies((WarmCandidate.Cold, WarmCandidate.Cold)).Last.Name is "Candidate2"
+	for warm
+		MethodEntry(value.Body, Name = TestWay.Candidate + (index + 1))

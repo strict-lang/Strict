@@ -216,7 +216,8 @@ Suggest(rest Texts) Number slow
 	if rest.Length > 3 and rest(3) is "-"
 		File(source).InMemory(Process.Input)
 	files = SourceFiles(rest(1)).Of(source)
-	Suggestions(source, rest(1), File(source).ReadLines, ResolveCheck.Inference(files)).Run(rest(2), files)
+	way = StepRequest(rest).Way
+	Suggestions(source, rest(1), File(source).ReadLines, ResolveCheck.Inference(files), way).Run(rest(2), files)
 Check(checker ValidateCheck, rest Texts) Number slow
 	if rest.Length is 3 and rest(2) is in ("validate", RuleQuarter.Turning)
 		return ValidateCheck(isTurning = rest(2) is RuleQuarter.Turning).Validate(rest(0), rest(1), List(Text))
@@ -233,7 +234,7 @@ Examine(rest Texts, last Answer) Answer slow
 Nightly(rest Texts) Number slow
 	if File(rest(0)).Exists is false
 		return Folders.Nightly(rest(0), rest(1)) + Command.Native(test, (rest(0), rest(1), native))
-	way = StepRequest(rest).Way("")
+	way = StepRequest(rest).Way
 	unit = Execute(way = way).Serve(rest(0), rest(1), true).code
 	unit > 0 then unit else Execute("*", way = way).Serve(rest(0), rest(1), true).code
 Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
@@ -252,7 +253,7 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in (values, "trace", profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
-	execute = Execute(request.Resume(last), way = StepRequest(rest, last.emission).Way(request.Candidates))
+	execute = Execute(request.Resume(last), way = StepRequest(rest, last.emission).Way)
 	if request.Option is in ("lines", native, Scripted.Linking)
 		return NativeAnswer(test, rest, last)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)

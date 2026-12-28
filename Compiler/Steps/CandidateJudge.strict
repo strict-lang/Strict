@@ -1,0 +1,34 @@
+has tests StepTests
+has target TypeEntry
+has count Number
+constant Named = "candidate:"
+constant patience = 60
+constant slow = ProcessResult(1, "Test too slow: a (201 ms)", "")
+constant Sample = CandidateJudge(StepTests("obj/output/NoCandidates"), TypeEntry("A", List(MemberEntry), List(MethodEntry)), 2)
+Results List(ProcessResult) slow
+	Sample.Results.Length is 2 and Sample.Results.First.HasFailed
+	lanes = (ServerFamily.Threads / 2).Floor.Clamp(1, 16)
+	for Process.RunToolBatch(tests.Parts.executable, Arguments, ToolOptions(patience, limit = lanes))
+		Settle(value, index)
+Arguments Texts slow
+	Sample.Arguments.Length is 2 and Sample.Arguments.Last.EndsWith("NoCandidates.steps\" candidate:2")
+	lead = tests.Parts.lead
+	for count
+		lead + Named + (value + 1)
+Settle(ran ProcessResult, at Number) ProcessResult slow
+	Sample.Settle(ProcessResult(1, "Test failed: a", ""), 0) is ProcessResult(1, "Test failed: a", "")
+	Sample.Settle(slow, 0).HasFailed
+	isLate = ToolRunner.IsTooSlowOnly(ran)
+	Tell(isLate then Process.RunTool(tests.Parts.executable, Arguments(at), patience) else ran)
+Tell(ran ProcessResult) ProcessResult
+	Sample.Tell(slow) is ProcessResult(TestCodegen.SlowStep, "Test too slow: a (201 ms)", "")
+	Sample.Tell(ProcessResult(5, "", "Stopped\r\nat A\n")) is ProcessResult(1, "Stopped\nat A", "")
+	counted = StepVerdict(tests, List(TypeEntry) + target, true).Tally(ran, target)
+	ProcessResult(counted, (ran.Output.Trim + "\n" + ran.error.Trim).Trim.Replace("\r", ""), "")
+Enter(arguments Texts) Texts
+	Sample.Enter(("a.steps", "0", "2")) is ("a.steps", "0", "2")
+	if arguments.Length is 0 or arguments.Last.StartsWith(Named) is false
+		return arguments
+	Process.ChangeVariable(MutantJudge.Variable, arguments.Last.Substring(Named.Length))
+	ignore(TestBudget.Hold(MutantJudge.Memory, MutantJudge.Processes))
+	arguments.Slice(0, arguments.Length - 1)

@@ -86,11 +86,10 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	memory = module.memory
 	isCarried = ran.emission.notes.calls.Length > 0 and File(module.Cached + ".notes").Exists
 	Answer(ran, code = saved is Error then 1 else 0, emission = isCarried then memory else memory.Kept(module.Cached))
-Way(candidates Text, setting = Process.Variable(switch)) TestWay
-	StepRequest(("Examples", ".")).Way("", older) is TestWay.Older and Trying.Way("a.strict", newer) is TestWay.Older
-	Trying.Way("", "").runners.Length is 1 and Trying.Way("", older) is TestWay.Older
-	StepRequest(("Examples", ".")).Way("", "").runners.Length is 1
-	candidates is "" and setting is not older then TestWay(List(TestRunner) + value) else TestWay.Older
+Way(setting = Process.Variable(switch)) TestWay
+	StepRequest(("Examples", ".")).Way(older) is TestWay.Older and Trying.Way(newer) is not TestWay.Older
+	StepRequest(("Examples", ".")).Way("").runners.Length is 1 and Trying.Way("").runners.Length is 1
+	setting is not older then TestWay(List(TestRunner) + value) else TestWay.Older
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	constant loaded = Execute.Load("Examples/Sum.strict", ".")
 	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true).perFile is (0)
@@ -113,6 +112,21 @@ Mutate(types List(TypeEntry), path Text, part Text, isWhole Boolean) Texts slow
 	mutants = Mutants(path, 0, part, isWhole)
 	known = Baseline(mutants).Judge(types)
 	Judge(MutantTypes(types, Baseline(mutants).Pick(Baseline(mutants).Open(known))), known, mutants)
+Try(types List(TypeEntry), path Text, count Number) List(ProcessResult) slow
+	Running.Try(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/Sum.strict", 2).Length is 0
+	merged = CandidateBodies(types, count).Merged
+	if merged.Length is 0
+		return List(ProcessResult)
+	mutable module = Module(merged, path, carried, 1)
+	written = module.Text
+	if NativeBuild.Failure(written) is not ""
+		return List(ProcessResult)
+	tests = StepTests(Path(StepImage.Place(path)).RemoveExtension.text + ".candidates").Claim
+	program = NativeBuild(isFast = true).Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
+	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(path, TypeSource.Root, module.types)).Libraries))
+	results = CandidateJudge(tests, types.First, count).Results
+	ignore(File(tests.Place).Delete)
+	results
 Judge(drawn MutantTypes, known List(KeptMethod), mutants Mutants) Texts slow
 	constant failing = MutantTypes(List(TypeEntry), List(MethodEntry))
 	Running.Judge(failing, List(KeptMethod), Mutants("Examples/Sum.strict")).Length is 0

@@ -1,0 +1,83 @@
+has types List(TypeEntry)
+has count Number
+constant above = 900000
+constant filled = (InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
+constant filling = InstructionEntry(InstructionType.StoreConstantToVariable, ("Number", "a"), 0)
+constant kept = (Implicit.Value, Implicit.Index, Implicit.Outer, "forResult", ChangedInstance.Name, "#this")
+constant first = MethodEntry(
+	"Go",
+	List(MemberEntry) + MemberEntry("size", "Strict/Number", List(InstructionEntry), false),
+	"Strict/Number",
+	(InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0))
+)
+constant stored = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "sum"),
+	InstructionEntry.Jump(InstructionType.JumpEnd, 2),
+	InstructionEntry(InstructionEntry.Return(0), line = 7)
+)
+constant second = MethodEntry(first, Name = "Candidate1", instructions = stored)
+constant third = MethodEntry(first, Name = "Candidate2")
+constant Sample = CandidateBodies(List(TypeEntry) + TypeEntry("A", List(MemberEntry), (MethodEntry.GoRun, first, second, third)), 2)
+constant open = CandidateBodies(List(TypeEntry) + TypeEntry("A", List(MemberEntry), (first, MethodEntry(second, instructions = stored.Slice(0, 3)))), 1)
+Merged List(TypeEntry)
+	Sample.Merged.First.methods.Length is 2 and Sample.Merged.First.methods(1).instructions.Length is 11
+	open.Merged.Length is 0 and CandidateBodies(Sample.types, 3).Merged.Length is 0
+	at = Place
+	if at < 0
+		return List(TypeEntry)
+	own = types.First.methods
+	mutable steps = List(Mutable(InstructionEntry))
+	for Range(1, count)
+		steps = steps + Enter(value) + Body(own(at + value), value) + Leave(value)
+	joined = MethodEntry(own(at), instructions = steps + own(at + count).instructions)
+	methods = own.Slice(0, at) + joined + own.Slice(at + count + 1, own.Length - at - count - 1)
+	List(TypeEntry) + TypeEntry(types.First, methods = methods) + types.Slice(1, types.Length - 1)
+Place Number
+	Sample.Place is 1 and open.Place is Number.NotFound
+	for types.First.methods
+		if value.Name is TestWay.Candidate + 1 and index > 0
+			return IsWhole(index - 1) then index - 1 else Number.NotFound
+	Number.NotFound
+IsWhole(at Number) Boolean
+	Sample.IsWhole(1) and Sample.IsWhole(0) is false and open.IsWhole(0) is false
+	own = types.First.methods
+	if at + count >= own.Length
+		return false
+	for Range(1, count + 1)
+		other = own(at + value)
+		isEnded = other.instructions.Length > 0 and other.instructions.Last.kind is InstructionType.Return
+		if isEnded is false or other.Name is not TestWay.Candidate + value or other.returnType is not own(at).returnType
+			return false
+	true
+Enter(number Number) List(InstructionEntry)
+	Sample.Enter(1).Length is 4
+	question = MutantBody(first, List(Number), List(Number)).Ask(number, true)
+	question + InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, above + number)
+Leave(number Number) List(InstructionEntry)
+	Sample.Leave(1) is (InstructionEntry.Jump(InstructionType.JumpEnd, above + 1))
+	List(InstructionEntry) + InstructionEntry.Jump(InstructionType.JumpEnd, above + number)
+Body(method MethodEntry, number Number) List(InstructionEntry)
+	Sample.Body(second, 1).First.texts is ("size") and Sample.Body(second, 1)(1).texts is ("inline1_sum")
+	Sample.Body(second, 1).Last is InstructionEntry(InstructionEntry.Return(1), line = 7)
+	splice = InlineSplice(method, InstructionEntry.Return(0), number, "", Names(method))
+	for method.instructions
+		InstructionEntry(Fill(splice.Move(value, Number.NotFound - 1), splice), line = value.line)
+Fill(entry InstructionEntry, splice InlineSplice) InstructionEntry
+	Sample.Fill(filling, InlineSplice.Sample).texts is ("Number", "inline2_a")
+	Sample.Fill(InstructionEntry.Named(filled.First, 0, "a"), InlineSplice.Sample).texts is ("inline2_a")
+	Sample.Fill(InstructionEntry.Return(0), InlineSplice.Sample) is InstructionEntry.Return(0)
+	isStored = entry.kind is InstructionType.StoreConstantToVariable
+	if isStored is false and entry.kind is not in filled
+		return entry
+	at = isStored then entry.texts.Length - 1 else 0
+	rest = entry.texts.Slice(at + 1, entry.texts.Length - at - 1)
+	InstructionEntry(entry, texts = entry.texts.Slice(0, at) + splice.Rename(entry.texts(at)) + rest)
+Names(method MethodEntry) Texts
+	Sample.Names(second).Last is "size" and Implicit.Value is in Sample.Names(second)
+	mutable names = kept
+	for types.First.members
+		names = names + value.Name
+	for method.parameters
+		names = names + value.Name
+	names

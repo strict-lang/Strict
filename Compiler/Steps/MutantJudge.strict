@@ -3,9 +3,9 @@ has methods List(MethodEntry)
 has starts Numbers
 has tests StepTests
 constant Named = "mutant:"
-constant variable = "STRICT_MUTANT"
-constant memory = 2147483648
-constant processes = 100
+constant Variable = "STRICT_MUTANT"
+constant Memory = 2147483648
+constant Processes = 100
 constant patience = 3
 constant grace = 2.7
 constant passed = "Test passed: 1 is 1 in Twice at Doubler.strict:line 2 (40 ms)"
@@ -42,9 +42,9 @@ Enter(arguments Texts) Texts
 	Sample.Enter(("a.steps", "0", "2")) is ("a.steps", "0", "2")
 	if arguments.Length is 0 or arguments.Last.StartsWith(Named) is false
 		return arguments
-	Process.ChangeVariable(variable, arguments.Last.Substring(Named.Length))
+	Process.ChangeVariable(Variable, arguments.Last.Substring(Named.Length))
 	Process.ChangeVariable(ToolRunner.SlowSetting, ToolRunner.Told)
-	ignore(TestBudget.Hold(memory, processes))
+	ignore(TestBudget.Hold(Memory, Processes))
 	arguments.Slice(0, arguments.Length - 1)
 Reasons(first ProcessResult) Texts
 	Sample.Reasons(Passing) is ("") and Sample.Reasons(failing) is ("its tests fail")

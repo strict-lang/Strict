@@ -24,9 +24,9 @@ MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of
 Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game commands from the game checkout.
 ```
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
-strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test of a file or a folder runs in the new one as well, mutations and candidates in the older one. Without a name, with . or a folder it takes the program strict build takes there
+strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test of a file or a folder runs in the new one as well, mutations and candidates too. Without a name, with . or a folder it takes the program strict build takes there
 strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
-strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run (candidates, values, trace and profile still use the older VM)
+strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run (values, trace and profile still use the older VM)
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
 strict test Examples/Sum.strict unit      run only unit tests, no mutation testing (a folder on the VM too)
 strict test Math mutations                mutate every method of every file of Math (a folder run only takes a sample)
@@ -117,7 +117,7 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 - [Validator limits](Validators/README.md) describe exceptions. RuleExceptions.txt stores existing issues as `<file>: <rule>: <what>` with an optional reason. Unknown, missing and unused entries fail.
 - `strict check . baseline` writes an initial baseline once. Never reset it to hide a failure.
 
-`strict suggest <file> <method>` (`Suggestions`, `SuggestionCalls`, `SuggestionTests`) compiles candidate bodies for a method, links their combined dependencies once and keeps each body that passes the method's tests on fresh VM state, at most 32 candidates from the own, parameter and member types; a method name or its header line number selects an overload, `-` reads unsaved source from standard input. Passing tests never create a validation issue. `strict run Validators/VerifySuggestions.strict .` checks it end to end.
+`strict suggest <file> <method>` (`Suggestions`, `SuggestionCalls`, `SuggestionTests`) compiles candidate bodies for a method, links their combined dependencies once into one program and keeps each body that passes the method's tests in a process of its own, at most 32 candidates from the own, parameter and member types; a method name or its header line number selects an overload, `-` reads unsaved source from standard input. Passing tests never create a validation issue. `strict run Validators/Suggestions/VerifySuggestions.strict` checks it end to end.
 
 ## Unit and functional tests
 

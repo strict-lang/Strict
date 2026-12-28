@@ -1,9 +1,10 @@
 has logger
 constant Folder = "obj/TestCandidates"
 constant Head = ("has number", "Go(first Number) Number", "	Candidated(1).Go(1) is 2")
-constant Kinds = ("	first + 1", "	first.Foo", "	first + 2", "	first +", "	first + 1\n\n	first + 1", "	Color(1, 0, 0).Red > 0 then 2 else 1")
-constant Codes = ("G", "B", "W", "P", "E", "M")
-constant Orders = ("GBG", "GPG", "BGG", "GGB", "GBBG", "GWG", "WBG", "BBB", "PGPG", "GBPWG", "G", "GEG", "GMG")
+constant Summed = "	(first, first).Sum"
+constant Kinds = ("	first + 1", "	first.Foo", "	first + 2", "	first +", "	first + 1\n\n	first + 1", "	Color(1, 0, 0).Red > 0 then 2 else 1", Summed)
+constant Codes = ("G", "B", "W", "P", "E", "M", "S")
+constant Orders = ("GBG", "GPG", "BGG", "GGB", "GBBG", "GWG", "WBG", "BBB", "PGPG", "GBPWG", "G", "GEG", "GMG", "GSG", "GGS")
 Run Number
 	Directory.Create(Folder)
 	File(Folder + "/Candidated.strict").Write(Head)
@@ -20,11 +21,17 @@ Check(order Text, extra Text, settings Texts) slow
 	call = "test " + Folder + "/Candidated.strict candidates:" + Folder + "/Bodies.txt" + extra
 	result = CheckTests.RunTests(call, settings)
 	output = result.Output.Split(CachePrune.Outdated).Last
-	good = order.Split("G").Length - 1 + (order.Split("M").Length - 1)
+	good = CountGood(order)
 	isJudged = Count(output, "Candidate ") is order.Length and result.exitCode is order.Length - good
 	if isJudged is false or Count(output, "All tests passed in ") is not good
 		exited = settings.First + order + " exit " + result.exitCode
 		return Error("CandidatesNotJudged: " + exited + "\n" + result.Output + result.error)
+CountGood(order Text) Number
+	CheckCandidates.CountGood("GBSM") is 3
+	mutable good = 0
+	for order
+		good = good + (value is in "GMS" then 1 else 0)
+	good
 Bodies(order Text) Texts slow
 	for order
 		Kinds(Codes.Index(value to Text))
