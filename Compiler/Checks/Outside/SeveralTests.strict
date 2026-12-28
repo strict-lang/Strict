@@ -4,6 +4,10 @@ constant amount = "AMOUNT"
 constant together = 6
 constant command = ".cmd"
 constant given = ".txt"
+constant testing = "test "
+constant shared = "Both"
+constant owners = ("First", "Second")
+constant picking = "has number\nAt(at Number) Number\n\tOwner(1).At(1) is AMOUNT\n\tOwner(1).At(7) is Error(\"IndexOutOfRange\")\n\tOwner(1).At(0) is 1\n\t(1, 2, 3)(at)"
 Judge(seconds Number) slow
 	File(name + ".strict").Write(dealing.Replace(amount, "0"))
 	isWindows = Process.OperatingSystem is "Windows"
@@ -14,7 +18,7 @@ Judge(seconds Number) slow
 	for Process.RunTools(shell, commands, seconds)
 		if value.Output.IndexOf("got: " + index * 2) < 0
 			return Error("TestsMixed: twice " + index + " gives " + value.Output + value.error)
-	red = Process.RunTool(CheckTests.Tool, "test " + name + ".strict steps", seconds)
+	red = Process.RunTool(CheckTests.Tool, testing + name + ".strict steps", seconds)
 	if red.exitCode is not 1 or red.Output.IndexOf("Test failed: ") < 0
 		return Error("RedTestPassed: exit " + red.exitCode + " " + red.Output + red.error)
 Prepare(number Number) Text slow
@@ -23,3 +27,18 @@ Prepare(number Number) Text slow
 	program = "\"" + Process.Find(CheckTests.Tool).executable + "\""
 	File(place + command).Write(program + " test " + name + ".strict - < " + place + given)
 	place + command
+Share(seconds Number) slow
+	Directory.Create(shared)
+	Expect(Test("2", seconds), 0, "Test passed: First(1).At(1) is 2")
+	Expect(Test("5", seconds), 1, "Test failed: First(1).At(1) is 5")
+	Expect(Test("2", seconds), 0, "Test passed: First(1).At(1) is 2")
+Test(wanted Text, seconds Number) ProcessResult slow
+	for owners
+		File(shared + "/" + value + ".strict").Write(
+			picking.Replace("Owner", value).Replace(amount, value is owners.First then wanted else "2")
+		)
+	Process.RunTool(CheckTests.Tool, testing + shared + " unit", seconds)
+Expect(ran ProcessResult, code Number, shown Text) slow
+	isBoth = shown is in ran.Output and "All tests passed in Both/Second.strict, 3 tests" is in ran.Output
+	if ran.exitCode is not code or isBoth is false
+		return Error("FolderTestsWrong: " + shown + " is missing, exit " + ran.exitCode + " " + ran.Output + ran.error)

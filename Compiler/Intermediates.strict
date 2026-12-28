@@ -9,7 +9,12 @@ constant Busy = " is in use by another program"
 constant stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Rooted = "obj/output/Rooted"
 constant Guarded = ("build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
-constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check .")
+constant Thorough = (
+	"test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native",
+	"test Validators native", "test Examples native", "test Math native", "test ImageProcessing native",
+	"test MachineLearning native", "test Networking native", "test Json native", "test Xml native",
+	"test Binary native", "test Compression native", "check ."
+)
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
 constant Shell = ToolRunner.Shell

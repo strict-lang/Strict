@@ -40,6 +40,7 @@ Judge slow
 	Trace(Output(leaving, ""), "Error: strict run Moving.strict ran past its limit of 2 s")
 	Process.ChangeVariable(deadline, given)
 	SeveralTests("Deal").Judge(seconds)
+	SeveralTests(leaving).Share(seconds)
 Expect(program Text) slow
 	old = Output(program, older)
 	new = Output(program, "")

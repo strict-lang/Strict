@@ -59,7 +59,8 @@ IsSingleBatch(pending Texts, root Text) Boolean slow
 	lines = execute.listed is "" then Folders.Weigh(pending) else List(Number)
 	TestChunks(pending, lines).Commands(Folders.Width(ServerFamily.Threads), root).Length < 2
 RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
-	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
+	constant judged = Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text))
+	judged.code is 0 and judged.Types.Length is 0
 	refuseFirst.code is 0 and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error
 	logger.Capture(true) is "" and FolderServe(refuseRun).RunBatch(
 		List(Text) + refuseFile,
@@ -76,7 +77,8 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	discovered = Execute(execute, sourceStamps = Dictionary(Text, Number)).Source(pending, root, sources)
 	if pending.Length > 1 and sources.Length is 0 and CanBatch(pending, discovered) is false
 		return RunEach(pending, root, isQuiet)
-	VerifyBatch(pending, root, isQuiet, BinarySources(discovered).Stamped)
+	ran = VerifyBatch(pending, root, isQuiet, BinarySources(discovered).Stamped)
+	Answer(ran.code, ran.known, files = ran.files, inferred = ran.inferred, stamps = ran.stamps)
 CanBatch(pending Texts, discovered Texts) Boolean slow
 	FolderServe.CanBatch(("Examples/Sum.strict", "Math/Size.strict"), ("./Examples/Sum.strict", "./Math/Size.strict"))
 	FolderServe.CanBatch(("A/Same.strict", "B/Same.strict"), ("./A/Same.strict", "./B/Same.strict")) is false
@@ -156,9 +158,7 @@ RunEach(pending Texts, root Text, isQuiet Boolean) Answer slow
 	shared = SharedRun(start, BinarySources(List(Text)), InferenceCache.None.Result.joined, root)
 	isShared = shared.IsShared(pending)
 	ran = FolderServe(isShared then shared.Deferring else start).Singles(pending, root, isQuiet)
-	left = isShared then shared.Rest(ran, pending, isQuiet) else List(Text)
-	next = Execute(start, known = ran.Last.known, inferred = ran.Last.inferred, sourceStamps = ran.Last.stamps)
-	SharedRun.Sum(isShared then ran + FolderServe(next).Singles(left, root, isQuiet) else ran, ran.Last)
+	SharedRun.Sum(ran, isShared then shared.Rest(ran, pending, isQuiet) else 0)
 Singles(pending Texts, root Text, isQuiet Boolean) List(Answer) slow
 	Sample.Singles(List(Text) + "Examples/Sum.strict", ".", true).First.code is 0
 	mutable current = execute

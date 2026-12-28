@@ -36,32 +36,34 @@ Together(pending Texts, isQuiet Boolean) Answer slow
 		got = SharedRun(host, checked, types, root).Each(List(Text) + value, isQuiet)
 		host = Execute(host, known = got.known)
 		answers.Add(got)
-	next = Execute(execute, known = host.known)
-	last = SharedRun(next, checked, types, root).Each(Rest(answers, pending, isQuiet), isQuiet)
-	Sum(answers + last, last)
-Rest(answers List(Answer), pending Texts, isQuiet Boolean) Texts slow
-	Sample.Rest(List(Answer), List(Text), true).Length is 0
-	Sample.Rest(List(Answer) + Answer(2, Dictionary(Text, TypeEntry)), List(Text) + "A.strict", true).Length is 0
+	Sum(answers, Rest(answers, pending, isQuiet))
+Rest(answers List(Answer), pending Texts, isQuiet Boolean) Number slow
+	Sample.Rest(List(Answer), List(Text), true) is 0
+	Sample.Rest(List(Answer) + Answer(2, Dictionary(Text, TypeEntry)), List(Text) + "A.strict", true) is 0
 	isGreen = IsGreen(answers, pending, isQuiet)
-	mutable left = List(Mutable(Text))
-	for answers
-		if value.code is 0 and value.pending.NeedsTests and isGreen is false
-			left.Add(pending(index))
-		else if value.code is 0
-			ignore(LogVerified(Settle(value, pending(index)), pending(index), isQuiet))
-	left
-Sum(answers List(Answer), last Answer) Answer
-	SharedRun.Sum((Answer.Empty, Answer(2, Dictionary(Text, TypeEntry))), Answer.Empty).code is Answer.Empty.code + 2
+	mutable host = execute
 	mutable failed = 0
 	for answers
-		failed = failed + value.code
-	Answer(failed, last.known, inferred = last.inferred, stamps = last.stamps)
-Settle(answer Answer, path Text) Answer slow
-	Sample.Settle(Answer.Empty, "Missing.strict") is Answer.Empty
+		if value.code is 0
+			isLeft = value.pending.NeedsTests and isGreen is false
+			tested = isLeft then host.TestTypes(value.Types, pending(index), isQuiet) else Answer(0, host.known)
+			host = Execute(host, way = host.way.Carry(tested.emission))
+			failed = failed + (tested.code is 0 then Settle(value, pending(index), isQuiet) else tested.code)
+	failed
+Sum(answers List(Answer), failed Number) Answer
+	SharedRun.Sum(List(Answer), 2).code is 2
+	SharedRun.Sum((Answer(2, Dictionary(Text, TypeEntry)), Answer.Empty), 1).code is Answer.Empty.code + 3
+	mutable sum = failed
+	for answers
+		sum = sum + value.code
+	last = answers.Length is 0 then Answer.Empty else answers.Last
+	Answer(sum, last.known, inferred = last.inferred, stamps = last.stamps)
+Settle(answer Answer, path Text, isQuiet Boolean) Number slow
+	Sample.Settle(Answer.Empty, "Missing.strict", true) is Answer.Empty.code
 	if answer.pending.linked.entries.Length > 0
 		execute.Record(path, SlowTests.Unit(path), answer.pending.linked, answer.pending.times)
 		VerdictLog.Of(path).Note(0)
-	answer
+	LogVerified(answer, path, isQuiet)
 IsGreen(answers List(Answer), pending Texts, isQuiet Boolean) Boolean slow
 	Sample.IsGreen(List(Answer), List(Text), true)
 	mutable entries = List(Mutable(TypeEntry))

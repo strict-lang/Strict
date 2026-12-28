@@ -87,11 +87,10 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	isCarried = ran.emission.notes.calls.Length > 0 and File(module.Cached + ".notes").Exists
 	Answer(ran, code = saved is Error then 1 else 0, emission = isCarried then memory else memory.Kept(module.Cached))
 Way(candidates Text, setting = Process.Variable(switch)) TestWay
-	StepRequest(("Examples", ".")).Way("", "") is TestWay.Older and Trying.Way("a.strict", newer) is TestWay.Older
+	StepRequest(("Examples", ".")).Way("", older) is TestWay.Older and Trying.Way("a.strict", newer) is TestWay.Older
 	Trying.Way("", "").runners.Length is 1 and Trying.Way("", older) is TestWay.Older
-	StepRequest(("Examples", ".")).Way("", newer).runners.Length is 1
-	isTried = setting is newer or setting is not older and arguments.First.EndsWith(strictFile)
-	candidates is "" and isTried then TestWay(List(TestRunner) + value) else TestWay.Older
+	StepRequest(("Examples", ".")).Way("", "").runners.Length is 1
+	candidates is "" and setting is not older then TestWay(List(TestRunner) + value) else TestWay.Older
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	constant loaded = Execute.Load("Examples/Sum.strict", ".")
 	Running.Count(loaded, List(TypeEntry) + loaded.First, "Examples/Sum.strict", true).perFile is (0)
