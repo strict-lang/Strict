@@ -6,6 +6,7 @@ has entrySymbol = "main"
 has platform = -1
 has Cached = ""
 has Indexed = Dictionary(Text, Number)
+has source = ""
 mutable memory EmissionMemory = EmissionMemory.Empty
 mutable hashes = Dictionary(Text, Number)
 constant Counters = EmitModule(EmitFunction.CounterTypes, "Run")
@@ -155,7 +156,7 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), u
 	before = Process.Elapsed
 	wired = Wire(counted)
 	main = ProgramEntry(wired.First, wired.Slice(1, wired.Length - 1), entrySymbol).Main
-	mutable globals = Globals(functions, memory)
+	mutable globals = Globals(functions, memory, source)
 	host = lines + globals.Lines(usedTypes, hasUsed) + table + main + "}"
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
 	memory = EmissionMemory(globals.memory, module = globals.memory.module.Sectioned(host, device, scripts))

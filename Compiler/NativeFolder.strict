@@ -46,6 +46,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 		paths.Length,
 		Platform.IsIOS(platform) then "strict_main" else "main",
 		platform,
+		source = path,
 		memory = EmissionMemory(memory, inlined = profile.inlined)
 	)
 TestFolder(path Text, root Text, sources Texts, withTests = true, memory = EmissionMemory.Empty) Answer

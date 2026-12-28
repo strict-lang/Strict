@@ -1,5 +1,6 @@
 has functions List(EmitFunction)
 mutable memory EmissionMemory = EmissionMemory.Empty
+has source = ""
 constant Counted = Globals(List(EmitFunction) + EmitFunction.CountingRun)
 constant unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
 constant Lined = MethodEntry(
@@ -104,11 +105,15 @@ Files Dictionary(Text, Text) slow
 	FilesFor(List(Text))
 FilesFor(stamps Texts) Dictionary(Text, Text) slow
 	Globals(List(EmitFunction) + Calls.Shapes).FilesFor(List(Text))(Calls.Shapes.type.Name) is "Shape.strict"
+	constant tinted = EmitFunction(Calls.Shapes, type = TypeEntry(Calls.Shapes.type, Name = "Strict/Tint"))
+	constant shadowed = Globals(List(EmitFunction) + tinted, source = "Examples/Shadowing/Sower.strict")
+	shadowed.FilesFor(List(Text))("Strict/Tint") is "Examples/Shadowing/Tint.strict"
+	folder = source.StartsWith("/") or source.IndexOf(":") > 0 then "" else Path(source).PathOnly.text
 	mutable files = Dictionary(Text, Text)
 	for functions
 		isNeeded = stamps.Length is 0 or IsNoted(value, stamps(index)) is false
 		if isNeeded and value.type.Name is not in files
-			files.Add(value.type.Name, InstalledLibrary.Show(TypeSource(value.type).Locate("")))
+			files.Add(value.type.Name, InstalledLibrary.Show(TypeSource(value.type).Locate(folder)))
 	files
 Function(function EmitFunction, file Text) Texts
 	Counted.Function(Calls.Shapes, "Shape.strict").Length is 3
