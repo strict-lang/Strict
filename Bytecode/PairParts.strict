@@ -7,6 +7,7 @@ constant Mapped = Parser(Tokenizer("Dictionary((\"b\", pixels(1)), (\"c\", \"d\"
 constant Lettered = ConversionCodegen.Lettered
 constant lending = (TypeName.Number, TypeName.Text)
 constant Couple = Node(NodeKind.Call, "Couple", ValueCodegen.Ones.children)
+constant spelled = "Characters"
 constant Paired = PairParts(
 	ValueCodegen(
 		TypeInference(
@@ -39,9 +40,16 @@ Place(node Node, type Text, block CodeBlock) Node
 	Plain.Place(ValueCodegen.One, TypeName.Text, Lettered) is ValueCodegen.One
 	Paired.Place(Couple, TypeName.Text, Lettered) to Text is "Couple(1, 1) to Text"
 	Paired.Place(Couple, TypeName.Number, Lettered) is Couple
+	Paired.Place(ConversionCodegen.Letter, "Label", Lettered) to Text is "pixels(1) to Text"
+	Paired.Place(ConversionCodegen.Pixels, spelled, Lettered).Kind is NodeKind.Converted
 	source = values.TypeOf(node, block)
-	if type is TypeName.Text and IsRecord(source)
-		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)), node.line)
+	if type is spelled and TypeName.Text is in (source, values.inference.types.ValueOf(source))
+		texted = source is TypeName.Text then node else KindTests(values).Turn(node, TypeName.Text)
+		return Node(NodeKind.Converted, type, (texted, Node(NodeKind.Identifier, Implicit.Value)))
+	isHeld = TypeName.Text is in (type, values.inference.types.ValueOf(type))
+	isSpelled = isHeld and source is in (TypeName.Character, spelled)
+	if type is TypeName.Text and IsTold(source) or isSpelled
+		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, TypeName.Text)), node.line)
 	isCode = type is TypeName.Character and TypeName.Number is in (source, values.inference.types.ValueOf(source))
 	isCode and source is not type then Node(NodeKind.Call, type, List(Node) + node, node.line) else node
 Spread(node Node, type Text, kinds Texts, block CodeBlock) Node
@@ -74,6 +82,15 @@ IsRead(item Text, goal Text) Boolean
 	isWrapped = held is TypeName.Number or held is TypeName.Text and goal is TypeName.Text
 	isPlain = item is in lending or isWrapped and types.MethodsOf(item).Has("to", goal) is false
 	goal is not TypeName.Character and isPlain
+IsTold(type Text) Boolean
+	Paired.IsTold("Couple") and Paired.IsTold(TypeName.Boolean)
+	(Paired.IsTold("Meter") or Paired.IsTold("Label") or Paired.IsTold(TypeName.Number)) is false
+	types = values.inference.types
+	if Instantiation.IsBaseName(type) or types.IsPlural(type) or types.MembersOf(type).types.Length is 0
+		return type is TypeName.Boolean
+	held = Composition(types).Unwrap(type)
+	isHeld = held is in (TypeName.Boolean, TypeName.Character) or ListFits(types).IsList(held)
+	IsRecord(type) or isHeld or types.MethodsOf(type).Has("to", TypeName.Text)
 IsRecord(type Text) Boolean
 	Paired.IsRecord("Couple") and Paired.IsRecord(TypeName.Number) is false and Paired.IsRecord("Couples") is false
 	types = values.inference.types
@@ -83,14 +100,23 @@ IsOther(given Text, wanted Text) Boolean
 	Paired.IsOther("Couple", TypeName.Text) and Paired.IsOther("Couple", TypeName.Number)
 	Paired.IsOther(TypeName.Character, TypeName.Text) and Paired.IsOther(TypeName.Number, TypeName.Character)
 	Paired.IsOther(TypeName.Text, TypeName.Text) is false and Paired.IsOther("Error", TypeName.Text) is false
-	Paired.IsOther(TypeName.Number, TypeName.Text) is false
+	Paired.IsOther(TypeName.Number, TypeName.Text) is false and Paired.IsOther(TypeName.Character, "Label")
 	if given is wanted or given is in ErrorCodegen.ErrorTypes
 		return false
 	types = values.inference.types
-	isSpelled = given is in (TypeName.Character, TypeName.Text) and wanted is in (TypeName.Character, TypeName.Text)
+	letters = (TypeName.Character, TypeName.Text)
+	isNamed = given is in (TypeName.Character, spelled) and TypeName.Text is in (wanted, types.ValueOf(wanted))
+	isTexted = wanted is spelled and TypeName.Text is in (given, types.ValueOf(given))
+	isSpelled = isNamed or isTexted or given is in letters and wanted is in letters
 	isCode = wanted is TypeName.Character and TypeName.Number is in (given, types.ValueOf(given))
 	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
 	isSpelled or isCode or isHeld or Steps(List(Text)).IsNarrowed(given, wanted, types)
+IsFlat(type Text) Boolean
+	Paired.IsFlat("Numbers") and Paired.IsFlat("Labels")
+	(Paired.IsFlat("Couples") or Paired.IsFlat("List(Numbers)") or Paired.IsFlat(TypeName.Text)) is false
+	types = values.inference.types
+	parts = ListFits(types).Elements(type)
+	parts.Length is 1 and Composition(types).Unwrap(parts.First) is in ListFits.Plain + TypeName.Character
 HasPairs(node Node) Boolean
 	Plain.HasPairs(Mixed) and Plain.HasPairs(Mapped)
 	Plain.HasPairs(Mixed.children(0)) is false and Plain.HasPairs(ValueCodegen.One) is false

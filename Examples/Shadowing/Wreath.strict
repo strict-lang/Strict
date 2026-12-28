@@ -1,0 +1,12 @@
+has nosegay
+Measure(other Text) Number
+	Wreath("tg").Measure("abc") is 2
+	Wreath("tg").Measure("") is 0
+	mutable kept = other
+	if kept is not ""
+		kept = Wreath(nosegay.text)
+	kept.Length
+Lay(bytes) Numbers
+	Wreath("a").Lay((Byte(65), Byte(66))) is (65, 66)
+	Wreath("a").Lay((Byte(1), Byte(2), Byte(3))) is (1, 2, 3)
+	(List(Pigeonhole) + Pigeonhole(1, 2) + bytes)(1).numbers

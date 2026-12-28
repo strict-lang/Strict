@@ -178,7 +178,7 @@ Convert(node Node, type Text, block CodeBlock) Node
 		return StepRounding(values).Cut(node, type, block)
 	marked = isEither then KindTests(values).Mark(node, type, block) else PairParts(values).Place(node, type, block)
 	if marked is not node
-		return marked
+		return isEither or values.TypeOf(marked, block) is type then marked else Convert(marked, type, block)
 	if values.inference.types.IsPlural(type)
 		return Elements(Hold(node, type, block), type, block)
 	isConstructed = values.inference.types.IsKnown(type) and type is not in TypeInference.Primitives
@@ -351,11 +351,12 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	isValueListed = types.IsPlural(types.ValueOf(element))
 	isListed = isValueListed or element.StartsWith(dictionary) or fits.IsList(Composition(types).Unwrap(element))
 	type = values.TypeOf(operand, block)
-	if element is TypeName.Text and types.IsPlural(type) and types.ElementType(type) is TypeName.Character
+	if element is TypeName.Text and fits.IsList(type)
 		return false
 	isPair = collection.StartsWith(dictionary) and operand.Kind is NodeKind.List and operand.children.Length is 2
 	isEntry = isPair and operand.children.First.Kind is not NodeKind.List
-	isEntry or isListed and (type is element or fits.IsList(type) and fits.IsWidened(Composition.Widen(type), element))
+	isWidened = PairParts(values).IsFlat(type) or fits.IsList(type) and fits.IsWidened(Composition.Widen(type), element)
+	isEntry or isListed and (type is element or isWidened)
 Textual(node Node, block CodeBlock) Node
 	kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), CodeBlock.Empty).text is "to"
 	kinded.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"

@@ -1,0 +1,16 @@
+has text
+constant bound = (Nosegay("l"), Nosegay("m"))
+Bind(texts) Text
+	Nosegay("-").Bind(("ab", "cd")) is "cd-4"
+	Nosegay("").Bind(List(Text)) is "m2"
+	more = bound + texts
+	more.Last.text + text + more.Length
+Between Text
+	Nosegay("lm").Between is "lm"
+	Nosegay("x").Between is "x"
+	(Character("c"), Nosegay(text), Character("d"))(1) to Text
+Tell(texts) Text
+	Nosegay(", ").Tell((true, false)) is "true, false"
+	Nosegay(", ").Tell((Duration(6), Duration(2))) is "6s, 2s"
+	Nosegay(", ").Tell((Pigeonhole(1, 2), Pigeonhole(3, 4))) is "(1, 2), (3, 4)"
+	Text.Combine(texts, text)

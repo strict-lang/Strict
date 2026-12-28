@@ -46,7 +46,12 @@ ElementSuffix(register Number) Text
 	KindFacts(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Add, (0, 1, 9))) is "List(Number)"
 	ListOperators(Mixed, 2).ElementSuffix(0) is number
 	ListOperators(Worded, 2).ElementSuffix(0) is text
-	KindFacts(function).ElementKind(KindFacts(function).KindOf(position, register)) is TypeName.Text then text else number
+	Element(register) is TypeName.Text then text else number
+Element(register Number) Text
+	ListOperators(Mixed, 2).Element(0) is TypeName.Number
+	ListOperators(Worded, 2).Element(0) is TypeName.Text
+	kinds = KindFacts(function)
+	Layout(function).Represent(kinds.ElementKind(kinds.KindOf(position, register)))
 Helper(entry InstructionEntry) Text
 	ListOperators(Mixed, 2).Helper(Arithmetic(2)) is "strict_list_removed"
 	ListOperators(Mixed, 3).Helper(Arithmetic(3)) is "strict_list_times"
@@ -117,9 +122,7 @@ Operate(entry InstructionEntry) Texts
 	ListOperators(Appended.Filling.function, 4).Operate(Appended.Added(0))(3).IndexOf("_seeded") > 0
 	names = Temps(position)
 	result = names.Temp("c")
-	kinds = KindFacts(function)
-	element = Layout(function).Represent(kinds.ElementKind(kinds.KindOf(position, entry.payload(1))))
-	call = MemoryEmission(function, position).Pass(result, Helper(entry), Operands(entry), element)
+	call = MemoryEmission(function, position).Pass(result, Helper(entry), Operands(entry), Element(entry.payload(1)))
 	left = function.Load(names.Temp("a"), "%r" + entry.payload(1))
 	right = RightOperand(entry, StepEntry(function, position).IsList(entry.payload(2)))
 	(List(Text) + left + right) + Seeding(entry) + call + function.Store(result, "%r" + entry.payload(3))
@@ -129,7 +132,7 @@ RightOperand(entry InstructionEntry, isList Boolean) Texts
 	kinds = KindFacts(function)
 	right = kinds.KindOf(position, entry.payload(2))
 	isNumbers = (isList then kinds.ElementKind(right) else right) is "Number"
-	needsTexts = isNumbers and kinds.ElementKind(kinds.KindOf(position, entry.payload(1))) is TypeName.Text
+	needsTexts = isNumbers and Element(entry.payload(1)) is TypeName.Text
 	helper = isList then "strict_list_texts" else "strict_number_text"
 	names = Temps(position)
 	raw = function.Load(names.Temp(needsTexts then "br" else "b"), "%r" + entry.payload(2))

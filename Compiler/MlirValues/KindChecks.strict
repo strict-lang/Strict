@@ -47,6 +47,16 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	converted = MemoryEmission(function, position).Converting(input + "x", either, input)
 	shown = either is TypeName.Text then Choose(input, alternatives) else List(Text) + converted
 	List(Text) + function.Load(input, "%r" + register) + shown
+Either(kind Text) Text
+	Plain.Either("Character, Text") is "Character or Text" and Plain.Either("Number") is "Number"
+	Plain.Either("Pair(Text, Number)") is "Pair(Text, Number)"
+	parts = kind.Split(", ")
+	parts.Length is not 2 or "(" is in kind then kind else Spell(parts.First) + OrText + Spell(parts.Last)
+Spell(kind Text) Text
+	Plain.Spell(TypeName.Text) is TypeName.Text and Plain.Spell("Shape") is "Shape"
+	isText = Layout(function).Represent(kind) is TypeName.Text
+	isOwn = function.TypeOf(kind).Callee("to", 0, TypeName.Text, List(Text)).instructions.Length > 0
+	isText and isOwn is false then TypeName.Text else kind
 Choose(input Text, alternatives Texts) Texts
 	Plain.Choose("%b", ("Boolean", "Text")).Last is "    %bx = arith.select %t4kr, %b, %bn : f64"
 	number = IsNumeric(alternatives.First) then alternatives.First else alternatives.Last

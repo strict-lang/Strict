@@ -107,7 +107,10 @@ IsFlagged(type Text, declared Text) Boolean
 	naming.Reassign(renaming, Scope("name", "Text or Boolean"), Named).EndsWith("name is a Text or Boolean, got a Number")
 	ReturnTypes(TypeInference(Composition.Partial.types, List(Scope))).Other("Held", "Numbers") is ""
 	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", TypeName.Number) is false
-	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is TypeName.Number
+	naming.IsFlagged("Texts", "Numbers")
+	element = inference.types.IsPlural(declared) then inference.types.ElementType(declared) else ""
+	isWrong = ArgumentTypes(inference).IsWrongElement(type, declared)
+	isWrong or type is "Booleans" and element is TypeName.Number
 Reassign(node Node, scope, current Scope) Text
 	naming.Reassign(renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
 	naming.Reassign(renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")

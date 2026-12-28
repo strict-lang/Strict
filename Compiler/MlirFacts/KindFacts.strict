@@ -187,7 +187,8 @@ FieldKind(writer Number, entry InstructionEntry) Text
 	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (5, 6, -1))) is TypeName.Text
 	Graded.FieldKind(7, Traced) is "List(Stacktrace)"
 	kind = NumberFormats.ChooseOwner(KindOf(writer, entry.payload(1)), entry)
-	named = entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
+	isSpelled = entry.texts.First is characters and Layout(function).Represent(kind) is TypeName.Text
+	named = isSpelled or entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
 	wrapped = entry.texts is Traced.texts then "List(Stacktrace)" else named
 	if entry.texts(0) is Implicit.Value or wrapped is not ""
 		return entry.texts(0) is Implicit.Value then kind else wrapped

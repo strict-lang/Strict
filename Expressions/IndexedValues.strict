@@ -187,6 +187,8 @@ Nest(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Read("rows.Insert(1, size)"), Rows, Named).EndsWith(": rows.Insert(1, size) got a Number for a Numbers")
 	Typed.Nest(Read("rows + size"), Rows, Named) is "ArgumentTypeMismatch: rows + size got a Number for a Numbers"
 	Typed.Nest(Read("words + name"), Rows, Named).EndsWith("got a Text for a Texts")
+	Typed.Nest(Read("rows + c"), Rows.With("c", TypeName.Character), Named).EndsWith("got a Character for a Numbers")
+	Typed.Nest(Read("rows + c"), Rows.With("c", "Texts"), Named).EndsWith("got a Texts for a Numbers")
 	Typed.Nest(Read("groups.Add(name, size)"), Rows, Named).EndsWith("got a Number for a Numbers")
 	Typed.Nest(Read("groups.Add(name, row)"), Rows, Named) is ""
 	Typed.Nest(Read("size is in rows"), Rows, Named).EndsWith("got a Number for a Numbers")
@@ -199,9 +201,11 @@ Nest(node Node, scope Scope, current Scope) Text
 	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
 	fits = ListFits(inference.types)
 	isUnlike = BranchTypes(inference).IsSwapped(single, element)
-	isOther = isUnlike or fits.IsNested(element, single) or Composition(inference.types).IsUnpaired(single, element)
-	isAlone = fits.IsList(element) and (single is in ListFits.Plain or isOther)
-	isAlone then argumentTypeMismatch + node + got + single + wanted + element else ""
+	kinds = Composition(inference.types)
+	isWrong = fits.IsList(single) and ArgumentTypes(inference).IsWrongElement(single, element)
+	isLone = isWrong or kinds.Unwrap(single) is in ListFits.Plain + TypeName.Character
+	isOther = isLone or isUnlike or fits.IsNested(element, single) or kinds.IsUnpaired(single, element)
+	fits.IsList(element) and isOther then argumentTypeMismatch + node + got + single + wanted + element else ""
 Element(type Text, method Text) Text
 	Typed.Element("Dictionary(Text, Numbers)", "Add") is "Numbers"
 	Typed.Element("Dictionary(Text, Numbers)", "Count") is ""

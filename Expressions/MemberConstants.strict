@@ -31,6 +31,7 @@ constant byteText = "Byte"
 constant TooLarge = "DefaultDoesNotFit: level Byte = 300, a Byte holds the whole numbers 0 to 255"
 constant equals = " = "
 constant got = " got a "
+constant wanted = " for a "
 constant bracketed = ", put each pair into its own brackets: Dictionary((key, value))"
 constant sizeless = " would be empty, add the elements or collect them with for"
 constant rowed = Scope("rows", "List(Text, Number)s")
@@ -121,7 +122,7 @@ Pair(call Node, scope Scope, current Scope) Text
 	isNamed = scope.TypeOf(call.text) + current.TypeOf(call.text) is not ""
 	isMade = call.Kind is NodeKind.Call and call.text is TypeName.Dictionary and isNamed is false
 	if isMade is false or Instantiation(inference.types).IsTypeName(call, scope)
-		return isNamed then "" else Size(call, scope)
+		return isNamed then "" else Size(call, scope) + Enumerate(call, scope, current)
 	for call.children
 		type = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))
 		isRows = value.Kind is not NodeKind.List and type.StartsWith("Dictionary(") is false
@@ -137,6 +138,15 @@ Size(call Node, scope Scope) Text
 	instances = Instantiation(inference.types)
 	isSized = instances.IsTypeName(call.children.First, scope) and instances.IsTypeName(call.children.Last, scope) is false
 	isSized then "ListTakesNoSize: " + call + sizeless else ""
+Enumerate(call Node, scope Scope, current Scope) Text
+	Sounding.Enumerate(FileCheck.Parse("Levels(\"a\")"), typed, typed) is mismatch + "Levels got a Text for a Number"
+	Sounding.Enumerate(FileCheck.Parse("Levels(5)"), typed, typed) is ""
+	Sounding.Enumerate(FileCheck.Parse("Sound(5)"), typed, typed) is ""
+	kind = inference.types.ParameterScope(call.text).TypeOf(ValueFits.Enumerated)
+	if call.Kind is not NodeKind.Call or kind is "" or call.children.Length is not 1
+		return ""
+	given = inference.TypeOf(call.children.First, scope, current)
+	HiddenType(inference).Values.IsWrong(given, kind) then mismatch + call.text + got + given + wanted + kind else ""
 Name(call Node, owner Text, scope Scope, current Scope) Text
 	Sizing.Name(NamedParameters.Misnamed, "Count.Spread", typed, typed).EndsWith("Count.Spread has no parameter sise")
 	Sizing.Name(misgiven, "Count", typed, typed).StartsWith(mismatch)
@@ -153,10 +163,10 @@ Misplace(call Node, owner Text, scope Scope, current Scope) Text
 	Sizing.Misplace(FileCheck.Parse("count.Spread(area, size = size)"), "Count.Spread", typed, typed) is ""
 	for call.children
 		if value.Kind is NodeKind.Reassignment
-			wanted = Require(owner, value.children(0).text)
+			declared = Require(owner, value.children(0).text)
 			given = inference.TypeOf(value.children(1), scope, current)
-			if wanted is not "" and ArgumentTypes(inference).Mismatch(List(Text) + given, List(Text) + wanted) is 0
-				return mismatch + owner + "." + value.children(0) + got + given + " for a " + wanted
+			if declared is not "" and ArgumentTypes(inference).Mismatch(List(Text) + given, List(Text) + declared) is 0
+				return mismatch + owner + "." + value.children(0) + got + given + wanted + declared
 	""
 Require(owner Text, name Text) Text
 	Sizing.Require("Count", "size") is "Size" and Sizing.Require("Count", "missing") is ""
