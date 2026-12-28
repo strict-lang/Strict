@@ -256,7 +256,7 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	fewest = method is Implicit.From or at >= 0 then 0 else BareCalls(inference).Fewest(owner, method)
 	members = isBare then List(Text) else inference.types.MembersOf(instance).types
 	isBuilt = method is "from" and arguments.Length is 1 and members.Length is 1 and Mismatch(arguments, members) < 0
-	if at < 0 or isBuilt
+	if at < 0 or isBuilt or isBare and instance is TypeName.Number and arguments is (TypeName.Character)
 		return at < 0 then CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types) else ""
 	expected = types(at.Minimum(types.Length - 1))
 	written = Composition(inference.types).Write(arguments(at), expected)

@@ -1,0 +1,14 @@
+has numbers
+Emptied Text
+	Pigeonhole(1, 2).Emptied is "||"
+	"|" + (Pigeonhole to Text) + "|"
+Has(number) Boolean
+	Pigeonhole(1, 2).Has(2)
+	Pigeonhole.Has(2) is false
+	number is in numbers
+Both Text
+	Pigeonhole(1, 2).Both is "(, )"
+	(Pigeonhole, Pigeonhole) to Text
+Encode(word Text) Number
+	Pigeonhole.Encode("abc") is 98
+	Number(word(1))

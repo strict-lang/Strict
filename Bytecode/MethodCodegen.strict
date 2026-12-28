@@ -34,7 +34,7 @@ constant Packing = MethodCodegen(
 				(NoScope, Scope(List(Text) + "+", List(Text) + "Box"), Scope(List(Text) + "+", List(Text) + "Sums"), NoScope),
 				LoopCodegen.Unscoped + NoScope
 			),
-			CallTarget.NoScopes
+			LoopCodegen.Unscoped + NoScope
 		),
 		KnownTypes.NoMembers,
 		CallTarget.Plain

@@ -54,6 +54,7 @@ constant texted = NamedArguments(
 		CallTarget.Plain
 	)
 )
+constant defaulted = " default"
 constant emptyText = "\"\""
 constant hidingTypes = KnownTypes(("Part", "Plain"), (KnownTypes.NoMembers, Scope(List(Text) + "Part", List(Text) + "Part")), Types.methods, Types.parameters)
 constant Hiding = NamedArguments(ValueCodegen(TypeInference(hidingTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(hidingTypes, CallTarget.Greeter, "Strict/Plain", List(Text))))
@@ -136,7 +137,8 @@ IsComputed(owner Text, key Text) Boolean
 	NamedArguments(ValueCodegen(ownDefaults.values, isOptimizing = false)).IsComputed("Part", "mask")
 	fallback = Fallback(owner, key)
 	folding = ConstantFolding(owner, values.inference, values.isOptimizing)
-	fallback is not "" and folding.Unwrap(Parse(fallback)).IsLiteral is false
+	isWritten = values.inference.types.ParameterScope(owner).TypeOf(key + defaulted) is not ""
+	isWritten and folding.Unwrap(Parse(fallback)).IsLiteral is false
 Argument(call Node, owner Text, key Text, scope Scope, names = List(Text), given = List(Node), start = 0) Node
 	ownDefaults.Argument(Node(NodeKind.Call, "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
 	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
@@ -284,11 +286,11 @@ Fallback(owner Text, key Text) Text
 	Parts.Fallback("Part", "light") is "0"
 	texted.Fallback("Label", "name") is emptyText and texted.Fallback("Label", "size") is ""
 	types = values.inference.types
-	text = types.ParameterScope(owner).TypeOf(key + " default")
+	text = types.ParameterScope(owner).TypeOf(key + defaulted)
 	type = ParameterType(owner, key)
-	isAlone = text is "" and types.MembersOf(owner).names is (key)
+	alone = text is "" and types.MembersOf(owner).names is (key) then Composition(types).Unwrap(type) else ""
 	if text is "" or Steps(List(Text)).IsConstrained(type, types) is false
-		return (isAlone then Composition(types).Unwrap(type) is TypeName.Text else false) then emptyText else text
+		return alone is TypeName.Text or types.IsPlural(alone) then DefaultNode(alone, 0) to Text else text
 	node = Parse(text)
 	holder = node.Kind is NodeKind.Member then node.children(0).text else owner
 	isHeld = types.MethodsOf(holder).TypeOf(node.text) is types.ValueOf(type)
