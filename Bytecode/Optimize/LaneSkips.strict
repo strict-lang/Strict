@@ -3,6 +3,7 @@ has relevant Texts
 has structs Texts
 has fields Texts
 has isChecked = false
+constant between = "\n\n"
 constant Paired = LaneSkips((StructLanes.Pair, StructLanes.Caller))
 constant Drawn = LaneSkips((StructLanes.Pair, LaneCalls.Drawer))
 constant None = LaneSkips(List(TypeEntry))
@@ -20,6 +21,18 @@ from(types List(TypeEntry))
 	firsts = Firsts(types)
 	structs = Structs(types, firsts, resolved)
 	fields = Fields(types, firsts, resolved)
+Key Text
+	Paired.Key is "Pair\n\nPair.from\n\nPair\n\n" and None.Key is "\n\n\n\n\n\n"
+	first = Text.Combine(lanes, "\n") + between + Text.Combine(relevant, "\n") + between
+	first + Text.Combine(structs, "\n") + between + Text.Combine(fields, "\n")
+Read(key Text) LaneSkips
+	None.Read(Paired.Key) is Paired and None.Read(Drawn.Key) is Drawn and Drawn.Read(None.Key) is None
+	parts = key.Split(between)
+	first = LaneSkips(None, lanes = Names(parts(0)), relevant = Names(parts(1)))
+	LaneSkips(first, structs = Names(parts(2)), fields = Names(parts(3)))
+Names(part Text) Texts
+	None.Names("").Length is 0 and None.Names("a\nb") is ("a", "b")
+	part is "" then List(Text) else part.Split("\n")
 Lanes(types List(TypeEntry), map = Dictionary(Text, Number)) Texts
 	Paired.Lanes((StructLanes.Pair, StructLanes.Caller)) is ("Pair")
 	Drawn.lanes is ("Pair", "Drawer")

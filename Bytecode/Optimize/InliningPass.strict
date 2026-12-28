@@ -59,7 +59,7 @@ Expand(types List(TypeEntry), affected Dictionary(Text, Boolean), touched Dictio
 	key = touched.Length > 0 then prior.SkipsKey else LaneKey(expanded)
 	isSame = key is prior.SkipsKey and prior.Split.Length > 0
 	lanes = StructLanes(expanded, 0, TypePlace(expanded).Keys, isSame then affected else noNames, prior.Split)
-	split = StructLanes(lanes, touched = isSame then touched else noNames).Split
+	split = StructLanes(lanes, touched = isSame then touched else noNames, skipsKey = key).Split
 	Tell("struct lanes (" + Count(isSame then affected else noNames, types), types.Length, before)
 	maps = (InlinedMemory.MapOf(types), InlinedMemory.MapOf(expanded), InlinedMemory.MapOf(split))
 	Result = InlinedMemory(maps(0), maps(1), maps(2), key, Kept = prior.Kept, Used = prior.Kept)
@@ -68,9 +68,8 @@ Count(names Dictionary(Text, Boolean), types List(TypeEntry)) Number
 	InliningPass.Count(noNames, Pairs) is 2 and InliningPass.Count(whole.prior.Kept, Pairs) is 1
 	names.Length > 0 then names.Length else types.Length
 LaneKey(expanded List(TypeEntry)) Text
-	InliningPass.LaneKey(Pairs) is "Pair,|,Pair.from,|,Pair,|"
-	skips = LaneSkips(expanded)
-	Text.Combine(skips.lanes + "|" + skips.relevant + "|" + skips.structs + "|" + skips.fields, ",")
+	InliningPass.LaneKey(Pairs) is LaneSkips(Pairs).Key
+	LaneSkips(expanded).Key
 Prove(types List(TypeEntry), split List(TypeEntry)) List(TypeEntry)
 	InliningPass.Prove(Pairs, StructLanes(inlinedPairs).Split) is InliningPass.Inline(Pairs)
 	InliningPass.Prove(Pairs, Pairs) is Error(differing + "Strict/Caller")

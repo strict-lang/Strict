@@ -98,7 +98,7 @@ IsNative(type TypeEntry, types List(TypeEntry)) Boolean
 	NativeFolder.IsNative(Foreign.Adder, List(TypeEntry) + Foreign.Adder)
 	NativeFolder.IsNative(Foreign.Shorter, List(TypeEntry) + Foreign.Shorter) is false
 	for type.methods
-		if EmitFunction(types, type, value).IsForeign
+		if value.instructions.Length is 0 and EmitFunction(types, type, value).IsForeign
 			return true
 	false
 CountedFiles(paths Texts, root Text) Texts

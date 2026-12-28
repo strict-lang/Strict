@@ -4,6 +4,7 @@ has typeMap = Dictionary(Text, Number)
 has affected = Dictionary(Text, Boolean)
 has previous = Dictionary(Text, TypeEntry)
 has touched = Dictionary(Text, Boolean)
+has skipsKey = ""
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)
@@ -78,8 +79,10 @@ Split List(TypeEntry)
 	Sample.Split.First.methods.First.instructions.Length is 11
 	Splitting.Split.First.methods.First.instructions.Length is 20
 	Splitting.Split.First.methods.First.instructions(18).texts is ("lanes3_real")
+	StructLanes(Splitting, skipsKey = LaneSkips(Splitting.types).Key).Split is Splitting.Split
 	resolved = typeMap.Length is 0 then TypePlace(types).Keys else typeMap
-	active = LaneSkips(LaneSkips(types), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
+	skips = skipsKey is "" then LaneSkips(types) else LaneSkips.Read(skipsKey)
+	active = LaneSkips(skips, isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
 	calls = LaneCalls(types, typeMap = resolved)
 	for types
 		if affected.Length > 0 and value.Name is not in affected and value.Name is in previous
