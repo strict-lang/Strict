@@ -6,6 +6,7 @@ constant Sample = LlvmFunction(joining + joined)
 constant NoPhis = Dictionary(Text, Text)
 constant passing = "passthrough = ["
 constant attributed = " attributes {"
+constant unshared = " {llvm.noalias}"
 constant Quiet = LlvmFunction("  func.func @G() attributes {llvm.passthrough = [\"optnone\", \"noinline\"]} {")
 constant redefining = ("  func.func @G(%p: i64) -> i64 {", "    %a = arith.constant 1 : i64", "    %a = arith.addi %p, %p : i64", "    return %a : i64", "  }")
 constant Casting = "    %z = builtin.unrealized_conversion_cast %f : (f64) -> f64 to !llvm.ptr"
@@ -38,9 +39,13 @@ Declare(line Text) Text
 Parameters(list Text) Texts
 	Sample.Parameters("%a: f64, %f: (f64) -> f64") is ("double %a", "ptr %f")
 	Sample.Parameters("f64, i64") is ("double", "i64")
+	Sample.Parameters("%a: !llvm.ptr {llvm.noalias}, !llvm.ptr {llvm.noalias}") is ("ptr noalias %a", "ptr noalias")
+	Sample.Parameters("%a: !llvm.ptr {llvm.nonnull}") is Error
 	for CommaList(list).Items
 		at = value.StartsWith("%") then value.IndexOf(": ") else -1
-		at < 0 then LlvmType(value).Spelled else LlvmType(value.Substring(at + 2)).Spelled + " " + value.Substring(0, at)
+		type = at < 0 then value else value.Substring(at + 2)
+		kind = LlvmType(type.Replace(unshared, "")).Spelled + (type.EndsWith(unshared) then " noalias" else "")
+		at < 0 then kind else kind + " " + value.Substring(0, at)
 Attributes(text Text) Text
 	Sample.Attributes(" attributes {llvm.passthrough = [\"noinline\"]}") is " noinline"
 	Sample.Attributes(" attributes {llvm.passthrough = [\"noinline\"], other}") is Error
