@@ -1,0 +1,11 @@
+has text
+Codes Numbers
+	Codepoints("12").Codes is (49, 50)
+	for text
+		Character(value).number
+Spelt Text
+	Codepoints("a+b").Spelt is "97 43 98 "
+	mutable spelt = ""
+	for text
+		spelt = spelt + Character(value).number + " "
+	spelt
