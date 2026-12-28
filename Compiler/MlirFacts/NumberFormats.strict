@@ -47,9 +47,11 @@ Choose(left Text, right Text) Text
 		return left
 	if AreMixedRows(left, right)
 		return mixedRow
-	isNumberFirst = left is in plainNumbers and IsReference(right)
-	isNumberLast = right is in plainNumbers and IsReference(left)
-	isNumberFirst or isNumberLast then left + orText + right else right
+	IsBeside(left, right) or IsBeside(right, left) then left + orText + right else right
+IsBeside(number Text, other Text) Boolean
+	NumberFormats.IsBeside("Number", "Text") and NumberFormats.IsBeside("Character", "List(Number)")
+	(NumberFormats.IsBeside("Character", "Text") or NumberFormats.IsBeside("Text", "Number")) is false
+	number is in plainNumbers and IsReference(other) or number is TypeName.Character and other.StartsWith(list)
 AreMixedRows(left Text, right Text) Boolean
 	NumberFormats.AreMixedRows("List(Number, Text)", "List(Number)")
 	NumberFormats.AreMixedRows("List(Text)", "List(Number)")

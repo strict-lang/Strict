@@ -2,3 +2,6 @@ has inner Generic
 Rounded Number
 	Boxed(2.5).Rounded is 2
 	inner.Floor
+IsKept(sought Number) Boolean
+	Boxed(2.5).IsKept(7) and Boxed(2.5).IsKept(8) is false
+	sought is in Dictionary((Boxed(7), 5))
