@@ -184,3 +184,24 @@ constant InOther = (
 	("12 16", tuneFile, smaller.Replace("* 2", "* 3")),
 	("8 7", tuneFile, small)
 )
+constant bytesFile = "Bytewise.strict"
+constant bytewise = Text.Combine((
+	"Rows Bytes\n\tfor 300\n\t\tByte(Middle.Forward(7, index))",
+	"Total(rows Bytes) Number\n\tmutable sum = 0\n\tfor rows\n\t\tsum = (sum * 3 + value) % 1000003\n\tsum"
+), "\n")
+constant leaf = "Half(amount Number, row Number) Number\n\tmutable sum = row\n\tfor 9\n\t\tsum = (sum * 3 + amount % 5 + index) % 251\n\tsum"
+constant HandedDown = (
+	(
+		"880226",
+		"Leaf.strict", leaf,
+		"Middle.strict", Text.Combine((
+			"Forward(amount Number, row Number) Number\n\ta = Leaf.Half(amount, row)\n\tb = Leaf.Half(amount, row + 3)",
+			"\tc = Leaf.Half(amount, row * 2)\n\t(a * 3 + b * 5 + c * 7) % 256"
+		), "\n"),
+		bytesFile, bytewise,
+		mainFile, "has logger\nRun\n\tlogger.Log(Bytewise.Total(Bytewise.Rows))"
+	),
+	("186649", bytesFile, bytewise.Replace("(7", "(8")),
+	("317840", bytesFile, bytewise.Replace("(7", "(9")),
+	("880226", bytesFile, bytewise)
+)

@@ -142,7 +142,8 @@ constant Scenarios = (
 	Hidden.Added, Hidden.Constants, Hidden.Moved, RandomEdits.Settled, KeptTests.Users, ChangedConstants.Everywhere,
 	ChangedConstants.InMember, ChangedConstants.InParameter, ChangedConstants.InDefaults, ChangedConstants.InValues,
 	ChangedConstants.InLimit, ChangedConstants.InLoop, ChangedConstants.InMain,
-	ChangedConstants.InOther, ChangedConstants.InTwins, ChangedConstants.InStart
+	ChangedConstants.InOther, ChangedConstants.InTwins, ChangedConstants.InStart,
+	ChangedConstants.HandedDown
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -155,7 +156,7 @@ constant names = (
 	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
 	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "HiddenMoved",
 	"Settled", "Users", "Everywhere", "InMember", "InParameter",
-	"InDefaults", "InValues", "InLimit", "InLoop", "InMain", "InOther", "InTwins", "InStart"
+	"InDefaults", "InValues", "InLimit", "InLoop", "InMain", "InOther", "InTwins", "InStart", "HandedDown"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false

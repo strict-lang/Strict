@@ -32,10 +32,10 @@ Keys Texts
 KeysFor(weights Numbers) Texts
 	Reached.KeysFor((1, 2, 4)).Length is 3
 	closed = Closures(Closures.Inside(edges), weights).Hashes
-	called = Callers(weights)
+	callers = CallArgs(functions).Indexed
 	for functions
 		start = (closed(index) to Text) + "|" + digests(index) + "|"
-		start + (IsWhole(value, start) then called(index) to Text else "")
+		start + (IsWhole(value, start) then Given(value, callers) else "")
 IsWhole(function EmitFunction, start Text) Boolean
 	constant told = FunctionKeys(Reached, memory = Reached.Remember(EmissionMemory.Empty, ("1|a|", "1|b|2", "1|c|")))
 	told.IsWhole(Listed(1), "1|b|") and told.IsWhole(Listed.First, "1|a|") is false
@@ -50,17 +50,14 @@ Remember(prior EmissionMemory, keys Texts) EmissionMemory
 		if prior.Call(fkWholePrefix + value.Symbol) is not keys(index)
 			added(fkWholePrefix + value.Symbol) = keys(index)
 	added.Length is 0 then prior else prior.RememberAll(added)
-Callers(weights Numbers) Numbers
-	Reached.Callers((1, 2, 4)) is (2, 0, 0)
-	mutable sums = List(Mutable(Number))
-	for functions
-		sums.Add(0)
-	for edges
-		weight = weights(index)
-		for value
-			if value >= 0
-				sums(value) = (sums(value) + weight) % Closures.Limit
-	sums
+Given(function EmitFunction, callers CallArgs) Text
+	Reached.Given(CallArgs.Called, CallArgs.Calling.Indexed) is "=," + NumberFormats.Hex(12)
+	Reached.Given(CallArgs.Called, CallArgs.None) is "=," and Reached.Given(Listed.First, CallArgs.None) is "="
+	mutable constants = "="
+	for function.method.parameters
+		found = callers.Constant(function, index, 0)
+		constants = constants + "," + (found.Length is 0 then "" else NumberFormats.Hex(found.First))
+	constants
 Weights Numbers
 	Reached.Weights.Length is 3 and Reached.Weights.First is not Reached.Weights(1)
 	FunctionKeys(List(EmitFunction), List(Numbers), List(Text)).Weights.Length is 0
