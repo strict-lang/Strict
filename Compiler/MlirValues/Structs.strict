@@ -56,6 +56,7 @@ constant unfixed = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(Me
 constant Fixing = TypeEntry("Strict/Shape", EmitFunction.Shape.members + MemberEntry("Fixed", "Strict/Shape", List(InstructionEntry), true), List(MethodEntry) + Fixed)
 constant Taking = destinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + destinationCopied
 constant structDestination = "%structDestination"
+constant failing = EmitFunction(Made.function, method = MethodEntry(Made.function.method, declaredType = "Other"))
 constant lText = "l, "
 Consumes(depth Number) Boolean
 	Made.Consumes(0)
@@ -104,13 +105,15 @@ IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	Checker.IsRebuilt(Checker.function.method.instructions(1), StepFacts.Maker)
 	Structs(Made.function, 0).IsRebuilt(StepFacts.Making.instructions(0), StepFacts.Maker) is false
 	Made.IsRebuilt(StepFacts.Making.instructions(1), Instances.Outer) is false
+	Structs(failing, 1).IsRebuilt(StepFacts.Making.instructions(1), StepFacts.Maker) is false
 	OwnedSlot(Probing.function, 2).Rewritten(ProbeMade, Probe, "").Last.EndsWith("%t2rd1c, %t2r1 : f64, !llvm.ptr")
 	if entry.kind is not InstructionType.Invoke
 		return false
 	checkedAt = Following(function, position).CheckedAt
 	checked = function.method.instructions(checkedAt)
 	next = Following(function, checkedAt).Next(checked)
-	isReturned = next.kind is InstructionType.Return and next.payload(0) is checked.payload(0)
+	isOwn = next.kind is InstructionType.Return and entry.texts(0) is function.method.returnType
+	isReturned = isOwn and next.payload(0) is checked.payload(0)
 	exact = entry.texts(0) is owner.Name
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
 	isReturned and (exact or local) and ConstantPool(function, position).IsConstant is false

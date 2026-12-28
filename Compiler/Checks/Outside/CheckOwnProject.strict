@@ -1,0 +1,43 @@
+has logger
+constant script = "Main.strict"
+constant told = "true true 9"
+constant placing = (
+	"has logger",
+	"Run",
+	"\tlogger.Log(\"\" + (Swapped(0) is Error) + \" \" + (Many(3) is Error) + \" \" + Swapped(9))",
+	"Swapped(number) Number",
+	"\tmutable spots = (Spot(1, 2), Spot(3, 4))",
+	"\tspots(1) = Placed(number)",
+	"\tspots(1).across",
+	"Many(count Number) Spots",
+	"\tfor count",
+	"\t\tvalue is 1 then Placed(value) else Spot(8, 9)",
+	"Placed(number) Spot",
+	"\tif number < 5",
+	"\t\treturn Error(\"TooSmall\")",
+	"\tSpot(number, 1)"
+)
+Run slow
+	home = Directory.Current
+	tool = TypeSource.Absolute(CheckTests.Tool)
+	folder = Directory.Temporary + "/OwnProject_" + Process.Id
+	Write(folder)
+	Directory.Change(folder)
+	ran = CheckPaths.Expect(tool, "run " + script, 0, told)
+	built = CheckPaths.Expect(tool, "build " + script, 0, "")
+	answered = built is "" then CheckPaths.Expect("./Main", "", 0, told) else built
+	Directory.Change(home)
+	Finish(ran + answered, folder)
+Write(folder Text) slow
+	CheckOwnProject.Write("obj/output/OwnProject") is not Error
+	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 14
+	Directory.Delete("obj/output/OwnProject") is not Error
+	Directory.Create(folder + "/.git")
+	File(folder + "/" + script).Write(Text.Combine(placing, "\n"))
+	File(folder + "/Spot.strict").Write("has across Number\nhas down Number")
+Finish(problem Text, folder Text) slow
+	CheckOwnProject.Finish("bad", "obj/output/NoOwnProject") is Error("OwnProjectCheck:bad")
+	Directory.Delete(folder)
+	if problem is not ""
+		return Error("OwnProjectCheck:" + problem)
+	logger.Log("CheckOwnProject passed: a project with its own folder keeps every Error")
