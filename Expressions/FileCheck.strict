@@ -291,12 +291,16 @@ IsUnimplemented(lines Texts, header Number, typeName Text) Boolean
 	isComparison = last.IndexOf(" is ") > 0 or last.IndexOf(" < ") > 0 or last.IndexOf(" > ") > 0
 	isCalled = last.StartsWith(called + "(") or last.StartsWith(called + " ")
 	isInstance = last.StartsWith(typeName + "(") and last.IndexOf(")." + called) > 0
-	isComparison and (isCalled or isInstance or last.StartsWith(typeName + "." + called))
+	if isComparison is false or (isCalled or isInstance or last.StartsWith(typeName + "." + called)) is false
+		return false
+	Parse(last).Kind is NodeKind.Binary and Parse(last).text is not Keyword.Else
 LastLine(lines Texts, header Number) Number
 	Counting.IsUnimplemented(List(Text) + "Add(1) is 2", 0, "A") is false
 	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(1) < 2"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(1) > 0"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(1)"), 0, "A") is false
+	Counting.IsUnimplemented(("from(number)", "\tA(number > 9 then 9 else number)"), 0, "A") is false
+	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(1) > 2 then 3 else 4"), 0, "A") is false
 	Counting.LastLine(("Add(other) Number", "\tother", "Run", "\t1"), 0) is 1
 	Counting.LastLine(List(Text) + "has number", 0) is 0
 	mutable last = header

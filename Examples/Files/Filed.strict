@@ -1,0 +1,6 @@
+has file
+has count Number
+Twice Number slow
+	Filed(File("Missing.txt"), 5).Twice is 10
+	Filed(File("Missing.txt"), 5) is Filed(File("Missing.txt"), 5)
+	file.Exists then 0 else count * 2

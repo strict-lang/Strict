@@ -163,7 +163,8 @@ Converts(argument Text, declared Text) Boolean
 	presetting.CheckIndex(Node(NodeKind.Member, "Preset", presetRead), Presets.methods(0)) is ""
 	wanted = types.ParameterScope(declared)
 	isTrait = wanted.TypeOf(ValueFits.Trait) is ValueFits.Marked
-	isEnumerated = argument is in wanted.TypeOf(ValueFits.Enumerated).Split(TypeParts.OrText)
+	isTaken = declared is in types.ParameterScope(argument).TypeOf(ValueFits.Enumerated).Split(TypeParts.OrText)
+	isEnumerated = isTaken or argument is in wanted.TypeOf(ValueFits.Enumerated).Split(TypeParts.OrText)
 	if declared is TypeName.Any or isEnumerated or isTrait and declared is in types.MembersOf(argument).types
 		return true
 	if declared is TypeName.Generic or types.ValueOf(declared) is argument or types.ValueOf(argument) is declared

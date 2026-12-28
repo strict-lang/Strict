@@ -29,6 +29,7 @@ constant traitScope = Scope((" trait", "Go"), ("true", "a"))
 constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant twoTraits = (overloadShapes(0), overloadShapes(0))
 constant Traits = KnownTypes(("W", "V"), NoScopes, NoScopes, (traitScope, traitScope))
+constant making = KnownTypes(Traits, parameters = (Defaults.Custom, Defaults.Custom))
 constant strictFiles = "*.strict"
 constant packaged = "obj/output/Packaged.strict"
 constant unpackaged = "PackageNotFound: Nowhere/Logger, no folder Nowhere here has Logger.strict"
@@ -103,6 +104,7 @@ OverloadedMembers(types KnownTypes, shapes List(TypeShape), memberTypes Texts, s
 	OverloadedMembers(Counting.types, List(TypeShape), List(Text) + "N", KnownTypes.NoMembers).names.Length is 0
 	OverloadedMembers(Writers, (overloadShapes(1), overloadShapes(0)), "V", KnownTypes.NoMembers).names is ("Go", "Go")
 	" trait" is not in OverloadedMembers(Traits, twoTraits, ("W", "V"), KnownTypes.NoMembers).names
+	OverloadedMembers(making, twoTraits, ("W", "V"), KnownTypes.NoMembers).names.Length is 0
 	mutable traits = KnownTypes.NoMembers
 	for memberTypes
 		position = types.Index(value)
@@ -110,7 +112,7 @@ OverloadedMembers(types KnownTypes, shapes List(TypeShape), memberTypes Texts, s
 			traits = traits.WithAll(types.parameters(position).names, types.parameters(position).types)
 	mutable result = scope
 	for traits.names
-		if traits.Count(value) > 1 and scope.Count(value) is 0 and value is not in (TypeShape.Constrained, " trait")
+		if traits.Count(value) > 1 and scope.Count(value) is 0 and value.Split(" ").First is not in (Implicit.From, "")
 			result = result.With(value, traits.types(index))
 	result
 Positions(names Texts) Dictionary(Text, Number)

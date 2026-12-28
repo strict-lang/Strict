@@ -1,0 +1,9 @@
+has amount Number
+has label Text
+from(text)
+	Toll("ab") to Text is "(100, ab)"
+	Toll("a").amount is 7
+	Toll(text.Length > 1 then 100 else 7, text)
+Pay(tone) Toll
+	Toll("a").Pay(Tone.Green) is Toll(2, "a")
+	Toll(tone, label)
