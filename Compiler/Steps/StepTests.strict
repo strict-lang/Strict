@@ -2,6 +2,7 @@ has base Text
 constant card = "STRICT_GPU"
 constant Starting = "start"
 constant sample = StepTests("obj/output/StepTested")
+constant gone = "module {\n  func.func @main() -> i32 {\n    cf.br ^gone\n  }\n}"
 Place Text
 	sample.Place is "obj/output/StepTested.steps"
 	base + "." + Scripted.Linking
@@ -21,13 +22,19 @@ Settle native
 Save(program Text, libraries Texts) Text native
 	Directory.Create("obj/output") is not Error
 	sample.Save(StepProgram.Module, List(Text)) is sample.Place and File(sample.Place).Exists
-	StepImage.Save(Place, program, StepImage.Note(libraries, ""))
+	StepTests("obj/output/StepGone").Save(gone, List(Text)) is Error
+	File("obj/output/StepGone.steps").Exists is false
+	saved = StepImage.Save(Place, program, StepImage.Note(libraries, ""))
+	ignore(saved is Error and File(Place).Delete is not Error)
+	saved
 Parts TestParts slow
 	sample.Parts.lead is "start \"obj/output/StepTested.steps\" "
 	TestParts(CachePrune.Runner(Process.Current.executable), CommandLimit.Tool, Starting + " \"" + Place + "\" ")
 Launch(arguments Texts) Number native
 	sample.Save(StepProgram.Module, List(Text)) is not Error
 	StepTests(sample.Place).Launch((Starting, sample.Place)) is StepImage(File(sample.Place).ReadText).Start(sample.Place)
-	StepTests("obj/output/NoTested.steps").Launch((Starting, "")) is Error
+	StepTests("obj/output/NoTested.steps").Launch((Starting, "")) is Error("NoSteps: obj/output/NoTested.steps")
+	if File(base).Exists is false
+		return Error("NoSteps: " + base)
 	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
 	StepImage(File(base).ReadText).Start(arguments.Slice(1, arguments.Length - 1))

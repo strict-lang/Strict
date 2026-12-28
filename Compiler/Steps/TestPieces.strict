@@ -15,6 +15,7 @@ constant store = InstructionEntry.Named(InstructionType.StoreRegisterToVariable,
 constant load = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a")
 constant seventh = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 7)
 constant ninth = InstructionEntry.Jump(InstructionType.JumpEnd, 9)
+constant checking = InstructionEntry(InstructionType.CheckError, List(Text) + ErrorCodegen.Tested, (0, 9))
 Split TypeEntry
 	Sample.Split.methods.Length is Tested.methods.Length + 2
 	Sample.Split.methods.First.Name is TestCodegen.Runner and Sample.Split.methods.Last.Name is "$TestsPart1"
@@ -27,16 +28,23 @@ Cuts(steps List(InstructionEntry)) Numbers
 	Sample.Cuts(Tested.methods.First.instructions).Length is 2
 	Sample.Cuts(Tested.methods.First.instructions).Last is Tested.methods.First.instructions.Length - returned
 	Sample.Cuts((InstructionEntry.LoopBegin(0, 1), InstructionEntry.Jump(InstructionType.JumpEnd, 1))).Length is 0
+	Sample.Cuts((checking, InstructionEntry.Jump(InstructionType.JumpEnd, 7), ninth)) is (3)
 	ends = Ends(steps)
 	mutable open = 0
 	mutable depth = 0
 	mutable cuts = List(Mutable(Number))
 	for steps
-		open = value.kind is in jumps then open.Maximum(ends(BranchFacts.JumpId(value))) else open
+		target = Target(value)
+		open = target >= 0 then open.Maximum(ends(target)) else open
 		depth = depth + Deepen(value.kind)
 		if value.kind is InstructionType.JumpEnd and open is index and depth is 0
 			cuts.Add(index + 1)
 	cuts
+Target(entry InstructionEntry) Number
+	Sample.Target(seventh) is 7 and Sample.Target(checking) is 9 and Sample.Target(store) is Number.NotFound
+	if entry.kind is InstructionType.CheckError and entry.texts.Length > 0
+		return BranchFacts.JumpId(entry, 1)
+	entry.kind is in jumps then BranchFacts.JumpId(entry) else Number.NotFound
 Deepen(kind Number) Number
 	Sample.Deepen(InstructionType.LoopBegin) is 1 and Sample.Deepen(InstructionType.LoopEnd) is -1
 	Sample.Deepen(InstructionType.Print) is 0
@@ -101,12 +109,15 @@ Call(count Number) List(InstructionEntry)
 	steps + closing
 Renumber(steps List(InstructionEntry)) List(InstructionEntry)
 	Sample.Renumber((ninth, store)) is (InstructionEntry.Jump(InstructionType.JumpEnd, 0), store)
+	Sample.Renumber((checking, ninth)).First.payload is (0, 0)
 	marked = Mark(steps)
 	lowest = marked.Length is 0 then 0 else marked.Minimum
 	for steps
-		value.kind is in jumps then InstructionEntry(
-			InstructionEntry.Jump(value.kind, BranchFacts.JumpId(value) - lowest), line = value.line
-		) else value
+		Target(value) >= 0 then Route(value, Target(value) - lowest) else value
+Route(entry InstructionEntry, target Number) InstructionEntry
+	Sample.Route(checking, 300).payload is (0, 172, 2) and Sample.Route(ninth, 2) is InstructionEntry.Jump(ninth.kind, 2)
+	jump = InstructionEntry.Jump(entry.kind, target).payload
+	InstructionEntry(entry, payload = entry.kind is in jumps then jump else entry.payload.Slice(0, 1) + jump)
 Mark(steps List(InstructionEntry)) Numbers
 	Sample.Mark((ninth, seventh, load)) is (9, 7)
 	for steps
