@@ -22,6 +22,7 @@ constant shineTypes = KnownTypes(Types.names, Types.members, Types.methods, (Con
 constant shined = NamedArguments(ValueCodegen(TypeInference(shineTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Echoing = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Glow(light) + Dim"))
 constant Echoed = NamedArguments(ValueCodegen(shined.values, inference = TypeInference(KnownTypes(Types.names, Types.members, List(Scope) + Scope(("Glow", "Dim"), ("Number", "Number")), List(Scope) + Echoing), CallTarget.NoScopes)))
+constant Listing = NamedArguments(ValueCodegen(shined.values, inference = TypeInference(KnownTypes(Types, methods = List(Scope) + Scope("List", TypeName.Text) + KnownTypes.NoMembers), CallTarget.NoScopes)))
 constant ToGlow = Parts.Parse("light.Shine(5)")
 constant Light = List(Text) + "light"
 constant Five = List(Node) + Node(NodeKind.Number, "5")
@@ -247,6 +248,7 @@ Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 	) to Text is "Variable(Part.Light)"
 	NamedArguments(ownDefaults.values).Bound(Parts.Parse("Light"), Light, Five, 1, "Part") to Text is "Light"
 	Crossing.Bound(Parts.Parse("Curve.Flat"), Light, Five, 1, "Part").children(0).Kind is NodeKind.Type
+	Listing.Bound(Parts.Parse("List(Number)"), Light, Five, 1, "Part") to Text is "List.List(Number)"
 	at = node.Kind is NodeKind.Identifier then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
@@ -257,12 +259,13 @@ Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 		return Parse(TypeEntry.ShortName(owner) + "." + node.text)
 	isNamed = node.Kind is NodeKind.Identifier and values.inference.types.IsKnown(node.text)
 	isType = isNamed and BareCalls(values.inference).Fewest(owner, node.text) > 0
-	isHeld = start > 0 and (isType or isConstant) is false
-	isOwn = isHeld and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
-	if isOwn and node.Kind is NodeKind.Identifier
-		return Node(NodeKind.Member, node.text, List(Node) + given.First, node.line)
-	if isOwn and node.Kind is NodeKind.Call
-		return Node(NodeKind.MethodCall, node.text, List(Node) + given.First + children, node.line)
+	isMethod = values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
+	if isMethod and node.Kind is NodeKind.Call and ConstantCalls(values.inference).FitsConstructorOnly(node, owner)
+		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, node.text) + children, node.line)
+	isOwn = start > 0 and isMethod and (isType or isConstant) is false
+	kind = node.Kind is NodeKind.Identifier then NodeKind.Member else NodeKind.MethodCall
+	if isOwn and node.Kind is in (NodeKind.Identifier, NodeKind.Call)
+		return Node(kind, node.text, List(Node) + given.First + children, node.line)
 	Node(isType then NodeKind.Type else node.Kind, node.text, children, node.line)
 Rebound(node Node, names Texts, given Nodes, start Number, owner = "") Nodes
 	Parts.Rebound(Parts.Parse("Part(light)"), Light, Five, 0).First.text is "5"

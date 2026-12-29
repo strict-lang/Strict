@@ -1,0 +1,14 @@
+has text Text
+constant two = Roster("t")
+List(query Text) Text
+	Roster("a").List("b") is "ab"
+	text + query
+Count(keys = List(Text), sizes = List(Number)) Number
+	Roster.Count is 0
+	Roster("a").Count is 0
+	Roster.Count(("a", "b")) is 2
+	Roster.Count(("a", "b"), (1, 2, 3)) is 5
+	keys.Length + sizes.Length
+Inside Number
+	Roster("a").Inside is 1
+	Count + Roster.Count + two.Count + Count(List(Text) + "a")
