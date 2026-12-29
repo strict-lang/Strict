@@ -1,8 +1,8 @@
 /* Removes a file only when it still is what strict wrote. On Windows size and time are read from the opened file and the
    same handle removes it, so a file somebody wrote anew in between stays. Elsewhere only a name can be removed: the file gets
-   a name of our own in its folder, is looked at again there and gets its old name back when it is another one. The limit of
-   this way: who has our own file open and starts to write into it in these microseconds loses that. Links and what lies
-   behind a linked folder stay too. */
+   a name of our own in its folder, is looked at again there and gets its old name back when it is another one. A file left
+   under our name by a crash gets its old name back at the next look at it. The limit of this way: who has our own file open
+   and starts to write into it in these microseconds loses that. Links and what lies behind a linked folder stay too. */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
@@ -16,6 +16,10 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__linux__)
+#include <fcntl.h>
+#include <sys/syscall.h>
+#endif
 #endif
 
 /* The runtime tells a time in seconds as a double, a text of it is exact to less than a microsecond */
@@ -58,6 +62,7 @@ static int removed(const char* path, double size, double time, int isRemoving)
 	return isDone;
 }
 static int is_folder_removed(const char* path) { return !is_link(path) && RemoveDirectoryA(path); }
+static void bring_back(const char* path) { }
 #elif !defined(__wasm__)
 static int is_link(const char* path)
 {
@@ -76,24 +81,53 @@ static int is_same(const char* path, double size, double time)
 #endif
 	return (double)known.st_size == size && is_same_time(written, time);
 }
-/* link never replaces a file: when a newer one lies there already, its writer has replaced the one we hold */
-static int is_put_back(const char* held, const char* path)
+static int has_held_name(char* held, size_t size, const char* path)
 {
-	if (link(held, path) == 0 || errno == EEXIST)
-		return unlink(held) == 0;
-	return rename(held, path) == 0;
+	int length = snprintf(held, size, "%s.strictgone", path);
+	return length > 0 && (size_t)length < size;
+}
+/* Never replaces a file. A drive that cannot promise that ends with an errno other than EEXIST */
+static int is_moved(const char* from, const char* to)
+{
+#if defined(__APPLE__)
+	return renamex_np(from, to, RENAME_EXCL) == 0;
+#elif defined(SYS_renameat2)
+	return syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, 1) == 0;
+#else
+	errno = ENOSYS;
+	return 0;
+#endif
+}
+/* When a newer file lies there already, its writer has replaced the one we hold. Without a sure way it keeps our name */
+static void put_back(const char* held, const char* path)
+{
+	if (!is_moved(held, path) && (errno == EEXIST || link(held, path) == 0 || errno == EEXIST))
+		unlink(held);
+}
+static void bring_back(const char* path)
+{
+	char held[4200];
+	struct stat known;
+	if (has_held_name(held, sizeof(held), path) && lstat(path, &known) != 0 && errno == ENOENT && lstat(held, &known) == 0 &&
+		S_ISREG(known.st_mode) && !is_moved(held, path) && errno != EEXIST && link(held, path) == 0)
+		unlink(held);
+}
+static int is_held(const char* path, const char* held)
+{
+	if (is_moved(path, held))
+		return 1;
+	return errno != EEXIST && errno != ENOENT && access(held, F_OK) != 0 && rename(path, held) == 0;
 }
 static int removed(const char* path, double size, double time, int isRemoving)
 {
 	char held[4200];
 	if (!is_same(path, size, time) || !isRemoving)
 		return is_same(path, size, time);
-	int length = snprintf(held, sizeof(held), "%s.gone%ld", path, (long)getpid());
-	if (length < 0 || (size_t)length >= sizeof(held) || access(held, F_OK) == 0 || rename(path, held) != 0)
+	if (!has_held_name(held, sizeof(held), path) || !is_held(path, held))
 		return 0;
 	if (is_same(held, size, time))
 		return unlink(held) == 0;
-	is_put_back(held, path);
+	put_back(held, path);
 	return 0;
 }
 static int is_folder_removed(const char* path) { return !is_link(path) && rmdir(path) == 0; }
@@ -101,6 +135,7 @@ static int is_folder_removed(const char* path) { return !is_link(path) && rmdir(
 static int is_link(const char* path) { return 1; }
 static int removed(const char* path, double size, double time, int isRemoving) { return 0; }
 static int is_folder_removed(const char* path) { return 0; }
+static void bring_back(const char* path) { }
 #endif
 
 /* The folder of the file has to be a real one, only the last part of a path is opened without following it */
@@ -118,7 +153,10 @@ static int is_behind_link(const char* path)
 STRICT_EXPORT double OpenedFile_IsLink(double self, double path) { return is_link(strict_text(path)); }
 STRICT_EXPORT double OpenedFile_IsSame(double self, double path, double size, double time)
 {
-	return removed(strict_text(path), size, time, 0);
+	const char* name = strict_text(path);
+	if (!is_behind_link(name))
+		bring_back(name);
+	return removed(name, size, time, 0);
 }
 STRICT_EXPORT double OpenedFile_IsRemoved(double self, double path, double size, double time)
 {

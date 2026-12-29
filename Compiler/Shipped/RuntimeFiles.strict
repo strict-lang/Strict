@@ -10,10 +10,10 @@ IsSelf(base Text) Boolean
 	(name is "Strict" or name.StartsWith("Strict.")) and Path(base).PathOnly.text.EndsWith("Compiler/obj")
 IsSpare(base Text, entry Text, stage Text) Boolean
 	RuntimeFiles.IsSpare("Runtime/obj/Tool", "Run", "") is false
-	RuntimeFiles.IsSpare("Runtime/obj/Tool", "Run", "5") is false and RuntimeFiles.IsSpare("Math/obj/A.test", "Tests", "")
+	RuntimeFiles.IsSpare("Runtime/obj/Tool", "Run", "5") is false and RuntimeFiles.IsSpare("Math/obj/A.test", "$Tests", "")
 	RuntimeFiles.IsSpare("Compiler/obj/Strict", "Run", "") is false
 	RuntimeFiles.IsSpare("Compiler/obj/Strict.stage5", "Run", "5")
-	entry is "Tests" or stage is not "" and IsSelf(base)
+	entry is TestCodegen.Runner or stage is not "" and IsSelf(base)
 Names Texts
 	"NativeRuntimeWindows.mlir" is in Edited.Names and "WebShell.html" is in Edited.Names
 	for Directory.Files(root + "/Compiler", "NativeRuntime*.mlir") + Pages

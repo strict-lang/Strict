@@ -5,6 +5,8 @@ constant words = ("LIST", "--list", "liste", "dry", "full", "remove-all more")
 constant variables = ("PATH", "GIT_DIR")
 constant adding = "add -f obj/Game.mlir"
 constant mine = "mine"
+constant windowsEnd = ".exe"
+constant leftEnd = ".strictgone"
 constant settling = 3
 constant longest = CommandLimit.Scale(120)
 constant judged = "Strict removes only unchanged files it wrote itself, never in another repository, behind a link or when git is unsure"
@@ -24,6 +26,8 @@ Run Number slow
 JudgeAround slow
 	JudgeInner(Prepare("Outer"))
 	JudgeLinked(Prepare("Linking"))
+	JudgeLeft(Prepare("Left"))
+	JudgeTest(Prepare("Tested"))
 Prepare(name Text) PlantedFolder slow
 	planted = PlantedFolder(folder + "/" + name)
 	planted.PlantRepository
@@ -87,7 +91,7 @@ JudgeLock(planted PlantedFolder) slow
 		return Error("LockRemoved: " + planted.place)
 JudgeProgram(planted PlantedFolder) slow
 	inside = PlantedFolder(planted.place + PlantedFolder.Inner)
-	program = File(inside.place + "/Main" + (PlantedFolder.IsWindows then ".exe" else ""))
+	program = File(inside.place + "/Main" + (PlantedFolder.IsWindows then windowsEnd else ""))
 	inside.Plant
 	Process.ChangeVariable(StoredFile.Switch, "1")
 	inside.Build
@@ -97,6 +101,26 @@ JudgeProgram(planted PlantedFolder) slow
 	planted.Judge("finished program", false)
 	if program.Exists is false
 		return Error("ProgramRemoved: " + inside.place)
+JudgeTest(planted PlantedFolder) slow
+	tested = planted.place + "/Twice.strict"
+	File(tested).Write("Twice(amount Number) Number\n\tTwice(2) is 4\n\tamount * 2")
+	Process.ChangeVariable(StoredFile.Switch, "1")
+	PlantedFolder.Ask(CheckTests.Tool, "test \"" + tested + "\" native")
+	Process.ChangeVariable(StoredFile.Switch, "")
+	noted = File(planted.place + PlantedFolder.Inner + "/" + StoredFile.WrittenList).ReadText + "\n"
+	if noted.IndexOf("\tTwice.test" + (PlantedFolder.IsWindows then windowsEnd else "") + "\n") < 0
+		return Error("TestNotNoted: " + noted)
+	planted.Judge("test program", false)
+	for Directory.Files(planted.place + PlantedFolder.Inner, "Twice.test*")
+		if value.EndsWith(".test") or value.EndsWith(windowsEnd)
+			return Error("TestLeft: " + value)
+JudgeLeft(planted PlantedFolder) slow
+	left = planted.place + PlantedFolder.Main
+	if PlantedFolder.IsWindows or File(left).Rename(left + leftEnd) is Error
+		return
+	planted.Judge("left by a crash", false)
+	if File(left + leftEnd).Exists
+		return Error("LeftFileNotReturned: " + left)
 JudgeSwitch(planted PlantedFolder) slow
 	for ("STRICT_HELD", LaterTests.Switch, StoredFile.Switch, "STRICT_SERVER")
 		Process.ChangeVariable(value, index is 3 then "0" else "")
