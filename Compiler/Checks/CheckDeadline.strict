@@ -1,6 +1,7 @@
 has logger
 constant ToolSeconds = 90
 constant StuckRuns = 96
+constant together = 32
 constant isWindows = Process.OperatingSystem is "Windows"
 constant loopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
 constant windowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
@@ -49,7 +50,7 @@ Repeat(command Text, count Number) Texts
 Limit(commands Texts, folder Text) List(ProcessResult) slow
 	start = limited.Replace("TEMPORARY", (folder + temporary).Replace("/", "\\"))
 	lines = Wrap(commands, start + "\"" + Process.Find(CheckTests.Tool).executable + "\" ")
-	Process.RunTools(isWindows then "cmd" else "sh", lines, ToolSeconds)
+	Process.RunToolBatch(isWindows then "cmd" else "sh", lines, ToolOptions(ToolSeconds, limit = together))
 Wrap(commands Texts, start Text) Texts
 	Wrap(("a", "b"), "c ") is ("c a" + closed, "c b" + closed)
 	for commands
