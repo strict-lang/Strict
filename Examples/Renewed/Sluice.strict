@@ -1,0 +1,53 @@
+has width Number
+constant sample = (10, 20, 30, 40, 50, 60)
+constant prime = 65521
+constant factor = 31
+Blend(levels Bytes) Bytes
+	Sluice(2).Blend(sample) is (25, 35, 45, 37, 27, 15)
+	for levels.Length
+		at = index
+		mutable sum = 0
+		for y, x in Range(0, 2), Range(0, 2)
+			if at + y * width + x < levels.Length
+				sum = sum + levels(at + y * width + x)
+		Byte((sum / 4).Floor)
+Pile(levels Bytes) Bytes
+	Sluice(2).Pile(sample) is (44, 74, 44, 74, 44, 74)
+	for levels.Length
+		at = index
+		mutable total = 0
+		for 3
+			row = value
+			mutable sum = 0
+			for 3
+				sum = sum + levels((at + index + row * width) % levels.Length)
+			total = total + sum
+		Byte(total % 256)
+Mix(levels Bytes) Bytes
+	Sluice(3).Mix(sample) is (62, 92, 122, 152, 122, 92)
+	for levels.Length
+		at = index
+		mutable sum = 0
+		for width
+			sum = sum + levels((at + index) % levels.Length)
+			if index % 2 is 0
+				sum = sum + index
+		Byte(sum % 256)
+Hash(levels Bytes) Bytes
+	Sluice(3).Hash(sample) is (218, 164, 110, 56, 198, 91)
+	for levels.Length
+		at = index
+		mutable state = 7
+		for width
+			state = (state * factor + levels((at + index) % levels.Length)) % prime
+		Byte(state % 256)
+Drain(levels Bytes) Bytes
+	Sluice(3).Drain(sample) is (31, 41, 51, 61, 11, 21)
+	for levels.Length
+		at = index
+		mutable sum = 0
+		for width
+			sum = sum + levels((at + index) % levels.Length)
+			if index is 1
+				sum = 1
+		Byte(sum % 256)

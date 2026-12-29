@@ -106,7 +106,7 @@ Fix(at Number) Texts
 	Picking.Fix(1).Last.EndsWith(", !llvm.ptr")
 	statements = Statements(at)
 	register = LoadReuse(proof.sources.function.method.instructions).Write(proof.Entry(at))
-	if register < 0 or proof.sources.Type(at) is not "i"
+	if register < 0 or proof.sources.Type(at) is not in ("i", "-")
 		return statements.Emitted
 	statements.Emitted + WholeValues(at).Load(Math(at).Temp("lo"), "%r" + register, statements.Register(register), "f")
 Count(at Number) Texts
