@@ -382,9 +382,9 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	).SeedMachine(cached) else warm.machine
 	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
 	once = counted.IsEmpty then ProgramRun(machine).Tests(tested, isQuiet) else counted.perFile
-	counts = counted.IsEmpty and ProgramRun.IsSlowOnly(once) then ProgramRun(
+	counts = counted.Over(counted.IsEmpty and ProgramRun.IsSlowOnly(once) then ProgramRun(
 		Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
-	).Repeat(tested, once) else once
+	).Repeat(tested, once) else once)
 	failed = ProgramRun.SumFailures(counts) + counted.Told + TestBudget.Threads(allow, 0) * TestCodegen.SlowStep
 	Directory.Change(home)
 	if selection is "" and IsEdited(path) is false

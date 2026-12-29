@@ -1,0 +1,33 @@
+constant name = "Reds"
+constant mode = "STRICT_RUN"
+constant seconds = CommandLimit.Scale(60)
+constant count = 9
+constant plain = "Go Number\n\tGo is 1\n\t1"
+constant sets = "Go Text\n\tGo is \"set\"\n\tProcess.ChangeVariable(\"STRICT_LEFT\", \"set\")\n\tProcess.Variable(\"STRICT_LEFT\")"
+constant reads = "Go Text\n\tGo is \"set\"\n\tProcess.Variable(\"STRICT_LEFT\")"
+constant changes = "Go Boolean\n\tGo\n\tisThere = File(\"MARK\").Exists\n\tFile(\"MARK\").Write(\"\")\n\tisThere"
+constant ways = (" unit|", " unit|vm", " steps|")
+constant shown = ("Test passed: Go is \"set\" in Go at Reds/Assigns", "Test failed: Go is \"set\" in Go at Reds/Reads", "Test failed: Go in Go at Reds/Turns")
+Judge slow
+	Directory.Delete(name)
+	Directory.Create(name)
+	for count
+		File(name + "/Plain" + value + ".strict").Write(plain)
+	File(name + "/Assigns.strict").Write(sets)
+	File(name + "/Reads.strict").Write(reads)
+	File(name + "/Turns.strict").Write(changes.Replace("MARK", Mark))
+	for ways
+		Expect(value.Split("|").First, value.Split("|").Last)
+	Directory.Delete(name)
+Mark = name + "/mark.txt"
+Expect(way Text, older Text) slow
+	given = Process.Variable(mode)
+	Process.ChangeVariable(mode, older)
+	File(Mark).Delete
+	ran = Process.RunTool(CheckTests.Tool, "test " + name + way, seconds)
+	Process.ChangeVariable(mode, given)
+	mutable missing = ran.exitCode is 0 then "a red end" else ""
+	for shown
+		missing = value is in ran.Output then missing else missing + " " + value
+	if missing is not ""
+		return Error("RedTestHidden: " + older + way + " lacks " + missing + " in " + ran.Output + ran.error)

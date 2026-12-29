@@ -185,18 +185,20 @@ TestUsers(passed Answer, gate Answer) Answer native
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0
 	tester = Execute(isAllowing = isAllowing, way = running.way)
-	isPassed = depRounds.Length > 1 and SharedRun(SharedRun.Sample, execute = tester).IsJoint(depRounds, path, true)
+	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(depRounds, path, true)
 	mutable total = 0
 	for depRounds
-		total = total + RunRound(tester, value, isPassed).code
+		total = total + RunRound(tester, value, counts(index)).code
 	Answer(total, running.known, constants = running.cached, trial = running.trial)
-RunRound(running Execute, linked LinkRound, isPassed = false) Answer slow
+RunRound(running Execute, linked LinkRound, count = Number.NotFound) Answer slow
 	ParallelTests(Logger).RunRound(Execute, LinkRound.Greeting).code is 0
 	ParallelTests(Logger).RunRound(Execute, FileCompiler.Unlinked).code is 1
 	if linked.entries.Length is 0
 		return Answer(1, running.known, constants = running.cached, trial = running.trial)
 	located = Locate(linked)
-	got = isPassed then Answer(0, running.known) else running.TestTypes(linked.entries, located, true)
+	got = count is Number.NotFound then running.TestTypes(linked.entries, located, true) else Answer(
+		SharedRun.Sample.Refuse(count, located), running.known
+	)
 	if got.code > 0
 		VerdictLog.Of(located).MarkFailed
 	else

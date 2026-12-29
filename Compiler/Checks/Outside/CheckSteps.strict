@@ -43,6 +43,7 @@ Judge slow
 	SeveralTests(leaving).Share(seconds)
 	StartedTests("Started").Judge
 	UntoldTests("Untold").Judge
+	RedTests.Judge
 Expect(program Text) slow
 	old = Output(program, older)
 	new = Output(program, "")

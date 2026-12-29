@@ -3,5 +3,14 @@ has Emission = EmissionMemory.Empty
 has Told = 0
 constant None = FileCounts(List(Number))
 IsEmpty Boolean
-	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false
-	perFile.Length is 0
+	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false and FileCounts((0, Number.NotFound)).IsEmpty
+	perFile.Length is 0 or Number.NotFound is in perFile
+Over(later Numbers) Numbers
+	FileCounts((Number.NotFound, 2, 0)).Over((1, 0, 3)) is (1, 2, 3) and None.Over(List(Number) + 4) is (4)
+	for later
+		perFile.Length > index and perFile(index) > 0 then perFile(index) else value
+At(index Number) Number
+	FileCounts((0, 2)).At(0) is 0 and FileCounts((0, 2), Told = 1).At(1) is 2
+	FileCounts((0, 2), Told = 1).At(0) is Number.NotFound and None.At(0) is Number.NotFound
+	isOpen = perFile.Length <= index or Told > 0 and perFile(index) is 0
+	isOpen then Number.NotFound else perFile(index)

@@ -12,7 +12,10 @@ Each(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean)
 	mutable perFile = List(Number)
 	mutable told = 0
 	for targets
-		alone = Count(types, List(TypeEntry) + value, path, isQuiet)
+		known = counted.At(index)
+		alone = known is Number.NotFound then Count(types, List(TypeEntry) + value, path, isQuiet) else FileCounts(
+			List(Number) + known
+		)
 		perFile = perFile + alone.perFile
 		told = told + alone.Told
 	FileCounts(perFile, counted.Emission, told)

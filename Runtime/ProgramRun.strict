@@ -105,7 +105,9 @@ Tests(targets List(TypeEntry), isQuiet Boolean) Numbers
 	) is (logger.Capture(false) is not "Missing")
 	for targets
 		ignore(TestBudget.Rest(SlowTests.Count(value)))
-		Machine(machine, isQuiet = isQuiet).RunTests(value.Name)
+		failed = Machine(machine, isQuiet = isQuiet).RunTests(value.Name)
+		HostedProcess.Undo
+		failed
 IsSlowOnly(counts Numbers, setting = Process.Variable(ToolRunner.SlowSetting)) Boolean
 	ProgramRun.IsSlowOnly((0, TestCodegen.SlowStep * 2), "") and ProgramRun.IsSlowOnly((0, 0), "") is false
 	ProgramRun.IsSlowOnly((TestCodegen.SlowStep, 1), "") is false
@@ -125,6 +127,7 @@ IsInTime(typeName Text) Boolean slow
 	ProgramRun(Machine(Machine.Hello, deadline = 0.000001)).IsInTime("HelloLogger") is false
 	ignore(logger.Capture(true))
 	failed = machine.RunTests(typeName)
+	HostedProcess.Undo
 	ignore(logger.Capture(false))
 	if failed is 0
 		logger.Log(ToolRunner.Calm + typeName)
