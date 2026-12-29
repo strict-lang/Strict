@@ -252,6 +252,12 @@ if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
 "%~dp0..\obj\SeedCheckCompiler.exe" build Compiler/Strict.strict . windows >"%~dp0..\obj\Seed.log" 2>&1
 set "BUILT=%ERRORLEVEL%"
 if not exist obj\strict.stageseedcheck.exe set "BUILT=1"
+rem a folder without a pushed state wants the tests of a program: a strict of the seed has no table of the runtime to run them with
+if not exist .git mkdir .git
+set "STRICT_LATER=0"
+if "%BUILT%"=="0" (
+    obj\strict.stageseedcheck.exe build Examples/Sum.strict . >"%~dp0..\obj\Seed.log" 2>&1 || set "BUILT=1"
+)
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
 popd
 if not "%BUILT%"=="0" (

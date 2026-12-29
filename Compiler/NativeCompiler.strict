@@ -78,7 +78,9 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if IsRefused(rest)
 		return Error(releaseRefused)
-	isClean = Configure(Options(rest)).isFull is false and IsTested(rest) and HoldCheck(rest(1)).IsTrusted(rest(0))
+	isClean = Configure(Options(rest)).isFull is false and (
+		StepCode.Connect is 0 or IsTested(rest) and HoldCheck(rest(1)).IsTrusted(rest(0))
+	)
 	before = PendingStore.Empty.FindPrior(rest(0), answer)
 	gate = isClean then Answer.Empty else RunGate(rest, sources, before)
 	if gate.code % TestCodegen.SlowStep is not 0
