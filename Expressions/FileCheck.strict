@@ -283,8 +283,14 @@ IsUnimplemented(lines Texts, header Number, typeName Text) Boolean
 	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(1) > 0 is true"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tA.Add(1) is 1"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tother + 1"), 0, "A") is false
+	Counting.IsUnimplemented(("Has(other) Boolean", "\tif other", "\t\treturn true", "\tHas(1) > 2"), 0, "A") is false
+	Counting.IsUnimplemented(("Has(other) Boolean", "\tkept = other", "\tHas(1) > 2"), 0, "A") is false
+	Counting.IsUnimplemented(("Add(other) Number", "\tAdd(other = 2) is 3", "\tAdd(1) is 2"), 0, "A")
 	lastLine = LastLine(lines, header)
 	if lastLine is header or lines(header) is in (Implicit.From, "") or TypeShape(lines).IsMemberLine(lines(header))
+		return false
+	before = lines(lastLine - 1)
+	if before.StartsWith("\t\t") or before.StartsWith("\t" + Tokenizer(before.Trim).Tokens.First + " = ")
 		return false
 	last = lines(lastLine).Trim
 	called = lines(header).StartsWith(Implicit.From) then typeName else Tokenizer(lines(header)).Tokens.First
