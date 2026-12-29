@@ -1,21 +1,25 @@
 has valued ValueFits
 has methods Scopes
 constant Rule = "TraitMethodMismatch: "
+constant Holding = "TraitMustNotHoldValues: "
 constant typesText = " types"
 constant constantText = "constant "
 constant told = "TraitMethodMismatch: Square.Grow stands for Shape.Grow and needs (Number) Number"
 constant Sample = ContractFits(
 	ValueFits(
-		("Number", "Text", "Shape", "Square", "Round", "Meter", "Plain", "Range"),
+		("Number", "Text", "Shape", "Square", "Round", "Meter", "Plain", "Range", "Tank", "Truck", "Holder"),
 		(
 			ValueFits.None,
 			ValueFits.None,
 			ValueFits.None,
-			Scope(("shape", "side"), ("Shape", "Number")),
-			Scope(("shape", "size"), ("Shape", "Number")),
+			Scope(("Shape", "side"), ("Shape", "Number")),
+			Scope(("Shape", "size"), ("Shape", "Number")),
 			Scope("number", "Number"),
 			Scope(("Name", "Size"), ("Text", "Number")),
-			Scope(("Start", "End"), ("Number", "Number"))
+			Scope(("Start", "End"), ("Number", "Number")),
+			Scope("volume", "Number"),
+			Scope("Tank", "Tank"),
+			Scope(("shape", "tank"), ("Shape", "Tank"))
 		),
 		(
 			ValueFits.None,
@@ -24,6 +28,9 @@ constant Sample = ContractFits(
 			Scope(("Grow", "Grow types", "Grow required"), ("by", "Text", "1")),
 			Scope(("Grow", "Grow types", "Grow required"), ("by,times", "Meter,Number", "1")),
 			ValueFits.None,
+			ValueFits.None,
+			ValueFits.None,
+			Scope((ValueFits.Trait, "Fill"), (ValueFits.Marked, "")),
 			ValueFits.None,
 			ValueFits.None
 		)
@@ -36,12 +43,15 @@ constant Sample = ContractFits(
 		Scope(("Grow", "Twice"), ("Meter", "Number")),
 		ValueFits.None,
 		ValueFits.None,
-		ValueFits.None
+		ValueFits.None,
+		Scope("Fill", "Number"),
+		Scope("Fill", "Number"),
+		Scope(("Grow", "Fill"), ("Text", "Number"))
 	)
 )
 Issues(path Text, lines Texts) Texts
-	Sample.Issues("Square.strict", ("has shape", "Grow(by Text) Number", "	0")) is ("Square.strict:line 2: " + told)
-	Sample.Issues("Round.strict", ("has shape", "Grow(by Meter, times = 1) Meter")).Length is 0
+	Sample.Issues("Square.strict", ("has Shape", "Grow(by Text) Number", "	0")) is ("Square.strict:line 2: " + told)
+	Sample.Issues("Round.strict", ("has Shape", "Grow(by Meter, times = 1) Meter")).Length is 0
 	type = Path(path).FileName.RemoveExtension.text
 	mutable issues = List(Mutable(Text))
 	for lines
@@ -55,12 +65,28 @@ Issues(path Text, lines Texts) Texts
 Issue(type Text, method Text) Text
 	Sample.Issue("Square", "Grow") is told and Sample.Issue("Round", "Grow") is ""
 	Sample.Issue("Round", "Twice") is "" and Sample.Issue("Shape", "Grow") is ""
-	for valued.Of(type, valued.members).types
+	Sample.Issue("Truck", "Fill") is "TraitMustNotHoldValues: Tank holds volume, name it tank in Truck to use its Fill"
+	Sample.Issue("Holder", "Grow") is "" and Sample.Issue("Holder", "Fill") is ""
+	for FindTraits(type)
 		count = IsCovering(type, value) then valued.Of(value, methods).Count(method) else 0
-		unmet = Unmet(type, value, method, count)
+		unmet = TellValues(type, value, method) + Unmet(type, value, method, count)
 		if unmet is not ""
 			return unmet
 	""
+FindTraits(type Text) Texts
+	Sample.FindTraits("Truck") is ("Tank") and Sample.FindTraits("Holder").Length is 0
+	members = valued.Of(type, valued.members)
+	for members.types
+		if value is members.names(index) or value.EndsWith("/" + members.names(index))
+			value
+TellValues(type Text, trait Text, method Text) Text
+	Sample.TellValues("Square", "Shape", "Grow") is "" and Sample.TellValues("Truck", "Tank", "Empty") is ""
+	parameters = valued.Of(trait, valued.parameters)
+	own = valued.Of(trait, valued.members).names - FindTraits(trait)
+	if own.Length is 0 or parameters.TypeOf(ValueFits.Trait) is not ValueFits.Marked or method is not in parameters.names
+		return ""
+	named = trait(0).Lower + trait.Substring(1)
+	Holding + trait + " holds " + own.First + ", name it " + named + " in " + type + " to use its " + method
 Unmet(type Text, trait Text, method Text, count Number) Text
 	Sample.Unmet("Square", "Shape", "Grow", 1) is told and Sample.Unmet("Square", "Shape", "Grow", 0) is ""
 	for Range(0, count)
