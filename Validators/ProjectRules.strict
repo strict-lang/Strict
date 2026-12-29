@@ -8,9 +8,13 @@ constant atList = "@"
 constant anyFile = "./Any.strict"
 constant commandLimit = 30000
 constant many = 700
+constant Deferred = "STRICT_DEFER_PROJECT_RULES"
+constant Joined = "STRICT_JOIN_PROJECT_RULES"
+constant MathPair = ("Math/Vector2.strict", "Math/Size.strict")
 Check(folder Text) Number slow
 	ProjectRules(".").Check(Fixture) is 0
-	File(anyFile).Exists or Directory.Exists(validators) is false then 0 else Issues(validators, TreeFiles(folder), folder)
+	isSkipped = File(anyFile).Exists or Directory.Exists(validators) is false or Process.Variable(Deferred) is "1"
+	isSkipped then 0 else Issues(validators, TreeFiles(folder), folder)
 One(folder Text, rule Text) Number slow
 	ProjectRules(".").One(Fixture, Fixture + "Validators/GetPrefix.strict") is 1
 	Count(Path(rule).PathOnly.text, rule, TreeFiles(folder))
@@ -19,16 +23,35 @@ TreeFiles(folder Text) Texts slow
 	if folder.StartsWith(atList)
 		return File(folder.Substring(1)).ReadLines - ""
 	if folder.EndsWith(strictExtension)
-		return Own(SourceFiles(root).Of(FileCompiler.Normalize(folder)), FileCompiler.Normalize(folder))
+		normalized = FileCompiler.Normalize(folder)
+		return Own(SourceFiles(root).Of(normalized), List(Text) + normalized)
 	mutable files = List(Mutable(Text))
 	for ResolveCheck.Tree(folder)
 		files = files + Directory.Files(value, strictFiles)
 	files
-Own(files Texts, checked Text) Texts
-	ProjectRules(".").Own(("C:/b/Any.strict", "A.strict", "./C.strict"), "A.strict") is ("A.strict", "./C.strict")
+Own(files Texts, checked Texts) Texts
+	ProjectRules(".").Own(("C:/b/Any.strict", "A.strict", "./C.strict"), List(Text) + "A.strict") is (
+		"A.strict", "./C.strict"
+	)
+	marked = Mentions.MarkNames(checked)
 	for files
-		if value is checked or value.StartsWith("./")
+		if value.StartsWith("./") or value is in marked
 			value
+UnionFiles(targets Texts) Texts slow
+	ProjectRules(".").UnionFiles(List(Text)).Length is 0
+	ProjectRules(".").UnionFiles(MathPair).Sorted is MethodGroups.UniqueTexts(
+		ProjectRules(".").TreeFiles(MathPair.First) + ProjectRules(".").TreeFiles(MathPair.Last)
+	).Sorted
+	ProjectRules(".").UnionFiles(List(Text) + Fixture) is ProjectRules(".").TreeFiles(Fixture)
+	mutable direct = List(Mutable(Text))
+	mutable roots = List(Mutable(Text))
+	for targets
+		if value.EndsWith(strictExtension)
+			roots.Add(FileCompiler.Normalize(value))
+		else
+			direct = direct + TreeFiles(value)
+	reached = roots.Length is 0 then List(Text) else Own(SourceFiles(root).Of(roots.First, roots), roots)
+	MethodGroups.UniqueTexts(direct + reached)
 Issues(rules Text, files Texts, folder = "") Number native
 	ProjectRules(".").Issues(Fixture + "Validators", List(Text) + (Fixture + "Crate.strict")) is 1
 	ProjectRules(".").Issues("Examples/Missing", List(Text) + (Fixture + "Crate.strict")) is 0

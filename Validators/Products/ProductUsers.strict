@@ -45,7 +45,31 @@ Of Texts slow
 	ProductUsers("./Math").Of.Length is 0
 	"Process.Elapsed" is in ProductUsers("./Examples/Sum.strict").Of
 	"Tally.Start" is in ProductUsers("./Examples").Of is false
+	root = Root(folder)
+	files = Files
+	root is "" or files.Length is 0 then List(Text) else CachedUsers(root, files)
+CachedUsers(root Text, files Texts) Texts slow
+	ProductUsers("./Math").CachedUsers("./Math", List(Text)).Length is 0
+	header = StampHeader(files)
+	cached = File(root + "/obj/ProductUsers.cache")
+	if cached.Exists
+		lines = cached.ReadLines
+		if lines.Length > 0 and lines.First is header
+			return lines.Slice(1, lines.Length - 1)
+	unique = ComputeUsers(files)
+	if Directory.Create(root + "/obj") is not Error
+		ignore(cached.Write(List(Text) + header + unique))
+	unique
+ComputeUsers(files Texts) Texts slow
+	ProductUsers("./Math").ComputeUsers(List(Text)).Length is 0
 	mutable users = List(Mutable(Text))
-	for Files
+	for files
 		users = users + Users(Path(value).FileName.RemoveExtension.text, File(value).ReadLines)
-	users
+	MethodGroups.UniqueTexts(users)
+StampHeader(files Texts) Text slow
+	ProductUsers.StampHeader(List(Text) + "Missing.strict") is "Missing.strict=0:0"
+	mutable entries = List(Mutable(Text))
+	for files
+		file = File(value)
+		entries.Add(value + "=" + (file.Exists then file.Modified else 0) + ":" + file.Length)
+	Text.Combine(entries, "|")

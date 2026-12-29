@@ -74,10 +74,11 @@ IsRefused(root Text) Boolean slow
 	if IsStopped(root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root)))
 		return true
 	checked = TreeFiles
-	if HasFolderIssue(root, checked)
-		return true
+	folderDue = IsFolderValid(root, checked) is false
 	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
-	used.Length > 0 and HasBatchProblem(root, "used files of other folders", used)
+	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
+		return true
+	used.Length > 0 and HasBatchProblem(root, "used files of other folders", used, folderDue then Checked else "")
 IsStopped(strange Text) Boolean
 	ReleaseFolder(Logger, user).IsStopped(TestedState.Stopped + "a")
 	ReleaseFolder(Logger, user, isTrial = true).IsStopped(TestedState.Stopped + "a") is false
@@ -101,37 +102,42 @@ FindUsed(root Text) Texts slow
 	noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
 		FileCompiler.Normalize(target)
 	)
-HasFolderIssue(root Text, files Texts) Boolean slow
-	ReleaseFolder(Logger, "Missing/App.strict").HasFolderIssue(".", List(Text)) is false
+IsFolderValid(root Text, files Texts) Boolean slow
+	ReleaseFolder(Logger, "Missing/App.strict").IsFolderValid(".", List(Text))
 	if Directory.Exists(Checked) is false
-		return false
+		return true
 	isSingle = files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1
 	isClean = GroupCheck(root).Stale(files).Length is 0 and FolderRules(Checked).ReadmeIssues.Length is 0
-	isValid = isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
-	isValid is false and HasProblem(Checked, List(Text) + Checked)
-HasBatchProblem(root Text, shown Text, paths Texts) Boolean slow
+	isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
+HasFolderIssue(root Text, files Texts, deferred = "") Boolean slow
+	ReleaseFolder(Logger, "Missing/App.strict").HasFolderIssue(".", List(Text)) is false
+	IsFolderValid(root, files) is false and HasProblem(Checked, List(Text) + Checked, deferred)
+HasBatchProblem(root Text, shown Text, paths Texts, joined = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasBatchProblem(".", "nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
 	listPath = Checked + "/obj/ReleaseTargets_" + Process.Id + ".txt"
 	Directory.Create(Checked + "/obj")
 	File(listPath).Write(paths)
-	checked = RunAsked(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode)
+	checked = RunAsked(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode, "", joined)
 	File(listPath).Delete
-	HasFailed(shown, checked)
-HasProblem(shown Text, paths Texts) Boolean slow
+	HasFailed(shown, checked) and (joined is "" or RuleQuarter.Forget(ResolveCheck.Tree(joined) + TreeFiles) is not Error)
+HasProblem(shown Text, paths Texts, deferred = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
-	HasFailed(
-		shown,
-		RunAsked(ToolRunner.Shell, FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\""))
-	)
-RunAsked(tool Text, arguments Text) ProcessResult slow
-	ReleaseFolder(Logger, user).RunAsked("missingTool", "a").exitCode is 127
-	Process.Variable(Phases.Asked) is ""
+	args = FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\"")
+	HasFailed(shown, RunAsked(ToolRunner.Shell, args, deferred))
+RunAsked(tool Text, arguments Text, deferred = "", joined = "") ProcessResult slow
+	ReleaseFolder(Logger, user).RunAsked("missingTool", "a", "1", "App").exitCode is 127
+	Process.Variable(Phases.Asked) is "" and Process.Variable(ProjectRules.Deferred) is ""
+	Process.Variable(ProjectRules.Joined) is ""
 	Process.ChangeVariable(Phases.Asked, "1")
+	Process.ChangeVariable(ProjectRules.Deferred, deferred)
+	Process.ChangeVariable(ProjectRules.Joined, joined)
 	result = Process.RunTool(tool, arguments)
+	Process.ChangeVariable(ProjectRules.Joined, "")
+	Process.ChangeVariable(ProjectRules.Deferred, "")
 	Process.ChangeVariable(Phases.Asked, "")
 	result
 HasFailed(shown Text, checked ProcessResult) Boolean
@@ -140,21 +146,20 @@ HasFailed(shown Text, checked ProcessResult) Boolean
 	Phases.Step(checkedPrefix + shown + checkedSuffix, 0)
 	if checked.exitCode is 0
 		return false
-	logger.Log(Text.Combine(Reasons(SkipHints((checked.Output + "\n" + checked.error).Trim.Lines)), "\n"))
+	logger.Log(Text.Combine(Reasons((checked.Output + "\n" + checked.error).Trim.Lines), "\n"))
 	logger.Log("Release build refused, every test and validator check of " + shown + " has to pass")
 	true
-SkipHints(lines Texts) Texts
-	ReleaseFolder(Logger, user).SkipHints(("A.strict:line 3: Hint: slow", "exited with 2")) is ("exited with 2")
-	for lines
-		if RunnerText.IsHint(value) is false
-			value
 Reasons(lines Texts) Texts
 	ReleaseFolder(Logger, user).Reasons(("Test passed: a in A at A.strict:line 2", "  got: 2")) is ("  got: 2")
+	ReleaseFolder(Logger, user).Reasons(("A.strict:line 3: Hint: slow", "exited with 2")) is ("exited with 2")
 	ReleaseFolder(Logger, user).Reasons(("a", "FileNotFound: b")) is ("FileNotFound: b")
 	ReleaseFolder(Logger, user).Reasons((ToolRunner.Calm + "A", "b")) is (ToolRunner.Calm + "A")
+	mutable kept = List(Mutable(Text))
 	mutable reasons = List(Mutable(Text))
 	for lines
-		isPlaced = value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0
-		if isPlaced or value.StartsWith("  got:") or value.StartsWith(ToolRunner.Calm)
-			reasons.Add(value)
-	reasons.Length > 0 then reasons else lines.Slice((lines.Length - 1).Maximum(0), lines.Length.Minimum(1))
+		if RunnerText.IsHint(value) is false
+			kept.Add(value)
+			isPlaced = value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0
+			if isPlaced or value.StartsWith("  got:") or value.StartsWith(ToolRunner.Calm)
+				reasons.Add(value)
+	reasons.Length > 0 then reasons else kept.Slice((kept.Length - 1).Maximum(0), kept.Length.Minimum(1))

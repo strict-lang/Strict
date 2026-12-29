@@ -31,7 +31,7 @@ IsGreen(path Text) Boolean native
 	File(greenDep).Write("Go Number\n\t2") is not Error
 	GroupCheck(".").IsGreen(greenUser) is false and Execute.Test(greenUser, ".") > 0
 	IsFileGreen(path, SourceFiles(root), cached)
-IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number)) Boolean slow
+IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number), duplicates = DuplicateKey) Boolean slow
 	GroupCheck(".").IsFileGreen("./Missing.strict", SourceFiles("."), cached) is false
 	verdict = VerdictLog.Of(path)
 	if verdict.IsPassed(NamedFiles.None) is false and verdict.IsKept is false
@@ -39,7 +39,7 @@ IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number)) Boo
 	stamp = File(RuleQuarter.Stamp(path))
 	if stamp.Exists is false or stamp.ReadText.StartsWith(RuleQuarter.CompilerPrefix) is false
 		return false
-	stamp.ReadText is ValidateCheck(stamps, sources).Key(path, root, List(Text), sources)
+	stamp.ReadText is ValidateCheck(stamps, sources, duplicates = duplicates).Key(path, root, List(Text), sources)
 Stale(files Texts) Texts slow
 	GroupCheck(".").Stale(List(Text)).Length is 0
 	GroupCheck(".").Stale(List(Text) + "./Missing.strict") is ("./Missing.strict")
@@ -48,8 +48,9 @@ Stale(files Texts) Texts slow
 	normalized = Folders.Normalize(files)
 	sources = SourceFiles(root)
 	stamps = Known(normalized, sources)
+	duplicates = DuplicateKey.ForFiles(normalized, stamps)
 	for normalized
-		if IsFileGreen(value, sources, stamps) is false
+		if IsFileGreen(value, sources, stamps, duplicates) is false
 			value
 RunFile(path Text, rulesOnly Boolean) Number slow
 	Directory.Create("obj/output/Batch") is not Error and File("obj/output/Batch/Empty.txt").Write("") is not Error
@@ -119,18 +120,18 @@ ProjectIssues(files Texts) Number slow
 	hasRules and files.Length > 0 then CheckProject(files) else 0
 CheckProject(files Texts) Number slow
 	GroupCheck(".").CheckProject(List(Text)) is 0
+	joined = Process.Variable(ProjectRules.Joined)
+	targets = joined is "" then files else List(Text) + joined + files
 	targetFile = validators + objFolder + "/Targets_" + Process.Id + textEnding
 	Directory.Create(validators + objFolder)
-	File(targetFile).Write(UnionTree(files))
+	File(targetFile).Write(UnionTree(targets))
 	issues = ProjectRules(root).Check("@" + targetFile)
 	File(targetFile).Delete
 	issues
 UnionTree(files Texts) Texts slow
 	GroupCheck(".").UnionTree(List(Text)).Length is 0
-	mutable union = List(Mutable(Text))
-	for first, second in files, ProjectRules(root).TreeFiles(first)
-		union.Add(second)
-	MethodGroups.UniqueTexts(union)
+	GroupCheck(".").UnionTree(ProjectRules.MathPair) is ProjectRules(".").UnionFiles(ProjectRules.MathPair)
+	ProjectRules(root).UnionFiles(files)
 ChunkFiles(files Texts, width Number) List(Texts)
 	GroupCheck(".").ChunkFiles(("a", "b", "c"), 2) is (("a", "b"), ("c"))
 	size = (files.Length / width).Ceiling.Maximum(1)

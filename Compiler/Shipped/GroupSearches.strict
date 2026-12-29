@@ -19,3 +19,20 @@ Spent(isKnown Boolean) Number slow
 	else
 		ignore(sources.Of(normalized.First, normalized))
 	Process.Elapsed - started
+UnionCount Number slow
+	GroupSearches(Directory.Files("./Math", "*.strict"), SourceFiles(".")).UnionCount < 5
+	mutable tree = UnionSpent(true)
+	mutable once = UnionSpent(false)
+	for repeats
+		tree = tree.Minimum(UnionSpent(true))
+		once = once.Minimum(UnionSpent(false))
+	(tree / once).Round
+UnionSpent(isUnion Boolean) Number slow
+	Sample.UnionSpent(false) > 0 and Sample.UnionSpent(true) > 0
+	started = Process.Elapsed
+	normalized = Folders.Normalize(files)
+	if isUnion
+		ignore(GroupCheck(".").UnionTree(normalized))
+	else
+		ignore(sources.Of(normalized.First, normalized))
+	Process.Elapsed - started
