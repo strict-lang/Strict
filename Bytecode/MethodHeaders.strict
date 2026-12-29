@@ -104,9 +104,10 @@ PlaceTwin(packages Dictionary(Text, Text), typeNames Texts, folder Text, word Te
 	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Crate") is "Barn/Crate"
 	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Crates") is "List(Barn/Crate)"
 	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Text") is "Text"
+	MethodHeaders.Spell(Shed, sheds, "Strict/Barn/", "List(Crate)s") is "List(Barn/Crate)s"
 	MethodHeaders.PlaceTwin(Shed, "Strict/Far/Attic/Crate", "Strict/", "Attic/Crate") is "Far/Attic/Crate"
 	element = word.EndsWith("s") then word.Substring(0, word.Length - 1) else word
-	if element is not word and Twin + element is in packages
+	if element is not word and element is not "" and Twin + element is in packages
 		return "List(" + PlaceTwin(packages, typeNames, folder, element) + ")"
 	short = word.Substring(word.LastIndexOf("/") + 1)
 	if word.StartsWith(strict) or Twin + short is not in packages
