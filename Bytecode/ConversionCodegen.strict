@@ -236,7 +236,7 @@ Bracket(node Node, block CodeBlock) Node
 	made = values.IsTypeName(node, block) then Node(NodeKind.Call, node.text) else node
 	member = Node(NodeKind.Member, members.names(0), List(Node) + made)
 	held = members.types(0)
-	isOwn = held is not in ListFits.Plain and values.inference.Converter(held, TypeName.Text) is "to"
+	isOwn = held is not in ListFits.Plain and OwnTexts(values.inference.types).IsWritten(held)
 	if isSame and isOwn is false
 		isLast = members.names(0) is Implicit.Value or held is type or values.inference.types.IsPlural(held)
 		inner = isLast then member else Bracket(member, block)

@@ -1,0 +1,65 @@
+has types KnownTypes
+constant combining = "Combine"
+constant Holding = ShownText(OwnTexts.Holding.types)
+constant item = Node(NodeKind.Identifier, Implicit.Value)
+constant start = Node(NodeKind.Text, "\"(\"")
+constant end = Node(NodeKind.Text, "\")\"")
+constant between = Node(NodeKind.Text, "\", \"")
+constant nothing = Node(NodeKind.Text, "\"\"")
+constant told = Tell(item)
+constant crates = Tell(Node(NodeKind.Identifier, "crates"))
+constant several = "List(Crate)"
+constant texts = "Texts"
+Expand(node Node, source Text) Node
+	constant shown = Holding.Expand(crates, several)
+	shown.text is "Combine" and shown.children(1).children(1).children(1).text is "+"
+	Holding.Expand(crates, "List(Text)") is crates and Holding.Expand(told, "Crate") is told
+	Holding.Expand(told, "List(Text, Crate)").text is "Combine" and Holding.Expand(told, "Crate or Error") is told
+	OwnTexts(types).IsTold(source) then Open(node, source) else node
+Open(node Node, source Text) Node
+	Holding.Open(crates, several).text is "Combine"
+	Holding.Open(told, "Crate") is told and Holding.Open(told, "Crate or Text or Pallet") is told
+	operand = node.children.First
+	kinds = TypeParts(source).Split(TypeParts.OrText)
+	if kinds.Length > 1
+		return kinds.Length > 2 or "Error" is in kinds then node else Hold(operand, source, Choose(kinds.First))
+	if MethodBodies.Pair(source).Length > 0
+		return Hold(operand, source, Couple)
+	isListed = ListFits(types).Elements(source).Length is 1 or source.StartsWith("Dictionary(")
+	isListed then Hold(operand, source, Decide(0, nothing, Row)) else node
+Hold(operand Node, source Text, shown Node) Node
+	Hold(item, "Crate", told).children(1).children(0).text is "List(Crate)"
+	held = Node(NodeKind.List, "List(" + source + ")", List(Node) + operand)
+	Combine(Node(NodeKind.Converted, texts, (held, shown)), nothing)
+Decide(count Number, fitting Node, other Node) Node
+	Decide(2, item, told) to Text is "value.Length is 2 then value else value to Text"
+	Select((Node(NodeKind.Member, "Length", List(Node) + item), Node(NodeKind.Number, count to Text)), fitting, other)
+Select(compared Nodes, fitting Node, other Node) Node
+	Select((item, start), told, item) to Text is "value is \"(\" then value to Text else value"
+	decided = Node(NodeKind.Binary, Keyword.Is, compared)
+	Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (decided, fitting)), other))
+Choose(kind Text) Node
+	Choose("Crate") to Text is "value is Crate then value to Text else value to Text"
+	Select((item, Node(NodeKind.Identifier, kind)), told, told)
+Row Node
+	Row to Text is "\"(\" + Text.Combine(Texts, \", \") + \")\""
+	Close(Combine(Node(NodeKind.Converted, texts, (item, told)), between))
+Couple Node
+	Couple.children(1) to Text is "value.to"
+	paired = Combine(Node(NodeKind.List, "", (Part("Key"), Part("Value"))), between)
+	Decide(2, Close(paired), Node(NodeKind.Member, "to", List(Node) + item))
+Part(name Text) Node
+	Part("Key") to Text is "value.Key to Text"
+	Tell(Node(NodeKind.Member, name, List(Node) + item))
+Close(shown Node) Node
+	Close(item) to Text is "\"(\" + value + \")\""
+	Plus(Plus(start, shown), end)
+Plus(left Node, right Node) Node
+	Plus(start, end) to Text is "\"(\" + \")\""
+	Node(NodeKind.Binary, "+", (left, right))
+Combine(shown Node, separator Node) Node
+	Combine(item, nothing) to Text is "Text.Combine(value, \"\")"
+	Node(NodeKind.MethodCall, combining, (Node(NodeKind.Identifier, TypeName.Text), shown, separator))
+Tell(operand Node) Node
+	Tell(item) to Text is "value to Text"
+	Node(NodeKind.Binary, "to", (operand, Node(NodeKind.Identifier, TypeName.Text)))

@@ -282,7 +282,7 @@ Log(argument Node, block CodeBlock) CodeBlock
 	written = hasPrefix then argument.children(1) else argument
 	type = values.TypeOf(written, block)
 	isOwn = values.inference.types.MethodsOf(type).Has("to", TypeName.Text)
-	isRecord = isOwn is false and PairParts(values).IsRecord(type)
+	isRecord = PairParts(values).IsRecord(type) and OwnTexts(values.inference.types).IsWritten(type) is false
 	isWorded = isOwn is false and HeldRecord(values.inference.types).IsOther(type, TypeName.Text)
 	shown = isWorded then ConversionCodegen(values).Bracket(written, block) else written
 	printed = isRecord then written else ConversionCodegen(values).Convert(shown, TypeName.Text, block)

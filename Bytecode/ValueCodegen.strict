@@ -195,10 +195,12 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 		return block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "outer.index"))
 	isTurned = node.Kind is NodeKind.Binary and node.text is "to"
 	isSpread = isTurned and ListFits(inference.types).IsList(TypeOf(node, block))
-	spread = isSpread then KindTests(value).Spread(node.children(0), TypeOf(node, block), block) else node
-	if spread.Kind is NodeKind.Converted
-		return Expression(spread, block)
 	source = isTurned then TypeOf(node.children(0), block) else ""
+	isShown = isTurned and node.children(1).text is TypeName.Text
+	shown = isShown then ShownText(inference.types).Expand(node, source) else node
+	spread = isSpread then KindTests(value).Spread(node.children(0), TypeOf(node, block), block) else shown
+	if spread.Kind is NodeKind.Converted or shown.text is not node.text
+		return Expression(spread, block)
 	if isTurned and Steps(List(Text)).IsNarrowed(source, node.children(1).text, inference.types)
 		return StepRounding(value).Narrow(node, block)
 	instance = Expression(node.children(0), block, true)

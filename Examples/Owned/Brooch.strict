@@ -1,0 +1,26 @@
+has rune
+has Count Number
+has names List(Rune)
+has logger
+Worn(brooch) Text
+	Brooch.Worn(Brooch(Rune(2), 3, (Rune(4), Rune(5)))) is "(rune 2, 3, (rune 4, rune 5))"
+	Brooch.Worn(Brooch(Rune(1), 0, List(Rune))) is "(rune 1, 0, )"
+	brooch to Text
+Row(runes) Text
+	Brooch.Row((Rune(1), Rune(2))) is "(rune 1, rune 2)" and Brooch.Row(List(Rune)) is ""
+	runes to Text
+Rows(rows List(Runes)) Text
+	Brooch.Rows(((Rune(1), Rune(2)), (Rune(3), Rune(4)))) is "((rune 1, rune 2), (rune 3, rune 4))"
+	rows to Text
+ShowKeys(found Dictionary(Text, Rune)) Text
+	Brooch.ShowKeys(Dictionary(("a", Rune(1)), ("b", Rune(2)))) is "((a, rune 1), (b, rune 2))"
+	found to Text
+ShowEither(given Rune or Number) Text
+	Brooch.ShowEither(Rune(3)) is "a rune 3" and Brooch.ShowEither(7) is "a 7"
+	"a " + given
+Logged Text
+	Brooch(Rune(4), 1, List(Rune) + Rune(5)).Logged is "(rune 4, 1, (rune 5))\n(rune 5)\n"
+	ignore(Logger.Capture(true))
+	logger.Log(value)
+	logger.Log(names)
+	Logger.Capture(false)

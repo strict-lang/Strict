@@ -37,11 +37,8 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	Plain.EmitText(0, "b", "Boolean or Text").Last is "    %t4bx = arith.select %t4kr, %t4b, %t4bn : f64"
 	Plain.EmitText(0, "b", "Number or Boolean").First.StartsWith("unsupported: text of")
 	alternatives = kind.Split(OrText)
-	reference = IsNumeric(alternatives.First) then alternatives.Last else alternatives.First
-	own = function.TypeOf(reference).Callee("to", 0, TypeName.Text, List(Text))
-	isOwn = Layout(function).IsStruct(reference) and own.instructions.Length > 0
 	either = TypeName.Text is in alternatives and IsMixed(alternatives) then TypeName.Text else Convert(kind)
-	if either is in ("", AutoMethods.Skip) or isOwn
+	if either is in ("", AutoMethods.Skip)
 		return List(Text) + function.Unsupport("text of " + kind)
 	input = TextOps(function, position).Temp(suffix)
 	converted = MemoryEmission(function, position).Converting(input + "x", either, input)

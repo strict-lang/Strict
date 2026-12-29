@@ -1,5 +1,6 @@
 has equality Equality
 constant Sample = ChoiceEquality(Equality(Equality.Same, 0))
+constant Told = ChoiceEquality(TraitEquality.Told.equality)
 constant spelled = "Character or Text"
 constant texts = "  ^texts:"
 constant parting = ("    cf.cond_br %t0kr, ^texts, ^numbers", "  ^numbers:")
@@ -35,11 +36,20 @@ Show(kind Text) Texts
 	Text.Combine(Sample.Show("Number or Shape")).IndexOf("%shown = func.call @strict_number_text(%a)") > 0
 	reference = Reference(kind)
 	numeric = kind.Split(KindChecks.OrText) - reference
-	automatic = AutoMethods(equality.function)
-	number = automatic.Convert("%shown", numeric.First, "%a") + "    return %shown : f64"
-	written = automatic.Convert("%written", reference, "%a")
+	number = AutoMethods(equality.function).Convert("%shown", numeric.First, "%a") + "    return %shown : f64"
+	written = Tell(reference)
 	last = written.Length is 0 then "    return %a : f64" else "    return %written : f64"
 	Classify("%a", 0) + parting + number + texts + written + last
+Tell(kind Text) Texts
+	Sample.Tell(TypeName.Text).Length is 0 and Sample.Tell("Shape").Last.IndexOf("@strict_automatic_Shape") > 0
+	Told.Tell("MockCheck") is ("    %written = func.call @MockCheck_to_0_Text(%a) : (f64) -> f64")
+	function = equality.function
+	type = function.TypeOf(kind)
+	own = type.Callee("to", 0, TypeName.Text, List(Text))
+	if kind is TypeName.Text or own.instructions.Length is 0
+		return AutoMethods(function).Convert("%written", kind, "%a")
+	symbol = EmitFunction(function.types, type, own, typeIndex = function.typeIndex).Symbol
+	List(Text) + ("    %written = func.call @" + symbol + "(%a) : (f64) -> f64")
 Hash(kind Text, hashed Text) Texts
 	Sample.Hash("Number or Text", "strict_hash_text").Last is "    return %hash : i64"
 	Text.Combine(Sample.Hash(spelled, "strict_hash_text")).IndexOf("@strict_character_text(%a)") > 0

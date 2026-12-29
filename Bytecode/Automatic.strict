@@ -1,7 +1,7 @@
 has lines Texts
 has instance Text
 has instantiation Instantiation
-constant Generating = ("Members", "Code", "to HashCode", "Validated", "IsNearlyEqual")
+constant Generating = ("Members", "Code", "to HashCode", "Validated", "IsNearlyEqual", "to Text")
 constant Names = Generating.Slice(0, 4)
 constant Wanted = ("Strict/HelloLogger.Run", "Strict/HelloLogger.Members")
 constant Greeter = Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing)
@@ -23,6 +23,8 @@ constant headers = ("Members Variables", codeHeader, toHashCode)
 constant path = "(value to Text).Substring(1, (value to Text).Length - 2)"
 constant variable = "\tList(Variable) + Variable(\"path\", \"Text\" to Type, "
 constant filed = (variable + path + ")", "\t\"File(\\\"\" + " + path + " + \"\\\")\"", "\tHashCode(value to Text)")
+constant toText = "to Text"
+constant converting = "to"
 constant isNearlyEqual = "IsNearlyEqual"
 constant compared = "testOther"
 Lines(names Texts) Texts
@@ -55,20 +57,30 @@ Dispatch(names Texts) Texts
 	result
 Reach(names Texts) Number
 	Point.Reach(List(Text) + code) is 1
-	Point.Reach(List(Text) + "Area") is -1
+	Point.Reach(List(Text) + "Area") is -1 and Point.Reach((converting, toText)) is -1
+	Automatic(List(Text) + "has Checker", "Crate", OwnTexts.Pairing).Reach(List(Text) + converting) is 5
+	Automatic(("has check Checker", toText, "\t\"a\""), "Crate", OwnTexts.Pairing).Reach(List(Text) + toText) is -1
+	Automatic(List(Text) + "has Checker", "Crate", OwnTexts.Pairing).Lines(List(Text) + toText).Last is "\t\"()\""
 	mutable asked = -1
 	for Generating
-		if value is in names
+		isAsked = value is in names or value is toText and converting is in names
+		isTold = value is toText then IsWanted(value, Generating) and OwnTexts(instantiation.types).IsTold(instance) else true
+		if isAsked and isTold
 			asked = index
 	asked
 Generate(name Text) Texts
 	Point.Generate(toHashCode).First is toHashCode
 	Sized.Generate("Validated").Last is "\tvalue"
 	Point.Generate(code).First is codeHeader
+	Point.Generate(toText).Last is "\t\"(\" + (X to Text) + \", \" + (Y to Text) + \")\""
 	if name is "Members"
 		return List(Text) + headers.First + Described
 	if name is in (toHashCode, code)
 		return name is code then List(Text) + codeHeader + Coded else List(Text) + toHashCode + Hashed
+	if name is toText
+		stored = Stored
+		first = stored.Length is 0 then "" else MemberType(stored.First)
+		return List(Text) + toText + OwnTexts(instantiation.types).Line(stored, first)
 	name is isNearlyEqual then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
 Closed Texts
 	Point.Closed.First is "IsNearlyEqual(testOther Point) Boolean"
@@ -190,13 +202,14 @@ Append(main TypeCodegen, entry TypeEntry, all Texts, wanted Texts) TypeEntry
 	codegen = TypeCodegen(main, lines = all)
 	mutable methods = entry.methods
 	for Range(lines.Length, all.Length)
-		if TypeShape(all).IsMethodHeader(all(value)) and all(value).Split("(").First.Split(" ").First is in Wording(wanted)
+		if TypeShape(all).IsMethodHeader(all(value)) and Wording(List(Text) + all(value)).First is in Wording(wanted)
 			methods = methods + codegen.Method(value)
 	TypeEntry(entry.Name, entry.members, methods)
 Wording(wanted Texts) Texts
-	Point.Wording(("Members", toHashCode)) is ("Members", "to")
+	Point.Wording(("Members", toHashCode)) is ("Members", toHashCode)
+	Point.Wording(("Codes(b Number) Number", codeHeader, toText)) is ("Codes", code, toText)
 	for wanted
-		value.Split(" ").First
+		value.StartsWith("to ") then value else value.Split("(").First.Split(" ").First
 Missing(entry TypeEntry, targets Texts, fullName Text) Texts
 	Point.Missing(TypeEntry.HelloLogger, Wanted, "Strict/HelloLogger") is ("Members")
 	Point.Missing(TypeEntry.HelloLogger, Wanted, "Strict/Other").Length is 0
@@ -204,7 +217,8 @@ Missing(entry TypeEntry, targets Texts, fullName Text) Texts
 	Point.Missing(Completing, Wanted, "Strict/HelloLogger").Length is 0
 	Point.Missing(hashable, List(Text) + "Strict/HelloLogger.to HashCode", "Strict/HelloLogger").Length is 0
 	for Generating
+		called = value is toText then converting else value
 		words = value.Split(" ")
 		count = value is in bare then 0 else Number.NotFound
-		if (fullName + "." + value) is in targets and entry.Chosen(words.First, count, words.Last, List(Text)) < 0
+		if (fullName + "." + called) is in targets and entry.Chosen(words.First, count, words.Last, List(Text)) < 0
 			value

@@ -1,13 +1,19 @@
 has types KnownTypes
 constant Holding = OwnTexts(SharedKind.Holding.types)
+constant Pairing = Instantiation(SharedKind.Holding.types)
 constant opened = "("
 constant closed = ")"
 constant comma = ","
+constant fixed = (TypeName.Boolean, TypeName.Number, TypeName.Text, TypeName.Character, TypeName.None, TypeName.List)
+constant others = (TypeName.Any, TypeName.Generic, "Error", "ErrorWithValue", "Dictionary", "Byte", "Type", "Iterator", "Range", "Logger")
 IsTold(type Text) Boolean
 	Holding.IsTold("Checker") and Holding.IsTold("Pallet") and Holding.IsTold("List(Crate)")
 	Holding.IsTold("Dictionary(Text, Checker)") and Holding.IsTold("Number or Crate")
 	Holding.IsTold(TypeName.Number) is false and Holding.IsTold("List(Text)") is false
 	Reach(Name(type)).Length > 0
+IsWritten(type Text) Boolean
+	Holding.IsWritten("Checker") and Holding.IsWritten("List(Text)") is false
+	types.MethodsOf(type).Has("to", TypeName.Text) or IsTold(type)
 Reach(names Texts, seen = List(Text)) Texts
 	Holding.Reach(List(Text) + "Pallet") is ("Checker")
 	Holding.Reach(List(Text) + "Crate", List(Text) + "Checker").Length is 0
@@ -15,9 +21,15 @@ Reach(names Texts, seen = List(Text)) Texts
 	fresh = names - seen
 	mutable inner = List(Mutable(Text))
 	for fresh
-		inner = inner + (IsOwn(value) then List(Text) else Name(Text.Combine(types.MembersOf(value).types, comma)))
+		inner = inner + (IsOwn(value) then List(Text) else Name(Text.Combine(FindHeld(value), comma)))
 	found = Pick(fresh)
 	inner.Length is 0 then found else (found + Reach(inner.Unique, seen + fresh)).Unique
+FindHeld(type Text) Texts
+	Holding.FindHeld("Crate") is ("Checker") and Holding.FindHeld("Missing").Length is 0
+	members = types.MembersOf(type)
+	for members.types
+		if value is not members.names(index) or SharedKind(types).IsTrait(value) is false
+			value
 Pick(names Texts) Texts
 	Holding.Pick(("Checker", "Crate")) is ("Checker")
 	for names
@@ -25,12 +37,30 @@ Pick(names Texts) Texts
 			value
 IsOwn(type Text) Boolean
 	Holding.IsOwn("Checker") and Holding.IsOwn("Crate") is false
-	SharedKind(types).IsTrait(type)
+	types.MethodsOf(type).Has("to", TypeName.Text) or SharedKind(types).IsTrait(type)
 Name(kind Text) Texts
 	Holding.Name("Dictionary(Text, Checkers) or Crate") is ("Checker", "Crate")
 	Holding.Name("Number, Pallet") is ("Pallet")
-	flat = kind.Replace(" or ", comma).Replace(opened, comma).Replace(closed, comma).Replace(" ", "")
-	for flat.Split(comma).Unique
-		name = types.IsPlural(value) then types.ValueOf(value) else value
-		if name is not in ListFits.Plain and types.IsKnown(name)
+	Holding.Name("Error or Iterator(Crate), Logger") is ("Crate")
+	for kind.Replace(" or ", comma).Replace(opened, comma).Replace(closed, comma).Replace(" ", "").Split(comma).Unique
+		name = Single(value)
+		if name is not in fixed and name is not in others and types.IsKnown(name)
 			name
+Single(kind Text) Text
+	Holding.Single("Crates") is "Crate" and Holding.Single("Cratess") is "Crate" and Holding.Single("Crate") is "Crate"
+	types.IsPlural(kind) then Single(kind.Substring(0, kind.Length - 1)) else kind
+Line(stored Texts, first Text) Text
+	Holding.Line(List(Text) + "has check Checker", "Checker") is "\t\"(\" + (check to Text) + \")\""
+	Holding.Line(List(Text) + "has Checker", "Checker") is "\tChecker to Text"
+	Holding.Line(List(Text), "") is "\t\"()\""
+	Holding.Line(("has a", "has b"), "a").EndsWith("(a to Text) + \", \" + (b to Text) + \")\"")
+	names = Names(stored)
+	if names.Length is 0
+		return "\t\"()\""
+	if names.Length is 1 and (names.First is Implicit.Value or names.First.Lower is first.Lower)
+		return "\t" + names.First + " to Text"
+	"\t\"(\" + (" + Text.Combine(names, " to Text) + \", \" + (") + " to Text) + \")\""
+Names(stored Texts) Texts
+	Holding.Names(("has a Number", "mutable b Crate")) is ("a", "b")
+	for stored
+		HeaderTokens(Tokenizer(value).Tokens).MemberName
