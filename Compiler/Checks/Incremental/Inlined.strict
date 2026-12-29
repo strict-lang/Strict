@@ -104,7 +104,7 @@ constant KeptConst = (
 	("3 30 10", "Dep.strict", "constant Gain = 10\nGet Number\n\tGain"),
 	("4 30 10", "Warm.strict", tone + "4"),
 	("5 30 10", "Warm.strict", tone + "5"),
-	("!UnresolvedLink: Strict/Rule.Scale", "Rule.strict", scaled),
+	("!MethodNotFound: Rule.Scale", "Rule.strict", scaled),
 	("5 30 11", "Rule.strict", "constant Scale = 6\n" + scaled)
 )
 constant helper = "Show(ticker Ticker, more Number) Number\n\tticker.count * 100 + more\nAct(mutable box Ticker) Number\n\t"
