@@ -1,0 +1,4 @@
+has wide Number
+has high Number
+Hawser Number
+	wide * high

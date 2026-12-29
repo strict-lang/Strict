@@ -1,0 +1,8 @@
+Reach(wide Number) Number
+	Tackle.Reach(7) is 14
+	Hawser(wide, 2).Hawser
+Raise(count Number) Text
+	Tackle.Raise(7) is "(10, 1)"
+	mutable post = Bollard(count, 1)
+	post.Bollard(3)
+	post to Text

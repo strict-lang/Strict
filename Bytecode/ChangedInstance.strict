@@ -69,7 +69,22 @@ constant madeBranch = BodyParser(madeHead + "\ta = b" + "\tif b > 3" + "\t\tretu
 constant madeHead = ("has a Number", "from(b Number)")
 constant madeValue = BodyParser(madeHead + "\tb + 1").Method(2)
 constant madeLast = BodyParser(madeHead + "\ta = b").Method(2)
+constant called = ChangedInstance(DefaultInstance.NamesakeValues, "Bag")
 constant paintCall = FileCheck.Parse("Painter.Paint(1, ticker)")
+IsNamesake(node Node, owner Text) Boolean
+	called.IsNamesake(DefaultInstance.TypedReceiver(DefaultInstance.Stepping), "Bag")
+	called.IsNamesake(FileCheck.Parse("bag.Bag(1)"), "Bag") and called.IsNamesake(FileCheck.Parse("Bag(1).Bag(2)"), "Bag")
+	called.IsNamesake(FileCheck.Parse("Bag(1)"), "Bag") is false
+	called.IsNamesake(FileCheck.Parse("outer.Bag(1)"), "Bag") is false
+	called.IsNamesake(FileCheck.Parse("bag.Bag(1)"), "Plain") is false
+	if DefaultInstance.IsMarked(node)
+		return true
+	isMember = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.text is TypeEntry.ShortName(owner)
+	receiver = node.HasValue then node.children.First else node
+	isName = receiver.Kind is in (NodeKind.Type, NodeKind.Identifier) and values.inference.types.IsKnown(receiver.text)
+	if isMember is false or isName or receiver.text is "outer"
+		return false
+	values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
 Finish(body Node) Node
 	making.Finish(madeBranch).children.Last.text is "a"
 	making.Finish(BodyParser(madeHead + "\ta = 5").Method(2)).children.Last.text is "a"

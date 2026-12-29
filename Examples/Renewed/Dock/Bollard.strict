@@ -1,0 +1,4 @@
+mutable count Number
+has Girth Number
+Bollard(more Number)
+	count = count + more
