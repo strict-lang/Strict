@@ -8,6 +8,9 @@ constant Kinds = ("f64", "!llvm.ptr", "i64", "i64", "i64", "i64")
 constant Ranging = DeviceLoops(StepFacts.Ranging, 3)
 constant Singled = DeviceLoops(EmitFunction(StepFacts.Ranging, Float = "f32"), 3)
 constant Summing = DeviceLoops(EmitFunction(DeviceStatements.Summed, Float = "f32"), 2)
+constant readOuter = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer")
+constant Nested = MethodEntry(DeviceStatements.Summed.method, instructions = DeviceStatements.Summed.method.instructions + readOuter)
+constant Nesting = DeviceLoops(EmitFunction(DeviceStatements.Summed, method = Nested), 2)
 constant loopText = "%loop"
 constant cfBrD = "    cf.br ^d"
 constant dText = "  ^d"
@@ -15,6 +18,7 @@ constant loopTextText = "loop"
 constant valueVariable = "%v_value"
 constant indexVariable = "%v_index"
 constant startText = "%start"
+constant outerIndex = "outer.index"
 constant lane = "%lane"
 constant one = "%one"
 Emitted Texts
@@ -54,7 +58,7 @@ Begin(register Text, entry InstructionEntry) Texts
 	loop = (cfBrD + at + loopTextText, dText + at + "loop:", TypeOps.Integer.Load(Temp("k"), loopText + at))
 	check = IrText.Indent + Temp("m") + " = arith.cmpi slt, " + Temp("k") + ", " + Temp("c") + IrText.OfI64
 	branch = "    cf.cond_br " + Temp("m") + ", ^d" + at + "body, ^d" + at + "exit"
-	Kept + count + start + loop + (check, branch, dText + at + "body:") + Current(register, isList)
+	Kept + Outered + count + start + loop + (check, branch, dText + at + "body:") + Current(register, isList)
 Started Texts
 	Beginning.Started.Last is "    llvm.store %lane, %loop2 : i64, !llvm.ptr"
 	DeviceLoops(DeviceChoice.Choosing, 4).Started is ("    llvm.store %lane, %loop4 : i64, !llvm.ptr")
@@ -117,7 +121,7 @@ End Texts
 	next = (TypeOps.Integer.Load(Temp("k"), counter), TypeOps.Integer.Constant(Temp("o"), "1"), added)
 	stored = (TypeOps.Integer.Store(Temp("n"), counter), cfBrD + begin + loopTextText, dText + begin + "exit:")
 	reduced = isSum then Reduce(begin) else choice.IsChoice then choice.Reduce(at) else List(Text)
-	next + stored + Restore(begin) + reduced
+	next + stored + Restore(begin) + GiveBack(begin) + reduced
 Reduce(begin Number) Texts
 	Ending.Reduce(2).Last is "    llvm.store %d11y0, %v_sum : f64, !llvm.ptr"
 	Ending.Reduce(2).Length is 3 and Ending.Reduce(2)(0) is "    %d11x0 = llvm.load %v_sum : !llvm.ptr -> f64"
@@ -145,6 +149,41 @@ Restore(begin Number) Texts
 		lines = lines + Part(index).Store("%d" + begin + "s" + value, valueVariable + value)
 	stored = lines + function.Store("%d" + begin + "sx", indexVariable)
 	stored + exact.Set(exact.Temp("i_e"), exact.Temp("i_q"), indexVariable)
+Outered Texts
+	Beginning.Outered.Length is 0
+	Text.Combine(Nesting.Outered).IndexOf("llvm.store %d2newouter, %v_outer : f64") > 0
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	if Implicit.Outer is in names
+		lines = lines + Surround(Implicit.Outer, valueVariable)
+	if outerIndex is in names
+		lines = lines + Surround(outerIndex, indexVariable)
+	lines
+Surround(name Text, source Text) Texts
+	Beginning.Surround("outer", "%v_value").Length is 12
+	Beginning.Surround("outer", "%v_value").First is "    %d2outer = llvm.load %v_outer : !llvm.ptr -> f64"
+	Singled.Surround("outer", "%v_value").Last is "    llvm.store %d3newouter_q, %v_outer_q : i64, !llvm.ptr"
+	fresh = Temp("new" + name)
+	target = IrText.ValuePrefix + name
+	mutable lines = List(Mutable(Text))
+	for Saved + ExactMath(function, at).Parts
+		part = Part(index)
+		lines = lines + part.Load(Temp(name + value), target + value) + part.Load(fresh + value, source + value)
+		lines = lines + part.Store(fresh + value, target + value)
+	lines
+GiveBack(begin Number) Texts
+	Beginning.GiveBack(2).Length is 0
+	Nesting.GiveBack(2).First is "    llvm.store %d2outer, %v_outer : f64, !llvm.ptr"
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	for (Implicit.Outer, outerIndex)
+		if value is in names
+			lines = lines + Reinstate(begin, value)
+	lines
+Reinstate(begin Number, name Text) Texts
+	Beginning.Reinstate(2, "outer").Length is 4
+	for Saved + ExactMath(function, at).Parts
+		Part(index).Store("%d" + begin + name + value, IrText.ValuePrefix + name + value)
 Counted Texts
 	Beginning.Counted is ("    %index = arith.sitofp %narrow : i32 to f64")
 	Ranging.Counted.Last is "    %index = arith.addf %counted, %ranged : f64"

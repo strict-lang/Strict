@@ -1,0 +1,18 @@
+constant steps = 200
+constant prime = 1000003
+Climb(count Number) Numbers
+	Espalier.Climb(4) is (0, 19900, 39800, 59700)
+	for count
+		mutable height = 0
+		for steps
+			height = (height + index * outer.index) % prime
+		height
+Weave(count Number) Numbers
+	Espalier.Weave(3) is (30, 90, 150)
+	for count
+		mutable height = 0
+		for 5
+			for 3
+				height = height + outer * index
+			height = height + outer * index * 6
+		height
