@@ -1,0 +1,6 @@
+has Near Vector2
+has Far Vector2
+Spell Text
+	Girder(Vector2(22, 18), Vector2(0, 0)).Spell is "((22, 18), (0, 0))"
+	Girder(Vector2(0, 0), Vector2(0, 0)).Spell is "((0, 0), (0, 0))"
+	value to Text

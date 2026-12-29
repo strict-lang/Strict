@@ -33,6 +33,7 @@ constant strictAutomatic = "strict_automatic_"
 constant NestedText = Equality.Nested + "text_"
 constant Mixed = "strict_mixed_text"
 constant textEnd = "_text"
+constant twoText = "strict_two_text"
 constant closeBrace = "  }"
 constant valueF64F64 = "(%value: f64) -> f64 {"
 Functions Texts
@@ -134,9 +135,11 @@ Add(count Number, text Text, loaded Text, kind Text) Text
 	Sample.Add(0, "%x0", "%v", "Number") is "    %l1 = func.call @strict_list_add(%l0, %x0) : (f64, f64) -> f64"
 	Sample.Add(1, "%x1", "%v", "Shape").IndexOf("@strict_list_add_set(%l1, %x1, %v)") > 0
 	Sample.Add(1, "%x1", "%v", "Number or Text").IndexOf("@strict_list_add(%l1, %x1)") > 0
+	AutoMethods(PairSlots.Sample.function).Add(0, "%x0", "%v", "Pairing").IndexOf("@strict_list_add(%l0, %x0)") > 0
 	target = "    %l" + (count + 1) + funcCall
 	checks = KindChecks(function, 0)
-	if checks.IsNumeric(kind) or checks.IsEither(kind) and checks.IsMixed(kind.Split(KindChecks.OrText))
+	isPair = Conversion(kind) is twoText
+	if isPair or checks.IsNumeric(kind) or checks.IsEither(kind) and checks.IsMixed(kind.Split(KindChecks.OrText))
 		return target + "strict_list_add(%l" + count + ", " + text + f64F64F64
 	target + "strict_list_add_set(%l" + count + ", " + text + ", " + loaded + ") : (f64, f64, f64) -> f64"
 Convert(target Text, kind Text, loaded Text) Texts
@@ -180,7 +183,7 @@ ElementConversion(kind Text) Text
 	inner = Conversion(KindFacts(function).ElementKind(kind))
 	if inner is in ("strict_list_text_text", "strict_list_text_number")
 		return inner.Replace(strictListText, "strict_list_text_lists_")
-	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text", Mixed)
+	if inner is in (twoText, "strict_boolean_text", "strict_character_text", Mixed)
 		return inner.Replace(textEnd, "").Replace("strict_", strictListText)
 	if inner.StartsWith(strictAutomatic) and inner.StartsWith("strict_automatic_list_list_") is false
 		return inner.Replace(strictAutomatic, "strict_automatic_list_")
