@@ -166,6 +166,8 @@ FindChanged(files = List(Text)) Texts native
 	CacheReason(sampleCache).FindChanged(both + numberStrict) is (numberStrict)
 	File(sampleDep).Write("Dep Number\n\t3") is not Error and CacheReason(sampleCache).FindChanged(both) is (sampleDep)
 	CacheReason(sampleCache).FindChanged is (sampleDep)
+	CacheReason.IsPrepared(sampleContent) and File(sampleNative).Write("int c = 3;") is not Error and (
+		CacheReason(sampleCache).FindChanged(both) is (sampleNative))
 	File(sampleCache.CacheFile).Write("4\tolder\n" + sampleDep + "\n1") is not Error
 	CacheReason(sampleCache).Text is outdated and CacheReason(sampleCache).FindChanged(both + committed) is both
 	if CacheVersion(cache.CacheFile).IsReadable is false
@@ -174,8 +176,9 @@ FindChanged(files = List(Text)) Texts native
 	mutable stored = Dictionary(Text, Text)
 	for Range(0, ((lines.Length - 1) / 2).Floor)
 		stored(lines(value * 2 + 1)) = lines(value * 2 + 2)
-	for files.Length > 0 then files else lines
-		isSource = value.EndsWith(RunnerText.StrictExtension) and value.IndexOf("\t") < 0
+	for files.Length > 0 then files + NativeInputs(files).Inputs else lines
+		isCode = value.EndsWith(RunnerText.StrictExtension) or value.IndexOf("/native/") > 0
+		isSource = isCode and value.IndexOf("\t") < 0
 		if isSource and (value is not in stored or stored(value) is not cache.Value(value))
 			value
 FindUncommitted(files Texts, isRepo Boolean = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts

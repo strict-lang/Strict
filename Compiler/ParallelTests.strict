@@ -34,8 +34,8 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	if isLater is false and (gate.Types.Length is 0 or isOwn)
 		return value
 	root = rest.Length > 1 then rest(1) else TypeSource.Root
-	recorded = oldStamps.Length is 0 then CacheReason(NativeCache("build", rest)).FindChanged(
-		gate.files
+	recorded = oldStamps.Length is 0 then NativeInputs(gate.files).Widen(
+		CacheReason(NativeCache("build", rest)).FindChanged(gate.files)
 	) else List(Text)
 	if isLater
 		DueTests(logger, path, root, gate, recorded).Add(
@@ -223,7 +223,8 @@ ChangedFiles(gate Answer, stamps Dictionary(Text, Number), root = ".", recorded 
 	owner = EditedUsers(List(Text), List(Text), root)
 	isCold = stamps.Length is 0
 	for gate.files
-		isLost = isCold and value is in recorded and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false
+		isLost = isCold and value is in recorded and (
+			VerdictLog.Of(value).IsPassed(NamedFiles.None) is false or Execute.Stale(List(Text) + value, true).Length > 0)
 		isChanged = isLost or isCold is false and (
 			value is not in stamps or AnswerKey.Stamp(gate.stamps, value) is not stamps(value)
 		)

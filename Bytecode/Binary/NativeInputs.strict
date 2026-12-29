@@ -1,4 +1,5 @@
 has files Texts
+constant native = "/native"
 Inputs Texts slow
 	NativeInputs(List(Text) + "./Examples/NativeAdd/Adder.strict").Inputs is ("./Examples/NativeAdd/native/Adder.c")
 	NativeInputs(("./Math/Size.strict", "./Math/Vector2.strict")).Inputs.Length is 0
@@ -8,7 +9,18 @@ Inputs Texts slow
 			inputs = inputs + Directory.Files(value, "*.c") + Directory.Files(value, "*.h") + Directory.Files(value, "*.m")
 			inputs = inputs + Directory.Files(value, "*.flags")
 	inputs
+Widen(changed Texts) Texts
+	NativeInputs(("./A/B.strict", "./C/D.strict")).Widen(List(Text) + "./A/native/E.c") is ("./A/B.strict")
+	NativeInputs(("./A/B.strict", "./C/D.strict")).Widen(List(Text) + "./C/D.strict") is ("./C/D.strict")
+	folders = Folders(changed)
+	for files
+		if value is in changed or Path(value).PathOnly.text + native is in folders
+			value
+Folders(changed Texts) Texts
+	NativeInputs.Folders(("./A/native/E.c", "./A/B.strict")) is ("./A/native", "./A")
+	for changed
+		Path(value).PathOnly.text
 Places Texts
 	NativeInputs(("./A/B.strict", "./A/C.strict")).Places is ("./A/native", "./A/native")
 	for files
-		Path(value).PathOnly.text + "/native"
+		Path(value).PathOnly.text + native

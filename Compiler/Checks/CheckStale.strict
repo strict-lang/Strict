@@ -14,6 +14,7 @@ constant hasLogger = "has logger"
 constant runLine = "Run slow"
 constant buildCommand = "build "
 constant asking = "Asking/Asking.strict"
+constant stopping = "stop"
 constant notBuilt = " does not build: "
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run(arguments Texts) Number
@@ -84,13 +85,17 @@ Swap Text slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
 	Process.ChangeVariable(server, "")
 	Process.ChangeVariable(slot, "stale" + Process.Id)
-	problem = Ask("test Asking/Asked.strict unit") + Ask(buildCommand + asking)
-	ignore(Process.RunTool(tool, "stop", toolSeconds))
+	problem = Ask("test Asking/Asked.strict unit") + Restart + Ask(buildCommand + asking)
+	ignore(Process.RunTool(tool, stopping, toolSeconds))
 	Process.ChangeVariable(slot, given)
 	Process.ChangeVariable(LaterTests.Switch, later)
 	problem
 Ask(command Text) Text slow
 	Load(command, "1", 0) + Load(command, "2", 1) + Load(command, "1", 0)
+Restart Text slow
+	built = Load(buildCommand + asking, "1", 0)
+	ignore(Process.RunTool(tool, stopping, toolSeconds))
+	built + Load(buildCommand + asking, "2", 1)
 Load(command Text, answer Text, code Number) Text slow
 	Directory.Create("Asking/native")
 	if command.StartsWith(buildCommand) is false
