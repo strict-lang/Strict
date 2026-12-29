@@ -328,7 +328,7 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	merged = base.MergedInference(lines, TypeEntry.ShortName(name))
 	if isMain is false and base.IsValidated(lines, merged, logger, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	names = (FileCompiler.FullNames(base.kept.files, currentRoot) + name).Unique
+	names = base.kept.TypeNames(name, currentRoot)
 	codegen = TypeCodegen(
 		name, lines, merged, names, isLinking,
 		MethodHeaders.Pick(MethodHeaders.Packages(names), names, merged.types.names)

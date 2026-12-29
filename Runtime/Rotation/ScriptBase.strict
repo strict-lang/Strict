@@ -128,6 +128,12 @@ CollectEntries(signatures Texts, known Dictionary(Text, TypeEntry)) List(TypeEnt
 	ScriptBase.CollectEntries(List(Text) + "a", asked).First is TypeEntry.HelloLogger
 	for signatures
 		known(value)
+TypeNames(main Text, root Text) Texts
+	Before.TypeNames("Strict/Own", ".") is ("Strict/Any", "Strict/Examples/HelloLogger", "Strict/Own")
+	Before.TypeNames("Strict/Any", ".") is ("Strict/Any", "Strict/Examples/HelloLogger")
+	ScriptBase(Before, files = used + used).TypeNames("Strict/Own", ".").Length is 5
+	found = FileCompiler.FullNames(files, root)
+	main is in found then found else found + main
 Name(source Text, root Text) Text
 	ScriptBase.Name("./Scratch.strict", ".") is "Strict/Scratch"
 	ScriptBase.Name("./Games/Own/Own.strict", ".") is "Strict/Games/Own/Own"
