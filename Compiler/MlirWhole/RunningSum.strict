@@ -1,0 +1,173 @@
+has function EmitFunction
+has position Number
+constant Item = (InstructionEntry.LoadNumber(0, 8), InstructionEntry.LoopBegin(0, -1)) + WholeSpan.Quad.Slice(0, 16)
+constant Row = RunningSum(Reading(Item), 1)
+constant Doubled = RunningSum(
+	Reading(Item.Slice(0, 16) + WholeSpan.Operands + WholeSpan.SumAdded + Item.Slice(17, 1)),
+	1
+)
+constant Doubling = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "sum"), InstructionEntry.Binary(InstructionType.Add, (2, 2, 10)))
+constant Growing = RunningSum(Reading(Item.Slice(0, 6) + Doubling + Item.Slice(15, 3)), 1)
+constant Cleared = RunningSum(Reading(Item.Slice(0, 16) + MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 3), "sum") + Item.Slice(16, 2)), 1)
+constant tripled = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 9, "sum")
+constant Emptied = RunningSum(Reading(Item.Slice(0, 16) + tripled + Item.Slice(16, 2)), 1)
+constant sums = (InstructionType.Add, InstructionType.Subtract)
+constant grownName = "%cs_r"
+constant boundName = "%cs_b"
+constant countName = "%cs_n"
+constant growthName = "%cs_g"
+constant startName = "%cs_s"
+constant addition = " = arith.addf "
+Reading(steps List(InstructionEntry)) EmitFunction
+	RunningSum.Reading(List(InstructionEntry)).method.instructions.Length is 1
+	entry = WholeSpan.Quads.function
+	ended = steps + InstructionEntry.Jump(InstructionType.LoopEnd, steps.Length)
+	EmitFunction(entry, method = MethodEntry(entry.method, instructions = ended))
+Loop(at Number) Number
+	Row.Loop(6) is 5
+	Row.Loop(17) is 1
+	WholeSpan(function, position).Loop(at).Maximum(position)
+Writer(register Number, at Number) Number
+	Row.Writer(10, 15) is 14
+	Row.Writer(10, 17) is Number.NotFound
+	StoreCap(function, position).Writer(register, at)
+Name(at Number) Text
+	Row.Name(14) is "sum"
+	Row.Name(9) is ""
+	entry = function.method.instructions(at)
+	if entry.kind is not in sums
+		return ""
+	for Range(at + 1, function.method.LoopEndOf(position))
+		reader = function.method.instructions(value)
+		if reader.kind is InstructionType.StoreRegisterToVariable and reader.payload(0) is entry.payload(3)
+			return reader.texts(0)
+		if reader.kind is in sums and entry.payload(3) is in (reader.payload(1), reader.payload(2))
+			return Name(value)
+	""
+Side(at Number, name Text) Number
+	Row.Side(14, "sum") is 1
+	Row.Side(14, "count") is 0
+	entry = function.method.instructions(at)
+	if name is "" or entry.kind is not in sums or Name(at) is not name
+		return 0
+	first = IsFrom(name, entry.payload(1), at)
+	first then 1 else IsFrom(name, entry.payload(2), at) then 2 else 0
+IsFrom(name Text, register Number, at Number) Boolean
+	Row.IsFrom("sum", 2, 14)
+	Row.IsFrom("sum", 9, 14) is false
+	writer = Writer(register, at)
+	if writer < 0
+		return false
+	entry = function.method.instructions(writer)
+	entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name or Side(writer, name) > 0
+Load(at Number, name Text) Number
+	Row.Load(14, "sum") is 6
+	entry = function.method.instructions(at)
+	entry.kind is not in sums then at else Load(Writer(entry.payload(Side(at, name)), at), name)
+IsGrowing(store Number, name Text) Boolean
+	Row.IsGrowing(15, "sum")
+	Row.IsGrowing(2, "sum") is false
+	entry = function.method.instructions(store)
+	if entry.kind is not InstructionType.StoreRegisterToVariable
+		return false
+	writer = Writer(entry.payload(0), store)
+	writer >= 0 and Side(writer, name) > 0
+Reset(name Text, at Number) Number
+	Row.Reset("sum", 6) is 2
+	Doubled.Reset("sum", 17) is 2
+	Row.Reset("missing", 6) is Number.NotFound
+	store = WholeSpan(function, position).StoreBefore(name, at)
+	if store <= position
+		return Number.NotFound
+	isPassed = WholeSpan(function, position).IsSkipped(store, at) and StoreCap(function, position).Cap(store) >= 0
+	isPassed or IsGrowing(store, name) then Reset(name, store) else store
+Rounds(at Number, reset Number) Numbers
+	Row.Rounds(14, 2) is (5)
+	Row.Rounds(17, 2).Length is 0
+	mutable loops = List(Mutable(Number))
+	mutable loop = WholeSpan(function, position).Loop(at)
+	for as long as loop > reset
+		loops.Add(loop)
+		loop = WholeSpan(function, position).Loop(loop)
+	loops
+IsSteady(name Text, load Number) Boolean
+	Row.IsSteady("sum", 6)
+	Emptied.IsSteady("sum", 6) is false
+	reset = Reset(name, load)
+	if reset < 0 or WholeSpan(function, position).IsSkipped(reset, load)
+		return false
+	end = End(name, load)
+	capping = StoreCap(function, position)
+	for capping.Stores(name)
+		if value > load and value < end and IsGrowing(value, name) is false and capping.Cap(value) < 0
+			return false
+	true
+End(name Text, load Number) Number
+	Row.End("sum", 6) is 16
+	Row.End("sum", 17) is 17
+	rounds = Rounds(load, Reset(name, load))
+	rounds.Length is 0 then load else function.method.LoopEndOf(rounds.Last)
+FindCap(name Text, load Number) Number
+	Row.FindCap("sum", 6) is 0
+	Cleared.FindCap("sum", 6) is 3
+	reset = Reset(name, load)
+	end = End(name, load)
+	mutable highest = 0
+	capping = StoreCap(function, position)
+	for capping.Stores(name)
+		if value > reset and value < end and IsGrowing(value, name) is false
+			highest = capping.Cap(value).Maximum(highest)
+	highest
+Start(at Number) Text
+	Row.Start(14) is "%cs_b2"
+	Doubled.Start(18) is "%cs_r14"
+	Row.Start(9) is ""
+	name = Name(at)
+	side = Side(at, name)
+	if side is 0
+		return ""
+	load = Load(at, name)
+	if IsSteady(name, load) is false
+		return ""
+	writer = Writer(function.method.instructions(at).payload(side), at)
+	writer is load then StoreBound(name, load) else grownName + writer
+StoreBound(name Text, at Number) Text
+	Row.StoreBound("sum", 17) is "%cs_r14"
+	Row.StoreBound("sum", 6) is "%cs_b2"
+	store = WholeSpan(function, position).StoreBefore(name, at)
+	if store <= position or store is Reset(name, at)
+		return boundName + store
+	if IsGrowing(store, name) is false
+		return StoreBound(name, store)
+	grownName + Writer(function.method.instructions(store).payload(0), store)
+Term(at Number) Number
+	Row.Term(14) is 9
+	entry = function.method.instructions(at)
+	entry.payload(3 - Side(at, Name(at)))
+IsComplete(at Number) Boolean
+	Row.IsComplete(14)
+	Doubled.IsComplete(14) is false and Doubled.IsComplete(18)
+	name = Name(at)
+	load = Load(at, name)
+	end = End(name, load)
+	mutable last = at
+	for StoreCap(function, position).Stores(name)
+		if value > at and (value < end or end is load) and IsGrowing(value, name)
+			last = value
+	last > at and Writer(function.method.instructions(last).payload(0), last) is at
+Bound(at Number, term Text) Texts
+	Row.Bound(14, "%x").First is "    %cs_g14_5 = arith.mulf %cs_n5, %x : f64"
+	Row.Bound(14, "%x")(2) is "    %cs_r14 = arith.addf %cs_s14, %cs_g14_5 : f64"
+	Row.Bound(14, "%x").Last is "    %cs_b14 = arith.addf %cs_r14, %cs_z : f64"
+	Doubled.Bound(14, "%x").Last is "    %cs_b14 = arith.addf %t1whlimit, %cs_z : f64"
+	name = Name(at)
+	mutable lines = List(Mutable(Text))
+	mutable growth = term
+	for Rounds(at, Reset(name, Load(at, name)))
+		next = growthName + at + "_" + value
+		lines.Add(IrText.Indent + next + " = arith.mulf " + countName + value + ", " + growth + IrText.OfF64)
+		growth = next
+	raised = StoreCap(function, position).Raise(at, Start(at), FindCap(name, Load(at, name)))
+	grown = IrText.Indent + grownName + at + addition + startName + at + ", " + growth + IrText.OfF64
+	whole = IsComplete(at) then grownName + at else "%t" + position + "whlimit"
+	lines + raised + (grown, IrText.Indent + boundName + at + addition + whole + ", %cs_z : f64")

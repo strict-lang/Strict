@@ -195,6 +195,7 @@
     %mantMask = arith.constant 4503599627370495 : i64
     %hiddenBit = arith.constant 4503599627370496 : i64
     %nanBits = arith.constant 9221120237041090560 : i64
+    %none = arith.constant 0.0 : f64
     %leftBits = arith.bitcast %left : f64 to i64
     %rightBits = arith.bitcast %right : f64 to i64
     %sign = arith.andi %leftBits, %signMask : i64
@@ -213,13 +214,13 @@
     %smaller = arith.cmpi ult, %ax, %ay : i64
     cf.cond_br %smaller, ^same, ^atLeast
   ^same:
-    return %left : f64
+    %unsigned = arith.addf %left, %none : f64
+    return %unsigned : f64
   ^atLeast:
     %equal = arith.cmpi eq, %ax, %ay : i64
     cf.cond_br %equal, ^zeroed, ^reduce
   ^zeroed:
-    %signedZero = arith.bitcast %sign : i64 to f64
-    return %signedZero : f64
+    return %none : f64
   ^reduce:
     %rex = arith.shrui %ax, %fiftyTwo : i64
     %rey = arith.shrui %ay, %fiftyTwo : i64

@@ -13,11 +13,16 @@ constant counting = (
 	"\tFarPositions(Logger).Rest(2) is (0, 1)",
 	"\tfor count",
 	"\t\tindex - (index / width).Floor * width",
+	"Zeros(count Number, start Number) Numbers",
+	"\tFarPositions(Logger).Zeros(2, 1) is (-1, 0)",
+	"\tfor count",
+	"\t\t(index - start) % 251",
 	"Run",
 	"\tconstant count = 17000001",
 	"\trings = Ring(count)",
 	"\trests = Rest(count)",
-	"\tlogger.Log(\"far \" + rings.Last + \" \" + rests.Last + \" \" + rings.Sum + \" \" + rests.Sum)"
+	"\tlow = Zeros(400000, 251000)",
+	"\tlogger.Log(\"far \" + rings.Last + \" \" + rests.Last + \" \" + rings.Sum + \" \" + rests.Sum + \" \" + 1 / low(0))"
 )
 Run Number
 	folder = "obj/output/FarPositions" + 1000000.Random.Floor

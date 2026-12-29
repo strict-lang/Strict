@@ -1,0 +1,65 @@
+has function EmitFunction
+has position Number
+constant remainder = (InstructionEntry.LoadNumber(9, 251), InstructionEntry.Binary(InstructionType.Modulo, (2, 9, 10)))
+constant Hashing = StoreCap(
+	RunningSum.Reading(RunningSum.Item.Slice(0, 7) + remainder + RunningSum.Item.Slice(15, 3)),
+	1
+)
+constant Growing = StoreCap(RunningSum.Row.function, 1)
+Cap(store Number) Number
+	Hashing.Cap(2) is 0
+	Hashing.Cap(9) is 251
+	Growing.Cap(15) is Number.NotFound
+	entry = function.method.instructions(store)
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return Amount(store, 0)
+	writer = Writer(entry.payload(0), store)
+	if writer < 0
+		return Number.NotFound
+	source = function.method.instructions(writer)
+	if source.kind is InstructionType.LoadConstantToRegister
+		return Amount(writer, 1)
+	divisor = source.kind is InstructionType.Modulo then Writer(source.payload(2), writer) else Number.NotFound
+	isFixed = divisor >= 0 and function.method.instructions(divisor).kind is InstructionType.LoadConstantToRegister
+	isFixed then Amount(divisor, 1) else Number.NotFound
+Amount(at Number, slot Number) Number
+	Hashing.Amount(7, 1) is 251
+	literal = PayloadDecoder(function.method.instructions(at)).Value(slot)
+	literal.kind is "Number" then literal.number.Absolute else Number.NotFound
+Writer(register Number, at Number) Number
+	Hashing.Writer(10, 9) is 8
+	writer = LoadReuse(function.method.instructions).Writer(register, at, position)
+	writer < 0 or WholeSpan(function, position).IsSkipped(writer, at) then Number.NotFound else writer
+Highest(name Text) Number
+	Hashing.Highest("sum") is 251
+	Growing.Highest("sum") is Number.NotFound
+	Growing.Highest("missing") is Number.NotFound
+	mutable highest = Number.NotFound
+	for Stores(name)
+		if Cap(value) < 0
+			return Number.NotFound
+		highest = Cap(value).Maximum(highest)
+	highest
+Stores(name Text) Numbers
+	Growing.Stores("missing").Length is 0
+	Growing.Stores("sum") is (2, 15)
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is in ReadProof.Stored and entry.texts.Last is name
+			value
+LimitText(name Text, at Number) Text
+	Hashing.LimitText("sum", 6) is "0x406F600000000000"
+	Growing.LimitText("sum", 6) is ""
+	stores = Stores(name)
+	isUnset = stores.Length is 0 or stores.First >= at
+	if isUnset or Highest(name) < 0 or WholeSpan(function, position).IsSkipped(stores.First, at)
+		return ""
+	NumberFormats.Hex(Highest(name))
+Raise(at Number, start Text, cap Number) Texts
+	Growing.Raise(14, "%cs_b2", 0) is ("    %cs_s14 = arith.addf %cs_b2, %cs_z : f64")
+	Growing.Raise(14, "%cs_b2", 3).Last is "    %cs_s14 = llvm.intr.maxnum(%cs_b2, %cs_c14) : (f64, f64) -> f64"
+	name = IrText.Indent + "%cs_s" + at + " = "
+	if cap <= 0
+		return List(Text) + (name + "arith.addf " + start + ", %cs_z : f64")
+	highest = IrText.Indent + "%cs_c" + at + " = arith.constant " + NumberFormats.Hex(cap) + IrText.OfF64
+	(highest, name + "llvm.intr.maxnum(" + start + ", %cs_c" + at + ") : (f64, f64) -> f64")

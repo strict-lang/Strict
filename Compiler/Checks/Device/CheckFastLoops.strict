@@ -1,0 +1,64 @@
+has logger
+constant count = 20000
+constant tries = 20
+constant spread = 7919
+constant refused = 9007199254740992
+constant leastGain = 1.5
+constant few = (9, 18, 27)
+Run slow
+	levels = Make(count)
+	gains = (Gain(levels, 0), Gain(levels, 1), Gain(levels, 2))
+	if gains.Minimum < leastGain
+		return Error("FastLoopIsNotTaken: " + gains to Text)
+	logger.Log("CheckFastLoops passed")
+Gain(levels Bytes, form Number) Number slow
+	fast = Fastest(levels, form, 1)
+	Fastest(levels, form, refused) / fast
+Fastest(levels Bytes, form Number, scale Number) Number slow
+	mutable least = 1000
+	for tries
+		started = Process.Elapsed
+		made = Pick(levels, form, scale)
+		took = Process.Elapsed - started
+		least = made.Length is count and took < least then took else least
+	least
+Pick(levels Bytes, form Number, scale Number) Bytes
+	CheckFastLoops.Pick(few, 0, 1) is (3, 6, 5)
+	CheckFastLoops.Pick(few, 1, 1) is (30, 30, 30)
+	CheckFastLoops.Pick(few, 2, refused) is (162, 162, 162)
+	form is 0 then Blur(levels, scale) else form is 1 then Chain(levels, scale) else Count(levels, scale)
+Make(size Number) Bytes
+	CheckFastLoops.Make(3) is (0, 239, 222)
+	for size
+		Byte(index * spread % 256)
+Blur(levels Bytes, scale Number) Bytes
+	CheckFastLoops.Blur(few, 1) is (3, 6, 5)
+	for levels.Length
+		at = index
+		mutable sum = at * scale - at * scale
+		for y, x in Range(-1, 2), Range(-1, 2)
+			if at + y * 100 + x >= 0 and at + y * 100 + x < levels.Length
+				sum = sum + levels(at + y * 100 + x)
+		Byte((sum / 9).Floor)
+Chain(levels Bytes, scale Number) Bytes
+	CheckFastLoops.Chain(few, 1) is (30, 30, 30)
+	for levels.Length
+		at = index
+		mutable sum = at * scale - at * scale
+		for 9
+			sum = sum + levels((at + index) % levels.Length) * 3 + index
+			if index % 2 is 0
+				sum = sum + index
+		Byte(sum % 256)
+Count(levels Bytes, scale Number) Bytes
+	CheckFastLoops.Count(few, 1) is (162, 162, 162)
+	for levels.Length
+		at = index
+		mutable total = at * scale - at * scale
+		for 3
+			row = value
+			mutable sum = 0
+			for 3
+				sum = sum + levels((at + index + row * 100) % levels.Length)
+			total = total + sum
+		Byte(total % 256)

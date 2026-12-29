@@ -31,6 +31,7 @@ constant Large = ChildSpan(
 	),
 	2
 )
+constant Summing = ChildSpan(RunningSum.Row.function, 1)
 constant boundedOps = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)
 constant checkedOps = boundedOps + InstructionType.Divide
 constant storeOps = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
@@ -126,34 +127,45 @@ At(at Number, naturals Text) Texts
 		cap = entry.kind is in compareOps then "1.0" else (isByte then byteMaxText else wideMaxText)
 		return List(Text) + (boundIndent + at + constOp + cap + IrText.OfF64)
 	if entry.kind is in checkedOps + InstructionType.Modulo
-		return ArithmeticBound(entry, at, naturals(at) is "i")
+		return GrowthBound(at, naturals(at) is "i")
 	entry.kind is in callOps then CallBound(entry, at) else List(Text)
 MoveBound(entry InstructionEntry, at Number) Texts
 	Large.MoveBound(InstructionEntry.LoadNumber(2, -7), 4) is ("    %cs_b4 = arith.constant 0x401C000000000000 : f64")
 	Large.MoveBound(InstructionEntry.LoopBegin(1, -1), 5).First is "    %cs_n5 = arith.addf %cs_b3, %cs_z : f64"
 	if entry.kind is InstructionType.LoopBegin
 		first = Source(entry.payload(0), at)
-		ranged = countIndent + at + maxCall + first + ", " + Source(entry.payload(2), at) + f64Pair
+		ranged = countIndent + at + arithAddf + first + ", " + Source(entry.payload(2), at) + IrText.OfF64
 		checked = checkIndent + at + arithCmpfOlt + countName + at + commaTemp + position + limitTail
 		return (entry.payload(1) is 1 then ranged else countIndent + at + arithAddf + first + addZero, checked)
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return VariableBound(entry.texts(0), at)
 	if entry.kind is InstructionType.StoreRegisterToVariable
-		return List(Text) + (boundIndent + at + arithAddf + Source(entry.payload(0), at) + addZero)
+		return StoreBound(entry, at)
 	literal = PayloadDecoder(entry).Value(entry.kind is InstructionType.StoreConstantToVariable then 0 else 1)
 	amount = literal.kind is "Number" then literal.number.Absolute else 1
 	List(Text) + (boundIndent + at + constOp + NumberFormats.Hex(amount) + IrText.OfF64)
+StoreBound(entry InstructionEntry, at Number) Texts
+	Text.Combine(Summing.Lines).IndexOf("%cs_b15 = arith.addf %cs_r14, %cs_z : f64") > 0
+	Large.StoreBound(Summing.function.method.instructions(15), 4).First.IndexOf("%cs_b4 = arith.addf %t2whlimit") > 0
+	running = RunningSum(function, position)
+	writer = running.Writer(entry.payload(0), at)
+	isGrown = writer >= 0 and running.Start(writer) is not "" and running.IsGrowing(at, entry.texts(0))
+	source = isGrown then running.StoreBound(entry.texts(0), at + 1) else Source(entry.payload(0), at)
+	List(Text) + (boundIndent + at + arithAddf + source + addZero)
 VariableBound(name Text, at Number) Texts
 	Large.VariableBound(Implicit.Index, 3) is ("    %cs_b3 = arith.addf %cs_ni, %cs_z : f64")
 	Brightening.VariableBound("pixels", 3) is ("    %cs_b3 = arith.addf %t2whlimit, %cs_z : f64")
 	fallback = List(Text) + (boundIndent + at + " = arith.addf %t" + position + whlimit + addZero)
+	running = RunningSum(function, position)
 	if name is in counters
-		loop = name is Implicit.Outer then Loop(Loop(at)) else Loop(at)
+		loop = name is Implicit.Outer then running.Loop(running.Loop(at)) else running.Loop(at)
 		chosen = loop is position then (name is Implicit.Value then "%cs_nv" else "%cs_ni") else countName + loop
 		return List(Text) + (boundIndent + at + arithAddf + chosen + addZero)
-	stores = StoresInLoop(name)
+	stores = StoreCap(function, position).Stores(name)
 	if stores.Length > 0
-		return stores.Last >= at then fallback else CombinedStores(name, stores, at)
+		kept = StoreCap(function, position).LimitText(name, at)
+		carried = kept is "" then fallback else List(Text) + (boundIndent + at + constOp + kept + IrText.OfF64)
+		return stores.Last >= at then carried else CombinedStores(name, stores, at)
 	found = WholeChild(function, position).Inputs.Index(name)
 	isNumber = found >= 0 and WholeFunction(function).IsByteList(name) is false
 	isNumber then List(Text) + (boundIndent + at + fabsInput + found + f64Single) else fallback
@@ -180,12 +192,6 @@ IsInitializedBefore(name Text) Boolean
 		if function.method.instructions(index).kind is in storeOps and function.method.instructions(index).texts.Last is name
 			return true
 	false
-StoresInLoop(name Text) Numbers
-	Large.StoresInLoop("missing").Length is 0
-	for Range(position + 1, function.method.LoopEndOf(position))
-		entry = function.method.instructions(value)
-		if entry.kind is in storeOps and entry.texts.Last is name
-			value
 ArithmeticBound(entry InstructionEntry, at Number, isWhole Boolean) Texts
 	Large.ArithmeticBound(largeProduct(2), 5, true).Last is "    %cs_k5 = arith.cmpf olt, %cs_b5, %t2whlimit : f64"
 	Large.ArithmeticBound(largeProduct(5), 8, true).First.IndexOf("minnum") > 0
@@ -264,11 +270,12 @@ Source(register Number, at Number) Text
 		if function.method.instructions(value).kind is InstructionType.JumpEnd
 			return limit
 	boundName + writer
-Loop(at Number) Number
-	Large.Loop(5) is 2
-	for at
-		earlier = at - 1 - index
-		entry = function.method.instructions(earlier)
-		if entry.kind is InstructionType.LoopBegin and function.method.LoopEndOf(earlier) >= at
-			return earlier
-	position
+GrowthBound(at Number, isWhole Boolean) Texts
+	Summing.GrowthBound(14, true)(2) is "    %cs_r14 = arith.addf %cs_s14, %cs_g14_5 : f64"
+	Summing.GrowthBound(14, true).Last is "    %cs_k14 = arith.cmpf olt, %cs_r14, %t1whlimit : f64"
+	Summing.GrowthBound(14, false).Length is 4
+	running = RunningSum(function, position)
+	if running.Start(at) is ""
+		return ArithmeticBound(function.method.instructions(at), at, isWhole)
+	bound = running.Bound(at, Source(running.Term(at), at))
+	isWhole then bound + (checkIndent + at + arithCmpfOlt + "%cs_r" + at + commaTemp + position + limitTail) else bound
