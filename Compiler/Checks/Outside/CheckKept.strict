@@ -43,8 +43,9 @@ JudgeWords(planted PlantedFolder) slow
 			return Error("UnknownWordTaken: " + value)
 		planted.Expect(value, true)
 JudgeForeign(planted PlantedFolder) slow
-	for foreign + PlantedFolder.Main
+	for foreign
 		File(planted.place + value).Write(mine)
+	planted.Rewrite(mine)
 	ignore(planted.CountFailed(PlantedFolder.Removing))
 	for foreign + PlantedFolder.Main
 		if File(planted.place + value).Exists is false or File(planted.place + value).ReadText is not mine

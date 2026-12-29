@@ -9,6 +9,7 @@ constant Inner = "/obj"
 constant quote = "\""
 constant gap = "\" "
 constant between = "\" \""
+constant rewrites = 1000
 constant noTool = "missingStrictTool"
 constant damaged = "1.2.3\t5\tGame.txt"
 constant IsWindows = Process.OperatingSystem is "Windows"
@@ -27,6 +28,12 @@ Plant slow
 		lines.Add(BuildList(place + Inner).DescribeFile(place + value))
 	lines.Add(damaged)
 	File(place + Inner + "/" + StoredFile.WrittenList).Write(Text.Combine(lines, "\n"))
+Rewrite(text Text) slow
+	target = File(place + Main)
+	planted = target.Modified to Text
+	for rewrites
+		if File(place + Main).Modified to Text is planted
+			target.Write(text)
 PlantRepository slow
 	Directory.Create(place)
 	AskGit("init -q")

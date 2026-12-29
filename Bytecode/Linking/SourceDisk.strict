@@ -1,4 +1,5 @@
 has root Text
+has started = 0
 constant Version = 5
 constant strictFiles = "*.strict"
 constant wholeFolder = "/.strict"
@@ -95,16 +96,30 @@ IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 	dirs = lines.Slice(meta(3), meta(4))
 	IsFilesCurrent(files, meta.Slice(6, meta(3)), known) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
 Write(normalized Text, reached Texts, known = Dictionary(Text, Number)) Texts slow
+	constant younger = copied + "/Younger.strict"
+	File(Sample.CachePath(younger)).Delete is not Error
+	SourceDisk(".", started = 1).Write(younger, List(Text) + "./Any.strict").Length is 1
+	File(Sample.CachePath(younger)).Exists is false
 	if reached.Length is 0 or normalized is "" or IsHeld(normalized)
 		return reached
 	dirs = WorkspaceFolders(normalized, reached)
 	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
 	allMeta = meta + FoldersHash + FileStamps(reached, known) + DirStamps(dirs)
+	if HasYounger(reached)
+		return reached
 	cachePath = CachePath(normalized)
 	ignore(Directory.Create(Path(cachePath).PathOnly.text))
 	ignore(WholeFile(cachePath).Seal(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
 	ignore(SourceScans.SaveFiles(reached))
 	reached
+HasYounger(files Texts) Boolean slow
+	SourceDisk(".", started = 1).HasYounger(List(Text) + "./Any.strict")
+	SourceDisk(".", started = Time.Now).HasYounger(List(Text) + "./Any.strict") is false
+	Sample.HasYounger(List(Text) + "./Any.strict") is false
+	for started > 0 then files else List(Text)
+		if File(value).Modified >= started
+			return true
+	false
 IsHeld(path Text) Boolean
 	Sample.IsHeld("./Missing.strict") is false and Sample.IsHeld("./Any.strict") is false
 	File(heldFile).InMemory("Run Number\n\t1") is not Error and File(Sample.CachePath(heldFile)).Delete is not Error
