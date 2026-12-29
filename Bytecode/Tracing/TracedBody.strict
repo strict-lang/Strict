@@ -1,0 +1,152 @@
+has body Node
+has owner Text
+has isValued = false
+constant Setting = "STRICT_TRACED"
+constant Everyone = "*"
+constant chosen = Process.Variable(Setting)
+constant IsTracing = chosen is not ""
+constant kept = "traced"
+constant named = (NodeKind.Identifier, NodeKind.Number, NodeKind.Text)
+constant result = "Result"
+constant hit = "Hit"
+constant setting = "Set"
+constant valued = (
+	NodeKind.Binary, NodeKind.Call, NodeKind.Index, NodeKind.Member, NodeKind.MethodCall, NodeKind.Negate, NodeKind.Not
+)
+constant plain = (
+	NodeKind.Binary, NodeKind.Index, NodeKind.Negate, NodeKind.Not, NodeKind.Number, NodeKind.Text
+)
+constant stored = (NodeKind.Declaration, NodeKind.Reassignment)
+constant Others = (NodeKind.Else, NodeKind.ElseIf, NodeKind.ElseValue)
+constant used = "Logger.Log(\"$Use Strict/A|2|1|\" + 1.Code)"
+constant shownOne = "Logger.Log(\"$Set Strict/A|2|for|\" + 1.Code)"
+constant looping = "Logger.Log(\"$Set Strict/A|3|for|\" + value.Code)"
+constant Summing = BodyParser("Go Number", "\ta = b + 1", "\tfor a", "\t\tc = value", "\tif a > 2", "\t\treturn 3", "\ta * b").Block(1, 1)
+constant Sample = TracedBody(Summing, "Strict/A", true)
+constant Judging = BodyParser("Go Number", "	a is Error then 1 else b").Block(1, 1)
+constant judged = "a is Error then a.Code else a.Code"
+Chosen Node
+	Sample.Chosen is Summing
+	if chosen is "" or owner is ""
+		return body
+	chosen is owner then Traced else (chosen is Everyone then SampledBody(body, owner).Sampled else body)
+Traced Node
+	Sample.Traced.children.Length is 17 and Sample.Traced.children.Last to Text is "traced7"
+	TracedBody(Summing, "Strict/A").Traced.children.Length is 17
+	mutable lines = List(Mutable(Node))
+	for body.children
+		isLast = (isValued or IsPlain(value)) and index is body.children.Length - 1 and value.line > 0
+		isResult = isLast or value.Kind is NodeKind.Return
+		lines = lines + Before(value) + (isResult then Settle(value) else Step(value))
+	Node(body, children = lines)
+IsPlain(line Node) Boolean
+	Sample.IsPlain(Summing.children.Last) and Sample.IsPlain(Summing.children(1)) is false
+	Sample.IsPlain(Node(NodeKind.Identifier, "Go")) is false and Sample.IsPlain(Judging.children.First) is false
+	if line.Kind is NodeKind.Identifier
+		return line.text.First is line.text.First.Lower
+	line.Kind is in plain and line.text is not Keyword.Else
+Place(kind Text, line Number) Text
+	Sample.Place("Hit", 2) is "\"$Hit Strict/A|2"
+	"\"$" + kind + " " + owner + "|" + line
+Before(line Node) Nodes
+	Sample.Before(Summing.children.First).Length is 2 and Sample.Before(Node(NodeKind.Else, "", List(Node), 3)).Length is 0
+	if line.line is 0 or line.Kind is in Others or line.Kind is NodeKind.For and line.text is ""
+		return List(Node)
+	mutable events = List(Node) + Event(hit, line.line, Node.Missing)
+	for Uses(line.Kind is in (NodeKind.For, NodeKind.If) then line.children.First else Node(line, Kind = NodeKind.List))
+		events = events + Event("Use", line.line, Node(NodeKind.Identifier, value))
+	events
+Uses(node Node) Texts
+	Sample.Uses(Summing.children.Last) is ("a", "b") and Sample.Uses(Node(NodeKind.Identifier, "Red")).Length is 0
+	Sample.Uses(Node(Summing.children.First, Kind = NodeKind.List)) is ("b")
+	Sample.Uses(Node(NodeKind.Call, "A", List(Node) + Node(Summing.children.First, Kind = NodeKind.Reassignment))) is ("b")
+	if node.Kind is NodeKind.Identifier
+		return node.text.First is node.text.First.Lower then List(Text) + node.text else List(Text)
+	if node.Kind is NodeKind.Reassignment
+		return Uses(node.children.Last)
+	mutable names = List(Text)
+	for node.children
+		names = names + (Uses(value) - names)
+	names
+Event(kind Text, line Number, shown Node) Node
+	Sample.Event("Use", 2, Node.One).children.Last.children.First to Text is used
+	Sample.Event("Hit", 2, Node.Missing).children.Last.children.First to Text is "Logger.Log(\"$Hit Strict/A|2\")"
+	Tell(kind, line, kind is result or shown.Kind is NodeKind.Missing then "" else "|" + (shown to Text), shown)
+Tell(kind Text, line Number, name Text, shown Node) Node
+	Sample.Tell("Set", 2, "|for", Node.One).children.Last.children.First to Text is shownOne
+	TracedBody(Sample.Tell("Set", 2, "", Node.One).children.Last, "A", true).Traced.children.Length is 2
+	text = Node(NodeKind.Text, Place(kind, line) + name + (shown.Kind is NodeKind.Missing then "\"" else "|\""))
+	told = shown.Kind is NodeKind.Missing then text else Node(NodeKind.Binary, "+", (text, GetCode(shown)))
+	Guard(Node(NodeKind.MethodCall, "Log", (Node(NodeKind.Identifier, "Logger"), told)))
+Guard(told Node) Node
+	Sample.Guard(Node.One).children.First to Text is "TestBudget.Tells(1) is 1"
+	Sample.Guard(Node.One).children.Last.children.Last to Text is "ignore(TestBudget.Tells(0))"
+	asked = BodyParser("Go", "\tTestBudget.Tells(1) is 1", "\tignore(TestBudget.Tells(0))").Block(1, 1).children
+	Node(NodeKind.If, Keyword.If, (asked.First, Node(NodeKind.Body, "", (told, Node(asked.Last, line = 0)))))
+GetCode(shown Node) Node
+	Sample.GetCode(Node.One) to Text is "1.Code"
+	TracedBody(Judging, "Strict/A").GetCode(Node(NodeKind.Identifier, "a")) to Text is judged
+	Sample.GetCode(Node(NodeKind.Identifier, "traced7")) to Text is "traced7 is Error then traced7.Code else traced7.Code"
+	coded = Node(NodeKind.Member, "Code", List(Node) + shown)
+	failing = Node(NodeKind.Binary, Keyword.Is, (shown, Node(NodeKind.Type, TypeName.Error)))
+	isHolding = shown.Kind is NodeKind.Identifier and (shown.text.StartsWith(kept) or IsJudged(body, shown.text))
+	first = Node(NodeKind.Binary, Keyword.Then, (failing, coded))
+	isHolding then Node(NodeKind.Binary, Keyword.Else, (first, coded)) else coded
+IsJudged(node Node, name Text) Boolean
+	Sample.IsJudged(Judging, "a") and Sample.IsJudged(Judging, "b") is false
+	isCompared = node.Kind is NodeKind.Binary and node.children.Last to Text is TypeName.Error
+	if isCompared and node.children.First to Text is name
+		return true
+	for node.children
+		if IsJudged(value, name)
+			return true
+	false
+Step(line Node) Nodes
+	Sample.Step(Summing.children.First).Length is 3 and Sample.Step(Summing.children(2)).Length is 3
+	Sample.Step(Summing.children(1)).First.children.Last.children.Length is 3
+	if line.Kind is NodeKind.For and line.text is ""
+		return List(Node) + Loop(line)
+	if line.Kind is NodeKind.If and line.line > 0
+		return Choose(line)
+	name = line.Kind is in stored then Name(line) else ""
+	if name is "" or "(" is in name
+		return List(Node) + line
+	shown = Node(NodeKind.Identifier, name)
+	(line, Event(setting, line.line, shown), Event(result, line.line, shown))
+Name(line Node) Text
+	Sample.Name(Summing.children.First) is "a"
+	Sample.Name(Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "c"), Node.One))) is "c"
+	line.Kind is NodeKind.Declaration then line.text.Split(" ").Last else line.children.First to Text
+Choose(line Node) Nodes
+	Sample.Choose(Summing.children(2)).Length is 3
+	Sample.Choose(Summing.children(2)).Last.children.First to Text is kept + "5"
+	Sample.Choose(Node(NodeKind.If, Keyword.If, (Judging.children.First.children.First, Summing))).Length is 1
+	condition = line.children.First
+	for Tokenizer(condition to Text).Tokens
+		if value.First.Lower is not value.First
+			return List(Node) + line
+	rest = line.children.Slice(1, line.children.Length - 1)
+	Store(line, condition, Node(line, children = List(Node) + Given(line) + rest))
+Given(line Node) Node
+	Sample.Given(Node.One) to Text is "traced0"
+	Node(NodeKind.Identifier, kept + line.line)
+Store(line Node, shown Node, last Node) Nodes
+	Sample.Store(Node.One, Node.One, Node.One).First to Text is "let traced0 = 1"
+	declared = Node(NodeKind.Declaration, "let " + kept + line.line, List(Node) + shown, line.line)
+	(declared, Event(result, line.line, Given(line)), last)
+Loop(line Node) Node
+	Sample.Loop(Summing.children(1)).children.Last.children(1).children.Last.children.First to Text is looping
+	block = line.children.Last
+	told = Tell(setting, line.line, "|for", Node(NodeKind.Identifier, "value"))
+	inner = Node(block, children = (Event(hit, line.line, Node.Missing), told) + block.children)
+	Node(line, children = line.children.Slice(0, line.children.Length - 1) + inner)
+Settle(line Node) Nodes
+	Sample.Settle(Summing.children.Last).Length is 3 and Sample.Settle(Summing.children(2)).Length is 3
+	Sample.Settle(Node(NodeKind.Return, "", List(Node) + Node.One)).Length is 2
+	ended = line.Kind is NodeKind.Return and line.children.Length > 0 then line.children.First else line
+	if ended.Kind is in named
+		return (Event(result, line.line, ended), line)
+	if ended.Kind is not in valued
+		return Step(line)
+	given = Node(Given(line), line = line.line)
+	Store(line, ended, line.Kind is NodeKind.Return then Node(line, children = List(Node) + given) else given)

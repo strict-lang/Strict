@@ -26,6 +26,8 @@ constant summing = SelectorCodegen(
 )
 constant summed = Node(NodeKind.Call, "Sum", ValueCodegen.NoNode)
 constant bySubject = BodyParser("Pick Text", "	if x is", "		B then \"b\"", "		else x.Upper").Block(1, 1).children(0)
+constant wordless = ("Logger", "TextWriter")
+constant numeric = ("Boolean", "Byte", "Character", "Number")
 constant coded = Node(NodeKind.Member, "Code", ValueCodegen.NoNode)
 Select(node Node, block CodeBlock) CodeBlock
 	Plain.Select(Picked, CodeBlock.Empty).instructions.Length is 14
@@ -70,8 +72,27 @@ IsUntested(node Node, block CodeBlock) Boolean
 	summing.IsUntested(summed, KindTests.Mixed) and Plain.IsUntested(summed, KindTests.Mixed) is false
 	if (node.text is "Code" and node.Kind is NodeKind.Member or IsOpen(node)) is false
 		return false
-	names = KindTests(values).Alternatives(values.TypeOf(node.children.First, block))
+	kind = values.TypeOf(node.children.First, block)
+	if IsHidden(node, kind, block)
+		return true
+	names = KindTests(values).Alternatives(kind)
 	names.Length is 2 and KindTests(values).IsRuntime(Compare(node.children.First, names.First), block)
+IsHidden(node Node, kind Text, block CodeBlock) Boolean
+	Plain.IsHidden(coded, "Logger", CodeBlock.Empty) is TracedBody.IsTracing
+	Plain.IsHidden(summed, "Logger", CodeBlock.Empty) is false
+	if TracedBody.IsTracing is false or node.Kind is not NodeKind.Member
+		return false
+	IsWordless(kind) or values.TypeOf(node, block) is not in ("", TypeName.Text)
+IsWordless(kind Text) Boolean
+	Plain.IsWordless("Logger") and Plain.IsWordless("List(Text or TypeEntry)") and Plain.IsWordless("Node or Text")
+	Plain.IsWordless("List(Number or Text)") is false and Plain.IsWordless("Text or Error") is false
+	Plain.IsWordless("Text") is false and Plain.IsWordless("List(Number)") is false
+	mutable numbers = 0
+	alternatives = kind.Replace("List(", "").Replace(")", "").Split(" or ")
+	for alternatives
+		if value is in numeric
+			numbers.Increment
+	kind is in wordless or alternatives.Length > 1 and numbers is not 1 and TypeName.Error is not in alternatives
 IsOpen(node Node) Boolean
 	summing.IsOpen(summed) and Plain.IsOpen(summed) is false
 	summing.IsOpen(coded) is false and summing.IsOpen(Node(NodeKind.Call, "Box", ValueCodegen.NoNode)) is false
@@ -87,10 +108,13 @@ Test(node Node, block CodeBlock) CodeBlock
 	Plain.Test(coded, KindTests.Mixed).instructions.First.texts is ("x")
 	Plain.Test(coded, KindTests.Mixed).scope.TypeOf("x") is "B or Text"
 	receiver = node.children.First
+	kind = values.TypeOf(receiver, block)
+	if IsHidden(node, kind, block)
+		return values.Expression(Node(NodeKind.Text, "\"" + kind + "\""), block)
 	isNamed = receiver.Kind is NodeKind.Identifier
 	name = "coded" + block.nextId
 	given = isNamed then receiver else Node(NodeKind.Identifier, name)
-	compared = Compare(given, KindTests(values).Alternatives(values.TypeOf(receiver, block)).First)
+	compared = Compare(given, KindTests(values).Alternatives(kind).First)
 	own = Node(node.Kind, node.text, given, node.line)
 	kept = isNamed then block else ErrorCodegen(values).Keep(receiver, name, block)
 	tested = Node(NodeKind.Binary, Keyword.Then, (compared, own))

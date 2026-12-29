@@ -15,6 +15,7 @@ constant check = "check"
 constant suggest = "suggest"
 constant native = "native"
 constant profileText = "profile"
+constant tracing = "trace"
 constant sampled = "sampled"
 constant values = "values"
 constant coordinatorText = "coordinator"
@@ -251,7 +252,7 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		return Answer(2, last.known)
 	if request.Option is "-"
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
-	if request.Option is in (values, "trace", profileText, sampled)
+	if request.Option is in (values, tracing, profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
 	execute = Execute(request.Resume(last), way = StepRequest(rest, last.emission).Way)
 	if request.Option is in ("lines", native, Scripted.Linking)
@@ -264,8 +265,8 @@ NativeAnswer(command Text, rest Texts, last Answer) Answer
 Test(text Text) Text slow
 	Trial(text).Ran
 Trace(request TestRequest, rest Texts) Number slow
-	trace = ValueTrace(request.Selection)
-	profile = ProfileReport(request.Selection)
-	if request.Option is in (profileText, sampled)
-		return request.Option is profileText then profile.Run(rest(0), rest(1)) else profile.Sample(rest(0), rest(1))
-	request.Option is values then trace.Run(rest(0), rest(1)) else trace.Trace(rest(0), rest(1))
+	if request.Option is in (tracing, sampled)
+		return TracedRun(request.Selection, StepRequest(rest).Way).Run(rest(0), rest(1))
+	if request.Option is values
+		return ValueTrace(request.Selection).Run(rest(0), rest(1))
+	ProfileReport(request.Selection).Run(rest(0), rest(1))

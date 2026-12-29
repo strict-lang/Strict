@@ -13,6 +13,8 @@ IsStopped Boolean
 	false
 Variant Number
 	0
+Tells(starting Number) Number
+	starting
 Skip(tests Text) Number
 	tests.Length * 0
 Rest(tests Number) Number

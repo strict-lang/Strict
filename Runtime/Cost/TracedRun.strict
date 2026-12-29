@@ -1,0 +1,32 @@
+has selection = ""
+has way = TestWay
+constant Tracing = " trace "
+constant Sampling = " sampled "
+constant serving = "STRICT_SERVER"
+constant TestsEvent = "$Tests "
+Run(path Text, root Text) Number
+	TracedRun.Run("Missing.strict", ".") is 2
+	if File(path).Exists is false
+		return 2
+	if Process.Variable(TracedBody.Setting) is ""
+		started = Launch(path, root, Tracing, ResolveCheck.TypeName(path))
+		logger.Log(started.Output.Trim)
+		return started.exitCode
+	types = FileCompiler(true, selection, isSaving = false).Compile(path, root, true)
+	types.Length is 0 then 1 else SlowTests.Total(Test(types, path))
+Launch(path Text, root Text, option Text, traced Text) ProcessResult slow
+	served = Process.Variable(serving)
+	Process.ChangeVariable(serving, "0")
+	Process.ChangeVariable(TracedBody.Setting, traced)
+	mode = selection is "" then "unit" else (selection is "*" then "" else selection)
+	result = ToolRunner(Process.Current.executable).Execute("test \"" + path + "\" \"" + root + "\"" + option + mode)
+	Process.ChangeVariable(TracedBody.Setting, "")
+	Process.ChangeVariable(serving, served)
+	result
+Test(types List(TypeEntry), path Text) Number slow
+	logger.Capture(true) is ""
+	TracedRun.Test(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict") is 0
+	"$Tests HelloLogger|0" is in logger.Capture(false)
+	logger.Log(TestsEvent + types.First.Name + "|" + SlowTests.Count(types.First))
+	counted = way.Count(types, List(TypeEntry) + types.First, path, false)
+	counted.IsEmpty then Execute.Start(types, path).RunTests(types.First.Name) else counted.perFile.First

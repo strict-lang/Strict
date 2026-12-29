@@ -26,7 +26,7 @@ Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game comma
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
 strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test of a file or a folder runs in the new one as well, mutations and candidates too. Without a name, with . or a folder it takes the program strict build takes there
 strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
-strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run (values, trace and profile still use the older VM)
+strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
 strict test Examples/Sum.strict unit      run only unit tests, no mutation testing (a folder on the VM too)
 strict test Math mutations                mutate every method of every file of Math (a folder run only takes a sample)
@@ -57,7 +57,7 @@ strict test A.strict candidates:B.txt     test candidate bodies: A.strict holds 
                                           rest of each candidate (body, helpers, constants) separated by --- lines,
                                           each prints Candidate N and its results, exits with the failed count
 strict test Examples/Sum.strict lines     run the tests natively, then show how often and how long each line ran
-strict test Examples/Sum.strict values    run the tests on the Strict VM, then show the values each line produced
+strict test Examples/Sum.strict values    run the tests on the VM of strict run, then show the values each line of this type produced
 strict test Examples/Sum.strict profile   run all its tests on the Strict VM, sample the running line every ms, show the slowest lines and methods
 strict update .                           download the packages of a folder again
 strict version                            version and build time of this strict executable

@@ -1134,6 +1134,16 @@
     %none = arith.constant -1.0 : f64
     return %none : f64
   }
+  // 1 for the first event of a traced line, what writes this event is a traced method too and gets 0 until it is written
+  llvm.mlir.global internal thread_local @strict_telling(0.0 : f64) : f64
+  func.func private @strict_testbudget_tells(%self: f64, %starting: f64) -> f64 {
+    %slot = llvm.mlir.addressof @strict_telling : !llvm.ptr
+    %held = llvm.load %slot : !llvm.ptr -> f64
+    llvm.store %starting, %slot : f64, !llvm.ptr
+    %again = arith.mulf %held, %starting : f64
+    %first = arith.subf %starting, %again : f64
+    return %first : f64
+  }
   func.func private @strict_testbudget_isredirected(%self: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_test_output : !llvm.ptr
     %started = llvm.load %slot : !llvm.ptr -> i64

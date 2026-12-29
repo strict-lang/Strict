@@ -4,15 +4,17 @@ constant Events = sumEvents + sumEvents + ("$Hit Sum|2", "$Result Sum|2|1", "$Hi
 constant Operators = ("+", "-", "*", "/", "%", "^", Keyword.Is, Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "to", "in", Keyword.Then, Keyword.Else, "=", ">", "<", ">=", "<=", ",", "(")
 constant Summed = "\nUse|b|5"
 constant equals = " = "
+constant hit = "Hit"
+constant hitEvent = "$Hit "
+constant resulted = "\nRes|"
+constant longest = 80
 constant returnText = "return "
-constant testsEvent = "$Tests "
 Run(path Text, root Text) Number
 	ValueTrace.Run("Missing.strict", ".") is 2
 	if File(path).Exists is false
 		logger.Log("ValuesNeedOneFile: " + path + " is no file, name one .strict file")
 		return 2
-	mode = selection is "" then "unit" else (selection is "*" then "" else selection)
-	result = ToolRunner(Process.Current.executable).Execute("test \"" + path + "\" \"" + root + "\" trace " + mode)
+	result = TracedRun(selection).Launch(path, root, TracedRun.Tracing, ResolveCheck.TypeName(path))
 	lines = result.Output.Lines
 	for Plain(lines) + Value(lines, Path(path).PathOnly.text)
 		logger.Log(value)
@@ -22,7 +24,7 @@ Run(path Text, root Text) Number
 Count(lines Texts) Number
 	ValueTrace.Count(("$Hit A|1", "$Tests A|2")) is 2 and ValueTrace.Count(List(Text) + "Test passed: a") is 0
 	for lines
-		if value.StartsWith(testsEvent)
+		if value.StartsWith(TracedRun.TestsEvent)
 			return value.Split("|").Last to Number
 	0
 Plain(lines Texts) Texts
@@ -30,18 +32,6 @@ Plain(lines Texts) Texts
 	for lines
 		if value.StartsWith("$") is false
 			value
-Trace(path Text, root Text) Number
-	ValueTrace.Trace("Missing.strict", ".") is 2
-	if File(path).Exists is false
-		return 2
-	types = FileCompiler(true, selection).Compile(path, root, true)
-	types.Length is 0 then 1 else SlowTests.Total(Prepare(types, path).RunTests(types.First.Name))
-Prepare(types List(TypeEntry), path Text) Machine
-	logger.Capture(true) is ""
-	ValueTrace.Prepare(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").isTracing
-	"$Tests HelloLogger|0" is in logger.Capture(false)
-	logger.Log(testsEvent + types.First.Name + "|" + SlowTests.Count(types.First))
-	Execute.Start(types, path, true, false)
 Value(lines Texts, folder Text) Texts
 	ValueTrace.Value(Events, "Examples").First.EndsWith("line 1 hit 2 times")
 	ValueTrace.Value(Events, "Examples").Last.EndsWith("line 2 hit 2 times, each: 1, 2")
@@ -53,13 +43,25 @@ Hits(lines Texts) Dictionary(Text, Texts)
 	mutable hits = Dictionary(Text, Texts)
 	for lines
 		place = Place(value)
-		if value.StartsWith("$Hit ")
-			hits(place) = (place is in hits then hits(place) else List(Text)) + "Hit"
-		else if place is in hits
-			mutable summaries = hits(place)
-			summaries(summaries.Length - 1) = summaries.Last + "\n" + value.Substring(1, 3) + "|" + Rest(value)
-			hits(place) = summaries
+		kept = place is in hits then hits(place) else List(Text)
+		if value.StartsWith(hitEvent) or kept.Length > 0
+			hits(place) = Add(kept, value)
 	hits
+Add(summaries Texts, event Text) Texts
+	ValueTrace.Add(List(Text) + hit, "$Set A|1|b|5") is List(Text) + "Hit\nSet|b|5"
+	if event.StartsWith(hitEvent)
+		return summaries + hit
+	at = event.StartsWith("$Result ") then Open(summaries) else summaries.Length - 1
+	mutable added = summaries
+	added(at) = added(at) + "\n" + event.Substring(1, 3) + "|" + Rest(event)
+	added
+Open(summaries Texts) Number
+	ValueTrace.Open(("Hit", "Hit\nRes|1")) is 0 and ValueTrace.Open(("Hit", "Hit")) is 1
+	for Range(0, summaries.Length)
+		at = summaries.Length - 1 - value
+		if resulted is not in summaries(at)
+			return at
+	summaries.Length - 1
 Place(event Text) Text
 	ValueTrace.Place("$Result Sum|3|1") is "Sum|3"
 	ValueTrace.Place("a") is ""
@@ -113,7 +115,7 @@ Outcome(summary Text, prefix Text) Text
 	for summary.Split("\n")
 		if value.StartsWith(prefix)
 			found = value.Substring(prefix.Length, value.Length - prefix.Length)
-	found
+	found.Length > longest then found.Substring(0, longest) + "..." else found
 Same(code Text, named Texts, summary Text, result Text) Text
 	ValueTrace.Same("a + b", List(Text), "\nUse|a|5\nUse|b|3", "8") is ": 5 + 3 = 8"
 	ValueTrace.Same("let a = 7", ("a", "a"), "", "7") is ": a = 7"

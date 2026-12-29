@@ -58,7 +58,7 @@ Decide(arguments List(VmValue)) Number
 	TestBudget.Repays(32768, 1, 0) is 1 and TestBudget.Repays(32767, 1, 0) is 0 and TestBudget.Repays(0, 0, 9) is 0
 	TestBudget.Repays(1, 4, 5) is 1 and TestBudget.Repays(9, 40, 10) is 1 and TestBudget.Repays(9, 45, 10) is 0
 	confining.Decide(List(VmValue) + VmValue.OfNumber(500)) + holding.Decide(List(VmValue)) is 0
-	if call.MethodName is in ("Confine", "Hold", "Limit", "Variant")
+	if call.MethodName is in ("Confine", "Hold", "Limit", "Tells", "Variant")
 		return 0
 	if call.MethodName is "Threads"
 		return TestBudget.Threads(arguments(0).text, arguments(1).number)

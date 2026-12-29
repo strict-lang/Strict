@@ -1,39 +1,49 @@
 has selection = ""
-constant Lines = ("$Sample A.Run line 2", "x", "$Sample A.Run line 2", "$Sample A.Go line 5")
+constant values = "Strict/Examples/TracedValues"
+constant Lines = ("$Sample " + values + "|4", "x", "$Sample " + values + "|4", "$Sample " + values + "|8")
 constant Shown = 20
+constant started = "$Sample "
+constant lineMark = " line "
 constant Padding = 1000000
 Run(path Text, root Text) Number
 	ProfileReport.Run("Missing.strict", ".") is 2
 	if File(path).Exists is false
 		return 2
-	mode = selection is "" then "unit" else (selection is "*" then "" else selection)
-	result = ToolRunner(Process.Current.executable).Execute("test \"" + path + "\" \"" + root + "\" sampled " + mode)
+	result = TracedRun(selection).Launch(path, root, TracedRun.Sampling, TracedBody.Everyone)
 	lines = result.Output.Lines
-	for ValueTrace.Plain(lines) + Report(lines)
+	for ValueTrace.Plain(lines) + Report(lines, Path(path).PathOnly.text)
 		logger.Log(value)
 	result.exitCode
-Sample(path Text, root Text) Number
-	ProfileReport.Sample("Missing.strict", ".") is 2
-	if File(path).Exists is false
-		return 2
-	types = FileCompiler(true, selection).Compile(path, root, true)
-	types.Length is 0 then 1 else SlowTests.Total(Execute.Start(types, path, false, true, true).RunTests(types.First.Name))
-Report(lines Texts) Texts
-	ProfileReport.Report(Lines).First is "3 ms sampled, slowest lines:"
-	ProfileReport.Report(Lines).Slice(1, 2) is ("  66.7 % 2 ms A.Run line 2", "  33.3 % 1 ms A.Go line 5")
-	ProfileReport.Report(Lines).Slice(3, 3) is ("slowest methods:", "  66.7 % 2 ms A.Run", "  33.3 % 1 ms A.Go")
-	places = Places(lines)
+Report(lines Texts, folder Text) Texts
+	ProfileReport.Report(Lines, ".").First is "3 ms sampled, slowest lines:"
+	ProfileReport.Report(Lines, ".")(1) is "  66.7 % 2 ms " + values + ".Parse line 4"
+	ProfileReport.Report(Lines, ".").Slice(3, 2) is ("slowest methods:", "  66.7 % 2 ms " + values + ".Parse")
+	places = Places(lines, folder)
 	header = places.Length + " ms sampled, slowest lines:"
 	(List(Text) + header) + Rank(places, places.Length) + "slowest methods:" + Rank(Methods(places), places.Length)
-Places(lines Texts) Texts
-	ProfileReport.Places(Lines) is ("A.Run line 2", "A.Run line 2", "A.Go line 5")
+Places(lines Texts, folder Text) Texts
+	ProfileReport.Places(Lines, ".").Last is values + ".Show line 8"
+	mutable names = Dictionary(Text, Text)
 	for lines
-		if value.StartsWith("$Sample ")
-			value.Substring(8)
+		if value.StartsWith(started)
+			if value is not in names
+				names(value) = Name(value.Substring(started.Length).Split("|"), folder)
+			names(value)
+Name(parts Texts, folder Text) Text
+	ProfileReport.Name((values, "4"), ".") is values + ".Parse line 4"
+	source = TypeSource(TypeEntry(parts(0), List(MemberEntry), List(MethodEntry)))
+	parts(0) + Method(File(source.Locate(folder)).ReadLines, parts(1) to Number) + lineMark + parts(1)
+Method(lines Texts, line Number) Text
+	ProfileReport.Method(("has a", "Run", "\ta"), 3) is ".Run" and ProfileReport.Method(List(Text), 0) is ""
+	for line.Minimum(lines.Length)
+		header = lines(line - 1 - index)
+		if TypeShape(lines).IsMethodHeader(header)
+			return "." + header.Split("(").First.Split(" ").First
+	""
 Methods(places Texts) Texts
 	ProfileReport.Methods(("A.Run line 2", "B.Go line 15")) is ("A.Run", "B.Go")
 	for places
-		value.Substring(0, value.LastIndexOf(" line "))
+		value.Substring(0, value.LastIndexOf(lineMark))
 Rank(places Texts, total Number) Texts
 	ProfileReport.Rank(("a", "b", "a"), 3) is ("  66.7 % 2 ms a", "  33.3 % 1 ms b")
 	ProfileReport.Rank("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u".Split(","), 21).Length is Shown

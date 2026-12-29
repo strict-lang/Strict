@@ -1,0 +1,19 @@
+has body Node
+has owner Text
+constant Summing = BodyParser("Go Number", "\ta = b + 1", "\tif a > 2", "\t\treturn 3", "\telse", "\t\treturn 4").Block(1, 1)
+constant Sample = SampledBody(Summing, "Strict/A")
+constant ticking = BodyParser("Go Boolean", "\tSampler.IsTaken((Process.Elapsed * 1000).Floor)").Block(1, 1)
+Sampled Node
+	Sample.Sampled.children.Length is 5
+	mutable lines = List(Mutable(Node))
+	for body.children
+		lines = lines + Take(value) + value
+	Node(body, children = lines)
+Take(line Node) Nodes
+	Sample.Take(Node(NodeKind.Else, "", List(Node), 3)).Length is 0
+	Sample.Take(Summing.children.First).First.children.Last.children.First to Text is "Logger.Log(\"$Sample Strict/A|2\")"
+	if line.line is 0 or line.Kind is in TracedBody.Others
+		return List(Node)
+	place = Node(NodeKind.Text, "\"$Sample " + owner + "|" + line.line + "\"")
+	told = Node(NodeKind.MethodCall, "Log", (Node(NodeKind.Identifier, "Logger"), place))
+	List(Node) + Node(NodeKind.If, Keyword.If, (ticking.children.First, Node(NodeKind.Body, "", List(Node) + told)))
