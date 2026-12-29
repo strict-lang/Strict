@@ -65,11 +65,13 @@ Alter(type Text, method Text) Texts
 Spell(node Node, scope Scope, current Scope) Node
 	constant spelled = showing.Spell(shown, SharedArguments.Variables, SharedArguments.ShowMethods)
 	spelled to Text is "Show(tal.Same, tal.Note(5), Pass(tal.Copy), 1, tal.Size)"
+	showing.Spell(shown, SharedArguments.Variables.With(Implicit.Value, "Shower"), SharedArguments.ShowMethods) is spelled
 	showing.Spell(Node.One, KnownTypes.NoMembers, KnownTypes.NoMembers) is Node.One
 	SharedArguments.Showing.Issue(shown) is "" and SharedArguments.Showing.Issue(spelled) is not ""
 	isNamed = node.Kind is in (NodeKind.Identifier, NodeKind.Call) and LoopNames.IsLower(node.text) is false
 	isOwn = scope.TypeOf(node.text) is not "" or current.TypeOf(node.text) is not "" or types.IsKnown(node.text)
-	isLooped = isNamed and types.DeclaredType(scope.TypeOf(Implicit.Value), node.text, 1) is not ""
+	isLoop = scope.TypeOf(Implicit.Index) is not ""
+	isLooped = isNamed and isLoop and types.DeclaredType(scope.TypeOf(Implicit.Value), node.text, 1) is not ""
 	isShort = isNamed and isOwn is false and isLooped is false
 	holder = isShort then types.Holder(scope.TypeOf(Implicit.SelfType), node.text, 1) else ""
 	children = SpellAll(node.children, scope, current)

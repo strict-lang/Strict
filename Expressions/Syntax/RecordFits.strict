@@ -61,6 +61,19 @@ IsTraited(given Text, wanted Text, depth Number) Boolean
 IsRecord(type Text) Boolean
 	Sample.IsRecord("Plain") and Sample.IsRecord("Meter") is false and Sample.IsRecord("Text") is false
 	valued.IsBase(type) is false and valued.IsList(type) is false and valued.Of(type, valued.members).types.Length > 1
+Join(node Node, left Text, right Text) Text
+	Sample.Join(LoneOperand.Read("a + b"), "Number or Plain", "Numbers").EndsWith("got a Numbers for a Number")
+	Sample.Join(LoneOperand.Read("a + b"), "Number or Plain", "Plains") is not ""
+	Sample.Join(LoneOperand.Read("a + b"), "Number or Text", "Numbers") is ""
+	Sample.Join(LoneOperand.Read("a + b"), "Plain", "Numbers") is ""
+	choices = TypeParts(left).Split(TypeParts.OrText)
+	elements = valued.Items(right)
+	if node.text is not "+" or choices.Length < 2 or valued.IsList(right) is false or elements.Length is not 1
+		return ""
+	for choices
+		if IsUneven(value, elements.First)
+			return OperandFits(valued).Explain(node, left, right, elements.First)
+	""
 IsUneven(left Text, right Text) Boolean
 	Sample.IsUneven("Text", "Plain") and Sample.IsUneven("Plain", "Number")
 	(Sample.IsUneven("Text", "Meter") or Sample.IsUneven("Text", "Shape") or Sample.IsUneven("Text", "Error")) is false

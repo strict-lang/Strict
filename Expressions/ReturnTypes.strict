@@ -261,9 +261,12 @@ IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
 	naming.IsUnvalued(ScopedStatement(renaming, Named, 1), Counting) and naming.IsUnvalued(Tail, Counting) is false
 	naming.IsUnvalued(ScopedStatement(renaming, Named, 1), ("Add Mutable(List)", Counting(1))) is false
 	naming.IsUnvalued(ScopedStatement(renaming, Dropped, 1), Counting) is false
-	naming.IsUnvalued(ScopedStatement(renaming, Named, 2), Looped) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Named, 2), Looped) and naming.IsUnvalued(Tail, Looped) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Named, 3), Looped.Slice(0, 2) + ("\t\tif true", "\t\t\tname = 5")) is false
 	isStored = scoped.statement.Kind is in ("Declaration", "Reassignment") and scoped.scope.TypeOf(" dropped") is ""
-	isStored and "Mutable" is not in Header(lines, scoped.line).tokens and MethodEnd(lines).IsEnd(scoped.line)
+	ending = MethodEnd(lines)
+	isEnd = ending.IsEnd(scoped.line, lines(ending.Owner(scoped.line)).Trim.StartsWith(Keyword.For))
+	isStored and "Mutable" is not in Header(lines, scoped.line).tokens and isEnd
 Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 	naming.Resultless(Branched.statement, false, Named, Drawers).Length is 0
 	naming.Resultless(Branched.statement, true, Named, Drawers) is (List(Text) + "Drawn")

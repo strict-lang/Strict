@@ -179,6 +179,7 @@ Operator(node Node, left Text, right Text) Text
 	operating.Issue(Read("sizes ^ 2"), Keyed, None) is "MethodNotFound: Numbers.^"
 	operating.Issue(Read("name % 2"), Keyed, None) is "MethodNotFound: Text.%"
 	pathing.Operator(Read("path + names"), "Path", "Texts").EndsWith("Path.+ got a Texts for a Path")
+	Split.Operator(Read("given + sizes"), "Number or Letter", "Numbers").EndsWith("got a Numbers for a Number")
 	operating.Issue(Read("2 ^ 3 % 2"), Keyed, None) is ""
 	valued = HiddenType(inference).Values
 	lacking = LoneOperand.Lack(node, left is TypeName.Text or valued.IsList(left) then left else "")
@@ -191,7 +192,7 @@ Operator(node Node, left Text, right Text) Text
 	isTyped = inference.types.IsKnown(left) or valued.IsList(left)
 	isOpen = isTyped is false or TypeName.Generic is in (left, right) or node.text is Keyword.Is
 	if isJoined or isOpen or OrderFits(valued).IsSettled(right, left) is false
-		return ""
+		return RecordFits(valued).Join(node, left, right)
 	refused = Refuse(node, left, right)
 	changed = refused is "" then fits.Change(node, left, right) else refused
 	changed is "" and valued.IsList(left) is false then Compare(node, left, right) else changed

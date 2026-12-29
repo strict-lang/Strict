@@ -99,12 +99,14 @@ AreFitting(given Texts, wanted Texts, depth Number) Boolean
 	(Sample.AreFitting(("Number", "Text"), "Text", 2) or Sample.AreFitting(("Number", "Text"), "Character", 2)) is false
 	Sample.AreFitting(("Number", "Text"), "Byte", 2) is false
 	Sample.IsListFitting("List(Character, Number)", "Numbers", 2) is false
+	(Sample.AreFitting(("Number", "Plain"), "Number", 2) or Sample.AreFitting(("Number", "Plain"), "Numbers", 2)) is false
 	isNarrow = wanted is (TypeName.Character) or wanted is ("Byte") and TypeName.Text is in given
 	if given.Length > 1 and isNarrow
 		return false
 	records = RecordFits(value)
+	isSplit = given.Length > 1 and wanted.Length is 1 and records.IsPlain(wanted.First)
 	for given
-		if records.IsEither(value, wanted, depth - 1) is false
+		if isSplit and records.IsRecord(value) or records.IsEither(value, wanted, depth - 1) is false
 			return false
 	true
 IsListFitting(given Text, wanted Text, depth Number) Boolean

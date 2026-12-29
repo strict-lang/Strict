@@ -311,15 +311,17 @@ IndexedType(node Node, scope Scope, current Scope) Text
 	Typed.IndexedType(Parse(26), Named, NumberMethods) is "List(Text, Number)"
 	Typed.IndexedType(Parse(28), Named, NumberMethods) is ""
 	Typed.IndexedType(Node(NodeKind.Call, "other"), Named, NumberMethods) is ""
+	booked.Issue(Read("name is in book"), Scope("book", "Book"), Named).EndsWith(holding + "Book, index its pages")
 	Typed.IndexedType(Node(NodeKind.Identifier, "other", List(Node) + Node(NodeKind.Number, "0")), Named, Named) is ""
 	if node.Kind is NodeKind.Index
 		return node.children(0).Kind is NodeKind.List then "" else inference.TypeOf(node.children(0), scope, current)
-	isCall = node.Kind is NodeKind.Call and node.children.Length > 0
-	if isCall and scope.TypeOf(node.text) is not ""
-		return scope.TypeOf(node.text)
-	if isCall
-		isBare = Indexing(inference.types).HasNoParameters(scope.TypeOf("self type"), node.text)
-		return isBare then current.TypeOf(node.text) else ""
+	if node.text is in (Keyword.IsIn, Keyword.IsNotIn)
+		sought = inference.TypeOf(node.children.Last, scope, current)
+		return inference.types.ValueOf(sought).StartsWith(ListFits.Mapping) then sought else ""
+	if node.Kind is NodeKind.Call and node.children.Length > 0
+		known = scope.TypeOf(node.text)
+		isBare = known is "" and Indexing(inference.types).HasNoParameters(scope.TypeOf(Implicit.SelfType), node.text)
+		return isBare then current.TypeOf(node.text) else known
 	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
 	IsReading(owner, node.text) then inference.TypeOf(
 		Node(NodeKind.Member, node.text, node.children(0)), scope, current
