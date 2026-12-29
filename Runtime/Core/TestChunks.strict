@@ -2,6 +2,13 @@ has files Texts
 has lines Numbers
 constant childLines = 600
 constant chunkLines = 300
+constant storedDivisor = 500
+constant cachedDivisor = 4
+constant usedDivisor = 20
+constant rawDivisor = 3
+constant rankStep = 50
+constant binaryEnding = ".strictbinary"
+constant usedEnding = ".used"
 constant Chunked = TestChunks(("obj/output/Chunked/A.strict", "obj/output/Chunked/B.strict"), (600, 600))
 constant Spread = TestChunks(("a", "b", "c", "d"), (900, 300, 600, 600))
 constant Light = TestChunks("a", 700)
@@ -27,21 +34,49 @@ Cut(count Number) List(Texts)
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(2).Last.Length > 0
 	count >= files.Length then Singles else (count < 2 then (files) else Balance(count))
 Balance(count Number) List(Texts)
-	TestChunks(("a", "b", "c"), (100, 100, 900)).Balance(3).Length is 1
-	mutable groups = List(Mutable(Texts))
-	mutable current = List(Mutable(Text))
-	mutable sum = 0
+	TestChunks(("a", "b", "c"), (100, 100, 900)).Balance(2) is (("c"), ("a", "b"))
+	TestChunks(("a", "b", "c"), (100, 100, 900)).Balance(3) is (("c"), ("a"), ("b"))
+	limit = count.Minimum(files.Length).Maximum(1)
+	assigned = Assign(lines, limit)
+	for Range(0, limit)
+		if value is in assigned
+			BinFiles(assigned, value)
+Assign(weights Numbers, count Number) Numbers
+	TestChunks.Assign((900, 300, 600, 600), 2) is (0, 0, 1, 1)
+	TestChunks.Assign((100, 100, 900), 2) is (1, 1, 0)
+	TestChunks.Assign((600, 600, 0), 2) is (0, 1, 1)
+	TestChunks.Assign((300, 300, 300, 300, 300, 300), 3) is (0, 0, 1, 1, 2, 2)
+	mutable loads = (Range(0, count) to Numbers) * 0
+	mutable bins = (Range(0, weights.Length) to Numbers) * 0
+	isUniform = weights.Length > 0 and weights.Minimum is weights.Maximum
+	for isUniform then Range(0, weights.Length) to Numbers else (weights * -1).Order
+		chosen = isUniform then (value * count / weights.Length).Floor else (
+			loads.Minimum is 0 then loads.IndexOfMinimum else loads.Length - 1 - loads.Reverse.IndexOfMinimum)
+		bins(value) = chosen
+		loads(chosen) = loads(chosen) + weights(value)
+	bins
+BinFiles(assigned Numbers, bin Number) Texts
+	Spread.BinFiles((0, 0, 1, 1), 1) is ("c", "d")
 	for files
-		current.Add(value)
-		sum = sum + lines(index)
-		if sum * count >= lines.Sum * (groups.Length + 1) and groups.Length < count - 1
-			groups.Add(current)
-			current = List(Mutable(Text))
-	current.Length > 0 then groups + current else groups
+		if assigned.Length > index and assigned(index) is bin
+			value
 Singles List(Texts)
 	Spread.Singles.Length is 4 and Spread.Singles(1).First is "b"
 	for files
 		List(Text) + value
+Measure(paths Texts, given Numbers) Numbers slow
+	TestChunks.Measure(("a", "b"), (100, 200)) is (100, 200)
+	TestChunks.Measure(("a", "b"), List(Number)) is (1, 1)
+	TestChunks.Measure(List(Text) + "Runtime/Core/TestChunks.strict", List(Number)).First > childLines
+	TestChunks.Measure(List(Text) + "Runtime/Core/TestChunks.strict", List(Number) + 999999).First < 999999
+	for paths
+		fallback = given.Length > index then given(index) else 1
+		source = File(value).Length
+		cache = source > 0 then BinaryFile(FileCompiler.Normalize(value)).Path else ""
+		stored = cache is "" then 0 else File(cache).Length
+		used = cache is "" then 0 else File(cache.Replace(binaryEnding, usedEnding)).Length
+		sized = stored > 0 then source / cachedDivisor + stored / storedDivisor + used / usedDivisor else source / rawDivisor
+		source is 0 then fallback else chunkLines.Maximum(sized.Floor)
 Commands(limit Number, root Text, isAlways = false) Texts slow
 	Directory.Create("obj/output/Chunked") is not Error
 	Chunked.Commands(2, ".").Length is 2
@@ -56,7 +91,8 @@ Commands(limit Number, root Text, isAlways = false) Texts slow
 	folder = Path(files.First).PathOnly.text
 	if Directory.Create(folder + objFolder) is Error
 		return Error("DirectoryNotCreated: " + folder + objFolder)
-	for Cut(count.Maximum(1))
+	weighed = lines.Length > 0 then TestChunks(files, Measure(files, lines)) else value
+	for weighed.Cut(count.Maximum(1))
 		testStart + folder + quoteSpaceQuote + root + "\" unit --no-recursive files:" + Write(Locate(index), value)
 Write(part Text, items Texts) Text slow
 	Directory.Create("obj/output/Chunked") is not Error
@@ -73,11 +109,11 @@ Clear(count Number) slow
 		return
 	for Range(0, count)
 		File(Locate(value)).Delete
-Groups(folders Texts) List(TestChunks)
+Groups(folders Texts) List(TestChunks) slow
 	Spread.Groups(List(Text) + ".").First.files.Length is 4
 	for folders
 		Pick(value)
-Pick(folder Text) TestChunks
+Pick(folder Text) TestChunks slow
 	Spread.Pick(".").files is ("./a", "./b", "./c", "./d")
 	mutable matched = List(Mutable(Text))
 	mutable lengths = List(Mutable(Number))
@@ -87,13 +123,17 @@ Pick(folder Text) TestChunks
 			matched.Add(dir is "" then "./" + value else value)
 			if lines.Length > index
 				lengths.Add(lines(index))
-	TestChunks(matched, lengths)
+	TestChunks(matched, lengths.Length > 0 then Measure(matched, lengths) else lengths)
 Share(groups List(TestChunks), group TestChunks, budget Number) Number
 	TestChunks.Share(List(TestChunks) + Spread, Spread, 4) is 4
+	TestChunks.Share((Light, Heavy), Heavy, 4) + TestChunks.Share((Light, Heavy), Light, 4) <= 4
+	if budget <= groups.Length
+		return 1
 	mutable total = 0
 	for groups
 		total = total + value.lines.Sum.Maximum(childLines)
-	total <= 0 then 1 else (group.lines.Sum.Maximum(childLines) * budget / total).Round.Maximum(1)
+	extra = budget - groups.Length
+	total <= 0 then 1 else 1 + (group.lines.Sum.Maximum(childLines) * extra / total).Floor
 Heaviest(groups List(TestChunks)) List(TestChunks)
 	TestChunks.Heaviest((Light, Heavy)) is (Heavy, Light)
 	groups.SortedBy(Lighter(groups))
@@ -103,10 +143,17 @@ Lighter(groups List(TestChunks)) Numbers
 		-value.lines.Sum
 WriteAll(groups List(TestChunks), budget Number, root Text) Texts slow
 	TestChunks.WriteAll(List(TestChunks), 8, ".").Length is 0
+	TestChunks.WriteAll((Light, Heavy), 2, ".").First.StartsWith("test \"b\"")
 	mutable commands = List(Mutable(Text))
+	mutable order = List(Mutable(Number))
 	for Heaviest(groups)
-		commands = commands + value.Commands(Share(groups, value, budget), root, true)
-	commands
+		share = Share(groups, value, budget)
+		added = value.Commands(share, root, true)
+		base = Measure(value.files, value.lines).Sum / added.Length.Maximum(1)
+		for Range(0, added.Length)
+			commands.Add(added(value))
+			order.Add(-(base - value * rankStep))
+	commands.SortedBy(order)
 ClearAll(groups List(TestChunks), budget Number) slow
 	TestChunks.ClearAll(List(TestChunks), 8) is not Error
 	for groups
