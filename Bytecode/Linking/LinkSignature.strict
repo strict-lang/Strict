@@ -1,7 +1,7 @@
 has files Texts
 constant SigHashKind = "sigHash"
 constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
-constant sigPath = "obj/output/SigSupply.strict"
+constant sigPath = "obj/output/SignedSupply.strict"
 constant numberSignature = HashCode(KeptInference.Empty.Signature(("Go Number", "\t2"))).Absolute
 constant textSignature = HashCode(KeptInference.Empty.Signature(("Go Text", "\t\"2\""))).Absolute
 constant subUsed = MemberEntry("item", "Strict/App/Supply", List(InstructionEntry), false)
