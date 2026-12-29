@@ -1,0 +1,39 @@
+has types KnownTypes
+constant none = KnownTypes.NoMembers
+constant Sample = HeldRecord(
+	KnownTypes(
+		("Couple", "Lone", "Deep", "Count", "Label"),
+		(
+			Scope(("left", "right"), ("Number", "Number")),
+			Scope("couple", "Couple"),
+			Scope("lone", "Lone"),
+			Scope("number", "Number"),
+			Scope("word", "Text")
+		),
+		(none, none, none, none, none),
+		(none, none, none, none, none)
+	)
+)
+constant kept = Node(NodeKind.Identifier, "kept")
+Fit(node Node, given Text, wanted Text) Node
+	Sample.Fit(kept, "Deep", "Couple") to Text is "kept.lone.couple" and Sample.Fit(kept, "Couple", "Couple") is kept
+	Sample.Fit(kept, "Couple", "Deep") to Text is "Deep(Lone(kept))" and Sample.Fit(kept, "Count", "Number") is kept
+	if IsOther(given, wanted) is false
+		return node
+	valued = types.ValueOf(given)
+	if IsInside(wanted, given)
+		return Fit(Node(NodeKind.Member, types.MembersOf(given).names.First, List(Node) + node, node.line), valued, wanted)
+	Node(NodeKind.Call, wanted, List(Node) + Fit(node, given, types.ValueOf(wanted)), node.line)
+IsOther(given Text, wanted Text) Boolean
+	Sample.IsOther("Lone", "Couple") and Sample.IsOther("Couple", "Lone") and Sample.IsOther("Deep", "Lone")
+	Sample.IsOther("Label", "Text") and Sample.IsOther("Text", "Label") is false
+	(Sample.IsOther("Lone", "Lone") or Sample.IsOther("Count", "Number") or Sample.IsOther("Couple", "Count")) is false
+	composition = Composition(types)
+	held = composition.Unwrap(given)
+	isWord = wanted is TypeName.Text and held is wanted
+	isWrapped = given is not wanted and (composition.IsRecord(held) or isWord) and composition.Unwrap(wanted) is held
+	isWrapped and (IsInside(wanted, given) or IsInside(given, wanted))
+IsInside(record Text, wrapper Text) Boolean
+	Sample.IsInside("Couple", "Deep") and Sample.IsInside("Lone", "Deep") and Sample.IsInside("Deep", "Lone") is false
+	held = types.ValueOf(wrapper)
+	held is not "" and (held is record or IsInside(record, held))

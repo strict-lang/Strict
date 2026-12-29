@@ -113,6 +113,20 @@ Resolve(given Node) Node
 	Lighting.Resolve(Parser(Tokenizer("Byte.Missing").Tokens).Parse).Kind is NodeKind.Member
 	constantValue = given.Kind is NodeKind.Member then inference.ConstantOf(given.children(0).text, given.text) else ""
 	constantValue is "" then given else Parser(Tokenizer(constantValue).Tokens).Parse
+Place(node Node, owner Text) Node
+	Limited.Place(FileCheck.Parse("Holder.Limit(0)"), "User").children.First to Text is "Holder.Limit"
+	Limited.Place(FileCheck.Parse("Holder.Missing(0)"), "User").Kind is NodeKind.MethodCall
+	Limited.Place(FileCheck.Parse("Limit(0)"), "Holder").Kind is NodeKind.Index
+	Limited.Place(FileCheck.Parse("Limit(0)"), "User").Kind is NodeKind.Call
+	Sample.Place(FileCheck.Parse("Wave(0)"), "Holder").Kind is NodeKind.Call
+	first = node.HasValue then node.children.First else node
+	isHeld = node.Kind is NodeKind.MethodCall and node.children.Length is 2 and first.Kind is NodeKind.Identifier
+	isOwn = node.Kind is NodeKind.Call and node.children.Length is 1 and inference.types.IsKnown(node.text) is false
+	holder = isHeld then first.text else (isOwn then owner else "")
+	if holder is "" or inference.ConstantOf(holder, node.text) is ""
+		return node
+	read = isOwn then Node(NodeKind.Identifier, node.text) else Node(NodeKind.Member, node.text, first)
+	Node(NodeKind.Index, "", (read, node.children.Last), node.line)
 IsHidden(instance Text, name Text) Boolean
 	Sample.IsHidden("User", "Wave")
 	Sample.IsHidden("User", "Size") is false

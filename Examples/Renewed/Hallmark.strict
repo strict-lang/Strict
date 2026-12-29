@@ -1,0 +1,5 @@
+has level Number
+to Text
+	Hallmark(3) to Text is "6"
+	"!" + Hallmark(2) is "!4"
+	(level * 2) to Text

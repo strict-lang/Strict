@@ -1,0 +1,4 @@
+has seedbed
+Area Number
+	Cloche(Seedbed(2, 3)).Area is 6
+	seedbed.Area

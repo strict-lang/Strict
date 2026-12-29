@@ -1,0 +1,5 @@
+has across Number
+has down Number
+Area Number
+	Seedbed(2, 3).Area is 6
+	across * down

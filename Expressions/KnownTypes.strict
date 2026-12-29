@@ -5,6 +5,12 @@ has parameters Scopes
 has positions = Dictionary(Text, Number)
 constant NoMembers = Scope(List(Text), List(Text))
 constant NoMemberPair = (NoMembers, NoMembers)
+constant NamedFile = KnownTypes(
+	("NamedFile", "Any"),
+	(Scope("file", TypeName.Text), NoMembers),
+	(NoMembers, Scope(("to", "Usage"), (TypeName.Text, TypeName.Text))),
+	(Scope("file default", "\"a\""), NoMembers)
+)
 constant Limiting = KnownTypes(
 	("Percent", TypeName.Number, TypeName.List),
 	(Scope("number", TypeName.Number), NoMembers, Scope("elements", "Generics")),
@@ -221,6 +227,7 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	Limiting.ResolvedType("Percent", "Floor", 3) is TypeName.Number
 	Limiting.ResolvedType("Percent", "Triple", 3) is "Percent"
 	Limiting.ResolvedType("Percents", "Sum", 3) is TypeName.Number
+	NamedFile.ResolvedType("NamedFile", "Usage", 3) is TypeName.Text
 	type = DeclaredType(instanceType, name, depth)
 	if type is ""
 		return unknown
@@ -231,8 +238,9 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	if type is TypeName.List and BaseName(instanceType) is TypeName.Dictionary and name is not in ("+", "-")
 		return Instantiation(value).PairType(instanceType, TypeName.List)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
-	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is TypeName.Any
-	isTaken = isInherited and type is ValueOf(instanceType) and steps.IsConstrained(instanceType, value) is false
+	inherited = isInherited then Inherit(instanceType, name) else TypeName.Text
+	isOwn = type is in ("List", BaseName(instanceType)) or inherited is TypeName.Any
+	isTaken = inherited is "" and type is ValueOf(instanceType) and steps.IsConstrained(instanceType, value) is false
 	isOwn or isTaken then instanceType else type
 ValueOf(typeName Text) Text
 	Sample.ValueOf(TypeName.Text) is ""

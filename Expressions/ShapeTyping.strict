@@ -111,11 +111,14 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 		return ""
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
 	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
-	own = node.Kind is in (call, "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
+	named = node.Kind is NodeKind.Identifier then Expand(node, typeName, visited) else node
+	declared = node.Kind is in (call, "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
+	own = named.Kind is NodeKind.Type and named is not node then named.text else declared
 	isInferred = node.Kind is in ("MethodCall", "Member", "Binary", "List", "Index", "Not", "Negate", call)
 	isInferred then Infer(node, typeName, known, visited) else own
 Recall(definition Text, owner Text, visited Texts) Text
 	Boxed.Recall("Box(3).Inner", "Box", Seen) is "Item"
+	Chained.Recall("Sample", "Box", List(Text) + "Box.Other") is "Item"
 	planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""
 	memo = settled.TypeOf(visited.Last)
 	if memo is ""
@@ -198,6 +201,9 @@ Expand(node Node, typeName Text, visited Texts = List(Text)) Node
 	Chained.Expand(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User") is Node(NodeKind.Type, "Item")
 	Chained.Expand(Node(NodeKind.Identifier, "Sample"), "Box") is Node(NodeKind.Type, "Item")
 	Chained.Expand(Node(NodeKind.Text, "Sample"), "Box") is Node(NodeKind.Text, "Sample")
+	placed = MemberConstants(inference).Place(node, typeName)
+	if placed.Kind is not node.Kind
+		return Expand(placed, typeName, visited)
 	isMember = node.Kind is NodeKind.Member and node.children(0).Kind is NodeKind.Identifier
 	owner = isMember then node.children(0).text else node.Kind is NodeKind.Identifier then typeName else ""
 	key = owner + "." + node.text

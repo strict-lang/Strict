@@ -119,7 +119,8 @@ IsOther(given Text, wanted Text) Boolean
 		wanted
 	) is TypeName.Character
 	isHeld = wanted is in types.MembersOf(given).types or wanted is TypeName.Text and IsRecord(given)
-	isSpelled or isCode or isHeld or Steps(List(Text)).IsNarrowed(given, wanted, types)
+	isWrapped = HeldRecord(types).IsOther(given, wanted)
+	isSpelled or isCode or isHeld or isWrapped or Steps(List(Text)).IsNarrowed(given, wanted, types)
 Hold(type Text) Text
 	Paired.Hold("Label") is TypeName.Text and Paired.Hold("Labels") is "Labels"
 	Paired.Hold("Meter") is "Meter" and Paired.Hold("Couple") is "Couple"

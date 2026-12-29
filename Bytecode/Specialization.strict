@@ -82,12 +82,15 @@ Place(node Node, owner Text, argumentTypes Texts) Texts
 	Plain.Place(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
 	growing.Place(Node(NodeKind.MethodCall, "Grow", Passing), "Numbers", List(Text) + "Unknown") is ("Number")
 	growing.Place(Node(NodeKind.MethodCall, "Seek", Passing), "Numbers", List(Text) + "Unknown") is ("Generic")
+	constant grown = Node(NodeKind.MethodCall, "Grow", Passing)
+	growing.Place(grown, "List(Dictionary(Text, Number))", List(Text) + "Unknown") is ("Dictionary(Text, Number)")
 	types = values.inference.types
 	parameters = Parameters(node, owner, argumentTypes)
 	if parameters is ("Other") and PairParts(values).Hold(TypeEntry.ShortName(owner)) is TypeName.Text
 		return List(Text) + TypeEntry.ShortName(owner)
-	isKept = types.IsPlural(owner) and types.ResolvedType(owner, node.text, 1) is owner
-	isKept then ListFits(types).ReplaceGeneric(owner, parameters) else parameters
+	fits = ListFits(types)
+	isKept = fits.IsList(owner) and types.ResolvedType(owner, node.text, 1) is owner
+	isKept then fits.ReplaceGeneric(owner, parameters) else parameters
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"

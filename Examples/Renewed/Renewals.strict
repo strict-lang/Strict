@@ -1,0 +1,46 @@
+has mosaic
+constant sample = Renewals(Mosaic(Tessera(1, 2), Tessera(3, 4)))
+Turned Mosaic
+	sample.Turned is Mosaic(Tessera(3, 4), Tessera(1, 2))
+	sample.Turned.High.Left is 1
+	mutable turned = Mosaic(mosaic.Low, mosaic.High)
+	turned = Mosaic(turned.High, turned.Low)
+	turned
+Moved Mosaic
+	sample.Moved is Mosaic(Tessera(7, 8), Tessera(1, 2))
+	mutable moved = Mosaic(mosaic.Low, mosaic.High)
+	moved = Mosaic(Tessera(7, 8), moved.Low)
+	moved
+Kept Tessera
+	sample.Kept is Tessera(3, 4)
+	mutable changed = Mosaic(mosaic.Low, mosaic.High)
+	kept = changed.High
+	changed = Mosaic(changed.Low, changed.Low)
+	changed.High.Left is 1 then kept else changed.High
+Followed Tessera
+	sample.Followed is Tessera(0, 5)
+	mutable part = Tessera(1, 2)
+	mutable changed = Mosaic(part, mosaic.High)
+	for 2
+		part = changed.High
+		changed = Mosaic(Tessera(8, value), Tessera(value, 5))
+	part
+Swap(rucksack) Number
+	sample.Swap(Rucksack(Paver(5))) is 115
+	sample.Swap(Rucksack(Strap("ab", 7))) is 99
+	sample.Swap(Rucksack(Paver(1))) is 11
+	mutable changed = rucksack
+	if rucksack.high.Area > 3
+		changed = Rucksack(Strap("ab", 7))
+	changed.high.Area * 10 + rucksack.high.Area
+Exchange(rucksack) Number
+	sample.Exchange(Rucksack(Paver(5))) is 9
+	mutable outline = rucksack.high
+	outline = Strap("ab", 7)
+	outline.Area
+Extend(rucksacks) Number
+	sample.Extend((Rucksack(Paver(1)), Rucksack(Paver(2)))) is 14
+	mutable all = rucksacks
+	all = all + Rucksack(Strap("ab", 7))
+	for all
+		value.high.Area

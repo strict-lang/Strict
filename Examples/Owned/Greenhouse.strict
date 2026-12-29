@@ -1,0 +1,4 @@
+has cloche
+Area Number
+	Greenhouse(Cloche(Seedbed(2, 3))).Area is 6
+	cloche.Area

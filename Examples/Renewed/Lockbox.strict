@@ -1,0 +1,2 @@
+has count Number
+has held Dictionary(Text, Number)

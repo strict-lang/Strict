@@ -1,0 +1,20 @@
+has count Number
+constant cedar = (Tariff.Bands("b"), 5)
+constant gilded = Tariff.Gold(1)
+constant maple = Tariff.Hazel(0)
+constant fern = maple.Maximum(3)
+constant Rows = Row(3)
+constant jade = (5, Rows(1))
+Row(start Number) Numbers
+	Postage.Row(3) is (3, 4, 5, 6)
+	for 4
+		start + index
+Total Number
+	Postage(1).Total is 12
+	cedar(0) + cedar(1) + count
+Weight Number
+	Postage(2).Weight is 17
+	gilded + maple + count
+Bulk Number
+	Postage(3).Bulk is 19
+	fern + jade.Sum + count

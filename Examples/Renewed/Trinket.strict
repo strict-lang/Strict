@@ -1,0 +1,4 @@
+has hallmark
+Shown Text
+	Trinket(Hallmark(3)).Shown is "a6"
+	"a" + value

@@ -1,0 +1,8 @@
+has count Number
+constant Bands = Dictionary(("a", 9), ("b", 6))
+constant Gold = (5 + 6, 8)
+constant echo = 7
+constant Hazel = (echo, 4)
+Raised Number
+	Tariff(2).Raised is 9
+	count + echo

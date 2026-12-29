@@ -1,0 +1,10 @@
+mutable Rows Trellis
+Work Number
+	Arbor(Trellis((1, 2))).Work is 7
+	mutable total = 0
+	for 1
+		total = total + Rows.Stakes(1)
+	Rows.Stakes(1) = 5
+	for 1
+		total = total + Rows.Stakes(1)
+	total

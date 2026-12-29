@@ -1,0 +1,5 @@
+has side Number
+has Outline
+Area Number
+	Paver(2).Area is 4
+	side * side

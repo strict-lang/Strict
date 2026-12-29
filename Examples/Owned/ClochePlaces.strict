@@ -1,0 +1,37 @@
+has Spare Seedbed
+constant low = Seedbed(1, 2)
+constant high = Seedbed(3, 4)
+Sum(seedbed) Number
+	Sum(Cloche(low)) is 12 and Sum(high) is 34
+	ClochePlaces(Cloche(high)).Spare.down is 4
+	seedbed.across * 10 + seedbed.down
+Read(cloche) Number
+	Read(low) is 12 and Read(Greenhouse(Cloche(high))) is 34
+	cloche.seedbed.across * 10 + cloche.seedbed.down
+Uncover(cloche) Seedbed
+	Uncover(Cloche(low)) is low and Uncover(Cloche(high)).across is 3
+	cloche
+Cover(seedbed) Greenhouse
+	Cover(low).cloche.seedbed is low and Cover(high).cloche.seedbed.down is 4
+	seedbed
+Replace(cloche) Number
+	Replace(Cloche(low)) is 12
+	mutable kept = high
+	kept = cloche
+	kept.across * 10 + kept.down
+Renew(seedbed) Number
+	Renew(low) is 12
+	mutable kept = Cloche(high)
+	kept = seedbed
+	kept.seedbed.across * 10 + kept.seedbed.down
+Row(cloche) Seedbeds
+	Row(Cloche(low)) is (high, low) and Row(Cloche(low))(1).down is 2
+	mutable beds = List(Mutable(Seedbed))
+	beds.Add(high)
+	beds.Add(cloche)
+	beds
+Exchange(cloche) Number
+	Exchange(Cloche(low)) is 1234
+	mutable beds = (high, high)
+	beds(0) = cloche
+	Sum(beds(0)) * 100 + Sum(beds(1))

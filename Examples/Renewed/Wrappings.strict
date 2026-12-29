@@ -1,0 +1,40 @@
+has fathom
+constant deep = Wrappings(Fathom(9))
+Bits Numbers
+	deep.Bits is (11, 1, 10, 11)
+	(fathom or 2, fathom and 3, fathom xor 3, 2 or fathom)
+Measure(text) Number
+	deep.Measure(Nametag("abc")) is 3
+	deep.Measure("ab") is 2
+	text.Length
+Rename Text
+	deep.Rename is "cd"
+	"abc".IndexOf(Nametag("b")) is 1
+	Nametag("b") is in ("a", "b")
+	mutable text = "a"
+	text = Nametag("cd")
+	text
+Paints List(Enamel)
+	deep.Paints(1).color.Red is 4
+	deep.Paints(0).color is Color(1, 2, 3)
+	deep.Paints is not (Enamel(Color(1, 2, 3)), Enamel(Color(4, 5, 7)))
+	(Enamel(Color(1, 2, 3)), Enamel(Color(4, 5, 6)))
+Fill Number
+	deep.Fill is 2
+	mutable kept = List(Dictionary(Text, Number))
+	kept.Add(Lockbox(8, Dictionary(("a", 1), ("b", 2))))
+	kept(0)("b")
+Seek(text, depth Number) Number
+	deep.Seek("q", 2) is 2
+	deep.Seek("3", 6) is 9
+	deep.Seek("q", 6) is Error
+	deeper = text to Number
+	for 2
+		if value + depth is 7
+			return depth + deeper
+	depth
+Pass(outlines Dictionary(Text, Outline)) Dictionary(Text, Outline)
+	constant tiled = Dictionary(("a", Paver(3)))
+	deep.Pass(tiled) is tiled
+	deep.Pass(tiled) is not Dictionary(("a", Paver(4)))
+	outlines

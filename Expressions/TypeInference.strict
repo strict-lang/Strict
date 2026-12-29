@@ -303,13 +303,14 @@ BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(ToText, NoShape, NoShape) is TypeName.Text
 	NoInference.BinaryType(Parser(Tokenizer("3 + (4)").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	NoInference.BinaryType(Parser(Tokenizer("12 xor 10").Tokens).Parse, NoShape, NoShape) is TypeName.Number
+	Keys.BinaryType(Parser(Tokenizer("pair or 10").Tokens).Parse, Scope("pair", "Pair"), NoShape) is TypeName.Number
 	if node.text is "to"
 		return ConstructedType(node.children(1))
 	if node.text is in (Keyword.Then, Keyword.Else)
 		return ConditionalType(node, scope, current)
 	if node.children(0).Kind is NodeKind.Missing
 		return TypeOf(node.children(1), scope, current)
-	if node.text is in logical and TypeOf(node.children(0), scope, current) is TypeName.Number
+	if node.text is in logical and Composition(types).Unwrap(TypeOf(node.children(0), scope, current)) is TypeName.Number
 		return TypeName.Number
 	node.Precedence < Node.AdditivePrecedence then TypeName.Boolean else ArithmeticType(node, scope, current)
 ArithmeticType(node Node, scope Scope, current Scope) Text

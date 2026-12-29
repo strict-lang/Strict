@@ -1,0 +1,6 @@
+has word Text
+has extra Number
+has Outline
+Area Number
+	Strap("ab", 7).Area is 9
+	word.Length + extra

@@ -3,6 +3,7 @@ has isTestLine = false
 constant Plain = OperatorCodegen(ValueCodegen.Plain)
 constant Testing = OperatorCodegen(ValueCodegen.Plain, true)
 constant One = Node(NodeKind.Number, "1")
+constant keyedNumber = "Dictionary(Text, Number)"
 constant NoNode = Node(NodeKind.Identifier, "x")
 constant Characters = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Character", KnownTypes.NoMembers, Scope("+", "Text"), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Texts = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Text", KnownTypes.NoMembers, Scope(("+", "<"), ("Text", "Boolean")), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
@@ -106,7 +107,11 @@ IsBits(node Node, block CodeBlock) Boolean
 	Plain.IsBits(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty)
 	Plain.IsBits(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty) is false
 	ErrorCodegen.Plain.IsFailing(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty) is false
-	node.text is in (Keyword.And, Keyword.Or, Keyword.Xor) and values.TypeOf(node.children(0), block) is TypeName.Number
+	OperatorCodegen(ConversionCodegen.Stepped.values).IsBits(
+		Node(NodeKind.Binary, Keyword.Or, (Node(NodeKind.Call, "Step"), One)), CodeBlock.Empty)
+	if node.text is not in (Keyword.And, Keyword.Or, Keyword.Xor)
+		return false
+	Composition(values.inference.types).Unwrap(values.TypeOf(node.children(0), block)) is TypeName.Number
 HasOperator(type Text, operator Text) Boolean
 	Texts.HasOperator(TypeName.Text, "<")
 	Texts.HasOperator(TypeName.Text, "+") is false
@@ -170,18 +175,19 @@ IsMismatched(node Node, block CodeBlock) Boolean
 	Plain.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Any")) is false
 	Paired.IsMismatched(listedIsOne, CodeBlock.Empty.Declare("x", "Duo"))
 	Hashes.IsMismatched(Parser(Tokenizer("Hash(1) is Hash(\"a\")").Tokens).Parse, CodeBlock.Empty) is false
+	Plain.IsMismatched(nestedIs, CodeBlock.Empty.Declare("x", keyedNumber).Declare("y", "Dictionary(Text, Byte)")) is false
+	Plain.IsMismatched(nestedIs, CodeBlock.Empty.Declare("x", keyedNumber).Declare("y", "Dictionary(Text, Text)"))
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
 	left = values.TypeOf(node.children(0), block)
 	right = values.TypeOf(node.children(1), block)
 	if left is right
 		return false
-	isInstance = left.IndexOf("(") > 0 and right.IndexOf("(") > 0
 	types = values.inference.types
-	isMethodGeneric = "Generic" is in types.ParametersOf(left, "from types", -1)
-	base = types.BaseName(left)
-	isAlike = isMethodGeneric or base is TypeName.List and (left + right).IndexOf(" or ") > 0
-	isOther = isInstance and isAlike is false and base is types.BaseName(right)
+	isPlain = left.IndexOf("(") < 1 or right.IndexOf("(") < 1 or types.BaseName(left) is not types.BaseName(right)
+	isAlike = isPlain or "Generic" is in types.ParametersOf(left, "from types", -1)
+	fits = HiddenType(values.inference).Values
+	isOther = isAlike is false and fits.IsWrong(left, right) and fits.IsWrong(right, left)
 	joins = TextJoins(values.inference)
 	apart = joins.Differ(node, left, right) + joins.Several(node, (left, right), block.scope)
 	isOther or values.IsMethodCall(node.children(1), block) is false and apart is not ""

@@ -119,6 +119,8 @@ Quote(texts Texts) Texts
 Join(expressions Texts, type Text) Text
 	Settings.Join(("a", "b"), TypeName.Text) is "(a, b)"
 	Settings.Join(List(Text) + "1", "Number") is "List(Number) + 1"
+	Settings.Join(List(Text) + "a + b", TypeName.Text) is "List(Text) + (a + b)"
 	if expressions.Length is 1
-		return "List(" + type + ") + " + expressions.First
+		single = expressions.First
+		return "List(" + type + ") + " + (single.IndexOf(" + ") < 0 then single else "(" + single + ")")
 	"(" + Text.Combine(expressions, ", ") + ")"

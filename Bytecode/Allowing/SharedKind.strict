@@ -1,23 +1,56 @@
 has types KnownTypes
 constant Checking = SharedKind(BranchTypes.Traited)
 constant Loaded = CodeBlock.Empty.Declare("check", "Checker").Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "check"))
+constant iterated = "Iterator"
+constant Holding = SharedKind(
+	KnownTypes(
+		("Checker", "Crate", "Pallet", TypeName.Number, iterated),
+		(
+			KnownTypes.NoMembers,
+			Scope("held", "Checker"),
+			Scope("crate", "Crate"),
+			Scope("iterator", iterated),
+			KnownTypes.NoMembers
+		),
+		(BranchTypes.Checks, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, Scope(" trait", "true"))
+	)
+)
 constant Opened = Checking.Mark("Hold(check Checker, limit Number)", "Hold(check Guard, limit Number)")
 constant opening = "List("
 constant shown = "true"
 constant mixed = " mixed"
 constant started = " started"
 constant Mixing = BodyParser("Run", "\tmutable kept = check", "\tkept = limit").Method(1)
-Kind(type Text) Text
+Kind(type Text, isHeld = true) Text
 	Checking.Kind("Checker") is "Checker" and Checking.Kind("Desk") is ""
 	Checking.Kind("Checkers") is "List(Checker)" and Checking.Kind("List(Desk)") is ""
 	elements = ListFits(types).Elements(type)
 	if elements.Length is 1
-		kind = Kind(elements.First)
+		kind = Kind(elements.First, isHeld)
 		return kind is "" then "" else opening + kind + ")"
-	types.ParameterScope(type).TypeOf(" trait") is "" then "" else type
+	IsTrait(type) or isHeld and IsHolding(type, 0) then type else ""
+IsTrait(type Text) Boolean
+	Checking.IsTrait("Checker") and Checking.IsTrait("Desk") is false
+	types.ParameterScope(type).TypeOf(" trait") is not ""
+IsHolding(type Text, depth Number) Boolean
+	Holding.IsHolding("Crate", 0) and Holding.IsHolding("Crate(Guard)", 0) is false
+	Holding.IsHolding("Pallet", 0) and Holding.IsHolding("Pallet", 3) is false and Holding.Kind("Crate") is "Crate"
+	Holding.Kind("Crate", false) is "" and Holding.Kind("List(Crate)") is "List(Crate)"
+	Holding.IsHolding("Checker", 0) is false and Checking.IsHolding("Desk", 0) is false
+	Holding.IsHolding(TypeName.Number, 0) is false
+	if depth > 2 or type.IndexOf("(") >= 0 or types.IsPlural(type)
+		return false
+	members = types.MembersOf(type)
+	for members.types
+		if value is not in (members.names(index), iterated) and (IsTrait(value) or IsHolding(value, depth + 1))
+			return true
+	false
 Keep(name Text, scope Scope, type Text, isMutable Boolean) Scope
 	Checking.Keep("check", Loaded.scope, "Checker", false).TypeOf("check" + ScopeMarker.Declared) is "Checker"
 	Checking.Keep("desk", Loaded.scope, "Desk", true) is Loaded.scope
+	Holding.Keep("held", Scope("held", "Crate"), "Crate", true).names.Length is 1
+	Holding.Keep("held", Scope("held", "Crate(Guard)"), "Crate", true).TypeOf("held") is "Crate"
 	constant guarded = Scope("held", "Guard")
 	Checking.Keep("held", guarded, "Checker", true).TypeOf("held") is "Checker"
 	Checking.Keep("held", guarded, "Checker", false).TypeOf("held") is "Guard"
@@ -25,9 +58,10 @@ Keep(name Text, scope Scope, type Text, isMutable Boolean) Scope
 	kind = Kind(type)
 	own = scope.TypeOf(name)
 	isLoose = IsLoose(kind) and scope.TypeOf(name + mixed) is ""
-	if kind is "" or isLoose and Kind(own) is not ""
+	isOwn = Kind(own, false) is ""
+	if kind is "" or isLoose and isOwn is false or isOwn and own is kind
 		return scope
-	if Kind(own) is "" and (isLoose or isMutable is false)
+	if isOwn and (isLoose or isMutable is false)
 		return scope.With(ScopeMarker.General, shown).With(name + ScopeMarker.General, kind)
 	held = scope.With(ScopeMarker.Declared, shown).With(name + ScopeMarker.Declared, kind)
 	held.With(name, IsLoose(kind) then own else kind)
