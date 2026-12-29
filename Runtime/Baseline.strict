@@ -155,7 +155,7 @@ IsReaching(method MethodEntry, reaching Texts) Boolean
 Reach(types List(TypeEntry)) Texts
 	Sampled.Reach(List(TypeEntry) + Rolling) is ("Number.Random")
 	Sampled.Reach(Reading) is ("File.ReadLines")
-	Sampled.Reach(Used).Length is 0 and Sampled.Reach(Specialized).Length is 0
+	Sampled.Reach(Used) is ("File.ReadLines") and Sampled.Reach(Specialized).Length is 0
 	mutable reached = List(Mutable(Text))
 	if types.Length is 0
 		return reached
@@ -168,7 +168,7 @@ Mark(types List(TypeEntry))
 	Marked.Mark(Reading) is not Error and NamedFiles.IsRerun(Marked.mutants.path)
 	Marked.Mark(List(TypeEntry) + Placed) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists
 	NamedFiles.IsRerun(Marked.mutants.path) is false
-	Marked.Mark(Used) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists is false
+	Marked.Mark(Specialized) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists is false
 	rerun = File(NamedFiles.Rerun(mutants.path))
 	reached = Reach(types)
 	mark = reached is Placing then Directory.Current else ""

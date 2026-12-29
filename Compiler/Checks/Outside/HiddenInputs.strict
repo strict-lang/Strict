@@ -1,0 +1,51 @@
+constant name = "Inputs"
+constant seconds = CommandLimit.Scale(60)
+constant count = 9
+constant ending = ".strict"
+constant first = "abc"
+constant reading = "File(\"" + Rows + "\").ReadText"
+constant parts = (
+	"Table|has number\nconstant Rows = " + reading + "\nconstant Same = Rows\nRead Text\n\t" + reading,
+	"Loaded|has text\nfrom(path Text)\n\ttext = File(path).ReadText",
+	"Holder|has loaded = Loaded(\"" + Rows + "\")\nLength Number\n\tloaded.text.Length",
+	"Asked|has number\nSize(given = Table.Rows) Number\n\tgiven.Length",
+	"Middle|has number\nCount Number\n\tTable(1).Read.Length * number",
+	"Chain|has number\nconstant Far = Table.Same.Length\nconstant Built = Middle(1).Count",
+	"Source|Give Text",
+	"FileSource|has Source\nhas number\nGive Text\n\tTable(1).Read",
+	"Taker|has source Source\nTaken Number\n\tsource.Give.Length",
+	"Sources|has number\nconstant Files = List(FileSource) + FileSource(1)\nTotal Number\n\tmutable sum = 0" +
+		"\n\tfor Files\n\t\tsum = sum + Taker(value).Taken\n\tsum"
+)
+constant askers = (
+	"Table.Rows.Length",
+	"Table(1).Read.Length",
+	"Holder.Length",
+	"Asked(1).Size",
+	"Chain.Far",
+	"Chain.Built",
+	"Taker(FileSource(1)).Taken",
+	"Sources(1).Total"
+)
+Judge slow
+	Directory.Delete(name)
+	Directory.Create(name)
+	for count
+		Write("Plain" + value, "Go Number\n\tGo is 1\n\t1")
+	for parts
+		Write(value.Split("|").First, value.Split("|").Last)
+	for askers
+		Write("Asker" + index, "Go Boolean\n\tGo\n\t" + value + " is 3")
+	Expect(first, 0)
+	Expect(first, 0)
+	Expect(first + "d", askers.Length)
+	Directory.Delete(name)
+Rows = name + "/rows.csv"
+Write(type Text, content Text)
+	File(name + "/" + type + ending).Write(content)
+Expect(content Text, wanted Number) slow
+	File(Rows).Write(content)
+	ran = Process.RunTool(CheckTests.Tool, "test " + name + " unit", seconds)
+	red = ran.Output.Split("Test failed: Go in Go at ").Length - 1
+	if (red is wanted and (wanted > 0 then ran.exitCode > 0 else ran.exitCode is 0)) is false
+		return Error("RedTestHidden: " + red + " of " + wanted + " are red with " + content + " in " + ran.Output + ran.error)

@@ -44,6 +44,7 @@ Judge slow
 	StartedTests("Started").Judge
 	UntoldTests("Untold").Judge
 	RedTests.Judge
+	HiddenInputs.Judge
 Expect(program Text) slow
 	old = Output(program, older)
 	new = Output(program, "")
