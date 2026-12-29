@@ -126,7 +126,9 @@ NotIterable(scoped ScopedStatement, current Scope) Text
 IsIterable(type Text) Boolean
 	Counting.IsIterable("Text")
 	Counting.IsIterable("Boolean") is false
-	Counting.IsIterable("Count") is false
+	Counting.IsIterable("Count") is false and Counting.IsIterable("Unknowns") is false
+	constant named = KnownTypes(unknownText, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	FileCheck(TypeInference(named, KnownTypes.NoMembers), "A").IsIterable("Unknowns")
 	Counting.Unknown(ScopedStatement(Node(NodeKind.Invalid, "Broken: x"), Counted, 0), Counted) is "Broken: x"
 	enumerating.IsIterable("A") and Looping.IsIterable("Count")
 	Counting.NotIterable(whileFlag, Flagged) is "" and Counting.NotIterable(otherLoop, Flagged) is ""
@@ -134,7 +136,8 @@ IsIterable(type Text) Boolean
 	Counting.NotIterable(CountLoop, Counted) is "NotIterable: count is a Count"
 	element = inference.types.ElementType(type)
 	iterated = inference.types.ElementType(inference.types.MethodsOf(type).TypeOf(Keyword.For))
-	element is not unknownText or iterated is not unknownText or inference.Enumerate(type).Length > 0
+	isOwn = type is unknownText + "s" and inference.types.IsKnown(unknownText)
+	isOwn or element is not unknownText or iterated is not unknownText or inference.Enumerate(type).Length > 0
 UnknownMethods(node Node, scope Scope, current Scope) Texts
 	Counting.UnknownMethods(missingCall.statement, Counted, KnownTypes.NoMembers) is ("MethodNotFound: Count.Missing")
 	mutable unknown = UnknownMembers(node)
