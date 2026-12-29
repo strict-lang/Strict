@@ -20,8 +20,14 @@ Before(loop Node, body Node, block CodeBlock) CodeBlock
 		known = Settle(value, known)
 	mutable marked = block
 	for known.scope.names
-		marked = IsPending(value, known) then Mark(value, known, marked) else Settle(value, marked)
+		marked = IsPending(value, known) then Mark(value, known, marked) else Loosen(value, known, Settle(value, marked))
 	marked
+Loosen(name Text, known CodeBlock, settled CodeBlock) CodeBlock
+	constant either = CodeBlock.Empty.Declare("a", "Number or Text")
+	Sample.Loosen("a", either, CodeBlock.Empty).scope.TypeOf("a") is "Number or Text"
+	Sample.Loosen("a", CodeBlock.Empty.Declare("a", TypeName.Number), CodeBlock.Empty) is CodeBlock.Empty
+	type = known.scope.TypeOf(name)
+	CertainRun.IsLoose(type) then settled.Declare(name, type) else settled
 Mark(name Text, known CodeBlock, marked CodeBlock) CodeBlock
 	Sample.Mark("a", CodeBlock.Empty.Declare("a", TypeName.Number), CodeBlock.Empty).scope.TypeOf("a") is TypeName.Number
 	ErrorScope(values).Fallible(name, marked.Declare(name, known.scope.TypeOf(name)))

@@ -1,0 +1,25 @@
+constant least = 4
+Tell(items List(Number or Text)) Text
+	Lading.Tell((3, "ab")) is "(ab, ab)16"
+	Lading.Tell(("ab", 3)) is "(3, 3)0"
+	kept = items(1)
+	text = (kept, kept) to Text
+	mutable total = 0
+	for 2
+		if kept is Text
+			total = total + kept.Length * least
+	text + total
+Mark(count Number, haul) Text
+	Lading.Mark(1, Mingled(2)) is "1n1n14"
+	Lading.Mark(2, Mingled(2)) is "ababtabt4"
+	kept = Pick(count)
+	mutable text = kept to Text
+	for 2
+		text = text + (kept is Text then kept + "t" else "n" + kept)
+	text + haul.Load
+Pick(count Number) Number or Text
+	Lading.Pick(2) is "ab"
+	Lading.Pick(1) is 1
+	if count > 1
+		return "ab"
+	count
