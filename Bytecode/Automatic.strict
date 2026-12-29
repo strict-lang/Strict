@@ -24,6 +24,7 @@ constant path = "(value to Text).Substring(1, (value to Text).Length - 2)"
 constant variable = "\tList(Variable) + Variable(\"path\", \"Text\" to Type, "
 constant filed = (variable + path + ")", "\t\"File(\\\"\" + " + path + " + \"\\\")\"", "\tHashCode(value to Text)")
 constant isNearlyEqual = "IsNearlyEqual"
+constant compared = "testOther"
 Lines(names Texts) Texts
 	Point.Lines(List(Text)) is Point.lines
 	Point.Lines(Names).Length is 12
@@ -70,14 +71,14 @@ Generate(name Text) Texts
 		return name is code then List(Text) + codeHeader + Coded else List(Text) + toHashCode + Hashed
 	name is isNearlyEqual then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
 Closed Texts
-	Point.Closed.First is "IsNearlyEqual(other Point) Boolean"
+	Point.Closed.First is "IsNearlyEqual(testOther Point) Boolean"
 	Point.Closed.Last is "\ttestEqual0"
 	Point.Closed(1) is "\tmutable testEqual0 = true"
 	Outer.instantiation is Instantiation(Closeness.Nested.types) and Outer.lines is ("has inner Inner")
-	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(other.inner)"
-	Point.Lines(List(Text) + isNearlyEqual).Index("IsNearlyEqual(other Point) Boolean") is 12
-	mutable closed = List(Text) + ("IsNearlyEqual(other " + instance + ") Boolean")
-	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
+	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(testOther.inner)"
+	Point.Lines(List(Text) + isNearlyEqual).Index("IsNearlyEqual(testOther Point) Boolean") is 12
+	mutable closed = List(Text) + ("IsNearlyEqual(" + compared + " " + instance + ") Boolean")
+	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", compared, instance)
 		closed = closed + ("\t" + value)
 	closed + "\ttestEqual0"
 Validations Nodes

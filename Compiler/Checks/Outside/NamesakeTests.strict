@@ -2,10 +2,13 @@ has tool Text
 constant seconds = CommandLimit.Scale(60)
 constant north = "North"
 constant south = "South"
+constant near = "Near"
 constant priced = "has number\nPrice Number\n\tMug(2).Price is WANTED\n\tnumber * FACTOR"
 constant measured = "has label Text\nPrice Number\n\tMug(\"four\").Price is WANTED\n\tlabel.Length * FACTOR"
 constant summed = "has count Number\nSum Number\n\tStall(2).Sum is WANTED\n\tMug(count).Price * count"
 constant joined = "has name Text\nSum Number\n\tKiosk(\"ab\").Sum is WANTED\n\tMug(name + \"c\").Price + name.Length"
+constant tiled = "has size Number\nconstant other = Cup(\"b\")\nShow Text\n\tTile(2).Show is \"b2\"\n\tother.label + size"
+constant shelved = "has tile Tile\nMoved Shelf\n\tShelf(Tile(1)).Moved is Shelf(Tile(1))\n\tvalue"
 constant wanted = "WANTED"
 constant firstSum = 12
 constant raisedSum = 20
@@ -19,6 +22,7 @@ Judge slow
 	Part
 	Join
 	Refuse
+	Compare
 	Directory.Change(home)
 Part slow
 	Write(north, (priced, summed), (3, 6, firstSum))
@@ -35,6 +39,12 @@ Refuse slow
 	Write(south, (measured, joined), (2, 8, 8))
 	Write(north, (priced, summed), (3, 6, raisedSum))
 	Expect(".", 1, (failed + raised, "got: 12", "All tests passed in ./South/Kiosk.strict"))
+Compare slow
+	Directory.Create(near)
+	File(near + "/Cup.strict").Write("has label Text")
+	File(near + "/Tile.strict").Write(tiled)
+	File(near + "/Shelf.strict").Write(shelved)
+	Expect(near + "/Shelf.strict", 0, List(Text) + "All tests passed in Near/Shelf.strict", " native")
 Write(folder Text, sources Texts, numbers Numbers) slow
 	NamesakeTests("").Write("obj/output/NamesakeTests", (priced, summed), (3, 6, firstSum)) is not Error
 	File("obj/output/NamesakeTests/Mug.strict").ReadText is "has number\nPrice Number\n\tMug(2).Price is 6\n\tnumber * 3"
@@ -44,8 +54,8 @@ Write(folder Text, sources Texts, numbers Numbers) slow
 	user = folder is south then "Kiosk" else "Stall"
 	File(folder + "/Mug.strict").Write(mug.Replace(wanted, "" + numbers(1)))
 	File(folder + "/" + user + ".strict").Write(sources.Last.Replace(wanted, "" + numbers.Last))
-Expect(folder Text, code Number, shown Texts) slow
-	ran = Process.RunTool(tool, "test " + folder + " unit", seconds)
+Expect(folder Text, code Number, shown Texts, way = " unit") slow
+	ran = Process.RunTool(tool, "test " + folder + way, seconds)
 	mutable missing = ran.exitCode is code then "" else "exit " + ran.exitCode
 	for shown
 		missing = value is in ran.Output then missing else missing + " " + value
