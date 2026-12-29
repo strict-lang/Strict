@@ -99,9 +99,13 @@ Start(arguments Texts) Number native
 	Sample.Start(("Sample", "one")) is 5
 	StepImage(StepProgram.Read(Text.Combine(arguing, "\n")).Packed).Start(("Sample", "one", "two")) is 3
 	StepImage(missing).Start("Sample") is Error("MissingLibrary: obj/output/MissingSteps.dll")
-	problem = StepCode.Connect > 0 then Load else "NoRuntime"
-	if problem is not ""
-		return Error(problem)
+	problem = Opened
+	problem is "" then Launch(arguments) else Error(problem)
+Opened Text native
+	Sample.Opened is "" and StepImage(missing).Opened is not ""
+	StepCode.Connect > 0 then Load else "NoRuntime"
+Launch(arguments Texts) Number native
+	Sample.Opened is "" and Sample.Launch(("Sample", "one", "two")) is 5
 	mutable count = 0
 	for arguments
 		count = StepCode.Give(value)

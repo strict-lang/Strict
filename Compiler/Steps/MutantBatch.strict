@@ -1,0 +1,75 @@
+has tests StepTests
+has limit = 3
+constant together = 8
+constant Named = "mutant:"
+constant grace = 2.7
+constant marker = "Change tried, exit "
+constant open = ProcessResult(Number.NotFound, "", "")
+constant Sample = MutantBatch(StepTests("obj/output/NoMutants"))
+constant ended = ProcessResult(
+	5,
+	"Test passed: a\n" + marker + "0\nTest failed: b\n" + marker + "1\nTest passed: c",
+	"x"
+)
+Results(numbers Numbers, lanes Number) List(ProcessResult) slow
+	Sample.Results((1, 2, 3), 1).Length is 3 and Sample.Results((1, 2, 3), 1).Last.HasFailed
+	groups = Groups(numbers, lanes)
+	options = ToolOptions(limit * together, limit = lanes)
+	ran = Process.RunToolBatch(tests.Parts.executable, Arguments(groups, limit - grace), options)
+	mutable results = List(Mutable(ProcessResult))
+	for groups
+		results = results + Split(ran(index), value.Length)
+	left = Leave(numbers, results)
+	left.Length is 0 then results else Fill(results, Results(left, lanes))
+Groups(numbers Numbers, lanes Number) List(Numbers)
+	Sample.Groups((1, 2, 3), 2) is ((1, 2), (3))
+	Sample.Groups(List(Number) + 7, 16) is (List(Numbers) + (List(Number) + 7))
+	Sample.Groups(List(Number), 2).Length is 0
+	size = (numbers.Length / lanes).Ceiling.Clamp(1, together)
+	for (numbers.Length / size).Ceiling
+		numbers.Slice(value * size, size.Minimum(numbers.Length - value * size))
+Arguments(groups List(Numbers), quota Number) Texts slow
+	Sample.Arguments(List(Numbers) + (7, 9), 0.5).First.EndsWith("NoMutants.steps\" mutant:7,9:0.5")
+	lead = tests.Parts.lead + Named
+	for groups
+		lead + Text.Combine(value to Texts, ",") + ":" + quota
+Split(ran ProcessResult, count Number) List(ProcessResult)
+	Sample.Split(ended, 4).First is ProcessResult(0, "Test passed: a", "")
+	Sample.Split(ended, 4)(1) is ProcessResult(1, "Test failed: b", "")
+	Sample.Split(ended, 4)(2) is ProcessResult(5, "Test passed: c", "x") and Sample.Split(ended, 4).Last is open
+	parts = ran.Output.Split(marker)
+	for count
+		own = index < parts.Length then Strip(parts(index), index) else ""
+		isEnded = index + 1 < parts.Length
+		late = index + 1 is parts.Length then ProcessResult(ran, Output = own) else open
+		isEnded then ProcessResult(Code(parts(index + 1)), own, "") else late
+Code(part Text) Number
+	Sample.Code("12\nTest passed: a") is 12
+	part.Lines.First.Trim to Number
+Strip(part Text, at Number) Text
+	Sample.Strip("1\na\nb", 1) is "a\nb" and Sample.Strip("a\n", 0) is "a"
+	(at is 0 then part else part.Substring(part.Lines.First.Length)).Trim
+Leave(numbers Numbers, results List(ProcessResult)) Numbers
+	Sample.Leave((4, 5), (ProcessResult(0, "", ""), open)) is (5)
+	for numbers
+		if results(index) is open
+			value
+Fill(results List(ProcessResult), later List(ProcessResult)) List(ProcessResult)
+	constant one = ProcessResult(1, "", "")
+	Sample.Fill((one, open, open), (ProcessResult(2, "", ""), one)) is (one, ProcessResult(2, "", ""), one)
+	mutable at = -1
+	for results
+		at = value is open then at + 1 else at
+		value is open then later(at) else value
+Launch(image StepImage, arguments Texts, asked Text) Number native
+	Sample.Launch(StepImage.Sample, List(Text) + "Sample", "mutant:4,5:9") is 0
+	Sample.Launch(StepImage("library obj/output/MissingSteps.dll"), List(Text) + "a", "mutant:4:9") is Error
+	problem = image.Opened
+	if problem is not ""
+		return Error(problem)
+	parts = asked.Split(":")
+	seconds = parts.Last to Number
+	for parts(1).Split(",") to Numbers
+		ignore(StepCode.Vary(value, seconds))
+		logger.Log(marker + image.Launch(arguments))
+	0

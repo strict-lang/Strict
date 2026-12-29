@@ -9,4 +9,5 @@ Digest(text Text) Text
 Enter(name Text, inputs Numbers) Number
 Give(argument Text) Number
 Launch(name Text) Number
+Vary(number Number, seconds Number) Number
 Connect Number

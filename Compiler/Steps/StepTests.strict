@@ -48,6 +48,9 @@ Launch(arguments Texts) Number native
 	if File(base).Exists is false
 		return Error("NoSteps: " + base)
 	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
-	StepImage(File(base).ReadText).Start(
-		CandidateJudge.Enter(MutantJudge.Enter(Allow(arguments.Slice(1, arguments.Length - 1))))
+	given = Allow(arguments.Slice(1, arguments.Length - 1))
+	image = StepImage(File(base).ReadText)
+	isBatch = given.Length > 0 and given.Last.StartsWith(MutantBatch.Named)
+	isBatch then MutantBatch(value).Launch(image, MutantJudge.Enter(given), given.Last) else image.Start(
+		CandidateJudge.Enter(given)
 	)

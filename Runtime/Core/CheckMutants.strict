@@ -4,6 +4,14 @@ constant Made = "/Fives.strict: 1 mutants in 1 method: 1 killed, "
 constant fivesCode = ("has number", "Five Number", "	Fives(1).Five is 6", "	number + 5")
 constant fivesChanged = ("has number", "Five Number", "	Fives(1).Five is 17", "	number + 16")
 constant usesCode = ("has number", "Sum Number", "	Uses(1).Sum is 1 + Fives(0).Five", "	number + Fives(0).Five")
+constant together = ("set STRICT_SERVER=0&& set STRICT_THREADS=2&& ", "STRICT_SERVER=0 STRICT_THREADS=2 ")
+constant sumsCode = (
+	"has number",
+	"Sum Number",
+	"	Sums(1).Sum is 24",
+	"	Sums(0).Sum is 2 and Sums(-2).Sum is -4",
+	"	number > 0 then number + 5 + 6 * 3 else number * 3 + 2"
+)
 constant fivesStrict = "/Fives.strict"
 constant usesName = "Uses"
 constant fivesStrictUnitMutations = "Fives.strict unit mutations"
@@ -27,6 +35,11 @@ CheckKept slow
 	CheckTests.CheckPass(Test("Fives.strict"), Made, "NoKeptResult")
 	CheckTests.CheckPass(Test("Fives.strict"), Made, "KeptResult")
 	CheckTests.CheckPass(Test(fivesStrictUnitMutations), Made, "SampleReplaysWhole")
+	CheckTogether
+CheckTogether slow
+	File(Folder + "/Sums.strict").Write(sumsCode)
+	many = Test("Sums.strict mutations", together)
+	CheckTests.CheckPass(many, "6 killed, 0 timed out, 0 stopped by an error", "ManyInOneProcess")
 CheckChanged slow
 	CheckTests.CheckPass(Test("Uses.strict"), " 0 survived", "UserMutants")
 	kept = File(MutationFile(usesName)).ReadText
@@ -35,5 +48,5 @@ CheckChanged slow
 	if File(MutationFile(usesName)).ReadText is kept
 		return Error("MutationsKeptForChangedDependency")
 	CheckTests.CheckPass(Test(fivesStrictUnitMutations), "(a sample: Five)", "Sample")
-Test(arguments Text) ProcessResult slow
-	CheckTests.RunTests("test " + Folder + "/" + arguments, CheckTests.Alone)
+Test(arguments Text, variables = CheckTests.Alone) ProcessResult slow
+	CheckTests.RunTests("test " + Folder + "/" + arguments, variables)

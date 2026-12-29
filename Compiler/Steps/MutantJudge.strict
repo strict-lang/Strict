@@ -2,12 +2,10 @@ has mutants Mutants
 has methods List(MethodEntry)
 has starts Numbers
 has tests StepTests
-constant Named = "mutant:"
 constant Variable = "STRICT_MUTANT"
 constant Memory = 2147483648
 constant Processes = 100
 constant patience = 3
-constant grace = 2.7
 constant passed = "Test passed: 1 is 1 in Twice at Doubler.strict:line 2 (40 ms)"
 constant Passing = ProcessResult(0, passed + "\n" + passed, "")
 constant failing = ProcessResult(1, "Test failed: 1 is 2 in Twice at Doubler.strict:line 2 (0 ms)", "")
@@ -31,18 +29,11 @@ Verdicts(numbers Numbers, limit Number) Texts slow
 		Verdict(ran(index), value)
 Run(numbers Numbers, limit Number) List(ProcessResult) slow
 	Sample.Run((1, 2), 9).Length is 2 and Sample.Run((1, 2), 9).First.HasFailed
-	lanes = (ServerFamily.Threads / 2).Floor.Clamp(1, 16)
-	Process.RunToolBatch(tests.Parts.executable, Arguments(numbers, limit - grace), ToolOptions(limit, limit = lanes))
-Arguments(numbers Numbers, quota Number) Texts slow
-	Sample.Arguments(List(Number) + 7, 0.5).First.EndsWith("NoMutants.steps\" mutant:7:0.5")
-	lead = tests.Parts.lead
-	for numbers
-		lead + Named + value + ":" + quota
+	MutantBatch(tests, limit).Results(numbers, (ServerFamily.Threads / 2).Floor.Clamp(1, 16))
 Enter(arguments Texts) Texts
 	Sample.Enter(("a.steps", "0", "2")) is ("a.steps", "0", "2")
-	if arguments.Length is 0 or arguments.Last.StartsWith(Named) is false
+	if arguments.Length is 0 or arguments.Last.StartsWith(MutantBatch.Named) is false
 		return arguments
-	Process.ChangeVariable(Variable, arguments.Last.Substring(Named.Length))
 	Process.ChangeVariable(ToolRunner.SlowSetting, ToolRunner.Told)
 	ignore(TestBudget.Hold(Memory, Processes))
 	arguments.Slice(0, arguments.Length - 1)

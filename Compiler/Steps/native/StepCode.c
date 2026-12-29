@@ -39,6 +39,11 @@ typedef int kept_place;
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <direct.h>
+#define environ _environ
+#define getcwd _getcwd
+#define chdir _chdir
+#define strdup _strdup
 #elif !defined(__wasm__)
 #include <dlfcn.h>
 #include <errno.h>
@@ -329,28 +334,56 @@ HANDLER(ask)
    its number and the seconds of processor time it may use, a change that never ends is stopped by them on a busy machine
    as well as on an idle one */
 static double variant = -1;
-static double variant_seconds = 0;
+static volatile double variant_seconds = 0, variant_ends = 1e300;
 #ifdef _WIN32
-static DWORD WINAPI watch_variant(void* unused)
+static double used_seconds(void)
 {
 	FILETIME made, ended, kernel, user;
+	if (!GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user))
+		return 0;
+	return ((((unsigned long long)kernel.dwHighDateTime + user.dwHighDateTime) << 32) + kernel.dwLowDateTime +
+		user.dwLowDateTime) * 1e-7;
+}
+static double now_seconds(void) { return GetTickCount64() * 1e-3; }
+static DWORD WINAPI watch_variant(void* unused)
+{
 	(void)unused;
 	for (;; Sleep(20))
-		if (GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user) &&
-			((((unsigned long long)kernel.dwHighDateTime + user.dwHighDateTime) << 32) + kernel.dwLowDateTime +
-			user.dwLowDateTime) * 1e-7 > variant_seconds)
+		if (used_seconds() > variant_seconds || now_seconds() > variant_ends)
 			TerminateProcess(GetCurrentProcess(), 124);
 }
 #else
+static double used_seconds(void)
+{
+	struct timespec used;
+	return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &used) == 0 ? used.tv_sec + used.tv_nsec * 1e-9 : 0;
+}
+static double now_seconds(void)
+{
+	struct timespec now;
+	return clock_gettime(CLOCK_MONOTONIC, &now) == 0 ? now.tv_sec + now.tv_nsec * 1e-9 : 0;
+}
 static void* watch_variant(void* unused)
 {
-	struct timespec used, pause = { 0, 20000000 };
+	struct timespec pause = { 0, 20000000 };
 	(void)unused;
 	for (;; nanosleep(&pause, 0))
-		if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &used) == 0 && used.tv_sec + used.tv_nsec * 1e-9 > variant_seconds)
+		if (used_seconds() > variant_seconds || now_seconds() > variant_ends)
 			_exit(124);
 }
 #endif
+static void start_watch(void)
+{
+#ifdef _WIN32
+	HANDLE thread = CreateThread(0, 0, watch_variant, 0, 0, 0);
+	if (thread)
+		CloseHandle(thread);
+#else
+	pthread_t thread;
+	if (pthread_create(&thread, 0, watch_variant, 0) == 0)
+		pthread_detach(thread);
+#endif
+}
 static NOT_INLINE void read_variant(void)
 {
 	char setting[64] = "";
@@ -364,17 +397,7 @@ static NOT_INLINE void read_variant(void)
 	if (*rest == ':')
 		variant_seconds = strtod(rest + 1, 0);
 	if (variant_seconds > 0)
-	{
-#ifdef _WIN32
-		HANDLE thread = CreateThread(0, 0, watch_variant, 0, 0, 0);
-		if (thread)
-			CloseHandle(thread);
-#else
-		pthread_t thread;
-		if (pthread_create(&thread, 0, watch_variant, 0) == 0)
-			pthread_detach(thread);
-#endif
-	}
+		start_watch();
 }
 HANDLER(variant)
 {
@@ -1252,12 +1275,15 @@ STRICT_EXPORT void StepCode_Know(const char* names, void* const* addresses, int6
 }
 static int digit(char letter) { return letter <= '9' ? letter - '0' : (letter & 0xDF) - 'A' + 10; }
 /* Makes a value of the program: "bytes" with \\0A for one of them, 40 for that many empty bytes, else a number as in a step */
-static void* placed(const char* text)
+static size_t place_size(const char* text)
+{
+	return (*text >= '0' && *text <= '9' ? (size_t)atoll(text) : strlen(text)) + sizeof(cell);
+}
+static void* fill(char* place, const char* text)
 {
 	size_t size = strlen(text), used = 0;
 	cell none[1];
 	assembly made = { 0, none };
-	char* place = (char*)calloc((*text >= '0' && *text <= '9' ? (size_t)atoll(text) : size) + sizeof(cell), 1);
 	if (*text == '"')
 		for (const char* at = text + 1; at < text + size - 1; at++)
 			if (*at == '\\' && at + 2 < text + size - 1)
@@ -1273,6 +1299,89 @@ static void* placed(const char* text)
 		*(cell*)place = none[0];
 	}
 	return place;
+}
+static void* placed(const char* text) { return fill((char*)calloc(place_size(text), 1), text); }
+static int is_named_in(char** entries, const char* entry, size_t size)
+{
+	while (*entries && strncmp(*entries, entry, size))
+		entries++;
+	return *entries != 0;
+}
+static int set_variable(const char* entry, size_t size, const char* text)
+{
+	char* name = strdup(entry);
+	name[size - 1] = 0;
+#ifdef _WIN32
+	int isSet = _putenv_s(name, text ? text : "") == 0;
+#else
+	int isSet = (text ? setenv(name, text, 1) : unsetenv(name)) == 0;
+#endif
+	free(name);
+	return isSet;
+}
+/* The variables and the folder a process was started with, the first call keeps them and each later one brings them back:
+   a test program counts itself in STRICT_TESTING, a test may set others */
+static void restore_surroundings(void)
+{
+	static char** kept;
+	static char folder[4096];
+	int count = 0;
+	if (!kept)
+	{
+		while (environ[count])
+			count++;
+		kept = (char**)calloc((size_t)count + 1, sizeof(char*));
+		while (count-- > 0)
+			kept[count] = strdup(environ[count]);
+		if (!getcwd(folder, sizeof folder))
+			*folder = 0;
+		return;
+	}
+	while (environ[count])
+	{
+		size_t size = strcspn(environ[count] + 1, "=") + 2;
+		if (is_named_in(kept, environ[count], size) || !set_variable(environ[count], size, 0))
+			count++;
+	}
+	for (char** at = kept; *at; at++)
+		if (!is_named_in(environ, *at, strlen(*at) + 1))
+		{
+			size_t size = strcspn(*at + 1, "=") + 2;
+			set_variable(*at, size, *at + size);
+		}
+	if (*folder && chdir(folder))
+		*folder = 0;
+}
+/* The next change of a method in the same process (MutantBatch): each value of the program is what it was at the start,
+   so constants are made again, and nothing a test left open of the last one stays. A change that waits without working ends
+   2.7 seconds later */
+STRICT_EXPORT double StepCode_Vary(double self, double number, double seconds)
+{
+	static const char* const opened[] = { "strict_captured_depth", "strict_test_constants" };
+	const catalog* all = __atomic_load_n(&methods, __ATOMIC_ACQUIRE);
+	int isWatched = variant_seconds > 0;
+	for (uint32_t slot = 0; all && slot < all->slots; slot++)
+	{
+		const method* one = all->methods[slot];
+		if (one && one->address && one->held && !one->own)
+			fill(memset((void*)one->address, 0, place_size(one->held)), one->held);
+	}
+	memset(own_values, 0, sizeof own_values);
+	for (int index = 0; index < 2; index++)
+	{
+		const method* found = find_method(opened[index], strlen(opened[index]));
+		if (found->local)
+			*(int64_t*)found->local() = 0;
+	}
+	fflush(0);
+	restore_surroundings();
+	started.count = 0;
+	variant = number;
+	variant_seconds = used_seconds() + seconds;
+	variant_ends = now_seconds() + seconds + 2.7;
+	if (!isWatched)
+		start_watch();
+	return number;
 }
 static void set_runtime(const char* name, int place, const void* value)
 {
