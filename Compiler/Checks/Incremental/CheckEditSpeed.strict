@@ -5,6 +5,7 @@ constant serverVar = "STRICT_SERVER"
 constant slotVar = "STRICT_SLOT"
 constant profileVar = "STRICT_BUILD_PROFILE"
 constant settleSeconds = 0.15
+constant memorySeconds = 60
 constant rounds = 3
 constant maxRatio = 1.33
 constant marginSeconds = 0.25
@@ -41,7 +42,8 @@ Run Number
 	problem is "" then 0 else Error(problem + " with " + tool)
 Check(folder Text) Text slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
-	counters = CounterProblem(folder + "/cnt")
+	first = CounterProblem(folder + "/cnt")
+	counters = first is not "" and ResidentBudget.IsLowMemory then CounterProblem(folder + "/again") else first
 	Process.ChangeVariable(LaterTests.Switch, "")
 	if counters is not ""
 		return counters
@@ -151,6 +153,9 @@ Prepare(folder Text) slow
 	File(folder + depFile).Write(depBase)
 	File(folder + extraFile).Write(extraCode)
 	File(folder + mainFile).Write(mainCode)
+	started = Process.Elapsed
+	for as long as ResidentBudget.IsLowMemory and Process.Elapsed - started < memorySeconds
+		Process.Wait(1)
 Median(values Numbers) Number
 	CheckEditSpeed(Logger).Median((0.9, 0.3, 0.5)) is 0.5
 	sorted = values.Sorted

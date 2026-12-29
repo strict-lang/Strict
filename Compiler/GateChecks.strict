@@ -132,13 +132,16 @@ Repeat(result ProcessResult, command Text, label Text) ProcessResult slow
 	Missing.Repeat(passed, Failing.First, "a") is passed
 	Missing.Repeat(ended, Failing.First, "a").exitCode is 1 and Missing.Repeat(ended, Passing.First, "a").exitCode is 0
 	Missing.Repeat(failedCheck.First, Passing.First, "a").error.EndsWith("exit 1" + besideText + "0")
+	File("obj/output/red/a.txt").ReadText.StartsWith("bad")
 	if result.exitCode is 0
 		return result
 	alone = Alone.Again(command, label, result, commandSeconds)
 	if IsLate(result)
 		return alone
 	told = result.exitCode + besideText + alone.exitCode + Intermediates.Told(alone.Output + alone.error)
-	logger.Log(label + staysRed + told)
+	kept = "obj/output/red/" + label.Replace("/", "_").Replace(" ", "_") + ".txt"
+	File(kept).Write(result.Output + "\n" + result.error + "\n\n" + alone.Output + "\n" + alone.error)
+	logger.Log(label + staysRed + told + ", all of it in " + kept)
 	ProcessResult(result.exitCode, result.Output, result.error + "\n" + staysRed.Trim + " " + told)
 IsLate(result ProcessResult) Boolean
 	Missing.IsLate(ended) and Missing.IsLate(failedCheck.First) is false
