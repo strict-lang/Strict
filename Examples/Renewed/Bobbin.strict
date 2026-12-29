@@ -1,0 +1,7 @@
+has count Number
+Pack(marks Numbers) Number
+	Bobbin(2).Pack((4, 5)) is 5
+	Hamper(mask = marks.Length * count + count / 2).Weight
+Fill(marks Numbers) Number
+	Bobbin(2).Fill((4, 5)) is 14
+	Hamper(marks = marks, mask = marks.Length * count + count / 2).Weight

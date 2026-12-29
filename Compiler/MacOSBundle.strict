@@ -20,10 +20,17 @@ Version Text
 	Directory.Create("obj/output/MacVersion/Content") is not Error
 	File("obj/output/MacVersion/Content/Version.txt").Write("v1.2.3\n") is not Error
 	MacOSBundle("obj/output/MacVersion/App").Version is "1.2.3"
-	file = Release(base).Parent + "/Content/Version.txt"
-	found = File(file).Exists then File(file).ReadText.Trim else ""
+	found = File(VersionFile).Exists then File(VersionFile).ReadText.Trim else ""
 	cleaned = found.StartsWith("v") then found.Substring(1) else found
 	cleaned is "" then "1.0" else cleaned
+VersionFile Text
+	Directory.Create("obj/output/MacNear/Content") is not Error
+	File("obj/output/MacNear/Content/Version.txt").Write("v1.2.3\n") is not Error
+	File("obj/output/MacNear/Version.txt").Write("v2.0.1\n") is not Error
+	MacOSBundle("obj/output/MacNear/App").Version is "2.0.1"
+	MacOSBundle("Missing/App").VersionFile is "Missing/Content/Version.txt"
+	near = Release(base).Parent + "/Version.txt"
+	File(near).Exists then near else Release(base).Parent + "/Content/Version.txt"
 Contents Text
 	MacOSBundle("Games/App/App").Contents is "Games/App/Release/MacOS/App.app/Contents"
 	Release(base).Parent + "/Release/MacOS/" + Name + appContents

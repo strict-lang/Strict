@@ -1,0 +1,5 @@
+has marks Numbers
+has mask Number
+Weight Number
+	Hamper((1, 2), 3).Weight is 6
+	marks.Sum + mask

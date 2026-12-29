@@ -82,9 +82,10 @@ Told(name Text) Text
 			return value.Substring(name.Length + 2).Trim
 	""
 Sources Texts
-	plain.Sources is (Release("Examples/Sum").Icon, "Examples/Content/Version.txt", "Examples/Details.txt")
+	plain.Sources.Slice(0, 2) is (Release("Examples/Sum").Icon, "Examples/Version.txt")
+	plain.Sources.Slice(2, 2) is ("Examples/Content/Version.txt", "Examples/Details.txt")
 	folder = Release(base).Parent
-	(Release(base).Icon, folder + "/Content/Version.txt", folder + "/Details.txt")
+	(Release(base).Icon, folder + "/Version.txt", folder + "/Content/Version.txt", folder + "/Details.txt")
 Numbers(version Text) Text
 	plain.Numbers("1.0") is "1,0,0,0" and plain.Numbers("3.7.2.9.4") is "3,7,2,9"
 	plain.Numbers("2.beta") is "2,0,0,0" and plain.Numbers("70000.-1") is "65535,0,0,0"
