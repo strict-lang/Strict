@@ -1,18 +1,84 @@
 has files Texts
 constant native = "/native"
+constant escapedSpace = "\\ "
+constant listed = "obj/output/SampleDeps.d"
+constant apart = "obj/output/OutsideHeader"
+constant Placed = NativeInputs(List(Text) + (apart + "/Reader.strict"))
+constant isPlaced = Directory.Create(apart + native) is not Error and Directory.Create(apart + "/obj") is not Error
+constant noting = "library: " + apart + "/native/A.c " + apart + "/native/../a.h C:/c.h"
+constant isNoted = isPlaced and File(apart + "/obj/Any.dll.d").Write(noting) is not Error
+constant headers = ("./" + apart + "/native/A.c", "./" + apart + "/native/../a.h", "C:/c.h")
 Inputs Texts slow
-	NativeInputs(List(Text) + "./Examples/NativeAdd/Adder.strict").Inputs is ("./Examples/NativeAdd/native/Adder.c")
+	NativeInputs(List(Text) + "./Examples/NativeAdd/Adder.strict").Inputs.First is "./Examples/NativeAdd/native/Adder.c"
 	NativeInputs(("./Math/Size.strict", "./Math/Vector2.strict")).Inputs.Length is 0
+	isNoted and Placed.Inputs.Length is headers.Length
+	All(Places)
+All(folders Texts) Texts slow
+	NativeInputs.All(("./Math/native", "./Examples/NativeAdd/native")).First is "./Examples/NativeAdd/native/Adder.c"
 	mutable inputs = List(Text)
-	for Places.Unique
-		if Directory.Exists(value)
-			inputs = inputs + Directory.Files(value, "*.c") + Directory.Files(value, "*.h") + Directory.Files(value, "*.m")
-			inputs = inputs + Directory.Files(value, "*.flags")
-	inputs
+	for folders
+		inputs = inputs + Within(value)
+	inputs.Unique
+Within(folder Text) Texts slow
+	NativeInputs.Within("./Examples/NativeAdd/native").First is "./Examples/NativeAdd/native/Adder.c"
+	isNoted and NativeInputs.Within("./" + apart + native) is headers
+	NativeInputs.Within("./Math/native").Length is 0
+	mutable inputs = List(Text)
+	if Directory.Exists(folder)
+		for ("*.c", "*.h", "*.m", "*.flags")
+			inputs = inputs + Directory.Files(folder, value)
+		inputs = inputs + FindNoted(folder)
+	inputs.Unique
+FindNoted(folder Text) Texts slow
+	NativeInputs.FindNoted("./Math/native").Length is 0
+	isNoted and NativeInputs.FindNoted("./" + apart + native) is headers
+	mutable found = List(Text)
+	for Directory.Files(folder.Substring(0, folder.Length - native.Length) + "/obj", "*.d")
+		found = found + Locate(folder, Parse(value))
+	found.Unique
+Locate(folder Text, noted Texts) Texts
+	NativeInputs.Locate("../P/A/native", ("A/native/B.c", "C:/d.h")) is ("../P/A/native/B.c", "C:/d.h")
+	NativeInputs.Locate("C:/P/A/native", ("C:/P/A/native/B.c", "/d.h")) is ("C:/P/A/native/B.c", "/d.h")
+	NativeInputs.Locate("./A/native", List(Text)).Length is 0
+	NativeInputs.Locate("./A/native", List(Text) + TypeSource.Absolute("A/native/B.c")) is ("./A/native/B.c")
+	home = Home(folder, noted)
+	full = TypeSource.Absolute(folder) + "/"
+	for noted
+		isWhole = value.IndexOf(":") > 0 or value.StartsWith("/")
+		own = value.StartsWith(full) then folder + value.Substring(full.Length - 1) else value
+		isWhole then own else home + value
+Home(folder Text, noted Texts) Text
+	NativeInputs.Home("./A/native", ("Compiler/strict.h", "A/native/B.c")) is "./"
+	NativeInputs.Home("../Other/A/native", List(Text) + "A/native/sub/B.c") is "../Other/"
+	NativeInputs.Home("./A/native", List(Text) + "D/native/B.c") is ""
+	for noted
+		at = value.IndexOf(native + "/")
+		inside = value.Substring(0, at.Maximum(0) + native.Length)
+		if at > 0 and folder.EndsWith("/" + inside)
+			return folder.Substring(0, folder.Length - inside.Length)
+	""
+Parse(list Text) Texts
+	NativeInputs.Parse("obj/output/Missing.d").Length is 0
+	File(listed).Write("a.o: a.c b.h \\\n  sub\\ c.h sub\\d.h") is not Error
+	NativeInputs.Parse(listed) is ("a.c", "b.h", "sub c.h", "sub/d.h")
+	if File(list).Exists is false
+		return List(Text)
+	flat = File(list).ReadText.Replace("\r\n", "\n").Replace("\\\n", " ")
+	at = flat.IndexOf(": ")
+	at < 0 then List(Text) else Split(flat.Substring(at + 2))
+Split(tail Text) Texts
+	NativeInputs.Split("a.c  sub\\ b.h").Length is 2
+	mutable found = List(Mutable(Text))
+	for tail.Replace(escapedSpace, "\t").Split(" ")
+		item = value.Trim.Replace("\t", " ").Replace("\\", "/")
+		if item is not "" and item is not in found
+			found.Add(item)
+	found
 Widen(changed Texts) Texts
 	NativeInputs(("./A/B.strict", "./C/D.strict")).Widen(List(Text) + "./A/native/E.c") is ("./A/B.strict")
 	NativeInputs(("./A/B.strict", "./C/D.strict")).Widen(List(Text) + "./C/D.strict") is ("./C/D.strict")
-	folders = Folders(changed)
+	isNoted and Placed.Widen(List(Text) + "C:/c.h") is Placed.files and Placed.Widen(List(Text) + "C:/d.h").Length is 0
+	folders = Folders(changed) + Including(changed)
 	for files
 		if value is in changed or Path(value).PathOnly.text + native is in folders
 			value
@@ -20,7 +86,15 @@ Folders(changed Texts) Texts
 	NativeInputs.Folders(("./A/native/E.c", "./A/B.strict")) is ("./A/native", "./A")
 	for changed
 		Path(value).PathOnly.text
+Including(changed Texts) Texts slow
+	isNoted and Placed.Including(List(Text) + "C:/c.h") is apart + native and Placed.Including(List(Text)).Length is 0
+	for Places
+		if (changed - Within(value)).Length < changed.Length
+			value
 Places Texts
-	NativeInputs(("./A/B.strict", "./A/C.strict")).Places is ("./A/native", "./A/native")
+	NativeInputs(("./A/B.strict", "./A/C.strict", "./D/E.strict")).Places is ("./A/native", "./D/native")
+	mutable places = Dictionary(Text, Boolean)
 	for files
-		Path(value).PathOnly.text + native
+		places(Path(value).PathOnly.text + native) = true
+	for places
+		value.Key

@@ -1,0 +1,62 @@
+constant name = "Lying"
+constant seconds = CommandLimit.Scale(60)
+constant plain = 9
+constant rows = name + "/rows.csv"
+constant reader = name + "/Reader.strict"
+constant marks = ".rerun"
+constant kept = ".kept"
+constant told = "abcd"
+constant honest = "abc"
+constant server = "STRICT_SERVER"
+constant command = "test " + name + " unit"
+constant releasing = "build " + name + "/Go.strict " + Process.OperatingSystem.Lower
+constant ways = ("STRICT_GATE", "STRICT_ALL_TESTS", "STRICT_GUARD", "CI", WholeFile.Since)
+Judge slow
+	Directory.Delete(name)
+	Directory.Create(name)
+	for plain
+		File(name + "/Even" + value + ".strict").Write("Go Number\n\tGo is 1\n\t1")
+	File(name + "/Go.strict").Write("has logger\nRun\n\tlogger.Log(Reader.Go)")
+	lying = Lie
+	Plant(lying)
+	Expect(command, told, true)
+	Refuse(lying)
+	Directory.Delete(name)
+Lie Texts slow
+	Ask(told)
+	Expect(command, told, true)
+	note = WholeFile(Marks.First.Replace(marks, kept)).SealedText.Lines
+	note.Slice(2, note.Length - 2)
+Ask(content Text)
+	File(reader).Write("Go Boolean\n\tGo\n\tFile(\"" + rows + "\").ReadText.Length is " + content.Length)
+Marks Texts slow
+	for Directory.Files(name + "/obj", "Reader.*" + marks + "*")
+		"./" + value.Replace("\\", "/")
+Plant(lying Texts) slow
+	Ask(honest)
+	Expect(command, honest, true)
+	for Marks
+		head = KeptProgram.Settings + "\n" + KeptProgram.Print(value.Replace(marks, ".strictbinary"))
+		WholeFile(value.Replace(marks, kept)).Seal(head + "\n" + Text.Combine(lying, "\n"))
+Refuse(lying Texts) slow
+	Plant(lying)
+	Expect(releasing, told, false)
+	for ways
+		Process.ChangeVariable(value, "1")
+		Deny(lying)
+		Process.ChangeVariable(value, "")
+	served = Process.Variable(server)
+	Process.ChangeVariable(server, "0")
+	Process.ChangeVariable(ways.First, "1")
+	Deny(lying)
+	Process.ChangeVariable(ways.First, "")
+	Process.ChangeVariable(server, served)
+Deny(lying Texts) slow
+	Plant(lying)
+	Expect(command, told, false)
+Expect(asked Text, content Text, isGreen Boolean) slow
+	File(rows).Write(content)
+	ran = Process.RunTool(CheckTests.Tool, asked, seconds)
+	isRed = "Test failed: Go in Go at " + reader is in ran.Output
+	if ran.HasSucceeded is not isGreen or isRed is isGreen
+		return Error("WrongKeptProgram: " + asked + " with " + content + " " + ran.Output + ran.error)

@@ -81,7 +81,7 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 	paralleled.Build(Platform.Current, ".", nativeMode).Length > 1
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText.Split(
 		"\t"
-	).Length is LibraryParts.Parse(LibraryParts.DepPath(NativeLibrary.AdderObject)).Length + 2
+	).Length is NativeInputs.Parse(LibraryParts.DepPath(NativeLibrary.AdderObject)).Length + 2
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText.StartsWith("\n")
 	NativeSources(List(Text) + "Missing/native", List(Text) + placeholderObj).Build(
 		Platform.Current, ".", nativeMode

@@ -129,23 +129,6 @@ DepPath(target Text) Text
 		return normalized + DepExtension
 	tail = normalized.Substring(at + nativeSegment.Length).Replace("/", "_")
 	normalized.Substring(0, at) + "/" + objPrefix + tail + DepExtension
-Parse(depPath Text) Texts
-	LibraryParts.Parse("obj/output/Missing.d").Length is 0
-	File(sampleD).Write("a.o: a.c b.h \\\n  sub\\ c.h sub\\d.h") is not Error
-	LibraryParts.Parse(sampleD) is ("a.c", "b.h", "sub c.h", "sub/d.h")
-	if File(depPath).Exists is false
-		return List(Text)
-	flat = File(depPath).ReadText.Replace("\r\n", "\n").Replace("\\\n", " ")
-	at = flat.IndexOf(": ")
-	at < 0 then List(Text) else SplitDeps(flat.Substring(at + 2))
-SplitDeps(tail Text) Texts
-	LibraryParts.SplitDeps("a.c  sub\\ b.h").Length is 2
-	mutable deps = List(Mutable(Text))
-	for tail.Replace(escapedSpace, "\t").Split(" ")
-		item = value.Trim.Replace("\t", " ").Replace("\\", "/")
-		if item is not "" and item is not in deps
-			deps.Add(item)
-	deps
 DepCommands(files Texts, suffix Text, flags Text) Texts
 	LibraryParts.DepCommands(List(Text) + "a/b.c", ".1.o", " -O2") is (
 		"-c \"a/b.c\" -O2 -MMD -MF \"a/b.1.o.d\" -o \"a/b.1.o\""
@@ -164,7 +147,7 @@ CollectDeps(depTemp Text, target Text, file Text, isBuilt Boolean) Texts
 		ignore(File(depTemp).Rename(depTarget))
 	else
 		ignore(File(depTemp).Delete)
-	deps = isBuilt then Parse(depTarget) else List(Text)
+	deps = isBuilt then NativeInputs.Parse(depTarget) else List(Text)
 	isBuilt and deps.Length > 0 then (deps + file).Unique else List(Text) + file
 Probe(clang ToolRunner, files Texts, flags Text) Booleans slow
 	LibraryParts.Probe(ToolRunner(""), List(Text), "").Length is 0
@@ -177,7 +160,7 @@ Probe(clang ToolRunner, files Texts, flags Text) Booleans slow
 	ignore(clang.ExecuteAll(ProbeCommands(files, flags)))
 	for files
 		depPath = DepPath(value + probeExtension)
-		deps = Parse(depPath)
+		deps = NativeInputs.Parse(depPath)
 		ignore(File(depPath).Delete)
 		HasStrictHeader(deps)
 ProbeCommands(files Texts, flags Text) Texts
@@ -198,7 +181,7 @@ WriteManifest(depPath Text, files Texts, objects Texts)
 	ignore(Directory.Create(Path(depPath).PathOnly.text))
 	mutable merged = List(Text)
 	for objects
-		merged = merged + Parse(DepPath(value))
+		merged = merged + NativeInputs.Parse(DepPath(value))
 	ignore(File(depPath).Write("library: " + Text.Combine(EscapeDeps((files + merged).Unique), " ")))
 EscapeDeps(paths Texts) Texts
 	LibraryParts.EscapeDeps(List(Text) + "a b.c") is List(Text) + "a\\ b.c"

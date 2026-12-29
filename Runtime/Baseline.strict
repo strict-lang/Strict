@@ -160,10 +160,12 @@ Reach(types List(TypeEntry)) Texts
 	if types.Length is 0
 		return reached
 	walk = Reachable(types)
-	for method, call in walk.From(mutants.Runner(types.First), walk.Named), method.instructions
+	named = walk.Named
+	methods = walk.From(mutants.Runner(types.First), named)
+	for method, call in methods, method.instructions
 		if mutants.IsInputCall(call)
 			reached.Add(TypeEntry.ShortName(call.texts(0)) + "." + call.texts(1))
-	reached.Unique
+	(reached + UnknownCalls(types, named, mutants.path).Of(methods)).Unique
 Mark(types List(TypeEntry))
 	Marked.Mark(Reading) is not Error and NamedFiles.IsRerun(Marked.mutants.path)
 	Marked.Mark(List(TypeEntry) + Placed) is not Error and File(NamedFiles.Rerun(Marked.mutants.path)).Exists

@@ -1,0 +1,71 @@
+has types List(TypeEntry)
+has named Dictionary(Text, List(MethodEntry))
+has path Text
+constant Calling = InstructionEntry.Invoke(3, ("Strict/Examples/NativeAdd/Adder", "Add", "Strict/Number", "left", "right"), (0, 0), -1)
+constant Wrapped = MethodEntry("Add", List(MemberEntry), "Strict/Number", (Calling, InstructionEntry.Return(3)))
+constant Wrapper = TypeEntry(
+	"Strict/Examples/NativeAdd/Wrapper",
+	List(MemberEntry) + MemberEntry("adder", ForeignMethod.Adder.type.Name, List(InstructionEntry), false),
+	List(MethodEntry) + Wrapped
+)
+constant checked = MethodEntry(ForeignMethod.Next, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, (TraitMethods.Checker.Name, "IsReady", "Strict/Boolean"), List(Number), -1))
+constant reading = MethodEntry(ForeignMethod.Next, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/File", "ReadLines", "Strict/List(Text)"), List(Number), -1))
+constant Adding = UnknownCalls((Wrapper, ForeignMethod.Adder.type), Dictionary(("Wrapper.Add", List(MethodEntry) + Wrapped)), "")
+constant Checking = UnknownCalls((TraitMethods.Checker, TraitMethods.Half), Dictionary(("Half.IsChecked", TraitMethods.Half.methods)), "")
+constant alone = UnknownCalls(List(TypeEntry) + TraitMethods.Checker, Dictionary(Text, List(MethodEntry)), "")
+constant Starting = InstructionEntry.Invoke(1, (ForeignMethod.Counter.Name, "from", ForeignMethod.Counter.Name, "start"), 0, -1)
+constant started = TypeEntry(ForeignMethod.Counter, methods = ForeignMethod.Counter.methods + ForeignMethod.Started)
+Of(methods List(MethodEntry)) Texts
+	Adding.Of(List(MethodEntry) + Wrapped) is ("Adder.Add")
+	Adding.Of(List(MethodEntry) + reading) is ("File.ReadLines")
+	Checking.Of(List(MethodEntry) + checked).Length is 0
+	alone.Of(List(MethodEntry) + checked) is ("Checker.IsReady")
+	mutable judged = Dictionary(Text, Boolean)
+	for method, call in methods, method.instructions
+		if call.kind is InstructionType.Invoke and call.texts.Length > 1
+			name = call.texts(0) + "." + call.texts(1)
+			judged(name) = name is in judged then judged(name) else IsUnknown(call.texts(0), call.texts(1))
+	for judged
+		if value.Value
+			TypeEntry.ShortName(value.Key)
+IsUnknown(type Text, method Text) Boolean
+	Adding.IsUnknown("Strict/Number", "Random") and Adding.IsUnknown("Strict/Number", "Floor") is false
+	Adding.IsUnknown("Strict/Process", "OperatingSystem") is false and Adding.IsUnknown("Strict/Time", "Now")
+	Adding.IsUnknown("Strict/Clipboard", "Read") and Adding.IsUnknown("Strict/Math/Degrees", "Sin") is false
+	Adding.IsUnknown(Wrapper.Name, "Add") is false and Adding.IsUnknown(Wrapper.Name, "Sum") is false
+	Adding.IsUnknown("Adder", "Add") and Adding.IsUnknown(ForeignMethod.Adder.type.Name, "Add")
+	name = TypeEntry.ShortName(type) + "." + method
+	if name is in HostedMethods.Methods
+		return name is not in HostedMethods.Pure
+	if name is in named
+		return HasBodies(named(name)) is false and Allowed(type).IsCallable(method) is false
+	if TypeSource.IsBase(type) or Namesakes(type).Length is 0
+		return Allowed(type).IsCallable(method) is false
+	for Namesakes(type)
+		if IsForeign(value, method)
+			return true
+	false
+Namesakes(type Text) List(TypeEntry)
+	Adding.Namesakes("Wrapper") is (Wrapper) and Adding.Namesakes("Strict/Clipboard").Length is 0
+	short = TypeEntry.ShortName(type)
+	for types
+		if TypeEntry.ShortName(value.Name) is short
+			value
+HasBodies(methods List(MethodEntry)) Boolean
+	Adding.HasBodies(List(MethodEntry) + Wrapped) and Adding.HasBodies((Wrapped, ForeignMethod.Add)) is false
+	for methods
+		if value.instructions.Length is 0
+			return false
+	true
+IsForeign(type TypeEntry, name Text) Boolean
+	Adding.IsForeign(ForeignMethod.Adder.type, "Add") and Adding.IsForeign(Wrapper, "Add") is false
+	Adding.IsForeign(ForeignMethod.Counter, "from") is false and Adding.IsForeign(started, "from")
+	Checking.IsForeign(TraitMethods.Checker, "IsReady") is false and alone.IsForeign(TraitMethods.Checker, "IsReady")
+	for type.methods
+		if value.Name is name and ForeignMethod(type, value).IsForeign and IsOutside(type)
+			return true
+	false
+IsOutside(type TypeEntry) Boolean
+	Adding.IsOutside(ForeignMethod.Adder.type) and alone.IsOutside(TraitMethods.Checker)
+	Checking.IsOutside(TraitMethods.Checker) is false
+	Directory.Exists(TypeSource(type).NativeFolder(path, TypeSource.Root)) or TraitMethods(types).Holders(type).Length is 0

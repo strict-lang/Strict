@@ -11,6 +11,9 @@ constant reading = "has number\nRead Text\n\tFile(\"" + rows + "\").ReadText"
 constant setting = "STRICT_LANES_CHECK"
 constant gate = "STRICT_GATE"
 constant command = "test " + name + " unit"
+constant lanes = 3
+constant turns = 16
+constant cleaning = "-c \"for 100\n\tlogger.Log(KeptProgram.Clear(0))\n\tProcess.Wait(0.02)\""
 Judge slow
 	Directory.Delete(name)
 	Directory.Create(name)
@@ -29,8 +32,15 @@ Reuse slow
 	Expect(first, true)
 	if made is "" or Pointer is not made
 		return Error("ProgramNotReused: the second run of an unchanged folder built the program again")
-	for Process.RunToolBatch(CheckTests.Tool, (command, command), ToolOptions(seconds, limit = 2))
-		if value.HasFailed or value.Output.IndexOf("Test passed: Go" + reader) < 0
+	mutable commands = List(Text) + cleaning
+	for turns
+		commands.Add(command)
+	Share(commands)
+	Expect(first, true)
+Share(commands Texts) slow
+	for Process.RunToolBatch(CheckTests.Tool, commands, ToolOptions(seconds, limit = lanes))
+		isTest = commands(index) is command
+		if value.HasFailed or isTest and value.Output.IndexOf("Test passed: Go" + reader) < 0
 			return Error("TwoRunsDisturbed: " + value.Output + value.error)
 Rebuild slow
 	Renew("the source of a used type", table, reading.Replace("ReadText", "ReadText.Trim"))

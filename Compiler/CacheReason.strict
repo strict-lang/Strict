@@ -13,6 +13,8 @@ constant sampleWebCache = NativeCache("build", (samplePath, ".", "web"))
 constant sampleCache = NativeCache("build", (samplePath, "."))
 constant sampleContent = "Run Number\n\t1"
 constant changedContent = "Run Number\n\t2"
+constant sampleNoted = sampleFolder + "/obj/Sample.d"
+constant noting = "a: " + sampleFolder + "/native/deep/B.h"
 constant numberStrict = "./Number.strict"
 constant morePrefix = " (+"
 constant strictGlob = "*.strict"
@@ -164,6 +166,8 @@ FindChanged(files = List(Text)) Texts native
 	constant both = (samplePath, sampleDep)
 	CacheReason.IsPrepared(sampleContent) and CacheReason(sampleCache).FindChanged(both).Length is 0
 	CacheReason(sampleCache).FindChanged(both + numberStrict) is (numberStrict)
+	Directory.Create(sampleFolder + "/obj") is not Error and File(sampleNoted).Write(noting) is not Error
+	CacheReason(sampleCache).FindChanged(both).Length is 0 and File(sampleNoted).Delete is not Error
 	File(sampleDep).Write("Dep Number\n\t3") is not Error and CacheReason(sampleCache).FindChanged(both) is (sampleDep)
 	CacheReason(sampleCache).FindChanged is (sampleDep)
 	CacheReason.IsPrepared(sampleContent) and File(sampleNative).Write("int c = 3;") is not Error and (
@@ -177,9 +181,9 @@ FindChanged(files = List(Text)) Texts native
 	for Range(0, ((lines.Length - 1) / 2).Floor)
 		stored(lines(value * 2 + 1)) = lines(value * 2 + 2)
 	for files.Length > 0 then files + NativeInputs(files).Inputs else lines
-		isCode = value.EndsWith(RunnerText.StrictExtension) or value.IndexOf("/native/") > 0
-		isSource = isCode and value.IndexOf("\t") < 0
-		if isSource and (value is not in stored or stored(value) is not cache.Value(value))
+		isOwn = Path(value).PathOnly.text.EndsWith("/native") or value.EndsWith(RunnerText.StrictExtension)
+		isSource = (isOwn or value.IndexOf("/native/") > 0) and value.IndexOf("\t") < 0
+		if isSource and (value is in stored then stored(value) is not cache.Value(value) else isOwn)
 			value
 FindUncommitted(files Texts, isRepo Boolean = Directory.Exists(".git") and Process.RunTool("git", "rev-parse").exitCode is 0) Texts
 	CacheReason(sampleCache).FindUncommitted((samplePath, sampleDep), false) is (samplePath, sampleDep)

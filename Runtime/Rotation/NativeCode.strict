@@ -13,10 +13,12 @@ Current Text
 	Adding.Current.StartsWith("C\n./Examples/NativeAdd/native/Adder.c ")
 	Text.Combine(List(Text) + "C" + Marked, "\n")
 Marked Texts slow
-	Adding.Marked.Length is 1 and None.Marked.Length is 0
-	for NativeInputs(sources).Inputs
-		digest = BinarySources.Digest(value)
-		value + " " + (digest is "" then BinarySources.Stamp(value) to Text else digest)
+	Adding.Marked.First.StartsWith("./Examples/NativeAdd/native/Adder.c ") and None.Marked.Length is 0
+	before is not None and Text.Combine(Asking.Marked, "").Split(folder + "/native/").Length > 1
+	for place, file in NativeInputs(sources).Places, NativeInputs.Within(place)
+		digest = BinarySources.Digest(file)
+		stamp = digest is "" then BinarySources.Stamp(file) to Text else digest
+		(file.StartsWith(place) then file else place + "/" + file) + " " + stamp
 Taken NativeCode
 	None.Taken.text is None.Current
 	NativeCode(sources, Current)

@@ -1,0 +1,72 @@
+constant name = "Outer"
+constant seconds = CommandLimit.Scale(60)
+constant count = 9
+constant apart = name + "Main"
+constant main = apart + "/Show.strict"
+constant source = name + "/native/Sensor.c"
+constant ending = ".strict"
+constant header = name + "/value.h"
+constant rows = name + "/rows.txt"
+constant naming = "Go Number\n\tGo is 1\n\t"
+constant types = (
+	"Sensor|has number\nRead Number\nFixed Number",
+	"Probe|has sensor Sensor\nTaken Number\n\tsensor.Read",
+	"Shown|" + naming + "Sensor(0).Read",
+	"Wrapped|" + naming + "Probe(Sensor(0)).Taken",
+	"Headed|" + naming + "Sensor(0).Fixed"
+)
+constant showing = "has logger\nRun\n\tlogger.Log(\"fixed \" + Headed.Go + \" \" + (Shown.Go + Wrapped.Go))"
+constant code = (
+	"#include \"strict.h\"",
+	"#include \"../value.h\"",
+	"#include <stdio.h>",
+	"STRICT_EXPORT double Sensor_Read(double self)",
+	"{",
+	"\tFILE *file = fopen(\"" + rows + "\", \"rb\");",
+	"\tint first = file ? fgetc(file) : 48;",
+	"\tif (file) fclose(file);",
+	"\treturn first - 48;",
+	"}",
+	"STRICT_EXPORT double Sensor_Fixed(double self) { return VALUE; }"
+)
+Clean
+	Directory.Delete(name)
+	Directory.Delete(apart)
+Judge slow
+	Clean
+	Directory.Create(name + "/native")
+	for count
+		Write("Plain" + value, naming + "1")
+	for types
+		Write(value.Split("|").First, value.Split("|").Last)
+	Directory.Create(apart)
+	File(main).Write(showing)
+	Change
+	Build
+	Clean
+Build slow
+	for ("\n", "\n\n", "")
+		File(source).Write(Text.Combine(code, "\n") + value)
+		ran = Process.RunTool(CheckTests.Tool, "build " + main, seconds)
+		if ran.HasFailed
+			return Error("GreenTestRed: a build after a harmless change in C code gives " + ran.Output + ran.error)
+Change slow
+	File(source).Write(Text.Combine(code, "\n"))
+	Expect(1, 1, 0)
+	Expect(1, 1, 0)
+	Expect(2, 1, 2)
+	Expect(1, 1, 0)
+	Expect(1, 2, 1)
+	Expect(1, 1, 0)
+Write(type Text, content Text)
+	File(name + "/" + type + ending).Write(content)
+Expect(read Number, fixed Number, wanted Number) slow
+	File(rows).Write(read to Text)
+	File(header).Write("#define VALUE " + fixed + "\n")
+	ran = Process.RunTool(CheckTests.Tool, "test " + name + " unit", seconds)
+	red = ran.Output.Split("Test failed: Go is 1 in Go at ").Length - 1
+	if red is not wanted or ran.HasSucceeded is not (wanted is 0)
+		return Error("RedTestHidden: " + red + " of " + wanted + " are red in " + ran.Output + ran.error)
+	shown = Process.RunTool(CheckTests.Tool, "run " + main, seconds)
+	if shown.Output.IndexOf("fixed " + fixed) < 0
+		return Error("OldProgramStarted: " + fixed + " is missing in " + shown.Output + shown.error)
