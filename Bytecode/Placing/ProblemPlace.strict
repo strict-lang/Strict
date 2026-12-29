@@ -16,6 +16,9 @@ Issue(lines Texts) Text
 	Nearby.Issue(List(Text)) is near.First + ":line 7: NameNotStored: gone"
 	Placed.Issue(List(Text)) is Placed.problem
 	Defaulted.Issue(("has a", "Run", "	2")) is notes + ":line 3: NameNotStored: Dictionary"
+	ProblemPlace("UnsupportedOperator", "A.strict", near).Issue(List(Text)) is "A.strict:line 1: UnsupportedOperator"
+	if lineTag is not in problem
+		return ResolveCheck.Locate(path, 1, problem)
 	if problem.IndexOf(": ") > problem.IndexOf(lineTag)
 		return problem
 	told = problem.Substring(0, problem.IndexOf(inText))

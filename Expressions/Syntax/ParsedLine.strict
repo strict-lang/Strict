@@ -72,16 +72,32 @@ IsComplete(node Node) Boolean
 	true
 IsMisplaced(node Node) Boolean
 	(ParsedLine.IsParsed("a is 0 then a = 1") or ParsedLine.IsParsed("a = b = 5") or ParsedLine.IsParsed("a =")) is false
+	(ParsedLine.IsParsed("Log(a then b)") or ParsedLine.IsParsed("a + .Area(3)")) is false
+	ParsedLine.IsParsed("a.b(.b)") is false
+	ParsedLine.IsParsed("a.Log(a then b)") is false and ParsedLine.IsParsed(".Log(a)")
+	ParsedLine.IsParsed("a then b") and ParsedLine.IsParsed("Log(a then b else c then d else e)")
 	(ParsedLine.IsParsed("Log(5.)") or ParsedLine.IsParsed("Log(.5)") or ParsedLine.IsParsed("a = (1 = 1, 2)")) is false
 	ParsedLine.IsParsed("a.b(1) = Unit(c, d = 2)") and ParsedLine.IsParsed("a(1).b = c.Copy(d = 5)")
-	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
-		return node.text is "" or Tokenizer.IsWordCharacter(node.text(0)) is false or node.text(0) is in digits
+	isUnnamed = node.text is "" or Tokenizer.IsWordCharacter(node.text(0)) is false or node.text(0) is in digits
+	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and isUnnamed
+		return true
 	for node.children
-		if value.Kind is NodeKind.Reassignment and node.Kind is not in (NodeKind.Call, NodeKind.MethodCall)
+		isNamed = node.Kind is in (NodeKind.Call, NodeKind.MethodCall)
+		if value.Kind is NodeKind.Reassignment and isNamed is false or IsHalf(value, node, index)
 			return true
 	isAssigning = node.Kind is in (NodeKind.Reassignment, NodeKind.Declaration) and node.children.Length > 0
 	isEmpty = isAssigning and node.children.Last.Kind is NodeKind.Missing
 	isEmpty or node.Kind is NodeKind.Reassignment and node.children.First.Kind is in unnamed
+IsHalf(node Node, holder Node, position Number) Boolean
+	constant Half = Node(NodeKind.Binary, Keyword.Then, (BranchTypes.Same, BranchTypes.Same))
+	ParsedLine.IsHalf(Half, Node(NodeKind.Call, "Log", Half), 0)
+	ParsedLine.IsParsed("a = b then 1") and ParsedLine.IsParsed("a = Log(b then 1)") is false
+	ParsedLine.IsHalf(Half, Node(NodeKind.Binary, Keyword.Else, (Half, BranchTypes.Same)), 0) is false
+	isUnowned = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.First.Kind is NodeKind.Missing
+	isLater = holder.Kind is NodeKind.Call or position > 0
+	isKept = holder.Kind is in (NodeKind.Reassignment, NodeKind.Declaration)
+	isAsking = node.Kind is NodeKind.Binary and node.text is Keyword.Then and isKept is false
+	isAsking and (holder.text is not Keyword.Else or position > 0) or isUnowned and isLater
 IsOperand(node Node, position Number) Boolean
 	ParsedLine.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
 	ParsedLine.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false
