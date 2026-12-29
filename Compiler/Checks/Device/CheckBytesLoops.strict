@@ -54,13 +54,6 @@ Fourths(count Number) Bytes
 	CheckBytesLoops.Fourths(5) is (0, 1, 16, 81, 5)
 	for count
 		Byte(index * index * index * index % primeModulus)
-HighestByte(items Bytes) Number
-	CheckBytesLoops.HighestByte((1, 250, 3)) is maxCardRemainder
-	mutable high = 0
-	for items
-		if value > high
-			high = value
-	high
 AreRangesValid Boolean
 	CheckBytesLoops.AreRangesValid
 	wrapped = WrappedRange(highStart, highEnd) is wrappedUp and WrappedRange(downStart, downEnd) is wrappedDown
@@ -72,7 +65,7 @@ AreProductsValid Boolean
 	products = SmallProducts(4) is smallExpected and HugeProducts(4) is (0, 0, 0, 0)
 	sevenths = Sevenths(powersCount)
 	picked = (sevenths(seventhPlaces(0)), sevenths(seventhPlaces(1)), sevenths(seventhPlaces(2)))
-	edges and products and picked is seventhExpected and HighestByte(Fourths(cardCount)) is maxCardRemainder
+	edges and products and picked is seventhExpected and Fourths(cardCount).Maximum is maxCardRemainder
 Run slow
 	if AreRangesValid is false
 		return Error("BytesRangesFailed")

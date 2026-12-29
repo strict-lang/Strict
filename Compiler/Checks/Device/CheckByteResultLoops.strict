@@ -65,13 +65,6 @@ Fourths(count Number) Numbers
 	CheckByteResultLoops.Fourths(5) is (0, 1, 16, 81, 5)
 	for count
 		index * index * index * index % primeModulus
-HighestNumber(items Numbers) Number
-	CheckByteResultLoops.HighestNumber((1, 250, 3)) is maxCardRemainder
-	mutable high = 0
-	for items
-		if value > high
-			high = value
-	high
 AreRangesValid Boolean
 	CheckByteResultLoops.AreRangesValid
 	high = WrappedRange(highStart, highEnd) is wrappedUp and WrappedRange(aboveStart, aboveEnd) is wrappedAbove
@@ -85,7 +78,7 @@ AreProductsValid Boolean
 	sevenths = Sevenths(powersCount)
 	picked = (sevenths(seventhPlaces(0)), sevenths(seventhPlaces(1)), sevenths(seventhPlaces(2)))
 	fourths = Fourths(cardCount)
-	cardValid = HighestNumber(fourths) is maxCardRemainder and fourths(cardSample) is maxCardRemainder
+	cardValid = fourths.Maximum is maxCardRemainder and fourths(cardSample) is maxCardRemainder
 	edges and products and picked is seventhExpected and cardValid
 Run slow
 	if Stripes(6) is not (1, 0, 1, 0, 1, 0)
