@@ -11,6 +11,8 @@ constant games = "Games"
 constant Owned = Empty.For(("./Games/A/Levels.strict", "./Core/Level.strict", "./Games/A/Battle.strict", "./Games/A/Typefaces.strict", "../D/Games/B/Images.strict", "./Core/Image.strict"))
 constant far = SourcePool(0, beside = Beside("../../far"))
 constant shadowing = List(Text) + "./Examples/Shadowing/Garden.strict"
+constant garden = Dictionary(("Whirl", "\n" + shadowing.First + "\n"))
+constant elsewhere = Dictionary(("Hopper", "\n./A.strict\n./B.strict\n"))
 constant Held = Empty.For((shadowing.First, "./Examples/Shadowing/Hopper.strict"))
 constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Maps/Levels.strict")
 For(files Texts) SourcePool
@@ -156,32 +158,31 @@ Own(chosen Texts, sources Texts) Texts
 	listed = Text.Combine(List(Text) + "" + chosen, "\n")
 	if listed.IndexOf("\n../") < 0 and (TypeSource.Root is "." or listed.IndexOf("\n" + TypeSource.Root + "/") < 0)
 		return chosen
-	mutable short = List(Mutable(Text))
-	for sources
-		short = short + Short(value)
-	if short.Length is 0
-		return chosen
+	mutable short = Dictionary(Text, Text)
+	for source, name in sources, Short(source)
+		short(name) = (name is in short then short(name) else "\n") + source + "\n"
 	for chosen
 		if IsNeeded(value, sources, short)
 			value
-IsNeeded(path Text, sources Texts, short Texts, root Text = TypeSource.Root) Boolean
-	Held.IsNeeded("../Ben/Whirl.strict", shadowing, List(Text) + "Whirl") is false
-	Held.IsNeeded("../Ben/Whirl.strict", shadowing, List(Text))
-	Held.IsNeeded("./Whirl.strict", shadowing, List(Text) + "Whirl")
-	Held.IsNeeded(TypeSource.Root + "/Whirl.strict", shadowing, List(Text) + "Whirl")
-	Held.IsNeeded("../Strict/Whirl.strict", shadowing, List(Text) + "Whirl", "../Strict")
-	Held.IsNeeded("../Strict/Files/Whirl.strict", shadowing, List(Text) + "Whirl", "../Strict") is false
-	Held.IsNeeded("D:/Strict/Files/Whirl.strict", shadowing, List(Text) + "Whirl", "D:/Strict") is false
+IsNeeded(path Text, sources Texts, short Dictionary(Text, Text), root Text = TypeSource.Root) Boolean
+	Held.IsNeeded("../Ben/Whirl.strict", shadowing, garden) is false
+	Held.IsNeeded("../Ben/Whirl.strict", shadowing, Dictionary(Text, Text))
+	Held.IsNeeded("./Whirl.strict", shadowing, garden)
+	Held.IsNeeded(TypeSource.Root + "/Whirl.strict", shadowing, garden)
+	Held.IsNeeded("../Strict/Whirl.strict", shadowing, garden, "../Strict")
+	Held.IsNeeded("../Strict/Files/Whirl.strict", shadowing, garden, "../Strict") is false
+	Held.IsNeeded("D:/Strict/Files/Whirl.strict", shadowing, garden, "D:/Strict") is false
+	Held.IsNeeded("D:/Strict/Files/Hopper.strict", shadowing, elsewhere, "D:/Strict")
+	Held.IsNeeded("../Ben/Hopper.strict", shadowing, elsewhere)
 	name = ResolveCheck.TypeName(path)
 	isBase = Path(path).PathOnly.text is root
 	isOwn = beside.Project(path) is "" and (root is "." or path.StartsWith(root + "/") is false)
 	if isOwn or isBase or name is not in short
 		return true
-	mutable mentioning = List(Mutable(Text))
 	for sources
-		if name is in SourceFiles.Plain.Mention(value)
-			mentioning.Add(value)
-	mentioning.Length > short.Count(name)
+		if short(name).IndexOf("\n" + value + "\n") < 0 and name is in SourceFiles.Plain.Mention(value)
+			return true
+	false
 Short(source Text) Texts
 	Held.Short(shadowing.First) is ("Whirl", "Total", "Turn", "Wheel", "Parts", "Find")
 	Held.Short("../Ben/B.strict").Length is 0
