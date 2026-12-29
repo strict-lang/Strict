@@ -153,7 +153,8 @@ Own(chosen Texts, sources Texts) Texts
 	Sample.Own(("./A.strict", "../Ben/B.strict"), List(Text)) is ("./A.strict", "../Ben/B.strict")
 	Held.Own(List(Text) + "./A.strict", shadowing) is ("./A.strict")
 	Held.Own(("./A.strict", "../Ben/Whirl.strict", "../Ben/B.strict"), shadowing) is ("./A.strict", "../Ben/B.strict")
-	if Text.Combine(List(Text) + "" + chosen, "\n").IndexOf("\n../") < 0
+	listed = Text.Combine(List(Text) + "" + chosen, "\n")
+	if listed.IndexOf("\n../") < 0 and (TypeSource.Root is "." or listed.IndexOf("\n" + TypeSource.Root + "/") < 0)
 		return chosen
 	mutable short = List(Mutable(Text))
 	for sources
@@ -163,13 +164,18 @@ Own(chosen Texts, sources Texts) Texts
 	for chosen
 		if IsNeeded(value, sources, short)
 			value
-IsNeeded(path Text, sources Texts, short Texts) Boolean
+IsNeeded(path Text, sources Texts, short Texts, root Text = TypeSource.Root) Boolean
 	Held.IsNeeded("../Ben/Whirl.strict", shadowing, List(Text) + "Whirl") is false
 	Held.IsNeeded("../Ben/Whirl.strict", shadowing, List(Text))
 	Held.IsNeeded("./Whirl.strict", shadowing, List(Text) + "Whirl")
 	Held.IsNeeded(TypeSource.Root + "/Whirl.strict", shadowing, List(Text) + "Whirl")
+	Held.IsNeeded("../Strict/Whirl.strict", shadowing, List(Text) + "Whirl", "../Strict")
+	Held.IsNeeded("../Strict/Files/Whirl.strict", shadowing, List(Text) + "Whirl", "../Strict") is false
+	Held.IsNeeded("D:/Strict/Files/Whirl.strict", shadowing, List(Text) + "Whirl", "D:/Strict") is false
 	name = ResolveCheck.TypeName(path)
-	if beside.Project(path) is "" or path.StartsWith(TypeSource.Root + "/") or name is not in short
+	isBase = Path(path).PathOnly.text is root
+	isOwn = beside.Project(path) is "" and (root is "." or path.StartsWith(root + "/") is false)
+	if isOwn or isBase or name is not in short
 		return true
 	mutable mentioning = List(Mutable(Text))
 	for sources
