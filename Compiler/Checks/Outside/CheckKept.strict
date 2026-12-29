@@ -7,6 +7,7 @@ constant adding = "add -f obj/Game.mlir"
 constant mine = "mine"
 constant windowsEnd = ".exe"
 constant leftEnd = ".strictgone"
+constant server = "STRICT_SERVER"
 constant settling = 3
 constant longest = CommandLimit.Scale(120)
 constant judged = "Strict removes only unchanged files it wrote itself, never in another repository, behind a link or when git is unsure"
@@ -24,6 +25,7 @@ Run Number slow
 	logger.Log(judged)
 	0
 JudgeAround slow
+	Process.ChangeVariable(server, "0")
 	JudgeInner(Prepare("Outer"))
 	JudgeLinked(Prepare("Linking"))
 	JudgeLeft(Prepare("Left"))
@@ -122,7 +124,7 @@ JudgeLeft(planted PlantedFolder) slow
 	if File(left + leftEnd).Exists
 		return Error("LeftFileNotReturned: " + left)
 JudgeSwitch(planted PlantedFolder) slow
-	for ("STRICT_HELD", LaterTests.Switch, StoredFile.Switch, "STRICT_SERVER")
+	for ("STRICT_HELD", LaterTests.Switch, StoredFile.Switch, server)
 		Process.ChangeVariable(value, index is 3 then "0" else "")
 	planted.MakeOld
 	planted.Build

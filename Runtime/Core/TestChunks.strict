@@ -65,8 +65,8 @@ Singles List(Texts)
 	for files
 		List(Text) + value
 Measure(paths Texts, given Numbers) Numbers slow
-	TestChunks.Measure(("a", "b"), (100, 200)) is (100, 200)
-	TestChunks.Measure(("a", "b"), List(Number)) is (1, 1)
+	TestChunks.Measure(("Missing.strict", "Lost.strict"), (100, 200)) is (100, 200)
+	TestChunks.Measure(("Missing.strict", "Lost.strict"), List(Number)) is (1, 1)
 	TestChunks.Measure(List(Text) + "Runtime/Core/TestChunks.strict", List(Number)).First > childLines
 	TestChunks.Measure(List(Text) + "Runtime/Core/TestChunks.strict", List(Number) + 999999).First < 999999
 	for paths
