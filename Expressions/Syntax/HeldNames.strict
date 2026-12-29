@@ -9,13 +9,18 @@ constant Garden = HeldNames(("has Count Number", "has Mill", "has mill Tower", "
 constant mill = ("has Wheel Number", "has Parts Numbers", "Plain(by Number) Number", "\tWheel * by", "Rows Texts", "\tList(Text)")
 Types Texts
 	Garden.Types is ("Mill", "Tower")
-	HeldNames(("has rows List(Mill)", "has Count = 3")).Types.Length is 0
+	HeldNames(("has rows List(Mill)", "has Count = 3", "has numbers", "has mills")).Types.Length is 0
+	HeldNames(("has mill", "has compass", "mutable tower = Tower(2)")).Types is ("Mill", "Compass", "Tower")
 	for lines
 		tokens = Tokenizer(value).Tokens
 		if tokens.Length > 1 and tokens.First is in starts and value.StartsWith("\t") is false
-			name = tokens.Length is 2 then tokens(1) else tokens(2)
+			name = tokens.Length is 2 then FindType(tokens(1)) else tokens(tokens(2) is "=" and tokens.Length > 3 then 3 else 2)
 			if name.Lower is not name and name is not in plain and (tokens.Length < 4 or tokens(3) is not given)
 				name
+FindType(member Text) Text
+	Garden.FindType("mill") is "Mill" and Garden.FindType("Mills") is "Mills" and Garden.FindType("mills") is "mills"
+	isList = member.EndsWith("s") and member.EndsWith("ss") is false
+	isList then member else member(0).Upper + member.Substring(1)
 Names(held Texts) Texts
 	Garden.Names(mill) is ("Plain", "Parts", "Wheel")
 	HeldNames(List(Text) + "\tWheel(1, 2)").Names(mill).Length is 0
