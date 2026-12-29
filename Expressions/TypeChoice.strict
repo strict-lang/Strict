@@ -21,7 +21,7 @@ constant ranges = ("./Range.strict", "./Examples/Worlds/Starfall/Range.strict")
 constant distant = ("../../DeltaEngine/Core/Kata.strict", "../../Ben/Asking/Kata.strict")
 constant strictExtension = ".strict"
 constant BaseHidden = "TypeNamesMustBeUnique"
-constant Reserved = Mentions.Reserved + ("File", "Other")
+constant Reserved = Mentions.Reserved + "File"
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
