@@ -188,7 +188,8 @@ CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
 	if position >= 0 and current.Count(node.text) is 1 and OpenElements(types).IsOpen(current.TypeOf(node.text))
 		return Infer(node, types.names(position), Arguments(node, inference, scope, current))
 	if position < 0 or current.Count(node.text) < 2
-		return CheckIndex(node, current) is "" then Indexing(types).Hold(node, scope) else CheckIndex(node, current)
+		held = Indexing(types).Hold(node, scope) + Indexing(types).Loop(node, scope)
+		return CheckIndex(node, current) is "" then held else CheckIndex(node, current)
 	current.TypeAt(node.text, Chosen(types.names(position), node.text, Arguments(node, inference, scope, current)))
 CheckIndex(node Node, current Scope) Text
 	presetting.CheckIndex(presetRead, Presets.methods(0)) is TypeName.Number

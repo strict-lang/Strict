@@ -69,7 +69,8 @@ Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0, free = 
 	IsWindows is false or Process.RunTool("powershell", orphanQuery).Output.Trim is ""
 	if arguments.Length is 0
 		return List(ProcessResult)
-	size = limit > 0 then limit.Minimum(arguments.Length) else Wave(GpuMemory.HostAvailable, arguments.Length, bytes)
+	room = CommandLimit.Leave(GpuMemory.HostAvailable)
+	size = limit > 0 then limit.Minimum(arguments.Length) else Wave(room, arguments.Length, bytes)
 	folder = Place(arguments.First)
 	Process.RunToolBatch(name, Shorten(arguments, folder), ToolOptions(seconds, labels, size, folder, free = free))
 Place(argument Text) Text

@@ -19,6 +19,10 @@ constant isLoader = Directory.Create(far) is not Error and File(farFiles.First).
 constant isFar = isLoader and File(farFiles.Last).Write("has number") is not Error
 constant isExt = isFar and File(far + "/Ext.strict").Write("has x UnknownPkg/Type") is not Error
 constant edited = "./obj/output/MentionEdited/Edited.strict"
+constant twins = "./obj/output/TwinPackage"
+constant isTwinPlaced = Directory.Create(twins + "/First/Combat") is not Error and Directory.Create(twins + "/Second/Combat") is not Error and Directory.Create(twins + "/App") is not Error
+constant isTwinWritten = isTwinPlaced and File(twins + "/First/Combat/Battle.strict").Write("has number") is not Error and File(twins + "/Second/Combat/Match.strict").Write("has number") is not Error
+constant isTwin = isTwinWritten and File(twins + "/App/Main.strict").Write("has match Combat/Match") is not Error
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	SourceFiles(".").Of("./Compiler/MlirValues/Tails.strict") is SourceFiles(".").Of("./Compiler/MlirValues/Spent.strict")
@@ -123,19 +127,13 @@ Add(folders Texts, more Texts) Texts
 	SourceFiles(".").Add(("a", "b"), ("b", "c")) is ("a", "b", "c")
 	if more.Length is 0
 		return folders
-	mutable seen = Seen(folders)
+	mutable seen = Mentions.MarkNames(folders)
 	mutable added = List(Mutable(Text))
 	for more
 		if value is not in seen
 			seen(value) = true
 			added.Add(value)
 	added.Length is 0 then folders else folders + added
-Seen(texts Texts) Dictionary(Text, Boolean)
-	"b" is in Plain.Seen(("a", "b")) and "c" is not in Plain.Seen(("a", "b"))
-	mutable seen = Dictionary(Text, Boolean)
-	for texts
-		seen(value) = true
-	seen
 Reference(folder Text) Texts
 	SourceFiles(".").Reference("./Missing").Length is 0
 	SourceFiles(".").Reference("./obj/Generated").Length is 0
@@ -158,10 +156,13 @@ Packages(file Text, keepMissing = false) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	isFar and SourceFiles(".").Packages(farFiles.First) is ("./Compression")
 	isExt and SourceFiles(".").Packages(far + "/Ext.strict", true) is ("UnknownPkg")
-	for SourceScans.Prefix(file)
-		folder = Package(value, file)
-		if folder is not "" or keepMissing
-			folder is "" then value else folder
+	isTwin and SourceFiles(twins).Packages(twins + "/App/Main.strict") is (twins + "/Second/Combat")
+	names = SourceScans.Prefix(file)
+	mutable found = List(Mutable(Text))
+	for PackagedNames.Folders(names)
+		placed = Package(value, file, names)
+		found = found + (placed.Length is 0 and keepMissing then List(Text) + value else placed)
+	found.Unique
 Heads(files Texts) Texts
 	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/BinarySources.strict") is ("Stamped")
 	constant kind = "heads"
@@ -185,21 +186,26 @@ Mention(file Text) Texts
 	found = Mentions(Fusion.Read(file)).Types
 	stored = Memo.Keep(file, mentionsKind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then found else stored
-Package(name Text, file = "") Text
-	SourceFiles(".").Package("Bytecode") is "./Bytecode" and SourceFiles(".").Package("Strict/Math") is "./Math"
-	SourceFiles("C:/Missing").Package("Missing") is ""
-	SourceFiles(".").Package("Worlds/Arena") is "./Examples/Worlds/Arena"
-	SourceFiles("../Strict").Package("Math", "../Strict/Json/Json.strict") is "../Strict/Math"
+Package(name Text, file = "", names = List(Text)) Texts
+	SourceFiles(".").Package("Bytecode") is ("./Bytecode") and SourceFiles(".").Package("Strict/Math") is ("./Math")
+	SourceFiles("C:/Missing").Package("Missing").Length is 0
+	SourceFiles(".").Package("Worlds/Arena") is ("./Examples/Worlds/Arena")
+	SourceFiles("../Strict").Package("Math", "../Strict/Json/Json.strict") is ("../Strict/Math")
 	isBase = name.StartsWith("Strict/")
-	inside = isBase then name.Substring(7) else name
+	inside = "/" + (isBase then name.Substring(7) else name)
 	homes = isBase then List(Text) + root else Homes(file)
+	mutable places = List(Mutable(Text))
 	for homes
-		if Directory.Exists(value + "/" + inside)
-			return value + "/" + inside
-	for TypeFolders.None.Folders(homes.First)
-		if value.EndsWith("/" + inside)
-			return value
-	""
+		if Directory.Exists(value + inside)
+			places.Add(value + inside)
+	if PackagedNames.IsHeld(names, name, places) is false
+		places = places + Nest(homes.First, inside)
+	PackagedNames.Take(names, name, places)
+Nest(home Text, inside Text) Texts
+	SourceFiles(".").Nest(".", "/Worlds/Arena") is ("./Examples/Worlds/Arena")
+	for TypeFolders.None.Folders(home)
+		if value.EndsWith(inside)
+			value
 Homes(file Text) Texts
 	SourceFiles("C:/Strict").Homes("C:/Strict/Math/Size.strict") is ("C:/Strict", ".", "..")
 	SourceFiles("C:/Strict").Homes("../Ben/Asking/Kata.strict") is ("../Ben", ".", "C:/Strict", "..")

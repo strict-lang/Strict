@@ -64,6 +64,18 @@ Hold(call Node, scope Scope) Text
 		return ""
 	isIndexed = IsIndexed(self, call.text, call.children.Length)
 	isIndexed then types.ElementType(types.DeclaredType(self, call.text, InheritedDepth)) else ""
+Loop(call Node, scope Scope) Text
+	Reading.Loop(FileCheck.Parse("Words(1)"), Scope((Implicit.SelfType, Implicit.Outer), ("Page", "Page"))) is "Texts"
+	Reading.Loop(FileCheck.Parse("Words(1)"), Scope(Implicit.SelfType, "Page")) is ""
+	Reading.Loop(FileCheck.Parse("Lines(1)"), Scope((Implicit.SelfType, Implicit.Outer), ("Page", "Page"))) is ""
+	constant direct = Scope((Implicit.SelfType, Implicit.Outer, Implicit.Value), ("Page", "Page", "Reader"))
+	Reading.Loop(FileCheck.Parse("Words(1)"), direct) is ""
+	self = scope.TypeOf(Implicit.SelfType)
+	isNear = scope.TypeOf(Implicit.Outer) is "" or IsDirect(scope.TypeOf(Implicit.Value), call.text)
+	isNamed = isNear or types.IsKnown(call.text) or scope.TypeOf(call.text) is not ""
+	holder = isNamed then "" else types.Holder(self, call.text, 1)
+	held = holder is "" then "" else types.MembersOf(self).TypeOf(holder)
+	held is "" or HasNoParameters(held, call.text) then "" else types.DeclaredType(self, call.text, 1)
 IsCollected(owner Text, arguments Texts) Boolean
 	Indexing(Collecting).IsCollected("Desk", List(Text) + "List(Size, Number)")
 	(Indexing(Collecting).IsCollected("Desk", List(Text) + "Size") or Sample.IsCollected("Count", "Numbers")) is false

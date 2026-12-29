@@ -33,6 +33,7 @@ constant Helped = ClashCheck.Of(BinaryFile("./App/Main.strict"), List(Text) + ".
 constant strictExtension = ".strict"
 constant page = "Page"
 constant Gaming = ClashCheck(BinaryFile("./Games/A/Menu.strict"), List(Text) + "./Engine/Page.strict", Mentions.MarkNames(List(Text) + page), 0, "", List(Text))
+constant Tooling = ClashCheck(BinaryFile("./Games/A/Tools/Menu.strict"), List(Text) + "./Games/A/Page.strict", Mentions.MarkNames(List(Text) + page), 0, "", List(Text))
 Of(file BinaryFile, sources Texts) ClashCheck
 	Helped.built is 0 and Helped.used.Length is 0
 	marked = Mentions.MarkNames(SourceFiles(".").Mention(file.source))
@@ -46,12 +47,23 @@ IsClashing(candidate Text, short Text) Boolean slow
 	Helped.IsClashing("./App/Helper.strict", "Helper")
 	Gaming.IsClashing("./Other/Page.strict", page) and Gaming.IsClashing("./Games/A/Ui/Page.strict", page)
 	Gaming.IsClashing("./Games/B/Page.strict", page) is false
+	Tooling.IsClashing("./Other/Page.strict", page) is false and Tooling.IsClashing("./Games/A/Ui/Page.strict", page)
 	if FileScope.IsHidden(cache.source, candidate)
 		return false
 	if IsShadowing(candidate, short)
 		return true
 	isFound = Mentions.IsKnown(short, used) and IsQualified(candidate, short) is false
-	isFound and IsExternal(short, imports)
+	isFound and IsOwnChosen(candidate, short) is false and IsExternal(short, imports)
+IsOwnChosen(candidate Text, short Text) Boolean
+	Tooling.IsOwnChosen("./Other/Page.strict", page) and Gaming.IsOwnChosen("./Other/Page.strict", page) is false
+	Tooling.IsOwnChosen("./Games/A/Ui/Page.strict", page) is false
+	home = SourcePool.Empty.Home(cache.source)
+	if SourcePool.Empty.IsInGame(cache.source) is false or SourcePool.Empty.Home(candidate) is home
+		return false
+	for recorded
+		if TypeFolders.FileType(value) is short and SourcePool.Empty.Home(value) is home
+			return true
+	false
 IsShadowing(candidate Text, short Text) Boolean
 	Helped.IsShadowing("./App/Helper.strict", "Helper")
 	NamedFiles.IsWritten and Helped.With(NamedFiles.Probing, elsewhere).IsShadowing(Written, "Choice")

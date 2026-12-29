@@ -7,6 +7,7 @@ constant measuredCores = 32
 constant memoryShare = 3
 constant leastGigabytes = 8
 constant gigabyteBytes = 1073741824
+constant childShare = 0.75
 constant processesPerCore = 8
 constant leastProcesses = 64
 constant heldText = "STRICT_HELD"
@@ -49,6 +50,12 @@ Gigabytes(setting = Process.Variable("STRICT_MEMORY"), total = GpuMemory.HostTot
 	CommandLimit.Gigabytes("", gigabyteBytes * 128) is 42 and CommandLimit.Gigabytes("", gigabyteBytes * 16) is 8
 	CommandLimit.Gigabytes("12", 0) is 12 and CommandLimit.Gigabytes("0") is 0
 	setting is "" then (total / memoryShare / gigabyteBytes).Floor.Maximum(leastGigabytes) else setting to Number
+Leave(available Number, gigabytes = Gigabytes) Number
+	CommandLimit.Leave(8e9, 42) is 8e9 and CommandLimit.Leave(100e9, 0) is 100e9
+	CommandLimit.Leave(100e9, 40) is 30 * gigabyteBytes and CommandLimit.Leave(0, 40) is 30 * gigabyteBytes
+	CommandLimit.Leave(0, 0) is 0
+	allowed = gigabytes * gigabyteBytes * childShare
+	allowed is 0 or available > 0 and available < allowed then available else allowed
 Processes(cores Number) Number
 	CommandLimit.Processes(4) is 64 and CommandLimit.Processes(128) is 1024
 	(cores * processesPerCore).Maximum(leastProcesses)

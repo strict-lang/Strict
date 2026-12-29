@@ -1,5 +1,5 @@
 has folder Text
-constant Version = 3
+constant Version = 4
 constant scanFile = "/obj/Source.scans"
 constant loadedKind = "scans_loaded"
 constant savedKind = "scans_saved"
@@ -46,10 +46,10 @@ Scan(file Text, kind Text) Texts
 		SourceScans(dir).Load
 	Memo.Texts(file, kind)
 Prefix(file Text) Texts
-	SourceScans.Prefix("./Examples/Worlds/Catalog.strict").Length is 2
+	SourceScans.Prefix("./Examples/Worlds/Catalog.strict") is ("Starfall/Scene", "Arena/Body", "Arena/Scene")
 	SourceScans.Prefix("./Boolean.strict").Length is 0
 	cached = Scan(file, packagesKind)
-	found = cached.Length > 0 then cached else PackagedNames(Fusion.Read(file)).Folders
+	found = cached.Length > 0 then cached else PackagedNames(Fusion.Read(file)).Placed
 	stored = found.Length is 0 then emptyScan else found
 	ignore(cached.Length > 0 then cached else Memo.Keep(file, packagesKind, stored))
 	stored.First is Nothing then List(Text) else stored
@@ -199,7 +199,7 @@ FormatKind(file Text, kind Text, withHead Boolean) Text
 	if kept.Length is 0 and File(file).Exists is false
 		return missingScan
 	lines = kept.Length > 0 then List(Text) else Fusion.Read(file)
-	read = kind is packagesKind then PackagedNames(lines).Folders else Mentions(lines).Types
+	read = kind is packagesKind then PackagedNames(lines).Placed else Mentions(lines).Types
 	found = withHead then emptyScan + Mentions(lines).Heads else read
 	stored = kept.Length > 0 then kept else found
 	items = withHead then stored.Slice(1, stored.Length - 1) else stored

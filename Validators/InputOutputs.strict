@@ -137,7 +137,7 @@ Spread(callers Dictionary(Text, Texts), seeds Texts) Texts
 	InputOutputs.Spread(InputOutputs.Callers(Reversed), List(Text) + "File.ReadLines").Length is 3
 	InputOutputs.Spread(InputOutputs.Callers(diamond), List(Text) + "B.Read") is ("B.Read", "A.One", "A.Two", "A.Top")
 	mutable reaching = seeds
-	mutable seen = SourceFiles.Seen(seeds)
+	mutable seen = Mentions.MarkNames(seeds)
 	mutable position = 0
 	for as long as position < reaching.Length
 		for reaching(position) is in callers then callers(reaching(position)) else List(Text)

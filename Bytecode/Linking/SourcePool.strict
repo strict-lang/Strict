@@ -197,7 +197,7 @@ WarmFile(file Text, withPackages Boolean) Texts slow
 	lines = Fusion.Read(file)
 	empty = List(Text) + SourceScans.Nothing
 	if withPackages
-		packs = PackagedNames(lines).Folders
+		packs = PackagedNames(lines).Placed
 		ignore(Memo.Keep(file, "packages", packs.Length is 0 then empty else packs))
 	ignore(Memo.Keep(file, "heads", List(Text) + SourceScans.Nothing + Mentions(lines).Heads))
 	found = Mentions(lines).Types
