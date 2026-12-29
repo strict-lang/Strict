@@ -163,11 +163,16 @@ IsTurned(source Text, target Text) Boolean
 	(Holding.IsTurned("G", TypeName.Number) or Holding.IsTurned("Numbers", "G")) is false
 	Holding.IsTurned(TypeName.Boolean, TypeName.Number) and Holding.IsTurned("G", "G")
 	Holding.IsTurned(TypeName.Number, TypeName.Boolean) is false and Holding.IsTurned("Text", "Boolean") is false
+	constant members = Scope(("Name", "Stacktraces"), (TypeName.Text, "Stacktraces"))
+	constant failing = KnownTypes(TypeName.Error, members, Scope("to", TypeName.Text), KnownTypes.NoMembers)
+	HiddenType(TypeInference(failing, Nothing)).IsTurned(TypeName.Error, TypeName.Text)
+	HiddenType(TypeInference(failing, Nothing)).IsTurned(TypeName.Error, TypeName.Number) is false
 	types = inference.types
 	held = types.ValueOf(source)
 	base = held is in ListFits.Plain then held else source
 	isRead = base is in ListFits.Plain + TypeName.Character or types.IsKnown(types.BaseName(source))
-	isOpen = isRead is false and ListFits(types).IsList(source) is false or source is in BranchTypes.Unchecked + "Any"
+	isUnread = isRead is false and ListFits(types).IsList(source) is false
+	isOpen = isUnread or source is not TypeName.Error and source is in BranchTypes.Unchecked + "Any"
 	isHeld = target is base and base is not TypeName.Boolean
 	isMade = isHeld or target is in everyone + source or base + " " + target is in built
 	isOpen or isMade or types.MethodsOf(source).Has("to", target)

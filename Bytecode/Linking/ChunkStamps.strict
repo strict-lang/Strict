@@ -84,9 +84,12 @@ Collect(chunks List(Texts), changes Texts) Texts
 	found.Unique - "" - renewing
 Read(outputs Texts) List(Texts) slow
 	Sample.Read(List(Text) + (probe + "/Missing.strictbinary")).First is ("")
+	Sample.IsSupplied("\t1") and Sample.IsFilled(userTypes) and Sample.Read(Outputs).First.Length > 1
+	Process.ChangeVariable(WholeFile.Since, "" + (Time.Now + 60)) is not Error and Sample.Read(Outputs).First is ("")
+	Process.ChangeVariable(WholeFile.Since, "") is not Error
 	for outputs
 		file = File(value + StampExtension)
-		File(value).Exists and file.Exists then file.ReadLines else List(Text) + ""
+		WholeFile(value).IsFresh and file.Exists then file.ReadLines else List(Text) + ""
 Measure(stored List(Texts)) Dictionary(Text, Text) slow
 	Sample.Measure(List(Texts) + ("k", "1", "2", userFile))(userFile) is "" + BinarySources.Track(userFile)
 	mutable paths = List(Mutable(Text))

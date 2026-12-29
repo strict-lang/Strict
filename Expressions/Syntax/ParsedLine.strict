@@ -39,12 +39,13 @@ IsParsed(line Text) Boolean
 	ParsedLine.IsParsed("(number + other") is false and ParsedLine.IsParsed("a + b)") is false
 	ParsedLine.IsParsed("if generic is") and ParsedLine.IsParsed(Keyword.Not) is false
 	ParsedLine.IsParsed("to Text") is false and ParsedLine.IsParsed("generic is") is false
+	ParsedLine.IsParsed("") is false
 	ParsedLine.IsParsed("* value") and ParsedLine.IsParsed("a + + b + c") is false
 	ParsedLine.IsParsed("number + other other") is false and ParsedLine.IsParsed("(, a)") is false
 	ParsedLine.IsParsed("mutable a = b") and ParsedLine.IsParsed("\"let go\"")
 	tokens = Tokenizer(line).Tokens
 	statement = StatementParser(tokens).ParseStatement
-	isHalf = tokens.Last is Keyword.Is and Keyword.If is not in tokens
+	isHalf = tokens.Length is 0 or tokens.Last is Keyword.Is and Keyword.If is not in tokens
 	if statement is Error or isHalf or Tokenizer.IsGrouped(tokens) is false
 		return false
 	isLed = statement.Kind is NodeKind.Binary and statement.text is not operators.First
