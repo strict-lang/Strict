@@ -51,7 +51,7 @@ Issues(path Text, lines Texts, inference TypeInference, judged = 0) Texts
 	contracts = ContractFits(HiddenType(inference).Values, inference.types.methods).Issues(path, lines)
 	endless = EndlessRecursion(lines, TypeName(path), inference.types.names).Issues(path)
 	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + contracts + endless
-	placed + Find(check, bodies, path, judged)
+	placed + Find(check, bodies, path, judged) - ""
 Misplace(path Text, lines Texts) Texts
 	ResolveCheck.Misplace("A.strict", ("Run", "\t1", "constant B = 1")) is (Stray)
 	ResolveCheck.Misplace("A.strict", ("constant B = 1", "Run", "\t1")).Length is 0
@@ -61,17 +61,16 @@ Find(check FileCheck, bodies MethodBodies, path Text, first = 0) Texts
 	ResolveCheck.Find(FileCheck(Counting, List(Text)), Joining, "A.strict").First.StartsWith("A.strict:line 2: ")
 	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").First is "A:line 2: NameNotFound: missing"
 	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").Length is 1
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A", 2).Length is 0
-	ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, "A").First is "A:line 3: " + ReturnTypes.Unvalued
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A", 2) is ("")
+	(ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, "A") - "").First is "A:line 3: " + ReturnTypes.Unvalued
 	for bodies.Statements
 		unknown = value.line < first then "" else Issue(check, bodies, value)
-		if unknown is not ""
-			Locate(path, value.line + 1, unknown)
+		unknown is "" then "" else Locate(path, value.line + 1, unknown)
 Issue(check FileCheck, bodies MethodBodies, statement ScopedStatement) Text
 	ResolveCheck.Issue(FileCheck(Counting, List(Text)), Missed, Missed.Statements.First) is "NameNotFound: missing"
 	constant selector = ("Pick(given Text) Text", "\tif given is", "\t\t4 then \"a\"", "\t\telse \"b\"")
-	constant selecting = MethodBodies("Demo", TypeShape(selector), Counting)
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), selecting, "A").First.EndsWith("compares a Text with a Number")
+	constant chosen = MethodBodies("Demo", TypeShape(selector), Counting)
+	(ResolveCheck.Find(FileCheck(Counting, List(Text)), chosen, "A") - "").First.EndsWith("compares a Text with a Number")
 	found = check.Unknown(statement, bodies.Methods)
 	line = statement.statement
 	subject = line.text is Keyword.Then then statement.scope.TypeOf(ErrorNarrowing.Cased) else ""

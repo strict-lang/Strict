@@ -112,11 +112,12 @@ Construct(node Node, scope Scope, current Scope) Text
 	Typed.Construct(Read("List(Mutable(Number))"), Rows, Named) is ""
 	Typed.Construct(Read("List(Number or Text)"), Rows, Named) is ""
 	Typed.Construct(Read("Numbers(size)"), Rows, Named).EndsWith("Numbers(size) got a value, write (size)")
-	isList = node.text is TypeName.List or inference.types.IsPlural(node.text)
-	isHeld = Indexing(inference.types).IsIndexed(scope.TypeOf(Implicit.SelfType), node.text, node.children.Length)
-	isMade = isList and node.Kind is NodeKind.Call and node.children.Length > 0 and isHeld is false
-	named = scope.TypeOf(node.text) + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text)
-	if isMade is false or named is not ""
+	isCall = node.Kind is NodeKind.Call and node.children.Length > 0
+	isList = isCall and (node.text is TypeName.List or inference.types.IsPlural(node.text))
+	self = scope.TypeOf(Implicit.SelfType)
+	if isList is false or Indexing(inference.types).IsIndexed(self, node.text, node.children.Length)
+		return ""
+	if scope.TypeOf(node.text) + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text) is not ""
 		return ""
 	element = node.children.First
 	isNamed = element.Kind is in (NodeKind.Member, NodeKind.Identifier) and inference.types.IsKnown(element.text)

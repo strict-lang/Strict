@@ -292,8 +292,8 @@ Holder(typeName Text, name Text, depth Number) Text
 	if MethodsOf(typeName).TypeOf(name) is not ""
 		return ""
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
-	for level, memberType in Range(0, depth), typeMembers.types
-		if MemberMethodType(memberType, name, memberType is TypeName.Number then 0 else level) is not ""
+	for level, memberType in Range(0, depth), typeMembers.types.Unique
+		if (level is 0 or memberType is not TypeName.Number) and MemberMethodType(memberType, name, level) is not ""
 			return typeMembers.names(typeMembers.types.Index(memberType))
 	""
 MemberMethodType(memberType Text, name Text, depth Number) Text
