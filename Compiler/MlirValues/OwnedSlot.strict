@@ -61,6 +61,31 @@ constant Shaping = OwnedSlot(
 	7
 )
 constant angled = OwnedSlot(Embedded.Angler.function, 2)
+constant Twin = TypeEntry("Strict/Twin", (MemberEntry("near", "Strict/Shape", List(InstructionEntry), false), MemberEntry("far", "Strict/Shape", List(InstructionEntry), false)), List(MethodEntry))
+constant twinFrom = ("Strict/Twin", "from", "Strict/Twin", "near", "far")
+constant twinStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
+constant twinStored = (InstructionEntry.Invoke(2, twinFrom, (1, 1), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "twin"))
+constant twinRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "twin"), InstructionEntry(InstructionType.FieldLoad, "far", (4, 3, -1)))
+constant twinParts = twinStart + twinStored + twinRead + InstructionEntry(InstructionType.FieldLoad, "near", (5, 3, -1))
+constant twinAgain = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "twin")
+constant keptFar = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "kept")
+constant twinLast = (InstructionEntry.Invoke(6, twinFrom, (5, 4), -1), twinAgain)
+constant twinTypes = (EmitFunction.Shape, Twin)
+constant Placed = OwnedSlot(EmitFunction(twinTypes, Twin, MethodEntry("Run", List(MemberEntry), "None", twinParts + twinLast)), 7)
+constant Swapped = OwnedSlot(EmitFunction(twinTypes, Twin, MethodEntry("Run", List(MemberEntry), "None", twinParts + InstructionEntry.Invoke(6, twinFrom, (4, 5), -1) + twinAgain)), 7)
+constant Held = OwnedSlot(
+	EmitFunction(
+		twinTypes,
+		Twin,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			twinParts + keptFar + twinLast + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "kept")
+		)
+	),
+	8
+)
 Store(entry InstructionEntry) Texts
 	Owner.Store(Ownership.Built(2)).Index("    func.call @strict_rc_dead(%t2o, %t2) : (f64, f64) -> ()") is 6
 	OwnedSlot(Copying, 4).Store(Copying.method.instructions(4)).Length is 2
@@ -101,7 +126,70 @@ Target(entry InstructionEntry, owner TypeEntry) Text
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
 	isBuilt = (exact or local) and ConstantPool(function, position).IsConstant is false
 	isOwned = isStored and isBuilt then Ownership(function).IsOwned(next.texts(0)) else false
-	(isOwned then IsRewritable(entry, next.texts(0)) else false) then next.texts(0) else ""
+	isFree = isOwned then IsRewritable(entry, next.texts(0)) else false
+	(isFree then IsNeeded(entry, owner, next.texts(0)) else true) then "" else next.texts(0)
+IsNeeded(entry InstructionEntry, owner TypeEntry, name Text) Boolean
+	Placed.Target(Placed.function.method.instructions(7), Twin) is "twin"
+	Swapped.Target(Swapped.function.method.instructions(7), Twin) is ""
+	Held.Target(Held.function.method.instructions(8), Twin) is ""
+	arguments = PayloadDecoder(entry).Arguments
+	for Traits(function.types).Order(owner)
+		chosen = Ownership(function).Argument(entry, value, index, owner)
+		register = chosen >= 0 then arguments(chosen) else Number.NotFound
+		isMoved = Embedded(function).IsInline(owner, value) and IsKept(register, value.Name, name) is false
+		if chosen >= 0 and isMoved then IsPart(position, register, name, 0) else false
+			return true
+	IsHeld(name)
+IsHeld(name Text) Boolean
+	Held.IsHeld("twin")
+	Swapped.IsHeld("twin") is false
+	for function.method.instructions
+		if value.kind is Inliner.Store then IsReadAgain(value.texts(0)) else false
+			if IsPart(index, value.payload(0), name, 0)
+				return true
+	false
+IsReadAgain(variable Text) Boolean
+	Held.IsReadAgain("kept")
+	Held.IsReadAgain("twin") is false
+	for function.method.instructions
+		if value.kind is Inliner.Store and variable is in value.texts
+			return function.method.LoopBeginOf(position) > index or IsReadSince(index, variable)
+	false
+IsReadSince(stored Number, variable Text) Boolean
+	Held.IsReadSince(7, "kept")
+	Held.IsReadSince(9, "kept") is false
+	for function.method.instructions
+		if index > position and stored < position and value.kind is not Inliner.Store and variable is in value.texts
+			return true
+	false
+IsPart(at Number, register Number, name Text, depth Number) Boolean
+	Swapped.IsPart(7, 4, "twin", 0) and Swapped.IsPart(7, 1, "twin", 0) is false
+	Swapped.IsPart(7, 3, "twin", 0) is false
+	Held.IsPart(11, 7, "twin", 0) and Held.IsPart(11, 7, "twin", 5)
+	kinds = KindFacts(function)
+	if Layout(function).IsNumbers(kinds.KindOf(at, register)) is false or depth > 4
+		return depth > 4
+	writer = kinds.Writer(at, register)
+	source = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
+	if source.kind is InstructionType.FieldLoad
+		return IsHolding(writer, source.payload(1), name, 0) or IsPart(writer, source.payload(1), name, depth + 1)
+	if source.kind is InstructionType.Invoke and source.texts(1) is not "from"
+		return IsGiven(writer, name, depth)
+	IsStoredPart(Ownership(function).Load(at, register), name, depth)
+IsGiven(call Number, name Text, depth Number) Boolean
+	Swapped.IsGiven(7, "twin", 0) and Swapped.IsGiven(2, "twin", 0) is false
+	for PayloadDecoder(function.method.instructions(call)).Arguments
+		if IsPart(call, value, name, depth + 1)
+			return true
+	false
+IsStoredPart(variable Text, name Text, depth Number) Boolean
+	Held.IsStoredPart("kept", "twin", 0)
+	Held.IsStoredPart("twin", "twin", 0) is false
+	for function.method.instructions
+		if value.kind is Inliner.Store and variable is not name and variable is in value.texts
+			if IsPart(index, value.payload(0), name, depth + 1)
+				return true
+	false
 IsRewritable(entry InstructionEntry, name Text) Boolean
 	Rebuilt.IsRewritable(Rebuilding(7), "moved")
 	Rebuilt.IsRewritable(InstructionEntry.Invoke(6, Ownership.OuterFrom, (3, 5), -1), "moved") is false

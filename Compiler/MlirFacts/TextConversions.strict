@@ -39,12 +39,20 @@ IsOwn(owner Text, target Text) Boolean
 Printable(kind Text) Text
 	TextConversions(TextOps.Joined, 0).Printable("Number") is "Number"
 	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "lanes3"
+	TextConversions(KernelSamples.Painted, 0).Printable("Paint") is "lanes3"
 	TextConversions(TextOps.Joined, 0).Helper(pair) is "strict_two_text"
 	TextConversions(TextOps.Joined, 0).Helper("flat") is "strict_flat_text"
 	TextConversions(TextOps.Joined, 0).Helper("lanes3") is "strict_lanes3_text"
 	own = function.TypeOf(kind).Callee("to", 0, TypeName.Text, List(Text))
+	inner = own.instructions.Length is 0 then PackedKinds(function, position).Inner(kind) else kind
+	if inner is not kind
+		return Printable(inner)
 	if own.instructions.Length is 0 and KindShapes(function).IsPacked(kind)
 		return lanes + KindShapes(function).LaneNames(kind).Length
+	wrapped = own.instructions.Length > 0 then "" else Layout(function).Wrap(kind)
+	inside = function.TypeOf(wrapped).Callee("to", 0, TypeName.Text, List(Text))
+	if wrapped is not in ("", kind) and inside.instructions.Length > 0
+		return wrapped
 	own.instructions.Length > 0 then kind else Layout(function).Represent(kind)
 CountGroups(names Texts, beside Number) Number
 	TextConversions(TextOps.Joined, 1).CountGroups(garden, 0) is 1

@@ -1,0 +1,4 @@
+has pouch
+Shown Text
+	Purser(Pouch(Coinage(3, "a"))).Shown is "p3"
+	value to Text

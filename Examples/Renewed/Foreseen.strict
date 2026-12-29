@@ -1,0 +1,6 @@
+has limit Number
+Pick(amount Number) Number
+	Foreseen(5).Pick(5) is 10
+	Foreseen(5).Pick(1) is Error
+	constant single = Error
+	amount > 1 then amount + limit else single("none for " + amount)

@@ -1,0 +1,4 @@
+has coinage
+to Text
+	Pouch(Coinage(3, "a")) to Text is "p3"
+	"p" + coinage.cents

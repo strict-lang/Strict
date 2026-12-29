@@ -38,7 +38,7 @@ IsAliased(entry InstructionEntry, position Number) Boolean
 	Layout(PlaceSpans.Logged).IsAliased(LoggerField, 2)
 	Layout(KindFacts.Graded.function).IsAliased(KindFacts.Characters, 1)
 	kinds = KindFacts(function)
-	kind = NumberFormats.ChooseOwner(kinds.KindOf(position, entry.payload(1)), entry)
+	kind = PackedKinds(function, position).Owner(kinds.KindOf(position, entry.payload(1)), entry)
 	entry.texts(0) is "value" or IsStruct(kind) is false or TypeEntry.ShortName(kinds.WrittenKind(position)) is "Logger"
 IsStruct(typeName Text) Boolean
 	Layout(KernelSamples.Lanes).IsStruct("Rgb") is false
@@ -76,8 +76,10 @@ Plural(kind Text) Text
 	Wrapping.Plural("Text, Numbers") is "Text, Numbers"
 	Wrapping.Plural("List(Text, Shape)s") is "List(List(Text, Shape))"
 	Layout(KernelSamples.Lanes).Plural("List(Rgb)") is "List(Rgb)"
+	Layout(KernelSamples.Painted).Plural("Paints") is "List(Rgb)"
 	if kind.StartsWith(list) and kind.EndsWith(")")
-		return IsNumeric(kind.Substring(5, kind.Length - 6)) then "List(Number)" else kind
+		inner = PackedKinds(function, 0).Inner(kind.Substring(5, kind.Length - 6))
+		return IsNumeric(inner) then "List(Number)" else list + inner + ")"
 	type = function.TypeOf(kind)
 	isNamed = kind.EndsWith("s") and kind.IndexOf(" or ") < 0 and kind.Split("(").First.IndexOf(", ") < 0
 	isUnknown = type.members.Length is 0 and type.methods.Length is 0 and isNamed

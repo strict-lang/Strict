@@ -1,0 +1,5 @@
+has cents Number
+has Label Text
+to Text
+	Coinage(3, "a") to Text is "m3"
+	"m" + cents

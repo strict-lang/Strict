@@ -18,6 +18,11 @@ constant Shapes = MemberEntry("shapes", "Strict/List(Shape)", List(InstructionEn
 constant shapesLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
 constant pairedInstructions = shapesLoops + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer") + InstructionEntry(InstructionType.LoopEnd, List(Text), 2) + InstructionEntry(InstructionType.LoopEnd, List(Text), 4)
 constant Paired = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Shapes, "None", pairedInstructions)))
+constant angles = MemberEntry("angles", "Strict/List(Angle)", List(InstructionEntry), false)
+constant Turning = KindFacts(EmitFunction(Layout.Wrapping.function, method = MethodEntry("Turn", List(MemberEntry) + angles, "None", (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "angles"),
+	InstructionEntry.LoadNumber(1, 5)
+))))
 constant choice = "conditional"
 constant Failed = InstructionEntry.Invoke(7, ("Strict/Error", "from", "Strict/Error", "name"), 0, -1)
 constant Chosen = KindFacts(
@@ -84,14 +89,19 @@ Calculate(writer Number, entry InstructionEntry) Text
 		return "Boolean"
 	if entry.kind < InstructionType.StoreSeparator or entry.kind >= InstructionType.Modulo
 		return TypeName.Number
-	left = Layout(function).Represent(KindOf(writer, entry.payload(1)))
+	kind = KindOf(writer, entry.payload(1))
+	left = Layout(function).Represent(kind)
 	if left.StartsWith(list) or entry.kind is InstructionType.Add and left is TypeName.Text
-		return Composition.Widen(left)
-	entry.kind is InstructionType.Add then AddedRight(writer, entry) else TypeName.Number
-AddedRight(writer Number, entry InstructionEntry) Text
-	Graded.AddedRight(4, InstructionEntry.Binary(InstructionType.Add, (1, 0, 3))) is TypeName.Text
-	right = Layout(function).Represent(KindOf(writer, entry.payload(2)))
-	right.StartsWith(list) or right is TypeName.Text then Composition.Widen(right) else TypeName.Number
+		return entry.kind is InstructionType.Add then JoinKind(kind) else Composition.Widen(left)
+	entry.kind is InstructionType.Add then JoinKind(KindOf(writer, entry.payload(2))) else TypeName.Number
+JoinKind(kind Text) Text
+	Graded.JoinKind(TypeName.Text) is TypeName.Text
+	Turning.Calculate(1, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))) is "List(Angle)"
+	Turning.Calculate(1, InstructionEntry.Binary(InstructionType.Add, (1, 0, 2))) is "List(Angle)"
+	Turning.Calculate(1, InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 2))) is "List(Number)"
+	shown = Layout(function).Represent(kind)
+	isJoined = shown.StartsWith(list) or shown is TypeName.Text
+	isJoined then Composition.Widen(kind.StartsWith(list) then kind else shown) else TypeName.Number
 IsText(position Number, register Number) Boolean
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (0, 4, 9))) is TypeName.Text
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (4, 4, 9))) is TypeName.Number
@@ -119,7 +129,7 @@ VariableKind(position Number, name Text) Text
 	if found < 0
 		return DeclaredKind(position, name)
 	kind = StoredKind(found, name)
-	isFailed = kind is TypeName.Error and (name.IndexOf(choice) >= 0 or name.IndexOf("logical") >= 0)
+	isFailed = kind is in StepEntry.ErrorKinds and (name.IndexOf(choice) >= 0 or name.IndexOf("logical") >= 0)
 	other = isFailed then Store(found, name) else Number.NotFound
 	other < 0 then kind else StoredKind(other, name)
 StoredKind(found Number, name Text) Text
@@ -186,7 +196,7 @@ FieldKind(writer Number, entry InstructionEntry) Text
 	Lettered.FieldKind(2, Coded) is TypeName.Number
 	Graded.FieldKind(7, InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (5, 6, -1))) is TypeName.Text
 	Graded.FieldKind(7, Traced) is "List(Stacktrace)"
-	kind = NumberFormats.ChooseOwner(KindOf(writer, entry.payload(1)), entry)
+	kind = PackedKinds(function, writer).Owner(KindOf(writer, entry.payload(1)), entry)
 	isSpelled = entry.texts.First is characters and Layout(function).Represent(kind) is TypeName.Text
 	named = isSpelled or entry.texts is ("Name", "Error") then TypeName.Text else Layout(function).Wrap(kind)
 	wrapped = entry.texts is Traced.texts then "List(Stacktrace)" else named

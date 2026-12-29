@@ -70,6 +70,23 @@ IsPacked(kind Text) Boolean
 	if Instantiation.IsBaseName(kind) or kind.StartsWith("Dictionary(")
 		return false
 	KindShapes(function).IsPairListed(kind) or KindShapes(function).Count(kind) > 0
+Inner(kind Text) Text
+	PackedKinds(KernelSamples.Painted, 0).Inner("Paint") is "Rgb"
+	PackedKinds(KernelSamples.Painted, 0).Inner("Rgb") is "Rgb"
+	PackedKinds(KernelSamples.Painted, 0).Inner("Byte") is "Byte"
+	shapes = KindShapes(function)
+	wrapped = shapes.IsPacked(kind) then "" else Layout(function).Wrap(kind)
+	if wrapped is in ("", kind, TypeName.Number, TypeName.Text)
+		return kind
+	inner = Inner(wrapped)
+	shapes.IsPacked(inner) then inner else kind
+Owner(kind Text, load InstructionEntry) Text
+	PackedKinds(KernelSamples.Painted, 0).Owner("Rgb", KernelSamples.Painting) is "Paint"
+	PackedKinds(KernelSamples.Painted, 0).Owner("Rgb", KernelSamples.Greens) is "Rgb"
+	PackedKinds(KernelSamples.Painted, 0).Owner("Number or Rgb", KernelSamples.Greens) is "Rgb"
+	named = TypeEntry.ShortName(load.texts.Last)
+	isAround = load.texts.Length > 1 and named is not kind and KindShapes(function).IsPacked(kind) and Inner(named) is kind
+	isAround then named else NumberFormats.ChooseOwner(kind, load)
 PairHelper(entry InstructionEntry, owner Text, name Text) Text
 	PackedKinds(PairSlots.Sample.function, 0).PairHelper(PairSlots.Reading, "Number", "X") is ""
 	if KindShapes(function).IsPaired(owner) is false

@@ -1,0 +1,5 @@
+has index Number
+has Word Text
+Next Number
+	Notch(5, "b").Next is 6
+	index + 1

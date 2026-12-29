@@ -147,7 +147,8 @@ Variable(entry InstructionEntry, at Number) Text
 	Quads.Variable(Quads.function.method.instructions(5), 5) is "%t4wn3"
 	Quads.Variable(Quads.function.method.instructions(2), 2) is "%t4wb2"
 	Quads.Variable(Quads.function.method.instructions(4), 4) is "%t4whlimit"
-	if entry.texts(0) is in (Implicit.Value, Implicit.Index)
+	Quads.Variable(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "index"), 1) is "%t4whlimit"
+	if entry.texts(0) is in (Implicit.Value, Implicit.Index) and Loop(at) >= 0
 		return Name("wn", Loop(at))
 	if Parameter(entry.texts(0)) >= 0
 		return Name("wb", at)

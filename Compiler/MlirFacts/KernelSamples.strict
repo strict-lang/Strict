@@ -9,6 +9,7 @@ constant Rgb = TypeEntry("Strict/Rgb", (Layout.Red, MemberEntry("green", "Strict
 constant Rgba = TypeEntry("Strict/Rgba", Rgb.members + MemberEntry("alpha", "Strict/Byte", InstructionEntry(InstructionType.Set, List(Text), (1, 255, 0)), false), List(MethodEntry))
 constant Made = InstructionEntry.Invoke(3, ("Strict/Rgb", "from", "Rgb", "red", "green", "blue"), (0, 1, 2), -1)
 constant Greens = InstructionEntry(InstructionType.FieldLoad, ("green", "Rgb"), (4, 3, -1))
+constant Painting = InstructionEntry(InstructionType.FieldLoad, ("rgb", "Paint"), (4, 3, -1))
 constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide)
 constant Parameters = (MemberEntry("pixels", "Strict/List(Byte)", List(InstructionEntry), false), MemberEntry("middle", "Strict/Number", List(InstructionEntry), false), MemberEntry("radius", "Strict/Number", List(InstructionEntry), false))
 constant PixelAdded = (InstructionEntry(InstructionType.IndexCall, "pixels", (13, 12)), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 13), InstructionEntry.Binary(InstructionType.Add, (5, 13, 14)))
@@ -22,6 +23,7 @@ constant Making = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntr
 constant Rows = RowStart + RadiusLoop + PixelBase + PixelOffset + PixelStride + PixelAdded + SumStored + TokenSamples.SumReturned
 constant Row = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Layout.Byting, EmitFunction.Shape, MethodEntry("Row", Parameters, "Strict/Number", Rows))
 constant Lanes = EmitFunction((Layout.Byting, Rgb, Rgba), Rgb, Making)
+constant Painted = EmitFunction(Lanes.types + TypeEntry("Strict/Paint", List(MemberEntry) + MemberEntry("rgb", "Strict/Rgb", List(InstructionEntry), false), List(MethodEntry)), Rgb, Making)
 constant DeviceSummed = EmitFunction(GpuLayerSamples.Layering.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed)
 constant DeviceSingled = EmitFunction(StepFacts.Twicing, Float = "f32")
 constant NewShape = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
