@@ -21,6 +21,15 @@ constant shadeLoop = BodyParser("Run", "\tfor Shade", "\t\tvalue").Block(1, 1).c
 constant calling = BodyParser("Run", "\tfor Shade(1)", "\t\tvalue").Block(1, 1).children(0)
 constant Returned = CodeBlock.Empty.Add(InstructionEntry.Return(1))
 constant forAsLongAs = "for as long as"
+constant Limited = BodyParser("Run", "\tfor as long as at < value * outer.index + index", "\t\tat = at + 1").Block(1, 1).children(0)
+constant around = CodeBlock.Empty.Declare(Implicit.Value, TypeName.Number).Declare(Implicit.Index, TypeName.Number).Declare(
+	Implicit.Outer, TypeName.Number)
+constant surrounding = (
+	Node(NodeKind.Member, Implicit.Index, List(Node) + Node(NodeKind.Identifier, Implicit.Outer)),
+	Node(NodeKind.Identifier, Implicit.Value),
+	Node(NodeKind.Identifier, Implicit.Index),
+	Node(NodeKind.Identifier, Implicit.Outer)
+)
 Rewritten(loop Node) Node
 	Plain.Rewritten(Countdown).children(0) to Text is "x > 0 then 1000000000000000 else 0"
 	Plain.Rewritten(Counting) is Counting
@@ -48,6 +57,36 @@ Enumerate(loop Node) Node
 	type = loop.children(0).text
 	listed = Parser(Tokenizer("(" + type + "." + Text.Combine(named, ", " + type + ".") + ")").Tokens).Parse
 	Node(NodeKind.For, loop.text, (listed, loop.children.Last), loop.line)
+Hold(loop Node, block CodeBlock) Node
+	Plain.Hold(Limited, CodeBlock.Empty) is Limited
+	Plain.Hold(Limited, around).children.First to Text is "let held2x0 = outer.index"
+	Plain.Hold(Limited, around).children.Last.children.First to Text is "at < value * held2x0 + index"
+	Plain.Hold(Counting, around) is Counting
+	if loop.text is not forAsLongAs or block.scope.TypeOf(Implicit.Outer) is ""
+		return loop
+	for surrounding
+		name = "held" + loop.line + "x" + index
+		condition = Replace(loop.children.First, value, name, block.scope)
+		if condition to Text is not loop.children.First to Text
+			declaration = Node(NodeKind.Declaration, "let " + name, List(Node) + value, loop.line)
+			repeated = Node(NodeKind.For, loop.text, (condition, loop.children.Last), loop.line)
+			return Node(NodeKind.Body, "", (declaration, repeated), loop.line)
+	loop
+Replace(node Node, source Node, name Text, scope Scope) Node
+	Plain.Replace(Limited.children.First, surrounding(1), "a", around.scope) to Text is "at < a * outer.index + index"
+	if node.Kind is NodeKind.For
+		return node
+	if node.Kind is source.Kind and node to Text is source to Text
+		return Node(NodeKind.Identifier, name)
+	mutable children = List(Mutable(Node))
+	isNamed = node.Kind is in (NodeKind.Identifier, NodeKind.Call) and source.text is Implicit.Value
+	isImplicit = isNamed and values.target.ImplicitOwner(node.text, scope) is Implicit.Value
+	if isImplicit
+		children.Add(Node(NodeKind.Identifier, name))
+	for node.children
+		children.Add(Replace(value, source, name, scope))
+	kind = isImplicit is false then node.Kind else node.Kind is NodeKind.Call then NodeKind.MethodCall else NodeKind.Member
+	Node(kind, node.text, children, node.line)
 End(loop Node, looped CodeBlock, start CodeBlock) CodeBlock
 	Plain.End(
 		Countdown, CodeBlock.Empty,

@@ -1,0 +1,33 @@
+has position Number
+constant ori = "arith.ori "
+constant Third = ByteLimit(3)
+Flag(type Text) Texts
+	Third.Flag("i").Length is 8
+	Third.Flag("f").Last is "    llvm.store %t3wn, %failed : i64, !llvm.ptr"
+	named = "%t" + position
+	widened = Line("wx", "arith.extui " + named + "wf : i1 to i64")
+	known = Line("wl", "llvm.load %failed : !llvm.ptr -> i64")
+	joined = Line("wn", ori + named + "wl, " + named + "wx : i64")
+	Exceeding(type) + (widened, known, joined, "    llvm.store " + named + "wn, %failed : i64, !llvm.ptr")
+Exceeding(type Text) Texts
+	Third.Exceeding("i").Last is "    %t3wf = arith.cmpi ne, %t3wa, %t3wz : i64"
+	Third.Exceeding("f").Last is "    %t3wf = arith.ori %t3wu, %t3wo : i1"
+	named = "%t" + position
+	given = named + "v, " + named
+	if type is "i"
+		return (
+			Line("wz", "arith.constant 0 : i64"),
+			Line("we", "arith.constant 8 : i64"),
+			Line("wa", "arith.shrui " + given + "we : i64"),
+			Line("wf", "arith.cmpi ne, " + named + "wa, " + named + "wz : i64")
+		)
+	(
+		Line("wz", "arith.constant 0.0 : f64"),
+		Line("we", "arith.constant 255.0 : f64"),
+		Line("wu", "arith.cmpf ult, " + given + "wz : f64"),
+		Line("wo", "arith.cmpf ugt, " + given + "we : f64"),
+		Line("wf", ori + named + "wu, " + named + "wo : i1")
+	)
+Line(suffix Text, operation Text) Text
+	Third.Line("wa", "x") is "    %t3wa = x"
+	WholeValues(position).Line(suffix, operation)

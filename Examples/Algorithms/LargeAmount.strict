@@ -1,0 +1,17 @@
+has number
+Write(decimals Number) Text
+	LargeAmount(32451653.48).Write(2) is "32451653.48"
+	LargeAmount(-98765432.1).Write(2) is "-98765432.10"
+	LargeAmount(12345678.9).Write(0) is "12345679"
+	LargeAmount(123456789.987).Write(1) is "123456790.0"
+	number.Fixed(decimals)
+WithoutExponent Text
+	LargeAmount(32451653.48).WithoutExponent is "32451653.48"
+	LargeAmount(-1234567890.5).WithoutExponent is "-1234567890.5"
+	LargeAmount(12500000).WithoutExponent is "12500000"
+	number.WithoutExponent
+Told Text
+	LargeAmount(98765432.1).Told is "9.87654321e7"
+	LargeAmount(0.0000000001234567).Told is "1.234567e-10"
+	LargeAmount(-98765432.123456789).Told is "-9.876543212345679e7"
+	number to Text

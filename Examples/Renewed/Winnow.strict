@@ -1,0 +1,29 @@
+has limit Number
+Sift(numbers) Number
+	Winnow(2).Sift((5, 7)) is 24
+	Winnow(1).Sift((2, 0, 1)) is 3
+	mutable total = 0
+	for numbers
+		mutable at = 0
+		for as long as at < value * limit
+			at = at + 1
+		total = total + at
+	total
+Trim(texts) Texts
+	Winnow(2).Trim(("ab", "cdef")) is ("ab", "ef")
+	for texts
+		mutable start = 0
+		for as long as start < value.Length - limit
+			start = start + 1
+		value.Substring(start)
+Climb(count Number) Numbers
+	Winnow(1).Climb(3) is (1, 2, 3)
+	Winnow(2).Climb(3) is (2, 3, 4)
+	for count
+		mutable total = 0
+		for 2
+			mutable steps = 0
+			for as long as steps < index * outer.index + index * limit
+				steps = steps + 1
+			total = total + steps
+		total

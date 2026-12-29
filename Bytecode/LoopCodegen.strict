@@ -181,6 +181,9 @@ Loop(node Node, block CodeBlock, aggregation Text) CodeBlock
 	FileCompiler.Unoptimized.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Length is 22
 	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, list).scope.TypeOf("flat2w") is not ""
 	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, sum).scope.TypeOf("flat2w") is ""
+	held = Repeating(methods.values).Hold(node, block)
+	if held.Kind is NodeKind.Body
+		return Loop(held.children.Last, methods.Statement(held.children.First, block, false), aggregation)
 	merged = methods.values.isOptimizing then FractionLoop.Merge(node) else node
 	if merged.Kind is NodeKind.Body
 		return methods.Body(merged, block)

@@ -76,6 +76,10 @@ constant ResetFunc = EmitFunction(
 		LoopSamples.NumbersLoop + LoopSamples.ElementRead + LoopSamples.SumAdded + resetTail
 	)
 )
+constant exactFunc = EmitFunction(
+	CommutedFunc,
+	method = MethodEntry(CommutedFunc.method, declaredType = "Exact(Strict/Number)")
+)
 constant ReadFunc = EmitFunction(
 	LoopSamples.Summing,
 	method = MethodEntry(
@@ -92,8 +96,10 @@ Op(name Text) Text
 	ReductionChoice(CoupledFunc, 1).Op("sum") is ""
 	ReductionChoice(ReadFunc, 1).Op("sum") is ""
 	ReductionChoice(StepFacts.Doubling, 2).Op("forResult") is ""
+	ReductionChoice(exactFunc, 1).Op("sum") is ""
 	isBool = KindFacts(function).VariableKind(position, name) is in ("Boolean", "Strict/Boolean")
-	isBool and Loads(name) is 0 then BooleanOp(name) else IsReset(name) then "" else NumberOp(name)
+	op = isBool and Loads(name) is 0 then BooleanOp(name) else IsReset(name) then "" else NumberOp(name)
+	function.method.IsExact and op is in (add, mul) then "" else op
 IsReset(name Text) Boolean
 	ReductionChoice(ResetFunc, 1).NumberOp("sum") is add and ReductionChoice(ResetFunc, 1).Op("sum") is ""
 	ReductionChoice(ResetFunc, 1).IsReset("sum")

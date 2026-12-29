@@ -152,8 +152,12 @@ WithoutExponent Text
 		return text
 	exponent = text.Substring(split + 1) to Number
 	digits = text.Substring(0, split).Replace("-", "").Replace(".", "")
-	zeros = "0".Repeat(exponent < 0 then -exponent - 1 else exponent + 1 - digits.Length)
-	(value < 0 then "-" else "") + (exponent < 0 then "0." + zeros + digits else digits + zeros)
+	sign = value < 0 then "-" else ""
+	if exponent < 0
+		return sign + "0." + "0".Repeat(-exponent - 1) + digits
+	missing = exponent + 1 - digits.Length
+	parted = missing < 0 then digits.Substring(0, exponent + 1) + "." + digits.Substring(exponent + 1) else digits
+	sign + parted + (missing > 0 then "0".Repeat(missing) else "")
 Lerp(other, percentage Number) Number
 	1.Lerp(3, 0) is 1
 	0.Lerp(1, 0.2) is 0.2

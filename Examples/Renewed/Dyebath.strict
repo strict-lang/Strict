@@ -1,0 +1,18 @@
+has rows Number
+constant letter = 99
+Fill(number) Bytes
+	Dyebath(2).Fill(250) is (250, 251)
+	Dyebath(2).Fill(255) is Error
+	Dyebath(2).Fill(-2) is Error
+	for rows
+		Byte(number + value)
+Shift(texts) Bytes
+	Dyebath(1).Shift(("d", "eg")) is (1, 2)
+	Dyebath(1).Shift(("d", "a")) is Error
+	for texts
+		Byte(value.Bytes(0) - letter)
+Halve(numbers) Bytes
+	Dyebath(1).Halve((4, 510)) is (2, 255)
+	Dyebath(1).Halve((4, 512)) is Error
+	for numbers
+		Byte(value / 2)

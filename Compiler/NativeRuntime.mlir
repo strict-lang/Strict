@@ -24648,7 +24648,7 @@
     return %result : f64
   }
   llvm.mlir.global internal constant @strict_precise("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00%.*g\00") : !llvm.array<21 x i8>
-  llvm.mlir.global internal constant @strict_scientific("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00%.16e\00") : !llvm.array<22 x i8>
+  llvm.mlir.global internal constant @strict_scientific("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00%.*e\00") : !llvm.array<21 x i8>
   llvm.mlir.global internal constant @strict_exponent("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00e%d\00") : !llvm.array<20 x i8>
   llvm.mlir.global internal constant @strict_nan("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00NaN\00") : !llvm.array<20 x i8>
   llvm.mlir.global internal constant @strict_infinity("\08\00\00\00\00\00\00\00\08\00\00\00\00\00\00\00Infinity\00") : !llvm.array<25 x i8>
@@ -24734,7 +24734,8 @@
     %isSmall = arith.andi %isPositive, %isTiny : i1
     %scientific = arith.ori %isLarge, %isSmall : i1
     %first = arith.constant 15 : i32
-    cf.cond_br %scientific, ^exponent, ^plain(%first : i32)
+    %firstDecimals = arith.constant 14 : i32
+    cf.cond_br %scientific, ^exponent(%firstDecimals : i32), ^plain(%first : i32)
   ^plain(%precision: i32):
     %formatLengths = llvm.mlir.addressof @strict_precise : !llvm.ptr
     %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -24748,10 +24749,20 @@
     %one = arith.constant 1 : i32
     %more = arith.addi %precision, %one : i32
     cf.cond_br %finished, ^done, ^plain(%more : i32)
-  ^exponent:
+  ^exponent(%decimals: i32):
     %scientificFormatLengths = llvm.mlir.addressof @strict_scientific : !llvm.ptr
     %scientificFormat = llvm.getelementptr %scientificFormatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %digits = llvm.call @strict_print_number(%buffer, %size, %scientificFormat, %number) : (!llvm.ptr, i64, !llvm.ptr, f64) -> i32
+    %digits = llvm.call @strict_print_precise(%buffer, %size, %scientificFormat, %decimals, %number) : (!llvm.ptr, i64, !llvm.ptr, i32, f64) -> i32
+    %nowhere = llvm.mlir.zero : !llvm.ptr
+    %reread = llvm.call @strtod(%buffer, %nowhere) : (!llvm.ptr, !llvm.ptr) -> f64
+    %isReread = arith.cmpf oeq, %reread, %number : f64
+    %lastDecimals = arith.constant 16 : i32
+    %hasAllDecimals = arith.cmpi sge, %decimals, %lastDecimals : i32
+    %isShortest = arith.ori %isReread, %hasAllDecimals : i1
+    %oneDecimal = arith.constant 1 : i32
+    %moreDecimals = arith.addi %decimals, %oneDecimal : i32
+    cf.cond_br %isShortest, ^shortest, ^exponent(%moreDecimals : i32)
+  ^shortest:
     %letter = arith.constant 101 : i32
     %marker = llvm.call @strchr(%buffer, %letter) : (!llvm.ptr, i32) -> !llvm.ptr
     %null2 = llvm.mlir.zero : !llvm.ptr

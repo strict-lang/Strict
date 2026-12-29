@@ -108,7 +108,7 @@ Invariant(loop Node, block CodeBlock) Nodes
 	needed = run.Need(loop, block)
 	mutable unfixed = Prefix(mutablePrefix)
 	for block.scope.names
-		if errors.IsFallible(value, block) and value is not in needed
+		if CertainRun.IsLoose(block.scope.types(index)) or errors.IsFallible(value, block) and value is not in needed
 			unfixed.Add(value)
 	names = LoopNames.Of(loop, Prefix("constant "), unfixed, outside)
 	found = Find(loop.children.Last, names)
@@ -123,6 +123,7 @@ Invariant(loop Node, block CodeBlock) Nodes
 	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), inside)
 	declared + Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
 Enter(block CodeBlock, names Texts) CodeBlock
+	Hoisting.Invariant(Scaling.children(0), CodeBlock.Empty.Declare("steps", "Number or Text")).Length is 1
 	Hoisting.Enter(Bag, ("a", "b")).scope.names.Last is "b" and Hoisting.Enter(Bag, List(Text)) is Bag
 	Hoisting.Invariant(Scaling.children(0), CodeBlock.Empty).Length is 1
 	mutable known = block

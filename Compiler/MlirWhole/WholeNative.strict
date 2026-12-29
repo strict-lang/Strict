@@ -38,6 +38,13 @@ constant Framed = WholeNative(
 		"ci"
 	)
 )
+constant byteChecked = InstructionEntry.Invoke(4, ("Strict/Byte", "Validated", "Strict/Byte"), List(Number), 3)
+constant Byting = EmitFunction(
+	(EmitFunction.Shape, Layout.Byting),
+	EmitFunction.Shape,
+	MethodEntry("Byted", WholeTypes.Halving.function.method.parameters, "Strict/Byte", WholeTypes.Byted + byteChecked)
+)
+constant Byted = WholeNative(WholeStatements(Byting, 4, WholeTypes(Byting).Part(0), WholeTypes(Byting).Part(1), WholeTypes(Byting).Part(2)))
 constant redLoaded = "    %t3a0 = llvm.load %r0 : !llvm.ptr -> i64|    %t3z0 = arith.constant 0 : i64|    %t3y0 = arith.constant 255 : i64|    %t3s0 = arith.constant 0 : i64|"
 constant redClamped = "    %t3l0 = arith.maxsi %t3a0, %t3z0 : i64|    %t3h0 = arith.minsi %t3l0, %t3y0 : i64|    %t3b0 = arith.shli %t3h0, %t3s0 : i64|"
 constant greenLoaded = "    %t3a1 = llvm.load %r1 : !llvm.ptr -> i64|    %t3z1 = arith.constant 0 : i64|    %t3y1 = arith.constant 255 : i64|    %t3s1 = arith.constant 8 : i64|"
@@ -62,8 +69,8 @@ Emit(entry InstructionEntry) Texts
 	if decoder.Text(2) is "Length"
 		return EmitLength(entry)
 	if decoder.Text(2) is "Validated"
-		return Copy(entry)
-	if decoder.Text(2) is "from"
+		return Copy(entry) + Limit(entry)
+	if decoder.Text(2) is Implicit.From
 		return Build(entry)
 	decoder.Text(1) is "Strict/Number" and decoder.Text(2) is "Floor" then EmitFloor(entry) else List(Text)
 EmitLength(entry InstructionEntry) Texts
@@ -90,6 +97,22 @@ Copy(entry InstructionEntry) Texts
 	Floor.Copy(WholeTypes.Halves(3)).Last is "    llvm.store %t3a, %r3 : i64, !llvm.ptr"
 	source = entry.payload(LoadReuse(statements.function.method.instructions).InvokeReads(entry).Last)
 	statements.Load("a", source, "i") + statements.Store("a", "i", entry.payload(0))
+Limit(entry InstructionEntry) Texts
+	Byted.Limit(byteChecked).Last is "    llvm.store %t4wn, %failed : i64, !llvm.ptr"
+	Byted.Emit(byteChecked) is Byted.Copy(byteChecked) + Byted.Limit(byteChecked)
+	Mixed.Limit(Flooring).Length is 0
+	if Layout(statements.function).IsByte(PayloadDecoder(entry).Text(1)) is false
+		return List(Text)
+	given = Given(entry.payload(LoadReuse(statements.function.method.instructions).InvokeReads(entry).Last))
+	type = WholeTypes(statements.function).Reaching(given, statements.position, statements.registers, statements.naturals)
+	statements.Load("v", given, type) + ByteLimit(statements.position).Flag(type)
+Given(register Number) Number
+	Byted.Given(3) is 2 and Mixed.Given(0) is 0
+	writer = KindFacts(statements.function).Writer(statements.position, register)
+	entry = writer < 0 then InstructionEntry.Return(0) else statements.function.method.instructions(writer)
+	isMade = entry.kind is InstructionType.Invoke and entry.texts(1) is Implicit.From
+	made = isMade then PayloadDecoder(entry).Arguments.First else register
+	isMade and made is entry.payload(0) then register else made
 EmitFloor(entry InstructionEntry) Texts
 	Mixed.EmitFloor(Flooring)(0) is "    %t0a = llvm.load %r0 : !llvm.ptr -> f64"
 	Mixed.EmitFloor(Flooring)(1) is "    %t0f = llvm.intr.floor(%t0a) : (f64) -> f64"

@@ -9,6 +9,10 @@ constant named = BodyParser("Run", "\tfor row, column in size, 2", "\t\trow").Bl
 constant Reading = BodyParser("Run", "\tfor texts", "\t\tvalue").Block(1, 1).children.First
 constant Zero = Node(NodeKind.Number, "0")
 constant atLeast = ">="
+IsLoose(type Text) Boolean
+	CertainRun.IsLoose("Number or Text") and CertainRun.IsLoose(TypeName.Any)
+	CertainRun.IsLoose("List(Number or Text)") is false and CertainRun.IsLoose(TypeName.Number) is false
+	type is TypeName.Any or type.IndexOf(TypeParts.OrText) > 0 and type.StartsWith("List(") is false
 Need(loop Node, block CodeBlock) Texts
 	Sample.Need(Dotted, Pending) is ("column") and Sample.Need(Dotted, Sized).Length is 0
 	Sample.Need(Hidden, Pending).Length is 0
