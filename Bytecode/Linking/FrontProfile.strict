@@ -41,8 +41,8 @@ CachedEntry(codegen TestCodegen, cached TypeEntry, givenTests = List(MethodEntry
 	next = TypeEntry(pool.Name, pool.members, pool.methods + codegen.types.Methods(missing))
 	CachedEntry(codegen, next, tests, tried + missing)
 Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
-	FrontProfile.Keep(false, List(TypeEntry)).Length is 0
-	isJudged then Tests(seeds.First.methods) else List(MethodEntry)
+	FrontProfile.Keep(false, List(TypeEntry)).Length is 0 and FrontProfile.Keep(true, List(TypeEntry)).Length is 0
+	isJudged and seeds.Length > 0 then Tests(seeds.First.methods) else List(MethodEntry)
 Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false, edited = List(Text)) LinkRound
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)
