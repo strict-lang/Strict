@@ -1,6 +1,7 @@
 has function EmitFunction
 has names Texts
 has calls Texts
+has callers Texts
 constant numberHalved = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)))
 constant floorReturned = (InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Return(3))
 constant Halves = numberHalved + floorReturned
@@ -161,7 +162,9 @@ Call(entry InstructionEntry, at = -1) Text
 	if isFloor or decoder.Text(2) is in (length, validated, Implicit.From)
 		return "i"
 	type = function.TypeOf(decoder.Text(1))
-	WholeTypes(EmitFunction(function.types, type, decoder.Callee(type), typeIndex = function.typeIndex)).Returned
+	callee = EmitFunction(function.types, type, decoder.Callee(type), typeIndex = function.typeIndex)
+	above = callers + function.Symbol
+	callee.Symbol is in above then "f" else WholeTypes(callee, callers = above).Returned
 Length(at Number) Text
 	WholeTypes(WholeChild.Brightening.function).Length(4) is "pixels"
 	Halving.Length(3) is ""

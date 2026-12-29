@@ -1,0 +1,15 @@
+constant span = 3
+Digits(depth Number) Numbers
+	Culvert.Digits(3) is (0, 1)
+	if depth <= 0
+		return (1, 5) * 2
+	for Digits(depth - 1).Length
+		index % span
+Turn(depth Number) Numbers
+	Culvert.Turn(2) is (0, 1)
+	Culvert.Turn(0) is (7, 9)
+	depth <= 0 then (7, 9) else Back(depth - 1)
+Back(depth Number) Numbers
+	Culvert.Back(1) is (0, 1)
+	for Turn(depth)
+		index % span
