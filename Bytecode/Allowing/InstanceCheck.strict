@@ -34,7 +34,9 @@ Return(node Node, scope Scope, current Scope, declared Text) Text
 Place(issue Text, name Text) Text
 	InstanceCheck.Place("a Text for a Number", "Show") is "a Text for a Number in Show"
 	InstanceCheck.Place("a Any for a Number", "Show") is "" and InstanceCheck.Place("a A or B", "Show") is ""
-	isUnsure = issue is "" or issue.IndexOf("a Any ") >= 0 or issue.IndexOf(TypeParts.OrText) >= 0
+	InstanceCheck.Place("MethodNotFound: Any.+", "Show") is ""
+	isAny = issue.IndexOf("a Any ") >= 0 or issue.IndexOf(": Any.") >= 0
+	isUnsure = issue is "" or isAny or issue.IndexOf(TypeParts.OrText) >= 0
 	isUnsure then "" else issue + within + name
 Kinds(written Text, header Text) Texts
 	Plain.Kinds("T(a Generic, b Number)", "T(a Halver, b Number)") is ("Halver")

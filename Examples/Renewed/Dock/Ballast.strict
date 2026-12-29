@@ -1,0 +1,18 @@
+has haul
+has count Number
+Read(items List(Number or Text), ballast) Number
+	Ballast.Read((1, "ab", 3), Ballast(Mingled(2), 2)) is 28
+	mutable total = 0
+	for items
+		kept = value
+		for 2
+			total = total + (kept is Number then kept + 1 else kept.Length) + ballast.count
+	total
+Mark(items List(Number or Text), burden Haul) Text
+	Ballast.Mark(("b", 1, 2), Mingled(2)) is "btbtn1n1n2n24"
+	mutable text = ""
+	for items
+		kept = value
+		for 2
+			text = text + (kept is Text then kept + "t" else "n" + kept)
+	text + burden.Load

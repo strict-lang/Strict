@@ -72,13 +72,31 @@ Enter(loop Node, block CodeBlock) CodeBlock
 	Sample.Enter(named, Sized).scope.TypeOf("row") is TypeName.Number
 	Sample.Enter(Reading, Sized.Declare("texts", "Texts")).scope.TypeOf(Implicit.Value) is ""
 	mutable known = block.Declare(Implicit.Index, TypeName.Number)
-	header = loop.children.First
-	for header.Kind is NodeKind.List then header.children else List(Node) + header
+	for Headers(loop)
 		if values.TypeOf(value, block) is not in (TypeName.Number, TypeName.Range)
-			return known.Declare(Implicit.Value, "")
+			return Vary(loop, known.Declare(Implicit.Value, ""))
 	for LoopNames.Iterators(loop) + Implicit.Value
 		known = known.Declare(value, TypeName.Number)
 	known
+Headers(loop Node) Nodes
+	Sample.Headers(named).Length is 2 and Sample.Headers(Reading).Length is 1
+	Sample.Headers(BodyParser("Run", "\tfor (1, 2, 3)", "\t\tvalue").Block(1, 1).children.First).Length is 3
+	headers = loop.children.Slice(0, loop.children.Length - 1)
+	headers.Length is 1 and headers.First.Kind is NodeKind.List then headers.First.children else headers
+Vary(loop Node, block CodeBlock) CodeBlock
+	constant mixed = Sized.Declare("texts", "List(Number or Text)")
+	Sample.Vary(Reading, mixed).scope.TypeOf(Implicit.Value) is "Number or Text"
+	Sample.Vary(Reading, Sized.Declare("texts", "Texts")).scope.TypeOf(Implicit.Value) is ""
+	constant counted = BodyParser("Run", "\tfor row, text in size, texts", "\t\trow").Block(1, 1).children.First
+	Sample.Vary(counted, mixed).scope.TypeOf("row") is TypeName.Number
+	Sample.Vary(counted, mixed).scope.TypeOf("text") is "Number or Text"
+	names = LoopNames.Iterators(loop) + Implicit.Value
+	mutable varied = block
+	for loop.children.Slice(0, loop.children.Length - 1)
+		kind = values.TypeOf(value, block)
+		element = kind is TypeName.Number then kind else values.inference.types.ElementType(kind)
+		varied = IsLoose(element) or kind is TypeName.Number then varied.Declare(names(index), element) else varied
+	varied
 Guard(lifted Node, loop Node, block CodeBlock) Node
 	constant product = FileCheck.Parse("column * size")
 	Sample.Guard(product, Dotted, Pending) to Text is "size >= 1 then column * size else 0"
