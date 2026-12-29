@@ -9,7 +9,7 @@ constant Stored = ("Content/Big.jpg", "Content/Logo.png", "Content/Songs/First.o
 constant Listed = ("later Content/Songs/First.ogg", "skip Content/Songs/*", "", "later Content/Big.jpg")
 constant Extra = Listed + "skip Content/Gone.png"
 constant Songs = ContentList(Listed, Stored)
-constant media = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".dds", ".ogg", ".mp3", ".wav", ".flac", ".m4a", ".mp4")
+constant media = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".dds", ".ogg", ".mp3", ".wav", ".flac", ".m4a", ".mp4", ".atlas")
 constant phoneTextures = (".etc2", ".pvr")
 constant emptyList = "obj/output/WebEmptyList"
 constant isEmpty = Directory.Create(emptyList) is not Error and File(emptyList + "/WebContent.txt").Write("") is not Error
@@ -94,6 +94,7 @@ IsPhoneTexture(file Text) Boolean
 IsAsked(file Text) Boolean
 	Asked.IsAsked("Content/Logo.PNG") and Asked.IsAsked("Content/Level.csv") is false
 	Unlisted.IsAsked("Content/Logo.png") is false and Asked.IsAsked("Content/png") is false
+	Asked.IsAsked("Content/Page.atlas")
 	dot = file.LastIndexOf(".")
 	isAsking and dot >= 0 and file.Substring(dot, file.Length - dot).Lower is in media
 Select(kind Text) Texts

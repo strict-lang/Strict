@@ -64,7 +64,7 @@ strict version                            version and build time of this strict 
 ```
 
 - `strict <file or type> [arguments]` builds a missing or stale program and runs it from the caller's directory. A type without Run builds native tests. A plain build does not execute those tests.
-- A console program builds beside its source. A windowed release includes Content and may use a single *ContentBuild.strict. Two give SeveralContentBuilders.
+- A console program builds beside its source. A windowed release includes Content and may use a single *ContentBuild.strict, started with the source folder, the target folder and the system (Windows, Linux, MacOS, Web, Android or iOS). Two give SeveralContentBuilders.
 - Platform releases require a full folder check. ReleaseRefused leaves no release. Keep desktop GPU files in ptx beside the executable.
 - In DeltaEngine's FractalZoomer folder use `strict build web`. A page program with a custom shell and no Socket or Http needs the web target.
 - Icons: a program uses `Name.ico` next to it or `<Folder>/<Folder>.ico` (else `Strict.ico`) for its executable. A macOS app gets every size the icon holds as PNG and 512 and 1024 px from `MacIcon.png` beside it (rounded corners: macOS 15 cuts none) or else `Icon.png`. Web builds copy that own icon into `Release/Web/favicon.ico` and link it in the page, without one the page links https://strict-lang.org/img/favicon.ico; a `<Name>.shell.html` with its own `rel="icon"` keeps it.

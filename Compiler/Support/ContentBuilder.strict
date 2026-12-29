@@ -2,6 +2,7 @@ has folder Text
 constant Packed = "obj/output/Packed"
 constant Doubled = "obj/output/Doubled"
 constant Ending = "ContentBuild.strict"
+constant contentFolder = "/Content"
 constant Several = "SeveralContentBuilders"
 constant HasPacked = Directory.Create(Packed) is not Error and File(Packed + "/QuillContentBuild.strict").Write("Run") is not Error
 constant First = Directory.Create(Doubled) is not Error and File(Doubled + "/FirstContentBuild.strict").Write("Run") is not Error
@@ -17,7 +18,10 @@ Source Text slow
 Content Text slow
 	ContentBuilder("obj/output/Missing").Content is "obj/output/Missing/Content"
 	HasPacked and ContentBuilder(Packed).Content is Packed + "/Release/Content"
-	folder + (Source is "" then "/Content" else "/Release/Content")
+	folder + (Source is "" then contentFolder else "/Release/Content")
+Arguments(target Text, system Text) Text
+	ContentBuilder("A").Arguments("A/Release/Content", "Web") is "\"A/Content\" \"A/Release/Content\" \"Web\""
+	"\"" + Text.Combine((folder + contentFolder, target, system), "\" \"") + "\""
 Program Text slow
 	ContentBuilder("obj/output/Missing").Program is ""
 	HasPacked and ContentBuilder(Packed).Program is Packed + "/QuillContentBuild"

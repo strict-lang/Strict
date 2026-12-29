@@ -3,6 +3,7 @@ constant Sidecars = (".ptx", ".older.ptx", ".runtime.ptx", ".runtime.older.ptx",
 constant strictIco = "/Strict.ico"
 constant faviconIco = "/favicon.ico"
 constant contentText = "/Content"
+constant webName = "Web"
 constant releaseContent = "/Release/Content"
 constant releaseText = "/Release"
 constant icoExtension = ".ico"
@@ -16,7 +17,7 @@ constant shellFolder = isBundled then packaged + "A.app/Contents/Resources" else
 AndroidPackage
 	release = Parent + "/Release/Android"
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + releaseContent)
+		Content(Parent + releaseContent, "Android")
 	Directory.Create(Parent + releaseText)
 	Directory.Create(release)
 	Directory.Create(release + "/jniLibs")
@@ -30,7 +31,7 @@ MobilePackage(platform Number)
 	if platform is Platform.Android
 		return AndroidPackage
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + releaseContent)
+		Content(Parent + releaseContent, "iOS")
 	release = Parent + "/Release/iOS"
 	Refresh(release, release + contentText, base, (".ios.a", ".simulator.a"))
 Package(web = "", isCrossing = false, platform = -1, isReleased = false)
@@ -59,15 +60,15 @@ NativePackage(isCrossing Boolean, isReleased = false)
 	File("obj/output/Crossed/Release/Windows/App.exe").Write("released") is not Error
 	Platform.Current is not Platform.Windows or Release("obj/output/Crossed/App").NativePackage(true) is not Error
 	File("obj/output/Crossed/Release/Windows/App.exe").ReadText is "released"
+	folder = LinuxBuild.ReleaseFolder(Parent, isCrossing, isReleased)
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + releaseContent)
+		Content(Parent + releaseContent, Path(folder).FileName.text)
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
 	programs = ending is "" or isReleased then List(Text) + ending else List(Text)
 	if IsDemo
 		return Refresh(Parent + releaseText, "", BuildOutput.Deliver(base), programs)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
-	folder = LinuxBuild.ReleaseFolder(Parent, isCrossing, isReleased)
 	isDirect = isReleased and Path(BuildOutput.Deliver(base)).FileName.text is not "Strict"
 	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), isDirect then List(Text) else programs)
 	linux = LinuxBuild.ReleaseFolder(Parent, true, false)
@@ -132,7 +133,7 @@ Sidecar(release Text)
 	File("obj/output/A").Write("#!/bin/sh\n") is not Error
 	Release("obj/output/obj/A").Package(isReleased = true) is not Error
 	File(shellFolder + "/A.shell.html").Exists
-	isWeb = Path(release).FileName.text is "Web"
+	isWeb = Path(release).FileName.text is webName
 	if isWeb and Icon is not TypeSource.Root + strictIco and IsPlaced(Icon, release + faviconIco) is false
 		logger.Log("Release could not place " + release + faviconIco)
 	if isWeb and Directory.Files(Parent, "*" + icoExtension).Length is 0
@@ -148,7 +149,7 @@ Mirror(target Text)
 		return
 	isWeb = target.EndsWith("/Web/Content")
 	if isWeb and ContentBuilder(Parent).Source is not ""
-		Content(Parent + releaseContent)
+		Content(Parent + releaseContent, webName)
 	source = ContentBuilder(Parent).Content
 	Synce(source, target)
 	if isWeb
@@ -156,26 +157,27 @@ Mirror(target Text)
 Synce(source Text, target Text)
 	Copy(source, target)
 	Remove(source, target)
-Content(target Text)
-	Release("Missing/App").Content("Missing/Release/Content") is not Error
+Content(target Text, system Text)
+	Release("Missing/App").Content("Missing/Release/Content", webName) is not Error
 	ContentBuilder.HasDoubled
-	Release(ContentBuilder.Doubled + "/App").Content(ContentBuilder.Doubled + releaseContent) is Error
+	Release(ContentBuilder.Doubled + "/App").Content(ContentBuilder.Doubled + releaseContent, webName) is Error
 	source = Parent + contentText
 	builder = ContentBuilder(Parent).Source
 	if builder is ""
 		return Synce(source, target)
-	built = BuiltContent(builder, source, target)
+	built = BuiltContent(builder, target, system)
 	if built.HasFailed
 		logger.Log("Content build failed: " + builder + " " + built.error + built.Output)
 		return Error("ContentBuildFailed")
-BuiltContent(builder Text, source Text, target Text) ProcessResult
+BuiltContent(builder Text, target Text, system Text) ProcessResult
 	tools = Toolchain(Platform.Current, TypeSource.Root)
 	exe = tools.Executable(TypeSource.Root + "/Strict")
 	isCurrent = NativeCache("build", (builder, TypeSource.Root)).IsCurrent
 	compiled = isCurrent then ProcessResult(0, "", "") else ToolRunner(exe).Execute("build \"" + builder + "\"")
 	if compiled.HasFailed
 		return compiled
-	ToolRunner(tools.Executable(ContentBuilder(Parent).Program)).Execute("\"" + source + "\" \"" + target + "\"")
+	content = ContentBuilder(Parent)
+	ToolRunner(tools.Executable(content.Program)).Execute(content.Arguments(target, system))
 Copy(source Text, target Text)
 	if Directory.Exists(source)
 		Creat(target)
