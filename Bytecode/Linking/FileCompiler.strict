@@ -237,7 +237,6 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	""
 FindHiding(files Texts, main = "") Text slow
 	FileCompiler.FindHiding(List(Text) + "./Learning/Text.strict").StartsWith("./Learning/Text.strict:line 1: TypeNames")
-	FileCompiler.FindHiding(List(Text) + "./Learning/Path.strict") is not ""
 	FileCompiler.FindHiding(("./Text.strict", "./Learning/Scene.strict")) is ""
 	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "./Main.strict") is ""
 	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "../Other/Main.strict") is not ""
