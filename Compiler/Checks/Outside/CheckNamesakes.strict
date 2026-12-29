@@ -15,6 +15,7 @@ Run slow
 	ran = CheckPaths.Expect(tool, "run " + script, 0, told)
 	built = CheckPaths.Expect(tool, "build " + script, 0, "")
 	answered = built is "" then CheckPaths.Expect("./Main", "", 0, told) else built
+	NamesakeTests(tool).Judge
 	Directory.Change(home)
 	Finish(ran + answered, folder)
 Write(folder Text) slow
