@@ -1,0 +1,4 @@
+has drawers = 4
+Halves(first Number, second Number) Number
+	Spindle(4).Halves(1, 2) is 7
+	first + second + drawers

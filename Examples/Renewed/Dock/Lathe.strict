@@ -1,0 +1,10 @@
+has Spindle
+Turn(count Number) Number
+	Lathe(Spindle).Turn(3) is 9
+	Halves(count, 2)
+Left(count Number) Number
+	Lathe(Spindle).Left(9) is 7
+	Remove(((1, 2), (3, 4)), count)
+Remove(rows List(Numbers), amount Number) Number
+	Lathe.Remove(((1, 2), (3, 4)), 5) is 3
+	amount - rows.Length

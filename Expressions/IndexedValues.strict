@@ -125,7 +125,8 @@ Construct(node Node, scope Scope, current Scope) Text
 	self = scope.TypeOf(Implicit.SelfType)
 	if isList is false or Indexing(inference.types).IsIndexed(self, node.text, node.children.Length)
 		return ""
-	if scope.TypeOf(node.text) + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text) is not ""
+	held = inference.types.DeclaredType(self, node.text, 1) + scope.TypeOf(node.text)
+	if held + current.TypeOf(node.text) + inference.ConstantOf(current.owner, node.text) is not ""
 		return ""
 	element = node.children.First
 	isNamed = element.Kind is in (NodeKind.Member, NodeKind.Identifier) and inference.types.IsKnown(element.text)
@@ -214,7 +215,7 @@ Nest(node Node, scope Scope, current Scope) Text
 	Typed.Nest(Read("rows + row"), Rows, Named) is "" and Typed.Nest(Read("row + size"), Rows, Named) is ""
 	Typed.Nest(Read("row is in rows"), Rows, Named) is "" and Typed.Nest(Read("rows is size"), Rows, Named) is ""
 	isAsked = node.text is in (Keyword.IsIn, Keyword.IsNotIn)
-	if node.children.Length < 2 or isAsked is false and node.text is not in taking
+	if node.children.Length < 2 or isAsked is false and (node.Kind is NodeKind.Call or node.text is not in taking)
 		return ""
 	element = Element(inference.TypeOf(node.children(isAsked then 1 else 0), scope, current), node.text)
 	single = inference.TypeOf(isAsked then node.children.First else node.children.Last, scope, current)
@@ -319,13 +320,12 @@ IndexedType(node Node, scope Scope, current Scope) Text
 		sought = inference.TypeOf(node.children.Last, scope, current)
 		return inference.types.ValueOf(sought).StartsWith(ListFits.Mapping) then sought else ""
 	if node.Kind is NodeKind.Call and node.children.Length > 0
-		known = scope.TypeOf(node.text)
-		isBare = known is "" and Indexing(inference.types).HasNoParameters(scope.TypeOf(Implicit.SelfType), node.text)
-		return isBare then current.TypeOf(node.text) else known
+		isOwn = Indexing(inference.types).HasNoParameters(scope.TypeOf(Implicit.SelfType), node.text)
+		isBare = isOwn and ConstantCalls(inference).FitsConstructorOnly(node, node.text, scope, current) is false
+		return isBare and scope.TypeOf(node.text) is "" then current.TypeOf(node.text) else scope.TypeOf(node.text)
 	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
-	IsReading(owner, node.text) then inference.TypeOf(
-		Node(NodeKind.Member, node.text, node.children(0)), scope, current
-	) else ""
+	isRead = IsReading(owner, node.text)
+	isRead then inference.TypeOf(Node(NodeKind.Member, node.text, node.children(0)), scope, current) else ""
 IsIndexing(call Node, type Text, scope Scope, current Scope) Boolean
 	Typed.IsIndexing(Parse(0), "Numbers", Named, NumberMethods)
 	Typed.IsIndexing(Parse(0), TypeName.Text, Named, NumberMethods)
@@ -342,13 +342,16 @@ IsReading(owner Text, name Text) Boolean
 	Typed.IsReading("Side", "wide") is false and Sided.IsReading("Side", "wide")
 	Typed.IsReading(TypeName.Number, "Floor") and Typed.IsReading(TypeName.Number, "Rounded") is false
 	Typed.IsReading(TypeName.Number, "Shift") is false
+	constant told = KnownTypes("Told", KnownTypes.NoMembers, Scope("Told", "Text"), KnownTypes.NoMembers)
+	IndexedValues(TypeInference(told, KnownTypes.NoMembers)).IsReading("Told", "Told") is false
 	types = inference.types
 	isOwn = types.MethodsOf(owner).TypeOf(name) is not ""
 	if isOwn is false and types.MembersOf(owner).TypeOf(name) is not "" and inference.ConstantOf(owner, name) is ""
 		return true
 	isListed = isOwn is false and (owner is TypeName.Text or ListFits(types).IsList(owner))
 	declaring = isListed then TypeName.List else owner
-	types.MethodsOf(declaring).TypeOf(name) is not "" and Indexing(types).HasNoParameters(declaring, name)
+	isListing = types.MethodsOf(declaring).TypeOf(name) is not "" and Indexing(types).HasNoParameters(declaring, name)
+	isListing and name is not owner
 Read(line Text) Node
 	Read("rows + row") to Text is "rows + row"
 	Parser(Tokenizer(line).Tokens).Parse

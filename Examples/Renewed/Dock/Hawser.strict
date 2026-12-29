@@ -2,3 +2,6 @@ has wide Number
 has high Number
 Hawser Number
 	wide * high
+Next Hawser
+	Hawser(7, 1).Next is Hawser(9, 1)
+	Hawser(wide + 2, high)
