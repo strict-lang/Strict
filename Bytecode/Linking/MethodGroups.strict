@@ -91,8 +91,8 @@ Qualify(packages Dictionary(Text, Text), typeNames Texts, element Text, package 
 Fallback(typeNames Texts, element Text, package Text) Text
 	MethodGroups.Fallback(List(Text) + binaryEntry, "MemberEntry", "Strict/Compiler") is binaryEntry
 	nearby = package + slash + element
-	if nearby is in typeNames or package is strictName
-		return nearby is in typeNames then nearby else strictPrefix + element
+	if nearby is in typeNames
+		return nearby
 	for typeNames
 		if value.StartsWith(package + slash) and value.EndsWith(slash + element)
 			return value
@@ -102,10 +102,11 @@ Fallback(typeNames Texts, element Text, package Text) Text
 	strictPrefix + element
 LookupPackage(packages Dictionary(Text, Text), element Text, package Text) Text
 	constant sample = MethodGroups.Packages(List(Text) + binaryEntry)
-	MethodGroups.LookupPackage(sample, "MemberEntry", strictName) is "Strict/MemberEntry"
+	MethodGroups.LookupPackage(sample, "MemberEntry", strictName) is binaryEntry
+	MethodGroups.LookupPackage(sample, "Missing", strictName) is "Strict/Missing"
 	nearby = package + slash + element
-	if nearby is in packages or package is strictName
-		return nearby is in packages then nearby else strictPrefix + element
+	if nearby is in packages
+		return nearby
 	scoped = package + colon + element
 	if scoped is in packages
 		return packages(scoped)

@@ -1,10 +1,19 @@
 has logger
 constant script = "Main.strict"
-constant told = "true true 9"
+constant told = "true true 9 23 true 7"
 constant placing = (
 	"has logger",
 	"Run",
-	"\tlogger.Log(\"\" + (Swapped(0) is Error) + \" \" + (Many(3) is Error) + \" \" + Swapped(9))",
+	"\tcrates = (Crate(Square(3), 5), Crate(Square(4), 7))",
+	"\terrors = \"\" + (Swapped(0) is Error) + \" \" + (Many(3) is Error) + \" \" + Swapped(9)",
+	"\tlogger.Log(errors + \" \" + Told(crates) + \" \" + (Same(crates) is crates) + \" \" + Made(2)(1).count)",
+	"Told(crates) Number",
+	"\tcrates(1).count + crates(1).shape.Area",
+	"Same(crates) Crates",
+	"\tcrates",
+	"Made(count Number) Crates",
+	"\tfor count",
+	"\t\tCrate(Square(value), 7)",
 	"Swapped(number) Number",
 	"\tmutable spots = (Spot(1, 2), Spot(3, 4))",
 	"\tspots(1) = Placed(number)",
@@ -16,6 +25,12 @@ constant placing = (
 	"\tif number < 5",
 	"\t\treturn Error(\"TooSmall\")",
 	"\tSpot(number, 1)"
+)
+constant kept = (
+	("Spot.strict", "has across Number\nhas down Number"),
+	("Shape.strict", "Area Number"),
+	("Square.strict", "has side Number\nhas Shape\nArea Number\n\tSquare(2).Area is 4\n\tside * side"),
+	("Barn/Crate.strict", "has shape\nhas count Number")
 )
 Run slow
 	home = Directory.Current
@@ -30,14 +45,16 @@ Run slow
 	Finish(ran + answered, folder)
 Write(folder Text) slow
 	CheckOwnProject.Write("obj/output/OwnProject") is not Error
-	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 14
+	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 23
 	Directory.Delete("obj/output/OwnProject") is not Error
 	Directory.Create(folder + "/.git")
+	Directory.Create(folder + "/Barn")
 	File(folder + "/" + script).Write(Text.Combine(placing, "\n"))
-	File(folder + "/Spot.strict").Write("has across Number\nhas down Number")
+	for kept
+		File(folder + "/" + value(0)).Write(value(1))
 Finish(problem Text, folder Text) slow
 	CheckOwnProject.Finish("bad", "obj/output/NoOwnProject") is Error("OwnProjectCheck:bad")
 	Directory.Delete(folder)
 	if problem is not ""
 		return Error("OwnProjectCheck:" + problem)
-	logger.Log("CheckOwnProject passed: a project with its own folder keeps every Error")
+	logger.Log("CheckOwnProject passed: a project with its own folder keeps every Error and finds types in a subfolder")

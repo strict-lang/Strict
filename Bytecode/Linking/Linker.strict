@@ -227,7 +227,7 @@ Outside(type Text, rooted Text) Text
 	rooted
 UsedTypes(entries List(TypeEntry)) Texts
 	Sample.UsedTypes(TypeEntry("A", Parameters.members, List(MethodEntry))).Last is "Strict/Bytecode/Binary/MemberEntry"
-	Sample.UsedTypes(TypeEntry("Strict/X", Parameters.members, List(MethodEntry))).Last is "Strict/MemberEntry"
+	Sample.UsedTypes(TypeEntry("Strict/X", Parameters.members, List(MethodEntry))).Last.EndsWith("Binary/MemberEntry")
 	Sample.UsedTypes(Go) is List(Text)
 	Sample.UsedTypes(Reading) is ("Strict/List(Byte)", "Strict/Byte")
 	mutable types = List(Mutable(Text))
