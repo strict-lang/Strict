@@ -51,7 +51,8 @@ Issue(scoped ScopedStatement, current Scope) Text
 	Ticked.IsChangingCall(Node(NodeKind.Member, "Next", List(Node)), Holding, Holding) is false
 	Ticked.IsChangingCall(Node(NodeKind.MethodCall, "Next", Ticking.children), Holding, Holding)
 	changing = Changing(scoped.statement, scoped.scope, current)
-	lost = changing is "" then SharedArguments(inference, scoped.scope, current).Issue(scoped.statement) else changing
+	spelled = ProvenChanges(inference.types).Spell(scoped.statement, scoped.scope, current)
+	lost = changing is "" then SharedArguments(inference, scoped.scope, current).Issue(spelled) else changing
 	lost is "" then Redeclare(scoped, current) else lost
 Redeclare(scoped ScopedStatement, current Scope) Text
 	Ticked.Issue(ScopedStatement(Paired, Mutables, 0), Holding).StartsWith("ArgumentMustNotBeChangedInItsCall: (ticker, ")
@@ -118,7 +119,8 @@ IsDeep(target Node) Boolean
 	constant deepWrite = BodyParser("Run", "\tgarden.Paths.Parts(1) = 5").Block(1, 1).children(0)
 	MutatingCheck.IsDeep(deepWrite.children(0)) and MutatingCheck.IsDeep(Stored.children(0)) is false
 	Counting.Assign(ScopedStatement(deepWrite, Counted, 0), Counted).StartsWith(changeable + "garden.Paths.")
-	target.Kind is NodeKind.MethodCall and target.children(0).Kind is NodeKind.Member
+	MutatingCheck.IsDeep(BodyParser("Run", "\tbooks(1).Parts(1) = 5").Block(1, 1).children(0).children(0))
+	target.Kind is NodeKind.MethodCall and target.children(0).Kind is in (NodeKind.Member, NodeKind.Call, NodeKind.Index)
 Declare(name Text, scope Scope) Text
 	Counting.Declare("a", Counted) is "parameter a can not be assigned, copy it into a mutable variable"
 	Counting.Declare("a", Lets) is "let a can not be assigned, declare it mutable"
@@ -145,12 +147,27 @@ Mutate(scoped ScopedStatement, current Scope) Text
 	Ticked.Changing(Node(NodeKind.Member, "Next", Node(NodeKind.Type, "Ticker")), Scope("Ticker", "a"), Holding) is ""
 	Counting.Mutate(ignoredIncrement, Counted).EndsWith("counts(0)")
 	statement = scoped.statement.Kind is NodeKind.Ignore then scoped.statement.children(0) else scoped.statement
-	if scoped.scope.TypeOf(ScopeMarker.Dropped) is "" or IsMutating(statement, scoped.scope, current) is false
+	isForwarded = IsForwarded(statement, scoped.scope, current)
+	isMutating = isForwarded or IsMutating(statement, scoped.scope, current)
+	if scoped.scope.TypeOf(ScopeMarker.Dropped) is "" or isMutating is false
 		return CheckUse(scoped, current)
-	receiver = statement.children(0)
+	first = statement.children(0)
+	receiver = isForwarded then Node(NodeKind.Member, statement.text, first) else first
 	if receiver.Kind is NodeKind.Identifier and scoped.scope.TypeOf(receiver.text + ScopeMarker.Mutable) is not ""
 		return ""
 	"MutatingCallNeedsMutableVariable: " + statement + Effect(receiver, scoped.scope, noEffect)
+IsForwarded(statement Node, scope Scope, current Scope) Boolean
+	CrossChanges.Basketed.IsForwarded(CrossChanges.Adding.statement, CrossChanges.Baskets, CrossChanges.Baskets)
+	CrossChanges.Basketed.IsForwarded(FileCheck.Parse("basket.Length"), CrossChanges.Baskets, Counted) is false
+	CrossChanges.Basketed.IsForwarded(FileCheck.Parse("Add(3)"), CrossChanges.Baskets, Counted) is false
+	Counting.IsForwarded(FileCheck.Parse("numbers.Add(3)"), Scope("numbers", "List(Number)"), Counted) is false
+	CrossChanges.Basketed.Mutate(CrossChanges.Adding, CrossChanges.Baskets).EndsWith("call it in a method of Basket")
+	isCall = statement.Kind is in (NodeKind.MethodCall, NodeKind.Member) and statement.text is in ("Add", "Remove")
+	if isCall is false or statement.children.Length is 0
+		return false
+	fits = ListFits(inference.types)
+	type = inference.TypeOf(statement.children(0), scope, current)
+	fits.IsList(type) is false and fits.IsList(ArgumentTypes(inference).Owner(type, statement.text))
 Changing(node Node, scope Scope, current Scope) Text
 	Ticked.Changing(Ticking, Holding, Holding).StartsWith("ChangingCallNeedsMutableVariable: ticker.Next")
 	Ticked.Changing(Ticking, Mutables, Holding) is ""

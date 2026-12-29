@@ -19,6 +19,21 @@ constant WritingFolder = FolderTypes(Inferring.Writers, Inferring.Writing.shapes
 constant EmptyScope = Scope(List(Text), List(Text))
 constant Writing = CrossChanges(Inferring.Writing.Raw.types.names, Inferring.Writing.shapes)
 constant knownWriting = Inferring.Writing.Raw.types
+constant numbers = "Numbers"
+constant None = KnownTypes.NoMembers
+constant Basketed = MutatingCheck(
+	TypeInference(
+		KnownTypes(
+			("Basket", TypeName.List, TypeName.Number),
+			(Scope("numbers", numbers), None, None),
+			(None, Scope("Add", numbers), None),
+			(None, None, None)
+		),
+		KnownTypes.NoMemberPair
+	)
+)
+constant Baskets = Scope(("basket", "basket mutable", " dropped"), ("Basket", Keyword.Mutable, "dropped"))
+constant Adding = ScopedStatement(FileCheck.Parse("basket.Add(3)"), Baskets, 0)
 Settle(parameters List(Scope), known = KnownTypes.NoMembers) List(Scope)
 	Sample.Settle(Marked).First.TypeOf("Go changes") is ""
 	Counted.Settle((Marked.First, Marked.First)).First.TypeOf("Go changes") is "changes"

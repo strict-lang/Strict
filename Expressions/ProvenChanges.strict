@@ -47,6 +47,8 @@ constant Sample = ProvenChanges(
 )
 constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
 constant trait = " trait"
+constant showing = ProvenChanges(SharedArguments.Types)
+constant shown = SharedArguments.Showing.Parse("Show(Same, Note(5), Pass(Copy), 1, tal.Size)")
 Alter(type Text, method Text) Texts
 	Sample.Alter("Ticker", "Next") is ("count") and Sample.Alter("Ticker", "Read").Length is 0
 	Sample.Alter("Ticker", "Both") is ("count") and Sample.Alter("Ticker", "Fill") is ("queue")
@@ -60,6 +62,25 @@ Alter(type Text, method Text) Texts
 	for Entries(type, method + ChangedParameters.Suffix)
 		altered = altered + deeper.Of(type, value)
 	altered
+Spell(node Node, scope Scope, current Scope) Node
+	constant spelled = showing.Spell(shown, SharedArguments.Variables, SharedArguments.ShowMethods)
+	spelled to Text is "Show(tal.Same, tal.Note(5), Pass(tal.Copy), 1, tal.Size)"
+	showing.Spell(Node.One, KnownTypes.NoMembers, KnownTypes.NoMembers) is Node.One
+	SharedArguments.Showing.Issue(shown) is "" and SharedArguments.Showing.Issue(spelled) is not ""
+	isNamed = node.Kind is in (NodeKind.Identifier, NodeKind.Call) and LoopNames.IsLower(node.text) is false
+	isOwn = scope.TypeOf(node.text) is not "" or current.TypeOf(node.text) is not "" or types.IsKnown(node.text)
+	isLooped = isNamed and types.DeclaredType(scope.TypeOf(Implicit.Value), node.text, 1) is not ""
+	isShort = isNamed and isOwn is false and isLooped is false
+	holder = isShort then types.Holder(scope.TypeOf(Implicit.SelfType), node.text, 1) else ""
+	children = SpellAll(node.children, scope, current)
+	if holder is ""
+		return Node(node.Kind, node.text, children, node.line)
+	kind = node.Kind is NodeKind.Call then NodeKind.MethodCall else NodeKind.Member
+	Node(kind, node.text, List(Node) + Node(NodeKind.Identifier, holder) + children, node.line)
+SpellAll(nodes Nodes, scope Scope, current Scope) Nodes
+	Sample.SpellAll(List(Node) + Node.One, KnownTypes.NoMembers, KnownTypes.NoMembers) is (Node.One)
+	for nodes
+		Spell(value, scope, current)
 Entries(type Text, name Text) Texts
 	Sample.Entries("Ticker", "Both alters") is ("Read()", "Next()") and Sample.Entries("Ticker", "Other").Length is 0
 	listed = types.ParameterScope(type).TypeOf(name)

@@ -47,11 +47,19 @@ constant Boxing = IndexedValues(
 		KnownTypes.NoMembers
 	)
 )
+constant booked = IndexedValues(
+	TypeInference(
+		KnownTypes("Book", Scope("pages", "Dictionary(Text, Number)"), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		KnownTypes.NoMembers
+	)
+)
 constant Eithers = Scope(("either", "letter"), ("List(Number or Text)", "Letter"))
 constant unknown = "Unknown"
+constant unlisted = "IndexedValueMustHaveElements: "
 constant scalars = (TypeName.Number, "Boolean", TypeName.Character, "Byte")
 constant sideScope = Scope("other", "Side")
 constant indexes = " indexes "
+constant holding = " indexes a "
 constant indexMustBeNumber = "IndexMustBeNumber: "
 constant argumentTypeMismatch = "ArgumentTypeMismatch: "
 constant got = " got a "
@@ -81,7 +89,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	if mixed is not ""
 		return mixed
 	isScalar = type is in scalars or Slots(type).Length > 0 and Slot(node, type) is ""
-	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
+	isScalar then unlisted + node + holding + type else Index(node, type, scope, current)
 Rank(node Node, scope Scope, current Scope) Text
 	constant letters = Scope("a", "Letters")
 	Lettering.Rank(Read("a.Sorted"), letters, Named).EndsWith("keys has the number of each")
@@ -251,12 +259,17 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(25), Named, NumberMethods) is ""
 	Typed.Index(Parse(27), "Numbers", Named, NumberMethods).EndsWith("pairs(0)(name) indexes Numbers with a Text")
 	Typed.Index(Parse(12), "Numbers", Scope("name", "Range"), NumberMethods).EndsWith("with a Range")
+	booked.Issue(Read("book(name)"), Scope("book", "Book"), Named).EndsWith(holding + "Book, index its pages")
 	first = node.Kind is in (NodeKind.MethodCall, NodeKind.Index) then 1 else 0
 	count = node.children.Length - first
 	if type.StartsWith(ListFits.Mapping) and count is 1
 		return Key(node, type, inference.TypeOf(node.children(first), scope, current))
-	if (type is "Text" or ListFits(inference.types).IsList(type)) is false
-		return ""
+	types = inference.types
+	if (type is "Text" or ListFits(types).IsList(type)) is false
+		held = types.ValueOf(type)
+		isMapped = held.StartsWith(ListFits.Mapping) or types.ValueOf(held).StartsWith(ListFits.Mapping)
+		isKept = types.MethodsOf(type).TypeOf("get") is "" and isMapped
+		return isKept then unlisted + node + holding + type + ", index its " + types.MembersOf(type).names.First else ""
 	if count > 1
 		return indexMustBeNumber + node + indexes + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
