@@ -1,11 +1,10 @@
 has owners Texts
 has bodies Texts
-constant Copy = ("Halve(number Number) Number", "\tHalve(4) is 2", "\tlet half = number / 2", "\thalf < 0 then 0 - half else half")
-constant Looping = ("Next(number Number) Number", "\tnumber + 1", "Evolved(start Number) Number", "\tlet current = Next(start)", "\tcurrent + current + 1")
+constant Copy = CopyBodies.Copy
+constant Looping = CopyBodies.Looping
 constant Evolving = Duplicates(List(Text) + "B.Evolved", List(Text) + "let current = Next(start)\ncurrent + current + 1\n")
-constant asserting = ("One Boolean", "\tOne", "\t1 is 1", "Two Boolean", "\tTwo", "\tlet two = 2", "\ttwo is 2", "\t2 is two")
+constant asserting = CopyBodies.Asserting
 constant incrementing = Duplicates(List(Text) + "A.Next", List(Text) + "number + 1\n")
-constant minBodyLength = 40
 constant Copies = Duplicates(("A.Halve", "B.Half"), ("let half = number / 2\nhalf < 0 then 0 - half else half\n", "x"))
 Of(files Texts) Duplicates slow
 	Duplicates.Of(List(Text) + "Validators/ValidationIssue.strict").owners is ("ValidationIssue.to")
@@ -19,6 +18,9 @@ Of(files Texts) Duplicates slow
 				named.Add(Path(files(outer.index)).FileName.RemoveExtension.text + "." + Tokenizer(value).Tokens.First)
 				implementations.Add(Implementation(lines, index))
 	Duplicates(named, implementations)
+FromPairs(pairs List(Texts)) Duplicates
+	Duplicates.FromPairs((List(Text) + "A.Go", List(Text) + "body")).owners is ("A.Go")
+	Duplicates(pairs.First, pairs.Last)
 Issues(path Text, lines Texts) List(ValidationIssue)
 	Copies.Issues("B.strict", Copy).First to Text is "MethodAlreadyExists: A.Halve"
 	Copies.Issues("A.strict", Copy).Length is 0
@@ -36,7 +38,7 @@ Other(typeName Text, lines Texts, header Number) Text
 	incrementing.Other("B", Looping, 0) is ""
 	owner = typeName + "." + Tokenizer(lines(header)).Tokens.First
 	body = Implementation(lines, header)
-	if body.Length < minBodyLength or CallsOwn(lines, body)
+	if body.Length < CopyBodies.MinBodyLength or CallsOwn(lines, body)
 		return ""
 	for bodies
 		if value is body and owners(index) is not owner
@@ -45,43 +47,15 @@ Other(typeName Text, lines Texts, header Number) Text
 CallsOwn(lines Texts, body Text) Boolean
 	Copies.CallsOwn(Looping, "let current = Next(start)")
 	Copies.CallsOwn(Looping, "start + 1") is false
-	Copies.CallsOwn(("has number Number", "Run", "\t1"), "has(1)") is false
-	Copies.CallsOwn(Looping, "Next is start") is false
-	Copies.CallsOwn(Looping, "Next(start)")
-	for lines
-		if TypeShape(lines).IsMethodHeader(value) and body.IndexOf(Tokenizer(value).Tokens.First + "(") >= 0
-			return true
-	false
+	CopyBodies.CallsOwn(lines, body)
 Implementation(lines Texts, header Number) Text
 	Copies.Implementation(Copy, 0) is "let half = number / 2\nhalf < 0 then 0 - half else half\n"
 	Copies.Implementation(asserting, 0) is "1 is 1\n"
-	Copies.Implementation(asserting, 3) is "let two = 2\ntwo is 2\n2 is two\n"
-	last = FileCheck.LastLine(lines, header)
-	mutable result = ""
-	for Range(header + 1, last + 1)
-		if result is not "" or value is last or IsTest(lines(value).Trim, lines) is false
-			result = result + lines(value).Trim + "\n"
-	result
+	CopyBodies.Implementation(lines, header)
 IsTest(line Text, lines Texts) Boolean
 	Copies.IsTest("Halve(4) is 2", Copy)
-	Copies.IsTest("let half = number / 2", Copy) is false and Copies.IsTest("isHalf = number is 2", Copy) is false
-	Copies.IsTest("Default.Valid", Copy) and Copies.IsTest("(Radians(1) to Degrees).number.IsNearlyEqual(45)", Copy)
-	Copies.IsTest("2.3.IsNearlyEqual(2.3)", Copy) and Copies.IsTest("value", Copy) is false
-	Copies.IsTest("number is 2", Copy) and Copies.IsTest("number < 2", Copy) and Copies.IsTest("number > 2", Copy)
-	Copies.IsTest("number + 1", Copy) is false and Copies.IsTest("if number is 2", Copy) is false
-	Copies.IsTest("\"hello\".StartsWith(\"he\")", Copy)
-	Copies.IsTest("pair.Sum", ("constant pair = (1, 2)", "Run")) and Copies.IsTest("pair.Sum", Copy) is false
-	tokens = Tokenizer(line).Tokens
-	first = tokens.First
-	isLocal = tokens.Length > 1 then tokens(1) is "=" else false
-	isStatement = isLocal or first is in ("let", "mutable", "constant", "if", "for", "return", "else")
-	isComparing = line.IndexOf(" is ") > 0 or line.IndexOf(" < ") > 0 or line.IndexOf(" > ") > 0
-	start = first(0)
-	isPlain = start.Lower is not start or start is in ("(", "\"") or Tokenizer.IsDigit(start) or IsConstant(first, lines)
-	isStatement is false and (isComparing or isPlain)
+	Copies.IsTest("let half = number / 2", Copy) is false
+	CopyBodies.IsTest(line, lines)
 IsConstant(name Text, lines Texts) Boolean
 	Copies.IsConstant("pair", ("constant pair = (1, 2)", "Run")) and Copies.IsConstant("pair", Copy) is false
-	for lines
-		if value.StartsWith("constant " + name + " ")
-			return true
-	false
+	CopyBodies.IsConstant(name, lines)

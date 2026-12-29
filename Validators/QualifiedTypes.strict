@@ -11,6 +11,9 @@ constant Ghost = QualifiedTypes(List(Text) + "has kata Ghost/Asking/Kata", "Core
 constant Short = QualifiedTypes(List(Text) + "has kata Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
 constant ofWrite = ": write "
 constant strictExtension = ".strict"
+constant readmeFile = "README.md"
+constant readmeSlash = "/README.md"
+constant readmeMarksKind = "readmeMarks"
 Issues ValidationIssues slow
 	Sample.Issues.Length is 2 and Sample.Issues.First to Text is Rule + ": Expressions/TypeInference: write TypeInference"
 	Ambiguous.Issues.Length is 0
@@ -73,7 +76,7 @@ ProjectNames(root Text, extra Texts = List(Text)) Texts slow
 	ResolveCheck.TypeNames(SourceFiles.Add(SourceFiles.Add(TypeNames("").Gather(ResolveCheck.Tree(root)), extra), base))
 Packages(root Text) Texts slow
 	"Strict" is in QualifiedTypes.Packages(".")
-	file = File(root + "/README.md")
+	file = File(root + readmeSlash)
 	readme = file.Exists then Repositories(root).Link(file.ReadLines) else List(Text)
 	own = Path(Directory.Current.Replace("\\", "/")).FileName.text
 	mutable list = List(Mutable(Text)) + "Strict" + own
@@ -108,3 +111,13 @@ All(inference TypeInference) ValidationIssues slow
 	for found.names
 		issues = issues + ValidationIssue(RedundantTypes.Rule, value, found.types(index) to Number)
 	issues
+ReadmeMarks(dir = ".") Texts slow
+	QualifiedTypes.ReadmeMarks.Last.StartsWith("packages:Strict")
+	let readme = dir is "." then readmeFile else dir + readmeSlash
+	let hasReadme = File(readme).Exists
+	let cached = hasReadme then Memo.Texts(readme, readmeMarksKind) else List(Text)
+	if cached.Length > 0
+		return cached
+	let product = hasReadme and ProductUsers.IsMarked(readme) then List(Text) + "readme:Product" else List(Text)
+	let marks = product + ("packages:" + Text.Combine(Packages(dir), ","))
+	hasReadme then Memo.Keep(readme, readmeMarksKind, marks) else marks

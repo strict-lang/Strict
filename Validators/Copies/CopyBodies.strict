@@ -1,0 +1,155 @@
+constant MinBodyLength = 40
+constant Copy = ("Halve(number Number) Number", "\tHalve(4) is 2", "\tlet half = number / 2", "\thalf < 0 then 0 - half else half")
+constant Looping = ("Next(number Number) Number", "\tnumber + 1", "Evolved(start Number) Number", "\tlet current = Next(start)", "\tcurrent + current + 1")
+constant Asserting = ("One Boolean", "\tOne", "\t1 is 1", "Two Boolean", "\tTwo", "\tlet two = 2", "\ttwo is 2", "\t2 is two")
+constant copyPrefix = "copy:"
+constant escapedTab = "\\t"
+constant escapedLine = "\\l"
+constant escapedSlash = "\\s"
+constant sampleBody = "first\\lsecond\\l"
+constant sampleRow = "./obj/Alder.strict\t5\t+Alder.Doubled:" + sampleBody
+constant pairRows = ("./obj/DupA.strict\t1\t+DupA.Doubled:" + sampleBody, "./obj/DupB.strict\t2\t+DupB.Doubled:" + sampleBody)
+constant thirdRow = "./obj/DupC.strict\t3\t+DupC.Doubled:" + sampleBody
+constant short39 = ("Short Number", "\tfirst + second + third + fourth + four")
+constant exact40 = ("Exact Number", "\tfirst + second + third + fourth + fifth")
+CallsOwn(lines Texts, body Text) Boolean
+	CopyBodies.CallsOwn(Looping, "let current = Next(start)")
+	CopyBodies.CallsOwn(Looping, "start + 1") is false
+	CopyBodies.CallsOwn(("has number Number", "Run", "\t1"), "has(1)") is false
+	CopyBodies.CallsOwn(Looping, "Next is start") is false
+	CopyBodies.CallsOwn(Looping, "Next(start)")
+	for lines
+		if TypeShape(lines).IsMethodHeader(value) and body.IndexOf(Tokenizer(value).Tokens.First + "(") >= 0
+			return true
+	false
+Implementation(lines Texts, header Number) Text
+	CopyBodies.Implementation(Copy, 0) is "let half = number / 2\nhalf < 0 then 0 - half else half\n"
+	CopyBodies.Implementation(Asserting, 0) is "1 is 1\n"
+	CopyBodies.Implementation(Asserting, 3) is "let two = 2\ntwo is 2\n2 is two\n"
+	let last = FileCheck.LastLine(lines, header)
+	mutable result = ""
+	for Range(header + 1, last + 1)
+		if result is not "" or value is last or IsTest(lines(value).Trim, lines) is false
+			result = result + lines(value).Trim + "\n"
+	result
+IsTest(line Text, lines Texts) Boolean
+	CopyBodies.IsTest("Halve(4) is 2", Copy)
+	CopyBodies.IsTest("let half = number / 2", Copy) is false and CopyBodies.IsTest("a = 1 is 2", Copy) is false
+	CopyBodies.IsTest("Default.Valid", Copy) and CopyBodies.IsTest("(1 + 1).IsEven", Copy)
+	CopyBodies.IsTest("2.3.IsNearlyEqual(2.3)", Copy) and CopyBodies.IsTest("value", Copy) is false
+	CopyBodies.IsTest("x is 2", Copy) and CopyBodies.IsTest("x < 2", Copy) and CopyBodies.IsTest("x > 2", Copy)
+	CopyBodies.IsTest("number + 1", Copy) is false and CopyBodies.IsTest("if number is 2", Copy) is false
+	CopyBodies.IsTest("\"hello\".StartsWith(\"he\")", Copy)
+	CopyBodies.IsTest("pair.Sum", ("constant pair = (1, 2)", "Run")) and CopyBodies.IsTest("pair.Sum", Copy) is false
+	let tokens = Tokenizer(line).Tokens
+	let first = tokens.First
+	let isLocal = tokens.Length > 1 then tokens(1) is "=" else false
+	let isStatement = isLocal or first is in ("let", "mutable", "constant", "if", "for", "return", "else")
+	let isComparing = line.IndexOf(" is ") > 0 or line.IndexOf(" < ") > 0 or line.IndexOf(" > ") > 0
+	let start = first(0)
+	let isPlain = start.Lower is not start or Tokenizer.IsDigit(start) or start is in ("(", "\"")
+	isStatement is false and (isComparing or isPlain or IsConstant(first, lines))
+IsConstant(name Text, lines Texts) Boolean
+	CopyBodies.IsConstant("pair", ("constant pair = (1, 2)", "Run")) and CopyBodies.IsConstant("pair", Copy) is false
+	for lines
+		if value.StartsWith("constant " + name + " ")
+			return true
+	false
+Encode(body Text) Text
+	CopyBodies.Encode("a\\lb\nc\td\\se") is "a\\slb\\lc\\td\\sse"
+	body.Replace("\\", escapedSlash).Replace("\n", escapedLine).Replace("\t", escapedTab)
+Decode(encoded Text) Text
+	CopyBodies.Decode(CopyBodies.Encode("a\\lb\nc\td\\se")) is "a\\lb\nc\td\\se"
+	encoded.Replace(escapedTab, "\t").Replace(escapedLine, "\n").Replace(escapedSlash, "\\")
+ScanLines(normalized Text, stamp Number, lines Texts) Text
+	CopyBodies.ScanLines("./Alder.strict", 7, Copy).StartsWith("./Alder.strict\t7\t+Alder.Halve:")
+	CopyBodies.ScanLines("./Alder.strict", 7, Copy).Split("\t").Length is 3
+	CopyBodies.ScanLines("./Loop.strict", 5, Looping).IndexOf("\t-Loop.Evolved:") > 0
+	CopyBodies.ScanLines("./A.strict", 5, short39) is "./A.strict\t5"
+	CopyBodies.ScanLines("./A.strict", 5, exact40).IndexOf("+A.Exact:") > 0
+	let typeName = Path(normalized).FileName.RemoveExtension.text
+	let shape = TypeShape(lines)
+	mutable items = List(Mutable(Text)) + normalized + (stamp to Text)
+	for lines
+		if shape.IsMethodHeader(value)
+			body = Implementation(lines, index)
+			if body.Length >= MinBodyLength
+				flag = CallsOwn(lines, body) then "-" else "+"
+				items.Add(flag + (typeName + "." + Tokenizer(value).Tokens.First) + ":" + Encode(body))
+	Text.Combine(items, "\t")
+RowItems(row Text) Texts
+	CopyBodies.RowItems("./A.strict\t5").Length is 0
+	CopyBodies.RowItems(sampleRow) is (List(Text) + ("+Alder.Doubled:" + sampleBody))
+	let parts = row.Split("\t")
+	parts.Length > 2 then parts.Slice(2, parts.Length - 2) else List(Text)
+ToPairs(rows Texts) List(Texts)
+	CopyBodies.ToPairs(List(Text) + sampleRow).First is ("Alder.Doubled")
+	CopyBodies.ToPairs(List(Text) + sampleRow).Last is ("first\nsecond\n")
+	mutable owners = List(Mutable(Text))
+	mutable bodies = List(Mutable(Text))
+	for row, item in rows, RowItems(row)
+		colon = item.IndexOf(":")
+		owners.Add(item.Substring(1, colon - 1))
+		bodies.Add(Decode(item.Substring(colon + 1)))
+	(owners, bodies)
+BodyMaps(rows Texts) List(Dictionary(Text, Text))
+	CopyBodies.BodyMaps(pairRows).First(sampleBody) is "DupA.Doubled"
+	CopyBodies.BodyMaps(pairRows).Last(sampleBody) is "DupB.Doubled"
+	CopyBodies.BodyMaps((pairRows.First, pairRows.First)).Last.Length is 0
+	CopyBodies.BodyMaps(pairRows + thirdRow).Last(sampleBody) is "DupB.Doubled"
+	mutable firstMap = Dictionary(Text, Text)
+	mutable secondMap = Dictionary(Text, Text)
+	for row, item in rows, RowItems(row)
+		owner = item.Substring(1, item.IndexOf(":") - 1)
+		body = item.Substring(item.IndexOf(":") + 1)
+		if body is not in firstMap
+			firstMap(body) = owner
+		else if firstMap(body) is not owner and body is not in secondMap
+			secondMap(body) = owner
+	(firstMap, secondMap)
+RowCopies(items Texts, maps List(Dictionary(Text, Text))) Texts
+	constant sampleMaps = CopyBodies.BodyMaps(pairRows)
+	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), sampleMaps) is (List(Text) + "copy:DupB.Doubled")
+	CopyBodies.RowCopies(List(Text) + ("+DupB.Doubled:" + sampleBody), sampleMaps) is (List(Text) + "copy:DupA.Doubled")
+	CopyBodies.RowCopies(List(Text) + "+Solo.Run:unique", sampleMaps).Length is 0
+	constant oneMaps = CopyBodies.BodyMaps(List(Text) + pairRows.First)
+	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), oneMaps).Length is 0
+	CopyBodies.RowCopies(List(Text) + ("-DupA.Doubled:" + sampleBody), sampleMaps).Length is 0
+	mutable copies = List(Mutable(Text))
+	for items
+		if value.StartsWith("+")
+			owner = value.Substring(1, value.IndexOf(":") - 1)
+			body = value.Substring(value.IndexOf(":") + 1)
+			first = body is in maps.First then maps.First(body) else ""
+			hit = first is not owner then first else (body is in maps.Last then maps.Last(body) else "")
+			if hit is not ""
+				copies.Add(copyPrefix + hit)
+	copies.Unique
+MapCopies(nearRows Texts, allRows Texts) Dictionary(Text, Texts)
+	CopyBodies.MapCopies(pairRows, pairRows)("./obj/DupA.strict") is (List(Text) + "copy:DupB.Doubled")
+	CopyBodies.MapCopies(List(Text) + pairRows.First, List(Text) + pairRows.First).Length is 0
+	let maps = BodyMaps(allRows)
+	mutable result = Dictionary(Text, Texts)
+	for nearRows
+		copies = RowCopies(RowItems(value), maps)
+		if copies.Length > 0
+			result(value.Split("\t").First) = copies
+	result
+Signature(files Texts, marks Numbers) Text
+	CopyBodies.Signature(("./A.strict", "./B.strict"), (3, 9)) is "./A.strict|3\n./B.strict|9"
+	mutable lines = List(Mutable(Text))
+	for files
+		lines.Add(value + "|" + marks(index))
+	Text.Combine(lines, "\n")
+UnpackMemo(kept Texts, sig Text, count Number) Texts
+	CopyBodies.UnpackMemo(("sig", "row1"), "sig", 1) is ("row1")
+	CopyBodies.UnpackMemo(List(Text) + "sig", "sig", 1).Length is 0
+	CopyBodies.UnpackMemo(("other", "row1"), "sig", 1).Length is 0
+	kept.Length is count + 1 and kept.First is sig then kept.Slice(1, count) else List(Text)
+IsStable(rows Texts) Boolean
+	CopyBodies.IsStable(List(Text) + "./A.strict\t7")
+	CopyBodies.IsStable(List(Text) + "./A.strict\t0") is false
+	for rows
+		if value.Split("\t")(1) is "0"
+			return false
+	true

@@ -66,7 +66,7 @@ Prepare(paths Texts, strictRoot Text, stamps Dictionary(Text, Number), sources S
 	prodFiles = SharedMaps.ProductFiles(paths)
 	stamped = SharedMaps.Flatten(prodFiles) + RuleExceptions.FileName
 	allStamps = SharedMaps.FillStamps(stamps, Directory.Files(strictRoot, strictGlob) + stamped)
-	check = ValidateCheck(allStamps, sources)
+	check = ValidateCheck(allStamps, sources, duplicates = DuplicateKey.ForFiles(paths, allStamps))
 	perReached = ReachedEach(paths, sources, allStamps)
 	extras = SharedMaps.StampExtras(paths, prodFiles)
 	Build(paths, strictRoot, check, (List(Texts) + KeysEach(paths, perReached, check, extras)) + perReached)
@@ -85,12 +85,12 @@ Build(paths Texts, strictRoot Text, check ValidateCheck, packed List(Texts)) Sha
 	unreached = due.Length > 1 then UnionMentions.UnreachedEach(perReached, clean, check.indexed) else List(Texts)
 	unions = UnionsFor(perReached, clean, unreached)
 	perSlots = SharedMaps.SlotsEach(StatesEach(paths.Length, due, perProblems), perReached, unions, unreached)
-	built = BuildGroups(strictRoot, unions, check.cached)
+	built = BuildGroups(strictRoot, unions, check)
 	loaded = unions.Length > 0 then RuleExceptions.Stored else RuleExceptions(List(Text))
 	SharedValidation(
 		paths, strictRoot, check, perKeys, perProblems, perReached, perSlots, built,
 		SharedMaps.UsersMap(paths, perSlots), SharedMaps.Context(unions.Length > 0), loaded,
-		SharedMaps.DuplicatesMap(paths, perSlots, check.cached)
+		SharedMaps.DuplicatesMap(paths, perSlots, check.duplicates, check.cached)
 	)
 StatesEach(total Number, due Numbers, perProblems Texts) Numbers
 	SharedValidation.StatesEach(3, (1, 2), ("", "", "SourceIsEmpty")) is (-2, 0, -3)
@@ -188,7 +188,9 @@ CountPrepared(position Number, group PreparedGroup, fileInf TypeInference, posit
 	known = KnownForFile(position, group, positions)
 	found = ValidateCheck.Issues(List(Text) + file, known, fileInf, SureMethods.IsBaseFolder(file, baseRoot)).First
 	folderKey = SharedMaps.FolderOf(file)
-	nearDups = folderKey is in folderDups then folderDups(folderKey) else DuplicateKey.OfFolder(folderKey, checker.cached)
+	nearDups = folderKey is in folderDups then folderDups(folderKey) else Duplicates.FromPairs(
+		checker.duplicates.PairsOf(folderKey, checker.cached)
+	)
 	issues = found + group.DuplicatesFor(nearDups).Issues(file, File(file).ReadLines)
 	KeptWarnings(file).Keep(exceptions.WarningLines(file, issues))
 	logged = ValidateCheck.Log(file, exceptions.Open(file, issues))
@@ -209,7 +211,7 @@ FinishFile(file Text, key Text, count Number) slow
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
 	emptyValidation.FinishFile(batchFirst, "k", 0) is not Error and File(RuleQuarter.Stamp(batchFirst)).ReadText is "k"
 	emptyValidation.FinishFile(batchFirst, "k", 1) is not Error and File(RuleQuarter.Stamp(batchFirst)).Exists is false
-	if count > 0
+	if count > 0 or DuplicateKey.HasCopyLine(key)
 		RuleQuarter.Forget(List(Text) + file)
 	else
 		ValidateCheck.WriteStamp(file, key)
@@ -225,13 +227,13 @@ UsersFor(file Text) Texts
 	named = ProductUsers.Folder(file)
 	rootKey = named is "" then "." else named
 	rootKey is in userMap then userMap(rootKey) else List(Text)
-BuildGroups(strictRoot Text, unions List(Texts), stamps Dictionary(Text, Number)) List(PreparedGroup) slow
-	SharedValidation.BuildGroups(".", List(Texts), noStamps).Length is 0
+BuildGroups(strictRoot Text, unions List(Texts), check ValidateCheck) List(PreparedGroup) slow
+	SharedValidation.BuildGroups(".", List(Texts), ValidateCheck).Length is 0
 	if unions.Length is 0
 		return List(PreparedGroup)
-	baseDups = DuplicateKey.OfFolder(TypeSource.Root, stamps)
+	baseDups = Duplicates.FromPairs(check.duplicates.PairsOf(TypeSource.Root, check.cached))
 	for unions
-		PreparedGroup.Of(strictRoot, value, stamps, baseDups)
+		PreparedGroup.Of(strictRoot, value, check.cached, baseDups)
 ReachedEach(paths Texts, sources SourceFiles, stamps Dictionary(Text, Number)) List(Texts) slow
 	SharedValidation.ReachedEach(List(Text) + "./Boolean.strict", hereSources, noStamps).First.Length > 0
 	for paths
@@ -248,8 +250,8 @@ KeysEach(paths Texts, perReached List(Texts), check ValidateCheck, extras List(T
 	let localTypes = root is "." then check.indexed.types else TypeFolders.None
 	let baseFiles = Directory.Files(root, strictGlob)
 	let ruleStamps = ProjectRules(root).RuleStamps
-	let readmeMarks = ProductUsers.ReadmeMarks
-	let perCopies = DuplicateKey.CopiesEach(paths, check.cached)
+	let readmeMarks = QualifiedTypes.ReadmeMarks
+	let perCopies = check.duplicates.CopiesEach(paths, check.cached)
 	for paths
 		req = perReached(index)
 		twins = QualifiedTypes.Twins(List(Text) + value, localTypes)

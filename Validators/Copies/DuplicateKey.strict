@@ -1,0 +1,135 @@
+has loaded = Dictionary(Text, Texts)
+constant strictGlob = "*.strict"
+constant strictEnding = ".strict"
+constant cacheSuffix = "/obj/Duplicates.cache"
+constant baseCachePath = "./obj/BaseDuplicates.cache"
+constant headerLine = "v1\t" + FrontendStamp.CheckCurrent
+constant rowsKind = "dupRows"
+constant copyLinePrefix = "\ncopy:"
+constant dupCache = "obj/output/DupCache/obj/Duplicates.cache"
+ForFiles(paths Texts, stamps = Dictionary(Text, Number)) DuplicateKey slow
+	DuplicateKey.ForFiles(List(Text)).loaded.Length is 0
+	DuplicateKey.ForFiles(List(Text) + "Validators/ValidationIssue.strict").loaded.Length > 0
+	if paths.Length is 0
+		return DuplicateKey
+	mutable mapped = Dictionary(Text, Texts)
+	for FolderList(paths)
+		let key = FolderKey(value)
+		if key is not in mapped
+			mapped(key) = LoadFolder(CachePath(value), FilesOf(value), stamps)
+	DuplicateKey(mapped)
+FolderList(paths Texts) Texts slow
+	DuplicateKey.FolderList(List(Text) + "Math/Vector2.strict") is ("./Math", TypeSource.Root)
+	mutable dirs = List(Mutable(Text))
+	for paths
+		let dir = FolderOf(value)
+		if dir is not in dirs
+			dirs.Add(dir)
+	dirs + TypeSource.Root
+RowsOf(folderKey Text, stamps = Dictionary(Text, Number)) Texts slow
+	DuplicateKey.RowsOf("obj/output/MissingDupFolder").Length is 0
+	let dir = folderKey is "" then "." else folderKey
+	let key = FolderKey(dir)
+	key is in loaded then loaded(key) else LoadFolder(CachePath(dir), FilesOf(dir), stamps)
+FolderKey(dir Text) Text slow
+	DuplicateKey.FolderKey("./Math") is DuplicateKey.FolderKey("Math")
+	RealPath.Key(TypeSource.Absolute(dir is "" then "." else dir))
+CopiesEach(paths Texts, stamps = Dictionary(Text, Number)) List(Texts) slow
+	DuplicateKey.CopiesEach(List(Text)).Length is 0
+	DuplicateKey.CopiesEach(List(Text) + "Validators/ValidationIssue.strict") is (List(Texts) + List(Text))
+	mutable byFolder = Dictionary(Text, Dictionary(Text, Texts))
+	mutable result = List(Mutable(Texts))
+	for paths
+		let folderKey = FolderOf(value)
+		if folderKey is not in byFolder
+			byFolder(folderKey) = FolderCopies(folderKey, stamps)
+		let normalized = FileCompiler.Normalize(value)
+		let mapped = byFolder(folderKey)
+		result.Add(normalized is in mapped then mapped(normalized) else List(Text))
+	result
+CopiesFor(files Texts, stamps = Dictionary(Text, Number)) Texts slow
+	DuplicateKey.CopiesFor(List(Text)).Length is 0
+	DuplicateKey.CopiesFor(List(Text) + "Validators/ValidationIssue.strict").Length is 0
+	mutable copies = List(Mutable(Text))
+	for group, item in CopiesEach(files, stamps), group
+		copies.Add(item)
+	copies.Unique
+FolderCopies(folderKey Text, stamps Dictionary(Text, Number)) Dictionary(Text, Texts) slow
+	DuplicateKey.FolderCopies("Validators/Products", Dictionary(Text, Number)).Length is 0
+	let dir = folderKey is "" then "." else folderKey
+	let nearRows = RowsOf(dir, stamps)
+	let sameRoot = FolderKey(dir) is FolderKey(TypeSource.Root)
+	CopyBodies.MapCopies(nearRows, nearRows + (sameRoot then List(Text) else RowsOf(TypeSource.Root, stamps)))
+PairsOf(folderKey Text, stamps = Dictionary(Text, Number)) List(Texts) slow
+	DuplicateKey.PairsOf("Validators/Turns").First.Length >= 0
+	CopyBodies.ToPairs(RowsOf(folderKey, stamps))
+CombinedPairs(folderKey Text, stamps = Dictionary(Text, Number)) List(Texts) slow
+	DuplicateKey.CombinedPairs(".").First.Length > 0
+	let dir = folderKey is "" then "." else folderKey
+	let sameRoot = FolderKey(dir) is FolderKey(TypeSource.Root)
+	CopyBodies.ToPairs(RowsOf(dir, stamps) + (sameRoot then List(Text) else RowsOf(TypeSource.Root, stamps)))
+HasCopyLine(key Text) Boolean
+	DuplicateKey.HasCopyLine("validators|1\ncopy:Alder.Doubled")
+	DuplicateKey.HasCopyLine("\ncopy:Alder.Doubled")
+	DuplicateKey.HasCopyLine("validators|1\n./Alder.strict|5") is false
+	key.IndexOf(copyLinePrefix) >= 0
+FolderOf(file Text) Text
+	DuplicateKey.FolderOf("Math/Vector2.strict") is "./Math"
+	DuplicateKey.FolderOf("Any.strict") is "."
+	Path(FileCompiler.Normalize(file)).PathOnly.text
+FilesOf(folder Text) Texts slow
+	DuplicateKey.FilesOf("Validators/ValidationIssue.strict") is ("Validators/ValidationIssue.strict")
+	DuplicateKey.FilesOf("obj/output/MissingFilesDir").Length is 0
+	if folder.EndsWith(strictEnding)
+		return List(Text) + folder
+	Directory.Exists(folder) then Directory.Files(folder, strictGlob) else List(Text)
+CachePath(dir Text) Text slow
+	DuplicateKey.CachePath("./Math") is "./Math/obj/Duplicates.cache"
+	let isExternalBase = FolderKey(dir) is FolderKey(TypeSource.Root) and FolderKey(dir) is not FolderKey(".")
+	isExternalBase then baseCachePath else (dir is "" then "." else dir) + cacheSuffix
+LoadFolder(cachePath Text, rawFiles Texts, stamps Dictionary(Text, Number)) Texts slow
+	DuplicateKey.LoadFolder("obj/output/EmptyDup/obj/Duplicates.cache", List(Text), Dictionary(Text, Number)).Length is 0
+	if rawFiles.Length is 0
+		return List(Text)
+	let files = Folders.Normalize(rawFiles)
+	let marks = BinarySources(files).Read(stamps)
+	let sig = CopyBodies.Signature(files, marks)
+	let unpacked = CopyBodies.UnpackMemo(Memo.Texts(cachePath, rowsKind), sig, files.Length)
+	if unpacked.Length is files.Length
+		return unpacked
+	let rows = BuildRows(cachePath, files, marks)
+	CopyBodies.IsStable(rows) then Memo.Keep(cachePath, rowsKind, List(Text) + sig + rows).Slice(1, rows.Length) else rows
+BuildRows(cachePath Text, files Texts, marks Numbers) Texts slow
+	constant sampleFile = "./Validators/ValidationIssue.strict"
+	constant sampleMark = BinarySources.Stamp(sampleFile)
+	DuplicateKey.BuildRows(dupCache, List(Text) + sampleFile, List(Number) + sampleMark).Length is 1
+	let kept = ReadCache(cachePath)
+	mutable dirty = File(cachePath).Exists is false or kept.Length is not files.Length
+	mutable rows = List(Mutable(Text))
+	for files
+		hit = value is in kept and (kept(value) + "\t").StartsWith(value + "\t" + marks(index) + "\t")
+		dirty = hit then dirty else true
+		rows.Add(hit then kept(value) else ScanRow(value, marks(index)))
+	if dirty and CopyBodies.IsStable(rows)
+		Directory.Create(Path(cachePath).PathOnly.text)
+		WholeFile(cachePath).Seal(Text.Combine(List(Text) + headerLine + rows, "\n"))
+	rows
+ReadCache(cachePath Text) Dictionary(Text, Text) slow
+	DuplicateKey.ReadCache("obj/output/MissingDup.cache").Length is 0
+	mutable kept = Dictionary(Text, Text)
+	let lines = WholeFile(cachePath).SealedText.Split("\n")
+	if lines.Length > 1 and lines.First is headerLine
+		for lines.Slice(1, lines.Length - 1)
+			tab = value.IndexOf("\t")
+			if tab > 0
+				kept(value.Substring(0, tab)) = value
+	kept
+ScanRow(file Text, expectedStamp Number) Text slow
+	constant target = "./Validators/ValidationIssue.strict"
+	DuplicateKey.ScanRow(target, BinarySources.Stamp(target)).StartsWith(target + "\t")
+	let normalized = FileCompiler.Normalize(file)
+	let before = BinarySources.Stamp(normalized)
+	let lines = File(normalized).Exists then File(normalized).ReadLines else List(Text)
+	let after = BinarySources.Stamp(normalized)
+	let stable = before > 0 and before is after and before is expectedStamp then before else 0
+	CopyBodies.ScanLines(normalized, stable, lines)

@@ -2,6 +2,7 @@ has cached = Dictionary(Text, Number)
 has indexed = SourceFiles.Plain
 has chosen Texts
 has isTurning = false
+has duplicates = DuplicateKey
 constant EmptyPart = "obj/output/EmptyPart"
 constant stampDir = "obj/output/StampFolder"
 constant firstFile = stampDir + "/First.strict"
@@ -69,7 +70,8 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	File(stampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
 	started = Process.Elapsed
 	isFile = folder.EndsWith(strictExtension)
-	key = Key(folder, root, mutations, sources, found)
+	snap = duplicates.loaded.Length > 0 then duplicates else DuplicateKey.ForFiles(Files(folder), cached)
+	key = ValidateCheck(cached, sources, duplicates = snap).Key(folder, root, mutations, sources, found)
 	stamp = File(RuleQuarter.Stamp(folder))
 	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderRules(folder).LimitIssues)
 	if stamp.Exists and stamp.ReadText is key
@@ -79,7 +81,8 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 		if index > 0 and value.IndexOf("|") > 0
 			map(value.Split("|").First) = value.Split("|").Last to Number
 	named = isFile then sources else KnownMentions.Name(sources.WithProject, map)
-	issues = limit + ValidateCheck(map, named, isTurning = isTurning).Fresh(folder, root, mutations, key)
+	next = ValidateCheck(map, named, isTurning = isTurning, duplicates = snap)
+	issues = limit + next.Fresh(folder, root, mutations, key)
 	Phases.Report(ValidatedText + folder, started)
 	issues
 Fresh(at Text, root Text, rules Texts, key Text) Number native
@@ -95,12 +98,14 @@ Fresh(at Text, root Text, rules Texts, key Text) Number native
 	turned = RuleQuarter(at, near.Length > 0 then near else CollectOutdated(files, root, rules), cached).Choose(isTurning)
 	single = turned.chosen.Length is 1 then turned.chosen.First else at
 	isDue = files.Length < 1 or turned.chosen.Length > 0
-	found = isDue then ValidateCheck(cached, indexed, turned.chosen).Check(single, root, rules) else 0
+	next = ValidateCheck(cached, indexed, turned.chosen, duplicates = duplicates)
+	found = isDue then next.Check(single, root, rules) else 0
 	for turned.Left.Length is 0 then turned.chosen + at else turned.chosen
-		if found > 0
+		stampedKey = value is at then key else Key(value, root, rules, indexed)
+		if found > 0 or DuplicateKey.HasCopyLine(stampedKey)
 			RuleQuarter.Forget(value)
 		else
-			WriteStamp(value, value is at then key else Key(value, root, rules, indexed))
+			WriteStamp(value, stampedKey)
 	ignore(turned.Finish)
 	found
 CollectOutdated(files Texts, root Text, rules Texts) Texts slow
@@ -142,7 +147,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
 	twins = QualifiedTypes.Twins(files, root is "." then sources.types else TypeFolders.None)
-	extra = DuplicateKey.CopiesFor(files, cached) + ProductUsers.ReadmeMarks
+	extra = duplicates.CopiesFor(files, cached) + QualifiedTypes.ReadmeMarks
 	Stamp(
 		(reached + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
 		unreached + mutations + twins + ProjectRules(root).RuleStamps + extra
@@ -212,12 +217,12 @@ Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference 
 	ValidateCheck.Validate(pairDir + "/Birch.strict", ".", List(Text)) is 1
 	logger.Capture(false).IndexOf("MethodAlreadyExists: Alder.Doubled") > 0
 	exceptions = RuleExceptions.Stored
-	duplicates = files.Length < 1 then Duplicates(List(Text), List(Text)) else DuplicateKey.Combine(
-		SharedMaps.FolderOf(files.First), cached
+	nearCopies = files.Length < 1 then Duplicates(List(Text), List(Text)) else Duplicates.FromPairs(
+		duplicates.CombinedPairs(DuplicateKey.FolderOf(files.First), cached)
 	)
 	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference, BinarySources(reached).Stamped.Indexed)
 	for files
-		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
+		issues = found(index) + nearCopies.Issues(value, File(value).ReadLines)
 		KeptWarnings(value).Keep(exceptions.WarningLines(value, issues))
 		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, inferences(index), 0, reached))
 Report(issues Texts) Number

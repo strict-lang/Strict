@@ -1,6 +1,10 @@
 constant fiftyDir = "obj/output/FiftyStamps"
 constant readmeDir = "obj/output/ReadmeTrial"
+constant raceDir = "obj/output/RaceTrial"
 constant folderCount = 50
+constant settleSeconds = 2.1
+constant plainCode = "has number\nValue Number\n\t1"
+constant issueFile = "Validators/ValidationIssue.strict"
 constant copyBody = "\n\thalf = number * 2 + 4\n\thalf < 0 then -half else half + number"
 constant noStamps = Dictionary(Text, Number)
 constant hereSources = SourceFiles(".")
@@ -26,7 +30,7 @@ SetupFifty Texts slow
 	mutable paths = List(Mutable(Text))
 	for Range(0, folderCount)
 		let path = "./" + fiftyDir + "/Item" + value + ".strict"
-		let code = value is 1 then CopyText("Item1") else "has number\nValue Number\n\t1"
+		let code = value is 1 then CopyText("Item1") else plainCode
 		File(path).Write(code)
 		paths.Add(path)
 	RuleQuarter.Forget(paths)
@@ -57,13 +61,44 @@ ReadmeCheck Boolean native
 	Directory.Create(readmeDir)
 	let readme = readmeDir + "/README.md"
 	File(readme).Write("# Demo\nFirst text.\n")
-	let first = ProductUsers.ReadmeMarks(readmeDir)
+	let first = QualifiedTypes.ReadmeMarks(readmeDir)
 	File(readme).Write("# Demo\nEdited prose only.\n")
-	let second = ProductUsers.ReadmeMarks(readmeDir)
+	let second = QualifiedTypes.ReadmeMarks(readmeDir)
 	File(readme).Write("# Demo\nProduct\n")
-	let third = ProductUsers.ReadmeMarks(readmeDir)
+	let third = QualifiedTypes.ReadmeMarks(readmeDir)
 	File(readme).Write("# Demo\nProduct\nhttps://github.com/strict-lang/DeltaEngine\n")
-	let fourth = ProductUsers.ReadmeMarks(readmeDir)
+	let fourth = QualifiedTypes.ReadmeMarks(readmeDir)
 	Directory.Delete(readmeDir)
-	let keyLines = ValidateCheck.Key("Validators/ValidationIssue.strict", ".", List(Text)).Split("\n")
-	first is second and third is not second and fourth is not third and ProductUsers.ReadmeMarks.Last is in keyLines
+	let keyLines = ValidateCheck.Key(issueFile, ".", List(Text)).Split("\n")
+	first is second and third is not second and fourth is not third and QualifiedTypes.ReadmeMarks.Last is in keyLines
+NoPoisonStamp Boolean native
+	StampTrial.NoPoisonStamp
+	Directory.Create(raceDir)
+	let alder = "./" + raceDir + "/Alder.strict"
+	let birch = "./" + raceDir + "/Birch.strict"
+	File(alder).Write(CopyText("Alder"))
+	File(birch).Write(CopyText("Birch"))
+	let snap = DuplicateKey.ForFiles(List(Text) + birch)
+	File(alder).Write(plainCode)
+	let held = Duplicates.FromPairs(snap.CombinedPairs(raceDir)).Issues(birch, File(birch).ReadLines).Length
+	ValidateCheck.WriteStamp(birch, plainCode)
+	let poisonKey = RuleQuarter.CompilerLine + "\ncopy:Alder.Doubled"
+	SharedValidation.Prepare(List(Text), ".", noStamps, hereSources).FinishFile(birch, poisonKey, 0)
+	let exists = File(RuleQuarter.Stamp(birch)).Exists
+	Directory.Delete(raceDir)
+	held is 1 and exists is false
+SingleMemoEntry Boolean native
+	StampTrial.SingleMemoEntry
+	Directory.Create(fiftyDir + "/obj")
+	let cache = fiftyDir + "/obj/Duplicates.cache"
+	let files = Folders.Normalize(List(Text) + issueFile)
+	let sig = CopyBodies.Signature(files, BinarySources(files).Read(noStamps))
+	ignore(DuplicateKey.LoadFolder(cache, files, noStamps))
+	let start = Time.Now
+	for as long as Time.Now - start < settleSeconds
+		ignore(start)
+	ignore(Memo.Keep(cache, "dupSig", List(Text) + sig))
+	ignore(Memo.Keep(cache, "dupRows", List(Text) + sig))
+	let got = DuplicateKey.LoadFolder(cache, files, noStamps).Length
+	Directory.Delete(fiftyDir)
+	got is 1
