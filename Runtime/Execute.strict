@@ -5,7 +5,6 @@ has part = ""
 has isFull = false
 has known = Dictionary(Text, TypeEntry)
 has cached = Dictionary(Text, VmValue)
-has quietUntil = 0
 has inferred = InferenceCache.None
 has trial TrialMachine = TrialMachine.None
 has listed = ""
@@ -119,7 +118,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 			value, root, checked.sources, types, isQuiet, true, checked.times
 		) else Answer(Cache(value), known)
 		host = value is in stale then Execute(host, known = got.known) else host
-		if (got.code is 0 or value is not in stale) and isQuiet is false and quietUntil is 0
+		if (got.code is 0 or value is not in stale) and isQuiet is false
 			count = SlowTests.CountFirst(got.Types)
 			logger.Log(Summary(0, value, false, 0, 0, count, got.pending.IsReused, LeftOutTests.Find(got.Types)))
 		failed = Answer(got, code = failed.code + got.code)
@@ -224,7 +223,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		joined, files, root, indexed, checked.stamps
 	)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
-	if answer.code is 0 and isQuiet is false and quietUntil is 0
+	if answer.code is 0 and isQuiet is false
 		logger.Log(Summary(
 			0,
 			path,
@@ -375,15 +374,13 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
 		TypeEntry
 	) + unique.First
-	counted = quietUntil > 0 then FileCounts.None else way.Count(unique, tested, path, isQuiet)
+	counted = way.Count(unique, tested, path, isQuiet)
 	warm = counted.IsEmpty then trial.Next(unique, path) else trial
 	machine = counted.IsEmpty then Constants(
 		warm.MachineFor(unique, path, trial.Covers(unique, path))
 	).SeedMachine(cached) else warm.machine
 	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
-	once = counted.IsEmpty then ProgramRun(machine).Tests(
-		tested, isQuiet or quietUntil > 0, quietUntil
-	) else counted.perFile
+	once = counted.IsEmpty then ProgramRun(machine).Tests(tested, isQuiet) else counted.perFile
 	counts = counted.IsEmpty and ProgramRun.IsSlowOnly(once) then ProgramRun(
 		Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
 	).Repeat(tested, once) else once

@@ -17,6 +17,10 @@ IssueCount(output Text) Number
 		if isIssue and value.StartsWith("Test ") is false and value.StartsWith("\t") is false
 			count = count + 1
 	count
+DescribeEnd(exitCode Number, issues Number) Text
+	RunnerText.DescribeEnd(3, 0) is " exited with 3" and RunnerText.DescribeEnd(3, 2) is " exited with 3"
+	RunnerText.DescribeEnd(0, 2) is " passed, but counts as failed, it printed problems: 2"
+	exitCode is 0 then " passed, but counts as failed, it printed problems: " + issues else " exited with " + exitCode
 IsHint(line Text) Boolean
 	RunnerText.IsHint("A.strict:line 3: Hint: Go loops one by one")
 	RunnerText.IsHint("A.strict:line 3: NameNotFound: Hint") is false

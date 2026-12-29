@@ -2,7 +2,6 @@ mutable cached EmissionMemory = EmissionMemory.Empty
 mutable answer = Answer.Empty
 constant Version = "1.0"
 constant Commands = ("build", "test", "check", "update", "format", "suggest")
-constant quietSeconds = 5
 constant Informing = ("version", "--version", "help", "--help")
 constant runHelp = List(Text) + "strict <file or Type> [arguments]  run the program natively (built first when outdated); a type without Run runs its native tests, not again while they passed and nothing changed"
 constant codeHelp = ("strict run -c <code> [arguments]  run these lines on the Strict VM (short: strict -c <code>)", "strict run <file.strict> [args]   run a single .strict script file on the Strict VM")
@@ -179,19 +178,11 @@ Prepare(rest Texts) Number slow
 	if LaterTests.IsLater((rest(0), rest(1)))
 		return LaterTests(Logger, "", (build, rest(0))).Prebuilt
 	before = logger.Capture(true)
-	tested = Retest(rest)
-	built = tested is 0 then Compile(rest) else tested
+	built = Compile(rest)
 	captured = logger.Capture(false)
 	if built is not 0
 		logger.Log(before + captured)
 	built
-Retest(rest Texts) Number slow
-	quietUntil = Process.Elapsed + quietSeconds
-	tested = Execute("", quietUntil = quietUntil).Test(rest(0), rest(1))
-	if tested is 0 and Process.Elapsed >= quietUntil
-		loaded = Execute.Load(rest(0), rest(1))
-		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(loaded), false, LeftOutTests.Find(loaded)))
-	tested
 Compile(rest Texts) Number slow
 	NativeCache(build, (rest(0), rest(1))).IsCurrent then 0 else Native(build, (rest(0), rest(1)))
 Rest(arguments Texts) Texts

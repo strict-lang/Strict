@@ -47,13 +47,18 @@ Failed Texts slow
 	for files
 		if VerdictLog.Of(value).IsFailed and IsOwn(value)
 			value
-IsOwn(path Text) Boolean
+IsOwn(path Text, place = ".") Boolean
 	Sample.IsOwn(Body) and EditedUsers(Sample, root = "./Examples").IsOwn(Body) is false
 	EditedUsers(Sample, root = "C:/base").IsOwn(Body) and EditedUsers(Sample, root = "./Examples/World").IsOwn(Body)
+	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/obj/Shop/Till.strict", "C:/base/obj/Shop")
+	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/Text.strict", "C:/base/obj/Shop") is false
+	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/Text.strict", "C:/base") is false
 	if root is "."
 		return true
 	base = RealPath.Key(TypeSource.Absolute(root)) + "/"
-	RealPath.Key(TypeSource.Absolute(path)).StartsWith(base) is false
+	own = RealPath.Key(TypeSource.Absolute(place)) + "/"
+	file = RealPath.Key(TypeSource.Absolute(path))
+	file.StartsWith(base) is false or own is not base and own.StartsWith(base) and file.StartsWith(own)
 Near(users Texts) Texts
 	Sample.Near((Ghost, Catalog)) is (Ghost)
 	Sample.Near(List(Text) + Ghost + Ghost.Replace("Ghost", "Scene")).Length is 2

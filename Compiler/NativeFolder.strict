@@ -73,7 +73,8 @@ TestFolder(path Text, root Text, sources Texts, withTests = true, memory = Emiss
 		trial = answer.trial,
 		constantLines = answer.digests,
 		isPrechecked = isChecked,
-		isSavingHomes = isSavingHomes
+		isSavingHomes = isSavingHomes,
+		way = StepRequest(List(Text) + path).Way
 	)
 	served = execute.Serve(path, root, true, sources)
 	mutable types = served.Types

@@ -1,6 +1,8 @@
 has base Text
+has isAllowing = false
 constant card = "STRICT_GPU"
 constant Starting = "start"
+constant Allowing = "allow"
 constant sample = StepTests("obj/output/StepTested")
 constant gone = "module {\n  func.func @main() -> i32 {\n    cf.br ^gone\n  }\n}"
 Place Text
@@ -29,7 +31,16 @@ Save(program Text, libraries Texts) Text native
 	saved
 Parts TestParts slow
 	sample.Parts.lead is "start \"obj/output/StepTested.steps\" "
-	TestParts(CachePrune.Runner(Process.Current.executable), CommandLimit.Tool, Starting + " \"" + Place + "\" ")
+	StepTests(sample, isAllowing = true).Parts.lead is sample.Parts.lead + "allow "
+	lead = Starting + " \"" + Place + "\" " + (isAllowing then Allowing + " " else "")
+	TestParts(CachePrune.Runner(Process.Current.executable), CommandLimit.Tool, lead)
+Allow(arguments Texts) Texts
+	sample.Allow(("a.steps", "0", "2")) is ("a.steps", "0", "2") and sample.Allow(List(Text) + "a.steps") is ("a.steps")
+	sample.Allow(("a.steps", Allowing, "0", "2")) is ("a.steps", "0", "2") and TestBudget.Threads(Allowing, 0) is 0
+	if arguments.Length < 2 or arguments(1) is not Allowing
+		return arguments
+	ignore(TestBudget.Threads(Allowing, Process.ToolSeconds))
+	arguments - Allowing
 Launch(arguments Texts) Number native
 	sample.Save(StepProgram.Module, List(Text)) is not Error
 	StepTests(sample.Place).Launch((Starting, sample.Place)) is StepImage(File(sample.Place).ReadText).Start(sample.Place)
@@ -38,5 +49,5 @@ Launch(arguments Texts) Number native
 		return Error("NoSteps: " + base)
 	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
 	StepImage(File(base).ReadText).Start(
-		CandidateJudge.Enter(MutantJudge.Enter(arguments.Slice(1, arguments.Length - 1)))
+		CandidateJudge.Enter(MutantJudge.Enter(Allow(arguments.Slice(1, arguments.Length - 1))))
 	)

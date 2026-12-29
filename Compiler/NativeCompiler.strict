@@ -128,7 +128,8 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 	plain = Execute(
 		isAllowing = IsPlain(rest),
 		isSavingHomes = Configure(Options(rest)).isFull,
-		isDeferringTests = LaterTests.IsLater(rest)
+		isDeferringTests = LaterTests.IsLater(rest),
+		way = StepRequest(rest, isAllowing = IsPlain(rest)).Way
 	)
 	hosted = Execute(
 		plain,
@@ -150,11 +151,13 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 		serverMode is "0"
 			then plain.Failures(rest(0), Execute.Stale(rest(0)), rest(1), true, sources)
 			else hosted.Serve(rest(0), rest(1), true, sources)
-	) else Answer(Execute.Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
+	) else Answer(Execute(way = plain.way).Test(rest(0), rest(1), true, sources), Dictionary(Text, TypeEntry))
 	changed = ParallelTests(logger, rest(0)).ChangedFiles(
 		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
 	)
-	judged = LaterTests.IsLater(rest) then 0 else ReleaseFolder(logger, rest(0), isPlain = IsPlain(rest)).Judge(
+	judged = LaterTests.IsLater(rest) then 0 else ReleaseFolder(
+		logger, rest(0), isPlain = IsPlain(rest), way = plain.way
+	).Judge(
 		ran, rest(1), IsPlain(rest), changed
 	)
 	judged is 0 then ran else Answer(ran, code = judged)

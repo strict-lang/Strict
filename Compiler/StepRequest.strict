@@ -1,6 +1,7 @@
 has TestRunner
 has arguments Texts
 has carried = EmissionMemory.Empty
+has isAllowing = false
 constant Running = StepRequest(("run", "Examples/Sum.strict", "2"))
 constant Coding = StepRequest(("run", "-c", "1 + 1"))
 constant Stepping = StepRequest((Scripted.Linking, "a.strict"))
@@ -100,7 +101,7 @@ Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean
 	tests = StepTests(Path(StepImage.Place(path)).RemoveExtension.text + tested).Claim
 	program = NativeBuild(isFast = true).Device(written, StepImage.Kernels(tests.Place), TypeSource.Root)
 	ignore(tests.Save(program, NativeSources(NativeFolder.Natives(path, TypeSource.Root, module.types)).Libraries))
-	verdict = StepVerdict(tests, targets, isQuiet)
+	verdict = StepVerdict(StepTests(tests, isAllowing = isAllowing), targets, isQuiet)
 	counted = targets.Length > 1 then verdict.Joint(module.memory) else verdict.Counts(module.memory)
 	tests.Settle
 	counted

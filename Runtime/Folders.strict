@@ -133,9 +133,10 @@ RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 		rerun = ToolRunner(runner).RetrySlow(arguments(index), value, limit > 1)
 		if (rerun.Output + rerun.error).Replace("\r", "").Trim is not ""
 			logger.Log((rerun.Output + rerun.error).Replace("\r", "").Trim)
-		if rerun.exitCode is not 0
-			logger.Log("strict " + arguments(index) + " exited with " + rerun.exitCode)
-		failed = failed + Fail(rerun.exitCode).Maximum(RunnerText.IssueCount(rerun.Output + rerun.error))
+		issues = RunnerText.IssueCount(rerun.Output + rerun.error)
+		if rerun.exitCode + issues is not 0
+			logger.Log("strict " + arguments(index) + RunnerText.DescribeEnd(rerun.exitCode, issues))
+		failed = failed + Fail(rerun.exitCode).Maximum(issues)
 	failed
 Fail(exitCode Number) Number
 	Folders.Fail(3) is 3

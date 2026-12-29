@@ -7,7 +7,6 @@ has deadline = 0
 has isQuiet = false
 has isSampling = false
 has places = Dictionary(Text, Number)
-has quietUntil = 0
 constant strictError = "Strict/Error"
 constant Unset = Accessor.Unset
 constant Hello = Machine(List(TypeEntry) + TypeEntry.HelloLogger)
@@ -230,19 +229,17 @@ Field(entry InstructionEntry, instance VmValue) VmValue
 Log(message Text)
 	Hello.Log("") is not Error
 	Machine(Hello, isQuiet = true).Log("a") is not Error
-	isLate = isQuiet and quietUntil > 0 and Process.Elapsed >= quietUntil
-	if message is not "" and IsShown(message, isLate)
-		logger.Log(isLate then "Still testing after " + Process.Elapsed.Round(1) + " s: " + message else message)
-IsShown(message Text, isLate Boolean) Boolean
-	Hello.IsShown("a", false)
-	Machine(Hello, isQuiet = true).IsShown("a", false) is false
-	Machine(Hello, isQuiet = true).IsShown("a", true)
-	Machine(Hello, isQuiet = true).IsShown("Test failed: a", false)
-	Machine(Hello, isQuiet = true).IsShown("  got: 1", false)
-	Machine(Hello, isQuiet = true).IsShown("Test slow: a", false)
-	Machine(Hello, isQuiet = true).IsShown("Slow: a", false)
-	Machine(Hello, isQuiet = true).IsShown("Test too slow: a", false)
+	if message is not "" and IsShown(message)
+		logger.Log(message)
+IsShown(message Text) Boolean
+	Hello.IsShown("a")
+	Machine(Hello, isQuiet = true).IsShown("a") is false
+	Machine(Hello, isQuiet = true).IsShown("Test failed: a")
+	Machine(Hello, isQuiet = true).IsShown("  got: 1")
+	Machine(Hello, isQuiet = true).IsShown("Test slow: a")
+	Machine(Hello, isQuiet = true).IsShown("Slow: a")
+	Machine(Hello, isQuiet = true).IsShown("Test too slow: a")
 	isSlow = message.StartsWith("Test slow: ") or message.StartsWith("Test too slow: ") or message.StartsWith("Slow: ")
 	isReport = isSlow or message.StartsWith("Test failed: ")
 	isHeard = TestBudget.IsRedirected or message.StartsWith("  got: ")
-	isQuiet is false or isLate or isReport or isHeard
+	isQuiet is false or isReport or isHeard

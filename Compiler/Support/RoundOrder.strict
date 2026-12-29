@@ -11,9 +11,11 @@ constant greeter = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/HelloLogger")
 constant ready = filesOk and File(userFile).Write("Run Number\n\tRoundOrderBase.Go") is not Error
 Collect(files Texts, gate Answer, compiler FileCompiler) List(LinkRound)
 	RoundOrder.Collect(List(Text), Answer.Empty, FileCompiler).Length is 0
+	logger.Capture(true) is ""
 	RoundOrder.Collect(
 		List(Text) + brokenFile, Answer(Answer.Empty, files = brokenFiles), brokenHost
 	).First.entries.Length is 0
+	logger.Capture(false).IndexOf("RoundOrderBroken.strict:line 2: ArgumentMissing") >= 0
 	mutable rounds = List(Mutable(LinkRound))
 	mutable current = compiler
 	for Sort(files)

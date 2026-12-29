@@ -20,6 +20,7 @@ constant failing = "clang failed"
 constant linuxLinker = " -fuse-ld=lld -Wl,--gc-sections,--as-needed"
 constant linuxFailed = "Linux build failed: "
 constant placeholderObj = "a.o"
+constant emptied = "obj/output/Emptied/native"
 Files Texts
 	Adding.Files is List(Text) + "Examples/NativeAdd/native/Adder.c"
 	mutable files = List(Mutable(Text))
@@ -209,5 +210,8 @@ WantsDynamicLinux(base Text, sysroot Text) Boolean
 	File(base + linuxMlir).Exists and gpuWanted is in File(base + linuxMlir).ReadText
 Libraries Texts slow
 	Adding.Libraries.First.StartsWith("Examples/NativeAdd/native/NativeAdd.v")
+	Directory.Create(emptied) is not Error and NativeSources(List(Text) + emptied).Libraries.Length is 0
 	for folders
-		NativeLibrary.Build(value).Replace(NativeLibrary.BuiltText, "")
+		sources = NativeSources(List(Text) + value)
+		if sources.Files.Length > 0 or sources.Flags(Platform.Current, ".") is not ""
+			NativeLibrary.Build(value).Replace(NativeLibrary.BuiltText, "")
