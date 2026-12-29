@@ -38,14 +38,17 @@ IsParsed(line Text) Boolean
 	ParsedLine.IsParsed("let a = b + c") and ParsedLine.IsParsed("a = b + c")
 	ParsedLine.IsParsed("(number + other") is false and ParsedLine.IsParsed("a + b)") is false
 	ParsedLine.IsParsed("if generic is") and ParsedLine.IsParsed(Keyword.Not) is false
+	ParsedLine.IsParsed("to Text") is false and ParsedLine.IsParsed("generic is") is false
 	ParsedLine.IsParsed("* value") and ParsedLine.IsParsed("a + + b + c") is false
 	ParsedLine.IsParsed("number + other other") is false and ParsedLine.IsParsed("(, a)") is false
 	ParsedLine.IsParsed("mutable a = b") and ParsedLine.IsParsed("\"let go\"")
 	tokens = Tokenizer(line).Tokens
 	statement = StatementParser(tokens).ParseStatement
-	if statement is Error or Tokenizer.IsGrouped(tokens) is false
+	isHalf = tokens.Last is Keyword.Is and Keyword.If is not in tokens
+	if statement is Error or isHalf or Tokenizer.IsGrouped(tokens) is false
 		return false
-	isReduce = statement.Kind is NodeKind.Binary and statement.children.First.Kind is NodeKind.Missing
+	isLed = statement.Kind is NodeKind.Binary and statement.text is not operators.First
+	isReduce = isLed and statement.children.First.Kind is NodeKind.Missing
 	printed = Tokenizer(statement to Text).Tokens - "(" - ")"
 	expected = tokens - "(" - ")"
 	isLet = statement.text.StartsWith("let ") and tokens.First is not "let"
