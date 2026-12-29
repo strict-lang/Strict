@@ -8,6 +8,7 @@ constant validators = "./Validators"
 constant objFolder = "/obj"
 constant filesText = " files"
 constant textEnding = ".txt"
+constant strictEnding = ".strict"
 constant greenDir = "obj/output/GroupGreen"
 constant greenDep = greenDir + "/Dep.strict"
 constant greenUser = greenDir + "/User.strict"
@@ -53,8 +54,12 @@ Stale(files Texts) Texts slow
 RunFile(path Text, rulesOnly Boolean) Number slow
 	Directory.Create("obj/output/Batch") is not Error and File("obj/output/Batch/Empty.txt").Write("") is not Error
 	GroupCheck(".").RunFile("obj/output/Batch/Empty.txt", true) is 0
+	File("obj/output/Batch/Slice.txt").Write("obj/output/Batch") is not Error
+	GroupCheck(".").RunFile("obj/output/Batch/Slice.txt", true) is 0
 	paths = File(path).ReadLines - ""
-	rulesOnly then ValidateBatch(paths) else Run(paths)
+	isSlice = rulesOnly and paths.Length > 0 and paths.First.EndsWith(strictEnding) is false
+	isSlice then ValidateParts(root, "", List(Text)).ValidateSlice(paths) else (
+		rulesOnly then ValidateBatch(paths) else Run(paths))
 Refusal(targets Texts) Text slow
 	GroupCheck(".").Refusal(("Math", "--quick")) is "--quick is no option of strict check"
 	GroupCheck(".").Refusal(("Math", "Missing")) is "Missing not found"
@@ -105,10 +110,12 @@ ValidateBatch(files Texts) Number slow
 	if files.Length is 0
 		return 0
 	sources = SourceFiles(root)
-	checker = ValidateCheck(Known(files, sources), sources)
+	stamps = Known(files, sources)
+	named = KnownMentions.Name(sources.WithProject, stamps)
+	checker = ValidateCheck(stamps, named)
 	mutable issues = 0
 	for files
-		issues = issues + LoopHints(value).Report(checker.Validate(value, root, List(Text), sources))
+		issues = issues + LoopHints(value).Report(checker.Validate(value, root, List(Text), named))
 	issues
 ProjectIssues(files Texts) Number slow
 	GroupCheck(".").ProjectIssues(List(Text)) is 0
@@ -128,14 +135,9 @@ UnionTree(files Texts) Texts slow
 	for first, second in files, ProjectRules(root).TreeFiles(first)
 		union.Add(second)
 	MethodGroups.UniqueTexts(union)
-ChunkFiles(files Texts, width Number) List(Texts)
+ChunkFiles(files Texts, width Number) List(Texts) slow
 	GroupCheck(".").ChunkFiles(("a", "b", "c"), 2) is (("a", "b"), ("c"))
-	size = (files.Length / width).Ceiling.Maximum(1)
-	mutable chunks = List(Mutable(Texts))
-	for Range(0, (files.Length / size).Ceiling)
-		start = value * size
-		chunks.Add(files.Slice(start, size.Minimum(files.Length - start)))
-	chunks
+	ValidateParts.SliceFiles(files, width)
 WriteChunks(chunks List(Texts)) Texts slow
 	GroupCheck(".").WriteChunks(List(Texts)).Length is 0
 	Directory.Create(root + objFolder)

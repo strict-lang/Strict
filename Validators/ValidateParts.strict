@@ -6,27 +6,146 @@ constant staleDir = "obj/output/ValidatePartsStale"
 constant checkedDirs = List(Text) + dir
 constant staleDirs = List(Text) + staleDir
 constant noFiles = List(Text)
+constant noNumbers = List(Number)
 constant stampedDir = "obj/output/ValidatePartsStamped"
 constant stampedFile = "./" + stampedDir + "/Stamped.strict"
 constant stampedParts = ValidateParts(".", stampedDir, List(Text) + stampedDir)
+constant sliceParts = ValidateParts(stampedDir, stampedDir, noFiles)
+constant splitMinimum = 8
+constant strictExtension = ".strict"
+constant wholeVar = "STRICT_WHOLE_CHECK"
+constant guardVar = "STRICT_GUARD"
+constant enabled = "1"
+constant objFolder = "/obj"
+constant slicePrefix = "PartSlice_"
+constant sliceTail = "_*.txt"
+constant textEnding = ".txt"
+constant plusMark = "+"
+constant underscore = "_"
+constant checkStart = "check \""
+constant quoteJoin = "\" \""
+constant validateTail = "\" validate"
+constant batchTail = "\" validate-batch"
 Run(sources SourceFiles, reached Texts) Number slow
 	Directory.Create(dir) is not Error
 	ValidateParts(".", dir, checkedDirs).Run(SourceFiles("."), noFiles) is 0
-	width = parts.Length > 1 then Folders.Width(ServerFamily.Threads) else 0
-	started = Process.Elapsed
-	mutable issues = 0
-	stale = Pending(sources, reached, width > 1)
-	if stale.Length > 1 and width > 1
-		WarmInference(stale, sources)
-		isTurning = RuleQuarter.IsTurning(
-			AllFiles(stale).Length, FolderQuarter.Whole or Process.Variable("STRICT_WHOLE_CHECK") is "1"
-		)
-		issues = issues + Folders.RunFolders(RuleQuarter.Commands(stale, root, isTurning), width)
-		RuleQuarter.Report(stale, isTurning)
-		Phases.Ask("Ran the rules of the files in " + folder, started)
-	for stale.Length > 1 and width > 1 then noFiles else stale
+	width = Folders.Width(ServerFamily.Threads)
+	isSingle = parts.Length is 1 and parts.First.EndsWith(strictExtension)
+	stale = Pending(sources, reached, width > 1 and isSingle is false)
+	allFiles = stale.Length > 0 and isSingle is false then AllFiles(stale) else noFiles
+	isParallel = width > 1 and (stale.Length > 1 or allFiles.Length > splitMinimum)
+	mutable issues = isParallel then RunParallel(stale, allFiles, sources, width) else 0
+	for isParallel then noFiles else stale
 		issues = issues + ValidateCheck.Validate(value, root, noFiles, sources, reached)
 	issues + WarmIssues(stale)
+RunParallel(stale Texts, allFiles Texts, sources SourceFiles, width Number) Number slow
+	ValidateParts(".", dir, noFiles).RunParallel(noFiles, noFiles, SourceFiles("."), 2) is 0
+	started = Process.Elapsed
+	WarmInference(stale, sources)
+	isTurning = RuleQuarter.IsTurning(allFiles.Length, FolderQuarter.Whole or Process.Variable(wholeVar) is enabled)
+	shares = isTurning then noNumbers else PartShares(stale, width)
+	commands = isTurning then RuleQuarter.Commands(stale, root, true) else SliceCommands(stale, shares)
+	issues = Folders.RunFolders(commands, width)
+	RuleQuarter.Report(stale, isTurning)
+	SettleSliced(stale, shares, issues, sources)
+	Phases.Ask("Ran the rules of the files in " + folder, started)
+	issues
+PartShares(stale Texts, width Number) Numbers slow
+	ValidateParts.PartShares(List(Text) + "Math", 1) is (1)
+	ValidateParts.PartShares(List(Text) + "Math", 4) is (4)
+	extra = (width - stale.Length).Maximum(0)
+	mutable weights = List(Mutable(Number))
+	for stale
+		weights.Add(extra is 0 then 1 else TestChunks.Measure(ValidateCheck.Files(value), noNumbers).Sum.Maximum(1))
+	for weights
+		1 + (value * extra / weights.Sum.Maximum(1)).Floor
+SliceCommands(stale Texts, shares Numbers) Texts slow
+	ValidateParts(".", dir, noFiles).SliceCommands(noFiles, noNumbers).Length is 0
+	mutable commands = List(Mutable(Text))
+	for stale
+		commands = commands + PartCommands(value, shares(index), index)
+	commands
+PartCommands(part Text, share Number, partIndex Number) Texts slow
+	ValidateParts(".", dir, noFiles).PartCommands("Math", 1, 0) is ("check \"Math\" \".\" validate")
+	files = ValidateCheck.Files(part)
+	if share < 2 or files.Length <= splitMinimum
+		return List(Text) + (checkStart + part + quoteJoin + root + validateTail)
+	Directory.Create(root + objFolder)
+	for SliceFiles(files, share)
+		path = root + objFolder + "/" + slicePrefix + Process.Id + underscore + partIndex + underscore + index + textEnding
+		File(path).Write((List(Text) + ((index is 0 then "" else plusMark) + part)) + value)
+		checkStart + path + quoteJoin + root + batchTail
+SettleSliced(stale Texts, shares Numbers, issues Number, sources SourceFiles) slow
+	ValidateParts(".", dir, noFiles).SettleSliced(noFiles, noNumbers, 0, SourceFiles(".")) is not Error
+	for Directory.Files(root + objFolder, slicePrefix + Process.Id + sliceTail)
+		File(value).Delete
+	check = ValidateCheck(Stamps)
+	for shares.Length > 0 then stale else noFiles
+		if shares(index) >= 2 and ValidateCheck.Files(value).Length > splitMinimum
+			if issues > 0
+				RuleQuarter.Forget(List(Text) + value)
+			else
+				ValidateCheck.WriteStamp(value, check.Key(value, root, noFiles, sources, noFiles))
+SliceFiles(files Texts, count Number, weights = noNumbers) List(Texts) slow
+	ValidateParts.SliceFiles(("a", "b", "c"), 2) is (("a", "b"), ("c"))
+	ValidateParts.SliceFiles(("a", "b", "c"), 2, (900, 100, 100)) is (("a"), ("b", "c"))
+	ValidateParts.SliceFiles(("a", "b", "c", "d"), 3, (100, 900, 100, 100)) is (("a"), ("b"), ("c", "d"))
+	ValidateParts.SliceFiles(noFiles, 2).Length is 0
+	measured = weights.Length is files.Length then weights else TestChunks.Measure(files, noNumbers)
+	target = count.Maximum(1).Minimum(files.Length)
+	mutable groups = List(Mutable(Texts))
+	mutable start = 0
+	for Range(0, target)
+		end = NextEnd(measured, start, target - value, measured.Slice(start, measured.Length - start).Sum)
+		groups.Add(files.Slice(start, end - start))
+		start = end
+	groups
+NextEnd(weights Numbers, start Number, groupsLeft Number, weightLeft Number) Number
+	ValidateParts.NextEnd((1, 1, 1), 0, 2, 3) is 2
+	ValidateParts.NextEnd((900, 100, 100), 0, 2, 1100) is 1
+	ValidateParts.NextEnd((100, 900, 100, 100), 0, 3, 1200) is 1
+	if groupsLeft <= 1
+		return weights.Length
+	mutable end = start + 1
+	mutable sum = weights(start)
+	for as long as weights.Length - end >= groupsLeft - 1 and (sum * 2 + weights(end)) * groupsLeft <= weightLeft * 2
+		sum = sum + weights(end)
+		end = end + 1
+	end
+ValidateSlice(lines Texts) Number slow
+	Directory.Create(stampedDir) is not Error and File(stampedFile).Write("has number") is not Error
+	sliceParts.ValidateSlice((stampedDir, stampedFile)) is 0
+	if lines.Length is 0
+		return 0
+	isFirst = lines.First.StartsWith(plusMark) is false
+	part = isFirst then lines.First else lines.First.Substring(1)
+	isGuarded = Process.Variable(guardVar) is enabled
+	limit = isFirst and isGuarded is false then ValidateCheck.Log(part, FolderRules(part).LimitIssues) else 0
+	chosen = lines.Slice(1, lines.Length - 1)
+	limit + (chosen.Length is 0 then 0 else CheckSlice(part, chosen, SourceFiles(root)))
+CheckSlice(part Text, chosen Texts, sources SourceFiles) Number slow
+	Directory.Create(stampedDir) is not Error and File(stampedFile).Write("has number") is not Error
+	sliceParts.CheckSlice(stampedDir, List(Text) + stampedFile, SourceFiles(stampedDir)) is 0
+	allFiles = ValidateCheck.Files(part)
+	stamps = BinarySources(allFiles.Length is 0 then noFiles else sources.Of(allFiles.First, allFiles)).Stamped.Indexed
+	checker = ValidateCheck(stamps, sources)
+	due = checker.CollectOutdated(chosen, root, noFiles)
+	if due.Length is 0 or (FileCompiler.Problems(allFiles) - "").Length > 0
+		return FinishSlice(checker, due, sources, due.Length is 0 then 0 else -1)
+	found = ValidateCheck(stamps, KnownMentions.Name(sources.WithProject, stamps), due).Check(part, root, noFiles)
+	FinishSlice(checker, due, sources, found)
+FinishSlice(checker ValidateCheck, due Texts, sources SourceFiles, found Number) Number slow
+	ValidateParts(".", dir, noFiles).FinishSlice(ValidateCheck, noFiles, SourceFiles("."), 0) is 0
+	if found > 0
+		RuleQuarter.Forget(due)
+	for found is 0 then due else noFiles
+		ValidateCheck.WriteStamp(value, checker.Key(value, root, noFiles, sources))
+	if found >= 0
+		return found
+	mutable sum = 0
+	for due
+		sum = sum + checker.Validate(value, root, noFiles, sources)
+	sum
 WarmInference(stale Texts, sources SourceFiles) slow
 	ValidateParts(".", dir, checkedDirs).WarmInference(checkedDirs, SourceFiles(".")) is not Error
 	allFiles = AllFiles(stale)
@@ -80,7 +199,7 @@ IsFresh(part Text, sources SourceFiles, reached Texts, check = ValidateCheck) Bo
 	text.StartsWith(RuleQuarter.CompilerPrefix) and text is check.Key(part, root, noFiles, sources, reached)
 WarmIssues(stale Texts) Number slow
 	ValidateParts(".", dir, checkedDirs).WarmIssues(checkedDirs) is 0
-	if stale.Length is parts.Length or Process.Variable("STRICT_GUARD") is "1"
+	if stale.Length is parts.Length or Process.Variable(guardVar) is enabled
 		return 0
 	mutable issues = 0
 	for parts
