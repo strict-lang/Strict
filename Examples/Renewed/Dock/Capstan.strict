@@ -1,0 +1,6 @@
+Show(iterator Number) Text
+	Capstan.Show(7) is "7" and Capstan.Show(7.5) is "7.5"
+	iterator to Text
+Mark(number Character) Text
+	Capstan.Mark("ab".First) is "xa"
+	"x" + number

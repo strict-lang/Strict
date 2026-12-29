@@ -21,13 +21,14 @@ Kind(written Text) Text
 			return expected is "" then written else expected
 	written
 Unwrap(kind Text, name Text) Text
-	PackedKinds(KindFacts.Lettered.function, 2).Unwrap("Character", "inline3_number") is TypeName.Number
+	PackedKinds(KindFacts.Lettered.function, 2).Unwrap("Character", "inline3__number") is TypeName.Number
+	PackedKinds(KindFacts.Lettered.function, 2).Unwrap("Character", "inline3_number") is "Character"
 	PackedKinds(KindFacts.Lettered.function, 2).Unwrap("Character", "number") is "Character"
-	PackedKinds(KindFacts.Lettered.function, 2).Unwrap(TypeName.Number, "inline3_number") is TypeName.Number
+	PackedKinds(KindFacts.Lettered.function, 2).Unwrap(TypeName.Number, "inline3__number") is TypeName.Number
 	changing = function.TypeOf(kind).Changing
 	if changing.Length is not 1 or changing.First.Name is in (Implicit.Value, Implicit.Outer, "characters", "elements")
 		return kind
-	isMember = name.StartsWith("inline") and name.EndsWith("_" + changing.First.Name)
+	isMember = name.StartsWith("inline") and name.EndsWith("__" + changing.First.Name)
 	isMember then TypeEntry.ShortName(changing.First.typeName) else kind
 Expect(reader InstructionEntry, register Number, written Text) Text
 	PackedKinds(PackValues.Listing.function, 0).Expect(InstructionEntry.Return(2), 2, "Pairing") is ""

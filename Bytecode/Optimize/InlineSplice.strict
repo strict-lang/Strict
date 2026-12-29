@@ -92,7 +92,7 @@ constant EffectCaller = TypeEntry(
 Spliced List(InstructionEntry)
 	Valued.Spliced.Length is 4
 	Sample.Spliced.Length is 3
-	Sample.Spliced(2).texts.First is "inline2_elements"
+	Sample.Spliced(2).texts.First is "inline2__elements"
 	Changing.Spliced.Last is InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "inline4_changed_instance")
 	Changing.Spliced(1) is InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "inline4_small")
 	Drawing.Spliced(1).payload(0) is 6
@@ -133,7 +133,7 @@ Prefix Text
 	"inline" + base + "_"
 Prologue List(InstructionEntry)
 	Sample.Prologue.Length is 1
-	Sample.Prologue.First.texts.First is "inline2_elements"
+	Sample.Prologue.First.texts.First is "inline2__elements"
 	Owning.Prologue.Length is 0
 	Valued.Prologue.Length is 2 and Valued.Prologue.Last.texts is ("inline2_value")
 	reads = LoadReuse(List(InstructionEntry)).InvokeReads(call)
@@ -160,13 +160,14 @@ Move(entry InstructionEntry, returned Number) InstructionEntry
 	InstructionEntry(entry.kind, texts, payload, call.line)
 Rename(name Text) Text
 	Sample.Rename("a") is "inline2_a"
+	Sample.Rename("elements") is "inline2__elements"
 	Sample.Rename("changed(at)") is "inline2_changed(inline2_at)"
 	Sample.Rename("changed(1)") is "inline2_changed(1)"
 	Owning.Rename("real(at)") is "real(inline5_at)"
 	open = name.IndexOf("(")
 	if open > 0
 		return Rename(name.Substring(0, open)) + "(" + Rename(name.Substring(open + 1, name.Length - open - 2)) + ")"
-	name is in kept or name to Number is not Error then name else Prefix + name
+	name is in kept or name to Number is not Error then name else Prefix + (name is member then "_" else "") + name
 Register(entry InstructionEntry, source Number, target Number) Numbers
 	Sample.Register(InstructionEntry.Return(5), 5, 9) is (9)
 	Sample.Register(InstructionEntry.LoadNumber(0, 5), 5, 9) is (0, 1, 5)
@@ -183,7 +184,7 @@ IsChecked Boolean
 Store(register Number, name Text) InstructionEntry
 	Sample.Store(4, "a").line is Inliner.Calling.instructions(1).line
 	Sample.Store(4, "a").texts is ("inline2_a") and Sample.Store(4, "a").payload is (4, -1)
-	InstructionEntry(Inliner.Store, List(Text) + (Prefix + name), (register, -1), call.line)
+	InstructionEntry(Inliner.Store, List(Text) + Rename(name), (register, -1), call.line)
 IsValued Boolean
 	Sample.IsValued is false
 	Valued.IsValued
