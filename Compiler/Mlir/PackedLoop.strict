@@ -6,6 +6,7 @@ constant sharedWidths = (16, 32, 8, 9)
 constant widthBase = 64
 constant Numbered = " = arith.constant "
 constant Summing = PackedLoop(LoopSamples.Summing, 1)
+constant wired = BodyWiring.Attach(Summing)
 constant Doubling = PackedLoop(GpuKernel.Doubling.function, 2)
 constant Soloing = PackedLoop(GpuKernel.FlatReading.function, 2)
 constant secondCases = ("1024: ^fgloop1fast", "2048: ^fhloop1fast", "512: ^filoop1fast", "384: ^fjloop1fast", "256: ^fkloop1fast", "576: ^flloop1fast")
@@ -144,8 +145,8 @@ Mix(count Number) Numbers
 		if first is not second or first is not in sharedWidths
 			first + widthBase * second
 Dispatched Texts
-	Text.Combine(Summing.Dispatched).IndexOf("[default: ^loop1generic, 0: ^floop1fast, 1040: ^fmloop1fast") > 0
-	Text.Combine(Summing.Dispatched).IndexOf("585: ^fploop1fast, 16: ^faloop1fast") > 0
+	Text.Combine(wired.Dispatched).IndexOf("[default: ^loop1generic, 0: ^floop1fast, 1040: ^fmloop1fast") > 0
+	Text.Combine(wired.Dispatched).IndexOf("585: ^fploop1fast, 16: ^faloop1fast") > 0
 	names = Packable
 	if names.Length is 0
 		return List(Text)
@@ -157,8 +158,8 @@ Dispatched Texts
 	targets = "[default: ^loop" + position + genericText + ", 0: " + floop + position + fast + ", " + cases
 	lines + ("    cf.switch %f" + position + "s" + names.Length + IrText.OfI64 + ", " + targets + "]") + Variants
 Variants Texts
-	Summing.Variants.First is "  ^faloop1fast:"
-	Text.Combine(Summing.Variants).IndexOf("arith.extf %fa1gsn : f16 to f32") > 0
+	wired.Variants.First is "  ^faloop1fast:"
+	Text.Combine(wired.Variants).IndexOf("arith.extf %fa1gsn : f16 to f32") > 0
 	mutable lines = List(Mutable(Text))
 	for Packings(Packable)
 		lines = lines + Variant(value, index)

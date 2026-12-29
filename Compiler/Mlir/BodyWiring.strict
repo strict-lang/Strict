@@ -13,6 +13,9 @@ Wire(function EmitFunction) EmitFunction
 FastLoop(loop FastLoopEmit) FastLoopEmit
 	BodyWiring.FastLoop(FastLoopEmit.Doubling).Looped.Length > 0
 	FastLoopEmit(loop, function = Wire(loop.function))
+Attach(loop PackedLoop) PackedLoop
+	BodyWiring.Attach(PackedLoop.Summing).Variant("for 9", 5).First is "  ^ffloop1fast:"
+	PackedLoop(loop, function = Wire(loop.function))
 Parallel(loop ParallelEmit) ParallelEmit
 	BodyWiring.Parallel(ParallelEmit.Doubling).Child.Last is "  }"
 	ParallelEmit(loop, function = Wire(loop.function))

@@ -31,6 +31,7 @@ constant i64ToF32 = " : i64 to f32"
 constant arithSitofp = " = arith.sitofp "
 constant oneText = "one"
 constant nextText = "next"
+constant byteWidth = "9"
 IsSingle Boolean
 	Summing.Variable("sum", 4) is "%t2u0"
 	Summing.Variable("sum", 10) is "%t2u0"
@@ -39,7 +40,8 @@ IsSingle Boolean
 	SingleEmit(FastLoopEmit.Halving.function, 2).IsSingle is false
 	SingleEmit(EmitFunction(NarrowLoop.Forced.function, Packing = "numbers 32"), 1).IsSingle is false
 	(SingleEmit(Scaled, 0).IsSingle or SingleEmit(Scaled, 6).IsSingle or SingleEmit(Scaled, 9).IsSingle) is false
-	if function.Packing is "" or NarrowCast(function, position).IsForced
+	SingleEmit(EmitFunction(Summing.function, Packing = "for 9"), 2).IsSingle is false
+	if function.Packing is "" or byteWidth is in function.Packing.Split(" ") or NarrowCast(function, position).IsForced
 		return false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in Allowed

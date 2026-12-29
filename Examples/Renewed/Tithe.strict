@@ -1,0 +1,40 @@
+has share Number
+constant few = (5, 9, 4)
+Levels(count Number) Numbers
+	Tithe(0.1).Levels(4) is (0, 1, 2, 3)
+	for count
+		index % 7
+Sum(count Number) Number
+	(Tithe(0.1).Sum(8) - 2.1).Absolute < 0.0000000001
+	mutable sum = 0
+	for Levels(count)
+		sum = sum + value * share
+	sum
+Fold(count Number) Number
+	(Tithe(0.1).Fold(8) - 0.654321).Absolute < 0.0000000001
+	mutable kept = 0
+	for Levels(count)
+		kept = kept * share + value
+	kept
+Multiply(count Number) Number
+	(Tithe(0.1).Multiply(8) - 9.13392711).Absolute < 0.0000000001
+	mutable product = 1
+	for Levels(count)
+		product = product * (value + share)
+	product
+Lower(levels Numbers) Number
+	Tithe(1).Lower(few) is 2
+	Tithe(1).Lower(Tithe(1).Levels(7)) is 4
+	mutable most = 0
+	for levels
+		most = value - share
+		most = most - 1
+	most
+Raise(levels Numbers) Number
+	Tithe(1).Raise(few) is 6
+	Tithe(1).Raise(Tithe(1).Levels(7)) is 12
+	mutable most = 0
+	for levels
+		most = most - share
+		most = value + index
+	most

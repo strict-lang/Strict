@@ -6,18 +6,23 @@ constant Multiplied = (GpuLayerSamples.Summed.instructions.Slice(0, 9) + Instruc
 constant Multiplying = LoopSums(EmitFunction(Summing.function.types, Summing.function.type, MethodEntry("Summed", GpuLayerSamples.Summed.parameters, "Strict/Number", Multiplied), List(Number), 2, "for 4"), 2)
 constant twiceRead = (GpuLayerSamples.Summed.instructions.Slice(0, 9) + InstructionEntry.Binary(InstructionType.Add, (1, 1, 6))) + GpuLayerSamples.Summed.instructions.Slice(10, 4)
 constant Doubled = LoopSums(EmitFunction(Multiplying.function, method = MethodEntry(Multiplying.function.method, instructions = twiceRead)), 2)
+constant storedTwice = (GpuLayerSamples.Summed.instructions.Slice(0, 8) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "sum")) + GpuLayerSamples.Summed.instructions.Slice(9, 5)
+constant Replaced = LoopSums(EmitFunction(Multiplying.function, method = MethodEntry(Multiplying.function.method, instructions = storedTwice)), 2)
 constant f32ToF64 = " : f32 to f64"
 constant arithExtf = " = arith.extf "
 IsSummed(name Text) Boolean
 	Summing.IsSummed("sum")
 	Multiplying.IsSummed("sum") is false
+	Replaced.IsSummed("sum") is false
 	mutable loads = 0
+	mutable stores = 0
 	mutable sums = 0
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
 		loads = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name then loads + 1 else loads
+		stores = entry.kind is InstructionType.StoreRegisterToVariable and entry.texts(0) is name then stores + 1 else stores
 		sums = AddedTo(value) is name then sums + 1 else sums
-	sums > 0 and sums is loads
+	sums > 0 and sums is loads and sums is stores
 AddedTo(at Number) Text
 	Summing.AddedTo(9) is "sum"
 	Summing.AddedTo(8) is ""
