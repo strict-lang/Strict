@@ -1,0 +1,43 @@
+has step Number
+constant hidden = 70
+Sum(rows Number) Number
+	Treadle(3).Sum(2) is 14
+	Treadle(0).Sum(3) is 13.5
+	mutable total = 0
+	for rows * rows
+		row = (index / rows).Floor
+		column = index % rows
+		for rows
+			total = total + row * step + index - column / 2
+	total
+Find(text) Number
+	Treadle(2).Find("q") is 2
+	Treadle(3).Find("4") is 3
+	deeper = text to Number
+	for 2
+		row = index
+		for 2
+			if value + row * step is hidden
+				return step * deeper
+	step
+Stretch(text, rows Number) Number
+	Treadle(2).Stretch("4", 2) is 13
+	Treadle(2).Stretch("q", 0) is 2
+	Treadle(2).Stretch("q", 2) is Error
+	factor = text to Number
+	mutable total = step
+	for rows
+		row = index
+		for rows
+			total = total + factor * row + row * step + row * index - row
+	total
+Rework(levels Numbers) Number
+	Treadle(2).Rework((1, 2)) is 11
+	mutable parts = levels
+	mutable total = 0
+	for step
+		row = index
+		for 1
+			total = total + parts(1) + row * step
+		parts(1) = 7
+	total

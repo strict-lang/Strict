@@ -12,6 +12,11 @@ constant Stepping = Bag.Declare("steps", "Number")
 constant deep = CodeBlock.Empty.Declare("depth", "Number")
 constant Scaled = Hoisting.Invariant(Scaling.children(0), Stepping)
 constant rowed = Hoisting.Invariant(Rows.children(0), Stepping.Declare("row", "Number")).Last
+constant Tiled = BodyParser("Run", "\tfor size", "\t\trow = index % size", "\t\tfor size", "\t\t\tleft(row * size + index)").Block(1, 1).children.First
+constant Rounding = LoopHoisting(
+	ValueCodegen(TypeInference(CallTarget.Iterated.types, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Iterated)
+)
+constant Floored = BodyParser("Run", "\tfor size * size", "\t\trow = (index / size).Floor", "\t\tfor size", "\t\t\tsum = sum + left(row * size + index)").Block(1, 1).children.First
 constant Repeated = Node(NodeKind.Body, "Run", List(Node) + Looping.children(0) + Looping.children(0), 1)
 constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Block(1, 1)
 constant Read = Hoisting.Reads(Looping, Bag)
@@ -94,6 +99,8 @@ Invariant(loop Node, block CodeBlock) Nodes
 	rowed.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
 	Hoisting.Invariant(CertainRun.Hidden, CertainRun.Pending).Length is 1
 	Hoisting.Invariant(CertainRun.Dotted, CertainRun.Pending).First.children.First.text is Keyword.Else
+	Hoisting.Invariant(Tiled, CertainRun.Sized).Last.children.Last.children(1).children.First.text is Keyword.Else
+	Rounding.Invariant(Floored, CertainRun.Sized).Last.children.Last.children(1).children.First.text is Keyword.Else
 	Scaled(0).line is 3
 	outside = block.scope.names + values.target.shape.MemberScope.names
 	errors = ErrorScope(values)
@@ -112,7 +119,7 @@ Invariant(loop Node, block CodeBlock) Nodes
 		guarded = run.Guard(value, loop, block)
 		name = Invariable(loop.line, start + index)
 		declared.Add(Node(NodeKind.Declaration, letText + name, List(Node) + guarded, first))
-	inside = Enter(block, Declare(Node(NodeKind.Body, "", declared)))
+	inside = Enter(run.Enter(loop, block), Declare(Node(NodeKind.Body, "", declared)))
 	body = Hoist(Substitute(loop.children.Last, found, loop.line, start), inside)
 	declared + Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
 Enter(block CodeBlock, names Texts) CodeBlock
