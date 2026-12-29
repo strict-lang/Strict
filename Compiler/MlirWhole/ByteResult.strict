@@ -21,6 +21,21 @@ constant modWrite = (
 constant ModMethod = MethodEntry("Modded", List(MemberEntry), "Strict/List(Number)", countHead + modBody + modWrite + LoopSamples.ResultReturned)
 constant ModSample = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, ModMethod)
 constant ModCheck = ByteResult(ModSample, 2)
+constant RangeSample = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Ranged",
+		List(MemberEntry),
+		"Strict/List(Number)",
+		(
+			StepFacts.Emptied,
+			InstructionEntry.LoadNumber(0, 3),
+			InstructionEntry.LoopBegin(0, 1)
+		) + modBody + modWrite + LoopSamples.ResultReturned
+	)
+)
+constant RangeCheck = ByteResult(RangeSample, 2)
 constant wideBody = (
 	InstructionEntry.LoadNumber(1, 256),
 	InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult),
@@ -98,7 +113,7 @@ constant TernaryCheck = ByteResult(TernarySample, 2)
 IsBytes Boolean
 	ModCheck.IsBytes and ByteIterCheck.IsBytes and TernaryCheck.IsBytes
 	WideCheck.IsBytes is false and ByteResult(NegZeroSample, 2).IsBytes is false
-	ByteResult(FracSample, 2).IsBytes is false
+	ByteResult(FracSample, 2).IsBytes is false and RangeCheck.IsBytes is false
 	ByteResult(FilterEmit.Filtering.function, 2).IsBytes is false
 	if IsPlainLoop is false
 		return false
@@ -227,12 +242,13 @@ BinaryUpper(entry InstructionEntry, at Number, depth Number) Number
 	first >= 0 and second >= 0 and combined <= maxBound then combined else Number.NotFound
 VariableUpper(name Text, depth Number) Number
 	ModCheck.VariableUpper(Implicit.Index, 0) is loopMax
+	RangeCheck.VariableUpper(Implicit.Index, 0) is -1 and RangeCheck.VariableUpper(Implicit.Value, 0) is -1
 	ByteIterCheck.VariableUpper(Implicit.Value, 0) is byteMax
 	ModCheck.VariableUpper("missing", 0) is -1
+	isRange = function.method.instructions(position).payload(1) is 1
 	if name is Implicit.Index
-		return loopMax
+		return isRange then Number.NotFound else loopMax
 	if name is Implicit.Value
-		isRange = function.method.instructions(position).payload(1) is 1
 		isCount = StepEntry(function, position).Collection is "" and isRange is false
 		return isCount then loopMax else (ItemSpans(function, position).Iterated is 9 then byteMax else Number.NotFound)
 	depth > maxDepth or IsLoopLocal(name) is false then Number.NotFound else LocalUpper(name, depth)
