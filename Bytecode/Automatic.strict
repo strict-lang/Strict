@@ -16,6 +16,7 @@ constant Coding = Automatic(("has a Number", "Codes(b Number) Number", "\tb"), "
 constant iteratorText = "Iterator"
 constant quote = "\t\""
 constant code = "Code"
+constant bare = ("Members", code)
 constant codeHeader = "Code Text"
 constant toHashCode = "to HashCode"
 constant headers = ("Members Variables", codeHeader, toHashCode)
@@ -100,10 +101,12 @@ IsWanted(name Text, names Texts) Boolean
 	Automatic(List(Text) + "has text", "Name", Instantiation.Pairing).IsWanted(toHashCode, Names)
 	Automatic(("has red Number with value >= 0", "has alpha = 1"), "T", Instantiation.Pairing).IsWanted("Validated", Names)
 	Coding.IsWanted(code, Names) and Coding.IsWanted("Codes", List(Text) + "Codes") is false
+	Automatic(("has text", "Code(name Text) Text", "\tname"), "Named", Instantiation.Pairing).IsWanted(code, Names)
 	if name is not in names or name is "Validated" and Constraint.IsConstrained(lines) is false
 		return false
+	isTaking = name is not in bare
 	for lines
-		if value is name or value.StartsWith(name + " ") or value.StartsWith(name + "(")
+		if value is name or value.StartsWith(name + " ") or isTaking and value.StartsWith(name + "(")
 			return false
 	shape = TypeShape(lines)
 	steps = Steps(List(Text)).Members(lines).names
@@ -201,5 +204,6 @@ Missing(entry TypeEntry, targets Texts, fullName Text) Texts
 	Point.Missing(hashable, List(Text) + "Strict/HelloLogger.to HashCode", "Strict/HelloLogger").Length is 0
 	for Generating
 		words = value.Split(" ")
-		if (fullName + "." + value) is in targets and entry.Chosen(words.First, -1, words.Last, List(Text)) < 0
+		count = value is in bare then 0 else Number.NotFound
+		if (fullName + "." + value) is in targets and entry.Chosen(words.First, count, words.Last, List(Text)) < 0
 			value
