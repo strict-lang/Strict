@@ -1,0 +1,15 @@
+has rounds List(LinkRound)
+constant Hello = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
+constant sizing = LinkRound(Linker(".", TypeCodegen("Strict/Math/Size", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
+Groups List(List(LinkRound))
+	NearRounds(List(LinkRound)).Groups.Length is 0
+	NearRounds((Hello, sizing, Hello)).Groups.First.Length is 2 and NearRounds((Hello, sizing, Hello)).Groups.Length is 2
+	mutable places = Dictionary(Text, List(LinkRound))
+	for rounds
+		folder = Path(Locate(value)).PathOnly.text
+		places(folder) = folder is in places then places(folder) + value else List(LinkRound) + value
+	for places
+		value.Value
+Locate(linked LinkRound) Text
+	NearRounds.Locate(Hello) is "./Examples/HelloLogger.strict"
+	linked.linker.SourcePath(linked.linker.main.fullName)
