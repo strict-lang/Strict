@@ -8,6 +8,7 @@ constant Nearby = ProblemPlace("NameNotStored: gone in Gadget.strict:line 7", "A
 constant Placed = ProblemPlace("./Gadget.strict:line 4: EmptyLineIsNotAllowed: remove it in A", "A.strict", near)
 constant notes = "./Bytecode/Binary/EmissionNotes.strict"
 constant Defaulted = ProblemPlace("NameNotStored: Dictionary in A.strict:line 0", "A.strict", ("./Any.strict", notes))
+constant Quoting = ProblemPlace("ResultMustBeUsed: Rest in \"A:line 1: \" in A.strict:line 2, use", "A.strict", near)
 constant inText = " in "
 constant lineTag = ":line "
 Issue(lines Texts) Text
@@ -15,14 +16,15 @@ Issue(lines Texts) Text
 	Unstored.Issue(("has a", "Run", "	gone")) is "A.strict:line 3: NameNotStored: gone"
 	Nearby.Issue(List(Text)) is near.First + ":line 7: NameNotStored: gone"
 	Placed.Issue(List(Text)) is Placed.problem
+	Quoting.Issue(List(Text)) is "A.strict:line 2: ResultMustBeUsed: Rest in \"A:line 1: \", use"
 	Defaulted.Issue(("has a", "Run", "	2")) is notes + ":line 3: NameNotStored: Dictionary"
 	ProblemPlace("UnsupportedOperator", "A.strict", near).Issue(List(Text)) is "A.strict:line 1: UnsupportedOperator"
 	if lineTag is not in problem
 		return ResolveCheck.Locate(path, 1, problem)
 	if problem.IndexOf(": ") > problem.IndexOf(lineTag)
 		return problem
-	told = problem.Substring(0, problem.IndexOf(inText))
-	after = problem.Substring(problem.IndexOf(lineTag) + lineTag.Length)
+	told = problem.Substring(0, Named)
+	after = problem.Substring(problem.LastIndexOf(lineTag) + lineTag.Length)
 	comma = after.IndexOf(",")
 	given = (comma < 0 then after else after.Substring(0, comma)) to Number
 	name = told.Substring(told.IndexOf(": ") + 2)
@@ -30,6 +32,9 @@ Issue(lines Texts) Text
 	owned = source is path then lines else File(source).ReadLines
 	line = given > 0 then given else Default(owned, name).Maximum(Mention(owned, name)).Maximum(1)
 	ResolveCheck.Locate(source, line, told + (comma < 0 then "" else after.Substring(comma)))
+Named Number
+	Quoting.Named is 38 and Sample.Named is 23
+	problem.Substring(0, problem.LastIndexOf(lineTag)).LastIndexOf(inText)
 Holder(lines Texts, name Text) Text
 	Unstored.Holder(("Run", "\tgone"), "gone") is "A.strict"
 	Defaulted.Holder(List(Text) + "Run", "gone") is "A.strict"
@@ -55,8 +60,8 @@ Source Text
 	Sample.Source is "A.strict"
 	ProblemPlace("NameNotStored: gone in Logger.strict:line 7", "A.strict", near).Source is "./Logger.strict"
 	ProblemPlace("NameNotStored: gone in Nowhere.strict:line 7", "A.strict", near).Source is "A.strict"
-	start = problem.IndexOf(inText) + inText.Length
-	name = problem.Substring(start, problem.IndexOf(lineTag) - start)
+	start = Named + inText.Length
+	name = problem.Substring(start, problem.LastIndexOf(lineTag) - start)
 	if path is name or path.EndsWith("/" + name)
 		return path
 	if File("./" + name).Exists
