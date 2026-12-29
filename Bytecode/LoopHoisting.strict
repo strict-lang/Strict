@@ -62,15 +62,14 @@ FindFixed(loop Node, block CodeBlock) Nodes
 	Hoisting.FindFixed(shadowing.children(0), Bag).Length is 1
 	Hoisting.FindFixed(Looping.children(0), ErrorScope.Plain.Fallible("bag", Bag)).Length is 0
 	mutated.FindFixed(changing.children(1), Bag).Length is 0
+	Hoisting.FindFixed(changing.children(1), CodeBlock.Empty.Declare("Bags", "Bag")).Length is 0
 	mutated.FindFixed(reading.children(0), Bag).Length is 1
 	errors = ErrorScope(values)
 	declared = Declare(loop)
-	mutables = Prefix(mutablePrefix)
 	mutable reads = List(Mutable(Node))
 	for Reads(loop, block)
 		root = value.children(0).text
-		isChanged = root is in mutables and IsChanged(loop, root, block)
-		isKept = root is in declared or isChanged or errors.IsFallible(root, block)
+		isKept = root is in declared or IsChanged(loop, root, block) or errors.IsFallible(root, block)
 		if isKept is false and value is not in reads
 			reads.Add(value)
 	reads

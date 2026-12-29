@@ -1,0 +1,21 @@
+Turn(amount Number) Number
+	Winch.Turn(2) is 11
+	mutable coil = Coil((7, 2), 1)
+	mutable total = 0
+	for 1
+		total = coil.Turns(0) - 7
+		for amount
+			total = total + coil.Turns(0)
+			coil = Coil((4, 5), 2)
+	total
+Swap(amount Number) Number
+	Winch.Swap(2) is 27.75
+	mutable coil = Coil((7, 2), 1)
+	mutable total = 0
+	for 2
+		total = total + coil.Turns(1)
+		for amount
+			if total > 9
+				coil = Coil((4, 5), 2)
+			total = total + coil.Turns(0) + coil.Weight / 4
+	total
