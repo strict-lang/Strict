@@ -76,12 +76,15 @@ Compile(type Text, methods Texts) TypeEntry slow
 	Sample.Compile("Strict/Bytecode/Binary/Crc", List(Text)).methods.Length is 0
 	Housed.Home("Strict/Logger", ("Run", "from")).methods.Length is 1
 	Housed.Home("Strict/Logger", List(Text) + "from").Name is "Strict/Logger"
+	apart = ClashCheck.Apart(methods)
+	if apart.Length > 0
+		return ClashCheck.Compile(value, type, (methods - apart, apart))
 	Generate(type, Prepare(type, methods), methods, InferenceOf(type))
 Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
 	File("obj/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
 	Sample.Prepare("Strict/obj/output/Unended", List(Text)) is Error
-	lines = InferenceOrder.PreparedLines(value, type, methods, InferenceOf(type))
+	lines = InferenceOrder.PreparedLines(value, FolderName(type).Bare, methods, InferenceOf(type))
 	isError = lines.Length is 1 and lines.First.StartsWith(InferenceOrder.ErrorPrefix)
 	isError then Error(lines.First.Substring(InferenceOrder.ErrorPrefix.Length)) else lines
 Problem(path Text) Text slow
@@ -101,16 +104,18 @@ Generate(type Text, lines Texts, methods Texts, inference TypeInference, withMem
 	if empty.Name is not ""
 		return empty
 	packages = LinkCalls.Packages(linker, type, inference)
-	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), packages)
-	TypeEntry(generator.Select(methods, withMembers), Name = linker.main.Local(type))
+	names = linker.main.typeNames
+	generator = TypeCodegen(FolderName(type).Bare, lines, inference, names, IsOptimized(type), packages)
+	TypeEntry(generator.Select(methods, withMembers), Name = linker.main.Local(FolderName(type).Owner))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference
 	if type is in inferences
 		return inferences(type)
 	files = linker.Sourced.sources
-	if InferenceOrder.AreUnique(files, linker.main.inference)
-		return linker.main.inference
-	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference, linker.Sourced.Indexed)
+	inference = linker.main.inference
+	if InferenceOrder.AreUnique(files, inference)
+		return inference
+	InferenceDisk(linker.root).ForFile(LinkCalls.Source(linker, type), files, inference, linker.Sourced.Indexed)
 WithInferences(fresh Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
 	Sample.WithInferences(List(Text) + "Strict/Logger:").inferences.Length is 0
 	Sample.WithInferences(List(Text) + "Strict/Logger:", Dictionary(("./Any.strict", 1))).inferences.Length is 0
@@ -121,7 +126,7 @@ CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) L
 	types = FreshTypes(fresh)
 	mutable sources = List(Mutable(Text))
 	for types
-		sources.Add(linker.SourcePath(value))
+		sources.Add(LinkCalls.Source(linker, value))
 	sig = InferenceSignatures(linker.root, linker.orders)
 	choices = sig.BuildChoices(sources, files)
 	keys = sig.CacheKeys(choices, files)

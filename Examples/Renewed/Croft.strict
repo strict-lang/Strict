@@ -1,0 +1,20 @@
+Tell(crofters) Number
+	Croft.Tell((Crofter(7, 2), Crofter(3, 5))) is 5
+	Croft.Tell((Crofter("a", 2), Crofter("b", 6))) is 6
+	crofters(crofters.Length - 1).count
+Total(list List(Crofter)) Number
+	Croft.Total((Crofter(7, 2), Crofter(3, 5))) is 7
+	Croft.Total((Crofter("a", 2), Crofter("b", 6))) is 8
+	for list
+		count
+Last(list List(Crofter)) Crofter
+	Croft.Last((Crofter("a", 2), Crofter("b", 5))).inner is "b"
+	Croft.Last((Crofter(1, 2), Crofter(8, 5))).inner is 8
+	list.Last
+Turn(list List(Crofter)) List(Crofter)
+	Croft.Turn((Crofter("a", 2), Crofter("b", 5))) to Text is "((b, 5), (a, 2))"
+	list.Reverse
+Deep(rows List(Crofters)) Number
+	Croft.Deep(((Crofter("a", 2), Crofter("b", 5)), (Crofter("c", 3), Crofter("d", 6)))) is 16
+	for row, crofter in rows, row
+		crofter.count

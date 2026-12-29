@@ -349,7 +349,11 @@ ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Letter, Lettered) is Letter
 	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return node
-	Node(NodeKind.Return, node.text, Want(node.children(0), block.scope.TypeOf(CodeBlock.ReturnMarker), block), node.line)
+	returned = block.scope.TypeOf(CodeBlock.ReturnMarker)
+	issue = InstanceCheck(values.inference).Return(node.children(0), block.scope, values.methods, returned)
+	if issue is not ""
+		return Error(issue + ", " + values.target.TypeName + ".strict:line " + node.line)
+	Node(NodeKind.Return, node.text, Want(node.children(0), returned, block), node.line)
 Operand(node Node, block CodeBlock) Node
 	Colored.Operand(Node(NodeKind.Binary, "+", (Pixels, NewColor)), Pixelated).text is "to"
 	Plain.Operand(Node(NodeKind.Binary, "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty).text is "1"
@@ -365,7 +369,7 @@ Operand(node Node, block CodeBlock) Node
 	if types.IsPlural(listType) is false
 		return node.text is "+" then Textual(node, block) else operand
 	isList = operand.Kind is NodeKind.List or types.IsPlural(values.TypeOf(operand, block))
-	Convert(operand, isList then listType else types.ElementType(listType), block)
+	isList then Convert(operand, listType, block) else ListJoins(values).Element(operand, listType, block)
 IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	Plain.IsElement("List(Numbers)", Nesting.children.Last, CodeBlock.Empty)
 	Plain.IsElement("Numberss", Nesting.children.Last, CodeBlock.Empty)

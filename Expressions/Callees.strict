@@ -158,3 +158,29 @@ BlockEnd(at Number) Number
 		if Nesting.Indent(lines(value)) <= Nesting.Indent(lines(at))
 			return value
 	lines.Length
+Corners(unswitching Unswitching, at Number) Texts
+	Callees.Corners(Unswitching.Blurring, 2).Length is 4
+	Callees.Corners(Unswitching.Blurring, 2)(0) is "image.IsInside(pixel, -1, -1)"
+	Callees.Corners(Unswitching.Blurring, 2)(1) is "image.IsInside(pixel, 2 - 1, -1)"
+	Callees.Corners(Unswitching.Blurring, 2)(3) is "image.IsInside(pixel, 2 - 1, 2 - 1)"
+	Callees.Corners(Unswitching.Single, 1).Length is 2 and Callees.Corners(Unswitching.Single, 1)(0).StartsWith("f(")
+	for 2 ^ unswitching.LoopNames(at).Length
+		Corner(unswitching, at, value)
+Corner(unswitching Unswitching, at Number, corner Number) Text
+	Callees.Corner(Unswitching.Blurring, 2, 2) is "image.IsInside(pixel, -1, 2 - 1)"
+	call = unswitching.Call(at + 1)
+	names = unswitching.LoopNames(at)
+	loops = unswitching.Names(at)
+	mutable arguments = List(Mutable(Text))
+	for unswitching.Arguments(at)
+		bit = names.Index(value)
+		isHigh = (corner / (2 ^ bit)).Floor % 2 is 1
+		arguments.Add(bit < 0 then value else Side(unswitching.Bounds(at, loops.Index(value)), isHigh))
+	(call(0) is "" then call(1) else call(0) + "." + call(1)) + "(" + Text.Combine(arguments, ", ") + ")"
+Side(bounds Texts, isHigh Boolean) Text
+	Callees.Side(Unswitching.Blurring.Bounds(2, 0), false) is "-1"
+	Callees.Side(Unswitching.Blurring.Bounds(2, 1), true) is "2 - 1"
+	Callees.Side(("0", "n + 1"), true) is "n"
+	if isHigh is false
+		return bounds.First
+	bounds.Last.EndsWith(" + 1") then bounds.Last.Substring(0, bounds.Last.Length - 4) else bounds.Last + " - 1"

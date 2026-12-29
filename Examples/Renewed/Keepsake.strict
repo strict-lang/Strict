@@ -1,0 +1,16 @@
+Keep(given Generic) Text
+	Keepsake.Keep(5) is "(5)"
+	Keepsake.Keep("ab") is "(ab)"
+	Keepsake.Keep(Guilder(3, 4)) is "((3, 4))"
+	mutable kept = List(Generic)
+	kept.Add(given)
+	kept to Text
+Name(given Generic) Text
+	Keepsake.Name(Guilder(3, 4)) is "((a, (3, 4)))"
+	mutable kept = Dictionary(Text, Generic)
+	kept.Add("a", given)
+	kept to Text
+Descend(given Generic, depth Number) Text
+	Keepsake.Descend("ab", 2) is "ab"
+	Keepsake.Descend((1, 2), 1) is "(1, 2)"
+	depth is 0 then given to Text else Descend(given, depth - 1)

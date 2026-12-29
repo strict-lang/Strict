@@ -1,0 +1,70 @@
+has inference TypeInference
+constant Marker = " instance"
+constant refused = ("ArgumentTypeMismatch", "MethodNotFound", "OperatorNeedsOneMember")
+constant Plain = InstanceCheck(TypeInference(KnownTypes.Sample, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant given = Scope(("count", Marker), ("Count", "Show(Count)"))
+constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
+constant within = " in "
+constant open = "T(a Generic)"
+constant generics = "Generics"
+constant filled = "T(a Halver)"
+constant pair = "Dictionary(Generic, Generic)"
+constant count = Node(NodeKind.Identifier, "count")
+constant missing = Parser(Tokenizer("count.Missing").Tokens).Parse
+Issue(node Node, scope Scope, current Scope) Text
+	Plain.Issue(missing, given, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing in Show(Count)"
+	Plain.Issue(missing, Scope("count", "Count"), KnownTypes.NoMembers) is ""
+	Plain.Issue(Parser(Tokenizer("count.Twice").Tokens).Parse, given, KnownTypes.NoMembers) is ""
+	Plain.Issue(Parser(Tokenizer("count is \"a\"").Tokens).Parse, given, KnownTypes.NoMembers) is ""
+	name = scope.TypeOf(Marker)
+	if name is "" or node.text is in compared
+		return ""
+	issue = FileCheck(inference, List(Text)).MethodIssue(node, scope, current)
+	issue.Split(":").First is in refused then Place(issue, name) else ""
+Return(node Node, scope Scope, current Scope, declared Text) Text
+	Plain.Return(count, given, KnownTypes.NoMembers, TypeName.Text).EndsWith("a Count is returned for Text in Show(Count)")
+	Plain.Return(count, given, KnownTypes.NoMembers, "Count") is ""
+	Plain.Return(count, given, KnownTypes.NoMembers, TypeName.Generic) is ""
+	Plain.Return(count, Scope("count", "Count"), KnownTypes.NoMembers, TypeName.Text) is ""
+	name = scope.TypeOf(Marker)
+	if name is "" or declared is in ("", TypeName.None, TypeName.Generic, TypeName.Any)
+		return ""
+	statement = ScopedStatement(node, scope, 1)
+	Place(ReturnTypes(inference).Mismatch(node, statement, current, ("Value " + declared, "\tvalue")), name)
+Place(issue Text, name Text) Text
+	InstanceCheck.Place("a Text for a Number", "Show") is "a Text for a Number in Show"
+	InstanceCheck.Place("a Any for a Number", "Show") is "" and InstanceCheck.Place("a A or B", "Show") is ""
+	isUnsure = issue is "" or issue.IndexOf("a Any ") >= 0 or issue.IndexOf(TypeParts.OrText) >= 0
+	isUnsure then "" else issue + within + name
+Kinds(written Text, header Text) Texts
+	Plain.Kinds("T(a Generic, b Number)", "T(a Halver, b Number)") is ("Halver")
+	Plain.Kinds("T(a Generic, b Generic)", "T(a Halver, b Number)") is ("Halver", "Number")
+	Plain.Kinds("T(a List(Generic))", "T(a Texts)") is ("Text")
+	Plain.Kinds("T(a Dictionary(Generic, Generic))", "T(a Dictionary(Text, Number))") is ("Text", "Number")
+	Plain.Kinds("T(a Wrapped)", "T(a Wrapped(Halver))").Length is 0
+	types = HeaderTokens(Tokenizer(header).Tokens).ParameterTypes
+	mutable kinds = List(Text)
+	for HeaderTokens(Tokenizer(written).Tokens).ParameterTypes
+		kinds = kinds + Open(value, types(index))
+	kinds
+Open(declared Text, actual Text) Texts
+	Plain.Open(TypeName.Generic, "Halver") is ("Halver") and Plain.Open("Wrapped", "Wrapped(Halver)").Length is 0
+	if declared is TypeName.Generic
+		return List(Text) + actual
+	if declared is in (generics, "List(Generic)")
+		return List(Text) + inference.types.ElementType(actual)
+	declared is pair then Instantiation(inference.types).Arguments(actual) else List(Text)
+Fill(lines Texts, written Text, header Text) Texts
+	Plain.Fill(("\ta = List(Generic)", "\tGenerics", "Go"), open, filled) is ("\ta = List(Halver)", "\tList(Halver)", "Go")
+	Plain.Fill(("\ta = \"Generic\"", "Go", "\tGeneric"), open, filled) is ("\ta = \"Generic\"", "Go", "\tGeneric")
+	constant both = "T(a Generic, b Generic)"
+	Plain.Fill(List(Text) + ("\t" + pair), both, "T(a Halver, b Number)") is ("\tDictionary(Halver, Number)")
+	kinds = Kinds(written, header)
+	paired = kinds.Length < 2 then pair else pair.Replace("Generic, Generic", kinds.First + ", " + kinds(1))
+	kind = kinds.Unique.Length is 1 then kinds.First else TypeName.Generic
+	mutable isBody = kinds.Length > 0
+	for lines
+		isBody = isBody and value.StartsWith("\t")
+		isOpen = isBody and value.IndexOf("\"") < 0
+		opened = isOpen then value.Replace(pair, paired) else value
+		isOpen then opened.Replace(generics, "List(" + kind + ")").Replace(TypeName.Generic, kind) else opened

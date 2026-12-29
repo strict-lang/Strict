@@ -1,16 +1,16 @@
 has automatic Automatic
-has folder Text
-constant Settings = OptionsCodegen(Automatic(("has prompt = \"prompt.txt\"", "has kind = Opcode.Add", "has count = 1", "has loras = List(Text)", "has jsonOutput = false"), "Settings", Instantiation.Pairing), "Examples")
-constant Single = OptionsCodegen(Automatic(List(Text) + "has count = 1", "One", Instantiation.Pairing), "Examples")
-constant memberless = OptionsCodegen(Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing), "Examples")
+has files OptionFiles
+constant Settings = OptionsCodegen(Automatic(("has prompt = \"prompt.txt\"", "has kind = Opcode.Add", "has count = 1", "has loras = List(Text)", "has jsonOutput = false"), "Settings", Instantiation.Pairing), OptionFiles("Examples"))
+constant Single = OptionsCodegen(Automatic(List(Text) + "has count = 1", "One", Instantiation.Pairing), OptionFiles("Examples"))
+constant memberless = OptionsCodegen(Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing), OptionFiles("Examples"))
 constant helloParsed = List(Text) + "Strict/HelloLogger.Parsed"
-constant Rendering = OptionsCodegen(Automatic(File("Examples/Rendering.strict").ReadLines, "Rendering", Instantiation.Pairing), "Examples")
+constant Rendering = OptionsCodegen(Automatic(File("Examples/Rendering.strict").ReadLines, "Rendering", Instantiation.Pairing), OptionFiles("Examples"))
 constant settingsParsed = Settings.Parsed
 constant parsedText = "Parsed"
 constant usageText = "Usage"
 constant helping = "constant Help = "
 constant many = 1000
-constant Helped = OptionsCodegen(Automatic(("constant Help = List(Text) + \"How many\"", "has count = 5", "has file = \"a\""), "Helped", Instantiation.Pairing), "Examples")
+constant Helped = OptionsCodegen(Automatic(("constant Help = List(Text) + \"How many\"", "has count = 5", "has file = \"a\""), "Helped", Instantiation.Pairing), OptionFiles("Examples"))
 Lines(names Texts) Texts
 	Settings.Lines(List(Text)).Length is 0
 	Settings.Lines((parsedText, usageText)).Length is 5
@@ -53,7 +53,7 @@ Listed Text
 Members List(OptionMember)
 	Settings.Members.Length is 5
 	for automatic.Stored
-		OptionMember(OptionsCodegen(automatic, folder), value)
+		OptionMember(OptionsCodegen(automatic, files), value)
 Names Texts
 	Settings.Names is ("prompt", "kind", "count", "loras", "jsonOutput")
 	Rendering.Names is ("width", "height", "samples")

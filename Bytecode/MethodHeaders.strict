@@ -2,6 +2,10 @@ has lines Texts
 constant helpers = ("S/Helper", "S/E/Helper")
 constant Other = MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("Helper", "E/Helper"))
 constant chosen = "chosen "
+constant Twin = "twin "
+constant strict = "Strict/"
+constant sheds = ("Strict/Attic/Crate", "Strict/Barn/Crate", "Strict/Text")
+constant Shed = MethodHeaders.Packages(sheds)
 Index Dictionary(Text, Texts)
 	MethodHeaders(("has a", "Run", "\t1")).Index("Run") is ("Run")
 	mutable headers = Dictionary(Text, Texts)
@@ -31,7 +35,17 @@ Packages(typeNames Texts) Dictionary(Text, Text)
 		short = slash < 0 then value else value.Substring(slash + 1, value.Length - slash - 1)
 		if short is not in packages
 			packages(short) = value
-	packages
+	MethodHeaders.MarkTwins(packages, typeNames)
+MarkTwins(packages Dictionary(Text, Text), typeNames Texts) Dictionary(Text, Text)
+	"twin Helper" is in Other
+	Twin is not in MethodHeaders.Packages(("S/Helper", "S/Helper"))
+	mutable marked = packages
+	for typeNames
+		short = value.Substring(value.LastIndexOf("/") + 1)
+		if packages(short) is not value
+			marked(Twin) = short
+			marked(Twin + short) = short
+	marked
 Pick(packages Dictionary(Text, Text), typeNames Texts, inferred Texts) Dictionary(Text, Text)
 	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("S/Helper", "Helper"))("Helper") is "S/E/Helper"
 	MethodHeaders.Pick(MethodHeaders.Packages(helpers), helpers, ("Helper", "E/Helper"))("Helper") is "S/Helper"
@@ -71,6 +85,36 @@ FindPackage(packages Dictionary(Text, Text), typeNames Texts, local Text, base T
 		if value.EndsWith("/" + base) or value is base
 			return value
 	""
+Spell(packages Dictionary(Text, Text), typeNames Texts, folder Text, type Text) Text
+	MethodHeaders.Spell(Other, helpers, "S/", "Strict/List(Helper)") is "Strict/List(Helper)"
+	MethodHeaders.Spell(Shed, sheds, "Strict/Barn/", "Strict/List(Crate)") is "Strict/List(Barn/Crate)"
+	constant rows = "Strict/Dictionary(Text, Crates)"
+	MethodHeaders.Spell(Shed, sheds, "Strict/", rows) is "Strict/Dictionary(Text, List(Attic/Crate))"
+	MethodHeaders.Spell(Shed, sheds, "Strict/", "Strict/List(Barn/Crate)") is "Strict/List(Barn/Crate)"
+	if Twin is not in packages
+		return type
+	mutable spelled = ""
+	mutable word = ""
+	for type + " "
+		isEnd = value is in "(), "
+		spelled = isEnd then spelled + PlaceTwin(packages, typeNames, folder, word) + value else spelled
+		word = isEnd then "" else word + value
+	spelled.Substring(0, spelled.Length - 1)
+PlaceTwin(packages Dictionary(Text, Text), typeNames Texts, folder Text, word Text) Text
+	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Crate") is "Barn/Crate"
+	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Crates") is "List(Barn/Crate)"
+	MethodHeaders.PlaceTwin(Shed, sheds, "Strict/Barn/", "Text") is "Text"
+	MethodHeaders.PlaceTwin(Shed, "Strict/Far/Attic/Crate", "Strict/", "Attic/Crate") is "Far/Attic/Crate"
+	element = word.EndsWith("s") then word.Substring(0, word.Length - 1) else word
+	if element is not word and Twin + element is in packages
+		return "List(" + PlaceTwin(packages, typeNames, folder, element) + ")"
+	short = word.Substring(word.LastIndexOf("/") + 1)
+	if word.StartsWith(strict) or Twin + short is not in packages
+		return word
+	isShort = short.Length is word.Length
+	known = isShort then packages else Dictionary(Text, Text)
+	found = MethodHeaders.FindPackage(known, typeNames, (isShort then folder else strict) + word, word)
+	found.StartsWith(strict) then found.Substring(strict.Length) else word
 Main(fullName Text, inference TypeInference, names Texts, isOptimizing Boolean) TypeCodegen
 	MethodHeaders(List(Text)).Main("Strict/A", ValueCodegen.NoTypes, List(Text), true).fullName is "Strict/A"
 	TypeCodegen(fullName, lines, inference, names, isOptimizing, Packages(names))

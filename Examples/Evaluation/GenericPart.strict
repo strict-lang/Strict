@@ -4,6 +4,9 @@ Select(items List(Generic)) Generic
 Pack(key Generic, content Generic) Dictionary(Generic, Generic)
 	Pack("a", 2)("a") is 2
 	Dictionary(Generic, Generic).Add(key, content)
+Fill(map Dictionary(Generic, Generic), key Generic, content Generic) Dictionary(Generic, Generic)
+	Fill(Dictionary(("a", 1), ("b", 2)), "c", 3) to Text is "((a, 1), (b, 2), (c, 3))"
+	map.Add(key, content)
 Describe(word Text, count Number) Text
 	GenericPart.Describe("ab", 3) is "3ab 5 2 3"
 	first = Select((count, 9)) + Select((word, "c")) + " " + (Select((count, 9)) + 2)

@@ -52,6 +52,6 @@ Bodies(root Text, entry TypeEntry) Texts
 	found
 Signs(entry TypeEntry, name Text) Texts
 	Layered.Signs(TraitMethods.Super, "Strict/A/Super") is ("Strict/A/Super.Bonus")
-	for links.inference.types.MethodsOf(TypeEntry.ShortName(name)).names
+	for links.inference.types.MethodsOf(links.View(name)).names
 		if links.IsConstant(entry, value) is false
 			name + "." + value

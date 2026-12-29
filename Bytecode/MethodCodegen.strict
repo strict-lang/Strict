@@ -128,7 +128,7 @@ Value(body Node, block CodeBlock, wanted Text) CodeBlock
 		entered = KindTests(values).Enter(reached, index, result)
 		dropped = errors.Drop(DefaultInstance(values).Long(value, entered), entered)
 		used = isLast and wanted is not TypeName.None then dropped else errors.Used(dropped, entered)
-		rewritten = ConversionCodegen(values).Want(used, isLast then wanted else "", entered)
+		rewritten = isLast then ListJoins(values).Return(used, wanted, entered) else used
 		statement = Statement(rewritten, entered.At(block.register), HasElse(reached, index))
 		result = errors.Forget(value, errors.Leave(Line(statement, result.instructions.Length, value.line), entered, result))
 	CodeBlock(result.instructions, result.register, result.nextId, block.scope)

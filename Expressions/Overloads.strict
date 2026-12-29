@@ -185,7 +185,7 @@ CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
 	if ConstantCalls(inference).IsConstructor(node, scope, current) and current.TypeOf(node.text) is not ""
 		return node.text
 	position = types.Index(current.owner)
-	if position >= 0 and current.Count(node.text) is 1 and TypeName.Generic is in current.TypeOf(node.text)
+	if position >= 0 and current.Count(node.text) is 1 and OpenElements(types).IsOpen(current.TypeOf(node.text))
 		return Infer(node, types.names(position), Arguments(node, inference, scope, current))
 	if position < 0 or current.Count(node.text) < 2
 		return CheckIndex(node, current) is "" then Indexing(types).Hold(node, scope) else CheckIndex(node, current)
@@ -239,10 +239,12 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 		return instanceType
 	position = types.Index(instanceType)
 	declared = position < 0 then "" else types.methods(position).TypeOf(node.text)
-	if TypeName.Generic is not in declared
-		return types.MemberType(instanceType, node.text)
-	parameters = types.ParameterNames(types.parameters(position).TypeOf(node.text + typesText))
-	specialized = Specialize(declared, parameters, arguments)
+	parameters = types.ParameterNames(
+		position < 0 then "" else types.parameters(position).TypeOf(node.text + typesText)
+	)
+	held = OpenElements(types)
+	isOpen = TypeName.Generic is in declared
+	specialized = isOpen then Specialize(declared, parameters, arguments) else held.Return(declared, parameters, arguments)
 	specialized is declared then types.MemberType(instanceType, node.text) else Composition.Widen(specialized)
 Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize(generics, generics, "Numbers") is "Numbers"

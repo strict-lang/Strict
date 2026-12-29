@@ -59,7 +59,7 @@ Sign(entry TypeEntry) Text
 	name = Place(entry.Name)
 	if TypeSource.IsBase(name) or IsMarked(name) is false
 		return ""
-	for inference.types.MethodsOf(TypeEntry.ShortName(name)).names
+	for inference.types.MethodsOf(View(name)).names
 		if IsConstant(entry, value) is false
 			return name + "." + value
 	""
@@ -71,7 +71,7 @@ IsConstant(entry TypeEntry, name Text) Boolean
 	false
 IsMarked(type Text) Boolean
 	Linking.IsMarked("Strict/A/Checker") and Linking.IsMarked("Strict/A/MockCheck") is false
-	inference.types.ParameterScope(TypeEntry.ShortName(type)).TypeOf(traitKey) is trueText
+	inference.types.ParameterScope(View(type)).TypeOf(traitKey) is trueText
 Compare(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Compare(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry) is ("Strict/A/Checker.to")
 	Linking.Compare(List(Text) + signed, mocks + checkerEntry).Length is 0
@@ -117,10 +117,10 @@ Link(holder Text, trait Text, method Text) Texts
 	Complete.Link("Strict/A/MockCheck", "Strict/A/Checker", "to").Length is 2
 	Linking.Link("Strict/A/MockCheck", "Strict/A/Checker", TraitMethods.Coded)(1) is "Strict/A/MockCheck.Code"
 	Linking.Link("Strict/A/MockCheck", "Strict/A/Checker", "to HashCode")(1) is "Strict/A/MockCheck.to HashCode"
-	defined = inference.types.MethodsOf(TypeEntry.ShortName(holder))
+	defined = inference.types.MethodsOf(View(holder))
 	if method is not converted and method is not in TraitMethods.Generated and defined.TypeOf(method) is ""
 		return List(Text)
-	for (inference.types.MethodsOf(TypeEntry.ShortName(trait)).names + method).Unique
+	for (inference.types.MethodsOf(View(trait)).names + method).Unique
 		if defined.TypeOf(value) is not "" or value is in TraitMethods.Generated
 			holder + "." + value
 Traits(targets Texts) Texts
@@ -159,4 +159,22 @@ IsImplementing(holder Text, trait Text) Boolean
 	Linking.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
 	Partial.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker") is false
 	Limited.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
-	IsMarked(trait) and BranchTypes(inference).IsCovering(TypeEntry.ShortName(holder), TypeEntry.ShortName(trait))
+	IsMarked(trait) and BranchTypes(inference).IsCovering(View(holder), View(trait))
+View(name Text) Text
+	Linking.View("Strict/A/Checker") is "Checker"
+	Linking.Placed(("Strict/A/Checker", "Strict/B/Checker")).View("Strict/B/Checker") is "Strict/B/Checker"
+	inference.types.IsKnown(name) then name else TypeEntry.ShortName(name)
+Placed(typeNames Texts) TraitLinks
+	constant twins = ("Strict/B/MockCheck", "Strict/A/MockCheck")
+	Linking.Placed(twins).IsMarked(twins.First) and Linking.Placed(twins).IsMarked(twins.Last) is false
+	Linking.Placed(twins).IsMarked("Strict/A/Checker") and Linking.Placed(List(Text)) is Linking
+	types = inference.types
+	if types.names.Length is not typeNames.Length
+		return value
+	mutable positions = types.positions
+	for types.names
+		if value is not in positions
+			positions(value) = index
+	for typeNames
+		positions(value) = index
+	TraitLinks(TypeInference(KnownTypes(types, positions = positions), inference.constants), folder)

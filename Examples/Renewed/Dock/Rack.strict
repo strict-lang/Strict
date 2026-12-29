@@ -1,0 +1,4 @@
+has number
+Show(item Generic) Text
+	Rack(1).Show("a") is "1: a"
+	number + ": " + item

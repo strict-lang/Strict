@@ -1,0 +1,7 @@
+has tone = Tone.Red
+has count = 3
+Told Text
+	Errand.Parsed(("--tone", "green")).Told is "2 with 3"
+	Errand.Parsed(("--tone", "pink")) is Error
+	Errand.Usage.IndexOf("red|green") > 0
+	tone + " with " + count

@@ -98,8 +98,8 @@ Signature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	if type is not TypeName
 		return OtherSignature(name, type, returnType, argumentTypes)
 	if (name is TypeName or TypeName.StartsWith(name + "(")) and Header(name).tokens.Length is 0
-		return (fullName, Implicit.From, TypeName) + FromNames(TypeName, argumentTypes)
-	(fullName, name, FullName(returnType)) + Chosen(name, argumentTypes).ParameterNames
+		return (FullName(type), Implicit.From, TypeName) + FromNames(TypeName, argumentTypes)
+	(FullName(type), name, FullName(returnType)) + Chosen(name, argumentTypes).ParameterNames
 OtherSignature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	Plain.OtherSignature("C", "C", "C", List(Text)) is ("Strict/C", Implicit.From, "C")
 	Plain.OtherSignature("C", "A/C", "A/C", List(Text)) is ("Strict/A/C", Implicit.From, "A/C")
@@ -295,22 +295,22 @@ FullName(type Text) Text
 	Plain.FullName(TypeName.None) is TypeName.None
 	Plain.FullName("Other") is Plain.FullName(Plain.TypeName)
 	CallTarget(NoTypes, Greeter, "Strict/List(Number)", List(Text)).FullName("List(Generic)") is "Strict/List(Number)"
-	if type is in (TypeName.None, "Other", TypeName)
-		return type is TypeName.None then type else fullName
-	filled = Instantiation(types).Fill(fullName, type)
-	if types.IsPlural(filled)
-		return "Strict/List(" + types.ElementType(filled) + ")"
-	packaged = PackageType(filled)
-	packaged is "" then "Strict/" + filled else packaged
+	if type is TypeName.None
+		return type
+	filled = type is in ("Other", TypeName) then "" else Instantiation(types).Fill(fullName, type)
+	packaged = filled is "" then fullName else PackageType(filled)
+	full = packaged is "" then "Strict/" + filled else packaged
+	MethodHeaders.Spell(packages, typeNames, FolderName(fullName).Folder, full)
 PackageType(type Text) Text
 	Plain.PackageType("Helper") is "Strict/Examples/Helper"
 	Plain.PackageType("Number") is ""
 	Plain.PackageType("Helper(Number, Text)") is "Strict/Examples/Helper(Number, Text)"
 	Plain.PackageType("Helper or Text") is "Strict/Examples/Helper or Text"
+	if types.IsPlural(type)
+		return "Strict/List(" + types.ElementType(type) + ")"
 	base = types.BaseName(type).Split(TypeParts.OrText).First
 	arguments = type.Substring(base.Length, type.Length - base.Length)
-	local = fullName.Substring(0, fullName.LastIndexOf("/") + 1) + base
-	found = MethodHeaders.FindPackage(packages, typeNames, local, base)
+	found = MethodHeaders.FindPackage(packages, typeNames, FolderName(fullName).Folder + base, base)
 	found is "" then "" else found + arguments
 TypeName Text
 	Plain.TypeName is "Greeter"

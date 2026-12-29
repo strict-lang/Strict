@@ -33,7 +33,7 @@ Lookup Callees
 Lines Texts
 	Clashed.Lines is Callees.Sums
 	External.Lines.Length is 10
-	Blurring.Lines(2) is "\tif " + Text.Combine(Corners(Blurring, 2).Calls, " and ")
+	Blurring.Lines(2) is "\tif " + Text.Combine(Callees.Corners(Blurring, 2), " and ")
 	Blurred(4) is Callees.Sums(4)
 	Blurred(5) is "\telse"
 	Blurred(7) is Checked
@@ -61,7 +61,7 @@ Hoist(at Number) Texts
 	hoisting(1) is "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
 	tabs = lines(at).Substring(0, Nesting.Indent(lines(at)))
 	end = Lookup.BlockEnd(at)
-	corners = Text.Combine(Corners(Unswitching(lines, source, lookup, known), at).Calls, " and ")
+	corners = Text.Combine(Lookup.Corners(Unswitching(lines, source, lookup, known), at), " and ")
 	unchecked = (List(Text) + (tabs + ifText + corners) + ("\t" + lines(at))) + lines.Slice(at + 2, end - at - 2)
 	unchecked + (tabs + Keyword.Else) + Indent(at, end)
 Indent(start Number, end Number) Texts

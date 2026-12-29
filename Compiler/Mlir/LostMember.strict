@@ -1,0 +1,103 @@
+has function EmitFunction
+has position Number
+constant Wide = (TypeName.Any, TypeName.Generic, "Anys", "Generics", "List(Any)", "List(Generic)")
+constant plain = (TypeName.Number, TypeName.Text, TypeName.Boolean, "")
+constant opened = "("
+constant numbered = "Zarf(Number)"
+constant numbers = "List(Number)"
+constant urn = TypeEntry("Strict/Urn", List(MemberEntry) + MemberEntry("zarf", "Strict/Zarf", List(InstructionEntry), false), List(MethodEntry))
+constant made = InstructionEntry.Invoke(1, ("Strict/Zarf(Number)", "from", "Strict/Zarf(Number)", "held"), 0, -1)
+constant added = InstructionEntry.Invoke(2, ("Strict/List(Zarf)", "Add", "Strict/List(Zarf)", "element"), 1, 0)
+constant dictionary = "Dictionary"
+constant Holding = LostMember(
+	EmitFunction(
+		(
+			EmitFunction.Shape,
+			TypeEntry(
+				"Strict/Zarf",
+				List(MemberEntry) + MemberEntry("held", "Strict/Any", List(InstructionEntry), false),
+				List(MethodEntry)
+			),
+			urn
+		),
+		EmitFunction.Shape,
+		MethodEntry("Hold", List(MemberEntry), "Strict/Zarf", (
+			InstructionEntry.LoadNumber(0, 1),
+			made,
+			InstructionEntry.Invoke(2, ("Strict/Urn", "from", "Strict/Urn", "zarf"), 1, -1),
+			InstructionEntry.Return(1)
+		))
+	),
+	2
+)
+Issue Text
+	Holding.Issue is "unsupported: Zarf(Number) as Zarf in Shape_Hold_0"
+	LostMember(Holding.function, 3).Issue is Holding.Issue
+	LostMember(Holding.function, 1).Issue is "" and LostMember(Holding.function, 0).Issue is ""
+	entry = function.method.instructions(position)
+	if entry.kind is InstructionType.Return
+		return Lost(entry.payload(0), TypeEntry.ShortName(function.method.declaredType))
+	if entry.kind is InstructionType.InvokeWriteToList
+		return Lost(entry.payload(0), KindFacts(function).ElementKind(Collect(entry.texts(0))))
+	if entry.kind is InstructionType.StoreRegisterToVariable
+		return Lost(entry.payload(0), KindFacts(function).VariableKind(position, entry.texts(0)))
+	entry.kind is InstructionType.Invoke then Given(entry) else ""
+Collect(name Text) Text
+	Holding.Collect("forResult") is "Zarf"
+	Holding.Collect("missing") is not "Zarf"
+	isResult = name is "forResult"
+	isResult then TypeEntry.ShortName(function.method.declaredType) else KindFacts(function).VariableKind(position, name)
+Given(entry InstructionEntry) Text
+	Holding.Given(made) is ""
+	Holding.Given(added).StartsWith("unsupported: ")
+	decoder = PayloadDecoder(entry)
+	type = function.TypeOf(decoder.Text(1))
+	callee = decoder.Callee(type)
+	element = decoder.Text(2) is in ("Add", "set") then Hold(TypeEntry.ShortName(decoder.Text(1))) else ""
+	for decoder.Arguments
+		declared = Declare(index < callee.parameters.Length then callee.parameters else type.Changing, index)
+		lost = Lost(value, declared is in Wide or declared is "" then element else declared)
+		if lost is not ""
+			return lost
+	""
+Hold(collection Text) Text
+	Holding.Hold("Dictionary(Text, Zarf)") is "Zarf" and Holding.Hold("List(Zarf)") is "Zarf"
+	collection.StartsWith(dictionary) then Inside(collection) else KindFacts(function).ElementKind(collection)
+Declare(members List(MemberEntry), at Number) Text
+	Holding.Declare(urn.members, 0) is "Zarf"
+	Holding.Declare(urn.members, 1) is ""
+	at < members.Length then TypeEntry.ShortName(members(at).typeName) else ""
+Lost(register Number, declared Text) Text
+	Holding.Lost(1, "Zarf") is Holding.Issue
+	Holding.Lost(0, TypeName.Number) is "" and Holding.Lost(1, numbered) is ""
+	if declared is in plain
+		return ""
+	kind = KindFacts(function).KindOf(position, register)
+	IsLosing(kind, declared) then function.Unsupport(kind + " as " + declared) else ""
+IsLosing(kind Text, declared Text) Boolean
+	Holding.IsLosing(numbered, "Zarf") and Holding.IsLosing("List(" + numbered + ")", "List(Zarf)")
+	Holding.IsLosing("Dictionary(Text, Zarf(Number))", "Dictionary(Text, Zarf)")
+	Holding.IsLosing(numbers, "List(Generic)") and Holding.IsLosing(numbers, numbers) is false
+	Holding.IsLosing("Zarf(Any)", "Zarf") is false and Holding.IsLosing("Shape(Number)", "Shape") is false
+	Holding.IsLosing(TypeName.Number, TypeName.Generic) and Holding.IsLosing(TypeName.Any, TypeName.Generic) is false
+	if kind is declared or declared is in Wide
+		return kind is not declared and kind is not in Wide
+	base = kind.Split(opened).First
+	if kind.StartsWith(declared + opened)
+		return Inside(kind) is not in Wide and IsOpen(declared)
+	if base is in ("List", dictionary) and declared.StartsWith(base + opened)
+		return IsLosing(Inside(kind), Inside(declared))
+	false
+Inside(kind Text) Text
+	Holding.Inside(numbers) is TypeName.Number
+	Holding.Inside("Dictionary(Text, Zarf)") is "Zarf"
+	open = kind.IndexOf(opened)
+	inner = kind.Substring(open + 1, kind.Length - open - 2)
+	comma = kind.StartsWith(dictionary) then inner.IndexOf(", ") else -1
+	comma < 0 then inner else inner.Substring(comma + 2, inner.Length - comma - 2)
+IsOpen(kind Text) Boolean
+	Holding.IsOpen("Zarf") and Holding.IsOpen("Urn") is false
+	for function.TypeOf(kind, true).members
+		if TypeEntry.ShortName(value.typeName) is in Wide
+			return true
+	false

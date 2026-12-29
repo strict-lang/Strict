@@ -10,6 +10,19 @@ Keep(item Generic) Generic
 Pass(items Generics) Generics
 	Pass((1, 2)) is (1, 2)
 	items
+Fold(item Generic) List(Generic)
+	Fold("a") is ("a")
+	Fold(5)(0) + 1 is 6
+	List(Generic) + item
+Twin(item Generic) Generics
+	Twin("a") to Text is "(a, a)"
+	(item, item)
+Later(items Generics) Generics
+	Later((1, 2, 3)) to Text is "(2, 3)"
+	Later(("x", "y")) is ("y")
+	for items
+		if index > 0
+			value
 Measure(word Text, count Number) Numbers
 	GenericResults.Measure("abc", 5) is (3, 3, 3, 3, 6, 11)
 	texts = (word, "c")

@@ -1,0 +1,11 @@
+has weight Number
+has Haul
+<(other Sack) Boolean
+	Sack(3) < Sack(2)
+	weight > other.weight
+Load Number
+	Sack(3).Load is 6
+	weight * 2
+to Text
+	Sack(3) to Text is "quay 3"
+	"quay " + weight

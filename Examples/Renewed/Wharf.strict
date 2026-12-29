@@ -1,0 +1,10 @@
+has word Text
+Told Text
+	Wharf("a").Told is "1: quay 1, 1: loft a"
+	Porter(word.Length).Told + ", " + Stower(word).Told
+Picked Text
+	Wharf("b").Picked is "1b"
+	Porter(word.Length).Least + Stower(word).Last
+Carried Number
+	Wharf("abc").Carried is 9
+	Porter(word.Length).Carried + Stower(word).Carried

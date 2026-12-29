@@ -48,12 +48,30 @@ Packages(linker Linker, type Text, inference TypeInference) Dictionary(Text, Tex
 	files = linker.Sourced.sources
 	if linker.main.packages.Length is 0 or InferenceOrder.AreUnique(files, linker.main.inference)
 		return linker.main.packages
-	if inference.types.names is linker.main.inference.types.names
+	if FolderName(type).Placed.Length is 0 and inference.types.names is linker.main.inference.types.names
 		all = linker.main.typeNames
 		names = all.Length is files.Length then all else FileCompiler.FullNames(files, linker.root)
 		return MethodHeaders.Pick(linker.main.packages, names, inference.types.names)
-	chosen = InferenceDisk(linker.root).ChosenFiles(linker.SourcePath(type), files)
+	chosen = ClashCheck.Chosen(linker.root, LinkCalls.Source(linker, type), files)
 	MethodHeaders.Pick(linker.main.packages, FileCompiler.FullNames(chosen, linker.root), inference.types.names)
+Source(linker Linker, type Text) Text
+	LinkCalls.Source(Linker.Sample, "Strict/Logger") is "./Logger.strict"
+	constant listed = LinkCalls.Source(Linker.Sample, "Strict/List(Examples/Greeter)")
+	listed is "./List.strict|./Examples/Greeter.strict"
+	mutable source = linker.SourcePath(FolderName(type).Owner)
+	for FolderName(type).Placed
+		source = source + "|" + linker.SourcePath(FolderName.Full(value))
+	source
+Options(linker Linker, type Text, methods Texts, inference TypeInference) OptionFiles slow
+	LinkCalls.Options(Linker.Sample, "Strict/Logger", List(Text) + "Log", Linker.Sample.main.inference) is OptionFiles(".")
+	constant used = LinkCalls.Options(Linker.Sample, "Strict/Logger", List(Text) + "Usage", Linker.Sample.main.inference)
+	used.typeNames.Length is 1
+	folder = Path(linker.SourcePath(type)).PathOnly.text
+	joined = Text.Combine(methods, " ") + " "
+	if joined.IndexOf("Parsed ") < 0 and joined.IndexOf("Usage ") < 0
+		return OptionFiles(folder)
+	package = FolderName(type).Folder
+	OptionFiles(folder, package, Packages(linker, type, inference), linker.main.typeNames, linker.calls.paths)
 MapPaths(names Texts, sources Texts) Dictionary(Text, Text)
 	LinkCalls.MapPaths(List(Text) + "Strict/Logger", List(Text) + "./Logger.strict")("Strict/Logger") is "./Logger.strict"
 	mutable mapped = Dictionary(Text, Text)

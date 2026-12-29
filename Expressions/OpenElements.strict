@@ -1,0 +1,93 @@
+has types KnownTypes
+constant dictionary = "Dictionary("
+constant Sample = OpenElements(
+	KnownTypes(
+		("Wrapped", "Halver"),
+		(Scope("inner", TypeName.Generic), Scope("amount", TypeName.Number)),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
+constant listed = "List("
+constant Narrow = "List(Wrapped(Halver))"
+IsCollection(type Text) Boolean
+	Sample.IsCollection("Wrappeds") and Sample.IsCollection("Dictionary(Text, Wrapped)")
+	Sample.IsCollection("Wrapped") is false
+	types.IsPlural(type) or type.StartsWith(dictionary) or type.StartsWith(listed)
+IsHolding(type Text) Boolean
+	Sample.IsHolding("Wrappeds") and Sample.IsHolding("Dictionary(Text, List(Wrapped))")
+	(Sample.IsHolding("Wrapped") or Sample.IsHolding("Halvers") or Sample.IsHolding(Narrow)) is false
+	if IsCollection(type) is false
+		return false
+	element = types.ElementType(type)
+	element.IndexOf("(") < 0 and TypeName.Generic is in types.MembersOf(element).types or IsHolding(element)
+IsNarrowed(declared Text, actual Text) Boolean
+	Sample.IsNarrowed("Wrappeds", Narrow) and Sample.IsNarrowed("Wrappeds", "Wrappeds") is false
+	Sample.IsNarrowed("Dictionary(Text, Wrapped)", "Dictionary(Text, Wrapped(Halver))")
+	Sample.IsNarrowed("List(Wrappeds)", "List(List(Wrapped(Halver)))")
+	Sample.IsNarrowed("Wrappeds", "List(Wrapped(Halver) or Wrapped(Text))") is false
+	if IsHolding(declared) is false or IsCollection(actual) is false
+		return false
+	element = types.ElementType(declared)
+	given = types.ElementType(actual)
+	given.StartsWith(element + "(") and given.IndexOf(TypeParts.OrText) < 0 or IsNarrowed(element, given)
+Core(type Text) Text
+	Sample.Core("List(Wrappeds)") is "Wrapped" and Sample.Core("Dictionary(Text, Wrapped)") is "Wrapped"
+	Sample.Core(Narrow) is "Wrapped(Halver)"
+	IsCollection(type) then Core(types.ElementType(type)) else type
+Fill(type Text, instance Text) Text
+	Sample.Fill("Wrapped", "Wrapped(Halver)") is "Wrapped(Halver)" and Sample.Fill("Wrappeds", "Wrapped(Halver)") is Narrow
+	Sample.Fill("Dictionary(Text, Wrapped)", "Wrapped(Halver)") is "Dictionary(Text, Wrapped(Halver))"
+	Sample.Fill("Halvers", "Wrapped(Halver)") is "Halvers"
+	if IsCollection(type) is false
+		return instance.StartsWith(type + "(") then instance else type
+	element = types.ElementType(type)
+	filled = Fill(element, instance)
+	isMapped = type.StartsWith(dictionary)
+	wrapped = isMapped then type.Replace(", " + element + ")", ", " + filled + ")") else listed + filled + ")"
+	filled is element then type else wrapped
+IsOpen(type Text) Boolean
+	Sample.IsOpen("Wrapped") and Sample.IsOpen("List(Generic)") and Sample.IsOpen("Dictionary(Text, Wrapped)")
+	(Sample.IsOpen("Halver") or Sample.IsOpen("Wrapped(Halver)") or Sample.IsOpen("")) is false
+	core = Core(type)
+	core.IndexOf("(") < 0 and TypeName.Generic is in types.MembersOf(core).types or TypeName.Generic is in type
+Return(type Text, declared Texts, arguments Texts) Text
+	Sample.Return("Wrapped", List(Text) + "Wrappeds", List(Text) + Narrow) is "Wrapped(Halver)"
+	Sample.Return("Wrapped", ("Wrapped", "Wrapped"), ("Wrapped(Halver)", "Wrapped(Text)")) is "Wrapped"
+	Sample.Return("Halver", List(Text) + "Wrappeds", List(Text) + Narrow) is "Halver"
+	Sample.Return("Wrapped", List(Text) + "Wrapped", List(Text) + "Wrapped") is "Wrapped"
+	Sample.Return(TypeName.Generic, List(Text) + TypeName.Generic, List(Text) + "Halver") is "Halver"
+	open = Core(type)
+	if IsOpen(open) is false
+		return type
+	if open is TypeName.Generic
+		return Overloads(types).Specialize(type, declared, arguments)
+	mutable instances = List(Mutable(Text))
+	for declared
+		given = index < arguments.Length then Core(arguments(index)) else ""
+		if Core(value) is open and given.StartsWith(open + "(") and given is not in instances
+			instances.Add(given)
+	instances.Length is 1 and instances.First.IndexOf(TypeParts.OrText) < 0 then Fill(type, instances.First) else type
+Rewrite(line Text, name Text, header Text) Text
+	constant lasting = "Last(all List(Wrapped)) Wrapped"
+	Sample.Rewrite(lasting, "Last(" + Narrow + ")", lasting).EndsWith(") Wrapped(Halver)")
+	constant keeping = "Keep(all List(Wrapped)) List(Wrapped)"
+	Sample.Rewrite(keeping, "Keep(" + Narrow + ")", keeping).EndsWith(" " + Narrow)
+	Sample.Rewrite("Sum(all Wrappeds) Number", "Sum(" + Narrow + ")", keeping) is keeping
+	Sample.Rewrite("Few(a List(Generic)) List(Generic)", "Few(Texts)", "Few(a Texts) List(Generic)").EndsWith(") Texts")
+	tokens = HeaderTokens(Tokenizer(line).Tokens)
+	returned = tokens.ReturnType
+	narrowed = Return(returned, tokens.ParameterTypes, Instantiation(types).Arguments(name))
+	written = " " + Write(returned, line)
+	parts = header.Split(written)
+	isSame = narrowed is returned or parts.Length < 2
+	isSame then header else Text.Combine(parts.Slice(0, parts.Length - 1), written) + " " + narrowed + parts.Last
+Spell(names Texts) Texts
+	OpenElements.Spell(("Wrapped(Halver)s", "Texts")) is (Narrow, "Texts")
+	for names
+		value.EndsWith(")s") then listed + value.Substring(0, value.Length - 1) + ")" else value
+Write(type Text, line Text) Text
+	Sample.Write("Wrappeds", "Go(all List(Wrapped))") is "List(Wrapped)"
+	Sample.Write("Wrappeds", "Go(wrappeds)") is "Wrappeds"
+	isSpelled = line.IndexOf(" " + type) < 0 and types.IsPlural(type)
+	isSpelled and line.IndexOf(listed) > 0 then listed + types.ElementType(type) + ")" else type

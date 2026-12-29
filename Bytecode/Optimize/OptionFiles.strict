@@ -1,0 +1,30 @@
+has folder Text
+has package = "Strict/"
+has packages = Dictionary(Text, Text)
+has typeNames = List(Text)
+has paths = Dictionary(Text, Text)
+constant opcode = "Opcode"
+constant examples = "Strict/Examples/"
+constant extension = ".strict"
+constant Inside = OptionFiles("Compiler", "Strict/Compiler/", Dictionary(Text, Text), (examples + opcode, "Strict/Color"))
+Read(kind Text) Texts
+	OptionFiles("Examples").Read("Resolution").Length > 0
+	Inside.Read(opcode).Length > 0 and Inside.Read("Missing").Length is 0
+	path = Find(kind)
+	path is "" then List(Text) else File(path).ReadLines
+Find(kind Text) Text
+	Inside.Find(opcode) is "./Examples/Opcode.strict"
+	Inside.Find("Release") is "Compiler/Release.strict"
+	Inside.Find("Color") is "" and Inside.Find("Missing") is ""
+	beside = folder + "/" + kind + extension
+	if File(beside).Exists
+		return beside
+	name = MethodHeaders.FindPackage(packages, typeNames, package + kind, kind)
+	path = name is in paths then paths(name) else (name is "" then "" else "./" + name.Substring(7) + extension)
+	File(Path(path).PathOnly.text + "/Any.strict").Exists or File(path).Exists is false then "" else path
+Within(kind Text) OptionFiles
+	Inside.Within(opcode).folder is "./Examples"
+	Inside.Within(opcode).package is examples
+	name = MethodHeaders.FindPackage(packages, typeNames, package + kind, kind)
+	holding = name is "" then package else name.Substring(0, name.Length - kind.Length)
+	OptionFiles(value, folder = Path(Find(kind)).PathOnly.text, package = holding)

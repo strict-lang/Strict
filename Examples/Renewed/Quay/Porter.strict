@@ -1,0 +1,13 @@
+has number
+Least Number
+	Porter(1).Least is 1
+	(Sack(3), Sack(number)).Maximum.weight
+Told Text
+	Porter(3).Told is "1: quay 3"
+	Rack(1).Show(Sack(number))
+Carried Number
+	Porter(3).Carried is 6
+	Carry(Sack(number))
+Carry(haul) Number
+	Porter(3).Carry(Sack(2)) is 4
+	haul.Load

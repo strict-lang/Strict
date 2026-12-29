@@ -1,0 +1,12 @@
+has count Number
+Marks Texts
+	Chalked(2).Marks is ("3", "4")
+	mutable marks = List(Text)
+	for (count, 3)
+		marks = marks + (value + 1)
+	marks
+Ended Texts
+	Chalked(2).Ended is ("a", "2")
+	mutable ended = List(Mutable(Text)) + "a"
+	ended = ended + count
+	ended

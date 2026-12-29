@@ -1,0 +1,39 @@
+has name Text
+constant crates = "Strict/List(Barn/Crate)"
+constant strict = "Strict/"
+Folder Text
+	FolderName("Strict/Barn/Crate").Folder is "Strict/Barn/"
+	FolderName(crates).Folder is strict
+	FolderName("Crate").Folder is ""
+	open = name.IndexOf("(")
+	plain = open < 0 then name else name.Substring(0, open)
+	plain.Substring(0, plain.LastIndexOf("/") + 1)
+Owner Text
+	FolderName("Strict/Shelf|Barn/Crate").Owner is "Strict/Shelf"
+	FolderName(crates).Owner is crates
+	name.Split("|").First
+Bare Text
+	FolderName("Strict/Shelf|Barn/Crate").Bare is "Strict/Shelf"
+	FolderName(crates).Bare is "Strict/List(Crate)"
+	FolderName("Strict/Dictionary(Text, List(Barn/Crate))").Bare is "Strict/Dictionary(Text, List(Crate))"
+	FolderName("Through(Barn/Crate, Number)").Bare is "Through(Crate, Number)"
+	FolderName("Strict/Barn/Crate").Bare is "Strict/Barn/Crate"
+	mutable bare = Owner
+	for Placed
+		bare = bare.Replace(value, value.Substring(value.LastIndexOf("/") + 1))
+	bare
+Placed Texts
+	FolderName(crates).Placed is ("Barn/Crate")
+	FolderName("Strict/Dictionary(Barn/Crate, Barn/Crate)").Placed is ("Barn/Crate")
+	FolderName("Strict/Barn/Crate").Placed.Length is 0
+	FolderName("Strict/Shelf|Barn/Crate").Placed is ("Barn/Crate")
+	words = name.Replace("|", "(").Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",")
+	mutable placed = List(Mutable(Text))
+	for Range(1, words.Length)
+		if words(value).IndexOf("/") > 0
+			placed.Add(words(value))
+	placed.Unique
+Full(word Text) Text
+	FolderName(crates).Full("Barn/Crate") is "Strict/Barn/Crate"
+	FolderName(crates).Full("Strict/Barn/Crate") is "Strict/Barn/Crate"
+	word.StartsWith(strict) then word else strict + word

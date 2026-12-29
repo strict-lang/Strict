@@ -120,10 +120,10 @@ PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInferen
 	problem = compile.linker.calls.isChecked then "" else compile.Problem(path)
 	if problem is not ""
 		return List(Text) + (ErrorPrefix + problem)
-	folder = Path(path).PathOnly.text
 	fused = compile.linker.calls.Fuse(path, current.types)
 	generator = Automatic(fused, TypeEntry.ShortName(type), Instantiation(current.types))
-	automatic = generator.Dispatch(methods) + OptionsCodegen(generator, folder).Lines(methods)
+	options = LinkCalls.Options(compile.linker, type, methods, current)
+	automatic = generator.Dispatch(methods) + OptionsCodegen(generator, options).Lines(methods)
 	MemberAverage(type, current.types).Replace(automatic)
 Without(items Texts, excluded Texts) Texts
 	InferenceOrder.Without(("a", "b", "c"), List(Text) + "b") is ("a", "c")

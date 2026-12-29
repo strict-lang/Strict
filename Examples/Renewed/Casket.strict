@@ -1,0 +1,6 @@
+has held Number or Guilders
+has count Number
+Total Number
+	Casket(5, 1).Total is 6
+	Casket(5, 1) to Text is "(5, 1)"
+	held is Number then held + count else count

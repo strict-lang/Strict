@@ -79,7 +79,7 @@ constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
 constant Odd = BranchTypes.Parse("if number % 2")
 constant Ranging = BranchTypes(TypeInference(ListFits.Ranged, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Choosing = Scope(("ranged", "numbers"), ("Range", "Numbers"))
-Issue(node Node, scope Scope, current Scope) Text
+Issue(node Node, scope Scope, current Scope, chosen = "") Text
 	Sizing.Issue(Mixed, Counted, Counted) is Message
 	Sizing.Issue(Same, Counted, Counted) is "" and Sizing.Issue(Failing, Counted, Counted) is ""
 	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is ""
@@ -92,7 +92,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	Picking.Issue(Parse("isReal then check else real"), own, KnownTypes.NoMembers) is ""
 	if node.Kind is not NodeKind.Binary or node.text is not Keyword.Else or node.children(0).text is not Keyword.Then
 		return ""
-	thenType = Then(node.children(0), scope, current)
+	thenType = chosen is "" then Then(node.children(0), scope, current) else chosen
 	elseType = inference.TypeOf(node.children(1), ErrorNarrowing(inference).Inside(node, 1, scope, current), current)
 	checks = ArgumentTypes(inference)
 	isMismatch = checks.IsMismatch(elseType, thenType) or checks.IsMismatch(thenType, elseType)
@@ -135,13 +135,14 @@ Common(node Node, first Text, scope Scope, current Scope) Text
 	Narrowing.Common(Parse("true then small else small"), "Byte", Small, Small) is "Byte"
 	constant loose = Scope(("small", ScopeMarker.General), ("Byte", "true"))
 	Narrowing.Common(Parse("true then small else \"a\""), "Byte", loose, Small) is TypeName.Any
+	Narrowing.Common(Parse("true then \"a\" else 300"), TypeName.Number, loose, Small) is TypeName.Number
 	mutable common = first
 	for Range(1, node.children.Length)
 		type = inference.TypeOf(node.children(value), scope, current)
 		wide = Steps(List(Text)).Widen(type, inference.types)
 		isWide = common is not type and Steps(List(Text)).Widen(common, inference.types) is wide
 		common = isWide then wide else Share(common, type)
-	isSure = common is not first or scope.TypeOf(ScopeMarker.General) is "" or Issue(node, scope, current) is ""
+	isSure = common is not first or scope.TypeOf(ScopeMarker.General) is "" or Issue(node, scope, current, first) is ""
 	isSure then common else TypeName.Any
 Couple(node Node, scope Scope, current Scope) Text
 	Picking.Couple(Parse("(RealCheck, MockCheck)"), Counted, Counted) is "Checkers"

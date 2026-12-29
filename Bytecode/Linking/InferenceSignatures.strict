@@ -67,7 +67,7 @@ UnpackShared(content Text, files Texts, stamps Numbers) TypeInference slow
 		return InferenceDisk.Empty
 	positions = Positions(texts.Slice(0, meta(2)), meta, files, stamps)
 	positions.Length is files.Length then ValidShared(texts, meta, files, positions) else InferenceDisk.Empty
-ValidShared(texts Texts, meta Numbers, files Texts, positions Numbers) TypeInference
+ValidShared(texts Texts, meta Numbers, files Texts, positions Numbers) TypeInference slow
 	Sample.ValidShared(
 		("a", "A/B", "A", "A", "A", "A"), (5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), List(Text) + "b", zeroList
 	) is InferenceDisk.Empty
@@ -123,9 +123,8 @@ BuildChoices(sources Texts, files Texts) List(Texts)
 		bySource(value)
 UniqueChoices(unique Texts, files Texts) List(Texts)
 	orderSample.UniqueChoices(List(Text) + InferenceOrder.Trials(0), InferenceOrder.Trials).Length is 1
-	disk = InferenceDisk(root)
 	for unique
-		disk.ChosenFiles(value, files)
+		ClashCheck.Chosen(root, value, files)
 CacheKeys(choices List(Texts), files Texts) Texts
 	orderSample.CacheKeys(List(Texts) + InferenceOrder.Trials, InferenceOrder.Trials) is List(Text) + ""
 	disk = InferenceDisk(root)

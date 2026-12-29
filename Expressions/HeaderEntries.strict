@@ -5,7 +5,8 @@ constant Adding = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number) Number").T
 constant Defaulting = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number, y List(Text) = List(Text), z = Basis.None)").Tokens))
 constant Pair = HeaderEntries(HeaderTokens(Tokenizer("A(x Number, y Text)").Tokens))
 constant typesText = " types"
-constant Open = (TypeName.Generic, TypeName.Any, "Generics", "List(Generic)")
+constant listOf = "List("
+constant Open = (TypeName.Generic, TypeName.Any, "Generics", "List(Generic)", "Dictionary(Generic, Generic)")
 Parameters Scope
 	HeaderEntries(HeaderTokens(Tokenizer("Merged Numbers slow").Tokens)).Parameters.TypeOf("Merged slow") is "Slow"
 	Mutating.Parameters.TypeOf("Add mutable") is "Mutable"
@@ -89,8 +90,17 @@ Prefer(raw Texts, resolved Texts) Texts
 	Adding.Prefer(List(Text) + "Shape", List(Text) + "Generic") is ("Shape")
 	Adding.Prefer(List(Text) + "Numbers", List(Text) + "Any") is ("Numbers")
 	Adding.Prefer(List(Text) + "Texts", List(Text) + "List(Generic)") is ("Texts")
+	Adding.Prefer(List(Text) + "Wrapped(Halver)s", List(Text) + "Wrappeds") is ("Wrapped(Halver)s")
+	Adding.Prefer(List(Text) + "Dictionary(Text, Number)", List(Text) + Open.Last).First.EndsWith("Number)")
 	for raw
-		value.StartsWith(resolved(index) + "(") or resolved(index) is in Open then value else resolved(index)
+		IsInstance(value, resolved(index)) or resolved(index) is in Open then value else resolved(index)
+IsInstance(raw Text, resolved Text) Boolean
+	HeaderEntries.IsInstance("Wrapped(Halver)", "Wrapped") and HeaderEntries.IsInstance("Wrapped(Halver)s", "Wrappeds")
+	HeaderEntries.IsInstance("Wrapped(Halver)s", "List(Wrapped)") and HeaderEntries.IsInstance("Texts", "Texts") is false
+	HeaderEntries.IsInstance("Dictionary(Text, Wrapped(Halver))", "Dictionary(Text, Wrapped)")
+	spelled = raw.EndsWith(")s") then listOf + raw.Substring(0, raw.Length - 1) else raw
+	open = resolved.Replace(")", "") + "("
+	spelled.StartsWith(open) or spelled.StartsWith(listOf + open.Replace("s(", "("))
 SplitTypes(text Text) Texts
 	Adding.SplitTypes("Text,Dictionary(Text, TypeEntry)") is ("Text", "Dictionary(Text, TypeEntry)")
 	Adding.SplitTypes("Combat/Match,Profile") is ("Combat/Match", "Profile")

@@ -7,6 +7,19 @@ has imports Texts
 constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
 constant IsPlain = NamedFiles.IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
 constant elsewhere = "./A/Choice.strict"
+constant sold = MethodEntry(
+	"Sell(Mug)",
+	List(MemberEntry) + MemberEntry("mug", "Strict/A/Mug", List(InstructionEntry), false),
+	"None",
+	List(InstructionEntry)
+)
+constant selling = MethodEntry(
+	"Run",
+	List(MemberEntry),
+	"None",
+	List(InstructionEntry) + InstructionEntry.Invoke(1, ("Strict/Shop", "Sell(Mug)", "None", "mug"), 0, -1)
+)
+constant shop = TypeEntry("Strict/Shop", List(MemberEntry), (MethodEntry.HelloRun, sold))
 constant Written = "./obj/output/Choice.strict"
 constant Based = TypeSource.Root + "/Choice.strict"
 constant Later = "./obj/output/obj/Choice.strict"
@@ -83,3 +96,72 @@ IsExternal(short Text, packages Texts) Boolean
 		if TypeFolders.FileType(value) is short and folder is not ownFolder and folder is not TypeSource.Root
 			return folder is not in packages
 	false
+Apart(methods Texts) Texts
+	ClashCheck.Apart(("Show(Barn/Crate)", "Show(Crate)", "to Text")) is ("Show(Barn/Crate)")
+	for methods
+		if FolderName(value).Placed.Length > 0
+			value
+Compile(compile LinkCompile, type Text, methods List(Texts)) TypeEntry slow
+	constant known = (List(Text) + "Log", List(Text))
+	ClashCheck.Compile(LinkCompile.Sample, "Strict/Logger", known).methods.First.Name is "Log"
+	mutable entry = compile.Compile(type, methods.First)
+	for methods.Last
+		placed = FolderName(value)
+		made = compile.Compile(type + "|" + Text.Combine(placed.Placed, ","), List(Text) + placed.Bare)
+		mutable named = entry.methods
+		for made.methods
+			named.Add(MethodEntry(value, Name = outer.value))
+		entry = TypeEntry(entry, methods = named)
+	entry
+Fitting(own TypeEntry, packages Dictionary(Text, Text)) TypeEntry
+	ClashCheck.Fitting(shop, Dictionary(("Mug", "Strict/A/Mug"))) is shop
+	ClashCheck.Fitting(shop, Dictionary(("Mug", "Strict/B/Mug"))).methods is List(MethodEntry) + MethodEntry.HelloRun
+	mutable fitting = List(Mutable(MethodEntry))
+	for own.methods
+		if IsPlaced(value, packages) and (value.Name.IndexOf("(") < 0 or IsFitting(value, packages))
+			fitting.Add(value)
+	fitting.Length is own.methods.Length then own else TypeEntry(own, methods = fitting)
+IsFitting(method MethodEntry, packages Dictionary(Text, Text)) Boolean
+	ClashCheck.IsFitting(sold, Dictionary(("Mug", "Strict/A/Mug")))
+	ClashCheck.IsFitting(sold, Dictionary(("Mug", "Strict/B/Mug"))) is false
+	ClashCheck.IsFitting(MethodEntry(sold, Name = "Sell(Text)"), Dictionary(("Text", "Strict/Text")))
+	ClashCheck.IsFitting(MethodEntry(sold, Name = "Sell(Jug)"), Dictionary(("Jug", "Strict/A/Jug"))) is false
+	stored = TypeEntry("", List(MemberEntry), List(MethodEntry) + method).RawNames
+	for Words(method.Name)
+		full = value is in packages then packages(value) else value
+		if FolderName(full).Folder is not in ("", "Strict/") and full is not in stored
+			return false
+	true
+IsPlaced(method MethodEntry, packages Dictionary(Text, Text)) Boolean
+	constant twins = Dictionary((MethodHeaders.Twin, "Mug"), (MethodHeaders.Twin + "Mug", "Mug"))
+	ClashCheck.IsPlaced(selling, Dictionary(("Mug", "Strict/A/Mug"))) and ClashCheck.IsPlaced(selling, twins) is false
+	ClashCheck.IsPlaced(MethodEntry.HelloRun, twins)
+	if MethodHeaders.Twin is not in packages
+		return true
+	for entry, name in method.instructions, entry.texts
+		if name.IndexOf("(") > 0 and IsTwin(name, packages)
+			return false
+	true
+IsTwin(name Text, packages Dictionary(Text, Text)) Boolean
+	constant pair = Dictionary((MethodHeaders.Twin + "Mug", "Mug"))
+	ClashCheck.IsTwin("Sell(Mugs)", pair) and ClashCheck.IsTwin("Sell(A/Mug)", pair) is false
+	for Words(name)
+		single = value.EndsWith("s") then value.Substring(0, value.Length - 1) else value
+		if MethodHeaders.Twin + value is in packages or MethodHeaders.Twin + single is in packages
+			return true
+	false
+Words(name Text) Texts
+	ClashCheck.Words("Sell(List(Mug), Text)") is ("List", "Mug", "Text")
+	name.Substring(name.IndexOf("(") + 1).Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",") - ""
+Traits(linker Linker) TraitLinks
+	ClashCheck.Traits(Linker.Hello) is TraitLinks(Linker.Hello.main.inference, "Strict")
+	main = linker.main
+	links = TraitLinks(main.inference, Path(main.fullName).PathOnly.text)
+	MethodHeaders.Twin is in main.packages then links.Placed(main.typeNames) else links
+Chosen(root Text, source Text, files Texts) Texts slow
+	constant crates = ("./A/Crate.strict", "./B/Crate.strict", "./List.strict")
+	ClashCheck.Chosen(".", "./List.strict", crates) is crates
+	ClashCheck.Chosen(".", "./List.strict|./B/Crate.strict", crates) is (crates(1), crates(0), crates.Last)
+	placed = source.Split("|")
+	ahead = placed.Slice(1, placed.Length - 1)
+	ahead + (InferenceDisk(root).ChosenFiles(placed.First, files) - ahead)

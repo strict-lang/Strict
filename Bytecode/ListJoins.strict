@@ -2,6 +2,14 @@ has values ValueCodegen
 constant Plain = ListJoins(ValueCodegen.Plain)
 constant changing = " changing"
 constant edits = ("Add", "Remove")
+constant valueless = (
+	NodeKind.For,
+	NodeKind.If,
+	NodeKind.Return,
+	NodeKind.Body,
+	NodeKind.Declaration,
+	NodeKind.Reassignment
+)
 constant renewed = BodyParser(ListCodegen.Taking, "\tvalues = values.Add(4)").Method(1).children(0)
 constant adding = Node(NodeKind.MethodCall, "Add", (Node(NodeKind.Identifier, "values"), Node(NodeKind.Number, "4")))
 constant Split = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))").Block(1, 1)
@@ -100,6 +108,13 @@ Tell(node Node, wanted Text, block CodeBlock) Node
 	isTold = isTexts and types.ElementType(source) is in (TypeName.Number, TypeName.Boolean)
 	told = isTold then Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, wanted)), node.line) else node
 	wanted is TypeName.Text then told else Own(told, block)
+Element(node Node, collection Text, block CodeBlock) Node
+	Plain.Element(ValueCodegen.One, "Texts", CodeBlock.Empty) to Text is "1 to Text"
+	Plain.Element(ValueCodegen.One, "Numbers", CodeBlock.Empty) is ValueCodegen.One
+	kind = values.inference.types.ElementType(collection)
+	if kind is TypeName.Text and values.TypeOf(node, block) is TypeName.Number
+		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, kind)), node.line)
+	ConversionCodegen(values).Convert(node, kind, block)
 Own(node Node, block CodeBlock) Node
 	Plain.Own(Letters, Spelled).Kind is NodeKind.Converted and Plain.Own(Letters, CodeBlock.Empty) is Letters
 	constant kept = Node(NodeKind.Identifier, "kept")
@@ -110,6 +125,14 @@ Own(node Node, block CodeBlock) Node
 		return Node(node.Kind, node.text, (Own(node.children(0), block), Own(node.children(1), block)), node.line)
 	constant letter = Node(NodeKind.Identifier, Implicit.Value)
 	IsView(node, block) then Node(NodeKind.Converted, "Characters", (node, letter), node.line) else node
+Return(node Node, wanted Text, block CodeBlock) Node
+	Plain.Return(adding, "", CodeBlock.Empty) is adding
+	Plain.Return(Letters, TypeName.Text, Spelled) is ConversionCodegen.Plain.Want(Letters, TypeName.Text, Spelled)
+	isValue = node.Kind is not in valueless
+	issue = isValue then InstanceCheck(values.inference).Return(node, block.scope, values.methods, wanted) else ""
+	if issue is not ""
+		return Error(issue + ", " + values.target.TypeName + ".strict:line " + node.line)
+	ConversionCodegen(values).Want(node, wanted, block)
 IsView(node Node, block CodeBlock) Boolean
 	Plain.IsView(Letters, Spelled) and Plain.IsView(Letters.children.First, Spelled) is false
 	if node.Kind is NodeKind.Member and node.text is "characters"

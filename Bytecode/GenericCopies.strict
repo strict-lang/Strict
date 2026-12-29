@@ -104,13 +104,27 @@ Sources(wanted Text) List(TypeEntry)
 	for types
 		if value.Name.IndexOf("(") > 0 and Flat(Unwrap(value.Name)) is flat
 			value
+Ahead(wanted Text, sources List(TypeEntry)) List(TypeEntry)
+	Sample.Ahead("Strict/List(Two_B_Choice)", Sample.types) is (FarRows, Rows)
+	Sample.Ahead(Rows.Name, Sample.types) is Sample.types
+	mutable exact = List(Mutable(TypeEntry))
+	mutable alike = List(Mutable(TypeEntry))
+	for sources
+		if KindTexts(forms).Spell(Unwrap(value.Name)) is wanted
+			exact.Add(value)
+		else
+			alike.Add(value)
+	exact + alike
 Copy(wanted Text, sources List(TypeEntry)) TypeEntry
 	Sample.Copy("Strict/List(Two_B_Choice)", Sample.types).methods.Length is 2
 	Sample.Copy("Strict/List(Two_B_Choice)", (Rows, Rows)).methods.Length is 1
 	texts = KindTexts(Assign(Used(wanted)))
 	mutable methods = List(Mutable(MethodEntry))
-	for source, method in sources, texts.Entry(source).methods
-		if method is not in methods
+	mutable headers = List(Mutable(Text))
+	for source, method in Ahead(wanted, sources), texts.Entry(source).methods
+		header = method.Name + "(" + Text.Combine(method.ParameterNames)
+		if header is not in headers
+			headers.Add(header)
 			methods.Add(method)
 	TypeEntry(texts.Entry(sources.First), Name = wanted, methods = methods)
 Assign(used Texts) Dictionary(Text, Text)

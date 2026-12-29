@@ -1,0 +1,5 @@
+has across Number
+has down Number
+Area Number
+	Guilder(3, 4).Area is 12
+	across * down

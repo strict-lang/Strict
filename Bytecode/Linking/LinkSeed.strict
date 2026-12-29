@@ -154,8 +154,7 @@ Extra(round LinkRound, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	Sample.Extra(LinkRound.Single, EmptyMap).Length is 0
 	floorSeed.Extra(flooring, EmptyMap)("Strict/Number") is ("Floor")
 	invoked = MethodGroups.UniqueTexts(round.Targets)
-	folder = Path(linker.main.fullName).PathOnly.text
-	traited = TraitLinks(linker.main.inference, folder).Implementers(invoked, round.entries)
+	traited = ClashCheck.Traits(linker).Implementers(invoked, round.entries)
 	extra = traited + round.Forward(invoked + traited)
 	extra.Length is 0 then EmptyMap else Add(linker.BaseTypes(List(Text), extra), linker.UsedMethods(extra), used)
 AsRound(base LinkRound, used Dictionary(Text, Texts)) LinkRound
@@ -238,4 +237,5 @@ Targets(current TypeEntry, invoked Texts = List(Text), hasInvoked = false) Texts
 	name = current.Name.IndexOf("/") < 0 then linker.main.fullName else current.Name
 	calls = hasInvoked then invoked else current.Invoked
 	unique = MethodGroups.UniqueTexts(current.UsedTypes)
-	linker.BaseTypes(linker.Elements(unique, name.Substring(0, name.LastIndexOf("/"))), calls)
+	folder = FolderName(name).Folder
+	linker.BaseTypes(linker.Elements(unique, folder.Substring(0, folder.Length - 1)), calls)

@@ -57,7 +57,7 @@ Absents(compile LinkCompile, fresh Texts) List(Texts)
 ReadPrepared(compile LinkCompile, fresh Texts, absents List(Texts)) List(Texts) slow
 	for fresh
 		type = Signature(value).Type
-		lines = InferenceOrder.PreparedLines(compile, type, absents(index), Infer(compile, type))
+		lines = InferenceOrder.PreparedLines(compile, FolderName(type).Bare, absents(index), Infer(compile, type))
 		IsReady(compile, value, absents(index)) then lines else List(Text)
 Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)) List(TypeEntry)
 	constant empty = List(Texts) + List(Text)
@@ -69,7 +69,10 @@ Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)
 		absent = absents(index)
 		infer = Infer(compile, type)
 		whole = Linker.IsChecking or IsWhole(value) and compile.Own(type).Name is ""
-		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, infer, whole) else Unknown
+		if ClashCheck.Apart(absent).Length > 0
+			compile.Compile(type, absent)
+		else
+			IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, infer, whole) else Unknown
 Infer(compile LinkCompile, type Text) TypeInference
 	Single.Infer(LinkCompile.Sample, "Strict/Logger") is Linker.Sample.main.inference
 	constant empty = LinkCompile(Linker.Sample, Dictionary(("Strict/Logger", TypeInference.NoInference)))

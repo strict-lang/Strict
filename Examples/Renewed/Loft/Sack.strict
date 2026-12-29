@@ -1,0 +1,8 @@
+has label Text
+has Haul
+Load Number
+	Sack("ab").Load is 2
+	label.Length
+to Text
+	Sack("a") to Text is "loft a"
+	"loft " + label

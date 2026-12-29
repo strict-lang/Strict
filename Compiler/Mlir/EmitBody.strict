@@ -130,6 +130,10 @@ Emit(position Number, hasHanded = true) Texts
 	hasHanded then HandedArguments(function, position).Wrap(packed) else packed
 CoreEmit(position Number, kind Number) Texts
 	Counted.CoreEmit(0, InstructionType.LoadConstantToRegister).Length > 0
+	EmitBody(LostMember.Holding.function).CoreEmit(2, InstructionType.Invoke) is (LostMember.Holding.Issue)
+	lost = LostMember(function, position).Issue
+	if lost is not ""
+		return List(Text) + lost
 	if kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
 		return Calls(function, position).Emitted
 	lists = ItemLists(function, position)

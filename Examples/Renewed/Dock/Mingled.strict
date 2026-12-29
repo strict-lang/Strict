@@ -1,0 +1,14 @@
+has number
+has Haul
+Load Number
+	Mingled(3).Load is 9
+	number * number
+Tell(haul, amount Number or Text) Number
+	Mingled.Tell(Mingled(2), 9) is 18
+	Mingled.Tell(Mingled(2), "abc") is 7
+	(amount is Number then amount + 5 else amount.Length) + haul.Load
+Stack(haul, amount Number or Text) Number
+	Mingled.Stack(Mingled(2), 9) is 17
+	Mingled.Stack(Mingled(2), "abc") is 7
+	rows = ((8, amount is Number then amount + 4 else amount.Length), (5, 1))
+	rows(0)(1) + haul.Load

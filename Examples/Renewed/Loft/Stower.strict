@@ -1,0 +1,13 @@
+has word Text
+Last Text
+	Stower("b").Last is "b"
+	(Sack("a"), Sack(word)).Last.label
+Told Text
+	Stower("a").Told is "1: loft a"
+	Rack(1).Show(Sack(word))
+Carried Number
+	Stower("abc").Carried is 3
+	Carry(Sack(word))
+Carry(haul) Number
+	Stower("a").Carry(Sack("ab")) is 2
+	haul.Load
