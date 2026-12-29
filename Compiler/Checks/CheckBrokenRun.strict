@@ -105,6 +105,15 @@ constant TestCommand = "test \""
 constant LongFile = "/Longer.strict"
 constant Longer = ("Letters Text", "\tLonger.Letters is \"\"", "\t\"ab\".Repeat(400)")
 constant kept = 250
+constant Half = (
+	"has number",
+	"Good Number",
+	"\tHalf(3).Good is 3",
+	"\tnumber",
+	"Bad Number",
+	"\tHalf(3).Bad is 3",
+	"\tnumber + missingName"
+)
 constant RestartedFile = "/Restarted.strict"
 constant Restarted = (
 	"Again Number native",
@@ -124,7 +133,7 @@ Run Number
 	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
 	passed = CheckSame(folder, PassingName, PassingExpected)
 	found = refused + same + failed + passed + CheckSame(folder, MakingName, MakingExpected) + CheckRestarted(folder)
-	shown = CheckLonger(folder, "unit") + CheckLonger(folder, "native")
+	shown = CheckLonger(folder, "unit") + CheckLonger(folder, "native") + CheckHalf(folder)
 	Directory.Delete(folder)
 	if found + shown is not ""
 		return Error(found + shown + " with " + CheckTests.Tool)
@@ -168,6 +177,13 @@ CheckUndeclared(folder Text) Text slow
 CheckRestarted(folder Text) Text slow
 	ran = Process.RunTool(CheckTests.Tool, TestCommand + folder + RestartedFile + "\" native", seconds)
 	ran.exitCode is not 0 and RestartedExpected is in ran.Output then "" else "RestartedAccepted: " + ran.Output
+CheckHalf(folder Text) Text slow
+	path = folder + "/Half.strict"
+	File(path).Write(Half)
+	ran = Process.RunTool(CheckTests.Tool, "test " + path + " native", seconds)
+	last = ran.Output.Trim.Lines.Last
+	isNamed = last.StartsWith("Only the methods without an error") and "NameNotFound: missingName" is in ran.Output
+	ran.exitCode is not 0 and isNamed then "" else "HalfTestedPassed: " + ran.Output
 HasShortened(printed Text) Boolean
 	CheckBrokenRun.HasShortened("got: \"" + "ab".Repeat(kept) + "...")
 	CheckBrokenRun.HasShortened("got: \"" + "ab".Repeat(kept + 1)) is false

@@ -106,16 +106,17 @@ TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = Emi
 	built = Compile(path, root, true, isCounting, sources, emission)
 	if built is not Error
 		return RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
-	if built is not Error(noTypesCompiled) or Directory.Exists(path)
-		return built
-	recovered = BrokenMethods(FileCompiler(false, selection), path, root).Recover("", sources).entries
+	isBroken = built is Error(noTypesCompiled) and Directory.Exists(path) is false
+	broken = BrokenMethods(FileCompiler(false, selection), path, root)
+	recovered = isBroken then broken.Recover("", sources).entries else List(TypeEntry)
 	if recovered.Length is 0
 		return built
 	mutable healthy = NativeBuild(value, gated = recovered)
 	healthy.Compile(path, root, true, isCounting, sources, emission)
-	code = healthy.RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	code = 1 + healthy.RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	logger.Log("Only the methods without an error were tested in " + path)
 	File(Output(path, false) + mlirExtension).Delete
-	1 + code
+	code
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
 	NativeBuild(isWeb = true).Device("module {\n" + GpuEmit.Marker + "\n  x\n}", "Web", ".").Length > 0
