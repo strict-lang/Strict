@@ -18,7 +18,6 @@ constant lockExtension = ".lock"
 constant optionsExtension = ".nativecache"
 constant cut = "obj/output/Cut.o"
 constant cutHeader = "obj/output/Cut.h"
-constant keptSeconds = 60
 constant leftLock = "obj/output/Left.lock"
 constant leftInput = "obj/output/Left.h"
 constant versioned = "obj/output/Versioned.dll"
@@ -97,20 +96,8 @@ Version(library Text) Text slow
 		return version
 	File(building).Write(File(library).ReadBytes)
 	ignore(File(building).Rename(version))
-	Sweep(base, extension)
+	LibraryCopies(base, extension).Sweep(version)
 	version
-Sweep(base Text, extension Text) slow
-	File("obj/output/Swept.v1.dll").Write("") is not Error and Adding.Sweep("obj/output/Swept", ".dll") is not Error
-	File("obj/output/Swept.v1.dll").Exists
-	for Directory.Files(Path(base).PathOnly.text, Path(base).FileName.text + ".*" + extension)
-		if IsLeftover(value.Substring(base.Length + 1)) and Time.Now - File(value).Modified > keptSeconds
-			File(value).Delete
-IsLeftover(name Text) Boolean
-	Adding.IsLeftover("v1798081.dll") and Adding.IsLeftover("old99.dll") and Adding.IsLeftover("12.dll")
-	(Adding.IsLeftover("extra.dll") or Adding.IsLeftover("v.dll")) is false
-	first = name.Split(".").First
-	digits = first.StartsWith("old") then first.Substring(3) else first.StartsWith("v") then first.Substring(1) else first
-	digits is not "" and digits to Number is not Error
 Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Objects(NativeSources.Adding.Files, Platform.Current, ".", "") is (AdderObject)
 	Directory.Create(probeDir + "/sub") is not Error and File(probeH).Write(probeVal1) is not Error

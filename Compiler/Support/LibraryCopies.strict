@@ -1,0 +1,31 @@
+has base Text
+has extension Text
+constant KeptSeconds = 21600
+constant swept = LibraryCopies("obj/output/Swept", ".dll")
+constant made = "obj/output/Swept.v1.dll"
+Sweep(current Text) slow
+	File(made).Write("") is not Error and swept.Sweep(made) is not Error and File(made).Exists
+	copies = Directory.Files(Path(base).PathOnly.text, Path(base).FileName.text + ".*" + extension)
+	dates = Dates(copies)
+	for copies
+		isOld = value is not current and IsLeftover(value.Substring(base.Length + 1))
+		if isOld and IsUnneeded(dates(index), dates, Time.Now)
+			File(value).Delete
+Dates(copies Texts) Numbers slow
+	swept.Dates("obj/output/Missing.v1.dll") is (0)
+	for copies
+		File(value).Exists then File(value).Modified else 0
+IsUnneeded(created Number, dates Numbers, now Number) Boolean
+	swept.IsUnneeded(100, (100, 200), 200 + KeptSeconds) is false
+	swept.IsUnneeded(100, (100, 200), 201 + KeptSeconds)
+	swept.IsUnneeded(200, (100, 200), 900 + KeptSeconds) is false
+	for dates
+		if value > created and now - value > KeptSeconds
+			return true
+	false
+IsLeftover(name Text) Boolean
+	swept.IsLeftover("v1798081.dll") and swept.IsLeftover("old99.dll") and swept.IsLeftover("12.dll")
+	(swept.IsLeftover("extra.dll") or swept.IsLeftover("v.dll")) is false
+	first = name.Split(".").First
+	digits = first.StartsWith("old") then first.Substring(3) else first.StartsWith("v") then first.Substring(1) else first
+	digits is not "" and digits to Number is not Error
