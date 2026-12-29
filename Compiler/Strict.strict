@@ -48,12 +48,11 @@ Run(arguments Texts) Number
 	unserved = stepping.IsKept then 0 else target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(
 		resident.root
 	).Forward(passed)
-	finished = stepping.Finish(target.Seed(arguments, later.Finish(
+	stepping.Finish(target.Seed(arguments, later.Finish(
 		unserved is Forwarding.Ended then 1 else unserved is Error then CommandLimit(passed).Finish(
 			Log(passed).code
 		) else unserved
 	)))
-	finished is StepRequest.Refused then Run(arguments) else finished
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is coordinatorText
 		mutable coordinator = Coordinator
@@ -228,8 +227,8 @@ Check(checker ValidateCheck, rest Texts) Number slow
 		return GroupCheck(rest(1)).RunFile(rest(0), rest(2) is GroupCheck.RulesMode)
 	targets = (List(Text) + rest(0)) + (rest.Slice(2, rest.Length - 2) - Command.Full)
 	if targets.Length > 1
-		return GroupCheck(rest(1)).Run(targets)
-	LoopHints(targets.First).Report(checker.Run(targets.First, rest(1)))
+		return GroupCheck(rest(1), way = StepRequest(rest).Way).Run(targets)
+	LoopHints(targets.First).Report(checker.Run(targets.First, rest(1), StepRequest(rest).Way))
 Examine(rest Texts, last Answer) Answer slow
 	"nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Nightly(rest Texts) Number slow

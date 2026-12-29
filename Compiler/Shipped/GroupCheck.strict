@@ -1,5 +1,6 @@
 has root Text
 has cached = Dictionary(Text, Number)
+has way = TestWay
 constant BatchMode = "batch"
 constant RulesMode = "validate-batch"
 constant wholeVar = "STRICT_WHOLE_CHECK"
@@ -75,7 +76,7 @@ Run(targets Texts) Number slow
 	Phases.Ask("Ran the rules of " + files.Length + filesText, started)
 	untested = Execute.Stale(files)
 	before = Process.Elapsed
-	total = issues + (untested.Length > 0 then Folders.Verify(untested, root) else 0)
+	total = issues + (untested.Length > 0 then Folders.Verify(untested, root, true, way) else 0)
 	Phases.Ask("Ran the tests of " + untested.Length + filesText, before)
 	if total > 0
 		RuleQuarter(root, files).Forget(files)
@@ -86,7 +87,7 @@ Try(files Texts) Number slow
 	GroupCheck(".").Try(List(Text) + "obj/output/Batch/Red.strict") > 0
 	logger.Capture(false).IndexOf("tests failed in obj/output/Batch/Red") < 0
 	before = logger.Capture(true)
-	failed = Folders.Verify(files, root)
+	failed = Folders.Verify(files, root, true, way)
 	ignore(logger.Capture(false))
 	if before is not ""
 		logger.Log(before)

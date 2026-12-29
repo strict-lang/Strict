@@ -24,7 +24,7 @@ MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of
 Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game commands from the game checkout.
 ```
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
-strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. STRICT_RUN=vm takes the older VM, also for -c. strict test of a file or a folder runs in the new one as well, mutations and candidates too. Without a name, with . or a folder it takes the program strict build takes there
+strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. Without a name, with . or a folder it takes the program strict build takes there
 strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
 strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run
 strict test Examples/Sum.strict Run       explicitly run the tests of one method
@@ -129,7 +129,7 @@ logger.Log((res.exitCode to Text) + ":" + res.Output.Trim)
 - If a file has only slow tests and no failed one, its tests run once more alone at the end. If they are then within the limit, the line Measured once more alone is printed and the file is green. A really slow test stays red.
 - Shared constants, native library setup and first GPU startup are excluded from the triggering test. Recursive constant access reports RecursiveConstant.
 - Mark integration and IO methods slow. InputOutputMustBeSlow checks transitive IO with exemptions for Run and internal packages. A unit using a small slow fixture must still meet its own budget.
-- Prefer native tests beyond one second. Slow VM tests report from 500 ms and stop after 60 s. Methods check every 4096 steps, report after one CPU second and stop after ten with MethodMustNotRunOverTenSecondsOnTheVm. Run and the test runner are exempt.
+- Prefer native tests beyond one second. Slow VM tests report from 500 ms and stop after 60 s. The VM of strict run stops a test after 30 s. In the older VM methods check every 4096 steps, report after one CPU second and stop after ten with MethodMustNotRunOverTenSecondsOnTheVm. Run and the test runner are exempt.
 - Mark compiled-only test methods native. The VM reports how many it skipped.
 - Builds, checks, VM folder tests, editor checks and traces skip slow fixtures. File tests include slow methods. Select one by name. Native-only tests need native execution.
 - Compiler, Runtime, Bytecode and Expressions count as slow in automatic tests. Explicit unit runs still test unmarked methods.
@@ -161,6 +161,7 @@ An optional second argument names the root, the folder of Strict's base types (d
 
 ## Runtime notes
 
+- Two VMs: `strict run`, `strict test`, mutations, candidates and the tests of `strict build` run the lines the compiler writes for a build, without compiling them (`Compiler/Steps`). The older VM (`Runtime/Execute.strict`) checks every access itself and runs the code of strangers (`strict closed`), nothing else starts it. `STRICT_RUN=vm` selects it for run, test and build to compare both. Code the new VM does not know ends with `strict run, strict test and strict build do not know this yet: ...` and exit code 1.
 - The compiler resolves packages from the nearest repository. See [name lookup](Language.md#rules-worth-knowing).
 - Types are looked up in the current folder (and its sub folders in a project; in a git repository a folder git ignores, like a `Data` folder with user data, is never listed, a new folder that is not ignored counts at once, Strict reads the ignore files itself and asks `git check-ignore` only for a folder a rule may name, the answers are kept in `obj/Strict.folders` until the `.gitignore` of the repository changes), next to `strict` (base types and packages like `Math`), in the projects next to the current one (git repositories only, the folders of their tracked `.strict` files, read in place, never copied; a folder that is no repository or holds no tracked source is not listed; without a Strict next to the current project the projects next to the running `strict` count as well, by their relative path, so both have to be on one drive), then in GitHub repositories linked in the project's README and github.com/strict-lang (downloaded into the project with a `.origin` file).
 - One stated difference between the VM and a build: a build computes `left + right`, `left * right` and the other operators of two 32 bit members in 32 bits, the VM in 64 (`NarrowSum(16777216, 1).Total` in `Examples/Collections/NarrowSum.strict` is 16777217 on the VM and 16777216 built). Rounded to 32 bits both are equal, vector loops of such members are 3 to 20 % faster this way. Where the last digits count declare one of the members as a plain Number.
@@ -184,21 +185,6 @@ An optional second argument names the root, the folder of Strict's base types (d
 One process per OS user (`strict coordinator`) admits GPU and memory jobs. Its port is in `%LOCALAPPDATA%/Strict/coordinator` on Windows and `~/.cache/strict/coordinator` elsewhere, and it also listens on `Peers.Port` when that port is free. A program sends `need`, `holding`, `progress` and `done`; the coordinator answers `go`, `wait`, `free`, `exit` or `refused`. `fit` asks the same admission without taking the machine. `run` executes a command in the same folder and returns its exit code. `STRICT_MACHINE_RAM` and `STRICT_MACHINE_VRAM` replace the measured totals. `strict status` prints the running job. If the coordinator is not there, programs keep the `MachineUse` check and the GPU lock. `Admission` is the decision, with no sockets.
 
 `cancel <job>` and `lost <job>` drop that job and answer `free`, which tells its backend to yield the GPU. A different job id is left running. A failed send, from Ctrl+C or a dropped client, is the same cancel for that connection. `--remote <name>` runs the same arguments, with that flag removed, on one peer. The peers are in `%LOCALAPPDATA%/Strict/peers` on Windows and `~/.config/strict/peers` elsewhere (`Peers.Place`), one line per computer with its name, address and port, as `Lab 192.0.2.2 17431`; without a port it is `Peers.Port`. Without the file there are no peers and `--remote` says what to write where. Nothing is copied; every machine already has the same folders. `--remote any` (also `Any`) stays here when this machine can start now, otherwise the first peer whose `fit` answer is `go` runs the job. If none can, the local `wait` or `refused` answer stands. Ben asks with `Remote.Ben`, which is `any`, when it does not pass a name. H3Video and MossImage stay local unless `--remote` is present. `Placement` is that choice, with no sockets.
-
-### Proposed native fast path
-
-- Flow: `Sampler` / `ProfileReport` identifies hot unchanged methods; a background worker compiles the top-N hot unchanged subgraphs into a small `.dll` under `obj/` keyed by `(source hashes of method + transitive callees, CodegenStamp, settings)` and atomically renames it into place. On `Machine.Execute`/`Invoke`, if the `.dll` for that key is ready, VM calls the cached function pointer; edited methods and unbuilt keys run on the VM immediately with zero wait.
-- VM/native parity:
-  - *Errors & traces*: native `Error` (name + text + line) marshals back to `VmValue.OfError` and feeds `Frame.Trace`.
-  - *Timeouts & `TestBudget`*: pass remaining `deadline` into native `TestBudget` and return `"Timeout"`/`Expired` cleanly.
-  - *`Random` & `Mutable` lists*: pass/return `Random` state explicitly or keep `Random`-using methods VM-only at first; copy-on-write / no shared mutable list aliasing across the VM-native boundary.
-  - *Tracing & memory*: disable native bypass when `isTracing` or `isSampling` is true; free marshaled `VmValue` temporaries on return and keep `strict_gc` roots scoped to the call.
-- Failure modes & tests:
-  1. *Stale `.dll` after callee edit* -> test editing a callee invalidates key and falls back to VM.
-  2. *Marshaling mismatch on `Error`, `Text`, `List(Record)`* -> parity test comparing VM vs `.dll` outputs and error texts.
-  3. *`deadline` / `TestBudget` / `Random` divergence* -> test timeout and seeded `Random` parity.
-  4. *Memory leak across boundary* -> 100k-call boundary loop with flat memory check.
-  5. *Background build race* -> test atomic `.dll` rename and immediate VM execution while build runs.
 
 ## Install
 

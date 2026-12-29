@@ -4,6 +4,18 @@ constant Candidate = "Candidate"
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	Older.Count(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
 	runners.Length is 0 then FileCounts.None else runners.First.Count(types, targets, path, isQuiet)
+Each(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
+	Older.Each(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
+	counted = Count(types, targets, path, isQuiet)
+	if counted.IsEmpty is false or targets.Length <= 1 or runners.Length is 0
+		return counted
+	mutable perFile = List(Number)
+	mutable told = 0
+	for targets
+		alone = Count(types, List(TypeEntry) + value, path, isQuiet)
+		perFile = perFile + alone.perFile
+		told = told + alone.Told
+	FileCounts(perFile, counted.Emission, told)
 Mutate(types List(TypeEntry), path Text, part Text, isWhole Boolean) Texts slow
 	Older.Mutate(List(TypeEntry), "Any.strict", "", true).Length is 0
 	runners.Length is 0 then List(Text) else runners.First.Mutate(types, path, part, isWhole)

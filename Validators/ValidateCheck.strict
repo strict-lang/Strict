@@ -24,7 +24,7 @@ constant strictFiles = "*.strict"
 constant catalog = "./Examples/Worlds/Catalog.strict"
 constant packagesSlot = 6
 constant namesSlot = 7
-Run(folder Text, root Text) Number native
+Run(folder Text, root Text, way = TestWay) Number native
 	Directory.Create("obj/CheckAndTest") is not Error
 	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
 	File(smellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
@@ -46,7 +46,7 @@ Run(folder Text, root Text) Number native
 	KeptWarnings(folder).Tell(parts)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
-	issues = issues + Folders.TestFolder(folder, root)
+	issues = issues + Folders.TestFolder(folder, root, way)
 	Phases.Ask("Ran the tests of " + folder, tested)
 	if partsIssues is 0 and issues > 0
 		RuleQuarter(folder, parts).Forget(isSingle then (single.Length > 0 then single else parts) else parts)

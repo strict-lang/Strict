@@ -93,7 +93,7 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	isFolder = Directory.Exists(path)
 	if File(path).Exists and isFolder is false
 		return Failures(path, Stale(path), root, isQuiet, sources).code
-	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
+	isFolder then FolderServe(value).Serve(path, root).code else 1
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Answer slow
 	isSurvivor and logger.Capture(true) is "" and Execute(isMutating = true).Failures(
 		List(Text) + survivor, List(Text), ".", false
@@ -374,7 +374,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 	tested = targets.Length > 0 then SameNames(types, path).Targets(targets, unique) else List(
 		TypeEntry
 	) + unique.First
-	counted = way.Count(unique, tested, path, isQuiet)
+	counted = way.Each(unique, tested, path, isQuiet)
 	warm = counted.IsEmpty then trial.Next(unique, path) else trial
 	machine = counted.IsEmpty then Constants(
 		warm.MachineFor(unique, path, trial.Covers(unique, path))

@@ -64,7 +64,7 @@ JudgeOthers slow
 	for (checks + Path(Wrong).PathOnly.text, tests + Wrong + native)
 		Judge(value, tell, false, failed)
 		Judge(value, "", false, tooSlow + "Doze.Busy(")
-	Judge(checks + Path(Endless).PathOnly.text, tell, false, "MethodMustNotRunOverTenSecondsOnTheVm")
+	Judge(checks + Path(Endless).PathOnly.text, tell, false, endless)
 	Judge(tests + Endless + native, tell, false, endless)
 	Judge(tests + Endless + native, "", false, endless)
 JudgeServed slow

@@ -4,6 +4,7 @@ has lead = ""
 constant Echo = TestParts(ToolRunner.Echo.name)
 constant Named = TestParts(Echo, lead = ToolRunner.Echoed + "a")
 constant TimedOut = "timed out"
+constant Checked = "STRICT_CHECKED"
 constant failing = ProcessResult(2, "a", "x")
 constant passing = ProcessResult(0, "b", "")
 constant late = ProcessResult(1, "Test too slow: a", "")
@@ -12,6 +13,13 @@ Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	count = Count(types, cores)
 	count is 1 then Repeat(Alone("")) else Join(Parts(count, Pieces(count, types)))
+Under(strict Text, types Number) ProcessResult slow
+	Named.Under("a", 1).HasSucceeded and Process.Variable("STRICT_CHECKED") is not "a"
+	given = Process.Variable(Checked)
+	Process.ChangeVariable(Checked, given is "" then strict else given)
+	ran = Execute(types)
+	Process.ChangeVariable(Checked, given)
+	ran
 Each(types Number, cores Number = ServerFamily.Threads) List(ProcessResult) slow
 	Named.Each(1, 1).Length is 1 and Named.Each(3, 4).Length is 3
 	TestParts(Echo, lead = ToolRunner.Echoed + "a ").Each(1, 1).First.Output.Trim is "a"

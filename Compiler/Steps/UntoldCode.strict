@@ -1,0 +1,17 @@
+has reason Text
+constant untold = "strict run, strict test and strict build do not know this yet: "
+Tell
+	logger.Capture(true) is "" and UntoldCode("unsupported: text of Any in Main_Run_0").Tell is not Error
+	logger.Capture(false).IndexOf("yet: text of Any in Main_Run_0") > 0
+	logger.Log(untold + reason.Replace("unsupported: ", ""))
+Count(files Number) FileCounts
+	UntoldCode("a").Count(2).IsEmpty
+	logger.Capture(true) is "" and UntoldCode("a").Count(1).perFile is (1) and logger.Capture(false) is not ""
+	if files > 1
+		return FileCounts.None
+	Tell
+	FileCounts(List(Number) + 1)
+Leave MutantTypes
+	logger.Capture(true) is "" and UntoldCode("a").Leave.types.Length is 0 and logger.Capture(false) is not ""
+	Tell
+	MutantTypes(List(TypeEntry), List(MethodEntry))

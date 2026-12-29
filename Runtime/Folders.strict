@@ -8,9 +8,9 @@ constant pendingSource = pendingFolder and File(pendingPath).Write("from") is no
 constant pendingBytes = pendingFile.Pack(pendingSource then BinarySources(List(Text) + pendingPath).Stamped.Seal(pendingPath) else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 constant test = "test"
 constant objFolder = "/obj"
-TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
+TestFolder(folder Text, root Text, way = TestWay) Number
 	Folders.TestFolder("Missing", ".") is 1
-	FolderServe(Execute("", isRecursive, isMutating, isFull = isFull, listed = listed)).Serve(folder, root).code
+	FolderServe(Execute(way = way)).Serve(folder, root).code
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	Execute.Test("Examples/Sum.strict", ".") is 0
 	logger.Capture(true) is ""
@@ -143,11 +143,12 @@ Fail(exitCode Number) Number
 	Folders.Fail(-1073741819) is 1
 	Folders.Fail(0) is 0 and Folders.Fail(200) is 1
 	exitCode >= 0 and exitCode < CrashExitCode then exitCode else 1
-Verify(pending Texts, root Text, isSplit = true) Number slow
+Verify(pending Texts, root Text, isSplit = true, way = TestWay) Number slow
 	Folders.Verify(List(Text), ".") is 0
+	serve = FolderServe(Execute(way = way))
 	if pending.Length <= 8 and isSplit
-		return pending.Length is 0 then 0 else FolderServe(Execute).RunBatch(pending, root, false, List(Text)).code
-	FolderServe(Execute).VerifyChunks(pending, root, Width(ServerFamily.Threads), isSplit)
+		return pending.Length is 0 then 0 else serve.RunBatch(pending, root, false, List(Text)).code
+	serve.VerifyChunks(pending, root, Width(ServerFamily.Threads), isSplit)
 VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
 	Folders.VerifyTree(List(TestChunks), 8, ".") is 0
 	budget = (width * 2).Maximum(groups.Length)

@@ -46,10 +46,10 @@ Rerun(files Texts, pending Texts, root Text) Number slow
 	if pending.Length > 1 and isOne
 		failed = Folders.RunFolders(Folders.Commands("test", pending, root, execute.isMutating, execute.isFull))
 	else if pending.Length > 0 and isOne
-		single = Execute(execute.isFull then "*" else "", isMutating = execute.isMutating)
+		single = Execute(execute.isFull then "*" else "", isMutating = execute.isMutating, way = execute.way)
 		failed = single.Failures(pending, pending, root, false).code
 	else if pending.Length > 0
-		failed = Folders.Verify(pending, root, execute.listed is "")
+		failed = Folders.Verify(pending, root, execute.listed is "", execute.way)
 	failed + Folders.Replay(files - pending, execute.isMutating, execute.isFull)
 IsSingleBatch(pending Texts, root Text) Boolean slow
 	Sample.IsSingleBatch(List(Text) + "Math/Size.strict", ".")
@@ -113,7 +113,9 @@ Preseed(pending Texts, root Text) Texts slow
 		return List(Text)
 	seed = BestProgram(pending, Folders.Directories(pending).First)
 	chosen = List(Text) + seed
-	seed is "" then List(Text) else (seed, Execute.Failures(chosen, chosen, root, false).code to Text)
+	seed is "" then List(Text) else (
+		seed, Execute(way = execute.way).Failures(chosen, chosen, root, false).code to Text
+	)
 BestProgram(pending Texts, topFolder Text) Text slow
 	FolderServe.BestProgram(List(Text) + "Math/Size.strict", "Math") is ""
 	mutable best = ""

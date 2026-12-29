@@ -43,8 +43,7 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	reused = Reuse(files, names)
 	tried = Execute(
 		execute,
-		judged = reused.Length > 0 and IsRepeated(execute, last, tails(at), head) then Judge(head, tails(at)) else 0,
-		way = sources.Length > 0 then TestWay else execute.way
+		judged = reused.Length > 0 and IsRepeated(execute, last, tails(at), head) then Judge(head, tails(at)) else 0
 	)
 	answer = tried.Serve(request.rest(0), request.rest(1), false, reused)
 	isBuilt = answer.files.Length > 0

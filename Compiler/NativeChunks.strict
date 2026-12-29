@@ -84,8 +84,9 @@ Execute(chunks List(Texts), root Text, base Text, changes Texts, files = List(Te
 	infPath = base + inferenceExtension
 	if jobs.Length > 1
 		WriteInference(chunks, root, infPath, files)
-	strict = NativeCompiler.Executable(root, Process.Current.executable)
-	ignore(ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)"))
+	ignore(ToolRunner(NativeCompiler.Executable(root, Process.Current.executable)).ExecuteAll(
+		jobs, "Frontend / chunks (" + jobs.Length + " jobs)", ChunkMemory(chunks).Bytes
+	))
 	if jobs.Length > 1
 		File(infPath).Delete
 		File(infPath + checkedExtension).Delete

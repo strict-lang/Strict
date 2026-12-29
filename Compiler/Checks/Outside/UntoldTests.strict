@@ -1,0 +1,25 @@
+has name Text
+constant seconds = CommandLimit.Scale(60)
+constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Pick(5) to Text)\n"
+constant picking = "Pick(count Number) Any\n\tOWNER.Pick(5) to Text is \"5\"\n\tcount"
+constant plain = "has number\nTwice Number\n\tPlain(2).Twice is 4\n\tnumber * 2"
+constant testing = "test "
+constant unit = " unit"
+constant told = "do not know this yet: text of Any in "
+Judge slow
+	Directory.Create(name)
+	File(name + "/" + name + ".strict").Write((untold + picking).Replace("OWNER", name))
+	File(name + "/Plain.strict").Write(plain)
+	file = name + "/" + name + ".strict"
+	Expect("run " + file, told)
+	Expect(testing + file + unit, told)
+	Expect(testing + file, told)
+	Expect("build " + file, "Native compilation failed, unsupported: text of Any in ")
+	Expect(testing + name + unit, told)
+	Expect(testing + name + unit, "All tests passed in " + name + "/Plain.strict, 1 test")
+	Directory.Delete(name)
+Expect(command Text, shown Text) slow
+	ran = Process.RunTool(CheckTests.Tool, command, seconds)
+	output = (ran.Output + ran.error).Replace("\\", "/")
+	if ran.exitCode is 0 or output.IndexOf(shown) < 0 or output.IndexOf("older VM") > 0
+		return Error("UnknownCodeNotTold: " + command + ": exit " + ran.exitCode + " " + output)

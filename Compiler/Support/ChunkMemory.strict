@@ -1,0 +1,9 @@
+has chunks List(Texts)
+constant leastMemory = 1e9
+constant sample = ChunkMemory(List(Texts) + ("a", "b"))
+Bytes(each = 2e6) Number
+	sample.Bytes(1e9) is 2e9 and sample.Bytes is leastMemory
+	mutable files = 0
+	for chunks
+		files = files + value.Length
+	(files * each).Maximum(leastMemory)

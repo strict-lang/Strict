@@ -137,13 +137,14 @@ Start(arguments Texts) Texts slow
 	if Directory.Exists(path)
 		return SourceFiles.Plain.Folder(path)
 	File(path).Exists then List(Text) + path else List(Text)
-Runner(current Text) Text slow
-	CachePrune.Runner("C:\\Strict\\strict.stage2.exe") is "C:\\Strict\\strict.stage2.exe"
-	CachePrune.Runner("obj/CachePrune.test.exe").StartsWith(TypeSource.Root + "/strict")
-	File(CachePrune.Runner("obj/CachePrune.test.exe")).Exists
+Runner(current Text, given = Process.Variable(TestParts.Checked)) Text slow
+	CachePrune.Runner("C:\\Strict\\strict.stage2.exe", "a.exe") is "C:\\Strict\\strict.stage2.exe"
+	CachePrune.Runner("obj/CachePrune.test.exe", "").StartsWith(TypeSource.Root + "/strict")
+	CachePrune.Runner("obj/CachePrune.test.exe", "obj/strict.stage2.exe") is "obj/strict.stage2.exe"
+	File(CachePrune.Runner("obj/CachePrune.test.exe", "")).Exists
 	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
 	isStrict = Path(current.Replace("\\", "/")).FileName.text.StartsWith("strict")
-	isStrict then current else TypeSource.Root + "/strict" + extension
+	isStrict then current else given is "" then TypeSource.Root + "/strict" + extension else given
 Run(arguments Texts, since Text) ProcessResult slow
 	CachePrune.Run(versionOnly, "1").Output.StartsWith("1.")
 	served = Process.Variable(server)
