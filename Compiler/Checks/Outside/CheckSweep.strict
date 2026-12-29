@@ -1,4 +1,5 @@
 has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant seconds = CommandLimit.Scale(120)
 constant server = "STRICT_SERVER"
 constant variables = (server, "STRICT_SLOT", LaterTests.Switch, StoredFile.Switch)
@@ -19,6 +20,8 @@ constant other = "has logger\nRun\n\tlogger.Log(\"other \" + Score.Points)"
 constant slow = "has logger\nRun\n\tProcess.Wait(1)\n\tlogger.Log(\"slow \" + Score.Points)"
 constant judged = "Strict removes its own build files while builds, tests and a program run, and leaves the files of others"
 Run Number slow
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
 	kept = Values
 	folder = Directory.Temporary + "/Swept_" + Process.Id
 	home = Directory.Current
@@ -27,10 +30,12 @@ Run Number slow
 	JudgeStopped
 	Directory.Change(home)
 	Directory.Delete(folder)
-	for variables
-		Process.ChangeVariable(value, kept(index))
+	Restore(kept)
 	logger.Log(judged)
 	0
+Restore(kept Texts) slow
+	for variables
+		Process.ChangeVariable(value, kept(index))
 JudgeAll slow
 	for ("", "0")
 		Process.ChangeVariable(server, value)
@@ -71,10 +76,10 @@ Match(commands List(Texts)) slow
 	mutable asked = List(Mutable(Text))
 	for commands
 		asked.Add(value.First)
-	for Process.RunTools(CheckTests.Tool, asked, seconds)
+	for Process.RunTools(tool, asked, seconds)
 		Compare(asked(index), value, commands(index).Last)
 Expect(command Text, wanted Text) slow
-	Compare(command, Process.RunTool(CheckTests.Tool, command, seconds), wanted)
+	Compare(command, Process.RunTool(tool, command, seconds), wanted)
 	for foreign
 		if File(value).Exists and File(value).ReadText is not mine
 			return Error("ForeignFileChanged: " + value)
@@ -93,7 +98,7 @@ PlantOld slow
 	File(objFolder + "/" + StoredFile.WrittenList).Append(Text.Combine(lines, "\n") + "\n")
 JudgeStopped slow
 	PlantOld
-	ignore(Process.RunTool(CheckTests.Tool, sweep, cut))
+	ignore(Process.RunTool(tool, sweep, cut))
 	Expect("build Game.strict", "")
 	Expect(sweep, removed)
 	for foreign

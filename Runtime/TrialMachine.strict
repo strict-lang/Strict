@@ -3,8 +3,8 @@ has machine Machine
 has inputs Dictionary(Text, TypeEntry)
 constant None = TrialMachine(List(TypeEntry), Machine.Hello, Dictionary(Text, TypeEntry))
 constant IsReused = Process.Variable("STRICT_TRIAL_MACHINE") is not "0"
-constant Adding = FileCompiler.Compile("Examples/PureAdder.strict", ".", true)
-constant Counting = FileCompiler.Compile("Examples/Collections/ReverseList.strict", ".", true)
+constant Adding = FileCompiler(isSaving = false).Compile("Examples/PureAdder.strict", ".", true)
+constant Counting = FileCompiler(isSaving = false).Compile("Examples/Collections/ReverseList.strict", ".", true)
 constant Added = TrialMachine.Prepared(Adding, "./Examples/PureAdder.strict")
 constant Counted = TrialMachine.Prepared(Counting, "./Examples/Collections/ReverseList.strict")
 Prepared(types List(TypeEntry), path Text) TrialMachine slow
