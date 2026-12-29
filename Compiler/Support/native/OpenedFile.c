@@ -98,10 +98,10 @@ static int is_moved(const char* from, const char* to)
 	return 0;
 #endif
 }
-/* When a newer file lies there already, its writer has replaced the one we hold. Without a sure way it keeps our name */
+/* The held file is not ours. When a newer file lies there already or there is no sure way, it stays under our name */
 static void put_back(const char* held, const char* path)
 {
-	if (!is_moved(held, path) && (errno == EEXIST || link(held, path) == 0 || errno == EEXIST))
+	if (!is_moved(held, path) && errno != EEXIST && link(held, path) == 0)
 		unlink(held);
 }
 static void bring_back(const char* path)
@@ -109,8 +109,8 @@ static void bring_back(const char* path)
 	char held[4200];
 	struct stat known;
 	if (has_held_name(held, sizeof(held), path) && lstat(path, &known) != 0 && errno == ENOENT && lstat(held, &known) == 0 &&
-		S_ISREG(known.st_mode) && !is_moved(held, path) && errno != EEXIST && link(held, path) == 0)
-		unlink(held);
+		S_ISREG(known.st_mode))
+		put_back(held, path);
 }
 static int is_held(const char* path, const char* held)
 {
