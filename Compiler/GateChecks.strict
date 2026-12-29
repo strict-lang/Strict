@@ -43,6 +43,10 @@ constant hang = List(Text) + (Intermediates.IsWindows then "/c ping -n 9 127.0.0
 constant passed = ProcessResult(0, "", "")
 constant ended = ProcessResult(Process.TimedOutExitCode, "late", "")
 constant failedCheck = List(ProcessResult) + ProcessResult(1, "bad", "")
+constant slowEdits = ProcessResult(1, "Error: EditSpeedSlow: candidate 3 s", "")
+constant errorStart = "Error: "
+constant staysRed = " stays red: exit "
+constant besideText = " beside the other checks, once more alone exit "
 constant failsStrict = " fails strict "
 constant exitPrefix = " (exit "
 constant exitSuffix = "), "
@@ -117,20 +121,38 @@ JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms(List(ProcessResult) + passed) is ""
 	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).StartsWith("CheckPaths (2 of " + Programs.Length)
 	Missing.JudgePrograms((passed, ProcessResult(1, "a\nb", ""))).IndexOf("no.exe") > 0
+	Missing.JudgePrograms((failedCheck.First, failedCheck.First)).IndexOf("; CheckPaths (2 of ") > 0
+	mutable reports = List(Mutable(Text))
 	for results
-		program = Programs(index)
-		last = Repeat(value, Command(program), program)
+		last = Repeat(value, Command(Programs(index)), Programs(index))
 		if last.exitCode is not 0
-			return Report(index, last.Output + last.error)
-	""
+			reports.Add(Report(index, last.Output + last.error))
+	Text.Combine(reports, "; ")
 Repeat(result ProcessResult, command Text, label Text) ProcessResult slow
 	Missing.Repeat(passed, Failing.First, "a") is passed
-	Missing.Repeat(ended, Failing.First, "a").exitCode is 1
-	result.exitCode is 0 then result else Alone.Again(command, label, result, commandSeconds)
+	Missing.Repeat(ended, Failing.First, "a").exitCode is 1 and Missing.Repeat(ended, Passing.First, "a").exitCode is 0
+	Missing.Repeat(failedCheck.First, Passing.First, "a").error.EndsWith("exit 1" + besideText + "0")
+	if result.exitCode is 0
+		return result
+	alone = Alone.Again(command, label, result, commandSeconds)
+	if IsLate(result)
+		return alone
+	told = result.exitCode + besideText + alone.exitCode + Intermediates.Told(alone.Output + alone.error)
+	logger.Log(label + staysRed + told)
+	ProcessResult(result.exitCode, result.Output, result.error + "\n" + staysRed.Trim + " " + told)
+IsLate(result ProcessResult) Boolean
+	Missing.IsLate(ended) and Missing.IsLate(failedCheck.First) is false
+	Missing.IsLate(ProcessResult(1, "Error: LinuxProgramTooSlow: 3 s\n\tat A", "")) and Missing.IsLate(slowEdits)
+	Missing.IsLate(ProcessResult(1, slowEdits.Output + "\nError: Wrong: Slow: a", "")) is false
+	Missing.IsLate(ProcessResult(1, "Test too slow: b in Go at A.strict:line 2 (9 ms)", ""))
+	names = (result.Output + "\n" + result.error).Split(errorStart)
+	isSlow = names.Length is 2 and names.Last.Split(":").First.EndsWith("Slow")
+	isSlow or result.exitCode is Process.TimedOutExitCode or ToolRunner.IsTooSlowOnly(result)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0
-	Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck) is ""
+	Missing.CheckFailure(List(Text) + "check X", Passing, failedCheck).IndexOf("(exit 1)") > 0
+	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ended) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, List(ProcessResult) + ended).IndexOf("(exit 1)") > 0
 	for results
 		last = Repeat(value, commands(index), active(index))
