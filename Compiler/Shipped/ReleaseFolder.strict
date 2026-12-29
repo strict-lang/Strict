@@ -14,6 +14,8 @@ constant checkCommand = "check \""
 constant quotedJoin = "\" \""
 constant checkedPrefix = "Checked "
 constant checkedSuffix = " with all its tests and rules"
+constant objFolder = "/obj"
+constant dueMark = "/ProjectRules.due"
 Checked Text
 	ReleaseFolder(Logger, "Backend.strict").Checked is "."
 	ReleaseFolder(Logger, ".\\Backend.strict").Checked is "."
@@ -76,9 +78,19 @@ IsRefused(root Text) Boolean slow
 	checked = TreeFiles
 	folderDue = IsFolderValid(root, checked) is false
 	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
+	if folderDue and used.Length > 0
+		SetDue(true)
 	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
 		return true
-	used.Length > 0 and HasBatchProblem(root, "used files of other folders", used, folderDue then Checked else "")
+	failed = used.Length > 0 and HasBatchProblem(
+		root,
+		folderDue then Checked + " and used files" else "used files of other folders",
+		used,
+		folderDue then Checked else ""
+	)
+	if failed is false and folderDue
+		SetDue(false)
+	failed
 IsStopped(strange Text) Boolean
 	ReleaseFolder(Logger, user).IsStopped(TestedState.Stopped + "a")
 	ReleaseFolder(Logger, user, isTrial = true).IsStopped(TestedState.Stopped + "a") is false
@@ -102,22 +114,31 @@ FindUsed(root Text) Texts slow
 	noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
 		FileCompiler.Normalize(target)
 	)
+SetDue(mark Boolean) slow
+	ReleaseFolder(Logger, "obj/output/DueCheck/App.strict").SetDue(true) is not Error
+	ReleaseFolder(Logger, "obj/output/DueCheck/App.strict").IsFolderValid(".", List(Text)) is false
+	ReleaseFolder(Logger, "obj/output/DueCheck/App.strict").SetDue(false) is not Error
+	path = Checked + objFolder + dueMark
+	if mark
+		if Directory.Create(Checked + objFolder) is not Error
+			File(path).Write("1")
+	else if File(path).Exists
+		ignore(File(path).Delete)
 IsFolderValid(root Text, files Texts) Boolean slow
 	ReleaseFolder(Logger, "Missing/App.strict").IsFolderValid(".", List(Text))
 	if Directory.Exists(Checked) is false
 		return true
+	if File(Checked + objFolder + dueMark).Exists
+		return false
 	isSingle = files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1
 	isClean = GroupCheck(root).Stale(files).Length is 0 and FolderRules(Checked).ReadmeIssues.Length is 0
 	isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
-HasFolderIssue(root Text, files Texts, deferred = "") Boolean slow
-	ReleaseFolder(Logger, "Missing/App.strict").HasFolderIssue(".", List(Text)) is false
-	IsFolderValid(root, files) is false and HasProblem(Checked, List(Text) + Checked, deferred)
 HasBatchProblem(root Text, shown Text, paths Texts, joined = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasBatchProblem(".", "nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
-	listPath = Checked + "/obj/ReleaseTargets_" + Process.Id + ".txt"
-	Directory.Create(Checked + "/obj")
+	listPath = Checked + objFolder + "/ReleaseTargets_" + Process.Id + ".txt"
+	Directory.Create(Checked + objFolder)
 	File(listPath).Write(paths)
 	checked = RunAsked(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode, "", joined)
 	File(listPath).Delete

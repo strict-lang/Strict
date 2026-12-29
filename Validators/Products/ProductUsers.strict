@@ -1,5 +1,6 @@
 has folder Text
 constant productFolders = ("Examples", "Games")
+constant endMark = "END"
 constant sample = ("Run", "\tLeibniz.Digits + Own.Hidden + value.Steps")
 IsProduct(path Text) Boolean slow
 	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\TorinsDefense\\Ui\\Menu.strict")
@@ -50,26 +51,30 @@ Of Texts slow
 	root is "" or files.Length is 0 then List(Text) else CachedUsers(root, files)
 CachedUsers(root Text, files Texts) Texts slow
 	ProductUsers("./Math").CachedUsers("./Math", List(Text)).Length is 0
-	header = StampHeader(files)
-	cached = File(root + "/obj/ProductUsers.cache")
+	header = FrontendStamp.CheckCurrent + "|" + StampHeader(files, BinarySources(files).Stamped.Indexed)
+	path = root + "/obj/ProductUsers.cache"
+	cached = File(path)
 	if cached.Exists
 		lines = cached.ReadLines
-		if lines.Length > 0 and lines.First is header
-			return lines.Slice(1, lines.Length - 1)
+		if lines.Length >= 2 and lines.First is header and lines.Last is endMark
+			return lines.Slice(1, lines.Length - 2)
 	unique = ComputeUsers(files)
-	if Directory.Create(root + "/obj") is not Error
-		ignore(cached.Write(List(Text) + header + unique))
+	WriteCache(path, header, unique)
 	unique
+WriteCache(path Text, header Text, unique Texts) slow
+	tmp = path + "." + Process.Id + ".tmp"
+	if Directory.Create(Path(path).PathOnly.text) is not Error
+		File(tmp).Write(List(Text) + header + unique + endMark)
+		ignore(File(tmp).Rename(path))
 ComputeUsers(files Texts) Texts slow
 	ProductUsers("./Math").ComputeUsers(List(Text)).Length is 0
 	mutable users = List(Mutable(Text))
 	for files
 		users = users + Users(Path(value).FileName.RemoveExtension.text, File(value).ReadLines)
 	MethodGroups.UniqueTexts(users)
-StampHeader(files Texts) Text slow
-	ProductUsers.StampHeader(List(Text) + "Missing.strict") is "Missing.strict=0:0"
+StampHeader(files Texts, stamps Dictionary(Text, Number)) Text
+	ProductUsers.StampHeader(("A", "B"), Dictionary(Text, Number) + ("A", 5)) is "A=5|B=0"
 	mutable entries = List(Mutable(Text))
 	for files
-		file = File(value)
-		entries.Add(value + "=" + (file.Exists then file.Modified else 0) + ":" + file.Length)
+		entries.Add(value + "=" + (value is in stamps then stamps(value) else 0))
 	Text.Combine(entries, "|")

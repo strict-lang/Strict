@@ -70,8 +70,10 @@ Run(targets Texts) Number slow
 	refusal = Refusal(targets)
 	files = refusal is "" then Stale(targets) else List(Text)
 	if files.Length is 0
-		logger.Log(refusal is "" then "Validation issues: 0" else refusal)
-		return refusal is "" then 0 else 2
+		issues = refusal is "" and Process.Variable(ProjectRules.Joined) is not "" then ProjectIssues(List(Text)) else 0
+		if issues is 0
+			logger.Log(refusal is "" then "Validation issues: 0" else refusal)
+		return issues is 0 then (refusal is "" then 0 else 2) else issues
 	started = Process.Elapsed
 	issues = ValidateAll(files) + ProjectIssues(files)
 	Phases.Ask("Ran the rules of " + files.Length + filesText, started)
@@ -117,7 +119,7 @@ ValidateBatch(files Texts) Number slow
 ProjectIssues(files Texts) Number slow
 	GroupCheck(".").ProjectIssues(List(Text)) is 0
 	hasRules = File("./Any.strict").Exists is false and Directory.Exists(validators)
-	hasRules and files.Length > 0 then CheckProject(files) else 0
+	hasRules and (files.Length > 0 or Process.Variable(ProjectRules.Joined) is not "") then CheckProject(files) else 0
 CheckProject(files Texts) Number slow
 	GroupCheck(".").CheckProject(List(Text)) is 0
 	joined = Process.Variable(ProjectRules.Joined)
