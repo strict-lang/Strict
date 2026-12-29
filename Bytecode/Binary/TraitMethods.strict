@@ -32,10 +32,15 @@ HasOwn(methods List(MethodEntry)) Boolean
 	constant tested = MethodEntry(MethodEntry.HelloRun, Name = "$Tests")
 	TraitMethods.HasOwn((tested, MethodEntry.HelloRun)) and TraitMethods.HasOwn(List(MethodEntry)) is false
 	TraitMethods.HasOwn(List(MethodEntry) + tested) is false
+	TraitMethods.HasOwn(List(MethodEntry) + MethodEntry("to", request.members, hashing, List(InstructionEntry))) is false
 	for methods
-		if value.Name.StartsWith("$") is false
+		if value.Name.StartsWith("$") is false and IsGenerated(value) is false
 			return true
 	false
+IsGenerated(method MethodEntry) Boolean
+	TraitMethods.IsGenerated(MethodEntry("to", request.members, hashing, List(InstructionEntry)))
+	TraitMethods.IsGenerated(checking) is false and TraitMethods.IsGenerated(CodedChecker.methods.Last)
+	method.Name is in Generated or method.Name is "to" and method.returnType is hashing
 IsTrait(type TypeEntry) Boolean
 	TraitMethods(List(TypeEntry)).IsTrait(Checker)
 	TraitMethods(List(TypeEntry)).IsTrait(request) is false
@@ -51,8 +56,7 @@ IsNeeded(method MethodEntry) Boolean
 	TraitMethods(List(TypeEntry)).IsNeeded(Half.methods.First) is false
 	TraitMethods(List(TypeEntry)).IsNeeded(MethodEntry("to", request.members, "Strict/Number", List(InstructionEntry)))
 	TraitMethods(List(TypeEntry)).IsNeeded(MethodEntry("to", request.members, hashing, List(InstructionEntry))) is false
-	isHash = method.Name is "to" and method.returnType is hashing
-	isHash is false and method.Name is not in Generated and method.instructions.Length is 0
+	IsGenerated(method) is false and method.instructions.Length is 0
 HasBody(candidate TypeEntry, name Text) Boolean
 	TraitMethods(List(TypeEntry)).HasBody(Half, "IsChecked")
 	TraitMethods(List(TypeEntry)).HasBody(Half, "IsReady") is false

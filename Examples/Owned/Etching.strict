@@ -1,0 +1,20 @@
+has sigil
+has logger
+Tell(mark Sigil) Text
+	Etching.Tell(Rune(2)) is "rune 2" and Etching.Tell(Fleck) is "fleck"
+	Etching.Tell(Blot(3)) is "(3)" and Etching.Tell(Etched(Fleck)) is "etched fleck"
+	mark to Text
+Join(mark Sigil) Text
+	Etching.Join(Rune(2)) is "a rune 2 6" and Etching.Join(Blot(3)) is "a (3) 9"
+	"a " + mark + " " + mark.Strokes
+Show(sigils) Text
+	Etching.Show((Rune(2), Blot(3), Fleck)) is "rune 2(3)fleck, last fleck"
+	mutable shown = ""
+	for sigils
+		shown = shown + value
+	shown + ", last " + sigils(sigils.Length - 1)
+Logged Text
+	Etching(Rune(4)).Logged is "rune 4\n"
+	ignore(Logger.Capture(true))
+	logger.Log(sigil)
+	Logger.Capture(false)

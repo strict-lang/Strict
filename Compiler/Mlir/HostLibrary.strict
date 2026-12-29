@@ -34,7 +34,8 @@ Text Text slow
 	for Exported
 		roots.Add(EmitFunction(types, types.First, value))
 		wrappers = wrappers + Wrapper(value)
-	functions = CallReach(types, module.entries).Reachable(roots, roots, List(Numbers)).functions
+	told = CalleeGraph(types).Told(roots)
+	functions = CallReach(types, module.entries).Reachable(told, told, List(Numbers)).functions
 	declared = module.Declare(functions, functions, CallCycles(functions, module.entries).Edges)
 	module = module
 	outer.Text.Combine((declared + Globals(functions).Lines + wrappers + "}" + GpuEmit.Module(functions)) - "", "\n")

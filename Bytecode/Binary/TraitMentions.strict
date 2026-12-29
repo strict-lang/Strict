@@ -1,5 +1,6 @@
 has entries List(TypeEntry)
 constant compares = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.Add, InstructionType.Print)
+constant Converting = ".to"
 constant first = MemberEntry("first", "Strict/A/Checker", List(InstructionEntry), false)
 constant same = MethodEntry(
 	"IsSame",
@@ -17,13 +18,27 @@ constant Desks = TraitMentions(
 Reach(targets Texts) Dictionary(Text, Boolean)
 	"Checker" is in Desks.Reach(List(Text) + "Strict/List(Hall).Count")
 	"Checker" is not in Desks.Reach(List(Text) + "Strict/A/Lamp") and "Checker" is in Comparing.Reach(List(Text))
-	mutable words = Words(targets + Compared)
+	Spread(targets + Compared)
+Spread(mentions Texts) Dictionary(Text, Boolean)
+	"Checker" is in Desks.Spread(List(Text) + "Strict/List(Desk).to") and Desks.Spread(List(Text)).Length is 1
+	mutable words = Words(mentions)
 	mutable known = 0
 	for as long as words.Length > known
 		known = words.Length
 		for Words(Hold(words))
 			words(value.Key) = true
 	words
+Tell(targets Texts) Dictionary(Text, Boolean)
+	"Checker" is in Desks.Tell(List(Text) + "Strict/List(Desk).to")
+	Desks.Tell(("Strict/List(Desk).Count", "Strict/Number.to")).Length is 0
+	shown = Pick(targets)
+	shown.Length > 0 then Spread(shown) else Dictionary(Text, Boolean)
+Pick(targets Texts) Texts
+	Desks.Pick(("Strict/A/Desk.to", "Strict/Number.to", "Strict/A/Desk.Count")) is ("Strict/A/Desk")
+	for targets
+		type = value.EndsWith(Converting) then value.Substring(0, value.Length - Converting.Length) else ""
+		if type is not "" and (type.EndsWith(")") or TypeSource.IsBase(type) is false)
+			type
 Hold(words Dictionary(Text, Boolean)) Texts
 	Desks.Hold(Dictionary(("Desk", true))) is ("Strict/A/Checker") and Desks.Hold(Dictionary(("Lamp", true))).Length is 0
 	for entry, member in entries, entry.members

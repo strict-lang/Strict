@@ -1,0 +1,2 @@
+constant Bare = 0
+constant Salted = 7

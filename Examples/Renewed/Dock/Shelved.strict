@@ -1,0 +1,34 @@
+has haul
+has ewer
+constant plain = Shelved(Mingled(6), Ewer(13, Glaze.Bare, Timbre.Dark))
+constant salty = Shelved(Mingled(6), Ewer(13, Glaze.Salted, Timbre.Pale, (Timbre.Pale, Timbre.Dark)))
+Show Text
+	plain.Show is "((6), (13, 0, dark, ))"
+	salty.Show is "((6), (13, 7, pale, (pale, dark)))"
+	Shelved(haul, ewer) to Text
+IsSame(other Ewer) Boolean
+	plain.IsSame(Ewer(13, Glaze.Bare, Timbre.Dark))
+	plain.IsSame(Ewer(13, Glaze.Bare, Timbre.Pale)) is false
+	salty.IsSame(Ewer(13, Glaze.Salted, Timbre.Pale, (Timbre.Pale, Timbre.Dark)))
+	salty.IsSame(Ewer(13, Glaze.Salted, Timbre.Pale, (Timbre.Pale, Timbre.Pale))) is false
+	ewer is other
+Find(ewers) Number
+	plain.Find((Ewer(13, Glaze.Salted, Timbre.Dark), Ewer(13, Glaze.Bare, Timbre.Dark))) is 1
+	plain.Find((Ewer(13, Glaze.Bare, Timbre.Pale), Ewer(12, Glaze.Bare, Timbre.Dark))) is Number.NotFound
+	ewers.Index(ewer)
+Count(ewers) Number
+	plain.Count((Ewer(13, Glaze.Bare, Timbre.Dark), Ewer(13, Glaze.Bare, Timbre.Dark))) is 1
+	plain.Count((Ewer(13, Glaze.Bare, Timbre.Dark), Ewer(13, Glaze.Bare, Timbre.Pale))) is 2
+	mutable counts = Dictionary(Ewer, Number)
+	for ewers
+		if value is not in counts
+			counts = counts.Add(value, index)
+	counts.Length
+Weigh(book Dictionary(Timbre, Number), timbre) Number
+	plain.Weigh(Dictionary((Timbre.Dark, 13), (Timbre.Pale, 6)), Timbre.Pale) is 6
+	plain.Weigh(Dictionary((Timbre.Dark, 13)), Timbre.Pale) is 0
+	timbre is in book then book(timbre) else 0
+Place(rows List(List(Timbre)), timbre) Numbers
+	plain.Place(((Timbre.Dark, Timbre.Pale), (Timbre.Pale, Timbre.Pale)), Timbre.Pale) is (1, 0)
+	for rows
+		value.Index(timbre)

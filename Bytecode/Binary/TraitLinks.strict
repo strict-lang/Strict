@@ -41,7 +41,7 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 	)
 	Complete.Implementers(List(Text) + "Strict/List(Checker).Count", mocks).Length is 0
 	Limited.Implementers(List(Text), mocks + limitedEntry) is (signed)
-	stated = targets + Compare(targets, entries)
+	stated = (targets + Compare(targets, entries) + Tell(targets, entries)).Unique
 	linked = Gather(stated, entries) + Signs(entries, stated)
 	linked + TraitFamily(value, entries).Collect(Traits(targets))
 Signs(entries List(TypeEntry), stated Texts) Texts
@@ -84,6 +84,14 @@ Compare(targets Texts, entries List(TypeEntry)) Texts
 	for uncalled
 		if TypeEntry.ShortName(value) is in words
 			value + "." + converted
+Tell(targets Texts, entries List(TypeEntry)) Texts
+	Linking.Tell(List(Text) + "Strict/List(Checker).to", mocks + checkerEntry) is ("Strict/A/Checker.to")
+	Linking.Tell(List(Text) + "Strict/List(Checker).Count", mocks + checkerEntry).Length is 0
+	Linking.Tell(List(Text) + "Strict/A/Other.to", mocks + checkerEntry).Length is 0
+	words = TraitMentions(entries).Tell(targets)
+	for words.Length > 0 then Find(entries, List(Text)) else List(Text)
+		if TypeEntry.ShortName(value) is in words
+			value + TraitMentions.Converting
 Find(entries List(TypeEntry), called Texts) Texts
 	Linking.Find(mocks + checkerEntry, List(Text)) is ("Strict/A/Checker")
 	Linking.Find(mocks + checkerEntry, List(Text) + "Strict/A/Checker").Length is 0

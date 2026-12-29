@@ -1,0 +1,7 @@
+has Sigil
+Strokes Number
+	Fleck.Strokes is 1
+	1
+to Text
+	"" + Fleck is "fleck"
+	"fleck"

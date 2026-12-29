@@ -227,10 +227,11 @@ Bracket(node Node, block CodeBlock) Node
 	Plain.Bracket(ValueCodegen.One, CodeBlock.Empty) is ValueCodegen.One
 	Mapped.Bracket(Node(NodeKind.Call, "Dictionary", ValueCodegen.Ones), CodeBlock.Empty).Kind is NodeKind.Call
 	valued.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).Kind is NodeKind.Call
+	limited.Bracket(Pixels, CodeBlock.Empty.Declare("pixels", "Checker")).text is "to"
 	type = values.TypeOf(node, block)
 	members = values.inference.types.MembersOf(type)
 	if members.names.Length is not 1 or type.StartsWith(dictionary) or type is in ListFits.Plain
-		return node
+		return OwnTexts(values.inference.types).IsTold(type) then Change(node, "to", TypeName.Text, block) else node
 	isSame = members.names(0) is Implicit.Value or members.names(0).Lower is members.types(0).Lower
 	made = values.IsTypeName(node, block) then Node(NodeKind.Call, node.text) else node
 	member = Node(NodeKind.Member, members.names(0), List(Node) + made)

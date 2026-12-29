@@ -1,0 +1,42 @@
+has function EmitFunction
+constant Told = MemberHash(EmitFunction(TextConversions.Telling, types = TextConversions.Telling.types + TextConversions.Teller))
+constant start = (
+	"    %zero = arith.constant 0.0 : f64",
+	"    %unset = arith.cmpf oeq, %value, %zero : f64",
+	"    %factor = arith.constant 31 : i64",
+	"    %h0 = arith.constant 17 : i64",
+	"    cf.cond_br %unset, ^unset, ^set",
+	"  ^unset:",
+	"    return %h0 : i64",
+	"  ^set:",
+	"    %p = func.call @strict_ptr(%value) : (f64) -> !llvm.ptr"
+)
+constant hashing = "(f64) -> i64"
+FunctionsOf(type TypeEntry) Texts
+	Told.FunctionsOf(TextConversions.Teller).First is "  func.func private @strict_hash_Holder(%value: f64) -> i64 {"
+	Told.FunctionsOf(EmitFunction.Shape).Length is 0
+	TextConversions(function, 0).IsTold(type) then Hash(type) else List(Text)
+Hash(type TypeEntry) Texts
+	Text.Combine(Told.Hash(TextConversions.Teller)).IndexOf("func.constant @strict_nested_hash_Checker : (f64) -> i64") > 0
+	Told.Hash(TextConversions.Teller).Last is "  }"
+	symbol = function.Escape(Helpers(function, 0).KindName(type.Name))
+	mutable lines = List(Mutable(Text)) + ("  func.func private @strict_hash_" + symbol + "(%value: f64) -> i64 {") + start
+	mutable count = 0
+	for Traits(function.types, function.typeIndex).Order(type)
+		added = Add(type, value, index, count)
+		lines = lines + added
+		count = added.Length > 0 then count + 1 else count
+	lines + ("    return %h" + count + IrText.OfI64, "  }")
+Add(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
+	Told.Add(TextConversions.Teller, TextConversions.Teller.members.First, 0, 2).Last.IndexOf("addi %m2, %c2") > 0
+	kind = TypeEntry.ShortName(member.typeName)
+	isSlot = Traits(function.types, function.typeIndex).IsSlot(owner, member)
+	if isSlot or Layout(function).Pair(kind).Length > 0 or AutoMethods(function).IsSkipped(kind)
+		return List(Text)
+	memory = MemoryEmission(function, 0)
+	helper = NativeCalls(function, 0).Hash(Layout(function).Represent(kind))
+	call = "    %c" + count + " = func.call_indirect %f" + count + "(" + memory.Temp("m" + slot + "v") + ") : " + hashing
+	product = "    %m" + count + " = arith.muli %h" + count + ", %factor" + IrText.OfI64
+	sum = "    %h" + (count + 1) + " = arith.addi %m" + count + ", %c" + count + IrText.OfI64
+	read = Embedded(function).Read(owner, member, "%p", "m" + slot)
+	read + memory.Constant("%f" + count, helper, hashing) + (call, product, sum)

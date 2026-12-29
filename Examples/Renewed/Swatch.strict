@@ -1,0 +1,5 @@
+has tinter
+has size Number
+Tell(amount Number) Text
+	Swatch(Tinter(Color(1, 2, 3)), 1).Tell(2) is "(((1, 2, 3, 255), 1), ((1, 2, 3, 255), 2))"
+	(Swatch(tinter, size), Swatch(tinter, amount)) to Text

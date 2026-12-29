@@ -1,10 +1,14 @@
 has equality Equality
 has trait Text
 constant Stored = TraitEquality(Equality(EmitFunction(Traits.Stored, Traits.Checker, Traits.Checking), 0), "Checker")
+constant toldMock = TypeEntry(Traits.Mock, methods = Traits.Mock.methods + TextConversions.Texting)
+constant Told = TraitEquality(Equality(EmitFunction((Traits.Checker, toldMock, TypeEntry(Traits.Stored.Last, methods = toldMock.methods)), Traits.Checker, Traits.Checking), 0), "Checker")
 constant left = "%a"
 constant right = "%b"
 constant loadKind = " = llvm.load "
 constant plain = "plain"
+constant automatic = "strict_automatic_"
+constant shownAs = "(%a) : (f64) -> f64"
 constant ofI1 = " : i1"
 constant pointer = "%pa"
 constant arithConstant = " = arith.constant "
@@ -35,7 +39,27 @@ Hash Texts
 Show Texts
 	Stored.Show.Last is "    return %memberless : f64"
 	Text.Combine(Stored.Show).IndexOf("%r1 = func.call @strict_automatic_Stored(%a) : (f64) -> f64") > 0
-	Single(Cases("strict_automatic_", "(%a) : (f64) -> f64")) + memberlessText
+	Text.Combine(Told.Show).IndexOf("%r1 = func.call @Stored_to_0_Text(%a) : (f64) -> f64") > 0
+	Memberless + Single(Cases(automatic, shownAs)) + memberlessText
+Memberless Texts
+	Stored.Memberless.Length is 0
+	Told.Memberless(1) is "    %is2 = arith.cmpf oeq, %a, %k2 : f64"
+	Told.Memberless(4) is "    %r2 = func.call @MockCheck_to_0_Text(%a) : (f64) -> f64"
+	mutable lines = List(Mutable(Text))
+	for Implementers(false)
+		if Choose(value, automatic).StartsWith(automatic) is false
+			cases = Case(value, Implementers(true).Length + index + 1, automatic, shownAs)
+			lines = lines + cases(0) + cases(1).Replace("%akind", left) + cases.Slice(2, cases.Length - 2)
+	lines
+Choose(implementer TypeEntry, helper Text) Text
+	Told.Choose(toldMock, "strict_hash_") is "strict_hash_MockCheck"
+	Stored.Choose(Traits.Mock, automatic) is "strict_automatic_MockCheck"
+	Told.Choose(toldMock, automatic) is "MockCheck_to_0_Text"
+	function = equality.function
+	own = implementer.Callee("to", 0, TypeName.Text, List(Text))
+	if helper is automatic and own.instructions.Length > 0
+		return EmitFunction(function.types, implementer, own, typeIndex = function.typeIndex).Symbol
+	helper + function.Escape(Helpers(function, 0).KindName(implementer.Name))
 Single(cases Texts) Texts
 	Stored.Single(List(Text)).Last is "  ^none:"
 	Stored.Single(List(Text))(5) is "    cf.cond_br %aplain1, ^none, ^load"
@@ -84,11 +108,9 @@ Cases(helper Text, called Text) Texts
 Case(implementer TypeEntry, position Number, helper Text, called Text) Texts
 	Stored.Case(Traits.Mock, 2, "f_", "(%a) : (f64) -> i64")(1) is "    %is2 = arith.cmpf oeq, %akind, %k2 : f64"
 	Stored.Case(Traits.Mock, 2, "f_", "(%a) : (f64) -> i64")(4) is "    %r2 = func.call @f_MockCheck(%a) : (f64) -> i64"
-	function = equality.function
-	symbol = function.Escape(Helpers(function, 0).KindName(implementer.Name))
 	id = "    %k" + position + arithConstant + Identify(implementer) + ofF64
 	compared = "    %is" + position + " = arith.cmpf oeq, %akind, %k" + position + ofF64
 	branched = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
-	call = "    %r" + position + " = func.call @" + helper + symbol + called
+	call = "    %r" + position + " = func.call @" + Choose(implementer, helper) + called
 	returned = "    return %r" + position + " : " + called.Split(" ").Last
 	(id, compared, branched, "  ^call" + position + ":", call, returned, "  ^next" + position + ":")

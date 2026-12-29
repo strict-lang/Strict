@@ -6,6 +6,13 @@ constant Unwritten = MethodEntry(Texting, instructions = List(InstructionEntry))
 constant Unknown = MethodEntry("to", List(MemberEntry), TypeName.None, List(InstructionEntry))
 constant narrowing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shown"), InstructionEntry.Invoke(1, ("Strict/Error", "to", "Strict/Text"), List(Number), 0))
 constant Narrowed = EmitFunction(List(TypeEntry) + Shown, Shown, MethodEntry("Run", List(MemberEntry) + MemberEntry("shown", "Strict/Shown", List(InstructionEntry), false), "None", narrowing))
+constant Telling = EmitFunction((Traits.Checker, TypeEntry(Traits.Mock, methods = Traits.Mock.methods + Texting)), Traits.Checker, Traits.Checking)
+constant Teller = TypeEntry(
+	"Strict/A/Holder",
+	List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false),
+	List(MethodEntry)
+)
+constant plain = ("", TypeName.Text, TypeName.List, "Dictionary", TypeName.Any, "Generic", "Strict/Text", "Strict/List", "Strict/Dictionary")
 constant garden = ("Title", "Bench_Stone_Grain", "Bench_Stone_Flour")
 constant lanes = "lanes"
 constant pair = "pair"
@@ -101,12 +108,59 @@ Helper(kind Text) Text
 Conversions List(EmitFunction)
 	TextConversions(TextOps.Joined, 2).Conversions.Length is 0
 	texts = TextConversions(function, position)
-	entry = function.method.instructions(position)
-	summed = texts.IsSum then (entry.payload(1), entry.payload(2)) else List(Number)
-	for entry.kind is InstructionType.Print and entry.payload(1) is not 0 then summed + entry.payload(2) else summed
+	for Registers
 		kind = texts.Printable(KindFacts(function).KindOf(position, value))
-		if kind is not TypeName.Text and texts.Helper(kind) is ""
-			type = function.TypeOf(kind)
-			method = type.Callee("to", 0, TypeName.Text, List(Text))
-			if method.instructions.Length > 0
-				EmitFunction(function.types, type, method, typeIndex = function.typeIndex)
+		for kind is not TypeName.Text and texts.Helper(kind) is "" then texts.Reach(List(Text) + kind) else List(EmitFunction)
+			value
+Registers Numbers
+	TextConversions(TextOps.Joined, 2).Registers.Length is 2
+	TextConversions(TextOps.Joined, 7).Registers is (1)
+	TextConversions(TextOps.Joined, 0).Registers.Length is 0
+	entry = function.method.instructions(position)
+	if IsSum
+		return (entry.payload(1), entry.payload(2))
+	if entry.kind is InstructionType.Print and entry.payload(1) is not 0
+		return List(Number) + entry.payload(2)
+	isCalled = entry.kind is InstructionType.Invoke and entry.texts.Length > 2
+	isText = isCalled then entry.texts(1) is "to" and entry.texts(2) is "Strict/Text" else false
+	isText then List(Number) + StepEntry(function, position).Instance(entry) else List(Number)
+Reach(kinds Texts, seen = List(Text)) List(EmitFunction)
+	TextConversions(Telling, 0).Reach(List(Text) + "Strict/A/Checker").First.Symbol is "MockCheck_to_0_Text"
+	TextConversions(Telling, 0).Reach(List(Text) + "List(Checker)").Length is 1
+	TextConversions(TextOps.Joined, 1).Reach(List(Text) + "List(Shape)").Length is 0
+	names = Name(kinds) - seen
+	mutable inner = List(Mutable(Text))
+	for names
+		inner = inner + Hold(function.TypeOf(value))
+	found = Convert(names)
+	inner.Length is 0 then found else found + Reach(inner, seen + names)
+IsTold(type TypeEntry) Boolean
+	TextConversions(Telling, 0).IsTold(Telling.type) is false and TextConversions(Telling, 0).IsTold(Teller)
+	Reach(MethodEntry(Texting, parameters = type.members).SignatureTypes).Length > 0
+Convert(names Texts) List(EmitFunction)
+	TextConversions(Telling, 0).Convert(List(Text) + "Strict/A/MockCheck").Length is 1
+	TextConversions(Telling, 0).Convert(List(Text) + "Strict/A/Checker").Length is 0
+	for names
+		type = function.TypeOf(value)
+		own = type.Callee("to", 0, TypeName.Text, List(Text))
+		if own.instructions.Length > 0
+			EmitFunction(function.types, type, own, typeIndex = function.typeIndex)
+Name(kinds Texts) Texts
+	TextConversions(TextOps.Joined, 1).Name(("Dictionary(Text, Shape)", "Number or Quoted")) is ("Shape", "Quoted")
+	TextConversions(TextOps.Joined, 1).Name(List(Text) + "Twice(Shape)") is ("Twice(Shape)", "Twice", "Shape")
+	parted = Text.Combine(kinds, ",").Replace(TypeParts.OrText, ",").Replace("(", ",").Replace(")", ",").Replace(" ", "")
+	for (kinds + parted.Split(",")).Unique
+		if Base(value) is not in plain and Helper(TypeEntry.ShortName(value)) is ""
+			value
+Base(kind Text) Text
+	TextConversions.Base("Twice(Shape)") is "Twice" and TextConversions.Base("Number or Shape") is ""
+	kind.IndexOf(TypeParts.OrText) > 0 then "" else kind.Split("(").First
+Hold(type TypeEntry) Texts
+	TextConversions(Telling, 0).Hold(Telling.type) is ("Strict/A/MockCheck")
+	TextConversions(TextOps.Joined, 0).Hold(EmitFunction.Shape).Length > 0
+	TextConversions(Telling, 0).Hold(Telling.types.Last).Length is 0
+	if type.Callee("to", 0, TypeName.Text, List(Text)).instructions.Length > 0
+		return List(Text)
+	candidates = Traits(function.types, function.typeIndex).Candidates(type)
+	for candidates.Length > 0 then candidates.Length else type.members.Length
+		candidates.Length > 0 then candidates(value).Name else type.members(value).typeName

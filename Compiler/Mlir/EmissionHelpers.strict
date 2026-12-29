@@ -36,5 +36,7 @@ Built Text
 Part(item TypeEntry) Text
 	Counting.Part(counting.type).IndexOf("@strict_equal_Counter(") > 0
 	EmissionHelpers(Empty, first = Traits.Asking).Part(Traits.Checker) is ""
-	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + AutoMethods(first).FunctionsOf(List(TypeEntry) + item)
+	automatic = AutoMethods(first).FunctionsOf(List(TypeEntry) + item)
+	keyed = automatic.Length > 0 then MemberHash(first).FunctionsOf(item) else automatic
+	part = Equality(first, 0).FunctionsOf(List(TypeEntry) + item) + automatic + keyed
 	part.Length is 0 then "" else Text.Combine(part, blankLine)

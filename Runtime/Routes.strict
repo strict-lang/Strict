@@ -188,7 +188,7 @@ IsAnswered(call Invocation, result VmValue) Boolean
 		reason = result.items.First.text
 		isOpen = call.MethodName is "to" and TraitMethods(types).IsTrait(Natives(types).TypeOf(call.TypeName))
 		return reason.StartsWith("TraitHasNo") is false and isOpen is false
-	if call.Instance.kind.StartsWith("Strict/") and call.MethodName is in ("Code", "Count", indexText, "Length")
+	if call.Instance.kind.StartsWith("Strict/") and call.MethodName is in ("Code", "Count", indexText, "Length", "to")
 		return TraitMethods(types).IsTrait(Natives(types).TypeOf(call.TypeName)) is false
 	true
 Implementer(call Invocation, result VmValue) Numbers

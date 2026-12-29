@@ -17,6 +17,18 @@ constant Itemed = EmitFunction(
 		)
 	)
 )
+constant Traited = EmitFunction(
+	TextConversions.Telling,
+	method = MethodEntry(
+		"Run",
+		List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false),
+		"None",
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "checker"),
+			InstructionEntry.Invoke(1, ("Strict/A/Checker", "to", "Strict/Text"), List(Number), 0)
+		)
+	)
+)
 constant coding = "Code"
 constant Quoting = TypeEntry(TypeName.Text, List(MemberEntry), List(MethodEntry) + MethodEntry(Texting, Name = coding))
 constant Prices = MemberEntry("prices", "Strict/Dictionary(Text, Number)", List(InstructionEntry), false)
@@ -45,19 +57,21 @@ Call(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(Validated.Kept.function.types).Call(Validated.Kept.function, 2).Length is 0
 	CalleeGraph(Shown.types).Call(Shown, 2).Length is 0
 	CalleeGraph(Itemed.types).Call(Itemed, 2).Length is 1
+	CalleeGraph(Traited.types).Call(Traited, 1).First.Symbol is "MockCheck_to_0_Text"
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke
 		return TextConversions(function, position).Conversions
 	decoder = PayloadDecoder(entry)
 	if Helpers(function, position).NativeHelper(entry, decoder) is not "" or IsBodiless(function, position)
-		return CollectCoding(function, position)
+		return TextConversions(function, position).Conversions + CollectCoding(function, position)
 	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	traits = Traits(types, function.typeIndex)
 	owner = traits.Owner(type, decoder.Callee(type))
 	callee = decoder.Callee(owner)
 	called = EmitFunction(types, owner, callee, typeIndex = function.typeIndex)
-	none = List(EmitFunction)
-	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
+	if callee.instructions.Length is 0 and called.IsForeign is false
+		return TextConversions(function, position).Conversions
+	List(EmitFunction) + called + traits.Implementers(called)
 CollectCoding(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(Priced.types).Call(Priced, 1).First.Symbol is "Text_Code_0"
 	CalleeGraph(Priced.types).CollectCoding(Pricing, 1).Length is 0
@@ -136,6 +150,23 @@ AllFunctions(shared Dictionary(Text, Number)) List(EmitFunction)
 	CalleeGraph(EmitFunction.CounterTypes).AllFunctions(Dictionary(Text, Number)).First.Symbol is "Counter_Run_0"
 	for type, method in types, type.methods
 		EmitFunction(types, type, method, typeIndex = shared)
+Tellers(shared Dictionary(Text, Number)) List(EmitFunction)
+	CalleeGraph(Traited.types).Tellers(Dictionary(Text, Number)).First.Symbol is "MockCheck_to_0_Text"
+	CalleeGraph(Itemed.types).Tellers(Dictionary(Text, Number)).Length is 0
+	for type, own in types, Traits(types, shared).Candidates(type)
+		method = own.Callee("to", 0, TypeName.Text, List(Text))
+		if method.instructions.Length > 0
+			EmitFunction(types, own, method, typeIndex = shared)
+Told(roots List(EmitFunction)) List(EmitFunction)
+	CalleeGraph(Traited.types).Told(List(EmitFunction) + Traited).Length is 2
+	CalleeGraph(Traited.types).Told(CalleeGraph(Traited.types).Tellers(Dictionary(Text, Number))).Length is 1
+	mutable symbols = List(Mutable(Text))
+	mutable found = List(Mutable(EmitFunction))
+	for roots + Tellers(roots.Length > 0 then roots.First.typeIndex else Dictionary(Text, Number))
+		if value.Symbol is not in symbols
+			symbols.Add(value.Symbol)
+			found.Add(value)
+	found
 DescribeMembers(members List(MemberEntry)) Text
 	CalleeGraph.DescribeMembers(TypeEntry.CharacterEntry.members) is "number:Strict/Number:false:1"
 	CalleeGraph.DescribeMembers(List(MemberEntry) + narrowed).EndsWith(":1:32:3")

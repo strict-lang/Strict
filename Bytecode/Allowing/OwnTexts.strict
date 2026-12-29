@@ -1,0 +1,36 @@
+has types KnownTypes
+constant Holding = OwnTexts(SharedKind.Holding.types)
+constant opened = "("
+constant closed = ")"
+constant comma = ","
+IsTold(type Text) Boolean
+	Holding.IsTold("Checker") and Holding.IsTold("Pallet") and Holding.IsTold("List(Crate)")
+	Holding.IsTold("Dictionary(Text, Checker)") and Holding.IsTold("Number or Crate")
+	Holding.IsTold(TypeName.Number) is false and Holding.IsTold("List(Text)") is false
+	Reach(Name(type)).Length > 0
+Reach(names Texts, seen = List(Text)) Texts
+	Holding.Reach(List(Text) + "Pallet") is ("Checker")
+	Holding.Reach(List(Text) + "Crate", List(Text) + "Checker").Length is 0
+	Holding.Reach(List(Text) + TypeName.Text).Length is 0
+	fresh = names - seen
+	mutable inner = List(Mutable(Text))
+	for fresh
+		inner = inner + (IsOwn(value) then List(Text) else Name(Text.Combine(types.MembersOf(value).types, comma)))
+	found = Pick(fresh)
+	inner.Length is 0 then found else (found + Reach(inner.Unique, seen + fresh)).Unique
+Pick(names Texts) Texts
+	Holding.Pick(("Checker", "Crate")) is ("Checker")
+	for names
+		if IsOwn(value)
+			value
+IsOwn(type Text) Boolean
+	Holding.IsOwn("Checker") and Holding.IsOwn("Crate") is false
+	SharedKind(types).IsTrait(type)
+Name(kind Text) Texts
+	Holding.Name("Dictionary(Text, Checkers) or Crate") is ("Checker", "Crate")
+	Holding.Name("Number, Pallet") is ("Pallet")
+	flat = kind.Replace(" or ", comma).Replace(opened, comma).Replace(closed, comma).Replace(" ", "")
+	for flat.Split(comma).Unique
+		name = types.IsPlural(value) then types.ValueOf(value) else value
+		if name is not in ListFits.Plain and types.IsKnown(name)
+			name

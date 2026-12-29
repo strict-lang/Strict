@@ -1,0 +1,5 @@
+has size Number
+has Sigil
+Strokes Number
+	Blot(2).Strokes is 4
+	size * size

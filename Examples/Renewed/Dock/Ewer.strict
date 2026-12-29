@@ -1,0 +1,4 @@
+has size Number
+has glaze
+has timbre
+has timbres = List(Timbre)

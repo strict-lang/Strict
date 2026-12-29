@@ -1,0 +1,9 @@
+has inner Sigil
+has Sigil
+Strokes Number
+	Etched(Rune(2)).Strokes is 7
+	inner.Strokes + 1
+to Text
+	Etched(Rune(2)) to Text is "etched rune 2"
+	Etched(Blot(2)) to Text is "etched (2)"
+	"etched " + inner

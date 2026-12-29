@@ -164,7 +164,8 @@ Apply(roots List(EmitFunction)) CallReach slow
 	mutable prepared = Prepare(roots)
 	saved = prepared.memory.Call(closure)
 	if saved is "" or prepared.memory.Call(dirty) is "1"
-		found = prepared.Reachable(roots, roots, List(Numbers))
+		told = CalleeGraph(types).Told(roots)
+		found = prepared.Reachable(told, told, List(Numbers))
 		return prepared.Store(found)
 	prepared.Replay(saved)
 Store(found CallCycles) CallReach

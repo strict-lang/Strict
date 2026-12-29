@@ -48,7 +48,8 @@ FunctionsOf(chosen List(TypeEntry)) Texts
 		symbol = function.Escape(Helpers(function, 0).KindName(value.Name))
 		if Equality(function, 0).IsKnown(TypeEntry.ShortName(value.Name)) and symbol is not in symbols
 			symbols.Add(symbol)
-			for Function(value) + Collection(symbol) + Collection("list_" + symbol) + Hash(symbol)
+			hash = TextConversions(function, 0).IsTold(value) then List(Text) else Hash(symbol)
+			for Function(value) + Collection(symbol) + Collection("list_" + symbol) + hash
 				lines.Add(value)
 	lines
 Collection(symbol Text) Texts
@@ -191,12 +192,14 @@ Conversion(kind Text) Text
 	Sample.Conversion("Logger") is Skip
 	Sample.Conversion("Float32") is "strict_number_text"
 	AutoMethods(KernelSamples.Lanes).Conversion("Rgb") is "strict_lanes3_text"
+	AutoMethods(KernelSamples.Painted).Conversion("Paint") is "strict_lanes3_text"
 	Sample.Conversion("Text or Number") is "strict_mixed_text"
 	either = KindChecks(function, 0).Convert(kind)
 	if either is not ""
 		return either
-	if KindShapes(function).IsPacked(kind)
-		return "strict_lanes" + KindShapes(function).LaneNames(kind).Length + textEnd
+	inner = PackedKinds(function, 0).Inner(kind)
+	if KindShapes(function).IsPacked(inner)
+		return "strict_lanes" + KindShapes(function).LaneNames(inner).Length + textEnd
 	represented = Layout(function).Represent(kind)
 	if represented is "Text"
 		return ""

@@ -1,0 +1,12 @@
+has length Number
+has Motto
+Letters Number
+	Pennon(2).Letters is 4
+	length * 2
+to Text
+	Pennon(2) to Text is "pennon"
+	"pennon"
+Tell(motto) Text
+	Pennon.Tell(Crest(3)) is "crest 3" and Pennon.Tell(Pennon(5)) is "pennon"
+	Pennon.Tell(Crest(4)) is Error
+	motto to Text

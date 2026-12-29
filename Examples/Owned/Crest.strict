@@ -1,0 +1,9 @@
+has width Number
+has Motto
+Letters Number
+	Crest(2).Letters is 2
+	width
+to Text
+	Crest(2) to Text is "crest 2"
+	Crest(5) to Text is Error
+	width > 3 then Error("TooWide") else "crest " + width

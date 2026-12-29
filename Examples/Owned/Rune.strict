@@ -1,0 +1,8 @@
+has width Number
+has Sigil
+Strokes Number
+	Rune(2).Strokes is 6
+	width * 3
+to Text
+	Rune(2) to Text is "rune 2"
+	"rune " + width
