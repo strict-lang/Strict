@@ -217,13 +217,18 @@ Place(node Node, type Text) Text
 	Placing.Place(numbering, unknown) is unknown and Placing.Place(titled, "Texts") is TypeName.Text
 	Placing.Place(Parser(Tokenizer("outer.index").Tokens).Parse, unknown) is TypeName.Number
 	Placing.Place(outerCount, unknown) is unknown and Placing.Place(Node(NodeKind.Call, "tag"), "Tag") is unknown
+	constant shelf = KnownTypes("Shelf", Scope("texts", "Texts"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+	HiddenType(TypeInference(shelf, KnownTypes.NoMembers)).Place(numbering, "Shelf") is TypeName.Text
 	if node.Kind is NodeKind.Member and node.children.Length > 0
 		return node.text is "index" and node.children(0).text is Implicit.Outer then TypeName.Number else unknown
 	picked = Indexing(inference.types).Pick(node, type)
 	element = picked is "" then inference.types.ElementType(type) else picked
 	hasPlace = element is unknown and type is not unknown and node.children.Length > 0
 	name = hasPlace then IndexedValues(inference).Slot(node, type) else ""
-	name is "" then element else inference.types.MembersOf(type).TypeOf(name)
+	held = hasPlace and name is "" then Composition(inference.types).Unwrap(type) else type
+	isHeld = held is not type and ListFits(inference.types).IsList(held)
+	kept = isHeld then inference.types.ElementType(held) else element
+	name is "" then kept else inference.types.MembersOf(type).TypeOf(name)
 IsLoose(node Node, indexed Text, scope Scope, current Scope) Boolean
 	Counting.IsLoose(Parser(Tokenizer("(others, names)(other)").Tokens).Parse, "", Indexing.Varied, Called)
 	Counting.IsLoose(Parser(Tokenizer("(others, names)(1)").Tokens).Parse, "", Indexing.Varied, Called) is false

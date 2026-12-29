@@ -1,0 +1,8 @@
+Weight(at Number) Number
+	Slipway.Weight(1) is 2
+	quoin = Quoin((Coil((7, 2), 1), Coil((4, 5), 2)))
+	quoin(at).Weight
+First Number
+	Slipway.First is 1
+	quoin = Quoin((Coil((7, 2), 1), Coil((4, 5), 2)))
+	quoin(0).Weight
