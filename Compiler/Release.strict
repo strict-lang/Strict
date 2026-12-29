@@ -165,10 +165,7 @@ Content(target Text, system Text)
 	builder = ContentBuilder(Parent).Source
 	if builder is ""
 		return Synce(source, target)
-	built = BuiltContent(builder, target, system)
-	if built.HasFailed
-		logger.Log("Content build failed: " + builder + " " + built.error + built.Output)
-		return Error("ContentBuildFailed")
+	ContentBuilder(Parent).Tell(builder, BuiltContent(builder, target, system))
 BuiltContent(builder Text, target Text, system Text) ProcessResult
 	tools = Toolchain(Platform.Current, TypeSource.Root)
 	exe = tools.Executable(TypeSource.Root + "/Strict")

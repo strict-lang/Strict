@@ -22,6 +22,17 @@ Content Text slow
 Arguments(target Text, system Text) Text
 	ContentBuilder("A").Arguments("A/Release/Content", "Web") is "\"A/Content\" \"A/Release/Content\" \"Web\""
 	"\"" + Text.Combine((folder + contentFolder, target, system), "\" \"") + "\""
+Tell(builder Text, built ProcessResult)
+	logger.Capture(true) is "" and ContentBuilder(Packed).Tell("a", ProcessResult(0, "2 atlases\n", "")) is not Error
+	ContentBuilder(Packed).Tell("a", ProcessResult(0, "", "")) is not Error
+	logger.Capture(false).Trim is "2 atlases"
+	logger.Capture(true) is "" and ContentBuilder(Packed).Tell("a", ProcessResult(1, "b", "c")) is Error
+	logger.Capture(false).Trim is "Content build failed: a cb"
+	if built.HasFailed
+		logger.Log("Content build failed: " + builder + " " + built.error + built.Output)
+		return Error("ContentBuildFailed")
+	if built.Output.Trim is not ""
+		logger.Log(built.Output.Trim)
 Program Text slow
 	ContentBuilder("obj/output/Missing").Program is ""
 	HasPacked and ContentBuilder(Packed).Program is Packed + "/QuillContentBuild"

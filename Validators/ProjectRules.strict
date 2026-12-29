@@ -86,14 +86,7 @@ Count(rules Text, rule Text, files Texts, prefix = "") Number native
 RunRule(rule Text, files Texts) Number native
 	ProjectRules(".").RunRule(Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	ProjectRules(".").RunRule(Fixture + "Validators/GetPrefix.strict", List(Text) + (Fixture + "Crate.strict")) is 1
-	if IsNative(rule)
-		return RunNative(rule, files)
-	types = Execute.Load(rule, root, false)
-	if types.Length is 0
-		return Error("ProjectRuleNotCompiled: " + rule)
-	result = ProgramRun(Execute.Start(types, rule)).Result(types.First.Name, Arguments(files))
-	isFailed = result.kind is in VmValue.ErrorKinds
-	isFailed then Error("ProjectRuleFailed: " + rule + ", " + (result to Text)) else result.number
+	RunNative(rule, files, IsNative(rule) then "" else "run ")
 IsNative(rule Text) Boolean slow
 	ProjectRules(".").IsNative(Fixture + "Validators/GetPrefix.strict") is false
 	ProjectRules(".").IsNative("Validators/ValidateCheck.strict")
@@ -102,26 +95,24 @@ IsNative(rule Text) Boolean slow
 		if isHeader and value.StartsWith("constant ") is false and value.EndsWith(" native")
 			return true
 	false
-RunNative(rule Text, files Texts) Number native
+RunNative(rule Text, files Texts, start = "") Number native
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text) + (Fixture + "Crate.strict")) is 1
+	constant broken = List(Text) + (Fixture + "Crate.strict")
+	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", broken, "run ") is 1
 	constant listed = (Fixture + "Validators/GetPrefix.strict\n").Repeat(many).Lines - ""
 	listed.Length is many and ProjectRules(".").RunNative(listed.First, listed) is 0
 	half = (files.Length / 2).Ceiling
-	mutable joined = "\"" + rule + "\""
+	mutable joined = start + "\"" + rule + "\""
 	for files
 		joined = joined + " \"" + value + "\""
 	if joined.Length > commandLimit
-		return RunNative(rule, files.Slice(0, half)) + RunNative(rule, files.Slice(half, files.Length - half))
+		return RunNative(rule, files.Slice(0, half), start) + RunNative(rule, files.Slice(half, files.Length - half), start)
 	result = Process.RunTool(CachePrune.Runner(Process.Current.executable), joined)
 	logged = (result.Output + result.error).Trim
 	if logged is not ""
 		logger.Log(logged)
 	result.exitCode
-Arguments(files Texts) List(VmValue)
-	ProjectRules(".").Arguments(List(Text) + "A.strict").First.text is "A.strict"
-	for files
-		VmValue.OfText(value)
 RuleStamps Texts slow
 	ProjectRules(".").RuleStamps.Length is 0
 	if File(anyFile).Exists or Directory.Exists(validators) is false
