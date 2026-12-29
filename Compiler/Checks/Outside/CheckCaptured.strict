@@ -3,9 +3,12 @@ constant seconds = CommandLimit.Scale(120)
 constant source = ("has logger", "Tell Number", "\tlogger.Capture(true) is \"\"", "\tSwallow.Tell is 3", "\tlogger.Capture(false) is \"\"", "\tlogger.Log(\"inside\")", "\t1")
 constant lines = (":line 4", "  got: 1")
 constant swallow = "test Swallow.strict"
+constant tool = TypeSource.Absolute(CheckTests.Tool)
 constant older = "STRICT_RUN"
 constant judged = "A failing test is shown while its own output is collected, in the program of the tests, natively and in the older VM"
 Run Number slow
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
 	home = Directory.Current
 	folder = Directory.Temporary + "/Captured_" + Process.Id
 	Directory.Create(folder)
@@ -24,7 +27,7 @@ Judge slow
 	Expect(swallow)
 	Process.ChangeVariable(older, "")
 Expect(command Text) slow
-	ran = Process.RunTool(CheckTests.Tool, command, seconds)
+	ran = Process.RunTool(tool, command, seconds)
 	missing = CheckCaptured.Missing(ran.Output)
 	if ran.exitCode is 0 or missing is not ""
 		return Error("FailingTestNotShown: " + command + ", " + ran.exitCode + ", missing " + missing + "\n" + ran.Output)

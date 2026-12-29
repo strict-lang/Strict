@@ -80,7 +80,7 @@ Methods(type TypeEntry) List(MethodEntry)
 	Sample.Inlinable(Caller, Calling.instructions(1), StructLanes.Calling(5)).Name is ""
 	Inliner((Caller, StructLanes.Pair)).Inlinable(Caller, StructLanes.Calling(4), StructLanes.Calling(5)).Name is ""
 	Splitting.Inlinable(StructLanes.Caller, StructLanes.Constructed, StructLanes.Calling(3)).Name is ""
-	Sample.Expand(Caller, Calling.instructions + Calling.instructions, 1)(9).texts.First is "inline5_elements"
+	Sample.Expand(Caller, Calling.instructions + Calling.instructions, 1)(9).texts.First is "inline5__elements"
 	Sample.Methods(Caller).First.instructions(3).kind is InstructionType.IndexCall
 	Failed.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6)).Name is ""
 	Sample.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(5)).Name is ""
