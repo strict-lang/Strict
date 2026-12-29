@@ -114,16 +114,17 @@ KeepKind(file Text, kind Text, raw Text, withHead Boolean)
 	items = raw.Split(comma)
 	ignore(Memo.Keep(file, kind, withHead then emptyScan + items else items))
 SaveFiles(files Texts) Texts slow
-	SourceScans.SaveFiles(List(Text)).Length is 0
+	SourceScans.SaveFiles(List(Text) + "./obj/Missing.strict").Length is 0
+	SourceScans.SaveFiles(("./Math/No.strict", "./Xml/No.strict", "Math/Lost.strict")) is ("./Math", "./Xml")
 	mutable grouped = Dictionary(Text, Texts)
 	for files
 		place = FileCompiler.Normalize(value)
 		if place.StartsWith(objPrefix) is false and place.IndexOf(objFolder) < 0 and Memo.Has(place, savedKind) is false
 			dir = Path(place).PathOnly.text
 			grouped(dir) = (dir is in grouped then grouped(dir) else List(Text)) + place
-	for grouped
+	for grouped.keysAndValues
 		ignore(SourceScans(value.Key).Save(value.Value))
-	files
+		value.Key
 Existing(path Text) Dictionary(Text, Text)
 	Sample.Existing("./obj/Missing.scans").Length is 0
 	mutable kept = Dictionary(Text, Text)

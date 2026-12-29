@@ -145,14 +145,26 @@ Methods(types TypeCodegen, names Texts) List(MethodEntry) slow
 	Growing.Methods(Counting, List(Text)).First.Name is "Started"
 	Growing.Methods(Counting, List(Text) + "Twice").Length is 0 and Unoptimized.Methods(Lettered, List(Text)).Length is 1
 	builtConstants.Methods(builtCode, List(Text)).Length is 1
-	owner = TypeEntry.ShortName(types.fullName)
 	mutable methods = List(Mutable(MethodEntry))
-	for types.lines
-		isConstant = value.StartsWith("constant ") and (value.IndexOf(" = ") > 0 or isOptimizing is false)
-		name = isConstant then Tokenizer(value).Tokens(1) else ""
-		if name is not "" and (names.Length is 0 or name is in names) and IsCached(owner, name)
-			methods.Add(Method(types, name, index + 1))
+	for Build(types, FindLines(types.lines, names))
+		methods = methods + value
 	methods
+FindLines(lines Texts, names Texts) Numbers
+	Growing.FindLines(("has a", "constant b = 1", "constant c = 2", "constant d"), List(Text)) is (1, 2)
+	Growing.FindLines(("constant b = 1", "constant c = 2"), List(Text) + "c") is (1)
+	Unoptimized.FindLines(("Run", "constant d"), List(Text)) is (1)
+	for lines
+		isConstant = value.StartsWith("constant ") and (value.IndexOf(" = ") > 0 or isOptimizing is false)
+		if isConstant and (names.Length is 0 or Tokenizer(value).Tokens(1) is in names)
+			index
+Build(types TypeCodegen, at Numbers) List(List(MethodEntry)) slow
+	Growing.Build(Counting, List(Number)).Length is 0 and Counting.lines(1).StartsWith("constant Started")
+	Growing.Build(Counting, List(Number) + 1).First.First.Name is "Started"
+	Growing.Build(TypeCodegen(Counting, lines = List(Text) + "constant Plain = 1"), List(Number) + 0).First.Length is 0
+	owner = TypeEntry.ShortName(types.fullName)
+	for at
+		name = Tokenizer(types.lines(value)).Tokens(1)
+		IsCached(owner, name) then List(MethodEntry) + Method(types, name, value + 1) else List(MethodEntry)
 Method(types TypeCodegen, name Text, line Number) MethodEntry
 	Growing.Method(Counting, "Started", 2).instructions.Last.line is 2
 	Growing.Method(Counting, "Started", 2).returnType is "Strict/Count"
