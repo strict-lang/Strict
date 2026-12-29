@@ -6,8 +6,11 @@ constant keptSeconds = 3600
 Source Text native
 	Sample.Source is Sample.Source and Sample.Source is not StepScript("1 + 2").Source
 	StepScript("a" + Scripted.NewLine + "b").Source is StepScript("a\nb").Source
-	place = RealPath.Key(TypeSource.Absolute(Directory.Current)) + "\n"
-	Folder + "/" + prefix + StepCode.Digest(place + Text.Combine(Scripted(code).Lines, "\n")) + ".strict"
+	Folder + "/" + Name(Directory.Current) + ".strict"
+Name(place Text) Text native
+	Sample.Name(".") is Sample.Name(Directory.Current) and Sample.Name("Math") is not Sample.Name("Json")
+	Sample.Name(Directory.Temporary) is Sample.Name(RealPath.Of(Directory.Temporary))
+	prefix + StepCode.Digest(RealPath.Key(RealPath.Of(place)) + "\n" + Text.Combine(Scripted(code).Lines, "\n"))
 Folder Text
 	Sample.Folder is "./obj"
 	TypeSource.Root + "/obj"
