@@ -9,6 +9,7 @@ has groups List(PreparedGroup)
 has userMap Dictionary(Text, Texts)
 has context List(Texts)
 has exceptions RuleExceptions
+has folderDups = Dictionary(Text, Duplicates)
 constant freshSlot = -2
 constant problemSlot = -3
 constant strictGlob = "*.strict"
@@ -16,8 +17,26 @@ constant batchDir = "obj/output/SharedValidation"
 constant batchFirst = "./" + batchDir + "/BatchFirst.strict"
 constant batchSecond = "./" + batchDir + "/BatchSecond.strict"
 constant batchBroken = "./" + batchDir + "/BatchBroken.strict"
+constant hiddenNear = "obj/output/HiddenGame/Games/Near"
+constant hiddenFar = "obj/output/HiddenGame/Games/Far"
+constant hiddenTells = "./" + hiddenNear + "/Tells.strict"
+constant hiddenReader = "./" + hiddenFar + "/Reader.strict"
+constant hiddenDefault = "./" + hiddenFar + "/Defaulted.strict"
+constant tellsCode = "constant Shared = 7\nRun Number\n\tTells.Run is 7\n\tShared"
+constant readerCode = "has size = Tells.Shared\nRun Number\n\tReader.Run is 7\n\tsize"
+constant defaultCode = "Run(size = Tells.Shared) Number\n\tDefaulted.Run is 7\n\tsize"
+constant examplesRoot = "./Examples"
+constant goUser = "A.Go"
+constant rootUse = "Root.Use"
+constant exUse = "Ex.Use"
 constant firstCode = "Run\n\t1"
 constant secondCode = "has number\nGo Number\n\t1"
+constant copyDir = "obj/output/GroupCopy"
+constant copyAlder = "./" + copyDir + "/Alder.strict"
+constant copyBirch = "./" + copyDir + "/Birch.strict"
+constant copyBody = "\n\thalf = number * 2 + 4\n\thalf < 0 then -half else half + number"
+constant copyCode = "has number\nDoubled Number\n\tBirch(2).Doubled is 10" + copyBody
+constant alderCode = "has number\nDoubled Number\n\tAlder(2).Doubled is 10" + copyBody
 constant noStamps = Dictionary(Text, Number)
 constant hereSources = SourceFiles(".")
 constant emptyValidation = SharedValidation(List(Text), ".", ValidateCheck, List(Text), List(Text), List(Texts), List(Number), List(PreparedGroup), Dictionary(Text, Texts), List(Texts), RuleExceptions(List(Text)))
@@ -27,12 +46,14 @@ IsWarmed(paths Texts, strictRoot Text) Boolean slow
 		return false
 	if (FileCompiler.Problems(paths) - "").Length > 0
 		return false
-	all = SourceFiles(strictRoot).Of(paths.First, paths)
-	isClean = PreparedGroup.CanShare(all) and (FileCompiler.Problems(all) - "").Length is 0
+	sources = SourceFiles(strictRoot)
+	all = sources.Of(paths.First, paths)
+	isOk = PreparedGroup.CanShare(all) and (FileCompiler.Problems(all) - "").Length is 0
+	isClean = isOk and UnionMentions.CanWarm(paths, all, sources)
 	if isClean
 		ignore(InferenceDisk(strictRoot).Load(all))
 	isClean
-Prepare(paths Texts, strictRoot Text, stamps Dictionary(Text, Number), sources SourceFiles) SharedValidation slow
+Prepare(paths Texts, strictRoot Text, stamps Dictionary(Text, Number), sources SourceFiles) SharedValidation native
 	SharedValidation.Prepare(List(Text), ".", noStamps, hereSources).targetFiles.Length is 0
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
 	File(batchSecond).Write(secondCode) is not Error
@@ -42,47 +63,78 @@ Prepare(paths Texts, strictRoot Text, stamps Dictionary(Text, Number), sources S
 	File(RuleQuarter.Stamp(batchSecond)).ReadText is ValidateCheck.Key(batchSecond, ".", List(Text))
 	if paths.Length is 0
 		return emptyValidation
+	nearFiles = SharedMaps.NearMap(paths)
 	prodFiles = SharedMaps.ProductFiles(paths)
-	extra = Directory.Files(strictRoot, strictGlob) + SharedMaps.Flatten(prodFiles) + RuleExceptions.FileName
-	allStamps = SharedMaps.FillStamps(stamps, extra)
+	stamped = SharedMaps.Flatten(nearFiles) + SharedMaps.Flatten(prodFiles) + RuleExceptions.FileName
+	allStamps = SharedMaps.FillStamps(stamps, Directory.Files(strictRoot, strictGlob) + stamped)
 	check = ValidateCheck(allStamps, sources)
 	perReached = ReachedEach(paths, sources, allStamps)
-	Build(paths, strictRoot, check, (List(Texts) + KeysEach(paths, perReached, check, prodFiles)) + perReached)
-Build(paths Texts, strictRoot Text, check ValidateCheck, packed List(Texts)) SharedValidation slow
+	extras = SharedMaps.StampExtras(paths, nearFiles, prodFiles)
+	Build(paths, strictRoot, check, (List(Texts) + KeysEach(paths, perReached, check, extras)) + perReached)
+Build(paths Texts, strictRoot Text, check ValidateCheck, packed List(Texts)) SharedValidation native
 	SharedValidation.Build(List(Text), ".", ValidateCheck, List(Texts) + List(Text)).Run is 0
+	Directory.Create(hiddenNear) is not Error and Directory.Create(hiddenFar) is not Error
+	File(hiddenTells).Write(tellsCode) is not Error and File(hiddenDefault).Write(defaultCode) is not Error
+	RuleQuarter.Forget((hiddenTells, hiddenDefault)) is not Error
+	SharedValidation.Prepare((hiddenTells, hiddenDefault), ".", noStamps, hereSources).Run > 0
+	File(RuleQuarter.Stamp(hiddenDefault)).Exists is false and File(RuleQuarter.Stamp(hiddenTells)).Exists
 	perKeys = packed.First
 	perReached = packed.Slice(1, paths.Length)
 	due = DueIndices(paths, perKeys)
 	perProblems = ProblemsFor(paths, due)
-	unions = UnionsFor(perReached, due, perProblems)
-	perSlots = SharedMaps.SlotsEach(due, perProblems, perReached, unions)
+	clean = SharedMaps.CleanDue(due, perProblems)
+	unreached = due.Length > 1 then UnionMentions.UnreachedEach(perReached, clean, check.indexed) else List(Texts)
+	unions = UnionsFor(perReached, clean, unreached)
+	perSlots = SharedMaps.SlotsEach(StatesEach(paths.Length, due, perProblems), perReached, unions, unreached)
 	built = BuildGroups(strictRoot, unions, check.cached)
 	loaded = unions.Length > 0 then RuleExceptions.Stored else RuleExceptions(List(Text))
 	SharedValidation(
 		paths, strictRoot, check, perKeys, perProblems, perReached, perSlots, built,
-		SharedMaps.UsersMap(paths, perSlots), SharedMaps.Context(unions.Length > 0), loaded
+		SharedMaps.UsersMap(paths, perSlots), SharedMaps.Context(unions.Length > 0), loaded,
+		SharedMaps.DuplicatesMap(paths, perSlots)
 	)
-UnionsFor(perReached List(Texts), due Numbers, perProblems Texts) List(Texts) slow
-	SharedValidation.UnionsFor(List(Texts), List(Number), List(Text)).Length is 0
-	clean = SharedMaps.CleanDue(due, perProblems)
-	if due.Length <= 1 or clean.Length is 0
+StatesEach(total Number, due Numbers, perProblems Texts) Numbers
+	SharedValidation.StatesEach(3, (1, 2), ("", "", "SourceIsEmpty")) is (-2, 0, -3)
+	SharedValidation.StatesEach(0, List(Number), List(Text)).Length is 0
+	for Range(0, total)
+		if value is not in due
+			freshSlot
+		else
+			perProblems(value) is "" then 0 else problemSlot
+UnionsFor(perReached List(Texts), clean Numbers, unreached List(Texts)) List(Texts) native
+	SharedValidation.UnionsFor(List(Texts), List(Number), List(Texts)).Length is 0
+	Directory.Create(hiddenNear) is not Error and Directory.Create(hiddenFar) is not Error
+	File(hiddenTells).Write(tellsCode) is not Error and File(hiddenReader).Write(readerCode) is not Error
+	RuleQuarter.Forget((hiddenTells, hiddenReader)) is not Error
+	SharedValidation.Prepare((hiddenReader, hiddenTells), ".", noStamps, hereSources).Run > 0
+	File(RuleQuarter.Stamp(hiddenReader)).Exists is false and File(RuleQuarter.Stamp(hiddenTells)).Exists
+	if clean.Length <= 1
 		return List(Texts)
 	raw = SharedMaps.UnionOf(perReached, clean)
-	PreparedGroup.GroupUnions(perReached, clean, SharedMaps.ParseableOnly(raw, FileCompiler.Problems(raw)))
-Run Number slow
+	PreparedGroup.GroupUnions(perReached, clean, SharedMaps.ParseableOnly(raw, FileCompiler.Problems(raw)), unreached)
+Run Number native
 	emptyValidation.Run is 0
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
-	File(batchBroken).Write("") is not Error
-	RuleQuarter.Forget((batchFirst, batchBroken)) is not Error
+	File(batchBroken).Write("") is not Error and RuleQuarter.Forget((batchFirst, batchBroken)) is not Error
 	SharedValidation.Prepare((batchBroken, batchFirst), ".", noStamps, hereSources).Run is 1
 	File(RuleQuarter.Stamp(batchFirst)).Exists and File(RuleQuarter.Stamp(batchBroken)).Exists is false
+	Directory.Create(hiddenNear) is not Error and Directory.Create(hiddenFar) is not Error
+	File(hiddenTells).Write(tellsCode) is not Error and File(hiddenReader).Write(readerCode) is not Error
+	RuleQuarter.Forget((hiddenTells, hiddenReader)) is not Error
+	SharedValidation.Prepare((hiddenTells, hiddenReader), ".", noStamps, hereSources).Run > 0
+	File(RuleQuarter.Stamp(hiddenReader)).Exists is false and File(RuleQuarter.Stamp(hiddenTells)).Exists
 	mutable total = 0
 	for targetFiles
 		total = total + ValidateAt(index)
 	total
-ValidateAt(position Number) Number slow
+ValidateAt(position Number) Number native
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
 	SharedValidation.Prepare(List(Text) + batchFirst, ".", noStamps, hereSources).ValidateAt(0) is 0
+	Directory.Create(hiddenNear) is not Error and Directory.Create(hiddenFar) is not Error
+	File(hiddenTells).Write(tellsCode) is not Error and File(hiddenDefault).Write(defaultCode) is not Error
+	RuleQuarter.Forget((hiddenTells, hiddenDefault)) is not Error
+	SharedValidation.Prepare((hiddenDefault, hiddenTells), ".", noStamps, hereSources).Run > 0
+	File(RuleQuarter.Stamp(hiddenDefault)).Exists is false and File(RuleQuarter.Stamp(hiddenTells)).Exists
 	slot = slots(position)
 	if slot is freshSlot
 		return 0
@@ -99,11 +151,17 @@ ReportProblem(file Text, problem Text) Number slow
 	RuleQuarter.Forget(List(Text) + file)
 	Phases.Report(ValidateCheck.ValidatedText + file, started)
 	reported
-CheckPrepared(position Number) Number slow
+CheckPrepared(position Number) Number native
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
 	File(batchSecond).Write(secondCode) is not Error
 	RuleQuarter.Forget((batchFirst, batchSecond)) is not Error
 	SharedValidation.Prepare((batchFirst, batchSecond), ".", noStamps, hereSources).CheckPrepared(0) is 0
+	Directory.Create(copyDir) is not Error and File(copyAlder).Write(alderCode) is not Error
+	File(copyBirch).Write(copyCode) is not Error and RuleQuarter.Forget((copyAlder, copyBirch)) is not Error
+	SharedValidation.Prepare((copyAlder, copyBirch), ".", noStamps, hereSources).Run is 2
+	File(RuleQuarter.Stamp(copyAlder)).Exists is false and File(RuleQuarter.Stamp(copyBirch)).Exists is false
+	SharedValidation.Prepare((copyBirch, copyAlder), ".", noStamps, hereSources).Run is 2
+	File(RuleQuarter.Stamp(copyAlder)).Exists is false and File(RuleQuarter.Stamp(copyBirch)).Exists is false
 	started = Process.Elapsed
 	file = targetFiles(position)
 	group = groups(slots(position))
@@ -115,22 +173,39 @@ CheckPrepared(position Number) Number slow
 	FinishFile(file, keys(position), count)
 	Phases.Report(ValidateCheck.ValidatedText + file, started)
 	count
-CountPrepared(position Number, group PreparedGroup, fileInf TypeInference, positions Numbers) Number slow
+CountPrepared(position Number, group PreparedGroup, fileInf TypeInference, positions Numbers) Number native
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
-	File(batchSecond).Write(secondCode) is not Error
-	RuleQuarter.Forget((batchFirst, batchSecond)) is not Error
+	File(batchSecond).Write(secondCode) is not Error and RuleQuarter.Forget((batchFirst, batchSecond)) is not Error
 	constant sample = SharedValidation.Prepare((batchFirst, batchSecond), ".", noStamps, hereSources)
 	constant pos = sample.groups.First.Positions(sample.reached(0))
 	sample.CountPrepared(0, sample.groups.First, sample.groups.First.Project(sample.reached(0), pos), pos) is 0
+	Directory.Create(copyDir) is not Error and File(copyAlder).Write(alderCode) is not Error
+	File(copyBirch).Write(copyCode) is not Error and RuleQuarter.Forget((copyBirch, batchFirst)) is not Error
+	SharedValidation.Prepare((copyBirch, batchFirst), ".", noStamps, hereSources).Run is 1
+	File(RuleQuarter.Stamp(copyBirch)).Exists is false and File(RuleQuarter.Stamp(batchFirst)).Exists
+	RuleQuarter.Forget((copyBirch, batchFirst)) is not Error
+	SharedValidation.Prepare((batchFirst, copyBirch), ".", noStamps, hereSources).Run is 1
 	file = targetFiles(position)
-	req = reached(position)
-	names = ResolveCheck.TypeNames(SourceFiles.Add(SourceFiles.Add(context(1), req), context(2)))
-	known = group.KnownFor(req, positions, UsersFor(file)) + (context(0), names)
+	known = KnownForFile(position, group, positions)
 	found = ValidateCheck.Issues(List(Text) + file, known, fileInf, SureMethods.IsBaseFolder(file, baseRoot)).First
-	issues = found + group.DuplicatesFor(Duplicates.Of(List(Text) + file)).Issues(file, File(file).ReadLines)
+	folderKey = SharedMaps.FolderOf(file)
+	nearDups = folderKey is in folderDups then folderDups(folderKey) else Duplicates.Of(ValidateCheck.Files(folderKey))
+	issues = found + group.DuplicatesFor(nearDups).Issues(file, File(file).ReadLines)
 	KeptWarnings(file).Keep(exceptions.WarningLines(file, issues))
 	logged = ValidateCheck.Log(file, exceptions.Open(file, issues))
-	logged + ValidateCheck.Report(ResolveCheck.Resolve(file, fileInf, 0, req))
+	logged + ValidateCheck.Report(ResolveCheck.Resolve(file, fileInf, 0, reached(position)))
+KnownForFile(position Number, group PreparedGroup, positions Numbers) List(Texts)
+	constant sampleCtx = (List(Text) + "Pkg", List(Text) + "./Own.strict", List(Text) + "./Base.strict")
+	constant holder = SharedValidation(
+		List(Text) + "./Examples/A.strict", ".", ValidateCheck, List(Text), List(Text),
+		List(Texts) + (List(Text) + "./Text.strict"), List(Number) + 0, List(PreparedGroup),
+		Dictionary((examplesRoot, List(Text) + goUser)), sampleCtx, RuleExceptions(List(Text))
+	)
+	constant built = holder.KnownForFile(0, PreparedGroup.SampleGroup, List(Number) + 1)
+	built.Length is 8 and built(5) is (goUser) and built(6) is ("Pkg") and built(7) is ("Own", "Text", "Base")
+	req = reached(position)
+	names = ResolveCheck.TypeNames(SourceFiles.Add(SourceFiles.Add(context(1), req), context(2)))
+	group.KnownFor(req, positions, UsersFor(targetFiles(position))) + (context(0), names)
 FinishFile(file Text, key Text, count Number) slow
 	Directory.Create(batchDir) is not Error and File(batchFirst).Write(firstCode) is not Error
 	emptyValidation.FinishFile(batchFirst, "k", 0) is not Error and File(RuleQuarter.Stamp(batchFirst)).ReadText is "k"
@@ -139,9 +214,17 @@ FinishFile(file Text, key Text, count Number) slow
 		RuleQuarter.Forget(List(Text) + file)
 	else
 		ValidateCheck.WriteStamp(file, key)
-UsersFor(file Text) Texts slow
+UsersFor(file Text) Texts
 	emptyValidation.UsersFor("Math/A.strict").Length is 0
-	rootKey = ProductUsers.Root(file)
+	constant sampleUsers = Dictionary((".", List(Text) + rootUse), (examplesRoot, List(Text) + exUse))
+	constant rootHolder = SharedValidation(
+		List(Text), ".", ValidateCheck, List(Text), List(Text), List(Texts), List(Number), List(PreparedGroup),
+		sampleUsers, List(Texts), RuleExceptions(List(Text))
+	)
+	rootHolder.UsersFor("Math/A.strict") is (rootUse)
+	rootHolder.UsersFor("./Examples/Sum.strict") is (exUse)
+	named = ProductUsers.Folder(file)
+	rootKey = named is "" then "." else named
 	rootKey is in userMap then userMap(rootKey) else List(Text)
 BuildGroups(strictRoot Text, unions List(Texts), stamps Dictionary(Text, Number)) List(PreparedGroup) slow
 	SharedValidation.BuildGroups(".", List(Texts), noStamps).Length is 0
@@ -154,17 +237,21 @@ ReachedEach(paths Texts, sources SourceFiles, stamps Dictionary(Text, Number)) L
 	SharedValidation.ReachedEach(List(Text) + "./Boolean.strict", hereSources, noStamps).First.Length > 0
 	for paths
 		sources.Of(value, List(Text) + value, stamps)
-KeysEach(paths Texts, perReached List(Texts), check ValidateCheck, prodFiles Dictionary(Text, Texts)) Texts slow
-	SharedValidation.KeysEach(List(Text), List(Texts), ValidateCheck, Dictionary(Text, Texts)).Length is 0
+KeysEach(paths Texts, perReached List(Texts), check ValidateCheck, extras List(Texts)) Texts native
+	SharedValidation.KeysEach(List(Text), List(Texts), ValidateCheck, List(Texts)).Length is 0
+	Directory.Create(copyDir) is not Error and File(copyAlder).Write(firstCode) is not Error
+	File(copyBirch).Write(copyCode) is not Error and RuleQuarter.Forget((copyAlder, copyBirch, batchFirst)) is not Error
+	SharedValidation.Prepare((copyBirch, batchFirst), ".", noStamps, hereSources).Run is 0
+	File(RuleQuarter.Stamp(copyBirch)).Exists and File(copyAlder).Write(alderCode) is not Error
+	SharedValidation.Prepare((copyBirch, batchFirst), ".", noStamps, hereSources).Run is 1
+	File(RuleQuarter.Stamp(copyBirch)).Exists is false
 	baseFiles = Directory.Files(check.indexed.root, strictGlob)
 	ruleStamps = ProjectRules(check.indexed.root).RuleStamps
 	for paths
 		req = perReached(index)
-		rootKey = ProductUsers.Root(value)
-		pFiles = rootKey is in prodFiles then prodFiles(rootKey) else List(Text)
 		twins = QualifiedTypes.Twins(List(Text) + value, check.indexed.types)
 		rules = InferenceOrder.Without(baseFiles, req) + twins + ruleStamps
-		check.Stamp((req + pFiles + RuleExceptions.FileName).Unique, rules)
+		check.Stamp((req + extras(index)).Unique, rules)
 DueIndices(paths Texts, perKeys Texts) Numbers slow
 	SharedValidation.DueIndices(List(Text) + "obj/output/MissingDue.strict", List(Text) + "k") is (0)
 	for paths

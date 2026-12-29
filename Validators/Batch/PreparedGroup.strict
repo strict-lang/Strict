@@ -21,7 +21,10 @@ constant ioFiles = ("./TextWriter.strict", "./Count.strict")
 constant leafPair = ("./Any.strict", "./Sub/Leaf.strict")
 constant rendererFiles = List(Text) + "A/Renderer.strict"
 constant drawingBody = List(Texts) + SureChecks.Drawing.lines
-constant sampleGroup = PreparedGroup(
+constant tellsPath = "./Tells.strict"
+constant readerPath = "./Reader.strict"
+constant tellsList = List(Text) + "Tells"
+constant SampleGroup = PreparedGroup(
 	("./Count.strict", "./Text.strict"),
 	ResolveCheck.Counting,
 	Dictionary(("./Count.strict", 0), ("./Text.strict", 1)),
@@ -75,8 +78,8 @@ OrderByNames(files Texts, names Texts) Texts
 		ordered.Add(byName(value))
 	ordered
 Positions(fileReached Texts) Numbers
-	sampleGroup.Positions(subPaths) is (1)
-	sampleGroup.Positions(List(Text) + "./Missing.strict").Length is 0
+	SampleGroup.Positions(subPaths) is (1)
+	SampleGroup.Positions(List(Text) + "./Missing.strict").Length is 0
 	mutable result = List(Mutable(Number))
 	for fileReached
 		if value is not in indexed
@@ -84,8 +87,8 @@ Positions(fileReached Texts) Numbers
 		result.Add(indexed(value))
 	result
 Project(fileReached Texts, positions Numbers) TypeInference
-	sampleGroup.Project(subPaths, List(Number) + 1).types.names is ("Text")
-	sampleGroup.Project(subPaths, List(Number)).types.names.Length is 0
+	SampleGroup.Project(subPaths, List(Number) + 1).types.names is ("Text")
+	SampleGroup.Project(subPaths, List(Number)).types.names.Length is 0
 	if positions.Length is not fileReached.Length or inference.types.names.Length < reached.Length
 		return InferenceDisk.Empty
 	names = SharedInference.PickNames(inference.types.names, positions)
@@ -97,7 +100,7 @@ Project(fileReached Texts, positions Numbers) TypeInference
 	known = KnownTypes(names, members, methods, parameters, FolderTypes(fileReached).Positions(names))
 	TypeInference(known, InferenceOrder.Pick(inference.constants, positions))
 KnownFor(fileReached Texts, positions Numbers, users Texts) List(Texts)
-	constant got = sampleGroup.KnownFor(subPaths, List(Number) + 1, List(Text))
+	constant got = SampleGroup.KnownFor(subPaths, List(Number) + 1, List(Text))
 	got.Length is expectedKnown and got(2) is ("Text.Sure", "Text.Local") and got(3) is ("Text.Mut")
 	io = Gather(records(ioSlot), positions)
 	callers = InputOutputs.Callers(io)
@@ -138,40 +141,58 @@ Shapes(contents List(Texts)) List(TypeShape)
 	for contents
 		TypeShape(value)
 DuplicatesFor(near Duplicates) Duplicates
-	constant combined = sampleGroup.DuplicatesFor(Duplicates(List(Text) + "Near.Go", List(Text) + "near"))
+	constant combined = SampleGroup.DuplicatesFor(Duplicates(List(Text) + "Near.Go", List(Text) + "near"))
 	combined.owners is ("Near.Go", "Base.Dup") and combined.bodies is ("near", "body")
 	Duplicates(near.owners + baseDuplicates.owners, near.bodies + baseDuplicates.bodies)
-AddUnion(unions List(Texts), required Texts) List(Texts)
-	PreparedGroup.AddUnion(List(Texts) + ("./Any.strict"), List(Text) + "./Boolean.strict").Length is 1
+AddUnion(unions List(Texts), required Texts, unionMissing = List(Texts), reqMissing = List(Text)) List(Texts)
+	constant baseBool = ("./Any.strict", "./Boolean.strict")
+	PreparedGroup.AddUnion(List(Texts) + ("./Any.strict"), List(Text) + "./Boolean.strict").First is baseBool
 	PreparedGroup.AddUnion(List(Texts) + (List(Text) + mugA), List(Text) + mugB).Length is 2
 	PreparedGroup.AddUnion(List(Texts) + (List(Text) + itemA), (itemA, itemsB)).Length is 2
 	PreparedGroup.AddUnion(List(Texts) + (itemA, itemsB), List(Text) + itemA).Length is 2
+	PreparedGroup.AddUnion(
+		List(Texts) + (tellsPath), List(Text) + readerPath, List(Texts) + List(Text), tellsList
+	).Length is 2
+	PreparedGroup.AddUnion(
+		List(Texts) + (readerPath), List(Text) + tellsPath, List(Texts) + tellsList, List(Text)
+	).Length is 2
 	for unions
-		merged = (value + required).Unique
-		if CanShare(merged) and HasAddedPlural(value, merged) is false and HasAddedPlural(required, merged) is false
-			return ReplaceUnion(unions, index, merged)
+		prior = unionMissing.Length > index then unionMissing(index) else List(Text)
+		if UnionMentions.CanMerge(value, prior, required, reqMissing)
+			return ReplaceUnion(unions, index, (value + required).Unique)
 	unions + (List(Texts) + required)
 ReplaceUnion(unions List(Texts), position Number, replacement Texts) List(Texts)
 	constant pair = (List(Text) + "a", List(Text) + "b")
 	PreparedGroup.ReplaceUnion(pair, 0, List(Text) + "c") is (List(Text) + "c", List(Text) + "b")
 	for unions
 		index is position then replacement else value
-GroupUnions(perReached List(Texts), indices Numbers, healthy Texts) List(Texts)
+GroupUnions(perReached List(Texts), indices Numbers, healthy Texts, unreached = List(Texts)) List(Texts)
 	PreparedGroup.GroupUnions((("./Any.strict"), subPaths), (0, 1), ("./Any.strict", "./Text.strict")).Length is 1
 	PreparedGroup.GroupUnions((List(Text) + mugA, List(Text) + mugB), (0, 1), (mugA, mugB)).Length is 2
 	constant mixed = (("./Any.strict", "./Bad.strict"), subPaths, (mugA, mugB))
 	PreparedGroup.GroupUnions(mixed, (0, 1, 2), ("./Any.strict", "./Text.strict", mugA, mugB)) is (List(Texts) + subPaths)
+	constant hiddenPair = (List(Text) + readerPath, List(Text) + tellsPath)
+	PreparedGroup.GroupUnions(
+		hiddenPair, (0, 1), (readerPath, tellsPath), (tellsList, List(Text))
+	).Length is 2
 	mutable unions = List(Mutable(Texts))
+	mutable unionMissing = List(Mutable(Texts))
 	for indices
 		req = perReached(value)
+		reqMissing = unreached.Length > value then unreached(value) else List(Text)
 		if (req - healthy).Length is 0 and CanShare(req)
-			unions = AddUnion(unions, req)
+			nextUnions = AddUnion(unions, req, unionMissing, reqMissing)
+			unionMissing = UnionMentions.MergeMissing(unions, unionMissing, req, reqMissing)
+			unions = nextUnions
 	unions
-SlotIn(required Texts, unions List(Texts)) Number
+SlotIn(required Texts, unions List(Texts), missing = List(Text)) Number
 	PreparedGroup.SlotIn(List(Text) + "a", (List(Text) + "b", ("a", "c"))) is 1
 	PreparedGroup.SlotIn(List(Text) + itemA, List(Texts) + (itemA, itemsB)) is Number.NotFound
 	PreparedGroup.SlotIn(List(Text) + "x", List(Texts) + (List(Text) + "a")) is Number.NotFound
+	PreparedGroup.SlotIn(
+		List(Text) + readerPath, List(Texts) + (readerPath, tellsPath), tellsList
+	) is Number.NotFound
 	for unions
-		if (required - value).Length is 0 and HasAddedPlural(required, value) is false
+		if UnionMentions.FitsSlot(required, value, missing)
 			return index
 	Number.NotFound

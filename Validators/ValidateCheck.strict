@@ -133,10 +133,11 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	File(refuseUnreached).Delete is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	files = Files(folder)
+	near = folder.EndsWith(strictExtension) then Files(Path(FileCompiler.Normalize(folder)).PathOnly.text) else List(Text)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
 	Stamp(
-		(reached + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
+		(reached + near + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
 		unreached + mutations + QualifiedTypes.Twins(files, sources.types) + ProjectRules(root).RuleStamps
 	)
 Stamp(paths Texts, rules Texts) Text slow
@@ -197,6 +198,9 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		found + tested + typed + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	Directory.Create(pairDir) is not Error and File(pairDir + "/Birch.strict").Write(pairCode) is not Error
+	File(pairDir + "/Alder.strict").Write("Run\n\t1") is not Error
+	RuleQuarter.Forget((pairDir + "/Alder.strict", pairDir + "/Birch.strict")) is not Error
+	ValidateCheck.Validate(pairDir + "/Birch.strict", ".", List(Text)) is 0
 	File(pairDir + "/Alder.strict").Write(pairCode.Replace("Birch", "Alder")) is not Error and logger.Capture(true) is ""
 	ValidateCheck.Validate(pairDir + "/Birch.strict", ".", List(Text)) is 1
 	logger.Capture(false).IndexOf("MethodAlreadyExists: Alder.Doubled") > 0

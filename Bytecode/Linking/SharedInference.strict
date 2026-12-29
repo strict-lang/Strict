@@ -4,10 +4,15 @@ constant probeRoot = "obj/output/SharedInfProbe"
 constant probeDep = probeRoot + "/ProbeDep.strict"
 constant probeUse = probeRoot + "/ProbeUse.strict"
 constant probeOther = probeRoot + "/Other/ProbeDep.strict"
+constant probeNear = "./" + probeRoot + "/Games/Near/ProbeTells.strict"
+constant probeFar = "./" + probeRoot + "/Games/Far/ProbeReader.strict"
 constant baseTen = Directory.Files(".", "*.strict").Slice(0, 10)
 constant probeReady = Directory.Create(probeRoot + "/Other") is not Error and File(probeDep).Write("Go Number\n\t1") is not Error
 constant probeUseReady = probeReady and File(probeUse).Write("Run Number\n\tProbeDep.Go") is not Error
 constant probeOtherReady = probeUseReady and File(probeOther).Write("Go Number\n\t9") is not Error
+constant probeGamesDir = Directory.Create(probeRoot + "/Games/Near") is not Error and Directory.Create(probeRoot + "/Games/Far") is not Error
+constant probeNearReady = probeGamesDir and File(probeNear).Write("constant Shared = 7\nGo Number\n\tShared") is not Error
+constant probeFarReady = probeNearReady and File(probeFar).Write("has size = ProbeTells.Shared\nGo Number\n\tsize") is not Error
 Path(stamp Number = FrontendStamp.Current) Text
 	Sample.Path(7).EndsWith("_7.inference") and Sample.Path(7) is not "./obj/Shared_7.inference"
 	SharedLinks(root).Path(stamp).Replace(".links", ".inference")
@@ -57,7 +62,7 @@ Load(files Texts, stamps Numbers) TypeInference slow
 	if files.Length < InferenceDisk.MinimumFiles
 		return InferenceDisk.Empty
 	UnpackSubset(WholeFile(Path).SealedText, files, stamps)
-UnpackSubset(content Text, files Texts, stamps Numbers) TypeInference
+UnpackSubset(content Text, files Texts, stamps Numbers) TypeInference slow
 	constant packed = Sample.Format(FileCompiler.Logging, (10, 20, 30), InferenceDisk.Logged)
 	constant pair = ("./Logger.strict", "./TextWriter.strict")
 	Sample.UnpackSubset(packed, FileCompiler.Logging, (10, 20, 30)) is InferenceDisk.Logged
@@ -65,6 +70,10 @@ UnpackSubset(content Text, files Texts, stamps Numbers) TypeInference
 	Sample.UnpackSubset(packed, pair, (10, 99)).types.names.Length is 0
 	Sample.UnpackSubset(packed, ("./Other/Logger.strict", "./TextWriter.strict"), (10, 20)).types.names.Length is 0
 	Sample.UnpackSubset("0\n", pair, (10, 20)).types.names.Length is 0
+	probeFarReady and Sample.UnpackSubset(
+		Sample.Format((probeNear, probeFar), (11, 22), ResolveCheck.Inference((probeNear, probeFar))),
+		List(Text) + probeFar, List(Number) + 22
+	).types.names.Length is 0
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
 	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
@@ -93,7 +102,7 @@ Positions(storedFiles Texts, storedStamps Numbers, files Texts, stamps Numbers) 
 			return List(Number)
 		result.Add(storedIndex(value))
 	result
-Project(files Texts, texts Texts, counts Numbers, positions Numbers) TypeInference
+Project(files Texts, texts Texts, counts Numbers, positions Numbers) TypeInference slow
 	constant packed = Sample.Format(FileCompiler.Logging, (1, 2, 3), InferenceDisk.Logged)
 	Sample.UnpackSubset(packed, ("./TextWriter.strict", "./Text.strict"), (2, 3)).types.names is ("TextWriter", "Text")
 	total = (counts.Length / 8).Floor
@@ -101,7 +110,7 @@ Project(files Texts, texts Texts, counts Numbers, positions Numbers) TypeInferen
 	subsetNames = PickNames(storedNames, positions)
 	offsets = ScopeOffsets(counts, total * 2)
 	members = IndexScopes(PickScopes(texts, counts, offsets, OffsetSlots(positions, 0)))
-	if HasPluralShadow(storedNames, subsetNames, members)
+	if HasPluralShadow(storedNames, subsetNames, members) or FileScope(files).MentionsAdded(storedNames, subsetNames)
 		return InferenceDisk.Empty
 	methods = IndexScopes(PickScopes(texts, counts, offsets, OffsetSlots(positions, total)))
 	parameters = PickScopes(texts, counts, offsets, OffsetSlots(positions, total * 2))

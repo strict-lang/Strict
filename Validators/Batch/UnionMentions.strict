@@ -1,0 +1,79 @@
+constant sampleByFile = Dictionary(("./A.strict", ("Number", "Tells")), ("./B.strict", ("A", "Tells")))
+ByFile(files Texts, sources SourceFiles) Dictionary(Text, Texts) slow
+	"Text" is in UnionMentions.ByFile(List(Text) + "./TextWriter.strict", SourceFiles("."))("./TextWriter.strict")
+	mutable mapped = Dictionary(Text, Texts)
+	for files
+		if File(value).Exists
+			mapped(value) = (sources.Mention(value) + sources.Heads(List(Text) + value)).Unique
+	mapped
+UnreachedFor(required Texts, byFile Dictionary(Text, Texts)) Texts
+	UnionMentions.UnreachedFor(("./A.strict", "./B.strict"), sampleByFile) is ("Tells")
+	UnionMentions.UnreachedFor(List(Text) + "./B.strict", sampleByFile) is ("A", "Tells")
+	UnionMentions.UnreachedFor(List(Text) + "./Missing.strict", sampleByFile).Length is 0
+	known = Mentions.MarkNames(Mentions.Names(required) + Mentions.Reserved)
+	mutable seen = Dictionary(Text, Boolean)
+	mutable missing = List(Mutable(Text))
+	for reqFile, mention in required, reqFile is in byFile then byFile(reqFile) else List(Text)
+		if mention is not in seen and Mentions.IsKnown(mention, known) is false
+			seen(mention) = true
+			missing.Add(mention)
+	missing
+AllUnreached(perReached List(Texts), active Numbers, byFile Dictionary(Text, Texts)) List(Texts)
+	constant pair = (("./A.strict", "./B.strict"), List(Text) + "./B.strict")
+	UnionMentions.AllUnreached(pair, List(Number) + 0, sampleByFile) is (List(Text) + "Tells", List(Text))
+	for perReached
+		index is in active then UnreachedFor(value, byFile) else List(Text)
+UnreachedEach(perReached List(Texts), clean Numbers, sources SourceFiles) List(Texts) slow
+	UnionMentions.UnreachedEach(List(Texts), List(Number), SourceFiles(".")).Length is 0
+	if clean.Length is 0
+		return AllUnreached(perReached, clean, Dictionary(Text, Texts))
+	AllUnreached(perReached, clean, ByFile(SharedMaps.UnionOf(perReached, clean), sources))
+HasAddedMention(required Texts, union Texts, missing Texts) Boolean
+	UnionMentions.HasAddedMention(List(Text) + "./A.strict", ("./A.strict", "./Tells.strict"), List(Text) + "Tells")
+	UnionMentions.HasAddedMention(List(Text) + "./A.strict", ("./A.strict", "./B.strict"), List(Text) + "Tells") is false
+	UnionMentions.HasAddedMention(List(Text) + "./A.strict", ("./A.strict", "./B.strict"), List(Text) + "A") is false
+	UnionMentions.HasAddedMention(List(Text) + "./A.strict", ("./A.strict", "./Tells.strict"), List(Text)) is false
+	FileScope.HasAddedName(ResolveCheck.TypeNames(union - required), missing)
+CanMerge(union Texts, unionMissing Texts, required Texts, reqMissing Texts) Boolean
+	UnionMentions.CanMerge(List(Text) + "./A.strict", List(Text), List(Text) + "./B.strict", List(Text))
+	UnionMentions.CanMerge(List(Text) + "./A.strict", List(Text) + "B", List(Text) + "./B.strict", List(Text)) is false
+	UnionMentions.CanMerge(List(Text) + "./A.strict", List(Text), List(Text) + "./B.strict", List(Text) + "A") is false
+	UnionMentions.CanMerge(List(Text) + "./A/Mug.strict", List(Text), List(Text) + "./B/Mug.strict", List(Text)) is false
+	constant item = "./A/Item.strict"
+	constant items = "./B/Items.strict"
+	UnionMentions.CanMerge(List(Text) + item, List(Text), (item, items), List(Text)) is false
+	UnionMentions.CanMerge((item, items), List(Text), List(Text) + item, List(Text)) is false
+	merged = (union + required).Unique
+	isPlural = PreparedGroup.HasAddedPlural(union, merged) or PreparedGroup.HasAddedPlural(required, merged)
+	isMention = HasAddedMention(union, merged, unionMissing) or HasAddedMention(required, merged, reqMissing)
+	PreparedGroup.CanShare(merged) and isPlural is false and isMention is false
+MergeMissing(unions List(Texts), unionMissing List(Texts), required Texts, reqMissing Texts) List(Texts)
+	constant one = List(Texts) + (List(Text) + "./A.strict")
+	UnionMentions.MergeMissing(one, List(Texts) + (List(Text) + "X"), List(Text) + "./B.strict", List(Text) + "Y") is (
+		List(Texts) + ("X", "Y")
+	)
+	UnionMentions.MergeMissing(one, List(Texts) + (List(Text) + "B"), List(Text) + "./B.strict", List(Text) + "Y") is (
+		List(Text) + "B", List(Text) + "Y"
+	)
+	for unions
+		prior = unionMissing(index)
+		if CanMerge(value, prior, required, reqMissing)
+			return PreparedGroup.ReplaceUnion(unionMissing, index, (prior + reqMissing).Unique)
+	unionMissing + (List(Texts) + reqMissing)
+FitsSlot(required Texts, union Texts, missing Texts) Boolean
+	UnionMentions.FitsSlot(List(Text) + "./A.strict", ("./A.strict", "./B.strict"), List(Text))
+	UnionMentions.FitsSlot(List(Text) + "./A.strict", ("./A.strict", "./Tells.strict"), List(Text) + "Tells") is false
+	UnionMentions.FitsSlot(List(Text) + "./A/Item.strict", ("./A/Item.strict", "./B/Items.strict"), List(Text)) is false
+	UnionMentions.FitsSlot(List(Text) + "./X.strict", List(Text) + "./A.strict", List(Text)) is false
+	(required - union).Length is 0 and PreparedGroup.HasAddedPlural(required, union) is false and HasAddedMention(
+		required, union, missing
+	) is false
+CanWarm(paths Texts, union Texts, sources SourceFiles) Boolean slow
+	constant rootAll = SourceFiles(".").Of("./Boolean.strict", ("./Boolean.strict", "./Number.strict"))
+	UnionMentions.CanWarm(List(Text) + "./Boolean.strict", rootAll, SourceFiles("."))
+	perReached = SharedValidation.ReachedEach(paths, sources, Dictionary(Text, Number))
+	unreached = AllUnreached(perReached, Range(0, paths.Length) to Numbers, ByFile(union, sources))
+	for perReached
+		if FitsSlot(value, union, unreached(index)) is false
+			return false
+	true

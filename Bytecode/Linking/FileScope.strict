@@ -11,6 +11,10 @@ constant quote = "\""
 constant warmRoot = "obj/output/WarmScope"
 constant warmed = List(Text) + "./Any.strict"
 constant Clashing = FileScope(("./A/Choice.strict", "./C/Size.strict"))
+constant tellsType = "Tells"
+constant readerType = "Reader"
+constant numberType = "Number"
+constant writerName = "TextWriter"
 HasTarget(source Text, name Text, recorded Texts) Boolean
 	Sample.HasTarget("./Games/A/Menu.strict", "Page", List(Text)) is false
 	Sample.HasTarget("./Games/B/Menu.strict", "Page", List(Text))
@@ -109,3 +113,42 @@ Unseen(source Text, names Texts, places Dictionary(Text, Text)) Texts
 	for names
 		if value is in places and IsVisible(source, places(value), List(Text)) is false
 			value
+ShortNames(names Texts) Texts
+	FileScope.ShortNames((tellsType, "Near/Panel")) is (tellsType, "Panel")
+	for names
+		value.Split("/").Last
+AddedNames(storedNames Texts, subsetNames Texts) Texts
+	FileScope.AddedNames((tellsType, readerType, "Text"), List(Text) + readerType) is (tellsType)
+	FileScope.AddedNames(List(Text) + readerType, List(Text) + readerType).Length is 0
+	subset = Mentions.MarkNames(subsetNames + Mentions.Reserved)
+	for storedNames
+		if value is not in subset
+			value
+IsAnyKnown(marked Dictionary(Text, Boolean), mentioned Texts) Boolean
+	FileScope.IsAnyKnown(Mentions.MarkNames(List(Text) + tellsType), (numberType, tellsType))
+	FileScope.IsAnyKnown(Mentions.MarkNames(List(Text) + "Item"), List(Text) + "Items")
+	FileScope.IsAnyKnown(Mentions.MarkNames(List(Text) + tellsType), List(Text) + numberType) is false
+	for mentioned
+		if Mentions.IsKnown(value, marked)
+			return true
+	false
+HasAddedName(addedNames Texts, mentioned Texts) Boolean
+	FileScope.HasAddedName(List(Text) + tellsType, (numberType, tellsType))
+	FileScope.HasAddedName(List(Text) + "Near/Tells", List(Text) + tellsType)
+	FileScope.HasAddedName(List(Text) + "Item", List(Text) + "Items")
+	FileScope.HasAddedName(List(Text) + tellsType, List(Text) + numberType) is false
+	FileScope.HasAddedName(List(Text), List(Text) + tellsType) is false
+	FileScope.HasAddedName(List(Text) + tellsType, List(Text)) is false
+	addedNames.Length > 0 and mentioned.Length > 0 and IsAnyKnown(Mentions.MarkNames(ShortNames(addedNames)), mentioned)
+MentionsAdded(storedNames Texts, subsetNames Texts) Boolean slow
+	FileScope(List(Text) + "./TextWriter.strict").MentionsAdded((writerName, "Logger"), List(Text) + writerName) is false
+	FileScope(List(Text) + "./Missing.strict").MentionsAdded((writerName, "Logger"), List(Text) + writerName) is false
+	added = AddedNames(storedNames, subsetNames)
+	if added.Length is 0
+		return false
+	marked = Mentions.MarkNames(ShortNames(added))
+	sources = SourceFiles(".")
+	for files
+		if File(value).Exists and IsAnyKnown(marked, sources.Mention(value) + sources.Heads(List(Text) + value))
+			return true
+	false
