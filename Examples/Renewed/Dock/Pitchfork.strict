@@ -1,0 +1,7 @@
+has side Number
+Two Number
+	Pitchfork(4).Error is 40 and Pitchfork(4).Two is 41
+	Error + 1
+Error Number
+	Pitchfork(1).Error is 10
+	side * 10

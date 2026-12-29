@@ -213,7 +213,9 @@ WithErrorArguments(node Node, scope Scope) Node
 	Plain.WithErrorArguments(Node(NodeKind.Call, "Error", BareError), MethodCodegen.InRun.scope).children.Length is 1
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(0).Kind is NodeKind.Text
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(1).children(0).Kind is NodeKind.Identifier
-	if node.text is not TypeName.Error or node.children.Length > 0
+	constant failing = CallTarget(NoTypes, TypeShape(("Error Number", "	1")), "S/C", List(Text))
+	failing.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children.Length is 0
+	if node.text is not TypeName.Error or node.children.Length + Header(node.text).tokens.Length > 0
 		return node
 	constant stacktraces = Node(NodeKind.Call, "List", Node(NodeKind.Identifier, "Stacktrace"))
 	Node(NodeKind.Call, "Error", (Node(NodeKind.Text, "\"" + scope.TypeOf(CodeBlock.ErrorMarker) + "\""), stacktraces))
