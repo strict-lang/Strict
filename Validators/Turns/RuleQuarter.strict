@@ -27,8 +27,12 @@ CollectEdited(key Text) Texts slow
 	File(Stamp(far)).Write(older) is not Error
 	RuleQuarter(folder, (dep, near, far), both.known).CollectEdited(dep + "|1") is (dep, near, far)
 	File(Stamp(near)).Write(CompilerPrefix + near + "|2") is not Error and both.CollectEdited(far + "|3") is (far)
+	File(Stamp(folder)).Write("a|0\n./B.strict") is not Error and both.CollectEdited(far + "|3").Length is 0
 	stored = File(Stamp(part))
-	diff = stored.Exists then key.Split("\n") - stored.ReadLines else List(Text)
+	lines = stored.Exists then stored.ReadLines else List(Text)
+	if HasRemovedRule(lines, key.Split("\n"))
+		return List(Text)
+	diff = stored.Exists then key.Split("\n") - lines else List(Text)
 	for diff
 		if value.Split("|").First is not in stale
 			return List(Text)
@@ -89,3 +93,10 @@ Report(parts Texts, isTurning Boolean) slow
 			sum = sum.Add(QuarterTurn.Of(value + turnFile))
 	if isTurning
 		sum.At(sum.Turn + QuarterTurn.Quarters - 1).Report("Rules")
+HasRemovedRule(stored Texts, current Texts) Boolean
+	RuleQuarter.HasRemovedRule(("strict.exe|0", "./A/Twin.strict"), List(Text) + "strict.exe|1")
+	RuleQuarter.HasRemovedRule(List(Text) + "strict.exe|0", List(Text) + "strict.exe|1") is false
+	for stored - current
+		if value.IndexOf("|") < 0
+			return true
+	false

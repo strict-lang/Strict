@@ -4,6 +4,7 @@ has chosen Texts
 has isTurning = false
 constant EmptyPart = "obj/output/EmptyPart"
 constant stampDir = "obj/output/StampFolder"
+constant firstFile = stampDir + "/First.strict"
 constant pairDir = "obj/output/StampPair"
 constant pairCode = "has number\nDoubled Number\n\tBirch(2).Doubled is 24\n\thalf = number / 2 + number * 3 + 4 + number\n\thalf < 0 then half * 3 + number else half * 2 - 2"
 constant smellyFile = "obj/CheckAndTest/Smelly.strict"
@@ -24,6 +25,8 @@ constant magicFile = "obj/output/Outdated/Any.strict"
 constant ValidatedText = "Validated "
 constant strictFiles = "*.strict"
 constant catalog = "./Examples/Worlds/Catalog.strict"
+constant arena = "./Examples/Worlds/Arena/Scene.strict"
+constant subProject = SourceFiles("./Validators").WithProject
 constant packagesSlot = 6
 constant namesSlot = 7
 Run(folder Text, root Text, way = TestWay) Number native
@@ -73,14 +76,16 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 		return limit
 	mutable map = cached
 	for isFile or map.Length > 0 then List(Text) else key.Split("\n")
-		map(value.Split("|").First) = value.IndexOf(".strict|") > 0 then value.Split("|").Last to Number else 0
+		if index > 0 and value.IndexOf("|") > 0
+			map(value.Split("|").First) = value.Split("|").Last to Number
 	named = isFile then sources else KnownMentions.Name(sources.WithProject, map)
 	issues = limit + ValidateCheck(map, named, isTurning = isTurning).Fresh(folder, root, mutations, key)
 	Phases.Report(ValidatedText + folder, started)
 	issues
 Fresh(at Text, root Text, rules Texts, key Text) Number native
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
-	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0 and File(stampDir + "/obj/First.strict.validated").Exists
+	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0 and File(RuleQuarter.Stamp(firstFile)).Exists
+	File(RuleQuarter.Stamp(firstFile)).ReadText is ValidateCheck.Key(firstFile, ".", List(Text))
 	File(RuleQuarter.Stamp(stampDir)).Delete is not Error
 	File(stampDir + "/obj/First.strict.validated").Write("stale") is not Error
 	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0
@@ -103,6 +108,7 @@ CollectOutdated(files Texts, root Text, rules Texts) Texts slow
 	ValidateCheck.CollectOutdated(List(Text) + magicFile, ".", List(Text)) is (magicFile)
 	ValidateCheck.WriteStamp(magicFile, ValidateCheck.Key(magicFile, ".", List(Text))) is not Error
 	ValidateCheck.CollectOutdated(List(Text) + magicFile, ".", List(Text)).Length is 0
+	arena is in ValidateCheck.Key(catalog, "./Validators", List(Text), subProject).Split("\n")
 	for files
 		stamp = File(RuleQuarter.Stamp(value))
 		stamped = stamp.Exists then stamp.ReadText else ""
@@ -123,7 +129,7 @@ WriteStamp(path Text, key Text) slow
 	File(stamp).Write(key)
 Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
-	"./Examples/Worlds/Arena/Scene.strict" is in ValidateCheck.Key(catalog, ".", List(Text)).Split("\n")
+	arena is in ValidateCheck.Key(catalog, ".", List(Text)).Split("\n")
 	Directory.Create(refuseEmpty) is not Error and Directory.Create(refuseDir + "/Sub/obj") is not Error
 	File(refuseUnreached).Write("has a") is not Error
 	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
@@ -136,9 +142,10 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	near = folder.EndsWith(strictExtension) then Files(Path(FileCompiler.Normalize(folder)).PathOnly.text) else List(Text)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
+	twins = QualifiedTypes.Twins(files, root is "." then sources.types else TypeFolders.None)
 	Stamp(
 		(reached + near + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
-		unreached + mutations + QualifiedTypes.Twins(files, sources.types) + ProjectRules(root).RuleStamps
+		unreached + mutations + twins + ProjectRules(root).RuleStamps
 	)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is RuleQuarter.CompilerLine + missing
