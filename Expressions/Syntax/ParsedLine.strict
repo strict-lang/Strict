@@ -91,13 +91,15 @@ IsMisplaced(node Node) Boolean
 IsHalf(node Node, holder Node, position Number) Boolean
 	constant Half = Node(NodeKind.Binary, Keyword.Then, (Node.Sum, Node.Sum))
 	ParsedLine.IsHalf(Half, Node(NodeKind.Call, "Log", Half), 0)
+	(ParsedLine.IsParsed("Log(5, )") or ParsedLine.IsParsed("a.Log(5, )") or ParsedLine.IsParsed("Log(, 5)")) is false
 	ParsedLine.IsParsed("a = b then 1") and ParsedLine.IsParsed("a = Log(b then 1)") is false
 	ParsedLine.IsHalf(Half, Node(NodeKind.Binary, Keyword.Else, (Half, Node.Sum)), 0) is false
 	isUnowned = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.First.Kind is NodeKind.Missing
 	isLater = holder.Kind is NodeKind.Call or position > 0
 	isKept = holder.Kind is in (NodeKind.Reassignment, NodeKind.Declaration)
 	isAsking = node.Kind is NodeKind.Binary and node.text is Keyword.Then and isKept is false
-	isAsking and (holder.text is not Keyword.Else or position > 0) or isUnowned and isLater
+	isAbsent = node.Kind is NodeKind.Missing and holder.Kind is in (NodeKind.Call, NodeKind.MethodCall)
+	isAsking and (holder.text is not Keyword.Else or position > 0) or (isUnowned or isAbsent) and isLater
 IsOperand(node Node, position Number) Boolean
 	ParsedLine.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
 	ParsedLine.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false
