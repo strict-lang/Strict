@@ -67,6 +67,7 @@ constant Spelling = Calls(
 	1
 )
 constant indent = IrText.Indent
+constant logCall = "    func.call @strict_log("
 Emitted Texts
 	Calls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
 	Calls(Shapes, 1).Emitted.Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
@@ -195,6 +196,12 @@ Defaults(callee MethodEntry, count Number) Texts
 		literal = LiteralPool(function, position, named).Literal(initial, scratch, "p" + value)
 		lines = lines + literal + function.Load(Temps(position).Temp("a" + value), scratch)
 	lines
+IsTestLine(line Text, method Text) Boolean
+	Calls(Shapes, 3).IsTestLine("Test failed: a", TestCodegen.Runner)
+	Calls(Shapes, 3).IsTestLine("  got: ", "$TestsPart1")
+	Calls(Shapes, 3).IsTestLine("Test failed: a", "Run") is false
+	Calls(Shapes, 3).IsTestLine("Tested", TestCodegen.Runner) is false
+	method.StartsWith(TestCodegen.Runner) and (line.StartsWith("Test ") or line.StartsWith("  got: "))
 Print(entry InstructionEntry) Texts
 	Text.Combine(Calls(Hashes, 1).Defaults(Defaulted, 0)).Length is 143
 	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).Length is 562
@@ -202,7 +209,8 @@ Print(entry InstructionEntry) Texts
 	temps = Temps(position)
 	address = indent + temps.Temp("a") + " = llvm.mlir.addressof @s" + function.Symbol + "_" + position + " : !llvm.ptr"
 	text = entry.payload(1) is 0 then temps.Temp("a") else temps.Temp("bp")
-	logged = "    func.call @strict_log(" + temps.Temp("a") + ", " + text + ") : (!llvm.ptr, !llvm.ptr) -> ()"
+	logging = IsTestLine(entry.texts.First, function.method.Name) then "    func.call @strict_log_test(" else logCall
+	logged = logging + temps.Temp("a") + ", " + text + ") : (!llvm.ptr, !llvm.ptr) -> ()"
 	if entry.payload(1) is 0
 		return (address, logged)
 	List(Text) + address + TextOps(function, position).Pointer(entry.payload(2), "b") + logged

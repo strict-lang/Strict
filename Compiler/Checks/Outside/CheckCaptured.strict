@@ -1,0 +1,36 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant source = ("has logger", "Tell Number", "\tlogger.Capture(true) is \"\"", "\tSwallow.Tell is 3", "\tlogger.Capture(false) is \"\"", "\tlogger.Log(\"inside\")", "\t1")
+constant lines = (":line 4", "  got: 1")
+constant swallow = "test Swallow.strict"
+constant older = "STRICT_RUN"
+constant judged = "A failing test is shown while its own output is collected, in the program of the tests, natively and in the older VM"
+Run Number slow
+	home = Directory.Current
+	folder = Directory.Temporary + "/Captured_" + Process.Id
+	Directory.Create(folder)
+	Directory.Change(folder)
+	File("Swallow.strict").Write(Text.Combine(source, "\n"))
+	Judge
+	Directory.Change(home)
+	Directory.Delete(folder)
+	logger.Log(judged)
+	0
+Judge slow
+	Process.ChangeVariable(LaterTests.Switch, "0")
+	Expect(swallow)
+	Expect(swallow + " native")
+	Process.ChangeVariable(older, "vm")
+	Expect(swallow)
+	Process.ChangeVariable(older, "")
+Expect(command Text) slow
+	ran = Process.RunTool(CheckTests.Tool, command, seconds)
+	missing = CheckCaptured.Missing(ran.Output)
+	if ran.exitCode is 0 or missing is not ""
+		return Error("FailingTestNotShown: " + command + ", " + ran.exitCode + ", missing " + missing + "\n" + ran.Output)
+Missing(output Text) Text
+	CheckCaptured.Missing("a:line 4\n  got: 1") is "" and CheckCaptured.Missing("a:line 3") is ":line 4"
+	for lines
+		if output.IndexOf(value) < 0
+			return value
+	""

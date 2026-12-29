@@ -237,6 +237,20 @@
   ^done:
     return
   }
+  // a line of the test run itself (Test failed, its got value) never goes into a capture the test left open
+  func.func private @strict_log_test(%format: !llvm.ptr, %text: !llvm.ptr) {
+    %outputSlot = llvm.mlir.addressof @strict_output : !llvm.ptr
+    %output = llvm.load %outputSlot : !llvm.ptr -> i64
+    %capture = arith.constant -1 : i64
+    %isCaptured = arith.cmpi eq, %output, %capture : i64
+    %beforeSlot = llvm.mlir.addressof @strict_captured_before : !llvm.ptr
+    %before = llvm.load %beforeSlot : !llvm.ptr -> i64
+    %shown = arith.select %isCaptured, %before, %output : i64
+    llvm.store %shown, %outputSlot : i64, !llvm.ptr
+    func.call @strict_log(%format, %text) : (!llvm.ptr, !llvm.ptr) -> ()
+    llvm.store %output, %outputSlot : i64, !llvm.ptr
+    return
+  }
   func.func private @strict_log(%format: !llvm.ptr, %text: !llvm.ptr) {
     %first = llvm.load %format : !llvm.ptr -> i8
     %secondAddress = llvm.getelementptr %format[1] : (!llvm.ptr) -> !llvm.ptr, i8

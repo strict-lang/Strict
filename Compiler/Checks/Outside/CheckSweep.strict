@@ -75,6 +75,9 @@ Match(commands List(Texts)) slow
 		Compare(asked(index), value, commands(index).Last)
 Expect(command Text, wanted Text) slow
 	Compare(command, Process.RunTool(CheckTests.Tool, command, seconds), wanted)
+	for foreign
+		if File(value).Exists and File(value).ReadText is not mine
+			return Error("ForeignFileChanged: " + value)
 Compare(command Text, result ProcessResult, wanted Text) slow
 	CheckSweep.Compare("", ProcessResult(0, "a", ""), "a") is not Error
 	CheckSweep.Compare("", ProcessResult(0, "a", ""), "b") is Error
@@ -82,9 +85,6 @@ Compare(command Text, result ProcessResult, wanted Text) slow
 	told = (result.Output + result.error).Replace("\r", "")
 	if result.exitCode is not 0 or told.IndexOf(wanted) < 0
 		return Error("SweptWrong: " + command + ": exit " + result.exitCode + ", wanted " + wanted + "\n" + told)
-	for foreign
-		if File(value).Exists and File(value).ReadText is not mine
-			return Error("ForeignFileChanged: " + value)
 PlantOld slow
 	mutable lines = List(Mutable(Text))
 	for leftOver
