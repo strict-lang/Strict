@@ -16,6 +16,8 @@ constant SweepOld = SweepFolder + "/obj/Project_3_5_7.links"
 constant SweepReady = Directory.Create(SweepFolder + "/obj") is not Error and File(SweepKept).Write("kept") is not Error
 constant SweepFilled = SweepReady and File(SweepOld).Write("old") is not Error and File(SweepFolder + "/obj/Inference_3_5_7.inference").Write("old") is not Error
 constant SweptFolder = "./obj/output/LinkSwept"
+constant ScriptBase = ".scriptbase"
+constant SweepScript = SweepFolder + "/obj/ScriptBase_3_5_7" + ScriptBase
 constant SweepDead = SweptFolder + "/obj/Links_1_2_3.links"
 Value Number
 	FrontendStamp("obj/output/Missing/strict.exe").Value is 0
@@ -100,12 +102,14 @@ Stale(files Texts, stamp Number) Texts
 		if Path(value).FileName.RemoveExtension.text.EndsWith("_" + stamp) is false
 			value
 Clear(stamp Number) Number slow
-	SweepFilled and FrontendStamp(SweepFolder + "/app.exe").Clear(8) is 2
-	File(SweepKept).Exists and File(SweepOld).Exists is false
+	SweepFilled and File(SweepScript).Write("old") is not Error
+	FrontendStamp(SweepFolder + "/app.exe").Clear(8) is 3
+	File(SweepKept).Exists and File(SweepOld).Exists is false and File(SweepScript).Exists is false
 	FrontendStamp(SweepFolder + "/app.exe").Clear(8) is 0
 	folder = Path(executable).PathOnly.text + "/obj"
 	mutable removed = 0
-	for Stale(Directory.Files(folder, "*.links") + Directory.Files(folder, "*.inference"), stamp)
+	links = Directory.Files(folder, "*.links") + Directory.Files(folder, "*.inference")
+	for Stale(links + Directory.Files(folder, "*" + ScriptBase), stamp)
 		if StoredFile(value).IsOwn
 			File(value).Delete
 			removed = removed + 1

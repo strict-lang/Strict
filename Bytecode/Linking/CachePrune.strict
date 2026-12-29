@@ -4,7 +4,7 @@ constant unknown = "TypeNotFound: B"
 constant Forgotten = "/obj/strict.fresh"
 constant Marker = Path(Process.Current.executable).PathOnly.text + Forgotten
 constant Swept = "obj/output/Swept"
-constant stores = ("*.links", "*.link", "*.inference", "Source.scans", ".sources", "*.stamps")
+constant stores = ("*.links", "*.link", "*.inference", "*.scriptbase", "Source.scans", ".sources", "*.stamps")
 constant linkedFile = Swept + "/PruneLinked.strict"
 constant startFile = Swept + "/PruneStart.strict"
 constant isLinked = Directory.Create(Swept + objFolder) is not Error and File(linkedFile).Write("constant Limit = 1") is not Error and File(startFile).Write("Run Number\n\tPruneLinked.Limit") is not Error

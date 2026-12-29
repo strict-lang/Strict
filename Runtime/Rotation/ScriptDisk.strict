@@ -12,7 +12,9 @@ constant other = ScriptBase(("./Logger.strict", "./TextWriter.strict"), (1, 2), 
 constant linksText = "links"
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/ScriptBase_3_")
-	root + "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number + ".strictbinary"
+	Sample.CachePath(FileCompiler.Logging).EndsWith("_" + FrontendStamp.Current + FrontendStamp.ScriptBase)
+	name = "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number
+	root + name + "_" + FrontendStamp.Current + FrontendStamp.ScriptBase
 Read(next ScriptBase) LinkRound slow
 	Sample.Read(ScriptBase(List(Text) + "./Missing.strict", List(Number) + 1, List(Number) + 1)).entries.Length is 0
 	Unpack(WholeFile(CachePath(next.files)).SealedBytes, next)

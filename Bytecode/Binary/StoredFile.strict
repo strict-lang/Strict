@@ -1,5 +1,5 @@
 has path Text
-constant only = ("strictbinary", "validated", "warned", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted", "steps")
+constant only = ("strictbinary", "validated", "warned", "mutations", "slowpassed", "owned", "nativecache", "inference", "scans", "rerun", "emitted", "steps", "scriptbase")
 constant built = ("o", "obj", "mlir", "ll", "ptx", "fatbin", "cubin", "hsaco", "rc", "res", "cpu", "gpu", "notes", "shipped", "gate", "stamp", "used", "failed", "sources", "stamps", "link", "links", "turn", "folders", "hints", "checked", "test")
 constant programs = ("exe", "js", "wasm", "html", "map")
 constant owners = ("Tests", "Bootstrap", "NativeCompiler", "Source", "Strict", "strict", "Shared", "Links", "Project", "Inference", "Checks", "Cycles", "Validated", "")
@@ -34,7 +34,7 @@ IsOwn Boolean slow
 HasOnly(parts Texts) Boolean
 	StoredFile(paid).HasOnly(("A", "strictbinary", "1", "tmp"))
 	StoredFile(paid).HasOnly(("strictbinary", "json")) is false
-	StoredFile(paid).HasOnly(("Size", "unit", "steps"))
+	StoredFile(paid).HasOnly(("Size", "unit", "steps")) and StoredFile(paid).HasOnly(("ScriptBase_3_5_7", "scriptbase"))
 	for parts
 		if index > 0 and value is in only
 			return true
