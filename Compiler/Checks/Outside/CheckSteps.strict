@@ -41,6 +41,7 @@ Judge slow
 	Process.ChangeVariable(deadline, given)
 	SeveralTests("Deal").Judge(seconds)
 	SeveralTests(leaving).Share(seconds)
+	StartedTests("Started").Judge
 Expect(program Text) slow
 	old = Output(program, older)
 	new = Output(program, "")

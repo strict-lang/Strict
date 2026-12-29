@@ -1,0 +1,37 @@
+has name Text
+constant seconds = CommandLimit.Scale(60)
+constant count = 11
+constant part = "has number\nTwice Number\n\tOWNER(1).Twice is 2\n\tnumber * FACTOR"
+constant starting = "Run Number\n\tMain.Run is WANTED\n\tPart0(1).Twice + Part1(1).Twice"
+constant wanted = "WANTED"
+constant red = "Test failed: Main.Run is 0"
+Judge slow
+	Prepare
+	Start("0")
+	Expect(1, (red, "got: 4"))
+	Start("4 + lost")
+	Expect(1, List(Text) + "lost")
+	Start("4")
+	Expect(0, List(Text) + ("All tests passed in " + name + "/Main.strict, 1 test"))
+	Write(0, 3)
+	Expect(1, ("Test failed: Part0(1).Twice is 2", "Test failed: Main.Run is 4", "got: 5"))
+	Directory.Delete(name)
+Prepare slow
+	Directory.Delete(name)
+	Directory.Create(name)
+	for count
+		Write(value, 2)
+Write(number Number, factor Number) slow
+	owner = "Part" + number
+	File(name + "/" + owner + ".strict").Write(part.Replace("OWNER", owner).Replace("FACTOR", "" + factor))
+Start(expected Text) slow
+	File(name + "/Main.strict").Write(starting.Replace(wanted, expected))
+Expect(code Number, shown Texts) slow
+	ran = Process.RunTool(CheckTests.Tool, "test " + name + " unit", seconds)
+	mutable missing = (ran.exitCode > 0) is (code > 0) then "" else "exit " + ran.exitCode
+	for shown
+		missing = value is in ran.Output then missing else missing + " " + value
+	for Range(1, count)
+		missing = "/Part" + value + ".strict, 1 test" is in ran.Output then missing else missing + " Part" + value
+	if ran.Output.Split(red).Length > 2 or missing is not ""
+		return Error("StartedTestsWrong: " + missing + " is missing in " + ran.Output + ran.error)
