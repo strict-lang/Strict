@@ -89,7 +89,8 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	logger.Capture(false).IndexOf("Roll.strict") >= 0
 	File(slowOnly).Write("Load Number slow\n\tSlowOnly.Load is 1\n\t1") is not Error and Execute.Test(slowOnly, ".") is 0
 	Execute("*").Test(slowOnly, ".") is 0 and logger.Capture(true) is "" and Execute("*").Test(slowOnly, ".") is 0
-	logger.Capture(false).IndexOf("SlowOnly.strict, 1 test, stored") >= 0
+	logger.Capture(false).IndexOf("SlowOnly.strict, 1 test, stored") >= 0 and logger.Capture(true) is ""
+	Execute("*").Serve(slowOnly, ".").code is 0 and logger.Capture(false).IndexOf("Test passed: SlowOnly.Load is 1") >= 0
 	isFolder = Directory.Exists(path)
 	if File(path).Exists and isFolder is false
 		return Failures(path, Stale(path), root, isQuiet, sources).code
@@ -187,9 +188,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	)
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
-	if File(path).Exists is false or Stale(path).Length + reached.Names.Length is 0 and AnswerKey.IsStamped(
+	if File(path).Exists is false or (selection is not "*" or isQuiet) and AnswerKey.IsStamped(
 		sourceStamps, sources
-	)
+	) and Stale(path).Length + reached.Names.Length is 0
 		return Answer(
 			File(path).Exists then Failures(path, List(Text), root, isQuiet).code else 1,
 			known,
