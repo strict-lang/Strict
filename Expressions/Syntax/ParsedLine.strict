@@ -89,10 +89,10 @@ IsMisplaced(node Node) Boolean
 	isEmpty = isAssigning and node.children.Last.Kind is NodeKind.Missing
 	isEmpty or node.Kind is NodeKind.Reassignment and node.children.First.Kind is in unnamed
 IsHalf(node Node, holder Node, position Number) Boolean
-	constant Half = Node(NodeKind.Binary, Keyword.Then, (BranchTypes.Same, BranchTypes.Same))
+	constant Half = Node(NodeKind.Binary, Keyword.Then, (Node.Sum, Node.Sum))
 	ParsedLine.IsHalf(Half, Node(NodeKind.Call, "Log", Half), 0)
 	ParsedLine.IsParsed("a = b then 1") and ParsedLine.IsParsed("a = Log(b then 1)") is false
-	ParsedLine.IsHalf(Half, Node(NodeKind.Binary, Keyword.Else, (Half, BranchTypes.Same)), 0) is false
+	ParsedLine.IsHalf(Half, Node(NodeKind.Binary, Keyword.Else, (Half, Node.Sum)), 0) is false
 	isUnowned = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.First.Kind is NodeKind.Missing
 	isLater = holder.Kind is NodeKind.Call or position > 0
 	isKept = holder.Kind is in (NodeKind.Reassignment, NodeKind.Declaration)
