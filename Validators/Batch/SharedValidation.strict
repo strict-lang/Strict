@@ -63,13 +63,12 @@ Prepare(paths Texts, strictRoot Text, stamps Dictionary(Text, Number), sources S
 	File(RuleQuarter.Stamp(batchSecond)).ReadText is ValidateCheck.Key(batchSecond, ".", List(Text))
 	if paths.Length is 0
 		return emptyValidation
-	nearFiles = SharedMaps.NearMap(paths)
 	prodFiles = SharedMaps.ProductFiles(paths)
-	stamped = SharedMaps.Flatten(nearFiles) + SharedMaps.Flatten(prodFiles) + RuleExceptions.FileName
+	stamped = SharedMaps.Flatten(prodFiles) + RuleExceptions.FileName
 	allStamps = SharedMaps.FillStamps(stamps, Directory.Files(strictRoot, strictGlob) + stamped)
 	check = ValidateCheck(allStamps, sources)
 	perReached = ReachedEach(paths, sources, allStamps)
-	extras = SharedMaps.StampExtras(paths, nearFiles, prodFiles)
+	extras = SharedMaps.StampExtras(paths, prodFiles)
 	Build(paths, strictRoot, check, (List(Texts) + KeysEach(paths, perReached, check, extras)) + perReached)
 Build(paths Texts, strictRoot Text, check ValidateCheck, packed List(Texts)) SharedValidation native
 	SharedValidation.Build(List(Text), ".", ValidateCheck, List(Texts) + List(Text)).Run is 0
@@ -91,7 +90,7 @@ Build(paths Texts, strictRoot Text, check ValidateCheck, packed List(Texts)) Sha
 	SharedValidation(
 		paths, strictRoot, check, perKeys, perProblems, perReached, perSlots, built,
 		SharedMaps.UsersMap(paths, perSlots), SharedMaps.Context(unions.Length > 0), loaded,
-		SharedMaps.DuplicatesMap(paths, perSlots)
+		SharedMaps.DuplicatesMap(paths, perSlots, check.cached)
 	)
 StatesEach(total Number, due Numbers, perProblems Texts) Numbers
 	SharedValidation.StatesEach(3, (1, 2), ("", "", "SourceIsEmpty")) is (-2, 0, -3)
@@ -189,7 +188,7 @@ CountPrepared(position Number, group PreparedGroup, fileInf TypeInference, posit
 	known = KnownForFile(position, group, positions)
 	found = ValidateCheck.Issues(List(Text) + file, known, fileInf, SureMethods.IsBaseFolder(file, baseRoot)).First
 	folderKey = SharedMaps.FolderOf(file)
-	nearDups = folderKey is in folderDups then folderDups(folderKey) else Duplicates.Of(ValidateCheck.Files(folderKey))
+	nearDups = folderKey is in folderDups then folderDups(folderKey) else DuplicateKey.OfFolder(folderKey, checker.cached)
 	issues = found + group.DuplicatesFor(nearDups).Issues(file, File(file).ReadLines)
 	KeptWarnings(file).Keep(exceptions.WarningLines(file, issues))
 	logged = ValidateCheck.Log(file, exceptions.Open(file, issues))
@@ -230,7 +229,7 @@ BuildGroups(strictRoot Text, unions List(Texts), stamps Dictionary(Text, Number)
 	SharedValidation.BuildGroups(".", List(Texts), noStamps).Length is 0
 	if unions.Length is 0
 		return List(PreparedGroup)
-	baseDups = Duplicates.Of(Directory.Files(TypeSource.Root, strictGlob))
+	baseDups = DuplicateKey.OfFolder(TypeSource.Root, stamps)
 	for unions
 		PreparedGroup.Of(strictRoot, value, stamps, baseDups)
 ReachedEach(paths Texts, sources SourceFiles, stamps Dictionary(Text, Number)) List(Texts) slow
@@ -245,12 +244,16 @@ KeysEach(paths Texts, perReached List(Texts), check ValidateCheck, extras List(T
 	File(RuleQuarter.Stamp(copyBirch)).Exists and File(copyAlder).Write(alderCode) is not Error
 	SharedValidation.Prepare((copyBirch, batchFirst), ".", noStamps, hereSources).Run is 1
 	File(RuleQuarter.Stamp(copyBirch)).Exists is false
-	baseFiles = Directory.Files(check.indexed.root, strictGlob)
-	ruleStamps = ProjectRules(check.indexed.root).RuleStamps
+	let root = check.indexed.root
+	let localTypes = root is "." then check.indexed.types else TypeFolders.None
+	let baseFiles = Directory.Files(root, strictGlob)
+	let ruleStamps = ProjectRules(root).RuleStamps
+	let readmeMarks = ProductUsers.ReadmeMarks
+	let perCopies = DuplicateKey.CopiesEach(paths, check.cached)
 	for paths
 		req = perReached(index)
-		twins = QualifiedTypes.Twins(List(Text) + value, check.indexed.types)
-		rules = InferenceOrder.Without(baseFiles, req) + twins + ruleStamps
+		twins = QualifiedTypes.Twins(List(Text) + value, localTypes)
+		rules = InferenceOrder.Without(baseFiles, req) + twins + ruleStamps + perCopies(index) + readmeMarks
 		check.Stamp((req + extras(index)).Unique, rules)
 DueIndices(paths Texts, perKeys Texts) Numbers slow
 	SharedValidation.DueIndices(List(Text) + "obj/output/MissingDue.strict", List(Text) + "k") is (0)

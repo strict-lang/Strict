@@ -1,5 +1,7 @@
 has folder Text
 constant productFolders = ("Examples", "Games")
+constant readmeFile = "README.md"
+constant readmeMarksKind = "readmeMarks"
 constant sample = ("Run", "	Leibniz.Digits + Own.Hidden + value.Steps")
 IsProduct(path Text) Boolean slow
 	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\TorinsDefense\\Ui\\Menu.strict")
@@ -8,7 +10,7 @@ IsProduct(path Text) Boolean slow
 Root(path Text) Text slow
 	ProductUsers.Root("./Examples/Sum.strict") is "./Examples" and ProductUsers.Root("./Math") is ""
 	named = Folder(path)
-	named is "" and IsMarked("README.md") then "." else named
+	named is "" and IsMarked(readmeFile) then "." else named
 Folder(path Text) Text
 	ProductUsers.Folder("./Examples/Collections/Growing.strict") is "./Examples"
 	ProductUsers.Folder("Games/TorinsDefense") is "Games" and ProductUsers.Folder("./Math") is ""
@@ -21,7 +23,7 @@ Folder(path Text) Text
 IsMarked(readme Text) Boolean slow
 	File("obj/output/Marked/README.md").Write("# A\nProduct\n") is not Error
 	ProductUsers.IsMarked("obj/output/Marked/README.md")
-	ProductUsers.IsMarked("README.md") is false and ProductUsers.IsMarked("obj/output/Missing/README.md") is false
+	ProductUsers.IsMarked(readmeFile) is false and ProductUsers.IsMarked("obj/output/Missing/README.md") is false
 	File(readme).Exists and "Product" is in File(readme).ReadLines
 Users(typeName Text, lines Texts) Texts
 	ProductUsers.Users("Own", sample) is ("Leibniz.Digits", "*.Steps")
@@ -49,3 +51,13 @@ Of Texts slow
 	for Files
 		users = users + Users(Path(value).FileName.RemoveExtension.text, File(value).ReadLines)
 	users
+ReadmeMarks(dir = ".") Texts slow
+	ProductUsers.ReadmeMarks.Last.StartsWith("packages:Strict")
+	let readme = dir is "." then readmeFile else dir + "/" + readmeFile
+	let hasReadme = File(readme).Exists
+	let cached = hasReadme then Memo.Texts(readme, readmeMarksKind) else List(Text)
+	if cached.Length > 0
+		return cached
+	let product = hasReadme and IsMarked(readme) then List(Text) + "readme:Product" else List(Text)
+	let marks = product + ("packages:" + Text.Combine(QualifiedTypes.Packages(dir), ","))
+	hasReadme then Memo.Keep(readme, readmeMarksKind, marks) else marks

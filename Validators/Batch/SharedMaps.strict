@@ -95,30 +95,19 @@ FolderOf(file Text) Text
 	SharedMaps.FolderOf("Math/Vector2.strict") is "./Math"
 	SharedMaps.FolderOf("Any.strict") is "."
 	Path(FileCompiler.Normalize(file)).PathOnly.text
-NearMap(paths Texts) Dictionary(Text, Texts) slow
-	"./Math/Vector2.strict" is in SharedMaps.NearMap(List(Text) + "Math/Vector2.strict")("./Math")
-	mutable found = Dictionary(Text, Texts)
-	for paths
-		folderKey = FolderOf(value)
-		if folderKey is not in found
-			found(folderKey) = ValidateCheck.Files(folderKey)
-	found
-StampExtras(paths Texts, nearFiles Dictionary(Text, Texts), prodFiles Dictionary(Text, Texts)) List(Texts) slow
-	constant near = Dictionary(("./Math", List(Text) + "./Math/A.strict"))
-	SharedMaps.StampExtras(List(Text) + "Math/A.strict", near, Dictionary(Text, Texts)).First is (
-		"./Math/A.strict", RuleExceptions.FileName
+StampExtras(paths Texts, prodFiles Dictionary(Text, Texts)) List(Texts) slow
+	SharedMaps.StampExtras(List(Text) + "Math/A.strict", Dictionary(Text, Texts)).First is (
+		List(Text) + RuleExceptions.FileName
 	)
 	for paths
-		folderKey = FolderOf(value)
 		rootKey = ProductUsers.Root(value)
-		nearList = folderKey is in nearFiles then nearFiles(folderKey) else List(Text)
-		nearList + (rootKey is in prodFiles then prodFiles(rootKey) else List(Text)) + RuleExceptions.FileName
-DuplicatesMap(paths Texts, slots Numbers) Dictionary(Text, Duplicates) slow
+		(rootKey is in prodFiles then prodFiles(rootKey) else List(Text)) + RuleExceptions.FileName
+DuplicatesMap(paths Texts, slots Numbers, stamps = Dictionary(Text, Number)) Dictionary(Text, Duplicates) slow
 	SharedMaps.DuplicatesMap(List(Text) + "Math/Vector2.strict", List(Number) + -2).Length is 0
 	SharedMaps.DuplicatesMap(List(Text) + "Validators/ValidationIssue.strict", List(Number) + 0).Length is 1
 	mutable found = Dictionary(Text, Duplicates)
 	for paths
 		folderKey = slots(index) >= 0 then FolderOf(value) else ""
 		if folderKey is not "" and folderKey is not in found
-			found(folderKey) = Duplicates.Of(ValidateCheck.Files(folderKey))
+			found(folderKey) = DuplicateKey.OfFolder(folderKey, stamps)
 	found

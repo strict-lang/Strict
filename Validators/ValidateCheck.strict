@@ -139,13 +139,13 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	File(refuseUnreached).Delete is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	files = Files(folder)
-	near = folder.EndsWith(strictExtension) then Files(Path(FileCompiler.Normalize(folder)).PathOnly.text) else List(Text)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files, cached))
 	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
 	twins = QualifiedTypes.Twins(files, root is "." then sources.types else TypeFolders.None)
+	extra = DuplicateKey.CopiesFor(files, cached) + ProductUsers.ReadmeMarks
 	Stamp(
-		(reached + near + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
-		unreached + mutations + twins + ProjectRules(root).RuleStamps
+		(reached + ProductUsers(folder).Files + RuleExceptions.FileName).Unique,
+		unreached + mutations + twins + ProjectRules(root).RuleStamps + extra
 	)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is RuleQuarter.CompilerLine + missing
@@ -212,8 +212,9 @@ Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference 
 	ValidateCheck.Validate(pairDir + "/Birch.strict", ".", List(Text)) is 1
 	logger.Capture(false).IndexOf("MethodAlreadyExists: Alder.Doubled") > 0
 	exceptions = RuleExceptions.Stored
-	near = files.Length < 1 then files else Files(Path(FileCompiler.Normalize(files.First)).PathOnly.text)
-	duplicates = Duplicates.Of(near + Directory.Files(TypeSource.Root, strictFiles))
+	duplicates = files.Length < 1 then Duplicates(List(Text), List(Text)) else DuplicateKey.Combine(
+		SharedMaps.FolderOf(files.First), cached
+	)
 	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference, BinarySources(reached).Stamped.Indexed)
 	for files
 		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
