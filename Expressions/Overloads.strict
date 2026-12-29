@@ -43,8 +43,8 @@ constant Limits = ("constant Limit = 3", "has count", "constant Limit = 4")
 constant Valued = ("Value(name Text, default Number) Text", "\tname", "Value(name Text, default Text) Text", "\tname")
 constant Clashing = "A:line 3: OverloadsNeedDifferentParameterNames: Value(name, default) like line 1"
 constant listToText = KnownTypes(List(Text) + "List", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "to", List(Text) + "Text"), List(Scope) + KnownTypes.NoMembers)
-constant defaultNames = ("from", "from types", "from", "from types", "b default", "Get", "Get types", "Get", "Get types", "Get count default")
-constant defaultTypes = ("text", "Text", "a,b", "Number,Number", "0", "x,b", "Number,Number", "count", "Number", "1")
+constant defaultNames = ("from", "from types", "from", "from types", "b default", "Get", "Get types", "Get", "Get types", "Get count default") + ("Tell", "Tell types", "Tell wide default", "Tell", "Tell types")
+constant defaultTypes = ("text", "Text", "a,b", "Number,Number", "0", "x,b", "Number,Number", "count", "Number", "1") + ("power,wide", "Number,Number", "27", "amount", "Number")
 constant Defaulted = Overloads(KnownTypes(List(Text) + "D", List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(defaultNames, defaultTypes)))
 constant ScalerInference = TypeInference(Scaler, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Scalers = Scope(List(Text) + "scaler", List(Text) + "Scaler")
@@ -93,17 +93,19 @@ IsIndexing(owner Text, method Text, arguments Texts, ordinal Number) Boolean
 Ordinal(owner Text, method Text, arguments Texts, isExact Boolean) Number
 	Scaling.Ordinal("Scaler", "Scaled", List(Text) + TypeName.Number, true) is -1
 	Picking.Ordinal("Picker", "Mixed", List(Text) + generics, true) is -1
+	Defaulted.Ordinal("D", "Tell", List(Text) + TypeName.Number, true) is 1
+	Defaulted.Ordinal("D", "Tell", (TypeName.Number, TypeName.Number), true) is 0
 	scope = types.ParameterScope(owner)
 	if scope.Count(method) < 2
 		return Number.NotFound
-	mutable ordinal = -1
-	for scope.names
-		if value is method + typesText
-			ordinal = ordinal + 1
-			isFull = arguments.Length >= Require(owner, method, ordinal).Length
-			if isFull and Fits(types.ParameterNames(scope.types(index)), arguments, owner, isExact)
-				return ordinal
-	Number.NotFound
+	mutable filled = Number.NotFound
+	for Range(0, scope.Count(method + typesText))
+		wanted = types.ParameterNames(scope.TypeAt(method + typesText, value))
+		isTaking = arguments.Length >= Require(owner, method, value).Length and Fits(wanted, arguments, owner, isExact)
+		if isTaking and (isExact is false or wanted.Length is arguments.Length)
+			return value
+		filled = isTaking and filled < 0 then value else filled
+	filled
 Copy(type Text) Texts
 	Overloads(BranchTypes.Traited).Copy("Guard") is ("limit")
 	Overloads(BranchTypes.Traited).Copy("Desk") is ("Checker")
@@ -212,7 +214,8 @@ Unfit(call Node, instance Text, method Text, arguments Texts) Text
 	ListFits.Sorts.Unfit(scaledRead, "Sorter", "Sorted", List(Text) + TypeName.Number).EndsWith(ListFits.Ambiguous)
 	isOverloaded = types.ParameterScope(instance).Count(method) > 1
 	isNamed = call.children.Length > 0 and call.children.Last.Kind is NodeKind.Reassignment
-	if isOverloaded is false or isNamed or Chosen(instance, method, arguments) >= 0
+	isBuilt = method is Implicit.From and arguments is types.MembersOf(instance).types
+	if isOverloaded is false or isNamed or isBuilt or Chosen(instance, method, arguments) >= 0
 		return ""
 	target = instance + "." + method
 	if IsIndexing(instance, method, arguments, Ordinal(instance, method, arguments, false))

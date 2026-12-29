@@ -1,0 +1,9 @@
+has Blue Number
+has Gold Text
+from(marker Boolean, extra Number)
+	Dabbed(true, 5) is Dabbed(5, "atrue")
+	Dabbed(22, "c").Gold is "c"
+	Dabbed(extra, "a" + marker)
+from(many Numbers, extra Number)
+	Dabbed((1, 2), 7) is Dabbed(9, "b")
+	Dabbed(extra + many.Length, "b")

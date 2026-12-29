@@ -1,0 +1,7 @@
+has count Number
+Tell(power Number, wide = 27) Text
+	Teller(1).Tell(5, 6) is "first 56"
+	"first " + power + wide
+Tell(amount Number) Text
+	Teller(1).Tell(5) is "second 6"
+	"second " + (amount + count)
