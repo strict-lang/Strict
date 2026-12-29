@@ -1,0 +1,274 @@
+has function EmitFunction
+has position Number
+constant Brightening = ChildSpan(WholeChild.Brightening.function, 2)
+constant Reading = ChildSpan(WholeChild.Reading.function, 3)
+constant Ranging = ChildSpan(WholeChild.Ranging.function, 3)
+constant brightenCallee = WholeFunction(Brightening.function).Callee(ByteWrite.Lengths(5))
+constant largeProduct = (
+	StepFacts.IndexLoad,
+	InstructionEntry.LoadNumber(2, 3000000019),
+	InstructionEntry.Binary(InstructionType.Multiply, (1, 2, 3)),
+	InstructionEntry.Binary(InstructionType.Multiply, (3, 2, 4)),
+	InstructionEntry.LoadNumber(5, 256),
+	InstructionEntry.Binary(InstructionType.Modulo, (4, 5, 6)),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 8)
+)
+constant Large = ChildSpan(
+	EmitFunction(
+		ReadSources.RowTypes,
+		StepFacts.Rows,
+		MethodEntry(
+			"Large",
+			List(MemberEntry),
+			"Strict/Bytes",
+			(
+				PlaceSpans.Bytings.method.instructions(0),
+				InstructionEntry.LoadNumber(0, 8),
+				InstructionEntry.LoopBegin(0, -1)
+			) + largeProduct + LoopSamples.ResultReturned
+		)
+	),
+	2
+)
+constant boundedOps = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)
+constant checkedOps = boundedOps + InstructionType.Divide
+constant storeOps = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
+constant moveOps = storeOps + (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
+constant compareOps = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
+constant callOps = (InstructionType.Invoke, InstructionType.FieldLoad)
+constant counters = (Implicit.Index, Implicit.Value, Implicit.Outer)
+constant setupConsts = (
+	"    %cs_z = arith.constant 0.0 : f64",
+	"    %cs_o = arith.constant 1.0 : f64",
+	"    %cs_byte = arith.constant 255.0 : f64"
+)
+constant addZero = ", %cs_z : f64"
+constant f64Pair = ") : (f64, f64) -> f64"
+constant f64Single = ") : (f64) -> f64"
+constant fabsInput = " = llvm.intr.fabs(%wl"
+constant maxCall = " = llvm.intr.maxnum("
+constant minCall = " = llvm.intr.minnum("
+constant arithAddf = " = arith.addf "
+constant arithCmpfOlt = " = arith.cmpf olt, "
+constant constOp = " = arith.constant "
+constant whlimit = "whlimit"
+constant limitTail = "whlimit : f64"
+constant commaTemp = ", %t"
+constant ktName = "%cs_kt"
+constant byteName = "%cs_byte"
+constant boundName = "%cs_b"
+constant countName = "%cs_n"
+constant boundIndent = "    %cs_b"
+constant countIndent = "    %cs_n"
+constant checkIndent = "    %cs_k"
+constant tempIndent = "    %t"
+constant byteMaxText = "255.0"
+constant wideMaxText = "4294967296.0"
+constant strictNumber = "Strict/Number"
+constant floorName = "Floor"
+Lines Texts
+	Reading.Lines.Last is "    %cs_kt = arith.cmpf olt, %cs_to, %t3whlimit : f64"
+	Text.Combine(Large.Lines).IndexOf("%cs_k5 = arith.cmpf olt, %cs_b5, %t2whlimit : f64") > 0
+	Text.Combine(Brightening.Lines).IndexOf("%t5wk2 = arith.cmpf olt") > 0
+	limit = "%t" + position + whlimit
+	head = ("    %cs_to = arith.sitofp %to : i64 to f64", "    %cs_kt = arith.cmpf olt, %cs_to, " + limit + IrText.OfF64)
+	if HasGrowth is false
+		return head
+	naturals = WholeTypes(function).Part(2)
+	mutable lines = head + setupConsts + OuterBounds
+	for Range(position + 1, function.method.LoopEndOf(position))
+		lines = lines + At(value, naturals)
+	lines
+Checks Texts
+	Reading.Checks is (ktName)
+	Large.Checks is (ktName, "%cs_k5", "%cs_k6")
+	Brightening.Checks is (ktName, "%t5wk2")
+	if HasGrowth is false
+		return List(Text) + ktName
+	naturals = WholeTypes(function).Part(2)
+	mutable checks = List(Mutable(Text)) + ktName
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.LoopBegin or entry.kind is in checkedOps and naturals(value) is "i"
+			checks.Add("%cs_k" + value)
+		if IsCallee(entry, value)
+			checks = checks + WholeSpan(WholeFunction(function).Callee(entry), value).Checks
+	checks
+HasGrowth Boolean
+	Reading.HasGrowth is false and Ranging.HasGrowth is false
+	Large.HasGrowth and Brightening.HasGrowth
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is in checkedOps or entry.kind is InstructionType.LoopBegin or IsCallee(entry, value)
+			return true
+	false
+OuterBounds Texts
+	Ranging.OuterBounds.Last is "    %cs_nv = arith.addf %cs_ni, %cs_z : f64"
+	Brightening.OuterBounds.Last is "    %cs_nv = arith.addf %cs_byte, %cs_z : f64"
+	Large.OuterBounds.Last is "    %cs_nv = arith.addf %cs_to, %cs_z : f64"
+	if function.method.instructions(position).payload(1) is 1
+		first = WholeChild(function, position).Inputs.Length
+		start = "    %cs_sa" + fabsInput + first + f64Single
+		end = "    %cs_ea" + fabsInput + (first + 1) + f64Single
+		return (start, end, "    %cs_ni" + maxCall + "%cs_sa, %cs_ea" + f64Pair, "    %cs_nv = arith.addf %cs_ni" + addZero)
+	indexLine = "    %cs_ni = arith.addf %cs_to" + addZero
+	isBytes = StepEntry(function, position).Collection is not ""
+	(indexLine, "    %cs_nv = arith.addf " + (isBytes then byteName else "%cs_to") + addZero)
+At(at Number, naturals Text) Texts
+	Large.At(4, WholeTypes(Large.function).Part(2)).First.StartsWith("    %cs_b4 = arith.constant ")
+	Large.At(5, WholeTypes(Large.function).Part(2)).Last is "    %cs_k5 = arith.cmpf olt, %cs_b5, %t2whlimit : f64"
+	entry = function.method.instructions(at)
+	if entry.kind is in moveOps + InstructionType.LoopBegin
+		return MoveBound(entry, at)
+	if entry.kind is InstructionType.IndexCall or entry.kind is in compareOps
+		isByte = entry.kind is InstructionType.IndexCall and WholeFunction(function).IsByteList(entry.texts(0))
+		cap = entry.kind is in compareOps then "1.0" else (isByte then byteMaxText else wideMaxText)
+		return List(Text) + (boundIndent + at + constOp + cap + IrText.OfF64)
+	if entry.kind is in checkedOps + InstructionType.Modulo
+		return ArithmeticBound(entry, at, naturals(at) is "i")
+	entry.kind is in callOps then CallBound(entry, at) else List(Text)
+MoveBound(entry InstructionEntry, at Number) Texts
+	Large.MoveBound(InstructionEntry.LoadNumber(2, -7), 4) is ("    %cs_b4 = arith.constant 0x401C000000000000 : f64")
+	Large.MoveBound(InstructionEntry.LoopBegin(1, -1), 5).First is "    %cs_n5 = arith.addf %cs_b3, %cs_z : f64"
+	if entry.kind is InstructionType.LoopBegin
+		first = Source(entry.payload(0), at)
+		ranged = countIndent + at + maxCall + first + ", " + Source(entry.payload(2), at) + f64Pair
+		checked = checkIndent + at + arithCmpfOlt + countName + at + commaTemp + position + limitTail
+		return (entry.payload(1) is 1 then ranged else countIndent + at + arithAddf + first + addZero, checked)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return VariableBound(entry.texts(0), at)
+	if entry.kind is InstructionType.StoreRegisterToVariable
+		return List(Text) + (boundIndent + at + arithAddf + Source(entry.payload(0), at) + addZero)
+	literal = PayloadDecoder(entry).Value(entry.kind is InstructionType.StoreConstantToVariable then 0 else 1)
+	amount = literal.kind is "Number" then literal.number.Absolute else 1
+	List(Text) + (boundIndent + at + constOp + NumberFormats.Hex(amount) + IrText.OfF64)
+VariableBound(name Text, at Number) Texts
+	Large.VariableBound(Implicit.Index, 3) is ("    %cs_b3 = arith.addf %cs_ni, %cs_z : f64")
+	Brightening.VariableBound("pixels", 3) is ("    %cs_b3 = arith.addf %t2whlimit, %cs_z : f64")
+	fallback = List(Text) + (boundIndent + at + " = arith.addf %t" + position + whlimit + addZero)
+	if name is in counters
+		loop = name is Implicit.Outer then Loop(Loop(at)) else Loop(at)
+		chosen = loop is position then (name is Implicit.Value then "%cs_nv" else "%cs_ni") else countName + loop
+		return List(Text) + (boundIndent + at + arithAddf + chosen + addZero)
+	stores = StoresInLoop(name)
+	if stores.Length > 0
+		return stores.Last >= at then fallback else CombinedStores(name, stores, at)
+	found = WholeChild(function, position).Inputs.Index(name)
+	isNumber = found >= 0 and WholeFunction(function).IsByteList(name) is false
+	isNumber then List(Text) + (boundIndent + at + fabsInput + found + f64Single) else fallback
+CombinedStores(name Text, stores Numbers, at Number) Texts
+	Large.CombinedStores("x", List(Number) + 4, 6).Last is "    %cs_b6 = arith.addf %cs_b4, %cs_z : f64"
+	found = WholeChild(function, position).Inputs.Index(name)
+	hasInput = found >= 0 and WholeFunction(function).IsByteList(name) is false and IsInitializedBefore(name)
+	mutable lines = hasInput then List(Text) + ("    %cs_bi" + at + fabsInput + found + f64Single) else List(Text)
+	mutable current = hasInput then "%cs_bi" + at else boundName + stores.First
+	for Range(hasInput then 0 else 1, stores.Length)
+		next = "%cs_bm" + at + "_" + value
+		lines = lines + ("    " + next + maxCall + current + ", %cs_b" + stores(value) + f64Pair)
+		current = next
+	lines + (boundIndent + at + arithAddf + current + addZero)
+IsInitializedBefore(name Text) Boolean
+	Large.IsInitializedBefore("forResult")
+	Large.IsInitializedBefore("missing") is false
+	if name is in function.Parameters
+		return true
+	for function.type.members
+		if value.Name is name
+			return true
+	for position
+		if function.method.instructions(index).kind is in storeOps and function.method.instructions(index).texts.Last is name
+			return true
+	false
+StoresInLoop(name Text) Numbers
+	Large.StoresInLoop("missing").Length is 0
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is in storeOps and entry.texts.Last is name
+			value
+ArithmeticBound(entry InstructionEntry, at Number, isWhole Boolean) Texts
+	Large.ArithmeticBound(largeProduct(2), 5, true).Last is "    %cs_k5 = arith.cmpf olt, %cs_b5, %t2whlimit : f64"
+	Large.ArithmeticBound(largeProduct(5), 8, true).First.IndexOf("minnum") > 0
+	left = Source(entry.payload(1), at)
+	right = Source(entry.payload(2), at)
+	if entry.kind is InstructionType.Modulo
+		return List(Text) + (boundIndent + at + minCall + left + ", " + right + f64Pair)
+	operation = entry.kind is InstructionType.Multiply then " = arith.mulf " else arithAddf
+	rhs = entry.kind is InstructionType.Divide then "%cs_o" else right
+	bound = boundIndent + at + operation + left + ", " + rhs + IrText.OfF64
+	checked = checkIndent + at + arithCmpfOlt + boundName + at + commaTemp + position + limitTail
+	isWhole then (bound, checked) else List(Text) + bound
+CallBound(entry InstructionEntry, at Number) Texts
+	Brightening.CallBound(ByteWrite.Lengths(4), 4) is ("    %cs_b4 = arith.sitofp %wp0w : i64 to f64")
+	Text.Combine(Brightening.CallBound(ByteWrite.Lengths(5), 5)).IndexOf("%t5wl0 = arith.addf") > 0
+	limit = "%t" + position + whlimit
+	sized = WholeTypes(function).Length(at)
+	if entry.kind is InstructionType.FieldLoad or sized is not ""
+		return FieldOrLength(entry, sized, at)
+	decoder = PayloadDecoder(entry)
+	if decoder.Text(1) is strictNumber and decoder.Text(2) is floorName and decoder.Instance >= 0
+		return List(Text) + (boundIndent + at + arithAddf + Source(decoder.Instance, at) + ", %cs_o : f64")
+	if WholeFunction(function).IsBuilt(entry)
+		cap = Layout(function).IsByte(decoder.Text(1)) then byteMaxText else wideMaxText
+		return List(Text) + (boundIndent + at + constOp + cap + IrText.OfF64)
+	fallback = List(Text) + (boundIndent + at + arithAddf + limit + addZero)
+	IsCallee(entry, at) then CalleeBound(entry, at) else fallback
+FieldOrLength(entry InstructionEntry, sized Text, at Number) Texts
+	Brightening.FieldOrLength(ByteWrite.Lengths(4), "pixels", 4) is ("    %cs_b4 = arith.sitofp %wp0w : i64 to f64")
+	limit = "%t" + position + whlimit
+	if entry.kind is InstructionType.FieldLoad
+		chosen = Layout(function).IsByte(KindFacts(function).WrittenKind(at)) then byteName else limit
+		return List(Text) + (boundIndent + at + arithAddf + chosen + addZero)
+	slot = WholeChild(function, position).Inputs.Index(sized)
+	fromList = boundIndent + at + " = arith.sitofp %wp" + slot + "w : i64 to f64"
+	List(Text) + (slot >= 0 then fromList else boundIndent + at + arithAddf + limit + addZero)
+IsCallee(entry InstructionEntry, at Number) Boolean
+	Brightening.IsCallee(ByteWrite.Lengths(5), 5)
+	Brightening.IsCallee(ByteWrite.Lengths(4), 4) is false
+	isPlain = entry.kind is InstructionType.Invoke and WholeTypes(function).Length(at) is ""
+	if isPlain is false or WholeFunction(function).IsBuilt(entry)
+		return false
+	decoder = PayloadDecoder(entry)
+	isFloor = decoder.Text(1) is strictNumber and decoder.Text(2) is floorName
+	isFloor is false and WholeKinds(function).Kind(entry, at) is ""
+CalleeBound(entry InstructionEntry, at Number) Texts
+	Brightening.CalleeBound(ByteWrite.Lengths(5), 5).Last is "    %cs_b5 = arith.addf %t5wb2, %cs_z : f64"
+	limit = "%t" + position + whlimit
+	callee = WholeFunction(function).Callee(entry)
+	kinds = WholeFunction(callee).Kinds
+	reads = LoadReuse(function.method.instructions).InvokeReads(entry)
+	mutable lines = List(Mutable(Text)) + (tempIndent + at + "whlimit = arith.addf " + limit + addZero)
+	for callee.method.parameters
+		source = index < reads.Length and kinds(index) is "i" then Source(entry.payload(reads(index)), at) else limit
+		lines.Add(tempIndent + at + "wl" + index + arithAddf + source + addZero)
+	span = WholeSpan(callee, at)
+	lines + span.Lines + (boundIndent + at + arithAddf + CalleeReturned(callee, span) + addZero)
+CalleeReturned(callee EmitFunction, span WholeSpan) Text
+	Brightening.CalleeReturned(brightenCallee, WholeSpan(brightenCallee, 5)) is "%t5wb2"
+	limit = "%t" + position + whlimit
+	steps = callee.method.instructions
+	if span.IsGrown is false or steps.Length is 0 or steps.Last.kind is not InstructionType.Return
+		return limit
+	mutable returns = 0
+	for steps
+		returns = returns + (value.kind is InstructionType.Return then 1 else 0)
+	returns is 1 then span.Source(steps.Last.payload(0), steps.Length - 1) else limit
+Source(register Number, at Number) Text
+	Large.Source(1, 5) is "%cs_b3"
+	Large.Source(99, 5) is "%t2whlimit"
+	limit = "%t" + position + whlimit
+	writer = register < 0 then Number.NotFound else LoadReuse(function.method.instructions).Writer(register, at, position)
+	if writer <= position
+		return limit
+	for Range(writer + 1, at)
+		if function.method.instructions(value).kind is InstructionType.JumpEnd
+			return limit
+	boundName + writer
+Loop(at Number) Number
+	Large.Loop(5) is 2
+	for at
+		earlier = at - 1 - index
+		entry = function.method.instructions(earlier)
+		if entry.kind is InstructionType.LoopBegin and function.method.LoopEndOf(earlier) >= at
+			return earlier
+	position

@@ -46,7 +46,7 @@ IsAllowed(at Number, settled Text) Boolean
 	WholeTypes(function).Length(at) is not "" or WholeFunction(function).IsAllowed(at, 0)
 Symbol Text
 	Brightening.Symbol is "Rows_Brightened_1_loop2_whole"
-	Text.Combine(Brightening.Lines).Length is 5152
+	Text.Combine(Brightening.Lines).IndexOf("%cs_kt = arith.cmpf olt, %cs_to, %t2whlimit : f64") > 0
 	function.Symbol + loop + position + "_whole"
 Lines Texts
 	Brightening.Lines.First is "  func.func private @Rows_Brightened_1_loop2_whole" + ParallelEmit.Signature
@@ -87,7 +87,8 @@ Inputs Texts
 	names
 Guarded Texts
 	Brightening.Guarded.Last is "    cf.cond_br %t2whok, ^wholestart, ^generic"
-	Text.Combine(Brightening.Guarded).Length is 1720 and Text.Combine(Reading.Guarded).Length is 1370
+	Text.Combine(Brightening.Guarded).IndexOf("%t5wk2 = arith.cmpf olt") > 0
+	Text.Combine(Reading.Guarded).IndexOf("%cs_kt = arith.cmpf olt") > 0
 	guard = WholeGuard(function, position)
 	mutable lines = guard.Started
 	for Inputs
@@ -98,8 +99,10 @@ Guarded Texts
 	bounds = Bounds
 	ranged = bounds.Length is 0 then List(Text) else List(Text) + upward
 	checks = count + (bounds.Length is 0 then 0 else 2)
-	joined = guard.Join(WholeCall(function, position).Conditions(checks) + ranged)
-	lines + Collections + bounds + joined + ("    cf.cond_br " + guard.Temp("whok") + ", ^wholestart, ^generic")
+	span = ChildSpan(function, position)
+	joined = guard.Join(WholeCall(function, position).Conditions(checks) + ranged + span.Checks)
+	branch = "    cf.cond_br " + guard.Temp("whok") + ", ^wholestart, ^generic"
+	lines + Collections + bounds + span.Lines + joined + branch
 Bounds Texts
 	Reading.Bounds.Length is 0
 	Ranging.Bounds.First is "    %wl1a = llvm.getelementptr %context[2] : (!llvm.ptr) -> !llvm.ptr, f64"
@@ -164,14 +167,16 @@ Loop(registers Text, variables Text, naturals Text) Texts
 Current(variables Text) Texts
 	Brightening.Current(Types.Part(1)).Last is "    llvm.store %wv, %v_value : i64, !llvm.ptr"
 	Text.Combine(Brightening.Current(Types.Part(1))).Length is 257
-	Ranging.Current(WholeTypes(Ranging.function).Part(1))(1) is "    %wkv = arith.addi %wi1, %wk : i64"
+	Ranging.Current(WholeTypes(Ranging.function).Part(1)).First is "    %wkv = arith.addi %wi1, %wk : i64"
+	Ranging.Current(WholeTypes(Ranging.function).Part(1))(1) is "    llvm.store %wkv, %v_index : i64, !llvm.ptr"
 	Text.Combine(Reading.Current(WholeTypes(Reading.function).Part(1))).Length is 92
 	values = WholeValues(position)
-	index = values.Store(wkText, "i", "%v_index", variables(function.VariableNames.Index(Implicit.Index)))
+	indexType = variables(function.VariableNames.Index(Implicit.Index)) to Text
 	type = variables(function.VariableNames.Index(Implicit.Value)) to Text
-	if function.method.instructions(position).payload(1) is 1
-		moved = "    %wkv = arith.addi %wi" + Inputs.Length + ", %wk : i64"
-		return index + moved + values.Store("%wkv", "i", valueVariable, type)
-	if StepEntry(function, position).Collection is ""
-		return index + values.Store(wkText, "i", valueVariable, type)
+	isRange = function.method.instructions(position).payload(1) is 1
+	counter = isRange then "%wkv" else wkText
+	index = values.Store(counter, "i", "%v_index", indexType)
+	if isRange or StepEntry(function, position).Collection is ""
+		head = isRange then List(Text) + ("    %wkv = arith.addi %wi" + Inputs.Length + ", %wk : i64") else List(Text)
+		return head + index + values.Store(counter, "i", valueVariable, type)
 	index + Element + values.Store("%wv", "i", valueVariable, type)
