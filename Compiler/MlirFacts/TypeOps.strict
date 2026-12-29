@@ -6,7 +6,6 @@ constant Single = TypeOps("f32")
 constant Parts = ("_d", "_n", "_b")
 constant Types = ("!llvm.ptr", "i64", "i64")
 constant powerCall = "@strict_device_powers(%failed, %a, %b) : (!llvm.ptr, f32, f32) -> f32"
-constant remainderCall = "@strict_device_remainder(%a, %b) : (f64, f64) -> f64"
 constant Elements = " : (!llvm.ptr, i64, i64, i64) -> "
 constant Ending = ("    cf.br ^exit", "  ^exit:", "    llvm.return", "  }")
 constant colon = " : "
@@ -53,14 +52,11 @@ Number(target Text, hex Text) Texts
 	(Double.Constant(target + "w", hex), IrText.Indent + target + " = arith.truncf " + target + "w : f64 to " + type)
 Operate(result Text, kind Number, operands Text) Text
 	Single.Operate("%c", InstructionType.Power, "%a, %b").EndsWith(powerCall)
-	Single.Operate("%c", InstructionType.Modulo, "%a, %b") is "    %c = arith.remf %a, %b : f32"
-	Double.Operate("%c", InstructionType.Modulo, "%a, %b") is "    %c = func.call " + remainderCall
+	Double.Operate("%c", InstructionType.Modulo, "%a, %b") is "    %c = arith.remf %a, %b : f64"
 	Double.Operate("%c", InstructionType.Add, "%a, %b") is "    %c = arith.addf %a, %b : f64"
 	power = " = func.call @strict_device_power" + Suffix + "(%failed, " + operands + ") : (!llvm.ptr, "
 	if kind is InstructionType.Power
 		return IrText.Indent + result + power + type + ", " + type + closeMinusGreater + type
-	if kind is InstructionType.Modulo and type is IrText.F64
-		return IrText.Indent + result + " = func.call @strict_device_remainder(" + operands + ") : (f64, f64) -> f64"
 	operation = kind is InstructionType.Modulo then "remf" else Operation(kind)
 	IrText.Indent + result + " = arith." + operation + " " + operands + colon + type
 Operation(kind Number) Text

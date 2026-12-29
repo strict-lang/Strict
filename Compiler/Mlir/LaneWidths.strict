@@ -9,13 +9,11 @@ constant Halving = LaneWidths(FastLoopEmit.Halving.function, 2)
 constant Quartering = LaneWidths(FastLoopEmit.Quartering.function, 2)
 constant sixes = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 6"), 2)
 constant Fours = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 4"), 2)
-constant Nines = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 9"), 2)
 constant Paired = LaneWidths(EmitFunction(Fours.function, Packing = "for 4 numbers 6"), 2)
 constant Singles = LaneWidths(FastLoopEmit.Halving.function, 2, "f32")
 constant narrowing = LaneWidths(LoopSamples.FastDoubling, 2, "f32")
 constant Scaling = LaneWidths(FastLoopEmit.Quartering.function, 2, "f32")
 constant f16 = "f16"
-constant byteTo = "n : i8 to "
 constant wArithExtf = "w = arith.extf "
 constant indent = IrText.Indent
 constant element = EmitFunction.ElementAt + IrText.F32
@@ -56,15 +54,12 @@ Read(result Text, at Number) Texts
 Widen(result Text, items Text, source Text) Texts
 	Halving.Widen("%x", "%h", "numbers").Last is "    %x = arith.select %f2brain_numbers, %xg, %xw : f64"
 	sixes.Widen("%x", "%h", "numbers") is ("    %x = arith.extf %xn : f32 to f64")
-	Nines.Widen("%x", "%h", "numbers") is ("    %x = arith.uitofp %xn : i8 to f64")
 	Doubling.Widen("%x", "%h", "numbers").Length is 0
 	Singles.Widen("%x", "%h", "numbers").Last is "    %x = arith.select %f2brain_numbers, %xb, %xw : f32"
 	narrowing.Widen("%x", "%h", "numbers") is ("    %x = arith.truncf %xn : f64 to f32")
 	type = Element(source)
 	if type is float
 		return List(Text)
-	if Width(source) is "9"
-		return List(Text) + (indent + result + " = arith.uitofp " + result + byteTo + float)
 	operation = type is IrText.F64 then " = arith.truncf " else " = arith.extf "
 	converted = indent + result + operation + result + "n : " + type + " to " + float
 	other = type is f16 then Halve(result, source) else List(Text) + converted
@@ -88,7 +83,7 @@ Scale(result Text, items Text) Texts
 	address = indent + result + "a = llvm.getelementptr " + items + "s[" + result + "b]" + element
 	scale = indent + result + "s = llvm.load " + result + "a : !llvm.ptr -> f32"
 	widened = indent + result + wArithExtf + result + "s : f32 to f64"
-	byte = indent + result + "q = arith.sitofp " + result + byteTo + float
+	byte = indent + result + "q = arith.sitofp " + result + "n : i8 to " + float
 	factor = result + (float is IrText.F32 then "s" else "w")
 	product = indent + result + " = arith.mulf " + result + "q, " + factor + " : " + float
 	first = (TypeOps.Integer.Constant(result + "f", "5"), block, address, scale)
@@ -99,13 +94,12 @@ Point(result Text, list Text, source Text, plain Text) Texts
 	Doubling.Point("%h", "%l", "numbers", "strict_list_start").First.IndexOf("@strict_list_start(%l)") > 0
 	Fours.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_floats(%f2k_numbers)") > 0
 	sixes.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_floats(%f2k_numbers)") > 0
-	Nines.Point("%h", "%l", "numbers", "strict_list_start").First.IndexOf("@strict_holder_data(%f2k_numbers)") > 0
 	Paired.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_second_floats(") > 0
 	holder = "(%f" + position + "k_" + source + ") : (!llvm.ptr) -> !llvm.ptr"
 	called = Element(source) is IrText.F64 then plain + "(" + list + ")" + FastLoopEmit.Items else Decoder(source) + holder
 	pointed = indent + result + " = func.call @" + called
 	scales = indent + result + "s = func.call @strict_holder_scales" + holder
-	Width(source) is "8" then (pointed, scales) else List(Text) + pointed
+	Element(source) is "i8" then (pointed, scales) else List(Text) + pointed
 Decoder(source Text) Text
 	Fours.Decoder("numbers") is "strict_holder_floats"
 	Paired.Decoder("numbers") is "strict_holder_second_floats"

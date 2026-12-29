@@ -40,24 +40,12 @@ constant Measured = TypeEntry("Strict/Board", (MemberEntry("Size", "Strict/Math/
 constant Measure = WholeKernel(EmitFunction((Layout.Byting, KernelSamples.Rgb, KernelSamples.Sizing, Measured), Measured, Blurred), 5)
 constant Uncollected = WholeKernel(EmitFunction(Kernel.function, method = MethodEntry(Blurred, instructions = Blurring.Slice(0, 9) + InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult") + Blurring(10))), 5)
 constant Checked = WholeKernel(EmitFunction(Kernel.function, method = MethodEntry(Blurred, instructions = Blurring.Slice(0, 9) + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 5) + Blurring.Slice(9, 2))), 5)
-constant Ranged = WholeKernel(
-	EmitFunction(
-		Kernel.function,
-		method = MethodEntry(
-			Blurred,
-			instructions = Blurring.Slice(0, 5) + InstructionEntry.LoopBegin(2, 1) + Blurring.Slice(6, 5)
-		)
-	),
-	5
-)
 IsKernel Boolean
 	Kernel.IsKernel
 	Measure.IsKernel
 	WholeKernel(StepFacts.Doubling, 2).IsKernel is false
 	WholeKernel(Kernel.function, 0).IsKernel is false
-	Ranged.IsKernel is false
-	entry = function.method.instructions(position)
-	isBegin = entry.kind is InstructionType.LoopBegin and entry.payload(1) is not 1
+	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
 	if isBegin is false or Call < 0 or Layout(function).Pack(position) is not NumberFormats.LanesFormat
 		return false
 	callee = Callee

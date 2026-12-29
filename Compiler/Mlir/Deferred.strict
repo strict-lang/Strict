@@ -29,12 +29,8 @@ constant loopingEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 2), Instr
 constant Looping = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", numbersLoops + loopingEnds))
 constant loop = "^loop"
 constant loopText = "  ^loop"
-constant packedSuffix = "packed"
-constant fastPrefix = "    %f"
-constant holderData = "@strict_holder_data(%f"
 constant ofI1 = " : i1"
 constant arithAndi = " = arith.andi "
-constant zeroReturn = "    return %zero : f64"
 constant indent = IrText.Indent
 IsDeferring Boolean
 	Reading.IsDeferring
@@ -69,15 +65,11 @@ Version(prefix Texts, original Texts) Texts
 	reduce = ParallelReduce(function, position)
 	slots = ParallelEmit(function, position).Snapshot.Length
 	exit = reduce.IsActive then Rename(reduce.ChildExit(slots), "d") else List(Text)
-	finished = (List(Text) + ("  " + label + "done:")) + exit + (zeroReturn, "  " + label + "retry:")
-	copied = Copy(prefix)
-	tail = DeferredBytes(function, position).Fallback(copied, original)
-	(Failing + Ready + entered) + copied + checked + finished + tail
+	finished = (List(Text) + ("  " + label + "done:")) + exit + ("    return %zero : f64", "  " + label + "retry:")
+	(Failing + Ready + entered) + Copy(prefix) + checked + finished + original
 Pack(original Texts) Texts
 	BodyWiring.Defer(Doubling).Pack(Original).Last is "  original"
-	BodyWiring.Pack(Doubling).IndexOf("9: ^fbloop2packed, 32: ^fsloop2packed") > 0
 	BodyWiring.Pack(Doubling).IndexOf("32: ^fsloop2packed, 16: ^fhloop2packed, 17: ^fhloop2packed]") > 0
-	BodyWiring.Pack(Doubling).IndexOf("%fb2g = arith.uitofp %fb2gn : i8 to f64") > 0
 	BodyWiring.Pack(Doubling).IndexOf("%fs2g = arith.extf %fs2gn : f32 to f64") > 0
 	BodyWiring.Pack(Doubling).IndexOf("%fh2g = arith.select %f2brain_for, %fh2gg, %fh2gw : f64") > 0
 	Deferred(EmitFunction(Doubling.function, Packing = "for 32"), 2).Pack(Original) is Original
@@ -85,27 +77,21 @@ Pack(original Texts) Texts
 	if isPacked or LoopFrame(function, position).IsNested
 		return original
 	label = loop + position
-	tag = position + packedSuffix
-	halves = "^fhloop" + tag
-	head = "[default: " + label + "generic, 9: ^fbloop" + tag + ", 32: ^fsloop" + tag
-	switched = "    cf.switch " + Temp("zp") + " : i64, " + head + ", 16: " + halves + ", 17: " + halves + "]"
-	variants = Variant("9", "b") + Variant("32", "s") + Variant("16", "h")
-	(Formats + switched) + variants + ("  " + label + "generic:") + original
+	halves = "^fhloop" + position + "packed"
+	targets = "[default: " + label + "generic, 32: ^fsloop" + position + "packed, 16: " + halves + ", 17: " + halves
+	switched = "    cf.switch " + Temp("zp") + " : i64, " + targets + "]"
+	(Formats + switched) + Variant("32", "s") + Variant("16", "h") + ("  " + label + "generic:") + original
 Formats Texts
 	EmitLoops(Looping, 1, true).Read.Last.IndexOf("@strict_steady_item(%t1h, %t1ea, %t1v)") > 0
 	Doubling.Formats.Last is "    %f2brain_for = arith.cmpi eq, %t2zp, %t2zb : i64"
 	list = function.Load(Temp("zv"), "%r" + function.method.instructions(position).payload(0))
-	holder = fastPrefix + position + "k_for = func.call @strict_list_holder(" + Temp("zv") + ") : (f64) -> !llvm.ptr"
-	packed = indent + Temp("zp") + " = func.call @strict_holder_packed(%f" + position + "k_for) : (!llvm.ptr) -> i64"
-	brain = fastPrefix + position + "brain_for = arith.cmpi eq, " + Temp("zp") + ", " + Temp("zb") + " : i64"
-	(list, holder, packed, indent + Temp("zb") + " = arith.constant 17 : i64", brain)
+	packed = indent + Temp("zp") + " = func.call @strict_list_packed(" + Temp("zv") + ") : (f64) -> i64"
+	brain = "    %f" + position + "brain_for = arith.cmpi eq, " + Temp("zp") + ", " + Temp("zb") + " : i64"
+	(list, packed, indent + Temp("zb") + " = arith.constant 17 : i64", brain)
 Variant(width Text, letter Text) Texts
 	BodyWiring.Defer(Doubling).Variant("16", "h").First is "  ^fhloop2packed:"
-	Text.Combine(BodyWiring.Defer(Doubling).Variant("9", "b")).IndexOf("@strict_holder_data(%f2k_for)") > 0
-	raw = ParallelEmit(EmitFunction(function, Packing = EmitFunction.Iterated + " " + width), position).Iterated
-	oldData = "@strict_list_data(" + Temp("v") + ") : (f64)"
-	packed = Text.Combine(raw, "\n").Replace(oldData, holderData + position + "k_for) : (!llvm.ptr)").Split("\n")
-	Rename(List(Text) + (loopText + position + packedSuffix + ":") + packed, letter)
+	packed = ParallelEmit(EmitFunction(function, Packing = EmitFunction.Iterated + " " + width), position).Iterated
+	Rename(List(Text) + (loopText + position + "packed:") + packed, letter)
 Rename(lines Texts, letter Text) Texts
 	Doubling.Rename(List(Text) + "    %t2m = arith.cmpi slt, %t2ki, %to : i64", "s").Last.EndsWith("%fs2ki, %to : i64")
 	Doubling.Rename(List(Text) + "func.call @z(%t2rv, %from, %to) : (f64, i64, i64) -> ()", "s").Last.IndexOf("%to)") > 0

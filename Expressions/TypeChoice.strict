@@ -21,11 +21,7 @@ constant ranges = ("./Range.strict", "./Examples/Worlds/Starfall/Range.strict")
 constant distant = ("../../DeltaEngine/Core/Kata.strict", "../../Ben/Asking/Kata.strict")
 constant strictExtension = ".strict"
 constant BaseHidden = "TypeNamesMustBeUnique"
-constant readers = ("BytesReader", "BytesWriter", "File", "Directory", "Path", "TextReader", "TextWriter", "Closeable")
-constant running = ("CommandLine", "Completion", "Library", "Process", "ProcessResult", "System", "ToolOptions")
-constant described = ("Codeable", "Enum", "HashCode", "Length", "Method", "Name", "Parsable", "Reflection", "Variable")
-constant counted = ("Duration", "MonotonicQueue", "MovingWindow", "PriorityQueue", "PseudoRandom", "Realtime", "Time")
-constant Reserved = Mentions.Reserved + readers + running + described + counted
+constant Reserved = Mentions.Reserved + "File"
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")

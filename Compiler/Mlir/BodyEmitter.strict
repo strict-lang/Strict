@@ -12,8 +12,3 @@ Fast(function EmitFunction, position Number) Texts
 IsRecursive Boolean
 	BodyEmitter(false).IsRecursive is false
 	isRecursive
-IsByteResult(function EmitFunction, position Number) Boolean
-	Layout(BodyWiring.Wire(ByteResult.ModSample)).Pack(2) is 9
-	Layout(BodyWiring.Wire(ByteResult.WideSample)).Pack(2) is 0
-	SerialCall(BodyWiring.Wire(ByteResult.ModSample), 2).IsDirect
-	ByteResult(function, position).IsBytes

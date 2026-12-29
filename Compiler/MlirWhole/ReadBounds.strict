@@ -3,7 +3,6 @@ constant Row = ReadBounds(ReadProof.Row)
 constant Copied = ReadBounds(ReadProof.Copied)
 constant Picking = ReadBounds(ReadProof.Picking)
 constant halved = ReadBounds(ReadProof.Halved)
-constant movedEnds = ("%rflo", "%rfhi")
 constant relays = (
 	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"),
 	InstructionEntry.LoadNumber(1, 3),
@@ -91,16 +90,15 @@ Spell(at Number) Texts
 	name = entry.texts(0)
 	loop = proof.sources.Loop(at)
 	if name is in ReadProof.Counters + Implicit.Outer
-		return Turn(name is Implicit.Outer then proof.sources.Loop(loop) else loop)
+		return Turn(name is Implicit.Outer then proof.sources.Loop(loop) else loop, name is Implicit.Index)
 	found = proof.sources.Stores(name)
 	own = "" + proof.sources.Parameter(name)
 	found.Length is 0 then ("%plo" + own, "%phi" + own) else Ends(proof.Entry(found.First).payload(0), found.First)
-Turn(loop Number) Texts
-	Copied.Turn(3) is ("%t3lo", "%t3hi")
-	Row.Turn(6) is ("%t6lo", "%t6hi")
-	ReadBounds(ReadProof(ReadSources(WholeChild.Ranging.function, 3))).Turn(3) is movedEnds
-	isMoved = loop is proof.sources.position and proof.Entry(loop).payload(1) is 1
-	isMoved then movedEnds else (Math(loop).Temp("lo"), Math(loop).Temp("hi"))
+Turn(loop Number, isIndex Boolean) Texts
+	Copied.Turn(3, true) is ("%t3lo", "%t3hi")
+	Row.Turn(6, false) is ("%t6lo", "%t6hi")
+	isMoved = loop is proof.sources.position and proof.Entry(loop).payload(1) is 1 and isIndex is false
+	isMoved then ("%rflo", "%rfhi") else (Math(loop).Temp("lo"), Math(loop).Temp("hi"))
 Fix(at Number) Texts
 	Row.Fix(2).Last is "    %t2lo = arith.sitofp %t2lol : i64 to f64"
 	Picking.Fix(1).Last.EndsWith(", !llvm.ptr")
