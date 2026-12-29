@@ -1,0 +1,4 @@
+has counter
+Next Number
+	Stepper(Counter(10, 5)).Next is 15
+	counter.Next
