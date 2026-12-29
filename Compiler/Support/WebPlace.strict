@@ -1,0 +1,39 @@
+has base Text
+has executable Text
+constant sample = "obj/output/WebPlaced"
+constant released = sample + "/Release/Web/"
+constant Sample = WebPlace(sample + "/obj/App", released + "App.html")
+constant script = "App.js"
+constant old = "old"
+constant new = "new"
+Folder Text
+	Sample.Folder is sample + "/obj/App.page"
+	base + ".page"
+Link(emcc ToolRunner, inputs Text, options Text) Text slow
+	Sample.Fill is not Error
+	Sample.Link(ToolRunner("noSuchStrictTool"), "a.o", " -O1").StartsWith("emcc failed: ")
+	File(released + script).ReadText is old
+	linked = emcc.Execute(inputs + " -o \"" + Open + "\"" + options)
+	if linked.HasFailed
+		return "emcc failed: " + linked.error
+	Place
+	""
+Open Text slow
+	Sample.Fill is not Error and Sample.Open is Sample.Folder + "/App.html"
+	Directory.Files(Sample.Folder).Length is 0
+	if Directory.Exists(Folder)
+		Directory.Delete(Folder)
+	Directory.Create(Folder)
+	Folder + "/" + Path(executable).FileName.text
+Place slow
+	Sample.Fill is not Error and Sample.Place is not Error
+	File(released + script).ReadText is new and Directory.Files(Sample.Folder).Length is 0
+	target = Path(executable).PathOnly.text
+	for Directory.Files(Folder)
+		File(value).Rename((target is "" then "" else target + "/") + Path(value).FileName.text)
+Fill slow
+	Sample.Fill is not Error and File(released + script).ReadText is old
+	Directory.Create(released)
+	File(released + script).Write(old)
+	Directory.Create(Sample.Folder)
+	File(Sample.Folder + "/" + script).Write(new)

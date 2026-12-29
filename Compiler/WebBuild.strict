@@ -29,7 +29,7 @@ constant exiting = "    llvm.call @exit(%exit) : (i32) -> ()\n"
 constant poolStarted = "func.call @strict_pool_started() : () -> i64"
 constant forking = "func.call @strict_parallel_forced() : () -> i1"
 constant threadTotal = "func.call @strict_gc_thread_total() : () -> i64"
-constant oText = " -o "
+constant inlined = " -sBINARYEN_EXTRA_PASSES=--one-caller-inline-max-function-size=1000"
 constant htmlExtension = ".html"
 Link(base Text, executable Text) Text
 	Missing.Link("obj/output/missing", "missing.html").StartsWith("mlir-opt failed")
@@ -48,13 +48,13 @@ Attach(base Text, executable Text) Text slow
 	if loaded.StartsWith(ContentList.FileName)
 		return loaded
 	inputs = tools.PartObjects(base + webExtension) + sources + loaded + Script(base) + page + Runtime(base)
-	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + Level + " -sEXIT_RUNTIME"
-	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
-	linked.HasFailed then "emcc failed: " + linked.error else Icone(executable)
+	options = Options + Closure + ThinLink(base) + Level + " -sEXIT_RUNTIME"
+	failed = WebPlace(base, executable).Link(ToolRunner(tools.Locate("emcc")), inputs, options)
+	failed is "" then Icone(executable) else failed
 Level Text
-	Missing.Level is Toolchain.Optimization + unpaused
+	Missing.Level is Toolchain.Optimization + unpaused + inlined
 	Editing.Level is " -O1"
-	tools.isEdited then " -O1" else Toolchain.Optimization + unpaused
+	tools.isEdited then " -O1" else Toolchain.Optimization + unpaused + inlined
 Closure Text
 	Missing.Closure is " --closure 1"
 	Editing.Closure is ""
