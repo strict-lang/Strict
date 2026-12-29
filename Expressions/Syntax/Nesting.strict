@@ -1,5 +1,8 @@
 has lines Texts
+constant blockHint = ", only if, else and for take deeper lines, join it with the line above"
+constant caseHint = ", each line below if a is needs a case in front: 5 then b, or else c"
 constant chained = "else if "
+constant Selecting = Nesting(("Run", "\tif a is", "\t\t3 then 5", "\t\treturn 5", "\t\telse 7", "\t8"))
 constant Split = Nesting(("Run", "\ta = b then 1", "\t\telse 2"))
 IsOpening(line Text) Boolean
 	Nesting.IsOpening("for 3") and Nesting.IsOpening("else") and Nesting.IsOpening("else if a")
@@ -16,7 +19,7 @@ IsStray(position Number) Boolean
 	previous = position > 0 then lines(position - 1) else ""
 	difference = Nesting.Indent(lines(position)) - Nesting.Indent(previous)
 	isLeading = previous.StartsWith("\t") then IsOpening(previous.Trim) is false else IsWhole(previous)
-	difference > 1 or difference > 0 and isLeading or IsLoneElse(position)
+	difference > 1 or difference > 0 and isLeading or IsLoneElse(position) or IsUncased(position)
 IsLoneElse(position Number) Boolean
 	Nesting(("Run", "\telse", "\t\t1")).IsStray(1) and Nesting(("Run", "\ta", "\telse if b", "\t\t1")).IsStray(2)
 	Nesting(("Run", "\tif a", "\t\t1", "\telse", "\t\t2")).IsStray(3) is false
@@ -24,10 +27,29 @@ IsLoneElse(position Number) Boolean
 	line = lines(position).Trim
 	if line is not Keyword.Else and line.StartsWith(chained) is false
 		return false
+	IsAsking(Find(position, Nesting.Indent(lines(position))).Trim) is false
+IsUncased(position Number) Boolean
+	Selecting.IsStray(2) is false and Selecting.IsStray(3) and Selecting.IsStray(4) is false
+	Nesting(("Run", "\tif a is", "\t\treturn 5")).IsUncased(2)
+	Nesting(("Run", "\tif a", "\t\treturn 5")).IsUncased(2) is false and Selecting.IsUncased(5) is false
+	depth = Nesting.Indent(lines(position))
+	if depth < 2
+		return false
+	asked = Find(position, depth - 1)
+	isSelector = Nesting.Indent(asked) is depth - 1 and IsAsking(asked.Trim) and asked.EndsWith(" is")
+	line = lines(position).Trim
+	isSelector and line.StartsWith("else ") is false and Keyword.Then is not in Tokenizer(line).Tokens
+Explain(position Number) Text
+	Split.Explain(2) is "IndentedLineNeedsBlock: else 2" + blockHint
+	Selecting.Explain(3) is "CaseNeedsThen: return 5" + caseHint
+	line = lines(position).Trim
+	IsUncased(position) then "CaseNeedsThen: " + line + caseHint else "IndentedLineNeedsBlock: " + line + blockHint
+Find(position Number, depth Number) Text
+	Selecting.Find(4, 1) is "\tif a is" and Selecting.Find(4, 0) is "Run" and Selecting.Find(0, 0) is "Run"
 	mutable before = position - 1
-	for as long as before > 0 and Nesting.Indent(lines(before)) > Nesting.Indent(lines(position))
+	for as long as before > 0 and Nesting.Indent(lines(before)) > depth
 		before = before - 1
-	IsAsking(lines(before.Maximum(0)).Trim) is false
+	lines(before.Maximum(0))
 IsWhole(line Text) Boolean
 	Nesting.IsWhole("has count = 5") and Nesting.IsWhole("Area = Width * 2") and Nesting.IsWhole("Next(add = 1) = add")
 	(Nesting.IsWhole("Next(add = 1) Number") or Nesting.IsWhole("Run") or Nesting.IsWhole("")) is false

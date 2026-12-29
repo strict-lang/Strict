@@ -316,13 +316,15 @@ Problem(lines Texts, broken Number) Text
 	Counting.Problem(("", "Run"), 0) is "EmptyLineIsNotAllowed: remove it"
 	Counting.Problem(("Run", "\telse"), 1) is "BlockMustHaveLines: else, indent the lines it runs below it"
 	Counting.Problem(Nesting.Split.lines, 2).StartsWith("IndentedLineNeedsBlock: else 2, ")
+	Counting.Problem(Nesting.Selecting.lines, 3).StartsWith("CaseNeedsThen: return 5, ")
 	Counting.Problem(("Run", "	else", "		1"), 1).StartsWith("ParsingFailed: else, no if stands above it")
 	Counting.CheckImplementation("A.strict", ("Run", "\tA.\t", "\tA.\t is 1")).Length is 0
 	Counting.IsUnimplemented(("has number", "\thas 1 is 1"), 0, "A") is false
 	line = lines(broken).Trim
-	isLone = Nesting(lines).IsLoneElse(broken)
-	if Nesting(lines).IsStray(broken) and isLone is false
-		return "IndentedLineNeedsBlock: " + line + ", only if, else and for take deeper lines, join it with the line above"
+	nesting = Nesting(lines)
+	isLone = nesting.IsLoneElse(broken)
+	if nesting.IsStray(broken) and isLone is false
+		return nesting.Explain(broken)
 	if IsBare(lines, broken)
 		return "BlockMustHaveLines: " + line + ", indent the lines it runs below it"
 	if isLone

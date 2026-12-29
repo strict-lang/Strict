@@ -20,8 +20,10 @@ Write slow
 	File(Located).Write(source)
 Ran Text slow
 	"Test passed: AddTwoNumbers(2, 3) is 5" is in Adding.Ran
+	"Test passed: AddTwoNumbers(2, 3) is 5" is in Trial(Adding.source).Ran
 	if Name is ""
 		return ""
 	Write
+	ignore(Directory.Delete(trialsFolder + Name + "/obj"))
 	tool = Process.Find("strict").executable
 	Process.RunTool(tool is "" then "./strict" else tool, "test " + Located + " unit").Output

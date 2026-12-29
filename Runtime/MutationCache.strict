@@ -41,7 +41,10 @@ Hold(slots Text) Texts
 	Sample.Save(List(Text), MutationSources.Base) is not Error
 	Sample.Hold("obj/output/Missing/Deeper").Length is 0
 	whole = isWhole and IsCurrent is false then Claim(List(Text) + Lock) else List(Text)
-	IsCurrent then (IsReleased(whole) then List(Text) else whole) else whole + Claim(Slot(slots))
+	if IsCurrent
+		Release(whole)
+		return List(Text)
+	whole + Claim(Slot(slots))
 Lock Text
 	Sample.Lock is Sample.Location + "." + HashCode(Sample.Stamp).number + ".lock"
 	Location + "." + HashCode(Stamp).number + ".lock"
@@ -58,14 +61,12 @@ Claim(locks Texts) Texts
 				return List(Text) + value
 		Process.Wait(0.1)
 	List(Text)
-IsReleased(locks Texts) Boolean
-	MutationCache.IsReleased(MutationCache.Claim(List(Text) + ("obj/output/Released" + Process.Elapsed + ".lock")))
+Release(locks Texts)
+	File("obj/output/Left.lock").Write("") is not Error and File("obj/output/Left.lock").IsLocked
+	MutationCache.Release(List(Text) + "obj/output/Left.lock") is not Error
+	File("obj/output/Left.lock").Exists is false
 	for locks
 		File(value).Delete
-	for locks
-		if File(value).Exists
-			return false
-	true
 Slot(folder Text) Texts
 	MutationCache.Slot("obj").Length is maxRuns
 	MutationCache.Slot("obj").Last is "obj/mutation25.slot"

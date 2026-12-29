@@ -58,8 +58,7 @@ RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, kno
 	isBuild = isFresh and isQuick is false
 	rebuilt = isBuild then unoptimized.Build(path, root, files, inf, true, known, stamped) else FileCompiler.Unlinked
 	survivors = isFresh then Test(isQuick then prebuilt else rebuilt) else Survivors(types)
-	if cache.IsReleased(held) is false
-		logger.Log("Could not release the mutation locks: " + Text.Combine(held, ", "))
+	cache.Release(held)
 	survivors.Length
 Test(linked LinkRound) Texts slow
 	Sample.Test(FileCompiler.Unlinked).Length is 1

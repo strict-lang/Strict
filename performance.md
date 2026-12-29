@@ -9,7 +9,6 @@
 - For a clean Compiler native test prove every register is written before reading it before removing zero stores. Compare cold frontend, lowering and clang time separately.
 - Profile a full install. Measure peak RAM and wall time in GateChecks.Width, Compiler native tests, Layered, CheckPaths, CheckStale, CheckTurns and CheckReplace. Keep 20 GB free.
 - Measure warm Solver Checks/Checking.strict requests. Try reusing SourceFiles.Of on unstored failing files. Count CodeTree.Folders traversals and time NamedFiles.IsPassed.
-- Test moving dead local lists in Frame.Build instead of strict_list_copy. Compare record updates and CaptureTheFlag speed. Keep slots inside Frame.
 - Measure reads of small numeric lists on the web with local buffer reuse enabled.
 - Use Runtime/Cost/TestValue.strict to find expensive tests with unique coverage. Compare native instruction coverage for native-only cases. Preserve every test and its limits.
 - Avoid a third body parse in ResolveCheck. Try passing the receiver from FileCheck.MethodIssue to HiddenType and ArgumentTypes. Measure per-file validation time.
@@ -20,7 +19,6 @@
 - Keep Boolean, Character and Byte locals in integer registers when no writer can fail. Use a new NarrowFacts type, not TypeInference. By hand the scan kernel ran 1.4 times faster. Keep at 3% on Balance.exe 10 or Ben solve or 5% on the VM. A failure held in such a local must still end the method.
 - Append in place for dictionary(key) = dictionary(key) + value when dictionary and entry have one owner. At most 4.0% of Balance.exe 10 (CrowdGrid.Binned). A list held under two keys or by a local must still be copied.
 - Keep 32 bit members in 32 bit registers instead of rounding each result (obj/speed/vec, variant s, 2.44 against 3.12 ms). Only if RenderBench.exe 60 keeps 5% after it.
-- Call VM methods that are not direct without an argument list (Frame.Call, Invocation, Accessor.Reach). They are 42.6% of the invokes and about 4% of VM time. Keep Frame from growing and time a VM loop after it.
 - Write a record that is built and copied again in one method into the dying record. At most 5.5% of Balance.exe 10 and 2.7% of Ben solve (Datum.Matches). Hand edit one method first.
 - Free a dead local at once only when its type can reach a block of 256 bytes or more. 1 to 5% of Balance.exe 10, not proven. Try it only after the record reuse. CheckMemory must pass unchanged.
 - In DeltaEngine `strict test ./Games/TorinsDefense/Renderer.strict ../Strict values unit` takes about 150 s and prints 1722 values (9 tests too slow while traced), the unit tests of the file take 2 to 4 s for 73 tests; the VS Code extension stops tracing after 20 s. 97.5 % of the trace events belong to other types. Tracing only the tested type (obj/patches/8-trace-own-type.patch) takes 5 to 10 s but gives other hit counts and lists member defaults: 94 of 150 lines of the file equal, so it is not in.

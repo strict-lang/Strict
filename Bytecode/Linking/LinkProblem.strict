@@ -19,11 +19,25 @@ Explain(target Text) Text
 	if File(path).Exists is false
 		return found + ", there is no " + path
 	misplaced = ResolveCheck.Misplace(path, File(path).ReadLines)
-	misplaced.Length > 0 then misplaced.First else found + ", taken from " + path
+	misplaced.Length > 0 then misplaced.First else Judge(User(target)) + found + ", taken from " + path
 Place(target Text) Text
 	Sample.Place("Strict/B.Go") is " in ./Bytecode/A.strict" and Sample.Place("Strict/B.Missing") is ""
+	user = User(target)
+	user is "" then "" else " in " + user
+User(target Text) Text
+	Sample.User("Strict/B.Go") is "./Bytecode/A.strict" and Sample.User("Strict/B.Missing") is ""
 	names = round.TypeNames
 	for round.entries
 		if target is in value.Invoked
-			return " in " + round.linker.SourcePath(names(index))
+			return round.linker.SourcePath(names(index))
 	""
+Judge(user Text) Text slow
+	Sample.Judge("") is "" and Sample.Judge("./Missing.strict") is ""
+	File("obj/output/Misled.strict").Write("Run\n\tmissing.Go") is not Error
+	Sample.Judge("./obj/output/Misled.strict").StartsWith("./obj/output/Misled.strict:line 2: NameNotFound: missing")
+	if File(user).Exists is false
+		return ""
+	mutable told = ""
+	for FrontProfile.Issues(FileCompiler, List(Text) + user, round.linker.main.inference, round.linker).First
+		told = told + value + "\n"
+	told
