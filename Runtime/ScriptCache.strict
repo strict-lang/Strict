@@ -130,7 +130,8 @@ WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 		signatures = loaded.signatures
 	)
 BaseOnly(discovered Texts, skip = "") Texts
-	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
+	Empty.BaseOnly((Scripted.Path, "./A.strict"), "./A.strict") is (List(Text) + Scripted.Path)
+	Empty.BaseOnly((Scripted.Path, "./B.strict")) is (List(Text) + "./B.strict")
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
 	skipFolder = skip is "" then "" else Path(skip).PathOnly.text
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
@@ -142,32 +143,39 @@ BaseOnly(discovered Texts, skip = "") Texts
 		isUsed = isUsed or value is not skip and own is in sources.Mention(value)
 	for discovered
 		isShadowed = place.IsHiding(value, discovered, skip)
-		if value is not Scripted.Path and (value is not skip or isUsed) and isShadowed is false
+		isCode = skip is "" and value is Scripted.Path
+		if isCode is false and (value is not skip or isUsed) and isShadowed is false
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
 	File("obj/ScriptTypesBase/Columns.strict").Write(columned) is not Error
 	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypesBase/Scratch.strict").code is 0
 	Empty.RanLines(owning, List(VmValue), ".", Logger, "./obj/ScriptTypes/Owners.strict").code is 7
+	File("obj/ScriptTypes/Named/Scratch.strict").Write("has number") is not Error
+	File("obj/ScriptTypes/Named/Main.strict").Write("Run Number\n\tScratch(4).number") is not Error
+	constant named = File("obj/ScriptTypes/Named/Main.strict").ReadLines
+	Empty.RanLines(named, List(VmValue), ".", Logger, "./obj/ScriptTypes/Named/Main.strict").code is 4
 	constant wide = ScriptCache(Empty, isLinking = true).RanLines(summing, List(VmValue), ".", Logger)
 	constant narrow = wide.RanLines(("Run", "\tlogger.Log(1)"), List(VmValue), ".", Logger)
 	wide.rawTypes.Length > narrow.rawTypes.Length and narrow.rawTypes.Length is 1
-	currentFolder = Directory.Current
 	place = ScriptPlace.Of(skip, lines)
 	isFit = place.IsFit(scope, kept.files) and Mentions(lines).Missing(kept.files).Length is 0
-	if isFit and IsFresh(currentRoot, currentFolder)
+	if isFit and IsFresh(currentRoot, Directory.Current)
 		return code is 0 then value else ScriptCache(value, code = 0)
-	scratch = skip is "" then Scripted.Path else Path(skip).PathOnly.text + "/Scratch.strict"
-	File(scratch).InMemory(Text.Combine(lines, "\n"))
-	start = skip is not "" and File(skip).Exists then skip else scratch
+	missing = File(skip).Exists then "" else Path(skip).PathOnly.text + "/Scratch.strict"
+	scratch = skip is "" then Scripted.Path else missing
+	if scratch is not ""
+		File(scratch).InMemory(Text.Combine(lines, "\n"))
+	start = scratch is "" then skip else scratch
 	found = InferenceDisk(currentRoot).ChosenFiles(start, SourceFiles(currentRoot).Of(start)) - scratch
 	issue = FileCompiler.Unfound(lines, found, skip is "" then Scripted.Path else skip)
-	File(scratch).InMemory("")
+	if scratch is not ""
+		File(scratch).InMemory("")
 	if issue is not ""
 		logger.Log(issue)
 		return ScriptCache(value, code = 1)
 	ScriptCache(
-		WithBase(BaseOnly(found, skip), currentRoot, currentFolder),
+		WithBase(BaseOnly(found, skip), currentRoot, Directory.Current),
 		scope = place.Scope(found),
 		home = home,
 		isLinking = isLinking
