@@ -240,6 +240,8 @@ FindHiding(files Texts, main = "") Text slow
 	FileCompiler.FindHiding(List(Text) + "./Learning/Other.strict") is not ""
 	FileCompiler.FindHiding(List(Text) + "./Expressions/Project/Memo.strict") is ""
 	FileCompiler.FindHiding(List(Text) + "../Other/Memo.strict", "../Other/Main.strict") is not ""
+	constant comfy = "../" + Path(TypeSource.Absolute(".")).FileName.text + "Comfy/"
+	FileCompiler.FindHiding(List(Text) + (comfy + "Memo.strict"), comfy + "Main.strict") is not ""
 	FileCompiler.FindHiding(("./Text.strict", "./Learning/Scene.strict")) is ""
 	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "./Main.strict") is ""
 	FileCompiler.FindHiding(List(Text) + "../Other/Language/Text.strict", "../Other/Main.strict") is not ""
@@ -249,7 +251,7 @@ FindHiding(files Texts, main = "") Text slow
 	for files
 		name = Path(value).FileName.RemoveExtension.text
 		folder = Path(TypeSource.Absolute(value)).PathOnly.text
-		isNear = RealPath.Key(folder).StartsWith(root)
+		isNear = (RealPath.Key(folder) + "/").StartsWith(root + "/")
 		isKnown = name is in TypeChoice.Reserved or isNear is false and name is in TypeChoice.Compiled
 		isHiding = isKnown and beside.Project(value) is project
 		if isHiding and RealPath.Key(folder) is not root and InstalledLibrary.HasTypes(folder) is false
