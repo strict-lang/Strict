@@ -1,0 +1,93 @@
+constant freshSlot = -2
+constant problemSlot = -3
+constant strictGlob = "*.strict"
+constant sumExample = "Examples/Sum.strict"
+ProductFiles(paths Texts) Dictionary(Text, Texts) slow
+	SharedMaps.ProductFiles(List(Text) + "./Math/Vector2.strict").Length is 0
+	sumExample is in SharedMaps.ProductFiles(List(Text) + sumExample)("Examples")
+	mutable found = Dictionary(Text, Texts)
+	for paths
+		rootKey = ProductUsers.Root(value)
+		if rootKey is not "" and rootKey is not in found
+			found(rootKey) = ProductUsers(rootKey).Files
+	found
+Flatten(mapped Dictionary(Text, Texts)) Texts
+	SharedMaps.Flatten(Dictionary(("a", ("x", "y")), ("b", List(Text) + "z"))) is ("x", "y", "z")
+	for entry, item in mapped.keysAndValues, entry.Value
+		item
+FillStamps(existing Dictionary(Text, Number), extra Texts) Dictionary(Text, Number) slow
+	SharedMaps.FillStamps(Dictionary(("./Any.strict", 7)), List(Text) + "./Any.strict")("./Any.strict") is 7
+	SharedMaps.FillStamps(Dictionary(Text, Number), List(Text) + "./Any.strict")("./Any.strict") > 0
+	missing = InferenceOrder.Without(extra.Unique, KeysOf(existing))
+	if missing.Length is 0
+		return existing
+	marks = BinarySources(missing).Read(existing)
+	mutable merged = existing
+	for missing
+		merged(value) = marks(index)
+	merged
+KeysOf(stamps Dictionary(Text, Number)) Texts
+	SharedMaps.KeysOf(Dictionary(("a", 1), ("b", 2))) is ("a", "b")
+	for stamps.keysAndValues
+		value.Key
+ByShortName(files Texts) Dictionary(Text, Text)
+	SharedMaps.ByShortName(("./Any.strict", "./Sub/Leaf.strict"))("Leaf") is "./Sub/Leaf.strict"
+	mutable mapped = Dictionary(Text, Text)
+	for files
+		mapped(ResolveCheck.TypeName(value)) = value
+	mapped
+CleanDue(due Numbers, problems Texts) Numbers
+	SharedMaps.CleanDue((0, 2), ("", "", "SourceIsEmpty")) is (0)
+	for due
+		if problems(value) is ""
+			value
+ParseableOnly(files Texts, problems Texts) Texts
+	SharedMaps.ParseableOnly(("A.strict", "B.strict"), ("", "SourceIsEmpty")) is ("A.strict")
+	for files
+		if problems(index) is ""
+			value
+UnionOf(perReached List(Texts), indices Numbers) Texts
+	SharedMaps.UnionOf((("a", "b"), ("b", "c"), ("d")), (0, 1)) is ("a", "b", "c")
+	mutable all = List(Mutable(Text))
+	for pos, item in indices, perReached(pos)
+		all.Add(item)
+	all.Unique
+SlotsEach(due Numbers, problems Texts, perReached List(Texts), unions List(Texts)) Numbers
+	SharedMaps.SlotsEach(List(Number) + 1, ("", ""), (List(Text) + "a", List(Text) + "b"), List(Texts) + ("b")) is (-2, 0)
+	SharedMaps.SlotsEach(List(Number) + 0, List(Text) + "Bad", List(Texts) + ("a"), List(Texts)) is (-3)
+	for perReached
+		if index is not in due
+			freshSlot
+		else
+			problems(index) is "" then PreparedGroup.SlotIn(value, unions) else problemSlot
+UsersMap(paths Texts, slots Numbers) Dictionary(Text, Texts) slow
+	SharedMaps.UsersMap(List(Text) + "./Math/Vector2.strict", List(Number) + 0).Length is 0
+	SharedMaps.UsersMap(List(Text) + sumExample, List(Number) + -2).Length is 0
+	mutable found = Dictionary(Text, Texts)
+	for paths
+		rootKey = slots(index) >= 0 then ProductUsers.Root(value) else ""
+		if rootKey is not "" and rootKey is not in found
+			found(rootKey) = ProductUsers(rootKey).Of
+	found
+EmptyTexts(count Number) Texts
+	SharedMaps.EmptyTexts(2) is ("", "")
+	for count
+		""
+PickPaths(paths Texts, indices Numbers) Texts
+	SharedMaps.PickPaths(("a", "b", "c"), (2, 0)) is ("c", "a")
+	for indices
+		paths(value)
+MapProblems(total Number, due Numbers, checked Texts) Texts
+	SharedMaps.MapProblems(3, (0, 2), ("first", "third")) is ("first", "", "third")
+	mutable mapped = Dictionary(Number, Text)
+	for due
+		mapped(value) = checked(index)
+	for Range(0, total)
+		value is in mapped then mapped(value) else ""
+Context(hasGroups Boolean) List(Texts) slow
+	SharedMaps.Context(false).Length is 0
+	SharedMaps.Context(true).Length is 3
+	if hasGroups is false
+		return List(Texts)
+	ownFiles = TypeNames("").Gather(ResolveCheck.Tree("."))
+	(QualifiedTypes.Packages("."), ownFiles, Directory.Files(TypeSource.Root, strictGlob))

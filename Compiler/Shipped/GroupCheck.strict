@@ -3,7 +3,7 @@ has cached = Dictionary(Text, Number)
 constant BatchMode = "batch"
 constant RulesMode = "validate-batch"
 constant wholeVar = "STRICT_WHOLE_CHECK"
-constant chunkLimit = 8
+constant chunkLimit = 16
 constant validators = "./Validators"
 constant objFolder = "/obj"
 constant filesText = " files"
@@ -96,8 +96,10 @@ ValidateAll(files Texts) Number slow
 	width = Folders.Width(ServerFamily.Threads)
 	if files.Length <= chunkLimit or width < 2
 		return ValidateBatch(files)
-	paths = WriteChunks(ChunkFiles(files, width))
-	issues = Folders.RunFolders(Commands(paths), width)
+	ignore(SharedValidation.IsWarmed(files, root))
+	workers = (files.Length / chunkLimit).Ceiling.Minimum(width)
+	paths = WriteChunks(ChunkFiles(files, workers))
+	issues = Folders.RunFolders(Commands(paths), workers)
 	DeleteFiles(paths)
 	issues
 ValidateBatch(files Texts) Number slow
@@ -105,10 +107,10 @@ ValidateBatch(files Texts) Number slow
 	if files.Length is 0
 		return 0
 	sources = SourceFiles(root)
-	checker = ValidateCheck(Known(files, sources), sources)
+	batch = SharedValidation.Prepare(files, root, Known(files, sources), sources)
 	mutable issues = 0
 	for files
-		issues = issues + LoopHints(value).Report(checker.Validate(value, root, List(Text), sources))
+		issues = issues + LoopHints(value).Report(batch.ValidateAt(index))
 	issues
 ProjectIssues(files Texts) Number slow
 	GroupCheck(".").ProjectIssues(List(Text)) is 0

@@ -1,0 +1,177 @@
+has reached Texts
+has inference TypeInference
+has indexed Dictionary(Text, Number)
+has records List(List(Texts))
+has baseDuplicates Duplicates
+constant ioSlot = 0
+constant mutSlot = 1
+constant baseSlot = 2
+constant otherSlot = 3
+constant expectedKnown = 6
+constant fileTrait = "File"
+constant noDups = Duplicates(List(Text), List(Text))
+constant subPaths = List(Text) + "./Text.strict"
+constant sampleLines = ("Next Number", "\tlow + 1")
+constant basePair = ("Count.strict", "A/B.strict")
+constant mugA = "./A/Mug.strict"
+constant mugB = "./B/Mug.strict"
+constant itemA = "./A/Item.strict"
+constant itemsB = "./B/Items.strict"
+constant ioFiles = ("./TextWriter.strict", "./Count.strict")
+constant leafPair = ("./Any.strict", "./Sub/Leaf.strict")
+constant rendererFiles = List(Text) + "A/Renderer.strict"
+constant drawingBody = List(Texts) + SureChecks.Drawing.lines
+constant sampleGroup = PreparedGroup(
+	("./Count.strict", "./Text.strict"),
+	ResolveCheck.Counting,
+	Dictionary(("./Count.strict", 0), ("./Text.strict", 1)),
+	(
+		(List(Text) + "Count.Go||", List(Text) + "Text.Run||Count.Go"),
+		(List(Text), List(Text) + "Text.Mut"),
+		(List(Text), List(Text) + "Text.Sure|"),
+		(List(Text), List(Text) + "Text.Local")
+	),
+	Duplicates(List(Text) + "Base.Dup", List(Text) + "body")
+)
+CanShare(files Texts) Boolean
+	PreparedGroup.CanShare(("./Any.strict", "./Boolean.strict"))
+	PreparedGroup.CanShare((mugA, mugB)) is false
+	PreparedGroup.CanShare(("./Games/Near/Level.strict", "./Games/Far/Levels.strict")) is false
+	PreparedGroup.CanShare(List(Text)) is false
+	names = ResolveCheck.TypeNames(files)
+	files.Length > 0 and names.Unique.Length is files.Length and FolderTypes(files).IsPluralClash(names, "") is false
+HasAddedPlural(required Texts, union Texts) Boolean
+	PreparedGroup.HasAddedPlural(List(Text) + itemA, (itemA, itemsB))
+	PreparedGroup.HasAddedPlural((itemA, itemsB), (itemA, itemsB)) is false
+	PreparedGroup.HasAddedPlural(List(Text) + itemA, (itemA, "./B/Itemx.strict")) is false
+	added = ResolveCheck.TypeNames(union - required)
+	for ResolveCheck.TypeNames(required)
+		if value + "s" is in added
+			return true
+	false
+Of(baseRoot Text, files Texts, stamps Dictionary(Text, Number), baseDups Duplicates) PreparedGroup slow
+	PreparedGroup.Of(".", FileCompiler.Logging, Dictionary(Text, Number), noDups).reached is FileCompiler.Logging
+	inf = InferenceDisk(baseRoot).Load(files, stamps)
+	ordered = OrderByNames(files, inf.types.names)
+	contents = InputOutputs.Read(ordered)
+	all = (
+		IoAll(ordered, contents, inf),
+		MutatedAll(ordered, Shapes(contents), inf.types),
+		BaseSureAll(ordered, contents, inf),
+		OtherSureAll(ordered, contents, inf)
+	)
+	PreparedGroup(ordered, inf, SharedInference.IndexFiles(ordered), all, baseDups)
+OrderByNames(files Texts, names Texts) Texts
+	PreparedGroup.OrderByNames(leafPair, ("Leaf", "Any")) is ("./Sub/Leaf.strict", "./Any.strict")
+	PreparedGroup.OrderByNames(List(Text) + "./Any.strict", ("Any", "Other")).Length is 0
+	PreparedGroup.OrderByNames(List(Text) + "./Any.strict", List(Text) + "Missing").Length is 0
+	if files.Length is not names.Length
+		return List(Text)
+	byName = SharedMaps.ByShortName(files)
+	mutable ordered = List(Mutable(Text))
+	for names
+		if value is not in byName
+			return List(Text)
+		ordered.Add(byName(value))
+	ordered
+Positions(fileReached Texts) Numbers
+	sampleGroup.Positions(subPaths) is (1)
+	sampleGroup.Positions(List(Text) + "./Missing.strict").Length is 0
+	mutable result = List(Mutable(Number))
+	for fileReached
+		if value is not in indexed
+			return List(Number)
+		result.Add(indexed(value))
+	result
+Project(fileReached Texts, positions Numbers) TypeInference
+	sampleGroup.Project(subPaths, List(Number) + 1).types.names is ("Text")
+	sampleGroup.Project(subPaths, List(Number)).types.names.Length is 0
+	if positions.Length is not fileReached.Length or inference.types.names.Length < reached.Length
+		return InferenceDisk.Empty
+	names = SharedInference.PickNames(inference.types.names, positions)
+	members = InferenceOrder.Pick(inference.types.members, positions)
+	if SharedInference.HasPluralShadow(inference.types.names, names, members)
+		return InferenceDisk.Empty
+	methods = InferenceOrder.Pick(inference.types.methods, positions)
+	parameters = InferenceOrder.Pick(inference.types.parameters, positions)
+	known = KnownTypes(names, members, methods, parameters, FolderTypes(fileReached).Positions(names))
+	TypeInference(known, InferenceOrder.Pick(inference.constants, positions))
+KnownFor(fileReached Texts, positions Numbers, users Texts) List(Texts)
+	constant got = sampleGroup.KnownFor(subPaths, List(Number) + 1, List(Text))
+	got.Length is expectedKnown and got(2) is ("Text.Sure", "Text.Local") and got(3) is ("Text.Mut")
+	io = Gather(records(ioSlot), positions)
+	callers = InputOutputs.Callers(io)
+	slowMarks = InputOutputs.Spread(callers, InputOutputs.Seeds(io, InputOutputs.Slowly))
+	nativeMarks = InputOutputs.Spread(callers, InputOutputs.Seeds(io, InputOutputs.Natively))
+	sure = SureMethods.Settle(Gather(records(baseSlot), positions)) + Gather(records(otherSlot), positions)
+	(slowMarks, nativeMarks, sure, Gather(records(mutSlot), positions), fileReached, users)
+Gather(items List(Texts), positions Numbers) Texts
+	PreparedGroup.Gather((("a", "b"), List(Text), List(Text) + "c"), (0, 2)) is ("a", "b", "c")
+	for pos, entry in positions, items(pos)
+		entry
+IoAll(files Texts, contents List(Texts), inf TypeInference) List(Texts)
+	constant io = PreparedGroup.IoAll(ioFiles, (sampleLines, sampleLines), ResolveCheck.Counting)
+	io is (List(Text) + "File.Next||Unknown.+", List(Text) + "Count.Next||Unknown.+")
+	parser = InputOutputs(inf)
+	for files
+		short = ResolveCheck.TypeName(value)
+		parser.Records(short is in InputOutputs.Traits then fileTrait else short, contents(index))
+MutatedAll(files Texts, shapes List(TypeShape), types KnownTypes) List(Texts)
+	PreparedGroup.MutatedAll(subPaths, List(TypeShape) + TypeShape("Go", "\t1"), KnownTypes.Sample).Length is 1
+	for files
+		short = ResolveCheck.TypeName(value)
+		ValidateCheck.FileMutations(shapes(index), short, types.ParameterScope(short))
+BaseSureAll(files Texts, contents List(Texts), inf TypeInference) List(Texts)
+	constant sure = PreparedGroup.BaseSureAll(basePair, (sampleLines, sampleLines), ResolveCheck.Counting)
+	sure is (List(Text) + "Count.Next|Unknown.+", List(Text))
+	parser = SureMethods(inf)
+	for files
+		SureMethods.IsBase(value) then parser.Records(ResolveCheck.TypeName(value), contents(index)) else List(Text)
+OtherSureAll(files Texts, contents List(Texts), inf TypeInference) List(Texts)
+	PreparedGroup.OtherSureAll(rendererFiles, drawingBody, ResolveCheck.Counting) is (List(Text) + "Renderer.Drawn")
+	PreparedGroup.OtherSureAll(List(Text) + "Renderer.strict", drawingBody, ResolveCheck.Counting) is (List(Text))
+	parser = SureMethods(inf)
+	for files
+		SureMethods.IsBase(value) then List(Text) else parser.Unfailing(List(Text) + value, List(Texts) + contents(index))
+Shapes(contents List(Texts)) List(TypeShape)
+	PreparedGroup.Shapes(List(Texts) + ("has a", "Run")).First.lines.Length is 2
+	for contents
+		TypeShape(value)
+DuplicatesFor(near Duplicates) Duplicates
+	constant combined = sampleGroup.DuplicatesFor(Duplicates(List(Text) + "Near.Go", List(Text) + "near"))
+	combined.owners is ("Near.Go", "Base.Dup") and combined.bodies is ("near", "body")
+	Duplicates(near.owners + baseDuplicates.owners, near.bodies + baseDuplicates.bodies)
+AddUnion(unions List(Texts), required Texts) List(Texts)
+	PreparedGroup.AddUnion(List(Texts) + ("./Any.strict"), List(Text) + "./Boolean.strict").Length is 1
+	PreparedGroup.AddUnion(List(Texts) + (List(Text) + mugA), List(Text) + mugB).Length is 2
+	PreparedGroup.AddUnion(List(Texts) + (List(Text) + itemA), (itemA, itemsB)).Length is 2
+	PreparedGroup.AddUnion(List(Texts) + (itemA, itemsB), List(Text) + itemA).Length is 2
+	for unions
+		merged = (value + required).Unique
+		if CanShare(merged) and HasAddedPlural(value, merged) is false and HasAddedPlural(required, merged) is false
+			return ReplaceUnion(unions, index, merged)
+	unions + (List(Texts) + required)
+ReplaceUnion(unions List(Texts), position Number, replacement Texts) List(Texts)
+	constant pair = (List(Text) + "a", List(Text) + "b")
+	PreparedGroup.ReplaceUnion(pair, 0, List(Text) + "c") is (List(Text) + "c", List(Text) + "b")
+	for unions
+		index is position then replacement else value
+GroupUnions(perReached List(Texts), indices Numbers, healthy Texts) List(Texts)
+	PreparedGroup.GroupUnions((("./Any.strict"), subPaths), (0, 1), ("./Any.strict", "./Text.strict")).Length is 1
+	PreparedGroup.GroupUnions((List(Text) + mugA, List(Text) + mugB), (0, 1), (mugA, mugB)).Length is 2
+	constant mixed = (("./Any.strict", "./Bad.strict"), subPaths, (mugA, mugB))
+	PreparedGroup.GroupUnions(mixed, (0, 1, 2), ("./Any.strict", "./Text.strict", mugA, mugB)) is (List(Texts) + subPaths)
+	mutable unions = List(Mutable(Texts))
+	for indices
+		req = perReached(value)
+		if (req - healthy).Length is 0 and CanShare(req)
+			unions = AddUnion(unions, req)
+	unions
+SlotIn(required Texts, unions List(Texts)) Number
+	PreparedGroup.SlotIn(List(Text) + "a", (List(Text) + "b", ("a", "c"))) is 1
+	PreparedGroup.SlotIn(List(Text) + itemA, List(Texts) + (itemA, itemsB)) is Number.NotFound
+	PreparedGroup.SlotIn(List(Text) + "x", List(Texts) + (List(Text) + "a")) is Number.NotFound
+	for unions
+		if (required - value).Length is 0 and HasAddedPlural(required, value) is false
+			return index
+	Number.NotFound

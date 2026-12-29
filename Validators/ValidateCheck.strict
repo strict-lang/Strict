@@ -22,6 +22,8 @@ constant magicFile = "obj/output/Outdated/Any.strict"
 constant ValidatedText = "Validated "
 constant strictFiles = "*.strict"
 constant catalog = "./Examples/Worlds/Catalog.strict"
+constant packagesSlot = 6
+constant namesSlot = 7
 Run(folder Text, root Text) Number native
 	Directory.Create("obj/CheckAndTest") is not Error
 	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
@@ -179,9 +181,9 @@ Files(folder Text) Texts slow
 	ValidateCheck.Files("Validators").Length > 1
 	folder.EndsWith(strictExtension) then List(Text) + folder else Directory.Files(folder, strictFiles)
 Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
-	packages = QualifiedTypes.Packages(".")
+	packages = known.Length > packagesSlot then known(packagesSlot) else QualifiedTypes.Packages(".")
 	reached = known.Length > 4 then known(4) else List(Text)
-	projectNames = QualifiedTypes.ProjectNames(".", reached)
+	projectNames = known.Length > namesSlot then known(namesSlot) else QualifiedTypes.ProjectNames(".", reached)
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
