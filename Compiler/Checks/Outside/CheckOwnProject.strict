@@ -1,12 +1,14 @@
 has logger
 constant script = "Main.strict"
-constant told = "true true 9 23 true 7"
+constant told = "true true 9 23 true 7 1"
 constant placing = (
 	"has logger",
 	"Run",
 	"\tcrates = (Crate(Square(3), 5), Crate(Square(4), 7))",
 	"\terrors = \"\" + (Swapped(0) is Error) + \" \" + (Many(3) is Error) + \" \" + Swapped(9)",
-	"\tlogger.Log(errors + \" \" + Told(crates) + \" \" + (Same(crates) is crates) + \" \" + Made(2)(1).count)",
+	"\tlogger.Log(errors + \" \" + Told(crates) + \" \" + (Same(crates) is crates) + \" \" + Made(2)(1).count + Chosen)",
+	"Chosen Text",
+	"\t\" \" + (Time(3), Time(1)).Maximum.level",
 	"Told(crates) Number",
 	"\tcrates(1).count + crates(1).shape.Area",
 	"Same(crates) Crates",
@@ -28,6 +30,7 @@ constant placing = (
 )
 constant kept = (
 	("Spot.strict", "has across Number\nhas down Number"),
+	("Time.strict", "has level Number\n<(other Time) Boolean\n\tTime(3) < Time(2)\n\tlevel > other.level"),
 	("Shape.strict", "Area Number"),
 	("Square.strict", "has side Number\nhas Shape\nArea Number\n\tSquare(2).Area is 4\n\tside * side"),
 	("Barn/Crate.strict", "has shape\nhas count Number")
@@ -45,7 +48,7 @@ Run slow
 	Finish(ran + answered, folder)
 Write(folder Text) slow
 	CheckOwnProject.Write("obj/output/OwnProject") is not Error
-	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 23
+	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 25
 	Directory.Delete("obj/output/OwnProject") is not Error
 	Directory.Create(folder + "/.git")
 	Directory.Create(folder + "/Barn")

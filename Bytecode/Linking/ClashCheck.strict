@@ -153,6 +153,17 @@ IsTwin(name Text, packages Dictionary(Text, Text)) Boolean
 Words(name Text) Texts
 	ClashCheck.Words("Sell(List(Mug), Text)") is ("List", "Mug", "Text")
 	name.Substring(name.IndexOf("(") + 1).Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",") - ""
+Hiding(linker Linker, type Text, baseRoot Text = TypeSource.Root) Texts
+	constant own = Linker(Linker.Hello, calls = LinkCalls(Dictionary(("Strict/Time", "./Time.strict"))))
+	ClashCheck.Hiding(own, "Strict/List(Time)", "C:/s") is ("Time")
+	ClashCheck.Hiding(own, "Strict/List(Time)", ".").Length is 0
+	ClashCheck.Hiding(own, "Strict/Time", "C:/s").Length is 0
+	ClashCheck.Hiding(own, "Strict/List(Tame)", "C:/s").Length is 0
+	if baseRoot is "." or "(" is not in type
+		return List(Text)
+	for Words(type)
+		if TypeSource.IsBase(value) and linker.SourcePath(FolderName(type).Full(value)).StartsWith("./")
+			value
 Traits(linker Linker) TraitLinks
 	ClashCheck.Traits(Linker.Hello) is TraitLinks(Linker.Hello.main.inference, "Strict")
 	main = linker.main

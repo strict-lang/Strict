@@ -59,7 +59,7 @@ Source(linker Linker, type Text) Text
 	constant listed = LinkCalls.Source(Linker.Sample, "Strict/List(Examples/Greeter)")
 	listed is "./List.strict|./Examples/Greeter.strict"
 	mutable source = linker.SourcePath(FolderName(type).Owner)
-	for FolderName(type).Placed
+	for FolderName(type).Placed + ClashCheck.Hiding(linker, type)
 		source = source + "|" + linker.SourcePath(FolderName.Full(value))
 	source
 Options(linker Linker, type Text, methods Texts, inference TypeInference) OptionFiles slow
