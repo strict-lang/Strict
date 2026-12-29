@@ -6,6 +6,7 @@ constant copyPrefix = "copy:"
 constant escapedTab = "\\t"
 constant escapedLine = "\\l"
 constant escapedSlash = "\\s"
+constant second = "\t"
 constant sampleBody = "first\\lsecond\\l"
 constant sampleRow = "./obj/Alder.strict\t5\t+Alder.Doubled:" + sampleBody
 constant pairRows = ("./obj/DupA.strict\t1\t+DupA.Doubled:" + sampleBody, "./obj/DupB.strict\t2\t+DupB.Doubled:" + sampleBody)
@@ -92,46 +93,48 @@ ToPairs(rows Texts) List(Texts)
 		owners.Add(item.Substring(1, colon - 1))
 		bodies.Add(Decode(item.Substring(colon + 1)))
 	(owners, bodies)
-BodyMaps(rows Texts) List(Dictionary(Text, Text))
-	CopyBodies.BodyMaps(pairRows).First(sampleBody) is "DupA.Doubled"
-	CopyBodies.BodyMaps(pairRows).Last(sampleBody) is "DupB.Doubled"
-	CopyBodies.BodyMaps((pairRows.First, pairRows.First)).Last.Length is 0
-	CopyBodies.BodyMaps(pairRows + thirdRow).Last(sampleBody) is "DupB.Doubled"
-	mutable firstMap = Dictionary(Text, Text)
-	mutable secondMap = Dictionary(Text, Text)
+BodyOwners(rows Texts) Dictionary(Text, Text)
+	CopyBodies.BodyOwners(pairRows)(sampleBody) is "DupA.Doubled"
+	CopyBodies.BodyOwners(pairRows)(second + sampleBody) is "DupB.Doubled"
+	CopyBodies.BodyOwners((pairRows.First, pairRows.First)).Length is 1
+	CopyBodies.BodyOwners(pairRows + thirdRow)(second + sampleBody) is "DupB.Doubled"
+	mutable owners = Dictionary(Text, Text)
 	for row, item in rows, RowItems(row)
 		owner = item.Substring(1, item.IndexOf(":") - 1)
 		body = item.Substring(item.IndexOf(":") + 1)
-		if body is not in firstMap
-			firstMap(body) = owner
-		else if firstMap(body) is not owner and body is not in secondMap
-			secondMap(body) = owner
-	(firstMap, secondMap)
-RowCopies(items Texts, maps List(Dictionary(Text, Text))) Texts
-	constant sampleMaps = CopyBodies.BodyMaps(pairRows)
-	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), sampleMaps) is (List(Text) + "copy:DupB.Doubled")
-	CopyBodies.RowCopies(List(Text) + ("+DupB.Doubled:" + sampleBody), sampleMaps) is (List(Text) + "copy:DupA.Doubled")
-	CopyBodies.RowCopies(List(Text) + "+Solo.Run:unique", sampleMaps).Length is 0
-	constant oneMaps = CopyBodies.BodyMaps(List(Text) + pairRows.First)
-	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), oneMaps).Length is 0
-	CopyBodies.RowCopies(List(Text) + ("-DupA.Doubled:" + sampleBody), sampleMaps).Length is 0
+		key = body is in owners and Owner(owners, body) is not owner then second + body else body
+		if key is not in owners
+			owners(key) = owner
+	owners
+Owner(owners Dictionary(Text, Text), key Text) Text
+	CopyBodies.Owner(CopyBodies.BodyOwners(pairRows), sampleBody) is "DupA.Doubled"
+	CopyBodies.Owner(Dictionary(Text, Text), "a") is ""
+	key is in owners then owners(key) else ""
+RowCopies(items Texts, owners Dictionary(Text, Text)) Texts
+	constant sampleOwners = CopyBodies.BodyOwners(pairRows)
+	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), sampleOwners) is (List(Text) + "copy:DupB.Doubled")
+	CopyBodies.RowCopies(List(Text) + ("+DupB.Doubled:" + sampleBody), sampleOwners) is (List(Text) + "copy:DupA.Doubled")
+	CopyBodies.RowCopies(List(Text) + "+Solo.Run:unique", sampleOwners).Length is 0
+	constant oneOwner = CopyBodies.BodyOwners(List(Text) + pairRows.First)
+	CopyBodies.RowCopies(List(Text) + ("+DupA.Doubled:" + sampleBody), oneOwner).Length is 0
+	CopyBodies.RowCopies(List(Text) + ("-DupA.Doubled:" + sampleBody), sampleOwners).Length is 0
 	mutable copies = List(Mutable(Text))
 	for items
 		if value.StartsWith("+")
 			owner = value.Substring(1, value.IndexOf(":") - 1)
 			body = value.Substring(value.IndexOf(":") + 1)
-			first = body is in maps.First then maps.First(body) else ""
-			hit = first is not owner then first else (body is in maps.Last then maps.Last(body) else "")
+			first = Owner(owners, body)
+			hit = first is not owner then first else Owner(owners, second + body)
 			if hit is not ""
 				copies.Add(copyPrefix + hit)
 	copies.Unique
 MapCopies(nearRows Texts, allRows Texts) Dictionary(Text, Texts)
 	CopyBodies.MapCopies(pairRows, pairRows)("./obj/DupA.strict") is (List(Text) + "copy:DupB.Doubled")
 	CopyBodies.MapCopies(List(Text) + pairRows.First, List(Text) + pairRows.First).Length is 0
-	let maps = BodyMaps(allRows)
+	let owners = BodyOwners(allRows)
 	mutable result = Dictionary(Text, Texts)
 	for nearRows
-		copies = RowCopies(RowItems(value), maps)
+		copies = RowCopies(RowItems(value), owners)
 		if copies.Length > 0
 			result(value.Split("\t").First) = copies
 	result
