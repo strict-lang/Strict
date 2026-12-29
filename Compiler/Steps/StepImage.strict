@@ -2,6 +2,7 @@ has text
 constant Sample = StepImage(StepProgram.Sample.Packed)
 constant arguing = ("  func.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {", "    %zero = arith.constant 0 : i32", "    %code = arith.addi %argc, %zero : i32", "    return %code : i32", "  }", "}")
 constant missing = "library obj/output/MissingSteps.dll"
+constant uncompiled = "library C:/clang failed for a.o: no emscripten.h"
 constant given = "value "
 constant linked = "library "
 constant Sources = "sources "
@@ -115,7 +116,7 @@ Judge(code Number, program Text) Number
 	code.Absolute >= 0 then code else Error("ProgramMissing: " + program + " has no steps")
 Load Text native
 	StepCode.Connect > 0 and Sample.Load is "" and StepImage(StepProgram.Version).Load is ""
-	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll"
+	StepImage(missing).Load is "MissingLibrary: obj/output/MissingSteps.dll" and StepImage(uncompiled).Load is ""
 	StepImage("value kStepImage $5").Load is "" and StepCode.IsCompiled("kStepImage")
 	StepImage("method StepImage 12\nreturn #7").Load is "" and StepCode.Enter("StepImage", List(Number)) is 7
 	StepImage("method StepImage 13\nreturn #0.8").Load is ""

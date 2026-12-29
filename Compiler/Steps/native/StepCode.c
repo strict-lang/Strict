@@ -1076,11 +1076,14 @@ STRICT_EXPORT double StepCode_Store(double self, double name, double text)
 	end();
 	return strict_text_result(isGood ? "" : problem);
 }
+static char lost[400];
 /* The first call of a method: steps the compiler wrote and nobody can read are a fault of strict, the program ends */
 static const body* prepare(method* named)
 {
-	char problem[160] = "NoSteps";
+	char problem[400] = "NoSteps";
 	begin();
+	if (!named->body && !named->text && *lost)
+		memcpy(problem, lost, sizeof problem);
 	int isGood = named->body || (named->text && make(named, named->text, problem));
 	if (isGood)
 	{
@@ -1401,13 +1404,22 @@ static void take_kernels(const void* named)
 	set_runtime("strict_gpu_runtime_code", 0, 0);
 	set_runtime("strict_gpu_runtime_binary", 0, 0);
 }
+/* C code that does not compile here, as it may be for the web only, ends the program when a function of it is called */
+static const char* lose(const char* library)
+{
+	const char* failed = strstr(library, "clang failed");
+	if (!failed)
+		return library;
+	snprintf(lost, sizeof lost, "MissingLibrary: %s", failed);
+	return 0;
+}
 /* Takes a part of an image: a value and a library at once, a method as text until its first call, a start calls few of them */
 static const char* take(char* part)
 {
 	char* name = strchr(part, ' ');
 	char* rest = name ? strchr(name + 1, ' ') : 0;
 	if (!strncmp(part, "library ", 8))
-		return is_linked(part + 8) ? 0 : part + 8;
+		return is_linked(part + 8) ? 0 : lose(part + 8);
 	if (!strncmp(part, "kernels ", 8))
 		set_runtime("strict_gpu_executable_path", 0, part + 8);
 	if (rest && !strncmp(part, "shape ", 6))
