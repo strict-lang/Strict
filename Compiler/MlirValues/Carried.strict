@@ -48,7 +48,7 @@ constant passed = MethodEntry(Same, Name = "Passed", instructions = List(Instruc
 constant Passer = TypeEntry("Strict/Passer", List(MemberEntry), List(MethodEntry) + passed)
 constant Giver = TypeEntry(
 	"Strict/Giver",
-	List(MemberEntry) + MemberEntry("passer", "Strict/Passer", List(InstructionEntry), false),
+	List(MemberEntry) + MemberEntry("Passer", "Strict/Passer", List(InstructionEntry), false),
 	List(MethodEntry) + MethodEntry(Same, Name = "Passed")
 )
 constant Maker = TypeEntry(Giver, Name = "Strict/Maker", methods = List(MethodEntry) + MethodEntry(passed, instructions = Making + InstructionEntry.Return(2)))

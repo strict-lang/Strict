@@ -101,7 +101,7 @@ rem The LLVM release clang targets MSVC. When it can link, keep the old flags an
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_needed
 if not errorlevel 0 goto :gnu_needed
-echo Compiling with LLVM clang (%CLANG%), linking with the Visual Studio libraries.
+echo Compiling with LLVM clang (%CLANG%), linking with the libraries of Microsoft.
 rem the seed looks clang up on PATH. Keep the clang that understood this IR in front, outside ()
 for %%I in ("%CLANG%") do set "CLANG_BIN=%%~dpI"
 set "PATH=%CLANG_BIN%;%PATH%"
@@ -110,7 +110,7 @@ if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 goto :build
 
 :gnu_needed
-echo Visual Studio libraries not found, compiling and linking with the msys2 ucrt64 clang instead.
+echo The Windows SDK or the C runtime was not found ^(Tools.cmd sdk installs them^), linking with the msys2 ucrt64 clang instead.
 if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
 call "%~dp0Tools.cmd" clang

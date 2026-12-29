@@ -4,7 +4,7 @@ has root Text
 constant Folder = MemberEntry("folder", "Strict/Text", List(InstructionEntry), false)
 constant Building = MethodEntry("Build", List(MemberEntry) + Folder, "Strict/Text", List(InstructionEntry))
 constant Builder = TypeEntry("Strict/Runtime/Rotation/LibraryBuilder", List(MemberEntry), List(MethodEntry) + Building)
-constant Holder = MemberEntry("libraryBuilder", "Strict/Runtime/Rotation/LibraryBuilder", List(InstructionEntry), false)
+constant Holder = MemberEntry("LibraryBuilder", "Strict/Runtime/Rotation/LibraryBuilder", List(InstructionEntry), false)
 constant Built = MethodEntry(Building, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 constant Library = TypeEntry("Strict/Compiler/NativeLibrary", List(MemberEntry) + Holder, List(MethodEntry) + Built)
 constant builders = MissingNatives(List(TypeEntry) + Builder, "Runtime/Foreign.strict", ".")

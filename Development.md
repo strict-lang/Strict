@@ -14,10 +14,20 @@ Only when that build fails it says so and goes to the seed. Without a changed so
 A long garbage collection during bootstrap is a warning.
 
 Use LLVM 23 with mlir-opt, mlir-translate, llvm-split, clang, opt and llc.
-Bootstrap installs missing tools with `Compiler/Tools.cmd` through winget and MSYS2 on Windows and with `Compiler/Tools.sh` on Linux and macOS. Both compare every download with a fixed SHA-256 before anything of it is unpacked.
+Bootstrap installs missing tools with `Compiler/Tools.cmd` through MSYS2 on Windows and with `Compiler/Tools.sh` on Linux and macOS. Both compare every download with a fixed SHA-256 before anything of it is unpacked.
 If Windows blocks a tool, ask for a targeted allow-list entry. Disabling Smart App Control can require reinstalling older Windows to restore it.
-Windows prefers LLVM with the Visual Studio SDK for linking and STRICT_SYMBOLS=1 PDB files. MSYS2 ucrt64 is the fallback without PDBs. Check obj/windows-link.
+Windows prefers LLVM with the Windows SDK and the C runtime of Microsoft for linking and STRICT_SYMBOLS=1 PDB files. MSYS2 ucrt64 is the fallback without PDBs. Check obj/windows-link, delete it to make strict look again.
 MSYS2 gcc and lld enable Tools/StrictLower.<hash>.dll for changes up to 40 KB of MLIR. Inspect the .failed marker before retrying. Set STRICT_LOWER=tools before server startup to force external tools.
+
+### New Windows computer
+
+Visual Studio is not needed. Tested on Windows Server 2022, which has no winget.
+1. Install Git, clone Strict and put its folder on PATH: tests start `strict` by name and are red without it.
+2. As administrator `Compiler\Tools.cmd sdk`: LLVM in `C:\Program Files\LLVM`, the Windows SDK with signtool, the C and C++ runtime of Microsoft in `C:\Program Files\Microsoft Visual C++ Libraries`. clang, clang++ and clang-cl find both through two .cfg files beside clang.exe, a direct lld-link needs /libpath. Skip it when no .pdb files are needed. The license terms of Microsoft apply.
+3. `Compiler\Tools.cmd llvm`: MSYS2 in `C:\msys64` with mlir-opt, mlir-translate, llvm-split and gcc.
+4. Copy a strict.exe into the folder or run `Compiler\Bootstrap.cmd`, then `strict Examples/Sum.strict 5 10 20` prints 35.
+5. Only when used: an NVIDIA driver for GPU programs, Emscripten for web (strict installs it into Tools/emsdk), WSL with gcc once for linux (Tools/LinuxSysroot), Android SDK and NDK, Python for some scripts.
+Other programs need clang on PATH: add `C:\Program Files\LLVM\bin` and start the terminal again.
 
 ## Command line
 

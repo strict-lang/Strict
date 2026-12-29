@@ -8,6 +8,7 @@ constant msvcDir = "obj/output/LinkMsvc"
 constant gnuDir = "obj/output/LinkGnu"
 constant fakeLlvm = "obj/output/FakeLlvm.exe"
 constant noLlvm = "obj/output/MissingLlvm.exe"
+constant late = "obj/output/LinkLate"
 constant pacman = "C:/msys64/usr/bin/pacman.exe"
 constant probeName = "/windows-sdk-probe"
 constant probeSeconds = 120
@@ -27,12 +28,14 @@ constant IsGnu = WindowsLink.IsMsvcMissing
 IsMsvcMissing Boolean slow
 	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
 	IsMsvcMissingFor(llvmClang, TypeSource.Root + Folder)
-IsMsvcMissingFor(llvmPath Text, folder Text) Boolean slow
+IsMsvcMissingFor(llvmPath Text, folder Text, gnuPath = MsysClang) Boolean slow
 	Directory.Create(msvcDir) is not Error and File(msvcDir + Name).Write(msvc) is not Error
 	Directory.Create(gnuDir) is not Error and File(gnuDir + Name).Write(gnu) is not Error
 	File(fakeLlvm).Write("x") is not Error
 	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, msvcDir) is false
-	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, gnuDir)
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, gnuDir, fakeLlvm)
+	Directory.Create(late) is not Error and File(late + Name).Write(gnu) is not Error
+	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(fakeLlvm, late, noLlvm) is WindowsLink.IsGnu
 	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(noLlvm, msvcDir)
 	Platform.Current is not Platform.Windows or WindowsLink.IsMsvcMissingFor(noLlvm, gnuDir)
 	if Platform.Current is not Platform.Windows
@@ -40,7 +43,7 @@ IsMsvcMissingFor(llvmPath Text, folder Text) Boolean slow
 	if File(llvmPath).Exists is false
 		return true
 	kept = Keep(folder + Name)
-	(kept is "" then Probe(folder) else kept) is gnu
+	(kept is msvc or kept is gnu and File(gnuPath).Exists then kept else Probe(folder)) is gnu
 Mode Text slow
 	Platform.Current is not Platform.Windows or WindowsLink.ModeFor(fakeLlvm, msvcDir) is msvc
 	ModeFor(llvmClang, TypeSource.Root + Folder)
