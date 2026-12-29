@@ -2,6 +2,12 @@ has Spindle
 Turn(count Number) Number
 	Lathe(Spindle).Turn(3) is 9
 	Halves(count, 2)
+Stamp(count Number) Number
+	Lathe(Spindle).Stamp(2) is 12
+	mutable total = 0
+	for count
+		total = total + Press(count)
+	total
 Left(count Number) Number
 	Lathe(Spindle).Left(9) is 7
 	Remove(((1, 2), (3, 4)), count)
