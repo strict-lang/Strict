@@ -185,7 +185,7 @@ TestUsers(passed Answer, gate Answer) Answer native
 TestRounds(running Execute) Answer slow
 	ParallelTests(Logger).TestRounds(Execute).code is 0
 	tester = Execute(isAllowing = isAllowing, way = running.way)
-	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(depRounds, path, true)
+	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(depRounds, path, true).perFile
 	mutable total = 0
 	for depRounds
 		total = total + RunRound(tester, value, counts(index)).code

@@ -1,0 +1,75 @@
+constant name = "Kept"
+constant seconds = CommandLimit.Scale(60)
+constant plain = 9
+constant cut = 40
+constant folder = name + "/obj"
+constant reader = " in Go at Kept/Reader.strict"
+constant first = "abc"
+constant rows = name + "/rows.csv"
+constant table = name + "/Table.strict"
+constant reading = "has number\nRead Text\n\tFile(\"" + rows + "\").ReadText"
+constant setting = "STRICT_LANES_CHECK"
+constant gate = "STRICT_GATE"
+constant command = "test " + name + " unit"
+Judge slow
+	Directory.Delete(name)
+	Directory.Create(name)
+	for plain
+		File(name + "/Even" + value + ".strict").Write("Go Number\n\tGo is 1\n\t1")
+	File(table).Write(reading)
+	File(name + "/Reader.strict").Write("Go Boolean\n\tGo\n\tTable(1).Read.Length is 3")
+	Expect(first, true)
+	Reuse
+	Expect(first + "d", false)
+	Expect(first, true)
+	Rebuild
+	Directory.Delete(name)
+Reuse slow
+	made = Pointer
+	Expect(first, true)
+	if made is "" or Pointer is not made
+		return Error("ProgramNotReused: the second run of an unchanged folder built the program again")
+	for Process.RunToolBatch(CheckTests.Tool, (command, command), ToolOptions(seconds, limit = 2))
+		if value.HasFailed or value.Output.IndexOf("Test passed: Go" + reader) < 0
+			return Error("TwoRunsDisturbed: " + value.Output + value.error)
+Rebuild slow
+	Renew("the source of a used type", table, reading.Replace("ReadText", "ReadText.Trim"))
+	Renew("the finished program", Program, File(Program).ReadText.Substring(0, cut))
+	Renew("the note about it", Place, File(Place).ReadText.Substring(0, cut))
+	Set("a setting", setting)
+	Set("a fresh start", WholeFile.Since)
+	made = Pointer
+	Process.ChangeVariable(gate, "1")
+	Expect(first, true)
+	Process.ChangeVariable(gate, "")
+	if Pointer is not made or Directory.Files(folder, "*.kept.gate").Length > 0
+		return Error("ProgramKeptInGate: a gate used or wrote a kept program")
+Renew(part Text, file Text, content Text) slow
+	made = Pointer
+	File(file).Write(content)
+	Expect(first, true)
+	Differ(part, made)
+Set(part Text, variable Text) slow
+	made = Pointer
+	Process.ChangeVariable(variable, "1")
+	Expect(first, true)
+	Differ(part, made)
+	Process.ChangeVariable(variable, "")
+	Expect(first, true)
+Differ(part Text, made Text) slow
+	if Pointer is made
+		return Error("OldProgramStarted: " + part + " changed and the program was not built again")
+Place Text slow
+	found = Directory.Files(folder, "Reader.*.kept")
+	found.Length is 0 then "" else found.First
+Pointer Text slow
+	place = Place
+	place is "" then "" else File(place).ReadLines(3)
+Program Text slow
+	KeptProgram.Folder + "/" + Pointer + ".steps"
+Expect(content Text, isGreen Boolean) slow
+	File(rows).Write(content)
+	ran = Process.RunTool(CheckTests.Tool, command, seconds)
+	isRed = "Test failed: Go" + reader is in ran.Output
+	if ran.HasSucceeded is not isGreen or isRed is isGreen
+		return Error("WrongResult: with " + content + " " + ran.Output + ran.error)

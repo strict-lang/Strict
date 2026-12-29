@@ -1,6 +1,7 @@
 has perFile Numbers
 has Emission = EmissionMemory.Empty
 has Told = 0
+has Programs Texts
 constant None = FileCounts(List(Number))
 IsEmpty Boolean
 	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false and FileCounts((0, Number.NotFound)).IsEmpty
@@ -14,3 +15,28 @@ At(index Number) Number
 	FileCounts((0, 2), Told = 1).At(0) is Number.NotFound and None.At(0) is Number.NotFound
 	isOpen = perFile.Length <= index or Told > 0 and perFile(index) is 0
 	isOpen then Number.NotFound else perFile(index)
+Program(index Number) Text
+	FileCounts((0, 2), Programs = ("a", "b")).Program(0) is "a"
+	FileCounts((0, 2), Programs = ("a", "b")).Program(1) is ""
+	None.Program(0) is ""
+	Programs.Length > index and Told is 0 and At(index) is 0 then Programs(index) else ""
+Spread(places Numbers, length Number) FileCounts
+	constant spread = FileCounts((0, 2), Programs = ("a", "b")).Spread((1, 2), 4)
+	spread.perFile is (0, 0, 2, 0) and spread.Programs is ("", "a", "", "")
+	None.Spread(List(Number), 1).perFile is (0)
+	mutable counts = List(Number)
+	mutable programs = List(Text)
+	mutable at = 0
+	for length
+		isPlaced = at < places.Length and places(at) is value
+		counts.Add(isPlaced then perFile(at) else 0)
+		programs.Add(isPlaced then Program(at) else "")
+		at = at + (isPlaced to Number)
+	FileCounts(counts, Programs = programs)
+Offer(program Text) FileCounts
+	None.Offer("a").Programs.Length is 0 and FileCounts((0, 2)).Offer("").Programs.Length is 0
+	FileCounts((0, 2)).Offer("a").Programs is ("0 2\na", "1 2\na")
+	mutable named = List(Text)
+	for program is "" then List(Number) else perFile
+		named.Add(index + " " + perFile.Length + "\n" + program)
+	FileCounts(value, Programs = named)

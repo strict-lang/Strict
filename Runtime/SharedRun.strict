@@ -39,7 +39,8 @@ Together(pending Texts, isQuiet Boolean) Answer slow
 Rest(answers List(Answer), pending Texts, isQuiet Boolean) Number slow
 	Sample.Rest(List(Answer), List(Text), true) is 0
 	Sample.Rest(List(Answer) + Answer(2, Dictionary(Text, TypeEntry)), List(Text) + "A.strict", true) is 0
-	counts = Judge(answers, pending, isQuiet)
+	judged = Judge(answers, pending, isQuiet)
+	counts = judged.perFile
 	mutable host = execute
 	mutable failed = 0
 	for answers
@@ -48,7 +49,9 @@ Rest(answers List(Answer), pending Texts, isQuiet Boolean) Number slow
 			tested = isOpen then host.TestTypes(value.Types, pending(index), isQuiet) else Answer(0, host.known)
 			host = Execute(host, way = host.way.Carry(tested.emission))
 			code = isOpen then tested.code else Refuse(counts(index), pending(index))
-			failed = failed + (code is 0 then Settle(value, pending(index), isQuiet) else code)
+			failed = failed + (code is 0 then Settle(
+				value, pending(index), isQuiet, isOpen then tested.pending.Program else judged.Program(index)
+			) else code)
 	failed
 Refuse(count Number, path Text) Number slow
 	Sample.Refuse(0, "Missing.strict") is 0
@@ -67,30 +70,33 @@ Sum(answers List(Answer), failed Number) Answer
 		sum = sum + value.code
 	last = answers.Length is 0 then Answer.Empty else answers.Last
 	Answer(sum, last.known, inferred = last.inferred, stamps = last.stamps)
-Settle(answer Answer, path Text, isQuiet Boolean) Number slow
+Settle(answer Answer, path Text, isQuiet Boolean, program = "") Number slow
 	Sample.Settle(Answer.Empty, "Missing.strict", true) is Answer.Empty.code
 	if answer.pending.linked.entries.Length > 0
 		execute.Record(path, SlowTests.Unit(path), answer.pending.linked, answer.pending.times)
 		VerdictLog.Of(path).Note(0)
+		KeptProgram(path).Keep(program)
 	LogVerified(answer, path, isQuiet)
-Judge(answers List(Answer), pending Texts, isQuiet Boolean) Numbers slow
-	Sample.Judge(List(Answer), List(Text), true).Length is 0
-	Sample.Judge(List(Answer) + Answer.Empty, List(Text) + "A.strict", true) is (0)
+Judge(answers List(Answer), pending Texts, isQuiet Boolean) FileCounts slow
+	Sample.Judge(List(Answer), List(Text), true).perFile.Length is 0
+	Sample.Judge(List(Answer) + Answer.Empty, List(Text) + "A.strict", true).perFile is (0)
 	mutable rounds = List(Mutable(LinkRound))
 	for answers
 		if IsAsked(value)
 			rounds.Add(LinkRound(LinkRound.Single, entries = value.Types))
-	found = rounds.Length is 0 then List(Number) else Joint(rounds, pending.First, isQuiet)
-	mutable asked = 0
+	found = rounds.Length is 0 then FileCounts.None else Joint(rounds, pending.First, isQuiet)
+	mutable asked = List(Number)
 	for answers
-		asked = asked + (IsAsked(value) to Number)
-		IsAsked(value) then found(asked - 1) else 0
+		if IsAsked(value)
+			asked.Add(index)
+	found.Spread(asked, answers.Length)
 IsAsked(answer Answer) Boolean
 	Sample.IsAsked(Answer.Empty) is false
 	answer.pending.NeedsTests and IsTested(answer.Types.First)
-Joint(rounds List(LinkRound), path Text, isQuiet Boolean) Numbers slow
-	Sample.Joint(List(LinkRound) + LinkRound.Greeting, "Missing.strict", true) is (Number.NotFound)
-	Sample.Joint((LinkRound.Greeting, LinkRound.Greeting), "Missing.strict", true) is (Number.NotFound, Number.NotFound)
+Joint(rounds List(LinkRound), path Text, isQuiet Boolean) FileCounts slow
+	Sample.Joint(List(LinkRound) + LinkRound.Greeting, "Missing.strict", true).perFile is (Number.NotFound)
+	Sample.Joint((LinkRound.Greeting, LinkRound.Greeting), "Missing.strict", true).perFile is (
+		Number.NotFound, Number.NotFound)
 	mutable entries = List(Mutable(TypeEntry))
 	mutable targets = List(Mutable(TypeEntry))
 	for rounds
@@ -99,8 +105,10 @@ Joint(rounds List(LinkRound), path Text, isQuiet Boolean) Numbers slow
 			targets.Add(value.entries.First)
 	isJoint = targets.Length > 1 and targets.Length is rounds.Length and HasClash(entries) is false
 	counted = isJoint then Count(entries, targets, path, isQuiet) else FileCounts.None
+	mutable counts = List(Number)
 	for rounds
-		counted.At(index)
+		counts.Add(counted.At(index))
+	FileCounts(counts, Programs = counted.Told is 0 then counted.Programs else List(Text))
 IsTested(type TypeEntry) Boolean
 	SharedRun.IsTested(TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three))
 	SharedRun.IsTested(TypeEntry.Kept) is false

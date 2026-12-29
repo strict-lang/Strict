@@ -19,14 +19,16 @@ Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answe
 	if files.Length is 0
 		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
 		return Answer(1, execute.known)
-	pending = Folders.Pending(files, execute.isMutating, execute.isFull)
+	stale = Folders.Pending(files, execute.isMutating, execute.isFull)
+	kept = isQuiet then List(Text) else KeptRun(execute, stale).Passed
+	pending = stale - kept
 	if pending.Length is 0
-		return Answer(Folders.Replay(files, execute.isMutating, execute.isFull), execute.known)
+		return Answer(Folders.Replay(files - kept, execute.isMutating, execute.isFull), execute.known)
 	mutated = execute.isMutating then pending - Folders.Pending(pending, false) else List(Text)
 	turned = FolderQuarter.Of(folder, pending, mutated, execute.isFull or execute.listed is not "")
 	isBatch = turned.chosen.Length > 0 and IsSingleBatch(turned.chosen, root)
 	ran = isBatch then RunBatch(turned.chosen, root, isQuiet, sources) else Answer(0, execute.known)
-	Finish(files, turned, ran, isBatch then "" else root)
+	Finish(files - kept, turned, ran, isBatch then "" else root)
 Finish(files Texts, turned FolderQuarter, ran Answer, root Text) Answer slow
 	rest = root is "" then Folders.Replay(files - turned.files, false) else Rerun(files - turned.Left, turned.chosen, root)
 	code = ran.code + rest

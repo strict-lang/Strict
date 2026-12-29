@@ -12,6 +12,7 @@ has known = Dictionary(Text, TypeEntry)
 has rounds = List(LinkRound)
 has given = noSources
 has code = NativeCode.None
+has Program = ""
 constant noSources = BinarySources(List(Text))
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)

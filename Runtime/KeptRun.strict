@@ -1,0 +1,58 @@
+has execute Execute
+has files Texts
+constant sample = "obj/output/KeptRun"
+constant own = sample + "/Sampled.strict"
+constant input = sample + "/Input.txt"
+constant reading = "Run Number\n\tSampled.Run is 1\n\tFile(\"INPUT\").ReadText to Number"
+constant isWritten = Directory.Create(sample) is not Error and File(input).Write("1") is not Error
+constant isReady = isWritten and File(own).Write(reading.Replace("INPUT", input)) is not Error
+constant Sampled = KeptRun(Execute, isReady then List(Text) + own else List(Text))
+Passed Texts slow
+	KeptRun(Execute, List(Text) + "Missing.strict").Passed.Length is 0
+	found = Marked
+	if found.Length is 0
+		return found
+	started = Process.Elapsed
+	mutable passed = List(Text)
+	for Launch(found)
+		if IsGreen(value)
+			Tell(found(index), value.Output)
+			passed.Add(found(index))
+	Phases.Report("Verify / kept programs", started)
+	passed
+Marked Texts slow
+	KeptRun(Execute, List(Text) + "Missing.strict").Marked.Length is 0 and KeptRun(Execute, List(Text)).Marked.Length is 0
+	KeptRun(Execute(isMutating = true), files).Marked.Length is 0
+	isPlain = (execute.isMutating or execute.isFull) is false and execute.selection is "" and execute.listed is ""
+	if KeptProgram.IsAsked is false or isPlain is false or execute.way.runners.Length is 0
+		return List(Text)
+	marked = Placed
+	named = marked.Length is 0 then NamedFiles.None else NamedFiles.Project(marked).Stamped(marked)
+	for marked
+		if Execute.IsEdited(value) is false and named.IsPassed(value, true) and KeptProgram(value).Command is not ""
+			value
+Placed Texts
+	KeptRun(Execute, List(Text) + "Missing.strict").Placed.Length is 0
+	for files
+		if File(KeptProgram(value).Place).Exists
+			value
+Launch(found Texts) List(ProcessResult) slow
+	KeptRun(Execute, List(Text)).Launch(List(Text)).Length is 0
+	mutable commands = List(Text)
+	for found
+		commands.Add(KeptProgram(value).Command)
+	runner = CachePrune.Runner(Process.Current.executable)
+	limit = TestParts(runner).Count(found.Length, ServerFamily.Threads)
+	for Process.RunToolBatch(runner, commands, ToolOptions(CommandLimit.Tool, limit = limit))
+		ToolRunner(runner).Clean(value)
+IsGreen(ran ProcessResult) Boolean
+	KeptRun.IsGreen(ProcessResult(0, "Test passed: a", "")) and KeptRun.IsGreen(ProcessResult(0, "", "")) is false
+	KeptRun.IsGreen(ProcessResult(1, "Test passed: a\nTest failed: b", "")) is false
+	KeptRun.IsGreen(ProcessResult(0, "Test passed: a\n" + ToldSlow.Line + "b took 300 ms", "")) is false
+	ran.HasSucceeded and "Test passed: " is in ran.Output and "Slow test, " is not in ran.Output
+Tell(path Text, output Text)
+	logger.Capture(true) is "" and KeptRun.Tell("Missing.strict", "Test passed: a") is not Error
+	logger.Capture(false) is "Test passed: a\nAll tests passed in Missing.strict\n"
+	logger.Log(output.Trim)
+	count = SlowTests.CountStored(path)
+	logger.Log(Execute.Summary(0, path, false, 0, 0, count, false, SlowTests.CountLeftOut(path)))

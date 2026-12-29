@@ -186,6 +186,8 @@ RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean, types = TypeIn
 		return Answer(1, execute.known)
 	tested = execute.TestTypes(seeds, path, isQuiet)
 	code = broken is in execute.seedSignatures then 1 + tested.code else tested.code
+	if execute.seedTypes.Length is 0
+		KeptProgram(path).Keep(code is 0 then tested.pending.Program else "")
 	Answer(tested, code = code, files = files, Types = seeds, signatures = execute.seedSignatures)
 Load(path Text) List(TypeEntry)
 	AnswerCache.Load("./Missing.strict").Length is 0

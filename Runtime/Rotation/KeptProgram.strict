@@ -1,0 +1,133 @@
+has path Text
+constant Folder = "obj/steps"
+constant Asking = KeptProgram("obj/output/KeptAsking/Asking.strict")
+constant home = Path(Asking.path).PathOnly.text
+constant built = home + "/obj/Asking.unit.steps"
+constant library = home + "/obj/Asking.dll"
+constant isBuilt = Directory.Create(home + "/obj") is not Error and File(built).Write("value a $1") is not Error and File(library).Write("one") is not Error
+constant isStored = File(BinaryFile(FileCompiler.Normalize(Asking.path)).Path).Write("passed") is not Error
+constant isMarked = File(NamedFiles.Rerun(Asking.path)).Write("") is not Error
+constant offered = isBuilt and isStored and isMarked then KeptProgram.Offer(built, built, List(Text) + library) else ""
+constant held = home + "/held"
+constant own = "1 3\n"
+constant least = 5
+constant most = 500000000
+constant passedOn = ("STRICT_SLOT", "STRICT_THREADS", "STRICT_MEMORY", "STRICT_SLOW_TESTS")
+constant others = ("PROCESSOR_IDENTIFIER", "PROCESSOR_ARCHITECTURE", "STRICT_SERIAL", "STRICT_LIBRARY")
+constant stepped = ".steps"
+IsAsked(since = Process.Variable(WholeFile.Since)) Boolean
+	KeptProgram.IsAsked("1") is false and KeptProgram.IsAsked("") is (FolderQuarter.Whole is false)
+	since is "" and FolderQuarter.Whole is false
+Place Text
+	KeptProgram("A/B.strict").Place.EndsWith(".kept") and KeptProgram("A/B.strict").Place.StartsWith("./A/obj/B.")
+	NamedFiles.Rerun(path).Replace(".rerun", ".kept")
+Settings Text
+	Process.ChangeVariable(others.Last, "") is not Error and Process.ChangeVariable("STRICT_RC", "") is not Error
+	constant before = KeptProgram.Settings
+	KeptProgram.Settings is before and Process.ChangeVariable("STRICT_RC", "2") is not Error
+	KeptProgram.Settings is not before and Process.ChangeVariable("STRICT_RC", "") is not Error
+	Process.ChangeVariable(others.First, Process.Variable(others.First) + "x") is not Error
+	KeptProgram.Settings is not before
+	mutable values = List(Text) + Platform.Current
+	for Resident.Settings - passedOn + others
+		values.Add(Process.Variable(value))
+	Text.Combine(values, "\t")
+Mark(bytes Bytes) Text
+	KeptProgram.Mark("ab".Bytes) is not KeptProgram.Mark("ba".Bytes)
+	bytes.Length + " " + WholeFile("").Sum(bytes)
+Print(file Text) Text slow
+	KeptProgram.Print("Missing.dll") is "Missing.dll\t0\t0 1"
+	file + "\t" + File(file).Modified + "\t" + Mark(Read(file))
+Read(file Text) Bytes slow
+	KeptProgram.Read("Missing.dll").Length is 0 and offered is not "" and KeptProgram.Read(library) is "one".Bytes
+	Process.OperatingSystem is not "Windows" or File(held).IsLocked and KeptProgram.Read(held).Length is 0
+	read = File(file).Exists then File(file).ReadBytes else List(Byte)
+	read is Error then List(Byte) else read
+Offer(place Text, settled Text, libraries Texts) Text slow
+	KeptProgram.Offer("obj/output/Missing.steps", "", List(Text)) is ""
+	offered.Lines.Length is 4 and offered.Lines(1) is built and offered.Lines.Last.StartsWith(library)
+	bytes = Read(place)
+	if bytes.Length is 0
+		return ""
+	mutable lines = List(Text) + ((Time.Now * 1000).Floor + "_" + Process.Id) + settled + Mark(bytes)
+	for libraries
+		lines.Add(Print(value))
+	Text.Combine(lines, "\n")
+IsPlaced(lines Texts) Boolean slow
+	Asking.IsPlaced(List(Text)) is false
+	Asking.IsPlaced((own + offered).Lines) and File(Asking.Image((own + offered).Lines)).ReadText is "value a $1"
+	Asking.IsPlaced(("0 1", "9_9", "obj/output/Missing.steps", "1")) is false
+	if lines.Length < least - 1
+		return false
+	if File(Image(lines)).Exists
+		return true
+	bytes = Read(lines(2))
+	Mark(bytes) is lines(3) and WholeFile(Image(lines)).Write(bytes) is not Error and Clear is not Error
+Image(lines Texts) Text
+	Asking.Image(("0 1", "7_8")) is Folder + "/7_8.steps"
+	Folder + "/" + lines(1) + stepped
+Clear(limit = most) Number slow
+	File(Folder + "/1000000000000_1.steps").Write("12345") is not Error and (
+		File(Folder + "/Any.steps").Write("12345") is not Error)
+	KeptProgram.Clear is not Error and File(Folder + "/1000000000000_1.steps").Exists
+	KeptProgram.Clear(Total(Ours) - 1) is not Error and File(Folder + "/1000000000000_1.steps").Exists is false
+	File(Folder + "/Any.steps").Exists and File(Folder + "/Any.steps").Delete is not Error
+	files = Ours
+	mutable left = Total(files)
+	for files
+		if left > limit
+			left = left - File(value).Length
+			File(value).Delete
+	left
+Total(files Texts) Number slow
+	KeptProgram.Total(List(Text)) is 0
+	mutable sum = 0
+	for files
+		sum = sum + File(value).Length
+	sum
+Ours Texts slow
+	Directory.Create(Folder) is not Error
+	File(Folder + "/3_4.steps").Write("a") is not Error and Folder + "/3_4.steps" is in KeptProgram.Ours
+	File(Folder + "/3_4.steps").Delete is not Error and Folder + "/3_4.steps" is not in KeptProgram.Ours
+	for Directory.Files(Folder, "*" + stepped).Sorted
+		numbers = Path(value).FileName.text.Replace(stepped, "").Split("_")
+		if numbers.Length is 2 and numbers(0) to Number is not Error and numbers(1) to Number is not Error
+			value.Replace("\\", "/")
+Keep(program Text) slow
+	Asking.Keep(own + offered) is not Error and File(Asking.Place).Exists
+	Asking.Keep("") is not Error and File(Asking.Place).Exists is false
+	Asking.Keep(own + offered) is not Error and File(NamedFiles.Rerun(Asking.path)).Delete is not Error
+	Asking.Keep(own + offered) is not Error and File(Asking.Place).Exists is false and (
+		File(NamedFiles.Rerun(Asking.path)).Write("") is not Error)
+	lines = program.Lines
+	if IsAsked and lines.Length >= least - 1 and NamedFiles.IsRerun(path) and IsPlaced(lines)
+		WholeFile(Place).Seal(Settings + "\n" + Print(Stored) + "\n" + program)
+	else if File(Place).Exists
+		File(Place).Delete
+Stored Text
+	KeptProgram("A/B.strict").Stored.StartsWith("./A/obj/B.")
+	BinaryFile(FileCompiler.Normalize(path)).Path
+IsLeft(file Text) Boolean slow
+	Asking.IsLeft(library) and Asking.IsLeft(Asking.Stored) and Asking.IsLeft(Asking.Place)
+	Asking.IsLeft("")
+	program = own + Offer(built, built, List(Text) + library)
+	Asking.Keep(program)
+	changing = File(file is "" then Image(program.Lines) else file)
+	before = changing.ReadBytes
+	isLeft = Command is not "" and changing.Write(before.Slice(0, before.Length - 1)) is not Error and Command is ""
+	changing.Write(before)
+	isLeft
+Command Text slow
+	KeptProgram("obj/output/Missing.strict").Command is ""
+	Asking.Keep(own + Offer(built, built, List(Text) + library)) is not Error
+	Asking.Command.EndsWith(stepped + "\" 1 3")
+	Process.ChangeVariable("STRICT_RC", "2") is not Error and Asking.Command is "" and (
+		Process.ChangeVariable("STRICT_RC", "") is not Error)
+	lines = WholeFile(Place).SealedText.Lines
+	if lines.Length <= least or lines(0) is not Settings or lines(1) is not Print(Stored)
+		return ""
+	for lines.Slice(least + 1, lines.Length - least - 1)
+		if value is not Print(value.Split("\t").First)
+			return ""
+	given = lines.Slice(2, lines.Length - 2)
+	Mark(Read(Image(given))) is given(3) then "start \"" + Image(given) + "\" " + given(0) else ""
