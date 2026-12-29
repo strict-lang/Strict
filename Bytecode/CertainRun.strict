@@ -1,0 +1,71 @@
+has values ValueCodegen
+constant Sample = CertainRun(ValueCodegen.Plain)
+constant sized = CodeBlock.Empty.Declare("size", TypeName.Number).Declare("column", TypeName.Number)
+constant Pending = ErrorScope.Plain.Fallible("column", sized)
+constant Dotted = BodyParser("Run", "\tfor size", "\t\tsum = sum + left(column * size + index)").Block(1, 1).children.First
+constant Hidden = BodyParser("Run", "\tfor size", "\t\tsum = sum + Told(1)", "\t\tcolumn * size").Block(1, 1).children.First
+constant ranged = BodyParser("Run", "\tfor Range(0, size)", "\t\tlet twice = index * 2", "\t\tcolumn * twice").Block(1, 1).children.First
+constant Zero = Node(NodeKind.Number, "0")
+constant atLeast = ">="
+Need(loop Node, block CodeBlock) Texts
+	Sample.Need(Dotted, Pending) is ("column") and Sample.Need(Dotted, sized).Length is 0
+	Sample.Need(Hidden, Pending).Length is 0
+	Sample.Need(ranged, Pending) is ("column")
+	mutable names = List(Text)
+	if Runs(loop.children.First, block).Length is 0
+		return names
+	for loop.children.Last.children
+		isLast = value.Kind is not NodeKind.Declaration
+		names = names + (IsQuiet(value, block) then Usable(PendingErrors(values).Certain(value), block) else List(Text))
+		if isLast or IsQuiet(value, block) is false
+			return names
+	names
+Usable(names Texts, block CodeBlock) Texts
+	Sample.Usable(("size", "column"), Pending) is ("column")
+	for names
+		if block.scope.TypeOf(value) is TypeName.Number and ErrorScope(values).IsFallible(value, block)
+			value
+IsQuiet(node Node, block CodeBlock) Boolean
+	Sample.IsQuiet(Dotted.children.Last.children.First, Pending)
+	Sample.IsQuiet(Hidden.children.Last.children.First, Pending) is false
+	Sample.IsQuiet(FileCheck.Parse("size.Floor + (size + 1).Absolute"), sized)
+	Sample.IsQuiet(FileCheck.Parse("other.Floor"), sized) is false
+	Sample.IsQuiet(FileCheck.Parse("Other + 1"), sized) is false
+	if node.Kind is in (NodeKind.For, NodeKind.If, NodeKind.Return, NodeKind.Body)
+		return false
+	isNamed = node.Kind is in (NodeKind.Identifier, NodeKind.Call, NodeKind.Member, NodeKind.MethodCall)
+	isConstant = node.Kind is NodeKind.Identifier and node.text is in values.target.shape.ConstantScope.names
+	if isNamed and LoopNames.IsLower(node.text) is false and isConstant is false and IsPlain(node, block) is false
+		return false
+	for node.children
+		if IsQuiet(value, block) is false
+			return false
+	true
+IsPlain(call Node, block CodeBlock) Boolean
+	Sample.IsPlain(FileCheck.Parse("size.Floor"), sized) and Sample.IsPlain(FileCheck.Parse("Floor"), sized) is false
+	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall)
+		return false
+	first = call.children.First
+	isNumber = first.Kind is NodeKind.Identifier and block.scope.TypeOf(first.text) is TypeName.Number
+	first.Kind is NodeKind.Binary or isNumber
+Runs(header Node, block CodeBlock) Nodes
+	Sample.Runs(Dotted.children.First, sized).First to Text is "size >= 1"
+	Sample.Runs(ranged.children.First, sized).First to Text is "size >= 1 or 0 - size >= 1"
+	Sample.Runs(FileCheck.Parse("Told(1)"), sized).Length is 0
+	Sample.Runs(FileCheck.Parse("Range(1, size)"), sized).Length is 0
+	isRange = header.Kind is NodeKind.Call and header.text is "Range" and header.children.First is Zero
+	count = isRange then header.children.Last else header
+	if LoopHoisting(values).IsSafe(count) is false or values.TypeOf(count, block) is not TypeName.Number
+		return List(Node)
+	reached = Node(NodeKind.Binary, atLeast, (count, Node.One))
+	turned = Node(NodeKind.Binary, atLeast, (Node(NodeKind.Binary, "-", (Zero, count)), Node.One))
+	List(Node) + (isRange then Node(NodeKind.Binary, Keyword.Or, (reached, turned)) else reached)
+Guard(lifted Node, loop Node, block CodeBlock) Node
+	constant product = FileCheck.Parse("column * size")
+	Sample.Guard(product, Dotted, Pending) to Text is "size >= 1 then column * size else 0"
+	Sample.Guard(product, Dotted, sized) is product
+	type = values.TypeOf(lifted, block)
+	if Usable(PendingErrors(values).Certain(lifted), block).Length is 0 or type is not in (TypeName.Number, TypeName.Text)
+		return lifted
+	chosen = Node(NodeKind.Binary, Keyword.Then, (Runs(loop.children.First, block).First, lifted))
+	Node(NodeKind.Binary, Keyword.Else, (chosen, type is TypeName.Text then Node(NodeKind.Text, "\"\"") else Zero))

@@ -1,0 +1,15 @@
+has hoisting LoopHoisting
+constant Sample = LiftedRead(LoopHoisting.Hoisting)
+constant twice = LoopHoisting.Twice.children
+constant Lifted = LoopHoisting.Hoisting.Hoist(LoopHoisting.Twice, LoopHoisting.Bag).children
+IsKnown(lifted Node, statements Nodes, block CodeBlock) Boolean
+	Sample.IsKnown(Lifted.First, Lifted, LoopHoisting.Bag)
+	Sample.IsKnown(Lifted.First, twice, LoopHoisting.Bag) is false
+	Sample.IsKnown(Lifted.First, Lifted + LoopHoisting.Renewed, LoopHoisting.Bag) is false
+	if lifted.Kind is not NodeKind.Declaration or lifted is not in statements
+		return false
+	root = LoopNames.Root(lifted.children.First)
+	mutable isFresh = false
+	for statements
+		isFresh = value is lifted or isFresh and hoisting.IsChanged(value, root, block) is false
+	isFresh

@@ -1,6 +1,6 @@
 has values ValueCodegen
 constant Statements = ("If", "ElseIf", "Else", "For", "Declaration", "Reassignment", "Return", "Ignore")
-constant fallibleMarker = " fallible"
+constant FallibleMarker = " fallible"
 constant MutableMarker = " mutable"
 constant Unvalued = ("None", "", "Error")
 constant Plain = ErrorScope(ValueCodegen.Plain)
@@ -160,22 +160,22 @@ IsGrowing(node Node, block CodeBlock) Boolean
 		return false
 	block.scope.TypeOf(node.children(0).text + MutableMarker) is not ""
 Declare(name Text, assigned Node, isMutable Boolean, block CodeBlock) CodeBlock
-	Plain.Declare("a", ErrorCodegen.Greeting, false, CodeBlock.Empty).scope.TypeOf("a" + fallibleMarker) is "fallible"
+	Plain.Declare("a", ErrorCodegen.Greeting, false, CodeBlock.Empty).scope.TypeOf("a" + FallibleMarker) is "fallible"
 	Plain.Declare("a", ValueCodegen.One, true, CodeBlock.Empty).scope.TypeOf("a" + MutableMarker) is Keyword.Mutable
 	Plain.Declare("a", ValueCodegen.One, false, CodeBlock.Empty).scope.names.Length is 0
-	Plain.Declare("a", Remaining, false, Scalar).scope.TypeOf("a" + fallibleMarker) is "fallible"
+	Plain.Declare("a", Remaining, false, Scalar).scope.TypeOf("a" + FallibleMarker) is "fallible"
 	marked = isMutable then block.Declare(name + MutableMarker, Keyword.Mutable) else block
 	errors = ErrorCodegen(values)
 	folded = errors.Fold(assigned, block)
 	errors.CanFail(folded, block) or IsRemainder(folded) then Fallible(name, marked) else marked
 Fallible(name Text, block CodeBlock) CodeBlock
-	Plain.Fallible("a", CodeBlock.Empty).scope.TypeOf("a" + fallibleMarker) is "fallible"
+	Plain.Fallible("a", CodeBlock.Empty).scope.TypeOf("a" + FallibleMarker) is "fallible"
 	Plain.Reassign(Node(NodeKind.Reassignment, "", (Increment.children(0), ValueCodegen.ToText))) is ("a")
 	Plain.Reassign(Node(NodeKind.Reassignment, "", (Increment.children(0), Increment))) is ("a")
 	Counting.Drop(Increment.children(0), Mutated) is Increment.children(0)
 	Counting.Drop(Node(NodeKind.MethodCall, "Increment", Increment.children), Mutated).Kind is NodeKind.Reassignment
 	Counting.Drop(Node(NodeKind.Member, "Twice", Increment.children), Mutated).Kind is NodeKind.Member
-	block.Declare(name + fallibleMarker, "fallible")
+	block.Declare(name + FallibleMarker, "fallible")
 IsFallible(name Text, block CodeBlock) Boolean
 	Plain.IsFallible("a", Plain.Fallible("a", CodeBlock.Empty))
 	Plain.IsFallible("a", CodeBlock.Empty) is false
@@ -183,7 +183,7 @@ IsFallible(name Text, block CodeBlock) Boolean
 	Listing.Drop(Node(NodeKind.Member, add, Increment.children), Listed).Kind is NodeKind.Member
 	Listing.Drop(Node(NodeKind.Member, remove, Increment.children), Listed).Kind is NodeKind.Member
 	Listing.Drop(Node(NodeKind.Member, "Increment", Node(NodeKind.Call, "Counts")), Listed).Kind is NodeKind.Member
-	block.scope.TypeOf(name + fallibleMarker) is not ""
+	block.scope.TypeOf(name + FallibleMarker) is not ""
 Beside(node Node, block CodeBlock) CodeBlock
 	constant tested = (ErrorCodegen.IsError, ValueCodegen.One)
 	Plain.Beside(Node(NodeKind.Binary, Keyword.And, tested), Numbered).scope.TypeOf("a") is "Error"

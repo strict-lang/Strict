@@ -1,0 +1,70 @@
+has values ValueCodegen
+constant Sample = PendingErrors(ValueCodegen.Plain)
+constant Reading = BodyParser("Run", "\tdepth = Greet(1)", "\tfor 2", "\t\tdepth + 1").Method(1)
+constant Used = BodyParser("Run", "\tdepth = Greet(1)", "\twide = depth + 1", "\tfor 2", "\t\tdepth + 1").Method(1)
+constant Entered = BodyParser("Run", "\tdepth = Greet(1)", "\tfor depth", "\t\tdepth + 1").Method(1)
+constant Waiting = BodyParser("Run", "\tdepth = Greet(1)", "\tfor 2", "\t\tvalue > 7 then depth + 1 else 3").Method(1)
+constant Tested = BodyParser("Run", "\tdepth = Greet(1)", "\twide = 1 > 2 then depth else 3", "\tfor 2", "\t\tdepth").Method(1)
+Before(loop Node, body Node, block CodeBlock) CodeBlock
+	Sample.IsPending("depth", Sample.Before(Reading.children.Last, Reading, CodeBlock.Empty))
+	Sample.IsPending("depth", Sample.Before(Used.children.Last, Used, CodeBlock.Empty)) is false
+	Sample.IsPending("depth", Sample.Before(Entered.children.Last, Entered, CodeBlock.Empty)) is false
+	Sample.Before(Reading.children.Last, Reading, CodeBlock.Empty.Declare("depth", "")).scope.TypeOf("depth") is not ""
+	Sample.IsPending("depth", Sample.Before(Tested.children.Last, Tested, CodeBlock.Empty))
+	Sample.Before(Used.children.Last, Used, CodeBlock.Empty) is CodeBlock.Empty
+	mutable known = block
+	for body.children
+		if value.line < loop.line
+			known = Follow(value, known)
+	for Certain(loop)
+		known = Settle(value, known)
+	mutable marked = block
+	for known.scope.names
+		marked = IsPending(value, known) then Mark(value, known, marked) else Settle(value, marked)
+	marked
+Mark(name Text, known CodeBlock, marked CodeBlock) CodeBlock
+	Sample.Mark("a", CodeBlock.Empty.Declare("a", TypeName.Number), CodeBlock.Empty).scope.TypeOf("a") is TypeName.Number
+	ErrorScope(values).Fallible(name, marked.Declare(name, known.scope.TypeOf(name)))
+IsPending(name Text, block CodeBlock) Boolean
+	Sample.IsPending("depth", CodeBlock.Empty) is false
+	ErrorScope(values).IsFallible(name, block)
+Follow(statement Node, block CodeBlock) CodeBlock
+	Sample.Follow(Reading.children.First, CodeBlock.Empty).scope.names.First is "depth"
+	Sample.Follow(ValueCodegen.One, CodeBlock.Empty) is CodeBlock.Empty
+	Sample.IsPending("rest", Sample.Follow(Node(NodeKind.Declaration, "rest", ErrorScope.Remaining), CodeBlock.Empty))
+	mutable checked = block
+	for Certain(statement)
+		checked = Settle(value, checked)
+	target = statement.Kind is NodeKind.Reassignment then statement.children.First else statement
+	isNamed = statement.Kind is NodeKind.Declaration or target.Kind is NodeKind.Identifier and target is not statement
+	if isNamed is false or statement.children.Length is 0
+		return checked
+	assigned = statement.children.Last
+	name = target.text.Split(" ").Last
+	isFailing = ErrorCodegen(values).CanFail(assigned, checked) or ErrorScope(values).IsRemainder(assigned)
+	typed = checked.Declare(name, values.TypeOf(assigned, checked))
+	isFailing then ErrorScope(values).Fallible(name, typed) else Settle(name, typed)
+Settle(name Text, block CodeBlock) CodeBlock
+	Sample.IsPending("a", Sample.Settle("a", ErrorScope.Plain.Fallible("a", CodeBlock.Empty))) is false
+	Sample.Settle("a", CodeBlock.Empty) is CodeBlock.Empty
+	IsPending(name, block) then block.Declare(name + ErrorScope.FallibleMarker, "") else block
+Certain(node Node) Texts
+	Sample.Certain(FileCheck.Parse("a + Greet(b) > 1 and c is 2")) is ("a", "b")
+	Sample.Certain(FileCheck.Parse("a is Error")).Length is 0 and Sample.Certain(ValueCodegen.One).Length is 0
+	Sample.Certain(Reading.children.Last).Length is 0 and Sample.Certain(Used.children(1)) is ("depth")
+	Sample.Certain(BodyParser("Run", "\tif a is Error", "\t\treturn b").Block(1, 1).children.First) is ("a")
+	if node.Kind is NodeKind.Identifier
+		return List(Text) + node.text
+	isGuard = node.Kind is NodeKind.If and node.children.Last.children.Last.Kind is NodeKind.Return
+	isFirst = isGuard or node.text is in (Keyword.And, Keyword.Or, Keyword.Then, Keyword.Else)
+	isKept = node.Kind is NodeKind.Declaration and node.children.Last.Kind is NodeKind.Identifier
+	first = node.HasValue then node.children.First else node
+	mutable names = isGuard and IsErrorTest(first) then Certain(first.children.First) else List(Text)
+	for node.children
+		isLeft = value.Kind is NodeKind.Body or isKept or isFirst and index > 0 or IsErrorTest(node)
+		names = names + (isLeft then List(Text) else Certain(value))
+	names
+IsErrorTest(node Node) Boolean
+	Sample.IsErrorTest(FileCheck.Parse("a is Error")) and Sample.IsErrorTest(FileCheck.Parse("a is 1")) is false
+	isCompared = node.Kind is NodeKind.Binary and node.text is in (Keyword.Is, Keyword.IsNot)
+	isCompared and node.children.Last to Text is TypeName.Error
