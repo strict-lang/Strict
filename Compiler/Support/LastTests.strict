@@ -8,6 +8,7 @@ constant Untested = "Not tested yet: "
 constant Passed = "All tests of the last build passed"
 constant probe = LastTests(Logger, "obj/output/TestLanes")
 constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
+constant shown = OpenTest(failing, output = "Shown once")
 constant untested = OpenTest("Examples/Open.strict", OpenTest.Waiting)
 IsGreen Boolean slow
 	OpenTest.All.Length > 0 or probe.IsGreen
@@ -40,9 +41,10 @@ HasPassed(tests OpenTests) Boolean slow
 	if isPassed
 		logger.Log(Passed)
 	isPassed
-Tell(told Texts) Texts slow
-	probe.Tell(List(Text)).Length is OpenTest.Select(OpenTest.All, OpenTest.Red).Length
-	for OpenTest.Select(OpenTest.All, OpenTest.Red)
+Tell(told Texts, tests = OpenTest.All) Texts slow
+	probe.Tell(List(Text), (untested, shown)) is List(Text) + shown.Written
+	probe.Tell(List(Text) + shown.Written, (untested, shown)).Length is 0
+	for OpenTest.Select(tests, OpenTest.Red)
 		if value.Written is not in told
 			logger.Log(value.output)
 			value.Written
