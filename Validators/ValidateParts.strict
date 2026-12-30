@@ -9,6 +9,7 @@ constant noFiles = List(Text)
 constant stampedDir = "obj/output/ValidatePartsStamped"
 constant stampedFile = "./" + stampedDir + "/Stamped.strict"
 constant stampedParts = ValidateParts(".", stampedDir, List(Text) + stampedDir)
+constant precheckedVar = "STRICT_PRECHECKED"
 Run(sources SourceFiles, reached Texts) Number slow
 	Directory.Create(dir) is not Error
 	ValidateParts(".", dir, checkedDirs).Run(SourceFiles("."), noFiles) is 0
@@ -88,3 +89,12 @@ WarmIssues(stale Texts) Number slow
 		if value is not in stale
 			issues = issues + ValidateCheck.Log(value, FolderRules(value).LimitIssues)
 	issues
+TestClean(isClean Boolean, way TestWay) Number slow
+	ValidateParts(".", "Missing", noFiles).TestClean(false, TestWay) is 1
+	previous = Process.Variable(precheckedVar)
+	if isClean and previous is ""
+		Process.ChangeVariable(precheckedVar, "1")
+	failed = Folders.TestFolder(folder, root, way)
+	if isClean and previous is ""
+		Process.ChangeVariable(precheckedVar, "")
+	failed
