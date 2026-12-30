@@ -51,6 +51,8 @@ constant Rounding = Calls(
 	1
 )
 constant f64 = "f64"
+constant anded = "strict_number_and"
+constant forResult = "forResult"
 constant Spelling = Calls(
 	EmitFunction(
 		KindFacts.Lettered.function,
@@ -152,9 +154,7 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 		return Destined(function, position).Aim(entry, RoundCast(function, position).ZeroRound(entry))
 	helper = Helpers(function, position).NativeHelper(entry, decoder)
 	if helper is not ""
-		flat = FlatDictionary(function, position).Emit(entry, helper)
-		chosen = flat.Length > 0 then flat else NativeCalls(function, position).Emit(entry, type, helper)
-		return Destined(function, position).Aim(entry, chosen)
+		return Destined(function, position).Aim(entry, Native(entry, type, helper, decoder.Instance))
 	compiled = Destined(function, position).Aim(entry, Compile(entry, decoder, type, count))
 	giving = HandGiving(function, position)
 	member = giving.Member
@@ -196,6 +196,36 @@ Defaults(callee MethodEntry, count Number) Texts
 		literal = LiteralPool(function, position, named).Literal(initial, scratch, "p" + value)
 		lines = lines + literal + function.Load(Temps(position).Temp("a" + value), scratch)
 	lines
+Native(entry InstructionEntry, type TypeEntry, helper Text, source Number) Texts
+	Calls(Shapes, 2).Native(Area, AreaShape, anded, 0).Length > 0
+	if IsPackedByteWrite(entry, helper)
+		return CopyPackedByte(source, entry.payload(0))
+	flat = FlatDictionary(function, position).Emit(entry, helper)
+	flat.Length > 0 then flat else NativeCalls(function, position).Emit(entry, type, helper)
+IsPackedByteWrite(entry InstructionEntry, helper Text) Boolean
+	Calls(Shapes, 2).IsPackedByteWrite(Area, anded) is false
+	if helper is not anded or DeviceNatives.LowSize(function, position) is not 256
+		return false
+	instructions = function.method.instructions
+	step = position + 1 < instructions.Length and instructions(
+		position + 1
+	).kind is in (InstructionType.JumpEnd, InstructionType.CheckError) then 2 else 1
+	if position + step >= instructions.Length
+		return false
+	next = instructions(position + step)
+	isWrite = next.kind is InstructionType.InvokeWriteToList and next.payload.Length > 0
+	if isWrite is false or next.payload(0) is not entry.payload(0) or next.texts.Length is 0
+		return false
+	loop = next.texts(0) is forResult then function.method.LoopBeginOf(position + step) else -1
+	isFast = loop >= 0 and (KernelChoice(function, loop).IsCollected or KernelShape(function, loop).Flattened > 0)
+	isFast and ByteSpans(function, loop).Items.Width is "i8"
+CopyPackedByte(source Number, target Number) Texts
+	Calls(Shapes, 2).CopyPackedByte(1, 1).Length is 0
+	Calls(Shapes, 2).CopyPackedByte(1, 2).Length is 2
+	if source is target
+		return List(Text)
+	temp = Temps(position).Temp("m")
+	(function.Load(temp, "%r" + source), function.Store(temp, "%r" + target))
 IsTestLine(line Text, method Text) Boolean
 	Calls(Shapes, 3).IsTestLine("Test failed: a", TestCodegen.Runner)
 	Calls(Shapes, 3).IsTestLine("  got: ", "$TestsPart1")
